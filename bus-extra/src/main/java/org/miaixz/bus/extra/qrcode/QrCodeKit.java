@@ -70,65 +70,82 @@ public class QrCodeKit {
     }
 
     /**
-     * Generates a Base64 encoded QR code in String format.
+     * Decodes a QR code or barcode image from an input stream into text.
      *
-     * <p>
-     * The output format is: data:image/[type];base64,[data]
-     * </p>
-     *
-     * @param content   The content to encode in the QR code.
-     * @param qrConfig  QR code configuration, including width, height, margin, color, etc.
-     * @param imageType The image type (file extension), see {@link #QR_TYPE_SVG}, {@link #QR_TYPE_TXT},
-     *                  {@link ImageKit}.
-     * @return The Base64 encoded image string.
+     * @param qrCodeInputstream The input stream of the QR code image.
+     * @return The decoded text.
      */
-    public static String generateAsBase64DataUri(
-            final String content,
-            final QrConfig qrConfig,
-            final String imageType) {
-        switch (imageType) {
-            case QR_TYPE_SVG:
-                return svgToBase64DataUri(generateAsSvg(content, qrConfig));
-
-            case QR_TYPE_TXT:
-                return txtToBase64DataUri(generateAsAsciiArt(content, qrConfig));
-
-            default:
-                BufferedImage img = null;
-                try {
-                    img = generate(content, qrConfig);
-                    return ImageKit.toBase64DataUri(img, imageType);
-                } finally {
-                    ImageKit.flush(img);
-                }
+    public static String decode(final InputStream qrCodeInputstream) {
+        BufferedImage image = null;
+        try {
+            image = ImageKit.read(qrCodeInputstream);
+            return decode(image);
+        } finally {
+            ImageKit.flush(image);
         }
     }
 
     /**
-     * Generates a PNG format QR code image as a byte array.
+     * Decodes a QR code or barcode image from a file into text.
      *
-     * @param content The content to encode in the QR code.
-     * @param width   The width of the QR code image.
-     * @param height  The height of the QR code image.
-     * @return The QR code image as a byte array.
+     * @param qrCodeFile The file containing the QR code image.
+     * @return The decoded text.
      */
-    public static byte[] generatePng(final String content, final int width, final int height) {
-        final ByteArrayOutputStream out = new ByteArrayOutputStream();
-        generate(content, width, height, ImageKit.IMAGE_TYPE_PNG, out);
-        return out.toByteArray();
+    public static String decode(final File qrCodeFile) {
+        BufferedImage image = null;
+        try {
+            image = ImageKit.read(qrCodeFile);
+            return decode(image);
+        } finally {
+            ImageKit.flush(image);
+        }
     }
 
     /**
-     * Generates a PNG format QR code image as a byte array with custom configuration.
+     * Decodes a QR code or barcode image into text.
      *
-     * @param content The content to encode in the QR code.
-     * @param config  QR code configuration, including width, height, margin, color, etc.
-     * @return The QR code image as a byte array.
+     * @param image The {@link Image} object of the QR code.
+     * @return The decoded text.
      */
-    public static byte[] generatePng(final String content, final QrConfig config) {
-        final ByteArrayOutputStream out = new ByteArrayOutputStream();
-        generate(content, config, ImageKit.IMAGE_TYPE_PNG, out);
-        return out.toByteArray();
+    public static String decode(final Image image) {
+        return decode(image, true, false);
+    }
+
+    /**
+     * Decodes a QR code or barcode image into text. This method attempts to parse using both {@link HybridBinarizer}
+     * and {@link GlobalHistogramBinarizer} modes. Note that some QR codes without a logo may fail to parse in
+     * PureBarcode mode, in which case this option should be set to {@code false}.
+     *
+     * @param image         The {@link Image} object of the QR code.
+     * @param isTryHarder   Whether to optimize for accuracy (try harder).
+     * @param isPureBarcode Whether to use pure barcode mode (for scanning QR codes with logos, set to {@code true}).
+     * @return The decoded text.
+     */
+    public static String decode(final Image image, final boolean isTryHarder, final boolean isPureBarcode) {
+        return QrDecoder.of(isTryHarder, isPureBarcode).decode(image);
+    }
+
+    /**
+     * Decodes a QR code or barcode image into text with custom decoding hints. This method attempts to parse using both
+     * {@link HybridBinarizer} and {@link GlobalHistogramBinarizer} modes.
+     *
+     * @param image The {@link Image} object of the QR code.
+     * @param hints Custom scanning configuration, including algorithm, encoding, complex mode, etc.
+     * @return The decoded text.
+     */
+    public static String decode(final Image image, final Map<DecodeHintType, Object> hints) {
+        return QrDecoder.of(hints).decode(image);
+    }
+
+    /**
+     * Encodes text content into a barcode or QR code {@link BitMatrix}.
+     *
+     * @param content The text content to encode.
+     * @param config  QR code configuration, including width, height, margin, color, format, etc.
+     * @return The {@link BitMatrix} representing the encoded content.
+     */
+    public static BitMatrix encode(final CharSequence content, final QrConfig config) {
+        return QrEncoder.of(config).encode(content);
     }
 
     /**
@@ -227,82 +244,100 @@ public class QrCodeKit {
     }
 
     /**
-     * Encodes text content into a barcode or QR code {@link BitMatrix}.
+     * Generates an ASCII Art character representation of a QR code.
      *
-     * @param content The text content to encode.
-     * @param config  QR code configuration, including width, height, margin, color, format, etc.
-     * @return The {@link BitMatrix} representing the encoded content.
+     * @param content  The content to encode in the QR code.
+     * @param qrConfig QR code configuration, only width, height, and margin are effective.
+     * @return The ASCII Art character representation of the QR code.
      */
-    public static BitMatrix encode(final CharSequence content, final QrConfig config) {
-        return QrEncoder.of(config).encode(content);
+    public static String generateAsAsciiArt(final String content, final QrConfig qrConfig) {
+        return toAsciiArt(encode(content, qrConfig), qrConfig);
     }
 
     /**
-     * Decodes a QR code or barcode image from an input stream into text.
+     * Generates a Base64 encoded QR code in String format.
      *
-     * @param qrCodeInputstream The input stream of the QR code image.
-     * @return The decoded text.
+     * <p>
+     * The output format is: data:image/[type];base64,[data]
+     * </p>
+     *
+     * @param content   The content to encode in the QR code.
+     * @param qrConfig  QR code configuration, including width, height, margin, color, etc.
+     * @param imageType The image type (file extension), see {@link #QR_TYPE_SVG}, {@link #QR_TYPE_TXT},
+     *                  {@link ImageKit}.
+     * @return The Base64 encoded image string.
      */
-    public static String decode(final InputStream qrCodeInputstream) {
-        BufferedImage image = null;
-        try {
-            image = ImageKit.read(qrCodeInputstream);
-            return decode(image);
-        } finally {
-            ImageKit.flush(image);
+    public static String generateAsBase64DataUri(
+            final String content,
+            final QrConfig qrConfig,
+            final String imageType) {
+        switch (imageType) {
+            case QR_TYPE_SVG:
+                return svgToBase64DataUri(generateAsSvg(content, qrConfig));
+
+            case QR_TYPE_TXT:
+                return txtToBase64DataUri(generateAsAsciiArt(content, qrConfig));
+
+            default:
+                BufferedImage img = null;
+                try {
+                    img = generate(content, qrConfig);
+                    return ImageKit.toBase64DataUri(img, imageType);
+                } finally {
+                    ImageKit.flush(img);
+                }
         }
     }
 
     /**
-     * Decodes a QR code or barcode image from a file into text.
+     * Generates an SVG vector graphic of a QR code.
      *
-     * @param qrCodeFile The file containing the QR code image.
-     * @return The decoded text.
+     * @param content  The content to encode in the QR code.
+     * @param qrConfig QR code configuration, including width, height, margin, color, etc.
+     * @return The SVG vector graphic as a string.
      */
-    public static String decode(final File qrCodeFile) {
-        BufferedImage image = null;
-        try {
-            image = ImageKit.read(qrCodeFile);
-            return decode(image);
-        } finally {
-            ImageKit.flush(image);
-        }
+    public static String generateAsSvg(final String content, final QrConfig qrConfig) {
+        return toSVG(encode(content, qrConfig), qrConfig);
     }
 
     /**
-     * Decodes a QR code or barcode image into text.
+     * Generates a PNG format QR code image as a byte array.
      *
-     * @param image The {@link Image} object of the QR code.
-     * @return The decoded text.
+     * @param content The content to encode in the QR code.
+     * @param width   The width of the QR code image.
+     * @param height  The height of the QR code image.
+     * @return The QR code image as a byte array.
      */
-    public static String decode(final Image image) {
-        return decode(image, true, false);
+    public static byte[] generatePng(final String content, final int width, final int height) {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        generate(content, width, height, ImageKit.IMAGE_TYPE_PNG, out);
+        return out.toByteArray();
     }
 
     /**
-     * Decodes a QR code or barcode image into text. This method attempts to parse using both {@link HybridBinarizer}
-     * and {@link GlobalHistogramBinarizer} modes. Note that some QR codes without a logo may fail to parse in
-     * PureBarcode mode, in which case this option should be set to {@code false}.
+     * Generates a PNG format QR code image as a byte array with custom configuration.
      *
-     * @param image         The {@link Image} object of the QR code.
-     * @param isTryHarder   Whether to optimize for accuracy (try harder).
-     * @param isPureBarcode Whether to use pure barcode mode (for scanning QR codes with logos, set to {@code true}).
-     * @return The decoded text.
+     * @param content The content to encode in the QR code.
+     * @param config  QR code configuration, including width, height, margin, color, etc.
+     * @return The QR code image as a byte array.
      */
-    public static String decode(final Image image, final boolean isTryHarder, final boolean isPureBarcode) {
-        return QrDecoder.of(isTryHarder, isPureBarcode).decode(image);
+    public static byte[] generatePng(final String content, final QrConfig config) {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        generate(content, config, ImageKit.IMAGE_TYPE_PNG, out);
+        return out.toByteArray();
     }
 
     /**
-     * Decodes a QR code or barcode image into text with custom decoding hints. This method attempts to parse using both
-     * {@link HybridBinarizer} and {@link GlobalHistogramBinarizer} modes.
+     * Converts a {@link BitMatrix} to an ASCII Art character representation of a QR code.
      *
-     * @param image The {@link Image} object of the QR code.
-     * @param hints Custom scanning configuration, including algorithm, encoding, complex mode, etc.
-     * @return The decoded text.
+     * @param matrix The {@link BitMatrix} to convert.
+     * @param config The {@link QrConfig} for ASCII Art rendering.
+     * @return The ASCII Art character representation of the QR code.
      */
-    public static String decode(final Image image, final Map<DecodeHintType, Object> hints) {
-        return QrDecoder.of(hints).decode(image);
+    public static String toAsciiArt(final BitMatrix matrix, final QrConfig config) {
+        final StringBuilder result = new StringBuilder();
+        new AsciiArtRender(config).render(matrix, result);
+        return result.toString();
     }
 
     /**
@@ -331,17 +366,6 @@ public class QrCodeKit {
     }
 
     /**
-     * Generates an SVG vector graphic of a QR code.
-     *
-     * @param content  The content to encode in the QR code.
-     * @param qrConfig QR code configuration, including width, height, margin, color, etc.
-     * @return The SVG vector graphic as a string.
-     */
-    public static String generateAsSvg(final String content, final QrConfig qrConfig) {
-        return toSVG(encode(content, qrConfig), qrConfig);
-    }
-
-    /**
      * Converts a {@link BitMatrix} to an SVG string.
      *
      * @param matrix The {@link BitMatrix} to convert.
@@ -352,40 +376,6 @@ public class QrCodeKit {
         final StringBuilder result = new StringBuilder();
         new SVGRender(config).render(matrix, result);
         return result.toString();
-    }
-
-    /**
-     * Generates an ASCII Art character representation of a QR code.
-     *
-     * @param content  The content to encode in the QR code.
-     * @param qrConfig QR code configuration, only width, height, and margin are effective.
-     * @return The ASCII Art character representation of the QR code.
-     */
-    public static String generateAsAsciiArt(final String content, final QrConfig qrConfig) {
-        return toAsciiArt(encode(content, qrConfig), qrConfig);
-    }
-
-    /**
-     * Converts a {@link BitMatrix} to an ASCII Art character representation of a QR code.
-     *
-     * @param matrix The {@link BitMatrix} to convert.
-     * @param config The {@link QrConfig} for ASCII Art rendering.
-     * @return The ASCII Art character representation of the QR code.
-     */
-    public static String toAsciiArt(final BitMatrix matrix, final QrConfig config) {
-        final StringBuilder result = new StringBuilder();
-        new AsciiArtRender(config).render(matrix, result);
-        return result.toString();
-    }
-
-    /**
-     * Converts text to a Base64 encoded Data URI.
-     *
-     * @param txt The text to be converted to a Base64 encoded Data URI.
-     * @return The converted Base64 encoded Data URI string.
-     */
-    private static String txtToBase64DataUri(final String txt) {
-        return UrlKit.getDataUriBase64("text/plain", Base64.encode(txt));
     }
 
     /**
@@ -400,6 +390,16 @@ public class QrCodeKit {
      */
     private static String svgToBase64DataUri(final String svg) {
         return UrlKit.getDataUriBase64("image/svg+xml", Base64.encode(svg));
+    }
+
+    /**
+     * Converts text to a Base64 encoded Data URI.
+     *
+     * @param txt The text to be converted to a Base64 encoded Data URI.
+     * @return The converted Base64 encoded Data URI string.
+     */
+    private static String txtToBase64DataUri(final String txt) {
+        return UrlKit.getDataUriBase64("text/plain", Base64.encode(txt));
     }
 
 }

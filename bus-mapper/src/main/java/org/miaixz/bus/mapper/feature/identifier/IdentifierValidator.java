@@ -218,6 +218,16 @@ public class IdentifierValidator {
     }
 
     /**
+     * Tests whether identifier validation is enabled for a datasource namespace.
+     *
+     * @param datasourceKey datasource namespace
+     * @return {@code true} when validation is enabled
+     */
+    public boolean isEnabled(String datasourceKey) {
+        return enabled(properties, datasourceKey);
+    }
+
+    /**
      * Captures immutable lookup rules for the active metadata connection. The returned value contains no connection
      * handle and must not be used as a substitute for reserved-word validation.
      *
@@ -283,197 +293,6 @@ public class IdentifierValidator {
             }
         }
         return v;
-    }
-
-    /**
-     * Determines whether any effective scope requires the validator.
-     *
-     * @param properties mapper options, or {@code null} for defaults
-     * @return {@code true} if validation is enabled for at least one effective scope
-     */
-    private static boolean required(Properties properties) {
-        if (enabled(properties, Normal.DEFAULT)) {
-            return true;
-        }
-        for (String namespace : MapperOptions.resolveNamespaceNames(properties)) {
-            if (enabled(properties, namespace)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Resolves enablement with namespace, shared, default, then enabled-default precedence.
-     *
-     * @param properties    mapper options, or {@code null} for defaults
-     * @param datasourceKey the datasource namespace; blank values use the default namespace
-     * @return {@code true} if identifier validation is enabled for the namespace
-     */
-    private static boolean enabled(Properties properties, String datasourceKey) {
-        if (properties == null) {
-            return true;
-        }
-        String key = datasourceKey == null || datasourceKey.isBlank() ? Normal.DEFAULT : datasourceKey;
-        String suffix = Symbol.DOT + Args.IDENTIFIER_KEY + Symbol.DOT + Args.PROP_ENABLED;
-        String value = properties.getProperty(key + suffix);
-        if (value == null) {
-            value = properties.getProperty(Args.SHARED_KEY + suffix);
-        }
-        if (value == null) {
-            value = properties.getProperty(Normal.DEFAULT + suffix, Boolean.TRUE.toString());
-        }
-        return Boolean.parseBoolean(value);
-    }
-
-    /**
-     * Adds PostgreSQL words whose server-side category requires identifier quoting.
-     *
-     * @param connection    the PostgreSQL connection used to read keyword classifications
-     * @param reservedWords the mutable set receiving normalized reserved words
-     * @throws SQLException if the server keyword classifications cannot be read
-     */
-    private static void addPostgreSqlReservedWords(Connection connection, Set<String> reservedWords)
-            throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(POSTGRESQL_RESERVED_WORDS_SQL);
-                ResultSet resultSet = statement.executeQuery()) {
-            while (resultSet.next()) {
-                addWord(reservedWords, resultSet.getString(1));
-            }
-        }
-    }
-
-    /**
-     * Adds JDBC-reported database keywords for drivers without a more precise classification source.
-     *
-     * @param metadata      the database metadata supplying SQL keywords
-     * @param reservedWords the mutable set receiving normalized keywords
-     * @throws SQLException if the driver cannot provide SQL keywords
-     */
-    private static void addJdbcKeywords(DatabaseMetaData metadata, Set<String> reservedWords) throws SQLException {
-        String keywords = metadata.getSQLKeywords();
-        if (keywords != null) {
-            for (String keyword : keywords.split(Symbol.COMMA)) {
-                addWord(reservedWords, keyword);
-            }
-        }
-    }
-
-    /**
-     * Normalizes and adds one non-empty word.
-     *
-     * @param reservedWords the mutable set receiving the word
-     * @param word          the word to normalize; null or blank values are ignored
-     */
-    private static void addWord(Set<String> reservedWords, String word) {
-        String normalized = normalize(word);
-        if (!normalized.isEmpty()) {
-            reservedWords.add(normalized);
-        }
-    }
-
-    /**
-     * Adds a non-duplicate quote rule.
-     *
-     * @param quotes the mutable list of supported quote rules
-     * @param quote  the rule to add if not already present
-     */
-    private static void addQuote(List<Quote> quotes, Quote quote) {
-        if (!quotes.contains(quote)) {
-            quotes.add(quote);
-        }
-    }
-
-    /**
-     * Removes qualification and common explicit quotes for comparisons and suggestions.
-     *
-     * @param identifier the possibly qualified and quoted identifier
-     * @return the trimmed simple name without common surrounding quotes, or an empty string for {@code null}
-     */
-    private static String plain(String identifier) {
-        if (identifier == null) {
-            return Normal.EMPTY;
-        }
-        String value = identifier.trim();
-        int dot = value.lastIndexOf(Symbol.C_DOT);
-        if (dot >= 0) {
-            value = value.substring(dot + 1);
-        }
-        if (value.length() > 1 && ((value.startsWith(Symbol.DOUBLE_QUOTES) && value.endsWith(Symbol.DOUBLE_QUOTES))
-                || (value.startsWith(Symbol.BACKTICK) && value.endsWith(Symbol.BACKTICK))
-                || (value.startsWith(Symbol.BRACKET_LEFT) && value.endsWith(Symbol.BRACKET_RIGHT)))) {
-            value = value.substring(1, value.length() - 1);
-        }
-        return value;
-    }
-
-    /**
-     * Joins physical columns for diagnostics.
-     *
-     * @param columns the physical column names, or {@code null}
-     * @return comma-separated column names, or {@code null} when the list is null
-     */
-    private static String joined(List<String> columns) {
-        return columns == null ? null : String.join(Symbol.COMMA, columns);
-    }
-
-    /**
-     * Creates an immutable normalized word set.
-     *
-     * @param values the words to normalize; null and blank entries are ignored
-     * @return an immutable set of normalized, non-empty words
-     */
-    private static Set<String> words(String... values) {
-        Set<String> words = new LinkedHashSet<>();
-        if (values != null) {
-            for (String value : values) {
-                String normalized = normalize(value);
-                if (!normalized.isEmpty()) {
-                    words.add(normalized);
-                }
-            }
-        }
-        return Set.copyOf(words);
-    }
-
-    /**
-     * Normalizes a keyword.
-     *
-     * @param value the keyword to normalize
-     * @return the trimmed uppercase keyword, or an empty string for {@code null}
-     */
-    private static String normalize(String value) {
-        return value == null ? Normal.EMPTY : StringKit.toUpperCase(value.trim());
-    }
-
-    /**
-     * Normalizes an optional JDBC value.
-     *
-     * @param value the optional JDBC metadata value
-     * @return the original value, or an empty string for {@code null}
-     */
-    private static String value(String value) {
-        return value == null ? Normal.EMPTY : value;
-    }
-
-    /**
-     * Formats an optional diagnostic value.
-     *
-     * @param value the optional diagnostic value
-     * @return the original value, or a dash for null or blank values
-     */
-    private static String display(String value) {
-        return value == null || value.isBlank() ? Symbol.MINUS : value;
-    }
-
-    /**
-     * Tests whether identifier validation is enabled for a datasource namespace.
-     *
-     * @param datasourceKey datasource namespace
-     * @return {@code true} when validation is enabled
-     */
-    public boolean isEnabled(String datasourceKey) {
-        return enabled(properties, datasourceKey);
     }
 
     /**
@@ -550,53 +369,181 @@ public class IdentifierValidator {
     }
 
     /**
-     * Resolves and caches the database identifier policy for a connection.
+     * Adds referenced columns that are not already represented by an exact mapped column.
      *
-     * @param connection the connection whose database rules are required
-     * @return the immutable policy cached for the database identity
-     * @throws SQLException if database metadata or keyword rules cannot be read
+     * @param entries       the mutable list receiving column-reference entries
+     * @param table         the entity table metadata used to resolve mapped columns
+     * @param entity        the entity class name used in diagnostics
+     * @param physicalTable the resolved physical table name
+     * @param columns       the referenced physical column names; null lists are ignored
      */
-    private Policy policy(Connection connection) throws SQLException {
-        DatabaseMetaData metadata = connection.getMetaData();
-        DatabaseKey key = new DatabaseKey(value(metadata.getURL()), value(metadata.getDatabaseProductName()),
-                value(metadata.getDatabaseProductVersion()));
-        Policy cached = policies.get(key);
-        if (cached != null) {
-            return cached;
+    private void addColumnReferences(
+            List<Entry> entries,
+            TableMeta table,
+            String entity,
+            String physicalTable,
+            List<String> columns) {
+        if (columns == null) {
+            return;
         }
-        Policy resolved = policy(connection, metadata, key);
-        Policy previous = policies.putIfAbsent(key, resolved);
-        return previous == null ? resolved : previous;
+        for (String column : columns) {
+            ColumnMeta mapped = mapped(table, column);
+            if (mapped == null || mapped.column() == null || !plain(mapped.column()).equalsIgnoreCase(plain(column))) {
+                entries.add(
+                        new Entry("COLUMN_REFERENCE", entity, mapped == null ? null : mapped.property(), physicalTable,
+                                column, column, column, "value", false));
+            }
+        }
     }
 
     /**
-     * Builds one immutable policy from JDBC metadata and database-native keyword classification when available.
+     * Adds JDBC-reported database keywords for drivers without a more precise classification source.
      *
-     * @param connection the connection used to obtain database-native keywords
-     * @param metadata   the JDBC metadata supplying keywords and identifier quotes
-     * @param key        the database identity, including its product name
-     * @return the immutable reserved-word and quoting policy
-     * @throws SQLException if keyword or quoting metadata cannot be read
+     * @param metadata      the database metadata supplying SQL keywords
+     * @param reservedWords the mutable set receiving normalized keywords
+     * @throws SQLException if the driver cannot provide SQL keywords
      */
-    private Policy policy(Connection connection, DatabaseMetaData metadata, DatabaseKey key) throws SQLException {
-        Set<String> reservedWords = new LinkedHashSet<>(STANDARD_RESERVED_WORDS);
-        String product = StringKit.toLowerCase(key.product());
-        if (product.contains("postgresql")) {
-            addPostgreSqlReservedWords(connection, reservedWords);
-        } else {
-            addJdbcKeywords(metadata, reservedWords);
+    private static void addJdbcKeywords(DatabaseMetaData metadata, Set<String> reservedWords) throws SQLException {
+        String keywords = metadata.getSQLKeywords();
+        if (keywords != null) {
+            for (String keyword : keywords.split(Symbol.COMMA)) {
+                addWord(reservedWords, keyword);
+            }
         }
-        List<Quote> quotes = new ArrayList<>();
-        String quote = metadata.getIdentifierQuoteString();
-        if (quote != null && !quote.isBlank()) {
-            addQuote(quotes, new Quote(quote, quote, quote + quote));
+    }
+
+    /**
+     * Adds an optional qualified identifier when present.
+     *
+     * @param entries    the mutable list receiving the identifier entry
+     * @param type       the identifier category used in diagnostics
+     * @param entity     the entity class name used in diagnostics
+     * @param table      the physical table name used in diagnostics
+     * @param identifier the optional identifier; null or blank values are ignored
+     * @param suffix     the suffix used to disambiguate replacement suggestions
+     * @param qualified  whether the identifier may contain qualified name parts
+     */
+    private void addOptional(
+            List<Entry> entries,
+            String type,
+            String entity,
+            String table,
+            String identifier,
+            String suffix,
+            boolean qualified) {
+        if (identifier != null && !identifier.isBlank()) {
+            entries.add(new Entry(type, entity, null, table, null, identifier, identifier, suffix, qualified));
         }
-        if (product.contains("sql server")) {
-            addQuote(
-                    quotes,
-                    new Quote(Symbol.BRACKET_LEFT, Symbol.BRACKET_RIGHT, Symbol.BRACKET_RIGHT + Symbol.BRACKET_RIGHT));
+    }
+
+    /**
+     * Adds PostgreSQL words whose server-side category requires identifier quoting.
+     *
+     * @param connection    the PostgreSQL connection used to read keyword classifications
+     * @param reservedWords the mutable set receiving normalized reserved words
+     * @throws SQLException if the server keyword classifications cannot be read
+     */
+    private static void addPostgreSqlReservedWords(Connection connection, Set<String> reservedWords)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(POSTGRESQL_RESERVED_WORDS_SQL);
+                ResultSet resultSet = statement.executeQuery()) {
+            while (resultSet.next()) {
+                addWord(reservedWords, resultSet.getString(1));
+            }
         }
-        return new Policy(key.product(), Set.copyOf(reservedWords), List.copyOf(quotes));
+    }
+
+    /**
+     * Adds a non-duplicate quote rule.
+     *
+     * @param quotes the mutable list of supported quote rules
+     * @param quote  the rule to add if not already present
+     */
+    private static void addQuote(List<Quote> quotes, Quote quote) {
+        if (!quotes.contains(quote)) {
+            quotes.add(quote);
+        }
+    }
+
+    /**
+     * Normalizes and adds one non-empty word.
+     *
+     * @param reservedWords the mutable set receiving the word
+     * @param word          the word to normalize; null or blank values are ignored
+     */
+    private static void addWord(Set<String> reservedWords, String word) {
+        String normalized = normalize(word);
+        if (!normalized.isEmpty()) {
+            reservedWords.add(normalized);
+        }
+    }
+
+    /**
+     * Applies effective affix rules while retaining an explicit table quote.
+     *
+     * @param table  the physical table name, optionally quoted
+     * @param config the effective affix configuration, or {@code null}
+     * @return the affixed table name, retaining surrounding quotes; the original name when no rules apply
+     */
+    private String affixed(String table, AffixRuleConfig config) {
+        if (table == null || config == null || config.getProvider() == null) {
+            return table;
+        }
+        String prefix = config.getProvider().getPrefix();
+        String suffix = config.getProvider().getSuffix();
+        String simple = plain(table);
+        List<String> prefixIgnore = config.getPrefixIgnore();
+        List<String> suffixIgnore = config.getSuffixIgnore();
+        boolean ignorePrefix = prefixIgnore != null && prefixIgnore.stream().anyMatch(simple::equalsIgnoreCase);
+        boolean ignoreSuffix = suffixIgnore != null && suffixIgnore.stream().anyMatch(simple::equalsIgnoreCase);
+        if ((prefix == null || prefix.isBlank() || ignorePrefix)
+                && (suffix == null || suffix.isBlank() || ignoreSuffix)) {
+            return table;
+        }
+        String physical = (prefix == null || prefix.isBlank() || ignorePrefix || simple.startsWith(prefix)
+                ? Normal.EMPTY
+                : prefix) + simple
+                + (suffix == null || suffix.isBlank() || ignoreSuffix || simple.endsWith(suffix) ? Normal.EMPTY
+                        : suffix);
+        if (table.length() > 1 && ((table.startsWith(Symbol.DOUBLE_QUOTES) && table.endsWith(Symbol.DOUBLE_QUOTES))
+                || (table.startsWith(Symbol.BACKTICK) && table.endsWith(Symbol.BACKTICK))
+                || (table.startsWith(Symbol.BRACKET_LEFT) && table.endsWith(Symbol.BRACKET_RIGHT)))) {
+            return table.substring(0, 1) + physical + table.substring(table.length() - 1);
+        }
+        return physical;
+    }
+
+    /**
+     * Formats an optional diagnostic value.
+     *
+     * @param value the optional diagnostic value
+     * @return the original value, or a dash for null or blank values
+     */
+    private static String display(String value) {
+        return value == null || value.isBlank() ? Symbol.MINUS : value;
+    }
+
+    /**
+     * Resolves enablement with namespace, shared, default, then enabled-default precedence.
+     *
+     * @param properties    mapper options, or {@code null} for defaults
+     * @param datasourceKey the datasource namespace; blank values use the default namespace
+     * @return {@code true} if identifier validation is enabled for the namespace
+     */
+    private static boolean enabled(Properties properties, String datasourceKey) {
+        if (properties == null) {
+            return true;
+        }
+        String key = datasourceKey == null || datasourceKey.isBlank() ? Normal.DEFAULT : datasourceKey;
+        String suffix = Symbol.DOT + Args.IDENTIFIER_KEY + Symbol.DOT + Args.PROP_ENABLED;
+        String value = properties.getProperty(key + suffix);
+        if (value == null) {
+            value = properties.getProperty(Args.SHARED_KEY + suffix);
+        }
+        if (value == null) {
+            value = properties.getProperty(Normal.DEFAULT + suffix, Boolean.TRUE.toString());
+        }
+        return Boolean.parseBoolean(value);
     }
 
     /**
@@ -658,121 +605,25 @@ public class IdentifierValidator {
     }
 
     /**
-     * Adds an optional qualified identifier when present.
+     * Tests quote escaping inside an explicitly quoted identifier.
      *
-     * @param entries    the mutable list receiving the identifier entry
-     * @param type       the identifier category used in diagnostics
-     * @param entity     the entity class name used in diagnostics
-     * @param table      the physical table name used in diagnostics
-     * @param identifier the optional identifier; null or blank values are ignored
-     * @param suffix     the suffix used to disambiguate replacement suggestions
-     * @param qualified  whether the identifier may contain qualified name parts
+     * @param content the identifier content without its surrounding quotes
+     * @param quote   the quote rule defining escaped closing sequences
+     * @return {@code true} if every closing quote inside the content is escaped
      */
-    private void addOptional(
-            List<Entry> entries,
-            String type,
-            String entity,
-            String table,
-            String identifier,
-            String suffix,
-            boolean qualified) {
-        if (identifier != null && !identifier.isBlank()) {
-            entries.add(new Entry(type, entity, null, table, null, identifier, identifier, suffix, qualified));
-        }
-    }
-
-    /**
-     * Adds referenced columns that are not already represented by an exact mapped column.
-     *
-     * @param entries       the mutable list receiving column-reference entries
-     * @param table         the entity table metadata used to resolve mapped columns
-     * @param entity        the entity class name used in diagnostics
-     * @param physicalTable the resolved physical table name
-     * @param columns       the referenced physical column names; null lists are ignored
-     */
-    private void addColumnReferences(
-            List<Entry> entries,
-            TableMeta table,
-            String entity,
-            String physicalTable,
-            List<String> columns) {
-        if (columns == null) {
-            return;
-        }
-        for (String column : columns) {
-            ColumnMeta mapped = mapped(table, column);
-            if (mapped == null || mapped.column() == null || !plain(mapped.column()).equalsIgnoreCase(plain(column))) {
-                entries.add(
-                        new Entry("COLUMN_REFERENCE", entity, mapped == null ? null : mapped.property(), physicalTable,
-                                column, column, column, "value", false));
+    private static boolean escaped(String content, Quote quote) {
+        int index = 0;
+        while (index < content.length()) {
+            int end = content.indexOf(quote.end(), index);
+            if (end < 0) {
+                return true;
             }
+            if (!content.startsWith(quote.escapedEnd(), end)) {
+                return false;
+            }
+            index = end + quote.escapedEnd().length();
         }
-    }
-
-    /**
-     * Finds a mapped column for a physical column reference.
-     *
-     * @param table  the entity table metadata to search
-     * @param column the physical column reference to match
-     * @return the first matching mapped column, or {@code null} when none matches
-     */
-    private ColumnMeta mapped(TableMeta table, String column) {
-        String target = plain(column);
-        return table.columns().stream().filter(value -> plain(value.column()).equalsIgnoreCase(target)).findFirst()
-                .orElse(null);
-    }
-
-    /**
-     * Resolves Java properties corresponding to physical columns.
-     *
-     * @param table   the entity table metadata used to resolve properties
-     * @param columns the physical column names in declaration order
-     * @return comma-separated property names with dashes for missing mappings, or {@code null} for an empty list
-     */
-    private String properties(TableMeta table, List<String> columns) {
-        if (columns == null || columns.isEmpty()) {
-            return null;
-        }
-        return columns.stream().map(column -> mapped(table, column))
-                .map(
-                        value -> value == null || value.property() == null || value.property().isBlank() ? Symbol.MINUS
-                                : value.property())
-                .collect(Collectors.joining(Symbol.COMMA));
-    }
-
-    /**
-     * Applies effective affix rules while retaining an explicit table quote.
-     *
-     * @param table  the physical table name, optionally quoted
-     * @param config the effective affix configuration, or {@code null}
-     * @return the affixed table name, retaining surrounding quotes; the original name when no rules apply
-     */
-    private String affixed(String table, AffixRuleConfig config) {
-        if (table == null || config == null || config.getProvider() == null) {
-            return table;
-        }
-        String prefix = config.getProvider().getPrefix();
-        String suffix = config.getProvider().getSuffix();
-        String simple = plain(table);
-        List<String> prefixIgnore = config.getPrefixIgnore();
-        List<String> suffixIgnore = config.getSuffixIgnore();
-        boolean ignorePrefix = prefixIgnore != null && prefixIgnore.stream().anyMatch(simple::equalsIgnoreCase);
-        boolean ignoreSuffix = suffixIgnore != null && suffixIgnore.stream().anyMatch(simple::equalsIgnoreCase);
-        if ((prefix == null || prefix.isBlank() || ignorePrefix)
-                && (suffix == null || suffix.isBlank() || ignoreSuffix)) {
-            return table;
-        }
-        String physical = (prefix == null || prefix.isBlank() || ignorePrefix || simple.startsWith(prefix)
-                ? Normal.EMPTY
-                : prefix) + simple
-                + (suffix == null || suffix.isBlank() || ignoreSuffix || simple.endsWith(suffix) ? Normal.EMPTY
-                        : suffix);
-        if (table.length() > 1 && ((table.startsWith(Symbol.DOUBLE_QUOTES) && table.endsWith(Symbol.DOUBLE_QUOTES))
-                || (table.startsWith(Symbol.BACKTICK) && table.endsWith(Symbol.BACKTICK))
-                || (table.startsWith(Symbol.BRACKET_LEFT) && table.endsWith(Symbol.BRACKET_RIGHT)))) {
-            return table.substring(0, 1) + physical + table.substring(table.length() - 1);
-        }
-        return physical;
+        return true;
     }
 
     /**
@@ -808,54 +659,174 @@ public class IdentifierValidator {
     }
 
     /**
-     * Returns a violation reason, or {@code null} when the identifier is valid.
+     * Joins physical columns for diagnostics.
      *
-     * @param policy     the database reserved-word and quoting rules
-     * @param identifier the simple identifier to validate
-     * @return the violation reason, or {@code null} when the identifier is valid
+     * @param columns the physical column names, or {@code null}
+     * @return comma-separated column names, or {@code null} when the list is null
      */
-    private String violation(Policy policy, String identifier) {
-        if (identifier == null || identifier.isBlank()) {
-            return "identifier is blank";
-        }
-        String value = identifier.trim();
-        for (Quote quote : policy.quotes()) {
-            boolean starts = value.startsWith(quote.start());
-            boolean ends = value.endsWith(quote.end());
-            if (starts || ends) {
-                if (!starts || !ends || value.length() <= quote.start().length() + quote.end().length()) {
-                    return "identifier quote is not closed or is empty";
-                }
-                String content = value.substring(quote.start().length(), value.length() - quote.end().length());
-                return escaped(content, quote) ? null : "identifier contains an unescaped quote";
-            }
-        }
-        if (!IDENTIFIER_PATTERN.matcher(value).matches()) {
-            return "identifier contains unsupported characters or delimiters";
-        }
-        return policy.reservedWords().contains(normalize(value)) ? "reserved word" : null;
+    private static String joined(List<String> columns) {
+        return columns == null ? null : String.join(Symbol.COMMA, columns);
     }
 
     /**
-     * Tests quote escaping inside an explicitly quoted identifier.
+     * Finds a mapped column for a physical column reference.
      *
-     * @param content the identifier content without its surrounding quotes
-     * @param quote   the quote rule defining escaped closing sequences
-     * @return {@code true} if every closing quote inside the content is escaped
+     * @param table  the entity table metadata to search
+     * @param column the physical column reference to match
+     * @return the first matching mapped column, or {@code null} when none matches
      */
-    private static boolean escaped(String content, Quote quote) {
-        int index = 0;
-        while (index < content.length()) {
-            int end = content.indexOf(quote.end(), index);
-            if (end < 0) {
+    private ColumnMeta mapped(TableMeta table, String column) {
+        String target = plain(column);
+        return table.columns().stream().filter(value -> plain(value.column()).equalsIgnoreCase(target)).findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * Builds one detailed diagnostic line.
+     *
+     * @param entry      the identifier and its entity mapping context
+     * @param identifier the invalid identifier or qualified name part
+     * @param reason     the validation failure reason
+     * @param suggestion the proposed replacement name
+     * @return a diagnostic line containing mapping context, failure reason and replacement suggestion
+     */
+    private String message(Entry entry, String identifier, String reason, String suggestion) {
+        return "type=" + entry.type() + ", entity=" + display(entry.entity()) + ", property="
+                + display(entry.property()) + ", table=" + display(entry.table()) + ", column="
+                + display(entry.column()) + ", identifier=" + display(identifier) + ", reason=" + reason
+                + ", suggestion=" + suggestion;
+    }
+
+    /**
+     * Normalizes a keyword.
+     *
+     * @param value the keyword to normalize
+     * @return the trimmed uppercase keyword, or an empty string for {@code null}
+     */
+    private static String normalize(String value) {
+        return value == null ? Normal.EMPTY : StringKit.toUpperCase(value.trim());
+    }
+
+    /**
+     * Finds a quote rule opening at an identifier position.
+     *
+     * @param policy     the supported database quote rules
+     * @param identifier the identifier being scanned
+     * @param index      the character offset at which to check for an opening quote
+     * @return the first matching quote rule, or {@code null} when none matches
+     */
+    private static Quote opening(Policy policy, String identifier, int index) {
+        return policy.quotes().stream().filter(quote -> identifier.startsWith(quote.start(), index)).findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * Removes qualification and common explicit quotes for comparisons and suggestions.
+     *
+     * @param identifier the possibly qualified and quoted identifier
+     * @return the trimmed simple name without common surrounding quotes, or an empty string for {@code null}
+     */
+    private static String plain(String identifier) {
+        if (identifier == null) {
+            return Normal.EMPTY;
+        }
+        String value = identifier.trim();
+        int dot = value.lastIndexOf(Symbol.C_DOT);
+        if (dot >= 0) {
+            value = value.substring(dot + 1);
+        }
+        if (value.length() > 1 && ((value.startsWith(Symbol.DOUBLE_QUOTES) && value.endsWith(Symbol.DOUBLE_QUOTES))
+                || (value.startsWith(Symbol.BACKTICK) && value.endsWith(Symbol.BACKTICK))
+                || (value.startsWith(Symbol.BRACKET_LEFT) && value.endsWith(Symbol.BRACKET_RIGHT)))) {
+            value = value.substring(1, value.length() - 1);
+        }
+        return value;
+    }
+
+    /**
+     * Resolves and caches the database identifier policy for a connection.
+     *
+     * @param connection the connection whose database rules are required
+     * @return the immutable policy cached for the database identity
+     * @throws SQLException if database metadata or keyword rules cannot be read
+     */
+    private Policy policy(Connection connection) throws SQLException {
+        DatabaseMetaData metadata = connection.getMetaData();
+        DatabaseKey key = new DatabaseKey(value(metadata.getURL()), value(metadata.getDatabaseProductName()),
+                value(metadata.getDatabaseProductVersion()));
+        Policy cached = policies.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        Policy resolved = policy(connection, metadata, key);
+        Policy previous = policies.putIfAbsent(key, resolved);
+        return previous == null ? resolved : previous;
+    }
+
+    /**
+     * Builds one immutable policy from JDBC metadata and database-native keyword classification when available.
+     *
+     * @param connection the connection used to obtain database-native keywords
+     * @param metadata   the JDBC metadata supplying keywords and identifier quotes
+     * @param key        the database identity, including its product name
+     * @return the immutable reserved-word and quoting policy
+     * @throws SQLException if keyword or quoting metadata cannot be read
+     */
+    private Policy policy(Connection connection, DatabaseMetaData metadata, DatabaseKey key) throws SQLException {
+        Set<String> reservedWords = new LinkedHashSet<>(STANDARD_RESERVED_WORDS);
+        String product = StringKit.toLowerCase(key.product());
+        if (product.contains("postgresql")) {
+            addPostgreSqlReservedWords(connection, reservedWords);
+        } else {
+            addJdbcKeywords(metadata, reservedWords);
+        }
+        List<Quote> quotes = new ArrayList<>();
+        String quote = metadata.getIdentifierQuoteString();
+        if (quote != null && !quote.isBlank()) {
+            addQuote(quotes, new Quote(quote, quote, quote + quote));
+        }
+        if (product.contains("sql server")) {
+            addQuote(
+                    quotes,
+                    new Quote(Symbol.BRACKET_LEFT, Symbol.BRACKET_RIGHT, Symbol.BRACKET_RIGHT + Symbol.BRACKET_RIGHT));
+        }
+        return new Policy(key.product(), Set.copyOf(reservedWords), List.copyOf(quotes));
+    }
+
+    /**
+     * Resolves Java properties corresponding to physical columns.
+     *
+     * @param table   the entity table metadata used to resolve properties
+     * @param columns the physical column names in declaration order
+     * @return comma-separated property names with dashes for missing mappings, or {@code null} for an empty list
+     */
+    private String properties(TableMeta table, List<String> columns) {
+        if (columns == null || columns.isEmpty()) {
+            return null;
+        }
+        return columns.stream().map(column -> mapped(table, column))
+                .map(
+                        value -> value == null || value.property() == null || value.property().isBlank() ? Symbol.MINUS
+                                : value.property())
+                .collect(Collectors.joining(Symbol.COMMA));
+    }
+
+    /**
+     * Determines whether any effective scope requires the validator.
+     *
+     * @param properties mapper options, or {@code null} for defaults
+     * @return {@code true} if validation is enabled for at least one effective scope
+     */
+    private static boolean required(Properties properties) {
+        if (enabled(properties, Normal.DEFAULT)) {
+            return true;
+        }
+        for (String namespace : MapperOptions.resolveNamespaceNames(properties)) {
+            if (enabled(properties, namespace)) {
                 return true;
             }
-            if (!content.startsWith(quote.escapedEnd(), end)) {
-                return false;
-            }
-            index = end + quote.escapedEnd().length();
         }
-        return true;
+        return false;
     }
 
     /**
@@ -901,19 +872,6 @@ public class IdentifierValidator {
     }
 
     /**
-     * Finds a quote rule opening at an identifier position.
-     *
-     * @param policy     the supported database quote rules
-     * @param identifier the identifier being scanned
-     * @param index      the character offset at which to check for an opening quote
-     * @return the first matching quote rule, or {@code null} when none matches
-     */
-    private static Quote opening(Policy policy, String identifier, int index) {
-        return policy.quotes().stream().filter(quote -> identifier.startsWith(quote.start(), index)).findFirst()
-                .orElse(null);
-    }
-
-    /**
      * Builds one stable replacement suggestion without applying it.
      *
      * @param policy the database reserved-word and quoting rules
@@ -934,19 +892,61 @@ public class IdentifierValidator {
     }
 
     /**
-     * Builds one detailed diagnostic line.
+     * Normalizes an optional JDBC value.
      *
-     * @param entry      the identifier and its entity mapping context
-     * @param identifier the invalid identifier or qualified name part
-     * @param reason     the validation failure reason
-     * @param suggestion the proposed replacement name
-     * @return a diagnostic line containing mapping context, failure reason and replacement suggestion
+     * @param value the optional JDBC metadata value
+     * @return the original value, or an empty string for {@code null}
      */
-    private String message(Entry entry, String identifier, String reason, String suggestion) {
-        return "type=" + entry.type() + ", entity=" + display(entry.entity()) + ", property="
-                + display(entry.property()) + ", table=" + display(entry.table()) + ", column="
-                + display(entry.column()) + ", identifier=" + display(identifier) + ", reason=" + reason
-                + ", suggestion=" + suggestion;
+    private static String value(String value) {
+        return value == null ? Normal.EMPTY : value;
+    }
+
+    /**
+     * Returns a violation reason, or {@code null} when the identifier is valid.
+     *
+     * @param policy     the database reserved-word and quoting rules
+     * @param identifier the simple identifier to validate
+     * @return the violation reason, or {@code null} when the identifier is valid
+     */
+    private String violation(Policy policy, String identifier) {
+        if (identifier == null || identifier.isBlank()) {
+            return "identifier is blank";
+        }
+        String value = identifier.trim();
+        for (Quote quote : policy.quotes()) {
+            boolean starts = value.startsWith(quote.start());
+            boolean ends = value.endsWith(quote.end());
+            if (starts || ends) {
+                if (!starts || !ends || value.length() <= quote.start().length() + quote.end().length()) {
+                    return "identifier quote is not closed or is empty";
+                }
+                String content = value.substring(quote.start().length(), value.length() - quote.end().length());
+                return escaped(content, quote) ? null : "identifier contains an unescaped quote";
+            }
+        }
+        if (!IDENTIFIER_PATTERN.matcher(value).matches()) {
+            return "identifier contains unsupported characters or delimiters";
+        }
+        return policy.reservedWords().contains(normalize(value)) ? "reserved word" : null;
+    }
+
+    /**
+     * Creates an immutable normalized word set.
+     *
+     * @param values the words to normalize; null and blank entries are ignored
+     * @return an immutable set of normalized, non-empty words
+     */
+    private static Set<String> words(String... values) {
+        Set<String> words = new LinkedHashSet<>();
+        if (values != null) {
+            for (String value : values) {
+                String normalized = normalize(value);
+                if (!normalized.isEmpty()) {
+                    words.add(normalized);
+                }
+            }
+        }
+        return Set.copyOf(words);
     }
 
     /**
@@ -1039,13 +1039,14 @@ public class IdentifierValidator {
         }
 
         /**
-         * Splits a qualified mapping name while preserving delimiters and dots inside quoted components.
+         * Builds a key for an already physical JDBC name without applying mapping-side case folding again. Only
+         * databases that report fully insensitive identifiers receive case-insensitive comparison.
          *
-         * @param name the optionally qualified mapped name
-         * @return ordered components retaining their delimiters; a singleton null component for a null input
+         * @param actual the physical component returned by JDBC
+         * @return the comparison key, or an empty string for null
          */
-        public List<String> parts(String name) {
-            return IdentifierValidator.split(policy, name);
+        public String actualKey(String actual) {
+            return actual == null ? Normal.EMPTY : insensitive ? actual.toLowerCase(java.util.Locale.ROOT) : actual;
         }
 
         /**
@@ -1081,17 +1082,6 @@ public class IdentifierValidator {
         }
 
         /**
-         * Builds a key for an already physical JDBC name without applying mapping-side case folding again. Only
-         * databases that report fully insensitive identifiers receive case-insensitive comparison.
-         *
-         * @param actual the physical component returned by JDBC
-         * @return the comparison key, or an empty string for null
-         */
-        public String actualKey(String actual) {
-            return actual == null ? Normal.EMPTY : insensitive ? actual.toLowerCase(java.util.Locale.ROOT) : actual;
-        }
-
-        /**
          * Compares a physical JDBC component against one mapped component using their respective rules.
          *
          * @param actual the physical name returned by JDBC
@@ -1100,6 +1090,16 @@ public class IdentifierValidator {
          */
         public boolean matches(String actual, String mapped) {
             return actual != null && mapped != null && actualKey(actual).equals(key(mapped));
+        }
+
+        /**
+         * Splits a qualified mapping name while preserving delimiters and dots inside quoted components.
+         *
+         * @param name the optionally qualified mapped name
+         * @return ordered components retaining their delimiters; a singleton null component for a null input
+         */
+        public List<String> parts(String name) {
+            return IdentifierValidator.split(policy, name);
         }
 
     }

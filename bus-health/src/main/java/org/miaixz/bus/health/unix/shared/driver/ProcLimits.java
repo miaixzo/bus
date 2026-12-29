@@ -45,21 +45,6 @@ public class ProcLimits {
     }
 
     /**
-     * Queries {@code /proc/<pid>/limits} for a process open-file limit.
-     *
-     * @param processId The process ID.
-     * @param index     {@code 1} for the soft limit, {@code 2} for the hard limit.
-     * @return The limit, or {@code -1} if unavailable or unlimited.
-     */
-    public static long queryOpenFileLimit(long processId, int index) {
-        final String limitsPath = String.format(Locale.ROOT, "/proc/%d/limits", processId);
-        if (!Files.exists(Paths.get(limitsPath))) {
-            return -1;
-        }
-        return parseOpenFileLimit(Builder.readFile(limitsPath), index);
-    }
-
-    /**
      * Parses the open-file limit from {@code /proc/<pid>/limits} content.
      *
      * @param lines The lines of {@code /proc/<pid>/limits}.
@@ -77,6 +62,21 @@ public class ProcLimits {
             return -1;
         }
         return Parsing.parseLongOrDefault(split[index], -1);
+    }
+
+    /**
+     * Queries {@code /proc/<pid>/limits} for a process open-file limit.
+     *
+     * @param processId The process ID.
+     * @param index     {@code 1} for the soft limit, {@code 2} for the hard limit.
+     * @return The limit, or {@code -1} if unavailable or unlimited.
+     */
+    public static long queryOpenFileLimit(long processId, int index) {
+        final String limitsPath = String.format(Locale.ROOT, "/proc/%d/limits", processId);
+        if (!Files.exists(Paths.get(limitsPath))) {
+            return -1;
+        }
+        return parseOpenFileLimit(Builder.readFile(limitsPath), index);
     }
 
 }

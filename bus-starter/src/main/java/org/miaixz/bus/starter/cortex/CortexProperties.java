@@ -128,21 +128,12 @@ public class CortexProperties {
     }
 
     /**
-     * Resolves backend settings only when the registry creates its cache. Explicit local settings override the registry
-     * defaults, while a shared backend keeps its own defaults.
+     * Validates the cache expire ms.
      *
-     * @param binder binder for the local and shared cache prefixes
-     * @return effective options for the cache factory
+     * @return cache expiry in milliseconds
      */
-    Options cacheOptions(Binder binder) {
-        Options defaults = new Options();
-        defaults.setType("caffeine");
-        defaults.setMaxSize(Hybrid.DEFAULT_MAXIMUM_SIZE);
-        defaults.setExpire(requireCacheExpireMs());
-        if (cache != null) {
-            return binder.bind(GeniusBuilder.CORTEX + ".cache", Bindable.ofInstance(defaults)).orElse(defaults);
-        }
-        return binder.bind(GeniusBuilder.CACHE, Options.class).orElse(defaults);
+    public long requireCacheExpireMs() {
+        return cacheExpire.toMillis();
     }
 
     /**
@@ -164,15 +155,6 @@ public class CortexProperties {
     }
 
     /**
-     * Validates the cache expire ms.
-     *
-     * @return cache expiry in milliseconds
-     */
-    public long requireCacheExpireMs() {
-        return cacheExpire.toMillis();
-    }
-
-    /**
      * Returns a safe diagnostic representation of this configuration.
      *
      * @return safe diagnostic text
@@ -181,6 +163,24 @@ public class CortexProperties {
     public String toString() {
         return "CortexProperties[enabled=" + enabled + ", maxWatchesPerTenant=" + maxWatchesPerTenant + ", watchExpire="
                 + watchExpire + ", cacheExpire=" + cacheExpire + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Resolves backend settings only when the registry creates its cache. Explicit local settings override the registry
+     * defaults, while a shared backend keeps its own defaults.
+     *
+     * @param binder binder for the local and shared cache prefixes
+     * @return effective options for the cache factory
+     */
+    Options cacheOptions(Binder binder) {
+        Options defaults = new Options();
+        defaults.setType("caffeine");
+        defaults.setMaxSize(Hybrid.DEFAULT_MAXIMUM_SIZE);
+        defaults.setExpire(requireCacheExpireMs());
+        if (cache != null) {
+            return binder.bind(GeniusBuilder.CORTEX + ".cache", Bindable.ofInstance(defaults)).orElse(defaults);
+        }
+        return binder.bind(GeniusBuilder.CACHE, Options.class).orElse(defaults);
     }
 
     /**
@@ -240,21 +240,21 @@ public class CortexProperties {
         }
 
         /**
-         * Validates the url.
-         *
-         * @return required bridge URL
-         */
-        public String requireUrl() {
-            return url;
-        }
-
-        /**
          * Validates the max retries.
          *
          * @return validated retry count
          */
         public int requireMaxRetries() {
             return maxRetries;
+        }
+
+        /**
+         * Validates the url.
+         *
+         * @return required bridge URL
+         */
+        public String requireUrl() {
+            return url;
         }
 
         /**

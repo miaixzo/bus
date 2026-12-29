@@ -170,6 +170,25 @@ public enum Zodiac {
     }
 
     /**
+     * Retrieves enum property information.
+     *
+     * @param fieldName The name of the field.
+     * @return An array of strings representing the field values.
+     */
+    public static String[] get(String fieldName) {
+        return EnumKit.getFieldValues(Zodiac.class, fieldName).toArray(String[]::new);
+    }
+
+    /**
+     * Gets the code corresponding to this unit.
+     *
+     * @return The code of the zodiac.
+     */
+    public long getCode() {
+        return this.code;
+    }
+
+    /**
      * Calculates the zodiac based on the birth date.
      *
      * @param date The birth date.
@@ -215,16 +234,6 @@ public enum Zodiac {
     }
 
     /**
-     * Retrieves enum property information.
-     *
-     * @param fieldName The name of the field.
-     * @return An array of strings representing the field values.
-     */
-    public static String[] get(String fieldName) {
-        return EnumKit.getFieldValues(Zodiac.class, fieldName).toArray(String[]::new);
-    }
-
-    /**
      * Gets the name corresponding to the given code.
      *
      * @param code The code of the zodiac.
@@ -232,15 +241,6 @@ public enum Zodiac {
      */
     public String getName(final int code) {
         return ENUMS[code].name;
-    }
-
-    /**
-     * Gets the code corresponding to this unit.
-     *
-     * @return The code of the zodiac.
-     */
-    public long getCode() {
-        return this.code;
     }
 
     /**

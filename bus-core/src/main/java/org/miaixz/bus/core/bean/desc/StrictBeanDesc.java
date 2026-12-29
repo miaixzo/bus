@@ -84,6 +84,132 @@ public class StrictBeanDesc extends AbstractBeanDesc {
     }
 
     /**
+     * Creates a property descriptor for a given field. When searching for Getter and Setter methods, it will:
+     *
+     * <pre>
+     * 1. Ignore case for field and method names.
+     * 2. For Getters, search for {@code
+     * getXXX
+     * }, {@code
+     * isXXX
+     * }, {@code
+     * getIsXXX
+     * }.
+     * 3. For Setters, search for {@code
+     * setXXX
+     * }, {@code
+     * setIsXXX
+     * }.
+     * 4. For Setters, it ignores cases where parameter values do not match field values. Therefore, if there are multiple overloaded methods with different parameter types, the first matching one will be called.
+     * </pre>
+     *
+     * @param field   The field for which to create the property descriptor.
+     * @param methods All methods in the class.
+     * @return A {@link PropDesc} object describing the property.
+     */
+    private PropDesc createProp(final Field field, final Method[] methods) {
+        final PropDesc prop = findProp(field, methods, false);
+
+        // If ignoreCase is true and either getter or setter is not found, try matching again with ignoreCase.
+        if (ignoreCase && (null == prop.getter || null == prop.setter)) {
+            final PropDesc propIgnoreCase = findProp(field, methods, true);
+            if (null == prop.getter) {
+                prop.getter = propIgnoreCase.getter;
+            }
+            if (null == prop.setter) {
+                prop.setter = propIgnoreCase.setter;
+            }
+        }
+
+        return prop;
+    }
+
+    /**
+     * Finds the corresponding Getter and Setter methods for a given field. This method does not distinguish between
+     * boolean fields and other types. The search rules are:
+     * <ul>
+     * <li>Getter: Requires no parameters and its return type must be the field's type or a supertype of the field's
+     * type.</li>
+     * <li>Getter: If the field name is {@code name}, it matches {@code getName}.</li>
+     * <li>Setter: Requires one parameter, and its parameter type must be the field's type or a subtype of the field's
+     * type.</li>
+     * <li>Setter: If the field name is {@code name}, it matches {@code setName}.</li>
+     * </ul>
+     *
+     * @param fieldName        The name of the field.
+     * @param fieldType        The type of the field.
+     * @param gettersOrSetters An array of all potential getter or setter methods in the class.
+     * @param ignoreCase       Whether to ignore case during matching.
+     * @return An array containing the found getter method at index 0 and the setter method at index 1.
+     */
+    private Method[] findGetterAndSetter(
+            final String fieldName,
+            final Class<?> fieldType,
+            final Method[] gettersOrSetters,
+            final boolean ignoreCase) {
+        Method getter = null;
+        Method setter = null;
+        String methodName;
+        for (final Method method : gettersOrSetters) {
+            methodName = method.getName();
+            if (0 == method.getParameterCount()) {
+                // No parameters, potentially a Getter method.
+                if (StringKit.equals(methodName, MethodKit.genGetter(fieldName), ignoreCase)) {
+                    final Class<?> returnType = method.getReturnType();
+                    if (returnType.isAssignableFrom(fieldType)
+                            || (isMatchPrimitive && ClassKit.isBasicTypeMatch(returnType, fieldType))) {
+                        // The return type of the getter must be the field type or a superclass of the field type.
+                        getter = method;
+                    }
+                }
+            } else if (StringKit.equals(methodName, MethodKit.genSetter(fieldName), ignoreCase)) {
+                final Class<?> parameterType = method.getParameterTypes()[0];
+                if (fieldType.isAssignableFrom(parameterType)
+                        || (isMatchPrimitive && ClassKit.isBasicTypeMatch(fieldType, parameterType))) {
+                    // The parameter of the setter method must be the field type or a subclass of the field type.
+                    setter = method;
+                }
+            }
+            if (null != getter && null != setter) {
+                // If both Getter and Setter methods are found, stop searching.
+                break;
+            }
+        }
+
+        return new Method[] { getter, setter };
+    }
+
+    /**
+     * Finds the corresponding Getter and Setter methods for a given field.
+     *
+     * @param field            The field.
+     * @param gettersOrSetters An array of all potential getter or setter methods in the class.
+     * @param ignoreCase       Whether to ignore case during matching.
+     * @return A {@code PropDesc} object containing the found getter and setter methods.
+     */
+    private PropDesc findProp(final Field field, final Method[] gettersOrSetters, final boolean ignoreCase) {
+        final String fieldName = field.getName();
+        final Class<?> fieldType = field.getType();
+        final boolean isBooleanField = BooleanKit.isBoolean(fieldType);
+
+        // Find getter and setter based on standard naming conventions (getXXX, setXXX).
+        final Method[] getterAndSetter = findGetterAndSetter(fieldName, fieldType, gettersOrSetters, ignoreCase);
+
+        if (isBooleanField) {
+            if (null == getterAndSetter[0]) {
+                // For boolean fields, try to find isName -> isName or isIsName, or name -> isName.
+                getterAndSetter[0] = getGetterForBoolean(gettersOrSetters, fieldName, ignoreCase);
+            }
+            if (null == getterAndSetter[1]) {
+                // For boolean fields, try to find isName -> setName.
+                getterAndSetter[1] = getSetterForBoolean(gettersOrSetters, fieldName, ignoreCase);
+            }
+        }
+
+        return new PropDesc(field, getterAndSetter[0], getterAndSetter[1]);
+    }
+
+    /**
      * Finds the corresponding Getter method for a Boolean or boolean type field. The rules are:
      * <ul>
      * <li>The method must have no parameters and return {@code boolean} or {@code Boolean}.</li>
@@ -175,132 +301,6 @@ public class StrictBeanDesc extends AbstractBeanDesc {
             // Only add if not present, to prevent parent class properties from overriding child class properties.
             propMap.putIfAbsent(prop.getFieldName(), prop);
         }
-    }
-
-    /**
-     * Creates a property descriptor for a given field. When searching for Getter and Setter methods, it will:
-     *
-     * <pre>
-     * 1. Ignore case for field and method names.
-     * 2. For Getters, search for {@code
-     * getXXX
-     * }, {@code
-     * isXXX
-     * }, {@code
-     * getIsXXX
-     * }.
-     * 3. For Setters, search for {@code
-     * setXXX
-     * }, {@code
-     * setIsXXX
-     * }.
-     * 4. For Setters, it ignores cases where parameter values do not match field values. Therefore, if there are multiple overloaded methods with different parameter types, the first matching one will be called.
-     * </pre>
-     *
-     * @param field   The field for which to create the property descriptor.
-     * @param methods All methods in the class.
-     * @return A {@link PropDesc} object describing the property.
-     */
-    private PropDesc createProp(final Field field, final Method[] methods) {
-        final PropDesc prop = findProp(field, methods, false);
-
-        // If ignoreCase is true and either getter or setter is not found, try matching again with ignoreCase.
-        if (ignoreCase && (null == prop.getter || null == prop.setter)) {
-            final PropDesc propIgnoreCase = findProp(field, methods, true);
-            if (null == prop.getter) {
-                prop.getter = propIgnoreCase.getter;
-            }
-            if (null == prop.setter) {
-                prop.setter = propIgnoreCase.setter;
-            }
-        }
-
-        return prop;
-    }
-
-    /**
-     * Finds the corresponding Getter and Setter methods for a given field.
-     *
-     * @param field            The field.
-     * @param gettersOrSetters An array of all potential getter or setter methods in the class.
-     * @param ignoreCase       Whether to ignore case during matching.
-     * @return A {@code PropDesc} object containing the found getter and setter methods.
-     */
-    private PropDesc findProp(final Field field, final Method[] gettersOrSetters, final boolean ignoreCase) {
-        final String fieldName = field.getName();
-        final Class<?> fieldType = field.getType();
-        final boolean isBooleanField = BooleanKit.isBoolean(fieldType);
-
-        // Find getter and setter based on standard naming conventions (getXXX, setXXX).
-        final Method[] getterAndSetter = findGetterAndSetter(fieldName, fieldType, gettersOrSetters, ignoreCase);
-
-        if (isBooleanField) {
-            if (null == getterAndSetter[0]) {
-                // For boolean fields, try to find isName -> isName or isIsName, or name -> isName.
-                getterAndSetter[0] = getGetterForBoolean(gettersOrSetters, fieldName, ignoreCase);
-            }
-            if (null == getterAndSetter[1]) {
-                // For boolean fields, try to find isName -> setName.
-                getterAndSetter[1] = getSetterForBoolean(gettersOrSetters, fieldName, ignoreCase);
-            }
-        }
-
-        return new PropDesc(field, getterAndSetter[0], getterAndSetter[1]);
-    }
-
-    /**
-     * Finds the corresponding Getter and Setter methods for a given field. This method does not distinguish between
-     * boolean fields and other types. The search rules are:
-     * <ul>
-     * <li>Getter: Requires no parameters and its return type must be the field's type or a supertype of the field's
-     * type.</li>
-     * <li>Getter: If the field name is {@code name}, it matches {@code getName}.</li>
-     * <li>Setter: Requires one parameter, and its parameter type must be the field's type or a subtype of the field's
-     * type.</li>
-     * <li>Setter: If the field name is {@code name}, it matches {@code setName}.</li>
-     * </ul>
-     *
-     * @param fieldName        The name of the field.
-     * @param fieldType        The type of the field.
-     * @param gettersOrSetters An array of all potential getter or setter methods in the class.
-     * @param ignoreCase       Whether to ignore case during matching.
-     * @return An array containing the found getter method at index 0 and the setter method at index 1.
-     */
-    private Method[] findGetterAndSetter(
-            final String fieldName,
-            final Class<?> fieldType,
-            final Method[] gettersOrSetters,
-            final boolean ignoreCase) {
-        Method getter = null;
-        Method setter = null;
-        String methodName;
-        for (final Method method : gettersOrSetters) {
-            methodName = method.getName();
-            if (0 == method.getParameterCount()) {
-                // No parameters, potentially a Getter method.
-                if (StringKit.equals(methodName, MethodKit.genGetter(fieldName), ignoreCase)) {
-                    final Class<?> returnType = method.getReturnType();
-                    if (returnType.isAssignableFrom(fieldType)
-                            || (isMatchPrimitive && ClassKit.isBasicTypeMatch(returnType, fieldType))) {
-                        // The return type of the getter must be the field type or a superclass of the field type.
-                        getter = method;
-                    }
-                }
-            } else if (StringKit.equals(methodName, MethodKit.genSetter(fieldName), ignoreCase)) {
-                final Class<?> parameterType = method.getParameterTypes()[0];
-                if (fieldType.isAssignableFrom(parameterType)
-                        || (isMatchPrimitive && ClassKit.isBasicTypeMatch(fieldType, parameterType))) {
-                    // The parameter of the setter method must be the field type or a subclass of the field type.
-                    setter = method;
-                }
-            }
-            if (null != getter && null != setter) {
-                // If both Getter and Setter methods are found, stop searching.
-                break;
-            }
-        }
-
-        return new Method[] { getter, setter };
     }
 
 }

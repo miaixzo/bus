@@ -89,6 +89,16 @@ public class Partition<T> extends AbstractList<List<T>> {
     }
 
     /**
+     * Returns {@code true} if this list contains no elements.
+     *
+     * @return {@code true} if this list contains no elements
+     */
+    @Override
+    public boolean isEmpty() {
+        return list.isEmpty();
+    }
+
+    /**
      * Returns the total number of partitions. This method dynamically calculates the number of partitions to account
      * for changes in the underlying list.
      *
@@ -105,16 +115,6 @@ public class Partition<T> extends AbstractList<List<T>> {
         // Similar to checking the remainder, if the total is not an exact multiple of size,
         // and the remainder is >= 1, it means there's one more partition.
         return total == 0 ? 0 : 1 + (total - 1) / size;
-    }
-
-    /**
-     * Returns {@code true} if this list contains no elements.
-     *
-     * @return {@code true} if this list contains no elements
-     */
-    @Override
-    public boolean isEmpty() {
-        return list.isEmpty();
     }
 
 }

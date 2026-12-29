@@ -117,21 +117,6 @@ public class Browser {
     }
 
     /**
-     * Parses a browser.
-     *
-     * @param text User-Agent text to classify, or null
-     * @return first registered matching classifier, or the shared unknown classifier when none matches
-     */
-    public static Browser parse(final String text) {
-        for (final Browser browser : BROWSERS) {
-            if (browser.matches(text)) {
-                return browser;
-            }
-        }
-        return UNKNOWN;
-    }
-
-    /**
      * Adds a custom browser classifier.
      *
      * @param name         non-blank classifier name
@@ -149,55 +134,6 @@ public class Browser {
      */
     public static List<Browser> browsers() {
         return List.copyOf(BROWSERS);
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return non-blank classifier name
-     */
-    public String name() {
-        return name;
-    }
-
-    /**
-     * Returns whether this browser matches the text.
-     *
-     * @param text User-Agent text to search, or null
-     * @return true when the recognition pattern occurs in the supplied text
-     */
-    public boolean matches(final String text) {
-        return PlatformMatcher.contains(rule, text);
-    }
-
-    /**
-     * Returns the parsed browser version.
-     *
-     * @param text User-Agent text from which to extract a version, or null
-     * @return first capture of the version pattern, or null for an unknown classifier or absent match
-     */
-    public String version(final String text) {
-        return unknown() ? null : PlatformMatcher.group1(versionRule, text);
-    }
-
-    /**
-     * Returns whether this browser is mobile-oriented.
-     *
-     * @return true when the classifier name belongs to the built-in mobile-oriented set
-     */
-    public boolean mobile() {
-        return "PSP".equals(name) || "Yammer Mobile".equals(name) || "Android Browser".equals(name)
-                || "IEMobile".equals(name) || "MicroMessenger".equals(name) || "miniProgram".equals(name)
-                || "DingTalk".equals(name);
-    }
-
-    /**
-     * Returns whether this classifier is unknown.
-     *
-     * @return true when unknown
-     */
-    public boolean unknown() {
-        return Normal.UNKNOWN.equals(name);
     }
 
     /**
@@ -222,6 +158,51 @@ public class Browser {
     }
 
     /**
+     * Returns whether this browser matches the text.
+     *
+     * @param text User-Agent text to search, or null
+     * @return true when the recognition pattern occurs in the supplied text
+     */
+    public boolean matches(final String text) {
+        return PlatformMatcher.contains(rule, text);
+    }
+
+    /**
+     * Returns whether this browser is mobile-oriented.
+     *
+     * @return true when the classifier name belongs to the built-in mobile-oriented set
+     */
+    public boolean mobile() {
+        return "PSP".equals(name) || "Yammer Mobile".equals(name) || "Android Browser".equals(name)
+                || "IEMobile".equals(name) || "MicroMessenger".equals(name) || "miniProgram".equals(name)
+                || "DingTalk".equals(name);
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return non-blank classifier name
+     */
+    public String name() {
+        return name;
+    }
+
+    /**
+     * Parses a browser.
+     *
+     * @param text User-Agent text to classify, or null
+     * @return first registered matching classifier, or the shared unknown classifier when none matches
+     */
+    public static Browser parse(final String text) {
+        for (final Browser browser : BROWSERS) {
+            if (browser.matches(text)) {
+                return browser;
+            }
+        }
+        return UNKNOWN;
+    }
+
+    /**
      * Returns the browser name.
      *
      * @return browser name
@@ -229,6 +210,25 @@ public class Browser {
     @Override
     public String toString() {
         return name;
+    }
+
+    /**
+     * Returns whether this classifier is unknown.
+     *
+     * @return true when unknown
+     */
+    public boolean unknown() {
+        return Normal.UNKNOWN.equals(name);
+    }
+
+    /**
+     * Returns the parsed browser version.
+     *
+     * @param text User-Agent text from which to extract a version, or null
+     * @return first capture of the version pattern, or null for an unknown classifier or absent match
+     */
+    public String version(final String text) {
+        return unknown() ? null : PlatformMatcher.group1(versionRule, text);
     }
 
 }

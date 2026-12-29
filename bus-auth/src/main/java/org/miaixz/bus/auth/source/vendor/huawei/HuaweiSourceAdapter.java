@@ -215,442 +215,6 @@ public class HuaweiSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Checks Huawei's documented state and nonce character and length constraints.
-     *
-     * @param value generated security value
-     * @return whether the value is non-empty, at most 100 characters, and uses the registered alphabet
-     */
-    private static boolean stateValue(final String value) {
-        if (value == null || value.isEmpty() || value.length() > 100) {
-            return false;
-        }
-        for (int index = 0; index < value.length(); index++) {
-            final char character = value.charAt(index);
-            if (!(character >= Symbol.C_ZERO && character <= Symbol.C_NINE)
-                    && !(character >= Symbol.C_LOWER_A && character <= Symbol.C_LOWER_Z)
-                    && !(character >= Symbol.C_UPPER_A && character <= Symbol.C_UPPER_Z) && character != Symbol.C_COLON
-                    && character != Symbol.C_SLASH && character != Symbol.C_DOT) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Decodes Huawei's exact three-member integral error envelope.
-     *
-     * @param status      HTTP status
-     * @param object      decoded error object
-     * @param description safe operation description
-     * @param <T>         expected success type
-     * @return rejected known caller error or failed upstream error
-     */
-    private static <T> Outcome<T> numericError(
-            final int status,
-            final JsonValue.ObjectValue object,
-            final String description) {
-        if (object.values().size() != 3 || !object.values().containsKey(OAuth2.Parameters.ERROR)
-                || !object.values().containsKey("sub_error")
-                || !object.values().containsKey(OAuth2.Parameters.ERROR_DESCRIPTION)) {
-            throw new ValidateException("Huawei numeric error envelope is invalid");
-        }
-        final long error = exactLong(required(object, OAuth2.Parameters.ERROR), OAuth2.Parameters.ERROR);
-        final long subError = exactLong(required(object, "sub_error"), "sub_error");
-        requiredString(object, OAuth2.Parameters.ERROR_DESCRIPTION);
-        final Map<String, JsonValue> details = Map
-                .of("vendor_error", number(error), "vendor_sub_error", number(subError), "status", number(status));
-        if (status == Http.Status.TOO_MANY_REQUESTS || status == Http.Status.SERVICE_UNAVAILABLE
-                || status >= Http.Status.INTERNAL_SERVER_ERROR || error == 590L) {
-            return failed(ErrorCode._502, "Huawei endpoint returned an upstream error", details);
-        }
-        if (status == Http.Status.BAD_REQUEST && (error == 1101L || error == 1102L || error == 1203L
-                || subError == 1101L || subError == 1102L || subError == 1203L || subError == 31204L)) {
-            return Outcome
-                    .rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(details)));
-        }
-        return failed(ErrorCode._502, "Huawei endpoint returned an unknown numeric error", details);
-    }
-
-    /**
-     * Narrows Huawei's generic numeric error outcome to a standard empty revocation result.
-     *
-     * @param status      HTTP status
-     * @param object      decoded error object
-     * @param description safe operation description
-     * @return standard empty revocation failure outcome
-     */
-    private static Outcome<Void> narrowNumericError(
-            final int status,
-            final JsonValue.ObjectValue object,
-            final String description) {
-        return HuaweiSourceAdapter.<Void>numericError(status, object, description);
-    }
-
-    /**
-     * Identifies OAuth authorization errors documented by Huawei.
-     *
-     * @param error returned standard OAuth error code
-     * @return whether the error belongs to Huawei's documented authorization response
-     */
-    private static boolean knownAuthorizationError(final String error) {
-        return switch (error) {
-            case "access_denied", "invalid_request", "unauthorized_client", "unsupported_response_type", "invalid_scope" -> true;
-            default -> false;
-        };
-    }
-
-    /**
-     * Verifies that a Huawei token success contains only its documented members.
-     *
-     * @param object decoded token response
-     * @return whether every response member has a defined token meaning
-     */
-    private static boolean tokenMembers(final JsonValue.ObjectValue object) {
-        for (String member : object.values().keySet()) {
-            final boolean known = switch (member) {
-                case OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.TOKEN_TYPE, OAuth2.Parameters.EXPIRES_IN, OAuth2.Parameters.REFRESH_TOKEN, OAuth2.Parameters.SCOPE, OpenIdConnect.Parameters.ID_TOKEN -> true;
-                default -> false;
-            };
-            if (!known) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Verifies that a Huawei profile success contains only documented Account Kit members.
-     *
-     * @param object decoded profile response
-     * @return whether every response member has a defined profile meaning
-     */
-    private static boolean profileMembers(final JsonValue.ObjectValue object) {
-        for (String member : object.values().keySet()) {
-            final boolean known = switch (member) {
-                case "openID", "unionID", "displayName", "headPictureURL", "displayNameFlag" -> true;
-                default -> false;
-            };
-            if (!known) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Reads one required JSON member.
-     *
-     * @param object decoded object
-     * @param name   exact member name
-     * @return present member value
-     */
-    private static JsonValue required(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null) {
-            throw new ValidateException("Huawei response lacks required member: " + name);
-        }
-        return value;
-    }
-
-    /**
-     * Reads one required non-blank JSON string.
-     *
-     * @param object decoded object
-     * @param name   exact member name
-     * @return non-blank string value
-     */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final String value = optionalString(object, name);
-        if (value == null || value.isBlank()) {
-            throw new ValidateException("Huawei response requires non-blank string member: " + name);
-        }
-        return value;
-    }
-
-    /**
-     * Reads one optional JSON string without accepting explicit null or another type.
-     *
-     * @param object decoded object
-     * @param name   exact member name
-     * @return string or {@code null} when absent
-     */
-    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.StringValue string)) {
-            throw new ValidateException("Huawei response member must be a JSON string: " + name);
-        }
-        return string.value();
-    }
-
-    /**
-     * Reads one optional non-blank string claim.
-     *
-     * @param claims verified ID Token extension claims
-     * @param name   exact claim name
-     * @return string or {@code null} when absent
-     */
-    private static String optionalClaimString(final JsonValue.ObjectValue claims, final String name) {
-        final JsonValue value = claims.values().get(name);
-        if (value == null) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
-            throw new ValidateException("Huawei ID Token extension claim is invalid: " + name);
-        }
-        return string.value();
-    }
-
-    /**
-     * Copies one optional non-blank string profile attribute.
-     *
-     * @param source decoded Huawei profile
-     * @param target verified identity attributes
-     * @param name   exact profile member name
-     */
-    private static void copyOptionalString(
-            final JsonValue.ObjectValue source,
-            final Map<String, JsonValue> target,
-            final String name) {
-        final String value = optionalString(source, name);
-        if (value != null) {
-            if (value.isBlank()) {
-                throw new ValidateException("Huawei optional profile string must not be blank");
-            }
-            target.put(name, new JsonValue.StringValue(value));
-        }
-    }
-
-    /**
-     * Reads one exact integral JSON number.
-     *
-     * @param value number candidate
-     * @param name  safe member name
-     * @return exact long
-     */
-    private static long exactLong(final JsonValue value, final String name) {
-        if (!(value instanceof JsonValue.NumberValue number)) {
-            throw new ValidateException("Huawei response member must be a JSON number: " + name);
-        }
-        try {
-            return number.value().longValueExact();
-        } catch (ArithmeticException cause) {
-            throw new ValidateException("Huawei response member must be an exact long: " + name, cause);
-        }
-    }
-
-    /**
-     * Reads one positive exact integral JSON number.
-     *
-     * @param value number candidate
-     * @param name  safe member name
-     * @return positive exact long
-     */
-    private static long positiveLong(final JsonValue value, final String name) {
-        final long decoded = exactLong(value, name);
-        if (decoded <= 0L) {
-            throw new ValidateException("Huawei response member must be positive: " + name);
-        }
-        return decoded;
-    }
-
-    /**
-     * Reads one mandatory non-blank Discovery string extension.
-     *
-     * @param metadata decoded metadata
-     * @param name     exact extension name
-     * @return extension string
-     */
-    private static String extension(final OpenIdProviderMetadata metadata, final String name) {
-        final JsonValue value = metadata.extensions().values().get(name);
-        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
-            throw new ValidateException("Huawei Discovery string extension is invalid");
-        }
-        return string.value();
-    }
-
-    /**
-     * Reads one mandatory unique string-array Discovery extension.
-     *
-     * @param metadata decoded metadata
-     * @param name     exact extension name
-     * @return immutable extension values
-     */
-    private static List<String> extensionArray(final OpenIdProviderMetadata metadata, final String name) {
-        final JsonValue value = metadata.extensions().values().get(name);
-        if (!(value instanceof JsonValue.ArrayValue array)) {
-            throw new ValidateException("Huawei Discovery array extension is invalid");
-        }
-        final ArrayList<String> values = new ArrayList<>(array.values().size());
-        for (JsonValue item : array.values()) {
-            if (!(item instanceof JsonValue.StringValue string) || string.value().isBlank()
-                    || values.contains(string.value())) {
-                throw new ValidateException("Huawei Discovery array extension contains an invalid value");
-            }
-            values.add(string.value());
-        }
-        return List.copyOf(values);
-    }
-
-    /**
-     * Converts one selected RSA JWK using the existing bus-crypto primitive.
-     *
-     * @param jwk selected public key
-     * @return JCA RSA verification key
-     */
-    private static PublicKey rsaPublicKey(final Jwk jwk) {
-        if (!"RSA".equals(jwk.keyType()) || jwk.hasPrivateMaterial()) {
-            throw new ValidateException("Huawei ID Token requires a public RSA JWK");
-        }
-        final byte[] modulus = binary(jwk, "n");
-        final byte[] exponent = binary(jwk, "e");
-        try {
-            return Keeper.getRSAPublicKey(new BigInteger(1, modulus), new BigInteger(1, exponent));
-        } finally {
-            clear(modulus);
-            clear(exponent);
-        }
-    }
-
-    /**
-     * Decodes one required Base64URL JWK integer member.
-     *
-     * @param jwk  source JWK
-     * @param name exact member name
-     * @return newly allocated unsigned integer octets
-     */
-    private static byte[] binary(final Jwk jwk, final String name) {
-        final JsonValue value = jwk.parameter(name)
-                .orElseThrow(() -> new ValidateException("Huawei RSA JWK lacks required member " + name));
-        if (!(value instanceof JsonValue.StringValue string)) {
-            throw new ValidateException("Huawei RSA JWK member must be a Base64URL string");
-        }
-        final byte[] decoded = Base64.decode(string.value());
-        if (decoded == null || decoded.length == 0) {
-            throw new ValidateException("Huawei RSA JWK integer must not be empty");
-        }
-        return decoded;
-    }
-
-    /**
-     * Copies one open Client Secret lease into the UTF-8 form representation and clears the transient octets.
-     *
-     * @param lease open Client Secret lease
-     * @return sensitive form string retained only until request encoding completes
-     */
-    private static String secret(final SecretLease lease) {
-        final char[] material = lease.material();
-        try {
-            return new String(material);
-        } finally {
-            clear(material);
-        }
-    }
-
-    /**
-     * Creates one exact integral JSON number.
-     *
-     * @param value integral value
-     * @return JSON number
-     */
-    private static JsonValue.NumberValue number(final long value) {
-        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
-    }
-
-    /**
-     * Creates a implementation-neutral empty JSON object.
-     *
-     * @return immutable empty object
-     */
-    private static JsonValue.ObjectValue emptyObject() {
-        return new JsonValue.ObjectValue(Map.of());
-    }
-
-    /**
-     * Clears transient sensitive bytes when present.
-     *
-     * @param value bytes or {@code null}
-     */
-    private static void clear(final byte[] value) {
-        if (value != null) {
-            Arrays.fill(value, (byte) 0);
-        }
-    }
-
-    /**
-     * Clears transient sensitive characters when present.
-     *
-     * @param value characters or {@code null}
-     */
-    private static void clear(final char[] value) {
-        if (value != null) {
-            Arrays.fill(value, Symbol.C_NUL);
-        }
-    }
-
-    /**
-     * Creates an already completed outcome stage.
-     *
-     * @param outcome completed outcome
-     * @param <T>     success type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe expected Huawei rejection.
-     *
-     * @param description non-sensitive description
-     * @param <T>         expected success type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
-    }
-
-    /**
-     * Creates a safe operational failure using a shared Bus error code.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive description
-     * @param <T>         expected success type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final Errors code, final String description) {
-        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
-    }
-
-    /**
-     * Creates a safe operational failure with bounded non-sensitive details.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive description
-     * @param details     bounded safe details
-     * @param <T>         expected success type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(
-            final Errors code,
-            final String description,
-            final Map<String, JsonValue> details) {
-        return Outcome.failed(new Outcome.Failure(code, description, new JsonValue.ObjectValue(details)));
-    }
-
-    /**
-     * Returns the exact frozen Huawei capability manifest.
-     *
-     * @return immutable Source authentication and standard OIDC capability manifest
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
      * Routes only Huawei capabilities declared by the selected variant manifest.
      *
      * @param capability exact runtime-selected capability
@@ -692,55 +256,67 @@ public class HuaweiSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Builds the exact Huawei form-post Authentication Request from generated one-time material.
+     * Returns the exact frozen Huawei capability manifest.
      *
-     * @param initiation generated state, nonce, and S256 challenge
-     * @param context    immutable invocation context retained for the uniform callback
-     * @param timeout    shared end-to-end timeout
-     * @return exact prepared redirect and state binding
+     * @return immutable Source authentication and standard OIDC capability manifest
      */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
-            final Timeout timeout) {
-        Assert.notNull(context, "Huawei authorization context must not be null");
-        if (timeout.expired()) {
-            return completed(failed(ErrorCode._408, "Huawei authorization has no remaining timeout"));
-        }
-        try {
-            final var challenge = initiation.codeChallenge().getOrNull();
-            final String nonce = initiation.nonce().getOrNull();
-            if (challenge == null || nonce == null || !PkceMethod.S256.equals(challenge.method())
-                    || !stateValue(initiation.state()) || !stateValue(nonce)) {
-                throw new ValidateException("Huawei browser security material violates platform syntax");
-            }
-            final AuthorizationRequest authorization = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
-                    options.redirectUri(), Optional.of(new Scope(options.scopes())), Optional.of(initiation.state()),
-                    Optional.of(challenge.value()), Optional.of(PkceMethod.S256.value()), emptyObject());
-            final AuthenticationRequest authentication = new AuthenticationRequest(authorization, Optional.of(nonce),
-                    Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
-                    List.of(), Optional.empty(), Optional.of("form_post"), emptyObject());
-            return standardAdapter.invoke(OpenIdClientScheme.AUTHENTICATION, authentication, context, timeout)
-                    .thenApply(outcome -> switch (outcome) {
-                        case Outcome.Succeeded<Url> success -> Outcome.succeeded(
-                                new RedirectManager.Prepared(success.value().toString(), initiation.state()));
-                        case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
-                        case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
-                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                    });
-        } catch (RuntimeException cause) {
-            return completed(rejected("Huawei Authentication Request is invalid"));
-        }
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
     }
 
     /**
-     * Extracts the unique callback state after enforcing Huawei's POST form transport and exact branch shape.
+     * Keeps the sole Client Secret lease open across Huawei's token and profile stages.
      *
-     * @param callback raw inbound callback
-     * @return unique non-blank state
+     * @param request    private authorization-code token request
+     * @param secret     owned Client Secret lease
+     * @param callback   validated callback values
+     * @param completion consumed browser security material
+     * @param context    immutable invocation context
+     * @param timeout    shared end-to-end timeout
+     * @return verified external identity
      */
-    private String state(final Callback.Inbound callback) {
-        return callback(callback).state();
+    private CompletionStage<Outcome<Identity>> authenticate(
+            final TokenRequest request,
+            final SecretLease secret,
+            final CallbackWire callback,
+            final RedirectManager.Completion completion,
+            final Context context,
+            final Timeout timeout) {
+        final CompletionStage<Outcome<Identity>> stage = CompletableFuture
+                .supplyAsync(() -> sendToken(request, secret, timeout), services.executor())
+                .thenCompose(token -> switch (token) {
+                    case Outcome.Succeeded<PrivateToken> success -> verifyToken(
+                            success.value(),
+                            callback,
+                            completion,
+                            context,
+                            timeout);
+                    case Outcome.Rejected<PrivateToken> rejected -> completed(Outcome.rejected(rejected.failure()));
+                    case Outcome.Failed<PrivateToken> failed -> completed(Outcome.failed(failed.failure()));
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                });
+        return stage.whenComplete((ignored, failure) -> secret.close());
+    }
+
+    /**
+     * Decodes one required Base64URL JWK integer member.
+     *
+     * @param jwk  source JWK
+     * @param name exact member name
+     * @return newly allocated unsigned integer octets
+     */
+    private static byte[] binary(final Jwk jwk, final String name) {
+        final JsonValue value = jwk.parameter(name)
+                .orElseThrow(() -> new ValidateException("Huawei RSA JWK lacks required member " + name));
+        if (!(value instanceof JsonValue.StringValue string)) {
+            throw new ValidateException("Huawei RSA JWK member must be a Base64URL string");
+        }
+        final byte[] decoded = Base64.decode(string.value());
+        if (decoded == null || decoded.length == 0) {
+            throw new ValidateException("Huawei RSA JWK integer must not be empty");
+        }
+        return decoded;
     }
 
     /**
@@ -779,6 +355,28 @@ public class HuaweiSourceAdapter implements VendorAdapter {
             throw new ValidateException("Huawei callback has an invalid success or error branch");
         }
         return new CallbackWire(code, errorValue, description, state, issuer);
+    }
+
+    /**
+     * Clears transient sensitive bytes when present.
+     *
+     * @param value bytes or {@code null}
+     */
+    private static void clear(final byte[] value) {
+        if (value != null) {
+            Arrays.fill(value, (byte) 0);
+        }
+    }
+
+    /**
+     * Clears transient sensitive characters when present.
+     *
+     * @param value characters or {@code null}
+     */
+    private static void clear(final char[] value) {
+        if (value != null) {
+            Arrays.fill(value, Symbol.C_NUL);
+        }
     }
 
     /**
@@ -834,196 +432,373 @@ public class HuaweiSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Keeps the sole Client Secret lease open across Huawei's token and profile stages.
+     * Creates an already completed outcome stage.
      *
-     * @param request    private authorization-code token request
-     * @param secret     owned Client Secret lease
-     * @param callback   validated callback values
-     * @param completion consumed browser security material
-     * @param context    immutable invocation context
-     * @param timeout    shared end-to-end timeout
-     * @return verified external identity
+     * @param outcome completed outcome
+     * @param <T>     success type
+     * @return completed stage
      */
-    private CompletionStage<Outcome<Identity>> authenticate(
-            final TokenRequest request,
-            final SecretLease secret,
-            final CallbackWire callback,
-            final RedirectManager.Completion completion,
-            final Context context,
-            final Timeout timeout) {
-        final CompletionStage<Outcome<Identity>> stage = CompletableFuture
-                .supplyAsync(() -> sendToken(request, secret, timeout), services.executor())
-                .thenCompose(token -> switch (token) {
-                    case Outcome.Succeeded<PrivateToken> success -> verifyToken(
-                            success.value(),
-                            callback,
-                            completion,
-                            context,
-                            timeout);
-                    case Outcome.Rejected<PrivateToken> rejected -> completed(Outcome.rejected(rejected.failure()));
-                    case Outcome.Failed<PrivateToken> failed -> completed(Outcome.failed(failed.failure()));
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                });
-        return stage.whenComplete((ignored, failure) -> secret.close());
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
     }
 
     /**
-     * Sends Huawei's private authorization-code form containing {@code supportAlg=RS256}.
+     * Copies one optional non-blank string profile attribute.
      *
-     * @param request validated authorization-code token request
-     * @param secret  open Client Secret lease
+     * @param source decoded Huawei profile
+     * @param target verified identity attributes
+     * @param name   exact profile member name
+     */
+    private static void copyOptionalString(
+            final JsonValue.ObjectValue source,
+            final Map<String, JsonValue> target,
+            final String name) {
+        final String value = optionalString(source, name);
+        if (value != null) {
+            if (value.isBlank()) {
+                throw new ValidateException("Huawei optional profile string must not be blank");
+            }
+            target.put(name, new JsonValue.StringValue(value));
+        }
+    }
+
+    /**
+     * Creates a implementation-neutral empty JSON object.
+     *
+     * @return immutable empty object
+     */
+    private static JsonValue.ObjectValue emptyObject() {
+        return new JsonValue.ObjectValue(Map.of());
+    }
+
+    /**
+     * Reads one exact integral JSON number.
+     *
+     * @param value number candidate
+     * @param name  safe member name
+     * @return exact long
+     */
+    private static long exactLong(final JsonValue value, final String name) {
+        if (!(value instanceof JsonValue.NumberValue number)) {
+            throw new ValidateException("Huawei response member must be a JSON number: " + name);
+        }
+        try {
+            return number.value().longValueExact();
+        } catch (ArithmeticException cause) {
+            throw new ValidateException("Huawei response member must be an exact long: " + name, cause);
+        }
+    }
+
+    /**
+     * Reads one mandatory non-blank Discovery string extension.
+     *
+     * @param metadata decoded metadata
+     * @param name     exact extension name
+     * @return extension string
+     */
+    private static String extension(final OpenIdProviderMetadata metadata, final String name) {
+        final JsonValue value = metadata.extensions().values().get(name);
+        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
+            throw new ValidateException("Huawei Discovery string extension is invalid");
+        }
+        return string.value();
+    }
+
+    /**
+     * Reads one mandatory unique string-array Discovery extension.
+     *
+     * @param metadata decoded metadata
+     * @param name     exact extension name
+     * @return immutable extension values
+     */
+    private static List<String> extensionArray(final OpenIdProviderMetadata metadata, final String name) {
+        final JsonValue value = metadata.extensions().values().get(name);
+        if (!(value instanceof JsonValue.ArrayValue array)) {
+            throw new ValidateException("Huawei Discovery array extension is invalid");
+        }
+        final ArrayList<String> values = new ArrayList<>(array.values().size());
+        for (JsonValue item : array.values()) {
+            if (!(item instanceof JsonValue.StringValue string) || string.value().isBlank()
+                    || values.contains(string.value())) {
+                throw new ValidateException("Huawei Discovery array extension contains an invalid value");
+            }
+            values.add(string.value());
+        }
+        return List.copyOf(values);
+    }
+
+    /**
+     * Creates a safe operational failure using a shared Bus error code.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive description
+     * @param <T>         expected success type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final Errors code, final String description) {
+        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
+    }
+
+    /**
+     * Creates a safe operational failure with bounded non-sensitive details.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive description
+     * @param details     bounded safe details
+     * @param <T>         expected success type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(
+            final Errors code,
+            final String description,
+            final Map<String, JsonValue> details) {
+        return Outcome.failed(new Outcome.Failure(code, description, new JsonValue.ObjectValue(details)));
+    }
+
+    /**
+     * Retrieves Huawei's JSON-media public JWK Set and applies the standard RFC 7517 model parser.
+     *
      * @param timeout shared end-to-end timeout
-     * @return private token data required by the identity chain
+     * @return current issuer public key set
      */
-    private Outcome<PrivateToken> sendToken(
-            final TokenRequest request,
-            final SecretLease secret,
-            final Timeout timeout) {
-        byte[] body = null;
+    private CompletionStage<Outcome<JwkSet>> jwks(final Timeout timeout) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                if (timeout.expired()) {
+                    return failed(ErrorCode._408, "Huawei JWK Set request has no remaining timeout");
+                }
+                final String endpoint = variant.targets().resolve(options).jwks().getOrNull().url().toString();
+                try (Response response = FabricX.http(Protocol.OIDC, timeout, services.policies()).url(endpoint)
+                        .method(Http.Method.GET).header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON).execute()) {
+                    if (response.code() != Http.Status.OK
+                            || !MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
+                        throw new ValidateException("Huawei JWK Set response must use HTTP 200 application/json");
+                    }
+                    final JsonValue value = JsonKit
+                            .readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._16, true);
+                    if (!(value instanceof JsonValue.ObjectValue object)) {
+                        throw new ValidateException("Huawei JWK Set root must be a JSON object");
+                    }
+                    return Outcome.succeeded(JwkSet.fromJson(object));
+                }
+            } catch (RuntimeException cause) {
+                return failed(ErrorCode._502, "Huawei JWK Set request failed");
+            }
+        }, services.executor());
+    }
+
+    /**
+     * Identifies OAuth authorization errors documented by Huawei.
+     *
+     * @param error returned standard OAuth error code
+     * @return whether the error belongs to Huawei's documented authorization response
+     */
+    private static boolean knownAuthorizationError(final String error) {
+        return switch (error) {
+            case "access_denied", "invalid_request", "unauthorized_client", "unsupported_response_type", "invalid_scope" -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Binds every security-relevant Huawei metadata value to the compiled manifest.
+     *
+     * @param metadata decoded standard metadata
+     * @return unchanged metadata or a safe rejection
+     */
+    private Outcome<OpenIdProviderMetadata> metadata(final OpenIdProviderMetadata metadata) {
         try {
-            if (timeout.expired()) {
-                return failed(ErrorCode._408, "Huawei token request has no remaining timeout");
+            final var resolvedTargets = variant.targets().resolve(options);
+            issuerValidator.validate(ISSUER, metadata.issuer());
+            if (!resolvedTargets.authorization().getOrNull().url().toString().equals(metadata.authorizationEndpoint())
+                    || !resolvedTargets.token().getOrNull().url().toString().equals(metadata.tokenEndpoint())
+                    || !resolvedTargets.jwks().getOrNull().url().toString().equals(metadata.jwksUri())
+                    || !extension(metadata, OAuth2.Metadata.REVOCATION_ENDPOINT)
+                            .equals(resolvedTargets.revocation().getOrNull().url().toString())
+                    || !metadata.responseTypesSupported().contains(ResponseType.CODE)
+                    || !metadata.responseModesSupported().contains("form_post")
+                    || !metadata.subjectTypesSupported().contains(SubjectType.PAIRWISE)
+                    || !metadata.scopesSupported().containsAll(options.scopes())
+                    || !metadata.tokenEndpointAuthMethodsSupported()
+                            .contains(ClientAuthenticationMethod.CLIENT_SECRET_POST)
+                    || !metadata.idTokenSigningAlgValuesSupported().contains(JwaAlgorithm.RS256)
+                    || !extensionArray(metadata, OAuth2.Metadata.CODE_CHALLENGE_METHODS_SUPPORTED).contains("S256")) {
+                throw new ValidateException("Huawei Discovery metadata differs from the frozen manifest");
             }
-            final AuthorizationCodeGrant grant = (AuthorizationCodeGrant) request.grant();
-            body = formCodec.encode(
-                    List.of(
-                            new NameValue(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value()),
-                            new NameValue(OAuth2.Parameters.CLIENT_ID, options.clientId()),
-                            new NameValue(OAuth2.Parameters.CLIENT_SECRET, secret(secret)),
-                            new NameValue(OAuth2.Parameters.CODE, grant.code()),
-                            new NameValue(OAuth2.Parameters.REDIRECT_URI, grant.redirectUri().getOrNull()),
-                            new NameValue(OAuth2.Parameters.CODE_VERIFIER, grant.codeVerifier().getOrNull()),
-                            new NameValue("supportAlg", JwaAlgorithm.RS256.name())));
-            final String endpoint = variant.targets().resolve(options).token().getOrNull().url().toString();
-            try (Response response = FabricX.http(Protocol.OIDC, timeout, services.policies()).url(endpoint)
-                    .method(Http.Method.POST).header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
-                    .body(body, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute()) {
-                return token(response);
-            }
+            return Outcome.succeeded(metadata);
         } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Huawei token request failed");
-        } finally {
-            clear(body);
+            return rejected("Huawei Discovery metadata does not match the configured Source");
         }
     }
 
     /**
-     * Strictly decodes Huawei's success or integral numeric-error token response.
+     * Narrows Huawei's generic numeric error outcome to a standard empty revocation result.
      *
-     * @param response owned token endpoint response
-     * @return private token or safely classified error
+     * @param status      HTTP status
+     * @param object      decoded error object
+     * @param description safe operation description
+     * @return standard empty revocation failure outcome
      */
-    private Outcome<PrivateToken> token(final Response response) {
-        try {
-            final JsonValue.ObjectValue object = object(response);
-            if (response.code() == Http.Status.OK) {
-                if (!tokenMembers(object)) {
-                    throw new ValidateException("Huawei token success contains an unknown member");
-                }
-                final String tokenType = requiredString(object, OAuth2.Parameters.TOKEN_TYPE);
-                if (!"bearer".equalsIgnoreCase(tokenType)) {
-                    throw new ValidateException("Huawei token type must be Bearer");
-                }
-                final Scope scope = Scope.parse(requiredString(object, OAuth2.Parameters.SCOPE));
-                if (!options.scopes().equals(scope.values())) {
-                    throw new ValidateException("Huawei token response scope differs from the request");
-                }
-                return Outcome.succeeded(
-                        new PrivateToken(requiredString(object, OAuth2.Parameters.ACCESS_TOKEN),
-                                positiveLong(
-                                        required(object, OAuth2.Parameters.EXPIRES_IN),
-                                        OAuth2.Parameters.EXPIRES_IN),
-                                optionalString(object, OAuth2.Parameters.REFRESH_TOKEN),
-                                requiredString(object, OpenIdConnect.Parameters.ID_TOKEN), scope));
-            }
-            return numericError(response.code(), object, "Huawei token endpoint rejected the request");
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Huawei token endpoint returned an invalid response");
-        }
+    private static Outcome<Void> narrowNumericError(
+            final int status,
+            final JsonValue.ObjectValue object,
+            final String description) {
+        return HuaweiSourceAdapter.<Void>numericError(status, object, description);
     }
 
     /**
-     * Retrieves Huawei's public keys before locally verifying the token-endpoint ID Token.
+     * Creates one exact integral JSON number.
      *
-     * @param token      private token response
-     * @param callback   validated authorization response values
-     * @param completion consumed nonce, state, and verifier
-     * @param context    immutable invocation context
+     * @param value integral value
+     * @return JSON number
+     */
+    private static JsonValue.NumberValue number(final long value) {
+        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
+    }
+
+    /**
+     * Decodes Huawei's exact three-member integral error envelope.
+     *
+     * @param status      HTTP status
+     * @param object      decoded error object
+     * @param description safe operation description
+     * @param <T>         expected success type
+     * @return rejected known caller error or failed upstream error
+     */
+    private static <T> Outcome<T> numericError(
+            final int status,
+            final JsonValue.ObjectValue object,
+            final String description) {
+        if (object.values().size() != 3 || !object.values().containsKey(OAuth2.Parameters.ERROR)
+                || !object.values().containsKey("sub_error")
+                || !object.values().containsKey(OAuth2.Parameters.ERROR_DESCRIPTION)) {
+            throw new ValidateException("Huawei numeric error envelope is invalid");
+        }
+        final long error = exactLong(required(object, OAuth2.Parameters.ERROR), OAuth2.Parameters.ERROR);
+        final long subError = exactLong(required(object, "sub_error"), "sub_error");
+        requiredString(object, OAuth2.Parameters.ERROR_DESCRIPTION);
+        final Map<String, JsonValue> details = Map
+                .of("vendor_error", number(error), "vendor_sub_error", number(subError), "status", number(status));
+        if (status == Http.Status.TOO_MANY_REQUESTS || status == Http.Status.SERVICE_UNAVAILABLE
+                || status >= Http.Status.INTERNAL_SERVER_ERROR || error == 590L) {
+            return failed(ErrorCode._502, "Huawei endpoint returned an upstream error", details);
+        }
+        if (status == Http.Status.BAD_REQUEST && (error == 1101L || error == 1102L || error == 1203L
+                || subError == 1101L || subError == 1102L || subError == 1203L || subError == 31204L)) {
+            return Outcome
+                    .rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(details)));
+        }
+        return failed(ErrorCode._502, "Huawei endpoint returned an unknown numeric error", details);
+    }
+
+    /**
+     * Strictly reads one bounded Huawei JSON response object.
+     *
+     * @param response response whose body remains owned by the caller
+     * @return immutable implementation-neutral JSON object
+     */
+    private JsonValue.ObjectValue object(final Response response) {
+        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
+            throw new ValidateException("Huawei response must use application/json");
+        }
+        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._16, true);
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("Huawei response root must be a JSON object");
+        }
+        return object;
+    }
+
+    /**
+     * Reads one optional non-blank string claim.
+     *
+     * @param claims verified ID Token extension claims
+     * @param name   exact claim name
+     * @return string or {@code null} when absent
+     */
+    private static String optionalClaimString(final JsonValue.ObjectValue claims, final String name) {
+        final JsonValue value = claims.values().get(name);
+        if (value == null) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
+            throw new ValidateException("Huawei ID Token extension claim is invalid: " + name);
+        }
+        return string.value();
+    }
+
+    /**
+     * Reads one optional JSON string without accepting explicit null or another type.
+     *
+     * @param object decoded object
+     * @param name   exact member name
+     * @return string or {@code null} when absent
+     */
+    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value == null) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.StringValue string)) {
+            throw new ValidateException("Huawei response member must be a JSON string: " + name);
+        }
+        return string.value();
+    }
+
+    /**
+     * Reads one positive exact integral JSON number.
+     *
+     * @param value number candidate
+     * @param name  safe member name
+     * @return positive exact long
+     */
+    private static long positiveLong(final JsonValue value, final String name) {
+        final long decoded = exactLong(value, name);
+        if (decoded <= 0L) {
+            throw new ValidateException("Huawei response member must be positive: " + name);
+        }
+        return decoded;
+    }
+
+    /**
+     * Builds the exact Huawei form-post Authentication Request from generated one-time material.
+     *
+     * @param initiation generated state, nonce, and S256 challenge
+     * @param context    immutable invocation context retained for the uniform callback
      * @param timeout    shared end-to-end timeout
-     * @return verified identity after profile subject binding
+     * @return exact prepared redirect and state binding
      */
-    private CompletionStage<Outcome<Identity>> verifyToken(
-            final PrivateToken token,
-            final CallbackWire callback,
-            final RedirectManager.Completion completion,
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
             final Context context,
             final Timeout timeout) {
-        return jwks(timeout).thenCompose(keys -> switch (keys) {
-            case Outcome.Succeeded<JwkSet> success -> verifyIdToken(
-                    token,
-                    success.value(),
-                    callback,
-                    completion,
-                    context,
-                    timeout);
-            case Outcome.Rejected<JwkSet> rejected -> completed(Outcome.rejected(rejected.failure()));
-            case Outcome.Failed<JwkSet> failed -> completed(Outcome.failed(failed.failure()));
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
-    }
-
-    /**
-     * Selects one exact Huawei RSA signing key and applies complete OIDC ID Token verification.
-     *
-     * @param token      private token response
-     * @param keys       current issuer public keys
-     * @param callback   validated callback values
-     * @param completion consumed browser correlation
-     * @param context    immutable invocation context
-     * @param timeout    shared end-to-end timeout
-     * @return verified identity after Huawei profile retrieval
-     */
-    private CompletionStage<Outcome<Identity>> verifyIdToken(
-            final PrivateToken token,
-            final JwkSet keys,
-            final CallbackWire callback,
-            final RedirectManager.Completion completion,
-            final Context context,
-            final Timeout timeout) {
-        final PublicKey key;
-        try {
-            final JwsService.Jws parsed = jwsService.parseCompact(token.idToken(), Set.of());
-            final JoseHeader header = parsed.signatures().get(0).header();
-            if (!JwaAlgorithm.RS256.name().equals(header.algorithm())) {
-                throw new ValidateException("Huawei ID Token must use RS256");
-            }
-            final String keyId = header.keyId()
-                    .orElseThrow(() -> new ValidateException("Huawei ID Token requires a protected kid"));
-            final Jwk selected = jwkSelector.requireUnique(
-                    keys,
-                    new JwkSelector.Selection(header.keyId(), JwaAlgorithm.RS256.name(), JwaAlgorithm.Kind.SIGNATURE,
-                            Optional.of(Builder.SIGNATURE), Optional.of(Builder.VERIFY), Optional.of("RSA")));
-            if (selected.keyId().filter(keyId::equals).isEmpty()
-                    || selected.algorithm().filter(JwaAlgorithm.RS256.name()::equals).isEmpty()
-                    || selected.publicKeyUse().filter(Builder.SIGNATURE::equals).isEmpty()) {
-                throw new ValidateException("Huawei JWK must explicitly bind kid, alg=RS256, and use=sig");
-            }
-            key = rsaPublicKey(selected);
-        } catch (RuntimeException cause) {
-            return completed(failed(ErrorCode._502, "Huawei ID Token key selection failed"));
+        Assert.notNull(context, "Huawei authorization context must not be null");
+        if (timeout.expired()) {
+            return completed(failed(ErrorCode._408, "Huawei authorization has no remaining timeout"));
         }
-        final IdTokenVerifier.Request verification = new IdTokenVerifier.Request(new IdToken(token.idToken()),
-                new JwtVerifier.Signed(key, Set.of()), ISSUER, options.clientId(),
-                completion.correlation().nonce().getOrNull(), Optional.empty(), Optional.of(token.accessToken()),
-                Optional.of(callback.code()), Optional.of(completion.correlation().state()));
-        return idTokenVerifier.verify(verification, context, timeout).thenCompose(claims -> switch (claims) {
-            case Outcome.Succeeded<IdTokenClaims> success -> success.value().accessTokenHash().isPresent()
-                    ? profile(token, success.value(), timeout)
-                    : completed(failed(ErrorCode._502, "Huawei ID Token lacks required at_hash binding"));
-            case Outcome.Rejected<IdTokenClaims> rejected -> completed(Outcome.rejected(rejected.failure()));
-            case Outcome.Failed<IdTokenClaims> failed -> completed(Outcome.failed(failed.failure()));
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
+        try {
+            final var challenge = initiation.codeChallenge().getOrNull();
+            final String nonce = initiation.nonce().getOrNull();
+            if (challenge == null || nonce == null || !PkceMethod.S256.equals(challenge.method())
+                    || !stateValue(initiation.state()) || !stateValue(nonce)) {
+                throw new ValidateException("Huawei browser security material violates platform syntax");
+            }
+            final AuthorizationRequest authorization = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
+                    options.redirectUri(), Optional.of(new Scope(options.scopes())), Optional.of(initiation.state()),
+                    Optional.of(challenge.value()), Optional.of(PkceMethod.S256.value()), emptyObject());
+            final AuthenticationRequest authentication = new AuthenticationRequest(authorization, Optional.of(nonce),
+                    Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
+                    List.of(), Optional.empty(), Optional.of("form_post"), emptyObject());
+            return standardAdapter.invoke(OpenIdClientScheme.AUTHENTICATION, authentication, context, timeout)
+                    .thenApply(outcome -> switch (outcome) {
+                        case Outcome.Succeeded<Url> success -> Outcome.succeeded(
+                                new RedirectManager.Prepared(success.value().toString(), initiation.state()));
+                        case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
+                        case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
+                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                    });
+        } catch (RuntimeException cause) {
+            return completed(rejected("Huawei Authentication Request is invalid"));
+        }
     }
 
     /**
@@ -1039,6 +814,115 @@ public class HuaweiSourceAdapter implements VendorAdapter {
             final IdTokenClaims claims,
             final Timeout timeout) {
         return CompletableFuture.supplyAsync(() -> sendProfile(token, claims, timeout), services.executor());
+    }
+
+    /**
+     * Verifies that a Huawei profile success contains only documented Account Kit members.
+     *
+     * @param object decoded profile response
+     * @return whether every response member has a defined profile meaning
+     */
+    private static boolean profileMembers(final JsonValue.ObjectValue object) {
+        for (String member : object.values().keySet()) {
+            final boolean known = switch (member) {
+                case "openID", "unionID", "displayName", "headPictureURL", "displayNameFlag" -> true;
+                default -> false;
+            };
+            if (!known) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Creates a safe expected Huawei rejection.
+     *
+     * @param description non-sensitive description
+     * @param <T>         expected success type
+     * @return rejected outcome
+     */
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
+    }
+
+    /**
+     * Reads one required JSON member.
+     *
+     * @param object decoded object
+     * @param name   exact member name
+     * @return present member value
+     */
+    private static JsonValue required(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value == null) {
+            throw new ValidateException("Huawei response lacks required member: " + name);
+        }
+        return value;
+    }
+
+    /**
+     * Reads one required non-blank JSON string.
+     *
+     * @param object decoded object
+     * @param name   exact member name
+     * @return non-blank string value
+     */
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final String value = optionalString(object, name);
+        if (value == null || value.isBlank()) {
+            throw new ValidateException("Huawei response requires non-blank string member: " + name);
+        }
+        return value;
+    }
+
+    /**
+     * Executes Huawei's unauthenticated standard revocation entry using its exact private error representation.
+     *
+     * @param request standard revocation request
+     * @param timeout shared end-to-end timeout
+     * @return empty standard success or safely classified failure
+     */
+    private CompletionStage<Outcome<Void>> revoke(final RevocationRequest request, final Timeout timeout) {
+        if (request == null) {
+            return completed(rejected("Huawei revocation request must not be null"));
+        }
+        return CompletableFuture.supplyAsync(() -> sendRevocation(request, timeout), services.executor());
+    }
+
+    /**
+     * Converts one selected RSA JWK using the existing bus-crypto primitive.
+     *
+     * @param jwk selected public key
+     * @return JCA RSA verification key
+     */
+    private static PublicKey rsaPublicKey(final Jwk jwk) {
+        if (!"RSA".equals(jwk.keyType()) || jwk.hasPrivateMaterial()) {
+            throw new ValidateException("Huawei ID Token requires a public RSA JWK");
+        }
+        final byte[] modulus = binary(jwk, "n");
+        final byte[] exponent = binary(jwk, "e");
+        try {
+            return Keeper.getRSAPublicKey(new BigInteger(1, modulus), new BigInteger(1, exponent));
+        } finally {
+            clear(modulus);
+            clear(exponent);
+        }
+    }
+
+    /**
+     * Copies one open Client Secret lease into the UTF-8 form representation and clears the transient octets.
+     *
+     * @param lease open Client Secret lease
+     * @return sensitive form string retained only until request encoding completes
+     */
+    private static String secret(final SecretLease lease) {
+        final char[] material = lease.material();
+        try {
+            return new String(material);
+        } finally {
+            clear(material);
+        }
     }
 
     /**
@@ -1118,83 +1002,6 @@ public class HuaweiSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Binds every security-relevant Huawei metadata value to the compiled manifest.
-     *
-     * @param metadata decoded standard metadata
-     * @return unchanged metadata or a safe rejection
-     */
-    private Outcome<OpenIdProviderMetadata> metadata(final OpenIdProviderMetadata metadata) {
-        try {
-            final var resolvedTargets = variant.targets().resolve(options);
-            issuerValidator.validate(ISSUER, metadata.issuer());
-            if (!resolvedTargets.authorization().getOrNull().url().toString().equals(metadata.authorizationEndpoint())
-                    || !resolvedTargets.token().getOrNull().url().toString().equals(metadata.tokenEndpoint())
-                    || !resolvedTargets.jwks().getOrNull().url().toString().equals(metadata.jwksUri())
-                    || !extension(metadata, OAuth2.Metadata.REVOCATION_ENDPOINT)
-                            .equals(resolvedTargets.revocation().getOrNull().url().toString())
-                    || !metadata.responseTypesSupported().contains(ResponseType.CODE)
-                    || !metadata.responseModesSupported().contains("form_post")
-                    || !metadata.subjectTypesSupported().contains(SubjectType.PAIRWISE)
-                    || !metadata.scopesSupported().containsAll(options.scopes())
-                    || !metadata.tokenEndpointAuthMethodsSupported()
-                            .contains(ClientAuthenticationMethod.CLIENT_SECRET_POST)
-                    || !metadata.idTokenSigningAlgValuesSupported().contains(JwaAlgorithm.RS256)
-                    || !extensionArray(metadata, OAuth2.Metadata.CODE_CHALLENGE_METHODS_SUPPORTED).contains("S256")) {
-                throw new ValidateException("Huawei Discovery metadata differs from the frozen manifest");
-            }
-            return Outcome.succeeded(metadata);
-        } catch (RuntimeException cause) {
-            return rejected("Huawei Discovery metadata does not match the configured Source");
-        }
-    }
-
-    /**
-     * Retrieves Huawei's JSON-media public JWK Set and applies the standard RFC 7517 model parser.
-     *
-     * @param timeout shared end-to-end timeout
-     * @return current issuer public key set
-     */
-    private CompletionStage<Outcome<JwkSet>> jwks(final Timeout timeout) {
-        return CompletableFuture.supplyAsync(() -> {
-            try {
-                if (timeout.expired()) {
-                    return failed(ErrorCode._408, "Huawei JWK Set request has no remaining timeout");
-                }
-                final String endpoint = variant.targets().resolve(options).jwks().getOrNull().url().toString();
-                try (Response response = FabricX.http(Protocol.OIDC, timeout, services.policies()).url(endpoint)
-                        .method(Http.Method.GET).header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON).execute()) {
-                    if (response.code() != Http.Status.OK
-                            || !MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
-                        throw new ValidateException("Huawei JWK Set response must use HTTP 200 application/json");
-                    }
-                    final JsonValue value = JsonKit
-                            .readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._16, true);
-                    if (!(value instanceof JsonValue.ObjectValue object)) {
-                        throw new ValidateException("Huawei JWK Set root must be a JSON object");
-                    }
-                    return Outcome.succeeded(JwkSet.fromJson(object));
-                }
-            } catch (RuntimeException cause) {
-                return failed(ErrorCode._502, "Huawei JWK Set request failed");
-            }
-        }, services.executor());
-    }
-
-    /**
-     * Executes Huawei's unauthenticated standard revocation entry using its exact private error representation.
-     *
-     * @param request standard revocation request
-     * @param timeout shared end-to-end timeout
-     * @return empty standard success or safely classified failure
-     */
-    private CompletionStage<Outcome<Void>> revoke(final RevocationRequest request, final Timeout timeout) {
-        if (request == null) {
-            return completed(rejected("Huawei revocation request must not be null"));
-        }
-        return CompletableFuture.supplyAsync(() -> sendRevocation(request, timeout), services.executor());
-    }
-
-    /**
      * Sends only Huawei's registered {@code token} form field and omits client authentication and token hint.
      *
      * @param request standard revocation request
@@ -1227,20 +1034,213 @@ public class HuaweiSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Strictly reads one bounded Huawei JSON response object.
+     * Sends Huawei's private authorization-code form containing {@code supportAlg=RS256}.
      *
-     * @param response response whose body remains owned by the caller
-     * @return immutable implementation-neutral JSON object
+     * @param request validated authorization-code token request
+     * @param secret  open Client Secret lease
+     * @param timeout shared end-to-end timeout
+     * @return private token data required by the identity chain
      */
-    private JsonValue.ObjectValue object(final Response response) {
-        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
-            throw new ValidateException("Huawei response must use application/json");
+    private Outcome<PrivateToken> sendToken(
+            final TokenRequest request,
+            final SecretLease secret,
+            final Timeout timeout) {
+        byte[] body = null;
+        try {
+            if (timeout.expired()) {
+                return failed(ErrorCode._408, "Huawei token request has no remaining timeout");
+            }
+            final AuthorizationCodeGrant grant = (AuthorizationCodeGrant) request.grant();
+            body = formCodec.encode(
+                    List.of(
+                            new NameValue(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value()),
+                            new NameValue(OAuth2.Parameters.CLIENT_ID, options.clientId()),
+                            new NameValue(OAuth2.Parameters.CLIENT_SECRET, secret(secret)),
+                            new NameValue(OAuth2.Parameters.CODE, grant.code()),
+                            new NameValue(OAuth2.Parameters.REDIRECT_URI, grant.redirectUri().getOrNull()),
+                            new NameValue(OAuth2.Parameters.CODE_VERIFIER, grant.codeVerifier().getOrNull()),
+                            new NameValue("supportAlg", JwaAlgorithm.RS256.name())));
+            final String endpoint = variant.targets().resolve(options).token().getOrNull().url().toString();
+            try (Response response = FabricX.http(Protocol.OIDC, timeout, services.policies()).url(endpoint)
+                    .method(Http.Method.POST).header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
+                    .body(body, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute()) {
+                return token(response);
+            }
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Huawei token request failed");
+        } finally {
+            clear(body);
         }
-        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._16, true);
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("Huawei response root must be a JSON object");
+    }
+
+    /**
+     * Extracts the unique callback state after enforcing Huawei's POST form transport and exact branch shape.
+     *
+     * @param callback raw inbound callback
+     * @return unique non-blank state
+     */
+    private String state(final Callback.Inbound callback) {
+        return callback(callback).state();
+    }
+
+    /**
+     * Checks Huawei's documented state and nonce character and length constraints.
+     *
+     * @param value generated security value
+     * @return whether the value is non-empty, at most 100 characters, and uses the registered alphabet
+     */
+    private static boolean stateValue(final String value) {
+        if (value == null || value.isEmpty() || value.length() > 100) {
+            return false;
         }
-        return object;
+        for (int index = 0; index < value.length(); index++) {
+            final char character = value.charAt(index);
+            if (!(character >= Symbol.C_ZERO && character <= Symbol.C_NINE)
+                    && !(character >= Symbol.C_LOWER_A && character <= Symbol.C_LOWER_Z)
+                    && !(character >= Symbol.C_UPPER_A && character <= Symbol.C_UPPER_Z) && character != Symbol.C_COLON
+                    && character != Symbol.C_SLASH && character != Symbol.C_DOT) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Strictly decodes Huawei's success or integral numeric-error token response.
+     *
+     * @param response owned token endpoint response
+     * @return private token or safely classified error
+     */
+    private Outcome<PrivateToken> token(final Response response) {
+        try {
+            final JsonValue.ObjectValue object = object(response);
+            if (response.code() == Http.Status.OK) {
+                if (!tokenMembers(object)) {
+                    throw new ValidateException("Huawei token success contains an unknown member");
+                }
+                final String tokenType = requiredString(object, OAuth2.Parameters.TOKEN_TYPE);
+                if (!"bearer".equalsIgnoreCase(tokenType)) {
+                    throw new ValidateException("Huawei token type must be Bearer");
+                }
+                final Scope scope = Scope.parse(requiredString(object, OAuth2.Parameters.SCOPE));
+                if (!options.scopes().equals(scope.values())) {
+                    throw new ValidateException("Huawei token response scope differs from the request");
+                }
+                return Outcome.succeeded(
+                        new PrivateToken(requiredString(object, OAuth2.Parameters.ACCESS_TOKEN),
+                                positiveLong(
+                                        required(object, OAuth2.Parameters.EXPIRES_IN),
+                                        OAuth2.Parameters.EXPIRES_IN),
+                                optionalString(object, OAuth2.Parameters.REFRESH_TOKEN),
+                                requiredString(object, OpenIdConnect.Parameters.ID_TOKEN), scope));
+            }
+            return numericError(response.code(), object, "Huawei token endpoint rejected the request");
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Huawei token endpoint returned an invalid response");
+        }
+    }
+
+    /**
+     * Verifies that a Huawei token success contains only its documented members.
+     *
+     * @param object decoded token response
+     * @return whether every response member has a defined token meaning
+     */
+    private static boolean tokenMembers(final JsonValue.ObjectValue object) {
+        for (String member : object.values().keySet()) {
+            final boolean known = switch (member) {
+                case OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.TOKEN_TYPE, OAuth2.Parameters.EXPIRES_IN, OAuth2.Parameters.REFRESH_TOKEN, OAuth2.Parameters.SCOPE, OpenIdConnect.Parameters.ID_TOKEN -> true;
+                default -> false;
+            };
+            if (!known) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Selects one exact Huawei RSA signing key and applies complete OIDC ID Token verification.
+     *
+     * @param token      private token response
+     * @param keys       current issuer public keys
+     * @param callback   validated callback values
+     * @param completion consumed browser correlation
+     * @param context    immutable invocation context
+     * @param timeout    shared end-to-end timeout
+     * @return verified identity after Huawei profile retrieval
+     */
+    private CompletionStage<Outcome<Identity>> verifyIdToken(
+            final PrivateToken token,
+            final JwkSet keys,
+            final CallbackWire callback,
+            final RedirectManager.Completion completion,
+            final Context context,
+            final Timeout timeout) {
+        final PublicKey key;
+        try {
+            final JwsService.Jws parsed = jwsService.parseCompact(token.idToken(), Set.of());
+            final JoseHeader header = parsed.signatures().get(0).header();
+            if (!JwaAlgorithm.RS256.name().equals(header.algorithm())) {
+                throw new ValidateException("Huawei ID Token must use RS256");
+            }
+            final String keyId = header.keyId()
+                    .orElseThrow(() -> new ValidateException("Huawei ID Token requires a protected kid"));
+            final Jwk selected = jwkSelector.requireUnique(
+                    keys,
+                    new JwkSelector.Selection(header.keyId(), JwaAlgorithm.RS256.name(), JwaAlgorithm.Kind.SIGNATURE,
+                            Optional.of(Builder.SIGNATURE), Optional.of(Builder.VERIFY), Optional.of("RSA")));
+            if (selected.keyId().filter(keyId::equals).isEmpty()
+                    || selected.algorithm().filter(JwaAlgorithm.RS256.name()::equals).isEmpty()
+                    || selected.publicKeyUse().filter(Builder.SIGNATURE::equals).isEmpty()) {
+                throw new ValidateException("Huawei JWK must explicitly bind kid, alg=RS256, and use=sig");
+            }
+            key = rsaPublicKey(selected);
+        } catch (RuntimeException cause) {
+            return completed(failed(ErrorCode._502, "Huawei ID Token key selection failed"));
+        }
+        final IdTokenVerifier.Request verification = new IdTokenVerifier.Request(new IdToken(token.idToken()),
+                new JwtVerifier.Signed(key, Set.of()), ISSUER, options.clientId(),
+                completion.correlation().nonce().getOrNull(), Optional.empty(), Optional.of(token.accessToken()),
+                Optional.of(callback.code()), Optional.of(completion.correlation().state()));
+        return idTokenVerifier.verify(verification, context, timeout).thenCompose(claims -> switch (claims) {
+            case Outcome.Succeeded<IdTokenClaims> success -> success.value().accessTokenHash().isPresent()
+                    ? profile(token, success.value(), timeout)
+                    : completed(failed(ErrorCode._502, "Huawei ID Token lacks required at_hash binding"));
+            case Outcome.Rejected<IdTokenClaims> rejected -> completed(Outcome.rejected(rejected.failure()));
+            case Outcome.Failed<IdTokenClaims> failed -> completed(Outcome.failed(failed.failure()));
+            default -> throw new IllegalStateException("Unsupported Outcome implementation");
+        });
+    }
+
+    /**
+     * Retrieves Huawei's public keys before locally verifying the token-endpoint ID Token.
+     *
+     * @param token      private token response
+     * @param callback   validated authorization response values
+     * @param completion consumed nonce, state, and verifier
+     * @param context    immutable invocation context
+     * @param timeout    shared end-to-end timeout
+     * @return verified identity after profile subject binding
+     */
+    private CompletionStage<Outcome<Identity>> verifyToken(
+            final PrivateToken token,
+            final CallbackWire callback,
+            final RedirectManager.Completion completion,
+            final Context context,
+            final Timeout timeout) {
+        return jwks(timeout).thenCompose(keys -> switch (keys) {
+            case Outcome.Succeeded<JwkSet> success -> verifyIdToken(
+                    token,
+                    success.value(),
+                    callback,
+                    completion,
+                    context,
+                    timeout);
+            case Outcome.Rejected<JwkSet> rejected -> completed(Outcome.rejected(rejected.failure()));
+            case Outcome.Failed<JwkSet> failed -> completed(Outcome.failed(failed.failure()));
+            default -> throw new IllegalStateException("Unsupported Outcome implementation");
+        });
     }
 
     /**

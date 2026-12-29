@@ -119,6 +119,15 @@ public class IanSCP extends Device {
     }
 
     /**
+     * Sets the status code to be returned in the N-CREATE response.
+     *
+     * @param status The DICOM status code (e.g., {@link Status#Success}).
+     */
+    public void setStatus(int status) {
+        this.status = status;
+    }
+
+    /**
      * Sets the directory for storing received IAN notifications. If the directory does not exist, it will be created.
      *
      * @param storageDir The storage directory.
@@ -127,15 +136,6 @@ public class IanSCP extends Device {
         if (storageDir != null)
             storageDir.mkdirs();
         this.storageDir = storageDir;
-    }
-
-    /**
-     * Sets the status code to be returned in the N-CREATE response.
-     *
-     * @param status The DICOM status code (e.g., {@link Status#Success}).
-     */
-    public void setStatus(int status) {
-        this.status = status;
     }
 
     /**

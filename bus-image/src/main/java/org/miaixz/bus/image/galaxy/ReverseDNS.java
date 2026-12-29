@@ -43,21 +43,6 @@ public class ReverseDNS {
     }
 
     /**
-     * Determines whether false.
-     *
-     * @param name the name.
-     * @return true if the condition is met; otherwise false.
-     */
-    private static boolean isFalse(String name) {
-        try {
-            String s = System.getProperty(name);
-            return ((s != null) && s.equalsIgnoreCase("false"));
-        } catch (IllegalArgumentException | NullPointerException e) {
-        }
-        return false;
-    }
-
-    /**
      * Executes the host name of operation.
      *
      * @param inetAddress the inet address.
@@ -77,6 +62,21 @@ public class ReverseDNS {
         long end = System.nanoTime();
         Logger.debug(false, "Image", "rDNS {} -> {} in {} ms", hostAddress, hostName, (end - start) / 1000);
         return hostName;
+    }
+
+    /**
+     * Determines whether false.
+     *
+     * @param name the name.
+     * @return true if the condition is met; otherwise false.
+     */
+    private static boolean isFalse(String name) {
+        try {
+            String s = System.getProperty(name);
+            return ((s != null) && s.equalsIgnoreCase("false"));
+        } catch (IllegalArgumentException | NullPointerException e) {
+        }
+        return false;
     }
 
 }

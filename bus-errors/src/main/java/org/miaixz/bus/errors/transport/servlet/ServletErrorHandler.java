@@ -68,48 +68,13 @@ public final class ServletErrorHandler {
     }
 
     /**
-     * Writes the public HTTP rejection for the current dispatch using its existing error boundary.
+     * Shares a previously selected context with subsequent Servlet error handlers.
      *
-     * @param request  active request
-     * @param response active response
-     * @param status   confirmed HTTP error status
-     * @throws IOException if the response cannot be written
+     * @param request current HTTP request, if available
+     * @param context error context for the current boundary and phase
      */
-    public static void reject(HttpServletRequest request, HttpServletResponse response, int status) throws IOException {
-        fallback(request, response, status, null, HttpHeaders.EMPTY);
-    }
-
-    /**
-     * Rejects a request with an empty, boundary-owned HTTP error.
-     *
-     * @param boundary shared classifier and observer for Servlet
-     * @param response response associated with the request
-     * @param status   verified rejection status
-     * @param cause    optional diagnostic cause
-     * @throws IOException if the container cannot send the error
-     */
-    public static void reject(ErrorBoundary boundary, HttpServletResponse response, int status, Throwable cause)
-            throws IOException {
-        write(boundary, null, response, status, cause, HttpHeaders.EMPTY, null, false);
-    }
-
-    /**
-     * Writes a verified empty error and optional cache directive without invoking a container error page.
-     *
-     * @param request      active request for correlation
-     * @param response     uncommitted response
-     * @param status       verified status
-     * @param cause        diagnostic failure
-     * @param cacheControl public cache directive, or null
-     * @throws IOException if the connection cannot complete the response
-     */
-    public static void write(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            int status,
-            Throwable cause,
-            String cacheControl) throws IOException {
-        write(ErrorBoundary.standard(), request, response, status, cause, HttpHeaders.EMPTY, cacheControl, false);
+    public static void bindContext(HttpServletRequest request, ErrorContext context) {
+        request.setAttribute(ErrorContext.class.getName(), context);
     }
 
     /**
@@ -151,25 +116,29 @@ public final class ServletErrorHandler {
     }
 
     /**
-     * Shares a previously selected context with subsequent Servlet error handlers.
+     * Writes the public HTTP rejection for the current dispatch using its existing error boundary.
      *
-     * @param request current HTTP request, if available
-     * @param context error context for the current boundary and phase
+     * @param request  active request
+     * @param response active response
+     * @param status   confirmed HTTP error status
+     * @throws IOException if the response cannot be written
      */
-    public static void bindContext(HttpServletRequest request, ErrorContext context) {
-        request.setAttribute(ErrorContext.class.getName(), context);
+    public static void reject(HttpServletRequest request, HttpServletResponse response, int status) throws IOException {
+        fallback(request, response, status, null, HttpHeaders.EMPTY);
     }
 
     /**
-     * Reads the shared error context for the current Servlet request.
+     * Rejects a request with an empty, boundary-owned HTTP error.
      *
-     * @param request current HTTP request, if available
-     * @return the request context when bound, or the default Servlet context
+     * @param boundary shared classifier and observer for Servlet
+     * @param response response associated with the request
+     * @param status   verified rejection status
+     * @param cause    optional diagnostic cause
+     * @throws IOException if the container cannot send the error
      */
-    private static ErrorContext context(HttpServletRequest request) {
-        return request != null && request.getAttribute(ErrorContext.class.getName()) instanceof ErrorContext selected
-                ? selected
-                : CONTEXT;
+    public static void reject(ErrorBoundary boundary, HttpServletResponse response, int status, Throwable cause)
+            throws IOException {
+        write(boundary, null, response, status, cause, HttpHeaders.EMPTY, null, false);
     }
 
     /**
@@ -185,6 +154,58 @@ public final class ServletErrorHandler {
         if (decision.action() == Action.TERMINATE) {
             ProtocolErrorBoundary.claim(operation, context, decision, cause, request.getRequestId());
         }
+    }
+
+    /**
+     * Writes a verified empty error and optional cache directive without invoking a container error page.
+     *
+     * @param request      active request for correlation
+     * @param response     uncommitted response
+     * @param status       verified status
+     * @param cause        diagnostic failure
+     * @param cacheControl public cache directive, or null
+     * @throws IOException if the connection cannot complete the response
+     */
+    public static void write(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            int status,
+            Throwable cause,
+            String cacheControl) throws IOException {
+        write(ErrorBoundary.standard(), request, response, status, cause, HttpHeaders.EMPTY, cacheControl, false);
+    }
+
+    /**
+     * Reads the shared error context for the current Servlet request.
+     *
+     * @param request current HTTP request, if available
+     * @return the request context when bound, or the default Servlet context
+     */
+    private static ErrorContext context(HttpServletRequest request) {
+        return request != null && request.getAttribute(ErrorContext.class.getName()) instanceof ErrorContext selected
+                ? selected
+                : CONTEXT;
+    }
+
+    /**
+     * Escapes a public string for inclusion in the Servlet JSON error body.
+     *
+     * @param value original error description
+     * @return a quoted JSON string
+     */
+    private static String jsonString(String value) {
+        var escaped = new StringBuilder().append(Symbol.C_DOUBLE_QUOTES);
+        value.codePoints().forEach(point -> {
+            if (point < Symbol.C_SPACE) {
+                escaped.append(UnicodeKit.toUnicode(point));
+            } else {
+                if (point == Symbol.C_DOUBLE_QUOTES || point == Symbol.C_BACKSLASH) {
+                    escaped.append(Symbol.C_BACKSLASH);
+                }
+                escaped.appendCodePoint(point);
+            }
+        });
+        return escaped.append(Symbol.C_DOUBLE_QUOTES).toString();
     }
 
     /**
@@ -241,27 +262,6 @@ public final class ServletErrorHandler {
                 return null;
             });
         }
-    }
-
-    /**
-     * Escapes a public string for inclusion in the Servlet JSON error body.
-     *
-     * @param value original error description
-     * @return a quoted JSON string
-     */
-    private static String jsonString(String value) {
-        var escaped = new StringBuilder().append(Symbol.C_DOUBLE_QUOTES);
-        value.codePoints().forEach(point -> {
-            if (point < Symbol.C_SPACE) {
-                escaped.append(UnicodeKit.toUnicode(point));
-            } else {
-                if (point == Symbol.C_DOUBLE_QUOTES || point == Symbol.C_BACKSLASH) {
-                    escaped.append(Symbol.C_BACKSLASH);
-                }
-                escaped.appendCodePoint(point);
-            }
-        });
-        return escaped.append(Symbol.C_DOUBLE_QUOTES).toString();
     }
 
 }

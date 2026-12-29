@@ -56,17 +56,6 @@ public final class MessageReturnValueHandler implements HandlerMethodReturnValue
     }
 
     /**
-     * Preserves the original handler's supported return types.
-     *
-     * @param returnType controller method return type
-     * @return whether the original handler supports this return type
-     */
-    @Override
-    public boolean supportsReturnType(MethodParameter returnType) {
-        return delegate.supportsReturnType(returnType);
-    }
-
-    /**
      * Writes explicit HTTP messages before converter selection and delegates other values to Spring MVC.
      *
      * @param value      controller return value
@@ -87,6 +76,17 @@ public final class MessageReturnValueHandler implements HandlerMethodReturnValue
         } else {
             delegate.handleReturnValue(value, returnType, container, request);
         }
+    }
+
+    /**
+     * Preserves the original handler's supported return types.
+     *
+     * @param returnType controller method return type
+     * @return whether the original handler supports this return type
+     */
+    @Override
+    public boolean supportsReturnType(MethodParameter returnType) {
+        return delegate.supportsReturnType(returnType);
     }
 
     /**

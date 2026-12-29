@@ -92,90 +92,6 @@ public class SamlServiceProvider {
     }
 
     /**
-     * Validates common invocation containers and the SAML Binding RelayState length limit.
-     *
-     * @param relayState optional opaque RelayState value
-     * @param context    immutable invocation context
-     * @param timeout    shared operation timeout
-     * @throws IllegalArgumentException if a container is {@code null} or RelayState exceeds 80 bytes
-     */
-    private static void validateInvocation(
-            final Optional<String> relayState,
-            final Context context,
-            final Timeout timeout) {
-        Assert.notNull(relayState, "SAML RelayState container must not be null");
-        Assert.notNull(context, "SAML invocation context must not be null");
-        Assert.notNull(timeout, "SAML invocation timeout must not be null");
-        final String value = relayState.getOrNull();
-        if (value != null) {
-            Assert.isTrue(value.getBytes(Charset.UTF_8).length <= 80, "SAML RelayState must not exceed 80 bytes");
-        }
-    }
-
-    /**
-     * Creates a safe timeout failure without including protocol message or endpoint data.
-     *
-     * @param operation safe operation label
-     * @return closed timeout failure
-     */
-    private static Outcome.Failure timeoutFailure(final String operation) {
-        return new Outcome.Failure(ErrorCode._408, operation + " has no remaining timeout",
-                new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates a type-inferred completed stage.
-     *
-     * @param outcome completed outcome
-     * @param <T>     success value type
-     * @return completed asynchronous stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Retrieves the trusted identity-provider metadata configured for this Source.
-     *
-     * @param context immutable invocation context
-     * @param timeout shared end-to-end timeout
-     * @return stage containing validated identity-provider metadata or a closed framework failure
-     */
-    public CompletionStage<Outcome<EntityDescriptor>> metadata(final Context context, final Timeout timeout) {
-        return metadataClient.metadata(context, timeout);
-    }
-
-    /**
-     * Encodes a SAML Authentication Request for HTTP-Redirect user-agent navigation.
-     *
-     * @param request    standard SAML Authentication Request
-     * @param relayState optional opaque HTTP Binding RelayState value
-     * @param context    immutable invocation context
-     * @param timeout    shared end-to-end timeout
-     * @return stage containing the identity-provider redirect URL or a closed framework failure
-     */
-    public CompletionStage<Outcome<Url>> singleSignOn(
-            final AuthnRequest request,
-            final Optional<String> relayState,
-            final Context context,
-            final Timeout timeout) {
-        Assert.notNull(request, "SAML Authentication Request must not be null");
-        validateInvocation(relayState, context, timeout);
-        if (timeout.expired()) {
-            return completed(Outcome.failed(timeoutFailure("SAML Single Sign-On initiation")));
-        }
-        return redirectBindingCodec.encode(
-                options.singleSignOnServiceEndpoint(),
-                request,
-                relayState,
-                options.signAuthnRequests(),
-                options.signingKeyId(),
-                options.signatureAlgorithm(),
-                context,
-                timeout);
-    }
-
-    /**
      * Validates one decoded SAML Response received by the assertion consumer service.
      *
      * @param response             decoded standard SAML Response
@@ -190,6 +106,17 @@ public class SamlServiceProvider {
             final Context context,
             final Timeout timeout) {
         return assertionConsumerService.consume(response, expectedInResponseTo, context, timeout);
+    }
+
+    /**
+     * Retrieves the trusted identity-provider metadata configured for this Source.
+     *
+     * @param context immutable invocation context
+     * @param timeout shared end-to-end timeout
+     * @return stage containing validated identity-provider metadata or a closed framework failure
+     */
+    public CompletionStage<Outcome<EntityDescriptor>> metadata(final Context context, final Timeout timeout) {
+        return metadataClient.metadata(context, timeout);
     }
 
     /**
@@ -228,6 +155,79 @@ public class SamlServiceProvider {
                 options.signatureAlgorithm(),
                 context,
                 timeout);
+    }
+
+    /**
+     * Encodes a SAML Authentication Request for HTTP-Redirect user-agent navigation.
+     *
+     * @param request    standard SAML Authentication Request
+     * @param relayState optional opaque HTTP Binding RelayState value
+     * @param context    immutable invocation context
+     * @param timeout    shared end-to-end timeout
+     * @return stage containing the identity-provider redirect URL or a closed framework failure
+     */
+    public CompletionStage<Outcome<Url>> singleSignOn(
+            final AuthnRequest request,
+            final Optional<String> relayState,
+            final Context context,
+            final Timeout timeout) {
+        Assert.notNull(request, "SAML Authentication Request must not be null");
+        validateInvocation(relayState, context, timeout);
+        if (timeout.expired()) {
+            return completed(Outcome.failed(timeoutFailure("SAML Single Sign-On initiation")));
+        }
+        return redirectBindingCodec.encode(
+                options.singleSignOnServiceEndpoint(),
+                request,
+                relayState,
+                options.signAuthnRequests(),
+                options.signingKeyId(),
+                options.signatureAlgorithm(),
+                context,
+                timeout);
+    }
+
+    /**
+     * Creates a type-inferred completed stage.
+     *
+     * @param outcome completed outcome
+     * @param <T>     success value type
+     * @return completed asynchronous stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Creates a safe timeout failure without including protocol message or endpoint data.
+     *
+     * @param operation safe operation label
+     * @return closed timeout failure
+     */
+    private static Outcome.Failure timeoutFailure(final String operation) {
+        return new Outcome.Failure(ErrorCode._408, operation + " has no remaining timeout",
+                new JsonValue.ObjectValue(Map.of()));
+    }
+
+    /**
+     * Validates common invocation containers and the SAML Binding RelayState length limit.
+     *
+     * @param relayState optional opaque RelayState value
+     * @param context    immutable invocation context
+     * @param timeout    shared operation timeout
+     * @throws IllegalArgumentException if a container is {@code null} or RelayState exceeds 80 bytes
+     */
+    private static void validateInvocation(
+            final Optional<String> relayState,
+            final Context context,
+            final Timeout timeout) {
+        Assert.notNull(relayState, "SAML RelayState container must not be null");
+        Assert.notNull(context, "SAML invocation context must not be null");
+        Assert.notNull(timeout, "SAML invocation timeout must not be null");
+        final String value = relayState.getOrNull();
+        if (value != null) {
+            Assert.isTrue(value.getBytes(Charset.UTF_8).length <= 80, "SAML RelayState must not exceed 80 bytes");
+        }
     }
 
 }

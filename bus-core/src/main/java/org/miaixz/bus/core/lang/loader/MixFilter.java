@@ -67,16 +67,6 @@ public abstract class MixFilter implements Filter {
     }
 
     /**
-     * Removes a filter from this composite filter.
-     *
-     * @param filter The {@link Filter} to remove.
-     * @return {@code true} if the filter was removed successfully (i.e., it was present), {@code false} otherwise.
-     */
-    public boolean remove(Filter filter) {
-        return filters.remove(filter);
-    }
-
-    /**
      * Supports chaining multiple filters. This method internally calls {@link MixFilter#add(Filter)} and returns
      * {@code this}. This method is abstract to force subclasses to override it with their own return type for proper
      * method chaining.
@@ -85,5 +75,15 @@ public abstract class MixFilter implements Filter {
      * @return This {@code MixFilter} instance, for method chaining.
      */
     public abstract MixFilter mix(Filter filter);
+
+    /**
+     * Removes a filter from this composite filter.
+     *
+     * @param filter The {@link Filter} to remove.
+     * @return {@code true} if the filter was removed successfully (i.e., it was present), {@code false} otherwise.
+     */
+    public boolean remove(Filter filter) {
+        return filters.remove(filter);
+    }
 
 }

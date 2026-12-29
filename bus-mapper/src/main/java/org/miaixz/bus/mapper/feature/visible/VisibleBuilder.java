@@ -64,6 +64,35 @@ public class VisibleBuilder {
     }
 
     /**
+     * Applies the configured policy to the outer query. Explicit exclusions and empty policies leave the original SQL
+     * untouched. Provider failures propagate to prevent an unrestricted query.
+     *
+     * @param sql original SQL
+     * @return filtered query or the original statement when filtering is not requested
+     * @throws RuntimeException if the query cannot be filtered or the provider fails
+     */
+    public String applyVisibility(String sql) {
+        if (config.getProvider() == null || StringKit.isEmpty(sql)) {
+            return sql;
+        }
+        SqlScanner query = new SqlScanner(sql);
+        if (query.exempt(config::isIgnore)) {
+            return sql;
+        }
+        String alias = query.alias();
+        String condition = normalizeCondition(config.getProvider().getVisible(query.table(), alias), alias);
+        return StringKit.isEmpty(condition) ? sql
+                : query.filter(Symbol.PARENTHESE_LEFT + condition + Symbol.PARENTHESE_RIGHT);
+    }
+
+    /**
+     * Clear metadata cache.
+     */
+    public void clear() {
+        visibilityCache.clear();
+    }
+
+    /**
      * Check if entity requires visibility control.
      *
      * @param entityClass the entity class
@@ -87,25 +116,16 @@ public class VisibleBuilder {
     }
 
     /**
-     * Applies the configured policy to the outer query. Explicit exclusions and empty policies leave the original SQL
-     * untouched. Provider failures propagate to prevent an unrestricted query.
+     * Tests whether a character may start an unquoted SQL token during condition parsing.
+     * <p>
+     * This clause parser does not validate identifiers.
+     * </p>
      *
-     * @param sql original SQL
-     * @return filtered query or the original statement when filtering is not requested
-     * @throws RuntimeException if the query cannot be filtered or the provider fails
+     * @param value the character to test
+     * @return {@code true} when the character can start the parsed token
      */
-    public String applyVisibility(String sql) {
-        if (config.getProvider() == null || StringKit.isEmpty(sql)) {
-            return sql;
-        }
-        SqlScanner query = new SqlScanner(sql);
-        if (query.exempt(config::isIgnore)) {
-            return sql;
-        }
-        String alias = query.alias();
-        String condition = normalizeCondition(config.getProvider().getVisible(query.table(), alias), alias);
-        return StringKit.isEmpty(condition) ? sql
-                : query.filter(Symbol.PARENTHESE_LEFT + condition + Symbol.PARENTHESE_RIGHT);
+    private boolean identifierStart(char value) {
+        return Character.isLetter(value) || value == Symbol.C_UNDERLINE;
     }
 
     /**
@@ -192,26 +212,6 @@ public class VisibleBuilder {
                 || previous == Symbol.C_NOT || previous == Symbol.C_AND || previous == Symbol.C_OR
                 || previous == Symbol.C_PLUS || previous == Symbol.C_MINUS || previous == Symbol.C_STAR
                 || previous == Symbol.C_SLASH;
-    }
-
-    /**
-     * Tests whether a character may start an unquoted SQL token during condition parsing.
-     * <p>
-     * This clause parser does not validate identifiers.
-     * </p>
-     *
-     * @param value the character to test
-     * @return {@code true} when the character can start the parsed token
-     */
-    private boolean identifierStart(char value) {
-        return Character.isLetter(value) || value == Symbol.C_UNDERLINE;
-    }
-
-    /**
-     * Clear metadata cache.
-     */
-    public void clear() {
-        visibilityCache.clear();
     }
 
 }

@@ -43,17 +43,6 @@ public final class BearerResolver implements CredentialResolver<Http.Auth.Creden
     }
 
     /**
-     * Checks whether this resolver recognizes the supplied header name.
-     *
-     * @param name header name, possibly null
-     * @return whether the name belongs to this channel
-     */
-    @Override
-    public boolean supports(String name) {
-        return Http.Header.AUTHORIZATION.equalsIgnoreCase(name);
-    }
-
-    /**
      * Extracts this channel from the original multi-value request.
      *
      * @param headers original headers
@@ -63,6 +52,17 @@ public final class BearerResolver implements CredentialResolver<Http.Auth.Creden
     public Http.Auth.Credential resolve(Map<String, ? extends List<String>> headers) {
         var selected = AccessRequest.single(headers, this::supports);
         return Http.Auth.bearerCredential(selected);
+    }
+
+    /**
+     * Checks whether this resolver recognizes the supplied header name.
+     *
+     * @param name header name, possibly null
+     * @return whether the name belongs to this channel
+     */
+    @Override
+    public boolean supports(String name) {
+        return Http.Header.AUTHORIZATION.equalsIgnoreCase(name);
     }
 
 }

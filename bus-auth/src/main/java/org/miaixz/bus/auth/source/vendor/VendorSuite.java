@@ -78,47 +78,6 @@ public class VendorSuite implements VendorRegistry {
     }
 
     /**
-     * Loads every visible Vendor connector from the unified Source SPI in stable platform order.
-     *
-     * @param selected selected platform keys, or {@code null} for every visible registration
-     * @return immutable ordered connector list
-     * @throws ValidateException if no connector is visible or a selected key is unknown
-     */
-    static List<VendorConnector> connectors(final Set<Vendor.Id> selected) {
-        return SourceDiscovery.load().vendors(selected);
-    }
-
-    /**
-     * Expands one exact typed binding into the immutable module indexes.
-     *
-     * @param binding         typed Vendor binding
-     * @param manifests       mutable ordered manifest list
-     * @param adapterBindings mutable exact adapter binding index
-     * @param optionBindings  mutable exact Options binding index
-     * @param <O>             exact immutable Vendor options type
-     */
-    private static <O extends VendorOptions<?>> void assemble(
-            final VendorBinding<O> binding,
-            final List<VendorManifest<?>> manifests,
-            final Map<AdapterBindings.Key, AdapterBindings.Binding> adapterBindings,
-            final Map<OptionsBindings.Key, OptionsBindings.Binding> optionBindings) {
-        final VendorManifest<O> manifest = binding.manifest();
-        manifests.add(manifest);
-        for (VendorManifest.Variant variant : manifest.variants()) {
-            final AdapterBindings.Key adapterKey = new AdapterBindings.Key(manifest.vendor(), variant.variant());
-            if (adapterBindings.putIfAbsent(adapterKey, binding.binding(variant.variant())) != null) {
-                throw new ValidateException("Duplicate Vendor adapter factory: " + manifest.vendor().value()
-                        + Symbol.C_SLASH + variant.variant().value());
-            }
-            final OptionsBindings.Key optionKey = new OptionsBindings.Key(manifest.vendor(), variant.variant());
-            if (optionBindings.putIfAbsent(optionKey, binding.optionsBinding(variant.variant())) != null) {
-                throw new ValidateException("Duplicate Vendor Options factory: " + manifest.vendor().value()
-                        + Symbol.C_SLASH + variant.variant().value());
-            }
-        }
-    }
-
-    /**
      * Binds one complete typed Vendor binding to the active registration.
      *
      * @param binding complete typed Vendor binding
@@ -175,6 +134,17 @@ public class VendorSuite implements VendorRegistry {
             optionFactories.put(variant.variant(), checkedOptions);
         }
         return bind(new VendorBinding<>(checkedManifest, adapterFactories, optionFactories));
+    }
+
+    /**
+     * Reports whether a Vendor registration is currently registered.
+     *
+     * @param key Vendor platform key
+     * @return {@code true} when registered
+     */
+    @Override
+    public synchronized boolean contains(final Vendor.Id key) {
+        return bindings.containsKey(Assert.notNull(key, "Vendor connector key must not be null"));
     }
 
     /**
@@ -243,17 +213,6 @@ public class VendorSuite implements VendorRegistry {
     }
 
     /**
-     * Reports whether a Vendor registration is currently registered.
-     *
-     * @param key Vendor platform key
-     * @return {@code true} when registered
-     */
-    @Override
-    public synchronized boolean contains(final Vendor.Id key) {
-        return bindings.containsKey(Assert.notNull(key, "Vendor connector key must not be null"));
-    }
-
-    /**
      * Freezes all complete registrations into one immutable Vendor module.
      *
      * @return immutable Vendor module
@@ -282,6 +241,17 @@ public class VendorSuite implements VendorRegistry {
                 adapterBindings.size(),
                 optionBindings.size());
         return module;
+    }
+
+    /**
+     * Loads every visible Vendor connector from the unified Source SPI in stable platform order.
+     *
+     * @param selected selected platform keys, or {@code null} for every visible registration
+     * @return immutable ordered connector list
+     * @throws ValidateException if no connector is visible or a selected key is unknown
+     */
+    static List<VendorConnector> connectors(final Set<Vendor.Id> selected) {
+        return SourceDiscovery.load().vendors(selected);
     }
 
     /**
@@ -319,12 +289,51 @@ public class VendorSuite implements VendorRegistry {
     }
 
     /**
+     * Expands one exact typed binding into the immutable module indexes.
+     *
+     * @param binding         typed Vendor binding
+     * @param manifests       mutable ordered manifest list
+     * @param adapterBindings mutable exact adapter binding index
+     * @param optionBindings  mutable exact Options binding index
+     * @param <O>             exact immutable Vendor options type
+     */
+    private static <O extends VendorOptions<?>> void assemble(
+            final VendorBinding<O> binding,
+            final List<VendorManifest<?>> manifests,
+            final Map<AdapterBindings.Key, AdapterBindings.Binding> adapterBindings,
+            final Map<OptionsBindings.Key, OptionsBindings.Binding> optionBindings) {
+        final VendorManifest<O> manifest = binding.manifest();
+        manifests.add(manifest);
+        for (VendorManifest.Variant variant : manifest.variants()) {
+            final AdapterBindings.Key adapterKey = new AdapterBindings.Key(manifest.vendor(), variant.variant());
+            if (adapterBindings.putIfAbsent(adapterKey, binding.binding(variant.variant())) != null) {
+                throw new ValidateException("Duplicate Vendor adapter factory: " + manifest.vendor().value()
+                        + Symbol.C_SLASH + variant.variant().value());
+            }
+            final OptionsBindings.Key optionKey = new OptionsBindings.Key(manifest.vendor(), variant.variant());
+            if (optionBindings.putIfAbsent(optionKey, binding.optionsBinding(variant.variant())) != null) {
+                throw new ValidateException("Duplicate Vendor Options factory: " + manifest.vendor().value()
+                        + Symbol.C_SLASH + variant.variant().value());
+            }
+        }
+    }
+
+    /**
      * Creates detached mutable staging state for an atomic operation.
      *
      * @return detached suite copy
      */
     private VendorSuite copy() {
         return new VendorSuite(new LinkedHashMap<>(bindings));
+    }
+
+    /**
+     * Rejects mutation after this suite has frozen its platform registrations.
+     */
+    private void mutable() {
+        if (frozen) {
+            throw new ValidateException("Vendor registry is already frozen");
+        }
     }
 
     /**
@@ -335,15 +344,6 @@ public class VendorSuite implements VendorRegistry {
     private void replace(final VendorSuite staged) {
         bindings.clear();
         bindings.putAll(staged.bindings);
-    }
-
-    /**
-     * Rejects mutation after this suite has frozen its platform registrations.
-     */
-    private void mutable() {
-        if (frozen) {
-            throw new ValidateException("Vendor registry is already frozen");
-        }
     }
 
 }

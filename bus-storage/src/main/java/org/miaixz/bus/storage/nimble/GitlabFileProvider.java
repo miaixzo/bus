@@ -74,161 +74,6 @@ public class GitlabFileProvider extends AbstractProvider {
     }
 
     /**
-     * Reads metadata for a file in the default GitLab project.
-     *
-     * @param fileName The file name to read.
-     * @return A {@link Message} containing storage metadata.
-     */
-    @Override
-    public Message<Blob> stat(String fileName) {
-        return stat(this.context.getBucket(), fileName);
-    }
-
-    /**
-     * Reads metadata for a file using the provider's normal GitLab path-building rules.
-     *
-     * @param bucket   The GitLab project ID or path.
-     * @param fileName The file name to read.
-     * @return A {@link Message} containing storage metadata.
-     */
-    @Override
-    public Message<Blob> stat(String bucket, String fileName) {
-        String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
-        return statKey(bucket, Builder.buildObjectKey(prefix, Normal.EMPTY, fileName));
-    }
-
-    /**
-     * Reads metadata for an exact GitLab repository file path.
-     *
-     * @param bucket    The GitLab project ID or path.
-     * @param objectKey The exact repository file path.
-     * @return A {@link Message} containing storage metadata.
-     */
-    @Override
-    public Message<Blob> statKey(String bucket, String objectKey) {
-        try {
-            if (StringKit.isBlank(objectKey)) {
-                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
-                        .build();
-            }
-
-            RepositoryFile file = client.getRepositoryFileApi().getFile(bucket, objectKey, "master", false);
-            String name = StringKit.isBlank(file.getFileName()) ? objectKey : file.getFileName();
-            Map<String, Object> extend = new HashMap<>();
-            extend.put("filePath", file.getFilePath());
-            extend.put("encoding", file.getEncoding());
-            extend.put("ref", file.getRef());
-            extend.put("blobId", file.getBlobId());
-            extend.put("commitId", file.getCommitId());
-            extend.put("lastCommitId", file.getLastCommitId());
-
-            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                    .data(
-                            Blob.builder().bucket(bucket).key(objectKey).name(name).path(objectKey)
-                                    .size(StringKit.toString(file.getSize())).hash(file.getContentSha256())
-                                    .extend(extend).build())
-                    .build();
-        } catch (Exception e) {
-            Errors error = ErrorCode._113010;
-            if (e instanceof IllegalArgumentException) {
-                error = ErrorCode._113006;
-            } else if (StringKit.containsIgnoreCase(e.getMessage(), "404")
-                    || StringKit.containsIgnoreCase(e.getMessage(), "not found")) {
-                error = ErrorCode._113008;
-            }
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage stat failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    objectKey,
-                    error.getKey(),
-                    e.getMessage(),
-                    e);
-            return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
-        }
-    }
-
-    /**
-     * Opens a raw stream for a file in the default GitLab project.
-     *
-     * @param fileName The file name to read.
-     * @return A {@link Message} containing a storage resource.
-     */
-    @Override
-    public Message<Blob> stream(String fileName) {
-        return stream(this.context.getBucket(), fileName);
-    }
-
-    /**
-     * Opens a raw stream for a file using the provider's normal GitLab path-building rules.
-     *
-     * @param bucket   The GitLab project ID or path.
-     * @param fileName The file name to read.
-     * @return A {@link Message} containing a storage resource.
-     */
-    @Override
-    public Message<Blob> stream(String bucket, String fileName) {
-        String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
-        return streamKey(bucket, Builder.buildObjectKey(prefix, Normal.EMPTY, fileName));
-    }
-
-    /**
-     * Opens a raw stream for an exact GitLab repository file path.
-     *
-     * @param bucket    The GitLab project ID or path.
-     * @param objectKey The exact repository file path.
-     * @return A {@link Message} containing a storage resource.
-     */
-    @Override
-    public Message<Blob> streamKey(String bucket, String objectKey) {
-        try {
-            if (StringKit.isBlank(objectKey)) {
-                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
-                        .build();
-            }
-
-            RepositoryFile file = client.getRepositoryFileApi().getFile(bucket, objectKey, "master", false);
-            InputStream inputStream = client.getRepositoryFileApi().getRawFile(bucket, "master", objectKey);
-            String name = StringKit.isBlank(file.getFileName()) ? objectKey : file.getFileName();
-            Map<String, Object> extend = new HashMap<>();
-            extend.put("filePath", file.getFilePath());
-            extend.put("encoding", file.getEncoding());
-            extend.put("ref", file.getRef());
-            extend.put("blobId", file.getBlobId());
-            extend.put("commitId", file.getCommitId());
-            extend.put("lastCommitId", file.getLastCommitId());
-
-            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                    .data(
-                            Blob.builder().inputStream(inputStream).bucket(bucket).key(objectKey).name(name)
-                                    .path(objectKey).size(StringKit.toString(file.getSize()))
-                                    .hash(file.getContentSha256()).extend(extend).build())
-                    .build();
-        } catch (Exception e) {
-            Errors error = ErrorCode._113010;
-            if (e instanceof IllegalArgumentException) {
-                error = ErrorCode._113006;
-            } else if (StringKit.containsIgnoreCase(e.getMessage(), "404")
-                    || StringKit.containsIgnoreCase(e.getMessage(), "not found")) {
-                error = ErrorCode._113008;
-            }
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage stream failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    objectKey,
-                    error.getKey(),
-                    e.getMessage(),
-                    e);
-            return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
-        }
-    }
-
-    /**
      * Downloads a file from the default GitLab project (bucket) and returns its content as a byte array.
      *
      * @param fileName The name of the file to download.
@@ -384,6 +229,73 @@ public class GitlabFileProvider extends AbstractProvider {
     }
 
     /**
+     * Removes a file from the default GitLab project (bucket).
+     *
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String fileName) {
+        return remove(this.context.getBucket(), Normal.EMPTY, fileName);
+    }
+
+    /**
+     * Removes a file from a specified path in the default GitLab project (bucket).
+     *
+     * @param path     The storage path where the file is located.
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String path, String fileName) {
+        return remove(path, Normal.EMPTY, fileName);
+    }
+
+    /**
+     * Removes a file from the specified GitLab project (bucket) and path.
+     *
+     * @param bucket   The ID of the GitLab project (bucket).
+     * @param path     The storage path where the file is located.
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String bucket, String path, String fileName) {
+        try {
+            String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
+            String objectKey = Builder.buildObjectKey(prefix, path, fileName);
+            client.getRepositoryFileApi().deleteFile(bucket, objectKey, "master", "delete");
+            return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                    .build();
+        } catch (Exception e) {
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage remove failed; provider={}, bucket={}, path={}, object={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    path,
+                    fileName,
+                    e.getMessage(),
+                    e);
+            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
+                    .build();
+        }
+    }
+
+    /**
+     * Removes a file from the specified GitLab project (bucket) based on its path.
+     *
+     * @param bucket The ID of the GitLab project (bucket).
+     * @param path   The target path of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String bucket, Path path) {
+        return remove(bucket, path.toString(), Normal.EMPTY);
+    }
+
+    /**
      * Renames a file in the default GitLab project (bucket).
      *
      * @param oldName The current name of the file.
@@ -447,6 +359,161 @@ public class GitlabFileProvider extends AbstractProvider {
                     e);
             return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
                     .build();
+        }
+    }
+
+    /**
+     * Reads metadata for a file in the default GitLab project.
+     *
+     * @param fileName The file name to read.
+     * @return A {@link Message} containing storage metadata.
+     */
+    @Override
+    public Message<Blob> stat(String fileName) {
+        return stat(this.context.getBucket(), fileName);
+    }
+
+    /**
+     * Reads metadata for a file using the provider's normal GitLab path-building rules.
+     *
+     * @param bucket   The GitLab project ID or path.
+     * @param fileName The file name to read.
+     * @return A {@link Message} containing storage metadata.
+     */
+    @Override
+    public Message<Blob> stat(String bucket, String fileName) {
+        String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
+        return statKey(bucket, Builder.buildObjectKey(prefix, Normal.EMPTY, fileName));
+    }
+
+    /**
+     * Reads metadata for an exact GitLab repository file path.
+     *
+     * @param bucket    The GitLab project ID or path.
+     * @param objectKey The exact repository file path.
+     * @return A {@link Message} containing storage metadata.
+     */
+    @Override
+    public Message<Blob> statKey(String bucket, String objectKey) {
+        try {
+            if (StringKit.isBlank(objectKey)) {
+                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
+                        .build();
+            }
+
+            RepositoryFile file = client.getRepositoryFileApi().getFile(bucket, objectKey, "master", false);
+            String name = StringKit.isBlank(file.getFileName()) ? objectKey : file.getFileName();
+            Map<String, Object> extend = new HashMap<>();
+            extend.put("filePath", file.getFilePath());
+            extend.put("encoding", file.getEncoding());
+            extend.put("ref", file.getRef());
+            extend.put("blobId", file.getBlobId());
+            extend.put("commitId", file.getCommitId());
+            extend.put("lastCommitId", file.getLastCommitId());
+
+            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                    .data(
+                            Blob.builder().bucket(bucket).key(objectKey).name(name).path(objectKey)
+                                    .size(StringKit.toString(file.getSize())).hash(file.getContentSha256())
+                                    .extend(extend).build())
+                    .build();
+        } catch (Exception e) {
+            Errors error = ErrorCode._113010;
+            if (e instanceof IllegalArgumentException) {
+                error = ErrorCode._113006;
+            } else if (StringKit.containsIgnoreCase(e.getMessage(), "404")
+                    || StringKit.containsIgnoreCase(e.getMessage(), "not found")) {
+                error = ErrorCode._113008;
+            }
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage stat failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    objectKey,
+                    error.getKey(),
+                    e.getMessage(),
+                    e);
+            return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
+        }
+    }
+
+    /**
+     * Opens a raw stream for a file in the default GitLab project.
+     *
+     * @param fileName The file name to read.
+     * @return A {@link Message} containing a storage resource.
+     */
+    @Override
+    public Message<Blob> stream(String fileName) {
+        return stream(this.context.getBucket(), fileName);
+    }
+
+    /**
+     * Opens a raw stream for a file using the provider's normal GitLab path-building rules.
+     *
+     * @param bucket   The GitLab project ID or path.
+     * @param fileName The file name to read.
+     * @return A {@link Message} containing a storage resource.
+     */
+    @Override
+    public Message<Blob> stream(String bucket, String fileName) {
+        String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
+        return streamKey(bucket, Builder.buildObjectKey(prefix, Normal.EMPTY, fileName));
+    }
+
+    /**
+     * Opens a raw stream for an exact GitLab repository file path.
+     *
+     * @param bucket    The GitLab project ID or path.
+     * @param objectKey The exact repository file path.
+     * @return A {@link Message} containing a storage resource.
+     */
+    @Override
+    public Message<Blob> streamKey(String bucket, String objectKey) {
+        try {
+            if (StringKit.isBlank(objectKey)) {
+                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
+                        .build();
+            }
+
+            RepositoryFile file = client.getRepositoryFileApi().getFile(bucket, objectKey, "master", false);
+            InputStream inputStream = client.getRepositoryFileApi().getRawFile(bucket, "master", objectKey);
+            String name = StringKit.isBlank(file.getFileName()) ? objectKey : file.getFileName();
+            Map<String, Object> extend = new HashMap<>();
+            extend.put("filePath", file.getFilePath());
+            extend.put("encoding", file.getEncoding());
+            extend.put("ref", file.getRef());
+            extend.put("blobId", file.getBlobId());
+            extend.put("commitId", file.getCommitId());
+            extend.put("lastCommitId", file.getLastCommitId());
+
+            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                    .data(
+                            Blob.builder().inputStream(inputStream).bucket(bucket).key(objectKey).name(name)
+                                    .path(objectKey).size(StringKit.toString(file.getSize()))
+                                    .hash(file.getContentSha256()).extend(extend).build())
+                    .build();
+        } catch (Exception e) {
+            Errors error = ErrorCode._113010;
+            if (e instanceof IllegalArgumentException) {
+                error = ErrorCode._113006;
+            } else if (StringKit.containsIgnoreCase(e.getMessage(), "404")
+                    || StringKit.containsIgnoreCase(e.getMessage(), "not found")) {
+                error = ErrorCode._113008;
+            }
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage stream failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    objectKey,
+                    error.getKey(),
+                    e.getMessage(),
+                    e);
+            return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
         }
     }
 
@@ -555,73 +622,6 @@ public class GitlabFileProvider extends AbstractProvider {
             return Message.<Blob>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
                     .build();
         }
-    }
-
-    /**
-     * Removes a file from the default GitLab project (bucket).
-     *
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String fileName) {
-        return remove(this.context.getBucket(), Normal.EMPTY, fileName);
-    }
-
-    /**
-     * Removes a file from a specified path in the default GitLab project (bucket).
-     *
-     * @param path     The storage path where the file is located.
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String path, String fileName) {
-        return remove(path, Normal.EMPTY, fileName);
-    }
-
-    /**
-     * Removes a file from the specified GitLab project (bucket) and path.
-     *
-     * @param bucket   The ID of the GitLab project (bucket).
-     * @param path     The storage path where the file is located.
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String bucket, String path, String fileName) {
-        try {
-            String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
-            String objectKey = Builder.buildObjectKey(prefix, path, fileName);
-            client.getRepositoryFileApi().deleteFile(bucket, objectKey, "master", "delete");
-            return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                    .build();
-        } catch (Exception e) {
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage remove failed; provider={}, bucket={}, path={}, object={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    path,
-                    fileName,
-                    e.getMessage(),
-                    e);
-            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
-                    .build();
-        }
-    }
-
-    /**
-     * Removes a file from the specified GitLab project (bucket) based on its path.
-     *
-     * @param bucket The ID of the GitLab project (bucket).
-     * @param path   The target path of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String bucket, Path path) {
-        return remove(bucket, path.toString(), Normal.EMPTY);
     }
 
 }

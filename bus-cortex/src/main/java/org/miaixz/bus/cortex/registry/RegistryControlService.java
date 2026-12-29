@@ -164,192 +164,6 @@ public class RegistryControlService {
     }
 
     /**
-     * Lists registry entries matching the query, applying pagination once across all selected registry types.
-     *
-     * @param query admin query
-     * @return matching entries
-     */
-    public List<Assets> list(Vector query) {
-        Vector criteria = vector(query);
-        Logger.debug(
-                true,
-                "Cortex",
-                "Registry control list requested: type={}, tenantId={}, id={}",
-                criteria.getType(),
-                criteria.getTenant_id(),
-                criteria.getId());
-        List<Assets> result;
-        if (criteria.getType() == null) {
-            RegistryQuery pagination = RegistryScopeMapping.query(criteria, Type.API);
-            int window = (int) Math.min((long) pagination.getOffset() + pagination.getLimit(), Integer.MAX_VALUE);
-            result = new ArrayList<>();
-            for (Type type : supportedTypes()) {
-                Vector filtered = sourceScope(criteria, type);
-                filtered.setOffset(0);
-                filtered.setLimit(window);
-                result.addAll(registry(type).refresh(filtered));
-            }
-            int from = Math.min(pagination.getOffset(), result.size());
-            int to = (int) Math.min((long) from + pagination.getLimit(), result.size());
-            result = new ArrayList<>(result.subList(from, to));
-        } else {
-            result = assets(registry(RegistryIdentity.type(criteria.getType())).refresh(criteria));
-        }
-        Logger.debug(
-                false,
-                "Cortex",
-                "Registry control list completed: type={}, tenantId={}, resultSize={}",
-                criteria.getType(),
-                criteria.getTenant_id(),
-                result.size());
-        return result;
-    }
-
-    /**
-     * Loads one registry entry by ID or route identity.
-     *
-     * @param query admin query
-     * @return matching entry or {@code null}
-     */
-    public Assets get(Vector query) {
-        Vector criteria = vector(query);
-        Logger.debug(
-                true,
-                "Cortex",
-                "Registry control get requested: type={}, tenantId={}, id={}, method={}, version={}",
-                criteria.getType(),
-                criteria.getTenant_id(),
-                criteria.getId(),
-                criteria.getMethod(),
-                criteria.getVersion());
-        Assets result;
-        if (criteria.getType() == null) {
-            result = firstAcrossTypes(criteria, this::getSingle);
-        } else {
-            result = getSingle(criteria);
-        }
-        Logger.debug(
-                false,
-                "Cortex",
-                "Registry control get completed: type={}, tenantId={}, id={}, found={}",
-                criteria.getType(),
-                criteria.getTenant_id(),
-                criteria.getId(),
-                result != null);
-        return result;
-    }
-
-    /**
-     * Creates or updates a registry entry through its concrete registry.
-     *
-     * @param asset entry to upsert
-     * @return stored entry snapshot
-     */
-    public Assets upsert(Assets asset) {
-        return upsert(asset, null, false);
-    }
-
-    /**
-     * Creates or updates one registry entry using an optional pre-resolved snapshot.
-     *
-     * @param asset       entry to upsert
-     * @param existing    existing snapshot or {@code null}
-     * @param preResolved whether the snapshot was resolved by the batch resolver
-     * @return stored entry snapshot
-     * @throws IllegalArgumentException if the resolved asset type has no supported admin registry
-     */
-    private Assets upsert(Assets asset, Assets existing, boolean preResolved) {
-        if (asset == null) {
-            return null;
-        }
-        Type type = RegistryIdentity.type(asset);
-        Assets prepared = RegistryIdentity.normalize(RegistryAssets.normalize(asset), type);
-        Logger.info(
-                true,
-                "Cortex",
-                "Registry control upsert requested: type={}, tenantId={}, id={}, method={}, version={}",
-                type,
-                prepared.getTenant_id(),
-                prepared.getId(),
-                prepared.getMethod(),
-                prepared.getVersion());
-        if (!preResolved && prepared.getId() == null && prepared.getMethod() != null && prepared.getVersion() != null) {
-            Assets routeExisting = getByRoute(
-                    type,
-                    prepared.getTenant_id(),
-                    prepared.getApp_id(),
-                    prepared.getMethod(),
-                    prepared.getVersion());
-            if (routeExisting != null) {
-                prepared.setId(routeExisting.getId());
-                existing = routeExisting;
-            }
-        }
-        Assets stored = switch (type) {
-            case API -> upsertApi((ApiAssets) prepared, (ApiAssets) existing, preResolved);
-            case MCP -> upsertMcp((McpAssets) prepared, (McpAssets) existing, preResolved);
-            case PROMPT -> upsertPrompt((PromptAssets) prepared, (PromptAssets) existing, preResolved);
-            default -> throw new IllegalArgumentException("Unsupported admin registry type: " + type);
-        };
-        Logger.info(
-                false,
-                "Cortex",
-                "Registry control upsert completed: type={}, tenantId={}, id={}",
-                type,
-                stored == null ? prepared.getTenant_id() : stored.getTenant_id(),
-                stored == null ? prepared.getId() : stored.getId());
-        return stored;
-    }
-
-    /**
-     * Deletes one registry entry by type and ID.
-     *
-     * @param type     target type
-     * @param tenantId target tenantId
-     * @param id       entry identifier
-     */
-    public void delete(Type type, String tenantId, String id) {
-        delete(type, tenantId, id, null, false);
-    }
-
-    /**
-     * Deletes one registry entry using an optional pre-resolved snapshot.
-     *
-     * @param type        target type
-     * @param tenantId    target tenantId
-     * @param id          entry identifier
-     * @param existing    existing snapshot or {@code null}
-     * @param preResolved whether the snapshot was resolved by the batch resolver
-     * @throws IllegalArgumentException if the requested type has no supported admin registry
-     */
-    private void delete(Type type, String tenantId, String id, Assets existing, boolean preResolved) {
-        Logger.info(
-                true,
-                "Cortex",
-                "Registry control delete requested: type={}, tenantId={}, id={}",
-                type,
-                tenantId,
-                id);
-        if (!preResolved) {
-            registry(type).deregister(tenantId, id);
-        } else {
-            switch (Type.requireRegistry(type)) {
-                case API -> apiRegistry.deregisterResolved(tenantId, id, (ApiAssets) existing);
-                case MCP -> mcpRegistry.deregisterResolved(tenantId, id, (McpAssets) existing);
-                case PROMPT -> promptRegistry.deregisterResolved(tenantId, id, (PromptAssets) existing);
-                default -> throw new IllegalArgumentException("Unsupported admin registry type: " + type);
-            }
-        }
-        Logger.info(
-                false,
-                "Cortex",
-                "Registry control delete completed: type={}, tenantId={}, id={}",
-                type,
-                tenantId,
-                id);
-    }
-
-    /**
      * Applies one builtin batch operation to registry content.
      *
      * @param operation builtin batch operation
@@ -387,39 +201,48 @@ public class RegistryControlService {
     }
 
     /**
-     * Executes a registry batch with the first supporting executor.
+     * Deletes one registry entry by type and ID.
      *
-     * @param operation  batch operation
-     * @param operations registry operations
-     * @return aggregate batch result
+     * @param type     target type
+     * @param tenantId target tenantId
+     * @param id       entry identifier
      */
-    private BatchResult executeBatch(BatchOperation operation, RegistryBatchOperations operations) {
-        for (RegistryBatchExecutor executor : batchExecutors) {
-            boolean supported;
-            try {
-                supported = executor.supports(operation, operations);
-            } catch (Exception e) {
-                Logger.warn(
-                        false,
-                        "Cortex",
-                        e,
-                        "Registry batch executor skipped: executor={}, operation={}, error={}",
-                        executor.getClass().getName(),
-                        operation.getOperationType(),
-                        e.getMessage());
-                continue;
-            }
-            if (!supported) {
-                continue;
-            }
-            Logger.debug(
-                    true,
-                    "Cortex",
-                    "Registry batch executor selected: executor={}",
-                    executor.getClass().getName());
-            return executor.execute(operation, operations);
+    public void delete(Type type, String tenantId, String id) {
+        delete(type, tenantId, id, null, false);
+    }
+
+    /**
+     * Loads one registry entry by ID or route identity.
+     *
+     * @param query admin query
+     * @return matching entry or {@code null}
+     */
+    public Assets get(Vector query) {
+        Vector criteria = vector(query);
+        Logger.debug(
+                true,
+                "Cortex",
+                "Registry control get requested: type={}, tenantId={}, id={}, method={}, version={}",
+                criteria.getType(),
+                criteria.getTenant_id(),
+                criteria.getId(),
+                criteria.getMethod(),
+                criteria.getVersion());
+        Assets result;
+        if (criteria.getType() == null) {
+            result = firstAcrossTypes(criteria, this::getSingle);
+        } else {
+            result = getSingle(criteria);
         }
-        return defaultBatchExecutor.execute(operation, operations);
+        Logger.debug(
+                false,
+                "Cortex",
+                "Registry control get completed: type={}, tenantId={}, id={}, found={}",
+                criteria.getType(),
+                criteria.getTenant_id(),
+                criteria.getId(),
+                result != null);
+        return result;
     }
 
     /**
@@ -491,19 +314,192 @@ public class RegistryControlService {
     }
 
     /**
-     * Resolves the source entry for impact analysis across all supported types when necessary.
+     * Lists registry entries matching the query, applying pagination once across all selected registry types.
      *
-     * @param scope impact-analysis scope
-     * @return source asset or {@code null}
+     * @param query admin query
+     * @return matching entries
      */
-    private Assets resolveImpactSource(Vector scope) {
-        if (scope == null) {
-            return null;
+    public List<Assets> list(Vector query) {
+        Vector criteria = vector(query);
+        Logger.debug(
+                true,
+                "Cortex",
+                "Registry control list requested: type={}, tenantId={}, id={}",
+                criteria.getType(),
+                criteria.getTenant_id(),
+                criteria.getId());
+        List<Assets> result;
+        if (criteria.getType() == null) {
+            RegistryQuery pagination = RegistryScopeMapping.query(criteria, Type.API);
+            int window = (int) Math.min((long) pagination.getOffset() + pagination.getLimit(), Integer.MAX_VALUE);
+            result = new ArrayList<>();
+            for (Type type : supportedTypes()) {
+                Vector filtered = sourceScope(criteria, type);
+                filtered.setOffset(0);
+                filtered.setLimit(window);
+                result.addAll(registry(type).refresh(filtered));
+            }
+            int from = Math.min(pagination.getOffset(), result.size());
+            int to = (int) Math.min((long) from + pagination.getLimit(), result.size());
+            result = new ArrayList<>(result.subList(from, to));
+        } else {
+            result = assets(registry(RegistryIdentity.type(criteria.getType())).refresh(criteria));
         }
-        if (scope.getType() != null) {
-            return getSingle(scope);
+        Logger.debug(
+                false,
+                "Cortex",
+                "Registry control list completed: type={}, tenantId={}, resultSize={}",
+                criteria.getType(),
+                criteria.getTenant_id(),
+                result.size());
+        return result;
+    }
+
+    /**
+     * Creates or updates a registry entry through its concrete registry.
+     *
+     * @param asset entry to upsert
+     * @return stored entry snapshot
+     */
+    public Assets upsert(Assets asset) {
+        return upsert(asset, null, false);
+    }
+
+    /**
+     * Copies one registry result list into a mutable list of base assets.
+     *
+     * @param entries typed registry entries
+     * @return mutable asset list
+     */
+    private List<Assets> assets(List<? extends Assets> entries) {
+        return new ArrayList<>(entries);
+    }
+
+    /**
+     * Returns the canonical dependency key used in the impact graph.
+     *
+     * @param asset asset
+     * @return canonical dependency key
+     */
+    private String canonicalDependencyKey(Assets asset) {
+        String primary = asset == null ? null : keying.key(Keying.RegistrySpec.route(asset));
+        if (primary != null) {
+            return primary;
         }
-        return firstAcrossTypes(scope, this::getSingle);
+        return asset == null ? null : asset.getId();
+    }
+
+    /**
+     * Deletes one registry entry using an optional pre-resolved snapshot.
+     *
+     * @param type        target type
+     * @param tenantId    target tenantId
+     * @param id          entry identifier
+     * @param existing    existing snapshot or {@code null}
+     * @param preResolved whether the snapshot was resolved by the batch resolver
+     * @throws IllegalArgumentException if the requested type has no supported admin registry
+     */
+    private void delete(Type type, String tenantId, String id, Assets existing, boolean preResolved) {
+        Logger.info(
+                true,
+                "Cortex",
+                "Registry control delete requested: type={}, tenantId={}, id={}",
+                type,
+                tenantId,
+                id);
+        if (!preResolved) {
+            registry(type).deregister(tenantId, id);
+        } else {
+            switch (Type.requireRegistry(type)) {
+                case API -> apiRegistry.deregisterResolved(tenantId, id, (ApiAssets) existing);
+                case MCP -> mcpRegistry.deregisterResolved(tenantId, id, (McpAssets) existing);
+                case PROMPT -> promptRegistry.deregisterResolved(tenantId, id, (PromptAssets) existing);
+                default -> throw new IllegalArgumentException("Unsupported admin registry type: " + type);
+            }
+        }
+        Logger.info(
+                false,
+                "Cortex",
+                "Registry control delete completed: type={}, tenantId={}, id={}",
+                type,
+                tenantId,
+                id);
+    }
+
+    /**
+     * Extracts declared dependencies from the asset metadata payload.
+     *
+     * @param asset asset whose metadata is inspected
+     * @return declared dependency keys
+     */
+    private List<String> dependenciesOf(Assets asset) {
+        if (asset == null || asset.getMetadata() == null || asset.getMetadata().isBlank()) {
+            return List.of();
+        }
+        Map<String, Object> root = JsonKit.toMap(asset.getMetadata());
+        List<String> dependencies = ObjectKit.defaultIfNull(MetadataCodec.strings(root.get("dependsOn")), List.of());
+        if (!dependencies.isEmpty()) {
+            return dependencies;
+        }
+        Map<String, Object> cortex = MetadataCodec.object(root.get(MetadataCodec.ROOT));
+        if (cortex != null) {
+            return ObjectKit.defaultIfNull(MetadataCodec.strings(cortex.get("dependsOn")), List.of());
+        }
+        return List.of();
+    }
+
+    /**
+     * Executes a registry batch with the first supporting executor.
+     *
+     * @param operation  batch operation
+     * @param operations registry operations
+     * @return aggregate batch result
+     */
+    private BatchResult executeBatch(BatchOperation operation, RegistryBatchOperations operations) {
+        for (RegistryBatchExecutor executor : batchExecutors) {
+            boolean supported;
+            try {
+                supported = executor.supports(operation, operations);
+            } catch (Exception e) {
+                Logger.warn(
+                        false,
+                        "Cortex",
+                        e,
+                        "Registry batch executor skipped: executor={}, operation={}, error={}",
+                        executor.getClass().getName(),
+                        operation.getOperationType(),
+                        e.getMessage());
+                continue;
+            }
+            if (!supported) {
+                continue;
+            }
+            Logger.debug(
+                    true,
+                    "Cortex",
+                    "Registry batch executor selected: executor={}",
+                    executor.getClass().getName());
+            return executor.execute(operation, operations);
+        }
+        return defaultBatchExecutor.execute(operation, operations);
+    }
+
+    /**
+     * Resolves the first non-null result produced while scanning all supported types.
+     *
+     * @param criteria base criteria
+     * @param <T>      resolved value type
+     * @param resolver type-specific resolver
+     * @return first non-null result or {@code null}
+     */
+    private <T> T firstAcrossTypes(Vector criteria, FunctionX<Vector, T> resolver) {
+        for (Type type : supportedTypes()) {
+            T resolved = resolver.apply(sourceScope(criteria, type));
+            if (resolved != null) {
+                return resolved;
+            }
+        }
+        return null;
     }
 
     /**
@@ -524,72 +520,6 @@ public class RegistryControlService {
         query.setMethod(method);
         query.setVersion(version);
         return getSingle(query);
-    }
-
-    /**
-     * Persists an API definition through the API registry.
-     *
-     * @param asset       API definition
-     * @param existing    the original definition already resolved by the batch lookup, or null
-     * @param preResolved whether the batch lookup has already resolved this definition
-     * @return stored API definition
-     */
-    private ApiAssets upsertApi(ApiAssets asset, ApiAssets existing, boolean preResolved) {
-        if (preResolved) {
-            apiRegistry.registerResolved(asset, existing);
-        } else {
-            apiRegistry.register(asset);
-        }
-        return apiRegistry.find(asset.getTenant_id(), asset.getId());
-    }
-
-    /**
-     * Persists an MCP definition through the MCP registry.
-     *
-     * @param asset       MCP definition
-     * @param existing    the original definition already resolved by the batch lookup, or null
-     * @param preResolved whether the batch lookup has already resolved this definition
-     * @return stored MCP definition
-     */
-    private McpAssets upsertMcp(McpAssets asset, McpAssets existing, boolean preResolved) {
-        if (preResolved) {
-            mcpRegistry.registerResolved(asset, existing);
-        } else {
-            mcpRegistry.register(asset);
-        }
-        return mcpRegistry.find(asset.getTenant_id(), asset.getId());
-    }
-
-    /**
-     * Persists a prompt definition through the prompt registry.
-     *
-     * @param asset       prompt definition
-     * @param existing    the original definition already resolved by the batch lookup, or null
-     * @param preResolved whether the batch lookup has already resolved this definition
-     * @return stored prompt definition
-     */
-    private PromptAssets upsertPrompt(PromptAssets asset, PromptAssets existing, boolean preResolved) {
-        if (preResolved) {
-            promptRegistry.registerResolved(asset, existing);
-        } else {
-            promptRegistry.register(asset);
-        }
-        return promptRegistry.find(asset.getTenant_id(), asset.getId());
-    }
-
-    /**
-     * Converts an admin query into the shared vector selector used by registry queries.
-     *
-     * @param query admin query
-     * @return vector selector
-     */
-    private Vector vector(Vector query) {
-        Vector vector = RegistryScopeMapping.copyScope(query);
-        if (query != null) {
-            vector.setStatus(query.getStatus());
-            vector.setIncludeDisabled(query.isIncludeDisabled());
-        }
-        return vector;
     }
 
     /**
@@ -615,122 +545,6 @@ public class RegistryControlService {
     }
 
     /**
-     * Prepares one batch entry with operation-level defaults.
-     *
-     * @param operation batch operation
-     * @param source    source entry
-     * @return prepared entry
-     */
-    private Assets prepareBatchEntry(BatchOperation operation, Assets source) {
-        Assets entry = RegistryAssets.copy(source);
-        if (operation.getTenant_id() != null && (entry.getTenant_id() == null || entry.getTenant_id().isBlank())) {
-            entry.setTenant_id(operation.getTenant_id());
-        }
-        if (operation.getType() != null) {
-            entry.setType(operation.getType().key());
-        }
-        return RegistryIdentity.normalize(RegistryAssets.normalize(entry), RegistryIdentity.type(entry));
-    }
-
-    /**
-     * Resolves an existing asset using ID first, then method/version route identity.
-     *
-     * @param entry candidate asset
-     * @return existing asset or {@code null}
-     */
-    private Assets resolveExisting(Assets entry) {
-        Type type = RegistryIdentity.type(entry);
-        if (entry.getId() != null) {
-            Assets byId = registry(type).refresh(entry.getTenant_id(), entry.getId());
-            if (byId != null) {
-                return byId;
-            }
-        }
-        if (entry.getMethod() != null && entry.getVersion() != null) {
-            return getByRoute(type, entry.getTenant_id(), entry.getApp_id(), entry.getMethod(), entry.getVersion());
-        }
-        return null;
-    }
-
-    /**
-     * Builds a registry snapshot for one impact-analysis scope.
-     *
-     * @param scope impact-analysis scope
-     * @return registry snapshot
-     */
-    private List<Assets> snapshot(Vector scope) {
-        if (scope != null && scope.getType() != null) {
-            Vector filtered = vector(scope);
-            filtered.setLimit(Integer.MAX_VALUE);
-            filtered.setOffset(0);
-            return list(filtered);
-        }
-        List<Assets> snapshot = new ArrayList<>();
-        for (Type type : supportedTypes()) {
-            snapshot.addAll(list(typeScope(scope, type)));
-        }
-        return snapshot;
-    }
-
-    /**
-     * Builds and normalizes one registry snapshot for impact analysis.
-     *
-     * @param scope snapshot scope
-     * @return normalized snapshot
-     */
-    private List<Assets> normalizedSnapshot(Vector scope) {
-        List<Assets> snapshot = snapshot(scope);
-        if (snapshot.isEmpty()) {
-            return snapshot;
-        }
-        List<Assets> normalized = new ArrayList<>(snapshot.size());
-        for (Assets asset : snapshot) {
-            normalized.add(normalize(asset));
-        }
-        return normalized;
-    }
-
-    /**
-     * Creates one type-specific scope for broad registry scans.
-     *
-     * @param scope base scope
-     * @param type  target type
-     * @return type-specific scope
-     */
-    private Vector typeScope(Vector scope, Type type) {
-        Vector filtered = vector(scope);
-        filtered.setType(type.key());
-        filtered.setLimit(Integer.MAX_VALUE);
-        filtered.setOffset(0);
-        filtered.setId(null);
-        filtered.setMethod(null);
-        filtered.setVersion(null);
-        return filtered;
-    }
-
-    /**
-     * Creates one type-specific scope preserving all caller criteria for listing and exact source resolution.
-     *
-     * @param scope base scope
-     * @param type  target type
-     * @return complete type-specific scope
-     */
-    private Vector sourceScope(Vector scope, Type type) {
-        Vector filtered = vector(scope);
-        filtered.setType(type.key());
-        return filtered;
-    }
-
-    /**
-     * Returns all registry types currently available to this service.
-     *
-     * @return supported type list
-     */
-    private List<Type> supportedTypes() {
-        return List.of(Type.API, Type.MCP, Type.PROMPT);
-    }
-
-    /**
      * Applies metadata decoding and identity normalization to one asset snapshot.
      *
      * @param asset asset snapshot
@@ -738,128 +552,6 @@ public class RegistryControlService {
      */
     private Assets normalize(Assets asset) {
         return RegistryIdentity.normalize(RegistryAssets.normalize(asset), RegistryIdentity.type(asset));
-    }
-
-    /**
-     * Copies one registry result list into a mutable list of base assets.
-     *
-     * @param entries typed registry entries
-     * @return mutable asset list
-     */
-    private List<Assets> assets(List<? extends Assets> entries) {
-        return new ArrayList<>(entries);
-    }
-
-    /**
-     * Resolves the first non-null result produced while scanning all supported types.
-     *
-     * @param criteria base criteria
-     * @param <T>      resolved value type
-     * @param resolver type-specific resolver
-     * @return first non-null result or {@code null}
-     */
-    private <T> T firstAcrossTypes(Vector criteria, FunctionX<Vector, T> resolver) {
-        for (Type type : supportedTypes()) {
-            T resolved = resolver.apply(sourceScope(criteria, type));
-            if (resolved != null) {
-                return resolved;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Registers known dependency aliases for one asset.
-     *
-     * @param aliases   alias map
-     * @param canonical canonical dependency key
-     * @param asset     asset
-     */
-    private void registerAlias(Map<String, String> aliases, String canonical, Assets asset) {
-        aliases.putIfAbsent(canonical, canonical);
-        if (asset.getId() != null) {
-            aliases.putIfAbsent(asset.getId(), canonical);
-        }
-        for (String route : keying.keys(Keying.RegistrySpec.route(asset))) {
-            if (route != null) {
-                aliases.putIfAbsent(route, canonical);
-            }
-        }
-        String legacyRoute = routeDependencyKey(asset);
-        if (legacyRoute != null) {
-            aliases.putIfAbsent(legacyRoute, canonical);
-        }
-        String legacyScoped = scopedDependencyKey(asset);
-        if (legacyScoped != null) {
-            aliases.putIfAbsent(legacyScoped, canonical);
-        }
-        if (asset != null && asset.getMethod() != null && asset.getVersion() != null) {
-            String legacyPublic = keying.key(
-                    Keying.RegistrySpec.route(
-                            asset.getTenant_id(),
-                            null,
-                            null,
-                            asset.getMethod(),
-                            asset.getVersion(),
-                            asset.getVerb()));
-            if (legacyPublic != null) {
-                aliases.putIfAbsent(legacyPublic, canonical);
-            }
-        }
-    }
-
-    /**
-     * Returns the canonical dependency key used in the impact graph.
-     *
-     * @param asset asset
-     * @return canonical dependency key
-     */
-    private String canonicalDependencyKey(Assets asset) {
-        String primary = asset == null ? null : keying.key(Keying.RegistrySpec.route(asset));
-        if (primary != null) {
-            return primary;
-        }
-        return asset == null ? null : asset.getId();
-    }
-
-    /**
-     * Returns the type-qualified dependency key for one asset.
-     *
-     * @param asset asset
-     * @return scoped dependency key
-     */
-    private String scopedDependencyKey(Assets asset) {
-        if (asset == null) {
-            return null;
-        }
-        return keying.key(
-                Keying.RegistrySpec.route(
-                        asset.getTenant_id(),
-                        RegistryIdentity.type(asset),
-                        asset.getApp_id(),
-                        asset.getMethod(),
-                        asset.getVersion(),
-                        asset.getVerb()));
-    }
-
-    /**
-     * Returns the application-scoped route alias for one asset.
-     *
-     * @param asset asset
-     * @return application-scoped route alias
-     */
-    private String routeDependencyKey(Assets asset) {
-        if (asset == null) {
-            return null;
-        }
-        return keying.key(
-                Keying.RegistrySpec.route(
-                        asset.getTenant_id(),
-                        null,
-                        asset.getApp_id(),
-                        asset.getMethod(),
-                        asset.getVersion(),
-                        asset.getVerb()));
     }
 
     /**
@@ -943,16 +635,31 @@ public class RegistryControlService {
     }
 
     /**
-     * Checks the dependency tenant for MCP/Prompt while retaining global API identity.
+     * Builds and normalizes one registry snapshot for impact analysis.
      *
-     * @param asset    dependency asset
-     * @param tenantId explicit MCP/Prompt tenant, ignored for API dependencies
-     * @return explicit MCP/Prompt tenant, or null for API
+     * @param scope snapshot scope
+     * @return normalized snapshot
      */
-    private String requireDependencyTenant(Assets asset, String tenantId) {
-        Type type = RegistryIdentity.type(asset);
-        RegistryIdentity.requireTenant(type, tenantId, asset.getTenant_id());
-        return RegistryIdentity.tenantId(type, tenantId);
+    private List<Assets> normalizedSnapshot(Vector scope) {
+        List<Assets> snapshot = snapshot(scope);
+        if (snapshot.isEmpty()) {
+            return snapshot;
+        }
+        List<Assets> normalized = new ArrayList<>(snapshot.size());
+        for (Assets asset : snapshot) {
+            normalized.add(normalize(asset));
+        }
+        return normalized;
+    }
+
+    /**
+     * Returns whether the supplied token is a known type name.
+     *
+     * @param token raw token
+     * @return {@code true} when the token names a supported type
+     */
+    private Type parseTypeToken(String token) {
+        return token == null || token.isBlank() ? null : Type.tryFrom(token).filter(Type::isRegistry).orElse(null);
     }
 
     /**
@@ -977,35 +684,61 @@ public class RegistryControlService {
     }
 
     /**
-     * Returns whether the supplied token is a known type name.
+     * Prepares one batch entry with operation-level defaults.
      *
-     * @param token raw token
-     * @return {@code true} when the token names a supported type
+     * @param operation batch operation
+     * @param source    source entry
+     * @return prepared entry
      */
-    private Type parseTypeToken(String token) {
-        return token == null || token.isBlank() ? null : Type.tryFrom(token).filter(Type::isRegistry).orElse(null);
+    private Assets prepareBatchEntry(BatchOperation operation, Assets source) {
+        Assets entry = RegistryAssets.copy(source);
+        if (operation.getTenant_id() != null && (entry.getTenant_id() == null || entry.getTenant_id().isBlank())) {
+            entry.setTenant_id(operation.getTenant_id());
+        }
+        if (operation.getType() != null) {
+            entry.setType(operation.getType().key());
+        }
+        return RegistryIdentity.normalize(RegistryAssets.normalize(entry), RegistryIdentity.type(entry));
     }
 
     /**
-     * Extracts declared dependencies from the asset metadata payload.
+     * Registers known dependency aliases for one asset.
      *
-     * @param asset asset whose metadata is inspected
-     * @return declared dependency keys
+     * @param aliases   alias map
+     * @param canonical canonical dependency key
+     * @param asset     asset
      */
-    private List<String> dependenciesOf(Assets asset) {
-        if (asset == null || asset.getMetadata() == null || asset.getMetadata().isBlank()) {
-            return List.of();
+    private void registerAlias(Map<String, String> aliases, String canonical, Assets asset) {
+        aliases.putIfAbsent(canonical, canonical);
+        if (asset.getId() != null) {
+            aliases.putIfAbsent(asset.getId(), canonical);
         }
-        Map<String, Object> root = JsonKit.toMap(asset.getMetadata());
-        List<String> dependencies = ObjectKit.defaultIfNull(MetadataCodec.strings(root.get("dependsOn")), List.of());
-        if (!dependencies.isEmpty()) {
-            return dependencies;
+        for (String route : keying.keys(Keying.RegistrySpec.route(asset))) {
+            if (route != null) {
+                aliases.putIfAbsent(route, canonical);
+            }
         }
-        Map<String, Object> cortex = MetadataCodec.object(root.get(MetadataCodec.ROOT));
-        if (cortex != null) {
-            return ObjectKit.defaultIfNull(MetadataCodec.strings(cortex.get("dependsOn")), List.of());
+        String legacyRoute = routeDependencyKey(asset);
+        if (legacyRoute != null) {
+            aliases.putIfAbsent(legacyRoute, canonical);
         }
-        return List.of();
+        String legacyScoped = scopedDependencyKey(asset);
+        if (legacyScoped != null) {
+            aliases.putIfAbsent(legacyScoped, canonical);
+        }
+        if (asset != null && asset.getMethod() != null && asset.getVersion() != null) {
+            String legacyPublic = keying.key(
+                    Keying.RegistrySpec.route(
+                            asset.getTenant_id(),
+                            null,
+                            null,
+                            asset.getMethod(),
+                            asset.getVersion(),
+                            asset.getVerb()));
+            if (legacyPublic != null) {
+                aliases.putIfAbsent(legacyPublic, canonical);
+            }
+        }
     }
 
     /**
@@ -1026,6 +759,273 @@ public class RegistryControlService {
     }
 
     /**
+     * Checks the dependency tenant for MCP/Prompt while retaining global API identity.
+     *
+     * @param asset    dependency asset
+     * @param tenantId explicit MCP/Prompt tenant, ignored for API dependencies
+     * @return explicit MCP/Prompt tenant, or null for API
+     */
+    private String requireDependencyTenant(Assets asset, String tenantId) {
+        Type type = RegistryIdentity.type(asset);
+        RegistryIdentity.requireTenant(type, tenantId, asset.getTenant_id());
+        return RegistryIdentity.tenantId(type, tenantId);
+    }
+
+    /**
+     * Resolves an existing asset using ID first, then method/version route identity.
+     *
+     * @param entry candidate asset
+     * @return existing asset or {@code null}
+     */
+    private Assets resolveExisting(Assets entry) {
+        Type type = RegistryIdentity.type(entry);
+        if (entry.getId() != null) {
+            Assets byId = registry(type).refresh(entry.getTenant_id(), entry.getId());
+            if (byId != null) {
+                return byId;
+            }
+        }
+        if (entry.getMethod() != null && entry.getVersion() != null) {
+            return getByRoute(type, entry.getTenant_id(), entry.getApp_id(), entry.getMethod(), entry.getVersion());
+        }
+        return null;
+    }
+
+    /**
+     * Resolves the source entry for impact analysis across all supported types when necessary.
+     *
+     * @param scope impact-analysis scope
+     * @return source asset or {@code null}
+     */
+    private Assets resolveImpactSource(Vector scope) {
+        if (scope == null) {
+            return null;
+        }
+        if (scope.getType() != null) {
+            return getSingle(scope);
+        }
+        return firstAcrossTypes(scope, this::getSingle);
+    }
+
+    /**
+     * Returns the application-scoped route alias for one asset.
+     *
+     * @param asset asset
+     * @return application-scoped route alias
+     */
+    private String routeDependencyKey(Assets asset) {
+        if (asset == null) {
+            return null;
+        }
+        return keying.key(
+                Keying.RegistrySpec.route(
+                        asset.getTenant_id(),
+                        null,
+                        asset.getApp_id(),
+                        asset.getMethod(),
+                        asset.getVersion(),
+                        asset.getVerb()));
+    }
+
+    /**
+     * Returns the type-qualified dependency key for one asset.
+     *
+     * @param asset asset
+     * @return scoped dependency key
+     */
+    private String scopedDependencyKey(Assets asset) {
+        if (asset == null) {
+            return null;
+        }
+        return keying.key(
+                Keying.RegistrySpec.route(
+                        asset.getTenant_id(),
+                        RegistryIdentity.type(asset),
+                        asset.getApp_id(),
+                        asset.getMethod(),
+                        asset.getVersion(),
+                        asset.getVerb()));
+    }
+
+    /**
+     * Builds a registry snapshot for one impact-analysis scope.
+     *
+     * @param scope impact-analysis scope
+     * @return registry snapshot
+     */
+    private List<Assets> snapshot(Vector scope) {
+        if (scope != null && scope.getType() != null) {
+            Vector filtered = vector(scope);
+            filtered.setLimit(Integer.MAX_VALUE);
+            filtered.setOffset(0);
+            return list(filtered);
+        }
+        List<Assets> snapshot = new ArrayList<>();
+        for (Type type : supportedTypes()) {
+            snapshot.addAll(list(typeScope(scope, type)));
+        }
+        return snapshot;
+    }
+
+    /**
+     * Creates one type-specific scope preserving all caller criteria for listing and exact source resolution.
+     *
+     * @param scope base scope
+     * @param type  target type
+     * @return complete type-specific scope
+     */
+    private Vector sourceScope(Vector scope, Type type) {
+        Vector filtered = vector(scope);
+        filtered.setType(type.key());
+        return filtered;
+    }
+
+    /**
+     * Returns all registry types currently available to this service.
+     *
+     * @return supported type list
+     */
+    private List<Type> supportedTypes() {
+        return List.of(Type.API, Type.MCP, Type.PROMPT);
+    }
+
+    /**
+     * Creates one type-specific scope for broad registry scans.
+     *
+     * @param scope base scope
+     * @param type  target type
+     * @return type-specific scope
+     */
+    private Vector typeScope(Vector scope, Type type) {
+        Vector filtered = vector(scope);
+        filtered.setType(type.key());
+        filtered.setLimit(Integer.MAX_VALUE);
+        filtered.setOffset(0);
+        filtered.setId(null);
+        filtered.setMethod(null);
+        filtered.setVersion(null);
+        return filtered;
+    }
+
+    /**
+     * Creates or updates one registry entry using an optional pre-resolved snapshot.
+     *
+     * @param asset       entry to upsert
+     * @param existing    existing snapshot or {@code null}
+     * @param preResolved whether the snapshot was resolved by the batch resolver
+     * @return stored entry snapshot
+     * @throws IllegalArgumentException if the resolved asset type has no supported admin registry
+     */
+    private Assets upsert(Assets asset, Assets existing, boolean preResolved) {
+        if (asset == null) {
+            return null;
+        }
+        Type type = RegistryIdentity.type(asset);
+        Assets prepared = RegistryIdentity.normalize(RegistryAssets.normalize(asset), type);
+        Logger.info(
+                true,
+                "Cortex",
+                "Registry control upsert requested: type={}, tenantId={}, id={}, method={}, version={}",
+                type,
+                prepared.getTenant_id(),
+                prepared.getId(),
+                prepared.getMethod(),
+                prepared.getVersion());
+        if (!preResolved && prepared.getId() == null && prepared.getMethod() != null && prepared.getVersion() != null) {
+            Assets routeExisting = getByRoute(
+                    type,
+                    prepared.getTenant_id(),
+                    prepared.getApp_id(),
+                    prepared.getMethod(),
+                    prepared.getVersion());
+            if (routeExisting != null) {
+                prepared.setId(routeExisting.getId());
+                existing = routeExisting;
+            }
+        }
+        Assets stored = switch (type) {
+            case API -> upsertApi((ApiAssets) prepared, (ApiAssets) existing, preResolved);
+            case MCP -> upsertMcp((McpAssets) prepared, (McpAssets) existing, preResolved);
+            case PROMPT -> upsertPrompt((PromptAssets) prepared, (PromptAssets) existing, preResolved);
+            default -> throw new IllegalArgumentException("Unsupported admin registry type: " + type);
+        };
+        Logger.info(
+                false,
+                "Cortex",
+                "Registry control upsert completed: type={}, tenantId={}, id={}",
+                type,
+                stored == null ? prepared.getTenant_id() : stored.getTenant_id(),
+                stored == null ? prepared.getId() : stored.getId());
+        return stored;
+    }
+
+    /**
+     * Persists an API definition through the API registry.
+     *
+     * @param asset       API definition
+     * @param existing    the original definition already resolved by the batch lookup, or null
+     * @param preResolved whether the batch lookup has already resolved this definition
+     * @return stored API definition
+     */
+    private ApiAssets upsertApi(ApiAssets asset, ApiAssets existing, boolean preResolved) {
+        if (preResolved) {
+            apiRegistry.registerResolved(asset, existing);
+        } else {
+            apiRegistry.register(asset);
+        }
+        return apiRegistry.find(asset.getTenant_id(), asset.getId());
+    }
+
+    /**
+     * Persists an MCP definition through the MCP registry.
+     *
+     * @param asset       MCP definition
+     * @param existing    the original definition already resolved by the batch lookup, or null
+     * @param preResolved whether the batch lookup has already resolved this definition
+     * @return stored MCP definition
+     */
+    private McpAssets upsertMcp(McpAssets asset, McpAssets existing, boolean preResolved) {
+        if (preResolved) {
+            mcpRegistry.registerResolved(asset, existing);
+        } else {
+            mcpRegistry.register(asset);
+        }
+        return mcpRegistry.find(asset.getTenant_id(), asset.getId());
+    }
+
+    /**
+     * Persists a prompt definition through the prompt registry.
+     *
+     * @param asset       prompt definition
+     * @param existing    the original definition already resolved by the batch lookup, or null
+     * @param preResolved whether the batch lookup has already resolved this definition
+     * @return stored prompt definition
+     */
+    private PromptAssets upsertPrompt(PromptAssets asset, PromptAssets existing, boolean preResolved) {
+        if (preResolved) {
+            promptRegistry.registerResolved(asset, existing);
+        } else {
+            promptRegistry.register(asset);
+        }
+        return promptRegistry.find(asset.getTenant_id(), asset.getId());
+    }
+
+    /**
+     * Converts an admin query into the shared vector selector used by registry queries.
+     *
+     * @param query admin query
+     * @return vector selector
+     */
+    private Vector vector(Vector query) {
+        Vector vector = RegistryScopeMapping.copyScope(query);
+        if (query != null) {
+            vector.setStatus(query.getStatus());
+            vector.setIncludeDisabled(query.isIncludeDisabled());
+        }
+        return vector;
+    }
+
+    /**
      * Control-service backed operations exposed to registry batch executors.
      */
     private class ControlRegistryBatchOperations implements RegistryBatchOperations {
@@ -1035,94 +1035,6 @@ public class RegistryControlService {
          */
         private ControlRegistryBatchOperations() {
             // No initialization required.
-        }
-
-        /**
-         * Returns the shared registry key strategy.
-         *
-         * @return registry key strategy
-         */
-        @Override
-        public Keying<Keying.RegistrySpec> keying() {
-            return keying;
-        }
-
-        /**
-         * Returns registry types supported by this control service.
-         *
-         * @return supported registry types
-         */
-        @Override
-        public List<Type> supportedTypes() {
-            return RegistryControlService.this.supportedTypes();
-        }
-
-        /**
-         * Normalizes one source entry for batch execution.
-         *
-         * @param operation batch operation
-         * @param source    source asset
-         * @return prepared asset
-         */
-        @Override
-        public Assets prepareEntry(BatchOperation operation, Assets source) {
-            return prepareBatchEntry(operation, source);
-        }
-
-        /**
-         * Builds the route key for one asset.
-         *
-         * @param entry registry asset
-         * @return normalized route key
-         */
-        @Override
-        public RegistryRouteKey routeKey(Assets entry) {
-            return RegistryRouteKey.of(entry);
-        }
-
-        /**
-         * Normalizes one registry asset.
-         *
-         * @param asset registry asset
-         * @return normalized asset
-         */
-        @Override
-        public Assets normalize(Assets asset) {
-            return RegistryControlService.this.normalize(asset);
-        }
-
-        /**
-         * Resolves an existing registry asset.
-         *
-         * @param entry registry asset
-         * @return existing asset or {@code null}
-         */
-        @Override
-        public Assets resolveExisting(Assets entry) {
-            return RegistryControlService.this.resolveExisting(entry);
-        }
-
-        /**
-         * Creates or updates one registry asset.
-         *
-         * @param entry registry asset
-         * @return persisted asset
-         */
-        @Override
-        public Assets upsert(Assets entry) {
-            return RegistryControlService.this.upsert(entry);
-        }
-
-        /**
-         * Creates or updates one registry asset with a resolved current value.
-         *
-         * @param entry    registry asset
-         * @param existing existing asset or {@code null}
-         * @return persisted asset
-         */
-        @Override
-        public Assets upsert(Assets entry, Assets existing) {
-            return RegistryControlService.this.upsert(entry, existing, true);
         }
 
         /**
@@ -1151,6 +1063,39 @@ public class RegistryControlService {
         }
 
         /**
+         * Returns the shared registry key strategy.
+         *
+         * @return registry key strategy
+         */
+        @Override
+        public Keying<Keying.RegistrySpec> keying() {
+            return keying;
+        }
+
+        /**
+         * Normalizes one registry asset.
+         *
+         * @param asset registry asset
+         * @return normalized asset
+         */
+        @Override
+        public Assets normalize(Assets asset) {
+            return RegistryControlService.this.normalize(asset);
+        }
+
+        /**
+         * Normalizes one source entry for batch execution.
+         *
+         * @param operation batch operation
+         * @param source    source asset
+         * @return prepared asset
+         */
+        @Override
+        public Assets prepareEntry(BatchOperation operation, Assets source) {
+            return prepareBatchEntry(operation, source);
+        }
+
+        /**
          * Resolves a concrete registry by type.
          *
          * @param type registry type
@@ -1159,6 +1104,28 @@ public class RegistryControlService {
         @Override
         public StoreBackedRegistry<? extends Assets> registry(Type type) {
             return RegistryControlService.this.registry(type);
+        }
+
+        /**
+         * Resolves an existing registry asset.
+         *
+         * @param entry registry asset
+         * @return existing asset or {@code null}
+         */
+        @Override
+        public Assets resolveExisting(Assets entry) {
+            return RegistryControlService.this.resolveExisting(entry);
+        }
+
+        /**
+         * Builds the route key for one asset.
+         *
+         * @param entry registry asset
+         * @return normalized route key
+         */
+        @Override
+        public RegistryRouteKey routeKey(Assets entry) {
+            return RegistryRouteKey.of(entry);
         }
 
         /**
@@ -1171,6 +1138,39 @@ public class RegistryControlService {
         public RegistryStore<? extends Assets> store(Type type) {
             StoreBackedRegistry<? extends Assets> registry = RegistryControlService.this.registry(type);
             return registry == null ? null : registry.store();
+        }
+
+        /**
+         * Returns registry types supported by this control service.
+         *
+         * @return supported registry types
+         */
+        @Override
+        public List<Type> supportedTypes() {
+            return RegistryControlService.this.supportedTypes();
+        }
+
+        /**
+         * Creates or updates one registry asset.
+         *
+         * @param entry registry asset
+         * @return persisted asset
+         */
+        @Override
+        public Assets upsert(Assets entry) {
+            return RegistryControlService.this.upsert(entry);
+        }
+
+        /**
+         * Creates or updates one registry asset with a resolved current value.
+         *
+         * @param entry    registry asset
+         * @param existing existing asset or {@code null}
+         * @return persisted asset
+         */
+        @Override
+        public Assets upsert(Assets entry, Assets existing) {
+            return RegistryControlService.this.upsert(entry, existing, true);
         }
 
     }

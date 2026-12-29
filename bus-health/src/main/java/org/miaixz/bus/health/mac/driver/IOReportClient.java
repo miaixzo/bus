@@ -153,6 +153,80 @@ public class IOReportClient implements IOReportCpuSampler {
     }
 
     /**
+     * Releases all CoreFoundation references held by this client. Idempotent.
+     */
+    public synchronized void close() {
+        if (closed) {
+            return;
+        }
+        closed = true;
+        if (previousUsageSample != null) {
+            previousUsageSample.release();
+            previousUsageSample = null;
+        }
+        if (prevSamplePower != null) {
+            prevSamplePower.release();
+            prevSamplePower = null;
+        }
+        if (prevSampleCpu != null) {
+            prevSampleCpu.release();
+            prevSampleCpu = null;
+        }
+        subscribedChannels.release();
+        subscription.release();
+    }
+
+    /**
+     * Samples CPU residency deltas since the previous sample.
+     *
+     * @return the CPU residency delta, or {@code null} when unavailable
+     */
+    @Override
+    public synchronized CpuResidencySample sampleResidencyDelta() {
+        if (closed) {
+            return null;
+        }
+        CFDictionaryRef sample = null;
+        try {
+            sample = ioReport.IOReportCreateSamples(subscription, subscribedChannels, null);
+            if (sample == null) {
+                return null;
+            }
+            if (prevSampleCpu == null) {
+                prevSampleCpu = sample;
+                sample = null;
+                return null;
+            }
+            CFDictionaryRef delta = ioReport.IOReportCreateSamplesDelta(prevSampleCpu, sample, null);
+            prevSampleCpu.release();
+            prevSampleCpu = sample;
+            sample = null;
+            if (delta == null) {
+                return null;
+            }
+            try {
+                Map<String, Map<String, Long>> coreStates = extractChannelStateMaps(
+                        delta,
+                        GROUP_CPU_STATS,
+                        SUBGROUP_CPU_CORE_PERF_STATES);
+                Map<String, Map<String, Long>> complexStates = extractChannelStateMaps(
+                        delta,
+                        GROUP_CPU_STATS,
+                        SUBGROUP_CPU_COMPLEX_PERF_STATES);
+                return new CpuResidencySample(coreStates, complexStates);
+            } finally {
+                delta.release();
+            }
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (sample != null) {
+                sample.release();
+            }
+        }
+    }
+
+    /**
      * Creates a new {@code IOReportClient} subscribed to GPU Stats and Energy Model channels.
      *
      * @return a new client, or {@code null} if IOReport is unavailable or subscription fails
@@ -217,40 +291,6 @@ public class IOReportClient implements IOReportCpuSampler {
                 cpuChannels.release();
             }
         }
-    }
-
-    /**
-     * Loads the IOReport framework.
-     *
-     * @return the IOReport binding, or {@code null} if it cannot be loaded
-     */
-    private static IOReport loadIOReport() {
-        try {
-            return Native.load("IOReport", IOReport.class);
-        } catch (UnsatisfiedLinkError e) {
-            return null;
-        }
-    }
-
-    /**
-     * Creates an IOReport subscription.
-     *
-     * @param io       the IOReport binding
-     * @param channels the channels to subscribe to
-     * @return a new client, or {@code null} if subscription fails
-     */
-    private static IOReportClient subscribe(IOReport io, CFDictionaryRef channels) {
-        PointerByReference subRef = new PointerByReference();
-        IOReport.IOReportSubscriptionRef sub = io.IOReportCreateSubscription(null, channels, subRef, 0, null);
-        if (sub == null) {
-            return null;
-        }
-        Pointer subPtr = subRef.getValue();
-        if (subPtr == null) {
-            sub.release();
-            return null;
-        }
-        return new IOReportClient(io, sub, new CFDictionaryRef(subPtr));
     }
 
     /**
@@ -395,170 +435,6 @@ public class IOReportClient implements IOReportCpuSampler {
     }
 
     /**
-     * Releases all CoreFoundation references held by this client. Idempotent.
-     */
-    public synchronized void close() {
-        if (closed) {
-            return;
-        }
-        closed = true;
-        if (previousUsageSample != null) {
-            previousUsageSample.release();
-            previousUsageSample = null;
-        }
-        if (prevSamplePower != null) {
-            prevSamplePower.release();
-            prevSamplePower = null;
-        }
-        if (prevSampleCpu != null) {
-            prevSampleCpu.release();
-            prevSampleCpu = null;
-        }
-        subscribedChannels.release();
-        subscription.release();
-    }
-
-    /**
-     * Samples CPU residency deltas since the previous sample.
-     *
-     * @return the CPU residency delta, or {@code null} when unavailable
-     */
-    @Override
-    public synchronized CpuResidencySample sampleResidencyDelta() {
-        if (closed) {
-            return null;
-        }
-        CFDictionaryRef sample = null;
-        try {
-            sample = ioReport.IOReportCreateSamples(subscription, subscribedChannels, null);
-            if (sample == null) {
-                return null;
-            }
-            if (prevSampleCpu == null) {
-                prevSampleCpu = sample;
-                sample = null;
-                return null;
-            }
-            CFDictionaryRef delta = ioReport.IOReportCreateSamplesDelta(prevSampleCpu, sample, null);
-            prevSampleCpu.release();
-            prevSampleCpu = sample;
-            sample = null;
-            if (delta == null) {
-                return null;
-            }
-            try {
-                Map<String, Map<String, Long>> coreStates = extractChannelStateMaps(
-                        delta,
-                        GROUP_CPU_STATS,
-                        SUBGROUP_CPU_CORE_PERF_STATES);
-                Map<String, Map<String, Long>> complexStates = extractChannelStateMaps(
-                        delta,
-                        GROUP_CPU_STATS,
-                        SUBGROUP_CPU_COMPLEX_PERF_STATES);
-                return new CpuResidencySample(coreStates, complexStates);
-            } finally {
-                delta.release();
-            }
-        } catch (Exception e) {
-            return null;
-        } finally {
-            if (sample != null) {
-                sample.release();
-            }
-        }
-    }
-
-    /**
-     * Returns the extract gpu energy microjoules result.
-     *
-     * @param delta the delta
-     * @return the extract gpu energy microjoules result
-     */
-    private long extractGpuEnergyMicrojoules(CFDictionaryRef delta) {
-        CFStringRef channelsKey = CFStringRef.createCFString(KEY_CHANNELS);
-        try {
-            Pointer arrPtr = delta.getValue(channelsKey);
-            if (arrPtr == null) {
-                return -1L;
-            }
-            CFArrayRef arr = new CFArrayRef(arrPtr);
-            int count = arr.getCount();
-            for (int i = 0; i < count; i++) {
-                Pointer entryPtr = arr.getValueAtIndex(i);
-                if (entryPtr == null) {
-                    continue;
-                }
-                CFDictionaryRef entry = new CFDictionaryRef(entryPtr);
-                CFStringRef groupRef = ioReport.IOReportChannelGetGroup(entry);
-                if (groupRef == null || !GROUP_ENERGY.equals(groupRef.stringValue())) {
-                    continue;
-                }
-                CFStringRef nameRef = ioReport.IOReportChannelGetChannelName(entry);
-                if (nameRef == null || !CHANNEL_GPU_ENERGY.equals(nameRef.stringValue())) {
-                    continue;
-                }
-                return ioReport.IOReportSimpleGetIntegerValue(entry, 0);
-            }
-        } finally {
-            channelsKey.release();
-        }
-        return -1L;
-    }
-
-    /**
-     * Returns the extract channel states result.
-     *
-     * @param dict     the dict
-     * @param group    the group
-     * @param subgroup the subgroup
-     * @return the extract channel states result
-     */
-    private ChannelStates extractChannelStates(CFDictionaryRef dict, String group, String subgroup) {
-        CFStringRef channelsKey = CFStringRef.createCFString(KEY_CHANNELS);
-        try {
-            Pointer arrPtr = dict.getValue(channelsKey);
-            if (arrPtr == null) {
-                return new ChannelStates(Collections.emptyMap());
-            }
-            CFArrayRef arr = new CFArrayRef(arrPtr);
-            int count = arr.getCount();
-            Map<String, Long> result = new HashMap<>();
-            for (int i = 0; i < count; i++) {
-                Pointer entryPtr = arr.getValueAtIndex(i);
-                if (entryPtr == null) {
-                    continue;
-                }
-                CFDictionaryRef entry = new CFDictionaryRef(entryPtr);
-                CFStringRef groupRef = ioReport.IOReportChannelGetGroup(entry);
-                if (groupRef == null || !group.equals(groupRef.stringValue())) {
-                    continue;
-                }
-                if (subgroup != null) {
-                    CFStringRef subRef = ioReport.IOReportChannelGetSubGroup(entry);
-                    if (subRef == null || !subgroup.equals(subRef.stringValue())) {
-                        continue;
-                    }
-                }
-                int stateCount = ioReport.IOReportStateGetCount(entry);
-                for (int s = 0; s < stateCount; s++) {
-                    CFStringRef nameRef = ioReport.IOReportStateGetNameForIndex(entry, s);
-                    if (nameRef == null) {
-                        continue;
-                    }
-                    String stateName = nameRef.stringValue();
-                    long ticks = ioReport.IOReportStateGetResidency(entry, s);
-                    if (!stateName.isEmpty()) {
-                        result.merge(stateName, ticks, Long::sum);
-                    }
-                }
-            }
-            return new ChannelStates(result);
-        } finally {
-            channelsKey.release();
-        }
-    }
-
-    /**
      * Extracts per-channel state maps from an IOReport sample.
      *
      * @param dict     the IOReport sample
@@ -621,6 +497,130 @@ public class IOReportClient implements IOReportCpuSampler {
         } finally {
             channelsKey.release();
         }
+    }
+
+    /**
+     * Returns the extract channel states result.
+     *
+     * @param dict     the dict
+     * @param group    the group
+     * @param subgroup the subgroup
+     * @return the extract channel states result
+     */
+    private ChannelStates extractChannelStates(CFDictionaryRef dict, String group, String subgroup) {
+        CFStringRef channelsKey = CFStringRef.createCFString(KEY_CHANNELS);
+        try {
+            Pointer arrPtr = dict.getValue(channelsKey);
+            if (arrPtr == null) {
+                return new ChannelStates(Collections.emptyMap());
+            }
+            CFArrayRef arr = new CFArrayRef(arrPtr);
+            int count = arr.getCount();
+            Map<String, Long> result = new HashMap<>();
+            for (int i = 0; i < count; i++) {
+                Pointer entryPtr = arr.getValueAtIndex(i);
+                if (entryPtr == null) {
+                    continue;
+                }
+                CFDictionaryRef entry = new CFDictionaryRef(entryPtr);
+                CFStringRef groupRef = ioReport.IOReportChannelGetGroup(entry);
+                if (groupRef == null || !group.equals(groupRef.stringValue())) {
+                    continue;
+                }
+                if (subgroup != null) {
+                    CFStringRef subRef = ioReport.IOReportChannelGetSubGroup(entry);
+                    if (subRef == null || !subgroup.equals(subRef.stringValue())) {
+                        continue;
+                    }
+                }
+                int stateCount = ioReport.IOReportStateGetCount(entry);
+                for (int s = 0; s < stateCount; s++) {
+                    CFStringRef nameRef = ioReport.IOReportStateGetNameForIndex(entry, s);
+                    if (nameRef == null) {
+                        continue;
+                    }
+                    String stateName = nameRef.stringValue();
+                    long ticks = ioReport.IOReportStateGetResidency(entry, s);
+                    if (!stateName.isEmpty()) {
+                        result.merge(stateName, ticks, Long::sum);
+                    }
+                }
+            }
+            return new ChannelStates(result);
+        } finally {
+            channelsKey.release();
+        }
+    }
+
+    /**
+     * Returns the extract gpu energy microjoules result.
+     *
+     * @param delta the delta
+     * @return the extract gpu energy microjoules result
+     */
+    private long extractGpuEnergyMicrojoules(CFDictionaryRef delta) {
+        CFStringRef channelsKey = CFStringRef.createCFString(KEY_CHANNELS);
+        try {
+            Pointer arrPtr = delta.getValue(channelsKey);
+            if (arrPtr == null) {
+                return -1L;
+            }
+            CFArrayRef arr = new CFArrayRef(arrPtr);
+            int count = arr.getCount();
+            for (int i = 0; i < count; i++) {
+                Pointer entryPtr = arr.getValueAtIndex(i);
+                if (entryPtr == null) {
+                    continue;
+                }
+                CFDictionaryRef entry = new CFDictionaryRef(entryPtr);
+                CFStringRef groupRef = ioReport.IOReportChannelGetGroup(entry);
+                if (groupRef == null || !GROUP_ENERGY.equals(groupRef.stringValue())) {
+                    continue;
+                }
+                CFStringRef nameRef = ioReport.IOReportChannelGetChannelName(entry);
+                if (nameRef == null || !CHANNEL_GPU_ENERGY.equals(nameRef.stringValue())) {
+                    continue;
+                }
+                return ioReport.IOReportSimpleGetIntegerValue(entry, 0);
+            }
+        } finally {
+            channelsKey.release();
+        }
+        return -1L;
+    }
+
+    /**
+     * Loads the IOReport framework.
+     *
+     * @return the IOReport binding, or {@code null} if it cannot be loaded
+     */
+    private static IOReport loadIOReport() {
+        try {
+            return Native.load("IOReport", IOReport.class);
+        } catch (UnsatisfiedLinkError e) {
+            return null;
+        }
+    }
+
+    /**
+     * Creates an IOReport subscription.
+     *
+     * @param io       the IOReport binding
+     * @param channels the channels to subscribe to
+     * @return a new client, or {@code null} if subscription fails
+     */
+    private static IOReportClient subscribe(IOReport io, CFDictionaryRef channels) {
+        PointerByReference subRef = new PointerByReference();
+        IOReport.IOReportSubscriptionRef sub = io.IOReportCreateSubscription(null, channels, subRef, 0, null);
+        if (sub == null) {
+            return null;
+        }
+        Pointer subPtr = subRef.getValue();
+        if (subPtr == null) {
+            sub.release();
+            return null;
+        }
+        return new IOReportClient(io, sub, new CFDictionaryRef(subPtr));
     }
 
     /**

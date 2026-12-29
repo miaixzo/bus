@@ -209,30 +209,6 @@ final class MapperOptionsResolver {
     }
 
     /**
-     * Resolves a datasource namespace name from a flattened configuration property.
-     *
-     * @param key flattened configuration key
-     * @return namespace name, or {@code null} when the key is not namespace-scoped
-     */
-    private static String namespaceName(String key) {
-        int dot = key == null ? -1 : key.indexOf(Symbol.C_DOT);
-        if (dot <= 0) {
-            return null;
-        }
-        String namespaceName = key.substring(0, dot);
-        if (Args.SHARED_KEY.equals(namespaceName) || Args.PROVIDER_KEY.equals(namespaceName)) {
-            return null;
-        }
-        String path = key.substring(dot + 1);
-        int pathDot = path.indexOf(Symbol.C_DOT);
-        String scope = pathDot < 0 ? path : path.substring(0, pathDot);
-        return switch (scope) {
-            case Args.OPERATION_KEY, Args.PAGE_KEY, Args.IDENTIFIER_KEY, Args.AFFIX_KEY, Args.TENANT_KEY, Args.POPULATE_KEY, Args.VISIBLE_KEY, Args.AUDIT_KEY, SCHEMA_SCOPE -> namespaceName;
-            default -> null;
-        };
-    }
-
-    /**
      * Resolves ordered datasource namespace names from flattened feature configuration.
      *
      * @param properties flattened Mapper configuration
@@ -320,6 +296,31 @@ final class MapperOptionsResolver {
     }
 
     /**
+     * Applies a set-valued property when present.
+     *
+     * @param properties source properties
+     * @param consumer   target setter
+     * @param aliases    property aliases
+     */
+    private static void applySet(Properties properties, ConsumerX<Set<String>> consumer, String... aliases) {
+        Set<String> values = readValues(properties, aliases);
+        if (values != null) {
+            consumer.accept(values);
+        }
+    }
+
+    /**
+     * Returns the base name of an indexed property.
+     *
+     * @param key property key
+     * @return base name
+     */
+    private static String collectionBaseName(String key) {
+        int index = key.indexOf(Symbol.C_BRACKET_LEFT);
+        return index >= 0 ? key.substring(0, index) : key;
+    }
+
+    /**
      * Copies schema options so namespace overrides cannot mutate global options.
      *
      * @param source source schema options
@@ -376,17 +377,96 @@ final class MapperOptionsResolver {
     }
 
     /**
-     * Applies a set-valued property when present.
+     * Returns the map entry key for a map property.
+     *
+     * @param key     property key
+     * @param aliases accepted aliases
+     * @return map entry key, or {@code null} when unmatched
+     */
+    private static String mapPropertyKey(String key, String... aliases) {
+        for (String alias : aliases) {
+            if (key.startsWith(alias + Symbol.DOT)) {
+                return key.substring(alias.length() + 1);
+            }
+            if (key.startsWith(alias + Symbol.BRACKET_LEFT) && key.endsWith(Symbol.BRACKET_RIGHT)) {
+                return key.substring(alias.length() + 1, key.length() - 1);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Tests whether a property belongs to one of the collection aliases.
+     *
+     * @param key     property key
+     * @param aliases accepted aliases
+     * @return {@code true} when matched
+     */
+    private static boolean matchesCollectionProperty(String key, String... aliases) {
+        String baseName = collectionBaseName(key);
+        for (String alias : aliases) {
+            if (normalizePropertyName(baseName).equals(normalizePropertyName(alias))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Resolves a datasource namespace name from a flattened configuration property.
+     *
+     * @param key flattened configuration key
+     * @return namespace name, or {@code null} when the key is not namespace-scoped
+     */
+    private static String namespaceName(String key) {
+        int dot = key == null ? -1 : key.indexOf(Symbol.C_DOT);
+        if (dot <= 0) {
+            return null;
+        }
+        String namespaceName = key.substring(0, dot);
+        if (Args.SHARED_KEY.equals(namespaceName) || Args.PROVIDER_KEY.equals(namespaceName)) {
+            return null;
+        }
+        String path = key.substring(dot + 1);
+        int pathDot = path.indexOf(Symbol.C_DOT);
+        String scope = pathDot < 0 ? path : path.substring(0, pathDot);
+        return switch (scope) {
+            case Args.OPERATION_KEY, Args.PAGE_KEY, Args.IDENTIFIER_KEY, Args.AFFIX_KEY, Args.TENANT_KEY, Args.POPULATE_KEY, Args.VISIBLE_KEY, Args.AUDIT_KEY, SCHEMA_SCOPE -> namespaceName;
+            default -> null;
+        };
+    }
+
+    /**
+     * Normalizes relaxed configuration names to one comparable form.
+     *
+     * @param key property key
+     * @return normalized property key
+     */
+    private static String normalizePropertyName(String key) {
+        String base = collectionBaseName(key);
+        int dot = base.indexOf(Symbol.C_DOT);
+        if (dot >= 0) {
+            base = base.substring(0, dot);
+        }
+        return StringKit.toLowerCase(base.replace(Symbol.MINUS, Normal.EMPTY).replace(Symbol.UNDERLINE, Normal.EMPTY));
+    }
+
+    /**
+     * Reads a map-valued property.
      *
      * @param properties source properties
-     * @param consumer   target setter
      * @param aliases    property aliases
+     * @return map values, or {@code null} when none of the aliases is present
      */
-    private static void applySet(Properties properties, ConsumerX<Set<String>> consumer, String... aliases) {
-        Set<String> values = readValues(properties, aliases);
-        if (values != null) {
-            consumer.accept(values);
+    private static Map<String, String> readMap(Properties properties, String... aliases) {
+        Map<String, String> values = new LinkedHashMap<>();
+        for (String key : properties.stringPropertyNames()) {
+            String mapKey = mapPropertyKey(key, aliases);
+            if (mapKey != null) {
+                values.put(mapKey, properties.getProperty(key));
+            }
         }
+        return values.isEmpty() ? null : values;
     }
 
     /**
@@ -416,86 +496,6 @@ final class MapperOptionsResolver {
             }
         }
         return found ? values : null;
-    }
-
-    /**
-     * Reads a map-valued property.
-     *
-     * @param properties source properties
-     * @param aliases    property aliases
-     * @return map values, or {@code null} when none of the aliases is present
-     */
-    private static Map<String, String> readMap(Properties properties, String... aliases) {
-        Map<String, String> values = new LinkedHashMap<>();
-        for (String key : properties.stringPropertyNames()) {
-            String mapKey = mapPropertyKey(key, aliases);
-            if (mapKey != null) {
-                values.put(mapKey, properties.getProperty(key));
-            }
-        }
-        return values.isEmpty() ? null : values;
-    }
-
-    /**
-     * Tests whether a property belongs to one of the collection aliases.
-     *
-     * @param key     property key
-     * @param aliases accepted aliases
-     * @return {@code true} when matched
-     */
-    private static boolean matchesCollectionProperty(String key, String... aliases) {
-        String baseName = collectionBaseName(key);
-        for (String alias : aliases) {
-            if (normalizePropertyName(baseName).equals(normalizePropertyName(alias))) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Returns the map entry key for a map property.
-     *
-     * @param key     property key
-     * @param aliases accepted aliases
-     * @return map entry key, or {@code null} when unmatched
-     */
-    private static String mapPropertyKey(String key, String... aliases) {
-        for (String alias : aliases) {
-            if (key.startsWith(alias + Symbol.DOT)) {
-                return key.substring(alias.length() + 1);
-            }
-            if (key.startsWith(alias + Symbol.BRACKET_LEFT) && key.endsWith(Symbol.BRACKET_RIGHT)) {
-                return key.substring(alias.length() + 1, key.length() - 1);
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Returns the base name of an indexed property.
-     *
-     * @param key property key
-     * @return base name
-     */
-    private static String collectionBaseName(String key) {
-        int index = key.indexOf(Symbol.C_BRACKET_LEFT);
-        return index >= 0 ? key.substring(0, index) : key;
-    }
-
-    /**
-     * Normalizes relaxed configuration names to one comparable form.
-     *
-     * @param key property key
-     * @return normalized property key
-     */
-    private static String normalizePropertyName(String key) {
-        String base = collectionBaseName(key);
-        int dot = base.indexOf(Symbol.C_DOT);
-        if (dot >= 0) {
-            base = base.substring(0, dot);
-        }
-        return StringKit.toLowerCase(base.replace(Symbol.MINUS, Normal.EMPTY).replace(Symbol.UNDERLINE, Normal.EMPTY));
     }
 
 }

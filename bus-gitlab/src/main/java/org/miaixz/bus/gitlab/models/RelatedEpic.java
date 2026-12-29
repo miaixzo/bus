@@ -80,43 +80,14 @@ public class RelatedEpic extends AbstractEpic<RelatedEpic> {
     }
 
     /**
-     * Returns the start date is fixed.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Boolean getStartDateIsFixed() {
-        return startDateIsFixed;
-    }
-
-    /**
-     * Sets the start date is fixed.
-     *
-     * @param startDateIsFixed the start date is fixed value
-     */
-
-    public void setStartDateIsFixed(Boolean startDateIsFixed) {
-        this.startDateIsFixed = startDateIsFixed;
-    }
-
-    /**
-     * Returns the due date is fixed.
-     *
-     * @return the result
-     */
-
-    public Boolean getDueDateIsFixed() {
-        return dueDateIsFixed;
-    }
-
-    /**
-     * Sets the due date is fixed.
-     *
-     * @param dueDateIsFixed the due date is fixed value
-     */
-
-    public void setDueDateIsFixed(Boolean dueDateIsFixed) {
-        this.dueDateIsFixed = dueDateIsFixed;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -130,53 +101,13 @@ public class RelatedEpic extends AbstractEpic<RelatedEpic> {
     }
 
     /**
-     * Sets the due date from inherited source.
-     *
-     * @param dueDateFromInheritedSource the due date from inherited source value
-     */
-
-    public void setDueDateFromInheritedSource(Date dueDateFromInheritedSource) {
-        this.dueDateFromInheritedSource = dueDateFromInheritedSource;
-    }
-
-    /**
-     * Returns the related epic link id.
+     * Returns the due date is fixed.
      *
      * @return the result
      */
 
-    public Long getRelatedEpicLinkId() {
-        return relatedEpicLinkId;
-    }
-
-    /**
-     * Sets the related epic link id.
-     *
-     * @param relatedEpicLinkId the related epic link id value
-     */
-
-    public void setRelatedEpicLinkId(Long relatedEpicLinkId) {
-        this.relatedEpicLinkId = relatedEpicLinkId;
-    }
-
-    /**
-     * Returns the link type.
-     *
-     * @return the result
-     */
-
-    public LinkType getLinkType() {
-        return linkType;
-    }
-
-    /**
-     * Sets the link type.
-     *
-     * @param linkType the link type value
-     */
-
-    public void setLinkType(LinkType linkType) {
-        this.linkType = linkType;
+    public Boolean getDueDateIsFixed() {
+        return dueDateIsFixed;
     }
 
     /**
@@ -190,13 +121,13 @@ public class RelatedEpic extends AbstractEpic<RelatedEpic> {
     }
 
     /**
-     * Sets the link created at.
+     * Returns the link type.
      *
-     * @param linkCreatedAt the link created at value
+     * @return the result
      */
 
-    public void setLinkCreatedAt(Date linkCreatedAt) {
-        this.linkCreatedAt = linkCreatedAt;
+    public LinkType getLinkType() {
+        return linkType;
     }
 
     /**
@@ -210,6 +141,66 @@ public class RelatedEpic extends AbstractEpic<RelatedEpic> {
     }
 
     /**
+     * Returns the related epic link id.
+     *
+     * @return the result
+     */
+
+    public Long getRelatedEpicLinkId() {
+        return relatedEpicLinkId;
+    }
+
+    /**
+     * Returns the start date is fixed.
+     *
+     * @return the result
+     */
+
+    public Boolean getStartDateIsFixed() {
+        return startDateIsFixed;
+    }
+
+    /**
+     * Sets the due date from inherited source.
+     *
+     * @param dueDateFromInheritedSource the due date from inherited source value
+     */
+
+    public void setDueDateFromInheritedSource(Date dueDateFromInheritedSource) {
+        this.dueDateFromInheritedSource = dueDateFromInheritedSource;
+    }
+
+    /**
+     * Sets the due date is fixed.
+     *
+     * @param dueDateIsFixed the due date is fixed value
+     */
+
+    public void setDueDateIsFixed(Boolean dueDateIsFixed) {
+        this.dueDateIsFixed = dueDateIsFixed;
+    }
+
+    /**
+     * Sets the link created at.
+     *
+     * @param linkCreatedAt the link created at value
+     */
+
+    public void setLinkCreatedAt(Date linkCreatedAt) {
+        this.linkCreatedAt = linkCreatedAt;
+    }
+
+    /**
+     * Sets the link type.
+     *
+     * @param linkType the link type value
+     */
+
+    public void setLinkType(LinkType linkType) {
+        this.linkType = linkType;
+    }
+
+    /**
      * Sets the link updated at.
      *
      * @param linkUpdatedAt the link updated at value
@@ -220,14 +211,23 @@ public class RelatedEpic extends AbstractEpic<RelatedEpic> {
     }
 
     /**
-     * Returns the string.
+     * Sets the related epic link id.
      *
-     * @return the result
+     * @param relatedEpicLinkId the related epic link id value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setRelatedEpicLinkId(Long relatedEpicLinkId) {
+        this.relatedEpicLinkId = relatedEpicLinkId;
+    }
+
+    /**
+     * Sets the start date is fixed.
+     *
+     * @param startDateIsFixed the start date is fixed value
+     */
+
+    public void setStartDateIsFixed(Boolean startDateIsFixed) {
+        this.startDateIsFixed = startDateIsFixed;
     }
 
 }

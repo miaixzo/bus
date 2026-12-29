@@ -157,148 +157,6 @@ public class MicrosoftSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Converts one standard authorization error to a safe rejected outcome.
-     *
-     * @param error decoded standard OAuth error branch
-     * @param <T>   expected success type
-     * @return rejected outcome retaining only registered non-sensitive identifiers
-     */
-    private static <T> Outcome<T> oauthError(final AuthorizationResponseDecoder.Error error) {
-        final Map<String, JsonValue> details = new LinkedHashMap<>();
-        details.put(Builder.OAUTH_ERROR, new JsonValue.StringValue(error.response().error().value()));
-        final String errorUri = error.response().errorUri().getOrNull();
-        if (errorUri != null) {
-            details.put(OAuth2.Parameters.ERROR_URI, new JsonValue.StringValue(errorUri));
-        }
-        return Outcome.rejected(
-                new Outcome.Failure(ErrorCode._400, "Microsoft authorization endpoint returned a standard error",
-                        new JsonValue.ObjectValue(details)));
-    }
-
-    /**
-     * Reads one required non-blank Microsoft Graph string member.
-     *
-     * @param object decoded Graph object
-     * @param name   exact member name
-     * @return non-blank member value
-     * @throws ValidateException if the member is absent, blank, or not a string
-     */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
-            throw new ValidateException("Microsoft Graph required current-user member is invalid");
-        }
-        return string.value();
-    }
-
-    /**
-     * Reads one optional non-blank Microsoft Graph string member.
-     *
-     * @param object decoded Graph object
-     * @param name   exact property name
-     * @return property value or {@code null} when absent or JSON null
-     * @throws ValidateException if a present value is blank or not a string
-     */
-    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null || value instanceof JsonValue.NullValue) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
-            throw new ValidateException("Microsoft Graph optional current-user member is invalid");
-        }
-        return string.value();
-    }
-
-    /**
-     * Verifies the only Microsoft callback extension consumed by this Source.
-     *
-     * @param extensions decoded standard authorization extensions
-     * @return whether every extension is the documented session state
-     */
-    private static boolean callbackExtensions(final JsonValue.ObjectValue extensions) {
-        for (String member : extensions.values().keySet()) {
-            if (!"session_state".equals(member)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Creates a implementation-neutral empty JSON object for standard extension members.
-     *
-     * @return immutable empty JSON object
-     */
-    private static JsonValue.ObjectValue emptyObject() {
-        return new JsonValue.ObjectValue(Map.of());
-    }
-
-    /**
-     * Creates a completed undeclared-capability rejection.
-     *
-     * @param <S> expected successful response type
-     * @return completed rejection stage
-     */
-    private static <S> CompletionStage<Outcome<S>> missing() {
-        return completed(rejected("Microsoft capability is not declared"));
-    }
-
-    /**
-     * Creates a completed request-contract rejection.
-     *
-     * @param <S> expected successful response type
-     * @return completed rejection stage
-     */
-    private static <S> CompletionStage<Outcome<S>> mismatch() {
-        return completed(rejected("Microsoft capability request is invalid"));
-    }
-
-    /**
-     * Creates an already completed asynchronous outcome.
-     *
-     * @param outcome completed outcome value
-     * @param <T>     successful value type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe expected protocol or platform rejection.
-     *
-     * @param description non-sensitive rejection description
-     * @param <T>         expected successful value type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
-    }
-
-    /**
-     * Creates a safe operational failure using the shared Bus error taxonomy.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive failure description
-     * @param <T>         expected successful value type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final Errors code, final String description) {
-        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
-    }
-
-    /**
-     * Returns the exact capability manifest frozen by the selected Microsoft manifest.
-     *
-     * @return immutable Source authentication, authorization, and token manifest
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
      * Routes Source authentication and the two standard Microsoft OAuth operations.
      *
      * @param capability exact runtime-selected capability
@@ -344,53 +202,84 @@ public class MicrosoftSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Builds the standard Microsoft authorization-code redirect from generated state.
+     * Returns the exact capability manifest frozen by the selected Microsoft manifest.
      *
-     * @param initiation generated state with no nonce or PKCE material
-     * @param context    immutable invocation context
-     * @param timeout    shared end-to-end timeout
-     * @return standard-client-produced redirect bound to the generated state
+     * @return immutable Source authentication, authorization, and token manifest
      */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
-            final Timeout timeout) {
-        try {
-            if (initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
-                return completed(
-                        failed(ErrorCode._500, "Microsoft OAuth flow generated unregistered nonce or PKCE material"));
-            }
-            final AuthorizationRequest request = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
-                    options.redirectUri(), Optional.of(new Scope(requestedScopes())), Optional.of(initiation.state()),
-                    Optional.empty(), Optional.empty(), emptyObject());
-            return standardAdapter.invoke(OAuth2ClientScheme.AUTHORIZATION, request, context, timeout)
-                    .thenApply(outcome -> switch (outcome) {
-                        case Outcome.Succeeded<Url> success -> Outcome.succeeded(
-                                new RedirectManager.Prepared(success.value().toString(), initiation.state()));
-                        case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
-                        case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
-                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                    });
-        } catch (RuntimeException cause) {
-            return completed(rejected("Microsoft authorization request is invalid"));
-        }
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
     }
 
     /**
-     * Extracts the required state from exactly one standard Microsoft callback branch.
+     * Returns the trusted Graph authority matching the selected cloud variant.
      *
-     * @param callback raw inbound callback captured by the external web project
-     * @return unique non-blank state value
-     * @throws ValidateException if target, method, branch, multiplicity, or state is invalid
+     * @return immutable global or China Graph authority
      */
-    private String state(final Callback.Inbound callback) {
-        return switch (callback(callback)) {
-            case AuthorizationResponseDecoder.Success success -> success.response().state()
-                    .orElseThrow(() -> new ValidateException("Microsoft authorization success requires state"));
-            case AuthorizationResponseDecoder.Error error -> error.response().state()
-                    .orElseThrow(() -> new ValidateException("Microsoft authorization error requires state"));
-            default -> throw new IllegalStateException("Unsupported protocol model implementation");
-        };
+    private String authority() {
+        return MicrosoftManifest.CHINA.equals(variant.variant()) ? CHINA_AUTHORITY : GLOBAL_AUTHORITY;
+    }
+
+    /**
+     * Validates the exact registered callback target before standard response decoding.
+     *
+     * @param callback raw inbound callback
+     * @return discriminated standard OAuth response
+     * @throws ValidateException if the callback target differs from the registered URI
+     */
+    private AuthorizationResponseDecoder.Decoded callback(final Callback.Inbound callback) {
+        Assert.notNull(callback, "Microsoft callback must not be null");
+        if (!options.redirectUri().getOrNull().equals(callback.requestUri())) {
+            throw new ValidateException("Microsoft callback URI does not match the registered redirect URI");
+        }
+        return authorizationResponseDecoder.decode(callback);
+    }
+
+    /**
+     * Verifies the only Microsoft callback extension consumed by this Source.
+     *
+     * @param extensions decoded standard authorization extensions
+     * @return whether every extension is the documented session state
+     */
+    private static boolean callbackExtensions(final JsonValue.ObjectValue extensions) {
+        for (String member : extensions.values().keySet()) {
+            if (!"session_state".equals(member)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Creates an already completed asynchronous outcome.
+     *
+     * @param outcome completed outcome value
+     * @param <T>     successful value type
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Creates a implementation-neutral empty JSON object for standard extension members.
+     *
+     * @return immutable empty JSON object
+     */
+    private static JsonValue.ObjectValue emptyObject() {
+        return new JsonValue.ObjectValue(Map.of());
+    }
+
+    /**
+     * Creates a safe operational failure using the shared Bus error taxonomy.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive failure description
+     * @param <T>         expected successful value type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final Errors code, final String description) {
+        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
     }
 
     /**
@@ -431,31 +320,117 @@ public class MicrosoftSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Executes only Microsoft authorization-code and refresh-token grants through the standard client.
+     * Maps the stable Graph identifier and validated optional profile strings.
      *
-     * @param request standard token request
-     * @param context immutable invocation context
-     * @param timeout shared end-to-end timeout
-     * @return standard token response with Microsoft Bearer type validation
+     * @param profile decoded Microsoft Graph current-user object
+     * @param timeout shared clock used to timestamp evidence
+     * @return verified external identity
      */
-    private CompletionStage<Outcome<TokenResponse>> token(
-            final TokenRequest request,
+    private Outcome<Identity> identity(final JsonValue.ObjectValue profile, final Timeout timeout) {
+        try {
+            if (profile.values().containsKey(OAuth2.Parameters.ERROR)) {
+                return failed(ErrorCode._502, "Microsoft Graph returned an unexpected error envelope");
+            }
+            final GraphProfile currentUser = GraphProfile.decode(profile);
+            final String subject = currentUser.id();
+            final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
+                    new Evidence.Claim("microsoft_graph_id", new JsonValue.StringValue(subject), authority(),
+                            timeout.clock().now()));
+            return Outcome.succeeded(new Identity(sourceId, subject, currentUser.attributes(), List.of(evidence)));
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Microsoft Graph current-user response is invalid");
+        }
+    }
+
+    /**
+     * Creates a completed request-contract rejection.
+     *
+     * @param <S> expected successful response type
+     * @return completed rejection stage
+     */
+    private static <S> CompletionStage<Outcome<S>> mismatch() {
+        return completed(rejected("Microsoft capability request is invalid"));
+    }
+
+    /**
+     * Creates a completed undeclared-capability rejection.
+     *
+     * @param <S> expected successful response type
+     * @return completed rejection stage
+     */
+    private static <S> CompletionStage<Outcome<S>> missing() {
+        return completed(rejected("Microsoft capability is not declared"));
+    }
+
+    /**
+     * Converts one standard authorization error to a safe rejected outcome.
+     *
+     * @param error decoded standard OAuth error branch
+     * @param <T>   expected success type
+     * @return rejected outcome retaining only registered non-sensitive identifiers
+     */
+    private static <T> Outcome<T> oauthError(final AuthorizationResponseDecoder.Error error) {
+        final Map<String, JsonValue> details = new LinkedHashMap<>();
+        details.put(Builder.OAUTH_ERROR, new JsonValue.StringValue(error.response().error().value()));
+        final String errorUri = error.response().errorUri().getOrNull();
+        if (errorUri != null) {
+            details.put(OAuth2.Parameters.ERROR_URI, new JsonValue.StringValue(errorUri));
+        }
+        return Outcome.rejected(
+                new Outcome.Failure(ErrorCode._400, "Microsoft authorization endpoint returned a standard error",
+                        new JsonValue.ObjectValue(details)));
+    }
+
+    /**
+     * Reads one optional non-blank Microsoft Graph string member.
+     *
+     * @param object decoded Graph object
+     * @param name   exact property name
+     * @return property value or {@code null} when absent or JSON null
+     * @throws ValidateException if a present value is blank or not a string
+     */
+    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value == null || value instanceof JsonValue.NullValue) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
+            throw new ValidateException("Microsoft Graph optional current-user member is invalid");
+        }
+        return string.value();
+    }
+
+    /**
+     * Builds the standard Microsoft authorization-code redirect from generated state.
+     *
+     * @param initiation generated state with no nonce or PKCE material
+     * @param context    immutable invocation context
+     * @param timeout    shared end-to-end timeout
+     * @return standard-client-produced redirect bound to the generated state
+     */
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
             final Context context,
             final Timeout timeout) {
-        if (!request.extensions().values().isEmpty() || !valid(request.grant())) {
-            return completed(rejected("Microsoft token request does not match its registered grant contract"));
+        try {
+            if (initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
+                return completed(
+                        failed(ErrorCode._500, "Microsoft OAuth flow generated unregistered nonce or PKCE material"));
+            }
+            final AuthorizationRequest request = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
+                    options.redirectUri(), Optional.of(new Scope(requestedScopes())), Optional.of(initiation.state()),
+                    Optional.empty(), Optional.empty(), emptyObject());
+            return standardAdapter.invoke(OAuth2ClientScheme.AUTHORIZATION, request, context, timeout)
+                    .thenApply(outcome -> switch (outcome) {
+                        case Outcome.Succeeded<Url> success -> Outcome.succeeded(
+                                new RedirectManager.Prepared(success.value().toString(), initiation.state()));
+                        case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
+                        case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
+                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                    });
+        } catch (RuntimeException cause) {
+            return completed(rejected("Microsoft authorization request is invalid"));
         }
-        return standardAdapter.invoke(OAuth2ClientScheme.TOKEN, request, context, timeout)
-                .thenApply(outcome -> switch (outcome) {
-                    case Outcome.Succeeded<TokenEndpointResponse> success -> success
-                            .value() instanceof TokenResponse token && TokenType.BEARER.equals(token.tokenType())
-                                    ? Outcome.succeeded(token)
-                                    : MicrosoftSourceAdapter.<TokenResponse>rejected(
-                                            "Microsoft token endpoint must return a Bearer OAuth token response");
-                    case Outcome.Rejected<TokenEndpointResponse> rejected -> Outcome.rejected(rejected.failure());
-                    case Outcome.Failed<TokenEndpointResponse> failed -> Outcome.failed(failed.failure());
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                });
     }
 
     /**
@@ -512,26 +487,84 @@ public class MicrosoftSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Maps the stable Graph identifier and validated optional profile strings.
+     * Creates a safe expected protocol or platform rejection.
      *
-     * @param profile decoded Microsoft Graph current-user object
-     * @param timeout shared clock used to timestamp evidence
-     * @return verified external identity
+     * @param description non-sensitive rejection description
+     * @param <T>         expected successful value type
+     * @return rejected outcome
      */
-    private Outcome<Identity> identity(final JsonValue.ObjectValue profile, final Timeout timeout) {
-        try {
-            if (profile.values().containsKey(OAuth2.Parameters.ERROR)) {
-                return failed(ErrorCode._502, "Microsoft Graph returned an unexpected error envelope");
-            }
-            final GraphProfile currentUser = GraphProfile.decode(profile);
-            final String subject = currentUser.id();
-            final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
-                    new Evidence.Claim("microsoft_graph_id", new JsonValue.StringValue(subject), authority(),
-                            timeout.clock().now()));
-            return Outcome.succeeded(new Identity(sourceId, subject, currentUser.attributes(), List.of(evidence)));
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Microsoft Graph current-user response is invalid");
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
+    }
+
+    /**
+     * Returns explicit registered scopes or immutable manifest defaults.
+     *
+     * @return ordered effective Microsoft scopes
+     */
+    private List<String> requestedScopes() {
+        return options.scopes().isEmpty() ? variant.defaultScopes() : options.scopes();
+    }
+
+    /**
+     * Reads one required non-blank Microsoft Graph string member.
+     *
+     * @param object decoded Graph object
+     * @param name   exact member name
+     * @return non-blank member value
+     * @throws ValidateException if the member is absent, blank, or not a string
+     */
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
+            throw new ValidateException("Microsoft Graph required current-user member is invalid");
         }
+        return string.value();
+    }
+
+    /**
+     * Extracts the required state from exactly one standard Microsoft callback branch.
+     *
+     * @param callback raw inbound callback captured by the external web project
+     * @return unique non-blank state value
+     * @throws ValidateException if target, method, branch, multiplicity, or state is invalid
+     */
+    private String state(final Callback.Inbound callback) {
+        return switch (callback(callback)) {
+            case AuthorizationResponseDecoder.Success success -> success.response().state()
+                    .orElseThrow(() -> new ValidateException("Microsoft authorization success requires state"));
+            case AuthorizationResponseDecoder.Error error -> error.response().state()
+                    .orElseThrow(() -> new ValidateException("Microsoft authorization error requires state"));
+            default -> throw new IllegalStateException("Unsupported protocol model implementation");
+        };
+    }
+
+    /**
+     * Executes only Microsoft authorization-code and refresh-token grants through the standard client.
+     *
+     * @param request standard token request
+     * @param context immutable invocation context
+     * @param timeout shared end-to-end timeout
+     * @return standard token response with Microsoft Bearer type validation
+     */
+    private CompletionStage<Outcome<TokenResponse>> token(
+            final TokenRequest request,
+            final Context context,
+            final Timeout timeout) {
+        if (!request.extensions().values().isEmpty() || !valid(request.grant())) {
+            return completed(rejected("Microsoft token request does not match its registered grant contract"));
+        }
+        return standardAdapter.invoke(OAuth2ClientScheme.TOKEN, request, context, timeout)
+                .thenApply(outcome -> switch (outcome) {
+                    case Outcome.Succeeded<TokenEndpointResponse> success -> success
+                            .value() instanceof TokenResponse token && TokenType.BEARER.equals(token.tokenType())
+                                    ? Outcome.succeeded(token)
+                                    : MicrosoftSourceAdapter.<TokenResponse>rejected(
+                                            "Microsoft token endpoint must return a Bearer OAuth token response");
+                    case Outcome.Rejected<TokenEndpointResponse> rejected -> Outcome.rejected(rejected.failure());
+                    case Outcome.Failed<TokenEndpointResponse> failed -> Outcome.failed(failed.failure());
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                });
     }
 
     /**
@@ -570,39 +603,6 @@ public class MicrosoftSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Validates the exact registered callback target before standard response decoding.
-     *
-     * @param callback raw inbound callback
-     * @return discriminated standard OAuth response
-     * @throws ValidateException if the callback target differs from the registered URI
-     */
-    private AuthorizationResponseDecoder.Decoded callback(final Callback.Inbound callback) {
-        Assert.notNull(callback, "Microsoft callback must not be null");
-        if (!options.redirectUri().getOrNull().equals(callback.requestUri())) {
-            throw new ValidateException("Microsoft callback URI does not match the registered redirect URI");
-        }
-        return authorizationResponseDecoder.decode(callback);
-    }
-
-    /**
-     * Returns the trusted Graph authority matching the selected cloud variant.
-     *
-     * @return immutable global or China Graph authority
-     */
-    private String authority() {
-        return MicrosoftManifest.CHINA.equals(variant.variant()) ? CHINA_AUTHORITY : GLOBAL_AUTHORITY;
-    }
-
-    /**
-     * Returns explicit registered scopes or immutable manifest defaults.
-     *
-     * @return ordered effective Microsoft scopes
-     */
-    private List<String> requestedScopes() {
-        return options.scopes().isEmpty() ? variant.defaultScopes() : options.scopes();
-    }
-
-    /**
      * Carries the typed subset of Microsoft Graph current-user data used by identity mapping.
      *
      * @param id                stable Graph user identifier
@@ -619,6 +619,25 @@ public class MicrosoftSourceAdapter implements VendorAdapter {
     private record GraphProfile(String id, String userPrincipalName, String displayName, String officeLocation,
             String mail, String givenName, String surname, String preferredLanguage, String jobTitle,
             String mobilePhone) {
+
+        /**
+         * Converts optional typed profile values into immutable external identity attributes.
+         *
+         * @return implementation-neutral immutable attribute object
+         */
+        private JsonValue.ObjectValue attributes() {
+            final Map<String, JsonValue> values = new LinkedHashMap<>();
+            put(values, "userPrincipalName", userPrincipalName);
+            put(values, "displayName", displayName);
+            put(values, "officeLocation", officeLocation);
+            put(values, "mail", mail);
+            put(values, "givenName", givenName);
+            put(values, "surname", surname);
+            put(values, "preferredLanguage", preferredLanguage);
+            put(values, "jobTitle", jobTitle);
+            put(values, "mobilePhone", mobilePhone);
+            return new JsonValue.ObjectValue(values);
+        }
 
         /**
          * Decodes the exact typed Graph projection from one validated JSON object.
@@ -645,25 +664,6 @@ public class MicrosoftSourceAdapter implements VendorAdapter {
             if (value != null) {
                 target.put(name, new JsonValue.StringValue(value));
             }
-        }
-
-        /**
-         * Converts optional typed profile values into immutable external identity attributes.
-         *
-         * @return implementation-neutral immutable attribute object
-         */
-        private JsonValue.ObjectValue attributes() {
-            final Map<String, JsonValue> values = new LinkedHashMap<>();
-            put(values, "userPrincipalName", userPrincipalName);
-            put(values, "displayName", displayName);
-            put(values, "officeLocation", officeLocation);
-            put(values, "mail", mail);
-            put(values, "givenName", givenName);
-            put(values, "surname", surname);
-            put(values, "preferredLanguage", preferredLanguage);
-            put(values, "jobTitle", jobTitle);
-            put(values, "mobilePhone", mobilePhone);
-            return new JsonValue.ObjectValue(values);
         }
 
     }

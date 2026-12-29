@@ -59,6 +59,17 @@ public class NoLock implements Lock {
     }
 
     /**
+     * This method is not supported and always throws an {@link UnsupportedOperationException}.
+     *
+     * @return (Never returns) A new {@link Condition} instance.
+     * @throws UnsupportedOperationException always.
+     */
+    @Override
+    public Condition newCondition() {
+        throw new UnsupportedOperationException("NoLock`s newCondition method is unsupported");
+    }
+
+    /**
      * This method always returns {@code true}, indicating that the lock is always acquired immediately.
      *
      * @return Always {@code true}.
@@ -86,17 +97,6 @@ public class NoLock implements Lock {
      */
     @Override
     public void unlock() {
-    }
-
-    /**
-     * This method is not supported and always throws an {@link UnsupportedOperationException}.
-     *
-     * @return (Never returns) A new {@link Condition} instance.
-     * @throws UnsupportedOperationException always.
-     */
-    @Override
-    public Condition newCondition() {
-        throw new UnsupportedOperationException("NoLock`s newCondition method is unsupported");
     }
 
 }

@@ -46,29 +46,19 @@ public class JwkSelector {
     }
 
     /**
-     * Tests all strong and optional-declaration constraints for one key.
+     * Requires selection to identify exactly one JWK.
      *
-     * @param key       candidate JWK
+     * @param keySet    source JWK Set
      * @param selection explicit selection constraints
-     * @param keyTypes  allowed key types derived from registration and request
-     * @return whether the key remains a candidate
+     * @return the sole matching key
+     * @throws ValidateException if no key or more than one key matches
      */
-    private static boolean matches(final Jwk key, final Selection selection, final Set<String> keyTypes) {
-        if (!keyTypes.contains(key.keyType())) {
-            return false;
+    public Jwk requireUnique(final JwkSet keySet, final Selection selection) {
+        final List<Jwk> candidates = select(keySet, selection);
+        if (candidates.size() != 1) {
+            throw new ValidateException("JWK selection did not resolve exactly one key");
         }
-        if (selection.keyId().isPresent() && !key.keyId().filter(selection.keyId().getOrThrow()::equals).isPresent()) {
-            return false;
-        }
-        if (key.algorithm().isPresent() && !selection.algorithm().equals(key.algorithm().getOrThrow())) {
-            return false;
-        }
-        if (selection.publicKeyUse().isPresent() && key.publicKeyUse().isPresent()
-                && !selection.publicKeyUse().getOrThrow().equals(key.publicKeyUse().getOrThrow())) {
-            return false;
-        }
-        return selection.keyOperation().isEmpty() || key.keyOperations().isEmpty()
-                || key.keyOperations().contains(selection.keyOperation().getOrThrow());
+        return candidates.get(0);
     }
 
     /**
@@ -101,19 +91,29 @@ public class JwkSelector {
     }
 
     /**
-     * Requires selection to identify exactly one JWK.
+     * Tests all strong and optional-declaration constraints for one key.
      *
-     * @param keySet    source JWK Set
+     * @param key       candidate JWK
      * @param selection explicit selection constraints
-     * @return the sole matching key
-     * @throws ValidateException if no key or more than one key matches
+     * @param keyTypes  allowed key types derived from registration and request
+     * @return whether the key remains a candidate
      */
-    public Jwk requireUnique(final JwkSet keySet, final Selection selection) {
-        final List<Jwk> candidates = select(keySet, selection);
-        if (candidates.size() != 1) {
-            throw new ValidateException("JWK selection did not resolve exactly one key");
+    private static boolean matches(final Jwk key, final Selection selection, final Set<String> keyTypes) {
+        if (!keyTypes.contains(key.keyType())) {
+            return false;
         }
-        return candidates.get(0);
+        if (selection.keyId().isPresent() && !key.keyId().filter(selection.keyId().getOrThrow()::equals).isPresent()) {
+            return false;
+        }
+        if (key.algorithm().isPresent() && !selection.algorithm().equals(key.algorithm().getOrThrow())) {
+            return false;
+        }
+        if (selection.publicKeyUse().isPresent() && key.publicKeyUse().isPresent()
+                && !selection.publicKeyUse().getOrThrow().equals(key.publicKeyUse().getOrThrow())) {
+            return false;
+        }
+        return selection.keyOperation().isEmpty() || key.keyOperations().isEmpty()
+                || key.keyOperations().contains(selection.keyOperation().getOrThrow());
     }
 
     /**

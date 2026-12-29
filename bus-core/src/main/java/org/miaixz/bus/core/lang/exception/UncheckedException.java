@@ -184,12 +184,13 @@ public class UncheckedException extends RuntimeException {
     }
 
     /**
-     * Returns the stored error code and original description.
+     * Returns the localized exception message.
      *
-     * @return The immutable error snapshot.
+     * @return The localized exception message.
      */
-    public Errors.Entry getError() {
-        return this.error;
+    @Override
+    public String getLocalizedMessage() {
+        return Errors.localizedMessage(error.getKey(), error.getValue(), super.getLocalizedMessage());
     }
 
     /**
@@ -203,13 +204,12 @@ public class UncheckedException extends RuntimeException {
     }
 
     /**
-     * Returns the localized exception message.
+     * Returns the stored error code and original description.
      *
-     * @return The localized exception message.
+     * @return The immutable error snapshot.
      */
-    @Override
-    public String getLocalizedMessage() {
-        return Errors.localizedMessage(error.getKey(), error.getValue(), super.getLocalizedMessage());
+    public Errors.Entry getError() {
+        return this.error;
     }
 
 }

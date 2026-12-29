@@ -41,12 +41,24 @@ import org.miaixz.bus.fabric.protocol.socket.SocketOptions;
 public interface AioProvider {
 
     /**
-     * Returns the system provider.
+     * Opens a completion-driven server on an existing asynchronous group.
      *
-     * @return system provider
+     * @param address  local listening address
+     * @param group    asynchronous group
+     * @param listener lifecycle listener
+     * @param options  socket options
+     * @return asynchronous server
      */
-    static AioProvider system() {
-        return SystemAioProvider.instance();
+    default AioServer openAsyncServer(
+            final Address address,
+            final AioGroup group,
+            final Listener<Object> listener,
+            final SocketOptions options) {
+        final AioGroup checkedGroup = Assert.notNull(group, () -> new ValidateException("AIO group must not be null"));
+        if (!checkedGroup.opened()) {
+            throw new StatefulException("AIO group is closed");
+        }
+        return new AioServer(address, checkedGroup, listener, options);
     }
 
     /**
@@ -66,27 +78,6 @@ public interface AioProvider {
      */
     default AioChannel openChannel(final AioGroup group, final SocketOptions options) {
         return openChannel(group);
-    }
-
-    /**
-     * Opens a completion-driven server on an existing asynchronous group.
-     *
-     * @param address  local listening address
-     * @param group    asynchronous group
-     * @param listener lifecycle listener
-     * @param options  socket options
-     * @return asynchronous server
-     */
-    default AioServer openAsyncServer(
-            final Address address,
-            final AioGroup group,
-            final Listener<Object> listener,
-            final SocketOptions options) {
-        final AioGroup checkedGroup = Assert.notNull(group, () -> new ValidateException("AIO group must not be null"));
-        if (!checkedGroup.opened()) {
-            throw new StatefulException("AIO group is closed");
-        }
-        return new AioServer(address, checkedGroup, listener, options);
     }
 
     /**
@@ -127,6 +118,15 @@ public interface AioProvider {
         return openServer(address, group, null);
     }
 
+    /**
+     * Returns the system provider.
+     *
+     * @return system provider
+     */
+    static AioProvider system() {
+        return SystemAioProvider.instance();
+    }
+
 }
 
 /**
@@ -141,26 +141,6 @@ final class SystemAioProvider implements AioProvider {
      */
     private SystemAioProvider() {
         // No initialization required.
-    }
-
-    /**
-     * Returns the shared system provider.
-     *
-     * @return system provider
-     */
-    static AioProvider instance() {
-        return Instances.get(SystemAioProvider.class.getName(), SystemAioProvider::new);
-    }
-
-    /**
-     * Rejects resource creation after the group starts closing.
-     *
-     * @param group channel group
-     */
-    private static void ensureOpen(final AioGroup group) {
-        if (!group.opened()) {
-            throw new StatefulException("AIO group is closed");
-        }
     }
 
     /**
@@ -230,6 +210,26 @@ final class SystemAioProvider implements AioProvider {
                     options == null ? SocketOptions.defaults() : options);
         } catch (final RuntimeException e) {
             throw new InternalException("Unable to open TCP server", e);
+        }
+    }
+
+    /**
+     * Returns the shared system provider.
+     *
+     * @return system provider
+     */
+    static AioProvider instance() {
+        return Instances.get(SystemAioProvider.class.getName(), SystemAioProvider::new);
+    }
+
+    /**
+     * Rejects resource creation after the group starts closing.
+     *
+     * @param group channel group
+     */
+    private static void ensureOpen(final AioGroup group) {
+        if (!group.opened()) {
+            throw new StatefulException("AIO group is closed");
         }
     }
 

@@ -148,43 +148,14 @@ public class Dcm2Jpg {
     }
 
     /**
-     * Creates a predicate to match a writer based on its class name.
+     * Converts a single DICOM file to an image file.
      *
-     * @param clazz The class name to match. Can be a fully qualified name or end with '*' for prefix matching.
-     * @return A predicate that tests if an object's class name matches the given name.
-     */
-    private static PredicateX<Object> matchClassName(String clazz) {
-        PredicateX<String> predicate = clazz.endsWith(Symbol.STAR) ? startsWith(clazz.substring(0, clazz.length() - 1))
-                : clazz::equals;
-        return w -> predicate.test(w.getClass().getName());
-    }
-
-    /**
-     * Creates a predicate that checks if a string starts with a given prefix.
-     *
-     * @param prefix The prefix to check for.
-     * @return A predicate for the startsWith check.
-     */
-    private static PredicateX<String> startsWith(String prefix) {
-        return s -> s.startsWith(prefix);
-    }
-
-    /**
-     * Loads a DICOM dataset from a file.
-     *
-     * @param f The file to load from.
-     * @return The loaded DICOM attributes.
+     * @param src  The source DICOM file.
+     * @param dest The destination image file.
      * @throws IOException if an I/O error occurs.
      */
-    private static Attributes loadDicomObject(File f) throws IOException {
-        if (f == null)
-            return null;
-        ImageInputStream dis = new ImageInputStream(f);
-        try {
-            return dis.readDataset();
-        } finally {
-            IoKit.close(dis);
-        }
+    public void convert(File src, File dest) throws IOException {
+        writeImage(dest, iccProfile.adjust(readImage.apply(src)));
     }
 
     /**
@@ -226,57 +197,40 @@ public class Dcm2Jpg {
     }
 
     /**
-     * Sets the frame number to be extracted from a multi-frame DICOM image.
+     * Checks if the Presentation LUT Shape is ignored.
      *
-     * @param frame The 1-based frame number.
+     * @return True if the Presentation LUT Shape is ignored.
      */
-    public void setFrame(int frame) {
-        this.frame = frame;
+    public boolean isIgnorePresentationLUTShape() {
+        return ignorePresentationLUTShape;
     }
 
     /**
-     * Sets the window center for grayscale value mapping.
+     * Reads a {@link BufferedImage} from a DICOM file using an {@link ImageInputStream}.
      *
-     * @param windowCenter The window center value.
+     * @param file The DICOM file.
+     * @return The read image.
+     * @throws IOException if an I/O error occurs.
      */
-    public void setWindowCenter(float windowCenter) {
-        this.windowCenter = windowCenter;
+    public BufferedImage readImageFromDicomInputStream(File file) throws IOException {
+        try (ImageInputStream dis = new ImageInputStream(file)) {
+            imageReader.setInput(dis);
+            return imageReader.read(frame - 1, readParam());
+        }
     }
 
     /**
-     * Sets the window width for grayscale value mapping.
+     * Reads a {@link BufferedImage} from a DICOM file using a standard {@link javax.imageio.stream.ImageInputStream}.
      *
-     * @param windowWidth The window width value.
+     * @param file The DICOM file.
+     * @return The read image.
+     * @throws IOException if an I/O error occurs.
      */
-    public void setWindowWidth(float windowWidth) {
-        this.windowWidth = windowWidth;
-    }
-
-    /**
-     * Sets the index of the VOI window to apply from the DICOM object.
-     *
-     * @param windowIndex The 0-based index of the window.
-     */
-    public void setWindowIndex(int windowIndex) {
-        this.windowIndex = windowIndex;
-    }
-
-    /**
-     * Sets the index of the VOI LUT to apply from the DICOM object.
-     *
-     * @param voiLUTIndex The 0-based index of the VOI LUT.
-     */
-    public void setVOILUTIndex(int voiLUTIndex) {
-        this.voiLUTIndex = voiLUTIndex;
-    }
-
-    /**
-     * Sets the preference for using windowing over VOI LUTs when both are present.
-     *
-     * @param preferWindow True to prefer windowing, false otherwise.
-     */
-    public void setPreferWindow(boolean preferWindow) {
-        this.preferWindow = preferWindow;
+    public BufferedImage readImageFromImageInputStream(File file) throws IOException {
+        try (javax.imageio.stream.ImageInputStream iis = new FileImageInputStream(file)) {
+            imageReader.setInput(iis);
+            return imageReader.read(frame - 1, readParam());
+        }
     }
 
     /**
@@ -289,12 +243,21 @@ public class Dcm2Jpg {
     }
 
     /**
-     * Checks if the Presentation LUT Shape is ignored.
+     * Sets the frame number to be extracted from a multi-frame DICOM image.
      *
-     * @return True if the Presentation LUT Shape is ignored.
+     * @param frame The 1-based frame number.
      */
-    public boolean isIgnorePresentationLUTShape() {
-        return ignorePresentationLUTShape;
+    public void setFrame(int frame) {
+        this.frame = frame;
+    }
+
+    /**
+     * Sets the ICC Profile to be applied to the image.
+     *
+     * @param iccProfile The ICC Profile option.
+     */
+    public void setICCProfile(ICCProfile.Option iccProfile) {
+        this.iccProfile = Objects.requireNonNull(iccProfile);
     }
 
     /**
@@ -304,15 +267,6 @@ public class Dcm2Jpg {
      */
     public void setIgnorePresentationLUTShape(boolean ignorePresentationLUTShape) {
         this.ignorePresentationLUTShape = ignorePresentationLUTShape;
-    }
-
-    /**
-     * Sets the Presentation State attributes to be applied to the image.
-     *
-     * @param prState The DICOM attributes of the Presentation State object.
-     */
-    public void setPresentationState(Attributes prState) {
-        this.prState = prState;
     }
 
     /**
@@ -343,12 +297,21 @@ public class Dcm2Jpg {
     }
 
     /**
-     * Sets the ICC Profile to be applied to the image.
+     * Sets the preference for using windowing over VOI LUTs when both are present.
      *
-     * @param iccProfile The ICC Profile option.
+     * @param preferWindow True to prefer windowing, false otherwise.
      */
-    public void setICCProfile(ICCProfile.Option iccProfile) {
-        this.iccProfile = Objects.requireNonNull(iccProfile);
+    public void setPreferWindow(boolean preferWindow) {
+        this.preferWindow = preferWindow;
+    }
+
+    /**
+     * Sets the Presentation State attributes to be applied to the image.
+     *
+     * @param prState The DICOM attributes of the Presentation State object.
+     */
+    public void setPresentationState(Attributes prState) {
+        this.prState = prState;
     }
 
     /**
@@ -358,6 +321,72 @@ public class Dcm2Jpg {
      */
     public void setReadImage(ReadImage readImage) {
         this.readImage = readImage;
+    }
+
+    /**
+     * Sets the index of the VOI LUT to apply from the DICOM object.
+     *
+     * @param voiLUTIndex The 0-based index of the VOI LUT.
+     */
+    public void setVOILUTIndex(int voiLUTIndex) {
+        this.voiLUTIndex = voiLUTIndex;
+    }
+
+    /**
+     * Sets the window center for grayscale value mapping.
+     *
+     * @param windowCenter The window center value.
+     */
+    public void setWindowCenter(float windowCenter) {
+        this.windowCenter = windowCenter;
+    }
+
+    /**
+     * Sets the index of the VOI window to apply from the DICOM object.
+     *
+     * @param windowIndex The 0-based index of the window.
+     */
+    public void setWindowIndex(int windowIndex) {
+        this.windowIndex = windowIndex;
+    }
+
+    /**
+     * Sets the window width for grayscale value mapping.
+     *
+     * @param windowWidth The window width value.
+     */
+    public void setWindowWidth(float windowWidth) {
+        this.windowWidth = windowWidth;
+    }
+
+    /**
+     * Loads a DICOM dataset from a file.
+     *
+     * @param f The file to load from.
+     * @return The loaded DICOM attributes.
+     * @throws IOException if an I/O error occurs.
+     */
+    private static Attributes loadDicomObject(File f) throws IOException {
+        if (f == null)
+            return null;
+        ImageInputStream dis = new ImageInputStream(f);
+        try {
+            return dis.readDataset();
+        } finally {
+            IoKit.close(dis);
+        }
+    }
+
+    /**
+     * Creates a predicate to match a writer based on its class name.
+     *
+     * @param clazz The class name to match. Can be a fully qualified name or end with '*' for prefix matching.
+     * @return A predicate that tests if an object's class name matches the given name.
+     */
+    private static PredicateX<Object> matchClassName(String clazz) {
+        PredicateX<String> predicate = clazz.endsWith(Symbol.STAR) ? startsWith(clazz.substring(0, clazz.length() - 1))
+                : clazz::equals;
+        return w -> predicate.test(w.getClass().getName());
     }
 
     /**
@@ -407,45 +436,6 @@ public class Dcm2Jpg {
     }
 
     /**
-     * Converts a single DICOM file to an image file.
-     *
-     * @param src  The source DICOM file.
-     * @param dest The destination image file.
-     * @throws IOException if an I/O error occurs.
-     */
-    public void convert(File src, File dest) throws IOException {
-        writeImage(dest, iccProfile.adjust(readImage.apply(src)));
-    }
-
-    /**
-     * Reads a {@link BufferedImage} from a DICOM file using a standard {@link javax.imageio.stream.ImageInputStream}.
-     *
-     * @param file The DICOM file.
-     * @return The read image.
-     * @throws IOException if an I/O error occurs.
-     */
-    public BufferedImage readImageFromImageInputStream(File file) throws IOException {
-        try (javax.imageio.stream.ImageInputStream iis = new FileImageInputStream(file)) {
-            imageReader.setInput(iis);
-            return imageReader.read(frame - 1, readParam());
-        }
-    }
-
-    /**
-     * Reads a {@link BufferedImage} from a DICOM file using an {@link ImageInputStream}.
-     *
-     * @param file The DICOM file.
-     * @return The read image.
-     * @throws IOException if an I/O error occurs.
-     */
-    public BufferedImage readImageFromDicomInputStream(File file) throws IOException {
-        try (ImageInputStream dis = new ImageInputStream(file)) {
-            imageReader.setInput(dis);
-            return imageReader.read(frame - 1, readParam());
-        }
-    }
-
-    /**
      * Creates and configures an {@link ImageReadParam} with the current settings.
      *
      * @return The configured image read parameters.
@@ -467,6 +457,26 @@ public class Dcm2Jpg {
     }
 
     /**
+     * Creates a predicate that checks if a string starts with a given prefix.
+     *
+     * @param prefix The prefix to check for.
+     * @return A predicate for the startsWith check.
+     */
+    private static PredicateX<String> startsWith(String prefix) {
+        return s -> s.startsWith(prefix);
+    }
+
+    /**
+     * Generates the output filename with the configured suffix.
+     *
+     * @param src The source file.
+     * @return The new filename string.
+     */
+    private String suffix(File src) {
+        return src.getName() + Symbol.C_DOT + suffix;
+    }
+
+    /**
      * Writes a {@link BufferedImage} to a file.
      *
      * @param dest The destination file.
@@ -479,16 +489,6 @@ public class Dcm2Jpg {
             imageWriter.setOutput(new FileImageOutputStream(raf));
             imageWriter.write(null, new IIOImage(bi, null, null), imageWriteParam);
         }
-    }
-
-    /**
-     * Generates the output filename with the configured suffix.
-     *
-     * @param src The source file.
-     * @return The new filename string.
-     */
-    private String suffix(File src) {
-        return src.getName() + Symbol.C_DOT + suffix;
     }
 
     /**

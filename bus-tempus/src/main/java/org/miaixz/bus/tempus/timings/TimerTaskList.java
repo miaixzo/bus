@@ -58,22 +58,35 @@ public class TimerTaskList implements Delayed {
     }
 
     /**
-     * Sets the expiration time for this task list.
+     * Compares this object with the specified object for order. Returns a negative integer, zero, or a positive integer
+     * as this object is less than, equal to, or greater than the specified object.
+     * <p>
+     * The comparison is based on the expiration time of this task list. If the specified object is not a
+     * {@code TimerTaskList}, this method returns 0.
+     * </p>
      *
-     * @param expire The expiration time in milliseconds.
-     * @return {@code true} if the expiration time was successfully updated, {@code false} otherwise.
+     * @param o the object to be compared
+     * @return a negative integer, zero, or a positive integer as this object is less than, equal to, or greater than
+     *         the specified object
      */
-    public boolean setExpiration(final long expire) {
-        return this.expire.getAndSet(expire) != expire;
+    @Override
+    public int compareTo(final Delayed o) {
+        if (o instanceof TimerTaskList) {
+            return Long.compare(expire.get(), ((TimerTaskList) o).expire.get());
+        }
+        return 0;
     }
 
     /**
-     * Gets the expiration time for this task list.
+     * Returns the remaining delay associated with this object. If the remaining delay is zero or negative, the delay
+     * has already elapsed.
      *
-     * @return The expiration time in milliseconds.
+     * @param unit the time unit
+     * @return the remaining delay; zero or negative values indicate that the delay has already elapsed
      */
-    public long getExpire() {
-        return expire.get();
+    @Override
+    public long getDelay(final TimeUnit unit) {
+        return Math.max(0, unit.convert(expire.get() - System.currentTimeMillis(), TimeUnit.MILLISECONDS));
     }
 
     /**
@@ -101,6 +114,35 @@ public class TimerTaskList implements Delayed {
     }
 
     /**
+     * Processes all tasks in this list by passing them to the provided consumer. This is typically called when the list
+     * expires.
+     *
+     * @param flush The consumer function to handle each task.
+     */
+    public synchronized void flush(final ConsumerX<TimerCrontab> flush) {
+        TimerCrontab timerCrontab = root.next;
+        int flushedCount = 0;
+        Logger.debug(true, "Tempus", "Timer task list flush started: expireMs={}", expire.get());
+        while (!timerCrontab.equals(root)) {
+            this.removeTask(timerCrontab);
+            flush.accept(timerCrontab);
+            flushedCount++;
+            timerCrontab = root.next;
+        }
+        expire.set(-1L);
+        Logger.debug(false, "Tempus", "Timer task list flush completed: flushedCount={}", flushedCount);
+    }
+
+    /**
+     * Gets the expiration time for this task list.
+     *
+     * @return The expiration time in milliseconds.
+     */
+    public long getExpire() {
+        return expire.get();
+    }
+
+    /**
      * Removes a task from this list.
      *
      * @param timerCrontab The task to remove.
@@ -124,55 +166,13 @@ public class TimerTaskList implements Delayed {
     }
 
     /**
-     * Processes all tasks in this list by passing them to the provided consumer. This is typically called when the list
-     * expires.
+     * Sets the expiration time for this task list.
      *
-     * @param flush The consumer function to handle each task.
+     * @param expire The expiration time in milliseconds.
+     * @return {@code true} if the expiration time was successfully updated, {@code false} otherwise.
      */
-    public synchronized void flush(final ConsumerX<TimerCrontab> flush) {
-        TimerCrontab timerCrontab = root.next;
-        int flushedCount = 0;
-        Logger.debug(true, "Tempus", "Timer task list flush started: expireMs={}", expire.get());
-        while (!timerCrontab.equals(root)) {
-            this.removeTask(timerCrontab);
-            flush.accept(timerCrontab);
-            flushedCount++;
-            timerCrontab = root.next;
-        }
-        expire.set(-1L);
-        Logger.debug(false, "Tempus", "Timer task list flush completed: flushedCount={}", flushedCount);
-    }
-
-    /**
-     * Returns the remaining delay associated with this object. If the remaining delay is zero or negative, the delay
-     * has already elapsed.
-     *
-     * @param unit the time unit
-     * @return the remaining delay; zero or negative values indicate that the delay has already elapsed
-     */
-    @Override
-    public long getDelay(final TimeUnit unit) {
-        return Math.max(0, unit.convert(expire.get() - System.currentTimeMillis(), TimeUnit.MILLISECONDS));
-    }
-
-    /**
-     * Compares this object with the specified object for order. Returns a negative integer, zero, or a positive integer
-     * as this object is less than, equal to, or greater than the specified object.
-     * <p>
-     * The comparison is based on the expiration time of this task list. If the specified object is not a
-     * {@code TimerTaskList}, this method returns 0.
-     * </p>
-     *
-     * @param o the object to be compared
-     * @return a negative integer, zero, or a positive integer as this object is less than, equal to, or greater than
-     *         the specified object
-     */
-    @Override
-    public int compareTo(final Delayed o) {
-        if (o instanceof TimerTaskList) {
-            return Long.compare(expire.get(), ((TimerTaskList) o).expire.get());
-        }
-        return 0;
+    public boolean setExpiration(final long expire) {
+        return this.expire.getAndSet(expire) != expire;
     }
 
 }

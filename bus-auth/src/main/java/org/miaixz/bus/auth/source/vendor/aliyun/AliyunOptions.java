@@ -120,16 +120,15 @@ public record AliyunOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
     }
 
     /**
-     * Tests one standard or Alibaba Cloud registered scope without maintaining a parallel field set.
+     * Returns a diagnostic representation that never exposes the client identifier, credential reference, or callback
+     * target.
      *
-     * @param value scope value
-     * @return whether the value is accepted
+     * @return redacted options description
      */
-    private static boolean scope(final String value) {
-        return switch (value) {
-            case OpenIdConnect.Scopes.OPENID, OpenIdConnect.Scopes.PROFILE, "aliuid" -> true;
-            default -> false;
-        };
+    @Override
+    public String toString() {
+        return "AliyunOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
+                + Symbol.BRACKET_RIGHT;
     }
 
     /**
@@ -143,15 +142,16 @@ public record AliyunOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
     }
 
     /**
-     * Returns a diagnostic representation that never exposes the client identifier, credential reference, or callback
-     * target.
+     * Tests one standard or Alibaba Cloud registered scope without maintaining a parallel field set.
      *
-     * @return redacted options description
+     * @param value scope value
+     * @return whether the value is accepted
      */
-    @Override
-    public String toString() {
-        return "AliyunOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
-                + Symbol.BRACKET_RIGHT;
+    private static boolean scope(final String value) {
+        return switch (value) {
+            case OpenIdConnect.Scopes.OPENID, OpenIdConnect.Scopes.PROFILE, "aliuid" -> true;
+            default -> false;
+        };
     }
 
 }

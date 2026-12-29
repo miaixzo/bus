@@ -81,6 +81,49 @@ public class OpenBsdFileSystem extends AbstractFileSystem {
     }
 
     /**
+     * Returns the file stores.
+     *
+     * @param localOnly the local only
+     * @return the get file stores result
+     */
+    @Override
+    public List<OSFileStore> getFileStores(boolean localOnly) {
+        return getFileStoreMatching(null, localOnly);
+    }
+
+    /**
+     * Returns the max file descriptors.
+     *
+     * @return the get max file descriptors result
+     */
+    @Override
+    public long getMaxFileDescriptors() {
+        return OpenBsdSysctlKit.sysctl(new int[] { 1, 7 }, 0);
+    }
+
+    /**
+     * Returns the max file descriptors per process.
+     *
+     * @return the get max file descriptors per process result
+     */
+    @Override
+    public long getMaxFileDescriptorsPerProcess() {
+        Resource.Rlimit limit = new Resource.Rlimit();
+        long processLimit = OpenBsdLibc.INSTANCE.getrlimit(Normal._8, limit) == Normal._0 ? limit.rlim_max : Normal.__1;
+        return capAtSystemLimit(processLimit, getMaxFileDescriptors());
+    }
+
+    /**
+     * Returns the open file descriptors.
+     *
+     * @return the get open file descriptors result
+     */
+    @Override
+    public long getOpenFileDescriptors() {
+        return OpenBsdSysctlKit.sysctl(new int[] { 1, 56 }, 0);
+    }
+
+    /**
      * Returns the file store matching.
      *
      * @param nameToMatch the name to match
@@ -158,49 +201,6 @@ public class OpenBsdFileSystem extends AbstractFileSystem {
      */
     static List<OSFileStore> getFileStoreMatching(String nameToMatch) {
         return getFileStoreMatching(nameToMatch, false);
-    }
-
-    /**
-     * Returns the file stores.
-     *
-     * @param localOnly the local only
-     * @return the get file stores result
-     */
-    @Override
-    public List<OSFileStore> getFileStores(boolean localOnly) {
-        return getFileStoreMatching(null, localOnly);
-    }
-
-    /**
-     * Returns the open file descriptors.
-     *
-     * @return the get open file descriptors result
-     */
-    @Override
-    public long getOpenFileDescriptors() {
-        return OpenBsdSysctlKit.sysctl(new int[] { 1, 56 }, 0);
-    }
-
-    /**
-     * Returns the max file descriptors.
-     *
-     * @return the get max file descriptors result
-     */
-    @Override
-    public long getMaxFileDescriptors() {
-        return OpenBsdSysctlKit.sysctl(new int[] { 1, 7 }, 0);
-    }
-
-    /**
-     * Returns the max file descriptors per process.
-     *
-     * @return the get max file descriptors per process result
-     */
-    @Override
-    public long getMaxFileDescriptorsPerProcess() {
-        Resource.Rlimit limit = new Resource.Rlimit();
-        long processLimit = OpenBsdLibc.INSTANCE.getrlimit(Normal._8, limit) == Normal._0 ? limit.rlim_max : Normal.__1;
-        return capAtSystemLimit(processLimit, getMaxFileDescriptors());
     }
 
 }

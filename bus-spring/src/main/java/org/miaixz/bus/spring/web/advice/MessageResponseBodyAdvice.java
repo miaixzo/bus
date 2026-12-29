@@ -48,18 +48,6 @@ public class MessageResponseBodyAdvice implements ResponseBodyAdvice<Object> {
     }
 
     /**
-     * Excludes response types whose transport contract must remain untouched.
-     *
-     * @param returnType    the controller return type
-     * @param converterType the selected converter type
-     * @return {@code true} when the declared response type can be wrapped
-     */
-    @Override
-    public boolean supports(MethodParameter returnType, Class<? extends HttpMessageConverter<?>> converterType) {
-        return !isExcludedType(returnType.getParameterType());
-    }
-
-    /**
      * Wraps a regular response body unless it is already wrapped or represents a streaming/download response.
      *
      * @param body                  the response body
@@ -86,6 +74,29 @@ public class MessageResponseBodyAdvice implements ResponseBodyAdvice<Object> {
     }
 
     /**
+     * Excludes response types whose transport contract must remain untouched.
+     *
+     * @param returnType    the controller return type
+     * @param converterType the selected converter type
+     * @return {@code true} when the declared response type can be wrapped
+     */
+    @Override
+    public boolean supports(MethodParameter returnType, Class<? extends HttpMessageConverter<?>> converterType) {
+        return !isExcludedType(returnType.getParameterType());
+    }
+
+    /**
+     * Checks the response disposition without reading or logging its body.
+     *
+     * @param response current response
+     * @return {@code true} for attachment responses
+     */
+    private boolean isDownload(ServerHttpResponse response) {
+        String disposition = response.getHeaders().getFirst(Http.Header.CONTENT_DISPOSITION);
+        return disposition != null && disposition.regionMatches(true, 0, "attachment", 0, "attachment".length());
+    }
+
+    /**
      * Checks whether a type represents an already wrapped, downloadable, or streaming response.
      *
      * @param type response type
@@ -106,17 +117,6 @@ public class MessageResponseBodyAdvice implements ResponseBodyAdvice<Object> {
     private boolean isStreamingMediaType(MediaType mediaType) {
         return mediaType != null && (MediaType.TEXT_EVENT_STREAM.includes(mediaType)
                 || MediaType.APPLICATION_OCTET_STREAM.includes(mediaType));
-    }
-
-    /**
-     * Checks the response disposition without reading or logging its body.
-     *
-     * @param response current response
-     * @return {@code true} for attachment responses
-     */
-    private boolean isDownload(ServerHttpResponse response) {
-        String disposition = response.getHeaders().getFirst(Http.Header.CONTENT_DISPOSITION);
-        return disposition != null && disposition.regionMatches(true, 0, "attachment", 0, "attachment".length());
     }
 
 }

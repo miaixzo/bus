@@ -114,16 +114,6 @@ public class JwtValidator {
     }
 
     /**
-     * Creates non-sensitive rejection detail using an existing Bus error code.
-     *
-     * @param description safe generic rejection description
-     * @return structured Outcome failure
-     */
-    private static Outcome.Failure failure(final String description) {
-        return new Outcome.Failure(ErrorCode._401, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
      * Validates every registered temporal claim that is present without imposing issuer or audience requirements.
      *
      * @param jwt cryptographically verified JWT
@@ -199,6 +189,16 @@ public class JwtValidator {
     }
 
     /**
+     * Creates non-sensitive rejection detail using an existing Bus error code.
+     *
+     * @param description safe generic rejection description
+     * @return structured Outcome failure
+     */
+    private static Outcome.Failure failure(final String description) {
+        return new Outcome.Failure(ErrorCode._401, description, new JsonValue.ObjectValue(Map.of()));
+    }
+
+    /**
      * Applies all synchronous common-claim rules before replay registration.
      *
      * @param claims       verified JWT Claims Set
@@ -222,6 +222,27 @@ public class JwtValidator {
             if (!claims.claim(requirement.getKey()).filter(requirement.getValue()::equals).isPresent()) {
                 throw new ValidateException("JWT required claim is absent or has a different JSON value");
             }
+        }
+    }
+
+    /**
+     * Validates present registered temporal claims and their relative ordering.
+     *
+     * @param claims verified JWT Claims Set
+     */
+    private void validatePresentTimes(final JwtClaims claims) {
+        final Optional<Instant> expiration = claims.expiration();
+        final Optional<Instant> issuedAt = claims.issuedAt();
+        expiration.ifPresent(timeGuard::validateExpiration);
+        issuedAt.ifPresent(timeGuard::validateIssuedAt);
+        claims.notBefore().ifPresent(timeGuard::validateNotBefore);
+        if (issuedAt.isPresent() && expiration.isPresent()
+                && !issuedAt.getOrThrow().isBefore(expiration.getOrThrow())) {
+            throw new ValidateException("JWT issued-at claim must precede expiration");
+        }
+        if (claims.notBefore().isPresent() && expiration.isPresent()
+                && !claims.notBefore().getOrThrow().isBefore(expiration.getOrThrow())) {
+            throw new ValidateException("JWT not-before claim must precede expiration");
         }
     }
 
@@ -255,27 +276,6 @@ public class JwtValidator {
             final Instant issued = issuedAt
                     .orElseThrow(() -> new ValidateException("JWT maximum age requires issued-at"));
             timeGuard.validateMaximumAge(issued, requirements.maximumAge().getOrThrow());
-        }
-    }
-
-    /**
-     * Validates present registered temporal claims and their relative ordering.
-     *
-     * @param claims verified JWT Claims Set
-     */
-    private void validatePresentTimes(final JwtClaims claims) {
-        final Optional<Instant> expiration = claims.expiration();
-        final Optional<Instant> issuedAt = claims.issuedAt();
-        expiration.ifPresent(timeGuard::validateExpiration);
-        issuedAt.ifPresent(timeGuard::validateIssuedAt);
-        claims.notBefore().ifPresent(timeGuard::validateNotBefore);
-        if (issuedAt.isPresent() && expiration.isPresent()
-                && !issuedAt.getOrThrow().isBefore(expiration.getOrThrow())) {
-            throw new ValidateException("JWT issued-at claim must precede expiration");
-        }
-        if (claims.notBefore().isPresent() && expiration.isPresent()
-                && !claims.notBefore().getOrThrow().isBefore(expiration.getOrThrow())) {
-            throw new ValidateException("JWT not-before claim must precede expiration");
         }
     }
 

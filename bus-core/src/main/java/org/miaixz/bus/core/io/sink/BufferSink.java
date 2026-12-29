@@ -45,6 +45,39 @@ public interface BufferSink extends Sink, WritableByteChannel {
     Buffer buffer();
 
     /**
+     * Emits buffered data to the underlying sink. This is a weaker flush operation that ensures data is moved towards
+     * the destination but does not guarantee that it is fully written to the underlying output.
+     *
+     * @return This {@code BufferSink} instance.
+     * @throws IOException If an I/O error occurs during the write operation.
+     */
+    BufferSink emit() throws IOException;
+
+    /**
+     * Emits complete buffered segments to the underlying sink, limiting buffer memory usage.
+     *
+     * @return This {@code BufferSink} instance.
+     * @throws IOException If an I/O error occurs during the write operation.
+     */
+    BufferSink emitCompleteSegments() throws IOException;
+
+    /**
+     * Flushes any buffered data to the underlying sink, recursively flushing to push data towards the ultimate
+     * destination.
+     *
+     * @throws IOException If an I/O error occurs during the write or flush operation.
+     */
+    @Override
+    void flush() throws IOException;
+
+    /**
+     * Returns an {@link OutputStream} that writes to this sink.
+     *
+     * @return An {@link OutputStream} for this sink.
+     */
+    OutputStream outputStream();
+
+    /**
      * Writes a {@link ByteString} to this sink.
      *
      * @param byteString The {@link ByteString} to write.
@@ -74,15 +107,6 @@ public interface BufferSink extends Sink, WritableByteChannel {
     BufferSink write(byte[] source, int offset, int byteCount) throws IOException;
 
     /**
-     * Reads all bytes from the given {@link Source} and writes them to this sink.
-     *
-     * @param source The {@link Source} to read from.
-     * @return The number of bytes read and written. Returns 0 if the source is exhausted.
-     * @throws IOException If an I/O error occurs during the read or write operation.
-     */
-    long writeAll(Source source) throws IOException;
-
-    /**
      * Reads a specified number of bytes from the given {@link Source} and writes them to this sink.
      *
      * @param source    The {@link Source} to read from.
@@ -93,55 +117,13 @@ public interface BufferSink extends Sink, WritableByteChannel {
     BufferSink write(Source source, long byteCount) throws IOException;
 
     /**
-     * Writes a string to this sink using UTF-8 encoding.
+     * Reads all bytes from the given {@link Source} and writes them to this sink.
      *
-     * @param string The string to write.
-     * @return This {@code BufferSink} instance.
-     * @throws IOException If an I/O error occurs during the write operation.
+     * @param source The {@link Source} to read from.
+     * @return The number of bytes read and written. Returns 0 if the source is exhausted.
+     * @throws IOException If an I/O error occurs during the read or write operation.
      */
-    BufferSink writeUtf8(String string) throws IOException;
-
-    /**
-     * Writes a portion of a string to this sink using UTF-8 encoding.
-     *
-     * @param string     The string to write from.
-     * @param beginIndex The starting index of the substring to write.
-     * @param endIndex   The ending index (exclusive) of the substring to write.
-     * @return This {@code BufferSink} instance.
-     * @throws IOException If an I/O error occurs during the write operation.
-     */
-    BufferSink writeUtf8(String string, int beginIndex, int endIndex) throws IOException;
-
-    /**
-     * Writes a Unicode code point to this sink using UTF-8 encoding.
-     *
-     * @param codePoint The Unicode code point to write.
-     * @return This {@code BufferSink} instance.
-     * @throws IOException If an I/O error occurs during the write operation.
-     */
-    BufferSink writeUtf8CodePoint(int codePoint) throws IOException;
-
-    /**
-     * Writes a string to this sink using the specified character set.
-     *
-     * @param string  The string to write.
-     * @param charset The character set to use for encoding the string.
-     * @return This {@code BufferSink} instance.
-     * @throws IOException If an I/O error occurs during the write operation.
-     */
-    BufferSink writeString(String string, Charset charset) throws IOException;
-
-    /**
-     * Writes a portion of a string to this sink using the specified character set.
-     *
-     * @param string     The string to write from.
-     * @param beginIndex The starting index of the substring to write.
-     * @param endIndex   The ending index (exclusive) of the substring to write.
-     * @param charset    The character set to use for encoding the string.
-     * @return This {@code BufferSink} instance.
-     * @throws IOException If an I/O error occurs during the write operation.
-     */
-    BufferSink writeString(String string, int beginIndex, int endIndex, Charset charset) throws IOException;
+    long writeAll(Source source) throws IOException;
 
     /**
      * Writes a single byte to this sink.
@@ -153,22 +135,22 @@ public interface BufferSink extends Sink, WritableByteChannel {
     BufferSink writeByte(int b) throws IOException;
 
     /**
-     * Writes a 2-byte short integer to this sink using big-endian byte order.
+     * Writes a long integer to this sink in decimal form.
      *
-     * @param s The short integer value to write.
+     * @param v The long integer value to write.
      * @return This {@code BufferSink} instance.
      * @throws IOException If an I/O error occurs during the write operation.
      */
-    BufferSink writeShort(int s) throws IOException;
+    BufferSink writeDecimalLong(long v) throws IOException;
 
     /**
-     * Writes a 2-byte short integer to this sink using little-endian byte order.
+     * Writes an unsigned long integer to this sink in hexadecimal form.
      *
-     * @param s The short integer value to write.
+     * @param v The long integer value to write.
      * @return This {@code BufferSink} instance.
      * @throws IOException If an I/O error occurs during the write operation.
      */
-    BufferSink writeShortLe(int s) throws IOException;
+    BufferSink writeHexadecimalUnsignedLong(long v) throws IOException;
 
     /**
      * Writes a 4-byte integer to this sink using big-endian byte order.
@@ -207,54 +189,72 @@ public interface BufferSink extends Sink, WritableByteChannel {
     BufferSink writeLongLe(long v) throws IOException;
 
     /**
-     * Writes a long integer to this sink in decimal form.
+     * Writes a 2-byte short integer to this sink using big-endian byte order.
      *
-     * @param v The long integer value to write.
+     * @param s The short integer value to write.
      * @return This {@code BufferSink} instance.
      * @throws IOException If an I/O error occurs during the write operation.
      */
-    BufferSink writeDecimalLong(long v) throws IOException;
+    BufferSink writeShort(int s) throws IOException;
 
     /**
-     * Writes an unsigned long integer to this sink in hexadecimal form.
+     * Writes a 2-byte short integer to this sink using little-endian byte order.
      *
-     * @param v The long integer value to write.
+     * @param s The short integer value to write.
      * @return This {@code BufferSink} instance.
      * @throws IOException If an I/O error occurs during the write operation.
      */
-    BufferSink writeHexadecimalUnsignedLong(long v) throws IOException;
+    BufferSink writeShortLe(int s) throws IOException;
 
     /**
-     * Flushes any buffered data to the underlying sink, recursively flushing to push data towards the ultimate
-     * destination.
+     * Writes a string to this sink using the specified character set.
      *
-     * @throws IOException If an I/O error occurs during the write or flush operation.
-     */
-    @Override
-    void flush() throws IOException;
-
-    /**
-     * Emits buffered data to the underlying sink. This is a weaker flush operation that ensures data is moved towards
-     * the destination but does not guarantee that it is fully written to the underlying output.
-     *
+     * @param string  The string to write.
+     * @param charset The character set to use for encoding the string.
      * @return This {@code BufferSink} instance.
      * @throws IOException If an I/O error occurs during the write operation.
      */
-    BufferSink emit() throws IOException;
+    BufferSink writeString(String string, Charset charset) throws IOException;
 
     /**
-     * Emits complete buffered segments to the underlying sink, limiting buffer memory usage.
+     * Writes a portion of a string to this sink using the specified character set.
      *
+     * @param string     The string to write from.
+     * @param beginIndex The starting index of the substring to write.
+     * @param endIndex   The ending index (exclusive) of the substring to write.
+     * @param charset    The character set to use for encoding the string.
      * @return This {@code BufferSink} instance.
      * @throws IOException If an I/O error occurs during the write operation.
      */
-    BufferSink emitCompleteSegments() throws IOException;
+    BufferSink writeString(String string, int beginIndex, int endIndex, Charset charset) throws IOException;
 
     /**
-     * Returns an {@link OutputStream} that writes to this sink.
+     * Writes a string to this sink using UTF-8 encoding.
      *
-     * @return An {@link OutputStream} for this sink.
+     * @param string The string to write.
+     * @return This {@code BufferSink} instance.
+     * @throws IOException If an I/O error occurs during the write operation.
      */
-    OutputStream outputStream();
+    BufferSink writeUtf8(String string) throws IOException;
+
+    /**
+     * Writes a portion of a string to this sink using UTF-8 encoding.
+     *
+     * @param string     The string to write from.
+     * @param beginIndex The starting index of the substring to write.
+     * @param endIndex   The ending index (exclusive) of the substring to write.
+     * @return This {@code BufferSink} instance.
+     * @throws IOException If an I/O error occurs during the write operation.
+     */
+    BufferSink writeUtf8(String string, int beginIndex, int endIndex) throws IOException;
+
+    /**
+     * Writes a Unicode code point to this sink using UTF-8 encoding.
+     *
+     * @param codePoint The Unicode code point to write.
+     * @return This {@code BufferSink} instance.
+     * @throws IOException If an I/O error occurs during the write operation.
+     */
+    BufferSink writeUtf8CodePoint(int codePoint) throws IOException;
 
 }

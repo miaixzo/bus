@@ -100,16 +100,6 @@ public final class AccessClaims {
     }
 
     /**
-     * Produces the same comparison key for snake case, camel case and hyphenated names.
-     *
-     * @param name non-null transport field
-     * @return locale-independent key for the reserved field index
-     */
-    private static String key(String name) {
-        return StringKit.removeAll(StringKit.toLowerCase(name), Symbol.C_UNDERLINE, Symbol.C_MINUS);
-    }
-
-    /**
      * Resolves a reserved spelling without accepting it as trusted input.
      *
      * @param name external field name
@@ -117,16 +107,6 @@ public final class AccessClaims {
      */
     public static String canonical(String name) {
         return StringKit.isEmpty(name) ? null : NAMES.get(key(name));
-    }
-
-    /**
-     * Checks whether the field can be carried on the wire using its exact spelling.
-     *
-     * @param name field spelling
-     * @return whether the field can participate in a trusted projection
-     */
-    public static boolean transferable(String name) {
-        return name != null && TRANSFERABLE.contains(name);
     }
 
     /**
@@ -167,6 +147,26 @@ public final class AccessClaims {
         var user = new Authorize();
         PROPERTIES.forEach((name, property) -> property.setValue(user, fields.get(name)));
         return user;
+    }
+
+    /**
+     * Checks whether the field can be carried on the wire using its exact spelling.
+     *
+     * @param name field spelling
+     * @return whether the field can participate in a trusted projection
+     */
+    public static boolean transferable(String name) {
+        return name != null && TRANSFERABLE.contains(name);
+    }
+
+    /**
+     * Produces the same comparison key for snake case, camel case and hyphenated names.
+     *
+     * @param name non-null transport field
+     * @return locale-independent key for the reserved field index
+     */
+    private static String key(String name) {
+        return StringKit.removeAll(StringKit.toLowerCase(name), Symbol.C_UNDERLINE, Symbol.C_MINUS);
     }
 
 }

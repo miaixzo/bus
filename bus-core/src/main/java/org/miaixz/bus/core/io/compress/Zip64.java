@@ -97,46 +97,6 @@ class Zip64 {
     }
 
     /**
-     * Writes the Local File Header (LFH) for a given entry.
-     *
-     * @param entry The entry for which to write the LFH.
-     * @return The total number of bytes written for the LFH.
-     * @throws IOException If an I/O error occurs.
-     */
-    int writeLFH(final Entry entry) throws IOException {
-        written = 0;
-        writeInt(PK0304); // "PK\003\004"
-        writeShort(VERSION_45); // version required: 4.5
-        writeShort(DATA_DESCRIPTOR_USED); // flags: 8 = data descriptor used
-        writeShort(ZipEntry.DEFLATED); // compression method: 8 = deflate
-        writeInt(0); // file modification time & date
-        writeInt(entry.crc); // CRC-32
-        writeInt(0); // compressed file size
-        writeInt(0); // uncompressed file size
-        writeShort(entry.filename.length()); // filename length
-        writeShort(0); // extra flags size
-        final byte[] filenameBytes = entry.filename.getBytes(Charset.US_ASCII);
-        out.write(filenameBytes); // filename characters
-        return written + filenameBytes.length;
-    }
-
-    /**
-     * Writes the Data Descriptor for a given entry.
-     *
-     * @param entry The entry for which to write the Data Descriptor.
-     * @return The total number of bytes written for the Data Descriptor.
-     * @throws IOException If an I/O error occurs.
-     */
-    int writeDAT(final Entry entry) throws IOException {
-        written = 0;
-        writeInt(PK0708); // data descriptor signature "PK\007\008"
-        writeInt(entry.crc); // crc-32
-        writeLong(entry.compressedSize); // compressed size (zip64)
-        writeLong(entry.size); // uncompressed size (zip64)
-        return written;
-    }
-
-    /**
      * Writes the Central Directory File Header (CEN) for a given entry.
      *
      * @param entry The entry for which to write the CEN.
@@ -176,6 +136,22 @@ class Zip64 {
     }
 
     /**
+     * Writes the Data Descriptor for a given entry.
+     *
+     * @param entry The entry for which to write the Data Descriptor.
+     * @return The total number of bytes written for the Data Descriptor.
+     * @throws IOException If an I/O error occurs.
+     */
+    int writeDAT(final Entry entry) throws IOException {
+        written = 0;
+        writeInt(PK0708); // data descriptor signature "PK\007\008"
+        writeInt(entry.crc); // crc-32
+        writeLong(entry.compressedSize); // compressed size (zip64)
+        writeLong(entry.size); // uncompressed size (zip64)
+        return written;
+    }
+
+    /**
      * Writes the End of Central Directory Record (EOCD).
      *
      * @param entriesCount The total number of entries in the central directory.
@@ -198,16 +174,27 @@ class Zip64 {
     }
 
     /**
-     * Writes a 16-bit short to the output stream in little-endian byte order.
+     * Writes the Local File Header (LFH) for a given entry.
      *
-     * @param v The short value to write.
+     * @param entry The entry for which to write the LFH.
+     * @return The total number of bytes written for the LFH.
      * @throws IOException If an I/O error occurs.
      */
-    private void writeShort(final int v) throws IOException {
-        final OutputStream out = this.out;
-        out.write((v) & 0xff);
-        out.write((v >>> 8) & 0xff);
-        written += 2;
+    int writeLFH(final Entry entry) throws IOException {
+        written = 0;
+        writeInt(PK0304); // "PK\003\004"
+        writeShort(VERSION_45); // version required: 4.5
+        writeShort(DATA_DESCRIPTOR_USED); // flags: 8 = data descriptor used
+        writeShort(ZipEntry.DEFLATED); // compression method: 8 = deflate
+        writeInt(0); // file modification time & date
+        writeInt(entry.crc); // CRC-32
+        writeInt(0); // compressed file size
+        writeInt(0); // uncompressed file size
+        writeShort(entry.filename.length()); // filename length
+        writeShort(0); // extra flags size
+        final byte[] filenameBytes = entry.filename.getBytes(Charset.US_ASCII);
+        out.write(filenameBytes); // filename characters
+        return written + filenameBytes.length;
     }
 
     /**
@@ -242,6 +229,19 @@ class Zip64 {
         out.write((int) ((v >>> 48) & 0xff));
         out.write((int) ((v >>> 56) & 0xff));
         written += 8;
+    }
+
+    /**
+     * Writes a 16-bit short to the output stream in little-endian byte order.
+     *
+     * @param v The short value to write.
+     * @throws IOException If an I/O error occurs.
+     */
+    private void writeShort(final int v) throws IOException {
+        final OutputStream out = this.out;
+        out.write((v) & 0xff);
+        out.write((v >>> 8) & 0xff);
+        written += 2;
     }
 
     /**

@@ -54,6 +54,22 @@ public class ScimFilterEncoder {
     }
 
     /**
+     * Encodes one JSON primitive comparison value.
+     *
+     * @param value typed comparison value
+     * @return standard JSON primitive lexical value
+     */
+    private static String comparisonValue(final Filter.ComparisonValue value) {
+        return switch (value) {
+            case Filter.StringValue string -> jsonString(string.value());
+            case Filter.BooleanValue bool -> Boolean.toString(bool.value());
+            case Filter.NumberValue number -> number.value().toString();
+            case Filter.NullValue ignored -> Normal.NULL;
+            default -> throw new IllegalStateException("Unsupported protocol model implementation");
+        };
+    }
+
+    /**
      * Encodes one expression and groups it when its precedence is below the parent context.
      *
      * @param filter           expression node
@@ -77,37 +93,15 @@ public class ScimFilterEncoder {
     }
 
     /**
-     * Returns the standard operator precedence for one AST node.
+     * Appends one UTF-16 code unit as four lowercase hexadecimal digits.
      *
-     * @param filter expression node
-     * @return precedence from one through four
+     * @param target destination builder
+     * @param value  code unit to encode
      */
-    private static int precedence(final Filter filter) {
-        return switch (filter) {
-            case Filter.Or ignored -> Normal._1;
-            case Filter.And ignored -> Normal._2;
-            case Filter.Not ignored -> Normal._3;
-            case Filter.Present ignored -> Normal._4;
-            case Filter.Compare ignored -> Normal._4;
-            case Filter.ValuePath ignored -> Normal._4;
-            default -> throw new IllegalStateException("Unsupported protocol model implementation");
-        };
-    }
-
-    /**
-     * Encodes one JSON primitive comparison value.
-     *
-     * @param value typed comparison value
-     * @return standard JSON primitive lexical value
-     */
-    private static String comparisonValue(final Filter.ComparisonValue value) {
-        return switch (value) {
-            case Filter.StringValue string -> jsonString(string.value());
-            case Filter.BooleanValue bool -> Boolean.toString(bool.value());
-            case Filter.NumberValue number -> number.value().toString();
-            case Filter.NullValue ignored -> Normal.NULL;
-            default -> throw new IllegalStateException("Unsupported protocol model implementation");
-        };
+    private static void hexadecimal(final StringBuilder target, final char value) {
+        final char[] digits = "0123456789abcdef".toCharArray();
+        target.append(digits[value >>> 12 & 0x0f]).append(digits[value >>> 8 & 0x0f]).append(digits[value >>> 4 & 0x0f])
+                .append(digits[value & 0x0f]);
     }
 
     /**
@@ -142,15 +136,21 @@ public class ScimFilterEncoder {
     }
 
     /**
-     * Appends one UTF-16 code unit as four lowercase hexadecimal digits.
+     * Returns the standard operator precedence for one AST node.
      *
-     * @param target destination builder
-     * @param value  code unit to encode
+     * @param filter expression node
+     * @return precedence from one through four
      */
-    private static void hexadecimal(final StringBuilder target, final char value) {
-        final char[] digits = "0123456789abcdef".toCharArray();
-        target.append(digits[value >>> 12 & 0x0f]).append(digits[value >>> 8 & 0x0f]).append(digits[value >>> 4 & 0x0f])
-                .append(digits[value & 0x0f]);
+    private static int precedence(final Filter filter) {
+        return switch (filter) {
+            case Filter.Or ignored -> Normal._1;
+            case Filter.And ignored -> Normal._2;
+            case Filter.Not ignored -> Normal._3;
+            case Filter.Present ignored -> Normal._4;
+            case Filter.Compare ignored -> Normal._4;
+            case Filter.ValuePath ignored -> Normal._4;
+            default -> throw new IllegalStateException("Unsupported protocol model implementation");
+        };
     }
 
 }

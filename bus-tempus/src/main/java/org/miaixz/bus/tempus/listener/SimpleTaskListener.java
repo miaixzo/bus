@@ -36,6 +36,19 @@ public class SimpleTaskListener implements TaskListener {
     }
 
     /**
+     * Triggered when a task fails to execute.
+     * <p>
+     * Description inherited from parent interface.
+     *
+     * @param executor  The {@link Executor} for the task that has failed.
+     * @param exception The exception that caused the failure.
+     */
+    @Override
+    public void onFailed(final Executor executor, final Throwable exception) {
+        // Do nothing
+    }
+
+    /**
      * Triggered when a task is about to start.
      * <p>
      * Description inherited from parent interface.
@@ -56,19 +69,6 @@ public class SimpleTaskListener implements TaskListener {
      */
     @Override
     public void onSucceeded(final Executor executor) {
-        // Do nothing
-    }
-
-    /**
-     * Triggered when a task fails to execute.
-     * <p>
-     * Description inherited from parent interface.
-     *
-     * @param executor  The {@link Executor} for the task that has failed.
-     * @param exception The exception that caused the failure.
-     */
-    @Override
-    public void onFailed(final Executor executor, final Throwable exception) {
         // Do nothing
     }
 

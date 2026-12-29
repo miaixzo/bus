@@ -95,6 +95,40 @@ public class FastCharArrayReader extends Reader {
     }
 
     /**
+     * Closes the stream and releases the underlying character buffer. Once the stream has been closed, further read
+     * operations will throw an IOException.
+     */
+    @Override
+    public void close() {
+        buffer = null;
+    }
+
+    /**
+     * Marks the present position in the stream. Subsequent calls to {@link #reset()} will reposition the stream to this
+     * point.
+     *
+     * @param readAheadLimit limit on the number of characters that may be read while still preserving the mark. Because
+     *                       the stream's input comes from a character array, there is no actual limit, so this argument
+     *                       is ignored.
+     * @throws IOException if the stream has been closed
+     */
+    @Override
+    public void mark(final int readAheadLimit) throws IOException {
+        ensureOpen();
+        mark = position;
+    }
+
+    /**
+     * Tells whether this stream supports the {@link #mark(int)} operation.
+     *
+     * @return {@code true} as {@code FastCharArrayReader} always supports mark
+     */
+    @Override
+    public boolean markSupported() {
+        return true;
+    }
+
+    /**
      * Reads a single character from the array.
      *
      * @return the character read, as an integer in the range 0 to 65535 ({@code 0x00-0xffff}), or -1 if the end of the
@@ -148,6 +182,30 @@ public class FastCharArrayReader extends Reader {
     }
 
     /**
+     * Tells whether this stream is ready to be read. A {@code FastCharArrayReader} is ready if there are unread
+     * characters in the buffer.
+     *
+     * @return {@code true} if the next read() is guaranteed not to block for input, {@code false} otherwise
+     * @throws IOException if the stream has been closed
+     */
+    @Override
+    public boolean ready() throws IOException {
+        ensureOpen();
+        return (count - position) > 0;
+    }
+
+    /**
+     * Resets the stream to the most recent mark, or to the beginning if it has never been marked.
+     *
+     * @throws IOException if the stream has been closed
+     */
+    @Override
+    public void reset() throws IOException {
+        ensureOpen();
+        position = mark;
+    }
+
+    /**
      * Skips characters in the stream.
      *
      * @param n the number of characters to skip
@@ -165,64 +223,6 @@ public class FastCharArrayReader extends Reader {
         }
         position += (int) n;
         return n;
-    }
-
-    /**
-     * Tells whether this stream is ready to be read. A {@code FastCharArrayReader} is ready if there are unread
-     * characters in the buffer.
-     *
-     * @return {@code true} if the next read() is guaranteed not to block for input, {@code false} otherwise
-     * @throws IOException if the stream has been closed
-     */
-    @Override
-    public boolean ready() throws IOException {
-        ensureOpen();
-        return (count - position) > 0;
-    }
-
-    /**
-     * Tells whether this stream supports the {@link #mark(int)} operation.
-     *
-     * @return {@code true} as {@code FastCharArrayReader} always supports mark
-     */
-    @Override
-    public boolean markSupported() {
-        return true;
-    }
-
-    /**
-     * Marks the present position in the stream. Subsequent calls to {@link #reset()} will reposition the stream to this
-     * point.
-     *
-     * @param readAheadLimit limit on the number of characters that may be read while still preserving the mark. Because
-     *                       the stream's input comes from a character array, there is no actual limit, so this argument
-     *                       is ignored.
-     * @throws IOException if the stream has been closed
-     */
-    @Override
-    public void mark(final int readAheadLimit) throws IOException {
-        ensureOpen();
-        mark = position;
-    }
-
-    /**
-     * Resets the stream to the most recent mark, or to the beginning if it has never been marked.
-     *
-     * @throws IOException if the stream has been closed
-     */
-    @Override
-    public void reset() throws IOException {
-        ensureOpen();
-        position = mark;
-    }
-
-    /**
-     * Closes the stream and releases the underlying character buffer. Once the stream has been closed, further read
-     * operations will throw an IOException.
-     */
-    @Override
-    public void close() {
-        buffer = null;
     }
 
     /**

@@ -88,16 +88,14 @@ public record TokenResponse(String accessToken, TokenType tokenType, Optional<Lo
     }
 
     /**
-     * Identifies ordinary OAuth token response members represented by explicit components.
+     * Returns a diagnostic representation that omits all token and extension values.
      *
-     * @param name exact response member name
-     * @return {@code true} for an RFC 6749 success component
+     * @return redacted token response summary
      */
-    private static boolean standard(final String name) {
-        return switch (name) {
-            case OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.TOKEN_TYPE, OAuth2.Parameters.EXPIRES_IN, OAuth2.Parameters.REFRESH_TOKEN, OAuth2.Parameters.SCOPE -> true;
-            default -> false;
-        };
+    @Override
+    public String toString() {
+        return "TokenResponse[accessToken=[REDACTED], tokenType=" + tokenType.value() + ", expiresIn=" + expiresIn
+                + ", refreshToken=[REDACTED], scope=" + scope + ", extensions=[REDACTED]]";
     }
 
     /**
@@ -117,14 +115,16 @@ public record TokenResponse(String accessToken, TokenType tokenType, Optional<Lo
     }
 
     /**
-     * Returns a diagnostic representation that omits all token and extension values.
+     * Identifies ordinary OAuth token response members represented by explicit components.
      *
-     * @return redacted token response summary
+     * @param name exact response member name
+     * @return {@code true} for an RFC 6749 success component
      */
-    @Override
-    public String toString() {
-        return "TokenResponse[accessToken=[REDACTED], tokenType=" + tokenType.value() + ", expiresIn=" + expiresIn
-                + ", refreshToken=[REDACTED], scope=" + scope + ", extensions=[REDACTED]]";
+    private static boolean standard(final String name) {
+        return switch (name) {
+            case OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.TOKEN_TYPE, OAuth2.Parameters.EXPIRES_IN, OAuth2.Parameters.REFRESH_TOKEN, OAuth2.Parameters.SCOPE -> true;
+            default -> false;
+        };
     }
 
 }

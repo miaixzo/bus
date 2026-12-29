@@ -78,34 +78,21 @@ public class SessionCoordinator {
     }
 
     /**
-     * Creates a safe Session failure.
+     * Ends an active framework session and then propagates the transition to the project integration.
      *
-     * @param description safe description
-     * @return failure
+     * @param sessionKey Session key to end
+     * @param context    invocation context
+     * @param timeout    operation timeout
+     * @return ending outcome
      */
-    private static Outcome.Failure failure(final String description) {
-        return new Outcome.Failure(ErrorCode._500, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Wraps an outcome in a completed stage.
-     *
-     * @param <T>     value type
-     * @param outcome completed session outcome to expose asynchronously
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Derives a Source-isolated Session key.
-     *
-     * @param sessionKey public Session key
-     * @return digest
-     */
-    private String key(final Session.Key sessionKey) {
-        return Builder.sha256Hex(sourceId + Symbol.C_NUL + sessionKey.value());
+    public CompletionStage<Outcome<End>> end(
+            final Session.Key sessionKey,
+            final Context context,
+            final Timeout timeout) {
+        Assert.notNull(sessionKey, "Session key must not be null");
+        Assert.notNull(context, "Session ending context must not be null");
+        Assert.notNull(timeout, "Session ending timeout must not be null");
+        return end(sessionKey, context, timeout, 1);
     }
 
     /**
@@ -147,6 +134,58 @@ public class SessionCoordinator {
     }
 
     /**
+     * Commits the framework terminal state only after the project has confirmed its idempotent ending operation.
+     *
+     * @param cacheKey derived Session cache key
+     * @param ending   current ending state
+     * @param context  invocation context
+     * @param timeout  operation timeout
+     * @param attempt  one-based attempt
+     * @return finalization outcome
+     */
+    private CompletionStage<Outcome<End>> commitEnded(
+            final String cacheKey,
+            final ExpiringValue<Session> ending,
+            final Context context,
+            final Timeout timeout,
+            final int attempt) {
+        if (timeout.expired()) {
+            return completed(Outcome.failed(failure("Authentication Session ending exhausted its timeout")));
+        }
+        final Session current = ending.value();
+        final Session ended = new Session(current.key(), Session.State.ENDED, current.issuedAt(), current.expiresAt());
+        final CompletionStage<Boolean> replacement;
+        try {
+            replacement = sessionCache.refresh(cacheKey, ending, new ExpiringValue<>(ended, ending.expiresAt()));
+        } catch (RuntimeException cause) {
+            return completed(Outcome.failed(failure("Authentication Session finalization failed")));
+        }
+        if (replacement == null) {
+            return completed(Outcome.failed(failure("Authentication Session cache returned no finalization stage")));
+        }
+        return replacement.handle((replaced, cause) -> cause == null ? replaced : null).thenCompose(replaced -> {
+            if (Boolean.TRUE.equals(replaced)) {
+                return completed(Outcome.succeeded(End.ENDED));
+            }
+            if (replaced == null) {
+                return completed(Outcome.failed(failure("Authentication Session finalization failed")));
+            }
+            return confirmFinalState(cacheKey, current.key(), context, timeout, attempt);
+        });
+    }
+
+    /**
+     * Wraps an outcome in a completed stage.
+     *
+     * @param <T>     value type
+     * @param outcome completed session outcome to expose asynchronously
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
      * Confirms idempotent establishment when the Session cache key already exists.
      *
      * @param cacheKey derived cache key
@@ -174,6 +213,130 @@ public class SessionCoordinator {
                 return completed(Outcome.failed(failure("Authentication Session key already identifies other state")));
             }
             return notifyEstablished(cacheKey, session, context, timeout, false);
+        });
+    }
+
+    /**
+     * Re-reads a concurrently changed session and accepts only the exact terminal state.
+     *
+     * @param cacheKey   derived Session cache key
+     * @param sessionKey public Session key
+     * @param context    invocation context
+     * @param timeout    operation timeout
+     * @param attempt    one-based attempt
+     * @return confirmed terminal outcome
+     */
+    private CompletionStage<Outcome<End>> confirmFinalState(
+            final String cacheKey,
+            final Session.Key sessionKey,
+            final Context context,
+            final Timeout timeout,
+            final int attempt) {
+        final CompletionStage<ExpiringValue<Session>> lookup;
+        try {
+            lookup = sessionCache.find(cacheKey);
+        } catch (RuntimeException cause) {
+            return completed(Outcome.failed(failure("Authentication Session finalization lookup failed")));
+        }
+        if (lookup == null) {
+            return completed(Outcome.failed(failure("Authentication Session cache returned no finalization lookup")));
+        }
+        return lookup.handle((stored, cause) -> cause == null ? stored : null).thenCompose(stored -> {
+            if (stored != null && stored.value() != null && sessionKey.equals(stored.value().key())
+                    && stored.value().state() == Session.State.ENDED) {
+                return completed(Outcome.succeeded(End.ENDED));
+            }
+            if (attempt >= Normal._3) {
+                return completed(Outcome.failed(failure("Authentication Session finalization changed concurrently")));
+            }
+            return end(sessionKey, context, timeout, attempt + 1);
+        });
+    }
+
+    /**
+     * Performs one bounded Session-ending transition attempt.
+     *
+     * @param sessionKey Session key
+     * @param context    invocation context
+     * @param timeout    operation timeout
+     * @param attempt    one-based attempt
+     * @return ending outcome
+     */
+    private CompletionStage<Outcome<End>> end(
+            final Session.Key sessionKey,
+            final Context context,
+            final Timeout timeout,
+            final int attempt) {
+        if (timeout.expired()) {
+            return completed(Outcome.failed(failure("Authentication Session ending exhausted its timeout")));
+        }
+        final String cacheKey = key(sessionKey);
+        final CompletionStage<ExpiringValue<Session>> lookup;
+        try {
+            lookup = sessionCache.find(cacheKey);
+        } catch (RuntimeException cause) {
+            return completed(Outcome.failed(failure("Authentication Session cache lookup failed")));
+        }
+        if (lookup == null) {
+            return completed(Outcome.failed(failure("Authentication Session cache returned no lookup stage")));
+        }
+        return lookup.handle((stored, cause) -> cause == null ? stored : null)
+                .thenCompose(stored -> transition(cacheKey, sessionKey, stored, context, timeout, attempt));
+    }
+
+    /**
+     * Creates a safe Session failure.
+     *
+     * @param description safe description
+     * @return failure
+     */
+    private static Outcome.Failure failure(final String description) {
+        return new Outcome.Failure(ErrorCode._500, description, new JsonValue.ObjectValue(Map.of()));
+    }
+
+    /**
+     * Derives a Source-isolated Session key.
+     *
+     * @param sessionKey public Session key
+     * @return digest
+     */
+    private String key(final Session.Key sessionKey) {
+        return Builder.sha256Hex(sourceId + Symbol.C_NUL + sessionKey.value());
+    }
+
+    /**
+     * Notifies the project that a Session is ending.
+     *
+     * @param cacheKey derived cache key
+     * @param ending   current ending state
+     * @param context  invocation context
+     * @param timeout  operation timeout
+     * @param attempt  one-based attempt
+     * @return ending outcome
+     */
+    private CompletionStage<Outcome<End>> notifyEnded(
+            final String cacheKey,
+            final ExpiringValue<Session> ending,
+            final Context context,
+            final Timeout timeout,
+            final int attempt) {
+        final CompletionStage<Outcome<Void>> stage;
+        try {
+            stage = sessionWorker.end(new SessionWorker.Binding(sourceId, ending.value()), context, timeout);
+        } catch (RuntimeException cause) {
+            return completed(Outcome.failed(failure("Project Session ending failed")));
+        }
+        if (stage == null) {
+            return completed(Outcome.failed(failure("Project Session worker returned no ending stage")));
+        }
+        return stage.handle((outcome, cause) -> cause == null ? outcome : null).thenCompose(outcome -> {
+            if (outcome == null || outcome instanceof Outcome.Failed<Void>) {
+                return completed(Outcome.failed(failure("Project Session ending failed")));
+            }
+            if (outcome instanceof Outcome.Rejected<Void> rejected) {
+                return completed(Outcome.rejected(rejected.failure()));
+            }
+            return commitEnded(cacheKey, ending, context, timeout, attempt);
         });
     }
 
@@ -248,55 +411,6 @@ public class SessionCoordinator {
     }
 
     /**
-     * Ends an active framework session and then propagates the transition to the project integration.
-     *
-     * @param sessionKey Session key to end
-     * @param context    invocation context
-     * @param timeout    operation timeout
-     * @return ending outcome
-     */
-    public CompletionStage<Outcome<End>> end(
-            final Session.Key sessionKey,
-            final Context context,
-            final Timeout timeout) {
-        Assert.notNull(sessionKey, "Session key must not be null");
-        Assert.notNull(context, "Session ending context must not be null");
-        Assert.notNull(timeout, "Session ending timeout must not be null");
-        return end(sessionKey, context, timeout, 1);
-    }
-
-    /**
-     * Performs one bounded Session-ending transition attempt.
-     *
-     * @param sessionKey Session key
-     * @param context    invocation context
-     * @param timeout    operation timeout
-     * @param attempt    one-based attempt
-     * @return ending outcome
-     */
-    private CompletionStage<Outcome<End>> end(
-            final Session.Key sessionKey,
-            final Context context,
-            final Timeout timeout,
-            final int attempt) {
-        if (timeout.expired()) {
-            return completed(Outcome.failed(failure("Authentication Session ending exhausted its timeout")));
-        }
-        final String cacheKey = key(sessionKey);
-        final CompletionStage<ExpiringValue<Session>> lookup;
-        try {
-            lookup = sessionCache.find(cacheKey);
-        } catch (RuntimeException cause) {
-            return completed(Outcome.failed(failure("Authentication Session cache lookup failed")));
-        }
-        if (lookup == null) {
-            return completed(Outcome.failed(failure("Authentication Session cache returned no lookup stage")));
-        }
-        return lookup.handle((stored, cause) -> cause == null ? stored : null)
-                .thenCompose(stored -> transition(cacheKey, sessionKey, stored, context, timeout, attempt));
-    }
-
-    /**
      * Performs one atomic transition from active to ending Session state.
      *
      * @param cacheKey     derived cache key
@@ -353,120 +467,6 @@ public class SessionCoordinator {
                         : end(requestedKey, context, timeout, attempt + 1);
             }
             return notifyEnded(cacheKey, endingValue, context, timeout, attempt);
-        });
-    }
-
-    /**
-     * Notifies the project that a Session is ending.
-     *
-     * @param cacheKey derived cache key
-     * @param ending   current ending state
-     * @param context  invocation context
-     * @param timeout  operation timeout
-     * @param attempt  one-based attempt
-     * @return ending outcome
-     */
-    private CompletionStage<Outcome<End>> notifyEnded(
-            final String cacheKey,
-            final ExpiringValue<Session> ending,
-            final Context context,
-            final Timeout timeout,
-            final int attempt) {
-        final CompletionStage<Outcome<Void>> stage;
-        try {
-            stage = sessionWorker.end(new SessionWorker.Binding(sourceId, ending.value()), context, timeout);
-        } catch (RuntimeException cause) {
-            return completed(Outcome.failed(failure("Project Session ending failed")));
-        }
-        if (stage == null) {
-            return completed(Outcome.failed(failure("Project Session worker returned no ending stage")));
-        }
-        return stage.handle((outcome, cause) -> cause == null ? outcome : null).thenCompose(outcome -> {
-            if (outcome == null || outcome instanceof Outcome.Failed<Void>) {
-                return completed(Outcome.failed(failure("Project Session ending failed")));
-            }
-            if (outcome instanceof Outcome.Rejected<Void> rejected) {
-                return completed(Outcome.rejected(rejected.failure()));
-            }
-            return commitEnded(cacheKey, ending, context, timeout, attempt);
-        });
-    }
-
-    /**
-     * Commits the framework terminal state only after the project has confirmed its idempotent ending operation.
-     *
-     * @param cacheKey derived Session cache key
-     * @param ending   current ending state
-     * @param context  invocation context
-     * @param timeout  operation timeout
-     * @param attempt  one-based attempt
-     * @return finalization outcome
-     */
-    private CompletionStage<Outcome<End>> commitEnded(
-            final String cacheKey,
-            final ExpiringValue<Session> ending,
-            final Context context,
-            final Timeout timeout,
-            final int attempt) {
-        if (timeout.expired()) {
-            return completed(Outcome.failed(failure("Authentication Session ending exhausted its timeout")));
-        }
-        final Session current = ending.value();
-        final Session ended = new Session(current.key(), Session.State.ENDED, current.issuedAt(), current.expiresAt());
-        final CompletionStage<Boolean> replacement;
-        try {
-            replacement = sessionCache.refresh(cacheKey, ending, new ExpiringValue<>(ended, ending.expiresAt()));
-        } catch (RuntimeException cause) {
-            return completed(Outcome.failed(failure("Authentication Session finalization failed")));
-        }
-        if (replacement == null) {
-            return completed(Outcome.failed(failure("Authentication Session cache returned no finalization stage")));
-        }
-        return replacement.handle((replaced, cause) -> cause == null ? replaced : null).thenCompose(replaced -> {
-            if (Boolean.TRUE.equals(replaced)) {
-                return completed(Outcome.succeeded(End.ENDED));
-            }
-            if (replaced == null) {
-                return completed(Outcome.failed(failure("Authentication Session finalization failed")));
-            }
-            return confirmFinalState(cacheKey, current.key(), context, timeout, attempt);
-        });
-    }
-
-    /**
-     * Re-reads a concurrently changed session and accepts only the exact terminal state.
-     *
-     * @param cacheKey   derived Session cache key
-     * @param sessionKey public Session key
-     * @param context    invocation context
-     * @param timeout    operation timeout
-     * @param attempt    one-based attempt
-     * @return confirmed terminal outcome
-     */
-    private CompletionStage<Outcome<End>> confirmFinalState(
-            final String cacheKey,
-            final Session.Key sessionKey,
-            final Context context,
-            final Timeout timeout,
-            final int attempt) {
-        final CompletionStage<ExpiringValue<Session>> lookup;
-        try {
-            lookup = sessionCache.find(cacheKey);
-        } catch (RuntimeException cause) {
-            return completed(Outcome.failed(failure("Authentication Session finalization lookup failed")));
-        }
-        if (lookup == null) {
-            return completed(Outcome.failed(failure("Authentication Session cache returned no finalization lookup")));
-        }
-        return lookup.handle((stored, cause) -> cause == null ? stored : null).thenCompose(stored -> {
-            if (stored != null && stored.value() != null && sessionKey.equals(stored.value().key())
-                    && stored.value().state() == Session.State.ENDED) {
-                return completed(Outcome.succeeded(End.ENDED));
-            }
-            if (attempt >= Normal._3) {
-                return completed(Outcome.failed(failure("Authentication Session finalization changed concurrently")));
-            }
-            return end(sessionKey, context, timeout, attempt + 1);
         });
     }
 

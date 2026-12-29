@@ -30,11 +30,11 @@ import java.io.Serializable;
 public interface NLPWord extends Serializable {
 
     /**
-     * Retrieves the textual content of this word.
+     * Retrieves the ending character offset of this word within the original text. The offset is 0-based and exclusive.
      *
-     * @return The text of the word as a {@link String}.
+     * @return The ending position (exclusive) of the word.
      */
-    String getText();
+    int getEndOffset();
 
     /**
      * Retrieves the starting character offset of this word within the original text. The offset is 0-based.
@@ -44,10 +44,10 @@ public interface NLPWord extends Serializable {
     int getStartOffset();
 
     /**
-     * Retrieves the ending character offset of this word within the original text. The offset is 0-based and exclusive.
+     * Retrieves the textual content of this word.
      *
-     * @return The ending position (exclusive) of the word.
+     * @return The text of the word as a {@link String}.
      */
-    int getEndOffset();
+    String getText();
 
 }

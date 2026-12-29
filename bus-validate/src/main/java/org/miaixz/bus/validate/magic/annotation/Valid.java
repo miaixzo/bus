@@ -32,12 +32,12 @@ import java.lang.annotation.*;
 public @interface Valid {
 
     /**
-     * Specifies the properties to be validated. For example: `{"id", "name"}`. If empty, all properties are considered
-     * for validation unless explicitly skipped.
+     * Specifies whether to perform a deep validation on the object's properties. If {@code true}, the validator will
+     * recursively validate the fields of the annotated object.
      *
-     * @return an array of property names to validate.
+     * @return {@code true} for deep validation, {@code false} otherwise.
      */
-    String[] value() default {};
+    boolean inside() default true;
 
     /**
      * Specifies the properties to be ignored during validation. For example: `{"created", "creator"}`.
@@ -47,11 +47,11 @@ public @interface Valid {
     String[] skip() default {};
 
     /**
-     * Specifies whether to perform a deep validation on the object's properties. If {@code true}, the validator will
-     * recursively validate the fields of the annotated object.
+     * Specifies the properties to be validated. For example: `{"id", "name"}`. If empty, all properties are considered
+     * for validation unless explicitly skipped.
      *
-     * @return {@code true} for deep validation, {@code false} otherwise.
+     * @return an array of property names to validate.
      */
-    boolean inside() default true;
+    String[] value() default {};
 
 }

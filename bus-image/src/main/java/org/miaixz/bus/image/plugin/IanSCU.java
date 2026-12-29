@@ -136,106 +136,31 @@ public class IanSCU {
     }
 
     /**
-     * Sets a suffix to be used for generating UIDs. (Not currently used in this implementation).
+     * Adds a pre-formatted IAN dataset to the map of notifications to be sent.
      *
-     * @param uidSuffix The UID suffix string.
+     * @param iuid The SOP Instance UID of the IAN object.
+     * @param ian  The IAN dataset.
+     * @return {@code true} always.
      */
-    public void setUIDSuffix(String uidSuffix) {
-        this.uidSuffix = uidSuffix;
+    public boolean addIAN(String iuid, Attributes ian) {
+        map.put(iuid, ian);
+        return true;
     }
 
     /**
-     * Sets the transfer syntaxes to be proposed in the association request for IAN and Verification SOP classes.
+     * Adds a DICOM instance to the list of notifications to be sent. Instances are grouped by Study Instance UID.
      *
-     * @param tss An array of transfer syntax UIDs.
+     * @param inst The attributes of the DICOM instance.
+     * @return {@code true} if the instance was added successfully, {@code false} if it lacks a Study Instance UID.
      */
-    public void setTransferSyntaxes(String[] tss) {
-        rq.addPresentationContext(new PresentationContext(1, UID.Verification.uid, UID.ImplicitVRLittleEndian.uid));
-        rq.addPresentationContext(new PresentationContext(3, UID.InstanceAvailabilityNotification.uid, tss));
-    }
+    public boolean addInstance(Attributes inst) {
+        String suid = inst.getString(Tag.StudyInstanceUID);
+        if (suid == null)
+            return false;
 
-    /**
-     * Sets the SOP Instance UID of the Performed Procedure Step to be referenced in the IAN.
-     *
-     * @param refPpsIUID The SOP Instance UID.
-     */
-    public void setRefPpsIUID(String refPpsIUID) {
-        this.refPpsIUID = refPpsIUID;
-    }
-
-    /**
-     * Sets the SOP Class UID of the Performed Procedure Step to be referenced.
-     *
-     * @param refPpsCUID The SOP Class UID.
-     */
-    public void setRefPpsCUID(String refPpsCUID) {
-        this.refPpsCUID = refPpsCUID;
-    }
-
-    /**
-     * Sets the availability status for the instances in the notification (e.g., "ONLINE", "OFFLINE").
-     *
-     * @param availability The availability status string.
-     */
-    public void setAvailability(String availability) {
-        this.availability = availability;
-    }
-
-    /**
-     * Gets the Retrieve AE Title. If not explicitly set, it returns the AE title of this SCU.
-     *
-     * @return The Retrieve AE Title.
-     */
-    public String getRetrieveAET() {
-        return retrieveAET != null ? retrieveAET : ae.getAETitle();
-    }
-
-    /**
-     * Sets the AE Title from which the instances can be retrieved.
-     *
-     * @param retrieveAET The Retrieve AE Title.
-     */
-    public void setRetrieveAET(String retrieveAET) {
-        this.retrieveAET = retrieveAET;
-    }
-
-    /**
-     * Sets the URL from which the instances can be retrieved.
-     *
-     * @param retrieveURL The Retrieve URL.
-     */
-    public void setRetrieveURL(String retrieveURL) {
-        this.retrieveURL = retrieveURL;
-    }
-
-    /**
-     * Sets the URI from which the instances can be retrieved.
-     *
-     * @param retrieveURI The Retrieve URI.
-     */
-    public void setRetrieveURI(String retrieveURI) {
-        this.retrieveURI = retrieveURI;
-    }
-
-    /**
-     * Sets the Retrieve Location UID.
-     *
-     * @param retrieveUID The Retrieve Location UID.
-     */
-    public void setRetrieveUID(String retrieveUID) {
-        this.retrieveUID = retrieveUID;
-    }
-
-    /**
-     * Establishes a DICOM association with the remote AE.
-     *
-     * @throws IOException              if an I/O error occurs.
-     * @throws InterruptedException     if the connection is interrupted.
-     * @throws InternalException        if a configuration error occurs.
-     * @throws GeneralSecurityException if a security error occurs.
-     */
-    public void open() throws IOException, InterruptedException, InternalException, GeneralSecurityException {
-        as = ae.connect(conn, remote, rq);
+        Attributes ian = map.computeIfAbsent(suid, k -> createIAN(inst));
+        updateIAN(ian, inst);
+        return true;
     }
 
     /**
@@ -261,6 +186,27 @@ public class IanSCU {
     }
 
     /**
+     * Gets the Retrieve AE Title. If not explicitly set, it returns the AE title of this SCU.
+     *
+     * @return The Retrieve AE Title.
+     */
+    public String getRetrieveAET() {
+        return retrieveAET != null ? retrieveAET : ae.getAETitle();
+    }
+
+    /**
+     * Establishes a DICOM association with the remote AE.
+     *
+     * @throws IOException              if an I/O error occurs.
+     * @throws InterruptedException     if the connection is interrupted.
+     * @throws InternalException        if a configuration error occurs.
+     * @throws GeneralSecurityException if a security error occurs.
+     */
+    public void open() throws IOException, InterruptedException, InternalException, GeneralSecurityException {
+        as = ae.connect(conn, remote, rq);
+    }
+
+    /**
      * Sends all collected Instance Availability Notifications.
      *
      * @throws IOException          if an I/O error occurs.
@@ -272,42 +218,85 @@ public class IanSCU {
     }
 
     /**
-     * Sends a single IAN N-CREATE message.
+     * Sets the availability status for the instances in the notification (e.g., "ONLINE", "OFFLINE").
      *
-     * @param ian The IAN dataset to send.
-     * @throws IOException          if an I/O error occurs.
-     * @throws InterruptedException if the operation is interrupted.
+     * @param availability The availability status string.
      */
-    private void sendIan(Attributes ian) throws IOException, InterruptedException {
-        as.ncreate(UID.InstanceAvailabilityNotification.uid, null, ian, null, new DimseRSPHandler(as.nextMessageID()));
+    public void setAvailability(String availability) {
+        this.availability = availability;
     }
 
     /**
-     * Adds a DICOM instance to the list of notifications to be sent. Instances are grouped by Study Instance UID.
+     * Sets the SOP Class UID of the Performed Procedure Step to be referenced.
      *
-     * @param inst The attributes of the DICOM instance.
-     * @return {@code true} if the instance was added successfully, {@code false} if it lacks a Study Instance UID.
+     * @param refPpsCUID The SOP Class UID.
      */
-    public boolean addInstance(Attributes inst) {
-        String suid = inst.getString(Tag.StudyInstanceUID);
-        if (suid == null)
-            return false;
-
-        Attributes ian = map.computeIfAbsent(suid, k -> createIAN(inst));
-        updateIAN(ian, inst);
-        return true;
+    public void setRefPpsCUID(String refPpsCUID) {
+        this.refPpsCUID = refPpsCUID;
     }
 
     /**
-     * Adds a pre-formatted IAN dataset to the map of notifications to be sent.
+     * Sets the SOP Instance UID of the Performed Procedure Step to be referenced in the IAN.
      *
-     * @param iuid The SOP Instance UID of the IAN object.
-     * @param ian  The IAN dataset.
-     * @return {@code true} always.
+     * @param refPpsIUID The SOP Instance UID.
      */
-    public boolean addIAN(String iuid, Attributes ian) {
-        map.put(iuid, ian);
-        return true;
+    public void setRefPpsIUID(String refPpsIUID) {
+        this.refPpsIUID = refPpsIUID;
+    }
+
+    /**
+     * Sets the AE Title from which the instances can be retrieved.
+     *
+     * @param retrieveAET The Retrieve AE Title.
+     */
+    public void setRetrieveAET(String retrieveAET) {
+        this.retrieveAET = retrieveAET;
+    }
+
+    /**
+     * Sets the Retrieve Location UID.
+     *
+     * @param retrieveUID The Retrieve Location UID.
+     */
+    public void setRetrieveUID(String retrieveUID) {
+        this.retrieveUID = retrieveUID;
+    }
+
+    /**
+     * Sets the URI from which the instances can be retrieved.
+     *
+     * @param retrieveURI The Retrieve URI.
+     */
+    public void setRetrieveURI(String retrieveURI) {
+        this.retrieveURI = retrieveURI;
+    }
+
+    /**
+     * Sets the URL from which the instances can be retrieved.
+     *
+     * @param retrieveURL The Retrieve URL.
+     */
+    public void setRetrieveURL(String retrieveURL) {
+        this.retrieveURL = retrieveURL;
+    }
+
+    /**
+     * Sets the transfer syntaxes to be proposed in the association request for IAN and Verification SOP classes.
+     *
+     * @param tss An array of transfer syntax UIDs.
+     */
+    public void setTransferSyntaxes(String[] tss) {
+        rq.addPresentationContext(new PresentationContext(1, UID.Verification.uid, UID.ImplicitVRLittleEndian.uid));
+        rq.addPresentationContext(new PresentationContext(3, UID.InstanceAvailabilityNotification.uid, tss));
+    }
+
+    /**
+     * Sets a suffix to be used for generating UIDs. (Not currently used in this implementation).
+     *
+     * @param uidSuffix The UID suffix string.
+     */
+    public void setUIDSuffix(String uidSuffix) {
+        this.uidSuffix = uidSuffix;
     }
 
     /**
@@ -329,6 +318,37 @@ public class IanSCU {
         ian.newSequence(Tag.ReferencedSeriesSequence, 1);
         ian.setString(Tag.StudyInstanceUID, VR.UI, inst.getString(Tag.StudyInstanceUID));
         return ian;
+    }
+
+    /**
+     * Finds or creates a Referenced Series Sequence item for a given instance.
+     *
+     * @param refSeriesSeq The sequence of referenced series.
+     * @param inst         The instance whose series is to be found or created.
+     * @return The found or newly created Referenced Series item.
+     */
+    private Attributes getRefSeries(Sequence refSeriesSeq, Attributes inst) {
+        String suid = inst.getString(Tag.SeriesInstanceUID);
+        for (Attributes refSeries : refSeriesSeq) {
+            if (suid.equals(refSeries.getString(Tag.SeriesInstanceUID)))
+                return refSeries;
+        }
+        Attributes refSeries = new Attributes(2);
+        refSeries.newSequence(Tag.ReferencedSOPSequence, 10);
+        refSeries.setString(Tag.SeriesInstanceUID, VR.CS, suid);
+        refSeriesSeq.add(refSeries);
+        return refSeries;
+    }
+
+    /**
+     * Sends a single IAN N-CREATE message.
+     *
+     * @param ian The IAN dataset to send.
+     * @throws IOException          if an I/O error occurs.
+     * @throws InterruptedException if the operation is interrupted.
+     */
+    private void sendIan(Attributes ian) throws IOException, InterruptedException {
+        as.ncreate(UID.InstanceAvailabilityNotification.uid, null, ian, null, new DimseRSPHandler(as.nextMessageID()));
     }
 
     /**
@@ -354,26 +374,6 @@ public class IanSCU {
         if (retrieveUID != null)
             refSOP.setString(Tag.RetrieveLocationUID, VR.UI, retrieveUID);
         refSOPSeq.add(refSOP);
-    }
-
-    /**
-     * Finds or creates a Referenced Series Sequence item for a given instance.
-     *
-     * @param refSeriesSeq The sequence of referenced series.
-     * @param inst         The instance whose series is to be found or created.
-     * @return The found or newly created Referenced Series item.
-     */
-    private Attributes getRefSeries(Sequence refSeriesSeq, Attributes inst) {
-        String suid = inst.getString(Tag.SeriesInstanceUID);
-        for (Attributes refSeries : refSeriesSeq) {
-            if (suid.equals(refSeries.getString(Tag.SeriesInstanceUID)))
-                return refSeries;
-        }
-        Attributes refSeries = new Attributes(2);
-        refSeries.newSequence(Tag.ReferencedSOPSequence, 10);
-        refSeries.setString(Tag.SeriesInstanceUID, VR.CS, suid);
-        refSeriesSeq.add(refSeries);
-        return refSeries;
     }
 
 }

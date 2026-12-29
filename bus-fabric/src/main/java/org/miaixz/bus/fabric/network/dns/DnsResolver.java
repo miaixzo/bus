@@ -106,17 +106,6 @@ public class DnsResolver {
     }
 
     /**
-     * Returns the system DNS resolver.
-     *
-     * @return process-wide resolver backed by the default system lookup contract
-     */
-    public static DnsResolver system() {
-        return Instances.get(
-                DnsResolver.class.getName() + ".system",
-                () -> new DnsResolver(systemResolver(), EventObserver.noop()));
-    }
-
-    /**
      * Wraps a resolver.
      *
      * @param resolver non-null backend performing uncached lookups
@@ -125,34 +114,6 @@ public class DnsResolver {
      */
     public static DnsResolver of(final Resolver resolver) {
         return new DnsResolver(resolver, EventObserver.noop());
-    }
-
-    /**
-     * Waits for a shared synchronous resolution and restores its cause.
-     *
-     * @param future shared resolution future
-     * @return completed DNS result
-     */
-    private static DnsResult await(final CompletableFuture<DnsResult> future) {
-        try {
-            return future.join();
-        } catch (final CompletionException failure) {
-            final Throwable cause = failure.getCause();
-            if (cause instanceof RuntimeException runtime) {
-                throw runtime;
-            }
-            throw failure;
-        }
-    }
-
-    /**
-     * Returns the shared system resolver contract.
-     *
-     * @return system resolver contract
-     */
-    private static Resolver systemResolver() {
-        return Instances.get(DnsResolver.class.getName() + ".systemResolver", () -> new Resolver() {
-        });
     }
 
     /**
@@ -244,6 +205,30 @@ public class DnsResolver {
     }
 
     /**
+     * Returns the system DNS resolver.
+     *
+     * @return process-wide resolver backed by the default system lookup contract
+     */
+    public static DnsResolver system() {
+        return Instances.get(
+                DnsResolver.class.getName() + ".system",
+                () -> new DnsResolver(systemResolver(), EventObserver.noop()));
+    }
+
+    /**
+     * Returns an observer-isolated wrapper over the same backend.
+     *
+     * @param observer non-null observer for the returned view
+     * @return resolver view sharing backend, cache, runtime services, and in-flight requests
+     * @throws ValidateException if {@code observer} is {@code null}
+     */
+    public DnsResolver withObserver(final EventObserver observer) {
+        return new DnsResolver(backend,
+                Assert.notNull(observer, () -> new ValidateException("DNS observer must not be null")), state,
+                runtimeClock, dispatcher);
+    }
+
+    /**
      * Returns a resolver view that borrows the supplied runtime services while sharing resolution state.
      *
      * @param clock      time source used for cache expiry
@@ -258,16 +243,45 @@ public class DnsResolver {
     }
 
     /**
-     * Returns an observer-isolated wrapper over the same backend.
+     * Waits for a shared synchronous resolution and restores its cause.
      *
-     * @param observer non-null observer for the returned view
-     * @return resolver view sharing backend, cache, runtime services, and in-flight requests
-     * @throws ValidateException if {@code observer} is {@code null}
+     * @param future shared resolution future
+     * @return completed DNS result
      */
-    public DnsResolver withObserver(final EventObserver observer) {
-        return new DnsResolver(backend,
-                Assert.notNull(observer, () -> new ValidateException("DNS observer must not be null")), state,
-                runtimeClock, dispatcher);
+    private static DnsResult await(final CompletableFuture<DnsResult> future) {
+        try {
+            return future.join();
+        } catch (final CompletionException failure) {
+            final Throwable cause = failure.getCause();
+            if (cause instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            throw failure;
+        }
+    }
+
+    /**
+     * Publishes a capacity-limited cache entry, evicting one concurrent-map entry when necessary.
+     *
+     * @param host   normalized cache key
+     * @param result resolution result to cache
+     * @param now    current monotonic time in nanoseconds
+     */
+    private void cache(final String host, final DnsResult result, final long now) {
+        long ttl = result.empty() ? Builder.DNS_RESOLVER_NEGATIVE_TTL_NANOS
+                : result.hasTtl() ? result.ttl().toNanos() : Builder.DNS_RESOLVER_DEFAULT_POSITIVE_TTL_NANOS;
+        if (ttl <= 0L) {
+            return;
+        }
+        if (state.cache.size() >= Normal._1024 && !state.cache.containsKey(host)) {
+            final var iterator = state.cache.entrySet().iterator();
+            if (iterator.hasNext()) {
+                final Map.Entry<String, CacheEntry> victim = iterator.next();
+                state.cache.remove(victim.getKey(), victim.getValue());
+            }
+        }
+        final long expiresAt = now > Long.MAX_VALUE - ttl ? Long.MAX_VALUE : now + ttl;
+        state.cache.put(host, new CacheEntry(result, expiresAt));
     }
 
     /**
@@ -286,6 +300,26 @@ public class DnsResolver {
         } finally {
             state.inFlight.remove(host, future);
         }
+    }
+
+    /**
+     * Emits an event.
+     *
+     * @param marker      DNS lifecycle marker to publish
+     * @param host        normalized host associated with the lookup
+     * @param cause       failure attached to the event, or {@code null}
+     * @param clock       operation clock
+     * @param operationId identifier correlating start and terminal events
+     */
+    private void emit(
+            final ObservationMarker marker,
+            final String host,
+            final Throwable cause,
+            final Clock clock,
+            final String operationId) {
+        observer.emit(
+                FabricEvent.builder(marker, clock).tag(Builder.TAG_OPERATION_ID, operationId).tag(Builder.HOST, host)
+                        .cause(cause).build());
     }
 
     /**
@@ -346,47 +380,22 @@ public class DnsResolver {
     }
 
     /**
-     * Publishes a capacity-limited cache entry, evicting one concurrent-map entry when necessary.
+     * Returns the shared system resolver contract.
      *
-     * @param host   normalized cache key
-     * @param result resolution result to cache
-     * @param now    current monotonic time in nanoseconds
+     * @return system resolver contract
      */
-    private void cache(final String host, final DnsResult result, final long now) {
-        long ttl = result.empty() ? Builder.DNS_RESOLVER_NEGATIVE_TTL_NANOS
-                : result.hasTtl() ? result.ttl().toNanos() : Builder.DNS_RESOLVER_DEFAULT_POSITIVE_TTL_NANOS;
-        if (ttl <= 0L) {
-            return;
-        }
-        if (state.cache.size() >= Normal._1024 && !state.cache.containsKey(host)) {
-            final var iterator = state.cache.entrySet().iterator();
-            if (iterator.hasNext()) {
-                final Map.Entry<String, CacheEntry> victim = iterator.next();
-                state.cache.remove(victim.getKey(), victim.getValue());
-            }
-        }
-        final long expiresAt = now > Long.MAX_VALUE - ttl ? Long.MAX_VALUE : now + ttl;
-        state.cache.put(host, new CacheEntry(result, expiresAt));
+    private static Resolver systemResolver() {
+        return Instances.get(DnsResolver.class.getName() + ".systemResolver", () -> new Resolver() {
+        });
     }
 
     /**
-     * Emits an event.
+     * DNS cache record with a monotonic expiration deadline.
      *
-     * @param marker      DNS lifecycle marker to publish
-     * @param host        normalized host associated with the lookup
-     * @param cause       failure attached to the event, or {@code null}
-     * @param clock       operation clock
-     * @param operationId identifier correlating start and terminal events
+     * @param result    resolved addresses and optional backend TTL
+     * @param expiresAt expiration deadline in {@link Clock#nanos()} units
      */
-    private void emit(
-            final ObservationMarker marker,
-            final String host,
-            final Throwable cause,
-            final Clock clock,
-            final String operationId) {
-        observer.emit(
-                FabricEvent.builder(marker, clock).tag(Builder.TAG_OPERATION_ID, operationId).tag(Builder.HOST, host)
-                        .cause(cause).build());
+    private record CacheEntry(DnsResult result, long expiresAt) {
     }
 
     /**
@@ -408,15 +417,6 @@ public class DnsResolver {
          */
         private final ConcurrentHashMap<String, CompletableFuture<DnsResult>> inFlight = new ConcurrentHashMap<>();
 
-    }
-
-    /**
-     * DNS cache record with a monotonic expiration deadline.
-     *
-     * @param result    resolved addresses and optional backend TTL
-     * @param expiresAt expiration deadline in {@link Clock#nanos()} units
-     */
-    private record CacheEntry(DnsResult result, long expiresAt) {
     }
 
 }

@@ -171,6 +171,51 @@ public class LinkedInManifest implements VendorManifest<LinkedInOptions> {
     }
 
     /**
+     * Returns non-sensitive LinkedIn management metadata.
+     *
+     * @return immutable presentation metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("LinkedIn", "LinkedIn OpenID Connect sign-in", "linkedin");
+    }
+
+    /**
+     * Resolves the sole supported current LinkedIn variant.
+     *
+     * @param variant requested variant
+     * @return immutable default manifest
+     * @throws ValidateException if another variant is requested
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (!DEFAULT.equals(variant)) {
+            throw new ValidateException("LinkedIn Vendor variant is not supported");
+        }
+        return VARIANT;
+    }
+
+    /**
+     * Returns the immutable single LinkedIn variant manifest.
+     *
+     * @return single-element variant list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable LinkedIn routing identifier.
+     *
+     * @return LinkedIn platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Creates one immutable exact LinkedIn migration or wire-deviation declaration.
      *
      * @param operation    affected operation
@@ -191,51 +236,6 @@ public class LinkedInManifest implements VendorManifest<LinkedInOptions> {
             final Http.Method method,
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, standardName, mediaType, method, enveloped);
-    }
-
-    /**
-     * Returns the stable LinkedIn routing identifier.
-     *
-     * @return LinkedIn platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive LinkedIn management metadata.
-     *
-     * @return immutable presentation metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("LinkedIn", "LinkedIn OpenID Connect sign-in", "linkedin");
-    }
-
-    /**
-     * Returns the immutable single LinkedIn variant manifest.
-     *
-     * @return single-element variant list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Resolves the sole supported current LinkedIn variant.
-     *
-     * @param variant requested variant
-     * @return immutable default manifest
-     * @throws ValidateException if another variant is requested
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (!DEFAULT.equals(variant)) {
-            throw new ValidateException("LinkedIn Vendor variant is not supported");
-        }
-        return VARIANT;
     }
 
 }

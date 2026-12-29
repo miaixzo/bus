@@ -49,16 +49,6 @@ public class DataWriterAdapter implements DataWriter {
     }
 
     /**
-     * Executes the for attributes operation.
-     *
-     * @param data the data.
-     * @return the operation result.
-     */
-    public static DataWriterAdapter forAttributes(Attributes data) {
-        return data != null ? new DataWriterAdapter(data) : null;
-    }
-
-    /**
      * Writes the to.
      *
      * @param out   the out.
@@ -70,6 +60,16 @@ public class DataWriterAdapter implements DataWriter {
         ImageOutputStream dos = new ImageOutputStream(out, tsuid);
         dos.writeDataset(null, data);
         dos.finish();
+    }
+
+    /**
+     * Executes the for attributes operation.
+     *
+     * @param data the data.
+     * @return the operation result.
+     */
+    public static DataWriterAdapter forAttributes(Attributes data) {
+        return data != null ? new DataWriterAdapter(data) : null;
     }
 
     /**

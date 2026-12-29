@@ -101,12 +101,12 @@ public class PptStyle {
     }
 
     /**
-     * Returns the font object.
+     * Returns the text alignment.
      *
-     * @return the {@link Font}
+     * @return the {@link TextParagraph.TextAlign}, or {@code null} if not set
      */
-    public Font font() {
-        return font;
+    public TextParagraph.TextAlign align() {
+        return align;
     }
 
     /**
@@ -116,15 +116,6 @@ public class PptStyle {
      */
     public Color color() {
         return color;
-    }
-
-    /**
-     * Returns the text alignment.
-     *
-     * @return the {@link TextParagraph.TextAlign}, or {@code null} if not set
-     */
-    public TextParagraph.TextAlign align() {
-        return align;
     }
 
     /**
@@ -151,6 +142,15 @@ public class PptStyle {
         if (null != align) {
             paragraph.setTextAlign(align);
         }
+    }
+
+    /**
+     * Returns the font object.
+     *
+     * @return the {@link Font}
+     */
+    public Font font() {
+        return font;
     }
 
 }

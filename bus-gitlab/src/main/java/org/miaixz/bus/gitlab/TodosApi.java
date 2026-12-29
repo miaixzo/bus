@@ -45,49 +45,6 @@ public class TodosApi extends AbstractApi {
     }
 
     /**
-     * Get a List of pending todos for the current user.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /todos</code>
-     * </pre>
-     *
-     * @return a List of pending Todos for the current user
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Todo> getPendingTodos() throws RelevantException {
-        return (getTodos(null, null, null, null, TodoState.PENDING, null, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a Pager of pending todos for the current user.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /todos</code>
-     * </pre>
-     *
-     * @param itemsPerPage the number of todo that will be fetched per page
-     * @return a Pager containing the pending Todos for the current user
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<Todo> getPendingTodos(int itemsPerPage) throws RelevantException {
-        return (getTodos(null, null, null, null, TodoState.PENDING, null, itemsPerPage));
-    }
-
-    /**
-     * Get a Stream of pending todos for the current user.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /todos</code>
-     * </pre>
-     *
-     * @return a Stream containing the pending Todos for the user
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Todo> getPendingTodosStream() throws RelevantException {
-        return (getTodos(null, null, null, null, TodoState.PENDING, null, getDefaultPerPage()).stream());
-    }
-
-    /**
      * Get a List of done todos for the current user.
      *
      * <pre>
@@ -131,6 +88,49 @@ public class TodosApi extends AbstractApi {
     }
 
     /**
+     * Get a List of pending todos for the current user.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /todos</code>
+     * </pre>
+     *
+     * @return a List of pending Todos for the current user
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Todo> getPendingTodos() throws RelevantException {
+        return (getTodos(null, null, null, null, TodoState.PENDING, null, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a Pager of pending todos for the current user.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /todos</code>
+     * </pre>
+     *
+     * @param itemsPerPage the number of todo that will be fetched per page
+     * @return a Pager containing the pending Todos for the current user
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Todo> getPendingTodos(int itemsPerPage) throws RelevantException {
+        return (getTodos(null, null, null, null, TodoState.PENDING, null, itemsPerPage));
+    }
+
+    /**
+     * Get a Stream of pending todos for the current user.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /todos</code>
+     * </pre>
+     *
+     * @return a Stream containing the pending Todos for the user
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Todo> getPendingTodosStream() throws RelevantException {
+        return (getTodos(null, null, null, null, TodoState.PENDING, null, getDefaultPerPage()).stream());
+    }
+
+    /**
      * Get a List of all todos that match the provided filter params.
      *
      * <pre>
@@ -155,33 +155,6 @@ public class TodosApi extends AbstractApi {
             TodoState state,
             TodoType type) throws RelevantException {
         return (getTodos(action, authorId, projectId, groupId, state, type, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a List of all todos that match the provided filter params.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /todos</code>
-     * </pre>
-     *
-     * @param action    the action to be filtered. Can be assigned, mentioned, build_failed, marked, approval_required,
-     *                  unmergeable or directly_addressed.
-     * @param authorId  the ID of an author
-     * @param projectId the ID of a project
-     * @param groupId   the ID of a group
-     * @param state     the state of the todo. Can be either pending or done
-     * @param type      the type of a todo. Can be either Issue or MergeRequest
-     * @return Stream of Todo instances
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Todo> getTodosStream(
-            TodoAction action,
-            Long authorId,
-            Long projectId,
-            Long groupId,
-            TodoState state,
-            TodoType type) throws RelevantException {
-        return (getTodos(action, authorId, projectId, groupId, state, type, getDefaultPerPage()).stream());
     }
 
     /**
@@ -218,6 +191,47 @@ public class TodosApi extends AbstractApi {
     }
 
     /**
+     * Get a List of all todos that match the provided filter params.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /todos</code>
+     * </pre>
+     *
+     * @param action    the action to be filtered. Can be assigned, mentioned, build_failed, marked, approval_required,
+     *                  unmergeable or directly_addressed.
+     * @param authorId  the ID of an author
+     * @param projectId the ID of a project
+     * @param groupId   the ID of a group
+     * @param state     the state of the todo. Can be either pending or done
+     * @param type      the type of a todo. Can be either Issue or MergeRequest
+     * @return Stream of Todo instances
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Todo> getTodosStream(
+            TodoAction action,
+            Long authorId,
+            Long projectId,
+            Long groupId,
+            TodoState state,
+            TodoType type) throws RelevantException {
+        return (getTodos(action, authorId, projectId, groupId, state, type, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Marks all pending todos for the current user as done.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /todos/mark_as_done</code>
+     * </pre>
+     *
+     * @throws RelevantException if any exception occurs
+     */
+    public void markAllAsDone() throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm();
+        post(Response.Status.NO_CONTENT, formData, "todos", "mark_as_done");
+    }
+
+    /**
      * Marks a single pending todo given by its ID for the current user as done. The todo marked as done is returned in
      * the response.
      *
@@ -233,20 +247,6 @@ public class TodosApi extends AbstractApi {
         GitLabApiForm formData = new GitLabApiForm();
         Response response = post(Response.Status.OK, formData, "todos", todoId, "mark_as_done");
         return (response.readEntity(Todo.class));
-    }
-
-    /**
-     * Marks all pending todos for the current user as done.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /todos/mark_as_done</code>
-     * </pre>
-     *
-     * @throws RelevantException if any exception occurs
-     */
-    public void markAllAsDone() throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm();
-        post(Response.Status.NO_CONTENT, formData, "todos", "mark_as_done");
     }
 
 }

@@ -76,6 +76,95 @@ public class VendorBinding<O extends VendorOptions<?>> implements VendorConnecto
     }
 
     /**
+     * Connects this complete binding through the shared build-time Vendor registration path.
+     *
+     * @param registry active Vendor registry
+     */
+    @Override
+    public void connect(final VendorRegistry registry) {
+        Assert.notNull(registry, "Vendor registry must not be null").bind(this);
+    }
+
+    /**
+     * Returns the stable platform key owned by this complete binding.
+     *
+     * @return stable Vendor platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return manifest.vendor();
+    }
+
+    /**
+     * Returns the immutable exact per-variant factory map.
+     *
+     * @return variant factories
+     */
+    public Map<Vendor.Variant, VendorAdapter.Factory<O>> factories() {
+        return adapterFactories;
+    }
+
+    /**
+     * Returns the registered immutable Vendor manifest.
+     *
+     * @return Vendor manifest
+     */
+    public VendorManifest<O> manifest() {
+        return manifest;
+    }
+
+    /**
+     * Creates a binding with explicit per-variant platform execution factories.
+     *
+     * @param manifest         registered platform manifest
+     * @param adapterFactories exact adapter factory map covering every declared variant
+     * @param optionFactories  exact Options factory map covering every declared variant
+     * @param <O>              exact immutable options type
+     * @return complete custom binding
+     */
+    public static <O extends VendorOptions<?>> VendorBinding<O> of(
+            final VendorManifest<O> manifest,
+            final Map<Vendor.Variant, VendorAdapter.Factory<O>> adapterFactories,
+            final Map<Vendor.Variant, VendorOptions.Factory<O>> optionFactories) {
+        return new VendorBinding<>(manifest, adapterFactories, optionFactories);
+    }
+
+    /**
+     * Returns the immutable exact per-variant Options factory map.
+     *
+     * @return variant Options factories
+     */
+    public Map<Vendor.Variant, VendorOptions.Factory<O>> optionFactories() {
+        return optionFactories;
+    }
+
+    /**
+     * Creates the checked adapter binding for one declared variant.
+     *
+     * @param variant declared Vendor variant
+     * @return checked adapter binding
+     */
+    AdapterBindings.Binding binding(final Vendor.Variant variant) {
+        final VendorAdapter.Factory<O> factory = adapterFactories
+                .get(Assert.notNull(variant, "Vendor binding variant must not be null"));
+        return AdapterBindings.binding(manifest, Assert.notNull(factory, "Vendor binding factory must not be null"));
+    }
+
+    /**
+     * Creates the checked Options binding for one declared variant.
+     *
+     * @param variant declared Vendor variant
+     * @return checked Options binding
+     */
+    OptionsBindings.Binding optionsBinding(final Vendor.Variant variant) {
+        final VendorManifest.Variant selected = manifest
+                .variant(Assert.notNull(variant, "Vendor binding variant must not be null"));
+        final VendorOptions.Factory<O> factory = optionFactories.get(variant);
+        return new OptionsBindings.Binding(manifest, selected,
+                Assert.notNull(factory, "Vendor binding Options factory must not be null"));
+    }
+
+    /**
      * Validates and freezes exact adapter factory coverage.
      *
      * @param <O>       concrete immutable Vendor options type
@@ -141,95 +230,6 @@ public class VendorBinding<O extends VendorOptions<?>> implements VendorConnecto
             throw new ValidateException("Vendor Options factories must exactly cover the defined variants");
         }
         return Map.copyOf(copy);
-    }
-
-    /**
-     * Creates a binding with explicit per-variant platform execution factories.
-     *
-     * @param manifest         registered platform manifest
-     * @param adapterFactories exact adapter factory map covering every declared variant
-     * @param optionFactories  exact Options factory map covering every declared variant
-     * @param <O>              exact immutable options type
-     * @return complete custom binding
-     */
-    public static <O extends VendorOptions<?>> VendorBinding<O> of(
-            final VendorManifest<O> manifest,
-            final Map<Vendor.Variant, VendorAdapter.Factory<O>> adapterFactories,
-            final Map<Vendor.Variant, VendorOptions.Factory<O>> optionFactories) {
-        return new VendorBinding<>(manifest, adapterFactories, optionFactories);
-    }
-
-    /**
-     * Returns the registered immutable Vendor manifest.
-     *
-     * @return Vendor manifest
-     */
-    public VendorManifest<O> manifest() {
-        return manifest;
-    }
-
-    /**
-     * Returns the stable platform key owned by this complete binding.
-     *
-     * @return stable Vendor platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return manifest.vendor();
-    }
-
-    /**
-     * Connects this complete binding through the shared build-time Vendor registration path.
-     *
-     * @param registry active Vendor registry
-     */
-    @Override
-    public void connect(final VendorRegistry registry) {
-        Assert.notNull(registry, "Vendor registry must not be null").bind(this);
-    }
-
-    /**
-     * Creates the checked adapter binding for one declared variant.
-     *
-     * @param variant declared Vendor variant
-     * @return checked adapter binding
-     */
-    AdapterBindings.Binding binding(final Vendor.Variant variant) {
-        final VendorAdapter.Factory<O> factory = adapterFactories
-                .get(Assert.notNull(variant, "Vendor binding variant must not be null"));
-        return AdapterBindings.binding(manifest, Assert.notNull(factory, "Vendor binding factory must not be null"));
-    }
-
-    /**
-     * Returns the immutable exact per-variant factory map.
-     *
-     * @return variant factories
-     */
-    public Map<Vendor.Variant, VendorAdapter.Factory<O>> factories() {
-        return adapterFactories;
-    }
-
-    /**
-     * Creates the checked Options binding for one declared variant.
-     *
-     * @param variant declared Vendor variant
-     * @return checked Options binding
-     */
-    OptionsBindings.Binding optionsBinding(final Vendor.Variant variant) {
-        final VendorManifest.Variant selected = manifest
-                .variant(Assert.notNull(variant, "Vendor binding variant must not be null"));
-        final VendorOptions.Factory<O> factory = optionFactories.get(variant);
-        return new OptionsBindings.Binding(manifest, selected,
-                Assert.notNull(factory, "Vendor binding Options factory must not be null"));
-    }
-
-    /**
-     * Returns the immutable exact per-variant Options factory map.
-     *
-     * @return variant Options factories
-     */
-    public Map<Vendor.Variant, VendorOptions.Factory<O>> optionFactories() {
-        return optionFactories;
     }
 
 }

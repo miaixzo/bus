@@ -86,14 +86,24 @@ public abstract class ConditionHandler<T, C> extends AbstractSqlHandler implemen
     }
 
     /**
-     * Returns the configuration scope handled by this instance, such as {@link Args#TENANT_KEY}.
-     * <p>
-     * This key is used to build configuration paths like "shared.{key}.xxx" or "{datasource}.{key}.xxx".
-     * </p>
+     * Reads the request-scoped SQL rewrite for a mapped statement.
      *
-     * @return the configuration key for this handler
+     * @param ms the mapped statement
+     * @return the rewritten SQL, or {@code null} when no rewrite exists
      */
-    protected abstract String scope();
+    protected String getSqlRewrite(MappedStatement ms) {
+        return SqlRewriteContext.get(ms.getId());
+    }
+
+    /**
+     * Stores the request-scoped SQL rewrite for a mapped statement.
+     *
+     * @param ms  the mapped statement
+     * @param sql the rewritten SQL
+     */
+    protected void putSqlRewrite(MappedStatement ms, String sql) {
+        SqlRewriteContext.put(ms.getId(), sql);
+    }
 
     /**
      * Returns the request- or thread-scoped Mapper override.
@@ -104,28 +114,6 @@ public abstract class ConditionHandler<T, C> extends AbstractSqlHandler implemen
      * @return the runtime configuration, or null if not set
      */
     protected abstract C capture();
-
-    /**
-     * Returns the global feature configuration initialized from application properties.
-     * <p>
-     * This value is used only when no runtime override or database-specific configuration is available.
-     * </p>
-     *
-     * @return the default configuration, or null if not initialized
-     */
-    protected abstract C defaults();
-
-    /**
-     * Builds the feature configuration for a specific data source key.
-     * <p>
-     * The supplied key is used only to select flattened Mapper properties; it does not select or expose a data source.
-     * </p>
-     *
-     * @param datasourceKey effective JDBC data source key
-     * @param properties    the properties to read configuration from
-     * @return database-specific configuration, or {@code null} when unavailable
-     */
-    protected abstract C derived(String datasourceKey, Properties properties);
 
     /**
      * Resolves the current feature configuration using this fixed priority:
@@ -185,20 +173,107 @@ public abstract class ConditionHandler<T, C> extends AbstractSqlHandler implemen
     }
 
     /**
-     * Clears the derived configuration cache when the properties instance changes.
+     * Returns the global feature configuration initialized from application properties.
+     * <p>
+     * This value is used only when no runtime override or database-specific configuration is available.
+     * </p>
      *
-     * @param currentProperties the current properties instance
+     * @return the default configuration, or null if not initialized
      */
-    private void refreshDerivedConfigCache(Properties currentProperties) {
-        if (cachedProperties == currentProperties) {
-            return;
-        }
-        synchronized (this) {
-            if (cachedProperties != currentProperties) {
-                derivedConfigCache.clear();
-                cachedProperties = currentProperties;
+    protected abstract C defaults();
+
+    /**
+     * Builds the feature configuration for a specific data source key.
+     * <p>
+     * The supplied key is used only to select flattened Mapper properties; it does not select or expose a data source.
+     * </p>
+     *
+     * @param datasourceKey effective JDBC data source key
+     * @param properties    the properties to read configuration from
+     * @return database-specific configuration, or {@code null} when unavailable
+     */
+    protected abstract C derived(String datasourceKey, Properties properties);
+
+    /**
+     * Returns whether this feature is enabled for the specified data source key.
+     *
+     * @param datasourceKey effective JDBC data source key
+     * @param properties    flattened mapper properties
+     * @return {@code true} by default
+     */
+    protected boolean enabled(String datasourceKey, Properties properties) {
+        return true;
+    }
+
+    /**
+     * Returns a database-specific property with a shared-property fallback.
+     * <p>
+     * Searches in order: {datasource}.{configKey}.{setting} -> shared.{configKey}.{setting} -> defaultValue
+     * </p>
+     *
+     * @param datasourceKey the datasource key
+     * @param settingKey    the specific setting key
+     * @param defaultValue  the default value if not found
+     * @return the property value
+     */
+    protected String find(String datasourceKey, String settingKey, String defaultValue) {
+        String specific = path(datasourceKey, settingKey);
+        String shared = path(settingKey);
+        return properties.getProperty(specific, properties.getProperty(shared, defaultValue));
+    }
+
+    /**
+     * Gets a fresh BoundSql from the original SqlSource (before any interceptor modifications). This ensures we get the
+     * correct SQL and parameter mappings for the current execution, not stale SQL from previous calls.
+     *
+     * @param ms        the MappedStatement
+     * @param parameter the parameter object
+     * @return a fresh BoundSql with correct SQL and parameter mappings
+     */
+    protected BoundSql getFreshBoundSql(MappedStatement ms, Object parameter) {
+        org.apache.ibatis.mapping.SqlSource originalSqlSource = getOriginalSqlSource(ms);
+        return originalSqlSource.getBoundSql(parameter);
+    }
+
+    /**
+     * Gets the original SqlSource from a MappedStatement, unwrapping our custom SqlSource if present.
+     *
+     * @param ms the MappedStatement
+     * @return the original SqlSource before any interceptor modifications
+     */
+    protected org.apache.ibatis.mapping.SqlSource getOriginalSqlSource(MappedStatement ms) {
+        org.apache.ibatis.mapping.SqlSource currentSqlSource = ms.getSqlSource();
+
+        // If current SqlSource is already our custom SqlSource, get the original from it
+        if (currentSqlSource instanceof SqlSource customSqlSource) {
+            try {
+                return (org.apache.ibatis.mapping.SqlSource) FieldKit.getFieldValue(customSqlSource, "sqlSource");
+            } catch (Exception e) {
+                Logger.warn(false, "Mapper", "Failed to get original SqlSource: {}", e.getMessage());
+                return currentSqlSource;
             }
         }
+
+        return currentSqlSource;
+    }
+
+    /**
+     * Returns a provider stored in the flattened Mapper properties.
+     *
+     * @param <P>           the provider type
+     * @param properties    mapper settings containing condition feature entries
+     * @param providerClass the provider class
+     * @return the provider instance, or null if not found
+     */
+    protected <P> P getProvider(Properties properties, Class<P> providerClass) {
+        if (properties == null) {
+            return null;
+        }
+        Object object = properties.get(Args.PROVIDER_KEY);
+        if (providerClass.isInstance(object)) {
+            return providerClass.cast(object);
+        }
+        return null;
     }
 
     /**
@@ -226,108 +301,6 @@ public abstract class ConditionHandler<T, C> extends AbstractSqlHandler implemen
      */
     protected String path(String settingKey) {
         return path(Args.SHARED_KEY, settingKey);
-    }
-
-    /**
-     * Returns a database-specific property with a shared-property fallback.
-     * <p>
-     * Searches in order: {datasource}.{configKey}.{setting} -> shared.{configKey}.{setting} -> defaultValue
-     * </p>
-     *
-     * @param datasourceKey the datasource key
-     * @param settingKey    the specific setting key
-     * @param defaultValue  the default value if not found
-     * @return the property value
-     */
-    protected String find(String datasourceKey, String settingKey, String defaultValue) {
-        String specific = path(datasourceKey, settingKey);
-        String shared = path(settingKey);
-        return properties.getProperty(specific, properties.getProperty(shared, defaultValue));
-    }
-
-    /**
-     * Returns a provider stored in the flattened Mapper properties.
-     *
-     * @param <P>           the provider type
-     * @param properties    mapper settings containing condition feature entries
-     * @param providerClass the provider class
-     * @return the provider instance, or null if not found
-     */
-    protected <P> P getProvider(Properties properties, Class<P> providerClass) {
-        if (properties == null) {
-            return null;
-        }
-        Object object = properties.get(Args.PROVIDER_KEY);
-        if (providerClass.isInstance(object)) {
-            return providerClass.cast(object);
-        }
-        return null;
-    }
-
-    /**
-     * Returns whether this feature is enabled for the specified data source key.
-     *
-     * @param datasourceKey effective JDBC data source key
-     * @param properties    flattened mapper properties
-     * @return {@code true} by default
-     */
-    protected boolean enabled(String datasourceKey, Properties properties) {
-        return true;
-    }
-
-    /**
-     * Gets the original SqlSource from a MappedStatement, unwrapping our custom SqlSource if present.
-     *
-     * @param ms the MappedStatement
-     * @return the original SqlSource before any interceptor modifications
-     */
-    protected org.apache.ibatis.mapping.SqlSource getOriginalSqlSource(MappedStatement ms) {
-        org.apache.ibatis.mapping.SqlSource currentSqlSource = ms.getSqlSource();
-
-        // If current SqlSource is already our custom SqlSource, get the original from it
-        if (currentSqlSource instanceof SqlSource customSqlSource) {
-            try {
-                return (org.apache.ibatis.mapping.SqlSource) FieldKit.getFieldValue(customSqlSource, "sqlSource");
-            } catch (Exception e) {
-                Logger.warn(false, "Mapper", "Failed to get original SqlSource: {}", e.getMessage());
-                return currentSqlSource;
-            }
-        }
-
-        return currentSqlSource;
-    }
-
-    /**
-     * Gets a fresh BoundSql from the original SqlSource (before any interceptor modifications). This ensures we get the
-     * correct SQL and parameter mappings for the current execution, not stale SQL from previous calls.
-     *
-     * @param ms        the MappedStatement
-     * @param parameter the parameter object
-     * @return a fresh BoundSql with correct SQL and parameter mappings
-     */
-    protected BoundSql getFreshBoundSql(MappedStatement ms, Object parameter) {
-        org.apache.ibatis.mapping.SqlSource originalSqlSource = getOriginalSqlSource(ms);
-        return originalSqlSource.getBoundSql(parameter);
-    }
-
-    /**
-     * Reads the request-scoped SQL rewrite for a mapped statement.
-     *
-     * @param ms the mapped statement
-     * @return the rewritten SQL, or {@code null} when no rewrite exists
-     */
-    protected String getSqlRewrite(MappedStatement ms) {
-        return SqlRewriteContext.get(ms.getId());
-    }
-
-    /**
-     * Stores the request-scoped SQL rewrite for a mapped statement.
-     *
-     * @param ms  the mapped statement
-     * @param sql the rewritten SQL
-     */
-    protected void putSqlRewrite(MappedStatement ms, String sql) {
-        SqlRewriteContext.put(ms.getId(), sql);
     }
 
     /**
@@ -366,6 +339,33 @@ public abstract class ConditionHandler<T, C> extends AbstractSqlHandler implemen
             Logger.debug(false, "Mapper", "Replaced SqlSource: method={}", ms.getId());
         } catch (Exception e) {
             Logger.warn(false, "Mapper", "Failed to replace SqlSource: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * Returns the configuration scope handled by this instance, such as {@link Args#TENANT_KEY}.
+     * <p>
+     * This key is used to build configuration paths like "shared.{key}.xxx" or "{datasource}.{key}.xxx".
+     * </p>
+     *
+     * @return the configuration key for this handler
+     */
+    protected abstract String scope();
+
+    /**
+     * Clears the derived configuration cache when the properties instance changes.
+     *
+     * @param currentProperties the current properties instance
+     */
+    private void refreshDerivedConfigCache(Properties currentProperties) {
+        if (cachedProperties == currentProperties) {
+            return;
+        }
+        synchronized (this) {
+            if (cachedProperties != currentProperties) {
+                derivedConfigCache.clear();
+                cachedProperties = currentProperties;
+            }
         }
     }
 

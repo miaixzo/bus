@@ -66,12 +66,12 @@ public class MethodHolder {
     }
 
     /**
-     * Checks if the method's return type is a collection.
+     * Gets the inner return type, which is the element type for collections.
      *
-     * @return {@code true} if the return type is a collection, otherwise {@code false}.
+     * @return The inner return type, or {@code null} if not applicable.
      */
-    public boolean isCollection() {
-        return collection;
+    public Class<?> getInnerReturnType() {
+        return innerReturnType;
     }
 
     /**
@@ -84,21 +84,12 @@ public class MethodHolder {
     }
 
     /**
-     * Sets the return type of the method.
+     * Checks if the method's return type is a collection.
      *
-     * @param returnType The method's return type.
+     * @return {@code true} if the return type is a collection, otherwise {@code false}.
      */
-    public void setReturnType(Class<?> returnType) {
-        this.returnType = returnType;
-    }
-
-    /**
-     * Gets the inner return type, which is the element type for collections.
-     *
-     * @return The inner return type, or {@code null} if not applicable.
-     */
-    public Class<?> getInnerReturnType() {
-        return innerReturnType;
+    public boolean isCollection() {
+        return collection;
     }
 
     /**
@@ -108,6 +99,15 @@ public class MethodHolder {
      */
     public void setInnerReturnType(Class<?> innerReturnType) {
         this.innerReturnType = innerReturnType;
+    }
+
+    /**
+     * Sets the return type of the method.
+     *
+     * @param returnType The method's return type.
+     */
+    public void setReturnType(Class<?> returnType) {
+        this.returnType = returnType;
     }
 
 }

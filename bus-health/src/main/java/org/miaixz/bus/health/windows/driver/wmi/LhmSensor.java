@@ -64,21 +64,26 @@ public class LhmSensor {
     }
 
     /**
-     * Queries all sensors of a given type belonging to a specific hardware parent.
+     * Builds the WMI class name with WHERE clause for GPU hardware queries.
+     *
+     * @return the WMI class name with WHERE clause filtering GPU hardware types
+     */
+    public static String buildGpuHardwareWmiClassName() {
+        return HARDWARE + " WHERE HardwareType=\"GpuNvidia\" OR HardwareType=\"GpuAmd\" OR HardwareType=\"GpuIntel\"";
+    }
+
+    /**
+     * Builds the WMI class name with WHERE clause for sensor queries.
      *
      * @param parent     the LHM hardware identifier (e.g. {@code /gpu-nvidia/0})
      * @param sensorType the sensor type string (e.g. {@code "Load"}, {@code "SmallData"})
-     * @return WMI result containing NAME, VALUE, and PARENT columns, or an empty result if LHM queries are disabled
+     * @return the WMI class name with WHERE clause
      */
-    public static WmiResult<LhmSensorProperty> querySensors(String parent, String sensorType) {
-        if (HardwareMonitorDisabled.isWmiDisabled(LHM_NAMESPACE)) {
-            return WmiKit.emptyResult(LhmSensorProperty.class);
-        }
-        WmiQuery<LhmSensorProperty> query = new WmiQuery<>(LHM_NAMESPACE,
-                buildSensorWmiClassNameWithWhere(parent, sensorType), LhmSensorProperty.class);
-        WmiQueryHandler handler = WmiQueryHandler.createInstance();
-        Objects.requireNonNull(handler, "WmiQueryHandler.createInstance() returned null for LhmSensor queries");
-        return handler.queryWMI(query, true);
+    public static String buildSensorWmiClassNameWithWhere(String parent, String sensorType) {
+        StringBuilder sb = new StringBuilder(SENSOR);
+        sb.append(" WHERE Parent=\"").append(parent);
+        sb.append("\" AND SensorType=\"").append(sensorType).append(Symbol.C_DOUBLE_QUOTES);
+        return sb.toString();
     }
 
     /**
@@ -101,26 +106,21 @@ public class LhmSensor {
     }
 
     /**
-     * Builds the WMI class name with WHERE clause for sensor queries.
+     * Queries all sensors of a given type belonging to a specific hardware parent.
      *
      * @param parent     the LHM hardware identifier (e.g. {@code /gpu-nvidia/0})
      * @param sensorType the sensor type string (e.g. {@code "Load"}, {@code "SmallData"})
-     * @return the WMI class name with WHERE clause
+     * @return WMI result containing NAME, VALUE, and PARENT columns, or an empty result if LHM queries are disabled
      */
-    public static String buildSensorWmiClassNameWithWhere(String parent, String sensorType) {
-        StringBuilder sb = new StringBuilder(SENSOR);
-        sb.append(" WHERE Parent=\"").append(parent);
-        sb.append("\" AND SensorType=\"").append(sensorType).append(Symbol.C_DOUBLE_QUOTES);
-        return sb.toString();
-    }
-
-    /**
-     * Builds the WMI class name with WHERE clause for GPU hardware queries.
-     *
-     * @return the WMI class name with WHERE clause filtering GPU hardware types
-     */
-    public static String buildGpuHardwareWmiClassName() {
-        return HARDWARE + " WHERE HardwareType=\"GpuNvidia\" OR HardwareType=\"GpuAmd\" OR HardwareType=\"GpuIntel\"";
+    public static WmiResult<LhmSensorProperty> querySensors(String parent, String sensorType) {
+        if (HardwareMonitorDisabled.isWmiDisabled(LHM_NAMESPACE)) {
+            return WmiKit.emptyResult(LhmSensorProperty.class);
+        }
+        WmiQuery<LhmSensorProperty> query = new WmiQuery<>(LHM_NAMESPACE,
+                buildSensorWmiClassNameWithWhere(parent, sensorType), LhmSensorProperty.class);
+        WmiQueryHandler handler = WmiQueryHandler.createInstance();
+        Objects.requireNonNull(handler, "WmiQueryHandler.createInstance() returned null for LhmSensor queries");
+        return handler.queryWMI(query, true);
     }
 
     /**

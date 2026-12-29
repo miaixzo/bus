@@ -127,24 +127,93 @@ public class ScimResourceCodec {
     }
 
     /**
-     * Parses one bounded SCIM JSON body into an object.
+     * Decodes and closes one standard User or Group request body.
      *
-     * @param body         owned request or response body
-     * @param maximumBytes positive size limit
-     * @param maximumDepth positive depth limit
-     * @return parsed JSON object
+     * @param request      owned Fabric request body
+     * @param resourceType exact User or Group class
+     * @param <R>          requested resource type
+     * @return typed resource owning any inbound password lease
      */
-    static JsonValue.ObjectValue object(final Body body, final long maximumBytes, final int maximumDepth) {
-        Assert.notNull(body, "SCIM JSON body must not be null");
-        media(body.media());
-        if (body.length() <= 0 || body.length() > maximumBytes) {
-            throw new ValidateException("SCIM JSON body is empty or exceeds the configured limit");
+    public <R extends Resource> R decode(final Request request, final Class<R> resourceType) {
+        final Request encoded = Assert.notNull(request, "SCIM resource HTTP request must not be null");
+        final Class<R> type = Assert.notNull(resourceType, "SCIM resource class must not be null");
+        if (type != User.class && type != Group.class) {
+            throw new ValidateException("SCIM resource decoder supports only User and Group");
         }
-        final JsonValue parsed = JsonKit.readValue(body.bytes(maximumBytes), maximumDepth, true);
-        if (!(parsed instanceof JsonValue.ObjectValue value)) {
-            throw new ValidateException("SCIM JSON root must be an object");
+        if (encoded.method() != Http.Method.POST && encoded.method() != Http.Method.PUT) {
+            throw new ValidateException("SCIM resource body requires HTTP POST or PUT");
         }
-        return value;
+        final Body body = encoded.body();
+        try (body) {
+            return type.cast(decodeResource(object(body, maximumBytes, maximumDepth), type));
+        }
+    }
+
+    /**
+     * Encodes the standard empty resource-deletion response.
+     *
+     * @param request originating Fabric request
+     * @return HTTP 204 response without a body
+     */
+    public Response deleted(final Request request) {
+        return Response.builder().request(Assert.notNull(request, "SCIM delete origin request must not be null"))
+                .code(Http.Status.NO_CONTENT)
+                .headers(
+                        Headers.of(
+                                Http.Header.CACHE_CONTROL,
+                                Http.Cache.NO_STORE,
+                                Http.Header.PRAGMA,
+                                Http.Cache.NO_CACHE))
+                .build();
+    }
+
+    /**
+     * Encodes one successful standard User or Group response.
+     *
+     * @param request  originating Fabric request
+     * @param resource typed service-provider resource
+     * @param status   HTTP 200 or 201 status
+     * @return complete SCIM JSON response
+     */
+    public Response encode(final Request request, final Resource resource, final int status) {
+        final Request origin = Assert.notNull(request, "SCIM resource origin request must not be null");
+        final Resource value = Assert.notNull(resource, "SCIM response resource must not be null");
+        if (status != Http.Status.OK && status != Http.Status.CREATED) {
+            throw new ValidateException("SCIM resource success status must be 200 or 201");
+        }
+        if (!(value instanceof User) && !(value instanceof Group)) {
+            throw new ValidateException("SCIM resource response supports only User and Group");
+        }
+        final Resource.Common common = value instanceof User user ? user.common() : ((Group) value).common();
+        if (common.id().isEmpty() || value instanceof User user && !user.password().isEmpty()) {
+            throw new ValidateException("SCIM response resource requires id and must not expose password");
+        }
+        final Resource.Meta meta = common.meta().getOrNull();
+        if (status == Http.Status.CREATED && (meta == null || meta.location().isEmpty())) {
+            throw new ValidateException("SCIM 201 response requires meta.location");
+        }
+        final HeadersBuilder headers = Headers.builder().add(Http.Header.CACHE_CONTROL, Http.Cache.NO_STORE)
+                .add(Http.Header.PRAGMA, Http.Cache.NO_CACHE);
+        if (meta != null && !meta.location().isEmpty()) {
+            headers.add(Http.Header.LOCATION, meta.location().getOrThrow());
+        }
+        if (meta != null && !meta.version().isEmpty()) {
+            headers.add(Http.Header.ETAG, meta.version().getOrThrow());
+        }
+        final byte[] body = bytes(encodeResource(value), maximumBytes, maximumDepth);
+        return Response.builder().request(origin).code(status).headers(headers.build())
+                .body(Body.of(body, MediaType.APPLICATION_SCIM_JSON_TYPE)).build();
+    }
+
+    /**
+     * Encodes a string list as a JSON array.
+     *
+     * @param values source strings
+     * @return implementation-neutral array
+     */
+    static JsonValue.ArrayValue array(final List<String> values) {
+        return new JsonValue.ArrayValue(
+                values.stream().map(JsonValue.StringValue::new).map(JsonValue.class::cast).toList());
     }
 
     /**
@@ -162,21 +231,6 @@ public class ScimResourceCodec {
         }
         JsonKit.readValue(encoded, maximumDepth, true);
         return encoded;
-    }
-
-    /**
-     * Requires the standard SCIM JSON media type and UTF-8 charset.
-     *
-     * @param value body media type
-     */
-    static void media(final MediaType value) {
-        if (!MediaType.APPLICATION_SCIM_JSON_TYPE.isCompatible(value)) {
-            throw new ValidateException("SCIM JSON body must use application/scim+json");
-        }
-        final String charset = value.parameter(MediaType.CHARSET_PARAMETER);
-        if (charset != null && !Charset.UTF_8.equals(value.charset())) {
-            throw new ValidateException("SCIM JSON charset must be UTF-8");
-        }
     }
 
     /**
@@ -222,6 +276,22 @@ public class ScimResourceCodec {
     }
 
     /**
+     * Encodes standard resource metadata.
+     *
+     * @param meta typed metadata
+     * @return implementation-neutral metadata object
+     */
+    static JsonValue.ObjectValue encodeMeta(final Resource.Meta meta) {
+        final Map<String, JsonValue> values = new LinkedHashMap<>();
+        values.put(Scim.Attributes.RESOURCE_TYPE, string(meta.resourceType()));
+        putInstant(values, Scim.Attributes.CREATED, meta.created());
+        putInstant(values, Scim.Attributes.LAST_MODIFIED, meta.lastModified());
+        put(values, Scim.Attributes.VERSION, meta.version());
+        put(values, Scim.Attributes.LOCATION, meta.location());
+        return new JsonValue.ObjectValue(values);
+    }
+
+    /**
      * Encodes one typed User or Group resource.
      *
      * @param resource typed resource
@@ -244,63 +314,266 @@ public class ScimResourceCodec {
     }
 
     /**
-     * Decodes all typed core User attributes.
+     * Requires the standard SCIM JSON media type and UTF-8 charset.
      *
-     * @param values parsed top-level members
-     * @param common validated common attributes
-     * @return typed User resource
+     * @param value body media type
      */
-    private static User user(final Map<String, JsonValue> values, final Resource.Common common) {
-        final JsonValue passwordValue = values.get(Scim.Attributes.PASSWORD);
-        final Optional<SecretLease> password;
-        if (passwordValue == null) {
-            password = Optional.empty();
-        } else if (passwordValue instanceof JsonValue.StringValue text) {
-            password = Optional.of(new SecretLease(text.value().toCharArray()));
-        } else {
-            throw new ValidateException("SCIM User password must be a JSON string");
+    static void media(final MediaType value) {
+        if (!MediaType.APPLICATION_SCIM_JSON_TYPE.isCompatible(value)) {
+            throw new ValidateException("SCIM JSON body must use application/scim+json");
         }
-        try {
-            return new User(common, requiredString(values, Scim.Attributes.USER_NAME),
-                    Optional.ofNullable(name(optionalObject(values, Scim.Attributes.NAME))),
-                    optionalText(values, Scim.Attributes.DISPLAY_NAME), optionalText(values, Scim.Attributes.NICK_NAME),
-                    optionalUri(values, Scim.Attributes.PROFILE_URL), optionalText(values, Scim.Attributes.TITLE),
-                    optionalText(values, Scim.Attributes.USER_TYPE),
-                    optionalText(values, Scim.Attributes.PREFERRED_LANGUAGE),
-                    optionalText(values, Scim.Attributes.LOCALE), optionalText(values, Scim.Attributes.TIMEZONE),
-                    optionalBoolean(values, Scim.Attributes.ACTIVE), password,
-                    multiValues(values, Scim.Attributes.EMAILS), multiValues(values, Scim.Attributes.PHONE_NUMBERS),
-                    multiValues(values, Scim.Attributes.IMS), multiValues(values, Scim.Attributes.PHOTOS),
-                    addresses(values), memberships(values), multiValues(values, Scim.Attributes.ENTITLEMENTS),
-                    multiValues(values, Scim.Attributes.ROLES), multiValues(values, Scim.Attributes.X509_CERTIFICATES));
-        } catch (RuntimeException failure) {
-            final SecretLease lease = password.getOrNull();
-            if (lease != null) {
-                lease.close();
-            }
-            throw failure;
+        final String charset = value.parameter(MediaType.CHARSET_PARAMETER);
+        if (charset != null && !Charset.UTF_8.equals(value.charset())) {
+            throw new ValidateException("SCIM JSON charset must be UTF-8");
         }
     }
 
     /**
-     * Decodes one typed core Group resource.
+     * Parses one bounded SCIM JSON body into an object.
      *
-     * @param values parsed top-level members
-     * @param common validated common attributes
-     * @return typed Group resource
+     * @param body         owned request or response body
+     * @param maximumBytes positive size limit
+     * @param maximumDepth positive depth limit
+     * @return parsed JSON object
      */
-    private static Group group(final Map<String, JsonValue> values, final Resource.Common common) {
-        final List<Group.Member> members = new ArrayList<>();
-        for (JsonValue.ObjectValue item : objects(values, Scim.Attributes.MEMBERS)) {
-            GROUP_MEMBER_VERIFIER.validate(item);
-            final String type = optionalString(item.values(), Scim.Attributes.TYPE);
-            members.add(
-                    new Group.Member(requiredString(item.values(), Scim.Attributes.VALUE),
-                            optionalUri(item.values(), Scim.Attributes.REFERENCE),
-                            Optional.ofNullable(type == null ? null : groupType(type)),
-                            optionalText(item.values(), Scim.Attributes.DISPLAY)));
+    static JsonValue.ObjectValue object(final Body body, final long maximumBytes, final int maximumDepth) {
+        Assert.notNull(body, "SCIM JSON body must not be null");
+        media(body.media());
+        if (body.length() <= 0 || body.length() > maximumBytes) {
+            throw new ValidateException("SCIM JSON body is empty or exceeds the configured limit");
         }
-        return new Group(common, requiredString(values, Scim.Attributes.DISPLAY_NAME), members);
+        final JsonValue parsed = JsonKit.readValue(body.bytes(maximumBytes), maximumDepth, true);
+        if (!(parsed instanceof JsonValue.ObjectValue value)) {
+            throw new ValidateException("SCIM JSON root must be an object");
+        }
+        return value;
+    }
+
+    /**
+     * Reads a required JSON object member.
+     *
+     * @param values containing object members
+     * @param name   member name
+     * @return required object
+     */
+    static JsonValue.ObjectValue object(final Map<String, JsonValue> values, final String name) {
+        final JsonValue value = required(values, name);
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("SCIM member must be a JSON object: " + name);
+        }
+        return object;
+    }
+
+    /**
+     * Reads an optional JSON string without coercion.
+     *
+     * @param values containing object members
+     * @param name   member name
+     * @return decoded string or {@code null}
+     */
+    static String optionalString(final Map<String, JsonValue> values, final String name) {
+        final JsonValue value = values.get(name);
+        if (value == null) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.StringValue text)) {
+            throw new ValidateException("SCIM member must be a JSON string: " + name);
+        }
+        return text.value();
+    }
+
+    /**
+     * Adds a present optional string.
+     *
+     * @param values target members
+     * @param name   member name
+     * @param value  optional string
+     */
+    static void put(final Map<String, JsonValue> values, final String name, final Optional<String> value) {
+        if (!value.isEmpty()) {
+            values.put(name, string(value.getOrThrow()));
+        }
+    }
+
+    /**
+     * Reads one required non-null JSON member.
+     *
+     * @param values containing object members
+     * @param name   member name
+     * @return required value
+     */
+    static JsonValue required(final Map<String, JsonValue> values, final String name) {
+        final JsonValue value = values.get(name);
+        if (value == null || value instanceof JsonValue.NullValue) {
+            throw new ValidateException("SCIM member is required and must not be null: " + name);
+        }
+        return value;
+    }
+
+    /**
+     * Reads a required non-blank JSON string.
+     *
+     * @param values containing object members
+     * @param name   member name
+     * @return decoded string
+     */
+    static String requiredString(final Map<String, JsonValue> values, final String name) {
+        final String value = optionalString(values, name);
+        if (value == null || value.isBlank()) {
+            throw new ValidateException("SCIM member requires a non-blank string: " + name);
+        }
+        return value;
+    }
+
+    /**
+     * Decodes a non-empty JSON string array.
+     *
+     * @param value array JSON value
+     * @param name  validation member name
+     * @return immutable decoded strings
+     */
+    static List<String> strings(final JsonValue value, final String name) {
+        if (!(value instanceof JsonValue.ArrayValue array) || array.values().isEmpty()) {
+            throw new ValidateException("SCIM member must be a non-empty string array: " + name);
+        }
+        final List<String> values = new ArrayList<>(array.values().size());
+        for (JsonValue item : array.values()) {
+            if (!(item instanceof JsonValue.StringValue text) || text.value().isBlank()) {
+                throw new ValidateException("SCIM array member contains a non-string or blank value: " + name);
+            }
+            values.add(text.value());
+        }
+        return List.copyOf(values);
+    }
+
+    /**
+     * Decodes all structured addresses.
+     *
+     * @param values containing object members
+     * @return immutable address list
+     */
+    private static List<User.Address> addresses(final Map<String, JsonValue> values) {
+        final List<User.Address> result = new ArrayList<>();
+        for (JsonValue.ObjectValue item : objects(values, Scim.Attributes.ADDRESSES)) {
+            ADDRESS_VERIFIER.validate(item);
+            result.add(
+                    new User.Address(optionalText(item.values(), Scim.Attributes.FORMATTED),
+                            optionalText(item.values(), Scim.Attributes.STREET_ADDRESS),
+                            optionalText(item.values(), Scim.Attributes.LOCALITY),
+                            optionalText(item.values(), Scim.Attributes.REGION),
+                            optionalText(item.values(), Scim.Attributes.POSTAL_CODE),
+                            optionalText(item.values(), Scim.Attributes.COUNTRY),
+                            optionalText(item.values(), Scim.Attributes.TYPE),
+                            optionalBoolean(item.values(), Scim.Attributes.PRIMARY)));
+        }
+        return List.copyOf(result);
+    }
+
+    /**
+     * Creates common resource JSON members.
+     *
+     * @param common typed common attributes
+     * @return mutable ordered member map
+     */
+    private static Map<String, JsonValue> common(final Resource.Common common) {
+        final Map<String, JsonValue> members = new LinkedHashMap<>();
+        members.put(Scim.Attributes.SCHEMAS, array(common.schemas()));
+        put(members, Scim.Attributes.ID, common.id());
+        put(members, Scim.Attributes.EXTERNAL_ID, common.externalId());
+        if (!common.meta().isEmpty()) {
+            members.put(Scim.Attributes.META, encodeMeta(common.meta().getOrThrow()));
+        }
+        return members;
+    }
+
+    /**
+     * Encodes one structured address.
+     *
+     * @param value typed address
+     * @return address JSON object
+     */
+    private static JsonValue.ObjectValue encodeAddress(final User.Address value) {
+        final Map<String, JsonValue> members = new LinkedHashMap<>();
+        put(members, Scim.Attributes.FORMATTED, value.formatted());
+        put(members, Scim.Attributes.STREET_ADDRESS, value.streetAddress());
+        put(members, Scim.Attributes.LOCALITY, value.locality());
+        put(members, Scim.Attributes.REGION, value.region());
+        put(members, Scim.Attributes.POSTAL_CODE, value.postalCode());
+        put(members, Scim.Attributes.COUNTRY, value.country());
+        put(members, Scim.Attributes.TYPE, value.type());
+        putBoolean(members, Scim.Attributes.PRIMARY, value.primary());
+        return new JsonValue.ObjectValue(members);
+    }
+
+    /**
+     * Encodes typed core Group attributes.
+     *
+     * @param members target JSON members
+     * @param group   typed Group resource
+     */
+    private static void encodeGroup(final Map<String, JsonValue> members, final Group group) {
+        members.put(Scim.Attributes.DISPLAY_NAME, string(group.displayName()));
+        final List<JsonValue> encoded = new ArrayList<>(group.members().size());
+        for (Group.Member member : group.members()) {
+            final Map<String, JsonValue> item = new LinkedHashMap<>();
+            item.put(Scim.Attributes.VALUE, string(member.value()));
+            putUri(item, Scim.Attributes.REFERENCE, member.reference());
+            if (!member.type().isEmpty()) {
+                item.put(Scim.Attributes.TYPE, string(member.type().getOrThrow().value()));
+            }
+            put(item, Scim.Attributes.DISPLAY, member.display());
+            encoded.add(new JsonValue.ObjectValue(item));
+        }
+        members.put(Scim.Attributes.MEMBERS, new JsonValue.ArrayValue(encoded));
+    }
+
+    /**
+     * Encodes one read-only User group membership.
+     *
+     * @param value typed membership
+     * @return membership JSON object
+     */
+    private static JsonValue.ObjectValue encodeMembership(final User.Membership value) {
+        final Map<String, JsonValue> members = new LinkedHashMap<>();
+        members.put(Scim.Attributes.VALUE, string(value.value()));
+        putUri(members, Scim.Attributes.REFERENCE, value.reference());
+        put(members, Scim.Attributes.DISPLAY, value.display());
+        if (!value.type().isEmpty()) {
+            members.put(Scim.Attributes.TYPE, string(value.type().getOrThrow().value()));
+        }
+        return new JsonValue.ObjectValue(members);
+    }
+
+    /**
+     * Encodes one common multi-valued attribute item.
+     *
+     * @param value typed item
+     * @return item JSON object
+     */
+    private static JsonValue.ObjectValue encodeMulti(final User.MultiValue value) {
+        final Map<String, JsonValue> members = new LinkedHashMap<>();
+        members.put(Scim.Attributes.VALUE, string(value.value()));
+        put(members, Scim.Attributes.DISPLAY, value.display());
+        put(members, Scim.Attributes.TYPE, value.type());
+        putBoolean(members, Scim.Attributes.PRIMARY, value.primary());
+        return new JsonValue.ObjectValue(members);
+    }
+
+    /**
+     * Encodes one structured name.
+     *
+     * @param value typed name
+     * @return name JSON object
+     */
+    private static JsonValue.ObjectValue encodeName(final User.Name value) {
+        final Map<String, JsonValue> members = new LinkedHashMap<>();
+        put(members, Scim.Attributes.FORMATTED, value.formatted());
+        put(members, Scim.Attributes.FAMILY_NAME, value.familyName());
+        put(members, Scim.Attributes.GIVEN_NAME, value.givenName());
+        put(members, Scim.Attributes.MIDDLE_NAME, value.middleName());
+        put(members, Scim.Attributes.HONORIFIC_PREFIX, value.honorificPrefix());
+        put(members, Scim.Attributes.HONORIFIC_SUFFIX, value.honorificSuffix());
+        return new JsonValue.ObjectValue(members);
     }
 
     /**
@@ -351,186 +624,38 @@ public class ScimResourceCodec {
     }
 
     /**
-     * Encodes typed core Group attributes.
+     * Decodes one typed core Group resource.
      *
-     * @param members target JSON members
-     * @param group   typed Group resource
+     * @param values parsed top-level members
+     * @param common validated common attributes
+     * @return typed Group resource
      */
-    private static void encodeGroup(final Map<String, JsonValue> members, final Group group) {
-        members.put(Scim.Attributes.DISPLAY_NAME, string(group.displayName()));
-        final List<JsonValue> encoded = new ArrayList<>(group.members().size());
-        for (Group.Member member : group.members()) {
-            final Map<String, JsonValue> item = new LinkedHashMap<>();
-            item.put(Scim.Attributes.VALUE, string(member.value()));
-            putUri(item, Scim.Attributes.REFERENCE, member.reference());
-            if (!member.type().isEmpty()) {
-                item.put(Scim.Attributes.TYPE, string(member.type().getOrThrow().value()));
-            }
-            put(item, Scim.Attributes.DISPLAY, member.display());
-            encoded.add(new JsonValue.ObjectValue(item));
+    private static Group group(final Map<String, JsonValue> values, final Resource.Common common) {
+        final List<Group.Member> members = new ArrayList<>();
+        for (JsonValue.ObjectValue item : objects(values, Scim.Attributes.MEMBERS)) {
+            GROUP_MEMBER_VERIFIER.validate(item);
+            final String type = optionalString(item.values(), Scim.Attributes.TYPE);
+            members.add(
+                    new Group.Member(requiredString(item.values(), Scim.Attributes.VALUE),
+                            optionalUri(item.values(), Scim.Attributes.REFERENCE),
+                            Optional.ofNullable(type == null ? null : groupType(type)),
+                            optionalText(item.values(), Scim.Attributes.DISPLAY)));
         }
-        members.put(Scim.Attributes.MEMBERS, new JsonValue.ArrayValue(encoded));
+        return new Group(common, requiredString(values, Scim.Attributes.DISPLAY_NAME), members);
     }
 
     /**
-     * Creates common resource JSON members.
+     * Resolves a standard Group member resource type.
      *
-     * @param common typed common attributes
-     * @return mutable ordered member map
+     * @param value exact wire value
+     * @return typed resource type
      */
-    private static Map<String, JsonValue> common(final Resource.Common common) {
-        final Map<String, JsonValue> members = new LinkedHashMap<>();
-        members.put(Scim.Attributes.SCHEMAS, array(common.schemas()));
-        put(members, Scim.Attributes.ID, common.id());
-        put(members, Scim.Attributes.EXTERNAL_ID, common.externalId());
-        if (!common.meta().isEmpty()) {
-            members.put(Scim.Attributes.META, encodeMeta(common.meta().getOrThrow()));
-        }
-        return members;
-    }
-
-    /**
-     * Decodes standard resource metadata.
-     *
-     * @param value parsed metadata object
-     * @return typed metadata
-     */
-    private static Resource.Meta meta(final JsonValue.ObjectValue value) {
-        META_VERIFIER.validate(value);
-        return new Resource.Meta(requiredString(value.values(), Scim.Attributes.RESOURCE_TYPE),
-                optionalInstant(value.values(), Scim.Attributes.CREATED),
-                optionalInstant(value.values(), Scim.Attributes.LAST_MODIFIED),
-                optionalText(value.values(), Scim.Attributes.VERSION),
-                optionalText(value.values(), Scim.Attributes.LOCATION));
-    }
-
-    /**
-     * Encodes standard resource metadata.
-     *
-     * @param meta typed metadata
-     * @return implementation-neutral metadata object
-     */
-    static JsonValue.ObjectValue encodeMeta(final Resource.Meta meta) {
-        final Map<String, JsonValue> values = new LinkedHashMap<>();
-        values.put(Scim.Attributes.RESOURCE_TYPE, string(meta.resourceType()));
-        putInstant(values, Scim.Attributes.CREATED, meta.created());
-        putInstant(values, Scim.Attributes.LAST_MODIFIED, meta.lastModified());
-        put(values, Scim.Attributes.VERSION, meta.version());
-        put(values, Scim.Attributes.LOCATION, meta.location());
-        return new JsonValue.ObjectValue(values);
-    }
-
-    /**
-     * Decodes an optional structured name.
-     *
-     * @param value optional object
-     * @return typed name or {@code null}
-     */
-    private static User.Name name(final JsonValue.ObjectValue value) {
-        if (value == null) {
-            return null;
-        }
-        NAME_VERIFIER.validate(value);
-        return new User.Name(optionalText(value.values(), Scim.Attributes.FORMATTED),
-                optionalText(value.values(), Scim.Attributes.FAMILY_NAME),
-                optionalText(value.values(), Scim.Attributes.GIVEN_NAME),
-                optionalText(value.values(), Scim.Attributes.MIDDLE_NAME),
-                optionalText(value.values(), Scim.Attributes.HONORIFIC_PREFIX),
-                optionalText(value.values(), Scim.Attributes.HONORIFIC_SUFFIX));
-    }
-
-    /**
-     * Encodes one structured name.
-     *
-     * @param value typed name
-     * @return name JSON object
-     */
-    private static JsonValue.ObjectValue encodeName(final User.Name value) {
-        final Map<String, JsonValue> members = new LinkedHashMap<>();
-        put(members, Scim.Attributes.FORMATTED, value.formatted());
-        put(members, Scim.Attributes.FAMILY_NAME, value.familyName());
-        put(members, Scim.Attributes.GIVEN_NAME, value.givenName());
-        put(members, Scim.Attributes.MIDDLE_NAME, value.middleName());
-        put(members, Scim.Attributes.HONORIFIC_PREFIX, value.honorificPrefix());
-        put(members, Scim.Attributes.HONORIFIC_SUFFIX, value.honorificSuffix());
-        return new JsonValue.ObjectValue(members);
-    }
-
-    /**
-     * Decodes one common multi-valued attribute array.
-     *
-     * @param values containing object members
-     * @param name   standard array member name
-     * @return immutable typed values
-     */
-    private static List<User.MultiValue> multiValues(final Map<String, JsonValue> values, final String name) {
-        final List<User.MultiValue> result = new ArrayList<>();
-        for (JsonValue.ObjectValue item : objects(values, name)) {
-            MULTI_VALUE_VERIFIER.validate(item);
-            result.add(
-                    new User.MultiValue(requiredString(item.values(), Scim.Attributes.VALUE),
-                            optionalText(item.values(), Scim.Attributes.DISPLAY),
-                            optionalText(item.values(), Scim.Attributes.TYPE),
-                            optionalBoolean(item.values(), Scim.Attributes.PRIMARY)));
-        }
-        return List.copyOf(result);
-    }
-
-    /**
-     * Encodes one common multi-valued attribute item.
-     *
-     * @param value typed item
-     * @return item JSON object
-     */
-    private static JsonValue.ObjectValue encodeMulti(final User.MultiValue value) {
-        final Map<String, JsonValue> members = new LinkedHashMap<>();
-        members.put(Scim.Attributes.VALUE, string(value.value()));
-        put(members, Scim.Attributes.DISPLAY, value.display());
-        put(members, Scim.Attributes.TYPE, value.type());
-        putBoolean(members, Scim.Attributes.PRIMARY, value.primary());
-        return new JsonValue.ObjectValue(members);
-    }
-
-    /**
-     * Decodes all structured addresses.
-     *
-     * @param values containing object members
-     * @return immutable address list
-     */
-    private static List<User.Address> addresses(final Map<String, JsonValue> values) {
-        final List<User.Address> result = new ArrayList<>();
-        for (JsonValue.ObjectValue item : objects(values, Scim.Attributes.ADDRESSES)) {
-            ADDRESS_VERIFIER.validate(item);
-            result.add(
-                    new User.Address(optionalText(item.values(), Scim.Attributes.FORMATTED),
-                            optionalText(item.values(), Scim.Attributes.STREET_ADDRESS),
-                            optionalText(item.values(), Scim.Attributes.LOCALITY),
-                            optionalText(item.values(), Scim.Attributes.REGION),
-                            optionalText(item.values(), Scim.Attributes.POSTAL_CODE),
-                            optionalText(item.values(), Scim.Attributes.COUNTRY),
-                            optionalText(item.values(), Scim.Attributes.TYPE),
-                            optionalBoolean(item.values(), Scim.Attributes.PRIMARY)));
-        }
-        return List.copyOf(result);
-    }
-
-    /**
-     * Encodes one structured address.
-     *
-     * @param value typed address
-     * @return address JSON object
-     */
-    private static JsonValue.ObjectValue encodeAddress(final User.Address value) {
-        final Map<String, JsonValue> members = new LinkedHashMap<>();
-        put(members, Scim.Attributes.FORMATTED, value.formatted());
-        put(members, Scim.Attributes.STREET_ADDRESS, value.streetAddress());
-        put(members, Scim.Attributes.LOCALITY, value.locality());
-        put(members, Scim.Attributes.REGION, value.region());
-        put(members, Scim.Attributes.POSTAL_CODE, value.postalCode());
-        put(members, Scim.Attributes.COUNTRY, value.country());
-        put(members, Scim.Attributes.TYPE, value.type());
-        putBoolean(members, Scim.Attributes.PRIMARY, value.primary());
-        return new JsonValue.ObjectValue(members);
+    private static Group.Type groupType(final String value) {
+        return switch (value) {
+            case Scim.ResourceTypes.USER -> Group.Type.USER;
+            case Scim.ResourceTypes.GROUP -> Group.Type.GROUP;
+            default -> throw new ValidateException("SCIM Group member type must be User or Group");
+        };
     }
 
     /**
@@ -554,37 +679,6 @@ public class ScimResourceCodec {
     }
 
     /**
-     * Encodes one read-only User group membership.
-     *
-     * @param value typed membership
-     * @return membership JSON object
-     */
-    private static JsonValue.ObjectValue encodeMembership(final User.Membership value) {
-        final Map<String, JsonValue> members = new LinkedHashMap<>();
-        members.put(Scim.Attributes.VALUE, string(value.value()));
-        putUri(members, Scim.Attributes.REFERENCE, value.reference());
-        put(members, Scim.Attributes.DISPLAY, value.display());
-        if (!value.type().isEmpty()) {
-            members.put(Scim.Attributes.TYPE, string(value.type().getOrThrow().value()));
-        }
-        return new JsonValue.ObjectValue(members);
-    }
-
-    /**
-     * Resolves a standard Group member resource type.
-     *
-     * @param value exact wire value
-     * @return typed resource type
-     */
-    private static Group.Type groupType(final String value) {
-        return switch (value) {
-            case Scim.ResourceTypes.USER -> Group.Type.USER;
-            case Scim.ResourceTypes.GROUP -> Group.Type.GROUP;
-            default -> throw new ValidateException("SCIM Group member type must be User or Group");
-        };
-    }
-
-    /**
      * Resolves a standard User membership type.
      *
      * @param value exact lowercase wire value
@@ -596,6 +690,60 @@ public class ScimResourceCodec {
             case "indirect" -> User.MembershipType.INDIRECT;
             default -> throw new ValidateException("SCIM User group type must be direct or indirect");
         };
+    }
+
+    /**
+     * Decodes standard resource metadata.
+     *
+     * @param value parsed metadata object
+     * @return typed metadata
+     */
+    private static Resource.Meta meta(final JsonValue.ObjectValue value) {
+        META_VERIFIER.validate(value);
+        return new Resource.Meta(requiredString(value.values(), Scim.Attributes.RESOURCE_TYPE),
+                optionalInstant(value.values(), Scim.Attributes.CREATED),
+                optionalInstant(value.values(), Scim.Attributes.LAST_MODIFIED),
+                optionalText(value.values(), Scim.Attributes.VERSION),
+                optionalText(value.values(), Scim.Attributes.LOCATION));
+    }
+
+    /**
+     * Decodes one common multi-valued attribute array.
+     *
+     * @param values containing object members
+     * @param name   standard array member name
+     * @return immutable typed values
+     */
+    private static List<User.MultiValue> multiValues(final Map<String, JsonValue> values, final String name) {
+        final List<User.MultiValue> result = new ArrayList<>();
+        for (JsonValue.ObjectValue item : objects(values, name)) {
+            MULTI_VALUE_VERIFIER.validate(item);
+            result.add(
+                    new User.MultiValue(requiredString(item.values(), Scim.Attributes.VALUE),
+                            optionalText(item.values(), Scim.Attributes.DISPLAY),
+                            optionalText(item.values(), Scim.Attributes.TYPE),
+                            optionalBoolean(item.values(), Scim.Attributes.PRIMARY)));
+        }
+        return List.copyOf(result);
+    }
+
+    /**
+     * Decodes an optional structured name.
+     *
+     * @param value optional object
+     * @return typed name or {@code null}
+     */
+    private static User.Name name(final JsonValue.ObjectValue value) {
+        if (value == null) {
+            return null;
+        }
+        NAME_VERIFIER.validate(value);
+        return new User.Name(optionalText(value.values(), Scim.Attributes.FORMATTED),
+                optionalText(value.values(), Scim.Attributes.FAMILY_NAME),
+                optionalText(value.values(), Scim.Attributes.GIVEN_NAME),
+                optionalText(value.values(), Scim.Attributes.MIDDLE_NAME),
+                optionalText(value.values(), Scim.Attributes.HONORIFIC_PREFIX),
+                optionalText(value.values(), Scim.Attributes.HONORIFIC_SUFFIX));
     }
 
     /**
@@ -624,6 +772,43 @@ public class ScimResourceCodec {
     }
 
     /**
+     * Reads an optional strict JSON boolean.
+     *
+     * @param values containing object members
+     * @param name   member name
+     * @return optional boolean
+     */
+    private static Optional<Boolean> optionalBoolean(final Map<String, JsonValue> values, final String name) {
+        final JsonValue value = values.get(name);
+        if (value == null) {
+            return Optional.empty();
+        }
+        if (!(value instanceof JsonValue.BooleanValue bool)) {
+            throw new ValidateException("SCIM member must be a JSON boolean: " + name);
+        }
+        return Optional.of(bool.value());
+    }
+
+    /**
+     * Reads an optional RFC 3339 instant.
+     *
+     * @param values containing object members
+     * @param name   member name
+     * @return optional instant
+     */
+    private static Optional<Instant> optionalInstant(final Map<String, JsonValue> values, final String name) {
+        final String value = optionalString(values, name);
+        if (value == null) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(Instant.parse(value));
+        } catch (DateTimeParseException failure) {
+            throw new ValidateException("SCIM dateTime member is invalid: " + name, failure);
+        }
+    }
+
+    /**
      * Reads an optional JSON object member.
      *
      * @param values containing object members
@@ -642,69 +827,6 @@ public class ScimResourceCodec {
     }
 
     /**
-     * Reads a required JSON object member.
-     *
-     * @param values containing object members
-     * @param name   member name
-     * @return required object
-     */
-    static JsonValue.ObjectValue object(final Map<String, JsonValue> values, final String name) {
-        final JsonValue value = required(values, name);
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("SCIM member must be a JSON object: " + name);
-        }
-        return object;
-    }
-
-    /**
-     * Reads one required non-null JSON member.
-     *
-     * @param values containing object members
-     * @param name   member name
-     * @return required value
-     */
-    static JsonValue required(final Map<String, JsonValue> values, final String name) {
-        final JsonValue value = values.get(name);
-        if (value == null || value instanceof JsonValue.NullValue) {
-            throw new ValidateException("SCIM member is required and must not be null: " + name);
-        }
-        return value;
-    }
-
-    /**
-     * Reads a required non-blank JSON string.
-     *
-     * @param values containing object members
-     * @param name   member name
-     * @return decoded string
-     */
-    static String requiredString(final Map<String, JsonValue> values, final String name) {
-        final String value = optionalString(values, name);
-        if (value == null || value.isBlank()) {
-            throw new ValidateException("SCIM member requires a non-blank string: " + name);
-        }
-        return value;
-    }
-
-    /**
-     * Reads an optional JSON string without coercion.
-     *
-     * @param values containing object members
-     * @param name   member name
-     * @return decoded string or {@code null}
-     */
-    static String optionalString(final Map<String, JsonValue> values, final String name) {
-        final JsonValue value = values.get(name);
-        if (value == null) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.StringValue text)) {
-            throw new ValidateException("SCIM member must be a JSON string: " + name);
-        }
-        return text.value();
-    }
-
-    /**
      * Reads optional text into the Bus optional type.
      *
      * @param values containing object members
@@ -713,24 +835,6 @@ public class ScimResourceCodec {
      */
     private static Optional<String> optionalText(final Map<String, JsonValue> values, final String name) {
         return Optional.ofNullable(optionalString(values, name));
-    }
-
-    /**
-     * Reads an optional strict JSON boolean.
-     *
-     * @param values containing object members
-     * @param name   member name
-     * @return optional boolean
-     */
-    private static Optional<Boolean> optionalBoolean(final Map<String, JsonValue> values, final String name) {
-        final JsonValue value = values.get(name);
-        if (value == null) {
-            return Optional.empty();
-        }
-        if (!(value instanceof JsonValue.BooleanValue bool)) {
-            throw new ValidateException("SCIM member must be a JSON boolean: " + name);
-        }
-        return Optional.of(bool.value());
     }
 
     /**
@@ -757,79 +861,20 @@ public class ScimResourceCodec {
     }
 
     /**
-     * Reads an optional RFC 3339 instant.
+     * Adds a non-empty encoded array.
      *
-     * @param values containing object members
-     * @param name   member name
-     * @return optional instant
+     * @param values  target members
+     * @param name    member name
+     * @param encoded encoded items
      */
-    private static Optional<Instant> optionalInstant(final Map<String, JsonValue> values, final String name) {
-        final String value = optionalString(values, name);
-        if (value == null) {
-            return Optional.empty();
-        }
-        try {
-            return Optional.of(Instant.parse(value));
-        } catch (DateTimeParseException failure) {
-            throw new ValidateException("SCIM dateTime member is invalid: " + name, failure);
-        }
-    }
-
-    /**
-     * Decodes a non-empty JSON string array.
-     *
-     * @param value array JSON value
-     * @param name  validation member name
-     * @return immutable decoded strings
-     */
-    static List<String> strings(final JsonValue value, final String name) {
-        if (!(value instanceof JsonValue.ArrayValue array) || array.values().isEmpty()) {
-            throw new ValidateException("SCIM member must be a non-empty string array: " + name);
-        }
-        final List<String> values = new ArrayList<>(array.values().size());
-        for (JsonValue item : array.values()) {
-            if (!(item instanceof JsonValue.StringValue text) || text.value().isBlank()) {
-                throw new ValidateException("SCIM array member contains a non-string or blank value: " + name);
-            }
-            values.add(text.value());
-        }
-        return List.copyOf(values);
-    }
-
-    /**
-     * Encodes a string list as a JSON array.
-     *
-     * @param values source strings
-     * @return implementation-neutral array
-     */
-    static JsonValue.ArrayValue array(final List<String> values) {
-        return new JsonValue.ArrayValue(
-                values.stream().map(JsonValue.StringValue::new).map(JsonValue.class::cast).toList());
-    }
-
-    /**
-     * Adds a present optional string.
-     *
-     * @param values target members
-     * @param name   member name
-     * @param value  optional string
-     */
-    static void put(final Map<String, JsonValue> values, final String name, final Optional<String> value) {
-        if (!value.isEmpty()) {
-            values.put(name, string(value.getOrThrow()));
-        }
-    }
-
-    /**
-     * Adds a present optional URI.
-     *
-     * @param values target members
-     * @param name   member name
-     * @param value  optional URI
-     */
-    private static void putUri(final Map<String, JsonValue> values, final String name, final Optional<URI> value) {
-        if (!value.isEmpty()) {
-            values.put(name, string(value.getOrThrow().toString()));
+    private static void putArray(
+            final Map<String, JsonValue> values,
+            final String name,
+            final List<? extends JsonValue> encoded) {
+        if (!encoded.isEmpty()) {
+            final List<JsonValue> items = new ArrayList<>(encoded.size());
+            items.addAll(encoded);
+            values.put(name, new JsonValue.ArrayValue(items));
         }
     }
 
@@ -850,20 +895,18 @@ public class ScimResourceCodec {
     }
 
     /**
-     * Adds a non-empty encoded array.
+     * Adds a present optional instant using RFC 3339 text.
      *
-     * @param values  target members
-     * @param name    member name
-     * @param encoded encoded items
+     * @param values target members
+     * @param name   member name
+     * @param value  optional instant
      */
-    private static void putArray(
+    private static void putInstant(
             final Map<String, JsonValue> values,
             final String name,
-            final List<? extends JsonValue> encoded) {
-        if (!encoded.isEmpty()) {
-            final List<JsonValue> items = new ArrayList<>(encoded.size());
-            items.addAll(encoded);
-            values.put(name, new JsonValue.ArrayValue(items));
+            final Optional<Instant> value) {
+        if (!value.isEmpty()) {
+            values.put(name, string(value.getOrThrow().toString()));
         }
     }
 
@@ -887,16 +930,13 @@ public class ScimResourceCodec {
     }
 
     /**
-     * Adds a present optional instant using RFC 3339 text.
+     * Adds a present optional URI.
      *
      * @param values target members
      * @param name   member name
-     * @param value  optional instant
+     * @param value  optional URI
      */
-    private static void putInstant(
-            final Map<String, JsonValue> values,
-            final String name,
-            final Optional<Instant> value) {
+    private static void putUri(final Map<String, JsonValue> values, final String name, final Optional<URI> value) {
         if (!value.isEmpty()) {
             values.put(name, string(value.getOrThrow().toString()));
         }
@@ -913,82 +953,42 @@ public class ScimResourceCodec {
     }
 
     /**
-     * Decodes and closes one standard User or Group request body.
+     * Decodes all typed core User attributes.
      *
-     * @param request      owned Fabric request body
-     * @param resourceType exact User or Group class
-     * @param <R>          requested resource type
-     * @return typed resource owning any inbound password lease
+     * @param values parsed top-level members
+     * @param common validated common attributes
+     * @return typed User resource
      */
-    public <R extends Resource> R decode(final Request request, final Class<R> resourceType) {
-        final Request encoded = Assert.notNull(request, "SCIM resource HTTP request must not be null");
-        final Class<R> type = Assert.notNull(resourceType, "SCIM resource class must not be null");
-        if (type != User.class && type != Group.class) {
-            throw new ValidateException("SCIM resource decoder supports only User and Group");
+    private static User user(final Map<String, JsonValue> values, final Resource.Common common) {
+        final JsonValue passwordValue = values.get(Scim.Attributes.PASSWORD);
+        final Optional<SecretLease> password;
+        if (passwordValue == null) {
+            password = Optional.empty();
+        } else if (passwordValue instanceof JsonValue.StringValue text) {
+            password = Optional.of(new SecretLease(text.value().toCharArray()));
+        } else {
+            throw new ValidateException("SCIM User password must be a JSON string");
         }
-        if (encoded.method() != Http.Method.POST && encoded.method() != Http.Method.PUT) {
-            throw new ValidateException("SCIM resource body requires HTTP POST or PUT");
+        try {
+            return new User(common, requiredString(values, Scim.Attributes.USER_NAME),
+                    Optional.ofNullable(name(optionalObject(values, Scim.Attributes.NAME))),
+                    optionalText(values, Scim.Attributes.DISPLAY_NAME), optionalText(values, Scim.Attributes.NICK_NAME),
+                    optionalUri(values, Scim.Attributes.PROFILE_URL), optionalText(values, Scim.Attributes.TITLE),
+                    optionalText(values, Scim.Attributes.USER_TYPE),
+                    optionalText(values, Scim.Attributes.PREFERRED_LANGUAGE),
+                    optionalText(values, Scim.Attributes.LOCALE), optionalText(values, Scim.Attributes.TIMEZONE),
+                    optionalBoolean(values, Scim.Attributes.ACTIVE), password,
+                    multiValues(values, Scim.Attributes.EMAILS), multiValues(values, Scim.Attributes.PHONE_NUMBERS),
+                    multiValues(values, Scim.Attributes.IMS), multiValues(values, Scim.Attributes.PHOTOS),
+                    addresses(values), memberships(values), multiValues(values, Scim.Attributes.ENTITLEMENTS),
+                    multiValues(values, Scim.Attributes.ROLES), multiValues(values, Scim.Attributes.X509_CERTIFICATES));
+        } catch (RuntimeException failure) {
+            final SecretLease lease = password.getOrNull();
+            if (lease != null) {
+                lease.close();
+            }
+            throw failure;
         }
-        final Body body = encoded.body();
-        try (body) {
-            return type.cast(decodeResource(object(body, maximumBytes, maximumDepth), type));
-        }
-    }
-
-    /**
-     * Encodes one successful standard User or Group response.
-     *
-     * @param request  originating Fabric request
-     * @param resource typed service-provider resource
-     * @param status   HTTP 200 or 201 status
-     * @return complete SCIM JSON response
-     */
-    public Response encode(final Request request, final Resource resource, final int status) {
-        final Request origin = Assert.notNull(request, "SCIM resource origin request must not be null");
-        final Resource value = Assert.notNull(resource, "SCIM response resource must not be null");
-        if (status != Http.Status.OK && status != Http.Status.CREATED) {
-            throw new ValidateException("SCIM resource success status must be 200 or 201");
-        }
-        if (!(value instanceof User) && !(value instanceof Group)) {
-            throw new ValidateException("SCIM resource response supports only User and Group");
-        }
-        final Resource.Common common = value instanceof User user ? user.common() : ((Group) value).common();
-        if (common.id().isEmpty() || value instanceof User user && !user.password().isEmpty()) {
-            throw new ValidateException("SCIM response resource requires id and must not expose password");
-        }
-        final Resource.Meta meta = common.meta().getOrNull();
-        if (status == Http.Status.CREATED && (meta == null || meta.location().isEmpty())) {
-            throw new ValidateException("SCIM 201 response requires meta.location");
-        }
-        final HeadersBuilder headers = Headers.builder().add(Http.Header.CACHE_CONTROL, Http.Cache.NO_STORE)
-                .add(Http.Header.PRAGMA, Http.Cache.NO_CACHE);
-        if (meta != null && !meta.location().isEmpty()) {
-            headers.add(Http.Header.LOCATION, meta.location().getOrThrow());
-        }
-        if (meta != null && !meta.version().isEmpty()) {
-            headers.add(Http.Header.ETAG, meta.version().getOrThrow());
-        }
-        final byte[] body = bytes(encodeResource(value), maximumBytes, maximumDepth);
-        return Response.builder().request(origin).code(status).headers(headers.build())
-                .body(Body.of(body, MediaType.APPLICATION_SCIM_JSON_TYPE)).build();
-    }
-
-    /**
-     * Encodes the standard empty resource-deletion response.
-     *
-     * @param request originating Fabric request
-     * @return HTTP 204 response without a body
-     */
-    public Response deleted(final Request request) {
-        return Response.builder().request(Assert.notNull(request, "SCIM delete origin request must not be null"))
-                .code(Http.Status.NO_CONTENT)
-                .headers(
-                        Headers.of(
-                                Http.Header.CACHE_CONTROL,
-                                Http.Cache.NO_STORE,
-                                Http.Header.PRAGMA,
-                                Http.Cache.NO_CACHE))
-                .build();
     }
 
     /**

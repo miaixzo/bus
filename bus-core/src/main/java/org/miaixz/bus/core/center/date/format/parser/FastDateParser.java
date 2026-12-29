@@ -273,44 +273,82 @@ public class FastDateParser extends SimpleDatePrinter implements PositionDatePar
     }
 
     /**
-     * Checks if a character is a format letter (A-Z or a-z).
+     * Parses a date string.
      *
-     * @param c The character to check.
-     * @return {@code true} if it's a format letter, {@code false} otherwise.
+     * @param source The date string to parse.
+     * @return The parsed date object.
+     * @throws DateException if parsing fails.
      */
-    private static boolean isFormatLetter(final char c) {
-        return c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z';
+    @Override
+    public Date parse(final CharSequence source) throws DateException {
+        final ParsePosition pp = new ParsePosition(0);
+        final Date date = parse(source, pp);
+        if (date == null) {
+            if (locale.equals(JAPANESE_IMPERIAL)) {
+                throw new DateException("(The " + locale + " locale does not support dates before 1868 AD) "
+                        + "Unparseable date: \"" + source, pp.getErrorIndex());
+            }
+            throw new DateException("Unparseable date: " + source, pp.getErrorIndex());
+        }
+        return date;
     }
 
     /**
-     * Appends a string to a regular expression, handling special character escaping.
+     * Parses a date string into a calendar object.
      *
-     * @param sb    The regular expression builder.
-     * @param value The string to append.
-     * @return The regular expression builder.
+     * @param source   The date string.
+     * @param pos      The parse position.
+     * @param calendar The calendar object.
+     * @return {@code true} if parsing is successful, {@code false} otherwise.
      */
-    private static StringBuilder simpleQuote(final StringBuilder sb, final String value) {
-        for (int i = 0; i < value.length(); ++i) {
-            final char c = value.charAt(i);
-            switch (c) {
-                case Symbol.C_BACKSLASH:
-                case Symbol.C_CARET:
-                case Symbol.C_DOLLAR:
-                case Symbol.C_DOT:
-                case Symbol.C_OR:
-                case Symbol.C_QUESTION_MARK:
-                case Symbol.C_STAR:
-                case Symbol.C_PLUS:
-                case Symbol.C_PARENTHESE_LEFT:
-                case Symbol.C_PARENTHESE_RIGHT:
-                case Symbol.C_BRACKET_LEFT:
-                case Symbol.C_BRACE_LEFT:
-                    sb.append(Symbol.C_BACKSLASH);
-                default:
-                    sb.append(c);
+    @Override
+    public boolean parse(final CharSequence source, ParsePosition pos, final Calendar calendar) {
+        if (null == pos) {
+            pos = new ParsePosition(0);
+        }
+        final ListIterator<StrategyAndWidth> lt = list.listIterator();
+        while (lt.hasNext()) {
+            final StrategyAndWidth strategyAndWidth = lt.next();
+            final int maxWidth = strategyAndWidth.getMaxWidth(lt);
+            if (!strategyAndWidth.strategy.parse(this, calendar, source, pos, maxWidth)) {
+                return false;
             }
         }
-        return sb;
+        return true;
+    }
+
+    /**
+     * Tests whether to skip the given time zone, true if ZoneUtil.getTimeZone().
+     * <p>
+     * On Java 25 and up, skips short IDs if {@code ignoreTimeZoneShortIDs} is true.
+     * </p>
+     * <p>
+     * This method is package private only for testing.
+     * </p>
+     *
+     * @param tzId the ID to test.
+     * @return Whether to skip the given time zone ID.
+     */
+    static boolean skipTimeZone(final String tzId) {
+        if (Keys.IS_AT_LEAST_JDK25) {
+            // In JDK25+, all three-letter abbreviations are invalid
+            // See: https://stackoverflow.com/questions/41672825/which-three-letter-time-zone-ids-are-not-deprecated
+            if (tzId.length() == 3) {
+                return true;
+            }
+        }
+        return ZoneId.GMT.name().equalsIgnoreCase(tzId);
+    }
+
+    /**
+     * Adjusts a two-digit year to a four-digit year using the current century.
+     *
+     * @param twoDigitYear The two-digit year.
+     * @return The adjusted four-digit year.
+     */
+    private int adjustYear(final int twoDigitYear) {
+        final int trial = century + twoDigitYear;
+        return twoDigitYear >= startYear ? trial : trial + 100;
     }
 
     /**
@@ -358,112 +396,24 @@ public class FastDateParser extends SimpleDatePrinter implements PositionDatePar
     }
 
     /**
-     * Tests whether to skip the given time zone, true if ZoneUtil.getTimeZone().
-     * <p>
-     * On Java 25 and up, skips short IDs if {@code ignoreTimeZoneShortIDs} is true.
-     * </p>
-     * <p>
-     * This method is package private only for testing.
-     * </p>
+     * Retrieves a locale-specific parsing strategy.
      *
-     * @param tzId the ID to test.
-     * @return Whether to skip the given time zone ID.
+     * @param field            The calendar field.
+     * @param definingCalendar The calendar object.
+     * @return The parsing strategy.
      */
-    static boolean skipTimeZone(final String tzId) {
-        if (Keys.IS_AT_LEAST_JDK25) {
-            // In JDK25+, all three-letter abbreviations are invalid
-            // See: https://stackoverflow.com/questions/41672825/which-three-letter-time-zone-ids-are-not-deprecated
-            if (tzId.length() == 3) {
-                return true;
+    private Strategy getLocaleSpecificStrategy(final int field, final Calendar definingCalendar) {
+        final ConcurrentMap<Locale, Strategy> cache = getCache(field);
+        Strategy strategy = cache.get(locale);
+        if (strategy == null) {
+            strategy = field == Calendar.ZONE_OFFSET ? new TimeZoneStrategy(locale)
+                    : new CaseInsensitiveTextStrategy(field, definingCalendar, locale);
+            final Strategy inCache = cache.putIfAbsent(locale, strategy);
+            if (inCache != null) {
+                return inCache;
             }
         }
-        return ZoneId.GMT.name().equalsIgnoreCase(tzId);
-    }
-
-    /**
-     * Initializes derived fields, called by the constructor and deserialization.
-     *
-     * @param definingCalendar The calendar object used for initialization.
-     */
-    private void init(final Calendar definingCalendar) {
-        list = new ArrayList<>();
-        final StrategyParser fm = new StrategyParser(definingCalendar);
-        for (;;) {
-            final StrategyAndWidth field = fm.getNextStrategy();
-            if (field == null) {
-                break;
-            }
-            list.add(field);
-        }
-    }
-
-    /**
-     * Creates the object after deserialization, re-initializing transient properties.
-     *
-     * @param in The input stream.
-     * @throws IOException            if an I/O error occurs.
-     * @throws ClassNotFoundException if the class is not found.
-     */
-    private void readObject(final ObjectInputStream in) throws IOException, ClassNotFoundException {
-        in.defaultReadObject();
-        final Calendar definingCalendar = Calendar.getInstance(timeZone, locale);
-        init(definingCalendar);
-    }
-
-    /**
-     * Parses a date string.
-     *
-     * @param source The date string to parse.
-     * @return The parsed date object.
-     * @throws DateException if parsing fails.
-     */
-    @Override
-    public Date parse(final CharSequence source) throws DateException {
-        final ParsePosition pp = new ParsePosition(0);
-        final Date date = parse(source, pp);
-        if (date == null) {
-            if (locale.equals(JAPANESE_IMPERIAL)) {
-                throw new DateException("(The " + locale + " locale does not support dates before 1868 AD) "
-                        + "Unparseable date: \"" + source, pp.getErrorIndex());
-            }
-            throw new DateException("Unparseable date: " + source, pp.getErrorIndex());
-        }
-        return date;
-    }
-
-    /**
-     * Parses a date string into a calendar object.
-     *
-     * @param source   The date string.
-     * @param pos      The parse position.
-     * @param calendar The calendar object.
-     * @return {@code true} if parsing is successful, {@code false} otherwise.
-     */
-    @Override
-    public boolean parse(final CharSequence source, ParsePosition pos, final Calendar calendar) {
-        if (null == pos) {
-            pos = new ParsePosition(0);
-        }
-        final ListIterator<StrategyAndWidth> lt = list.listIterator();
-        while (lt.hasNext()) {
-            final StrategyAndWidth strategyAndWidth = lt.next();
-            final int maxWidth = strategyAndWidth.getMaxWidth(lt);
-            if (!strategyAndWidth.strategy.parse(this, calendar, source, pos, maxWidth)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Adjusts a two-digit year to a four-digit year using the current century.
-     *
-     * @param twoDigitYear The two-digit year.
-     * @return The adjusted four-digit year.
-     */
-    private int adjustYear(final int twoDigitYear) {
-        final int trial = century + twoDigitYear;
-        return twoDigitYear >= startYear ? trial : trial + 100;
+        return strategy;
     }
 
     /**
@@ -548,30 +498,89 @@ public class FastDateParser extends SimpleDatePrinter implements PositionDatePar
     }
 
     /**
-     * Retrieves a locale-specific parsing strategy.
+     * Initializes derived fields, called by the constructor and deserialization.
      *
-     * @param field            The calendar field.
-     * @param definingCalendar The calendar object.
-     * @return The parsing strategy.
+     * @param definingCalendar The calendar object used for initialization.
      */
-    private Strategy getLocaleSpecificStrategy(final int field, final Calendar definingCalendar) {
-        final ConcurrentMap<Locale, Strategy> cache = getCache(field);
-        Strategy strategy = cache.get(locale);
-        if (strategy == null) {
-            strategy = field == Calendar.ZONE_OFFSET ? new TimeZoneStrategy(locale)
-                    : new CaseInsensitiveTextStrategy(field, definingCalendar, locale);
-            final Strategy inCache = cache.putIfAbsent(locale, strategy);
-            if (inCache != null) {
-                return inCache;
+    private void init(final Calendar definingCalendar) {
+        list = new ArrayList<>();
+        final StrategyParser fm = new StrategyParser(definingCalendar);
+        for (;;) {
+            final StrategyAndWidth field = fm.getNextStrategy();
+            if (field == null) {
+                break;
+            }
+            list.add(field);
+        }
+    }
+
+    /**
+     * Checks if a character is a format letter (A-Z or a-z).
+     *
+     * @param c The character to check.
+     * @return {@code true} if it's a format letter, {@code false} otherwise.
+     */
+    private static boolean isFormatLetter(final char c) {
+        return c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z';
+    }
+
+    /**
+     * Creates the object after deserialization, re-initializing transient properties.
+     *
+     * @param in The input stream.
+     * @throws IOException            if an I/O error occurs.
+     * @throws ClassNotFoundException if the class is not found.
+     */
+    private void readObject(final ObjectInputStream in) throws IOException, ClassNotFoundException {
+        in.defaultReadObject();
+        final Calendar definingCalendar = Calendar.getInstance(timeZone, locale);
+        init(definingCalendar);
+    }
+
+    /**
+     * Appends a string to a regular expression, handling special character escaping.
+     *
+     * @param sb    The regular expression builder.
+     * @param value The string to append.
+     * @return The regular expression builder.
+     */
+    private static StringBuilder simpleQuote(final StringBuilder sb, final String value) {
+        for (int i = 0; i < value.length(); ++i) {
+            final char c = value.charAt(i);
+            switch (c) {
+                case Symbol.C_BACKSLASH:
+                case Symbol.C_CARET:
+                case Symbol.C_DOLLAR:
+                case Symbol.C_DOT:
+                case Symbol.C_OR:
+                case Symbol.C_QUESTION_MARK:
+                case Symbol.C_STAR:
+                case Symbol.C_PLUS:
+                case Symbol.C_PARENTHESE_LEFT:
+                case Symbol.C_PARENTHESE_RIGHT:
+                case Symbol.C_BRACKET_LEFT:
+                case Symbol.C_BRACE_LEFT:
+                    sb.append(Symbol.C_BACKSLASH);
+                default:
+                    sb.append(c);
             }
         }
-        return strategy;
+        return sb;
     }
 
     /**
      * Interface for date field parsing strategies.
      */
     interface Strategy {
+
+        /**
+         * Checks if the field is a number field.
+         *
+         * @return {@code true} if it's a number field, {@code false} otherwise.
+         */
+        default boolean isNumber() {
+            return false;
+        }
 
         /**
          * Parses a date field.
@@ -584,15 +593,6 @@ public class FastDateParser extends SimpleDatePrinter implements PositionDatePar
          * @return {@code true} if parsing is successful, {@code false} otherwise.
          */
         boolean parse(FastDateParser parser, Calendar calendar, CharSequence source, ParsePosition pos, int maxWidth);
-
-        /**
-         * Checks if the field is a number field.
-         *
-         * @return {@code true} if it's a number field, {@code false} otherwise.
-         */
-        default boolean isNumber() {
-            return false;
-        }
 
     }
 
@@ -650,24 +650,6 @@ public class FastDateParser extends SimpleDatePrinter implements PositionDatePar
         private Pattern pattern;
 
         /**
-         * Creates a regular expression pattern.
-         *
-         * @param regex The regular expression builder.
-         */
-        void createPattern(final StringBuilder regex) {
-            createPattern(regex.toString());
-        }
-
-        /**
-         * Creates a regular expression pattern.
-         *
-         * @param regex The regular expression string.
-         */
-        void createPattern(final String regex) {
-            this.pattern = Pattern.compile(regex);
-        }
-
-        /**
          * Parses a field value.
          *
          * @param parser   The parser.
@@ -692,6 +674,24 @@ public class FastDateParser extends SimpleDatePrinter implements PositionDatePar
             pos.setIndex(pos.getIndex() + matcher.end(1));
             setCalendar(parser, calendar, matcher.group(1));
             return true;
+        }
+
+        /**
+         * Creates a regular expression pattern.
+         *
+         * @param regex The regular expression builder.
+         */
+        void createPattern(final StringBuilder regex) {
+            createPattern(regex.toString());
+        }
+
+        /**
+         * Creates a regular expression pattern.
+         *
+         * @param regex The regular expression string.
+         */
+        void createPattern(final String regex) {
+            this.pattern = Pattern.compile(regex);
         }
 
         /**
@@ -1064,22 +1064,6 @@ public class FastDateParser extends SimpleDatePrinter implements PositionDatePar
         }
 
         /**
-         * Gets the ISO 8601 rule for the specified length.
-         *
-         * @param tokenLen The length of the time zone string token.
-         * @return The {@code Iso8601_Rule} instance.
-         * @throws IllegalArgumentException if the length is invalid.
-         */
-        static Strategy getStrategy(final int tokenLen) {
-            return switch (tokenLen) {
-                case 1 -> ISO_8601_1_STRATEGY;
-                case 2 -> ISO_8601_2_STRATEGY;
-                case 3 -> ISO_8601_3_STRATEGY;
-                default -> throw new IllegalArgumentException("invalid number of X");
-            };
-        }
-
-        /**
          * Sets the calendar time zone.
          *
          * @param parser The parser.
@@ -1093,6 +1077,22 @@ public class FastDateParser extends SimpleDatePrinter implements PositionDatePar
             } else {
                 cal.setTimeZone(ZoneKit.getTimeZone(ZoneId.GMT.name() + value));
             }
+        }
+
+        /**
+         * Gets the ISO 8601 rule for the specified length.
+         *
+         * @param tokenLen The length of the time zone string token.
+         * @return The {@code Iso8601_Rule} instance.
+         * @throws IllegalArgumentException if the length is invalid.
+         */
+        static Strategy getStrategy(final int tokenLen) {
+            return switch (tokenLen) {
+                case 1 -> ISO_8601_1_STRATEGY;
+                case 2 -> ISO_8601_2_STRATEGY;
+                case 3 -> ISO_8601_3_STRATEGY;
+                default -> throw new IllegalArgumentException("invalid number of X");
+            };
         }
 
     }

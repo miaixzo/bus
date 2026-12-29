@@ -54,64 +54,38 @@ public class EntityClassBuilder {
     }
 
     /**
-     * Adds a {@link ColumnMeta} instance for a given entity class.
+     * Gets specified annotations from the default {@link ColumnMeta} list.
      *
-     * @param entityClass The entity class.
-     * @param columnMeta  The column metadata to add.
-     * @throws RuntimeException if the {@link TableMeta} for the entity class has not been initialized.
+     * @param annotationClass The annotation class to retrieve.
+     * @param <T>             The type of the annotation.
+     * @return A list of found annotations.
+     * @throws RuntimeException if no {@link ColumnMeta} has been initialized.
      */
-    public static void setColumnMeta(Class<?> entityClass, ColumnMeta columnMeta) {
-        TableMeta tableMeta = TABLE_META_STORE.get(entityClass);
-        if (tableMeta == null) {
-            throw new RuntimeException("TableMeta for " + entityClass.getName() + " not initialized");
-        }
-        List<ColumnMeta> columnMetas = COLUMN_META_STORE.computeIfAbsent(entityClass, k -> new ArrayList<>());
-        synchronized (columnMetas) {
-            tableMeta.addColumn(columnMeta);
-            columnMetas.clear();
-            columnMetas.addAll(tableMeta.columns());
-        }
-    }
-
-    /**
-     * Gets the default {@link TableMeta}.
-     *
-     * @return The default {@link TableMeta}.
-     * @throws RuntimeException if no {@link TableMeta} has been initialized.
-     */
-    public static TableMeta getTableMeta() {
-        synchronized (TABLE_META_STORE) {
-            if (TABLE_META_STORE.isEmpty()) {
-                throw new RuntimeException("No TableMeta initialized");
+    public static <T extends Annotation> List<T> getColumnAnnotations(Class<T> annotationClass) {
+        synchronized (COLUMN_META_STORE) {
+            if (COLUMN_META_STORE.isEmpty()) {
+                throw new RuntimeException("No ColumnMeta initialized");
             }
-            return TABLE_META_STORE.values().iterator().next();
+            return getAnnotationsFromColumnMetas(COLUMN_META_STORE.values().iterator().next(), annotationClass);
         }
     }
 
     /**
-     * Stores a {@link TableMeta} instance.
+     * Gets specified annotations from the {@link ColumnMeta} list of a specific entity class.
      *
-     * @param tableMeta The table metadata to store.
+     * @param entityClass     The entity class.
+     * @param annotationClass The annotation class to retrieve.
+     * @param <T>             The type of the annotation.
+     * @return A list of found annotations.
+     * @throws RuntimeException if the {@link ColumnMeta} for the entity class has not been initialized.
      */
-    public static void setTableMeta(TableMeta tableMeta) {
-        TABLE_META_STORE.put(tableMeta.entityClass(), tableMeta);
-        COLUMN_META_STORE.computeIfAbsent(tableMeta.entityClass(), k -> new ArrayList<>());
-    }
-
-    /**
-     * Gets the {@link TableMeta} for a specific entity class.
-     *
-     * @param entityClass The entity class.
-     * @return The {@link TableMeta} for the specified class.
-     * @throws RuntimeException if the {@link TableMeta} for the entity class has not been initialized.
-     */
-    public static TableMeta getTableMeta(Class<?> entityClass) {
-        synchronized (TABLE_META_STORE) {
-            TableMeta tableMeta = TABLE_META_STORE.get(entityClass);
-            if (tableMeta == null) {
-                throw new RuntimeException("TableMeta for " + entityClass.getName() + " not initialized");
+    public static <T extends Annotation> List<T> getColumnAnnotations(Class<?> entityClass, Class<T> annotationClass) {
+        synchronized (COLUMN_META_STORE) {
+            List<ColumnMeta> columnMetas = COLUMN_META_STORE.get(entityClass);
+            if (columnMetas == null) {
+                throw new RuntimeException("ColumnMeta for " + entityClass.getName() + " not initialized");
             }
-            return tableMeta;
+            return getAnnotationsFromColumnMetas(columnMetas, annotationClass);
         }
     }
 
@@ -184,42 +158,6 @@ public class EntityClassBuilder {
     }
 
     /**
-     * Gets specified annotations from the default {@link ColumnMeta} list.
-     *
-     * @param annotationClass The annotation class to retrieve.
-     * @param <T>             The type of the annotation.
-     * @return A list of found annotations.
-     * @throws RuntimeException if no {@link ColumnMeta} has been initialized.
-     */
-    public static <T extends Annotation> List<T> getColumnAnnotations(Class<T> annotationClass) {
-        synchronized (COLUMN_META_STORE) {
-            if (COLUMN_META_STORE.isEmpty()) {
-                throw new RuntimeException("No ColumnMeta initialized");
-            }
-            return getAnnotationsFromColumnMetas(COLUMN_META_STORE.values().iterator().next(), annotationClass);
-        }
-    }
-
-    /**
-     * Gets specified annotations from the {@link ColumnMeta} list of a specific entity class.
-     *
-     * @param entityClass     The entity class.
-     * @param annotationClass The annotation class to retrieve.
-     * @param <T>             The type of the annotation.
-     * @return A list of found annotations.
-     * @throws RuntimeException if the {@link ColumnMeta} for the entity class has not been initialized.
-     */
-    public static <T extends Annotation> List<T> getColumnAnnotations(Class<?> entityClass, Class<T> annotationClass) {
-        synchronized (COLUMN_META_STORE) {
-            List<ColumnMeta> columnMetas = COLUMN_META_STORE.get(entityClass);
-            if (columnMetas == null) {
-                throw new RuntimeException("ColumnMeta for " + entityClass.getName() + " not initialized");
-            }
-            return getAnnotationsFromColumnMetas(columnMetas, annotationClass);
-        }
-    }
-
-    /**
      * Gets the column name associated with the {@link Logical} annotation in the default entity class.
      *
      * @return The logical delete column name, or an empty string if not found.
@@ -240,24 +178,65 @@ public class EntityClassBuilder {
     }
 
     /**
-     * Extracts specified annotations from a {@link TableMeta} object.
+     * Gets the default {@link TableMeta}.
      *
-     * @param tableMeta       The {@link TableMeta} object.
-     * @param annotationClass The annotation class to extract.
-     * @param <T>             The type of the annotation.
-     * @return A list of found annotations.
+     * @return The default {@link TableMeta}.
+     * @throws RuntimeException if no {@link TableMeta} has been initialized.
      */
-    private static <T extends Annotation> List<T> getAnnotationsFromTableMeta(
-            TableMeta tableMeta,
-            Class<T> annotationClass) {
-        List<T> annotations = new ArrayList<>();
-        if (tableMeta != null && tableMeta.entityClass().isAnnotationPresent(annotationClass)) {
-            T annotation = tableMeta.entityClass().getAnnotation(annotationClass);
-            if (annotation != null) {
-                annotations.add(annotation);
+    public static TableMeta getTableMeta() {
+        synchronized (TABLE_META_STORE) {
+            if (TABLE_META_STORE.isEmpty()) {
+                throw new RuntimeException("No TableMeta initialized");
             }
+            return TABLE_META_STORE.values().iterator().next();
         }
-        return Collections.unmodifiableList(annotations);
+    }
+
+    /**
+     * Gets the {@link TableMeta} for a specific entity class.
+     *
+     * @param entityClass The entity class.
+     * @return The {@link TableMeta} for the specified class.
+     * @throws RuntimeException if the {@link TableMeta} for the entity class has not been initialized.
+     */
+    public static TableMeta getTableMeta(Class<?> entityClass) {
+        synchronized (TABLE_META_STORE) {
+            TableMeta tableMeta = TABLE_META_STORE.get(entityClass);
+            if (tableMeta == null) {
+                throw new RuntimeException("TableMeta for " + entityClass.getName() + " not initialized");
+            }
+            return tableMeta;
+        }
+    }
+
+    /**
+     * Adds a {@link ColumnMeta} instance for a given entity class.
+     *
+     * @param entityClass The entity class.
+     * @param columnMeta  The column metadata to add.
+     * @throws RuntimeException if the {@link TableMeta} for the entity class has not been initialized.
+     */
+    public static void setColumnMeta(Class<?> entityClass, ColumnMeta columnMeta) {
+        TableMeta tableMeta = TABLE_META_STORE.get(entityClass);
+        if (tableMeta == null) {
+            throw new RuntimeException("TableMeta for " + entityClass.getName() + " not initialized");
+        }
+        List<ColumnMeta> columnMetas = COLUMN_META_STORE.computeIfAbsent(entityClass, k -> new ArrayList<>());
+        synchronized (columnMetas) {
+            tableMeta.addColumn(columnMeta);
+            columnMetas.clear();
+            columnMetas.addAll(tableMeta.columns());
+        }
+    }
+
+    /**
+     * Stores a {@link TableMeta} instance.
+     *
+     * @param tableMeta The table metadata to store.
+     */
+    public static void setTableMeta(TableMeta tableMeta) {
+        TABLE_META_STORE.put(tableMeta.entityClass(), tableMeta);
+        COLUMN_META_STORE.computeIfAbsent(tableMeta.entityClass(), k -> new ArrayList<>());
     }
 
     /**
@@ -279,6 +258,27 @@ public class EntityClassBuilder {
                 if (annotation != null) {
                     annotations.add(annotation);
                 }
+            }
+        }
+        return Collections.unmodifiableList(annotations);
+    }
+
+    /**
+     * Extracts specified annotations from a {@link TableMeta} object.
+     *
+     * @param tableMeta       The {@link TableMeta} object.
+     * @param annotationClass The annotation class to extract.
+     * @param <T>             The type of the annotation.
+     * @return A list of found annotations.
+     */
+    private static <T extends Annotation> List<T> getAnnotationsFromTableMeta(
+            TableMeta tableMeta,
+            Class<T> annotationClass) {
+        List<T> annotations = new ArrayList<>();
+        if (tableMeta != null && tableMeta.entityClass().isAnnotationPresent(annotationClass)) {
+            T annotation = tableMeta.entityClass().getAnnotation(annotationClass);
+            if (annotation != null) {
+                annotations.add(annotation);
             }
         }
         return Collections.unmodifiableList(annotations);

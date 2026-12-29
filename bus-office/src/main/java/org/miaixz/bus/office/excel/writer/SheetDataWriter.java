@@ -89,13 +89,51 @@ public class SheetDataWriter {
     }
 
     /**
-     * Sets the style set.
+     * Gets the current row number.
      *
-     * @param styleSet The style set.
+     * @return The current row number (0-based).
+     */
+    public int getCurrentRow() {
+        return this.currentRow.get();
+    }
+
+    /**
+     * Skips the current row and gets the next row number.
+     *
+     * @return The next row number.
+     */
+    public int passAndGet() {
+        return this.currentRow.incrementAndGet();
+    }
+
+    /**
+     * Skips a specified number of rows and gets the current row number.
+     *
+     * @param rowNum The number of rows to skip.
+     * @return The current row number after skipping.
+     */
+    public int passRowsAndGet(final int rowNum) {
+        return this.currentRow.addAndGet(rowNum);
+    }
+
+    /**
+     * Resets the current row number to 0.
+     *
      * @return This {@code SheetDataWriter} instance, for chaining.
      */
-    public SheetDataWriter setStyleSet(final StyleSet styleSet) {
-        this.styleSet = styleSet;
+    public SheetDataWriter resetRow() {
+        this.currentRow.set(0);
+        return this;
+    }
+
+    /**
+     * Sets the current row number.
+     *
+     * @param rowIndex The row number to set.
+     * @return This {@code SheetDataWriter} instance, for chaining.
+     */
+    public SheetDataWriter setCurrentRow(final int rowIndex) {
+        this.currentRow.set(rowIndex);
         return this;
     }
 
@@ -108,6 +146,17 @@ public class SheetDataWriter {
      */
     public SheetDataWriter setHeaderLocationCache(final Map<String, Integer> headerLocationCache) {
         this.headerLocationCache = headerLocationCache;
+        return this;
+    }
+
+    /**
+     * Sets the style set.
+     *
+     * @param styleSet The style set.
+     * @return This {@code SheetDataWriter} instance, for chaining.
+     */
+    public SheetDataWriter setStyleSet(final StyleSet styleSet) {
+        this.styleSet = styleSet;
         return this;
     }
 
@@ -165,6 +214,32 @@ public class SheetDataWriter {
         }
 
         return this;
+    }
+
+    /**
+     * Writes a header row. Header data does not apply aliases. This method only writes data to the Workbook's Sheet and
+     * does not flush to a file. The starting row for writing is the current row number, which can be obtained using
+     * {@link #getCurrentRow()}. The current row number automatically increments based on the number of rows written.
+     *
+     * @param rowData The data for the header row.
+     * @return This {@code SheetDataWriter} instance, for chaining.
+     */
+    public SheetDataWriter writeHeaderRow(final Iterable<?> rowData) {
+        final int rowNum = this.currentRow.getAndIncrement();
+        final Row row = this.config.insertRow ? this.sheet.createRow(rowNum)
+                : RowKit.getOrCreateRow(this.sheet, rowNum);
+
+        final Map<String, Integer> headerLocationCache = new LinkedHashMap<>();
+        final CellEditor cellEditor = this.config.getCellEditor();
+        int i = 0;
+        Cell cell;
+        for (final Object value : rowData) {
+            cell = CellKit.getOrCreateCell(row, i);
+            CellKit.setCellValue(cell, value, this.styleSet, true, cellEditor);
+            headerLocationCache.put(StringKit.toString(value), i);
+            i++;
+        }
+        return setHeaderLocationCache(headerLocationCache);
     }
 
     /**
@@ -273,32 +348,6 @@ public class SheetDataWriter {
     }
 
     /**
-     * Writes a header row. Header data does not apply aliases. This method only writes data to the Workbook's Sheet and
-     * does not flush to a file. The starting row for writing is the current row number, which can be obtained using
-     * {@link #getCurrentRow()}. The current row number automatically increments based on the number of rows written.
-     *
-     * @param rowData The data for the header row.
-     * @return This {@code SheetDataWriter} instance, for chaining.
-     */
-    public SheetDataWriter writeHeaderRow(final Iterable<?> rowData) {
-        final int rowNum = this.currentRow.getAndIncrement();
-        final Row row = this.config.insertRow ? this.sheet.createRow(rowNum)
-                : RowKit.getOrCreateRow(this.sheet, rowNum);
-
-        final Map<String, Integer> headerLocationCache = new LinkedHashMap<>();
-        final CellEditor cellEditor = this.config.getCellEditor();
-        int i = 0;
-        Cell cell;
-        for (final Object value : rowData) {
-            cell = CellKit.getOrCreateCell(row, i);
-            CellKit.setCellValue(cell, value, this.styleSet, true, cellEditor);
-            headerLocationCache.put(StringKit.toString(value), i);
-            i++;
-        }
-        return setHeaderLocationCache(headerLocationCache);
-    }
-
-    /**
      * Writes a row of data. This method only writes data to the Workbook's Sheet and does not flush to a file. The
      * starting row for writing is the current row number, which can be obtained using {@link #getCurrentRow()}. The
      * current row number automatically increments based on the number of rows written.
@@ -311,55 +360,6 @@ public class SheetDataWriter {
         final Row row = this.config.insertRow ? this.sheet.createRow(rowNum)
                 : RowKit.getOrCreateRow(this.sheet, rowNum);
         RowKit.writeRow(row, rowData, this.styleSet, false, this.config.getCellEditor());
-        return this;
-    }
-
-    /**
-     * Gets the current row number.
-     *
-     * @return The current row number (0-based).
-     */
-    public int getCurrentRow() {
-        return this.currentRow.get();
-    }
-
-    /**
-     * Sets the current row number.
-     *
-     * @param rowIndex The row number to set.
-     * @return This {@code SheetDataWriter} instance, for chaining.
-     */
-    public SheetDataWriter setCurrentRow(final int rowIndex) {
-        this.currentRow.set(rowIndex);
-        return this;
-    }
-
-    /**
-     * Skips the current row and gets the next row number.
-     *
-     * @return The next row number.
-     */
-    public int passAndGet() {
-        return this.currentRow.incrementAndGet();
-    }
-
-    /**
-     * Skips a specified number of rows and gets the current row number.
-     *
-     * @param rowNum The number of rows to skip.
-     * @return The current row number after skipping.
-     */
-    public int passRowsAndGet(final int rowNum) {
-        return this.currentRow.addAndGet(rowNum);
-    }
-
-    /**
-     * Resets the current row number to 0.
-     *
-     * @return This {@code SheetDataWriter} instance, for chaining.
-     */
-    public SheetDataWriter resetRow() {
-        this.currentRow.set(0);
         return this;
     }
 

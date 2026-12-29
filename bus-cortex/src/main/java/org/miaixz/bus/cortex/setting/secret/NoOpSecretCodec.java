@@ -44,14 +44,14 @@ public class NoOpSecretCodec implements SecretCodec {
     }
 
     /**
-     * Rejects only the encrypted protection marker, compared case-insensitively.
+     * Returns the ciphertext unchanged.
      *
-     * @param mode source or protection marker, possibly null
-     * @return false for encrypted in any letter case; true for all other values, including null
+     * @param ciphertext ciphertext input
+     * @return unchanged ciphertext
      */
     @Override
-    public boolean supports(String mode) {
-        return !"encrypted".equalsIgnoreCase(mode);
+    public String decrypt(String ciphertext) {
+        return ciphertext;
     }
 
     /**
@@ -66,14 +66,14 @@ public class NoOpSecretCodec implements SecretCodec {
     }
 
     /**
-     * Returns the ciphertext unchanged.
+     * Rejects only the encrypted protection marker, compared case-insensitively.
      *
-     * @param ciphertext ciphertext input
-     * @return unchanged ciphertext
+     * @param mode source or protection marker, possibly null
+     * @return false for encrypted in any letter case; true for all other values, including null
      */
     @Override
-    public String decrypt(String ciphertext) {
-        return ciphertext;
+    public boolean supports(String mode) {
+        return !"encrypted".equalsIgnoreCase(mode);
     }
 
 }

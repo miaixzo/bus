@@ -132,27 +132,6 @@ public class Complex {
     }
 
     /**
-     * Determines if caching should be active based on multiple conditions.
-     *
-     * @param openStat  The global cache switch status.
-     * @param expire    The expiration policy for the specific operation.
-     * @param condition A SpEL expression that must evaluate to {@code true}.
-     * @param method    The target method.
-     * @param args      The method's arguments.
-     * @return {@code true} if all conditions for caching are met.
-     */
-    private static boolean doIsSwitchOn(boolean openStat, int expire, String condition, Method method, Object[] args) {
-        if (!openStat) {
-            return false;
-        }
-        if (expire == CacheExpire.NO) {
-            return false;
-        }
-        // Evaluate the SpEL condition
-        return (boolean) SpelCalculator.calcSpelValueWithContext(condition, Builder.getArgNames(method), args, true);
-    }
-
-    /**
      * Executes a read-through cache operation for a method annotated with {@link CachedGet}.
      * <p>
      * If caching is disabled or conditions are not met, it proceeds with the original method invocation. Otherwise, it
@@ -255,13 +234,6 @@ public class Complex {
     }
 
     /**
-     * Placeholder for handling cache write operations (e.g., for {@code @CachedPut}).
-     */
-    public void write() {
-        // TODO: Implement logic for @CachedPut
-    }
-
-    /**
      * Sets the cache context configuration.
      *
      * @param context The cache context configuration.
@@ -280,6 +252,15 @@ public class Complex {
     }
 
     /**
+     * Sets the reader for multi-key cache operations.
+     *
+     * @param multiCacheReader The multi-key cache reader.
+     */
+    public void setMultiCacheReader(AbstractReader multiCacheReader) {
+        this.multiCacheReader = multiCacheReader;
+    }
+
+    /**
      * Sets the reader for single-key cache operations.
      *
      * @param singleCacheReader The single-key cache reader.
@@ -289,12 +270,31 @@ public class Complex {
     }
 
     /**
-     * Sets the reader for multi-key cache operations.
-     *
-     * @param multiCacheReader The multi-key cache reader.
+     * Placeholder for handling cache write operations (e.g., for {@code @CachedPut}).
      */
-    public void setMultiCacheReader(AbstractReader multiCacheReader) {
-        this.multiCacheReader = multiCacheReader;
+    public void write() {
+        // TODO: Implement logic for @CachedPut
+    }
+
+    /**
+     * Determines if caching should be active based on multiple conditions.
+     *
+     * @param openStat  The global cache switch status.
+     * @param expire    The expiration policy for the specific operation.
+     * @param condition A SpEL expression that must evaluate to {@code true}.
+     * @param method    The target method.
+     * @param args      The method's arguments.
+     * @return {@code true} if all conditions for caching are met.
+     */
+    private static boolean doIsSwitchOn(boolean openStat, int expire, String condition, Method method, Object[] args) {
+        if (!openStat) {
+            return false;
+        }
+        if (expire == CacheExpire.NO) {
+            return false;
+        }
+        // Evaluate the SpEL condition
+        return (boolean) SpelCalculator.calcSpelValueWithContext(condition, Builder.getArgNames(method), args, true);
     }
 
     /**

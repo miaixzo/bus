@@ -150,20 +150,20 @@ public class ArrayIterator<E> implements IterableIterator<E>, ResettableIterator
     }
 
     /**
+     * Resets the iterator to its initial starting position.
+     */
+    @Override
+    public void reset() {
+        this.index = this.startIndex;
+    }
+
+    /**
      * Returns the original array object.
      *
      * @return the original array object.
      */
     public Object getArray() {
         return array;
-    }
-
-    /**
-     * Resets the iterator to its initial starting position.
-     */
-    @Override
-    public void reset() {
-        this.index = this.startIndex;
     }
 
 }

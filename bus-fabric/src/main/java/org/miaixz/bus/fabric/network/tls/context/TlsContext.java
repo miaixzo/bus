@@ -94,35 +94,59 @@ public class TlsContext {
     }
 
     /**
+     * Returns the current client session cache capacity.
+     *
+     * @return session cache capacity
+     */
+    public int clientSessionCacheSize() {
+        return clientSessionContext().getSessionCacheSize();
+    }
+
+    /**
+     * Returns the existing client session context without modifying its global configuration.
+     *
+     * @return client session context
+     */
+    public SSLSessionContext clientSessionContext() {
+        return context.getClientSessionContext();
+    }
+
+    /**
+     * Returns the current client session timeout in seconds.
+     *
+     * @return session timeout seconds
+     */
+    public int clientSessionTimeout() {
+        return clientSessionContext().getSessionTimeout();
+    }
+
+    /**
+     * Returns the wrapped SSL context.
+     *
+     * @return SSL context
+     */
+    public SSLContext context() {
+        return context;
+    }
+
+    /**
+     * Creates an unconfigured engine directly from the existing SSL context.
+     *
+     * @param peerHost peer host metadata
+     * @param peerPort peer port metadata
+     * @return new SSL engine
+     */
+    public SSLEngine createEngine(final String peerHost, final int peerPort) {
+        return context.createSSLEngine(peerHost, peerPort);
+    }
+
+    /**
      * Returns the default context.
      *
      * @return context
      */
     public static TlsContext defaults() {
         return Instances.get(TlsContext.class.getName() + ".defaults", TlsContext::createDefault);
-    }
-
-    /**
-     * Wraps an SSL context.
-     *
-     * @param context SSL context
-     * @return TLS context
-     */
-    public static TlsContext of(final SSLContext context) {
-        return new TlsContext(context);
-    }
-
-    /**
-     * Creates the default SSL context wrapper.
-     *
-     * @return TLS context
-     */
-    private static TlsContext createDefault() {
-        try {
-            return new TlsContext(SSLContextBuilder.getDefault());
-        } catch (final InternalException e) {
-            throw new ProtocolException("Default TLS context is not available", e);
-        }
     }
 
     /**
@@ -157,31 +181,36 @@ public class TlsContext {
     }
 
     /**
-     * Layers a configured blocking client TLS socket over an already connected transport socket.
+     * Returns the stable identity of the wrapped SSL context.
      *
-     * @param raw      connected transport socket
-     * @param address  logical peer address used for SNI and verification
-     * @param settings immutable TLS settings
-     * @return configured socket before handshake
+     * <p>
+     * The identity is the caller-provided context itself; no certificate, key, session, or derived text is
+     * materialized.
+     * </p>
+     *
+     * @return stable context identity
      */
-    public SSLSocket socket(final Socket raw, final Address address, final TlsSettings settings) {
-        final Socket checkedRaw = Assert.notNull(raw, () -> new ValidateException("TLS socket must not be null"));
-        final Address checkedAddress = Assert
-                .notNull(address, () -> new ValidateException("TLS address must not be null"));
-        final TlsSettings checkedSettings = Assert
-                .notNull(settings, () -> new ValidateException("TLS settings must not be null"));
-        final EngineConfiguration configuration = configuration(checkedSettings);
-        try {
-            final SSLSocket socket = (SSLSocket) socketFactory
-                    .createSocket(checkedRaw, checkedAddress.host(), checkedAddress.port(), false);
-            socket.setUseClientMode(true);
-            // Apply the complete immutable policy once. Calling both enabled-array setters and then
-            // get/setSSLParameters clones the same arrays twice on every cold connection.
-            socket.setSSLParameters(socketParameters(checkedAddress.host(), checkedSettings, configuration));
-            return socket;
-        } catch (final IOException | IllegalArgumentException e) {
-            throw new ProtocolException("Unable to create TLS socket", e);
-        }
+    public Object identity() {
+        return context;
+    }
+
+    /**
+     * Wraps an SSL context.
+     *
+     * @param context SSL context
+     * @return TLS context
+     */
+    public static TlsContext of(final SSLContext context) {
+        return new TlsContext(context);
+    }
+
+    /**
+     * Returns the provider of the wrapped SSL context.
+     *
+     * @return SSL provider
+     */
+    public Provider provider() {
+        return context.getProvider();
     }
 
     /**
@@ -217,73 +246,31 @@ public class TlsContext {
     }
 
     /**
-     * Returns the wrapped SSL context.
+     * Layers a configured blocking client TLS socket over an already connected transport socket.
      *
-     * @return SSL context
+     * @param raw      connected transport socket
+     * @param address  logical peer address used for SNI and verification
+     * @param settings immutable TLS settings
+     * @return configured socket before handshake
      */
-    public SSLContext context() {
-        return context;
-    }
-
-    /**
-     * Returns the stable identity of the wrapped SSL context.
-     *
-     * <p>
-     * The identity is the caller-provided context itself; no certificate, key, session, or derived text is
-     * materialized.
-     * </p>
-     *
-     * @return stable context identity
-     */
-    public Object identity() {
-        return context;
-    }
-
-    /**
-     * Returns the provider of the wrapped SSL context.
-     *
-     * @return SSL provider
-     */
-    public Provider provider() {
-        return context.getProvider();
-    }
-
-    /**
-     * Returns the existing client session context without modifying its global configuration.
-     *
-     * @return client session context
-     */
-    public SSLSessionContext clientSessionContext() {
-        return context.getClientSessionContext();
-    }
-
-    /**
-     * Returns the current client session cache capacity.
-     *
-     * @return session cache capacity
-     */
-    public int clientSessionCacheSize() {
-        return clientSessionContext().getSessionCacheSize();
-    }
-
-    /**
-     * Returns the current client session timeout in seconds.
-     *
-     * @return session timeout seconds
-     */
-    public int clientSessionTimeout() {
-        return clientSessionContext().getSessionTimeout();
-    }
-
-    /**
-     * Creates an unconfigured engine directly from the existing SSL context.
-     *
-     * @param peerHost peer host metadata
-     * @param peerPort peer port metadata
-     * @return new SSL engine
-     */
-    public SSLEngine createEngine(final String peerHost, final int peerPort) {
-        return context.createSSLEngine(peerHost, peerPort);
+    public SSLSocket socket(final Socket raw, final Address address, final TlsSettings settings) {
+        final Socket checkedRaw = Assert.notNull(raw, () -> new ValidateException("TLS socket must not be null"));
+        final Address checkedAddress = Assert
+                .notNull(address, () -> new ValidateException("TLS address must not be null"));
+        final TlsSettings checkedSettings = Assert
+                .notNull(settings, () -> new ValidateException("TLS settings must not be null"));
+        final EngineConfiguration configuration = configuration(checkedSettings);
+        try {
+            final SSLSocket socket = (SSLSocket) socketFactory
+                    .createSocket(checkedRaw, checkedAddress.host(), checkedAddress.port(), false);
+            socket.setUseClientMode(true);
+            // Apply the complete immutable policy once. Calling both enabled-array setters and then
+            // get/setSSLParameters clones the same arrays twice on every cold connection.
+            socket.setSSLParameters(socketParameters(checkedAddress.host(), checkedSettings, configuration));
+            return socket;
+        } catch (final IOException | IllegalArgumentException e) {
+            throw new ProtocolException("Unable to create TLS socket", e);
+        }
     }
 
     /**
@@ -300,6 +287,19 @@ public class TlsContext {
             engineConfiguration = current;
         }
         return current;
+    }
+
+    /**
+     * Creates the default SSL context wrapper.
+     *
+     * @return TLS context
+     */
+    private static TlsContext createDefault() {
+        try {
+            return new TlsContext(SSLContextBuilder.getDefault());
+        } catch (final InternalException e) {
+            throw new ProtocolException("Default TLS context is not available", e);
+        }
     }
 
     /**

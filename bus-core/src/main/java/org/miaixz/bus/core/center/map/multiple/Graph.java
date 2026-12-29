@@ -46,14 +46,25 @@ public class Graph<T> extends SetValueMap<T, T> {
     }
 
     /**
-     * Adds an undirected edge between two nodes.
+     * Checks if two nodes are connected, either directly or indirectly (i.e., if a path exists between them).
      *
      * @param target1 The first node.
      * @param target2 The second node.
+     * @return {@code true} if the nodes are connected.
      */
-    public void putEdge(final T target1, final T target2) {
-        this.putValue(target1, target2);
-        this.putValue(target2, target1);
+    public boolean containsAssociation(final T target1, final T target2) {
+        if (!this.containsKey(target1) || !this.containsKey(target2)) {
+            return false;
+        }
+        final AtomicBoolean flag = new AtomicBoolean(false);
+        visitAssociatedPoints(target1, t -> {
+            if (Objects.equals(t, target2)) {
+                flag.set(true);
+                return true; // Break traversal
+            }
+            return false; // Continue traversal
+        });
+        return flag.get();
     }
 
     /**
@@ -65,6 +76,42 @@ public class Graph<T> extends SetValueMap<T, T> {
      */
     public boolean containsEdge(final T target1, final T target2) {
         return this.getValues(target1).contains(target2) && this.getValues(target2).contains(target1);
+    }
+
+    /**
+     * Gets the adjacent nodes (neighbors) of a given node.
+     *
+     * @param target The node.
+     * @return A collection of adjacent nodes.
+     */
+    public Collection<T> getAdjacentPoints(final T target) {
+        return this.getValues(target);
+    }
+
+    /**
+     * Gets all nodes that are directly or indirectly connected to the target node, using a breadth-first search.
+     *
+     * @param target        The starting node.
+     * @param includeTarget Whether to include the starting node in the result.
+     * @return A collection of all connected nodes.
+     */
+    public Collection<T> getAssociatedPoints(final T target, final boolean includeTarget) {
+        final Set<T> points = visitAssociatedPoints(target, t -> false);
+        if (!includeTarget) {
+            points.remove(target);
+        }
+        return points;
+    }
+
+    /**
+     * Adds an undirected edge between two nodes.
+     *
+     * @param target1 The first node.
+     * @param target2 The second node.
+     */
+    public void putEdge(final T target1, final T target2) {
+        this.putValue(target1, target2);
+        this.putValue(target2, target1);
     }
 
     /**
@@ -88,53 +135,6 @@ public class Graph<T> extends SetValueMap<T, T> {
         if (CollKit.isNotEmpty(associatedPoints)) {
             associatedPoints.forEach(p -> this.removeValue(p, target));
         }
-    }
-
-    /**
-     * Checks if two nodes are connected, either directly or indirectly (i.e., if a path exists between them).
-     *
-     * @param target1 The first node.
-     * @param target2 The second node.
-     * @return {@code true} if the nodes are connected.
-     */
-    public boolean containsAssociation(final T target1, final T target2) {
-        if (!this.containsKey(target1) || !this.containsKey(target2)) {
-            return false;
-        }
-        final AtomicBoolean flag = new AtomicBoolean(false);
-        visitAssociatedPoints(target1, t -> {
-            if (Objects.equals(t, target2)) {
-                flag.set(true);
-                return true; // Break traversal
-            }
-            return false; // Continue traversal
-        });
-        return flag.get();
-    }
-
-    /**
-     * Gets all nodes that are directly or indirectly connected to the target node, using a breadth-first search.
-     *
-     * @param target        The starting node.
-     * @param includeTarget Whether to include the starting node in the result.
-     * @return A collection of all connected nodes.
-     */
-    public Collection<T> getAssociatedPoints(final T target, final boolean includeTarget) {
-        final Set<T> points = visitAssociatedPoints(target, t -> false);
-        if (!includeTarget) {
-            points.remove(target);
-        }
-        return points;
-    }
-
-    /**
-     * Gets the adjacent nodes (neighbors) of a given node.
-     *
-     * @param target The node.
-     * @return A collection of adjacent nodes.
-     */
-    public Collection<T> getAdjacentPoints(final T target) {
-        return this.getValues(target);
     }
 
     /**

@@ -59,6 +59,33 @@ public record ColorStop(double position, Color color, Float alpha, Material mate
     }
 
     /**
+     * Tests whether this stop defines opacity.
+     *
+     * @return {@code true} when an opacity value is present
+     */
+    public boolean hasAlpha() {
+        return alpha != null;
+    }
+
+    /**
+     * Tests whether this stop defines a color.
+     *
+     * @return {@code true} when a color is present
+     */
+    public boolean hasColor() {
+        return color != null;
+    }
+
+    /**
+     * Tests whether this stop defines a rendering material.
+     *
+     * @return {@code true} when a material is present
+     */
+    public boolean hasMaterial() {
+        return material != null;
+    }
+
+    /**
      * Creates an opaque color stop.
      *
      * @param position domain position
@@ -93,40 +120,13 @@ public record ColorStop(double position, Color color, Float alpha, Material mate
     }
 
     /**
-     * Tests whether this stop defines a color.
+     * Returns a copy with a different opacity value.
      *
-     * @return {@code true} when a color is present
-     */
-    public boolean hasColor() {
-        return color != null;
-    }
-
-    /**
-     * Tests whether this stop defines opacity.
-     *
-     * @return {@code true} when an opacity value is present
-     */
-    public boolean hasAlpha() {
-        return alpha != null;
-    }
-
-    /**
-     * Tests whether this stop defines a rendering material.
-     *
-     * @return {@code true} when a material is present
-     */
-    public boolean hasMaterial() {
-        return material != null;
-    }
-
-    /**
-     * Returns a copy at a different domain position.
-     *
-     * @param newPosition replacement position
+     * @param newAlpha replacement opacity, or null to remove it
      * @return updated stop
      */
-    public ColorStop withPosition(double newPosition) {
-        return new ColorStop(newPosition, color, alpha, material, group);
+    public ColorStop withAlpha(Float newAlpha) {
+        return new ColorStop(position, color, newAlpha, material, group);
     }
 
     /**
@@ -140,13 +140,13 @@ public record ColorStop(double position, Color color, Float alpha, Material mate
     }
 
     /**
-     * Returns a copy with a different opacity value.
+     * Returns a copy with a different editing group.
      *
-     * @param newAlpha replacement opacity, or null to remove it
+     * @param newGroup replacement group label, or null
      * @return updated stop
      */
-    public ColorStop withAlpha(Float newAlpha) {
-        return new ColorStop(position, color, newAlpha, material, group);
+    public ColorStop withGroup(String newGroup) {
+        return new ColorStop(position, color, alpha, material, newGroup);
     }
 
     /**
@@ -160,13 +160,13 @@ public record ColorStop(double position, Color color, Float alpha, Material mate
     }
 
     /**
-     * Returns a copy with a different editing group.
+     * Returns a copy at a different domain position.
      *
-     * @param newGroup replacement group label, or null
+     * @param newPosition replacement position
      * @return updated stop
      */
-    public ColorStop withGroup(String newGroup) {
-        return new ColorStop(position, color, alpha, material, newGroup);
+    public ColorStop withPosition(double newPosition) {
+        return new ColorStop(newPosition, color, alpha, material, group);
     }
 
 }

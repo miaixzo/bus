@@ -103,6 +103,16 @@ public class MacPowerSource extends AbstractPowerSource {
     }
 
     /**
+     * Queries the power sources.
+     *
+     * @return the query power sources result
+     */
+    @Override
+    protected List<PowerSource> queryPowerSources() {
+        return getPowerSources();
+    }
+
+    /**
      * Gets Battery Information.
      *
      * @return An array of PowerSource objects representing batteries, etc.
@@ -336,16 +346,6 @@ public class MacPowerSource extends AbstractPowerSource {
             return -1d;
         }
         return minutes * 60d;
-    }
-
-    /**
-     * Queries the power sources.
-     *
-     * @return the query power sources result
-     */
-    @Override
-    protected List<PowerSource> queryPowerSources() {
-        return getPowerSources();
     }
 
 }

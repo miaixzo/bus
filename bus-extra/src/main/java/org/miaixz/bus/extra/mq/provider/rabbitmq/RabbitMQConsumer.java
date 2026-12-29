@@ -63,14 +63,20 @@ public class RabbitMQConsumer implements Consumer {
     }
 
     /**
-     * Sets the name of the queue (topic) from which this consumer will receive messages.
-     *
-     * @param topic The name of the queue.
-     * @return This {@code RabbitMQConsumer} instance, allowing for method chaining.
+     * Closes the underlying RabbitMQ {@link Channel} and releases any associated resources. This method ensures that
+     * the channel is properly shut down.
      */
-    public RabbitMQConsumer setTopic(final String topic) {
-        this.topic = topic;
-        return this;
+    @Override
+    public void close() {
+        final long startedAt = System.nanoTime();
+        Logger.debug(true, "Extra", "RabbitMQ consumer close requested: topic={}", this.topic);
+        IoKit.closeQuietly(this.channel);
+        Logger.debug(
+                false,
+                "Extra",
+                "RabbitMQ consumer closed: topic={}, elapsedMs={}",
+                this.topic,
+                (System.nanoTime() - startedAt) / 1_000_000L);
     }
 
     /**
@@ -147,20 +153,14 @@ public class RabbitMQConsumer implements Consumer {
     }
 
     /**
-     * Closes the underlying RabbitMQ {@link Channel} and releases any associated resources. This method ensures that
-     * the channel is properly shut down.
+     * Sets the name of the queue (topic) from which this consumer will receive messages.
+     *
+     * @param topic The name of the queue.
+     * @return This {@code RabbitMQConsumer} instance, allowing for method chaining.
      */
-    @Override
-    public void close() {
-        final long startedAt = System.nanoTime();
-        Logger.debug(true, "Extra", "RabbitMQ consumer close requested: topic={}", this.topic);
-        IoKit.closeQuietly(this.channel);
-        Logger.debug(
-                false,
-                "Extra",
-                "RabbitMQ consumer closed: topic={}, elapsedMs={}",
-                this.topic,
-                (System.nanoTime() - startedAt) / 1_000_000L);
+    public RabbitMQConsumer setTopic(final String topic) {
+        this.topic = topic;
+        return this;
     }
 
     /**

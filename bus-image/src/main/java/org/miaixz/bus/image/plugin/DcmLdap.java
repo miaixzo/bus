@@ -102,30 +102,68 @@ public class DcmLdap implements Closeable {
     }
 
     /**
-     * Sets the name of the device to be managed.
-     *
-     * @param deviceName The device name.
+     * Closes the underlying LDAP connection.
      */
-    public void setDeviceName(String deviceName) {
-        this.deviceName = deviceName;
+    @Override
+    public void close() {
+        conf.close();
     }
 
     /**
-     * Sets the description for the device.
+     * Adds a new network Application Entity to an existing device in the LDAP directory. The device is identified by
+     * the device name set via {@link #setDeviceName(String)}.
      *
-     * @param deviceDesc The device description.
+     * @throws InternalException if the device is not found or an error occurs during the LDAP operation.
      */
-    public void setDeviceDescription(String deviceDesc) {
-        this.deviceDesc = deviceDesc;
+    public void addNetworkAE() throws InternalException {
+        Device device = conf.findDevice(deviceName);
+        device.addConnection(conn);
+        ApplicationEntity ae = new ApplicationEntity(aeTitle);
+        device.addApplicationEntity(ae);
+        ae.setDescription(aeDesc);
+        ae.addConnection(conn);
+        conf.merge(device, EnumSet.of(DicomConfiguration.Option.REGISTER));
     }
 
     /**
-     * Sets the primary device type.
+     * Creates a new network Application Entity and its containing device in the LDAP directory. If the device already
+     * exists, this operation might fail depending on the LDAP server configuration.
      *
-     * @param deviceType The device type string.
+     * @throws InternalException    if an error occurs during the LDAP operation.
+     * @throws NullPointerException if the AE title has not been configured
      */
-    public void setDeviceType(String deviceType) {
-        this.deviceType = deviceType;
+    public void createNetworkAE() throws InternalException {
+        Objects.requireNonNull(aeTitle, "AE title must not be null");
+        Device device = new Device(deviceName != null ? deviceName : StringKit.toLowerCase(aeTitle));
+        device.setDescription(deviceDesc);
+        if (deviceType != null) {
+            device.setPrimaryDeviceTypes(deviceType);
+        }
+        device.addConnection(conn);
+        ApplicationEntity ae = new ApplicationEntity(aeTitle);
+        device.addApplicationEntity(ae);
+        ae.setDescription(aeDesc);
+        ae.addConnection(conn);
+        conf.persist(device, EnumSet.of(DicomConfiguration.Option.REGISTER));
+    }
+
+    /**
+     * Removes a network Application Entity from the LDAP directory. If the AE is the last one on its device, the device
+     * itself is also removed. The AE is identified by the AE title set via {@link #setAETitle(String)}.
+     *
+     * @throws InternalException if the AE is not found or an error occurs during the LDAP operation.
+     */
+    public void removeNetworkAE() throws InternalException {
+        ApplicationEntity ae = conf.findApplicationEntity(aeTitle);
+        Device device = ae.getDevice();
+        device.removeApplicationEntity(aeTitle);
+        for (Connection conn : ae.getConnections()) {
+            device.removeConnection(conn);
+        }
+        if (device.getApplicationAETitles().isEmpty())
+            conf.removeDevice(device.getDeviceName(), EnumSet.of(DicomConfiguration.Option.REGISTER));
+        else
+            conf.merge(device, EnumSet.of(DicomConfiguration.Option.REGISTER));
     }
 
     /**
@@ -156,68 +194,30 @@ public class DcmLdap implements Closeable {
     }
 
     /**
-     * Closes the underlying LDAP connection.
+     * Sets the description for the device.
+     *
+     * @param deviceDesc The device description.
      */
-    @Override
-    public void close() {
-        conf.close();
+    public void setDeviceDescription(String deviceDesc) {
+        this.deviceDesc = deviceDesc;
     }
 
     /**
-     * Creates a new network Application Entity and its containing device in the LDAP directory. If the device already
-     * exists, this operation might fail depending on the LDAP server configuration.
+     * Sets the name of the device to be managed.
      *
-     * @throws InternalException    if an error occurs during the LDAP operation.
-     * @throws NullPointerException if the AE title has not been configured
+     * @param deviceName The device name.
      */
-    public void createNetworkAE() throws InternalException {
-        Objects.requireNonNull(aeTitle, "AE title must not be null");
-        Device device = new Device(deviceName != null ? deviceName : StringKit.toLowerCase(aeTitle));
-        device.setDescription(deviceDesc);
-        if (deviceType != null) {
-            device.setPrimaryDeviceTypes(deviceType);
-        }
-        device.addConnection(conn);
-        ApplicationEntity ae = new ApplicationEntity(aeTitle);
-        device.addApplicationEntity(ae);
-        ae.setDescription(aeDesc);
-        ae.addConnection(conn);
-        conf.persist(device, EnumSet.of(DicomConfiguration.Option.REGISTER));
+    public void setDeviceName(String deviceName) {
+        this.deviceName = deviceName;
     }
 
     /**
-     * Adds a new network Application Entity to an existing device in the LDAP directory. The device is identified by
-     * the device name set via {@link #setDeviceName(String)}.
+     * Sets the primary device type.
      *
-     * @throws InternalException if the device is not found or an error occurs during the LDAP operation.
+     * @param deviceType The device type string.
      */
-    public void addNetworkAE() throws InternalException {
-        Device device = conf.findDevice(deviceName);
-        device.addConnection(conn);
-        ApplicationEntity ae = new ApplicationEntity(aeTitle);
-        device.addApplicationEntity(ae);
-        ae.setDescription(aeDesc);
-        ae.addConnection(conn);
-        conf.merge(device, EnumSet.of(DicomConfiguration.Option.REGISTER));
-    }
-
-    /**
-     * Removes a network Application Entity from the LDAP directory. If the AE is the last one on its device, the device
-     * itself is also removed. The AE is identified by the AE title set via {@link #setAETitle(String)}.
-     *
-     * @throws InternalException if the AE is not found or an error occurs during the LDAP operation.
-     */
-    public void removeNetworkAE() throws InternalException {
-        ApplicationEntity ae = conf.findApplicationEntity(aeTitle);
-        Device device = ae.getDevice();
-        device.removeApplicationEntity(aeTitle);
-        for (Connection conn : ae.getConnections()) {
-            device.removeConnection(conn);
-        }
-        if (device.getApplicationAETitles().isEmpty())
-            conf.removeDevice(device.getDeviceName(), EnumSet.of(DicomConfiguration.Option.REGISTER));
-        else
-            conf.merge(device, EnumSet.of(DicomConfiguration.Option.REGISTER));
+    public void setDeviceType(String deviceType) {
+        this.deviceType = deviceType;
     }
 
 }

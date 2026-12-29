@@ -95,73 +95,14 @@ public class Word07Writer implements Closeable {
     }
 
     /**
-     * Gets the underlying {@link XWPFDocument}.
-     *
-     * @return The {@link XWPFDocument} instance.
+     * Closes the Word document. If a target file is set, the document will be flushed to it before closing.
      */
-    public XWPFDocument getDoc() {
-        return this.doc;
-    }
-
-    /**
-     * Sets the target file to write the document to.
-     *
-     * @param targetFile The target file.
-     * @return This {@code Word07Writer} instance, for chaining.
-     */
-    public Word07Writer setTargetFile(final File targetFile) {
-        this.targetFile = targetFile;
-        return this;
-    }
-
-    /**
-     * Adds a paragraph with the specified font and text content.
-     *
-     * @param font  The font information ({@link FontStyle}). May be {@code null} to use default font settings.
-     * @param texts The text content for the paragraph. Multiple strings will be concatenated within the same paragraph.
-     * @return This {@code Word07Writer} instance, for chaining.
-     */
-    public Word07Writer addText(final FontStyle font, final String... texts) {
-        return addText(null, font, texts);
-    }
-
-    /**
-     * Adds a paragraph with the specified alignment, font, and text content.
-     *
-     * @param align The paragraph alignment ({@link ParagraphAlignment}). May be {@code null} for default alignment.
-     * @param font  The font information ({@link FontStyle}). May be {@code null} to use default font settings.
-     * @param texts The text content for the paragraph. Multiple strings will be concatenated within the same paragraph.
-     * @return This {@code Word07Writer} instance, for chaining.
-     */
-    public Word07Writer addText(final ParagraphAlignment align, final FontStyle font, final String... texts) {
-        final XWPFParagraph p = this.doc.createParagraph();
-        if (null != align) {
-            p.setAlignment(align);
+    @Override
+    public void close() {
+        if (null != this.targetFile) {
+            flush();
         }
-        if (ArrayKit.isNotEmpty(texts)) {
-            XWPFRun run;
-            for (final String text : texts) {
-                run = p.createRun();
-                run.setText(text);
-                if (null != font) {
-                    font.fill(run);
-                }
-            }
-        }
-        return this;
-    }
-
-    /**
-     * Adds table data to the document.
-     *
-     * @param data Table data, representing multiple rows. Each element can be a collection or array for a row, or a
-     *             Map/Bean where keys represent headers and values are data.
-     * @return This {@code Word07Writer} instance, for chaining.
-     * @see WordTable#createTable(XWPFDocument, Iterable)
-     */
-    public Word07Writer addTable(final Iterable<?> data) {
-        WordTable.createTable(this.doc, data);
-        return this;
+        closeWithoutFlush();
     }
 
     /**
@@ -258,6 +199,56 @@ public class Word07Writer implements Closeable {
     }
 
     /**
+     * Adds table data to the document.
+     *
+     * @param data Table data, representing multiple rows. Each element can be a collection or array for a row, or a
+     *             Map/Bean where keys represent headers and values are data.
+     * @return This {@code Word07Writer} instance, for chaining.
+     * @see WordTable#createTable(XWPFDocument, Iterable)
+     */
+    public Word07Writer addTable(final Iterable<?> data) {
+        WordTable.createTable(this.doc, data);
+        return this;
+    }
+
+    /**
+     * Adds a paragraph with the specified font and text content.
+     *
+     * @param font  The font information ({@link FontStyle}). May be {@code null} to use default font settings.
+     * @param texts The text content for the paragraph. Multiple strings will be concatenated within the same paragraph.
+     * @return This {@code Word07Writer} instance, for chaining.
+     */
+    public Word07Writer addText(final FontStyle font, final String... texts) {
+        return addText(null, font, texts);
+    }
+
+    /**
+     * Adds a paragraph with the specified alignment, font, and text content.
+     *
+     * @param align The paragraph alignment ({@link ParagraphAlignment}). May be {@code null} for default alignment.
+     * @param font  The font information ({@link FontStyle}). May be {@code null} to use default font settings.
+     * @param texts The text content for the paragraph. Multiple strings will be concatenated within the same paragraph.
+     * @return This {@code Word07Writer} instance, for chaining.
+     */
+    public Word07Writer addText(final ParagraphAlignment align, final FontStyle font, final String... texts) {
+        final XWPFParagraph p = this.doc.createParagraph();
+        if (null != align) {
+            p.setAlignment(align);
+        }
+        if (ArrayKit.isNotEmpty(texts)) {
+            XWPFRun run;
+            for (final String text : texts) {
+                run = p.createRun();
+                run.setText(text);
+                if (null != font) {
+                    font.fill(run);
+                }
+            }
+        }
+        return this;
+    }
+
+    /**
      * Flushes the Word Workbook to the pre-defined target file. If no target file is defined, a
      * {@link NullPointerException} will be thrown. The target file can be set using {@link #setTargetFile(File)} or
      * defined during construction.
@@ -320,14 +311,23 @@ public class Word07Writer implements Closeable {
     }
 
     /**
-     * Closes the Word document. If a target file is set, the document will be flushed to it before closing.
+     * Gets the underlying {@link XWPFDocument}.
+     *
+     * @return The {@link XWPFDocument} instance.
      */
-    @Override
-    public void close() {
-        if (null != this.targetFile) {
-            flush();
-        }
-        closeWithoutFlush();
+    public XWPFDocument getDoc() {
+        return this.doc;
+    }
+
+    /**
+     * Sets the target file to write the document to.
+     *
+     * @param targetFile The target file.
+     * @return This {@code Word07Writer} instance, for chaining.
+     */
+    public Word07Writer setTargetFile(final File targetFile) {
+        this.targetFile = targetFile;
+        return this;
     }
 
     /**

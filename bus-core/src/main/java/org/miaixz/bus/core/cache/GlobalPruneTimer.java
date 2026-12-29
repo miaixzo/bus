@@ -60,6 +60,17 @@ public enum GlobalPruneTimer {
     }
 
     /**
+     * Initializes the timer. If a timer already exists, it is shut down before creating a new one.
+     */
+    public void init() {
+        if (null != pruneTimer) {
+            shutdownNow();
+        }
+        this.pruneTimer = new ScheduledThreadPoolExecutor(1,
+                r -> ThreadKit.newThread(r, StringKit.format("Pure-Timer-{}", cacheTaskNumber.getAndIncrement())));
+    }
+
+    /**
      * Schedules a task to run periodically at a fixed rate.
      *
      * @param task  The task to be executed.
@@ -69,17 +80,6 @@ public enum GlobalPruneTimer {
      */
     public ScheduledFuture<?> schedule(final Runnable task, final long delay) {
         return this.pruneTimer.scheduleAtFixedRate(task, delay, delay, TimeUnit.MILLISECONDS);
-    }
-
-    /**
-     * Initializes the timer. If a timer already exists, it is shut down before creating a new one.
-     */
-    public void init() {
-        if (null != pruneTimer) {
-            shutdownNow();
-        }
-        this.pruneTimer = new ScheduledThreadPoolExecutor(1,
-                r -> ThreadKit.newThread(r, StringKit.format("Pure-Timer-{}", cacheTaskNumber.getAndIncrement())));
     }
 
     /**

@@ -129,6 +129,51 @@ public class TaobaoManifest implements VendorManifest<TaobaoOptions> {
     }
 
     /**
+     * Returns non-sensitive Taobao presentation metadata.
+     *
+     * @return immutable Taobao management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Taobao", "Taobao account authorization", "taobao");
+    }
+
+    /**
+     * Resolves the exact default Taobao manifest.
+     *
+     * @param variant requested Taobao variant
+     * @return immutable default manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (!DEFAULT.equals(variant)) {
+            throw new ValidateException("Taobao Vendor variant is not supported");
+        }
+        return VARIANT;
+    }
+
+    /**
+     * Returns the sole supported Taobao variant.
+     *
+     * @return immutable single-element manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable Taobao routing identifier.
+     *
+     * @return Taobao platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Creates one exact Taobao deviation declaration.
      *
      * @param operation    affected public operation
@@ -150,51 +195,6 @@ public class TaobaoManifest implements VendorManifest<TaobaoOptions> {
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
                 method, enveloped);
-    }
-
-    /**
-     * Returns the stable Taobao routing identifier.
-     *
-     * @return Taobao platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Taobao presentation metadata.
-     *
-     * @return immutable Taobao management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Taobao", "Taobao account authorization", "taobao");
-    }
-
-    /**
-     * Returns the sole supported Taobao variant.
-     *
-     * @return immutable single-element manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Resolves the exact default Taobao manifest.
-     *
-     * @param variant requested Taobao variant
-     * @return immutable default manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (!DEFAULT.equals(variant)) {
-            throw new ValidateException("Taobao Vendor variant is not supported");
-        }
-        return VARIANT;
     }
 
 }

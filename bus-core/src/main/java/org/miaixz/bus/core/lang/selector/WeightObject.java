@@ -55,33 +55,6 @@ public class WeightObject<T> implements java.io.Serializable {
     }
 
     /**
-     * Gets the wrapped object.
-     *
-     * @return the wrapped object
-     */
-    public T getObject() {
-        return object;
-    }
-
-    /**
-     * Sets the wrapped object.
-     *
-     * @param object the new object to wrap
-     */
-    public void setObject(final T object) {
-        this.object = object;
-    }
-
-    /**
-     * Gets the weight of the object.
-     *
-     * @return the weight of the object
-     */
-    public int getWeight() {
-        return weight;
-    }
-
-    /**
      * Compares this {@code WeightObject} to another object for equality. Two {@code WeightObject} instances are
      * considered equal if they have the same weight and their wrapped objects are equal.
      *
@@ -108,6 +81,33 @@ public class WeightObject<T> implements java.io.Serializable {
     @Override
     public int hashCode() {
         return Objects.hash(object, weight);
+    }
+
+    /**
+     * Gets the wrapped object.
+     *
+     * @return the wrapped object
+     */
+    public T getObject() {
+        return object;
+    }
+
+    /**
+     * Gets the weight of the object.
+     *
+     * @return the weight of the object
+     */
+    public int getWeight() {
+        return weight;
+    }
+
+    /**
+     * Sets the wrapped object.
+     *
+     * @param object the new object to wrap
+     */
+    public void setObject(final T object) {
+        this.object = object;
     }
 
 }

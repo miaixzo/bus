@@ -43,16 +43,13 @@ public record CodeVerifier(String value) {
     }
 
     /**
-     * Validates the shared 43 to 128 unreserved grammar used by verifier and plain challenge.
+     * Returns a fixed non-sensitive diagnostic representation.
      *
-     * @param value candidate text
-     * @param label semantic diagnostic label
+     * @return redacted verifier label
      */
-    static void validate(final String value, final String label) {
-        Assert.notBlank(value, label + " must not be blank");
-        if (value.length() < 43 || value.length() > 128 || !unreserved(value)) {
-            throw new ValidateException(label + " must contain 43 to 128 unreserved characters");
-        }
+    @Override
+    public String toString() {
+        return "CodeVerifier[value=[REDACTED]]";
     }
 
     /**
@@ -75,13 +72,16 @@ public record CodeVerifier(String value) {
     }
 
     /**
-     * Returns a fixed non-sensitive diagnostic representation.
+     * Validates the shared 43 to 128 unreserved grammar used by verifier and plain challenge.
      *
-     * @return redacted verifier label
+     * @param value candidate text
+     * @param label semantic diagnostic label
      */
-    @Override
-    public String toString() {
-        return "CodeVerifier[value=[REDACTED]]";
+    static void validate(final String value, final String label) {
+        Assert.notBlank(value, label + " must not be blank");
+        if (value.length() < 43 || value.length() > 128 || !unreserved(value)) {
+            throw new ValidateException(label + " must contain 43 to 128 unreserved characters");
+        }
     }
 
 }

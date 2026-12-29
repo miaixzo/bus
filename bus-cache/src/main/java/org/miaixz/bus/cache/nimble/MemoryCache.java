@@ -64,37 +64,6 @@ public class MemoryCache<K, V> implements CacheX<K, V> {
     private CacheListener<K, V> removalListener;
 
     /**
-     * Installs one synchronous removal listener before the cache is shared with readers or writers. The listener
-     * observes replacement, expiration, explicit removal, capacity eviction, and close. Attaching a listener also makes
-     * ordinary close discard entries; ordinary caches without listeners retain their existing close behavior.
-     *
-     * @param listener non-null callback; it must not throw, block indefinitely, or modify this cache
-     * @return this cache for configuration chaining
-     * @throws IllegalStateException if atomic mode is active or a listener has already been installed
-     * @throws NullPointerException  if listener is null
-     */
-    public MemoryCache<K, V> setRemovalListener(CacheListener<K, V> listener) {
-        if (atomicMode || removalListener != null) {
-            throw new IllegalStateException("A removal listener requires an unconfigured ordinary cache");
-        }
-        removalListener = Objects.requireNonNull(listener, "listener");
-        return this;
-    }
-
-    /**
-     * Delivers a removed entry to its optional listener. Callers invoke this only after winning physical removal or
-     * replacement, so a racing expiration or capacity sweep cannot notify for the same entry twice.
-     *
-     * @param key   removed entry key
-     * @param entry removed entry, or null when no mapping existed
-     */
-    private void removed(K key, Entry<V> entry) {
-        if (entry != null && removalListener != null) {
-            removalListener.onRemove(key, entry.value);
-        }
-    }
-
-    /**
      * Maximum live entry count.
      */
     private final long maximumSize;
@@ -285,157 +254,172 @@ public class MemoryCache<K, V> implements CacheX<K, V> {
     }
 
     /**
-     * Parses prefixed cache properties without mutating the supplied object.
-     *
-     * @param properties non-null cache properties
-     * @return parsed configuration; numeric range validation occurs in the full constructor
-     * @throws NullPointerException  when {@code properties} is {@code null}
-     * @throws NumberFormatException when a numeric property is malformed
+     * Scans the cache once and removes entries that are expired at the scan's time snapshot. Unlike the conventional
+     * meaning of {@code clear}, this compatibility method preserves all live entries and does not remove numeric
+     * counters. The scan does not refresh expire-after-access timestamps.
      */
-    private static Configuration configuration(Properties properties) {
-        Objects.requireNonNull(properties, "properties");
-        String prefix = properties.getProperty("prefix", Normal.EMPTY);
-        long maximumSize = longProperty(properties, prefix + "maximumSize", 1000L);
-        long expireAfterWrite = longProperty(properties, prefix + "expireAfterWrite", 180_000L);
-        long expireAfterAccess = longProperty(properties, prefix + "expireAfterAccess", 0L);
-        int initialCapacity = intProperty(properties, prefix + "initialCapacity", 16);
-        String prune = properties.getProperty(prefix + "schedulePrune");
-        boolean pruneEnabled = StringKit.isEmpty(prune) || Boolean.parseBoolean(prune);
-        return new Configuration(maximumSize, expireAfterWrite, expireAfterAccess, initialCapacity, pruneEnabled);
+    @Override
+    public void clear() {
+        long now = clock.getAsLong();
+        int before = cache.size();
+        cache.forEach((key, ignored) -> liveEntry(key, now, false, false));
+        Logger.debug(
+                false,
+                "Cache",
+                "Memory cache prune completed: beforeSize={}, afterSize={}, removedCount={}",
+                before,
+                cache.size(),
+                before - cache.size());
     }
 
     /**
-     * Reads one long property, returning its default when absent or empty.
-     *
-     * @param properties   cache properties
-     * @param key          property key
-     * @param defaultValue default value
-     * @return parsed property value or {@code defaultValue}
-     * @throws NumberFormatException when a non-empty value is not a valid {@code long}
+     * Cancels this instance's periodic maintenance task. For an ordinary cache without a removal listener, existing
+     * values remain available. With a removal listener, current entries are removed and delivered to the listener;
+     * ordinary reads and writes remain permitted, so owners must exclude concurrent mutation during close. For an
+     * atomic cache, this method additionally waits for admitted atomic operations, marks the instance terminally
+     * closed, clears entries and counters, and causes later atomic operations to return failed stages. Repeated calls
+     * are safe.
      */
-    private static long longProperty(Properties properties, String key, long defaultValue) {
-        String value = properties.getProperty(key);
-        return StringKit.isEmpty(value) ? defaultValue : Long.parseLong(value);
-    }
-
-    /**
-     * Reads one integer property, returning its default when absent or empty.
-     *
-     * @param properties   cache properties
-     * @param key          property key
-     * @param defaultValue default value
-     * @return parsed property value or {@code defaultValue}
-     * @throws NumberFormatException when a non-empty value is not a valid {@code int}
-     */
-    private static int intProperty(Properties properties, String key, int defaultValue) {
-        String value = properties.getProperty(key);
-        return StringKit.isEmpty(value) ? defaultValue : Integer.parseInt(value);
-    }
-
-    /**
-     * Chooses the shortest positive global expiration as the prune delay.
-     *
-     * @param writeExpire  non-negative write expiration in milliseconds
-     * @param accessExpire non-negative access expiration in milliseconds
-     * @return shortest positive expiration, or zero when both policies are disabled
-     */
-    private static long pruneDelay(long writeExpire, long accessExpire) {
-        if (writeExpire <= 0L) {
-            return accessExpire;
+    @Override
+    public void close() {
+        cancelPrune();
+        if (!atomicMode) {
+            if (removalListener != null) {
+                mutationLock.lock();
+                try {
+                    cache.forEach((key, entry) -> {
+                        if (cache.remove(key, entry)) {
+                            removed(key, entry);
+                        }
+                    });
+                    writeOrder.clear();
+                    writeTokenCount = 0L;
+                } finally {
+                    mutationLock.unlock();
+                }
+            }
+            return;
         }
-        if (accessExpire <= 0L) {
-            return writeExpire;
-        }
-        return Math.min(writeExpire, accessExpire);
-    }
-
-    /**
-     * Validates a per-entry expiration value accepted by ordinary writes.
-     *
-     * @param expire lifetime in milliseconds, {@link CacheExpire#NO}, or {@link CacheExpire#FOREVER}
-     * @throws IllegalArgumentException when the value is below the no-cache sentinel
-     */
-    private static void validateEntryExpire(long expire) {
-        if (expire < CacheExpire.NO) {
-            throw new IllegalArgumentException("expire must be -1, 0, or greater than zero");
+        lifecycleLock.writeLock().lock();
+        try {
+            if (!closed) {
+                closed = true;
+                mutationLock.lock();
+                try {
+                    cache.clear();
+                    counters.clear();
+                    writeOrder.clear();
+                    writeTokenCount = 0L;
+                } finally {
+                    mutationLock.unlock();
+                }
+            }
+        } finally {
+            lifecycleLock.writeLock().unlock();
         }
     }
 
     /**
-     * Validates the positive TTL required by atomic create and replace operations.
+     * Tests whether a key currently has a live entry without refreshing its last-access time. An expired entry is
+     * removed lazily.
      *
-     * @param ttlMillis time to live in milliseconds
+     * @param key non-null cache key
+     * @return {@code true} when the key maps to a live entry; otherwise {@code false}
+     * @throws NullPointerException when {@code key} is {@code null}
+     */
+    @Override
+    public boolean containsKey(K key) {
+        return liveEntry(Objects.requireNonNull(key, "key"), clock.getAsLong(), false, false) != null;
+    }
+
+    /**
+     * Atomically creates an entry when the key has no entry or its current entry has reached its deadline. This
+     * operation is available only to instances created with the {@link #MemoryCache(LongSupplier)} constructor. Mutable
+     * byte-array values are copied before storage.
+     *
+     * @param key       non-null cache key
+     * @param value     non-null value to create
+     * @param ttlMillis positive per-entry lifetime in milliseconds
+     * @return completed stage containing {@code true} when the value was created; a failed unsupported-operation stage
+     *         for ordinary cache instances; or a failed stage after an atomic cache is closed
+     * @throws NullPointerException     when {@code key} or {@code value} is {@code null}
      * @throws IllegalArgumentException when {@code ttlMillis} is not positive
      */
-    private static void requirePositiveTtl(long ttlMillis) {
-        if (ttlMillis <= 0L) {
-            throw new IllegalArgumentException("ttlMillis must be greater than zero");
+    @Override
+    public CompletionStage<Boolean> create(K key, V value, long ttlMillis) {
+        if (!atomicMode) {
+            return CacheX.super.create(key, value, ttlMillis);
         }
+        requirePositiveTtl(ttlMillis);
+        K checkedKey = Objects.requireNonNull(key, "key");
+        V checkedValue = Objects.requireNonNull(value, "value");
+        return atomicOperation(() -> {
+            long now = clock.getAsLong();
+            Entry<V> replacement = newEntry(copyValue(checkedValue), ttlMillis, now);
+            Entry<V> result = cache.compute(
+                    checkedKey,
+                    (ignored, current) -> current == null || current.isAtomicExpired(now) ? replacement : current);
+            return result == replacement;
+        });
     }
 
     /**
-     * Requires one positive numeric value.
+     * Atomically removes one entry and reports whether it was live at the atomic deadline boundary. An expired entry is
+     * still removed but produces {@code false}. This operation is available only to instances created with the
+     * {@link #MemoryCache(LongSupplier)} constructor.
      *
-     * @param value value
-     * @param name  value name
-     * @throws IllegalArgumentException when the value is not positive
+     * @param key non-null cache key
+     * @return completed stage containing {@code true} when a live entry was deleted; a failed unsupported-operation
+     *         stage for ordinary cache instances; or a failed stage after an atomic cache is closed
+     * @throws NullPointerException when {@code key} is {@code null}
      */
-    private static void requirePositive(long value, String name) {
-        if (value <= 0L) {
-            throw new IllegalArgumentException(name + " must be greater than zero");
+    @Override
+    public CompletionStage<Boolean> delete(K key) {
+        if (!atomicMode) {
+            return CacheX.super.delete(key);
         }
+        K checkedKey = Objects.requireNonNull(key, "key");
+        return atomicOperation(() -> {
+            long now = clock.getAsLong();
+            Entry<V> entry = cache.remove(checkedKey);
+            return entry != null && !entry.isAtomicExpired(now);
+        });
     }
 
     /**
-     * Requires one non-negative numeric value.
+     * Reads one entry at the atomic cache's deadline boundary and lazily removes it when expired. Mutable byte-array
+     * values are copied before being returned. This operation is available only to instances created with the
+     * {@link #MemoryCache(LongSupplier)} constructor.
      *
-     * @param value value
-     * @param name  value name
-     * @throws IllegalArgumentException when the value is negative
+     * @param key non-null cache key
+     * @return completed stage containing a defensive value copy or {@code null}; a failed unsupported-operation stage
+     *         for ordinary cache instances; or a failed stage after an atomic cache is closed
+     * @throws NullPointerException when {@code key} is {@code null}
      */
-    private static void requireNonNegative(long value, String name) {
-        if (value < 0L) {
-            throw new IllegalArgumentException(name + " must not be negative");
+    @Override
+    public CompletionStage<V> get(K key) {
+        if (!atomicMode) {
+            return CacheX.super.get(key);
         }
+        K checkedKey = Objects.requireNonNull(key, "key");
+        return atomicOperation(() -> {
+            Entry<V> entry = liveEntry(checkedKey, clock.getAsLong(), false, true);
+            return entry == null ? null : copyValue(entry.value);
+        });
     }
 
     /**
-     * Adds a positive duration to a time value and saturates at {@link Long#MAX_VALUE} instead of overflowing.
+     * Atomically increments the independent numeric counter associated with a key. A missing counter starts at zero, so
+     * its first increment returns one. Counters are separate from cached values and do not expire automatically.
      *
-     * @param value     base time in milliseconds
-     * @param increment non-negative duration in milliseconds
-     * @return mathematical sum or {@link Long#MAX_VALUE} when the sum would overflow
+     * @param key non-null counter key
+     * @return counter value after the increment
+     * @throws NullPointerException when {@code key} is {@code null}
      */
-    private static long safeAdd(long value, long increment) {
-        return increment > 0L && value > Long.MAX_VALUE - increment ? Long.MAX_VALUE : value + increment;
-    }
-
-    /**
-     * Defensively copies mutable byte-array values and preserves all other value references.
-     *
-     * @param value source value
-     * @param <T>   value type
-     * @return copied byte array or the original non-array value
-     */
-    private static <T> T copyValue(T value) {
-        if (value instanceof byte[] bytes) {
-            return (T) Arrays.copyOf(bytes, bytes.length);
-        }
-        return value;
-    }
-
-    /**
-     * Compares byte arrays by content and all other values through {@link Objects#equals(Object, Object)}.
-     *
-     * @param current  current value
-     * @param expected expected value
-     * @return equality result
-     */
-    private static boolean valuesEqual(Object current, Object expected) {
-        if (current instanceof byte[] currentBytes && expected instanceof byte[] expectedBytes) {
-            return Arrays.equals(currentBytes, expectedBytes);
-        }
-        return Objects.equals(current, expected);
+    @Override
+    public long increment(K key) {
+        return counters.computeIfAbsent(Objects.requireNonNull(key, "key"), ignored -> new AtomicLong())
+                .incrementAndGet();
     }
 
     /**
@@ -489,106 +473,6 @@ public class MemoryCache<K, V> implements CacheX<K, V> {
     }
 
     /**
-     * Writes all entries with the same per-entry lifetime. The batch is serialized with other ordinary writes, uses one
-     * write timestamp, and restores the configured capacity after all entries have been installed. When {@code expire}
-     * is {@link CacheExpire#NO}, existing values and numeric counters for the supplied keys are removed instead. A
-     * {@code null} or empty map is ignored.
-     *
-     * @param keyValueMap key-value pairs to write; keys and values must not be {@code null}
-     * @param expire      per-entry lifetime in milliseconds; {@link CacheExpire#NO} removes the keys and
-     *                    {@link CacheExpire#FOREVER} creates entries exempt from expiration
-     * @throws NullPointerException     when a supplied key or value is {@code null}
-     * @throws IllegalArgumentException when {@code expire} is less than {@link CacheExpire#NO}
-     */
-    @Override
-    public void write(Map<K, V> keyValueMap, long expire) {
-        if (keyValueMap == null || keyValueMap.isEmpty()) {
-            return;
-        }
-        validateEntryExpire(expire);
-        keyValueMap.forEach((key, value) -> {
-            Objects.requireNonNull(key, "key");
-            Objects.requireNonNull(value, "value");
-        });
-        if (expire == CacheExpire.NO) {
-            keyValueMap.keySet().forEach(key -> remove(key));
-            return;
-        }
-        long now = clock.getAsLong();
-        mutationLock.lock();
-        try {
-            keyValueMap.forEach((key, value) -> writeLocked(key, value, expire, now));
-            evictOverflow();
-            compactWriteOrderIfNeeded();
-        } finally {
-            mutationLock.unlock();
-        }
-    }
-
-    /**
-     * Writes or replaces one value and records the write as the newest capacity-eviction candidate. When the insertion
-     * exceeds {@code maximumSize}, the oldest current write is evicted. When {@code expire} is {@link CacheExpire#NO},
-     * the cached value and independent numeric counter are removed instead.
-     *
-     * @param key    non-null cache key
-     * @param value  non-null value to cache
-     * @param expire per-entry lifetime in milliseconds; {@link CacheExpire#NO} removes the key and
-     *               {@link CacheExpire#FOREVER} creates an entry exempt from expiration
-     * @throws NullPointerException     when {@code key} or {@code value} is {@code null}
-     * @throws IllegalArgumentException when {@code expire} is less than {@link CacheExpire#NO}
-     */
-    @Override
-    public void write(K key, V value, long expire) {
-        K checkedKey = Objects.requireNonNull(key, "key");
-        V checkedValue = Objects.requireNonNull(value, "value");
-        validateEntryExpire(expire);
-        if (expire == CacheExpire.NO) {
-            remove(checkedKey);
-            return;
-        }
-        mutationLock.lock();
-        try {
-            writeLocked(checkedKey, checkedValue, expire, clock.getAsLong());
-            evictOverflow();
-            compactWriteOrderIfNeeded();
-        } finally {
-            mutationLock.unlock();
-        }
-    }
-
-    /**
-     * Tests whether a key currently has a live entry without refreshing its last-access time. An expired entry is
-     * removed lazily.
-     *
-     * @param key non-null cache key
-     * @return {@code true} when the key maps to a live entry; otherwise {@code false}
-     * @throws NullPointerException when {@code key} is {@code null}
-     */
-    @Override
-    public boolean containsKey(K key) {
-        return liveEntry(Objects.requireNonNull(key, "key"), clock.getAsLong(), false, false) != null;
-    }
-
-    /**
-     * Scans the cache once and removes entries that are expired at the scan's time snapshot. Unlike the conventional
-     * meaning of {@code clear}, this compatibility method preserves all live entries and does not remove numeric
-     * counters. The scan does not refresh expire-after-access timestamps.
-     */
-    @Override
-    public void clear() {
-        long now = clock.getAsLong();
-        int before = cache.size();
-        cache.forEach((key, ignored) -> liveEntry(key, now, false, false));
-        Logger.debug(
-                false,
-                "Cache",
-                "Memory cache prune completed: beforeSize={}, afterSize={}, removedCount={}",
-                before,
-                cache.size(),
-                before - cache.size());
-    }
-
-    /**
      * Removes the cached value and independent numeric counter for every supplied key. Missing keys are ignored. Stale
      * write-order tokens are retained temporarily and skipped or compacted by later writes.
      *
@@ -608,131 +492,6 @@ public class MemoryCache<K, V> implements CacheX<K, V> {
         } finally {
             mutationLock.unlock();
         }
-    }
-
-    /**
-     * Returns live entries whose key string begins with the supplied prefix string. This operation uses one time
-     * snapshot, lazily removes matching expired entries, and does not refresh last-access timestamps. Expired entries
-     * outside the requested prefix are not inspected.
-     *
-     * @param prefix non-null key-like prefix; matching uses {@link Object#toString()}
-     * @return mutable map containing the matching live entries
-     * @throws NullPointerException when {@code prefix} is {@code null}
-     */
-    @Override
-    public Map<K, V> scan(K prefix) {
-        String prefixText = Objects.requireNonNull(prefix, "prefix").toString();
-        long now = clock.getAsLong();
-        Map<K, V> result = new HashMap<>();
-        cache.forEach((key, ignored) -> {
-            if (key.toString().startsWith(prefixText)) {
-                Entry<V> entry = liveEntry(key, now, false, false);
-                if (entry != null) {
-                    result.put(key, entry.value);
-                }
-            }
-        });
-        return result;
-    }
-
-    /**
-     * Atomically increments the independent numeric counter associated with a key. A missing counter starts at zero, so
-     * its first increment returns one. Counters are separate from cached values and do not expire automatically.
-     *
-     * @param key non-null counter key
-     * @return counter value after the increment
-     * @throws NullPointerException when {@code key} is {@code null}
-     */
-    @Override
-    public long increment(K key) {
-        return counters.computeIfAbsent(Objects.requireNonNull(key, "key"), ignored -> new AtomicLong())
-                .incrementAndGet();
-    }
-
-    /**
-     * Atomically creates an entry when the key has no entry or its current entry has reached its deadline. This
-     * operation is available only to instances created with the {@link #MemoryCache(LongSupplier)} constructor. Mutable
-     * byte-array values are copied before storage.
-     *
-     * @param key       non-null cache key
-     * @param value     non-null value to create
-     * @param ttlMillis positive per-entry lifetime in milliseconds
-     * @return completed stage containing {@code true} when the value was created; a failed unsupported-operation stage
-     *         for ordinary cache instances; or a failed stage after an atomic cache is closed
-     * @throws NullPointerException     when {@code key} or {@code value} is {@code null}
-     * @throws IllegalArgumentException when {@code ttlMillis} is not positive
-     */
-    @Override
-    public CompletionStage<Boolean> create(K key, V value, long ttlMillis) {
-        if (!atomicMode) {
-            return CacheX.super.create(key, value, ttlMillis);
-        }
-        requirePositiveTtl(ttlMillis);
-        K checkedKey = Objects.requireNonNull(key, "key");
-        V checkedValue = Objects.requireNonNull(value, "value");
-        return atomicOperation(() -> {
-            long now = clock.getAsLong();
-            Entry<V> replacement = newEntry(copyValue(checkedValue), ttlMillis, now);
-            Entry<V> result = cache.compute(
-                    checkedKey,
-                    (ignored, current) -> current == null || current.isAtomicExpired(now) ? replacement : current);
-            return result == replacement;
-        });
-    }
-
-    /**
-     * Reports whether this instance was constructed in atomic mode.
-     *
-     * @return {@code true} only for the explicit clock-based atomic configuration
-     */
-    @Override
-    public boolean supports() {
-        return atomicMode;
-    }
-
-    /**
-     * Reads one entry at the atomic cache's deadline boundary and lazily removes it when expired. Mutable byte-array
-     * values are copied before being returned. This operation is available only to instances created with the
-     * {@link #MemoryCache(LongSupplier)} constructor.
-     *
-     * @param key non-null cache key
-     * @return completed stage containing a defensive value copy or {@code null}; a failed unsupported-operation stage
-     *         for ordinary cache instances; or a failed stage after an atomic cache is closed
-     * @throws NullPointerException when {@code key} is {@code null}
-     */
-    @Override
-    public CompletionStage<V> get(K key) {
-        if (!atomicMode) {
-            return CacheX.super.get(key);
-        }
-        K checkedKey = Objects.requireNonNull(key, "key");
-        return atomicOperation(() -> {
-            Entry<V> entry = liveEntry(checkedKey, clock.getAsLong(), false, true);
-            return entry == null ? null : copyValue(entry.value);
-        });
-    }
-
-    /**
-     * Atomically removes and returns one entry when it is still live at the atomic deadline boundary. An expired entry
-     * is removed but produces {@code null}. Mutable byte-array values are copied before being returned. This operation
-     * is available only to instances created with the {@link #MemoryCache(LongSupplier)} constructor.
-     *
-     * @param key non-null cache key
-     * @return completed stage containing the removed value or {@code null}; a failed unsupported-operation stage for
-     *         ordinary cache instances; or a failed stage after an atomic cache is closed
-     * @throws NullPointerException when {@code key} is {@code null}
-     */
-    @Override
-    public CompletionStage<V> take(K key) {
-        if (!atomicMode) {
-            return CacheX.super.take(key);
-        }
-        K checkedKey = Objects.requireNonNull(key, "key");
-        return atomicOperation(() -> {
-            long now = clock.getAsLong();
-            Entry<V> entry = cache.remove(checkedKey);
-            return entry == null || entry.isAtomicExpired(now) ? null : copyValue(entry.value);
-        });
     }
 
     /**
@@ -813,61 +572,129 @@ public class MemoryCache<K, V> implements CacheX<K, V> {
     }
 
     /**
-     * Atomically removes one entry and reports whether it was live at the atomic deadline boundary. An expired entry is
-     * still removed but produces {@code false}. This operation is available only to instances created with the
-     * {@link #MemoryCache(LongSupplier)} constructor.
+     * Returns live entries whose key string begins with the supplied prefix string. This operation uses one time
+     * snapshot, lazily removes matching expired entries, and does not refresh last-access timestamps. Expired entries
+     * outside the requested prefix are not inspected.
+     *
+     * @param prefix non-null key-like prefix; matching uses {@link Object#toString()}
+     * @return mutable map containing the matching live entries
+     * @throws NullPointerException when {@code prefix} is {@code null}
+     */
+    @Override
+    public Map<K, V> scan(K prefix) {
+        String prefixText = Objects.requireNonNull(prefix, "prefix").toString();
+        long now = clock.getAsLong();
+        Map<K, V> result = new HashMap<>();
+        cache.forEach((key, ignored) -> {
+            if (key.toString().startsWith(prefixText)) {
+                Entry<V> entry = liveEntry(key, now, false, false);
+                if (entry != null) {
+                    result.put(key, entry.value);
+                }
+            }
+        });
+        return result;
+    }
+
+    /**
+     * Reports whether this instance was constructed in atomic mode.
+     *
+     * @return {@code true} only for the explicit clock-based atomic configuration
+     */
+    @Override
+    public boolean supports() {
+        return atomicMode;
+    }
+
+    /**
+     * Atomically removes and returns one entry when it is still live at the atomic deadline boundary. An expired entry
+     * is removed but produces {@code null}. Mutable byte-array values are copied before being returned. This operation
+     * is available only to instances created with the {@link #MemoryCache(LongSupplier)} constructor.
      *
      * @param key non-null cache key
-     * @return completed stage containing {@code true} when a live entry was deleted; a failed unsupported-operation
-     *         stage for ordinary cache instances; or a failed stage after an atomic cache is closed
+     * @return completed stage containing the removed value or {@code null}; a failed unsupported-operation stage for
+     *         ordinary cache instances; or a failed stage after an atomic cache is closed
      * @throws NullPointerException when {@code key} is {@code null}
      */
     @Override
-    public CompletionStage<Boolean> delete(K key) {
+    public CompletionStage<V> take(K key) {
         if (!atomicMode) {
-            return CacheX.super.delete(key);
+            return CacheX.super.take(key);
         }
         K checkedKey = Objects.requireNonNull(key, "key");
         return atomicOperation(() -> {
             long now = clock.getAsLong();
             Entry<V> entry = cache.remove(checkedKey);
-            return entry != null && !entry.isAtomicExpired(now);
+            return entry == null || entry.isAtomicExpired(now) ? null : copyValue(entry.value);
         });
     }
 
     /**
-     * Replaces this instance's periodic expiry-pruning schedule. A positive delay schedules fixed-delay executions;
-     * zero or a negative value only cancels the existing task. Scheduled pruning invokes {@link #clear()} and therefore
-     * preserves live entries and numeric counters.
+     * Writes all entries with the same per-entry lifetime. The batch is serialized with other ordinary writes, uses one
+     * write timestamp, and restores the configured capacity after all entries have been installed. When {@code expire}
+     * is {@link CacheExpire#NO}, existing values and numeric counters for the supplied keys are removed instead. A
+     * {@code null} or empty map is ignored.
      *
-     * @param delay delay between prune runs in milliseconds; non-positive values disable periodic pruning
+     * @param keyValueMap key-value pairs to write; keys and values must not be {@code null}
+     * @param expire      per-entry lifetime in milliseconds; {@link CacheExpire#NO} removes the keys and
+     *                    {@link CacheExpire#FOREVER} creates entries exempt from expiration
+     * @throws NullPointerException     when a supplied key or value is {@code null}
+     * @throws IllegalArgumentException when {@code expire} is less than {@link CacheExpire#NO}
      */
-    public void schedulePrune(long delay) {
-        synchronized (pruneMonitor) {
-            cancelPruneLocked();
-            if (delay > 0L) {
-                pruneFuture = CacheScheduler.INSTANCE.schedule(this::clear, delay);
-            }
+    @Override
+    public void write(Map<K, V> keyValueMap, long expire) {
+        if (keyValueMap == null || keyValueMap.isEmpty()) {
+            return;
+        }
+        validateEntryExpire(expire);
+        keyValueMap.forEach((key, value) -> {
+            Objects.requireNonNull(key, "key");
+            Objects.requireNonNull(value, "value");
+        });
+        if (expire == CacheExpire.NO) {
+            keyValueMap.keySet().forEach(key -> remove(key));
+            return;
+        }
+        long now = clock.getAsLong();
+        mutationLock.lock();
+        try {
+            keyValueMap.forEach((key, value) -> writeLocked(key, value, expire, now));
+            evictOverflow();
+            compactWriteOrderIfNeeded();
+        } finally {
+            mutationLock.unlock();
         }
     }
 
     /**
-     * Returns a high-concurrency statistics snapshot. The request and hit values come from independent
-     * {@link LongAdder} snapshots and may be momentarily inconsistent with each other while operations are concurrent.
-     * Only {@link #read(Object)} and {@link #read(Collection)} contribute to these statistics.
+     * Writes or replaces one value and records the write as the newest capacity-eviction candidate. When the insertion
+     * exceeds {@code maximumSize}, the oldest current write is evicted. When {@code expire} is {@link CacheExpire#NO},
+     * the cached value and independent numeric counter are removed instead.
      *
-     * @return formatted cache statistics
+     * @param key    non-null cache key
+     * @param value  non-null value to cache
+     * @param expire per-entry lifetime in milliseconds; {@link CacheExpire#NO} removes the key and
+     *               {@link CacheExpire#FOREVER} creates an entry exempt from expiration
+     * @throws NullPointerException     when {@code key} or {@code value} is {@code null}
+     * @throws IllegalArgumentException when {@code expire} is less than {@link CacheExpire#NO}
      */
-    public String getStats() {
-        long requests = requestCount.sum();
-        long hits = hitCount.sum();
-        double hitRate = requests == 0L ? 0.0 : (double) hits / requests;
-        return String.format(
-                "MemoryCacheStats[requests=%d, hits=%d, hitRate=%.2f%%, size=%d]",
-                requests,
-                hits,
-                hitRate * 100,
-                cache.size());
+    @Override
+    public void write(K key, V value, long expire) {
+        K checkedKey = Objects.requireNonNull(key, "key");
+        V checkedValue = Objects.requireNonNull(value, "value");
+        validateEntryExpire(expire);
+        if (expire == CacheExpire.NO) {
+            remove(checkedKey);
+            return;
+        }
+        mutationLock.lock();
+        try {
+            writeLocked(checkedKey, checkedValue, expire, clock.getAsLong());
+            evictOverflow();
+            compactWriteOrderIfNeeded();
+        } finally {
+            mutationLock.unlock();
+        }
     }
 
     /**
@@ -900,173 +727,56 @@ public class MemoryCache<K, V> implements CacheX<K, V> {
     }
 
     /**
-     * Cancels this instance's periodic maintenance task. For an ordinary cache without a removal listener, existing
-     * values remain available. With a removal listener, current entries are removed and delivered to the listener;
-     * ordinary reads and writes remain permitted, so owners must exclude concurrent mutation during close. For an
-     * atomic cache, this method additionally waits for admitted atomic operations, marks the instance terminally
-     * closed, clears entries and counters, and causes later atomic operations to return failed stages. Repeated calls
-     * are safe.
-     */
-    @Override
-    public void close() {
-        cancelPrune();
-        if (!atomicMode) {
-            if (removalListener != null) {
-                mutationLock.lock();
-                try {
-                    cache.forEach((key, entry) -> {
-                        if (cache.remove(key, entry)) {
-                            removed(key, entry);
-                        }
-                    });
-                    writeOrder.clear();
-                    writeTokenCount = 0L;
-                } finally {
-                    mutationLock.unlock();
-                }
-            }
-            return;
-        }
-        lifecycleLock.writeLock().lock();
-        try {
-            if (!closed) {
-                closed = true;
-                mutationLock.lock();
-                try {
-                    cache.clear();
-                    counters.clear();
-                    writeOrder.clear();
-                    writeTokenCount = 0L;
-                } finally {
-                    mutationLock.unlock();
-                }
-            }
-        } finally {
-            lifecycleLock.writeLock().unlock();
-        }
-    }
-
-    /**
-     * Resolves one live entry and performs lazy expiration. Standard TTI checks use
-     * {@link ConcurrentHashMap#computeIfPresent(Object, java.util.function.BiFunction)} so expiration and an optional
-     * access-time refresh are atomic for the key. Other paths use identity-based conditional removal to avoid deleting
-     * a replacement installed concurrently.
+     * Returns a high-concurrency statistics snapshot. The request and hit values come from independent
+     * {@link LongAdder} snapshots and may be momentarily inconsistent with each other while operations are concurrent.
+     * Only {@link #read(Object)} and {@link #read(Collection)} contribute to these statistics.
      *
-     * @param key            non-null cache key
-     * @param now            current time in milliseconds
-     * @param touch          whether a live standard entry refreshes its last-access time
-     * @param atomicBoundary whether expiration uses the inclusive atomic deadline instead of standard TTL and TTI
-     * @return current live entry, or {@code null} when absent or expired
+     * @return formatted cache statistics
      */
-    private Entry<V> liveEntry(K key, long now, boolean touch, boolean atomicBoundary) {
-        if (expireAfterAccess > 0L && !atomicBoundary) {
-            return cache.computeIfPresent(key, (ignored, current) -> {
-                if (current.isStandardExpired(now, expireAfterWrite, expireAfterAccess)) {
-                    removed(key, current);
-                    return null;
-                }
-                if (touch) {
-                    current.lastAccessTime = now;
-                }
-                return current;
-            });
-        }
-        Entry<V> entry = cache.get(key);
-        if (entry == null) {
-            return null;
-        }
-        boolean expired = atomicBoundary ? entry.isAtomicExpired(now)
-                : entry.isStandardExpired(now, expireAfterWrite, expireAfterAccess);
-        if (expired) {
-            if (cache.remove(key, entry)) {
-                removed(key, entry);
-            }
-            return null;
-        }
-        if (touch) {
-            entry.lastAccessTime = now;
-        }
-        return entry;
+    public String getStats() {
+        long requests = requestCount.sum();
+        long hits = hitCount.sum();
+        double hitRate = requests == 0L ? 0.0 : (double) hits / requests;
+        return String.format(
+                "MemoryCacheStats[requests=%d, hits=%d, hitRate=%.2f%%, size=%d]",
+                requests,
+                hits,
+                hitRate * 100,
+                cache.size());
     }
 
     /**
-     * Installs one entry and appends its exact version to the write-order queue. The caller must hold
-     * {@link #mutationLock}; this method does not enforce the capacity limit itself.
+     * Replaces this instance's periodic expiry-pruning schedule. A positive delay schedules fixed-delay executions;
+     * zero or a negative value only cancels the existing task. Scheduled pruning invokes {@link #clear()} and therefore
+     * preserves live entries and numeric counters.
      *
-     * @param key    non-null cache key
-     * @param value  non-null cache value
-     * @param expire validated per-entry lifetime in milliseconds
-     * @param now    write time in milliseconds
+     * @param delay delay between prune runs in milliseconds; non-positive values disable periodic pruning
      */
-    private void writeLocked(K key, V value, long expire, long now) {
-        Entry<V> entry = newEntry(value, expire, now);
-        Entry<V> previous = cache.put(key, entry);
-        if (previous != null && previous.value != value) {
-            removed(key, previous);
-        }
-        writeOrder.offer(new WriteToken<>(key, entry));
-        writeTokenCount++;
-    }
-
-    /**
-     * Creates an entry with a globally monotonic write sequence used to reconstruct FIFO eviction order.
-     *
-     * @param value  non-null cache value
-     * @param expire per-entry lifetime in milliseconds
-     * @param now    write time in milliseconds
-     * @return newly allocated entry
-     */
-    private Entry<V> newEntry(V value, long expire, long now) {
-        return new Entry<>(value, expire, now, writeSequence.getAndIncrement());
-    }
-
-    /**
-     * Repeatedly evicts the oldest current writes until the physical entry count is at most {@link #maximumSize}. The
-     * caller must hold {@link #mutationLock}. Batch writes can require several iterations; stale tokens do not count as
-     * successful evictions.
-     */
-    private void evictOverflow() {
-        while (cache.mappingCount() > maximumSize && evictOldest()) {
-            // Continue until the configured capacity is restored.
-        }
-    }
-
-    /**
-     * Polls FIFO write tokens until one still identifies the current entry for its key, then removes that entry using
-     * identity-based conditional removal. Tokens for overwritten or explicitly removed entries are discarded without
-     * affecting their newer replacements. The caller must hold {@link #mutationLock}.
-     *
-     * @return {@code true} when one current entry was removed; {@code false} when no token remains
-     */
-    private boolean evictOldest() {
-        WriteToken<K, V> token;
-        while ((token = writeOrder.poll()) != null) {
-            writeTokenCount--;
-            if (cache.remove(token.key, token.entry)) {
-                removed(token.key, token.entry);
-                return true;
+    public void schedulePrune(long delay) {
+        synchronized (pruneMonitor) {
+            cancelPruneLocked();
+            if (delay > 0L) {
+                pruneFuture = CacheScheduler.INSTANCE.schedule(this::clear, delay);
             }
         }
-        return false;
     }
 
     /**
-     * Rebuilds FIFO write-order metadata when queued token count exceeds four times the physical entry count, with a
-     * minimum threshold of 64. Current entries are sorted by their monotonic write sequence, so compaction preserves
-     * eviction order. The caller must hold {@link #mutationLock}.
+     * Installs one synchronous removal listener before the cache is shared with readers or writers. The listener
+     * observes replacement, expiration, explicit removal, capacity eviction, and close. Attaching a listener also makes
+     * ordinary close discard entries; ordinary caches without listeners retain their existing close behavior.
+     *
+     * @param listener non-null callback; it must not throw, block indefinitely, or modify this cache
+     * @return this cache for configuration chaining
+     * @throws IllegalStateException if atomic mode is active or a listener has already been installed
+     * @throws NullPointerException  if listener is null
      */
-    private void compactWriteOrderIfNeeded() {
-        long threshold = Math.max(64L, cache.mappingCount() * 4L);
-        if (writeTokenCount <= threshold) {
-            return;
+    public MemoryCache<K, V> setRemovalListener(CacheListener<K, V> listener) {
+        if (atomicMode || removalListener != null) {
+            throw new IllegalStateException("A removal listener requires an unconfigured ordinary cache");
         }
-        List<Map.Entry<K, Entry<V>>> entries = new ArrayList<>(cache.entrySet());
-        entries.sort(Comparator.comparingLong(entry -> entry.getValue().sequence));
-        writeOrder.clear();
-        for (Map.Entry<K, Entry<V>> entry : entries) {
-            writeOrder.offer(new WriteToken<>(entry.getKey(), entry.getValue()));
-        }
-        writeTokenCount = entries.size();
+        removalListener = Objects.requireNonNull(listener, "listener");
+        return this;
     }
 
     /**
@@ -1116,6 +826,296 @@ public class MemoryCache<K, V> implements CacheX<K, V> {
             pruneFuture.cancel(false);
             pruneFuture = null;
         }
+    }
+
+    /**
+     * Rebuilds FIFO write-order metadata when queued token count exceeds four times the physical entry count, with a
+     * minimum threshold of 64. Current entries are sorted by their monotonic write sequence, so compaction preserves
+     * eviction order. The caller must hold {@link #mutationLock}.
+     */
+    private void compactWriteOrderIfNeeded() {
+        long threshold = Math.max(64L, cache.mappingCount() * 4L);
+        if (writeTokenCount <= threshold) {
+            return;
+        }
+        List<Map.Entry<K, Entry<V>>> entries = new ArrayList<>(cache.entrySet());
+        entries.sort(Comparator.comparingLong(entry -> entry.getValue().sequence));
+        writeOrder.clear();
+        for (Map.Entry<K, Entry<V>> entry : entries) {
+            writeOrder.offer(new WriteToken<>(entry.getKey(), entry.getValue()));
+        }
+        writeTokenCount = entries.size();
+    }
+
+    /**
+     * Parses prefixed cache properties without mutating the supplied object.
+     *
+     * @param properties non-null cache properties
+     * @return parsed configuration; numeric range validation occurs in the full constructor
+     * @throws NullPointerException  when {@code properties} is {@code null}
+     * @throws NumberFormatException when a numeric property is malformed
+     */
+    private static Configuration configuration(Properties properties) {
+        Objects.requireNonNull(properties, "properties");
+        String prefix = properties.getProperty("prefix", Normal.EMPTY);
+        long maximumSize = longProperty(properties, prefix + "maximumSize", 1000L);
+        long expireAfterWrite = longProperty(properties, prefix + "expireAfterWrite", 180_000L);
+        long expireAfterAccess = longProperty(properties, prefix + "expireAfterAccess", 0L);
+        int initialCapacity = intProperty(properties, prefix + "initialCapacity", 16);
+        String prune = properties.getProperty(prefix + "schedulePrune");
+        boolean pruneEnabled = StringKit.isEmpty(prune) || Boolean.parseBoolean(prune);
+        return new Configuration(maximumSize, expireAfterWrite, expireAfterAccess, initialCapacity, pruneEnabled);
+    }
+
+    /**
+     * Defensively copies mutable byte-array values and preserves all other value references.
+     *
+     * @param value source value
+     * @param <T>   value type
+     * @return copied byte array or the original non-array value
+     */
+    private static <T> T copyValue(T value) {
+        if (value instanceof byte[] bytes) {
+            return (T) Arrays.copyOf(bytes, bytes.length);
+        }
+        return value;
+    }
+
+    /**
+     * Polls FIFO write tokens until one still identifies the current entry for its key, then removes that entry using
+     * identity-based conditional removal. Tokens for overwritten or explicitly removed entries are discarded without
+     * affecting their newer replacements. The caller must hold {@link #mutationLock}.
+     *
+     * @return {@code true} when one current entry was removed; {@code false} when no token remains
+     */
+    private boolean evictOldest() {
+        WriteToken<K, V> token;
+        while ((token = writeOrder.poll()) != null) {
+            writeTokenCount--;
+            if (cache.remove(token.key, token.entry)) {
+                removed(token.key, token.entry);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Repeatedly evicts the oldest current writes until the physical entry count is at most {@link #maximumSize}. The
+     * caller must hold {@link #mutationLock}. Batch writes can require several iterations; stale tokens do not count as
+     * successful evictions.
+     */
+    private void evictOverflow() {
+        while (cache.mappingCount() > maximumSize && evictOldest()) {
+            // Continue until the configured capacity is restored.
+        }
+    }
+
+    /**
+     * Reads one integer property, returning its default when absent or empty.
+     *
+     * @param properties   cache properties
+     * @param key          property key
+     * @param defaultValue default value
+     * @return parsed property value or {@code defaultValue}
+     * @throws NumberFormatException when a non-empty value is not a valid {@code int}
+     */
+    private static int intProperty(Properties properties, String key, int defaultValue) {
+        String value = properties.getProperty(key);
+        return StringKit.isEmpty(value) ? defaultValue : Integer.parseInt(value);
+    }
+
+    /**
+     * Resolves one live entry and performs lazy expiration. Standard TTI checks use
+     * {@link ConcurrentHashMap#computeIfPresent(Object, java.util.function.BiFunction)} so expiration and an optional
+     * access-time refresh are atomic for the key. Other paths use identity-based conditional removal to avoid deleting
+     * a replacement installed concurrently.
+     *
+     * @param key            non-null cache key
+     * @param now            current time in milliseconds
+     * @param touch          whether a live standard entry refreshes its last-access time
+     * @param atomicBoundary whether expiration uses the inclusive atomic deadline instead of standard TTL and TTI
+     * @return current live entry, or {@code null} when absent or expired
+     */
+    private Entry<V> liveEntry(K key, long now, boolean touch, boolean atomicBoundary) {
+        if (expireAfterAccess > 0L && !atomicBoundary) {
+            return cache.computeIfPresent(key, (ignored, current) -> {
+                if (current.isStandardExpired(now, expireAfterWrite, expireAfterAccess)) {
+                    removed(key, current);
+                    return null;
+                }
+                if (touch) {
+                    current.lastAccessTime = now;
+                }
+                return current;
+            });
+        }
+        Entry<V> entry = cache.get(key);
+        if (entry == null) {
+            return null;
+        }
+        boolean expired = atomicBoundary ? entry.isAtomicExpired(now)
+                : entry.isStandardExpired(now, expireAfterWrite, expireAfterAccess);
+        if (expired) {
+            if (cache.remove(key, entry)) {
+                removed(key, entry);
+            }
+            return null;
+        }
+        if (touch) {
+            entry.lastAccessTime = now;
+        }
+        return entry;
+    }
+
+    /**
+     * Reads one long property, returning its default when absent or empty.
+     *
+     * @param properties   cache properties
+     * @param key          property key
+     * @param defaultValue default value
+     * @return parsed property value or {@code defaultValue}
+     * @throws NumberFormatException when a non-empty value is not a valid {@code long}
+     */
+    private static long longProperty(Properties properties, String key, long defaultValue) {
+        String value = properties.getProperty(key);
+        return StringKit.isEmpty(value) ? defaultValue : Long.parseLong(value);
+    }
+
+    /**
+     * Creates an entry with a globally monotonic write sequence used to reconstruct FIFO eviction order.
+     *
+     * @param value  non-null cache value
+     * @param expire per-entry lifetime in milliseconds
+     * @param now    write time in milliseconds
+     * @return newly allocated entry
+     */
+    private Entry<V> newEntry(V value, long expire, long now) {
+        return new Entry<>(value, expire, now, writeSequence.getAndIncrement());
+    }
+
+    /**
+     * Chooses the shortest positive global expiration as the prune delay.
+     *
+     * @param writeExpire  non-negative write expiration in milliseconds
+     * @param accessExpire non-negative access expiration in milliseconds
+     * @return shortest positive expiration, or zero when both policies are disabled
+     */
+    private static long pruneDelay(long writeExpire, long accessExpire) {
+        if (writeExpire <= 0L) {
+            return accessExpire;
+        }
+        if (accessExpire <= 0L) {
+            return writeExpire;
+        }
+        return Math.min(writeExpire, accessExpire);
+    }
+
+    /**
+     * Delivers a removed entry to its optional listener. Callers invoke this only after winning physical removal or
+     * replacement, so a racing expiration or capacity sweep cannot notify for the same entry twice.
+     *
+     * @param key   removed entry key
+     * @param entry removed entry, or null when no mapping existed
+     */
+    private void removed(K key, Entry<V> entry) {
+        if (entry != null && removalListener != null) {
+            removalListener.onRemove(key, entry.value);
+        }
+    }
+
+    /**
+     * Requires one non-negative numeric value.
+     *
+     * @param value value
+     * @param name  value name
+     * @throws IllegalArgumentException when the value is negative
+     */
+    private static void requireNonNegative(long value, String name) {
+        if (value < 0L) {
+            throw new IllegalArgumentException(name + " must not be negative");
+        }
+    }
+
+    /**
+     * Requires one positive numeric value.
+     *
+     * @param value value
+     * @param name  value name
+     * @throws IllegalArgumentException when the value is not positive
+     */
+    private static void requirePositive(long value, String name) {
+        if (value <= 0L) {
+            throw new IllegalArgumentException(name + " must be greater than zero");
+        }
+    }
+
+    /**
+     * Validates the positive TTL required by atomic create and replace operations.
+     *
+     * @param ttlMillis time to live in milliseconds
+     * @throws IllegalArgumentException when {@code ttlMillis} is not positive
+     */
+    private static void requirePositiveTtl(long ttlMillis) {
+        if (ttlMillis <= 0L) {
+            throw new IllegalArgumentException("ttlMillis must be greater than zero");
+        }
+    }
+
+    /**
+     * Adds a positive duration to a time value and saturates at {@link Long#MAX_VALUE} instead of overflowing.
+     *
+     * @param value     base time in milliseconds
+     * @param increment non-negative duration in milliseconds
+     * @return mathematical sum or {@link Long#MAX_VALUE} when the sum would overflow
+     */
+    private static long safeAdd(long value, long increment) {
+        return increment > 0L && value > Long.MAX_VALUE - increment ? Long.MAX_VALUE : value + increment;
+    }
+
+    /**
+     * Validates a per-entry expiration value accepted by ordinary writes.
+     *
+     * @param expire lifetime in milliseconds, {@link CacheExpire#NO}, or {@link CacheExpire#FOREVER}
+     * @throws IllegalArgumentException when the value is below the no-cache sentinel
+     */
+    private static void validateEntryExpire(long expire) {
+        if (expire < CacheExpire.NO) {
+            throw new IllegalArgumentException("expire must be -1, 0, or greater than zero");
+        }
+    }
+
+    /**
+     * Compares byte arrays by content and all other values through {@link Objects#equals(Object, Object)}.
+     *
+     * @param current  current value
+     * @param expected expected value
+     * @return equality result
+     */
+    private static boolean valuesEqual(Object current, Object expected) {
+        if (current instanceof byte[] currentBytes && expected instanceof byte[] expectedBytes) {
+            return Arrays.equals(currentBytes, expectedBytes);
+        }
+        return Objects.equals(current, expected);
+    }
+
+    /**
+     * Installs one entry and appends its exact version to the write-order queue. The caller must hold
+     * {@link #mutationLock}; this method does not enforce the capacity limit itself.
+     *
+     * @param key    non-null cache key
+     * @param value  non-null cache value
+     * @param expire validated per-entry lifetime in milliseconds
+     * @param now    write time in milliseconds
+     */
+    private void writeLocked(K key, V value, long expire, long now) {
+        Entry<V> entry = newEntry(value, expire, now);
+        Entry<V> previous = cache.put(key, entry);
+        if (previous != null && previous.value != value) {
+            removed(key, previous);
+        }
+        writeOrder.offer(new WriteToken<>(key, entry));
+        writeTokenCount++;
     }
 
     /**
@@ -1278,6 +1278,17 @@ public class MemoryCache<K, V> implements CacheX<K, V> {
         }
 
         /**
+         * Tests the per-entry atomic deadline using an inclusive boundary. Global standard-cache TTL and TTI policies
+         * are intentionally not applied to atomic-mode entries.
+         *
+         * @param now current time in milliseconds
+         * @return {@code true} when a non-forever entry has reached or passed its deadline
+         */
+        private boolean isAtomicExpired(long now) {
+            return !forever && now >= deadline;
+        }
+
+        /**
          * Tests per-entry TTL, global write TTL, and global access TTI using the standard cache's exclusive boundary:
          * an entry expires only when {@code now} is greater than a deadline. Forever entries always remain live.
          *
@@ -1297,17 +1308,6 @@ public class MemoryCache<K, V> implements CacheX<K, V> {
                 return true;
             }
             return globalAccessExpire > 0L && now > safeAdd(lastAccessTime, globalAccessExpire);
-        }
-
-        /**
-         * Tests the per-entry atomic deadline using an inclusive boundary. Global standard-cache TTL and TTI policies
-         * are intentionally not applied to atomic-mode entries.
-         *
-         * @param now current time in milliseconds
-         * @return {@code true} when a non-forever entry has reached or passed its deadline
-         */
-        private boolean isAtomicExpired(long now) {
-            return !forever && now >= deadline;
         }
 
     }

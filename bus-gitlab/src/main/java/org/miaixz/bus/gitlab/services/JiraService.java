@@ -80,6 +80,17 @@ public class JiraService extends NotificationService {
     }
 
     /**
+     * Returns the commit events.
+     *
+     * @return the result
+     */
+
+    @JsonIgnore
+    public Boolean getCommitEvents() {
+        return (getProperty(COMMIT_EVENTS_PROP, null));
+    }
+
+    /**
      * Get the form data for this service based on it's properties.
      *
      * @return the form data for this service based on it's properties
@@ -96,17 +107,6 @@ public class JiraService extends NotificationService {
     }
 
     /**
-     * Returns the commit events.
-     *
-     * @return the result
-     */
-
-    @JsonIgnore
-    public Boolean getCommitEvents() {
-        return (getProperty(COMMIT_EVENTS_PROP, null));
-    }
-
-    /**
      * Sets the commit events.
      *
      * @param commitEvents the commit events value
@@ -117,92 +117,15 @@ public class JiraService extends NotificationService {
     }
 
     /**
-     * Sets the commit events and returns this instance.
+     * Sets the properties.
      *
-     * @param commitEvents the commit events value
-     * @return the result
+     * @param properties the properties value
      */
 
-    public JiraService withCommitEvents(Boolean commitEvents) {
-        setCommitEvents(commitEvents);
-        return (this);
-    }
-
-    /**
-     * Sets the merge requests events and returns this instance.
-     *
-     * @param mergeRequestsEvents the merge requests events value
-     * @return the result
-     */
-
-    public JiraService withMergeRequestsEvents(Boolean mergeRequestsEvents) {
-        return withMergeRequestsEvents(mergeRequestsEvents, this);
-    }
-
-    /**
-     * Returns the password.
-     *
-     * @return the result
-     */
-
-    @JsonIgnore
-    public CharSequence getPassword() {
-        return password;
-    }
-
-    /**
-     * Sets the password.
-     *
-     * @param password the password value
-     */
-
-    public void setPassword(CharSequence password) {
-        this.password = password;
-    }
-
-    /**
-     * Sets the password and returns this instance.
-     *
-     * @param password the password value
-     * @return the result
-     */
-
-    public JiraService withPassword(CharSequence password) {
-        setPassword(password);
-        return (this);
-    }
-
-    /**
-     * Returns the url.
-     *
-     * @return the result
-     */
-
-    @JsonIgnore
-    public String getUrl() {
-        return (getProperty(URL_PROP));
-    }
-
-    /**
-     * Sets the url.
-     *
-     * @param url the url value
-     */
-
-    public void setUrl(String url) {
-        setProperty(URL_PROP, url);
-    }
-
-    /**
-     * Sets the url and returns this instance.
-     *
-     * @param url the url value
-     * @return the result
-     */
-
-    public JiraService withUrl(String url) {
-        setUrl(url);
-        return (this);
+    @Override
+    public void setProperties(Map<String, Object> properties) {
+        fixJiraIssueTransitionId(properties);
+        super.setProperties(properties);
     }
 
     /**
@@ -217,6 +140,72 @@ public class JiraService extends NotificationService {
     }
 
     /**
+     * Returns the comment on event enabled.
+     *
+     * @return the result
+     */
+
+    @JsonIgnore
+    public Boolean getCommentOnEventEnabled() {
+        return (getProperty(COMMENT_ON_EVENT_ENABLED, null));
+    }
+
+    /**
+     * Returns the jira issue transition id.
+     *
+     * @return the result
+     */
+
+    @JsonIgnore
+    public Integer getJiraIssueTransitionId() {
+        return (getProperty(JIRA_ISSUE_TRANSITION_ID_PROP, null));
+    }
+
+    /**
+     * Returns the password.
+     *
+     * @return the result
+     */
+
+    @JsonIgnore
+    public CharSequence getPassword() {
+        return password;
+    }
+
+    /**
+     * Returns the project key.
+     *
+     * @return the result
+     */
+
+    @JsonIgnore
+    public String getProjectKey() {
+        return (getProperty(PROJECT_KEY_PROP));
+    }
+
+    /**
+     * Returns the url.
+     *
+     * @return the result
+     */
+
+    @JsonIgnore
+    public String getUrl() {
+        return (getProperty(URL_PROP));
+    }
+
+    /**
+     * Returns the username.
+     *
+     * @return the result
+     */
+
+    @JsonIgnore
+    public String getUsername() {
+        return (getProperty(USERNAME_PROP));
+    }
+
+    /**
      * Sets the api url.
      *
      * @param apiUrl the api url value
@@ -224,6 +213,66 @@ public class JiraService extends NotificationService {
 
     public void setApiUrl(String apiUrl) {
         setProperty(API_URL_PROP, apiUrl);
+    }
+
+    /**
+     * Sets the comment on event enabled.
+     *
+     * @param commentOnEventEnabled the comment on event enabled value
+     */
+
+    public void setCommentOnEventEnabled(Boolean commentOnEventEnabled) {
+        setProperty(COMMENT_ON_EVENT_ENABLED, commentOnEventEnabled);
+    }
+
+    /**
+     * Sets the jira issue transition id.
+     *
+     * @param jiraIssueTransitionId the jira issue transition id value
+     */
+
+    public void setJiraIssueTransitionId(Integer jiraIssueTransitionId) {
+        setProperty(JIRA_ISSUE_TRANSITION_ID_PROP, jiraIssueTransitionId);
+    }
+
+    /**
+     * Sets the password.
+     *
+     * @param password the password value
+     */
+
+    public void setPassword(CharSequence password) {
+        this.password = password;
+    }
+
+    /**
+     * Sets the project key.
+     *
+     * @param projectKey the project key value
+     */
+
+    public void setProjectKey(String projectKey) {
+        setProperty(PROJECT_KEY_PROP, projectKey);
+    }
+
+    /**
+     * Sets the url.
+     *
+     * @param url the url value
+     */
+
+    public void setUrl(String url) {
+        setProperty(URL_PROP, url);
+    }
+
+    /**
+     * Sets the username.
+     *
+     * @param username the username value
+     */
+
+    public void setUsername(String username) {
+        setProperty(USERNAME_PROP, username);
     }
 
     /**
@@ -239,90 +288,27 @@ public class JiraService extends NotificationService {
     }
 
     /**
-     * Returns the project key.
+     * Sets the comment on event enabled and returns this instance.
      *
+     * @param commentOnEventEnabled the comment on event enabled value
      * @return the result
      */
 
-    @JsonIgnore
-    public String getProjectKey() {
-        return (getProperty(PROJECT_KEY_PROP));
-    }
-
-    /**
-     * Sets the project key.
-     *
-     * @param projectKey the project key value
-     */
-
-    public void setProjectKey(String projectKey) {
-        setProperty(PROJECT_KEY_PROP, projectKey);
-    }
-
-    /**
-     * Sets the project key and returns this instance.
-     *
-     * @param projectKey the project key value
-     * @return the result
-     */
-
-    public JiraService withProjectKey(String projectKey) {
-        setProjectKey(projectKey);
+    public JiraService withCommentOnEventEnabled(Boolean commentOnEventEnabled) {
+        setCommentOnEventEnabled(commentOnEventEnabled);
         return (this);
     }
 
     /**
-     * Returns the username.
+     * Sets the commit events and returns this instance.
      *
+     * @param commitEvents the commit events value
      * @return the result
      */
 
-    @JsonIgnore
-    public String getUsername() {
-        return (getProperty(USERNAME_PROP));
-    }
-
-    /**
-     * Sets the username.
-     *
-     * @param username the username value
-     */
-
-    public void setUsername(String username) {
-        setProperty(USERNAME_PROP, username);
-    }
-
-    /**
-     * Sets the username and returns this instance.
-     *
-     * @param username the username value
-     * @return the result
-     */
-
-    public JiraService withUsername(String username) {
-        setUsername(username);
+    public JiraService withCommitEvents(Boolean commitEvents) {
+        setCommitEvents(commitEvents);
         return (this);
-    }
-
-    /**
-     * Returns the jira issue transition id.
-     *
-     * @return the result
-     */
-
-    @JsonIgnore
-    public Integer getJiraIssueTransitionId() {
-        return (getProperty(JIRA_ISSUE_TRANSITION_ID_PROP, null));
-    }
-
-    /**
-     * Sets the jira issue transition id.
-     *
-     * @param jiraIssueTransitionId the jira issue transition id value
-     */
-
-    public void setJiraIssueTransitionId(Integer jiraIssueTransitionId) {
-        setProperty(JIRA_ISSUE_TRANSITION_ID_PROP, jiraIssueTransitionId);
     }
 
     /**
@@ -338,48 +324,62 @@ public class JiraService extends NotificationService {
     }
 
     /**
-     * Returns the comment on event enabled.
+     * Sets the merge requests events and returns this instance.
      *
+     * @param mergeRequestsEvents the merge requests events value
      * @return the result
      */
 
-    @JsonIgnore
-    public Boolean getCommentOnEventEnabled() {
-        return (getProperty(COMMENT_ON_EVENT_ENABLED, null));
+    public JiraService withMergeRequestsEvents(Boolean mergeRequestsEvents) {
+        return withMergeRequestsEvents(mergeRequestsEvents, this);
     }
 
     /**
-     * Sets the comment on event enabled.
+     * Sets the password and returns this instance.
      *
-     * @param commentOnEventEnabled the comment on event enabled value
-     */
-
-    public void setCommentOnEventEnabled(Boolean commentOnEventEnabled) {
-        setProperty(COMMENT_ON_EVENT_ENABLED, commentOnEventEnabled);
-    }
-
-    /**
-     * Sets the comment on event enabled and returns this instance.
-     *
-     * @param commentOnEventEnabled the comment on event enabled value
+     * @param password the password value
      * @return the result
      */
 
-    public JiraService withCommentOnEventEnabled(Boolean commentOnEventEnabled) {
-        setCommentOnEventEnabled(commentOnEventEnabled);
+    public JiraService withPassword(CharSequence password) {
+        setPassword(password);
         return (this);
     }
 
     /**
-     * Sets the properties.
+     * Sets the project key and returns this instance.
      *
-     * @param properties the properties value
+     * @param projectKey the project key value
+     * @return the result
      */
 
-    @Override
-    public void setProperties(Map<String, Object> properties) {
-        fixJiraIssueTransitionId(properties);
-        super.setProperties(properties);
+    public JiraService withProjectKey(String projectKey) {
+        setProjectKey(projectKey);
+        return (this);
+    }
+
+    /**
+     * Sets the url and returns this instance.
+     *
+     * @param url the url value
+     * @return the result
+     */
+
+    public JiraService withUrl(String url) {
+        setUrl(url);
+        return (this);
+    }
+
+    /**
+     * Sets the username and returns this instance.
+     *
+     * @param username the username value
+     * @return the result
+     */
+
+    public JiraService withUsername(String username) {
+        setUsername(username);
+        return (this);
     }
 
     /**

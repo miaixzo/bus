@@ -171,6 +171,51 @@ public class MiManifest implements VendorManifest<MiOptions> {
     }
 
     /**
+     * Returns non-sensitive Xiaomi presentation metadata.
+     *
+     * @return immutable management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Xiaomi", "Xiaomi account OAuth sign-in", "xiaomi");
+    }
+
+    /**
+     * Returns the exact default Xiaomi manifest.
+     *
+     * @param variant requested variant
+     * @return immutable default manifest
+     * @throws ValidateException if the variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (!DEFAULT.equals(variant)) {
+            throw new ValidateException("Xiaomi Vendor variant is not supported");
+        }
+        return VARIANT;
+    }
+
+    /**
+     * Returns the sole supported Xiaomi variant.
+     *
+     * @return immutable single-element manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable Xiaomi routing identifier.
+     *
+     * @return stable platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Creates one immutable Xiaomi wire deviation.
      *
      * @param operation    affected public or Source operation
@@ -192,51 +237,6 @@ public class MiManifest implements VendorManifest<MiOptions> {
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
                 method, enveloped);
-    }
-
-    /**
-     * Returns the stable Xiaomi routing identifier.
-     *
-     * @return stable platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Xiaomi presentation metadata.
-     *
-     * @return immutable management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Xiaomi", "Xiaomi account OAuth sign-in", "xiaomi");
-    }
-
-    /**
-     * Returns the sole supported Xiaomi variant.
-     *
-     * @return immutable single-element manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Returns the exact default Xiaomi manifest.
-     *
-     * @param variant requested variant
-     * @return immutable default manifest
-     * @throws ValidateException if the variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (!DEFAULT.equals(variant)) {
-            throw new ValidateException("Xiaomi Vendor variant is not supported");
-        }
-        return VARIANT;
     }
 
 }

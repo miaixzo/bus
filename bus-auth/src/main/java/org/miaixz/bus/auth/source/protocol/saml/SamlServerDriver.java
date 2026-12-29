@@ -86,76 +86,6 @@ public class SamlServerDriver implements ProtocolDriver<SamlServerOptions> {
     }
 
     /**
-     * Builds the exact capability set represented by configured identity-provider endpoints.
-     *
-     * @param options validated SAML identity-provider options
-     * @return immutable endpoint-accurate manifest
-     */
-    private static Capability.Manifest manifest(final SamlServerOptions options) {
-        final List<Capability<?, ?>> capabilities = new ArrayList<>();
-        capabilities.add(SamlServerScheme.SINGLE_SIGN_ON);
-        capabilities.add(SamlServerScheme.PASSIVE_FAILURE);
-        if (options.singleLogoutServiceEndpoint().isPresent()) {
-            capabilities.add(SamlServerScheme.SINGLE_LOGOUT);
-        }
-        capabilities.add(SamlServerScheme.METADATA);
-        return new Capability.Manifest(capabilities);
-    }
-
-    /**
-     * Returns the SAML identity-provider scheme bound to this driver.
-     *
-     * @return immutable SAML identity-provider scheme
-     */
-    @Override
-    public SamlServerScheme scheme() {
-        return new SamlServerScheme();
-    }
-
-    /**
-     * Narrows generic Source options to SAML server options.
-     *
-     * @param options generic Source options
-     * @return validated SAML server options
-     */
-    @Override
-    public SamlServerOptions require(final Options<?> options) {
-        if (options instanceof SamlServerOptions value) {
-            return value;
-        }
-        throw new ValidateException("SAML server driver requires SamlServerOptions");
-    }
-
-    /**
-     * Declares consumer, attribute, key, certificate, and session slots required by the identity provider.
-     *
-     * @param source  Source configuration
-     * @param options validated SAML server options
-     * @return exact project integration slots
-     */
-    @Override
-    public WorkerSlots slots(final Source source, final SamlServerOptions options) {
-        return WorkerSlots.of(
-                WorkerSlots.Slot.CONSUMER,
-                WorkerSlots.Slot.ATTRIBUTE,
-                WorkerSlots.Slot.KEY,
-                WorkerSlots.Slot.CERTIFICATE,
-                WorkerSlots.Slot.SESSION);
-    }
-
-    /**
-     * Declares session-state and security-rule dependencies for the SAML identity provider.
-     *
-     * @param source  Source configuration
-     * @param options validated SAML server options
-     * @return exact framework dependencies
-     */
-    @Override
-    public Dependencies dependencies(final Source source, final SamlServerOptions options) {
-        return Dependencies.of(Dependencies.Service.SESSION_CACHE, Dependencies.Service.POLICIES);
-    }
-
-    /**
      * Consumes typed options and assembles one endpoint-accurate identity-provider runtime.
      *
      * @param prepared one-time validated Source graph, Options and dependency declaration
@@ -201,6 +131,76 @@ public class SamlServerDriver implements ProtocolDriver<SamlServerOptions> {
     }
 
     /**
+     * Declares session-state and security-rule dependencies for the SAML identity provider.
+     *
+     * @param source  Source configuration
+     * @param options validated SAML server options
+     * @return exact framework dependencies
+     */
+    @Override
+    public Dependencies dependencies(final Source source, final SamlServerOptions options) {
+        return Dependencies.of(Dependencies.Service.SESSION_CACHE, Dependencies.Service.POLICIES);
+    }
+
+    /**
+     * Narrows generic Source options to SAML server options.
+     *
+     * @param options generic Source options
+     * @return validated SAML server options
+     */
+    @Override
+    public SamlServerOptions require(final Options<?> options) {
+        if (options instanceof SamlServerOptions value) {
+            return value;
+        }
+        throw new ValidateException("SAML server driver requires SamlServerOptions");
+    }
+
+    /**
+     * Returns the SAML identity-provider scheme bound to this driver.
+     *
+     * @return immutable SAML identity-provider scheme
+     */
+    @Override
+    public SamlServerScheme scheme() {
+        return new SamlServerScheme();
+    }
+
+    /**
+     * Declares consumer, attribute, key, certificate, and session slots required by the identity provider.
+     *
+     * @param source  Source configuration
+     * @param options validated SAML server options
+     * @return exact project integration slots
+     */
+    @Override
+    public WorkerSlots slots(final Source source, final SamlServerOptions options) {
+        return WorkerSlots.of(
+                WorkerSlots.Slot.CONSUMER,
+                WorkerSlots.Slot.ATTRIBUTE,
+                WorkerSlots.Slot.KEY,
+                WorkerSlots.Slot.CERTIFICATE,
+                WorkerSlots.Slot.SESSION);
+    }
+
+    /**
+     * Builds the exact capability set represented by configured identity-provider endpoints.
+     *
+     * @param options validated SAML identity-provider options
+     * @return immutable endpoint-accurate manifest
+     */
+    private static Capability.Manifest manifest(final SamlServerOptions options) {
+        final List<Capability<?, ?>> capabilities = new ArrayList<>();
+        capabilities.add(SamlServerScheme.SINGLE_SIGN_ON);
+        capabilities.add(SamlServerScheme.PASSIVE_FAILURE);
+        if (options.singleLogoutServiceEndpoint().isPresent()) {
+            capabilities.add(SamlServerScheme.SINGLE_LOGOUT);
+        }
+        capabilities.add(SamlServerScheme.METADATA);
+        return new Capability.Manifest(capabilities);
+    }
+
+    /**
      * Routes exact declared SAML identity-provider capabilities to the compiled facade.
      */
     private static final class CompiledServer implements SourceWorker {
@@ -232,54 +232,6 @@ public class SamlServerDriver implements ProtocolDriver<SamlServerOptions> {
             this.manifest = Assert.notNull(manifest, "SAML identity-provider manifest must not be null");
             this.provider = Assert.notNull(provider, "SAML identity-provider facade must not be null");
             this.signer = Assert.notNull(signer, "SAML identity-provider XML signer must not be null");
-        }
-
-        /**
-         * Returns a safe rejection for an undeclared capability.
-         *
-         * @param <S> expected success type
-         * @return completed not-found outcome
-         */
-        private static <S> CompletionStage<Outcome<S>> missing() {
-            return completed(
-                    Outcome.rejected(
-                            new Outcome.Failure(ErrorCode._404, "SAML identity-provider capability is not available",
-                                    new JsonValue.ObjectValue(Map.of()))));
-        }
-
-        /**
-         * Returns a safe rejection for a request or response class mismatch.
-         *
-         * @param <S> expected success type
-         * @return completed bad-request outcome
-         */
-        private static <S> CompletionStage<Outcome<S>> mismatch() {
-            return completed(
-                    Outcome.rejected(
-                            new Outcome.Failure(ErrorCode._400,
-                                    "SAML identity-provider capability type does not match the request",
-                                    new JsonValue.ObjectValue(Map.of()))));
-        }
-
-        /**
-         * Creates a type-inferred completed outcome stage.
-         *
-         * @param outcome completed outcome
-         * @param <T>     success type
-         * @return completed stage
-         */
-        private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-            return CompletableFuture.completedFuture(outcome);
-        }
-
-        /**
-         * Returns the exact endpoint-backed capability manifest.
-         *
-         * @return immutable SAML identity-provider manifest
-         */
-        @Override
-        public Capability.Manifest manifest() {
-            return manifest;
         }
 
         /**
@@ -352,6 +304,54 @@ public class SamlServerDriver implements ProtocolDriver<SamlServerOptions> {
             return missing();
         }
 
+        /**
+         * Returns the exact endpoint-backed capability manifest.
+         *
+         * @return immutable SAML identity-provider manifest
+         */
+        @Override
+        public Capability.Manifest manifest() {
+            return manifest;
+        }
+
+        /**
+         * Creates a type-inferred completed outcome stage.
+         *
+         * @param outcome completed outcome
+         * @param <T>     success type
+         * @return completed stage
+         */
+        private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+            return CompletableFuture.completedFuture(outcome);
+        }
+
+        /**
+         * Returns a safe rejection for a request or response class mismatch.
+         *
+         * @param <S> expected success type
+         * @return completed bad-request outcome
+         */
+        private static <S> CompletionStage<Outcome<S>> mismatch() {
+            return completed(
+                    Outcome.rejected(
+                            new Outcome.Failure(ErrorCode._400,
+                                    "SAML identity-provider capability type does not match the request",
+                                    new JsonValue.ObjectValue(Map.of()))));
+        }
+
+        /**
+         * Returns a safe rejection for an undeclared capability.
+         *
+         * @param <S> expected success type
+         * @return completed not-found outcome
+         */
+        private static <S> CompletionStage<Outcome<S>> missing() {
+            return completed(
+                    Outcome.rejected(
+                            new Outcome.Failure(ErrorCode._404, "SAML identity-provider capability is not available",
+                                    new JsonValue.ObjectValue(Map.of()))));
+        }
+
     }
 
     /**
@@ -402,23 +402,89 @@ public class SamlServerDriver implements ProtocolDriver<SamlServerOptions> {
         }
 
         /**
-         * Selects the schema position before which an enveloped Signature is inserted.
+         * Creates a completed outcome stage.
          *
-         * @param root identified SAML root element
-         * @return first child following the optional Issuer, or {@code null} when Signature is the final child
+         * @param outcome completed outcome
+         * @param <T>     success type
+         * @return completed stage
          */
-        private static Node signatureInsertionPoint(final Element root) {
-            Node child = root.getFirstChild();
-            while (child != null) {
-                if (child.getNodeType() == Node.ELEMENT_NODE) {
-                    final Element element = (Element) child;
-                    if (!(Saml.Namespaces.ASSERTION.equals(element.getNamespaceURI())
-                            && "Issuer".equals(element.getLocalName())))
-                        return child;
-                }
-                child = child.getNextSibling();
+        private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+            return CompletableFuture.completedFuture(outcome);
+        }
+
+        /**
+         * Creates a non-sensitive operational failure.
+         *
+         * @param description safe diagnostic description
+         * @param <T>         expected success type
+         * @return failed outcome
+         */
+        private static <T> Outcome<T> failed(final String description) {
+            return Outcome
+                    .failed(new Outcome.Failure(ErrorCode._500, description, new JsonValue.ObjectValue(Map.of())));
+        }
+
+        /**
+         * Returns a metadata copy with the generated signing ID.
+         *
+         * @param descriptor source descriptor
+         * @param id         generated XML ID
+         * @return identified descriptor copy
+         */
+        private static EntityDescriptor identified(final EntityDescriptor descriptor, final String id) {
+            return new EntityDescriptor(descriptor.entityId(), descriptor.validUntil(), descriptor.cacheDuration(),
+                    Optional.of(id), descriptor.signature(), descriptor.extensions(), descriptor.identityProviders(),
+                    descriptor.serviceProviders(), descriptor.organization(), descriptor.contacts(),
+                    descriptor.additionalMetadataLocations(), descriptor.attributes());
+        }
+
+        /**
+         * Validates resolved key selection and returns its private key.
+         *
+         * @param resolved resolved external key
+         * @param timeout  shared clock source
+         * @return validated private key
+         * @throws ValidateException if key identity, algorithm, type, or validity does not match options
+         */
+        private PrivateKey privateKey(final KeyMaterial resolved, final Timeout timeout) {
+            Assert.notNull(resolved, "Resolved SAML signing key must not be null");
+            final Instant now = timeout.clock().now();
+            if (!options.signingKeyId().equals(resolved.keyId())
+                    || !options.signatureAlgorithm().equals(resolved.algorithm())
+                    || !(resolved.key() instanceof PrivateKey privateKey) || now.isBefore(resolved.notBefore())
+                    || !now.isBefore(resolved.notAfter())) {
+                throw new ValidateException("Resolved SAML signing key does not match identity-provider policy");
             }
-            return null;
+            return privateKey;
+        }
+
+        /**
+         * Resolves the exact current identity-provider signing key.
+         *
+         * @param context immutable invocation context
+         * @param timeout shared end-to-end timeout
+         * @return stage containing current key material or a closed failure
+         */
+        private CompletionStage<Outcome<KeyMaterial>> resolve(final Context context, final Timeout timeout) {
+            Assert.notNull(context, "SAML signing context must not be null");
+            Assert.notNull(timeout, "SAML signing timeout must not be null");
+            if (timeout.expired())
+                return completed(failed("SAML XML signing has no remaining timeout"));
+            final KeyLoader.Request query = new KeyLoader.Request(services.entry(), options.entityId(),
+                    Optional.of(options.signingKeyId()), Builder.SIGNING, options.signatureAlgorithm(),
+                    timeout.clock().now());
+            try {
+                final CompletionStage<Outcome<KeyMaterial>> stage = Outcome.mapStage(
+                        () -> services.keyLoader().load(query, context, timeout),
+                        loaded -> services.keyParser().parse(services.entry(), query, loaded));
+                if (stage == null)
+                    return completed(failed("SAML signing key loader returned no stage"));
+                return stage.handle(
+                        (outcome, cause) -> cause == null && outcome != null ? outcome
+                                : XmlSigner.<KeyMaterial>failed("SAML signing key resolution failed"));
+            } catch (RuntimeException exception) {
+                return completed(failed("SAML signing key resolution failed"));
+            }
         }
 
         /**
@@ -442,96 +508,6 @@ public class SamlServerDriver implements ProtocolDriver<SamlServerOptions> {
             } catch (Exception exception) {
                 throw new ValidateException("SAML Signature serialization failed", exception);
             }
-        }
-
-        /**
-         * Returns an assertion copy containing one complete XML Signature.
-         *
-         * @param assertion source assertion
-         * @param signature generated Signature element
-         * @return signed assertion copy
-         */
-        private static Assertion withSignature(final Assertion assertion, final byte[] signature) {
-            return new Assertion(assertion.version(), assertion.id(), assertion.issueInstant(), assertion.issuer(),
-                    Optional.of(signature), assertion.subject(), assertion.conditions(), assertion.advice(),
-                    assertion.statements());
-        }
-
-        /**
-         * Returns a response copy containing one complete XML Signature.
-         *
-         * @param response  source response
-         * @param signature generated Signature element
-         * @return signed response copy
-         */
-        private static Response withSignature(final Response response, final byte[] signature) {
-            return new Response(response.id(), response.inResponseTo(), response.version(), response.issueInstant(),
-                    response.destination(), response.consent(), response.issuer(), Optional.of(signature),
-                    response.extensions(), response.status(), response.assertions());
-        }
-
-        /**
-         * Returns a logout response copy containing one complete XML Signature.
-         *
-         * @param response  source response
-         * @param signature generated Signature element
-         * @return signed logout response copy
-         */
-        private static LogoutResponse withSignature(final LogoutResponse response, final byte[] signature) {
-            return new LogoutResponse(response.id(), response.inResponseTo(), response.version(),
-                    response.issueInstant(), response.destination(), response.consent(), response.issuer(),
-                    Optional.of(signature), response.extensions(), response.status());
-        }
-
-        /**
-         * Returns a metadata copy with the generated signing ID.
-         *
-         * @param descriptor source descriptor
-         * @param id         generated XML ID
-         * @return identified descriptor copy
-         */
-        private static EntityDescriptor identified(final EntityDescriptor descriptor, final String id) {
-            return new EntityDescriptor(descriptor.entityId(), descriptor.validUntil(), descriptor.cacheDuration(),
-                    Optional.of(id), descriptor.signature(), descriptor.extensions(), descriptor.identityProviders(),
-                    descriptor.serviceProviders(), descriptor.organization(), descriptor.contacts(),
-                    descriptor.additionalMetadataLocations(), descriptor.attributes());
-        }
-
-        /**
-         * Returns a metadata copy containing one complete XML Signature.
-         *
-         * @param descriptor identified source descriptor
-         * @param signature  generated Signature element
-         * @return signed descriptor copy
-         */
-        private static EntityDescriptor withSignature(final EntityDescriptor descriptor, final byte[] signature) {
-            return new EntityDescriptor(descriptor.entityId(), descriptor.validUntil(), descriptor.cacheDuration(),
-                    descriptor.id(), Optional.of(signature), descriptor.extensions(), descriptor.identityProviders(),
-                    descriptor.serviceProviders(), descriptor.organization(), descriptor.contacts(),
-                    descriptor.additionalMetadataLocations(), descriptor.attributes());
-        }
-
-        /**
-         * Creates a non-sensitive operational failure.
-         *
-         * @param description safe diagnostic description
-         * @param <T>         expected success type
-         * @return failed outcome
-         */
-        private static <T> Outcome<T> failed(final String description) {
-            return Outcome
-                    .failed(new Outcome.Failure(ErrorCode._500, description, new JsonValue.ObjectValue(Map.of())));
-        }
-
-        /**
-         * Creates a completed outcome stage.
-         *
-         * @param outcome completed outcome
-         * @param <T>     success type
-         * @return completed stage
-         */
-        private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-            return CompletableFuture.completedFuture(outcome);
         }
 
         /**
@@ -641,55 +617,6 @@ public class SamlServerDriver implements ProtocolDriver<SamlServerOptions> {
         }
 
         /**
-         * Resolves the exact current identity-provider signing key.
-         *
-         * @param context immutable invocation context
-         * @param timeout shared end-to-end timeout
-         * @return stage containing current key material or a closed failure
-         */
-        private CompletionStage<Outcome<KeyMaterial>> resolve(final Context context, final Timeout timeout) {
-            Assert.notNull(context, "SAML signing context must not be null");
-            Assert.notNull(timeout, "SAML signing timeout must not be null");
-            if (timeout.expired())
-                return completed(failed("SAML XML signing has no remaining timeout"));
-            final KeyLoader.Request query = new KeyLoader.Request(services.entry(), options.entityId(),
-                    Optional.of(options.signingKeyId()), Builder.SIGNING, options.signatureAlgorithm(),
-                    timeout.clock().now());
-            try {
-                final CompletionStage<Outcome<KeyMaterial>> stage = Outcome.mapStage(
-                        () -> services.keyLoader().load(query, context, timeout),
-                        loaded -> services.keyParser().parse(services.entry(), query, loaded));
-                if (stage == null)
-                    return completed(failed("SAML signing key loader returned no stage"));
-                return stage.handle(
-                        (outcome, cause) -> cause == null && outcome != null ? outcome
-                                : XmlSigner.<KeyMaterial>failed("SAML signing key resolution failed"));
-            } catch (RuntimeException exception) {
-                return completed(failed("SAML signing key resolution failed"));
-            }
-        }
-
-        /**
-         * Validates resolved key selection and returns its private key.
-         *
-         * @param resolved resolved external key
-         * @param timeout  shared clock source
-         * @return validated private key
-         * @throws ValidateException if key identity, algorithm, type, or validity does not match options
-         */
-        private PrivateKey privateKey(final KeyMaterial resolved, final Timeout timeout) {
-            Assert.notNull(resolved, "Resolved SAML signing key must not be null");
-            final Instant now = timeout.clock().now();
-            if (!options.signingKeyId().equals(resolved.keyId())
-                    || !options.signatureAlgorithm().equals(resolved.algorithm())
-                    || !(resolved.key() instanceof PrivateKey privateKey) || now.isBefore(resolved.notBefore())
-                    || !now.isBefore(resolved.notAfter())) {
-                throw new ValidateException("Resolved SAML signing key does not match identity-provider policy");
-            }
-            return privateKey;
-        }
-
-        /**
          * Signs every plain assertion while rejecting encrypted output from the local issuer.
          *
          * @param response response containing locally issued assertions
@@ -776,6 +703,79 @@ public class SamlServerDriver implements ProtocolDriver<SamlServerOptions> {
             } catch (Exception exception) {
                 throw new ValidateException("SAML XML Signature generation failed", exception);
             }
+        }
+
+        /**
+         * Selects the schema position before which an enveloped Signature is inserted.
+         *
+         * @param root identified SAML root element
+         * @return first child following the optional Issuer, or {@code null} when Signature is the final child
+         */
+        private static Node signatureInsertionPoint(final Element root) {
+            Node child = root.getFirstChild();
+            while (child != null) {
+                if (child.getNodeType() == Node.ELEMENT_NODE) {
+                    final Element element = (Element) child;
+                    if (!(Saml.Namespaces.ASSERTION.equals(element.getNamespaceURI())
+                            && "Issuer".equals(element.getLocalName())))
+                        return child;
+                }
+                child = child.getNextSibling();
+            }
+            return null;
+        }
+
+        /**
+         * Returns an assertion copy containing one complete XML Signature.
+         *
+         * @param assertion source assertion
+         * @param signature generated Signature element
+         * @return signed assertion copy
+         */
+        private static Assertion withSignature(final Assertion assertion, final byte[] signature) {
+            return new Assertion(assertion.version(), assertion.id(), assertion.issueInstant(), assertion.issuer(),
+                    Optional.of(signature), assertion.subject(), assertion.conditions(), assertion.advice(),
+                    assertion.statements());
+        }
+
+        /**
+         * Returns a response copy containing one complete XML Signature.
+         *
+         * @param response  source response
+         * @param signature generated Signature element
+         * @return signed response copy
+         */
+        private static Response withSignature(final Response response, final byte[] signature) {
+            return new Response(response.id(), response.inResponseTo(), response.version(), response.issueInstant(),
+                    response.destination(), response.consent(), response.issuer(), Optional.of(signature),
+                    response.extensions(), response.status(), response.assertions());
+        }
+
+        /**
+         * Returns a logout response copy containing one complete XML Signature.
+         *
+         * @param response  source response
+         * @param signature generated Signature element
+         * @return signed logout response copy
+         */
+        private static LogoutResponse withSignature(final LogoutResponse response, final byte[] signature) {
+            return new LogoutResponse(response.id(), response.inResponseTo(), response.version(),
+                    response.issueInstant(), response.destination(), response.consent(), response.issuer(),
+                    Optional.of(signature), response.extensions(), response.status());
+        }
+
+        /**
+         * Returns a metadata copy containing one complete XML Signature.
+         *
+         * @param descriptor identified source descriptor
+         * @param signature  generated Signature element
+         * @return signed descriptor copy
+         */
+        private static EntityDescriptor withSignature(final EntityDescriptor descriptor, final byte[] signature) {
+            return new EntityDescriptor(descriptor.entityId(), descriptor.validUntil(), descriptor.cacheDuration(),
+                    descriptor.id(), Optional.of(signature), descriptor.extensions(), descriptor.identityProviders(),
+                    descriptor.serviceProviders(), descriptor.organization(), descriptor.contacts(),
+                    descriptor.additionalMetadataLocations(), descriptor.attributes());
         }
 
     }

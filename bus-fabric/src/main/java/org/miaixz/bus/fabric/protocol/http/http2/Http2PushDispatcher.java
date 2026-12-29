@@ -71,13 +71,22 @@ final class Http2PushDispatcher {
     }
 
     /**
-     * Removes one pushed stream.
+     * Dispatches ALTSVC notification without blocking the frame reader.
      *
-     * @param streamId positive HTTP/2 stream identifier
-     * @return whether the pushed-stream identifier was registered before removal
+     * @param streamId stream id, 0 for connection scoped ALTSVC
+     * @param service  alternate-service announcement to deliver
+     * @return future completing after the alternate-service notification is delivered
      */
-    boolean remove(final int streamId) {
-        return streams.remove(streamId);
+    CompletableFuture<Void> alternateService(final int streamId, final Http2AlternateService service) {
+        return dispatcher
+                .run("http2:push-alternate-service:" + streamId, () -> observer.onAlternateService(streamId, service));
+    }
+
+    /**
+     * Clears all pushed stream tracking.
+     */
+    void clear() {
+        streams.clear();
     }
 
     /**
@@ -91,21 +100,15 @@ final class Http2PushDispatcher {
     }
 
     /**
-     * Clears all pushed stream tracking.
-     */
-    void clear() {
-        streams.clear();
-    }
-
-    /**
-     * Dispatches PUSH_PROMISE request metadata.
+     * Dispatches pushed DATA.
      *
-     * @param streamId HTTP/2 pushed-stream identifier
-     * @param headers  HTTP/2 header block to deliver
+     * @param streamId  stream id
+     * @param data      pushed DATA payload to deliver
+     * @param endStream end stream flag
      * @return future containing the push observer's cancellation decision
      */
-    CompletableFuture<Boolean> request(final int streamId, final List<Http2Header> headers) {
-        return dispatcher.supply("http2:push-request:" + streamId, () -> observer.onRequest(streamId, headers));
+    CompletableFuture<Boolean> data(final int streamId, final ByteString data, final boolean endStream) {
+        return dispatcher.supply("http2:push-data:" + streamId, () -> observer.onData(streamId, data, endStream));
     }
 
     /**
@@ -122,15 +125,24 @@ final class Http2PushDispatcher {
     }
 
     /**
-     * Dispatches pushed DATA.
+     * Removes one pushed stream.
      *
-     * @param streamId  stream id
-     * @param data      pushed DATA payload to deliver
-     * @param endStream end stream flag
+     * @param streamId positive HTTP/2 stream identifier
+     * @return whether the pushed-stream identifier was registered before removal
+     */
+    boolean remove(final int streamId) {
+        return streams.remove(streamId);
+    }
+
+    /**
+     * Dispatches PUSH_PROMISE request metadata.
+     *
+     * @param streamId HTTP/2 pushed-stream identifier
+     * @param headers  HTTP/2 header block to deliver
      * @return future containing the push observer's cancellation decision
      */
-    CompletableFuture<Boolean> data(final int streamId, final ByteString data, final boolean endStream) {
-        return dispatcher.supply("http2:push-data:" + streamId, () -> observer.onData(streamId, data, endStream));
+    CompletableFuture<Boolean> request(final int streamId, final List<Http2Header> headers) {
+        return dispatcher.supply("http2:push-request:" + streamId, () -> observer.onRequest(streamId, headers));
     }
 
     /**
@@ -142,18 +154,6 @@ final class Http2PushDispatcher {
      */
     CompletableFuture<Void> reset(final int streamId, final int errorCode) {
         return dispatcher.run("http2:push-reset:" + streamId, () -> observer.onReset(streamId, errorCode));
-    }
-
-    /**
-     * Dispatches ALTSVC notification without blocking the frame reader.
-     *
-     * @param streamId stream id, 0 for connection scoped ALTSVC
-     * @param service  alternate-service announcement to deliver
-     * @return future completing after the alternate-service notification is delivered
-     */
-    CompletableFuture<Void> alternateService(final int streamId, final Http2AlternateService service) {
-        return dispatcher
-                .run("http2:push-alternate-service:" + streamId, () -> observer.onAlternateService(streamId, service));
     }
 
 }

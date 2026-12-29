@@ -85,6 +85,140 @@ public class PaletteColorModel extends ColorModel {
     }
 
     /**
+     * Creates the compatible writable raster.
+     *
+     * @param w the w.
+     * @param h the h.
+     * @return the operation result.
+     */
+    @Override
+    public WritableRaster createCompatibleWritableRaster(int w, int h) {
+        return Raster.createInterleavedRaster(
+                pixel_bits <= 8 ? DataBuffer.TYPE_BYTE : DataBuffer.TYPE_USHORT,
+                w,
+                h,
+                1,
+                null);
+    }
+
+    /**
+     * Gets the alpha.
+     *
+     * @param pixel the pixel.
+     * @return the alpha.
+     */
+    @Override
+    public int getAlpha(int pixel) {
+        return lut.getAlpha(pixel);
+    }
+
+    /**
+     * Gets the blue.
+     *
+     * @param pixel the pixel.
+     * @return the blue.
+     */
+    @Override
+    public int getBlue(int pixel) {
+        return lut.getBlue(pixel);
+    }
+
+    /**
+     * Gets the green.
+     *
+     * @param pixel the pixel.
+     * @return the green.
+     */
+    @Override
+    public int getGreen(int pixel) {
+        return lut.getGreen(pixel);
+    }
+
+    /**
+     * Gets the red.
+     *
+     * @param pixel the pixel.
+     * @return the red.
+     */
+    @Override
+    public int getRed(int pixel) {
+        return lut.getRed(pixel);
+    }
+
+    /**
+     * Gets the rgb.
+     *
+     * @param pixel the pixel.
+     * @return the rgb.
+     */
+    @Override
+    public int getRGB(int pixel) {
+        return lut.getRGB(pixel);
+    }
+
+    /**
+     * Determines whether compatible raster.
+     *
+     * @param raster the raster.
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public boolean isCompatibleRaster(Raster raster) {
+        return isCompatibleSampleModel(raster.getSampleModel());
+    }
+
+    /**
+     * Determines whether compatible sample model.
+     *
+     * @param sm the sm.
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public boolean isCompatibleSampleModel(SampleModel sm) {
+        return sm.getTransferType() == transferType && sm.getNumBands() == 1;
+    }
+
+    /**
+     * Executes the convert to operation.
+     *
+     * @param cs the cs.
+     * @return the operation result.
+     */
+    public PaletteColorModel convertTo(ColorSpace cs) {
+        return new PaletteColorModel(this, cs);
+    }
+
+    /**
+     * Executes the convert to int discrete operation.
+     *
+     * @param raster the raster.
+     * @return the operation result.
+     */
+    public BufferedImage convertToIntDiscrete(Raster raster) {
+        if (!isCompatibleRaster(raster))
+            throw new IllegalArgumentException("This raster is not compatible with this PaletteColorModel.");
+
+        ColorModel cm = new DirectColorModel(getColorSpace(), 24, 0xff0000, 0x00ff00, 0x0000ff, 0, false,
+                DataBuffer.TYPE_INT);
+
+        int w = raster.getWidth();
+        int h = raster.getHeight();
+        WritableRaster discreteRaster = cm.createCompatibleWritableRaster(w, h);
+        int[] discretData = ((DataBufferInt) discreteRaster.getDataBuffer()).getData();
+        DataBuffer data = raster.getDataBuffer();
+        if (data instanceof DataBufferByte) {
+            byte[] pixels = ((DataBufferByte) data).getData();
+            for (int i = 0; i < pixels.length; i++)
+                discretData[i] = getRGB(pixels[i]);
+        } else {
+            short[] pixels = ((DataBufferUShort) data).getData();
+            for (int i = 0; i < pixels.length; i++)
+                discretData[i] = getRGB(pixels[i]);
+        }
+        return new BufferedImage(cm, discreteRaster, false, null);
+    }
+
+    /**
      * Executes the convert to operation.
      *
      * @param rgb the rgb.
@@ -97,26 +231,6 @@ public class PaletteColorModel extends ColorModel {
         float[] ciexyz = src.toCIEXYZ(from);
         float[] to = cs.fromCIEXYZ(ciexyz);
         return 0xff000000 | (unscaleRGB(to[0]) << 16) | (unscaleRGB(to[1]) << 8) | (unscaleRGB(to[2]));
-    }
-
-    /**
-     * Executes the unscale rgb operation.
-     *
-     * @param value the value.
-     * @return the operation result.
-     */
-    private static int unscaleRGB(float value) {
-        return Math.min((int) (value * 256), 255);
-    }
-
-    /**
-     * Executes the scale rgb operation.
-     *
-     * @param value the value.
-     * @return the operation result.
-     */
-    private static float scaleRGB(int value) {
-        return (value & 0xff) / 255f;
     }
 
     /**
@@ -155,16 +269,6 @@ public class PaletteColorModel extends ColorModel {
     }
 
     /**
-     * Executes the convert to operation.
-     *
-     * @param cs the cs.
-     * @return the operation result.
-     */
-    public PaletteColorModel convertTo(ColorSpace cs) {
-        return new PaletteColorModel(this, cs);
-    }
-
-    /**
      * Executes the lut descriptor operation.
      *
      * @param ds      the ds.
@@ -188,127 +292,23 @@ public class PaletteColorModel extends ColorModel {
     }
 
     /**
-     * Determines whether compatible raster.
+     * Executes the scale rgb operation.
      *
-     * @param raster the raster.
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean isCompatibleRaster(Raster raster) {
-        return isCompatibleSampleModel(raster.getSampleModel());
-    }
-
-    /**
-     * Determines whether compatible sample model.
-     *
-     * @param sm the sm.
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean isCompatibleSampleModel(SampleModel sm) {
-        return sm.getTransferType() == transferType && sm.getNumBands() == 1;
-    }
-
-    /**
-     * Gets the red.
-     *
-     * @param pixel the pixel.
-     * @return the red.
-     */
-    @Override
-    public int getRed(int pixel) {
-        return lut.getRed(pixel);
-    }
-
-    /**
-     * Gets the green.
-     *
-     * @param pixel the pixel.
-     * @return the green.
-     */
-    @Override
-    public int getGreen(int pixel) {
-        return lut.getGreen(pixel);
-    }
-
-    /**
-     * Gets the blue.
-     *
-     * @param pixel the pixel.
-     * @return the blue.
-     */
-    @Override
-    public int getBlue(int pixel) {
-        return lut.getBlue(pixel);
-    }
-
-    /**
-     * Gets the alpha.
-     *
-     * @param pixel the pixel.
-     * @return the alpha.
-     */
-    @Override
-    public int getAlpha(int pixel) {
-        return lut.getAlpha(pixel);
-    }
-
-    /**
-     * Gets the rgb.
-     *
-     * @param pixel the pixel.
-     * @return the rgb.
-     */
-    @Override
-    public int getRGB(int pixel) {
-        return lut.getRGB(pixel);
-    }
-
-    /**
-     * Creates the compatible writable raster.
-     *
-     * @param w the w.
-     * @param h the h.
+     * @param value the value.
      * @return the operation result.
      */
-    @Override
-    public WritableRaster createCompatibleWritableRaster(int w, int h) {
-        return Raster.createInterleavedRaster(
-                pixel_bits <= 8 ? DataBuffer.TYPE_BYTE : DataBuffer.TYPE_USHORT,
-                w,
-                h,
-                1,
-                null);
+    private static float scaleRGB(int value) {
+        return (value & 0xff) / 255f;
     }
 
     /**
-     * Executes the convert to int discrete operation.
+     * Executes the unscale rgb operation.
      *
-     * @param raster the raster.
+     * @param value the value.
      * @return the operation result.
      */
-    public BufferedImage convertToIntDiscrete(Raster raster) {
-        if (!isCompatibleRaster(raster))
-            throw new IllegalArgumentException("This raster is not compatible with this PaletteColorModel.");
-
-        ColorModel cm = new DirectColorModel(getColorSpace(), 24, 0xff0000, 0x00ff00, 0x0000ff, 0, false,
-                DataBuffer.TYPE_INT);
-
-        int w = raster.getWidth();
-        int h = raster.getHeight();
-        WritableRaster discreteRaster = cm.createCompatibleWritableRaster(w, h);
-        int[] discretData = ((DataBufferInt) discreteRaster.getDataBuffer()).getData();
-        DataBuffer data = raster.getDataBuffer();
-        if (data instanceof DataBufferByte) {
-            byte[] pixels = ((DataBufferByte) data).getData();
-            for (int i = 0; i < pixels.length; i++)
-                discretData[i] = getRGB(pixels[i]);
-        } else {
-            short[] pixels = ((DataBufferUShort) data).getData();
-            for (int i = 0; i < pixels.length; i++)
-                discretData[i] = getRGB(pixels[i]);
-        }
-        return new BufferedImage(cm, discreteRaster, false, null);
+    private static int unscaleRGB(float value) {
+        return Math.min((int) (value * 256), 255);
     }
 
     /**
@@ -350,32 +350,12 @@ public class PaletteColorModel extends ColorModel {
         }
 
         /**
-         * Executes the index operation.
-         *
-         * @param pixel  the pixel.
-         * @param offset the offset.
-         * @param length the length.
-         * @return the operation result.
-         */
-        int index(int pixel, int offset, int length) {
-            return Math.min(Math.max(0, (pixel & mask) - offset), length - 1);
-        }
-
-        /**
-         * Gets the red.
+         * Gets the alpha.
          *
          * @param pixel the pixel.
-         * @return the red.
+         * @return the alpha.
          */
-        abstract int getRed(int pixel);
-
-        /**
-         * Gets the green.
-         *
-         * @param pixel the pixel.
-         * @return the green.
-         */
-        abstract int getGreen(int pixel);
+        abstract int getAlpha(int pixel);
 
         /**
          * Gets the blue.
@@ -386,12 +366,20 @@ public class PaletteColorModel extends ColorModel {
         abstract int getBlue(int pixel);
 
         /**
-         * Gets the alpha.
+         * Gets the green.
          *
          * @param pixel the pixel.
-         * @return the alpha.
+         * @return the green.
          */
-        abstract int getAlpha(int pixel);
+        abstract int getGreen(int pixel);
+
+        /**
+         * Gets the red.
+         *
+         * @param pixel the pixel.
+         * @return the red.
+         */
+        abstract int getRed(int pixel);
 
         /**
          * Gets the rgb.
@@ -400,6 +388,18 @@ public class PaletteColorModel extends ColorModel {
          * @return the rgb.
          */
         abstract int getRGB(int pixel);
+
+        /**
+         * Executes the index operation.
+         *
+         * @param pixel  the pixel.
+         * @param offset the offset.
+         * @param length the length.
+         * @return the operation result.
+         */
+        int index(int pixel, int offset, int length) {
+            return Math.min(Math.max(0, (pixel & mask) - offset), length - 1);
+        }
 
         /**
          * Palette lookup using packed RGB entries with a shared pixel-value offset.
@@ -458,14 +458,14 @@ public class PaletteColorModel extends ColorModel {
             }
 
             /**
-             * Gets the red.
+             * Gets the blue.
              *
              * @param pixel the pixel.
-             * @return the red.
+             * @return the blue.
              */
             @Override
-            public int getRed(int pixel) {
-                return (rgb[index(pixel, offset, rgb.length)] >> 16) & 0xff;
+            public int getBlue(int pixel) {
+                return rgb[index(pixel, offset, rgb.length)] & 0xff;
             }
 
             /**
@@ -480,14 +480,14 @@ public class PaletteColorModel extends ColorModel {
             }
 
             /**
-             * Gets the blue.
+             * Gets the red.
              *
              * @param pixel the pixel.
-             * @return the blue.
+             * @return the red.
              */
             @Override
-            public int getBlue(int pixel) {
-                return rgb[index(pixel, offset, rgb.length)] & 0xff;
+            public int getRed(int pixel) {
+                return (rgb[index(pixel, offset, rgb.length)] >> 16) & 0xff;
             }
 
             /**
@@ -571,14 +571,14 @@ public class PaletteColorModel extends ColorModel {
             }
 
             /**
-             * Gets the red.
+             * Gets the blue.
              *
              * @param pixel the pixel.
-             * @return the red.
+             * @return the blue.
              */
             @Override
-            public int getRed(int pixel) {
-                return value(pixel, rOffset, r);
+            public int getBlue(int pixel) {
+                return value(pixel, bOffset, b);
             }
 
             /**
@@ -593,14 +593,14 @@ public class PaletteColorModel extends ColorModel {
             }
 
             /**
-             * Gets the blue.
+             * Gets the red.
              *
              * @param pixel the pixel.
-             * @return the blue.
+             * @return the red.
              */
             @Override
-            public int getBlue(int pixel) {
-                return value(pixel, bOffset, b);
+            public int getRed(int pixel) {
+                return value(pixel, rOffset, r);
             }
 
             /**

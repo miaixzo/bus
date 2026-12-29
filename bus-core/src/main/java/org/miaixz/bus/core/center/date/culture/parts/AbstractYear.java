@@ -40,13 +40,23 @@ public abstract class AbstractYear extends YearParts {
     }
 
     /**
-     * Gets the number of months in the year.
+     * Returns the name of this {@code AbstractYear}.
      *
-     * @return the month count
+     * @return the name
      */
-    public int getMonthCount() {
-        return getLeapMonth() < 1 ? 12 : 13;
+    @Override
+    public String getName() {
+        return year + "年";
     }
+
+    /**
+     * Returns the {@code AbstractYear} that is the given number of steps from this one.
+     *
+     * @param n the number of steps
+     * @return the resulting {@code AbstractYear}
+     */
+    @Override
+    public abstract AbstractYear next(int n);
 
     /**
      * Gets the leap month.
@@ -55,6 +65,15 @@ public abstract class AbstractYear extends YearParts {
      */
     public int getLeapMonth() {
         return 0;
+    }
+
+    /**
+     * Gets the number of months in the year.
+     *
+     * @return the month count
+     */
+    public int getMonthCount() {
+        return getLeapMonth() < 1 ? 12 : 13;
     }
 
     /**
@@ -75,24 +94,5 @@ public abstract class AbstractYear extends YearParts {
         }
         return months;
     }
-
-    /**
-     * Returns the name of this {@code AbstractYear}.
-     *
-     * @return the name
-     */
-    @Override
-    public String getName() {
-        return year + "年";
-    }
-
-    /**
-     * Returns the {@code AbstractYear} that is the given number of steps from this one.
-     *
-     * @param n the number of steps
-     * @return the resulting {@code AbstractYear}
-     */
-    @Override
-    public abstract AbstractYear next(int n);
 
 }

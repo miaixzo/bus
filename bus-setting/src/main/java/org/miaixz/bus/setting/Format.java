@@ -32,6 +32,14 @@ import org.miaixz.bus.setting.nimble.ini.IniElement;
 public interface Format extends Closeable {
 
     /**
+     * Closes the formatter and resets its state by calling {@link #init()}.
+     */
+    @Override
+    default void close() {
+        init();
+    }
+
+    /**
      * Formats a raw line from an INI file into an {@link IniElement}.
      *
      * @param line The line string to format.
@@ -43,13 +51,5 @@ public interface Format extends Closeable {
      * Resets the formatter to its initial state. This is useful when reusing the formatter to parse a new file.
      */
     void init();
-
-    /**
-     * Closes the formatter and resets its state by calling {@link #init()}.
-     */
-    @Override
-    default void close() {
-        init();
-    }
 
 }

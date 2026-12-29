@@ -39,16 +39,6 @@ public class Metaphone implements FuzzyString {
     }
 
     /**
-     * Checks if a given character is a vowel (A, E, I, O, U).
-     *
-     * @param ch The character to check.
-     * @return {@code true} if the character is a vowel, {@code false} otherwise.
-     */
-    private static boolean vowel(char ch) {
-        return ch == 'A' || ch == 'E' || ch == 'I' || ch == 'O' || ch == 'U';
-    }
-
-    /**
      * Converts the input string into its Metaphone phonetic representation. The algorithm processes the string
      * character by character, applying a set of rules to reduce it to a phonetic key. This key can be used for
      * approximate string matching.
@@ -249,6 +239,16 @@ public class Metaphone implements FuzzyString {
             }
         }
         return new String(out, 0, j);
+    }
+
+    /**
+     * Checks if a given character is a vowel (A, E, I, O, U).
+     *
+     * @param ch The character to check.
+     * @return {@code true} if the character is a vowel, {@code false} otherwise.
+     */
+    private static boolean vowel(char ch) {
+        return ch == 'A' || ch == 'E' || ch == 'I' || ch == 'O' || ch == 'U';
     }
 
 }

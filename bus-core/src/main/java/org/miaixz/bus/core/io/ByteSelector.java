@@ -53,6 +53,28 @@ public class ByteSelector extends AbstractList<ByteString> implements RandomAcce
     }
 
     /**
+     * Returns the {@link ByteString} at the specified position in this list.
+     *
+     * @param i The index of the element to return.
+     * @return The {@link ByteString} at the specified position.
+     * @throws IndexOutOfBoundsException if the index is out of range ({@code i < 0 || i >= size()}).
+     */
+    @Override
+    public ByteString get(int i) {
+        return candidates[i];
+    }
+
+    /**
+     * Returns the number of elements in this list.
+     *
+     * @return The number of elements in this list.
+     */
+    @Override
+    public int size() {
+        return candidates.length;
+    }
+
+    /**
      * Creates a trie-backed selector from the supplied byte string candidates. Returned indexes always refer to the
      * caller's original option order, even though the trie is built from a sorted copy.
      *
@@ -289,28 +311,6 @@ public class ByteSelector extends AbstractList<ByteString> implements RandomAcce
      */
     private static int intCount(Buffer trieBytes) {
         return (int) (trieBytes.size() / 4);
-    }
-
-    /**
-     * Returns the {@link ByteString} at the specified position in this list.
-     *
-     * @param i The index of the element to return.
-     * @return The {@link ByteString} at the specified position.
-     * @throws IndexOutOfBoundsException if the index is out of range ({@code i < 0 || i >= size()}).
-     */
-    @Override
-    public ByteString get(int i) {
-        return candidates[i];
-    }
-
-    /**
-     * Returns the number of elements in this list.
-     *
-     * @return The number of elements in this list.
-     */
-    @Override
-    public int size() {
-        return candidates.length;
     }
 
 }

@@ -28,15 +28,6 @@ package org.miaixz.bus.fabric;
 public interface Listener<T> {
 
     /**
-     * Handles an open event.
-     *
-     * @param source lifecycle source
-     */
-    default void open(final T source) {
-        // Default open listener intentionally performs no action.
-    }
-
-    /**
      * Handles a close event.
      *
      * @param source lifecycle source
@@ -53,6 +44,15 @@ public interface Listener<T> {
      */
     default void failure(final T source, final Throwable cause) {
         // Default failure listener intentionally performs no action.
+    }
+
+    /**
+     * Handles an open event.
+     *
+     * @param source lifecycle source
+     */
+    default void open(final T source) {
+        // Default open listener intentionally performs no action.
     }
 
 }

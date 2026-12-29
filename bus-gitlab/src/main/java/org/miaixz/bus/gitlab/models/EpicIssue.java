@@ -61,23 +61,24 @@ public class EpicIssue extends AbstractIssue {
     }
 
     /**
-     * Returns the links.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Map<String, String> getLinks() {
-        return links;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
-     * Sets the links.
+     * Returns the epic issue id.
      *
-     * @param links the links value
+     * @return the result
      */
 
-    public void setLinks(Map<String, String> links) {
-        this.links = links;
+    public Long getEpicIssueId() {
+        return epicIssueId;
     }
 
     /**
@@ -97,23 +98,13 @@ public class EpicIssue extends AbstractIssue {
     }
 
     /**
-     * Returns the epic issue id.
+     * Returns the links.
      *
      * @return the result
      */
 
-    public Long getEpicIssueId() {
-        return epicIssueId;
-    }
-
-    /**
-     * Sets the epic issue id.
-     *
-     * @param epicIssueId the epic issue id value
-     */
-
-    public void setEpicIssueId(Long epicIssueId) {
-        this.epicIssueId = epicIssueId;
+    public Map<String, String> getLinks() {
+        return links;
     }
 
     /**
@@ -127,6 +118,26 @@ public class EpicIssue extends AbstractIssue {
     }
 
     /**
+     * Sets the epic issue id.
+     *
+     * @param epicIssueId the epic issue id value
+     */
+
+    public void setEpicIssueId(Long epicIssueId) {
+        this.epicIssueId = epicIssueId;
+    }
+
+    /**
+     * Sets the links.
+     *
+     * @param links the links value
+     */
+
+    public void setLinks(Map<String, String> links) {
+        this.links = links;
+    }
+
+    /**
      * Sets the relative position.
      *
      * @param relativePosition the relative position value
@@ -134,17 +145,6 @@ public class EpicIssue extends AbstractIssue {
 
     public void setRelativePosition(Integer relativePosition) {
         this.relativePosition = relativePosition;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

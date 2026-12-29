@@ -41,16 +41,6 @@ public class ElemeConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Eleme platform key.
-     *
-     * @return stable Eleme platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return ElemeManifest.ID;
-    }
-
-    /**
      * Binds the Eleme manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -61,6 +51,16 @@ public class ElemeConnector implements VendorConnector {
                 new ElemeManifest(),
                 VendorRegistry.options(ElemeOptions::new),
                 List.of(VendorRegistry.adapter(ElemeManifest.class, ElemeSourceAdapter::new, ElemeManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable Eleme platform key.
+     *
+     * @return stable Eleme platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return ElemeManifest.ID;
     }
 
 }

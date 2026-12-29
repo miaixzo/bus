@@ -80,6 +80,18 @@ public class CsvReadConfig extends CsvConfig<CsvReadConfig> implements Serializa
     }
 
     /**
+     * Sets the starting line number (inclusive) for reading. Default is 0. This refers to the original file line
+     * number.
+     *
+     * @param beginLineNo The starting line number (inclusive).
+     * @return This configuration object, for chaining.
+     */
+    public CsvReadConfig setBeginLineNo(final long beginLineNo) {
+        this.beginLineNo = beginLineNo;
+        return this;
+    }
+
+    /**
      * Sets whether the first row should be treated as a header row. Default is {@code false}. If set to {@code true},
      * the header line number defaults to {@link #beginLineNo}. If {@code false}, it is -1, indicating no header.
      *
@@ -89,6 +101,30 @@ public class CsvReadConfig extends CsvConfig<CsvReadConfig> implements Serializa
      */
     public CsvReadConfig setContainsHeader(final boolean containsHeader) {
         return setHeaderLineNo(containsHeader ? beginLineNo : -1);
+    }
+
+    /**
+     * Sets the ending line number (inclusive) for reading. Default is unlimited. This refers to the original file line
+     * number.
+     *
+     * @param endLineNo The ending line number (inclusive).
+     * @return This configuration object, for chaining.
+     */
+    public CsvReadConfig setEndLineNo(final long endLineNo) {
+        this.endLineNo = endLineNo;
+        return this;
+    }
+
+    /**
+     * Sets whether an exception should be thrown if the number of fields in rows differs. Default is {@code false}.
+     *
+     * @param errorOnDifferentFieldCount {@code true} to throw an exception on inconsistent field counts, {@code false}
+     *                                   otherwise.
+     * @return This configuration object, for chaining.
+     */
+    public CsvReadConfig setErrorOnDifferentFieldCount(final boolean errorOnDifferentFieldCount) {
+        this.errorOnDifferentFieldCount = errorOnDifferentFieldCount;
+        return this;
     }
 
     /**
@@ -110,42 +146,6 @@ public class CsvReadConfig extends CsvConfig<CsvReadConfig> implements Serializa
      */
     public CsvReadConfig setSkipEmptyRows(final boolean skipEmptyRows) {
         this.skipEmptyRows = skipEmptyRows;
-        return this;
-    }
-
-    /**
-     * Sets whether an exception should be thrown if the number of fields in rows differs. Default is {@code false}.
-     *
-     * @param errorOnDifferentFieldCount {@code true} to throw an exception on inconsistent field counts, {@code false}
-     *                                   otherwise.
-     * @return This configuration object, for chaining.
-     */
-    public CsvReadConfig setErrorOnDifferentFieldCount(final boolean errorOnDifferentFieldCount) {
-        this.errorOnDifferentFieldCount = errorOnDifferentFieldCount;
-        return this;
-    }
-
-    /**
-     * Sets the starting line number (inclusive) for reading. Default is 0. This refers to the original file line
-     * number.
-     *
-     * @param beginLineNo The starting line number (inclusive).
-     * @return This configuration object, for chaining.
-     */
-    public CsvReadConfig setBeginLineNo(final long beginLineNo) {
-        this.beginLineNo = beginLineNo;
-        return this;
-    }
-
-    /**
-     * Sets the ending line number (inclusive) for reading. Default is unlimited. This refers to the original file line
-     * number.
-     *
-     * @param endLineNo The ending line number (inclusive).
-     * @return This configuration object, for chaining.
-     */
-    public CsvReadConfig setEndLineNo(final long endLineNo) {
-        this.endLineNo = endLineNo;
         return this;
     }
 

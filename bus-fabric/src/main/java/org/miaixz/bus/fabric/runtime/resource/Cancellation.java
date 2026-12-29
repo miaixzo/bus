@@ -103,84 +103,6 @@ public class Cancellation {
     }
 
     /**
-     * Creates a cancellation scope.
-     *
-     * @return new active cancellation scope
-     */
-    public static Cancellation create() {
-        return new Cancellation();
-    }
-
-    /**
-     * Returns a shared scope for synchronous operations that cannot be cancelled externally.
-     *
-     * @return immutable active no-cancellation scope
-     */
-    public static Cancellation none() {
-        return NONE;
-    }
-
-    /**
-     * Runs a callback without allowing cleanup failures to block cancellation.
-     *
-     * @param callback cancellation cleanup action to invoke
-     */
-    private static void run(final Runnable callback) {
-        try {
-            callback.run();
-        } catch (final RuntimeException e) {
-            Logger.warn(false, "Fabric", e, "Cancellation cleanup failed: exception={}", e.getClass().getSimpleName());
-        }
-    }
-
-    /**
-     * Closes a resource without allowing cleanup failures to block cancellation.
-     *
-     * @param resource cancellation-owned resource to close
-     */
-    private static void close(final AutoCloseable resource) {
-        try {
-            resource.close();
-        } catch (final Exception e) {
-            Logger.warn(
-                    false,
-                    "Fabric",
-                    e,
-                    "Cancellation resource cleanup failed: resource={}, exception={}",
-                    resource.getClass().getName(),
-                    e.getClass().getSimpleName());
-        }
-    }
-
-    /**
-     * Performs no work for registrations whose callback has already run.
-     */
-    private static void noop() {
-        // no-op
-    }
-
-    /**
-     * Validates and returns a required reference.
-     *
-     * @param value reference to validate
-     * @param name  logical reference name used in the validation message
-     * @param <T>   reference type
-     * @return the validated non-null reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
-     * Returns whether this scope accepts cancellation and cleanup registrations.
-     *
-     * @return true for caller-owned cancellation scopes
-     */
-    public boolean cancellable() {
-        return cancellable;
-    }
-
-    /**
      * Cancels this scope with a new {@link CancellationException}.
      *
      * @return {@code true} if this invocation won cancellation and drained registered callbacks
@@ -210,6 +132,15 @@ public class Cancellation {
     }
 
     /**
+     * Returns whether this scope accepts cancellation and cleanup registrations.
+     *
+     * @return true for caller-owned cancellation scopes
+     */
+    public boolean cancellable() {
+        return cancellable;
+    }
+
+    /**
      * Returns whether this scope is cancelled.
      *
      * @return {@code true} after any invocation wins the cancellation transition
@@ -225,6 +156,38 @@ public class Cancellation {
      */
     public Throwable cause() {
         return cause;
+    }
+
+    /**
+     * Registers a resource to be closed when cancellation occurs, closing it immediately if already cancelled.
+     *
+     * @param resource non-null closeable resource
+     * @param <T>      closeable resource type
+     * @return the same resource reference
+     * @throws ValidateException if {@code resource} is {@code null}
+     */
+    public <T extends AutoCloseable> T closeOnCancel(final T resource) {
+        final T current = require(resource, "Cancellation resource");
+        onCancel(() -> close(current));
+        return current;
+    }
+
+    /**
+     * Creates a cancellation scope.
+     *
+     * @return new active cancellation scope
+     */
+    public static Cancellation create() {
+        return new Cancellation();
+    }
+
+    /**
+     * Returns a shared scope for synchronous operations that cannot be cancelled externally.
+     *
+     * @return immutable active no-cancellation scope
+     */
+    public static Cancellation none() {
+        return NONE;
     }
 
     /**
@@ -263,20 +226,6 @@ public class Cancellation {
     }
 
     /**
-     * Registers a resource to be closed when cancellation occurs, closing it immediately if already cancelled.
-     *
-     * @param resource non-null closeable resource
-     * @param <T>      closeable resource type
-     * @return the same resource reference
-     * @throws ValidateException if {@code resource} is {@code null}
-     */
-    public <T extends AutoCloseable> T closeOnCancel(final T resource) {
-        final T current = require(resource, "Cancellation resource");
-        onCancel(() -> close(current));
-        return current;
-    }
-
-    /**
      * Throws a new cancellation exception when this scope is cancelled, chaining the recorded reason when available.
      *
      * @throws CancellationException if this scope is cancelled
@@ -294,6 +243,25 @@ public class Cancellation {
     }
 
     /**
+     * Closes a resource without allowing cleanup failures to block cancellation.
+     *
+     * @param resource cancellation-owned resource to close
+     */
+    private static void close(final AutoCloseable resource) {
+        try {
+            resource.close();
+        } catch (final Exception e) {
+            Logger.warn(
+                    false,
+                    "Fabric",
+                    e,
+                    "Cancellation resource cleanup failed: resource={}, exception={}",
+                    resource.getClass().getName(),
+                    e.getClass().getSimpleName());
+        }
+    }
+
+    /**
      * Removes and runs all currently registered callbacks in reverse registration order, then detaches the deque.
      */
     private void drain() {
@@ -306,6 +274,38 @@ public class Cancellation {
             run(callback);
         }
         CALLBACKS.compareAndSet(this, queue, null);
+    }
+
+    /**
+     * Performs no work for registrations whose callback has already run.
+     */
+    private static void noop() {
+        // no-op
+    }
+
+    /**
+     * Validates and returns a required reference.
+     *
+     * @param value reference to validate
+     * @param name  logical reference name used in the validation message
+     * @param <T>   reference type
+     * @return the validated non-null reference
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    }
+
+    /**
+     * Runs a callback without allowing cleanup failures to block cancellation.
+     *
+     * @param callback cancellation cleanup action to invoke
+     */
+    private static void run(final Runnable callback) {
+        try {
+            callback.run();
+        } catch (final RuntimeException e) {
+            Logger.warn(false, "Fabric", e, "Cancellation cleanup failed: exception={}", e.getClass().getSimpleName());
+        }
     }
 
 }

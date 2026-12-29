@@ -90,6 +90,138 @@ public class ULID implements Comparable<ULID>, Serializable {
     }
 
     /**
+     * Compares this object with the specified object for order.
+     *
+     * @param o the object to be compared
+     * @return a negative integer, zero, or a positive integer as this object is less than, equal to, or greater than
+     *         the specified object
+     */
+    @Override
+    public int compareTo(final ULID o) {
+        return this.idValue.compareTo(o.idValue);
+    }
+
+    /**
+     * Checks if this object equals another object.
+     *
+     * @param object the object to compare with
+     * @return true if the objects are equal, false otherwise
+     */
+    @Override
+    public boolean equals(final Object object) {
+        if ((Objects.isNull(object)) || (object.getClass() != ULID.class)) {
+            return false;
+        }
+        final ULID id = (ULID) object;
+        return this.idValue.equals(id.idValue);
+    }
+
+    /**
+     * Returns the hash code value for this object.
+     *
+     * @return the hash code value
+     */
+    @Override
+    public int hashCode() {
+        return this.idValue.hashCode();
+    }
+
+    /**
+     * Returns the string representation of this object.
+     *
+     * @return the string representation
+     */
+    @Override
+    public String toString() {
+        final long msb = this.idValue.getMostSigBits();
+        final long lsb = this.idValue.getLeastSigBits();
+        final char[] buffer = new char[26];
+
+        Crockford.writeCrockford(buffer, getTimestamp(), 10, 0);
+        long value = ((msb & 0xFFFFL) << 24);
+        final long interim = (lsb >>> 40);
+        value = value | interim;
+        Crockford.writeCrockford(buffer, value, 8, 10);
+        Crockford.writeCrockford(buffer, lsb, 8, 18);
+
+        return new String(buffer);
+    }
+
+    /**
+     * Gets the least significant 64 bits of this ULID.
+     *
+     * @return The least significant 64 bits.
+     */
+    public long getLeastSignificantBits() {
+        return this.idValue.getLeastSigBits();
+    }
+
+    /**
+     * Gets the most significant 64 bits of this ULID.
+     *
+     * @return The most significant 64 bits.
+     */
+    public long getMostSignificantBits() {
+        return this.idValue.getMostSigBits();
+    }
+
+    /**
+     * Gets the randomness part of this ULID.
+     *
+     * @return The 10-byte randomness value.
+     */
+    public byte[] getRandomness() {
+        final long msb = this.idValue.getMostSigBits();
+        final long lsb = this.idValue.getLeastSigBits();
+        final byte[] randomness = new byte[RANDOMNESS_BYTE_LEN];
+        // No need for & 0xff here, as the extra bits will be truncated
+        randomness[0x0] = (byte) (msb >>> 8);
+        randomness[0x1] = (byte) msb;
+
+        ByteKit.fill(lsb, 2, ByteOrder.BIG_ENDIAN, randomness);
+        return randomness;
+    }
+
+    /**
+     * Gets the timestamp part of this ULID.
+     *
+     * @return The timestamp.
+     */
+    public long getTimestamp() {
+        return this.idValue.getMostSigBits() >>> 16;
+    }
+
+    /**
+     * Increments this ULID.
+     *
+     * @return The incremented ULID.
+     */
+    public ULID increment() {
+        final long msb = this.idValue.getMostSigBits();
+        final long lsb = this.idValue.getLeastSigBits();
+        long newMsb = msb;
+        final long newLsb = lsb + 1;
+        if (newLsb == OVERFLOW) {
+            newMsb += 1;
+        }
+        return new ULID(new No128(newMsb, newLsb));
+    }
+
+    /**
+     * Gets the next monotonic ULID.
+     *
+     * @param timestamp The timestamp.
+     * @return If the given timestamp is the same as this ULID's timestamp, returns an incremented ULID; otherwise,
+     *         returns a new ULID for the given timestamp.
+     */
+    public ULID nextMonotonic(final long timestamp) {
+        if (getTimestamp() == timestamp) {
+            return increment();
+        }
+        return of(timestamp);
+    }
+
+    /**
      * Creates a new ULID using the current system time and a new random value.
      *
      * @return A new ULID.
@@ -194,91 +326,6 @@ public class ULID implements Comparable<ULID>, Serializable {
     }
 
     /**
-     * Checks if the given timestamp is valid.
-     *
-     * @param timestamp The timestamp to check.
-     */
-    private static void checkTimestamp(final long timestamp) {
-        Assert.isTrue(
-                (timestamp & TIMESTAMP_MASK) == 0,
-                "ULID does not support timestamps after +10889-08-02T05:31:50.655Z!");
-    }
-
-    /**
-     * Gets the most significant 64 bits of this ULID.
-     *
-     * @return The most significant 64 bits.
-     */
-    public long getMostSignificantBits() {
-        return this.idValue.getMostSigBits();
-    }
-
-    /**
-     * Gets the least significant 64 bits of this ULID.
-     *
-     * @return The least significant 64 bits.
-     */
-    public long getLeastSignificantBits() {
-        return this.idValue.getLeastSigBits();
-    }
-
-    /**
-     * Gets the timestamp part of this ULID.
-     *
-     * @return The timestamp.
-     */
-    public long getTimestamp() {
-        return this.idValue.getMostSigBits() >>> 16;
-    }
-
-    /**
-     * Gets the randomness part of this ULID.
-     *
-     * @return The 10-byte randomness value.
-     */
-    public byte[] getRandomness() {
-        final long msb = this.idValue.getMostSigBits();
-        final long lsb = this.idValue.getLeastSigBits();
-        final byte[] randomness = new byte[RANDOMNESS_BYTE_LEN];
-        // No need for & 0xff here, as the extra bits will be truncated
-        randomness[0x0] = (byte) (msb >>> 8);
-        randomness[0x1] = (byte) msb;
-
-        ByteKit.fill(lsb, 2, ByteOrder.BIG_ENDIAN, randomness);
-        return randomness;
-    }
-
-    /**
-     * Increments this ULID.
-     *
-     * @return The incremented ULID.
-     */
-    public ULID increment() {
-        final long msb = this.idValue.getMostSigBits();
-        final long lsb = this.idValue.getLeastSigBits();
-        long newMsb = msb;
-        final long newLsb = lsb + 1;
-        if (newLsb == OVERFLOW) {
-            newMsb += 1;
-        }
-        return new ULID(new No128(newMsb, newLsb));
-    }
-
-    /**
-     * Gets the next monotonic ULID.
-     *
-     * @param timestamp The timestamp.
-     * @return If the given timestamp is the same as this ULID's timestamp, returns an incremented ULID; otherwise,
-     *         returns a new ULID for the given timestamp.
-     */
-    public ULID nextMonotonic(final long timestamp) {
-        if (getTimestamp() == timestamp) {
-            return increment();
-        }
-        return of(timestamp);
-    }
-
-    /**
      * Converts this ULID to a 16-byte array.
      *
      * @return The 16-byte array representation of this ULID.
@@ -298,17 +345,6 @@ public class ULID implements Comparable<ULID>, Serializable {
     }
 
     /**
-     * Converts this ULID to a {@link UUID}.
-     *
-     * @return The UUID representation of this ULID.
-     */
-    public UUID toUUID() {
-        final long msb = this.idValue.getMostSigBits();
-        final long lsb = this.idValue.getLeastSigBits();
-        return new UUID(msb, lsb);
-    }
-
-    /**
      * Converts this ULID to a {@link java.util.UUID}.
      *
      * @return The JDK UUID representation of this ULID.
@@ -320,61 +356,25 @@ public class ULID implements Comparable<ULID>, Serializable {
     }
 
     /**
-     * Compares this object with the specified object for order.
+     * Converts this ULID to a {@link UUID}.
      *
-     * @param o the object to be compared
-     * @return a negative integer, zero, or a positive integer as this object is less than, equal to, or greater than
-     *         the specified object
+     * @return The UUID representation of this ULID.
      */
-    @Override
-    public int compareTo(final ULID o) {
-        return this.idValue.compareTo(o.idValue);
-    }
-
-    /**
-     * Checks if this object equals another object.
-     *
-     * @param object the object to compare with
-     * @return true if the objects are equal, false otherwise
-     */
-    @Override
-    public boolean equals(final Object object) {
-        if ((Objects.isNull(object)) || (object.getClass() != ULID.class)) {
-            return false;
-        }
-        final ULID id = (ULID) object;
-        return this.idValue.equals(id.idValue);
-    }
-
-    /**
-     * Returns the hash code value for this object.
-     *
-     * @return the hash code value
-     */
-    @Override
-    public int hashCode() {
-        return this.idValue.hashCode();
-    }
-
-    /**
-     * Returns the string representation of this object.
-     *
-     * @return the string representation
-     */
-    @Override
-    public String toString() {
+    public UUID toUUID() {
         final long msb = this.idValue.getMostSigBits();
         final long lsb = this.idValue.getLeastSigBits();
-        final char[] buffer = new char[26];
+        return new UUID(msb, lsb);
+    }
 
-        Crockford.writeCrockford(buffer, getTimestamp(), 10, 0);
-        long value = ((msb & 0xFFFFL) << 24);
-        final long interim = (lsb >>> 40);
-        value = value | interim;
-        Crockford.writeCrockford(buffer, value, 8, 10);
-        Crockford.writeCrockford(buffer, lsb, 8, 18);
-
-        return new String(buffer);
+    /**
+     * Checks if the given timestamp is valid.
+     *
+     * @param timestamp The timestamp to check.
+     */
+    private static void checkTimestamp(final long timestamp) {
+        Assert.isTrue(
+                (timestamp & TIMESTAMP_MASK) == 0,
+                "ULID does not support timestamps after +10889-08-02T05:31:50.655Z!");
     }
 
 }

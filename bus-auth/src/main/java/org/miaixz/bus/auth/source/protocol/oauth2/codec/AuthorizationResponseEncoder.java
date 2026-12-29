@@ -59,6 +59,42 @@ public class AuthorizationResponseEncoder {
     }
 
     /**
+     * Appends a standard success or error response to an already validated redirect URI.
+     *
+     * @param request     originating Fabric authorization request
+     * @param redirectUri exact redirect URI validated by the authorization service
+     * @param response    standard authorization success or error response
+     * @return complete empty HTTP 302 response
+     * @throws IllegalArgumentException if an argument is {@code null} or redirect text is blank
+     * @throws ValidateException        if the redirect or an extension cannot be represented safely
+     */
+    public Response encode(final Request request, final String redirectUri, final AuthorizationResponse response) {
+        Assert.notNull(request, "OAuth 2.x authorization HTTP request must not be null");
+        Assert.notBlank(redirectUri, "OAuth 2.x authorization redirect URI must not be blank");
+        Assert.notNull(response, "OAuth 2.x authorization response must not be null");
+        final List<NameValue> parameters = parameters(response);
+        final URI target = AuthorizationRequest.responseTarget(
+                redirectUri,
+                name -> response instanceof AuthorizationErrorResponse && OAuth2.Parameters.authorizationError(name)
+                        || parameters.stream().anyMatch(field -> name.equals(field.name())));
+        final String encoded = new QueryCodec().encode(parameters);
+        final String separator = target.getRawQuery() == null ? Symbol.QUESTION_MARK
+                : target.getRawQuery().isEmpty() || target.getRawQuery().endsWith(Symbol.AND) ? Normal.EMPTY
+                        : Symbol.AND;
+        final String location = redirectUri + separator + encoded;
+        return Response.builder().request(request).code(Http.Status.FOUND)
+                .headers(
+                        Headers.of(
+                                Http.Header.LOCATION,
+                                location,
+                                Http.Header.CACHE_CONTROL,
+                                Http.Cache.NO_STORE,
+                                Http.Header.PRAGMA,
+                                Http.Cache.NO_CACHE))
+                .build();
+    }
+
+    /**
      * Appends one scalar response extension without creating JSON query syntax.
      *
      * @param parameters mutable ordered response parameter list
@@ -103,42 +139,6 @@ public class AuthorizationResponseEncoder {
             default -> throw new IllegalStateException("Unsupported protocol model implementation");
         }
         return List.copyOf(parameters);
-    }
-
-    /**
-     * Appends a standard success or error response to an already validated redirect URI.
-     *
-     * @param request     originating Fabric authorization request
-     * @param redirectUri exact redirect URI validated by the authorization service
-     * @param response    standard authorization success or error response
-     * @return complete empty HTTP 302 response
-     * @throws IllegalArgumentException if an argument is {@code null} or redirect text is blank
-     * @throws ValidateException        if the redirect or an extension cannot be represented safely
-     */
-    public Response encode(final Request request, final String redirectUri, final AuthorizationResponse response) {
-        Assert.notNull(request, "OAuth 2.x authorization HTTP request must not be null");
-        Assert.notBlank(redirectUri, "OAuth 2.x authorization redirect URI must not be blank");
-        Assert.notNull(response, "OAuth 2.x authorization response must not be null");
-        final List<NameValue> parameters = parameters(response);
-        final URI target = AuthorizationRequest.responseTarget(
-                redirectUri,
-                name -> response instanceof AuthorizationErrorResponse && OAuth2.Parameters.authorizationError(name)
-                        || parameters.stream().anyMatch(field -> name.equals(field.name())));
-        final String encoded = new QueryCodec().encode(parameters);
-        final String separator = target.getRawQuery() == null ? Symbol.QUESTION_MARK
-                : target.getRawQuery().isEmpty() || target.getRawQuery().endsWith(Symbol.AND) ? Normal.EMPTY
-                        : Symbol.AND;
-        final String location = redirectUri + separator + encoded;
-        return Response.builder().request(request).code(Http.Status.FOUND)
-                .headers(
-                        Headers.of(
-                                Http.Header.LOCATION,
-                                location,
-                                Http.Header.CACHE_CONTROL,
-                                Http.Cache.NO_STORE,
-                                Http.Header.PRAGMA,
-                                Http.Cache.NO_CACHE))
-                .build();
     }
 
 }

@@ -59,60 +59,6 @@ public class ProcessPerformanceData {
     }
 
     /**
-     * Query the registry for process performance counters
-     *
-     * @param pids An optional collection of process IDs to filter the list to. May be null for no filtering.
-     * @return A map with Process ID as the key and a {@link PerfCounterBlock} object populated with performance counter
-     *         information if successful, or null otherwise.
-     */
-    public static Map<Integer, PerfCounterBlock> buildProcessMapFromRegistry(Collection<Integer> pids) {
-        // Grab the data from the registry.
-        Triplet<List<Map<ProcessPerformanceProperty, Object>>, Long, Long> processData = null;
-        if (PERFDATA) {
-            processData = HkeyPerformanceDataKit.readPerfDataFromRegistry(PROCESS, ProcessPerformanceProperty.class);
-        }
-        if (processData == null) {
-            return null;
-        }
-        List<Map<ProcessPerformanceProperty, Object>> processInstanceMaps = processData.getLeft();
-        long now = processData.getRight(); // 1970 epoch
-
-        // Create a map and fill it
-        Map<Integer, PerfCounterBlock> processMap = new HashMap<>();
-        // Iterate instances.
-        for (Map<ProcessPerformanceProperty, Object> processInstanceMap : processInstanceMaps) {
-            int pid = ((Integer) processInstanceMap.get(ProcessPerformanceProperty.IDPROCESS)).intValue();
-            String name = (String) processInstanceMap.get(ProcessPerformanceProperty.NAME);
-            if ((pids == null || pids.contains(pid)) && !"_Total".equals(name)) {
-                // Field name is elapsed time but the value is the process start time
-                long ctime = (Long) processInstanceMap.get(ProcessPerformanceProperty.ELAPSEDTIME);
-                // if creation time value is less than current millis, it's in 1970 epoch,
-                // otherwise it's 1601 epoch and we must convert
-                if (ctime > now) {
-                    ctime = Parsing.filetimeToUtcMs(ctime, false);
-                }
-                long upTime = now - ctime;
-                if (upTime < 1L) {
-                    upTime = 1L;
-                }
-                processMap.put(
-                        pid,
-                        new PerfCounterBlock(name,
-                                (Integer) processInstanceMap.get(ProcessPerformanceProperty.CREATINGPROCESSID),
-                                (Integer) processInstanceMap.get(ProcessPerformanceProperty.PRIORITYBASE),
-                                (Long) processInstanceMap.get(ProcessPerformanceProperty.WORKINGSETPRIVATE),
-                                (Long) processInstanceMap.get(ProcessPerformanceProperty.WORKINGSET), ctime, upTime,
-                                (Long) processInstanceMap.get(ProcessPerformanceProperty.IOREADBYTESPERSEC),
-                                (Long) processInstanceMap.get(ProcessPerformanceProperty.IOWRITEBYTESPERSEC),
-                                Integer.toUnsignedLong(
-                                        (Integer) processInstanceMap
-                                                .get(ProcessPerformanceProperty.PAGEFAULTSPERSEC))));
-            }
-        }
-        return processMap;
-    }
-
-    /**
      * Query PerfMon for process performance counters
      *
      * @param pids An optional collection of process IDs to filter the list to. May be null for no filtering.
@@ -174,6 +120,60 @@ public class ProcessPerformanceData {
                                 priorityList.get(inst).intValue(), privateWorkingSetList.get(inst),
                                 workingSetList.get(inst), ctime, upTime, ioReadList.get(inst), ioWriteList.get(inst),
                                 pageFaultsList.get(inst).longValue()));
+            }
+        }
+        return processMap;
+    }
+
+    /**
+     * Query the registry for process performance counters
+     *
+     * @param pids An optional collection of process IDs to filter the list to. May be null for no filtering.
+     * @return A map with Process ID as the key and a {@link PerfCounterBlock} object populated with performance counter
+     *         information if successful, or null otherwise.
+     */
+    public static Map<Integer, PerfCounterBlock> buildProcessMapFromRegistry(Collection<Integer> pids) {
+        // Grab the data from the registry.
+        Triplet<List<Map<ProcessPerformanceProperty, Object>>, Long, Long> processData = null;
+        if (PERFDATA) {
+            processData = HkeyPerformanceDataKit.readPerfDataFromRegistry(PROCESS, ProcessPerformanceProperty.class);
+        }
+        if (processData == null) {
+            return null;
+        }
+        List<Map<ProcessPerformanceProperty, Object>> processInstanceMaps = processData.getLeft();
+        long now = processData.getRight(); // 1970 epoch
+
+        // Create a map and fill it
+        Map<Integer, PerfCounterBlock> processMap = new HashMap<>();
+        // Iterate instances.
+        for (Map<ProcessPerformanceProperty, Object> processInstanceMap : processInstanceMaps) {
+            int pid = ((Integer) processInstanceMap.get(ProcessPerformanceProperty.IDPROCESS)).intValue();
+            String name = (String) processInstanceMap.get(ProcessPerformanceProperty.NAME);
+            if ((pids == null || pids.contains(pid)) && !"_Total".equals(name)) {
+                // Field name is elapsed time but the value is the process start time
+                long ctime = (Long) processInstanceMap.get(ProcessPerformanceProperty.ELAPSEDTIME);
+                // if creation time value is less than current millis, it's in 1970 epoch,
+                // otherwise it's 1601 epoch and we must convert
+                if (ctime > now) {
+                    ctime = Parsing.filetimeToUtcMs(ctime, false);
+                }
+                long upTime = now - ctime;
+                if (upTime < 1L) {
+                    upTime = 1L;
+                }
+                processMap.put(
+                        pid,
+                        new PerfCounterBlock(name,
+                                (Integer) processInstanceMap.get(ProcessPerformanceProperty.CREATINGPROCESSID),
+                                (Integer) processInstanceMap.get(ProcessPerformanceProperty.PRIORITYBASE),
+                                (Long) processInstanceMap.get(ProcessPerformanceProperty.WORKINGSETPRIVATE),
+                                (Long) processInstanceMap.get(ProcessPerformanceProperty.WORKINGSET), ctime, upTime,
+                                (Long) processInstanceMap.get(ProcessPerformanceProperty.IOREADBYTESPERSEC),
+                                (Long) processInstanceMap.get(ProcessPerformanceProperty.IOWRITEBYTESPERSEC),
+                                Integer.toUnsignedLong(
+                                        (Integer) processInstanceMap
+                                                .get(ProcessPerformanceProperty.PAGEFAULTSPERSEC))));
             }
         }
         return processMap;
@@ -264,12 +264,39 @@ public class ProcessPerformanceData {
         }
 
         /**
+         * Executes the bytes read operation.
+         *
+         * @return the bytesRead
+         */
+        public long getBytesRead() {
+            return bytesRead;
+        }
+
+        /**
+         * Executes the bytes written operation.
+         *
+         * @return the bytesWritten
+         */
+        public long getBytesWritten() {
+            return bytesWritten;
+        }
+
+        /**
          * Executes the name operation.
          *
          * @return the name
          */
         public String getName() {
             return name;
+        }
+
+        /**
+         * Executes the page faults operation.
+         *
+         * @return the pageFaults
+         */
+        public long getPageFaults() {
+            return pageFaults;
         }
 
         /**
@@ -300,15 +327,6 @@ public class ProcessPerformanceData {
         }
 
         /**
-         * Executes the size operation.
-         *
-         * @return the Working Set size (RSS)
-         */
-        public long getWorkingSetSize() {
-            return workingSetSize;
-        }
-
-        /**
          * Executes the start time operation.
          *
          * @return the startTime
@@ -327,30 +345,12 @@ public class ProcessPerformanceData {
         }
 
         /**
-         * Executes the bytes read operation.
+         * Executes the size operation.
          *
-         * @return the bytesRead
+         * @return the Working Set size (RSS)
          */
-        public long getBytesRead() {
-            return bytesRead;
-        }
-
-        /**
-         * Executes the bytes written operation.
-         *
-         * @return the bytesWritten
-         */
-        public long getBytesWritten() {
-            return bytesWritten;
-        }
-
-        /**
-         * Executes the page faults operation.
-         *
-         * @return the pageFaults
-         */
-        public long getPageFaults() {
-            return pageFaults;
+        public long getWorkingSetSize() {
+            return workingSetSize;
         }
 
     }

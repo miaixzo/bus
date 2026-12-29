@@ -51,6 +51,16 @@ public class Winds extends Samsara {
     }
 
     /**
+     * Gets the next {@code Zone} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code Zone} instance.
+     */
+    public Winds next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
      * Creates a {@code Zone} instance from its index.
      *
      * @param index The index of the Zone.
@@ -71,13 +81,12 @@ public class Winds extends Samsara {
     }
 
     /**
-     * Gets the next {@code Zone} in the cycle.
+     * Gets the corresponding {@link Beast} for this zone.
      *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code Zone} instance.
+     * @return The {@link Beast} associated with this Zone.
      */
-    public Winds next(int n) {
-        return fromIndex(nextIndex(n));
+    public Beast getBeast() {
+        return Beast.fromIndex(index);
     }
 
     /**
@@ -87,15 +96,6 @@ public class Winds extends Samsara {
      */
     public Direction getDirection() {
         return Direction.fromName(getName());
-    }
-
-    /**
-     * Gets the corresponding {@link Beast} for this zone.
-     *
-     * @return The {@link Beast} associated with this Zone.
-     */
-    public Beast getBeast() {
-        return Beast.fromIndex(index);
     }
 
 }

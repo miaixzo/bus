@@ -80,19 +80,24 @@ public class IterateSpliterator<T> extends Spliterators.AbstractSpliterator<T> {
     }
 
     /**
-     * Creates an {@code IterateSpliterator}.
+     * Performs the given action for each remaining element, sequentially in the current thread, until all elements have
+     * been processed or the action throws an exception.
      *
-     * @param seed    the initial value
-     * @param hasNext a predicate to determine if there are more elements
-     * @param next    a unary operator to produce the next element from the previous one
-     * @param <T>     the type of elements returned by this Spliterator
-     * @return a new {@code IterateSpliterator} instance
+     * @param action The action to perform
      */
-    public static <T> IterateSpliterator<T> of(
-            final T seed,
-            final PredicateX<? super T> hasNext,
-            final UnaryOperatorX<T> next) {
-        return new IterateSpliterator<>(seed, hasNext, next);
+    @Override
+    public void forEachRemaining(final Consumer<? super T> action) {
+        Objects.requireNonNull(action);
+        if (finished) {
+            return;
+        }
+        finished = true;
+        T t = started ? next.apply(prev) : seed;
+        prev = null;
+        while (hasNext.test(t)) {
+            action.accept(t);
+            t = next.apply(t);
+        }
     }
 
     /**
@@ -126,24 +131,19 @@ public class IterateSpliterator<T> extends Spliterators.AbstractSpliterator<T> {
     }
 
     /**
-     * Performs the given action for each remaining element, sequentially in the current thread, until all elements have
-     * been processed or the action throws an exception.
+     * Creates an {@code IterateSpliterator}.
      *
-     * @param action The action to perform
+     * @param seed    the initial value
+     * @param hasNext a predicate to determine if there are more elements
+     * @param next    a unary operator to produce the next element from the previous one
+     * @param <T>     the type of elements returned by this Spliterator
+     * @return a new {@code IterateSpliterator} instance
      */
-    @Override
-    public void forEachRemaining(final Consumer<? super T> action) {
-        Objects.requireNonNull(action);
-        if (finished) {
-            return;
-        }
-        finished = true;
-        T t = started ? next.apply(prev) : seed;
-        prev = null;
-        while (hasNext.test(t)) {
-            action.accept(t);
-            t = next.apply(t);
-        }
+    public static <T> IterateSpliterator<T> of(
+            final T seed,
+            final PredicateX<? super T> hasNext,
+            final UnaryOperatorX<T> next) {
+        return new IterateSpliterator<>(seed, hasNext, next);
     }
 
 }

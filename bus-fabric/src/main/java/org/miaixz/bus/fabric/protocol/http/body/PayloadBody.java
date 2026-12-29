@@ -127,12 +127,183 @@ public class PayloadBody implements RequestBody, ResponseBody, ProgressBody {
     }
 
     /**
+     * Reads all body bytes.
+     *
+     * @return fully materialized body bytes within this body's threshold
+     */
+    public byte[] bytes() {
+        return payload().bytes(materializeMaxBytes);
+    }
+
+    /**
+     * Reads all body bytes with an explicit materialize threshold.
+     *
+     * @param maxBytes maximum bytes to materialize
+     * @return fully materialized body bytes within the supplied threshold
+     */
+    @Override
+    public byte[] bytes(final long maxBytes) {
+        return payload().bytes(maxBytes);
+    }
+
+    /**
+     * Closes this body.
+     */
+    @Override
+    public void close() {
+        if ((boolean) CLOSED.compareAndSet(this, 0, 1) && payload instanceof AutoCloseable closeable) {
+            try {
+                closeable.close();
+            } catch (final IOException e) {
+                throw new SocketException("Unable to close payload body", e);
+            } catch (final Exception e) {
+                throw new InternalException("Unable to close payload body", e);
+            }
+        }
+    }
+
+    /**
+     * Returns the body length.
+     *
+     * @return body length
+     */
+    public long length() {
+        return length;
+    }
+
+    /**
+     * Returns the media.
+     *
+     * @return immutable HTTP media metadata
+     */
+    public MediaType media() {
+        return media;
+    }
+
+    /**
+     * Returns the payload.
+     *
+     * @return original payload or its progress-tracking wrapper
+     */
+    public Payload payload() {
+        return progress == null ? payload : progress.payload();
+    }
+
+    /**
+     * Returns whether this body can be read more than once.
+     *
+     * @return true when repeatable
+     */
+    @Override
+    public boolean repeatable() {
+        return payload.repeatable();
+    }
+
+    /**
+     * Sets callback step in bytes.
+     *
+     * @param bytes step bytes
+     * @return this body
+     */
+    @Override
+    public PayloadBody stepBytes(final long bytes) {
+        if (progress == null) {
+            ProgressBody.super.stepBytes(bytes);
+        } else {
+            progress.stepBytes(bytes);
+        }
+        return this;
+    }
+
+    /**
+     * Sets callback step as a total-length rate.
+     *
+     * @param rate step rate
+     * @return this body
+     */
+    @Override
+    public PayloadBody stepRate(final double rate) {
+        if (progress == null) {
+            ProgressBody.super.stepRate(rate);
+        } else {
+            progress.stepRate(rate);
+        }
+        return this;
+    }
+
+    /**
+     * Reads body text.
+     *
+     * @param charset character encoding used to decode body bytes
+     * @return fully materialized body text within this body's threshold
+     */
+    public String text(final Charset charset) {
+        return text(charset, materializeMaxBytes);
+    }
+
+    /**
+     * Reads body text with an explicit materialize threshold.
+     *
+     * @param charset  character encoding used to decode body bytes
+     * @param maxBytes maximum bytes to materialize
+     * @return fully materialized body text within the supplied threshold
+     */
+    @Override
+    public String text(final Charset charset, final long maxBytes) {
+        final Charset checkedCharset = Assert.notNull(charset, () -> new ValidateException("Charset must not be null"));
+        return payload().text(checkedCharset, maxBytes);
+    }
+
+    /**
+     * Returns total byte count.
+     *
+     * @return total byte count
+     */
+    @Override
+    public long total() {
+        return length;
+    }
+
+    /**
+     * Returns transferred byte count.
+     *
+     * @return transferred byte count
+     */
+    @Override
+    public long transferred() {
+        return progress == null ? 0L : progress.transferred();
+    }
+
+    /**
      * Returns the empty body.
      *
      * @return empty body
      */
     public static PayloadBody empty() {
         return EmptyHolder.INSTANCE;
+    }
+
+    /**
+     * Returns a copy with a replacement materialize threshold.
+     *
+     * @param bytes materialize byte threshold
+     * @return copied payload body
+     */
+    public PayloadBody materializeMaxBytes(final long bytes) {
+        Payload.validateMaterializeMaxBytes(bytes);
+        if (bytes == materializeMaxBytes) {
+            return this;
+        }
+        return new PayloadBody(payload, media, progress, bytes);
+    }
+
+    /**
+     * Returns the materialize threshold for this body.
+     *
+     * @return materialize byte threshold
+     */
+    public long materializeMaxBytes() {
+        return materializeMaxBytes;
     }
 
     /**
@@ -166,65 +337,6 @@ public class PayloadBody implements RequestBody, ResponseBody, ProgressBody {
     }
 
     /**
-     * Validates a payload length.
-     *
-     * @param length candidate payload length, with {@code -1} representing unknown
-     * @return validated length of {@code -1} or greater
-     */
-    private static long validateLength(final long length) {
-        Assert.isFalse(length < -1, () -> new ValidateException("Body length must be -1 or greater"));
-        return length;
-    }
-
-    /**
-     * Returns a progress-aware copy of this payload body.
-     *
-     * @param listener callback receiving transferred and total byte counts
-     * @return progress-aware payload body
-     */
-    public PayloadBody progress(final BiConsumerX<Long, Long> listener) {
-        return new PayloadBody(payload, media, ProgressBody.Tracker.of(payload, listener), materializeMaxBytes);
-    }
-
-    /**
-     * Returns a copy with a replacement materialize threshold.
-     *
-     * @param bytes materialize byte threshold
-     * @return copied payload body
-     */
-    public PayloadBody materializeMaxBytes(final long bytes) {
-        Payload.validateMaterializeMaxBytes(bytes);
-        if (bytes == materializeMaxBytes) {
-            return this;
-        }
-        return new PayloadBody(payload, media, progress, bytes);
-    }
-
-    /**
-     * Returns the payload.
-     *
-     * @return original payload or its progress-tracking wrapper
-     */
-    public Payload payload() {
-        return progress == null ? payload : progress.payload();
-    }
-
-    /**
-     * Replaces a transport payload before the response body is published, retaining media and limits.
-     *
-     * @param replacement payload with the same declared length
-     * @return this body
-     */
-    public PayloadBody withTransportPayload(final Payload replacement) {
-        final Payload current = Assert.notNull(replacement, () -> new ValidateException("Payload must not be null"));
-        if (progress != null || current.length() != length) {
-            throw new ValidateException("Transport payload replacement must preserve body length and progress state");
-        }
-        this.payload = current;
-        return this;
-    }
-
-    /**
      * Returns the immutable owned bytes when this body is repeatable.
      *
      * <p>
@@ -243,151 +355,39 @@ public class PayloadBody implements RequestBody, ResponseBody, ProgressBody {
     }
 
     /**
-     * Returns the media.
+     * Returns a progress-aware copy of this payload body.
      *
-     * @return immutable HTTP media metadata
+     * @param listener callback receiving transferred and total byte counts
+     * @return progress-aware payload body
      */
-    public MediaType media() {
-        return media;
+    public PayloadBody progress(final BiConsumerX<Long, Long> listener) {
+        return new PayloadBody(payload, media, ProgressBody.Tracker.of(payload, listener), materializeMaxBytes);
     }
 
     /**
-     * Returns the body length.
+     * Replaces a transport payload before the response body is published, retaining media and limits.
      *
-     * @return body length
-     */
-    public long length() {
-        return length;
-    }
-
-    /**
-     * Returns the materialize threshold for this body.
-     *
-     * @return materialize byte threshold
-     */
-    public long materializeMaxBytes() {
-        return materializeMaxBytes;
-    }
-
-    /**
-     * Returns whether this body can be read more than once.
-     *
-     * @return true when repeatable
-     */
-    @Override
-    public boolean repeatable() {
-        return payload.repeatable();
-    }
-
-    /**
-     * Reads all body bytes.
-     *
-     * @return fully materialized body bytes within this body's threshold
-     */
-    public byte[] bytes() {
-        return payload().bytes(materializeMaxBytes);
-    }
-
-    /**
-     * Reads all body bytes with an explicit materialize threshold.
-     *
-     * @param maxBytes maximum bytes to materialize
-     * @return fully materialized body bytes within the supplied threshold
-     */
-    @Override
-    public byte[] bytes(final long maxBytes) {
-        return payload().bytes(maxBytes);
-    }
-
-    /**
-     * Reads body text.
-     *
-     * @param charset character encoding used to decode body bytes
-     * @return fully materialized body text within this body's threshold
-     */
-    public String text(final Charset charset) {
-        return text(charset, materializeMaxBytes);
-    }
-
-    /**
-     * Reads body text with an explicit materialize threshold.
-     *
-     * @param charset  character encoding used to decode body bytes
-     * @param maxBytes maximum bytes to materialize
-     * @return fully materialized body text within the supplied threshold
-     */
-    @Override
-    public String text(final Charset charset, final long maxBytes) {
-        final Charset checkedCharset = Assert.notNull(charset, () -> new ValidateException("Charset must not be null"));
-        return payload().text(checkedCharset, maxBytes);
-    }
-
-    /**
-     * Closes this body.
-     */
-    @Override
-    public void close() {
-        if ((boolean) CLOSED.compareAndSet(this, 0, 1) && payload instanceof AutoCloseable closeable) {
-            try {
-                closeable.close();
-            } catch (final IOException e) {
-                throw new SocketException("Unable to close payload body", e);
-            } catch (final Exception e) {
-                throw new InternalException("Unable to close payload body", e);
-            }
-        }
-    }
-
-    /**
-     * Returns transferred byte count.
-     *
-     * @return transferred byte count
-     */
-    @Override
-    public long transferred() {
-        return progress == null ? 0L : progress.transferred();
-    }
-
-    /**
-     * Returns total byte count.
-     *
-     * @return total byte count
-     */
-    @Override
-    public long total() {
-        return length;
-    }
-
-    /**
-     * Sets callback step in bytes.
-     *
-     * @param bytes step bytes
+     * @param replacement payload with the same declared length
      * @return this body
      */
-    @Override
-    public PayloadBody stepBytes(final long bytes) {
-        if (progress == null) {
-            ProgressBody.super.stepBytes(bytes);
-        } else {
-            progress.stepBytes(bytes);
+    public PayloadBody withTransportPayload(final Payload replacement) {
+        final Payload current = Assert.notNull(replacement, () -> new ValidateException("Payload must not be null"));
+        if (progress != null || current.length() != length) {
+            throw new ValidateException("Transport payload replacement must preserve body length and progress state");
         }
+        this.payload = current;
         return this;
     }
 
     /**
-     * Sets callback step as a total-length rate.
+     * Validates a payload length.
      *
-     * @param rate step rate
-     * @return this body
+     * @param length candidate payload length, with {@code -1} representing unknown
+     * @return validated length of {@code -1} or greater
      */
-    @Override
-    public PayloadBody stepRate(final double rate) {
-        if (progress == null) {
-            ProgressBody.super.stepRate(rate);
-        } else {
-            progress.stepRate(rate);
-        }
-        return this;
+    private static long validateLength(final long length) {
+        Assert.isFalse(length < -1, () -> new ValidateException("Body length must be -1 or greater"));
+        return length;
     }
 
     /**

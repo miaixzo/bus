@@ -31,14 +31,6 @@ import org.miaixz.bus.core.Provider;
 public interface NLPProvider extends Provider<String> {
 
     /**
-     * Returns the stable, case-insensitive engine name used for named SPI selection.
-     *
-     * @return non-blank NLP engine name without an {@code Engine} suffix
-     */
-    @Override
-    String type();
-
-    /**
      * Performs word segmentation on the given text and returns the result. Implementations should process the input
      * text and produce a structured result containing the segmented words.
      *
@@ -46,5 +38,13 @@ public interface NLPProvider extends Provider<String> {
      * @return An {@link NLPResult} implementation containing the segmented words.
      */
     NLPResult parse(CharSequence text);
+
+    /**
+     * Returns the stable, case-insensitive engine name used for named SPI selection.
+     *
+     * @return non-blank NLP engine name without an {@code Engine} suffix
+     */
+    @Override
+    String type();
 
 }

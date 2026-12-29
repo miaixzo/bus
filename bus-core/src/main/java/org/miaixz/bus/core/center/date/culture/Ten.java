@@ -51,6 +51,16 @@ public class Ten extends Samsara {
     }
 
     /**
+     * Gets the next {@code Ten} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code Ten} instance.
+     */
+    public Ten next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
      * Creates a {@code Ten} instance from its index.
      *
      * @param index The index of the Ten-day Cycle.
@@ -68,16 +78,6 @@ public class Ten extends Samsara {
      */
     public static Ten fromName(String name) {
         return new Ten(name);
-    }
-
-    /**
-     * Gets the next {@code Ten} in the cycle.
-     *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code Ten} instance.
-     */
-    public Ten next(int n) {
-        return fromIndex(nextIndex(n));
     }
 
 }

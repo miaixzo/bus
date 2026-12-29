@@ -32,15 +32,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 public interface Clock {
 
     /**
-     * Returns the system clock.
-     *
-     * @return system clock
-     */
-    static Clock system() {
-        return Instances.get(Clock.class.getName() + ".system", SystemClock::new);
-    }
-
-    /**
      * Returns a fixed clock.
      *
      * @param instant fixed instant
@@ -52,13 +43,6 @@ public interface Clock {
         }
         return new FixedClock(instant);
     }
-
-    /**
-     * Returns the current instant.
-     *
-     * @return current instant
-     */
-    Instant now();
 
     /**
      * Returns epoch milliseconds.
@@ -75,6 +59,72 @@ public interface Clock {
     long nanos();
 
     /**
+     * Returns the current instant.
+     *
+     * @return current instant
+     */
+    Instant now();
+
+    /**
+     * Returns the system clock.
+     *
+     * @return system clock
+     */
+    static Clock system() {
+        return Instances.get(Clock.class.getName() + ".system", SystemClock::new);
+    }
+
+    /**
+     * Fixed clock implementation.
+     *
+     * @param instant fixed instant
+     */
+    record FixedClock(Instant instant) implements Clock {
+
+        /**
+         * Creates a fixed clock.
+         *
+         * @param instant fixed instant
+         */
+        public FixedClock {
+            if (instant == null) {
+                throw new ValidateException("Instant must not be null");
+            }
+        }
+
+        /**
+         * Returns the fixed instant as epoch milliseconds.
+         *
+         * @return fixed epoch milliseconds
+         */
+        @Override
+        public long millis() {
+            return instant.toEpochMilli();
+        }
+
+        /**
+         * Returns the fixed instant as epoch-derived nanoseconds.
+         *
+         * @return fixed epoch-derived nanoseconds
+         */
+        @Override
+        public long nanos() {
+            return instant.toEpochMilli() * 1_000_000L;
+        }
+
+        /**
+         * Returns the fixed instant.
+         *
+         * @return fixed instant
+         */
+        @Override
+        public Instant now() {
+            return instant;
+        }
+
+    }
+
+    /**
      * System clock implementation.
      */
     class SystemClock implements Clock {
@@ -84,16 +134,6 @@ public interface Clock {
          */
         public SystemClock() {
             // No initialization required.
-        }
-
-        /**
-         * Returns the current system instant.
-         *
-         * @return current system instant
-         */
-        @Override
-        public Instant now() {
-            return Instant.now();
         }
 
         /**
@@ -116,54 +156,14 @@ public interface Clock {
             return System.nanoTime();
         }
 
-    }
-
-    /**
-     * Fixed clock implementation.
-     *
-     * @param instant fixed instant
-     */
-    record FixedClock(Instant instant) implements Clock {
-
         /**
-         * Creates a fixed clock.
+         * Returns the current system instant.
          *
-         * @param instant fixed instant
-         */
-        public FixedClock {
-            if (instant == null) {
-                throw new ValidateException("Instant must not be null");
-            }
-        }
-
-        /**
-         * Returns the fixed instant.
-         *
-         * @return fixed instant
+         * @return current system instant
          */
         @Override
         public Instant now() {
-            return instant;
-        }
-
-        /**
-         * Returns the fixed instant as epoch milliseconds.
-         *
-         * @return fixed epoch milliseconds
-         */
-        @Override
-        public long millis() {
-            return instant.toEpochMilli();
-        }
-
-        /**
-         * Returns the fixed instant as epoch-derived nanoseconds.
-         *
-         * @return fixed epoch-derived nanoseconds
-         */
-        @Override
-        public long nanos() {
-            return instant.toEpochMilli() * 1_000_000L;
+            return Instant.now();
         }
 
     }

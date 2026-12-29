@@ -72,16 +72,40 @@ public class Executor {
     }
 
     /**
-     * Retrieves the default environment settings.
+     * Returns the response at the specified line index (0-based) after running the given command.
      *
-     * @return {@code {"LANGUAGE=C"}} for Windows systems, and {@code {"LC_ALL=C"}} for other systems.
+     * @param cmd2launch The command to launch.
+     * @param answerIdx  The line index in the command's response.
+     * @return The full line from the response, or an empty string if the index is invalid or the command fails to run.
      */
-    private static String[] getDefaultEnv() {
-        if (Platform.isWindows()) {
-            return new String[] { "LANGUAGE=C" };
-        } else {
-            return new String[] { "LC_ALL=C" };
+    public static String getAnswerAt(String cmd2launch, int answerIdx) {
+        List<String> sa = Executor.runNative(cmd2launch);
+
+        if (answerIdx >= 0 && answerIdx < sa.size()) {
+            return sa.get(answerIdx);
         }
+        return Normal.EMPTY;
+    }
+
+    /**
+     * Returns the first line of response from the specified command.
+     *
+     * @param cmd2launch The command to launch.
+     * @return The response string, or an empty string if the command fails.
+     */
+    public static String getFirstAnswer(String cmd2launch) {
+        return getAnswerAt(cmd2launch, 0);
+    }
+
+    /**
+     * Returns the first line of response from the specified privileged command.
+     *
+     * @param cmd2launch The command to launch.
+     * @return The response string, or an empty string if the command fails.
+     */
+    public static String getFirstPrivilegedAnswer(String cmd2launch) {
+        List<String> sa = runPrivilegedNative(cmd2launch);
+        return sa.isEmpty() ? Normal.EMPTY : sa.get(0);
     }
 
     /**
@@ -135,6 +159,272 @@ public class Executor {
      */
     public static List<String> runNativeIfSucceeded(String[] command, int... successStatuses) {
         return runNative(command, DEFAULT_ENV, successStatuses);
+    }
+
+    /**
+     * Executes a command that may require elevated privileges.
+     *
+     * @param cmdToRun The command to run.
+     * @return A list of strings representing the command's result, or an empty list if the command fails.
+     */
+    public static List<String> runPrivilegedNative(String cmdToRun) {
+        String prefix = getPrivilegedPrefix();
+        if (prefix.isEmpty() || IdGroup.isElevated()) {
+            Logger.debug(
+                    false,
+                    "Health",
+                    "Privileged command prefix skipped: prefixConfigured={}, elevated={}",
+                    !prefix.isEmpty(),
+                    IdGroup.isElevated());
+            return runNative(cmdToRun);
+        }
+        if (!isPrivilegedCommandAllowed(cmdToRun)) {
+            Logger.debug(
+                    false,
+                    "Health",
+                    "Privileged command not allowlisted, running without prefix: command={}",
+                    cmdToRun.split(Symbol.SPACE)[0]);
+            return runNative(cmdToRun);
+        }
+        String privilegedCmd = prefix + Symbol.SPACE + cmdToRun;
+        Logger.debug(
+                true,
+                "Health",
+                "Executing privileged command: command={}, prefixConfigured={}",
+                cmdToRun.split(Symbol.SPACE)[0],
+                !prefix.isEmpty());
+        return runNative(privilegedCmd);
+    }
+
+    /**
+     * Builds a binary-safe command for privileged file reading.
+     *
+     * @param filename The file to read.
+     * @return The command and its arguments.
+     */
+    static String[] buildPrivilegedFileCommand(String filename) {
+        List<String> command = new ArrayList<>(Arrays.asList(getPrivilegedPrefix().split("\\s+")));
+        command.add("cat");
+        command.add(filename);
+        return command.toArray(Normal.EMPTY_STRING_ARRAY);
+    }
+
+    /**
+     * Handles the destroy process operation.
+     *
+     * @param p the p
+     */
+    static void destroyProcess(Process p) {
+        // Windows and Solaris don't close descriptors on destroy, so must be handled separately.
+        if (Platform.isWindows() || Platform.isSolaris()) {
+            closeSilently(p.getOutputStream());
+            closeSilently(p.getInputStream());
+            closeSilently(p.getErrorStream());
+        }
+        p.destroy();
+    }
+
+    /**
+     * Returns the configured command prefix used for controlled privileged access.
+     *
+     * @return The configured prefix, or an empty string when privileged access is disabled.
+     */
+    static String getPrivilegedPrefix() {
+        return Platform.isLinux() ? Builder.get(Builder._LINUX_PRIVILEGED_PREFIX, Normal.EMPTY).trim() : Normal.EMPTY;
+    }
+
+    /**
+     * Checks whether a command is allowed to use the configured privileged prefix.
+     *
+     * @param command The command to check.
+     * @return {@code true} when the executable is allowlisted.
+     */
+    static boolean isPrivilegedCommandAllowed(String command) {
+        if (command == null || command.isBlank()) {
+            return false;
+        }
+        String commandPath = command.trim().split("\\s+", 2)[0];
+        String commandName = new File(commandPath).getName();
+        if (commandName.isEmpty()) {
+            return false;
+        }
+        for (String allowed : Builder.parseAllowlist(Builder.get(Builder._LINUX_PRIVILEGED_ALLOWLIST, Normal.EMPTY))) {
+            if (allowed.indexOf(File.separatorChar) >= 0) {
+                if (allowed.equals(commandPath)) {
+                    return true;
+                }
+            } else if (allowed.equals(commandName)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Reads a file as bytes using the controlled privileged command.
+     *
+     * @param filename    The file to read.
+     * @param reportError Whether failures should be logged as errors.
+     * @return The file contents, or an empty array when the read fails.
+     */
+    static byte[] readBytesWithPrivilege(String filename, boolean reportError) {
+        Process process = null;
+        boolean abort = false;
+        try {
+            process = start(buildPrivilegedFileCommand(filename), null, ProcessBuilder.Redirect.PIPE);
+            Process running = process;
+            return awaitOutput(() -> readPrivilegedOutput(running, reportError));
+        } catch (TimeoutException e) {
+            abort = true;
+            Logger.debug(false, "Health", "Privileged file read timed out");
+        } catch (SecurityException | IOException e) {
+            FAILURES.failed(Errors.Type.IO_FAILURE, e);
+            Logger.debug(false, "Health", "Privileged file read failed: {}", e.getClass().getSimpleName());
+        } catch (InterruptedException e) {
+            abort = true;
+            FAILURES.failed(Errors.Type.CANCELLED, e);
+            Thread.currentThread().interrupt();
+            Logger.debug(false, "Health", "Privileged file read interrupted");
+        } finally {
+            if (abort) {
+                abortProcess(process);
+            } else if (process != null) {
+                destroyProcess(process);
+            }
+        }
+        return Normal.EMPTY_BYTE_ARRAY;
+    }
+
+    /**
+     * Stops a process off the caller's thread because closing a pipe held by a child can block.
+     *
+     * @param process the process whose command was abandoned
+     */
+    private static void abortProcess(Process process) {
+        if (process != null) {
+            Thread cleanup = new Thread(() -> stopTimedOutProcess(process), "bus-health-command-cleanup");
+            cleanup.setDaemon(true);
+            cleanup.start();
+        }
+    }
+
+    /**
+     * Reads process output on a daemon thread so a blocked pipe cannot hold the caller past the timeout.
+     *
+     * @param read the output reader
+     * @param <T>  type of captured output
+     * @return the captured output
+     * @throws InterruptedException if the caller was interrupted
+     * @throws TimeoutException     if the command did not finish in time
+     * @throws IOException          if the reader failed
+     */
+    private static <T> T awaitOutput(Callable<T> read) throws InterruptedException, TimeoutException, IOException {
+        FutureTask<T> task = new FutureTask<>(read);
+        Thread reader = new Thread(task, "bus-health-command-output");
+        reader.setDaemon(true);
+        reader.start();
+        int timeout = Builder.get(Builder._COMMAND_TIMEOUT, DEFAULT_TIMEOUT_MILLIS);
+        try {
+            return timeout > Normal._0 ? task.get(timeout, TimeUnit.MILLISECONDS) : task.get();
+        } catch (ExecutionException e) {
+            throw new IOException("Unable to read command output", e.getCause());
+        } finally {
+            task.cancel(true);
+        }
+    }
+
+    /**
+     * Closes a process stream and ignores failures.
+     *
+     * @param closeable The process stream to close.
+     */
+    private static void closeSilently(Closeable closeable) {
+        try {
+            closeable.close();
+        } catch (IOException e) {
+            // Do nothing on failure.
+        }
+    }
+
+    /**
+     * Retrieves the default environment settings.
+     *
+     * @return {@code {"LANGUAGE=C"}} for Windows systems, and {@code {"LC_ALL=C"}} for other systems.
+     */
+    private static String[] getDefaultEnv() {
+        if (Platform.isWindows()) {
+            return new String[] { "LANGUAGE=C" };
+        } else {
+            return new String[] { "LC_ALL=C" };
+        }
+    }
+
+    /**
+     * Retrieves the output from a process and stores it as a list of strings.
+     *
+     * @param p   The process that was run.
+     * @param cmd The command array that was executed.
+     * @return A list of strings representing the process's output.
+     */
+    private static List<String> getProcessOutput(Process p, String[] cmd) {
+        ArrayList<String> sa = new ArrayList<>();
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(p.getInputStream(), Charset.defaultCharset()))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                sa.add(line);
+            }
+            p.waitFor();
+        } catch (IOException e) {
+            Logger.trace(
+                    true,
+                    "Health",
+                    "Problem reading output from {}: {}",
+                    Arrays.toString(cmd),
+                    e.getClass().getSimpleName());
+        } catch (InterruptedException ie) {
+            FAILURES.failed(Errors.Type.CANCELLED, ie);
+            Logger.trace(
+                    true,
+                    "Health",
+                    "Interrupted while reading output from {}: {}",
+                    Arrays.toString(cmd),
+                    ie.getClass().getSimpleName());
+            Thread.currentThread().interrupt();
+        }
+        return sa;
+    }
+
+    /**
+     * Reads binary output and drains diagnostics concurrently.
+     *
+     * @param process     the privileged process
+     * @param reportError whether to log errors at error level
+     * @return the file contents, or an empty array on failure
+     * @throws IOException          if a process stream fails
+     * @throws InterruptedException if interrupted
+     * @throws ExecutionException   if the diagnostic read fails
+     */
+    private static byte[] readPrivilegedOutput(Process process, boolean reportError)
+            throws IOException, InterruptedException, ExecutionException {
+        try (InputStream input = process.getInputStream(); InputStream error = process.getErrorStream()) {
+            FutureTask<byte[]> stderr = new FutureTask<>(error::readAllBytes);
+            Thread reader = new Thread(stderr, "bus-health-command-error");
+            reader.setDaemon(true);
+            reader.start();
+            byte[] stdout = input.readAllBytes();
+            int exitCode = process.waitFor();
+            String diagnostic = new String(stderr.get(), Charset.UTF_8).trim();
+            if (exitCode == Normal._0) {
+                return stdout;
+            }
+            if (reportError) {
+                Logger.error(false, "Health", "Privileged file read exited with code {}: {}", exitCode, diagnostic);
+            } else {
+                Logger.debug(false, "Health", "Privileged file read exited with code {}: {}", exitCode, diagnostic);
+            }
+        }
+        return Normal.EMPTY_BYTE_ARRAY;
     }
 
     /**
@@ -192,6 +482,32 @@ public class Executor {
     }
 
     /**
+     * Starts a process without giving it interactive input.
+     *
+     * @param command the executable and arguments
+     * @param envp    the optional replacement environment
+     * @param error   how to handle standard error
+     * @return the running process
+     * @throws IOException if the process cannot be started
+     */
+    private static Process start(String[] command, String[] envp, ProcessBuilder.Redirect error) throws IOException {
+        ProcessBuilder builder = new ProcessBuilder(command).redirectError(error);
+        if (envp != null) {
+            Map<String, String> environment = builder.environment();
+            environment.clear();
+            for (String variable : envp) {
+                int equals = variable.indexOf(Symbol.C_EQUAL, Normal._1);
+                if (equals > Normal._0) {
+                    environment.put(variable.substring(Normal._0, equals), variable.substring(equals + Normal._1));
+                }
+            }
+        }
+        Process process = builder.start();
+        closeSilently(process.getOutputStream());
+        return process;
+    }
+
+    /**
      * Starts a command, retrying with a system command directory when its name is not found.
      *
      * @param command the executable and arguments
@@ -228,70 +544,6 @@ public class Executor {
     }
 
     /**
-     * Copies a command with a different executable path.
-     *
-     * @param command the original command
-     * @param path    the resolved executable
-     * @return the command using that executable
-     */
-    private static String[] withExecutable(String[] command, String path) {
-        String[] resolved = command.clone();
-        resolved[Normal._0] = path;
-        return resolved;
-    }
-
-    /**
-     * Starts a process without giving it interactive input.
-     *
-     * @param command the executable and arguments
-     * @param envp    the optional replacement environment
-     * @param error   how to handle standard error
-     * @return the running process
-     * @throws IOException if the process cannot be started
-     */
-    private static Process start(String[] command, String[] envp, ProcessBuilder.Redirect error) throws IOException {
-        ProcessBuilder builder = new ProcessBuilder(command).redirectError(error);
-        if (envp != null) {
-            Map<String, String> environment = builder.environment();
-            environment.clear();
-            for (String variable : envp) {
-                int equals = variable.indexOf(Symbol.C_EQUAL, Normal._1);
-                if (equals > Normal._0) {
-                    environment.put(variable.substring(Normal._0, equals), variable.substring(equals + Normal._1));
-                }
-            }
-        }
-        Process process = builder.start();
-        closeSilently(process.getOutputStream());
-        return process;
-    }
-
-    /**
-     * Reads process output on a daemon thread so a blocked pipe cannot hold the caller past the timeout.
-     *
-     * @param read the output reader
-     * @param <T>  type of captured output
-     * @return the captured output
-     * @throws InterruptedException if the caller was interrupted
-     * @throws TimeoutException     if the command did not finish in time
-     * @throws IOException          if the reader failed
-     */
-    private static <T> T awaitOutput(Callable<T> read) throws InterruptedException, TimeoutException, IOException {
-        FutureTask<T> task = new FutureTask<>(read);
-        Thread reader = new Thread(task, "bus-health-command-output");
-        reader.setDaemon(true);
-        reader.start();
-        int timeout = Builder.get(Builder._COMMAND_TIMEOUT, DEFAULT_TIMEOUT_MILLIS);
-        try {
-            return timeout > Normal._0 ? task.get(timeout, TimeUnit.MILLISECONDS) : task.get();
-        } catch (ExecutionException e) {
-            throw new IOException("Unable to read command output", e.getCause());
-        } finally {
-            task.cancel(true);
-        }
-    }
-
-    /**
      * Terminates a command and its children after timeout or interruption.
      *
      * @param process the command to terminate, if started
@@ -307,268 +559,16 @@ public class Executor {
     }
 
     /**
-     * Stops a process off the caller's thread because closing a pipe held by a child can block.
+     * Copies a command with a different executable path.
      *
-     * @param process the process whose command was abandoned
+     * @param command the original command
+     * @param path    the resolved executable
+     * @return the command using that executable
      */
-    private static void abortProcess(Process process) {
-        if (process != null) {
-            Thread cleanup = new Thread(() -> stopTimedOutProcess(process), "bus-health-command-cleanup");
-            cleanup.setDaemon(true);
-            cleanup.start();
-        }
-    }
-
-    /**
-     * Handles the destroy process operation.
-     *
-     * @param p the p
-     */
-    static void destroyProcess(Process p) {
-        // Windows and Solaris don't close descriptors on destroy, so must be handled separately.
-        if (Platform.isWindows() || Platform.isSolaris()) {
-            closeSilently(p.getOutputStream());
-            closeSilently(p.getInputStream());
-            closeSilently(p.getErrorStream());
-        }
-        p.destroy();
-    }
-
-    /**
-     * Closes a process stream and ignores failures.
-     *
-     * @param closeable The process stream to close.
-     */
-    private static void closeSilently(Closeable closeable) {
-        try {
-            closeable.close();
-        } catch (IOException e) {
-            // Do nothing on failure.
-        }
-    }
-
-    /**
-     * Retrieves the output from a process and stores it as a list of strings.
-     *
-     * @param p   The process that was run.
-     * @param cmd The command array that was executed.
-     * @return A list of strings representing the process's output.
-     */
-    private static List<String> getProcessOutput(Process p, String[] cmd) {
-        ArrayList<String> sa = new ArrayList<>();
-        try (BufferedReader reader = new BufferedReader(
-                new InputStreamReader(p.getInputStream(), Charset.defaultCharset()))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                sa.add(line);
-            }
-            p.waitFor();
-        } catch (IOException e) {
-            Logger.trace(
-                    true,
-                    "Health",
-                    "Problem reading output from {}: {}",
-                    Arrays.toString(cmd),
-                    e.getClass().getSimpleName());
-        } catch (InterruptedException ie) {
-            FAILURES.failed(Errors.Type.CANCELLED, ie);
-            Logger.trace(
-                    true,
-                    "Health",
-                    "Interrupted while reading output from {}: {}",
-                    Arrays.toString(cmd),
-                    ie.getClass().getSimpleName());
-            Thread.currentThread().interrupt();
-        }
-        return sa;
-    }
-
-    /**
-     * Returns the first line of response from the specified command.
-     *
-     * @param cmd2launch The command to launch.
-     * @return The response string, or an empty string if the command fails.
-     */
-    public static String getFirstAnswer(String cmd2launch) {
-        return getAnswerAt(cmd2launch, 0);
-    }
-
-    /**
-     * Returns the configured command prefix used for controlled privileged access.
-     *
-     * @return The configured prefix, or an empty string when privileged access is disabled.
-     */
-    static String getPrivilegedPrefix() {
-        return Platform.isLinux() ? Builder.get(Builder._LINUX_PRIVILEGED_PREFIX, Normal.EMPTY).trim() : Normal.EMPTY;
-    }
-
-    /**
-     * Checks whether a command is allowed to use the configured privileged prefix.
-     *
-     * @param command The command to check.
-     * @return {@code true} when the executable is allowlisted.
-     */
-    static boolean isPrivilegedCommandAllowed(String command) {
-        if (command == null || command.isBlank()) {
-            return false;
-        }
-        String commandPath = command.trim().split("\\s+", 2)[0];
-        String commandName = new File(commandPath).getName();
-        if (commandName.isEmpty()) {
-            return false;
-        }
-        for (String allowed : Builder.parseAllowlist(Builder.get(Builder._LINUX_PRIVILEGED_ALLOWLIST, Normal.EMPTY))) {
-            if (allowed.indexOf(File.separatorChar) >= 0) {
-                if (allowed.equals(commandPath)) {
-                    return true;
-                }
-            } else if (allowed.equals(commandName)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Builds a binary-safe command for privileged file reading.
-     *
-     * @param filename The file to read.
-     * @return The command and its arguments.
-     */
-    static String[] buildPrivilegedFileCommand(String filename) {
-        List<String> command = new ArrayList<>(Arrays.asList(getPrivilegedPrefix().split("\\s+")));
-        command.add("cat");
-        command.add(filename);
-        return command.toArray(Normal.EMPTY_STRING_ARRAY);
-    }
-
-    /**
-     * Reads a file as bytes using the controlled privileged command.
-     *
-     * @param filename    The file to read.
-     * @param reportError Whether failures should be logged as errors.
-     * @return The file contents, or an empty array when the read fails.
-     */
-    static byte[] readBytesWithPrivilege(String filename, boolean reportError) {
-        Process process = null;
-        boolean abort = false;
-        try {
-            process = start(buildPrivilegedFileCommand(filename), null, ProcessBuilder.Redirect.PIPE);
-            Process running = process;
-            return awaitOutput(() -> readPrivilegedOutput(running, reportError));
-        } catch (TimeoutException e) {
-            abort = true;
-            Logger.debug(false, "Health", "Privileged file read timed out");
-        } catch (SecurityException | IOException e) {
-            FAILURES.failed(Errors.Type.IO_FAILURE, e);
-            Logger.debug(false, "Health", "Privileged file read failed: {}", e.getClass().getSimpleName());
-        } catch (InterruptedException e) {
-            abort = true;
-            FAILURES.failed(Errors.Type.CANCELLED, e);
-            Thread.currentThread().interrupt();
-            Logger.debug(false, "Health", "Privileged file read interrupted");
-        } finally {
-            if (abort) {
-                abortProcess(process);
-            } else if (process != null) {
-                destroyProcess(process);
-            }
-        }
-        return Normal.EMPTY_BYTE_ARRAY;
-    }
-
-    /**
-     * Reads binary output and drains diagnostics concurrently.
-     *
-     * @param process     the privileged process
-     * @param reportError whether to log errors at error level
-     * @return the file contents, or an empty array on failure
-     * @throws IOException          if a process stream fails
-     * @throws InterruptedException if interrupted
-     * @throws ExecutionException   if the diagnostic read fails
-     */
-    private static byte[] readPrivilegedOutput(Process process, boolean reportError)
-            throws IOException, InterruptedException, ExecutionException {
-        try (InputStream input = process.getInputStream(); InputStream error = process.getErrorStream()) {
-            FutureTask<byte[]> stderr = new FutureTask<>(error::readAllBytes);
-            Thread reader = new Thread(stderr, "bus-health-command-error");
-            reader.setDaemon(true);
-            reader.start();
-            byte[] stdout = input.readAllBytes();
-            int exitCode = process.waitFor();
-            String diagnostic = new String(stderr.get(), Charset.UTF_8).trim();
-            if (exitCode == Normal._0) {
-                return stdout;
-            }
-            if (reportError) {
-                Logger.error(false, "Health", "Privileged file read exited with code {}: {}", exitCode, diagnostic);
-            } else {
-                Logger.debug(false, "Health", "Privileged file read exited with code {}: {}", exitCode, diagnostic);
-            }
-        }
-        return Normal.EMPTY_BYTE_ARRAY;
-    }
-
-    /**
-     * Executes a command that may require elevated privileges.
-     *
-     * @param cmdToRun The command to run.
-     * @return A list of strings representing the command's result, or an empty list if the command fails.
-     */
-    public static List<String> runPrivilegedNative(String cmdToRun) {
-        String prefix = getPrivilegedPrefix();
-        if (prefix.isEmpty() || IdGroup.isElevated()) {
-            Logger.debug(
-                    false,
-                    "Health",
-                    "Privileged command prefix skipped: prefixConfigured={}, elevated={}",
-                    !prefix.isEmpty(),
-                    IdGroup.isElevated());
-            return runNative(cmdToRun);
-        }
-        if (!isPrivilegedCommandAllowed(cmdToRun)) {
-            Logger.debug(
-                    false,
-                    "Health",
-                    "Privileged command not allowlisted, running without prefix: command={}",
-                    cmdToRun.split(Symbol.SPACE)[0]);
-            return runNative(cmdToRun);
-        }
-        String privilegedCmd = prefix + Symbol.SPACE + cmdToRun;
-        Logger.debug(
-                true,
-                "Health",
-                "Executing privileged command: command={}, prefixConfigured={}",
-                cmdToRun.split(Symbol.SPACE)[0],
-                !prefix.isEmpty());
-        return runNative(privilegedCmd);
-    }
-
-    /**
-     * Returns the first line of response from the specified privileged command.
-     *
-     * @param cmd2launch The command to launch.
-     * @return The response string, or an empty string if the command fails.
-     */
-    public static String getFirstPrivilegedAnswer(String cmd2launch) {
-        List<String> sa = runPrivilegedNative(cmd2launch);
-        return sa.isEmpty() ? Normal.EMPTY : sa.get(0);
-    }
-
-    /**
-     * Returns the response at the specified line index (0-based) after running the given command.
-     *
-     * @param cmd2launch The command to launch.
-     * @param answerIdx  The line index in the command's response.
-     * @return The full line from the response, or an empty string if the index is invalid or the command fails to run.
-     */
-    public static String getAnswerAt(String cmd2launch, int answerIdx) {
-        List<String> sa = Executor.runNative(cmd2launch);
-
-        if (answerIdx >= 0 && answerIdx < sa.size()) {
-            return sa.get(answerIdx);
-        }
-        return Normal.EMPTY;
+    private static String[] withExecutable(String[] command, String path) {
+        String[] resolved = command.clone();
+        resolved[Normal._0] = path;
+        return resolved;
     }
 
 }

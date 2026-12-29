@@ -48,23 +48,75 @@ public class ScopeValidator {
     }
 
     /**
-     * Validates one scope-token against the exact RFC 6749 character ranges.
+     * Parses one non-empty OAuth scope parameter according to the RFC 6749 grammar.
      *
-     * @param value lexical scope-token
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws ValidateException        if the token is empty or contains a prohibited character
+     * @param scope scope parameter exactly as received or produced
+     * @return immutable scope-token list in lexical input order
+     * @throws IllegalArgumentException if {@code scope} is {@code null}
+     * @throws ValidateException        if the scope is empty, malformed, or contains a duplicate token
      */
-    private static void validateToken(final String value) {
-        Assert.notNull(value, "Scope token must not be null");
-        if (value.isEmpty()) {
-            throw new ValidateException("Scope token must not be empty");
+    public List<String> parse(final String scope) {
+        Assert.notNull(scope, "Scope must not be null");
+        if (scope.isEmpty() || scope.charAt(0) == Symbol.C_SPACE || scope.charAt(scope.length() - 1) == Symbol.C_SPACE
+                || scope.contains("  ")) {
+            throw new ValidateException("Scope must contain tokens separated by exactly one ASCII space");
         }
-        for (int index = 0; index < value.length(); index++) {
-            final char character = value.charAt(index);
-            if (character != 0x21 && (character < 0x23 || character > 0x5B) && (character < 0x5D || character > 0x7E)) {
-                throw new ValidateException("Scope token contains a character outside the RFC 6749 grammar");
+        final String[] values = scope.split(Symbol.SPACE, -1);
+        final List<String> parsed = new ArrayList<>(values.length);
+        final Set<String> unique = new HashSet<>(values.length);
+        for (String value : values) {
+            validateToken(value);
+            if (!unique.add(value)) {
+                throw new ValidateException("Scope must not contain duplicate tokens");
             }
+            parsed.add(value);
         }
+        return List.copyOf(parsed);
+    }
+
+    /**
+     * Validates that the granted scope does not exceed the scope requested by the client.
+     *
+     * @param granted   granted scope-token list
+     * @param requested originally requested scope-token list
+     * @throws IllegalArgumentException if either list or any entry is {@code null}
+     * @throws ValidateException        if an entry violates the grammar, is duplicated, or expands the request
+     */
+    public void validateGranted(final List<String> granted, final List<String> requested) {
+        validateList(granted, "Granted scope");
+        validateList(requested, "Requested scope");
+        validateSubset(granted, Set.copyOf(requested), "Granted scope exceeds the requested scope");
+    }
+
+    /**
+     * Validates that a refreshed or exchanged scope only narrows the previously authorized scope.
+     *
+     * @param reduced  reduced scope-token list
+     * @param original previously authorized scope-token list
+     * @throws IllegalArgumentException if either list or any entry is {@code null}
+     * @throws ValidateException        if an entry violates the grammar, is duplicated, or expands the original grant
+     */
+    public void validateReduced(final List<String> reduced, final List<String> original) {
+        validateList(reduced, "Reduced scope");
+        validateList(original, "Original scope");
+        validateSubset(reduced, Set.copyOf(original), "Reduced scope exceeds the original authorized scope");
+    }
+
+    /**
+     * Validates that every requested scope was registered for the client.
+     *
+     * @param requested  requested scope-token list
+     * @param registered registered client scope-token set
+     * @throws IllegalArgumentException if either collection or any entry is {@code null}
+     * @throws ValidateException        if an entry violates the grammar, is duplicated, or was not registered
+     */
+    public void validateRequested(final List<String> requested, final Set<String> registered) {
+        validateList(requested, "Requested scope");
+        Assert.notNull(registered, "Registered scope set must not be null");
+        for (String value : registered) {
+            validateToken(value);
+        }
+        validateSubset(requested, registered, "Requested scope is not registered for the client");
     }
 
     /**
@@ -103,75 +155,23 @@ public class ScopeValidator {
     }
 
     /**
-     * Parses one non-empty OAuth scope parameter according to the RFC 6749 grammar.
+     * Validates one scope-token against the exact RFC 6749 character ranges.
      *
-     * @param scope scope parameter exactly as received or produced
-     * @return immutable scope-token list in lexical input order
-     * @throws IllegalArgumentException if {@code scope} is {@code null}
-     * @throws ValidateException        if the scope is empty, malformed, or contains a duplicate token
+     * @param value lexical scope-token
+     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws ValidateException        if the token is empty or contains a prohibited character
      */
-    public List<String> parse(final String scope) {
-        Assert.notNull(scope, "Scope must not be null");
-        if (scope.isEmpty() || scope.charAt(0) == Symbol.C_SPACE || scope.charAt(scope.length() - 1) == Symbol.C_SPACE
-                || scope.contains("  ")) {
-            throw new ValidateException("Scope must contain tokens separated by exactly one ASCII space");
+    private static void validateToken(final String value) {
+        Assert.notNull(value, "Scope token must not be null");
+        if (value.isEmpty()) {
+            throw new ValidateException("Scope token must not be empty");
         }
-        final String[] values = scope.split(Symbol.SPACE, -1);
-        final List<String> parsed = new ArrayList<>(values.length);
-        final Set<String> unique = new HashSet<>(values.length);
-        for (String value : values) {
-            validateToken(value);
-            if (!unique.add(value)) {
-                throw new ValidateException("Scope must not contain duplicate tokens");
+        for (int index = 0; index < value.length(); index++) {
+            final char character = value.charAt(index);
+            if (character != 0x21 && (character < 0x23 || character > 0x5B) && (character < 0x5D || character > 0x7E)) {
+                throw new ValidateException("Scope token contains a character outside the RFC 6749 grammar");
             }
-            parsed.add(value);
         }
-        return List.copyOf(parsed);
-    }
-
-    /**
-     * Validates that every requested scope was registered for the client.
-     *
-     * @param requested  requested scope-token list
-     * @param registered registered client scope-token set
-     * @throws IllegalArgumentException if either collection or any entry is {@code null}
-     * @throws ValidateException        if an entry violates the grammar, is duplicated, or was not registered
-     */
-    public void validateRequested(final List<String> requested, final Set<String> registered) {
-        validateList(requested, "Requested scope");
-        Assert.notNull(registered, "Registered scope set must not be null");
-        for (String value : registered) {
-            validateToken(value);
-        }
-        validateSubset(requested, registered, "Requested scope is not registered for the client");
-    }
-
-    /**
-     * Validates that the granted scope does not exceed the scope requested by the client.
-     *
-     * @param granted   granted scope-token list
-     * @param requested originally requested scope-token list
-     * @throws IllegalArgumentException if either list or any entry is {@code null}
-     * @throws ValidateException        if an entry violates the grammar, is duplicated, or expands the request
-     */
-    public void validateGranted(final List<String> granted, final List<String> requested) {
-        validateList(granted, "Granted scope");
-        validateList(requested, "Requested scope");
-        validateSubset(granted, Set.copyOf(requested), "Granted scope exceeds the requested scope");
-    }
-
-    /**
-     * Validates that a refreshed or exchanged scope only narrows the previously authorized scope.
-     *
-     * @param reduced  reduced scope-token list
-     * @param original previously authorized scope-token list
-     * @throws IllegalArgumentException if either list or any entry is {@code null}
-     * @throws ValidateException        if an entry violates the grammar, is duplicated, or expands the original grant
-     */
-    public void validateReduced(final List<String> reduced, final List<String> original) {
-        validateList(reduced, "Reduced scope");
-        validateList(original, "Original scope");
-        validateSubset(reduced, Set.copyOf(original), "Reduced scope exceeds the original authorized scope");
     }
 
 }

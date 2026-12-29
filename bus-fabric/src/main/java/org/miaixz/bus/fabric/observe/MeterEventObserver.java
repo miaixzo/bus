@@ -57,6 +57,25 @@ public class MeterEventObserver implements EventObserver {
     }
 
     /**
+     * Records marker counters, optional failure counters, one rolling event sample, and timing state for an event.
+     *
+     * @param event immutable event to record
+     * @throws IllegalArgumentException if {@code event} is {@code null}
+     */
+    @Override
+    public void emit(final FabricEvent event) {
+        final FabricEvent current = Assert.notNull(event, "Event must not be null");
+        final ObservationMarker marker = current.marker();
+        meter.increment(marker.code());
+        if (marker.failure() || current.cause() != null) {
+            meter.increment(Builder.METER_EVENT_OBSERVER_FAILURE);
+            meter.increment(marker.code() + Symbol.DOT + Builder.METER_EVENT_OBSERVER_FAILURE);
+        }
+        window.add(1, current.time());
+        measure(current);
+    }
+
+    /**
      * Creates an observer with a system clock and one-minute rolling window.
      *
      * @return observer using the system clock and one-second buckets across one minute
@@ -75,25 +94,6 @@ public class MeterEventObserver implements EventObserver {
      */
     public static MeterEventObserver create(final Clock clock, final RollingWindow window) {
         return new MeterEventObserver(clock, window);
-    }
-
-    /**
-     * Records marker counters, optional failure counters, one rolling event sample, and timing state for an event.
-     *
-     * @param event immutable event to record
-     * @throws IllegalArgumentException if {@code event} is {@code null}
-     */
-    @Override
-    public void emit(final FabricEvent event) {
-        final FabricEvent current = Assert.notNull(event, "Event must not be null");
-        final ObservationMarker marker = current.marker();
-        meter.increment(marker.code());
-        if (marker.failure() || current.cause() != null) {
-            meter.increment(Builder.METER_EVENT_OBSERVER_FAILURE);
-            meter.increment(marker.code() + Symbol.DOT + Builder.METER_EVENT_OBSERVER_FAILURE);
-        }
-        window.add(1, current.time());
-        measure(current);
     }
 
     /**

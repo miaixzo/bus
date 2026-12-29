@@ -68,6 +68,362 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
     }
 
     /**
+     * Appends the elements from the given {@link Iterable} of {@link Map.Entry} objects to the end of the current
+     * stream.
+     *
+     * @param entries the {@link Iterable} of {@link Map.Entry} objects to append
+     * @return a new {@code EntryStream} instance with the appended elements
+     */
+    @Override
+    public EntryStream<K, V> append(final Iterable<? extends Map.Entry<K, V>> entries) {
+        if (IteratorKit.isEmpty(entries)) {
+            return this;
+        }
+        final Stream<Map.Entry<K, V>> contacted = StreamSupport.stream(entries.spliterator(), isParallel())
+                .map(EntryStream::ofEntry);
+        return wrap(Stream.concat(stream, contacted));
+    }
+
+    /**
+     * Returns an {@link EasyStream} consisting of the results of replacing each element of this stream with the
+     * contents of a mapped stream produced by applying the provided mapping function to each element. Each mapped
+     * stream is closed after its contents have been placed into this stream. This is a stateless intermediate
+     * operation.
+     * <p>
+     * For example, to combine the IDs and parent IDs of all users in a list into a new stream:
+     *
+     * <pre>{@code
+     *
+     * FastStream<Long> ids = FastStream.of(users).flatMap(user -> FastStream.of(user.getId(), user.getParentId()));
+     * }</pre>
+     *
+     * @param mapper a <a href="package-summary.html#NonInterference">non-interfering</a>,
+     *               <a href="package-summary.html#Statelessness">stateless</a> function to apply to each element which
+     *               produces a stream of new values
+     * @param <R>    the element type of the new stream
+     * @return the new {@link EasyStream}
+     */
+    @Override
+    public <R> EasyStream<R> flatMap(final Function<? super Map.Entry<K, V>, ? extends Stream<? extends R>> mapper) {
+        Objects.requireNonNull(mapper);
+        return EasyStream.of(stream.flatMap(mapper));
+    }
+
+    /**
+     * Returns an {@link EasyStream} consisting of the results of applying the given function to the elements of this
+     * stream. This is a stateless intermediate operation.
+     *
+     * @param mapper a <a href="package-summary.html#NonInterference">non-interfering</a>,
+     *               <a href="package-summary.html#Statelessness">stateless</a> function to apply to each element to
+     *               produce a new element
+     * @param <R>    the element type of the new stream
+     * @return the new {@link EasyStream}
+     */
+    @Override
+    public <R> EasyStream<R> map(final Function<? super Map.Entry<K, V>, ? extends R> mapper) {
+        Objects.requireNonNull(mapper);
+        return EasyStream.of(stream.map(mapper));
+    }
+
+    /**
+     * Prepends the elements from the given {@link Iterable} of {@link Map.Entry} objects to the beginning of the
+     * current stream.
+     *
+     * @param entries the {@link Iterable} of {@link Map.Entry} objects to prepend
+     * @return a new {@code EntryStream} instance with the prepended elements
+     */
+    @Override
+    public EntryStream<K, V> prepend(final Iterable<? extends Map.Entry<K, V>> entries) {
+        if (IteratorKit.isEmpty(entries)) {
+            return this;
+        }
+        final Stream<Map.Entry<K, V>> contacted = StreamSupport.stream(entries.spliterator(), isParallel())
+                .map(EntryStream::ofEntry);
+        return wrap(Stream.concat(contacted, stream));
+    }
+
+    /**
+     * Wraps a given {@link Stream} of {@link Map.Entry} objects into a new {@code EntryStream} instance.
+     *
+     * @param stream the {@link Stream} of {@link Map.Entry} objects to wrap
+     * @return a new {@code EntryStream} instance wrapping the provided stream
+     */
+    @Override
+    public EntryStream<K, V> wrap(final Stream<Map.Entry<K, V>> stream) {
+        return new EntryStream<>(stream);
+    }
+
+    /**
+     * Returns whether all key-value pairs in this stream match the given predicate.
+     *
+     * @param predicate a {@link BiPredicateX} to apply to each key-value pair to determine if all match
+     * @return {@code true} if all key-value pairs match the predicate, {@code false} otherwise
+     */
+    public boolean allMatch(final BiPredicateX<? super K, ? super V> predicate) {
+        Objects.requireNonNull(predicate);
+        return super.allMatch(e -> predicate.test(e.getKey(), e.getValue()));
+    }
+
+    /**
+     * Returns whether any key-value pair in this stream matches the given predicate.
+     *
+     * @param predicate a {@link BiPredicateX} to apply to each key-value pair to determine if a match exists
+     * @return {@code true} if any key-value pair matches the predicate, {@code false} otherwise
+     */
+    public boolean anyMatch(final BiPredicateX<? super K, ? super V> predicate) {
+        return super.anyMatch(e -> predicate.test(e.getKey(), e.getValue()));
+    }
+
+    /**
+     * Collects the keys of this stream using the provided {@link Collector}.
+     *
+     * @param collector the {@link Collector} to accumulate the keys
+     * @param <R>       the type of the result from the collector
+     * @return the result of the collection
+     */
+    public <R> R collectKeys(final Collector<K, ?, R> collector) {
+        return toKeyStream().collect(collector);
+    }
+
+    /**
+     * Collects the values of this stream using the provided {@link Collector}.
+     *
+     * @param collector the {@link Collector} to accumulate the values
+     * @param <R>       the type of the result from the collector
+     * @return the result of the collection
+     */
+    public <R> R collectValues(final Collector<V, ?, R> collector) {
+        return toValueStream().collect(collector);
+    }
+
+    /**
+     * Returns an {@code EntryStream} consisting of the distinct key-value pairs based on their keys. If duplicate keys
+     * are found, the later occurrences are discarded.
+     *
+     * @return an {@code EntryStream} instance with distinct keys
+     */
+    public EntryStream<K, V> distinctByKey() {
+        // FIXME fix happen NPE when has null data
+        final Set<K> accessed = new ConcurrentHashSet<>(16);
+        return wrap(stream.filter(e -> {
+            final K key = e.getKey();
+            if (accessed.contains(key)) {
+                return false;
+            }
+            accessed.add(key);
+            return true;
+        }));
+    }
+
+    /**
+     * Returns an {@code EntryStream} consisting of the distinct key-value pairs based on their values. If duplicate
+     * values are found, the later occurrences are discarded.
+     *
+     * @return an {@code EntryStream} instance with distinct values
+     */
+    public EntryStream<K, V> distinctByValue() {
+        // FIXME fix happen NPE when has null value
+        final Set<V> accessed = new ConcurrentHashSet<>(16);
+        return wrap(stream.filter(e -> {
+            final V val = e.getValue();
+            if (accessed.contains(val)) {
+                return false;
+            }
+            accessed.add(val);
+            return true;
+        }));
+    }
+
+    /**
+     * Creates an empty sequential {@code EntryStream}.
+     *
+     * @param <K> the type of keys
+     * @param <V> the type of values
+     * @return an empty {@code EntryStream} instance
+     */
+    public static <K, V> EntryStream<K, V> empty() {
+        return new EntryStream<>(Stream.empty());
+    }
+
+    /**
+     * Returns an {@code EntryStream} consisting of the key-value pairs that match the given predicate.
+     *
+     * @param filter a {@link BiPredicateX} to apply to each key-value pair to determine if it should be included
+     * @return an {@code EntryStream} instance containing only the matching key-value pairs
+     */
+    public EntryStream<K, V> filter(final BiPredicateX<? super K, ? super V> filter) {
+        Objects.requireNonNull(filter);
+        return super.filter(e -> filter.test(e.getKey(), e.getValue()));
+    }
+
+    /**
+     * Returns an {@code EntryStream} consisting of the key-value pairs whose keys match the given predicate.
+     *
+     * @param filter a {@link PredicateX} that determines which keys to include
+     * @return an {@code EntryStream} instance containing only the key-value pairs with matching keys
+     */
+    public EntryStream<K, V> filterByKey(final PredicateX<? super K> filter) {
+        Objects.requireNonNull(filter);
+        return super.filter(e -> filter.test(e.getKey()));
+    }
+
+    /**
+     * Returns an {@code EntryStream} consisting of the key-value pairs whose values match the given predicate.
+     *
+     * @param filter a {@link PredicateX} to apply to each value to determine if its corresponding key-value pair should
+     *               be included
+     * @return an {@code EntryStream} instance containing only the key-value pairs with matching values
+     */
+    public EntryStream<K, V> filterByValue(final PredicateX<? super V> filter) {
+        Objects.requireNonNull(filter);
+        return super.filter(e -> filter.test(e.getValue()));
+    }
+
+    /**
+     * Returns an {@code EntryStream} consisting of the results of replacing each key of this stream with the contents
+     * of a mapped stream produced by applying the provided mapping function to each key. The original values are
+     * retained for each new key.
+     * <p>
+     * Example:
+     *
+     * <pre>{@code
+     * // unwrap = [{a = 1}, {b = 2}, {c = 3}]
+     * unwrap.flatMapKey(data -> Stream.of(data + "1", data + "2"));
+     * // unwrap = [{a1 = 1}, {a2 = 1}, {b1 = 2}, {b2 = 2}, {c1 = 3}, {c2 = 3}]
+     * }</pre>
+     *
+     * @param keyMapper a function to apply to each key which produces a stream of new keys
+     * @param <N>       the type of the new keys
+     * @return the new {@code EntryStream}
+     */
+    public <N> EntryStream<N, V> flatMapKey(final FunctionX<? super K, Stream<? extends N>> keyMapper) {
+        Objects.requireNonNull(keyMapper);
+        return new EntryStream<>(
+                stream.flatMap(e -> keyMapper.apply(e.getKey()).map(newKey -> ofEntry(newKey, e.getValue()))));
+    }
+
+    /**
+     * Returns an {@code EntryStream} consisting of the results of replacing each value of this stream with the contents
+     * of a mapped stream produced by applying the provided mapping function to each value. The original keys are
+     * retained for each new value.
+     * <p>
+     * Example:
+     *
+     * <pre>{@code
+     * // unwrap = [{a = 1}, {b = 2}, {c = 3}]
+     * unwrap.flatMapValue(num -> Stream.of(num, num + 1));
+     * // unwrap = [{a = 1}, {a = 2}, {b = 2}, {b = 3}, {c = 3}, {c = 4}]
+     * }</pre>
+     *
+     * @param valueMapper a function to apply to each value which produces a stream of new values
+     * @param <N>         the type of the new values
+     * @return the new {@code EntryStream}
+     */
+    public <N> EntryStream<K, N> flatMapValue(final FunctionX<? super V, Stream<? extends N>> valueMapper) {
+        Objects.requireNonNull(valueMapper);
+        return new EntryStream<>(
+                stream.flatMap(e -> valueMapper.apply(e.getValue()).map(newVal -> ofEntry(e.getKey(), newVal))));
+    }
+
+    /**
+     * Performs the given action for each key-value pair in the stream.
+     *
+     * @param consumer the {@link BiConsumerX} to apply to each key-value pair
+     */
+    public void forEach(final BiConsumerX<K, V> consumer) {
+        Objects.requireNonNull(consumer);
+        super.forEach(e -> consumer.accept(e.getKey(), e.getValue()));
+    }
+
+    /**
+     * Groups the key-value pairs by key, collecting values into a {@link List}.
+     *
+     * @return a {@link Map} where keys are the original keys and values are lists of corresponding values
+     */
+    public Map<K, List<V>> groupByKey() {
+        return groupByKey(Collectors.toList());
+    }
+
+    /**
+     * Groups the key-value pairs by key, collecting values using the provided {@link Collector}.
+     *
+     * @param collector a {@link Collector} to accumulate the values for each key
+     * @param <C>       the type of the collection holding the values
+     * @return a {@link Map} where keys are the original keys and values are collections of corresponding values
+     */
+    public <C extends Collection<V>> Map<K, C> groupByKey(final Collector<V, ?, C> collector) {
+        return groupByKey((SupplierX<Map<K, C>>) HashMap::new, collector);
+    }
+
+    /**
+     * Groups the key-value pairs by key, collecting values using the provided {@link Collector} and {@link Map}
+     * factory.
+     *
+     * @param mapFactory a {@link SupplierX} that returns a new, empty {@link Map} of the appropriate type
+     * @param collector  a {@link Collector} to accumulate the values for each key
+     * @param <C>        the type of the collection holding the values
+     * @param <M>        the type of the resulting map
+     * @return a {@link Map} where keys are the original keys and values are collections of corresponding values
+     */
+    public <C extends Collection<V>, M extends Map<K, C>> M groupByKey(
+            final SupplierX<M> mapFactory,
+            final Collector<V, ?, C> collector) {
+        return super.collect(
+                Collectors.groupingBy(
+                        Map.Entry::getKey,
+                        mapFactory,
+                        CollectorKit.transform(
+                                ArrayList::new,
+                                s -> s.stream().map(Map.Entry::getValue).collect(collector))));
+    }
+
+    /**
+     * Returns a new {@code EntryStream} with keys and values swapped.
+     *
+     * @return a new {@code EntryStream} with inverted key-value pairs
+     */
+    public EntryStream<V, K> inverse() {
+        return new EntryStream<>(stream.map(e -> ofEntry(e.getValue(), e.getKey())));
+    }
+
+    /**
+     * Returns an {@link EasyStream} consisting of the results of applying the given {@link BiFunctionX} to the key and
+     * value of each element in this stream.
+     *
+     * @param mapper a {@link BiFunctionX} to apply to each key-value pair to produce a new element
+     * @param <N>    the element type of the new stream
+     * @return the new {@link EasyStream}
+     */
+    public <N> EasyStream<N> map(final BiFunctionX<? super K, ? super V, ? extends N> mapper) {
+        Objects.requireNonNull(mapper);
+        return EasyStream.of(stream.map(e -> mapper.apply(e.getKey(), e.getValue())));
+    }
+
+    /**
+     * Maps the keys of the key-value pairs in this stream to a new type.
+     *
+     * @param mapper a function to apply to each key to produce a new key
+     * @param <N>    the type of the new keys
+     * @return a new {@code EntryStream} with the mapped keys
+     */
+    public <N> EntryStream<N, V> mapKeys(final FunctionX<? super K, ? extends N> mapper) {
+        Objects.requireNonNull(mapper);
+        return new EntryStream<>(stream.map(e -> ofEntry(mapper.apply(e.getKey()), e.getValue())));
+    }
+
+    /**
+     * Maps the values of the key-value pairs in this stream to a new type.
+     *
+     * @param mapper a function to apply to each value to produce a new value
+     * @param <N>    the type of the new values
+     * @return a new {@code EntryStream} with the mapped values
+     */
+    public <N> EntryStream<K, N> mapValues(final FunctionX<? super V, ? extends N> mapper) {
+        Objects.requireNonNull(mapper);
+        return new EntryStream<>(stream.map(e -> ofEntry(e.getKey(), mapper.apply(e.getValue()))));
+    }
+
+    /**
      * Creates an {@code EntryStream} by merging a collection of keys and a collection of values. If a key or value is
      * not found at a corresponding index in the other collection, {@code null} will be used as a placeholder. For
      * example, merging {@code [1, 2, 3]} and {@code [1, 2]} will result in {@code [{1=1}, {2=2}, {3=null}]}.
@@ -101,6 +457,48 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
             entries.add(ofEntry(keyItr.hasNext() ? keyItr.next() : null, valueItr.hasNext() ? valueItr.next() : null));
         }
         return of(entries);
+    }
+
+    /**
+     * Returns whether no key-value pairs in this stream match the given predicate.
+     *
+     * @param predicate a {@link BiPredicateX} to apply to each key-value pair to determine if none match
+     * @return {@code true} if no key-value pair matches the predicate, {@code false} otherwise
+     */
+    public boolean noneMatch(final BiPredicateX<? super K, ? super V> predicate) {
+        Objects.requireNonNull(predicate);
+        return super.noneMatch(e -> predicate.test(e.getKey(), e.getValue()));
+    }
+
+    /**
+     * Returns an {@code EntryStream} consisting of the key-value pairs where neither the entry itself nor its key is
+     * {@code null}.
+     *
+     * @return an {@code EntryStream} instance with non-null entries and keys
+     */
+    public EntryStream<K, V> nonNullKey() {
+        return super.filter(e -> ObjectKit.isNotNull(e) && ObjectKit.isNotNull(e.getKey()));
+    }
+
+    /**
+     * Returns an {@code EntryStream} consisting of the key-value pairs where neither the entry itself, nor its key, nor
+     * its value is {@code null}.
+     *
+     * @return an {@code EntryStream} instance with non-null entries, keys, and values
+     */
+    public EntryStream<K, V> nonNullKeyValue() {
+        return super.filter(
+                e -> ObjectKit.isNotNull(e) && ObjectKit.isNotNull(e.getKey()) && ObjectKit.isNotNull(e.getValue()));
+    }
+
+    /**
+     * Returns an {@code EntryStream} consisting of the key-value pairs where neither the entry itself nor its value is
+     * {@code null}.
+     *
+     * @return an {@code EntryStream} instance with non-null entries and values
+     */
+    public EntryStream<K, V> nonNullValue() {
+        return super.filter(e -> ObjectKit.isNotNull(e) && ObjectKit.isNotNull(e.getValue()));
     }
 
     /**
@@ -170,158 +568,6 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
     }
 
     /**
-     * Creates an empty sequential {@code EntryStream}.
-     *
-     * @param <K> the type of keys
-     * @param <V> the type of values
-     * @return an empty {@code EntryStream} instance
-     */
-    public static <K, V> EntryStream<K, V> empty() {
-        return new EntryStream<>(Stream.empty());
-    }
-
-    /**
-     * Converts a {@link Map.Entry} to an {@link AbstractMap.SimpleImmutableEntry}.
-     *
-     * @param entry the {@link Map.Entry} to convert
-     * @param <K>   the type of keys
-     * @param <V>   the type of values
-     * @return an {@link AbstractMap.SimpleImmutableEntry}
-     */
-    static <K, V> Map.Entry<K, V> ofEntry(final Map.Entry<K, V> entry) {
-        return ObjectKit.defaultIfNull(entry, e -> ofEntry(e.getKey(), e.getValue()), (Map.Entry<K, V>) EMPTY_ENTRY);
-    }
-
-    /**
-     * Creates an {@link AbstractMap.SimpleImmutableEntry} from a key and a value.
-     *
-     * @param key   the key
-     * @param value the value
-     * @param <K>   the type of the key
-     * @param <V>   the type of the value
-     * @return an {@link AbstractMap.SimpleImmutableEntry}
-     */
-    static <K, V> Map.Entry<K, V> ofEntry(final K key, final V value) {
-        return new AbstractMap.SimpleImmutableEntry<>(key, value);
-    }
-
-    /**
-     * Returns a {@link BinaryOperatorX} that throws an {@link IllegalStateException} if a duplicate key is encountered
-     * during a merge operation.
-     *
-     * @param <T> the type of the elements
-     * @return a {@link BinaryOperatorX} that rejects duplicate keys
-     */
-    private static <T> BinaryOperatorX<T> throwingMerger() {
-        return (u, v) -> {
-            throw new IllegalStateException(String.format("Duplicate data %s", u));
-        };
-    }
-
-    /**
-     * Returns an {@code EntryStream} consisting of the distinct key-value pairs based on their keys. If duplicate keys
-     * are found, the later occurrences are discarded.
-     *
-     * @return an {@code EntryStream} instance with distinct keys
-     */
-    public EntryStream<K, V> distinctByKey() {
-        // FIXME fix happen NPE when has null data
-        final Set<K> accessed = new ConcurrentHashSet<>(16);
-        return wrap(stream.filter(e -> {
-            final K key = e.getKey();
-            if (accessed.contains(key)) {
-                return false;
-            }
-            accessed.add(key);
-            return true;
-        }));
-    }
-
-    /**
-     * Returns an {@code EntryStream} consisting of the distinct key-value pairs based on their values. If duplicate
-     * values are found, the later occurrences are discarded.
-     *
-     * @return an {@code EntryStream} instance with distinct values
-     */
-    public EntryStream<K, V> distinctByValue() {
-        // FIXME fix happen NPE when has null value
-        final Set<V> accessed = new ConcurrentHashSet<>(16);
-        return wrap(stream.filter(e -> {
-            final V val = e.getValue();
-            if (accessed.contains(val)) {
-                return false;
-            }
-            accessed.add(val);
-            return true;
-        }));
-    }
-
-    /**
-     * Returns an {@code EntryStream} consisting of the key-value pairs that match the given predicate.
-     *
-     * @param filter a {@link BiPredicateX} to apply to each key-value pair to determine if it should be included
-     * @return an {@code EntryStream} instance containing only the matching key-value pairs
-     */
-    public EntryStream<K, V> filter(final BiPredicateX<? super K, ? super V> filter) {
-        Objects.requireNonNull(filter);
-        return super.filter(e -> filter.test(e.getKey(), e.getValue()));
-    }
-
-    /**
-     * Returns an {@code EntryStream} consisting of the key-value pairs whose keys match the given predicate.
-     *
-     * @param filter a {@link PredicateX} that determines which keys to include
-     * @return an {@code EntryStream} instance containing only the key-value pairs with matching keys
-     */
-    public EntryStream<K, V> filterByKey(final PredicateX<? super K> filter) {
-        Objects.requireNonNull(filter);
-        return super.filter(e -> filter.test(e.getKey()));
-    }
-
-    /**
-     * Returns an {@code EntryStream} consisting of the key-value pairs whose values match the given predicate.
-     *
-     * @param filter a {@link PredicateX} to apply to each value to determine if its corresponding key-value pair should
-     *               be included
-     * @return an {@code EntryStream} instance containing only the key-value pairs with matching values
-     */
-    public EntryStream<K, V> filterByValue(final PredicateX<? super V> filter) {
-        Objects.requireNonNull(filter);
-        return super.filter(e -> filter.test(e.getValue()));
-    }
-
-    /**
-     * Returns an {@code EntryStream} consisting of the key-value pairs where neither the entry itself, nor its key, nor
-     * its value is {@code null}.
-     *
-     * @return an {@code EntryStream} instance with non-null entries, keys, and values
-     */
-    public EntryStream<K, V> nonNullKeyValue() {
-        return super.filter(
-                e -> ObjectKit.isNotNull(e) && ObjectKit.isNotNull(e.getKey()) && ObjectKit.isNotNull(e.getValue()));
-    }
-
-    /**
-     * Returns an {@code EntryStream} consisting of the key-value pairs where neither the entry itself nor its key is
-     * {@code null}.
-     *
-     * @return an {@code EntryStream} instance with non-null entries and keys
-     */
-    public EntryStream<K, V> nonNullKey() {
-        return super.filter(e -> ObjectKit.isNotNull(e) && ObjectKit.isNotNull(e.getKey()));
-    }
-
-    /**
-     * Returns an {@code EntryStream} consisting of the key-value pairs where neither the entry itself nor its value is
-     * {@code null}.
-     *
-     * @return an {@code EntryStream} instance with non-null entries and values
-     */
-    public EntryStream<K, V> nonNullValue() {
-        return super.filter(e -> ObjectKit.isNotNull(e) && ObjectKit.isNotNull(e.getValue()));
-    }
-
-    /**
      * Performs the given action on each key of the key-value pairs in the stream. This is an intermediate operation.
      *
      * @param consumer the {@link ConsumerX} to apply to each key
@@ -341,6 +587,17 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
     public EntryStream<K, V> peekValue(final ConsumerX<? super V> consumer) {
         Objects.requireNonNull(consumer);
         return super.peek(e -> consumer.accept(e.getValue()));
+    }
+
+    /**
+     * Appends a new key-value pair to the end of the current stream.
+     *
+     * @param key   the key of the new entry
+     * @param value the value of the new entry
+     * @return a new {@code EntryStream} instance with the appended entry
+     */
+    public EntryStream<K, V> push(final K key, final V value) {
+        return wrap(Stream.concat(stream, Stream.of(ofEntry(key, value))));
     }
 
     /**
@@ -366,201 +623,12 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
     }
 
     /**
-     * Appends a new key-value pair to the end of the current stream.
-     *
-     * @param key   the key of the new entry
-     * @param value the value of the new entry
-     * @return a new {@code EntryStream} instance with the appended entry
-     */
-    public EntryStream<K, V> push(final K key, final V value) {
-        return wrap(Stream.concat(stream, Stream.of(ofEntry(key, value))));
-    }
-
-    /**
-     * Prepends a new key-value pair to the beginning of the current stream.
-     *
-     * @param key   the key of the new entry
-     * @param value the value of the new entry
-     * @return a new {@code EntryStream} instance with the prepended entry
-     */
-    public EntryStream<K, V> unshift(final K key, final V value) {
-        return wrap(Stream.concat(Stream.of(ofEntry(key, value)), stream));
-    }
-
-    /**
-     * Appends the elements from the given {@link Iterable} of {@link Map.Entry} objects to the end of the current
-     * stream.
-     *
-     * @param entries the {@link Iterable} of {@link Map.Entry} objects to append
-     * @return a new {@code EntryStream} instance with the appended elements
-     */
-    @Override
-    public EntryStream<K, V> append(final Iterable<? extends Map.Entry<K, V>> entries) {
-        if (IteratorKit.isEmpty(entries)) {
-            return this;
-        }
-        final Stream<Map.Entry<K, V>> contacted = StreamSupport.stream(entries.spliterator(), isParallel())
-                .map(EntryStream::ofEntry);
-        return wrap(Stream.concat(stream, contacted));
-    }
-
-    /**
-     * Prepends the elements from the given {@link Iterable} of {@link Map.Entry} objects to the beginning of the
-     * current stream.
-     *
-     * @param entries the {@link Iterable} of {@link Map.Entry} objects to prepend
-     * @return a new {@code EntryStream} instance with the prepended elements
-     */
-    @Override
-    public EntryStream<K, V> prepend(final Iterable<? extends Map.Entry<K, V>> entries) {
-        if (IteratorKit.isEmpty(entries)) {
-            return this;
-        }
-        final Stream<Map.Entry<K, V>> contacted = StreamSupport.stream(entries.spliterator(), isParallel())
-                .map(EntryStream::ofEntry);
-        return wrap(Stream.concat(contacted, stream));
-    }
-
-    /**
-     * Converts this {@code EntryStream} into an {@link EasyStream} of its values.
-     *
-     * @return an {@link EasyStream} of values
-     */
-    public EasyStream<V> toValueStream() {
-        return EasyStream.of(stream.map(Map.Entry::getValue));
-    }
-
-    /**
      * Converts this {@code EntryStream} into an {@link EasyStream} of its keys.
      *
      * @return an {@link EasyStream} of keys
      */
     public EasyStream<K> toKeyStream() {
         return EasyStream.of(stream.map(Map.Entry::getKey));
-    }
-
-    /**
-     * Maps the keys of the key-value pairs in this stream to a new type.
-     *
-     * @param mapper a function to apply to each key to produce a new key
-     * @param <N>    the type of the new keys
-     * @return a new {@code EntryStream} with the mapped keys
-     */
-    public <N> EntryStream<N, V> mapKeys(final FunctionX<? super K, ? extends N> mapper) {
-        Objects.requireNonNull(mapper);
-        return new EntryStream<>(stream.map(e -> ofEntry(mapper.apply(e.getKey()), e.getValue())));
-    }
-
-    /**
-     * Maps the values of the key-value pairs in this stream to a new type.
-     *
-     * @param mapper a function to apply to each value to produce a new value
-     * @param <N>    the type of the new values
-     * @return a new {@code EntryStream} with the mapped values
-     */
-    public <N> EntryStream<K, N> mapValues(final FunctionX<? super V, ? extends N> mapper) {
-        Objects.requireNonNull(mapper);
-        return new EntryStream<>(stream.map(e -> ofEntry(e.getKey(), mapper.apply(e.getValue()))));
-    }
-
-    /**
-     * Returns an {@link EasyStream} consisting of the results of applying the given function to the elements of this
-     * stream. This is a stateless intermediate operation.
-     *
-     * @param mapper a <a href="package-summary.html#NonInterference">non-interfering</a>,
-     *               <a href="package-summary.html#Statelessness">stateless</a> function to apply to each element to
-     *               produce a new element
-     * @param <R>    the element type of the new stream
-     * @return the new {@link EasyStream}
-     */
-    @Override
-    public <R> EasyStream<R> map(final Function<? super Map.Entry<K, V>, ? extends R> mapper) {
-        Objects.requireNonNull(mapper);
-        return EasyStream.of(stream.map(mapper));
-    }
-
-    /**
-     * Returns an {@link EasyStream} consisting of the results of applying the given {@link BiFunctionX} to the key and
-     * value of each element in this stream.
-     *
-     * @param mapper a {@link BiFunctionX} to apply to each key-value pair to produce a new element
-     * @param <N>    the element type of the new stream
-     * @return the new {@link EasyStream}
-     */
-    public <N> EasyStream<N> map(final BiFunctionX<? super K, ? super V, ? extends N> mapper) {
-        Objects.requireNonNull(mapper);
-        return EasyStream.of(stream.map(e -> mapper.apply(e.getKey(), e.getValue())));
-    }
-
-    /**
-     * Returns an {@link EasyStream} consisting of the results of replacing each element of this stream with the
-     * contents of a mapped stream produced by applying the provided mapping function to each element. Each mapped
-     * stream is closed after its contents have been placed into this stream. This is a stateless intermediate
-     * operation.
-     * <p>
-     * For example, to combine the IDs and parent IDs of all users in a list into a new stream:
-     *
-     * <pre>{@code
-     *
-     * FastStream<Long> ids = FastStream.of(users).flatMap(user -> FastStream.of(user.getId(), user.getParentId()));
-     * }</pre>
-     *
-     * @param mapper a <a href="package-summary.html#NonInterference">non-interfering</a>,
-     *               <a href="package-summary.html#Statelessness">stateless</a> function to apply to each element which
-     *               produces a stream of new values
-     * @param <R>    the element type of the new stream
-     * @return the new {@link EasyStream}
-     */
-    @Override
-    public <R> EasyStream<R> flatMap(final Function<? super Map.Entry<K, V>, ? extends Stream<? extends R>> mapper) {
-        Objects.requireNonNull(mapper);
-        return EasyStream.of(stream.flatMap(mapper));
-    }
-
-    /**
-     * Returns an {@code EntryStream} consisting of the results of replacing each key of this stream with the contents
-     * of a mapped stream produced by applying the provided mapping function to each key. The original values are
-     * retained for each new key.
-     * <p>
-     * Example:
-     *
-     * <pre>{@code
-     * // unwrap = [{a = 1}, {b = 2}, {c = 3}]
-     * unwrap.flatMapKey(data -> Stream.of(data + "1", data + "2"));
-     * // unwrap = [{a1 = 1}, {a2 = 1}, {b1 = 2}, {b2 = 2}, {c1 = 3}, {c2 = 3}]
-     * }</pre>
-     *
-     * @param keyMapper a function to apply to each key which produces a stream of new keys
-     * @param <N>       the type of the new keys
-     * @return the new {@code EntryStream}
-     */
-    public <N> EntryStream<N, V> flatMapKey(final FunctionX<? super K, Stream<? extends N>> keyMapper) {
-        Objects.requireNonNull(keyMapper);
-        return new EntryStream<>(
-                stream.flatMap(e -> keyMapper.apply(e.getKey()).map(newKey -> ofEntry(newKey, e.getValue()))));
-    }
-
-    /**
-     * Returns an {@code EntryStream} consisting of the results of replacing each value of this stream with the contents
-     * of a mapped stream produced by applying the provided mapping function to each value. The original keys are
-     * retained for each new value.
-     * <p>
-     * Example:
-     *
-     * <pre>{@code
-     * // unwrap = [{a = 1}, {b = 2}, {c = 3}]
-     * unwrap.flatMapValue(num -> Stream.of(num, num + 1));
-     * // unwrap = [{a = 1}, {a = 2}, {b = 2}, {b = 3}, {c = 3}, {c = 4}]
-     * }</pre>
-     *
-     * @param valueMapper a function to apply to each value which produces a stream of new values
-     * @param <N>         the type of the new values
-     * @return the new {@code EntryStream}
-     */
-    public <N> EntryStream<K, N> flatMapValue(final FunctionX<? super V, Stream<? extends N>> valueMapper) {
-        Objects.requireNonNull(valueMapper);
-        return new EntryStream<>(
-                stream.flatMap(e -> valueMapper.apply(e.getValue()).map(newVal -> ofEntry(e.getKey(), newVal))));
     }
 
     /**
@@ -702,129 +770,61 @@ public class EntryStream<K, V> extends EnhancedWrappedStream<Map.Entry<K, V>, En
     }
 
     /**
-     * Groups the key-value pairs by key, collecting values into a {@link List}.
+     * Converts this {@code EntryStream} into an {@link EasyStream} of its values.
      *
-     * @return a {@link Map} where keys are the original keys and values are lists of corresponding values
+     * @return an {@link EasyStream} of values
      */
-    public Map<K, List<V>> groupByKey() {
-        return groupByKey(Collectors.toList());
+    public EasyStream<V> toValueStream() {
+        return EasyStream.of(stream.map(Map.Entry::getValue));
     }
 
     /**
-     * Groups the key-value pairs by key, collecting values using the provided {@link Collector}.
+     * Prepends a new key-value pair to the beginning of the current stream.
      *
-     * @param collector a {@link Collector} to accumulate the values for each key
-     * @param <C>       the type of the collection holding the values
-     * @return a {@link Map} where keys are the original keys and values are collections of corresponding values
+     * @param key   the key of the new entry
+     * @param value the value of the new entry
+     * @return a new {@code EntryStream} instance with the prepended entry
      */
-    public <C extends Collection<V>> Map<K, C> groupByKey(final Collector<V, ?, C> collector) {
-        return groupByKey((SupplierX<Map<K, C>>) HashMap::new, collector);
+    public EntryStream<K, V> unshift(final K key, final V value) {
+        return wrap(Stream.concat(Stream.of(ofEntry(key, value)), stream));
     }
 
     /**
-     * Groups the key-value pairs by key, collecting values using the provided {@link Collector} and {@link Map}
-     * factory.
+     * Converts a {@link Map.Entry} to an {@link AbstractMap.SimpleImmutableEntry}.
      *
-     * @param mapFactory a {@link SupplierX} that returns a new, empty {@link Map} of the appropriate type
-     * @param collector  a {@link Collector} to accumulate the values for each key
-     * @param <C>        the type of the collection holding the values
-     * @param <M>        the type of the resulting map
-     * @return a {@link Map} where keys are the original keys and values are collections of corresponding values
+     * @param entry the {@link Map.Entry} to convert
+     * @param <K>   the type of keys
+     * @param <V>   the type of values
+     * @return an {@link AbstractMap.SimpleImmutableEntry}
      */
-    public <C extends Collection<V>, M extends Map<K, C>> M groupByKey(
-            final SupplierX<M> mapFactory,
-            final Collector<V, ?, C> collector) {
-        return super.collect(
-                Collectors.groupingBy(
-                        Map.Entry::getKey,
-                        mapFactory,
-                        CollectorKit.transform(
-                                ArrayList::new,
-                                s -> s.stream().map(Map.Entry::getValue).collect(collector))));
+    static <K, V> Map.Entry<K, V> ofEntry(final Map.Entry<K, V> entry) {
+        return ObjectKit.defaultIfNull(entry, e -> ofEntry(e.getKey(), e.getValue()), (Map.Entry<K, V>) EMPTY_ENTRY);
     }
 
     /**
-     * Performs the given action for each key-value pair in the stream.
+     * Creates an {@link AbstractMap.SimpleImmutableEntry} from a key and a value.
      *
-     * @param consumer the {@link BiConsumerX} to apply to each key-value pair
+     * @param key   the key
+     * @param value the value
+     * @param <K>   the type of the key
+     * @param <V>   the type of the value
+     * @return an {@link AbstractMap.SimpleImmutableEntry}
      */
-    public void forEach(final BiConsumerX<K, V> consumer) {
-        Objects.requireNonNull(consumer);
-        super.forEach(e -> consumer.accept(e.getKey(), e.getValue()));
+    static <K, V> Map.Entry<K, V> ofEntry(final K key, final V value) {
+        return new AbstractMap.SimpleImmutableEntry<>(key, value);
     }
 
     /**
-     * Returns a new {@code EntryStream} with keys and values swapped.
+     * Returns a {@link BinaryOperatorX} that throws an {@link IllegalStateException} if a duplicate key is encountered
+     * during a merge operation.
      *
-     * @return a new {@code EntryStream} with inverted key-value pairs
+     * @param <T> the type of the elements
+     * @return a {@link BinaryOperatorX} that rejects duplicate keys
      */
-    public EntryStream<V, K> inverse() {
-        return new EntryStream<>(stream.map(e -> ofEntry(e.getValue(), e.getKey())));
-    }
-
-    /**
-     * Collects the keys of this stream using the provided {@link Collector}.
-     *
-     * @param collector the {@link Collector} to accumulate the keys
-     * @param <R>       the type of the result from the collector
-     * @return the result of the collection
-     */
-    public <R> R collectKeys(final Collector<K, ?, R> collector) {
-        return toKeyStream().collect(collector);
-    }
-
-    /**
-     * Collects the values of this stream using the provided {@link Collector}.
-     *
-     * @param collector the {@link Collector} to accumulate the values
-     * @param <R>       the type of the result from the collector
-     * @return the result of the collection
-     */
-    public <R> R collectValues(final Collector<V, ?, R> collector) {
-        return toValueStream().collect(collector);
-    }
-
-    /**
-     * Returns whether any key-value pair in this stream matches the given predicate.
-     *
-     * @param predicate a {@link BiPredicateX} to apply to each key-value pair to determine if a match exists
-     * @return {@code true} if any key-value pair matches the predicate, {@code false} otherwise
-     */
-    public boolean anyMatch(final BiPredicateX<? super K, ? super V> predicate) {
-        return super.anyMatch(e -> predicate.test(e.getKey(), e.getValue()));
-    }
-
-    /**
-     * Returns whether all key-value pairs in this stream match the given predicate.
-     *
-     * @param predicate a {@link BiPredicateX} to apply to each key-value pair to determine if all match
-     * @return {@code true} if all key-value pairs match the predicate, {@code false} otherwise
-     */
-    public boolean allMatch(final BiPredicateX<? super K, ? super V> predicate) {
-        Objects.requireNonNull(predicate);
-        return super.allMatch(e -> predicate.test(e.getKey(), e.getValue()));
-    }
-
-    /**
-     * Returns whether no key-value pairs in this stream match the given predicate.
-     *
-     * @param predicate a {@link BiPredicateX} to apply to each key-value pair to determine if none match
-     * @return {@code true} if no key-value pair matches the predicate, {@code false} otherwise
-     */
-    public boolean noneMatch(final BiPredicateX<? super K, ? super V> predicate) {
-        Objects.requireNonNull(predicate);
-        return super.noneMatch(e -> predicate.test(e.getKey(), e.getValue()));
-    }
-
-    /**
-     * Wraps a given {@link Stream} of {@link Map.Entry} objects into a new {@code EntryStream} instance.
-     *
-     * @param stream the {@link Stream} of {@link Map.Entry} objects to wrap
-     * @return a new {@code EntryStream} instance wrapping the provided stream
-     */
-    @Override
-    public EntryStream<K, V> wrap(final Stream<Map.Entry<K, V>> stream) {
-        return new EntryStream<>(stream);
+    private static <T> BinaryOperatorX<T> throwingMerger() {
+        return (u, v) -> {
+            throw new IllegalStateException(String.format("Duplicate data %s", u));
+        };
     }
 
 }

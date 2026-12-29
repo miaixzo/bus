@@ -122,13 +122,13 @@ public class SimpleCollector<T, A, R> implements Collector<T, A, R> {
     }
 
     /**
-     * Returns a {@code SupplierX} that creates and returns a new mutable result container.
+     * Returns a {@code Set} of {@link Characteristics} indicating properties of the Collector.
      *
-     * @return the supplier function
+     * @return the characteristics of this collector
      */
     @Override
-    public SupplierX<A> supplier() {
-        return supplier;
+    public Set<Characteristics> characteristics() {
+        return characteristics;
     }
 
     /**
@@ -153,13 +153,13 @@ public class SimpleCollector<T, A, R> implements Collector<T, A, R> {
     }
 
     /**
-     * Returns a {@code Set} of {@link Characteristics} indicating properties of the Collector.
+     * Returns a {@code SupplierX} that creates and returns a new mutable result container.
      *
-     * @return the characteristics of this collector
+     * @return the supplier function
      */
     @Override
-    public Set<Characteristics> characteristics() {
-        return characteristics;
+    public SupplierX<A> supplier() {
+        return supplier;
     }
 
 }

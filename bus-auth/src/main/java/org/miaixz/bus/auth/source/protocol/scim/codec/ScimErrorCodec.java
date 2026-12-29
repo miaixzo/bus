@@ -77,19 +77,6 @@ public class ScimErrorCodec {
     }
 
     /**
-     * Adds a present optional string to the Error JSON object.
-     *
-     * @param values target members
-     * @param name   exact standard wire member name
-     * @param value  optional text value
-     */
-    private static void put(final Map<String, JsonValue> values, final String name, final Optional<String> value) {
-        if (!value.isEmpty()) {
-            values.put(name, new JsonValue.StringValue(value.getOrThrow()));
-        }
-    }
-
-    /**
      * Decodes one already parsed RFC 7644 Error object into the typed protocol model.
      *
      * @param object implementation-neutral Error JSON object
@@ -138,6 +125,19 @@ public class ScimErrorCodec {
         return Response.builder().request(origin).code(status).headers(
                 Headers.of(Http.Header.CACHE_CONTROL, Http.Cache.NO_STORE, Http.Header.PRAGMA, Http.Cache.NO_CACHE))
                 .body(Body.of(body, MediaType.APPLICATION_SCIM_JSON_TYPE)).build();
+    }
+
+    /**
+     * Adds a present optional string to the Error JSON object.
+     *
+     * @param values target members
+     * @param name   exact standard wire member name
+     * @param value  optional text value
+     */
+    private static void put(final Map<String, JsonValue> values, final String name, final Optional<String> value) {
+        if (!value.isEmpty()) {
+            values.put(name, new JsonValue.StringValue(value.getOrThrow()));
+        }
     }
 
     /**

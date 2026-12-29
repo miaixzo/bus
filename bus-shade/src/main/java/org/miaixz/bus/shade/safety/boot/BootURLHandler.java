@@ -102,6 +102,31 @@ public class BootURLHandler extends Handler {
     }
 
     /**
+     * Opens a connection to the specified URL. If the URL corresponds to an indexed encrypted resource within a JAR, it
+     * returns a {@link BootURLConnection} to handle on-the-fly decryption. Otherwise, it delegates to the superclass's
+     * {@code openConnection} method.
+     *
+     * @param url The URL to open a connection to.
+     * @return A {@link URLConnection} for the specified URL.
+     * @throws IOException If an I/O error occurs.
+     */
+    @Override
+    protected URLConnection openConnection(URL url) throws IOException {
+        URLConnection urlConnection = super.openConnection(url);
+        String name = entryName(url);
+        if (null != name && indexes.contains(name) && urlConnection instanceof JarURLConnection) {
+            Logger.trace(
+                    true,
+                    "Shade",
+                    "Boot encrypted resource connection opened: protocol={}, resourceChars={}",
+                    url.getProtocol(),
+                    url.toString().length());
+            return new BootURLConnection((JarURLConnection) urlConnection, decryptorProvider, encryptorProvider, key);
+        }
+        return urlConnection;
+    }
+
+    /**
      * Resolves the archive entry name of a URL, supporting both the {@code jar:file:...!/entry} form and the nested
      * {@code jar:nested:.../!entry!/entry} form used by Spring Boot 3.2 and later.
      *
@@ -136,31 +161,6 @@ public class BootURLHandler extends Handler {
             name = name.substring(1);
         }
         return name;
-    }
-
-    /**
-     * Opens a connection to the specified URL. If the URL corresponds to an indexed encrypted resource within a JAR, it
-     * returns a {@link BootURLConnection} to handle on-the-fly decryption. Otherwise, it delegates to the superclass's
-     * {@code openConnection} method.
-     *
-     * @param url The URL to open a connection to.
-     * @return A {@link URLConnection} for the specified URL.
-     * @throws IOException If an I/O error occurs.
-     */
-    @Override
-    protected URLConnection openConnection(URL url) throws IOException {
-        URLConnection urlConnection = super.openConnection(url);
-        String name = entryName(url);
-        if (null != name && indexes.contains(name) && urlConnection instanceof JarURLConnection) {
-            Logger.trace(
-                    true,
-                    "Shade",
-                    "Boot encrypted resource connection opened: protocol={}, resourceChars={}",
-                    url.getProtocol(),
-                    url.toString().length());
-            return new BootURLConnection((JarURLConnection) urlConnection, decryptorProvider, encryptorProvider, key);
-        }
-        return urlConnection;
     }
 
 }

@@ -53,6 +53,21 @@ public record Http2AlternateService(String origin, String value) {
     }
 
     /**
+     * Encodes this value as immutable ALTSVC payload bytes.
+     *
+     * @return immutable bytes containing the two-byte origin length, origin, and Alt-Svc field content
+     */
+    public ByteString encodeBytes() {
+        final ByteString originBytes = ByteString.encodeUtf8(origin);
+        final ByteString valueBytes = ByteString.encodeUtf8(value);
+        final Buffer payload = new Buffer();
+        payload.writeShort(originBytes.size());
+        payload.write(originBytes);
+        payload.write(valueBytes);
+        return payload.readByteString();
+    }
+
+    /**
      * Creates an ALTSVC value.
      *
      * @param origin UTF-8 ALTSVC origin field
@@ -86,23 +101,6 @@ public record Http2AlternateService(String origin, String value) {
         final ByteString originBytes = checkedPayload.substring(Normal._2, valueOffset);
         final ByteString valueBytes = checkedPayload.substring(valueOffset);
         return fromBytes(originBytes, valueBytes, streamId);
-    }
-
-    /**
-     * Creates an ALTSVC value from decoded byte fields.
-     *
-     * @param originBytes UTF-8 bytes for the origin field
-     * @param valueBytes  remaining UTF-8 Alt-Svc field bytes
-     * @param streamId    frame stream id
-     * @return decoded value after stream-context validation
-     */
-    private static Http2AlternateService fromBytes(
-            final ByteString originBytes,
-            final ByteString valueBytes,
-            final int streamId) {
-        final Http2AlternateService service = new Http2AlternateService(originBytes.utf8(), valueBytes.utf8());
-        validateStreamContext(streamId, service);
-        return service;
     }
 
     /**
@@ -153,6 +151,37 @@ public record Http2AlternateService(String origin, String value) {
     }
 
     /**
+     * Creates an ALTSVC value from decoded byte fields.
+     *
+     * @param originBytes UTF-8 bytes for the origin field
+     * @param valueBytes  remaining UTF-8 Alt-Svc field bytes
+     * @param streamId    frame stream id
+     * @return decoded value after stream-context validation
+     */
+    private static Http2AlternateService fromBytes(
+            final ByteString originBytes,
+            final ByteString valueBytes,
+            final int streamId) {
+        final Http2AlternateService service = new Http2AlternateService(originBytes.utf8(), valueBytes.utf8());
+        validateStreamContext(streamId, service);
+        return service;
+    }
+
+    /**
+     * Reads an immutable byte slice without consuming the source buffer.
+     *
+     * @param payload   source buffer retained unchanged
+     * @param offset    slice offset
+     * @param byteCount slice byte count
+     * @return immutable copy of the requested byte range
+     */
+    private static ByteString readByteString(final Buffer payload, final long offset, final long byteCount) {
+        final Buffer view = new Buffer();
+        payload.copyTo(view, offset, byteCount);
+        return view.readByteString();
+    }
+
+    /**
      * Reads the big-endian unsigned origin length from immutable bytes.
      *
      * @param payload immutable ALTSVC bytes containing at least the two-byte prefix
@@ -172,35 +201,6 @@ public record Http2AlternateService(String origin, String value) {
     private static int unsignedShort(final Buffer payload) {
         return ((payload.getByte(Normal._0) & Builder.UNSIGNED_BYTE_MASK) << Normal._8)
                 | (payload.getByte(Normal._1) & Builder.UNSIGNED_BYTE_MASK);
-    }
-
-    /**
-     * Reads an immutable byte slice without consuming the source buffer.
-     *
-     * @param payload   source buffer retained unchanged
-     * @param offset    slice offset
-     * @param byteCount slice byte count
-     * @return immutable copy of the requested byte range
-     */
-    private static ByteString readByteString(final Buffer payload, final long offset, final long byteCount) {
-        final Buffer view = new Buffer();
-        payload.copyTo(view, offset, byteCount);
-        return view.readByteString();
-    }
-
-    /**
-     * Encodes this value as immutable ALTSVC payload bytes.
-     *
-     * @return immutable bytes containing the two-byte origin length, origin, and Alt-Svc field content
-     */
-    public ByteString encodeBytes() {
-        final ByteString originBytes = ByteString.encodeUtf8(origin);
-        final ByteString valueBytes = ByteString.encodeUtf8(value);
-        final Buffer payload = new Buffer();
-        payload.writeShort(originBytes.size());
-        payload.write(originBytes);
-        payload.write(valueBytes);
-        return payload.readByteString();
     }
 
 }

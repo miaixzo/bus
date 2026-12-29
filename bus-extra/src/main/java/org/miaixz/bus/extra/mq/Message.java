@@ -33,29 +33,12 @@ import org.miaixz.bus.core.xyz.StringKit;
 public interface Message {
 
     /**
-     * Retrieves the topic associated with this message. The topic is used to categorize messages and for routing in MQ
-     * systems.
-     *
-     * @return The topic of the message as a {@link String}.
-     */
-    String topic();
-
-    /**
      * Retrieves the raw content of the message as a byte array. This method provides the message payload in its
      * original binary format.
      *
      * @return The message content as a {@code byte[]}.
      */
     byte[] content();
-
-    /**
-     * Returns the string headers carried in the broker's native message metadata.
-     *
-     * @return message headers, empty when no headers were supplied
-     */
-    default Map<String, String> headers() {
-        return Map.of();
-    }
 
     /**
      * Retrieves the message content as a string, decoding it using the specified character set. This is a convenience
@@ -67,5 +50,22 @@ public interface Message {
     default String content(final Charset charset) {
         return StringKit.toString(charset, charset);
     }
+
+    /**
+     * Returns the string headers carried in the broker's native message metadata.
+     *
+     * @return message headers, empty when no headers were supplied
+     */
+    default Map<String, String> headers() {
+        return Map.of();
+    }
+
+    /**
+     * Retrieves the topic associated with this message. The topic is used to categorize messages and for routing in MQ
+     * systems.
+     *
+     * @return The topic of the message as a {@link String}.
+     */
+    String topic();
 
 }

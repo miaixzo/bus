@@ -70,6 +70,17 @@ public enum BuildStatus {
     private static JacksonJsonEnumCodec<BuildStatus> enumCodec = new JacksonJsonEnumCodec<>(BuildStatus.class);
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (enumCodec.toString(this));
+    }
+
+    /**
      * Returns the value.
      *
      * @param value the value value
@@ -89,17 +100,6 @@ public enum BuildStatus {
 
     @JsonValue
     public String toValue() {
-        return (enumCodec.toString(this));
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
         return (enumCodec.toString(this));
     }
 

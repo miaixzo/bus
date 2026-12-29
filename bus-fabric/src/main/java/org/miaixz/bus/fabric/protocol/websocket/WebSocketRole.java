@@ -37,21 +37,21 @@ public enum WebSocketRole {
     SERVER;
 
     /**
-     * Returns whether outbound frames must be masked.
-     *
-     * @return true when writer must mask frames
-     */
-    public boolean writerMask() {
-        return this == CLIENT;
-    }
-
-    /**
      * Returns whether inbound frames are expected to be masked.
      *
      * @return true when reader expects masked frames
      */
     public boolean readerExpectMasked() {
         return this == SERVER;
+    }
+
+    /**
+     * Returns whether outbound frames must be masked.
+     *
+     * @return true when writer must mask frames
+     */
+    public boolean writerMask() {
+        return this == CLIENT;
     }
 
 }

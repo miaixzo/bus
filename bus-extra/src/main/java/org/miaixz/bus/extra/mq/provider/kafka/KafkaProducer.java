@@ -67,6 +67,46 @@ public class KafkaProducer implements Producer {
     }
 
     /**
+     * Closes the underlying Kafka producer and releases all associated resources. This method ensures that all buffered
+     * records are sent and the producer is properly shut down.
+     *
+     * @throws IOException if an I/O error occurs during closing (though Kafka producer typically handles this
+     *                     internally).
+     */
+    @Override
+    public void close() throws IOException {
+        final long startedAt = System.nanoTime();
+        Logger.debug(true, "Extra", "Kafka producer close requested");
+        try {
+            IoKit.nullSafeClose(this.producer);
+            Logger.debug(
+                    false,
+                    "Extra",
+                    "Kafka producer closed: elapsedMs={}",
+                    (System.nanoTime() - startedAt) / 1_000_000L);
+        } catch (IOException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "Kafka producer close failed: exception={}, elapsedMs={}",
+                    e.getClass().getSimpleName(),
+                    (System.nanoTime() - startedAt) / 1_000_000L);
+            throw e;
+        }
+    }
+
+    /**
+     * Reports support for native message headers.
+     *
+     * @return true because this adapter maps headers to broker metadata
+     */
+    @Override
+    public boolean headers() {
+        return true;
+    }
+
+    /**
      * Sends a {@link Message} to the specified Kafka topic. The message's topic and content are used to create a
      * {@link ProducerRecord} which is then sent by the underlying Kafka producer.
      *
@@ -102,46 +142,6 @@ public class KafkaProducer implements Producer {
                     "Kafka send failed: topic={}, messageBytes={}, exception={}, elapsedMs={}",
                     message.topic(),
                     content == null ? 0 : content.length,
-                    e.getClass().getSimpleName(),
-                    (System.nanoTime() - startedAt) / 1_000_000L);
-            throw e;
-        }
-    }
-
-    /**
-     * Reports support for native message headers.
-     *
-     * @return true because this adapter maps headers to broker metadata
-     */
-    @Override
-    public boolean headers() {
-        return true;
-    }
-
-    /**
-     * Closes the underlying Kafka producer and releases all associated resources. This method ensures that all buffered
-     * records are sent and the producer is properly shut down.
-     *
-     * @throws IOException if an I/O error occurs during closing (though Kafka producer typically handles this
-     *                     internally).
-     */
-    @Override
-    public void close() throws IOException {
-        final long startedAt = System.nanoTime();
-        Logger.debug(true, "Extra", "Kafka producer close requested");
-        try {
-            IoKit.nullSafeClose(this.producer);
-            Logger.debug(
-                    false,
-                    "Extra",
-                    "Kafka producer closed: elapsedMs={}",
-                    (System.nanoTime() - startedAt) / 1_000_000L);
-        } catch (IOException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "Kafka producer close failed: exception={}, elapsedMs={}",
                     e.getClass().getSimpleName(),
                     (System.nanoTime() - startedAt) / 1_000_000L);
             throw e;

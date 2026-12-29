@@ -134,52 +134,109 @@ public class AntPathMatcher {
     }
 
     /**
-     * Sets the path separator to use for pattern matching.
+     * Combines two patterns into a new pattern.
      *
-     * @param pathSeparator The separator. If {@code null}, the default separator "/" is used.
-     * @return this instance for chaining.
+     * @param pattern1 the first pattern
+     * @param pattern2 the second pattern
+     * @return the combination of the two patterns
+     * @throws IllegalArgumentException if the two patterns cannot be combined
      */
-    public AntPathMatcher setPathSeparator(String pathSeparator) {
-        if (null == pathSeparator) {
-            pathSeparator = DEFAULT_PATH_SEPARATOR;
+    public String combine(final String pattern1, final String pattern2) {
+        if (StringKit.isEmpty(pattern1) && StringKit.isEmpty(pattern2)) {
+            return Normal.EMPTY;
         }
-        this.pathSeparator = pathSeparator;
-        this.pathSeparatorPatternCache = new PathSeparatorPatternCache(this.pathSeparator);
-        return this;
+        if (StringKit.isEmpty(pattern1)) {
+            return pattern2;
+        }
+        if (StringKit.isEmpty(pattern2)) {
+            return pattern1;
+        }
+
+        final boolean pattern1ContainsUriVar = (pattern1.indexOf(Symbol.C_BRACE_LEFT) != -1);
+        if (!pattern1.equals(pattern2) && !pattern1ContainsUriVar && match(pattern1, pattern2)) {
+            return pattern2;
+        }
+
+        if (pattern1.endsWith(this.pathSeparatorPatternCache.getEndsOnWildCard())) {
+            return concat(pattern1.substring(0, pattern1.length() - 2), pattern2);
+        }
+
+        if (pattern1.endsWith(this.pathSeparatorPatternCache.getEndsOnDoubleWildCard())) {
+            return concat(pattern1, pattern2);
+        }
+
+        final int starDotPos1 = pattern1.indexOf("*.");
+        if (pattern1ContainsUriVar || starDotPos1 == -1 || this.pathSeparator.equals(Symbol.DOT)) {
+            return concat(pattern1, pattern2);
+        }
+
+        final String ext1 = pattern1.substring(starDotPos1 + 1);
+        final int dotPos2 = pattern2.indexOf(Symbol.C_DOT);
+        final String file2 = (dotPos2 == -1 ? pattern2 : pattern2.substring(0, dotPos2));
+        final String ext2 = (dotPos2 == -1 ? Normal.EMPTY : pattern2.substring(dotPos2));
+        final boolean ext1All = (ext1.equals(".*") || ext1.isEmpty());
+        final boolean ext2All = (ext2.equals(".*") || ext2.isEmpty());
+        if (!ext1All && !ext2All) {
+            throw new IllegalArgumentException("Cannot combine patterns: " + pattern1 + " vs " + pattern2);
+        }
+        final String ext = (ext1All ? ext2 : ext1);
+        return file2 + ext;
     }
 
     /**
-     * Sets whether the matching should be case-sensitive. Default is {@code true}.
+     * Given a pattern and a full path, extracts the part of the path that matches the wildcard pattern.
      *
-     * @param caseSensitive {@code true} for case-sensitive matching, {@code false} for case-insensitive.
-     * @return this instance for chaining.
+     * @param pattern The pattern.
+     * @param path    The full path.
+     * @return The extracted path segment that corresponds to the wildcards.
      */
-    public AntPathMatcher setCaseSensitive(final boolean caseSensitive) {
-        this.caseSensitive = caseSensitive;
-        return this;
+    public String extractPathWithinPattern(final String pattern, final String path) {
+        final String[] patternParts = tokenizePath(pattern);
+        final String[] pathParts = tokenizePath(path);
+        final StringBuilder builder = new StringBuilder();
+        boolean pathStarted = false;
+
+        for (int segment = 0; segment < patternParts.length; segment++) {
+            final String patternPart = patternParts[segment];
+            if (patternPart.indexOf(Symbol.C_STAR) > -1 || patternPart.indexOf(Symbol.C_QUESTION_MARK) > -1) {
+                for (; segment < pathParts.length; segment++) {
+                    if (pathStarted || (segment == 0 && !pattern.startsWith(this.pathSeparator))) {
+                        builder.append(this.pathSeparator);
+                    }
+                    builder.append(pathParts[segment]);
+                    pathStarted = true;
+                }
+            }
+        }
+        return builder.toString();
     }
 
     /**
-     * Sets whether to trim tokens from the path and pattern before matching. Default is {@code false}.
+     * Extracts URI template variables from a path based on a pattern.
      *
-     * @param trimTokens {@code true} to trim whitespace from path segments.
-     * @return this instance for chaining.
+     * @param pattern The pattern with URI templates.
+     * @param path    The path to extract variables from.
+     * @return A map of variable names to their values.
+     * @throws IllegalStateException if the pattern does not match the path.
      */
-    public AntPathMatcher setTrimTokens(final boolean trimTokens) {
-        this.trimTokens = trimTokens;
-        return this;
+    public Map<String, String> extractUriTemplateVariables(final String pattern, final String path) {
+        final Map<String, String> variables = new LinkedHashMap<>();
+        final boolean result = doMatch(pattern, path, true, variables);
+        if (!result) {
+            throw new IllegalStateException(
+                    "Pattern \"" + pattern + "\" is not a match for \"" + path + Symbol.DOUBLE_QUOTES);
+        }
+        return variables;
     }
 
     /**
-     * Specify whether to cache parsed pattern metadata. A value of {@code true} activates an unlimited pattern cache; a
-     * value of {@code false} turns the pattern cache off completely.
+     * Given a full path, returns a {@link Comparator} suitable for sorting patterns in order of specificity.
      *
-     * @param cachePatterns whether to cache patterns.
-     * @return this instance for chaining.
+     * @param path the full path to use for comparison
+     * @return a comparator capable of sorting patterns in order of specificity.
      */
-    public AntPathMatcher setCachePatterns(final boolean cachePatterns) {
-        this.cachePatterns = cachePatterns;
-        return this;
+    public Comparator<String> getPatternComparator(final String path) {
+        return new AntPatternComparator(path);
     }
 
     /**
@@ -230,6 +287,55 @@ public class AntPathMatcher {
      */
     public boolean matchStart(final String pattern, final String path) {
         return doMatch(pattern, path, false, null);
+    }
+
+    /**
+     * Specify whether to cache parsed pattern metadata. A value of {@code true} activates an unlimited pattern cache; a
+     * value of {@code false} turns the pattern cache off completely.
+     *
+     * @param cachePatterns whether to cache patterns.
+     * @return this instance for chaining.
+     */
+    public AntPathMatcher setCachePatterns(final boolean cachePatterns) {
+        this.cachePatterns = cachePatterns;
+        return this;
+    }
+
+    /**
+     * Sets whether the matching should be case-sensitive. Default is {@code true}.
+     *
+     * @param caseSensitive {@code true} for case-sensitive matching, {@code false} for case-insensitive.
+     * @return this instance for chaining.
+     */
+    public AntPathMatcher setCaseSensitive(final boolean caseSensitive) {
+        this.caseSensitive = caseSensitive;
+        return this;
+    }
+
+    /**
+     * Sets the path separator to use for pattern matching.
+     *
+     * @param pathSeparator The separator. If {@code null}, the default separator "/" is used.
+     * @return this instance for chaining.
+     */
+    public AntPathMatcher setPathSeparator(String pathSeparator) {
+        if (null == pathSeparator) {
+            pathSeparator = DEFAULT_PATH_SEPARATOR;
+        }
+        this.pathSeparator = pathSeparator;
+        this.pathSeparatorPatternCache = new PathSeparatorPatternCache(this.pathSeparator);
+        return this;
+    }
+
+    /**
+     * Sets whether to trim tokens from the path and pattern before matching. Default is {@code false}.
+     *
+     * @param trimTokens {@code true} to trim whitespace from path segments.
+     * @return this instance for chaining.
+     */
+    public AntPathMatcher setTrimTokens(final boolean trimTokens) {
+        this.trimTokens = trimTokens;
+        return this;
     }
 
     /**
@@ -372,6 +478,95 @@ public class AntPathMatcher {
     }
 
     /**
+     * Builds or retrieves a cached {@link AntPathStringMatcher} for the given pattern.
+     *
+     * @param pattern the pattern to match against
+     * @return a corresponding {@link AntPathStringMatcher}.
+     */
+    protected AntPathStringMatcher getStringMatcher(final String pattern) {
+        AntPathStringMatcher matcher = null;
+        final Boolean cachePatterns = this.cachePatterns;
+        if (cachePatterns == null || cachePatterns) {
+            matcher = this.stringMatcherCache.get(pattern);
+        }
+        if (matcher == null) {
+            matcher = new AntPathStringMatcher(pattern, this.caseSensitive);
+            if (cachePatterns == null && this.stringMatcherCache.size() >= CACHE_TURNOFF_THRESHOLD) {
+                deactivatePatternCache();
+                return matcher;
+            }
+            if (cachePatterns == null || cachePatterns) {
+                this.stringMatcherCache.put(pattern, matcher);
+            }
+        }
+        return matcher;
+    }
+
+    /**
+     * Tokenizes the given path into parts, using the configured path separator.
+     *
+     * @param path the path to tokenize
+     * @return the tokenized path parts
+     */
+    protected String[] tokenizePath(final String path) {
+        return CharsBacker.split(path, this.pathSeparator, this.trimTokens, true).toArray(Normal.EMPTY_STRING_ARRAY);
+    }
+
+    /**
+     * Tokenizes the given path pattern into parts, using the configured path separator.
+     *
+     * @param pattern the pattern to tokenize
+     * @return the tokenized pattern parts
+     */
+    protected String[] tokenizePattern(final String pattern) {
+        String[] tokenized = null;
+        final Boolean cachePatterns = this.cachePatterns;
+        if (cachePatterns == null || cachePatterns) {
+            tokenized = this.tokenizedPatternCache.get(pattern);
+        }
+        if (tokenized == null) {
+            tokenized = tokenizePath(pattern);
+            if (cachePatterns == null && this.tokenizedPatternCache.size() >= CACHE_TURNOFF_THRESHOLD) {
+                deactivatePatternCache();
+                return tokenized;
+            }
+            if (cachePatterns == null || cachePatterns) {
+                this.tokenizedPatternCache.put(pattern, tokenized);
+            }
+        }
+        return tokenized;
+    }
+
+    /**
+     * Concatenates two path fragments while preserving separator semantics.
+     *
+     * @param path1 the first path fragment
+     * @param path2 the second path fragment
+     * @return the combined path string
+     */
+    private String concat(final String path1, final String path2) {
+        final boolean path1EndsWithSeparator = path1.endsWith(this.pathSeparator);
+        final boolean path2StartsWithSeparator = path2.startsWith(this.pathSeparator);
+
+        if (path1EndsWithSeparator && path2StartsWithSeparator) {
+            return path1 + path2.substring(1);
+        } else if (path1EndsWithSeparator || path2StartsWithSeparator) {
+            return path1 + path2;
+        } else {
+            return path1 + this.pathSeparator + path2;
+        }
+    }
+
+    /**
+     * Disables internal pattern caches once the configured threshold has been exceeded.
+     */
+    private void deactivatePatternCache() {
+        this.cachePatterns = false;
+        this.tokenizedPatternCache.clear();
+        this.stringMatcherCache.clear();
+    }
+
+    /**
      * Determines whether the path can still match the supplied tokenized pattern segments.
      *
      * @param path     the path being evaluated
@@ -392,6 +587,36 @@ public class AntPathMatcher {
             }
         }
         return true;
+    }
+
+    /**
+     * Tests whether the supplied character is treated as a wildcard in Ant-style matching.
+     *
+     * @param c the character to evaluate
+     * @return {@code true} if the character is a wildcard
+     */
+    private boolean isWildcardChar(final char c) {
+        for (final char candidate : WILDCARD_CHARS) {
+            if (c == candidate) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Tests whether a string does not match a pattern.
+     *
+     * @param pattern              the pattern to match against
+     * @param text                 the string to match
+     * @param uriTemplateVariables a map to capture URI template variables
+     * @return {@code true} if the string does not match, {@code false} otherwise.
+     */
+    private boolean notMatchStrings(
+            final String pattern,
+            final String text,
+            final Map<String, String> uriTemplateVariables) {
+        return !getStringMatcher(pattern).matchStrings(text, uriTemplateVariables);
     }
 
     /**
@@ -434,231 +659,6 @@ public class AntPathMatcher {
             skipped += separator.length();
         }
         return skipped;
-    }
-
-    /**
-     * Tests whether the supplied character is treated as a wildcard in Ant-style matching.
-     *
-     * @param c the character to evaluate
-     * @return {@code true} if the character is a wildcard
-     */
-    private boolean isWildcardChar(final char c) {
-        for (final char candidate : WILDCARD_CHARS) {
-            if (c == candidate) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Tokenizes the given path pattern into parts, using the configured path separator.
-     *
-     * @param pattern the pattern to tokenize
-     * @return the tokenized pattern parts
-     */
-    protected String[] tokenizePattern(final String pattern) {
-        String[] tokenized = null;
-        final Boolean cachePatterns = this.cachePatterns;
-        if (cachePatterns == null || cachePatterns) {
-            tokenized = this.tokenizedPatternCache.get(pattern);
-        }
-        if (tokenized == null) {
-            tokenized = tokenizePath(pattern);
-            if (cachePatterns == null && this.tokenizedPatternCache.size() >= CACHE_TURNOFF_THRESHOLD) {
-                deactivatePatternCache();
-                return tokenized;
-            }
-            if (cachePatterns == null || cachePatterns) {
-                this.tokenizedPatternCache.put(pattern, tokenized);
-            }
-        }
-        return tokenized;
-    }
-
-    /**
-     * Disables internal pattern caches once the configured threshold has been exceeded.
-     */
-    private void deactivatePatternCache() {
-        this.cachePatterns = false;
-        this.tokenizedPatternCache.clear();
-        this.stringMatcherCache.clear();
-    }
-
-    /**
-     * Tokenizes the given path into parts, using the configured path separator.
-     *
-     * @param path the path to tokenize
-     * @return the tokenized path parts
-     */
-    protected String[] tokenizePath(final String path) {
-        return CharsBacker.split(path, this.pathSeparator, this.trimTokens, true).toArray(Normal.EMPTY_STRING_ARRAY);
-    }
-
-    /**
-     * Tests whether a string does not match a pattern.
-     *
-     * @param pattern              the pattern to match against
-     * @param text                 the string to match
-     * @param uriTemplateVariables a map to capture URI template variables
-     * @return {@code true} if the string does not match, {@code false} otherwise.
-     */
-    private boolean notMatchStrings(
-            final String pattern,
-            final String text,
-            final Map<String, String> uriTemplateVariables) {
-        return !getStringMatcher(pattern).matchStrings(text, uriTemplateVariables);
-    }
-
-    /**
-     * Builds or retrieves a cached {@link AntPathStringMatcher} for the given pattern.
-     *
-     * @param pattern the pattern to match against
-     * @return a corresponding {@link AntPathStringMatcher}.
-     */
-    protected AntPathStringMatcher getStringMatcher(final String pattern) {
-        AntPathStringMatcher matcher = null;
-        final Boolean cachePatterns = this.cachePatterns;
-        if (cachePatterns == null || cachePatterns) {
-            matcher = this.stringMatcherCache.get(pattern);
-        }
-        if (matcher == null) {
-            matcher = new AntPathStringMatcher(pattern, this.caseSensitive);
-            if (cachePatterns == null && this.stringMatcherCache.size() >= CACHE_TURNOFF_THRESHOLD) {
-                deactivatePatternCache();
-                return matcher;
-            }
-            if (cachePatterns == null || cachePatterns) {
-                this.stringMatcherCache.put(pattern, matcher);
-            }
-        }
-        return matcher;
-    }
-
-    /**
-     * Given a pattern and a full path, extracts the part of the path that matches the wildcard pattern.
-     *
-     * @param pattern The pattern.
-     * @param path    The full path.
-     * @return The extracted path segment that corresponds to the wildcards.
-     */
-    public String extractPathWithinPattern(final String pattern, final String path) {
-        final String[] patternParts = tokenizePath(pattern);
-        final String[] pathParts = tokenizePath(path);
-        final StringBuilder builder = new StringBuilder();
-        boolean pathStarted = false;
-
-        for (int segment = 0; segment < patternParts.length; segment++) {
-            final String patternPart = patternParts[segment];
-            if (patternPart.indexOf(Symbol.C_STAR) > -1 || patternPart.indexOf(Symbol.C_QUESTION_MARK) > -1) {
-                for (; segment < pathParts.length; segment++) {
-                    if (pathStarted || (segment == 0 && !pattern.startsWith(this.pathSeparator))) {
-                        builder.append(this.pathSeparator);
-                    }
-                    builder.append(pathParts[segment]);
-                    pathStarted = true;
-                }
-            }
-        }
-        return builder.toString();
-    }
-
-    /**
-     * Extracts URI template variables from a path based on a pattern.
-     *
-     * @param pattern The pattern with URI templates.
-     * @param path    The path to extract variables from.
-     * @return A map of variable names to their values.
-     * @throws IllegalStateException if the pattern does not match the path.
-     */
-    public Map<String, String> extractUriTemplateVariables(final String pattern, final String path) {
-        final Map<String, String> variables = new LinkedHashMap<>();
-        final boolean result = doMatch(pattern, path, true, variables);
-        if (!result) {
-            throw new IllegalStateException(
-                    "Pattern \"" + pattern + "\" is not a match for \"" + path + Symbol.DOUBLE_QUOTES);
-        }
-        return variables;
-    }
-
-    /**
-     * Combines two patterns into a new pattern.
-     *
-     * @param pattern1 the first pattern
-     * @param pattern2 the second pattern
-     * @return the combination of the two patterns
-     * @throws IllegalArgumentException if the two patterns cannot be combined
-     */
-    public String combine(final String pattern1, final String pattern2) {
-        if (StringKit.isEmpty(pattern1) && StringKit.isEmpty(pattern2)) {
-            return Normal.EMPTY;
-        }
-        if (StringKit.isEmpty(pattern1)) {
-            return pattern2;
-        }
-        if (StringKit.isEmpty(pattern2)) {
-            return pattern1;
-        }
-
-        final boolean pattern1ContainsUriVar = (pattern1.indexOf(Symbol.C_BRACE_LEFT) != -1);
-        if (!pattern1.equals(pattern2) && !pattern1ContainsUriVar && match(pattern1, pattern2)) {
-            return pattern2;
-        }
-
-        if (pattern1.endsWith(this.pathSeparatorPatternCache.getEndsOnWildCard())) {
-            return concat(pattern1.substring(0, pattern1.length() - 2), pattern2);
-        }
-
-        if (pattern1.endsWith(this.pathSeparatorPatternCache.getEndsOnDoubleWildCard())) {
-            return concat(pattern1, pattern2);
-        }
-
-        final int starDotPos1 = pattern1.indexOf("*.");
-        if (pattern1ContainsUriVar || starDotPos1 == -1 || this.pathSeparator.equals(Symbol.DOT)) {
-            return concat(pattern1, pattern2);
-        }
-
-        final String ext1 = pattern1.substring(starDotPos1 + 1);
-        final int dotPos2 = pattern2.indexOf(Symbol.C_DOT);
-        final String file2 = (dotPos2 == -1 ? pattern2 : pattern2.substring(0, dotPos2));
-        final String ext2 = (dotPos2 == -1 ? Normal.EMPTY : pattern2.substring(dotPos2));
-        final boolean ext1All = (ext1.equals(".*") || ext1.isEmpty());
-        final boolean ext2All = (ext2.equals(".*") || ext2.isEmpty());
-        if (!ext1All && !ext2All) {
-            throw new IllegalArgumentException("Cannot combine patterns: " + pattern1 + " vs " + pattern2);
-        }
-        final String ext = (ext1All ? ext2 : ext1);
-        return file2 + ext;
-    }
-
-    /**
-     * Concatenates two path fragments while preserving separator semantics.
-     *
-     * @param path1 the first path fragment
-     * @param path2 the second path fragment
-     * @return the combined path string
-     */
-    private String concat(final String path1, final String path2) {
-        final boolean path1EndsWithSeparator = path1.endsWith(this.pathSeparator);
-        final boolean path2StartsWithSeparator = path2.startsWith(this.pathSeparator);
-
-        if (path1EndsWithSeparator && path2StartsWithSeparator) {
-            return path1 + path2.substring(1);
-        } else if (path1EndsWithSeparator || path2StartsWithSeparator) {
-            return path1 + path2;
-        } else {
-            return path1 + this.pathSeparator + path2;
-        }
-    }
-
-    /**
-     * Given a full path, returns a {@link Comparator} suitable for sorting patterns in order of specificity.
-     *
-     * @param path the full path to use for comparison
-     * @return a comparator capable of sorting patterns in order of specificity.
-     */
-    public Comparator<String> getPatternComparator(final String path) {
-        return new AntPatternComparator(path);
     }
 
     /**
@@ -748,21 +748,6 @@ public class AntPathMatcher {
         }
 
         /**
-         * Quotes a substring so it can be safely appended to a regular expression.
-         *
-         * @param s     the source string
-         * @param start the inclusive start index
-         * @param end   the exclusive end index
-         * @return the quoted substring, or an empty string when the range is empty
-         */
-        private String quote(final String s, final int start, final int end) {
-            if (start == end) {
-                return Normal.EMPTY;
-            }
-            return Pattern.quote(s.substring(start, end));
-        }
-
-        /**
          * Matches the given string against the compiled pattern.
          *
          * @param text                 The string to match.
@@ -795,6 +780,21 @@ public class AntPathMatcher {
                 }
             }
             return false;
+        }
+
+        /**
+         * Quotes a substring so it can be safely appended to a regular expression.
+         *
+         * @param s     the source string
+         * @param start the inclusive start index
+         * @param end   the exclusive end index
+         * @return the quoted substring, or an empty string when the range is empty
+         */
+        private String quote(final String s, final int start, final int end) {
+            if (start == end) {
+                return Normal.EMPTY;
+            }
+            return Pattern.quote(s.substring(start, end));
         }
 
     }
@@ -946,6 +946,74 @@ public class AntPathMatcher {
             }
 
             /**
+             * Returns the number of double wildcards contained in the pattern.
+             *
+             * @return the double wildcard count
+             */
+            public int getDoubleWildcards() {
+                return this.doubleWildcards;
+            }
+
+            /**
+             * Returns the effective pattern length used during specificity comparison.
+             *
+             * @return the effective pattern length
+             */
+            public int getLength() {
+                if (this.length == null) {
+                    this.length = (this.pattern != null
+                            ? VARIABLE_PATTERN.matcher(this.pattern).replaceAll(Symbol.HASH).length()
+                            : 0);
+                }
+                return this.length;
+            }
+
+            /**
+             * Returns the number of single wildcards contained in the pattern.
+             *
+             * @return the single wildcard count
+             */
+            public int getSingleWildcards() {
+                return this.singleWildcards;
+            }
+
+            /**
+             * Returns the weighted total number of wildcard and variable tokens.
+             *
+             * @return the total specificity token count
+             */
+            public int getTotalCount() {
+                return this.uriVars + this.singleWildcards + (2 * this.doubleWildcards);
+            }
+
+            /**
+             * Returns the number of URI template variables contained in the pattern.
+             *
+             * @return the URI template variable count
+             */
+            public int getUriVars() {
+                return this.uriVars;
+            }
+
+            /**
+             * Indicates whether the pattern is the least specific catch-all variant.
+             *
+             * @return {@code true} if the pattern is least specific
+             */
+            public boolean isLeastSpecific() {
+                return (this.pattern == null || this.catchAllPattern);
+            }
+
+            /**
+             * Indicates whether the pattern behaves as a prefix pattern.
+             *
+             * @return {@code true} if the pattern ends with a prefix-style wildcard
+             */
+            public boolean isPrefixPattern() {
+                return this.prefixPattern;
+            }
+
+            /**
              * Counts URI variables and wildcard tokens contained in the pattern.
              */
             protected void initCounters() {
@@ -970,74 +1038,6 @@ public class AntPathMatcher {
                         }
                     }
                 }
-            }
-
-            /**
-             * Returns the number of URI template variables contained in the pattern.
-             *
-             * @return the URI template variable count
-             */
-            public int getUriVars() {
-                return this.uriVars;
-            }
-
-            /**
-             * Returns the number of single wildcards contained in the pattern.
-             *
-             * @return the single wildcard count
-             */
-            public int getSingleWildcards() {
-                return this.singleWildcards;
-            }
-
-            /**
-             * Returns the number of double wildcards contained in the pattern.
-             *
-             * @return the double wildcard count
-             */
-            public int getDoubleWildcards() {
-                return this.doubleWildcards;
-            }
-
-            /**
-             * Indicates whether the pattern is the least specific catch-all variant.
-             *
-             * @return {@code true} if the pattern is least specific
-             */
-            public boolean isLeastSpecific() {
-                return (this.pattern == null || this.catchAllPattern);
-            }
-
-            /**
-             * Indicates whether the pattern behaves as a prefix pattern.
-             *
-             * @return {@code true} if the pattern ends with a prefix-style wildcard
-             */
-            public boolean isPrefixPattern() {
-                return this.prefixPattern;
-            }
-
-            /**
-             * Returns the weighted total number of wildcard and variable tokens.
-             *
-             * @return the total specificity token count
-             */
-            public int getTotalCount() {
-                return this.uriVars + this.singleWildcards + (2 * this.doubleWildcards);
-            }
-
-            /**
-             * Returns the effective pattern length used during specificity comparison.
-             *
-             * @return the effective pattern length
-             */
-            public int getLength() {
-                if (this.length == null) {
-                    this.length = (this.pattern != null
-                            ? VARIABLE_PATTERN.matcher(this.pattern).replaceAll(Symbol.HASH).length()
-                            : 0);
-                }
-                return this.length;
             }
 
         }
@@ -1070,21 +1070,21 @@ public class AntPathMatcher {
         }
 
         /**
-         * Returns the suffix that represents a single wildcard after the separator.
-         *
-         * @return the single-wildcard suffix
-         */
-        public String getEndsOnWildCard() {
-            return this.endsOnWildCard;
-        }
-
-        /**
          * Returns the suffix that represents a double wildcard after the separator.
          *
          * @return the double-wildcard suffix
          */
         public String getEndsOnDoubleWildCard() {
             return this.endsOnDoubleWildCard;
+        }
+
+        /**
+         * Returns the suffix that represents a single wildcard after the separator.
+         *
+         * @return the single-wildcard suffix
+         */
+        public String getEndsOnWildCard() {
+            return this.endsOnWildCard;
         }
 
     }

@@ -40,61 +40,9 @@ import org.miaixz.bus.health.unix.shared.jna.CLibrary;
 public interface SystemB extends com.sun.jna.platform.mac.SystemB, CLibrary {
 
     /**
-     * Reads process information into an untyped native buffer.
-     *
-     * @param pid    The process ID.
-     * @param flavor The kind of process information to read.
-     * @param arg    The additional argument for this flavor, such as a thread handle.
-     * @param buffer The native destination.
-     * @param size   The destination size in bytes.
-     * @return The number of bytes written, or a nonpositive value on failure.
-     */
-    int proc_pidinfo(int pid, int flavor, long arg, Pointer buffer, int size);
-
-    /**
      * Singleton instance of the SystemB library.
      */
     SystemB INSTANCE = Native.load("System", SystemB.class);
-
-    /**
-     * Gets the host's default processor set.
-     *
-     * @param host       the host port
-     * @param defaultSet receives the processor set port, which the caller must deallocate
-     * @return the Mach status code
-     */
-    int processor_set_default(int host, IntByReference defaultSet);
-
-    /**
-     * Reads statistics about a processor set.
-     *
-     * @param pset   the processor set port
-     * @param flavor the statistics flavor
-     * @param info   the destination buffer
-     * @param count  the buffer capacity on input and the number of integers written on output
-     * @return the Mach status code
-     */
-    int processor_set_statistics(int pset, int flavor, int[] info, IntByReference count);
-
-    /**
-     * Opens a socket.
-     *
-     * @param domain   the protocol family
-     * @param type     the socket type
-     * @param protocol the protocol
-     * @return a descriptor, or a negative value on failure
-     */
-    int socket(int domain, int type, int protocol);
-
-    /**
-     * Issues a device control request. The arguments are variadic in Darwin's C ABI.
-     *
-     * @param fd      the descriptor
-     * @param request the request code
-     * @param args    the request arguments
-     * @return the native result
-     */
-    int ioctl(int fd, NativeLong request, Object... args);
 
     /**
      * Command to list file descriptors for a process.
@@ -157,25 +105,6 @@ public interface SystemB extends com.sun.jna.platform.mac.SystemB, CLibrary {
     int AF_INET6 = 30;
 
     /**
-     * Returns the vm deallocate result.
-     *
-     * @param targetTask the target task
-     * @param address    the address
-     * @param size       the size
-     * @return the vm deallocate result
-     */
-    int vm_deallocate(int targetTask, long address, long size);
-
-    /**
-     * Returns the host page size using the native-width {@code vm_size_t} output value.
-     *
-     * @param host     the host port
-     * @param pageSize the page size output reference
-     * @return 0 on success; nonzero on failure
-     */
-    int host_page_size(int host, NativeLongByReference pageSize);
-
-    /**
      * Returns resource usage for the specified target.
      *
      * @param who    the usage target, such as {@link #RUSAGE_SELF}
@@ -183,15 +112,6 @@ public interface SystemB extends com.sun.jna.platform.mac.SystemB, CLibrary {
      * @return 0 on success; -1 on failure
      */
     int getrusage(int who, Rusage rusage);
-
-    /**
-     * Returns the statfs64 result.
-     *
-     * @param path the path
-     * @param buf  the buf
-     * @return the statfs64 result
-     */
-    int statfs64(String path, com.sun.jna.platform.mac.SystemB.Statfs buf);
 
     /**
      * Reads a line from the current file position in the utmp file. It returns a pointer to a structure containing the
@@ -204,6 +124,25 @@ public interface SystemB extends com.sun.jna.platform.mac.SystemB, CLibrary {
     MacUtmpx getutxent();
 
     /**
+     * Returns the host page size using the native-width {@code vm_size_t} output value.
+     *
+     * @param host     the host port
+     * @param pageSize the page size output reference
+     * @return 0 on success; nonzero on failure
+     */
+    int host_page_size(int host, NativeLongByReference pageSize);
+
+    /**
+     * Issues a device control request. The arguments are variadic in Darwin's C ABI.
+     *
+     * @param fd      the descriptor
+     * @param request the request code
+     * @param args    the request arguments
+     * @return the native result
+     */
+    int ioctl(int fd, NativeLong request, Object... args);
+
+    /**
      * Retrieves information about a file descriptor for a process.
      *
      * @param pid        The process ID.
@@ -214,6 +153,67 @@ public interface SystemB extends com.sun.jna.platform.mac.SystemB, CLibrary {
      * @return An integer result code.
      */
     int proc_pidfdinfo(int pid, int fd, int flavor, Structure buffer, int buffersize);
+
+    /**
+     * Reads process information into an untyped native buffer.
+     *
+     * @param pid    The process ID.
+     * @param flavor The kind of process information to read.
+     * @param arg    The additional argument for this flavor, such as a thread handle.
+     * @param buffer The native destination.
+     * @param size   The destination size in bytes.
+     * @return The number of bytes written, or a nonpositive value on failure.
+     */
+    int proc_pidinfo(int pid, int flavor, long arg, Pointer buffer, int size);
+
+    /**
+     * Gets the host's default processor set.
+     *
+     * @param host       the host port
+     * @param defaultSet receives the processor set port, which the caller must deallocate
+     * @return the Mach status code
+     */
+    int processor_set_default(int host, IntByReference defaultSet);
+
+    /**
+     * Reads statistics about a processor set.
+     *
+     * @param pset   the processor set port
+     * @param flavor the statistics flavor
+     * @param info   the destination buffer
+     * @param count  the buffer capacity on input and the number of integers written on output
+     * @return the Mach status code
+     */
+    int processor_set_statistics(int pset, int flavor, int[] info, IntByReference count);
+
+    /**
+     * Opens a socket.
+     *
+     * @param domain   the protocol family
+     * @param type     the socket type
+     * @param protocol the protocol
+     * @return a descriptor, or a negative value on failure
+     */
+    int socket(int domain, int type, int protocol);
+
+    /**
+     * Returns the statfs64 result.
+     *
+     * @param path the path
+     * @param buf  the buf
+     * @return the statfs64 result
+     */
+    int statfs64(String path, com.sun.jna.platform.mac.SystemB.Statfs buf);
+
+    /**
+     * Returns the vm deallocate result.
+     *
+     * @param targetTask the target task
+     * @param address    the address
+     * @param size       the size
+     * @return the vm deallocate result
+     */
+    int vm_deallocate(int targetTask, long address, long size);
 
     /**
      * JNA wrapper for the rusage structure.

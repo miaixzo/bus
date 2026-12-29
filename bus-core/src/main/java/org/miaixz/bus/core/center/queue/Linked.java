@@ -30,6 +30,13 @@ import java.util.Deque;
 public interface Linked<T extends Linked<T>> {
 
     /**
+     * Retrieves the next element or {@code null} if either the element is unlinked or the last element on the deque.
+     *
+     * @return the next value
+     */
+    T getNext();
+
+    /**
      * Retrieves the previous element or {@code null} if either the element is unlinked or the first element on the
      * deque.
      *
@@ -38,24 +45,17 @@ public interface Linked<T extends Linked<T>> {
     T getPrevious();
 
     /**
-     * Sets the previous element or {@code null} if there is no link.
-     *
-     * @param prev the previous value
-     */
-    void setPrevious(T prev);
-
-    /**
-     * Retrieves the next element or {@code null} if either the element is unlinked or the last element on the deque.
-     *
-     * @return the next value
-     */
-    T getNext();
-
-    /**
      * Sets the next element or {@code null} if there is no link.
      *
      * @param next the next value
      */
     void setNext(T next);
+
+    /**
+     * Sets the previous element or {@code null} if there is no link.
+     *
+     * @param prev the previous value
+     */
+    void setPrevious(T prev);
 
 }

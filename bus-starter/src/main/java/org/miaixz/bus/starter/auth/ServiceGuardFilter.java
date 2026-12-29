@@ -112,17 +112,6 @@ public final class ServiceGuardFilter {
                 }
 
                 /**
-                 * Returns all visible values of a request header.
-                 *
-                 * @param name requested header
-                 * @return values with service identity credentials omitted
-                 */
-                @Override
-                public Enumeration<String> getHeaders(String name) {
-                    return hiddenHeader(name) ? Collections.emptyEnumeration() : super.getHeaders(name);
-                }
-
-                /**
                  * Returns visible header names.
                  *
                  * @return header names excluding those reserved for service identity
@@ -132,6 +121,17 @@ public final class ServiceGuardFilter {
                     return Collections.enumeration(
                             Collections.list(super.getHeaderNames()).stream().filter(name -> !hiddenHeader(name))
                                     .toList());
+                }
+
+                /**
+                 * Returns all visible values of a request header.
+                 *
+                 * @param name requested header
+                 * @return values with service identity credentials omitted
+                 */
+                @Override
+                public Enumeration<String> getHeaders(String name) {
+                    return hiddenHeader(name) ? Collections.emptyEnumeration() : super.getHeaders(name);
                 }
 
             }, response);

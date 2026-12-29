@@ -137,115 +137,6 @@ public class JpegWriteParam {
     }
 
     /**
-     * Gets the transfer syntax uid.
-     *
-     * @return the transfer syntax uid.
-     */
-    public String getTransferSyntaxUid() {
-        return transferSyntaxUid;
-    }
-
-    /**
-     * Gets the prediction.
-     *
-     * @return the prediction.
-     */
-    public int getPrediction() {
-        return prediction;
-    }
-
-    /**
-     * Sets the prediction.
-     *
-     * @param prediction the prediction.
-     */
-    public void setPrediction(int prediction) {
-        this.prediction = prediction;
-    }
-
-    /**
-     * Gets the point transform.
-     *
-     * @return the point transform.
-     */
-    public int getPointTransform() {
-        return pointTransform;
-    }
-
-    /**
-     * Returns the effort passed to the native JPEG XL encoder.
-     *
-     * @return the encoder effort, from 1 through 9; initially 7
-     */
-    public int getJxlEffort() {
-        return jxlEffort;
-    }
-
-    /**
-     * Sets the JPEG XL encoding effort without changing other compression settings.
-     *
-     * @param effort the encoder effort, from 1 through 9
-     * @throws IllegalArgumentException if the effort is outside the supported range
-     */
-    public void setJxlEffort(int effort) {
-        if (effort < 1 || effort > 9) {
-            throw new IllegalArgumentException("JPEG XL effort must be between 1 and 9");
-        }
-        jxlEffort = effort;
-    }
-
-    /**
-     * Returns the decoding-speed tier passed to the native JPEG XL encoder.
-     *
-     * @return the decoding-speed tier, from 0 through 7; initially 0
-     */
-    public int getJxlDecodingSpeed() {
-        return jxlDecodingSpeed;
-    }
-
-    /**
-     * Sets the JPEG XL decoding-speed preference independently of the encoding effort.
-     *
-     * @param decodingSpeed the decoding-speed tier, from 0 through 7
-     * @throws IllegalArgumentException if the tier is outside the supported range
-     */
-    public void setJxlDecodingSpeed(int decodingSpeed) {
-        if (decodingSpeed < 0 || decodingSpeed > 7) {
-            throw new IllegalArgumentException("JPEG XL decoding speed must be between 0 and 7");
-        }
-        jxlDecodingSpeed = decodingSpeed;
-    }
-
-    /**
-     * Sets the point transform.
-     *
-     * @param pointTransform the point transform.
-     */
-    public void setPointTransform(int pointTransform) {
-        this.pointTransform = pointTransform;
-    }
-
-    /**
-     * Gets the near lossless error.
-     *
-     * @return the near lossless error.
-     */
-    public int getNearLosslessError() {
-        return nearLosslessError;
-    }
-
-    /**
-     * Sets the near lossless error.
-     *
-     * @param nearLosslessError the near lossless error.
-     */
-    public void setNearLosslessError(int nearLosslessError) {
-        if (nearLosslessError < 0)
-            throw new IllegalArgumentException("nearLossless invalid value: " + nearLosslessError);
-        this.nearLosslessError = nearLosslessError;
-    }
-
-    /**
      * Gets the compression quality.
      *
      * @return the compression quality.
@@ -255,52 +146,12 @@ public class JpegWriteParam {
     }
 
     /**
-     * Executes the 100 operation.
-     *
-     * @param compressionQuality between 1 and 100 (100 is the best lossy quality).
-     */
-    public void setCompressionQuality(int compressionQuality) {
-        this.compressionQuality = compressionQuality;
-    }
-
-    /**
      * Gets the compression ratio factor.
      *
      * @return the compression ratio factor.
      */
     public int getCompressionRatioFactor() {
         return compressionRatioFactor;
-    }
-
-    /**
-     * JPEG-2000 Lossy compression ratio factor.
-     * <p>
-     * Visually near-lossless typically achieves compression ratios of 10:1 to 20:1 (e.g. compressionRatioFactor = 10)
-     * <p>
-     * Lossy compression with acceptable degradation can have ratios of 50:1 to 100:1 (e.g. compressionRatioFactor = 50)
-     *
-     * @param compressionRatioFactor the compression ratio
-     */
-    public void setCompressionRatioFactor(int compressionRatioFactor) {
-        this.compressionRatioFactor = compressionRatioFactor;
-    }
-
-    /**
-     * Gets the type.
-     *
-     * @return the type.
-     */
-    public TransferSyntaxType getType() {
-        return type;
-    }
-
-    /**
-     * Determines whether compression lossless.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isCompressionLossless() {
-        return losslessCompression;
     }
 
     /**
@@ -331,12 +182,161 @@ public class JpegWriteParam {
     }
 
     /**
+     * Returns the decoding-speed tier passed to the native JPEG XL encoder.
+     *
+     * @return the decoding-speed tier, from 0 through 7; initially 0
+     */
+    public int getJxlDecodingSpeed() {
+        return jxlDecodingSpeed;
+    }
+
+    /**
+     * Returns the effort passed to the native JPEG XL encoder.
+     *
+     * @return the encoder effort, from 1 through 9; initially 7
+     */
+    public int getJxlEffort() {
+        return jxlEffort;
+    }
+
+    /**
+     * Gets the near lossless error.
+     *
+     * @return the near lossless error.
+     */
+    public int getNearLosslessError() {
+        return nearLosslessError;
+    }
+
+    /**
+     * Gets the point transform.
+     *
+     * @return the point transform.
+     */
+    public int getPointTransform() {
+        return pointTransform;
+    }
+
+    /**
+     * Gets the prediction.
+     *
+     * @return the prediction.
+     */
+    public int getPrediction() {
+        return prediction;
+    }
+
+    /**
      * Gets the source region.
      *
      * @return the source region.
      */
     public Rectangle getSourceRegion() {
         return sourceRegion;
+    }
+
+    /**
+     * Gets the transfer syntax uid.
+     *
+     * @return the transfer syntax uid.
+     */
+    public String getTransferSyntaxUid() {
+        return transferSyntaxUid;
+    }
+
+    /**
+     * Gets the type.
+     *
+     * @return the type.
+     */
+    public TransferSyntaxType getType() {
+        return type;
+    }
+
+    /**
+     * Determines whether compression lossless.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isCompressionLossless() {
+        return losslessCompression;
+    }
+
+    /**
+     * Executes the 100 operation.
+     *
+     * @param compressionQuality between 1 and 100 (100 is the best lossy quality).
+     */
+    public void setCompressionQuality(int compressionQuality) {
+        this.compressionQuality = compressionQuality;
+    }
+
+    /**
+     * JPEG-2000 Lossy compression ratio factor.
+     * <p>
+     * Visually near-lossless typically achieves compression ratios of 10:1 to 20:1 (e.g. compressionRatioFactor = 10)
+     * <p>
+     * Lossy compression with acceptable degradation can have ratios of 50:1 to 100:1 (e.g. compressionRatioFactor = 50)
+     *
+     * @param compressionRatioFactor the compression ratio
+     */
+    public void setCompressionRatioFactor(int compressionRatioFactor) {
+        this.compressionRatioFactor = compressionRatioFactor;
+    }
+
+    /**
+     * Sets the JPEG XL decoding-speed preference independently of the encoding effort.
+     *
+     * @param decodingSpeed the decoding-speed tier, from 0 through 7
+     * @throws IllegalArgumentException if the tier is outside the supported range
+     */
+    public void setJxlDecodingSpeed(int decodingSpeed) {
+        if (decodingSpeed < 0 || decodingSpeed > 7) {
+            throw new IllegalArgumentException("JPEG XL decoding speed must be between 0 and 7");
+        }
+        jxlDecodingSpeed = decodingSpeed;
+    }
+
+    /**
+     * Sets the JPEG XL encoding effort without changing other compression settings.
+     *
+     * @param effort the encoder effort, from 1 through 9
+     * @throws IllegalArgumentException if the effort is outside the supported range
+     */
+    public void setJxlEffort(int effort) {
+        if (effort < 1 || effort > 9) {
+            throw new IllegalArgumentException("JPEG XL effort must be between 1 and 9");
+        }
+        jxlEffort = effort;
+    }
+
+    /**
+     * Sets the near lossless error.
+     *
+     * @param nearLosslessError the near lossless error.
+     */
+    public void setNearLosslessError(int nearLosslessError) {
+        if (nearLosslessError < 0)
+            throw new IllegalArgumentException("nearLossless invalid value: " + nearLosslessError);
+        this.nearLosslessError = nearLosslessError;
+    }
+
+    /**
+     * Sets the point transform.
+     *
+     * @param pointTransform the point transform.
+     */
+    public void setPointTransform(int pointTransform) {
+        this.pointTransform = pointTransform;
+    }
+
+    /**
+     * Sets the prediction.
+     *
+     * @param prediction the prediction.
+     */
+    public void setPrediction(int prediction) {
+        this.prediction = prediction;
     }
 
     /**

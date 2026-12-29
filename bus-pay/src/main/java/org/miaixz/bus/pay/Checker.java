@@ -36,6 +36,16 @@ public class Checker {
     }
 
     /**
+     * Checks the legitimacy of the configuration.
+     *
+     * @param context The payment context.
+     * @param complex The payment complex object.
+     */
+    public static void checkConfig(Context context, Complex complex) {
+
+    }
+
+    /**
      * Checks if payment is supported.
      *
      * @param context The payment context.
@@ -46,16 +56,6 @@ public class Checker {
         boolean isSupported = StringKit.isNotEmpty(context.getAppKey()) && StringKit.isNotEmpty(context.getAppSecret());
 
         return isSupported;
-    }
-
-    /**
-     * Checks the legitimacy of the configuration.
-     *
-     * @param context The payment context.
-     * @param complex The payment complex object.
-     */
-    public static void checkConfig(Context context, Complex complex) {
-
     }
 
 }

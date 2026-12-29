@@ -98,163 +98,14 @@ public class Board implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the result
-     */
-
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Returns the hide backlog list.
-     *
-     * @return the result
-     */
-
-    public Boolean getHideBacklogList() {
-        return hideBacklogList;
-    }
-
-    /**
-     * Sets the hide backlog list.
-     *
-     * @param hideBacklogList the hide backlog list value
-     */
-
-    public void setHideBacklogList(Boolean hideBacklogList) {
-        this.hideBacklogList = hideBacklogList;
-    }
-
-    /**
-     * Returns the hide closed list.
-     *
-     * @return the result
-     */
-
-    public Boolean getHideClosedList() {
-        return hideClosedList;
-    }
-
-    /**
-     * Sets the hide closed list.
-     *
-     * @param hideClosedList the hide closed list value
-     */
-
-    public void setHideClosedList(Boolean hideClosedList) {
-        this.hideClosedList = hideClosedList;
-    }
-
-    /**
-     * Returns the project.
-     *
-     * @return the result
-     */
-
-    public Project getProject() {
-        return project;
-    }
-
-    /**
-     * Sets the project.
-     *
-     * @param project the project value
-     */
-
-    public void setProject(Project project) {
-        this.project = project;
-    }
-
-    /**
-     * Returns the milestone.
-     *
-     * @return the result
-     */
-
-    public Milestone getMilestone() {
-        return milestone;
-    }
-
-    /**
-     * Sets the milestone.
-     *
-     * @param milestone the milestone value
-     */
-
-    public void setMilestone(Milestone milestone) {
-        this.milestone = milestone;
-    }
-
-    /**
-     * Returns the lists.
-     *
-     * @return the result
-     */
-
-    public List<BoardList> getLists() {
-        return lists;
-    }
-
-    /**
-     * Sets the lists.
-     *
-     * @param lists the lists value
-     */
-
-    public void setLists(List<BoardList> lists) {
-        this.lists = lists;
-    }
-
-    /**
-     * Returns the group.
-     *
-     * @return the result
-     */
-
-    public Group getGroup() {
-        return group;
-    }
-
-    /**
-     * Sets the group.
-     *
-     * @param group the group value
-     */
-
-    public void setGroup(Group group) {
-        this.group = group;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -268,13 +119,43 @@ public class Board implements Serializable {
     }
 
     /**
-     * Sets the assignee.
+     * Returns the group.
      *
-     * @param assignee the assignee value
+     * @return the result
      */
 
-    public void setAssignee(Assignee assignee) {
-        this.assignee = assignee;
+    public Group getGroup() {
+        return group;
+    }
+
+    /**
+     * Returns the hide backlog list.
+     *
+     * @return the result
+     */
+
+    public Boolean getHideBacklogList() {
+        return hideBacklogList;
+    }
+
+    /**
+     * Returns the hide closed list.
+     *
+     * @return the result
+     */
+
+    public Boolean getHideClosedList() {
+        return hideClosedList;
+    }
+
+    /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return id;
     }
 
     /**
@@ -288,13 +169,43 @@ public class Board implements Serializable {
     }
 
     /**
-     * Sets the labels.
+     * Returns the lists.
      *
-     * @param labels the labels value
+     * @return the result
      */
 
-    public void setLabels(List<Label> labels) {
-        this.labels = labels;
+    public List<BoardList> getLists() {
+        return lists;
+    }
+
+    /**
+     * Returns the milestone.
+     *
+     * @return the result
+     */
+
+    public Milestone getMilestone() {
+        return milestone;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the result
+     */
+
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Returns the project.
+     *
+     * @return the result
+     */
+
+    public Project getProject() {
+        return project;
     }
 
     /**
@@ -308,6 +219,106 @@ public class Board implements Serializable {
     }
 
     /**
+     * Sets the assignee.
+     *
+     * @param assignee the assignee value
+     */
+
+    public void setAssignee(Assignee assignee) {
+        this.assignee = assignee;
+    }
+
+    /**
+     * Sets the group.
+     *
+     * @param group the group value
+     */
+
+    public void setGroup(Group group) {
+        this.group = group;
+    }
+
+    /**
+     * Sets the hide backlog list.
+     *
+     * @param hideBacklogList the hide backlog list value
+     */
+
+    public void setHideBacklogList(Boolean hideBacklogList) {
+        this.hideBacklogList = hideBacklogList;
+    }
+
+    /**
+     * Sets the hide closed list.
+     *
+     * @param hideClosedList the hide closed list value
+     */
+
+    public void setHideClosedList(Boolean hideClosedList) {
+        this.hideClosedList = hideClosedList;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the labels.
+     *
+     * @param labels the labels value
+     */
+
+    public void setLabels(List<Label> labels) {
+        this.labels = labels;
+    }
+
+    /**
+     * Sets the lists.
+     *
+     * @param lists the lists value
+     */
+
+    public void setLists(List<BoardList> lists) {
+        this.lists = lists;
+    }
+
+    /**
+     * Sets the milestone.
+     *
+     * @param milestone the milestone value
+     */
+
+    public void setMilestone(Milestone milestone) {
+        this.milestone = milestone;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Sets the project.
+     *
+     * @param project the project value
+     */
+
+    public void setProject(Project project) {
+        this.project = project;
+    }
+
+    /**
      * Sets the weight.
      *
      * @param weight the weight value
@@ -315,17 +326,6 @@ public class Board implements Serializable {
 
     public void setWeight(Integer weight) {
         this.weight = weight;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

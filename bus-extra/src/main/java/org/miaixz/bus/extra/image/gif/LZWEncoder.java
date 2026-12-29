@@ -178,32 +178,6 @@ class LZWEncoder {
     }
 
     /**
-     * Calculates the maximum code for a given number of bits.
-     *
-     * @param n_bits The number of bits.
-     * @return The maximum code.
-     */
-    final int MAXCODE(int n_bits) {
-        return (1 << n_bits) - 1;
-    }
-
-    /**
-     * Returns the next pixel from the image.
-     *
-     * @return The next pixel value, or -1 if no pixels are remaining.
-     */
-    private int nextPixel() {
-        if (remaining == 0)
-            return Normal.__1;
-
-        --remaining;
-
-        byte pix = pixAry[curPixel++];
-
-        return pix & 0xff;
-    }
-
-    /**
      * Adds a character to the end of the current packet, and if it is 254 characters, flushes the packet to disk.
      *
      * @param c    The character to add.
@@ -349,6 +323,16 @@ class LZWEncoder {
     }
 
     /**
+     * Calculates the maximum code for a given number of bits.
+     *
+     * @param n_bits The number of bits.
+     * @return The maximum code.
+     */
+    final int MAXCODE(int n_bits) {
+        return (1 << n_bits) - 1;
+    }
+
+    /**
      * Outputs the given code to the file.
      *
      * @param code The code to output.
@@ -396,6 +380,22 @@ class LZWEncoder {
 
             flush_char(outs);
         }
+    }
+
+    /**
+     * Returns the next pixel from the image.
+     *
+     * @return The next pixel value, or -1 if no pixels are remaining.
+     */
+    private int nextPixel() {
+        if (remaining == 0)
+            return Normal.__1;
+
+        --remaining;
+
+        byte pix = pixAry[curPixel++];
+
+        return pix & 0xff;
     }
 
 }

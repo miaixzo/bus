@@ -65,57 +65,6 @@ public class AnyHostnameVerifier implements HostnameVerifier {
     }
 
     /**
-     * Returns a list of all alternative names from the given certificate.
-     *
-     * @param certificate The {@link X509Certificate}.
-     * @return A list of all alternative names.
-     */
-    public static List<String> allSubjectAltNames(X509Certificate certificate) {
-        List<String> altIpaNames = getSubjectAltNames(certificate, ALT_IPA_NAME);
-        List<String> altDnsNames = getSubjectAltNames(certificate, ALT_DNS_NAME);
-        List<String> result = new ArrayList<>(altIpaNames.size() + altDnsNames.size());
-        result.addAll(altIpaNames);
-        result.addAll(altDnsNames);
-        return result;
-    }
-
-    /**
-     * Gets the subject alternative names of a given type from the certificate.
-     *
-     * @param certificate The {@link X509Certificate}.
-     * @param type        The type of the alternative name.
-     * @return A list of subject alternative names.
-     */
-    private static List<String> getSubjectAltNames(X509Certificate certificate, int type) {
-        List<String> result = new ArrayList<>();
-        try {
-            Collection<?> subjectAltNames = certificate.getSubjectAlternativeNames();
-            if (null == subjectAltNames) {
-                return Collections.emptyList();
-            }
-            for (Object subjectAltName : subjectAltNames) {
-                List<?> entry = (List<?>) subjectAltName;
-                if (null == entry || entry.size() < 2) {
-                    continue;
-                }
-                Integer altNameType = (Integer) entry.get(0);
-                if (null == altNameType) {
-                    continue;
-                }
-                if (altNameType == type) {
-                    String altName = (String) entry.get(1);
-                    if (null != altName) {
-                        result.add(altName);
-                    }
-                }
-            }
-            return result;
-        } catch (CertificateParsingException e) {
-            return Collections.emptyList();
-        }
-    }
-
-    /**
      * Verifies that the host name is an acceptable match with the server's authentication scheme.
      *
      * @param host    the host name.
@@ -133,6 +82,21 @@ public class AnyHostnameVerifier implements HostnameVerifier {
     }
 
     /**
+     * Returns a list of all alternative names from the given certificate.
+     *
+     * @param certificate The {@link X509Certificate}.
+     * @return A list of all alternative names.
+     */
+    public static List<String> allSubjectAltNames(X509Certificate certificate) {
+        List<String> altIpaNames = getSubjectAltNames(certificate, ALT_IPA_NAME);
+        List<String> altDnsNames = getSubjectAltNames(certificate, ALT_DNS_NAME);
+        List<String> result = new ArrayList<>(altIpaNames.size() + altDnsNames.size());
+        result.addAll(altIpaNames);
+        result.addAll(altDnsNames);
+        return result;
+    }
+
+    /**
      * Verifies the host against the given certificate.
      *
      * @param host        The host to verify.
@@ -142,41 +106,6 @@ public class AnyHostnameVerifier implements HostnameVerifier {
     public boolean verify(String host, X509Certificate certificate) {
         return Pattern.IP_ADDRESS_PATTERN.matcher(host).matches() ? verifyIpAddress(host, certificate)
                 : verifyHostname(host, certificate);
-    }
-
-    /**
-     * Returns true if {@code certificate} matches {@code ipAddress}.
-     *
-     * @param ipAddress   The IP address to verify.
-     * @param certificate The {@link X509Certificate}.
-     * @return {@code true} if the IP address is valid for the given certificate, {@code false} otherwise.
-     */
-    private boolean verifyIpAddress(String ipAddress, X509Certificate certificate) {
-        List<String> altNames = getSubjectAltNames(certificate, ALT_IPA_NAME);
-        for (int i = 0, size = altNames.size(); i < size; i++) {
-            if (ipAddress.equalsIgnoreCase(altNames.get(i))) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Returns true if {@code certificate} matches {@code hostname}.
-     *
-     * @param hostname    The hostname to verify.
-     * @param certificate The {@link X509Certificate}.
-     * @return {@code true} if the hostname is valid for the given certificate, {@code false} otherwise.
-     */
-    private boolean verifyHostname(String hostname, X509Certificate certificate) {
-        hostname = StringKit.toLowerCase(hostname, Locale.US);
-        List<String> altNames = getSubjectAltNames(certificate, ALT_DNS_NAME);
-        for (String altName : altNames) {
-            if (verifyHostname(hostname, altName)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /**
@@ -248,6 +177,77 @@ public class AnyHostnameVerifier implements HostnameVerifier {
         }
 
         return true;
+    }
+
+    /**
+     * Gets the subject alternative names of a given type from the certificate.
+     *
+     * @param certificate The {@link X509Certificate}.
+     * @param type        The type of the alternative name.
+     * @return A list of subject alternative names.
+     */
+    private static List<String> getSubjectAltNames(X509Certificate certificate, int type) {
+        List<String> result = new ArrayList<>();
+        try {
+            Collection<?> subjectAltNames = certificate.getSubjectAlternativeNames();
+            if (null == subjectAltNames) {
+                return Collections.emptyList();
+            }
+            for (Object subjectAltName : subjectAltNames) {
+                List<?> entry = (List<?>) subjectAltName;
+                if (null == entry || entry.size() < 2) {
+                    continue;
+                }
+                Integer altNameType = (Integer) entry.get(0);
+                if (null == altNameType) {
+                    continue;
+                }
+                if (altNameType == type) {
+                    String altName = (String) entry.get(1);
+                    if (null != altName) {
+                        result.add(altName);
+                    }
+                }
+            }
+            return result;
+        } catch (CertificateParsingException e) {
+            return Collections.emptyList();
+        }
+    }
+
+    /**
+     * Returns true if {@code certificate} matches {@code hostname}.
+     *
+     * @param hostname    The hostname to verify.
+     * @param certificate The {@link X509Certificate}.
+     * @return {@code true} if the hostname is valid for the given certificate, {@code false} otherwise.
+     */
+    private boolean verifyHostname(String hostname, X509Certificate certificate) {
+        hostname = StringKit.toLowerCase(hostname, Locale.US);
+        List<String> altNames = getSubjectAltNames(certificate, ALT_DNS_NAME);
+        for (String altName : altNames) {
+            if (verifyHostname(hostname, altName)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns true if {@code certificate} matches {@code ipAddress}.
+     *
+     * @param ipAddress   The IP address to verify.
+     * @param certificate The {@link X509Certificate}.
+     * @return {@code true} if the IP address is valid for the given certificate, {@code false} otherwise.
+     */
+    private boolean verifyIpAddress(String ipAddress, X509Certificate certificate) {
+        List<String> altNames = getSubjectAltNames(certificate, ALT_IPA_NAME);
+        for (int i = 0, size = altNames.size(); i < size; i++) {
+            if (ipAddress.equalsIgnoreCase(altNames.get(i))) {
+                return true;
+            }
+        }
+        return false;
     }
 
 }

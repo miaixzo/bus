@@ -108,6 +108,31 @@ public class HttpX {
     }
 
     /**
+     * Returns request address.
+     *
+     * @return address
+     */
+    public Address address() {
+        return request().url().address();
+    }
+
+    /**
+     * Applies values to a Fabric HTTP builder.
+     *
+     * @param consumer value consumer
+     * @param values   values
+     */
+    public static void applyParameters(final BiConsumerX<String, Object> consumer, final Map<String, ?> values) {
+        if (values != null && !values.isEmpty()) {
+            values.forEach((name, value) -> {
+                if (name != null && value != null) {
+                    consumer.accept(name, value);
+                }
+            });
+        }
+    }
+
+    /**
      * Creates an HTTP builder.
      *
      * @param context shared context
@@ -115,6 +140,155 @@ public class HttpX {
      */
     public static Builder builder(final Context context) {
         return new Builder(require(context, "Context"));
+    }
+
+    /**
+     * Creates a single-use call for this exchange.
+     *
+     * @return response call
+     */
+    public Call<HttpResponse> call() {
+        return HttpCall.create(spec.request(), spec.context().reactor().dispatcher(), callback, this::execute);
+    }
+
+    /**
+     * Resolves request media.
+     *
+     * @param headers  headers
+     * @param fallback fallback media
+     * @return media type
+     */
+    public static MediaType contentType(final Map<String, ?> headers, final MediaType fallback) {
+        final Object contentType = firstHeader(headers, Http.Header.CONTENT_TYPE);
+        return contentType == null ? fallback : contentType(contentType.toString());
+    }
+
+    /**
+     * Parses a single-line request content type.
+     *
+     * @param contentType content type
+     * @return media type
+     * @throws ValidateException if the value is blank or contains a line break
+     */
+    public static MediaType contentType(final String contentType) {
+        if (StringKit.isBlank(contentType) || StringKit.containsAny(contentType, Symbol.C_CR, Symbol.C_LF)) {
+            throw new ValidateException("Content-Type must be non-blank and single-line");
+        }
+        return MediaType.parse(contentType);
+    }
+
+    /**
+     * Enqueues this exchange asynchronously.
+     *
+     * @return response call
+     */
+    public Call<HttpResponse> enqueue() {
+        return call().enqueue();
+    }
+
+    /**
+     * Executes this exchange synchronously.
+     *
+     * @return response
+     */
+    public HttpResponse execute() {
+        if (callback == null) {
+            return execute(Cancellation.none());
+        }
+        return call().execute();
+    }
+
+    /**
+     * Reads a case-insensitive header.
+     *
+     * @param headers headers
+     * @param name    header name
+     * @return header value
+     */
+    public static Object firstHeader(final Map<String, ?> headers, final String name) {
+        if (headers == null || headers.isEmpty()) {
+            return null;
+        }
+        for (final Map.Entry<String, ?> entry : headers.entrySet()) {
+            if (entry.getKey() != null && entry.getKey().equalsIgnoreCase(name)) {
+                return entry.getValue();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Returns request headers.
+     *
+     * @return headers
+     */
+    public Headers headers() {
+        return request().headers();
+    }
+
+    /**
+     * Returns request execution path.
+     *
+     * @return itinerary
+     */
+    public Itinerary itinerary() {
+        return Itinerary.of(protocol(), address());
+    }
+
+    /**
+     * Creates a protocol-neutral message from this HTTP exchange and payload.
+     *
+     * @param payload HTTP payload represented by the message
+     * @return message
+     */
+    public Message message(final Payload payload) {
+        return Message.of(protocol(), address(), headers(), payload, tag());
+    }
+
+    /**
+     * Returns bus-core protocol.
+     *
+     * @return protocol
+     */
+    public Protocol protocol() {
+        return request().url().address().protocol();
+    }
+
+    /**
+     * Returns request snapshot.
+     *
+     * @return request
+     */
+    public HttpRequest request() {
+        return spec.request();
+    }
+
+    /**
+     * Returns request tag.
+     *
+     * @return tag
+     */
+    public Object tag() {
+        return request().tag();
+    }
+
+    /**
+     * Returns request timeout.
+     *
+     * @return timeout
+     */
+    public Timeout timeout() {
+        return request().timeout();
+    }
+
+    /**
+     * Executes the frozen exchange with a caller-owned cancellation scope.
+     *
+     * @param cancellation cancellation scope
+     * @return response
+     */
+    private HttpResponse execute(final Cancellation cancellation) {
+        return Mediator.execute(Type.HTTP, cancellation, runner::run);
     }
 
     /**
@@ -133,116 +307,23 @@ public class HttpX {
     }
 
     /**
-     * Returns request snapshot.
+     * Safe last-request cache scoped by context identity.
      *
-     * @return request
+     * @param context context identity that owns the request
+     * @param request immutable request snapshot
      */
-    public HttpRequest request() {
-        return spec.request();
+    private record RequestCache(Context context, HttpRequest request) {
     }
 
     /**
-     * Executes this exchange synchronously.
+     * Query entry.
      *
-     * @return response
+     * @param name    query parameter name
+     * @param value   query parameter value
+     * @param encoded encoded flag
      */
-    public HttpResponse execute() {
-        if (callback == null) {
-            return execute(Cancellation.none());
-        }
-        return call().execute();
-    }
+    private record QueryEntry(String name, String value, boolean encoded) {
 
-    /**
-     * Creates a single-use call for this exchange.
-     *
-     * @return response call
-     */
-    public Call<HttpResponse> call() {
-        return HttpCall.create(spec.request(), spec.context().reactor().dispatcher(), callback, this::execute);
-    }
-
-    /**
-     * Executes the frozen exchange with a caller-owned cancellation scope.
-     *
-     * @param cancellation cancellation scope
-     * @return response
-     */
-    private HttpResponse execute(final Cancellation cancellation) {
-        return Mediator.execute(Type.HTTP, cancellation, runner::run);
-    }
-
-    /**
-     * Enqueues this exchange asynchronously.
-     *
-     * @return response call
-     */
-    public Call<HttpResponse> enqueue() {
-        return call().enqueue();
-    }
-
-    /**
-     * Returns bus-core protocol.
-     *
-     * @return protocol
-     */
-    public Protocol protocol() {
-        return request().url().address().protocol();
-    }
-
-    /**
-     * Returns request address.
-     *
-     * @return address
-     */
-    public Address address() {
-        return request().url().address();
-    }
-
-    /**
-     * Returns request execution path.
-     *
-     * @return itinerary
-     */
-    public Itinerary itinerary() {
-        return Itinerary.of(protocol(), address());
-    }
-
-    /**
-     * Returns request headers.
-     *
-     * @return headers
-     */
-    public Headers headers() {
-        return request().headers();
-    }
-
-    /**
-     * Returns request timeout.
-     *
-     * @return timeout
-     */
-    public Timeout timeout() {
-        return request().timeout();
-    }
-
-    /**
-     * Returns request tag.
-     *
-     * @return tag
-     */
-    public Object tag() {
-        return request().tag();
-    }
-
-    /**
-     * Creates a protocol-neutral message from this HTTP exchange and payload.
-     *
-     * @param payload HTTP payload represented by the message
-     * @return message
-     */
-    public Message message(final Payload payload) {
-        return Message.of(protocol(), address(), headers(), payload, tag());
     }
 
     /**
@@ -416,191 +497,16 @@ public class HttpX {
         }
 
         /**
-         * Returns whether URL text is absolute.
+         * Installs an explicit network address policy for initial connections, retries, redirects, and proxy routes.
+         * Passing {@code null} removes the policy and preserves the legacy request path that does not execute an
+         * address guard.
          *
-         * @param value URL text
-         * @return true when absolute
-         */
-        private static boolean absolute(final String value) {
-            return value.startsWith(Protocol.HTTP_PREFIX) || value.startsWith(Protocol.HTTPS_PREFIX);
-        }
-
-        /**
-         * Returns whether URL text still contains a {name} path placeholder.
-         *
-         * @param value URL text
-         * @return true when a placeholder remains
-         */
-        private static boolean hasPathPlaceholder(final String value) {
-            final int left = value.indexOf(Symbol.C_BRACE_LEFT);
-            final int right = value.indexOf(Symbol.C_BRACE_RIGHT, left + 1);
-            return left >= 0 && right > left + 1;
-        }
-
-        /**
-         * Returns the index where query or fragment text starts.
-         *
-         * @param value URL text
-         * @return split index
-         */
-        private static int pathSplit(final String value) {
-            final int query = value.indexOf(Symbol.C_QUESTION_MARK);
-            final int fragment = value.indexOf(Symbol.C_HASH);
-            if (query < 0) {
-                return fragment < 0 ? value.length() : fragment;
-            }
-            if (fragment < 0) {
-                return query;
-            }
-            return Math.min(query, fragment);
-        }
-
-        /**
-         * Temporarily encodes path placeholder braces so URI resolution can preserve them.
-         *
-         * @param value URL text
-         * @return protected URL text
-         */
-        private static String protectPathPlaceholders(final String value) {
-            return value.replace(Symbol.BRACE_LEFT, "%7B").replace(Symbol.BRACE_RIGHT, "%7D");
-        }
-
-        /**
-         * Restores protected path placeholder braces after URI resolution.
-         *
-         * @param value URL text
-         * @return restored URL text
-         */
-        private static String restorePathPlaceholders(final String value) {
-            return value.replace("%7B", Symbol.BRACE_LEFT).replace("%7D", Symbol.BRACE_RIGHT);
-        }
-
-        /**
-         * Encodes a URL component.
-         *
-         * @param value raw component text to percent-encode
-         * @return encoded value
-         */
-        private static String encode(final String value) {
-            return UrlEncoder.encodeAll(value, UTF_8);
-        }
-
-        /**
-         * Validates text input.
-         *
-         * @param value text to validate
-         * @param name  diagnostic parameter name
-         * @return the validated text
-         */
-        private static String validateText(final String value, final String name) {
-            if (value == null || value.isEmpty()) {
-                throw new ValidateException(name + " must be non-blank and single-line");
-            }
-            boolean nonWhitespace = false;
-            for (int index = 0; index < value.length(); index++) {
-                final char current = value.charAt(index);
-                if (current == Symbol.C_CR || current == Symbol.C_LF) {
-                    throw new ValidateException(name + " must be non-blank and single-line");
-                }
-                nonWhitespace |= !Character.isWhitespace(current);
-            }
-            if (!nonWhitespace) {
-                throw new ValidateException(name + " must be non-blank and single-line");
-            }
-            return value;
-        }
-
-        /**
-         * Converts a non-null value to a single-line string.
-         *
-         * @param value object to convert
-         * @param name  value name
-         * @return string value
-         */
-        private static String stringValue(final Object value, final String name) {
-            return validateText(value == null ? null : value.toString(), name);
-        }
-
-        /**
-         * Validates percent encoding.
-         *
-         * @param value encoded text
-         */
-        private static void validatePercent(final String value) {
-            for (int i = 0; i < value.length(); i++) {
-                if (value.charAt(i) == Symbol.C_PERCENT) {
-                    if (i + 2 >= value.length() || !CharKit.isHexChar(value.charAt(i + 1))
-                            || !CharKit.isHexChar(value.charAt(i + 2))) {
-                        throw new ProtocolException("Invalid percent-encoded query value");
-                    }
-                    i += 2;
-                }
-            }
-        }
-
-        /**
-         * Returns the mutable query-entry collection, creating it lazily.
-         *
-         * @return non-null mutable query-entry list owned by this builder
-         */
-        private List<QueryEntry> queryEntries() {
-            if (query == null)
-                query = new ArrayList<>(2);
-            return query;
-        }
-
-        /**
-         * Returns the mutable encoded-path segment collection, creating it lazily.
-         *
-         * @return non-null mutable path-segment list owned by this builder
-         */
-        private List<String> pathSegments() {
-            if (pathSegments == null)
-                pathSegments = new ArrayList<>(2);
-            return pathSegments;
-        }
-
-        /**
-         * Returns the mutable path-variable mapping, creating it lazily.
-         *
-         * @return non-null insertion-ordered path-variable map owned by this builder
-         */
-        private Map<String, String> pathVariables() {
-            if (pathVariables == null)
-                pathVariables = new LinkedHashMap<>(2);
-            return pathVariables;
-        }
-
-        /**
-         * Returns the mutable multipart collection, creating it lazily.
-         *
-         * @return non-null mutable multipart list owned by this builder
-         */
-        private List<MultipartBody.Part> parts() {
-            if (parts == null)
-                parts = new ArrayList<>(2);
-            return parts;
-        }
-
-        /**
-         * Sets target URL.
-         *
-         * @param url target URL
+         * @param addressPolicy immutable address policy, or {@code null} to disable address guarding
          * @return this builder
          */
-        public Builder to(final String url) {
-            this.url = validateText(url, "URL");
+        public Builder addressPolicy(final AddressPolicy addressPolicy) {
+            this.addressPolicy = addressPolicy;
             return this;
-        }
-
-        /**
-         * Sets target URL.
-         *
-         * @param url target URL
-         * @return this builder
-         */
-        public Builder url(final String url) {
-            return to(url);
         }
 
         /**
@@ -615,83 +521,254 @@ public class HttpX {
         }
 
         /**
-         * Sets GET method.
+         * Sets a text body.
          *
+         * @param value body text
          * @return this builder
          */
-        public Builder get() {
-            this.method = Http.Method.GET;
+        public Builder body(final String value) {
+            return body(TextBody.of(value));
+        }
+
+        /**
+         * Sets a text body with explicit media.
+         *
+         * @param value body text
+         * @param media content type assigned to the text body
+         * @return this builder
+         */
+        public Builder body(final String value, final MediaType media) {
+            return body(TextBody.of(value, media));
+        }
+
+        /**
+         * Sets a byte body.
+         *
+         * @param value body bytes
+         * @return this builder
+         */
+        public Builder body(final byte[] value) {
+            ensureBodyMode(BodyMode.BODY);
+            this.body = Payload.of(require(value, "Body bytes"));
+            this.media = MediaType.APPLICATION_OCTET_STREAM_TYPE;
             return this;
         }
 
         /**
-         * Sets target URL and GET method.
+         * Sets a byte body with explicit media.
          *
-         * @param url target URL
+         * @param value body bytes
+         * @param media content type assigned to the byte body
          * @return this builder
          */
-        public Builder get(final String url) {
-            return to(url).get();
+        public Builder body(final byte[] value, final MediaType media) {
+            return body(value).media(media);
         }
 
         /**
-         * Sets POST method.
+         * Sets a streaming body.
          *
+         * @param input  body source
+         * @param length declared length, or -1 when unknown
          * @return this builder
          */
-        public Builder post() {
-            this.method = Http.Method.POST;
+        public Builder body(final Source input, final long length) {
+            ensureBodyMode(BodyMode.BODY);
+            this.body = Payload.source(require(input, "Body source"), length);
+            this.media = MediaType.APPLICATION_OCTET_STREAM_TYPE;
             return this;
         }
 
         /**
-         * Sets target URL and POST method.
+         * Sets a streaming body with explicit media.
          *
-         * @param url target URL
+         * @param input  body source
+         * @param length declared length, or -1 when unknown
+         * @param media  content type assigned to the streaming body
          * @return this builder
          */
-        public Builder post(final String url) {
-            return to(url).post();
+        public Builder body(final Source input, final long length, final MediaType media) {
+            return body(input, length).media(media);
         }
 
         /**
-         * Sets PUT method.
+         * Sets a file as the complete request body.
          *
+         * @param path file path
          * @return this builder
          */
-        public Builder put() {
-            this.method = Http.Method.PUT;
+        public Builder body(final Path path) {
+            return body(path, MediaType.APPLICATION_OCTET_STREAM_TYPE);
+        }
+
+        /**
+         * Sets a file as the complete request body.
+         *
+         * @param path  file path
+         * @param media content type assigned to the file body
+         * @return this builder
+         */
+        public Builder body(final Path path, final MediaType media) {
+            return body(FileBody.of(path, media));
+        }
+
+        /**
+         * Sets a file as the complete request body.
+         *
+         * @param file file used as the complete request body
+         * @return this builder
+         */
+        public Builder body(final File file) {
+            return body(file, MediaType.APPLICATION_OCTET_STREAM_TYPE);
+        }
+
+        /**
+         * Sets a file as the complete request body.
+         *
+         * @param file  file used as the complete request body
+         * @param media content type assigned to the file body
+         * @return this builder
+         */
+        public Builder body(final File file, final MediaType media) {
+            return body(require(file, "Body file").toPath(), media);
+        }
+
+        /**
+         * Sets a payload body.
+         *
+         * @param payload payload used as the complete request body
+         * @return this builder
+         */
+        public Builder body(final Payload payload) {
+            ensureBodyMode(BodyMode.BODY);
+            this.body = require(payload, "Payload");
             return this;
         }
 
         /**
-         * Sets target URL and PUT method.
+         * Sets a payload body with explicit media.
          *
-         * @param url target URL
+         * @param payload payload used as the complete request body
+         * @param media   content type overriding the payload media type
          * @return this builder
          */
-        public Builder put(final String url) {
-            return to(url).put();
+        public Builder body(final Payload payload, final MediaType media) {
+            return body(payload).media(media);
         }
 
         /**
-         * Sets PATCH method.
+         * Encodes a value with the supplied codec and sets it as body.
          *
+         * @param value object to encode as the request body
+         * @param codec codec used to encode the object
+         * @param <T>   value type
          * @return this builder
          */
-        public Builder patch() {
-            this.method = Http.Method.PATCH;
+        public <T> Builder body(final T value, final DataCodec<? super T> codec) {
+            final DataCodec<? super T> current = require(codec, "Codec");
+            ensureBodyMode(BodyMode.BODY);
+            this.body = require(current.encode(value), "Encoded payload");
+            this.media = current.media();
             return this;
         }
 
         /**
-         * Sets target URL and PATCH method.
+         * Sets a prepared payload body.
          *
-         * @param url target URL
+         * @param body payload body
          * @return this builder
          */
-        public Builder patch(final String url) {
-            return to(url).patch();
+        public Builder body(final PayloadBody body) {
+            final PayloadBody current = require(body, "Payload body");
+            ensureBodyMode(BodyMode.BODY);
+            this.body = current.payload();
+            this.media = current.media();
+            return this;
+        }
+
+        /**
+         * Sets a prepared request body.
+         *
+         * @param body request body
+         * @return this builder
+         */
+        public Builder body(final RequestBody body) {
+            final RequestBody current = require(body, "Request body");
+            return body(PayloadBody.of(current.payload(), current.media()));
+        }
+
+        /**
+         * Sets the body using a generic object.
+         *
+         * @param value body value
+         * @return this builder
+         */
+        public Builder body(final Object value) {
+            if (value instanceof RequestBody requestBody) {
+                return body(requestBody);
+            }
+            if (value instanceof PayloadBody payloadBody) {
+                return body(payloadBody);
+            }
+            if (value instanceof Payload payload) {
+                return body(payload);
+            }
+            if (value instanceof Path path) {
+                return body(path);
+            }
+            if (value instanceof File file) {
+                return body(file);
+            }
+            if (value instanceof byte[] bytes) {
+                return body(bytes);
+            }
+            if (value instanceof CharSequence text) {
+                return body(text.toString());
+            }
+            if (codec != null) {
+                return body(value, (DataCodec) codec);
+            }
+            return body(value == null ? Normal.EMPTY : value.toString());
+        }
+
+        /**
+         * Builds an HTTP exchange specification.
+         *
+         * @return HTTP exchange
+         */
+        public HttpX build() {
+            return new HttpX(context, buildRequest(), callback, observer, filter, guard);
+        }
+
+        /**
+         * Creates a call for a built exchange.
+         *
+         * @return response call
+         */
+        public Call<HttpResponse> call() {
+            return build().call();
+        }
+
+        /**
+         * Sets callback.
+         *
+         * @param callback terminal callback receiving the HTTP result
+         * @return this builder
+         */
+        public Builder callback(final Callback<HttpResponse> callback) {
+            this.callback = callback;
+            return this;
+        }
+
+        /**
+         * Sets codec.
+         *
+         * @param codec codec used for object request and response bodies
+         * @return this builder
+         */
+        public Builder codec(final DataCodec<?> codec) {
+            this.codec = require(codec, "Codec");
+            return this;
         }
 
         /**
@@ -715,146 +792,12 @@ public class HttpX {
         }
 
         /**
-         * Sets HEAD method.
+         * Disables proxy for this request.
          *
          * @return this builder
          */
-        public Builder head() {
-            this.method = Http.Method.HEAD;
-            return this;
-        }
-
-        /**
-         * Sets target URL and HEAD method.
-         *
-         * @param url target URL
-         * @return this builder
-         */
-        public Builder head(final String url) {
-            return to(url).head();
-        }
-
-        /**
-         * Sets method.
-         *
-         * @param method HTTP method token to use
-         * @return this builder
-         */
-        public Builder method(final Http.Method method) {
-            this.method = require(method, "HTTP method");
-            return this;
-        }
-
-        /**
-         * Sets method.
-         *
-         * @param method method token
-         * @return this builder
-         */
-        public Builder method(final String method) {
-            this.method = Http.Method.of(validateText(method, "HTTP method"));
-            return this;
-        }
-
-        /**
-         * Appends a header.
-         *
-         * @param name  header name
-         * @param value header value
-         * @return this builder
-         */
-        public Builder header(final String name, final String value) {
-            headers.add(name, value);
-            return this;
-        }
-
-        /**
-         * Appends a header.
-         *
-         * @param name  header name
-         * @param value header value
-         * @return this builder
-         */
-        public Builder header(final String name, final Object value) {
-            return header(name, stringValue(value, "Header value"));
-        }
-
-        /**
-         * Replaces a header.
-         *
-         * @param name  header name
-         * @param value header value
-         * @return this builder
-         */
-        public Builder replaceHeader(final String name, final Object value) {
-            headers.set(name, stringValue(value, "Header value"));
-            return this;
-        }
-
-        /**
-         * Sets the User-Agent header.
-         *
-         * @param value User-Agent value
-         * @return this builder
-         */
-        public Builder userAgent(final String value) {
-            return replaceHeader(Http.Header.USER_AGENT, value);
-        }
-
-        /**
-         * Merges headers.
-         *
-         * @param headers multi-value headers to merge
-         * @return this builder
-         */
-        public Builder headers(final Headers headers) {
-            mergeHeaders(require(headers, "Headers"));
-            return this;
-        }
-
-        /**
-         * Merges single-value headers.
-         *
-         * @param headers single-value headers to merge
-         * @return this builder
-         */
-        public Builder headers(final Map<String, ?> headers) {
-            require(headers, "Headers").forEach((name, value) -> header(name, value));
-            return this;
-        }
-
-        /**
-         * Appends a decoded query value.
-         *
-         * @param name  query name
-         * @param value query value
-         * @return this builder
-         */
-        public Builder query(final String name, final String value) {
-            queryEntries()
-                    .add(new QueryEntry(validateText(name, "Query name"), validateText(value, "Query value"), false));
-            return this;
-        }
-
-        /**
-         * Appends a decoded query value.
-         *
-         * @param name  query name
-         * @param value query value
-         * @return this builder
-         */
-        public Builder query(final String name, final Object value) {
-            return query(name, stringValue(value, "Query value"));
-        }
-
-        /**
-         * Appends decoded query values.
-         *
-         * @param query query values
-         * @return this builder
-         */
-        public Builder query(final Map<String, ?> query) {
-            require(query, "Query").forEach((name, value) -> query(name, value));
+        public Builder directProxy() {
+            this.proxy = ProxyPlan.direct();
             return this;
         }
 
@@ -897,103 +840,6 @@ public class HttpX {
         }
 
         /**
-         * Appends a single path segment. Slashes in the segment are encoded.
-         *
-         * @param segment path segment
-         * @return this builder
-         */
-        public Builder path(final String segment) {
-            pathSegments().add(validateText(segment, "Path segment"));
-            return this;
-        }
-
-        /**
-         * Adds a path variable replacement for {name} placeholders.
-         *
-         * @param name  variable name without braces
-         * @param value variable value
-         * @return this builder
-         */
-        public Builder path(final String name, final Object value) {
-            pathVariables().put(validateText(name, "Path variable name"), stringValue(value, "Path variable value"));
-            return this;
-        }
-
-        /**
-         * Adds path variable replacements.
-         *
-         * @param variables path variables
-         * @return this builder
-         */
-        public Builder path(final Map<String, ?> variables) {
-            require(variables, "Path variables").forEach((name, value) -> path(name, value));
-            return this;
-        }
-
-        /**
-         * Appends a parameter using the active HTTP method.
-         *
-         * @param name  parameter name
-         * @param value parameter value
-         * @return this builder
-         */
-        public Builder param(final String name, final Object value) {
-            if (method == Http.Method.GET || method == Http.Method.HEAD || method == Http.Method.DELETE) {
-                return query(name, value);
-            }
-            return form(name, value);
-        }
-
-        /**
-         * Appends parameters using the active HTTP method.
-         *
-         * @param params parameter values
-         * @return this builder
-         */
-        public Builder param(final Map<String, ?> params) {
-            require(params, "Params").forEach((name, value) -> param(name, value));
-            return this;
-        }
-
-        /**
-         * Appends a form field.
-         *
-         * @param name  field name
-         * @param value field value
-         * @return this builder
-         */
-        public Builder form(final String name, final String value) {
-            ensureBodyMode(BodyMode.FORM);
-            if (form == null) {
-                form = FormBody.builder();
-            }
-            form.add(name, value);
-            return this;
-        }
-
-        /**
-         * Appends a form field.
-         *
-         * @param name  field name
-         * @param value field value
-         * @return this builder
-         */
-        public Builder form(final String name, final Object value) {
-            return form(name, stringValue(value, "Form field value"));
-        }
-
-        /**
-         * Appends form fields.
-         *
-         * @param form form values
-         * @return this builder
-         */
-        public Builder form(final Map<String, ?> form) {
-            require(form, "Form").forEach((name, value) -> form(name, value));
-            return this;
-        }
-
-        /**
          * Appends an already encoded form field.
          *
          * @param name  encoded field name
@@ -1018,6 +864,36 @@ public class HttpX {
          */
         public Builder encodedForm(final String name, final Object value) {
             return encodedForm(name, stringValue(value, "Encoded form field value"));
+        }
+
+        /**
+         * Enqueues a built exchange.
+         *
+         * @return response call
+         */
+        public Call<HttpResponse> enqueue() {
+            return build().enqueue();
+        }
+
+        /**
+         * Executes a built exchange.
+         *
+         * @return response
+         */
+        public HttpResponse execute() {
+            if (callback == null) {
+                return HttpRunner.executeSync(context, buildRequest(), observer, filter, guard);
+            }
+            return build().execute();
+        }
+
+        /**
+         * Executes a built exchange and reads response text.
+         *
+         * @return response text
+         */
+        public String executeText() {
+            return execute().text();
         }
 
         /**
@@ -1164,148 +1040,168 @@ public class HttpX {
         }
 
         /**
-         * Appends a multipart part.
+         * Sets filter.
          *
-         * @param part multipart part to append
+         * @param filter message filter applied to the exchange
          * @return this builder
          */
-        public Builder part(final MultipartBody.Part part) {
-            ensureBodyMode(BodyMode.MULTIPART);
-            parts().add(require(part, "Part"));
+        public Builder filter(final Filter filter) {
+            this.filter = filter;
             return this;
         }
 
         /**
-         * Enables multipart body.
+         * Appends a form field.
          *
+         * @param name  field name
+         * @param value field value
          * @return this builder
          */
-        public Builder multipart() {
-            ensureBodyMode(BodyMode.MULTIPART);
+        public Builder form(final String name, final String value) {
+            ensureBodyMode(BodyMode.FORM);
+            if (form == null) {
+                form = FormBody.builder();
+            }
+            form.add(name, value);
             return this;
         }
 
         /**
-         * Sets a text body.
+         * Appends a form field.
          *
-         * @param value body text
+         * @param name  field name
+         * @param value field value
          * @return this builder
          */
-        public Builder body(final String value) {
-            return body(TextBody.of(value));
+        public Builder form(final String name, final Object value) {
+            return form(name, stringValue(value, "Form field value"));
         }
 
         /**
-         * Sets a text body with explicit media.
+         * Appends form fields.
          *
-         * @param value body text
-         * @param media content type assigned to the text body
+         * @param form form values
          * @return this builder
          */
-        public Builder body(final String value, final MediaType media) {
-            return body(TextBody.of(value, media));
-        }
-
-        /**
-         * Sets a byte body.
-         *
-         * @param value body bytes
-         * @return this builder
-         */
-        public Builder body(final byte[] value) {
-            ensureBodyMode(BodyMode.BODY);
-            this.body = Payload.of(require(value, "Body bytes"));
-            this.media = MediaType.APPLICATION_OCTET_STREAM_TYPE;
+        public Builder form(final Map<String, ?> form) {
+            require(form, "Form").forEach((name, value) -> form(name, value));
             return this;
         }
 
         /**
-         * Sets a byte body with explicit media.
+         * Sets GET method.
          *
-         * @param value body bytes
-         * @param media content type assigned to the byte body
          * @return this builder
          */
-        public Builder body(final byte[] value, final MediaType media) {
-            return body(value).media(media);
-        }
-
-        /**
-         * Sets a streaming body.
-         *
-         * @param input  body source
-         * @param length declared length, or -1 when unknown
-         * @return this builder
-         */
-        public Builder body(final Source input, final long length) {
-            ensureBodyMode(BodyMode.BODY);
-            this.body = Payload.source(require(input, "Body source"), length);
-            this.media = MediaType.APPLICATION_OCTET_STREAM_TYPE;
+        public Builder get() {
+            this.method = Http.Method.GET;
             return this;
         }
 
         /**
-         * Sets a streaming body with explicit media.
+         * Sets target URL and GET method.
          *
-         * @param input  body source
-         * @param length declared length, or -1 when unknown
-         * @param media  content type assigned to the streaming body
+         * @param url target URL
          * @return this builder
          */
-        public Builder body(final Source input, final long length, final MediaType media) {
-            return body(input, length).media(media);
+        public Builder get(final String url) {
+            return to(url).get();
         }
 
         /**
-         * Sets a file as the complete request body.
+         * Sets guard.
          *
-         * @param path file path
+         * @param guard request guard applied before transport
          * @return this builder
          */
-        public Builder body(final Path path) {
-            return body(path, MediaType.APPLICATION_OCTET_STREAM_TYPE);
+        public Builder guard(final GuardRule guard) {
+            this.guard = guard;
+            return this;
         }
 
         /**
-         * Sets a file as the complete request body.
+         * Sets HEAD method.
          *
-         * @param path  file path
-         * @param media content type assigned to the file body
          * @return this builder
          */
-        public Builder body(final Path path, final MediaType media) {
-            return body(FileBody.of(path, media));
+        public Builder head() {
+            this.method = Http.Method.HEAD;
+            return this;
         }
 
         /**
-         * Sets a file as the complete request body.
+         * Sets target URL and HEAD method.
          *
-         * @param file file used as the complete request body
+         * @param url target URL
          * @return this builder
          */
-        public Builder body(final File file) {
-            return body(file, MediaType.APPLICATION_OCTET_STREAM_TYPE);
+        public Builder head(final String url) {
+            return to(url).head();
         }
 
         /**
-         * Sets a file as the complete request body.
+         * Appends a header.
          *
-         * @param file  file used as the complete request body
-         * @param media content type assigned to the file body
+         * @param name  header name
+         * @param value header value
          * @return this builder
          */
-        public Builder body(final File file, final MediaType media) {
-            return body(require(file, "Body file").toPath(), media);
+        public Builder header(final String name, final String value) {
+            headers.add(name, value);
+            return this;
         }
 
         /**
-         * Sets a text body.
+         * Appends a header.
          *
-         * @param value body text
+         * @param name  header name
+         * @param value header value
          * @return this builder
          */
-        public Builder text(final String value) {
-            return body(TextBody.of(value));
+        public Builder header(final String name, final Object value) {
+            return header(name, stringValue(value, "Header value"));
+        }
+
+        /**
+         * Merges headers.
+         *
+         * @param headers multi-value headers to merge
+         * @return this builder
+         */
+        public Builder headers(final Headers headers) {
+            mergeHeaders(require(headers, "Headers"));
+            return this;
+        }
+
+        /**
+         * Merges single-value headers.
+         *
+         * @param headers single-value headers to merge
+         * @return this builder
+         */
+        public Builder headers(final Map<String, ?> headers) {
+            require(headers, "Headers").forEach((name, value) -> header(name, value));
+            return this;
+        }
+
+        /**
+         * Sets request id as the tag.
+         *
+         * @param id request id
+         * @return this builder
+         */
+        public Builder id(final Object id) {
+            return tag(id);
+        }
+
+        /**
+         * Inherits the context-level network proxy policy.
+         *
+         * @return this builder
+         */
+        public Builder inheritProxy() {
+            this.proxy = ProxyPlan.inherit();
+            return this;
         }
 
         /**
@@ -1316,118 +1212,6 @@ public class HttpX {
          */
         public Builder json(final String value) {
             return body(TextBody.of(value, MediaType.APPLICATION_JSON_TYPE.withCharset(UTF_8)));
-        }
-
-        /**
-         * Sets a payload body.
-         *
-         * @param payload payload used as the complete request body
-         * @return this builder
-         */
-        public Builder body(final Payload payload) {
-            ensureBodyMode(BodyMode.BODY);
-            this.body = require(payload, "Payload");
-            return this;
-        }
-
-        /**
-         * Sets a payload body with explicit media.
-         *
-         * @param payload payload used as the complete request body
-         * @param media   content type overriding the payload media type
-         * @return this builder
-         */
-        public Builder body(final Payload payload, final MediaType media) {
-            return body(payload).media(media);
-        }
-
-        /**
-         * Encodes a value with the supplied codec and sets it as body.
-         *
-         * @param value object to encode as the request body
-         * @param codec codec used to encode the object
-         * @param <T>   value type
-         * @return this builder
-         */
-        public <T> Builder body(final T value, final DataCodec<? super T> codec) {
-            final DataCodec<? super T> current = require(codec, "Codec");
-            ensureBodyMode(BodyMode.BODY);
-            this.body = require(current.encode(value), "Encoded payload");
-            this.media = current.media();
-            return this;
-        }
-
-        /**
-         * Sets a prepared payload body.
-         *
-         * @param body payload body
-         * @return this builder
-         */
-        public Builder body(final PayloadBody body) {
-            final PayloadBody current = require(body, "Payload body");
-            ensureBodyMode(BodyMode.BODY);
-            this.body = current.payload();
-            this.media = current.media();
-            return this;
-        }
-
-        /**
-         * Sets a prepared request body.
-         *
-         * @param body request body
-         * @return this builder
-         */
-        public Builder body(final RequestBody body) {
-            final RequestBody current = require(body, "Request body");
-            return body(PayloadBody.of(current.payload(), current.media()));
-        }
-
-        /**
-         * Sets the body using a generic object.
-         *
-         * @param value body value
-         * @return this builder
-         */
-        public Builder body(final Object value) {
-            if (value instanceof RequestBody requestBody) {
-                return body(requestBody);
-            }
-            if (value instanceof PayloadBody payloadBody) {
-                return body(payloadBody);
-            }
-            if (value instanceof Payload payload) {
-                return body(payload);
-            }
-            if (value instanceof Path path) {
-                return body(path);
-            }
-            if (value instanceof File file) {
-                return body(file);
-            }
-            if (value instanceof byte[] bytes) {
-                return body(bytes);
-            }
-            if (value instanceof CharSequence text) {
-                return body(text.toString());
-            }
-            if (codec != null) {
-                return body(value, (DataCodec) codec);
-            }
-            return body(value == null ? Normal.EMPTY : value.toString());
-        }
-
-        /**
-         * Sets a SOAP envelope body and SOAPAction header.
-         *
-         * @param namespace method namespace
-         * @param method    method name
-         * @param params    method parameters
-         * @return this builder
-         */
-        public Builder soap(final String namespace, final String method, final Map<String, ?> params) {
-            final SoapBody soap = SoapBody.envelope().namespace(namespace).method(method).params(params).build();
-            headers.set(Http.Header.SOAP_ACTION, soap.action());
-            return body(soap.body());
         }
 
         /**
@@ -1442,29 +1226,157 @@ public class HttpX {
         }
 
         /**
-         * Sets codec.
+         * Sets method.
          *
-         * @param codec codec used for object request and response bodies
+         * @param method HTTP method token to use
          * @return this builder
          */
-        public Builder codec(final DataCodec<?> codec) {
-            this.codec = require(codec, "Codec");
+        public Builder method(final Http.Method method) {
+            this.method = require(method, "HTTP method");
             return this;
         }
 
         /**
-         * Sets range header.
+         * Sets method.
          *
-         * @param start range start
-         * @param end   range end
+         * @param method method token
          * @return this builder
          */
-        public Builder range(final long start, final long end) {
-            Assert.isTrue(
-                    start >= 0 && end >= 0 && end >= start,
-                    () -> new ValidateException("Range bounds must be non-negative and ordered"));
-            headers.set(Http.Header.RANGE, "bytes=" + start + Symbol.C_MINUS + end);
+        public Builder method(final String method) {
+            this.method = Http.Method.of(validateText(method, "HTTP method"));
             return this;
+        }
+
+        /**
+         * Enables multipart body.
+         *
+         * @return this builder
+         */
+        public Builder multipart() {
+            ensureBodyMode(BodyMode.MULTIPART);
+            return this;
+        }
+
+        /**
+         * Sets observer.
+         *
+         * @param observer event observer receiving exchange lifecycle events
+         * @return this builder
+         */
+        public Builder observe(final EventObserver observer) {
+            this.observer = observer == null ? EventObserver.noop() : observer;
+            return this;
+        }
+
+        /**
+         * Appends a parameter using the active HTTP method.
+         *
+         * @param name  parameter name
+         * @param value parameter value
+         * @return this builder
+         */
+        public Builder param(final String name, final Object value) {
+            if (method == Http.Method.GET || method == Http.Method.HEAD || method == Http.Method.DELETE) {
+                return query(name, value);
+            }
+            return form(name, value);
+        }
+
+        /**
+         * Appends parameters using the active HTTP method.
+         *
+         * @param params parameter values
+         * @return this builder
+         */
+        public Builder param(final Map<String, ?> params) {
+            require(params, "Params").forEach((name, value) -> param(name, value));
+            return this;
+        }
+
+        /**
+         * Appends a multipart part.
+         *
+         * @param part multipart part to append
+         * @return this builder
+         */
+        public Builder part(final MultipartBody.Part part) {
+            ensureBodyMode(BodyMode.MULTIPART);
+            parts().add(require(part, "Part"));
+            return this;
+        }
+
+        /**
+         * Sets PATCH method.
+         *
+         * @return this builder
+         */
+        public Builder patch() {
+            this.method = Http.Method.PATCH;
+            return this;
+        }
+
+        /**
+         * Sets target URL and PATCH method.
+         *
+         * @param url target URL
+         * @return this builder
+         */
+        public Builder patch(final String url) {
+            return to(url).patch();
+        }
+
+        /**
+         * Appends a single path segment. Slashes in the segment are encoded.
+         *
+         * @param segment path segment
+         * @return this builder
+         */
+        public Builder path(final String segment) {
+            pathSegments().add(validateText(segment, "Path segment"));
+            return this;
+        }
+
+        /**
+         * Adds a path variable replacement for {name} placeholders.
+         *
+         * @param name  variable name without braces
+         * @param value variable value
+         * @return this builder
+         */
+        public Builder path(final String name, final Object value) {
+            pathVariables().put(validateText(name, "Path variable name"), stringValue(value, "Path variable value"));
+            return this;
+        }
+
+        /**
+         * Adds path variable replacements.
+         *
+         * @param variables path variables
+         * @return this builder
+         */
+        public Builder path(final Map<String, ?> variables) {
+            require(variables, "Path variables").forEach((name, value) -> path(name, value));
+            return this;
+        }
+
+        /**
+         * Sets POST method.
+         *
+         * @return this builder
+         */
+        public Builder post() {
+            this.method = Http.Method.POST;
+            return this;
+        }
+
+        /**
+         * Sets target URL and POST method.
+         *
+         * @param url target URL
+         * @return this builder
+         */
+        public Builder post(final String url) {
+            return to(url).post();
         }
 
         /**
@@ -1476,38 +1388,6 @@ public class HttpX {
         public Builder progress(final BiConsumerX<Long, Long> listener) {
             this.progress = listener;
             return this;
-        }
-
-        /**
-         * Sets tag.
-         *
-         * @param tag application tag attached to the request
-         * @return this builder
-         */
-        public Builder tag(final Object tag) {
-            this.tag = tag;
-            return this;
-        }
-
-        /**
-         * Overrides the context HTTP retry policy for this request.
-         *
-         * @param policy request retry policy, or null to use the context policy
-         * @return this builder
-         */
-        public Builder retryPolicy(final HttpRetryPolicy policy) {
-            this.retryPolicy = policy;
-            return this;
-        }
-
-        /**
-         * Sets request id as the tag.
-         *
-         * @param id request id
-         * @return this builder
-         */
-        public Builder id(final Object id) {
-            return tag(id);
         }
 
         /**
@@ -1542,33 +1422,141 @@ public class HttpX {
         }
 
         /**
-         * Disables proxy for this request.
+         * Sets proxy authorization headers for the current HTTP proxy.
          *
+         * @param authorization authorization headers
          * @return this builder
          */
-        public Builder directProxy() {
-            this.proxy = ProxyPlan.direct();
+        public Builder proxyAuthorization(final Headers authorization) {
+            this.proxy = proxy.withAuthorization(require(authorization, "Proxy authorization"));
             return this;
         }
 
         /**
-         * Inherits the context-level network proxy policy.
+         * Sets Basic credentials for the current HTTP proxy.
+         *
+         * @param username proxy authentication user name
+         * @param password proxy authentication password
+         * @return this builder
+         */
+        public Builder proxyCredentials(final String username, final String password) {
+            return proxyAuthorization(HttpAuth.basic(username, password).applyProxy(Headers.empty()));
+        }
+
+        /**
+         * Sets PUT method.
          *
          * @return this builder
          */
-        public Builder inheritProxy() {
-            this.proxy = ProxyPlan.inherit();
+        public Builder put() {
+            this.method = Http.Method.PUT;
             return this;
         }
 
         /**
-         * Forces proxy selection through the current system selector.
+         * Sets target URL and PUT method.
          *
+         * @param url target URL
          * @return this builder
          */
-        public Builder systemProxy() {
-            this.proxy = ProxyPlan.system();
+        public Builder put(final String url) {
+            return to(url).put();
+        }
+
+        /**
+         * Appends a decoded query value.
+         *
+         * @param name  query name
+         * @param value query value
+         * @return this builder
+         */
+        public Builder query(final String name, final String value) {
+            queryEntries()
+                    .add(new QueryEntry(validateText(name, "Query name"), validateText(value, "Query value"), false));
             return this;
+        }
+
+        /**
+         * Appends a decoded query value.
+         *
+         * @param name  query name
+         * @param value query value
+         * @return this builder
+         */
+        public Builder query(final String name, final Object value) {
+            return query(name, stringValue(value, "Query value"));
+        }
+
+        /**
+         * Appends decoded query values.
+         *
+         * @param query query values
+         * @return this builder
+         */
+        public Builder query(final Map<String, ?> query) {
+            require(query, "Query").forEach((name, value) -> query(name, value));
+            return this;
+        }
+
+        /**
+         * Sets range header.
+         *
+         * @param start range start
+         * @param end   range end
+         * @return this builder
+         */
+        public Builder range(final long start, final long end) {
+            Assert.isTrue(
+                    start >= 0 && end >= 0 && end >= start,
+                    () -> new ValidateException("Range bounds must be non-negative and ordered"));
+            headers.set(Http.Header.RANGE, "bytes=" + start + Symbol.C_MINUS + end);
+            return this;
+        }
+
+        /**
+         * Replaces a header.
+         *
+         * @param name  header name
+         * @param value header value
+         * @return this builder
+         */
+        public Builder replaceHeader(final String name, final Object value) {
+            headers.set(name, stringValue(value, "Header value"));
+            return this;
+        }
+
+        /**
+         * Builds a current HTTP request snapshot.
+         *
+         * @return request
+         */
+        public HttpRequest request() {
+            return buildRequest();
+        }
+
+        /**
+         * Overrides the context HTTP retry policy for this request.
+         *
+         * @param policy request retry policy, or null to use the context policy
+         * @return this builder
+         */
+        public Builder retryPolicy(final HttpRetryPolicy policy) {
+            this.retryPolicy = policy;
+            return this;
+        }
+
+        /**
+         * Sets a SOAP envelope body and SOAPAction header.
+         *
+         * @param namespace method namespace
+         * @param method    method name
+         * @param params    method parameters
+         * @return this builder
+         */
+        public Builder soap(final String namespace, final String method, final Map<String, ?> params) {
+            final SoapBody soap = SoapBody.envelope().namespace(namespace).method(method).params(params).build();
+            headers.set(Http.Header.SOAP_ACTION, soap.action());
+            return body(soap.body());
         }
 
         /**
@@ -1593,82 +1581,34 @@ public class HttpX {
         }
 
         /**
-         * Sets proxy authorization headers for the current HTTP proxy.
+         * Forces proxy selection through the current system selector.
          *
-         * @param authorization authorization headers
          * @return this builder
          */
-        public Builder proxyAuthorization(final Headers authorization) {
-            this.proxy = proxy.withAuthorization(require(authorization, "Proxy authorization"));
+        public Builder systemProxy() {
+            this.proxy = ProxyPlan.system();
             return this;
         }
 
         /**
-         * Sets Basic credentials for the current HTTP proxy.
+         * Sets tag.
          *
-         * @param username proxy authentication user name
-         * @param password proxy authentication password
+         * @param tag application tag attached to the request
          * @return this builder
          */
-        public Builder proxyCredentials(final String username, final String password) {
-            return proxyAuthorization(HttpAuth.basic(username, password).applyProxy(Headers.empty()));
-        }
-
-        /**
-         * Sets filter.
-         *
-         * @param filter message filter applied to the exchange
-         * @return this builder
-         */
-        public Builder filter(final Filter filter) {
-            this.filter = filter;
+        public Builder tag(final Object tag) {
+            this.tag = tag;
             return this;
         }
 
         /**
-         * Sets guard.
+         * Sets a text body.
          *
-         * @param guard request guard applied before transport
+         * @param value body text
          * @return this builder
          */
-        public Builder guard(final GuardRule guard) {
-            this.guard = guard;
-            return this;
-        }
-
-        /**
-         * Installs an explicit network address policy for initial connections, retries, redirects, and proxy routes.
-         * Passing {@code null} removes the policy and preserves the legacy request path that does not execute an
-         * address guard.
-         *
-         * @param addressPolicy immutable address policy, or {@code null} to disable address guarding
-         * @return this builder
-         */
-        public Builder addressPolicy(final AddressPolicy addressPolicy) {
-            this.addressPolicy = addressPolicy;
-            return this;
-        }
-
-        /**
-         * Sets observer.
-         *
-         * @param observer event observer receiving exchange lifecycle events
-         * @return this builder
-         */
-        public Builder observe(final EventObserver observer) {
-            this.observer = observer == null ? EventObserver.noop() : observer;
-            return this;
-        }
-
-        /**
-         * Sets callback.
-         *
-         * @param callback terminal callback receiving the HTTP result
-         * @return this builder
-         */
-        public Builder callback(final Callback<HttpResponse> callback) {
-            this.callback = callback;
-            return this;
+        public Builder text(final String value) {
+            return body(TextBody.of(value));
         }
 
         /**
@@ -1697,236 +1637,44 @@ public class HttpX {
         }
 
         /**
-         * Builds an HTTP exchange specification.
+         * Sets target URL.
          *
-         * @return HTTP exchange
+         * @param url target URL
+         * @return this builder
          */
-        public HttpX build() {
-            return new HttpX(context, buildRequest(), callback, observer, filter, guard);
+        public Builder to(final String url) {
+            this.url = validateText(url, "URL");
+            return this;
         }
 
         /**
-         * Freezes the current request fields exactly once.
+         * Sets target URL.
          *
-         * @return request snapshot
+         * @param url target URL
+         * @return this builder
          */
-        private HttpRequest buildRequest() {
-            final PayloadBody payloadBody = buildBody();
-            final RequestCache cached = requestCache;
-            final Headers reusableHeaders = cached == null ? null : cached.request.headers();
-            final Headers requestHeaders = buildHeaders(payloadBody, reusableHeaders);
-            if (cached != null && cached.context == context && cached.request.method() == method
-                    && simpleTargetMatches(cached.request) && cached.request.headers() == requestHeaders
-                    && cached.request.body() == payloadBody && cached.request.tag() == tag
-                    && cached.request.tag(HttpRetryPolicy.class) == retryPolicy
-                    && cached.request.tag(AddressPolicy.class) == addressPolicy && cached.request.proxy().equals(proxy)
-                    && cached.request.timeout().equals(timeout)) {
-                return cached.request;
-            }
-            final UnoUrl target = buildUrl();
-            if (cached != null && cached.context == context && cached.request.method() == method
-                    && cached.request.url().toString().equals(target.toString())
-                    && cached.request.headers() == requestHeaders && cached.request.body() == payloadBody
-                    && cached.request.tag() == tag && cached.request.proxy().equals(proxy)
-                    && cached.request.tag(HttpRetryPolicy.class) == retryPolicy
-                    && cached.request.tag(AddressPolicy.class) == addressPolicy
-                    && cached.request.timeout().equals(timeout)) {
-                return cached.request;
-            }
-            final HttpRequest request = HttpRequest.builder().method(method).url(target).headers(requestHeaders)
-                    .body(payloadBody).tag(tag).tag(AddressPolicy.class, addressPolicy)
-                    .tag(HttpRetryPolicy.class, retryPolicy).proxy(proxy).timeout(timeout).build();
-            final Protocol protocol = request.url().address().protocol();
-            if (protocol != Protocol.HTTP && protocol != Protocol.HTTPS) {
-                throw new ProtocolException("HTTP exchange requires http or https URL");
-            }
-            if (payloadBody == PayloadBody.empty() && tag == null && !requestHeaders.contains(Http.Header.AUTHORIZATION)
-                    && !requestHeaders.contains(Http.Header.PROXY_AUTHORIZATION)
-                    && !requestHeaders.contains(Http.Header.COOKIE)) {
-                requestCache = new RequestCache(context, request);
-            }
-            return request;
+        public Builder url(final String url) {
+            return to(url);
         }
 
         /**
-         * Matches an unmodified absolute URL without reparsing it on repeated builder calls.
+         * Sets the User-Agent header.
          *
-         * @param request cached request candidate to compare with the current builder state
-         * @return {@code true} when the target URL and all path/query mutations remain unchanged
+         * @param value User-Agent value
+         * @return this builder
          */
-        private boolean simpleTargetMatches(final HttpRequest request) {
-            return url != null && baseUrl == null && (query == null || query.isEmpty())
-                    && (pathSegments == null || pathSegments.isEmpty())
-                    && (pathVariables == null || pathVariables.isEmpty()) && request.url().toString().equals(url);
+        public Builder userAgent(final String value) {
+            return replaceHeader(Http.Header.USER_AGENT, value);
         }
 
         /**
-         * Builds a current HTTP request snapshot.
+         * Returns whether URL text is absolute.
          *
-         * @return request
+         * @param value URL text
+         * @return true when absolute
          */
-        public HttpRequest request() {
-            return buildRequest();
-        }
-
-        /**
-         * Creates a call for a built exchange.
-         *
-         * @return response call
-         */
-        public Call<HttpResponse> call() {
-            return build().call();
-        }
-
-        /**
-         * Executes a built exchange.
-         *
-         * @return response
-         */
-        public HttpResponse execute() {
-            if (callback == null) {
-                return HttpRunner.executeSync(context, buildRequest(), observer, filter, guard);
-            }
-            return build().execute();
-        }
-
-        /**
-         * Executes a built exchange and reads response text.
-         *
-         * @return response text
-         */
-        public String executeText() {
-            return execute().text();
-        }
-
-        /**
-         * Enqueues a built exchange.
-         *
-         * @return response call
-         */
-        public Call<HttpResponse> enqueue() {
-            return build().enqueue();
-        }
-
-        /**
-         * Merges headers.
-         *
-         * @param source source headers
-         */
-        private void mergeHeaders(final Headers source) {
-            source.asMap().forEach((name, values) -> values.forEach(value -> headers.add(name, value)));
-        }
-
-        /**
-         * Builds headers with body metadata.
-         *
-         * @param body     request body supplying content headers
-         * @param reusable immutable header snapshot that may be returned when no metadata changes are required
-         * @return headers
-         */
-        private Headers buildHeaders(final PayloadBody body, final Headers reusable) {
-            final Headers current = headers.buildOrReuse(reusable);
-            final long length = body.length();
-            final boolean needsLength = length > 0 && !current.contains(Http.Header.CONTENT_LENGTH);
-            final boolean needsType = length != 0 && !current.contains(Http.Header.CONTENT_TYPE);
-            if (!needsLength && !needsType) {
-                return current;
-            }
-            final Headers.Builder builder = current.newBuilder();
-            if (needsLength) {
-                builder.set(Http.Header.CONTENT_LENGTH, Long.toString(body.length()));
-            }
-            if (needsType) {
-                builder.set(Http.Header.CONTENT_TYPE, body.media().value());
-            }
-            return builder.build();
-        }
-
-        /**
-         * Builds request body.
-         *
-         * @return payload body
-         */
-        private PayloadBody buildBody() {
-            Payload payload = body;
-            MediaType selectedMedia = media;
-            if (bodyMode == BodyMode.FORM && form != null) {
-                final FormBody formBody = form.build();
-                payload = formBody.payload();
-                selectedMedia = formBody.media();
-            } else if (bodyMode == BodyMode.MULTIPART) {
-                final MultipartBody.Builder multipart = MultipartBody.builder();
-                for (final MultipartBody.Part part : parts == null ? List.<MultipartBody.Part>of() : parts) {
-                    multipart.part(part);
-                }
-                final MultipartBody multipartBody = multipart.build();
-                payload = multipartBody.payload();
-                selectedMedia = multipartBody.media();
-            }
-            if (codec != null && bodyMode == BodyMode.NONE) {
-                selectedMedia = codec.media();
-            }
-            final PayloadBody payloadBody = PayloadBody.of(payload, selectedMedia, materializeMaxBytes);
-            return progress == null ? payloadBody : payloadBody.progress(progress);
-        }
-
-        /**
-         * Builds target URL.
-         *
-         * @return URL
-         */
-        private UnoUrl buildUrl() {
-            final String resolved = resolveTarget();
-            return UnoUrl.parse(appendQuery(resolved));
-        }
-
-        /**
-         * Resolves target text.
-         *
-         * @return target URL text
-         */
-        private String resolveTarget() {
-            final String resolved;
-            if (url == null && baseUrl == null) {
-                throw new ValidateException("HTTP target URL must be set");
-            }
-            if (url == null) {
-                resolved = baseUrl;
-            } else if (absolute(url) || baseUrl == null) {
-                resolved = url;
-            } else {
-                try {
-                    resolved = restorePathPlaceholders(
-                            new URI(protectPathPlaceholders(baseUrl)).resolve(protectPathPlaceholders(url)).toString());
-                } catch (final URISyntaxException | IllegalArgumentException e) {
-                    throw new ProtocolException("Invalid base URL", e);
-                }
-            }
-            return appendPathSegments(applyPath(resolved));
-        }
-
-        /**
-         * Applies path variable replacements.
-         *
-         * @param target target URL
-         * @return URL with path variables replaced
-         */
-        private String applyPath(final String target) {
-            String current = target;
-            if (pathVariables == null) {
-                return target;
-            }
-            for (final Map.Entry<String, String> entry : pathVariables.entrySet()) {
-                final String token = Symbol.BRACE_LEFT + entry.getKey() + Symbol.BRACE_RIGHT;
-                if (!current.contains(token)) {
-                    throw new ValidateException("Path variable " + entry.getKey() + " does not exist in URL");
-                }
-                current = current.replace(token, entry.getValue());
-            }
-            if (hasPathPlaceholder(current)) {
-                throw new ValidateException("Path variable is missing for URL");
-            }
-            return current;
+        private static boolean absolute(final String value) {
+            return value.startsWith(Protocol.HTTP_PREFIX) || value.startsWith(Protocol.HTTPS_PREFIX);
         }
 
         /**
@@ -1977,6 +1725,146 @@ public class HttpX {
         }
 
         /**
+         * Applies path variable replacements.
+         *
+         * @param target target URL
+         * @return URL with path variables replaced
+         */
+        private String applyPath(final String target) {
+            String current = target;
+            if (pathVariables == null) {
+                return target;
+            }
+            for (final Map.Entry<String, String> entry : pathVariables.entrySet()) {
+                final String token = Symbol.BRACE_LEFT + entry.getKey() + Symbol.BRACE_RIGHT;
+                if (!current.contains(token)) {
+                    throw new ValidateException("Path variable " + entry.getKey() + " does not exist in URL");
+                }
+                current = current.replace(token, entry.getValue());
+            }
+            if (hasPathPlaceholder(current)) {
+                throw new ValidateException("Path variable is missing for URL");
+            }
+            return current;
+        }
+
+        /**
+         * Builds request body.
+         *
+         * @return payload body
+         */
+        private PayloadBody buildBody() {
+            Payload payload = body;
+            MediaType selectedMedia = media;
+            if (bodyMode == BodyMode.FORM && form != null) {
+                final FormBody formBody = form.build();
+                payload = formBody.payload();
+                selectedMedia = formBody.media();
+            } else if (bodyMode == BodyMode.MULTIPART) {
+                final MultipartBody.Builder multipart = MultipartBody.builder();
+                for (final MultipartBody.Part part : parts == null ? List.<MultipartBody.Part>of() : parts) {
+                    multipart.part(part);
+                }
+                final MultipartBody multipartBody = multipart.build();
+                payload = multipartBody.payload();
+                selectedMedia = multipartBody.media();
+            }
+            if (codec != null && bodyMode == BodyMode.NONE) {
+                selectedMedia = codec.media();
+            }
+            final PayloadBody payloadBody = PayloadBody.of(payload, selectedMedia, materializeMaxBytes);
+            return progress == null ? payloadBody : payloadBody.progress(progress);
+        }
+
+        /**
+         * Builds headers with body metadata.
+         *
+         * @param body     request body supplying content headers
+         * @param reusable immutable header snapshot that may be returned when no metadata changes are required
+         * @return headers
+         */
+        private Headers buildHeaders(final PayloadBody body, final Headers reusable) {
+            final Headers current = headers.buildOrReuse(reusable);
+            final long length = body.length();
+            final boolean needsLength = length > 0 && !current.contains(Http.Header.CONTENT_LENGTH);
+            final boolean needsType = length != 0 && !current.contains(Http.Header.CONTENT_TYPE);
+            if (!needsLength && !needsType) {
+                return current;
+            }
+            final Headers.Builder builder = current.newBuilder();
+            if (needsLength) {
+                builder.set(Http.Header.CONTENT_LENGTH, Long.toString(body.length()));
+            }
+            if (needsType) {
+                builder.set(Http.Header.CONTENT_TYPE, body.media().value());
+            }
+            return builder.build();
+        }
+
+        /**
+         * Freezes the current request fields exactly once.
+         *
+         * @return request snapshot
+         */
+        private HttpRequest buildRequest() {
+            final PayloadBody payloadBody = buildBody();
+            final RequestCache cached = requestCache;
+            final Headers reusableHeaders = cached == null ? null : cached.request.headers();
+            final Headers requestHeaders = buildHeaders(payloadBody, reusableHeaders);
+            if (cached != null && cached.context == context && cached.request.method() == method
+                    && simpleTargetMatches(cached.request) && cached.request.headers() == requestHeaders
+                    && cached.request.body() == payloadBody && cached.request.tag() == tag
+                    && cached.request.tag(HttpRetryPolicy.class) == retryPolicy
+                    && cached.request.tag(AddressPolicy.class) == addressPolicy && cached.request.proxy().equals(proxy)
+                    && cached.request.timeout().equals(timeout)) {
+                return cached.request;
+            }
+            final UnoUrl target = buildUrl();
+            if (cached != null && cached.context == context && cached.request.method() == method
+                    && cached.request.url().toString().equals(target.toString())
+                    && cached.request.headers() == requestHeaders && cached.request.body() == payloadBody
+                    && cached.request.tag() == tag && cached.request.proxy().equals(proxy)
+                    && cached.request.tag(HttpRetryPolicy.class) == retryPolicy
+                    && cached.request.tag(AddressPolicy.class) == addressPolicy
+                    && cached.request.timeout().equals(timeout)) {
+                return cached.request;
+            }
+            final HttpRequest request = HttpRequest.builder().method(method).url(target).headers(requestHeaders)
+                    .body(payloadBody).tag(tag).tag(AddressPolicy.class, addressPolicy)
+                    .tag(HttpRetryPolicy.class, retryPolicy).proxy(proxy).timeout(timeout).build();
+            final Protocol protocol = request.url().address().protocol();
+            if (protocol != Protocol.HTTP && protocol != Protocol.HTTPS) {
+                throw new ProtocolException("HTTP exchange requires http or https URL");
+            }
+            if (payloadBody == PayloadBody.empty() && tag == null && !requestHeaders.contains(Http.Header.AUTHORIZATION)
+                    && !requestHeaders.contains(Http.Header.PROXY_AUTHORIZATION)
+                    && !requestHeaders.contains(Http.Header.COOKIE)) {
+                requestCache = new RequestCache(context, request);
+            }
+            return request;
+        }
+
+        /**
+         * Builds target URL.
+         *
+         * @return URL
+         */
+        private UnoUrl buildUrl() {
+            final String resolved = resolveTarget();
+            return UnoUrl.parse(appendQuery(resolved));
+        }
+
+        /**
+         * Encodes a URL component.
+         *
+         * @param value raw component text to percent-encode
+         * @return encoded value
+         */
+        private static String encode(final String value) {
+            return UrlEncoder.encodeAll(value, UTF_8);
+        }
+
+        /**
          * Ensures the request body mode is valid for the selected method.
          *
          * @param mode requested mode
@@ -1988,87 +1876,199 @@ public class HttpX {
             bodyMode = mode;
         }
 
-    }
+        /**
+         * Returns whether URL text still contains a {name} path placeholder.
+         *
+         * @param value URL text
+         * @return true when a placeholder remains
+         */
+        private static boolean hasPathPlaceholder(final String value) {
+            final int left = value.indexOf(Symbol.C_BRACE_LEFT);
+            final int right = value.indexOf(Symbol.C_BRACE_RIGHT, left + 1);
+            return left >= 0 && right > left + 1;
+        }
 
-    /**
-     * Safe last-request cache scoped by context identity.
-     *
-     * @param context context identity that owns the request
-     * @param request immutable request snapshot
-     */
-    private record RequestCache(Context context, HttpRequest request) {
-    }
+        /**
+         * Merges headers.
+         *
+         * @param source source headers
+         */
+        private void mergeHeaders(final Headers source) {
+            source.asMap().forEach((name, values) -> values.forEach(value -> headers.add(name, value)));
+        }
 
-    /**
-     * Query entry.
-     *
-     * @param name    query parameter name
-     * @param value   query parameter value
-     * @param encoded encoded flag
-     */
-    private record QueryEntry(String name, String value, boolean encoded) {
+        /**
+         * Returns the mutable multipart collection, creating it lazily.
+         *
+         * @return non-null mutable multipart list owned by this builder
+         */
+        private List<MultipartBody.Part> parts() {
+            if (parts == null)
+                parts = new ArrayList<>(2);
+            return parts;
+        }
 
-    }
+        /**
+         * Returns the mutable encoded-path segment collection, creating it lazily.
+         *
+         * @return non-null mutable path-segment list owned by this builder
+         */
+        private List<String> pathSegments() {
+            if (pathSegments == null)
+                pathSegments = new ArrayList<>(2);
+            return pathSegments;
+        }
 
-    /**
-     * Applies values to a Fabric HTTP builder.
-     *
-     * @param consumer value consumer
-     * @param values   values
-     */
-    public static void applyParameters(final BiConsumerX<String, Object> consumer, final Map<String, ?> values) {
-        if (values != null && !values.isEmpty()) {
-            values.forEach((name, value) -> {
-                if (name != null && value != null) {
-                    consumer.accept(name, value);
+        /**
+         * Returns the index where query or fragment text starts.
+         *
+         * @param value URL text
+         * @return split index
+         */
+        private static int pathSplit(final String value) {
+            final int query = value.indexOf(Symbol.C_QUESTION_MARK);
+            final int fragment = value.indexOf(Symbol.C_HASH);
+            if (query < 0) {
+                return fragment < 0 ? value.length() : fragment;
+            }
+            if (fragment < 0) {
+                return query;
+            }
+            return Math.min(query, fragment);
+        }
+
+        /**
+         * Returns the mutable path-variable mapping, creating it lazily.
+         *
+         * @return non-null insertion-ordered path-variable map owned by this builder
+         */
+        private Map<String, String> pathVariables() {
+            if (pathVariables == null)
+                pathVariables = new LinkedHashMap<>(2);
+            return pathVariables;
+        }
+
+        /**
+         * Temporarily encodes path placeholder braces so URI resolution can preserve them.
+         *
+         * @param value URL text
+         * @return protected URL text
+         */
+        private static String protectPathPlaceholders(final String value) {
+            return value.replace(Symbol.BRACE_LEFT, "%7B").replace(Symbol.BRACE_RIGHT, "%7D");
+        }
+
+        /**
+         * Returns the mutable query-entry collection, creating it lazily.
+         *
+         * @return non-null mutable query-entry list owned by this builder
+         */
+        private List<QueryEntry> queryEntries() {
+            if (query == null)
+                query = new ArrayList<>(2);
+            return query;
+        }
+
+        /**
+         * Resolves target text.
+         *
+         * @return target URL text
+         */
+        private String resolveTarget() {
+            final String resolved;
+            if (url == null && baseUrl == null) {
+                throw new ValidateException("HTTP target URL must be set");
+            }
+            if (url == null) {
+                resolved = baseUrl;
+            } else if (absolute(url) || baseUrl == null) {
+                resolved = url;
+            } else {
+                try {
+                    resolved = restorePathPlaceholders(
+                            new URI(protectPathPlaceholders(baseUrl)).resolve(protectPathPlaceholders(url)).toString());
+                } catch (final URISyntaxException | IllegalArgumentException e) {
+                    throw new ProtocolException("Invalid base URL", e);
                 }
-            });
+            }
+            return appendPathSegments(applyPath(resolved));
         }
-    }
 
-    /**
-     * Resolves request media.
-     *
-     * @param headers  headers
-     * @param fallback fallback media
-     * @return media type
-     */
-    public static MediaType contentType(final Map<String, ?> headers, final MediaType fallback) {
-        final Object contentType = firstHeader(headers, Http.Header.CONTENT_TYPE);
-        return contentType == null ? fallback : contentType(contentType.toString());
-    }
-
-    /**
-     * Reads a case-insensitive header.
-     *
-     * @param headers headers
-     * @param name    header name
-     * @return header value
-     */
-    public static Object firstHeader(final Map<String, ?> headers, final String name) {
-        if (headers == null || headers.isEmpty()) {
-            return null;
+        /**
+         * Restores protected path placeholder braces after URI resolution.
+         *
+         * @param value URL text
+         * @return restored URL text
+         */
+        private static String restorePathPlaceholders(final String value) {
+            return value.replace("%7B", Symbol.BRACE_LEFT).replace("%7D", Symbol.BRACE_RIGHT);
         }
-        for (final Map.Entry<String, ?> entry : headers.entrySet()) {
-            if (entry.getKey() != null && entry.getKey().equalsIgnoreCase(name)) {
-                return entry.getValue();
+
+        /**
+         * Matches an unmodified absolute URL without reparsing it on repeated builder calls.
+         *
+         * @param request cached request candidate to compare with the current builder state
+         * @return {@code true} when the target URL and all path/query mutations remain unchanged
+         */
+        private boolean simpleTargetMatches(final HttpRequest request) {
+            return url != null && baseUrl == null && (query == null || query.isEmpty())
+                    && (pathSegments == null || pathSegments.isEmpty())
+                    && (pathVariables == null || pathVariables.isEmpty()) && request.url().toString().equals(url);
+        }
+
+        /**
+         * Converts a non-null value to a single-line string.
+         *
+         * @param value object to convert
+         * @param name  value name
+         * @return string value
+         */
+        private static String stringValue(final Object value, final String name) {
+            return validateText(value == null ? null : value.toString(), name);
+        }
+
+        /**
+         * Validates percent encoding.
+         *
+         * @param value encoded text
+         */
+        private static void validatePercent(final String value) {
+            for (int i = 0; i < value.length(); i++) {
+                if (value.charAt(i) == Symbol.C_PERCENT) {
+                    if (i + 2 >= value.length() || !CharKit.isHexChar(value.charAt(i + 1))
+                            || !CharKit.isHexChar(value.charAt(i + 2))) {
+                        throw new ProtocolException("Invalid percent-encoded query value");
+                    }
+                    i += 2;
+                }
             }
         }
-        return null;
-    }
 
-    /**
-     * Parses a single-line request content type.
-     *
-     * @param contentType content type
-     * @return media type
-     * @throws ValidateException if the value is blank or contains a line break
-     */
-    public static MediaType contentType(final String contentType) {
-        if (StringKit.isBlank(contentType) || StringKit.containsAny(contentType, Symbol.C_CR, Symbol.C_LF)) {
-            throw new ValidateException("Content-Type must be non-blank and single-line");
+        /**
+         * Validates text input.
+         *
+         * @param value text to validate
+         * @param name  diagnostic parameter name
+         * @return the validated text
+         */
+        private static String validateText(final String value, final String name) {
+            if (value == null || value.isEmpty()) {
+                throw new ValidateException(name + " must be non-blank and single-line");
+            }
+            boolean nonWhitespace = false;
+            for (int index = 0; index < value.length(); index++) {
+                final char current = value.charAt(index);
+                if (current == Symbol.C_CR || current == Symbol.C_LF) {
+                    throw new ValidateException(name + " must be non-blank and single-line");
+                }
+                nonWhitespace |= !Character.isWhitespace(current);
+            }
+            if (!nonWhitespace) {
+                throw new ValidateException(name + " must be non-blank and single-line");
+            }
+            return value;
         }
-        return MediaType.parse(contentType);
+
     }
 
 }

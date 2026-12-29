@@ -112,174 +112,12 @@ public class DpopProof {
     }
 
     /**
-     * Produces the RFC 9449 comparison form of an HTTP target URI with query and fragment omitted.
+     * Returns the optional access-token hash claim.
      *
-     * @param uri parsed request target
-     * @return normalized absolute URI used in the {@code htu} claim
+     * @return unpadded Base64URL SHA-256 hash when present
      */
-    static String normalize(final Url uri) {
-        Assert.notNull(uri, "DPoP HTTP target URI must not be null");
-        validateHttpTarget(uri);
-        final int port = uri.port() == Url.defaultPort(uri.scheme()) ? -1 : uri.port();
-        return Url.builder().scheme(uri.scheme()).host(uri.host()).port(port).path(uri.path()).build().encoded();
-    }
-
-    /**
-     * Extracts and validates the public JWK needed before signature verification.
-     *
-     * @param header parsed DPoP JOSE header
-     * @return public asymmetric JWK
-     */
-    static Jwk embeddedPublicKey(final JoseHeader header) {
-        final JsonValue value = header.parameter(JoseHeader.JSON_WEB_KEY)
-                .orElseThrow(() -> new ValidateException("DPoP protected header requires jwk"));
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("DPoP jwk header parameter must be a JSON object");
-        }
-        final Jwk key = new Jwk(object);
-        if (key.hasPrivateMaterial()) {
-            throw new ValidateException("DPoP protected header must not contain private key material");
-        }
-        return key.publicOnly();
-    }
-
-    /**
-     * Validates protected-header type, algorithm, and embedded-key placement.
-     *
-     * @param candidate DPoP JOSE header
-     */
-    private static void validateHeader(final JoseHeader candidate) {
-        if (!candidate.unprotectedParameters().values().isEmpty()) {
-            throw new ValidateException("DPoP compact proof must not contain an unprotected header");
-        }
-        final Set<String> required = Set.of(JoseHeader.TYPE, JoseHeader.ALGORITHM, JoseHeader.JSON_WEB_KEY);
-        if (!candidate.protectedParameters().values().keySet().containsAll(required)) {
-            throw new ValidateException("DPoP proof requires protected typ, alg, and jwk parameters");
-        }
-        if (candidate.type().filter(TYPE::equalsIgnoreCase).isEmpty()) {
-            throw new ValidateException("DPoP proof typ must be dpop+jwt");
-        }
-        final JwaAlgorithm algorithm = JwaAlgorithm.of(candidate.algorithm());
-        final JwaAlgorithm.Registration registration = algorithm.require(JwaAlgorithm.Kind.SIGNATURE);
-        if (registration.keyTypes().contains("oct")) {
-            throw new ValidateException("DPoP proof requires an asymmetric signature algorithm");
-        }
-    }
-
-    /**
-     * Validates required proof claim types and lexical restrictions.
-     *
-     * @param candidate parsed DPoP Claims Set
-     */
-    private static void validateClaims(final JwtClaims candidate) {
-        final String method = requiredString(candidate, HTTP_METHOD);
-        final Http.Method resolved;
-        try {
-            resolved = Http.Method.of(method);
-        } catch (IllegalArgumentException cause) {
-            throw new ValidateException("DPoP htm is not a supported HTTP method", cause);
-        }
-        if (!resolved.value().equals(method) || resolved == Http.Method.ALL || resolved == Http.Method.NONE
-                || resolved == Http.Method.BEFORE || resolved == Http.Method.AFTER) {
-            throw new ValidateException("DPoP htm must be an exact HTTP wire method token");
-        }
-        final String target = requiredString(candidate, HTTP_URI);
-        if (!target.equals(target.trim())) {
-            throw new ValidateException("DPoP htu must not contain surrounding whitespace");
-        }
-        validateHttpTarget(Url.parse(target));
-        candidate.issuedAt().orElseThrow(() -> new ValidateException("DPoP proof requires NumericDate iat"));
-        candidate.jwtId().orElseThrow(() -> new ValidateException("DPoP proof requires string jti"));
-        validateOptionalString(candidate, ACCESS_TOKEN_HASH);
-        validateOptionalString(candidate, NONCE);
-    }
-
-    /**
-     * Validates an absolute HTTP(S) target without credentials, query, or fragment.
-     *
-     * @param target parsed candidate URI
-     */
-    private static void validateHttpTarget(final Url target) {
-        if (!Protocol.HTTP.name.equals(target.scheme()) && !Protocol.HTTPS.name.equals(target.scheme())) {
-            throw new ValidateException("DPoP htu must use HTTP or HTTPS");
-        }
-        if (!target.username().isEmpty() || !target.password().isEmpty() || target.querySize() != 0
-                || target.fragment() != null) {
-            throw new ValidateException("DPoP htu must omit user-info, query, and fragment");
-        }
-    }
-
-    /**
-     * Requires one non-empty string claim.
-     *
-     * @param source Claims Set containing the member
-     * @param name   exact claim name
-     * @return non-empty string claim value
-     */
-    private static String requiredString(final JwtClaims source, final String name) {
-        return optionalString(source, name)
-                .orElseThrow(() -> new ValidateException("DPoP proof requires string claim " + name));
-    }
-
-    /**
-     * Reads one optional non-empty string claim without coercion.
-     *
-     * @param source Claims Set containing the member
-     * @param name   exact claim name
-     * @return exact claim value when present
-     */
-    private static Optional<String> optionalString(final JwtClaims source, final String name) {
-        final Optional<JsonValue> value = source.claim(name);
-        if (value.isEmpty()) {
-            return Optional.empty();
-        }
-        if (!(value.getOrThrow() instanceof JsonValue.StringValue string) || string.value().isEmpty()) {
-            throw new ValidateException("DPoP claim " + name + " must be a non-empty JSON string");
-        }
-        return Optional.of(string.value());
-    }
-
-    /**
-     * Validates an optional DPoP string claim when present.
-     *
-     * @param source Claims Set containing the member
-     * @param name   exact claim name
-     */
-    private static void validateOptionalString(final JwtClaims source, final String name) {
-        optionalString(source, name);
-    }
-
-    /**
-     * Validates an exact three-segment compact representation without parsing its contents twice.
-     *
-     * @param value compact candidate
-     * @return validated compact value
-     */
-    private static String requireCompact(final String value) {
-        Assert.notBlank(value, "DPoP compact proof must not be blank");
-        final String[] segments = value.split("\\.", -1);
-        if (segments.length != 3 || segments[0].isEmpty() || segments[1].isEmpty() || segments[2].isEmpty()) {
-            throw new ValidateException("DPoP proof must use three-segment JWS Compact Serialization");
-        }
-        return value;
-    }
-
-    /**
-     * Returns the exact replayable compact proof for wire transmission.
-     *
-     * @return compact DPoP proof JWT
-     */
-    public String compact() {
-        return compact;
-    }
-
-    /**
-     * Returns the complete integrity-protected JOSE header.
-     *
-     * @return immutable JOSE header
-     */
-    public JoseHeader header() {
-        return header;
+    public Optional<String> accessTokenHash() {
+        return optionalString(claims, ACCESS_TOKEN_HASH);
     }
 
     /**
@@ -292,12 +130,38 @@ public class DpopProof {
     }
 
     /**
-     * Returns the public asymmetric JWK carried by the protected header.
+     * Returns the exact replayable compact proof for wire transmission.
      *
-     * @return validated public JWK
+     * @return compact DPoP proof JWT
      */
-    public Jwk publicKey() {
-        return publicKey;
+    public String compact() {
+        return compact;
+    }
+
+    /**
+     * Computes the RFC 7638 SHA-256 JWK thumbprint used by the OAuth {@code cnf.jkt} member.
+     *
+     * @return unpadded Base64URL thumbprint
+     * @throws ValidateException if the embedded key type has no DPoP thumbprint profile in this version
+     */
+    public String confirmationThumbprint() {
+        final String canonical = switch (publicKey.keyType()) {
+            case "RSA" -> "{\"e\":\"" + jwkString("e") + "\",\"kty\":\"RSA\",\"n\":\"" + jwkString("n") + "\"}";
+            case "EC" -> "{\"crv\":\"" + jwkString("crv") + "\",\"kty\":\"EC\",\"x\":\"" + jwkString("x")
+                    + "\",\"y\":\"" + jwkString("y") + "\"}";
+            case "OKP" -> "{\"crv\":\"" + jwkString("crv") + "\",\"kty\":\"OKP\",\"x\":\"" + jwkString("x") + "\"}";
+            default -> throw new ValidateException("DPoP public key type cannot produce an RFC 7638 thumbprint");
+        };
+        return Base64.encodeUrlSafe(Builder.sha256(canonical.getBytes(Charset.UTF_8)));
+    }
+
+    /**
+     * Returns the complete integrity-protected JOSE header.
+     *
+     * @return immutable JOSE header
+     */
+    public JoseHeader header() {
+        return header;
     }
 
     /**
@@ -337,15 +201,6 @@ public class DpopProof {
     }
 
     /**
-     * Returns the optional access-token hash claim.
-     *
-     * @return unpadded Base64URL SHA-256 hash when present
-     */
-    public Optional<String> accessTokenHash() {
-        return optionalString(claims, ACCESS_TOKEN_HASH);
-    }
-
-    /**
      * Returns the optional authorization server nonce claim.
      *
      * @return nonce value when present
@@ -355,20 +210,12 @@ public class DpopProof {
     }
 
     /**
-     * Computes the RFC 7638 SHA-256 JWK thumbprint used by the OAuth {@code cnf.jkt} member.
+     * Returns the public asymmetric JWK carried by the protected header.
      *
-     * @return unpadded Base64URL thumbprint
-     * @throws ValidateException if the embedded key type has no DPoP thumbprint profile in this version
+     * @return validated public JWK
      */
-    public String confirmationThumbprint() {
-        final String canonical = switch (publicKey.keyType()) {
-            case "RSA" -> "{\"e\":\"" + jwkString("e") + "\",\"kty\":\"RSA\",\"n\":\"" + jwkString("n") + "\"}";
-            case "EC" -> "{\"crv\":\"" + jwkString("crv") + "\",\"kty\":\"EC\",\"x\":\"" + jwkString("x")
-                    + "\",\"y\":\"" + jwkString("y") + "\"}";
-            case "OKP" -> "{\"crv\":\"" + jwkString("crv") + "\",\"kty\":\"OKP\",\"x\":\"" + jwkString("x") + "\"}";
-            default -> throw new ValidateException("DPoP public key type cannot produce an RFC 7638 thumbprint");
-        };
-        return Base64.encodeUrlSafe(Builder.sha256(canonical.getBytes(Charset.UTF_8)));
+    public Jwk publicKey() {
+        return publicKey;
     }
 
     /**
@@ -379,6 +226,38 @@ public class DpopProof {
     @Override
     public String toString() {
         return "DpopProof[compact=[REDACTED]]";
+    }
+
+    /**
+     * Extracts and validates the public JWK needed before signature verification.
+     *
+     * @param header parsed DPoP JOSE header
+     * @return public asymmetric JWK
+     */
+    static Jwk embeddedPublicKey(final JoseHeader header) {
+        final JsonValue value = header.parameter(JoseHeader.JSON_WEB_KEY)
+                .orElseThrow(() -> new ValidateException("DPoP protected header requires jwk"));
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("DPoP jwk header parameter must be a JSON object");
+        }
+        final Jwk key = new Jwk(object);
+        if (key.hasPrivateMaterial()) {
+            throw new ValidateException("DPoP protected header must not contain private key material");
+        }
+        return key.publicOnly();
+    }
+
+    /**
+     * Produces the RFC 9449 comparison form of an HTTP target URI with query and fragment omitted.
+     *
+     * @param uri parsed request target
+     * @return normalized absolute URI used in the {@code htu} claim
+     */
+    static String normalize(final Url uri) {
+        Assert.notNull(uri, "DPoP HTTP target URI must not be null");
+        validateHttpTarget(uri);
+        final int port = uri.port() == Url.defaultPort(uri.scheme()) ? -1 : uri.port();
+        return Url.builder().scheme(uri.scheme()).host(uri.host()).port(port).path(uri.path()).build().encoded();
     }
 
     /**
@@ -394,6 +273,127 @@ public class DpopProof {
             throw new ValidateException("DPoP public JWK thumbprint member must be a string");
         }
         return string.value();
+    }
+
+    /**
+     * Reads one optional non-empty string claim without coercion.
+     *
+     * @param source Claims Set containing the member
+     * @param name   exact claim name
+     * @return exact claim value when present
+     */
+    private static Optional<String> optionalString(final JwtClaims source, final String name) {
+        final Optional<JsonValue> value = source.claim(name);
+        if (value.isEmpty()) {
+            return Optional.empty();
+        }
+        if (!(value.getOrThrow() instanceof JsonValue.StringValue string) || string.value().isEmpty()) {
+            throw new ValidateException("DPoP claim " + name + " must be a non-empty JSON string");
+        }
+        return Optional.of(string.value());
+    }
+
+    /**
+     * Validates an exact three-segment compact representation without parsing its contents twice.
+     *
+     * @param value compact candidate
+     * @return validated compact value
+     */
+    private static String requireCompact(final String value) {
+        Assert.notBlank(value, "DPoP compact proof must not be blank");
+        final String[] segments = value.split("\\.", -1);
+        if (segments.length != 3 || segments[0].isEmpty() || segments[1].isEmpty() || segments[2].isEmpty()) {
+            throw new ValidateException("DPoP proof must use three-segment JWS Compact Serialization");
+        }
+        return value;
+    }
+
+    /**
+     * Requires one non-empty string claim.
+     *
+     * @param source Claims Set containing the member
+     * @param name   exact claim name
+     * @return non-empty string claim value
+     */
+    private static String requiredString(final JwtClaims source, final String name) {
+        return optionalString(source, name)
+                .orElseThrow(() -> new ValidateException("DPoP proof requires string claim " + name));
+    }
+
+    /**
+     * Validates required proof claim types and lexical restrictions.
+     *
+     * @param candidate parsed DPoP Claims Set
+     */
+    private static void validateClaims(final JwtClaims candidate) {
+        final String method = requiredString(candidate, HTTP_METHOD);
+        final Http.Method resolved;
+        try {
+            resolved = Http.Method.of(method);
+        } catch (IllegalArgumentException cause) {
+            throw new ValidateException("DPoP htm is not a supported HTTP method", cause);
+        }
+        if (!resolved.value().equals(method) || resolved == Http.Method.ALL || resolved == Http.Method.NONE
+                || resolved == Http.Method.BEFORE || resolved == Http.Method.AFTER) {
+            throw new ValidateException("DPoP htm must be an exact HTTP wire method token");
+        }
+        final String target = requiredString(candidate, HTTP_URI);
+        if (!target.equals(target.trim())) {
+            throw new ValidateException("DPoP htu must not contain surrounding whitespace");
+        }
+        validateHttpTarget(Url.parse(target));
+        candidate.issuedAt().orElseThrow(() -> new ValidateException("DPoP proof requires NumericDate iat"));
+        candidate.jwtId().orElseThrow(() -> new ValidateException("DPoP proof requires string jti"));
+        validateOptionalString(candidate, ACCESS_TOKEN_HASH);
+        validateOptionalString(candidate, NONCE);
+    }
+
+    /**
+     * Validates protected-header type, algorithm, and embedded-key placement.
+     *
+     * @param candidate DPoP JOSE header
+     */
+    private static void validateHeader(final JoseHeader candidate) {
+        if (!candidate.unprotectedParameters().values().isEmpty()) {
+            throw new ValidateException("DPoP compact proof must not contain an unprotected header");
+        }
+        final Set<String> required = Set.of(JoseHeader.TYPE, JoseHeader.ALGORITHM, JoseHeader.JSON_WEB_KEY);
+        if (!candidate.protectedParameters().values().keySet().containsAll(required)) {
+            throw new ValidateException("DPoP proof requires protected typ, alg, and jwk parameters");
+        }
+        if (candidate.type().filter(TYPE::equalsIgnoreCase).isEmpty()) {
+            throw new ValidateException("DPoP proof typ must be dpop+jwt");
+        }
+        final JwaAlgorithm algorithm = JwaAlgorithm.of(candidate.algorithm());
+        final JwaAlgorithm.Registration registration = algorithm.require(JwaAlgorithm.Kind.SIGNATURE);
+        if (registration.keyTypes().contains("oct")) {
+            throw new ValidateException("DPoP proof requires an asymmetric signature algorithm");
+        }
+    }
+
+    /**
+     * Validates an absolute HTTP(S) target without credentials, query, or fragment.
+     *
+     * @param target parsed candidate URI
+     */
+    private static void validateHttpTarget(final Url target) {
+        if (!Protocol.HTTP.name.equals(target.scheme()) && !Protocol.HTTPS.name.equals(target.scheme())) {
+            throw new ValidateException("DPoP htu must use HTTP or HTTPS");
+        }
+        if (!target.username().isEmpty() || !target.password().isEmpty() || target.querySize() != 0
+                || target.fragment() != null) {
+            throw new ValidateException("DPoP htu must omit user-info, query, and fragment");
+        }
+    }
+
+    /**
+     * Validates an optional DPoP string claim when present.
+     *
+     * @param source Claims Set containing the member
+     * @param name   exact claim name
+     */
+    private static void validateOptionalString(final JwtClaims source, final String name) {
+        optionalString(source, name);
     }
 
 }

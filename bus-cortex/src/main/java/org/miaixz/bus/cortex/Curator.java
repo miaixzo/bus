@@ -33,20 +33,20 @@ import org.miaixz.bus.cortex.setting.item.ItemQuery;
 public interface Curator {
 
     /**
-     * Reads exact published content; never consults editable or temporary configuration.
-     *
-     * @param query tenant-qualified application configuration request
-     * @return encoded published configuration, or null when absent
-     */
-    String get(ItemQuery query);
-
-    /**
      * Resolves the supplied application queries through the grouped immutable-release path.
      *
      * @param queries tenant-qualified application configuration requests
      * @return the grouped released values for the supplied queries
      */
     Map<String, String> batchGet(List<ItemQuery> queries);
+
+    /**
+     * Reads exact published content; never consults editable or temporary configuration.
+     *
+     * @param query tenant-qualified application configuration request
+     * @return encoded published configuration, or null when absent
+     */
+    String get(ItemQuery query);
 
     /**
      * Returns a caller fallback only when the published lookup has no value.
@@ -61,6 +61,13 @@ public interface Curator {
     }
 
     /**
+     * Removes the exact subscription identifier.
+     *
+     * @param watch_id exact subscription identifier
+     */
+    void unwatch(String watch_id);
+
+    /**
      * Registers an application subscription and its tenant-scoped callback, applying any enabled host access policy.
      *
      * @param query    tenant-qualified application configuration request
@@ -68,12 +75,5 @@ public interface Curator {
      * @return identifier of the registered transport subscription
      */
     String watch(ItemQuery query, ConsumerX<String> listener);
-
-    /**
-     * Removes the exact subscription identifier.
-     *
-     * @param watch_id exact subscription identifier
-     */
-    void unwatch(String watch_id);
 
 }

@@ -115,59 +115,6 @@ public interface SharedService<T, I extends Serializable> extends Service {
     Integer insertSelectiveBatch(List<T> list);
 
     /**
-     * Updates an existing entity, overwriting all updatable fields (including setting fields to null).
-     *
-     * @param entity the entity to update
-     * @return the number of affected rows
-     */
-    Integer update(T entity);
-
-    /**
-     * Updates a list of entities using list-oriented batch update semantics, overwriting all updatable mapped fields
-     * for each entity.
-     *
-     * @param list the list of entities to update
-     * @return the number of affected rows
-     */
-    Integer update(List<T> list);
-
-    /**
-     * Updates an existing entity, forcing updates on the specific fields provided.
-     *
-     * @param entity the entity to update
-     * @param fields the specific fields to force update
-     * @return the number of affected rows
-     */
-    Integer update(T entity, Fn<T, Object>... fields);
-
-    /**
-     * Updates an existing entity, only modifying fields that are non-null.
-     *
-     * @param entity the entity to update
-     * @return the number of affected rows
-     */
-    Integer updateSelective(T entity);
-
-    /**
-     * Updates an existing entity, only modifying non-null fields, while forcing updates on the additional specified
-     * fields.
-     *
-     * @param entity the entity to update
-     * @param fields the additional fields to force update (even if they are null in the entity)
-     * @return the number of affected rows
-     */
-    Integer updateSelective(T entity, Fn<T, Object>... fields);
-
-    /**
-     * Updates a list of entities using list-oriented selective batch update semantics, modifying only the non-null
-     * fields of each entity.
-     *
-     * @param list the list of entities to update
-     * @return the number of affected rows
-     */
-    Integer updateListSelective(List<T> list);
-
-    /**
      * Saves the entity: inserts if it's new, or updates if it already exists (based on all fields).
      *
      * @param entity the entity to save
@@ -238,6 +185,97 @@ public interface SharedService<T, I extends Serializable> extends Service {
     <F> Integer deleteByFieldList(Fn<T, F> field, Collection<F> fieldValueList);
 
     /**
+     * Deletes records matching the provided {@link Condition}.
+     *
+     * @param condition the complex query condition
+     * @return the number of deleted records
+     */
+    Integer delete(Condition<T> condition);
+
+    /**
+     * Updates an existing entity, overwriting all updatable fields (including setting fields to null).
+     *
+     * @param entity the entity to update
+     * @return the number of affected rows
+     */
+    Integer update(T entity);
+
+    /**
+     * Updates a list of entities using list-oriented batch update semantics, overwriting all updatable mapped fields
+     * for each entity.
+     *
+     * @param list the list of entities to update
+     * @return the number of affected rows
+     */
+    Integer update(List<T> list);
+
+    /**
+     * Updates an existing entity, forcing updates on the specific fields provided.
+     *
+     * @param entity the entity to update
+     * @param fields the specific fields to force update
+     * @return the number of affected rows
+     */
+    Integer update(T entity, Fn<T, Object>... fields);
+
+    /**
+     * Updates an existing entity, only modifying fields that are non-null.
+     *
+     * @param entity the entity to update
+     * @return the number of affected rows
+     */
+    Integer updateSelective(T entity);
+
+    /**
+     * Updates an existing entity, only modifying non-null fields, while forcing updates on the additional specified
+     * fields.
+     *
+     * @param entity the entity to update
+     * @param fields the additional fields to force update (even if they are null in the entity)
+     * @return the number of affected rows
+     */
+    Integer updateSelective(T entity, Fn<T, Object>... fields);
+
+    /**
+     * Updates a list of entities using list-oriented selective batch update semantics, modifying only the non-null
+     * fields of each entity.
+     *
+     * @param list the list of entities to update
+     * @return the number of affected rows
+     */
+    Integer updateListSelective(List<T> list);
+
+    /**
+     * Updates all updatable fields of records matching the unchanged {@link Condition}.
+     *
+     * @param entity    the source of the new values
+     * @param condition the condition defining which records to update
+     * @return the number of updated records
+     */
+    Integer update(T entity, Condition<T> condition);
+
+    /**
+     * Updates explicit condition assignments and fills missing modification audit values without requiring an entity
+     * constructor. Explicit assignments retain precedence; WHERE conditions and concurrency values remain unchanged.
+     * Read-only mapped targets are rejected. Operator resolution uses the contextual lifecycle extension point, with
+     * the usual system marker when no operator is available.
+     *
+     * @param condition the assignments and unchanged target or concurrency conditions
+     * @return the number of affected records
+     */
+    Integer update(Condition<T> condition);
+
+    /**
+     * Updates records matching the {@link Condition} with values from the provided entity (updates only non-null
+     * fields).
+     *
+     * @param entity    the source of the new values
+     * @param condition the condition defining which records to update
+     * @return the number of updated records
+     */
+    Integer updateSelective(T entity, Condition<T> condition);
+
+    /**
      * Retrieves a single entity by its primary key.
      *
      * @param id the primary key
@@ -287,53 +325,6 @@ public interface SharedService<T, I extends Serializable> extends Service {
     long count(T entity);
 
     /**
-     * Creates and returns a new {@link Condition} instance for building complex queries.
-     *
-     * @return a new Condition object
-     */
-    default Condition<T> condition() {
-        return new Condition<>();
-    }
-
-    /**
-     * Deletes records matching the provided {@link Condition}.
-     *
-     * @param condition the complex query condition
-     * @return the number of deleted records
-     */
-    Integer delete(Condition<T> condition);
-
-    /**
-     * Updates all updatable fields of records matching the unchanged {@link Condition}.
-     *
-     * @param entity    the source of the new values
-     * @param condition the condition defining which records to update
-     * @return the number of updated records
-     */
-    Integer update(T entity, Condition<T> condition);
-
-    /**
-     * Updates explicit condition assignments and fills missing modification audit values without requiring an entity
-     * constructor. Explicit assignments retain precedence; WHERE conditions and concurrency values remain unchanged.
-     * Read-only mapped targets are rejected. Operator resolution uses the contextual lifecycle extension point, with
-     * the usual system marker when no operator is available.
-     *
-     * @param condition the assignments and unchanged target or concurrency conditions
-     * @return the number of affected records
-     */
-    Integer update(Condition<T> condition);
-
-    /**
-     * Updates records matching the {@link Condition} with values from the provided entity (updates only non-null
-     * fields).
-     *
-     * @param entity    the source of the new values
-     * @param condition the condition defining which records to update
-     * @return the number of updated records
-     */
-    Integer updateSelective(T entity, Condition<T> condition);
-
-    /**
      * Retrieves a single entity matching the provided {@link Condition}.
      * <p>
      * Note: Use this when you expect exactly one or zero results. If multiple results exist, implementation behavior
@@ -371,14 +362,6 @@ public interface SharedService<T, I extends Serializable> extends Service {
     long count(Condition<T> condition);
 
     /**
-     * Checks if the primary key of the provided entity is set (not null/empty).
-     *
-     * @param entity the entity to check
-     * @return true if the primary key has a value, false otherwise
-     */
-    boolean pkHasValue(T entity);
-
-    /**
      * Performs a paginated query based on the parameters within the entity.
      * <p>
      * The entity is expected to contain pagination (page number, size) and sorting information.
@@ -387,6 +370,23 @@ public interface SharedService<T, I extends Serializable> extends Service {
      * @return a {@link Result} containing the list of records and total count
      */
     Result<T> page(T entity);
+
+    /**
+     * Creates and returns a new {@link Condition} instance for building complex queries.
+     *
+     * @return a new Condition object
+     */
+    default Condition<T> condition() {
+        return new Condition<>();
+    }
+
+    /**
+     * Checks if the primary key of the provided entity is set (not null/empty).
+     *
+     * @param entity the entity to check
+     * @return true if the primary key has a value, false otherwise
+     */
+    boolean pkHasValue(T entity);
 
     /**
      * Creates and returns a new {@link ConditionWrapper} for fluent query construction.

@@ -34,18 +34,18 @@ import io.temporal.worker.Worker;
 public interface WorkflowSubscriberBinding extends Binding {
 
     /**
-     * Returns whether the worker should be started.
-     *
-     * @return {@code true} if the worker is enabled; {@code false} otherwise
-     */
-    boolean isEnabled();
-
-    /**
      * Returns the maximum concurrency used for workflow tasks and activities.
      *
      * @return the maximum concurrency
      */
     int getMaxConcurrent();
+
+    /**
+     * Returns whether the worker should be started.
+     *
+     * @return {@code true} if the worker is enabled; {@code false} otherwise
+     */
+    boolean isEnabled();
 
     /**
      * Registers workflow implementations and activity instances with the worker.

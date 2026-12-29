@@ -171,6 +171,51 @@ public class LineManifest implements VendorManifest<LineOptions> {
     }
 
     /**
+     * Returns non-sensitive LINE management metadata.
+     *
+     * @return immutable presentation metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("LINE", "LINE Login OpenID Connect sign-in", "line");
+    }
+
+    /**
+     * Resolves the sole supported LINE variant.
+     *
+     * @param variant requested variant
+     * @return immutable default manifest
+     * @throws ValidateException if another variant is requested
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (!DEFAULT.equals(variant)) {
+            throw new ValidateException("LINE Vendor variant is not supported");
+        }
+        return VARIANT;
+    }
+
+    /**
+     * Returns the immutable single LINE variant manifest.
+     *
+     * @return single-element variant list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable LINE routing identifier.
+     *
+     * @return LINE platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Creates one immutable exact LINE wire-deviation declaration.
      *
      * @param operation    affected operation
@@ -191,51 +236,6 @@ public class LineManifest implements VendorManifest<LineOptions> {
             final Http.Method method,
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, standardName, mediaType, method, enveloped);
-    }
-
-    /**
-     * Returns the stable LINE routing identifier.
-     *
-     * @return LINE platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive LINE management metadata.
-     *
-     * @return immutable presentation metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("LINE", "LINE Login OpenID Connect sign-in", "line");
-    }
-
-    /**
-     * Returns the immutable single LINE variant manifest.
-     *
-     * @return single-element variant list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Resolves the sole supported LINE variant.
-     *
-     * @param variant requested variant
-     * @return immutable default manifest
-     * @throws ValidateException if another variant is requested
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (!DEFAULT.equals(variant)) {
-            throw new ValidateException("LINE Vendor variant is not supported");
-        }
-        return VARIANT;
     }
 
 }

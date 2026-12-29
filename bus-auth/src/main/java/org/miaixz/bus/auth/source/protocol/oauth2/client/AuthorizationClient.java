@@ -89,28 +89,6 @@ public class AuthorizationClient {
     }
 
     /**
-     * Creates a safe framework failure without retaining the caught exception or request values.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive diagnostic text
-     * @return closed failure value
-     */
-    private static Outcome.Failure failure(final Errors code, final String description) {
-        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates a type-inferred completed stage.
-     *
-     * @param <T>     success value type
-     * @param outcome completed outcome
-     * @return completed asynchronous stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Encodes a standard authorization request into an absolute user-agent URL.
      *
      * @param request standard authorization request
@@ -166,6 +144,28 @@ public class AuthorizationClient {
             return completed(
                     Outcome.failed(failure(ErrorCode._400, "OAuth 2.x authorization request encoding failed")));
         }
+    }
+
+    /**
+     * Creates a type-inferred completed stage.
+     *
+     * @param <T>     success value type
+     * @param outcome completed outcome
+     * @return completed asynchronous stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Creates a safe framework failure without retaining the caught exception or request values.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive diagnostic text
+     * @return closed failure value
+     */
+    private static Outcome.Failure failure(final Errors code, final String description) {
+        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
     }
 
 }

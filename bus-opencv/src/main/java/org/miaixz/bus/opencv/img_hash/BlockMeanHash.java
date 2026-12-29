@@ -53,24 +53,6 @@ public class BlockMeanHash extends ImgHashBase {
     }
 
     /**
-     * Create BlockMeanHash object.
-     *
-     * @param mode block-mean hashing mode, selected by the BLOCK_MEAN_HASH_MODE constants
-     */
-    public void setMode(int mode) {
-        setMode_0(nativeObj, mode);
-    }
-
-    /**
-     * Returns matrix of block mean intensities computed by the most recent hash calculation.
-     *
-     * @return matrix of block mean intensities computed by the most recent hash calculation
-     */
-    public MatOfDouble getMean() {
-        return MatOfDouble.fromNativeAddr(getMean_0(nativeObj));
-    }
-
-    /**
      * Creates a native BlockMeanHash image-hash algorithm.
      *
      * @param mode block-mean hashing mode, selected by the BLOCK_MEAN_HASH_MODE constants
@@ -90,20 +72,22 @@ public class BlockMeanHash extends ImgHashBase {
     }
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.img_hash.BlockMeanHash#setMode(int)}.
+     * Returns matrix of block mean intensities computed by the most recent hash calculation.
      *
-     * @param nativeObj native binding handle of this {@code BlockMeanHash} instance
-     * @param mode      block-mean hashing mode, selected by the BLOCK_MEAN_HASH_MODE constants
+     * @return matrix of block mean intensities computed by the most recent hash calculation
      */
-    private static native void setMode_0(long nativeObj, int mode);
+    public MatOfDouble getMean() {
+        return MatOfDouble.fromNativeAddr(getMean_0(nativeObj));
+    }
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.img_hash.BlockMeanHash#getMean()}.
+     * Create BlockMeanHash object.
      *
-     * @param nativeObj native binding handle of this {@code BlockMeanHash} instance
-     * @return native binding handle for matrix of block mean intensities computed by the most recent hash calculation
+     * @param mode block-mean hashing mode, selected by the BLOCK_MEAN_HASH_MODE constants
      */
-    private static native long getMean_0(long nativeObj);
+    public void setMode(int mode) {
+        setMode_0(nativeObj, mode);
+    }
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.img_hash.BlockMeanHash#create(int)}.
@@ -127,5 +111,21 @@ public class BlockMeanHash extends ImgHashBase {
      * @param nativeObj native binding handle of the matching algorithm type
      */
     private static native void delete(long nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.img_hash.BlockMeanHash#getMean()}.
+     *
+     * @param nativeObj native binding handle of this {@code BlockMeanHash} instance
+     * @return native binding handle for matrix of block mean intensities computed by the most recent hash calculation
+     */
+    private static native long getMean_0(long nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.img_hash.BlockMeanHash#setMode(int)}.
+     *
+     * @param nativeObj native binding handle of this {@code BlockMeanHash} instance
+     * @param mode      block-mean hashing mode, selected by the BLOCK_MEAN_HASH_MODE constants
+     */
+    private static native void setMode_0(long nativeObj, int mode);
 
 }

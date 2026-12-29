@@ -68,28 +68,6 @@ public class DefaultRegistryBatchExecutor implements RegistryBatchExecutor {
     }
 
     /**
-     * Returns the lowest-priority order reserved for the default executor.
-     *
-     * @return default executor order
-     */
-    @Override
-    public int order() {
-        return Integer.MAX_VALUE;
-    }
-
-    /**
-     * Accepts every operation not handled by a higher-priority executor.
-     *
-     * @param operation  batch operation
-     * @param operations registry operations
-     * @return always {@code true}
-     */
-    @Override
-    public boolean supports(BatchOperation operation, RegistryBatchOperations operations) {
-        return true;
-    }
-
-    /**
      * Executes one registry batch with per-entry failure isolation.
      *
      * @param operation  batch operation
@@ -135,6 +113,125 @@ public class DefaultRegistryBatchExecutor implements RegistryBatchExecutor {
             }
         }
         return result;
+    }
+
+    /**
+     * Returns the lowest-priority order reserved for the default executor.
+     *
+     * @return default executor order
+     */
+    @Override
+    public int order() {
+        return Integer.MAX_VALUE;
+    }
+
+    /**
+     * Accepts every operation not handled by a higher-priority executor.
+     *
+     * @param operation  batch operation
+     * @param operations registry operations
+     * @return always {@code true}
+     */
+    @Override
+    public boolean supports(BatchOperation operation, RegistryBatchOperations operations) {
+        return true;
+    }
+
+    /**
+     * Applies one normalized batch entry.
+     *
+     * @param operation  batch operation
+     * @param entry      normalized registry asset
+     * @param result     aggregate batch result
+     * @param operations registry operations
+     * @param lookup     optional preloaded lookup
+     * @throws IllegalArgumentException if the operation type is absent
+     * @throws IllegalStateException    if an existing entry conflicts with the FAIL_FAST policy
+     */
+    private void applyBatchEntry(
+            BatchOperation operation,
+            Assets entry,
+            BatchResult result,
+            RegistryBatchOperations operations,
+            RegistryBatchLookup lookup) {
+        BatchOperation.OperationType operationType = operation.getOperationType();
+        if (operationType == null) {
+            throw new IllegalArgumentException("Batch operation type is required");
+        }
+        if (operations.dryRun(operation)) {
+            result.recordSkip();
+            result.getWarnings().add("Dry-run skipped mutation for " + entry.getId());
+            return;
+        }
+        switch (operationType) {
+            case DEREGISTER -> {
+                Assets existing = resolveExisting(entry, operations, lookup);
+                if (existing == null) {
+                    result.recordSkip();
+                    return;
+                }
+                operations.delete(RegistryIdentity.type(existing), existing.getTenant_id(), existing.getId(), existing);
+                result.recordDelete();
+            }
+            case REGISTER, UPDATE, UPSERT -> {
+                Assets existing = resolveExisting(entry, operations, lookup);
+                if (existing != null && operation.getConflictPolicy() == BatchOperation.ConflictPolicy.FAIL_FAST) {
+                    throw new IllegalStateException("Conflict detected for " + existing.getId());
+                }
+                if (existing != null && operation.getConflictPolicy() == BatchOperation.ConflictPolicy.SKIP) {
+                    result.recordSkip();
+                    result.getWarnings().add("Skipped existing entry " + existing.getId());
+                    return;
+                }
+                if (existing != null && existing.getId() != null) {
+                    entry.setId(existing.getId());
+                }
+                operations.upsert(entry, existing);
+                if (existing == null) {
+                    result.recordInsert();
+                } else {
+                    result.recordUpdate();
+                }
+            }
+        }
+    }
+
+    /**
+     * Determines whether an authoritative API route lookup can skip fallback resolution.
+     *
+     * @param entry    normalized registry asset
+     * @param routeKey normalized route key
+     * @return {@code true} when method-version fallback is unnecessary
+     */
+    private boolean canSkipMethodVersionFallback(Assets entry, RegistryRouteKey routeKey) {
+        return entry != null && routeKey != null && Integer.valueOf(Type.API.key()).equals(routeKey.type())
+                && entry.getMethod() != null && entry.getVersion() != null && entry.getVerb() != null;
+    }
+
+    /**
+     * Resolves an existing asset from the batch lookup or registry fallback.
+     *
+     * @param entry      normalized registry asset
+     * @param operations registry operations
+     * @param lookup     optional preloaded lookup
+     * @return existing asset or {@code null}
+     */
+    private Assets resolveExisting(Assets entry, RegistryBatchOperations operations, RegistryBatchLookup lookup) {
+        RegistryRouteKey routeKey = operations.routeKey(entry);
+        if (routeKey == null || lookup == null) {
+            return operations.resolveExisting(entry);
+        }
+        Assets existing = lookup.existingByRoute().get(routeKey);
+        if (existing != null) {
+            return existing;
+        }
+        if (lookup.authoritativeByRoute() && lookup.missingRoutes().contains(routeKey)) {
+            return null;
+        }
+        if (lookup.skipMethodVersionFallback() && canSkipMethodVersionFallback(entry, routeKey)) {
+            return null;
+        }
+        return operations.resolveExisting(entry);
     }
 
     /**
@@ -200,103 +297,6 @@ public class DefaultRegistryBatchExecutor implements RegistryBatchExecutor {
             }
         }
         return RegistryBatchLookup.empty();
-    }
-
-    /**
-     * Applies one normalized batch entry.
-     *
-     * @param operation  batch operation
-     * @param entry      normalized registry asset
-     * @param result     aggregate batch result
-     * @param operations registry operations
-     * @param lookup     optional preloaded lookup
-     * @throws IllegalArgumentException if the operation type is absent
-     * @throws IllegalStateException    if an existing entry conflicts with the FAIL_FAST policy
-     */
-    private void applyBatchEntry(
-            BatchOperation operation,
-            Assets entry,
-            BatchResult result,
-            RegistryBatchOperations operations,
-            RegistryBatchLookup lookup) {
-        BatchOperation.OperationType operationType = operation.getOperationType();
-        if (operationType == null) {
-            throw new IllegalArgumentException("Batch operation type is required");
-        }
-        if (operations.dryRun(operation)) {
-            result.recordSkip();
-            result.getWarnings().add("Dry-run skipped mutation for " + entry.getId());
-            return;
-        }
-        switch (operationType) {
-            case DEREGISTER -> {
-                Assets existing = resolveExisting(entry, operations, lookup);
-                if (existing == null) {
-                    result.recordSkip();
-                    return;
-                }
-                operations.delete(RegistryIdentity.type(existing), existing.getTenant_id(), existing.getId(), existing);
-                result.recordDelete();
-            }
-            case REGISTER, UPDATE, UPSERT -> {
-                Assets existing = resolveExisting(entry, operations, lookup);
-                if (existing != null && operation.getConflictPolicy() == BatchOperation.ConflictPolicy.FAIL_FAST) {
-                    throw new IllegalStateException("Conflict detected for " + existing.getId());
-                }
-                if (existing != null && operation.getConflictPolicy() == BatchOperation.ConflictPolicy.SKIP) {
-                    result.recordSkip();
-                    result.getWarnings().add("Skipped existing entry " + existing.getId());
-                    return;
-                }
-                if (existing != null && existing.getId() != null) {
-                    entry.setId(existing.getId());
-                }
-                operations.upsert(entry, existing);
-                if (existing == null) {
-                    result.recordInsert();
-                } else {
-                    result.recordUpdate();
-                }
-            }
-        }
-    }
-
-    /**
-     * Resolves an existing asset from the batch lookup or registry fallback.
-     *
-     * @param entry      normalized registry asset
-     * @param operations registry operations
-     * @param lookup     optional preloaded lookup
-     * @return existing asset or {@code null}
-     */
-    private Assets resolveExisting(Assets entry, RegistryBatchOperations operations, RegistryBatchLookup lookup) {
-        RegistryRouteKey routeKey = operations.routeKey(entry);
-        if (routeKey == null || lookup == null) {
-            return operations.resolveExisting(entry);
-        }
-        Assets existing = lookup.existingByRoute().get(routeKey);
-        if (existing != null) {
-            return existing;
-        }
-        if (lookup.authoritativeByRoute() && lookup.missingRoutes().contains(routeKey)) {
-            return null;
-        }
-        if (lookup.skipMethodVersionFallback() && canSkipMethodVersionFallback(entry, routeKey)) {
-            return null;
-        }
-        return operations.resolveExisting(entry);
-    }
-
-    /**
-     * Determines whether an authoritative API route lookup can skip fallback resolution.
-     *
-     * @param entry    normalized registry asset
-     * @param routeKey normalized route key
-     * @return {@code true} when method-version fallback is unnecessary
-     */
-    private boolean canSkipMethodVersionFallback(Assets entry, RegistryRouteKey routeKey) {
-        return entry != null && routeKey != null && Integer.valueOf(Type.API.key()).equals(routeKey.type())
-                && entry.getMethod() != null && entry.getVersion() != null && entry.getVerb() != null;
     }
 
 }

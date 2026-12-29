@@ -58,26 +58,6 @@ import org.miaixz.bus.health.unix.solaris.driver.Who;
 public class SolarisOperatingSystem extends AbstractOperatingSystem {
 
     /**
-     * Queries the packages installed on this operating system.
-     *
-     * @return the installed applications
-     */
-    @Override
-    protected List<ApplicationInfo> queryInstalledApps() {
-        return SolarisInstalledApps.queryInstalledApps();
-    }
-
-    /**
-     * Queries available updates using the local Solaris Image Packaging System metadata.
-     *
-     * @return the available package updates, or {@code AvailableUpdates.NONE} if {@code pkg} cannot be queried
-     */
-    @Override
-    protected org.miaixz.bus.health.builtin.software.AvailableUpdates queryAvailableUpdates() {
-        return SolarisAvailableUpdates.queryAvailableUpdates();
-    }
-
-    /**
      * This static field identifies if the kstat2 library (available in Solaris 11.4 or greater) can be loaded.
      */
     public static final boolean HAS_KSTAT2;
@@ -135,47 +115,13 @@ public class SolarisOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Queries the system boot time.
+     * Returns the current thread.
      *
-     * @return the query system boot time result
+     * @return the get current thread result
      */
-    private static long querySystemBootTime() {
-        if (HAS_KSTAT2) {
-            Object[] results = KstatKit.queryKstat2("kstat:/misc/unix/system_misc", "boot_time");
-            if (results[0] != null) {
-                return (long) results[0];
-            }
-        }
-        try (KstatChain kc = KstatKit.openChain()) {
-            Kstat ksp = kc.lookup("unix", 0, "system_misc");
-            if (ksp != null && kc.read(ksp)) {
-                return KstatKit.dataLookupLong(ksp, "boot_time");
-            }
-        }
-        return System.currentTimeMillis() / 1000L;
-    }
-
-    /**
-     * Queries the uptime.
-     *
-     * @return the query uptime result
-     */
-    private static long queryUptime() {
-        if (HAS_KSTAT2) {
-            Object[] results = KstatKit.queryKstat2("kstat:/misc/unix/system_misc", "snaptime");
-            if (results[0] != null) {
-                // Snap Time is in nanoseconds; divide for seconds
-                return (long) results[0] / 1_000_000_000L;
-            }
-        }
-        try (KstatChain kc = KstatKit.openChain()) {
-            Kstat ksp = kc.lookup("unix", 0, "system_misc");
-            if (ksp != null && kc.read(ksp)) {
-                // Snap Time is in nanoseconds; divide for seconds
-                return ksp.ks_snaptime / 1_000_000_000L;
-            }
-        }
-        return 0L;
+    @Override
+    public OSThread getCurrentThread() {
+        return new SolarisOSThread(getProcessId(), getThreadId());
     }
 
     /**
@@ -199,13 +145,13 @@ public class SolarisOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Returns the sessions.
+     * Returns the network params.
      *
-     * @return the get sessions result
+     * @return the get network params result
      */
     @Override
-    public List<OSSession> getSessions() {
-        return USE_WHO_COMMAND ? super.getSessions() : Who.queryUtxent();
+    public NetworkParams getNetworkParams() {
+        return new SolarisNetworkParams();
     }
 
     /**
@@ -225,6 +171,111 @@ public class SolarisOperatingSystem extends AbstractOperatingSystem {
             return null;
         }
         return procs.get(0);
+    }
+
+    /**
+     * Returns the process count.
+     *
+     * @return the get process count result
+     */
+    @Override
+    public int getProcessCount() {
+        return ProcessStat.getPidFiles().length;
+    }
+
+    /**
+     * Returns the process id.
+     *
+     * @return the get process id result
+     */
+    @Override
+    public int getProcessId() {
+        return SolarisLibc.INSTANCE.getpid();
+    }
+
+    /**
+     * Returns the services.
+     *
+     * @return the get services result
+     */
+    @Override
+    public List<OSService> getServices() {
+        // Get legacy RC service name possibilities
+        List<String> legacySvcs = new ArrayList<>();
+        File dir = new File("/etc/init.d");
+        File[] listFiles;
+        if (dir.exists() && dir.isDirectory() && (listFiles = dir.listFiles()) != null) {
+            for (File f : listFiles) {
+                legacySvcs.add(f.getName());
+            }
+        }
+        // Iterate service list
+        return parseServices(Executor.runNative("svcs -p"), legacySvcs);
+    }
+
+    /**
+     * Returns the sessions.
+     *
+     * @return the get sessions result
+     */
+    @Override
+    public List<OSSession> getSessions() {
+        return USE_WHO_COMMAND ? super.getSessions() : Who.queryUtxent();
+    }
+
+    /**
+     * Returns the system boot time.
+     *
+     * @return the get system boot time result
+     */
+    @Override
+    public long getSystemBootTime() {
+        return BOOTTIME;
+    }
+
+    /**
+     * Returns the system uptime.
+     *
+     * @return the get system uptime result
+     */
+    @Override
+    public long getSystemUptime() {
+        return uptimeSupplier.get();
+    }
+
+    /**
+     * Returns the thread count.
+     *
+     * @return the get thread count result
+     */
+    @Override
+    public int getThreadCount() {
+        int threads = Normal._0;
+        for (File pid : ProcessStat.getPidFiles()) {
+            SolarisLibc.SolarisPsInfo info = PsInfo.queryPsInfo(Parsing.parseIntOrDefault(pid.getName(), -1));
+            if (info != null) {
+                threads += info.pr_nlwp;
+            }
+        }
+        if (threads > Normal._0) {
+            return threads;
+        }
+        List<String> threadList = Executor.runNative("ps -eLo pid");
+        if (!threadList.isEmpty()) {
+            // Subtract 1 for header
+            return threadList.size() - 1;
+        }
+        return getProcessCount();
+    }
+
+    /**
+     * Returns the thread id.
+     *
+     * @return the get thread id result
+     */
+    @Override
+    public int getThreadId() {
+        return SolarisLibc.INSTANCE.thr_self();
     }
 
     /**
@@ -264,16 +315,6 @@ public class SolarisOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Queries the manufacturer.
-     *
-     * @return the query manufacturer result
-     */
-    @Override
-    public String queryManufacturer() {
-        return "Oracle";
-    }
-
-    /**
      * Queries the family version info.
      *
      * @return the query family version info result
@@ -284,78 +325,23 @@ public class SolarisOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Returns the process id.
+     * Queries the manufacturer.
      *
-     * @return the get process id result
+     * @return the query manufacturer result
      */
     @Override
-    public int getProcessId() {
-        return SolarisLibc.INSTANCE.getpid();
+    public String queryManufacturer() {
+        return "Oracle";
     }
 
     /**
-     * Returns the process count.
+     * Queries available updates using the local Solaris Image Packaging System metadata.
      *
-     * @return the get process count result
+     * @return the available package updates, or {@code AvailableUpdates.NONE} if {@code pkg} cannot be queried
      */
     @Override
-    public int getProcessCount() {
-        return ProcessStat.getPidFiles().length;
-    }
-
-    /**
-     * Returns the thread id.
-     *
-     * @return the get thread id result
-     */
-    @Override
-    public int getThreadId() {
-        return SolarisLibc.INSTANCE.thr_self();
-    }
-
-    /**
-     * Returns the current thread.
-     *
-     * @return the get current thread result
-     */
-    @Override
-    public OSThread getCurrentThread() {
-        return new SolarisOSThread(getProcessId(), getThreadId());
-    }
-
-    /**
-     * Returns the thread count.
-     *
-     * @return the get thread count result
-     */
-    @Override
-    public int getThreadCount() {
-        int threads = Normal._0;
-        for (File pid : ProcessStat.getPidFiles()) {
-            SolarisLibc.SolarisPsInfo info = PsInfo.queryPsInfo(Parsing.parseIntOrDefault(pid.getName(), -1));
-            if (info != null) {
-                threads += info.pr_nlwp;
-            }
-        }
-        if (threads > Normal._0) {
-            return threads;
-        }
-        List<String> threadList = Executor.runNative("ps -eLo pid");
-        if (!threadList.isEmpty()) {
-            // Subtract 1 for header
-            return threadList.size() - 1;
-        }
-        return getProcessCount();
-    }
-
-    /**
-     * Returns the system uptime.
-     *
-     * @return the get system uptime result
-     */
-    @Override
-    public long getSystemUptime() {
-        return uptimeSupplier.get();
+    protected org.miaixz.bus.health.builtin.software.AvailableUpdates queryAvailableUpdates() {
+        return SolarisAvailableUpdates.queryAvailableUpdates();
     }
 
     /**
@@ -373,89 +359,13 @@ public class SolarisOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Returns the system boot time.
+     * Queries the packages installed on this operating system.
      *
-     * @return the get system boot time result
+     * @return the installed applications
      */
     @Override
-    public long getSystemBootTime() {
-        return BOOTTIME;
-    }
-
-    /**
-     * Queries the all processes from pr stat.
-     *
-     * @return the query all processes from pr stat result
-     */
-    private List<OSProcess> queryAllProcessesFromPrStat() {
-        return getProcessListFromProcfs(-1);
-    }
-
-    /**
-     * Returns the process list from procfs.
-     *
-     * @param pid the pid
-     * @return the get process list from procfs result
-     */
-    private List<OSProcess> getProcessListFromProcfs(int pid) {
-        List<OSProcess> procs = new ArrayList<>();
-
-        File[] numericFiles = null;
-        if (pid < 0) {
-            // If no pid, get process files in proc
-            File directory = new File("/proc");
-            numericFiles = directory.listFiles(file -> Pattern.NUMBERS_PATTERN.matcher(file.getName()).matches());
-        } else {
-            // If pid specified just find that file
-            File pidFile = new File("/proc/" + pid);
-            if (pidFile.exists()) {
-                numericFiles = new File[1];
-                numericFiles[0] = pidFile;
-            }
-        }
-        if (numericFiles == null) {
-            return procs;
-        }
-
-        // Iterate files
-        for (File pidFile : numericFiles) {
-            int pidNum = Parsing.parseIntOrDefault(pidFile.getName(), 0);
-            OSProcess proc = new SolarisOSProcess(pidNum, this);
-            if (proc.getState() != OSProcess.State.INVALID) {
-                procs.add(proc);
-            }
-        }
-        return procs;
-    }
-
-    /**
-     * Returns the network params.
-     *
-     * @return the get network params result
-     */
-    @Override
-    public NetworkParams getNetworkParams() {
-        return new SolarisNetworkParams();
-    }
-
-    /**
-     * Returns the services.
-     *
-     * @return the get services result
-     */
-    @Override
-    public List<OSService> getServices() {
-        // Get legacy RC service name possibilities
-        List<String> legacySvcs = new ArrayList<>();
-        File dir = new File("/etc/init.d");
-        File[] listFiles;
-        if (dir.exists() && dir.isDirectory() && (listFiles = dir.listFiles()) != null) {
-            for (File f : listFiles) {
-                legacySvcs.add(f.getName());
-            }
-        }
-        // Iterate service list
-        return parseServices(Executor.runNative("svcs -p"), legacySvcs);
+    protected List<ApplicationInfo> queryInstalledApps() {
+        return SolarisInstalledApps.queryInstalledApps();
     }
 
     /**
@@ -514,6 +424,96 @@ public class SolarisOperatingSystem extends AbstractOperatingSystem {
             services.add(new OSService(online, pid, OSService.State.RUNNING));
         }
         return services;
+    }
+
+    /**
+     * Returns the process list from procfs.
+     *
+     * @param pid the pid
+     * @return the get process list from procfs result
+     */
+    private List<OSProcess> getProcessListFromProcfs(int pid) {
+        List<OSProcess> procs = new ArrayList<>();
+
+        File[] numericFiles = null;
+        if (pid < 0) {
+            // If no pid, get process files in proc
+            File directory = new File("/proc");
+            numericFiles = directory.listFiles(file -> Pattern.NUMBERS_PATTERN.matcher(file.getName()).matches());
+        } else {
+            // If pid specified just find that file
+            File pidFile = new File("/proc/" + pid);
+            if (pidFile.exists()) {
+                numericFiles = new File[1];
+                numericFiles[0] = pidFile;
+            }
+        }
+        if (numericFiles == null) {
+            return procs;
+        }
+
+        // Iterate files
+        for (File pidFile : numericFiles) {
+            int pidNum = Parsing.parseIntOrDefault(pidFile.getName(), 0);
+            OSProcess proc = new SolarisOSProcess(pidNum, this);
+            if (proc.getState() != OSProcess.State.INVALID) {
+                procs.add(proc);
+            }
+        }
+        return procs;
+    }
+
+    /**
+     * Queries the all processes from pr stat.
+     *
+     * @return the query all processes from pr stat result
+     */
+    private List<OSProcess> queryAllProcessesFromPrStat() {
+        return getProcessListFromProcfs(-1);
+    }
+
+    /**
+     * Queries the system boot time.
+     *
+     * @return the query system boot time result
+     */
+    private static long querySystemBootTime() {
+        if (HAS_KSTAT2) {
+            Object[] results = KstatKit.queryKstat2("kstat:/misc/unix/system_misc", "boot_time");
+            if (results[0] != null) {
+                return (long) results[0];
+            }
+        }
+        try (KstatChain kc = KstatKit.openChain()) {
+            Kstat ksp = kc.lookup("unix", 0, "system_misc");
+            if (ksp != null && kc.read(ksp)) {
+                return KstatKit.dataLookupLong(ksp, "boot_time");
+            }
+        }
+        return System.currentTimeMillis() / 1000L;
+    }
+
+    /**
+     * Queries the uptime.
+     *
+     * @return the query uptime result
+     */
+    private static long queryUptime() {
+        if (HAS_KSTAT2) {
+            Object[] results = KstatKit.queryKstat2("kstat:/misc/unix/system_misc", "snaptime");
+            if (results[0] != null) {
+                // Snap Time is in nanoseconds; divide for seconds
+                return (long) results[0] / 1_000_000_000L;
+            }
+        }
+        try (KstatChain kc = KstatKit.openChain()) {
+            Kstat ksp = kc.lookup("unix", 0, "system_misc");
+            if (ksp != null && kc.read(ksp)) {
+                // Snap Time is in nanoseconds; divide for seconds
+                return ksp.ks_snaptime / 1_000_000_000L;
+            }
+        }
+        return 0L;
     }
 
 }

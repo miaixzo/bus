@@ -40,6 +40,16 @@ public enum Registry implements Complex {
     ALIPAY {
 
         /**
+         * Returns the provider class for Alipay.
+         *
+         * @return The {@link AliPayProvider} class.
+         */
+        @Override
+        public Class<? extends AbstractProvider> getTargetClass() {
+            return AliPayProvider.class;
+        }
+
+        /**
          * Returns the sandbox gateway URL for Alipay.
          *
          * @return The sandbox gateway URL.
@@ -62,21 +72,21 @@ public enum Registry implements Complex {
 
         }
 
-        /**
-         * Returns the provider class for Alipay.
-         *
-         * @return The {@link AliPayProvider} class.
-         */
-        @Override
-        public Class<? extends AbstractProvider> getTargetClass() {
-            return AliPayProvider.class;
-        }
-
     },
     /**
      * JD Pay.
      */
     JDPAY {
+
+        /**
+         * Returns the provider class for JD Pay.
+         *
+         * @return The {@link JdPayProvider} class.
+         */
+        @Override
+        public Class<? extends AbstractProvider> getTargetClass() {
+            return JdPayProvider.class;
+        }
 
         /**
          * JD Pay does not provide a sandbox environment.
@@ -98,21 +108,21 @@ public enum Registry implements Complex {
             return "https://paygate.jd.com/service";
         }
 
-        /**
-         * Returns the provider class for JD Pay.
-         *
-         * @return The {@link JdPayProvider} class.
-         */
-        @Override
-        public Class<? extends AbstractProvider> getTargetClass() {
-            return JdPayProvider.class;
-        }
-
     },
     /**
      * Paypal.
      */
     PAYPAL {
+
+        /**
+         * Returns the provider class for Paypal.
+         *
+         * @return The {@link PaypalProvider} class.
+         */
+        @Override
+        public Class<? extends AbstractProvider> getTargetClass() {
+            return PaypalProvider.class;
+        }
 
         /**
          * Returns the sandbox API URL for Paypal.
@@ -134,21 +144,21 @@ public enum Registry implements Complex {
             return "https://api.paypal.com";
         }
 
-        /**
-         * Returns the provider class for Paypal.
-         *
-         * @return The {@link PaypalProvider} class.
-         */
-        @Override
-        public Class<? extends AbstractProvider> getTargetClass() {
-            return PaypalProvider.class;
-        }
-
     },
     /**
      * QQ Wallet.
      */
     TENPAY {
+
+        /**
+         * Returns the provider class for QQ Wallet.
+         *
+         * @return The {@link TenpayProvider} class.
+         */
+        @Override
+        public Class<? extends AbstractProvider> getTargetClass() {
+            return TenpayProvider.class;
+        }
 
         /**
          * QQ Wallet does not provide a sandbox environment.
@@ -171,21 +181,21 @@ public enum Registry implements Complex {
             return "https://qpay.qq.com/cgi-bin";
         }
 
-        /**
-         * Returns the provider class for QQ Wallet.
-         *
-         * @return The {@link TenpayProvider} class.
-         */
-        @Override
-        public Class<? extends AbstractProvider> getTargetClass() {
-            return TenpayProvider.class;
-        }
-
     },
     /**
      * UnionPay Cloud QuickPass.
      */
     UNIONPAY {
+
+        /**
+         * Returns the provider class for UnionPay.
+         *
+         * @return The {@link UnionPayProvider} class.
+         */
+        @Override
+        public Class<? extends AbstractProvider> getTargetClass() {
+            return UnionPayProvider.class;
+        }
 
         /**
          * UnionPay does not provide a sandbox environment for this API.
@@ -207,21 +217,21 @@ public enum Registry implements Complex {
             return "https://qr.95516.com/qrcGtwWeb-web/api/userAuth?version=1.0.0&redirectUrl=%s";
         }
 
-        /**
-         * Returns the provider class for UnionPay.
-         *
-         * @return The {@link UnionPayProvider} class.
-         */
-        @Override
-        public Class<? extends AbstractProvider> getTargetClass() {
-            return UnionPayProvider.class;
-        }
-
     },
     /**
      * Wechat Pay.
      */
     WECHAT {
+
+        /**
+         * Returns the provider class for Wechat Pay.
+         *
+         * @return The {@link WechatPayProvider} class.
+         */
+        @Override
+        public Class<? extends AbstractProvider> getTargetClass() {
+            return WechatPayProvider.class;
+        }
 
         /**
          * Wechat Pay does not provide a sandbox environment for this API.
@@ -241,16 +251,6 @@ public enum Registry implements Complex {
         @Override
         public String service() {
             return R.CHINA.url;
-        }
-
-        /**
-         * Returns the provider class for Wechat Pay.
-         *
-         * @return The {@link WechatPayProvider} class.
-         */
-        @Override
-        public Class<? extends AbstractProvider> getTargetClass() {
-            return WechatPayProvider.class;
         }
 
         /**

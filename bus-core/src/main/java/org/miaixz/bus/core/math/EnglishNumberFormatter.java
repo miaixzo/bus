@@ -173,6 +173,26 @@ public class EnglishNumberFormatter {
     }
 
     /**
+     * Parses the last digit of a number string.
+     *
+     * @param s The number string.
+     * @return The English word for the last digit.
+     */
+    private static String parseLast(final String s) {
+        return Normal.EN_NUMBER[Integer.parseInt(s.substring(s.length() - 1))];
+    }
+
+    /**
+     * Parses the scale of the number (thousand, million, etc.).
+     *
+     * @param i The index of the scale.
+     * @return The English word for the scale.
+     */
+    private static String parseMore(final int i) {
+        return Normal.EN_NUMBER_MORE[i];
+    }
+
+    /**
      * Parses a number between 10 and 19.
      *
      * @param x The number string.
@@ -193,13 +213,21 @@ public class EnglishNumberFormatter {
     }
 
     /**
-     * Parses the scale of the number (thousand, million, etc.).
+     * Converts a three-digit number string to its English representation.
      *
-     * @param i The index of the scale.
-     * @return The English word for the scale.
+     * @param x The three-digit string.
+     * @return The English representation.
      */
-    private static String parseMore(final int i) {
-        return Normal.EN_NUMBER_MORE[i];
+    private static String transThree(final String x) {
+        final String value;
+        if (x.startsWith(Symbol.ZERO)) { // Less than 100.
+            value = transTwo(x.substring(1));
+        } else if ("00".equals(x.substring(1))) { // Divisible by 100.
+            value = parseLast(x.substring(0, 1)) + " HUNDRED";
+        } else {
+            value = parseLast(x.substring(0, 1)) + " HUNDRED AND " + transTwo(x.substring(1));
+        }
+        return value;
     }
 
     /**
@@ -228,34 +256,6 @@ public class EnglishNumberFormatter {
             value = parseTen(x) + Symbol.SPACE + parseLast(x);
         }
         return value;
-    }
-
-    /**
-     * Converts a three-digit number string to its English representation.
-     *
-     * @param x The three-digit string.
-     * @return The English representation.
-     */
-    private static String transThree(final String x) {
-        final String value;
-        if (x.startsWith(Symbol.ZERO)) { // Less than 100.
-            value = transTwo(x.substring(1));
-        } else if ("00".equals(x.substring(1))) { // Divisible by 100.
-            value = parseLast(x.substring(0, 1)) + " HUNDRED";
-        } else {
-            value = parseLast(x.substring(0, 1)) + " HUNDRED AND " + transTwo(x.substring(1));
-        }
-        return value;
-    }
-
-    /**
-     * Parses the last digit of a number string.
-     *
-     * @param s The number string.
-     * @return The English word for the last digit.
-     */
-    private static String parseLast(final String s) {
-        return Normal.EN_NUMBER[Integer.parseInt(s.substring(s.length() - 1))];
     }
 
 }

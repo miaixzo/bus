@@ -59,92 +59,6 @@ public class ImageAnalyzer {
     }
 
     /**
-     * Creates a mask image from the shape and excludes pixel padding values.
-     *
-     * @param source       the source image
-     * @param shape        the shape to apply on the image. If null, the whole image is processed
-     * @param paddingValue the starting value to exclude (applied only with single channel images)
-     * @param paddingLimit the last value to exclude. If null, only paddingValue is excluded
-     * @return list containing the source and mask images, or empty list if no intersection. The first element is
-     *         {@code source} itself when {@code shape} is null; the mask is null when there is neither a shape nor a
-     *         padding value to exclude.
-     */
-    public static List<Mat> getMaskImage(Mat source, Shape shape, Integer paddingValue, Integer paddingLimit) {
-        Objects.requireNonNull(source);
-        var maskData = createShapeMask(source, shape);
-        if (maskData == null) {
-            return Collections.emptyList();
-        }
-
-        var shapeMask = maskData.mask();
-        var finalMask = getPixelPaddingMask(maskData.srcImg(), shapeMask, paddingValue, paddingLimit);
-        if (shapeMask != null && finalMask != shapeMask) {
-            shapeMask.release();
-        }
-        return Arrays.asList(maskData.srcImg(), finalMask);
-    }
-
-    /**
-     * Converts a shape to OpenCV-compliant contours.
-     *
-     * @param shape                the shape to transform
-     * @param keepImageCoordinates if true, coordinates are not translated to shape bounds
-     * @return list of contours
-     */
-    public static List<MatOfPoint> transformShapeToContour(Shape shape, boolean keepImageCoordinates) {
-        var bounds = shape.getBounds();
-        if (keepImageCoordinates) {
-            bounds.x = 0;
-            bounds.y = 0;
-        }
-
-        var contours = new ArrayList<MatOfPoint>();
-        var currentPoints = new ArrayList<Point>();
-        var pathIterator = new FlatteningPathIterator(shape.getPathIterator(null), 2);
-        var coords = new double[6];
-        MatOfPoint currentContour = null;
-
-        while (!pathIterator.isDone()) {
-            int segType = pathIterator.currentSegment(coords);
-            switch (segType) {
-                case PathIterator.SEG_MOVETO -> {
-                    finalizePreviousSegment(currentContour, currentPoints, contours);
-                    currentContour = new MatOfPoint();
-                    currentPoints.add(new Point(coords[0] - bounds.x, coords[1] - bounds.y));
-                }
-                case PathIterator.SEG_LINETO, PathIterator.SEG_CLOSE -> currentPoints
-                        .add(new Point(coords[0] - bounds.x, coords[1] - bounds.y));
-                default -> {
-                    // Ignore other segment types (e.g., curves)
-                }
-            }
-            pathIterator.next();
-        }
-
-        finalizePreviousSegment(currentContour, currentPoints, contours);
-        return contours;
-    }
-
-    /**
-     * Finds min/max pixel values from a PlanarImage with optional 8-bit optimization.
-     *
-     * @param img              the source image to analyze
-     * @param exclude8bitImage if true, 8-bit images return default values (0, 255) for performance
-     * @return MinMaxLocResult with min/max values and locations
-     * @throws OutOfMemoryError         if the image is too large to process
-     * @throws IllegalArgumentException if the image is null or invalid
-     */
-    public static MinMaxLocResult findRawMinMaxValues(PlanarImage img, boolean exclude8bitImage) {
-        Objects.requireNonNull(img, "Image cannot be null");
-
-        if (is8BitImage(img) && exclude8bitImage) {
-            return create8BitDefaultResult();
-        }
-        var result = findMinMaxValues(img.toMat());
-        return adjustForEqualMinMax(result);
-    }
-
-    /**
      * Finds minimum and maximum pixel values in a Mat image.
      *
      * @param source the source Mat to analyze
@@ -179,51 +93,48 @@ public class ImageAnalyzer {
     }
 
     /**
-     * Computes min/max values within a rectangular region of interest.
+     * Finds min/max pixel values from a PlanarImage with optional 8-bit optimization.
      *
-     * @param source the source RenderedImage to analyze
-     * @param area   the rectangular region of interest. If null, analyzes entire image
-     * @return MinMaxLocResult with min/max values within the specified area
-     * @throws IllegalArgumentException if source is null
+     * @param img              the source image to analyze
+     * @param exclude8bitImage if true, 8-bit images return default values (0, 255) for performance
+     * @return MinMaxLocResult with min/max values and locations
+     * @throws OutOfMemoryError         if the image is too large to process
+     * @throws IllegalArgumentException if the image is null or invalid
      */
-    public static MinMaxLocResult minMaxLoc(RenderedImage source, Rectangle area) {
-        Objects.requireNonNull(source, NULL_SOURCE_IMAGE_ERROR);
+    public static MinMaxLocResult findRawMinMaxValues(PlanarImage img, boolean exclude8bitImage) {
+        Objects.requireNonNull(img, "Image cannot be null");
 
-        try (var mat = ImageConversion.toMat(source)) {
-            if (area == null) {
-                return minMaxLoc(mat, null);
-            }
-            try (var cropped = ImageTransformer.crop(mat, area)) {
-                return minMaxLoc(cropped, null);
-            }
+        if (is8BitImage(img) && exclude8bitImage) {
+            return create8BitDefaultResult();
         }
+        var result = findMinMaxValues(img.toMat());
+        return adjustForEqualMinMax(result);
     }
 
     /**
-     * Computes min/max pixel values with optional mask application.
+     * Creates a mask image from the shape and excludes pixel padding values.
      *
-     * @param srcImg the source Mat to analyze
-     * @param mask   optional mask Mat where non-zero pixels indicate regions to include
-     * @return MinMaxLocResult containing min/max values and their pixel locations
-     * @throws IllegalArgumentException if srcImg is null or empty
+     * @param source       the source image
+     * @param shape        the shape to apply on the image. If null, the whole image is processed
+     * @param paddingValue the starting value to exclude (applied only with single channel images)
+     * @param paddingLimit the last value to exclude. If null, only paddingValue is excluded
+     * @return list containing the source and mask images, or empty list if no intersection. The first element is
+     *         {@code source} itself when {@code shape} is null; the mask is null when there is neither a shape nor a
+     *         padding value to exclude.
      */
-    public static MinMaxLocResult minMaxLoc(Mat srcImg, Mat mask) {
-        ImageIOHandler.validateSource(srcImg);
-
-        var channels = splitIntoChannels(srcImg);
-        try {
-            var result = new MinMaxLocResult();
-            result.minVal = Double.MAX_VALUE;
-            result.maxVal = -Double.MAX_VALUE;
-
-            for (var channel : channels) {
-                var channelResult = Core.minMaxLoc(channel, mask);
-                updateMinMaxResult(result, channelResult);
-            }
-            return result;
-        } finally {
-            releaseChannels(srcImg, channels);
+    public static List<Mat> getMaskImage(Mat source, Shape shape, Integer paddingValue, Integer paddingLimit) {
+        Objects.requireNonNull(source);
+        var maskData = createShapeMask(source, shape);
+        if (maskData == null) {
+            return Collections.emptyList();
         }
+
+        var shapeMask = maskData.mask();
+        var finalMask = getPixelPaddingMask(maskData.srcImg(), shapeMask, paddingValue, paddingLimit);
+        if (shapeMask != null && finalMask != shapeMask) {
+            shapeMask.release();
+        }
+        return Arrays.asList(maskData.srcImg(), finalMask);
     }
 
     /**
@@ -300,6 +211,199 @@ public class ImageAnalyzer {
     }
 
     /**
+     * Computes min/max values within a rectangular region of interest.
+     *
+     * @param source the source RenderedImage to analyze
+     * @param area   the rectangular region of interest. If null, analyzes entire image
+     * @return MinMaxLocResult with min/max values within the specified area
+     * @throws IllegalArgumentException if source is null
+     */
+    public static MinMaxLocResult minMaxLoc(RenderedImage source, Rectangle area) {
+        Objects.requireNonNull(source, NULL_SOURCE_IMAGE_ERROR);
+
+        try (var mat = ImageConversion.toMat(source)) {
+            if (area == null) {
+                return minMaxLoc(mat, null);
+            }
+            try (var cropped = ImageTransformer.crop(mat, area)) {
+                return minMaxLoc(cropped, null);
+            }
+        }
+    }
+
+    /**
+     * Computes min/max pixel values with optional mask application.
+     *
+     * @param srcImg the source Mat to analyze
+     * @param mask   optional mask Mat where non-zero pixels indicate regions to include
+     * @return MinMaxLocResult containing min/max values and their pixel locations
+     * @throws IllegalArgumentException if srcImg is null or empty
+     */
+    public static MinMaxLocResult minMaxLoc(Mat srcImg, Mat mask) {
+        ImageIOHandler.validateSource(srcImg);
+
+        var channels = splitIntoChannels(srcImg);
+        try {
+            var result = new MinMaxLocResult();
+            result.minVal = Double.MAX_VALUE;
+            result.maxVal = -Double.MAX_VALUE;
+
+            for (var channel : channels) {
+                var channelResult = Core.minMaxLoc(channel, mask);
+                updateMinMaxResult(result, channelResult);
+            }
+            return result;
+        } finally {
+            releaseChannels(srcImg, channels);
+        }
+    }
+
+    /**
+     * Converts a shape to OpenCV-compliant contours.
+     *
+     * @param shape                the shape to transform
+     * @param keepImageCoordinates if true, coordinates are not translated to shape bounds
+     * @return list of contours
+     */
+    public static List<MatOfPoint> transformShapeToContour(Shape shape, boolean keepImageCoordinates) {
+        var bounds = shape.getBounds();
+        if (keepImageCoordinates) {
+            bounds.x = 0;
+            bounds.y = 0;
+        }
+
+        var contours = new ArrayList<MatOfPoint>();
+        var currentPoints = new ArrayList<Point>();
+        var pathIterator = new FlatteningPathIterator(shape.getPathIterator(null), 2);
+        var coords = new double[6];
+        MatOfPoint currentContour = null;
+
+        while (!pathIterator.isDone()) {
+            int segType = pathIterator.currentSegment(coords);
+            switch (segType) {
+                case PathIterator.SEG_MOVETO -> {
+                    finalizePreviousSegment(currentContour, currentPoints, contours);
+                    currentContour = new MatOfPoint();
+                    currentPoints.add(new Point(coords[0] - bounds.x, coords[1] - bounds.y));
+                }
+                case PathIterator.SEG_LINETO, PathIterator.SEG_CLOSE -> currentPoints
+                        .add(new Point(coords[0] - bounds.x, coords[1] - bounds.y));
+                default -> {
+                    // Ignore other segment types (e.g., curves)
+                }
+            }
+            pathIterator.next();
+        }
+
+        finalizePreviousSegment(currentContour, currentPoints, contours);
+        return contours;
+    }
+
+    /**
+     * Executes the adjust for equal min max operation.
+     *
+     * @param result the result.
+     * @return the operation result.
+     */
+    private static MinMaxLocResult adjustForEqualMinMax(MinMaxLocResult result) {
+        if (result.minVal == result.maxVal) {
+            result.maxVal += 1.0; // Prevent division by zero
+        }
+        return result;
+    }
+
+    /**
+     * Builds the mean std dev.
+     *
+     * @param source the source.
+     * @param mask   the mask.
+     * @return the operation result.
+     */
+    private static double[][] buildMeanStdDev(Mat source, Mat mask) {
+        if (source == null) {
+            return null;
+        }
+
+        var channels = splitIntoChannels(source);
+        var mean = new MatOfDouble();
+        var stdDev = new MatOfDouble();
+        try {
+            if (mask == null) {
+                Core.meanStdDev(source, mean, stdDev);
+            } else {
+                Core.meanStdDev(source, mean, stdDev, mask);
+            }
+
+            var results = new double[5][channels.size()];
+            populateMinMaxValues(results, channels, mask);
+            results[2] = mean.toArray();
+            results[3] = stdDev.toArray();
+            results[4][0] = computePixelCount(source, mask);
+            return results;
+        } finally {
+            mean.release();
+            stdDev.release();
+            releaseChannels(source, channels);
+        }
+    }
+
+    /**
+     * Executes the combine masks operation.
+     *
+     * @param existingMask the existing mask.
+     * @param paddingMask  the padding mask.
+     * @return the operation result.
+     */
+    private static Mat combineMasks(Mat existingMask, Mat paddingMask) {
+        if (existingMask == null) {
+            return paddingMask;
+        }
+
+        var combinedMask = new ImageCV();
+        Core.bitwise_and(existingMask, paddingMask, combinedMask);
+        paddingMask.release();
+        return combinedMask;
+    }
+
+    /**
+     * Executes the compute pixel count operation.
+     *
+     * @param source the source.
+     * @param mask   the mask.
+     * @return the operation result.
+     */
+    private static double computePixelCount(Mat source, Mat mask) {
+        return (mask == null) ? source.width() * (double) source.height() : Core.countNonZero(mask);
+    }
+
+    /**
+     * Creates the 8 bit default result.
+     *
+     * @return the operation result.
+     */
+    private static MinMaxLocResult create8BitDefaultResult() {
+        var result = new MinMaxLocResult();
+        result.minVal = 0.0;
+        result.maxVal = 255.0;
+        return result;
+    }
+
+    /**
+     * Creates the padding mask.
+     *
+     * @param source   the source.
+     * @param minValue the min value.
+     * @param maxValue the max value.
+     * @return the operation result.
+     */
+    private static Mat createPaddingMask(Mat source, int minValue, int maxValue) {
+        var paddingMask = new Mat();
+        Core.inRange(source, new Scalar(minValue), new Scalar(maxValue), paddingMask);
+        Core.bitwise_not(paddingMask, paddingMask); // Invert: 0 for padding, 255 elsewhere
+        return paddingMask;
+    }
+
+    /**
      * Creates the shape mask.
      *
      * @param source the source.
@@ -348,164 +452,6 @@ public class ImageAnalyzer {
     }
 
     /**
-     * Removes the duplicate last point.
-     *
-     * @param points the points.
-     */
-    private static void removeDuplicateLastPoint(List<Point> points) {
-        if (points.size() > 1) {
-            int lastIndex = points.size() - 1;
-            if (points.get(lastIndex - 1).equals(points.get(lastIndex))) {
-                points.remove(lastIndex);
-            }
-        }
-    }
-
-    /**
-     * Determines whether 8 bit image.
-     *
-     * @param img the img.
-     * @return true if the condition is met; otherwise false.
-     */
-    private static boolean is8BitImage(PlanarImage img) {
-        return CvType.depth(img.type()) == CvType.CV_8U;
-    }
-
-    /**
-     * Creates the 8 bit default result.
-     *
-     * @return the operation result.
-     */
-    private static MinMaxLocResult create8BitDefaultResult() {
-        var result = new MinMaxLocResult();
-        result.minVal = 0.0;
-        result.maxVal = 255.0;
-        return result;
-    }
-
-    /**
-     * Executes the adjust for equal min max operation.
-     *
-     * @param result the result.
-     * @return the operation result.
-     */
-    private static MinMaxLocResult adjustForEqualMinMax(MinMaxLocResult result) {
-        if (result.minVal == result.maxVal) {
-            result.maxVal += 1.0; // Prevent division by zero
-        }
-        return result;
-    }
-
-    /**
-     * Executes the split into channels operation.
-     *
-     * @param source the source.
-     * @return the operation result.
-     */
-    private static List<Mat> splitIntoChannels(Mat source) {
-        var channels = new ArrayList<Mat>(source.channels());
-        if (source.channels() > 1) {
-            Core.split(source, channels);
-        } else {
-            channels.add(source);
-        }
-        return channels;
-    }
-
-    /**
-     * Releases split channels while leaving the original source untouched.
-     *
-     * @param source   the source image.
-     * @param channels the channel images.
-     */
-    private static void releaseChannels(Mat source, List<Mat> channels) {
-        for (var channel : channels) {
-            if (channel != source) {
-                channel.release();
-            }
-        }
-    }
-
-    /**
-     * Updates the min max result.
-     *
-     * @param result        the result.
-     * @param channelResult the channel result.
-     */
-    private static void updateMinMaxResult(MinMaxLocResult result, MinMaxLocResult channelResult) {
-        if (channelResult.minVal < result.minVal) {
-            result.minVal = channelResult.minVal;
-            result.minLoc = channelResult.minLoc;
-        }
-        if (channelResult.maxVal > result.maxVal) {
-            result.maxVal = channelResult.maxVal;
-            result.maxLoc = channelResult.maxLoc;
-        }
-    }
-
-    /**
-     * Builds the mean std dev.
-     *
-     * @param source the source.
-     * @param mask   the mask.
-     * @return the operation result.
-     */
-    private static double[][] buildMeanStdDev(Mat source, Mat mask) {
-        if (source == null) {
-            return null;
-        }
-
-        var channels = splitIntoChannels(source);
-        var mean = new MatOfDouble();
-        var stdDev = new MatOfDouble();
-        try {
-            if (mask == null) {
-                Core.meanStdDev(source, mean, stdDev);
-            } else {
-                Core.meanStdDev(source, mean, stdDev, mask);
-            }
-
-            var results = new double[5][channels.size()];
-            populateMinMaxValues(results, channels, mask);
-            results[2] = mean.toArray();
-            results[3] = stdDev.toArray();
-            results[4][0] = computePixelCount(source, mask);
-            return results;
-        } finally {
-            mean.release();
-            stdDev.release();
-            releaseChannels(source, channels);
-        }
-    }
-
-    /**
-     * Executes the populate min max values operation.
-     *
-     * @param results  the results.
-     * @param channels the channels.
-     * @param mask     the mask.
-     */
-    private static void populateMinMaxValues(double[][] results, List<Mat> channels, Mat mask) {
-        for (int i = 0; i < channels.size(); i++) {
-            var minMax = (mask == null) ? Core.minMaxLoc(channels.get(i)) : Core.minMaxLoc(channels.get(i), mask);
-
-            results[0][i] = minMax.minVal;
-            results[1][i] = minMax.maxVal;
-        }
-    }
-
-    /**
-     * Executes the compute pixel count operation.
-     *
-     * @param source the source.
-     * @param mask   the mask.
-     * @return the operation result.
-     */
-    private static double computePixelCount(Mat source, Mat mask) {
-        return (mask == null) ? source.width() * (double) source.height() : Core.countNonZero(mask);
-    }
-
-    /**
      * Gets the pixel padding mask.
      *
      * @param source       the source.
@@ -526,6 +472,16 @@ public class ImageAnalyzer {
     }
 
     /**
+     * Determines whether 8 bit image.
+     *
+     * @param img the img.
+     * @return true if the condition is met; otherwise false.
+     */
+    private static boolean is8BitImage(PlanarImage img) {
+        return CvType.depth(img.type()) == CvType.CV_8U;
+    }
+
+    /**
      * Executes the normalize padding range operation.
      *
      * @param paddingValue the padding value.
@@ -538,36 +494,80 @@ public class ImageAnalyzer {
     }
 
     /**
-     * Creates the padding mask.
+     * Executes the populate min max values operation.
      *
-     * @param source   the source.
-     * @param minValue the min value.
-     * @param maxValue the max value.
-     * @return the operation result.
+     * @param results  the results.
+     * @param channels the channels.
+     * @param mask     the mask.
      */
-    private static Mat createPaddingMask(Mat source, int minValue, int maxValue) {
-        var paddingMask = new Mat();
-        Core.inRange(source, new Scalar(minValue), new Scalar(maxValue), paddingMask);
-        Core.bitwise_not(paddingMask, paddingMask); // Invert: 0 for padding, 255 elsewhere
-        return paddingMask;
+    private static void populateMinMaxValues(double[][] results, List<Mat> channels, Mat mask) {
+        for (int i = 0; i < channels.size(); i++) {
+            var minMax = (mask == null) ? Core.minMaxLoc(channels.get(i)) : Core.minMaxLoc(channels.get(i), mask);
+
+            results[0][i] = minMax.minVal;
+            results[1][i] = minMax.maxVal;
+        }
     }
 
     /**
-     * Executes the combine masks operation.
+     * Releases split channels while leaving the original source untouched.
      *
-     * @param existingMask the existing mask.
-     * @param paddingMask  the padding mask.
+     * @param source   the source image.
+     * @param channels the channel images.
+     */
+    private static void releaseChannels(Mat source, List<Mat> channels) {
+        for (var channel : channels) {
+            if (channel != source) {
+                channel.release();
+            }
+        }
+    }
+
+    /**
+     * Removes the duplicate last point.
+     *
+     * @param points the points.
+     */
+    private static void removeDuplicateLastPoint(List<Point> points) {
+        if (points.size() > 1) {
+            int lastIndex = points.size() - 1;
+            if (points.get(lastIndex - 1).equals(points.get(lastIndex))) {
+                points.remove(lastIndex);
+            }
+        }
+    }
+
+    /**
+     * Executes the split into channels operation.
+     *
+     * @param source the source.
      * @return the operation result.
      */
-    private static Mat combineMasks(Mat existingMask, Mat paddingMask) {
-        if (existingMask == null) {
-            return paddingMask;
+    private static List<Mat> splitIntoChannels(Mat source) {
+        var channels = new ArrayList<Mat>(source.channels());
+        if (source.channels() > 1) {
+            Core.split(source, channels);
+        } else {
+            channels.add(source);
         }
+        return channels;
+    }
 
-        var combinedMask = new ImageCV();
-        Core.bitwise_and(existingMask, paddingMask, combinedMask);
-        paddingMask.release();
-        return combinedMask;
+    /**
+     * Updates the min max result.
+     *
+     * @param result        the result.
+     * @param channelResult the channel result.
+     */
+    private static void updateMinMaxResult(MinMaxLocResult result, MinMaxLocResult channelResult) {
+        if (channelResult.minVal < result.minVal) {
+            result.minVal = channelResult.minVal;
+            result.minLoc = channelResult.minLoc;
+        }
+        if (channelResult.maxVal > result.maxVal) {
+            result.maxVal = channelResult.maxVal;
+            result.maxLoc = channelResult.maxLoc;
+        }
     }
 
     /**

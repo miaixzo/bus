@@ -107,16 +107,6 @@ public class HOTP {
     }
 
     /**
-     * Generate a Base32 representation of a secret key.
-     *
-     * @param numBytes The number of seed bytes to generate.
-     * @return The secret key.
-     */
-    public static String generateSecretKey(final int numBytes) {
-        return Base32.encode(Holder.getSecureRandom().generateSeed(numBytes));
-    }
-
-    /**
      * Generate a one-time password.
      *
      * @param counter The value of the event counter, an 8-byte integer, called the moving factor. It can be a
@@ -141,12 +131,13 @@ public class HOTP {
     }
 
     /**
-     * Gets the password length, which can be 6, 7, or 8.
+     * Generate a Base32 representation of a secret key.
      *
-     * @return The password length.
+     * @param numBytes The number of seed bytes to generate.
+     * @return The secret key.
      */
-    public int getPasswordLength() {
-        return this.passwordLength;
+    public static String generateSecretKey(final int numBytes) {
+        return Base32.encode(Holder.getSecureRandom().generateSeed(numBytes));
     }
 
     /**
@@ -156,6 +147,15 @@ public class HOTP {
      */
     public String getAlgorithm() {
         return this.mac.getAlgorithm();
+    }
+
+    /**
+     * Gets the password length, which can be 6, 7, or 8.
+     *
+     * @return The password length.
+     */
+    public int getPasswordLength() {
+        return this.passwordLength;
     }
 
     /**

@@ -41,16 +41,6 @@ public class FigmaConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Figma platform key.
-     *
-     * @return stable Figma platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return FigmaManifest.ID;
-    }
-
-    /**
      * Binds the Figma manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -63,6 +53,16 @@ public class FigmaConnector implements VendorConnector {
                 List.of(
                         VendorRegistry.adapter(FigmaManifest.class, FigmaSourceAdapter::new, FigmaManifest.DEFAULT),
                         VendorRegistry.adapter(FigmaManifest.class, FigmaRealmAdapter::new, FigmaManifest.SCIM)));
+    }
+
+    /**
+     * Returns the stable Figma platform key.
+     *
+     * @return stable Figma platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return FigmaManifest.ID;
     }
 
 }

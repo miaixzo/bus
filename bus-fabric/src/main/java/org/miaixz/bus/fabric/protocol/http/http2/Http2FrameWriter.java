@@ -88,15 +88,35 @@ final class Http2FrameWriter implements AutoCloseable {
     }
 
     /**
-     * Writes an unsigned 24-bit frame length.
+     * Emits and flushes pending frames once while leaving closure of the externally owned sink to the connection.
      *
-     * @param target output batch receiving three big-endian bytes
-     * @param value  non-negative frame length that fits in 24 bits
+     * @throws IOException if an underlying input or output operation fails
      */
-    private static void writeMedium(final Buffer target, final int value) {
-        target.writeByte(value >>> 16);
-        target.writeByte(value >>> 8);
-        target.writeByte(value);
+    @Override
+    public void close() throws IOException {
+        if (!closed) {
+            emit(true);
+            closed = true;
+        }
+    }
+
+    /**
+     * Returns the encoded bytes not yet emitted.
+     *
+     * @return current batch size in bytes
+     */
+    long batchBytes() {
+        return batch.size();
+    }
+
+    /**
+     * Flushes the current frame batch and the underlying transport.
+     *
+     * @throws IOException on transport failure
+     */
+    void flush() throws IOException {
+        ensureOpen();
+        emit(true);
     }
 
     /**
@@ -109,6 +129,15 @@ final class Http2FrameWriter implements AutoCloseable {
             throw new ProtocolException("Invalid HTTP/2 maximum frame size");
         }
         maxFrameSize = value;
+    }
+
+    /**
+     * Returns the number of non-empty batches emitted to the transport.
+     *
+     * @return physical transport write count
+     */
+    long writeCount() {
+        return writeCount;
     }
 
     /**
@@ -169,34 +198,6 @@ final class Http2FrameWriter implements AutoCloseable {
     }
 
     /**
-     * Flushes the current frame batch and the underlying transport.
-     *
-     * @throws IOException on transport failure
-     */
-    void flush() throws IOException {
-        ensureOpen();
-        emit(true);
-    }
-
-    /**
-     * Returns the number of non-empty batches emitted to the transport.
-     *
-     * @return physical transport write count
-     */
-    long writeCount() {
-        return writeCount;
-    }
-
-    /**
-     * Returns the encoded bytes not yet emitted.
-     *
-     * @return current batch size in bytes
-     */
-    long batchBytes() {
-        return batch.size();
-    }
-
-    /**
      * Writes the accumulated batch.
      *
      * @param flush whether to flush the underlying sink after writing any pending batch
@@ -223,16 +224,15 @@ final class Http2FrameWriter implements AutoCloseable {
     }
 
     /**
-     * Emits and flushes pending frames once while leaving closure of the externally owned sink to the connection.
+     * Writes an unsigned 24-bit frame length.
      *
-     * @throws IOException if an underlying input or output operation fails
+     * @param target output batch receiving three big-endian bytes
+     * @param value  non-negative frame length that fits in 24 bits
      */
-    @Override
-    public void close() throws IOException {
-        if (!closed) {
-            emit(true);
-            closed = true;
-        }
+    private static void writeMedium(final Buffer target, final int value) {
+        target.writeByte(value >>> 16);
+        target.writeByte(value >>> 8);
+        target.writeByte(value);
     }
 
 }

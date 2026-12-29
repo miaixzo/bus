@@ -44,17 +44,17 @@ public interface Baseboard {
     String getModel();
 
     /**
-     * Get the baseboard version.
-     *
-     * @return The version.
-     */
-    String getVersion();
-
-    /**
      * Get the baseboard serial number.
      *
      * @return The serial number.
      */
     String getSerialNumber();
+
+    /**
+     * Get the baseboard version.
+     *
+     * @return The version.
+     */
+    String getVersion();
 
 }

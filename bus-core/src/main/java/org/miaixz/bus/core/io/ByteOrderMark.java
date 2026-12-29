@@ -101,44 +101,6 @@ public record ByteOrderMark(String charsetName, byte... bytes)
     }
 
     /**
-     * Returns the character set name represented by this byte order mark.
-     *
-     * @return The character set name.
-     */
-    @Override
-    public String charsetName() {
-        return charsetName;
-    }
-
-    /**
-     * Gets the character set name defined by the BOM header.
-     *
-     * @return The character set name.
-     */
-    public String getCharsetName() {
-        return charsetName();
-    }
-
-    /**
-     * Gets the number of bytes in the BOM header.
-     *
-     * @return The number of bytes in the BOM header.
-     */
-    public int length() {
-        return bytes.length;
-    }
-
-    /**
-     * Gets the byte value at the specified position.
-     *
-     * @param pos The position.
-     * @return The specified byte.
-     */
-    public int get(final int pos) {
-        return bytes[pos];
-    }
-
-    /**
      * Gets a copy of the BOM's bytes.
      *
      * @return A copy of the BOM's bytes.
@@ -149,32 +111,27 @@ public record ByteOrderMark(String charsetName, byte... bytes)
     }
 
     /**
-     * Gets a copy of the BOM's bytes.
+     * Returns the character set name represented by this byte order mark.
      *
-     * @return A copy of the BOM's bytes.
+     * @return The character set name.
      */
-    public byte[] getBytes() {
-        return bytes();
+    @Override
+    public String charsetName() {
+        return charsetName;
     }
 
     /**
-     * Checks if the given head bytes match the BOM information. Returns {@code false} if the provided length is less
-     * than the length required for BOM check.
+     * Compares this byte order mark to another byte order mark. The comparison is based on the length of the BOM, in
+     * descending order.
      *
-     * @param headBytes The head bytes to check.
-     * @return {@code true} if the head bytes match the BOM, {@code false} otherwise.
+     * @param o The other byte order mark to compare to.
+     * @return A negative integer, zero, or a positive integer as this byte order mark is less than, equal to, or
+     *         greater than the specified byte order mark.
      */
     @Override
-    public boolean testing(final byte[] headBytes) {
-        if (headBytes.length < bytes.length) {
-            return false;
-        }
-        for (int i = 0; i < bytes.length; i++) {
-            if (bytes[i] != headBytes[i]) {
-                return false;
-            }
-        }
-        return true;
+    public int compareTo(final ByteOrderMark o) {
+        // Sort by length in descending order
+        return Integer.compare(o.length(), this.length());
     }
 
     /**
@@ -209,6 +166,26 @@ public record ByteOrderMark(String charsetName, byte... bytes)
     }
 
     /**
+     * Checks if the given head bytes match the BOM information. Returns {@code false} if the provided length is less
+     * than the length required for BOM check.
+     *
+     * @param headBytes The head bytes to check.
+     * @return {@code true} if the head bytes match the BOM, {@code false} otherwise.
+     */
+    @Override
+    public boolean testing(final byte[] headBytes) {
+        if (headBytes.length < bytes.length) {
+            return false;
+        }
+        for (int i = 0; i < bytes.length; i++) {
+            if (bytes[i] != headBytes[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Returns a string representation of this {@code ByteOrderMark}.
      *
      * @return A string representation of this object.
@@ -232,17 +209,40 @@ public record ByteOrderMark(String charsetName, byte... bytes)
     }
 
     /**
-     * Compares this byte order mark to another byte order mark. The comparison is based on the length of the BOM, in
-     * descending order.
+     * Gets the byte value at the specified position.
      *
-     * @param o The other byte order mark to compare to.
-     * @return A negative integer, zero, or a positive integer as this byte order mark is less than, equal to, or
-     *         greater than the specified byte order mark.
+     * @param pos The position.
+     * @return The specified byte.
      */
-    @Override
-    public int compareTo(final ByteOrderMark o) {
-        // Sort by length in descending order
-        return Integer.compare(o.length(), this.length());
+    public int get(final int pos) {
+        return bytes[pos];
+    }
+
+    /**
+     * Gets a copy of the BOM's bytes.
+     *
+     * @return A copy of the BOM's bytes.
+     */
+    public byte[] getBytes() {
+        return bytes();
+    }
+
+    /**
+     * Gets the character set name defined by the BOM header.
+     *
+     * @return The character set name.
+     */
+    public String getCharsetName() {
+        return charsetName();
+    }
+
+    /**
+     * Gets the number of bytes in the BOM header.
+     *
+     * @return The number of bytes in the BOM header.
+     */
+    public int length() {
+        return bytes.length;
     }
 
 }

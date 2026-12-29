@@ -37,6 +37,46 @@ import org.miaixz.bus.core.lang.Normal;
 public interface IPHlpAPI extends com.sun.jna.platform.win32.IPHlpAPI {
 
     /**
+     * Native binding for Windows IP configuration and routing table calls.
+     */
+    IPHlpAPI INSTANCE = Native.load("IPHlpAPI", IPHlpAPI.class, W32APIOptions.DEFAULT_OPTIONS);
+
+    /**
+     * Frees a routing table allocated by {@link #GetIpForwardTable2}.
+     *
+     * @param memory The table pointer to free.
+     */
+    void FreeMibTable(Pointer memory);
+
+    /**
+     * Retrieves the addresses associated with the adapters on the local computer.
+     *
+     * @param Family           {@link #AF_INET}, {@link #AF_INET6}, or {@link #AF_UNSPEC} for both
+     * @param Flags            the {@code GAA_FLAG_*} flags
+     * @param Reserved         must be null
+     * @param AdapterAddresses the buffer to fill with a linked list of {@link IP_ADAPTER_ADDRESSES}
+     * @param SizePointer      the buffer size, updated to the size required on {@code ERROR_BUFFER_OVERFLOW}
+     * @return {@code ERROR_SUCCESS} on success
+     * @see <a href=
+     *      "https://learn.microsoft.com/en-us/windows/win32/api/iphlpapi/nf-iphlpapi-getadaptersaddresses">GetAdaptersAddresses</a>
+     */
+    int GetAdaptersAddresses(
+            int Family,
+            int Flags,
+            Pointer Reserved,
+            Pointer AdapterAddresses,
+            IntByReference SizePointer);
+
+    /**
+     * Retrieves the IP route entries on the local computer.
+     *
+     * @param family The address family.
+     * @param table  Receives the allocated routing table pointer.
+     * @return {@code NO_ERROR} on success.
+     */
+    int GetIpForwardTable2(short family, PointerByReference table);
+
+    /**
      * The leading fields of {@code IP_ADAPTER_ADDRESSES_LH}, through {@code OperStatus}. The structure is read in place
      * from the buffer {@link #GetAdaptersAddresses} fills, so the fields after these need not be mapped.
      */
@@ -164,46 +204,6 @@ public interface IPHlpAPI extends com.sun.jna.platform.win32.IPHlpAPI {
         }
 
     }
-
-    /**
-     * Retrieves the addresses associated with the adapters on the local computer.
-     *
-     * @param Family           {@link #AF_INET}, {@link #AF_INET6}, or {@link #AF_UNSPEC} for both
-     * @param Flags            the {@code GAA_FLAG_*} flags
-     * @param Reserved         must be null
-     * @param AdapterAddresses the buffer to fill with a linked list of {@link IP_ADAPTER_ADDRESSES}
-     * @param SizePointer      the buffer size, updated to the size required on {@code ERROR_BUFFER_OVERFLOW}
-     * @return {@code ERROR_SUCCESS} on success
-     * @see <a href=
-     *      "https://learn.microsoft.com/en-us/windows/win32/api/iphlpapi/nf-iphlpapi-getadaptersaddresses">GetAdaptersAddresses</a>
-     */
-    int GetAdaptersAddresses(
-            int Family,
-            int Flags,
-            Pointer Reserved,
-            Pointer AdapterAddresses,
-            IntByReference SizePointer);
-
-    /**
-     * Native binding for Windows IP configuration and routing table calls.
-     */
-    IPHlpAPI INSTANCE = Native.load("IPHlpAPI", IPHlpAPI.class, W32APIOptions.DEFAULT_OPTIONS);
-
-    /**
-     * Retrieves the IP route entries on the local computer.
-     *
-     * @param family The address family.
-     * @param table  Receives the allocated routing table pointer.
-     * @return {@code NO_ERROR} on success.
-     */
-    int GetIpForwardTable2(short family, PointerByReference table);
-
-    /**
-     * Frees a routing table allocated by {@link #GetIpForwardTable2}.
-     *
-     * @param memory The table pointer to free.
-     */
-    void FreeMibTable(Pointer memory);
 
     /**
      * A union of {@code SOCKADDR_IN}, {@code SOCKADDR_IN6}, and {@code ADDRESS_FAMILY}.

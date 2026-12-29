@@ -66,6 +66,26 @@ public class TextBody implements RequestBody {
     }
 
     /**
+     * Returns the media type.
+     *
+     * @return media type supplied at construction, including any declared charset
+     */
+    @Override
+    public MediaType media() {
+        return media;
+    }
+
+    /**
+     * Returns the encoded payload.
+     *
+     * @return immutable payload encoded when this body was created
+     */
+    @Override
+    public Payload payload() {
+        return payload;
+    }
+
+    /**
      * Creates a UTF-8 {@code text/plain} body.
      *
      * @param text source text; {@code null} is normalized to an empty string
@@ -112,26 +132,6 @@ public class TextBody implements RequestBody {
      */
     public String text() {
         return text;
-    }
-
-    /**
-     * Returns the media type.
-     *
-     * @return media type supplied at construction, including any declared charset
-     */
-    @Override
-    public MediaType media() {
-        return media;
-    }
-
-    /**
-     * Returns the encoded payload.
-     *
-     * @return immutable payload encoded when this body was created
-     */
-    @Override
-    public Payload payload() {
-        return payload;
     }
 
 }

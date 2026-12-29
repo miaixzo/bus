@@ -54,18 +54,6 @@ public final class MvcPublicMessageAdvice implements ResponseBodyAdvice<Object> 
     }
 
     /**
-     * Allows inspection of the actual body even when declared as an asynchronous or generic result.
-     *
-     * @param returnType    declared handler return type
-     * @param converterType selected Spring converter
-     * @return whether the advice inspects the body
-     */
-    @Override
-    public boolean supports(MethodParameter returnType, Class<? extends HttpMessageConverter<?>> converterType) {
-        return true;
-    }
-
-    /**
      * Preserves successful envelopes and rebuilds error envelopes from their public code and approved data.
      *
      * @param body          body selected by MVC
@@ -107,6 +95,18 @@ public final class MvcPublicMessageAdvice implements ResponseBodyAdvice<Object> 
                 error,
                 status,
                 safe -> Message.builder().code(safe.getKey()).desc(safe.getValue()).build());
+    }
+
+    /**
+     * Allows inspection of the actual body even when declared as an asynchronous or generic result.
+     *
+     * @param returnType    declared handler return type
+     * @param converterType selected Spring converter
+     * @return whether the advice inspects the body
+     */
+    @Override
+    public boolean supports(MethodParameter returnType, Class<? extends HttpMessageConverter<?>> converterType) {
+        return true;
     }
 
     /**

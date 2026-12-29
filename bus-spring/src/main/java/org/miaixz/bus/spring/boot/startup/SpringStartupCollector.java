@@ -70,16 +70,6 @@ public class SpringStartupCollector {
     }
 
     /**
-     * Returns whether a lifecycle stage has already completed.
-     *
-     * @param name stable stage name
-     * @return whether the stage is present
-     */
-    public synchronized boolean containsStage(String name) {
-        return stages.containsKey(name);
-    }
-
-    /**
      * Completes collection and creates an immutable startup summary.
      *
      * @param applicationBootEndTime application startup completion timestamp
@@ -88,6 +78,16 @@ public class SpringStartupCollector {
     public synchronized SpringStartupSummary complete(long applicationBootEndTime) {
         long elapsedTime = Math.max(0, applicationBootEndTime - applicationBootTime);
         return new SpringStartupSummary(appName, elapsedTime, applicationBootTime, List.copyOf(stages.values()));
+    }
+
+    /**
+     * Returns whether a lifecycle stage has already completed.
+     *
+     * @param name stable stage name
+     * @return whether the stage is present
+     */
+    public synchronized boolean containsStage(String name) {
+        return stages.containsKey(name);
     }
 
 }

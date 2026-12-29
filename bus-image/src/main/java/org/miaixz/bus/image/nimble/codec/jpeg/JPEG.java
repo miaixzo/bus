@@ -344,27 +344,13 @@ public class JPEG {
     }
 
     /**
-     * Determines whether standalone.
+     * Determines whether app.
      *
      * @param marker the marker.
      * @return true if the condition is met; otherwise false.
      */
-    public static boolean isStandalone(int marker) {
-        switch (marker) {
-            case TEM:
-            case RST0:
-            case RST1:
-            case RST2:
-            case RST3:
-            case RST4:
-            case RST5:
-            case RST6:
-            case RST7:
-            case SOI:
-            case EOI:
-                return true;
-        }
-        return (marker & 0xF0) == JPEG2000_STANDALONE;
+    public static boolean isAPP(int marker) {
+        return (marker & 0xF0) == APP0;
     }
 
     /**
@@ -395,13 +381,27 @@ public class JPEG {
     }
 
     /**
-     * Determines whether app.
+     * Determines whether standalone.
      *
      * @param marker the marker.
      * @return true if the condition is met; otherwise false.
      */
-    public static boolean isAPP(int marker) {
-        return (marker & 0xF0) == APP0;
+    public static boolean isStandalone(int marker) {
+        switch (marker) {
+            case TEM:
+            case RST0:
+            case RST1:
+            case RST2:
+            case RST3:
+            case RST4:
+            case RST5:
+            case RST6:
+            case RST7:
+            case SOI:
+            case EOI:
+                return true;
+        }
+        return (marker & 0xF0) == JPEG2000_STANDALONE;
     }
 
 }

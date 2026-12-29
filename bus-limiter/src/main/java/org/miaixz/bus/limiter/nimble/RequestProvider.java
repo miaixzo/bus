@@ -84,26 +84,6 @@ public class RequestProvider implements Provider {
     }
 
     /**
-     * Sets a new user identifier provider. This allows customizing how user identifiers are obtained for request
-     * limiting.
-     *
-     * @param supplier The new {@link Supplier} to be used for providing user identifiers.
-     */
-    public void setMarkSupplier(Supplier supplier) {
-        this.supplier = supplier;
-    }
-
-    /**
-     * Returns the strategy mode supported by this provider, which is {@link StrategyMode#REQUEST_LIMIT}.
-     *
-     * @return The {@link StrategyMode#REQUEST_LIMIT} enum value.
-     */
-    @Override
-    public StrategyMode type() {
-        return StrategyMode.REQUEST_LIMIT;
-    }
-
-    /**
      * Processes the method invocation by applying request limiting rules. It retrieves the current user identifier,
      * obtains or creates a {@link ResourceManager} for that user, and then checks if the request is allowed based on
      * the {@link Limiting} annotation configured for the method. If the request is blocked, the
@@ -179,11 +159,23 @@ public class RequestProvider implements Provider {
     }
 
     /**
-     * Initiates an asynchronous cleanup of existing {@link ResourceManager} instances. This method submits a task to
-     * the {@link #cleaner} executor service to perform the cleanup.
+     * Returns the strategy mode supported by this provider, which is {@link StrategyMode#REQUEST_LIMIT}.
+     *
+     * @return The {@link StrategyMode#REQUEST_LIMIT} enum value.
      */
-    private void clears() {
-        cleaner.submit(this::clear);
+    @Override
+    public StrategyMode type() {
+        return StrategyMode.REQUEST_LIMIT;
+    }
+
+    /**
+     * Sets a new user identifier provider. This allows customizing how user identifiers are obtained for request
+     * limiting.
+     *
+     * @param supplier The new {@link Supplier} to be used for providing user identifiers.
+     */
+    public void setMarkSupplier(Supplier supplier) {
+        this.supplier = supplier;
     }
 
     /**
@@ -203,6 +195,14 @@ public class RequestProvider implements Provider {
             if (count > 9)
                 return;
         }
+    }
+
+    /**
+     * Initiates an asynchronous cleanup of existing {@link ResourceManager} instances. This method submits a task to
+     * the {@link #cleaner} executor service to perform the cleanup.
+     */
+    private void clears() {
+        cleaner.submit(this::clear);
     }
 
 }

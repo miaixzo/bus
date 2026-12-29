@@ -57,12 +57,52 @@ public class Sensitive {
     }
 
     /**
-     * Checks if the sensitive word tree has been initialized with sensitive words.
+     * Checks if the given text contains any sensitive words.
      *
-     * @return {@code true} if the sensitive word tree is not empty, {@code false} otherwise.
+     * @param text The text to check.
+     * @return {@code true} if the text contains any sensitive word, {@code false} otherwise.
      */
-    public static boolean isInitialized() {
-        return !sensitiveTree.isEmpty();
+    public static boolean containsSensitive(final String text) {
+        return sensitiveTree.isMatch(text);
+    }
+
+    /**
+     * Finds all sensitive words in the given text.
+     *
+     * @param text The text to search within.
+     * @return A list of {@link FoundWord} objects representing all sensitive words found.
+     */
+    public static List<FoundWord> getFoundAllSensitive(final String text) {
+        return sensitiveTree.matchAllWords(text);
+    }
+
+    /**
+     * Finds all sensitive words in the given text with specified matching strategies.
+     * <p>
+     * Dense matching principle: If keywords are "ab", "b", and text is "abab", it will match [ab, b, ab]. Greedy
+     * matching (longest match) principle: If keywords are "a", "ab", the longest match will be [ab].
+     *
+     * @param text           The text to search within.
+     * @param isDensityMatch If {@code true}, performs a dense match (finds all overlapping matches).
+     * @param isGreedMatch   If {@code true}, performs a greedy match (prefers the longest possible match).
+     * @return A list of {@link FoundWord} objects representing all sensitive words found.
+     */
+    public static List<FoundWord> getFoundAllSensitive(
+            final String text,
+            final boolean isDensityMatch,
+            final boolean isGreedMatch) {
+        return sensitiveTree.matchAllWords(text, -1, isDensityMatch, isGreedMatch);
+    }
+
+    /**
+     * Finds the first sensitive word in the given text.
+     *
+     * @param text The text to search within.
+     * @return A {@link FoundWord} object representing the first sensitive word found, or {@code null} if no sensitive
+     *         word is found.
+     */
+    public static FoundWord getFoundFirstSensitive(final String text) {
+        return sensitiveTree.matchWord(text);
     }
 
     /**
@@ -122,65 +162,12 @@ public class Sensitive {
     }
 
     /**
-     * Sets the character filtering rule for the underlying {@link WordTree}. Characters for which the predicate returns
-     * {@code false} will be ignored during sensitive word matching.
+     * Checks if the sensitive word tree has been initialized with sensitive words.
      *
-     * @param charFilter The filtering function. If {@code charFilter.test(char)} returns {@code false}, the character
-     *                   is skipped.
+     * @return {@code true} if the sensitive word tree is not empty, {@code false} otherwise.
      */
-    public static void setCharFilter(final PredicateX<Character> charFilter) {
-        if (charFilter != null) {
-            sensitiveTree.setCharFilter(charFilter);
-        }
-    }
-
-    /**
-     * Checks if the given text contains any sensitive words.
-     *
-     * @param text The text to check.
-     * @return {@code true} if the text contains any sensitive word, {@code false} otherwise.
-     */
-    public static boolean containsSensitive(final String text) {
-        return sensitiveTree.isMatch(text);
-    }
-
-    /**
-     * Finds the first sensitive word in the given text.
-     *
-     * @param text The text to search within.
-     * @return A {@link FoundWord} object representing the first sensitive word found, or {@code null} if no sensitive
-     *         word is found.
-     */
-    public static FoundWord getFoundFirstSensitive(final String text) {
-        return sensitiveTree.matchWord(text);
-    }
-
-    /**
-     * Finds all sensitive words in the given text.
-     *
-     * @param text The text to search within.
-     * @return A list of {@link FoundWord} objects representing all sensitive words found.
-     */
-    public static List<FoundWord> getFoundAllSensitive(final String text) {
-        return sensitiveTree.matchAllWords(text);
-    }
-
-    /**
-     * Finds all sensitive words in the given text with specified matching strategies.
-     * <p>
-     * Dense matching principle: If keywords are "ab", "b", and text is "abab", it will match [ab, b, ab]. Greedy
-     * matching (longest match) principle: If keywords are "a", "ab", the longest match will be [ab].
-     *
-     * @param text           The text to search within.
-     * @param isDensityMatch If {@code true}, performs a dense match (finds all overlapping matches).
-     * @param isGreedMatch   If {@code true}, performs a greedy match (prefers the longest possible match).
-     * @return A list of {@link FoundWord} objects representing all sensitive words found.
-     */
-    public static List<FoundWord> getFoundAllSensitive(
-            final String text,
-            final boolean isDensityMatch,
-            final boolean isGreedMatch) {
-        return sensitiveTree.matchAllWords(text, -1, isDensityMatch, isGreedMatch);
+    public static boolean isInitialized() {
+        return !sensitiveTree.isEmpty();
     }
 
     /**
@@ -233,6 +220,19 @@ public class Sensitive {
             }
         }
         return textStringBuilder.toString();
+    }
+
+    /**
+     * Sets the character filtering rule for the underlying {@link WordTree}. Characters for which the predicate returns
+     * {@code false} will be ignored during sensitive word matching.
+     *
+     * @param charFilter The filtering function. If {@code charFilter.test(char)} returns {@code false}, the character
+     *                   is skipped.
+     */
+    public static void setCharFilter(final PredicateX<Character> charFilter) {
+        if (charFilter != null) {
+            sensitiveTree.setCharFilter(charFilter);
+        }
     }
 
 }

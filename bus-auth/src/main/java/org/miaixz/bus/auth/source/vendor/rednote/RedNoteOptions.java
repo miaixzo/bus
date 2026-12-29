@@ -89,6 +89,27 @@ public record RedNoteOptions(Vendor.Id vendor, Vendor.Variant variant, String cl
     }
 
     /**
+     * Returns a diagnostic representation without application, credential, or callback values.
+     *
+     * @return redacted immutable options summary
+     */
+    @Override
+    public String toString() {
+        return "RedNoteOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
+                + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<RedNoteOptions> type() {
+        return RedNoteOptions.class;
+    }
+
+    /**
      * Determines whether one requested value belongs to the preserved Xiaohongshu marketing scope vocabulary.
      *
      * @param value validated non-blank scope value
@@ -122,27 +143,6 @@ public record RedNoteOptions(Vendor.Id vendor, Vendor.Variant variant, String cl
         } catch (URISyntaxException cause) {
             throw new ValidateException("RedNote marketing redirect URI is invalid", cause);
         }
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<RedNoteOptions> type() {
-        return RedNoteOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic representation without application, credential, or callback values.
-     *
-     * @return redacted immutable options summary
-     */
-    @Override
-    public String toString() {
-        return "RedNoteOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
-                + Symbol.C_BRACKET_RIGHT;
     }
 
 }

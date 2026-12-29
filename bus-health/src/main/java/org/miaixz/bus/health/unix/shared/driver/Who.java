@@ -83,6 +83,29 @@ public class Who {
     }
 
     /**
+     * Attempt to match Unix WHO format and add to the list.
+     *
+     * @param whoList the list to add to.
+     * @param s       the string to match.
+     * @return true if successful, false otherwise.
+     */
+    public static boolean matchUnix(List<OSSession> whoList, String s) {
+        Matcher m = WHO_FORMAT_UNIX.matcher(s);
+        if (m.matches()) {
+            long millis = Parsing.parseYearlessDateToEpoch(
+                    m.group(3) + Symbol.SPACE + m.group(4) + Symbol.SPACE + m.group(5),
+                    WHO_DATE_PATTERN_UNIX,
+                    LocalDateTime.now(ZoneId.systemDefault()));
+            if (millis > 0) {
+                whoList.add(
+                        new OSSession(m.group(1), m.group(2), millis, m.group(6) == null ? Normal.EMPTY : m.group(6)));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Query {@code who} to get logged in users.
      *
      * @return A list of logged in user sessions.
@@ -121,29 +144,6 @@ public class Who {
                 return true;
             } catch (DateTimeParseException | NullPointerException e) {
                 // shouldn't happen if regex matches and OS is producing sensible dates
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Attempt to match Unix WHO format and add to the list.
-     *
-     * @param whoList the list to add to.
-     * @param s       the string to match.
-     * @return true if successful, false otherwise.
-     */
-    public static boolean matchUnix(List<OSSession> whoList, String s) {
-        Matcher m = WHO_FORMAT_UNIX.matcher(s);
-        if (m.matches()) {
-            long millis = Parsing.parseYearlessDateToEpoch(
-                    m.group(3) + Symbol.SPACE + m.group(4) + Symbol.SPACE + m.group(5),
-                    WHO_DATE_PATTERN_UNIX,
-                    LocalDateTime.now(ZoneId.systemDefault()));
-            if (millis > 0) {
-                whoList.add(
-                        new OSSession(m.group(1), m.group(2), millis, m.group(6) == null ? Normal.EMPTY : m.group(6)));
-                return true;
             }
         }
         return false;

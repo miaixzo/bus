@@ -81,12 +81,10 @@ public class HL7Snd extends Device {
     }
 
     /**
-     * Sets the MLLP release protocol to be used.
-     *
-     * @param mllpRelease The MLLP release version.
+     * Closes the MLLP connection.
      */
-    public void setMLLPRelease(MLLPRelease mllpRelease) {
-        this.mllpRelease = mllpRelease;
+    public void close() {
+        conn.close(sock);
     }
 
     /**
@@ -100,13 +98,6 @@ public class HL7Snd extends Device {
         sock = conn.connect(remote);
         sock.setSoTimeout(conn.getResponseTimeout());
         mllp = new MLLPConnection(sock, mllpRelease);
-    }
-
-    /**
-     * Closes the MLLP connection.
-     */
-    public void close() {
-        conn.close(sock);
     }
 
     /**
@@ -130,15 +121,28 @@ public class HL7Snd extends Device {
     }
 
     /**
-     * Sends a single HL7 message and waits for a response.
+     * Sets the MLLP release protocol to be used.
      *
-     * @param data The byte array containing the HL7 message.
-     * @throws IOException if the connection is closed by the receiver or another I/O error occurs.
+     * @param mllpRelease The MLLP release version.
      */
-    private void send(byte[] data) throws IOException {
-        mllp.writeMessage(data);
-        if (mllp.readMessage() == null)
-            throw new IOException("Connection closed by receiver");
+    public void setMLLPRelease(MLLPRelease mllpRelease) {
+        this.mllpRelease = mllpRelease;
+    }
+
+    /**
+     * Reads the content of a file into a byte array.
+     *
+     * @param path The path to the file.
+     * @return A byte array containing the file's content.
+     * @throws IOException if an I/O error occurs.
+     */
+    private byte[] readFromFile(Path path) throws IOException {
+        File f = path.toFile();
+        try (FileInputStream in = new FileInputStream(f)) {
+            byte[] b = new byte[(int) f.length()];
+            StreamKit.readFully(in, b, 0, b.length);
+            return b;
+        }
     }
 
     /**
@@ -157,19 +161,15 @@ public class HL7Snd extends Device {
     }
 
     /**
-     * Reads the content of a file into a byte array.
+     * Sends a single HL7 message and waits for a response.
      *
-     * @param path The path to the file.
-     * @return A byte array containing the file's content.
-     * @throws IOException if an I/O error occurs.
+     * @param data The byte array containing the HL7 message.
+     * @throws IOException if the connection is closed by the receiver or another I/O error occurs.
      */
-    private byte[] readFromFile(Path path) throws IOException {
-        File f = path.toFile();
-        try (FileInputStream in = new FileInputStream(f)) {
-            byte[] b = new byte[(int) f.length()];
-            StreamKit.readFully(in, b, 0, b.length);
-            return b;
-        }
+    private void send(byte[] data) throws IOException {
+        mllp.writeMessage(data);
+        if (mllp.readMessage() == null)
+            throw new IOException("Connection closed by receiver");
     }
 
     /**

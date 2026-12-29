@@ -48,6 +48,18 @@ public class Xugudb extends AbstractDialect {
     }
 
     /**
+     * Builds paginated SQL using standard {@code LIMIT/OFFSET} syntax.
+     *
+     * @param originalSql the original SQL statement
+     * @param pageable    the requested pagination information
+     * @return the paginated SQL statement
+     */
+    @Override
+    public String buildPaginationSql(String originalSql, Pageable pageable) {
+        return buildPaginatedSql(originalSql, pageable);
+    }
+
+    /**
      * Returns the UPSERT family used by XuguDB in this framework.
      *
      * @return {@link Behavior#MERGE_USING_VALUES}
@@ -55,16 +67,6 @@ public class Xugudb extends AbstractDialect {
     @Override
     public Behavior getUpsertType() {
         return Behavior.MERGE_USING_VALUES;
-    }
-
-    /**
-     * Returns the database behavior set advertised by this dialect.
-     *
-     * @return the supported behavior set
-     */
-    @Override
-    public EnumSet<Behavior> types() {
-        return schemaTypes(getUpsertType());
     }
 
     /**
@@ -79,6 +81,16 @@ public class Xugudb extends AbstractDialect {
     }
 
     /**
+     * Returns the database behavior set advertised by this dialect.
+     *
+     * @return the supported behavior set
+     */
+    @Override
+    public EnumSet<Behavior> types() {
+        return schemaTypes(getUpsertType());
+    }
+
+    /**
      * Builds the dialect-specific DDL used to replace or modify a column definition.
      *
      * @param table  the mapper table metadata
@@ -88,18 +100,6 @@ public class Xugudb extends AbstractDialect {
     @Override
     protected String modifyColumn(TableMeta table, ColumnMeta column) {
         return modifyColumn(table, column, Modify.MODIFY);
-    }
-
-    /**
-     * Builds paginated SQL using standard {@code LIMIT/OFFSET} syntax.
-     *
-     * @param originalSql the original SQL statement
-     * @param pageable    the requested pagination information
-     * @return the paginated SQL statement
-     */
-    @Override
-    public String buildPaginationSql(String originalSql, Pageable pageable) {
-        return buildPaginatedSql(originalSql, pageable);
     }
 
 }

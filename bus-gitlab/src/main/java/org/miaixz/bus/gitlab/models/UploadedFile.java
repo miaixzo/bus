@@ -68,63 +68,14 @@ public class UploadedFile implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the size.
-     *
-     * @return the result
-     */
-
-    public Long getSize() {
-        return size;
-    }
-
-    /**
-     * Sets the size.
-     *
-     * @param size the size value
-     */
-
-    public void setSize(Long size) {
-        this.size = size;
-    }
-
-    /**
-     * Returns the filename.
-     *
-     * @return the result
-     */
-
-    public String getFilename() {
-        return filename;
-    }
-
-    /**
-     * Sets the filename.
-     *
-     * @param filename the filename value
-     */
-
-    public void setFilename(String filename) {
-        this.filename = filename;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -138,13 +89,33 @@ public class UploadedFile implements Serializable {
     }
 
     /**
-     * Sets the created at.
+     * Returns the filename.
      *
-     * @param createdAt the created at value
+     * @return the result
      */
 
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
+    public String getFilename() {
+        return filename;
+    }
+
+    /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * Returns the size.
+     *
+     * @return the result
+     */
+
+    public Long getSize() {
+        return size;
     }
 
     /**
@@ -158,6 +129,46 @@ public class UploadedFile implements Serializable {
     }
 
     /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the filename.
+     *
+     * @param filename the filename value
+     */
+
+    public void setFilename(String filename) {
+        this.filename = filename;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the size.
+     *
+     * @param size the size value
+     */
+
+    public void setSize(Long size) {
+        this.size = size;
+    }
+
+    /**
      * Sets the uploaded by.
      *
      * @param uploadedBy the uploaded by value
@@ -165,17 +176,6 @@ public class UploadedFile implements Serializable {
 
     public void setUploadedBy(UploadedByUser uploadedBy) {
         this.uploadedBy = uploadedBy;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

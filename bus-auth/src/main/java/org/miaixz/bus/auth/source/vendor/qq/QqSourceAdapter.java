@@ -167,18 +167,218 @@ public class QqSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Materializes an operation-scoped client secret and clears the intermediate character buffer.
+     * Routes open browser operations, public authorization, or Mini Program direct authentication.
      *
-     * @param lease open secret lease owned by the caller
-     * @return transient string required by the HTTP query builder
+     * @param capability exact runtime-selected capability
+     * @param request    capability-specific standard or Source request
+     * @param context    immutable invocation context
+     * @param timeout    shared end-to-end timeout
+     * @param <Q>        request type
+     * @param <S>        successful response type
+     * @return typed outcome without exposing private QQ response models
      */
-    private static String secret(final SecretLease lease) {
-        final char[] material = lease.material();
-        try {
-            return new String(material);
-        } finally {
-            Arrays.fill(material, Symbol.C_NUL);
+    @Override
+    public <Q, S> CompletionStage<Outcome<S>> invoke(
+            final Capability<Q, S> capability,
+            final Q request,
+            final Context context,
+            final Timeout timeout) {
+        Assert.notNull(capability, "QQ capability must not be null");
+        Assert.notNull(context, "QQ invocation context must not be null");
+        Assert.notNull(timeout, "QQ invocation timeout must not be null");
+        if (!manifest().capabilities().contains(capability)) {
+            return completed(rejected("QQ capability is not declared by the selected variant"));
         }
+        if (QqManifest.OPEN.equals(options.variant()) && capability.key().equals(SourceWorkflow.INITIATE.key())
+                && request instanceof SourceWorkflow.Request.BrowserStart start) {
+            return Outcome.narrow(
+                    redirectManager.initiate(start, this::prepare, context, timeout),
+                    capability.responseType());
+        }
+        if (QqManifest.OPEN.equals(options.variant()) && capability.key().equals(SourceWorkflow.COMPLETE.key())
+                && request instanceof SourceWorkflow.Request.BrowserCallback callback) {
+            return Outcome.narrow(
+                    redirectManager.complete(callback, this::state, this::openIdentity, context, timeout),
+                    capability.responseType());
+        }
+        if (standardAdapter.isPresent() && standardAdapter.getOrNull().manifest().capabilities().contains(capability)) {
+            return standardAdapter.getOrNull().invoke(capability, request, context, timeout);
+        }
+        if (QqManifest.MINI_PROGRAM.equals(options.variant()) && capability.key().equals(SourceWorkflow.INITIATE.key())
+                && request instanceof SourceWorkflow.Request.OneTimeCode oneTimeCode
+                && sourceId.equals(oneTimeCode.sourceId())) {
+            return Outcome.narrow(mini(oneTimeCode.code(), context, timeout), capability.responseType());
+        }
+        return completed(rejected("QQ capability request is invalid"));
+    }
+
+    /**
+     * Returns the exact selected QQ variant capability manifest.
+     *
+     * @return immutable QQ capability manifest
+     */
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
+    }
+
+    /**
+     * Encodes one validated standard authorization request using QQ's comma-delimited scope.
+     *
+     * @param request standard authorization request
+     * @return asynchronous exact QQ authorization URL outcome
+     */
+    private CompletionStage<Outcome<Url>> authorization(final AuthorizationRequest request) {
+        if (!valid(request)) {
+            return completed(rejected("QQ authorization request differs from the configured Source"));
+        }
+        try {
+            final var endpoint = variant.targets().resolve(options).authorization().getOrNull();
+            final Url location = endpoint.url().newBuilder()
+                    .query(OAuth2.Parameters.RESPONSE_TYPE, request.responseType().value())
+                    .query(OAuth2.Parameters.CLIENT_ID, request.clientId())
+                    .query(OAuth2.Parameters.REDIRECT_URI, request.redirectUri().getOrNull())
+                    .query(OAuth2.Parameters.STATE, request.state().getOrNull())
+                    .query(OAuth2.Parameters.SCOPE, String.join(Symbol.COMMA, effectiveScopes())).build();
+            return completed(Outcome.succeeded(location));
+        } catch (RuntimeException cause) {
+            return completed(rejected("QQ authorization request is invalid"));
+        }
+    }
+
+    /**
+     * Sends the exact QQ Mini Program query code-to-session request.
+     *
+     * @param code    replay-registered one-time code
+     * @param secret  owned App Secret lease
+     * @param timeout shared end-to-end timeout
+     * @return completed direct Source initiation
+     */
+    private CompletionStage<Outcome<SourceWorkflow.Stage>> codeSession(
+            final String code,
+            final SecretLease secret,
+            final Timeout timeout) {
+        return CompletableFuture.supplyAsync(() -> {
+            try (secret) {
+                if (timeout.expired()) {
+                    return QqSourceAdapter.<SourceWorkflow.Stage>failed(
+                            ErrorCode._408,
+                            "QQ Mini Program request has no remaining timeout");
+                }
+                final String endpoint = variant.targets().resolve(options).token().getOrNull().url().toString();
+                try (Response response = FabricX.http(Protocol.HTTPS, timeout, services.policies()).url(endpoint)
+                        .method(Http.Method.GET).query("appid", options.clientId()).query("secret", secret(secret))
+                        .query("js_code", code)
+                        .query(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value())
+                        .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON).execute()) {
+                    final Outcome<Identity> identity = mini(response, timeout);
+                    return switch (identity) {
+                        case Outcome.Succeeded<Identity> success -> Outcome
+                                .succeeded(new SourceWorkflow.Stage.Completed(success.value()));
+                        case Outcome.Rejected<Identity> rejected -> Outcome.rejected(rejected.failure());
+                        case Outcome.Failed<Identity> failed -> Outcome.failed(failed.failure());
+                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                    };
+                }
+            } catch (RuntimeException cause) {
+                return QqSourceAdapter.<SourceWorkflow.Stage>failed(ErrorCode._502, "QQ Mini Program request failed");
+            }
+        }, services.executor());
+    }
+
+    /**
+     * Creates an already completed asynchronous outcome.
+     *
+     * @param outcome completed outcome
+     * @param <T>     successful value type
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Validates callback ownership before strict standard response decoding.
+     *
+     * @param callback raw inbound callback
+     * @return discriminated standard authorization response
+     */
+    private AuthorizationResponseDecoder.Decoded decode(final Callback.Inbound callback) {
+        final Callback.Inbound inbound = Assert.notNull(callback, "QQ callback must not be null");
+        if (inbound.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(inbound.requestUri())) {
+            throw new ValidateException("QQ callback URI or method is invalid");
+        }
+        return callbackDecoder.decode(inbound);
+    }
+
+    /**
+     * Returns explicit QQ scopes or the immutable manifest default.
+     *
+     * @return ordered effective open-platform scopes
+     */
+    private List<String> effectiveScopes() {
+        return options.scopes().isEmpty() ? variant.defaultScopes() : options.scopes();
+    }
+
+    /**
+     * Creates an immutable empty JSON object.
+     *
+     * @return implementation-neutral empty object
+     */
+    private static JsonValue.ObjectValue emptyObject() {
+        return new JsonValue.ObjectValue(Map.of());
+    }
+
+    /**
+     * Creates one federated identity evidence item.
+     *
+     * @param claim     exact subject claim name
+     * @param subject   verified subject value
+     * @param authority trusted platform authority
+     * @param timeout   shared clock source
+     * @return immutable evidence item
+     */
+    private static Evidence evidence(
+            final String claim,
+            final String subject,
+            final String authority,
+            final Timeout timeout) {
+        return new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
+                new Evidence.Claim(claim, new JsonValue.StringValue(subject), authority, timeout.clock().now()));
+    }
+
+    /**
+     * Reads one exact integral JSON number or decimal string.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return exact long value
+     */
+    private static long exactLong(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        try {
+            if (value instanceof JsonValue.NumberValue number) {
+                return number.value().longValueExact();
+            }
+            if (value instanceof JsonValue.StringValue string && !string.value().isBlank()) {
+                return Long.parseLong(string.value());
+            }
+        } catch (ArithmeticException cause) {
+            throw new ValidateException("QQ numeric member must be an exact long: " + name, cause);
+        }
+        throw new ValidateException("QQ response requires an integral member: " + name);
+    }
+
+    /**
+     * Creates a safe operational failure using the shared Bus error taxonomy.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive failure description
+     * @param <T>         expected successful value type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final Errors code, final String description) {
+        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
     }
 
     /**
@@ -226,76 +426,76 @@ public class QqSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Reads one required non-blank JSON string member.
+     * Registers a Mini Program code replay marker before resolving its App Secret.
      *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return required non-blank string
+     * @param code    runtime one-time code
+     * @param context immutable invocation context
+     * @param timeout shared end-to-end timeout
+     * @return completed direct Source initiation
      */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final String value = optionalString(object, name);
-        if (value == null || value.isBlank()) {
-            throw new ValidateException("QQ response requires a non-blank string member: " + name);
-        }
-        return value;
-    }
-
-    /**
-     * Reads one optional JSON string member.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return string value or {@code null} when absent or explicit null
-     */
-    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null || value instanceof JsonValue.NullValue) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.StringValue string)) {
-            throw new ValidateException("QQ response member must be a JSON string: " + name);
-        }
-        return string.value();
-    }
-
-    /**
-     * Reads one exact integral JSON number or decimal string.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return exact long value
-     */
-    private static long exactLong(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        try {
-            if (value instanceof JsonValue.NumberValue number) {
-                return number.value().longValueExact();
-            }
-            if (value instanceof JsonValue.StringValue string && !string.value().isBlank()) {
-                return Long.parseLong(string.value());
-            }
-        } catch (ArithmeticException cause) {
-            throw new ValidateException("QQ numeric member must be an exact long: " + name, cause);
-        }
-        throw new ValidateException("QQ response requires an integral member: " + name);
-    }
-
-    /**
-     * Creates one federated identity evidence item.
-     *
-     * @param claim     exact subject claim name
-     * @param subject   verified subject value
-     * @param authority trusted platform authority
-     * @param timeout   shared clock source
-     * @return immutable evidence item
-     */
-    private static Evidence evidence(
-            final String claim,
-            final String subject,
-            final String authority,
+    private CompletionStage<Outcome<SourceWorkflow.Stage>> mini(
+            final String code,
+            final Context context,
             final Timeout timeout) {
-        return new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
-                new Evidence.Claim(claim, new JsonValue.StringValue(subject), authority, timeout.clock().now()));
+        final var rule = services.policies().require(Protocol.HTTPS);
+        return new ReplayGuard(services.replayCache()).register(
+                tenantId,
+                Protocol.HTTPS,
+                MINI_AUTHORITY,
+                MINI_CODE_PURPOSE,
+                code,
+                timeout.clock().now().plus(rule.minimumReplayWindow()),
+                timeout).thenCompose(outcome -> switch (outcome) {
+                    case Outcome.Succeeded<Void> ignored -> resolve(context, timeout)
+                            .thenCompose(resolved -> switch (resolved) {
+                                case Outcome.Succeeded<SecretLease> success -> codeSession(
+                                        code,
+                                        success.value(),
+                                        timeout);
+                                case Outcome.Rejected<SecretLease> rejected -> completed(
+                                        Outcome.rejected(rejected.failure()));
+                                case Outcome.Failed<SecretLease> failed -> completed(Outcome.failed(failed.failure()));
+                                default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                            });
+                    case Outcome.Rejected<Void> rejected -> completed(Outcome.rejected(rejected.failure()));
+                    case Outcome.Failed<Void> failed -> completed(Outcome.failed(failed.failure()));
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                });
+    }
+
+    /**
+     * Strictly validates a Mini Program response while discarding its session key.
+     *
+     * @param response owned code-to-session response
+     * @param timeout  shared clock used for evidence timestamping
+     * @return verified Mini Program identity
+     */
+    private Outcome<Identity> mini(final Response response, final Timeout timeout) {
+        try {
+            final JsonValue.ObjectValue object = object(response, Protocol.HTTPS);
+            if (!members(WireKind.MINI, object.values().keySet())) {
+                throw new ValidateException("QQ Mini Program response members are invalid");
+            }
+            final long error = exactLong(object, "errcode");
+            if (response.code() != Http.Status.OK || error != 0L) {
+                optionalString(object, "errmsg");
+                return response.code() >= Http.Status.INTERNAL_SERVER_ERROR
+                        ? failed(ErrorCode._502, "QQ Mini Program returned an upstream error")
+                        : rejected("QQ Mini Program rejected the one-time code");
+            }
+            requiredString(object, "session_key");
+            final String subject = requiredString(object, "openid");
+            final Map<String, JsonValue> attributes = new LinkedHashMap<>();
+            final String unionId = optionalString(object, "unionid");
+            if (unionId != null) {
+                attributes.put("unionid", new JsonValue.StringValue(unionId));
+            }
+            final Evidence evidence = evidence("openid", subject, MINI_AUTHORITY, timeout);
+            return Outcome.succeeded(
+                    new Identity(sourceId, subject, new JsonValue.ObjectValue(attributes), List.of(evidence)));
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "QQ Mini Program response is invalid");
+        }
     }
 
     /**
@@ -314,223 +514,22 @@ public class QqSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Creates an immutable empty JSON object.
+     * Strictly reads one bounded QQ JSON object.
      *
-     * @return implementation-neutral empty object
+     * @param response response whose body remains owned by the caller
+     * @param protocol protocol whose security rule limits the response body
+     * @return immutable implementation-neutral JSON object
      */
-    private static JsonValue.ObjectValue emptyObject() {
-        return new JsonValue.ObjectValue(Map.of());
-    }
-
-    /**
-     * Creates an already completed asynchronous outcome.
-     *
-     * @param outcome completed outcome
-     * @param <T>     successful value type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe expected request or platform rejection.
-     *
-     * @param description non-sensitive rejection description
-     * @param <T>         expected successful value type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
-    }
-
-    /**
-     * Creates a safe operational failure using the shared Bus error taxonomy.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive failure description
-     * @param <T>         expected successful value type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final Errors code, final String description) {
-        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
-    }
-
-    /**
-     * Returns the exact selected QQ variant capability manifest.
-     *
-     * @return immutable QQ capability manifest
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
-     * Routes open browser operations, public authorization, or Mini Program direct authentication.
-     *
-     * @param capability exact runtime-selected capability
-     * @param request    capability-specific standard or Source request
-     * @param context    immutable invocation context
-     * @param timeout    shared end-to-end timeout
-     * @param <Q>        request type
-     * @param <S>        successful response type
-     * @return typed outcome without exposing private QQ response models
-     */
-    @Override
-    public <Q, S> CompletionStage<Outcome<S>> invoke(
-            final Capability<Q, S> capability,
-            final Q request,
-            final Context context,
-            final Timeout timeout) {
-        Assert.notNull(capability, "QQ capability must not be null");
-        Assert.notNull(context, "QQ invocation context must not be null");
-        Assert.notNull(timeout, "QQ invocation timeout must not be null");
-        if (!manifest().capabilities().contains(capability)) {
-            return completed(rejected("QQ capability is not declared by the selected variant"));
+    private JsonValue.ObjectValue object(final Response response, final Protocol protocol) {
+        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
+            throw new ValidateException("QQ response must use application/json");
         }
-        if (QqManifest.OPEN.equals(options.variant()) && capability.key().equals(SourceWorkflow.INITIATE.key())
-                && request instanceof SourceWorkflow.Request.BrowserStart start) {
-            return Outcome.narrow(
-                    redirectManager.initiate(start, this::prepare, context, timeout),
-                    capability.responseType());
+        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._32, true);
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("QQ response root must be a JSON object");
         }
-        if (QqManifest.OPEN.equals(options.variant()) && capability.key().equals(SourceWorkflow.COMPLETE.key())
-                && request instanceof SourceWorkflow.Request.BrowserCallback callback) {
-            return Outcome.narrow(
-                    redirectManager.complete(callback, this::state, this::openIdentity, context, timeout),
-                    capability.responseType());
-        }
-        if (standardAdapter.isPresent() && standardAdapter.getOrNull().manifest().capabilities().contains(capability)) {
-            return standardAdapter.getOrNull().invoke(capability, request, context, timeout);
-        }
-        if (QqManifest.MINI_PROGRAM.equals(options.variant()) && capability.key().equals(SourceWorkflow.INITIATE.key())
-                && request instanceof SourceWorkflow.Request.OneTimeCode oneTimeCode
-                && sourceId.equals(oneTimeCode.sourceId())) {
-            return Outcome.narrow(mini(oneTimeCode.code(), context, timeout), capability.responseType());
-        }
-        return completed(rejected("QQ capability request is invalid"));
-    }
-
-    /**
-     * Builds the QQ Open Platform redirect around generated one-time state.
-     *
-     * @param initiation generated browser correlation material
-     * @param context    immutable invocation context retained by the uniform signature
-     * @param timeout    shared end-to-end timeout
-     * @return prepared authorization redirect
-     */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
-            final Timeout timeout) {
-        Assert.notNull(context, "QQ authorization context must not be null");
-        if (timeout.expired() || initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
-            return completed(failed(ErrorCode._500, "QQ browser material violates the open variant manifest"));
-        }
-        try {
-            final AuthorizationRequest request = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
-                    options.redirectUri(), Optional.of(new Scope(effectiveScopes())), Optional.of(initiation.state()),
-                    Optional.empty(), Optional.empty(), emptyObject());
-            return standardAdapter.getOrNull().invoke(OAuth2ClientScheme.AUTHORIZATION, request, context, timeout)
-                    .thenApply(outcome -> switch (outcome) {
-                        case Outcome.Succeeded<Url> success -> Outcome.succeeded(
-                                new RedirectManager.Prepared(success.value().toString(), initiation.state()));
-                        case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
-                        case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
-                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                    });
-        } catch (RuntimeException cause) {
-            return completed(rejected("QQ authorization request is invalid"));
-        }
-    }
-
-    /**
-     * Encodes one validated standard authorization request using QQ's comma-delimited scope.
-     *
-     * @param request standard authorization request
-     * @return asynchronous exact QQ authorization URL outcome
-     */
-    private CompletionStage<Outcome<Url>> authorization(final AuthorizationRequest request) {
-        if (!valid(request)) {
-            return completed(rejected("QQ authorization request differs from the configured Source"));
-        }
-        try {
-            final var endpoint = variant.targets().resolve(options).authorization().getOrNull();
-            final Url location = endpoint.url().newBuilder()
-                    .query(OAuth2.Parameters.RESPONSE_TYPE, request.responseType().value())
-                    .query(OAuth2.Parameters.CLIENT_ID, request.clientId())
-                    .query(OAuth2.Parameters.REDIRECT_URI, request.redirectUri().getOrNull())
-                    .query(OAuth2.Parameters.STATE, request.state().getOrNull())
-                    .query(OAuth2.Parameters.SCOPE, String.join(Symbol.COMMA, effectiveScopes())).build();
-            return completed(Outcome.succeeded(location));
-        } catch (RuntimeException cause) {
-            return completed(rejected("QQ authorization request is invalid"));
-        }
-    }
-
-    /**
-     * Validates one public standard authorization request against the QQ registration.
-     *
-     * @param request standard OAuth authorization request
-     * @return whether every public request field matches the selected Source
-     */
-    private boolean valid(final AuthorizationRequest request) {
-        final Scope scope = request.scope().getOrNull();
-        return ResponseType.CODE.equals(request.responseType()) && options.clientId().equals(request.clientId())
-                && options.redirectUri().equals(request.redirectUri()) && scope != null
-                && effectiveScopes().equals(scope.values()) && request.state().isPresent()
-                && request.codeChallenge().isEmpty() && request.codeChallengeMethod().isEmpty()
-                && request.extensions().values().isEmpty();
-    }
-
-    /**
-     * Extracts the required state from one strict standard callback branch.
-     *
-     * @param callback raw inbound callback
-     * @return unique correlation state
-     */
-    private String state(final Callback.Inbound callback) {
-        return switch (decode(callback)) {
-            case AuthorizationResponseDecoder.Success success -> success.response().state()
-                    .orElseThrow(() -> new ValidateException("QQ authorization success requires state"));
-            case AuthorizationResponseDecoder.Error error -> error.response().state()
-                    .orElseThrow(() -> new ValidateException("QQ authorization error requires state"));
-            default -> throw new IllegalStateException("Unsupported protocol model implementation");
-        };
-    }
-
-    /**
-     * Completes QQ's private token, OpenID, and profile chain.
-     *
-     * @param completion consumed browser correlation
-     * @param context    immutable invocation context
-     * @param timeout    shared end-to-end timeout
-     * @return verified QQ Open Platform identity
-     */
-    private CompletionStage<Outcome<Identity>> openIdentity(
-            final RedirectManager.Completion completion,
-            final Context context,
-            final Timeout timeout) {
-        final AuthorizationResponseDecoder.Decoded decoded;
-        try {
-            decoded = decode(completion.callback());
-        } catch (RuntimeException cause) {
-            return completed(rejected("QQ authorization callback is invalid"));
-        }
-        if (decoded instanceof AuthorizationResponseDecoder.Error error) {
-            return completed(oauthError(error));
-        }
-        if (completion.codeVerifier().isPresent() || completion.correlation().nonce().isPresent()) {
-            return completed(failed(ErrorCode._500, "QQ callback contains unexpected browser material"));
-        }
-        final AuthorizationCodeResponse response = ((AuthorizationResponseDecoder.Success) decoded).response();
-        return resolve(context, timeout).thenCompose(resolved -> switch (resolved) {
-            case Outcome.Succeeded<SecretLease> success -> open(response.code(), success.value(), timeout);
-            case Outcome.Rejected<SecretLease> rejected -> completed(Outcome.rejected(rejected.failure()));
-            case Outcome.Failed<SecretLease> failed -> completed(Outcome.failed(failed.failure()));
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
+        services.policies().require(protocol);
+        return object;
     }
 
     /**
@@ -567,60 +566,6 @@ public class QqSourceAdapter implements VendorAdapter {
                 default -> throw new IllegalStateException("Unsupported Outcome implementation");
             };
         }, services.executor());
-    }
-
-    /**
-     * Sends QQ's query-authenticated empty-form token request.
-     *
-     * @param code    consumed authorization code
-     * @param secret  open App Key lease
-     * @param timeout shared end-to-end timeout
-     * @return private token material without fabricated token type
-     */
-    private Outcome<Access> token(final String code, final SecretLease secret, final Timeout timeout) {
-        if (timeout.expired()) {
-            return failed(ErrorCode._408, "QQ token request has no remaining timeout");
-        }
-        try {
-            final String endpoint = variant.targets().resolve(options).token().getOrNull().url().toString();
-            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies()).url(endpoint)
-                    .method(Http.Method.POST)
-                    .query(OAuth2.Parameters.CODE, Assert.notBlank(code, "QQ authorization code must not be blank"))
-                    .query(OAuth2.Parameters.CLIENT_ID, options.clientId())
-                    .query(OAuth2.Parameters.CLIENT_SECRET, secret(secret))
-                    .query(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value())
-                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
-                    .header(Http.Header.ACCEPT, MediaType.TEXT_PLAIN)
-                    .body(Normal.EMPTY_BYTE_ARRAY, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute()) {
-                return token(response);
-            }
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "QQ token request failed");
-        }
-    }
-
-    /**
-     * Strictly decodes QQ's text parameter token response.
-     *
-     * @param response owned token endpoint response
-     * @return private access result or safely classified failure
-     */
-    private Outcome<Access> token(final Response response) {
-        try {
-            final TextTokenWire wire = TextTokenWire
-                    .decode(formCodec.decode(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES)));
-            if (wire.failed()) {
-                return response.code() >= Http.Status.INTERNAL_SERVER_ERROR
-                        ? failed(ErrorCode._502, "QQ token endpoint returned an upstream error")
-                        : rejected("QQ token endpoint rejected the authorization code");
-            }
-            if (response.code() != Http.Status.OK) {
-                throw new ValidateException("QQ token response members are invalid");
-            }
-            return Outcome.succeeded(new Access(wire.accessToken()));
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "QQ token endpoint returned an invalid response");
-        }
     }
 
     /**
@@ -689,6 +634,90 @@ public class QqSourceAdapter implements VendorAdapter {
     }
 
     /**
+     * Completes QQ's private token, OpenID, and profile chain.
+     *
+     * @param completion consumed browser correlation
+     * @param context    immutable invocation context
+     * @param timeout    shared end-to-end timeout
+     * @return verified QQ Open Platform identity
+     */
+    private CompletionStage<Outcome<Identity>> openIdentity(
+            final RedirectManager.Completion completion,
+            final Context context,
+            final Timeout timeout) {
+        final AuthorizationResponseDecoder.Decoded decoded;
+        try {
+            decoded = decode(completion.callback());
+        } catch (RuntimeException cause) {
+            return completed(rejected("QQ authorization callback is invalid"));
+        }
+        if (decoded instanceof AuthorizationResponseDecoder.Error error) {
+            return completed(oauthError(error));
+        }
+        if (completion.codeVerifier().isPresent() || completion.correlation().nonce().isPresent()) {
+            return completed(failed(ErrorCode._500, "QQ callback contains unexpected browser material"));
+        }
+        final AuthorizationCodeResponse response = ((AuthorizationResponseDecoder.Success) decoded).response();
+        return resolve(context, timeout).thenCompose(resolved -> switch (resolved) {
+            case Outcome.Succeeded<SecretLease> success -> open(response.code(), success.value(), timeout);
+            case Outcome.Rejected<SecretLease> rejected -> completed(Outcome.rejected(rejected.failure()));
+            case Outcome.Failed<SecretLease> failed -> completed(Outcome.failed(failed.failure()));
+            default -> throw new IllegalStateException("Unsupported Outcome implementation");
+        });
+    }
+
+    /**
+     * Reads one optional JSON string member.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return string value or {@code null} when absent or explicit null
+     */
+    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value == null || value instanceof JsonValue.NullValue) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.StringValue string)) {
+            throw new ValidateException("QQ response member must be a JSON string: " + name);
+        }
+        return string.value();
+    }
+
+    /**
+     * Builds the QQ Open Platform redirect around generated one-time state.
+     *
+     * @param initiation generated browser correlation material
+     * @param context    immutable invocation context retained by the uniform signature
+     * @param timeout    shared end-to-end timeout
+     * @return prepared authorization redirect
+     */
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
+            final Context context,
+            final Timeout timeout) {
+        Assert.notNull(context, "QQ authorization context must not be null");
+        if (timeout.expired() || initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
+            return completed(failed(ErrorCode._500, "QQ browser material violates the open variant manifest"));
+        }
+        try {
+            final AuthorizationRequest request = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
+                    options.redirectUri(), Optional.of(new Scope(effectiveScopes())), Optional.of(initiation.state()),
+                    Optional.empty(), Optional.empty(), emptyObject());
+            return standardAdapter.getOrNull().invoke(OAuth2ClientScheme.AUTHORIZATION, request, context, timeout)
+                    .thenApply(outcome -> switch (outcome) {
+                        case Outcome.Succeeded<Url> success -> Outcome.succeeded(
+                                new RedirectManager.Prepared(success.value().toString(), initiation.state()));
+                        case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
+                        case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
+                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                    });
+        } catch (RuntimeException cause) {
+            return completed(rejected("QQ authorization request is invalid"));
+        }
+    }
+
+    /**
      * Retrieves the QQ profile and binds it to the previously resolved OpenID.
      *
      * @param access   private access result
@@ -752,116 +781,29 @@ public class QqSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Registers a Mini Program code replay marker before resolving its App Secret.
+     * Creates a safe expected request or platform rejection.
      *
-     * @param code    runtime one-time code
-     * @param context immutable invocation context
-     * @param timeout shared end-to-end timeout
-     * @return completed direct Source initiation
+     * @param description non-sensitive rejection description
+     * @param <T>         expected successful value type
+     * @return rejected outcome
      */
-    private CompletionStage<Outcome<SourceWorkflow.Stage>> mini(
-            final String code,
-            final Context context,
-            final Timeout timeout) {
-        final var rule = services.policies().require(Protocol.HTTPS);
-        return new ReplayGuard(services.replayCache()).register(
-                tenantId,
-                Protocol.HTTPS,
-                MINI_AUTHORITY,
-                MINI_CODE_PURPOSE,
-                code,
-                timeout.clock().now().plus(rule.minimumReplayWindow()),
-                timeout).thenCompose(outcome -> switch (outcome) {
-                    case Outcome.Succeeded<Void> ignored -> resolve(context, timeout)
-                            .thenCompose(resolved -> switch (resolved) {
-                                case Outcome.Succeeded<SecretLease> success -> codeSession(
-                                        code,
-                                        success.value(),
-                                        timeout);
-                                case Outcome.Rejected<SecretLease> rejected -> completed(
-                                        Outcome.rejected(rejected.failure()));
-                                case Outcome.Failed<SecretLease> failed -> completed(Outcome.failed(failed.failure()));
-                                default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                            });
-                    case Outcome.Rejected<Void> rejected -> completed(Outcome.rejected(rejected.failure()));
-                    case Outcome.Failed<Void> failed -> completed(Outcome.failed(failed.failure()));
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                });
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
     }
 
     /**
-     * Sends the exact QQ Mini Program query code-to-session request.
+     * Reads one required non-blank JSON string member.
      *
-     * @param code    replay-registered one-time code
-     * @param secret  owned App Secret lease
-     * @param timeout shared end-to-end timeout
-     * @return completed direct Source initiation
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return required non-blank string
      */
-    private CompletionStage<Outcome<SourceWorkflow.Stage>> codeSession(
-            final String code,
-            final SecretLease secret,
-            final Timeout timeout) {
-        return CompletableFuture.supplyAsync(() -> {
-            try (secret) {
-                if (timeout.expired()) {
-                    return QqSourceAdapter.<SourceWorkflow.Stage>failed(
-                            ErrorCode._408,
-                            "QQ Mini Program request has no remaining timeout");
-                }
-                final String endpoint = variant.targets().resolve(options).token().getOrNull().url().toString();
-                try (Response response = FabricX.http(Protocol.HTTPS, timeout, services.policies()).url(endpoint)
-                        .method(Http.Method.GET).query("appid", options.clientId()).query("secret", secret(secret))
-                        .query("js_code", code)
-                        .query(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value())
-                        .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON).execute()) {
-                    final Outcome<Identity> identity = mini(response, timeout);
-                    return switch (identity) {
-                        case Outcome.Succeeded<Identity> success -> Outcome
-                                .succeeded(new SourceWorkflow.Stage.Completed(success.value()));
-                        case Outcome.Rejected<Identity> rejected -> Outcome.rejected(rejected.failure());
-                        case Outcome.Failed<Identity> failed -> Outcome.failed(failed.failure());
-                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                    };
-                }
-            } catch (RuntimeException cause) {
-                return QqSourceAdapter.<SourceWorkflow.Stage>failed(ErrorCode._502, "QQ Mini Program request failed");
-            }
-        }, services.executor());
-    }
-
-    /**
-     * Strictly validates a Mini Program response while discarding its session key.
-     *
-     * @param response owned code-to-session response
-     * @param timeout  shared clock used for evidence timestamping
-     * @return verified Mini Program identity
-     */
-    private Outcome<Identity> mini(final Response response, final Timeout timeout) {
-        try {
-            final JsonValue.ObjectValue object = object(response, Protocol.HTTPS);
-            if (!members(WireKind.MINI, object.values().keySet())) {
-                throw new ValidateException("QQ Mini Program response members are invalid");
-            }
-            final long error = exactLong(object, "errcode");
-            if (response.code() != Http.Status.OK || error != 0L) {
-                optionalString(object, "errmsg");
-                return response.code() >= Http.Status.INTERNAL_SERVER_ERROR
-                        ? failed(ErrorCode._502, "QQ Mini Program returned an upstream error")
-                        : rejected("QQ Mini Program rejected the one-time code");
-            }
-            requiredString(object, "session_key");
-            final String subject = requiredString(object, "openid");
-            final Map<String, JsonValue> attributes = new LinkedHashMap<>();
-            final String unionId = optionalString(object, "unionid");
-            if (unionId != null) {
-                attributes.put("unionid", new JsonValue.StringValue(unionId));
-            }
-            final Evidence evidence = evidence("openid", subject, MINI_AUTHORITY, timeout);
-            return Outcome.succeeded(
-                    new Identity(sourceId, subject, new JsonValue.ObjectValue(attributes), List.of(evidence)));
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "QQ Mini Program response is invalid");
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final String value = optionalString(object, name);
+        if (value == null || value.isBlank()) {
+            throw new ValidateException("QQ response requires a non-blank string member: " + name);
         }
+        return value;
     }
 
     /**
@@ -890,72 +832,103 @@ public class QqSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Validates callback ownership before strict standard response decoding.
+     * Materializes an operation-scoped client secret and clears the intermediate character buffer.
+     *
+     * @param lease open secret lease owned by the caller
+     * @return transient string required by the HTTP query builder
+     */
+    private static String secret(final SecretLease lease) {
+        final char[] material = lease.material();
+        try {
+            return new String(material);
+        } finally {
+            Arrays.fill(material, Symbol.C_NUL);
+        }
+    }
+
+    /**
+     * Extracts the required state from one strict standard callback branch.
      *
      * @param callback raw inbound callback
-     * @return discriminated standard authorization response
+     * @return unique correlation state
      */
-    private AuthorizationResponseDecoder.Decoded decode(final Callback.Inbound callback) {
-        final Callback.Inbound inbound = Assert.notNull(callback, "QQ callback must not be null");
-        if (inbound.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(inbound.requestUri())) {
-            throw new ValidateException("QQ callback URI or method is invalid");
-        }
-        return callbackDecoder.decode(inbound);
+    private String state(final Callback.Inbound callback) {
+        return switch (decode(callback)) {
+            case AuthorizationResponseDecoder.Success success -> success.response().state()
+                    .orElseThrow(() -> new ValidateException("QQ authorization success requires state"));
+            case AuthorizationResponseDecoder.Error error -> error.response().state()
+                    .orElseThrow(() -> new ValidateException("QQ authorization error requires state"));
+            default -> throw new IllegalStateException("Unsupported protocol model implementation");
+        };
     }
 
     /**
-     * Strictly reads one bounded QQ JSON object.
+     * Sends QQ's query-authenticated empty-form token request.
      *
-     * @param response response whose body remains owned by the caller
-     * @param protocol protocol whose security rule limits the response body
-     * @return immutable implementation-neutral JSON object
+     * @param code    consumed authorization code
+     * @param secret  open App Key lease
+     * @param timeout shared end-to-end timeout
+     * @return private token material without fabricated token type
      */
-    private JsonValue.ObjectValue object(final Response response, final Protocol protocol) {
-        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
-            throw new ValidateException("QQ response must use application/json");
+    private Outcome<Access> token(final String code, final SecretLease secret, final Timeout timeout) {
+        if (timeout.expired()) {
+            return failed(ErrorCode._408, "QQ token request has no remaining timeout");
         }
-        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._32, true);
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("QQ response root must be a JSON object");
+        try {
+            final String endpoint = variant.targets().resolve(options).token().getOrNull().url().toString();
+            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies()).url(endpoint)
+                    .method(Http.Method.POST)
+                    .query(OAuth2.Parameters.CODE, Assert.notBlank(code, "QQ authorization code must not be blank"))
+                    .query(OAuth2.Parameters.CLIENT_ID, options.clientId())
+                    .query(OAuth2.Parameters.CLIENT_SECRET, secret(secret))
+                    .query(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value())
+                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
+                    .header(Http.Header.ACCEPT, MediaType.TEXT_PLAIN)
+                    .body(Normal.EMPTY_BYTE_ARRAY, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute()) {
+                return token(response);
+            }
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "QQ token request failed");
         }
-        services.policies().require(protocol);
-        return object;
     }
 
     /**
-     * Returns explicit QQ scopes or the immutable manifest default.
+     * Strictly decodes QQ's text parameter token response.
      *
-     * @return ordered effective open-platform scopes
+     * @param response owned token endpoint response
+     * @return private access result or safely classified failure
      */
-    private List<String> effectiveScopes() {
-        return options.scopes().isEmpty() ? variant.defaultScopes() : options.scopes();
+    private Outcome<Access> token(final Response response) {
+        try {
+            final TextTokenWire wire = TextTokenWire
+                    .decode(formCodec.decode(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES)));
+            if (wire.failed()) {
+                return response.code() >= Http.Status.INTERNAL_SERVER_ERROR
+                        ? failed(ErrorCode._502, "QQ token endpoint returned an upstream error")
+                        : rejected("QQ token endpoint rejected the authorization code");
+            }
+            if (response.code() != Http.Status.OK) {
+                throw new ValidateException("QQ token response members are invalid");
+            }
+            return Outcome.succeeded(new Access(wire.accessToken()));
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "QQ token endpoint returned an invalid response");
+        }
     }
 
     /**
-     * Identifies each private QQ wire document admitted by the adapter.
+     * Validates one public standard authorization request against the QQ registration.
+     *
+     * @param request standard OAuth authorization request
+     * @return whether every public request field matches the selected Source
      */
-    private enum WireKind {
-
-        /**
-         * Successful JSONP OpenID document.
-         */
-        OPEN_ID,
-
-        /**
-         * Failed JSONP OpenID document.
-         */
-        OPEN_ID_ERROR,
-
-        /**
-         * Open Platform profile document.
-         */
-        PROFILE,
-
-        /**
-         * Mini Program code-to-session document.
-         */
-        MINI
-
+    private boolean valid(final AuthorizationRequest request) {
+        final Scope scope = request.scope().getOrNull();
+        return ResponseType.CODE.equals(request.responseType()) && options.clientId().equals(request.clientId())
+                && options.redirectUri().equals(request.redirectUri()) && scope != null
+                && effectiveScopes().equals(scope.values()) && request.state().isPresent()
+                && request.codeChallenge().isEmpty() && request.codeChallengeMethod().isEmpty()
+                && request.extensions().values().isEmpty();
     }
 
     /**
@@ -1007,18 +980,12 @@ public class QqSourceAdapter implements VendorAdapter {
         }
 
         /**
-         * Rejects duplicate parameters while retaining their non-blank value.
+         * Indicates whether this document is the platform error branch.
          *
-         * @param current   previously decoded value
-         * @param candidate current decoded value
-         * @param name      exact parameter name
-         * @return validated candidate
+         * @return {@code true} for the error branch
          */
-        private static String unique(final String current, final String candidate, final String name) {
-            if (current != null) {
-                throw new ValidateException("QQ token response repeats parameter: " + name);
-            }
-            return Assert.notBlank(candidate, "QQ token response parameter must not be blank: " + name);
+        private boolean failed() {
+            return errorCode != null;
         }
 
         /**
@@ -1037,12 +1004,18 @@ public class QqSourceAdapter implements VendorAdapter {
         }
 
         /**
-         * Indicates whether this document is the platform error branch.
+         * Rejects duplicate parameters while retaining their non-blank value.
          *
-         * @return {@code true} for the error branch
+         * @param current   previously decoded value
+         * @param candidate current decoded value
+         * @param name      exact parameter name
+         * @return validated candidate
          */
-        private boolean failed() {
-            return errorCode != null;
+        private static String unique(final String current, final String candidate, final String name) {
+            if (current != null) {
+                throw new ValidateException("QQ token response repeats parameter: " + name);
+            }
+            return Assert.notBlank(candidate, "QQ token response parameter must not be blank: " + name);
         }
 
     }
@@ -1060,6 +1033,21 @@ public class QqSourceAdapter implements VendorAdapter {
      */
     private record ProfileWire(String nickname, String gender, String province, String city, String year,
             String smallAvatar, String largeAvatar) {
+
+        /**
+         * Copies present profile attributes using their exact QQ wire names.
+         *
+         * @param attributes mutable destination owned by the identity mapper
+         */
+        private void copyAttributes(final Map<String, JsonValue> attributes) {
+            put(attributes, "nickname", nickname);
+            put(attributes, "gender", gender);
+            put(attributes, "province", province);
+            put(attributes, "city", city);
+            put(attributes, "year", year);
+            put(attributes, "figureurl_qq_1", smallAvatar);
+            put(attributes, "figureurl_qq_2", largeAvatar);
+        }
 
         /**
          * Decodes one already member-validated QQ profile object.
@@ -1084,21 +1072,6 @@ public class QqSourceAdapter implements VendorAdapter {
             if (value != null) {
                 attributes.put(name, new JsonValue.StringValue(value));
             }
-        }
-
-        /**
-         * Copies present profile attributes using their exact QQ wire names.
-         *
-         * @param attributes mutable destination owned by the identity mapper
-         */
-        private void copyAttributes(final Map<String, JsonValue> attributes) {
-            put(attributes, "nickname", nickname);
-            put(attributes, "gender", gender);
-            put(attributes, "province", province);
-            put(attributes, "city", city);
-            put(attributes, "year", year);
-            put(attributes, "figureurl_qq_1", smallAvatar);
-            put(attributes, "figureurl_qq_2", largeAvatar);
         }
 
     }
@@ -1143,6 +1116,33 @@ public class QqSourceAdapter implements VendorAdapter {
                 Assert.notBlank(unionId, "QQ UnionID must not be blank when present");
             }
         }
+
+    }
+
+    /**
+     * Identifies each private QQ wire document admitted by the adapter.
+     */
+    private enum WireKind {
+
+        /**
+         * Successful JSONP OpenID document.
+         */
+        OPEN_ID,
+
+        /**
+         * Failed JSONP OpenID document.
+         */
+        OPEN_ID_ERROR,
+
+        /**
+         * Open Platform profile document.
+         */
+        PROFILE,
+
+        /**
+         * Mini Program code-to-session document.
+         */
+        MINI
 
     }
 

@@ -57,38 +57,16 @@ public class TransSpliterator<F, T> implements Spliterator<T> {
     }
 
     /**
-     * Advances the spliterator and consumes the next element after applying the transformation function. The provided
-     * action is performed on the transformed element.
+     * Returns the characteristics of this spliterator, which are derived from the source spliterator. This
+     * implementation removes characteristics such as {@code DISTINCT}, {@code NONNULL}, and {@code SORTED} because the
+     * transformation function is not guaranteed to preserve these properties. For example, a function might map
+     * distinct elements to the same value or produce nulls from a non-null source.
      *
-     * @param action The action to perform
-     * @return {@code false} if no remaining elements existed upon entry to this method, else {@code true}.
+     * @return a set of characteristics
      */
     @Override
-    public boolean tryAdvance(final Consumer<? super T> action) {
-        return from.tryAdvance(fromElement -> action.accept(function.apply(fromElement)));
-    }
-
-    /**
-     * Applies the transformation function to each remaining element and then performs the given action on each
-     * transformed element.
-     *
-     * @param action The action to perform
-     */
-    @Override
-    public void forEachRemaining(final Consumer<? super T> action) {
-        from.forEachRemaining(fromElement -> action.accept(function.apply(fromElement)));
-    }
-
-    /**
-     * If the underlying spliterator can be partitioned, this method returns a new {@code TransSpliterator} covering a
-     * portion of the elements. The new spliterator shares the same transformation function.
-     *
-     * @return transformed split of the source spliterator, or null when the source cannot split
-     */
-    @Override
-    public Spliterator<T> trySplit() {
-        final Spliterator<F> fromSplit = from.trySplit();
-        return (fromSplit != null) ? new TransSpliterator<>(fromSplit, function) : null;
+    public int characteristics() {
+        return from.characteristics() & ~(Spliterator.DISTINCT | Spliterator.NONNULL | Spliterator.SORTED);
     }
 
     /**
@@ -103,16 +81,38 @@ public class TransSpliterator<F, T> implements Spliterator<T> {
     }
 
     /**
-     * Returns the characteristics of this spliterator, which are derived from the source spliterator. This
-     * implementation removes characteristics such as {@code DISTINCT}, {@code NONNULL}, and {@code SORTED} because the
-     * transformation function is not guaranteed to preserve these properties. For example, a function might map
-     * distinct elements to the same value or produce nulls from a non-null source.
+     * Applies the transformation function to each remaining element and then performs the given action on each
+     * transformed element.
      *
-     * @return a set of characteristics
+     * @param action The action to perform
      */
     @Override
-    public int characteristics() {
-        return from.characteristics() & ~(Spliterator.DISTINCT | Spliterator.NONNULL | Spliterator.SORTED);
+    public void forEachRemaining(final Consumer<? super T> action) {
+        from.forEachRemaining(fromElement -> action.accept(function.apply(fromElement)));
+    }
+
+    /**
+     * Advances the spliterator and consumes the next element after applying the transformation function. The provided
+     * action is performed on the transformed element.
+     *
+     * @param action The action to perform
+     * @return {@code false} if no remaining elements existed upon entry to this method, else {@code true}.
+     */
+    @Override
+    public boolean tryAdvance(final Consumer<? super T> action) {
+        return from.tryAdvance(fromElement -> action.accept(function.apply(fromElement)));
+    }
+
+    /**
+     * If the underlying spliterator can be partitioned, this method returns a new {@code TransSpliterator} covering a
+     * portion of the elements. The new spliterator shares the same transformation function.
+     *
+     * @return transformed split of the source spliterator, or null when the source cannot split
+     */
+    @Override
+    public Spliterator<T> trySplit() {
+        final Spliterator<F> fromSplit = from.trySplit();
+        return (fromSplit != null) ? new TransSpliterator<>(fromSplit, function) : null;
     }
 
 }

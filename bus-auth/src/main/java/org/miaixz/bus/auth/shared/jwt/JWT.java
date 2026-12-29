@@ -93,108 +93,30 @@ public class JWT {
     }
 
     /**
-     * Signs an implementation-neutral Claims Set with an explicit HS256 secret.
-     * <p>
-     * This operation preserves every caller-supplied claim and does not generate issuer, audience, temporal, or JWT ID
-     * claims. The secret overload fixes the expected algorithm to HS256 and never accepts an algorithm from untrusted
-     * input.
-     * </p>
+     * Returns the parsed JWT Claims Set.
      *
-     * @param claims caller-supplied Claims Set
-     * @param secret HMAC secret containing at least 256 bits of key material
-     * @return compact signed JWT
+     * @return immutable claims
      */
-    public static String sign(final Map<String, ?> claims, final byte[] secret) {
-        return JwtService.hs256(secret).sign(JwtClaims.of(claims)).compact();
+    public JwtClaims claims() {
+        return claims;
     }
 
     /**
-     * Signs an implementation-neutral Claims Set with deterministic HS256 String key material.
-     * <p>
-     * The String is preserved exactly and converted through the versioned framework key-derivation profile. Every
-     * non-empty value is accepted, including one-character values.
-     * </p>
+     * Returns the sensitive compact value for an immediate protocol operation.
      *
-     * @param claims caller-supplied Claims Set
-     * @param secret non-empty String key material
-     * @return compact signed JWT
+     * @return compact JWS or JWE representation
      */
-    public static String sign(final Map<String, ?> claims, final String secret) {
-        return JwtService.hs256(secret).sign(JwtClaims.of(claims)).compact();
+    public String compact() {
+        return compact;
     }
 
     /**
-     * Signs an implementation-neutral Claims Set with String key material under an explicit conversion strategy.
+     * Returns the parsed outer JOSE Header.
      *
-     * @param claims caller-supplied Claims Set
-     * @param secret non-empty String key material
-     * @param mode   explicit String-to-key mode
-     * @return compact signed JWT
+     * @return immutable JOSE Header
      */
-    public static String sign(final Map<String, ?> claims, final String secret, final Mode mode) {
-        return JwtService.hs256(secret, mode).sign(JwtClaims.of(claims)).compact();
-    }
-
-    /**
-     * Signs one public record as an implementation-neutral Claims Set with an explicit HS256 secret.
-     *
-     * @param claims caller-supplied public record
-     * @param secret HMAC secret containing at least 256 bits of key material
-     * @param <T>    public record type
-     * @return compact signed JWT
-     */
-    public static <T extends Record> String sign(final T claims, final byte[] secret) {
-        return JwtService.hs256(secret).sign(JwtClaims.of(claims)).compact();
-    }
-
-    /**
-     * Signs one public record with deterministic HS256 String key material.
-     *
-     * @param claims caller-supplied public record
-     * @param secret non-empty String key material
-     * @param <T>    public record type
-     * @return compact signed JWT
-     */
-    public static <T extends Record> String sign(final T claims, final String secret) {
-        return JwtService.hs256(secret).sign(JwtClaims.of(claims)).compact();
-    }
-
-    /**
-     * Signs one public record with String key material under an explicit conversion strategy.
-     *
-     * @param claims caller-supplied public record
-     * @param secret non-empty String key material
-     * @param mode   explicit String-to-key mode
-     * @param <T>    public record type
-     * @return compact signed JWT
-     */
-    public static <T extends Record> String sign(final T claims, final String secret, final Mode mode) {
-        return JwtService.hs256(secret, mode).sign(JwtClaims.of(claims)).compact();
-    }
-
-    /**
-     * Signs an implementation-neutral Claims Set with one explicit JWS algorithm and key.
-     *
-     * @param claims    caller-supplied Claims Set
-     * @param algorithm exact expected JWS algorithm
-     * @param key       private or symmetric signing key
-     * @return compact signed JWT
-     */
-    public static String sign(final Map<String, ?> claims, final JwaAlgorithm algorithm, final Key key) {
-        return new JwtService(algorithm, key).sign(JwtClaims.of(claims)).compact();
-    }
-
-    /**
-     * Signs one public record with one explicit JWS algorithm and key.
-     *
-     * @param claims    caller-supplied public record
-     * @param algorithm exact expected JWS algorithm
-     * @param key       private or symmetric signing key
-     * @param <T>       public record type
-     * @return compact signed JWT
-     */
-    public static <T extends Record> String sign(final T claims, final JwaAlgorithm algorithm, final Key key) {
-        return new JwtService(algorithm, key).sign(JwtClaims.of(claims)).compact();
+    public JoseHeader header() {
+        return header;
     }
 
     /**
@@ -362,37 +284,118 @@ public class JWT {
     }
 
     /**
-     * Cryptographically verifies one compact HS256 JWT without applying issuer or audience policy.
+     * Tests whether one compact HS256 JWT has a valid signature and valid registered temporal claims.
      *
      * @param compact compact signed JWT
      * @param secret  HMAC verification secret containing at least 256 bits of key material
-     * @return immutable cryptographically verified JWT
+     * @return {@code true} when verification and temporal validation succeed
      */
-    public static JWT verify(final String compact, final byte[] secret) {
-        return JwtService.hs256(secret).verify(compact);
+    public static boolean isValid(final String compact, final byte[] secret) {
+        return JwtService.hs256(secret).isValid(compact);
     }
 
     /**
-     * Cryptographically verifies one compact HS256 JWT with deterministic String key material.
+     * Tests whether one compact HS256 JWT has a valid signature and temporal claims under String key material.
      *
      * @param compact compact signed JWT
      * @param secret  non-empty String key material
-     * @return immutable cryptographically verified JWT
+     * @return {@code true} when verification and temporal validation succeed
      */
-    public static JWT verify(final String compact, final String secret) {
-        return JwtService.hs256(secret).verify(compact);
+    public static boolean isValid(final String compact, final String secret) {
+        return JwtService.hs256(secret).isValid(compact);
     }
 
     /**
-     * Cryptographically verifies one compact HS256 JWT with String key material under an explicit conversion strategy.
+     * Tests whether one compact HS256 JWT has a valid signature and temporal claims under an explicit String-to-key
+     * strategy.
      *
      * @param compact compact signed JWT
      * @param secret  non-empty String key material
      * @param mode    explicit String-to-key mode
-     * @return immutable cryptographically verified JWT
+     * @return {@code true} when verification and temporal validation succeed
      */
-    public static JWT verify(final String compact, final String secret, final Mode mode) {
-        return JwtService.hs256(secret, mode).verify(compact);
+    public static boolean isValid(final String compact, final String secret, final Mode mode) {
+        return JwtService.hs256(secret, mode).isValid(compact);
+    }
+
+    /**
+     * Tests whether one compact JWT has a valid signature and valid registered temporal claims under an explicit
+     * trusted algorithm.
+     *
+     * @param compact           compact signed JWT
+     * @param expectedAlgorithm exact trusted JWS algorithm
+     * @param key               public or symmetric verification key
+     * @return {@code true} when verification and temporal validation succeed
+     */
+    public static boolean isValid(final String compact, final JwaAlgorithm expectedAlgorithm, final Key key) {
+        return new JwtService(expectedAlgorithm, key).isValid(compact);
+    }
+
+    /**
+     * Tests whether one compact HS256 JWT satisfies explicit common-claim requirements.
+     *
+     * @param compact      compact signed JWT
+     * @param secret       HMAC verification secret containing at least 256 bits of key material
+     * @param requirements explicit issuer, audience, temporal, and subject requirements
+     * @return {@code true} when complete validation succeeds
+     */
+    public static boolean isValid(final String compact, final byte[] secret, final Requirements requirements) {
+        return JwtService.hs256(secret).isValid(compact, requirements);
+    }
+
+    /**
+     * Tests whether one compact HS256 JWT satisfies explicit common-claim requirements under String key material.
+     *
+     * @param compact      compact signed JWT
+     * @param secret       non-empty String key material
+     * @param requirements explicit issuer, audience, temporal, and subject requirements
+     * @return {@code true} when complete validation succeeds
+     */
+    public static boolean isValid(final String compact, final String secret, final Requirements requirements) {
+        return JwtService.hs256(secret).isValid(compact, requirements);
+    }
+
+    /**
+     * Tests whether one compact HS256 JWT satisfies common-claim requirements under an explicit String-to-key strategy.
+     *
+     * @param compact      compact signed JWT
+     * @param secret       non-empty String key material
+     * @param mode         explicit String-to-key mode
+     * @param requirements explicit issuer, audience, temporal, and subject requirements
+     * @return {@code true} when complete validation succeeds
+     */
+    public static boolean isValid(
+            final String compact,
+            final String secret,
+            final Mode mode,
+            final Requirements requirements) {
+        return JwtService.hs256(secret, mode).isValid(compact, requirements);
+    }
+
+    /**
+     * Tests whether one compact JWT satisfies explicit common-claim requirements under an explicit trusted algorithm.
+     *
+     * @param compact           compact signed JWT
+     * @param expectedAlgorithm exact trusted JWS algorithm
+     * @param key               public or symmetric verification key
+     * @param requirements      explicit issuer, audience, temporal, and subject requirements
+     * @return {@code true} when complete validation succeeds
+     */
+    public static boolean isValid(
+            final String compact,
+            final JwaAlgorithm expectedAlgorithm,
+            final Key key,
+            final Requirements requirements) {
+        return new JwtService(expectedAlgorithm, key).isValid(compact, requirements);
+    }
+
+    /**
+     * Returns whether the compact value is a JWS or JWE representation.
+     *
+     * @return serialization kind
+     */
+    public Kind kind() {
+        return kind;
     }
 
     /**
@@ -410,15 +413,118 @@ public class JWT {
     }
 
     /**
-     * Cryptographically verifies one compact JWT with an explicit expected algorithm and key.
+     * Signs an implementation-neutral Claims Set with an explicit HS256 secret.
+     * <p>
+     * This operation preserves every caller-supplied claim and does not generate issuer, audience, temporal, or JWT ID
+     * claims. The secret overload fixes the expected algorithm to HS256 and never accepts an algorithm from untrusted
+     * input.
+     * </p>
      *
-     * @param compact           compact signed JWT
-     * @param expectedAlgorithm exact trusted JWS algorithm
-     * @param key               public or symmetric verification key
-     * @return immutable cryptographically verified JWT
+     * @param claims caller-supplied Claims Set
+     * @param secret HMAC secret containing at least 256 bits of key material
+     * @return compact signed JWT
      */
-    public static JWT verify(final String compact, final JwaAlgorithm expectedAlgorithm, final Key key) {
-        return new JwtService(expectedAlgorithm, key).verify(compact);
+    public static String sign(final Map<String, ?> claims, final byte[] secret) {
+        return JwtService.hs256(secret).sign(JwtClaims.of(claims)).compact();
+    }
+
+    /**
+     * Signs an implementation-neutral Claims Set with deterministic HS256 String key material.
+     * <p>
+     * The String is preserved exactly and converted through the versioned framework key-derivation profile. Every
+     * non-empty value is accepted, including one-character values.
+     * </p>
+     *
+     * @param claims caller-supplied Claims Set
+     * @param secret non-empty String key material
+     * @return compact signed JWT
+     */
+    public static String sign(final Map<String, ?> claims, final String secret) {
+        return JwtService.hs256(secret).sign(JwtClaims.of(claims)).compact();
+    }
+
+    /**
+     * Signs an implementation-neutral Claims Set with String key material under an explicit conversion strategy.
+     *
+     * @param claims caller-supplied Claims Set
+     * @param secret non-empty String key material
+     * @param mode   explicit String-to-key mode
+     * @return compact signed JWT
+     */
+    public static String sign(final Map<String, ?> claims, final String secret, final Mode mode) {
+        return JwtService.hs256(secret, mode).sign(JwtClaims.of(claims)).compact();
+    }
+
+    /**
+     * Signs one public record as an implementation-neutral Claims Set with an explicit HS256 secret.
+     *
+     * @param claims caller-supplied public record
+     * @param secret HMAC secret containing at least 256 bits of key material
+     * @param <T>    public record type
+     * @return compact signed JWT
+     */
+    public static <T extends Record> String sign(final T claims, final byte[] secret) {
+        return JwtService.hs256(secret).sign(JwtClaims.of(claims)).compact();
+    }
+
+    /**
+     * Signs one public record with deterministic HS256 String key material.
+     *
+     * @param claims caller-supplied public record
+     * @param secret non-empty String key material
+     * @param <T>    public record type
+     * @return compact signed JWT
+     */
+    public static <T extends Record> String sign(final T claims, final String secret) {
+        return JwtService.hs256(secret).sign(JwtClaims.of(claims)).compact();
+    }
+
+    /**
+     * Signs one public record with String key material under an explicit conversion strategy.
+     *
+     * @param claims caller-supplied public record
+     * @param secret non-empty String key material
+     * @param mode   explicit String-to-key mode
+     * @param <T>    public record type
+     * @return compact signed JWT
+     */
+    public static <T extends Record> String sign(final T claims, final String secret, final Mode mode) {
+        return JwtService.hs256(secret, mode).sign(JwtClaims.of(claims)).compact();
+    }
+
+    /**
+     * Signs an implementation-neutral Claims Set with one explicit JWS algorithm and key.
+     *
+     * @param claims    caller-supplied Claims Set
+     * @param algorithm exact expected JWS algorithm
+     * @param key       private or symmetric signing key
+     * @return compact signed JWT
+     */
+    public static String sign(final Map<String, ?> claims, final JwaAlgorithm algorithm, final Key key) {
+        return new JwtService(algorithm, key).sign(JwtClaims.of(claims)).compact();
+    }
+
+    /**
+     * Signs one public record with one explicit JWS algorithm and key.
+     *
+     * @param claims    caller-supplied public record
+     * @param algorithm exact expected JWS algorithm
+     * @param key       private or symmetric signing key
+     * @param <T>       public record type
+     * @return compact signed JWT
+     */
+    public static <T extends Record> String sign(final T claims, final JwaAlgorithm algorithm, final Key key) {
+        return new JwtService(algorithm, key).sign(JwtClaims.of(claims)).compact();
+    }
+
+    /**
+     * Returns a fixed non-sensitive diagnostic representation.
+     *
+     * @return redacted JWT label and serialization kind
+     */
+    @Override
+    public String toString() {
+        return "JWT[kind=" + kind + ", compact=[REDACTED]]";
     }
 
     /**
@@ -528,189 +634,49 @@ public class JWT {
     }
 
     /**
-     * Tests whether one compact HS256 JWT has a valid signature and valid registered temporal claims.
+     * Cryptographically verifies one compact HS256 JWT without applying issuer or audience policy.
      *
      * @param compact compact signed JWT
      * @param secret  HMAC verification secret containing at least 256 bits of key material
-     * @return {@code true} when verification and temporal validation succeed
+     * @return immutable cryptographically verified JWT
      */
-    public static boolean isValid(final String compact, final byte[] secret) {
-        return JwtService.hs256(secret).isValid(compact);
+    public static JWT verify(final String compact, final byte[] secret) {
+        return JwtService.hs256(secret).verify(compact);
     }
 
     /**
-     * Tests whether one compact HS256 JWT has a valid signature and temporal claims under String key material.
+     * Cryptographically verifies one compact HS256 JWT with deterministic String key material.
      *
      * @param compact compact signed JWT
      * @param secret  non-empty String key material
-     * @return {@code true} when verification and temporal validation succeed
+     * @return immutable cryptographically verified JWT
      */
-    public static boolean isValid(final String compact, final String secret) {
-        return JwtService.hs256(secret).isValid(compact);
+    public static JWT verify(final String compact, final String secret) {
+        return JwtService.hs256(secret).verify(compact);
     }
 
     /**
-     * Tests whether one compact HS256 JWT has a valid signature and temporal claims under an explicit String-to-key
-     * strategy.
+     * Cryptographically verifies one compact HS256 JWT with String key material under an explicit conversion strategy.
      *
      * @param compact compact signed JWT
      * @param secret  non-empty String key material
      * @param mode    explicit String-to-key mode
-     * @return {@code true} when verification and temporal validation succeed
+     * @return immutable cryptographically verified JWT
      */
-    public static boolean isValid(final String compact, final String secret, final Mode mode) {
-        return JwtService.hs256(secret, mode).isValid(compact);
+    public static JWT verify(final String compact, final String secret, final Mode mode) {
+        return JwtService.hs256(secret, mode).verify(compact);
     }
 
     /**
-     * Tests whether one compact JWT has a valid signature and valid registered temporal claims under an explicit
-     * trusted algorithm.
+     * Cryptographically verifies one compact JWT with an explicit expected algorithm and key.
      *
      * @param compact           compact signed JWT
      * @param expectedAlgorithm exact trusted JWS algorithm
      * @param key               public or symmetric verification key
-     * @return {@code true} when verification and temporal validation succeed
+     * @return immutable cryptographically verified JWT
      */
-    public static boolean isValid(final String compact, final JwaAlgorithm expectedAlgorithm, final Key key) {
-        return new JwtService(expectedAlgorithm, key).isValid(compact);
-    }
-
-    /**
-     * Tests whether one compact HS256 JWT satisfies explicit common-claim requirements.
-     *
-     * @param compact      compact signed JWT
-     * @param secret       HMAC verification secret containing at least 256 bits of key material
-     * @param requirements explicit issuer, audience, temporal, and subject requirements
-     * @return {@code true} when complete validation succeeds
-     */
-    public static boolean isValid(final String compact, final byte[] secret, final Requirements requirements) {
-        return JwtService.hs256(secret).isValid(compact, requirements);
-    }
-
-    /**
-     * Tests whether one compact HS256 JWT satisfies explicit common-claim requirements under String key material.
-     *
-     * @param compact      compact signed JWT
-     * @param secret       non-empty String key material
-     * @param requirements explicit issuer, audience, temporal, and subject requirements
-     * @return {@code true} when complete validation succeeds
-     */
-    public static boolean isValid(final String compact, final String secret, final Requirements requirements) {
-        return JwtService.hs256(secret).isValid(compact, requirements);
-    }
-
-    /**
-     * Tests whether one compact HS256 JWT satisfies common-claim requirements under an explicit String-to-key strategy.
-     *
-     * @param compact      compact signed JWT
-     * @param secret       non-empty String key material
-     * @param mode         explicit String-to-key mode
-     * @param requirements explicit issuer, audience, temporal, and subject requirements
-     * @return {@code true} when complete validation succeeds
-     */
-    public static boolean isValid(
-            final String compact,
-            final String secret,
-            final Mode mode,
-            final Requirements requirements) {
-        return JwtService.hs256(secret, mode).isValid(compact, requirements);
-    }
-
-    /**
-     * Tests whether one compact JWT satisfies explicit common-claim requirements under an explicit trusted algorithm.
-     *
-     * @param compact           compact signed JWT
-     * @param expectedAlgorithm exact trusted JWS algorithm
-     * @param key               public or symmetric verification key
-     * @param requirements      explicit issuer, audience, temporal, and subject requirements
-     * @return {@code true} when complete validation succeeds
-     */
-    public static boolean isValid(
-            final String compact,
-            final JwaAlgorithm expectedAlgorithm,
-            final Key key,
-            final Requirements requirements) {
-        return new JwtService(expectedAlgorithm, key).isValid(compact, requirements);
-    }
-
-    /**
-     * Returns the sensitive compact value for an immediate protocol operation.
-     *
-     * @return compact JWS or JWE representation
-     */
-    public String compact() {
-        return compact;
-    }
-
-    /**
-     * Returns the parsed outer JOSE Header.
-     *
-     * @return immutable JOSE Header
-     */
-    public JoseHeader header() {
-        return header;
-    }
-
-    /**
-     * Returns the parsed JWT Claims Set.
-     *
-     * @return immutable claims
-     */
-    public JwtClaims claims() {
-        return claims;
-    }
-
-    /**
-     * Returns whether the compact value is a JWS or JWE representation.
-     *
-     * @return serialization kind
-     */
-    public Kind kind() {
-        return kind;
-    }
-
-    /**
-     * Returns a fixed non-sensitive diagnostic representation.
-     *
-     * @return redacted JWT label and serialization kind
-     */
-    @Override
-    public String toString() {
-        return "JWT[kind=" + kind + ", compact=[REDACTED]]";
-    }
-
-    /**
-     * Selects how caller-owned String material becomes an HS256 operation key.
-     * <p>
-     * The default String overloads use {@link #HKDF_SHA256_V1}. Callers that must interoperate with systems using the
-     * exact UTF-8 bytes of a legacy String secret can explicitly select {@link #RAW}. The mode is never inferred from
-     * secret length and verification never falls back to another mode.
-     * </p>
-     */
-    public enum Mode {
-        /**
-         * Derives a deterministic 256-bit HS256 key through the version-one HKDF-SHA-256 profile.
-         */
-        HKDF_SHA256_V1,
-        /**
-         * Uses the exact UTF-8 bytes of the supplied non-empty String as the HMAC key.
-         */
-        RAW
-    }
-
-    /**
-     * Identifies the outer JOSE compact serialization used by a JWT.
-     */
-    public enum Kind {
-        /**
-         * JWT represented as a three-segment compact JWS.
-         */
-        SIGNED,
-        /**
-         * JWT represented as a five-segment compact JWE.
-         */
-        ENCRYPTED
-
+    public static JWT verify(final String compact, final JwaAlgorithm expectedAlgorithm, final Key key) {
+        return new JwtService(expectedAlgorithm, key).verify(compact);
     }
 
     /**
@@ -770,6 +736,40 @@ public class JWT {
             return new Requirements(issuer, Set.of(Assert.notBlank(audience, "JWT audience must not be blank")),
                     clockSkew, true, true, true, Optional.empty());
         }
+
+    }
+
+    /**
+     * Selects how caller-owned String material becomes an HS256 operation key.
+     * <p>
+     * The default String overloads use {@link #HKDF_SHA256_V1}. Callers that must interoperate with systems using the
+     * exact UTF-8 bytes of a legacy String secret can explicitly select {@link #RAW}. The mode is never inferred from
+     * secret length and verification never falls back to another mode.
+     * </p>
+     */
+    public enum Mode {
+        /**
+         * Derives a deterministic 256-bit HS256 key through the version-one HKDF-SHA-256 profile.
+         */
+        HKDF_SHA256_V1,
+        /**
+         * Uses the exact UTF-8 bytes of the supplied non-empty String as the HMAC key.
+         */
+        RAW
+    }
+
+    /**
+     * Identifies the outer JOSE compact serialization used by a JWT.
+     */
+    public enum Kind {
+        /**
+         * JWT represented as a three-segment compact JWS.
+         */
+        SIGNED,
+        /**
+         * JWT represented as a five-segment compact JWE.
+         */
+        ENCRYPTED
 
     }
 

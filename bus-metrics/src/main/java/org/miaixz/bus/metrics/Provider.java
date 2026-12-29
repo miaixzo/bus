@@ -42,23 +42,19 @@ import org.miaixz.bus.metrics.observe.tag.Tag;
 public interface Provider extends AutoCloseable {
 
     /**
-     * Validates a typed active-instrument call against its declared family.
+     * Returns stable capabilities for this provider instance.
      *
-     * @param descriptor family descriptor
-     * @param attributes active series attributes
-     * @param kind       required instrument kind
-     * @param numberKind required numeric representation
+     * @return provider capabilities
      */
-    private static void validateActive(
-            MetricDescriptor descriptor,
-            Attributes attributes,
-            InstrumentKind kind,
-            NumberKind numberKind) {
-        if (descriptor.kind() != kind || descriptor.numberKind() != numberKind) {
-            throw new IllegalArgumentException(
-                    "Metric descriptor is incompatible with active " + kind + " API: " + descriptor.name());
-        }
-        descriptor.validateAttributes(attributes);
+    default ProviderCapabilities capabilities() {
+        return ProviderCapabilities.none();
+    }
+
+    /**
+     * Releases resources owned by this provider. The default keeps legacy implementations source and binary compatible.
+     */
+    @Override
+    default void close() {
     }
 
     /**
@@ -83,22 +79,20 @@ public interface Provider extends AutoCloseable {
     }
 
     /**
-     * Returns a {@link Meter} (EWMA rate tracker) for the given name and tags.
+     * Returns all registered counters.
      *
-     * @param name metric name
-     * @param tags optional tags
-     * @return meter instance
+     * @return iterable of counters
      */
-    Meter meter(String name, Tag... tags);
+    Iterable<Counter> counters();
 
     /**
-     * Returns a {@link RatePair} tracking success and error rates.
+     * Returns the provider's fixed-cardinality diagnostics entry point.
      *
-     * @param name metric name prefix
-     * @param tags optional tags
-     * @return rate pair instance
+     * @return diagnostics implementation
      */
-    RatePair ratePair(String name, Tag... tags);
+    default MetricDiagnostics diagnostics() {
+        return MetricDiagnostics.noop();
+    }
 
     /**
      * Registers a pull-based {@link Gauge} backed by a state object.
@@ -128,25 +122,11 @@ public interface Provider extends AutoCloseable {
     }
 
     /**
-     * Returns a {@link Timer} for the given name and tags.
+     * Returns all registered gauges.
      *
-     * @param name metric name
-     * @param tags optional tags
-     * @return timer instance
+     * @return iterable of gauges
      */
-    Timer timer(String name, Tag... tags);
-
-    /**
-     * Returns a timer using the typed family contract.
-     *
-     * @param descriptor metric descriptor; must be a double timer
-     * @param attributes typed attributes matching the descriptor schema
-     * @return timer instance
-     */
-    default Timer timer(MetricDescriptor descriptor, Attributes attributes) {
-        validateActive(descriptor, attributes, InstrumentKind.TIMER, NumberKind.DOUBLE);
-        return timer(descriptor.name(), attributes.toTags());
-    }
+    Iterable<Gauge> gauges();
 
     /**
      * Returns a {@link Histogram} for the given name and tags.
@@ -170,6 +150,54 @@ public interface Provider extends AutoCloseable {
     }
 
     /**
+     * Returns all registered histograms.
+     *
+     * @return iterable of histograms
+     */
+    Iterable<Histogram> histograms();
+
+    /**
+     * Returns an {@link LlmTimer} for recording LLM call metrics.
+     *
+     * @param name metric name prefix
+     * @param tags optional tags
+     * @return LLM timer instance
+     */
+    LlmTimer llmTimer(String name, Tag... tags);
+
+    /**
+     * Returns all registered LLM timers.
+     *
+     * @return iterable of LLM timers
+     */
+    Iterable<LlmTimer> llmTimers();
+
+    /**
+     * Returns a {@link Meter} (EWMA rate tracker) for the given name and tags.
+     *
+     * @param name metric name
+     * @param tags optional tags
+     * @return meter instance
+     */
+    Meter meter(String name, Tag... tags);
+
+    /**
+     * Returns all registered meters.
+     *
+     * @return iterable of meters
+     */
+    Iterable<Meter> meters();
+
+    /**
+     * Returns a {@link RatePair} tracking success and error rates.
+     *
+     * @param name metric name prefix
+     * @param tags optional tags
+     * @return rate pair instance
+     */
+    RatePair ratePair(String name, Tag... tags);
+
+    /**
      * Registers one observable metric family.
      *
      * @param descriptor family descriptor
@@ -182,33 +210,6 @@ public interface Provider extends AutoCloseable {
     }
 
     /**
-     * Returns the provider's fixed-cardinality diagnostics entry point.
-     *
-     * @return diagnostics implementation
-     */
-    default MetricDiagnostics diagnostics() {
-        return MetricDiagnostics.noop();
-    }
-
-    /**
-     * Returns stable capabilities for this provider instance.
-     *
-     * @return provider capabilities
-     */
-    default ProviderCapabilities capabilities() {
-        return ProviderCapabilities.none();
-    }
-
-    /**
-     * Returns an {@link LlmTimer} for recording LLM call metrics.
-     *
-     * @param name metric name prefix
-     * @param tags optional tags
-     * @return LLM timer instance
-     */
-    LlmTimer llmTimer(String name, Tag... tags);
-
-    /**
      * Returns the {@link SloTracker} for this provider.
      *
      * @return SLO tracker instance
@@ -216,25 +217,25 @@ public interface Provider extends AutoCloseable {
     SloTracker sloTracker();
 
     /**
-     * Returns all registered counters.
+     * Returns a {@link Timer} for the given name and tags.
      *
-     * @return iterable of counters
+     * @param name metric name
+     * @param tags optional tags
+     * @return timer instance
      */
-    Iterable<Counter> counters();
+    Timer timer(String name, Tag... tags);
 
     /**
-     * Returns all registered meters.
+     * Returns a timer using the typed family contract.
      *
-     * @return iterable of meters
+     * @param descriptor metric descriptor; must be a double timer
+     * @param attributes typed attributes matching the descriptor schema
+     * @return timer instance
      */
-    Iterable<Meter> meters();
-
-    /**
-     * Returns all registered gauges.
-     *
-     * @return iterable of gauges
-     */
-    Iterable<Gauge> gauges();
+    default Timer timer(MetricDescriptor descriptor, Attributes attributes) {
+        validateActive(descriptor, attributes, InstrumentKind.TIMER, NumberKind.DOUBLE);
+        return timer(descriptor.name(), attributes.toTags());
+    }
 
     /**
      * Returns all registered timers.
@@ -244,24 +245,23 @@ public interface Provider extends AutoCloseable {
     Iterable<Timer> timers();
 
     /**
-     * Returns all registered histograms.
+     * Validates a typed active-instrument call against its declared family.
      *
-     * @return iterable of histograms
+     * @param descriptor family descriptor
+     * @param attributes active series attributes
+     * @param kind       required instrument kind
+     * @param numberKind required numeric representation
      */
-    Iterable<Histogram> histograms();
-
-    /**
-     * Returns all registered LLM timers.
-     *
-     * @return iterable of LLM timers
-     */
-    Iterable<LlmTimer> llmTimers();
-
-    /**
-     * Releases resources owned by this provider. The default keeps legacy implementations source and binary compatible.
-     */
-    @Override
-    default void close() {
+    private static void validateActive(
+            MetricDescriptor descriptor,
+            Attributes attributes,
+            InstrumentKind kind,
+            NumberKind numberKind) {
+        if (descriptor.kind() != kind || descriptor.numberKind() != numberKind) {
+            throw new IllegalArgumentException(
+                    "Metric descriptor is incompatible with active " + kind + " API: " + descriptor.name());
+        }
+        descriptor.validateAttributes(attributes);
     }
 
 }

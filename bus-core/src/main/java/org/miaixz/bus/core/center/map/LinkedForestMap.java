@@ -74,23 +74,12 @@ public class LinkedForestMap<K, V> implements ForestMap<K, V> {
     }
 
     /**
-     * Gets the number of nodes in the current instance.
-     *
-     * @return The number of nodes.
+     * Clears the entire collection and removes all references between nodes.
      */
     @Override
-    public int size() {
-        return nodes.size();
-    }
-
-    /**
-     * Checks if the current instance is empty.
-     *
-     * @return {@code true} if there are no nodes.
-     */
-    @Override
-    public boolean isEmpty() {
-        return nodes.isEmpty();
+    public void clear() {
+        nodes.values().forEach(TreeEntryNode::clear);
+        nodes.clear();
     }
 
     /**
@@ -116,6 +105,17 @@ public class LinkedForestMap<K, V> implements ForestMap<K, V> {
     }
 
     /**
+     * Returns a detached set snapshot of key-to-node wrappers. Set changes do not modify the forest; node objects are
+     * still shared. Replacing a wrapped node through {@link Map.Entry#setValue(Object)} is not supported.
+     *
+     * @return The set of map entries.
+     */
+    @Override
+    public Set<Map.Entry<K, TreeEntry<K, V>>> entrySet() {
+        return nodes.entrySet().stream().map(this::wrap).collect(Collectors.toSet());
+    }
+
+    /**
      * Gets the node corresponding to the specified key.
      *
      * @param key The key of the node.
@@ -127,53 +127,13 @@ public class LinkedForestMap<K, V> implements ForestMap<K, V> {
     }
 
     /**
-     * Removes the specified node from the current {@link Map}.
-     * <ul>
-     * <li>If the node has a parent or children, its references to them are disconnected.</li>
-     * <li>If it has both a parent and children, the children are re-parented to the node's parent. For example, in a
-     * relationship a -&gt; b -&gt; c, removing b results in a -&gt; c.</li>
-     * </ul>
+     * Checks if the current instance is empty.
      *
-     * @param key The key of the node to remove.
-     * @return The removed node with its references updated, or null if the key was not found.
+     * @return {@code true} if there are no nodes.
      */
     @Override
-    public TreeEntry<K, V> remove(final Object key) {
-        final TreeEntryNode<K, V> target = nodes.remove(key);
-        if (ObjectKit.isNull(target)) {
-            return null;
-        }
-        detachNode(target);
-        return target;
-    }
-
-    /**
-     * Disconnects a removed node while preserving each direct child's subtree. Children of a removed root become roots;
-     * children of an internal node are reattached to its former parent.
-     *
-     * @param target node already removed from the backing node collection
-     */
-    private void detachNode(final TreeEntryNode<K, V> target) {
-        final TreeEntryNode<K, V> parent = target.getDeclaredParent();
-        if (parent != null) {
-            parent.removeDeclaredChild(target.getKey());
-        }
-        for (final TreeEntryNode<K, V> child : new ArrayList<>(target.children.values())) {
-            target.removeDeclaredChild(child.getKey());
-            if (parent != null) {
-                parent.addChild(child);
-            }
-        }
-        target.clear();
-    }
-
-    /**
-     * Clears the entire collection and removes all references between nodes.
-     */
-    @Override
-    public void clear() {
-        nodes.values().forEach(TreeEntryNode::clear);
-        nodes.clear();
+    public boolean isEmpty() {
+        return nodes.isEmpty();
     }
 
     /**
@@ -185,6 +145,25 @@ public class LinkedForestMap<K, V> implements ForestMap<K, V> {
     @Override
     public Set<K> keySet() {
         return new AbstractSet<>() {
+
+            /**
+             * Removes all forest nodes and clears their parent, child, root, and depth relationships.
+             */
+            @Override
+            public void clear() {
+                LinkedForestMap.this.clear();
+            }
+
+            /**
+             * Tests whether the backing forest currently contains a node with the supplied key.
+             *
+             * @param key node key to locate
+             * @return {@code true} if the node exists
+             */
+            @Override
+            public boolean contains(final Object key) {
+                return nodes.containsKey(key);
+            }
 
             /**
              * Creates an insertion-ordered key iterator whose removal operation also updates node relationships.
@@ -248,27 +227,6 @@ public class LinkedForestMap<K, V> implements ForestMap<K, V> {
             }
 
             /**
-             * Returns the number of current node keys in the backing forest.
-             *
-             * @return the current node count
-             */
-            @Override
-            public int size() {
-                return nodes.size();
-            }
-
-            /**
-             * Tests whether the backing forest currently contains a node with the supplied key.
-             *
-             * @param key node key to locate
-             * @return {@code true} if the node exists
-             */
-            @Override
-            public boolean contains(final Object key) {
-                return nodes.containsKey(key);
-            }
-
-            /**
              * Removes the node with the supplied key through the forest's relationship-aware removal operation.
              *
              * @param key key of the node to remove
@@ -280,99 +238,16 @@ public class LinkedForestMap<K, V> implements ForestMap<K, V> {
             }
 
             /**
-             * Removes all forest nodes and clears their parent, child, root, and depth relationships.
+             * Returns the number of current node keys in the backing forest.
+             *
+             * @return the current node count
              */
             @Override
-            public void clear() {
-                LinkedForestMap.this.clear();
+            public int size() {
+                return nodes.size();
             }
 
         };
-    }
-
-    /**
-     * Returns a detached collection snapshot containing the current node objects. Removing snapshot elements does not
-     * remove forest nodes; modifying a retained node still modifies that node.
-     *
-     * @return The collection of entries.
-     */
-    @Override
-    public Collection<TreeEntry<K, V>> values() {
-        return new ArrayList<>(nodes.values());
-    }
-
-    /**
-     * Returns a detached set snapshot of key-to-node wrappers. Set changes do not modify the forest; node objects are
-     * still shared. Replacing a wrapped node through {@link Map.Entry#setValue(Object)} is not supported.
-     *
-     * @return The set of map entries.
-     */
-    @Override
-    public Set<Map.Entry<K, TreeEntry<K, V>>> entrySet() {
-        return nodes.entrySet().stream().map(this::wrap).collect(Collectors.toSet());
-    }
-
-    /**
-     * Wraps a {@link TreeEntryNode} as an {@link EntryNodeWrapper}.
-     *
-     * @param nodeEntry The map entry to wrap.
-     * @return The wrapped entry.
-     */
-    private Map.Entry<K, TreeEntry<K, V>> wrap(final Map.Entry<K, TreeEntryNode<K, V>> nodeEntry) {
-        return new EntryNodeWrapper<>(nodeEntry.getValue());
-    }
-
-    /**
-     * Adds or updates a node.
-     * <ul>
-     * <li>If a node with the key does not exist, a new one is created.</li>
-     * <li>If a node with the key exists, its value is replaced with the specified value.</li>
-     * </ul>
-     *
-     * @param key   The key of the node.
-     * @param value The value of the node.
-     * @return The previous node with its old value if it existed, otherwise null.
-     */
-    @Override
-    public TreeEntryNode<K, V> putNode(final K key, final V value) {
-        TreeEntryNode<K, V> target = nodes.get(key);
-        if (ObjectKit.isNotNull(target)) {
-            final V oldVal = target.getValue();
-            target.setValue(value);
-            return target.copy(oldVal);
-        }
-        target = new TreeEntryNode<>(null, key, value);
-        nodes.put(key, target);
-        return null;
-    }
-
-    /**
-     * Adds and links a parent and child node simultaneously. If nodes for {@code parentKey} or {@code childKey} do not
-     * exist, they are created. If they exist, their values are updated.
-     *
-     * @param parentKey   The key of the parent node.
-     * @param parentValue The value of the parent node.
-     * @param childKey    The key of the child node.
-     * @param childValue  The value of the child node.
-     */
-    @Override
-    public void putLinkedNodes(final K parentKey, final V parentValue, final K childKey, final V childValue) {
-        linkNodes(parentKey, childKey, (parent, child) -> {
-            parent.setValue(parentValue);
-            child.setValue(childValue);
-        });
-    }
-
-    /**
-     * Adds a child node and links it to a parent.
-     *
-     * @param parentKey  The key of the parent node.
-     * @param childKey   The key of the child node.
-     * @param childValue The value of the child node.
-     */
-    @Override
-    public void putLinkedNodes(final K parentKey, final K childKey, final V childValue) {
-        linkNodes(parentKey, childKey, (parent, child) -> child.setValue(childValue));
     }
 
     /**
@@ -418,6 +293,90 @@ public class LinkedForestMap<K, V> implements ForestMap<K, V> {
     }
 
     /**
+     * Adds and links a parent and child node simultaneously. If nodes for {@code parentKey} or {@code childKey} do not
+     * exist, they are created. If they exist, their values are updated.
+     *
+     * @param parentKey   The key of the parent node.
+     * @param parentValue The value of the parent node.
+     * @param childKey    The key of the child node.
+     * @param childValue  The value of the child node.
+     */
+    @Override
+    public void putLinkedNodes(final K parentKey, final V parentValue, final K childKey, final V childValue) {
+        linkNodes(parentKey, childKey, (parent, child) -> {
+            parent.setValue(parentValue);
+            child.setValue(childValue);
+        });
+    }
+
+    /**
+     * Adds a child node and links it to a parent.
+     *
+     * @param parentKey  The key of the parent node.
+     * @param childKey   The key of the child node.
+     * @param childValue The value of the child node.
+     */
+    @Override
+    public void putLinkedNodes(final K parentKey, final K childKey, final V childValue) {
+        linkNodes(parentKey, childKey, (parent, child) -> child.setValue(childValue));
+    }
+
+    /**
+     * Adds or updates a node.
+     * <ul>
+     * <li>If a node with the key does not exist, a new one is created.</li>
+     * <li>If a node with the key exists, its value is replaced with the specified value.</li>
+     * </ul>
+     *
+     * @param key   The key of the node.
+     * @param value The value of the node.
+     * @return The previous node with its old value if it existed, otherwise null.
+     */
+    @Override
+    public TreeEntryNode<K, V> putNode(final K key, final V value) {
+        TreeEntryNode<K, V> target = nodes.get(key);
+        if (ObjectKit.isNotNull(target)) {
+            final V oldVal = target.getValue();
+            target.setValue(value);
+            return target.copy(oldVal);
+        }
+        target = new TreeEntryNode<>(null, key, value);
+        nodes.put(key, target);
+        return null;
+    }
+
+    /**
+     * Removes the specified node from the current {@link Map}.
+     * <ul>
+     * <li>If the node has a parent or children, its references to them are disconnected.</li>
+     * <li>If it has both a parent and children, the children are re-parented to the node's parent. For example, in a
+     * relationship a -&gt; b -&gt; c, removing b results in a -&gt; c.</li>
+     * </ul>
+     *
+     * @param key The key of the node to remove.
+     * @return The removed node with its references updated, or null if the key was not found.
+     */
+    @Override
+    public TreeEntry<K, V> remove(final Object key) {
+        final TreeEntryNode<K, V> target = nodes.remove(key);
+        if (ObjectKit.isNull(target)) {
+            return null;
+        }
+        detachNode(target);
+        return target;
+    }
+
+    /**
+     * Gets the number of nodes in the current instance.
+     *
+     * @return The number of nodes.
+     */
+    @Override
+    public int size() {
+        return nodes.size();
+    }
+
+    /**
      * Removes the direct link between a parent and child node, but does not remove the nodes from the collection.
      *
      * @param parentKey The key of the parent node.
@@ -433,6 +392,47 @@ public class LinkedForestMap<K, V> implements ForestMap<K, V> {
         if (Objects.equals(childNode.getDeclaredParent().getKey(), parentKey)) {
             childNode.getDeclaredParent().removeDeclaredChild(childNode.getKey());
         }
+    }
+
+    /**
+     * Returns a detached collection snapshot containing the current node objects. Removing snapshot elements does not
+     * remove forest nodes; modifying a retained node still modifies that node.
+     *
+     * @return The collection of entries.
+     */
+    @Override
+    public Collection<TreeEntry<K, V>> values() {
+        return new ArrayList<>(nodes.values());
+    }
+
+    /**
+     * Disconnects a removed node while preserving each direct child's subtree. Children of a removed root become roots;
+     * children of an internal node are reattached to its former parent.
+     *
+     * @param target node already removed from the backing node collection
+     */
+    private void detachNode(final TreeEntryNode<K, V> target) {
+        final TreeEntryNode<K, V> parent = target.getDeclaredParent();
+        if (parent != null) {
+            parent.removeDeclaredChild(target.getKey());
+        }
+        for (final TreeEntryNode<K, V> child : new ArrayList<>(target.children.values())) {
+            target.removeDeclaredChild(child.getKey());
+            if (parent != null) {
+                parent.addChild(child);
+            }
+        }
+        target.clear();
+    }
+
+    /**
+     * Wraps a {@link TreeEntryNode} as an {@link EntryNodeWrapper}.
+     *
+     * @param nodeEntry The map entry to wrap.
+     * @return The wrapped entry.
+     */
+    private Map.Entry<K, TreeEntry<K, V>> wrap(final Map.Entry<K, TreeEntryNode<K, V>> nodeEntry) {
+        return new EntryNodeWrapper<>(nodeEntry.getValue());
     }
 
     /**
@@ -506,6 +506,76 @@ public class LinkedForestMap<K, V> implements ForestMap<K, V> {
         }
 
         /**
+         * Compares this node with another tree entry using the node key, without comparing values or relationships.
+         *
+         * @param o the object to compare with
+         * @return true if the objects are equal, false otherwise
+         */
+        @Override
+        public boolean equals(final Object o) {
+            if (this == o)
+                return true;
+            if (!(o instanceof TreeEntry<?, ?> treeEntry))
+                return false;
+            return ObjectKit.equals(this.getKey(), treeEntry.getKey());
+        }
+
+        /**
+         * Visits descendants in breadth-first order, optionally including this node.
+         *
+         * @param includeSelf  whether to visit this node before its descendants
+         * @param nodeConsumer action applied to each visited node
+         */
+        @Override
+        public void forEachChild(final boolean includeSelf, final ConsumerX<TreeEntry<K, V>> nodeConsumer) {
+            traverseChildNodes(includeSelf, (index, child) -> nodeConsumer.accept(child), null);
+        }
+
+        /**
+         * Searches descendants in breadth-first order for the specified key.
+         *
+         * @param key descendant key to locate
+         * @return the first matching descendant, or {@code null} if none matches
+         */
+        @Override
+        public TreeEntryNode<K, V> getChild(final K key) {
+            return traverseChildNodes(false, (i, c) -> {
+            }, (i, c) -> c.equalsKey(key));
+        }
+
+        /**
+         * Collects all descendant mappings into a new map in breadth-first encounter order. Node objects remain shared.
+         *
+         * @return a detached map containing all descendant nodes
+         */
+        @Override
+        public Map<K, TreeEntry<K, V>> getChildren() {
+            final Map<K, TreeEntry<K, V>> childrenMap = new LinkedHashMap<>();
+            traverseChildNodes(false, (i, c) -> childrenMap.put(c.getKey(), c), null);
+            return childrenMap;
+        }
+
+        /**
+         * Copies the direct-child mappings into a new insertion-ordered map. The child nodes themselves remain shared.
+         *
+         * @return a detached map containing the direct child nodes
+         */
+        @Override
+        public Map<K, TreeEntry<K, V>> getDeclaredChildren() {
+            return new LinkedHashMap<>(this.children);
+        }
+
+        /**
+         * Returns this node's direct parent.
+         *
+         * @return the direct parent, or {@code null} for a root node
+         */
+        @Override
+        public TreeEntryNode<K, V> getDeclaredParent() {
+            return parent;
+        }
+
+        /**
          * Gets the key of this entry.
          *
          * @return the key
@@ -516,69 +586,15 @@ public class LinkedForestMap<K, V> implements ForestMap<K, V> {
         }
 
         /**
-         * Gets the depth of this node relative to its root.
+         * Searches ancestors, starting with the direct parent, for the specified key.
          *
-         * @return the depth, with zero representing a root node
+         * @param key ancestor key to locate
+         * @return the matching ancestor, or {@code null} if none matches
          */
         @Override
-        public int getWeight() {
-            return weight;
-        }
-
-        /**
-         * Gets the value of this entry.
-         *
-         * @return the value
-         */
-        @Override
-        public V getValue() {
-            return value;
-        }
-
-        /**
-         * Sets the value of this entry.
-         *
-         * @param value the new value
-         * @return the old value
-         */
-        @Override
-        public V setValue(final V value) {
-            final V oldVal = this.value;
-            this.value = value;
-            return oldVal;
-        }
-
-        /**
-         * Traverses upwards from the current node to its ancestors.
-         *
-         * @param includeCurrent If true, the current node is included in the traversal.
-         * @param consumer       The action to perform on each ancestor.
-         * @param breakTraverse  A predicate to stop the traversal.
-         * @return the node matching the stop predicate, or {@code null} when the ancestor chain is exhausted
-         */
-        TreeEntryNode<K, V> traverseParentNodes(
-                final boolean includeCurrent,
-                final ConsumerX<TreeEntryNode<K, V>> consumer,
-                PredicateX<TreeEntryNode<K, V>> breakTraverse) {
-            breakTraverse = ObjectKit.defaultIfNull(breakTraverse, n -> false);
-            TreeEntryNode<K, V> curr = includeCurrent ? this : this.parent;
-            while (ObjectKit.isNotNull(curr)) {
-                consumer.accept(curr);
-                if (breakTraverse.test(curr)) {
-                    break;
-                }
-                curr = curr.parent;
-            }
-            return curr;
-        }
-
-        /**
-         * Tests whether this node is the root node of its tree.
-         *
-         * @return {@code true} if this node is a root node (has no parent).
-         */
-        public boolean isRoot() {
-            return getRoot() == this;
+        public TreeEntryNode<K, V> getParent(final K key) {
+            return traverseParentNodes(false, p -> {
+            }, p -> p.equalsKey(key));
         }
 
         /**
@@ -596,36 +612,46 @@ public class LinkedForestMap<K, V> implements ForestMap<K, V> {
         }
 
         /**
-         * Returns this node's direct parent.
+         * Gets the value of this entry.
          *
-         * @return the direct parent, or {@code null} for a root node
+         * @return the value
          */
         @Override
-        public TreeEntryNode<K, V> getDeclaredParent() {
-            return parent;
+        public V getValue() {
+            return value;
         }
 
         /**
-         * Searches ancestors, starting with the direct parent, for the specified key.
+         * Gets the depth of this node relative to its root.
          *
-         * @param key ancestor key to locate
-         * @return the matching ancestor, or {@code null} if none matches
+         * @return the depth, with zero representing a root node
          */
         @Override
-        public TreeEntryNode<K, V> getParent(final K key) {
-            return traverseParentNodes(false, p -> {
-            }, p -> p.equalsKey(key));
+        public int getWeight() {
+            return weight;
         }
 
         /**
-         * Visits descendants in breadth-first order, optionally including this node.
+         * Returns the hash code value for this object.
          *
-         * @param includeSelf  whether to visit this node before its descendants
-         * @param nodeConsumer action applied to each visited node
+         * @return the hash code value
          */
         @Override
-        public void forEachChild(final boolean includeSelf, final ConsumerX<TreeEntry<K, V>> nodeConsumer) {
-            traverseChildNodes(includeSelf, (index, child) -> nodeConsumer.accept(child), null);
+        public int hashCode() {
+            return Objects.hash(getKey());
+        }
+
+        /**
+         * Sets the value of this entry.
+         *
+         * @param value the new value
+         * @return the old value
+         */
+        @Override
+        public V setValue(final V value) {
+            final V oldVal = this.value;
+            this.value = value;
+            return oldVal;
         }
 
         /**
@@ -636,6 +662,89 @@ public class LinkedForestMap<K, V> implements ForestMap<K, V> {
          */
         public boolean equalsKey(final K key) {
             return ObjectKit.equals(getKey(), key);
+        }
+
+        /**
+         * Tests whether this node is the root node of its tree.
+         *
+         * @return {@code true} if this node is a root node (has no parent).
+         */
+        public boolean isRoot() {
+            return getRoot() == this;
+        }
+
+        /**
+         * Adds a child node.
+         *
+         * @param child The child node to add.
+         * @throws IllegalArgumentException if adding the child would create a circular reference.
+         */
+        void addChild(final TreeEntryNode<K, V> child) {
+            if (containsChild(child.key)) {
+                return;
+            }
+
+            // Check for circular references.
+            traverseParentNodes(
+                    true,
+                    s -> Assert
+                            .notEquals(s.key, child.key, "Circular reference between [{}] and [{}]!", s.key, this.key),
+                    null);
+
+            // Update child's properties.
+            child.parent = this;
+            child.traverseChildNodes(true, (i, c) -> {
+                c.root = getRoot();
+                c.weight = i + getWeight() + 1;
+            }, null);
+
+            // Add to this node's children.
+            children.put(child.key, child);
+        }
+
+        /**
+         * Clears all references (parent, children, root) from this node.
+         */
+        void clear() {
+            this.root = null;
+            this.children.clear();
+            this.parent = null;
+            this.weight = 0;
+        }
+
+        /**
+         * Creates a shallow node copy using the supplied non-null value, or this node's value when it is null. Parent
+         * and child node objects remain shared rather than being recursively copied.
+         *
+         * @param value The value for the new copied node.
+         * @return The new node.
+         */
+        TreeEntryNode<K, V> copy(final V value) {
+            final TreeEntryNode<K, V> copiedNode = new TreeEntryNode<>(this.parent, this.key,
+                    ObjectKit.defaultIfNull(value, this.value));
+            copiedNode.children.putAll(children);
+            return copiedNode;
+        }
+
+        /**
+         * Detaches a direct child without discarding its subtree. The child becomes its subtree's root, and descendant
+         * root references and depths are recalculated.
+         *
+         * @param key The key of the child to remove.
+         */
+        void removeDeclaredChild(final K key) {
+            final TreeEntryNode<K, V> child = children.get(key);
+            if (ObjectKit.isNull(child)) {
+                return;
+            }
+            this.children.remove(key);
+
+            // Reset child's properties.
+            child.parent = null;
+            child.traverseChildNodes(true, (i, c) -> {
+                c.root = child;
+                c.weight = i;
+            }, null);
         }
 
         /**
@@ -679,136 +788,27 @@ public class LinkedForestMap<K, V> implements ForestMap<K, V> {
         }
 
         /**
-         * Adds a child node.
+         * Traverses upwards from the current node to its ancestors.
          *
-         * @param child The child node to add.
-         * @throws IllegalArgumentException if adding the child would create a circular reference.
+         * @param includeCurrent If true, the current node is included in the traversal.
+         * @param consumer       The action to perform on each ancestor.
+         * @param breakTraverse  A predicate to stop the traversal.
+         * @return the node matching the stop predicate, or {@code null} when the ancestor chain is exhausted
          */
-        void addChild(final TreeEntryNode<K, V> child) {
-            if (containsChild(child.key)) {
-                return;
+        TreeEntryNode<K, V> traverseParentNodes(
+                final boolean includeCurrent,
+                final ConsumerX<TreeEntryNode<K, V>> consumer,
+                PredicateX<TreeEntryNode<K, V>> breakTraverse) {
+            breakTraverse = ObjectKit.defaultIfNull(breakTraverse, n -> false);
+            TreeEntryNode<K, V> curr = includeCurrent ? this : this.parent;
+            while (ObjectKit.isNotNull(curr)) {
+                consumer.accept(curr);
+                if (breakTraverse.test(curr)) {
+                    break;
+                }
+                curr = curr.parent;
             }
-
-            // Check for circular references.
-            traverseParentNodes(
-                    true,
-                    s -> Assert
-                            .notEquals(s.key, child.key, "Circular reference between [{}] and [{}]!", s.key, this.key),
-                    null);
-
-            // Update child's properties.
-            child.parent = this;
-            child.traverseChildNodes(true, (i, c) -> {
-                c.root = getRoot();
-                c.weight = i + getWeight() + 1;
-            }, null);
-
-            // Add to this node's children.
-            children.put(child.key, child);
-        }
-
-        /**
-         * Detaches a direct child without discarding its subtree. The child becomes its subtree's root, and descendant
-         * root references and depths are recalculated.
-         *
-         * @param key The key of the child to remove.
-         */
-        void removeDeclaredChild(final K key) {
-            final TreeEntryNode<K, V> child = children.get(key);
-            if (ObjectKit.isNull(child)) {
-                return;
-            }
-            this.children.remove(key);
-
-            // Reset child's properties.
-            child.parent = null;
-            child.traverseChildNodes(true, (i, c) -> {
-                c.root = child;
-                c.weight = i;
-            }, null);
-        }
-
-        /**
-         * Searches descendants in breadth-first order for the specified key.
-         *
-         * @param key descendant key to locate
-         * @return the first matching descendant, or {@code null} if none matches
-         */
-        @Override
-        public TreeEntryNode<K, V> getChild(final K key) {
-            return traverseChildNodes(false, (i, c) -> {
-            }, (i, c) -> c.equalsKey(key));
-        }
-
-        /**
-         * Copies the direct-child mappings into a new insertion-ordered map. The child nodes themselves remain shared.
-         *
-         * @return a detached map containing the direct child nodes
-         */
-        @Override
-        public Map<K, TreeEntry<K, V>> getDeclaredChildren() {
-            return new LinkedHashMap<>(this.children);
-        }
-
-        /**
-         * Collects all descendant mappings into a new map in breadth-first encounter order. Node objects remain shared.
-         *
-         * @return a detached map containing all descendant nodes
-         */
-        @Override
-        public Map<K, TreeEntry<K, V>> getChildren() {
-            final Map<K, TreeEntry<K, V>> childrenMap = new LinkedHashMap<>();
-            traverseChildNodes(false, (i, c) -> childrenMap.put(c.getKey(), c), null);
-            return childrenMap;
-        }
-
-        /**
-         * Clears all references (parent, children, root) from this node.
-         */
-        void clear() {
-            this.root = null;
-            this.children.clear();
-            this.parent = null;
-            this.weight = 0;
-        }
-
-        /**
-         * Compares this node with another tree entry using the node key, without comparing values or relationships.
-         *
-         * @param o the object to compare with
-         * @return true if the objects are equal, false otherwise
-         */
-        @Override
-        public boolean equals(final Object o) {
-            if (this == o)
-                return true;
-            if (!(o instanceof TreeEntry<?, ?> treeEntry))
-                return false;
-            return ObjectKit.equals(this.getKey(), treeEntry.getKey());
-        }
-
-        /**
-         * Returns the hash code value for this object.
-         *
-         * @return the hash code value
-         */
-        @Override
-        public int hashCode() {
-            return Objects.hash(getKey());
-        }
-
-        /**
-         * Creates a shallow node copy using the supplied non-null value, or this node's value when it is null. Parent
-         * and child node objects remain shared rather than being recursively copied.
-         *
-         * @param value The value for the new copied node.
-         * @return The new node.
-         */
-        TreeEntryNode<K, V> copy(final V value) {
-            final TreeEntryNode<K, V> copiedNode = new TreeEntryNode<>(this.parent, this.key,
-                    ObjectKit.defaultIfNull(value, this.value));
-            copiedNode.children.putAll(children);
-            return copiedNode;
+            return curr;
         }
 
     }
@@ -848,6 +848,16 @@ public class LinkedForestMap<K, V> implements ForestMap<K, V> {
         }
 
         /**
+         * Gets the raw wrapped object.
+         *
+         * @return the raw object
+         */
+        @Override
+        public N getRaw() {
+            return entryNode;
+        }
+
+        /**
          * Gets the value of this entry.
          *
          * @return the value
@@ -867,16 +877,6 @@ public class LinkedForestMap<K, V> implements ForestMap<K, V> {
         @Override
         public TreeEntry<K, V> setValue(final TreeEntry<K, V> value) {
             throw new UnsupportedOperationException();
-        }
-
-        /**
-         * Gets the raw wrapped object.
-         *
-         * @return the raw object
-         */
-        @Override
-        public N getRaw() {
-            return entryNode;
         }
 
     }

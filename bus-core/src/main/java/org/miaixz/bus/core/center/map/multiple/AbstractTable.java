@@ -59,6 +59,19 @@ public abstract class AbstractTable<R, C, V> implements Table<R, C, V> {
     }
 
     /**
+     * Returns a {@link Set} view of all cell entries contained in this table. Each element in the returned set is a
+     * {@link Table.Cell}. The set is backed by the table: supported removals and clear operations write through, while
+     * additions are unsupported. Each returned cell is an immutable snapshot rather than a write-through entry.
+     *
+     * @return A set view of the cells contained in this table.
+     */
+    @Override
+    public Set<Cell<R, C, V>> cellSet() {
+        final Set<Cell<R, C, V>> result = cellSet;
+        return (result == null) ? cellSet = new CellSet() : result;
+    }
+
+    /**
      * Compares the specified object with this table for equality. Returns {@code true} if the given object is also a
      * {@code Table} and the two tables represent the same mappings (i.e., their {@link #cellSet()}s are equal).
      *
@@ -88,6 +101,16 @@ public abstract class AbstractTable<R, C, V> implements Table<R, C, V> {
     }
 
     /**
+     * Returns an iterator over the cells in this table.
+     *
+     * @return An {@link Iterator} over {@link Table.Cell} objects.
+     */
+    @Override
+    public Iterator<Cell<R, C, V>> iterator() {
+        return new CellIterator();
+    }
+
+    /**
      * Returns a string representation of this table. The string representation is the same as that of its
      * {@link #rowMap()}.
      *
@@ -109,29 +132,6 @@ public abstract class AbstractTable<R, C, V> implements Table<R, C, V> {
     public Collection<V> values() {
         final Collection<V> result = values;
         return (result == null) ? values = new Values() : result;
-    }
-
-    /**
-     * Returns a {@link Set} view of all cell entries contained in this table. Each element in the returned set is a
-     * {@link Table.Cell}. The set is backed by the table: supported removals and clear operations write through, while
-     * additions are unsupported. Each returned cell is an immutable snapshot rather than a write-through entry.
-     *
-     * @return A set view of the cells contained in this table.
-     */
-    @Override
-    public Set<Cell<R, C, V>> cellSet() {
-        final Set<Cell<R, C, V>> result = cellSet;
-        return (result == null) ? cellSet = new CellSet() : result;
-    }
-
-    /**
-     * Returns an iterator over the cells in this table.
-     *
-     * @return An {@link Iterator} over {@link Table.Cell} objects.
-     */
-    @Override
-    public Iterator<Cell<R, C, V>> iterator() {
-        return new CellIterator();
     }
 
     /**
@@ -175,36 +175,6 @@ public abstract class AbstractTable<R, C, V> implements Table<R, C, V> {
         }
 
         /**
-         * Returns this snapshot's row key.
-         *
-         * @return the captured row key
-         */
-        @Override
-        public R getRowKey() {
-            return rowKey;
-        }
-
-        /**
-         * Returns this snapshot's column key.
-         *
-         * @return the captured column key
-         */
-        @Override
-        public C getColumnKey() {
-            return columnKey;
-        }
-
-        /**
-         * Returns the value captured when this cell was created.
-         *
-         * @return the captured value, possibly null
-         */
-        @Override
-        public V getValue() {
-            return value;
-        }
-
-        /**
          * Compares the specified object with this cell for equality. Returns {@code true} if the given object is also a
          * {@code Cell} and the two cells represent the same row key, column key, and value.
          *
@@ -221,6 +191,36 @@ public abstract class AbstractTable<R, C, V> implements Table<R, C, V> {
                         && ObjectKit.equals(value, other.getValue());
             }
             return false;
+        }
+
+        /**
+         * Returns this snapshot's column key.
+         *
+         * @return the captured column key
+         */
+        @Override
+        public C getColumnKey() {
+            return columnKey;
+        }
+
+        /**
+         * Returns this snapshot's row key.
+         *
+         * @return the captured row key
+         */
+        @Override
+        public R getRowKey() {
+            return rowKey;
+        }
+
+        /**
+         * Returns the value captured when this cell was created.
+         *
+         * @return the captured value, possibly null
+         */
+        @Override
+        public V getValue() {
+            return value;
         }
 
         /**
@@ -252,13 +252,11 @@ public abstract class AbstractTable<R, C, V> implements Table<R, C, V> {
     private class Values extends AbstractCollection<V> {
 
         /**
-         * Projects the table's cell iterator to values while retaining its removal behavior.
-         *
-         * @return an iterator over the current cells' values
+         * Removes all of the elements from this collection.
          */
         @Override
-        public Iterator<V> iterator() {
-            return new TransIterator<>(cellSet().iterator(), Cell::getValue);
+        public void clear() {
+            AbstractTable.this.clear();
         }
 
         /**
@@ -273,11 +271,13 @@ public abstract class AbstractTable<R, C, V> implements Table<R, C, V> {
         }
 
         /**
-         * Removes all of the elements from this collection.
+         * Projects the table's cell iterator to values while retaining its removal behavior.
+         *
+         * @return an iterator over the current cells' values
          */
         @Override
-        public void clear() {
-            AbstractTable.this.clear();
+        public Iterator<V> iterator() {
+            return new TransIterator<>(cellSet().iterator(), Cell::getValue);
         }
 
         /**
@@ -296,6 +296,14 @@ public abstract class AbstractTable<R, C, V> implements Table<R, C, V> {
      * A {@link Set} view of the cells contained in the table.
      */
     private class CellSet extends AbstractSet<Cell<R, C, V>> {
+
+        /**
+         * Removes all of the elements from this collection.
+         */
+        @Override
+        public void clear() {
+            AbstractTable.this.clear();
+        }
 
         /**
          * Tests whether the candidate cell's coordinates exist with an equal value. A stored null value is distinct
@@ -318,6 +326,16 @@ public abstract class AbstractTable<R, C, V> implements Table<R, C, V> {
         }
 
         /**
+         * Returns a table-cell iterator with write-through removal and immutable cell snapshots.
+         *
+         * @return an iterator over the current table cells
+         */
+        @Override
+        public Iterator<Table.Cell<R, C, V>> iterator() {
+            return new AbstractTable<R, C, V>.CellIterator();
+        }
+
+        /**
          * Removes the candidate cell when its coordinates and value match a cell in the table.
          *
          * @param o the candidate cell
@@ -331,24 +349,6 @@ public abstract class AbstractTable<R, C, V> implements Table<R, C, V> {
                 return true;
             }
             return false;
-        }
-
-        /**
-         * Removes all of the elements from this collection.
-         */
-        @Override
-        public void clear() {
-            AbstractTable.this.clear();
-        }
-
-        /**
-         * Returns a table-cell iterator with write-through removal and immutable cell snapshots.
-         *
-         * @return an iterator over the current table cells
-         */
-        @Override
-        public Iterator<Table.Cell<R, C, V>> iterator() {
-            return new AbstractTable<R, C, V>.CellIterator();
         }
 
         /**

@@ -165,70 +165,70 @@ public final class TencentSecretProvider implements SecretProvider {
     }
 
     /**
-     * Unwraps the Tencent Response object and checks business errors that can be returned with HTTP 200.
+     * Returns the immutable set of supported read modes. Advertising a capability does not grant authorization.
      *
-     * @param body decoded backend JSON object; raw error messages must not escape this boundary
-     * @return validated response envelope
-     * @throws CryptoException if the response lacks a valid Tencent response envelope
+     * @return supported backend operations
      */
-    private static Map<?, ?> response(Map<?, ?> body) {
-        if (!(body.get("Response") instanceof Map<?, ?> response)) {
+    @Override
+    public Set<SecretProvider.Capability> capabilities() {
+        return Set.of(SecretProvider.Capability.READ_CURRENT, SecretProvider.Capability.READ_VERSION);
+    }
+
+    /**
+     * Reads the complete backend payload using fresh credentials per HTTP attempt. Validates the actual version and
+     * lifetime before returning; field extraction belongs to the manager.
+     *
+     * @param reference backend reference; field extraction is performed by the manager
+     * @param context   authenticated caller identity and absolute request deadline; never populated from an untrusted
+     *                  reference
+     * @return caller-owned material with the actual backend version
+     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
+     *                                                               representation is not permitted
+     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
+     *                                                               checks fail; inspect the exception type;
+     *                                                               diagnostics are deliberately sanitized
+     */
+    @Override
+    public SecretMaterial read(SecretReference reference, SecretContext context) {
+        String selected = reference.version() != null ? reference.version() : "SSM_Current";
+        if (reference.version() != null && "SSM_Current".equals(selected)) {
+            throw new CryptoException("Invalid secret reference");
+        }
+        Map<?, ?> response = CloudProtocol.exchange(
+                attempt -> request(reference.resource(), selected, attempt),
+                context,
+                TencentSecretProvider::error,
+                TencentSecretProvider::retryable,
+                TencentSecretProvider::response);
+        if (!reference.resource().equals(CloudProtocol.required(response, "SecretName"))) {
             throw new CryptoException("Secret backend is unavailable");
         }
-        if (response.containsKey("Error")) {
-            throw error(Http.Status.OK, body);
+        String actual = CloudProtocol.required(response, "VersionId");
+        if (actual.isBlank() || "SSM_Current".equals(actual)) {
+            throw new CryptoException("Secret backend is unavailable");
         }
-        return response;
+        if (reference.version() != null && !selected.equals(actual)) {
+            throw new CryptoException("Requested secret version was not returned");
+        }
+        Object binaryValue = response.get("SecretBinary");
+        if (binaryValue != null && !(binaryValue instanceof String)) {
+            throw new CryptoException("Secret backend is unavailable");
+        }
+        if (binaryValue instanceof String binary && !binary.isEmpty()) {
+            throw new CryptoException("Secret operation or payload is not supported");
+        }
+        context.checkDeadline();
+        return CloudProtocol.material(CloudProtocol.required(response, "SecretString"), actual, generation);
     }
 
     /**
-     * Handles native Tencent throttling and internal failures, including Error envelopes returned with HTTP 200. Other
-     * business errors remain terminal and are not inferred from the public exception type.
+     * Returns the stable provider identifier used to validate connection bindings.
      *
-     * @param status native HTTP status
-     * @param body   decoded root response object
-     * @return true for native throttling/internal failures or transient HTTP status without a terminal business code
+     * @return provider type identifier
      */
-    private static boolean retryable(int status, Map<?, ?> body) {
-        Map<?, ?> response = body.get("Response") instanceof Map<?, ?> nested ? nested : body;
-        Map<?, ?> error = response.get("Error") instanceof Map<?, ?> nested ? nested : response;
-        String code = error.get("Code") instanceof String text ? text : Normal.EMPTY;
-        if (!code.isEmpty()) {
-            return code.startsWith("RequestLimitExceeded") || code.startsWith("LimitExceeded")
-                    || code.startsWith("InternalError");
-        }
-        return CloudProtocol.retryableStatus(status);
-    }
-
-    /**
-     * Maps platform error codes and HTTP status into sanitized exceptions without exposing remote messages or resource
-     * details.
-     *
-     * @param status HTTP response status
-     * @param body   decoded backend JSON object; raw error messages must not escape this boundary
-     * @return sanitized platform failure
-     */
-    private static UncheckedException error(int status, Map<?, ?> body) {
-        Map<?, ?> response = body.get("Response") instanceof Map<?, ?> nested ? nested : body;
-        Map<?, ?> error = response.get("Error") instanceof Map<?, ?> nested ? nested : response;
-        String code = error.get("Code") instanceof String text ? text : Normal.EMPTY;
-        if (code.startsWith("AuthFailure") || code.startsWith("UnauthorizedOperation")
-                || code.startsWith("OperationDenied") || code.equals("ResourceUnavailable.ResourceDisabled")) {
-            return new ForbiddenException("Secret access denied");
-        }
-        if (code.startsWith("RequestLimitExceeded") || code.startsWith("LimitExceeded")) {
-            return new CryptoException("Secret backend is rate limited");
-        }
-        if (code.startsWith("ResourceNotFound") || code.equals("ResourceUnavailable.ResourcePendingDeleted")) {
-            return new CryptoException("Secret not found");
-        }
-        if (code.startsWith("InvalidParameter") || code.startsWith("MissingParameter")) {
-            return new CryptoException("Invalid secret reference");
-        }
-        if (code.startsWith("UnsupportedOperation") || code.equals("ResourceUnavailable.NotPurchased")) {
-            return new CryptoException("Secret operation or payload is not supported");
-        }
-        return CloudProtocol.restError(status, body);
+    @Override
+    public String type() {
+        return "TENCENT";
     }
 
     /**
@@ -288,70 +288,34 @@ public final class TencentSecretProvider implements SecretProvider {
     }
 
     /**
-     * Returns the stable provider identifier used to validate connection bindings.
+     * Maps platform error codes and HTTP status into sanitized exceptions without exposing remote messages or resource
+     * details.
      *
-     * @return provider type identifier
+     * @param status HTTP response status
+     * @param body   decoded backend JSON object; raw error messages must not escape this boundary
+     * @return sanitized platform failure
      */
-    @Override
-    public String type() {
-        return "TENCENT";
-    }
-
-    /**
-     * Returns the immutable set of supported read modes. Advertising a capability does not grant authorization.
-     *
-     * @return supported backend operations
-     */
-    @Override
-    public Set<SecretProvider.Capability> capabilities() {
-        return Set.of(SecretProvider.Capability.READ_CURRENT, SecretProvider.Capability.READ_VERSION);
-    }
-
-    /**
-     * Reads the complete backend payload using fresh credentials per HTTP attempt. Validates the actual version and
-     * lifetime before returning; field extraction belongs to the manager.
-     *
-     * @param reference backend reference; field extraction is performed by the manager
-     * @param context   authenticated caller identity and absolute request deadline; never populated from an untrusted
-     *                  reference
-     * @return caller-owned material with the actual backend version
-     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
-     *                                                               representation is not permitted
-     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
-     *                                                               checks fail; inspect the exception type;
-     *                                                               diagnostics are deliberately sanitized
-     */
-    @Override
-    public SecretMaterial read(SecretReference reference, SecretContext context) {
-        String selected = reference.version() != null ? reference.version() : "SSM_Current";
-        if (reference.version() != null && "SSM_Current".equals(selected)) {
-            throw new CryptoException("Invalid secret reference");
+    private static UncheckedException error(int status, Map<?, ?> body) {
+        Map<?, ?> response = body.get("Response") instanceof Map<?, ?> nested ? nested : body;
+        Map<?, ?> error = response.get("Error") instanceof Map<?, ?> nested ? nested : response;
+        String code = error.get("Code") instanceof String text ? text : Normal.EMPTY;
+        if (code.startsWith("AuthFailure") || code.startsWith("UnauthorizedOperation")
+                || code.startsWith("OperationDenied") || code.equals("ResourceUnavailable.ResourceDisabled")) {
+            return new ForbiddenException("Secret access denied");
         }
-        Map<?, ?> response = CloudProtocol.exchange(
-                attempt -> request(reference.resource(), selected, attempt),
-                context,
-                TencentSecretProvider::error,
-                TencentSecretProvider::retryable,
-                TencentSecretProvider::response);
-        if (!reference.resource().equals(CloudProtocol.required(response, "SecretName"))) {
-            throw new CryptoException("Secret backend is unavailable");
+        if (code.startsWith("RequestLimitExceeded") || code.startsWith("LimitExceeded")) {
+            return new CryptoException("Secret backend is rate limited");
         }
-        String actual = CloudProtocol.required(response, "VersionId");
-        if (actual.isBlank() || "SSM_Current".equals(actual)) {
-            throw new CryptoException("Secret backend is unavailable");
+        if (code.startsWith("ResourceNotFound") || code.equals("ResourceUnavailable.ResourcePendingDeleted")) {
+            return new CryptoException("Secret not found");
         }
-        if (reference.version() != null && !selected.equals(actual)) {
-            throw new CryptoException("Requested secret version was not returned");
+        if (code.startsWith("InvalidParameter") || code.startsWith("MissingParameter")) {
+            return new CryptoException("Invalid secret reference");
         }
-        Object binaryValue = response.get("SecretBinary");
-        if (binaryValue != null && !(binaryValue instanceof String)) {
-            throw new CryptoException("Secret backend is unavailable");
+        if (code.startsWith("UnsupportedOperation") || code.equals("ResourceUnavailable.NotPurchased")) {
+            return new CryptoException("Secret operation or payload is not supported");
         }
-        if (binaryValue instanceof String binary && !binary.isEmpty()) {
-            throw new CryptoException("Secret operation or payload is not supported");
-        }
-        context.checkDeadline();
-        return CloudProtocol.material(CloudProtocol.required(response, "SecretString"), actual, generation);
+        return CloudProtocol.restError(status, body);
     }
 
     /**
@@ -377,6 +341,42 @@ public final class TencentSecretProvider implements SecretProvider {
             headers.forEach(request::header);
             return request;
         }
+    }
+
+    /**
+     * Unwraps the Tencent Response object and checks business errors that can be returned with HTTP 200.
+     *
+     * @param body decoded backend JSON object; raw error messages must not escape this boundary
+     * @return validated response envelope
+     * @throws CryptoException if the response lacks a valid Tencent response envelope
+     */
+    private static Map<?, ?> response(Map<?, ?> body) {
+        if (!(body.get("Response") instanceof Map<?, ?> response)) {
+            throw new CryptoException("Secret backend is unavailable");
+        }
+        if (response.containsKey("Error")) {
+            throw error(Http.Status.OK, body);
+        }
+        return response;
+    }
+
+    /**
+     * Handles native Tencent throttling and internal failures, including Error envelopes returned with HTTP 200. Other
+     * business errors remain terminal and are not inferred from the public exception type.
+     *
+     * @param status native HTTP status
+     * @param body   decoded root response object
+     * @return true for native throttling/internal failures or transient HTTP status without a terminal business code
+     */
+    private static boolean retryable(int status, Map<?, ?> body) {
+        Map<?, ?> response = body.get("Response") instanceof Map<?, ?> nested ? nested : body;
+        Map<?, ?> error = response.get("Error") instanceof Map<?, ?> nested ? nested : response;
+        String code = error.get("Code") instanceof String text ? text : Normal.EMPTY;
+        if (!code.isEmpty()) {
+            return code.startsWith("RequestLimitExceeded") || code.startsWith("LimitExceeded")
+                    || code.startsWith("InternalError");
+        }
+        return CloudProtocol.retryableStatus(status);
     }
 
 }

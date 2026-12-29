@@ -102,55 +102,6 @@ public class BatchResult {
     }
 
     /**
-     * Records one inserted entry.
-     */
-    public void recordInsert() {
-        total++;
-        successCount++;
-        insertedCount++;
-    }
-
-    /**
-     * Records one updated entry.
-     */
-    public void recordUpdate() {
-        total++;
-        successCount++;
-        updatedCount++;
-    }
-
-    /**
-     * Records one deleted entry.
-     */
-    public void recordDelete() {
-        total++;
-        successCount++;
-        deletedCount++;
-    }
-
-    /**
-     * Records one skipped entry.
-     */
-    public void recordSkip() {
-        total++;
-        successCount++;
-        skippedCount++;
-    }
-
-    /**
-     * Records one failed entry.
-     *
-     * @param failure failure item
-     */
-    public void recordFailure(Failure failure) {
-        total++;
-        failCount++;
-        if (failure != null) {
-            errors.add(failure);
-        }
-    }
-
-    /**
      * Merges one result into the current aggregate result.
      *
      * @param other other batch result
@@ -173,6 +124,55 @@ public class BatchResult {
         if (other.warnings != null && !other.warnings.isEmpty()) {
             warnings.addAll(other.warnings);
         }
+    }
+
+    /**
+     * Records one deleted entry.
+     */
+    public void recordDelete() {
+        total++;
+        successCount++;
+        deletedCount++;
+    }
+
+    /**
+     * Records one failed entry.
+     *
+     * @param failure failure item
+     */
+    public void recordFailure(Failure failure) {
+        total++;
+        failCount++;
+        if (failure != null) {
+            errors.add(failure);
+        }
+    }
+
+    /**
+     * Records one inserted entry.
+     */
+    public void recordInsert() {
+        total++;
+        successCount++;
+        insertedCount++;
+    }
+
+    /**
+     * Records one skipped entry.
+     */
+    public void recordSkip() {
+        total++;
+        successCount++;
+        skippedCount++;
+    }
+
+    /**
+     * Records one updated entry.
+     */
+    public void recordUpdate() {
+        total++;
+        successCount++;
+        updatedCount++;
     }
 
     /**

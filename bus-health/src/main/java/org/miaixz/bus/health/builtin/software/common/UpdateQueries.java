@@ -57,6 +57,54 @@ public final class UpdateQueries {
     }
 
     /**
+     * Classifies updates with a vulnerability audit, run on the installed and on the available versions, as
+     * {@code name-version}. An update is a security update when the installed version is vulnerable and the available
+     * version is not. An update whose installed version is not known is left unclassified, as are all of them if the
+     * audit fails. The two sets of versions are audited separately, since {@code pkg audit} checks only the first
+     * version it is given of each package.
+     *
+     * @param updates    the updates, with an unknown classification
+     * @param audit      the audit command, to which the packages are appended
+     * @param vulnerable parses a line of the audit's output into the {@code name-version} it reports vulnerable, or
+     *                   {@code null} for a line that reports none
+     * @return the updates, classified
+     */
+    public static List<SoftwareUpdate> classifyByAudit(
+            List<SoftwareUpdate> updates,
+            String[] audit,
+            Function<String, String> vulnerable) {
+        List<String> installed = new ArrayList<>();
+        List<String> available = new ArrayList<>();
+        for (SoftwareUpdate update : updates) {
+            if (!update.getInstalledVersion().isEmpty()) {
+                installed.add(update.getName() + '-' + update.getInstalledVersion());
+                available.add(update.getName() + '-' + update.getAvailableVersion());
+            }
+        }
+        if (installed.isEmpty()) {
+            return updates;
+        }
+        Set<String> found = audit(audit, installed, vulnerable);
+        Set<String> foundAvailable = found == null ? null : audit(audit, available, vulnerable);
+        if (found == null || foundAvailable == null) {
+            return updates;
+        }
+        found.addAll(foundAvailable);
+        return classify(updates, found);
+    }
+
+    /**
+     * Lists a directory.
+     *
+     * @param dir the directory
+     * @return its entries, or an empty array if it does not exist or cannot be read
+     */
+    public static File[] listFiles(File dir) {
+        File[] files = dir.listFiles();
+        return files == null ? new File[0] : files;
+    }
+
+    /**
      * Runs an update query and pairs its result with the last-checked time. The time is read by the caller before the
      * query runs, so that a refresh finishing during the query can make the time older than the list, but never newer.
      *
@@ -105,40 +153,28 @@ public final class UpdateQueries {
     }
 
     /**
-     * Classifies updates with a vulnerability audit, run on the installed and on the available versions, as
-     * {@code name-version}. An update is a security update when the installed version is vulnerable and the available
-     * version is not. An update whose installed version is not known is left unclassified, as are all of them if the
-     * audit fails. The two sets of versions are audited separately, since {@code pkg audit} checks only the first
-     * version it is given of each package.
+     * Classifies updates from the set of vulnerable packages. An update is a security update when the installed version
+     * is vulnerable and the available version is not; an update whose installed version is not known stays
+     * unclassified.
      *
-     * @param updates    the updates, with an unknown classification
-     * @param audit      the audit command, to which the packages are appended
-     * @param vulnerable parses a line of the audit's output into the {@code name-version} it reports vulnerable, or
-     *                   {@code null} for a line that reports none
+     * @param updates    the updates
+     * @param vulnerable the vulnerable packages, as {@code name-version}
      * @return the updates, classified
      */
-    public static List<SoftwareUpdate> classifyByAudit(
-            List<SoftwareUpdate> updates,
-            String[] audit,
-            Function<String, String> vulnerable) {
-        List<String> installed = new ArrayList<>();
-        List<String> available = new ArrayList<>();
+    static List<SoftwareUpdate> classify(List<SoftwareUpdate> updates, Set<String> vulnerable) {
+        List<SoftwareUpdate> classified = new ArrayList<>();
         for (SoftwareUpdate update : updates) {
+            Classification classification = Classification.UNKNOWN;
             if (!update.getInstalledVersion().isEmpty()) {
-                installed.add(update.getName() + '-' + update.getInstalledVersion());
-                available.add(update.getName() + '-' + update.getAvailableVersion());
+                boolean fixes = vulnerable.contains(update.getName() + '-' + update.getInstalledVersion())
+                        && !vulnerable.contains(update.getName() + '-' + update.getAvailableVersion());
+                classification = fixes ? Classification.SECURITY : Classification.OTHER;
             }
+            classified.add(
+                    new SoftwareUpdate(update.getName(), update.getInstalledVersion(), update.getAvailableVersion(),
+                            classification, update.getAdditionalInfo()));
         }
-        if (installed.isEmpty()) {
-            return updates;
-        }
-        Set<String> found = audit(audit, installed, vulnerable);
-        Set<String> foundAvailable = found == null ? null : audit(audit, available, vulnerable);
-        if (found == null || foundAvailable == null) {
-            return updates;
-        }
-        found.addAll(foundAvailable);
-        return classify(updates, found);
+        return classified;
     }
 
     /**
@@ -168,42 +204,6 @@ public final class UpdateQueries {
             return null;
         }
         return found;
-    }
-
-    /**
-     * Classifies updates from the set of vulnerable packages. An update is a security update when the installed version
-     * is vulnerable and the available version is not; an update whose installed version is not known stays
-     * unclassified.
-     *
-     * @param updates    the updates
-     * @param vulnerable the vulnerable packages, as {@code name-version}
-     * @return the updates, classified
-     */
-    static List<SoftwareUpdate> classify(List<SoftwareUpdate> updates, Set<String> vulnerable) {
-        List<SoftwareUpdate> classified = new ArrayList<>();
-        for (SoftwareUpdate update : updates) {
-            Classification classification = Classification.UNKNOWN;
-            if (!update.getInstalledVersion().isEmpty()) {
-                boolean fixes = vulnerable.contains(update.getName() + '-' + update.getInstalledVersion())
-                        && !vulnerable.contains(update.getName() + '-' + update.getAvailableVersion());
-                classification = fixes ? Classification.SECURITY : Classification.OTHER;
-            }
-            classified.add(
-                    new SoftwareUpdate(update.getName(), update.getInstalledVersion(), update.getAvailableVersion(),
-                            classification, update.getAdditionalInfo()));
-        }
-        return classified;
-    }
-
-    /**
-     * Lists a directory.
-     *
-     * @param dir the directory
-     * @return its entries, or an empty array if it does not exist or cannot be read
-     */
-    public static File[] listFiles(File dir) {
-        File[] files = dir.listFiles();
-        return files == null ? new File[0] : files;
     }
 
 }

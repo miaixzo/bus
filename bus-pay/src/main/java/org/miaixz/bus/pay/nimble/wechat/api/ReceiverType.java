@@ -58,21 +58,21 @@ public enum ReceiverType {
     }
 
     /**
-     * Gets the type identifier string.
-     *
-     * @return The type identifier string.
-     */
-    public String getType() {
-        return type;
-    }
-
-    /**
      * Returns the type identifier string.
      *
      * @return The type identifier string.
      */
     @Override
     public String toString() {
+        return type;
+    }
+
+    /**
+     * Gets the type identifier string.
+     *
+     * @return The type identifier string.
+     */
+    public String getType() {
         return type;
     }
 

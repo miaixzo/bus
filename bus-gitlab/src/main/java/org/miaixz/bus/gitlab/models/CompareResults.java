@@ -68,6 +68,17 @@ public class CompareResults implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the commit.
      *
      * @return the result
@@ -75,16 +86,6 @@ public class CompareResults implements Serializable {
 
     public Commit getCommit() {
         return commit;
-    }
-
-    /**
-     * Sets the commit.
-     *
-     * @param commit the commit value
-     */
-
-    public void setCommit(Commit commit) {
-        this.commit = commit;
     }
 
     /**
@@ -98,33 +99,13 @@ public class CompareResults implements Serializable {
     }
 
     /**
-     * Sets the commits.
-     *
-     * @param commits the commits value
-     */
-
-    public void setCommits(List<Commit> commits) {
-        this.commits = commits;
-    }
-
-    /**
-     * Returns the diffs.
+     * Returns the compare same ref.
      *
      * @return the result
      */
 
-    public List<Diff> getDiffs() {
-        return diffs;
-    }
-
-    /**
-     * Sets the diffs.
-     *
-     * @param diffs the diffs value
-     */
-
-    public void setDiffs(List<Diff> diffs) {
-        this.diffs = diffs;
+    public Boolean getCompareSameRef() {
+        return compareSameRef;
     }
 
     /**
@@ -138,23 +119,33 @@ public class CompareResults implements Serializable {
     }
 
     /**
-     * Sets the compare timeout.
-     *
-     * @param compareTimeout the compare timeout value
-     */
-
-    public void setCompareTimeout(Boolean compareTimeout) {
-        this.compareTimeout = compareTimeout;
-    }
-
-    /**
-     * Returns the compare same ref.
+     * Returns the diffs.
      *
      * @return the result
      */
 
-    public Boolean getCompareSameRef() {
-        return compareSameRef;
+    public List<Diff> getDiffs() {
+        return diffs;
+    }
+
+    /**
+     * Sets the commit.
+     *
+     * @param commit the commit value
+     */
+
+    public void setCommit(Commit commit) {
+        this.commit = commit;
+    }
+
+    /**
+     * Sets the commits.
+     *
+     * @param commits the commits value
+     */
+
+    public void setCommits(List<Commit> commits) {
+        this.commits = commits;
     }
 
     /**
@@ -168,14 +159,23 @@ public class CompareResults implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the compare timeout.
      *
-     * @return the result
+     * @param compareTimeout the compare timeout value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setCompareTimeout(Boolean compareTimeout) {
+        this.compareTimeout = compareTimeout;
+    }
+
+    /**
+     * Sets the diffs.
+     *
+     * @param diffs the diffs value
+     */
+
+    public void setDiffs(List<Diff> diffs) {
+        this.diffs = diffs;
     }
 
 }

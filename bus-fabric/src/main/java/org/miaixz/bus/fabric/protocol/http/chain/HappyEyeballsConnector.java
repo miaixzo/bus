@@ -60,21 +60,6 @@ final class HappyEyeballsConnector {
     }
 
     /**
-     * Converts asynchronous wrapper failures to the protocol runtime exception.
-     *
-     * @param cause failure that may wrap the original cause
-     * @return protocol runtime exception with asynchronous wrapper failures unwrapped
-     */
-    private static RuntimeException unwrap(final Throwable cause) {
-        Throwable current = cause;
-        while (current instanceof CompletionException || current instanceof ExecutionException) {
-            current = current.getCause();
-        }
-        return current instanceof RuntimeException runtime ? runtime
-                : new SocketException("Socket connect failed", current);
-    }
-
-    /**
      * Races the selected address candidates and cancels every loser immediately after the first success.
      *
      * @param candidates stable candidate order
@@ -215,6 +200,30 @@ final class HappyEyeballsConnector {
     }
 
     /**
+     * Converts asynchronous wrapper failures to the protocol runtime exception.
+     *
+     * @param cause failure that may wrap the original cause
+     * @return protocol runtime exception with asynchronous wrapper failures unwrapped
+     */
+    private static RuntimeException unwrap(final Throwable cause) {
+        Throwable current = cause;
+        while (current instanceof CompletionException || current instanceof ExecutionException) {
+            current = current.getCause();
+        }
+        return current instanceof RuntimeException runtime ? runtime
+                : new SocketException("Socket connect failed", current);
+    }
+
+    /**
+     * Winning candidate.
+     *
+     * @param connection opened connection
+     * @param candidate  resolved winning address
+     */
+    record Result(Connection connection, InetAddress candidate) {
+    }
+
+    /**
      * Blocking attempt executed only on the Dispatcher background channel.
      */
     @FunctionalInterface
@@ -229,15 +238,6 @@ final class HappyEyeballsConnector {
          */
         Connection connect(InetAddress candidate, long deadline);
 
-    }
-
-    /**
-     * Winning candidate.
-     *
-     * @param connection opened connection
-     * @param candidate  resolved winning address
-     */
-    record Result(Connection connection, InetAddress candidate) {
     }
 
 }

@@ -84,94 +84,6 @@ public class ScimDiscoveryService {
     }
 
     /**
-     * Creates one standard authentication mechanism citation.
-     *
-     * @param type        registered mechanism type
-     * @param name        standard human-readable name
-     * @param description non-sensitive mechanism description
-     * @param rfc         lowercase RFC document identifier
-     * @return immutable authentication mechanism
-     */
-    private static ServiceProviderConfig.AuthenticationMechanism mechanism(
-            final String type,
-            final String name,
-            final String description,
-            final String rfc) {
-        return new ServiceProviderConfig.AuthenticationMechanism(type, name, description,
-                Optional.of("https://www.rfc-editor.org/rfc/" + rfc), Optional.empty());
-    }
-
-    /**
-     * Requires non-null discovery invocation arguments.
-     *
-     * @param context immutable invocation context
-     * @param timeout shared timeout
-     */
-    private static void requireInvocation(final Context context, final Timeout timeout) {
-        Assert.notNull(context, "SCIM discovery context must not be null");
-        Assert.notNull(timeout, "SCIM discovery timeout must not be null");
-    }
-
-    /**
-     * Creates a non-sensitive shared Bus failure.
-     *
-     * @param code        shared Bus error code
-     * @param description safe diagnostic description
-     * @return closed failure value
-     */
-    private static Outcome.Failure failure(final Errors code, final String description) {
-        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates a discovery timeout failure.
-     *
-     * @param operation standard discovery operation name
-     * @return safe timeout failure
-     */
-    private static Outcome.Failure timeoutFailure(final String operation) {
-        return failure(ErrorCode._408, "SCIM " + operation + " has no remaining timeout");
-    }
-
-    /**
-     * Creates a discovery store failure.
-     *
-     * @param operation standard discovery operation name
-     * @return safe store failure
-     */
-    private static Outcome.Failure storeFailure(final String operation) {
-        return failure(ErrorCode._500, "SCIM " + operation + " store result is invalid");
-    }
-
-    /**
-     * Creates a completed stage with inferred success type.
-     *
-     * @param outcome completed outcome
-     * @param <T>     success type
-     * @return completed asynchronous stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Generates the standard ServiceProviderConfig resource from validated SCIM Service Provider options.
-     *
-     * @param context immutable invocation context
-     * @param timeout shared end-to-end timeout
-     * @return completed stage containing ServiceProviderConfig or a timeout failure
-     */
-    public CompletionStage<Outcome<ServiceProviderConfig>> serviceProviderConfig(
-            final Context context,
-            final Timeout timeout) {
-        requireInvocation(context, timeout);
-        if (timeout.expired()) {
-            return completed(Outcome.failed(timeoutFailure("ServiceProviderConfig")));
-        }
-        return completed(Outcome.succeeded(options.serviceProviderConfig()));
-    }
-
-    /**
      * Loads the standard ResourceType ListResponse from the external catalog.
      *
      * @param context immutable invocation context
@@ -212,6 +124,23 @@ public class ScimDiscoveryService {
     }
 
     /**
+     * Generates the standard ServiceProviderConfig resource from validated SCIM Service Provider options.
+     *
+     * @param context immutable invocation context
+     * @param timeout shared end-to-end timeout
+     * @return completed stage containing ServiceProviderConfig or a timeout failure
+     */
+    public CompletionStage<Outcome<ServiceProviderConfig>> serviceProviderConfig(
+            final Context context,
+            final Timeout timeout) {
+        requireInvocation(context, timeout);
+        if (timeout.expired()) {
+            return completed(Outcome.failed(timeoutFailure("ServiceProviderConfig")));
+        }
+        return completed(Outcome.succeeded(options.serviceProviderConfig()));
+    }
+
+    /**
      * Builds authentication mechanism resources in stable registered-value order.
      *
      * @return immutable standard authentication mechanism list
@@ -220,6 +149,28 @@ public class ScimDiscoveryService {
         final List<ServiceProviderConfig.AuthenticationMechanism> result = new ArrayList<>();
         result.addAll(options.serviceProviderConfig().authenticationSchemes());
         return List.copyOf(result);
+    }
+
+    /**
+     * Creates a completed stage with inferred success type.
+     *
+     * @param outcome completed outcome
+     * @param <T>     success type
+     * @return completed asynchronous stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Tests whether the schema catalog includes every enabled core resource schema.
+     *
+     * @param schemaIds returned schema identifiers
+     * @return whether all enabled core schemas are present
+     */
+    private boolean containsRequiredSchemas(final Set<String> schemaIds) {
+        return (!options.supports(Scim.ResourceTypes.USER) || schemaIds.contains(Scim.USER_SCHEMA))
+                && (!options.supports(Scim.ResourceTypes.GROUP) || schemaIds.contains(Scim.GROUP_SCHEMA));
     }
 
     /**
@@ -274,14 +225,63 @@ public class ScimDiscoveryService {
     }
 
     /**
-     * Tests whether the schema catalog includes every enabled core resource schema.
+     * Creates a non-sensitive shared Bus failure.
      *
-     * @param schemaIds returned schema identifiers
-     * @return whether all enabled core schemas are present
+     * @param code        shared Bus error code
+     * @param description safe diagnostic description
+     * @return closed failure value
      */
-    private boolean containsRequiredSchemas(final Set<String> schemaIds) {
-        return (!options.supports(Scim.ResourceTypes.USER) || schemaIds.contains(Scim.USER_SCHEMA))
-                && (!options.supports(Scim.ResourceTypes.GROUP) || schemaIds.contains(Scim.GROUP_SCHEMA));
+    private static Outcome.Failure failure(final Errors code, final String description) {
+        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
+    }
+
+    /**
+     * Creates one standard authentication mechanism citation.
+     *
+     * @param type        registered mechanism type
+     * @param name        standard human-readable name
+     * @param description non-sensitive mechanism description
+     * @param rfc         lowercase RFC document identifier
+     * @return immutable authentication mechanism
+     */
+    private static ServiceProviderConfig.AuthenticationMechanism mechanism(
+            final String type,
+            final String name,
+            final String description,
+            final String rfc) {
+        return new ServiceProviderConfig.AuthenticationMechanism(type, name, description,
+                Optional.of("https://www.rfc-editor.org/rfc/" + rfc), Optional.empty());
+    }
+
+    /**
+     * Requires non-null discovery invocation arguments.
+     *
+     * @param context immutable invocation context
+     * @param timeout shared timeout
+     */
+    private static void requireInvocation(final Context context, final Timeout timeout) {
+        Assert.notNull(context, "SCIM discovery context must not be null");
+        Assert.notNull(timeout, "SCIM discovery timeout must not be null");
+    }
+
+    /**
+     * Creates a discovery store failure.
+     *
+     * @param operation standard discovery operation name
+     * @return safe store failure
+     */
+    private static Outcome.Failure storeFailure(final String operation) {
+        return failure(ErrorCode._500, "SCIM " + operation + " store result is invalid");
+    }
+
+    /**
+     * Creates a discovery timeout failure.
+     *
+     * @param operation standard discovery operation name
+     * @return safe timeout failure
+     */
+    private static Outcome.Failure timeoutFailure(final String operation) {
+        return failure(ErrorCode._408, "SCIM " + operation + " has no remaining timeout");
     }
 
 }

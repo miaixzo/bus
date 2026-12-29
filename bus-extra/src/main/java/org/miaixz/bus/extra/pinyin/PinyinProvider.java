@@ -36,12 +36,29 @@ import org.miaixz.bus.core.xyz.StringKit;
 public interface PinyinProvider extends Provider<String> {
 
     /**
-     * Returns the stable, case-insensitive provider name used for named SPI selection.
+     * Converts a single character to its Pinyin first letter. If the character is a Chinese character, its Pinyin's
+     * first letter is returned; otherwise, the character itself is returned.
      *
-     * @return non-blank Pinyin provider name without a {@code Provider} suffix
+     * @param c The character to convert.
+     * @return The first letter of the Pinyin for the Chinese character, or the character itself if not Chinese.
      */
-    @Override
-    String type();
+    default char getFirstLetter(final char c) {
+        return getPinyin(c).charAt(0);
+    }
+
+    /**
+     * Converts a string to its Pinyin first letters, with a custom separator. Non-Chinese characters remain as is.
+     *
+     * @param str       The input string.
+     * @param separator The separator to use between each first letter.
+     * @return The string composed of the first letters of Pinyin for Chinese characters, and original characters for
+     *         others.
+     */
+    default String getFirstLetter(final String str, final String separator) {
+        final String splitSeparator = StringKit.isEmpty(separator) ? Symbol.HASH : separator;
+        final List<String> split = CharsBacker.split(getPinyin(str, splitSeparator), splitSeparator);
+        return CollKit.join(split, separator, (s) -> String.valueOf(!s.isEmpty() ? s.charAt(0) : Normal.EMPTY));
+    }
 
     /**
      * Converts a single character to its Pinyin. If the character is a Chinese character, its uppercase Pinyin is
@@ -87,28 +104,11 @@ public interface PinyinProvider extends Provider<String> {
     String getPinyin(String text, String separator, boolean tone);
 
     /**
-     * Converts a single character to its Pinyin first letter. If the character is a Chinese character, its Pinyin's
-     * first letter is returned; otherwise, the character itself is returned.
+     * Returns the stable, case-insensitive provider name used for named SPI selection.
      *
-     * @param c The character to convert.
-     * @return The first letter of the Pinyin for the Chinese character, or the character itself if not Chinese.
+     * @return non-blank Pinyin provider name without a {@code Provider} suffix
      */
-    default char getFirstLetter(final char c) {
-        return getPinyin(c).charAt(0);
-    }
-
-    /**
-     * Converts a string to its Pinyin first letters, with a custom separator. Non-Chinese characters remain as is.
-     *
-     * @param str       The input string.
-     * @param separator The separator to use between each first letter.
-     * @return The string composed of the first letters of Pinyin for Chinese characters, and original characters for
-     *         others.
-     */
-    default String getFirstLetter(final String str, final String separator) {
-        final String splitSeparator = StringKit.isEmpty(separator) ? Symbol.HASH : separator;
-        final List<String> split = CharsBacker.split(getPinyin(str, splitSeparator), splitSeparator);
-        return CollKit.join(split, separator, (s) -> String.valueOf(!s.isEmpty() ? s.charAt(0) : Normal.EMPTY));
-    }
+    @Override
+    String type();
 
 }

@@ -88,149 +88,6 @@ public class AioGroup implements AutoCloseable {
     }
 
     /**
-     * Creates a group with an owned dispatcher.
-     *
-     * @param ioThreads JDK asynchronous channel group thread count
-     * @return active group
-     */
-    public static AioGroup create(final int ioThreads) {
-        return create(validateThreadCount(ioThreads), Dispatcher.create(), true);
-    }
-
-    /**
-     * Creates a group with a borrowed dispatcher.
-     *
-     * @param ioThreads  JDK asynchronous channel group thread count
-     * @param dispatcher borrowed runtime dispatcher
-     * @return active group
-     */
-    public static AioGroup create(final int ioThreads, final Dispatcher dispatcher) {
-        return create(ioThreads, dispatcher, false);
-    }
-
-    /**
-     * Creates a group with the requested dispatcher ownership.
-     *
-     * @param ioThreads      JDK asynchronous channel group thread count
-     * @param dispatcher     runtime dispatcher
-     * @param ownsDispatcher true when this group owns the dispatcher lifecycle
-     * @return active group
-     */
-    private static AioGroup create(final int ioThreads, final Dispatcher dispatcher, final boolean ownsDispatcher) {
-        final int checkedThreads = validateThreadCount(ioThreads);
-        final Dispatcher checkedDispatcher = Assert
-                .notNull(dispatcher, () -> new ValidateException("Dispatcher must not be null"));
-        AsynchronousChannelGroup group = null;
-        try {
-            group = AsynchronousChannelGroup
-                    .withFixedThreadPool(checkedThreads, task -> ThreadKit.newThread(task, "fabric-aio-channel", true));
-            return new AioGroup(group, checkedDispatcher, ownsDispatcher);
-        } catch (final IOException | RuntimeException e) {
-            closeAfterCreateFailure(group, checkedDispatcher, ownsDispatcher, e);
-            throw new InternalException("Unable to create AIO group", e);
-        }
-    }
-
-    /**
-     * Closes partially created resources before reporting a factory failure.
-     *
-     * @param group          JDK group, when created
-     * @param dispatcher     runtime dispatcher
-     * @param ownsDispatcher true when the dispatcher was created for this group
-     * @param cause          creation failure receiving cleanup failures as suppressed exceptions
-     */
-    private static void closeAfterCreateFailure(
-            final AsynchronousChannelGroup group,
-            final Dispatcher dispatcher,
-            final boolean ownsDispatcher,
-            final Throwable cause) {
-        if (group != null) {
-            try {
-                group.shutdownNow();
-            } catch (final IOException | RuntimeException e) {
-                cause.addSuppressed(e);
-            }
-        }
-        if (ownsDispatcher) {
-            try {
-                dispatcher.close();
-            } catch (final RuntimeException e) {
-                cause.addSuppressed(e);
-            }
-        }
-    }
-
-    /**
-     * Adds a cleanup failure to an existing failure.
-     *
-     * @param current current failure, when present
-     * @param next    next cleanup failure
-     * @return failure to throw
-     */
-    private static RuntimeException append(final RuntimeException current, final RuntimeException next) {
-        if (current == null) {
-            return next;
-        }
-        current.addSuppressed(next);
-        return current;
-    }
-
-    /**
-     * Validates the JDK asynchronous channel group thread count.
-     *
-     * @param ioThreads requested thread count
-     * @return validated thread count
-     */
-    private static int validateThreadCount(final int ioThreads) {
-        return Assert.checkBetween(
-                ioThreads,
-                Normal._1,
-                Normal._256,
-                () -> new ValidateException("AIO thread count out of range"));
-    }
-
-    /**
-     * Returns the runtime dispatcher borrowed by channels.
-     *
-     * @return runtime dispatcher
-     */
-    public Dispatcher dispatcher() {
-        return dispatcher;
-    }
-
-    /**
-     * Keeps the active group lifecycle compatible with callers that explicitly start resources.
-     */
-    public void start() {
-        // Factory methods return an active group because providers may open channels immediately.
-    }
-
-    /**
-     * Returns the lifecycle scope used to own channels opened by the package provider.
-     *
-     * @return lifecycle scope
-     */
-    LifecycleScope scope() {
-        return scope;
-    }
-
-    /**
-     * Returns whether this group accepts new channels.
-     *
-     * @return true when open
-     */
-    boolean opened() {
-        return opened.get();
-    }
-
-    /**
-     * Shuts down this group.
-     */
-    public void shutdown() {
-        close();
-    }
-
-    /**
      * Rejects new channels, closes the JDK group and owned channels, and then closes an owned dispatcher.
      */
     @Override
@@ -296,6 +153,149 @@ public class AioGroup implements AutoCloseable {
             Thread.currentThread().interrupt();
             throw new InternalException("Interrupted while awaiting AIO termination", e);
         }
+    }
+
+    /**
+     * Creates a group with an owned dispatcher.
+     *
+     * @param ioThreads JDK asynchronous channel group thread count
+     * @return active group
+     */
+    public static AioGroup create(final int ioThreads) {
+        return create(validateThreadCount(ioThreads), Dispatcher.create(), true);
+    }
+
+    /**
+     * Creates a group with a borrowed dispatcher.
+     *
+     * @param ioThreads  JDK asynchronous channel group thread count
+     * @param dispatcher borrowed runtime dispatcher
+     * @return active group
+     */
+    public static AioGroup create(final int ioThreads, final Dispatcher dispatcher) {
+        return create(ioThreads, dispatcher, false);
+    }
+
+    /**
+     * Returns the runtime dispatcher borrowed by channels.
+     *
+     * @return runtime dispatcher
+     */
+    public Dispatcher dispatcher() {
+        return dispatcher;
+    }
+
+    /**
+     * Shuts down this group.
+     */
+    public void shutdown() {
+        close();
+    }
+
+    /**
+     * Keeps the active group lifecycle compatible with callers that explicitly start resources.
+     */
+    public void start() {
+        // Factory methods return an active group because providers may open channels immediately.
+    }
+
+    /**
+     * Returns whether this group accepts new channels.
+     *
+     * @return true when open
+     */
+    boolean opened() {
+        return opened.get();
+    }
+
+    /**
+     * Returns the lifecycle scope used to own channels opened by the package provider.
+     *
+     * @return lifecycle scope
+     */
+    LifecycleScope scope() {
+        return scope;
+    }
+
+    /**
+     * Adds a cleanup failure to an existing failure.
+     *
+     * @param current current failure, when present
+     * @param next    next cleanup failure
+     * @return failure to throw
+     */
+    private static RuntimeException append(final RuntimeException current, final RuntimeException next) {
+        if (current == null) {
+            return next;
+        }
+        current.addSuppressed(next);
+        return current;
+    }
+
+    /**
+     * Closes partially created resources before reporting a factory failure.
+     *
+     * @param group          JDK group, when created
+     * @param dispatcher     runtime dispatcher
+     * @param ownsDispatcher true when the dispatcher was created for this group
+     * @param cause          creation failure receiving cleanup failures as suppressed exceptions
+     */
+    private static void closeAfterCreateFailure(
+            final AsynchronousChannelGroup group,
+            final Dispatcher dispatcher,
+            final boolean ownsDispatcher,
+            final Throwable cause) {
+        if (group != null) {
+            try {
+                group.shutdownNow();
+            } catch (final IOException | RuntimeException e) {
+                cause.addSuppressed(e);
+            }
+        }
+        if (ownsDispatcher) {
+            try {
+                dispatcher.close();
+            } catch (final RuntimeException e) {
+                cause.addSuppressed(e);
+            }
+        }
+    }
+
+    /**
+     * Creates a group with the requested dispatcher ownership.
+     *
+     * @param ioThreads      JDK asynchronous channel group thread count
+     * @param dispatcher     runtime dispatcher
+     * @param ownsDispatcher true when this group owns the dispatcher lifecycle
+     * @return active group
+     */
+    private static AioGroup create(final int ioThreads, final Dispatcher dispatcher, final boolean ownsDispatcher) {
+        final int checkedThreads = validateThreadCount(ioThreads);
+        final Dispatcher checkedDispatcher = Assert
+                .notNull(dispatcher, () -> new ValidateException("Dispatcher must not be null"));
+        AsynchronousChannelGroup group = null;
+        try {
+            group = AsynchronousChannelGroup
+                    .withFixedThreadPool(checkedThreads, task -> ThreadKit.newThread(task, "fabric-aio-channel", true));
+            return new AioGroup(group, checkedDispatcher, ownsDispatcher);
+        } catch (final IOException | RuntimeException e) {
+            closeAfterCreateFailure(group, checkedDispatcher, ownsDispatcher, e);
+            throw new InternalException("Unable to create AIO group", e);
+        }
+    }
+
+    /**
+     * Validates the JDK asynchronous channel group thread count.
+     *
+     * @param ioThreads requested thread count
+     * @return validated thread count
+     */
+    private static int validateThreadCount(final int ioThreads) {
+        return Assert.checkBetween(
+                ioThreads,
+                Normal._1,
+                Normal._256,
+                () -> new ValidateException("AIO thread count out of range"));
     }
 
 }

@@ -58,23 +58,14 @@ public class HealthCheckItem implements Serializable {
     }
 
     /**
-     * Returns the status.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public HealthCheckStatus getStatus() {
-        return this.status;
-    }
-
-    /**
-     * Sets the status.
-     *
-     * @param status the status value
-     */
-
-    public void setStatus(HealthCheckStatus status) {
-        this.status = status;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -88,16 +79,6 @@ public class HealthCheckItem implements Serializable {
     }
 
     /**
-     * Sets the labels.
-     *
-     * @param labels the labels value
-     */
-
-    public void setLabels(Map<String, String> labels) {
-        this.labels = labels;
-    }
-
-    /**
      * Returns the message.
      *
      * @return the result
@@ -105,6 +86,26 @@ public class HealthCheckItem implements Serializable {
 
     public String getMessage() {
         return message;
+    }
+
+    /**
+     * Returns the status.
+     *
+     * @return the result
+     */
+
+    public HealthCheckStatus getStatus() {
+        return this.status;
+    }
+
+    /**
+     * Sets the labels.
+     *
+     * @param labels the labels value
+     */
+
+    public void setLabels(Map<String, String> labels) {
+        this.labels = labels;
     }
 
     /**
@@ -118,14 +119,13 @@ public class HealthCheckItem implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the status.
      *
-     * @return the result
+     * @param status the status value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setStatus(HealthCheckStatus status) {
+        this.status = status;
     }
 
 }

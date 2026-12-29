@@ -155,6 +155,133 @@ public class BootClassLoader extends LaunchedClassLoader {
     }
 
     /**
+     * Finds a resource, preferring the plaintext view over the encrypted archive.
+     *
+     * @param name resource name
+     * @return the resource URL, or {@code null} when not present
+     */
+    @Override
+    public URL findResource(String name) {
+        URL url = plainResource(name);
+        if (null != url) {
+            return url;
+        }
+        return super.findResource(name);
+    }
+
+    /**
+     * Enumerates resources, preferring the plaintext view over the encrypted archive.
+     *
+     * @param name resource name
+     * @return the resource URLs
+     * @throws IOException if the enumeration fails
+     */
+    @Override
+    public Enumeration<URL> findResources(String name) throws IOException {
+        List<URL> urls = new ArrayList<>(plainResources(name));
+        Enumeration<URL> base = super.findResources(name);
+        while (base.hasMoreElements()) {
+            URL next = base.nextElement();
+            if (!isArchiveUrl(next)) {
+                urls.add(next);
+            }
+        }
+        return Collections.enumeration(urls);
+    }
+
+    /**
+     * Finds the class with the specified binary name, optionally decrypting it from the plaintext view.
+     *
+     * @param name The binary name of the class.
+     * @return The resulting {@link Class} object.
+     * @throws ClassNotFoundException If the class could not be found or loaded.
+     */
+    @Override
+    protected Class<?> findClass(String name) throws ClassNotFoundException {
+        try {
+            return super.findClass(name);
+        } catch (ClassFormatError | ClassNotFoundException e) {
+            byte[] bytes = classBytes(name);
+            if (null == bytes) {
+                throw new ClassNotFoundException(name, e);
+            }
+            return defineClass(name, bytes, 0, bytes.length);
+        }
+    }
+
+    /**
+     * Resolves a class file from the plaintext view.
+     *
+     * @param name binary class name
+     * @return the class bytes, or {@code null} when not present
+     */
+    private byte[] classBytes(final String name) {
+        String path = name.replace(Symbol.C_DOT, Symbol.C_SLASH) + ".class";
+        if (null != this.classes) {
+            File file = new File(this.classes, path);
+            if (file.isFile()) {
+                try {
+                    return Files.readAllBytes(file.toPath());
+                } catch (IOException e) {
+                    Logger.warn(false, "Shade", e, "Boot plaintext class read failed: className={}", name);
+                }
+            }
+        }
+        for (JarFile jar : libraryJars()) {
+            JarEntry entry = jar.getJarEntry(path);
+            if (null == entry) {
+                continue;
+            }
+            try (InputStream in = jar.getInputStream(entry)) {
+                return in.readAllBytes();
+            } catch (IOException e) {
+                Logger.warn(false, "Shade", e, "Boot library class read failed: className={}", name);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Decrypts an encrypted nested jar entry by entry using only the JDK zip API.
+     *
+     * @param raw the encrypted nested jar bytes
+     * @return the plaintext nested jar bytes, or {@code null} when decryption fails
+     */
+    private byte[] decryptLibrary(final byte[] raw) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream(raw.length);
+        try (ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(raw));
+                java.util.jar.JarOutputStream jos = new java.util.jar.JarOutputStream(out)) {
+            ZipEntry entry;
+            while (null != (entry = zis.getNextEntry())) {
+                String name = entry.getName();
+                if (name.endsWith(Builder.XJAR_INF_DIR + Builder.XJAR_INF_IDX)) {
+                    continue;
+                }
+                JarEntry target = new JarEntry(name);
+                target.setTime(entry.getTime());
+                jos.putNextEntry(target);
+                if (entry.isDirectory()) {
+                    jos.closeEntry();
+                    continue;
+                }
+                byte[] data = zis.readAllBytes();
+                if (name.equals(Builder.META_INF_MANIFEST) || name.startsWith(Builder.XJAR_SRC_DIR)) {
+                    jos.write(data);
+                } else {
+                    // The cipher stream closes its delegate, so decrypt from an isolated entry buffer.
+                    this.decryptorProvider.decrypt(this.key, new ByteArrayInputStream(data), jos);
+                }
+                jos.closeEntry();
+            }
+        } catch (IOException e) {
+            FAILURES.failed(Errors.Type.INVALID_DATA, e);
+            Logger.warn(false, "Shade", e, "Boot library decrypt failed");
+            return null;
+        }
+        return out.toByteArray();
+    }
+
+    /**
      * Recursively deletes a file or directory, ignoring failures during shutdown.
      *
      * @param file file or directory to delete
@@ -173,6 +300,57 @@ public class BootClassLoader extends LaunchedClassLoader {
         } catch (RuntimeException e) {
             Logger.debug(false, "Shade", "Boot plaintext cleanup failed: path={}", file.getName());
         }
+    }
+
+    /**
+     * Indicates whether a URL points into the encrypted archive.
+     *
+     * @param url resource URL
+     * @return {@code true} when the URL belongs to the encrypted archive
+     */
+    private boolean isArchiveUrl(final URL url) {
+        return null != this.archive && url.toString().contains(this.archive.getName());
+    }
+
+    /**
+     * Returns a file URL for a plaintext nested jar.
+     *
+     * @param jar opened jar
+     * @return the jar file URL
+     * @throws MalformedURLException if the URL cannot be created
+     */
+    private URL jarFileUrl(final JarFile jar) throws MalformedURLException {
+        return new File(jar.getName()).toURI().toURL();
+    }
+
+    /**
+     * Returns the opened plaintext nested jars.
+     *
+     * @return the opened jars
+     */
+    private List<JarFile> libraryJars() {
+        if (null == this.libraries) {
+            return List.of();
+        }
+        List<JarFile> jars = new ArrayList<>();
+        File[] files = this.libraries.listFiles((dir, name) -> name.endsWith(".jar"));
+        if (null == files) {
+            return jars;
+        }
+        for (File file : files) {
+            JarFile jar = this.opened.computeIfAbsent(file.getName(), name -> {
+                try {
+                    return new JarFile(file);
+                } catch (IOException e) {
+                    Logger.warn(false, "Shade", e, "Boot plaintext library open failed: library={}", name);
+                    return null;
+                }
+            });
+            if (null != jar) {
+                jars.add(jar);
+            }
+        }
+        return jars;
     }
 
     /**
@@ -231,175 +409,6 @@ public class BootClassLoader extends LaunchedClassLoader {
     }
 
     /**
-     * Reads the encryptor index describing which entries are encrypted.
-     *
-     * @param zip the outer archive
-     * @return the encrypted entry names
-     */
-    private static Set<String> readIndex(final ZipFile zip) {
-        Set<String> names = new LinkedHashSet<>();
-        ZipEntry index = zip.getEntry(Builder.BOOT_INF_CLASSES + Builder.XJAR_INF_DIR + Builder.XJAR_INF_IDX);
-        if (null == index) {
-            return names;
-        }
-        try (InputStream in = zip.getInputStream(index)) {
-            for (String line : new String(in.readAllBytes(), Charset.UTF_8).split("\\R")) {
-                String name = line.trim();
-                if (name.isEmpty()) {
-                    continue;
-                }
-                // Class and resource entries are recorded relative to BOOT-INF/classes, while nested jars keep
-                // their full archive path.
-                if (!name.startsWith(Builder.BOOT_INF_CLASSES) && !name.startsWith(Builder.BOOT_INF_LIB)
-                        && !name.startsWith(Builder.XJAR_SRC_DIR)) {
-                    name = Builder.BOOT_INF_CLASSES + name;
-                }
-                names.add(name);
-            }
-        } catch (IOException e) {
-            Logger.warn(false, "Shade", e, "Boot encryptor index read failed");
-        }
-        return names;
-    }
-
-    /**
-     * Reads an entry from the encrypted archive, decrypting it when required.
-     *
-     * @param zip     the outer archive
-     * @param entry   the entry to read
-     * @param decrypt whether the entry content is encrypted
-     * @return the entry bytes, or {@code null} when the entry cannot be read
-     */
-    private byte[] read(final ZipFile zip, final ZipEntry entry, final boolean decrypt) {
-        try (InputStream in = zip.getInputStream(entry)) {
-            byte[] bytes = in.readAllBytes();
-            if (!decrypt) {
-                return bytes;
-            }
-            ByteArrayOutputStream out = new ByteArrayOutputStream(bytes.length);
-            this.decryptorProvider.decrypt(this.key, new ByteArrayInputStream(bytes), out);
-            return out.toByteArray();
-        } catch (IOException e) {
-            Logger.warn(false, "Shade", e, "Boot archive entry read failed: entry={}", entry.getName());
-            return null;
-        }
-    }
-
-    /**
-     * Decrypts an encrypted nested jar entry by entry using only the JDK zip API.
-     *
-     * @param raw the encrypted nested jar bytes
-     * @return the plaintext nested jar bytes, or {@code null} when decryption fails
-     */
-    private byte[] decryptLibrary(final byte[] raw) {
-        ByteArrayOutputStream out = new ByteArrayOutputStream(raw.length);
-        try (ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(raw));
-                java.util.jar.JarOutputStream jos = new java.util.jar.JarOutputStream(out)) {
-            ZipEntry entry;
-            while (null != (entry = zis.getNextEntry())) {
-                String name = entry.getName();
-                if (name.endsWith(Builder.XJAR_INF_DIR + Builder.XJAR_INF_IDX)) {
-                    continue;
-                }
-                JarEntry target = new JarEntry(name);
-                target.setTime(entry.getTime());
-                jos.putNextEntry(target);
-                if (entry.isDirectory()) {
-                    jos.closeEntry();
-                    continue;
-                }
-                byte[] data = zis.readAllBytes();
-                if (name.equals(Builder.META_INF_MANIFEST) || name.startsWith(Builder.XJAR_SRC_DIR)) {
-                    jos.write(data);
-                } else {
-                    // The cipher stream closes its delegate, so decrypt from an isolated entry buffer.
-                    this.decryptorProvider.decrypt(this.key, new ByteArrayInputStream(data), jos);
-                }
-                jos.closeEntry();
-            }
-        } catch (IOException e) {
-            FAILURES.failed(Errors.Type.INVALID_DATA, e);
-            Logger.warn(false, "Shade", e, "Boot library decrypt failed");
-            return null;
-        }
-        return out.toByteArray();
-    }
-
-    /**
-     * Writes the given bytes to a file, creating parent directories as needed.
-     *
-     * @param file  target file
-     * @param bytes content
-     */
-    private static void write(final File file, final byte[] bytes) {
-        File parent = file.getParentFile();
-        if (null != parent && !parent.exists() && !parent.mkdirs() && !parent.exists()) {
-            Logger.warn(false, "Shade", "Boot plaintext directory creation failed: path={}", parent.getName());
-            return;
-        }
-        try (FileOutputStream out = new FileOutputStream(file)) {
-            out.write(bytes);
-        } catch (IOException e) {
-            Logger.warn(false, "Shade", e, "Boot plaintext entry write failed: path={}", file.getName());
-        }
-    }
-
-    /**
-     * Finds the class with the specified binary name, optionally decrypting it from the plaintext view.
-     *
-     * @param name The binary name of the class.
-     * @return The resulting {@link Class} object.
-     * @throws ClassNotFoundException If the class could not be found or loaded.
-     */
-    @Override
-    protected Class<?> findClass(String name) throws ClassNotFoundException {
-        try {
-            return super.findClass(name);
-        } catch (ClassFormatError | ClassNotFoundException e) {
-            byte[] bytes = classBytes(name);
-            if (null == bytes) {
-                throw new ClassNotFoundException(name, e);
-            }
-            return defineClass(name, bytes, 0, bytes.length);
-        }
-    }
-
-    /**
-     * Finds a resource, preferring the plaintext view over the encrypted archive.
-     *
-     * @param name resource name
-     * @return the resource URL, or {@code null} when not present
-     */
-    @Override
-    public URL findResource(String name) {
-        URL url = plainResource(name);
-        if (null != url) {
-            return url;
-        }
-        return super.findResource(name);
-    }
-
-    /**
-     * Enumerates resources, preferring the plaintext view over the encrypted archive.
-     *
-     * @param name resource name
-     * @return the resource URLs
-     * @throws IOException if the enumeration fails
-     */
-    @Override
-    public Enumeration<URL> findResources(String name) throws IOException {
-        List<URL> urls = new ArrayList<>(plainResources(name));
-        Enumeration<URL> base = super.findResources(name);
-        while (base.hasMoreElements()) {
-            URL next = base.nextElement();
-            if (!isArchiveUrl(next)) {
-                urls.add(next);
-            }
-        }
-        return Collections.enumeration(urls);
-    }
-
-    /**
      * Resolves a resource from the plaintext view.
      *
      * @param name resource name
@@ -443,86 +452,77 @@ public class BootClassLoader extends LaunchedClassLoader {
     }
 
     /**
-     * Returns a file URL for a plaintext nested jar.
+     * Reads an entry from the encrypted archive, decrypting it when required.
      *
-     * @param jar opened jar
-     * @return the jar file URL
-     * @throws MalformedURLException if the URL cannot be created
+     * @param zip     the outer archive
+     * @param entry   the entry to read
+     * @param decrypt whether the entry content is encrypted
+     * @return the entry bytes, or {@code null} when the entry cannot be read
      */
-    private URL jarFileUrl(final JarFile jar) throws MalformedURLException {
-        return new File(jar.getName()).toURI().toURL();
+    private byte[] read(final ZipFile zip, final ZipEntry entry, final boolean decrypt) {
+        try (InputStream in = zip.getInputStream(entry)) {
+            byte[] bytes = in.readAllBytes();
+            if (!decrypt) {
+                return bytes;
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream(bytes.length);
+            this.decryptorProvider.decrypt(this.key, new ByteArrayInputStream(bytes), out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            Logger.warn(false, "Shade", e, "Boot archive entry read failed: entry={}", entry.getName());
+            return null;
+        }
     }
 
     /**
-     * Resolves a class file from the plaintext view.
+     * Reads the encryptor index describing which entries are encrypted.
      *
-     * @param name binary class name
-     * @return the class bytes, or {@code null} when not present
+     * @param zip the outer archive
+     * @return the encrypted entry names
      */
-    private byte[] classBytes(final String name) {
-        String path = name.replace(Symbol.C_DOT, Symbol.C_SLASH) + ".class";
-        if (null != this.classes) {
-            File file = new File(this.classes, path);
-            if (file.isFile()) {
-                try {
-                    return Files.readAllBytes(file.toPath());
-                } catch (IOException e) {
-                    Logger.warn(false, "Shade", e, "Boot plaintext class read failed: className={}", name);
+    private static Set<String> readIndex(final ZipFile zip) {
+        Set<String> names = new LinkedHashSet<>();
+        ZipEntry index = zip.getEntry(Builder.BOOT_INF_CLASSES + Builder.XJAR_INF_DIR + Builder.XJAR_INF_IDX);
+        if (null == index) {
+            return names;
+        }
+        try (InputStream in = zip.getInputStream(index)) {
+            for (String line : new String(in.readAllBytes(), Charset.UTF_8).split("\\R")) {
+                String name = line.trim();
+                if (name.isEmpty()) {
+                    continue;
                 }
-            }
-        }
-        for (JarFile jar : libraryJars()) {
-            JarEntry entry = jar.getJarEntry(path);
-            if (null == entry) {
-                continue;
-            }
-            try (InputStream in = jar.getInputStream(entry)) {
-                return in.readAllBytes();
-            } catch (IOException e) {
-                Logger.warn(false, "Shade", e, "Boot library class read failed: className={}", name);
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Returns the opened plaintext nested jars.
-     *
-     * @return the opened jars
-     */
-    private List<JarFile> libraryJars() {
-        if (null == this.libraries) {
-            return List.of();
-        }
-        List<JarFile> jars = new ArrayList<>();
-        File[] files = this.libraries.listFiles((dir, name) -> name.endsWith(".jar"));
-        if (null == files) {
-            return jars;
-        }
-        for (File file : files) {
-            JarFile jar = this.opened.computeIfAbsent(file.getName(), name -> {
-                try {
-                    return new JarFile(file);
-                } catch (IOException e) {
-                    Logger.warn(false, "Shade", e, "Boot plaintext library open failed: library={}", name);
-                    return null;
+                // Class and resource entries are recorded relative to BOOT-INF/classes, while nested jars keep
+                // their full archive path.
+                if (!name.startsWith(Builder.BOOT_INF_CLASSES) && !name.startsWith(Builder.BOOT_INF_LIB)
+                        && !name.startsWith(Builder.XJAR_SRC_DIR)) {
+                    name = Builder.BOOT_INF_CLASSES + name;
                 }
-            });
-            if (null != jar) {
-                jars.add(jar);
+                names.add(name);
             }
+        } catch (IOException e) {
+            Logger.warn(false, "Shade", e, "Boot encryptor index read failed");
         }
-        return jars;
+        return names;
     }
 
     /**
-     * Indicates whether a URL points into the encrypted archive.
+     * Writes the given bytes to a file, creating parent directories as needed.
      *
-     * @param url resource URL
-     * @return {@code true} when the URL belongs to the encrypted archive
+     * @param file  target file
+     * @param bytes content
      */
-    private boolean isArchiveUrl(final URL url) {
-        return null != this.archive && url.toString().contains(this.archive.getName());
+    private static void write(final File file, final byte[] bytes) {
+        File parent = file.getParentFile();
+        if (null != parent && !parent.exists() && !parent.mkdirs() && !parent.exists()) {
+            Logger.warn(false, "Shade", "Boot plaintext directory creation failed: path={}", parent.getName());
+            return;
+        }
+        try (FileOutputStream out = new FileOutputStream(file)) {
+            out.write(bytes);
+        } catch (IOException e) {
+            Logger.warn(false, "Shade", e, "Boot plaintext entry write failed: path={}", file.getName());
+        }
     }
 
 }

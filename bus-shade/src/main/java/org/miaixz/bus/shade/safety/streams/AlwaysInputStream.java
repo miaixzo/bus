@@ -45,6 +45,45 @@ public class AlwaysInputStream extends InputStream {
     }
 
     /**
+     * Returns an estimate of the number of bytes that can be read (or skipped over) from this input stream.
+     *
+     * @return An estimate of the number of bytes that can be read.
+     * @throws IOException If an I/O error occurs.
+     */
+    @Override
+    public int available() throws IOException {
+        return in.available();
+    }
+
+    /**
+     * Does nothing. This method is overridden to prevent the underlying stream from being closed.
+     */
+    @Override
+    public void close() {
+        // Do nothing, intentionally left blank to prevent closing the underlying stream.
+    }
+
+    /**
+     * Marks the current position in this input stream.
+     *
+     * @param readLimit The maximum limit of bytes that can be read before the mark position becomes invalid.
+     */
+    @Override
+    public void mark(int readLimit) {
+        in.mark(readLimit);
+    }
+
+    /**
+     * Tests if this input stream supports the {@code mark} and {@code reset} methods.
+     *
+     * @return {@code true} if this stream instance supports the mark and reset methods; {@code false} otherwise.
+     */
+    @Override
+    public boolean markSupported() {
+        return in.markSupported();
+    }
+
+    /**
      * Reads the next byte of data from the input stream.
      *
      * @return The next byte of data, or -1 if the end of the stream is reached.
@@ -82,39 +121,6 @@ public class AlwaysInputStream extends InputStream {
     }
 
     /**
-     * Skips over and discards {@code n} bytes of data from this input stream.
-     *
-     * @param n The number of bytes to be skipped.
-     * @return The actual number of bytes skipped.
-     * @throws IOException If an I/O error occurs.
-     */
-    @Override
-    public long skip(long n) throws IOException {
-        return in.skip(n);
-    }
-
-    /**
-     * Returns an estimate of the number of bytes that can be read (or skipped over) from this input stream.
-     *
-     * @return An estimate of the number of bytes that can be read.
-     * @throws IOException If an I/O error occurs.
-     */
-    @Override
-    public int available() throws IOException {
-        return in.available();
-    }
-
-    /**
-     * Marks the current position in this input stream.
-     *
-     * @param readLimit The maximum limit of bytes that can be read before the mark position becomes invalid.
-     */
-    @Override
-    public void mark(int readLimit) {
-        in.mark(readLimit);
-    }
-
-    /**
      * Repositions this stream to the position at the time the {@code mark} method was last called.
      *
      * @throws IOException If this stream has not been marked or if the mark has been invalidated.
@@ -125,21 +131,15 @@ public class AlwaysInputStream extends InputStream {
     }
 
     /**
-     * Tests if this input stream supports the {@code mark} and {@code reset} methods.
+     * Skips over and discards {@code n} bytes of data from this input stream.
      *
-     * @return {@code true} if this stream instance supports the mark and reset methods; {@code false} otherwise.
+     * @param n The number of bytes to be skipped.
+     * @return The actual number of bytes skipped.
+     * @throws IOException If an I/O error occurs.
      */
     @Override
-    public boolean markSupported() {
-        return in.markSupported();
-    }
-
-    /**
-     * Does nothing. This method is overridden to prevent the underlying stream from being closed.
-     */
-    @Override
-    public void close() {
-        // Do nothing, intentionally left blank to prevent closing the underlying stream.
+    public long skip(long n) throws IOException {
+        return in.skip(n);
     }
 
 }

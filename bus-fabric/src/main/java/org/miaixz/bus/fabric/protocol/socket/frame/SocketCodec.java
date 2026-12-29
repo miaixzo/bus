@@ -52,29 +52,6 @@ public class SocketCodec {
     }
 
     /**
-     * Wraps a shared frame codec.
-     *
-     * @param codec non-null stateful frame codec to adapt
-     * @return socket-specific adapter backed by the supplied codec
-     */
-    public static SocketCodec of(final FrameCodec codec) {
-        return new SocketCodec(codec);
-    }
-
-    /**
-     * Creates a socket codec with frame state owned by one session.
-     *
-     * @param prototype frame codec configuration prototype
-     * @return socket codec backed by an independent session codec
-     */
-    public static SocketCodec forSession(final FrameCodec prototype) {
-        final FrameCodec current = Assert
-                .notNull(prototype, () -> new ValidateException("Frame codec prototype must not be null"));
-        return new SocketCodec(
-                Assert.notNull(current.fork(), () -> new ValidateException("Frame codec fork must not be null")));
-    }
-
-    /**
      * Decodes socket frames.
      *
      * @param input non-null buffer containing newly available socket bytes
@@ -87,6 +64,18 @@ public class SocketCodec {
             frames.add(SocketFrame.of(payload));
         }
         return List.copyOf(frames);
+    }
+
+    /**
+     * Decodes shared frames for the Socket runtime without another list or payload snapshot.
+     *
+     * @param input non-null buffer containing newly available socket bytes
+     * @return immutable decoded frame list produced by the configured FrameCodec
+     */
+    public List<Frame> decodeFrames(final Buffer input) {
+        final Buffer checkedInput = Assert
+                .notNull(input, () -> new ValidateException("Socket codec input must not be null"));
+        return codec.decode(checkedInput);
     }
 
     /**
@@ -115,18 +104,6 @@ public class SocketCodec {
     }
 
     /**
-     * Decodes shared frames for the Socket runtime without another list or payload snapshot.
-     *
-     * @param input non-null buffer containing newly available socket bytes
-     * @return immutable decoded frame list produced by the configured FrameCodec
-     */
-    public List<Frame> decodeFrames(final Buffer input) {
-        final Buffer checkedInput = Assert
-                .notNull(input, () -> new ValidateException("Socket codec input must not be null"));
-        return codec.decode(checkedInput);
-    }
-
-    /**
      * Encodes a socket frame.
      *
      * @param frame  non-null socket frame whose payload is encoded
@@ -150,6 +127,29 @@ public class SocketCodec {
         final Buffer checkedOutput = Assert
                 .notNull(output, () -> new ValidateException("Socket codec output must not be null"));
         codec.encodeOwned(checkedPayload, checkedOutput);
+    }
+
+    /**
+     * Creates a socket codec with frame state owned by one session.
+     *
+     * @param prototype frame codec configuration prototype
+     * @return socket codec backed by an independent session codec
+     */
+    public static SocketCodec forSession(final FrameCodec prototype) {
+        final FrameCodec current = Assert
+                .notNull(prototype, () -> new ValidateException("Frame codec prototype must not be null"));
+        return new SocketCodec(
+                Assert.notNull(current.fork(), () -> new ValidateException("Frame codec fork must not be null")));
+    }
+
+    /**
+     * Wraps a shared frame codec.
+     *
+     * @param codec non-null stateful frame codec to adapt
+     * @return socket-specific adapter backed by the supplied codec
+     */
+    public static SocketCodec of(final FrameCodec codec) {
+        return new SocketCodec(codec);
     }
 
     /**

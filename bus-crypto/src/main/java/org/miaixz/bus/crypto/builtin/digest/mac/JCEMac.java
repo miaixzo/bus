@@ -71,6 +71,66 @@ public class JCEMac extends SimpleWrapper<javax.crypto.Mac> implements Mac {
     }
 
     /**
+     * Completes the MAC calculation and returns the result. The MAC is reset after this operation.
+     *
+     * @return The calculated MAC value as a byte array.
+     */
+    @Override
+    public byte[] doFinal() {
+        return this.raw.doFinal();
+    }
+
+    /**
+     * Retrieves the name of the MAC algorithm.
+     *
+     * @return The algorithm name.
+     */
+    @Override
+    public String getAlgorithm() {
+        return this.raw.getAlgorithm();
+    }
+
+    /**
+     * Retrieves the length of the MAC in bytes.
+     *
+     * @return The MAC length in bytes.
+     */
+    @Override
+    public int getMacLength() {
+        return this.raw.getMacLength();
+    }
+
+    /**
+     * Resets the MAC to its initial state, discarding all processed data.
+     */
+    @Override
+    public void reset() {
+        this.raw.reset();
+    }
+
+    /**
+     * Updates the MAC with the entire contents of the given byte array.
+     *
+     * @param in input bytes used to update the MAC
+     */
+    @Override
+    public void update(final byte[] in) {
+        this.raw.update(in);
+    }
+
+    /**
+     * Updates the MAC with the specified portion of the given byte array.
+     *
+     * @param in    input bytes used to update the MAC
+     * @param inOff inclusive starting offset in the input array
+     * @param len   number of bytes to process
+     */
+    @Override
+    public void update(final byte[] in, final int inOff, final int len) {
+        this.raw.update(in, inOff, len);
+    }
+
+    /**
      * Initializes the {@link javax.crypto.Mac} instance.
      *
      * @param algorithm The MAC algorithm name.
@@ -104,66 +164,6 @@ public class JCEMac extends SimpleWrapper<javax.crypto.Mac> implements Mac {
             throw new CryptoException(e);
         }
         return mac;
-    }
-
-    /**
-     * Updates the MAC with the entire contents of the given byte array.
-     *
-     * @param in input bytes used to update the MAC
-     */
-    @Override
-    public void update(final byte[] in) {
-        this.raw.update(in);
-    }
-
-    /**
-     * Updates the MAC with the specified portion of the given byte array.
-     *
-     * @param in    input bytes used to update the MAC
-     * @param inOff inclusive starting offset in the input array
-     * @param len   number of bytes to process
-     */
-    @Override
-    public void update(final byte[] in, final int inOff, final int len) {
-        this.raw.update(in, inOff, len);
-    }
-
-    /**
-     * Completes the MAC calculation and returns the result. The MAC is reset after this operation.
-     *
-     * @return The calculated MAC value as a byte array.
-     */
-    @Override
-    public byte[] doFinal() {
-        return this.raw.doFinal();
-    }
-
-    /**
-     * Resets the MAC to its initial state, discarding all processed data.
-     */
-    @Override
-    public void reset() {
-        this.raw.reset();
-    }
-
-    /**
-     * Retrieves the length of the MAC in bytes.
-     *
-     * @return The MAC length in bytes.
-     */
-    @Override
-    public int getMacLength() {
-        return this.raw.getMacLength();
-    }
-
-    /**
-     * Retrieves the name of the MAC algorithm.
-     *
-     * @return The algorithm name.
-     */
-    @Override
-    public String getAlgorithm() {
-        return this.raw.getAlgorithm();
     }
 
 }

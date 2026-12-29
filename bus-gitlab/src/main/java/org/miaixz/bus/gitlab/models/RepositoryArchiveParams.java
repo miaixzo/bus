@@ -44,14 +44,12 @@ public class RepositoryArchiveParams {
     }
 
     /**
-     * Add param "The commit SHA to download".
+     * Get form with params.
      *
-     * @param sha the commit SHA to download
-     * @return current params with sha
+     * @return form with params
      */
-    public RepositoryArchiveParams withSha(String sha) {
-        this.sha = sha;
-        return this;
+    public GitLabForm getForm() {
+        return new GitLabForm().withParam("sha", sha).withParam("path", path);
     }
 
     /**
@@ -66,12 +64,14 @@ public class RepositoryArchiveParams {
     }
 
     /**
-     * Get form with params.
+     * Add param "The commit SHA to download".
      *
-     * @return form with params
+     * @param sha the commit SHA to download
+     * @return current params with sha
      */
-    public GitLabForm getForm() {
-        return new GitLabForm().withParam("sha", sha).withParam("path", path);
+    public RepositoryArchiveParams withSha(String sha) {
+        this.sha = sha;
+        return this;
     }
 
 }

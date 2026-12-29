@@ -205,86 +205,16 @@ public record AuthorizationServerMetadata(String issuer, Optional<String> author
     }
 
     /**
-     * Validates an optional HTTPS protocol URL.
+     * Returns a diagnostic representation that omits signed and extension metadata content.
      *
-     * @param value        optional URL container
-     * @param queryAllowed whether the URL may contain a query component
-     * @param label        safe component label used in diagnostics
-     * @return contained validated URL or null
+     * @return metadata summary without compact JWT or extension values
      */
-    private static String optionalSecureUrl(
-            final Optional<String> value,
-            final boolean queryAllowed,
-            final String label) {
-        final String url = value.getOrNull();
-        return url == null ? null : validateSecureUrl(url, queryAllowed, label);
-    }
-
-    /**
-     * Validates an HTTPS URL with no userinfo or fragment.
-     *
-     * @param value        URL wire value
-     * @param queryAllowed whether the URL may contain a query component
-     * @param label        safe component label used in diagnostics
-     * @return original validated URL
-     * @throws ValidateException if the value violates RFC 8414 URL requirements
-     */
-    private static String validateSecureUrl(final String value, final boolean queryAllowed, final String label) {
-        Assert.notBlank(value, label + " must not be blank");
-        final Url url;
-        try {
-            url = Url.parse(value);
-        } catch (RuntimeException exception) {
-            throw new ValidateException(label + " must be a valid URL", exception);
-        }
-        if (!value.equals(value.trim()) || !Protocol.HTTPS.name.equals(url.scheme()) || url.host().isEmpty()
-                || !url.username().isEmpty() || !url.password().isEmpty() || url.fragment() != null
-                || !queryAllowed && !url.query().isEmpty()) {
-            throw new ValidateException(label + " must be an HTTPS URL without userinfo or fragment"
-                    + (queryAllowed ? Normal.EMPTY : " or query"));
-        }
-        return value;
-    }
-
-    /**
-     * Validates an optional HTTP(S) documentation URL.
-     *
-     * @param value optional URL container
-     * @param label safe component label used in diagnostics
-     * @return contained validated URL or null
-     */
-    private static String optionalDocumentUrl(final Optional<String> value, final String label) {
-        final String text = value.getOrNull();
-        if (text == null) {
-            return null;
-        }
-        Assert.notBlank(text, label + " must not be blank when present");
-        final Url url;
-        try {
-            url = Url.parse(text);
-        } catch (RuntimeException exception) {
-            throw new ValidateException(label + " must be a valid URL", exception);
-        }
-        if (!text.equals(text.trim())
-                || !Protocol.HTTP.name.equals(url.scheme()) && !Protocol.HTTPS.name.equals(url.scheme())
-                || url.host().isEmpty() || !url.username().isEmpty() || !url.password().isEmpty()) {
-            throw new ValidateException(label + " must be an HTTP or HTTPS URL without userinfo");
-        }
-        return text;
-    }
-
-    /**
-     * Copies unique scope names after applying the shared scope-token grammar.
-     *
-     * @param values scope names to copy
-     * @return immutable ordered scope-name list
-     */
-    private static List<String> copyScopes(final List<String> values) {
-        final List<String> copy = copyText(values, "OAuth 2.x supported scope");
-        for (String value : copy) {
-            new Scope(List.of(value));
-        }
-        return copy;
+    @Override
+    public String toString() {
+        return "AuthorizationServerMetadata[issuer=" + issuer + ", authorizationEndpoint=" + authorizationEndpoint
+                + ", tokenEndpoint=" + tokenEndpoint + ", jwksUri=" + jwksUri + ", responseTypesSupported="
+                + responseTypesSupported + ", grantTypesSupported=" + grantTypesSupported
+                + ", signedMetadata=[REDACTED], extensions=[REDACTED]]";
     }
 
     /**
@@ -302,6 +232,20 @@ public record AuthorizationServerMetadata(String issuer, Optional<String> author
             } catch (IllformedLocaleException exception) {
                 throw new ValidateException("OAuth 2.x supported UI locale must be a valid BCP 47 tag", exception);
             }
+        }
+        return copy;
+    }
+
+    /**
+     * Copies unique scope names after applying the shared scope-token grammar.
+     *
+     * @param values scope names to copy
+     * @return immutable ordered scope-name list
+     */
+    private static List<String> copyScopes(final List<String> values) {
+        final List<String> copy = copyText(values, "OAuth 2.x supported scope");
+        for (String value : copy) {
+            new Scope(List.of(value));
         }
         return copy;
     }
@@ -346,16 +290,72 @@ public record AuthorizationServerMetadata(String issuer, Optional<String> author
     }
 
     /**
-     * Returns a diagnostic representation that omits signed and extension metadata content.
+     * Validates an optional HTTP(S) documentation URL.
      *
-     * @return metadata summary without compact JWT or extension values
+     * @param value optional URL container
+     * @param label safe component label used in diagnostics
+     * @return contained validated URL or null
      */
-    @Override
-    public String toString() {
-        return "AuthorizationServerMetadata[issuer=" + issuer + ", authorizationEndpoint=" + authorizationEndpoint
-                + ", tokenEndpoint=" + tokenEndpoint + ", jwksUri=" + jwksUri + ", responseTypesSupported="
-                + responseTypesSupported + ", grantTypesSupported=" + grantTypesSupported
-                + ", signedMetadata=[REDACTED], extensions=[REDACTED]]";
+    private static String optionalDocumentUrl(final Optional<String> value, final String label) {
+        final String text = value.getOrNull();
+        if (text == null) {
+            return null;
+        }
+        Assert.notBlank(text, label + " must not be blank when present");
+        final Url url;
+        try {
+            url = Url.parse(text);
+        } catch (RuntimeException exception) {
+            throw new ValidateException(label + " must be a valid URL", exception);
+        }
+        if (!text.equals(text.trim())
+                || !Protocol.HTTP.name.equals(url.scheme()) && !Protocol.HTTPS.name.equals(url.scheme())
+                || url.host().isEmpty() || !url.username().isEmpty() || !url.password().isEmpty()) {
+            throw new ValidateException(label + " must be an HTTP or HTTPS URL without userinfo");
+        }
+        return text;
+    }
+
+    /**
+     * Validates an optional HTTPS protocol URL.
+     *
+     * @param value        optional URL container
+     * @param queryAllowed whether the URL may contain a query component
+     * @param label        safe component label used in diagnostics
+     * @return contained validated URL or null
+     */
+    private static String optionalSecureUrl(
+            final Optional<String> value,
+            final boolean queryAllowed,
+            final String label) {
+        final String url = value.getOrNull();
+        return url == null ? null : validateSecureUrl(url, queryAllowed, label);
+    }
+
+    /**
+     * Validates an HTTPS URL with no userinfo or fragment.
+     *
+     * @param value        URL wire value
+     * @param queryAllowed whether the URL may contain a query component
+     * @param label        safe component label used in diagnostics
+     * @return original validated URL
+     * @throws ValidateException if the value violates RFC 8414 URL requirements
+     */
+    private static String validateSecureUrl(final String value, final boolean queryAllowed, final String label) {
+        Assert.notBlank(value, label + " must not be blank");
+        final Url url;
+        try {
+            url = Url.parse(value);
+        } catch (RuntimeException exception) {
+            throw new ValidateException(label + " must be a valid URL", exception);
+        }
+        if (!value.equals(value.trim()) || !Protocol.HTTPS.name.equals(url.scheme()) || url.host().isEmpty()
+                || !url.username().isEmpty() || !url.password().isEmpty() || url.fragment() != null
+                || !queryAllowed && !url.query().isEmpty()) {
+            throw new ValidateException(label + " must be an HTTPS URL without userinfo or fragment"
+                    + (queryAllowed ? Normal.EMPTY : " or query"));
+        }
+        return value;
     }
 
 }

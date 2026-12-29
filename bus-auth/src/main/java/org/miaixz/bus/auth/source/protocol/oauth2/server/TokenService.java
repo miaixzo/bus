@@ -62,21 +62,6 @@ public class TokenService {
     }
 
     /**
-     * Widens an internal ordinary token outcome to the standard token endpoint success union.
-     *
-     * @param outcome internal token processing outcome
-     * @return outcome retaining the same success or failure branch
-     */
-    private static Outcome<TokenEndpointResponse> endpoint(final Outcome<TokenResponse> outcome) {
-        return switch (outcome) {
-            case Outcome.Succeeded<TokenResponse> success -> Outcome.succeeded(success.value());
-            case Outcome.Rejected<TokenResponse> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<TokenResponse> failed -> Outcome.failed(failed.failure());
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        };
-    }
-
-    /**
      * Executes exactly one grant at the standard token endpoint.
      *
      * @param request        standard token request
@@ -99,6 +84,21 @@ public class TokenService {
                     .thenApply(TokenService::endpoint);
         }
         return issuer.token(request, authentication, context, timeout);
+    }
+
+    /**
+     * Widens an internal ordinary token outcome to the standard token endpoint success union.
+     *
+     * @param outcome internal token processing outcome
+     * @return outcome retaining the same success or failure branch
+     */
+    private static Outcome<TokenEndpointResponse> endpoint(final Outcome<TokenResponse> outcome) {
+        return switch (outcome) {
+            case Outcome.Succeeded<TokenResponse> success -> Outcome.succeeded(success.value());
+            case Outcome.Rejected<TokenResponse> rejected -> Outcome.rejected(rejected.failure());
+            case Outcome.Failed<TokenResponse> failed -> Outcome.failed(failed.failure());
+            default -> throw new IllegalStateException("Unsupported Outcome implementation");
+        };
     }
 
 }

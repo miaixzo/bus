@@ -76,55 +76,66 @@ public class DnsAuthoritativeResolver {
     }
 
     /**
-     * Resolves one owner name inside a zone.
+     * Resolves one DNS question.
      *
-     * @param zone        matched zone
-     * @param name        owner name to resolve
-     * @param typeCode    query type code
-     * @param recordClass query class code
-     * @param visited     canonical names already visited in the alias chain
-     * @param depth       current alias-chain depth
-     * @param dnssecOk    true when EDNS DNSSEC OK was requested
+     * @param question decoded DNS question
      * @return resolution result
      */
-    private static DnsResolution resolveName(
-            final DnsZone zone,
-            final String name,
-            final int typeCode,
-            final int recordClass,
-            final Set<String> visited,
-            final int depth,
-            final boolean dnssecOk) {
-        final String normalized = DnsName.normalize(name);
-        if (depth > MAX_ALIAS_DEPTH || !visited.add(normalized)) {
+    public DnsResolution resolve(final DnsQuestion question) {
+        return resolve(question, null);
+    }
+
+    /**
+     * Resolves one DNS question for a client address.
+     *
+     * @param question      decoded DNS question
+     * @param clientAddress client address, or {@code null} when unavailable
+     * @return resolution result
+     */
+    public DnsResolution resolve(final DnsQuestion question, final InetAddress clientAddress) {
+        return resolve(question, clientAddress, false);
+    }
+
+    /**
+     * Resolves one DNS question for a client address.
+     *
+     * @param question      decoded DNS question
+     * @param clientAddress client address, or {@code null} when unavailable
+     * @param dnssecOk      true when EDNS DNSSEC OK was requested
+     * @return resolution result
+     */
+    public DnsResolution resolve(final DnsQuestion question, final InetAddress clientAddress, final boolean dnssecOk) {
+        if (question == null) {
+            throw new ValidateException("DNS question must not be null");
+        }
+        if (!question.internetClass()) {
+            return DnsResolution.empty(DnsResponseCode.REFUSED, false, List.of());
+        }
+        final DnsZone zone = index.findZone(question.name(), clientAddress);
+        if (zone == null) {
+            return DnsResolution.empty(DnsResponseCode.REFUSED, false, List.of());
+        }
+        if (zone.mode() == DnsZoneMode.BLOCK) {
+            return DnsResolution.empty(DnsResponseCode.NXDOMAIN, true, zone.soaRecords());
+        }
+        if (zone.mode() != DnsZoneMode.AUTHORITATIVE && zone.mode() != DnsZoneMode.OVERRIDE) {
+            return DnsResolution.empty(DnsResponseCode.NOTIMP, true, zone.soaRecords());
+        }
+        if (question.typeCode() == DnsRecordType.ANY.code()) {
+            return minimalAny(question);
+        }
+        try {
+            return resolveName(
+                    zone,
+                    question.name(),
+                    question.typeCode(),
+                    question.recordClass(),
+                    new HashSet<>(),
+                    0,
+                    dnssecOk);
+        } catch (final RuntimeException e) {
             return DnsResolution.empty(DnsResponseCode.SERVFAIL, true, zone.soaRecords());
         }
-        final List<DnsRecord> direct = zone.records(normalized, typeCode, recordClass);
-        if (!direct.isEmpty()) {
-            return DnsResolution.answer(signedAnswers(zone, normalized, direct, recordClass, dnssecOk, false));
-        }
-        final List<DnsRecord> cname = cnameRecords(zone, normalized, recordClass);
-        if (!cname.isEmpty() && typeCode != DnsRecordType.CNAME.code()) {
-            return followAlias(zone, cname, typeCode, recordClass, visited, depth, dnssecOk);
-        }
-        final DnsRecord dname = zone.coveringDname(normalized, recordClass);
-        if (dname != null) {
-            return followDname(zone, dname, normalized, typeCode, recordClass, visited, depth, dnssecOk);
-        }
-        final List<DnsRecord> wildcard = zone.wildcardRecords(normalized, typeCode, recordClass);
-        if (!wildcard.isEmpty()) {
-            return DnsResolution.answer(signedAnswers(zone, normalized, wildcard, recordClass, dnssecOk, true));
-        }
-        if (zone.hasName(normalized)) {
-            return DnsResolution.empty(
-                    DnsResponseCode.NOERROR,
-                    true,
-                    signedAuthorities(zone, zone.soaRecords(), recordClass, dnssecOk));
-        }
-        return DnsResolution.empty(
-                DnsResponseCode.NXDOMAIN,
-                true,
-                signedAuthorities(zone, zone.soaRecords(), recordClass, dnssecOk));
     }
 
     /**
@@ -212,6 +223,69 @@ public class DnsAuthoritativeResolver {
     }
 
     /**
+     * Creates the minimal standards-compatible answer used for unrestricted ANY queries.
+     *
+     * @param question original question
+     * @return minimal HINFO response
+     */
+    private static DnsResolution minimalAny(final DnsQuestion question) {
+        return DnsResolution
+                .answer(List.of(DnsRecord.hinfo(question.name(), "RFC8482", Normal.EMPTY, MINIMAL_ANY_TTL)));
+    }
+
+    /**
+     * Resolves one owner name inside a zone.
+     *
+     * @param zone        matched zone
+     * @param name        owner name to resolve
+     * @param typeCode    query type code
+     * @param recordClass query class code
+     * @param visited     canonical names already visited in the alias chain
+     * @param depth       current alias-chain depth
+     * @param dnssecOk    true when EDNS DNSSEC OK was requested
+     * @return resolution result
+     */
+    private static DnsResolution resolveName(
+            final DnsZone zone,
+            final String name,
+            final int typeCode,
+            final int recordClass,
+            final Set<String> visited,
+            final int depth,
+            final boolean dnssecOk) {
+        final String normalized = DnsName.normalize(name);
+        if (depth > MAX_ALIAS_DEPTH || !visited.add(normalized)) {
+            return DnsResolution.empty(DnsResponseCode.SERVFAIL, true, zone.soaRecords());
+        }
+        final List<DnsRecord> direct = zone.records(normalized, typeCode, recordClass);
+        if (!direct.isEmpty()) {
+            return DnsResolution.answer(signedAnswers(zone, normalized, direct, recordClass, dnssecOk, false));
+        }
+        final List<DnsRecord> cname = cnameRecords(zone, normalized, recordClass);
+        if (!cname.isEmpty() && typeCode != DnsRecordType.CNAME.code()) {
+            return followAlias(zone, cname, typeCode, recordClass, visited, depth, dnssecOk);
+        }
+        final DnsRecord dname = zone.coveringDname(normalized, recordClass);
+        if (dname != null) {
+            return followDname(zone, dname, normalized, typeCode, recordClass, visited, depth, dnssecOk);
+        }
+        final List<DnsRecord> wildcard = zone.wildcardRecords(normalized, typeCode, recordClass);
+        if (!wildcard.isEmpty()) {
+            return DnsResolution.answer(signedAnswers(zone, normalized, wildcard, recordClass, dnssecOk, true));
+        }
+        if (zone.hasName(normalized)) {
+            return DnsResolution.empty(
+                    DnsResponseCode.NOERROR,
+                    true,
+                    signedAuthorities(zone, zone.soaRecords(), recordClass, dnssecOk));
+        }
+        return DnsResolution.empty(
+                DnsResponseCode.NXDOMAIN,
+                true,
+                signedAuthorities(zone, zone.soaRecords(), recordClass, dnssecOk));
+    }
+
+    /**
      * Appends same-owner RRSIG records when DNSSEC data was requested.
      *
      * @param zone        matched zone
@@ -263,80 +337,6 @@ public class DnsAuthoritativeResolver {
         final String owner = dname.name();
         final String prefix = queryName.substring(0, queryName.length() - owner.length());
         return DnsName.normalize(prefix + dname.targetName());
-    }
-
-    /**
-     * Creates the minimal standards-compatible answer used for unrestricted ANY queries.
-     *
-     * @param question original question
-     * @return minimal HINFO response
-     */
-    private static DnsResolution minimalAny(final DnsQuestion question) {
-        return DnsResolution
-                .answer(List.of(DnsRecord.hinfo(question.name(), "RFC8482", Normal.EMPTY, MINIMAL_ANY_TTL)));
-    }
-
-    /**
-     * Resolves one DNS question.
-     *
-     * @param question decoded DNS question
-     * @return resolution result
-     */
-    public DnsResolution resolve(final DnsQuestion question) {
-        return resolve(question, null);
-    }
-
-    /**
-     * Resolves one DNS question for a client address.
-     *
-     * @param question      decoded DNS question
-     * @param clientAddress client address, or {@code null} when unavailable
-     * @return resolution result
-     */
-    public DnsResolution resolve(final DnsQuestion question, final InetAddress clientAddress) {
-        return resolve(question, clientAddress, false);
-    }
-
-    /**
-     * Resolves one DNS question for a client address.
-     *
-     * @param question      decoded DNS question
-     * @param clientAddress client address, or {@code null} when unavailable
-     * @param dnssecOk      true when EDNS DNSSEC OK was requested
-     * @return resolution result
-     */
-    public DnsResolution resolve(final DnsQuestion question, final InetAddress clientAddress, final boolean dnssecOk) {
-        if (question == null) {
-            throw new ValidateException("DNS question must not be null");
-        }
-        if (!question.internetClass()) {
-            return DnsResolution.empty(DnsResponseCode.REFUSED, false, List.of());
-        }
-        final DnsZone zone = index.findZone(question.name(), clientAddress);
-        if (zone == null) {
-            return DnsResolution.empty(DnsResponseCode.REFUSED, false, List.of());
-        }
-        if (zone.mode() == DnsZoneMode.BLOCK) {
-            return DnsResolution.empty(DnsResponseCode.NXDOMAIN, true, zone.soaRecords());
-        }
-        if (zone.mode() != DnsZoneMode.AUTHORITATIVE && zone.mode() != DnsZoneMode.OVERRIDE) {
-            return DnsResolution.empty(DnsResponseCode.NOTIMP, true, zone.soaRecords());
-        }
-        if (question.typeCode() == DnsRecordType.ANY.code()) {
-            return minimalAny(question);
-        }
-        try {
-            return resolveName(
-                    zone,
-                    question.name(),
-                    question.typeCode(),
-                    question.recordClass(),
-                    new HashSet<>(),
-                    0,
-                    dnssecOk);
-        } catch (final RuntimeException e) {
-            return DnsResolution.empty(DnsResponseCode.SERVFAIL, true, zone.soaRecords());
-        }
     }
 
 }

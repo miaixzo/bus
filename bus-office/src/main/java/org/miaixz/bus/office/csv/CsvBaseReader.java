@@ -67,53 +67,6 @@ public class CsvBaseReader implements Serializable {
     }
 
     /**
-     * Sets the field separator character. Default is comma ','.
-     *
-     * @param fieldSeparator The field separator character.
-     */
-    public void setFieldSeparator(final char fieldSeparator) {
-        this.config.setFieldSeparator(fieldSeparator);
-    }
-
-    /**
-     * Sets the text delimiter character (text wrapper). Default is double quotes '"'
-     *
-     * @param textDelimiter The text delimiter character.
-     */
-    public void setTextDelimiter(final char textDelimiter) {
-        this.config.setTextDelimiter(textDelimiter);
-    }
-
-    /**
-     * Sets whether the first row should be treated as a header row. Default is {@code false}.
-     *
-     * @param containsHeader {@code true} if the first row is a header, {@code false} otherwise.
-     */
-    public void setContainsHeader(final boolean containsHeader) {
-        this.config.setContainsHeader(containsHeader);
-    }
-
-    /**
-     * Sets whether empty rows should be skipped. Default is {@code true}.
-     *
-     * @param skipEmptyRows {@code true} to skip empty rows, {@code false} otherwise.
-     */
-    public void setSkipEmptyRows(final boolean skipEmptyRows) {
-        this.config.setSkipEmptyRows(skipEmptyRows);
-    }
-
-    /**
-     * Sets whether an {@link InternalException} should be thrown if the number of fields in rows differs. Default is
-     * {@code false}.
-     *
-     * @param errorOnDifferentFieldCount {@code true} to throw an exception on inconsistent field counts, {@code false}
-     *                                   otherwise.
-     */
-    public void setErrorOnDifferentFieldCount(final boolean errorOnDifferentFieldCount) {
-        this.config.setErrorOnDifferentFieldCount(errorOnDifferentFieldCount);
-    }
-
-    /**
      * Reads CSV data from the specified file using UTF-8 encoding.
      *
      * @param file The CSV file to read.
@@ -122,26 +75,6 @@ public class CsvBaseReader implements Serializable {
      */
     public CsvData read(final File file) throws InternalException {
         return read(file, Charset.UTF_8);
-    }
-
-    /**
-     * Reads CSV data from the given string.
-     *
-     * @param csvStr The CSV string to read.
-     * @return A {@link CsvData} object containing the data list and row information.
-     */
-    public CsvData readFromString(final String csvStr) {
-        return read(new StringReader(csvStr), true);
-    }
-
-    /**
-     * Reads CSV data from the given string and processes each row with a handler.
-     *
-     * @param csvStr     The CSV string to read.
-     * @param rowHandler The row handler to process each {@link CsvRow}.
-     */
-    public void readFromString(final String csvStr, final ConsumerX<CsvRow> rowHandler) {
-        read(parse(new StringReader(csvStr)), true, rowHandler);
     }
 
     /**
@@ -201,26 +134,6 @@ public class CsvBaseReader implements Serializable {
     }
 
     /**
-     * Reads CSV data from the given {@link Reader} and returns it as a list of maps. The reader will be closed after
-     * reading if {@code closeReader} is {@code true}. This method assumes the first row is a header row.
-     *
-     * @param reader      The {@link Reader} to read CSV data from.
-     * @param closeReader {@code true} to close the reader after reading, {@code false} otherwise.
-     * @return A {@link List} of {@link Map}s, where each map represents a row with header names as keys and field
-     *         values as values.
-     * @throws InternalException If an I/O error occurs.
-     */
-    public List<Map<String, String>> readMapList(final Reader reader, final boolean closeReader)
-            throws InternalException {
-        // This method requires a header.
-        this.config.setContainsHeader(true);
-
-        final List<Map<String, String>> result = new ArrayList<>();
-        read(reader, closeReader, (row) -> result.add(row.getFieldMap()));
-        return result;
-    }
-
-    /**
      * Reads CSV data from the given {@link Reader} and converts it into a list of Bean objects. The reader will be
      * closed after reading if {@code closeReader} is {@code true}. This method assumes the first row is a header row.
      *
@@ -272,6 +185,104 @@ public class CsvBaseReader implements Serializable {
     }
 
     /**
+     * Reads CSV data from the given string.
+     *
+     * @param csvStr The CSV string to read.
+     * @return A {@link CsvData} object containing the data list and row information.
+     */
+    public CsvData readFromString(final String csvStr) {
+        return read(new StringReader(csvStr), true);
+    }
+
+    /**
+     * Reads CSV data from the given string and processes each row with a handler.
+     *
+     * @param csvStr     The CSV string to read.
+     * @param rowHandler The row handler to process each {@link CsvRow}.
+     */
+    public void readFromString(final String csvStr, final ConsumerX<CsvRow> rowHandler) {
+        read(parse(new StringReader(csvStr)), true, rowHandler);
+    }
+
+    /**
+     * Reads CSV data from the given {@link Reader} and returns it as a list of maps. The reader will be closed after
+     * reading if {@code closeReader} is {@code true}. This method assumes the first row is a header row.
+     *
+     * @param reader      The {@link Reader} to read CSV data from.
+     * @param closeReader {@code true} to close the reader after reading, {@code false} otherwise.
+     * @return A {@link List} of {@link Map}s, where each map represents a row with header names as keys and field
+     *         values as values.
+     * @throws InternalException If an I/O error occurs.
+     */
+    public List<Map<String, String>> readMapList(final Reader reader, final boolean closeReader)
+            throws InternalException {
+        // This method requires a header.
+        this.config.setContainsHeader(true);
+
+        final List<Map<String, String>> result = new ArrayList<>();
+        read(reader, closeReader, (row) -> result.add(row.getFieldMap()));
+        return result;
+    }
+
+    /**
+     * Sets whether the first row should be treated as a header row. Default is {@code false}.
+     *
+     * @param containsHeader {@code true} if the first row is a header, {@code false} otherwise.
+     */
+    public void setContainsHeader(final boolean containsHeader) {
+        this.config.setContainsHeader(containsHeader);
+    }
+
+    /**
+     * Sets whether an {@link InternalException} should be thrown if the number of fields in rows differs. Default is
+     * {@code false}.
+     *
+     * @param errorOnDifferentFieldCount {@code true} to throw an exception on inconsistent field counts, {@code false}
+     *                                   otherwise.
+     */
+    public void setErrorOnDifferentFieldCount(final boolean errorOnDifferentFieldCount) {
+        this.config.setErrorOnDifferentFieldCount(errorOnDifferentFieldCount);
+    }
+
+    /**
+     * Sets the field separator character. Default is comma ','.
+     *
+     * @param fieldSeparator The field separator character.
+     */
+    public void setFieldSeparator(final char fieldSeparator) {
+        this.config.setFieldSeparator(fieldSeparator);
+    }
+
+    /**
+     * Sets whether empty rows should be skipped. Default is {@code true}.
+     *
+     * @param skipEmptyRows {@code true} to skip empty rows, {@code false} otherwise.
+     */
+    public void setSkipEmptyRows(final boolean skipEmptyRows) {
+        this.config.setSkipEmptyRows(skipEmptyRows);
+    }
+
+    /**
+     * Sets the text delimiter character (text wrapper). Default is double quotes '"'
+     *
+     * @param textDelimiter The text delimiter character.
+     */
+    public void setTextDelimiter(final char textDelimiter) {
+        this.config.setTextDelimiter(textDelimiter);
+    }
+
+    /**
+     * Builds a {@link CsvParser} from the given {@link Reader}.
+     *
+     * @param reader The {@link Reader} to build the parser from.
+     * @return A new {@link CsvParser} instance.
+     * @throws InternalException If an I/O error occurs during parser creation.
+     */
+    protected CsvParser parse(final Reader reader) throws InternalException {
+        return new CsvParser(reader, this.config);
+    }
+
+    /**
      * Reads CSV data from the given {@link CsvParser} and processes each row with a handler. The parser will be closed
      * after reading if {@code closeParser} is {@code true}.
      *
@@ -291,17 +302,6 @@ public class CsvBaseReader implements Serializable {
                 IoKit.closeQuietly(csvParser);
             }
         }
-    }
-
-    /**
-     * Builds a {@link CsvParser} from the given {@link Reader}.
-     *
-     * @param reader The {@link Reader} to build the parser from.
-     * @return A new {@link CsvParser} instance.
-     * @throws InternalException If an I/O error occurs during parser creation.
-     */
-    protected CsvParser parse(final Reader reader) throws InternalException {
-        return new CsvParser(reader, this.config);
     }
 
 }

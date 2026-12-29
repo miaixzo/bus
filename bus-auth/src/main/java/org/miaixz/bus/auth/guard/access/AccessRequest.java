@@ -67,6 +67,40 @@ public record AccessRequest(String requestId, Target target, Integer channel, Ht
     }
 
     /**
+     * Extracts the single header supported by the specified client channels.
+     *
+     * @param headers  original multi-value headers
+     * @param supports predicate matching the client channels to inspect
+     * @return the original name and value or an empty map
+     * @throws IllegalArgumentException if the channel is ambiguous
+     */
+    public static Map<String, String> single(Map<String, ? extends List<String>> headers, PredicateX<String> supports) {
+        Assert.notNull(headers, "Headers must not be null");
+        Map<String, String> selected = Map.of();
+        for (var entry : headers.entrySet()) {
+            if (supports.test(entry.getKey())) {
+                var values = entry.getValue();
+                if (!selected.isEmpty() || values == null || values.size() != Normal._1 || values.getFirst() == null
+                        || StringKit.contains(values.getFirst(), Symbol.C_COMMA)) {
+                    throw new IllegalArgumentException("Ambiguous credential headers");
+                }
+                selected = Map.of(entry.getKey(), values.getFirst());
+            }
+        }
+        return selected;
+    }
+
+    /**
+     * Omits credentials and user data from diagnostics.
+     *
+     * @return policy summary
+     */
+    @Override
+    public String toString() {
+        return "AccessRequest[policy=" + target.policy() + "]";
+    }
+
+    /**
      * Identifies the precise operation approved by the issuer.
      *
      * @param appId     owning application
@@ -147,16 +181,6 @@ public record AccessRequest(String requestId, Target target, Integer channel, Ht
     }
 
     /**
-     * Omits credentials and user data from diagnostics.
-     *
-     * @return policy summary
-     */
-    @Override
-    public String toString() {
-        return "AccessRequest[policy=" + target.policy() + "]";
-    }
-
-    /**
      * Persisted route authorization policies shared by the qualification and transport stages.
      */
     public enum Policy {
@@ -205,6 +229,16 @@ public record AccessRequest(String requestId, Target target, Integer channel, Ht
         }
 
         /**
+         * Checks a persisted policy without converting missing values into anonymous access.
+         *
+         * @param code persisted API policy
+         * @return whether this policy owns the code
+         */
+        public boolean matches(Integer code) {
+            return code != null && this.code == code;
+        }
+
+        /**
          * Resolves a declared API policy.
          *
          * @param code persisted API policy
@@ -220,16 +254,6 @@ public record AccessRequest(String requestId, Target target, Integer channel, Ht
         }
 
         /**
-         * Checks a persisted policy without converting missing values into anonymous access.
-         *
-         * @param code persisted API policy
-         * @return whether this policy owns the code
-         */
-        public boolean matches(Integer code) {
-            return code != null && this.code == code;
-        }
-
-        /**
          * Determines whether the application must authorize access to the selected resource.
          *
          * @param code persisted policy code
@@ -239,30 +263,6 @@ public record AccessRequest(String requestId, Target target, Integer channel, Ht
             return PERMISSION.matches(code) || LEGACY_PERMISSION.matches(code);
         }
 
-    }
-
-    /**
-     * Extracts the single header supported by the specified client channels.
-     *
-     * @param headers  original multi-value headers
-     * @param supports predicate matching the client channels to inspect
-     * @return the original name and value or an empty map
-     * @throws IllegalArgumentException if the channel is ambiguous
-     */
-    public static Map<String, String> single(Map<String, ? extends List<String>> headers, PredicateX<String> supports) {
-        Assert.notNull(headers, "Headers must not be null");
-        Map<String, String> selected = Map.of();
-        for (var entry : headers.entrySet()) {
-            if (supports.test(entry.getKey())) {
-                var values = entry.getValue();
-                if (!selected.isEmpty() || values == null || values.size() != Normal._1 || values.getFirst() == null
-                        || StringKit.contains(values.getFirst(), Symbol.C_COMMA)) {
-                    throw new IllegalArgumentException("Ambiguous credential headers");
-                }
-                selected = Map.of(entry.getKey(), values.getFirst());
-            }
-        }
-        return selected;
     }
 
 }

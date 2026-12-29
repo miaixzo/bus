@@ -67,23 +67,14 @@ public class BranchAccessLevel implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -97,16 +88,6 @@ public class BranchAccessLevel implements Serializable {
     }
 
     /**
-     * Sets the access level.
-     *
-     * @param accessLevel the access level value
-     */
-
-    public void setAccessLevel(AccessLevel accessLevel) {
-        this.accessLevel = accessLevel;
-    }
-
-    /**
      * Returns the access level description.
      *
      * @return the result
@@ -114,36 +95,6 @@ public class BranchAccessLevel implements Serializable {
 
     public String getAccessLevelDescription() {
         return this.accessLevelDescription;
-    }
-
-    /**
-     * Sets the access level description.
-     *
-     * @param accessLevelDescription the access level description value
-     */
-
-    public void setAccessLevelDescription(String accessLevelDescription) {
-        this.accessLevelDescription = accessLevelDescription;
-    }
-
-    /**
-     * Returns the user id.
-     *
-     * @return the result
-     */
-
-    public Long getUserId() {
-        return userId;
-    }
-
-    /**
-     * Sets the user id.
-     *
-     * @param userId the user id value
-     */
-
-    public void setUserId(Long userId) {
-        this.userId = userId;
     }
 
     /**
@@ -157,6 +108,46 @@ public class BranchAccessLevel implements Serializable {
     }
 
     /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * Returns the user id.
+     *
+     * @return the result
+     */
+
+    public Long getUserId() {
+        return userId;
+    }
+
+    /**
+     * Sets the access level.
+     *
+     * @param accessLevel the access level value
+     */
+
+    public void setAccessLevel(AccessLevel accessLevel) {
+        this.accessLevel = accessLevel;
+    }
+
+    /**
+     * Sets the access level description.
+     *
+     * @param accessLevelDescription the access level description value
+     */
+
+    public void setAccessLevelDescription(String accessLevelDescription) {
+        this.accessLevelDescription = accessLevelDescription;
+    }
+
+    /**
      * Sets the group id.
      *
      * @param groupId the group id value
@@ -167,14 +158,23 @@ public class BranchAccessLevel implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the id.
      *
-     * @return the result
+     * @param id the id value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the user id.
+     *
+     * @param userId the user id value
+     */
+
+    public void setUserId(Long userId) {
+        this.userId = userId;
     }
 
 }

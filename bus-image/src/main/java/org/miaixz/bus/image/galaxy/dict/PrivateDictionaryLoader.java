@@ -103,34 +103,6 @@ public final class PrivateDictionaryLoader {
     }
 
     /**
-     * Lazily publishes the integrity-checked creator index; failed loads leave no partial state. Lookup arrays within
-     * each creator block are validated when that dictionary is first requested.
-     *
-     * @return immutable creator blocks
-     * @throws IllegalStateException if the resource cannot be loaded or validated
-     */
-    private static Map<String, byte[]> blocks() {
-        Map<String, byte[]> current = blocks;
-        if (current != null)
-            return current;
-        synchronized (LOCK) {
-            current = blocks;
-            if (current == null) {
-                var resourceUrl = ResourceKit.getResourceUrl(DICT_DATA, PrivateDictionaryLoader.class);
-                try (InputStream stream = resourceUrl == null ? null : UrlKit.getStream(resourceUrl)) {
-                    if (stream == null)
-                        throw new IOException("Missing resource: " + DICT_DATA);
-                    current = readResource(stream);
-                } catch (IOException | NoSuchAlgorithmException | InternalException failure) {
-                    throw new IllegalStateException("Cannot load private dictionary resource: " + DICT_DATA, failure);
-                }
-                blocks = current;
-            }
-            return current;
-        }
-    }
-
-    /**
      * Validates resource framing, checksum and creator-index structure without retaining open streams. Tag arrays and
      * reverse aliases inside individual blocks are decoded and validated on first dictionary lookup.
      *
@@ -176,6 +148,34 @@ public final class PrivateDictionaryLoader {
                 throw new IOException("Trailing private dictionary payload");
         }
         return Map.copyOf(indexed);
+    }
+
+    /**
+     * Lazily publishes the integrity-checked creator index; failed loads leave no partial state. Lookup arrays within
+     * each creator block are validated when that dictionary is first requested.
+     *
+     * @return immutable creator blocks
+     * @throws IllegalStateException if the resource cannot be loaded or validated
+     */
+    private static Map<String, byte[]> blocks() {
+        Map<String, byte[]> current = blocks;
+        if (current != null)
+            return current;
+        synchronized (LOCK) {
+            current = blocks;
+            if (current == null) {
+                var resourceUrl = ResourceKit.getResourceUrl(DICT_DATA, PrivateDictionaryLoader.class);
+                try (InputStream stream = resourceUrl == null ? null : UrlKit.getStream(resourceUrl)) {
+                    if (stream == null)
+                        throw new IOException("Missing resource: " + DICT_DATA);
+                    current = readResource(stream);
+                } catch (IOException | NoSuchAlgorithmException | InternalException failure) {
+                    throw new IllegalStateException("Cannot load private dictionary resource: " + DICT_DATA, failure);
+                }
+                blocks = current;
+            }
+            return current;
+        }
     }
 
 }

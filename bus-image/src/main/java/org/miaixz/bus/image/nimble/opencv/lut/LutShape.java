@@ -124,13 +124,51 @@ public class LutShape {
     }
 
     /**
-     * Normalizes the explanation.
+     * Executes the equals operation.
      *
-     * @param explanation the explanation.
-     * @return the operation result.
+     * @param o the o.
+     * @return true if the equals condition is true; otherwise false.
      */
-    private static String normalizeExplanation(String explanation) {
-        return Objects.toString(explanation, Normal.EMPTY);
+    @Override
+    public boolean equals(Object o) {
+        return this == o || (o instanceof LutShape other && Objects.equals(function, other.function)
+                && Objects.equals(explanation, other.explanation) && Objects.equals(lookup, other.lookup));
+    }
+
+    /**
+     * Returns the all predefined.
+     *
+     * @return the all predefined.
+     */
+    public static Set<LutShape> getAllPredefined() {
+        return Set.of(LINEAR, LINEAR_EXACT, SIGMOID, SIGMOID_NORM, LOG, LOG_INV);
+    }
+
+    /**
+     * Returns the explanation.
+     *
+     * @return the explanation.
+     */
+    public String getExplanation() {
+        return explanation;
+    }
+
+    /**
+     * Returns the function type.
+     *
+     * @return the function type.
+     */
+    public Function getFunctionType() {
+        return function;
+    }
+
+    /**
+     * Returns the lookup.
+     *
+     * @return the lookup.
+     */
+    public LookupTableCV getLookup() {
+        return lookup;
     }
 
     /**
@@ -155,39 +193,22 @@ public class LutShape {
     }
 
     /**
-     * Returns the all predefined.
+     * Checks whether the hash code condition is true.
      *
-     * @return the all predefined.
+     * @return true if the hash code condition is true; otherwise false.
      */
-    public static Set<LutShape> getAllPredefined() {
-        return Set.of(LINEAR, LINEAR_EXACT, SIGMOID, SIGMOID_NORM, LOG, LOG_INV);
+    @Override
+    public int hashCode() {
+        return Objects.hash(function, explanation, lookup);
     }
 
     /**
-     * Returns the function type.
+     * Checks whether the function condition is true.
      *
-     * @return the function type.
+     * @return true if the function condition is true; otherwise false.
      */
-    public Function getFunctionType() {
-        return function;
-    }
-
-    /**
-     * Returns the lookup.
-     *
-     * @return the lookup.
-     */
-    public LookupTableCV getLookup() {
-        return lookup;
-    }
-
-    /**
-     * Returns the explanation.
-     *
-     * @return the explanation.
-     */
-    public String getExplanation() {
-        return explanation;
+    public boolean isFunction() {
+        return function != null;
     }
 
     /**
@@ -201,34 +222,13 @@ public class LutShape {
     }
 
     /**
-     * Checks whether the function condition is true.
+     * Normalizes the explanation.
      *
-     * @return true if the function condition is true; otherwise false.
+     * @param explanation the explanation.
+     * @return the operation result.
      */
-    public boolean isFunction() {
-        return function != null;
-    }
-
-    /**
-     * Executes the equals operation.
-     *
-     * @param o the o.
-     * @return true if the equals condition is true; otherwise false.
-     */
-    @Override
-    public boolean equals(Object o) {
-        return this == o || (o instanceof LutShape other && Objects.equals(function, other.function)
-                && Objects.equals(explanation, other.explanation) && Objects.equals(lookup, other.lookup));
-    }
-
-    /**
-     * Checks whether the hash code condition is true.
-     *
-     * @return true if the hash code condition is true; otherwise false.
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(function, explanation, lookup);
+    private static String normalizeExplanation(String explanation) {
+        return Objects.toString(explanation, Normal.EMPTY);
     }
 
     /**
@@ -279,21 +279,21 @@ public class LutShape {
         }
 
         /**
-         * Returns the description.
-         *
-         * @return the description.
-         */
-        public String getDescription() {
-            return description;
-        }
-
-        /**
          * Returns the string representation.
          *
          * @return the string representation.
          */
         @Override
         public String toString() {
+            return description;
+        }
+
+        /**
+         * Returns the description.
+         *
+         * @return the description.
+         */
+        public String getDescription() {
             return description;
         }
 

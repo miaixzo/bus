@@ -39,51 +39,6 @@ public record T261Parameters(int channels, int bitsAllocated, int bitsStored, do
         boolean lossless, double stepSize, SignalType signalType, int intraPeriod, int profileLevel) {
 
     /**
-     * Signal prediction presets supported by the T.261 waveform encoder.
-     */
-    public enum SignalType {
-
-        /**
-         * Electrocardiographic signal prediction preset.
-         */
-        ECG(0),
-
-        /**
-         * Electroencephalographic signal prediction preset.
-         */
-        EEG(1),
-
-        /**
-         * Electromyographic signal prediction preset.
-         */
-        EMG(2);
-
-        /**
-         * Numeric signal prediction preset passed to the native codec.
-         */
-        private final int code;
-
-        /**
-         * Associates a signal prediction preset with its native parameter code.
-         *
-         * @param code numeric signal prediction preset understood by the native codec
-         */
-        SignalType(int code) {
-            this.code = code;
-        }
-
-        /**
-         * Returns the signal prediction identifier understood by the native codec.
-         *
-         * @return numeric signal prediction code
-         */
-        public int code() {
-            return code;
-        }
-
-    }
-
-    /**
      * Validates encoder limits and supplies the ECG preset when no signal type is specified.
      *
      * @throws IllegalArgumentException if waveform arguments or codec parameters are outside their supported ranges
@@ -149,28 +104,6 @@ public record T261Parameters(int channels, int bitsAllocated, int bitsStored, do
     }
 
     /**
-     * Returns an immutable copy using a different signal prediction preset.
-     *
-     * @param type replacement signal prediction preset
-     * @return parameters with the replacement signal preset
-     */
-    public T261Parameters withSignalType(SignalType type) {
-        return new T261Parameters(channels, bitsAllocated, bitsStored, samplingFrequency, lossless, stepSize, type,
-                intraPeriod, profileLevel);
-    }
-
-    /**
-     * Returns an immutable copy with the requested frame sequence length.
-     *
-     * @param samples sample rows per frame sequence, or zero for the codec default
-     * @return parameters with the replacement intra period
-     */
-    public T261Parameters withIntraPeriod(int samples) {
-        return new T261Parameters(channels, bitsAllocated, bitsStored, samplingFrequency, lossless, stepSize,
-                signalType, samples, profileLevel);
-    }
-
-    /**
      * Allocates native integer parameters, scaling the quantization step and applying codec defaults.
      *
      * @return parameter matrix that the caller must release
@@ -187,6 +120,73 @@ public record T261Parameters(int channels, int bitsAllocated, int bitsStored, do
         values[WaveformCodec.DICOM_WF_PARAM_PROFILE_LEVEL] = profileLevel;
         values[WaveformCodec.DICOM_WF_PARAM_INTRA_PERIOD] = intraPeriod;
         return new MatOfInt(values);
+    }
+
+    /**
+     * Returns an immutable copy with the requested frame sequence length.
+     *
+     * @param samples sample rows per frame sequence, or zero for the codec default
+     * @return parameters with the replacement intra period
+     */
+    public T261Parameters withIntraPeriod(int samples) {
+        return new T261Parameters(channels, bitsAllocated, bitsStored, samplingFrequency, lossless, stepSize,
+                signalType, samples, profileLevel);
+    }
+
+    /**
+     * Returns an immutable copy using a different signal prediction preset.
+     *
+     * @param type replacement signal prediction preset
+     * @return parameters with the replacement signal preset
+     */
+    public T261Parameters withSignalType(SignalType type) {
+        return new T261Parameters(channels, bitsAllocated, bitsStored, samplingFrequency, lossless, stepSize, type,
+                intraPeriod, profileLevel);
+    }
+
+    /**
+     * Signal prediction presets supported by the T.261 waveform encoder.
+     */
+    public enum SignalType {
+
+        /**
+         * Electrocardiographic signal prediction preset.
+         */
+        ECG(0),
+
+        /**
+         * Electroencephalographic signal prediction preset.
+         */
+        EEG(1),
+
+        /**
+         * Electromyographic signal prediction preset.
+         */
+        EMG(2);
+
+        /**
+         * Numeric signal prediction preset passed to the native codec.
+         */
+        private final int code;
+
+        /**
+         * Associates a signal prediction preset with its native parameter code.
+         *
+         * @param code numeric signal prediction preset understood by the native codec
+         */
+        SignalType(int code) {
+            this.code = code;
+        }
+
+        /**
+         * Returns the signal prediction identifier understood by the native codec.
+         *
+         * @return numeric signal prediction code
+         */
+        public int code() {
+            return code;
+        }
+
     }
 
 }

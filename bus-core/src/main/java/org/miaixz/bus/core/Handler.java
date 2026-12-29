@@ -33,19 +33,6 @@ import java.util.concurrent.Executor;
 public interface Handler<T> extends Order, Serializable {
 
     /**
-     * A pre-processing callback method that is invoked before the main task is executed. This can be used for
-     * initialization, validation, or pre-processing operations.
-     *
-     * @param executor The executor, which may be a proxy object.
-     * @param args     Variable arguments that can pass additional context or data.
-     * @return {@code true} to proceed with task execution, or {@code false} to interrupt it.
-     */
-    default boolean before(Executor executor, Object... args) {
-        // do nothing
-        return true;
-    }
-
-    /**
      * A post-processing callback method that is invoked after the main task has completed. This can be used for
      * resource cleanup, logging, or post-processing operations.
      *
@@ -54,6 +41,19 @@ public interface Handler<T> extends Order, Serializable {
      * @return {@code true} if the post-processing was successful, or {@code false} if it failed.
      */
     default boolean after(Executor executor, Object... args) {
+        // do nothing
+        return true;
+    }
+
+    /**
+     * A pre-processing callback method that is invoked before the main task is executed. This can be used for
+     * initialization, validation, or pre-processing operations.
+     *
+     * @param executor The executor, which may be a proxy object.
+     * @param args     Variable arguments that can pass additional context or data.
+     * @return {@code true} to proceed with task execution, or {@code false} to interrupt it.
+     */
+    default boolean before(Executor executor, Object... args) {
         // do nothing
         return true;
     }

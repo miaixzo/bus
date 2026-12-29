@@ -80,115 +80,6 @@ public class ImageText implements Serializable {
     }
 
     /**
-     * Builds an ImageText object.
-     *
-     * @param text  The text content.
-     * @param color The color of the text.
-     * @param font  The font for displaying the text.
-     * @param point The top-left starting position.
-     * @param alpha The transparency.
-     * @return An ImageText object.
-     */
-    public static ImageText of(
-            final String text,
-            final Color color,
-            final Font font,
-            final Point point,
-            final float alpha) {
-        return new ImageText(text, color, font, point, alpha);
-    }
-
-    /**
-     * Gets the text content.
-     *
-     * @return The text content.
-     */
-    public String getPressText() {
-        return pressText;
-    }
-
-    /**
-     * Sets the text content.
-     *
-     * @param pressText The text content.
-     */
-    public void setPressText(final String pressText) {
-        this.pressText = pressText;
-    }
-
-    /**
-     * Gets the text color.
-     *
-     * @return The text color.
-     */
-    public Color getColor() {
-        return color;
-    }
-
-    /**
-     * Sets the text color.
-     *
-     * @param color The text color.
-     */
-    public void setColor(final Color color) {
-        this.color = color;
-    }
-
-    /**
-     * Gets the font.
-     *
-     * @return The font.
-     */
-    public Font getFont() {
-        return font;
-    }
-
-    /**
-     * Sets the font.
-     *
-     * @param font The font.
-     */
-    public void setFont(final Font font) {
-        this.font = font;
-    }
-
-    /**
-     * Gets the 2D coordinate point.
-     *
-     * @return The 2D coordinate point.
-     */
-    public Point getPoint() {
-        return point;
-    }
-
-    /**
-     * Sets the 2D coordinate point.
-     *
-     * @param point The 2D coordinate point.
-     */
-    public void setPoint(final Point point) {
-        this.point = point;
-    }
-
-    /**
-     * Gets the transparency.
-     *
-     * @return The transparency.
-     */
-    public float getAlpha() {
-        return alpha;
-    }
-
-    /**
-     * Sets the transparency.
-     *
-     * @param alpha The transparency.
-     */
-    public void setAlpha(final float alpha) {
-        this.alpha = alpha;
-    }
-
-    /**
      * Compares text, color, font, position and opacity with another image-text value.
      *
      * @param o value to compare with this image-text value
@@ -227,6 +118,115 @@ public class ImageText implements Serializable {
     public String toString() {
         return "ImageText{" + "pressText='" + pressText + Symbol.C_SINGLE_QUOTE + ", color=" + color + ", font=" + font
                 + ", point=" + point + ", alpha=" + alpha + Symbol.C_BRACE_RIGHT;
+    }
+
+    /**
+     * Gets the transparency.
+     *
+     * @return The transparency.
+     */
+    public float getAlpha() {
+        return alpha;
+    }
+
+    /**
+     * Gets the text color.
+     *
+     * @return The text color.
+     */
+    public Color getColor() {
+        return color;
+    }
+
+    /**
+     * Gets the font.
+     *
+     * @return The font.
+     */
+    public Font getFont() {
+        return font;
+    }
+
+    /**
+     * Gets the 2D coordinate point.
+     *
+     * @return The 2D coordinate point.
+     */
+    public Point getPoint() {
+        return point;
+    }
+
+    /**
+     * Gets the text content.
+     *
+     * @return The text content.
+     */
+    public String getPressText() {
+        return pressText;
+    }
+
+    /**
+     * Builds an ImageText object.
+     *
+     * @param text  The text content.
+     * @param color The color of the text.
+     * @param font  The font for displaying the text.
+     * @param point The top-left starting position.
+     * @param alpha The transparency.
+     * @return An ImageText object.
+     */
+    public static ImageText of(
+            final String text,
+            final Color color,
+            final Font font,
+            final Point point,
+            final float alpha) {
+        return new ImageText(text, color, font, point, alpha);
+    }
+
+    /**
+     * Sets the transparency.
+     *
+     * @param alpha The transparency.
+     */
+    public void setAlpha(final float alpha) {
+        this.alpha = alpha;
+    }
+
+    /**
+     * Sets the text color.
+     *
+     * @param color The text color.
+     */
+    public void setColor(final Color color) {
+        this.color = color;
+    }
+
+    /**
+     * Sets the font.
+     *
+     * @param font The font.
+     */
+    public void setFont(final Font font) {
+        this.font = font;
+    }
+
+    /**
+     * Sets the 2D coordinate point.
+     *
+     * @param point The 2D coordinate point.
+     */
+    public void setPoint(final Point point) {
+        this.point = point;
+    }
+
+    /**
+     * Sets the text content.
+     *
+     * @param pressText The text content.
+     */
+    public void setPressText(final String pressText) {
+        this.pressText = pressText;
     }
 
 }

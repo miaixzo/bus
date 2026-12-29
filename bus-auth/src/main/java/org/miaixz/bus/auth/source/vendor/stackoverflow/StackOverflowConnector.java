@@ -41,16 +41,6 @@ public class StackOverflowConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable StackOverflow platform key.
-     *
-     * @return stable StackOverflow platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return StackOverflowManifest.ID;
-    }
-
-    /**
      * Binds the StackOverflow manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -68,6 +58,16 @@ public class StackOverflowConnector implements VendorConnector {
                                 StackOverflowManifest.class,
                                 StackOverflowSourceAdapter::new,
                                 StackOverflowManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable StackOverflow platform key.
+     *
+     * @return stable StackOverflow platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return StackOverflowManifest.ID;
     }
 
 }

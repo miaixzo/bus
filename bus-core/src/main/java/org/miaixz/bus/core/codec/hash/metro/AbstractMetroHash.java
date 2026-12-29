@@ -63,33 +63,6 @@ public abstract class AbstractMetroHash<R extends AbstractMetroHash<R>> implemen
     }
 
     /**
-     * Grabs a long value of a specified length from the ByteBuffer in little-endian order.
-     *
-     * @param bb     The ByteBuffer to read from.
-     * @param length The number of bytes to read (up to 8).
-     * @return The resulting long value.
-     */
-    static long grab(final ByteBuffer bb, final int length) {
-        long result = bb.get() & 0xFFL;
-        for (int i = 1; i < length; i++) {
-            result |= (bb.get() & 0xFFL) << (i << 3);
-        }
-        return result;
-    }
-
-    /**
-     * Writes a long value to the ByteBuffer in little-endian order.
-     *
-     * @param hash   The long value to write.
-     * @param output The ByteBuffer to write to.
-     */
-    static void writeLittleEndian(final long hash, final ByteBuffer output) {
-        for (int i = 0; i < 8; i++) {
-            output.put((byte) (hash >>> (i * 8)));
-        }
-    }
-
-    /**
      * Apply method.
      *
      * @param input The {@link ByteBuffer} containing the data to be hashed.
@@ -102,6 +75,21 @@ public abstract class AbstractMetroHash<R extends AbstractMetroHash<R>> implemen
             partialApply32ByteChunk(input);
         }
         return partialApplyRemaining(input);
+    }
+
+    /**
+     * Grabs a long value of a specified length from the ByteBuffer in little-endian order.
+     *
+     * @param bb     The ByteBuffer to read from.
+     * @param length The number of bytes to read (up to 8).
+     * @return The resulting long value.
+     */
+    static long grab(final ByteBuffer bb, final int length) {
+        long result = bb.get() & 0xFFL;
+        for (int i = 1; i < length; i++) {
+            result |= (bb.get() & 0xFFL) << (i << 3);
+        }
+        return result;
     }
 
     /**
@@ -119,5 +107,17 @@ public abstract class AbstractMetroHash<R extends AbstractMetroHash<R>> implemen
      * @return this instance for chaining.
      */
     abstract R partialApplyRemaining(ByteBuffer partialInput);
+
+    /**
+     * Writes a long value to the ByteBuffer in little-endian order.
+     *
+     * @param hash   The long value to write.
+     * @param output The ByteBuffer to write to.
+     */
+    static void writeLittleEndian(final long hash, final ByteBuffer output) {
+        for (int i = 0; i < 8; i++) {
+            output.put((byte) (hash >>> (i * 8)));
+        }
+    }
 
 }

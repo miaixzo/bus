@@ -97,33 +97,13 @@ public abstract class AbstractPrinter implements Printer {
     }
 
     /**
-     * Returns the redact port name result.
+     * Returns the description.
      *
-     * @param portName the port name
-     * @return the redact port name result
-     */
-    private static String redactPortName(String portName) {
-        if (portName == null || portName.isEmpty()) {
-            return Normal.EMPTY;
-        }
-        int schemeEnd = portName.indexOf("://");
-        if (schemeEnd > 0) {
-            int atIndex = portName.indexOf(Symbol.C_AT, schemeEnd + 3);
-            if (atIndex > schemeEnd + 3) {
-                return portName.substring(0, schemeEnd + 3) + "***" + portName.substring(atIndex);
-            }
-        }
-        return portName;
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the get name result
+     * @return the get description result
      */
     @Override
-    public String getName() {
-        return name;
+    public String getDescription() {
+        return description;
     }
 
     /**
@@ -137,13 +117,23 @@ public abstract class AbstractPrinter implements Printer {
     }
 
     /**
-     * Returns the description.
+     * Returns the name.
      *
-     * @return the get description result
+     * @return the get name result
      */
     @Override
-    public String getDescription() {
-        return description;
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Returns the port name.
+     *
+     * @return the get port name result
+     */
+    @Override
+    public String getPortName() {
+        return portName;
     }
 
     /**
@@ -187,16 +177,6 @@ public abstract class AbstractPrinter implements Printer {
     }
 
     /**
-     * Returns the port name.
-     *
-     * @return the get port name result
-     */
-    @Override
-    public String getPortName() {
-        return portName;
-    }
-
-    /**
      * Returns the to string result.
      *
      * @return the to string result
@@ -206,6 +186,26 @@ public abstract class AbstractPrinter implements Printer {
         return "Printer [name=" + name + ", driverName=" + driverName + ", description=" + description + ", status="
                 + status + ", statusReason=" + statusReason + ", isDefault=" + isDefault + ", isLocal=" + isLocal
                 + ", portName=" + redactPortName(portName) + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns the redact port name result.
+     *
+     * @param portName the port name
+     * @return the redact port name result
+     */
+    private static String redactPortName(String portName) {
+        if (portName == null || portName.isEmpty()) {
+            return Normal.EMPTY;
+        }
+        int schemeEnd = portName.indexOf("://");
+        if (schemeEnd > 0) {
+            int atIndex = portName.indexOf(Symbol.C_AT, schemeEnd + 3);
+            if (atIndex > schemeEnd + 3) {
+                return portName.substring(0, schemeEnd + 3) + "***" + portName.substring(atIndex);
+            }
+        }
+        return portName;
     }
 
 }

@@ -32,21 +32,12 @@ import org.miaixz.bus.core.xyz.CompareKit;
 public interface Subscriber extends EventListener, Comparable<Subscriber> {
 
     /**
-     * Action to be performed when an event occurs.
+     * Determines whether this subscriber should execute asynchronously. By default, subscribers execute synchronously.
      *
-     * @param event The event object. Implementations can choose whether to process the event based on its type or
-     *              content.
+     * @return {@code true} if the subscriber should execute asynchronously, {@code false} otherwise.
      */
-    void update(Event event);
-
-    /**
-     * Retrieves the execution order of this subscriber. Subscribers with smaller order values will be executed before
-     * those with larger values. The default order is 1000.
-     *
-     * @return The execution order.
-     */
-    default int order() {
-        return 1000;
+    default boolean async() {
+        return false;
     }
 
     /**
@@ -63,12 +54,21 @@ public interface Subscriber extends EventListener, Comparable<Subscriber> {
     }
 
     /**
-     * Determines whether this subscriber should execute asynchronously. By default, subscribers execute synchronously.
+     * Retrieves the execution order of this subscriber. Subscribers with smaller order values will be executed before
+     * those with larger values. The default order is 1000.
      *
-     * @return {@code true} if the subscriber should execute asynchronously, {@code false} otherwise.
+     * @return The execution order.
      */
-    default boolean async() {
-        return false;
+    default int order() {
+        return 1000;
     }
+
+    /**
+     * Action to be performed when an event occurs.
+     *
+     * @param event The event object. Implementations can choose whether to process the event based on its type or
+     *              content.
+     */
+    void update(Event event);
 
 }

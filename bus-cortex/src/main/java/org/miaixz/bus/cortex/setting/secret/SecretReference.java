@@ -90,6 +90,16 @@ public record SecretReference(String connectionId, String resource, String versi
     }
 
     /**
+     * Returns a fixed redacted representation without including secret contents or identity details.
+     *
+     * @return fixed redacted diagnostic string
+     */
+    @Override
+    public String toString() {
+        return "SecretReference[REDACTED]";
+    }
+
+    /**
      * Reads a non-blank string from a decoded descriptor without exposing arbitrary parser diagnostics.
      *
      * @param map      decoded descriptor or selector object
@@ -107,16 +117,6 @@ public record SecretReference(String connectionId, String resource, String versi
             throw new CryptoException("Invalid secret reference");
         }
         return text;
-    }
-
-    /**
-     * Returns a fixed redacted representation without including secret contents or identity details.
-     *
-     * @return fixed redacted diagnostic string
-     */
-    @Override
-    public String toString() {
-        return "SecretReference[REDACTED]";
     }
 
     /**

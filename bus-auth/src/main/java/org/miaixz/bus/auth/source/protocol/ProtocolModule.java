@@ -68,16 +68,6 @@ public class ProtocolModule implements SourceModule {
     }
 
     /**
-     * Returns protocol drivers in deterministic assembly order.
-     *
-     * @return immutable protocol driver list
-     */
-    @Override
-    public List<SourceDriver<?>> drivers() {
-        return drivers;
-    }
-
-    /**
      * Returns exact protocol choices in matching deterministic order.
      *
      * @return immutable protocol descriptor list
@@ -85,6 +75,16 @@ public class ProtocolModule implements SourceModule {
     @Override
     public List<SourceDescriptor> descriptors() {
         return descriptors;
+    }
+
+    /**
+     * Returns protocol drivers in deterministic assembly order.
+     *
+     * @return immutable protocol driver list
+     */
+    @Override
+    public List<SourceDriver<?>> drivers() {
+        return drivers;
     }
 
 }

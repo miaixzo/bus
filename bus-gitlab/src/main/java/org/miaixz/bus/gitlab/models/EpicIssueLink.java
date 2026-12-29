@@ -62,43 +62,14 @@ public class EpicIssueLink implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param epicIssueId the epic issue id value
-     */
-
-    public void setId(Long epicIssueId) {
-        this.id = epicIssueId;
-    }
-
-    /**
-     * Returns the relative position.
-     *
-     * @return the result
-     */
-
-    public Integer getRelativePosition() {
-        return relativePosition;
-    }
-
-    /**
-     * Sets the relative position.
-     *
-     * @param relativePosition the relative position value
-     */
-
-    public void setRelativePosition(Integer relativePosition) {
-        this.relativePosition = relativePosition;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -112,13 +83,13 @@ public class EpicIssueLink implements Serializable {
     }
 
     /**
-     * Sets the epic.
+     * Returns the id.
      *
-     * @param epic the epic value
+     * @return the result
      */
 
-    public void setEpic(Epic epic) {
-        this.epic = epic;
+    public Long getId() {
+        return id;
     }
 
     /**
@@ -132,6 +103,36 @@ public class EpicIssueLink implements Serializable {
     }
 
     /**
+     * Returns the relative position.
+     *
+     * @return the result
+     */
+
+    public Integer getRelativePosition() {
+        return relativePosition;
+    }
+
+    /**
+     * Sets the epic.
+     *
+     * @param epic the epic value
+     */
+
+    public void setEpic(Epic epic) {
+        this.epic = epic;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param epicIssueId the epic issue id value
+     */
+
+    public void setId(Long epicIssueId) {
+        this.id = epicIssueId;
+    }
+
+    /**
      * Sets the issue.
      *
      * @param issue the issue value
@@ -142,14 +143,13 @@ public class EpicIssueLink implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the relative position.
      *
-     * @return the result
+     * @param relativePosition the relative position value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setRelativePosition(Integer relativePosition) {
+        this.relativePosition = relativePosition;
     }
 
 }

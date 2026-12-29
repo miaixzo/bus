@@ -50,6 +50,37 @@ public final class ReleaseCodec {
     }
 
     /**
+     * Computes graph and exact snapshot coordinate integrity, excluding its own checksum.
+     *
+     * @param document  graph
+     * @param snapshots exact complete snapshot set
+     * @return checksum
+     */
+    public static String checksum(Document document, Map<String, Revision> snapshots) {
+        Set<String> required = new TreeSet<>();
+        document.applications().values().forEach(list -> list.forEach(binding -> required.add(binding.source())));
+        if (!required.equals(snapshots.keySet()))
+            throw new IllegalStateException("Incomplete published snapshot set");
+        Map<String, JsonValue> identity = new TreeMap<>();
+        for (String id : required) {
+            Revision revision = snapshots.get(id);
+            if (revision == null || !id.equals(revision.getId()) || revision.getRelease_id() == null)
+                throw new IllegalStateException("Invalid published snapshot identity");
+            Plan.Definition definition = definition(revision);
+            identity.put(
+                    id,
+                    JsonKit.toValue(List.of(revision.getRelease_id(), definition.item_id(), definition.checksum())));
+        }
+        return Builder.sha256(
+                ItemCodec.encode(
+                        new JsonValue.ObjectValue(Map.of(
+                                "manifest",
+                                tree(document, false),
+                                "snapshots",
+                                new JsonValue.ObjectValue(identity)))));
+    }
+
+    /**
      * Decodes current formal metadata only.
      *
      * @param release formal release
@@ -86,6 +117,18 @@ public final class ReleaseCodec {
     }
 
     /**
+     * Maps immutable published content without Item editing state.
+     *
+     * @param revision published snapshot
+     * @return frozen definition
+     */
+    public static Plan.Definition definition(Revision revision) {
+        return new Plan.Definition(revision.getItem_id(), revision.getType(), revision.getCode(), revision.getContent(),
+                revision.getFormat(), revision.getSchema(), revision.getEncrypted(), revision.getExtension(),
+                revision.getChecksum(), revision.getDescription());
+    }
+
+    /**
      * Encodes self-contained formal content.
      *
      * @param document immutable graph
@@ -93,37 +136,6 @@ public final class ReleaseCodec {
      */
     public static String encode(Document document) {
         return ItemCodec.encode(tree(document, true));
-    }
-
-    /**
-     * Computes graph and exact snapshot coordinate integrity, excluding its own checksum.
-     *
-     * @param document  graph
-     * @param snapshots exact complete snapshot set
-     * @return checksum
-     */
-    public static String checksum(Document document, Map<String, Revision> snapshots) {
-        Set<String> required = new TreeSet<>();
-        document.applications().values().forEach(list -> list.forEach(binding -> required.add(binding.source())));
-        if (!required.equals(snapshots.keySet()))
-            throw new IllegalStateException("Incomplete published snapshot set");
-        Map<String, JsonValue> identity = new TreeMap<>();
-        for (String id : required) {
-            Revision revision = snapshots.get(id);
-            if (revision == null || !id.equals(revision.getId()) || revision.getRelease_id() == null)
-                throw new IllegalStateException("Invalid published snapshot identity");
-            Plan.Definition definition = definition(revision);
-            identity.put(
-                    id,
-                    JsonKit.toValue(List.of(revision.getRelease_id(), definition.item_id(), definition.checksum())));
-        }
-        return Builder.sha256(
-                ItemCodec.encode(
-                        new JsonValue.ObjectValue(Map.of(
-                                "manifest",
-                                tree(document, false),
-                                "snapshots",
-                                new JsonValue.ObjectValue(identity)))));
     }
 
     /**
@@ -146,15 +158,15 @@ public final class ReleaseCodec {
     }
 
     /**
-     * Maps immutable published content without Item editing state.
+     * Reads an optional protocol text member.
      *
-     * @param revision published snapshot
-     * @return frozen definition
+     * @param object tree
+     * @param name   member
+     * @return string or absent
      */
-    public static Plan.Definition definition(Revision revision) {
-        return new Plan.Definition(revision.getItem_id(), revision.getType(), revision.getCode(), revision.getContent(),
-                revision.getFormat(), revision.getSchema(), revision.getEncrypted(), revision.getExtension(),
-                revision.getChecksum(), revision.getDescription());
+    private static String text(JsonValue.ObjectValue object, String name) {
+        JsonValue value = object.values().get(name);
+        return value == null ? null : ((JsonValue.StringValue) value).value();
     }
 
     /**
@@ -185,18 +197,6 @@ public final class ReleaseCodec {
         if (includeChecksum)
             fields.put("checksum", new JsonValue.StringValue(Objects.requireNonNull(document.checksum())));
         return new JsonValue.ObjectValue(fields);
-    }
-
-    /**
-     * Reads an optional protocol text member.
-     *
-     * @param object tree
-     * @param name   member
-     * @return string or absent
-     */
-    private static String text(JsonValue.ObjectValue object, String name) {
-        JsonValue value = object.values().get(name);
-        return value == null ? null : ((JsonValue.StringValue) value).value();
     }
 
     /**

@@ -51,6 +51,48 @@ public class ProtectedBranchesApi extends AbstractApi {
     }
 
     /**
+     * Get an Optional instance with the value for the specific protected branch.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/protected_branches/:branch_name</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param branchName      the name of the branch or wildcard
+     * @return an Optional instance with the specified protected branch as a value
+     */
+    public Optional<ProtectedBranch> getOptionalProtectedBranch(Object projectIdOrPath, String branchName) {
+        try {
+            return (Optional.ofNullable(getProtectedBranch(projectIdOrPath, branchName)));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
+        }
+    }
+
+    /**
+     * Get a single protected branch or wildcard protected branch.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/protected_branches/:branch_name</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param branchName      the name of the branch or wildcard
+     * @return a ProtectedBranch instance with info on the protected branch
+     * @throws RelevantException if any exception occurs
+     */
+    public ProtectedBranch getProtectedBranch(Object projectIdOrPath, String branchName) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                null,
+                "projects",
+                this.getProjectIdOrPath(projectIdOrPath),
+                "protected_branches",
+                urlEncode(branchName));
+        return (response.readEntity(ProtectedBranch.class));
+    }
+
+    /**
      * Gets a list of protected branches from a project.
      *
      * <pre>
@@ -96,69 +138,6 @@ public class ProtectedBranchesApi extends AbstractApi {
      */
     public Stream<ProtectedBranch> getProtectedBranchesStream(Object projectIdOrPath) throws RelevantException {
         return (getProtectedBranches(projectIdOrPath, this.getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a single protected branch or wildcard protected branch.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/protected_branches/:branch_name</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param branchName      the name of the branch or wildcard
-     * @return a ProtectedBranch instance with info on the protected branch
-     * @throws RelevantException if any exception occurs
-     */
-    public ProtectedBranch getProtectedBranch(Object projectIdOrPath, String branchName) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                null,
-                "projects",
-                this.getProjectIdOrPath(projectIdOrPath),
-                "protected_branches",
-                urlEncode(branchName));
-        return (response.readEntity(ProtectedBranch.class));
-    }
-
-    /**
-     * Get an Optional instance with the value for the specific protected branch.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/protected_branches/:branch_name</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param branchName      the name of the branch or wildcard
-     * @return an Optional instance with the specified protected branch as a value
-     */
-    public Optional<ProtectedBranch> getOptionalProtectedBranch(Object projectIdOrPath, String branchName) {
-        try {
-            return (Optional.ofNullable(getProtectedBranch(projectIdOrPath, branchName)));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
-        }
-    }
-
-    /**
-     * Unprotects the given protected branch or wildcard protected branch.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /projects/:id/protected_branches/:name</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param branchName      the name of the branch to un-protect, can be a wildcard
-     * @throws RelevantException if any exception occurs
-     */
-    public void unprotectBranch(Object projectIdOrPath, String branchName) throws RelevantException {
-        delete(
-                Response.Status.NO_CONTENT,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "protected_branches",
-                urlEncode(branchName));
     }
 
     /**
@@ -440,6 +419,27 @@ public class ProtectedBranchesApi extends AbstractApi {
                 "protected_branches",
                 urlEncode(branchName));
         return (response.readEntity(ProtectedBranch.class));
+    }
+
+    /**
+     * Unprotects the given protected branch or wildcard protected branch.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /projects/:id/protected_branches/:name</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param branchName      the name of the branch to un-protect, can be a wildcard
+     * @throws RelevantException if any exception occurs
+     */
+    public void unprotectBranch(Object projectIdOrPath, String branchName) throws RelevantException {
+        delete(
+                Response.Status.NO_CONTENT,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "protected_branches",
+                urlEncode(branchName));
     }
 
 }

@@ -27,18 +27,18 @@ package org.miaixz.bus.shade.screw.metadata;
 public interface Column {
 
     /**
-     * Retrieves the name of the table.
+     * Retrieves the default value for the column.
      *
-     * @return The table name.
+     * @return The default value.
      */
-    String getTableName();
+    String getColumnDef();
 
     /**
-     * Retrieves the 1-based index of the column within the table.
+     * Retrieves the length of the column.
      *
-     * @return The ordinal position of the column.
+     * @return The column length.
      */
-    String getOrdinalPosition();
+    String getColumnLength();
 
     /**
      * Retrieves the name of the column.
@@ -48,13 +48,6 @@ public interface Column {
     String getColumnName();
 
     /**
-     * Retrieves the data source-dependent type name for the column's data type.
-     *
-     * @return The type name of the column.
-     */
-    String getTypeName();
-
-    /**
      * Retrieves the column size. For numeric data, this is the maximum precision. For character data, it is the length
      * in characters. For binary data, it is the length in bytes. For ROWID data types, this is the length in bytes.
      * Null is returned for data types where the column size is not applicable.
@@ -62,6 +55,13 @@ public interface Column {
      * @return The size of the column.
      */
     String getColumnSize();
+
+    /**
+     * Retrieves the full column type definition, including length or precision.
+     *
+     * @return The full column type.
+     */
+    String getColumnType();
 
     /**
      * Retrieves the number of fractional digits for numeric types.
@@ -78,18 +78,18 @@ public interface Column {
     String getNullable();
 
     /**
+     * Retrieves the 1-based index of the column within the table.
+     *
+     * @return The ordinal position of the column.
+     */
+    String getOrdinalPosition();
+
+    /**
      * Indicates if the column is part of the primary key.
      *
      * @return A string indicating if it's a primary key (e.g., "Y" or "N").
      */
     String getPrimaryKey();
-
-    /**
-     * Retrieves the default value for the column.
-     *
-     * @return The default value.
-     */
-    String getColumnDef();
 
     /**
      * Retrieves the comment describing the column.
@@ -99,17 +99,17 @@ public interface Column {
     String getRemarks();
 
     /**
-     * Retrieves the full column type definition, including length or precision.
+     * Retrieves the name of the table.
      *
-     * @return The full column type.
+     * @return The table name.
      */
-    String getColumnType();
+    String getTableName();
 
     /**
-     * Retrieves the length of the column.
+     * Retrieves the data source-dependent type name for the column's data type.
      *
-     * @return The column length.
+     * @return The type name of the column.
      */
-    String getColumnLength();
+    String getTypeName();
 
 }

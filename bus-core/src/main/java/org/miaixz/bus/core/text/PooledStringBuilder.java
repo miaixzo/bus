@@ -76,6 +76,105 @@ public class PooledStringBuilder implements Appendable, CharSequence, AutoClosea
     }
 
     /**
+     * Appends the specified character sequence to this sequence.
+     *
+     * @param s The character sequence to append.
+     * @return A reference to this object.
+     */
+    @Override
+    public PooledStringBuilder append(CharSequence s) {
+        delegate.append(s);
+        return this;
+    }
+
+    /**
+     * Appends a subsequence of the specified character sequence to this sequence.
+     *
+     * @param s     The character sequence to append.
+     * @param start The index of the first character in the subsequence.
+     * @param end   The index of the character following the last character in the subsequence.
+     * @return A reference to this object.
+     */
+    @Override
+    public PooledStringBuilder append(CharSequence s, int start, int end) {
+        delegate.append(s, start, end);
+        return this;
+    }
+
+    /**
+     * Appends the specified character to this sequence.
+     *
+     * @param c The character to append.
+     * @return A reference to this object.
+     */
+    @Override
+    public PooledStringBuilder append(char c) {
+        delegate.append(c);
+        return this;
+    }
+
+    /**
+     * Returns the character at the specified index.
+     *
+     * @param index The index of the character to return.
+     * @return The character at the specified index.
+     */
+    @Override
+    public char charAt(int index) {
+        return delegate.charAt(index);
+    }
+
+    /**
+     * Releases the wrapped StringBuilder back to the pool.
+     *
+     * <p>
+     * This method is called automatically when used with try-with-resources. After closing, this instance should not be
+     * used.
+     * </p>
+     *
+     * @throws IOException never thrown, but required by AutoCloseable interface
+     */
+    @Override
+    public void close() throws IOException {
+        if (!closed) {
+            StringBuilderPool.release(delegate);
+            closed = true;
+        }
+    }
+
+    /**
+     * Returns the length of this character sequence.
+     *
+     * @return The number of characters in this sequence.
+     */
+    @Override
+    public int length() {
+        return delegate.length();
+    }
+
+    /**
+     * Returns a new character sequence that is a subsequence of this sequence.
+     *
+     * @param start The start index of the subsequence (inclusive).
+     * @param end   The end index of the subsequence (exclusive).
+     * @return The specified subsequence.
+     */
+    @Override
+    public CharSequence subSequence(int start, int end) {
+        return delegate.subSequence(start, end);
+    }
+
+    /**
+     * Returns a string representation of this sequence.
+     *
+     * @return A string representation of this sequence.
+     */
+    @Override
+    public String toString() {
+        return delegate.toString();
+    }
+
+    /**
      * Appends the string representation of the {@code Object} argument.
      *
      * @param obj an {@code Object}
@@ -105,32 +204,6 @@ public class PooledStringBuilder implements Appendable, CharSequence, AutoClosea
      */
     public PooledStringBuilder append(StringBuffer sb) {
         delegate.append(sb);
-        return this;
-    }
-
-    /**
-     * Appends the specified character sequence to this sequence.
-     *
-     * @param s The character sequence to append.
-     * @return A reference to this object.
-     */
-    @Override
-    public PooledStringBuilder append(CharSequence s) {
-        delegate.append(s);
-        return this;
-    }
-
-    /**
-     * Appends a subsequence of the specified character sequence to this sequence.
-     *
-     * @param s     The character sequence to append.
-     * @param start The index of the first character in the subsequence.
-     * @param end   The index of the character following the last character in the subsequence.
-     * @return A reference to this object.
-     */
-    @Override
-    public PooledStringBuilder append(CharSequence s, int start, int end) {
-        delegate.append(s, start, end);
         return this;
     }
 
@@ -166,18 +239,6 @@ public class PooledStringBuilder implements Appendable, CharSequence, AutoClosea
      */
     public PooledStringBuilder append(boolean b) {
         delegate.append(b);
-        return this;
-    }
-
-    /**
-     * Appends the specified character to this sequence.
-     *
-     * @param c The character to append.
-     * @return A reference to this object.
-     */
-    @Override
-    public PooledStringBuilder append(char c) {
-        delegate.append(c);
         return this;
     }
 
@@ -237,6 +298,46 @@ public class PooledStringBuilder implements Appendable, CharSequence, AutoClosea
     }
 
     /**
+     * Returns the current capacity.
+     *
+     * @return the current capacity
+     */
+    public int capacity() {
+        return delegate.capacity();
+    }
+
+    /**
+     * Returns the character (Unicode code point) at the specified index.
+     *
+     * @param index the index to the {@code char} values
+     * @return the code point value of the character at the index
+     */
+    public int codePointAt(int index) {
+        return delegate.codePointAt(index);
+    }
+
+    /**
+     * Returns the character (Unicode code point) before the specified index.
+     *
+     * @param index the index following the code point that should be returned
+     * @return the Unicode code point value before the given index
+     */
+    public int codePointBefore(int index) {
+        return delegate.codePointBefore(index);
+    }
+
+    /**
+     * Returns the number of Unicode code points in the specified text range.
+     *
+     * @param beginIndex the index to the first {@code char} of the text range
+     * @param endIndex   the index after the last {@code char} of the text range
+     * @return the number of Unicode code points in the specified text range
+     */
+    public int codePointCount(int beginIndex, int endIndex) {
+        return delegate.codePointCount(beginIndex, endIndex);
+    }
+
+    /**
      * Removes the characters in a substring of this sequence.
      *
      * @param start the beginning index, inclusive
@@ -260,16 +361,46 @@ public class PooledStringBuilder implements Appendable, CharSequence, AutoClosea
     }
 
     /**
-     * Replaces the characters in a substring of this sequence with characters in the specified {@code String}.
+     * Ensures that the capacity is at least equal to the specified minimum.
      *
-     * @param start the beginning index, inclusive
-     * @param end   the ending index, exclusive
-     * @param str   the string that will replace previous contents
-     * @return a reference to this object
+     * @param minimumCapacity the minimum desired capacity
      */
-    public PooledStringBuilder replace(int start, int end, String str) {
-        delegate.replace(start, end, str);
-        return this;
+    public void ensureCapacity(int minimumCapacity) {
+        delegate.ensureCapacity(minimumCapacity);
+    }
+
+    /**
+     * Characters are copied from this sequence into the destination character array {@code dst}.
+     *
+     * @param srcBegin start copying at this offset
+     * @param srcEnd   stop copying at this offset
+     * @param dst      the array to copy the data into
+     * @param dstBegin offset into {@code dst}
+     */
+    public void getChars(int srcBegin, int srcEnd, char[] dst, int dstBegin) {
+        delegate.getChars(srcBegin, srcEnd, dst, dstBegin);
+    }
+
+    /**
+     * Returns the index within this string of the first occurrence of the specified substring.
+     *
+     * @param str the substring to search for
+     * @return the index of the first occurrence of the specified substring, or -1 if there is no such occurrence
+     */
+    public int indexOf(String str) {
+        return delegate.indexOf(str);
+    }
+
+    /**
+     * Returns the index within this string of the first occurrence of the specified substring, starting at the
+     * specified index.
+     *
+     * @param str       the substring to search for
+     * @param fromIndex the index from which to start the search
+     * @return the index of the first occurrence of the specified substring, or -1 if there is no such occurrence
+     */
+    public int indexOf(String str, int fromIndex) {
+        return delegate.indexOf(str, fromIndex);
     }
 
     /**
@@ -421,28 +552,6 @@ public class PooledStringBuilder implements Appendable, CharSequence, AutoClosea
     }
 
     /**
-     * Returns the index within this string of the first occurrence of the specified substring.
-     *
-     * @param str the substring to search for
-     * @return the index of the first occurrence of the specified substring, or -1 if there is no such occurrence
-     */
-    public int indexOf(String str) {
-        return delegate.indexOf(str);
-    }
-
-    /**
-     * Returns the index within this string of the first occurrence of the specified substring, starting at the
-     * specified index.
-     *
-     * @param str       the substring to search for
-     * @param fromIndex the index from which to start the search
-     * @return the index of the first occurrence of the specified substring, or -1 if there is no such occurrence
-     */
-    public int indexOf(String str, int fromIndex) {
-        return delegate.indexOf(str, fromIndex);
-    }
-
-    /**
      * Returns the index within this string of the last occurrence of the specified substring.
      *
      * @param str the substring to search for
@@ -465,112 +574,6 @@ public class PooledStringBuilder implements Appendable, CharSequence, AutoClosea
     }
 
     /**
-     * Causes this character sequence to be replaced by the reverse of the sequence.
-     *
-     * @return a reference to this object
-     */
-    public PooledStringBuilder reverse() {
-        delegate.reverse();
-        return this;
-    }
-
-    /**
-     * Returns a string representation of this sequence.
-     *
-     * @return A string representation of this sequence.
-     */
-    @Override
-    public String toString() {
-        return delegate.toString();
-    }
-
-    /**
-     * Returns the length of this character sequence.
-     *
-     * @return The number of characters in this sequence.
-     */
-    @Override
-    public int length() {
-        return delegate.length();
-    }
-
-    /**
-     * Returns the current capacity.
-     *
-     * @return the current capacity
-     */
-    public int capacity() {
-        return delegate.capacity();
-    }
-
-    /**
-     * Ensures that the capacity is at least equal to the specified minimum.
-     *
-     * @param minimumCapacity the minimum desired capacity
-     */
-    public void ensureCapacity(int minimumCapacity) {
-        delegate.ensureCapacity(minimumCapacity);
-    }
-
-    /**
-     * Attempts to reduce storage used for the character sequence.
-     */
-    public void trimToSize() {
-        delegate.trimToSize();
-    }
-
-    /**
-     * Sets the length of the character sequence.
-     *
-     * @param newLength the new length
-     */
-    public void setLength(int newLength) {
-        delegate.setLength(newLength);
-    }
-
-    /**
-     * Returns the character at the specified index.
-     *
-     * @param index The index of the character to return.
-     * @return The character at the specified index.
-     */
-    @Override
-    public char charAt(int index) {
-        return delegate.charAt(index);
-    }
-
-    /**
-     * Returns the character (Unicode code point) at the specified index.
-     *
-     * @param index the index to the {@code char} values
-     * @return the code point value of the character at the index
-     */
-    public int codePointAt(int index) {
-        return delegate.codePointAt(index);
-    }
-
-    /**
-     * Returns the character (Unicode code point) before the specified index.
-     *
-     * @param index the index following the code point that should be returned
-     * @return the Unicode code point value before the given index
-     */
-    public int codePointBefore(int index) {
-        return delegate.codePointBefore(index);
-    }
-
-    /**
-     * Returns the number of Unicode code points in the specified text range.
-     *
-     * @param beginIndex the index to the first {@code char} of the text range
-     * @param endIndex   the index after the last {@code char} of the text range
-     * @return the number of Unicode code points in the specified text range
-     */
-    public int codePointCount(int beginIndex, int endIndex) {
-        return delegate.codePointCount(beginIndex, endIndex);
-    }
-
-    /**
      * Returns the index within this sequence that is offset from the given {@code index} by {@code codePointOffset}
      * code points.
      *
@@ -583,15 +586,26 @@ public class PooledStringBuilder implements Appendable, CharSequence, AutoClosea
     }
 
     /**
-     * Characters are copied from this sequence into the destination character array {@code dst}.
+     * Replaces the characters in a substring of this sequence with characters in the specified {@code String}.
      *
-     * @param srcBegin start copying at this offset
-     * @param srcEnd   stop copying at this offset
-     * @param dst      the array to copy the data into
-     * @param dstBegin offset into {@code dst}
+     * @param start the beginning index, inclusive
+     * @param end   the ending index, exclusive
+     * @param str   the string that will replace previous contents
+     * @return a reference to this object
      */
-    public void getChars(int srcBegin, int srcEnd, char[] dst, int dstBegin) {
-        delegate.getChars(srcBegin, srcEnd, dst, dstBegin);
+    public PooledStringBuilder replace(int start, int end, String str) {
+        delegate.replace(start, end, str);
+        return this;
+    }
+
+    /**
+     * Causes this character sequence to be replaced by the reverse of the sequence.
+     *
+     * @return a reference to this object
+     */
+    public PooledStringBuilder reverse() {
+        delegate.reverse();
+        return this;
     }
 
     /**
@@ -602,6 +616,15 @@ public class PooledStringBuilder implements Appendable, CharSequence, AutoClosea
      */
     public void setCharAt(int index, char ch) {
         delegate.setCharAt(index, ch);
+    }
+
+    /**
+     * Sets the length of the character sequence.
+     *
+     * @param newLength the new length
+     */
+    public void setLength(int newLength) {
+        delegate.setLength(newLength);
     }
 
     /**
@@ -616,18 +639,6 @@ public class PooledStringBuilder implements Appendable, CharSequence, AutoClosea
     }
 
     /**
-     * Returns a new character sequence that is a subsequence of this sequence.
-     *
-     * @param start The start index of the subsequence (inclusive).
-     * @param end   The end index of the subsequence (exclusive).
-     * @return The specified subsequence.
-     */
-    @Override
-    public CharSequence subSequence(int start, int end) {
-        return delegate.subSequence(start, end);
-    }
-
-    /**
      * Returns a new {@code String} that contains a subsequence of characters currently contained in this sequence.
      *
      * @param start the beginning index, inclusive
@@ -639,21 +650,10 @@ public class PooledStringBuilder implements Appendable, CharSequence, AutoClosea
     }
 
     /**
-     * Releases the wrapped StringBuilder back to the pool.
-     *
-     * <p>
-     * This method is called automatically when used with try-with-resources. After closing, this instance should not be
-     * used.
-     * </p>
-     *
-     * @throws IOException never thrown, but required by AutoCloseable interface
+     * Attempts to reduce storage used for the character sequence.
      */
-    @Override
-    public void close() throws IOException {
-        if (!closed) {
-            StringBuilderPool.release(delegate);
-            closed = true;
-        }
+    public void trimToSize() {
+        delegate.trimToSize();
     }
 
 }

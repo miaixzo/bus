@@ -128,160 +128,6 @@ public class Realm {
     }
 
     /**
-     * Validates a required string without silently normalizing surrounding whitespace.
-     *
-     * @param value string supplied by the caller
-     * @param label semantic field label used by validation failures
-     * @return the original validated string
-     */
-    private static String requireText(final String value, final String label) {
-        final String text = Assert.notBlank(value, label + " must not be blank");
-        if (!text.equals(text.trim())) {
-            throw new ValidateException(label + " must not contain surrounding whitespace");
-        }
-        return text;
-    }
-
-    /**
-     * Validates and freezes ordered alternate identifiers without changing their text.
-     *
-     * @param values caller-supplied identifier map
-     * @return insertion-ordered immutable identifier map
-     */
-    private static Map<String, String> identifiers(final Map<String, String> values) {
-        Assert.notNull(values, "Realm resource identifiers must not be null");
-        final Map<String, String> copy = new LinkedHashMap<>(values.size());
-        values.forEach(
-                (name, value) -> copy
-                        .put(requireText(name, "Realm identifier name"), requireText(value, "Realm identifier value")));
-        return Collections.unmodifiableMap(copy);
-    }
-
-    /**
-     * Rebuilds a implementation-neutral JSON object so it cannot share caller-owned map state.
-     *
-     * @param value caller-supplied JSON object
-     * @param label semantic field label used by validation failures
-     * @return detached immutable JSON object snapshot
-     */
-    private static JsonValue.ObjectValue object(final JsonValue.ObjectValue value, final String label) {
-        return new JsonValue.ObjectValue(Assert.notNull(value, label + " must not be null").values());
-    }
-
-    /**
-     * Validates and normalizes an enum set into ascending stable-code order.
-     *
-     * @param values   caller-supplied enum values
-     * @param required whether at least one value is required
-     * @param label    semantic field label used by validation failures
-     * @param <E>      enum value type carrying a stable external code
-     * @return stable-code-ordered immutable set
-     */
-    private static <E extends Enum<E> & Enumers<E>> Set<E> enumSet(
-            final Set<E> values,
-            final boolean required,
-            final String label) {
-        Assert.notNull(values, label + " must not be null");
-        if (required && values.isEmpty()) {
-            throw new ValidateException(label + " must not be empty");
-        }
-        final List<E> ordered = new ArrayList<>(values.size());
-        for (E value : values) {
-            ordered.add(Assert.notNull(value, label + " must not contain null"));
-        }
-        ordered.sort(Comparator.comparingInt(value -> value.code()));
-        return Collections.unmodifiableSet(new LinkedHashSet<>(ordered));
-    }
-
-    /**
-     * Validates one Realm request limit against the shared framework boundary.
-     *
-     * @param value caller-supplied request limit
-     * @param label semantic field label used by validation failures
-     * @return validated request limit
-     */
-    private static int limit(final int value, final String label) {
-        if (value < 1 || value > Builder.MAXIMUM_REALM_PAGE_SIZE) {
-            throw new ValidateException(label + " must be within the supported page range");
-        }
-        return value;
-    }
-
-    /**
-     * Detaches one Bus Optional container while retaining its immutable value.
-     *
-     * @param value caller-supplied optional container
-     * @param label semantic field label used by validation failures
-     * @param <T>   optional value type
-     * @return detached optional container
-     */
-    private static <T> Optional<T> optional(final Optional<T> value, final String label) {
-        final Optional<T> source = Assert.notNull(value, label + " must not be null");
-        return Optional.ofNullable(source.getOrNull());
-    }
-
-    /**
-     * Validates and freezes explicit coverage limitations in their declaration order.
-     *
-     * @param values caller-supplied limitation values
-     * @return insertion-ordered immutable limitation list
-     */
-    private static List<String> limitations(final List<String> values) {
-        Assert.notNull(values, "Realm description limitations must not be null");
-        if (values.isEmpty()) {
-            throw new ValidateException("Realm description limitations must not be empty");
-        }
-        final List<String> copy = new ArrayList<>(values.size());
-        final Set<String> unique = new LinkedHashSet<>(values.size());
-        for (String value : values) {
-            final String limitation = requireText(value, "Realm description limitation");
-            if (!unique.add(limitation)) {
-                throw new ValidateException("Realm description limitations must be unique");
-            }
-            copy.add(limitation);
-        }
-        return Collections.unmodifiableList(copy);
-    }
-
-    /**
-     * Validates, de-duplicates, and freezes resources by stable key while preserving first occurrence order.
-     *
-     * @param values caller-supplied resource list
-     * @return insertion-ordered immutable resource list
-     */
-    private static List<Resource> resources(final List<Resource> values) {
-        Assert.notNull(values, "Realm page resources must not be null");
-        final Map<Key, Resource> unique = new LinkedHashMap<>(values.size());
-        for (Resource value : values) {
-            final Resource resource = Assert.notNull(value, "Realm page resource must not be null");
-            final Resource previous = unique.putIfAbsent(resource.key(), resource);
-            if (previous != null && !previous.equals(resource)) {
-                throw new ValidateException("Realm page contains conflicting resources for one key");
-            }
-        }
-        return List.copyOf(unique.values());
-    }
-
-    /**
-     * Validates, de-duplicates, and freezes relations by stable key while preserving first occurrence order.
-     *
-     * @param values caller-supplied relation list
-     * @return insertion-ordered immutable relation list
-     */
-    private static List<Relation> relations(final List<Relation> values) {
-        Assert.notNull(values, "Realm page relations must not be null");
-        final Map<RelationKey, Relation> unique = new LinkedHashMap<>(values.size());
-        for (Relation value : values) {
-            final Relation relation = Assert.notNull(value, "Realm page relation must not be null");
-            final Relation previous = unique.putIfAbsent(relation.key(), relation);
-            if (previous != null && !previous.equals(relation)) {
-                throw new ValidateException("Realm page contains conflicting relations for one key");
-            }
-        }
-        return List.copyOf(unique.values());
-    }
-
-    /**
      * Validates, de-duplicates, and freezes changes by affected key while preserving first occurrence order.
      *
      * @param values caller-supplied change list
@@ -316,274 +162,157 @@ public class Realm {
     }
 
     /**
-     * Identifies the implementation-neutral category of a Realm resource.
+     * Validates and normalizes an enum set into ascending stable-code order.
+     *
+     * @param values   caller-supplied enum values
+     * @param required whether at least one value is required
+     * @param label    semantic field label used by validation failures
+     * @param <E>      enum value type carrying a stable external code
+     * @return stable-code-ordered immutable set
      */
-    public enum Kind implements Enumers<Kind> {
-
-        /**
-         * Human identity managed by an upstream identity platform.
-         */
-        USER(1),
-
-        /**
-         * Organizational unit or directory container.
-         */
-        ORGANIZATION(2),
-
-        /**
-         * Explicit group of managed identities.
-         */
-        GROUP(3),
-
-        /**
-         * Role definition or role-assignment projection.
-         */
-        ROLE(4),
-
-        /**
-         * Non-human application or service identity.
-         */
-        SERVICE_ACCOUNT(5),
-
-        /**
-         * Application registration, distinct from a tenant-local service identity.
-         */
-        APPLICATION(6);
-
-        /**
-         * Stable persisted code independent of enum declaration order.
-         */
-        private final int code;
-
-        /**
-         * Creates one resource kind with its stable persisted code.
-         *
-         * @param code stable persisted code
-         */
-        Kind(final int code) {
-            this.code = code;
+    private static <E extends Enum<E> & Enumers<E>> Set<E> enumSet(
+            final Set<E> values,
+            final boolean required,
+            final String label) {
+        Assert.notNull(values, label + " must not be null");
+        if (required && values.isEmpty()) {
+            throw new ValidateException(label + " must not be empty");
         }
-
-        /**
-         * Returns the stable persisted resource-kind code.
-         *
-         * @return stable resource-kind code
-         */
-        @Override
-        public int code() {
-            return code;
+        final List<E> ordered = new ArrayList<>(values.size());
+        for (E value : values) {
+            ordered.add(Assert.notNull(value, label + " must not contain null"));
         }
-
+        ordered.sort(Comparator.comparingInt(value -> value.code()));
+        return Collections.unmodifiableSet(new LinkedHashSet<>(ordered));
     }
 
     /**
-     * Identifies the implementation-neutral semantic of a Realm relation.
+     * Validates and freezes ordered alternate identifiers without changing their text.
+     *
+     * @param values caller-supplied identifier map
+     * @return insertion-ordered immutable identifier map
      */
-    public enum RelationKind implements Enumers<RelationKind> {
-
-        /**
-         * Links a resource to its direct hierarchical parent.
-         */
-        PARENT(1),
-
-        /**
-         * Links an identity or nested group to a group-like container.
-         */
-        MEMBER(2),
-
-        /**
-         * Links an identity to its manager.
-         */
-        MANAGER(3),
-
-        /**
-         * Links an identity or service account to an assigned role.
-         */
-        ROLE_MEMBER(4),
-
-        /**
-         * Links a resource to an owning identity or organization.
-         */
-        OWNER(5),
-
-        /**
-         * Links an identity to an assigned application or service principal.
-         */
-        APPLICATION_ASSIGNMENT(6);
-
-        /**
-         * Stable persisted code independent of enum declaration order.
-         */
-        private final int code;
-
-        /**
-         * Creates one relation kind with its stable persisted code.
-         *
-         * @param code stable persisted code
-         */
-        RelationKind(final int code) {
-            this.code = code;
-        }
-
-        /**
-         * Returns the stable persisted relation-kind code.
-         *
-         * @return stable relation-kind code
-         */
-        @Override
-        public int code() {
-            return code;
-        }
-
+    private static Map<String, String> identifiers(final Map<String, String> values) {
+        Assert.notNull(values, "Realm resource identifiers must not be null");
+        final Map<String, String> copy = new LinkedHashMap<>(values.size());
+        values.forEach(
+                (name, value) -> copy
+                        .put(requireText(name, "Realm identifier name"), requireText(value, "Realm identifier value")));
+        return Collections.unmodifiableMap(copy);
     }
 
     /**
-     * Describes the normalized lifecycle state of a Realm resource.
+     * Validates one Realm request limit against the shared framework boundary.
+     *
+     * @param value caller-supplied request limit
+     * @param label semantic field label used by validation failures
+     * @return validated request limit
      */
-    public enum State implements Enumers<State> {
-
-        /**
-         * Resource is enabled and active at observation time.
-         */
-        ACTIVE(1),
-
-        /**
-         * Resource is disabled, suspended, archived, or otherwise inactive.
-         */
-        INACTIVE(2),
-
-        /**
-         * Upstream data does not provide a reliable normalized state.
-         */
-        UNKNOWN(3);
-
-        /**
-         * Stable persisted code independent of enum declaration order.
-         */
-        private final int code;
-
-        /**
-         * Creates one normalized state with its stable persisted code.
-         *
-         * @param code stable persisted code
-         */
-        State(final int code) {
-            this.code = code;
+    private static int limit(final int value, final String label) {
+        if (value < 1 || value > Builder.MAXIMUM_REALM_PAGE_SIZE) {
+            throw new ValidateException(label + " must be within the supported page range");
         }
-
-        /**
-         * Returns the stable persisted state code.
-         *
-         * @return stable state code
-         */
-        @Override
-        public int code() {
-            return code;
-        }
-
+        return value;
     }
 
     /**
-     * Declares how completely one Variant exposes its documented Realm surface.
+     * Validates and freezes explicit coverage limitations in their declaration order.
+     *
+     * @param values caller-supplied limitation values
+     * @return insertion-ordered immutable limitation list
      */
-    public enum Coverage implements Enumers<Coverage> {
-
-        /**
-         * Variant exposes the complete declared platform surface.
-         */
-        COMPLETE(1),
-
-        /**
-         * Variant exposes a documented subset subject to explicit limitations.
-         */
-        PARTIAL(2),
-
-        /**
-         * Upstream platform does not provide enough information to assert coverage.
-         */
-        UNKNOWN(3);
-
-        /**
-         * Stable persisted code independent of enum declaration order.
-         */
-        private final int code;
-
-        /**
-         * Creates one coverage value with its stable persisted code.
-         *
-         * @param code stable persisted code
-         */
-        Coverage(final int code) {
-            this.code = code;
+    private static List<String> limitations(final List<String> values) {
+        Assert.notNull(values, "Realm description limitations must not be null");
+        if (values.isEmpty()) {
+            throw new ValidateException("Realm description limitations must not be empty");
         }
-
-        /**
-         * Returns the stable persisted coverage code.
-         *
-         * @return stable coverage code
-         */
-        @Override
-        public int code() {
-            return code;
+        final List<String> copy = new ArrayList<>(values.size());
+        final Set<String> unique = new LinkedHashSet<>(values.size());
+        for (String value : values) {
+            final String limitation = requireText(value, "Realm description limitation");
+            if (!unique.add(limitation)) {
+                throw new ValidateException("Realm description limitations must be unique");
+            }
+            copy.add(limitation);
         }
-
+        return Collections.unmodifiableList(copy);
     }
 
     /**
-     * Identifies one operation in the Realm capability family.
+     * Rebuilds a implementation-neutral JSON object so it cannot share caller-owned map state.
+     *
+     * @param value caller-supplied JSON object
+     * @param label semantic field label used by validation failures
+     * @return detached immutable JSON object snapshot
      */
-    public enum Operation implements Enumers<Operation> {
-
-        /**
-         * Reads local capability and coverage metadata.
-         */
-        DESCRIBE(1),
-
-        /**
-         * Reads a recoverable full-state snapshot.
-         */
-        SNAPSHOT(2),
-
-        /**
-         * Reads a recoverable change feed.
-         */
-        CHANGES(3),
-
-        /**
-         * Retrieves one resource by stable key.
-         */
-        RETRIEVE(4);
-
-        /**
-         * Stable persisted code independent of enum declaration order.
-         */
-        private final int code;
-
-        /**
-         * Creates one Realm operation with its stable persisted code.
-         *
-         * @param code stable persisted code
-         */
-        Operation(final int code) {
-            this.code = code;
-        }
-
-        /**
-         * Returns the stable persisted operation code.
-         *
-         * @return stable operation code
-         */
-        @Override
-        public int code() {
-            return code;
-        }
-
+    private static JsonValue.ObjectValue object(final JsonValue.ObjectValue value, final String label) {
+        return new JsonValue.ObjectValue(Assert.notNull(value, label + " must not be null").values());
     }
 
     /**
-     * Marks one immutable resource or relation mutation in a Realm change feed.
+     * Detaches one Bus Optional container while retaining its immutable value.
+     *
+     * @param value caller-supplied optional container
+     * @param label semantic field label used by validation failures
+     * @param <T>   optional value type
+     * @return detached optional container
      */
-    public sealed interface Change permits ResourceUpsert, ResourceDelete, RelationUpsert, RelationDelete {
+    private static <T> Optional<T> optional(final Optional<T> value, final String label) {
+        final Optional<T> source = Assert.notNull(value, label + " must not be null");
+        return Optional.ofNullable(source.getOrNull());
+    }
+
+    /**
+     * Validates, de-duplicates, and freezes relations by stable key while preserving first occurrence order.
+     *
+     * @param values caller-supplied relation list
+     * @return insertion-ordered immutable relation list
+     */
+    private static List<Relation> relations(final List<Relation> values) {
+        Assert.notNull(values, "Realm page relations must not be null");
+        final Map<RelationKey, Relation> unique = new LinkedHashMap<>(values.size());
+        for (Relation value : values) {
+            final Relation relation = Assert.notNull(value, "Realm page relation must not be null");
+            final Relation previous = unique.putIfAbsent(relation.key(), relation);
+            if (previous != null && !previous.equals(relation)) {
+                throw new ValidateException("Realm page contains conflicting relations for one key");
+            }
+        }
+        return List.copyOf(unique.values());
+    }
+
+    /**
+     * Validates a required string without silently normalizing surrounding whitespace.
+     *
+     * @param value string supplied by the caller
+     * @param label semantic field label used by validation failures
+     * @return the original validated string
+     */
+    private static String requireText(final String value, final String label) {
+        final String text = Assert.notBlank(value, label + " must not be blank");
+        if (!text.equals(text.trim())) {
+            throw new ValidateException(label + " must not contain surrounding whitespace");
+        }
+        return text;
+    }
+
+    /**
+     * Validates, de-duplicates, and freezes resources by stable key while preserving first occurrence order.
+     *
+     * @param values caller-supplied resource list
+     * @return insertion-ordered immutable resource list
+     */
+    private static List<Resource> resources(final List<Resource> values) {
+        Assert.notNull(values, "Realm page resources must not be null");
+        final Map<Key, Resource> unique = new LinkedHashMap<>(values.size());
+        for (Resource value : values) {
+            final Resource resource = Assert.notNull(value, "Realm page resource must not be null");
+            final Resource previous = unique.putIfAbsent(resource.key(), resource);
+            if (previous != null && !previous.equals(resource)) {
+                throw new ValidateException("Realm page contains conflicting resources for one key");
+            }
+        }
+        return List.copyOf(unique.values());
     }
 
     /**
@@ -678,6 +407,19 @@ public class Realm {
     public record Relation(RelationKey key, JsonValue.ObjectValue attributes, Instant observedAt) {
 
         /**
+         * Validates and freezes one Realm relation observation.
+         *
+         * @param key        stable relation key
+         * @param attributes allow-listed non-sensitive extension attributes
+         * @param observedAt invocation observation time
+         */
+        public Relation {
+            key = Assert.notNull(key, "Realm relation key must not be null");
+            attributes = object(attributes, "Realm relation attributes");
+            observedAt = Assert.notNull(observedAt, "Realm relation observation time must not be null");
+        }
+
+        /**
          * Creates one attribute-free directed Realm relation.
          *
          * @param relationKind normalized relation semantic
@@ -697,19 +439,6 @@ public class Realm {
                 final Instant observedAt) {
             return new Relation(new RelationKey(relationKind, new Key(fromKind, fromId), new Key(toKind, toId)),
                     new JsonValue.ObjectValue(Map.of()), observedAt);
-        }
-
-        /**
-         * Validates and freezes one Realm relation observation.
-         *
-         * @param key        stable relation key
-         * @param attributes allow-listed non-sensitive extension attributes
-         * @param observedAt invocation observation time
-         */
-        public Relation {
-            key = Assert.notNull(key, "Realm relation key must not be null");
-            attributes = object(attributes, "Realm relation attributes");
-            observedAt = Assert.notNull(observedAt, "Realm relation observation time must not be null");
         }
 
     }
@@ -1038,6 +767,277 @@ public class Realm {
             }
         }
 
+    }
+
+    /**
+     * Identifies the implementation-neutral category of a Realm resource.
+     */
+    public enum Kind implements Enumers<Kind> {
+
+        /**
+         * Human identity managed by an upstream identity platform.
+         */
+        USER(1),
+
+        /**
+         * Organizational unit or directory container.
+         */
+        ORGANIZATION(2),
+
+        /**
+         * Explicit group of managed identities.
+         */
+        GROUP(3),
+
+        /**
+         * Role definition or role-assignment projection.
+         */
+        ROLE(4),
+
+        /**
+         * Non-human application or service identity.
+         */
+        SERVICE_ACCOUNT(5),
+
+        /**
+         * Application registration, distinct from a tenant-local service identity.
+         */
+        APPLICATION(6);
+
+        /**
+         * Stable persisted code independent of enum declaration order.
+         */
+        private final int code;
+
+        /**
+         * Creates one resource kind with its stable persisted code.
+         *
+         * @param code stable persisted code
+         */
+        Kind(final int code) {
+            this.code = code;
+        }
+
+        /**
+         * Returns the stable persisted resource-kind code.
+         *
+         * @return stable resource-kind code
+         */
+        @Override
+        public int code() {
+            return code;
+        }
+
+    }
+
+    /**
+     * Identifies the implementation-neutral semantic of a Realm relation.
+     */
+    public enum RelationKind implements Enumers<RelationKind> {
+
+        /**
+         * Links a resource to its direct hierarchical parent.
+         */
+        PARENT(1),
+
+        /**
+         * Links an identity or nested group to a group-like container.
+         */
+        MEMBER(2),
+
+        /**
+         * Links an identity to its manager.
+         */
+        MANAGER(3),
+
+        /**
+         * Links an identity or service account to an assigned role.
+         */
+        ROLE_MEMBER(4),
+
+        /**
+         * Links a resource to an owning identity or organization.
+         */
+        OWNER(5),
+
+        /**
+         * Links an identity to an assigned application or service principal.
+         */
+        APPLICATION_ASSIGNMENT(6);
+
+        /**
+         * Stable persisted code independent of enum declaration order.
+         */
+        private final int code;
+
+        /**
+         * Creates one relation kind with its stable persisted code.
+         *
+         * @param code stable persisted code
+         */
+        RelationKind(final int code) {
+            this.code = code;
+        }
+
+        /**
+         * Returns the stable persisted relation-kind code.
+         *
+         * @return stable relation-kind code
+         */
+        @Override
+        public int code() {
+            return code;
+        }
+
+    }
+
+    /**
+     * Describes the normalized lifecycle state of a Realm resource.
+     */
+    public enum State implements Enumers<State> {
+
+        /**
+         * Resource is enabled and active at observation time.
+         */
+        ACTIVE(1),
+
+        /**
+         * Resource is disabled, suspended, archived, or otherwise inactive.
+         */
+        INACTIVE(2),
+
+        /**
+         * Upstream data does not provide a reliable normalized state.
+         */
+        UNKNOWN(3);
+
+        /**
+         * Stable persisted code independent of enum declaration order.
+         */
+        private final int code;
+
+        /**
+         * Creates one normalized state with its stable persisted code.
+         *
+         * @param code stable persisted code
+         */
+        State(final int code) {
+            this.code = code;
+        }
+
+        /**
+         * Returns the stable persisted state code.
+         *
+         * @return stable state code
+         */
+        @Override
+        public int code() {
+            return code;
+        }
+
+    }
+
+    /**
+     * Declares how completely one Variant exposes its documented Realm surface.
+     */
+    public enum Coverage implements Enumers<Coverage> {
+
+        /**
+         * Variant exposes the complete declared platform surface.
+         */
+        COMPLETE(1),
+
+        /**
+         * Variant exposes a documented subset subject to explicit limitations.
+         */
+        PARTIAL(2),
+
+        /**
+         * Upstream platform does not provide enough information to assert coverage.
+         */
+        UNKNOWN(3);
+
+        /**
+         * Stable persisted code independent of enum declaration order.
+         */
+        private final int code;
+
+        /**
+         * Creates one coverage value with its stable persisted code.
+         *
+         * @param code stable persisted code
+         */
+        Coverage(final int code) {
+            this.code = code;
+        }
+
+        /**
+         * Returns the stable persisted coverage code.
+         *
+         * @return stable coverage code
+         */
+        @Override
+        public int code() {
+            return code;
+        }
+
+    }
+
+    /**
+     * Identifies one operation in the Realm capability family.
+     */
+    public enum Operation implements Enumers<Operation> {
+
+        /**
+         * Reads local capability and coverage metadata.
+         */
+        DESCRIBE(1),
+
+        /**
+         * Reads a recoverable full-state snapshot.
+         */
+        SNAPSHOT(2),
+
+        /**
+         * Reads a recoverable change feed.
+         */
+        CHANGES(3),
+
+        /**
+         * Retrieves one resource by stable key.
+         */
+        RETRIEVE(4);
+
+        /**
+         * Stable persisted code independent of enum declaration order.
+         */
+        private final int code;
+
+        /**
+         * Creates one Realm operation with its stable persisted code.
+         *
+         * @param code stable persisted code
+         */
+        Operation(final int code) {
+            this.code = code;
+        }
+
+        /**
+         * Returns the stable persisted operation code.
+         *
+         * @return stable operation code
+         */
+        @Override
+        public int code() {
+            return code;
+        }
+
+    }
+
+    /**
+     * Marks one immutable resource or relation mutation in a Realm change feed.
+     */
+    public sealed interface Change permits ResourceUpsert, ResourceDelete, RelationUpsert, RelationDelete {
     }
 
 }

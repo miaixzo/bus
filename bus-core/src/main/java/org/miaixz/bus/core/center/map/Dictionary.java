@@ -124,153 +124,46 @@ public class Dictionary extends CustomKeyMap<String, Object> implements TypeGett
     }
 
     /**
-     * Creates a new, empty {@code Dictionary} instance.
+     * Creates and returns a shallow copy of this {@code Dictionary} instance.
      *
-     * @return A new {@code Dictionary}.
+     * @return A clone of this instance.
+     * @throws CloneException if cloning is not supported.
      */
-    public static Dictionary of() {
-        return new Dictionary();
-    }
-
-    /**
-     * Creates a {@code Dictionary} from a Java Bean, using its properties as key-value pairs.
-     *
-     * @param <T>  The type of the bean.
-     * @param bean The bean to convert.
-     * @return A new {@code Dictionary} populated with the bean's properties.
-     */
-    public static <T> Dictionary parse(final T bean) {
-        return of().parseBean(bean);
-    }
-
-    /**
-     * Creates a {@code Dictionary} from an array of {@link Map.Entry} objects.
-     *
-     * @param pairs An array of key-value entries.
-     * @return A new {@code Dictionary} populated with the given entries.
-     */
-    @SafeVarargs
-    public static Dictionary ofEntries(final Map.Entry<String, Object>... pairs) {
-        final Dictionary dictionary = of();
-        for (final Map.Entry<String, Object> pair : pairs) {
-            dictionary.put(pair.getKey(), pair.getValue());
+    @Override
+    public Dictionary clone() {
+        try {
+            return (Dictionary) super.clone();
+        } catch (final CloneNotSupportedException e) {
+            throw new CloneException(e);
         }
-        return dictionary;
     }
 
     /**
-     * Creates a {@code Dictionary} from an array of alternating keys and values. Keys are converted to strings; a final
-     * unpaired key is ignored.
-     * <p>
-     * Example: {@code Dictionary.ofKvs("name", "John", "age", 30)}
+     * Retrieves the value for the specified key, returning a default value if the key is not found.
      *
-     * @param keysAndValues An array of alternating keys and values.
-     * @return A new {@code Dictionary} populated with the key-value pairs.
+     * @param key          The key whose value is to be returned.
+     * @param defaultValue The default value to return if the key is not present.
+     * @return The value associated with the key, or the default value.
      */
-    public static Dictionary ofKvs(final Object... keysAndValues) {
-        final Dictionary dictionary = of();
-        String key = null;
-        for (int i = 0; i < keysAndValues.length; i++) {
-            if ((i & 1) == 0) { // Even index is key
-                key = Convert.toString(keysAndValues[i]);
-            } else { // Odd index is value
-                dictionary.put(key, keysAndValues[i]);
-            }
+    @Override
+    public Object getObject(final String key, final Object defaultValue) {
+        return getOrDefault(key, defaultValue);
+    }
+
+    /**
+     * Customizes the key before use. In case-insensitive mode, a non-null key's string representation is lowercased
+     * with {@link Locale#ROOT}; in case-sensitive mode, the key must already be a string or null.
+     *
+     * @param key The original key.
+     * @return The transformed key.
+     * @throws ClassCastException if a non-string key is supplied while case-insensitive normalization is disabled
+     */
+    @Override
+    protected String customKey(Object key) {
+        if (this.caseInsensitive && null != key) {
+            key = StringKit.toLowerCase(key.toString());
         }
-        return dictionary;
-    }
-
-    /**
-     * Populates a Java Bean with the values from this dictionary.
-     *
-     * @param <T>  The type of the bean.
-     * @param bean The bean instance to populate.
-     * @return The populated bean instance.
-     */
-    public <T> T toBean(final T bean) {
-        return BeanKit.fillBeanWithMap(this, bean, CopyOptions.of());
-    }
-
-    /**
-     * Populates a Java Bean with the values from this dictionary, ignoring case when matching keys to properties.
-     *
-     * @param <T>  The type of the bean.
-     * @param bean The bean instance to populate.
-     * @return The populated bean instance.
-     */
-    public <T> T toBeanIgnoreCase(final T bean) {
-        return BeanKit.fillBeanWithMap(this, bean, CopyOptions.of().setIgnoreCase(true));
-    }
-
-    /**
-     * Converts this dictionary into a new instance of the specified bean class.
-     *
-     * @param <T>   The type of the bean.
-     * @param clazz The class of the bean to create.
-     * @return A new bean instance populated with values from this dictionary.
-     */
-    public <T> T toBean(final Class<T> clazz) {
-        return BeanKit.toBean(this, clazz);
-    }
-
-    /**
-     * Converts this dictionary into a new instance of the specified bean class, ignoring case.
-     *
-     * @param <T>   The type of the bean.
-     * @param clazz The class of the bean to create.
-     * @return A new bean instance populated with values from this dictionary.
-     */
-    public <T> T toBeanIgnoreCase(final Class<T> clazz) {
-        return BeanKit.toBean(this, clazz, CopyOptions.of().setIgnoreCase(true));
-    }
-
-    /**
-     * Populates this dictionary with the properties of a given bean.
-     *
-     * @param <T>  The type of the bean.
-     * @param bean The bean to parse. Must not be {@code null}.
-     * @return This {@code Dictionary} instance for method chaining.
-     */
-    public <T> Dictionary parseBean(final T bean) {
-        Assert.notNull(bean, "Bean must not be null");
-        this.putAll(BeanKit.toBeanMap(bean));
-        return this;
-    }
-
-    /**
-     * Populates this dictionary with bean properties, with options for key casing and null handling.
-     *
-     * @param <T>               The type of the bean.
-     * @param bean              The bean to parse. Must not be {@code null}.
-     * @param isToUnderlineCase If {@code true}, property names are converted to snake_case.
-     * @param ignoreNullValue   If {@code true}, properties with {@code null} values are skipped.
-     * @return This {@code Dictionary} instance for method chaining.
-     */
-    public <T> Dictionary parseBean(final T bean, final boolean isToUnderlineCase, final boolean ignoreNullValue) {
-        Assert.notNull(bean, "Bean must not be null");
-        this.putAll(BeanKit.beanToMap(bean, isToUnderlineCase, ignoreNullValue));
-        return this;
-    }
-
-    /**
-     * Removes entries from this dictionary that have the same key-value pair as the given dictionary. This is useful
-     * for finding the differences between two data sets.
-     *
-     * @param <T>          The type of the dictionary to compare against.
-     * @param dict         The dictionary to compare with.
-     * @param withoutNames Field names to exclude from this comparison (i.e., they will be kept even if equal).
-     */
-    public <T extends Dictionary> void removeEqual(final T dict, final String... withoutNames) {
-        final HashSet<String> withoutSet = SetKit.of(withoutNames);
-        for (final Map.Entry<String, Object> entry : dict.entrySet()) {
-            if (withoutSet.contains(entry.getKey())) {
-                continue;
-            }
-            final Object value = this.get(entry.getKey());
-            if (Objects.equals(value, entry.getValue())) {
-                this.remove(entry.getKey());
-            }
-        }
+        return (String) key;
     }
 
     /**
@@ -287,54 +180,6 @@ public class Dictionary extends CustomKeyMap<String, Object> implements TypeGett
             }
         }
         return result;
-    }
-
-    /**
-     * Creates a new dictionary excluding the entries with the specified keys.
-     *
-     * @param keys The keys to remove.
-     * @return A new {@code Dictionary} without the specified entries.
-     */
-    public Dictionary removeNew(final String... keys) {
-        return MapKit.removeAny(this.clone(), keys);
-    }
-
-    /**
-     * Sets a key-value pair in the dictionary.
-     *
-     * @param attr  The attribute (key) to set.
-     * @param value The value to associate with the attribute.
-     * @return This {@code Dictionary} instance for method chaining.
-     */
-    public Dictionary set(final String attr, final Object value) {
-        this.put(attr, value);
-        return this;
-    }
-
-    /**
-     * Sets a key-value pair only if both the key and value are not {@code null}.
-     *
-     * @param attr  The attribute (key) to set.
-     * @param value The value to associate with the attribute.
-     * @return This {@code Dictionary} instance for method chaining.
-     */
-    public Dictionary setIgnoreNull(final String attr, final Object value) {
-        if (null != attr && null != value) {
-            set(attr, value);
-        }
-        return this;
-    }
-
-    /**
-     * Retrieves the value for the specified key, returning a default value if the key is not found.
-     *
-     * @param key          The key whose value is to be returned.
-     * @param defaultValue The default value to return if the key is not present.
-     * @return The value associated with the key, or the default value.
-     */
-    @Override
-    public Object getObject(final String key, final Object defaultValue) {
-        return getOrDefault(key, defaultValue);
     }
 
     /**
@@ -389,34 +234,131 @@ public class Dictionary extends CustomKeyMap<String, Object> implements TypeGett
     }
 
     /**
-     * Creates and returns a shallow copy of this {@code Dictionary} instance.
+     * Creates a new, empty {@code Dictionary} instance.
      *
-     * @return A clone of this instance.
-     * @throws CloneException if cloning is not supported.
+     * @return A new {@code Dictionary}.
      */
-    @Override
-    public Dictionary clone() {
-        try {
-            return (Dictionary) super.clone();
-        } catch (final CloneNotSupportedException e) {
-            throw new CloneException(e);
+    public static Dictionary of() {
+        return new Dictionary();
+    }
+
+    /**
+     * Creates a {@code Dictionary} from an array of {@link Map.Entry} objects.
+     *
+     * @param pairs An array of key-value entries.
+     * @return A new {@code Dictionary} populated with the given entries.
+     */
+    @SafeVarargs
+    public static Dictionary ofEntries(final Map.Entry<String, Object>... pairs) {
+        final Dictionary dictionary = of();
+        for (final Map.Entry<String, Object> pair : pairs) {
+            dictionary.put(pair.getKey(), pair.getValue());
+        }
+        return dictionary;
+    }
+
+    /**
+     * Creates a {@code Dictionary} from an array of alternating keys and values. Keys are converted to strings; a final
+     * unpaired key is ignored.
+     * <p>
+     * Example: {@code Dictionary.ofKvs("name", "John", "age", 30)}
+     *
+     * @param keysAndValues An array of alternating keys and values.
+     * @return A new {@code Dictionary} populated with the key-value pairs.
+     */
+    public static Dictionary ofKvs(final Object... keysAndValues) {
+        final Dictionary dictionary = of();
+        String key = null;
+        for (int i = 0; i < keysAndValues.length; i++) {
+            if ((i & 1) == 0) { // Even index is key
+                key = Convert.toString(keysAndValues[i]);
+            } else { // Odd index is value
+                dictionary.put(key, keysAndValues[i]);
+            }
+        }
+        return dictionary;
+    }
+
+    /**
+     * Creates a {@code Dictionary} from a Java Bean, using its properties as key-value pairs.
+     *
+     * @param <T>  The type of the bean.
+     * @param bean The bean to convert.
+     * @return A new {@code Dictionary} populated with the bean's properties.
+     */
+    public static <T> Dictionary parse(final T bean) {
+        return of().parseBean(bean);
+    }
+
+    /**
+     * Populates this dictionary with the properties of a given bean.
+     *
+     * @param <T>  The type of the bean.
+     * @param bean The bean to parse. Must not be {@code null}.
+     * @return This {@code Dictionary} instance for method chaining.
+     */
+    public <T> Dictionary parseBean(final T bean) {
+        Assert.notNull(bean, "Bean must not be null");
+        this.putAll(BeanKit.toBeanMap(bean));
+        return this;
+    }
+
+    /**
+     * Populates this dictionary with bean properties, with options for key casing and null handling.
+     *
+     * @param <T>               The type of the bean.
+     * @param bean              The bean to parse. Must not be {@code null}.
+     * @param isToUnderlineCase If {@code true}, property names are converted to snake_case.
+     * @param ignoreNullValue   If {@code true}, properties with {@code null} values are skipped.
+     * @return This {@code Dictionary} instance for method chaining.
+     */
+    public <T> Dictionary parseBean(final T bean, final boolean isToUnderlineCase, final boolean ignoreNullValue) {
+        Assert.notNull(bean, "Bean must not be null");
+        this.putAll(BeanKit.beanToMap(bean, isToUnderlineCase, ignoreNullValue));
+        return this;
+    }
+
+    /**
+     * Removes entries from this dictionary that have the same key-value pair as the given dictionary. This is useful
+     * for finding the differences between two data sets.
+     *
+     * @param <T>          The type of the dictionary to compare against.
+     * @param dict         The dictionary to compare with.
+     * @param withoutNames Field names to exclude from this comparison (i.e., they will be kept even if equal).
+     */
+    public <T extends Dictionary> void removeEqual(final T dict, final String... withoutNames) {
+        final HashSet<String> withoutSet = SetKit.of(withoutNames);
+        for (final Map.Entry<String, Object> entry : dict.entrySet()) {
+            if (withoutSet.contains(entry.getKey())) {
+                continue;
+            }
+            final Object value = this.get(entry.getKey());
+            if (Objects.equals(value, entry.getValue())) {
+                this.remove(entry.getKey());
+            }
         }
     }
 
     /**
-     * Customizes the key before use. In case-insensitive mode, a non-null key's string representation is lowercased
-     * with {@link Locale#ROOT}; in case-sensitive mode, the key must already be a string or null.
+     * Creates a new dictionary excluding the entries with the specified keys.
      *
-     * @param key The original key.
-     * @return The transformed key.
-     * @throws ClassCastException if a non-string key is supplied while case-insensitive normalization is disabled
+     * @param keys The keys to remove.
+     * @return A new {@code Dictionary} without the specified entries.
      */
-    @Override
-    protected String customKey(Object key) {
-        if (this.caseInsensitive && null != key) {
-            key = StringKit.toLowerCase(key.toString());
-        }
-        return (String) key;
+    public Dictionary removeNew(final String... keys) {
+        return MapKit.removeAny(this.clone(), keys);
+    }
+
+    /**
+     * Sets a key-value pair in the dictionary.
+     *
+     * @param attr  The attribute (key) to set.
+     * @param value The value to associate with the attribute.
+     * @return This {@code Dictionary} instance for method chaining.
+     */
+    public Dictionary set(final String attr, final Object value) {
+        this.put(attr, value);
+        return this;
     }
 
     /**
@@ -431,6 +373,64 @@ public class Dictionary extends CustomKeyMap<String, Object> implements TypeGett
     public Dictionary setFields(final SupplierX<?>... fields) {
         Arrays.stream(fields).forEach(f -> set(LambdaKit.getFieldName(f), f.get()));
         return this;
+    }
+
+    /**
+     * Sets a key-value pair only if both the key and value are not {@code null}.
+     *
+     * @param attr  The attribute (key) to set.
+     * @param value The value to associate with the attribute.
+     * @return This {@code Dictionary} instance for method chaining.
+     */
+    public Dictionary setIgnoreNull(final String attr, final Object value) {
+        if (null != attr && null != value) {
+            set(attr, value);
+        }
+        return this;
+    }
+
+    /**
+     * Populates a Java Bean with the values from this dictionary.
+     *
+     * @param <T>  The type of the bean.
+     * @param bean The bean instance to populate.
+     * @return The populated bean instance.
+     */
+    public <T> T toBean(final T bean) {
+        return BeanKit.fillBeanWithMap(this, bean, CopyOptions.of());
+    }
+
+    /**
+     * Converts this dictionary into a new instance of the specified bean class.
+     *
+     * @param <T>   The type of the bean.
+     * @param clazz The class of the bean to create.
+     * @return A new bean instance populated with values from this dictionary.
+     */
+    public <T> T toBean(final Class<T> clazz) {
+        return BeanKit.toBean(this, clazz);
+    }
+
+    /**
+     * Populates a Java Bean with the values from this dictionary, ignoring case when matching keys to properties.
+     *
+     * @param <T>  The type of the bean.
+     * @param bean The bean instance to populate.
+     * @return The populated bean instance.
+     */
+    public <T> T toBeanIgnoreCase(final T bean) {
+        return BeanKit.fillBeanWithMap(this, bean, CopyOptions.of().setIgnoreCase(true));
+    }
+
+    /**
+     * Converts this dictionary into a new instance of the specified bean class, ignoring case.
+     *
+     * @param <T>   The type of the bean.
+     * @param clazz The class of the bean to create.
+     * @return A new bean instance populated with values from this dictionary.
+     */
+    public <T> T toBeanIgnoreCase(final Class<T> clazz) {
+        return BeanKit.toBean(this, clazz, CopyOptions.of().setIgnoreCase(true));
     }
 
 }

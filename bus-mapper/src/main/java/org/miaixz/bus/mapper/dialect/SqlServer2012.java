@@ -52,82 +52,15 @@ public class SqlServer2012 extends AbstractDialect {
     }
 
     /**
-     * Returns the UPSERT family used by SQL Server 2012 in this framework.
+     * Builds paginated SQL using SQL Server 2012 {@code OFFSET ... FETCH NEXT} syntax.
      *
-     * @return {@link Behavior#MERGE_USING_VALUES}
+     * @param originalSql the original SQL statement
+     * @param pageable    the requested pagination information
+     * @return the paginated SQL statement
      */
     @Override
-    public Behavior getUpsertType() {
-        return Behavior.MERGE_USING_VALUES;
-    }
-
-    /**
-     * Returns the database behavior set advertised by this dialect.
-     *
-     * @return the supported behavior set
-     */
-    @Override
-    public EnumSet<Behavior> types() {
-        var types = schemaTypes(getUpsertType());
-        types.add(Behavior.DROP_COLUMN_DEFAULT);
-        return types;
-    }
-
-    /**
-     * Reports native support for filtered indexes in SQL Server 2012.
-     *
-     * @return true when the dialect can generate and inspect integer equality filters
-     */
-    @Override
-    public boolean supportsPartialIndexes() {
-        return true;
-    }
-
-    /**
-     * Reports the SQL Server 2012 table-local naming scope.
-     *
-     * @return true for SQL Server 2012
-     */
-    @Override
-    protected boolean tableLocalIndexNames() {
-        return true;
-    }
-
-    /**
-     * Reads filtered SQL Server 2012 indexes with their native predicates and key columns.
-     *
-     * @param connection active SQL Server connection
-     * @param table      table whose indexes are requested
-     * @return native and ordinary indexes
-     * @throws SQLException when the system catalogue cannot be read
-     */
-    @Override
-    public List<IndexMeta> readIndexes(Connection connection, TableMeta table) throws SQLException {
-        return SqlServer.catalogIndexes(connection, table);
-    }
-
-    /**
-     * Checks whether standalone statistics already occupy the index name.
-     *
-     * @param connection active SQL Server connection
-     * @param table      index target
-     * @param index      expected name
-     * @throws SQLException when the name is occupied by statistics
-     */
-    @Override
-    public void validateIndexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
-        SqlServer.validateIndexStatistics(connection, table, index);
-    }
-
-    /**
-     * Recognizes a duplicate SQL Server index or statistics name.
-     *
-     * @param failure index creation failure
-     * @return whether the name could have been concurrently occupied
-     */
-    @Override
-    public boolean isDuplicateIndexName(SQLException failure) {
-        return failure.getErrorCode() == 1913 || super.isDuplicateIndexName(failure);
+    public String buildPaginationSql(String originalSql, Pageable pageable) {
+        return SqlServer.paginate(originalSql, pageable);
     }
 
     /**
@@ -145,37 +78,34 @@ public class SqlServer2012 extends AbstractDialect {
     }
 
     /**
-     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
+     * Returns the keyword used by SQL Server 2012 to express row limits.
      *
-     * @param column the mapper column metadata
-     * @return the SQL type descriptor for the column
+     * @return the keyword {@code FETCH NEXT}
      */
     @Override
-    public SqlTypeDescriptor resolveType(ColumnMeta column) {
-        return commonType(column, "INT", "DATETIME2", "DATETIMEOFFSET", "VARBINARY(MAX)", "VARCHAR(MAX)", "DECIMAL");
+    public String getLimitKeyword() {
+        return "FETCH NEXT";
     }
 
     /**
-     * Builds the dialect-specific DDL used to replace or modify a column definition.
+     * Returns the UPSERT family used by SQL Server 2012 in this framework.
      *
-     * @param table  the mapper table metadata
-     * @param column the mapper column metadata
-     * @return the generated column modification SQL
+     * @return {@link Behavior#MERGE_USING_VALUES}
      */
     @Override
-    protected String modifyColumn(TableMeta table, ColumnMeta column) {
-        return modifyColumn(table, column, Modify.ALTER_COLUMN);
+    public Behavior getUpsertType() {
+        return Behavior.MERGE_USING_VALUES;
     }
 
     /**
-     * Builds the DDL used to set a SQL Server table comment.
+     * Recognizes a duplicate SQL Server index or statistics name.
      *
-     * @param table the mapper table metadata
-     * @return the generated table-comment SQL
+     * @param failure index creation failure
+     * @return whether the name could have been concurrently occupied
      */
     @Override
-    public String modifyTableComment(TableMeta table) {
-        return sqlServerModifyTableComment(table);
+    public boolean isDuplicateIndexName(SQLException failure) {
+        return failure.getErrorCode() == 1913 || super.isDuplicateIndexName(failure);
     }
 
     /**
@@ -191,25 +121,95 @@ public class SqlServer2012 extends AbstractDialect {
     }
 
     /**
-     * Returns the keyword used by SQL Server 2012 to express row limits.
+     * Builds the DDL used to set a SQL Server table comment.
      *
-     * @return the keyword {@code FETCH NEXT}
+     * @param table the mapper table metadata
+     * @return the generated table-comment SQL
      */
     @Override
-    public String getLimitKeyword() {
-        return "FETCH NEXT";
+    public String modifyTableComment(TableMeta table) {
+        return sqlServerModifyTableComment(table);
     }
 
     /**
-     * Builds paginated SQL using SQL Server 2012 {@code OFFSET ... FETCH NEXT} syntax.
+     * Reads filtered SQL Server 2012 indexes with their native predicates and key columns.
      *
-     * @param originalSql the original SQL statement
-     * @param pageable    the requested pagination information
-     * @return the paginated SQL statement
+     * @param connection active SQL Server connection
+     * @param table      table whose indexes are requested
+     * @return native and ordinary indexes
+     * @throws SQLException when the system catalogue cannot be read
      */
     @Override
-    public String buildPaginationSql(String originalSql, Pageable pageable) {
-        return SqlServer.paginate(originalSql, pageable);
+    public List<IndexMeta> readIndexes(Connection connection, TableMeta table) throws SQLException {
+        return SqlServer.catalogIndexes(connection, table);
+    }
+
+    /**
+     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
+     *
+     * @param column the mapper column metadata
+     * @return the SQL type descriptor for the column
+     */
+    @Override
+    public SqlTypeDescriptor resolveType(ColumnMeta column) {
+        return commonType(column, "INT", "DATETIME2", "DATETIMEOFFSET", "VARBINARY(MAX)", "VARCHAR(MAX)", "DECIMAL");
+    }
+
+    /**
+     * Reports native support for filtered indexes in SQL Server 2012.
+     *
+     * @return true when the dialect can generate and inspect integer equality filters
+     */
+    @Override
+    public boolean supportsPartialIndexes() {
+        return true;
+    }
+
+    /**
+     * Returns the database behavior set advertised by this dialect.
+     *
+     * @return the supported behavior set
+     */
+    @Override
+    public EnumSet<Behavior> types() {
+        var types = schemaTypes(getUpsertType());
+        types.add(Behavior.DROP_COLUMN_DEFAULT);
+        return types;
+    }
+
+    /**
+     * Checks whether standalone statistics already occupy the index name.
+     *
+     * @param connection active SQL Server connection
+     * @param table      index target
+     * @param index      expected name
+     * @throws SQLException when the name is occupied by statistics
+     */
+    @Override
+    public void validateIndexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
+        SqlServer.validateIndexStatistics(connection, table, index);
+    }
+
+    /**
+     * Builds the dialect-specific DDL used to replace or modify a column definition.
+     *
+     * @param table  the mapper table metadata
+     * @param column the mapper column metadata
+     * @return the generated column modification SQL
+     */
+    @Override
+    protected String modifyColumn(TableMeta table, ColumnMeta column) {
+        return modifyColumn(table, column, Modify.ALTER_COLUMN);
+    }
+
+    /**
+     * Reports the SQL Server 2012 table-local naming scope.
+     *
+     * @return true for SQL Server 2012
+     */
+    @Override
+    protected boolean tableLocalIndexNames() {
+        return true;
     }
 
 }

@@ -125,6 +125,31 @@ public class WriterOutputStream extends OutputStream {
     }
 
     /**
+     * Closes this output stream and releases any system resources associated with this stream. This method processes
+     * any remaining input, flushes all buffered output, and then closes the underlying {@link Writer}.
+     *
+     * @throws IOException If an I/O error occurs.
+     */
+    @Override
+    public void close() throws IOException {
+        processInput(true);
+        flushOutput();
+        writer.close();
+    }
+
+    /**
+     * Flushes this output stream and forces any buffered output bytes to be written out to the underlying stream. This
+     * method first flushes any internally buffered characters to the writer, then flushes the writer itself.
+     *
+     * @throws IOException If an I/O error occurs.
+     */
+    @Override
+    public void flush() throws IOException {
+        flushOutput();
+        writer.flush();
+    }
+
+    /**
      * Writes {@code len} bytes from the specified byte array starting at offset {@code off} to this output stream. The
      * bytes are decoded into characters and then written to the underlying {@link Writer}.
      *
@@ -171,28 +196,16 @@ public class WriterOutputStream extends OutputStream {
     }
 
     /**
-     * Flushes this output stream and forces any buffered output bytes to be written out to the underlying stream. This
-     * method first flushes any internally buffered characters to the writer, then flushes the writer itself.
+     * Flushes the content of the internal character buffer to the underlying {@link Writer}. This method writes all
+     * characters currently in {@code decoderOut} to the writer and then rewinds the buffer.
      *
-     * @throws IOException If an I/O error occurs.
+     * @throws IOException If an I/O error occurs during writing.
      */
-    @Override
-    public void flush() throws IOException {
-        flushOutput();
-        writer.flush();
-    }
-
-    /**
-     * Closes this output stream and releases any system resources associated with this stream. This method processes
-     * any remaining input, flushes all buffered output, and then closes the underlying {@link Writer}.
-     *
-     * @throws IOException If an I/O error occurs.
-     */
-    @Override
-    public void close() throws IOException {
-        processInput(true);
-        flushOutput();
-        writer.close();
+    private void flushOutput() throws IOException {
+        if (decoderOut.position() > 0) {
+            writer.write(decoderOut.array(), 0, decoderOut.position());
+            decoderOut.rewind();
+        }
     }
 
     /**
@@ -216,19 +229,6 @@ public class WriterOutputStream extends OutputStream {
         }
 
         decoderIn.compact();
-    }
-
-    /**
-     * Flushes the content of the internal character buffer to the underlying {@link Writer}. This method writes all
-     * characters currently in {@code decoderOut} to the writer and then rewinds the buffer.
-     *
-     * @throws IOException If an I/O error occurs during writing.
-     */
-    private void flushOutput() throws IOException {
-        if (decoderOut.position() > 0) {
-            writer.write(decoderOut.array(), 0, decoderOut.position());
-            decoderOut.rewind();
-        }
     }
 
 }

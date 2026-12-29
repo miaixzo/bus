@@ -82,12 +82,61 @@ public class Ingestion {
     }
 
     /**
+     * Returns decoded immutable attributes.
+     *
+     * @return immutable attribute map with sentinel values decoded back to {@code null}
+     */
+    public Map<String, Object> attributes() {
+        final Map<String, Object> copy = MapKit.newHashMap(attributes.size(), true);
+        for (final Map.Entry<String, Object> entry : attributes.entrySet()) {
+            copy.put(entry.getKey(), entry.getValue() == nullValue() ? null : entry.getValue());
+        }
+        return MapKit.view(copy);
+    }
+
+    /**
      * Creates an ingestion builder.
      *
      * @return a new ingestion builder initialized with empty metadata
      */
     public static Builder builder() {
         return new Builder();
+    }
+
+    /**
+     * Returns the header snapshot.
+     *
+     * @return immutable external headers
+     */
+    public Headers headers() {
+        return headers;
+    }
+
+    /**
+     * Returns the external method.
+     *
+     * @return trimmed external operation name, or an empty string when unspecified
+     */
+    public String method() {
+        return method;
+    }
+
+    /**
+     * Returns the ingestion path.
+     *
+     * @return normalized ingestion path beginning with {@code /}
+     */
+    public String path() {
+        return path;
+    }
+
+    /**
+     * Returns the payload reference.
+     *
+     * @return external payload associated with the ingestion
+     */
+    public Payload payload() {
+        return payload;
     }
 
     /**
@@ -104,29 +153,6 @@ public class Ingestion {
             }
         }
         return MapKit.view(copy);
-    }
-
-    /**
-     * Returns the shared sentinel used to preserve null attribute values.
-     *
-     * @return process-local singleton used to encode explicit {@code null} attribute values
-     */
-    private static Object nullValue() {
-        return Instances.get(Ingestion.class.getName() + ".null", Object::new);
-    }
-
-    /**
-     * Normalizes a path.
-     *
-     * @param value path to validate and normalize
-     * @return path with a leading slash
-     * @throws ValidateException if the path is blank or contains a line break
-     */
-    private static String normalizePath(final String value) {
-        if (StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF)) {
-            throw new ValidateException("Bridge path must be non-blank and single-line");
-        }
-        return value.startsWith(Symbol.SLASH) ? value : Symbol.SLASH + value;
     }
 
     /**
@@ -147,18 +173,26 @@ public class Ingestion {
     }
 
     /**
-     * Validates a required method setter value.
+     * Normalizes a path.
      *
-     * @param value required operation name to normalize
-     * @return trimmed, non-blank operation name
-     * @throws ValidateException if the operation name is blank or contains a line break
+     * @param value path to validate and normalize
+     * @return path with a leading slash
+     * @throws ValidateException if the path is blank or contains a line break
      */
-    private static String validateMethod(final String value) {
-        final String normalized = normalizeOptionalMethod(value);
-        if (StringKit.isBlank(normalized)) {
-            throw new ValidateException("Bridge method must be non-blank");
+    private static String normalizePath(final String value) {
+        if (StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF)) {
+            throw new ValidateException("Bridge path must be non-blank and single-line");
         }
-        return normalized;
+        return value.startsWith(Symbol.SLASH) ? value : Symbol.SLASH + value;
+    }
+
+    /**
+     * Returns the shared sentinel used to preserve null attribute values.
+     *
+     * @return process-local singleton used to encode explicit {@code null} attribute values
+     */
+    private static Object nullValue() {
+        return Instances.get(Ingestion.class.getName() + ".null", Object::new);
     }
 
     /**
@@ -176,52 +210,18 @@ public class Ingestion {
     }
 
     /**
-     * Returns the ingestion path.
+     * Validates a required method setter value.
      *
-     * @return normalized ingestion path beginning with {@code /}
+     * @param value required operation name to normalize
+     * @return trimmed, non-blank operation name
+     * @throws ValidateException if the operation name is blank or contains a line break
      */
-    public String path() {
-        return path;
-    }
-
-    /**
-     * Returns the external method.
-     *
-     * @return trimmed external operation name, or an empty string when unspecified
-     */
-    public String method() {
-        return method;
-    }
-
-    /**
-     * Returns the header snapshot.
-     *
-     * @return immutable external headers
-     */
-    public Headers headers() {
-        return headers;
-    }
-
-    /**
-     * Returns the payload reference.
-     *
-     * @return external payload associated with the ingestion
-     */
-    public Payload payload() {
-        return payload;
-    }
-
-    /**
-     * Returns decoded immutable attributes.
-     *
-     * @return immutable attribute map with sentinel values decoded back to {@code null}
-     */
-    public Map<String, Object> attributes() {
-        final Map<String, Object> copy = MapKit.newHashMap(attributes.size(), true);
-        for (final Map.Entry<String, Object> entry : attributes.entrySet()) {
-            copy.put(entry.getKey(), entry.getValue() == nullValue() ? null : entry.getValue());
+    private static String validateMethod(final String value) {
+        final String normalized = normalizeOptionalMethod(value);
+        if (StringKit.isBlank(normalized)) {
+            throw new ValidateException("Bridge method must be non-blank");
         }
-        return MapKit.view(copy);
+        return normalized;
     }
 
     /**
@@ -262,52 +262,6 @@ public class Ingestion {
         }
 
         /**
-         * Sets the path.
-         *
-         * @param path ingestion path to normalize and store
-         * @return this builder
-         * @throws ValidateException if the path is blank or contains a line break
-         */
-        public Builder path(final String path) {
-            this.path = normalizePath(path);
-            return this;
-        }
-
-        /**
-         * Sets the method.
-         *
-         * @param method required external operation name
-         * @return this builder
-         * @throws ValidateException if the operation name is blank or contains a line break
-         */
-        public Builder method(final String method) {
-            this.method = validateMethod(method);
-            return this;
-        }
-
-        /**
-         * Sets headers.
-         *
-         * @param headers external headers, or {@code null} to select an empty collection
-         * @return this builder
-         */
-        public Builder headers(final Headers headers) {
-            this.headers = headers == null ? Headers.empty() : headers;
-            return this;
-        }
-
-        /**
-         * Sets payload.
-         *
-         * @param payload external payload, or {@code null} to select an empty payload
-         * @return this builder
-         */
-        public Builder payload(final Payload payload) {
-            this.payload = payload == null ? Payload.empty() : payload;
-            return this;
-        }
-
-        /**
          * Adds an attribute.
          *
          * @param key   non-blank, single-line attribute key
@@ -327,6 +281,52 @@ public class Ingestion {
          */
         public Ingestion build() {
             return new Ingestion(path, method, headers, payload, attributes);
+        }
+
+        /**
+         * Sets headers.
+         *
+         * @param headers external headers, or {@code null} to select an empty collection
+         * @return this builder
+         */
+        public Builder headers(final Headers headers) {
+            this.headers = headers == null ? Headers.empty() : headers;
+            return this;
+        }
+
+        /**
+         * Sets the method.
+         *
+         * @param method required external operation name
+         * @return this builder
+         * @throws ValidateException if the operation name is blank or contains a line break
+         */
+        public Builder method(final String method) {
+            this.method = validateMethod(method);
+            return this;
+        }
+
+        /**
+         * Sets the path.
+         *
+         * @param path ingestion path to normalize and store
+         * @return this builder
+         * @throws ValidateException if the path is blank or contains a line break
+         */
+        public Builder path(final String path) {
+            this.path = normalizePath(path);
+            return this;
+        }
+
+        /**
+         * Sets payload.
+         *
+         * @param payload external payload, or {@code null} to select an empty payload
+         * @return this builder
+         */
+        public Builder payload(final Payload payload) {
+            this.payload = payload == null ? Payload.empty() : payload;
+            return this;
         }
 
     }

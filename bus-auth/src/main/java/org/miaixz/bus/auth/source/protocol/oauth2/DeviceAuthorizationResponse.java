@@ -79,6 +79,18 @@ public record DeviceAuthorizationResponse(String deviceCode, String userCode, St
     }
 
     /**
+     * Returns a diagnostic representation without device, user, or embedded user-code values.
+     *
+     * @return redacted device authorization response summary
+     */
+    @Override
+    public String toString() {
+        return "DeviceAuthorizationResponse[deviceCode=[REDACTED], userCode=[REDACTED], verificationUri="
+                + verificationUri + ", verificationUriComplete=[REDACTED], expiresIn=" + expiresIn + ", interval="
+                + interval + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
      * Validates an absolute URI without a fragment component.
      *
      * @param value URI wire value
@@ -96,18 +108,6 @@ public record DeviceAuthorizationResponse(String deviceCode, String userCode, St
         } catch (URISyntaxException exception) {
             throw new ValidateException(label + " must be a valid absolute URI", exception);
         }
-    }
-
-    /**
-     * Returns a diagnostic representation without device, user, or embedded user-code values.
-     *
-     * @return redacted device authorization response summary
-     */
-    @Override
-    public String toString() {
-        return "DeviceAuthorizationResponse[deviceCode=[REDACTED], userCode=[REDACTED], verificationUri="
-                + verificationUri + ", verificationUriComplete=[REDACTED], expiresIn=" + expiresIn + ", interval="
-                + interval + Symbol.BRACKET_RIGHT;
     }
 
 }

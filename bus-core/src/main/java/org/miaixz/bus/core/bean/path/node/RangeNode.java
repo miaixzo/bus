@@ -66,12 +66,13 @@ public class RangeNode implements Node {
     }
 
     /**
-     * Retrieves the starting index of the range.
+     * Returns a string representation of this range node in the format {@code [start:end:step]}.
      *
-     * @return The starting index (inclusive).
+     * @return A string representation of the object.
      */
-    public int getStart() {
-        return start;
+    @Override
+    public String toString() {
+        return StringKit.format("[{}:{}:{}]", this.start, this.end, this.step);
     }
 
     /**
@@ -84,22 +85,21 @@ public class RangeNode implements Node {
     }
 
     /**
+     * Retrieves the starting index of the range.
+     *
+     * @return The starting index (inclusive).
+     */
+    public int getStart() {
+        return start;
+    }
+
+    /**
      * Retrieves the step value for iterating through the range.
      *
      * @return The step value.
      */
     public int getStep() {
         return step;
-    }
-
-    /**
-     * Returns a string representation of this range node in the format {@code [start:end:step]}.
-     *
-     * @return A string representation of the object.
-     */
-    @Override
-    public String toString() {
-        return StringKit.format("[{}:{}:{}]", this.start, this.end, this.step);
     }
 
 }

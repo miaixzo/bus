@@ -63,17 +63,13 @@ public class ZipReplacer implements Closeable {
     }
 
     /**
-     * Checks if two paths are the same, with an option to ignore case.
+     * Close method.
      *
-     * @param entryPath  The first path.
-     * @param targetPath The second path.
-     * @param ignoreCase {@code true} to ignore case during comparison, {@code false} otherwise.
-     * @return {@code true} if the paths are the same, {@code false} otherwise.
+     * @throws IOException if an underlying input or output operation fails
      */
-    private static boolean isSamePath(String entryPath, String targetPath, final boolean ignoreCase) {
-        entryPath = StringKit.removePrefix(FileName.normalize(entryPath), Symbol.SLASH);
-        targetPath = StringKit.removePrefix(FileName.normalize(targetPath), Symbol.SLASH);
-        return StringKit.equals(entryPath, targetPath, ignoreCase);
+    @Override
+    public void close() throws IOException {
+        this.zipReader.close();
     }
 
     /**
@@ -110,13 +106,17 @@ public class ZipReplacer implements Closeable {
     }
 
     /**
-     * Close method.
+     * Checks if two paths are the same, with an option to ignore case.
      *
-     * @throws IOException if an underlying input or output operation fails
+     * @param entryPath  The first path.
+     * @param targetPath The second path.
+     * @param ignoreCase {@code true} to ignore case during comparison, {@code false} otherwise.
+     * @return {@code true} if the paths are the same, {@code false} otherwise.
      */
-    @Override
-    public void close() throws IOException {
-        this.zipReader.close();
+    private static boolean isSamePath(String entryPath, String targetPath, final boolean ignoreCase) {
+        entryPath = StringKit.removePrefix(FileName.normalize(entryPath), Symbol.SLASH);
+        targetPath = StringKit.removePrefix(FileName.normalize(targetPath), Symbol.SLASH);
+        return StringKit.equals(entryPath, targetPath, ignoreCase);
     }
 
 }

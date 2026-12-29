@@ -96,70 +96,20 @@ public abstract class Volume<T extends Number> {
     }
 
     /**
-     * Linearly interpolates between two double values.
+     * Executes the element count operation.
      *
-     * @param first    the first value.
-     * @param second   the second value.
-     * @param fraction the interpolation fraction.
-     * @return the interpolated value.
+     * @return the operation result.
      */
-    private static double lerp(double first, double second, double fraction) {
-        return first * (1 - fraction) + second * fraction;
+    public long elementCount() {
+        return size.elementCount(channels);
     }
 
     /**
-     * Gets the size.
+     * Executes the fill operation.
      *
-     * @return the size.
+     * @param value the value.
      */
-    public VolumeSize getSize() {
-        return size;
-    }
-
-    /**
-     * Gets the channels.
-     *
-     * @return the channels.
-     */
-    public int getChannels() {
-        return channels;
-    }
-
-    /**
-     * Determines whether signed.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isSigned() {
-        return signed;
-    }
-
-    /**
-     * Gets the pixel ratio.
-     *
-     * @return the pixel ratio.
-     */
-    public Vector3 getPixelRatio() {
-        return pixelRatio;
-    }
-
-    /**
-     * Sets the pixel ratio.
-     *
-     * @param pixelRatio the pixel ratio.
-     */
-    public void setPixelRatio(Vector3 pixelRatio) {
-        this.pixelRatio = Objects.requireNonNull(pixelRatio, "pixelRatio");
-    }
-
-    /**
-     * Gets the origin.
-     *
-     * @return the origin.
-     */
-    public Vector3 getOrigin() {
-        return origin;
-    }
+    public abstract void fill(T value);
 
     /**
      * Gets the axis x.
@@ -189,165 +139,46 @@ public abstract class Volume<T extends Number> {
     }
 
     /**
-     * Sets the geometry.
+     * Gets the channels.
      *
-     * @param bounds the bounds.
+     * @return the channels.
      */
-    public void setGeometry(VolumeBounds bounds) {
-        Objects.requireNonNull(bounds, "bounds");
-        if (!size.equals(bounds.size())) {
-            throw new IllegalArgumentException("Volume bounds size does not match volume size");
-        }
-        this.pixelRatio = bounds.spacing();
-        this.origin = bounds.origin();
-        this.axisX = bounds.rowDir();
-        this.axisY = bounds.colDir();
-        this.axisZ = bounds.normalDir();
+    public int getChannels() {
+        return channels;
     }
 
     /**
-     * Executes the element count operation.
+     * Gets a trilinearly interpolated value as a sign-corrected double.
      *
-     * @return the operation result.
-     */
-    public long elementCount() {
-        return size.elementCount(channels);
-    }
-
-    /**
-     * Executes the linear index operation.
-     *
-     * @param x       the x.
-     * @param y       the y.
-     * @param z       the z.
+     * @param x       the fractional x coordinate.
+     * @param y       the fractional y coordinate.
+     * @param z       the fractional z coordinate.
      * @param channel the channel.
-     * @return the operation result.
+     * @return the interpolated value, or {@link Double#NaN} when the coordinate is outside the volume.
      */
-    public long linearIndex(int x, int y, int z, int channel) {
-        checkCoordinates(x, y, z, channel);
-        return (((long) z * size.y() + y) * size.x() + x) * channels + channel;
-    }
-
-    /**
-     * Gets the voxel.
-     *
-     * @param x the x.
-     * @param y the y.
-     * @param z the z.
-     * @return the voxel.
-     */
-    public Voxel<T> getVoxel(int x, int y, int z) {
-        Voxel<T> voxel = new Voxel<>(channels);
-        for (int channel = 0; channel < channels; channel++) {
-            voxel.setValue(channel, getValue(x, y, z, channel));
+    public double getInterpolatedDouble(double x, double y, double z, int channel) {
+        if (x < 0 || x >= size.x() - 1 || y < 0 || y >= size.y() - 1 || z < 0 || z >= size.z() - 1) {
+            return Double.NaN;
         }
-        return voxel;
+        int x0 = (int) Math.floor(x);
+        int y0 = (int) Math.floor(y);
+        int z0 = (int) Math.floor(z);
+        int x1 = Math.min(x0 + 1, size.x() - 1);
+        int y1 = Math.min(y0 + 1, size.y() - 1);
+        int z1 = Math.min(z0 + 1, size.z() - 1);
+        double fx = x - x0;
+        double fy = y - y0;
+        double fz = z - z0;
+
+        double v00 = lerp(value(x0, y0, z0, channel), value(x1, y0, z0, channel), fx);
+        double v01 = lerp(value(x0, y0, z1, channel), value(x1, y0, z1, channel), fx);
+        double v10 = lerp(value(x0, y1, z0, channel), value(x1, y1, z0, channel), fx);
+        double v11 = lerp(value(x0, y1, z1, channel), value(x1, y1, z1, channel), fx);
+
+        double v0 = v00 * (1 - fy) + v10 * fy;
+        double v1 = v01 * (1 - fy) + v11 * fy;
+        return v0 * (1 - fz) + v1 * fz;
     }
-
-    /**
-     * Sets the voxel.
-     *
-     * @param x     the x.
-     * @param y     the y.
-     * @param z     the z.
-     * @param voxel the voxel.
-     */
-    public void setVoxel(int x, int y, int z, Voxel<T> voxel) {
-        Objects.requireNonNull(voxel, "voxel");
-        if (voxel.getChannels() != channels) {
-            throw new IllegalArgumentException("Voxel channel count does not match volume");
-        }
-        for (int channel = 0; channel < channels; channel++) {
-            setValue(x, y, z, channel, voxel.getValue(channel));
-        }
-    }
-
-    /**
-     * Gets the value.
-     *
-     * @param x the x.
-     * @param y the y.
-     * @param z the z.
-     * @return the value.
-     */
-    public T getValue(int x, int y, int z) {
-        return getValue(x, y, z, 0);
-    }
-
-    /**
-     * Gets the value.
-     *
-     * @param x       the x.
-     * @param y       the y.
-     * @param z       the z.
-     * @param channel the channel.
-     * @return the value.
-     */
-    public T getValue(int x, int y, int z, int channel) {
-        return getLinearValue(linearIndex(x, y, z, channel));
-    }
-
-    /**
-     * Sets the value.
-     *
-     * @param x     the x.
-     * @param y     the y.
-     * @param z     the z.
-     * @param value the value.
-     */
-    public void setValue(int x, int y, int z, T value) {
-        setValue(x, y, z, 0, value);
-    }
-
-    /**
-     * Sets the value.
-     *
-     * @param x       the x.
-     * @param y       the y.
-     * @param z       the z.
-     * @param channel the channel.
-     * @param value   the value.
-     */
-    public void setValue(int x, int y, int z, int channel, T value) {
-        setLinearValue(linearIndex(x, y, z, channel), Objects.requireNonNull(value, "value"));
-    }
-
-    /**
-     * Gets the linear value.
-     *
-     * @param index the index.
-     * @return the linear value.
-     */
-    public abstract T getLinearValue(long index);
-
-    /**
-     * Sets the linear value.
-     *
-     * @param index the index.
-     * @param value the value.
-     */
-    public abstract void setLinearValue(long index, T value);
-
-    /**
-     * Executes the fill operation.
-     *
-     * @param value the value.
-     */
-    public abstract void fill(T value);
-
-    /**
-     * Executes the native minimum operation.
-     *
-     * @return the operation result.
-     */
-    public abstract Number nativeMinimum();
-
-    /**
-     * Executes the native maximum operation.
-     *
-     * @return the operation result.
-     */
-    public abstract Number nativeMaximum();
 
     /**
      * Gets a trilinearly interpolated value from this volume.
@@ -394,37 +225,12 @@ public abstract class Volume<T extends Number> {
     }
 
     /**
-     * Gets a trilinearly interpolated value as a sign-corrected double.
+     * Gets the linear value.
      *
-     * @param x       the fractional x coordinate.
-     * @param y       the fractional y coordinate.
-     * @param z       the fractional z coordinate.
-     * @param channel the channel.
-     * @return the interpolated value, or {@link Double#NaN} when the coordinate is outside the volume.
+     * @param index the index.
+     * @return the linear value.
      */
-    public double getInterpolatedDouble(double x, double y, double z, int channel) {
-        if (x < 0 || x >= size.x() - 1 || y < 0 || y >= size.y() - 1 || z < 0 || z >= size.z() - 1) {
-            return Double.NaN;
-        }
-        int x0 = (int) Math.floor(x);
-        int y0 = (int) Math.floor(y);
-        int z0 = (int) Math.floor(z);
-        int x1 = Math.min(x0 + 1, size.x() - 1);
-        int y1 = Math.min(y0 + 1, size.y() - 1);
-        int z1 = Math.min(z0 + 1, size.z() - 1);
-        double fx = x - x0;
-        double fy = y - y0;
-        double fz = z - z0;
-
-        double v00 = lerp(value(x0, y0, z0, channel), value(x1, y0, z0, channel), fx);
-        double v01 = lerp(value(x0, y0, z1, channel), value(x1, y0, z1, channel), fx);
-        double v10 = lerp(value(x0, y1, z0, channel), value(x1, y1, z0, channel), fx);
-        double v11 = lerp(value(x0, y1, z1, channel), value(x1, y1, z1, channel), fx);
-
-        double v0 = v00 * (1 - fy) + v10 * fy;
-        double v1 = v01 * (1 - fy) + v11 * fy;
-        return v0 * (1 - fz) + v1 * fz;
-    }
+    public abstract T getLinearValue(long index);
 
     /**
      * Gets the nearest value as a sign-corrected double.
@@ -446,61 +252,185 @@ public abstract class Volume<T extends Number> {
     }
 
     /**
-     * Interpolates between two numeric values.
+     * Gets the origin.
      *
-     * @param first    the first value.
-     * @param second   the second value.
-     * @param fraction the interpolation fraction.
-     * @return the interpolated value.
+     * @return the origin.
      */
-    private double interpolate(T first, T second, double fraction) {
-        return lerp(convertToUnsigned(first), convertToUnsigned(second), fraction);
+    public Vector3 getOrigin() {
+        return origin;
     }
 
     /**
-     * Gets a voxel value as a sign-corrected double.
+     * Gets the pixel ratio.
      *
-     * @param x       the x coordinate.
-     * @param y       the y coordinate.
-     * @param z       the z coordinate.
+     * @return the pixel ratio.
+     */
+    public Vector3 getPixelRatio() {
+        return pixelRatio;
+    }
+
+    /**
+     * Gets the size.
+     *
+     * @return the size.
+     */
+    public VolumeSize getSize() {
+        return size;
+    }
+
+    /**
+     * Gets the value.
+     *
+     * @param x the x.
+     * @param y the y.
+     * @param z the z.
+     * @return the value.
+     */
+    public T getValue(int x, int y, int z) {
+        return getValue(x, y, z, 0);
+    }
+
+    /**
+     * Gets the value.
+     *
+     * @param x       the x.
+     * @param y       the y.
+     * @param z       the z.
      * @param channel the channel.
-     * @return the voxel value.
+     * @return the value.
      */
-    private double value(int x, int y, int z, int channel) {
-        return convertToUnsigned(getValue(x, y, z, channel));
+    public T getValue(int x, int y, int z, int channel) {
+        return getLinearValue(linearIndex(x, y, z, channel));
     }
 
     /**
-     * Converts a sample to an unsigned value when the volume type requires it.
+     * Gets the voxel.
      *
-     * @param number the sample value.
-     * @return the sign-corrected value.
+     * @param x the x.
+     * @param y the y.
+     * @param z the z.
+     * @return the voxel.
      */
-    private double convertToUnsigned(Number number) {
-        if (signed) {
-            return number.doubleValue();
+    public Voxel<T> getVoxel(int x, int y, int z) {
+        Voxel<T> voxel = new Voxel<>(channels);
+        for (int channel = 0; channel < channels; channel++) {
+            voxel.setValue(channel, getValue(x, y, z, channel));
         }
-        return switch (number) {
-            case Short value -> Short.toUnsignedInt(value);
-            case Byte value -> Byte.toUnsignedInt(value);
-            default -> number.doubleValue();
-        };
+        return voxel;
     }
 
     /**
-     * Converts an interpolated value to the volume sample type.
+     * Determines whether signed.
      *
-     * @param value the interpolated value.
-     * @return the converted value.
+     * @return true if the condition is met; otherwise false.
      */
-    private T convertToGeneric(double value) {
-        return switch (this) {
-            case VolumeByte ignored -> (T) Byte.valueOf((byte) Math.round(value));
-            case VolumeShort ignored -> (T) Short.valueOf((short) Math.round(value));
-            case VolumeInt ignored -> (T) Integer.valueOf((int) Math.round(value));
-            case VolumeFloat ignored -> (T) Float.valueOf((float) value);
-            default -> (T) Double.valueOf(value);
-        };
+    public boolean isSigned() {
+        return signed;
+    }
+
+    /**
+     * Executes the linear index operation.
+     *
+     * @param x       the x.
+     * @param y       the y.
+     * @param z       the z.
+     * @param channel the channel.
+     * @return the operation result.
+     */
+    public long linearIndex(int x, int y, int z, int channel) {
+        checkCoordinates(x, y, z, channel);
+        return (((long) z * size.y() + y) * size.x() + x) * channels + channel;
+    }
+
+    /**
+     * Executes the native maximum operation.
+     *
+     * @return the operation result.
+     */
+    public abstract Number nativeMaximum();
+
+    /**
+     * Executes the native minimum operation.
+     *
+     * @return the operation result.
+     */
+    public abstract Number nativeMinimum();
+
+    /**
+     * Sets the geometry.
+     *
+     * @param bounds the bounds.
+     */
+    public void setGeometry(VolumeBounds bounds) {
+        Objects.requireNonNull(bounds, "bounds");
+        if (!size.equals(bounds.size())) {
+            throw new IllegalArgumentException("Volume bounds size does not match volume size");
+        }
+        this.pixelRatio = bounds.spacing();
+        this.origin = bounds.origin();
+        this.axisX = bounds.rowDir();
+        this.axisY = bounds.colDir();
+        this.axisZ = bounds.normalDir();
+    }
+
+    /**
+     * Sets the linear value.
+     *
+     * @param index the index.
+     * @param value the value.
+     */
+    public abstract void setLinearValue(long index, T value);
+
+    /**
+     * Sets the pixel ratio.
+     *
+     * @param pixelRatio the pixel ratio.
+     */
+    public void setPixelRatio(Vector3 pixelRatio) {
+        this.pixelRatio = Objects.requireNonNull(pixelRatio, "pixelRatio");
+    }
+
+    /**
+     * Sets the value.
+     *
+     * @param x     the x.
+     * @param y     the y.
+     * @param z     the z.
+     * @param value the value.
+     */
+    public void setValue(int x, int y, int z, T value) {
+        setValue(x, y, z, 0, value);
+    }
+
+    /**
+     * Sets the value.
+     *
+     * @param x       the x.
+     * @param y       the y.
+     * @param z       the z.
+     * @param channel the channel.
+     * @param value   the value.
+     */
+    public void setValue(int x, int y, int z, int channel, T value) {
+        setLinearValue(linearIndex(x, y, z, channel), Objects.requireNonNull(value, "value"));
+    }
+
+    /**
+     * Sets the voxel.
+     *
+     * @param x     the x.
+     * @param y     the y.
+     * @param z     the z.
+     * @param voxel the voxel.
+     */
+    public void setVoxel(int x, int y, int z, Voxel<T> voxel) {
+        Objects.requireNonNull(voxel, "voxel");
+        if (voxel.getChannels() != channels) {
+            throw new IllegalArgumentException("Voxel channel count does not match volume");
+        }
+        for (int channel = 0; channel < channels; channel++) {
+            setValue(x, y, z, channel, voxel.getValue(channel));
+        }
     }
 
     /**
@@ -546,6 +476,76 @@ public abstract class Volume<T extends Number> {
         if (channel < 0 || channel >= channels) {
             throw new IndexOutOfBoundsException("channel " + channel + " outside 0.." + (channels - 1));
         }
+    }
+
+    /**
+     * Converts an interpolated value to the volume sample type.
+     *
+     * @param value the interpolated value.
+     * @return the converted value.
+     */
+    private T convertToGeneric(double value) {
+        return switch (this) {
+            case VolumeByte ignored -> (T) Byte.valueOf((byte) Math.round(value));
+            case VolumeShort ignored -> (T) Short.valueOf((short) Math.round(value));
+            case VolumeInt ignored -> (T) Integer.valueOf((int) Math.round(value));
+            case VolumeFloat ignored -> (T) Float.valueOf((float) value);
+            default -> (T) Double.valueOf(value);
+        };
+    }
+
+    /**
+     * Converts a sample to an unsigned value when the volume type requires it.
+     *
+     * @param number the sample value.
+     * @return the sign-corrected value.
+     */
+    private double convertToUnsigned(Number number) {
+        if (signed) {
+            return number.doubleValue();
+        }
+        return switch (number) {
+            case Short value -> Short.toUnsignedInt(value);
+            case Byte value -> Byte.toUnsignedInt(value);
+            default -> number.doubleValue();
+        };
+    }
+
+    /**
+     * Interpolates between two numeric values.
+     *
+     * @param first    the first value.
+     * @param second   the second value.
+     * @param fraction the interpolation fraction.
+     * @return the interpolated value.
+     */
+    private double interpolate(T first, T second, double fraction) {
+        return lerp(convertToUnsigned(first), convertToUnsigned(second), fraction);
+    }
+
+    /**
+     * Linearly interpolates between two double values.
+     *
+     * @param first    the first value.
+     * @param second   the second value.
+     * @param fraction the interpolation fraction.
+     * @return the interpolated value.
+     */
+    private static double lerp(double first, double second, double fraction) {
+        return first * (1 - fraction) + second * fraction;
+    }
+
+    /**
+     * Gets a voxel value as a sign-corrected double.
+     *
+     * @param x       the x coordinate.
+     * @param y       the y coordinate.
+     * @param z       the z coordinate.
+     * @param channel the channel.
+     * @return the voxel value.
+     */
+    private double value(int x, int y, int z, int channel) {
+        return convertToUnsigned(getValue(x, y, z, channel));
     }
 
 }

@@ -64,40 +64,6 @@ final class MacNetworkParams extends AbstractNetworkParams {
     private static final String DEFAULT_GATEWAY = "default";
 
     /**
-     * Resolves the canonical name with the native resolver.
-     *
-     * @param localAddress The resolved local address, or {@code null}.
-     * @return The canonical name, or an empty string if unavailable.
-     */
-    @Override
-    protected String queryCanonicalName(InetAddress localAddress) {
-        if (localAddress == null) {
-            return Normal.EMPTY;
-        }
-        String hostname = localAddress.getHostName();
-        if (hostname.isEmpty()) {
-            Logger.debug(false, "Health", "Could not determine hostname");
-            return Normal.EMPTY;
-        }
-        try (CLibrary.Addrinfo hint = new CLibrary.Addrinfo();
-                ByRef.CloseablePointerByReference ptr = new ByRef.CloseablePointerByReference()) {
-            hint.ai_flags = CLibrary.AI_CANONNAME;
-            int res = SYS.getaddrinfo(hostname, null, hint, ptr);
-            if (res != 0) {
-                if (Logger.isDebugEnabled()) {
-                    Logger.debug(false, "Health", "Failed getaddrinfo(): {}", SYS.gai_strerror(res));
-                }
-                return Normal.EMPTY;
-            }
-            try (CLibrary.Addrinfo info = new CLibrary.Addrinfo(ptr.getValue())) {
-                return info.ai_canonname == null ? Normal.EMPTY : info.ai_canonname.trim();
-            } finally {
-                SYS.freeaddrinfo(ptr.getValue());
-            }
-        }
-    }
-
-    /**
      * Returns the host name.
      *
      * @return the get host name result
@@ -160,6 +126,40 @@ final class MacNetworkParams extends AbstractNetworkParams {
         }
         return NetstatRoute
                 .queryRoutes("netstat -rn -f inet", "netstat -rn -f inet6", Normal._3, queryInterfaceIndexByName());
+    }
+
+    /**
+     * Resolves the canonical name with the native resolver.
+     *
+     * @param localAddress The resolved local address, or {@code null}.
+     * @return The canonical name, or an empty string if unavailable.
+     */
+    @Override
+    protected String queryCanonicalName(InetAddress localAddress) {
+        if (localAddress == null) {
+            return Normal.EMPTY;
+        }
+        String hostname = localAddress.getHostName();
+        if (hostname.isEmpty()) {
+            Logger.debug(false, "Health", "Could not determine hostname");
+            return Normal.EMPTY;
+        }
+        try (CLibrary.Addrinfo hint = new CLibrary.Addrinfo();
+                ByRef.CloseablePointerByReference ptr = new ByRef.CloseablePointerByReference()) {
+            hint.ai_flags = CLibrary.AI_CANONNAME;
+            int res = SYS.getaddrinfo(hostname, null, hint, ptr);
+            if (res != 0) {
+                if (Logger.isDebugEnabled()) {
+                    Logger.debug(false, "Health", "Failed getaddrinfo(): {}", SYS.gai_strerror(res));
+                }
+                return Normal.EMPTY;
+            }
+            try (CLibrary.Addrinfo info = new CLibrary.Addrinfo(ptr.getValue())) {
+                return info.ai_canonname == null ? Normal.EMPTY : info.ai_canonname.trim();
+            } finally {
+                SYS.freeaddrinfo(ptr.getValue());
+            }
+        }
     }
 
     /**

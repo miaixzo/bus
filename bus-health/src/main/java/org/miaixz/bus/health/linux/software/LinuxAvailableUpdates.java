@@ -172,23 +172,28 @@ public final class LinuxAvailableUpdates {
     }
 
     /**
-     * Queries dnf, reading the system cache directly. Without {@code cachedir}, dnf 5 run by a non-root user copies the
-     * whole system cache into the user's home directory, and goes on reading that copy after the system cache is
-     * refreshed. dnf 4 already reads its configured cache, which is the one passed. {@code dnf check-update} exits with
-     * 0 when there are no updates and 100 when there are; a query that fails prints nothing, as one that finds nothing
-     * does, so only its status tells them apart.
+     * Gets when apk last downloaded an index.
+     *
+     * @param cache the path of apk's cache directory
+     * @return the time in milliseconds since the epoch, or 0 if no index was found
      */
-    private static AvailableUpdates queryDnf(String dnf, String cache, Supplier<List<ApplicationInfo>> installedApps) {
-        long lastChecked = dnfLastChecked(cache);
-        String[] checkUpdate = { dnf, "-C", "-q", "--setopt=cachedir=" + cache, "check-update" };
-        List<String> all = Executor.runNativeIfSucceeded(checkUpdate, 0, 100);
-        if (all == null) {
-            return AvailableUpdates.NONE;
-        }
-        String[] checkSecurity = Arrays.copyOf(checkUpdate, checkUpdate.length + 1);
-        checkSecurity[checkUpdate.length] = "--security";
-        List<String> security = Executor.runNativeIfSucceeded(checkSecurity, 0, 100);
-        return new AvailableUpdates(lastChecked, parseDnf(all, security, installedApps.get()));
+    static long apkLastChecked(String cache) {
+        return latestModified(cache, "APKINDEX.");
+    }
+
+    /**
+     * Gets when apt last checked its repositories: the later of Ubuntu's success stamp, which only a successful refresh
+     * touches, and the time the index directory last changed, which only a refresh that brings a new index file does.
+     * Neither is touched by a failed refresh, so the later of the two is never after the last successful check. apt
+     * keeps each index file's server timestamp, and a failed refresh touches its {@code partial} directory, so neither
+     * of those is used.
+     *
+     * @param lists        the path of apt's index directory
+     * @param successStamp the path of Ubuntu's update success stamp
+     * @return the later of the two times in milliseconds since the epoch, or 0 if neither exists
+     */
+    static long aptLastChecked(String lists, String successStamp) {
+        return Math.max(new File(successStamp).lastModified(), new File(lists).lastModified());
     }
 
     /**
@@ -216,8 +221,67 @@ public final class LinuxAvailableUpdates {
         return fallback;
     }
 
-    private static boolean hasCommand(String name) {
-        return new File("/usr/bin", name).canExecute() || new File("/bin", name).canExecute();
+    /**
+     * Gets when dnf last checked its repositories, the latest of the times its repositories' primary metadata was
+     * touched, which dnf 4 and dnf 5 do whenever they check a repository, whether or not it changed.
+     *
+     * @param cache the path of the dnf cache directory that the update query reads
+     * @return the time in milliseconds since the epoch, or 0 if no metadata was found
+     */
+    static long dnfLastChecked(String cache) {
+        long latest = 0L;
+        for (File repo : listFiles(new File(cache), null)) {
+            for (File file : listFiles(new File(repo, "repodata"), "primary")) {
+                latest = Math.max(latest, file.lastModified());
+            }
+        }
+        return latest;
+    }
+
+    /**
+     * Gets when pacman's sync databases last changed. pacman keeps each database's server timestamp and touches no file
+     * of its own on a successful sync, so this may be earlier than the last sync.
+     *
+     * @param sync the path of pacman's sync database directory
+     * @return the time in milliseconds since the epoch, or 0 if no database was found
+     */
+    static long pacmanLastChecked(String sync) {
+        long latest = 0L;
+        for (File db : listFiles(new File(sync), null)) {
+            if (db.getName().endsWith(".db")) {
+                latest = Math.max(latest, db.lastModified());
+            }
+        }
+        return latest;
+    }
+
+    /**
+     * Parses {@code apk list --upgradable}, whose lines give the available package and version, its architecture, and
+     * the installed package and version.
+     *
+     * @param lines the output of {@code apk list --upgradable}
+     * @return the updates
+     */
+    static List<SoftwareUpdate> parseApk(List<String> lines) {
+        List<SoftwareUpdate> updates = new ArrayList<>();
+        for (String line : lines) {
+            Matcher m = APK_UPGRADABLE.matcher(line);
+            if (m.matches()) {
+                Matcher available = APK_NAME_VERSION.matcher(m.group(1));
+                Matcher installed = APK_NAME_VERSION.matcher(m.group(3));
+                if (available.matches() && installed.matches()) {
+                    updates.add(
+                            toUpdate(
+                                    available.group(1),
+                                    installed.group(2),
+                                    available.group(2),
+                                    Classification.UNKNOWN,
+                                    m.group(2),
+                                    null));
+                }
+            }
+        }
+        return updates;
     }
 
     /**
@@ -289,33 +353,30 @@ public final class LinuxAvailableUpdates {
     }
 
     /**
-     * Reads the {@code name.arch version repository} entries of {@code dnf check-update}, skipping its headings and
-     * stopping at the obsoleted packages. dnf 4 wraps a name too long for its column onto a line of its own, so a lone
-     * name is joined with the line that follows.
+     * Parses {@code pacman -Qu}, whose lines read {@code name installed -> available}, followed by {@code [ignored]}
+     * for a package pacman is configured not to upgrade. The architecture is taken from the installed applications.
+     *
+     * @param lines         the output of {@code pacman -Qu}
+     * @param installedApps the installed applications
+     * @return the updates
      */
-    private static List<String[]> dnfEntries(List<String> lines) {
-        List<String[]> entries = new ArrayList<>();
-        String pending = null;
-        for (String line : lines) {
-            if (line.startsWith("Obsoleting")) {
-                break;
-            }
-            String[] fields = org.miaixz.bus.core.center.regex.Pattern.SPACES_PATTERN.split(line.trim(), -1);
-            if (pending != null && fields.length == 2) {
-                entries.add(new String[] { pending, fields[0], fields[1] });
-                pending = null;
-            } else if (fields.length == 1 && fields[0].lastIndexOf('.') > 0 && !line.startsWith(" ")) {
-                // A lone name replaces any earlier one that never got its continuation, rather than swallowing
-                // this line; the same applies to an ordinary entry following a lone name.
-                pending = fields[0];
-            } else {
-                pending = null;
-                if (fields.length == 3 && fields[0].lastIndexOf('.') > 0 && !line.startsWith(" ")) {
-                    entries.add(fields);
-                }
+    static List<SoftwareUpdate> parsePacman(List<String> lines, List<ApplicationInfo> installedApps) {
+        Map<String, String> archs = new HashMap<>();
+        for (ApplicationInfo app : installedApps) {
+            String arch = app.getAdditionalInfo().get(UpdateQueries.ARCHITECTURE);
+            if (arch != null) {
+                archs.putIfAbsent(app.getName(), arch);
             }
         }
-        return entries;
+        List<SoftwareUpdate> updates = new ArrayList<>();
+        for (String line : lines) {
+            String[] fields = org.miaixz.bus.core.center.regex.Pattern.SPACES_PATTERN.split(line.trim(), -1);
+            if (fields.length >= 4 && "->".equals(fields[2])) {
+                updates.add(
+                        toUpdate(fields[0], fields[1], fields[3], Classification.UNKNOWN, archs.get(fields[0]), null));
+            }
+        }
+        return updates;
     }
 
     /**
@@ -347,106 +408,6 @@ public final class LinuxAvailableUpdates {
     }
 
     /**
-     * Parses {@code apk list --upgradable}, whose lines give the available package and version, its architecture, and
-     * the installed package and version.
-     *
-     * @param lines the output of {@code apk list --upgradable}
-     * @return the updates
-     */
-    static List<SoftwareUpdate> parseApk(List<String> lines) {
-        List<SoftwareUpdate> updates = new ArrayList<>();
-        for (String line : lines) {
-            Matcher m = APK_UPGRADABLE.matcher(line);
-            if (m.matches()) {
-                Matcher available = APK_NAME_VERSION.matcher(m.group(1));
-                Matcher installed = APK_NAME_VERSION.matcher(m.group(3));
-                if (available.matches() && installed.matches()) {
-                    updates.add(
-                            toUpdate(
-                                    available.group(1),
-                                    installed.group(2),
-                                    available.group(2),
-                                    Classification.UNKNOWN,
-                                    m.group(2),
-                                    null));
-                }
-            }
-        }
-        return updates;
-    }
-
-    /**
-     * Parses {@code pacman -Qu}, whose lines read {@code name installed -> available}, followed by {@code [ignored]}
-     * for a package pacman is configured not to upgrade. The architecture is taken from the installed applications.
-     *
-     * @param lines         the output of {@code pacman -Qu}
-     * @param installedApps the installed applications
-     * @return the updates
-     */
-    static List<SoftwareUpdate> parsePacman(List<String> lines, List<ApplicationInfo> installedApps) {
-        Map<String, String> archs = new HashMap<>();
-        for (ApplicationInfo app : installedApps) {
-            String arch = app.getAdditionalInfo().get(UpdateQueries.ARCHITECTURE);
-            if (arch != null) {
-                archs.putIfAbsent(app.getName(), arch);
-            }
-        }
-        List<SoftwareUpdate> updates = new ArrayList<>();
-        for (String line : lines) {
-            String[] fields = org.miaixz.bus.core.center.regex.Pattern.SPACES_PATTERN.split(line.trim(), -1);
-            if (fields.length >= 4 && "->".equals(fields[2])) {
-                updates.add(
-                        toUpdate(fields[0], fields[1], fields[3], Classification.UNKNOWN, archs.get(fields[0]), null));
-            }
-        }
-        return updates;
-    }
-
-    /**
-     * Maps {@code name.arch} to the installed version, as rpm reports both.
-     */
-    private static Map<String, String> installedVersions(List<ApplicationInfo> installedApps) {
-        Map<String, String> versions = new HashMap<>();
-        for (ApplicationInfo app : installedApps) {
-            String arch = app.getAdditionalInfo().get(UpdateQueries.ARCHITECTURE);
-            versions.putIfAbsent(app.getName() + '.' + arch, app.getVersion());
-        }
-        return versions;
-    }
-
-    /**
-     * Gets when apt last checked its repositories: the later of Ubuntu's success stamp, which only a successful refresh
-     * touches, and the time the index directory last changed, which only a refresh that brings a new index file does.
-     * Neither is touched by a failed refresh, so the later of the two is never after the last successful check. apt
-     * keeps each index file's server timestamp, and a failed refresh touches its {@code partial} directory, so neither
-     * of those is used.
-     *
-     * @param lists        the path of apt's index directory
-     * @param successStamp the path of Ubuntu's update success stamp
-     * @return the later of the two times in milliseconds since the epoch, or 0 if neither exists
-     */
-    static long aptLastChecked(String lists, String successStamp) {
-        return Math.max(new File(successStamp).lastModified(), new File(lists).lastModified());
-    }
-
-    /**
-     * Gets when dnf last checked its repositories, the latest of the times its repositories' primary metadata was
-     * touched, which dnf 4 and dnf 5 do whenever they check a repository, whether or not it changed.
-     *
-     * @param cache the path of the dnf cache directory that the update query reads
-     * @return the time in milliseconds since the epoch, or 0 if no metadata was found
-     */
-    static long dnfLastChecked(String cache) {
-        long latest = 0L;
-        for (File repo : listFiles(new File(cache), null)) {
-            for (File file : listFiles(new File(repo, "repodata"), "primary")) {
-                latest = Math.max(latest, file.lastModified());
-            }
-        }
-        return latest;
-    }
-
-    /**
      * Gets when zypper last refreshed a repository, the latest time a repository's {@code repomd.xml} was written.
      *
      * @param raw the path of zypper's raw metadata cache
@@ -461,30 +422,49 @@ public final class LinuxAvailableUpdates {
     }
 
     /**
-     * Gets when apk last downloaded an index.
-     *
-     * @param cache the path of apk's cache directory
-     * @return the time in milliseconds since the epoch, or 0 if no index was found
+     * Reads the {@code name.arch version repository} entries of {@code dnf check-update}, skipping its headings and
+     * stopping at the obsoleted packages. dnf 4 wraps a name too long for its column onto a line of its own, so a lone
+     * name is joined with the line that follows.
      */
-    static long apkLastChecked(String cache) {
-        return latestModified(cache, "APKINDEX.");
+    private static List<String[]> dnfEntries(List<String> lines) {
+        List<String[]> entries = new ArrayList<>();
+        String pending = null;
+        for (String line : lines) {
+            if (line.startsWith("Obsoleting")) {
+                break;
+            }
+            String[] fields = org.miaixz.bus.core.center.regex.Pattern.SPACES_PATTERN.split(line.trim(), -1);
+            if (pending != null && fields.length == 2) {
+                entries.add(new String[] { pending, fields[0], fields[1] });
+                pending = null;
+            } else if (fields.length == 1 && fields[0].lastIndexOf('.') > 0 && !line.startsWith(" ")) {
+                // A lone name replaces any earlier one that never got its continuation, rather than swallowing
+                // this line; the same applies to an ordinary entry following a lone name.
+                pending = fields[0];
+            } else {
+                pending = null;
+                if (fields.length == 3 && fields[0].lastIndexOf('.') > 0 && !line.startsWith(" ")) {
+                    entries.add(fields);
+                }
+            }
+        }
+        return entries;
+    }
+
+    private static boolean hasCommand(String name) {
+        return new File("/usr/bin", name).canExecute() || new File("/bin", name).canExecute();
     }
 
     /**
-     * Gets when pacman's sync databases last changed. pacman keeps each database's server timestamp and touches no file
-     * of its own on a successful sync, so this may be earlier than the last sync.
-     *
-     * @param sync the path of pacman's sync database directory
-     * @return the time in milliseconds since the epoch, or 0 if no database was found
+     * Maps {@code name.arch} to the installed version, as rpm reports both.
      */
-    static long pacmanLastChecked(String sync) {
-        long latest = 0L;
-        for (File db : listFiles(new File(sync), null)) {
-            if (db.getName().endsWith(".db")) {
-                latest = Math.max(latest, db.lastModified());
-            }
+    private static Map<String, String> installedVersions(List<ApplicationInfo> installedApps) {
+        Map<String, String> versions = new HashMap<>();
+        for (ApplicationInfo app : installedApps) {
+            String arch = app.getAdditionalInfo().get(UpdateQueries.ARCHITECTURE);
+            versions.putIfAbsent(app.getName() + '.' + arch, app.getVersion());
         }
-        return latest;
+        return versions;
     }
 
     private static long latestModified(String dir, String prefix) {
@@ -500,6 +480,26 @@ public final class LinuxAvailableUpdates {
     private static File[] listFiles(File dir, String nameContains) {
         File[] files = nameContains == null ? dir.listFiles() : dir.listFiles((d, n) -> n.contains(nameContains));
         return files == null ? new File[0] : files;
+    }
+
+    /**
+     * Queries dnf, reading the system cache directly. Without {@code cachedir}, dnf 5 run by a non-root user copies the
+     * whole system cache into the user's home directory, and goes on reading that copy after the system cache is
+     * refreshed. dnf 4 already reads its configured cache, which is the one passed. {@code dnf check-update} exits with
+     * 0 when there are no updates and 100 when there are; a query that fails prints nothing, as one that finds nothing
+     * does, so only its status tells them apart.
+     */
+    private static AvailableUpdates queryDnf(String dnf, String cache, Supplier<List<ApplicationInfo>> installedApps) {
+        long lastChecked = dnfLastChecked(cache);
+        String[] checkUpdate = { dnf, "-C", "-q", "--setopt=cachedir=" + cache, "check-update" };
+        List<String> all = Executor.runNativeIfSucceeded(checkUpdate, 0, 100);
+        if (all == null) {
+            return AvailableUpdates.NONE;
+        }
+        String[] checkSecurity = Arrays.copyOf(checkUpdate, checkUpdate.length + 1);
+        checkSecurity[checkUpdate.length] = "--security";
+        List<String> security = Executor.runNativeIfSucceeded(checkSecurity, 0, 100);
+        return new AvailableUpdates(lastChecked, parseDnf(all, security, installedApps.get()));
     }
 
     /**

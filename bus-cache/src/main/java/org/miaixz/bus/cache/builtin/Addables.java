@@ -114,15 +114,6 @@ public class Addables {
     public interface Addable<T> {
 
         /**
-         * Initializes the addable with a specific type and initial size.
-         *
-         * @param type     The class of the object to build.
-         * @param initSize The initial size or capacity.
-         * @return This {@link Addable} instance for chaining.
-         */
-        Addable init(Class<T> type, int initSize);
-
-        /**
          * Adds all elements from a list to the object being built.
          *
          * @param list The list of elements to add.
@@ -137,6 +128,15 @@ public class Addables {
          */
         T get();
 
+        /**
+         * Initializes the addable with a specific type and initial size.
+         *
+         * @param type     The class of the object to build.
+         * @param initSize The initial size or capacity.
+         * @return This {@link Addable} instance for chaining.
+         */
+        Addable init(Class<T> type, int initSize);
+
     }
 
     /**
@@ -148,19 +148,6 @@ public class Addables {
          * The underlying array instance.
          */
         private Object[] instance;
-
-        /**
-         * Initializes the array with the specified size.
-         *
-         * @param type     The array class (e.g., {@code Object[].class}).
-         * @param initSize The initial size of the array.
-         * @return This {@link Addable} instance for chaining.
-         */
-        @Override
-        public Addable init(Class<Object[]> type, int initSize) {
-            this.instance = new Object[initSize];
-            return this;
-        }
 
         /**
          * Adds all elements from the list to the array at sequential positions.
@@ -186,6 +173,19 @@ public class Addables {
             return this.instance;
         }
 
+        /**
+         * Initializes the array with the specified size.
+         *
+         * @param type     The array class (e.g., {@code Object[].class}).
+         * @param initSize The initial size of the array.
+         * @return This {@link Addable} instance for chaining.
+         */
+        @Override
+        public Addable init(Class<Object[]> type, int initSize) {
+            this.instance = new Object[initSize];
+            return this;
+        }
+
     }
 
     /**
@@ -197,26 +197,6 @@ public class Addables {
          * The underlying collection instance.
          */
         private Collection instance;
-
-        /**
-         * Initializes the collection by invoking its no-argument constructor.
-         *
-         * @param type     The concrete collection class (e.g., {@code ArrayList.class}).
-         * @param initSize The initial size hint (currently unused).
-         * @return This {@link Addable} instance for chaining.
-         * @throws RuntimeException if the collection cannot be instantiated.
-         */
-        @Override
-        public Addable init(Class<Collection> type, int initSize) {
-            try {
-                this.instance = type.getConstructor().newInstance();
-            } catch (InstantiationException | IllegalAccessException | InvocationTargetException
-                    | NoSuchMethodException e) {
-                throw new RuntimeException(
-                        "could not invoke collection: " + type.getName() + "'s no param (default) constructor!", e);
-            }
-            return this;
-        }
 
         /**
          * Adds all elements from the list to the collection.
@@ -240,6 +220,26 @@ public class Addables {
             return this.instance;
         }
 
+        /**
+         * Initializes the collection by invoking its no-argument constructor.
+         *
+         * @param type     The concrete collection class (e.g., {@code ArrayList.class}).
+         * @param initSize The initial size hint (currently unused).
+         * @return This {@link Addable} instance for chaining.
+         * @throws RuntimeException if the collection cannot be instantiated.
+         */
+        @Override
+        public Addable init(Class<Collection> type, int initSize) {
+            try {
+                this.instance = type.getConstructor().newInstance();
+            } catch (InstantiationException | IllegalAccessException | InvocationTargetException
+                    | NoSuchMethodException e) {
+                throw new RuntimeException(
+                        "could not invoke collection: " + type.getName() + "'s no param (default) constructor!", e);
+            }
+            return this;
+        }
+
     }
 
     /**
@@ -251,26 +251,6 @@ public class Addables {
          * The underlying map instance.
          */
         private Map instance;
-
-        /**
-         * Initializes the map by invoking its no-argument constructor.
-         *
-         * @param type     The concrete map class (e.g., {@code HashMap.class}).
-         * @param initSize The initial size hint (currently unused).
-         * @return This {@link Addable} instance for chaining.
-         * @throws RuntimeException if the map cannot be instantiated.
-         */
-        @Override
-        public Addable init(Class<Map> type, int initSize) {
-            try {
-                this.instance = type.getConstructor().newInstance();
-            } catch (InstantiationException | IllegalAccessException | NoSuchMethodException
-                    | InvocationTargetException e) {
-                throw new RuntimeException(
-                        "could not invoke Map: " + type.getName() + "'s no param (default) constructor!", e);
-            }
-            return this;
-        }
 
         /**
          * Adds all entries to the map.
@@ -299,6 +279,26 @@ public class Addables {
         @Override
         public Map get() {
             return instance;
+        }
+
+        /**
+         * Initializes the map by invoking its no-argument constructor.
+         *
+         * @param type     The concrete map class (e.g., {@code HashMap.class}).
+         * @param initSize The initial size hint (currently unused).
+         * @return This {@link Addable} instance for chaining.
+         * @throws RuntimeException if the map cannot be instantiated.
+         */
+        @Override
+        public Addable init(Class<Map> type, int initSize) {
+            try {
+                this.instance = type.getConstructor().newInstance();
+            } catch (InstantiationException | IllegalAccessException | NoSuchMethodException
+                    | InvocationTargetException e) {
+                throw new RuntimeException(
+                        "could not invoke Map: " + type.getName() + "'s no param (default) constructor!", e);
+            }
+            return this;
         }
 
     }

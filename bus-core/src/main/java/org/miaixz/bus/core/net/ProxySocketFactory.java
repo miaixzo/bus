@@ -49,16 +49,6 @@ public class ProxySocketFactory extends SocketFactory {
     }
 
     /**
-     * Creates a new {@code ProxySocketFactory}.
-     *
-     * @param proxy The proxy object.
-     * @return A new {@code ProxySocketFactory} instance.
-     */
-    public static ProxySocketFactory of(final Proxy proxy) {
-        return new ProxySocketFactory(proxy);
-    }
-
-    /**
      * Creates an unconnected socket. If a proxy is configured, the socket will be created with the proxy.
      *
      * @return An unconnected socket.
@@ -156,6 +146,16 @@ public class ProxySocketFactory extends SocketFactory {
             return s;
         }
         return new Socket(host, port, localAddr, localPort);
+    }
+
+    /**
+     * Creates a new {@code ProxySocketFactory}.
+     *
+     * @param proxy The proxy object.
+     * @return A new {@code ProxySocketFactory} instance.
+     */
+    public static ProxySocketFactory of(final Proxy proxy) {
+        return new ProxySocketFactory(proxy);
     }
 
 }

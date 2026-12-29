@@ -41,16 +41,6 @@ import org.miaixz.bus.health.unix.shared.hardware.UnixDisplay;
 public class AixHardwareAbstractionLayer extends AbstractHardwareAbstractionLayer {
 
     /**
-     * Returns the active AIX logical volume groups.
-     *
-     * @return the logical volume groups
-     */
-    @Override
-    public List<LogicalVolumeGroup> getLogicalVolumeGroups() {
-        return AixLogicalVolumeGroup.getLogicalVolumeGroups();
-    }
-
-    /**
      * Memoized hardware listing.
      */
     private final SupplierX<List<String>> lscfg = Memoizer
@@ -110,16 +100,6 @@ public class AixHardwareAbstractionLayer extends AbstractHardwareAbstractionLaye
     }
 
     /**
-     * Returns the power sources.
-     *
-     * @return the get power sources result
-     */
-    @Override
-    public List<PowerSource> getPowerSources() {
-        return AixPowerSource.getPowerSources();
-    }
-
-    /**
      * Returns the disk stores.
      *
      * @return the get disk stores result
@@ -130,13 +110,13 @@ public class AixHardwareAbstractionLayer extends AbstractHardwareAbstractionLaye
     }
 
     /**
-     * Returns the displays.
+     * Returns the active AIX logical volume groups.
      *
-     * @return the get displays result
+     * @return the logical volume groups
      */
     @Override
-    protected List<Display> createDisplays() {
-        return UnixDisplay.getDisplays();
+    public List<LogicalVolumeGroup> getLogicalVolumeGroups() {
+        return AixLogicalVolumeGroup.getLogicalVolumeGroups();
     }
 
     /**
@@ -151,23 +131,33 @@ public class AixHardwareAbstractionLayer extends AbstractHardwareAbstractionLaye
     }
 
     /**
-     * Returns the usb devices.
+     * Returns the power sources.
      *
-     * @return the get usb devices result
+     * @return the get power sources result
      */
     @Override
-    protected List<UsbDevice> createUsbDevices() {
-        return AixUsbDevice.getUsbDevices(true, lscfg);
+    public List<PowerSource> getPowerSources() {
+        return AixPowerSource.getPowerSources();
     }
 
     /**
-     * Returns the sound cards.
+     * Returns the printers.
      *
-     * @return the get sound cards result
+     * @return the get printers result
      */
     @Override
-    protected List<SoundCard> createSoundCards() {
-        return AixSoundCard.getSoundCards(lscfg);
+    public List<Printer> getPrinters() {
+        return CupsPrinter.getPrinters();
+    }
+
+    /**
+     * Returns the displays.
+     *
+     * @return the get displays result
+     */
+    @Override
+    protected List<Display> createDisplays() {
+        return UnixDisplay.getDisplays();
     }
 
     /**
@@ -181,13 +171,23 @@ public class AixHardwareAbstractionLayer extends AbstractHardwareAbstractionLaye
     }
 
     /**
-     * Returns the printers.
+     * Returns the sound cards.
      *
-     * @return the get printers result
+     * @return the get sound cards result
      */
     @Override
-    public List<Printer> getPrinters() {
-        return CupsPrinter.getPrinters();
+    protected List<SoundCard> createSoundCards() {
+        return AixSoundCard.getSoundCards(lscfg);
+    }
+
+    /**
+     * Returns the usb devices.
+     *
+     * @return the get usb devices result
+     */
+    @Override
+    protected List<UsbDevice> createUsbDevices() {
+        return AixUsbDevice.getUsbDevices(true, lscfg);
     }
 
 }

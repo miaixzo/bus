@@ -48,6 +48,15 @@ public class CpuInfo {
     }
 
     /**
+     * Gets the board manufacturer, model, version, and serial number from {@code /proc/cpuinfo}
+     *
+     * @return A tuple of strings for manufacturer, model, version, and serial number. Each one may be null if unknown.
+     */
+    public static Tuple queryBoardInfo() {
+        return queryBoardInfo(Builder.readFile(ProcPath.CPUINFO));
+    }
+
+    /**
      * Gets the CPU manufacturer from {@code /proc/cpuinfo}
      *
      * @return The manufacturer if known, null otherwise
@@ -57,28 +66,12 @@ public class CpuInfo {
     }
 
     /**
-     * Parse the CPU manufacturer from {@code /proc/cpuinfo} lines.
+     * Queries the feature flags.
      *
-     * @param cpuInfo lines from {@code /proc/cpuinfo}
-     * @return The manufacturer if known, null otherwise
+     * @return the query feature flags result
      */
-    static String queryCpuManufacturer(List<String> cpuInfo) {
-        for (String line : cpuInfo) {
-            if (line.startsWith("CPU implementer")) {
-                String key = String.format(Locale.ROOT, "hw_impl.0x%02x", Parsing.parseLastInt(line, Normal._0));
-                return Builder.readProperties(Builder._ARCHITECTURE_PROPERTIES).getProperty(key);
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Gets the board manufacturer, model, version, and serial number from {@code /proc/cpuinfo}
-     *
-     * @return A tuple of strings for manufacturer, model, version, and serial number. Each one may be null if unknown.
-     */
-    public static Tuple queryBoardInfo() {
-        return queryBoardInfo(Builder.readFile(ProcPath.CPUINFO));
+    public static List<String> queryFeatureFlags() {
+        return queryFeatureFlags(Builder.readFile(ProcPath.CPUINFO));
     }
 
     /**
@@ -120,6 +113,35 @@ public class CpuInfo {
     }
 
     /**
+     * Parse the CPU manufacturer from {@code /proc/cpuinfo} lines.
+     *
+     * @param cpuInfo lines from {@code /proc/cpuinfo}
+     * @return The manufacturer if known, null otherwise
+     */
+    static String queryCpuManufacturer(List<String> cpuInfo) {
+        for (String line : cpuInfo) {
+            if (line.startsWith("CPU implementer")) {
+                String key = String.format(Locale.ROOT, "hw_impl.0x%02x", Parsing.parseLastInt(line, Normal._0));
+                return Builder.readProperties(Builder._ARCHITECTURE_PROPERTIES).getProperty(key);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Parse feature flag lines from {@code /proc/cpuinfo}.
+     *
+     * @param cpuInfo lines from {@code /proc/cpuinfo}
+     * @return deduplicated lines starting with "flags" or "features"
+     */
+    static List<String> queryFeatureFlags(List<String> cpuInfo) {
+        return cpuInfo.stream().filter(f -> {
+            String s = StringKit.toLowerCase(f);
+            return s.startsWith("flags") || s.startsWith("features") || s.startsWith("isa");
+        }).distinct().collect(Collectors.toList());
+    }
+
+    /**
      * Queries the board manufacturer.
      *
      * @param revision the hexadecimal board revision
@@ -150,28 +172,6 @@ public class CpuInfo {
             default:
                 return null;
         }
-    }
-
-    /**
-     * Queries the feature flags.
-     *
-     * @return the query feature flags result
-     */
-    public static List<String> queryFeatureFlags() {
-        return queryFeatureFlags(Builder.readFile(ProcPath.CPUINFO));
-    }
-
-    /**
-     * Parse feature flag lines from {@code /proc/cpuinfo}.
-     *
-     * @param cpuInfo lines from {@code /proc/cpuinfo}
-     * @return deduplicated lines starting with "flags" or "features"
-     */
-    static List<String> queryFeatureFlags(List<String> cpuInfo) {
-        return cpuInfo.stream().filter(f -> {
-            String s = StringKit.toLowerCase(f);
-            return s.startsWith("flags") || s.startsWith("features") || s.startsWith("isa");
-        }).distinct().collect(Collectors.toList());
     }
 
 }

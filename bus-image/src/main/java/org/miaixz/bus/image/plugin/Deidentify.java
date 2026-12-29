@@ -67,6 +67,30 @@ public class Deidentify {
     }
 
     /**
+     * Reads a DICOM file, de-identifies its dataset, and writes the result to a destination file.
+     *
+     * @param src  The source DICOM file.
+     * @param dest The destination file for the de-identified DICOM object.
+     * @throws IOException if an I/O error occurs during file reading or writing.
+     */
+    public void transcode(File src, File dest) throws IOException {
+        Attributes fmi;
+        Attributes dataset;
+        try (ImageInputStream dis = new ImageInputStream(src)) {
+            dis.setIncludeBulkData(ImageInputStream.IncludeBulkData.URI);
+            fmi = dis.readFileMetaInformation();
+            dataset = dis.readDataset();
+        }
+        deidentifier.deidentify(dataset);
+        if (fmi != null)
+            fmi = dataset.createFileMetaInformation(fmi.getString(Tag.TransferSyntaxUID));
+        try (ImageOutputStream dos = new ImageOutputStream(dest)) {
+            dos.setEncodingOptions(encOpts);
+            dos.writeDataset(fmi, dataset);
+        }
+    }
+
+    /**
      * Recursively processes a source directory or a single file for de-identification.
      *
      * @param src  The source file or directory.
@@ -105,30 +129,6 @@ public class Deidentify {
                     "DICOM deidentify failed: fileName={}, exception={}",
                     src.getName(),
                     e.getClass().getSimpleName());
-        }
-    }
-
-    /**
-     * Reads a DICOM file, de-identifies its dataset, and writes the result to a destination file.
-     *
-     * @param src  The source DICOM file.
-     * @param dest The destination file for the de-identified DICOM object.
-     * @throws IOException if an I/O error occurs during file reading or writing.
-     */
-    public void transcode(File src, File dest) throws IOException {
-        Attributes fmi;
-        Attributes dataset;
-        try (ImageInputStream dis = new ImageInputStream(src)) {
-            dis.setIncludeBulkData(ImageInputStream.IncludeBulkData.URI);
-            fmi = dis.readFileMetaInformation();
-            dataset = dis.readDataset();
-        }
-        deidentifier.deidentify(dataset);
-        if (fmi != null)
-            fmi = dataset.createFileMetaInformation(fmi.getString(Tag.TransferSyntaxUID));
-        try (ImageOutputStream dos = new ImageOutputStream(dest)) {
-            dos.setEncodingOptions(encOpts);
-            dos.writeDataset(fmi, dataset);
         }
     }
 

@@ -62,6 +62,17 @@ public class Associations implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the groups count.
      *
      * @return the result
@@ -69,36 +80,6 @@ public class Associations implements Serializable {
 
     public int getGroupsCount() {
         return groupsCount;
-    }
-
-    /**
-     * Sets the groups count.
-     *
-     * @param groupsCount the groups count value
-     */
-
-    public void setGroupsCount(int groupsCount) {
-        this.groupsCount = groupsCount;
-    }
-
-    /**
-     * Returns the projects count.
-     *
-     * @return the result
-     */
-
-    public int getProjectsCount() {
-        return projectsCount;
-    }
-
-    /**
-     * Sets the projects count.
-     *
-     * @param projectsCount the projects count value
-     */
-
-    public void setProjectsCount(int projectsCount) {
-        this.projectsCount = projectsCount;
     }
 
     /**
@@ -112,16 +93,6 @@ public class Associations implements Serializable {
     }
 
     /**
-     * Sets the issues count.
-     *
-     * @param issuesCount the issues count value
-     */
-
-    public void setIssuesCount(int issuesCount) {
-        this.issuesCount = issuesCount;
-    }
-
-    /**
      * Returns the merge requests count.
      *
      * @return the result
@@ -129,6 +100,36 @@ public class Associations implements Serializable {
 
     public int getMergeRequestsCount() {
         return mergeRequestsCount;
+    }
+
+    /**
+     * Returns the projects count.
+     *
+     * @return the result
+     */
+
+    public int getProjectsCount() {
+        return projectsCount;
+    }
+
+    /**
+     * Sets the groups count.
+     *
+     * @param groupsCount the groups count value
+     */
+
+    public void setGroupsCount(int groupsCount) {
+        this.groupsCount = groupsCount;
+    }
+
+    /**
+     * Sets the issues count.
+     *
+     * @param issuesCount the issues count value
+     */
+
+    public void setIssuesCount(int issuesCount) {
+        this.issuesCount = issuesCount;
     }
 
     /**
@@ -142,14 +143,13 @@ public class Associations implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the projects count.
      *
-     * @return the result
+     * @param projectsCount the projects count value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setProjectsCount(int projectsCount) {
+        this.projectsCount = projectsCount;
     }
 
 }

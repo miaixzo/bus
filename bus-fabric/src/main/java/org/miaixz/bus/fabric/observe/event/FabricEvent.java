@@ -163,17 +163,15 @@ public record FabricEvent(ObservationMarker marker, Instant time, Tags tags, Thr
         }
 
         /**
-         * Adds a tag.
+         * Builds an event.
          *
-         * @param key   non-blank, single-line tag key
-         * @param value non-blank, single-line tag content to sanitize
-         * @return this builder
-         * @throws ValidateException if the key or value is invalid
+         * @return immutable event timestamped at build time with a sanitized tag snapshot
          */
-        public Builder tag(final String key, final String value) {
-            final String checkedKey = Tags.normalize(key, "Tag key");
-            tags.put(checkedKey, Tags.sanitize(checkedKey, value));
-            return this;
+        public FabricEvent build() {
+            if (cause != null) {
+                tags.putIfAbsent(TAG_EXCEPTION, cause.getClass().getName());
+            }
+            return new FabricEvent(marker, clock.now(), Tags.of(tags), cause);
         }
 
         /**
@@ -188,15 +186,17 @@ public record FabricEvent(ObservationMarker marker, Instant time, Tags tags, Thr
         }
 
         /**
-         * Builds an event.
+         * Adds a tag.
          *
-         * @return immutable event timestamped at build time with a sanitized tag snapshot
+         * @param key   non-blank, single-line tag key
+         * @param value non-blank, single-line tag content to sanitize
+         * @return this builder
+         * @throws ValidateException if the key or value is invalid
          */
-        public FabricEvent build() {
-            if (cause != null) {
-                tags.putIfAbsent(TAG_EXCEPTION, cause.getClass().getName());
-            }
-            return new FabricEvent(marker, clock.now(), Tags.of(tags), cause);
+        public Builder tag(final String key, final String value) {
+            final String checkedKey = Tags.normalize(key, "Tag key");
+            tags.put(checkedKey, Tags.sanitize(checkedKey, value));
+            return this;
         }
 
     }

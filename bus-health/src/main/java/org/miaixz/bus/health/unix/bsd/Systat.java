@@ -53,95 +53,6 @@ public class Systat {
     }
 
     /**
-     * Runs {@code systat -ab sensors} and returns its raw output.
-     *
-     * @return the raw sensor lines
-     */
-    public static List<String> querySensorLines() {
-        return Executor.runNative(SYSTAT_AB_SENSORS);
-    }
-
-    /**
-     * Runs {@code systat -ab sensors} and returns CPU temperature, fan speeds, and CPU voltage.
-     *
-     * @return the parsed sensor values
-     */
-    public static Triplet<Double, int[], Double> querySensors() {
-        return parseSensors(querySensorLines());
-    }
-
-    /**
-     * Parses sensor output into CPU temperature, fan speeds, and CPU voltage.
-     *
-     * @param systatLines the raw sensor lines
-     * @return the parsed sensor values
-     */
-    public static Triplet<Double, int[], Double> parseSensors(List<String> systatLines) {
-        double volts = 0d;
-        List<Double> cpuTemps = new ArrayList<>();
-        List<Double> allTemps = new ArrayList<>();
-        List<Integer> fanRPMs = new ArrayList<>();
-        for (String line : systatLines) {
-            String[] split = Pattern.SPACES_PATTERN.split(line);
-            if (split.length > 1) {
-                if (split[0].contains("cpu")) {
-                    if (split[0].contains("temp0")) {
-                        cpuTemps.add(Parsing.parseDoubleOrDefault(split[1], Double.NaN));
-                    } else if (split[0].contains("volt0")) {
-                        volts = Parsing.parseDoubleOrDefault(split[1], 0d);
-                    }
-                } else if (split[0].contains("temp0")) {
-                    allTemps.add(Parsing.parseDoubleOrDefault(split[1], Double.NaN));
-                } else if (split[0].contains("fan")) {
-                    fanRPMs.add(Parsing.parseIntOrDefault(split[1], 0));
-                }
-            }
-        }
-        double temp = listAverage(cpuTemps.isEmpty() ? allTemps : cpuTemps);
-        int[] fans = new int[fanRPMs.size()];
-        for (int i = 0; i < fans.length; i++) {
-            fans[i] = fanRPMs.get(i);
-        }
-        return Triplet.of(temp, fans, volts);
-    }
-
-    /**
-     * Runs {@code systat -ab sensors} and returns distinct power-source names.
-     *
-     * @return the power-source names
-     */
-    public static Set<String> queryPowerSourceNames() {
-        return parsePowerSourceNames(querySensorLines());
-    }
-
-    /**
-     * Parses sensor output and returns distinct power-source names.
-     *
-     * @param systatLines the raw sensor lines
-     * @return the power-source names
-     */
-    public static Set<String> parsePowerSourceNames(List<String> systatLines) {
-        Set<String> psNames = new HashSet<>();
-        for (String line : systatLines) {
-            if (line.contains(".amphour") || line.contains(".watthour")) {
-                int dot = line.indexOf(Symbol.C_DOT);
-                psNames.add(line.substring(0, dot));
-            }
-        }
-        return psNames;
-    }
-
-    /**
-     * Runs {@code systat -ab sensors} and returns battery fields for the named power source.
-     *
-     * @param name the power-source name
-     * @return the parsed battery fields
-     */
-    public static BatteryFields queryBatteryFields(String name) {
-        return parseBatteryFields(name, querySensorLines());
-    }
-
-    /**
      * Parses battery fields for the named power source.
      *
      * @param name        the power-source name
@@ -180,6 +91,95 @@ public class Systat {
         }
         return new BatteryFields(voltage, amperage, temperature, capacityUnits, currentCapacity, maxCapacity,
                 designCapacity);
+    }
+
+    /**
+     * Parses sensor output and returns distinct power-source names.
+     *
+     * @param systatLines the raw sensor lines
+     * @return the power-source names
+     */
+    public static Set<String> parsePowerSourceNames(List<String> systatLines) {
+        Set<String> psNames = new HashSet<>();
+        for (String line : systatLines) {
+            if (line.contains(".amphour") || line.contains(".watthour")) {
+                int dot = line.indexOf(Symbol.C_DOT);
+                psNames.add(line.substring(0, dot));
+            }
+        }
+        return psNames;
+    }
+
+    /**
+     * Parses sensor output into CPU temperature, fan speeds, and CPU voltage.
+     *
+     * @param systatLines the raw sensor lines
+     * @return the parsed sensor values
+     */
+    public static Triplet<Double, int[], Double> parseSensors(List<String> systatLines) {
+        double volts = 0d;
+        List<Double> cpuTemps = new ArrayList<>();
+        List<Double> allTemps = new ArrayList<>();
+        List<Integer> fanRPMs = new ArrayList<>();
+        for (String line : systatLines) {
+            String[] split = Pattern.SPACES_PATTERN.split(line);
+            if (split.length > 1) {
+                if (split[0].contains("cpu")) {
+                    if (split[0].contains("temp0")) {
+                        cpuTemps.add(Parsing.parseDoubleOrDefault(split[1], Double.NaN));
+                    } else if (split[0].contains("volt0")) {
+                        volts = Parsing.parseDoubleOrDefault(split[1], 0d);
+                    }
+                } else if (split[0].contains("temp0")) {
+                    allTemps.add(Parsing.parseDoubleOrDefault(split[1], Double.NaN));
+                } else if (split[0].contains("fan")) {
+                    fanRPMs.add(Parsing.parseIntOrDefault(split[1], 0));
+                }
+            }
+        }
+        double temp = listAverage(cpuTemps.isEmpty() ? allTemps : cpuTemps);
+        int[] fans = new int[fanRPMs.size()];
+        for (int i = 0; i < fans.length; i++) {
+            fans[i] = fanRPMs.get(i);
+        }
+        return Triplet.of(temp, fans, volts);
+    }
+
+    /**
+     * Runs {@code systat -ab sensors} and returns battery fields for the named power source.
+     *
+     * @param name the power-source name
+     * @return the parsed battery fields
+     */
+    public static BatteryFields queryBatteryFields(String name) {
+        return parseBatteryFields(name, querySensorLines());
+    }
+
+    /**
+     * Runs {@code systat -ab sensors} and returns distinct power-source names.
+     *
+     * @return the power-source names
+     */
+    public static Set<String> queryPowerSourceNames() {
+        return parsePowerSourceNames(querySensorLines());
+    }
+
+    /**
+     * Runs {@code systat -ab sensors} and returns its raw output.
+     *
+     * @return the raw sensor lines
+     */
+    public static List<String> querySensorLines() {
+        return Executor.runNative(SYSTAT_AB_SENSORS);
+    }
+
+    /**
+     * Runs {@code systat -ab sensors} and returns CPU temperature, fan speeds, and CPU voltage.
+     *
+     * @return the parsed sensor values
+     */
+    public static Triplet<Double, int[], Double> querySensors() {
+        return parseSensors(querySensorLines());
     }
 
     /**
@@ -264,30 +264,12 @@ public class Systat {
         }
 
         /**
-         * Returns the voltage.
-         *
-         * @return the voltage
-         */
-        public double getVoltage() {
-            return voltage;
-        }
-
-        /**
          * Returns the amperage.
          *
          * @return the amperage
          */
         public double getAmperage() {
             return amperage;
-        }
-
-        /**
-         * Returns the temperature.
-         *
-         * @return the temperature
-         */
-        public double getTemperature() {
-            return temperature;
         }
 
         /**
@@ -309,6 +291,15 @@ public class Systat {
         }
 
         /**
+         * Returns the design capacity.
+         *
+         * @return the design capacity
+         */
+        public int getDesignCapacity() {
+            return designCapacity;
+        }
+
+        /**
          * Returns the maximum capacity.
          *
          * @return the maximum capacity
@@ -318,12 +309,21 @@ public class Systat {
         }
 
         /**
-         * Returns the design capacity.
+         * Returns the temperature.
          *
-         * @return the design capacity
+         * @return the temperature
          */
-        public int getDesignCapacity() {
-            return designCapacity;
+        public double getTemperature() {
+            return temperature;
+        }
+
+        /**
+         * Returns the voltage.
+         *
+         * @return the voltage
+         */
+        public double getVoltage() {
+            return voltage;
         }
 
     }

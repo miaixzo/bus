@@ -66,40 +66,38 @@ public class Options {
     }
 
     /**
+     * Returns an immutable map snapshot.
+     *
+     * @return option map
+     */
+    public Map<String, Object> asMap() {
+        final LinkedHashMap<String, Object> map = new LinkedHashMap<>();
+        for (final Map.Entry<Key<?>, Object> entry : values.entrySet()) {
+            final String name = entry.getKey().name();
+            if (map.putIfAbsent(name, unmask(entry.getValue())) != null) {
+                throw new ValidateException("Duplicate option name " + name);
+            }
+        }
+        return Collections.unmodifiableMap(map);
+    }
+
+    /**
+     * Checks whether a typed option key exists, including an explicit null value.
+     *
+     * @param key typed option key
+     * @return true when present
+     */
+    public boolean contains(final Key<?> key) {
+        return values.containsKey(validateTypedKey(key));
+    }
+
+    /**
      * Returns the empty options singleton.
      *
      * @return empty options
      */
     public static Options empty() {
         return EMPTY;
-    }
-
-    /**
-     * Creates options containing one key.
-     *
-     * @param key   option key
-     * @param value option value
-     * @param <T>   option value type
-     * @return options
-     */
-    public static <T> Options of(final Key<T> key, final T value) {
-        final Key<T> checkedKey = validateTypedKey(key);
-        validateValue(checkedKey, value);
-        final LinkedHashMap<Key<?>, Object> map = new LinkedHashMap<>();
-        map.put(checkedKey, mask(value));
-        return new Options(map);
-    }
-
-    /**
-     * Creates a typed option key.
-     *
-     * @param name option name
-     * @param type option value type
-     * @param <T>  option type
-     * @return typed key
-     */
-    public static <T> Key<T> key(final String name, final Class<T> type) {
-        return new Key<>(name, type);
     }
 
     /**
@@ -125,113 +123,6 @@ public class Options {
     }
 
     /**
-     * Converts null values to the sentinel.
-     *
-     * @param value source value
-     * @return stored value
-     */
-    private static Object mask(final Object value) {
-        return value == null ? nullValue() : value;
-    }
-
-    /**
-     * Restores a sentinel value to null.
-     *
-     * @param value stored value
-     * @return public value
-     */
-    private static Object unmask(final Object value) {
-        return value == nullValue() ? null : value;
-    }
-
-    /**
-     * Validates a materialize threshold.
-     *
-     * @param bytes threshold bytes
-     * @return validated threshold
-     */
-    private static long validateMaterializeMaxBytes(final long bytes) {
-        if (bytes <= 0) {
-            throw new ValidateException("Materialize max bytes must be positive");
-        }
-        return bytes;
-    }
-
-    /**
-     * Returns the shared sentinel used to preserve explicit null values.
-     *
-     * @return null sentinel
-     */
-    private static Object nullValue() {
-        return NULL_VALUE;
-    }
-
-    /**
-     * Validates an option key.
-     *
-     * @param key option key
-     * @return validated key
-     */
-    private static String validateKey(final String key) {
-        if (key == null || key.isEmpty()) {
-            throw new ValidateException("Option key must be non-blank and single-line");
-        }
-        boolean nonWhitespace = false;
-        for (int index = 0; index < key.length(); index++) {
-            final char current = key.charAt(index);
-            if (current == Symbol.C_CR || current == Symbol.C_LF) {
-                throw new ValidateException("Option key must be non-blank and single-line");
-            }
-            nonWhitespace |= !Character.isWhitespace(current);
-        }
-        if (!nonWhitespace) {
-            throw new ValidateException("Option key must be non-blank and single-line");
-        }
-        return key;
-    }
-
-    /**
-     * Validates a typed key reference.
-     *
-     * @param key typed key
-     * @param <T> key value type
-     * @return validated key
-     */
-    private static <T> Key<T> validateTypedKey(final Key<T> key) {
-        if (key == null) {
-            throw new ValidateException("Option key must not be null");
-        }
-        return key;
-    }
-
-    /**
-     * Resolves a formal external option name to its declared typed key.
-     *
-     * @param name external option name
-     * @return registered typed key
-     */
-    private static Key<?> resolve(final String name) {
-        final String checked = validateKey(name);
-        final Class<?> type = KEY_TYPES.get(checked);
-        if (type == null) {
-            throw new ValidateException("Unknown option key " + checked);
-        }
-        return new Key(checked, type);
-    }
-
-    /**
-     * Validates a non-null typed option value.
-     *
-     * @param key   typed key
-     * @param value option value
-     */
-    private static void validateValue(final Key<?> key, final Object value) {
-        if (value != null && !key.type().isInstance(value)) {
-            throw new ValidateException("Option value type mismatch for " + key.name());
-        }
-    }
-
-    /**
      * Reads an option using its typed key.
      *
      * @param key typed option key
@@ -245,13 +136,54 @@ public class Options {
     }
 
     /**
-     * Checks whether a typed option key exists, including an explicit null value.
+     * Creates a typed option key.
      *
-     * @param key typed option key
-     * @return true when present
+     * @param name option name
+     * @param type option value type
+     * @param <T>  option type
+     * @return typed key
      */
-    public boolean contains(final Key<?> key) {
-        return values.containsKey(validateTypedKey(key));
+    public static <T> Key<T> key(final String name, final Class<T> type) {
+        return new Key<>(name, type);
+    }
+
+    /**
+     * Returns the maximum bytes allowed when materializing a payload.
+     *
+     * @return materialize byte threshold
+     */
+    public long materializeMaxBytes() {
+        final Long value = get(Builder.OPTION_MATERIALIZE_MAX_BYTES);
+        if (value == null) {
+            return Normal.MEBI_64;
+        }
+        return validateMaterializeMaxBytes(value);
+    }
+
+    /**
+     * Returns options with a replacement payload materialize threshold.
+     *
+     * @param bytes materialize byte threshold
+     * @return updated options
+     */
+    public Options materializeMaxBytes(final long bytes) {
+        return with(Builder.OPTION_MATERIALIZE_MAX_BYTES, validateMaterializeMaxBytes(bytes));
+    }
+
+    /**
+     * Creates options containing one key.
+     *
+     * @param key   option key
+     * @param value option value
+     * @param <T>   option value type
+     * @return options
+     */
+    public static <T> Options of(final Key<T> key, final T value) {
+        final Key<T> checkedKey = validateTypedKey(key);
+        validateValue(checkedKey, value);
+        final LinkedHashMap<Key<?>, Object> map = new LinkedHashMap<>();
+        map.put(checkedKey, mask(value));
+        return new Options(map);
     }
 
     /**
@@ -290,42 +222,110 @@ public class Options {
     }
 
     /**
-     * Returns an immutable map snapshot.
+     * Converts null values to the sentinel.
      *
-     * @return option map
+     * @param value source value
+     * @return stored value
      */
-    public Map<String, Object> asMap() {
-        final LinkedHashMap<String, Object> map = new LinkedHashMap<>();
-        for (final Map.Entry<Key<?>, Object> entry : values.entrySet()) {
-            final String name = entry.getKey().name();
-            if (map.putIfAbsent(name, unmask(entry.getValue())) != null) {
-                throw new ValidateException("Duplicate option name " + name);
+    private static Object mask(final Object value) {
+        return value == null ? nullValue() : value;
+    }
+
+    /**
+     * Returns the shared sentinel used to preserve explicit null values.
+     *
+     * @return null sentinel
+     */
+    private static Object nullValue() {
+        return NULL_VALUE;
+    }
+
+    /**
+     * Resolves a formal external option name to its declared typed key.
+     *
+     * @param name external option name
+     * @return registered typed key
+     */
+    private static Key<?> resolve(final String name) {
+        final String checked = validateKey(name);
+        final Class<?> type = KEY_TYPES.get(checked);
+        if (type == null) {
+            throw new ValidateException("Unknown option key " + checked);
+        }
+        return new Key(checked, type);
+    }
+
+    /**
+     * Restores a sentinel value to null.
+     *
+     * @param value stored value
+     * @return public value
+     */
+    private static Object unmask(final Object value) {
+        return value == nullValue() ? null : value;
+    }
+
+    /**
+     * Validates an option key.
+     *
+     * @param key option key
+     * @return validated key
+     */
+    private static String validateKey(final String key) {
+        if (key == null || key.isEmpty()) {
+            throw new ValidateException("Option key must be non-blank and single-line");
+        }
+        boolean nonWhitespace = false;
+        for (int index = 0; index < key.length(); index++) {
+            final char current = key.charAt(index);
+            if (current == Symbol.C_CR || current == Symbol.C_LF) {
+                throw new ValidateException("Option key must be non-blank and single-line");
             }
+            nonWhitespace |= !Character.isWhitespace(current);
         }
-        return Collections.unmodifiableMap(map);
+        if (!nonWhitespace) {
+            throw new ValidateException("Option key must be non-blank and single-line");
+        }
+        return key;
     }
 
     /**
-     * Returns the maximum bytes allowed when materializing a payload.
+     * Validates a materialize threshold.
      *
-     * @return materialize byte threshold
+     * @param bytes threshold bytes
+     * @return validated threshold
      */
-    public long materializeMaxBytes() {
-        final Long value = get(Builder.OPTION_MATERIALIZE_MAX_BYTES);
-        if (value == null) {
-            return Normal.MEBI_64;
+    private static long validateMaterializeMaxBytes(final long bytes) {
+        if (bytes <= 0) {
+            throw new ValidateException("Materialize max bytes must be positive");
         }
-        return validateMaterializeMaxBytes(value);
+        return bytes;
     }
 
     /**
-     * Returns options with a replacement payload materialize threshold.
+     * Validates a typed key reference.
      *
-     * @param bytes materialize byte threshold
-     * @return updated options
+     * @param key typed key
+     * @param <T> key value type
+     * @return validated key
      */
-    public Options materializeMaxBytes(final long bytes) {
-        return with(Builder.OPTION_MATERIALIZE_MAX_BYTES, validateMaterializeMaxBytes(bytes));
+    private static <T> Key<T> validateTypedKey(final Key<T> key) {
+        if (key == null) {
+            throw new ValidateException("Option key must not be null");
+        }
+        return key;
+    }
+
+    /**
+     * Validates a non-null typed option value.
+     *
+     * @param key   typed key
+     * @param value option value
+     */
+    private static void validateValue(final Key<?> key, final Object value) {
+        if (value != null && !key.type().isInstance(value)) {
+            throw new ValidateException("Option value type mismatch for " + key.name());
+        }
     }
 
     /**

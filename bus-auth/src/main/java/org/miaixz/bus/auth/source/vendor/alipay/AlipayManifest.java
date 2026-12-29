@@ -136,15 +136,66 @@ public class AlipayManifest implements VendorManifest<AlipayOptions> {
     }
 
     /**
-     * Creates one fixed unauthenticated HTTPS endpoint.
+     * Returns the one-time Alipay client form including its public verification-key identifier.
      *
-     * @param value  endpoint URL
-     * @param method HTTP method
-     * @return fixed endpoint target
+     * @param variant exact Alipay variant whose form is requested
+     * @return immutable Alipay client configuration form
      */
-    private static VendorTargets.Fixed fixed(final String value, final Http.Method method) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(Endpoint.Authentication.NONE), Optional.empty(), TlsClientAuth.NONE));
+    @Override
+    public Scheme.Form form(final Vendor.Variant variant) {
+        final VendorManifest.Variant selected = variant(variant);
+        return VendorManifest.Forms.extended(
+                selected,
+                List.of(
+                        VendorManifest.Forms.field(
+                                "verificationKeyId",
+                                "Alipay verification key identifier",
+                                Scheme.Form.Type.TEXT,
+                                true)));
+    }
+
+    /**
+     * Returns presentation metadata for management catalogs without exposing gateway credentials.
+     *
+     * @return immutable Alipay management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Alipay", "Alipay public application identity authorization", "alipay");
+    }
+
+    /**
+     * Returns the exact Alipay manifest.
+     *
+     * @param variant requested variant
+     * @return default manifest
+     * @throws ValidateException if another variant is requested
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (!DEFAULT.equals(variant))
+            throw new ValidateException("Alipay Vendor variant is not supported");
+        return VARIANT;
+    }
+
+    /**
+     * Returns the sole supported Alipay public-application variant.
+     *
+     * @return immutable single-element variant list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the immutable platform routing identifier.
+     *
+     * @return stable Alipay identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
     }
 
     /**
@@ -172,66 +223,15 @@ public class AlipayManifest implements VendorManifest<AlipayOptions> {
     }
 
     /**
-     * Returns the one-time Alipay client form including its public verification-key identifier.
+     * Creates one fixed unauthenticated HTTPS endpoint.
      *
-     * @param variant exact Alipay variant whose form is requested
-     * @return immutable Alipay client configuration form
+     * @param value  endpoint URL
+     * @param method HTTP method
+     * @return fixed endpoint target
      */
-    @Override
-    public Scheme.Form form(final Vendor.Variant variant) {
-        final VendorManifest.Variant selected = variant(variant);
-        return VendorManifest.Forms.extended(
-                selected,
-                List.of(
-                        VendorManifest.Forms.field(
-                                "verificationKeyId",
-                                "Alipay verification key identifier",
-                                Scheme.Form.Type.TEXT,
-                                true)));
-    }
-
-    /**
-     * Returns the immutable platform routing identifier.
-     *
-     * @return stable Alipay identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns presentation metadata for management catalogs without exposing gateway credentials.
-     *
-     * @return immutable Alipay management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Alipay", "Alipay public application identity authorization", "alipay");
-    }
-
-    /**
-     * Returns the sole supported Alipay public-application variant.
-     *
-     * @return immutable single-element variant list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Returns the exact Alipay manifest.
-     *
-     * @param variant requested variant
-     * @return default manifest
-     * @throws ValidateException if another variant is requested
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (!DEFAULT.equals(variant))
-            throw new ValidateException("Alipay Vendor variant is not supported");
-        return VARIANT;
+    private static VendorTargets.Fixed fixed(final String value, final Http.Method method) {
+        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
+                Set.of(Endpoint.Authentication.NONE), Optional.empty(), TlsClientAuth.NONE));
     }
 
 }

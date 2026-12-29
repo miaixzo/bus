@@ -174,21 +174,28 @@ public class CsvWriter implements Closeable, Flushable, Serializable {
     }
 
     /**
-     * Checks if the given character is unsafe for DDE attacks.
-     * <p>
-     * Unsafe characters include:
-     * <ul>
-     * <li>{@code @ }</li>
-     * <li>{@code + }</li>
-     * <li>{@code - }</li>
-     * <li>{@code = }</li>
-     * </ul>
-     *
-     * @param c The character to check.
-     * @return {@code true} if the character is unsafe, {@code false} otherwise.
+     * Closes this {@code CsvWriter} and releases any resources it holds.
      */
-    private static boolean isDDEUnsafeChar(final char c) {
-        return c == Symbol.C_AT || c == Symbol.C_PLUS || c == Symbol.C_MINUS || c == Symbol.C_EQUAL;
+    @Override
+    public void close() {
+        if (this.config.endingLineBreak) {
+            writeLine();
+        }
+        IoKit.closeQuietly(this.writer);
+    }
+
+    /**
+     * Flushes any buffered output.
+     *
+     * @throws InternalException if the conversion fails
+     */
+    @Override
+    public void flush() throws InternalException {
+        try {
+            writer.flush();
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        }
     }
 
     /**
@@ -204,17 +211,6 @@ public class CsvWriter implements Closeable, Flushable, Serializable {
     }
 
     /**
-     * Sets the newline character(s).
-     *
-     * @param lineDelimiter The character array representing the newline sequence.
-     * @return This {@code CsvWriter} instance, for chaining.
-     */
-    public CsvWriter setLineDelimiter(final char[] lineDelimiter) {
-        this.config.setLineDelimiter(lineDelimiter);
-        return this;
-    }
-
-    /**
      * Sets whether to enable DDE safe mode. Default is {@code false}. This prevents DDE attack risks when opening CSV
      * files with Excel. Note that this method adds a {@code '} prefix if the first character of a field is
      * {@code = + - @} to prevent formula execution.
@@ -224,6 +220,17 @@ public class CsvWriter implements Closeable, Flushable, Serializable {
      */
     public CsvWriter setDdeSafe(final boolean ddeSafe) {
         this.config.setDdeSafe(ddeSafe);
+        return this;
+    }
+
+    /**
+     * Sets the newline character(s).
+     *
+     * @param lineDelimiter The character array representing the newline sequence.
+     * @return This {@code CsvWriter} instance, for chaining.
+     */
+    public CsvWriter setLineDelimiter(final char[] lineDelimiter) {
+        this.config.setLineDelimiter(lineDelimiter);
         return this;
     }
 
@@ -319,6 +326,33 @@ public class CsvWriter implements Closeable, Flushable, Serializable {
     }
 
     /**
+     * Writes a comment line. The comment character can be customized. If the comment character is not defined, an
+     * {@link Assert} exception is thrown.
+     *
+     * @param comment The content of the comment.
+     * @return This {@code CsvWriter} instance, for chaining.
+     * @throws InternalException If an I/O error occurs.
+     * @see CsvConfig#commentCharacter
+     */
+    public CsvWriter writeComment(final String comment) {
+        Assert.notNull(this.config.commentCharacter, "Comment is disable!");
+        try {
+            if (isFirstLine) {
+                // No newline for the first line.
+                isFirstLine = false;
+            } else {
+                writer.write(config.lineDelimiter);
+            }
+            writer.write(this.config.commentCharacter);
+            writer.write(comment);
+            newline = true;
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        }
+        return this;
+    }
+
+    /**
      * Writes a header line, supporting header aliases.
      *
      * @param fields The list of fields for the header line. {@code null} values will be written as empty strings.
@@ -369,93 +403,6 @@ public class CsvWriter implements Closeable, Flushable, Serializable {
         }
         newline = true;
         return this;
-    }
-
-    /**
-     * Writes a comment line. The comment character can be customized. If the comment character is not defined, an
-     * {@link Assert} exception is thrown.
-     *
-     * @param comment The content of the comment.
-     * @return This {@code CsvWriter} instance, for chaining.
-     * @throws InternalException If an I/O error occurs.
-     * @see CsvConfig#commentCharacter
-     */
-    public CsvWriter writeComment(final String comment) {
-        Assert.notNull(this.config.commentCharacter, "Comment is disable!");
-        try {
-            if (isFirstLine) {
-                // No newline for the first line.
-                isFirstLine = false;
-            } else {
-                writer.write(config.lineDelimiter);
-            }
-            writer.write(this.config.commentCharacter);
-            writer.write(comment);
-            newline = true;
-        } catch (final IOException e) {
-            throw new InternalException(e);
-        }
-        return this;
-    }
-
-    /**
-     * Closes this {@code CsvWriter} and releases any resources it holds.
-     */
-    @Override
-    public void close() {
-        if (this.config.endingLineBreak) {
-            writeLine();
-        }
-        IoKit.closeQuietly(this.writer);
-    }
-
-    /**
-     * Flushes any buffered output.
-     *
-     * @throws InternalException if the conversion fails
-     */
-    @Override
-    public void flush() throws InternalException {
-        try {
-            writer.flush();
-        } catch (final IOException e) {
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Appends a line of fields. A newline character will be automatically added at the end, but not before appending.
-     *
-     * @param fields The list of fields. {@code null} values will be treated as empty strings.
-     * @throws InternalException If an I/O error occurs.
-     */
-    private void appendLine(final String... fields) throws InternalException {
-        try {
-            doAppendLine(fields);
-        } catch (final IOException e) {
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Appends a line of fields. A newline character will be automatically added at the end, but not before appending.
-     *
-     * @param fields The list of fields. {@code null} values will be treated as empty strings.
-     * @throws IOException If an I/O error occurs.
-     */
-    private void doAppendLine(final String... fields) throws IOException {
-        if (null != fields) {
-            if (isFirstLine) {
-                // No newline for the first line.
-                isFirstLine = false;
-            } else {
-                writer.write(config.lineDelimiter);
-            }
-            for (final String field : fields) {
-                appendField(field);
-            }
-            newline = true;
-        }
     }
 
     /**
@@ -525,6 +472,59 @@ public class CsvWriter implements Closeable, Flushable, Serializable {
         if (needsTextDelimiter) {
             writer.write(textDelimiter);
         }
+    }
+
+    /**
+     * Appends a line of fields. A newline character will be automatically added at the end, but not before appending.
+     *
+     * @param fields The list of fields. {@code null} values will be treated as empty strings.
+     * @throws InternalException If an I/O error occurs.
+     */
+    private void appendLine(final String... fields) throws InternalException {
+        try {
+            doAppendLine(fields);
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Appends a line of fields. A newline character will be automatically added at the end, but not before appending.
+     *
+     * @param fields The list of fields. {@code null} values will be treated as empty strings.
+     * @throws IOException If an I/O error occurs.
+     */
+    private void doAppendLine(final String... fields) throws IOException {
+        if (null != fields) {
+            if (isFirstLine) {
+                // No newline for the first line.
+                isFirstLine = false;
+            } else {
+                writer.write(config.lineDelimiter);
+            }
+            for (final String field : fields) {
+                appendField(field);
+            }
+            newline = true;
+        }
+    }
+
+    /**
+     * Checks if the given character is unsafe for DDE attacks.
+     * <p>
+     * Unsafe characters include:
+     * <ul>
+     * <li>{@code @ }</li>
+     * <li>{@code + }</li>
+     * <li>{@code - }</li>
+     * <li>{@code = }</li>
+     * </ul>
+     *
+     * @param c The character to check.
+     * @return {@code true} if the character is unsafe, {@code false} otherwise.
+     */
+    private static boolean isDDEUnsafeChar(final char c) {
+        return c == Symbol.C_AT || c == Symbol.C_PLUS || c == Symbol.C_MINUS || c == Symbol.C_EQUAL;
     }
 
 }

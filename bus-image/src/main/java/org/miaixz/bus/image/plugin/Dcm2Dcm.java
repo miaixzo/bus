@@ -101,17 +101,53 @@ public class Dcm2Dcm {
     }
 
     /**
-     * Converts a string to a more specific type (Double, Boolean, or String).
+     * Adds a compression parameter.
      *
-     * @param s the input string.
-     * @return the converted value.
+     * @param name  the parameter name.
+     * @param value the parameter value.
      */
-    private static Object toValue(String s) {
-        try {
-            return Double.valueOf(s);
-        } catch (NumberFormatException e) {
-            return s.equalsIgnoreCase("true") ? Boolean.TRUE : s.equalsIgnoreCase("false") ? Boolean.FALSE : s;
-        }
+    public void addCompressionParam(String name, Object value) {
+        params.add(new Property(name, value));
+    }
+
+    /**
+     * Sets the encoding options for writing the DICOM file.
+     *
+     * @param encOpts the encoding options.
+     */
+    public void setEncodingOptions(ImageEncodingOptions encOpts) {
+        this.encOpts = encOpts;
+    }
+
+    /**
+     * Sets whether to use the legacy transcoding implementation.
+     *
+     * @param legacy true to use the legacy method, false to use the modern {@link Transcoder}.
+     */
+    public void setLegacy(boolean legacy) {
+        this.legacy = legacy;
+    }
+
+    /**
+     * Sets the maximum number of threads to use for concurrent transcoding.
+     *
+     * @param maxThreads the number of threads. Must be greater than 0.
+     * @throws IllegalArgumentException if maxThreads is not positive.
+     */
+    public void setMaxThreads(int maxThreads) {
+        if (maxThreads <= 0)
+            throw new IllegalArgumentException("max-threads: " + maxThreads);
+        this.maxThreads = maxThreads;
+    }
+
+    /**
+     * Sets whether to retain the original File Meta Information. If true, the FMI is updated with the new Transfer
+     * Syntax.
+     *
+     * @param retainfmi true to retain and update FMI, false otherwise.
+     */
+    public void setRetainFileMetaInformation(boolean retainfmi) {
+        this.retainfmi = retainfmi;
     }
 
     /**
@@ -129,141 +165,12 @@ public class Dcm2Dcm {
     }
 
     /**
-     * Sets whether to retain the original File Meta Information. If true, the FMI is updated with the new Transfer
-     * Syntax.
-     *
-     * @param retainfmi true to retain and update FMI, false otherwise.
-     */
-    public void setRetainFileMetaInformation(boolean retainfmi) {
-        this.retainfmi = retainfmi;
-    }
-
-    /**
      * Sets whether to write the output DICOM file without File Meta Information.
      *
      * @param nofmi true to exclude FMI, false otherwise.
      */
     public void setWithoutFileMetaInformation(boolean nofmi) {
         this.nofmi = nofmi;
-    }
-
-    /**
-     * Sets whether to use the legacy transcoding implementation.
-     *
-     * @param legacy true to use the legacy method, false to use the modern {@link Transcoder}.
-     */
-    public void setLegacy(boolean legacy) {
-        this.legacy = legacy;
-    }
-
-    /**
-     * Sets the encoding options for writing the DICOM file.
-     *
-     * @param encOpts the encoding options.
-     */
-    public void setEncodingOptions(ImageEncodingOptions encOpts) {
-        this.encOpts = encOpts;
-    }
-
-    /**
-     * Adds a compression parameter.
-     *
-     * @param name  the parameter name.
-     * @param value the parameter value.
-     */
-    public void addCompressionParam(String name, Object value) {
-        params.add(new Property(name, value));
-    }
-
-    /**
-     * Sets the maximum number of threads to use for concurrent transcoding.
-     *
-     * @param maxThreads the number of threads. Must be greater than 0.
-     * @throws IllegalArgumentException if maxThreads is not positive.
-     */
-    public void setMaxThreads(int maxThreads) {
-        if (maxThreads <= 0)
-            throw new IllegalArgumentException("max-threads: " + maxThreads);
-        this.maxThreads = maxThreads;
-    }
-
-    /**
-     * Transcodes a list of source files or directories into a destination directory.
-     *
-     * @param srcList a list of source file/directory paths.
-     * @param dest    the destination directory.
-     */
-    private void mtranscode(List<String> srcList, File dest) {
-        ExecutorService executorService = maxThreads > 1 ? Executors.newFixedThreadPool(maxThreads) : null;
-        for (String src : srcList) {
-            mtranscode(new File(src), dest, executorService);
-        }
-        if (executorService != null) {
-            executorService.shutdown();
-        }
-    }
-
-    /**
-     * Recursively transcodes a source file or directory.
-     *
-     * @param src      the source file or directory.
-     * @param dest     the destination file or directory.
-     * @param executer the executor service for concurrent processing.
-     */
-    private void mtranscode(final File src, File dest, Executor executer) {
-        if (src.isDirectory()) {
-            dest.mkdir();
-            for (File file : src.listFiles())
-                mtranscode(file, new File(dest, file.getName()), executer);
-            return;
-        }
-        final File finalDest = dest.isDirectory() ? new File(dest, src.getName()) : dest;
-        if (executer != null) {
-            executer.execute(() -> transcode(src, finalDest));
-        } else {
-            transcode(src, finalDest);
-        }
-    }
-
-    /**
-     * Transcodes a single source file to a destination file.
-     *
-     * @param src  the source file.
-     * @param dest the destination file.
-     */
-    private void transcode(File src, File dest) {
-        long start = System.currentTimeMillis();
-        try {
-            Logger.debug(
-                    true,
-                    "Image",
-                    "DICOM transcode started: fileName={}, outputName={}, legacy={}, targetTransferSyntax={}",
-                    src.getName(),
-                    dest.getName(),
-                    legacy,
-                    tsuid);
-            if (legacy)
-                transcodeLegacy(src, dest);
-            else
-                transcodeWithTranscoder(src, dest);
-            Logger.info(
-                    false,
-                    "Image",
-                    "DICOM transcode finished: fileName={}, outputName={}, legacy={}, targetTransferSyntax={}, elapsedMs={}",
-                    src.getName(),
-                    dest.getName(),
-                    legacy,
-                    tsuid,
-                    System.currentTimeMillis() - start);
-        } catch (Exception e) {
-            Logger.warn(
-                    false,
-                    "Image",
-                    e,
-                    "DICOM transcode failed: fileName={}, exception={}",
-                    src.getName(),
-                    e.getClass().getSimpleName());
-        }
     }
 
     /**
@@ -355,6 +262,99 @@ public class Dcm2Dcm {
             default:
         }
         return tsuid;
+    }
+
+    /**
+     * Transcodes a list of source files or directories into a destination directory.
+     *
+     * @param srcList a list of source file/directory paths.
+     * @param dest    the destination directory.
+     */
+    private void mtranscode(List<String> srcList, File dest) {
+        ExecutorService executorService = maxThreads > 1 ? Executors.newFixedThreadPool(maxThreads) : null;
+        for (String src : srcList) {
+            mtranscode(new File(src), dest, executorService);
+        }
+        if (executorService != null) {
+            executorService.shutdown();
+        }
+    }
+
+    /**
+     * Recursively transcodes a source file or directory.
+     *
+     * @param src      the source file or directory.
+     * @param dest     the destination file or directory.
+     * @param executer the executor service for concurrent processing.
+     */
+    private void mtranscode(final File src, File dest, Executor executer) {
+        if (src.isDirectory()) {
+            dest.mkdir();
+            for (File file : src.listFiles())
+                mtranscode(file, new File(dest, file.getName()), executer);
+            return;
+        }
+        final File finalDest = dest.isDirectory() ? new File(dest, src.getName()) : dest;
+        if (executer != null) {
+            executer.execute(() -> transcode(src, finalDest));
+        } else {
+            transcode(src, finalDest);
+        }
+    }
+
+    /**
+     * Converts a string to a more specific type (Double, Boolean, or String).
+     *
+     * @param s the input string.
+     * @return the converted value.
+     */
+    private static Object toValue(String s) {
+        try {
+            return Double.valueOf(s);
+        } catch (NumberFormatException e) {
+            return s.equalsIgnoreCase("true") ? Boolean.TRUE : s.equalsIgnoreCase("false") ? Boolean.FALSE : s;
+        }
+    }
+
+    /**
+     * Transcodes a single source file to a destination file.
+     *
+     * @param src  the source file.
+     * @param dest the destination file.
+     */
+    private void transcode(File src, File dest) {
+        long start = System.currentTimeMillis();
+        try {
+            Logger.debug(
+                    true,
+                    "Image",
+                    "DICOM transcode started: fileName={}, outputName={}, legacy={}, targetTransferSyntax={}",
+                    src.getName(),
+                    dest.getName(),
+                    legacy,
+                    tsuid);
+            if (legacy)
+                transcodeLegacy(src, dest);
+            else
+                transcodeWithTranscoder(src, dest);
+            Logger.info(
+                    false,
+                    "Image",
+                    "DICOM transcode finished: fileName={}, outputName={}, legacy={}, targetTransferSyntax={}, elapsedMs={}",
+                    src.getName(),
+                    dest.getName(),
+                    legacy,
+                    tsuid,
+                    System.currentTimeMillis() - start);
+        } catch (Exception e) {
+            Logger.warn(
+                    false,
+                    "Image",
+                    e,
+                    "DICOM transcode failed: fileName={}, exception={}",
+                    src.getName(),
+                    e.getClass().getSimpleName());
+        }
     }
 
 }

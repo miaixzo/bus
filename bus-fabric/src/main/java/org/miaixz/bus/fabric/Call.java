@@ -46,105 +46,22 @@ import org.miaixz.bus.core.xyz.IoKit;
 public interface Call<T> extends Lifecycle {
 
     /**
-     * Creates a call that represents an unsupported operation.
+     * Starts a queued call when necessary and waits for its completion.
      *
-     * @param operation operation description
-     * @param <T>       result type
-     * @return unsupported call
+     * @return completed value
      */
-    static <T> Call<T> unsupported(final String operation) {
-        final String message = operation == null || operation.isBlank() ? "Unsupported fabric call" : operation;
-        return new Call<>() {
-
-            /**
-             * Cancellation flag.
-             */
-            private final AtomicBoolean cancelled = new AtomicBoolean();
-
-            /**
-             * Stable unsupported-operation failure shared by every start path.
-             */
-            private final StatefulException failure = new StatefulException(message);
-
-            /**
-             * Executes this unsupported call.
-             *
-             * @return never returns
-             */
-            @Override
-            public T execute() {
-                throw failure;
-            }
-
-            /**
-             * Rejects asynchronous execution of this unsupported call.
-             *
-             * @return never returns
-             */
-            @Override
-            public Call<T> enqueue() {
-                throw failure;
-            }
-
-            /**
-             * Rejects waiting for this unsupported call.
-             *
-             * @return never returns
-             */
-            @Override
-            public T await() {
-                throw failure;
-            }
-
-            /**
-             * Rejects timed waiting for this unsupported call.
-             *
-             * @param timeout ignored timeout
-             * @return never returns
-             */
-            @Override
-            public T await(final Duration timeout) {
-                throw failure;
-            }
-
-            /**
-             * Cancels this unsupported call.
-             *
-             * @return true when this invocation changed the call to cancelled
-             */
-            @Override
-            public boolean cancel() {
-                return cancelled.compareAndSet(false, true);
-            }
-
-            /**
-             * Returns the lifecycle state.
-             *
-             * @return failed or cancelled state
-             */
-            @Override
-            public State state() {
-                return cancelled.get() ? State.CANCELLED : State.FAILED;
-            }
-
-        };
+    default T await() {
+        return execute();
     }
 
     /**
-     * Starts and executes this call synchronously. A call may be started only once.
+     * Starts a queued call when necessary and waits for its completion within a timeout.
      *
-     * @return completed result
-     * @throws StatefulException when the call has already been started
+     * @param timeout non-null, non-negative timeout; zero performs an immediate completion check
+     * @return completed value
+     * @throws ValidateException when timeout is null or negative
      */
-    T execute();
-
-    /**
-     * Starts and enqueues this call for asynchronous execution. A call may be started only once.
-     *
-     * @return this call
-     * @throws StatefulException when the call has already been started
-     */
-    Call<T> enqueue();
+    T await(Duration timeout);
 
     /**
      * Cancels this call and propagates cancellation to owned runtime resources.
@@ -173,22 +90,20 @@ public interface Call<T> extends Lifecycle {
     }
 
     /**
-     * Starts a queued call when necessary and waits for its completion.
+     * Starts and enqueues this call for asynchronous execution. A call may be started only once.
      *
-     * @return completed value
+     * @return this call
+     * @throws StatefulException when the call has already been started
      */
-    default T await() {
-        return execute();
-    }
+    Call<T> enqueue();
 
     /**
-     * Starts a queued call when necessary and waits for its completion within a timeout.
+     * Starts and executes this call synchronously. A call may be started only once.
      *
-     * @param timeout non-null, non-negative timeout; zero performs an immediate completion check
-     * @return completed value
-     * @throws ValidateException when timeout is null or negative
+     * @return completed result
+     * @throws StatefulException when the call has already been started
      */
-    T await(Duration timeout);
+    T execute();
 
     /**
      * Starts this single-use call on an executor and returns an independently owned future.
@@ -250,6 +165,26 @@ public interface Call<T> extends Lifecycle {
         final CompletableFuture<T> result = new CompletableFuture<>() {
 
             /**
+             * Cancels the underlying call when cancellation wins publication.
+             *
+             * @param mayInterruptIfRunning interruption hint ignored by this implementation
+             * @return {@code true} if the future is cancelled
+             */
+            @Override
+            public boolean cancel(final boolean mayInterruptIfRunning) {
+                if (isDone() || !published.compareAndSet(false, true)) {
+                    return isCancelled();
+                }
+                final CancellationException failure = new CancellationException("Call future cancelled");
+                try {
+                    call.cancel();
+                } catch (final Throwable cleanupFailure) {
+                    failure.addSuppressed(cleanupFailure);
+                }
+                return super.completeExceptionally(failure);
+            }
+
+            /**
              * Completes the future when the supplied value wins publication.
              *
              * @param value result to publish
@@ -271,26 +206,6 @@ public interface Call<T> extends Lifecycle {
             public boolean completeExceptionally(final Throwable failure) {
                 Objects.requireNonNull(failure, "Failure must not be null");
                 return published.compareAndSet(false, true) && super.completeExceptionally(failure);
-            }
-
-            /**
-             * Cancels the underlying call when cancellation wins publication.
-             *
-             * @param mayInterruptIfRunning interruption hint ignored by this implementation
-             * @return {@code true} if the future is cancelled
-             */
-            @Override
-            public boolean cancel(final boolean mayInterruptIfRunning) {
-                if (isDone() || !published.compareAndSet(false, true)) {
-                    return isCancelled();
-                }
-                final CancellationException failure = new CancellationException("Call future cancelled");
-                try {
-                    call.cancel();
-                } catch (final Throwable cleanupFailure) {
-                    failure.addSuppressed(cleanupFailure);
-                }
-                return super.completeExceptionally(failure);
             }
 
         };
@@ -336,6 +251,91 @@ public interface Call<T> extends Lifecycle {
             failed.accept(failure);
         }
         return result;
+    }
+
+    /**
+     * Creates a call that represents an unsupported operation.
+     *
+     * @param operation operation description
+     * @param <T>       result type
+     * @return unsupported call
+     */
+    static <T> Call<T> unsupported(final String operation) {
+        final String message = operation == null || operation.isBlank() ? "Unsupported fabric call" : operation;
+        return new Call<>() {
+
+            /**
+             * Cancellation flag.
+             */
+            private final AtomicBoolean cancelled = new AtomicBoolean();
+
+            /**
+             * Stable unsupported-operation failure shared by every start path.
+             */
+            private final StatefulException failure = new StatefulException(message);
+
+            /**
+             * Rejects waiting for this unsupported call.
+             *
+             * @return never returns
+             */
+            @Override
+            public T await() {
+                throw failure;
+            }
+
+            /**
+             * Rejects timed waiting for this unsupported call.
+             *
+             * @param timeout ignored timeout
+             * @return never returns
+             */
+            @Override
+            public T await(final Duration timeout) {
+                throw failure;
+            }
+
+            /**
+             * Cancels this unsupported call.
+             *
+             * @return true when this invocation changed the call to cancelled
+             */
+            @Override
+            public boolean cancel() {
+                return cancelled.compareAndSet(false, true);
+            }
+
+            /**
+             * Rejects asynchronous execution of this unsupported call.
+             *
+             * @return never returns
+             */
+            @Override
+            public Call<T> enqueue() {
+                throw failure;
+            }
+
+            /**
+             * Executes this unsupported call.
+             *
+             * @return never returns
+             */
+            @Override
+            public T execute() {
+                throw failure;
+            }
+
+            /**
+             * Returns the lifecycle state.
+             *
+             * @return failed or cancelled state
+             */
+            @Override
+            public State state() {
+                return cancelled.get() ? State.CANCELLED : State.FAILED;
+            }
+
+        };
     }
 
 }

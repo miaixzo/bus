@@ -101,6 +101,15 @@ public class TimedCache<K, V> extends LockedCache<K, V> {
     }
 
     /**
+     * Cancels the scheduled pruning task.
+     */
+    public void cancelPruneSchedule() {
+        if (null != pruneJobFuture) {
+            pruneJobFuture.cancel(true);
+        }
+    }
+
+    /**
      * Schedules a periodic pruning task to remove expired objects.
      *
      * @param delay The interval in milliseconds between pruning tasks.
@@ -109,15 +118,6 @@ public class TimedCache<K, V> extends LockedCache<K, V> {
     public TimedCache<K, V> schedulePrune(final long delay) {
         this.pruneJobFuture = GlobalPruneTimer.INSTANCE.schedule(this::prune, delay);
         return this;
-    }
-
-    /**
-     * Cancels the scheduled pruning task.
-     */
-    public void cancelPruneSchedule() {
-        if (null != pruneJobFuture) {
-            pruneJobFuture.cancel(true);
-        }
     }
 
 }

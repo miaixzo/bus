@@ -75,15 +75,21 @@ public class AliyunProvider<T extends Notice, K extends Context> extends Abstrac
     }
 
     /**
-     * URL-encodes a string value according to Alibaba Cloud's specific requirements (POP encoding). This involves
-     * replacing '+' with '%20', '*' with '%2A', and '~' with '%7E'.
+     * Checks the response from Alibaba Cloud and converts it into a {@link Message} object.
      *
-     * @param value The original string value to encode.
-     * @return The URL-encoded string.
+     * @param response The raw JSON response string from Alibaba Cloud.
+     * @return A {@link Message} indicating the success or failure of the operation.
      */
-    protected String specialUrlEncode(String value) {
-        return URLEncoder.encode(value, Charset.UTF_8).replace(Symbol.PLUS, "%20").replace(Symbol.STAR, "%2A")
-                .replace("%7E", Symbol.TILDE);
+    protected Message<Void> checkResponse(String response) {
+        String code = JsonKit.getValue(response, "Code");
+        Logger.info(
+                false,
+                "Notify",
+                "Aliyun notify response received: code={}, responseBytes={}",
+                code,
+                response == null ? 0 : response.getBytes(Charset.UTF_8).length);
+        return Message.<Void>builder().code(SUCCESS_RESULT.equals(code) ? ErrorCode._SUCCESS.getKey() : code).desc(code)
+                .build();
     }
 
     /**
@@ -141,21 +147,15 @@ public class AliyunProvider<T extends Notice, K extends Context> extends Abstrac
     }
 
     /**
-     * Checks the response from Alibaba Cloud and converts it into a {@link Message} object.
+     * URL-encodes a string value according to Alibaba Cloud's specific requirements (POP encoding). This involves
+     * replacing '+' with '%20', '*' with '%2A', and '~' with '%7E'.
      *
-     * @param response The raw JSON response string from Alibaba Cloud.
-     * @return A {@link Message} indicating the success or failure of the operation.
+     * @param value The original string value to encode.
+     * @return The URL-encoded string.
      */
-    protected Message<Void> checkResponse(String response) {
-        String code = JsonKit.getValue(response, "Code");
-        Logger.info(
-                false,
-                "Notify",
-                "Aliyun notify response received: code={}, responseBytes={}",
-                code,
-                response == null ? 0 : response.getBytes(Charset.UTF_8).length);
-        return Message.<Void>builder().code(SUCCESS_RESULT.equals(code) ? ErrorCode._SUCCESS.getKey() : code).desc(code)
-                .build();
+    protected String specialUrlEncode(String value) {
+        return URLEncoder.encode(value, Charset.UTF_8).replace(Symbol.PLUS, "%20").replace(Symbol.STAR, "%2A")
+                .replace("%7E", Symbol.TILDE);
     }
 
 }

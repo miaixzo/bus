@@ -61,25 +61,6 @@ public class FileChannelCopier extends IoCopier<FileChannel, FileChannel> {
     }
 
     /**
-     * Creates a {@link FileChannel} copier with no limit on the number of bytes to copy.
-     *
-     * @return A new {@code FileChannelCopier} instance.
-     */
-    public static FileChannelCopier of() {
-        return of(-1);
-    }
-
-    /**
-     * Creates a {@link FileChannel} copier with the specified total count of bytes to copy.
-     *
-     * @param count The total number of bytes to copy. A value of -1 indicates no limit.
-     * @return A new {@code FileChannelCopier} instance.
-     */
-    public static FileChannelCopier of(final long count) {
-        return new FileChannelCopier(count);
-    }
-
-    /**
      * Copies data from a {@link FileInputStream} to a {@link FileOutputStream} using NIO {@link FileChannel}.
      *
      * @param source The source {@link FileInputStream}.
@@ -115,6 +96,25 @@ public class FileChannelCopier extends IoCopier<FileChannel, FileChannel> {
         } catch (final IOException e) {
             throw new InternalException(e);
         }
+    }
+
+    /**
+     * Creates a {@link FileChannel} copier with no limit on the number of bytes to copy.
+     *
+     * @return A new {@code FileChannelCopier} instance.
+     */
+    public static FileChannelCopier of() {
+        return of(-1);
+    }
+
+    /**
+     * Creates a {@link FileChannel} copier with the specified total count of bytes to copy.
+     *
+     * @param count The total number of bytes to copy. A value of -1 indicates no limit.
+     * @return A new {@code FileChannelCopier} instance.
+     */
+    public static FileChannelCopier of(final long count) {
+        return new FileChannelCopier(count);
     }
 
     /**

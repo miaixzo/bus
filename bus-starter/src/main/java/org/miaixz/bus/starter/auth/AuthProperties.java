@@ -206,16 +206,6 @@ public class AuthProperties {
         }
 
         /**
-         * Resolves the Fabric connection and read timeout.
-         *
-         * @return configured timeout or 30 seconds when absent
-         */
-        public Duration timeout() {
-            Long seconds = ApplicationConversionService.getSharedInstance().convert(gatewayTimeout, Long.class);
-            return Duration.ofSeconds(seconds == null ? Normal._30 : seconds);
-        }
-
-        /**
          * Resolves the reactive client's response buffering limit.
          *
          * @return configured byte limit or 16 MiB when absent
@@ -224,6 +214,16 @@ public class AuthProperties {
             Integer bytes = ApplicationConversionService.getSharedInstance()
                     .convert(gatewayResponseBytes, Integer.class);
             return bytes == null ? Normal._16 * Normal._1024 * Normal._1024 : bytes;
+        }
+
+        /**
+         * Resolves the Fabric connection and read timeout.
+         *
+         * @return configured timeout or 30 seconds when absent
+         */
+        public Duration timeout() {
+            Long seconds = ApplicationConversionService.getSharedInstance().convert(gatewayTimeout, Long.class);
+            return Duration.ofSeconds(seconds == null ? Normal._30 : seconds);
         }
 
     }
@@ -248,40 +248,25 @@ public class AuthProperties {
             String identitySource, Bearer bearer, ApiKey apiKey, Signing signing, Service service, Access access) {
 
         /**
-         * Describes service authentication and delegation.
+         * Returns a diagnostic representation with key material masked.
          *
-         * @param enabled        unsupported group switch retained only to reject invalid input
-         * @param inbound        caller verification
-         * @param outbound       service issuance
-         * @param secret         base64 key material
-         * @param rotate         rotation period in seconds
-         * @param label          key derivation label
-         * @param identitySource direct delegating service
+         * @return safe service identity setting summary
          */
-        public record Service(Boolean enabled, Inbound inbound, Outbound outbound, String secret, Long rotate,
-                String label, String identitySource) {
-
-            /**
-             * Describes the service without exposing key material.
-             *
-             * @return masked description
-             */
-            @Override
-            public String toString() {
-                return "Service[secret=<masked>]";
-            }
-
+        @Override
+        public String toString() {
+            return "Guard[secret=<masked>]";
         }
 
         /**
-         * Describes client credential and signature capabilities.
+         * Selects the client from its configured endpoint so AOT and runtime can share the same bean definitions.
+         * Grouped service settings decide whether to sign each request at runtime.
          *
-         * @param enabled unsupported group switch retained only to reject invalid input
-         * @param bearer  bearer credential channel
-         * @param apiKey  API key channel
-         * @param signing signature capabilities
+         * @return whether a dedicated gateway client is configured
          */
-        public record Access(Boolean enabled, Bearer bearer, ApiKey apiKey, Signing signing) {
+        boolean client() {
+            var output = service == null ? outbound : service.outbound();
+            return output != null && output.gatewayEndpoint() != null && !output.gatewayEndpoint().isBlank()
+                    && (!legacy() || Boolean.TRUE.equals(enabled));
         }
 
         /**
@@ -300,42 +285,6 @@ public class AuthProperties {
                         "Unsupported bus.auth.guard.service.enabled or bus.auth.guard.access.enabled");
             }
             return flat;
-        }
-
-        /**
-         * Projects transport settings without retaining raw key material.
-         *
-         * @param config normalized rules
-         * @param legacy whether compatibility semantics apply
-         * @return immutable transport settings
-         */
-        private Transport transport(GuardConfig config, boolean legacy) {
-            var output = service == null ? outbound : service.outbound();
-            boolean inboundActive = config.inboundEnabled() && (!legacy || Boolean.TRUE.equals(enabled));
-            var source = inboundActive ? (service == null ? identitySource : service.identitySource()) : null;
-            if (source != null) {
-                Assert.notBlank(source, "Identity source must not be blank");
-            }
-            var gateway = output == null ? new Gateway(null, null, null)
-                    : new Gateway(output.gatewayEndpoint(), output.gatewayTimeout(), output.gatewayResponseBytes());
-            boolean client = client();
-            if (client && config.outboundEnabled()) {
-                Assert.notBlank(config.getOutbound().gateway(), "Dedicated client requires a gateway audience");
-                Assert.notBlank(gateway.gatewayEndpoint(), "Dedicated client requires a gateway endpoint");
-            }
-            return new Transport(inboundActive, gateway, source, client);
-        }
-
-        /**
-         * Selects the client from its configured endpoint so AOT and runtime can share the same bean definitions.
-         * Grouped service settings decide whether to sign each request at runtime.
-         *
-         * @return whether a dedicated gateway client is configured
-         */
-        boolean client() {
-            var output = service == null ? outbound : service.outbound();
-            return output != null && output.gatewayEndpoint() != null && !output.gatewayEndpoint().isBlank()
-                    && (!legacy() || Boolean.TRUE.equals(enabled));
         }
 
         /**
@@ -376,13 +325,64 @@ public class AuthProperties {
         }
 
         /**
-         * Returns a diagnostic representation with key material masked.
+         * Projects transport settings without retaining raw key material.
          *
-         * @return safe service identity setting summary
+         * @param config normalized rules
+         * @param legacy whether compatibility semantics apply
+         * @return immutable transport settings
          */
-        @Override
-        public String toString() {
-            return "Guard[secret=<masked>]";
+        private Transport transport(GuardConfig config, boolean legacy) {
+            var output = service == null ? outbound : service.outbound();
+            boolean inboundActive = config.inboundEnabled() && (!legacy || Boolean.TRUE.equals(enabled));
+            var source = inboundActive ? (service == null ? identitySource : service.identitySource()) : null;
+            if (source != null) {
+                Assert.notBlank(source, "Identity source must not be blank");
+            }
+            var gateway = output == null ? new Gateway(null, null, null)
+                    : new Gateway(output.gatewayEndpoint(), output.gatewayTimeout(), output.gatewayResponseBytes());
+            boolean client = client();
+            if (client && config.outboundEnabled()) {
+                Assert.notBlank(config.getOutbound().gateway(), "Dedicated client requires a gateway audience");
+                Assert.notBlank(gateway.gatewayEndpoint(), "Dedicated client requires a gateway endpoint");
+            }
+            return new Transport(inboundActive, gateway, source, client);
+        }
+
+        /**
+         * Describes service authentication and delegation.
+         *
+         * @param enabled        unsupported group switch retained only to reject invalid input
+         * @param inbound        caller verification
+         * @param outbound       service issuance
+         * @param secret         base64 key material
+         * @param rotate         rotation period in seconds
+         * @param label          key derivation label
+         * @param identitySource direct delegating service
+         */
+        public record Service(Boolean enabled, Inbound inbound, Outbound outbound, String secret, Long rotate,
+                String label, String identitySource) {
+
+            /**
+             * Describes the service without exposing key material.
+             *
+             * @return masked description
+             */
+            @Override
+            public String toString() {
+                return "Service[secret=<masked>]";
+            }
+
+        }
+
+        /**
+         * Describes client credential and signature capabilities.
+         *
+         * @param enabled unsupported group switch retained only to reject invalid input
+         * @param bearer  bearer credential channel
+         * @param apiKey  API key channel
+         * @param signing signature capabilities
+         */
+        public record Access(Boolean enabled, Bearer bearer, ApiKey apiKey, Signing signing) {
         }
 
         /**
@@ -446,20 +446,6 @@ public class AuthProperties {
     }
 
     /**
-     * Controls whether Spring configuration accepts short JWT String key material.
-     */
-    public enum SecretPolicy {
-        /**
-         * Accepts every non-empty String and warns once for values shorter than 32 UTF-8 bytes.
-         */
-        COMPATIBLE,
-        /**
-         * Rejects values shorter than 32 UTF-8 bytes during context initialization.
-         */
-        STRICT
-    }
-
-    /**
      * Carries optional shared HS256 JWT settings from {@code bus.auth.jwt}.
      *
      * @param secret       exact non-empty String key material
@@ -487,6 +473,75 @@ public class AuthProperties {
             return "Jwt[secret=<masked>, secretPolicy=" + secretPolicy + Symbol.C_BRACKET_RIGHT;
         }
 
+    }
+
+    /**
+     * Carries the standard client fields bound from one {@code bus.auth.<vendor>} block.
+     *
+     * @param enabled      whether this Vendor client is enabled
+     * @param clientId     public client identifier issued by the external platform
+     * @param clientSecret client secret supplied by the protected configuration source
+     * @param redirectUri  exact callback URI registered with the external platform
+     * @param scopes       ordered explicit scopes, or an empty list for manifest defaults
+     */
+    public record Client(boolean enabled, String clientId, String clientSecret, String redirectUri,
+            List<String> scopes) {
+
+        /**
+         * Normalizes the optional scope collection without exposing or transforming secret material.
+         *
+         * @param enabled      whether this Vendor client is enabled
+         * @param clientId     public client identifier issued by the external platform
+         * @param clientSecret client secret supplied by the protected configuration source
+         * @param redirectUri  exact callback URI registered with the external platform
+         * @param scopes       ordered explicit scopes, or an empty list for manifest defaults
+         */
+        public Client {
+            scopes = scopes == null ? List.of() : List.copyOf(scopes);
+        }
+
+        /**
+         * Returns a diagnostic representation that never exposes the client secret.
+         *
+         * @return safe Vendor client setting summary
+         */
+        @Override
+        public String toString() {
+            return "Client[enabled=" + enabled + ", clientId=" + clientId + ", clientSecret=<masked>, redirectUri="
+                    + redirectUri + ", scopeCount=" + scopes.size() + Symbol.BRACKET_RIGHT;
+        }
+
+        /**
+         * Checks the credentials and scopes of an enabled client without exposing credential values.
+         *
+         * @param prefix vendor configuration prefix used in diagnostics
+         */
+        private void validate(String prefix) {
+            Assert.notBlank(clientId, prefix + ".client-id must not be blank");
+            Assert.notBlank(clientSecret, prefix + ".client-secret must not be blank");
+            var distinct = new HashSet<String>();
+            for (String scope : scopes) {
+                String checked = Assert.notBlank(scope, prefix + ".scopes must not contain blanks");
+                if (!distinct.add(checked)) {
+                    throw new ValidateException(prefix + ".scopes must not contain duplicates");
+                }
+            }
+        }
+
+    }
+
+    /**
+     * Controls whether Spring configuration accepts short JWT String key material.
+     */
+    public enum SecretPolicy {
+        /**
+         * Accepts every non-empty String and warns once for values shorter than 32 UTF-8 bytes.
+         */
+        COMPATIBLE,
+        /**
+         * Rejects values shorter than 32 UTF-8 bytes during context initialization.
+         */
+        STRICT
     }
 
     /**
@@ -544,61 +599,6 @@ public class AuthProperties {
          */
         String deployment() {
             return deployment;
-        }
-
-    }
-
-    /**
-     * Carries the standard client fields bound from one {@code bus.auth.<vendor>} block.
-     *
-     * @param enabled      whether this Vendor client is enabled
-     * @param clientId     public client identifier issued by the external platform
-     * @param clientSecret client secret supplied by the protected configuration source
-     * @param redirectUri  exact callback URI registered with the external platform
-     * @param scopes       ordered explicit scopes, or an empty list for manifest defaults
-     */
-    public record Client(boolean enabled, String clientId, String clientSecret, String redirectUri,
-            List<String> scopes) {
-
-        /**
-         * Normalizes the optional scope collection without exposing or transforming secret material.
-         *
-         * @param enabled      whether this Vendor client is enabled
-         * @param clientId     public client identifier issued by the external platform
-         * @param clientSecret client secret supplied by the protected configuration source
-         * @param redirectUri  exact callback URI registered with the external platform
-         * @param scopes       ordered explicit scopes, or an empty list for manifest defaults
-         */
-        public Client {
-            scopes = scopes == null ? List.of() : List.copyOf(scopes);
-        }
-
-        /**
-         * Checks the credentials and scopes of an enabled client without exposing credential values.
-         *
-         * @param prefix vendor configuration prefix used in diagnostics
-         */
-        private void validate(String prefix) {
-            Assert.notBlank(clientId, prefix + ".client-id must not be blank");
-            Assert.notBlank(clientSecret, prefix + ".client-secret must not be blank");
-            var distinct = new HashSet<String>();
-            for (String scope : scopes) {
-                String checked = Assert.notBlank(scope, prefix + ".scopes must not contain blanks");
-                if (!distinct.add(checked)) {
-                    throw new ValidateException(prefix + ".scopes must not contain duplicates");
-                }
-            }
-        }
-
-        /**
-         * Returns a diagnostic representation that never exposes the client secret.
-         *
-         * @return safe Vendor client setting summary
-         */
-        @Override
-        public String toString() {
-            return "Client[enabled=" + enabled + ", clientId=" + clientId + ", clientSecret=<masked>, redirectUri="
-                    + redirectUri + ", scopeCount=" + scopes.size() + Symbol.BRACKET_RIGHT;
         }
 
     }

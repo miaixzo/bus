@@ -301,285 +301,12 @@ public class MppsSCU {
     }
 
     /**
-     * Sets the factory for creating DIMSE response handlers.
-     *
-     * @param rspHandlerFactory The response handler factory.
-     */
-    public void setRspHandlerFactory(RSPHandlerFactory rspHandlerFactory) {
-        this.rspHandlerFactory = rspHandlerFactory;
-    }
-
-    /**
-     * Gets the remote connection configuration.
-     *
-     * @return The remote connection.
-     */
-    public Connection getRemoteConnection() {
-        return remote;
-    }
-
-    /**
-     * Gets the A-ASSOCIATE-RQ message.
-     *
-     * @return The A-ASSOCIATE-RQ.
-     */
-    public AAssociateRQ getAAssociateRQ() {
-        return rq;
-    }
-
-    /**
      * Adds a successfully created MPPS instance to the internal list for subsequent updates.
      *
      * @param mpps The MPPS instance with its UID.
      */
     public void addCreatedMpps(MppsWithIUID mpps) {
         created.add(mpps);
-    }
-
-    /**
-     * Sets a suffix to be appended to generated UIDs.
-     *
-     * @param uidSuffix The UID suffix.
-     */
-    public void setUIDSuffix(String uidSuffix) {
-        this.uidSuffix = uidSuffix;
-    }
-
-    /**
-     * Sets a specific SOP Instance UID for the MPPS to be created.
-     *
-     * @param ppsuid The Performed Procedure Step SOP Instance UID.
-     */
-    public void setPPSUID(String ppsuid) {
-        this.ppsuid = ppsuid;
-    }
-
-    /**
-     * Sets a specific Performed Procedure Step ID.
-     *
-     * @param ppsid The Performed Procedure Step ID.
-     */
-    public void setPPSID(String ppsid) {
-        this.ppsid = ppsid;
-    }
-
-    /**
-     * Sets the starting number for generating serial PPS IDs.
-     *
-     * @param ppsidStart The starting serial number.
-     */
-    public void setPPSIDStart(int ppsidStart) {
-        this.serialNo = ppsidStart;
-    }
-
-    /**
-     * Sets the format for generating Performed Procedure Step IDs.
-     *
-     * @param ppsidFormat A {@link DecimalFormat} pattern.
-     */
-    public void setPPSIDFormat(String ppsidFormat) {
-        this.ppsidFormat = new DecimalFormat(ppsidFormat);
-    }
-
-    /**
-     * Sets whether to always generate a new Performed Procedure Step ID, even if one exists.
-     *
-     * @param newPPSID {@code true} to force new ID generation.
-     */
-    public void setNewPPSID(boolean newPPSID) {
-        this.newPPSID = newPPSID;
-    }
-
-    /**
-     * Sets the name of the protocol that was performed.
-     *
-     * @param protocolName The protocol name.
-     */
-    public void setProtocolName(String protocolName) {
-        this.protocolName = protocolName;
-    }
-
-    /**
-     * Sets the value for the Archive Requested attribute in the Performed Series Sequence.
-     *
-     * @param archiveRequested The archive requested value (e.g., "YES", "NO").
-     */
-    public void setArchiveRequested(String archiveRequested) {
-        this.archiveRequested = archiveRequested;
-    }
-
-    /**
-     * Sets the final status to be used for the MPPS N-SET operation (e.g., COMPLETED, DISCONTINUED).
-     *
-     * @param finalStatus The final status.
-     */
-    public void setFinalStatus(String finalStatus) {
-        this.finalStatus = finalStatus;
-    }
-
-    /**
-     * Sets the properties for looking up discontinuation reason code meanings.
-     *
-     * @param codes The properties containing code-meaning pairs.
-     */
-    public void setCodes(Properties codes) {
-        this.codes = codes;
-    }
-
-    /**
-     * Sets additional attributes to be merged into the MPPS object.
-     *
-     * @param attrs The attributes to merge.
-     */
-    public void setAttributes(Attributes attrs) {
-        this.attrs = attrs;
-    }
-
-    /**
-     * Sets the discontinuation reason from a code value.
-     *
-     * @param codeValue The code value, optionally prefixed with the coding scheme designator.
-     * @throws IllegalStateException    if the code properties have not been set.
-     * @throws IllegalArgumentException if the code value is undefined.
-     */
-    public void setDiscontinuationReason(String codeValue) {
-        if (codes == null)
-            throw new IllegalStateException("codes not initialized");
-        String codeMeaning = codes.getProperty(codeValue);
-        if (codeMeaning == null)
-            throw new IllegalArgumentException("undefined code value: " + codeValue);
-        int endDesignator = codeValue.indexOf(Symbol.C_MINUS);
-        Attributes attrs = new Attributes(3);
-        attrs.setString(Tag.CodeValue, VR.SH, endDesignator >= 0 ? codeValue.substring(endDesignator + 1) : codeValue);
-        attrs.setString(
-                Tag.CodingSchemeDesignator,
-                VR.SH,
-                endDesignator >= 0 ? codeValue.substring(0, endDesignator) : "DCM");
-        attrs.setString(Tag.CodeMeaning, VR.LO, codeMeaning);
-        this.discontinuationReason = attrs;
-    }
-
-    /**
-     * Sets the transfer syntaxes to be proposed for MPPS and Verification SOP classes.
-     *
-     * @param tss An array of transfer syntax UIDs.
-     */
-    public void setTransferSyntaxes(String[] tss) {
-        rq.addPresentationContext(new PresentationContext(1, UID.Verification.uid, UID.ImplicitVRLittleEndian.uid));
-        rq.addPresentationContext(new PresentationContext(3, UID.ModalityPerformedProcedureStep.uid, tss));
-    }
-
-    /**
-     * Scans a list of files and directories, adding instances to the MPPS map.
-     *
-     * @param fnames   A list of file/directory paths.
-     * @param printout {@code true} to print the names of scanned files to the console.
-     */
-    public void scanFiles(List<String> fnames, boolean printout) {
-        DicomFiles.scan(fnames, printout, (f, fmi, dsPos, ds) -> {
-            if (UID.ModalityPerformedProcedureStep.uid.equals(fmi.getString(Tag.MediaStorageSOPClassUID))) {
-                return addMPPS(fmi.getString(Tag.MediaStorageSOPInstanceUID), ds);
-            }
-            return addInstance(ds);
-        });
-    }
-
-    /**
-     * Establishes a DICOM association with the remote AE.
-     *
-     * @throws IOException              if an I/O error occurs.
-     * @throws InterruptedException     if the connection is interrupted.
-     * @throws InternalException        if a configuration error occurs.
-     * @throws GeneralSecurityException if a security error occurs.
-     */
-    public void open() throws IOException, InterruptedException, InternalException, GeneralSecurityException {
-        as = ae.connect(remote, rq);
-    }
-
-    /**
-     * Closes the DICOM association.
-     *
-     * @throws IOException          if an I/O error occurs.
-     * @throws InterruptedException if the operation is interrupted.
-     */
-    public void close() throws IOException, InterruptedException {
-        if (as != null) {
-            as.waitForOutstandingRSP();
-            as.release();
-            as.waitForSocketClose();
-        }
-    }
-
-    /**
-     * Performs a C-ECHO verification to check the connection.
-     *
-     * @throws IOException          if an I/O error occurs.
-     * @throws InterruptedException if the operation is interrupted.
-     */
-    public void echo() throws IOException, InterruptedException {
-        as.cecho().next();
-    }
-
-    /**
-     * Sends N-CREATE messages for all collected MPPS instances.
-     *
-     * @throws IOException          if an I/O error occurs.
-     * @throws InterruptedException if the operation is interrupted.
-     */
-    public void createMpps() throws IOException, InterruptedException {
-        for (MppsWithIUID mppsWithUID : map.values())
-            createMpps(mppsWithUID);
-        as.waitForOutstandingRSP();
-    }
-
-    /**
-     * Sends a single MPPS N-CREATE message.
-     *
-     * @param mppsWithUID The MPPS instance to create.
-     * @throws IOException          if an I/O error occurs.
-     * @throws InterruptedException if the operation is interrupted.
-     */
-    private void createMpps(final MppsWithIUID mppsWithUID) throws IOException, InterruptedException {
-        final String iuid = mppsWithUID.iuid;
-        Attributes mpps = mppsWithUID.mpps;
-        mppsWithUID.mpps = new Attributes(mpps, FINAL_MPPS_TOP_LEVEL_ATTRS);
-        mpps.setString(Tag.PerformedProcedureStepStatus, VR.CS, IN_PROGRESS);
-        for (int tag : CREATE_MPPS_TOP_LEVEL_EMPTY_ATTRS)
-            mpps.setNull(tag, dict.vrOf(tag));
-
-        as.ncreate(
-                UID.ModalityPerformedProcedureStep.uid,
-                iuid,
-                mpps,
-                null,
-                rspHandlerFactory.createDimseRSPHandlerForNCreate(mppsWithUID));
-    }
-
-    /**
-     * Sends N-SET messages for all successfully created MPPS instances.
-     *
-     * @throws IOException          if an I/O error occurs.
-     * @throws InterruptedException if the operation is interrupted.
-     */
-    public void updateMpps() throws IOException, InterruptedException {
-        for (MppsWithIUID mppsWithIUID : created)
-            setMpps(mppsWithIUID);
-    }
-
-    /**
-     * Sends a single MPPS N-SET message.
-     *
-     * @param mppsWithIUID The MPPS instance to update.
-     * @throws IOException          if an I/O error occurs.
-     * @throws InterruptedException if the operation is interrupted.
-     */
-    private void setMpps(MppsWithIUID mppsWithIUID) throws IOException, InterruptedException {
-        as.nset(
-                UID.ModalityPerformedProcedureStep.uid,
-                mppsWithIUID.iuid,
-                mppsWithIUID.mpps,
-                null,
-                rspHandlerFactory.createDimseRSPHandlerForNSet());
     }
 
     /**
@@ -610,38 +337,237 @@ public class MppsSCU {
     }
 
     /**
-     * Generates a unique SOP Instance UID for a new MPPS object.
+     * Closes the DICOM association.
      *
-     * @param defval A default value to use if no UID is configured.
-     * @return A unique SOP Instance UID.
+     * @throws IOException          if an I/O error occurs.
+     * @throws InterruptedException if the operation is interrupted.
      */
-    private String ppsuid(String defval) {
-        if (ppsuid == null)
-            return defval;
-
-        int size = map.size();
-        switch (size) {
-            case 0:
-                return ppsuid;
-
-            case 1:
-                map.values().iterator().next().iuid += ".1";
+    public void close() throws IOException, InterruptedException {
+        if (as != null) {
+            as.waitForOutstandingRSP();
+            as.release();
+            as.waitForSocketClose();
         }
-        return ppsuid + Symbol.C_DOT + (size + 1);
     }
 
     /**
-     * Generates a Performed Procedure Step ID.
+     * Sends N-CREATE messages for all collected MPPS instances.
      *
-     * @return The generated ID.
+     * @throws IOException          if an I/O error occurs.
+     * @throws InterruptedException if the operation is interrupted.
      */
-    private String mkPPSID() {
-        if (ppsid != null)
-            return ppsid;
-        String id = ppsidFormat.format(serialNo);
-        if (++serialNo < 0)
-            serialNo = 0;
-        return id;
+    public void createMpps() throws IOException, InterruptedException {
+        for (MppsWithIUID mppsWithUID : map.values())
+            createMpps(mppsWithUID);
+        as.waitForOutstandingRSP();
+    }
+
+    /**
+     * Performs a C-ECHO verification to check the connection.
+     *
+     * @throws IOException          if an I/O error occurs.
+     * @throws InterruptedException if the operation is interrupted.
+     */
+    public void echo() throws IOException, InterruptedException {
+        as.cecho().next();
+    }
+
+    /**
+     * Gets the A-ASSOCIATE-RQ message.
+     *
+     * @return The A-ASSOCIATE-RQ.
+     */
+    public AAssociateRQ getAAssociateRQ() {
+        return rq;
+    }
+
+    /**
+     * Gets the remote connection configuration.
+     *
+     * @return The remote connection.
+     */
+    public Connection getRemoteConnection() {
+        return remote;
+    }
+
+    /**
+     * Establishes a DICOM association with the remote AE.
+     *
+     * @throws IOException              if an I/O error occurs.
+     * @throws InterruptedException     if the connection is interrupted.
+     * @throws InternalException        if a configuration error occurs.
+     * @throws GeneralSecurityException if a security error occurs.
+     */
+    public void open() throws IOException, InterruptedException, InternalException, GeneralSecurityException {
+        as = ae.connect(remote, rq);
+    }
+
+    /**
+     * Scans a list of files and directories, adding instances to the MPPS map.
+     *
+     * @param fnames   A list of file/directory paths.
+     * @param printout {@code true} to print the names of scanned files to the console.
+     */
+    public void scanFiles(List<String> fnames, boolean printout) {
+        DicomFiles.scan(fnames, printout, (f, fmi, dsPos, ds) -> {
+            if (UID.ModalityPerformedProcedureStep.uid.equals(fmi.getString(Tag.MediaStorageSOPClassUID))) {
+                return addMPPS(fmi.getString(Tag.MediaStorageSOPInstanceUID), ds);
+            }
+            return addInstance(ds);
+        });
+    }
+
+    /**
+     * Sets the value for the Archive Requested attribute in the Performed Series Sequence.
+     *
+     * @param archiveRequested The archive requested value (e.g., "YES", "NO").
+     */
+    public void setArchiveRequested(String archiveRequested) {
+        this.archiveRequested = archiveRequested;
+    }
+
+    /**
+     * Sets additional attributes to be merged into the MPPS object.
+     *
+     * @param attrs The attributes to merge.
+     */
+    public void setAttributes(Attributes attrs) {
+        this.attrs = attrs;
+    }
+
+    /**
+     * Sets the properties for looking up discontinuation reason code meanings.
+     *
+     * @param codes The properties containing code-meaning pairs.
+     */
+    public void setCodes(Properties codes) {
+        this.codes = codes;
+    }
+
+    /**
+     * Sets the discontinuation reason from a code value.
+     *
+     * @param codeValue The code value, optionally prefixed with the coding scheme designator.
+     * @throws IllegalStateException    if the code properties have not been set.
+     * @throws IllegalArgumentException if the code value is undefined.
+     */
+    public void setDiscontinuationReason(String codeValue) {
+        if (codes == null)
+            throw new IllegalStateException("codes not initialized");
+        String codeMeaning = codes.getProperty(codeValue);
+        if (codeMeaning == null)
+            throw new IllegalArgumentException("undefined code value: " + codeValue);
+        int endDesignator = codeValue.indexOf(Symbol.C_MINUS);
+        Attributes attrs = new Attributes(3);
+        attrs.setString(Tag.CodeValue, VR.SH, endDesignator >= 0 ? codeValue.substring(endDesignator + 1) : codeValue);
+        attrs.setString(
+                Tag.CodingSchemeDesignator,
+                VR.SH,
+                endDesignator >= 0 ? codeValue.substring(0, endDesignator) : "DCM");
+        attrs.setString(Tag.CodeMeaning, VR.LO, codeMeaning);
+        this.discontinuationReason = attrs;
+    }
+
+    /**
+     * Sets the final status to be used for the MPPS N-SET operation (e.g., COMPLETED, DISCONTINUED).
+     *
+     * @param finalStatus The final status.
+     */
+    public void setFinalStatus(String finalStatus) {
+        this.finalStatus = finalStatus;
+    }
+
+    /**
+     * Sets whether to always generate a new Performed Procedure Step ID, even if one exists.
+     *
+     * @param newPPSID {@code true} to force new ID generation.
+     */
+    public void setNewPPSID(boolean newPPSID) {
+        this.newPPSID = newPPSID;
+    }
+
+    /**
+     * Sets a specific Performed Procedure Step ID.
+     *
+     * @param ppsid The Performed Procedure Step ID.
+     */
+    public void setPPSID(String ppsid) {
+        this.ppsid = ppsid;
+    }
+
+    /**
+     * Sets the format for generating Performed Procedure Step IDs.
+     *
+     * @param ppsidFormat A {@link DecimalFormat} pattern.
+     */
+    public void setPPSIDFormat(String ppsidFormat) {
+        this.ppsidFormat = new DecimalFormat(ppsidFormat);
+    }
+
+    /**
+     * Sets the starting number for generating serial PPS IDs.
+     *
+     * @param ppsidStart The starting serial number.
+     */
+    public void setPPSIDStart(int ppsidStart) {
+        this.serialNo = ppsidStart;
+    }
+
+    /**
+     * Sets a specific SOP Instance UID for the MPPS to be created.
+     *
+     * @param ppsuid The Performed Procedure Step SOP Instance UID.
+     */
+    public void setPPSUID(String ppsuid) {
+        this.ppsuid = ppsuid;
+    }
+
+    /**
+     * Sets the name of the protocol that was performed.
+     *
+     * @param protocolName The protocol name.
+     */
+    public void setProtocolName(String protocolName) {
+        this.protocolName = protocolName;
+    }
+
+    /**
+     * Sets the factory for creating DIMSE response handlers.
+     *
+     * @param rspHandlerFactory The response handler factory.
+     */
+    public void setRspHandlerFactory(RSPHandlerFactory rspHandlerFactory) {
+        this.rspHandlerFactory = rspHandlerFactory;
+    }
+
+    /**
+     * Sets the transfer syntaxes to be proposed for MPPS and Verification SOP classes.
+     *
+     * @param tss An array of transfer syntax UIDs.
+     */
+    public void setTransferSyntaxes(String[] tss) {
+        rq.addPresentationContext(new PresentationContext(1, UID.Verification.uid, UID.ImplicitVRLittleEndian.uid));
+        rq.addPresentationContext(new PresentationContext(3, UID.ModalityPerformedProcedureStep.uid, tss));
+    }
+
+    /**
+     * Sets a suffix to be appended to generated UIDs.
+     *
+     * @param uidSuffix The UID suffix.
+     */
+    public void setUIDSuffix(String uidSuffix) {
+        this.uidSuffix = uidSuffix;
+    }
+
+    /**
+     * Sends N-SET messages for all successfully created MPPS instances.
+     *
+     * @throws IOException          if an I/O error occurs.
+     * @throws InterruptedException if the operation is interrupted.
+     */
+    public void updateMpps() throws IOException, InterruptedException {
+        for (MppsWithIUID mppsWithIUID : created)
+            setMpps(mppsWithIUID);
     }
 
     /**
@@ -694,27 +620,26 @@ public class MppsSCU {
     }
 
     /**
-     * Updates an MPPS dataset with information from a new instance.
+     * Sends a single MPPS N-CREATE message.
      *
-     * @param mpps The MPPS dataset to update.
-     * @param inst The new instance to add.
+     * @param mppsWithUID The MPPS instance to create.
+     * @throws IOException          if an I/O error occurs.
+     * @throws InterruptedException if the operation is interrupted.
      */
-    private void updateMPPS(Attributes mpps, Attributes inst) {
-        String endTime = inst.getString(Tag.AcquisitionTime);
-        if (endTime == null) {
-            endTime = inst.getString(Tag.ContentTime);
-            if (endTime == null)
-                endTime = inst.getString(Tag.SeriesTime);
-        }
-        if (endTime != null && endTime.compareTo(mpps.getString(Tag.PerformedProcedureStepEndTime)) > 0)
-            mpps.setString(Tag.PerformedProcedureStepEndTime, VR.TM, endTime);
-        Sequence prefSeriesSeq = mpps.getSequence(Tag.PerformedSeriesSequence);
-        Attributes prefSeries = getPerfSeries(prefSeriesSeq, inst);
-        Sequence refSOPSeq = prefSeries.getSequence(Tag.ReferencedImageSequence);
-        Attributes refSOP = new Attributes();
-        refSOPSeq.add(refSOP);
-        refSOP.setString(Tag.ReferencedSOPClassUID, VR.UI, inst.getString(Tag.SOPClassUID));
-        refSOP.setString(Tag.ReferencedSOPInstanceUID, VR.UI, inst.getString(Tag.SOPInstanceUID));
+    private void createMpps(final MppsWithIUID mppsWithUID) throws IOException, InterruptedException {
+        final String iuid = mppsWithUID.iuid;
+        Attributes mpps = mppsWithUID.mpps;
+        mppsWithUID.mpps = new Attributes(mpps, FINAL_MPPS_TOP_LEVEL_ATTRS);
+        mpps.setString(Tag.PerformedProcedureStepStatus, VR.CS, IN_PROGRESS);
+        for (int tag : CREATE_MPPS_TOP_LEVEL_EMPTY_ATTRS)
+            mpps.setNull(tag, dict.vrOf(tag));
+
+        as.ncreate(
+                UID.ModalityPerformedProcedureStep.uid,
+                iuid,
+                mpps,
+                null,
+                rspHandlerFactory.createDimseRSPHandlerForNCreate(mppsWithUID));
     }
 
     /**
@@ -740,6 +665,81 @@ public class MppsSCU {
         if (archiveRequested != null)
             prefSeries.setString(Tag.ArchiveRequested, VR.CS, archiveRequested);
         return prefSeries;
+    }
+
+    /**
+     * Generates a Performed Procedure Step ID.
+     *
+     * @return The generated ID.
+     */
+    private String mkPPSID() {
+        if (ppsid != null)
+            return ppsid;
+        String id = ppsidFormat.format(serialNo);
+        if (++serialNo < 0)
+            serialNo = 0;
+        return id;
+    }
+
+    /**
+     * Generates a unique SOP Instance UID for a new MPPS object.
+     *
+     * @param defval A default value to use if no UID is configured.
+     * @return A unique SOP Instance UID.
+     */
+    private String ppsuid(String defval) {
+        if (ppsuid == null)
+            return defval;
+
+        int size = map.size();
+        switch (size) {
+            case 0:
+                return ppsuid;
+
+            case 1:
+                map.values().iterator().next().iuid += ".1";
+        }
+        return ppsuid + Symbol.C_DOT + (size + 1);
+    }
+
+    /**
+     * Sends a single MPPS N-SET message.
+     *
+     * @param mppsWithIUID The MPPS instance to update.
+     * @throws IOException          if an I/O error occurs.
+     * @throws InterruptedException if the operation is interrupted.
+     */
+    private void setMpps(MppsWithIUID mppsWithIUID) throws IOException, InterruptedException {
+        as.nset(
+                UID.ModalityPerformedProcedureStep.uid,
+                mppsWithIUID.iuid,
+                mppsWithIUID.mpps,
+                null,
+                rspHandlerFactory.createDimseRSPHandlerForNSet());
+    }
+
+    /**
+     * Updates an MPPS dataset with information from a new instance.
+     *
+     * @param mpps The MPPS dataset to update.
+     * @param inst The new instance to add.
+     */
+    private void updateMPPS(Attributes mpps, Attributes inst) {
+        String endTime = inst.getString(Tag.AcquisitionTime);
+        if (endTime == null) {
+            endTime = inst.getString(Tag.ContentTime);
+            if (endTime == null)
+                endTime = inst.getString(Tag.SeriesTime);
+        }
+        if (endTime != null && endTime.compareTo(mpps.getString(Tag.PerformedProcedureStepEndTime)) > 0)
+            mpps.setString(Tag.PerformedProcedureStepEndTime, VR.TM, endTime);
+        Sequence prefSeriesSeq = mpps.getSequence(Tag.PerformedSeriesSequence);
+        Attributes prefSeries = getPerfSeries(prefSeriesSeq, inst);
+        Sequence refSOPSeq = prefSeries.getSequence(Tag.ReferencedImageSequence);
+        Attributes refSOP = new Attributes();
+        refSOPSeq.add(refSOP);
+        refSOP.setString(Tag.ReferencedSOPClassUID, VR.UI, inst.getString(Tag.SOPClassUID));
+        refSOP.setString(Tag.ReferencedSOPInstanceUID, VR.UI, inst.getString(Tag.SOPInstanceUID));
     }
 
     /**

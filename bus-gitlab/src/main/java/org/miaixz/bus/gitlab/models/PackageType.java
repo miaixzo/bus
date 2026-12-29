@@ -74,6 +74,17 @@ public enum PackageType {
     private static JacksonJsonEnumCodec<PackageType> enumCodec = new JacksonJsonEnumCodec<>(PackageType.class);
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (enumCodec.toString(this));
+    }
+
+    /**
      * Returns the value.
      *
      * @param value the value value
@@ -93,17 +104,6 @@ public enum PackageType {
 
     @JsonValue
     public String toValue() {
-        return (enumCodec.toString(this));
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
         return (enumCodec.toString(this));
     }
 

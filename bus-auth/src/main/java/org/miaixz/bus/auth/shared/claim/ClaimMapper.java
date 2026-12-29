@@ -45,66 +45,6 @@ public class ClaimMapper {
     }
 
     /**
-     * Resolves one mapping from attributes, evidence, or its exact explicit default.
-     *
-     * @param request complete mapping input
-     * @param mapping current explicit rule
-     * @return resolved entry, absence, or ambiguity
-     */
-    private static Resolution resolve(final Request request, final ClaimMapping mapping) {
-        if (mapping.source() == ClaimMapping.Source.SUBJECT_ATTRIBUTE) {
-            final JsonValue value = request.attributes().values().get(mapping.sourceName());
-            if (value != null) {
-                return Resolution.present(entry(mapping, value, Optional.empty(), Optional.empty()));
-            }
-            return fallback(mapping);
-        }
-        final List<Evidence.Claim> candidates = request.evidence().stream().map(Evidence::claim)
-                .filter(claim -> claim.name().equals(mapping.sourceName()))
-                .filter(claim -> mapping.issuer().map(value -> value.equals(claim.issuer())).orElse(true)).toList();
-        if (candidates.isEmpty()) {
-            return fallback(mapping);
-        }
-        final JsonValue first = candidates.get(0).value();
-        if (candidates.stream().skip(1).anyMatch(claim -> !first.equals(claim.value()))) {
-            return Resolution.ambiguousResult();
-        }
-        final Evidence.Claim selected = candidates.get(0);
-        return Resolution.present(
-                entry(mapping, selected.value(), Optional.of(selected.issuer()), Optional.of(selected.verifiedAt())));
-    }
-
-    /**
-     * Uses an explicit exact JsonValue default when present, otherwise reports absence.
-     *
-     * @param mapping current explicit rule
-     * @return resolved default or absent resolution
-     */
-    private static Resolution fallback(final ClaimMapping mapping) {
-        return mapping.defaultValue()
-                .map(value -> Resolution.present(entry(mapping, value, mapping.issuer(), Optional.empty())))
-                .orElseGet(Resolution::absent);
-    }
-
-    /**
-     * Creates one mapped entry with exact value and provenance metadata.
-     *
-     * @param mapping    source and target rule
-     * @param value      exact source or default JsonValue
-     * @param issuer     optional verified or configured issuer
-     * @param verifiedAt optional evidence verification time
-     * @return immutable mapped claim entry
-     */
-    private static ClaimSet.Entry entry(
-            final ClaimMapping mapping,
-            final JsonValue value,
-            final Optional<String> issuer,
-            final Optional<Instant> verifiedAt) {
-        final ClaimSet.Origin origin = new ClaimSet.Origin(mapping.source(), mapping.sourceName(), issuer, verifiedAt);
-        return new ClaimSet.Entry(mapping.targetName(), value, origin, mapping.sensitive());
-    }
-
-    /**
      * Maps all rules once and returns successful entries alongside deterministic missing or conflict issues.
      *
      * @param request immutable attributes, evidence, and ordered mapping rules
@@ -138,22 +78,63 @@ public class ClaimMapper {
     }
 
     /**
-     * Enumerates deterministic mapping issue categories.
+     * Creates one mapped entry with exact value and provenance metadata.
+     *
+     * @param mapping    source and target rule
+     * @param value      exact source or default JsonValue
+     * @param issuer     optional verified or configured issuer
+     * @param verifiedAt optional evidence verification time
+     * @return immutable mapped claim entry
      */
-    public enum Kind {
-        /**
-         * A required source and explicit default are absent.
-         */
-        MISSING,
-        /**
-         * Multiple distinct verified evidence values match one rule.
-         */
-        AMBIGUOUS,
-        /**
-         * More than one rule declares the same target claim.
-         */
-        DUPLICATE_TARGET
+    private static ClaimSet.Entry entry(
+            final ClaimMapping mapping,
+            final JsonValue value,
+            final Optional<String> issuer,
+            final Optional<Instant> verifiedAt) {
+        final ClaimSet.Origin origin = new ClaimSet.Origin(mapping.source(), mapping.sourceName(), issuer, verifiedAt);
+        return new ClaimSet.Entry(mapping.targetName(), value, origin, mapping.sensitive());
+    }
 
+    /**
+     * Uses an explicit exact JsonValue default when present, otherwise reports absence.
+     *
+     * @param mapping current explicit rule
+     * @return resolved default or absent resolution
+     */
+    private static Resolution fallback(final ClaimMapping mapping) {
+        return mapping.defaultValue()
+                .map(value -> Resolution.present(entry(mapping, value, mapping.issuer(), Optional.empty())))
+                .orElseGet(Resolution::absent);
+    }
+
+    /**
+     * Resolves one mapping from attributes, evidence, or its exact explicit default.
+     *
+     * @param request complete mapping input
+     * @param mapping current explicit rule
+     * @return resolved entry, absence, or ambiguity
+     */
+    private static Resolution resolve(final Request request, final ClaimMapping mapping) {
+        if (mapping.source() == ClaimMapping.Source.SUBJECT_ATTRIBUTE) {
+            final JsonValue value = request.attributes().values().get(mapping.sourceName());
+            if (value != null) {
+                return Resolution.present(entry(mapping, value, Optional.empty(), Optional.empty()));
+            }
+            return fallback(mapping);
+        }
+        final List<Evidence.Claim> candidates = request.evidence().stream().map(Evidence::claim)
+                .filter(claim -> claim.name().equals(mapping.sourceName()))
+                .filter(claim -> mapping.issuer().map(value -> value.equals(claim.issuer())).orElse(true)).toList();
+        if (candidates.isEmpty()) {
+            return fallback(mapping);
+        }
+        final JsonValue first = candidates.get(0).value();
+        if (candidates.stream().skip(1).anyMatch(claim -> !first.equals(claim.value()))) {
+            return Resolution.ambiguousResult();
+        }
+        final Evidence.Claim selected = candidates.get(0);
+        return Resolution.present(
+                entry(mapping, selected.value(), Optional.of(selected.issuer()), Optional.of(selected.verifiedAt())));
     }
 
     /**
@@ -253,16 +234,6 @@ public class ClaimMapper {
     private record Resolution(Optional<ClaimSet.Entry> entry, boolean ambiguous) {
 
         /**
-         * Creates a successful resolution containing one mapped entry.
-         *
-         * @param entry mapped entry
-         * @return present resolution
-         */
-        private static Resolution present(final ClaimSet.Entry entry) {
-            return new Resolution(Optional.of(entry), false);
-        }
-
-        /**
          * Creates a resolution representing an unavailable source and no default.
          *
          * @return absent resolution
@@ -279,6 +250,35 @@ public class ClaimMapper {
         private static Resolution ambiguousResult() {
             return new Resolution(Optional.empty(), true);
         }
+
+        /**
+         * Creates a successful resolution containing one mapped entry.
+         *
+         * @param entry mapped entry
+         * @return present resolution
+         */
+        private static Resolution present(final ClaimSet.Entry entry) {
+            return new Resolution(Optional.of(entry), false);
+        }
+
+    }
+
+    /**
+     * Enumerates deterministic mapping issue categories.
+     */
+    public enum Kind {
+        /**
+         * A required source and explicit default are absent.
+         */
+        MISSING,
+        /**
+         * Multiple distinct verified evidence values match one rule.
+         */
+        AMBIGUOUS,
+        /**
+         * More than one rule declares the same target claim.
+         */
+        DUPLICATE_TARGET
 
     }
 

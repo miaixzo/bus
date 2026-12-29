@@ -59,35 +59,22 @@ public class InstanceFactory implements Instance {
     }
 
     /**
-     * Gets the singleton instance of the factory.
+     * Multiple method.
      *
-     * @return The instance factory.
+     * @param <T>   type of the requested instance
+     * @param clazz The class type.
+     * @return new instance of the requested class
      */
-    public static InstanceFactory getInstance() {
-        return Holder.INSTANCE;
-    }
+    @Override
+    public <T> T multiple(Class<T> clazz) {
+        this.notNull(clazz);
 
-    /**
-     * Gets a singleton instance using a static method.
-     *
-     * @param <T>   The generic type.
-     * @param clazz The class information.
-     * @return The singleton instance.
-     */
-    public static <T> T singletion(Class<T> clazz) {
-        return getInstance().singleton(clazz);
-    }
-
-    /**
-     * Gets a singleton instance from a specific group using a static method.
-     *
-     * @param <T>       The generic type.
-     * @param clazz     The class information.
-     * @param groupName The group name.
-     * @return The singleton instance.
-     */
-    public static <T> T singletion(Class<T> clazz, final String groupName) {
-        return getInstance().singleton(clazz, groupName);
+        try {
+            return clazz.getConstructor().newInstance();
+        } catch (InstantiationException | IllegalAccessException | NoSuchMethodException
+                | InvocationTargetException e) {
+            throw new InternalException(e);
+        }
     }
 
     /**
@@ -117,6 +104,138 @@ public class InstanceFactory implements Instance {
     public <T> T singleton(Class<T> clazz) {
         this.notNull(clazz);
         return singleton(clazz.getName(), () -> this.multiple(clazz));
+    }
+
+    /**
+     * Threadlocal method.
+     *
+     * @param <T>   type of the requested instance
+     * @param clazz The class type.
+     * @return instance associated with the current thread
+     */
+    @Override
+    public <T> T threadLocal(Class<T> clazz) {
+        this.notNull(clazz);
+
+        // 1. Check if the map exists.
+        Map<String, Object> map = mapThreadLocal.get();
+        if (ObjectKit.isNull(map)) {
+            map = new ConcurrentHashMap<>();
+        }
+
+        // 2. Get the object.
+        T instance = this.getSingleton(clazz, map);
+
+        // 3. Update the thread-local.
+        mapThreadLocal.set(map);
+
+        return instance;
+    }
+
+    /**
+     * Threadsafe method.
+     *
+     * @param <T>   type of the requested instance
+     * @param clazz The class type.
+     * @return instance selected according to the class's thread-safety contract
+     */
+    @Override
+    public <T> T threadSafe(Class<T> clazz) {
+        if (clazz.isAnnotationPresent(ThreadSafe.class)) {
+            return this.singleton(clazz);
+        }
+        return this.multiple(clazz);
+    }
+
+    /**
+     * Clears all process-wide singletons.
+     */
+    public void destroy() {
+        singletonMap.clear();
+    }
+
+    /**
+     * Tests whether a completed process-wide singleton exists.
+     *
+     * @param key The singleton key.
+     * @return {@code true} when a completed singleton exists.
+     */
+    public boolean exists(final String key) {
+        final Slot slot = singletonMap.get(key);
+        return null != slot && slot.isReady();
+    }
+
+    /**
+     * Gets the classes of all completed process-wide singletons.
+     *
+     * @return The singleton classes.
+     */
+    public Set<Class<?>> getExistClass() {
+        return singletonMap.values().stream().map(Slot::value).filter(value -> null != value).map(Object::getClass)
+                .collect(Collectors.toSet());
+    }
+
+    /**
+     * Gets the singleton instance of the factory.
+     *
+     * @return The instance factory.
+     */
+    public static InstanceFactory getInstance() {
+        return Holder.INSTANCE;
+    }
+
+    /**
+     * Puts an existing process-wide singleton.
+     *
+     * @param key   The singleton key.
+     * @param value The singleton value.
+     */
+    public void put(final String key, final Object value) {
+        Assert.notNull(value, "Bean object must be not null !");
+        while (true) {
+            final Slot existing = singletonMap.get(key);
+            if (null == existing) {
+                if (null == singletonMap.putIfAbsent(key, Slot.completed(value))) {
+                    return;
+                }
+            } else if (existing.complete(value)) {
+                return;
+            } else if (singletonMap.replace(key, existing, Slot.completed(value))) {
+                return;
+            }
+        }
+    }
+
+    /**
+     * Removes a process-wide singleton.
+     *
+     * @param key The singleton key.
+     */
+    public void remove(final String key) {
+        singletonMap.remove(key);
+    }
+
+    /**
+     * Gets a singleton instance using a static method.
+     *
+     * @param <T>   The generic type.
+     * @param clazz The class information.
+     * @return The singleton instance.
+     */
+    public static <T> T singletion(Class<T> clazz) {
+        return getInstance().singleton(clazz);
+    }
+
+    /**
+     * Gets a singleton instance from a specific group using a static method.
+     *
+     * @param <T>       The generic type.
+     * @param clazz     The class information.
+     * @param groupName The group name.
+     * @return The singleton instance.
+     */
+    public static <T> T singletion(Class<T> clazz, final String groupName) {
+        return getInstance().singleton(clazz, groupName);
     }
 
     /**
@@ -158,125 +277,6 @@ public class InstanceFactory implements Instance {
                 return (T) created.await(key);
             }
         }
-    }
-
-    /**
-     * Puts an existing process-wide singleton.
-     *
-     * @param key   The singleton key.
-     * @param value The singleton value.
-     */
-    public void put(final String key, final Object value) {
-        Assert.notNull(value, "Bean object must be not null !");
-        while (true) {
-            final Slot existing = singletonMap.get(key);
-            if (null == existing) {
-                if (null == singletonMap.putIfAbsent(key, Slot.completed(value))) {
-                    return;
-                }
-            } else if (existing.complete(value)) {
-                return;
-            } else if (singletonMap.replace(key, existing, Slot.completed(value))) {
-                return;
-            }
-        }
-    }
-
-    /**
-     * Tests whether a completed process-wide singleton exists.
-     *
-     * @param key The singleton key.
-     * @return {@code true} when a completed singleton exists.
-     */
-    public boolean exists(final String key) {
-        final Slot slot = singletonMap.get(key);
-        return null != slot && slot.isReady();
-    }
-
-    /**
-     * Gets the classes of all completed process-wide singletons.
-     *
-     * @return The singleton classes.
-     */
-    public Set<Class<?>> getExistClass() {
-        return singletonMap.values().stream().map(Slot::value).filter(value -> null != value).map(Object::getClass)
-                .collect(Collectors.toSet());
-    }
-
-    /**
-     * Removes a process-wide singleton.
-     *
-     * @param key The singleton key.
-     */
-    public void remove(final String key) {
-        singletonMap.remove(key);
-    }
-
-    /**
-     * Clears all process-wide singletons.
-     */
-    public void destroy() {
-        singletonMap.clear();
-    }
-
-    /**
-     * Threadlocal method.
-     *
-     * @param <T>   type of the requested instance
-     * @param clazz The class type.
-     * @return instance associated with the current thread
-     */
-    @Override
-    public <T> T threadLocal(Class<T> clazz) {
-        this.notNull(clazz);
-
-        // 1. Check if the map exists.
-        Map<String, Object> map = mapThreadLocal.get();
-        if (ObjectKit.isNull(map)) {
-            map = new ConcurrentHashMap<>();
-        }
-
-        // 2. Get the object.
-        T instance = this.getSingleton(clazz, map);
-
-        // 3. Update the thread-local.
-        mapThreadLocal.set(map);
-
-        return instance;
-    }
-
-    /**
-     * Multiple method.
-     *
-     * @param <T>   type of the requested instance
-     * @param clazz The class type.
-     * @return new instance of the requested class
-     */
-    @Override
-    public <T> T multiple(Class<T> clazz) {
-        this.notNull(clazz);
-
-        try {
-            return clazz.getConstructor().newInstance();
-        } catch (InstantiationException | IllegalAccessException | NoSuchMethodException
-                | InvocationTargetException e) {
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Threadsafe method.
-     *
-     * @param <T>   type of the requested instance
-     * @param clazz The class type.
-     * @return instance selected according to the class's thread-safety contract
-     */
-    @Override
-    public <T> T threadSafe(Class<T> clazz) {
-        if (clazz.isAnnotationPresent(ThreadSafe.class)) {
-            return this.singleton(clazz);
-        }
-        return this.multiple(clazz);
     }
 
     /**
@@ -332,18 +332,6 @@ public class InstanceFactory implements Instance {
         }
 
         /**
-         * Creates a completed slot for an explicitly supplied value.
-         *
-         * @param value The singleton value.
-         * @return A completed slot.
-         */
-        private static Slot completed(final Object value) {
-            final Slot slot = new Slot();
-            slot.complete(value);
-            return slot;
-        }
-
-        /**
          * Waits for creation, rejecting a circular dependency owned by the current thread.
          *
          * @param key The singleton key used in a circular dependency error.
@@ -376,6 +364,18 @@ public class InstanceFactory implements Instance {
         private boolean complete(final Object value) {
             owner = null;
             return completion.complete(value);
+        }
+
+        /**
+         * Creates a completed slot for an explicitly supplied value.
+         *
+         * @param value The singleton value.
+         * @return A completed slot.
+         */
+        private static Slot completed(final Object value) {
+            final Slot slot = new Slot();
+            slot.complete(value);
+            return slot;
         }
 
         /**

@@ -131,6 +131,31 @@ public class CaffeineCache<K, V> implements CacheX<K, V> {
     }
 
     /**
+     * Clears all entries from the cache.
+     * <p>
+     * This method invalidates all entries and then performs a cleanup to remove them.
+     * </p>
+     */
+    @Override
+    public void clear() {
+        synchronized (cache) {
+            this.cache.invalidateAll();
+            this.cache.cleanUp();
+        }
+    }
+
+    /**
+     * Enumerates current primary keys using the same live-entry view as prefix scans.
+     *
+     * @param prefix non-null key prefix
+     * @return matching keys
+     */
+    @Override
+    public List<K> keys(K prefix) {
+        return List.copyOf(scan(prefix).keySet());
+    }
+
+    /**
      * Reads a single value from the cache.
      *
      * @param key The key whose associated value is to be returned.
@@ -153,48 +178,14 @@ public class CaffeineCache<K, V> implements CacheX<K, V> {
     }
 
     /**
-     * Enumerates live primary entries directly, without relying on an independently expired mirror index.
+     * Removes one or more entries from the cache.
      *
-     * @param prefix non-null key prefix
-     * @return current matching values
+     * @param keys The keys of the entries to remove.
      */
     @Override
-    public Map<K, V> scan(K prefix) {
-        String text = Objects.requireNonNull(prefix, "prefix").toString();
-        Map<K, V> result = new LinkedHashMap<>();
-        cache.asMap().forEach((key, value) -> {
-            if (key.toString().startsWith(text))
-                result.put(key, value);
-        });
-        return result;
-    }
-
-    /**
-     * Enumerates current primary keys using the same live-entry view as prefix scans.
-     *
-     * @param prefix non-null key prefix
-     * @return matching keys
-     */
-    @Override
-    public List<K> keys(K prefix) {
-        return List.copyOf(scan(prefix).keySet());
-    }
-
-    /**
-     * Writes a key-value pair to the cache.
-     * <p>
-     * <strong>Note:</strong> This implementation ignores the {@code expire} parameter. The expiration policy is
-     * determined by the cache-wide settings configured at construction time.
-     * </p>
-     *
-     * @param key    The key to write.
-     * @param value  The value to associate with the key.
-     * @param expire This parameter is ignored.
-     */
-    @Override
-    public void write(K key, V value, long expire) {
+    public void remove(K... keys) {
         synchronized (cache) {
-            this.cache.put(key, value);
+            this.cache.invalidateAll(Arrays.asList(keys));
         }
     }
 
@@ -249,6 +240,41 @@ public class CaffeineCache<K, V> implements CacheX<K, V> {
     }
 
     /**
+     * Enumerates live primary entries directly, without relying on an independently expired mirror index.
+     *
+     * @param prefix non-null key prefix
+     * @return current matching values
+     */
+    @Override
+    public Map<K, V> scan(K prefix) {
+        String text = Objects.requireNonNull(prefix, "prefix").toString();
+        Map<K, V> result = new LinkedHashMap<>();
+        cache.asMap().forEach((key, value) -> {
+            if (key.toString().startsWith(text))
+                result.put(key, value);
+        });
+        return result;
+    }
+
+    /**
+     * Writes a key-value pair to the cache.
+     * <p>
+     * <strong>Note:</strong> This implementation ignores the {@code expire} parameter. The expiration policy is
+     * determined by the cache-wide settings configured at construction time.
+     * </p>
+     *
+     * @param key    The key to write.
+     * @param value  The value to associate with the key.
+     * @param expire This parameter is ignored.
+     */
+    @Override
+    public void write(K key, V value, long expire) {
+        synchronized (cache) {
+            this.cache.put(key, value);
+        }
+    }
+
+    /**
      * Writes multiple key-value pairs to the cache.
      * <p>
      * <strong>Note:</strong> This implementation ignores the {@code expire} parameter. The expiration policy is
@@ -263,41 +289,6 @@ public class CaffeineCache<K, V> implements CacheX<K, V> {
         synchronized (cache) {
             this.cache.putAll(keyValueMap);
         }
-    }
-
-    /**
-     * Removes one or more entries from the cache.
-     *
-     * @param keys The keys of the entries to remove.
-     */
-    @Override
-    public void remove(K... keys) {
-        synchronized (cache) {
-            this.cache.invalidateAll(Arrays.asList(keys));
-        }
-    }
-
-    /**
-     * Clears all entries from the cache.
-     * <p>
-     * This method invalidates all entries and then performs a cleanup to remove them.
-     * </p>
-     */
-    @Override
-    public void clear() {
-        synchronized (cache) {
-            this.cache.invalidateAll();
-            this.cache.cleanUp();
-        }
-    }
-
-    /**
-     * Gets a string representation of the current cache statistics.
-     *
-     * @return A string containing detailed cache statistics.
-     */
-    public String getStats() {
-        return this.cache.stats().toString();
     }
 
     /**
@@ -316,6 +307,15 @@ public class CaffeineCache<K, V> implements CacheX<K, V> {
      */
     public Cache<K, V> getNativeCache() {
         return this.cache;
+    }
+
+    /**
+     * Gets a string representation of the current cache statistics.
+     *
+     * @return A string containing detailed cache statistics.
+     */
+    public String getStats() {
+        return this.cache.stats().toString();
     }
 
 }

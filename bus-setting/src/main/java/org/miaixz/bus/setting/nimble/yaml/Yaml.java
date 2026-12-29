@@ -59,6 +59,60 @@ public class Yaml {
     }
 
     /**
+     * Dumps a Java object (e.g., a Map or a bean) to a {@link Writer} in YAML format using default pretty-printing
+     * options.
+     *
+     * @param object The object to dump.
+     * @param writer The writer to which the YAML data will be written.
+     */
+    public static void dump(final Object object, final Writer writer) {
+        final DumperOptions options = new DumperOptions();
+        options.setIndent(2);
+        options.setPrettyFlow(true);
+        options.setDefaultFlowStyle(DumperOptions.FlowStyle.BLOCK);
+
+        dump(object, writer, options);
+    }
+
+    /**
+     * Dumps a Java object to a {@link Writer} in YAML format using the specified dumper options.
+     *
+     * @param object        The object to dump.
+     * @param writer        The writer to which the YAML data will be written.
+     * @param dumperOptions The SnakeYAML dumper options to control the output format.
+     */
+    public static void dump(final Object object, final Writer writer, DumperOptions dumperOptions) {
+        if (null == dumperOptions) {
+            dumperOptions = new DumperOptions();
+        }
+        Logger.info(
+                true,
+                "Setting",
+                "YAML dump started: objectType={}, writerPresent={}, flowStyle={}",
+                object == null ? "null" : object.getClass().getName(),
+                writer != null,
+                dumperOptions.getDefaultFlowStyle());
+        final org.yaml.snakeyaml.Yaml yaml = new org.yaml.snakeyaml.Yaml(dumperOptions);
+        try {
+            yaml.dump(object, writer);
+        } catch (final RuntimeException e) {
+            Logger.warn(
+                    false,
+                    "Setting",
+                    e,
+                    "YAML dump failed: objectType={}, exception={}",
+                    object == null ? "null" : object.getClass().getName(),
+                    e.getClass().getSimpleName());
+            throw e;
+        }
+        Logger.info(
+                false,
+                "Setting",
+                "YAML dump completed: objectType={}",
+                object == null ? "null" : object.getClass().getName());
+    }
+
+    /**
      * Loads a YAML file from the classpath or an absolute path into a {@link Dictionary}.
      *
      * @param path The path to the YAML file (relative to the classpath or absolute).
@@ -240,16 +294,6 @@ public class Yaml {
                 }
 
                 /**
-                 * Peeks at the existing parser event without consuming or counting it.
-                 *
-                 * @return the next parser event, or null
-                 */
-                @Override
-                public Event peekEvent() {
-                    return delegate.peekEvent();
-                }
-
-                /**
                  * Enforces graph limits before the composer consumes a node, including scalar aliases.
                  *
                  * @return the next allowed parser event, or null
@@ -270,6 +314,16 @@ public class Yaml {
                         depth--;
                     }
                     return event;
+                }
+
+                /**
+                 * Peeks at the existing parser event without consuming or counting it.
+                 *
+                 * @return the next parser event, or null
+                 */
+                @Override
+                public Event peekEvent() {
+                    return delegate.peekEvent();
                 }
 
             };
@@ -347,60 +401,6 @@ public class Yaml {
         }
         Logger.debug(false, "Setting", "YAML map flatten completed: prefix={}, entryCount={}", prefix, result.size());
         return (T) result;
-    }
-
-    /**
-     * Dumps a Java object (e.g., a Map or a bean) to a {@link Writer} in YAML format using default pretty-printing
-     * options.
-     *
-     * @param object The object to dump.
-     * @param writer The writer to which the YAML data will be written.
-     */
-    public static void dump(final Object object, final Writer writer) {
-        final DumperOptions options = new DumperOptions();
-        options.setIndent(2);
-        options.setPrettyFlow(true);
-        options.setDefaultFlowStyle(DumperOptions.FlowStyle.BLOCK);
-
-        dump(object, writer, options);
-    }
-
-    /**
-     * Dumps a Java object to a {@link Writer} in YAML format using the specified dumper options.
-     *
-     * @param object        The object to dump.
-     * @param writer        The writer to which the YAML data will be written.
-     * @param dumperOptions The SnakeYAML dumper options to control the output format.
-     */
-    public static void dump(final Object object, final Writer writer, DumperOptions dumperOptions) {
-        if (null == dumperOptions) {
-            dumperOptions = new DumperOptions();
-        }
-        Logger.info(
-                true,
-                "Setting",
-                "YAML dump started: objectType={}, writerPresent={}, flowStyle={}",
-                object == null ? "null" : object.getClass().getName(),
-                writer != null,
-                dumperOptions.getDefaultFlowStyle());
-        final org.yaml.snakeyaml.Yaml yaml = new org.yaml.snakeyaml.Yaml(dumperOptions);
-        try {
-            yaml.dump(object, writer);
-        } catch (final RuntimeException e) {
-            Logger.warn(
-                    false,
-                    "Setting",
-                    e,
-                    "YAML dump failed: objectType={}, exception={}",
-                    object == null ? "null" : object.getClass().getName(),
-                    e.getClass().getSimpleName());
-            throw e;
-        }
-        Logger.info(
-                false,
-                "Setting",
-                "YAML dump completed: objectType={}",
-                object == null ? "null" : object.getClass().getName());
     }
 
     /**

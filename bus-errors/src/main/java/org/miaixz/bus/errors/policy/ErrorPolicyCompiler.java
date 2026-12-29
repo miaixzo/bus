@@ -118,16 +118,6 @@ public final class ErrorPolicyCompiler {
     }
 
     /**
-     * Checks whether a type has a standard Bus definition.
-     *
-     * @param type semantic failure type
-     * @return whether the type is standard
-     */
-    public static boolean isStandardType(Errors.Type type) {
-        return STANDARD_TYPES.contains(type);
-    }
-
-    /**
      * Validates the legacy syntax for a literal, slash-terminated, non-root prefix.
      *
      * @param prefix configured path prefix
@@ -136,6 +126,16 @@ public final class ErrorPolicyCompiler {
     public static boolean isLiteralPrefix(String prefix) {
         return prefix != null && LITERAL_PREFIX.matcher(prefix).matches() && !prefix.contains("/./")
                 && !prefix.contains("/../");
+    }
+
+    /**
+     * Checks whether a type has a standard Bus definition.
+     *
+     * @param type semantic failure type
+     * @return whether the type is standard
+     */
+    public static boolean isStandardType(Errors.Type type) {
+        return STANDARD_TYPES.contains(type);
     }
 
     /**

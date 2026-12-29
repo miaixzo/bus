@@ -43,16 +43,6 @@ public enum AttributeName {
     t;
 
     /**
-     * Checks if the given attribute name string matches this enum instance.
-     *
-     * @param attributeName The attribute name string to match.
-     * @return {@code true} if the attribute name matches, {@code false} otherwise.
-     */
-    public boolean match(final String attributeName) {
-        return this.name().equals(attributeName);
-    }
-
-    /**
      * Retrieves the value of the attribute corresponding to this enum from the given {@link Attributes} list.
      *
      * @param attributes The list of attributes.
@@ -60,6 +50,16 @@ public enum AttributeName {
      */
     public String getValue(final Attributes attributes) {
         return attributes.getValue(name());
+    }
+
+    /**
+     * Checks if the given attribute name string matches this enum instance.
+     *
+     * @param attributeName The attribute name string to match.
+     * @return {@code true} if the attribute name matches, {@code false} otherwise.
+     */
+    public boolean match(final String attributeName) {
+        return this.name().equals(attributeName);
     }
 
 }

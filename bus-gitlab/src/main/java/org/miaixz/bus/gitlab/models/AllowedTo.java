@@ -62,6 +62,23 @@ public class AllowedTo implements Serializable {
     }
 
     /**
+     * Returns the form.
+     *
+     * @param form          the form value
+     * @param allowedToName the allowed to name value
+     * @return the result
+     */
+    public GitLabForm getForm(GitLabForm form, String allowedToName) {
+
+        if (form == null) {
+            form = new GitLabForm();
+        }
+
+        return (form.withParam(allowedToName + "[][access_level]", accessLevel)
+                .withParam(allowedToName + "[][user_id]", userId).withParam(allowedToName + "[][group_id]", groupId));
+    }
+
+    /**
      * Executes the with access level operation.
      *
      * @param accessLevel the access level value
@@ -69,17 +86,6 @@ public class AllowedTo implements Serializable {
      */
     public AllowedTo withAccessLevel(AccessLevel accessLevel) {
         this.accessLevel = accessLevel;
-        return (this);
-    }
-
-    /**
-     * Executes the with user id operation.
-     *
-     * @param userId the user id value
-     * @return the result
-     */
-    public AllowedTo withUserId(Long userId) {
-        this.userId = userId;
         return (this);
     }
 
@@ -95,20 +101,14 @@ public class AllowedTo implements Serializable {
     }
 
     /**
-     * Returns the form.
+     * Executes the with user id operation.
      *
-     * @param form          the form value
-     * @param allowedToName the allowed to name value
+     * @param userId the user id value
      * @return the result
      */
-    public GitLabForm getForm(GitLabForm form, String allowedToName) {
-
-        if (form == null) {
-            form = new GitLabForm();
-        }
-
-        return (form.withParam(allowedToName + "[][access_level]", accessLevel)
-                .withParam(allowedToName + "[][user_id]", userId).withParam(allowedToName + "[][group_id]", groupId));
+    public AllowedTo withUserId(Long userId) {
+        this.userId = userId;
+        return (this);
     }
 
 }

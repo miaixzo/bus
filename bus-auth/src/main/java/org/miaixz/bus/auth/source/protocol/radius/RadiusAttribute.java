@@ -54,16 +54,6 @@ public record RadiusAttribute(Type type, byte[] value) {
     }
 
     /**
-     * Returns a detached copy of the raw Attribute Value.
-     *
-     * @return copied Value octets
-     */
-    @Override
-    public byte[] value() {
-        return value.clone();
-    }
-
-    /**
      * Compares the unsigned Type and raw Value contents.
      *
      * @param other candidate object
@@ -93,6 +83,16 @@ public record RadiusAttribute(Type type, byte[] value) {
     @Override
     public String toString() {
         return "RadiusAttribute[type=" + type.value() + ", valueLength=" + value.length + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns a detached copy of the raw Attribute Value.
+     *
+     * @return copied Value octets
+     */
+    @Override
+    public byte[] value() {
+        return value.clone();
     }
 
     /**

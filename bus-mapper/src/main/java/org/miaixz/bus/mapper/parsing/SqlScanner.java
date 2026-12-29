@@ -244,26 +244,12 @@ public final class SqlScanner {
     }
 
     /**
-     * Returns the first table to which an outer predicate can be applied safely.
+     * Returns the alias to use when qualifying filter columns.
      *
-     * @return source table, preserving its schema qualifier
-     * @throws ValidateException if there is no direct source or a single filter would cover only one branch
+     * @return alias or an empty string
      */
-    public String table() {
-        if (!isFilterable()) {
-            throw new ValidateException("Cannot apply a single filter to this SQL query");
-        }
-        return table;
-    }
-
-    /**
-     * Tests whether one outer predicate can cover the statement without requiring a source table for an optional filter
-     * that may not apply.
-     *
-     * @return whether the statement has a single filterable outer source
-     */
-    private boolean isFilterable() {
-        return !table.isEmpty() && !compound && where < boundary;
+    public String alias() {
+        return alias;
     }
 
     /**
@@ -275,6 +261,122 @@ public final class SqlScanner {
      */
     public boolean exempt(Predicate<String> excluded) {
         return isProbe() || isFilterable() && ignored(table, excluded);
+    }
+
+    /**
+     * Inserts a trusted predicate while grouping the entire pre-existing predicate.
+     *
+     * @param condition policy expression, grouped by the caller when necessary
+     * @return filtered statement
+     */
+    public String filter(String condition) {
+        table();
+        if (where < 0) {
+            return sql.substring(0, boundary) + " WHERE " + condition + sql.substring(boundary);
+        }
+        return sql.substring(0, where) + Symbol.SPACE + condition + " AND ("
+                + sql.substring(where, boundary).stripLeading() + Symbol.PARENTHESE_RIGHT + sql.substring(boundary);
+    }
+
+    /**
+     * Locates the insertion point of the policy relative to the original JDBC parameters.
+     *
+     * @return character offset preceding the inserted predicate
+     */
+    public int filterOffset() {
+        return where < 0 ? boundary : where;
+    }
+
+    /**
+     * Counts bindings before the tenant predicate, accounting for subscript markers in the projection.
+     *
+     * @param bindings total number of bindings, or a negative value if the bindings will be checked at execution
+     * @return number of original parameters before the filter
+     * @throws ValidateException if neither bracket interpretation accounts for all parameters
+     */
+    public int filterParameters(int bindings) {
+        int offset = filterOffset();
+        int first = sql.indexOf(Symbol.C_QUESTION_MARK);
+        int before = first < 0 || first >= offset ? 0 : parameters(sql, 0, offset, bracketAliases);
+        if (bindings >= 0 && sql.indexOf(Symbol.C_BRACKET_LEFT) >= 0
+                && before + parameters(sql, offset, sql.length(), bracketAliases) != bindings) {
+            throw new ValidateException("Ambiguous SQL parameter order");
+        }
+        return before;
+    }
+
+    /**
+     * Reads a complete parenthesized column or value group.
+     *
+     * @param sql   statement text
+     * @param start position of the opening parenthesis
+     * @return first offset following the group
+     */
+    public static int groupEnd(String sql, int start) {
+        if (start >= sql.length() || sql.charAt(start) != Symbol.C_PARENTHESE_LEFT) {
+            throw new ValidateException("Expected a parenthesized SQL list");
+        }
+        return regionEnd(sql, start, start, false);
+    }
+
+    /**
+     * Reports the sort of the current query block, ignoring nested queries and delimited identifiers.
+     *
+     * @return whether the outer statement has an ORDER BY clause
+     */
+    public boolean hasOrderBy() {
+        return order >= 0;
+    }
+
+    /**
+     * Tests the final SQL Server query for an outer sort after any page wrapping or order replacement.
+     *
+     * @param sql statement using bracket-delimited identifiers
+     * @return whether the outer query has an ORDER BY clause
+     */
+    public static boolean hasOrderBy(String sql) {
+        return new SqlScanner(sql, false, true).hasOrderBy();
+    }
+
+    /**
+     * Checks whether the outer query selects a limited row set, including a leading SQL Server TOP clause.
+     *
+     * @return whether an additional page must be applied outside the existing selection
+     */
+    public boolean hasRowLimit() {
+        if (limited) {
+            return true;
+        }
+        int start = skip(sql, 0);
+        if (!keywordAt(sql, start, "SELECT")) {
+            return false;
+        }
+        int i = skip(sql, start + 6);
+        if (keywordAt(sql, i, "DISTINCT") || keywordAt(sql, i, "ALL")) {
+            i = skip(sql, identifierEnd(sql, i));
+        }
+        if (!keywordAt(sql, i, "TOP")) {
+            return false;
+        }
+        i = skip(sql, i + 3);
+        return i < lastToken && (Character.isDigit(sql.charAt(i)) || sql.charAt(i) == Symbol.C_PARENTHESE_LEFT);
+    }
+
+    /**
+     * Finds the end of an identifier, including any quote delimiters.
+     *
+     * @param sql   statement
+     * @param start first possible identifier character
+     * @return exclusive end or the original offset when no identifier is present
+     */
+    public static int identifierEnd(String sql, int start) {
+        if (start < sql.length() && quoted(sql.charAt(start)) && sql.charAt(start) != Symbol.C_SINGLE_QUOTE) {
+            return quotedEnd(sql, start);
+        }
+        while (start < sql.length() && word(sql.charAt(start))) {
+            start++;
+        }
+        return start;
     }
 
     /**
@@ -300,12 +402,44 @@ public final class SqlScanner {
     }
 
     /**
-     * Returns the alias to use when qualifying filter columns.
+     * Finds a keyword in the outer expression.
      *
-     * @return alias or an empty string
+     * @param sql     SQL fragment
+     * @param keyword keyword with identifier boundaries
+     * @return first matching offset or {@code -1}
      */
-    public String alias() {
-        return alias;
+    public static int indexOf(String sql, String keyword) {
+        return indexOf(sql, index -> keywordAt(sql, index, keyword));
+    }
+
+    /**
+     * Tests original character offsets outside nested expressions, comments and quoted text.
+     *
+     * @param sql     SQL fragment
+     * @param matches predicate on an offset in the original text
+     * @return first matching offset or {@code -1}
+     */
+    public static int indexOf(String sql, IntPredicate matches) {
+        int last = 0;
+        for (int i = 0; i < sql.length();) {
+            char ch = sql.charAt(i);
+            if (comment(sql, i)) {
+                i = commentEnd(sql, i);
+                continue;
+            }
+            int end = regionEnd(sql, i, last, false);
+            if (end > i) {
+                i = end;
+            } else if (matches.test(i)) {
+                return i;
+            } else {
+                i++;
+            }
+            if (!Character.isWhitespace(ch)) {
+                last = i;
+            }
+        }
+        return -1;
     }
 
     /**
@@ -384,106 +518,67 @@ public final class SqlScanner {
     }
 
     /**
-     * Skips the outer ORDER BY keywords and intervening comments.
+     * Checks a keyword at a known token boundary.
      *
-     * @return start of the first sorting expression
+     * @param sql     statement
+     * @param index   token offset
+     * @param keyword expected keyword
+     * @return whether the keyword occupies the entire token
      */
-    private int orderStart() {
-        int by = skip(sql, identifierEnd(sql, skip(sql, order)));
-        return skip(sql, identifierEnd(sql, by));
+    public static boolean keywordAt(String sql, int index, String keyword) {
+        int end = index + keyword.length();
+        return index >= 0 && end <= sql.length() && matches(sql, index, end, keyword)
+                && (index == 0 || !word(sql.charAt(index - 1))) && (end == sql.length() || !word(sql.charAt(end)));
     }
 
     /**
-     * Accepts only projection aliases and numeric positions in a table-free ordering clause.
+     * Prepares a subquery for counting or paging and updates the private copy of its parameter list. Existing row
+     * limits are evaluated before applying a second page window.
      *
-     * @param aliases normalized names declared by this projection
-     * @return whether the complete ordering is independent of table data
+     * @param clause   replacement ordering, or null to retain the original ordering
+     * @param count    whether to omit ordering that cannot affect cardinality
+     * @param mappings mutable copy of the original positional mappings
+     * @return statement safe to embed or pass to the pagination dialect
      */
-    private boolean probeOrder(List<String> aliases) {
-        int i = orderStart();
-        while (i < sortEnd) {
-            int end = identifierEnd(sql, i);
-            String key = sql.substring(i, end);
-            if (end == i || !StringKit.isNumeric(key) && !aliases.contains(StringKit.toUpperCase(key))) {
-                return false;
-            }
-            i = skip(sql, end);
-            if (keywordAt(sql, i, "ASC") || keywordAt(sql, i, "DESC")) {
-                i = skip(sql, identifierEnd(sql, i));
-            }
-            if (keywordAt(sql, i, "NULLS")) {
-                i = skip(sql, i + 5);
-                if (!keywordAt(sql, i, "FIRST") && !keywordAt(sql, i, "LAST")) {
-                    return false;
-                }
-                i = skip(sql, identifierEnd(sql, i));
-            }
-            if (i >= sortEnd) {
-                return true;
-            }
-            if (sql.charAt(i) != Symbol.C_COMMA) {
-                return false;
-            }
-            i = skip(sql, i + 1);
+    public String page(String clause, boolean count, List<?> mappings) {
+        return page(clause, count, mappings, null);
+    }
+
+    /**
+     * Applies the dialect before an outer locking clause. Count queries omit the lock and its arguments. Rendered
+     * counts retain the ordering required by an existing OFFSET or FETCH clause.
+     *
+     * @param clause   replacement ordering, or null to retain the original ordering
+     * @param count    whether to generate a count query
+     * @param mappings mutable copy of the original positional mappings
+     * @param render   dialect renderer for the unlocked query, or null for a raw template
+     * @return rendered SQL with any row lock on the data query only
+     * @throws ValidateException if pagination would change the target of the lock or its placement is unsupported
+     */
+    public String page(String clause, boolean count, List<?> mappings, UnaryOperator<String> render) {
+        if (count) {
+            boolean keepOrder = render != null && limited && order >= 0 && !keywordAt(sql, skip(sql, sortEnd), "LIMIT");
+            clause = ties || keepOrder ? null : Normal.EMPTY;
         }
-        return false;
-    }
-
-    /**
-     * Checks the complete row limit of a constant projection. Only integer literals and JDBC parameters may supply row
-     * counts.
-     *
-     * @return whether the tail contains only a limit, offset or fetch clause
-     */
-    private boolean probeLimit() {
-        int i = skip(sql, sortEnd);
-        boolean comma = false;
-        while (i < lastToken) {
-            boolean fetch = keywordAt(sql, i, "FETCH");
-            boolean offset = keywordAt(sql, i, "OFFSET");
-            boolean limit = keywordAt(sql, i, "LIMIT");
-            if (!fetch && !offset && !limit && !comma) {
-                return false;
-            }
-            i = skip(sql, comma ? i + 1 : identifierEnd(sql, i));
-            boolean direction = fetch && (keywordAt(sql, i, "FIRST") || keywordAt(sql, i, "NEXT"));
-            if (direction) {
-                i = skip(sql, identifierEnd(sql, i));
-            }
-            boolean implicit = fetch && (keywordAt(sql, i, "ROW") || keywordAt(sql, i, "ROWS"));
-            if (i < lastToken && sql.charAt(i) == Symbol.C_QUESTION_MARK) {
-                i++;
-            } else if (!implicit) {
-                int end = identifierEnd(sql, i);
-                if (i == end || !StringKit.isNumeric(sql.substring(i, end))) {
-                    return false;
-                }
-                i = end;
-            }
-            i = skip(sql, i);
-            boolean rows = (offset || fetch) && (keywordAt(sql, i, "ROW") || keywordAt(sql, i, "ROWS"));
-            if (rows) {
-                i = skip(sql, identifierEnd(sql, i));
-            }
-            if (fetch) {
-                if (order >= 0 && direction && rows && keywordAt(sql, i, "WITH")) {
-                    i = skip(sql, i + 4);
-                    return keywordAt(sql, i, "TIES") && i + 4 == lastToken;
-                }
-                return keywordAt(sql, i, "ONLY") && i + 4 == lastToken;
-            }
-            comma = limit && i < lastToken && sql.charAt(i) == Symbol.C_COMMA;
+        String sorted = clause == null ? sql : ordered(clause, mappings);
+        int end = sorted.length() - (sql.length() - lock);
+        String body = sorted.substring(0, end);
+        if (count && lock < lastToken && mappings != null) {
+            removeMappings(sorted, end, sorted.length(), mappings);
         }
-        return true;
-    }
-
-    /**
-     * Locates the insertion point of the policy relative to the original JDBC parameters.
-     *
-     * @return character offset preceding the inserted predicate
-     */
-    public int filterOffset() {
-        return where < 0 ? boundary : where;
+        if (lock < lastToken && (limited || compound)) {
+            throw new ValidateException("Cannot preserve row locks across a derived page query");
+        }
+        String source = limited && !count ? derived(body) : body;
+        String result = render == null ? source : render.apply(source);
+        if (count || lock == lastToken) {
+            return result;
+        }
+        if (!result.equals(body)
+                && (!result.startsWith(body) || !keywordAt(result, skip(result, body.length()), "LIMIT"))) {
+            throw new ValidateException("Cannot preserve row locks for this pagination syntax");
+        }
+        return result + Symbol.SPACE + sql.substring(lock, lastToken).stripLeading();
     }
 
     /**
@@ -500,107 +595,75 @@ public final class SqlScanner {
     }
 
     /**
-     * Counts bindings before the tenant predicate, accounting for subscript markers in the projection.
+     * Reads a table identifier with optional schema qualifiers.
      *
-     * @param bindings total number of bindings, or a negative value if the bindings will be checked at execution
-     * @return number of original parameters before the filter
-     * @throws ValidateException if neither bracket interpretation accounts for all parameters
+     * @param sql    statement text
+     * @param source first character of the name
+     * @return offset after the qualified name
      */
-    public int filterParameters(int bindings) {
-        int offset = filterOffset();
-        int first = sql.indexOf(Symbol.C_QUESTION_MARK);
-        int before = first < 0 || first >= offset ? 0 : parameters(sql, 0, offset, bracketAliases);
-        if (bindings >= 0 && sql.indexOf(Symbol.C_BRACKET_LEFT) >= 0
-                && before + parameters(sql, offset, sql.length(), bracketAliases) != bindings) {
-            throw new ValidateException("Ambiguous SQL parameter order");
-        }
-        return before;
-    }
-
-    /**
-     * Counts positional markers within complete tokens using the selected bracket syntax.
-     *
-     * @param sql            statement containing the range
-     * @param start          inclusive start offset
-     * @param end            exclusive end offset
-     * @param bracketAliases whether to recognize implicit bracketed projection aliases
-     * @return number of JDBC parameters
-     */
-    private static int parameters(String sql, int start, int end, boolean bracketAliases) {
-        int count = 0;
-        for (int i = start, last = start; i < end;) {
-            char ch = sql.charAt(i);
-            if (Character.isWhitespace(ch)) {
-                i++;
-                continue;
+    public static int qualifiedEnd(String sql, int source) {
+        int end = identifierEnd(sql, source);
+        while (end > source && end < sql.length() && sql.charAt(end) == Symbol.C_DOT) {
+            int next = identifierEnd(sql, end + 1);
+            if (next == end + 1) {
+                throw new ValidateException("Incomplete qualified table name");
             }
-            if (comment(sql, i)) {
-                i = commentEnd(sql, i);
-                continue;
-            }
-            if (ch == Symbol.C_QUESTION_MARK) {
-                if (i + 1 < end && sql.charAt(i + 1) == ch) {
-                    i++;
-                } else {
-                    count++;
-                }
-            } else if (quoted(ch) || ch == Symbol.C_DOLLAR) {
-                i = Math.max(i + 1, regionEnd(sql, i, last, bracketAliases));
-                last = i;
-                continue;
-            }
-            last = ++i;
+            end = next;
         }
-        return count;
+        return end;
     }
 
     /**
-     * Inserts a trusted predicate while grouping the entire pre-existing predicate.
+     * Advances past whitespace and SQL comments.
      *
-     * @param condition policy expression, grouped by the caller when necessary
-     * @return filtered statement
+     * @param sql   statement
+     * @param index original offset
+     * @return next significant offset
      */
-    public String filter(String condition) {
-        table();
-        if (where < 0) {
-            return sql.substring(0, boundary) + " WHERE " + condition + sql.substring(boundary);
+    public static int skip(String sql, int index) {
+        index = skipWhitespace(sql, index);
+        while (index < sql.length() && comment(sql, index)) {
+            index = skipWhitespace(sql, commentEnd(sql, index));
         }
-        return sql.substring(0, where) + Symbol.SPACE + condition + " AND ("
-                + sql.substring(where, boundary).stripLeading() + Symbol.PARENTHESE_RIGHT + sql.substring(boundary);
+        return index;
     }
 
     /**
-     * Checks whether the outer query selects a limited row set, including a leading SQL Server TOP clause.
+     * Skips only whitespace, leaving comments intact.
      *
-     * @return whether an additional page must be applied outside the existing selection
+     * @param sql   statement
+     * @param index first offset
+     * @return next non-whitespace offset
      */
-    public boolean hasRowLimit() {
-        if (limited) {
-            return true;
+    public static int skipWhitespace(String sql, int index) {
+        while (index < sql.length() && Character.isWhitespace(sql.charAt(index))) {
+            index++;
         }
-        int start = skip(sql, 0);
-        if (!keywordAt(sql, start, "SELECT")) {
-            return false;
-        }
-        int i = skip(sql, start + 6);
-        if (keywordAt(sql, i, "DISTINCT") || keywordAt(sql, i, "ALL")) {
-            i = skip(sql, identifierEnd(sql, i));
-        }
-        if (!keywordAt(sql, i, "TOP")) {
-            return false;
-        }
-        i = skip(sql, i + 3);
-        return i < lastToken && (Character.isDigit(sql.charAt(i)) || sql.charAt(i) == Symbol.C_PARENTHESE_LEFT);
+        return index;
     }
 
     /**
-     * Wraps an existing row selection before applying another page.
+     * Replaces only the outer sort, preserving trailing pagination, locks and comments.
      *
-     * @param body statement without a terminator or locking clause
-     * @return a query over the selected rows
+     * @param sql    original statement
+     * @param clause replacement ORDER BY clause, or an empty string to remove ordering
+     * @return statement with the requested ordering
      */
-    private static String derived(String body) {
-        return "SELECT * FROM (" + body + ") page_source";
+    public static String sort(String sql, String clause) {
+        return new SqlScanner(sql, false, false).ordered(clause, null);
+    }
+
+    /**
+     * Returns the first table to which an outer predicate can be applied safely.
+     *
+     * @return source table, preserving its schema qualifier
+     * @throws ValidateException if there is no direct source or a single filter would cover only one branch
+     */
+    public String table() {
+        if (!isFilterable()) {
+            throw new ValidateException("Cannot apply a single filter to this SQL query");
+        }
+        return table;
     }
 
     /**
@@ -658,133 +721,6 @@ public final class SqlScanner {
     }
 
     /**
-     * Reports the sort of the current query block, ignoring nested queries and delimited identifiers.
-     *
-     * @return whether the outer statement has an ORDER BY clause
-     */
-    public boolean hasOrderBy() {
-        return order >= 0;
-    }
-
-    /**
-     * Tests the final SQL Server query for an outer sort after any page wrapping or order replacement.
-     *
-     * @param sql statement using bracket-delimited identifiers
-     * @return whether the outer query has an ORDER BY clause
-     */
-    public static boolean hasOrderBy(String sql) {
-        return new SqlScanner(sql, false, true).hasOrderBy();
-    }
-
-    /**
-     * Replaces only the outer sort, preserving trailing pagination, locks and comments.
-     *
-     * @param sql    original statement
-     * @param clause replacement ORDER BY clause, or an empty string to remove ordering
-     * @return statement with the requested ordering
-     */
-    public static String sort(String sql, String clause) {
-        return new SqlScanner(sql, false, false).ordered(clause, null);
-    }
-
-    /**
-     * Prepares a subquery for counting or paging and updates the private copy of its parameter list. Existing row
-     * limits are evaluated before applying a second page window.
-     *
-     * @param clause   replacement ordering, or null to retain the original ordering
-     * @param count    whether to omit ordering that cannot affect cardinality
-     * @param mappings mutable copy of the original positional mappings
-     * @return statement safe to embed or pass to the pagination dialect
-     */
-    public String page(String clause, boolean count, List<?> mappings) {
-        return page(clause, count, mappings, null);
-    }
-
-    /**
-     * Applies the dialect before an outer locking clause. Count queries omit the lock and its arguments. Rendered
-     * counts retain the ordering required by an existing OFFSET or FETCH clause.
-     *
-     * @param clause   replacement ordering, or null to retain the original ordering
-     * @param count    whether to generate a count query
-     * @param mappings mutable copy of the original positional mappings
-     * @param render   dialect renderer for the unlocked query, or null for a raw template
-     * @return rendered SQL with any row lock on the data query only
-     * @throws ValidateException if pagination would change the target of the lock or its placement is unsupported
-     */
-    public String page(String clause, boolean count, List<?> mappings, UnaryOperator<String> render) {
-        if (count) {
-            boolean keepOrder = render != null && limited && order >= 0 && !keywordAt(sql, skip(sql, sortEnd), "LIMIT");
-            clause = ties || keepOrder ? null : Normal.EMPTY;
-        }
-        String sorted = clause == null ? sql : ordered(clause, mappings);
-        int end = sorted.length() - (sql.length() - lock);
-        String body = sorted.substring(0, end);
-        if (count && lock < lastToken && mappings != null) {
-            removeMappings(sorted, end, sorted.length(), mappings);
-        }
-        if (lock < lastToken && (limited || compound)) {
-            throw new ValidateException("Cannot preserve row locks across a derived page query");
-        }
-        String source = limited && !count ? derived(body) : body;
-        String result = render == null ? source : render.apply(source);
-        if (count || lock == lastToken) {
-            return result;
-        }
-        if (!result.equals(body)
-                && (!result.startsWith(body) || !keywordAt(result, skip(result, body.length()), "LIMIT"))) {
-            throw new ValidateException("Cannot preserve row locks for this pagination syntax");
-        }
-        return result + Symbol.SPACE + sql.substring(lock, lastToken).stripLeading();
-    }
-
-    /**
-     * Applies a single outer ordering edit to the SQL and its positional bindings.
-     *
-     * @param clause   replacement ordering or an empty string for counts
-     * @param mappings mutable mappings, or null for text-only callers
-     * @return rewritten SQL including the original trailing delimiters
-     */
-    private String ordered(String clause, List<?> mappings) {
-        if ((order < 0 || ties) && clause.isEmpty()) {
-            return sql;
-        }
-        if (order > sortEnd) {
-            throw new ValidateException("Ambiguous SQL ordering and pagination");
-        }
-        int start = order < 0 ? sortEnd : order;
-        if (mappings != null && !mappings.isEmpty() && start < sortEnd) {
-            removeMappings(sql, start, sortEnd, mappings);
-        }
-        if (clause.isEmpty() && sortEnd == sql.length()) {
-            return sql.substring(0, start);
-        }
-        return sql.substring(0, start) + (clause.isEmpty() ? Normal.EMPTY : Symbol.SPACE + clause)
-                + sql.substring(sortEnd);
-    }
-
-    /**
-     * Removes bindings only when the marker counts agree with the original parameter list.
-     *
-     * @param sql      statement before the edit
-     * @param start    first offset to remove
-     * @param end      first retained offset after the edit
-     * @param mappings mutable parameter list
-     */
-    private void removeMappings(String sql, int start, int end, List<?> mappings) {
-        int removed = parameters(sql, start, end, bracketAliases);
-        if (removed == 0 && sql.indexOf(Symbol.C_QUESTION_MARK, start) < 0) {
-            return;
-        }
-        int first = parameters(sql, 0, start, bracketAliases);
-        if (first + removed + parameters(sql, end, sql.length(), bracketAliases) != mappings.size()) {
-            throw new ValidateException("Ambiguous SQL parameter order");
-        }
-        if (removed > 0) {
-            mappings.subList(first, first + removed).clear();
-        }
-    }
-
-    /**
      * Reads an explicit or implicit table alias.
      *
      * @param sql statement
@@ -801,181 +737,6 @@ public final class SqlScanner {
             case "WHERE", "GROUP", "ORDER", "HAVING", "LIMIT", "OFFSET", "FETCH", "FOR", "JOIN", "INNER", "LEFT", "RIGHT", "FULL", "CROSS", "NATURAL", "OUTER", "UNION", "EXCEPT", "INTERSECT", "MINUS", "WINDOW", "QUALIFY", "WITH", "USE", "FORCE", "IGNORE", "LOCK", "SET", "RETURNING", "USING" -> Normal.EMPTY;
             default -> value;
         };
-    }
-
-    /**
-     * Reads a table identifier with optional schema qualifiers.
-     *
-     * @param sql    statement text
-     * @param source first character of the name
-     * @return offset after the qualified name
-     */
-    public static int qualifiedEnd(String sql, int source) {
-        int end = identifierEnd(sql, source);
-        while (end > source && end < sql.length() && sql.charAt(end) == Symbol.C_DOT) {
-            int next = identifierEnd(sql, end + 1);
-            if (next == end + 1) {
-                throw new ValidateException("Incomplete qualified table name");
-            }
-            end = next;
-        }
-        return end;
-    }
-
-    /**
-     * Reads a complete parenthesized column or value group.
-     *
-     * @param sql   statement text
-     * @param start position of the opening parenthesis
-     * @return first offset following the group
-     */
-    public static int groupEnd(String sql, int start) {
-        if (start >= sql.length() || sql.charAt(start) != Symbol.C_PARENTHESE_LEFT) {
-            throw new ValidateException("Expected a parenthesized SQL list");
-        }
-        return regionEnd(sql, start, start, false);
-    }
-
-    /**
-     * Finds the end of an identifier, including any quote delimiters.
-     *
-     * @param sql   statement
-     * @param start first possible identifier character
-     * @return exclusive end or the original offset when no identifier is present
-     */
-    public static int identifierEnd(String sql, int start) {
-        if (start < sql.length() && quoted(sql.charAt(start)) && sql.charAt(start) != Symbol.C_SINGLE_QUOTE) {
-            return quotedEnd(sql, start);
-        }
-        while (start < sql.length() && word(sql.charAt(start))) {
-            start++;
-        }
-        return start;
-    }
-
-    /**
-     * Finds a keyword in the outer expression.
-     *
-     * @param sql     SQL fragment
-     * @param keyword keyword with identifier boundaries
-     * @return first matching offset or {@code -1}
-     */
-    public static int indexOf(String sql, String keyword) {
-        return indexOf(sql, index -> keywordAt(sql, index, keyword));
-    }
-
-    /**
-     * Tests original character offsets outside nested expressions, comments and quoted text.
-     *
-     * @param sql     SQL fragment
-     * @param matches predicate on an offset in the original text
-     * @return first matching offset or {@code -1}
-     */
-    public static int indexOf(String sql, IntPredicate matches) {
-        int last = 0;
-        for (int i = 0; i < sql.length();) {
-            char ch = sql.charAt(i);
-            if (comment(sql, i)) {
-                i = commentEnd(sql, i);
-                continue;
-            }
-            int end = regionEnd(sql, i, last, false);
-            if (end > i) {
-                i = end;
-            } else if (matches.test(i)) {
-                return i;
-            } else {
-                i++;
-            }
-            if (!Character.isWhitespace(ch)) {
-                last = i;
-            }
-        }
-        return -1;
-    }
-
-    /**
-     * Skips an opaque region, using a depth counter rather than recursion for nested expressions.
-     *
-     * @param sql            statement
-     * @param start          possible opening offset
-     * @param last           end of the previous significant token
-     * @param bracketAliases whether to recognize implicit bracketed projection aliases
-     * @return offset after the region or the original position for ordinary text
-     * @throws ValidateException if a nested expression is incomplete
-     */
-    private static int regionEnd(String sql, int start, int last, boolean bracketAliases) {
-        int depth = 0;
-        int i = start;
-        do {
-            if (i == sql.length()) {
-                throw new ValidateException("Unclosed SQL parenthesis");
-            }
-            char ch = sql.charAt(i);
-            if (ch == Symbol.C_PARENTHESE_LEFT) {
-                depth++;
-                i++;
-            } else if (depth > 0 && ch == Symbol.C_PARENTHESE_RIGHT) {
-                depth--;
-                i++;
-            } else if (quoted(ch) && (ch != Symbol.C_BRACKET_LEFT || !arrayBracket(sql, i, last, bracketAliases))) {
-                i = quotedEnd(sql, i);
-            } else if (ch == Symbol.C_DOLLAR) {
-                int end = dollarEnd(sql, i);
-                if (end == i && depth == 0) {
-                    return i;
-                }
-                i = Math.max(i + 1, end);
-            } else if (comment(sql, i)) {
-                i = commentEnd(sql, i);
-                continue;
-            } else if (depth == 0) {
-                return start;
-            } else {
-                i++;
-            }
-            if (!Character.isWhitespace(ch)) {
-                last = i;
-            }
-        } while (depth > 0);
-        return i;
-    }
-
-    /**
-     * Checks the boundaries of an already scanned token.
-     *
-     * @param sql     statement
-     * @param start   first character
-     * @param end     exclusive end
-     * @param keyword expected keyword
-     * @return whether the entire token matches
-     */
-    private static boolean matches(String sql, int start, int end, String keyword) {
-        return end - start == keyword.length() && sql.regionMatches(true, start, keyword, 0, keyword.length());
-    }
-
-    /**
-     * Checks a keyword at a known token boundary.
-     *
-     * @param sql     statement
-     * @param index   token offset
-     * @param keyword expected keyword
-     * @return whether the keyword occupies the entire token
-     */
-    public static boolean keywordAt(String sql, int index, String keyword) {
-        int end = index + keyword.length();
-        return index >= 0 && end <= sql.length() && matches(sql, index, end, keyword)
-                && (index == 0 || !word(sql.charAt(index - 1))) && (end == sql.length() || !word(sql.charAt(end)));
-    }
-
-    /**
-     * Tests an unquoted identifier character.
-     *
-     * @param value input character
-     * @return whether the character belongs to an identifier
-     */
-    private static boolean word(char value) {
-        return Character.isLetterOrDigit(value) || value == Symbol.C_UNDERLINE || value == Symbol.C_DOLLAR;
     }
 
     /**
@@ -1033,92 +794,6 @@ public final class SqlScanner {
     }
 
     /**
-     * Recognizes strings and delimited identifiers.
-     *
-     * @param value opening character
-     * @return whether the character opens a quoted region
-     */
-    private static boolean quoted(char value) {
-        return value == Symbol.C_SINGLE_QUOTE || value == Symbol.C_DOUBLE_QUOTES || value == Symbol.C_BACKTICK
-                || value == Symbol.C_BRACKET_LEFT;
-    }
-
-    /**
-     * Skips quoted text, including doubled closing delimiters.
-     *
-     * @param sql   statement
-     * @param start opening delimiter
-     * @return offset after the closing delimiter
-     * @throws ValidateException for an unterminated region
-     */
-    private static int quotedEnd(String sql, int start) {
-        char open = sql.charAt(start);
-        char close = open == Symbol.C_BRACKET_LEFT ? Symbol.C_BRACKET_RIGHT : open;
-        for (int i = start + 1; i < sql.length(); i++) {
-            if (sql.charAt(i) == close) {
-                if (i + 1 == sql.length() || sql.charAt(i + 1) != close) {
-                    return i + 1;
-                }
-                i++;
-            }
-        }
-        throw new ValidateException("Unclosed SQL quotation");
-    }
-
-    /**
-     * Skips a PostgreSQL dollar-quoted literal.
-     *
-     * @param sql   statement
-     * @param start initial dollar sign
-     * @return original offset for a non-delimiter or the end of the literal
-     * @throws ValidateException for an unterminated literal
-     */
-    private static int dollarEnd(String sql, int start) {
-        int end = start + 1;
-        while (end < sql.length() && sql.charAt(end) != Symbol.C_DOLLAR && word(sql.charAt(end))) {
-            end++;
-        }
-        if (end == sql.length() || sql.charAt(end) != Symbol.C_DOLLAR) {
-            return start;
-        }
-        String delimiter = sql.substring(start, end + 1);
-        int close = sql.indexOf(delimiter, end + 1);
-        if (close < 0) {
-            throw new ValidateException("Unclosed dollar-quoted SQL literal");
-        }
-        return close + delimiter.length();
-    }
-
-    /**
-     * Skips only whitespace, leaving comments intact.
-     *
-     * @param sql   statement
-     * @param index first offset
-     * @return next non-whitespace offset
-     */
-    public static int skipWhitespace(String sql, int index) {
-        while (index < sql.length() && Character.isWhitespace(sql.charAt(index))) {
-            index++;
-        }
-        return index;
-    }
-
-    /**
-     * Advances past whitespace and SQL comments.
-     *
-     * @param sql   statement
-     * @param index original offset
-     * @return next significant offset
-     */
-    public static int skip(String sql, int index) {
-        index = skipWhitespace(sql, index);
-        while (index < sql.length() && comment(sql, index)) {
-            index = skipWhitespace(sql, commentEnd(sql, index));
-        }
-        return index;
-    }
-
-    /**
      * Recognizes a comment opener at a valid offset.
      *
      * @param sql   statement
@@ -1156,6 +831,331 @@ public final class SqlScanner {
             }
         }
         throw new ValidateException("Unclosed SQL comment");
+    }
+
+    /**
+     * Wraps an existing row selection before applying another page.
+     *
+     * @param body statement without a terminator or locking clause
+     * @return a query over the selected rows
+     */
+    private static String derived(String body) {
+        return "SELECT * FROM (" + body + ") page_source";
+    }
+
+    /**
+     * Skips a PostgreSQL dollar-quoted literal.
+     *
+     * @param sql   statement
+     * @param start initial dollar sign
+     * @return original offset for a non-delimiter or the end of the literal
+     * @throws ValidateException for an unterminated literal
+     */
+    private static int dollarEnd(String sql, int start) {
+        int end = start + 1;
+        while (end < sql.length() && sql.charAt(end) != Symbol.C_DOLLAR && word(sql.charAt(end))) {
+            end++;
+        }
+        if (end == sql.length() || sql.charAt(end) != Symbol.C_DOLLAR) {
+            return start;
+        }
+        String delimiter = sql.substring(start, end + 1);
+        int close = sql.indexOf(delimiter, end + 1);
+        if (close < 0) {
+            throw new ValidateException("Unclosed dollar-quoted SQL literal");
+        }
+        return close + delimiter.length();
+    }
+
+    /**
+     * Tests whether one outer predicate can cover the statement without requiring a source table for an optional filter
+     * that may not apply.
+     *
+     * @return whether the statement has a single filterable outer source
+     */
+    private boolean isFilterable() {
+        return !table.isEmpty() && !compound && where < boundary;
+    }
+
+    /**
+     * Checks the boundaries of an already scanned token.
+     *
+     * @param sql     statement
+     * @param start   first character
+     * @param end     exclusive end
+     * @param keyword expected keyword
+     * @return whether the entire token matches
+     */
+    private static boolean matches(String sql, int start, int end, String keyword) {
+        return end - start == keyword.length() && sql.regionMatches(true, start, keyword, 0, keyword.length());
+    }
+
+    /**
+     * Applies a single outer ordering edit to the SQL and its positional bindings.
+     *
+     * @param clause   replacement ordering or an empty string for counts
+     * @param mappings mutable mappings, or null for text-only callers
+     * @return rewritten SQL including the original trailing delimiters
+     */
+    private String ordered(String clause, List<?> mappings) {
+        if ((order < 0 || ties) && clause.isEmpty()) {
+            return sql;
+        }
+        if (order > sortEnd) {
+            throw new ValidateException("Ambiguous SQL ordering and pagination");
+        }
+        int start = order < 0 ? sortEnd : order;
+        if (mappings != null && !mappings.isEmpty() && start < sortEnd) {
+            removeMappings(sql, start, sortEnd, mappings);
+        }
+        if (clause.isEmpty() && sortEnd == sql.length()) {
+            return sql.substring(0, start);
+        }
+        return sql.substring(0, start) + (clause.isEmpty() ? Normal.EMPTY : Symbol.SPACE + clause)
+                + sql.substring(sortEnd);
+    }
+
+    /**
+     * Skips the outer ORDER BY keywords and intervening comments.
+     *
+     * @return start of the first sorting expression
+     */
+    private int orderStart() {
+        int by = skip(sql, identifierEnd(sql, skip(sql, order)));
+        return skip(sql, identifierEnd(sql, by));
+    }
+
+    /**
+     * Counts positional markers within complete tokens using the selected bracket syntax.
+     *
+     * @param sql            statement containing the range
+     * @param start          inclusive start offset
+     * @param end            exclusive end offset
+     * @param bracketAliases whether to recognize implicit bracketed projection aliases
+     * @return number of JDBC parameters
+     */
+    private static int parameters(String sql, int start, int end, boolean bracketAliases) {
+        int count = 0;
+        for (int i = start, last = start; i < end;) {
+            char ch = sql.charAt(i);
+            if (Character.isWhitespace(ch)) {
+                i++;
+                continue;
+            }
+            if (comment(sql, i)) {
+                i = commentEnd(sql, i);
+                continue;
+            }
+            if (ch == Symbol.C_QUESTION_MARK) {
+                if (i + 1 < end && sql.charAt(i + 1) == ch) {
+                    i++;
+                } else {
+                    count++;
+                }
+            } else if (quoted(ch) || ch == Symbol.C_DOLLAR) {
+                i = Math.max(i + 1, regionEnd(sql, i, last, bracketAliases));
+                last = i;
+                continue;
+            }
+            last = ++i;
+        }
+        return count;
+    }
+
+    /**
+     * Checks the complete row limit of a constant projection. Only integer literals and JDBC parameters may supply row
+     * counts.
+     *
+     * @return whether the tail contains only a limit, offset or fetch clause
+     */
+    private boolean probeLimit() {
+        int i = skip(sql, sortEnd);
+        boolean comma = false;
+        while (i < lastToken) {
+            boolean fetch = keywordAt(sql, i, "FETCH");
+            boolean offset = keywordAt(sql, i, "OFFSET");
+            boolean limit = keywordAt(sql, i, "LIMIT");
+            if (!fetch && !offset && !limit && !comma) {
+                return false;
+            }
+            i = skip(sql, comma ? i + 1 : identifierEnd(sql, i));
+            boolean direction = fetch && (keywordAt(sql, i, "FIRST") || keywordAt(sql, i, "NEXT"));
+            if (direction) {
+                i = skip(sql, identifierEnd(sql, i));
+            }
+            boolean implicit = fetch && (keywordAt(sql, i, "ROW") || keywordAt(sql, i, "ROWS"));
+            if (i < lastToken && sql.charAt(i) == Symbol.C_QUESTION_MARK) {
+                i++;
+            } else if (!implicit) {
+                int end = identifierEnd(sql, i);
+                if (i == end || !StringKit.isNumeric(sql.substring(i, end))) {
+                    return false;
+                }
+                i = end;
+            }
+            i = skip(sql, i);
+            boolean rows = (offset || fetch) && (keywordAt(sql, i, "ROW") || keywordAt(sql, i, "ROWS"));
+            if (rows) {
+                i = skip(sql, identifierEnd(sql, i));
+            }
+            if (fetch) {
+                if (order >= 0 && direction && rows && keywordAt(sql, i, "WITH")) {
+                    i = skip(sql, i + 4);
+                    return keywordAt(sql, i, "TIES") && i + 4 == lastToken;
+                }
+                return keywordAt(sql, i, "ONLY") && i + 4 == lastToken;
+            }
+            comma = limit && i < lastToken && sql.charAt(i) == Symbol.C_COMMA;
+        }
+        return true;
+    }
+
+    /**
+     * Accepts only projection aliases and numeric positions in a table-free ordering clause.
+     *
+     * @param aliases normalized names declared by this projection
+     * @return whether the complete ordering is independent of table data
+     */
+    private boolean probeOrder(List<String> aliases) {
+        int i = orderStart();
+        while (i < sortEnd) {
+            int end = identifierEnd(sql, i);
+            String key = sql.substring(i, end);
+            if (end == i || !StringKit.isNumeric(key) && !aliases.contains(StringKit.toUpperCase(key))) {
+                return false;
+            }
+            i = skip(sql, end);
+            if (keywordAt(sql, i, "ASC") || keywordAt(sql, i, "DESC")) {
+                i = skip(sql, identifierEnd(sql, i));
+            }
+            if (keywordAt(sql, i, "NULLS")) {
+                i = skip(sql, i + 5);
+                if (!keywordAt(sql, i, "FIRST") && !keywordAt(sql, i, "LAST")) {
+                    return false;
+                }
+                i = skip(sql, identifierEnd(sql, i));
+            }
+            if (i >= sortEnd) {
+                return true;
+            }
+            if (sql.charAt(i) != Symbol.C_COMMA) {
+                return false;
+            }
+            i = skip(sql, i + 1);
+        }
+        return false;
+    }
+
+    /**
+     * Recognizes strings and delimited identifiers.
+     *
+     * @param value opening character
+     * @return whether the character opens a quoted region
+     */
+    private static boolean quoted(char value) {
+        return value == Symbol.C_SINGLE_QUOTE || value == Symbol.C_DOUBLE_QUOTES || value == Symbol.C_BACKTICK
+                || value == Symbol.C_BRACKET_LEFT;
+    }
+
+    /**
+     * Skips quoted text, including doubled closing delimiters.
+     *
+     * @param sql   statement
+     * @param start opening delimiter
+     * @return offset after the closing delimiter
+     * @throws ValidateException for an unterminated region
+     */
+    private static int quotedEnd(String sql, int start) {
+        char open = sql.charAt(start);
+        char close = open == Symbol.C_BRACKET_LEFT ? Symbol.C_BRACKET_RIGHT : open;
+        for (int i = start + 1; i < sql.length(); i++) {
+            if (sql.charAt(i) == close) {
+                if (i + 1 == sql.length() || sql.charAt(i + 1) != close) {
+                    return i + 1;
+                }
+                i++;
+            }
+        }
+        throw new ValidateException("Unclosed SQL quotation");
+    }
+
+    /**
+     * Skips an opaque region, using a depth counter rather than recursion for nested expressions.
+     *
+     * @param sql            statement
+     * @param start          possible opening offset
+     * @param last           end of the previous significant token
+     * @param bracketAliases whether to recognize implicit bracketed projection aliases
+     * @return offset after the region or the original position for ordinary text
+     * @throws ValidateException if a nested expression is incomplete
+     */
+    private static int regionEnd(String sql, int start, int last, boolean bracketAliases) {
+        int depth = 0;
+        int i = start;
+        do {
+            if (i == sql.length()) {
+                throw new ValidateException("Unclosed SQL parenthesis");
+            }
+            char ch = sql.charAt(i);
+            if (ch == Symbol.C_PARENTHESE_LEFT) {
+                depth++;
+                i++;
+            } else if (depth > 0 && ch == Symbol.C_PARENTHESE_RIGHT) {
+                depth--;
+                i++;
+            } else if (quoted(ch) && (ch != Symbol.C_BRACKET_LEFT || !arrayBracket(sql, i, last, bracketAliases))) {
+                i = quotedEnd(sql, i);
+            } else if (ch == Symbol.C_DOLLAR) {
+                int end = dollarEnd(sql, i);
+                if (end == i && depth == 0) {
+                    return i;
+                }
+                i = Math.max(i + 1, end);
+            } else if (comment(sql, i)) {
+                i = commentEnd(sql, i);
+                continue;
+            } else if (depth == 0) {
+                return start;
+            } else {
+                i++;
+            }
+            if (!Character.isWhitespace(ch)) {
+                last = i;
+            }
+        } while (depth > 0);
+        return i;
+    }
+
+    /**
+     * Removes bindings only when the marker counts agree with the original parameter list.
+     *
+     * @param sql      statement before the edit
+     * @param start    first offset to remove
+     * @param end      first retained offset after the edit
+     * @param mappings mutable parameter list
+     */
+    private void removeMappings(String sql, int start, int end, List<?> mappings) {
+        int removed = parameters(sql, start, end, bracketAliases);
+        if (removed == 0 && sql.indexOf(Symbol.C_QUESTION_MARK, start) < 0) {
+            return;
+        }
+        int first = parameters(sql, 0, start, bracketAliases);
+        if (first + removed + parameters(sql, end, sql.length(), bracketAliases) != mappings.size()) {
+            throw new ValidateException("Ambiguous SQL parameter order");
+        }
+        if (removed > 0) {
+            mappings.subList(first, first + removed).clear();
+        }
+    }
+
+    /**
+     * Tests an unquoted identifier character.
+     *
+     * @param value input character
+     * @return whether the character belongs to an identifier
+     */
+    private static boolean word(char value) {
+        return Character.isLetterOrDigit(value) || value == Symbol.C_UNDERLINE || value == Symbol.C_DOLLAR;
     }
 
 }

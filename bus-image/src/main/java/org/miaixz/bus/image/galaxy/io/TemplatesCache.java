@@ -50,6 +50,27 @@ public class TemplatesCache {
     }
 
     /**
+     * Executes the clear operation.
+     */
+    public void clear() {
+        map.clear();
+    }
+
+    /**
+     * Executes the get operation.
+     *
+     * @param uri the uri.
+     * @return the operation result.
+     * @throws TransformerConfigurationException if the operation cannot be completed.
+     */
+    public Templates get(String uri) throws TransformerConfigurationException {
+        Templates tpl = map.get(uri);
+        if (tpl == null)
+            map.put(uri, tpl = SAXTransformer.newTemplates(new StreamSource(uri)));
+        return tpl;
+    }
+
+    /**
      * Gets the default.
      *
      * @return the default.
@@ -71,27 +92,6 @@ public class TemplatesCache {
             throw new NullPointerException();
         }
         defaultCache = cache;
-    }
-
-    /**
-     * Executes the clear operation.
-     */
-    public void clear() {
-        map.clear();
-    }
-
-    /**
-     * Executes the get operation.
-     *
-     * @param uri the uri.
-     * @return the operation result.
-     * @throws TransformerConfigurationException if the operation cannot be completed.
-     */
-    public Templates get(String uri) throws TransformerConfigurationException {
-        Templates tpl = map.get(uri);
-        if (tpl == null)
-            map.put(uri, tpl = SAXTransformer.newTemplates(new StreamSource(uri)));
-        return tpl;
     }
 
 }

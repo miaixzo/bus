@@ -79,6 +79,13 @@ public class ThreadLocalMap {
     }
 
     /**
+     * Destroys the {@code ThreadLocalMap} associated with the current thread. This is an alias for {@link #remove()}.
+     */
+    public static void destroy() {
+        SLOW_THREAD_LOCAL_MAP.remove();
+    }
+
+    /**
      * Retrieves the {@code ThreadLocalMap} instance for the current thread. If the current thread is a
      * {@link SpecificThread}, it uses optimized access. Otherwise, it uses a regular {@link ThreadLocal} for storage.
      *
@@ -91,36 +98,6 @@ public class ThreadLocalMap {
         } else {
             return slowGet();
         }
-    }
-
-    /**
-     * Retrieves the {@code ThreadLocalMap} instance for a {@link SpecificThread}. If the map does not exist, a new one
-     * is created and associated with the thread.
-     *
-     * @param thread The {@link SpecificThread} to get the map for.
-     * @return The {@code ThreadLocalMap} instance for the given thread.
-     */
-    private static ThreadLocalMap fastGet(SpecificThread thread) {
-        ThreadLocalMap threadLocalMap = thread.getThreadLocalMap();
-        if (threadLocalMap == null) {
-            thread.setThreadLocalMap(threadLocalMap = new ThreadLocalMap());
-        }
-        return threadLocalMap;
-    }
-
-    /**
-     * Retrieves the {@code ThreadLocalMap} instance for a regular {@link Thread}. If the map does not exist, a new one
-     * is created and stored in a {@link ThreadLocal}.
-     *
-     * @return The {@code ThreadLocalMap} instance for the current thread.
-     */
-    private static ThreadLocalMap slowGet() {
-        ThreadLocalMap ret = SLOW_THREAD_LOCAL_MAP.get();
-        if (ret == null) {
-            ret = new ThreadLocalMap();
-            SLOW_THREAD_LOCAL_MAP.set(ret);
-        }
-        return ret;
     }
 
     /**
@@ -138,23 +115,35 @@ public class ThreadLocalMap {
     }
 
     /**
-     * Removes the {@code ThreadLocalMap} associated with the current thread. This effectively clears all
-     * {@link FastThreadLocal} variables for the current thread.
+     * Retrieves the value of the indexed variable at the specified index.
+     *
+     * @param index The index of the variable to retrieve.
+     * @return The value of the variable, or {@link #UNSET} if the index is out of bounds or the variable is not set.
      */
-    public static void remove() {
-        Thread thread = Thread.currentThread();
-        if (thread instanceof SpecificThread) {
-            ((SpecificThread) thread).setThreadLocalMap(null);
-        } else {
-            SLOW_THREAD_LOCAL_MAP.remove();
-        }
+    public Object indexedVariable(int index) {
+        Object[] lookup = indexedVariables;
+        return index < lookup.length ? lookup[index] : UNSET;
     }
 
     /**
-     * Destroys the {@code ThreadLocalMap} associated with the current thread. This is an alias for {@link #remove()}.
+     * Checks if the cleaner flag is set for the {@link FastThreadLocal} at the specified index.
+     *
+     * @param index The index of the {@link FastThreadLocal} to check.
+     * @return {@code true} if the cleaner flag is set; {@code false} otherwise.
      */
-    public static void destroy() {
-        SLOW_THREAD_LOCAL_MAP.remove();
+    public boolean isCleanerFlags(int index) {
+        return cleanerFlags != null && cleanerFlags.get(index);
+    }
+
+    /**
+     * Checks if an indexed variable at the given index is set (i.e., not {@link #UNSET}).
+     *
+     * @param index The index of the variable to check.
+     * @return {@code true} if the variable at the given index is set; {@code false} otherwise.
+     */
+    public boolean isIndexedVariableSet(int index) {
+        Object[] lookup = indexedVariables;
+        return index < lookup.length && lookup[index] != UNSET;
     }
 
     /**
@@ -173,71 +162,15 @@ public class ThreadLocalMap {
     }
 
     /**
-     * Creates a new array for indexed variables, initialized with {@link #UNSET} values.
-     *
-     * @return A new {@code Object[]} array for storing indexed variables.
+     * Removes the {@code ThreadLocalMap} associated with the current thread. This effectively clears all
+     * {@link FastThreadLocal} variables for the current thread.
      */
-    private static Object[] newIndexedVariableTable() {
-        Object[] array = new Object[Normal._32];
-        Arrays.fill(array, UNSET);
-        return array;
-    }
-
-    /**
-     * Returns the number of active {@link FastThreadLocal} variables currently set in this map.
-     *
-     * @return The count of set variables.
-     */
-    public int size() {
-        int count = 0;
-        Object v = indexedVariable(VARIABLES_TO_REMOVE_INDEX);
-        if (v != null && v != UNSET) {
-            Set<FastThreadLocal<?>> variablesToRemove = (Set<FastThreadLocal<?>>) v;
-            count += variablesToRemove.size();
-        }
-        return count;
-    }
-
-    /**
-     * Checks if an indexed variable at the given index is set (i.e., not {@link #UNSET}).
-     *
-     * @param index The index of the variable to check.
-     * @return {@code true} if the variable at the given index is set; {@code false} otherwise.
-     */
-    public boolean isIndexedVariableSet(int index) {
-        Object[] lookup = indexedVariables;
-        return index < lookup.length && lookup[index] != UNSET;
-    }
-
-    /**
-     * Retrieves the value of the indexed variable at the specified index.
-     *
-     * @param index The index of the variable to retrieve.
-     * @return The value of the variable, or {@link #UNSET} if the index is out of bounds or the variable is not set.
-     */
-    public Object indexedVariable(int index) {
-        Object[] lookup = indexedVariables;
-        return index < lookup.length ? lookup[index] : UNSET;
-    }
-
-    /**
-     * Sets the value of the indexed variable at the specified index. If the index is out of bounds, the internal array
-     * is expanded.
-     *
-     * @param index The index of the variable to set.
-     * @param value The new value for the variable.
-     * @return {@code true} if a new thread-local variable was created (i.e., the old value was {@link #UNSET});
-     *         {@code false} otherwise.
-     */
-    public boolean setIndexedVariable(int index, Object value) {
-        Object[] lookup = indexedVariables;
-        if (index < lookup.length) {
-            Object oldValue = lookup[index];
-            lookup[index] = value;
-            return oldValue == UNSET;
+    public static void remove() {
+        Thread thread = Thread.currentThread();
+        if (thread instanceof SpecificThread) {
+            ((SpecificThread) thread).setThreadLocalMap(null);
         } else {
-            expandIndexedVariableTableAndSet(index, value);
-            return true;
+            SLOW_THREAD_LOCAL_MAP.remove();
         }
     }
 
@@ -273,13 +206,39 @@ public class ThreadLocalMap {
     }
 
     /**
-     * Checks if the cleaner flag is set for the {@link FastThreadLocal} at the specified index.
+     * Sets the value of the indexed variable at the specified index. If the index is out of bounds, the internal array
+     * is expanded.
      *
-     * @param index The index of the {@link FastThreadLocal} to check.
-     * @return {@code true} if the cleaner flag is set; {@code false} otherwise.
+     * @param index The index of the variable to set.
+     * @param value The new value for the variable.
+     * @return {@code true} if a new thread-local variable was created (i.e., the old value was {@link #UNSET});
+     *         {@code false} otherwise.
      */
-    public boolean isCleanerFlags(int index) {
-        return cleanerFlags != null && cleanerFlags.get(index);
+    public boolean setIndexedVariable(int index, Object value) {
+        Object[] lookup = indexedVariables;
+        if (index < lookup.length) {
+            Object oldValue = lookup[index];
+            lookup[index] = value;
+            return oldValue == UNSET;
+        } else {
+            expandIndexedVariableTableAndSet(index, value);
+            return true;
+        }
+    }
+
+    /**
+     * Returns the number of active {@link FastThreadLocal} variables currently set in this map.
+     *
+     * @return The count of set variables.
+     */
+    public int size() {
+        int count = 0;
+        Object v = indexedVariable(VARIABLES_TO_REMOVE_INDEX);
+        if (v != null && v != UNSET) {
+            Set<FastThreadLocal<?>> variablesToRemove = (Set<FastThreadLocal<?>>) v;
+            count += variablesToRemove.size();
+        }
+        return count;
     }
 
     /**
@@ -308,6 +267,47 @@ public class ThreadLocalMap {
         newArray[index] = value;
         // Update the indexedVariables reference to the new array.
         indexedVariables = newArray;
+    }
+
+    /**
+     * Retrieves the {@code ThreadLocalMap} instance for a {@link SpecificThread}. If the map does not exist, a new one
+     * is created and associated with the thread.
+     *
+     * @param thread The {@link SpecificThread} to get the map for.
+     * @return The {@code ThreadLocalMap} instance for the given thread.
+     */
+    private static ThreadLocalMap fastGet(SpecificThread thread) {
+        ThreadLocalMap threadLocalMap = thread.getThreadLocalMap();
+        if (threadLocalMap == null) {
+            thread.setThreadLocalMap(threadLocalMap = new ThreadLocalMap());
+        }
+        return threadLocalMap;
+    }
+
+    /**
+     * Creates a new array for indexed variables, initialized with {@link #UNSET} values.
+     *
+     * @return A new {@code Object[]} array for storing indexed variables.
+     */
+    private static Object[] newIndexedVariableTable() {
+        Object[] array = new Object[Normal._32];
+        Arrays.fill(array, UNSET);
+        return array;
+    }
+
+    /**
+     * Retrieves the {@code ThreadLocalMap} instance for a regular {@link Thread}. If the map does not exist, a new one
+     * is created and stored in a {@link ThreadLocal}.
+     *
+     * @return The {@code ThreadLocalMap} instance for the current thread.
+     */
+    private static ThreadLocalMap slowGet() {
+        ThreadLocalMap ret = SLOW_THREAD_LOCAL_MAP.get();
+        if (ret == null) {
+            ret = new ThreadLocalMap();
+            SLOW_THREAD_LOCAL_MAP.set(ret);
+        }
+        return ret;
     }
 
 }

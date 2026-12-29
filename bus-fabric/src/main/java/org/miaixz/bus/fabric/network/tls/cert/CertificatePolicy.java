@@ -106,12 +106,127 @@ public class CertificatePolicy implements Policy {
     }
 
     /**
-     * Returns the system trust policy.
+     * Adds this policy to an immutable option snapshot.
      *
-     * @return policy using the platform trust manager and hostname verification
+     * @param options option source
+     * @return updated option snapshot
      */
-    public static CertificatePolicy trustSystem() {
-        return builder().build();
+    @Override
+    public Options from(final Options options) {
+        return Assert.notNull(options, () -> new ValidateException("Options must not be null")).with(OPTION, this);
+    }
+
+    /**
+     * Creates a builder.
+     *
+     * @return new certificate policy builder with system-trust defaults
+     */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /**
+     * Returns configured chain cleaner.
+     *
+     * @return configured chain cleaner, or {@code null} when cleaning is disabled
+     */
+    public CertificateChainCleaner chainCleaner() {
+        return chainCleaner;
+    }
+
+    /**
+     * Checks a certificate chain against this policy.
+     *
+     * @param host  peer host used for trust, hostname, and pin validation
+     * @param chain certificate chain
+     */
+    public void check(final String host, final CertificateChain chain) {
+        final String normalized = validateHost(host);
+        Assert.notNull(chain, () -> new ValidateException("Certificate chain must not be null"));
+        final CertificateChain cleaned = clean(normalized, chain.certificates());
+        checkPeer(normalized, cleaned);
+    }
+
+    /**
+     * Checks a peer chain after the SSL context has accepted it.
+     *
+     * @param host  peer host used for hostname and pin validation
+     * @param chain peer certificate chain
+     */
+    public void checkPeer(final String host, final CertificateChain chain) {
+        final String normalized = validateHost(host);
+        final CertificateChain checkedChain = Assert
+                .notNull(chain, () -> new ValidateException("Certificate chain must not be null"));
+        final CertificateChain checked = chainCleaner == null ? checkedChain
+                : cleanChain(normalized, checkedChain.certificates());
+        final Certificate leaf = checked.leaf();
+        if (hostnameVerify && leaf instanceof X509Certificate x509 && !verifyHostname(normalized, x509)) {
+            throw new ProtocolException("Certificate hostname does not match " + normalized);
+        }
+        checkPins(normalized, checked);
+    }
+
+    /**
+     * Cleans and verifies a certificate chain.
+     *
+     * @param host  peer host used by chain cleaning and diagnostics
+     * @param chain certificate chain
+     * @return cleaned certificate chain
+     */
+    public CertificateChain clean(final String host, final List<Certificate> chain) {
+        final String normalized = validateHost(host);
+        if (chain == null || chain.isEmpty() || chain.stream().anyMatch(certificate -> certificate == null)) {
+            throw new ValidateException("Certificate chain must be non-null, non-empty, and contain no null elements");
+        }
+        final X509Certificate[] certificates = x509Certificates(chain);
+        final CertificateChain cleaned = cleanChain(normalized, List.of(certificates));
+        if (!trustAll) {
+            try {
+                final X509Certificate[] cleanedCertificates = x509Certificates(cleaned.certificates());
+                trustManager
+                        .checkServerTrusted(cleanedCertificates, cleanedCertificates[0].getPublicKey().getAlgorithm());
+            } catch (final CertificateException e) {
+                throw new ProtocolException("Untrusted certificate chain for " + normalized, e);
+            }
+        }
+        return cleaned;
+    }
+
+    /**
+     * Returns whether hostname verification is enabled.
+     *
+     * @return true when enabled
+     */
+    public boolean hostnameVerify() {
+        return hostnameVerify;
+    }
+
+    /**
+     * Creates an opaque token that can be shared by explicitly equivalent policy builders.
+     *
+     * @return new reuse identity
+     */
+    public static ReuseIdentity newReuseIdentity() {
+        return new ReuseIdentity();
+    }
+
+    /**
+     * Computes a certificate pin.
+     *
+     * @param certificate certificate whose subject public key is hashed
+     * @return SHA-256 certificate pin string
+     */
+    public static String pin(final Certificate certificate) {
+        return CertificatePin.sha256(certificate);
+    }
+
+    /**
+     * Returns configured pins.
+     *
+     * @return pins by host pattern
+     */
+    public Map<String, Set<String>> pins() {
+        return pins;
     }
 
     /**
@@ -127,21 +242,115 @@ public class CertificatePolicy implements Policy {
     }
 
     /**
-     * Creates a builder.
+     * Returns this policy's stable, non-sensitive TLS context reuse identity.
      *
-     * @return new certificate policy builder with system-trust defaults
+     * @return explicit shared token, or this policy instance when no token is configured
      */
-    public static Builder builder() {
-        return new Builder();
+    public Object reuseIdentity() {
+        return explicitReuseIdentity == null ? this : explicitReuseIdentity;
     }
 
     /**
-     * Creates an opaque token that can be shared by explicitly equivalent policy builders.
+     * Computes a SHA-1 certificate pin string.
      *
-     * @return new reuse identity
+     * @param certificate certificate whose subject public key is hashed
+     * @return SHA-1 certificate pin string
      */
-    public static ReuseIdentity newReuseIdentity() {
-        return new ReuseIdentity();
+    public static String sha1Pin(final Certificate certificate) {
+        return CertificatePin.sha1(certificate);
+    }
+
+    /**
+     * Returns whether this policy trusts all chains.
+     *
+     * @return true when trust-all is enabled
+     */
+    public boolean trustAll() {
+        return trustAll;
+    }
+
+    /**
+     * Returns configured trust manager.
+     *
+     * @return X.509 trust manager used for chain validation
+     */
+    public X509TrustManager trustManager() {
+        return trustManager;
+    }
+
+    /**
+     * Returns the system trust policy.
+     *
+     * @return policy using the platform trust manager and hostname verification
+     */
+    public static CertificatePolicy trustSystem() {
+        return builder().build();
+    }
+
+    /**
+     * Checks configured pins.
+     *
+     * @param host  normalized peer host whose exact and wildcard pins are selected
+     * @param chain certificate chain
+     */
+    private void checkPins(final String host, final CertificateChain chain) {
+        final Set<String> hostPins = matchingPins(host);
+        if (hostPins.isEmpty()) {
+            return;
+        }
+        for (final Certificate certificate : chain.certificates()) {
+            String sha256 = null;
+            String sha1 = null;
+            for (final String hostPin : hostPins) {
+                if (hostPin.startsWith(CertificatePin.SHA256_PREFIX)) {
+                    if (sha256 == null) {
+                        sha256 = pin(certificate);
+                    }
+                    if (hostPin.equals(sha256)) {
+                        return;
+                    }
+                } else if (hostPin.startsWith(CertificatePin.SHA1_PREFIX)) {
+                    if (sha1 == null) {
+                        sha1 = sha1Pin(certificate);
+                    }
+                    if (hostPin.equals(sha1)) {
+                        return;
+                    }
+                }
+            }
+        }
+        throw new ProtocolException("Certificate pin does not match " + host);
+    }
+
+    /**
+     * Cleans the chain with an adapter when one is configured.
+     *
+     * @param host         normalized peer host supplied to the cleaner
+     * @param certificates certificate chain to wrap or clean
+     * @return cleaned chain
+     */
+    private CertificateChain cleanChain(final String host, final List<Certificate> certificates) {
+        if (chainCleaner == null) {
+            return CertificateChain.of(certificates);
+        }
+        return chainCleaner.clean(certificates, host);
+    }
+
+    /**
+     * Extracts a simple CN from the subject DN.
+     *
+     * @param certificate X.509 certificate whose subject DN is inspected
+     * @return common name or null
+     */
+    private static String commonName(final X509Certificate certificate) {
+        final String subject = certificate.getSubjectX500Principal().getName();
+        for (final String part : subject.split(Symbol.COMMA)) {
+            final String trimmed = part.trim();
+            if (trimmed.regionMatches(true, Normal._0, "CN=", Normal._0, Normal._3)) {
+                return trimmed.substring(Normal._3).trim();
+            }
+        }
+        return null;
     }
 
     /**
@@ -169,44 +378,6 @@ public class CertificatePolicy implements Policy {
     }
 
     /**
-     * Converts certificates to X509 certificates.
-     *
-     * @param chain certificate chain
-     * @return X509 certificates
-     */
-    private static X509Certificate[] x509Certificates(final List<Certificate> chain) {
-        final X509Certificate[] certificates = new X509Certificate[chain.size()];
-        for (int i = 0; i < chain.size(); i++) {
-            final Certificate certificate = chain.get(i);
-            if (!(certificate instanceof X509Certificate x509)) {
-                throw new ProtocolException("Certificate chain must contain X509 certificates");
-            }
-            certificates[i] = x509;
-        }
-        return certificates;
-    }
-
-    /**
-     * Computes a certificate pin.
-     *
-     * @param certificate certificate whose subject public key is hashed
-     * @return SHA-256 certificate pin string
-     */
-    public static String pin(final Certificate certificate) {
-        return CertificatePin.sha256(certificate);
-    }
-
-    /**
-     * Computes a SHA-1 certificate pin string.
-     *
-     * @param certificate certificate whose subject public key is hashed
-     * @return SHA-1 certificate pin string
-     */
-    public static String sha1Pin(final Certificate certificate) {
-        return CertificatePin.sha1(certificate);
-    }
-
-    /**
      * Loads the default X509 trust manager.
      *
      * @return trust manager
@@ -217,6 +388,48 @@ public class CertificatePolicy implements Policy {
             throw new ProtocolException("Default X509 trust manager is not available");
         }
         return trustManager;
+    }
+
+    /**
+     * Matches a DNS name with optional single-label wildcard support.
+     *
+     * @param host    normalized host
+     * @param pattern certificate DNS pattern
+     * @return true when matched
+     */
+    private static boolean matchDns(final String host, final String pattern) {
+        final String value = StringKit.toLowerCase(pattern);
+        if (!value.startsWith("*.")) {
+            return host.equals(value);
+        }
+        final String suffix = value.substring(1);
+        if (!host.endsWith(suffix)) {
+            return false;
+        }
+        final String prefix = host.substring(0, host.length() - suffix.length());
+        return !prefix.isEmpty() && prefix.indexOf(Symbol.C_DOT) < 0;
+    }
+
+    /**
+     * Returns pins that apply to a concrete host.
+     *
+     * @param host normalized concrete peer host
+     * @return matching pins
+     */
+    private Set<String> matchingPins(final String host) {
+        final LinkedHashSet<String> matched = new LinkedHashSet<>();
+        final Set<String> exact = pins.get(host);
+        if (exact != null) {
+            matched.addAll(exact);
+        }
+        final int dot = host.indexOf(Symbol.C_DOT);
+        if (dot > 0 && dot < host.length() - 1) {
+            final Set<String> wildcard = pins.get("*." + host.substring(dot + 1));
+            if (wildcard != null) {
+                matched.addAll(wildcard);
+            }
+        }
+        return Set.copyOf(matched);
     }
 
     /**
@@ -231,6 +444,16 @@ public class CertificatePolicy implements Policy {
             throw new ValidateException("Certificate host must not contain wildcards");
         }
         return normalized;
+    }
+
+    /**
+     * Validates a pin.
+     *
+     * @param pin candidate SHA-256 or SHA-1 pin string
+     * @return validated canonical pin string
+     */
+    private static String validatePin(final String pin) {
+        return CertificatePin.validate(pin);
     }
 
     /**
@@ -255,16 +478,6 @@ public class CertificatePolicy implements Policy {
             throw new ValidateException("Certificate pin wildcard must start with *.");
         }
         return normalized;
-    }
-
-    /**
-     * Validates a pin.
-     *
-     * @param pin candidate SHA-256 or SHA-1 pin string
-     * @return validated canonical pin string
-     */
-    private static String validatePin(final String pin) {
-        return CertificatePin.validate(pin);
     }
 
     /**
@@ -306,234 +519,21 @@ public class CertificatePolicy implements Policy {
     }
 
     /**
-     * Matches a DNS name with optional single-label wildcard support.
+     * Converts certificates to X509 certificates.
      *
-     * @param host    normalized host
-     * @param pattern certificate DNS pattern
-     * @return true when matched
-     */
-    private static boolean matchDns(final String host, final String pattern) {
-        final String value = StringKit.toLowerCase(pattern);
-        if (!value.startsWith("*.")) {
-            return host.equals(value);
-        }
-        final String suffix = value.substring(1);
-        if (!host.endsWith(suffix)) {
-            return false;
-        }
-        final String prefix = host.substring(0, host.length() - suffix.length());
-        return !prefix.isEmpty() && prefix.indexOf(Symbol.C_DOT) < 0;
-    }
-
-    /**
-     * Extracts a simple CN from the subject DN.
-     *
-     * @param certificate X.509 certificate whose subject DN is inspected
-     * @return common name or null
-     */
-    private static String commonName(final X509Certificate certificate) {
-        final String subject = certificate.getSubjectX500Principal().getName();
-        for (final String part : subject.split(Symbol.COMMA)) {
-            final String trimmed = part.trim();
-            if (trimmed.regionMatches(true, Normal._0, "CN=", Normal._0, Normal._3)) {
-                return trimmed.substring(Normal._3).trim();
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Adds this policy to an immutable option snapshot.
-     *
-     * @param options option source
-     * @return updated option snapshot
-     */
-    @Override
-    public Options from(final Options options) {
-        return Assert.notNull(options, () -> new ValidateException("Options must not be null")).with(OPTION, this);
-    }
-
-    /**
-     * Cleans and verifies a certificate chain.
-     *
-     * @param host  peer host used by chain cleaning and diagnostics
      * @param chain certificate chain
-     * @return cleaned certificate chain
+     * @return X509 certificates
      */
-    public CertificateChain clean(final String host, final List<Certificate> chain) {
-        final String normalized = validateHost(host);
-        if (chain == null || chain.isEmpty() || chain.stream().anyMatch(certificate -> certificate == null)) {
-            throw new ValidateException("Certificate chain must be non-null, non-empty, and contain no null elements");
-        }
-        final X509Certificate[] certificates = x509Certificates(chain);
-        final CertificateChain cleaned = cleanChain(normalized, List.of(certificates));
-        if (!trustAll) {
-            try {
-                final X509Certificate[] cleanedCertificates = x509Certificates(cleaned.certificates());
-                trustManager
-                        .checkServerTrusted(cleanedCertificates, cleanedCertificates[0].getPublicKey().getAlgorithm());
-            } catch (final CertificateException e) {
-                throw new ProtocolException("Untrusted certificate chain for " + normalized, e);
+    private static X509Certificate[] x509Certificates(final List<Certificate> chain) {
+        final X509Certificate[] certificates = new X509Certificate[chain.size()];
+        for (int i = 0; i < chain.size(); i++) {
+            final Certificate certificate = chain.get(i);
+            if (!(certificate instanceof X509Certificate x509)) {
+                throw new ProtocolException("Certificate chain must contain X509 certificates");
             }
+            certificates[i] = x509;
         }
-        return cleaned;
-    }
-
-    /**
-     * Checks a certificate chain against this policy.
-     *
-     * @param host  peer host used for trust, hostname, and pin validation
-     * @param chain certificate chain
-     */
-    public void check(final String host, final CertificateChain chain) {
-        final String normalized = validateHost(host);
-        Assert.notNull(chain, () -> new ValidateException("Certificate chain must not be null"));
-        final CertificateChain cleaned = clean(normalized, chain.certificates());
-        checkPeer(normalized, cleaned);
-    }
-
-    /**
-     * Checks a peer chain after the SSL context has accepted it.
-     *
-     * @param host  peer host used for hostname and pin validation
-     * @param chain peer certificate chain
-     */
-    public void checkPeer(final String host, final CertificateChain chain) {
-        final String normalized = validateHost(host);
-        final CertificateChain checkedChain = Assert
-                .notNull(chain, () -> new ValidateException("Certificate chain must not be null"));
-        final CertificateChain checked = chainCleaner == null ? checkedChain
-                : cleanChain(normalized, checkedChain.certificates());
-        final Certificate leaf = checked.leaf();
-        if (hostnameVerify && leaf instanceof X509Certificate x509 && !verifyHostname(normalized, x509)) {
-            throw new ProtocolException("Certificate hostname does not match " + normalized);
-        }
-        checkPins(normalized, checked);
-    }
-
-    /**
-     * Returns configured trust manager.
-     *
-     * @return X.509 trust manager used for chain validation
-     */
-    public X509TrustManager trustManager() {
-        return trustManager;
-    }
-
-    /**
-     * Returns whether hostname verification is enabled.
-     *
-     * @return true when enabled
-     */
-    public boolean hostnameVerify() {
-        return hostnameVerify;
-    }
-
-    /**
-     * Returns whether this policy trusts all chains.
-     *
-     * @return true when trust-all is enabled
-     */
-    public boolean trustAll() {
-        return trustAll;
-    }
-
-    /**
-     * Returns configured chain cleaner.
-     *
-     * @return configured chain cleaner, or {@code null} when cleaning is disabled
-     */
-    public CertificateChainCleaner chainCleaner() {
-        return chainCleaner;
-    }
-
-    /**
-     * Returns configured pins.
-     *
-     * @return pins by host pattern
-     */
-    public Map<String, Set<String>> pins() {
-        return pins;
-    }
-
-    /**
-     * Returns this policy's stable, non-sensitive TLS context reuse identity.
-     *
-     * @return explicit shared token, or this policy instance when no token is configured
-     */
-    public Object reuseIdentity() {
-        return explicitReuseIdentity == null ? this : explicitReuseIdentity;
-    }
-
-    /**
-     * Cleans the chain with an adapter when one is configured.
-     *
-     * @param host         normalized peer host supplied to the cleaner
-     * @param certificates certificate chain to wrap or clean
-     * @return cleaned chain
-     */
-    private CertificateChain cleanChain(final String host, final List<Certificate> certificates) {
-        if (chainCleaner == null) {
-            return CertificateChain.of(certificates);
-        }
-        return chainCleaner.clean(certificates, host);
-    }
-
-    /**
-     * Checks configured pins.
-     *
-     * @param host  normalized peer host whose exact and wildcard pins are selected
-     * @param chain certificate chain
-     */
-    private void checkPins(final String host, final CertificateChain chain) {
-        final Set<String> hostPins = matchingPins(host);
-        if (hostPins.isEmpty()) {
-            return;
-        }
-        for (final Certificate certificate : chain.certificates()) {
-            String sha256 = null;
-            String sha1 = null;
-            for (final String hostPin : hostPins) {
-                if (hostPin.startsWith(CertificatePin.SHA256_PREFIX)) {
-                    if (sha256 == null) {
-                        sha256 = pin(certificate);
-                    }
-                    if (hostPin.equals(sha256)) {
-                        return;
-                    }
-                } else if (hostPin.startsWith(CertificatePin.SHA1_PREFIX)) {
-                    if (sha1 == null) {
-                        sha1 = sha1Pin(certificate);
-                    }
-                    if (hostPin.equals(sha1)) {
-                        return;
-                    }
-                }
-            }
-        }
-        throw new ProtocolException("Certificate pin does not match " + host);
-    }
-
-    /**
-     * Returns pins that apply to a concrete host.
-     *
-     * @param host normalized concrete peer host
-     * @return matching pins
-     */
-    private Set<String> matchingPins(final String host) {
-        final LinkedHashSet<String> matched = new LinkedHashSet<>();
-        final Set<String> exact = pins.get(host);
-        if (exact != null) {
-            matched.addAll(exact);
-        }
-        final int dot = host.indexOf(Symbol.C_DOT);
-        if (dot > 0 && dot < host.length() - 1) {
-            final Set<String> wildcard = pins.get("*." + host.substring(dot + 1));
-            if (wildcard != null) {
-                matched.addAll(wildcard);
-            }
-        }
-        return Set.copyOf(matched);
+        return certificates;
     }
 
     /**
@@ -584,6 +584,41 @@ public class CertificatePolicy implements Policy {
         }
 
         /**
+         * Builds a certificate policy.
+         *
+         * @return immutable certificate policy snapshot
+         */
+        public CertificatePolicy build() {
+            if (trustAll && (!pins.isEmpty() || hostnameVerify)) {
+                throw new ValidateException("Trust-all policy cannot be combined with hostname verification or pins");
+            }
+            return new CertificatePolicy(trustManager, hostnameVerify, pins, trustAll, chainCleaner, reuseIdentity);
+        }
+
+        /**
+         * Sets a chain cleaner.
+         *
+         * @param chainCleaner chain cleaner
+         * @return this builder
+         */
+        public Builder chainCleaner(final CertificateChainCleaner chainCleaner) {
+            this.chainCleaner = Assert
+                    .notNull(chainCleaner, () -> new ValidateException("Certificate chain cleaner must not be null"));
+            return this;
+        }
+
+        /**
+         * Sets hostname verification.
+         *
+         * @param enabled true when enabled
+         * @return this builder
+         */
+        public Builder hostnameVerify(final boolean enabled) {
+            this.hostnameVerify = enabled;
+            return this;
+        }
+
+        /**
          * Adds a certificate pin.
          *
          * @param host exact host or single-label wildcard pattern
@@ -602,25 +637,14 @@ public class CertificatePolicy implements Policy {
         }
 
         /**
-         * Sets a trust manager.
+         * Explicitly declares this policy equivalent to other policies built with the same opaque token.
          *
-         * @param trustManager trust manager
+         * @param reuseIdentity shared reuse identity
          * @return this builder
          */
-        public Builder trustManager(final X509TrustManager trustManager) {
-            this.trustManager = Assert
-                    .notNull(trustManager, () -> new ValidateException("Trust manager must not be null"));
-            return this;
-        }
-
-        /**
-         * Sets hostname verification.
-         *
-         * @param enabled true when enabled
-         * @return this builder
-         */
-        public Builder hostnameVerify(final boolean enabled) {
-            this.hostnameVerify = enabled;
+        public Builder reuseIdentity(final ReuseIdentity reuseIdentity) {
+            this.reuseIdentity = Assert
+                    .notNull(reuseIdentity, () -> new ValidateException("Reuse identity must not be null"));
             return this;
         }
 
@@ -636,26 +660,14 @@ public class CertificatePolicy implements Policy {
         }
 
         /**
-         * Sets a chain cleaner.
+         * Sets a trust manager.
          *
-         * @param chainCleaner chain cleaner
+         * @param trustManager trust manager
          * @return this builder
          */
-        public Builder chainCleaner(final CertificateChainCleaner chainCleaner) {
-            this.chainCleaner = Assert
-                    .notNull(chainCleaner, () -> new ValidateException("Certificate chain cleaner must not be null"));
-            return this;
-        }
-
-        /**
-         * Explicitly declares this policy equivalent to other policies built with the same opaque token.
-         *
-         * @param reuseIdentity shared reuse identity
-         * @return this builder
-         */
-        public Builder reuseIdentity(final ReuseIdentity reuseIdentity) {
-            this.reuseIdentity = Assert
-                    .notNull(reuseIdentity, () -> new ValidateException("Reuse identity must not be null"));
+        public Builder trustManager(final X509TrustManager trustManager) {
+            this.trustManager = Assert
+                    .notNull(trustManager, () -> new ValidateException("Trust manager must not be null"));
             return this;
         }
 
@@ -669,18 +681,6 @@ public class CertificatePolicy implements Policy {
             this.chainCleaner = CertificateChainCleaner.of(caCerts);
             this.trustManager = new RootTrustManager(caCerts);
             return this;
-        }
-
-        /**
-         * Builds a certificate policy.
-         *
-         * @return immutable certificate policy snapshot
-         */
-        public CertificatePolicy build() {
-            if (trustAll && (!pins.isEmpty() || hostnameVerify)) {
-                throw new ValidateException("Trust-all policy cannot be combined with hostname verification or pins");
-            }
-            return new CertificatePolicy(trustManager, hostnameVerify, pins, trustAll, chainCleaner, reuseIdentity);
         }
 
     }

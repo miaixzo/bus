@@ -47,15 +47,6 @@ public class Filter2DParams {
     }
 
     /**
-     * Returns the opaque native handle associated with this Java wrapper.
-     *
-     * @return the opaque native handle
-     */
-    public long getNativeObjAddr() {
-        return nativeObj;
-    }
-
-    /**
      * Creates a Java wrapper for an existing native handle. This bridge is intended for binding and subclass
      * integration; the address must identify the native handle expected by this wrapper.
      *
@@ -76,30 +67,12 @@ public class Filter2DParams {
     }
 
     /**
-     * Sets horizontal kernel-anchor coordinate; a negative value selects the default anchor.
-     *
-     * @param anchorX horizontal kernel-anchor coordinate; a negative value selects the default anchor
-     */
-    public void set_anchorX(int anchorX) {
-        set_anchorX_0(nativeObj, anchorX);
-    }
-
-    /**
      * Returns vertical kernel-anchor coordinate; a negative value selects the default anchor.
      *
      * @return vertical kernel-anchor coordinate; a negative value selects the default anchor
      */
     public int get_anchorY() {
         return get_anchorY_0(nativeObj);
-    }
-
-    /**
-     * Sets vertical kernel-anchor coordinate; a negative value selects the default anchor.
-     *
-     * @param anchorY vertical kernel-anchor coordinate; a negative value selects the default anchor
-     */
-    public void set_anchorY(int anchorY) {
-        set_anchorY_0(nativeObj, anchorY);
     }
 
     /**
@@ -112,30 +85,12 @@ public class Filter2DParams {
     }
 
     /**
-     * Sets border extrapolation mode used by the filter.
-     *
-     * @param borderType pixel extrapolation mode at the image boundary
-     */
-    public void set_borderType(int borderType) {
-        set_borderType_0(nativeObj, borderType);
-    }
-
-    /**
      * Returns destination channel depth; a negative value keeps the source depth.
      *
      * @return destination channel depth; a negative value keeps the source depth
      */
     public int get_ddepth() {
         return get_ddepth_0(nativeObj);
-    }
-
-    /**
-     * Sets destination channel depth; a negative value keeps the source depth.
-     *
-     * @param ddepth desired destination element depth
-     */
-    public void set_ddepth(int ddepth) {
-        set_ddepth_0(nativeObj, ddepth);
     }
 
     /**
@@ -148,21 +103,66 @@ public class Filter2DParams {
     }
 
     /**
-     * Sets multiplicative factor applied by the filter.
-     *
-     * @param scale multiplicative scale applied by the operation
-     */
-    public void set_scale(double scale) {
-        set_scale_0(nativeObj, scale);
-    }
-
-    /**
      * Returns additive offset applied after scaling.
      *
      * @return additive offset applied after scaling
      */
     public double get_shift() {
         return get_shift_0(nativeObj);
+    }
+
+    /**
+     * Returns the opaque native handle associated with this Java wrapper.
+     *
+     * @return the opaque native handle
+     */
+    public long getNativeObjAddr() {
+        return nativeObj;
+    }
+
+    /**
+     * Sets horizontal kernel-anchor coordinate; a negative value selects the default anchor.
+     *
+     * @param anchorX horizontal kernel-anchor coordinate; a negative value selects the default anchor
+     */
+    public void set_anchorX(int anchorX) {
+        set_anchorX_0(nativeObj, anchorX);
+    }
+
+    /**
+     * Sets vertical kernel-anchor coordinate; a negative value selects the default anchor.
+     *
+     * @param anchorY vertical kernel-anchor coordinate; a negative value selects the default anchor
+     */
+    public void set_anchorY(int anchorY) {
+        set_anchorY_0(nativeObj, anchorY);
+    }
+
+    /**
+     * Sets border extrapolation mode used by the filter.
+     *
+     * @param borderType pixel extrapolation mode at the image boundary
+     */
+    public void set_borderType(int borderType) {
+        set_borderType_0(nativeObj, borderType);
+    }
+
+    /**
+     * Sets destination channel depth; a negative value keeps the source depth.
+     *
+     * @param ddepth desired destination element depth
+     */
+    public void set_ddepth(int ddepth) {
+        set_ddepth_0(nativeObj, ddepth);
+    }
+
+    /**
+     * Sets multiplicative factor applied by the filter.
+     *
+     * @param scale multiplicative scale applied by the operation
+     */
+    public void set_scale(double scale) {
+        set_scale_0(nativeObj, scale);
     }
 
     /**
@@ -175,20 +175,19 @@ public class Filter2DParams {
     }
 
     /**
+     * Deletes the native binding handle after the owning Java wrapper becomes unreachable.
+     *
+     * @param nativeObj native binding handle of this {@code Filter2DParams} instance
+     */
+    private static native void delete(long nativeObj);
+
+    /**
      * Native implementation of {@link org.miaixz.bus.opencv.imgproc.Filter2DParams#get_anchorX()}.
      *
      * @param nativeObj native binding handle of this {@code Filter2DParams} instance
      * @return horizontal kernel-anchor coordinate; a negative value selects the default anchor
      */
     private static native int get_anchorX_0(long nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.Filter2DParams#set_anchorX(int)}.
-     *
-     * @param nativeObj native binding handle of this {@code Filter2DParams} instance
-     * @param anchorX   horizontal kernel-anchor coordinate; a negative value selects the default anchor
-     */
-    private static native void set_anchorX_0(long nativeObj, int anchorX);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.imgproc.Filter2DParams#get_anchorY()}.
@@ -199,28 +198,12 @@ public class Filter2DParams {
     private static native int get_anchorY_0(long nativeObj);
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.Filter2DParams#set_anchorY(int)}.
-     *
-     * @param nativeObj native binding handle of this {@code Filter2DParams} instance
-     * @param anchorY   vertical kernel-anchor coordinate; a negative value selects the default anchor
-     */
-    private static native void set_anchorY_0(long nativeObj, int anchorY);
-
-    /**
      * Native implementation of {@link org.miaixz.bus.opencv.imgproc.Filter2DParams#get_borderType()}.
      *
      * @param nativeObj native binding handle of this {@code Filter2DParams} instance
      * @return border extrapolation mode used by the filter
      */
     private static native int get_borderType_0(long nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.Filter2DParams#set_borderType(int)}.
-     *
-     * @param nativeObj  native binding handle of this {@code Filter2DParams} instance
-     * @param borderType pixel extrapolation mode at the image boundary
-     */
-    private static native void set_borderType_0(long nativeObj, int borderType);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.imgproc.Filter2DParams#get_ddepth()}.
@@ -231,28 +214,12 @@ public class Filter2DParams {
     private static native int get_ddepth_0(long nativeObj);
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.Filter2DParams#set_ddepth(int)}.
-     *
-     * @param nativeObj native binding handle of this {@code Filter2DParams} instance
-     * @param ddepth    desired destination element depth
-     */
-    private static native void set_ddepth_0(long nativeObj, int ddepth);
-
-    /**
      * Native implementation of {@link org.miaixz.bus.opencv.imgproc.Filter2DParams#get_scale()}.
      *
      * @param nativeObj native binding handle of this {@code Filter2DParams} instance
      * @return multiplicative factor applied by the filter
      */
     private static native double get_scale_0(long nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.Filter2DParams#set_scale(double)}.
-     *
-     * @param nativeObj native binding handle of this {@code Filter2DParams} instance
-     * @param scale     multiplicative scale applied by the operation
-     */
-    private static native void set_scale_0(long nativeObj, double scale);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.imgproc.Filter2DParams#get_shift()}.
@@ -263,18 +230,51 @@ public class Filter2DParams {
     private static native double get_shift_0(long nativeObj);
 
     /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.Filter2DParams#set_anchorX(int)}.
+     *
+     * @param nativeObj native binding handle of this {@code Filter2DParams} instance
+     * @param anchorX   horizontal kernel-anchor coordinate; a negative value selects the default anchor
+     */
+    private static native void set_anchorX_0(long nativeObj, int anchorX);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.Filter2DParams#set_anchorY(int)}.
+     *
+     * @param nativeObj native binding handle of this {@code Filter2DParams} instance
+     * @param anchorY   vertical kernel-anchor coordinate; a negative value selects the default anchor
+     */
+    private static native void set_anchorY_0(long nativeObj, int anchorY);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.Filter2DParams#set_borderType(int)}.
+     *
+     * @param nativeObj  native binding handle of this {@code Filter2DParams} instance
+     * @param borderType pixel extrapolation mode at the image boundary
+     */
+    private static native void set_borderType_0(long nativeObj, int borderType);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.Filter2DParams#set_ddepth(int)}.
+     *
+     * @param nativeObj native binding handle of this {@code Filter2DParams} instance
+     * @param ddepth    desired destination element depth
+     */
+    private static native void set_ddepth_0(long nativeObj, int ddepth);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.Filter2DParams#set_scale(double)}.
+     *
+     * @param nativeObj native binding handle of this {@code Filter2DParams} instance
+     * @param scale     multiplicative scale applied by the operation
+     */
+    private static native void set_scale_0(long nativeObj, double scale);
+
+    /**
      * Native implementation of {@link org.miaixz.bus.opencv.imgproc.Filter2DParams#set_shift(double)}.
      *
      * @param nativeObj native binding handle of this {@code Filter2DParams} instance
      * @param shift     additive offset applied after the multiplicative scale
      */
     private static native void set_shift_0(long nativeObj, double shift);
-
-    /**
-     * Deletes the native binding handle after the owning Java wrapper becomes unreachable.
-     *
-     * @param nativeObj native binding handle of this {@code Filter2DParams} instance
-     */
-    private static native void delete(long nativeObj);
 
 }

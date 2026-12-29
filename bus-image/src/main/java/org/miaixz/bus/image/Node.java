@@ -161,6 +161,148 @@ public class Node {
     }
 
     /**
+     * Builds a {@code Node} instance representing the local peer from a DICOM {@code Association}.
+     *
+     * @param as The active DICOM association.
+     * @return A new {@code Node} object representing the local AE.
+     */
+    public static Node buildLocalDicomNode(Association as) {
+        String ip = null;
+        InetAddress address = as.getSocket().getLocalAddress();
+        if (address != null) {
+            ip = address.getHostAddress();
+        }
+        return new Node(as.getLocalAET(), ip, as.getSocket().getLocalPort());
+    }
+
+    /**
+     * Builds a {@code Node} instance representing the remote peer from a DICOM {@code Association}.
+     *
+     * @param as The active DICOM association.
+     * @return A new {@code Node} object representing the remote AE.
+     */
+    public static Node buildRemoteDicomNode(Association as) {
+        String ip = null;
+        InetAddress address = as.getSocket().getInetAddress();
+        if (address != null) {
+            ip = address.getHostAddress();
+        }
+        return new Node(as.getRemoteAET(), ip, as.getSocket().getPort());
+    }
+
+    /**
+     * Converts a given hostname into its IP address representation. If the hostname cannot be resolved, it logs an
+     * error and returns the original hostname if it's not empty, otherwise defaults to "127.0.0.1".
+     *
+     * @param hostname The hostname to convert.
+     * @return The resolved IP address as a string, or a fallback value.
+     */
+    public static String convertToIP(String hostname) {
+        try {
+            return InetAddress.getByName(hostname).getHostAddress();
+        } catch (UnknownHostException e) {
+            Logger.error(false, "Image", "Cannot resolve hostname", e);
+        }
+        return StringKit.hasText(hostname) ? hostname : "127.0.0.1";
+    }
+
+    /**
+     * Indicates whether some other object is "equal to" this one. Two nodes are considered equal if they have the same
+     * AE Title, hostname, and port.
+     *
+     * @param o The reference object with which to compare.
+     * @return {@code true} if this object is the same as the o argument; {@code false} otherwise.
+     */
+    @Override
+    public boolean equals(Object o) {
+        if (this == o)
+            return true;
+        if (o == null || getClass() != o.getClass())
+            return false;
+        Node node = (Node) o;
+        return aet.equals(node.aet) && Objects.equals(hostname, node.hostname) && Objects.equals(port, node.port);
+    }
+
+    /**
+     * Compares this node's hostname with another hostname. The comparison is done after attempting to resolve both
+     * hostnames to their IP addresses to ensure a canonical match.
+     *
+     * @param anotherHostname The hostname to compare against.
+     * @return {@code true} if the hostnames are considered equal, {@code false} otherwise.
+     */
+    public boolean equalsHostname(String anotherHostname) {
+        if (Objects.equals(hostname, anotherHostname)) {
+            return true;
+        }
+        return convertToIP(hostname).equals(convertToIP(anotherHostname));
+    }
+
+    /**
+     * Gets the AE Title of this node.
+     *
+     * @return The AE Title.
+     */
+    public String getAet() {
+        return aet;
+    }
+
+    /**
+     * Gets the human-readable description of this node.
+     *
+     * @return The description.
+     */
+    public String getDescription() {
+        return description;
+    }
+
+    /**
+     * Gets the hostname of this node.
+     *
+     * @return The hostname or IP address.
+     */
+    public String getHostname() {
+        return hostname;
+    }
+
+    /**
+     * Gets the unique identifier of this node.
+     *
+     * @return The identifier.
+     */
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * Gets the port number of this node.
+     *
+     * @return The port number.
+     */
+    public Integer getPort() {
+        return port;
+    }
+
+    /**
+     * Returns a hash code value for the object. This method is supported for the benefit of hash tables such as those
+     * provided by {@link java.util.HashMap}.
+     *
+     * @return A hash code value for this object, based on AE Title, hostname, and port.
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(aet, hostname, port);
+    }
+
+    /**
+     * Checks if hostname validation is enabled for this node.
+     *
+     * @return {@code true} if hostname validation is enabled, {@code false} otherwise.
+     */
+    public boolean isValidateHostname() {
+        return validateHostname;
+    }
+
+    /**
      * Creates a node with only an AE Title.
      *
      * @param aet The Application Entity Title.
@@ -180,6 +322,16 @@ public class Node {
      */
     public static Node of(String aet, String hostname, Integer port) {
         return new Node(aet, hostname, port);
+    }
+
+    /**
+     * Returns a string representation of the node.
+     *
+     * @return A string containing the hostname, AE Title, and port of the node.
+     */
+    @Override
+    public String toString() {
+        return "Host=" + hostname + " AET=" + aet + " Port=" + port;
     }
 
     /**
@@ -218,158 +370,6 @@ public class Node {
         if (port != null && (port < 1 || port > 65535)) {
             throw new IllegalArgumentException("Port is out of bound");
         }
-    }
-
-    /**
-     * Converts a given hostname into its IP address representation. If the hostname cannot be resolved, it logs an
-     * error and returns the original hostname if it's not empty, otherwise defaults to "127.0.0.1".
-     *
-     * @param hostname The hostname to convert.
-     * @return The resolved IP address as a string, or a fallback value.
-     */
-    public static String convertToIP(String hostname) {
-        try {
-            return InetAddress.getByName(hostname).getHostAddress();
-        } catch (UnknownHostException e) {
-            Logger.error(false, "Image", "Cannot resolve hostname", e);
-        }
-        return StringKit.hasText(hostname) ? hostname : "127.0.0.1";
-    }
-
-    /**
-     * Builds a {@code Node} instance representing the local peer from a DICOM {@code Association}.
-     *
-     * @param as The active DICOM association.
-     * @return A new {@code Node} object representing the local AE.
-     */
-    public static Node buildLocalDicomNode(Association as) {
-        String ip = null;
-        InetAddress address = as.getSocket().getLocalAddress();
-        if (address != null) {
-            ip = address.getHostAddress();
-        }
-        return new Node(as.getLocalAET(), ip, as.getSocket().getLocalPort());
-    }
-
-    /**
-     * Builds a {@code Node} instance representing the remote peer from a DICOM {@code Association}.
-     *
-     * @param as The active DICOM association.
-     * @return A new {@code Node} object representing the remote AE.
-     */
-    public static Node buildRemoteDicomNode(Association as) {
-        String ip = null;
-        InetAddress address = as.getSocket().getInetAddress();
-        if (address != null) {
-            ip = address.getHostAddress();
-        }
-        return new Node(as.getRemoteAET(), ip, as.getSocket().getPort());
-    }
-
-    /**
-     * Gets the unique identifier of this node.
-     *
-     * @return The identifier.
-     */
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Gets the human-readable description of this node.
-     *
-     * @return The description.
-     */
-    public String getDescription() {
-        return description;
-    }
-
-    /**
-     * Gets the AE Title of this node.
-     *
-     * @return The AE Title.
-     */
-    public String getAet() {
-        return aet;
-    }
-
-    /**
-     * Gets the hostname of this node.
-     *
-     * @return The hostname or IP address.
-     */
-    public String getHostname() {
-        return hostname;
-    }
-
-    /**
-     * Gets the port number of this node.
-     *
-     * @return The port number.
-     */
-    public Integer getPort() {
-        return port;
-    }
-
-    /**
-     * Checks if hostname validation is enabled for this node.
-     *
-     * @return {@code true} if hostname validation is enabled, {@code false} otherwise.
-     */
-    public boolean isValidateHostname() {
-        return validateHostname;
-    }
-
-    /**
-     * Compares this node's hostname with another hostname. The comparison is done after attempting to resolve both
-     * hostnames to their IP addresses to ensure a canonical match.
-     *
-     * @param anotherHostname The hostname to compare against.
-     * @return {@code true} if the hostnames are considered equal, {@code false} otherwise.
-     */
-    public boolean equalsHostname(String anotherHostname) {
-        if (Objects.equals(hostname, anotherHostname)) {
-            return true;
-        }
-        return convertToIP(hostname).equals(convertToIP(anotherHostname));
-    }
-
-    /**
-     * Indicates whether some other object is "equal to" this one. Two nodes are considered equal if they have the same
-     * AE Title, hostname, and port.
-     *
-     * @param o The reference object with which to compare.
-     * @return {@code true} if this object is the same as the o argument; {@code false} otherwise.
-     */
-    @Override
-    public boolean equals(Object o) {
-        if (this == o)
-            return true;
-        if (o == null || getClass() != o.getClass())
-            return false;
-        Node node = (Node) o;
-        return aet.equals(node.aet) && Objects.equals(hostname, node.hostname) && Objects.equals(port, node.port);
-    }
-
-    /**
-     * Returns a hash code value for the object. This method is supported for the benefit of hash tables such as those
-     * provided by {@link java.util.HashMap}.
-     *
-     * @return A hash code value for this object, based on AE Title, hostname, and port.
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(aet, hostname, port);
-    }
-
-    /**
-     * Returns a string representation of the node.
-     *
-     * @return A string containing the hostname, AE Title, and port of the node.
-     */
-    @Override
-    public String toString() {
-        return "Host=" + hostname + " AET=" + aet + " Port=" + port;
     }
 
 }

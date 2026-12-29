@@ -44,12 +44,19 @@ final class ContextCarrier {
     }
 
     /**
-     * Tests whether the current thread has an installed context frame.
+     * Removes the supplied frame after validating ownership and stack order.
      *
-     * @return {@code true} when a context frame is installed
+     * @param frame frame being closed
+     * @throws IllegalStateException when another thread closes the frame or scopes are closed out of order
      */
-    static boolean isPresent() {
-        return CURRENT.get() != null;
+    static void close(Frame frame) {
+        Assert.state(frame.owner == Thread.currentThread(), "Context scope must be closed by its owning thread");
+        Assert.state(CURRENT.get() == frame, "Context scopes must be closed in reverse installation order");
+        if (frame.previous == null) {
+            CURRENT.remove();
+        } else {
+            CURRENT.set(frame.previous);
+        }
     }
 
     /**
@@ -87,6 +94,15 @@ final class ContextCarrier {
     }
 
     /**
+     * Tests whether the current thread has an installed context frame.
+     *
+     * @return {@code true} when a context frame is installed
+     */
+    static boolean isPresent() {
+        return CURRENT.get() != null;
+    }
+
+    /**
      * Returns the current request binding, if any.
      *
      * @return scoped lookup or null
@@ -94,22 +110,6 @@ final class ContextCarrier {
     static SupplierX<Request> request() {
         Frame frame = CURRENT.get();
         return frame == null ? null : frame.request;
-    }
-
-    /**
-     * Removes the supplied frame after validating ownership and stack order.
-     *
-     * @param frame frame being closed
-     * @throws IllegalStateException when another thread closes the frame or scopes are closed out of order
-     */
-    static void close(Frame frame) {
-        Assert.state(frame.owner == Thread.currentThread(), "Context scope must be closed by its owning thread");
-        Assert.state(CURRENT.get() == frame, "Context scopes must be closed in reverse installation order");
-        if (frame.previous == null) {
-            CURRENT.remove();
-        } else {
-            CURRENT.set(frame.previous);
-        }
     }
 
     /**

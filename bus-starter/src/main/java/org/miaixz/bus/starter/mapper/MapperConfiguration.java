@@ -130,76 +130,6 @@ public class MapperConfiguration implements InitializingBean {
     }
 
     /**
-     * Creates the infrastructure processor that binds both default and user-supplied MyBatis factories to datasource
-     * dialect routing.
-     *
-     * @param dialectListeners lazy context-local dialect listener provider
-     * @return MyBatis factory dialect binding processor
-     */
-    @Bean
-    @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
-    public static DialectBinding dialectBinding(ObjectProvider<DialectListener> dialectListeners) {
-        return new DialectBinding(dialectListeners);
-    }
-
-    /**
-     * Adapts standard mapper sessions created from explicitly selected factories.
-     *
-     * @return mapper session binding processor
-     */
-    @Bean
-    @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
-    public static MapperSessionBinding mapperSessionBinding() {
-        return new MapperSessionBinding();
-    }
-
-    /**
-     * Registers the {@link BeanFactoryInitializationAotProcessor} that scans for {@link MapperFactoryBean} definitions
-     * and registers runtime hints.
-     * <p>
-     * <strong>JVM Mode:</strong> Instantiated but not executed (AOT processors are ignored) <strong>Native Image
-     * Mode:</strong> Executed during native-image compilation
-     *
-     * @param bindings early binding infrastructure available before configuration property post-processing
-     * @return the AOT processor bean
-     */
-    @Bean
-    @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
-    @ConditionalOnMissingBean(MapperAotProcessors.MyBatisBeanFactoryInitializationAotProcessor.class)
-    static MapperAotProcessors.MyBatisBeanFactoryInitializationAotProcessor myBatisBeanFactoryInitializationAotProcessor(
-            EnvironmentResolver bindings) {
-        MapperProperties properties = bindings.binder().bindOrCreate(GeniusBuilder.MAPPER, MapperProperties.class);
-        return new MapperAotProcessors.MyBatisBeanFactoryInitializationAotProcessor(properties);
-    }
-
-    /**
-     * Registers a BeanFactoryPostProcessor to fix MapperFactoryBean definitions at runtime.
-     * <p>
-     * This is needed when AOT-generated bean definitions set {@code mapperInterface} as a class name string.
-     *
-     * @return the bean factory post-processor
-     */
-    @Bean
-    @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
-    @ConditionalOnMissingBean(MapperAotProcessors.MapperInterfaceStringToClassConverter.class)
-    static MapperAotProcessors.MapperInterfaceStringToClassConverter mapperInterfaceStringToClassConverter() {
-        return new MapperAotProcessors.MapperInterfaceStringToClassConverter();
-    }
-
-    /**
-     * Creates the Mapper observer that synchronizes dialect state with JDBC route changes.
-     *
-     * @param dataSourceHolder application-context-scoped datasource routing state
-     * @return datasource route listener for Mapper dialects
-     */
-    @Bean(destroyMethod = "close")
-    @ConditionalOnMissingBean(DialectListener.class)
-    @ConditionalOnBean(DataSourceHolder.class)
-    public DialectListener dialectListener(DataSourceHolder dataSourceHolder) {
-        return new DialectListener(dataSourceHolder);
-    }
-
-    /**
      * Checks the configured MyBatis XML configuration resource after Spring has injected all properties.
      * <p>
      * The check only runs when {@code bus.mapper.check-config-location} is enabled and a config location is configured.
@@ -219,6 +149,56 @@ public class MapperConfiguration implements InitializingBean {
                 "Starter",
                 "Mapper configuration initialization started: customizerCount={}",
                 configurationCustomizers().size());
+    }
+
+    /**
+     * Adapts the authenticated application context when the application has not supplied its own tenant provider.
+     *
+     * @return context-backed tenant provider
+     */
+    @Bean
+    @ConditionalOnMissingBean(TenantProvider.class)
+    @ConditionalOnProperty(prefix = GeniusBuilder.MAPPER
+            + ".tenant", name = "enabled", havingValue = "true", matchIfMissing = false)
+    public TenantProvider contextTenantProvider() {
+        return new ContextTenantProvider();
+    }
+
+    /**
+     * Creates the infrastructure processor that binds both default and user-supplied MyBatis factories to datasource
+     * dialect routing.
+     *
+     * @param dialectListeners lazy context-local dialect listener provider
+     * @return MyBatis factory dialect binding processor
+     */
+    @Bean
+    @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
+    public static DialectBinding dialectBinding(ObjectProvider<DialectListener> dialectListeners) {
+        return new DialectBinding(dialectListeners);
+    }
+
+    /**
+     * Creates the Mapper observer that synchronizes dialect state with JDBC route changes.
+     *
+     * @param dataSourceHolder application-context-scoped datasource routing state
+     * @return datasource route listener for Mapper dialects
+     */
+    @Bean(destroyMethod = "close")
+    @ConditionalOnMissingBean(DialectListener.class)
+    @ConditionalOnBean(DataSourceHolder.class)
+    public DialectListener dialectListener(DataSourceHolder dataSourceHolder) {
+        return new DialectListener(dataSourceHolder);
+    }
+
+    /**
+     * Adapts standard mapper sessions created from explicitly selected factories.
+     *
+     * @return mapper session binding processor
+     */
+    @Bean
+    @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
+    public static MapperSessionBinding mapperSessionBinding() {
+        return new MapperSessionBinding();
     }
 
     /**
@@ -340,36 +320,36 @@ public class MapperConfiguration implements InitializingBean {
     }
 
     /**
-     * Adapts the authenticated application context when the application has not supplied its own tenant provider.
+     * Registers a BeanFactoryPostProcessor to fix MapperFactoryBean definitions at runtime.
+     * <p>
+     * This is needed when AOT-generated bean definitions set {@code mapperInterface} as a class name string.
      *
-     * @return context-backed tenant provider
+     * @return the bean factory post-processor
      */
     @Bean
-    @ConditionalOnMissingBean(TenantProvider.class)
-    @ConditionalOnProperty(prefix = GeniusBuilder.MAPPER
-            + ".tenant", name = "enabled", havingValue = "true", matchIfMissing = false)
-    public TenantProvider contextTenantProvider() {
-        return new ContextTenantProvider();
+    @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
+    @ConditionalOnMissingBean(MapperAotProcessors.MapperInterfaceStringToClassConverter.class)
+    static MapperAotProcessors.MapperInterfaceStringToClassConverter mapperInterfaceStringToClassConverter() {
+        return new MapperAotProcessors.MapperInterfaceStringToClassConverter();
     }
 
     /**
-     * Resolves mapper XML location patterns into Spring resources.
+     * Registers the {@link BeanFactoryInitializationAotProcessor} that scans for {@link MapperFactoryBean} definitions
+     * and registers runtime hints.
      * <p>
-     * This method lives in the starter configuration because it uses Spring resource resolution. The inherited
-     * {@code MapperOptions.mapperLocations} field remains a plain string configuration value.
+     * <strong>JVM Mode:</strong> Instantiated but not executed (AOT processors are ignored) <strong>Native Image
+     * Mode:</strong> Executed during native-image compilation
      *
-     * @return resolved mapper XML resources
+     * @param bindings early binding infrastructure available before configuration property post-processing
+     * @return the AOT processor bean
      */
-    private Resource[] resolveMapperLocations() {
-        MapperLocationResolver.Result result = MapperLocationResolver
-                .resolve(this.properties, mapperResourceResolver());
-        Logger.info(
-                false,
-                "Starter",
-                "Mapper runtime resources resolved: resourceCount={}, patterns={}",
-                result.resources().length,
-                result.patterns());
-        return result.resources();
+    @Bean
+    @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
+    @ConditionalOnMissingBean(MapperAotProcessors.MyBatisBeanFactoryInitializationAotProcessor.class)
+    static MapperAotProcessors.MyBatisBeanFactoryInitializationAotProcessor myBatisBeanFactoryInitializationAotProcessor(
+            EnvironmentResolver bindings) {
+        MapperProperties properties = bindings.binder().bindOrCreate(GeniusBuilder.MAPPER, MapperProperties.class);
+        return new MapperAotProcessors.MyBatisBeanFactoryInitializationAotProcessor(properties);
     }
 
     /**
@@ -394,6 +374,26 @@ public class MapperConfiguration implements InitializingBean {
             this.mapperResourceResolver = new PathMatchingResourcePatternResolver(this.resourceLoader);
         }
         return this.mapperResourceResolver;
+    }
+
+    /**
+     * Resolves mapper XML location patterns into Spring resources.
+     * <p>
+     * This method lives in the starter configuration because it uses Spring resource resolution. The inherited
+     * {@code MapperOptions.mapperLocations} field remains a plain string configuration value.
+     *
+     * @return resolved mapper XML resources
+     */
+    private Resource[] resolveMapperLocations() {
+        MapperLocationResolver.Result result = MapperLocationResolver
+                .resolve(this.properties, mapperResourceResolver());
+        Logger.info(
+                false,
+                "Starter",
+                "Mapper runtime resources resolved: resourceCount={}, patterns={}",
+                result.resources().length,
+                result.patterns());
+        return result.resources();
     }
 
     /**

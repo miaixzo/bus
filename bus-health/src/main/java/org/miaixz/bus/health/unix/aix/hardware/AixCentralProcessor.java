@@ -73,20 +73,6 @@ final class AixCentralProcessor extends AbstractCentralProcessor {
     private final SupplierX<Long> timebaseHz = Memoizer.memoize(() -> queryTimebaseHz(cpuTotal.get()));
 
     /**
-     * Measures the timebase frequency from boot ticks, with the POWER6 and later rate as a fallback.
-     *
-     * @param total the CPU totals from perfstat
-     * @return the timebase frequency in hertz
-     */
-    private static long queryTimebaseHz(perfstat_cpu_total_t total) {
-        long bootTicks = total.lbolt.longValue();
-        long hz = bootTicks > Normal._0 && total.tb_last > Normal._0
-                ? (long) (total.tb_last * (double) USER_HZ / bootTicks)
-                : 0L;
-        return hz >= Normal._1000 ? hz : 512_000_000L;
-    }
-
-    /**
      * The cpuProc value.
      */
     private final SupplierX<List<CpuRow>> cpuProc = Memoizer
@@ -98,34 +84,191 @@ final class AixCentralProcessor extends AbstractCentralProcessor {
     private perfstat_partition_config_t config;
 
     /**
-     * Queries the sbits.
+     * Opens a CPU statistics session that samples AIX perfstat counters without using cached snapshots.
      *
-     * @return the query sbits result
+     * @return a new, open CPU statistics session
      */
-    private static int querySbits() {
-        // read from /usr/include/sys/proc.h
-        for (String s : Builder.readFile("/usr/include/sys/proc.h")) {
-            if (s.contains("SBITS") && s.contains("#define")) {
-                return Parsing.parseLastInt(s, 16);
+    @Override
+    public CpuStats createStatsSession() {
+        return new QueryingCpuStats() {
+
+            /**
+             * Reads the system-wide context switch counter from a fresh perfstat sample.
+             *
+             * @return the cumulative context switch count, or {@code 0} if unavailable
+             */
+            @Override
+            protected long queryContextSwitches() {
+                return PerfstatCpu.queryCpuTotal().pswitch;
             }
-        }
-        return 16;
+
+            /**
+             * Reads the device and software interrupt counters from a fresh perfstat sample.
+             *
+             * @return the sum of the two interrupt counters
+             */
+            @Override
+            protected long queryInterrupts() {
+                perfstat_cpu_total_t cpu = PerfstatCpu.queryCpuTotal();
+                return cpu.devintrs + cpu.softintrs;
+            }
+
+            /**
+             * Reads native perfstat ticks for each logical processor.
+             *
+             * @return cumulative ticks in milliseconds, indexed by logical processor and tick type
+             */
+            @Override
+            protected long[][] queryProcessorCpuLoadTicks() {
+                return processorTicks(PerfstatBuffer.queryCpuRows());
+            }
+
+            /**
+             * Reads system-wide CPU ticks from the native perfstat CPU totals.
+             *
+             * @return cumulative CPU ticks by tick type, in milliseconds
+             */
+            @Override
+            protected long[] querySystemCpuLoadTicks() {
+                return systemTicks(PerfstatCpu.queryCpuTotal());
+            }
+
+        };
     }
 
     /**
-     * Parses the POWER generation from {@code prtconf}'s processor version line.
+     * Returns the system load average.
      *
-     * @param prtconf the {@code prtconf} output
-     * @return the POWER generation, or 0 if unavailable
+     * @param nelem the nelem
+     * @return the get system load average result
      */
-    private static int parsePowerVersion(List<String> prtconf) {
-        final String versionMarker = "Processor Version:";
-        for (String line : prtconf) {
-            if (line.startsWith(versionMarker)) {
-                return Parsing.getFirstIntValue(line.substring(versionMarker.length()));
+    @Override
+    public double[] getSystemLoadAverage(int nelem) {
+        if (nelem < 1 || nelem > 3) {
+            throw new IllegalArgumentException("Must include from one to three elements.");
+        }
+        double[] average = new double[nelem];
+        long[] loadavg = cpuTotal.get().loadavg;
+        for (int i = 0; i < nelem; i++) {
+            average[i] = loadavg[i] / (double) (1L << SBITS);
+        }
+        return average;
+    }
+
+    /**
+     * Queries the context switches.
+     *
+     * @return the query context switches result
+     */
+    @Override
+    public long queryContextSwitches() {
+        return cpuTotal.get().pswitch;
+    }
+
+    /**
+     * Queries the current freq.
+     *
+     * @return the query current freq result
+     */
+    @Override
+    public long[] queryCurrentFreq() {
+        // $ pmcycles -m
+        // CPU 0 runs at 4204 MHz
+        // CPU 1 runs at 4204 MHz
+        //
+        // ~/git/oshi$ pmcycles -m
+        // This machine runs at 1000 MHz
+
+        // The lsattr path is preferable when pmcycles requires root access.
+        // $ lsattr -El proc0
+        // frequency 3425000000 Processor Speed False
+
+        long[] freqs = new long[getLogicalProcessorCount()];
+        Arrays.fill(freqs, -1);
+        String freqMarker = "runs at";
+        int idx = 0;
+        for (final String checkLine : Executor.runNative("pmcycles -m")) {
+            if (checkLine.contains(freqMarker)) {
+                freqs[idx++] = Parsing.parseHertz(Parsing.getTextAfterString(checkLine, freqMarker).trim());
+                if (idx >= freqs.length) {
+                    break;
+                }
             }
         }
-        return 0;
+        return freqs;
+    }
+
+    /**
+     * Queries the interrupts.
+     *
+     * @return the query interrupts result
+     */
+    @Override
+    public long queryInterrupts() {
+        perfstat_cpu_total_t cpu = cpuTotal.get();
+        return cpu.devintrs + cpu.softintrs;
+    }
+
+    /**
+     * Queries the processor cpu load ticks.
+     *
+     * @return the query processor cpu load ticks result
+     */
+    @Override
+    public long[][] queryProcessorCpuLoadTicks() {
+        return processorTicks(cpuProc.get());
+    }
+
+    /**
+     * Queries the system cpu load ticks.
+     *
+     * @return the query system cpu load ticks result
+     */
+    @Override
+    public long[] querySystemCpuLoadTicks() {
+        return systemTicks(cpuTotal.get());
+    }
+
+    /**
+     * Returns the init processor counts result.
+     *
+     * @return the init processor counts result
+     */
+    @Override
+    protected Tuple initProcessorCounts() {
+        this.config = PerfstatConfig.queryConfig();
+
+        // Reporting "online" or "active" values can lead to nonsense so we go with max.
+        // Prefer vcpus.max as the physical processor count in LPAR environments.
+        int physProcs = (int) config.vcpus.max;
+        if (physProcs < 1) {
+            physProcs = 1;
+        }
+        int smtThreads = config.smtthreads > 0 ? config.smtthreads : 1;
+        int lcpus = physProcs * smtThreads;
+        int lpPerPp = lcpus / physProcs;
+        // Get node and package mapping
+        Map<Integer, Pair<Integer, Integer>> nodePkgMap = Lssrad.queryNodesPackages();
+        List<CentralProcessor.LogicalProcessor> logProcs = new ArrayList<>();
+        for (int proc = 0; proc < lcpus; proc++) {
+            Pair<Integer, Integer> nodePkg = nodePkgMap.get(proc);
+            int physProc = proc / lpPerPp;
+            logProcs.add(
+                    new CentralProcessor.LogicalProcessor(proc, physProc, nodePkg == null ? 0 : nodePkg.getRight(),
+                            nodePkg == null ? 0 : nodePkg.getLeft()));
+        }
+        return new Tuple(logProcs, null, getCachesForModel(physProcs), Collections.emptyList());
+    }
+
+    /**
+     * Queries the max freq.
+     *
+     * @return the query max freq result
+     */
+    @Override
+    protected long queryMaxFreq() {
+        perfstat_cpu_total_t perfstat = cpuTotal.get();
+        return perfstat.processorHZ;
     }
 
     /**
@@ -174,37 +317,6 @@ final class AixCentralProcessor extends AbstractCentralProcessor {
 
         return new CentralProcessor.ProcessorIdentifier(cpuVendor, cpuName, cpuFamily, cpuModel, cpuStepping, machineId,
                 cpu64bit, (long) (config.processorMHz * 1_000_000L));
-    }
-
-    /**
-     * Returns the init processor counts result.
-     *
-     * @return the init processor counts result
-     */
-    @Override
-    protected Tuple initProcessorCounts() {
-        this.config = PerfstatConfig.queryConfig();
-
-        // Reporting "online" or "active" values can lead to nonsense so we go with max.
-        // Prefer vcpus.max as the physical processor count in LPAR environments.
-        int physProcs = (int) config.vcpus.max;
-        if (physProcs < 1) {
-            physProcs = 1;
-        }
-        int smtThreads = config.smtthreads > 0 ? config.smtthreads : 1;
-        int lcpus = physProcs * smtThreads;
-        int lpPerPp = lcpus / physProcs;
-        // Get node and package mapping
-        Map<Integer, Pair<Integer, Integer>> nodePkgMap = Lssrad.queryNodesPackages();
-        List<CentralProcessor.LogicalProcessor> logProcs = new ArrayList<>();
-        for (int proc = 0; proc < lcpus; proc++) {
-            Pair<Integer, Integer> nodePkg = nodePkgMap.get(proc);
-            int physProc = proc / lpPerPp;
-            logProcs.add(
-                    new CentralProcessor.LogicalProcessor(proc, physProc, nodePkg == null ? 0 : nodePkg.getRight(),
-                            nodePkg == null ? 0 : nodePkg.getLeft()));
-        }
-        return new Tuple(logProcs, null, getCachesForModel(physProcs), Collections.emptyList());
     }
 
     /**
@@ -274,126 +386,19 @@ final class AixCentralProcessor extends AbstractCentralProcessor {
     }
 
     /**
-     * Queries the system cpu load ticks.
+     * Parses the POWER generation from {@code prtconf}'s processor version line.
      *
-     * @return the query system cpu load ticks result
+     * @param prtconf the {@code prtconf} output
+     * @return the POWER generation, or 0 if unavailable
      */
-    @Override
-    public long[] querySystemCpuLoadTicks() {
-        return systemTicks(cpuTotal.get());
-    }
-
-    /**
-     * Converts the raw perfstat totals to milliseconds.
-     *
-     * @param perfstat the raw CPU totals
-     * @return the system CPU ticks
-     */
-    private long[] systemTicks(perfstat_cpu_total_t perfstat) {
-        long[] ticks = new long[CentralProcessor.TickType.values().length];
-        ticks[CentralProcessor.TickType.USER.ordinal()] = perfstat.user * 1000L / USER_HZ;
-        // Skip NICE
-        ticks[CentralProcessor.TickType.SYSTEM.ordinal()] = perfstat.sys * 1000L / USER_HZ;
-        ticks[CentralProcessor.TickType.IDLE.ordinal()] = perfstat.idle * 1000L / USER_HZ;
-        ticks[CentralProcessor.TickType.IOWAIT.ordinal()] = perfstat.wait * 1000L / USER_HZ;
-        // The interrupt counters are event counts, not time.
-        ticks[CentralProcessor.TickType.STEAL.ordinal()] = (perfstat.idle_stolen_purr + perfstat.busy_stolen_purr)
-                / (timebaseHz.get() / Normal._1000);
-        return ticks;
-    }
-
-    /**
-     * Queries the max freq.
-     *
-     * @return the query max freq result
-     */
-    @Override
-    protected long queryMaxFreq() {
-        perfstat_cpu_total_t perfstat = cpuTotal.get();
-        return perfstat.processorHZ;
-    }
-
-    /**
-     * Returns the system load average.
-     *
-     * @param nelem the nelem
-     * @return the get system load average result
-     */
-    @Override
-    public double[] getSystemLoadAverage(int nelem) {
-        if (nelem < 1 || nelem > 3) {
-            throw new IllegalArgumentException("Must include from one to three elements.");
-        }
-        double[] average = new double[nelem];
-        long[] loadavg = cpuTotal.get().loadavg;
-        for (int i = 0; i < nelem; i++) {
-            average[i] = loadavg[i] / (double) (1L << SBITS);
-        }
-        return average;
-    }
-
-    /**
-     * Queries the current freq.
-     *
-     * @return the query current freq result
-     */
-    @Override
-    public long[] queryCurrentFreq() {
-        // $ pmcycles -m
-        // CPU 0 runs at 4204 MHz
-        // CPU 1 runs at 4204 MHz
-        //
-        // ~/git/oshi$ pmcycles -m
-        // This machine runs at 1000 MHz
-
-        // The lsattr path is preferable when pmcycles requires root access.
-        // $ lsattr -El proc0
-        // frequency 3425000000 Processor Speed False
-
-        long[] freqs = new long[getLogicalProcessorCount()];
-        Arrays.fill(freqs, -1);
-        String freqMarker = "runs at";
-        int idx = 0;
-        for (final String checkLine : Executor.runNative("pmcycles -m")) {
-            if (checkLine.contains(freqMarker)) {
-                freqs[idx++] = Parsing.parseHertz(Parsing.getTextAfterString(checkLine, freqMarker).trim());
-                if (idx >= freqs.length) {
-                    break;
-                }
+    private static int parsePowerVersion(List<String> prtconf) {
+        final String versionMarker = "Processor Version:";
+        for (String line : prtconf) {
+            if (line.startsWith(versionMarker)) {
+                return Parsing.getFirstIntValue(line.substring(versionMarker.length()));
             }
         }
-        return freqs;
-    }
-
-    /**
-     * Queries the context switches.
-     *
-     * @return the query context switches result
-     */
-    @Override
-    public long queryContextSwitches() {
-        return cpuTotal.get().pswitch;
-    }
-
-    /**
-     * Queries the interrupts.
-     *
-     * @return the query interrupts result
-     */
-    @Override
-    public long queryInterrupts() {
-        perfstat_cpu_total_t cpu = cpuTotal.get();
-        return cpu.devintrs + cpu.softintrs;
-    }
-
-    /**
-     * Queries the processor cpu load ticks.
-     *
-     * @return the query processor cpu load ticks result
-     */
-    @Override
-    public long[][] queryProcessorCpuLoadTicks() {
-        return processorTicks(cpuProc.get());
+        return 0;
     }
 
     /**
@@ -420,56 +425,51 @@ final class AixCentralProcessor extends AbstractCentralProcessor {
     }
 
     /**
-     * Opens a CPU statistics session that samples AIX perfstat counters without using cached snapshots.
+     * Queries the sbits.
      *
-     * @return a new, open CPU statistics session
+     * @return the query sbits result
      */
-    @Override
-    public CpuStats createStatsSession() {
-        return new QueryingCpuStats() {
-
-            /**
-             * Reads system-wide CPU ticks from the native perfstat CPU totals.
-             *
-             * @return cumulative CPU ticks by tick type, in milliseconds
-             */
-            @Override
-            protected long[] querySystemCpuLoadTicks() {
-                return systemTicks(PerfstatCpu.queryCpuTotal());
+    private static int querySbits() {
+        // read from /usr/include/sys/proc.h
+        for (String s : Builder.readFile("/usr/include/sys/proc.h")) {
+            if (s.contains("SBITS") && s.contains("#define")) {
+                return Parsing.parseLastInt(s, 16);
             }
+        }
+        return 16;
+    }
 
-            /**
-             * Reads native perfstat ticks for each logical processor.
-             *
-             * @return cumulative ticks in milliseconds, indexed by logical processor and tick type
-             */
-            @Override
-            protected long[][] queryProcessorCpuLoadTicks() {
-                return processorTicks(PerfstatBuffer.queryCpuRows());
-            }
+    /**
+     * Measures the timebase frequency from boot ticks, with the POWER6 and later rate as a fallback.
+     *
+     * @param total the CPU totals from perfstat
+     * @return the timebase frequency in hertz
+     */
+    private static long queryTimebaseHz(perfstat_cpu_total_t total) {
+        long bootTicks = total.lbolt.longValue();
+        long hz = bootTicks > Normal._0 && total.tb_last > Normal._0
+                ? (long) (total.tb_last * (double) USER_HZ / bootTicks)
+                : 0L;
+        return hz >= Normal._1000 ? hz : 512_000_000L;
+    }
 
-            /**
-             * Reads the system-wide context switch counter from a fresh perfstat sample.
-             *
-             * @return the cumulative context switch count, or {@code 0} if unavailable
-             */
-            @Override
-            protected long queryContextSwitches() {
-                return PerfstatCpu.queryCpuTotal().pswitch;
-            }
-
-            /**
-             * Reads the device and software interrupt counters from a fresh perfstat sample.
-             *
-             * @return the sum of the two interrupt counters
-             */
-            @Override
-            protected long queryInterrupts() {
-                perfstat_cpu_total_t cpu = PerfstatCpu.queryCpuTotal();
-                return cpu.devintrs + cpu.softintrs;
-            }
-
-        };
+    /**
+     * Converts the raw perfstat totals to milliseconds.
+     *
+     * @param perfstat the raw CPU totals
+     * @return the system CPU ticks
+     */
+    private long[] systemTicks(perfstat_cpu_total_t perfstat) {
+        long[] ticks = new long[CentralProcessor.TickType.values().length];
+        ticks[CentralProcessor.TickType.USER.ordinal()] = perfstat.user * 1000L / USER_HZ;
+        // Skip NICE
+        ticks[CentralProcessor.TickType.SYSTEM.ordinal()] = perfstat.sys * 1000L / USER_HZ;
+        ticks[CentralProcessor.TickType.IDLE.ordinal()] = perfstat.idle * 1000L / USER_HZ;
+        ticks[CentralProcessor.TickType.IOWAIT.ordinal()] = perfstat.wait * 1000L / USER_HZ;
+        // The interrupt counters are event counts, not time.
+        ticks[CentralProcessor.TickType.STEAL.ordinal()] = (perfstat.idle_stolen_purr + perfstat.busy_stolen_purr)
+                / (timebaseHz.get() / Normal._1000);
+        return ticks;
     }
 
 }

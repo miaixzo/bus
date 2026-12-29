@@ -65,43 +65,14 @@ public class Epic extends AbstractEpic<Epic> {
     }
 
     /**
-     * Returns the start date is fixed.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Boolean getStartDateIsFixed() {
-        return startDateIsFixed;
-    }
-
-    /**
-     * Sets the start date is fixed.
-     *
-     * @param startDateIsFixed the start date is fixed value
-     */
-
-    public void setStartDateIsFixed(Boolean startDateIsFixed) {
-        this.startDateIsFixed = startDateIsFixed;
-    }
-
-    /**
-     * Returns the due date is fixed.
-     *
-     * @return the result
-     */
-
-    public Boolean getDueDateIsFixed() {
-        return dueDateIsFixed;
-    }
-
-    /**
-     * Sets the due date is fixed.
-     *
-     * @param dueDateIsFixed the due date is fixed value
-     */
-
-    public void setDueDateIsFixed(Boolean dueDateIsFixed) {
-        this.dueDateIsFixed = dueDateIsFixed;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -115,13 +86,23 @@ public class Epic extends AbstractEpic<Epic> {
     }
 
     /**
-     * Sets the due date from inherited source.
+     * Returns the due date is fixed.
      *
-     * @param dueDateFromInheritedSource the due date from inherited source value
+     * @return the result
      */
 
-    public void setDueDateFromInheritedSource(Date dueDateFromInheritedSource) {
-        this.dueDateFromInheritedSource = dueDateFromInheritedSource;
+    public Boolean getDueDateIsFixed() {
+        return dueDateIsFixed;
+    }
+
+    /**
+     * Returns the start date is fixed.
+     *
+     * @return the result
+     */
+
+    public Boolean getStartDateIsFixed() {
+        return startDateIsFixed;
     }
 
     /**
@@ -135,6 +116,36 @@ public class Epic extends AbstractEpic<Epic> {
     }
 
     /**
+     * Sets the due date from inherited source.
+     *
+     * @param dueDateFromInheritedSource the due date from inherited source value
+     */
+
+    public void setDueDateFromInheritedSource(Date dueDateFromInheritedSource) {
+        this.dueDateFromInheritedSource = dueDateFromInheritedSource;
+    }
+
+    /**
+     * Sets the due date is fixed.
+     *
+     * @param dueDateIsFixed the due date is fixed value
+     */
+
+    public void setDueDateIsFixed(Boolean dueDateIsFixed) {
+        this.dueDateIsFixed = dueDateIsFixed;
+    }
+
+    /**
+     * Sets the start date is fixed.
+     *
+     * @param startDateIsFixed the start date is fixed value
+     */
+
+    public void setStartDateIsFixed(Boolean startDateIsFixed) {
+        this.startDateIsFixed = startDateIsFixed;
+    }
+
+    /**
      * Sets the subscribed.
      *
      * @param subscribed the subscribed value
@@ -142,17 +153,6 @@ public class Epic extends AbstractEpic<Epic> {
 
     public void setSubscribed(Boolean subscribed) {
         this.subscribed = subscribed;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

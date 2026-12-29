@@ -41,16 +41,6 @@ public class AmazonConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Amazon platform key.
-     *
-     * @return stable Amazon platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return AmazonManifest.ID;
-    }
-
-    /**
      * Binds the Amazon manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -65,6 +55,16 @@ public class AmazonConnector implements VendorConnector {
                 List.of(
                         VendorRegistry
                                 .adapter(AmazonManifest.class, AmazonSourceAdapter::new, AmazonManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable Amazon platform key.
+     *
+     * @return stable Amazon platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return AmazonManifest.ID;
     }
 
 }

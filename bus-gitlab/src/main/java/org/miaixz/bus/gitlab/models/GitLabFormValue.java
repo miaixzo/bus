@@ -59,16 +59,6 @@ public class GitLabFormValue {
     }
 
     /**
-     * Returns the value.
-     *
-     * @return the result
-     */
-
-    public Object getValue() {
-        return value;
-    }
-
-    /**
      * Returns the type.
      *
      * @return the result
@@ -76,6 +66,16 @@ public class GitLabFormValue {
 
     public GitLabFormValueType getType() {
         return type;
+    }
+
+    /**
+     * Returns the value.
+     *
+     * @return the result
+     */
+
+    public Object getValue() {
+        return value;
     }
 
     /**

@@ -96,25 +96,6 @@ public final class ProcessHostMetrics implements MetricBinder {
     }
 
     /**
-     * Creates a descriptor in the Bus instrumentation scope.
-     *
-     * @param name       metric name
-     * @param kind       instrument kind
-     * @param number     numeric representation
-     * @param unit       metric unit
-     * @param attributes ordered attribute schema
-     * @return metric descriptor
-     */
-    private static MetricDescriptor descriptor(
-            String name,
-            InstrumentKind kind,
-            NumberKind number,
-            String unit,
-            List<AttributeDescriptor<?>> attributes) {
-        return MetricDescriptor.of(name, kind, number, unit, Normal.EMPTY, attributes);
-    }
-
-    /**
      * Registers the process metric observations with the selected provider.
      *
      * @param provider destination metrics provider
@@ -210,6 +191,17 @@ public final class ProcessHostMetrics implements MetricBinder {
     }
 
     /**
+     * Closes the active process metric registrations and clears their binding.
+     */
+    @Override
+    public synchronized void close() {
+        if (registrations != null) {
+            registrations.close();
+            registrations = null;
+        }
+    }
+
+    /**
      * Registers the page-fault shape supported by the current platform.
      *
      * @param group    transactional registration group
@@ -248,25 +240,31 @@ public final class ProcessHostMetrics implements MetricBinder {
     }
 
     /**
-     * Registers an observable scalar derived from the current process.
+     * Returns the cached current-process snapshot.
      *
-     * @param group    transactional registration group
-     * @param provider target provider
-     * @param name     metric instrument name
-     * @param unit     measurement unit of the metric
-     * @param getter   function extracting the current process metric value
+     * @return current process when it still exists
      */
-    private void scalarLong(
-            RegistrationGroup group,
-            Provider provider,
+    private Optional<ProcessSnapshot> current() {
+        return cache.get().flatMap(value -> value);
+    }
+
+    /**
+     * Creates a descriptor in the Bus instrumentation scope.
+     *
+     * @param name       metric name
+     * @param kind       instrument kind
+     * @param number     numeric representation
+     * @param unit       metric unit
+     * @param attributes ordered attribute schema
+     * @return metric descriptor
+     */
+    private static MetricDescriptor descriptor(
             String name,
+            InstrumentKind kind,
+            NumberKind number,
             String unit,
-            ToLongFunction<ProcessSnapshot> getter) {
-        group.add(
-                provider.registerObservable(
-                        descriptor(name, InstrumentKind.UP_DOWN_COUNTER, NumberKind.LONG, unit, List.of()),
-                        measurement -> current().ifPresent(
-                                snapshot -> measurement.recordLong(getter.applyAsLong(snapshot), Attributes.empty()))));
+            List<AttributeDescriptor<?>> attributes) {
+        return MetricDescriptor.of(name, kind, number, unit, Normal.EMPTY, attributes);
     }
 
     /**
@@ -295,23 +293,25 @@ public final class ProcessHostMetrics implements MetricBinder {
     }
 
     /**
-     * Returns the cached current-process snapshot.
+     * Registers an observable scalar derived from the current process.
      *
-     * @return current process when it still exists
+     * @param group    transactional registration group
+     * @param provider target provider
+     * @param name     metric instrument name
+     * @param unit     measurement unit of the metric
+     * @param getter   function extracting the current process metric value
      */
-    private Optional<ProcessSnapshot> current() {
-        return cache.get().flatMap(value -> value);
-    }
-
-    /**
-     * Closes the active process metric registrations and clears their binding.
-     */
-    @Override
-    public synchronized void close() {
-        if (registrations != null) {
-            registrations.close();
-            registrations = null;
-        }
+    private void scalarLong(
+            RegistrationGroup group,
+            Provider provider,
+            String name,
+            String unit,
+            ToLongFunction<ProcessSnapshot> getter) {
+        group.add(
+                provider.registerObservable(
+                        descriptor(name, InstrumentKind.UP_DOWN_COUNTER, NumberKind.LONG, unit, List.of()),
+                        measurement -> current().ifPresent(
+                                snapshot -> measurement.recordLong(getter.applyAsLong(snapshot), Attributes.empty()))));
     }
 
 }

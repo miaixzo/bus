@@ -31,6 +31,29 @@ import org.miaixz.bus.core.lang.annotation.Immutable;
 public interface ComputerSystem {
 
     /**
+     * Get the computer system baseboard/motherboard.
+     *
+     * @return A {@link Baseboard} object for this system
+     */
+    Baseboard getBaseboard();
+
+    /**
+     * Get the computer system firmware/BIOS.
+     *
+     * @return A {@link Firmware} object for this system
+     */
+    Firmware getFirmware();
+
+    /**
+     * Get the computer system hardware UUID, if available.
+     * <p>
+     * Performs a best-effort attempt to retrieve the hardware UUID.
+     *
+     * @return the Hardware UUID, if available, otherwise returns "unknown"
+     */
+    String getHardwareUUID();
+
+    /**
      * Get the computer system manufacturer.
      *
      * @return The manufacturer.
@@ -59,28 +82,5 @@ public interface ComputerSystem {
      * @return the System Serial Number, if available, otherwise returns "unknown"
      */
     String getSerialNumber();
-
-    /**
-     * Get the computer system hardware UUID, if available.
-     * <p>
-     * Performs a best-effort attempt to retrieve the hardware UUID.
-     *
-     * @return the Hardware UUID, if available, otherwise returns "unknown"
-     */
-    String getHardwareUUID();
-
-    /**
-     * Get the computer system firmware/BIOS.
-     *
-     * @return A {@link Firmware} object for this system
-     */
-    Firmware getFirmware();
-
-    /**
-     * Get the computer system baseboard/motherboard.
-     *
-     * @return A {@link Baseboard} object for this system
-     */
-    Baseboard getBaseboard();
 
 }

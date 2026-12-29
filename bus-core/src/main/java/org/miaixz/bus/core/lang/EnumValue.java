@@ -784,6 +784,22 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
         }
 
         /**
+         * Resolves one lifecycle state from its stable key.
+         *
+         * @param key persisted lifecycle key
+         * @return matching lifecycle state
+         * @throws IllegalArgumentException when the key is null or unknown
+         */
+        public static Phase fromKey(Integer key) {
+            for (Phase state : values()) {
+                if (state.matches(key)) {
+                    return state;
+                }
+            }
+            throw new IllegalArgumentException("Unknown lifecycle phase key: " + key);
+        }
+
+        /**
          * Returns the permanent lifecycle key for persistence and API transport.
          *
          * @return stable numeric key
@@ -800,22 +816,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
          */
         public boolean matches(Integer key) {
             return key != null && this.key == key;
-        }
-
-        /**
-         * Resolves one lifecycle state from its stable key.
-         *
-         * @param key persisted lifecycle key
-         * @return matching lifecycle state
-         * @throws IllegalArgumentException when the key is null or unknown
-         */
-        public static Phase fromKey(Integer key) {
-            for (Phase state : values()) {
-                if (state.matches(key)) {
-                    return state;
-                }
-            }
-            throw new IllegalArgumentException("Unknown lifecycle phase key: " + key);
         }
 
     }
@@ -977,6 +977,15 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
         }
 
         /**
+         * Returns the normalized storage key.
+         *
+         * @return normalized track key
+         */
+        public String key() {
+            return key;
+        }
+
+        /**
          * Normalizes a raw release track, using the stable track when no value is supplied.
          *
          * @param track raw release track
@@ -984,15 +993,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
          */
         public static String normalize(String track) {
             return track == null || track.isBlank() ? STABLE.key : StringKit.toLowerCase(track.trim());
-        }
-
-        /**
-         * Returns the normalized storage key.
-         *
-         * @return normalized track key
-         */
-        public String key() {
-            return key;
         }
 
     }
@@ -1071,6 +1071,52 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
                 short.class));
 
         /**
+         * Returns a set of all primitive types (e.g., {@code int.class}, {@code boolean.class}).
+         *
+         * @return A {@link Set} containing all primitive types.
+         */
+        public static Set<Class<?>> getPrimitiveSet() {
+            return PRIMITIVE_MAP.getInverse().keySet();
+        }
+
+        /**
+         * Returns a set of all wrapper types (e.g., {@code Integer.class}, {@code Boolean.class}).
+         *
+         * @return A {@link Set} containing all wrapper types.
+         */
+        public static Set<Class<?>> getWrapperSet() {
+            return PRIMITIVE_MAP.keySet();
+        }
+
+        /**
+         * Checks if the given class is a primitive wrapper type (e.g., {@code Integer.class}, {@code Boolean.class}).
+         *
+         * @param clazz The class to check.
+         * @return {@code true} if the class is a primitive wrapper type, {@code false} otherwise.
+         */
+        public static boolean isPrimitiveWrapper(final Class<?> clazz) {
+            if (null == clazz) {
+                return false;
+            }
+            return PRIMITIVE_MAP.containsKey(clazz);
+        }
+
+        /**
+         * Converts a wrapper class to its corresponding primitive class. If the provided class is not a wrapper type,
+         * the original class is returned.
+         *
+         * @param clazz The wrapper class to unwrap.
+         * @return The primitive class.
+         */
+        public static Class<?> unWrap(final Class<?> clazz) {
+            if (null == clazz || clazz.isPrimitive()) {
+                return clazz;
+            }
+            final Class<?> result = PRIMITIVE_MAP.get(clazz);
+            return (null == result) ? clazz : result;
+        }
+
+        /**
          * Converts a primitive class to its corresponding wrapper class. If the provided class is not a primitive type,
          * the original class is returned.
          *
@@ -1097,52 +1143,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
             }
             final Class<?> result = PRIMITIVE_MAP.getInverse().get(clazz);
             return (null == result) ? errorReturnNull ? null : clazz : result;
-        }
-
-        /**
-         * Converts a wrapper class to its corresponding primitive class. If the provided class is not a wrapper type,
-         * the original class is returned.
-         *
-         * @param clazz The wrapper class to unwrap.
-         * @return The primitive class.
-         */
-        public static Class<?> unWrap(final Class<?> clazz) {
-            if (null == clazz || clazz.isPrimitive()) {
-                return clazz;
-            }
-            final Class<?> result = PRIMITIVE_MAP.get(clazz);
-            return (null == result) ? clazz : result;
-        }
-
-        /**
-         * Checks if the given class is a primitive wrapper type (e.g., {@code Integer.class}, {@code Boolean.class}).
-         *
-         * @param clazz The class to check.
-         * @return {@code true} if the class is a primitive wrapper type, {@code false} otherwise.
-         */
-        public static boolean isPrimitiveWrapper(final Class<?> clazz) {
-            if (null == clazz) {
-                return false;
-            }
-            return PRIMITIVE_MAP.containsKey(clazz);
-        }
-
-        /**
-         * Returns a set of all primitive types (e.g., {@code int.class}, {@code boolean.class}).
-         *
-         * @return A {@link Set} containing all primitive types.
-         */
-        public static Set<Class<?>> getPrimitiveSet() {
-            return PRIMITIVE_MAP.getInverse().keySet();
-        }
-
-        /**
-         * Returns a set of all wrapper types (e.g., {@code Integer.class}, {@code Boolean.class}).
-         *
-         * @return A {@link Set} containing all wrapper types.
-         */
-        public static Set<Class<?>> getWrapperSet() {
-            return PRIMITIVE_MAP.keySet();
         }
 
     }

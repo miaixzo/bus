@@ -98,12 +98,95 @@ public class SoapBody implements RequestBody {
     }
 
     /**
+     * Returns SOAP media.
+     *
+     * @return XML media type carrying the configured charset
+     */
+    @Override
+    public MediaType media() {
+        return MediaType.TEXT_XML_TYPE.withCharset(charset);
+    }
+
+    /**
+     * Returns SOAP payload.
+     *
+     * @return repeatable payload containing the serialized SOAP envelope
+     */
+    @Override
+    public Payload payload() {
+        return Payload.of(xml(), charset);
+    }
+
+    /**
+     * Returns SOAPAction.
+     *
+     * @return explicit SOAPAction or one derived from the operation namespace and name
+     */
+    public String action() {
+        return action.isBlank() ? defaultAction(namespace, method) : action;
+    }
+
+    /**
+     * Returns the payload body.
+     *
+     * @return payload body
+     */
+    public PayloadBody body() {
+        return PayloadBody.of(payload(), media());
+    }
+
+    /**
      * Creates a SOAP envelope builder.
      *
      * @return new SOAP envelope builder
      */
     public static Builder envelope() {
         return new Builder();
+    }
+
+    /**
+     * Returns the envelope text.
+     *
+     * @return XML envelope
+     */
+    public String xml() {
+        final StringBuilder builder = new StringBuilder(256);
+        builder.append("<?xml version=\"1.0\" encoding=\"").append(charset.name()).append("\"?>");
+        builder.append(Symbol.C_LT).append(SOAP_BODY_SOAP_PREFIX).append(":Envelope xmlns:")
+                .append(SOAP_BODY_SOAP_PREFIX).append("=\"").append(SOAP_BODY_SOAP_NAMESPACE)
+                .append(Symbol.C_DOUBLE_QUOTES);
+        if (!namespace.isBlank()) {
+            builder.append(" xmlns:").append(SOAP_METHOD_PREFIX).append("=\"").append(escapeAttribute(namespace))
+                    .append(Symbol.C_DOUBLE_QUOTES);
+        }
+        builder.append(Symbol.C_GT);
+        if (!headers.isEmpty()) {
+            builder.append(Symbol.C_LT).append(SOAP_BODY_SOAP_PREFIX).append(":Header>");
+            appendElements(builder, headers);
+            builder.append("</").append(SOAP_BODY_SOAP_PREFIX).append(":Header>");
+        }
+        builder.append(Symbol.C_LT).append(SOAP_BODY_SOAP_PREFIX).append(":Body>");
+        appendOpen(builder, method, !namespace.isBlank());
+        appendElements(builder, params);
+        appendClose(builder, method, !namespace.isBlank());
+        builder.append("</").append(SOAP_BODY_SOAP_PREFIX).append(":Body>");
+        builder.append("</").append(SOAP_BODY_SOAP_PREFIX).append(":Envelope>");
+        return builder.toString();
+    }
+
+    /**
+     * Appends a closing element.
+     *
+     * @param builder target builder
+     * @param name    element name
+     * @param method  whether to use method namespace prefix
+     */
+    private static void appendClose(final StringBuilder builder, final String name, final boolean method) {
+        builder.append("</");
+        if (method) {
+            builder.append(SOAP_METHOD_PREFIX).append(Symbol.C_COLON);
+        }
+        builder.append(name).append(Symbol.C_GT);
     }
 
     /**
@@ -146,28 +229,20 @@ public class SoapBody implements RequestBody {
     }
 
     /**
-     * Appends a closing element.
+     * Builds a default action.
      *
-     * @param builder target builder
-     * @param name    element name
-     * @param method  whether to use method namespace prefix
+     * @param namespace optional operation namespace URI
+     * @param method    operation local name
+     * @return SOAPAction derived from the namespace separator and operation name
      */
-    private static void appendClose(final StringBuilder builder, final String name, final boolean method) {
-        builder.append("</");
-        if (method) {
-            builder.append(SOAP_METHOD_PREFIX).append(Symbol.C_COLON);
+    private static String defaultAction(final String namespace, final String method) {
+        if (namespace == null || namespace.isBlank()) {
+            return method;
         }
-        builder.append(name).append(Symbol.C_GT);
-    }
-
-    /**
-     * Escapes XML text.
-     *
-     * @param value raw XML character data
-     * @return escaped text
-     */
-    private static String escapeText(final String value) {
-        return value.replace(Symbol.AND, "&amp;").replace(Symbol.LT, "&lt;").replace(Symbol.GT, "&gt;");
+        if (namespace.endsWith(Symbol.HASH) || namespace.endsWith(Symbol.SLASH) || namespace.endsWith(Symbol.COLON)) {
+            return namespace + method;
+        }
+        return namespace + Symbol.HASH + method;
     }
 
     /**
@@ -179,6 +254,16 @@ public class SoapBody implements RequestBody {
     private static String escapeAttribute(final String value) {
         return escapeText(value).replace(Symbol.DOUBLE_QUOTES, Symbol.HTML_QUOTE)
                 .replace(Symbol.SINGLE_QUOTE, Symbol.HTML_APOS);
+    }
+
+    /**
+     * Escapes XML text.
+     *
+     * @param value raw XML character data
+     * @return escaped text
+     */
+    private static String escapeText(final String value) {
+        return value.replace(Symbol.AND, "&amp;").replace(Symbol.LT, "&lt;").replace(Symbol.GT, "&gt;");
     }
 
     /**
@@ -212,91 +297,6 @@ public class SoapBody implements RequestBody {
                 StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF),
                 () -> new ValidateException(field + " must be single-line"));
         return value;
-    }
-
-    /**
-     * Builds a default action.
-     *
-     * @param namespace optional operation namespace URI
-     * @param method    operation local name
-     * @return SOAPAction derived from the namespace separator and operation name
-     */
-    private static String defaultAction(final String namespace, final String method) {
-        if (namespace == null || namespace.isBlank()) {
-            return method;
-        }
-        if (namespace.endsWith(Symbol.HASH) || namespace.endsWith(Symbol.SLASH) || namespace.endsWith(Symbol.COLON)) {
-            return namespace + method;
-        }
-        return namespace + Symbol.HASH + method;
-    }
-
-    /**
-     * Returns SOAPAction.
-     *
-     * @return explicit SOAPAction or one derived from the operation namespace and name
-     */
-    public String action() {
-        return action.isBlank() ? defaultAction(namespace, method) : action;
-    }
-
-    /**
-     * Returns the envelope text.
-     *
-     * @return XML envelope
-     */
-    public String xml() {
-        final StringBuilder builder = new StringBuilder(256);
-        builder.append("<?xml version=\"1.0\" encoding=\"").append(charset.name()).append("\"?>");
-        builder.append(Symbol.C_LT).append(SOAP_BODY_SOAP_PREFIX).append(":Envelope xmlns:")
-                .append(SOAP_BODY_SOAP_PREFIX).append("=\"").append(SOAP_BODY_SOAP_NAMESPACE)
-                .append(Symbol.C_DOUBLE_QUOTES);
-        if (!namespace.isBlank()) {
-            builder.append(" xmlns:").append(SOAP_METHOD_PREFIX).append("=\"").append(escapeAttribute(namespace))
-                    .append(Symbol.C_DOUBLE_QUOTES);
-        }
-        builder.append(Symbol.C_GT);
-        if (!headers.isEmpty()) {
-            builder.append(Symbol.C_LT).append(SOAP_BODY_SOAP_PREFIX).append(":Header>");
-            appendElements(builder, headers);
-            builder.append("</").append(SOAP_BODY_SOAP_PREFIX).append(":Header>");
-        }
-        builder.append(Symbol.C_LT).append(SOAP_BODY_SOAP_PREFIX).append(":Body>");
-        appendOpen(builder, method, !namespace.isBlank());
-        appendElements(builder, params);
-        appendClose(builder, method, !namespace.isBlank());
-        builder.append("</").append(SOAP_BODY_SOAP_PREFIX).append(":Body>");
-        builder.append("</").append(SOAP_BODY_SOAP_PREFIX).append(":Envelope>");
-        return builder.toString();
-    }
-
-    /**
-     * Returns the payload body.
-     *
-     * @return payload body
-     */
-    public PayloadBody body() {
-        return PayloadBody.of(payload(), media());
-    }
-
-    /**
-     * Returns SOAP media.
-     *
-     * @return XML media type carrying the configured charset
-     */
-    @Override
-    public MediaType media() {
-        return MediaType.TEXT_XML_TYPE.withCharset(charset);
-    }
-
-    /**
-     * Returns SOAP payload.
-     *
-     * @return repeatable payload containing the serialized SOAP envelope
-     */
-    @Override
-    public Payload payload() {
-        return Payload.of(xml(), charset);
     }
 
     /**
@@ -342,13 +342,45 @@ public class SoapBody implements RequestBody {
         }
 
         /**
-         * Sets method namespace.
+         * Sets SOAPAction.
          *
-         * @param namespace optional operation namespace URI
+         * @param action optional explicit SOAPAction value
          * @return this builder
          */
-        public Builder namespace(final String namespace) {
-            this.namespace = namespace;
+        public Builder action(final String action) {
+            this.action = action;
+            return this;
+        }
+
+        /**
+         * Builds a SOAP body.
+         *
+         * @return immutable SOAP body snapshot from the current configuration
+         */
+        public SoapBody build() {
+            return new SoapBody(namespace, method, headers, params, charset, action);
+        }
+
+        /**
+         * Sets charset.
+         *
+         * @param charset XML character encoding, or {@code null} to restore UTF-8
+         * @return this builder
+         */
+        public Builder charset(final Charset charset) {
+            this.charset = charset == null ? UTF_8 : charset;
+            return this;
+        }
+
+        /**
+         * Adds a SOAP header element.
+         *
+         * @param name  SOAP header element name
+         * @param value scalar value or nested map rendered inside the element
+         * @return this builder
+         */
+        public Builder header(final String name, final Object value) {
+            headers.put(name(name, "SOAP header"), value);
             return this;
         }
 
@@ -364,14 +396,13 @@ public class SoapBody implements RequestBody {
         }
 
         /**
-         * Adds a SOAP header element.
+         * Sets method namespace.
          *
-         * @param name  SOAP header element name
-         * @param value scalar value or nested map rendered inside the element
+         * @param namespace optional operation namespace URI
          * @return this builder
          */
-        public Builder header(final String name, final Object value) {
-            headers.put(name(name, "SOAP header"), value);
+        public Builder namespace(final String namespace) {
+            this.namespace = namespace;
             return this;
         }
 
@@ -398,37 +429,6 @@ public class SoapBody implements RequestBody {
                 params.forEach(this::param);
             }
             return this;
-        }
-
-        /**
-         * Sets charset.
-         *
-         * @param charset XML character encoding, or {@code null} to restore UTF-8
-         * @return this builder
-         */
-        public Builder charset(final Charset charset) {
-            this.charset = charset == null ? UTF_8 : charset;
-            return this;
-        }
-
-        /**
-         * Sets SOAPAction.
-         *
-         * @param action optional explicit SOAPAction value
-         * @return this builder
-         */
-        public Builder action(final String action) {
-            this.action = action;
-            return this;
-        }
-
-        /**
-         * Builds a SOAP body.
-         *
-         * @return immutable SOAP body snapshot from the current configuration
-         */
-        public SoapBody build() {
-            return new SoapBody(namespace, method, headers, params, charset, action);
         }
 
     }

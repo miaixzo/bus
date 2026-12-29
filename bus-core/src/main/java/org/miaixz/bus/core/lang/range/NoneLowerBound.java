@@ -46,38 +46,6 @@ public class NoneLowerBound<T extends Comparable<? super T>> implements Bound<T>
     }
 
     /**
-     * Retrieves the value of this boundary. For an infinitely small lower bound, this is always {@code null}.
-     *
-     * @return {@code null}
-     */
-    @Override
-    public T getValue() {
-        return null;
-    }
-
-    /**
-     * Retrieves the type of this boundary, which is always {@link BoundType#OPEN_LOWER_BOUND}.
-     *
-     * @return {@link BoundType#OPEN_LOWER_BOUND}
-     */
-    @Override
-    public BoundType getType() {
-        return BoundType.OPEN_LOWER_BOUND;
-    }
-
-    /**
-     * Tests if the given value is within the range defined by this boundary. Since this is an infinitely small lower
-     * bound, any value is considered to be within its range.
-     *
-     * @param t the value to test, must not be {@code null}
-     * @return {@code true} always
-     */
-    @Override
-    public boolean testing(final T t) {
-        return true;
-    }
-
-    /**
      * <p>
      * Compares the position of another boundary relative to this boundary on the coordinate axis. If the current
      * boundary is <em>t1</em> (infinitely small lower bound) and the other boundary is <em>t2</em>, then:
@@ -109,6 +77,26 @@ public class NoneLowerBound<T extends Comparable<? super T>> implements Bound<T>
     }
 
     /**
+     * Retrieves the type of this boundary, which is always {@link BoundType#OPEN_LOWER_BOUND}.
+     *
+     * @return {@link BoundType#OPEN_LOWER_BOUND}
+     */
+    @Override
+    public BoundType getType() {
+        return BoundType.OPEN_LOWER_BOUND;
+    }
+
+    /**
+     * Retrieves the value of this boundary. For an infinitely small lower bound, this is always {@code null}.
+     *
+     * @return {@code null}
+     */
+    @Override
+    public T getValue() {
+        return null;
+    }
+
+    /**
      * Returns the negation of this boundary. The negation of an infinitely small lower bound is still an infinitely
      * small lower bound.
      *
@@ -117,6 +105,18 @@ public class NoneLowerBound<T extends Comparable<? super T>> implements Bound<T>
     @Override
     public Bound<T> negate() {
         return this;
+    }
+
+    /**
+     * Tests if the given value is within the range defined by this boundary. Since this is an infinitely small lower
+     * bound, any value is considered to be within its range.
+     *
+     * @param t the value to test, must not be {@code null}
+     * @return {@code true} always
+     */
+    @Override
+    public boolean testing(final T t) {
+        return true;
     }
 
     /**

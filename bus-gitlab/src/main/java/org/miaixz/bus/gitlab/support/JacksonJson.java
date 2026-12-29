@@ -88,43 +88,54 @@ public class JacksonJson implements ContextResolver<ObjectMapper> {
     }
 
     /**
-     * Creates the Jackson 3 mapper used by this GitLab JSON adapter.
+     * Returns the context.
      *
-     * @param propertyNamingStrategy the property naming strategy
-     * @param include                the inclusion policy
-     * @return the configured mapper
+     * @param objectType the object type value
+     * @return the result
      */
-    private static ObjectMapper createObjectMapper(PropertyNamingStrategy propertyNamingStrategy, Include include) {
-        SimpleModule module = new SimpleModule("GitLabApiJsonModule");
-        module.addSerializer(Date.class, new JsonDateSerializer());
-        module.addDeserializer(Date.class, new JsonDateDeserializer());
 
-        return JsonMapper.builder().propertyNamingStrategy(propertyNamingStrategy)
-                .changeDefaultPropertyInclusion(value -> JsonInclude.Value.construct(include, include))
-                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).addModule(module).build();
+    @Override
+    public ObjectMapper getContext(Class<?> objectType) {
+        return (objectMapper);
     }
 
     /**
-     * Gets a the supplied object output as a formatted JSON string. Null properties will result in the value of the
-     * property being null. This is meant to be used for toString() implementations of GitLab4J classes.
+     * Gets the ObjectMapper contained by this instance.
+     *
+     * @return the ObjectMapper contained by this instance
+     */
+    public ObjectMapper getObjectMapper() {
+        return (objectMapper);
+    }
+
+    /**
+     * Marshals the supplied object out as a formatted JSON string.
      *
      * @param <T>    the generics type for the provided object
      * @param object the object to output as a JSON string
      * @return a String containing the JSON for the specified object
      */
-    public static <T> String toJsonString(final T object) {
-        return (JacksonJsonInstanceHolder.JACKSON_JSON.marshal(object));
-    }
+    public <T> String marshal(final T object) {
 
-    /**
-     * Parse the provided String into a JsonNode instance.
-     *
-     * @param jsonString a String containing JSON to parse
-     * @return a JsonNode with the String parsed into a JSON tree
-     * @throws IOException if any IO error occurs
-     */
-    public static JsonNode toJsonNode(String jsonString) throws IOException {
-        return (JacksonJsonInstanceHolder.JACKSON_JSON.objectMapper.readTree(jsonString));
+        if (object == null) {
+            throw new IllegalArgumentException("object parameter is null");
+        }
+
+        ObjectWriter writer = objectMapper.writer().withDefaultPrettyPrinter();
+        String results = null;
+        try {
+            results = writer.writeValueAsString(object);
+        } catch (JacksonException e) {
+            Logger.warn(
+                    false,
+                    "GitLab",
+                    e,
+                    "JSON serialization failed: objectType={}, exception={}",
+                    object.getClass().getName(),
+                    e.getClass().getSimpleName());
+        }
+
+        return (results);
     }
 
     /**
@@ -149,6 +160,29 @@ public class JacksonJson implements ContextResolver<ObjectMapper> {
      */
     public JsonNode readTree(Reader reader) throws JacksonException, IOException {
         return (objectMapper.readTree(reader));
+    }
+
+    /**
+     * Parse the provided String into a JsonNode instance.
+     *
+     * @param jsonString a String containing JSON to parse
+     * @return a JsonNode with the String parsed into a JSON tree
+     * @throws IOException if any IO error occurs
+     */
+    public static JsonNode toJsonNode(String jsonString) throws IOException {
+        return (JacksonJsonInstanceHolder.JACKSON_JSON.objectMapper.readTree(jsonString));
+    }
+
+    /**
+     * Gets a the supplied object output as a formatted JSON string. Null properties will result in the value of the
+     * property being null. This is meant to be used for toString() implementations of GitLab4J classes.
+     *
+     * @param <T>    the generics type for the provided object
+     * @param object the object to output as a JSON string
+     * @return a String containing the JSON for the specified object
+     */
+    public static <T> String toJsonString(final T object) {
+        return (JacksonJsonInstanceHolder.JACKSON_JSON.marshal(object));
     }
 
     /**
@@ -248,57 +282,6 @@ public class JacksonJson implements ContextResolver<ObjectMapper> {
     }
 
     /**
-     * Returns the context.
-     *
-     * @param objectType the object type value
-     * @return the result
-     */
-
-    @Override
-    public ObjectMapper getContext(Class<?> objectType) {
-        return (objectMapper);
-    }
-
-    /**
-     * Marshals the supplied object out as a formatted JSON string.
-     *
-     * @param <T>    the generics type for the provided object
-     * @param object the object to output as a JSON string
-     * @return a String containing the JSON for the specified object
-     */
-    public <T> String marshal(final T object) {
-
-        if (object == null) {
-            throw new IllegalArgumentException("object parameter is null");
-        }
-
-        ObjectWriter writer = objectMapper.writer().withDefaultPrettyPrinter();
-        String results = null;
-        try {
-            results = writer.writeValueAsString(object);
-        } catch (JacksonException e) {
-            Logger.warn(
-                    false,
-                    "GitLab",
-                    e,
-                    "JSON serialization failed: objectType={}, exception={}",
-                    object.getClass().getName(),
-                    e.getClass().getSimpleName());
-        }
-
-        return (results);
-    }
-
-    /**
-     * Gets the ObjectMapper contained by this instance.
-     *
-     * @return the ObjectMapper contained by this instance
-     */
-    public ObjectMapper getObjectMapper() {
-        return (objectMapper);
-    }
-
-    /**
      * Unmarshal the JSON data and populate a Map of String keys and values of the provided returnType class.
      *
      * @param <T>        the generics type for the Map value
@@ -312,6 +295,23 @@ public class JacksonJson implements ContextResolver<ObjectMapper> {
         ObjectMapper objectMapper = getContext(null);
         return (objectMapper.readValue(jsonData, new TypeReference<Map<String, T>>() {
         }));
+    }
+
+    /**
+     * Creates the Jackson 3 mapper used by this GitLab JSON adapter.
+     *
+     * @param propertyNamingStrategy the property naming strategy
+     * @param include                the inclusion policy
+     * @return the configured mapper
+     */
+    private static ObjectMapper createObjectMapper(PropertyNamingStrategy propertyNamingStrategy, Include include) {
+        SimpleModule module = new SimpleModule("GitLabApiJsonModule");
+        module.addSerializer(Date.class, new JsonDateSerializer());
+        module.addDeserializer(Date.class, new JsonDateDeserializer());
+
+        return JsonMapper.builder().propertyNamingStrategy(propertyNamingStrategy)
+                .changeDefaultPropertyInclusion(value -> JsonInclude.Value.construct(include, include))
+                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).addModule(module).build();
     }
 
     /**

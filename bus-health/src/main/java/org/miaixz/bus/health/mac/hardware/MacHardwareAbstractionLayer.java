@@ -85,13 +85,13 @@ public class MacHardwareAbstractionLayer extends AbstractHardwareAbstractionLaye
     }
 
     /**
-     * Instantiates a list of {@link PowerSource} objects, representing batteries, etc.
+     * Returns the bluetooth devices.
      *
-     * @return A list of PowerSource objects or an empty list if none are present.
+     * @return the get bluetooth devices result
      */
     @Override
-    public List<PowerSource> getPowerSources() {
-        return MacPowerSource.getPowerSources();
+    public List<BluetoothDevice> getBluetoothDevices() {
+        return MacBluetoothDevice.getBluetoothDevices();
     }
 
     /**
@@ -121,16 +121,6 @@ public class MacHardwareAbstractionLayer extends AbstractHardwareAbstractionLaye
     }
 
     /**
-     * Instantiates the platform-specific display list.
-     *
-     * @return platform-specific display list
-     */
-    @Override
-    protected List<Display> createDisplays() {
-        return MacDisplay.getDisplays();
-    }
-
-    /**
      * Gets a list {@link NetworkIF} objects, representing a network interface.
      *
      * @param includeLocalInterfaces whether to include local interfaces (loopback or no hardware address) in the result
@@ -142,33 +132,33 @@ public class MacHardwareAbstractionLayer extends AbstractHardwareAbstractionLaye
     }
 
     /**
-     * Instantiates the platform-specific USB device tree.
+     * Instantiates a list of {@link PowerSource} objects, representing batteries, etc.
      *
-     * @return platform-specific USB device tree
+     * @return A list of PowerSource objects or an empty list if none are present.
      */
     @Override
-    protected List<UsbDevice> createUsbDevices() {
-        return MacUsbDevice.getUsbDevices(true);
+    public List<PowerSource> getPowerSources() {
+        return MacPowerSource.getPowerSources();
     }
 
     /**
-     * Instantiates the platform-specific sound card list.
+     * Returns the printers.
      *
-     * @return platform-specific sound card list
+     * @return the get printers result
      */
     @Override
-    protected List<SoundCard> createSoundCards() {
-        return MacSoundCard.getSoundCards();
+    public List<Printer> getPrinters() {
+        return CupsPrinter.getPrinters();
     }
 
     /**
-     * Returns the bluetooth devices.
+     * Instantiates the platform-specific display list.
      *
-     * @return the get bluetooth devices result
+     * @return platform-specific display list
      */
     @Override
-    public List<BluetoothDevice> getBluetoothDevices() {
-        return MacBluetoothDevice.getBluetoothDevices();
+    protected List<Display> createDisplays() {
+        return MacDisplay.getDisplays();
     }
 
     /**
@@ -182,13 +172,23 @@ public class MacHardwareAbstractionLayer extends AbstractHardwareAbstractionLaye
     }
 
     /**
-     * Returns the printers.
+     * Instantiates the platform-specific sound card list.
      *
-     * @return the get printers result
+     * @return platform-specific sound card list
      */
     @Override
-    public List<Printer> getPrinters() {
-        return CupsPrinter.getPrinters();
+    protected List<SoundCard> createSoundCards() {
+        return MacSoundCard.getSoundCards();
+    }
+
+    /**
+     * Instantiates the platform-specific USB device tree.
+     *
+     * @return platform-specific USB device tree
+     */
+    @Override
+    protected List<UsbDevice> createUsbDevices() {
+        return MacUsbDevice.getUsbDevices(true);
     }
 
 }

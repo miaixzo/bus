@@ -65,18 +65,14 @@ public interface Nvml {
     interface NvmlLibrary extends Library {
 
         /**
-         * Returns the nvml init v2 result.
+         * Returns the nvml device get clock info result.
          *
-         * @return the nvml init v2 result
+         * @param device    the device
+         * @param clockType the clock type
+         * @param clock     the clock
+         * @return the nvml device get clock info result
          */
-        int nvmlInit_v2();
-
-        /**
-         * Returns the nvml shutdown result.
-         *
-         * @return the nvml shutdown result
-         */
-        int nvmlShutdown();
+        int nvmlDeviceGetClockInfo(Pointer device, int clockType, IntByReference clock);
 
         /**
          * Returns the nvml device get count v2 result.
@@ -87,6 +83,15 @@ public interface Nvml {
         int nvmlDeviceGetCount_v2(IntByReference deviceCount);
 
         /**
+         * Returns the nvml device get fan speed result.
+         *
+         * @param device the device
+         * @param speed  the speed
+         * @return the nvml device get fan speed result
+         */
+        int nvmlDeviceGetFanSpeed(Pointer device, IntByReference speed);
+
+        /**
          * Returns the nvml device get handle by index v2 result.
          *
          * @param index  the index
@@ -94,6 +99,15 @@ public interface Nvml {
          * @return the nvml device get handle by index v2 result
          */
         int nvmlDeviceGetHandleByIndex_v2(int index, PointerByReference device);
+
+        /**
+         * Returns the nvml device get memory info result.
+         *
+         * @param device the device
+         * @param memory the memory
+         * @return the nvml device get memory info result
+         */
+        int nvmlDeviceGetMemoryInfo(Pointer device, NvmlMemory memory);
 
         /**
          * Returns the nvml device get name result.
@@ -115,22 +129,13 @@ public interface Nvml {
         int nvmlDeviceGetPciInfo_v3(Pointer device, NvmlPciInfo pci);
 
         /**
-         * Reads GPU and memory usage rates from an NVML device.
+         * Returns the nvml device get power usage result.
          *
          * @param device the device
-         * @param rates  receives the GPU and memory usage rates
-         * @return the NVML status code
+         * @param power  the power
+         * @return the nvml device get power usage result
          */
-        int nvmlDeviceGetUtilizationRates(Pointer device, NvmlUtilization rates);
-
-        /**
-         * Returns the nvml device get memory info result.
-         *
-         * @param device the device
-         * @param memory the memory
-         * @return the nvml device get memory info result
-         */
-        int nvmlDeviceGetMemoryInfo(Pointer device, NvmlMemory memory);
+        int nvmlDeviceGetPowerUsage(Pointer device, IntByReference power);
 
         /**
          * Returns the nvml device get temperature result.
@@ -143,32 +148,27 @@ public interface Nvml {
         int nvmlDeviceGetTemperature(Pointer device, int sensorType, IntByReference temp);
 
         /**
-         * Returns the nvml device get power usage result.
+         * Reads GPU and memory usage rates from an NVML device.
          *
          * @param device the device
-         * @param power  the power
-         * @return the nvml device get power usage result
+         * @param rates  receives the GPU and memory usage rates
+         * @return the NVML status code
          */
-        int nvmlDeviceGetPowerUsage(Pointer device, IntByReference power);
+        int nvmlDeviceGetUtilizationRates(Pointer device, NvmlUtilization rates);
 
         /**
-         * Returns the nvml device get clock info result.
+         * Returns the nvml init v2 result.
          *
-         * @param device    the device
-         * @param clockType the clock type
-         * @param clock     the clock
-         * @return the nvml device get clock info result
+         * @return the nvml init v2 result
          */
-        int nvmlDeviceGetClockInfo(Pointer device, int clockType, IntByReference clock);
+        int nvmlInit_v2();
 
         /**
-         * Returns the nvml device get fan speed result.
+         * Returns the nvml shutdown result.
          *
-         * @param device the device
-         * @param speed  the speed
-         * @return the nvml device get fan speed result
+         * @return the nvml shutdown result
          */
-        int nvmlDeviceGetFanSpeed(Pointer device, IntByReference speed);
+        int nvmlShutdown();
 
     }
 

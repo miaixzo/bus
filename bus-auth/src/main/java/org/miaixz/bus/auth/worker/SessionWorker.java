@@ -39,20 +39,6 @@ import org.miaixz.bus.core.lang.Assert;
 public interface SessionWorker {
 
     /**
-     * Records or confirms one active authentication session.
-     * <p>
-     * Implementations must be idempotent for the same binding because framework retries and concurrent protocol
-     * requests may repeat the operation.
-     * </p>
-     *
-     * @param binding exact Source and framework Session binding
-     * @param context current authentication invocation context
-     * @param timeout shared end-to-end operation timeout
-     * @return asynchronous project integration outcome
-     */
-    CompletionStage<Outcome<Void>> establish(Binding binding, Context context, Timeout timeout);
-
-    /**
      * Ends the project login state mapped to one framework session.
      * <p>
      * Implementations must be idempotent. The framework deliberately repeats this operation while the corresponding
@@ -65,6 +51,20 @@ public interface SessionWorker {
      * @return asynchronous project integration outcome
      */
     CompletionStage<Outcome<Void>> end(Binding binding, Context context, Timeout timeout);
+
+    /**
+     * Records or confirms one active authentication session.
+     * <p>
+     * Implementations must be idempotent for the same binding because framework retries and concurrent protocol
+     * requests may repeat the operation.
+     * </p>
+     *
+     * @param binding exact Source and framework Session binding
+     * @param context current authentication invocation context
+     * @param timeout shared end-to-end operation timeout
+     * @return asynchronous project integration outcome
+     */
+    CompletionStage<Outcome<Void>> establish(Binding binding, Context context, Timeout timeout);
 
     /**
      * Carries the exact compiled Source identity with its framework Session.

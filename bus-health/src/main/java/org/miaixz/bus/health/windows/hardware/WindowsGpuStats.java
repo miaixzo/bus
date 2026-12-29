@@ -161,13 +161,58 @@ final class WindowsGpuStats implements GpuStats {
     }
 
     /**
-     * Returns whether the closed condition is true.
+     * Returns the core clock mhz.
      *
-     * @return the is closed result
+     * @return the get core clock mhz result
      */
     @Override
-    public synchronized boolean isClosed() {
-        return closed;
+    public synchronized long getCoreClockMhz() {
+        checkOpen();
+        String nvmlDevice = findNvmlDevice();
+        if (nvmlDevice != null) {
+            long val = NvmlKit.getCoreClockMhz(nvmlDevice);
+            if (val >= 0) {
+                return val;
+            }
+        }
+        int adlIndex = findAdlIndex();
+        if (adlIndex >= 0) {
+            long val = adlSession.getCoreClockMhz(adlIndex);
+            if (val >= 0) {
+                return val;
+            }
+        }
+        double lhm = lhmFloatSensor("Clock", "GPU Core");
+        return lhm >= 0 ? (long) lhm : -1L;
+    }
+
+    /**
+     * Returns the fan speed percent.
+     *
+     * @return the get fan speed percent result
+     */
+    @Override
+    public synchronized double getFanSpeedPercent() {
+        checkOpen();
+        String nvmlDevice = findNvmlDevice();
+        if (nvmlDevice != null) {
+            double val = NvmlKit.getFanSpeedPercent(nvmlDevice);
+            if (val >= 0) {
+                return val;
+            }
+        }
+        int adlIndex = findAdlIndex();
+        if (adlIndex >= 0) {
+            double val = adlSession.getFanSpeedPercent(adlIndex);
+            if (val >= 0) {
+                return val;
+            }
+        }
+        double lhm = lhmFloatSensor("Control", "GPU Fan");
+        if (lhm >= 0) {
+            return lhm;
+        }
+        return lhmFloatSensor("Control", "GPU Fan 1");
     }
 
     /**
@@ -269,31 +314,58 @@ final class WindowsGpuStats implements GpuStats {
     }
 
     /**
-     * Returns the vram used.
+     * Returns the memory clock mhz.
      *
-     * @return the get vram used result
+     * @return the get memory clock mhz result
      */
     @Override
-    public synchronized long getVramUsed() {
+    public synchronized long getMemoryClockMhz() {
         checkOpen();
-        long pdhResult = queryAdapterMemory(GpuInformation.GpuAdapterMemoryProperty.DEDICATED_USAGE);
-        if (pdhResult >= 0) {
-            return pdhResult;
-        }
-        if (!lhmParent.isEmpty()) {
-            try {
-                WmiResult<LhmSensor.LhmSensorProperty> sensors = LhmSensor.querySensors(lhmParent, "SmallData");
-                for (int i = 0; i < sensors.getResultCount(); i++) {
-                    if ("GPU Memory Used".equals(WmiKit.getString(sensors, LhmSensor.LhmSensorProperty.NAME, i))) {
-                        float mb = WmiKit.getFloat(sensors, LhmSensor.LhmSensorProperty.VALUE, i);
-                        return (long) (mb * MB_TO_BYTES);
-                    }
-                }
-            } catch (Exception e) {
-                Logger.debug(false, "Health", "LHM GPU memory used query failed: {}", e.getClass().getSimpleName());
+        String nvmlDevice = findNvmlDevice();
+        if (nvmlDevice != null) {
+            long val = NvmlKit.getMemoryClockMhz(nvmlDevice);
+            if (val >= 0) {
+                return val;
             }
         }
-        return -1L;
+        int adlIndex = findAdlIndex();
+        if (adlIndex >= 0) {
+            long val = adlSession.getMemoryClockMhz(adlIndex);
+            if (val >= 0) {
+                return val;
+            }
+        }
+        double lhm = lhmFloatSensor("Clock", "GPU Memory");
+        return lhm >= 0 ? (long) lhm : -1L;
+    }
+
+    /**
+     * Returns the power draw.
+     *
+     * @return the get power draw result
+     */
+    @Override
+    public synchronized double getPowerDraw() {
+        checkOpen();
+        String nvmlDevice = findNvmlDevice();
+        if (nvmlDevice != null) {
+            double val = NvmlKit.getPowerDraw(nvmlDevice);
+            if (val >= 0) {
+                return val;
+            }
+        }
+        int adlIndex = findAdlIndex();
+        if (adlIndex >= 0) {
+            double val = adlSession.getPowerDraw(adlIndex);
+            if (val >= 0) {
+                return val;
+            }
+        }
+        double lhm = lhmFloatSensor("Power", "GPU Package");
+        if (lhm >= 0) {
+            return lhm;
+        }
+        return lhmFloatSensor("Power", "GPU Power");
     }
 
     /**
@@ -336,113 +408,41 @@ final class WindowsGpuStats implements GpuStats {
     }
 
     /**
-     * Returns the power draw.
+     * Returns the vram used.
      *
-     * @return the get power draw result
+     * @return the get vram used result
      */
     @Override
-    public synchronized double getPowerDraw() {
+    public synchronized long getVramUsed() {
         checkOpen();
-        String nvmlDevice = findNvmlDevice();
-        if (nvmlDevice != null) {
-            double val = NvmlKit.getPowerDraw(nvmlDevice);
-            if (val >= 0) {
-                return val;
+        long pdhResult = queryAdapterMemory(GpuInformation.GpuAdapterMemoryProperty.DEDICATED_USAGE);
+        if (pdhResult >= 0) {
+            return pdhResult;
+        }
+        if (!lhmParent.isEmpty()) {
+            try {
+                WmiResult<LhmSensor.LhmSensorProperty> sensors = LhmSensor.querySensors(lhmParent, "SmallData");
+                for (int i = 0; i < sensors.getResultCount(); i++) {
+                    if ("GPU Memory Used".equals(WmiKit.getString(sensors, LhmSensor.LhmSensorProperty.NAME, i))) {
+                        float mb = WmiKit.getFloat(sensors, LhmSensor.LhmSensorProperty.VALUE, i);
+                        return (long) (mb * MB_TO_BYTES);
+                    }
+                }
+            } catch (Exception e) {
+                Logger.debug(false, "Health", "LHM GPU memory used query failed: {}", e.getClass().getSimpleName());
             }
         }
-        int adlIndex = findAdlIndex();
-        if (adlIndex >= 0) {
-            double val = adlSession.getPowerDraw(adlIndex);
-            if (val >= 0) {
-                return val;
-            }
-        }
-        double lhm = lhmFloatSensor("Power", "GPU Package");
-        if (lhm >= 0) {
-            return lhm;
-        }
-        return lhmFloatSensor("Power", "GPU Power");
+        return -1L;
     }
 
     /**
-     * Returns the core clock mhz.
+     * Returns whether the closed condition is true.
      *
-     * @return the get core clock mhz result
+     * @return the is closed result
      */
     @Override
-    public synchronized long getCoreClockMhz() {
-        checkOpen();
-        String nvmlDevice = findNvmlDevice();
-        if (nvmlDevice != null) {
-            long val = NvmlKit.getCoreClockMhz(nvmlDevice);
-            if (val >= 0) {
-                return val;
-            }
-        }
-        int adlIndex = findAdlIndex();
-        if (adlIndex >= 0) {
-            long val = adlSession.getCoreClockMhz(adlIndex);
-            if (val >= 0) {
-                return val;
-            }
-        }
-        double lhm = lhmFloatSensor("Clock", "GPU Core");
-        return lhm >= 0 ? (long) lhm : -1L;
-    }
-
-    /**
-     * Returns the memory clock mhz.
-     *
-     * @return the get memory clock mhz result
-     */
-    @Override
-    public synchronized long getMemoryClockMhz() {
-        checkOpen();
-        String nvmlDevice = findNvmlDevice();
-        if (nvmlDevice != null) {
-            long val = NvmlKit.getMemoryClockMhz(nvmlDevice);
-            if (val >= 0) {
-                return val;
-            }
-        }
-        int adlIndex = findAdlIndex();
-        if (adlIndex >= 0) {
-            long val = adlSession.getMemoryClockMhz(adlIndex);
-            if (val >= 0) {
-                return val;
-            }
-        }
-        double lhm = lhmFloatSensor("Clock", "GPU Memory");
-        return lhm >= 0 ? (long) lhm : -1L;
-    }
-
-    /**
-     * Returns the fan speed percent.
-     *
-     * @return the get fan speed percent result
-     */
-    @Override
-    public synchronized double getFanSpeedPercent() {
-        checkOpen();
-        String nvmlDevice = findNvmlDevice();
-        if (nvmlDevice != null) {
-            double val = NvmlKit.getFanSpeedPercent(nvmlDevice);
-            if (val >= 0) {
-                return val;
-            }
-        }
-        int adlIndex = findAdlIndex();
-        if (adlIndex >= 0) {
-            double val = adlSession.getFanSpeedPercent(adlIndex);
-            if (val >= 0) {
-                return val;
-            }
-        }
-        double lhm = lhmFloatSensor("Control", "GPU Fan");
-        if (lhm >= 0) {
-            return lhm;
-        }
-        return lhmFloatSensor("Control", "GPU Fan 1");
+    public synchronized boolean isClosed() {
+        return closed;
     }
 
     /**
@@ -452,73 +452,6 @@ final class WindowsGpuStats implements GpuStats {
         if (closed) {
             throw new IllegalStateException(
                     "GpuStats session has been closed. Obtain a new session via GraphicsCard.createStatsSession().");
-        }
-    }
-
-    /**
-     * Queries the adapter memory.
-     *
-     * @param property the property
-     * @return the query adapter memory result
-     */
-    private long queryAdapterMemory(GpuInformation.GpuAdapterMemoryProperty property) {
-        if (luidPrefix.isEmpty()) {
-            return -1L;
-        }
-        Pair<List<String>, Map<GpuInformation.GpuAdapterMemoryProperty, List<Long>>> adapterData = GpuInformation
-                .queryGpuAdapterMemoryCounters();
-        List<String> instances = adapterData.getLeft();
-        List<Long> values = adapterData.getRight().get(property);
-        if (values != null) {
-            String luidLower = StringKit.toLowerCase(luidPrefix);
-            int limit = Math.min(instances.size(), values.size());
-            for (int i = 0; i < limit; i++) {
-                if (StringKit.toLowerCase(instances.get(i)).contains(luidLower)) {
-                    return values.get(i);
-                }
-            }
-        }
-        return -1L;
-    }
-
-    /**
-     * Returns the find nvml device result.
-     *
-     * @return the find nvml device result
-     */
-    private String findNvmlDevice() {
-        if (cachedNvmlDevice != null) {
-            return cachedNvmlDevice.isEmpty() ? null : cachedNvmlDevice;
-        }
-        if (!NvmlKit.isAvailable()) {
-            cachedNvmlDevice = Normal.EMPTY;
-            return null;
-        }
-        nvmlRetained = NvmlKit.retain();
-        String id = null;
-        try {
-            if (!pciBusId.isEmpty()) {
-                id = NvmlKit.findDevice(pciBusId);
-            }
-            if (id == null) {
-                id = NvmlKit.findDeviceByName(cardName);
-            }
-        } finally {
-            if (id == null) {
-                releaseNvml();
-            }
-        }
-        cachedNvmlDevice = id != null ? id : Normal.EMPTY;
-        return id;
-    }
-
-    /**
-     * Releases the NVML reference owned by this session, if any.
-     */
-    private void releaseNvml() {
-        if (nvmlRetained) {
-            nvmlRetained = false;
-            NvmlKit.release();
         }
     }
 
@@ -554,6 +487,37 @@ final class WindowsGpuStats implements GpuStats {
     }
 
     /**
+     * Returns the find nvml device result.
+     *
+     * @return the find nvml device result
+     */
+    private String findNvmlDevice() {
+        if (cachedNvmlDevice != null) {
+            return cachedNvmlDevice.isEmpty() ? null : cachedNvmlDevice;
+        }
+        if (!NvmlKit.isAvailable()) {
+            cachedNvmlDevice = Normal.EMPTY;
+            return null;
+        }
+        nvmlRetained = NvmlKit.retain();
+        String id = null;
+        try {
+            if (!pciBusId.isEmpty()) {
+                id = NvmlKit.findDevice(pciBusId);
+            }
+            if (id == null) {
+                id = NvmlKit.findDeviceByName(cardName);
+            }
+        } finally {
+            if (id == null) {
+                releaseNvml();
+            }
+        }
+        cachedNvmlDevice = id != null ? id : Normal.EMPTY;
+        return id;
+    }
+
+    /**
      * Returns the lhm float sensor result.
      *
      * @param sensorType the sensor type
@@ -581,6 +545,42 @@ final class WindowsGpuStats implements GpuStats {
                     e.getClass().getSimpleName());
         }
         return -1d;
+    }
+
+    /**
+     * Queries the adapter memory.
+     *
+     * @param property the property
+     * @return the query adapter memory result
+     */
+    private long queryAdapterMemory(GpuInformation.GpuAdapterMemoryProperty property) {
+        if (luidPrefix.isEmpty()) {
+            return -1L;
+        }
+        Pair<List<String>, Map<GpuInformation.GpuAdapterMemoryProperty, List<Long>>> adapterData = GpuInformation
+                .queryGpuAdapterMemoryCounters();
+        List<String> instances = adapterData.getLeft();
+        List<Long> values = adapterData.getRight().get(property);
+        if (values != null) {
+            String luidLower = StringKit.toLowerCase(luidPrefix);
+            int limit = Math.min(instances.size(), values.size());
+            for (int i = 0; i < limit; i++) {
+                if (StringKit.toLowerCase(instances.get(i)).contains(luidLower)) {
+                    return values.get(i);
+                }
+            }
+        }
+        return -1L;
+    }
+
+    /**
+     * Releases the NVML reference owned by this session, if any.
+     */
+    private void releaseNvml() {
+        if (nvmlRetained) {
+            nvmlRetained = false;
+            NvmlKit.release();
+        }
     }
 
 }

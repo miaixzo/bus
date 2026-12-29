@@ -79,6 +79,40 @@ public class MultiStringFinder {
     }
 
     /**
+     * Searches for all occurrences of the predefined strings within the given text.
+     *
+     * @param text The text to search within.
+     * @return A map where keys are the matched strings and values are lists of their starting indices in the text.
+     */
+    public Map<String, List<Integer>> findMatch(final String text) {
+        // Node traversal count. Declared inside the method to allow multiple matches for a single built object.
+        final HashMap<String, List<Integer>> resultMap = new HashMap<>();
+
+        final char[] chars = text.toCharArray();
+        Node currentNode = root;
+        for (int i = 0; i < chars.length; i++) {
+            final char c = chars[i];
+            final Integer index = charIndexMap.get(c);
+            // If the character index is not found, it is assumed not to be part of any matching string. Restart from
+            // the root node.
+            if (index == null) {
+                currentNode = root;
+                continue;
+            }
+            // Move to the next node, which could be a normal transition or a transition via a fail link.
+            currentNode = currentNode.directRouter[index];
+            // If it's an end node, it means a complete string has been matched. Add the match to the result.
+            if (currentNode.isEnd) {
+                resultMap.computeIfAbsent(currentNode.tagetString, k -> new ArrayList<>())
+                        .add(i - currentNode.tagetString.length() + 1);
+            }
+
+        }
+
+        return resultMap;
+    }
+
+    /**
      * Creates a multi-string finder.
      *
      * @param source The collection of strings to be searched for.
@@ -86,28 +120,6 @@ public class MultiStringFinder {
      */
     public static MultiStringFinder of(final Collection<String> source) {
         return new MultiStringFinder(source);
-    }
-
-    /**
-     * Builds the prefix tree (Trie) from the given set of strings.
-     *
-     * @param stringSst The set of strings to build the prefix tree from.
-     */
-    protected void buildPrefixTree(final Collection<String> stringSst) {
-        // Node numbering. The root node is already 0, so numbering starts from 1.
-        int nodeIndex = 1;
-        for (final String string : stringSst) {
-            Node node = root;
-            for (final char c : string.toCharArray()) {
-                final boolean addValue = node.addValue(c, nodeIndex, charIndexMap);
-                if (addValue) {
-                    nodeIndex++;
-                }
-                node = node.directRouter[getIndex(c)];
-            }
-            node.setEnd(string);
-        }
-        nodeSize = nodeIndex;
     }
 
     /**
@@ -146,37 +158,25 @@ public class MultiStringFinder {
     }
 
     /**
-     * Searches for all occurrences of the predefined strings within the given text.
+     * Builds the prefix tree (Trie) from the given set of strings.
      *
-     * @param text The text to search within.
-     * @return A map where keys are the matched strings and values are lists of their starting indices in the text.
+     * @param stringSst The set of strings to build the prefix tree from.
      */
-    public Map<String, List<Integer>> findMatch(final String text) {
-        // Node traversal count. Declared inside the method to allow multiple matches for a single built object.
-        final HashMap<String, List<Integer>> resultMap = new HashMap<>();
-
-        final char[] chars = text.toCharArray();
-        Node currentNode = root;
-        for (int i = 0; i < chars.length; i++) {
-            final char c = chars[i];
-            final Integer index = charIndexMap.get(c);
-            // If the character index is not found, it is assumed not to be part of any matching string. Restart from
-            // the root node.
-            if (index == null) {
-                currentNode = root;
-                continue;
+    protected void buildPrefixTree(final Collection<String> stringSst) {
+        // Node numbering. The root node is already 0, so numbering starts from 1.
+        int nodeIndex = 1;
+        for (final String string : stringSst) {
+            Node node = root;
+            for (final char c : string.toCharArray()) {
+                final boolean addValue = node.addValue(c, nodeIndex, charIndexMap);
+                if (addValue) {
+                    nodeIndex++;
+                }
+                node = node.directRouter[getIndex(c)];
             }
-            // Move to the next node, which could be a normal transition or a transition via a fail link.
-            currentNode = currentNode.directRouter[index];
-            // If it's an end node, it means a complete string has been matched. Add the match to the result.
-            if (currentNode.isEnd) {
-                resultMap.computeIfAbsent(currentNode.tagetString, k -> new ArrayList<>())
-                        .add(i - currentNode.tagetString.length() + 1);
-            }
-
+            node.setEnd(string);
         }
-
-        return resultMap;
+        nodeSize = nodeIndex;
     }
 
     /**
@@ -245,20 +245,6 @@ public class MultiStringFinder {
         }
 
         /**
-         * Creates and initializes the root node.
-         *
-         * @param allCharSize The total number of unique characters.
-         * @return The root {@code Node}.
-         */
-        public static Node createRoot(final int allCharSize) {
-            final Node node = new Node();
-            node.nodeIndex = 0;
-            node.fail = node;
-            node.directRouter = new Node[allCharSize];
-            return node;
-        }
-
-        /**
          * Adds a child node for the given character.
          *
          * @param c         The character for the new child node.
@@ -282,13 +268,17 @@ public class MultiStringFinder {
         }
 
         /**
-         * Marks the current node as an end node for a matched string.
+         * Creates and initializes the root node.
          *
-         * @param string The string that ends at this node.
+         * @param allCharSize The total number of unique characters.
+         * @return The root {@code Node}.
          */
-        public void setEnd(final String string) {
-            tagetString = string;
-            isEnd = true;
+        public static Node createRoot(final int allCharSize) {
+            final Node node = new Node();
+            node.nodeIndex = 0;
+            node.fail = node;
+            node.directRouter = new Node[allCharSize];
+            return node;
         }
 
         /**
@@ -304,6 +294,16 @@ public class MultiStringFinder {
                 return null;
             }
             return directRouter[index];
+        }
+
+        /**
+         * Marks the current node as an end node for a matched string.
+         *
+         * @param string The string that ends at this node.
+         */
+        public void setEnd(final String string) {
+            tagetString = string;
+            isEnd = true;
         }
 
         /**

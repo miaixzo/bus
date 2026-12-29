@@ -69,32 +69,21 @@ public class ShapeConfig implements Serializable {
     }
 
     /**
-     * Creates a new shape configuration instance.
+     * Gets the fill color. {@code null} indicates no filling.
      *
-     * @return A new {@code ShapeConfig} instance.
+     * @return The {@link Color} of the fill, or {@code null} if no filling.
      */
-    public static ShapeConfig of() {
-        return new ShapeConfig();
+    public Color getFillColor() {
+        return fillColor;
     }
 
     /**
-     * Gets the shape type.
+     * Gets the line color.
      *
-     * @return The {@link ShapeType}.
+     * @return The {@link Color} of the line.
      */
-    public ShapeType getShapeType() {
-        return shapeType;
-    }
-
-    /**
-     * Sets the shape type.
-     *
-     * @param shapeType The {@link ShapeType} to set.
-     * @return This {@code ShapeConfig} instance, for chaining.
-     */
-    public ShapeConfig setShapeType(final ShapeType shapeType) {
-        this.shapeType = shapeType;
-        return this;
+    public Color getLineColor() {
+        return lineColor;
     }
 
     /**
@@ -107,17 +96,6 @@ public class ShapeConfig implements Serializable {
     }
 
     /**
-     * Sets the line style.
-     *
-     * @param lineStyle The {@link LineStyle} to set.
-     * @return This {@code ShapeConfig} instance, for chaining.
-     */
-    public ShapeConfig setLineStyle(final LineStyle lineStyle) {
-        this.lineStyle = lineStyle;
-        return this;
-    }
-
-    /**
      * Gets the line width.
      *
      * @return The line width in points.
@@ -127,23 +105,32 @@ public class ShapeConfig implements Serializable {
     }
 
     /**
-     * Sets the line width.
+     * Gets the shape type.
      *
-     * @param lineWidth The line width in points.
-     * @return This {@code ShapeConfig} instance, for chaining.
+     * @return The {@link ShapeType}.
      */
-    public ShapeConfig setLineWidth(final int lineWidth) {
-        this.lineWidth = lineWidth;
-        return this;
+    public ShapeType getShapeType() {
+        return shapeType;
     }
 
     /**
-     * Gets the line color.
+     * Creates a new shape configuration instance.
      *
-     * @return The {@link Color} of the line.
+     * @return A new {@code ShapeConfig} instance.
      */
-    public Color getLineColor() {
-        return lineColor;
+    public static ShapeConfig of() {
+        return new ShapeConfig();
+    }
+
+    /**
+     * Sets the fill color. {@code null} indicates no filling.
+     *
+     * @param fillColor The {@link Color} to set for the fill, or {@code null} for no filling.
+     * @return This {@code ShapeConfig} instance, for chaining.
+     */
+    public ShapeConfig setFillColor(final Color fillColor) {
+        this.fillColor = fillColor;
+        return this;
     }
 
     /**
@@ -158,22 +145,35 @@ public class ShapeConfig implements Serializable {
     }
 
     /**
-     * Gets the fill color. {@code null} indicates no filling.
+     * Sets the line style.
      *
-     * @return The {@link Color} of the fill, or {@code null} if no filling.
+     * @param lineStyle The {@link LineStyle} to set.
+     * @return This {@code ShapeConfig} instance, for chaining.
      */
-    public Color getFillColor() {
-        return fillColor;
+    public ShapeConfig setLineStyle(final LineStyle lineStyle) {
+        this.lineStyle = lineStyle;
+        return this;
     }
 
     /**
-     * Sets the fill color. {@code null} indicates no filling.
+     * Sets the line width.
      *
-     * @param fillColor The {@link Color} to set for the fill, or {@code null} for no filling.
+     * @param lineWidth The line width in points.
      * @return This {@code ShapeConfig} instance, for chaining.
      */
-    public ShapeConfig setFillColor(final Color fillColor) {
-        this.fillColor = fillColor;
+    public ShapeConfig setLineWidth(final int lineWidth) {
+        this.lineWidth = lineWidth;
+        return this;
+    }
+
+    /**
+     * Sets the shape type.
+     *
+     * @param shapeType The {@link ShapeType} to set.
+     * @return This {@code ShapeConfig} instance, for chaining.
+     */
+    public ShapeConfig setShapeType(final ShapeType shapeType) {
+        this.shapeType = shapeType;
         return this;
     }
 

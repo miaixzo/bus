@@ -52,6 +52,17 @@ public class GitLabCiTemplateElement implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the key.
      *
      * @return the result
@@ -59,16 +70,6 @@ public class GitLabCiTemplateElement implements Serializable {
 
     public String getKey() {
         return key;
-    }
-
-    /**
-     * Sets the key.
-     *
-     * @param key the key value
-     */
-
-    public void setKey(String key) {
-        this.key = key;
     }
 
     /**
@@ -82,6 +83,16 @@ public class GitLabCiTemplateElement implements Serializable {
     }
 
     /**
+     * Sets the key.
+     *
+     * @param key the key value
+     */
+
+    public void setKey(String key) {
+        this.key = key;
+    }
+
+    /**
      * Sets the name.
      *
      * @param name the name value
@@ -89,17 +100,6 @@ public class GitLabCiTemplateElement implements Serializable {
 
     public void setName(String name) {
         this.name = name;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

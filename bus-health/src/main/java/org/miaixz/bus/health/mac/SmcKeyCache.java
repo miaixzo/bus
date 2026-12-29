@@ -74,6 +74,15 @@ public class SmcKeyCache {
     }
 
     /**
+     * Returns the fallback keys.
+     *
+     * @return The fallback keys.
+     */
+    public List<String> fallback() {
+        return fallback;
+    }
+
+    /**
      * Returns the keys to read, resolving them on first successful use.
      *
      * @param discovery Discovers the keys from SMC and returns {@code null} if discovery could not complete.
@@ -108,15 +117,6 @@ public class SmcKeyCache {
             keys = discovered;
             return discovered;
         }
-    }
-
-    /**
-     * Returns the fallback keys.
-     *
-     * @return The fallback keys.
-     */
-    public List<String> fallback() {
-        return fallback;
     }
 
 }

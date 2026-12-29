@@ -46,18 +46,6 @@ public class Implementation {
     }
 
     /**
-     * Provides DICOM processing details.
-     *
-     * @return the result.
-     */
-    private static String versionName() {
-        StringBuilder sb = new StringBuilder(Normal._16);
-        sb.append("miaixz-");
-        sb.append(Implementation.class.getPackage().getImplementationVersion());
-        return sb.substring(0, Math.min(16, sb.length()));
-    }
-
-    /**
      * Gets the related value.
      *
      * @return the result.
@@ -73,6 +61,18 @@ public class Implementation {
      */
     public static String getVersionName() {
         return IMPL_VERS_NAME;
+    }
+
+    /**
+     * Provides DICOM processing details.
+     *
+     * @return the result.
+     */
+    private static String versionName() {
+        StringBuilder sb = new StringBuilder(Normal._16);
+        sb.append("miaixz-");
+        sb.append(Implementation.class.getPackage().getImplementationVersion());
+        return sb.substring(0, Math.min(16, sb.length()));
     }
 
 }

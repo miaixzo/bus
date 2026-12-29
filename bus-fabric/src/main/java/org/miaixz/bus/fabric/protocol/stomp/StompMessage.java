@@ -57,6 +57,38 @@ public record StompMessage(String destination, Headers headers, Payload payload)
     }
 
     /**
+     * Returns STOMP body.
+     *
+     * @return body view combining the payload with its declared media type, or binary media type by default
+     */
+    public StompBody body() {
+        final String contentType = headers.get(Http.Header.CONTENT_TYPE);
+        final MediaType media = contentType == null ? MediaType.APPLICATION_OCTET_STREAM_TYPE
+                : MediaType.parse(contentType);
+        return StompBody.of(payload, media);
+    }
+
+    /**
+     * Returns destination.
+     *
+     * @return validated STOMP destination
+     */
+    @Override
+    public String destination() {
+        return destination;
+    }
+
+    /**
+     * Returns headers.
+     *
+     * @return immutable STOMP headers
+     */
+    @Override
+    public Headers headers() {
+        return headers;
+    }
+
+    /**
      * Creates a message.
      *
      * @param destination non-blank, single-line STOMP destination
@@ -81,54 +113,6 @@ public record StompMessage(String destination, Headers headers, Payload payload)
     }
 
     /**
-     * Validates single-line text.
-     *
-     * @param value token text to validate
-     * @param name  logical field name included in the validation error
-     * @return unchanged non-blank, single-line token
-     * @throws ValidateException if the token is blank or contains a line break
-     */
-    static String validateToken(final String value, final String name) {
-        if (StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF)) {
-            throw new ValidateException(name + " must be non-blank and single-line");
-        }
-        return value;
-    }
-
-    /**
-     * Validates required references.
-     *
-     * @param value reference to validate
-     * @param name  logical field name included in the validation error
-     * @param <T>   reference type
-     * @return validated non-null reference
-     * @throws ValidateException if {@code value} is {@code null}
-     */
-    static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
-     * Returns destination.
-     *
-     * @return validated STOMP destination
-     */
-    @Override
-    public String destination() {
-        return destination;
-    }
-
-    /**
-     * Returns headers.
-     *
-     * @return immutable STOMP headers
-     */
-    @Override
-    public Headers headers() {
-        return headers;
-    }
-
-    /**
      * Returns payload.
      *
      * @return payload carried by the frame
@@ -136,18 +120,6 @@ public record StompMessage(String destination, Headers headers, Payload payload)
     @Override
     public Payload payload() {
         return payload;
-    }
-
-    /**
-     * Returns STOMP body.
-     *
-     * @return body view combining the payload with its declared media type, or binary media type by default
-     */
-    public StompBody body() {
-        final String contentType = headers.get(Http.Header.CONTENT_TYPE);
-        final MediaType media = contentType == null ? MediaType.APPLICATION_OCTET_STREAM_TYPE
-                : MediaType.parse(contentType);
-        return StompBody.of(payload, media);
     }
 
     /**
@@ -169,6 +141,34 @@ public record StompMessage(String destination, Headers headers, Payload payload)
      */
     public String text(final Charset charset, final long maxBytes) {
         return payload.text(require(charset, "Charset"), maxBytes);
+    }
+
+    /**
+     * Validates required references.
+     *
+     * @param value reference to validate
+     * @param name  logical field name included in the validation error
+     * @param <T>   reference type
+     * @return validated non-null reference
+     * @throws ValidateException if {@code value} is {@code null}
+     */
+    static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    }
+
+    /**
+     * Validates single-line text.
+     *
+     * @param value token text to validate
+     * @param name  logical field name included in the validation error
+     * @return unchanged non-blank, single-line token
+     * @throws ValidateException if the token is blank or contains a line break
+     */
+    static String validateToken(final String value, final String name) {
+        if (StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF)) {
+            throw new ValidateException(name + " must be non-blank and single-line");
+        }
+        return value;
     }
 
 }

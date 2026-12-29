@@ -67,16 +67,6 @@ public class MethodProvider implements Provider {
     }
 
     /**
-     * Returns the strategy mode supported by this provider, which is {@link StrategyMode#HOT_METHOD}.
-     *
-     * @return The {@link StrategyMode#HOT_METHOD} enum value.
-     */
-    @Override
-    public StrategyMode type() {
-        return StrategyMode.HOT_METHOD;
-    }
-
-    /**
      * Processes the method invocation by first checking if the result is available in the cache. If the result is
      * cached and not expired, it is returned directly. Otherwise, the method is invoked, its result is stored in the
      * cache, and then returned.
@@ -127,6 +117,16 @@ public class MethodProvider implements Provider {
             }
             return result;
         }
+    }
+
+    /**
+     * Returns the strategy mode supported by this provider, which is {@link StrategyMode#HOT_METHOD}.
+     *
+     * @return The {@link StrategyMode#HOT_METHOD} enum value.
+     */
+    @Override
+    public StrategyMode type() {
+        return StrategyMode.HOT_METHOD;
     }
 
 }

@@ -47,19 +47,6 @@ public class SmcSensorValues {
     }
 
     /**
-     * Converts a fan speed reading to RPM.
-     *
-     * @param reading The raw reading.
-     * @return The speed in RPM, never negative.
-     */
-    public static int toRpm(double reading) {
-        if (Double.isNaN(reading) || reading <= 0d) {
-            return 0;
-        }
-        return (int) Math.min(Integer.MAX_VALUE, Math.round(reading));
-    }
-
-    /**
      * Tests whether a reading is plausible as a CPU voltage.
      *
      * @param volts The reading to test, in volts.
@@ -78,6 +65,19 @@ public class SmcSensorValues {
      */
     public static double scaleVoltage(double raw, String dataType) {
         return DATATYPE_FPE2.equals(dataType) ? raw / 1000d : raw;
+    }
+
+    /**
+     * Converts a fan speed reading to RPM.
+     *
+     * @param reading The raw reading.
+     * @return The speed in RPM, never negative.
+     */
+    public static int toRpm(double reading) {
+        if (Double.isNaN(reading) || reading <= 0d) {
+            return 0;
+        }
+        return (int) Math.min(Integer.MAX_VALUE, Math.round(reading));
     }
 
 }

@@ -125,6 +125,33 @@ public class GitLabFailure {
     }
 
     /**
+     * Resolves GitLab's supported JSON error representations.
+     *
+     * @param content raw JSON response content
+     * @return resolved message, or the original content when no known field exists
+     * @throws IOException if the GitLab response cannot be read as a supported JSON error representation
+     */
+    private static String resolveJsonMessage(String content) throws IOException {
+        JsonNode json = JacksonJson.toJsonNode(content);
+        JsonNode message = json.get("message");
+        if (message == null) {
+            JsonNode error = json.get("error");
+            return error != null ? error.asString() : content;
+        }
+        if (message.isObject()) {
+            return resolveValidationMessage(message, content);
+        }
+        if (message.isArray()) {
+            List<String> values = new ArrayList<>();
+            for (JsonNode value : message) {
+                values.add(value.asString());
+            }
+            return values.isEmpty() ? content : String.join(Symbol.LF, values);
+        }
+        return message.isString() ? message.asString() : message.toString();
+    }
+
+    /**
      * Resolves the most useful error message from a GitLab response.
      *
      * @param response GitLab response
@@ -151,33 +178,6 @@ public class GitLabFailure {
             }
         }
         return message != null ? message : response.getStatusInfo().getReasonPhrase();
-    }
-
-    /**
-     * Resolves GitLab's supported JSON error representations.
-     *
-     * @param content raw JSON response content
-     * @return resolved message, or the original content when no known field exists
-     * @throws IOException if the GitLab response cannot be read as a supported JSON error representation
-     */
-    private static String resolveJsonMessage(String content) throws IOException {
-        JsonNode json = JacksonJson.toJsonNode(content);
-        JsonNode message = json.get("message");
-        if (message == null) {
-            JsonNode error = json.get("error");
-            return error != null ? error.asString() : content;
-        }
-        if (message.isObject()) {
-            return resolveValidationMessage(message, content);
-        }
-        if (message.isArray()) {
-            List<String> values = new ArrayList<>();
-            for (JsonNode value : message) {
-                values.add(value.asString());
-            }
-            return values.isEmpty() ? content : String.join(Symbol.LF, values);
-        }
-        return message.isString() ? message.asString() : message.toString();
     }
 
     /**

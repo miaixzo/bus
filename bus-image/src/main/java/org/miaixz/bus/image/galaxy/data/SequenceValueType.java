@@ -36,32 +36,22 @@ enum SequenceValueType implements ValueType {
     SQ;
 
     /**
-     * Determines whether string value.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean isStringValue() {
-        return false;
-    }
-
-    /**
-     * Executes the use specific character set operation.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean useSpecificCharacterSet() {
-        return false;
-    }
-
-    /**
      * Determines whether int value.
      *
      * @return true if the condition is met; otherwise false.
      */
     @Override
     public boolean isIntValue() {
+        return false;
+    }
+
+    /**
+     * Determines whether string value.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public boolean isStringValue() {
         return false;
     }
 
@@ -86,15 +76,19 @@ enum SequenceValueType implements ValueType {
     }
 
     /**
-     * Converts this value to ggle endian.
+     * Executes the prompt operation.
      *
-     * @param b        the b.
-     * @param preserve the preserve.
-     * @return the operation result.
+     * @param val       the val.
+     * @param bigEndian the big endian.
+     * @param cs        the cs.
+     * @param maxChars  the max chars.
+     * @param sb        the sb.
+     * @return true if the condition is met; otherwise false.
      */
     @Override
-    public byte[] toggleEndian(byte[] b, boolean preserve) {
-        throw new UnsupportedOperationException();
+    public boolean prompt(Object val, boolean bigEndian, SpecificCharacterSet cs, int maxChars, StringBuilder sb) {
+        sb.append(val);
+        return true;
     }
 
     /**
@@ -110,29 +104,96 @@ enum SequenceValueType implements ValueType {
     }
 
     /**
-     * Returns the string representation.
+     * Converts this value to date.
+     *
+     * @param val        the val.
+     * @param tz         the tz.
+     * @param valueIndex the value index.
+     * @param ceil       the ceil.
+     * @param defVal     the def val.
+     * @param precision  the precision.
+     * @return the operation result.
+     */
+    @Override
+    public Date toDate(Object val, TimeZone tz, int valueIndex, boolean ceil, Date defVal, DatePrecision precision) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Converts this value to date.
+     *
+     * @param val       the val.
+     * @param tz        the tz.
+     * @param ceil      the ceil.
+     * @param precision the precision.
+     * @return the operation result.
+     */
+    @Override
+    public Date[] toDate(Object val, TimeZone tz, boolean ceil, DatePrecision precision) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Converts this value to double.
      *
      * @param val        the val.
      * @param bigEndian  the big endian.
      * @param valueIndex the value index.
      * @param defVal     the def val.
-     * @return the string representation.
+     * @return the operation result.
      */
     @Override
-    public String toString(Object val, boolean bigEndian, int valueIndex, String defVal) {
+    public double toDouble(Object val, boolean bigEndian, int valueIndex, double defVal) {
         throw new UnsupportedOperationException();
     }
 
     /**
-     * Converts this value to strings.
+     * Converts this value to doubles.
      *
      * @param val       the val.
      * @param bigEndian the big endian.
-     * @param cs        the cs.
      * @return the operation result.
      */
     @Override
-    public Object toStrings(Object val, boolean bigEndian, SpecificCharacterSet cs) {
+    public double[] toDoubles(Object val, boolean bigEndian) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Converts this value to float.
+     *
+     * @param val        the val.
+     * @param bigEndian  the big endian.
+     * @param valueIndex the value index.
+     * @param defVal     the def val.
+     * @return the operation result.
+     */
+    @Override
+    public float toFloat(Object val, boolean bigEndian, int valueIndex, float defVal) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Converts this value to floats.
+     *
+     * @param val       the val.
+     * @param bigEndian the big endian.
+     * @return the operation result.
+     */
+    @Override
+    public float[] toFloats(Object val, boolean bigEndian) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Converts this value to ggle endian.
+     *
+     * @param b        the b.
+     * @param preserve the preserve.
+     * @return the operation result.
+     */
+    @Override
+    public byte[] toggleEndian(byte[] b, boolean preserve) {
         throw new UnsupportedOperationException();
     }
 
@@ -189,54 +250,29 @@ enum SequenceValueType implements ValueType {
     }
 
     /**
-     * Converts this value to float.
+     * Returns the string representation.
      *
      * @param val        the val.
      * @param bigEndian  the big endian.
      * @param valueIndex the value index.
      * @param defVal     the def val.
-     * @return the operation result.
+     * @return the string representation.
      */
     @Override
-    public float toFloat(Object val, boolean bigEndian, int valueIndex, float defVal) {
+    public String toString(Object val, boolean bigEndian, int valueIndex, String defVal) {
         throw new UnsupportedOperationException();
     }
 
     /**
-     * Converts this value to floats.
+     * Converts this value to strings.
      *
      * @param val       the val.
      * @param bigEndian the big endian.
+     * @param cs        the cs.
      * @return the operation result.
      */
     @Override
-    public float[] toFloats(Object val, boolean bigEndian) {
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Converts this value to double.
-     *
-     * @param val        the val.
-     * @param bigEndian  the big endian.
-     * @param valueIndex the value index.
-     * @param defVal     the def val.
-     * @return the operation result.
-     */
-    @Override
-    public double toDouble(Object val, boolean bigEndian, int valueIndex, double defVal) {
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Converts this value to doubles.
-     *
-     * @param val       the val.
-     * @param bigEndian the big endian.
-     * @return the operation result.
-     */
-    @Override
-    public double[] toDoubles(Object val, boolean bigEndian) {
+    public Object toStrings(Object val, boolean bigEndian, SpecificCharacterSet cs) {
         throw new UnsupportedOperationException();
     }
 
@@ -250,36 +286,6 @@ enum SequenceValueType implements ValueType {
      */
     @Override
     public Temporal toTemporal(Object val, int valueIndex, DatePrecision precision) {
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Converts this value to date.
-     *
-     * @param val        the val.
-     * @param tz         the tz.
-     * @param valueIndex the value index.
-     * @param ceil       the ceil.
-     * @param defVal     the def val.
-     * @param precision  the precision.
-     * @return the operation result.
-     */
-    @Override
-    public Date toDate(Object val, TimeZone tz, int valueIndex, boolean ceil, Date defVal, DatePrecision precision) {
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Converts this value to date.
-     *
-     * @param val       the val.
-     * @param tz        the tz.
-     * @param ceil      the ceil.
-     * @param precision the precision.
-     * @return the operation result.
-     */
-    @Override
-    public Date[] toDate(Object val, TimeZone tz, boolean ceil, DatePrecision precision) {
         throw new UnsupportedOperationException();
     }
 
@@ -380,19 +386,13 @@ enum SequenceValueType implements ValueType {
     }
 
     /**
-     * Executes the prompt operation.
+     * Executes the use specific character set operation.
      *
-     * @param val       the val.
-     * @param bigEndian the big endian.
-     * @param cs        the cs.
-     * @param maxChars  the max chars.
-     * @param sb        the sb.
      * @return true if the condition is met; otherwise false.
      */
     @Override
-    public boolean prompt(Object val, boolean bigEndian, SpecificCharacterSet cs, int maxChars, StringBuilder sb) {
-        sb.append(val);
-        return true;
+    public boolean useSpecificCharacterSet() {
+        return false;
     }
 
     /**

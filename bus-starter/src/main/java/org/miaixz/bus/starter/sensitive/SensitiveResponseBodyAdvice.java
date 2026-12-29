@@ -76,72 +76,6 @@ public class SensitiveResponseBodyAdvice extends BaseAdvice implements ResponseB
     }
 
     /**
-     * Determines whether the response has already been desensitized.
-     *
-     * @param body        response body being evaluated
-     * @param contentType content type
-     * @param response    current HTTP response
-     * @return {@code true} when the response must not be processed again
-     */
-    private static boolean shouldSkip(Object body, MediaType contentType, ServerHttpResponse response) {
-        if (body instanceof byte[] || body instanceof InputStream || body instanceof Resource
-                || body instanceof ResponseBodyEmitter || body instanceof StreamingResponseBody) {
-            return true;
-        }
-        if (contentType != null && (MediaType.TEXT_EVENT_STREAM.isCompatibleWith(contentType)
-                || MediaType.APPLICATION_OCTET_STREAM.isCompatibleWith(contentType))) {
-            return true;
-        }
-        String disposition = response.getHeaders().getFirst("Content-Disposition");
-        return StringKit.isNotEmpty(disposition);
-    }
-
-    /**
-     * Sets a value on a bean property using its setter method.
-     *
-     * @param entity The bean instance.
-     * @param field  The name of the property.
-     * @param value  The value to set.
-     * @param <T>    The type of the bean.
-     */
-    private static <T> void setValue(T entity, String field, Object value) {
-        if (FieldKit.hasField(entity.getClass(), field)) {
-            MethodKit.invokeSetter(entity, field, value);
-        }
-    }
-
-    /**
-     * Gets a value from a bean property using its getter method.
-     *
-     * @param entity The bean instance.
-     * @param field  The name of the property.
-     * @param <T>    The type of the bean.
-     * @return The value of the property, or {@code null}.
-     */
-    private static <T> Object getValue(T entity, String field) {
-        if (FieldKit.hasField(entity.getClass(), field)) {
-            return MethodKit.invokeGetter(entity, field);
-        }
-        return null;
-    }
-
-    /**
-     * Determines if this advice should be applied to the given method return type.
-     *
-     * @param returnType    The return type of the method.
-     * @param converterType The selected converter type.
-     * @return {@code true} if the advice should be applied, {@code false} otherwise.
-     */
-    @Override
-    public boolean supports(MethodParameter returnType, Class<? extends HttpMessageConverter<?>> converterType) {
-        Class<?> responseType = returnType.getParameterType();
-        return returnType.hasMethodAnnotation(Sensitive.class) || returnType.hasMethodAnnotation(Privacy.class)
-                || returnType.getDeclaringClass().isAnnotationPresent(Sensitive.class)
-                || returnType.getDeclaringClass().isAnnotationPresent(Privacy.class)
-                || responseType.isAnnotationPresent(Sensitive.class) || responseType.isAnnotationPresent(Privacy.class);
-    }
-
-    /**
      * Invoked before the response body is written by the selected {@link HttpMessageConverter}.
      * <p>
      * This method orchestrates the desensitization and encryption of the response body based on the {@link Sensitive}
@@ -232,6 +166,54 @@ public class SensitiveResponseBodyAdvice extends BaseAdvice implements ResponseB
     }
 
     /**
+     * Determines if this advice should be applied to the given method return type.
+     *
+     * @param returnType    The return type of the method.
+     * @param converterType The selected converter type.
+     * @return {@code true} if the advice should be applied, {@code false} otherwise.
+     */
+    @Override
+    public boolean supports(MethodParameter returnType, Class<? extends HttpMessageConverter<?>> converterType) {
+        Class<?> responseType = returnType.getParameterType();
+        return returnType.hasMethodAnnotation(Sensitive.class) || returnType.hasMethodAnnotation(Privacy.class)
+                || returnType.getDeclaringClass().isAnnotationPresent(Sensitive.class)
+                || returnType.getDeclaringClass().isAnnotationPresent(Privacy.class)
+                || responseType.isAnnotationPresent(Sensitive.class) || responseType.isAnnotationPresent(Privacy.class);
+    }
+
+    /**
+     * Retrieves a map of fields annotated with {@link Privacy} for a given class.
+     *
+     * @param clazz The class to inspect.
+     * @return A map where the key is the field name and the value is the {@link Privacy} annotation.
+     */
+    private Map<String, Privacy> getPrivacyMap(Class<?> clazz) {
+        Map<String, Privacy> map = new HashMap<>();
+        for (Field field : clazz.getDeclaredFields()) {
+            Privacy privacy = field.getAnnotation(Privacy.class);
+            if (null != privacy) {
+                map.put(field.getName(), privacy);
+            }
+        }
+        return map;
+    }
+
+    /**
+     * Gets a value from a bean property using its getter method.
+     *
+     * @param entity The bean instance.
+     * @param field  The name of the property.
+     * @param <T>    The type of the bean.
+     * @return The value of the property, or {@code null}.
+     */
+    private static <T> Object getValue(T entity, String field) {
+        if (FieldKit.hasField(entity.getClass(), field)) {
+            return MethodKit.invokeGetter(entity, field);
+        }
+        return null;
+    }
+
+    /**
      * Processes a single object for desensitization and encryption.
      *
      * @param sensitive      The {@link Sensitive} annotation instance.
@@ -282,20 +264,38 @@ public class SensitiveResponseBodyAdvice extends BaseAdvice implements ResponseB
     }
 
     /**
-     * Retrieves a map of fields annotated with {@link Privacy} for a given class.
+     * Sets a value on a bean property using its setter method.
      *
-     * @param clazz The class to inspect.
-     * @return A map where the key is the field name and the value is the {@link Privacy} annotation.
+     * @param entity The bean instance.
+     * @param field  The name of the property.
+     * @param value  The value to set.
+     * @param <T>    The type of the bean.
      */
-    private Map<String, Privacy> getPrivacyMap(Class<?> clazz) {
-        Map<String, Privacy> map = new HashMap<>();
-        for (Field field : clazz.getDeclaredFields()) {
-            Privacy privacy = field.getAnnotation(Privacy.class);
-            if (null != privacy) {
-                map.put(field.getName(), privacy);
-            }
+    private static <T> void setValue(T entity, String field, Object value) {
+        if (FieldKit.hasField(entity.getClass(), field)) {
+            MethodKit.invokeSetter(entity, field, value);
         }
-        return map;
+    }
+
+    /**
+     * Determines whether the response has already been desensitized.
+     *
+     * @param body        response body being evaluated
+     * @param contentType content type
+     * @param response    current HTTP response
+     * @return {@code true} when the response must not be processed again
+     */
+    private static boolean shouldSkip(Object body, MediaType contentType, ServerHttpResponse response) {
+        if (body instanceof byte[] || body instanceof InputStream || body instanceof Resource
+                || body instanceof ResponseBodyEmitter || body instanceof StreamingResponseBody) {
+            return true;
+        }
+        if (contentType != null && (MediaType.TEXT_EVENT_STREAM.isCompatibleWith(contentType)
+                || MediaType.APPLICATION_OCTET_STREAM.isCompatibleWith(contentType))) {
+            return true;
+        }
+        String disposition = response.getHeaders().getFirst("Content-Disposition");
+        return StringKit.isNotEmpty(disposition);
     }
 
 }

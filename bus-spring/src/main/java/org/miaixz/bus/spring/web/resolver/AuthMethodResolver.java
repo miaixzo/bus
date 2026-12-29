@@ -78,24 +78,6 @@ public class AuthMethodResolver implements HandlerMethodArgumentResolver {
     }
 
     /**
-     * Determines if this resolver supports the given method parameter.
-     * <p>
-     * This method returns {@code true} if and only if the following conditions are met:
-     * </p>
-     * <ul>
-     * <li>The parameter type is {@link Authorize}.</li>
-     * <li>The parameter is annotated with {@link Authenticate}.</li>
-     * </ul>
-     *
-     * @param parameter The method parameter to check.
-     * @return {@code true} if this resolver supports the parameter, {@code false} otherwise.
-     */
-    @Override
-    public boolean supportsParameter(MethodParameter parameter) {
-        return parameter.getParameterType() == Authorize.class && parameter.hasParameterAnnotation(Authenticate.class);
-    }
-
-    /**
      * Resolves the method argument by injecting the current logged-in user's information.
      * <p>
      * This method retrieves the current user's information from the Spring context and returns it as the value for the
@@ -118,6 +100,24 @@ public class AuthMethodResolver implements HandlerMethodArgumentResolver {
     }
 
     /**
+     * Determines if this resolver supports the given method parameter.
+     * <p>
+     * This method returns {@code true} if and only if the following conditions are met:
+     * </p>
+     * <ul>
+     * <li>The parameter type is {@link Authorize}.</li>
+     * <li>The parameter is annotated with {@link Authenticate}.</li>
+     * </ul>
+     *
+     * @param parameter The method parameter to check.
+     * @return {@code true} if this resolver supports the parameter, {@code false} otherwise.
+     */
+    @Override
+    public boolean supportsParameter(MethodParameter parameter) {
+        return parameter.getParameterType() == Authorize.class && parameter.hasParameterAnnotation(Authenticate.class);
+    }
+
+    /**
      * Reads a detached subject from the server context for either web stack.
      *
      * @param state resolved request context
@@ -136,11 +136,6 @@ public class AuthMethodResolver implements HandlerMethodArgumentResolver {
             implements org.springframework.web.reactive.result.method.HandlerMethodArgumentResolver {
 
         @Override
-        public boolean supportsParameter(MethodParameter parameter) {
-            return resolver.supportsParameter(parameter);
-        }
-
-        @Override
         public Mono<Object> resolveArgument(
                 MethodParameter parameter,
                 BindingContext binding,
@@ -148,6 +143,11 @@ public class AuthMethodResolver implements HandlerMethodArgumentResolver {
             return Mono.deferContextual(
                     context -> Mono.justOrEmpty(
                             resolver.resolve(context.getOrDefault(ContextState.class, ContextState.empty()))));
+        }
+
+        @Override
+        public boolean supportsParameter(MethodParameter parameter) {
+            return resolver.supportsParameter(parameter);
         }
 
     }

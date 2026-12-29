@@ -59,6 +59,16 @@ public record SocketFrame(ByteString payload, int length) {
     }
 
     /**
+     * Returns payload length.
+     *
+     * @return validated payload byte count
+     */
+    @Override
+    public int length() {
+        return length;
+    }
+
+    /**
      * Creates a frame from immutable bytes.
      *
      * @param payload source bytes copied into the frame snapshot
@@ -94,16 +104,6 @@ public record SocketFrame(ByteString payload, int length) {
             }
             throw new ConvertException("Unable to encode socket frame text", e);
         }
-    }
-
-    /**
-     * Returns payload length.
-     *
-     * @return validated payload byte count
-     */
-    @Override
-    public int length() {
-        return length;
     }
 
 }

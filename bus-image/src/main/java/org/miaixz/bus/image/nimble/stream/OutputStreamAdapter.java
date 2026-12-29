@@ -46,30 +46,6 @@ public class OutputStreamAdapter extends ImageOutputStreamImpl {
     }
 
     /**
-     * Executes the write operation.
-     *
-     * @param b the b.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public void write(int b) throws IOException {
-        out.write(b);
-    }
-
-    /**
-     * Executes the write operation.
-     *
-     * @param b   the b.
-     * @param off the off.
-     * @param len the len.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public void write(byte[] b, int off, int len) throws IOException {
-        out.write(b, off, len);
-    }
-
-    /**
      * Executes the read operation.
      *
      * @return the operation result.
@@ -92,6 +68,30 @@ public class OutputStreamAdapter extends ImageOutputStreamImpl {
     @Override
     public int read(byte[] b, int off, int len) throws IOException {
         throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Executes the write operation.
+     *
+     * @param b the b.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public void write(int b) throws IOException {
+        out.write(b);
+    }
+
+    /**
+     * Executes the write operation.
+     *
+     * @param b   the b.
+     * @param off the off.
+     * @param len the len.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public void write(byte[] b, int off, int len) throws IOException {
+        out.write(b, off, len);
     }
 
 }

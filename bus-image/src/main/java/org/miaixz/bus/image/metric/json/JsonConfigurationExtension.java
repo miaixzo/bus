@@ -52,6 +52,38 @@ public class JsonConfigurationExtension {
     }
 
     /**
+     * Loads the application entity extension.
+     *
+     * @param device the device.
+     * @param ae     the ae.
+     * @param reader the reader.
+     * @param config the config.
+     * @return true if the condition is met; otherwise false.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    public boolean loadApplicationEntityExtension(
+            Device device,
+            ApplicationEntity ae,
+            JSONReader reader,
+            ConfigurationDelegate config) throws InternalException {
+        return false;
+    }
+
+    /**
+     * Loads the device extension.
+     *
+     * @param device the device.
+     * @param reader the reader.
+     * @param config the config.
+     * @return true if the condition is met; otherwise false.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    public boolean loadDeviceExtension(Device device, JSONReader reader, ConfigurationDelegate config)
+            throws InternalException {
+        return false;
+    }
+
+    /**
      * Sets the json configuration.
      *
      * @param config the config.
@@ -78,38 +110,6 @@ public class JsonConfigurationExtension {
      * @param writer the writer.
      */
     protected void storeTo(ApplicationEntity ae, JSONWriter writer) {
-    }
-
-    /**
-     * Loads the device extension.
-     *
-     * @param device the device.
-     * @param reader the reader.
-     * @param config the config.
-     * @return true if the condition is met; otherwise false.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    public boolean loadDeviceExtension(Device device, JSONReader reader, ConfigurationDelegate config)
-            throws InternalException {
-        return false;
-    }
-
-    /**
-     * Loads the application entity extension.
-     *
-     * @param device the device.
-     * @param ae     the ae.
-     * @param reader the reader.
-     * @param config the config.
-     * @return true if the condition is met; otherwise false.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    public boolean loadApplicationEntityExtension(
-            Device device,
-            ApplicationEntity ae,
-            JSONReader reader,
-            ConfigurationDelegate config) throws InternalException {
-        return false;
     }
 
 }

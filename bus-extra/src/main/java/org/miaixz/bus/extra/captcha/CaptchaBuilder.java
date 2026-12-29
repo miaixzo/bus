@@ -39,49 +39,6 @@ public class CaptchaBuilder {
     }
 
     /**
-     * Creates a CAPTCHA with line interference, default 5 characters, 150 interference lines.
-     *
-     * @param width  Image width.
-     * @param height Image height.
-     * @return {@link LineProvider}
-     */
-    public static LineProvider ofLine(final int width, final int height) {
-        return new LineProvider(width, height);
-    }
-
-    /**
-     * Creates a CAPTCHA with line interference.
-     *
-     * @param width     Image width.
-     * @param height    Image height.
-     * @param codeCount Number of characters.
-     * @param lineCount Number of interference lines.
-     * @return {@link LineProvider}
-     */
-    public static LineProvider ofLine(final int width, final int height, final int codeCount, final int lineCount) {
-        return new LineProvider(width, height, codeCount, lineCount);
-    }
-
-    /**
-     * Creates a CAPTCHA with line interference.
-     *
-     * @param width          Image width.
-     * @param height         Image height.
-     * @param codeCount      Number of characters.
-     * @param lineCount      Number of interference lines.
-     * @param sizeBaseHeight Font size, a multiple of height.
-     * @return {@link LineProvider}
-     */
-    public static LineProvider ofLine(
-            final int width,
-            final int height,
-            final int codeCount,
-            final int lineCount,
-            final float sizeBaseHeight) {
-        return new LineProvider(width, height, codeCount, lineCount, sizeBaseHeight);
-    }
-
-    /**
      * Creates a CAPTCHA with circle interference, default 5 characters, 15 interference circles.
      *
      * @param width  Image width.
@@ -129,6 +86,91 @@ public class CaptchaBuilder {
     }
 
     /**
+     * Creates a GIF CAPTCHA.
+     *
+     * @param width  Image width.
+     * @param height Image height.
+     * @return {@link GifProvider}
+     */
+    public static GifProvider ofGif(final int width, final int height) {
+        return new GifProvider(width, height);
+    }
+
+    /**
+     * Creates a GIF CAPTCHA.
+     *
+     * @param width     Image width.
+     * @param height    Image height.
+     * @param codeCount Number of characters.
+     * @return {@link GifProvider}
+     */
+    public static GifProvider ofGif(final int width, final int height, final int codeCount) {
+        return new GifProvider(width, height, codeCount);
+    }
+
+    /**
+     * Creates a GIF CAPTCHA with circle interference.
+     *
+     * @param width          Image width.
+     * @param height         Image height.
+     * @param codeCount      Number of characters.
+     * @param thickness      Number of CAPTCHA interference elements.
+     * @param sizeBaseHeight Font size, a multiple of height.
+     * @return {@link GifProvider}
+     */
+    public static GifProvider ofGif(
+            final int width,
+            final int height,
+            final int codeCount,
+            final int thickness,
+            final float sizeBaseHeight) {
+        return new GifProvider(width, height, codeCount, thickness, sizeBaseHeight);
+    }
+
+    /**
+     * Creates a CAPTCHA with line interference, default 5 characters, 150 interference lines.
+     *
+     * @param width  Image width.
+     * @param height Image height.
+     * @return {@link LineProvider}
+     */
+    public static LineProvider ofLine(final int width, final int height) {
+        return new LineProvider(width, height);
+    }
+
+    /**
+     * Creates a CAPTCHA with line interference.
+     *
+     * @param width     Image width.
+     * @param height    Image height.
+     * @param codeCount Number of characters.
+     * @param lineCount Number of interference lines.
+     * @return {@link LineProvider}
+     */
+    public static LineProvider ofLine(final int width, final int height, final int codeCount, final int lineCount) {
+        return new LineProvider(width, height, codeCount, lineCount);
+    }
+
+    /**
+     * Creates a CAPTCHA with line interference.
+     *
+     * @param width          Image width.
+     * @param height         Image height.
+     * @param codeCount      Number of characters.
+     * @param lineCount      Number of interference lines.
+     * @param sizeBaseHeight Font size, a multiple of height.
+     * @return {@link LineProvider}
+     */
+    public static LineProvider ofLine(
+            final int width,
+            final int height,
+            final int codeCount,
+            final int lineCount,
+            final float sizeBaseHeight) {
+        return new LineProvider(width, height, codeCount, lineCount, sizeBaseHeight);
+    }
+
+    /**
      * Creates a CAPTCHA with shear interference, default 5 characters.
      *
      * @param width  Image width.
@@ -169,48 +211,6 @@ public class CaptchaBuilder {
             final int thickness,
             final float sizeBaseHeight) {
         return new ShearProvider(width, height, codeCount, thickness, sizeBaseHeight);
-    }
-
-    /**
-     * Creates a GIF CAPTCHA.
-     *
-     * @param width  Image width.
-     * @param height Image height.
-     * @return {@link GifProvider}
-     */
-    public static GifProvider ofGif(final int width, final int height) {
-        return new GifProvider(width, height);
-    }
-
-    /**
-     * Creates a GIF CAPTCHA.
-     *
-     * @param width     Image width.
-     * @param height    Image height.
-     * @param codeCount Number of characters.
-     * @return {@link GifProvider}
-     */
-    public static GifProvider ofGif(final int width, final int height, final int codeCount) {
-        return new GifProvider(width, height, codeCount);
-    }
-
-    /**
-     * Creates a GIF CAPTCHA with circle interference.
-     *
-     * @param width          Image width.
-     * @param height         Image height.
-     * @param codeCount      Number of characters.
-     * @param thickness      Number of CAPTCHA interference elements.
-     * @param sizeBaseHeight Font size, a multiple of height.
-     * @return {@link GifProvider}
-     */
-    public static GifProvider ofGif(
-            final int width,
-            final int height,
-            final int codeCount,
-            final int thickness,
-            final float sizeBaseHeight) {
-        return new GifProvider(width, height, codeCount, thickness, sizeBaseHeight);
     }
 
 }

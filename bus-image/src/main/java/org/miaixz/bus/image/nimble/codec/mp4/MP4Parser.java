@@ -196,79 +196,6 @@ public class MP4Parser implements XPEGParser {
     }
 
     /**
-     * Executes the box not found operation.
-     *
-     * @param type the type.
-     * @return the operation result.
-     */
-    private static String boxNotFound(int type) {
-        return String.format(
-                "%c%c%c%c box not found",
-                (type >> 24) & 0xff,
-                (type >> 16) & 0xff,
-                (type >> 8) & 0xff,
-                type & 0xff);
-    }
-
-    /**
-     * Converts this value to date.
-     *
-     * @param val the val.
-     * @return the operation result.
-     */
-    private static Date toDate(long val) {
-        return val > 0 ? new Date((val - 2082844800L) * 1000L) : null;
-    }
-
-    /**
-     * Gets the creation time.
-     *
-     * @return the creation time.
-     */
-    public Date getCreationTime() {
-        return creationTime;
-    }
-
-    /**
-     * Gets the modification time.
-     *
-     * @return the modification time.
-     */
-    public Date getModificationTime() {
-        return modificationTime;
-    }
-
-    /**
-     * Gets the code stream position.
-     *
-     * @return the code stream position.
-     */
-    @Override
-    public long getCodeStreamPosition() {
-        return 0;
-    }
-
-    /**
-     * Gets the position after app segments.
-     *
-     * @return the position after app segments.
-     */
-    @Override
-    public long getPositionAfterAPPSegments() {
-        return -1L;
-    }
-
-    /**
-     * Gets the mp4 file type.
-     *
-     * @return the mp4 file type.
-     */
-    @Override
-    public MP4FileType getMP4FileType() {
-        return mp4FileType;
-    }
-
-    /**
      * Gets the attributes.
      *
      * @param attrs the attrs.
@@ -282,6 +209,36 @@ public class MP4Parser implements XPEGParser {
         attrs.setInt(Tag.CineRate, VR.IS, (fp1000s + 500) / 1000);
         attrs.setFloat(Tag.FrameTime, VR.DS, 1_000_000.f / fp1000s);
         return MPEGHeader.setImageAttributes(attrs, numFrames, rows, columns);
+    }
+
+    /**
+     * Gets the code stream position.
+     *
+     * @return the code stream position.
+     */
+    @Override
+    public long getCodeStreamPosition() {
+        return 0;
+    }
+
+    /**
+     * Gets the mp4 file type.
+     *
+     * @return the mp4 file type.
+     */
+    @Override
+    public MP4FileType getMP4FileType() {
+        return mp4FileType;
+    }
+
+    /**
+     * Gets the position after app segments.
+     *
+     * @return the position after app segments.
+     */
+    @Override
+    public long getPositionAfterAPPSegments() {
+        return -1L;
     }
 
     /**
@@ -329,13 +286,56 @@ public class MP4Parser implements XPEGParser {
     }
 
     /**
-     * Executes the profile level not supported operation.
+     * Gets the creation time.
      *
-     * @param format the format.
+     * @return the creation time.
+     */
+    public Date getCreationTime() {
+        return creationTime;
+    }
+
+    /**
+     * Gets the modification time.
+     *
+     * @return the modification time.
+     */
+    public Date getModificationTime() {
+        return modificationTime;
+    }
+
+    /**
+     * Executes the box not found operation.
+     *
+     * @param type the type.
      * @return the operation result.
      */
-    private IOException profileLevelNotSupported(String format) {
-        return new IOException(String.format(format, profile_idc, level_idc));
+    private static String boxNotFound(int type) {
+        return String.format(
+                "%c%c%c%c box not found",
+                (type >> 24) & 0xff,
+                (type >> 16) & 0xff,
+                (type >> 8) & 0xff,
+                type & 0xff);
+    }
+
+    /**
+     * Finds the box.
+     *
+     * @param channel the channel.
+     * @param end     the end.
+     * @param type    the type.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private Box findBox(SeekableByteChannel channel, long end, int type) throws IOException {
+        long remaining;
+        while ((remaining = end - channel.position()) > 0) {
+            Box box = nextBox(channel, remaining);
+            if (box.type == type)
+                return box;
+            channel.position(box.end);
+        }
+        throw new IOException(boxNotFound(type));
     }
 
     /**
@@ -372,139 +372,33 @@ public class MP4Parser implements XPEGParser {
     }
 
     /**
-     * Finds the box.
-     *
-     * @param channel the channel.
-     * @param end     the end.
-     * @param type    the type.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private Box findBox(SeekableByteChannel channel, long end, int type) throws IOException {
-        long remaining;
-        while ((remaining = end - channel.position()) > 0) {
-            Box box = nextBox(channel, remaining);
-            if (box.type == type)
-                return box;
-            channel.position(box.end);
-        }
-        throw new IOException(boxNotFound(type));
-    }
-
-    /**
-     * Reads the ints.
-     *
-     * @param channel the channel.
-     * @param end     the end.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private int[] readInts(SeekableByteChannel channel, long end) throws IOException {
-        int[] values = new int[(int) ((end - channel.position()) / 4)];
-        for (int i = 0; i < values.length; i++) {
-            values[i] = readInt(channel);
-        }
-        return values;
-    }
-
-    /**
-     * Reads data into the parser buffer.
-     *
-     * @param channel the channel.
-     * @param length  the length.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private void readFully(SeekableByteChannel channel, int length) throws IOException {
-        SafeBuffer.clear(buf).limit(length);
-        while (buf.hasRemaining()) {
-            if (channel.read(buf) < 1)
-                throw new IOException("MPEG-4 stream truncated");
-        }
-        SafeBuffer.rewind(buf);
-    }
-
-    /**
-     * Reads the byte.
-     *
-     * @param channel the channel.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private byte readByte(SeekableByteChannel channel) throws IOException {
-        readFully(channel, 1);
-        return buf.get();
-    }
-
-    /**
-     * Reads the short.
-     *
-     * @param channel the channel.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private short readShort(SeekableByteChannel channel) throws IOException {
-        readFully(channel, 2);
-        return buf.getShort();
-    }
-
-    /**
-     * Reads the int.
-     *
-     * @param channel the channel.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private int readInt(SeekableByteChannel channel) throws IOException {
-        readFully(channel, 4);
-        return buf.getInt();
-    }
-
-    /**
-     * Reads the long.
-     *
-     * @param channel the channel.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private long readLong(SeekableByteChannel channel) throws IOException {
-        readFully(channel, 8);
-        return buf.getLong();
-    }
-
-    /**
-     * Executes the skip operation.
-     *
-     * @param channel the channel.
-     * @param n       the n.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private void skip(SeekableByteChannel channel, long n) throws IOException {
-        channel.position(channel.position() + n);
-    }
-
-    /**
-     * Parses the movie box.
+     * Parses the avc configuration box.
      *
      * @param channel the channel.
      * @param box     the box.
      * @throws IOException if the operation cannot be completed.
      */
-    private void parseMovieBox(SeekableByteChannel channel, Box box) throws IOException {
-        do {
-            parseTrackBox(channel, findBox(channel, box.end, TrackBoxType));
-        } while (visualSampleEntryType == 0);
+    private void parseAvcConfigurationBox(SeekableByteChannel channel, Box box) throws IOException {
+        int val = readInt(channel);
+        configurationVersion = val >>> 24;
+        profile_idc = (val >> 16) & 0xff;
+        level_idc = val & 0xff;
         channel.position(box.end);
     }
 
     /**
-     * Parses the track box.
+     * Parses the hevc configuration box.
      *
      * @param channel the channel.
      * @param box     the box.
      * @throws IOException if the operation cannot be completed.
      */
-    private void parseTrackBox(SeekableByteChannel channel, Box box) throws IOException {
-        parseMediaBox(channel, findBox(channel, box.end, MediaBoxType));
+    private void parseHevcConfigurationBox(SeekableByteChannel channel, Box box) throws IOException {
+        int val = readShort(channel);
+        configurationVersion = val >>> 8;
+        profile_idc = val & 0x1F;
+        skip(channel, 10);
+        level_idc = readByte(channel) & 0xff;
         channel.position(box.end);
     }
 
@@ -556,15 +450,16 @@ public class MP4Parser implements XPEGParser {
     }
 
     /**
-     * Parses the sample table box.
+     * Parses the movie box.
      *
      * @param channel the channel.
      * @param box     the box.
      * @throws IOException if the operation cannot be completed.
      */
-    private void parseSampleTableBox(SeekableByteChannel channel, Box box) throws IOException {
-        parseSampleDescriptionBox(channel, findBox(channel, box.end, SampleDescriptionBoxType));
-        parseSampleSizeBox(channel, findBox(channel, box.end, SampleSizeBoxType));
+    private void parseMovieBox(SeekableByteChannel channel, Box box) throws IOException {
+        do {
+            parseTrackBox(channel, findBox(channel, box.end, TrackBoxType));
+        } while (visualSampleEntryType == 0);
         channel.position(box.end);
     }
 
@@ -578,6 +473,45 @@ public class MP4Parser implements XPEGParser {
     private void parseSampleDescriptionBox(SeekableByteChannel channel, Box box) throws IOException {
         skip(channel, 8);
         parseVisualSampleEntry(channel, nextBox(channel, box.end));
+        channel.position(box.end);
+    }
+
+    /**
+     * Parses the sample size box.
+     *
+     * @param channel the channel.
+     * @param box     the box.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private void parseSampleSizeBox(SeekableByteChannel channel, Box box) throws IOException {
+        skip(channel, 8);
+        numFrames = readInt(channel);
+        fp1000s = (int) ((numFrames * 1000L * timescale + (duration >> 1)) / duration);
+        channel.position(box.end);
+    }
+
+    /**
+     * Parses the sample table box.
+     *
+     * @param channel the channel.
+     * @param box     the box.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private void parseSampleTableBox(SeekableByteChannel channel, Box box) throws IOException {
+        parseSampleDescriptionBox(channel, findBox(channel, box.end, SampleDescriptionBoxType));
+        parseSampleSizeBox(channel, findBox(channel, box.end, SampleSizeBoxType));
+        channel.position(box.end);
+    }
+
+    /**
+     * Parses the track box.
+     *
+     * @param channel the channel.
+     * @param box     the box.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private void parseTrackBox(SeekableByteChannel channel, Box box) throws IOException {
+        parseMediaBox(channel, findBox(channel, box.end, MediaBoxType));
         channel.position(box.end);
     }
 
@@ -620,48 +554,114 @@ public class MP4Parser implements XPEGParser {
     }
 
     /**
-     * Parses the avc configuration box.
+     * Executes the profile level not supported operation.
      *
-     * @param channel the channel.
-     * @param box     the box.
-     * @throws IOException if the operation cannot be completed.
+     * @param format the format.
+     * @return the operation result.
      */
-    private void parseAvcConfigurationBox(SeekableByteChannel channel, Box box) throws IOException {
-        int val = readInt(channel);
-        configurationVersion = val >>> 24;
-        profile_idc = (val >> 16) & 0xff;
-        level_idc = val & 0xff;
-        channel.position(box.end);
+    private IOException profileLevelNotSupported(String format) {
+        return new IOException(String.format(format, profile_idc, level_idc));
     }
 
     /**
-     * Parses the hevc configuration box.
+     * Reads the byte.
      *
      * @param channel the channel.
-     * @param box     the box.
+     * @return the operation result.
      * @throws IOException if the operation cannot be completed.
      */
-    private void parseHevcConfigurationBox(SeekableByteChannel channel, Box box) throws IOException {
-        int val = readShort(channel);
-        configurationVersion = val >>> 8;
-        profile_idc = val & 0x1F;
-        skip(channel, 10);
-        level_idc = readByte(channel) & 0xff;
-        channel.position(box.end);
+    private byte readByte(SeekableByteChannel channel) throws IOException {
+        readFully(channel, 1);
+        return buf.get();
     }
 
     /**
-     * Parses the sample size box.
+     * Reads data into the parser buffer.
      *
      * @param channel the channel.
-     * @param box     the box.
+     * @param length  the length.
      * @throws IOException if the operation cannot be completed.
      */
-    private void parseSampleSizeBox(SeekableByteChannel channel, Box box) throws IOException {
-        skip(channel, 8);
-        numFrames = readInt(channel);
-        fp1000s = (int) ((numFrames * 1000L * timescale + (duration >> 1)) / duration);
-        channel.position(box.end);
+    private void readFully(SeekableByteChannel channel, int length) throws IOException {
+        SafeBuffer.clear(buf).limit(length);
+        while (buf.hasRemaining()) {
+            if (channel.read(buf) < 1)
+                throw new IOException("MPEG-4 stream truncated");
+        }
+        SafeBuffer.rewind(buf);
+    }
+
+    /**
+     * Reads the int.
+     *
+     * @param channel the channel.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private int readInt(SeekableByteChannel channel) throws IOException {
+        readFully(channel, 4);
+        return buf.getInt();
+    }
+
+    /**
+     * Reads the ints.
+     *
+     * @param channel the channel.
+     * @param end     the end.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private int[] readInts(SeekableByteChannel channel, long end) throws IOException {
+        int[] values = new int[(int) ((end - channel.position()) / 4)];
+        for (int i = 0; i < values.length; i++) {
+            values[i] = readInt(channel);
+        }
+        return values;
+    }
+
+    /**
+     * Reads the long.
+     *
+     * @param channel the channel.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private long readLong(SeekableByteChannel channel) throws IOException {
+        readFully(channel, 8);
+        return buf.getLong();
+    }
+
+    /**
+     * Reads the short.
+     *
+     * @param channel the channel.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private short readShort(SeekableByteChannel channel) throws IOException {
+        readFully(channel, 2);
+        return buf.getShort();
+    }
+
+    /**
+     * Executes the skip operation.
+     *
+     * @param channel the channel.
+     * @param n       the n.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private void skip(SeekableByteChannel channel, long n) throws IOException {
+        channel.position(channel.position() + n);
+    }
+
+    /**
+     * Converts this value to date.
+     *
+     * @param val the val.
+     * @return the operation result.
+     */
+    private static Date toDate(long val) {
+        return val > 0 ? new Date((val - 2082844800L) * 1000L) : null;
     }
 
     /**

@@ -65,17 +65,6 @@ public class NativeJ2kImageReaderSpi extends ImageReaderSpi {
     }
 
     /**
-     * Gets the description.
-     *
-     * @param locale the locale.
-     * @return the description.
-     */
-    @Override
-    public String getDescription(Locale locale) {
-        return "Natively-accelerated JPEG2000 Image Reader (OpenJPEG based)";
-    }
-
-    /**
      * Determines whether decode input.
      *
      * @param source the source.
@@ -130,6 +119,17 @@ public class NativeJ2kImageReaderSpi extends ImageReaderSpi {
     @Override
     public ImageReader createReaderInstance(Object extension) {
         return new NativeImageReader(this, true);
+    }
+
+    /**
+     * Gets the description.
+     *
+     * @param locale the locale.
+     * @return the description.
+     */
+    @Override
+    public String getDescription(Locale locale) {
+        return "Natively-accelerated JPEG2000 Image Reader (OpenJPEG based)";
     }
 
 }

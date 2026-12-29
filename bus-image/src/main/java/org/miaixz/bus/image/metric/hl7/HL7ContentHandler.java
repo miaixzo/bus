@@ -65,6 +65,94 @@ public class HL7ContentHandler extends DefaultHandler {
     }
 
     /**
+     * Executes the characters operation.
+     *
+     * @param cbuf   the cbuf.
+     * @param start  the start.
+     * @param length the length.
+     * @throws SAXException if the operation cannot be completed.
+     */
+    @Override
+    public void characters(char[] cbuf, int start, int length) throws SAXException {
+        if (ignoreCharacters)
+            return;
+
+        try {
+            int off = start;
+            int end = start + length;
+            char c;
+            char[] delims = delimiters;
+            for (int i = start; i < end; i++) {
+                c = cbuf[i];
+                for (int j = 0; j < delims.length; j++) {
+                    if (c == delims[j]) {
+                        writer.write(cbuf, off, i - off);
+                        off = i + 1;
+                        escape(j);
+                        break;
+                    }
+                }
+            }
+            writer.write(cbuf, off, end - off);
+        } catch (Exception e) {
+            throw new SAXException(e);
+        }
+    }
+
+    /**
+     * Executes the end element operation.
+     *
+     * @param uri       the uri.
+     * @param localName the local name.
+     * @param qName     the q name.
+     * @throws SAXException if the operation cannot be completed.
+     */
+    @Override
+    public void endElement(String uri, String localName, String qName) throws SAXException {
+        ignoreCharacters = true;
+        try {
+            switch (qName.charAt(0)) {
+                case 'f':
+                    if (qName.equals("field"))
+                        return;
+                    break;
+
+                case 'c':
+                    if (qName.equals("component"))
+                        return;
+                    break;
+
+                case 'r':
+                    if (qName.equals("repeat"))
+                        return;
+                    break;
+
+                case 'e':
+                    if (qName.equals("escape")) {
+                        writer.write(delimiters[3]);
+                        ignoreCharacters = false;
+                        return;
+                    }
+                    break;
+
+                case 's':
+                    if (qName.equals("subcomponent"))
+                        return;
+                    break;
+
+                case 'h':
+                    if (qName.equals("hl7")) {
+                        writer.flush();
+                        return;
+                    }
+            }
+            writer.write(Symbol.C_CR);
+        } catch (Exception e) {
+            throw new SAXException(e);
+        }
+    }
+
+    /**
      * Executes the start element operation.
      *
      * @param uri       the uri.
@@ -149,6 +237,17 @@ public class HL7ContentHandler extends DefaultHandler {
     }
 
     /**
+     * Executes the escape operation.
+     *
+     * @param delimIndex the delim index.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private void escape(int delimIndex) throws IOException {
+        escape[1] = Delimiter.ESCAPE.charAt(delimIndex);
+        writer.write(escape);
+    }
+
+    /**
      * Executes the start header segment operation.
      *
      * @param seg  the seg.
@@ -165,105 +264,6 @@ public class HL7ContentHandler extends DefaultHandler {
         this.escape[0] = this.escape[2] = delimiters[3];
         writer.write(seg);
         writer.write(delimiters);
-    }
-
-    /**
-     * Executes the end element operation.
-     *
-     * @param uri       the uri.
-     * @param localName the local name.
-     * @param qName     the q name.
-     * @throws SAXException if the operation cannot be completed.
-     */
-    @Override
-    public void endElement(String uri, String localName, String qName) throws SAXException {
-        ignoreCharacters = true;
-        try {
-            switch (qName.charAt(0)) {
-                case 'f':
-                    if (qName.equals("field"))
-                        return;
-                    break;
-
-                case 'c':
-                    if (qName.equals("component"))
-                        return;
-                    break;
-
-                case 'r':
-                    if (qName.equals("repeat"))
-                        return;
-                    break;
-
-                case 'e':
-                    if (qName.equals("escape")) {
-                        writer.write(delimiters[3]);
-                        ignoreCharacters = false;
-                        return;
-                    }
-                    break;
-
-                case 's':
-                    if (qName.equals("subcomponent"))
-                        return;
-                    break;
-
-                case 'h':
-                    if (qName.equals("hl7")) {
-                        writer.flush();
-                        return;
-                    }
-            }
-            writer.write(Symbol.C_CR);
-        } catch (Exception e) {
-            throw new SAXException(e);
-        }
-    }
-
-    /**
-     * Executes the characters operation.
-     *
-     * @param cbuf   the cbuf.
-     * @param start  the start.
-     * @param length the length.
-     * @throws SAXException if the operation cannot be completed.
-     */
-    @Override
-    public void characters(char[] cbuf, int start, int length) throws SAXException {
-        if (ignoreCharacters)
-            return;
-
-        try {
-            int off = start;
-            int end = start + length;
-            char c;
-            char[] delims = delimiters;
-            for (int i = start; i < end; i++) {
-                c = cbuf[i];
-                for (int j = 0; j < delims.length; j++) {
-                    if (c == delims[j]) {
-                        writer.write(cbuf, off, i - off);
-                        off = i + 1;
-                        escape(j);
-                        break;
-                    }
-                }
-            }
-            writer.write(cbuf, off, end - off);
-        } catch (Exception e) {
-            throw new SAXException(e);
-        }
-    }
-
-    /**
-     * Executes the escape operation.
-     *
-     * @param delimIndex the delim index.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private void escape(int delimIndex) throws IOException {
-        escape[1] = Delimiter.ESCAPE.charAt(delimIndex);
-        writer.write(escape);
     }
 
 }

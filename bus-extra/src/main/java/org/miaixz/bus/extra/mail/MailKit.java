@@ -50,31 +50,20 @@ public class MailKit {
     }
 
     /**
-     * Sends a plain text email to one or more recipients using the default account from the configuration. Multiple
-     * recipients can be separated by commas (,) or semicolons (;).
+     * Retrieves a mail {@link Session} based on the provided mail account configuration.
      *
-     * @param to      The recipient(s).
-     * @param subject The email subject.
-     * @param content The email body.
-     * @param files   An array of files to be attached.
-     * @return The message-id of the sent email.
+     * @param mailAccount The mail account configuration.
+     * @param isSingleton If {@code true}, returns a globally shared session; otherwise, creates a new session.
+     * @return A {@link Session} instance.
      */
-    public static String sendText(final String to, final String subject, final String content, final File... files) {
-        return send(to, subject, content, false, files);
-    }
+    public static Session getSession(final MailAccount mailAccount, final boolean isSingleton) {
+        Authenticator authenticator = null;
+        if (mailAccount.isAuth()) {
+            authenticator = new MailAuthenticator(mailAccount);
+        }
 
-    /**
-     * Sends an HTML email to one or more recipients using the default account from the configuration. Multiple
-     * recipients can be separated by commas (,) or semicolons (;).
-     *
-     * @param to      The recipient(s).
-     * @param subject The email subject.
-     * @param content The HTML email body.
-     * @param files   An array of files to be attached.
-     * @return The message-id of the sent email.
-     */
-    public static String sendHtml(final String to, final String subject, final String content, final File... files) {
-        return send(to, subject, content, true, files);
+        return isSingleton ? Session.getDefaultInstance(mailAccount.getSmtpProps(), authenticator)
+                : Session.getInstance(mailAccount.getSmtpProps(), authenticator);
     }
 
     /**
@@ -119,40 +108,6 @@ public class MailKit {
             final boolean isHtml,
             final File... files) {
         return send(splitAddress(to), splitAddress(cc), splitAddress(bcc), subject, content, isHtml, files);
-    }
-
-    /**
-     * Sends a plain text email to a collection of recipients using the default account from the configuration.
-     *
-     * @param tos     A collection of recipient email addresses.
-     * @param subject The email subject.
-     * @param content The email body.
-     * @param files   An array of files to be attached.
-     * @return The message-id of the sent email.
-     */
-    public static String sendText(
-            final Collection<String> tos,
-            final String subject,
-            final String content,
-            final File... files) {
-        return send(tos, subject, content, false, files);
-    }
-
-    /**
-     * Sends an HTML email to a collection of recipients using the default account from the configuration.
-     *
-     * @param tos     A collection of recipient email addresses.
-     * @param subject The email subject.
-     * @param content The HTML email body.
-     * @param files   An array of files to be attached.
-     * @return The message-id of the sent email.
-     */
-    public static String sendHtml(
-            final Collection<String> tos,
-            final String subject,
-            final String content,
-            final File... files) {
-        return send(tos, subject, content, true, files);
     }
 
     /**
@@ -275,25 +230,6 @@ public class MailKit {
     }
 
     /**
-     * Sends an HTML email with embedded images to one or more recipients using the default account.
-     *
-     * @param to       The recipient(s), separated by commas or semicolons.
-     * @param subject  The email subject.
-     * @param content  The HTML email body.
-     * @param imageMap A map of Content-IDs to {@link InputStream}s for embedded images.
-     * @param files    An array of files to be attached.
-     * @return The message-id of the sent email.
-     */
-    public static String sendHtml(
-            final String to,
-            final String subject,
-            final String content,
-            final Map<String, InputStream> imageMap,
-            final File... files) {
-        return send(to, subject, content, imageMap, true, files);
-    }
-
-    /**
      * Sends an email with embedded images to one or more recipients using the default account.
      *
      * @param to       The recipient(s), separated by commas or semicolons.
@@ -337,25 +273,6 @@ public class MailKit {
             final boolean isHtml,
             final File... files) {
         return send(splitAddress(to), splitAddress(cc), splitAddress(bcc), subject, content, imageMap, isHtml, files);
-    }
-
-    /**
-     * Sends an HTML email with embedded images to a collection of recipients using the default account.
-     *
-     * @param tos      A collection of recipient email addresses.
-     * @param subject  The email subject.
-     * @param content  The HTML email body.
-     * @param imageMap A map of Content-IDs to {@link InputStream}s for embedded images.
-     * @param files    An array of files to be attached.
-     * @return The message-id of the sent email.
-     */
-    public static String sendHtml(
-            final Collection<String> tos,
-            final String subject,
-            final String content,
-            final Map<String, InputStream> imageMap,
-            final File... files) {
-        return send(tos, subject, content, imageMap, true, files);
     }
 
     /**
@@ -488,20 +405,103 @@ public class MailKit {
     }
 
     /**
-     * Retrieves a mail {@link Session} based on the provided mail account configuration.
+     * Sends an HTML email to one or more recipients using the default account from the configuration. Multiple
+     * recipients can be separated by commas (,) or semicolons (;).
      *
-     * @param mailAccount The mail account configuration.
-     * @param isSingleton If {@code true}, returns a globally shared session; otherwise, creates a new session.
-     * @return A {@link Session} instance.
+     * @param to      The recipient(s).
+     * @param subject The email subject.
+     * @param content The HTML email body.
+     * @param files   An array of files to be attached.
+     * @return The message-id of the sent email.
      */
-    public static Session getSession(final MailAccount mailAccount, final boolean isSingleton) {
-        Authenticator authenticator = null;
-        if (mailAccount.isAuth()) {
-            authenticator = new MailAuthenticator(mailAccount);
-        }
+    public static String sendHtml(final String to, final String subject, final String content, final File... files) {
+        return send(to, subject, content, true, files);
+    }
 
-        return isSingleton ? Session.getDefaultInstance(mailAccount.getSmtpProps(), authenticator)
-                : Session.getInstance(mailAccount.getSmtpProps(), authenticator);
+    /**
+     * Sends an HTML email to a collection of recipients using the default account from the configuration.
+     *
+     * @param tos     A collection of recipient email addresses.
+     * @param subject The email subject.
+     * @param content The HTML email body.
+     * @param files   An array of files to be attached.
+     * @return The message-id of the sent email.
+     */
+    public static String sendHtml(
+            final Collection<String> tos,
+            final String subject,
+            final String content,
+            final File... files) {
+        return send(tos, subject, content, true, files);
+    }
+
+    /**
+     * Sends an HTML email with embedded images to one or more recipients using the default account.
+     *
+     * @param to       The recipient(s), separated by commas or semicolons.
+     * @param subject  The email subject.
+     * @param content  The HTML email body.
+     * @param imageMap A map of Content-IDs to {@link InputStream}s for embedded images.
+     * @param files    An array of files to be attached.
+     * @return The message-id of the sent email.
+     */
+    public static String sendHtml(
+            final String to,
+            final String subject,
+            final String content,
+            final Map<String, InputStream> imageMap,
+            final File... files) {
+        return send(to, subject, content, imageMap, true, files);
+    }
+
+    /**
+     * Sends an HTML email with embedded images to a collection of recipients using the default account.
+     *
+     * @param tos      A collection of recipient email addresses.
+     * @param subject  The email subject.
+     * @param content  The HTML email body.
+     * @param imageMap A map of Content-IDs to {@link InputStream}s for embedded images.
+     * @param files    An array of files to be attached.
+     * @return The message-id of the sent email.
+     */
+    public static String sendHtml(
+            final Collection<String> tos,
+            final String subject,
+            final String content,
+            final Map<String, InputStream> imageMap,
+            final File... files) {
+        return send(tos, subject, content, imageMap, true, files);
+    }
+
+    /**
+     * Sends a plain text email to one or more recipients using the default account from the configuration. Multiple
+     * recipients can be separated by commas (,) or semicolons (;).
+     *
+     * @param to      The recipient(s).
+     * @param subject The email subject.
+     * @param content The email body.
+     * @param files   An array of files to be attached.
+     * @return The message-id of the sent email.
+     */
+    public static String sendText(final String to, final String subject, final String content, final File... files) {
+        return send(to, subject, content, false, files);
+    }
+
+    /**
+     * Sends a plain text email to a collection of recipients using the default account from the configuration.
+     *
+     * @param tos     A collection of recipient email addresses.
+     * @param subject The email subject.
+     * @param content The email body.
+     * @param files   An array of files to be attached.
+     * @return The message-id of the sent email.
+     */
+    public static String sendText(
+            final Collection<String> tos,
+            final String subject,
+            final String content,
+            final File... files) {
+        return send(tos, subject, content, false, files);
     }
 
     /**

@@ -61,18 +61,6 @@ public class RoutePrefixHandlerMapping extends RequestMappingHandlerMapping {
     }
 
     /**
-     * Publishes the finalized handler mapping set for route-prefix diagnostics.
-     *
-     * @param handlerMethods initialized request mappings
-     */
-    @Override
-    protected void handlerMethodsInitialized(Map<RequestMappingInfo, HandlerMethod> handlerMethods) {
-        if (options.isInStorage()) {
-            Logger.debug(false, "Starter", "Request mappings initialized: count={}", handlerMethods.size());
-        }
-    }
-
-    /**
      * Prepends the configured application prefix to one controller method mapping.
      *
      * @param method      controller method
@@ -98,6 +86,18 @@ public class RoutePrefixHandlerMapping extends RequestMappingHandlerMapping {
             return RequestMappingInfo.paths(routePrefix).options(getBuilderConfiguration()).build().combine(mapping);
         }
         return mapping;
+    }
+
+    /**
+     * Publishes the finalized handler mapping set for route-prefix diagnostics.
+     *
+     * @param handlerMethods initialized request mappings
+     */
+    @Override
+    protected void handlerMethodsInitialized(Map<RequestMappingInfo, HandlerMethod> handlerMethods) {
+        if (options.isInStorage()) {
+            Logger.debug(false, "Starter", "Request mappings initialized: count={}", handlerMethods.size());
+        }
     }
 
     /**

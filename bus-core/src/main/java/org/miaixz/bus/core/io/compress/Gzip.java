@@ -58,14 +58,12 @@ public class Gzip implements Closeable {
     }
 
     /**
-     * Creates a new Gzip instance.
-     *
-     * @param source The source input stream.
-     * @param target The target output stream.
-     * @return A new Gzip instance.
+     * Close method.
      */
-    public static Gzip of(final InputStream source, final OutputStream target) {
-        return new Gzip(source, target);
+    @Override
+    public void close() {
+        IoKit.closeQuietly(this.target);
+        IoKit.closeQuietly(this.source);
     }
 
     /**
@@ -94,6 +92,17 @@ public class Gzip implements Closeable {
     }
 
     /**
+     * Creates a new Gzip instance.
+     *
+     * @param source The source input stream.
+     * @param target The target output stream.
+     * @return A new Gzip instance.
+     */
+    public static Gzip of(final InputStream source, final OutputStream target) {
+        return new Gzip(source, target);
+    }
+
+    /**
      * Decompresses the compressed stream into the target.
      *
      * @return This Gzip instance.
@@ -106,15 +115,6 @@ public class Gzip implements Closeable {
             throw new InternalException(e);
         }
         return this;
-    }
-
-    /**
-     * Close method.
-     */
-    @Override
-    public void close() {
-        IoKit.closeQuietly(this.target);
-        IoKit.closeQuietly(this.source);
     }
 
 }

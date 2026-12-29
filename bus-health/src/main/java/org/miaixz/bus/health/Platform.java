@@ -101,231 +101,6 @@ public class Platform {
     }
 
     /**
-     * Gets the current operating system type.
-     *
-     * @return The JNA platform type constant.
-     */
-    public static int getOSType() {
-        return com.sun.jna.Platform.getOSType();
-    }
-
-    /**
-     * Queries the current platform from system properties.
-     *
-     * @return the current platform
-     */
-    private static OS queryCurrentPlatform() {
-        String osName = System.getProperty("os.name", Normal.EMPTY);
-        if (osName.startsWith("Linux")) {
-            String vmName = StringKit.toLowerCase(System.getProperty("java.vm.name", Normal.EMPTY));
-            return "dalvik".equals(vmName) ? OS.ANDROID : OS.LINUX;
-        } else if (osName.startsWith("AIX")) {
-            return OS.AIX;
-        } else if (osName.startsWith("Mac") || osName.startsWith("Darwin")) {
-            return OS.MACOS;
-        } else if (osName.startsWith("Windows CE")) {
-            return OS.WINDOWSCE;
-        } else if (osName.startsWith("Windows")) {
-            return OS.WINDOWS;
-        } else if (osName.startsWith("Solaris") || osName.startsWith("SunOS")) {
-            return OS.SOLARIS;
-        } else if (osName.startsWith("FreeBSD")) {
-            return OS.FREEBSD;
-        } else if (osName.startsWith("OpenBSD")) {
-            return OS.OPENBSD;
-        } else if (osName.equalsIgnoreCase("gnu")) {
-            return OS.GNU;
-        } else if (osName.equalsIgnoreCase("gnu/kfreebsd")) {
-            return OS.KFREEBSD;
-        } else if (osName.equalsIgnoreCase("netbsd")) {
-            return OS.NETBSD;
-        } else if (osName.equalsIgnoreCase("dragonflybsd")) {
-            return OS.DRAGONFLYBSD;
-        }
-        return OS.UNKNOWN;
-    }
-
-    /**
-     * Checks if the operating system is macOS.
-     *
-     * @return {@code true} if the operating system is macOS, {@code false} otherwise.
-     */
-    public static boolean isMac() {
-        return com.sun.jna.Platform.isMac();
-    }
-
-    /**
-     * Checks if the operating system is Android.
-     *
-     * @return {@code true} if the operating system is Android, {@code false} otherwise.
-     */
-    public static boolean isAndroid() {
-        return com.sun.jna.Platform.isAndroid();
-    }
-
-    /**
-     * Checks if the operating system is Linux.
-     *
-     * @return {@code true} if the operating system is Linux, {@code false} otherwise.
-     */
-    public static boolean isLinux() {
-        return com.sun.jna.Platform.isLinux();
-    }
-
-    /**
-     * Checks if the operating system is AIX.
-     *
-     * @return {@code true} if the operating system is AIX, {@code false} otherwise.
-     */
-    public static boolean isAIX() {
-        return com.sun.jna.Platform.isAIX();
-    }
-
-    /**
-     * Checks if the operating system is Windows CE.
-     *
-     * @return {@code true} if the operating system is Windows CE, {@code false} otherwise.
-     */
-    public static boolean isWindowsCE() {
-        return com.sun.jna.Platform.isWindowsCE();
-    }
-
-    /**
-     * Checks if the operating system is Windows.
-     *
-     * @return {@code true} if the operating system is Windows, {@code false} otherwise.
-     */
-    public static boolean isWindows() {
-        return com.sun.jna.Platform.isWindows();
-    }
-
-    /**
-     * Checks if the operating system is Solaris.
-     *
-     * @return {@code true} if the operating system is Solaris, {@code false} otherwise.
-     */
-    public static boolean isSolaris() {
-        return com.sun.jna.Platform.isSolaris();
-    }
-
-    /**
-     * Checks if the operating system is FreeBSD.
-     *
-     * @return {@code true} if the operating system is FreeBSD, {@code false} otherwise.
-     */
-    public static boolean isFreeBSD() {
-        return com.sun.jna.Platform.isFreeBSD();
-    }
-
-    /**
-     * Checks if the operating system is OpenBSD.
-     *
-     * @return {@code true} if the operating system is OpenBSD, {@code false} otherwise.
-     */
-    public static boolean isOpenBSD() {
-        return com.sun.jna.Platform.isOpenBSD();
-    }
-
-    /**
-     * Checks if the operating system is NetBSD.
-     *
-     * @return {@code true} if the operating system is NetBSD, {@code false} otherwise.
-     */
-    public static boolean isNetBSD() {
-        return com.sun.jna.Platform.isNetBSD();
-    }
-
-    /**
-     * Checks if the operating system is GNU.
-     *
-     * @return {@code true} if the operating system is GNU, {@code false} otherwise.
-     */
-    public static boolean isGNU() {
-        return com.sun.jna.Platform.isGNU();
-    }
-
-    /**
-     * Checks if the operating system is kFreeBSD.
-     *
-     * @return {@code true} if the operating system is kFreeBSD, {@code false} otherwise.
-     */
-    public static boolean isKFreeBSD() {
-        return com.sun.jna.Platform.iskFreeBSD();
-    }
-
-    /**
-     * Checks if X11 is supported.
-     *
-     * @return {@code true} if X11 is supported, {@code false} otherwise.
-     */
-    public static boolean isX11() {
-        return com.sun.jna.Platform.isX11();
-    }
-
-    /**
-     * Checks if runtime execution is supported.
-     *
-     * @return {@code true} if runtime execution is supported, {@code false} otherwise.
-     */
-    public static boolean hasRuntimeExec() {
-        return com.sun.jna.Platform.hasRuntimeExec();
-    }
-
-    /**
-     * Checks if the platform is 64-bit.
-     *
-     * @return {@code true} if the platform is 64-bit, {@code false} otherwise.
-     */
-    public static boolean is64Bit() {
-        return com.sun.jna.Platform.is64Bit();
-    }
-
-    /**
-     * Checks if the CPU is Intel.
-     *
-     * @return {@code true} if the CPU is Intel, {@code false} otherwise.
-     */
-    public static boolean isIntel() {
-        return com.sun.jna.Platform.isIntel();
-    }
-
-    /**
-     * Checks if the CPU is PowerPC.
-     *
-     * @return {@code true} if the CPU is PowerPC, {@code false} otherwise.
-     */
-    public static boolean isPPC() {
-        return com.sun.jna.Platform.isPPC();
-    }
-
-    /**
-     * Checks if the CPU is ARM.
-     *
-     * @return {@code true} if the CPU is ARM, {@code false} otherwise.
-     */
-    public static boolean isARM() {
-        return com.sun.jna.Platform.isARM();
-    }
-
-    /**
-     * Checks if the CPU is SPARC.
-     *
-     * @return {@code true} if the CPU is SPARC, {@code false} otherwise.
-     */
-    public static boolean isSPARC() {
-        return com.sun.jna.Platform.isSPARC();
-    }
-
-    /**
-     * Checks if the CPU is MIPS.
-     *
-     * @return {@code true} if the CPU is MIPS, {@code false} otherwise.
-     */
-    public static boolean isMIPS() {
-        return com.sun.jna.Platform.isMIPS();
-    }
-
-    /**
      * Gets a system property, returning a default value on failure.
      *
      * @param name         The name of the property.
@@ -388,6 +163,60 @@ public class Platform {
     }
 
     /**
+     * Gets the class loading system properties.
+     *
+     * @return The ClassLoadingMXBean.
+     */
+    public static ClassLoadingMXBean getClassLoadingMXBean() {
+        return ManagementFactory.getClassLoadingMXBean();
+    }
+
+    /**
+     * Gets the compilation system properties, which may be null.
+     *
+     * @return The CompilationMXBean or null.
+     */
+    public static CompilationMXBean getCompilationMXBean() {
+        return ManagementFactory.getCompilationMXBean();
+    }
+
+    /**
+     * Gets the current process PID.
+     *
+     * @return The process ID.
+     */
+    public static long getCurrentPID() {
+        return Long.parseLong(getRuntimeMXBean().getName().split(Symbol.AT)[0]);
+    }
+
+    /**
+     * Gets the OS enum value for the current platform.
+     *
+     * @return The current platform.
+     */
+    public static OS getCurrentPlatform() {
+        return CURRENT_PLATFORM;
+    }
+
+    /**
+     * Gets the list of garbage collectors.
+     *
+     * @return The list of GarbageCollectorMXBeans.
+     */
+    public static List<GarbageCollectorMXBean> getGarbageCollectorMXBeans() {
+        return ManagementFactory.getGarbageCollectorMXBeans();
+    }
+
+    /**
+     * Gets the platform-specific HardwareAbstractionLayer instance.
+     *
+     * @return The HardwareAbstractionLayer instance.
+     */
+    public HardwareAbstractionLayer getHardware() {
+        return hardware.get();
+    }
+
+    /**
      * Gets an integer system property.
      *
      * @param key          The key of the property.
@@ -410,30 +239,12 @@ public class Platform {
     }
 
     /**
-     * Gets all system properties.
+     * Gets the list of memory managers.
      *
-     * @return The list of system properties.
+     * @return The list of MemoryManagerMXBeans.
      */
-    public static Properties props() {
-        return Keys.getProperties();
-    }
-
-    /**
-     * Gets the current process PID.
-     *
-     * @return The process ID.
-     */
-    public static long getCurrentPID() {
-        return Long.parseLong(getRuntimeMXBean().getName().split(Symbol.AT)[0]);
-    }
-
-    /**
-     * Gets the class loading system properties.
-     *
-     * @return The ClassLoadingMXBean.
-     */
-    public static ClassLoadingMXBean getClassLoadingMXBean() {
-        return ManagementFactory.getClassLoadingMXBean();
+    public static List<MemoryManagerMXBean> getMemoryManagerMXBeans() {
+        return ManagementFactory.getMemoryManagerMXBeans();
     }
 
     /**
@@ -446,227 +257,12 @@ public class Platform {
     }
 
     /**
-     * Gets the thread system properties.
-     *
-     * @return The ThreadMXBean.
-     */
-    public static ThreadMXBean getThreadMXBean() {
-        return ManagementFactory.getThreadMXBean();
-    }
-
-    /**
-     * Gets the runtime system properties.
-     *
-     * @return The RuntimeMXBean.
-     */
-    public static RuntimeMXBean getRuntimeMXBean() {
-        return ManagementFactory.getRuntimeMXBean();
-    }
-
-    /**
-     * Gets the compilation system properties, which may be null.
-     *
-     * @return The CompilationMXBean or null.
-     */
-    public static CompilationMXBean getCompilationMXBean() {
-        return ManagementFactory.getCompilationMXBean();
-    }
-
-    /**
-     * Gets the operating system related properties.
-     *
-     * @return The OperatingSystemMXBean.
-     */
-    public static OperatingSystemMXBean getOperatingSystemMXBean() {
-        return ManagementFactory.getOperatingSystemMXBean();
-    }
-
-    /**
      * Gets the list of memory pools.
      *
      * @return The list of MemoryPoolMXBeans.
      */
     public static List<MemoryPoolMXBean> getMemoryPoolMXBeans() {
         return ManagementFactory.getMemoryPoolMXBeans();
-    }
-
-    /**
-     * Gets the list of memory managers.
-     *
-     * @return The list of MemoryManagerMXBeans.
-     */
-    public static List<MemoryManagerMXBean> getMemoryManagerMXBeans() {
-        return ManagementFactory.getMemoryManagerMXBeans();
-    }
-
-    /**
-     * Gets the list of garbage collectors.
-     *
-     * @return The list of GarbageCollectorMXBeans.
-     */
-    public static List<GarbageCollectorMXBean> getGarbageCollectorMXBeans() {
-        return ManagementFactory.getGarbageCollectorMXBeans();
-    }
-
-    /**
-     * Gets the OS enum value for the current platform.
-     *
-     * @return The current platform.
-     */
-    public static OS getCurrentPlatform() {
-        return CURRENT_PLATFORM;
-    }
-
-    /**
-     * Returns whether an optional native library may be loaded without risking a failed concurrent loader lookup on
-     * platforms whose {@code dlerror()} state is shared by the process.
-     *
-     * @param fileName the library file name, without a directory
-     * @return {@code false} if loading the library on this platform should be skipped
-     */
-    public static boolean isSafeToLoad(String fileName) {
-        return isSafeToLoad(fileName, null);
-    }
-
-    /**
-     * Returns whether an optional native library may be loaded, also searching directories supplied directly to JNA.
-     *
-     * @param fileName  the library file name, without a directory
-     * @param extraPath additional directories separated by the platform path separator, or {@code null}
-     * @return {@code false} if loading the library on this platform should be skipped
-     */
-    public static boolean isSafeToLoad(String fileName, String extraPath) {
-        List<String> linkerDirectories = nativeLibrarySearchDirectories(CURRENT_PLATFORM, System::getenv);
-        if (linkerDirectories.isEmpty()) {
-            return true;
-        }
-        List<String> loaderDirectories = new ArrayList<>();
-        addPathEntries(loaderDirectories, extraPath);
-        boolean present = isNativeLibraryPresent(CURRENT_PLATFORM, fileName, linkerDirectories)
-                || (!isAixArchive(CURRENT_PLATFORM, fileName) && isFilePresent(fileName, loaderDirectories));
-        if (!present) {
-            Logger.debug(false, "Health", "{} not found on the library search path; not loading it.", fileName);
-        }
-        return present;
-    }
-
-    /**
-     * Builds the runtime linker's search directories for platforms with process-wide {@code dlerror()} state.
-     *
-     * @param platform the operating system
-     * @param getenv   the environment lookup function
-     * @return the ordered library search directories
-     */
-    static List<String> nativeLibrarySearchDirectories(OS platform, FunctionX<String, String> getenv) {
-        List<String> directories = new ArrayList<>();
-        switch (platform) {
-            case SOLARIS:
-                String path64 = FunctionKit.applyUnwrapped(getenv, "LD_LIBRARY_PATH_64");
-                addPathEntries(
-                        directories,
-                        path64 != null ? path64 : FunctionKit.applyUnwrapped(getenv, "LD_LIBRARY_PATH"));
-                directories.addAll(Arrays.asList("/lib/64", "/usr/lib/64"));
-                break;
-
-            case AIX:
-                String libpath = FunctionKit.applyUnwrapped(getenv, "LIBPATH");
-                addPathEntries(
-                        directories,
-                        libpath != null ? libpath : FunctionKit.applyUnwrapped(getenv, "LD_LIBRARY_PATH"));
-                directories.addAll(Arrays.asList("/usr/lib", "/lib"));
-                break;
-
-            case OPENBSD:
-                addPathEntries(directories, FunctionKit.applyUnwrapped(getenv, "LD_LIBRARY_PATH"));
-                directories.addAll(Arrays.asList("/usr/lib", "/usr/X11R6/lib", "/usr/local/lib"));
-                break;
-
-            case DRAGONFLYBSD:
-                addPathEntries(directories, FunctionKit.applyUnwrapped(getenv, "LD_LIBRARY_PATH"));
-                directories.addAll(Arrays.asList("/lib", "/usr/lib", "/usr/local/lib", "/usr/local/lib/compat/pkg"));
-                break;
-
-            default:
-                break;
-        }
-        return directories;
-    }
-
-    /**
-     * Returns whether the runtime linker can resolve the requested native library.
-     *
-     * @param platform    the operating system
-     * @param fileName    the requested library file name
-     * @param directories the directories to search
-     * @return {@code true} when a matching regular file exists
-     */
-    static boolean isNativeLibraryPresent(OS platform, String fileName, List<String> directories) {
-        if (isAixArchive(platform, fileName)) {
-            return false;
-        }
-        if (isFilePresent(fileName, directories)) {
-            return true;
-        }
-        if (platform != OS.OPENBSD) {
-            return false;
-        }
-        String prefix = fileName + Symbol.DOT;
-        for (String directory : directories) {
-            String[] names = new File(directory).list();
-            if (names == null) {
-                continue;
-            }
-            for (String name : names) {
-                if (name.startsWith(prefix) && LIBRARY_VERSION.matcher(name.substring(prefix.length())).matches()
-                        && new File(directory, name).isFile()) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Returns whether a file exists in one of the supplied directories.
-     *
-     * @param fileName    library or file name to locate
-     * @param directories directories to inspect
-     * @return whether the file exists in at least one of the supplied directories
-     */
-    private static boolean isFilePresent(String fileName, List<String> directories) {
-        for (String directory : directories) {
-            if (new File(directory, fileName).isFile()) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Returns whether JNA mapped the request to an AIX archive that cannot be loaded without a member name.
-     *
-     * @param platform detected native platform
-     * @param fileName library or file name to locate
-     * @return whether the requested native library is an AIX archive requiring a member name
-     */
-    private static boolean isAixArchive(OS platform, String fileName) {
-        return platform == OS.AIX && fileName.endsWith(".a");
-    }
-
-    /**
-     * Adds non-empty entries from a native library path.
-     *
-     * @param directories directories to inspect
-     * @param path        search-path text whose entries are added to the directory set
-     */
-    private static void addPathEntries(List<String> directories, String path) {
-        if (path != null) {
-            for (String directory : path.split(Pattern.quote(File.pathSeparator), -1)) {
-                if (!directory.isEmpty()) {
-                    directories.add(directory);
-                }
-            }
-        }
     }
 
     /**
@@ -742,6 +338,417 @@ public class Platform {
     }
 
     /**
+     * Gets the platform-specific OperatingSystem instance.
+     *
+     * @return The OperatingSystem instance.
+     */
+    public OperatingSystem getOperatingSystem() {
+        return os.get();
+    }
+
+    /**
+     * Gets the operating system related properties.
+     *
+     * @return The OperatingSystemMXBean.
+     */
+    public static OperatingSystemMXBean getOperatingSystemMXBean() {
+        return ManagementFactory.getOperatingSystemMXBean();
+    }
+
+    /**
+     * Gets the current operating system type.
+     *
+     * @return The JNA platform type constant.
+     */
+    public static int getOSType() {
+        return com.sun.jna.Platform.getOSType();
+    }
+
+    /**
+     * Gets the runtime system properties.
+     *
+     * @return The RuntimeMXBean.
+     */
+    public static RuntimeMXBean getRuntimeMXBean() {
+        return ManagementFactory.getRuntimeMXBean();
+    }
+
+    /**
+     * Gets the thread system properties.
+     *
+     * @return The ThreadMXBean.
+     */
+    public static ThreadMXBean getThreadMXBean() {
+        return ManagementFactory.getThreadMXBean();
+    }
+
+    /**
+     * Checks if runtime execution is supported.
+     *
+     * @return {@code true} if runtime execution is supported, {@code false} otherwise.
+     */
+    public static boolean hasRuntimeExec() {
+        return com.sun.jna.Platform.hasRuntimeExec();
+    }
+
+    /**
+     * Checks if the platform is 64-bit.
+     *
+     * @return {@code true} if the platform is 64-bit, {@code false} otherwise.
+     */
+    public static boolean is64Bit() {
+        return com.sun.jna.Platform.is64Bit();
+    }
+
+    /**
+     * Checks if the operating system is AIX.
+     *
+     * @return {@code true} if the operating system is AIX, {@code false} otherwise.
+     */
+    public static boolean isAIX() {
+        return com.sun.jna.Platform.isAIX();
+    }
+
+    /**
+     * Checks if the operating system is Android.
+     *
+     * @return {@code true} if the operating system is Android, {@code false} otherwise.
+     */
+    public static boolean isAndroid() {
+        return com.sun.jna.Platform.isAndroid();
+    }
+
+    /**
+     * Checks if the CPU is ARM.
+     *
+     * @return {@code true} if the CPU is ARM, {@code false} otherwise.
+     */
+    public static boolean isARM() {
+        return com.sun.jna.Platform.isARM();
+    }
+
+    /**
+     * Checks if the operating system is FreeBSD.
+     *
+     * @return {@code true} if the operating system is FreeBSD, {@code false} otherwise.
+     */
+    public static boolean isFreeBSD() {
+        return com.sun.jna.Platform.isFreeBSD();
+    }
+
+    /**
+     * Checks if the operating system is GNU.
+     *
+     * @return {@code true} if the operating system is GNU, {@code false} otherwise.
+     */
+    public static boolean isGNU() {
+        return com.sun.jna.Platform.isGNU();
+    }
+
+    /**
+     * Checks if the CPU is Intel.
+     *
+     * @return {@code true} if the CPU is Intel, {@code false} otherwise.
+     */
+    public static boolean isIntel() {
+        return com.sun.jna.Platform.isIntel();
+    }
+
+    /**
+     * Checks if the operating system is kFreeBSD.
+     *
+     * @return {@code true} if the operating system is kFreeBSD, {@code false} otherwise.
+     */
+    public static boolean isKFreeBSD() {
+        return com.sun.jna.Platform.iskFreeBSD();
+    }
+
+    /**
+     * Checks if the operating system is Linux.
+     *
+     * @return {@code true} if the operating system is Linux, {@code false} otherwise.
+     */
+    public static boolean isLinux() {
+        return com.sun.jna.Platform.isLinux();
+    }
+
+    /**
+     * Checks if the operating system is macOS.
+     *
+     * @return {@code true} if the operating system is macOS, {@code false} otherwise.
+     */
+    public static boolean isMac() {
+        return com.sun.jna.Platform.isMac();
+    }
+
+    /**
+     * Checks if the CPU is MIPS.
+     *
+     * @return {@code true} if the CPU is MIPS, {@code false} otherwise.
+     */
+    public static boolean isMIPS() {
+        return com.sun.jna.Platform.isMIPS();
+    }
+
+    /**
+     * Checks if the operating system is NetBSD.
+     *
+     * @return {@code true} if the operating system is NetBSD, {@code false} otherwise.
+     */
+    public static boolean isNetBSD() {
+        return com.sun.jna.Platform.isNetBSD();
+    }
+
+    /**
+     * Checks if the operating system is OpenBSD.
+     *
+     * @return {@code true} if the operating system is OpenBSD, {@code false} otherwise.
+     */
+    public static boolean isOpenBSD() {
+        return com.sun.jna.Platform.isOpenBSD();
+    }
+
+    /**
+     * Checks if the CPU is PowerPC.
+     *
+     * @return {@code true} if the CPU is PowerPC, {@code false} otherwise.
+     */
+    public static boolean isPPC() {
+        return com.sun.jna.Platform.isPPC();
+    }
+
+    /**
+     * Returns whether an optional native library may be loaded without risking a failed concurrent loader lookup on
+     * platforms whose {@code dlerror()} state is shared by the process.
+     *
+     * @param fileName the library file name, without a directory
+     * @return {@code false} if loading the library on this platform should be skipped
+     */
+    public static boolean isSafeToLoad(String fileName) {
+        return isSafeToLoad(fileName, null);
+    }
+
+    /**
+     * Returns whether an optional native library may be loaded, also searching directories supplied directly to JNA.
+     *
+     * @param fileName  the library file name, without a directory
+     * @param extraPath additional directories separated by the platform path separator, or {@code null}
+     * @return {@code false} if loading the library on this platform should be skipped
+     */
+    public static boolean isSafeToLoad(String fileName, String extraPath) {
+        List<String> linkerDirectories = nativeLibrarySearchDirectories(CURRENT_PLATFORM, System::getenv);
+        if (linkerDirectories.isEmpty()) {
+            return true;
+        }
+        List<String> loaderDirectories = new ArrayList<>();
+        addPathEntries(loaderDirectories, extraPath);
+        boolean present = isNativeLibraryPresent(CURRENT_PLATFORM, fileName, linkerDirectories)
+                || (!isAixArchive(CURRENT_PLATFORM, fileName) && isFilePresent(fileName, loaderDirectories));
+        if (!present) {
+            Logger.debug(false, "Health", "{} not found on the library search path; not loading it.", fileName);
+        }
+        return present;
+    }
+
+    /**
+     * Checks if the operating system is Solaris.
+     *
+     * @return {@code true} if the operating system is Solaris, {@code false} otherwise.
+     */
+    public static boolean isSolaris() {
+        return com.sun.jna.Platform.isSolaris();
+    }
+
+    /**
+     * Checks if the CPU is SPARC.
+     *
+     * @return {@code true} if the CPU is SPARC, {@code false} otherwise.
+     */
+    public static boolean isSPARC() {
+        return com.sun.jna.Platform.isSPARC();
+    }
+
+    /**
+     * Checks if the operating system is Windows.
+     *
+     * @return {@code true} if the operating system is Windows, {@code false} otherwise.
+     */
+    public static boolean isWindows() {
+        return com.sun.jna.Platform.isWindows();
+    }
+
+    /**
+     * Checks if the operating system is Windows CE.
+     *
+     * @return {@code true} if the operating system is Windows CE, {@code false} otherwise.
+     */
+    public static boolean isWindowsCE() {
+        return com.sun.jna.Platform.isWindowsCE();
+    }
+
+    /**
+     * Checks if X11 is supported.
+     *
+     * @return {@code true} if X11 is supported, {@code false} otherwise.
+     */
+    public static boolean isX11() {
+        return com.sun.jna.Platform.isX11();
+    }
+
+    /**
+     * Gets all system properties.
+     *
+     * @return The list of system properties.
+     */
+    public static Properties props() {
+        return Keys.getProperties();
+    }
+
+    /**
+     * Returns whether the runtime linker can resolve the requested native library.
+     *
+     * @param platform    the operating system
+     * @param fileName    the requested library file name
+     * @param directories the directories to search
+     * @return {@code true} when a matching regular file exists
+     */
+    static boolean isNativeLibraryPresent(OS platform, String fileName, List<String> directories) {
+        if (isAixArchive(platform, fileName)) {
+            return false;
+        }
+        if (isFilePresent(fileName, directories)) {
+            return true;
+        }
+        if (platform != OS.OPENBSD) {
+            return false;
+        }
+        String prefix = fileName + Symbol.DOT;
+        for (String directory : directories) {
+            String[] names = new File(directory).list();
+            if (names == null) {
+                continue;
+            }
+            for (String name : names) {
+                if (name.startsWith(prefix) && LIBRARY_VERSION.matcher(name.substring(prefix.length())).matches()
+                        && new File(directory, name).isFile()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Builds the runtime linker's search directories for platforms with process-wide {@code dlerror()} state.
+     *
+     * @param platform the operating system
+     * @param getenv   the environment lookup function
+     * @return the ordered library search directories
+     */
+    static List<String> nativeLibrarySearchDirectories(OS platform, FunctionX<String, String> getenv) {
+        List<String> directories = new ArrayList<>();
+        switch (platform) {
+            case SOLARIS:
+                String path64 = FunctionKit.applyUnwrapped(getenv, "LD_LIBRARY_PATH_64");
+                addPathEntries(
+                        directories,
+                        path64 != null ? path64 : FunctionKit.applyUnwrapped(getenv, "LD_LIBRARY_PATH"));
+                directories.addAll(Arrays.asList("/lib/64", "/usr/lib/64"));
+                break;
+
+            case AIX:
+                String libpath = FunctionKit.applyUnwrapped(getenv, "LIBPATH");
+                addPathEntries(
+                        directories,
+                        libpath != null ? libpath : FunctionKit.applyUnwrapped(getenv, "LD_LIBRARY_PATH"));
+                directories.addAll(Arrays.asList("/usr/lib", "/lib"));
+                break;
+
+            case OPENBSD:
+                addPathEntries(directories, FunctionKit.applyUnwrapped(getenv, "LD_LIBRARY_PATH"));
+                directories.addAll(Arrays.asList("/usr/lib", "/usr/X11R6/lib", "/usr/local/lib"));
+                break;
+
+            case DRAGONFLYBSD:
+                addPathEntries(directories, FunctionKit.applyUnwrapped(getenv, "LD_LIBRARY_PATH"));
+                directories.addAll(Arrays.asList("/lib", "/usr/lib", "/usr/local/lib", "/usr/local/lib/compat/pkg"));
+                break;
+
+            default:
+                break;
+        }
+        return directories;
+    }
+
+    /**
+     * Adds non-empty entries from a native library path.
+     *
+     * @param directories directories to inspect
+     * @param path        search-path text whose entries are added to the directory set
+     */
+    private static void addPathEntries(List<String> directories, String path) {
+        if (path != null) {
+            for (String directory : path.split(Pattern.quote(File.pathSeparator), -1)) {
+                if (!directory.isEmpty()) {
+                    directories.add(directory);
+                }
+            }
+        }
+    }
+
+    /**
+     * Creates a platform-specific HardwareAbstractionLayer instance.
+     *
+     * @return The HardwareAbstractionLayer instance.
+     * @throws UnsupportedOperationException if the platform is not supported.
+     */
+    private HardwareAbstractionLayer createHardware() {
+        Logger.debug(true, "Health", "Hardware collector creation started: platform={}", CURRENT_PLATFORM.getName());
+        HardwareAbstractionLayer hardwareLayer;
+        switch (CURRENT_PLATFORM) {
+            case WINDOWS:
+                hardwareLayer = new WindowsHardwareAbstractionLayer();
+                break;
+
+            case LINUX:
+            case ANDROID:
+                hardwareLayer = new LinuxHardwareAbstractionLayer();
+                break;
+
+            case MACOS:
+                hardwareLayer = new MacHardwareAbstractionLayer();
+                break;
+
+            case SOLARIS:
+                hardwareLayer = new SolarisHardwareAbstractionLayer();
+                break;
+
+            case FREEBSD:
+                hardwareLayer = new FreeBsdHardwareAbstractionLayer();
+                break;
+
+            case AIX:
+                hardwareLayer = new AixHardwareAbstractionLayer();
+                break;
+
+            case OPENBSD:
+                hardwareLayer = new OpenBsdHardwareAbstractionLayer();
+                break;
+
+            default:
+                Logger.warn(false, "Health", "Hardware collector unavailable: platform={}", CURRENT_PLATFORM.getName());
+                throw new UnsupportedOperationException(NOT_SUPPORTED + CURRENT_PLATFORM.getName());
+        }
+        Logger.debug(
+                false,
+                "Health",
+                "Hardware collector created: platform={}, collector={}",
+                CURRENT_PLATFORM.getName(),
+                hardwareLayer.getClass().getName());
+        return hardwareLayer;
+    }
+
+    /**
      * Creates a platform-specific OperatingSystem instance.
      *
      * @return The OperatingSystem instance.
@@ -802,73 +809,66 @@ public class Platform {
     }
 
     /**
-     * Creates a platform-specific HardwareAbstractionLayer instance.
+     * Returns whether JNA mapped the request to an AIX archive that cannot be loaded without a member name.
      *
-     * @return The HardwareAbstractionLayer instance.
-     * @throws UnsupportedOperationException if the platform is not supported.
+     * @param platform detected native platform
+     * @param fileName library or file name to locate
+     * @return whether the requested native library is an AIX archive requiring a member name
      */
-    private HardwareAbstractionLayer createHardware() {
-        Logger.debug(true, "Health", "Hardware collector creation started: platform={}", CURRENT_PLATFORM.getName());
-        HardwareAbstractionLayer hardwareLayer;
-        switch (CURRENT_PLATFORM) {
-            case WINDOWS:
-                hardwareLayer = new WindowsHardwareAbstractionLayer();
-                break;
+    private static boolean isAixArchive(OS platform, String fileName) {
+        return platform == OS.AIX && fileName.endsWith(".a");
+    }
 
-            case LINUX:
-            case ANDROID:
-                hardwareLayer = new LinuxHardwareAbstractionLayer();
-                break;
-
-            case MACOS:
-                hardwareLayer = new MacHardwareAbstractionLayer();
-                break;
-
-            case SOLARIS:
-                hardwareLayer = new SolarisHardwareAbstractionLayer();
-                break;
-
-            case FREEBSD:
-                hardwareLayer = new FreeBsdHardwareAbstractionLayer();
-                break;
-
-            case AIX:
-                hardwareLayer = new AixHardwareAbstractionLayer();
-                break;
-
-            case OPENBSD:
-                hardwareLayer = new OpenBsdHardwareAbstractionLayer();
-                break;
-
-            default:
-                Logger.warn(false, "Health", "Hardware collector unavailable: platform={}", CURRENT_PLATFORM.getName());
-                throw new UnsupportedOperationException(NOT_SUPPORTED + CURRENT_PLATFORM.getName());
+    /**
+     * Returns whether a file exists in one of the supplied directories.
+     *
+     * @param fileName    library or file name to locate
+     * @param directories directories to inspect
+     * @return whether the file exists in at least one of the supplied directories
+     */
+    private static boolean isFilePresent(String fileName, List<String> directories) {
+        for (String directory : directories) {
+            if (new File(directory, fileName).isFile()) {
+                return true;
+            }
         }
-        Logger.debug(
-                false,
-                "Health",
-                "Hardware collector created: platform={}, collector={}",
-                CURRENT_PLATFORM.getName(),
-                hardwareLayer.getClass().getName());
-        return hardwareLayer;
+        return false;
     }
 
     /**
-     * Gets the platform-specific OperatingSystem instance.
+     * Queries the current platform from system properties.
      *
-     * @return The OperatingSystem instance.
+     * @return the current platform
      */
-    public OperatingSystem getOperatingSystem() {
-        return os.get();
-    }
-
-    /**
-     * Gets the platform-specific HardwareAbstractionLayer instance.
-     *
-     * @return The HardwareAbstractionLayer instance.
-     */
-    public HardwareAbstractionLayer getHardware() {
-        return hardware.get();
+    private static OS queryCurrentPlatform() {
+        String osName = System.getProperty("os.name", Normal.EMPTY);
+        if (osName.startsWith("Linux")) {
+            String vmName = StringKit.toLowerCase(System.getProperty("java.vm.name", Normal.EMPTY));
+            return "dalvik".equals(vmName) ? OS.ANDROID : OS.LINUX;
+        } else if (osName.startsWith("AIX")) {
+            return OS.AIX;
+        } else if (osName.startsWith("Mac") || osName.startsWith("Darwin")) {
+            return OS.MACOS;
+        } else if (osName.startsWith("Windows CE")) {
+            return OS.WINDOWSCE;
+        } else if (osName.startsWith("Windows")) {
+            return OS.WINDOWS;
+        } else if (osName.startsWith("Solaris") || osName.startsWith("SunOS")) {
+            return OS.SOLARIS;
+        } else if (osName.startsWith("FreeBSD")) {
+            return OS.FREEBSD;
+        } else if (osName.startsWith("OpenBSD")) {
+            return OS.OPENBSD;
+        } else if (osName.equalsIgnoreCase("gnu")) {
+            return OS.GNU;
+        } else if (osName.equalsIgnoreCase("gnu/kfreebsd")) {
+            return OS.KFREEBSD;
+        } else if (osName.equalsIgnoreCase("netbsd")) {
+            return OS.NETBSD;
+        } else if (osName.equalsIgnoreCase("dragonflybsd")) {
+            return OS.DRAGONFLYBSD;
+        }
+        return OS.UNKNOWN;
     }
 
     /**
@@ -948,19 +948,6 @@ public class Platform {
         }
 
         /**
-         * Gets the OS enum value from the JNA platform type.
-         *
-         * @param osType The value from JNA Platform.getOSType().
-         * @return The corresponding OS enum value.
-         */
-        public static OS getValue(int osType) {
-            if (osType < 0 || osType >= UNKNOWN.ordinal()) {
-                return UNKNOWN;
-            }
-            return values()[osType];
-        }
-
-        /**
          * Gets the platform name from the JNA platform type.
          *
          * @param osType The value from JNA Platform.getOSType().
@@ -977,6 +964,19 @@ public class Platform {
          */
         public String getName() {
             return name;
+        }
+
+        /**
+         * Gets the OS enum value from the JNA platform type.
+         *
+         * @param osType The value from JNA Platform.getOSType().
+         * @return The corresponding OS enum value.
+         */
+        public static OS getValue(int osType) {
+            if (osType < 0 || osType >= UNKNOWN.ordinal()) {
+                return UNKNOWN;
+            }
+            return values()[osType];
         }
 
     }

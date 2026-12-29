@@ -73,23 +73,14 @@ public class AuditEvent implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -103,53 +94,13 @@ public class AuditEvent implements Serializable {
     }
 
     /**
-     * Sets the author id.
-     *
-     * @param authorId the author id value
-     */
-
-    public void setAuthorId(Long authorId) {
-        this.authorId = authorId;
-    }
-
-    /**
-     * Returns the entity id.
+     * Returns the created at.
      *
      * @return the result
      */
 
-    public Long getEntityId() {
-        return entityId;
-    }
-
-    /**
-     * Sets the entity id.
-     *
-     * @param entityId the entity id value
-     */
-
-    public void setEntityId(Long entityId) {
-        this.entityId = entityId;
-    }
-
-    /**
-     * Returns the entity type.
-     *
-     * @return the result
-     */
-
-    public String getEntityType() {
-        return entityType;
-    }
-
-    /**
-     * Sets the entity type.
-     *
-     * @param entityType the entity type value
-     */
-
-    public void setEntityType(String entityType) {
-        this.entityType = entityType;
+    public Date getCreatedAt() {
+        return createdAt;
     }
 
     /**
@@ -163,23 +114,43 @@ public class AuditEvent implements Serializable {
     }
 
     /**
-     * Sets the details.
-     *
-     * @param details the details value
-     */
-
-    public void setDetails(AuditEventDetail details) {
-        this.details = details;
-    }
-
-    /**
-     * Returns the created at.
+     * Returns the entity id.
      *
      * @return the result
      */
 
-    public Date getCreatedAt() {
-        return createdAt;
+    public Long getEntityId() {
+        return entityId;
+    }
+
+    /**
+     * Returns the entity type.
+     *
+     * @return the result
+     */
+
+    public String getEntityType() {
+        return entityType;
+    }
+
+    /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * Sets the author id.
+     *
+     * @param authorId the author id value
+     */
+
+    public void setAuthorId(Long authorId) {
+        this.authorId = authorId;
     }
 
     /**
@@ -193,14 +164,43 @@ public class AuditEvent implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the details.
      *
-     * @return the result
+     * @param details the details value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setDetails(AuditEventDetail details) {
+        this.details = details;
+    }
+
+    /**
+     * Sets the entity id.
+     *
+     * @param entityId the entity id value
+     */
+
+    public void setEntityId(Long entityId) {
+        this.entityId = entityId;
+    }
+
+    /**
+     * Sets the entity type.
+     *
+     * @param entityType the entity type value
+     */
+
+    public void setEntityType(String entityType) {
+        this.entityType = entityType;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
     }
 
 }

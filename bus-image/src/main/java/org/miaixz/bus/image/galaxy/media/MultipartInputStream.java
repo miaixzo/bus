@@ -113,6 +113,152 @@ public class MultipartInputStream extends FilterInputStream {
     }
 
     /**
+     * Executes the close operation.
+     *
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public void close() throws IOException {
+        // NOOP
+    }
+
+    /**
+     * Executes the mark operation.
+     *
+     * @param readlimit the readlimit.
+     */
+    @Override
+    public synchronized void mark(int readlimit) {
+        super.mark(readlimit);
+        System.arraycopy(buffers[0], rpos, markBuffer, 0, markBuffer.length - rpos);
+        System.arraycopy(buffers[1], 0, markBuffer, markBuffer.length - rpos, rpos);
+        markBoundarySeen = boundarySeen;
+    }
+
+    /**
+     * Executes the read operation.
+     *
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public int read() throws IOException {
+        int b;
+        if (isBoundary() || (b = in.read()) == -1)
+            return -1;
+
+        buffers[1 - rbuf][rpos] = (byte) b;
+        b = buffers[rbuf][rpos++] & 0xff;
+        switchBufferOnEndOfBuffer();
+        return b;
+    }
+
+    /**
+     * Executes the read operation.
+     *
+     * @param b   the b.
+     * @param off the off.
+     * @param len the len.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public int read(byte[] b, int off, int len) throws IOException {
+        if (isBoundary())
+            return -1;
+
+        int l = Math.min(remaining(boundary[0], 1), len);
+        System.arraycopy(buffers[rbuf], rpos, b, off, l);
+        readFully(in, buffers[1 - rbuf], rpos, l);
+        rpos += l;
+        switchBufferOnEndOfBuffer();
+        return l;
+    }
+
+    /**
+     * Executes the reset operation.
+     *
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public synchronized void reset() throws IOException {
+        super.reset();
+        System.arraycopy(markBuffer, 0, buffers[0], 0, markBuffer.length);
+        rbuf = 0;
+        rpos = 0;
+        boundarySeen = markBoundarySeen;
+    }
+
+    /**
+     * Executes the skip operation.
+     *
+     * @param n the n.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public long skip(long n) throws IOException {
+        if (isBoundary())
+            return 0L;
+
+        int l = (int) Math.min(remaining(boundary[0], 1), n);
+        readFully(in, buffers[1 - rbuf], rpos, l);
+        rpos += l;
+        switchBufferOnEndOfBuffer();
+        return l;
+    }
+
+    /**
+     * Determines whether zip.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isZIP() {
+        return !isBoundary() && buffers[rbuf][rpos] == 'P'
+                && (rpos + 1 < boundary.length ? buffers[rbuf][rpos + 1] : buffers[1 - rbuf][0]) == 'K';
+    }
+
+    /**
+     * Reads the header params.
+     *
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    public Map<String, List<String>> readHeaderParams() throws IOException {
+        Map<String, List<String>> map = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        Field field = new Field();
+        while (readHeaderParam(field)) {
+            String name = field.toString();
+            String value = Normal.EMPTY;
+            int endName = name.indexOf(Symbol.C_COLON);
+            if (endName != -1) {
+                value = unquote(name.substring(endName + 1).trim());
+                name = name.substring(0, endName);
+            }
+            List<String> list = map.get(name);
+            if (list == null) {
+                map.put(StringKit.toLowerCase(name), list = new ArrayList<>(1));
+            }
+            list.add(value);
+        }
+        return map;
+    }
+
+    /**
+     * Executes the skip all operation.
+     *
+     * @throws IOException if the operation cannot be completed.
+     */
+    public void skipAll() throws IOException {
+        while (!isBoundary()) {
+            int l = remaining(boundary[0], 1);
+            readFully(in, buffers[1 - rbuf], rpos, l);
+            rpos += l;
+            switchBufferOnEndOfBuffer();
+        }
+    }
+
+    /**
      * Reads the fully.
      *
      * @param in  the in.
@@ -130,6 +276,77 @@ public class MultipartInputStream extends FilterInputStream {
                 throw new EOFException();
             off += count;
             len -= count;
+        }
+    }
+
+    /**
+     * Determines whether boundary.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    private boolean isBoundary() {
+        if (boundarySeen)
+            return true;
+
+        for (int i = 0, j = rpos; j < boundary.length;)
+            if (buffers[rbuf][j++] != boundary[i++])
+                return false;
+
+        for (int i = boundary.length - rpos, j = 0; j < rpos;)
+            if (buffers[1 - rbuf][j++] != boundary[i++])
+                return false;
+
+        boundarySeen = true;
+        return true;
+    }
+
+    /**
+     * Reads the header param.
+     *
+     * @param field the field.
+     * @return true if the condition is met; otherwise false.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private boolean readHeaderParam(Field field) throws IOException {
+        field.reset();
+        boolean append = true;
+        while (append) {
+            int l = remaining((byte) Symbol.C_LF, 0);
+            if (rpos + l < boundary.length)
+                l++;
+            int i = rpos;
+            field.growBuffer(l);
+            while (l-- > 0 && (append = field.append(buffers[rbuf][i++])))
+                ;
+            readFully(in, buffers[1 - rbuf], rpos, i - rpos);
+            rpos = i;
+            switchBufferOnEndOfBuffer();
+        }
+        return !field.isEmpty();
+    }
+
+    /**
+     * Executes the remaining operation.
+     *
+     * @param ch1 first delimiter byte already inspected
+     * @param min minimum number of bytes required before matching the multipart delimiter
+     * @return the operation result.
+     */
+    private int remaining(byte ch1, int min) {
+        for (int i = rpos + min; i < boundary.length; i++)
+            if (buffers[rbuf][i] == ch1)
+                return i - rpos;
+
+        return boundary.length - rpos;
+    }
+
+    /**
+     * Switches the active buffer when the end of the current buffer is reached.
+     */
+    private void switchBufferOnEndOfBuffer() {
+        if (rpos >= boundary.length) {
+            rbuf = 1 - rbuf;
+            rpos = 0;
         }
     }
 
@@ -160,223 +377,6 @@ public class MultipartInputStream extends FilterInputStream {
     }
 
     /**
-     * Executes the read operation.
-     *
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public int read() throws IOException {
-        int b;
-        if (isBoundary() || (b = in.read()) == -1)
-            return -1;
-
-        buffers[1 - rbuf][rpos] = (byte) b;
-        b = buffers[rbuf][rpos++] & 0xff;
-        switchBufferOnEndOfBuffer();
-        return b;
-    }
-
-    /**
-     * Switches the active buffer when the end of the current buffer is reached.
-     */
-    private void switchBufferOnEndOfBuffer() {
-        if (rpos >= boundary.length) {
-            rbuf = 1 - rbuf;
-            rpos = 0;
-        }
-    }
-
-    /**
-     * Executes the read operation.
-     *
-     * @param b   the b.
-     * @param off the off.
-     * @param len the len.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public int read(byte[] b, int off, int len) throws IOException {
-        if (isBoundary())
-            return -1;
-
-        int l = Math.min(remaining(boundary[0], 1), len);
-        System.arraycopy(buffers[rbuf], rpos, b, off, l);
-        readFully(in, buffers[1 - rbuf], rpos, l);
-        rpos += l;
-        switchBufferOnEndOfBuffer();
-        return l;
-    }
-
-    /**
-     * Executes the skip operation.
-     *
-     * @param n the n.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public long skip(long n) throws IOException {
-        if (isBoundary())
-            return 0L;
-
-        int l = (int) Math.min(remaining(boundary[0], 1), n);
-        readFully(in, buffers[1 - rbuf], rpos, l);
-        rpos += l;
-        switchBufferOnEndOfBuffer();
-        return l;
-    }
-
-    /**
-     * Executes the mark operation.
-     *
-     * @param readlimit the readlimit.
-     */
-    @Override
-    public synchronized void mark(int readlimit) {
-        super.mark(readlimit);
-        System.arraycopy(buffers[0], rpos, markBuffer, 0, markBuffer.length - rpos);
-        System.arraycopy(buffers[1], 0, markBuffer, markBuffer.length - rpos, rpos);
-        markBoundarySeen = boundarySeen;
-    }
-
-    /**
-     * Executes the reset operation.
-     *
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public synchronized void reset() throws IOException {
-        super.reset();
-        System.arraycopy(markBuffer, 0, buffers[0], 0, markBuffer.length);
-        rbuf = 0;
-        rpos = 0;
-        boundarySeen = markBoundarySeen;
-    }
-
-    /**
-     * Executes the close operation.
-     *
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public void close() throws IOException {
-        // NOOP
-    }
-
-    /**
-     * Executes the skip all operation.
-     *
-     * @throws IOException if the operation cannot be completed.
-     */
-    public void skipAll() throws IOException {
-        while (!isBoundary()) {
-            int l = remaining(boundary[0], 1);
-            readFully(in, buffers[1 - rbuf], rpos, l);
-            rpos += l;
-            switchBufferOnEndOfBuffer();
-        }
-    }
-
-    /**
-     * Determines whether zip.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isZIP() {
-        return !isBoundary() && buffers[rbuf][rpos] == 'P'
-                && (rpos + 1 < boundary.length ? buffers[rbuf][rpos + 1] : buffers[1 - rbuf][0]) == 'K';
-    }
-
-    /**
-     * Determines whether boundary.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    private boolean isBoundary() {
-        if (boundarySeen)
-            return true;
-
-        for (int i = 0, j = rpos; j < boundary.length;)
-            if (buffers[rbuf][j++] != boundary[i++])
-                return false;
-
-        for (int i = boundary.length - rpos, j = 0; j < rpos;)
-            if (buffers[1 - rbuf][j++] != boundary[i++])
-                return false;
-
-        boundarySeen = true;
-        return true;
-    }
-
-    /**
-     * Executes the remaining operation.
-     *
-     * @param ch1 first delimiter byte already inspected
-     * @param min minimum number of bytes required before matching the multipart delimiter
-     * @return the operation result.
-     */
-    private int remaining(byte ch1, int min) {
-        for (int i = rpos + min; i < boundary.length; i++)
-            if (buffers[rbuf][i] == ch1)
-                return i - rpos;
-
-        return boundary.length - rpos;
-    }
-
-    /**
-     * Reads the header params.
-     *
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public Map<String, List<String>> readHeaderParams() throws IOException {
-        Map<String, List<String>> map = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-        Field field = new Field();
-        while (readHeaderParam(field)) {
-            String name = field.toString();
-            String value = Normal.EMPTY;
-            int endName = name.indexOf(Symbol.C_COLON);
-            if (endName != -1) {
-                value = unquote(name.substring(endName + 1).trim());
-                name = name.substring(0, endName);
-            }
-            List<String> list = map.get(name);
-            if (list == null) {
-                map.put(StringKit.toLowerCase(name), list = new ArrayList<>(1));
-            }
-            list.add(value);
-        }
-        return map;
-    }
-
-    /**
-     * Reads the header param.
-     *
-     * @param field the field.
-     * @return true if the condition is met; otherwise false.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private boolean readHeaderParam(Field field) throws IOException {
-        field.reset();
-        boolean append = true;
-        while (append) {
-            int l = remaining((byte) Symbol.C_LF, 0);
-            if (rpos + l < boundary.length)
-                l++;
-            int i = rpos;
-            field.growBuffer(l);
-            while (l-- > 0 && (append = field.append(buffers[rbuf][i++])))
-                ;
-            readFully(in, buffers[1 - rbuf], rpos, i - rpos);
-            rpos = i;
-            switchBufferOnEndOfBuffer();
-        }
-        return !field.isEmpty();
-    }
-
-    /**
      * Growable byte accumulator used while reading a MIME header field.
      */
     private static final class Field {
@@ -392,32 +392,12 @@ public class MultipartInputStream extends FilterInputStream {
         int length;
 
         /**
-         * Executes the reset operation.
-         */
-        void reset() {
-            length = 0;
-        }
-
-        /**
-         * Determines whether empty.
+         * Returns the string representation.
          *
-         * @return true if the condition is met; otherwise false.
+         * @return the string representation.
          */
-        boolean isEmpty() {
-            return length == 0;
-        }
-
-        /**
-         * Executes the grow buffer operation.
-         *
-         * @param grow the grow.
-         */
-        void growBuffer(int grow) {
-            if (length + grow > buffer.length) {
-                byte[] copy = new byte[length + grow];
-                System.arraycopy(buffer, 0, copy, 0, length);
-                buffer = copy;
-            }
+        public String toString() {
+            return new String(buffer, 0, length);
         }
 
         /**
@@ -437,12 +417,32 @@ public class MultipartInputStream extends FilterInputStream {
         }
 
         /**
-         * Returns the string representation.
+         * Executes the grow buffer operation.
          *
-         * @return the string representation.
+         * @param grow the grow.
          */
-        public String toString() {
-            return new String(buffer, 0, length);
+        void growBuffer(int grow) {
+            if (length + grow > buffer.length) {
+                byte[] copy = new byte[length + grow];
+                System.arraycopy(buffer, 0, copy, 0, length);
+                buffer = copy;
+            }
+        }
+
+        /**
+         * Determines whether empty.
+         *
+         * @return true if the condition is met; otherwise false.
+         */
+        boolean isEmpty() {
+            return length == 0;
+        }
+
+        /**
+         * Executes the reset operation.
+         */
+        void reset() {
+            length = 0;
         }
 
     }

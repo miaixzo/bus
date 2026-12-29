@@ -204,115 +204,6 @@ public class OktaSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Maps a standard authorization error without copying description or URI into diagnostic details.
-     *
-     * @param response decoded standard OAuth error response
-     * @return safe rejected identity outcome
-     */
-    private static Outcome<Identity> authorizationError(final AuthorizationErrorResponse response) {
-        final Map<String, JsonValue> details = Map
-                .of(Builder.OAUTH_ERROR, new JsonValue.StringValue(response.error().value()));
-        return Outcome.rejected(
-                new Outcome.Failure(ErrorCode._400, "Okta authorization endpoint returned a standard error",
-                        new JsonValue.ObjectValue(details)));
-    }
-
-    /**
-     * Converts one selected public RSA JWK through the existing Bus cryptographic primitive.
-     *
-     * @param jwk selected issuer key
-     * @return JCA RSA public verification key
-     * @throws ValidateException if required public RSA members are absent or invalid
-     */
-    private static PublicKey rsaPublicKey(final Jwk jwk) {
-        if (!"RSA".equals(jwk.keyType()) || jwk.hasPrivateMaterial()) {
-            throw new ValidateException("Okta ID Token requires a public RSA JWK");
-        }
-        final byte[] modulus = binary(jwk, "n");
-        final byte[] exponent = binary(jwk, "e");
-        try {
-            return Keeper.getRSAPublicKey(new BigInteger(1, modulus), new BigInteger(1, exponent));
-        } finally {
-            Arrays.fill(modulus, (byte) 0);
-            Arrays.fill(exponent, (byte) 0);
-        }
-    }
-
-    /**
-     * Decodes one required unpadded Base64URL JWK integer member.
-     *
-     * @param jwk  source public JWK
-     * @param name exact registered member name
-     * @return newly allocated unsigned integer bytes
-     * @throws ValidateException if the member is absent, mistyped, or empty
-     */
-    private static byte[] binary(final Jwk jwk, final String name) {
-        final JsonValue value = jwk.parameter(name)
-                .orElseThrow(() -> new ValidateException("Okta RSA JWK lacks required member " + name));
-        if (!(value instanceof JsonValue.StringValue string)) {
-            throw new ValidateException("Okta RSA JWK member must be a Base64URL string");
-        }
-        final byte[] decoded = Base64.decode(string.value());
-        if (decoded == null || decoded.length == 0) {
-            throw new ValidateException("Okta RSA JWK integer must not be empty");
-        }
-        return decoded;
-    }
-
-    /**
-     * Creates an immutable empty JSON object for standard extension fields.
-     *
-     * @return implementation-neutral empty object
-     */
-    private static JsonValue.ObjectValue emptyObject() {
-        return new JsonValue.ObjectValue(Map.of());
-    }
-
-    /**
-     * Creates an already completed asynchronous outcome.
-     *
-     * @param outcome completed outcome
-     * @param <T>     successful value type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe expected request or protocol rejection.
-     *
-     * @param description non-sensitive rejection description
-     * @param <T>         expected successful value type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
-    }
-
-    /**
-     * Creates a safe operational failure using a shared Bus error code.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive failure description
-     * @param <T>         expected successful value type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final Errors code, final String description) {
-        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
-    }
-
-    /**
-     * Returns the exact frozen Okta capability manifest.
-     *
-     * @return immutable Source authentication and standard OIDC capabilities
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
      * Routes Source authentication locally and delegates every public OIDC operation unchanged.
      *
      * @param capability exact runtime-selected capability
@@ -354,56 +245,105 @@ public class OktaSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Builds the standard OIDC Authentication Request around generated state and nonce values.
+     * Returns the exact frozen Okta capability manifest.
      *
-     * @param initiation generated one-time browser material
-     * @param context    immutable invocation context
-     * @param timeout    shared end-to-end timeout
-     * @return standard-client-produced authorization location bound to state
+     * @return immutable Source authentication and standard OIDC capabilities
      */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
-            final Timeout timeout) {
-        final String nonce = initiation.nonce().getOrNull();
-        if (nonce == null || initiation.codeChallenge().isPresent()) {
-            return completed(failed(ErrorCode._500, "Okta browser flow generated invalid OIDC correlation material"));
-        }
-        try {
-            final AuthorizationRequest authorization = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
-                    options.redirectUri(), Optional.of(new Scope(effectiveScopes())), Optional.of(initiation.state()),
-                    Optional.empty(), Optional.empty(), emptyObject());
-            final AuthenticationRequest authentication = new AuthenticationRequest(authorization, Optional.of(nonce),
-                    Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
-                    List.of(), Optional.empty(), Optional.empty(), emptyObject());
-            return standardAdapter.invoke(OpenIdClientScheme.AUTHENTICATION, authentication, context, timeout)
-                    .thenApply(outcome -> switch (outcome) {
-                        case Outcome.Succeeded<Url> success -> Outcome.succeeded(
-                                new RedirectManager.Prepared(success.value().toString(), initiation.state()));
-                        case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
-                        case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
-                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                    });
-        } catch (RuntimeException cause) {
-            return completed(rejected("Okta Authentication Request is invalid"));
-        }
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
     }
 
     /**
-     * Extracts the unique standard callback state after validating callback ownership and syntax.
+     * Maps a standard authorization error without copying description or URI into diagnostic details.
      *
-     * @param callback raw callback captured by the external Web project
-     * @return required callback state
-     * @throws ValidateException if transport, URI, branch, or state is invalid
+     * @param response decoded standard OAuth error response
+     * @return safe rejected identity outcome
      */
-    private String state(final Callback.Inbound callback) {
-        return switch (decode(callback)) {
-            case AuthorizationResponseDecoder.Success success -> success.response().state()
-                    .orElseThrow(() -> new ValidateException("Okta authorization success requires state"));
-            case AuthorizationResponseDecoder.Error error -> error.response().state()
-                    .orElseThrow(() -> new ValidateException("Okta authorization error requires state"));
-            default -> throw new IllegalStateException("Unsupported protocol model implementation");
-        };
+    private static Outcome<Identity> authorizationError(final AuthorizationErrorResponse response) {
+        final Map<String, JsonValue> details = Map
+                .of(Builder.OAUTH_ERROR, new JsonValue.StringValue(response.error().value()));
+        return Outcome.rejected(
+                new Outcome.Failure(ErrorCode._400, "Okta authorization endpoint returned a standard error",
+                        new JsonValue.ObjectValue(details)));
+    }
+
+    /**
+     * Decodes one required unpadded Base64URL JWK integer member.
+     *
+     * @param jwk  source public JWK
+     * @param name exact registered member name
+     * @return newly allocated unsigned integer bytes
+     * @throws ValidateException if the member is absent, mistyped, or empty
+     */
+    private static byte[] binary(final Jwk jwk, final String name) {
+        final JsonValue value = jwk.parameter(name)
+                .orElseThrow(() -> new ValidateException("Okta RSA JWK lacks required member " + name));
+        if (!(value instanceof JsonValue.StringValue string)) {
+            throw new ValidateException("Okta RSA JWK member must be a Base64URL string");
+        }
+        final byte[] decoded = Base64.decode(string.value());
+        if (decoded == null || decoded.length == 0) {
+            throw new ValidateException("Okta RSA JWK integer must not be empty");
+        }
+        return decoded;
+    }
+
+    /**
+     * Creates an already completed asynchronous outcome.
+     *
+     * @param outcome completed outcome
+     * @param <T>     successful value type
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Validates exact callback ownership before applying the standard response decoder.
+     *
+     * @param callback raw inbound callback
+     * @return discriminated standard authorization response
+     * @throws IllegalArgumentException if callback is {@code null}
+     * @throws ValidateException        if callback URI differs from the registered lexical value
+     */
+    private AuthorizationResponseDecoder.Decoded decode(final Callback.Inbound callback) {
+        final Callback.Inbound inbound = Assert.notNull(callback, "Okta callback must not be null");
+        if (!options.redirectUri().getOrNull().equals(inbound.requestUri()) || inbound.method() != Http.Method.GET) {
+            throw new ValidateException("Okta callback URI or method is invalid");
+        }
+        return callbackDecoder.decode(inbound);
+    }
+
+    /**
+     * Returns explicit Source scopes or the immutable manifest defaults.
+     *
+     * @return ordered effective Okta scopes
+     */
+    private List<String> effectiveScopes() {
+        return options.scopes().isEmpty() ? variant.defaultScopes() : options.scopes();
+    }
+
+    /**
+     * Creates an immutable empty JSON object for standard extension fields.
+     *
+     * @return implementation-neutral empty object
+     */
+    private static JsonValue.ObjectValue emptyObject() {
+        return new JsonValue.ObjectValue(Map.of());
+    }
+
+    /**
+     * Creates a safe operational failure using a shared Bus error code.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive failure description
+     * @param <T>         expected successful value type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final Errors code, final String description) {
+        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
     }
 
     /**
@@ -444,6 +384,159 @@ public class OktaSourceAdapter implements VendorAdapter {
                     case Outcome.Rejected<TokenEndpointResponse> rejected -> completed(
                             Outcome.rejected(rejected.failure()));
                     case Outcome.Failed<TokenEndpointResponse> failed -> completed(Outcome.failed(failed.failure()));
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                });
+    }
+
+    /**
+     * Maps standard claims only after enforcing the OpenID Connect UserInfo subject rule.
+     *
+     * @param userInfo standard UserInfo response
+     * @param claims   verified ID Token claims
+     * @param timeout  shared clock used for evidence timestamping
+     * @return verified external identity or a safe rejection
+     */
+    private Outcome<Identity> identity(
+            final UserInfoResponse userInfo,
+            final IdTokenClaims claims,
+            final Timeout timeout) {
+        if (!claims.subject().equals(userInfo.subject())) {
+            return rejected("Okta UserInfo subject does not match the verified ID Token");
+        }
+        final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
+                new Evidence.Claim(JwtClaims.SUBJECT, new JsonValue.StringValue(claims.subject()), issuer,
+                        timeout.clock().now()));
+        return Outcome.succeeded(new Identity(sourceId, claims.subject(), userInfo.claims(), List.of(evidence)));
+    }
+
+    /**
+     * Retrieves and decodes the issuer-bound standard Okta JWK Set.
+     *
+     * @param timeout shared end-to-end timeout
+     * @return current standard JWK Set or a safe operational failure
+     */
+    private CompletionStage<Outcome<JwkSet>> jwks(final Timeout timeout) {
+        return CompletableFuture.supplyAsync(() -> {
+            if (timeout.expired()) {
+                return failed(ErrorCode._408, "Okta JWK Set request has no remaining timeout");
+            }
+            try {
+                final String endpoint = variant.targets().resolve(options).jwks().getOrNull().url().toString();
+                try (Response response = FabricX.http(Protocol.OIDC, timeout, services.policies()).url(endpoint)
+                        .method(Http.Method.GET).execute()) {
+                    return Outcome.succeeded(jwkSetCodec.decode(response));
+                }
+            } catch (RuntimeException cause) {
+                return failed(ErrorCode._502, "Okta JWK Set endpoint request failed");
+            }
+        }, services.executor());
+    }
+
+    /**
+     * Builds the standard OIDC Authentication Request around generated state and nonce values.
+     *
+     * @param initiation generated one-time browser material
+     * @param context    immutable invocation context
+     * @param timeout    shared end-to-end timeout
+     * @return standard-client-produced authorization location bound to state
+     */
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
+            final Context context,
+            final Timeout timeout) {
+        final String nonce = initiation.nonce().getOrNull();
+        if (nonce == null || initiation.codeChallenge().isPresent()) {
+            return completed(failed(ErrorCode._500, "Okta browser flow generated invalid OIDC correlation material"));
+        }
+        try {
+            final AuthorizationRequest authorization = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
+                    options.redirectUri(), Optional.of(new Scope(effectiveScopes())), Optional.of(initiation.state()),
+                    Optional.empty(), Optional.empty(), emptyObject());
+            final AuthenticationRequest authentication = new AuthenticationRequest(authorization, Optional.of(nonce),
+                    Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
+                    List.of(), Optional.empty(), Optional.empty(), emptyObject());
+            return standardAdapter.invoke(OpenIdClientScheme.AUTHENTICATION, authentication, context, timeout)
+                    .thenApply(outcome -> switch (outcome) {
+                        case Outcome.Succeeded<Url> success -> Outcome.succeeded(
+                                new RedirectManager.Prepared(success.value().toString(), initiation.state()));
+                        case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
+                        case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
+                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                    });
+        } catch (RuntimeException cause) {
+            return completed(rejected("Okta Authentication Request is invalid"));
+        }
+    }
+
+    /**
+     * Creates a safe expected request or protocol rejection.
+     *
+     * @param description non-sensitive rejection description
+     * @param <T>         expected successful value type
+     * @return rejected outcome
+     */
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
+    }
+
+    /**
+     * Converts one selected public RSA JWK through the existing Bus cryptographic primitive.
+     *
+     * @param jwk selected issuer key
+     * @return JCA RSA public verification key
+     * @throws ValidateException if required public RSA members are absent or invalid
+     */
+    private static PublicKey rsaPublicKey(final Jwk jwk) {
+        if (!"RSA".equals(jwk.keyType()) || jwk.hasPrivateMaterial()) {
+            throw new ValidateException("Okta ID Token requires a public RSA JWK");
+        }
+        final byte[] modulus = binary(jwk, "n");
+        final byte[] exponent = binary(jwk, "e");
+        try {
+            return Keeper.getRSAPublicKey(new BigInteger(1, modulus), new BigInteger(1, exponent));
+        } finally {
+            Arrays.fill(modulus, (byte) 0);
+            Arrays.fill(exponent, (byte) 0);
+        }
+    }
+
+    /**
+     * Extracts the unique standard callback state after validating callback ownership and syntax.
+     *
+     * @param callback raw callback captured by the external Web project
+     * @return required callback state
+     * @throws ValidateException if transport, URI, branch, or state is invalid
+     */
+    private String state(final Callback.Inbound callback) {
+        return switch (decode(callback)) {
+            case AuthorizationResponseDecoder.Success success -> success.response().state()
+                    .orElseThrow(() -> new ValidateException("Okta authorization success requires state"));
+            case AuthorizationResponseDecoder.Error error -> error.response().state()
+                    .orElseThrow(() -> new ValidateException("Okta authorization error requires state"));
+            default -> throw new IllegalStateException("Unsupported protocol model implementation");
+        };
+    }
+
+    /**
+     * Retrieves standard UserInfo and binds its subject to the verified ID Token subject.
+     *
+     * @param token   standard token response containing the bearer access token
+     * @param claims  cryptographically verified ID Token claims
+     * @param context immutable invocation context
+     * @param timeout shared end-to-end timeout
+     * @return verified external identity stage
+     */
+    private CompletionStage<Outcome<Identity>> userInfo(
+            final OpenIdTokenResponse token,
+            final IdTokenClaims claims,
+            final Context context,
+            final Timeout timeout) {
+        return standardAdapter
+                .invoke(OpenIdClientScheme.USERINFO, new UserInfoRequest(token.accessToken()), context, timeout)
+                .thenApply(outcome -> switch (outcome) {
+                    case Outcome.Succeeded<UserInfoResponse> success -> identity(success.value(), claims, timeout);
+                    case Outcome.Rejected<UserInfoResponse> rejected -> Outcome.rejected(rejected.failure());
+                    case Outcome.Failed<UserInfoResponse> failed -> Outcome.failed(failed.failure());
                     default -> throw new IllegalStateException("Unsupported Outcome implementation");
                 });
     }
@@ -535,99 +628,6 @@ public class OktaSourceAdapter implements VendorAdapter {
             case Outcome.Failed<IdTokenClaims> failed -> completed(Outcome.failed(failed.failure()));
             default -> throw new IllegalStateException("Unsupported Outcome implementation");
         });
-    }
-
-    /**
-     * Retrieves standard UserInfo and binds its subject to the verified ID Token subject.
-     *
-     * @param token   standard token response containing the bearer access token
-     * @param claims  cryptographically verified ID Token claims
-     * @param context immutable invocation context
-     * @param timeout shared end-to-end timeout
-     * @return verified external identity stage
-     */
-    private CompletionStage<Outcome<Identity>> userInfo(
-            final OpenIdTokenResponse token,
-            final IdTokenClaims claims,
-            final Context context,
-            final Timeout timeout) {
-        return standardAdapter
-                .invoke(OpenIdClientScheme.USERINFO, new UserInfoRequest(token.accessToken()), context, timeout)
-                .thenApply(outcome -> switch (outcome) {
-                    case Outcome.Succeeded<UserInfoResponse> success -> identity(success.value(), claims, timeout);
-                    case Outcome.Rejected<UserInfoResponse> rejected -> Outcome.rejected(rejected.failure());
-                    case Outcome.Failed<UserInfoResponse> failed -> Outcome.failed(failed.failure());
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                });
-    }
-
-    /**
-     * Maps standard claims only after enforcing the OpenID Connect UserInfo subject rule.
-     *
-     * @param userInfo standard UserInfo response
-     * @param claims   verified ID Token claims
-     * @param timeout  shared clock used for evidence timestamping
-     * @return verified external identity or a safe rejection
-     */
-    private Outcome<Identity> identity(
-            final UserInfoResponse userInfo,
-            final IdTokenClaims claims,
-            final Timeout timeout) {
-        if (!claims.subject().equals(userInfo.subject())) {
-            return rejected("Okta UserInfo subject does not match the verified ID Token");
-        }
-        final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
-                new Evidence.Claim(JwtClaims.SUBJECT, new JsonValue.StringValue(claims.subject()), issuer,
-                        timeout.clock().now()));
-        return Outcome.succeeded(new Identity(sourceId, claims.subject(), userInfo.claims(), List.of(evidence)));
-    }
-
-    /**
-     * Validates exact callback ownership before applying the standard response decoder.
-     *
-     * @param callback raw inbound callback
-     * @return discriminated standard authorization response
-     * @throws IllegalArgumentException if callback is {@code null}
-     * @throws ValidateException        if callback URI differs from the registered lexical value
-     */
-    private AuthorizationResponseDecoder.Decoded decode(final Callback.Inbound callback) {
-        final Callback.Inbound inbound = Assert.notNull(callback, "Okta callback must not be null");
-        if (!options.redirectUri().getOrNull().equals(inbound.requestUri()) || inbound.method() != Http.Method.GET) {
-            throw new ValidateException("Okta callback URI or method is invalid");
-        }
-        return callbackDecoder.decode(inbound);
-    }
-
-    /**
-     * Retrieves and decodes the issuer-bound standard Okta JWK Set.
-     *
-     * @param timeout shared end-to-end timeout
-     * @return current standard JWK Set or a safe operational failure
-     */
-    private CompletionStage<Outcome<JwkSet>> jwks(final Timeout timeout) {
-        return CompletableFuture.supplyAsync(() -> {
-            if (timeout.expired()) {
-                return failed(ErrorCode._408, "Okta JWK Set request has no remaining timeout");
-            }
-            try {
-                final String endpoint = variant.targets().resolve(options).jwks().getOrNull().url().toString();
-                try (Response response = FabricX.http(Protocol.OIDC, timeout, services.policies()).url(endpoint)
-                        .method(Http.Method.GET).execute()) {
-                    return Outcome.succeeded(jwkSetCodec.decode(response));
-                }
-            } catch (RuntimeException cause) {
-                return failed(ErrorCode._502, "Okta JWK Set endpoint request failed");
-            }
-        }, services.executor());
-    }
-
-    /**
-     * Returns explicit Source scopes or the immutable manifest defaults.
-     *
-     * @return ordered effective Okta scopes
-     */
-    private List<String> effectiveScopes() {
-        return options.scopes().isEmpty() ? variant.defaultScopes() : options.scopes();
     }
 
 }

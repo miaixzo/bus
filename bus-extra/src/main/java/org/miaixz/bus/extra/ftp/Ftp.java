@@ -42,28 +42,6 @@ public interface Ftp extends Closeable {
     java.nio.charset.Charset DEFAULT_CHARSET = Charset.UTF_8;
 
     /**
-     * Retrieves the FTP configuration associated with this FTP client instance.
-     *
-     * @return The {@link FtpConfig} object containing connection and operational settings.
-     */
-    FtpConfig getConfig();
-
-    /**
-     * Reconnects to the FTP server if the current connection has timed out or become stale. Implementations should
-     * handle the logic for checking connection validity and re-establishing it.
-     *
-     * @return This {@code Ftp} instance, allowing for method chaining.
-     */
-    Ftp reconnectIfTimeout();
-
-    /**
-     * Retrieves the current remote directory (working directory) on the FTP server.
-     *
-     * @return The absolute path of the current working directory as a {@link String}.
-     */
-    String pwd();
-
-    /**
      * Changes the current working directory on the remote FTP server to the specified directory. The behavior for
      * invalid directories (e.g., non-existent) may vary between implementations.
      *
@@ -73,13 +51,39 @@ public interface Ftp extends Closeable {
     boolean cd(String directory);
 
     /**
-     * Changes the current working directory to the parent directory. This is a convenience method that calls
-     * {@link #cd(String)} with {@link Symbol#DOUBLE_DOT}.
+     * Deletes a directory and all its contents (files and subdirectories) recursively on the remote FTP server.
      *
-     * @return {@code true} if the parent directory was successfully changed; {@code false} otherwise.
+     * @param dirPath The path to the directory to delete.
+     * @return {@code true} if the directory and its contents were deleted successfully; {@code false} otherwise.
      */
-    default boolean toParent() {
-        return cd(Symbol.DOUBLE_DOT);
+    boolean delDir(String dirPath);
+
+    /**
+     * Deletes a specified file on the remote FTP server.
+     *
+     * @param path The path to the file to delete.
+     * @return {@code true} if the file was deleted successfully; {@code false} otherwise.
+     */
+    boolean delFile(String path);
+
+    /**
+     * Downloads a file from the remote FTP server to a specified local file or directory. If {@code outFile} is a
+     * directory, the downloaded file will be saved into it with its original name.
+     *
+     * @param path    The path to the file on the remote FTP server.
+     * @param outFile The local {@link File} or directory where the downloaded file should be saved.
+     */
+    void download(String path, File outFile);
+
+    /**
+     * Reads metadata for a file or directory on the remote server. Implementations should convert provider-specific
+     * attributes to {@link FtpEntry} before returning them.
+     *
+     * @param path The path to the file or directory to inspect.
+     * @return The neutral remote entry metadata, or {@code null} if the implementation does not support metadata.
+     */
+    default FtpEntry entry(final String path) {
+        return null;
     }
 
     /**
@@ -93,15 +97,20 @@ public interface Ftp extends Closeable {
     boolean exist(final String path);
 
     /**
-     * Reads metadata for a file or directory on the remote server. Implementations should convert provider-specific
-     * attributes to {@link FtpEntry} before returning them.
+     * Retrieves the FTP configuration associated with this FTP client instance.
      *
-     * @param path The path to the file or directory to inspect.
-     * @return The neutral remote entry metadata, or {@code null} if the implementation does not support metadata.
+     * @return The {@link FtpConfig} object containing connection and operational settings.
      */
-    default FtpEntry entry(final String path) {
-        return null;
-    }
+    FtpConfig getConfig();
+
+    /**
+     * Reads a file from the FTP server and provides its content as an {@link InputStream}. This allows for streaming
+     * processing of remote file content.
+     *
+     * @param path The path to the file on the FTP server.
+     * @return An {@link InputStream} providing access to the file's content.
+     */
+    InputStream getFileStream(String path);
 
     /**
      * Determines if the given path on the remote server refers to a directory. This method temporarily changes the
@@ -120,13 +129,12 @@ public interface Ftp extends Closeable {
     }
 
     /**
-     * Renames a file or directory on the remote FTP server.
+     * Lists all file and directory names within a specified remote directory (non-recursive).
      *
-     * @param oldPath The current path or name of the file/directory to rename.
-     * @param newPath The new path or name for the file/directory.
-     * @return {@code true} if the rename operation was successful; {@code false} otherwise.
+     * @param path The path to the directory to list.
+     * @return A {@link List} of {@link String}s, where each string is the name of a file or directory.
      */
-    boolean rename(String oldPath, String newPath);
+    List<String> ls(String path);
 
     /**
      * Creates a new directory in the current remote working directory.
@@ -145,28 +153,47 @@ public interface Ftp extends Closeable {
     void mkDirs(final String dir);
 
     /**
-     * Lists all file and directory names within a specified remote directory (non-recursive).
+     * Retrieves the current remote directory (working directory) on the FTP server.
      *
-     * @param path The path to the directory to list.
-     * @return A {@link List} of {@link String}s, where each string is the name of a file or directory.
+     * @return The absolute path of the current working directory as a {@link String}.
      */
-    List<String> ls(String path);
+    String pwd();
 
     /**
-     * Deletes a specified file on the remote FTP server.
+     * Reconnects to the FTP server if the current connection has timed out or become stale. Implementations should
+     * handle the logic for checking connection validity and re-establishing it.
      *
-     * @param path The path to the file to delete.
-     * @return {@code true} if the file was deleted successfully; {@code false} otherwise.
+     * @return This {@code Ftp} instance, allowing for method chaining.
      */
-    boolean delFile(String path);
+    Ftp reconnectIfTimeout();
 
     /**
-     * Deletes a directory and all its contents (files and subdirectories) recursively on the remote FTP server.
+     * Recursively downloads files and directories from the FTP server to the local machine, synchronizing the file
+     * structures. Existing local files will be overwritten by newer files from the server.
      *
-     * @param dirPath The path to the directory to delete.
-     * @return {@code true} if the directory and its contents were deleted successfully; {@code false} otherwise.
+     * @param sourceDir The source directory on the FTP server to download from.
+     * @param targetDir The target directory on the local machine where files will be saved.
      */
-    boolean delDir(String dirPath);
+    void recursiveDownloadFolder(String sourceDir, File targetDir);
+
+    /**
+     * Renames a file or directory on the remote FTP server.
+     *
+     * @param oldPath The current path or name of the file/directory to rename.
+     * @param newPath The new path or name for the file/directory.
+     * @return {@code true} if the rename operation was successful; {@code false} otherwise.
+     */
+    boolean rename(String oldPath, String newPath);
+
+    /**
+     * Changes the current working directory to the parent directory. This is a convenience method that calls
+     * {@link #cd(String)} with {@link Symbol#DOUBLE_DOT}.
+     *
+     * @return {@code true} if the parent directory was successfully changed; {@code false} otherwise.
+     */
+    default boolean toParent() {
+        return cd(Symbol.DOUBLE_DOT);
+    }
 
     /**
      * Uploads a local file to the target server. The destination path on the server can be specified. If
@@ -179,32 +206,5 @@ public interface Ftp extends Closeable {
      * @return {@code true} if the upload was successful; {@code false} otherwise.
      */
     boolean uploadFile(String destPath, File file);
-
-    /**
-     * Downloads a file from the remote FTP server to a specified local file or directory. If {@code outFile} is a
-     * directory, the downloaded file will be saved into it with its original name.
-     *
-     * @param path    The path to the file on the remote FTP server.
-     * @param outFile The local {@link File} or directory where the downloaded file should be saved.
-     */
-    void download(String path, File outFile);
-
-    /**
-     * Recursively downloads files and directories from the FTP server to the local machine, synchronizing the file
-     * structures. Existing local files will be overwritten by newer files from the server.
-     *
-     * @param sourceDir The source directory on the FTP server to download from.
-     * @param targetDir The target directory on the local machine where files will be saved.
-     */
-    void recursiveDownloadFolder(String sourceDir, File targetDir);
-
-    /**
-     * Reads a file from the FTP server and provides its content as an {@link InputStream}. This allows for streaming
-     * processing of remote file content.
-     *
-     * @param path The path to the file on the FTP server.
-     * @return An {@link InputStream} providing access to the file's content.
-     */
-    InputStream getFileStream(String path);
 
 }

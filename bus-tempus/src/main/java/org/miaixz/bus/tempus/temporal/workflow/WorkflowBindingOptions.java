@@ -70,6 +70,126 @@ public class WorkflowBindingOptions {
     }
 
     /**
+     * Returns the Temporal workflow binding section.
+     *
+     * @return Temporal workflow binding section
+     */
+    public Binding getBinding() {
+        ensureSections();
+        return binding;
+    }
+
+    /**
+     * Returns the Temporal connection section.
+     *
+     * @return Temporal connection section
+     */
+    public Connection getConnection() {
+        ensureSections();
+        return connection;
+    }
+
+    /**
+     * Returns the Temporal service endpoint.
+     *
+     * @return Temporal service endpoint
+     */
+    public String getEndpoint() {
+        return getConnection().getEndpoint();
+    }
+
+    /**
+     * Returns the Temporal client identity.
+     *
+     * @return Temporal client identity
+     */
+    public String getIdentity() {
+        return getConnection().getIdentity();
+    }
+
+    /**
+     * Returns configured maximum worker concurrency.
+     *
+     * @return configured maximum worker concurrency
+     */
+    public int getMaxConcurrent() {
+        return getRuntime().getWorker().getMaxConcurrent();
+    }
+
+    /**
+     * Returns the Temporal namespace.
+     *
+     * @return Temporal namespace
+     */
+    public String getNamespace() {
+        return getConnection().getNamespace();
+    }
+
+    /**
+     * Returns the Temporal runtime section.
+     *
+     * @return Temporal runtime section
+     */
+    public Runtime getRuntime() {
+        ensureSections();
+        return runtime;
+    }
+
+    /**
+     * Returns the stable key used to generate deterministic workflow identifiers.
+     *
+     * @return stable workflow key
+     */
+    public String getStableKey() {
+        return getBinding().getStableKey();
+    }
+
+    /**
+     * Returns the Temporal task queue.
+     *
+     * @return Temporal task queue
+     */
+    public String getTaskQueue() {
+        return getBinding().getTaskQueue();
+    }
+
+    /**
+     * Returns the explicit Temporal workflow identifier.
+     *
+     * @return explicit Temporal workflow identifier
+     */
+    public String getWorkflowId() {
+        return getBinding().getWorkflowId();
+    }
+
+    /**
+     * Returns the Temporal workflow type.
+     *
+     * @return Temporal workflow type
+     */
+    public String getWorkflowType() {
+        return getBinding().getWorkflowType();
+    }
+
+    /**
+     * Returns whether the Temporal channel may use the JVM network proxy.
+     *
+     * @return {@code true} to use the configured JVM proxy; {@code false} to connect directly
+     */
+    public boolean isProxyEnabled() {
+        return getConnection().isProxyEnabled();
+    }
+
+    /**
+     * Returns whether automatic worker reconnect is enabled.
+     *
+     * @return {@code true} when automatic worker reconnect is enabled
+     */
+    public boolean isWorkerReconnectEnabled() {
+        return getRuntime().getRecovery().isReconnectEnabled();
+    }
+
+    /**
      * Creates workflow binding options with workflow target fields.
      *
      * @param taskQueue    task queue name
@@ -84,195 +204,83 @@ public class WorkflowBindingOptions {
     }
 
     /**
-     * Returns the Temporal connection section.
+     * Resolves activity heartbeat timeout seconds.
      *
-     * @return Temporal connection section
+     * @return effective heartbeat timeout seconds
      */
-    public Connection getConnection() {
-        ensureSections();
-        return connection;
+    public int resolveActivityHeartbeatTimeoutSeconds() {
+        int value = getRuntime().getActivity().getHeartbeatTimeoutSeconds();
+        return value <= 0 ? 300 : value;
     }
 
     /**
-     * Returns the Temporal workflow binding section.
+     * Resolves activity retry backoff coefficient.
      *
-     * @return Temporal workflow binding section
+     * @return effective backoff coefficient
      */
-    public Binding getBinding() {
-        ensureSections();
-        return binding;
+    public double resolveActivityRetryBackoffCoefficient() {
+        double value = getRuntime().getRetry().getBackoffCoefficient();
+        return value <= 0D ? 2.0D : value;
     }
 
     /**
-     * Returns the Temporal runtime section.
+     * Resolves activity retry initial interval seconds.
      *
-     * @return Temporal runtime section
+     * @return effective initial interval seconds
      */
-    public Runtime getRuntime() {
-        ensureSections();
-        return runtime;
+    public int resolveActivityRetryInitialIntervalSeconds() {
+        int value = getRuntime().getRetry().getInitialIntervalSeconds();
+        return value <= 0 ? 180 : value;
     }
 
     /**
-     * Returns the Temporal service endpoint.
+     * Resolves activity retry maximum attempts.
      *
-     * @return Temporal service endpoint
+     * @return effective maximum attempts
      */
-    public String getEndpoint() {
-        return getConnection().getEndpoint();
+    public int resolveActivityRetryMaxAttempts() {
+        int value = getRuntime().getRetry().getMaxAttempts();
+        return value <= 0 ? 3 : value;
     }
 
     /**
-     * Updates the Temporal service endpoint.
+     * Resolves activity retry maximum interval seconds.
      *
-     * @param endpoint Temporal service endpoint
+     * @return effective maximum interval seconds
      */
-    public void setEndpoint(String endpoint) {
-        getConnection().setEndpoint(endpoint);
+    public int resolveActivityRetryMaxIntervalSeconds() {
+        int value = getRuntime().getRetry().getMaxIntervalSeconds();
+        return value <= 0 ? 600 : value;
     }
 
     /**
-     * Returns the Temporal namespace.
+     * Resolves activity schedule-to-start timeout minutes.
      *
-     * @return Temporal namespace
+     * @return effective timeout minutes
      */
-    public String getNamespace() {
-        return getConnection().getNamespace();
+    public int resolveActivityScheduleToStartMinutes() {
+        int value = getRuntime().getActivity().getScheduleToStartMinutes();
+        return value <= 0 ? 6 : value;
     }
 
     /**
-     * Updates the Temporal namespace.
+     * Resolves activity start-to-close timeout hours.
      *
-     * @param namespace Temporal namespace
+     * @return effective timeout hours
      */
-    public void setNamespace(String namespace) {
-        getConnection().setNamespace(namespace);
+    public int resolveActivityStartToCloseHours() {
+        int value = getRuntime().getActivity().getStartToCloseHours();
+        return value <= 0 ? 12 : value;
     }
 
     /**
-     * Returns the Temporal client identity.
+     * Resolves activity task poller count.
      *
-     * @return Temporal client identity
+     * @return effective activity task poller count
      */
-    public String getIdentity() {
-        return getConnection().getIdentity();
-    }
-
-    /**
-     * Updates the Temporal client identity.
-     *
-     * @param identity Temporal client identity
-     */
-    public void setIdentity(String identity) {
-        getConnection().setIdentity(identity);
-    }
-
-    /**
-     * Returns whether the Temporal channel may use the JVM network proxy.
-     *
-     * @return {@code true} to use the configured JVM proxy; {@code false} to connect directly
-     */
-    public boolean isProxyEnabled() {
-        return getConnection().isProxyEnabled();
-    }
-
-    /**
-     * Updates whether the Temporal channel may use the JVM network proxy.
-     *
-     * @param proxyEnabled whether the configured JVM proxy may be used
-     */
-    public void setProxyEnabled(boolean proxyEnabled) {
-        getConnection().setProxyEnabled(proxyEnabled);
-    }
-
-    /**
-     * Returns the Temporal task queue.
-     *
-     * @return Temporal task queue
-     */
-    public String getTaskQueue() {
-        return getBinding().getTaskQueue();
-    }
-
-    /**
-     * Updates the Temporal task queue.
-     *
-     * @param taskQueue Temporal task queue
-     */
-    public void setTaskQueue(String taskQueue) {
-        getBinding().setTaskQueue(taskQueue);
-    }
-
-    /**
-     * Returns the Temporal workflow type.
-     *
-     * @return Temporal workflow type
-     */
-    public String getWorkflowType() {
-        return getBinding().getWorkflowType();
-    }
-
-    /**
-     * Updates the Temporal workflow type.
-     *
-     * @param workflowType Temporal workflow type
-     */
-    public void setWorkflowType(String workflowType) {
-        getBinding().setWorkflowType(workflowType);
-    }
-
-    /**
-     * Returns the explicit Temporal workflow identifier.
-     *
-     * @return explicit Temporal workflow identifier
-     */
-    public String getWorkflowId() {
-        return getBinding().getWorkflowId();
-    }
-
-    /**
-     * Updates the explicit Temporal workflow identifier.
-     *
-     * @param workflowId explicit Temporal workflow identifier
-     */
-    public void setWorkflowId(String workflowId) {
-        getBinding().setWorkflowId(workflowId);
-    }
-
-    /**
-     * Returns the stable key used to generate deterministic workflow identifiers.
-     *
-     * @return stable workflow key
-     */
-    public String getStableKey() {
-        return getBinding().getStableKey();
-    }
-
-    /**
-     * Updates the stable key used to generate deterministic workflow identifiers.
-     *
-     * @param stableKey stable workflow key
-     */
-    public void setStableKey(String stableKey) {
-        getBinding().setStableKey(stableKey);
-    }
-
-    /**
-     * Returns configured maximum worker concurrency.
-     *
-     * @return configured maximum worker concurrency
-     */
-    public int getMaxConcurrent() {
-        return getRuntime().getWorker().getMaxConcurrent();
-    }
-
-    /**
-     * Updates maximum worker concurrency.
-     *
-     * @param maxConcurrent maximum worker concurrency
-     */
-    public void setMaxConcurrent(int maxConcurrent) {
-        getRuntime().getWorker().setMaxConcurrent(maxConcurrent);
+    public int resolveMaxActivityTaskPollers() {
+        int value = getRuntime().getWorker().getMaxActivityTaskPollers();
+        return value <= 0 ? 1 : value;
     }
 
     /**
@@ -283,6 +291,116 @@ public class WorkflowBindingOptions {
     public int resolveMaxConcurrent() {
         int value = getRuntime().getWorker().getMaxConcurrent();
         return value <= 0 ? 4 : value;
+    }
+
+    /**
+     * Resolves task-queue activity start rate.
+     *
+     * @return non-negative rate where zero means unlimited
+     */
+    public double resolveMaxTaskQueueActivitiesPerSecond() {
+        double value = getRuntime().getWorker().getMaxTaskQueueActivitiesPerSecond();
+        return value < 0D ? 0D : value;
+    }
+
+    /**
+     * Resolves per-worker activity start rate.
+     *
+     * @return non-negative rate where zero means unlimited
+     */
+    public double resolveMaxWorkerActivitiesPerSecond() {
+        double value = getRuntime().getWorker().getMaxWorkerActivitiesPerSecond();
+        return value < 0D ? 0D : value;
+    }
+
+    /**
+     * Resolves workflow task poller count.
+     *
+     * @return effective workflow task poller count
+     */
+    public int resolveMaxWorkflowTaskPollers() {
+        int value = getRuntime().getWorker().getMaxWorkflowTaskPollers();
+        return value < 2 ? 2 : value;
+    }
+
+    /**
+     * Resolves maximum workflow thread count.
+     *
+     * @return effective maximum workflow thread count
+     */
+    public int resolveMaxWorkflowThreadCount() {
+        int value = getRuntime().getWorker().getMaxWorkflowThreadCount();
+        return value <= 0 ? 128 : value;
+    }
+
+    /**
+     * Resolves shutdown wait seconds.
+     *
+     * @return effective shutdown wait seconds
+     */
+    public int resolveShutdownAwaitSeconds() {
+        int value = getRuntime().getRecovery().getShutdownAwaitSeconds();
+        return value <= 0 ? 10 : value;
+    }
+
+    /**
+     * Resolves worker health failure threshold.
+     *
+     * @return effective failure threshold
+     */
+    public int resolveWorkerHealthFailureThreshold() {
+        int value = getRuntime().getRecovery().getHealthFailureThreshold();
+        return value <= 0 ? 3 : value;
+    }
+
+    /**
+     * Resolves worker health check interval seconds.
+     *
+     * @return effective health interval seconds
+     */
+    public int resolveWorkerHealthIntervalSeconds() {
+        int value = getRuntime().getRecovery().getHealthIntervalSeconds();
+        return value <= 0 ? 30 : value;
+    }
+
+    /**
+     * Resolves worker health probe timeout seconds.
+     *
+     * @return effective probe timeout seconds
+     */
+    public int resolveWorkerHealthProbeTimeoutSeconds() {
+        int value = getRuntime().getRecovery().getHealthProbeTimeoutSeconds();
+        return value <= 0 ? 5 : value;
+    }
+
+    /**
+     * Resolves initial reconnect backoff seconds.
+     *
+     * @return effective initial backoff seconds
+     */
+    public int resolveWorkerReconnectInitialBackoffSeconds() {
+        int value = getRuntime().getRecovery().getReconnectInitialBackoffSeconds();
+        return value <= 0 ? 5 : value;
+    }
+
+    /**
+     * Resolves maximum reconnect backoff seconds.
+     *
+     * @return effective maximum backoff seconds
+     */
+    public int resolveWorkerReconnectMaxBackoffSeconds() {
+        int value = getRuntime().getRecovery().getReconnectMaxBackoffSeconds();
+        return value <= 0 ? 60 : value;
+    }
+
+    /**
+     * Resolves workflow cache size.
+     *
+     * @return effective workflow cache size
+     */
+    public int resolveWorkflowCacheSize() {
+        int value = getRuntime().getWorker().getWorkflowCacheSize();
+        return value <= 0 ? 128 : value;
     }
 
     /**
@@ -316,142 +434,66 @@ public class WorkflowBindingOptions {
     }
 
     /**
-     * Resolves activity start-to-close timeout hours.
+     * Updates the Temporal service endpoint.
      *
-     * @return effective timeout hours
+     * @param endpoint Temporal service endpoint
      */
-    public int resolveActivityStartToCloseHours() {
-        int value = getRuntime().getActivity().getStartToCloseHours();
-        return value <= 0 ? 12 : value;
+    public void setEndpoint(String endpoint) {
+        getConnection().setEndpoint(endpoint);
     }
 
     /**
-     * Resolves activity schedule-to-start timeout minutes.
+     * Updates the Temporal client identity.
      *
-     * @return effective timeout minutes
+     * @param identity Temporal client identity
      */
-    public int resolveActivityScheduleToStartMinutes() {
-        int value = getRuntime().getActivity().getScheduleToStartMinutes();
-        return value <= 0 ? 6 : value;
+    public void setIdentity(String identity) {
+        getConnection().setIdentity(identity);
     }
 
     /**
-     * Resolves activity heartbeat timeout seconds.
+     * Updates maximum worker concurrency.
      *
-     * @return effective heartbeat timeout seconds
+     * @param maxConcurrent maximum worker concurrency
      */
-    public int resolveActivityHeartbeatTimeoutSeconds() {
-        int value = getRuntime().getActivity().getHeartbeatTimeoutSeconds();
-        return value <= 0 ? 300 : value;
+    public void setMaxConcurrent(int maxConcurrent) {
+        getRuntime().getWorker().setMaxConcurrent(maxConcurrent);
     }
 
     /**
-     * Resolves activity retry initial interval seconds.
+     * Updates the Temporal namespace.
      *
-     * @return effective initial interval seconds
+     * @param namespace Temporal namespace
      */
-    public int resolveActivityRetryInitialIntervalSeconds() {
-        int value = getRuntime().getRetry().getInitialIntervalSeconds();
-        return value <= 0 ? 180 : value;
+    public void setNamespace(String namespace) {
+        getConnection().setNamespace(namespace);
     }
 
     /**
-     * Resolves activity retry maximum interval seconds.
+     * Updates whether the Temporal channel may use the JVM network proxy.
      *
-     * @return effective maximum interval seconds
+     * @param proxyEnabled whether the configured JVM proxy may be used
      */
-    public int resolveActivityRetryMaxIntervalSeconds() {
-        int value = getRuntime().getRetry().getMaxIntervalSeconds();
-        return value <= 0 ? 600 : value;
+    public void setProxyEnabled(boolean proxyEnabled) {
+        getConnection().setProxyEnabled(proxyEnabled);
     }
 
     /**
-     * Resolves activity retry backoff coefficient.
+     * Updates the stable key used to generate deterministic workflow identifiers.
      *
-     * @return effective backoff coefficient
+     * @param stableKey stable workflow key
      */
-    public double resolveActivityRetryBackoffCoefficient() {
-        double value = getRuntime().getRetry().getBackoffCoefficient();
-        return value <= 0D ? 2.0D : value;
+    public void setStableKey(String stableKey) {
+        getBinding().setStableKey(stableKey);
     }
 
     /**
-     * Resolves activity retry maximum attempts.
+     * Updates the Temporal task queue.
      *
-     * @return effective maximum attempts
+     * @param taskQueue Temporal task queue
      */
-    public int resolveActivityRetryMaxAttempts() {
-        int value = getRuntime().getRetry().getMaxAttempts();
-        return value <= 0 ? 3 : value;
-    }
-
-    /**
-     * Resolves per-worker activity start rate.
-     *
-     * @return non-negative rate where zero means unlimited
-     */
-    public double resolveMaxWorkerActivitiesPerSecond() {
-        double value = getRuntime().getWorker().getMaxWorkerActivitiesPerSecond();
-        return value < 0D ? 0D : value;
-    }
-
-    /**
-     * Resolves task-queue activity start rate.
-     *
-     * @return non-negative rate where zero means unlimited
-     */
-    public double resolveMaxTaskQueueActivitiesPerSecond() {
-        double value = getRuntime().getWorker().getMaxTaskQueueActivitiesPerSecond();
-        return value < 0D ? 0D : value;
-    }
-
-    /**
-     * Resolves workflow task poller count.
-     *
-     * @return effective workflow task poller count
-     */
-    public int resolveMaxWorkflowTaskPollers() {
-        int value = getRuntime().getWorker().getMaxWorkflowTaskPollers();
-        return value < 2 ? 2 : value;
-    }
-
-    /**
-     * Resolves activity task poller count.
-     *
-     * @return effective activity task poller count
-     */
-    public int resolveMaxActivityTaskPollers() {
-        int value = getRuntime().getWorker().getMaxActivityTaskPollers();
-        return value <= 0 ? 1 : value;
-    }
-
-    /**
-     * Resolves workflow cache size.
-     *
-     * @return effective workflow cache size
-     */
-    public int resolveWorkflowCacheSize() {
-        int value = getRuntime().getWorker().getWorkflowCacheSize();
-        return value <= 0 ? 128 : value;
-    }
-
-    /**
-     * Resolves maximum workflow thread count.
-     *
-     * @return effective maximum workflow thread count
-     */
-    public int resolveMaxWorkflowThreadCount() {
-        int value = getRuntime().getWorker().getMaxWorkflowThreadCount();
-        return value <= 0 ? 128 : value;
-    }
-
-    /**
-     * Returns whether automatic worker reconnect is enabled.
-     *
-     * @return {@code true} when automatic worker reconnect is enabled
-     */
-    public boolean isWorkerReconnectEnabled() {
-        return getRuntime().getRecovery().isReconnectEnabled();
+    public void setTaskQueue(String taskQueue) {
+        getBinding().setTaskQueue(taskQueue);
     }
 
     /**
@@ -464,63 +506,21 @@ public class WorkflowBindingOptions {
     }
 
     /**
-     * Resolves worker health check interval seconds.
+     * Updates the explicit Temporal workflow identifier.
      *
-     * @return effective health interval seconds
+     * @param workflowId explicit Temporal workflow identifier
      */
-    public int resolveWorkerHealthIntervalSeconds() {
-        int value = getRuntime().getRecovery().getHealthIntervalSeconds();
-        return value <= 0 ? 30 : value;
+    public void setWorkflowId(String workflowId) {
+        getBinding().setWorkflowId(workflowId);
     }
 
     /**
-     * Resolves worker health failure threshold.
+     * Updates the Temporal workflow type.
      *
-     * @return effective failure threshold
+     * @param workflowType Temporal workflow type
      */
-    public int resolveWorkerHealthFailureThreshold() {
-        int value = getRuntime().getRecovery().getHealthFailureThreshold();
-        return value <= 0 ? 3 : value;
-    }
-
-    /**
-     * Resolves initial reconnect backoff seconds.
-     *
-     * @return effective initial backoff seconds
-     */
-    public int resolveWorkerReconnectInitialBackoffSeconds() {
-        int value = getRuntime().getRecovery().getReconnectInitialBackoffSeconds();
-        return value <= 0 ? 5 : value;
-    }
-
-    /**
-     * Resolves maximum reconnect backoff seconds.
-     *
-     * @return effective maximum backoff seconds
-     */
-    public int resolveWorkerReconnectMaxBackoffSeconds() {
-        int value = getRuntime().getRecovery().getReconnectMaxBackoffSeconds();
-        return value <= 0 ? 60 : value;
-    }
-
-    /**
-     * Resolves worker health probe timeout seconds.
-     *
-     * @return effective probe timeout seconds
-     */
-    public int resolveWorkerHealthProbeTimeoutSeconds() {
-        int value = getRuntime().getRecovery().getHealthProbeTimeoutSeconds();
-        return value <= 0 ? 5 : value;
-    }
-
-    /**
-     * Resolves shutdown wait seconds.
-     *
-     * @return effective shutdown wait seconds
-     */
-    public int resolveShutdownAwaitSeconds() {
-        int value = getRuntime().getRecovery().getShutdownAwaitSeconds();
-        return value <= 0 ? 10 : value;
+    public void setWorkflowType(String workflowType) {
+        getBinding().setWorkflowType(workflowType);
     }
 
     /**

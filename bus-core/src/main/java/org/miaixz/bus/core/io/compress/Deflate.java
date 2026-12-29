@@ -67,24 +67,12 @@ public class Deflate implements Closeable {
     }
 
     /**
-     * Creates a new Deflate instance.
-     *
-     * @param source The source input stream.
-     * @param target The target output stream.
-     * @param nowrap {@code true} to be compatible with Gzip compression, {@code false} otherwise.
-     * @return A new Deflate instance.
+     * Close method.
      */
-    public static Deflate of(final InputStream source, final OutputStream target, final boolean nowrap) {
-        return new Deflate(source, target, nowrap);
-    }
-
-    /**
-     * Retrieves the target output stream.
-     *
-     * @return The target output stream.
-     */
-    public OutputStream getTarget() {
-        return this.target;
+    @Override
+    public void close() {
+        IoKit.closeQuietly(this.target);
+        IoKit.closeQuietly(this.source);
     }
 
     /**
@@ -107,6 +95,15 @@ public class Deflate implements Closeable {
     }
 
     /**
+     * Retrieves the target output stream.
+     *
+     * @return The target output stream.
+     */
+    public OutputStream getTarget() {
+        return this.target;
+    }
+
+    /**
      * Decompresses the compressed stream into the target using Inflate algorithm.
      *
      * @return This Deflate instance.
@@ -125,12 +122,15 @@ public class Deflate implements Closeable {
     }
 
     /**
-     * Close method.
+     * Creates a new Deflate instance.
+     *
+     * @param source The source input stream.
+     * @param target The target output stream.
+     * @param nowrap {@code true} to be compatible with Gzip compression, {@code false} otherwise.
+     * @return A new Deflate instance.
      */
-    @Override
-    public void close() {
-        IoKit.closeQuietly(this.target);
-        IoKit.closeQuietly(this.source);
+    public static Deflate of(final InputStream source, final OutputStream target, final boolean nowrap) {
+        return new Deflate(source, target, nowrap);
     }
 
 }

@@ -139,17 +139,90 @@ public class ImageDirWriter extends ImageDirReader {
     }
 
     /**
-     * Opens an existing DICOMDIR file for writing.
-     *
-     * @param file The DICOMDIR file.
-     * @return An {@code ImageDirWriter} instance.
-     * @throws IOException if the file does not exist or an I/O error occurs.
+     * Executes the clear cache operation.
      */
-    public static ImageDirWriter open(File file) throws IOException {
-        if (!file.isFile())
-            throw new FileNotFoundException();
+    @Override
+    public void clearCache() {
+        lastChildRecords.clear();
+        super.clearCache();
+    }
 
-        return new ImageDirWriter(file);
+    /**
+     * Executes the close operation.
+     *
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public void close() throws IOException {
+        commit();
+        super.close();
+    }
+
+    /**
+     * Adds a new lower-level directory record as a child of the specified parent record.
+     *
+     * @param parentRec The parent {@link Attributes} record.
+     * @param rec       The new child {@link Attributes} record.
+     * @return The added record with its item position set.
+     * @throws IOException if an I/O error occurs.
+     */
+    public synchronized Attributes addLowerDirectoryRecord(Attributes parentRec, Attributes rec) throws IOException {
+        Attributes prevRec = lastChildRecords.get(parentRec);
+        if (prevRec == null)
+            prevRec = findLastLowerDirectoryRecord(parentRec);
+
+        if (prevRec != null)
+            addRecord(Tag.OffsetOfTheNextDirectoryRecord, prevRec, rec);
+        else
+            addRecord(Tag.OffsetOfReferencedLowerLevelDirectoryEntity, parentRec, rec);
+
+        lastChildRecords.put(parentRec, rec);
+        return rec;
+    }
+
+    /**
+     * Adds a new root directory record to the DICOMDIR file.
+     *
+     * @param rec The {@link Attributes} representing the new record.
+     * @return The added record with its item position set.
+     * @throws IOException if an I/O error occurs.
+     */
+    public synchronized Attributes addRootDirectoryRecord(Attributes rec) throws IOException {
+        Attributes lastRootRecord = readLastRootDirectoryRecord();
+        if (lastRootRecord == null) {
+            writeRecord(firstRecordPos, rec);
+            setOffsetOfFirstRootDirectoryRecord(firstRecordPos);
+        } else {
+            addRecord(Tag.OffsetOfTheNextDirectoryRecord, lastRootRecord, rec);
+        }
+        setOffsetOfLastRootDirectoryRecord((int) rec.getItemPosition());
+        return rec;
+    }
+
+    /**
+     * Commits all pending changes to the DICOMDIR file. This writes all dirty records and updates the directory
+     * information header.
+     *
+     * @throws IOException if an I/O error occurs.
+     */
+    public synchronized void commit() throws IOException {
+        if (dirtyRecords.isEmpty())
+            return;
+
+        if (rollbackLen == -1)
+            writeFileSetConsistencyFlag(KNOWN_INCONSISTENCIES);
+
+        for (Attributes rec : dirtyRecords)
+            writeDirRecordHeader(rec);
+
+        dirtyRecords.clear();
+
+        if (rollbackLen != -1 && getEncodingOptions().undefSequenceLength)
+            writeSequenceDelimitationItem();
+
+        writeDirInfoHeader();
+
+        rollbackLen = -1;
     }
 
     /**
@@ -192,145 +265,6 @@ public class ImageDirWriter extends ImageDirReader {
     }
 
     /**
-     * Creates the File Set Information attributes for a new DICOMDIR file.
-     *
-     * @param file     The DICOMDIR file.
-     * @param id       The File Set ID.
-     * @param descFile The File Set Descriptor File.
-     * @param charset  The Specific Character Set of File Set Descriptor File.
-     * @return The {@link Attributes} representing the File Set Information.
-     */
-    private static Attributes createFileSetInformation(File file, String id, File descFile, String charset) {
-        Attributes fsInfo = new Attributes(7);
-        fsInfo.setString(Tag.FileSetID, VR.CS, id);
-        if (descFile != null) {
-            fsInfo.setString(Tag.FileSetDescriptorFileID, VR.CS, toFileIDs(file, descFile));
-            if (charset != null && !charset.isEmpty())
-                fsInfo.setString(Tag.SpecificCharacterSetOfFileSetDescriptorFile, VR.CS, charset);
-        }
-        fsInfo.setInt(Tag.OffsetOfTheFirstDirectoryRecordOfTheRootDirectoryEntity, VR.UL, 0);
-        fsInfo.setInt(Tag.OffsetOfTheLastDirectoryRecordOfTheRootDirectoryEntity, VR.UL, 0);
-        fsInfo.setInt(Tag.FileSetConsistencyFlag, VR.US, 0);
-        fsInfo.setNull(Tag.DirectoryRecordSequence, VR.SQ);
-        return fsInfo;
-    }
-
-    /**
-     * Converts a file path relative to the DICOMDIR file into an array of file IDs.
-     *
-     * @param dfile The DICOMDIR file.
-     * @param f     The file to get IDs for.
-     * @return An array of strings representing the file IDs.
-     * @throws IllegalArgumentException if the file is not within the DICOMDIR's directory.
-     */
-    private static String[] toFileIDs(File dfile, File f) {
-        String dfilepath = dfile.getAbsolutePath();
-        int dend = dfilepath.lastIndexOf(File.separatorChar) + 1;
-        String dpath = dfilepath.substring(0, dend);
-        String fpath = f.getAbsolutePath();
-        if (dend == 0 || !fpath.startsWith(dpath))
-            throw new IllegalArgumentException("file: " + fpath + " not in directory: " + dfile.getAbsoluteFile());
-        return Builder.split(fpath.substring(dend), File.separatorChar);
-    }
-
-    /**
-     * Returns the current {@link ImageEncodingOptions} used by the writer.
-     *
-     * @return The encoding options.
-     */
-    public ImageEncodingOptions getEncodingOptions() {
-        return out.getEncodingOptions();
-    }
-
-    /**
-     * Sets the {@link ImageEncodingOptions} for the writer.
-     *
-     * @param encOpts The encoding options to set.
-     */
-    public void setEncodingOptions(ImageEncodingOptions encOpts) {
-        out.setEncodingOptions(encOpts);
-    }
-
-    /**
-     * Adds a new root directory record to the DICOMDIR file.
-     *
-     * @param rec The {@link Attributes} representing the new record.
-     * @return The added record with its item position set.
-     * @throws IOException if an I/O error occurs.
-     */
-    public synchronized Attributes addRootDirectoryRecord(Attributes rec) throws IOException {
-        Attributes lastRootRecord = readLastRootDirectoryRecord();
-        if (lastRootRecord == null) {
-            writeRecord(firstRecordPos, rec);
-            setOffsetOfFirstRootDirectoryRecord(firstRecordPos);
-        } else {
-            addRecord(Tag.OffsetOfTheNextDirectoryRecord, lastRootRecord, rec);
-        }
-        setOffsetOfLastRootDirectoryRecord((int) rec.getItemPosition());
-        return rec;
-    }
-
-    /**
-     * Adds a new lower-level directory record as a child of the specified parent record.
-     *
-     * @param parentRec The parent {@link Attributes} record.
-     * @param rec       The new child {@link Attributes} record.
-     * @return The added record with its item position set.
-     * @throws IOException if an I/O error occurs.
-     */
-    public synchronized Attributes addLowerDirectoryRecord(Attributes parentRec, Attributes rec) throws IOException {
-        Attributes prevRec = lastChildRecords.get(parentRec);
-        if (prevRec == null)
-            prevRec = findLastLowerDirectoryRecord(parentRec);
-
-        if (prevRec != null)
-            addRecord(Tag.OffsetOfTheNextDirectoryRecord, prevRec, rec);
-        else
-            addRecord(Tag.OffsetOfReferencedLowerLevelDirectoryEntity, parentRec, rec);
-
-        lastChildRecords.put(parentRec, rec);
-        return rec;
-    }
-
-    /**
-     * Finds an existing patient record by Patient ID, or adds a new one if not found.
-     *
-     * @param rec The {@link Attributes} representing the patient record to find or add.
-     * @return The existing or newly added patient record.
-     * @throws IOException if an I/O error occurs.
-     */
-    public synchronized Attributes findOrAddPatientRecord(Attributes rec) throws IOException {
-        Attributes patRec = super.findPatientRecord(rec.getString(Tag.PatientID));
-        return patRec != null ? patRec : addRootDirectoryRecord(rec);
-    }
-
-    /**
-     * Finds an existing study record under a patient record by Study Instance UID, or adds a new one if not found.
-     *
-     * @param patRec The parent patient record.
-     * @param rec    The {@link Attributes} representing the study record to find or add.
-     * @return The existing or newly added study record.
-     * @throws IOException if an I/O error occurs.
-     */
-    public synchronized Attributes findOrAddStudyRecord(Attributes patRec, Attributes rec) throws IOException {
-        Attributes studyRec = super.findStudyRecord(patRec, rec.getString(Tag.StudyInstanceUID));
-        return studyRec != null ? studyRec : addLowerDirectoryRecord(patRec, rec);
-    }
-
-    /**
-     * Finds an existing series record under a study record by Series Instance UID, or adds a new one if not found.
-     *
-     * @param studyRec The parent study record.
-     * @param rec      The {@link Attributes} representing the series record to find or add.
-     * @return The existing or newly added series record.
-     * @throws IOException if an I/O error occurs.
-     */
-    public synchronized Attributes findOrAddSeriesRecord(Attributes studyRec, Attributes rec) throws IOException {
-        Attributes seriesRec = super.findSeriesRecord(studyRec, rec.getString(Tag.SeriesInstanceUID));
-        return seriesRec != null ? seriesRec : addLowerDirectoryRecord(studyRec, rec);
-    }
-
-    /**
      * Deletes a directory record by setting its Record In Use Flag (0004,1410) to INACTIVE. Recursively deletes all
      * lower-level records associated with it.
      *
@@ -349,6 +283,79 @@ public class ImageDirWriter extends ImageDirReader {
         rec.setInt(Tag.RecordInUseFlag, VR.US, INACTIVE);
         markAsDirty(rec);
         return true;
+    }
+
+    /**
+     * Finds an existing patient record by Patient ID, or adds a new one if not found.
+     *
+     * @param rec The {@link Attributes} representing the patient record to find or add.
+     * @return The existing or newly added patient record.
+     * @throws IOException if an I/O error occurs.
+     */
+    public synchronized Attributes findOrAddPatientRecord(Attributes rec) throws IOException {
+        Attributes patRec = super.findPatientRecord(rec.getString(Tag.PatientID));
+        return patRec != null ? patRec : addRootDirectoryRecord(rec);
+    }
+
+    /**
+     * Finds an existing series record under a study record by Series Instance UID, or adds a new one if not found.
+     *
+     * @param studyRec The parent study record.
+     * @param rec      The {@link Attributes} representing the series record to find or add.
+     * @return The existing or newly added series record.
+     * @throws IOException if an I/O error occurs.
+     */
+    public synchronized Attributes findOrAddSeriesRecord(Attributes studyRec, Attributes rec) throws IOException {
+        Attributes seriesRec = super.findSeriesRecord(studyRec, rec.getString(Tag.SeriesInstanceUID));
+        return seriesRec != null ? seriesRec : addLowerDirectoryRecord(studyRec, rec);
+    }
+
+    /**
+     * Finds an existing study record under a patient record by Study Instance UID, or adds a new one if not found.
+     *
+     * @param patRec The parent patient record.
+     * @param rec    The {@link Attributes} representing the study record to find or add.
+     * @return The existing or newly added study record.
+     * @throws IOException if an I/O error occurs.
+     */
+    public synchronized Attributes findOrAddStudyRecord(Attributes patRec, Attributes rec) throws IOException {
+        Attributes studyRec = super.findStudyRecord(patRec, rec.getString(Tag.StudyInstanceUID));
+        return studyRec != null ? studyRec : addLowerDirectoryRecord(patRec, rec);
+    }
+
+    /**
+     * Returns the current {@link ImageEncodingOptions} used by the writer.
+     *
+     * @return The encoding options.
+     */
+    public ImageEncodingOptions getEncodingOptions() {
+        return out.getEncodingOptions();
+    }
+
+    /**
+     * Opens an existing DICOMDIR file for writing.
+     *
+     * @param file The DICOMDIR file.
+     * @return An {@code ImageDirWriter} instance.
+     * @throws IOException if the file does not exist or an I/O error occurs.
+     */
+    public static ImageDirWriter open(File file) throws IOException {
+        if (!file.isFile())
+            throw new FileNotFoundException();
+
+        return new ImageDirWriter(file);
+    }
+
+    /**
+     * Purges (deletes) inactive records from the DICOMDIR file.
+     *
+     * @return The number of records purged.
+     * @throws IOException if an I/O error occurs.
+     */
+    public synchronized int purge() throws IOException {
+        int[] count = { 0 };
+        purge(findFirstRootDirectoryRecordInUse(false), count);
+        return count[0];
     }
 
     /**
@@ -378,49 +385,12 @@ public class ImageDirWriter extends ImageDirReader {
     }
 
     /**
-     * Executes the clear cache operation.
-     */
-    @Override
-    public void clearCache() {
-        lastChildRecords.clear();
-        super.clearCache();
-    }
-
-    /**
-     * Commits all pending changes to the DICOMDIR file. This writes all dirty records and updates the directory
-     * information header.
+     * Sets the {@link ImageEncodingOptions} for the writer.
      *
-     * @throws IOException if an I/O error occurs.
+     * @param encOpts The encoding options to set.
      */
-    public synchronized void commit() throws IOException {
-        if (dirtyRecords.isEmpty())
-            return;
-
-        if (rollbackLen == -1)
-            writeFileSetConsistencyFlag(KNOWN_INCONSISTENCIES);
-
-        for (Attributes rec : dirtyRecords)
-            writeDirRecordHeader(rec);
-
-        dirtyRecords.clear();
-
-        if (rollbackLen != -1 && getEncodingOptions().undefSequenceLength)
-            writeSequenceDelimitationItem();
-
-        writeDirInfoHeader();
-
-        rollbackLen = -1;
-    }
-
-    /**
-     * Executes the close operation.
-     *
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public void close() throws IOException {
-        commit();
-        super.close();
+    public void setEncodingOptions(ImageEncodingOptions encOpts) {
+        out.setEncodingOptions(encOpts);
     }
 
     /**
@@ -435,6 +405,102 @@ public class ImageDirWriter extends ImageDirReader {
     }
 
     /**
+     * Adds a new record and updates the offset of the previous record to point to it.
+     *
+     * @param tag     The tag to update in the previous record (e.g., Offset of the Next Directory Record).
+     * @param prevRec The previous {@link Attributes} record.
+     * @param rec     The new {@link Attributes} record to add.
+     * @throws IOException if an I/O error occurs.
+     */
+    private void addRecord(int tag, Attributes prevRec, Attributes rec) throws IOException {
+        prevRec.setInt(tag, VR.UL, nextRecordPos);
+        markAsDirty(prevRec);
+        writeRecord(nextRecordPos, rec);
+    }
+
+    /**
+     * Creates the File Set Information attributes for a new DICOMDIR file.
+     *
+     * @param file     The DICOMDIR file.
+     * @param id       The File Set ID.
+     * @param descFile The File Set Descriptor File.
+     * @param charset  The Specific Character Set of File Set Descriptor File.
+     * @return The {@link Attributes} representing the File Set Information.
+     */
+    private static Attributes createFileSetInformation(File file, String id, File descFile, String charset) {
+        Attributes fsInfo = new Attributes(7);
+        fsInfo.setString(Tag.FileSetID, VR.CS, id);
+        if (descFile != null) {
+            fsInfo.setString(Tag.FileSetDescriptorFileID, VR.CS, toFileIDs(file, descFile));
+            if (charset != null && !charset.isEmpty())
+                fsInfo.setString(Tag.SpecificCharacterSetOfFileSetDescriptorFile, VR.CS, charset);
+        }
+        fsInfo.setInt(Tag.OffsetOfTheFirstDirectoryRecordOfTheRootDirectoryEntity, VR.UL, 0);
+        fsInfo.setInt(Tag.OffsetOfTheLastDirectoryRecordOfTheRootDirectoryEntity, VR.UL, 0);
+        fsInfo.setInt(Tag.FileSetConsistencyFlag, VR.US, 0);
+        fsInfo.setNull(Tag.DirectoryRecordSequence, VR.SQ);
+        return fsInfo;
+    }
+
+    /**
+     * Marks a record as dirty, adding it to the list of records that need to be written during commit.
+     *
+     * @param rec The {@link Attributes} record to mark as dirty.
+     */
+    private void markAsDirty(Attributes rec) {
+        int index = Collections.binarySearch(dirtyRecords, rec, offsetComparator);
+        if (index < 0)
+            dirtyRecords.add(-(index + 1), rec);
+    }
+
+    /**
+     * Recursively purges inactive records starting from a given record.
+     *
+     * @param rec   The starting {@link Attributes} record.
+     * @param count An array to store the total count of purged records.
+     * @return {@code true} if the current record and its children were purged, {@code false} otherwise.
+     * @throws IOException if an I/O error occurs.
+     */
+    private boolean purge(Attributes rec, int[] count) throws IOException {
+        boolean purge = true;
+        while (rec != null) {
+            if (purge(findLowerDirectoryRecordInUse(rec, false), count) && !rec.containsValue(Tag.ReferencedFileID)) {
+                deleteRecord(rec);
+                count[0]++;
+            } else
+                purge = false;
+            rec = readNextDirectoryRecord(rec);
+        }
+        return purge;
+    }
+
+    /**
+     * Restores the Directory Information from the internal header byte array.
+     */
+    private void restoreDirInfo() {
+        setOffsetOfFirstRootDirectoryRecord(ByteKit.bytesToIntLE(dirInfoHeader, 8));
+        setOffsetOfLastRootDirectoryRecord(ByteKit.bytesToIntLE(dirInfoHeader, 20));
+    }
+
+    /**
+     * Converts a file path relative to the DICOMDIR file into an array of file IDs.
+     *
+     * @param dfile The DICOMDIR file.
+     * @param f     The file to get IDs for.
+     * @return An array of strings representing the file IDs.
+     * @throws IllegalArgumentException if the file is not within the DICOMDIR's directory.
+     */
+    private static String[] toFileIDs(File dfile, File f) {
+        String dfilepath = dfile.getAbsolutePath();
+        int dend = dfilepath.lastIndexOf(File.separatorChar) + 1;
+        String dpath = dfilepath.substring(0, dend);
+        String fpath = f.getAbsolutePath();
+        if (dend == 0 || !fpath.startsWith(dpath))
+            throw new IllegalArgumentException("file: " + fpath + " not in directory: " + dfile.getAbsoluteFile());
+        return Builder.split(fpath.substring(dend), File.separatorChar);
+    }
+
+    /**
      * Updates the internal byte array representing the Directory Information header with current offsets and lengths.
      */
     private void updateDirInfoHeader() {
@@ -444,14 +510,6 @@ public class ImageDirWriter extends ImageDirReader {
                 getEncodingOptions().undefSequenceLength ? -1 : nextRecordPos - firstRecordPos,
                 dirInfoHeader,
                 42);
-    }
-
-    /**
-     * Restores the Directory Information from the internal header byte array.
-     */
-    private void restoreDirInfo() {
-        setOffsetOfFirstRootDirectoryRecord(ByteKit.bytesToIntLE(dirInfoHeader, 8));
-        setOffsetOfLastRootDirectoryRecord(ByteKit.bytesToIntLE(dirInfoHeader, 20));
     }
 
     /**
@@ -480,27 +538,15 @@ public class ImageDirWriter extends ImageDirReader {
     }
 
     /**
-     * Writes a Sequence Delimitation Item to the file, typically used when writing undefined length sequences.
+     * Writes the File Set Consistency Flag (0004,1212) to the DICOMDIR file.
      *
+     * @param flag The flag value to write.
      * @throws IOException if an I/O error occurs.
      */
-    private void writeSequenceDelimitationItem() throws IOException {
-        raf.seek(nextRecordPos);
-        out.writeHeader(Tag.SequenceDelimitationItem, null, 0);
-    }
-
-    /**
-     * Adds a new record and updates the offset of the previous record to point to it.
-     *
-     * @param tag     The tag to update in the previous record (e.g., Offset of the Next Directory Record).
-     * @param prevRec The previous {@link Attributes} record.
-     * @param rec     The new {@link Attributes} record to add.
-     * @throws IOException if an I/O error occurs.
-     */
-    private void addRecord(int tag, Attributes prevRec, Attributes rec) throws IOException {
-        prevRec.setInt(tag, VR.UL, nextRecordPos);
-        markAsDirty(prevRec);
-        writeRecord(nextRecordPos, rec);
+    private void writeFileSetConsistencyFlag(int flag) throws IOException {
+        raf.seek(firstRecordPos - 14);
+        raf.writeShort(flag);
+        setFileSetConsistencyFlag(flag);
     }
 
     /**
@@ -534,59 +580,13 @@ public class ImageDirWriter extends ImageDirReader {
     }
 
     /**
-     * Writes the File Set Consistency Flag (0004,1212) to the DICOMDIR file.
+     * Writes a Sequence Delimitation Item to the file, typically used when writing undefined length sequences.
      *
-     * @param flag The flag value to write.
      * @throws IOException if an I/O error occurs.
      */
-    private void writeFileSetConsistencyFlag(int flag) throws IOException {
-        raf.seek(firstRecordPos - 14);
-        raf.writeShort(flag);
-        setFileSetConsistencyFlag(flag);
-    }
-
-    /**
-     * Marks a record as dirty, adding it to the list of records that need to be written during commit.
-     *
-     * @param rec The {@link Attributes} record to mark as dirty.
-     */
-    private void markAsDirty(Attributes rec) {
-        int index = Collections.binarySearch(dirtyRecords, rec, offsetComparator);
-        if (index < 0)
-            dirtyRecords.add(-(index + 1), rec);
-    }
-
-    /**
-     * Purges (deletes) inactive records from the DICOMDIR file.
-     *
-     * @return The number of records purged.
-     * @throws IOException if an I/O error occurs.
-     */
-    public synchronized int purge() throws IOException {
-        int[] count = { 0 };
-        purge(findFirstRootDirectoryRecordInUse(false), count);
-        return count[0];
-    }
-
-    /**
-     * Recursively purges inactive records starting from a given record.
-     *
-     * @param rec   The starting {@link Attributes} record.
-     * @param count An array to store the total count of purged records.
-     * @return {@code true} if the current record and its children were purged, {@code false} otherwise.
-     * @throws IOException if an I/O error occurs.
-     */
-    private boolean purge(Attributes rec, int[] count) throws IOException {
-        boolean purge = true;
-        while (rec != null) {
-            if (purge(findLowerDirectoryRecordInUse(rec, false), count) && !rec.containsValue(Tag.ReferencedFileID)) {
-                deleteRecord(rec);
-                count[0]++;
-            } else
-                purge = false;
-            rec = readNextDirectoryRecord(rec);
-        }
-        return purge;
+    private void writeSequenceDelimitationItem() throws IOException {
+        raf.seek(nextRecordPos);
+        out.writeHeader(Tag.SequenceDelimitationItem, null, 0);
     }
 
 }

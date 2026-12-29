@@ -162,6 +162,136 @@ public class JdSourceAdapter implements VendorAdapter {
     }
 
     /**
+     * Routes only JD capabilities declared by the selected variant manifest.
+     *
+     * @param capability exact runtime-selected capability
+     * @param request    capability-specific standard or Source request
+     * @param context    immutable invocation context
+     * @param timeout    shared end-to-end timeout
+     * @param <Q>        request type
+     * @param <S>        successful response type
+     * @return typed outcome without exposing JD-private token or profile records
+     */
+    @Override
+    public <Q, S> CompletionStage<Outcome<S>> invoke(
+            final Capability<Q, S> capability,
+            final Q request,
+            final Context context,
+            final Timeout timeout) {
+        Assert.notNull(capability, "JD capability must not be null");
+        Assert.notNull(context, "JD invocation context must not be null");
+        Assert.notNull(timeout, "JD invocation timeout must not be null");
+        if (!manifest().capabilities().contains(capability)) {
+            return completed(rejected("JD capability is not declared"));
+        }
+        if (capability.key().equals(SourceWorkflow.INITIATE.key())
+                && request instanceof SourceWorkflow.Request.BrowserStart start) {
+            return Outcome.narrow(
+                    redirectManager.initiate(start, this::prepare, context, timeout),
+                    capability.responseType());
+        }
+        if (capability.key().equals(SourceWorkflow.COMPLETE.key())
+                && request instanceof SourceWorkflow.Request.BrowserCallback callback) {
+            return Outcome.narrow(
+                    redirectManager.complete(callback, this::state, this::complete, context, timeout),
+                    capability.responseType());
+        }
+        if (standardAdapter.manifest().capabilities().contains(capability)) {
+            return standardAdapter.invoke(capability, request, context, timeout);
+        }
+        return completed(rejected("JD capability request is invalid"));
+    }
+
+    /**
+     * Returns JD's exact frozen Source capability manifest.
+     *
+     * @return immutable redirect Source authentication and O2A manifest
+     */
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
+    }
+
+    /**
+     * Keeps one application-secret lease open across token exchange and Zeus profile signing.
+     *
+     * @param code    one-time authorization code
+     * @param secret  owned application-secret lease
+     * @param timeout shared end-to-end timeout
+     * @return verified external identity
+     */
+    private CompletionStage<Outcome<Identity>> authenticate(
+            final String code,
+            final SecretLease secret,
+            final Timeout timeout) {
+        return CompletableFuture.supplyAsync(() -> {
+            try (secret) {
+                return switch (token(code, secret, timeout)) {
+                    case Outcome.Succeeded<PrivateToken> success -> profile(success.value(), secret, timeout);
+                    case Outcome.Rejected<PrivateToken> rejected -> Outcome.rejected(rejected.failure());
+                    case Outcome.Failed<PrivateToken> failed -> Outcome.failed(failed.failure());
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                };
+            } catch (RuntimeException cause) {
+                return failed(ErrorCode._502, "JD authentication completion failed");
+            }
+        }, services.executor());
+    }
+
+    /**
+     * Maps the standard OAuth client identifier to JD's registered {@code app_key} query field.
+     *
+     * @param request standard OAuth Authorization Request
+     * @return exact JD authorization URL or a safe rejection
+     */
+    private CompletionStage<Outcome<Url>> authorize(final AuthorizationRequest request) {
+        try {
+            if (!valid(request)) {
+                return completed(rejected("JD Authorization Request differs from the registered manifest"));
+            }
+            final Url url = variant.targets().resolve(options).authorization().getOrNull().url().newBuilder()
+                    .query("app_key", options.clientId())
+                    .query(OAuth2.Parameters.RESPONSE_TYPE, ResponseType.CODE.value())
+                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
+                    .query(OAuth2.Parameters.SCOPE, request.scope().getOrNull().format())
+                    .query(OAuth2.Parameters.STATE, request.state().getOrNull()).build();
+            return completed(Outcome.succeeded(url));
+        } catch (RuntimeException cause) {
+            return completed(rejected("JD Authorization Request is invalid"));
+        }
+    }
+
+    /**
+     * Validates and indexes one JD GET callback.
+     *
+     * @param callback raw inbound callback
+     * @return immutable unique callback values
+     * @throws ValidateException if transport, target, multiplicity, or branch shape is invalid
+     */
+    private CallbackWire callback(final Callback.Inbound callback) {
+        Assert.notNull(callback, "JD callback must not be null");
+        if (callback.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(callback.requestUri())) {
+            throw new ValidateException("JD callback transport or target is invalid");
+        }
+        final Map<String, String> values = new LinkedHashMap<>();
+        for (Callback.Parameter parameter : callback.parameters()) {
+            if (values.putIfAbsent(parameter.name(), parameter.value()) != null) {
+                throw new ValidateException("JD callback parameter names must be unique");
+            }
+        }
+        final String code = values.get(OAuth2.Parameters.CODE);
+        final String errorValue = values.get(OAuth2.Parameters.ERROR);
+        final String description = values.get(OAuth2.Parameters.ERROR_DESCRIPTION);
+        final String state = values.get(OAuth2.Parameters.STATE);
+        final boolean success = code != null && errorValue == null && description == null && values.size() == 2;
+        final boolean error = code == null && errorValue != null && values.size() == (description == null ? 2 : 3);
+        if ((!success && !error) || values.values().stream().anyMatch(String::isBlank)) {
+            throw new ValidateException("JD callback has an invalid success or error branch");
+        }
+        return new CallbackWire(code, errorValue, description, state);
+    }
+
+    /**
      * Selects JD's historical {@code open_id} or current {@code xid} as one canonical subject.
      *
      * @param object decoded token success
@@ -178,21 +308,110 @@ public class JdSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Produces JD's uppercase MD5 signature from sorted non-empty raw parameters.
+     * Maps a structurally valid JD platform error without retaining descriptions or bodies.
      *
-     * @param appSecret  sensitive operation-scoped application secret
-     * @param parameters raw unencoded system parameters
-     * @return uppercase 32-character hexadecimal signature
+     * @param code        platform numeric error code when supplied
+     * @param requestId   platform request identifier when supplied
+     * @param status      HTTP status
+     * @param description safe operation description
+     * @param <T>         expected success type
+     * @return rejected caller error or failed upstream condition
      */
-    private static String signature(final String appSecret, final Map<String, String> parameters) {
-        final StringBuilder canonical = new StringBuilder(appSecret);
-        new TreeMap<>(parameters).forEach((name, value) -> {
-            if (name != null && !name.isEmpty() && value != null && !value.isEmpty()) {
-                canonical.append(name).append(value);
-            }
-        });
-        canonical.append(appSecret);
-        return StringKit.toUpperCase(Builder.md5().digestHex(canonical.toString(), Charset.UTF_8));
+    private static <T> Outcome<T> classifiedError(
+            final long code,
+            final String requestId,
+            final int status,
+            final String description) {
+        final Map<String, JsonValue> details = new LinkedHashMap<>();
+        details.put("status", number(status));
+        if (code != 0L) {
+            details.put("vendor_code", number(code));
+        }
+        if (requestId != null && !requestId.isBlank()) {
+            final String digest = StringKit.toLowerCase(Builder.sha256().digestHex(requestId, Charset.UTF_8));
+            details.put("request_id_sha256", new JsonValue.StringValue(digest));
+        }
+        if (status == Http.Status.TOO_MANY_REQUESTS || status >= Http.Status.INTERNAL_SERVER_ERROR) {
+            return failed(ErrorCode._502, "JD endpoint returned an upstream error", details);
+        }
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(details)));
+    }
+
+    /**
+     * Clears transient sensitive bytes when present.
+     *
+     * @param value bytes or {@code null}
+     */
+    private static void clear(final byte[] value) {
+        if (value != null) {
+            Arrays.fill(value, (byte) 0);
+        }
+    }
+
+    /**
+     * Clears transient sensitive characters when present.
+     *
+     * @param value characters or {@code null}
+     */
+    private static void clear(final char[] value) {
+        if (value != null) {
+            Arrays.fill(value, Symbol.C_NUL);
+        }
+    }
+
+    /**
+     * Completes one correlated JD callback through the private token and signed Zeus profile sequence.
+     *
+     * @param completion consumed callback and state correlation
+     * @param context    immutable invocation context
+     * @param timeout    shared end-to-end timeout
+     * @return verified JD external identity
+     */
+    private CompletionStage<Outcome<Identity>> complete(
+            final RedirectManager.Completion completion,
+            final Context context,
+            final Timeout timeout) {
+        final CallbackWire values;
+        try {
+            values = callback(completion.callback());
+        } catch (RuntimeException cause) {
+            return completed(failed(ErrorCode._400, "JD authorization callback is invalid"));
+        }
+        if (values.error() != null) {
+            return completed(
+                    Outcome.rejected(
+                            new Outcome.Failure(ErrorCode._400, "JD authorization endpoint rejected the request",
+                                    new JsonValue.ObjectValue(Map.of(
+                                            org.miaixz.bus.auth.Builder.OAUTH_ERROR,
+                                            new JsonValue.StringValue(values.error()))))));
+        }
+        if (completion.correlation().nonce().isPresent() || completion.codeVerifier().isPresent()) {
+            return completed(failed(ErrorCode._500, "JD callback contains unexpected OIDC or PKCE material"));
+        }
+        return Outcome.mapStage(
+                () -> services.secretLoader()
+                        .load(new SecretLoader.Request(services.entry(), options.credential()), context, timeout),
+                loaded -> services.secretParser().parse(services.entry(), options.credential(), loaded))
+                .thenCompose(resolved -> switch (resolved) {
+                    case Outcome.Succeeded<SecretLease> success -> authenticate(
+                            values.code(),
+                            success.value(),
+                            timeout);
+                    case Outcome.Rejected<SecretLease> rejected -> completed(Outcome.rejected(rejected.failure()));
+                    case Outcome.Failed<SecretLease> failed -> completed(Outcome.failed(failed.failure()));
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                });
+    }
+
+    /**
+     * Creates an already completed asynchronous outcome.
+     *
+     * @param outcome completed outcome
+     * @param <T>     success type
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
     }
 
     /**
@@ -216,6 +435,122 @@ public class JdSourceAdapter implements VendorAdapter {
         requiredString(object, "msg");
         final String requestId = requiredString(object, "requestId");
         return classifiedError(code, requestId, status, description);
+    }
+
+    /**
+     * Creates an immutable empty JSON object.
+     *
+     * @return implementation-neutral empty object
+     */
+    private static JsonValue.ObjectValue emptyObject() {
+        return new JsonValue.ObjectValue(Map.of());
+    }
+
+    /**
+     * Reads one exact integral JSON number.
+     *
+     * @param value number candidate
+     * @param name  safe member name
+     * @return exact long
+     */
+    private static long exactLong(final JsonValue value, final String name) {
+        if (!(value instanceof JsonValue.NumberValue number)) {
+            throw new ValidateException("JD response member must be a JSON number: " + name);
+        }
+        try {
+            return number.value().longValueExact();
+        } catch (ArithmeticException cause) {
+            throw new ValidateException("JD response member must be an exact long: " + name, cause);
+        }
+    }
+
+    /**
+     * Creates a safe JD operational failure using a shared Bus error code.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive description
+     * @param <T>         expected success type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final Errors code, final String description) {
+        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
+    }
+
+    /**
+     * Creates a safe JD operational failure with bounded non-sensitive details.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive description
+     * @param details     bounded failure details
+     * @param <T>         expected success type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(
+            final Errors code,
+            final String description,
+            final Map<String, JsonValue> details) {
+        return Outcome.failed(new Outcome.Failure(code, description, new JsonValue.ObjectValue(details)));
+    }
+
+    /**
+     * Decodes JD's two exact profile envelope spellings and maps verified attributes.
+     *
+     * @param object  decoded top-level response
+     * @param openId  canonical identity key obtained from the token response
+     * @param timeout shared clock used for evidence time
+     * @return verified external identity
+     */
+    private Outcome<Identity> identity(final JsonValue.ObjectValue object, final String openId, final Timeout timeout) {
+        final boolean current = object.values().containsKey(PROFILE_RESPONSE);
+        final boolean historical = object.values().containsKey(PROFILE_RESPONCE);
+        if (current == historical || object.values().size() != 1) {
+            throw new ValidateException("JD profile response must contain exactly one registered envelope spelling");
+        }
+        final JsonValue.ObjectValue envelope = object(
+                required(object, current ? PROFILE_RESPONSE : PROFILE_RESPONCE),
+                "JD profile envelope");
+        if (envelope.values().size() != 1 || !envelope.values().containsKey(PROFILE_RESULT)) {
+            throw new ValidateException("JD profile envelope contains an invalid member set");
+        }
+        final JsonValue.ObjectValue result = object(required(envelope, PROFILE_RESULT), "JD profile result");
+        if (!result.values().containsKey("code") || !result.values().containsKey("msg")
+                || !result.values().containsKey("data") || exactLong(required(result, "code"), "code") != 0L) {
+            throw new ValidateException("JD profile business result is not successful");
+        }
+        requiredString(result, "msg");
+        final JsonValue.ObjectValue data = object(required(result, "data"), "JD profile data");
+        final String nickname = requiredString(data, "nickName");
+        final Map<String, JsonValue> attributes = new LinkedHashMap<>();
+        attributes.put("nickName", new JsonValue.StringValue(nickname));
+        final String image = optionalString(data, "imageUrl");
+        if (image != null) {
+            if (image.isBlank()) {
+                throw new ValidateException("JD profile imageUrl must not be blank when present");
+            }
+            attributes.put("imageUrl", new JsonValue.StringValue(image));
+        }
+        final JsonValue genderValue = data.values().get("gendar");
+        if (genderValue != null) {
+            final String genderText;
+            if (genderValue instanceof JsonValue.StringValue string
+                    && (Symbol.ZERO.equals(string.value()) || Symbol.ONE.equals(string.value()))) {
+                genderText = string.value();
+            } else if (genderValue instanceof JsonValue.NumberValue) {
+                final long number = exactLong(genderValue, "gendar");
+                if (number != 0L && number != 1L) {
+                    throw new ValidateException("JD numeric gendar must be zero or one");
+                }
+                genderText = Long.toString(number);
+            } else {
+                throw new ValidateException("JD gendar has an unsupported type or value");
+            }
+            attributes.put("gender", new JsonValue.StringValue(Gender.of(genderText).name()));
+        }
+        final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
+                new Evidence.Claim("open_id", new JsonValue.StringValue(openId), "https://open.jd.com",
+                        timeout.clock().now()));
+        return Outcome
+                .succeeded(new Identity(sourceId, openId, new JsonValue.ObjectValue(attributes), List.of(evidence)));
     }
 
     /**
@@ -266,33 +601,13 @@ public class JdSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Maps a structurally valid JD platform error without retaining descriptions or bodies.
+     * Creates one exact integral JSON number.
      *
-     * @param code        platform numeric error code when supplied
-     * @param requestId   platform request identifier when supplied
-     * @param status      HTTP status
-     * @param description safe operation description
-     * @param <T>         expected success type
-     * @return rejected caller error or failed upstream condition
+     * @param value integral value
+     * @return JSON number
      */
-    private static <T> Outcome<T> classifiedError(
-            final long code,
-            final String requestId,
-            final int status,
-            final String description) {
-        final Map<String, JsonValue> details = new LinkedHashMap<>();
-        details.put("status", number(status));
-        if (code != 0L) {
-            details.put("vendor_code", number(code));
-        }
-        if (requestId != null && !requestId.isBlank()) {
-            final String digest = StringKit.toLowerCase(Builder.sha256().digestHex(requestId, Charset.UTF_8));
-            details.put("request_id_sha256", new JsonValue.StringValue(digest));
-        }
-        if (status == Http.Status.TOO_MANY_REQUESTS || status >= Http.Status.INTERNAL_SERVER_ERROR) {
-            return failed(ErrorCode._502, "JD endpoint returned an upstream error", details);
-        }
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(details)));
+    private static JsonValue.NumberValue number(final long value) {
+        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
     }
 
     /**
@@ -310,33 +625,19 @@ public class JdSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Returns one required JSON member.
+     * Strictly reads one bounded JD JSON object under the documented response media type.
      *
-     * @param object decoded object
-     * @param name   exact member name
-     * @return present member
+     * @param response  response whose body remains owned by the caller
+     * @param mediaType expected compatible media type
+     * @return immutable implementation-neutral JSON object
      */
-    private static JsonValue required(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null) {
-            throw new ValidateException("JD response lacks required member: " + name);
+    private JsonValue.ObjectValue object(final Response response, final MediaType mediaType) {
+        if (!mediaType.isCompatible(response.body().media())) {
+            throw new ValidateException("JD response media type is invalid");
         }
-        return value;
-    }
-
-    /**
-     * Reads one required non-blank JSON string.
-     *
-     * @param object decoded object
-     * @param name   exact member name
-     * @return non-blank string
-     */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final String value = optionalString(object, name);
-        if (value == null || value.isBlank()) {
-            throw new ValidateException("JD response requires non-blank string member: " + name);
-        }
-        return value;
+        final JsonValue value = JsonKit
+                .readValue(response.bytes(org.miaixz.bus.auth.Builder.MAXIMUM_DOCUMENT_BYTES), Normal._16, true);
+        return object(value, "JD response");
     }
 
     /**
@@ -358,24 +659,6 @@ public class JdSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Reads one exact integral JSON number.
-     *
-     * @param value number candidate
-     * @param name  safe member name
-     * @return exact long
-     */
-    private static long exactLong(final JsonValue value, final String name) {
-        if (!(value instanceof JsonValue.NumberValue number)) {
-            throw new ValidateException("JD response member must be a JSON number: " + name);
-        }
-        try {
-            return number.value().longValueExact();
-        } catch (ArithmeticException cause) {
-            throw new ValidateException("JD response member must be an exact long: " + name, cause);
-        }
-    }
-
-    /**
      * Reads one positive exact integral JSON number.
      *
      * @param value number candidate
@@ -388,163 +671,6 @@ public class JdSourceAdapter implements VendorAdapter {
             throw new ValidateException("JD response member must be positive: " + name);
         }
         return decoded;
-    }
-
-    /**
-     * Converts an open secret lease to a transient UTF-8 form string and clears copied bytes.
-     *
-     * @param lease open application-secret lease
-     * @return sensitive form or signing string
-     */
-    private static String secret(final SecretLease lease) {
-        final char[] material = lease.material();
-        try {
-            return new String(material);
-        } finally {
-            clear(material);
-        }
-    }
-
-    /**
-     * Creates one exact integral JSON number.
-     *
-     * @param value integral value
-     * @return JSON number
-     */
-    private static JsonValue.NumberValue number(final long value) {
-        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
-    }
-
-    /**
-     * Creates an immutable empty JSON object.
-     *
-     * @return implementation-neutral empty object
-     */
-    private static JsonValue.ObjectValue emptyObject() {
-        return new JsonValue.ObjectValue(Map.of());
-    }
-
-    /**
-     * Clears transient sensitive bytes when present.
-     *
-     * @param value bytes or {@code null}
-     */
-    private static void clear(final byte[] value) {
-        if (value != null) {
-            Arrays.fill(value, (byte) 0);
-        }
-    }
-
-    /**
-     * Clears transient sensitive characters when present.
-     *
-     * @param value characters or {@code null}
-     */
-    private static void clear(final char[] value) {
-        if (value != null) {
-            Arrays.fill(value, Symbol.C_NUL);
-        }
-    }
-
-    /**
-     * Creates an already completed asynchronous outcome.
-     *
-     * @param outcome completed outcome
-     * @param <T>     success type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe expected JD rejection.
-     *
-     * @param description non-sensitive description
-     * @param <T>         expected success type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
-    }
-
-    /**
-     * Creates a safe JD operational failure using a shared Bus error code.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive description
-     * @param <T>         expected success type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final Errors code, final String description) {
-        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
-    }
-
-    /**
-     * Creates a safe JD operational failure with bounded non-sensitive details.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive description
-     * @param details     bounded failure details
-     * @param <T>         expected success type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(
-            final Errors code,
-            final String description,
-            final Map<String, JsonValue> details) {
-        return Outcome.failed(new Outcome.Failure(code, description, new JsonValue.ObjectValue(details)));
-    }
-
-    /**
-     * Returns JD's exact frozen Source capability manifest.
-     *
-     * @return immutable redirect Source authentication and O2A manifest
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
-     * Routes only JD capabilities declared by the selected variant manifest.
-     *
-     * @param capability exact runtime-selected capability
-     * @param request    capability-specific standard or Source request
-     * @param context    immutable invocation context
-     * @param timeout    shared end-to-end timeout
-     * @param <Q>        request type
-     * @param <S>        successful response type
-     * @return typed outcome without exposing JD-private token or profile records
-     */
-    @Override
-    public <Q, S> CompletionStage<Outcome<S>> invoke(
-            final Capability<Q, S> capability,
-            final Q request,
-            final Context context,
-            final Timeout timeout) {
-        Assert.notNull(capability, "JD capability must not be null");
-        Assert.notNull(context, "JD invocation context must not be null");
-        Assert.notNull(timeout, "JD invocation timeout must not be null");
-        if (!manifest().capabilities().contains(capability)) {
-            return completed(rejected("JD capability is not declared"));
-        }
-        if (capability.key().equals(SourceWorkflow.INITIATE.key())
-                && request instanceof SourceWorkflow.Request.BrowserStart start) {
-            return Outcome.narrow(
-                    redirectManager.initiate(start, this::prepare, context, timeout),
-                    capability.responseType());
-        }
-        if (capability.key().equals(SourceWorkflow.COMPLETE.key())
-                && request instanceof SourceWorkflow.Request.BrowserCallback callback) {
-            return Outcome.narrow(
-                    redirectManager.complete(callback, this::state, this::complete, context, timeout),
-                    capability.responseType());
-        }
-        if (standardAdapter.manifest().capabilities().contains(capability)) {
-            return standardAdapter.invoke(capability, request, context, timeout);
-        }
-        return completed(rejected("JD capability request is invalid"));
     }
 
     /**
@@ -580,41 +706,133 @@ public class JdSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Maps the standard OAuth client identifier to JD's registered {@code app_key} query field.
+     * Signs and invokes JD's Zeus account-profile method.
      *
-     * @param request standard OAuth Authorization Request
-     * @return exact JD authorization URL or a safe rejection
+     * @param token   private token and canonical identity data
+     * @param secret  open application-secret lease
+     * @param timeout shared end-to-end timeout
+     * @return verified external identity
      */
-    private CompletionStage<Outcome<Url>> authorize(final AuthorizationRequest request) {
+    private Outcome<Identity> profile(final PrivateToken token, final SecretLease secret, final Timeout timeout) {
+        byte[] profileJson = null;
         try {
-            if (!valid(request)) {
-                return completed(rejected("JD Authorization Request differs from the registered manifest"));
+            if (timeout.expired()) {
+                return failed(ErrorCode._408, "JD profile request has no remaining timeout");
             }
-            final Url url = variant.targets().resolve(options).authorization().getOrNull().url().newBuilder()
-                    .query("app_key", options.clientId())
-                    .query(OAuth2.Parameters.RESPONSE_TYPE, ResponseType.CODE.value())
-                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
-                    .query(OAuth2.Parameters.SCOPE, request.scope().getOrNull().format())
-                    .query(OAuth2.Parameters.STATE, request.state().getOrNull()).build();
-            return completed(Outcome.succeeded(url));
+            profileJson = JsonKit
+                    .writeValue(new JsonValue.ObjectValue(Map.of("openId", new JsonValue.StringValue(token.openId()))));
+            final String parameterJson = new String(profileJson, Charset.UTF_8);
+            final String timestamp = LocalDateTime.ofInstant(timeout.clock().now(), ZoneOffset.UTC)
+                    .format(TIMESTAMP_FORMAT);
+            final Map<String, String> parameters = new LinkedHashMap<>();
+            parameters.put(OAuth2.Parameters.ACCESS_TOKEN, token.accessToken());
+            parameters.put("app_key", options.clientId());
+            parameters.put("method", PROFILE_METHOD);
+            parameters.put("360buy_param_json", parameterJson);
+            parameters.put("timestamp", timestamp);
+            parameters.put("v", "2.0");
+            final String signature = signature(secret(secret), parameters);
+            UrlBuilder url = variant.targets().resolve(options).userInfo().getOrNull().url().newBuilder();
+            for (Map.Entry<String, String> parameter : parameters.entrySet()) {
+                url = url.query(parameter.getKey(), parameter.getValue());
+            }
+            final String endpoint = url.query("sign", signature).build().toString();
+            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies()).url(endpoint)
+                    .method(Http.Method.POST).header(Http.Header.ACCEPT, MediaType.TEXT_PLAIN).execute()) {
+                if (response.code() == Http.Status.TOO_MANY_REQUESTS) {
+                    return failed(ErrorCode._429, "JD profile endpoint rate limited the request");
+                }
+                if (response.code() >= Http.Status.INTERNAL_SERVER_ERROR) {
+                    return failed(ErrorCode._502, "JD profile endpoint returned an upstream error");
+                }
+                final JsonValue.ObjectValue object = object(response, MediaType.TEXT_PLAIN_TYPE);
+                if (object.values().containsKey("error_response")) {
+                    return legacyError(object, response.code(), "JD profile endpoint rejected the request");
+                }
+                if (response.code() != Http.Status.OK) {
+                    return failed(ErrorCode._502, "JD profile endpoint returned an invalid status");
+                }
+                return identity(object, token.openId(), timeout);
+            }
         } catch (RuntimeException cause) {
-            return completed(rejected("JD Authorization Request is invalid"));
+            return failed(ErrorCode._502, "JD profile request or response is invalid");
+        } finally {
+            clear(profileJson);
         }
     }
 
     /**
-     * Validates the exact standard Authorization Request subset accepted by JD.
+     * Creates a safe expected JD rejection.
      *
-     * @param request request to inspect
-     * @return whether all registered values match and PKCE is absent
+     * @param description non-sensitive description
+     * @param <T>         expected success type
+     * @return rejected outcome
      */
-    private boolean valid(final AuthorizationRequest request) {
-        final Scope scope = request == null ? null : request.scope().getOrNull();
-        return request != null && ResponseType.CODE.equals(request.responseType())
-                && options.clientId().equals(request.clientId()) && options.redirectUri().equals(request.redirectUri())
-                && scope != null && options.scopes().equals(scope.values()) && request.state().isPresent()
-                && request.codeChallenge().isEmpty() && request.codeChallengeMethod().isEmpty()
-                && request.extensions().values().isEmpty();
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
+    }
+
+    /**
+     * Returns one required JSON member.
+     *
+     * @param object decoded object
+     * @param name   exact member name
+     * @return present member
+     */
+    private static JsonValue required(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value == null) {
+            throw new ValidateException("JD response lacks required member: " + name);
+        }
+        return value;
+    }
+
+    /**
+     * Reads one required non-blank JSON string.
+     *
+     * @param object decoded object
+     * @param name   exact member name
+     * @return non-blank string
+     */
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final String value = optionalString(object, name);
+        if (value == null || value.isBlank()) {
+            throw new ValidateException("JD response requires non-blank string member: " + name);
+        }
+        return value;
+    }
+
+    /**
+     * Converts an open secret lease to a transient UTF-8 form string and clears copied bytes.
+     *
+     * @param lease open application-secret lease
+     * @return sensitive form or signing string
+     */
+    private static String secret(final SecretLease lease) {
+        final char[] material = lease.material();
+        try {
+            return new String(material);
+        } finally {
+            clear(material);
+        }
+    }
+
+    /**
+     * Produces JD's uppercase MD5 signature from sorted non-empty raw parameters.
+     *
+     * @param appSecret  sensitive operation-scoped application secret
+     * @param parameters raw unencoded system parameters
+     * @return uppercase 32-character hexadecimal signature
+     */
+    private static String signature(final String appSecret, final Map<String, String> parameters) {
+        final StringBuilder canonical = new StringBuilder(appSecret);
+        new TreeMap<>(parameters).forEach((name, value) -> {
+            if (name != null && !name.isEmpty() && value != null && !value.isEmpty()) {
+                canonical.append(name).append(value);
+            }
+        });
+        canonical.append(appSecret);
+        return StringKit.toUpperCase(Builder.md5().digestHex(canonical.toString(), Charset.UTF_8));
     }
 
     /**
@@ -625,106 +843,6 @@ public class JdSourceAdapter implements VendorAdapter {
      */
     private String state(final Callback.Inbound callback) {
         return callback(callback).state();
-    }
-
-    /**
-     * Validates and indexes one JD GET callback.
-     *
-     * @param callback raw inbound callback
-     * @return immutable unique callback values
-     * @throws ValidateException if transport, target, multiplicity, or branch shape is invalid
-     */
-    private CallbackWire callback(final Callback.Inbound callback) {
-        Assert.notNull(callback, "JD callback must not be null");
-        if (callback.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(callback.requestUri())) {
-            throw new ValidateException("JD callback transport or target is invalid");
-        }
-        final Map<String, String> values = new LinkedHashMap<>();
-        for (Callback.Parameter parameter : callback.parameters()) {
-            if (values.putIfAbsent(parameter.name(), parameter.value()) != null) {
-                throw new ValidateException("JD callback parameter names must be unique");
-            }
-        }
-        final String code = values.get(OAuth2.Parameters.CODE);
-        final String errorValue = values.get(OAuth2.Parameters.ERROR);
-        final String description = values.get(OAuth2.Parameters.ERROR_DESCRIPTION);
-        final String state = values.get(OAuth2.Parameters.STATE);
-        final boolean success = code != null && errorValue == null && description == null && values.size() == 2;
-        final boolean error = code == null && errorValue != null && values.size() == (description == null ? 2 : 3);
-        if ((!success && !error) || values.values().stream().anyMatch(String::isBlank)) {
-            throw new ValidateException("JD callback has an invalid success or error branch");
-        }
-        return new CallbackWire(code, errorValue, description, state);
-    }
-
-    /**
-     * Completes one correlated JD callback through the private token and signed Zeus profile sequence.
-     *
-     * @param completion consumed callback and state correlation
-     * @param context    immutable invocation context
-     * @param timeout    shared end-to-end timeout
-     * @return verified JD external identity
-     */
-    private CompletionStage<Outcome<Identity>> complete(
-            final RedirectManager.Completion completion,
-            final Context context,
-            final Timeout timeout) {
-        final CallbackWire values;
-        try {
-            values = callback(completion.callback());
-        } catch (RuntimeException cause) {
-            return completed(failed(ErrorCode._400, "JD authorization callback is invalid"));
-        }
-        if (values.error() != null) {
-            return completed(
-                    Outcome.rejected(
-                            new Outcome.Failure(ErrorCode._400, "JD authorization endpoint rejected the request",
-                                    new JsonValue.ObjectValue(Map.of(
-                                            org.miaixz.bus.auth.Builder.OAUTH_ERROR,
-                                            new JsonValue.StringValue(values.error()))))));
-        }
-        if (completion.correlation().nonce().isPresent() || completion.codeVerifier().isPresent()) {
-            return completed(failed(ErrorCode._500, "JD callback contains unexpected OIDC or PKCE material"));
-        }
-        return Outcome.mapStage(
-                () -> services.secretLoader()
-                        .load(new SecretLoader.Request(services.entry(), options.credential()), context, timeout),
-                loaded -> services.secretParser().parse(services.entry(), options.credential(), loaded))
-                .thenCompose(resolved -> switch (resolved) {
-                    case Outcome.Succeeded<SecretLease> success -> authenticate(
-                            values.code(),
-                            success.value(),
-                            timeout);
-                    case Outcome.Rejected<SecretLease> rejected -> completed(Outcome.rejected(rejected.failure()));
-                    case Outcome.Failed<SecretLease> failed -> completed(Outcome.failed(failed.failure()));
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                });
-    }
-
-    /**
-     * Keeps one application-secret lease open across token exchange and Zeus profile signing.
-     *
-     * @param code    one-time authorization code
-     * @param secret  owned application-secret lease
-     * @param timeout shared end-to-end timeout
-     * @return verified external identity
-     */
-    private CompletionStage<Outcome<Identity>> authenticate(
-            final String code,
-            final SecretLease secret,
-            final Timeout timeout) {
-        return CompletableFuture.supplyAsync(() -> {
-            try (secret) {
-                return switch (token(code, secret, timeout)) {
-                    case Outcome.Succeeded<PrivateToken> success -> profile(success.value(), secret, timeout);
-                    case Outcome.Rejected<PrivateToken> rejected -> Outcome.rejected(rejected.failure());
-                    case Outcome.Failed<PrivateToken> failed -> Outcome.failed(failed.failure());
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                };
-            } catch (RuntimeException cause) {
-                return failed(ErrorCode._502, "JD authentication completion failed");
-            }
-        }, services.executor());
     }
 
     /**
@@ -803,136 +921,18 @@ public class JdSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Signs and invokes JD's Zeus account-profile method.
+     * Validates the exact standard Authorization Request subset accepted by JD.
      *
-     * @param token   private token and canonical identity data
-     * @param secret  open application-secret lease
-     * @param timeout shared end-to-end timeout
-     * @return verified external identity
+     * @param request request to inspect
+     * @return whether all registered values match and PKCE is absent
      */
-    private Outcome<Identity> profile(final PrivateToken token, final SecretLease secret, final Timeout timeout) {
-        byte[] profileJson = null;
-        try {
-            if (timeout.expired()) {
-                return failed(ErrorCode._408, "JD profile request has no remaining timeout");
-            }
-            profileJson = JsonKit
-                    .writeValue(new JsonValue.ObjectValue(Map.of("openId", new JsonValue.StringValue(token.openId()))));
-            final String parameterJson = new String(profileJson, Charset.UTF_8);
-            final String timestamp = LocalDateTime.ofInstant(timeout.clock().now(), ZoneOffset.UTC)
-                    .format(TIMESTAMP_FORMAT);
-            final Map<String, String> parameters = new LinkedHashMap<>();
-            parameters.put(OAuth2.Parameters.ACCESS_TOKEN, token.accessToken());
-            parameters.put("app_key", options.clientId());
-            parameters.put("method", PROFILE_METHOD);
-            parameters.put("360buy_param_json", parameterJson);
-            parameters.put("timestamp", timestamp);
-            parameters.put("v", "2.0");
-            final String signature = signature(secret(secret), parameters);
-            UrlBuilder url = variant.targets().resolve(options).userInfo().getOrNull().url().newBuilder();
-            for (Map.Entry<String, String> parameter : parameters.entrySet()) {
-                url = url.query(parameter.getKey(), parameter.getValue());
-            }
-            final String endpoint = url.query("sign", signature).build().toString();
-            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies()).url(endpoint)
-                    .method(Http.Method.POST).header(Http.Header.ACCEPT, MediaType.TEXT_PLAIN).execute()) {
-                if (response.code() == Http.Status.TOO_MANY_REQUESTS) {
-                    return failed(ErrorCode._429, "JD profile endpoint rate limited the request");
-                }
-                if (response.code() >= Http.Status.INTERNAL_SERVER_ERROR) {
-                    return failed(ErrorCode._502, "JD profile endpoint returned an upstream error");
-                }
-                final JsonValue.ObjectValue object = object(response, MediaType.TEXT_PLAIN_TYPE);
-                if (object.values().containsKey("error_response")) {
-                    return legacyError(object, response.code(), "JD profile endpoint rejected the request");
-                }
-                if (response.code() != Http.Status.OK) {
-                    return failed(ErrorCode._502, "JD profile endpoint returned an invalid status");
-                }
-                return identity(object, token.openId(), timeout);
-            }
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "JD profile request or response is invalid");
-        } finally {
-            clear(profileJson);
-        }
-    }
-
-    /**
-     * Decodes JD's two exact profile envelope spellings and maps verified attributes.
-     *
-     * @param object  decoded top-level response
-     * @param openId  canonical identity key obtained from the token response
-     * @param timeout shared clock used for evidence time
-     * @return verified external identity
-     */
-    private Outcome<Identity> identity(final JsonValue.ObjectValue object, final String openId, final Timeout timeout) {
-        final boolean current = object.values().containsKey(PROFILE_RESPONSE);
-        final boolean historical = object.values().containsKey(PROFILE_RESPONCE);
-        if (current == historical || object.values().size() != 1) {
-            throw new ValidateException("JD profile response must contain exactly one registered envelope spelling");
-        }
-        final JsonValue.ObjectValue envelope = object(
-                required(object, current ? PROFILE_RESPONSE : PROFILE_RESPONCE),
-                "JD profile envelope");
-        if (envelope.values().size() != 1 || !envelope.values().containsKey(PROFILE_RESULT)) {
-            throw new ValidateException("JD profile envelope contains an invalid member set");
-        }
-        final JsonValue.ObjectValue result = object(required(envelope, PROFILE_RESULT), "JD profile result");
-        if (!result.values().containsKey("code") || !result.values().containsKey("msg")
-                || !result.values().containsKey("data") || exactLong(required(result, "code"), "code") != 0L) {
-            throw new ValidateException("JD profile business result is not successful");
-        }
-        requiredString(result, "msg");
-        final JsonValue.ObjectValue data = object(required(result, "data"), "JD profile data");
-        final String nickname = requiredString(data, "nickName");
-        final Map<String, JsonValue> attributes = new LinkedHashMap<>();
-        attributes.put("nickName", new JsonValue.StringValue(nickname));
-        final String image = optionalString(data, "imageUrl");
-        if (image != null) {
-            if (image.isBlank()) {
-                throw new ValidateException("JD profile imageUrl must not be blank when present");
-            }
-            attributes.put("imageUrl", new JsonValue.StringValue(image));
-        }
-        final JsonValue genderValue = data.values().get("gendar");
-        if (genderValue != null) {
-            final String genderText;
-            if (genderValue instanceof JsonValue.StringValue string
-                    && (Symbol.ZERO.equals(string.value()) || Symbol.ONE.equals(string.value()))) {
-                genderText = string.value();
-            } else if (genderValue instanceof JsonValue.NumberValue) {
-                final long number = exactLong(genderValue, "gendar");
-                if (number != 0L && number != 1L) {
-                    throw new ValidateException("JD numeric gendar must be zero or one");
-                }
-                genderText = Long.toString(number);
-            } else {
-                throw new ValidateException("JD gendar has an unsupported type or value");
-            }
-            attributes.put("gender", new JsonValue.StringValue(Gender.of(genderText).name()));
-        }
-        final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
-                new Evidence.Claim("open_id", new JsonValue.StringValue(openId), "https://open.jd.com",
-                        timeout.clock().now()));
-        return Outcome
-                .succeeded(new Identity(sourceId, openId, new JsonValue.ObjectValue(attributes), List.of(evidence)));
-    }
-
-    /**
-     * Strictly reads one bounded JD JSON object under the documented response media type.
-     *
-     * @param response  response whose body remains owned by the caller
-     * @param mediaType expected compatible media type
-     * @return immutable implementation-neutral JSON object
-     */
-    private JsonValue.ObjectValue object(final Response response, final MediaType mediaType) {
-        if (!mediaType.isCompatible(response.body().media())) {
-            throw new ValidateException("JD response media type is invalid");
-        }
-        final JsonValue value = JsonKit
-                .readValue(response.bytes(org.miaixz.bus.auth.Builder.MAXIMUM_DOCUMENT_BYTES), Normal._16, true);
-        return object(value, "JD response");
+    private boolean valid(final AuthorizationRequest request) {
+        final Scope scope = request == null ? null : request.scope().getOrNull();
+        return request != null && ResponseType.CODE.equals(request.responseType())
+                && options.clientId().equals(request.clientId()) && options.redirectUri().equals(request.redirectUri())
+                && scope != null && options.scopes().equals(scope.values()) && request.state().isPresent()
+                && request.codeChallenge().isEmpty() && request.codeChallengeMethod().isEmpty()
+                && request.extensions().values().isEmpty();
     }
 
     /**

@@ -157,13 +157,25 @@ final class MacGpuStats implements GpuStats {
     }
 
     /**
-     * Returns whether the closed condition is true.
+     * Returns the core clock mhz.
      *
-     * @return the is closed result
+     * @return the get core clock mhz result
      */
     @Override
-    public synchronized boolean isClosed() {
-        return closed;
+    public synchronized long getCoreClockMhz() {
+        checkOpen();
+        return -1L;
+    }
+
+    /**
+     * Returns the fan speed percent.
+     *
+     * @return the get fan speed percent result
+     */
+    @Override
+    public synchronized double getFanSpeedPercent() {
+        checkOpen();
+        return -1d;
     }
 
     /**
@@ -218,36 +230,28 @@ final class MacGpuStats implements GpuStats {
     }
 
     /**
-     * Returns the vram used.
+     * Returns the memory clock mhz.
      *
-     * @return the get vram used result
+     * @return the get memory clock mhz result
      */
     @Override
-    public synchronized long getVramUsed() {
+    public synchronized long getMemoryClockMhz() {
         checkOpen();
-        CFMutableDictionaryRef perfStats = queryPerfStats();
-        if (perfStats == null) {
-            return -1L;
-        }
-        try {
-            String primaryKey = isAppleSilicon ? VRAM_USED_KEY_AS : VRAM_USED_KEY;
-            String fallbackKey = isAppleSilicon ? VRAM_USED_KEY : VRAM_USED_KEY_AS;
-            CFStringRef key = CFStringRef.createCFString(primaryKey);
-            Pointer result = perfStats.getValue(key);
-            key.release();
-            if (result != null) {
-                return new CFNumberRef(result).longValue();
-            }
-            CFStringRef fallback = CFStringRef.createCFString(fallbackKey);
-            result = perfStats.getValue(fallback);
-            fallback.release();
-            if (result != null) {
-                return new CFNumberRef(result).longValue();
-            }
-        } finally {
-            perfStats.release();
-        }
         return -1L;
+    }
+
+    /**
+     * Returns the power draw.
+     *
+     * @return the get power draw result
+     */
+    @Override
+    public synchronized double getPowerDraw() {
+        checkOpen();
+        if (isAppleSilicon && ioReportClient != null) {
+            return ioReportClient.samplePowerWatts();
+        }
+        return -1d;
     }
 
     /**
@@ -303,50 +307,46 @@ final class MacGpuStats implements GpuStats {
     }
 
     /**
-     * Returns the power draw.
+     * Returns the vram used.
      *
-     * @return the get power draw result
+     * @return the get vram used result
      */
     @Override
-    public synchronized double getPowerDraw() {
+    public synchronized long getVramUsed() {
         checkOpen();
-        if (isAppleSilicon && ioReportClient != null) {
-            return ioReportClient.samplePowerWatts();
+        CFMutableDictionaryRef perfStats = queryPerfStats();
+        if (perfStats == null) {
+            return -1L;
         }
-        return -1d;
-    }
-
-    /**
-     * Returns the core clock mhz.
-     *
-     * @return the get core clock mhz result
-     */
-    @Override
-    public synchronized long getCoreClockMhz() {
-        checkOpen();
+        try {
+            String primaryKey = isAppleSilicon ? VRAM_USED_KEY_AS : VRAM_USED_KEY;
+            String fallbackKey = isAppleSilicon ? VRAM_USED_KEY : VRAM_USED_KEY_AS;
+            CFStringRef key = CFStringRef.createCFString(primaryKey);
+            Pointer result = perfStats.getValue(key);
+            key.release();
+            if (result != null) {
+                return new CFNumberRef(result).longValue();
+            }
+            CFStringRef fallback = CFStringRef.createCFString(fallbackKey);
+            result = perfStats.getValue(fallback);
+            fallback.release();
+            if (result != null) {
+                return new CFNumberRef(result).longValue();
+            }
+        } finally {
+            perfStats.release();
+        }
         return -1L;
     }
 
     /**
-     * Returns the memory clock mhz.
+     * Returns whether the closed condition is true.
      *
-     * @return the get memory clock mhz result
+     * @return the is closed result
      */
     @Override
-    public synchronized long getMemoryClockMhz() {
-        checkOpen();
-        return -1L;
-    }
-
-    /**
-     * Returns the fan speed percent.
-     *
-     * @return the get fan speed percent result
-     */
-    @Override
-    public synchronized double getFanSpeedPercent() {
-        checkOpen();
-        return -1d;
+    public synchronized boolean isClosed() {
+        return closed;
     }
 
     /**
@@ -357,6 +357,23 @@ final class MacGpuStats implements GpuStats {
             throw new IllegalStateException(
                     "GpuStats session has been closed. Obtain a new session via GraphicsCard.createStatsSession().");
         }
+    }
+
+    /**
+     * Returns the matches name result.
+     *
+     * @param model the model
+     * @return the matches name result
+     */
+    private boolean matchesName(String model) {
+        if (model == null || model.isEmpty()) {
+            return false;
+        }
+        String normModel = TRADEMARK_PATTERN.matcher(StringKit.toLowerCase(model)).replaceAll(Normal.EMPTY).trim();
+        if (normModel.equals(normCardName)) {
+            return true;
+        }
+        return cardNamePattern.matcher(normModel).find();
     }
 
     /**
@@ -407,23 +424,6 @@ final class MacGpuStats implements GpuStats {
             modelKey.release();
         }
         return null;
-    }
-
-    /**
-     * Returns the matches name result.
-     *
-     * @param model the model
-     * @return the matches name result
-     */
-    private boolean matchesName(String model) {
-        if (model == null || model.isEmpty()) {
-            return false;
-        }
-        String normModel = TRADEMARK_PATTERN.matcher(StringKit.toLowerCase(model)).replaceAll(Normal.EMPTY).trim();
-        if (normModel.equals(normCardName)) {
-            return true;
-        }
-        return cardNamePattern.matcher(normModel).find();
     }
 
 }

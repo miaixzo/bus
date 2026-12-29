@@ -123,14 +123,20 @@ public class EpicFilter implements Serializable {
     }
 
     /**
-     * Add 'state' filter.
+     * Get the query params specified by this filter.
      *
-     * @param state the 'state' filter
-     * @return the reference to this EpicFilter instance
+     * @return a GitLabApiForm instance holding the query parameters for this GroupFilter instance
      */
-    public EpicFilter withState(EpicState state) {
-        this.state = state;
-        return (this);
+    public GitLabForm getQueryParams() {
+        return (new GitLabForm().withParam("author_id", authorId).withParam("author_username", authorUsername)
+                .withParam("labels", labels).withParam("order_by", orderBy).withParam("sort", sort)
+                .withParam("search", search).withParam("state", state)
+                .withParam("created_after", ISO8601.toString(createdAfter, false))
+                .withParam("updated_after", ISO8601.toString(updatedAfter, false))
+                .withParam("updated_before", ISO8601.toString(updatedBefore, false))
+                .withParam("include_ancestor_groups", includeAncestorGroups)
+                .withParam("include_descendant_groups", includeDescendantGroups)
+                .withParam("my_reaction_emoji", myReactionEmoji).withParam("not", toStringMap(not), false));
     }
 
     /**
@@ -156,67 +162,6 @@ public class EpicFilter implements Serializable {
     }
 
     /**
-     * Add 'labels' filter.
-     *
-     * @param labels the labels filter
-     * @return the reference to this EpicFilter instance
-     */
-    public EpicFilter withLabels(String labels) {
-        this.labels = labels;
-        return (this);
-    }
-
-    /**
-     * Add 'order by' filter.
-     *
-     * @param orderBy the 'order by' filter
-     * @return the reference to this GroupFilter instance
-     */
-    public EpicFilter withOrderBy(EpicOrderBy orderBy) {
-        this.orderBy = orderBy;
-        return (this);
-    }
-
-    /**
-     * Add 'sort' filter.
-     *
-     * @param sort sort direction, ASC or DESC
-     * @return the reference to this GroupFilter instance
-     */
-    public EpicFilter withSortOrder(SortOrder sort) {
-        this.sort = sort;
-        return (this);
-    }
-
-    /**
-     * Add 'search' filter.
-     *
-     * @param search the 'search' filter
-     * @return the reference to this EpicFilter instance
-     */
-    public EpicFilter withSearch(String search) {
-        this.search = search;
-        return (this);
-    }
-
-    /**
-     * Get the query params specified by this filter.
-     *
-     * @return a GitLabApiForm instance holding the query parameters for this GroupFilter instance
-     */
-    public GitLabForm getQueryParams() {
-        return (new GitLabForm().withParam("author_id", authorId).withParam("author_username", authorUsername)
-                .withParam("labels", labels).withParam("order_by", orderBy).withParam("sort", sort)
-                .withParam("search", search).withParam("state", state)
-                .withParam("created_after", ISO8601.toString(createdAfter, false))
-                .withParam("updated_after", ISO8601.toString(updatedAfter, false))
-                .withParam("updated_before", ISO8601.toString(updatedBefore, false))
-                .withParam("include_ancestor_groups", includeAncestorGroups)
-                .withParam("include_descendant_groups", includeDescendantGroups)
-                .withParam("my_reaction_emoji", myReactionEmoji).withParam("not", toStringMap(not), false));
-    }
-
-    /**
      * Add 'created after' filter.
      *
      * @param createdAfter the 'created after' filter
@@ -224,28 +169,6 @@ public class EpicFilter implements Serializable {
      */
     public EpicFilter withCreatedAfter(Date createdAfter) {
         this.createdAfter = createdAfter;
-        return (this);
-    }
-
-    /**
-     * Add 'updated after' filter.
-     *
-     * @param updatedAfter the 'updated after' filter
-     * @return the reference to this EpicFilter instance
-     */
-    public EpicFilter withUpdatedAfter(Date updatedAfter) {
-        this.updatedAfter = updatedAfter;
-        return (this);
-    }
-
-    /**
-     * Add 'updated before' filter.
-     *
-     * @param updatedBefore the 'updated before' filter
-     * @return the reference to this EpicFilter instance
-     */
-    public EpicFilter withUpdatedBefore(Date updatedBefore) {
-        this.updatedBefore = updatedBefore;
         return (this);
     }
 
@@ -272,6 +195,17 @@ public class EpicFilter implements Serializable {
     }
 
     /**
+     * Add 'labels' filter.
+     *
+     * @param labels the labels filter
+     * @return the reference to this EpicFilter instance
+     */
+    public EpicFilter withLabels(String labels) {
+        this.labels = labels;
+        return (this);
+    }
+
+    /**
      * Add 'my reaction emoji' filter.
      *
      * @param myReactionEmoji the 'my reaction emoji' filter
@@ -290,6 +224,32 @@ public class EpicFilter implements Serializable {
      */
     public EpicFilter withNot(Map<EpicField, Object> not) {
         this.not = not;
+        return (this);
+    }
+
+    /**
+     * Add 'not' filter entry.
+     *
+     * @param field the field to be added to the 'not' value
+     * @param value the value for the entry
+     * @return the reference to this EpicFilter instance
+     */
+    public EpicFilter withNot(EpicField field, Object value) {
+        if (not == null) {
+            not = new LinkedHashMap<>();
+        }
+        not.put(field, value);
+        return (this);
+    }
+
+    /**
+     * Add 'order by' filter.
+     *
+     * @param orderBy the 'order by' filter
+     * @return the reference to this GroupFilter instance
+     */
+    public EpicFilter withOrderBy(EpicOrderBy orderBy) {
+        this.orderBy = orderBy;
         return (this);
     }
 
@@ -324,17 +284,57 @@ public class EpicFilter implements Serializable {
     }
 
     /**
-     * Add 'not' filter entry.
+     * Add 'search' filter.
      *
-     * @param field the field to be added to the 'not' value
-     * @param value the value for the entry
+     * @param search the 'search' filter
      * @return the reference to this EpicFilter instance
      */
-    public EpicFilter withNot(EpicField field, Object value) {
-        if (not == null) {
-            not = new LinkedHashMap<>();
-        }
-        not.put(field, value);
+    public EpicFilter withSearch(String search) {
+        this.search = search;
+        return (this);
+    }
+
+    /**
+     * Add 'sort' filter.
+     *
+     * @param sort sort direction, ASC or DESC
+     * @return the reference to this GroupFilter instance
+     */
+    public EpicFilter withSortOrder(SortOrder sort) {
+        this.sort = sort;
+        return (this);
+    }
+
+    /**
+     * Add 'state' filter.
+     *
+     * @param state the 'state' filter
+     * @return the reference to this EpicFilter instance
+     */
+    public EpicFilter withState(EpicState state) {
+        this.state = state;
+        return (this);
+    }
+
+    /**
+     * Add 'updated after' filter.
+     *
+     * @param updatedAfter the 'updated after' filter
+     * @return the reference to this EpicFilter instance
+     */
+    public EpicFilter withUpdatedAfter(Date updatedAfter) {
+        this.updatedAfter = updatedAfter;
+        return (this);
+    }
+
+    /**
+     * Add 'updated before' filter.
+     *
+     * @param updatedBefore the 'updated before' filter
+     * @return the reference to this EpicFilter instance
+     */
+    public EpicFilter withUpdatedBefore(Date updatedBefore) {
+        this.updatedBefore = updatedBefore;
         return (this);
     }
 
@@ -379,6 +379,17 @@ public class EpicFilter implements Serializable {
         private static JacksonJsonEnumCodec<EpicField> enumCodec = new JacksonJsonEnumCodec<>(EpicField.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -398,17 +409,6 @@ public class EpicFilter implements Serializable {
 
         @JsonValue
         public String toValue() {
-            return (enumCodec.toString(this));
-        }
-
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
             return (enumCodec.toString(this));
         }
 

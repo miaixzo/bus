@@ -63,6 +63,46 @@ public class XmlMapper {
     }
 
     /**
+     * Converts the XML to a Java Bean. If the XML root has only one child and its name matches the bean's class name,
+     * it converts the child node directly.
+     *
+     * @param <T>         The type of the bean.
+     * @param beanClass   The class of the bean.
+     * @param copyOptions The options for copying properties.
+     * @return The converted bean.
+     */
+    public <T> T toBean(final Class<T> beanClass, final CopyOptions copyOptions) {
+        final Map<String, Object> map = toMap();
+        if (null != map && map.size() == 1) {
+            final String nodeName = CollKit.getFirst(map.keySet());
+            if (beanClass.getSimpleName().equalsIgnoreCase(nodeName)) {
+                // Convert only when the key matches the bean name
+                return BeanKit.toBean(CollKit.get(map.values(), 0), beanClass, copyOptions);
+            }
+        }
+        return BeanKit.toBean(map, beanClass, copyOptions);
+    }
+
+    /**
+     * Converts the XML node to a {@link Map}.
+     *
+     * @return The resulting map.
+     */
+    public Map<String, Object> toMap() {
+        return toMap(new LinkedHashMap<>());
+    }
+
+    /**
+     * Converts the XML node to a {@link Map}.
+     *
+     * @param result The map to store the results in.
+     * @return The resulting map.
+     */
+    public Map<String, Object> toMap(final Map<String, Object> result) {
+        return toMap(this.node, result);
+    }
+
+    /**
      * Recursively converts an XML {@link Node} and its children to a {@link Map}.
      *
      * @param node   The XML node to convert.
@@ -111,46 +151,6 @@ public class XmlMapper {
             }
         }
         return result;
-    }
-
-    /**
-     * Converts the XML to a Java Bean. If the XML root has only one child and its name matches the bean's class name,
-     * it converts the child node directly.
-     *
-     * @param <T>         The type of the bean.
-     * @param beanClass   The class of the bean.
-     * @param copyOptions The options for copying properties.
-     * @return The converted bean.
-     */
-    public <T> T toBean(final Class<T> beanClass, final CopyOptions copyOptions) {
-        final Map<String, Object> map = toMap();
-        if (null != map && map.size() == 1) {
-            final String nodeName = CollKit.getFirst(map.keySet());
-            if (beanClass.getSimpleName().equalsIgnoreCase(nodeName)) {
-                // Convert only when the key matches the bean name
-                return BeanKit.toBean(CollKit.get(map.values(), 0), beanClass, copyOptions);
-            }
-        }
-        return BeanKit.toBean(map, beanClass, copyOptions);
-    }
-
-    /**
-     * Converts the XML node to a {@link Map}.
-     *
-     * @return The resulting map.
-     */
-    public Map<String, Object> toMap() {
-        return toMap(new LinkedHashMap<>());
-    }
-
-    /**
-     * Converts the XML node to a {@link Map}.
-     *
-     * @param result The map to store the results in.
-     * @return The resulting map.
-     */
-    public Map<String, Object> toMap(final Map<String, Object> result) {
-        return toMap(this.node, result);
     }
 
 }

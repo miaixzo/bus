@@ -144,6 +144,35 @@ public class Compressor extends Decompressor implements Closeable {
     }
 
     /**
+     * Executes the close operation.
+     */
+    public void close() {
+        if (iis != null)
+            try {
+                iis.close();
+            } catch (IOException ignore) {
+            }
+        dispose();
+    }
+
+    /**
+     * Executes the dispose operation.
+     */
+    @Override
+    public void dispose() {
+        super.dispose();
+
+        if (compressor != null)
+            compressor.dispose();
+
+        if (verifier != null)
+            verifier.dispose();
+
+        compressor = null;
+        verifier = null;
+    }
+
+    /**
      * Executes the compress operation.
      *
      * @param tsuid  the tsuid.
@@ -219,53 +248,6 @@ public class Compressor extends Decompressor implements Closeable {
     }
 
     /**
-     * Executes the cat operation.
-     *
-     * @param a the a.
-     * @param b the b.
-     * @return the operation result.
-     */
-    private Property[] cat(Property[] a, Property[] b) {
-        if (a.length == 0)
-            return b;
-        if (b.length == 0)
-            return a;
-        Property[] c = new Property[a.length + b.length];
-        System.arraycopy(a, 0, c, 0, a.length);
-        System.arraycopy(b, 0, c, a.length, b.length);
-        return c;
-    }
-
-    /**
-     * Executes the close operation.
-     */
-    public void close() {
-        if (iis != null)
-            try {
-                iis.close();
-            } catch (IOException ignore) {
-            }
-        dispose();
-    }
-
-    /**
-     * Executes the dispose operation.
-     */
-    @Override
-    public void dispose() {
-        super.dispose();
-
-        if (compressor != null)
-            compressor.dispose();
-
-        if (verifier != null)
-            verifier.dispose();
-
-        compressor = null;
-        verifier = null;
-    }
-
-    /**
      * Reads the frame.
      *
      * @param frameIndex the frame index.
@@ -306,34 +288,50 @@ public class Compressor extends Decompressor implements Closeable {
     }
 
     /**
-     * Executes the verify operation.
+     * Executes the cat operation.
      *
-     * @param cache the cache.
-     * @param index the index.
-     * @throws IOException if the operation cannot be completed.
+     * @param a the a.
+     * @param b the b.
+     * @return the operation result.
      */
-    private void verify(MemoryCacheImageOutputStream cache, int index) throws IOException {
-        if (verifier == null)
-            return;
+    private Property[] cat(Property[] a, Property[] b) {
+        if (a.length == 0)
+            return b;
+        if (b.length == 0)
+            return a;
+        Property[] c = new Property[a.length + b.length];
+        System.arraycopy(a, 0, c, 0, a.length);
+        System.arraycopy(b, 0, c, a.length, b.length);
+        return c;
+    }
 
-        cache.seek(0);
-        verifier.setInput(cache);
-        verifyParam.setDestination(bi2);
-        long start = System.currentTimeMillis();
-        bi2 = verifier.read(0, verifyParam);
-        int maxDiff = maxDiff(bi.getRaster(), bi2.getRaster());
-        long end = System.currentTimeMillis();
-        if (Logger.isDebugEnabled())
+    /**
+     * Executes the extract embedded overlays operation.
+     *
+     * @param frameIndex the frame index.
+     * @param bi         the bi.
+     */
+    private void extractEmbeddedOverlays(int frameIndex, BufferedImage bi) {
+        for (int gg0000 : embeddedOverlays) {
+            int ovlyRow = dataset.getInt(Tag.OverlayRows | gg0000, 0);
+            int ovlyColumns = dataset.getInt(Tag.OverlayColumns | gg0000, 0);
+            int ovlyBitPosition = dataset.getInt(Tag.OverlayBitPosition | gg0000, 0);
+            int mask = 1 << ovlyBitPosition;
+            int ovlyLength = ovlyRow * ovlyColumns;
+            byte[] ovlyData = dataset.getSafeBytes(Tag.OverlayData | gg0000);
+            if (ovlyData == null) {
+                ovlyData = new byte[(((ovlyLength * frames + 7) >>> 3) + 1) & (~1)];
+                dataset.setBytes(Tag.OverlayData | gg0000, VR.OB, ovlyData);
+            }
+            Overlays.extractFromPixeldata(bi.getRaster(), mask, ovlyData, ovlyLength * frameIndex, ovlyLength);
             Logger.debug(
                     false,
                     "Image",
-                    "Verified compressed frame #{} in {} ms - max pixel value error: maxPixelValueError={}",
-                    index + 1,
-                    end - start,
-                    maxDiff);
-        if (maxDiff > maxPixelValueError)
-            throw new IOException("Decompressed pixel data differs up to " + maxDiff + " from original pixel data");
-
+                    "Extracted embedded overlay #{} from bit #{} of frame #{}",
+                    (gg0000 >>> 17) + 1,
+                    ovlyBitPosition,
+                    frameIndex + 1);
+        }
     }
 
     /**
@@ -380,19 +378,6 @@ public class Compressor extends Decompressor implements Closeable {
             default:
                 throw new UnsupportedOperationException("Unsupported Datatype: " + db.getDataType());
         }
-    }
-
-    /**
-     * Executes the sum operation.
-     *
-     * @param samples the samples.
-     * @return the operation result.
-     */
-    private int sum(int[] samples) {
-        int sum = 0;
-        for (int sample : samples)
-            sum += sample;
-        return sum;
     }
 
     /**
@@ -489,35 +474,6 @@ public class Compressor extends Decompressor implements Closeable {
     }
 
     /**
-     * Executes the extract embedded overlays operation.
-     *
-     * @param frameIndex the frame index.
-     * @param bi         the bi.
-     */
-    private void extractEmbeddedOverlays(int frameIndex, BufferedImage bi) {
-        for (int gg0000 : embeddedOverlays) {
-            int ovlyRow = dataset.getInt(Tag.OverlayRows | gg0000, 0);
-            int ovlyColumns = dataset.getInt(Tag.OverlayColumns | gg0000, 0);
-            int ovlyBitPosition = dataset.getInt(Tag.OverlayBitPosition | gg0000, 0);
-            int mask = 1 << ovlyBitPosition;
-            int ovlyLength = ovlyRow * ovlyColumns;
-            byte[] ovlyData = dataset.getSafeBytes(Tag.OverlayData | gg0000);
-            if (ovlyData == null) {
-                ovlyData = new byte[(((ovlyLength * frames + 7) >>> 3) + 1) & (~1)];
-                dataset.setBytes(Tag.OverlayData | gg0000, VR.OB, ovlyData);
-            }
-            Overlays.extractFromPixeldata(bi.getRaster(), mask, ovlyData, ovlyLength * frameIndex, ovlyLength);
-            Logger.debug(
-                    false,
-                    "Image",
-                    "Extracted embedded overlay #{} from bit #{} of frame #{}",
-                    (gg0000 >>> 17) + 1,
-                    ovlyBitPosition,
-                    frameIndex + 1);
-        }
-    }
-
-    /**
      * Reads the fully.
      *
      * @param data the data.
@@ -525,6 +481,50 @@ public class Compressor extends Decompressor implements Closeable {
      */
     private void readFully(short[] data) throws IOException {
         iis.readFully(data, 0, data.length);
+    }
+
+    /**
+     * Executes the sum operation.
+     *
+     * @param samples the samples.
+     * @return the operation result.
+     */
+    private int sum(int[] samples) {
+        int sum = 0;
+        for (int sample : samples)
+            sum += sample;
+        return sum;
+    }
+
+    /**
+     * Executes the verify operation.
+     *
+     * @param cache the cache.
+     * @param index the index.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private void verify(MemoryCacheImageOutputStream cache, int index) throws IOException {
+        if (verifier == null)
+            return;
+
+        cache.seek(0);
+        verifier.setInput(cache);
+        verifyParam.setDestination(bi2);
+        long start = System.currentTimeMillis();
+        bi2 = verifier.read(0, verifyParam);
+        int maxDiff = maxDiff(bi.getRaster(), bi2.getRaster());
+        long end = System.currentTimeMillis();
+        if (Logger.isDebugEnabled())
+            Logger.debug(
+                    false,
+                    "Image",
+                    "Verified compressed frame #{} in {} ms - max pixel value error: maxPixelValueError={}",
+                    index + 1,
+                    end - start,
+                    maxDiff);
+        if (maxDiff > maxPixelValueError)
+            throw new IOException("Decompressed pixel data differs up to " + maxDiff + " from original pixel data");
+
     }
 
     /**
@@ -649,6 +649,37 @@ public class Compressor extends Decompressor implements Closeable {
         }
 
         /**
+         * Executes the calc length operation.
+         *
+         * @param encOpts    the enc opts.
+         * @param explicitVR the explicit vr.
+         * @param vr         the vr.
+         * @return the operation result.
+         */
+        @Override
+        public int calcLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
+            return getEncodedLength(encOpts, explicitVR, vr);
+        }
+
+        /**
+         * Gets the encoded length.
+         *
+         * @param encOpts    the enc opts.
+         * @param explicitVR the explicit vr.
+         * @param vr         the vr.
+         * @return the encoded length.
+         */
+        @Override
+        public int getEncodedLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
+            try {
+                compress();
+            } catch (IOException e) {
+                return -1;
+            }
+            return (streamLength + 1) & ~1;
+        }
+
+        /**
          * Determines whether empty.
          *
          * @return true if the condition is met; otherwise false.
@@ -683,63 +714,6 @@ public class Compressor extends Decompressor implements Closeable {
         @Override
         public void writeTo(ImageOutputStream out, VR vr) throws IOException {
             writeTo(out);
-        }
-
-        /**
-         * Executes the calc length operation.
-         *
-         * @param encOpts    the enc opts.
-         * @param explicitVR the explicit vr.
-         * @param vr         the vr.
-         * @return the operation result.
-         */
-        @Override
-        public int calcLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
-            return getEncodedLength(encOpts, explicitVR, vr);
-        }
-
-        /**
-         * Gets the encoded length.
-         *
-         * @param encOpts    the enc opts.
-         * @param explicitVR the explicit vr.
-         * @param vr         the vr.
-         * @return the encoded length.
-         */
-        @Override
-        public int getEncodedLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
-            try {
-                compress();
-            } catch (IOException e) {
-                return -1;
-            }
-            return (streamLength + 1) & ~1;
-        }
-
-        /**
-         * Writes the to.
-         *
-         * @param out the out.
-         * @throws IOException if the operation cannot be completed.
-         */
-        private void writeTo(OutputStream out) throws IOException {
-            compress();
-            try {
-                cacheout.set(out);
-                long start = System.currentTimeMillis();
-                cache.seek(streamLength);
-                cache.flushBefore(streamLength);
-                if ((streamLength & 1) != 0)
-                    out.write(0);
-                long end = System.currentTimeMillis();
-                Logger.debug(false, "Image", "Flushed frame #{} from memory in {} ms", frameIndex + 1, end - start);
-            } finally {
-                try {
-                    cache.close();
-                } catch (IOException ignore) {
-                }
-                cache = null;
-            }
         }
 
         /**
@@ -781,6 +755,32 @@ public class Compressor extends Decompressor implements Closeable {
                 cache = null;
                 Compressor.this.ex = ex;
                 throw ex;
+            }
+        }
+
+        /**
+         * Writes the to.
+         *
+         * @param out the out.
+         * @throws IOException if the operation cannot be completed.
+         */
+        private void writeTo(OutputStream out) throws IOException {
+            compress();
+            try {
+                cacheout.set(out);
+                long start = System.currentTimeMillis();
+                cache.seek(streamLength);
+                cache.flushBefore(streamLength);
+                if ((streamLength & 1) != 0)
+                    out.write(0);
+                long end = System.currentTimeMillis();
+                Logger.debug(false, "Image", "Flushed frame #{} from memory in {} ms", frameIndex + 1, end - start);
+            } finally {
+                try {
+                    cache.close();
+                } catch (IOException ignore) {
+                }
+                cache = null;
             }
         }
 

@@ -68,6 +68,362 @@ public class Cortex {
     }
 
     /**
+     * Returns the initialized API registry.
+     *
+     * @return API registry component
+     */
+    public static Registry<ApiAssets> api() {
+        return requireRuntime().api();
+    }
+
+    /**
+     * Binds the given runtime bundle into the facade and returns a lifecycle handle that can later release the runtime.
+     *
+     * @param runtime runtime bundle to expose through {@code Cortex}
+     * @return lifecycle handle for the installed runtime
+     */
+    public static RuntimeHandle bind(Runtime runtime) {
+        Runtime next = Objects.requireNonNull(runtime, "runtime");
+        Logger.info(true, "Cortex", "Runtime binding requested: runtimeType={}", next.getClass().getName());
+        RuntimeHandle handle;
+        synchronized (MONITOR) {
+            handle = new RuntimeHandle(install(next));
+        }
+        Logger.info(false, "Cortex", "Runtime binding completed: initialized={}", isInitialized());
+        return handle;
+    }
+
+    /**
+     * Binds the given components into the facade and returns a lifecycle handle that can later release the binding.
+     *
+     * @param api     API registry implementation
+     * @param mcp     MCP registry implementation
+     * @param prompt  prompt registry implementation
+     * @param release release registry implementation
+     * @param curator optional curator implementation
+     * @return lifecycle handle for the installed runtime
+     */
+    public static RuntimeHandle bind(
+            Registry<ApiAssets> api,
+            Registry<McpAssets> mcp,
+            Registry<PromptAssets> prompt,
+            Registry<ReleaseAssets> release,
+            Curator curator) {
+        return bind(runtime(api, mcp, prompt, release, curator));
+    }
+
+    /**
+     * Binds the facade without the optional release registry.
+     *
+     * @param api     API registry implementation
+     * @param mcp     MCP registry implementation
+     * @param prompt  prompt registry implementation
+     * @param curator optional curator implementation
+     * @return lifecycle handle for the installed runtime
+     */
+    public static RuntimeHandle bind(
+            Registry<ApiAssets> api,
+            Registry<McpAssets> mcp,
+            Registry<PromptAssets> prompt,
+            Curator curator) {
+        return bind(runtime(api, mcp, prompt, curator));
+    }
+
+    /**
+     * Returns the configured curator component, rejecting configuration access in registry-only runtimes.
+     *
+     * @return configured curator component
+     * @throws IllegalStateException if the runtime has no curator
+     */
+    public static Curator curator() {
+        Curator curator = requireRuntime().curator();
+        if (curator == null)
+            throw new IllegalStateException("Curator is not configured");
+        return curator;
+    }
+
+    /**
+     * Deregisters the same entry identifier from all built-in registries.
+     *
+     * @param tenantId tenantId containing the entry
+     * @param id       entry identifier
+     */
+    public static void deregister(String tenantId, String id) {
+        Logger.info(true, "Cortex", "Facade deregister requested across registries: tenantId={}, id={}", tenantId, id);
+        api().deregister(tenantId, id);
+        mcp().deregister(tenantId, id);
+        prompt().deregister(tenantId, id);
+        Logger.info(false, "Cortex", "Facade deregister completed across registries: tenantId={}, id={}", tenantId, id);
+    }
+
+    /**
+     * Deregisters one entry from the registry matching the requested asset type.
+     *
+     * @param type     registry type
+     * @param tenantId tenantId containing the entry
+     * @param id       entry identifier
+     */
+    public static void deregister(Type type, String tenantId, String id) {
+        Logger.info(true, "Cortex", "Facade deregister requested: type={}, tenantId={}, id={}", type, tenantId, id);
+        registry(type).deregister(tenantId, id);
+        Logger.info(false, "Cortex", "Facade deregister completed: type={}, tenantId={}, id={}", type, tenantId, id);
+    }
+
+    /**
+     * Returns diagnostics snapshots for the currently bound runtime and shared callout pool.
+     *
+     * @return immutable diagnostics snapshots
+     */
+    public static List<DiagnosticsSnapshot> diagnostics() {
+        List<DiagnosticsSnapshot> snapshots = new ArrayList<>();
+        Runtime runtime = current;
+        if (runtime != null) {
+            runtime.collectDiagnostics(snapshots);
+        }
+        snapshots.add(Callout.diagnostics());
+        return List.copyOf(snapshots);
+    }
+
+    /**
+     * Returns current setting content for tenant-qualified item coordinates.
+     *
+     * @param query tenant-qualified item query
+     * @return content resolved by the curator, from an authorized frozen release, or the query fallback for authorized
+     *         absence
+     */
+    public static String get(ItemQuery query) {
+        String content = curator().get(query);
+        Logger.debug(
+                false,
+                "Cortex",
+                "Setting get completed: tenant={}, code={}, contentChars={}",
+                query == null ? null : query.getTenant_id(),
+                query == null ? null : query.getCode(),
+                content == null ? 0 : content.length());
+        return content;
+    }
+
+    /**
+     * Initializes the facade with the given runtime bundle.
+     *
+     * <p>
+     * Repeated initialization is only allowed when the exact same component instances are provided. Supplying different
+     * instances after initialization fails fast.
+     *
+     * @param runtime runtime bundle to expose through {@code Cortex}
+     */
+    public static void init(Runtime runtime) {
+        Logger.info(
+                true,
+                "Cortex",
+                "Runtime initialization requested: runtimeType={}",
+                runtime == null ? null : runtime.getClass().getName());
+        install(Objects.requireNonNull(runtime, "runtime"));
+        Logger.info(false, "Cortex", "Runtime initialization completed: initialized={}", isInitialized());
+    }
+
+    /**
+     * Initializes the facade with the given components.
+     *
+     * @param api     API registry implementation
+     * @param mcp     MCP registry implementation
+     * @param prompt  prompt registry implementation
+     * @param release release registry implementation
+     * @param curator optional curator implementation
+     */
+    public static void init(
+            Registry<ApiAssets> api,
+            Registry<McpAssets> mcp,
+            Registry<PromptAssets> prompt,
+            Registry<ReleaseAssets> release,
+            Curator curator) {
+        init(runtime(api, mcp, prompt, release, curator));
+    }
+
+    /**
+     * Initializes the facade without binding the optional release registry.
+     *
+     * @param api     API registry implementation
+     * @param mcp     MCP registry implementation
+     * @param prompt  prompt registry implementation
+     * @param curator optional curator implementation
+     */
+    public static void init(
+            Registry<ApiAssets> api,
+            Registry<McpAssets> mcp,
+            Registry<PromptAssets> prompt,
+            Curator curator) {
+        init(runtime(api, mcp, prompt, curator));
+    }
+
+    /**
+     * Returns whether the facade has already been initialized.
+     *
+     * @return {@code true} when all required components are bound
+     */
+    public static boolean isInitialized() {
+        return current != null;
+    }
+
+    /**
+     * Returns the initialized MCP registry.
+     *
+     * @return MCP registry component
+     */
+    public static Registry<McpAssets> mcp() {
+        return requireRuntime().mcp();
+    }
+
+    /**
+     * Returns the initialized prompt registry.
+     *
+     * @return prompt registry component
+     */
+    public static Registry<PromptAssets> prompt() {
+        return requireRuntime().prompt();
+    }
+
+    /**
+     * Queries entries from the registry matching the requested type.
+     *
+     * @param vector vector conditions
+     * @param <T>    entry generic type
+     * @param type   concrete entry class
+     * @return matching entries
+     */
+    public static <T extends Assets> List<T> query(Vector vector, Class<T> type) {
+        Logger.debug(
+                true,
+                "Cortex",
+                "Facade query requested: type={}, tenantId={}, id={}",
+                type == null ? null : type.getSimpleName(),
+                vector == null ? null : vector.getTenant_id(),
+                vector == null ? null : vector.getId());
+        List<T> result = registry(type).query(vector);
+        Logger.debug(
+                false,
+                "Cortex",
+                "Facade query completed: type={}, tenantId={}, id={}, resultSize={}",
+                type == null ? null : type.getSimpleName(),
+                vector == null ? null : vector.getTenant_id(),
+                vector == null ? null : vector.getId(),
+                result.size());
+        return result;
+    }
+
+    /**
+     * Registers a single asset through its matching registry.
+     *
+     * @param assets assets to persist
+     */
+    public static void register(Assets assets) {
+        Logger.info(
+                true,
+                "Cortex",
+                "Facade register requested: type={}, tenantId={}, id={}",
+                assets == null ? null : assets.getClass().getSimpleName(),
+                assets == null ? null : assets.getTenant_id(),
+                assets == null ? null : assets.getId());
+        Registry<Assets> registry = (Registry<Assets>) registry((Class<? extends Assets>) assets.getClass());
+        registry.register(assets);
+        Logger.info(
+                false,
+                "Cortex",
+                "Facade register completed: type={}, tenantId={}, id={}",
+                assets.getClass().getSimpleName(),
+                assets.getTenant_id(),
+                assets.getId());
+    }
+
+    /**
+     * Returns the registry matching the requested typed asset class.
+     *
+     * @param type concrete entry class
+     * @param <T>  entry generic type
+     * @return registry responsible for the given asset class
+     * @throws IllegalArgumentException if the requested type has no supported registry
+     */
+    public static <T extends Assets> Registry<T> registry(Class<T> type) {
+        if (ApiAssets.class.isAssignableFrom(type)) {
+            return (Registry<T>) api();
+        }
+        if (McpAssets.class.isAssignableFrom(type)) {
+            return (Registry<T>) mcp();
+        }
+        if (PromptAssets.class.isAssignableFrom(type)) {
+            return (Registry<T>) prompt();
+        }
+        throw new IllegalArgumentException("Unsupported registry type: " + type);
+    }
+
+    /**
+     * Returns the registry matching the requested asset type.
+     *
+     * @param type registry type
+     * @return matching registry
+     * @throws IllegalArgumentException if the requested type has no supported registry
+     */
+    public static Registry<? extends Assets> registry(Type type) {
+        Type effective = type == null ? Type.API : type;
+        return switch (effective) {
+            case API -> api();
+            case MCP -> mcp();
+            case PROMPT -> prompt();
+            default -> throw new IllegalArgumentException("Unsupported registry type: " + effective);
+        };
+    }
+
+    /**
+     * Returns the registry matching the requested asset type without applying compatibility defaults.
+     *
+     * @param type registry type, must be one of API/MCP/PROMPT
+     * @return matching registry
+     * @throws IllegalArgumentException if the type is null or not API, MCP, or PROMPT
+     */
+    public static Registry<? extends Assets> registryOrThrow(Type type) {
+        if (type == null) {
+            throw new IllegalArgumentException("Registry type must not be null");
+        }
+        Type registryType = Type.requireRegistry(type);
+        return switch (registryType) {
+            case API -> api();
+            case MCP -> mcp();
+            case PROMPT -> prompt();
+            default -> throw new IllegalArgumentException("Unsupported registry type: " + registryType);
+        };
+    }
+
+    /**
+     * Returns the initialized release registry.
+     *
+     * @return release registry component
+     */
+    public static Registry<ReleaseAssets> release() {
+        return Objects.requireNonNull(requireRuntime().release(), "Version registry is not initialized");
+    }
+
+    /**
+     * Clears the current facade binding and releases all runtime-managed resources.
+     */
+    public static void reset() {
+        Logger.info(true, "Cortex", "Runtime reset requested: initialized={}", current != null);
+        Runtime previous;
+        RunnableX shutdown;
+        synchronized (MONITOR) {
+            previous = current;
+            current = null;
+            shutdown = previous == null ? Callout.shutdownTask() : null;
+        }
+        if (previous != null) {
+            previous.stopComponents();
+            Logger.info(false, "Cortex", "Runtime reset completed: stoppedComponents={}", previous.components().size());
+            return;
+        }
+        FunctionKit.runUnwrapped(shutdown);
+        Logger.info(false, "Cortex", "Runtime reset completed: calloutShutdown=true");
+    }
+
+    /**
      * Creates one runtime bundle containing the supplied registries and curator.
      *
      * @param api     API registry implementation
@@ -150,359 +506,16 @@ public class Cortex {
     }
 
     /**
-     * Initializes the facade with the given runtime bundle.
+     * Normalizes optional runtime components by dropping null placeholders.
      *
-     * <p>
-     * Repeated initialization is only allowed when the exact same component instances are provided. Supplying different
-     * instances after initialization fails fast.
-     *
-     * @param runtime runtime bundle to expose through {@code Cortex}
+     * @param components supplied runtime components
+     * @return immutable component list
      */
-    public static void init(Runtime runtime) {
-        Logger.info(
-                true,
-                "Cortex",
-                "Runtime initialization requested: runtimeType={}",
-                runtime == null ? null : runtime.getClass().getName());
-        install(Objects.requireNonNull(runtime, "runtime"));
-        Logger.info(false, "Cortex", "Runtime initialization completed: initialized={}", isInitialized());
-    }
-
-    /**
-     * Initializes the facade with the given components.
-     *
-     * @param api     API registry implementation
-     * @param mcp     MCP registry implementation
-     * @param prompt  prompt registry implementation
-     * @param release release registry implementation
-     * @param curator optional curator implementation
-     */
-    public static void init(
-            Registry<ApiAssets> api,
-            Registry<McpAssets> mcp,
-            Registry<PromptAssets> prompt,
-            Registry<ReleaseAssets> release,
-            Curator curator) {
-        init(runtime(api, mcp, prompt, release, curator));
-    }
-
-    /**
-     * Initializes the facade without binding the optional release registry.
-     *
-     * @param api     API registry implementation
-     * @param mcp     MCP registry implementation
-     * @param prompt  prompt registry implementation
-     * @param curator optional curator implementation
-     */
-    public static void init(
-            Registry<ApiAssets> api,
-            Registry<McpAssets> mcp,
-            Registry<PromptAssets> prompt,
-            Curator curator) {
-        init(runtime(api, mcp, prompt, curator));
-    }
-
-    /**
-     * Binds the given runtime bundle into the facade and returns a lifecycle handle that can later release the runtime.
-     *
-     * @param runtime runtime bundle to expose through {@code Cortex}
-     * @return lifecycle handle for the installed runtime
-     */
-    public static RuntimeHandle bind(Runtime runtime) {
-        Runtime next = Objects.requireNonNull(runtime, "runtime");
-        Logger.info(true, "Cortex", "Runtime binding requested: runtimeType={}", next.getClass().getName());
-        RuntimeHandle handle;
-        synchronized (MONITOR) {
-            handle = new RuntimeHandle(install(next));
+    private static List<Object> components(Object... components) {
+        if (components == null || components.length == 0) {
+            return List.of();
         }
-        Logger.info(false, "Cortex", "Runtime binding completed: initialized={}", isInitialized());
-        return handle;
-    }
-
-    /**
-     * Binds the given components into the facade and returns a lifecycle handle that can later release the binding.
-     *
-     * @param api     API registry implementation
-     * @param mcp     MCP registry implementation
-     * @param prompt  prompt registry implementation
-     * @param release release registry implementation
-     * @param curator optional curator implementation
-     * @return lifecycle handle for the installed runtime
-     */
-    public static RuntimeHandle bind(
-            Registry<ApiAssets> api,
-            Registry<McpAssets> mcp,
-            Registry<PromptAssets> prompt,
-            Registry<ReleaseAssets> release,
-            Curator curator) {
-        return bind(runtime(api, mcp, prompt, release, curator));
-    }
-
-    /**
-     * Binds the facade without the optional release registry.
-     *
-     * @param api     API registry implementation
-     * @param mcp     MCP registry implementation
-     * @param prompt  prompt registry implementation
-     * @param curator optional curator implementation
-     * @return lifecycle handle for the installed runtime
-     */
-    public static RuntimeHandle bind(
-            Registry<ApiAssets> api,
-            Registry<McpAssets> mcp,
-            Registry<PromptAssets> prompt,
-            Curator curator) {
-        return bind(runtime(api, mcp, prompt, curator));
-    }
-
-    /**
-     * Returns whether the facade has already been initialized.
-     *
-     * @return {@code true} when all required components are bound
-     */
-    public static boolean isInitialized() {
-        return current != null;
-    }
-
-    /**
-     * Clears the current facade binding and releases all runtime-managed resources.
-     */
-    public static void reset() {
-        Logger.info(true, "Cortex", "Runtime reset requested: initialized={}", current != null);
-        Runtime previous;
-        RunnableX shutdown;
-        synchronized (MONITOR) {
-            previous = current;
-            current = null;
-            shutdown = previous == null ? Callout.shutdownTask() : null;
-        }
-        if (previous != null) {
-            previous.stopComponents();
-            Logger.info(false, "Cortex", "Runtime reset completed: stoppedComponents={}", previous.components().size());
-            return;
-        }
-        FunctionKit.runUnwrapped(shutdown);
-        Logger.info(false, "Cortex", "Runtime reset completed: calloutShutdown=true");
-    }
-
-    /**
-     * Returns diagnostics snapshots for the currently bound runtime and shared callout pool.
-     *
-     * @return immutable diagnostics snapshots
-     */
-    public static List<DiagnosticsSnapshot> diagnostics() {
-        List<DiagnosticsSnapshot> snapshots = new ArrayList<>();
-        Runtime runtime = current;
-        if (runtime != null) {
-            runtime.collectDiagnostics(snapshots);
-        }
-        snapshots.add(Callout.diagnostics());
-        return List.copyOf(snapshots);
-    }
-
-    /**
-     * Returns the initialized API registry.
-     *
-     * @return API registry component
-     */
-    public static Registry<ApiAssets> api() {
-        return requireRuntime().api();
-    }
-
-    /**
-     * Returns the initialized MCP registry.
-     *
-     * @return MCP registry component
-     */
-    public static Registry<McpAssets> mcp() {
-        return requireRuntime().mcp();
-    }
-
-    /**
-     * Returns the initialized prompt registry.
-     *
-     * @return prompt registry component
-     */
-    public static Registry<PromptAssets> prompt() {
-        return requireRuntime().prompt();
-    }
-
-    /**
-     * Returns the initialized release registry.
-     *
-     * @return release registry component
-     */
-    public static Registry<ReleaseAssets> release() {
-        return Objects.requireNonNull(requireRuntime().release(), "Version registry is not initialized");
-    }
-
-    /**
-     * Returns the registry matching the requested typed asset class.
-     *
-     * @param type concrete entry class
-     * @param <T>  entry generic type
-     * @return registry responsible for the given asset class
-     * @throws IllegalArgumentException if the requested type has no supported registry
-     */
-    public static <T extends Assets> Registry<T> registry(Class<T> type) {
-        if (ApiAssets.class.isAssignableFrom(type)) {
-            return (Registry<T>) api();
-        }
-        if (McpAssets.class.isAssignableFrom(type)) {
-            return (Registry<T>) mcp();
-        }
-        if (PromptAssets.class.isAssignableFrom(type)) {
-            return (Registry<T>) prompt();
-        }
-        throw new IllegalArgumentException("Unsupported registry type: " + type);
-    }
-
-    /**
-     * Returns the registry matching the requested asset type.
-     *
-     * @param type registry type
-     * @return matching registry
-     * @throws IllegalArgumentException if the requested type has no supported registry
-     */
-    public static Registry<? extends Assets> registry(Type type) {
-        Type effective = type == null ? Type.API : type;
-        return switch (effective) {
-            case API -> api();
-            case MCP -> mcp();
-            case PROMPT -> prompt();
-            default -> throw new IllegalArgumentException("Unsupported registry type: " + effective);
-        };
-    }
-
-    /**
-     * Returns the registry matching the requested asset type without applying compatibility defaults.
-     *
-     * @param type registry type, must be one of API/MCP/PROMPT
-     * @return matching registry
-     * @throws IllegalArgumentException if the type is null or not API, MCP, or PROMPT
-     */
-    public static Registry<? extends Assets> registryOrThrow(Type type) {
-        if (type == null) {
-            throw new IllegalArgumentException("Registry type must not be null");
-        }
-        Type registryType = Type.requireRegistry(type);
-        return switch (registryType) {
-            case API -> api();
-            case MCP -> mcp();
-            case PROMPT -> prompt();
-            default -> throw new IllegalArgumentException("Unsupported registry type: " + registryType);
-        };
-    }
-
-    /**
-     * Returns the configured curator component, rejecting configuration access in registry-only runtimes.
-     *
-     * @return configured curator component
-     * @throws IllegalStateException if the runtime has no curator
-     */
-    public static Curator curator() {
-        Curator curator = requireRuntime().curator();
-        if (curator == null)
-            throw new IllegalStateException("Curator is not configured");
-        return curator;
-    }
-
-    /**
-     * Registers a single asset through its matching registry.
-     *
-     * @param assets assets to persist
-     */
-    public static void register(Assets assets) {
-        Logger.info(
-                true,
-                "Cortex",
-                "Facade register requested: type={}, tenantId={}, id={}",
-                assets == null ? null : assets.getClass().getSimpleName(),
-                assets == null ? null : assets.getTenant_id(),
-                assets == null ? null : assets.getId());
-        Registry<Assets> registry = (Registry<Assets>) registry((Class<? extends Assets>) assets.getClass());
-        registry.register(assets);
-        Logger.info(
-                false,
-                "Cortex",
-                "Facade register completed: type={}, tenantId={}, id={}",
-                assets.getClass().getSimpleName(),
-                assets.getTenant_id(),
-                assets.getId());
-    }
-
-    /**
-     * Deregisters the same entry identifier from all built-in registries.
-     *
-     * @param tenantId tenantId containing the entry
-     * @param id       entry identifier
-     */
-    public static void deregister(String tenantId, String id) {
-        Logger.info(true, "Cortex", "Facade deregister requested across registries: tenantId={}, id={}", tenantId, id);
-        api().deregister(tenantId, id);
-        mcp().deregister(tenantId, id);
-        prompt().deregister(tenantId, id);
-        Logger.info(false, "Cortex", "Facade deregister completed across registries: tenantId={}, id={}", tenantId, id);
-    }
-
-    /**
-     * Deregisters one entry from the registry matching the requested asset type.
-     *
-     * @param type     registry type
-     * @param tenantId tenantId containing the entry
-     * @param id       entry identifier
-     */
-    public static void deregister(Type type, String tenantId, String id) {
-        Logger.info(true, "Cortex", "Facade deregister requested: type={}, tenantId={}, id={}", type, tenantId, id);
-        registry(type).deregister(tenantId, id);
-        Logger.info(false, "Cortex", "Facade deregister completed: type={}, tenantId={}, id={}", type, tenantId, id);
-    }
-
-    /**
-     * Queries entries from the registry matching the requested type.
-     *
-     * @param vector vector conditions
-     * @param <T>    entry generic type
-     * @param type   concrete entry class
-     * @return matching entries
-     */
-    public static <T extends Assets> List<T> query(Vector vector, Class<T> type) {
-        Logger.debug(
-                true,
-                "Cortex",
-                "Facade query requested: type={}, tenantId={}, id={}",
-                type == null ? null : type.getSimpleName(),
-                vector == null ? null : vector.getTenant_id(),
-                vector == null ? null : vector.getId());
-        List<T> result = registry(type).query(vector);
-        Logger.debug(
-                false,
-                "Cortex",
-                "Facade query completed: type={}, tenantId={}, id={}, resultSize={}",
-                type == null ? null : type.getSimpleName(),
-                vector == null ? null : vector.getTenant_id(),
-                vector == null ? null : vector.getId(),
-                result.size());
-        return result;
-    }
-
-    /**
-     * Returns current setting content for tenant-qualified item coordinates.
-     *
-     * @param query tenant-qualified item query
-     * @return content resolved by the curator, from an authorized frozen release, or the query fallback for authorized
-     *         absence
-     */
-    public static String get(ItemQuery query) {
-        String content = curator().get(query);
-        Logger.debug(
-                false,
-                "Cortex",
-                "Setting get completed: tenant={}, code={}, contentChars={}",
-                query == null ? null : query.getTenant_id(),
-                query == null ? null : query.getCode(),
-                content == null ? 0 : content.length());
-        return content;
+        return List.of(ArrayKit.removeNull(components));
     }
 
     /**
@@ -541,19 +554,6 @@ public class Cortex {
      */
     private static Runtime requireRuntime() {
         return Objects.requireNonNull(current, "Cortex is not initialized");
-    }
-
-    /**
-     * Normalizes optional runtime components by dropping null placeholders.
-     *
-     * @param components supplied runtime components
-     * @return immutable component list
-     */
-    private static List<Object> components(Object... components) {
-        if (components == null || components.length == 0) {
-            return List.of();
-        }
-        return List.of(ArrayKit.removeNull(components));
     }
 
     /**
@@ -675,6 +675,33 @@ public class Cortex {
         }
 
         /**
+         * Returns additional runtime-managed components.
+         *
+         * @return immutable component list
+         */
+        public List<Object> components() {
+            return components;
+        }
+
+        /**
+         * Returns the optional curator facade from this runtime snapshot.
+         *
+         * @return curator facade, or null for registry-only runtimes
+         */
+        public Curator curator() {
+            return curator;
+        }
+
+        /**
+         * Returns whether a release registry was bound into this runtime snapshot.
+         *
+         * @return {@code true} when the release registry is available
+         */
+        public boolean hasRelease() {
+            return release != null;
+        }
+
+        /**
          * Returns the MCP registry from this runtime snapshot.
          *
          * @return MCP registry
@@ -693,15 +720,6 @@ public class Cortex {
         }
 
         /**
-         * Returns whether a release registry was bound into this runtime snapshot.
-         *
-         * @return {@code true} when the release registry is available
-         */
-        public boolean hasRelease() {
-            return release != null;
-        }
-
-        /**
          * Returns the release registry from this runtime snapshot.
          *
          * @return release registry
@@ -711,21 +729,16 @@ public class Cortex {
         }
 
         /**
-         * Returns the optional curator facade from this runtime snapshot.
+         * Collects diagnostics snapshots from every runtime component implementing the diagnostics contract.
          *
-         * @return curator facade, or null for registry-only runtimes
+         * @param snapshots mutable destination list
          */
-        public Curator curator() {
-            return curator;
-        }
-
-        /**
-         * Returns additional runtime-managed components.
-         *
-         * @return immutable component list
-         */
-        public List<Object> components() {
-            return components;
+        private void collectDiagnostics(List<DiagnosticsSnapshot> snapshots) {
+            for (Object component : uniqueComponents()) {
+                if (component instanceof CortexDiagnostics diagnostics) {
+                    snapshots.add(diagnostics.diagnostics());
+                }
+            }
         }
 
         /**
@@ -740,16 +753,21 @@ public class Cortex {
         }
 
         /**
-         * Collects diagnostics snapshots from every runtime component implementing the diagnostics contract.
+         * Returns whether the additional component list is identical by reference.
          *
-         * @param snapshots mutable destination list
+         * @param other runtime snapshot to compare
+         * @return {@code true} when every additional component instance is identical
          */
-        private void collectDiagnostics(List<DiagnosticsSnapshot> snapshots) {
-            for (Object component : uniqueComponents()) {
-                if (component instanceof CortexDiagnostics diagnostics) {
-                    snapshots.add(diagnostics.diagnostics());
+        private boolean sameComponents(Runtime other) {
+            if (components.size() != other.components.size()) {
+                return false;
+            }
+            for (int index = 0; index < components.size(); index++) {
+                if (components.get(index) != other.components.get(index)) {
+                    return false;
                 }
             }
+            return true;
         }
 
         /**
@@ -777,49 +795,6 @@ public class Cortex {
         }
 
         /**
-         * Returns runtime components once, preserving the configured component order.
-         *
-         * @return unique runtime components
-         */
-        private List<Object> uniqueComponents() {
-            List<Object> candidates = new ArrayList<>(5 + components.size());
-            candidates.add(api);
-            candidates.add(mcp);
-            candidates.add(prompt);
-            candidates.add(release);
-            candidates.add(curator);
-            candidates.addAll(components);
-            IdentityHashMap<Object, Boolean> seen = new IdentityHashMap<>();
-            List<Object> unique = new ArrayList<>(candidates.size());
-            for (Object candidate : candidates) {
-                if (candidate == null || seen.containsKey(candidate)) {
-                    continue;
-                }
-                seen.put(candidate, Boolean.TRUE);
-                unique.add(candidate);
-            }
-            return unique;
-        }
-
-        /**
-         * Returns whether the additional component list is identical by reference.
-         *
-         * @param other runtime snapshot to compare
-         * @return {@code true} when every additional component instance is identical
-         */
-        private boolean sameComponents(Runtime other) {
-            if (components.size() != other.components.size()) {
-                return false;
-            }
-            for (int index = 0; index < components.size(); index++) {
-                if (components.get(index) != other.components.get(index)) {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        /**
          * Stops one runtime component without allowing shutdown failures to escape.
          *
          * @param component component to stop
@@ -842,6 +817,31 @@ public class Cortex {
                         true,
                         ignored.getClass().getSimpleName());
             }
+        }
+
+        /**
+         * Returns runtime components once, preserving the configured component order.
+         *
+         * @return unique runtime components
+         */
+        private List<Object> uniqueComponents() {
+            List<Object> candidates = new ArrayList<>(5 + components.size());
+            candidates.add(api);
+            candidates.add(mcp);
+            candidates.add(prompt);
+            candidates.add(release);
+            candidates.add(curator);
+            candidates.addAll(components);
+            IdentityHashMap<Object, Boolean> seen = new IdentityHashMap<>();
+            List<Object> unique = new ArrayList<>(candidates.size());
+            for (Object candidate : candidates) {
+                if (candidate == null || seen.containsKey(candidate)) {
+                    continue;
+                }
+                seen.put(candidate, Boolean.TRUE);
+                unique.add(candidate);
+            }
+            return unique;
         }
 
     }

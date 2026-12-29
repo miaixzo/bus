@@ -79,31 +79,14 @@ public class Manifest implements ManifestXml {
     }
 
     /**
-     * Executes the query result operation.
+     * Executes the to xml operation.
      *
-     * @param wadoParameters the wado parameters.
-     * @return the operation result.
+     * @param writer the writer.
+     * @throws IOException if the operation cannot be completed.
      */
-    public static ManifestQueryResult queryResult(WadoParameters wadoParameters) {
-        return new ManifestQueryResult(wadoParameters);
-    }
-
-    /**
-     * Gets the uid.
-     *
-     * @return the uid.
-     */
-    public String getUid() {
-        return uid;
-    }
-
-    /**
-     * Sets the uid.
-     *
-     * @param uid the uid.
-     */
-    public void setUid(String uid) {
-        this.uid = uid;
+    @Override
+    public void toXml(Writer writer) throws IOException {
+        toXml(writer, null);
     }
 
     /**
@@ -115,18 +98,6 @@ public class Manifest implements ManifestXml {
         if (patient != null) {
             patients.put(patient.getPseudoPatientUID(), patient);
         }
-    }
-
-    /**
-     * Removes the patient.
-     *
-     * @param patientID         the patient id.
-     * @param issuerOfPatientID the issuer of patient id.
-     * @return the operation result.
-     */
-    public ManifestPatient removePatient(String patientID, String issuerOfPatientID) {
-        String key = buildPatientKey(patientID, issuerOfPatientID);
-        return key == null ? null : patients.remove(key);
     }
 
     /**
@@ -142,6 +113,15 @@ public class Manifest implements ManifestXml {
     }
 
     /**
+     * Gets the patient count.
+     *
+     * @return the patient count.
+     */
+    public int getPatientCount() {
+        return patients.size();
+    }
+
+    /**
      * Gets the patients.
      *
      * @return the patients.
@@ -151,12 +131,12 @@ public class Manifest implements ManifestXml {
     }
 
     /**
-     * Gets the patient count.
+     * Gets the uid.
      *
-     * @return the patient count.
+     * @return the uid.
      */
-    public int getPatientCount() {
-        return patients.size();
+    public String getUid() {
+        return uid;
     }
 
     /**
@@ -169,61 +149,40 @@ public class Manifest implements ManifestXml {
     }
 
     /**
-     * Converts this value to query result.
+     * Executes the json manifest operation.
+     *
+     * @param version the version.
+     * @return the operation result.
+     */
+    public String jsonManifest(String version) {
+        try {
+            StringWriter writer = new StringWriter();
+            writeManifest(writer, version, ManifestFormat.JSON);
+            return writer.toString();
+        } catch (IOException exception) {
+            throw new IllegalStateException("Unable to write DICOM manifest", exception);
+        }
+    }
+
+    /**
+     * Executes the manifest operation.
+     *
+     * @param version the version.
+     * @param format  the format.
+     * @return the operation result.
+     */
+    public String manifest(String version, ManifestFormat format) {
+        return format == ManifestFormat.JSON ? jsonManifest(version) : xmlManifest(version);
+    }
+
+    /**
+     * Executes the query result operation.
      *
      * @param wadoParameters the wado parameters.
      * @return the operation result.
      */
-    public ManifestQueryResult toQueryResult(WadoParameters wadoParameters) {
-        ManifestQueryResult result = new ManifestQueryResult(patients.values(), wadoParameters);
-        result.setUid(uid);
-        return result;
-    }
-
-    /**
-     * Removes the patient id.
-     *
-     * @param patientIds     the patient ids.
-     * @param containsIssuer the contains issuer.
-     */
-    public void removePatientId(Collection<String> patientIds, boolean containsIssuer) {
-        if (patientIds == null || patientIds.isEmpty()) {
-            return;
-        }
-        if (containsIssuer) {
-            patientIds.forEach(patients::remove);
-            return;
-        }
-        List<String> pseudoUidsToRemove = patientIds.stream().map(this::findPseudoUidForPatientId)
-                .filter(Objects::nonNull).toList();
-        pseudoUidsToRemove.forEach(patients::remove);
-    }
-
-    /**
-     * Removes the study uid.
-     *
-     * @param studyUids the study uids.
-     */
-    public void removeStudyUid(Collection<String> studyUids) {
-        if (studyUids == null || studyUids.isEmpty()) {
-            return;
-        }
-        patients.values().forEach(patient -> studyUids.forEach(patient::removeStudy));
-        removeItemsWithoutElements();
-    }
-
-    /**
-     * Removes the series uid.
-     *
-     * @param seriesUids the series uids.
-     */
-    public void removeSeriesUid(Collection<String> seriesUids) {
-        if (seriesUids == null || seriesUids.isEmpty()) {
-            return;
-        }
-        patients.values()
-                .forEach(patient -> patient.getStudies().forEach(study -> seriesUids.forEach(study::removeSeries)));
-        removeItemsWithoutElements();
+    public static ManifestQueryResult queryResult(WadoParameters wadoParameters) {
+        return new ManifestQueryResult(wadoParameters);
     }
 
     /**
@@ -254,46 +213,103 @@ public class Manifest implements ManifestXml {
     }
 
     /**
-     * Executes the xml manifest operation.
+     * Removes the patient.
      *
-     * @param version the version.
+     * @param patientID         the patient id.
+     * @param issuerOfPatientID the issuer of patient id.
      * @return the operation result.
      */
-    public String xmlManifest(String version) {
-        try {
-            StringWriter writer = new StringWriter();
-            writeManifest(writer, version);
-            return writer.toString();
-        } catch (IOException exception) {
-            throw new IllegalStateException("Unable to write DICOM manifest", exception);
-        }
+    public ManifestPatient removePatient(String patientID, String issuerOfPatientID) {
+        String key = buildPatientKey(patientID, issuerOfPatientID);
+        return key == null ? null : patients.remove(key);
     }
 
     /**
-     * Executes the json manifest operation.
+     * Removes the patient id.
      *
-     * @param version the version.
-     * @return the operation result.
+     * @param patientIds     the patient ids.
+     * @param containsIssuer the contains issuer.
      */
-    public String jsonManifest(String version) {
-        try {
-            StringWriter writer = new StringWriter();
-            writeManifest(writer, version, ManifestFormat.JSON);
-            return writer.toString();
-        } catch (IOException exception) {
-            throw new IllegalStateException("Unable to write DICOM manifest", exception);
+    public void removePatientId(Collection<String> patientIds, boolean containsIssuer) {
+        if (patientIds == null || patientIds.isEmpty()) {
+            return;
         }
+        if (containsIssuer) {
+            patientIds.forEach(patients::remove);
+            return;
+        }
+        List<String> pseudoUidsToRemove = patientIds.stream().map(this::findPseudoUidForPatientId)
+                .filter(Objects::nonNull).toList();
+        pseudoUidsToRemove.forEach(patients::remove);
     }
 
     /**
-     * Executes the manifest operation.
+     * Removes the series uid.
      *
-     * @param version the version.
-     * @param format  the format.
+     * @param seriesUids the series uids.
+     */
+    public void removeSeriesUid(Collection<String> seriesUids) {
+        if (seriesUids == null || seriesUids.isEmpty()) {
+            return;
+        }
+        patients.values()
+                .forEach(patient -> patient.getStudies().forEach(study -> seriesUids.forEach(study::removeSeries)));
+        removeItemsWithoutElements();
+    }
+
+    /**
+     * Removes the study uid.
+     *
+     * @param studyUids the study uids.
+     */
+    public void removeStudyUid(Collection<String> studyUids) {
+        if (studyUids == null || studyUids.isEmpty()) {
+            return;
+        }
+        patients.values().forEach(patient -> studyUids.forEach(patient::removeStudy));
+        removeItemsWithoutElements();
+    }
+
+    /**
+     * Sets the uid.
+     *
+     * @param uid the uid.
+     */
+    public void setUid(String uid) {
+        this.uid = uid;
+    }
+
+    /**
+     * Converts this value to query result.
+     *
+     * @param wadoParameters the wado parameters.
      * @return the operation result.
      */
-    public String manifest(String version, ManifestFormat format) {
-        return format == ManifestFormat.JSON ? jsonManifest(version) : xmlManifest(version);
+    public ManifestQueryResult toQueryResult(WadoParameters wadoParameters) {
+        ManifestQueryResult result = new ManifestQueryResult(patients.values(), wadoParameters);
+        result.setUid(uid);
+        return result;
+    }
+
+    /**
+     * Executes the to xml operation.
+     *
+     * @param writer  the writer.
+     * @param version the version.
+     * @throws IOException if the operation cannot be completed.
+     */
+    public void toXml(Writer writer, String version) throws IOException {
+        writer.append(Symbol.LF).append(Symbol.LT).append(TAG_DOCUMENT_ROOT).append(Symbol.SPACE);
+        ManifestXml.addXmlAttribute(VERSION, version, writer);
+        ManifestXml.addXmlAttribute(MANIFEST_UID, uid, writer);
+        writer.append(Symbol.GT);
+
+        ArrayList<ManifestPatient> sortedPatients = new ArrayList<>(patients.values());
+        Collections.sort(sortedPatients);
+        for (ManifestPatient patient : sortedPatients) {
+            patient.toXml(writer);
+        }
+        writer.append("\n</").append(TAG_DOCUMENT_ROOT).append(Symbol.GT);
     }
 
     /**
@@ -325,46 +341,19 @@ public class Manifest implements ManifestXml {
     }
 
     /**
-     * Executes the to xml operation.
+     * Executes the xml manifest operation.
      *
-     * @param writer the writer.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public void toXml(Writer writer) throws IOException {
-        toXml(writer, null);
-    }
-
-    /**
-     * Executes the to xml operation.
-     *
-     * @param writer  the writer.
      * @param version the version.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public void toXml(Writer writer, String version) throws IOException {
-        writer.append(Symbol.LF).append(Symbol.LT).append(TAG_DOCUMENT_ROOT).append(Symbol.SPACE);
-        ManifestXml.addXmlAttribute(VERSION, version, writer);
-        ManifestXml.addXmlAttribute(MANIFEST_UID, uid, writer);
-        writer.append(Symbol.GT);
-
-        ArrayList<ManifestPatient> sortedPatients = new ArrayList<>(patients.values());
-        Collections.sort(sortedPatients);
-        for (ManifestPatient patient : sortedPatients) {
-            patient.toXml(writer);
-        }
-        writer.append("\n</").append(TAG_DOCUMENT_ROOT).append(Symbol.GT);
-    }
-
-    /**
-     * Finds the pseudo uid for patient id.
-     *
-     * @param patientID the patient id.
      * @return the operation result.
      */
-    private String findPseudoUidForPatientId(String patientID) {
-        return patients.values().stream().filter(patient -> patientID.equals(patient.getPatientID()))
-                .map(ManifestPatient::getPseudoPatientUID).findFirst().orElse(null);
+    public String xmlManifest(String version) {
+        try {
+            StringWriter writer = new StringWriter();
+            writeManifest(writer, version);
+            return writer.toString();
+        } catch (IOException exception) {
+            throw new IllegalStateException("Unable to write DICOM manifest", exception);
+        }
     }
 
     /**
@@ -379,6 +368,17 @@ public class Manifest implements ManifestXml {
             return null;
         }
         return issuerOfPatientID != null ? patientID + issuerOfPatientID : patientID;
+    }
+
+    /**
+     * Finds the pseudo uid for patient id.
+     *
+     * @param patientID the patient id.
+     * @return the operation result.
+     */
+    private String findPseudoUidForPatientId(String patientID) {
+        return patients.values().stream().filter(patient -> patientID.equals(patient.getPatientID()))
+                .map(ManifestPatient::getPseudoPatientUID).findFirst().orElse(null);
     }
 
 }

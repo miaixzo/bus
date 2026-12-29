@@ -76,24 +76,6 @@ public class VisibleContext {
     }
 
     /**
-     * Check if visibility filtering should be ignored.
-     *
-     * @return true if visibility filtering should be ignored, false otherwise
-     */
-    public static boolean isIgnore() {
-        return IGNORE_PERMISSION.get();
-    }
-
-    /**
-     * Set whether to ignore visibility filtering.
-     *
-     * @param ignore true to ignore visibility filtering, false otherwise
-     */
-    public static void setIgnore(boolean ignore) {
-        IGNORE_PERMISSION.set(ignore);
-    }
-
-    /**
      * Clear the ignore flag.
      */
     public static void clear() {
@@ -121,6 +103,15 @@ public class VisibleContext {
         boolean previousState = IGNORE_PERMISSION.get();
         IGNORE_PERMISSION.set(true);
         return () -> IGNORE_PERMISSION.set(previousState);
+    }
+
+    /**
+     * Check if visibility filtering should be ignored.
+     *
+     * @return true if visibility filtering should be ignored, false otherwise
+     */
+    public static boolean isIgnore() {
+        return IGNORE_PERMISSION.get();
     }
 
     /**
@@ -166,6 +157,15 @@ public class VisibleContext {
         try (Ignore ignored = ignore()) {
             FunctionKit.runUnwrapped(task);
         }
+    }
+
+    /**
+     * Set whether to ignore visibility filtering.
+     *
+     * @param ignore true to ignore visibility filtering, false otherwise
+     */
+    public static void setIgnore(boolean ignore) {
+        IGNORE_PERMISSION.set(ignore);
     }
 
     /**

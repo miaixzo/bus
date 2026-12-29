@@ -60,38 +60,6 @@ final class FormatNameFilterIterator<T extends ImageReaderWriterSpi> implements 
     }
 
     /**
-     * Executes the contains operation.
-     *
-     * @param names the names.
-     * @param name  the name.
-     * @return true if the condition is met; otherwise false.
-     */
-    private static boolean contains(String[] names, String name) {
-        for (int i = 0; i < names.length; i++) {
-            if (name.equalsIgnoreCase(names[i])) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Executes the advance operation.
-     */
-    private void advance() {
-        while (iter.hasNext()) {
-            T elt = iter.next();
-            if (contains(elt.getFormatNames(), formatName)) {
-                next = elt;
-                return;
-            }
-        }
-
-        next = null;
-    }
-
-    /**
      * Determines whether next.
      *
      * @return true if the condition is met; otherwise false.
@@ -122,6 +90,38 @@ final class FormatNameFilterIterator<T extends ImageReaderWriterSpi> implements 
     @Override
     public void remove() {
         throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Executes the advance operation.
+     */
+    private void advance() {
+        while (iter.hasNext()) {
+            T elt = iter.next();
+            if (contains(elt.getFormatNames(), formatName)) {
+                next = elt;
+                return;
+            }
+        }
+
+        next = null;
+    }
+
+    /**
+     * Executes the contains operation.
+     *
+     * @param names the names.
+     * @param name  the name.
+     * @return true if the condition is met; otherwise false.
+     */
+    private static boolean contains(String[] names, String name) {
+        for (int i = 0; i < names.length; i++) {
+            if (name.equalsIgnoreCase(names[i])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
 }

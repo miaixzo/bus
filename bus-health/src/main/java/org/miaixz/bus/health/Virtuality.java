@@ -117,67 +117,23 @@ public final class Virtuality {
     }
 
     /**
-     * Collects MAC addresses worth testing.
+     * Builds the model signature table.
      *
-     * @param networkIFs The interfaces to filter.
-     * @return The MAC addresses to test.
+     * @param props The signature properties.
+     * @return The ordered model table.
      */
-    private static List<String> candidateMacAddresses(List<NetworkIF> networkIFs) {
-        return networkIFs.stream().filter(nif -> !CONNECTOR_REPORTED || nif.isConnectorPresent())
-                .map(NetworkIF::getMacaddr).collect(Collectors.toList());
-    }
-
-    /**
-     * Matches a CPUID vendor string.
-     *
-     * @param vendor The processor vendor string.
-     * @param props  The signature table.
-     * @return The platform name, or an empty optional.
-     */
-    static Optional<String> matchCpuid(String vendor, Properties props) {
-        return Optional.ofNullable(props.getProperty(CPUID_PREFIX + vendor.trim()));
-    }
-
-    /**
-     * Matches a computer system manufacturer/model pair.
-     *
-     * @param manufacturer The manufacturer.
-     * @param model        The model.
-     * @param table        The signature table.
-     * @return The platform name, or an empty optional.
-     */
-    static Optional<String> matchSystem(String manufacturer, String model, List<Pair<String, String>> table) {
-        boolean ec2BareMetal = manufacturer.startsWith(EC2_MANUFACTURER) && model.contains(EC2_BARE_METAL);
-        String haystack = manufacturer + Symbol.C_SPACE + model;
-        for (Pair<String, String> signature : table) {
-            if (ec2BareMetal && EC2_MANUFACTURER.equals(signature.getLeft())) {
-                continue;
-            }
-            if (haystack.contains(signature.getLeft())) {
-                return Optional.of(signature.getRight());
-            }
-        }
-        return Optional.empty();
-    }
-
-    /**
-     * Matches MAC addresses against the OUI table.
-     *
-     * @param macAddresses The MAC addresses to test.
-     * @param props        The OUI table.
-     * @return The platform name, or an empty optional.
-     */
-    static Optional<String> matchMac(List<String> macAddresses, Properties props) {
-        for (String mac : macAddresses) {
-            String oui = extractOui(mac);
-            if (!oui.isEmpty()) {
-                String platform = props.getProperty(oui);
-                if (platform != null) {
-                    return Optional.of(platform);
+    static List<Pair<String, String>> buildModelTable(Properties props) {
+        List<Pair<String, String>> table = new ArrayList<>();
+        for (String key : props.stringPropertyNames()) {
+            if (key.startsWith(MODEL_PREFIX)) {
+                String value = props.getProperty(key);
+                if (value != null) {
+                    table.add(Pair.of(key.substring(MODEL_PREFIX.length()), value));
                 }
             }
         }
-        return Optional.empty();
+        table.sort(LONGEST_FIRST);
+        return table;
     }
 
     /**
@@ -204,23 +160,76 @@ public final class Virtuality {
     }
 
     /**
-     * Builds the model signature table.
+     * Matches a CPUID vendor string.
      *
-     * @param props The signature properties.
-     * @return The ordered model table.
+     * @param vendor The processor vendor string.
+     * @param props  The signature table.
+     * @return The platform name, or an empty optional.
      */
-    static List<Pair<String, String>> buildModelTable(Properties props) {
-        List<Pair<String, String>> table = new ArrayList<>();
-        for (String key : props.stringPropertyNames()) {
-            if (key.startsWith(MODEL_PREFIX)) {
-                String value = props.getProperty(key);
-                if (value != null) {
-                    table.add(Pair.of(key.substring(MODEL_PREFIX.length()), value));
+    static Optional<String> matchCpuid(String vendor, Properties props) {
+        return Optional.ofNullable(props.getProperty(CPUID_PREFIX + vendor.trim()));
+    }
+
+    /**
+     * Matches MAC addresses against the OUI table.
+     *
+     * @param macAddresses The MAC addresses to test.
+     * @param props        The OUI table.
+     * @return The platform name, or an empty optional.
+     */
+    static Optional<String> matchMac(List<String> macAddresses, Properties props) {
+        for (String mac : macAddresses) {
+            String oui = extractOui(mac);
+            if (!oui.isEmpty()) {
+                String platform = props.getProperty(oui);
+                if (platform != null) {
+                    return Optional.of(platform);
                 }
             }
         }
-        table.sort(LONGEST_FIRST);
-        return table;
+        return Optional.empty();
+    }
+
+    /**
+     * Matches a computer system manufacturer/model pair.
+     *
+     * @param manufacturer The manufacturer.
+     * @param model        The model.
+     * @param table        The signature table.
+     * @return The platform name, or an empty optional.
+     */
+    static Optional<String> matchSystem(String manufacturer, String model, List<Pair<String, String>> table) {
+        boolean ec2BareMetal = manufacturer.startsWith(EC2_MANUFACTURER) && model.contains(EC2_BARE_METAL);
+        String haystack = manufacturer + Symbol.C_SPACE + model;
+        for (Pair<String, String> signature : table) {
+            if (ec2BareMetal && EC2_MANUFACTURER.equals(signature.getLeft())) {
+                continue;
+            }
+            if (haystack.contains(signature.getLeft())) {
+                return Optional.of(signature.getRight());
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Collects MAC addresses worth testing.
+     *
+     * @param networkIFs The interfaces to filter.
+     * @return The MAC addresses to test.
+     */
+    private static List<String> candidateMacAddresses(List<NetworkIF> networkIFs) {
+        return networkIFs.stream().filter(nif -> !CONNECTOR_REPORTED || nif.isConnectorPresent())
+                .map(NetworkIF::getMacaddr).collect(Collectors.toList());
+    }
+
+    /**
+     * Reads VM MAC OUI signature properties.
+     *
+     * @return VM MAC OUI signature properties.
+     */
+    private static Properties queryMacProps() {
+        return Builder.readProperties(Builder._VM_MAC_ADDR_PROPERTIES);
     }
 
     /**
@@ -239,15 +248,6 @@ public final class Virtuality {
      */
     private static Properties queryVmProps() {
         return Builder.readProperties(Builder._VM_PROPERTIES);
-    }
-
-    /**
-     * Reads VM MAC OUI signature properties.
-     *
-     * @return VM MAC OUI signature properties.
-     */
-    private static Properties queryMacProps() {
-        return Builder.readProperties(Builder._VM_MAC_ADDR_PROPERTIES);
     }
 
 }

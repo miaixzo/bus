@@ -144,24 +144,6 @@ final class FreeBsdSoundCard extends AbstractSoundCard {
     }
 
     /**
-     * Parses the {@code %desc} and {@code %parent} lines of {@code sysctl dev.<driver>} output, keyed by device name.
-     *
-     * @param lines the lines emitted by {@code sysctl}
-     * @return each device's {@code desc} and {@code parent}
-     */
-    private static Map<String, Map<String, String>> parseDevices(List<String> lines) {
-        Map<String, Map<String, String>> devices = new HashMap<>();
-        for (String line : lines) {
-            Matcher m = DEV_SYSCTL.matcher(line.trim());
-            if (m.matches()) {
-                devices.computeIfAbsent(m.group(1) + m.group(2), k -> new HashMap<>())
-                        .put(m.group(3), m.group(4).trim());
-            }
-        }
-        return devices;
-    }
-
-    /**
      * Finds the parents not yet read that are devices rather than the bus that ends the walk.
      *
      * @param children the devices whose parents to look up
@@ -178,6 +160,24 @@ final class FreeBsdSoundCard extends AbstractSoundCard {
             }
         }
         return pending;
+    }
+
+    /**
+     * Parses the {@code %desc} and {@code %parent} lines of {@code sysctl dev.<driver>} output, keyed by device name.
+     *
+     * @param lines the lines emitted by {@code sysctl}
+     * @return each device's {@code desc} and {@code parent}
+     */
+    private static Map<String, Map<String, String>> parseDevices(List<String> lines) {
+        Map<String, Map<String, String>> devices = new HashMap<>();
+        for (String line : lines) {
+            Matcher m = DEV_SYSCTL.matcher(line.trim());
+            if (m.matches()) {
+                devices.computeIfAbsent(m.group(1) + m.group(2), k -> new HashMap<>())
+                        .put(m.group(3), m.group(4).trim());
+            }
+        }
+        return devices;
     }
 
     /**

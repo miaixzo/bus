@@ -30,14 +30,6 @@ import java.io.Closeable;
 public interface Producer extends Closeable {
 
     /**
-     * Sends a {@link Message} to the configured MQ topic or destination. The implementation of this method will handle
-     * the actual transmission of the message.
-     *
-     * @param message The {@link Message} object to be sent.
-     */
-    void send(Message message);
-
-    /**
      * Reports whether the broker adapter preserves headers in its native message metadata.
      *
      * @return whether header-bearing messages can be delivered intact
@@ -45,5 +37,13 @@ public interface Producer extends Closeable {
     default boolean headers() {
         return false;
     }
+
+    /**
+     * Sends a {@link Message} to the configured MQ topic or destination. The implementation of this method will handle
+     * the actual transmission of the message.
+     *
+     * @param message The {@link Message} object to be sent.
+     */
+    void send(Message message);
 
 }

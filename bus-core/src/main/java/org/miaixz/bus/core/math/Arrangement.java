@@ -108,6 +108,16 @@ public class Arrangement implements Serializable {
     }
 
     /**
+     * Returns an iterator for the permutations of length {@code m}.
+     *
+     * @param m The number of elements to select.
+     * @return An iterable for iterating over permutations.
+     */
+    public Iterable<String[]> iterate(final int m) {
+        return () -> new ArrangementIterator(datas, m);
+    }
+
+    /**
      * Selects all full permutations of the data (where $m = n$).
      *
      * @return A list of string arrays containing all full permutations.
@@ -198,16 +208,6 @@ public class Arrangement implements Serializable {
             result.addAll(select(m));
         }
         return result;
-    }
-
-    /**
-     * Returns an iterator for the permutations of length {@code m}.
-     *
-     * @param m The number of elements to select.
-     * @return An iterable for iterating over permutations.
-     */
-    public Iterable<String[]> iterate(final int m) {
-        return () -> new ArrangementIterator(datas, m);
     }
 
     /**

@@ -82,108 +82,6 @@ public class PopulateHandler<T> extends ScopedProviderHandler<T, PopulateConfig,
     }
 
     /**
-     * Returns the property scope key used to resolve populate configuration.
-     *
-     * @return the property scope key
-     */
-    @Override
-    protected String scope() {
-        return Args.POPULATE_KEY;
-    }
-
-    /**
-     * Captures the current thread-local populate configuration override.
-     *
-     * @return the captured configuration, or {@code null} when no override is active
-     */
-    @Override
-    protected PopulateConfig capture() {
-        Context.MapperConfig contextConfig = Context.getMapperConfig();
-        return contextConfig != null ? contextConfig.getPopulate() : null;
-    }
-
-    /**
-     * Returns the populate provider contract.
-     *
-     * @return the populate provider contract type
-     */
-    @Override
-    protected Class<PopulateProvider> type() {
-        return PopulateProvider.class;
-    }
-
-    /**
-     * Sets populate configuration properties and registers this handler when any populate configuration exists.
-     * <p>
-     * A datasource-specific populate block may target a datasource that is not active while the handler is being built.
-     * In that case the default configuration remains empty, but the handler still needs to be registered so runtime
-     * datasource-specific resolution can apply later.
-     *
-     * @param properties mapper configuration properties
-     * @return {@code true} when this handler should be registered
-     */
-    @Override
-    public boolean setProperties(Properties properties) {
-        if (properties == null) {
-            return false;
-        }
-        this.properties = properties;
-        PopulateProvider provider = getProvider(properties, type());
-        this.config = resolve(getDatasourceKey(), properties, provider);
-        return this.config != null || hasAnyPopulateProperties(properties);
-    }
-
-    /**
-     * Returns whether populate configuration requires a populate provider.
-     * <p>
-     * Time fields annotated with {@link Created} or {@link Modified} do not need a provider. The provider is only
-     * needed for operator fields annotated with {@link Creator} or {@link Modifier}.
-     *
-     * @return {@code false}
-     */
-    @Override
-    protected boolean requiresProvider() {
-        return false;
-    }
-
-    /**
-     * Resolves populate configuration from properties for a specific datasource.
-     *
-     * @param datasourceKey the datasource key
-     * @param properties    the properties
-     * @param provider      the populate provider
-     * @return the populate configuration
-     */
-    @Override
-    protected PopulateConfig resolve(String datasourceKey, Properties properties, PopulateProvider provider) {
-        if (provider == null && !hasPopulateProperties(datasourceKey, properties)) {
-            return null;
-        }
-        String sharedPrefix = Args.SHARED_KEY + Symbol.DOT + Args.POPULATE_KEY + Symbol.DOT;
-        String dsPrefix = datasourceKey + Symbol.DOT + Args.POPULATE_KEY + Symbol.DOT;
-
-        boolean created = Boolean.parseBoolean(
-                properties.getProperty(
-                        dsPrefix + Audit.Fields.created,
-                        properties.getProperty(sharedPrefix + Audit.Fields.created, Normal.TRUE)));
-        boolean modified = Boolean.parseBoolean(
-                properties.getProperty(
-                        dsPrefix + Audit.Fields.modified,
-                        properties.getProperty(sharedPrefix + Audit.Fields.modified, Normal.TRUE)));
-        boolean creator = Boolean.parseBoolean(
-                properties.getProperty(
-                        dsPrefix + Audit.Fields.creator,
-                        properties.getProperty(sharedPrefix + Audit.Fields.creator, Normal.TRUE)));
-        boolean modifier = Boolean.parseBoolean(
-                properties.getProperty(
-                        dsPrefix + Audit.Fields.modifier,
-                        properties.getProperty(sharedPrefix + Audit.Fields.modifier, Normal.TRUE)));
-
-        return PopulateConfig.builder().created(created).modified(modified).creator(creator).modifier(modifier)
-                .provider(provider).build();
-    }
-
-    /**
      * Returns the execution order for the populate handler in the mapper interceptor chain.
      *
      * @return the handler order value
@@ -240,10 +138,132 @@ public class PopulateHandler<T> extends ScopedProviderHandler<T, PopulateConfig,
     }
 
     /**
+     * Sets populate configuration properties and registers this handler when any populate configuration exists.
+     * <p>
+     * A datasource-specific populate block may target a datasource that is not active while the handler is being built.
+     * In that case the default configuration remains empty, but the handler still needs to be registered so runtime
+     * datasource-specific resolution can apply later.
+     *
+     * @param properties mapper configuration properties
+     * @return {@code true} when this handler should be registered
+     */
+    @Override
+    public boolean setProperties(Properties properties) {
+        if (properties == null) {
+            return false;
+        }
+        this.properties = properties;
+        PopulateProvider provider = getProvider(properties, type());
+        this.config = resolve(getDatasourceKey(), properties, provider);
+        return this.config != null || hasAnyPopulateProperties(properties);
+    }
+
+    /**
+     * Captures the current thread-local populate configuration override.
+     *
+     * @return the captured configuration, or {@code null} when no override is active
+     */
+    @Override
+    protected PopulateConfig capture() {
+        Context.MapperConfig contextConfig = Context.getMapperConfig();
+        return contextConfig != null ? contextConfig.getPopulate() : null;
+    }
+
+    /**
+     * Returns whether populate configuration requires a populate provider.
+     * <p>
+     * Time fields annotated with {@link Created} or {@link Modified} do not need a provider. The provider is only
+     * needed for operator fields annotated with {@link Creator} or {@link Modifier}.
+     *
+     * @return {@code false}
+     */
+    @Override
+    protected boolean requiresProvider() {
+        return false;
+    }
+
+    /**
+     * Resolves populate configuration from properties for a specific datasource.
+     *
+     * @param datasourceKey the datasource key
+     * @param properties    the properties
+     * @param provider      the populate provider
+     * @return the populate configuration
+     */
+    @Override
+    protected PopulateConfig resolve(String datasourceKey, Properties properties, PopulateProvider provider) {
+        if (provider == null && !hasPopulateProperties(datasourceKey, properties)) {
+            return null;
+        }
+        String sharedPrefix = Args.SHARED_KEY + Symbol.DOT + Args.POPULATE_KEY + Symbol.DOT;
+        String dsPrefix = datasourceKey + Symbol.DOT + Args.POPULATE_KEY + Symbol.DOT;
+
+        boolean created = Boolean.parseBoolean(
+                properties.getProperty(
+                        dsPrefix + Audit.Fields.created,
+                        properties.getProperty(sharedPrefix + Audit.Fields.created, Normal.TRUE)));
+        boolean modified = Boolean.parseBoolean(
+                properties.getProperty(
+                        dsPrefix + Audit.Fields.modified,
+                        properties.getProperty(sharedPrefix + Audit.Fields.modified, Normal.TRUE)));
+        boolean creator = Boolean.parseBoolean(
+                properties.getProperty(
+                        dsPrefix + Audit.Fields.creator,
+                        properties.getProperty(sharedPrefix + Audit.Fields.creator, Normal.TRUE)));
+        boolean modifier = Boolean.parseBoolean(
+                properties.getProperty(
+                        dsPrefix + Audit.Fields.modifier,
+                        properties.getProperty(sharedPrefix + Audit.Fields.modifier, Normal.TRUE)));
+
+        return PopulateConfig.builder().created(created).modified(modified).creator(creator).modifier(modifier)
+                .provider(provider).build();
+    }
+
+    /**
+     * Returns the property scope key used to resolve populate configuration.
+     *
+     * @return the property scope key
+     */
+    @Override
+    protected String scope() {
+        return Args.POPULATE_KEY;
+    }
+
+    /**
+     * Returns the populate provider contract.
+     *
+     * @return the populate provider contract type
+     */
+    @Override
+    protected Class<PopulateProvider> type() {
+        return PopulateProvider.class;
+    }
+
+    /**
      * Clear metadata cache (no-op since we don't cache builders anymore).
      */
     public void clear() {
         // No-op: builder is created on-demand per SQL execution
+    }
+
+    /**
+     * Tests whether any datasource scope declares populate-specific configuration.
+     *
+     * @param properties mapper configuration properties
+     * @return {@code true} when any populate configuration is present
+     */
+    private boolean hasAnyPopulateProperties(Properties properties) {
+        if (properties == null) {
+            return false;
+        }
+        String marker = Symbol.DOT + Args.POPULATE_KEY + Symbol.DOT;
+        String rootPrefix = Args.POPULATE_KEY + Symbol.DOT;
+        for (String key : properties.stringPropertyNames()) {
+            if (key.contains(marker) || key.startsWith(rootPrefix)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -261,26 +281,6 @@ public class PopulateHandler<T> extends ScopedProviderHandler<T, PopulateConfig,
         String dsPrefix = datasourceKey + Symbol.DOT + Args.POPULATE_KEY + Symbol.DOT;
         for (String key : properties.stringPropertyNames()) {
             if (key.startsWith(dsPrefix) || key.startsWith(sharedPrefix)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Tests whether any datasource scope declares populate-specific configuration.
-     *
-     * @param properties mapper configuration properties
-     * @return {@code true} when any populate configuration is present
-     */
-    private boolean hasAnyPopulateProperties(Properties properties) {
-        if (properties == null) {
-            return false;
-        }
-        String marker = Symbol.DOT + Args.POPULATE_KEY + Symbol.DOT;
-        String rootPrefix = Args.POPULATE_KEY + Symbol.DOT;
-        for (String key : properties.stringPropertyNames()) {
-            if (key.contains(marker) || key.startsWith(rootPrefix)) {
                 return true;
             }
         }

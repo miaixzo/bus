@@ -40,32 +40,6 @@ public final class ColorMapEdits {
     }
 
     /**
-     * Moves every stop linearly from the map's default range onto {@code [newMin, newMax]}. A non-relative domain takes
-     * the new range; a relative one keeps {@code [0, 1]} and the target is clamped into it.
-     *
-     * @param map    color map to sample or transform
-     * @param newMin new minimum domain value
-     * @param newMax new maximum domain value
-     * @return color map with stops rescaled onto the requested range
-     */
-    public static ColorMap rescaled(ColorMap map, double newMin, double newMax) {
-        ColorMapDomain domain = map.domain();
-        double lo = domain.isRelative() ? Math.max(0.0, newMin) : newMin;
-        double hi = domain.isRelative() ? Math.min(1.0, newMax) : newMax;
-        if (!(hi > lo)) {
-            throw new IllegalArgumentException("Range must have max > min: [" + lo + ", " + hi + Symbol.BRACKET_RIGHT);
-        }
-        double scale = (hi - lo) / domain.span();
-        var stops = new ArrayList<ColorStop>(map.stops().size());
-        for (ColorStop stop : map.stops()) {
-            stops.add(stop.withPosition(lo + (stop.position() - domain.min()) * scale));
-        }
-        ColorMapDomain target = domain.isRelative() ? domain
-                : new ColorMapDomain(domain.kind(), domain.unit(), lo, hi, domain.reference());
-        return map.toBuilder().domain(target).stops(stops).build();
-    }
-
-    /**
      * The map spread over the physical range {@code [min, max]} of an absolute domain in {@code
      * unit}; a map already anchored to values (absolute or fixed domain) is returned as is.
      *
@@ -117,27 +91,63 @@ public final class ColorMapEdits {
     }
 
     /**
-     * Replaces the alpha curve by a ramp from fully transparent at {@code transparentBelow} to fully opaque at
-     * {@code opaqueFrom}; equal values make a hard edge. Colors are untouched.
+     * Same stops, evenly spread over the default range; useful after pasting a color list.
      *
-     * @param map              color map to sample or transform
-     * @param transparentBelow domain value at or below which opacity is zero
-     * @param opaqueFrom       domain value at or above which opacity is one
-     * @return color map with the replacement opacity threshold curve
+     * @param map color map to sample or transform
+     * @return color map with the existing stops evenly distributed across the default range
      */
-    public static ColorMap withThreshold(ColorMap map, double transparentBelow, double opaqueFrom) {
-        if (opaqueFrom < transparentBelow) {
-            throw new IllegalArgumentException("opaqueFrom must not be below transparentBelow");
+    public static ColorMap evenlySpaced(ColorMap map) {
+        List<ColorStop> stops = map.stops();
+        int n = stops.size();
+        var spread = new ArrayList<ColorStop>(n);
+        for (int i = 0; i < n; i++) {
+            double f = n == 1 ? 0.0 : (double) i / (n - 1);
+            spread.add(stops.get(i).withPosition(map.domain().denormalize(f)));
         }
-        var stops = new ArrayList<ColorStop>();
+        return map.toBuilder().stops(spread).build();
+    }
+
+    /**
+     * Moves every stop linearly from the map's default range onto {@code [newMin, newMax]}. A non-relative domain takes
+     * the new range; a relative one keeps {@code [0, 1]} and the target is clamped into it.
+     *
+     * @param map    color map to sample or transform
+     * @param newMin new minimum domain value
+     * @param newMax new maximum domain value
+     * @return color map with stops rescaled onto the requested range
+     */
+    public static ColorMap rescaled(ColorMap map, double newMin, double newMax) {
+        ColorMapDomain domain = map.domain();
+        double lo = domain.isRelative() ? Math.max(0.0, newMin) : newMin;
+        double hi = domain.isRelative() ? Math.min(1.0, newMax) : newMax;
+        if (!(hi > lo)) {
+            throw new IllegalArgumentException("Range must have max > min: [" + lo + ", " + hi + Symbol.BRACKET_RIGHT);
+        }
+        double scale = (hi - lo) / domain.span();
+        var stops = new ArrayList<ColorStop>(map.stops().size());
         for (ColorStop stop : map.stops()) {
-            if (stop.hasColor()) {
-                stops.add(stop.withAlpha(null));
-            }
+            stops.add(stop.withPosition(lo + (stop.position() - domain.min()) * scale));
         }
-        stops.add(ColorStop.ofAlpha(transparentBelow, 0f));
-        stops.add(ColorStop.ofAlpha(opaqueFrom, 1f));
-        return map.toBuilder().type(ColorMapType.TRANSFER).stops(stops).build();
+        ColorMapDomain target = domain.isRelative() ? domain
+                : new ColorMapDomain(domain.kind(), domain.unit(), lo, hi, domain.reference());
+        return map.toBuilder().domain(target).stops(stops).build();
+    }
+
+    /**
+     * Removes the stop at {@code index} of the sorted stop list.
+     *
+     * @param map   color map to sample or transform
+     * @param index index of the sorted color stop to edit
+     * @return color map with the selected stop removed
+     * @throws IllegalArgumentException when it is the last stop
+     */
+    public static ColorMap withoutStop(ColorMap map, int index) {
+        if (map.stops().size() == 1) {
+            throw new IllegalArgumentException("A color map keeps at least one stop");
+        }
+        var stops = new ArrayList<>(map.stops());
+        stops.remove(index);
+        return map.toBuilder().stops(stops).build();
     }
 
     /**
@@ -200,37 +210,27 @@ public final class ColorMapEdits {
     }
 
     /**
-     * Removes the stop at {@code index} of the sorted stop list.
+     * Replaces the alpha curve by a ramp from fully transparent at {@code transparentBelow} to fully opaque at
+     * {@code opaqueFrom}; equal values make a hard edge. Colors are untouched.
      *
-     * @param map   color map to sample or transform
-     * @param index index of the sorted color stop to edit
-     * @return color map with the selected stop removed
-     * @throws IllegalArgumentException when it is the last stop
+     * @param map              color map to sample or transform
+     * @param transparentBelow domain value at or below which opacity is zero
+     * @param opaqueFrom       domain value at or above which opacity is one
+     * @return color map with the replacement opacity threshold curve
      */
-    public static ColorMap withoutStop(ColorMap map, int index) {
-        if (map.stops().size() == 1) {
-            throw new IllegalArgumentException("A color map keeps at least one stop");
+    public static ColorMap withThreshold(ColorMap map, double transparentBelow, double opaqueFrom) {
+        if (opaqueFrom < transparentBelow) {
+            throw new IllegalArgumentException("opaqueFrom must not be below transparentBelow");
         }
-        var stops = new ArrayList<>(map.stops());
-        stops.remove(index);
-        return map.toBuilder().stops(stops).build();
-    }
-
-    /**
-     * Same stops, evenly spread over the default range; useful after pasting a color list.
-     *
-     * @param map color map to sample or transform
-     * @return color map with the existing stops evenly distributed across the default range
-     */
-    public static ColorMap evenlySpaced(ColorMap map) {
-        List<ColorStop> stops = map.stops();
-        int n = stops.size();
-        var spread = new ArrayList<ColorStop>(n);
-        for (int i = 0; i < n; i++) {
-            double f = n == 1 ? 0.0 : (double) i / (n - 1);
-            spread.add(stops.get(i).withPosition(map.domain().denormalize(f)));
+        var stops = new ArrayList<ColorStop>();
+        for (ColorStop stop : map.stops()) {
+            if (stop.hasColor()) {
+                stops.add(stop.withAlpha(null));
+            }
         }
-        return map.toBuilder().stops(spread).build();
+        stops.add(ColorStop.ofAlpha(transparentBelow, 0f));
+        stops.add(ColorStop.ofAlpha(opaqueFrom, 1f));
+        return map.toBuilder().type(ColorMapType.TRANSFER).stops(stops).build();
     }
 
 }

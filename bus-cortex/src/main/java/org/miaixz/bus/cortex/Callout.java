@@ -61,17 +61,6 @@ public class Callout {
     private static final DataCodec<String> TEXT_CODEC = new DataCodec<>() {
 
         /**
-         * Encodes text as a UTF-8 payload.
-         *
-         * @param value text value
-         * @return encoded payload
-         */
-        @Override
-        public Payload encode(String value) {
-            return Payload.of(value == null ? Normal.EMPTY : value, Charset.UTF_8);
-        }
-
-        /**
          * Decodes a payload using strict UTF-8 validation.
          *
          * @param payload encoded payload
@@ -80,6 +69,17 @@ public class Callout {
         @Override
         public String decode(Payload payload) {
             return decodeText(payload);
+        }
+
+        /**
+         * Encodes text as a UTF-8 payload.
+         *
+         * @param value text value
+         * @return encoded payload
+         */
+        @Override
+        public Payload encode(String value) {
+            return Payload.of(value == null ? Normal.EMPTY : value, Charset.UTF_8);
         }
 
         /**
@@ -99,6 +99,22 @@ public class Callout {
      */
     public Callout() {
         // No initialization required.
+    }
+
+    /**
+     * Returns a diagnostics snapshot for the shared HTTP client pool.
+     *
+     * @return callout diagnostics snapshot
+     */
+    public static DiagnosticsSnapshot diagnostics() {
+        List<Long> timeoutBuckets = new ArrayList<>(CLIENTS.keySet());
+        Collections.sort(timeoutBuckets);
+        DiagnosticsSnapshot snapshot = new DiagnosticsSnapshot();
+        snapshot.setComponent("callout");
+        snapshot.setStatus("running");
+        snapshot.setMetrics(Map.of("clientCount", CLIENTS.size(), "timeoutBuckets", List.copyOf(timeoutBuckets)));
+        snapshot.setUpdatedAt(DateKit.current());
+        return snapshot;
     }
 
     /**
@@ -152,36 +168,6 @@ public class Callout {
     }
 
     /**
-     * Returns a diagnostics snapshot for the shared HTTP client pool.
-     *
-     * @return callout diagnostics snapshot
-     */
-    public static DiagnosticsSnapshot diagnostics() {
-        List<Long> timeoutBuckets = new ArrayList<>(CLIENTS.keySet());
-        Collections.sort(timeoutBuckets);
-        DiagnosticsSnapshot snapshot = new DiagnosticsSnapshot();
-        snapshot.setComponent("callout");
-        snapshot.setStatus("running");
-        snapshot.setMetrics(Map.of("clientCount", CLIENTS.size(), "timeoutBuckets", List.copyOf(timeoutBuckets)));
-        snapshot.setUpdatedAt(DateKit.current());
-        return snapshot;
-    }
-
-    /**
-     * Returns a shared HTTP client for the normalized timeout bucket, serialized with pool detachment. The caller
-     * performs its HTTP request after the pool monitor has been released.
-     *
-     * @param timeoutMs requested timeout in milliseconds, clamped to at least 1
-     * @return reusable HTTP client
-     */
-    private static Client client(long timeoutMs) {
-        long normalizedTimeout = Math.max(1L, timeoutMs);
-        synchronized (CLIENTS) {
-            return CLIENTS.computeIfAbsent(normalizedTimeout, Client::new);
-        }
-    }
-
-    /**
      * Converts one local HTTP result into the small immutable response snapshot used by callers.
      *
      * @param result raw HTTP execution result
@@ -198,19 +184,17 @@ public class Callout {
     }
 
     /**
-     * Extracts a stable failure message from one failed HTTP execution result.
+     * Returns a shared HTTP client for the normalized timeout bucket, serialized with pool detachment. The caller
+     * performs its HTTP request after the pool monitor has been released.
      *
-     * @param result failed execution result
-     * @return best-effort failure message
+     * @param timeoutMs requested timeout in milliseconds, clamped to at least 1
+     * @return reusable HTTP client
      */
-    private static String failureMessage(Result result) {
-        if (result == null) {
-            return Normal.UNKNOWN;
+    private static Client client(long timeoutMs) {
+        long normalizedTimeout = Math.max(1L, timeoutMs);
+        synchronized (CLIENTS) {
+            return CLIENTS.computeIfAbsent(normalizedTimeout, Client::new);
         }
-        if (result.error() != null && result.error().getMessage() != null && !result.error().getMessage().isBlank()) {
-            return result.error().getMessage();
-        }
-        return result.state() == null ? Normal.UNKNOWN : result.state().name();
     }
 
     /**
@@ -231,6 +215,22 @@ public class Callout {
     }
 
     /**
+     * Extracts a stable failure message from one failed HTTP execution result.
+     *
+     * @param result failed execution result
+     * @return best-effort failure message
+     */
+    private static String failureMessage(Result result) {
+        if (result == null) {
+            return Normal.UNKNOWN;
+        }
+        if (result.error() != null && result.error().getMessage() != null && !result.error().getMessage().isBlank()) {
+            return result.error().getMessage();
+        }
+        return result.state() == null ? Normal.UNKNOWN : result.state().name();
+    }
+
+    /**
      * Returns whether a failure came from a timeout path.
      *
      * @param error failure candidate
@@ -238,6 +238,39 @@ public class Callout {
      */
     private static boolean isTimeout(Throwable error) {
         return ExceptionKit.isCausedBy(error, TimeoutException.class, java.util.concurrent.TimeoutException.class);
+    }
+
+    /**
+     * Cortex-local HTTP execution result.
+     *
+     * @param state  execution state
+     * @param status response status, or 0 when no status was available
+     * @param body   decoded response body
+     * @param error  failure cause
+     */
+    private record Result(ResultState state, int status, String body, Throwable error) {
+
+    }
+
+    /**
+     * Small immutable HTTP response snapshot used by runtime callers.
+     *
+     * @param statusCode   HTTP status code, or {@code 0} when no response was received
+     * @param body         response body snapshot
+     * @param errorMessage transport or timeout failure message
+     * @param timeout      whether the request timed out before receiving a response
+     */
+    public record Response(int statusCode, String body, String errorMessage, boolean timeout) {
+
+        /**
+         * Returns whether the response status code indicates success.
+         *
+         * @return {@code true} when the response is in the 2xx range
+         */
+        public boolean successful() {
+            return statusCode >= Http.Status.OK && statusCode < Http.Status.MULTIPLE_CHOICES;
+        }
+
     }
 
     /**
@@ -291,25 +324,31 @@ public class Callout {
         }
 
         /**
-         * Executes one GET request.
-         *
-         * @param url target URL
-         * @return local result snapshot
+         * Cancels active calls and closes current fabric resources without making shutdown fragile.
          */
-        private Result get(String url) {
-            return execute(() -> Fabric.http(context).get(url).build().call());
-        }
-
-        /**
-         * Executes one JSON POST request.
-         *
-         * @param url  target URL
-         * @param body request body
-         * @return local result snapshot
-         */
-        private Result postJson(String url, String body) {
-            return execute(
-                    () -> Fabric.http(context).post(url).json(body == null ? Normal.EMPTY : body).build().call());
+        private void closeQuietly() {
+            RuntimeException failure = null;
+            for (Call<HttpResponse> call : calls) {
+                try {
+                    call.cancel();
+                } catch (RuntimeException e) {
+                    failure = e;
+                }
+            }
+            calls.clear();
+            try {
+                context.close();
+            } catch (RuntimeException e) {
+                failure = e;
+            }
+            if (failure != null) {
+                Logger.warn(
+                        false,
+                        "Cortex",
+                        failure,
+                        "Callout HTTP client close failed: exception={}",
+                        failure.getClass().getSimpleName());
+            }
         }
 
         /**
@@ -342,64 +381,25 @@ public class Callout {
         }
 
         /**
-         * Cancels active calls and closes current fabric resources without making shutdown fragile.
+         * Executes one GET request.
+         *
+         * @param url target URL
+         * @return local result snapshot
          */
-        private void closeQuietly() {
-            RuntimeException failure = null;
-            for (Call<HttpResponse> call : calls) {
-                try {
-                    call.cancel();
-                } catch (RuntimeException e) {
-                    failure = e;
-                }
-            }
-            calls.clear();
-            try {
-                context.close();
-            } catch (RuntimeException e) {
-                failure = e;
-            }
-            if (failure != null) {
-                Logger.warn(
-                        false,
-                        "Cortex",
-                        failure,
-                        "Callout HTTP client close failed: exception={}",
-                        failure.getClass().getSimpleName());
-            }
+        private Result get(String url) {
+            return execute(() -> Fabric.http(context).get(url).build().call());
         }
 
-    }
-
-    /**
-     * Cortex-local HTTP execution result.
-     *
-     * @param state  execution state
-     * @param status response status, or 0 when no status was available
-     * @param body   decoded response body
-     * @param error  failure cause
-     */
-    private record Result(ResultState state, int status, String body, Throwable error) {
-
-    }
-
-    /**
-     * Small immutable HTTP response snapshot used by runtime callers.
-     *
-     * @param statusCode   HTTP status code, or {@code 0} when no response was received
-     * @param body         response body snapshot
-     * @param errorMessage transport or timeout failure message
-     * @param timeout      whether the request timed out before receiving a response
-     */
-    public record Response(int statusCode, String body, String errorMessage, boolean timeout) {
-
         /**
-         * Returns whether the response status code indicates success.
+         * Executes one JSON POST request.
          *
-         * @return {@code true} when the response is in the 2xx range
+         * @param url  target URL
+         * @param body request body
+         * @return local result snapshot
          */
-        public boolean successful() {
-            return statusCode >= Http.Status.OK && statusCode < Http.Status.MULTIPLE_CHOICES;
+        private Result postJson(String url, String body) {
+            return execute(
+                    () -> Fabric.http(context).post(url).json(body == null ? Normal.EMPTY : body).build().call());
         }
 
     }

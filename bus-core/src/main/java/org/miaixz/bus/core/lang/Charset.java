@@ -188,42 +188,6 @@ public class Charset {
     }
 
     /**
-     * Parses a character set name into a {@link java.nio.charset.Charset} object. If parsing fails or the name is
-     * blank, the system's default character set is returned.
-     *
-     * @param charsetName The name of the character set. If {@code null} or empty, the default character set is used.
-     * @return A {@link java.nio.charset.Charset} object.
-     */
-    public static java.nio.charset.Charset parse(final String charsetName) {
-        return parse(charsetName, java.nio.charset.Charset.defaultCharset());
-    }
-
-    /**
-     * Parses a character set name into a {@link java.nio.charset.Charset} object. If parsing fails or the name is
-     * blank, the specified default character set is returned.
-     *
-     * @param charsetName    The name of the character set. If {@code null} or empty, the default character set is used.
-     * @param defaultCharset The default character set to use if parsing fails.
-     * @return A {@link java.nio.charset.Charset} object.
-     */
-    public static java.nio.charset.Charset parse(
-            final String charsetName,
-            final java.nio.charset.Charset defaultCharset) {
-        if (StringKit.isBlank(charsetName)) {
-            return defaultCharset;
-        }
-
-        java.nio.charset.Charset result;
-        try {
-            result = java.nio.charset.Charset.forName(charsetName);
-        } catch (final UnsupportedCharsetException e) {
-            result = defaultCharset;
-        }
-
-        return result;
-    }
-
-    /**
      * Converts the character set encoding of a string.
      *
      * @param source      The input string.
@@ -288,25 +252,12 @@ public class Charset {
     }
 
     /**
-     * Returns the name of the system's default character set. If the operating system is Windows, it defaults to GBK;
-     * otherwise, it uses the value from {@link java.nio.charset.Charset#defaultCharset()}.
-     *
-     * @return The name of the system's default character set.
-     * @see java.nio.charset.Charset#defaultCharset()
-     */
-    public static String systemCharsetName() {
-        return systemCharset().name();
-    }
-
-    /**
-     * Returns the system's default character set. If the operating system is Windows, it defaults to GBK; otherwise, it
-     * uses the value from {@link java.nio.charset.Charset#defaultCharset()}.
+     * Returns the system's default character set.
      *
      * @return The system's default character set.
-     * @see java.nio.charset.Charset#defaultCharset()
      */
-    public static java.nio.charset.Charset systemCharset() {
-        return FileKit.isWindows() ? GBK : defaultCharset();
+    public static java.nio.charset.Charset defaultCharset() {
+        return java.nio.charset.Charset.defaultCharset();
     }
 
     /**
@@ -316,15 +267,6 @@ public class Charset {
      */
     public static String defaultCharsetName() {
         return defaultCharset().name();
-    }
-
-    /**
-     * Returns the system's default character set.
-     *
-     * @return The system's default character set.
-     */
-    public static java.nio.charset.Charset defaultCharset() {
-        return java.nio.charset.Charset.defaultCharset();
     }
 
     /**
@@ -359,18 +301,6 @@ public class Charset {
     }
 
     /**
-     * Creates a new {@link CharsetEncoder} instance configured with the specified character set and error handling
-     * action.
-     *
-     * @param charset The character set to use, must not be {@code null}.
-     * @param action  The action to take for malformed input and unmappable characters, must not be {@code null}.
-     * @return A configured {@link CharsetEncoder} instance.
-     */
-    public static CharsetEncoder newEncoder(final java.nio.charset.Charset charset, final CodingErrorAction action) {
-        return Assert.notNull(charset).newEncoder().onMalformedInput(action).onUnmappableCharacter(action);
-    }
-
-    /**
      * Creates a new {@link CharsetDecoder} instance configured with the specified character set and error handling
      * action.
      *
@@ -383,6 +313,76 @@ public class Charset {
         return Assert.notNull(charset).newDecoder().onMalformedInput(action).onUnmappableCharacter(action)
                 // Sets the replacement string when an undecodable character is encountered
                 .replaceWith(Symbol.QUESTION_MARK);
+    }
+
+    /**
+     * Creates a new {@link CharsetEncoder} instance configured with the specified character set and error handling
+     * action.
+     *
+     * @param charset The character set to use, must not be {@code null}.
+     * @param action  The action to take for malformed input and unmappable characters, must not be {@code null}.
+     * @return A configured {@link CharsetEncoder} instance.
+     */
+    public static CharsetEncoder newEncoder(final java.nio.charset.Charset charset, final CodingErrorAction action) {
+        return Assert.notNull(charset).newEncoder().onMalformedInput(action).onUnmappableCharacter(action);
+    }
+
+    /**
+     * Parses a character set name into a {@link java.nio.charset.Charset} object. If parsing fails or the name is
+     * blank, the system's default character set is returned.
+     *
+     * @param charsetName The name of the character set. If {@code null} or empty, the default character set is used.
+     * @return A {@link java.nio.charset.Charset} object.
+     */
+    public static java.nio.charset.Charset parse(final String charsetName) {
+        return parse(charsetName, java.nio.charset.Charset.defaultCharset());
+    }
+
+    /**
+     * Parses a character set name into a {@link java.nio.charset.Charset} object. If parsing fails or the name is
+     * blank, the specified default character set is returned.
+     *
+     * @param charsetName    The name of the character set. If {@code null} or empty, the default character set is used.
+     * @param defaultCharset The default character set to use if parsing fails.
+     * @return A {@link java.nio.charset.Charset} object.
+     */
+    public static java.nio.charset.Charset parse(
+            final String charsetName,
+            final java.nio.charset.Charset defaultCharset) {
+        if (StringKit.isBlank(charsetName)) {
+            return defaultCharset;
+        }
+
+        java.nio.charset.Charset result;
+        try {
+            result = java.nio.charset.Charset.forName(charsetName);
+        } catch (final UnsupportedCharsetException e) {
+            result = defaultCharset;
+        }
+
+        return result;
+    }
+
+    /**
+     * Returns the system's default character set. If the operating system is Windows, it defaults to GBK; otherwise, it
+     * uses the value from {@link java.nio.charset.Charset#defaultCharset()}.
+     *
+     * @return The system's default character set.
+     * @see java.nio.charset.Charset#defaultCharset()
+     */
+    public static java.nio.charset.Charset systemCharset() {
+        return FileKit.isWindows() ? GBK : defaultCharset();
+    }
+
+    /**
+     * Returns the name of the system's default character set. If the operating system is Windows, it defaults to GBK;
+     * otherwise, it uses the value from {@link java.nio.charset.Charset#defaultCharset()}.
+     *
+     * @return The name of the system's default character set.
+     * @see java.nio.charset.Charset#defaultCharset()
+     */
+    public static String systemCharsetName() {
+        return systemCharset().name();
     }
 
 }

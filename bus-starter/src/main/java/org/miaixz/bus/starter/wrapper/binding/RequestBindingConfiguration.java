@@ -61,6 +61,31 @@ public class RequestBindingConfiguration {
     }
 
     /**
+     * Installs native model-attribute identity binding without eagerly creating request-binding collaborators.
+     *
+     * @param resolver lazy shared request-object resolver lookup
+     * @return native model-attribute adapter and MVC post-processor
+     */
+    @Bean
+    @ConditionalOnMissingBean(RequestWebMvcConfigurer.ModelAttributeResolver.class)
+    public static RequestWebMvcConfigurer.ModelAttributeResolver authorizeModelAttributeResolver(
+            ObjectProvider<RequestObjectArgumentResolver> resolver) {
+        return new RequestWebMvcConfigurer.ModelAttributeResolver(resolver);
+    }
+
+    /**
+     * Registers context identity binding for native Spring request bodies and typed body collections.
+     *
+     * @param resolver shared request-object resolver
+     * @return advice applying identity before request-body validation
+     */
+    @Bean
+    @ConditionalOnMissingBean(AuthorizeRequestBodyAdvice.class)
+    public AuthorizeRequestBodyAdvice authorizeRequestBodyAdvice(RequestObjectArgumentResolver resolver) {
+        return new AuthorizeRequestBodyAdvice(resolver);
+    }
+
+    /**
      * Creates the request binding options.
      *
      * @return immutable options controlling request-object binding
@@ -92,31 +117,6 @@ public class RequestBindingConfiguration {
         return new RequestObjectArgumentResolver(new AutoBindingTypeMatcher(), options,
                 () -> providers.getIfAvailable(JsonFactory::get), new JsonReadOptions(messages.typeFilter(factory)),
                 web.requestBodyLimit(options));
-    }
-
-    /**
-     * Registers context identity binding for native Spring request bodies and typed body collections.
-     *
-     * @param resolver shared request-object resolver
-     * @return advice applying identity before request-body validation
-     */
-    @Bean
-    @ConditionalOnMissingBean(AuthorizeRequestBodyAdvice.class)
-    public AuthorizeRequestBodyAdvice authorizeRequestBodyAdvice(RequestObjectArgumentResolver resolver) {
-        return new AuthorizeRequestBodyAdvice(resolver);
-    }
-
-    /**
-     * Installs native model-attribute identity binding without eagerly creating request-binding collaborators.
-     *
-     * @param resolver lazy shared request-object resolver lookup
-     * @return native model-attribute adapter and MVC post-processor
-     */
-    @Bean
-    @ConditionalOnMissingBean(RequestWebMvcConfigurer.ModelAttributeResolver.class)
-    public static RequestWebMvcConfigurer.ModelAttributeResolver authorizeModelAttributeResolver(
-            ObjectProvider<RequestObjectArgumentResolver> resolver) {
-        return new RequestWebMvcConfigurer.ModelAttributeResolver(resolver);
     }
 
     /**

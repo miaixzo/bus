@@ -70,6 +70,66 @@ public class Firebird extends AbstractDialect {
     }
 
     /**
+     * Builds the DDL used to add a column to an existing table.
+     *
+     * @param table  the mapper table metadata
+     * @param column the mapper column metadata
+     * @return the generated add-column SQL
+     */
+    @Override
+    public String addColumn(TableMeta table, ColumnMeta column) {
+        return "ALTER TABLE " + tableName(table) + " ADD " + columnDefinition(column);
+    }
+
+    /**
+     * Builds paginated SQL by injecting Firebird {@code FIRST/SKIP} clauses after the {@code SELECT} keyword.
+     *
+     * @param originalSql the original SQL statement
+     * @param pageable    the requested pagination information
+     * @return the paginated SQL statement
+     */
+    @Override
+    public String buildPaginationSql(String originalSql, Pageable pageable) {
+        if (pageable.isUnpaged()) {
+            return originalSql;
+        }
+
+        StringBuilder sql = new StringBuilder(originalSql.length() + 100);
+        int selectIndex = StringKit.toUpperCase(originalSql).indexOf("SELECT");
+        if (selectIndex >= 0) {
+            sql.append(originalSql, 0, selectIndex + 6);
+            sql.append(" FIRST ").append(pageable.getPageSize());
+            if (pageable.getOffset() > 0) {
+                sql.append(" SKIP ").append(pageable.getOffset());
+            }
+            sql.append(originalSql.substring(selectIndex + 6));
+        } else {
+            sql.append(originalSql);
+        }
+        return sql.toString();
+    }
+
+    /**
+     * Returns the Firebird keyword used for row limits.
+     *
+     * @return the keyword {@code FIRST}
+     */
+    @Override
+    public String getLimitKeyword() {
+        return "FIRST";
+    }
+
+    /**
+     * Returns the Firebird keyword used for row offsets.
+     *
+     * @return the keyword {@code SKIP}
+     */
+    @Override
+    public String getOffsetKeyword() {
+        return "SKIP";
+    }
+
+    /**
      * Returns the UPSERT family used by Firebird in this framework.
      *
      * @return {@link Behavior#UPDATE_OR_INSERT}
@@ -80,13 +140,16 @@ public class Firebird extends AbstractDialect {
     }
 
     /**
-     * Returns the database behavior set advertised by this dialect.
+     * Builds the DDL used to change the nullable flag for a column.
      *
-     * @return the supported behavior set
+     * @param table        the mapper table metadata
+     * @param column       the mapper column metadata
+     * @param actualColumn the column metadata currently present in the database
+     * @return the generated nullable-change SQL
      */
     @Override
-    public EnumSet<Behavior> types() {
-        return schemaTypes(getUpsertType());
+    public String modifyColumnNullable(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
+        return alterColumnNullable(table, column);
     }
 
     /**
@@ -117,26 +180,14 @@ public class Firebird extends AbstractDialect {
     }
 
     /**
-     * Checks the database-wide Firebird index namespace for another table using the proposed name.
+     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
      *
-     * @param connection active database connection
-     * @param table      target of the proposed index
-     * @param index      proposed index definition
-     * @throws SQLException when another table owns the name or the catalogue cannot be read
+     * @param column the mapper column metadata
+     * @return the SQL type descriptor for the column
      */
     @Override
-    public void validateIndexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
-        validateIndexOwner(connection, table, index, INDEX_OWNER, false);
-    }
-
-    /**
-     * Reports the native column default removal supported by this dialect.
-     *
-     * @return true when an ALTER COLUMN DROP DEFAULT statement can be generated
-     */
-    @Override
-    protected boolean supportsStandardColumnDefault() {
-        return true;
+    public SqlTypeDescriptor resolveType(ColumnMeta column) {
+        return commonType(column, "INTEGER", "TIMESTAMP", "TIMESTAMP", "BLOB", "BLOB SUB_TYPE TEXT", "DECIMAL");
     }
 
     /**
@@ -153,39 +204,26 @@ public class Firebird extends AbstractDialect {
     }
 
     /**
-     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
+     * Returns the database behavior set advertised by this dialect.
      *
-     * @param column the mapper column metadata
-     * @return the SQL type descriptor for the column
+     * @return the supported behavior set
      */
     @Override
-    public SqlTypeDescriptor resolveType(ColumnMeta column) {
-        return commonType(column, "INTEGER", "TIMESTAMP", "TIMESTAMP", "BLOB", "BLOB SUB_TYPE TEXT", "DECIMAL");
+    public EnumSet<Behavior> types() {
+        return schemaTypes(getUpsertType());
     }
 
     /**
-     * Builds the DDL used to add a column to an existing table.
+     * Checks the database-wide Firebird index namespace for another table using the proposed name.
      *
-     * @param table  the mapper table metadata
-     * @param column the mapper column metadata
-     * @return the generated add-column SQL
+     * @param connection active database connection
+     * @param table      target of the proposed index
+     * @param index      proposed index definition
+     * @throws SQLException when another table owns the name or the catalogue cannot be read
      */
     @Override
-    public String addColumn(TableMeta table, ColumnMeta column) {
-        return "ALTER TABLE " + tableName(table) + " ADD " + columnDefinition(column);
-    }
-
-    /**
-     * Builds the DDL used to change the nullable flag for a column.
-     *
-     * @param table        the mapper table metadata
-     * @param column       the mapper column metadata
-     * @param actualColumn the column metadata currently present in the database
-     * @return the generated nullable-change SQL
-     */
-    @Override
-    public String modifyColumnNullable(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
-        return alterColumnNullable(table, column);
+    public void validateIndexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
+        validateIndexOwner(connection, table, index, INDEX_OWNER, false);
     }
 
     /**
@@ -202,51 +240,13 @@ public class Firebird extends AbstractDialect {
     }
 
     /**
-     * Returns the Firebird keyword used for row limits.
+     * Reports the native column default removal supported by this dialect.
      *
-     * @return the keyword {@code FIRST}
+     * @return true when an ALTER COLUMN DROP DEFAULT statement can be generated
      */
     @Override
-    public String getLimitKeyword() {
-        return "FIRST";
-    }
-
-    /**
-     * Returns the Firebird keyword used for row offsets.
-     *
-     * @return the keyword {@code SKIP}
-     */
-    @Override
-    public String getOffsetKeyword() {
-        return "SKIP";
-    }
-
-    /**
-     * Builds paginated SQL by injecting Firebird {@code FIRST/SKIP} clauses after the {@code SELECT} keyword.
-     *
-     * @param originalSql the original SQL statement
-     * @param pageable    the requested pagination information
-     * @return the paginated SQL statement
-     */
-    @Override
-    public String buildPaginationSql(String originalSql, Pageable pageable) {
-        if (pageable.isUnpaged()) {
-            return originalSql;
-        }
-
-        StringBuilder sql = new StringBuilder(originalSql.length() + 100);
-        int selectIndex = StringKit.toUpperCase(originalSql).indexOf("SELECT");
-        if (selectIndex >= 0) {
-            sql.append(originalSql, 0, selectIndex + 6);
-            sql.append(" FIRST ").append(pageable.getPageSize());
-            if (pageable.getOffset() > 0) {
-                sql.append(" SKIP ").append(pageable.getOffset());
-            }
-            sql.append(originalSql.substring(selectIndex + 6));
-        } else {
-            sql.append(originalSql);
-        }
-        return sql.toString();
+    protected boolean supportsStandardColumnDefault() {
+        return true;
     }
 
 }

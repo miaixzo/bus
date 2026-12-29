@@ -76,13 +76,13 @@ public abstract class AbstractGraphicsCard implements GraphicsCard {
     }
 
     /**
-     * Returns the name.
+     * Creates the stats session.
      *
-     * @return the get name result
+     * @return the create stats session result
      */
     @Override
-    public String getName() {
-        return name;
+    public GpuStats createStatsSession() {
+        return new NoOpGpuStats();
     }
 
     /**
@@ -93,6 +93,16 @@ public abstract class AbstractGraphicsCard implements GraphicsCard {
     @Override
     public String getDeviceId() {
         return deviceId;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the get name result
+     */
+    @Override
+    public String getName() {
+        return name;
     }
 
     /**
@@ -123,16 +133,6 @@ public abstract class AbstractGraphicsCard implements GraphicsCard {
     @Override
     public long getVRam() {
         return vram;
-    }
-
-    /**
-     * Creates the stats session.
-     *
-     * @return the create stats session result
-     */
-    @Override
-    public GpuStats createStatsSession() {
-        return new NoOpGpuStats();
     }
 
     /**

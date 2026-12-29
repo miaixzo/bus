@@ -62,57 +62,6 @@ public class MQConfig implements Serializable {
     }
 
     /**
-     * Creates a new {@code MQConfig} instance with the specified broker URL. This is a static factory method for
-     * convenient object creation.
-     *
-     * @param brokerUrl The URL or address of the MQ broker.
-     * @return A new {@link MQConfig} instance initialized with the given broker URL.
-     */
-    public static MQConfig of(final String brokerUrl) {
-        return new MQConfig(brokerUrl);
-    }
-
-    /**
-     * Retrieves the broker URL configured for this MQ connection.
-     *
-     * @return The broker URL as a {@link String}.
-     */
-    public String getBrokerUrl() {
-        return brokerUrl;
-    }
-
-    /**
-     * Sets the broker URL for this MQ configuration.
-     *
-     * @param brokerUrl The new broker URL to set.
-     * @return This {@code MQConfig} instance, allowing for method chaining.
-     */
-    public MQConfig setBrokerUrl(final String brokerUrl) {
-        this.brokerUrl = brokerUrl;
-        return this;
-    }
-
-    /**
-     * Retrieves the additional properties configured for this MQ connection.
-     *
-     * @return The {@link Properties} object containing additional configuration settings.
-     */
-    public Properties getProperties() {
-        return properties;
-    }
-
-    /**
-     * Sets the additional properties for this MQ configuration.
-     *
-     * @param properties The {@link Properties} object to set.
-     * @return This {@code MQConfig} instance, allowing for method chaining.
-     */
-    public MQConfig setProperties(final Properties properties) {
-        this.properties = properties;
-        return this;
-    }
-
-    /**
      * Adds a single property to the existing set of additional properties. If no properties object exists, a new one
      * will be created.
      *
@@ -129,6 +78,15 @@ public class MQConfig implements Serializable {
     }
 
     /**
+     * Retrieves the broker URL configured for this MQ connection.
+     *
+     * @return The broker URL as a {@link String}.
+     */
+    public String getBrokerUrl() {
+        return brokerUrl;
+    }
+
+    /**
      * Retrieves the custom {@link MQProvider} engine class configured. This allows specifying a particular MQ
      * implementation when multiple are available.
      *
@@ -136,6 +94,37 @@ public class MQConfig implements Serializable {
      */
     public Class<? extends MQProvider> getCustomEngine() {
         return customEngine;
+    }
+
+    /**
+     * Retrieves the additional properties configured for this MQ connection.
+     *
+     * @return The {@link Properties} object containing additional configuration settings.
+     */
+    public Properties getProperties() {
+        return properties;
+    }
+
+    /**
+     * Creates a new {@code MQConfig} instance with the specified broker URL. This is a static factory method for
+     * convenient object creation.
+     *
+     * @param brokerUrl The URL or address of the MQ broker.
+     * @return A new {@link MQConfig} instance initialized with the given broker URL.
+     */
+    public static MQConfig of(final String brokerUrl) {
+        return new MQConfig(brokerUrl);
+    }
+
+    /**
+     * Sets the broker URL for this MQ configuration.
+     *
+     * @param brokerUrl The new broker URL to set.
+     * @return This {@code MQConfig} instance, allowing for method chaining.
+     */
+    public MQConfig setBrokerUrl(final String brokerUrl) {
+        this.brokerUrl = brokerUrl;
+        return this;
     }
 
     /**
@@ -147,6 +136,17 @@ public class MQConfig implements Serializable {
      */
     public MQConfig setCustomEngine(final Class<? extends MQProvider> customEngine) {
         this.customEngine = customEngine;
+        return this;
+    }
+
+    /**
+     * Sets the additional properties for this MQ configuration.
+     *
+     * @param properties The {@link Properties} object to set.
+     * @return This {@code MQConfig} instance, allowing for method chaining.
+     */
+    public MQConfig setProperties(final Properties properties) {
+        this.properties = properties;
         return this;
     }
 

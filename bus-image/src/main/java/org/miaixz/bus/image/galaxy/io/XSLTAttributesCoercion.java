@@ -69,6 +69,31 @@ public class XSLTAttributesCoercion implements AttributesCoercion {
     }
 
     /**
+     * Executes the coerce operation.
+     *
+     * @param attrs    the attrs.
+     * @param modified the modified.
+     * @throws Exception if the operation cannot be completed.
+     */
+    @Override
+    public void coerce(Attributes attrs, Attributes modified) throws Exception {
+        Attributes newAttrs;
+        try {
+            newAttrs = SAXTransformer
+                    .transform(attrs, templates, includeNameSpaceDeclaration, includeKeyword, setupTransformer);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+        if (modified != null) {
+            attrs.update(UpdatePolicy.OVERWRITE, newAttrs, modified);
+        } else {
+            attrs.addAll(newAttrs);
+        }
+        if (next != null)
+            next.coerce(attrs, modified);
+    }
+
+    /**
      * Executes the remap uid operation.
      *
      * @param uid the uid.
@@ -80,21 +105,23 @@ public class XSLTAttributesCoercion implements AttributesCoercion {
     }
 
     /**
-     * Determines whether include name space declaration.
+     * Gets the setup transformer.
      *
-     * @return true if the condition is met; otherwise false.
+     * @return the setup transformer.
      */
-    public boolean isIncludeNameSpaceDeclaration() {
-        return includeNameSpaceDeclaration;
+    public SAXTransformer.SetupTransformer getSetupTransformer() {
+        return setupTransformer;
     }
 
     /**
-     * Sets the include name space declaration.
+     * Executes the include keyword operation.
      *
-     * @param includeNameSpaceDeclaration the include name space declaration.
+     * @param includeKeyword the include keyword.
+     * @return the operation result.
      */
-    public void setIncludeNameSpaceDeclaration(boolean includeNameSpaceDeclaration) {
-        this.includeNameSpaceDeclaration = includeNameSpaceDeclaration;
+    public XSLTAttributesCoercion includeKeyword(boolean includeKeyword) {
+        setIncludeKeyword(includeKeyword);
+        return this;
     }
 
     /**
@@ -118,6 +145,15 @@ public class XSLTAttributesCoercion implements AttributesCoercion {
     }
 
     /**
+     * Determines whether include name space declaration.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isIncludeNameSpaceDeclaration() {
+        return includeNameSpaceDeclaration;
+    }
+
+    /**
      * Sets the include keyword.
      *
      * @param includeKeyword the include keyword.
@@ -127,23 +163,12 @@ public class XSLTAttributesCoercion implements AttributesCoercion {
     }
 
     /**
-     * Executes the include keyword operation.
+     * Sets the include name space declaration.
      *
-     * @param includeKeyword the include keyword.
-     * @return the operation result.
+     * @param includeNameSpaceDeclaration the include name space declaration.
      */
-    public XSLTAttributesCoercion includeKeyword(boolean includeKeyword) {
-        setIncludeKeyword(includeKeyword);
-        return this;
-    }
-
-    /**
-     * Gets the setup transformer.
-     *
-     * @return the setup transformer.
-     */
-    public SAXTransformer.SetupTransformer getSetupTransformer() {
-        return setupTransformer;
+    public void setIncludeNameSpaceDeclaration(boolean includeNameSpaceDeclaration) {
+        this.includeNameSpaceDeclaration = includeNameSpaceDeclaration;
     }
 
     /**
@@ -164,31 +189,6 @@ public class XSLTAttributesCoercion implements AttributesCoercion {
     public XSLTAttributesCoercion setupTransformer(SAXTransformer.SetupTransformer setupTransformer) {
         setSetupTransformer(setupTransformer);
         return this;
-    }
-
-    /**
-     * Executes the coerce operation.
-     *
-     * @param attrs    the attrs.
-     * @param modified the modified.
-     * @throws Exception if the operation cannot be completed.
-     */
-    @Override
-    public void coerce(Attributes attrs, Attributes modified) throws Exception {
-        Attributes newAttrs;
-        try {
-            newAttrs = SAXTransformer
-                    .transform(attrs, templates, includeNameSpaceDeclaration, includeKeyword, setupTransformer);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-        if (modified != null) {
-            attrs.update(UpdatePolicy.OVERWRITE, newAttrs, modified);
-        } else {
-            attrs.addAll(newAttrs);
-        }
-        if (next != null)
-            next.coerce(attrs, modified);
     }
 
 }

@@ -119,17 +119,25 @@ public class PresentationContext {
     }
 
     /**
-     * Executes the result as string operation.
+     * Determines whether transfer syntax.
      *
-     * @param result the result.
-     * @return the operation result.
+     * @param ts the ts.
+     * @return true if the condition is met; otherwise false.
      */
-    private static String resultAsString(int result) {
-        try {
-            return RESULTS[result];
-        } catch (IndexOutOfBoundsException e) {
-            return Integer.toString(result);
-        }
+    public boolean containsTransferSyntax(String ts) {
+        for (String ts0 : tss)
+            if (ts.equals(ts0))
+                return true;
+        return false;
+    }
+
+    /**
+     * Gets the abstract syntax.
+     *
+     * @return the abstract syntax.
+     */
+    public String getAbstractSyntax() {
+        return as;
     }
 
     /**
@@ -151,21 +159,12 @@ public class PresentationContext {
     }
 
     /**
-     * Determines whether accepted.
+     * Gets the transfer syntax.
      *
-     * @return true if the condition is met; otherwise false.
+     * @return the transfer syntax.
      */
-    public boolean isAccepted() {
-        return result == ACCEPTANCE;
-    }
-
-    /**
-     * Gets the abstract syntax.
-     *
-     * @return the abstract syntax.
-     */
-    public String getAbstractSyntax() {
-        return as;
+    public String getTransferSyntax() {
+        return tss[0];
     }
 
     /**
@@ -178,25 +177,12 @@ public class PresentationContext {
     }
 
     /**
-     * Determines whether transfer syntax.
+     * Determines whether accepted.
      *
-     * @param ts the ts.
      * @return true if the condition is met; otherwise false.
      */
-    public boolean containsTransferSyntax(String ts) {
-        for (String ts0 : tss)
-            if (ts.equals(ts0))
-                return true;
-        return false;
-    }
-
-    /**
-     * Gets the transfer syntax.
-     *
-     * @return the transfer syntax.
-     */
-    public String getTransferSyntax() {
-        return tss[0];
+    public boolean isAccepted() {
+        return result == ACCEPTANCE;
     }
 
     /**
@@ -239,6 +225,20 @@ public class PresentationContext {
         for (String ts : tss)
             UID.promptTo(ts, sb.append("    ts: ")).append(Builder.LINE_SEPARATOR);
         return sb.append("  ]");
+    }
+
+    /**
+     * Executes the result as string operation.
+     *
+     * @param result the result.
+     * @return the operation result.
+     */
+    private static String resultAsString(int result) {
+        try {
+            return RESULTS[result];
+        } catch (IndexOutOfBoundsException e) {
+            return Integer.toString(result);
+        }
     }
 
 }

@@ -167,6 +167,76 @@ public class OAuth2ClientScheme implements ProtocolScheme<OAuth2ClientOptions> {
     }
 
     /**
+     * Returns the formal standards basis for the generic client.
+     *
+     * @return present OAuth 2.x conformance declaration
+     */
+    @Override
+    public Optional<Conformance> conformance() {
+        return Optional.of(CONFORMANCE);
+    }
+
+    /**
+     * Returns no deployment defaults because issuer, endpoints, and client registration are external data.
+     *
+     * @return empty options defaults
+     */
+    @Override
+    public Optional<OAuth2ClientOptions> defaults() {
+        return Optional.empty();
+    }
+
+    /**
+     * Returns the immutable external management form.
+     *
+     * @return OAuth 2.x client options form
+     */
+    @Override
+    public Form form() {
+        return FORM;
+    }
+
+    /**
+     * Returns the stable generic OAuth 2.x scheme identifier.
+     *
+     * @return {@value #ID}
+     */
+    @Override
+    public String id() {
+        return ID;
+    }
+
+    /**
+     * Returns the exact implemented OAuth 2.x Source capabilities.
+     *
+     * @return immutable capability manifest
+     */
+    @Override
+    public Capability.Manifest manifest() {
+        return MANIFEST;
+    }
+
+    /**
+     * Returns management presentation metadata for a generic OAuth 2.x client Source.
+     *
+     * @return immutable OAuth client metadata
+     */
+    @Override
+    public Metadata metadata() {
+        return new Metadata("OAuth 2.x Client", "Connects to a standards-based OAuth authorization server.", ID);
+    }
+
+    /**
+     * Returns the OAuth 2.x client Source category.
+     *
+     * @return OAuth 2.x Source type
+     */
+    @Override
+    public Protocol protocol() {
+        return Protocol.OAUTH2;
+    }
+
+    /**
      * Creates one Source-direction OAuth 2.x capability.
      *
      * @param key          shared direction-neutral operation key
@@ -226,76 +296,6 @@ public class OAuth2ClientScheme implements ProtocolScheme<OAuth2ClientOptions> {
     private static Form.Field flag(final String key, final String label) {
         return new Form.Field(key, label, Form.Type.BOOLEAN, false, Optional.of(new JsonValue.BooleanValue(false)),
                 List.of());
-    }
-
-    /**
-     * Returns the stable generic OAuth 2.x scheme identifier.
-     *
-     * @return {@value #ID}
-     */
-    @Override
-    public String id() {
-        return ID;
-    }
-
-    /**
-     * Returns management presentation metadata for a generic OAuth 2.x client Source.
-     *
-     * @return immutable OAuth client metadata
-     */
-    @Override
-    public Metadata metadata() {
-        return new Metadata("OAuth 2.x Client", "Connects to a standards-based OAuth authorization server.", ID);
-    }
-
-    /**
-     * Returns the OAuth 2.x client Source category.
-     *
-     * @return OAuth 2.x Source type
-     */
-    @Override
-    public Protocol protocol() {
-        return Protocol.OAUTH2;
-    }
-
-    /**
-     * Returns the exact implemented OAuth 2.x Source capabilities.
-     *
-     * @return immutable capability manifest
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return MANIFEST;
-    }
-
-    /**
-     * Returns the formal standards basis for the generic client.
-     *
-     * @return present OAuth 2.x conformance declaration
-     */
-    @Override
-    public Optional<Conformance> conformance() {
-        return Optional.of(CONFORMANCE);
-    }
-
-    /**
-     * Returns the immutable external management form.
-     *
-     * @return OAuth 2.x client options form
-     */
-    @Override
-    public Form form() {
-        return FORM;
-    }
-
-    /**
-     * Returns no deployment defaults because issuer, endpoints, and client registration are external data.
-     *
-     * @return empty options defaults
-     */
-    @Override
-    public Optional<OAuth2ClientOptions> defaults() {
-        return Optional.empty();
     }
 
 }

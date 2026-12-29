@@ -41,19 +41,6 @@ public class WebApplicationCache extends ConfigurationCache<DicomConfiguration, 
     }
 
     /**
-     * Executes the find operation.
-     *
-     * @param conf the conf.
-     * @param key  the key.
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    @Override
-    protected WebApplication find(DicomConfiguration conf, String key) throws InternalException {
-        return conf.findWebApplication(key);
-    }
-
-    /**
      * Finds the web application.
      *
      * @param name the name.
@@ -68,6 +55,19 @@ public class WebApplicationCache extends ConfigurationCache<DicomConfiguration, 
         if (!webApp.isInstalled())
             throw new NotFoundException("WebApplication: " + name + " not installed");
         return webApp;
+    }
+
+    /**
+     * Executes the find operation.
+     *
+     * @param conf the conf.
+     * @param key  the key.
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    @Override
+    protected WebApplication find(DicomConfiguration conf, String key) throws InternalException {
+        return conf.findWebApplication(key);
     }
 
 }

@@ -42,21 +42,6 @@ public interface AixPerfstat extends Library {
     AixPerfstat INSTANCE = load();
 
     /**
-     * Loads the matching AIX archive member using the same flags as JNA's {@link Perfstat}.
-     *
-     * @return the AIX library binding
-     */
-    private static AixPerfstat load() {
-        // RTLD_MEMBER | RTLD_GLOBAL | RTLD_LAZY
-        Map<String, Object> options = Map.of(OPTION_OPEN_FLAGS, (Normal._1 << Normal._18) | Normal._65536 | Normal._4);
-        try {
-            return Native.load("/usr/lib/libperfstat.a(shr_64.o)", AixPerfstat.class, options);
-        } catch (UnsatisfiedLinkError e) {
-            return Native.load("/usr/lib/libperfstat.a(shr.o)", AixPerfstat.class, options);
-        }
-    }
-
-    /**
      * Reads CPU records or counts them if both pointers are null and count is zero.
      *
      * @param name   the first record's native identifier
@@ -66,17 +51,6 @@ public interface AixPerfstat extends Library {
      * @return the number of records, or -1 on error
      */
     int perfstat_cpu(Pointer name, Pointer buffer, int size, int count);
-
-    /**
-     * Reads process records or counts them if both pointers are null and count is zero.
-     *
-     * @param name   the first record's native identifier
-     * @param buffer the output buffer
-     * @param size   the size of one record
-     * @param count  the number of records that fit
-     * @return the number of records, or -1 on error
-     */
-    int perfstat_process(Pointer name, Pointer buffer, int size, int count);
 
     /**
      * Reads disk records or counts them if both pointers are null and count is zero.
@@ -101,6 +75,17 @@ public interface AixPerfstat extends Library {
     int perfstat_netinterface(Pointer name, Pointer buffer, int size, int count);
 
     /**
+     * Reads process records or counts them if both pointers are null and count is zero.
+     *
+     * @param name   the first record's native identifier
+     * @param buffer the output buffer
+     * @param size   the size of one record
+     * @param count  the number of records that fit
+     * @return the number of records, or -1 on error
+     */
+    int perfstat_process(Pointer name, Pointer buffer, int size, int count);
+
+    /**
      * Reads protocol records or counts them if both pointers are null and count is zero.
      *
      * @param name   the first record's native identifier
@@ -110,5 +95,20 @@ public interface AixPerfstat extends Library {
      * @return the number of records, or -1 on error
      */
     int perfstat_protocol(Pointer name, Pointer buffer, int size, int count);
+
+    /**
+     * Loads the matching AIX archive member using the same flags as JNA's {@link Perfstat}.
+     *
+     * @return the AIX library binding
+     */
+    private static AixPerfstat load() {
+        // RTLD_MEMBER | RTLD_GLOBAL | RTLD_LAZY
+        Map<String, Object> options = Map.of(OPTION_OPEN_FLAGS, (Normal._1 << Normal._18) | Normal._65536 | Normal._4);
+        try {
+            return Native.load("/usr/lib/libperfstat.a(shr_64.o)", AixPerfstat.class, options);
+        } catch (UnsatisfiedLinkError e) {
+            return Native.load("/usr/lib/libperfstat.a(shr.o)", AixPerfstat.class, options);
+        }
+    }
 
 }

@@ -127,25 +127,41 @@ public record SamlServerOptions(String entityId, Endpoint singleSignOnServiceEnd
     }
 
     /**
-     * Validates one externally routed endpoint against the SAML identity-provider transport policy.
+     * Returns this already immutable SAML server configuration snapshot.
      *
-     * @param endpoint endpoint to validate
-     * @param method   exact HTTP method required by its Binding
-     * @param label    safe endpoint label
-     * @throws IllegalArgumentException if the endpoint is {@code null}
-     * @throws ValidateException        if transport, method, fragment, or authentication declaration is invalid
+     * @return this immutable options value
      */
-    private static void requireEndpoint(final Endpoint endpoint, final Http.Method method, final String label) {
-        Assert.notNull(endpoint, label + " must not be null");
-        if (endpoint.transport() != Endpoint.Transport.HTTPS || endpoint.method().isEmpty()
-                || endpoint.method().getOrNull() != method || endpoint.url().toUri().getRawQuery() != null
-                || endpoint.url().toUri().getRawFragment() != null) {
-            throw new ValidateException(
-                    label + " must be a query-free, fragment-free HTTPS " + method.name() + " endpoint");
-        }
-        if (!endpoint.authentication().contains(Endpoint.Authentication.NONE)) {
-            throw new ValidateException(label + " must declare unauthenticated protocol access");
-        }
+    @Override
+    public SamlServerOptions snapshot() {
+        return this;
+    }
+
+    /**
+     * Returns a diagnostic summary without endpoint query values or the signing key identifier.
+     *
+     * @return redacted SAML identity-provider options summary
+     */
+    @Override
+    public String toString() {
+        return "SamlServerOptions[entityId=" + entityId + ", singleSignOnServiceEndpoint=[CONFIGURED]"
+                + ", singleLogoutServiceEndpoint="
+                + (singleLogoutServiceEndpoint.isPresent() ? Builder.CONFIGURED_VALUE : Builder.ABSENT_VALUE)
+                + ", metadataEndpoint=[CONFIGURED]" + ", requestBinding=" + requestBinding.value()
+                + ", responseBinding=" + responseBinding.value() + ", signingKeyId=[REDACTED], signatureAlgorithm="
+                + signatureAlgorithm + ", wantAuthnRequestsSigned=" + wantAuthnRequestsSigned
+                + ", wantLogoutRequestsSigned=" + wantLogoutRequestsSigned + ", signAssertions=" + signAssertions
+                + ", signResponses=" + signResponses + ", assertionLifetime=" + assertionLifetime + ", clockSkew="
+                + clockSkew + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<SamlServerOptions> type() {
+        return SamlServerOptions.class;
     }
 
     /**
@@ -197,41 +213,25 @@ public record SamlServerOptions(String entityId, Endpoint singleSignOnServiceEnd
     }
 
     /**
-     * Returns this immutable configuration implementation type.
+     * Validates one externally routed endpoint against the SAML identity-provider transport policy.
      *
-     * @return exact Options implementation class
+     * @param endpoint endpoint to validate
+     * @param method   exact HTTP method required by its Binding
+     * @param label    safe endpoint label
+     * @throws IllegalArgumentException if the endpoint is {@code null}
+     * @throws ValidateException        if transport, method, fragment, or authentication declaration is invalid
      */
-    @Override
-    public Class<SamlServerOptions> type() {
-        return SamlServerOptions.class;
-    }
-
-    /**
-     * Returns this already immutable SAML server configuration snapshot.
-     *
-     * @return this immutable options value
-     */
-    @Override
-    public SamlServerOptions snapshot() {
-        return this;
-    }
-
-    /**
-     * Returns a diagnostic summary without endpoint query values or the signing key identifier.
-     *
-     * @return redacted SAML identity-provider options summary
-     */
-    @Override
-    public String toString() {
-        return "SamlServerOptions[entityId=" + entityId + ", singleSignOnServiceEndpoint=[CONFIGURED]"
-                + ", singleLogoutServiceEndpoint="
-                + (singleLogoutServiceEndpoint.isPresent() ? Builder.CONFIGURED_VALUE : Builder.ABSENT_VALUE)
-                + ", metadataEndpoint=[CONFIGURED]" + ", requestBinding=" + requestBinding.value()
-                + ", responseBinding=" + responseBinding.value() + ", signingKeyId=[REDACTED], signatureAlgorithm="
-                + signatureAlgorithm + ", wantAuthnRequestsSigned=" + wantAuthnRequestsSigned
-                + ", wantLogoutRequestsSigned=" + wantLogoutRequestsSigned + ", signAssertions=" + signAssertions
-                + ", signResponses=" + signResponses + ", assertionLifetime=" + assertionLifetime + ", clockSkew="
-                + clockSkew + Symbol.BRACKET_RIGHT;
+    private static void requireEndpoint(final Endpoint endpoint, final Http.Method method, final String label) {
+        Assert.notNull(endpoint, label + " must not be null");
+        if (endpoint.transport() != Endpoint.Transport.HTTPS || endpoint.method().isEmpty()
+                || endpoint.method().getOrNull() != method || endpoint.url().toUri().getRawQuery() != null
+                || endpoint.url().toUri().getRawFragment() != null) {
+            throw new ValidateException(
+                    label + " must be a query-free, fragment-free HTTPS " + method.name() + " endpoint");
+        }
+        if (!endpoint.authentication().contains(Endpoint.Authentication.NONE)) {
+            throw new ValidateException(label + " must declare unauthenticated protocol access");
+        }
     }
 
 }

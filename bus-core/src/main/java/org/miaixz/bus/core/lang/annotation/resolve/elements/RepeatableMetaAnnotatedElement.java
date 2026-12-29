@@ -98,50 +98,26 @@ public class RepeatableMetaAnnotatedElement<T extends AnnotationMapping<Annotati
     }
 
     /**
-     * Creates a new {@code RepeatableMetaAnnotatedElement} instance for the given element. This method uses the
-     * standard {@link RepeatableAnnotationCollector}.
+     * Compares this {@code RepeatableMetaAnnotatedElement} to the specified object. The result is {@code true} if and
+     * only if the argument is not {@code null} and is a {@code RepeatableMetaAnnotatedElement} object that wraps the
+     * same {@link AnnotatedElement}, uses the same {@link BiFunctionX} for mapping, and the same
+     * {@link RepeatableAnnotationCollector}.
      *
-     * @param element        The {@link AnnotatedElement} to wrap.
-     * @param mappingFactory The factory function for creating {@link AnnotationMapping} instances. If it returns
-     *                       {@code null}, the annotation will be ignored.
-     * @param <A>            The type of {@link AnnotationMapping}.
-     * @return A {@code RepeatableMetaAnnotatedElement} instance representing the annotation structure on the
-     *         {@link AnnotatedElement}.
-     */
-    public static <A extends AnnotationMapping<Annotation>> RepeatableMetaAnnotatedElement<A> of(
-            final AnnotatedElement element,
-            final BiFunctionX<A, Annotation, A> mappingFactory) {
-        return of(RepeatableAnnotationCollector.standard(), element, mappingFactory);
-    }
-
-    /**
-     * Creates a new {@code RepeatableMetaAnnotatedElement} instance for the given element and a custom collector.
-     *
-     * @param collector      The {@link RepeatableAnnotationCollector} to use.
-     * @param element        The {@link AnnotatedElement} to wrap.
-     * @param mappingFactory The factory function for creating {@link AnnotationMapping} instances. If it returns
-     *                       {@code null}, the annotation will be ignored.
-     * @param <A>            The type of {@link AnnotationMapping}.
-     * @return A {@code RepeatableMetaAnnotatedElement} instance representing the annotation structure on the
-     *         {@link AnnotatedElement}.
-     */
-    public static <A extends AnnotationMapping<Annotation>> RepeatableMetaAnnotatedElement<A> of(
-            final RepeatableAnnotationCollector collector,
-            final AnnotatedElement element,
-            final BiFunctionX<A, Annotation, A> mappingFactory) {
-        return new RepeatableMetaAnnotatedElement<>(collector, element, mappingFactory);
-    }
-
-    /**
-     * Checks if the specified annotation type is present on any directly declared annotation, any repeatable annotation
-     * contained within them, or any of their meta-annotations on the {@link #element}.
-     *
-     * @param annotationType The type of the annotation to check for.
-     * @return {@code true} if the annotation is present, {@code false} otherwise.
+     * @param o The object to compare this {@code RepeatableMetaAnnotatedElement} against.
+     * @return {@code true} if the given object represents a {@code RepeatableMetaAnnotatedElement} equivalent to this
+     *         {@code RepeatableMetaAnnotatedElement}, {@code false} otherwise.
      */
     @Override
-    public boolean isAnnotationPresent(final Class<? extends Annotation> annotationType) {
-        return aggregations.stream().anyMatch(aggregation -> aggregation.getMappings().containsKey(annotationType));
+    public boolean equals(final Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (o == null || getClass() != o.getClass()) {
+            return false;
+        }
+        final RepeatableMetaAnnotatedElement<?> that = (RepeatableMetaAnnotatedElement<?>) o;
+        return element.equals(that.element) && mappingFactory.equals(that.mappingFactory)
+                && repeatableCollector.equals(that.repeatableCollector);
     }
 
     /**
@@ -188,18 +164,6 @@ public class RepeatableMetaAnnotatedElement<T extends AnnotationMapping<Annotati
     }
 
     /**
-     * Retrieves all annotations directly declared on the {@link #element}, excluding repeatable annotations contained
-     * within directly declared container annotations.
-     *
-     * @return An array of directly declared annotation instances.
-     */
-    @Override
-    public Annotation[] getDeclaredAnnotations() {
-        return aggregations.stream().filter(Aggregation::isDirect).map(Aggregation::getRoot)
-                .map(T::getResolvedAnnotation).toArray(Annotation[]::new);
-    }
-
-    /**
      * Retrieves a directly declared annotation of the specified type from the {@link #element}, excluding repeatable
      * annotations contained within directly declared container annotations. If multiple annotations of the same type
      * are found, the first one encountered is returned.
@@ -213,6 +177,18 @@ public class RepeatableMetaAnnotatedElement<T extends AnnotationMapping<Annotati
         return aggregations.stream().filter(Aggregation::isDirect).map(Aggregation::getRoot)
                 .filter(annotation -> Objects.equals(annotationType, annotation.annotationType())).findFirst()
                 .map(T::getResolvedAnnotation).map(annotationType::cast).orElse(null);
+    }
+
+    /**
+     * Retrieves all annotations directly declared on the {@link #element}, excluding repeatable annotations contained
+     * within directly declared container annotations.
+     *
+     * @return An array of directly declared annotation instances.
+     */
+    @Override
+    public Annotation[] getDeclaredAnnotations() {
+        return aggregations.stream().filter(Aggregation::isDirect).map(Aggregation::getRoot)
+                .map(T::getResolvedAnnotation).toArray(Annotation[]::new);
     }
 
     /**
@@ -232,38 +208,6 @@ public class RepeatableMetaAnnotatedElement<T extends AnnotationMapping<Annotati
     }
 
     /**
-     * Retrieves the original {@link AnnotatedElement} object that was wrapped.
-     *
-     * @return The wrapped original element.
-     */
-    public AnnotatedElement getElement() {
-        return element;
-    }
-
-    /**
-     * Compares this {@code RepeatableMetaAnnotatedElement} to the specified object. The result is {@code true} if and
-     * only if the argument is not {@code null} and is a {@code RepeatableMetaAnnotatedElement} object that wraps the
-     * same {@link AnnotatedElement}, uses the same {@link BiFunctionX} for mapping, and the same
-     * {@link RepeatableAnnotationCollector}.
-     *
-     * @param o The object to compare this {@code RepeatableMetaAnnotatedElement} against.
-     * @return {@code true} if the given object represents a {@code RepeatableMetaAnnotatedElement} equivalent to this
-     *         {@code RepeatableMetaAnnotatedElement}, {@code false} otherwise.
-     */
-    @Override
-    public boolean equals(final Object o) {
-        if (this == o) {
-            return true;
-        }
-        if (o == null || getClass() != o.getClass()) {
-            return false;
-        }
-        final RepeatableMetaAnnotatedElement<?> that = (RepeatableMetaAnnotatedElement<?>) o;
-        return element.equals(that.element) && mappingFactory.equals(that.mappingFactory)
-                && repeatableCollector.equals(that.repeatableCollector);
-    }
-
-    /**
      * Returns a hash code for this {@code RepeatableMetaAnnotatedElement}.
      *
      * @return A hash code value for this object.
@@ -271,6 +215,18 @@ public class RepeatableMetaAnnotatedElement<T extends AnnotationMapping<Annotati
     @Override
     public int hashCode() {
         return Objects.hash(element, mappingFactory, repeatableCollector);
+    }
+
+    /**
+     * Checks if the specified annotation type is present on any directly declared annotation, any repeatable annotation
+     * contained within them, or any of their meta-annotations on the {@link #element}.
+     *
+     * @param annotationType The type of the annotation to check for.
+     * @return {@code true} if the annotation is present, {@code false} otherwise.
+     */
+    @Override
+    public boolean isAnnotationPresent(final Class<? extends Annotation> annotationType) {
+        return aggregations.stream().anyMatch(aggregation -> aggregation.getMappings().containsKey(annotationType));
     }
 
     /**
@@ -283,6 +239,62 @@ public class RepeatableMetaAnnotatedElement<T extends AnnotationMapping<Annotati
     public Iterator<T> iterator() {
         return aggregations.stream().map(Aggregation::getMappings).map(Map::values).flatMap(Collection::stream)
                 .iterator();
+    }
+
+    /**
+     * Retrieves the original {@link AnnotatedElement} object that was wrapped.
+     *
+     * @return The wrapped original element.
+     */
+    public AnnotatedElement getElement() {
+        return element;
+    }
+
+    /**
+     * Creates a new {@code RepeatableMetaAnnotatedElement} instance for the given element. This method uses the
+     * standard {@link RepeatableAnnotationCollector}.
+     *
+     * @param element        The {@link AnnotatedElement} to wrap.
+     * @param mappingFactory The factory function for creating {@link AnnotationMapping} instances. If it returns
+     *                       {@code null}, the annotation will be ignored.
+     * @param <A>            The type of {@link AnnotationMapping}.
+     * @return A {@code RepeatableMetaAnnotatedElement} instance representing the annotation structure on the
+     *         {@link AnnotatedElement}.
+     */
+    public static <A extends AnnotationMapping<Annotation>> RepeatableMetaAnnotatedElement<A> of(
+            final AnnotatedElement element,
+            final BiFunctionX<A, Annotation, A> mappingFactory) {
+        return of(RepeatableAnnotationCollector.standard(), element, mappingFactory);
+    }
+
+    /**
+     * Creates a new {@code RepeatableMetaAnnotatedElement} instance for the given element and a custom collector.
+     *
+     * @param collector      The {@link RepeatableAnnotationCollector} to use.
+     * @param element        The {@link AnnotatedElement} to wrap.
+     * @param mappingFactory The factory function for creating {@link AnnotationMapping} instances. If it returns
+     *                       {@code null}, the annotation will be ignored.
+     * @param <A>            The type of {@link AnnotationMapping}.
+     * @return A {@code RepeatableMetaAnnotatedElement} instance representing the annotation structure on the
+     *         {@link AnnotatedElement}.
+     */
+    public static <A extends AnnotationMapping<Annotation>> RepeatableMetaAnnotatedElement<A> of(
+            final RepeatableAnnotationCollector collector,
+            final AnnotatedElement element,
+            final BiFunctionX<A, Annotation, A> mappingFactory) {
+        return new RepeatableMetaAnnotatedElement<>(collector, element, mappingFactory);
+    }
+
+    /**
+     * Collects repeatable annotations from a given annotation. If the annotation is a container for repeatable
+     * annotations, it is flattened, and the contained repeatable annotations are added to the aggregations.
+     *
+     * @param annotation The annotation to collect repeatable annotations from.
+     * @return A list of {@link Aggregation} objects representing the collected repeatable annotations.
+     */
+    private List<Aggregation> collectRepeatable(final Annotation annotation) {
+        return repeatableCollector.getAllRepeatableAnnotations(annotation).stream()
+                .map(a -> new Aggregation(a, Objects.equals(a, annotation))).collect(Collectors.toList());
     }
 
     /**
@@ -301,18 +313,6 @@ public class RepeatableMetaAnnotatedElement<T extends AnnotationMapping<Annotati
             }
         }
         return result;
-    }
-
-    /**
-     * Collects repeatable annotations from a given annotation. If the annotation is a container for repeatable
-     * annotations, it is flattened, and the contained repeatable annotations are added to the aggregations.
-     *
-     * @param annotation The annotation to collect repeatable annotations from.
-     * @return A list of {@link Aggregation} objects representing the collected repeatable annotations.
-     */
-    private List<Aggregation> collectRepeatable(final Annotation annotation) {
-        return repeatableCollector.getAllRepeatableAnnotations(annotation).stream()
-                .map(a -> new Aggregation(a, Objects.equals(a, annotation))).collect(Collectors.toList());
     }
 
     /**
@@ -347,6 +347,24 @@ public class RepeatableMetaAnnotatedElement<T extends AnnotationMapping<Annotati
         public Aggregation(final Annotation root, final boolean isDirect) {
             this.root = mappingFactory.apply(null, root);
             this.isDirect = isDirect;
+        }
+
+        /**
+         * Retrieves the root annotation mapping of this aggregation.
+         *
+         * @return The root annotation mapping.
+         */
+        public T getRoot() {
+            return root;
+        }
+
+        /**
+         * Checks if the root annotation of this aggregation was directly declared on the {@link #element}.
+         *
+         * @return {@code true} if the root annotation is directly declared, {@code false} otherwise.
+         */
+        public boolean isDirect() {
+            return isDirect;
         }
 
         /**
@@ -406,24 +424,6 @@ public class RepeatableMetaAnnotatedElement<T extends AnnotationMapping<Annotati
         private boolean isNeedMapping(final Map<Class<? extends Annotation>, T> mappings, final Annotation annotation) {
             return !CharsBacker.startWith(annotation.annotationType().getName(), "java.lang.")
                     && !mappings.containsKey(annotation.annotationType());
-        }
-
-        /**
-         * Checks if the root annotation of this aggregation was directly declared on the {@link #element}.
-         *
-         * @return {@code true} if the root annotation is directly declared, {@code false} otherwise.
-         */
-        public boolean isDirect() {
-            return isDirect;
-        }
-
-        /**
-         * Retrieves the root annotation mapping of this aggregation.
-         *
-         * @return The root annotation mapping.
-         */
-        public T getRoot() {
-            return root;
         }
 
     }

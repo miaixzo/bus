@@ -68,16 +68,6 @@ public class ActualTypeMapper {
     }
 
     /**
-     * Retrieves the mapping between generic type variable names (as strings) and their actual types for a given type.
-     *
-     * @param type The type containing generic parameters to be resolved.
-     * @return A map where keys are generic type variable names (e.g., "T") and values are their actual types.
-     */
-    public static Map<String, Type> getStringKeyMap(final Type type) {
-        return Convert.toMap(String.class, Type.class, get(type));
-    }
-
-    /**
      * Retrieves the actual type corresponding to a given generic type variable within the context of a specific type.
      * If the type variable does not have a corresponding actual type, {@code null} is returned.
      *
@@ -141,6 +131,16 @@ public class ActualTypeMapper {
                     : typeVariables[i];
         }
         return result;
+    }
+
+    /**
+     * Retrieves the mapping between generic type variable names (as strings) and their actual types for a given type.
+     *
+     * @param type The type containing generic parameters to be resolved.
+     * @return A map where keys are generic type variable names (e.g., "T") and values are their actual types.
+     */
+    public static Map<String, Type> getStringKeyMap(final Type type) {
+        return Convert.toMap(String.class, Type.class, get(type));
     }
 
     /**

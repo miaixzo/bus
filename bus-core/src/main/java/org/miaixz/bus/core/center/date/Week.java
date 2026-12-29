@@ -97,6 +97,92 @@ public enum Week {
     }
 
     /**
+     * Retrieves enum property information.
+     *
+     * @param fieldName The name of the field.
+     * @return An array of strings representing the field values.
+     */
+    public static String[] get(String fieldName) {
+        return EnumKit.getFieldValues(Week.class, fieldName).toArray(String[]::new);
+    }
+
+    /**
+     * Gets the week value corresponding to {@link Calendar}.
+     *
+     * @return The week value corresponding to {@link Calendar}.
+     */
+    public int getCode() {
+        return this.code;
+    }
+
+    /**
+     * Gets the ISO8601 standard int value, from 1 (Monday) to 7 (Sunday).
+     *
+     * @return The ISO8601 standard int value.
+     */
+    public int getIsoValue() {
+        int iso8601IntValue = getCode() - 1;
+        if (0 == iso8601IntValue) {
+            iso8601IntValue = 7;
+        }
+        return iso8601IntValue;
+    }
+
+    /**
+     * Gets the Chinese name of the week.
+     *
+     * @param code   The int value of the week in Calendar, 1 represents Sunday.
+     * @param prefix The prefix for the week, e.g., "星期" or "周".
+     * @return The Chinese name of the week.
+     */
+    public static String getName(final int code, String prefix) {
+        return prefix + ENUMS[code].name;
+    }
+
+    /**
+     * Converts to the Chinese name.
+     *
+     * @return The Chinese name of the week.
+     */
+    public String getName() {
+        return this.name;
+    }
+
+    /**
+     * Converts to the Chinese name with a specified prefix.
+     *
+     * @param prefix The prefix for the week, e.g., "星期" or "周".
+     * @return The Chinese name of the week.
+     */
+    public String getName(final String prefix) {
+        switch (this) {
+            case SUNDAY:
+                return prefix + "日";
+
+            case MONDAY:
+                return prefix + Symbol.L_ONE;
+
+            case TUESDAY:
+                return prefix + Symbol.S_TWO;
+
+            case WEDNESDAY:
+                return prefix + Symbol.S_THREE;
+
+            case THURSDAY:
+                return prefix + Symbol.S_FOUR;
+
+            case FRIDAY:
+                return prefix + Symbol.S_FIVE;
+
+            case SATURDAY:
+                return prefix + Symbol.L_SIX;
+
+            default:
+                return null;
+        }
+    }
+
+    /**
      * Converts a {@link Calendar} week int value to a {@link Week} enum object.
      *
      * @param code The int value of the week in Calendar, 1 represents Sunday.
@@ -208,92 +294,6 @@ public enum Week {
             week = 1;
         }
         return of(week);
-    }
-
-    /**
-     * Gets the Chinese name of the week.
-     *
-     * @param code   The int value of the week in Calendar, 1 represents Sunday.
-     * @param prefix The prefix for the week, e.g., "星期" or "周".
-     * @return The Chinese name of the week.
-     */
-    public static String getName(final int code, String prefix) {
-        return prefix + ENUMS[code].name;
-    }
-
-    /**
-     * Retrieves enum property information.
-     *
-     * @param fieldName The name of the field.
-     * @return An array of strings representing the field values.
-     */
-    public static String[] get(String fieldName) {
-        return EnumKit.getFieldValues(Week.class, fieldName).toArray(String[]::new);
-    }
-
-    /**
-     * Gets the week value corresponding to {@link Calendar}.
-     *
-     * @return The week value corresponding to {@link Calendar}.
-     */
-    public int getCode() {
-        return this.code;
-    }
-
-    /**
-     * Gets the ISO8601 standard int value, from 1 (Monday) to 7 (Sunday).
-     *
-     * @return The ISO8601 standard int value.
-     */
-    public int getIsoValue() {
-        int iso8601IntValue = getCode() - 1;
-        if (0 == iso8601IntValue) {
-            iso8601IntValue = 7;
-        }
-        return iso8601IntValue;
-    }
-
-    /**
-     * Converts to the Chinese name.
-     *
-     * @return The Chinese name of the week.
-     */
-    public String getName() {
-        return this.name;
-    }
-
-    /**
-     * Converts to the Chinese name with a specified prefix.
-     *
-     * @param prefix The prefix for the week, e.g., "星期" or "周".
-     * @return The Chinese name of the week.
-     */
-    public String getName(final String prefix) {
-        switch (this) {
-            case SUNDAY:
-                return prefix + "日";
-
-            case MONDAY:
-                return prefix + Symbol.L_ONE;
-
-            case TUESDAY:
-                return prefix + Symbol.S_TWO;
-
-            case WEDNESDAY:
-                return prefix + Symbol.S_THREE;
-
-            case THURSDAY:
-                return prefix + Symbol.S_FOUR;
-
-            case FRIDAY:
-                return prefix + Symbol.S_FIVE;
-
-            case SATURDAY:
-                return prefix + Symbol.L_SIX;
-
-            default:
-                return null;
-        }
     }
 
     /**

@@ -33,26 +33,20 @@ import org.miaixz.bus.cortex.Type;
 public interface RegistryOperations {
 
     /**
+     * Deletes one entry.
+     *
+     * @param type     registry type
+     * @param tenantId tenantId
+     * @param id       asset id
+     */
+    void delete(Type type, String tenantId, String id);
+
+    /**
      * Returns route keying strategy.
      *
      * @return keying strategy
      */
     Keying<Keying.RegistrySpec> keying();
-
-    /**
-     * Returns supported registry types.
-     *
-     * @return supported types
-     */
-    List<Type> supportedTypes();
-
-    /**
-     * Builds a route key for one registry entry.
-     *
-     * @param entry registry entry
-     * @return route key or {@code null}
-     */
-    RegistryRouteKey routeKey(Assets entry);
 
     /**
      * Normalizes one asset.
@@ -63,31 +57,6 @@ public interface RegistryOperations {
     Assets normalize(Assets asset);
 
     /**
-     * Resolves the existing asset for one entry.
-     *
-     * @param entry entry
-     * @return existing asset or {@code null}
-     */
-    Assets resolveExisting(Assets entry);
-
-    /**
-     * Upserts one entry.
-     *
-     * @param entry entry
-     * @return stored asset
-     */
-    Assets upsert(Assets entry);
-
-    /**
-     * Deletes one entry.
-     *
-     * @param type     registry type
-     * @param tenantId tenantId
-     * @param id       asset id
-     */
-    void delete(Type type, String tenantId, String id);
-
-    /**
      * Returns the concrete registry for a type.
      *
      * @param type registry type
@@ -96,11 +65,42 @@ public interface RegistryOperations {
     StoreBackedRegistry<? extends Assets> registry(Type type);
 
     /**
+     * Resolves the existing asset for one entry.
+     *
+     * @param entry entry
+     * @return existing asset or {@code null}
+     */
+    Assets resolveExisting(Assets entry);
+
+    /**
+     * Builds a route key for one registry entry.
+     *
+     * @param entry registry entry
+     * @return route key or {@code null}
+     */
+    RegistryRouteKey routeKey(Assets entry);
+
+    /**
      * Returns durable store for a type.
      *
      * @param type registry type
      * @return durable store or {@code null}
      */
     RegistryStore<? extends Assets> store(Type type);
+
+    /**
+     * Returns supported registry types.
+     *
+     * @return supported types
+     */
+    List<Type> supportedTypes();
+
+    /**
+     * Upserts one entry.
+     *
+     * @param entry entry
+     * @return stored asset
+     */
+    Assets upsert(Assets entry);
 
 }

@@ -74,21 +74,6 @@ public class FestivalRegistry {
     }
 
     /**
-     * Saves or updates a festival entry in the data string.
-     *
-     * @param name festival name
-     * @param data encoded festival data with name
-     */
-    protected static void saveOrUpdate(String name, String data) {
-        String regex = String.format(REGEX, Pattern.quote(name));
-        if (Pattern.compile(regex).matcher(DATA).find()) {
-            DATA = DATA.replaceAll(regex, Matcher.quoteReplacement(data));
-        } else {
-            DATA += data;
-        }
-    }
-
-    /**
      * Adds or updates a festival by name.
      *
      * @param name     festival name
@@ -110,6 +95,21 @@ public class FestivalRegistry {
     public static void updateData(String name, String data) {
         Festival.validate(data);
         saveOrUpdate(name, data);
+    }
+
+    /**
+     * Saves or updates a festival entry in the data string.
+     *
+     * @param name festival name
+     * @param data encoded festival data with name
+     */
+    protected static void saveOrUpdate(String name, String data) {
+        String regex = String.format(REGEX, Pattern.quote(name));
+        if (Pattern.compile(regex).matcher(DATA).find()) {
+            DATA = DATA.replaceAll(regex, Matcher.quoteReplacement(data));
+        } else {
+            DATA += data;
+        }
     }
 
 }

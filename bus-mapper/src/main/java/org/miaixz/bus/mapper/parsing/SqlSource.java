@@ -205,6 +205,16 @@ public class SqlSource implements org.apache.ibatis.mapping.SqlSource {
     }
 
     /**
+     * Tests whether the dialect represents a concrete database implementation.
+     *
+     * @param dialect the dialect to test
+     * @return {@code true} when the dialect is concrete
+     */
+    private boolean isResolvedDialect(Dialect dialect) {
+        return dialect != null && !"Unknown".equalsIgnoreCase(dialect.getDatabase());
+    }
+
+    /**
      * Resolves the dialect for dynamic SQL generation.
      *
      * @return the dialect resolved from the datasource key or MyBatis environment datasource
@@ -223,16 +233,6 @@ public class SqlSource implements org.apache.ibatis.mapping.SqlSource {
             return dialect;
         }
         return DialectRegistry.getDialect(dataSource);
-    }
-
-    /**
-     * Tests whether the dialect represents a concrete database implementation.
-     *
-     * @param dialect the dialect to test
-     * @return {@code true} when the dialect is concrete
-     */
-    private boolean isResolvedDialect(Dialect dialect) {
-        return dialect != null && !"Unknown".equalsIgnoreCase(dialect.getDatabase());
     }
 
     /**

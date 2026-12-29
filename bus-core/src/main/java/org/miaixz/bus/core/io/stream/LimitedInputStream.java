@@ -75,6 +75,19 @@ public class LimitedInputStream extends FilterInputStream {
     }
 
     /**
+     * Returns an estimate of the number of bytes that can be read (or skipped over) from this input stream without
+     * blocking by the next invocation of a method for this input stream. This method respects the remaining read limit.
+     *
+     * @return An estimate of the number of bytes that can be read.
+     * @throws IOException If an I/O error occurs.
+     */
+    @Override
+    public int available() throws IOException {
+        final int length = super.available();
+        return length > limit ? (int) limit : length;
+    }
+
+    /**
      * Reads the next byte of data from this input stream. The value byte is returned as an {@code int} in the range
      * {@code 0} to {@code 255}. If no byte is available because the end of the stream has been reached, the value
      * {@code -1} is returned. If the read limit is reached and {@code throwWhenReachLimit} is {@code true}, an
@@ -130,19 +143,6 @@ public class LimitedInputStream extends FilterInputStream {
         checkLimit(length);
         limit -= length;
         return length;
-    }
-
-    /**
-     * Returns an estimate of the number of bytes that can be read (or skipped over) from this input stream without
-     * blocking by the next invocation of a method for this input stream. This method respects the remaining read limit.
-     *
-     * @return An estimate of the number of bytes that can be read.
-     * @throws IOException If an I/O error occurs.
-     */
-    @Override
-    public int available() throws IOException {
-        final int length = super.available();
-        return length > limit ? (int) limit : length;
     }
 
     /**

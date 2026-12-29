@@ -88,23 +88,14 @@ public class MultiResource implements Resource, Iterable<Resource>, Iterator<Res
     }
 
     /**
-     * Returns the URL of the current resource pointed to by the cursor.
+     * Returns a buffered reader for the current resource pointed to by the cursor.
      *
-     * @return The URL of the current resource.
+     * @param charset The character set to use for reading.
+     * @return A buffered reader for the current resource.
      */
     @Override
-    public URL getUrl() {
-        return resources.get(cursor).getUrl();
-    }
-
-    /**
-     * Returns the size of the current resource pointed to by the cursor.
-     *
-     * @return The size of the current resource in bytes.
-     */
-    @Override
-    public long size() {
-        return resources.get(cursor).size();
+    public BufferedReader getReader(final Charset charset) {
+        return resources.get(cursor).getReader(charset);
     }
 
     /**
@@ -118,6 +109,26 @@ public class MultiResource implements Resource, Iterable<Resource>, Iterator<Res
     }
 
     /**
+     * Returns the URL of the current resource pointed to by the cursor.
+     *
+     * @return The URL of the current resource.
+     */
+    @Override
+    public URL getUrl() {
+        return resources.get(cursor).getUrl();
+    }
+
+    /**
+     * Checks if there are more resources to iterate over.
+     *
+     * @return {@code true} if there are more resources, {@code false} otherwise.
+     */
+    @Override
+    public boolean hasNext() {
+        return Math.max(cursor, 0) < resources.size();
+    }
+
+    /**
      * Checks if the current resource pointed to by the cursor has been modified.
      *
      * @return {@code true} if the current resource has been modified, {@code false} otherwise.
@@ -128,14 +139,39 @@ public class MultiResource implements Resource, Iterable<Resource>, Iterator<Res
     }
 
     /**
-     * Returns a buffered reader for the current resource pointed to by the cursor.
+     * Returns an iterator over all resources in this collection.
      *
-     * @param charset The character set to use for reading.
-     * @return A buffered reader for the current resource.
+     * @return An iterator over all resources.
      */
     @Override
-    public BufferedReader getReader(final Charset charset) {
-        return resources.get(cursor).getReader(charset);
+    public Iterator<Resource> iterator() {
+        return resources.iterator();
+    }
+
+    /**
+     * Moves to the next resource in the iteration.
+     *
+     * @return This {@code MultiResource} instance after advancing the cursor.
+     * @throws ConcurrentModificationException If there are no more resources to iterate over.
+     */
+    @Override
+    public synchronized Resource next() {
+        if (!hasNext()) {
+            throw new ConcurrentModificationException();
+        }
+        this.cursor++;
+        return this;
+    }
+
+    /**
+     * Reads the content of the current resource pointed to by the cursor as a byte array.
+     *
+     * @return The content of the current resource as a byte array.
+     * @throws InternalException If an error occurs while reading the resource.
+     */
+    @Override
+    public byte[] readBytes() throws InternalException {
+        return resources.get(cursor).readBytes();
     }
 
     /**
@@ -162,52 +198,6 @@ public class MultiResource implements Resource, Iterable<Resource>, Iterator<Res
     }
 
     /**
-     * Reads the content of the current resource pointed to by the cursor as a byte array.
-     *
-     * @return The content of the current resource as a byte array.
-     * @throws InternalException If an error occurs while reading the resource.
-     */
-    @Override
-    public byte[] readBytes() throws InternalException {
-        return resources.get(cursor).readBytes();
-    }
-
-    /**
-     * Returns an iterator over all resources in this collection.
-     *
-     * @return An iterator over all resources.
-     */
-    @Override
-    public Iterator<Resource> iterator() {
-        return resources.iterator();
-    }
-
-    /**
-     * Checks if there are more resources to iterate over.
-     *
-     * @return {@code true} if there are more resources, {@code false} otherwise.
-     */
-    @Override
-    public boolean hasNext() {
-        return Math.max(cursor, 0) < resources.size();
-    }
-
-    /**
-     * Moves to the next resource in the iteration.
-     *
-     * @return This {@code MultiResource} instance after advancing the cursor.
-     * @throws ConcurrentModificationException If there are no more resources to iterate over.
-     */
-    @Override
-    public synchronized Resource next() {
-        if (!hasNext()) {
-            throw new ConcurrentModificationException();
-        }
-        this.cursor++;
-        return this;
-    }
-
-    /**
      * Removes the current resource from the collection.
      */
     @Override
@@ -216,10 +206,13 @@ public class MultiResource implements Resource, Iterable<Resource>, Iterator<Res
     }
 
     /**
-     * Resets the cursor to the beginning of the resource list, allowing for re-iteration.
+     * Returns the size of the current resource pointed to by the cursor.
+     *
+     * @return The size of the current resource in bytes.
      */
-    public synchronized void reset() {
-        this.cursor = 0;
+    @Override
+    public long size() {
+        return resources.get(cursor).size();
     }
 
     /**
@@ -242,6 +235,13 @@ public class MultiResource implements Resource, Iterable<Resource>, Iterator<Res
     public MultiResource addAll(final Iterable<? extends Resource> iterable) {
         iterable.forEach((this::add));
         return this;
+    }
+
+    /**
+     * Resets the cursor to the beginning of the resource list, allowing for re-iteration.
+     */
+    public synchronized void reset() {
+        this.cursor = 0;
     }
 
 }

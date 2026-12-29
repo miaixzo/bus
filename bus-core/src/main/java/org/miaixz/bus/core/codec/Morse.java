@@ -143,43 +143,6 @@ public class Morse {
     }
 
     /**
-     * Registers a character and its corresponding binary Morse code representation into the internal dictionaries. The
-     * binary representation uses '0' for dit and '1' for dah.
-     *
-     * @param abc  The character (alphabet or symbol) to register.
-     * @param dict The binary Morse code string for the character.
-     */
-    private static void registerMorse(final Character abc, final String dict) {
-        ALPHABETS.put((int) abc, dict);
-        DICTIONARIES.put(dict, (int) abc);
-    }
-
-    /**
-     * Encodes the given text into Morse code. The input text is converted to uppercase before encoding. Characters not
-     * found in the predefined Morse code map will be represented by their binary Unicode code point.
-     *
-     * @param text The plain text to encode. Must not be null.
-     * @return The encoded Morse code string, with characters separated by the {@code split} character.
-     * @throws NullPointerException if the input text is null.
-     */
-    public String encode(String text) {
-        Assert.notNull(text, "Text should not be null.");
-
-        text = StringKit.toUpperCase(text);
-        final StringBuilder morseBuilder = new StringBuilder();
-        final int len = text.codePointCount(0, text.length());
-        for (int i = 0; i < len; i++) {
-            final int codePoint = text.codePointAt(i);
-            String word = ALPHABETS.get(codePoint);
-            if (word == null) {
-                word = Integer.toBinaryString(codePoint);
-            }
-            morseBuilder.append(word.replace(Symbol.C_ZERO, dit).replace(Symbol.C_ONE, dah)).append(split);
-        }
-        return morseBuilder.toString();
-    }
-
-    /**
      * Decodes the given Morse code string back into plain text. The Morse code string should use the configured dit,
      * dah, and split characters.
      *
@@ -213,6 +176,43 @@ public class Morse {
             textBuilder.appendCodePoint(codePoint);
         }
         return textBuilder.toString();
+    }
+
+    /**
+     * Encodes the given text into Morse code. The input text is converted to uppercase before encoding. Characters not
+     * found in the predefined Morse code map will be represented by their binary Unicode code point.
+     *
+     * @param text The plain text to encode. Must not be null.
+     * @return The encoded Morse code string, with characters separated by the {@code split} character.
+     * @throws NullPointerException if the input text is null.
+     */
+    public String encode(String text) {
+        Assert.notNull(text, "Text should not be null.");
+
+        text = StringKit.toUpperCase(text);
+        final StringBuilder morseBuilder = new StringBuilder();
+        final int len = text.codePointCount(0, text.length());
+        for (int i = 0; i < len; i++) {
+            final int codePoint = text.codePointAt(i);
+            String word = ALPHABETS.get(codePoint);
+            if (word == null) {
+                word = Integer.toBinaryString(codePoint);
+            }
+            morseBuilder.append(word.replace(Symbol.C_ZERO, dit).replace(Symbol.C_ONE, dah)).append(split);
+        }
+        return morseBuilder.toString();
+    }
+
+    /**
+     * Registers a character and its corresponding binary Morse code representation into the internal dictionaries. The
+     * binary representation uses '0' for dit and '1' for dah.
+     *
+     * @param abc  The character (alphabet or symbol) to register.
+     * @param dict The binary Morse code string for the character.
+     */
+    private static void registerMorse(final Character abc, final String dict) {
+        ALPHABETS.put((int) abc, dict);
+        DICTIONARIES.put(dict, (int) abc);
     }
 
 }

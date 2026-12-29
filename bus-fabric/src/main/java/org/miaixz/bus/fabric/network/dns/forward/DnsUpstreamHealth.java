@@ -87,57 +87,66 @@ public class DnsUpstreamHealth {
     }
 
     /**
-     * Updates an upstream RTT sample using a fixed-point EWMA.
+     * Returns the current consecutive failure count for one upstream.
      *
-     * @param state    previous health state, or {@code null}
-     * @param rttNanos latest measured round-trip time in nanoseconds
-     * @return updated EWMA round-trip time in nanoseconds
+     * @param upstream upstream definition
+     * @return consecutive failure count
      */
-    private static long ewmaRttNanos(final HealthState state, final long rttNanos) {
-        final long safeRtt = Math.max(0L, rttNanos);
-        if (state == null || state.rttNanos == Long.MAX_VALUE) {
-            return safeRtt;
-        }
-        return ((state.rttNanos * RTT_EWMA_OLD_WEIGHT) + safeRtt) / RTT_EWMA_DIVISOR;
+    public int failureCount(final DnsUpstream upstream) {
+        validateUpstream(upstream);
+        final HealthState state = STATES.get(healthKey(upstream));
+        return state == null ? 0 : state.consecutiveFailures;
     }
 
     /**
-     * Validates upstream list.
+     * Builds the health key for an upstream.
      *
-     * @param upstreams upstream list
+     * @param upstream upstream definition
+     * @return stable health key
      */
-    private static void validateUpstreams(final List<DnsUpstream> upstreams) {
-        if (upstreams == null || upstreams.isEmpty()) {
-            throw new ValidateException("DNS upstream health selection must not be empty");
-        }
-        for (final DnsUpstream upstream : upstreams) {
-            validateUpstream(upstream);
-        }
+    public String healthKey(final DnsUpstream upstream) {
+        validateUpstream(upstream);
+        return upstream.healthKey();
     }
 
     /**
-     * Validates one upstream.
+     * Marks an upstream failed and opens the circuit after the fixed threshold.
      *
      * @param upstream upstream definition
      */
-    private static void validateUpstream(final DnsUpstream upstream) {
-        if (upstream == null) {
-            throw new ValidateException("DNS upstream health upstream must not be null");
-        }
+    public void markFailure(final DnsUpstream upstream) {
+        validateUpstream(upstream);
+        STATES.compute(healthKey(upstream), (key, state) -> {
+            final int failures = state == null ? 1 : state.consecutiveFailures + 1;
+            final long circuitUntil = failures >= CIRCUIT_FAILURE_THRESHOLD
+                    ? System.nanoTime() + circuitWindow.toNanos()
+                    : 0L;
+            final long rtt = state == null ? Long.MAX_VALUE : state.rttNanos;
+            return new HealthState(failures, circuitUntil, rtt);
+        });
     }
 
     /**
-     * Validates a positive duration.
+     * Marks an upstream healthy after a successful response.
      *
-     * @param duration duration to validate
-     * @param name     diagnostic name
-     * @return validated duration
+     * @param upstream upstream definition
+     * @param rttNanos measured round-trip time in nanoseconds
      */
-    private static Duration validateDuration(final Duration duration, final String name) {
-        if (duration == null || duration.isNegative() || duration.isZero()) {
-            throw new ValidateException(name + " must be positive");
-        }
-        return duration;
+    public void markSuccess(final DnsUpstream upstream, final long rttNanos) {
+        validateUpstream(upstream);
+        STATES.compute(healthKey(upstream), (key, state) -> new HealthState(0, 0L, ewmaRttNanos(state, rttNanos)));
+    }
+
+    /**
+     * Returns the observed RTT EWMA for one upstream.
+     *
+     * @param upstream upstream definition
+     * @return RTT EWMA in nanoseconds
+     */
+    public long rttNanos(final DnsUpstream upstream) {
+        validateUpstream(upstream);
+        final HealthState state = STATES.get(healthKey(upstream));
+        return state == null ? Long.MAX_VALUE : state.rttNanos;
     }
 
     /**
@@ -166,34 +175,6 @@ public class DnsUpstreamHealth {
     }
 
     /**
-     * Marks an upstream healthy after a successful response.
-     *
-     * @param upstream upstream definition
-     * @param rttNanos measured round-trip time in nanoseconds
-     */
-    public void markSuccess(final DnsUpstream upstream, final long rttNanos) {
-        validateUpstream(upstream);
-        STATES.compute(healthKey(upstream), (key, state) -> new HealthState(0, 0L, ewmaRttNanos(state, rttNanos)));
-    }
-
-    /**
-     * Marks an upstream failed and opens the circuit after the fixed threshold.
-     *
-     * @param upstream upstream definition
-     */
-    public void markFailure(final DnsUpstream upstream) {
-        validateUpstream(upstream);
-        STATES.compute(healthKey(upstream), (key, state) -> {
-            final int failures = state == null ? 1 : state.consecutiveFailures + 1;
-            final long circuitUntil = failures >= CIRCUIT_FAILURE_THRESHOLD
-                    ? System.nanoTime() + circuitWindow.toNanos()
-                    : 0L;
-            final long rtt = state == null ? Long.MAX_VALUE : state.rttNanos;
-            return new HealthState(failures, circuitUntil, rtt);
-        });
-    }
-
-    /**
      * Returns the current health snapshot for one upstream.
      *
      * @param upstream upstream definition
@@ -211,38 +192,57 @@ public class DnsUpstreamHealth {
     }
 
     /**
-     * Returns the observed RTT EWMA for one upstream.
+     * Updates an upstream RTT sample using a fixed-point EWMA.
      *
-     * @param upstream upstream definition
-     * @return RTT EWMA in nanoseconds
+     * @param state    previous health state, or {@code null}
+     * @param rttNanos latest measured round-trip time in nanoseconds
+     * @return updated EWMA round-trip time in nanoseconds
      */
-    public long rttNanos(final DnsUpstream upstream) {
-        validateUpstream(upstream);
-        final HealthState state = STATES.get(healthKey(upstream));
-        return state == null ? Long.MAX_VALUE : state.rttNanos;
+    private static long ewmaRttNanos(final HealthState state, final long rttNanos) {
+        final long safeRtt = Math.max(0L, rttNanos);
+        if (state == null || state.rttNanos == Long.MAX_VALUE) {
+            return safeRtt;
+        }
+        return ((state.rttNanos * RTT_EWMA_OLD_WEIGHT) + safeRtt) / RTT_EWMA_DIVISOR;
     }
 
     /**
-     * Returns the current consecutive failure count for one upstream.
+     * Validates a positive duration.
      *
-     * @param upstream upstream definition
-     * @return consecutive failure count
+     * @param duration duration to validate
+     * @param name     diagnostic name
+     * @return validated duration
      */
-    public int failureCount(final DnsUpstream upstream) {
-        validateUpstream(upstream);
-        final HealthState state = STATES.get(healthKey(upstream));
-        return state == null ? 0 : state.consecutiveFailures;
+    private static Duration validateDuration(final Duration duration, final String name) {
+        if (duration == null || duration.isNegative() || duration.isZero()) {
+            throw new ValidateException(name + " must be positive");
+        }
+        return duration;
     }
 
     /**
-     * Builds the health key for an upstream.
+     * Validates one upstream.
      *
      * @param upstream upstream definition
-     * @return stable health key
      */
-    public String healthKey(final DnsUpstream upstream) {
-        validateUpstream(upstream);
-        return upstream.healthKey();
+    private static void validateUpstream(final DnsUpstream upstream) {
+        if (upstream == null) {
+            throw new ValidateException("DNS upstream health upstream must not be null");
+        }
+    }
+
+    /**
+     * Validates upstream list.
+     *
+     * @param upstreams upstream list
+     */
+    private static void validateUpstreams(final List<DnsUpstream> upstreams) {
+        if (upstreams == null || upstreams.isEmpty()) {
+            throw new ValidateException("DNS upstream health selection must not be empty");
+        }
+        for (final DnsUpstream upstream : upstreams) {
+            validateUpstream(upstream);
+        }
     }
 
     /**
@@ -294,21 +294,21 @@ public class DnsUpstreamHealth {
         }
 
         /**
-         * Returns whether the upstream is healthy.
-         *
-         * @return true when healthy
-         */
-        public boolean healthy() {
-            return healthy;
-        }
-
-        /**
          * Returns whether the circuit is open.
          *
          * @return true when circuit is open
          */
         public boolean circuitOpen() {
             return circuitOpen;
+        }
+
+        /**
+         * Returns consecutive failure count.
+         *
+         * @return consecutive failures
+         */
+        public int consecutiveFailures() {
+            return consecutiveFailures;
         }
 
         /**
@@ -321,12 +321,12 @@ public class DnsUpstreamHealth {
         }
 
         /**
-         * Returns consecutive failure count.
+         * Returns whether the upstream is healthy.
          *
-         * @return consecutive failures
+         * @return true when healthy
          */
-        public int consecutiveFailures() {
-            return consecutiveFailures;
+        public boolean healthy() {
+            return healthy;
         }
 
         /**
@@ -374,16 +374,6 @@ public class DnsUpstreamHealth {
         }
 
         /**
-         * Returns whether this state is healthy.
-         *
-         * @param now current monotonic time
-         * @return true when healthy
-         */
-        private boolean healthy(final long now) {
-            return consecutiveFailures < CIRCUIT_FAILURE_THRESHOLD;
-        }
-
-        /**
          * Returns whether the circuit is open.
          *
          * @param now current monotonic time
@@ -401,6 +391,16 @@ public class DnsUpstreamHealth {
          */
         private boolean halfOpen(final long now) {
             return consecutiveFailures >= CIRCUIT_FAILURE_THRESHOLD && circuitUntilNanos <= now;
+        }
+
+        /**
+         * Returns whether this state is healthy.
+         *
+         * @param now current monotonic time
+         * @return true when healthy
+         */
+        private boolean healthy(final long now) {
+            return consecutiveFailures < CIRCUIT_FAILURE_THRESHOLD;
         }
 
     }

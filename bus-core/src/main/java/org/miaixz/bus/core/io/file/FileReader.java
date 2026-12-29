@@ -58,6 +58,30 @@ public class FileReader extends FileWrapper {
     }
 
     /**
+     * Gets an {@link BufferedInputStream} for this file.
+     *
+     * @return An {@link BufferedInputStream} object for reading the file.
+     * @throws InternalException if an I/O error occurs while creating the input stream.
+     */
+    public BufferedInputStream getInputStream() throws InternalException {
+        try {
+            return new BufferedInputStream(Files.newInputStream(this.file.toPath()));
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Gets a {@link BufferedReader} for this file, using the configured character set.
+     *
+     * @return A {@link BufferedReader} object for reading the file.
+     * @throws InternalException if an I/O error occurs while creating the reader.
+     */
+    public BufferedReader getReader() throws InternalException {
+        return IoKit.toReader(getInputStream(), this.charset);
+    }
+
+    /**
      * Creates a {@code FileReader} instance with the specified file and character set.
      *
      * @param file    The file to read. Must not be {@code null}.
@@ -81,6 +105,30 @@ public class FileReader extends FileWrapper {
     }
 
     /**
+     * Reads data from the file using the given {@code readerHandler}. This method provides a {@link BufferedReader} to
+     * the handler for custom reading logic.
+     *
+     * @param <T>           The type of the result object returned by the {@code readerHandler}.
+     * @param readerHandler The handler to process the {@link BufferedReader}. Must not be {@code null}.
+     * @return The data read from the file, as returned by the {@code readerHandler}.
+     * @throws InternalException if an I/O error occurs during reading or if the {@code readerHandler} throws an
+     *                           exception.
+     */
+    public <T> T read(final FunctionX<BufferedReader, T> readerHandler) throws InternalException {
+        BufferedReader reader = null;
+        T result;
+        try {
+            reader = FileKit.getReader(this.file, charset);
+            result = readerHandler.applying(reader);
+        } catch (final Throwable e) {
+            throw ExceptionKit.wrapRuntime(e);
+        } finally {
+            IoKit.closeQuietly(reader);
+        }
+        return result;
+    }
+
+    /**
      * Reads all bytes from the file. The file length cannot exceed {@link Integer#MAX_VALUE}.
      *
      * @return The byte array containing all file data.
@@ -92,17 +140,6 @@ public class FileReader extends FileWrapper {
         } catch (final IOException e) {
             throw new InternalException(e);
         }
-    }
-
-    /**
-     * Reads the entire content of the file as a string using the specified character set.
-     *
-     * @return The content of the file as a string.
-     * @throws InternalException if an I/O error occurs during reading.
-     */
-    public String readString() throws InternalException {
-        // JDK11+ no longer recommends this method; Files.readString is recommended.
-        return new String(readBytes(), this.charset);
     }
 
     /**
@@ -165,51 +202,14 @@ public class FileReader extends FileWrapper {
     }
 
     /**
-     * Reads data from the file using the given {@code readerHandler}. This method provides a {@link BufferedReader} to
-     * the handler for custom reading logic.
+     * Reads the entire content of the file as a string using the specified character set.
      *
-     * @param <T>           The type of the result object returned by the {@code readerHandler}.
-     * @param readerHandler The handler to process the {@link BufferedReader}. Must not be {@code null}.
-     * @return The data read from the file, as returned by the {@code readerHandler}.
-     * @throws InternalException if an I/O error occurs during reading or if the {@code readerHandler} throws an
-     *                           exception.
+     * @return The content of the file as a string.
+     * @throws InternalException if an I/O error occurs during reading.
      */
-    public <T> T read(final FunctionX<BufferedReader, T> readerHandler) throws InternalException {
-        BufferedReader reader = null;
-        T result;
-        try {
-            reader = FileKit.getReader(this.file, charset);
-            result = readerHandler.applying(reader);
-        } catch (final Throwable e) {
-            throw ExceptionKit.wrapRuntime(e);
-        } finally {
-            IoKit.closeQuietly(reader);
-        }
-        return result;
-    }
-
-    /**
-     * Gets a {@link BufferedReader} for this file, using the configured character set.
-     *
-     * @return A {@link BufferedReader} object for reading the file.
-     * @throws InternalException if an I/O error occurs while creating the reader.
-     */
-    public BufferedReader getReader() throws InternalException {
-        return IoKit.toReader(getInputStream(), this.charset);
-    }
-
-    /**
-     * Gets an {@link BufferedInputStream} for this file.
-     *
-     * @return An {@link BufferedInputStream} object for reading the file.
-     * @throws InternalException if an I/O error occurs while creating the input stream.
-     */
-    public BufferedInputStream getInputStream() throws InternalException {
-        try {
-            return new BufferedInputStream(Files.newInputStream(this.file.toPath()));
-        } catch (final IOException e) {
-            throw new InternalException(e);
-        }
+    public String readString() throws InternalException {
+        // JDK11+ no longer recommends this method; Files.readString is recommended.
+        return new String(readBytes(), this.charset);
     }
 
     /**

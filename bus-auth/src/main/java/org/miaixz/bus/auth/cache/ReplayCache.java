@@ -54,6 +54,16 @@ public class ReplayCache extends AuthCache<String> {
     }
 
     /**
+     * Finds an active replay marker.
+     *
+     * @param key replay digest
+     * @return stored marker stage
+     */
+    public CompletionStage<ExpiringValue<String>> find(final String key) {
+        return super.doFind(key);
+    }
+
+    /**
      * Records a replay marker when absent.
      *
      * @param key   replay digest
@@ -62,16 +72,6 @@ public class ReplayCache extends AuthCache<String> {
      */
     public CompletionStage<Boolean> mark(final String key, final ExpiringValue<String> value) {
         return super.doIssue(key, value);
-    }
-
-    /**
-     * Finds an active replay marker.
-     *
-     * @param key replay digest
-     * @return stored marker stage
-     */
-    public CompletionStage<ExpiringValue<String>> find(final String key) {
-        return super.doFind(key);
     }
 
 }

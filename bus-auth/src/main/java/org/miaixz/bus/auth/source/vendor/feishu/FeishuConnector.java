@@ -41,16 +41,6 @@ public class FeishuConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Feishu platform key.
-     *
-     * @return stable Feishu platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return FeishuManifest.ID;
-    }
-
-    /**
      * Binds the Feishu manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -64,6 +54,16 @@ public class FeishuConnector implements VendorConnector {
                         VendorRegistry.adapter(FeishuManifest.class, FeishuSourceAdapter::new, FeishuManifest.DEFAULT),
                         VendorRegistry
                                 .adapter(FeishuManifest.class, FeishuRealmAdapter::new, FeishuManifest.ENTERPRISE)));
+    }
+
+    /**
+     * Returns the stable Feishu platform key.
+     *
+     * @return stable Feishu platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return FeishuManifest.ID;
     }
 
 }

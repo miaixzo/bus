@@ -86,6 +86,18 @@ public class HealthConfiguration {
     }
 
     /**
+     * Supplies the shared health operations for the active HTTP stack.
+     *
+     * @param service health and availability service
+     * @return handler for the health endpoints
+     */
+    @Bean
+    @ConditionalOnMissingBean(HealthEndpointHandler.class)
+    public HealthEndpointHandler healthEndpointHandler(HealthService service) {
+        return new HealthEndpointHandler(service);
+    }
+
+    /**
      * Creates the service that combines application availability with selected Bus Health details.
      *
      * @param properties   health endpoint properties
@@ -102,18 +114,6 @@ public class HealthConfiguration {
             ApplicationEventPublisher publisher,
             ApplicationAvailability availability) {
         return new HealthService(properties, collector, publisher, availability);
-    }
-
-    /**
-     * Supplies the shared health operations for the active HTTP stack.
-     *
-     * @param service health and availability service
-     * @return handler for the health endpoints
-     */
-    @Bean
-    @ConditionalOnMissingBean(HealthEndpointHandler.class)
-    public HealthEndpointHandler healthEndpointHandler(HealthService service) {
-        return new HealthEndpointHandler(service);
     }
 
 }

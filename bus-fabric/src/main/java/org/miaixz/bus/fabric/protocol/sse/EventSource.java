@@ -29,16 +29,16 @@ import org.miaixz.bus.fabric.protocol.http.HttpRequest;
 public interface EventSource {
 
     /**
+     * Requests cancellation and releases the current SSE call or session when present.
+     */
+    void cancel();
+
+    /**
      * Returns the original HTTP request.
      *
      * @return original HTTP request used to open this event stream
      */
     HttpRequest request();
-
-    /**
-     * Requests cancellation and releases the current SSE call or session when present.
-     */
-    void cancel();
 
     /**
      * Factory contract for event source instances.

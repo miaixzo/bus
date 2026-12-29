@@ -217,16 +217,6 @@ public class Snowflake implements Serializable {
     }
 
     /**
-     * Gets the machine ID from a Snowflake ID.
-     *
-     * @param id The Snowflake ID.
-     * @return The machine ID.
-     */
-    public long getWorkerId(final long id) {
-        return id >> WORKER_ID_SHIFT & ~(-1L << WORKER_ID_BITS);
-    }
-
-    /**
      * Gets the data center ID from a Snowflake ID.
      *
      * @param id The Snowflake ID.
@@ -244,6 +234,54 @@ public class Snowflake implements Serializable {
      */
     public long getGenerateDateTime(final long id) {
         return (id >> TIMESTAMP_LEFT_SHIFT & ~(-1L << 41L)) + twepoch;
+    }
+
+    /**
+     * Calculates the start and end IDs for a given timestamp range.
+     *
+     * @param timestampStart The start timestamp.
+     * @param timestampEnd   The end timestamp.
+     * @return A pair containing the start ID and end ID.
+     */
+    public Pair<Long, Long> getIdScopeByTimestamp(final long timestampStart, final long timestampEnd) {
+        return getIdScopeByTimestamp(timestampStart, timestampEnd, true);
+    }
+
+    /**
+     * Calculates the start and end IDs for a given timestamp range.
+     *
+     * @param timestampStart        The start timestamp.
+     * @param timestampEnd          The end timestamp.
+     * @param ignoreCenterAndWorker Whether to ignore the data center and worker node placeholders. If ignored, a
+     *                              globally reliable start and end point can be obtained in a distributed environment.
+     * @return A pair containing the start ID and end ID.
+     */
+    public Pair<Long, Long> getIdScopeByTimestamp(
+            final long timestampStart,
+            final long timestampEnd,
+            final boolean ignoreCenterAndWorker) {
+        final long startTimeMinId = (timestampStart - twepoch) << TIMESTAMP_LEFT_SHIFT;
+        final long endTimeMinId = (timestampEnd - twepoch) << TIMESTAMP_LEFT_SHIFT;
+        if (ignoreCenterAndWorker) {
+            final long endId = endTimeMinId | ~(-1 << TIMESTAMP_LEFT_SHIFT);
+            return Pair.of(startTimeMinId, endId);
+        } else {
+            final long startId = startTimeMinId | (dataCenterId << DATA_CENTER_ID_SHIFT)
+                    | (workerId << WORKER_ID_SHIFT);
+            final long endId = endTimeMinId | (dataCenterId << DATA_CENTER_ID_SHIFT) | (workerId << WORKER_ID_SHIFT)
+                    | SEQUENCE_MASK;
+            return Pair.of(startId, endId);
+        }
+    }
+
+    /**
+     * Gets the machine ID from a Snowflake ID.
+     *
+     * @param id The Snowflake ID.
+     * @return The machine ID.
+     */
+    public long getWorkerId(final long id) {
+        return id >> WORKER_ID_SHIFT & ~(-1L << WORKER_ID_BITS);
     }
 
     /**
@@ -287,44 +325,6 @@ public class Snowflake implements Serializable {
      */
     public String nextString() {
         return Long.toString(next());
-    }
-
-    /**
-     * Calculates the start and end IDs for a given timestamp range.
-     *
-     * @param timestampStart The start timestamp.
-     * @param timestampEnd   The end timestamp.
-     * @return A pair containing the start ID and end ID.
-     */
-    public Pair<Long, Long> getIdScopeByTimestamp(final long timestampStart, final long timestampEnd) {
-        return getIdScopeByTimestamp(timestampStart, timestampEnd, true);
-    }
-
-    /**
-     * Calculates the start and end IDs for a given timestamp range.
-     *
-     * @param timestampStart        The start timestamp.
-     * @param timestampEnd          The end timestamp.
-     * @param ignoreCenterAndWorker Whether to ignore the data center and worker node placeholders. If ignored, a
-     *                              globally reliable start and end point can be obtained in a distributed environment.
-     * @return A pair containing the start ID and end ID.
-     */
-    public Pair<Long, Long> getIdScopeByTimestamp(
-            final long timestampStart,
-            final long timestampEnd,
-            final boolean ignoreCenterAndWorker) {
-        final long startTimeMinId = (timestampStart - twepoch) << TIMESTAMP_LEFT_SHIFT;
-        final long endTimeMinId = (timestampEnd - twepoch) << TIMESTAMP_LEFT_SHIFT;
-        if (ignoreCenterAndWorker) {
-            final long endId = endTimeMinId | ~(-1 << TIMESTAMP_LEFT_SHIFT);
-            return Pair.of(startTimeMinId, endId);
-        } else {
-            final long startId = startTimeMinId | (dataCenterId << DATA_CENTER_ID_SHIFT)
-                    | (workerId << WORKER_ID_SHIFT);
-            final long endId = endTimeMinId | (dataCenterId << DATA_CENTER_ID_SHIFT) | (workerId << WORKER_ID_SHIFT)
-                    | SEQUENCE_MASK;
-            return Pair.of(startId, endId);
-        }
     }
 
     /**

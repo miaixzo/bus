@@ -52,16 +52,6 @@ final class OpenBsdSensors extends AbstractSensors {
     }
 
     /**
-     * Queries the fan speeds.
-     *
-     * @return the query fan speeds result
-     */
-    @Override
-    public int[] queryFanSpeeds() {
-        return tempFanVolts.get().getMiddle();
-    }
-
-    /**
      * Queries the cpu voltage.
      *
      * @return the query cpu voltage result
@@ -69,6 +59,16 @@ final class OpenBsdSensors extends AbstractSensors {
     @Override
     public double queryCpuVoltage() {
         return tempFanVolts.get().getRight();
+    }
+
+    /**
+     * Queries the fan speeds.
+     *
+     * @return the query fan speeds result
+     */
+    @Override
+    public int[] queryFanSpeeds() {
+        return tempFanVolts.get().getMiddle();
     }
 
 }

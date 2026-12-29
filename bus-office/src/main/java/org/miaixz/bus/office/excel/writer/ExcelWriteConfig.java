@@ -110,18 +110,6 @@ public class ExcelWriteConfig extends ExcelConfig {
     }
 
     /**
-     * Sets the header alias mapping and resets the alias comparator.
-     *
-     * @param headerAlias The mapping of header names to aliases.
-     * @return This {@code ExcelWriteConfig} instance for chaining.
-     */
-    @Override
-    public ExcelWriteConfig setHeaderAlias(final Map<String, String> headerAlias) {
-        this.aliasComparator = null;
-        return (ExcelWriteConfig) super.setHeaderAlias(headerAlias);
-    }
-
-    /**
      * Adds a header alias and resets the alias comparator.
      *
      * @param header The header name to alias.
@@ -132,228 +120,6 @@ public class ExcelWriteConfig extends ExcelConfig {
     public ExcelWriteConfig addHeaderAlias(final String header, final String alias) {
         this.aliasComparator = null;
         return (ExcelWriteConfig) super.addHeaderAlias(header, alias);
-    }
-
-    /**
-     * Removes a header alias and resets the alias comparator.
-     *
-     * @param header The header name whose alias should be removed.
-     * @return This {@code ExcelWriteConfig} instance for chaining.
-     */
-    @Override
-    public ExcelWriteConfig removeHeaderAlias(final String header) {
-        this.aliasComparator = null;
-        return (ExcelWriteConfig) super.removeHeaderAlias(header);
-    }
-
-    /**
-     * Sets whether to retain only fields corresponding to aliases. If {@code true}, fields without aliases will not be
-     * output. If {@code false}, they will be output as is. When {@code @Alias} is set in a Bean, {@code setOnlyAlias}
-     * is ineffective. This parameter is only used in conjunction with {@code addHeaderAlias}, because annotations are
-     * internal operations of the Bean, while {@code addHeaderAlias} is an operation of the Writer, and they do not
-     * interoperate.
-     *
-     * @param isOnlyAlias {@code true} to retain only aliased fields, {@code false} to output all fields.
-     * @return This {@code ExcelWriteConfig} instance, for chaining.
-     */
-    public ExcelWriteConfig setOnlyAlias(final boolean isOnlyAlias) {
-        this.onlyAlias = isOnlyAlias;
-        return this;
-    }
-
-    /**
-     * Sets whether to insert rows. If {@code true}, existing rows below the written row will be shifted down. If
-     * {@code false}, existing rows will be filled, and new rows will be created only if necessary.
-     *
-     * @param insertRow {@code true} to insert rows, {@code false} to fill existing rows.
-     * @return This {@code ExcelWriteConfig} instance, for chaining.
-     */
-    public ExcelWriteConfig setInsertRow(final boolean insertRow) {
-        this.insertRow = insertRow;
-        return this;
-    }
-
-    /**
-     * Checks whether auto sheet splitting is enabled.
-     *
-     * @return {@code true} if auto split is enabled, {@code false} otherwise.
-     */
-    public boolean isAutoSplitSheet() {
-        return this.autoSplitSheet;
-    }
-
-    /**
-     * Sets whether to auto split sheets when row limit is reached.
-     *
-     * @param autoSplitSheet {@code true} to enable auto split, {@code false} otherwise.
-     * @return This {@code ExcelWriteConfig} instance, for chaining.
-     */
-    public ExcelWriteConfig setAutoSplitSheet(final boolean autoSplitSheet) {
-        this.autoSplitSheet = autoSplitSheet;
-        return this;
-    }
-
-    /**
-     * Gets maximum rows per sheet for auto splitting.
-     *
-     * @return Maximum rows per sheet.
-     */
-    public int getMaxRowsPerSheet() {
-        return this.maxRowsPerSheet;
-    }
-
-    /**
-     * Sets maximum rows per sheet for auto splitting.
-     *
-     * @param maxRowsPerSheet maximum rows, must be in range [1, 1_048_576].
-     * @return This {@code ExcelWriteConfig} instance, for chaining.
-     */
-    public ExcelWriteConfig setMaxRowsPerSheet(final int maxRowsPerSheet) {
-        if (maxRowsPerSheet < 1 || maxRowsPerSheet > XLSX_MAX_ROWS_PER_SHEET) {
-            throw new IllegalArgumentException("maxRowsPerSheet must be between 1 and " + XLSX_MAX_ROWS_PER_SHEET
-                    + ", but was " + maxRowsPerSheet);
-        }
-        this.maxRowsPerSheet = maxRowsPerSheet;
-        return this;
-    }
-
-    /**
-     * Gets sheet name pattern for split sheets.
-     *
-     * @return Sheet name pattern.
-     */
-    public String getSheetNamePattern() {
-        return this.sheetNamePattern;
-    }
-
-    /**
-     * Sets sheet name pattern for split sheets.
-     *
-     * @param sheetNamePattern pattern used with {@link String#format(String, Object...)}.
-     * @return This {@code ExcelWriteConfig} instance, for chaining.
-     */
-    public ExcelWriteConfig setSheetNamePattern(final String sheetNamePattern) {
-        this.sheetNamePattern = StringKit.isBlank(sheetNamePattern) ? "sheet_%03d" : sheetNamePattern;
-        return this;
-    }
-
-    /**
-     * Gets expected total rows for write routing.
-     *
-     * @return Expected row count.
-     */
-    public long getExpectedRows() {
-        return this.expectedRows;
-    }
-
-    /**
-     * Sets expected total rows for write routing.
-     *
-     * @param expectedRows expected row count.
-     * @return This {@code ExcelWriteConfig} instance, for chaining.
-     */
-    public ExcelWriteConfig setExpectedRows(final long expectedRows) {
-        this.expectedRows = Math.max(expectedRows, 0);
-        return this;
-    }
-
-    /**
-     * Gets SXSSF row access window size.
-     *
-     * @return Row access window size.
-     */
-    public int getBigWriterRowAccessWindowSize() {
-        return this.bigWriterRowAccessWindowSize;
-    }
-
-    /**
-     * Sets SXSSF row access window size.
-     *
-     * @param bigWriterRowAccessWindowSize row access window size.
-     * @return This {@code ExcelWriteConfig} instance, for chaining.
-     */
-    public ExcelWriteConfig setBigWriterRowAccessWindowSize(final int bigWriterRowAccessWindowSize) {
-        this.bigWriterRowAccessWindowSize = bigWriterRowAccessWindowSize;
-        return this;
-    }
-
-    /**
-     * Checks whether SXSSF temp files are compressed.
-     *
-     * @return {@code true} if compressed, {@code false} otherwise.
-     */
-    public boolean isBigWriterCompressTmpFiles() {
-        return this.bigWriterCompressTmpFiles;
-    }
-
-    /**
-     * Sets whether SXSSF temp files are compressed.
-     *
-     * @param bigWriterCompressTmpFiles {@code true} to compress temp files, {@code false} otherwise.
-     * @return This {@code ExcelWriteConfig} instance, for chaining.
-     */
-    public ExcelWriteConfig setBigWriterCompressTmpFiles(final boolean bigWriterCompressTmpFiles) {
-        this.bigWriterCompressTmpFiles = bigWriterCompressTmpFiles;
-        return this;
-    }
-
-    /**
-     * Checks whether SXSSF shared strings table is enabled.
-     *
-     * @return {@code true} if enabled, {@code false} otherwise.
-     */
-    public boolean isBigWriterUseSharedStringsTable() {
-        return this.bigWriterUseSharedStringsTable;
-    }
-
-    /**
-     * Sets whether SXSSF shared strings table is enabled.
-     *
-     * @param bigWriterUseSharedStringsTable {@code true} to enable shared strings, {@code false} otherwise.
-     * @return This {@code ExcelWriteConfig} instance, for chaining.
-     */
-    public ExcelWriteConfig setBigWriterUseSharedStringsTable(final boolean bigWriterUseSharedStringsTable) {
-        this.bigWriterUseSharedStringsTable = bigWriterUseSharedStringsTable;
-        return this;
-    }
-
-    /**
-     * Checks whether big data mode is enabled.
-     *
-     * @return {@code true} if enabled, {@code false} otherwise.
-     */
-    public boolean isBigDataMode() {
-        return this.bigDataMode;
-    }
-
-    /**
-     * Sets big data mode.
-     *
-     * @param bigDataMode {@code true} to enable big data mode, {@code false} otherwise.
-     * @return This {@code ExcelWriteConfig} instance, for chaining.
-     */
-    public ExcelWriteConfig setBigDataMode(final boolean bigDataMode) {
-        this.bigDataMode = bigDataMode;
-        return this;
-    }
-
-    /**
-     * Gets the singleton alias comparator. The order of comparison is the order in which aliases were added.
-     *
-     * @return The {@link Comparator} for aliases.
-     */
-    public Comparator<String> getCachedAliasComparator() {
-        final Map<String, String> headerAlias = this.headerAlias;
-        if (MapKit.isEmpty(headerAlias)) {
-            return null;
-        }
-        Comparator<String> aliasComparator = this.aliasComparator;
-        if (null == aliasComparator) {
-            final Set<String> keySet = headerAlias.keySet();
-            aliasComparator = new IndexedCompare<>(keySet.toArray(Normal.EMPTY_STRING_ARRAY));
-            this.aliasComparator = aliasComparator;
-        }
-        return aliasComparator;
     }
 
     /**
@@ -381,6 +147,240 @@ public class ExcelWriteConfig extends ExcelConfig {
         }
 
         return filteredTable;
+    }
+
+    /**
+     * Gets SXSSF row access window size.
+     *
+     * @return Row access window size.
+     */
+    public int getBigWriterRowAccessWindowSize() {
+        return this.bigWriterRowAccessWindowSize;
+    }
+
+    /**
+     * Gets the singleton alias comparator. The order of comparison is the order in which aliases were added.
+     *
+     * @return The {@link Comparator} for aliases.
+     */
+    public Comparator<String> getCachedAliasComparator() {
+        final Map<String, String> headerAlias = this.headerAlias;
+        if (MapKit.isEmpty(headerAlias)) {
+            return null;
+        }
+        Comparator<String> aliasComparator = this.aliasComparator;
+        if (null == aliasComparator) {
+            final Set<String> keySet = headerAlias.keySet();
+            aliasComparator = new IndexedCompare<>(keySet.toArray(Normal.EMPTY_STRING_ARRAY));
+            this.aliasComparator = aliasComparator;
+        }
+        return aliasComparator;
+    }
+
+    /**
+     * Gets expected total rows for write routing.
+     *
+     * @return Expected row count.
+     */
+    public long getExpectedRows() {
+        return this.expectedRows;
+    }
+
+    /**
+     * Gets maximum rows per sheet for auto splitting.
+     *
+     * @return Maximum rows per sheet.
+     */
+    public int getMaxRowsPerSheet() {
+        return this.maxRowsPerSheet;
+    }
+
+    /**
+     * Gets sheet name pattern for split sheets.
+     *
+     * @return Sheet name pattern.
+     */
+    public String getSheetNamePattern() {
+        return this.sheetNamePattern;
+    }
+
+    /**
+     * Checks whether auto sheet splitting is enabled.
+     *
+     * @return {@code true} if auto split is enabled, {@code false} otherwise.
+     */
+    public boolean isAutoSplitSheet() {
+        return this.autoSplitSheet;
+    }
+
+    /**
+     * Checks whether big data mode is enabled.
+     *
+     * @return {@code true} if enabled, {@code false} otherwise.
+     */
+    public boolean isBigDataMode() {
+        return this.bigDataMode;
+    }
+
+    /**
+     * Checks whether SXSSF temp files are compressed.
+     *
+     * @return {@code true} if compressed, {@code false} otherwise.
+     */
+    public boolean isBigWriterCompressTmpFiles() {
+        return this.bigWriterCompressTmpFiles;
+    }
+
+    /**
+     * Checks whether SXSSF shared strings table is enabled.
+     *
+     * @return {@code true} if enabled, {@code false} otherwise.
+     */
+    public boolean isBigWriterUseSharedStringsTable() {
+        return this.bigWriterUseSharedStringsTable;
+    }
+
+    /**
+     * Removes a header alias and resets the alias comparator.
+     *
+     * @param header The header name whose alias should be removed.
+     * @return This {@code ExcelWriteConfig} instance for chaining.
+     */
+    @Override
+    public ExcelWriteConfig removeHeaderAlias(final String header) {
+        this.aliasComparator = null;
+        return (ExcelWriteConfig) super.removeHeaderAlias(header);
+    }
+
+    /**
+     * Sets whether to auto split sheets when row limit is reached.
+     *
+     * @param autoSplitSheet {@code true} to enable auto split, {@code false} otherwise.
+     * @return This {@code ExcelWriteConfig} instance, for chaining.
+     */
+    public ExcelWriteConfig setAutoSplitSheet(final boolean autoSplitSheet) {
+        this.autoSplitSheet = autoSplitSheet;
+        return this;
+    }
+
+    /**
+     * Sets big data mode.
+     *
+     * @param bigDataMode {@code true} to enable big data mode, {@code false} otherwise.
+     * @return This {@code ExcelWriteConfig} instance, for chaining.
+     */
+    public ExcelWriteConfig setBigDataMode(final boolean bigDataMode) {
+        this.bigDataMode = bigDataMode;
+        return this;
+    }
+
+    /**
+     * Sets whether SXSSF temp files are compressed.
+     *
+     * @param bigWriterCompressTmpFiles {@code true} to compress temp files, {@code false} otherwise.
+     * @return This {@code ExcelWriteConfig} instance, for chaining.
+     */
+    public ExcelWriteConfig setBigWriterCompressTmpFiles(final boolean bigWriterCompressTmpFiles) {
+        this.bigWriterCompressTmpFiles = bigWriterCompressTmpFiles;
+        return this;
+    }
+
+    /**
+     * Sets SXSSF row access window size.
+     *
+     * @param bigWriterRowAccessWindowSize row access window size.
+     * @return This {@code ExcelWriteConfig} instance, for chaining.
+     */
+    public ExcelWriteConfig setBigWriterRowAccessWindowSize(final int bigWriterRowAccessWindowSize) {
+        this.bigWriterRowAccessWindowSize = bigWriterRowAccessWindowSize;
+        return this;
+    }
+
+    /**
+     * Sets whether SXSSF shared strings table is enabled.
+     *
+     * @param bigWriterUseSharedStringsTable {@code true} to enable shared strings, {@code false} otherwise.
+     * @return This {@code ExcelWriteConfig} instance, for chaining.
+     */
+    public ExcelWriteConfig setBigWriterUseSharedStringsTable(final boolean bigWriterUseSharedStringsTable) {
+        this.bigWriterUseSharedStringsTable = bigWriterUseSharedStringsTable;
+        return this;
+    }
+
+    /**
+     * Sets expected total rows for write routing.
+     *
+     * @param expectedRows expected row count.
+     * @return This {@code ExcelWriteConfig} instance, for chaining.
+     */
+    public ExcelWriteConfig setExpectedRows(final long expectedRows) {
+        this.expectedRows = Math.max(expectedRows, 0);
+        return this;
+    }
+
+    /**
+     * Sets the header alias mapping and resets the alias comparator.
+     *
+     * @param headerAlias The mapping of header names to aliases.
+     * @return This {@code ExcelWriteConfig} instance for chaining.
+     */
+    @Override
+    public ExcelWriteConfig setHeaderAlias(final Map<String, String> headerAlias) {
+        this.aliasComparator = null;
+        return (ExcelWriteConfig) super.setHeaderAlias(headerAlias);
+    }
+
+    /**
+     * Sets whether to insert rows. If {@code true}, existing rows below the written row will be shifted down. If
+     * {@code false}, existing rows will be filled, and new rows will be created only if necessary.
+     *
+     * @param insertRow {@code true} to insert rows, {@code false} to fill existing rows.
+     * @return This {@code ExcelWriteConfig} instance, for chaining.
+     */
+    public ExcelWriteConfig setInsertRow(final boolean insertRow) {
+        this.insertRow = insertRow;
+        return this;
+    }
+
+    /**
+     * Sets maximum rows per sheet for auto splitting.
+     *
+     * @param maxRowsPerSheet maximum rows, must be in range [1, 1_048_576].
+     * @return This {@code ExcelWriteConfig} instance, for chaining.
+     */
+    public ExcelWriteConfig setMaxRowsPerSheet(final int maxRowsPerSheet) {
+        if (maxRowsPerSheet < 1 || maxRowsPerSheet > XLSX_MAX_ROWS_PER_SHEET) {
+            throw new IllegalArgumentException("maxRowsPerSheet must be between 1 and " + XLSX_MAX_ROWS_PER_SHEET
+                    + ", but was " + maxRowsPerSheet);
+        }
+        this.maxRowsPerSheet = maxRowsPerSheet;
+        return this;
+    }
+
+    /**
+     * Sets whether to retain only fields corresponding to aliases. If {@code true}, fields without aliases will not be
+     * output. If {@code false}, they will be output as is. When {@code @Alias} is set in a Bean, {@code setOnlyAlias}
+     * is ineffective. This parameter is only used in conjunction with {@code addHeaderAlias}, because annotations are
+     * internal operations of the Bean, while {@code addHeaderAlias} is an operation of the Writer, and they do not
+     * interoperate.
+     *
+     * @param isOnlyAlias {@code true} to retain only aliased fields, {@code false} to output all fields.
+     * @return This {@code ExcelWriteConfig} instance, for chaining.
+     */
+    public ExcelWriteConfig setOnlyAlias(final boolean isOnlyAlias) {
+        this.onlyAlias = isOnlyAlias;
+        return this;
+    }
+
+    /**
+     * Sets sheet name pattern for split sheets.
+     *
+     * @param sheetNamePattern pattern used with {@link String#format(String, Object...)}.
+     * @return This {@code ExcelWriteConfig} instance, for chaining.
+     */
+    public ExcelWriteConfig setSheetNamePattern(final String sheetNamePattern) {
+        this.sheetNamePattern = StringKit.isBlank(sheetNamePattern) ? "sheet_%03d" : sheetNamePattern;
+        return this;
     }
 
 }

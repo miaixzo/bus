@@ -74,54 +74,6 @@ public class LdapClientDriver implements ProtocolDriver<LdapClientOptions> {
     }
 
     /**
-     * Returns the LDAP client scheme bound to this driver.
-     *
-     * @return immutable LDAP Source scheme
-     */
-    @Override
-    public LdapClientScheme scheme() {
-        return new LdapClientScheme();
-    }
-
-    /**
-     * Narrows generic Source options to LDAP client options.
-     *
-     * @param options generic Source options
-     * @return validated LDAP client options
-     */
-    @Override
-    public LdapClientOptions require(final Options<?> options) {
-        if (options instanceof LdapClientOptions value) {
-            return value;
-        }
-        throw new ValidateException("LDAP client driver requires LdapClientOptions");
-    }
-
-    /**
-     * Declares the secret slot required by LDAP client authentication.
-     *
-     * @param source  Source configuration
-     * @param options validated LDAP client options
-     * @return exact project integration slots
-     */
-    @Override
-    public WorkerSlots slots(final Source source, final LdapClientOptions options) {
-        return WorkerSlots.of(WorkerSlots.Slot.SECRET);
-    }
-
-    /**
-     * Declares framework execution and security-policy dependencies for the LDAP client.
-     *
-     * @param source  Source configuration
-     * @param options validated LDAP client options
-     * @return exact framework dependencies
-     */
-    @Override
-    public Dependencies dependencies(final Source source, final LdapClientOptions options) {
-        return Dependencies.of(Dependencies.Service.EXECUTOR, Dependencies.Service.POLICIES);
-    }
-
-    /**
      * Validates typed options, enforces the LDAP security rule, and assembles one direct-authentication runtime.
      *
      * @param prepared one-time validated Source graph, Options and dependency declaration
@@ -154,6 +106,54 @@ public class LdapClientDriver implements ProtocolDriver<LdapClientOptions> {
                 options.maximumBerDepth());
         final LdapIdentityParser identity = new LdapIdentityParser(options, FabricX.clock());
         return new CompiledClient(source.getId(), options, services, frameCodec, encoder, decoder, identity);
+    }
+
+    /**
+     * Declares framework execution and security-policy dependencies for the LDAP client.
+     *
+     * @param source  Source configuration
+     * @param options validated LDAP client options
+     * @return exact framework dependencies
+     */
+    @Override
+    public Dependencies dependencies(final Source source, final LdapClientOptions options) {
+        return Dependencies.of(Dependencies.Service.EXECUTOR, Dependencies.Service.POLICIES);
+    }
+
+    /**
+     * Narrows generic Source options to LDAP client options.
+     *
+     * @param options generic Source options
+     * @return validated LDAP client options
+     */
+    @Override
+    public LdapClientOptions require(final Options<?> options) {
+        if (options instanceof LdapClientOptions value) {
+            return value;
+        }
+        throw new ValidateException("LDAP client driver requires LdapClientOptions");
+    }
+
+    /**
+     * Returns the LDAP client scheme bound to this driver.
+     *
+     * @return immutable LDAP Source scheme
+     */
+    @Override
+    public LdapClientScheme scheme() {
+        return new LdapClientScheme();
+    }
+
+    /**
+     * Declares the secret slot required by LDAP client authentication.
+     *
+     * @param source  Source configuration
+     * @param options validated LDAP client options
+     * @return exact project integration slots
+     */
+    @Override
+    public WorkerSlots slots(final Source source, final LdapClientOptions options) {
+        return WorkerSlots.of(WorkerSlots.Slot.SECRET);
     }
 
     /**
@@ -225,161 +225,6 @@ public class LdapClientDriver implements ProtocolDriver<LdapClientOptions> {
         }
 
         /**
-         * Creates the standard anonymous LDAPv3 Bind used when no service account is configured.
-         *
-         * @return anonymous simple Bind request
-         */
-        private static BindRequest anonymousBind() {
-            return new BindRequest(Ldap.VERSION_3, new DistinguishedName(Normal.EMPTY),
-                    new AuthenticationChoice.Simple(Normal.EMPTY_BYTE_ARRAY));
-        }
-
-        /**
-         * Extracts exactly one entry and one successful final result while rejecting references or extra messages.
-         *
-         * @param messages complete Search response sequence
-         * @return unique entry, or {@code null} when the sequence is not authentication-safe
-         */
-        private static SearchResultEntry unique(final List<LdapMessage> messages) {
-            if (messages == null || messages.isEmpty()) {
-                return null;
-            }
-            SearchResultEntry entry = null;
-            boolean done = false;
-            for (LdapMessage message : messages) {
-                if (message == null || done || message.protocolOp() instanceof SearchResultReference) {
-                    return null;
-                }
-                if (message.protocolOp() instanceof SearchResultEntry current) {
-                    if (entry != null)
-                        return null;
-                    entry = current;
-                } else if (message.protocolOp() instanceof SearchResultDone terminal) {
-                    if (!LdapResultCode.SUCCESS.equals(terminal.result().resultCode()))
-                        return null;
-                    done = true;
-                } else {
-                    return null;
-                }
-            }
-            return done ? entry : null;
-        }
-
-        /**
-         * Sends Unbind after a successful authentication, then closes the exclusive client on every path.
-         *
-         * @param client  exclusive LDAP client
-         * @param outcome completed authentication outcome
-         * @param context immutable invocation context
-         * @param timeout shared timeout
-         * @return original outcome after deterministic cleanup
-         */
-        private static CompletionStage<Outcome<SourceWorkflow.Stage>> finish(
-                final LdapClient client,
-                final Outcome<SourceWorkflow.Stage> outcome,
-                final Context context,
-                final Timeout timeout) {
-            if (!(outcome instanceof Outcome.Succeeded<SourceWorkflow.Stage>)) {
-                client.close();
-                return completed(outcome);
-            }
-            return client.unbind(new UnbindRequest(), context, timeout).handle((ignored, thrown) -> outcome)
-                    .whenComplete((ignored, thrown) -> client.close());
-        }
-
-        /**
-         * Encodes character data to UTF-8 while rejecting malformed surrogate input.
-         *
-         * @param characters source characters
-         * @return exact UTF-8 octets
-         * @throws ValidateException if the character sequence is malformed
-         */
-        private static byte[] utf8(final CharBuffer characters) {
-            try {
-                final ByteBuffer encoded = Charset.UTF_8.newEncoder().onMalformedInput(CodingErrorAction.REPORT)
-                        .onUnmappableCharacter(CodingErrorAction.REPORT).encode(characters);
-                final byte[] value = new byte[encoded.remaining()];
-                encoded.get(value);
-                return value;
-            } catch (CharacterCodingException exception) {
-                throw new ValidateException("LDAP Source value is not valid UTF-8", exception);
-            }
-        }
-
-        /**
-         * Narrows one completed application result through the declared response class.
-         *
-         * @param stage        delegated authentication stage
-         * @param responseType exact capability response type
-         * @param <S>          expected success type
-         * @return type-safe stage
-         */
-        private static <S> CompletionStage<Outcome<S>> narrow(
-                final CompletionStage<? extends Outcome<?>> stage,
-                final Class<S> responseType) {
-            return stage.thenApply(outcome -> switch (outcome) {
-                case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-                case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-                case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-                default -> Outcome.failed(failure(ErrorCode._500, "LDAP Source returned an unsupported outcome"));
-            });
-        }
-
-        /**
-         * Returns a safe rejection for an undeclared capability.
-         *
-         * @param <S> expected success type
-         * @return completed not-found outcome
-         */
-        private static <S> CompletionStage<Outcome<S>> missing() {
-            return completed(Outcome.rejected(failure(ErrorCode._404, "LDAP Source capability is not available")));
-        }
-
-        /**
-         * Returns a safe rejection for a non-direct, wrong-Source, or non-password request.
-         *
-         * @param <S> expected success type
-         * @return completed bad-request outcome
-         */
-        private static <S> CompletionStage<Outcome<S>> mismatch() {
-            return completed(
-                    Outcome.rejected(
-                            failure(ErrorCode._400, "LDAP Source requires a matching direct password request")));
-        }
-
-        /**
-         * Creates a safe shared Bus failure.
-         *
-         * @param error       existing Bus error code
-         * @param description fixed non-sensitive description
-         * @return closed failure value
-         */
-        private static Outcome.Failure failure(final Errors error, final String description) {
-            return new Outcome.Failure(error, description, new JsonValue.ObjectValue(Map.of()));
-        }
-
-        /**
-         * Creates an already completed stage.
-         *
-         * @param outcome completed outcome
-         * @param <T>     success type
-         * @return completed stage
-         */
-        private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-            return CompletableFuture.completedFuture(outcome);
-        }
-
-        /**
-         * Returns the single application-level initiation capability.
-         *
-         * @return immutable LDAP Source manifest
-         */
-        @Override
-        public Capability.Manifest manifest() {
-            return MANIFEST;
-        }
-
-        /**
          * Accepts only a matching direct password initiation and runs the exclusive LDAP flow.
          *
          * @param capability exact declared capability
@@ -412,33 +257,43 @@ public class LdapClientDriver implements ProtocolDriver<LdapClientOptions> {
         }
 
         /**
-         * Runs service Bind, unique user Search, user re-Bind, identity mapping, and successful Unbind.
+         * Returns the single application-level initiation capability.
          *
-         * @param request validated direct request
-         * @param context immutable invocation context
-         * @param timeout shared operation timeout
-         * @return direct completed initiation outcome
+         * @return immutable LDAP Source manifest
          */
-        private CompletionStage<Outcome<SourceWorkflow.Stage>> authenticate(
+        @Override
+        public Capability.Manifest manifest() {
+            return MANIFEST;
+        }
+
+        /**
+         * Requires exactly one entry and a successful terminal result before the user password Bind.
+         *
+         * @param outcome complete Search outcome
+         * @param client  exclusive LDAP client
+         * @param request direct authentication request
+         * @param context immutable invocation context
+         * @param timeout shared timeout
+         * @return user-Bind continuation
+         */
+        private CompletionStage<Outcome<SourceWorkflow.Stage>> afterSearch(
+                final Outcome<List<LdapMessage>> outcome,
+                final LdapClient client,
                 final SourceWorkflow.Request.Direct request,
                 final Context context,
                 final Timeout timeout) {
-            if (timeout.expired()) {
-                return completed(Outcome.failed(failure(ErrorCode._408, "LDAP Source authentication timeout expired")));
+            if (outcome instanceof Outcome.Rejected<List<LdapMessage>> rejected) {
+                return completed(Outcome.rejected(rejected.failure()));
             }
-            final LdapClient client = new LdapClient(services.executor(), options, frameCodec.fork(), encoder, decoder);
-            final CompletionStage<Outcome<BindResponse>> initial = options.bindDn().isEmpty()
-                    ? client.bind(anonymousBind(), context, timeout)
-                    : bind(
-                            client,
-                            options.bindDn().getOrThrow(),
-                            options.bindCredential().getOrThrow(),
-                            context,
-                            timeout);
-            final CompletionStage<Outcome<SourceWorkflow.Stage>> flow = initial
-                    .thenCompose(outcome -> afterServiceBind(outcome, client, request, context, timeout)).exceptionally(
-                            cause -> Outcome.failed(failure(ErrorCode._503, "LDAP Source authentication flow failed")));
-            return flow.thenCompose(outcome -> finish(client, outcome, context, timeout));
+            if (outcome instanceof Outcome.Failed<List<LdapMessage>> failed) {
+                return completed(Outcome.failed(failed.failure()));
+            }
+            final SearchResultEntry entry = unique(((Outcome.Succeeded<List<LdapMessage>>) outcome).value());
+            if (entry == null) {
+                return completed(Outcome.rejected(failure(ErrorCode._401, "LDAP Source credentials are invalid")));
+            }
+            return bind(client, entry.objectName(), request.credential(), context, timeout)
+                    .thenApply(result -> afterUserBind(result, entry));
         }
 
         /**
@@ -481,36 +336,6 @@ public class LdapClientDriver implements ProtocolDriver<LdapClientOptions> {
         }
 
         /**
-         * Requires exactly one entry and a successful terminal result before the user password Bind.
-         *
-         * @param outcome complete Search outcome
-         * @param client  exclusive LDAP client
-         * @param request direct authentication request
-         * @param context immutable invocation context
-         * @param timeout shared timeout
-         * @return user-Bind continuation
-         */
-        private CompletionStage<Outcome<SourceWorkflow.Stage>> afterSearch(
-                final Outcome<List<LdapMessage>> outcome,
-                final LdapClient client,
-                final SourceWorkflow.Request.Direct request,
-                final Context context,
-                final Timeout timeout) {
-            if (outcome instanceof Outcome.Rejected<List<LdapMessage>> rejected) {
-                return completed(Outcome.rejected(rejected.failure()));
-            }
-            if (outcome instanceof Outcome.Failed<List<LdapMessage>> failed) {
-                return completed(Outcome.failed(failed.failure()));
-            }
-            final SearchResultEntry entry = unique(((Outcome.Succeeded<List<LdapMessage>>) outcome).value());
-            if (entry == null) {
-                return completed(Outcome.rejected(failure(ErrorCode._401, "LDAP Source credentials are invalid")));
-            }
-            return bind(client, entry.objectName(), request.credential(), context, timeout)
-                    .thenApply(result -> afterUserBind(result, entry));
-        }
-
-        /**
          * Maps a successfully rebound unique entry to the protocol-neutral completed identity.
          *
          * @param outcome user Bind outcome
@@ -536,6 +361,46 @@ public class LdapClientDriver implements ProtocolDriver<LdapClientOptions> {
             } catch (RuntimeException exception) {
                 return Outcome.failed(failure(ErrorCode._503, "LDAP Source identity mapping failed"));
             }
+        }
+
+        /**
+         * Creates the standard anonymous LDAPv3 Bind used when no service account is configured.
+         *
+         * @return anonymous simple Bind request
+         */
+        private static BindRequest anonymousBind() {
+            return new BindRequest(Ldap.VERSION_3, new DistinguishedName(Normal.EMPTY),
+                    new AuthenticationChoice.Simple(Normal.EMPTY_BYTE_ARRAY));
+        }
+
+        /**
+         * Runs service Bind, unique user Search, user re-Bind, identity mapping, and successful Unbind.
+         *
+         * @param request validated direct request
+         * @param context immutable invocation context
+         * @param timeout shared operation timeout
+         * @return direct completed initiation outcome
+         */
+        private CompletionStage<Outcome<SourceWorkflow.Stage>> authenticate(
+                final SourceWorkflow.Request.Direct request,
+                final Context context,
+                final Timeout timeout) {
+            if (timeout.expired()) {
+                return completed(Outcome.failed(failure(ErrorCode._408, "LDAP Source authentication timeout expired")));
+            }
+            final LdapClient client = new LdapClient(services.executor(), options, frameCodec.fork(), encoder, decoder);
+            final CompletionStage<Outcome<BindResponse>> initial = options.bindDn().isEmpty()
+                    ? client.bind(anonymousBind(), context, timeout)
+                    : bind(
+                            client,
+                            options.bindDn().getOrThrow(),
+                            options.bindCredential().getOrThrow(),
+                            context,
+                            timeout);
+            final CompletionStage<Outcome<SourceWorkflow.Stage>> flow = initial
+                    .thenCompose(outcome -> afterServiceBind(outcome, client, request, context, timeout)).exceptionally(
+                            cause -> Outcome.failed(failure(ErrorCode._503, "LDAP Source authentication flow failed")));
+            return flow.thenCompose(outcome -> finish(client, outcome, context, timeout));
         }
 
         /**
@@ -626,6 +491,91 @@ public class LdapClientDriver implements ProtocolDriver<LdapClientOptions> {
         }
 
         /**
+         * Creates an already completed stage.
+         *
+         * @param outcome completed outcome
+         * @param <T>     success type
+         * @return completed stage
+         */
+        private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+            return CompletableFuture.completedFuture(outcome);
+        }
+
+        /**
+         * Creates a safe shared Bus failure.
+         *
+         * @param error       existing Bus error code
+         * @param description fixed non-sensitive description
+         * @return closed failure value
+         */
+        private static Outcome.Failure failure(final Errors error, final String description) {
+            return new Outcome.Failure(error, description, new JsonValue.ObjectValue(Map.of()));
+        }
+
+        /**
+         * Sends Unbind after a successful authentication, then closes the exclusive client on every path.
+         *
+         * @param client  exclusive LDAP client
+         * @param outcome completed authentication outcome
+         * @param context immutable invocation context
+         * @param timeout shared timeout
+         * @return original outcome after deterministic cleanup
+         */
+        private static CompletionStage<Outcome<SourceWorkflow.Stage>> finish(
+                final LdapClient client,
+                final Outcome<SourceWorkflow.Stage> outcome,
+                final Context context,
+                final Timeout timeout) {
+            if (!(outcome instanceof Outcome.Succeeded<SourceWorkflow.Stage>)) {
+                client.close();
+                return completed(outcome);
+            }
+            return client.unbind(new UnbindRequest(), context, timeout).handle((ignored, thrown) -> outcome)
+                    .whenComplete((ignored, thrown) -> client.close());
+        }
+
+        /**
+         * Returns a safe rejection for a non-direct, wrong-Source, or non-password request.
+         *
+         * @param <S> expected success type
+         * @return completed bad-request outcome
+         */
+        private static <S> CompletionStage<Outcome<S>> mismatch() {
+            return completed(
+                    Outcome.rejected(
+                            failure(ErrorCode._400, "LDAP Source requires a matching direct password request")));
+        }
+
+        /**
+         * Returns a safe rejection for an undeclared capability.
+         *
+         * @param <S> expected success type
+         * @return completed not-found outcome
+         */
+        private static <S> CompletionStage<Outcome<S>> missing() {
+            return completed(Outcome.rejected(failure(ErrorCode._404, "LDAP Source capability is not available")));
+        }
+
+        /**
+         * Narrows one completed application result through the declared response class.
+         *
+         * @param stage        delegated authentication stage
+         * @param responseType exact capability response type
+         * @param <S>          expected success type
+         * @return type-safe stage
+         */
+        private static <S> CompletionStage<Outcome<S>> narrow(
+                final CompletionStage<? extends Outcome<?>> stage,
+                final Class<S> responseType) {
+            return stage.thenApply(outcome -> switch (outcome) {
+                case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
+                case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
+                case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
+                default -> Outcome.failed(failure(ErrorCode._500, "LDAP Source returned an unsupported outcome"));
+            });
+        }
+
+        /**
          * Creates the binary RFC 4511 equality Search without applying RFC 4515 textual escaping.
          *
          * @param principal non-secret principal hint
@@ -645,6 +595,56 @@ public class LdapClientDriver implements ProtocolDriver<LdapClientOptions> {
                 if (assertion != null) {
                     Arrays.fill(assertion, (byte) 0);
                 }
+            }
+        }
+
+        /**
+         * Extracts exactly one entry and one successful final result while rejecting references or extra messages.
+         *
+         * @param messages complete Search response sequence
+         * @return unique entry, or {@code null} when the sequence is not authentication-safe
+         */
+        private static SearchResultEntry unique(final List<LdapMessage> messages) {
+            if (messages == null || messages.isEmpty()) {
+                return null;
+            }
+            SearchResultEntry entry = null;
+            boolean done = false;
+            for (LdapMessage message : messages) {
+                if (message == null || done || message.protocolOp() instanceof SearchResultReference) {
+                    return null;
+                }
+                if (message.protocolOp() instanceof SearchResultEntry current) {
+                    if (entry != null)
+                        return null;
+                    entry = current;
+                } else if (message.protocolOp() instanceof SearchResultDone terminal) {
+                    if (!LdapResultCode.SUCCESS.equals(terminal.result().resultCode()))
+                        return null;
+                    done = true;
+                } else {
+                    return null;
+                }
+            }
+            return done ? entry : null;
+        }
+
+        /**
+         * Encodes character data to UTF-8 while rejecting malformed surrogate input.
+         *
+         * @param characters source characters
+         * @return exact UTF-8 octets
+         * @throws ValidateException if the character sequence is malformed
+         */
+        private static byte[] utf8(final CharBuffer characters) {
+            try {
+                final ByteBuffer encoded = Charset.UTF_8.newEncoder().onMalformedInput(CodingErrorAction.REPORT)
+                        .onUnmappableCharacter(CodingErrorAction.REPORT).encode(characters);
+                final byte[] value = new byte[encoded.remaining()];
+                encoded.get(value);
+                return value;
+            } catch (CharacterCodingException exception) {
+                throw new ValidateException("LDAP Source value is not valid UTF-8", exception);
             }
         }
 

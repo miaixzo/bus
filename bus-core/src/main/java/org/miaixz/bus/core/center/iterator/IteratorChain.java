@@ -114,6 +114,16 @@ public class IteratorChain<T> implements Iterator<T>, Chain<Iterator<T>, Iterato
     }
 
     /**
+     * Returns an iterator over the iterators contained in this chain.
+     *
+     * @return an {@link Iterator} that iterates over the {@link Iterator} instances in this chain.
+     */
+    @Override
+    public Iterator<Iterator<T>> iterator() {
+        return this.allIterators.iterator();
+    }
+
+    /**
      * Returns the next element in the iteration.
      *
      * @return the next element in the iteration
@@ -146,16 +156,6 @@ public class IteratorChain<T> implements Iterator<T>, Chain<Iterator<T>, Iterato
 
         lastReturnedIterator.remove();
         lastReturnedIterator = null;
-    }
-
-    /**
-     * Returns an iterator over the iterators contained in this chain.
-     *
-     * @return an {@link Iterator} that iterates over the {@link Iterator} instances in this chain.
-     */
-    @Override
-    public Iterator<Iterator<T>> iterator() {
-        return this.allIterators.iterator();
     }
 
 }

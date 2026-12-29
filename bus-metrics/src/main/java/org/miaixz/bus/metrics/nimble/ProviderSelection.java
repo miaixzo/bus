@@ -127,53 +127,6 @@ public final class ProviderSelection {
     }
 
     /**
-     * Supported provider selections.
-     */
-    public enum Type {
-
-        /**
-         * Built-in dependency-free provider.
-         */
-        NATIVE,
-        /**
-         * Micrometer registry adapter.
-         */
-        MICROMETER,
-        /**
-         * OpenTelemetry API adapter.
-         */
-        OPENTELEMETRY,
-        /**
-         * Prometheus core registry adapter.
-         */
-        PROMETHEUS,
-        /**
-         * Select exactly one available external candidate, otherwise Native.
-         */
-        AUTO;
-
-        /**
-         * Parses a configuration value without aliases.
-         *
-         * @param value configured provider name
-         * @return parsed provider type
-         * @throws IllegalArgumentException if the value is blank or is not a supported provider name
-         */
-        public static Type parse(String value) {
-            if (value == null || value.isBlank()) {
-                throw new IllegalArgumentException("bus.metrics.provider must not be blank");
-            }
-            try {
-                return valueOf(StringKit.toUpperCase(value.trim()));
-            } catch (IllegalArgumentException exception) {
-                throw new IllegalArgumentException("Unsupported bus.metrics.provider: " + value
-                        + "; expected native, micrometer, opentelemetry, prometheus or auto", exception);
-            }
-        }
-
-    }
-
-    /**
      * Lazy description of one provider candidate.
      *
      * @param type      provider type represented by the candidate
@@ -235,6 +188,53 @@ public final class ProviderSelection {
                 throw new IllegalArgumentException("Unavailable provider candidate requires a reason");
             }
             return new Candidate(type, external, false, reason, Optional.empty());
+        }
+
+    }
+
+    /**
+     * Supported provider selections.
+     */
+    public enum Type {
+
+        /**
+         * Built-in dependency-free provider.
+         */
+        NATIVE,
+        /**
+         * Micrometer registry adapter.
+         */
+        MICROMETER,
+        /**
+         * OpenTelemetry API adapter.
+         */
+        OPENTELEMETRY,
+        /**
+         * Prometheus core registry adapter.
+         */
+        PROMETHEUS,
+        /**
+         * Select exactly one available external candidate, otherwise Native.
+         */
+        AUTO;
+
+        /**
+         * Parses a configuration value without aliases.
+         *
+         * @param value configured provider name
+         * @return parsed provider type
+         * @throws IllegalArgumentException if the value is blank or is not a supported provider name
+         */
+        public static Type parse(String value) {
+            if (value == null || value.isBlank()) {
+                throw new IllegalArgumentException("bus.metrics.provider must not be blank");
+            }
+            try {
+                return valueOf(StringKit.toUpperCase(value.trim()));
+            } catch (IllegalArgumentException exception) {
+                throw new IllegalArgumentException("Unsupported bus.metrics.provider: " + value
+                        + "; expected native, micrometer, opentelemetry, prometheus or auto", exception);
+            }
         }
 
     }

@@ -231,51 +231,90 @@ public class MicrosoftManifest implements VendorManifest<MicrosoftOptions> {
     private static final VendorManifest.Variant OIDC_CHINA_VARIANT = oidc(OIDC_CHINA, CHINA_AUTHORITY);
 
     /**
-     * Builds the direct operations for an application-owned OIDC browser flow.
-     *
-     * @param variant   exact OIDC routing identifier
-     * @param authority fixed cloud authority with one tenant path variable
-     * @return immutable manifest requiring PKCE without declaring a Bus-owned redirect workflow
+     * Creates the stateless Microsoft manifest used by Vendor locator assembly.
      */
-    private static VendorManifest.Variant oidc(final Vendor.Variant variant, final String authority) {
-        return new VendorManifest.Variant(ID, variant, Protocol.OIDC, VendorManifest.Pkce.REQUIRED,
-                Credential.Type.CLIENT_SECRET, OIDC_SCOPES,
-                new VendorTargets(
-                        Optional.of(
-                                template(authority + AUTHORIZE_PATH, Http.Method.GET, Endpoint.Authentication.NONE)),
-                        Optional.of(
-                                template(
-                                        authority + TOKEN_PATH,
-                                        Http.Method.POST,
-                                        Endpoint.Authentication.CLIENT_SECRET_POST)),
-                        Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                        Optional.of(
-                                template(
-                                        authority + "/v2.0/.well-known/openid-configuration",
-                                        Http.Method.GET,
-                                        Endpoint.Authentication.NONE)),
-                        Optional.of(
-                                template(
-                                        authority + "/discovery/v2.0/keys",
-                                        Http.Method.GET,
-                                        Endpoint.Authentication.NONE)),
-                        Optional.empty()),
-                new Capability.Manifest(List.of(
-                        OpenIdClientScheme.AUTHENTICATION,
-                        OIDC_TOKEN,
-                        OpenIdClientScheme.DISCOVERY,
-                        OpenIdClientScheme.JWK_SET)),
-                List.of());
+    public MicrosoftManifest() {
+        // No initialization required.
     }
 
     /**
-     * Identifies the Microsoft variants with the OIDC options contract.
+     * Returns the one-time Microsoft client form with an optional tenant selector.
      *
-     * @param variant selected routing identifier
-     * @return whether the variant is tenant-scoped Entra OIDC
+     * @param variant exact Microsoft variant whose form is requested
+     * @return immutable Microsoft client configuration form
      */
-    static boolean oidc(final Vendor.Variant variant) {
-        return OIDC_GLOBAL.equals(variant) || OIDC_CHINA.equals(variant);
+    @Override
+    public Scheme.Form form(final Vendor.Variant variant) {
+        final VendorManifest.Variant selected = variant(variant);
+        return VendorManifest.Forms.extended(
+                selected,
+                List.of(VendorManifest.Forms.field("tenant", "Microsoft tenant", Scheme.Form.Type.TEXT, true)));
+    }
+
+    /**
+     * Returns non-sensitive Microsoft presentation metadata.
+     *
+     * @return immutable management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Microsoft", "Microsoft identity platform and Graph sign-in", "microsoft");
+    }
+
+    /**
+     * Resolves one exact Microsoft cloud manifest.
+     *
+     * @param variant requested Microsoft cloud variant
+     * @return immutable matching manifest
+     * @throws ValidateException if the variant is outside the supported Microsoft variants
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (GLOBAL.equals(variant)) {
+            return GLOBAL_VARIANT;
+        }
+        if (CHINA.equals(variant)) {
+            return CHINA_VARIANT;
+        }
+        if (ENTERPRISE_GLOBAL.equals(variant)) {
+            return REALM_GLOBAL_VARIANT;
+        }
+        if (ENTERPRISE_CHINA.equals(variant)) {
+            return REALM_CHINA_VARIANT;
+        }
+        if (OIDC_GLOBAL.equals(variant)) {
+            return OIDC_GLOBAL_VARIANT;
+        }
+        if (OIDC_CHINA.equals(variant)) {
+            return OIDC_CHINA_VARIANT;
+        }
+        throw new ValidateException("Microsoft Vendor variant is not supported");
+    }
+
+    /**
+     * Returns the Microsoft login, enterprise directory and OIDC variants.
+     *
+     * @return immutable Microsoft variant list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(
+                GLOBAL_VARIANT,
+                CHINA_VARIANT,
+                REALM_GLOBAL_VARIANT,
+                REALM_CHINA_VARIANT,
+                OIDC_GLOBAL_VARIANT,
+                OIDC_CHINA_VARIANT);
+    }
+
+    /**
+     * Returns the stable Microsoft routing identifier.
+     *
+     * @return stable platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
     }
 
     /**
@@ -293,10 +332,13 @@ public class MicrosoftManifest implements VendorManifest<MicrosoftOptions> {
     }
 
     /**
-     * Creates the stateless Microsoft manifest used by Vendor locator assembly.
+     * Identifies the Microsoft variants with the OIDC options contract.
+     *
+     * @param variant selected routing identifier
+     * @return whether the variant is tenant-scoped Entra OIDC
      */
-    public MicrosoftManifest() {
-        // No initialization required.
+    static boolean oidc(final Vendor.Variant variant) {
+        return OIDC_GLOBAL.equals(variant) || OIDC_CHINA.equals(variant);
     }
 
     /**
@@ -306,54 +348,6 @@ public class MicrosoftManifest implements VendorManifest<MicrosoftOptions> {
      */
     static Realm.Description realmDescription() {
         return REALM_DESCRIPTION;
-    }
-
-    /**
-     * Creates one immutable Microsoft cloud manifest from its official endpoint family.
-     *
-     * @param variant       selected cloud variant
-     * @param authorization tenant-scoped authorization endpoint template
-     * @param token         tenant-scoped token endpoint template
-     * @param graph         fixed Microsoft Graph current-user endpoint
-     * @return complete immutable manifest
-     */
-    private static VendorManifest.Variant variant(
-            final Vendor.Variant variant,
-            final String authorization,
-            final String token,
-            final String graph) {
-        return new VendorManifest.Variant(ID, variant, Protocol.OAUTH2, VendorManifest.Pkce.DISABLED,
-                Credential.Type.CLIENT_SECRET, DEFAULT_SCOPES,
-                new VendorTargets(Optional.of(template(authorization, Http.Method.GET, Endpoint.Authentication.NONE)),
-                        Optional.of(template(token, Http.Method.POST, Endpoint.Authentication.CLIENT_SECRET_POST)),
-                        Optional.of(VendorTargets.Fixed.of(graph, Http.Method.GET, Endpoint.Authentication.BEARER)),
-                        Optional.of(template(token, Http.Method.POST, Endpoint.Authentication.CLIENT_SECRET_POST)),
-                        Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                        Optional.empty()),
-                CAPABILITIES, GRAPH_IDENTITY);
-    }
-
-    /**
-     * Creates one immutable Microsoft Realm Variant from its fixed authority and Graph host.
-     *
-     * @param variant selected enterprise cloud variant
-     * @param token   tenant-scoped client-credentials token endpoint template
-     * @param graph   fixed cloud-specific Microsoft Graph origin
-     * @param scope   sole cloud-specific application-permission scope
-     * @return complete immutable Realm manifest
-     */
-    private static VendorManifest.Variant realm(
-            final Vendor.Variant variant,
-            final String token,
-            final String graph,
-            final String scope) {
-        return new VendorManifest.Variant(ID, variant, Protocol.HTTPS, VendorManifest.Pkce.DISABLED,
-                Credential.Type.CLIENT_SECRET, List.of(scope),
-                new VendorTargets(Optional.empty(),
-                        Optional.of(template(token, Http.Method.POST, Endpoint.Authentication.CLIENT_SECRET_POST)),
-                        Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                        Optional.empty(), Optional.empty(), Optional.empty(), managementTargets(graph)),
-                REALM_CAPABILITIES, List.of());
     }
 
     /**
@@ -408,6 +402,67 @@ public class MicrosoftManifest implements VendorManifest<MicrosoftOptions> {
     }
 
     /**
+     * Builds the direct operations for an application-owned OIDC browser flow.
+     *
+     * @param variant   exact OIDC routing identifier
+     * @param authority fixed cloud authority with one tenant path variable
+     * @return immutable manifest requiring PKCE without declaring a Bus-owned redirect workflow
+     */
+    private static VendorManifest.Variant oidc(final Vendor.Variant variant, final String authority) {
+        return new VendorManifest.Variant(ID, variant, Protocol.OIDC, VendorManifest.Pkce.REQUIRED,
+                Credential.Type.CLIENT_SECRET, OIDC_SCOPES,
+                new VendorTargets(
+                        Optional.of(
+                                template(authority + AUTHORIZE_PATH, Http.Method.GET, Endpoint.Authentication.NONE)),
+                        Optional.of(
+                                template(
+                                        authority + TOKEN_PATH,
+                                        Http.Method.POST,
+                                        Endpoint.Authentication.CLIENT_SECRET_POST)),
+                        Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+                        Optional.of(
+                                template(
+                                        authority + "/v2.0/.well-known/openid-configuration",
+                                        Http.Method.GET,
+                                        Endpoint.Authentication.NONE)),
+                        Optional.of(
+                                template(
+                                        authority + "/discovery/v2.0/keys",
+                                        Http.Method.GET,
+                                        Endpoint.Authentication.NONE)),
+                        Optional.empty()),
+                new Capability.Manifest(List.of(
+                        OpenIdClientScheme.AUTHENTICATION,
+                        OIDC_TOKEN,
+                        OpenIdClientScheme.DISCOVERY,
+                        OpenIdClientScheme.JWK_SET)),
+                List.of());
+    }
+
+    /**
+     * Creates one immutable Microsoft Realm Variant from its fixed authority and Graph host.
+     *
+     * @param variant selected enterprise cloud variant
+     * @param token   tenant-scoped client-credentials token endpoint template
+     * @param graph   fixed cloud-specific Microsoft Graph origin
+     * @param scope   sole cloud-specific application-permission scope
+     * @return complete immutable Realm manifest
+     */
+    private static VendorManifest.Variant realm(
+            final Vendor.Variant variant,
+            final String token,
+            final String graph,
+            final String scope) {
+        return new VendorManifest.Variant(ID, variant, Protocol.HTTPS, VendorManifest.Pkce.DISABLED,
+                Credential.Type.CLIENT_SECRET, List.of(scope),
+                new VendorTargets(Optional.empty(),
+                        Optional.of(template(token, Http.Method.POST, Endpoint.Authentication.CLIENT_SECRET_POST)),
+                        Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+                        Optional.empty(), Optional.empty(), Optional.empty(), managementTargets(graph)),
+                REALM_CAPABILITIES, List.of());
+    }
+
+    /**
      * Creates one constrained tenant-path endpoint template.
      *
      * @param value          official HTTPS endpoint template
@@ -423,83 +478,28 @@ public class MicrosoftManifest implements VendorManifest<MicrosoftOptions> {
     }
 
     /**
-     * Returns the one-time Microsoft client form with an optional tenant selector.
+     * Creates one immutable Microsoft cloud manifest from its official endpoint family.
      *
-     * @param variant exact Microsoft variant whose form is requested
-     * @return immutable Microsoft client configuration form
+     * @param variant       selected cloud variant
+     * @param authorization tenant-scoped authorization endpoint template
+     * @param token         tenant-scoped token endpoint template
+     * @param graph         fixed Microsoft Graph current-user endpoint
+     * @return complete immutable manifest
      */
-    @Override
-    public Scheme.Form form(final Vendor.Variant variant) {
-        final VendorManifest.Variant selected = variant(variant);
-        return VendorManifest.Forms.extended(
-                selected,
-                List.of(VendorManifest.Forms.field("tenant", "Microsoft tenant", Scheme.Form.Type.TEXT, true)));
-    }
-
-    /**
-     * Returns the stable Microsoft routing identifier.
-     *
-     * @return stable platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Microsoft presentation metadata.
-     *
-     * @return immutable management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Microsoft", "Microsoft identity platform and Graph sign-in", "microsoft");
-    }
-
-    /**
-     * Returns the Microsoft login, enterprise directory and OIDC variants.
-     *
-     * @return immutable Microsoft variant list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(
-                GLOBAL_VARIANT,
-                CHINA_VARIANT,
-                REALM_GLOBAL_VARIANT,
-                REALM_CHINA_VARIANT,
-                OIDC_GLOBAL_VARIANT,
-                OIDC_CHINA_VARIANT);
-    }
-
-    /**
-     * Resolves one exact Microsoft cloud manifest.
-     *
-     * @param variant requested Microsoft cloud variant
-     * @return immutable matching manifest
-     * @throws ValidateException if the variant is outside the supported Microsoft variants
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (GLOBAL.equals(variant)) {
-            return GLOBAL_VARIANT;
-        }
-        if (CHINA.equals(variant)) {
-            return CHINA_VARIANT;
-        }
-        if (ENTERPRISE_GLOBAL.equals(variant)) {
-            return REALM_GLOBAL_VARIANT;
-        }
-        if (ENTERPRISE_CHINA.equals(variant)) {
-            return REALM_CHINA_VARIANT;
-        }
-        if (OIDC_GLOBAL.equals(variant)) {
-            return OIDC_GLOBAL_VARIANT;
-        }
-        if (OIDC_CHINA.equals(variant)) {
-            return OIDC_CHINA_VARIANT;
-        }
-        throw new ValidateException("Microsoft Vendor variant is not supported");
+    private static VendorManifest.Variant variant(
+            final Vendor.Variant variant,
+            final String authorization,
+            final String token,
+            final String graph) {
+        return new VendorManifest.Variant(ID, variant, Protocol.OAUTH2, VendorManifest.Pkce.DISABLED,
+                Credential.Type.CLIENT_SECRET, DEFAULT_SCOPES,
+                new VendorTargets(Optional.of(template(authorization, Http.Method.GET, Endpoint.Authentication.NONE)),
+                        Optional.of(template(token, Http.Method.POST, Endpoint.Authentication.CLIENT_SECRET_POST)),
+                        Optional.of(VendorTargets.Fixed.of(graph, Http.Method.GET, Endpoint.Authentication.BEARER)),
+                        Optional.of(template(token, Http.Method.POST, Endpoint.Authentication.CLIENT_SECRET_POST)),
+                        Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+                        Optional.empty()),
+                CAPABILITIES, GRAPH_IDENTITY);
     }
 
 }

@@ -208,6 +208,54 @@ public class DouyinManifest implements VendorManifest<DouyinOptions> {
     }
 
     /**
+     * Returns non-sensitive Douyin presentation metadata.
+     *
+     * @return immutable management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Douyin", "Douyin open-platform and mini-program login", "douyin");
+    }
+
+    /**
+     * Returns the unique selected variant manifest.
+     *
+     * @param variant requested variant
+     * @return exact immutable manifest
+     * @throws ValidateException if the variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (OPEN.equals(variant)) {
+            return OPEN_VARIANT;
+        }
+        if (MINI_PROGRAM.equals(variant)) {
+            return MINI_VARIANT;
+        }
+        throw new ValidateException("Douyin Vendor variant is not supported");
+    }
+
+    /**
+     * Returns both variants in stable management order.
+     *
+     * @return open then mini-program manifests
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(OPEN_VARIANT, MINI_VARIANT);
+    }
+
+    /**
+     * Returns the stable Douyin routing identifier.
+     *
+     * @return stable platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Creates one immutable registered Douyin wire deviation.
      *
      * @param operation    affected Source operation
@@ -229,54 +277,6 @@ public class DouyinManifest implements VendorManifest<DouyinOptions> {
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
                 method, enveloped);
-    }
-
-    /**
-     * Returns the stable Douyin routing identifier.
-     *
-     * @return stable platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Douyin presentation metadata.
-     *
-     * @return immutable management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Douyin", "Douyin open-platform and mini-program login", "douyin");
-    }
-
-    /**
-     * Returns both variants in stable management order.
-     *
-     * @return open then mini-program manifests
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(OPEN_VARIANT, MINI_VARIANT);
-    }
-
-    /**
-     * Returns the unique selected variant manifest.
-     *
-     * @param variant requested variant
-     * @return exact immutable manifest
-     * @throws ValidateException if the variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (OPEN.equals(variant)) {
-            return OPEN_VARIANT;
-        }
-        if (MINI_PROGRAM.equals(variant)) {
-            return MINI_VARIANT;
-        }
-        throw new ValidateException("Douyin Vendor variant is not supported");
     }
 
 }

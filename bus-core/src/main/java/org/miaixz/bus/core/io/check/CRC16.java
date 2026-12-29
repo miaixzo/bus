@@ -58,26 +58,6 @@ public class CRC16 implements Checksum, Serializable {
     }
 
     /**
-     * Retrieves the CRC16 value as a hexadecimal string.
-     *
-     * @return The CRC16 value in hexadecimal format.
-     */
-    public String getHexValue() {
-        return this.crc16.getHexValue();
-    }
-
-    /**
-     * Retrieves the CRC16 value as a hexadecimal string, with optional zero-padding.
-     *
-     * @param isPadding If {@code true}, the hexadecimal string will be padded with leading zeros to ensure a length of
-     *                  4 characters.
-     * @return The CRC16 value in hexadecimal format.
-     */
-    public String getHexValue(final boolean isPadding) {
-        return crc16.getHexValue(isPadding);
-    }
-
-    /**
      * Returns the current CRC16 value.
      *
      * @return The current CRC16 value.
@@ -115,6 +95,26 @@ public class CRC16 implements Checksum, Serializable {
     @Override
     public void update(final int b) {
         crc16.update(b);
+    }
+
+    /**
+     * Retrieves the CRC16 value as a hexadecimal string.
+     *
+     * @return The CRC16 value in hexadecimal format.
+     */
+    public String getHexValue() {
+        return this.crc16.getHexValue();
+    }
+
+    /**
+     * Retrieves the CRC16 value as a hexadecimal string, with optional zero-padding.
+     *
+     * @param isPadding If {@code true}, the hexadecimal string will be padded with leading zeros to ensure a length of
+     *                  4 characters.
+     * @return The CRC16 value in hexadecimal format.
+     */
+    public String getHexValue(final boolean isPadding) {
+        return crc16.getHexValue(isPadding);
     }
 
 }

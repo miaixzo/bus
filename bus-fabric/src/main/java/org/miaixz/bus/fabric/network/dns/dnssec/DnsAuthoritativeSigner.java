@@ -118,398 +118,6 @@ public class DnsAuthoritativeSigner {
     }
 
     /**
-     * Returns existing snapshot signatures that cover one RRSet.
-     *
-     * @param zone        matched authoritative zone
-     * @param owner       response RRSet owner
-     * @param rrset       RRSet to cover
-     * @param recordClass DNS record class
-     * @return existing signatures rewritten to response owner when wildcard-sourced
-     */
-    private static List<DnsRecord> existingSignatures(
-            final DnsZone zone,
-            final String owner,
-            final List<DnsRecord> rrset,
-            final int recordClass) {
-        final int typeCode = rrset.getFirst().typeCode();
-        final ArrayList<DnsRecord> signatures = new ArrayList<>();
-        appendExistingSignatures(
-                signatures,
-                zone.records(owner, DnsRecordType.RRSIG.code(), recordClass),
-                typeCode,
-                owner);
-        if (!signatures.isEmpty()) {
-            return List.copyOf(signatures);
-        }
-        final String wildcardOwner = wildcardSigningOwner(zone, owner, typeCode, recordClass);
-        if (wildcardOwner != null) {
-            appendExistingSignatures(
-                    signatures,
-                    zone.records(wildcardOwner, DnsRecordType.RRSIG.code(), recordClass),
-                    typeCode,
-                    owner);
-        }
-        return List.copyOf(signatures);
-    }
-
-    /**
-     * Appends existing signatures that cover a requested type.
-     *
-     * @param target     signature target list
-     * @param candidates candidate RRSIG records
-     * @param typeCode   covered type code
-     * @param owner      response owner name
-     */
-    private static void appendExistingSignatures(
-            final List<DnsRecord> target,
-            final List<DnsRecord> candidates,
-            final int typeCode,
-            final String owner) {
-        for (final DnsRecord signature : candidates) {
-            if (rrsigTypeCovered(signature) == typeCode) {
-                target.add(signature.name().equals(owner) ? signature : signature.withName(owner));
-            }
-        }
-    }
-
-    /**
-     * Builds one generated RRSIG record.
-     *
-     * @param owner        response owner name
-     * @param rrset        covered RRSet
-     * @param recordClass  DNS record class
-     * @param key          active signing key
-     * @param signingOwner original signing owner
-     * @param now          current instant
-     * @return generated RRSIG record
-     */
-    private static DnsRecord rrsig(
-            final String owner,
-            final List<DnsRecord> rrset,
-            final int recordClass,
-            final DnsSigningKey key,
-            final String signingOwner,
-            final Instant now) {
-        final SignatureFields fields = SignatureFields
-                .create(rrset.getFirst().typeCode(), key, signingOwner, originalTtl(rrset), now);
-        final byte[] signature = sign(fields, rrset, key);
-        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        bytes.writeBytes(fields.signedPrefix());
-        bytes.writeBytes(signature);
-        return DnsRecord.raw(owner, DnsRecordType.RRSIG.code(), recordClass, fields.originalTtl(), bytes.toByteArray());
-    }
-
-    /**
-     * Signs canonical RRSet bytes.
-     *
-     * @param fields RRSIG fields
-     * @param rrset  covered RRSet
-     * @param key    active signing key
-     * @return DNSSEC wire-format signature bytes
-     */
-    private static byte[] sign(final SignatureFields fields, final List<DnsRecord> rrset, final DnsSigningKey key) {
-        try {
-            final Signature signer = Holder.createSignature(signatureAlgorithm(key.algorithm()), null);
-            signer.initSign(privateKey(key));
-            signer.update(
-                    DnsDnssecValidator.signedData(fields.signedPrefix(), fields.labels(), fields.originalTtl(), rrset));
-            return signatureForDnssec(key.algorithm(), signer.sign());
-        } catch (final GeneralSecurityException e) {
-            throw new ProtocolException("Unable to generate DNSSEC authoritative signature", e);
-        }
-    }
-
-    /**
-     * Creates a private key from PKCS#8 key bytes.
-     *
-     * @param key signing key
-     * @return private key
-     * @throws GeneralSecurityException if key decoding fails
-     */
-    private static PrivateKey privateKey(final DnsSigningKey key) throws GeneralSecurityException {
-        return Holder.getKeyFactory(keyAlgorithm(key.algorithm()), null)
-                .generatePrivate(new PKCS8EncodedKeySpec(key.privateKeyBytes()));
-    }
-
-    /**
-     * Returns the JCA key factory algorithm.
-     *
-     * @param algorithm DNSSEC algorithm code
-     * @return JCA key algorithm
-     */
-    private static String keyAlgorithm(final int algorithm) {
-        return switch (algorithm) {
-            case ALGORITHM_RSASHA1, ALGORITHM_RSASHA1_NSEC3, ALGORITHM_RSASHA256, ALGORITHM_RSASHA512 -> "RSA";
-            case ALGORITHM_ECDSAP256SHA256, ALGORITHM_ECDSAP384SHA384 -> "EC";
-            case ALGORITHM_ED25519 -> "Ed25519";
-            case ALGORITHM_ED448 -> "Ed448";
-            default -> throw new ProtocolException("Unsupported DNSSEC authoritative signing algorithm: " + algorithm);
-        };
-    }
-
-    /**
-     * Returns the JCA signature algorithm.
-     *
-     * @param algorithm DNSSEC algorithm code
-     * @return JCA signature algorithm
-     */
-    private static String signatureAlgorithm(final int algorithm) {
-        return switch (algorithm) {
-            case ALGORITHM_RSASHA1, ALGORITHM_RSASHA1_NSEC3 -> "SHA1withRSA";
-            case ALGORITHM_RSASHA256 -> "SHA256withRSA";
-            case ALGORITHM_RSASHA512 -> "SHA512withRSA";
-            case ALGORITHM_ECDSAP256SHA256 -> "SHA256withECDSA";
-            case ALGORITHM_ECDSAP384SHA384 -> "SHA384withECDSA";
-            case ALGORITHM_ED25519 -> "Ed25519";
-            case ALGORITHM_ED448 -> "Ed448";
-            default -> throw new ProtocolException("Unsupported DNSSEC authoritative signing algorithm: " + algorithm);
-        };
-    }
-
-    /**
-     * Converts a JCA signature to DNSSEC wire signature format.
-     *
-     * @param algorithm DNSSEC algorithm code
-     * @param signature JCA signature bytes
-     * @return DNSSEC wire-format signature
-     */
-    private static byte[] signatureForDnssec(final int algorithm, final byte[] signature) {
-        return switch (algorithm) {
-            case ALGORITHM_ECDSAP256SHA256 -> ecdsaWireSignature(signature, 32);
-            case ALGORITHM_ECDSAP384SHA384 -> ecdsaWireSignature(signature, 48);
-            default -> signature;
-        };
-    }
-
-    /**
-     * Converts DER ECDSA signature bytes into raw DNSSEC R and S bytes.
-     *
-     * @param signature  DER ECDSA signature bytes
-     * @param coordinate coordinate byte length
-     * @return raw DNSSEC ECDSA signature
-     */
-    private static byte[] ecdsaWireSignature(final byte[] signature, final int coordinate) {
-        if (signature.length < 8 || signature[0] != 0x30) {
-            throw new ProtocolException("DNSSEC ECDSA DER signature is invalid");
-        }
-        int cursor = 2;
-        final byte[] r = derInteger(signature, cursor, coordinate);
-        cursor += 2 + DnsCodec.readUnsignedByte(signature, cursor + 1);
-        final byte[] s = derInteger(signature, cursor, coordinate);
-        final byte[] wire = new byte[coordinate * 2];
-        System.arraycopy(r, 0, wire, 0, coordinate);
-        System.arraycopy(s, 0, wire, coordinate, coordinate);
-        return wire;
-    }
-
-    /**
-     * Reads one DER INTEGER and pads it to a fixed coordinate length.
-     *
-     * @param signature  DER signature bytes
-     * @param offset     integer offset
-     * @param coordinate coordinate byte length
-     * @return fixed-width integer bytes
-     */
-    private static byte[] derInteger(final byte[] signature, final int offset, final int coordinate) {
-        if (offset + 2 > signature.length || signature[offset] != 0x02) {
-            throw new ProtocolException("DNSSEC ECDSA DER integer is invalid");
-        }
-        final int length = DnsCodec.readUnsignedByte(signature, offset + 1);
-        if (length <= 0 || offset + 2 + length > signature.length) {
-            throw new ProtocolException("DNSSEC ECDSA DER integer length is invalid");
-        }
-        int sourceOffset = offset + 2;
-        int sourceLength = length;
-        while (sourceLength > 1 && signature[sourceOffset] == 0) {
-            sourceOffset++;
-            sourceLength--;
-        }
-        if (sourceLength > coordinate) {
-            throw new ProtocolException("DNSSEC ECDSA DER integer exceeds coordinate size");
-        }
-        final byte[] result = new byte[coordinate];
-        System.arraycopy(signature, sourceOffset, result, coordinate - sourceLength, sourceLength);
-        return result;
-    }
-
-    /**
-     * Groups records into same-owner, same-type RRSets.
-     *
-     * @param records records to group
-     * @return grouped RRSets
-     */
-    private static List<List<DnsRecord>> rrsets(final List<DnsRecord> records) {
-        final LinkedHashMap<RrsetKey, List<DnsRecord>> grouped = new LinkedHashMap<>();
-        for (final DnsRecord record : records) {
-            if (record.typeCode() != DnsRecordType.RRSIG.code()) {
-                grouped.computeIfAbsent(
-                        new RrsetKey(record.name(), record.typeCode(), record.recordClass()),
-                        ignored -> new ArrayList<>()).add(record);
-            }
-        }
-        return grouped.values().stream().map(List::copyOf).toList();
-    }
-
-    /**
-     * Returns whether all records are RRSIG records.
-     *
-     * @param records records to inspect
-     * @return true when every record is an RRSIG
-     */
-    private static boolean rrsigOnly(final List<DnsRecord> records) {
-        for (final DnsRecord record : records) {
-            if (record.typeCode() != DnsRecordType.RRSIG.code()) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Returns whether a zone publishes or owns DNSSEC signing material.
-     *
-     * @param zone zone to inspect
-     * @return true when DNSSEC is enabled for the zone
-     */
-    private static boolean dnssecEnabled(final DnsZone zone) {
-        if (!zone.signingKeys().isEmpty()) {
-            return true;
-        }
-        for (final DnsRecord record : zone.records()) {
-            if (dnssecType(record.typeCode())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Returns whether a type code is DNSSEC material.
-     *
-     * @param typeCode DNS type code
-     * @return true when type belongs to DNSSEC
-     */
-    private static boolean dnssecType(final int typeCode) {
-        return typeCode == DnsRecordType.DNSKEY.code() || typeCode == DnsRecordType.DS.code()
-                || typeCode == DnsRecordType.RRSIG.code() || typeCode == DnsRecordType.NSEC.code()
-                || typeCode == DnsRecordType.NSEC3.code() || typeCode == DnsRecordType.NSEC3PARAM.code();
-    }
-
-    /**
-     * Returns the owner name used to produce an RRSet signature.
-     *
-     * @param zone   matched authoritative zone
-     * @param owner  response owner name
-     * @param record covered record
-     * @return signing owner name
-     */
-    private static String signingOwner(final DnsZone zone, final String owner, final DnsRecord record) {
-        final String wildcardOwner = wildcardSigningOwner(zone, owner, record.typeCode(), record.recordClass());
-        return wildcardOwner == null ? owner : wildcardOwner;
-    }
-
-    /**
-     * Finds the wildcard owner that produced a synthesized RRSet.
-     *
-     * @param zone        matched authoritative zone
-     * @param owner       response owner name
-     * @param typeCode    covered type code
-     * @param recordClass DNS record class
-     * @return wildcard owner, or {@code null}
-     */
-    private static String wildcardSigningOwner(
-            final DnsZone zone,
-            final String owner,
-            final int typeCode,
-            final int recordClass) {
-        final String normalized = DnsName.normalize(owner);
-        if (zone.hasName(normalized) || DnsName.ROOT.equals(normalized)) {
-            return null;
-        }
-        final String[] labels = DnsName.labels(normalized);
-        for (int index = 1; index < labels.length; index++) {
-            final String candidate = DnsName.wildcardFromLabels(labels, index, labels.length);
-            if (!zone.records(candidate, typeCode, recordClass).isEmpty()) {
-                return DnsName.normalize(candidate);
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Returns the minimum original TTL for an RRSet.
-     *
-     * @param rrset RRSet records
-     * @return minimum TTL
-     */
-    private static long originalTtl(final List<DnsRecord> rrset) {
-        long ttl = Long.MAX_VALUE;
-        for (final DnsRecord record : rrset) {
-            ttl = Math.min(ttl, record.ttl());
-        }
-        return ttl == Long.MAX_VALUE ? 0L : ttl;
-    }
-
-    /**
-     * Reads the type-covered field from RRSIG RDATA.
-     *
-     * @param signature RRSIG record
-     * @return covered type code, or {@code -1}
-     */
-    private static int rrsigTypeCovered(final DnsRecord signature) {
-        final byte[] data = signature.wireData();
-        if (data.length < Short.BYTES) {
-            return -1;
-        }
-        return DnsCodec.readUnsignedShort(data, 0);
-    }
-
-    /**
-     * Counts DNS owner labels excluding the root label and wildcard label.
-     *
-     * @param name owner name
-     * @return label count
-     */
-    private static int labels(final String name) {
-        final String normalized = DnsName.normalize(name);
-        if (DnsName.ROOT.equals(normalized)) {
-            return 0;
-        }
-        final String[] labels = DnsName.labels(normalized);
-        return labels.length > 0 && DnsName.WILDCARD.equals(labels[0] + DnsName.ROOT) ? labels.length - 1
-                : labels.length;
-    }
-
-    /**
-     * Validates a zone.
-     *
-     * @param zone zone to validate
-     */
-    private static void validateZone(final DnsZone zone) {
-        if (zone == null) {
-            throw new ValidateException("DNS authoritative signer zone must not be null");
-        }
-    }
-
-    /**
-     * Validates response records.
-     *
-     * @param records records to validate
-     * @return immutable records
-     */
-    private static List<DnsRecord> validateRecords(final List<DnsRecord> records) {
-        if (records == null) {
-            throw new ValidateException("DNS authoritative signer records must not be null");
-        }
-        for (final DnsRecord record : records) {
-            if (record == null) {
-                throw new ValidateException("DNS authoritative signer records must not contain null");
-            }
-        }
-        return List.copyOf(records);
-    }
-
-    /**
      * Signs or appends existing signatures for response records.
      *
      * @param zone                 matched authoritative zone
@@ -556,6 +164,190 @@ public class DnsAuthoritativeSigner {
     }
 
     /**
+     * Finds the active signing key for a zone.
+     *
+     * @param zone authoritative zone
+     * @return active key, or {@code null}
+     */
+    private DnsSigningKey activeSigningKey(final DnsZone zone) {
+        final Instant now = Instant.now(clock);
+        for (final DnsSigningKey key : zone.signingKeys()) {
+            if (key.activeAt(now)) {
+                return key;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Appends existing signatures that cover a requested type.
+     *
+     * @param target     signature target list
+     * @param candidates candidate RRSIG records
+     * @param typeCode   covered type code
+     * @param owner      response owner name
+     */
+    private static void appendExistingSignatures(
+            final List<DnsRecord> target,
+            final List<DnsRecord> candidates,
+            final int typeCode,
+            final String owner) {
+        for (final DnsRecord signature : candidates) {
+            if (rrsigTypeCovered(signature) == typeCode) {
+                target.add(signature.name().equals(owner) ? signature : signature.withName(owner));
+            }
+        }
+    }
+
+    /**
+     * Reads one DER INTEGER and pads it to a fixed coordinate length.
+     *
+     * @param signature  DER signature bytes
+     * @param offset     integer offset
+     * @param coordinate coordinate byte length
+     * @return fixed-width integer bytes
+     */
+    private static byte[] derInteger(final byte[] signature, final int offset, final int coordinate) {
+        if (offset + 2 > signature.length || signature[offset] != 0x02) {
+            throw new ProtocolException("DNSSEC ECDSA DER integer is invalid");
+        }
+        final int length = DnsCodec.readUnsignedByte(signature, offset + 1);
+        if (length <= 0 || offset + 2 + length > signature.length) {
+            throw new ProtocolException("DNSSEC ECDSA DER integer length is invalid");
+        }
+        int sourceOffset = offset + 2;
+        int sourceLength = length;
+        while (sourceLength > 1 && signature[sourceOffset] == 0) {
+            sourceOffset++;
+            sourceLength--;
+        }
+        if (sourceLength > coordinate) {
+            throw new ProtocolException("DNSSEC ECDSA DER integer exceeds coordinate size");
+        }
+        final byte[] result = new byte[coordinate];
+        System.arraycopy(signature, sourceOffset, result, coordinate - sourceLength, sourceLength);
+        return result;
+    }
+
+    /**
+     * Returns whether a zone publishes or owns DNSSEC signing material.
+     *
+     * @param zone zone to inspect
+     * @return true when DNSSEC is enabled for the zone
+     */
+    private static boolean dnssecEnabled(final DnsZone zone) {
+        if (!zone.signingKeys().isEmpty()) {
+            return true;
+        }
+        for (final DnsRecord record : zone.records()) {
+            if (dnssecType(record.typeCode())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns whether a type code is DNSSEC material.
+     *
+     * @param typeCode DNS type code
+     * @return true when type belongs to DNSSEC
+     */
+    private static boolean dnssecType(final int typeCode) {
+        return typeCode == DnsRecordType.DNSKEY.code() || typeCode == DnsRecordType.DS.code()
+                || typeCode == DnsRecordType.RRSIG.code() || typeCode == DnsRecordType.NSEC.code()
+                || typeCode == DnsRecordType.NSEC3.code() || typeCode == DnsRecordType.NSEC3PARAM.code();
+    }
+
+    /**
+     * Converts DER ECDSA signature bytes into raw DNSSEC R and S bytes.
+     *
+     * @param signature  DER ECDSA signature bytes
+     * @param coordinate coordinate byte length
+     * @return raw DNSSEC ECDSA signature
+     */
+    private static byte[] ecdsaWireSignature(final byte[] signature, final int coordinate) {
+        if (signature.length < 8 || signature[0] != 0x30) {
+            throw new ProtocolException("DNSSEC ECDSA DER signature is invalid");
+        }
+        int cursor = 2;
+        final byte[] r = derInteger(signature, cursor, coordinate);
+        cursor += 2 + DnsCodec.readUnsignedByte(signature, cursor + 1);
+        final byte[] s = derInteger(signature, cursor, coordinate);
+        final byte[] wire = new byte[coordinate * 2];
+        System.arraycopy(r, 0, wire, 0, coordinate);
+        System.arraycopy(s, 0, wire, coordinate, coordinate);
+        return wire;
+    }
+
+    /**
+     * Returns existing snapshot signatures that cover one RRSet.
+     *
+     * @param zone        matched authoritative zone
+     * @param owner       response RRSet owner
+     * @param rrset       RRSet to cover
+     * @param recordClass DNS record class
+     * @return existing signatures rewritten to response owner when wildcard-sourced
+     */
+    private static List<DnsRecord> existingSignatures(
+            final DnsZone zone,
+            final String owner,
+            final List<DnsRecord> rrset,
+            final int recordClass) {
+        final int typeCode = rrset.getFirst().typeCode();
+        final ArrayList<DnsRecord> signatures = new ArrayList<>();
+        appendExistingSignatures(
+                signatures,
+                zone.records(owner, DnsRecordType.RRSIG.code(), recordClass),
+                typeCode,
+                owner);
+        if (!signatures.isEmpty()) {
+            return List.copyOf(signatures);
+        }
+        final String wildcardOwner = wildcardSigningOwner(zone, owner, typeCode, recordClass);
+        if (wildcardOwner != null) {
+            appendExistingSignatures(
+                    signatures,
+                    zone.records(wildcardOwner, DnsRecordType.RRSIG.code(), recordClass),
+                    typeCode,
+                    owner);
+        }
+        return List.copyOf(signatures);
+    }
+
+    /**
+     * Returns the JCA key factory algorithm.
+     *
+     * @param algorithm DNSSEC algorithm code
+     * @return JCA key algorithm
+     */
+    private static String keyAlgorithm(final int algorithm) {
+        return switch (algorithm) {
+            case ALGORITHM_RSASHA1, ALGORITHM_RSASHA1_NSEC3, ALGORITHM_RSASHA256, ALGORITHM_RSASHA512 -> "RSA";
+            case ALGORITHM_ECDSAP256SHA256, ALGORITHM_ECDSAP384SHA384 -> "EC";
+            case ALGORITHM_ED25519 -> "Ed25519";
+            case ALGORITHM_ED448 -> "Ed448";
+            default -> throw new ProtocolException("Unsupported DNSSEC authoritative signing algorithm: " + algorithm);
+        };
+    }
+
+    /**
+     * Counts DNS owner labels excluding the root label and wildcard label.
+     *
+     * @param name owner name
+     * @return label count
+     */
+    private static int labels(final String name) {
+        final String normalized = DnsName.normalize(name);
+        if (DnsName.ROOT.equals(normalized)) {
+            return 0;
+        }
+        final String[] labels = DnsName.labels(normalized);
+        return labels.length > 0 && DnsName.WILDCARD.equals(labels[0] + DnsName.ROOT) ? labels.length - 1
+                : labels.length;
+    }
+
+    /**
      * Creates an online RRSIG for one RRSet.
      *
      * @param zone                 matched authoritative zone
@@ -582,16 +374,224 @@ public class DnsAuthoritativeSigner {
     }
 
     /**
-     * Finds the active signing key for a zone.
+     * Returns the minimum original TTL for an RRSet.
      *
-     * @param zone authoritative zone
-     * @return active key, or {@code null}
+     * @param rrset RRSet records
+     * @return minimum TTL
      */
-    private DnsSigningKey activeSigningKey(final DnsZone zone) {
-        final Instant now = Instant.now(clock);
-        for (final DnsSigningKey key : zone.signingKeys()) {
-            if (key.activeAt(now)) {
-                return key;
+    private static long originalTtl(final List<DnsRecord> rrset) {
+        long ttl = Long.MAX_VALUE;
+        for (final DnsRecord record : rrset) {
+            ttl = Math.min(ttl, record.ttl());
+        }
+        return ttl == Long.MAX_VALUE ? 0L : ttl;
+    }
+
+    /**
+     * Creates a private key from PKCS#8 key bytes.
+     *
+     * @param key signing key
+     * @return private key
+     * @throws GeneralSecurityException if key decoding fails
+     */
+    private static PrivateKey privateKey(final DnsSigningKey key) throws GeneralSecurityException {
+        return Holder.getKeyFactory(keyAlgorithm(key.algorithm()), null)
+                .generatePrivate(new PKCS8EncodedKeySpec(key.privateKeyBytes()));
+    }
+
+    /**
+     * Groups records into same-owner, same-type RRSets.
+     *
+     * @param records records to group
+     * @return grouped RRSets
+     */
+    private static List<List<DnsRecord>> rrsets(final List<DnsRecord> records) {
+        final LinkedHashMap<RrsetKey, List<DnsRecord>> grouped = new LinkedHashMap<>();
+        for (final DnsRecord record : records) {
+            if (record.typeCode() != DnsRecordType.RRSIG.code()) {
+                grouped.computeIfAbsent(
+                        new RrsetKey(record.name(), record.typeCode(), record.recordClass()),
+                        ignored -> new ArrayList<>()).add(record);
+            }
+        }
+        return grouped.values().stream().map(List::copyOf).toList();
+    }
+
+    /**
+     * Builds one generated RRSIG record.
+     *
+     * @param owner        response owner name
+     * @param rrset        covered RRSet
+     * @param recordClass  DNS record class
+     * @param key          active signing key
+     * @param signingOwner original signing owner
+     * @param now          current instant
+     * @return generated RRSIG record
+     */
+    private static DnsRecord rrsig(
+            final String owner,
+            final List<DnsRecord> rrset,
+            final int recordClass,
+            final DnsSigningKey key,
+            final String signingOwner,
+            final Instant now) {
+        final SignatureFields fields = SignatureFields
+                .create(rrset.getFirst().typeCode(), key, signingOwner, originalTtl(rrset), now);
+        final byte[] signature = sign(fields, rrset, key);
+        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        bytes.writeBytes(fields.signedPrefix());
+        bytes.writeBytes(signature);
+        return DnsRecord.raw(owner, DnsRecordType.RRSIG.code(), recordClass, fields.originalTtl(), bytes.toByteArray());
+    }
+
+    /**
+     * Returns whether all records are RRSIG records.
+     *
+     * @param records records to inspect
+     * @return true when every record is an RRSIG
+     */
+    private static boolean rrsigOnly(final List<DnsRecord> records) {
+        for (final DnsRecord record : records) {
+            if (record.typeCode() != DnsRecordType.RRSIG.code()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Reads the type-covered field from RRSIG RDATA.
+     *
+     * @param signature RRSIG record
+     * @return covered type code, or {@code -1}
+     */
+    private static int rrsigTypeCovered(final DnsRecord signature) {
+        final byte[] data = signature.wireData();
+        if (data.length < Short.BYTES) {
+            return -1;
+        }
+        return DnsCodec.readUnsignedShort(data, 0);
+    }
+
+    /**
+     * Signs canonical RRSet bytes.
+     *
+     * @param fields RRSIG fields
+     * @param rrset  covered RRSet
+     * @param key    active signing key
+     * @return DNSSEC wire-format signature bytes
+     */
+    private static byte[] sign(final SignatureFields fields, final List<DnsRecord> rrset, final DnsSigningKey key) {
+        try {
+            final Signature signer = Holder.createSignature(signatureAlgorithm(key.algorithm()), null);
+            signer.initSign(privateKey(key));
+            signer.update(
+                    DnsDnssecValidator.signedData(fields.signedPrefix(), fields.labels(), fields.originalTtl(), rrset));
+            return signatureForDnssec(key.algorithm(), signer.sign());
+        } catch (final GeneralSecurityException e) {
+            throw new ProtocolException("Unable to generate DNSSEC authoritative signature", e);
+        }
+    }
+
+    /**
+     * Returns the JCA signature algorithm.
+     *
+     * @param algorithm DNSSEC algorithm code
+     * @return JCA signature algorithm
+     */
+    private static String signatureAlgorithm(final int algorithm) {
+        return switch (algorithm) {
+            case ALGORITHM_RSASHA1, ALGORITHM_RSASHA1_NSEC3 -> "SHA1withRSA";
+            case ALGORITHM_RSASHA256 -> "SHA256withRSA";
+            case ALGORITHM_RSASHA512 -> "SHA512withRSA";
+            case ALGORITHM_ECDSAP256SHA256 -> "SHA256withECDSA";
+            case ALGORITHM_ECDSAP384SHA384 -> "SHA384withECDSA";
+            case ALGORITHM_ED25519 -> "Ed25519";
+            case ALGORITHM_ED448 -> "Ed448";
+            default -> throw new ProtocolException("Unsupported DNSSEC authoritative signing algorithm: " + algorithm);
+        };
+    }
+
+    /**
+     * Converts a JCA signature to DNSSEC wire signature format.
+     *
+     * @param algorithm DNSSEC algorithm code
+     * @param signature JCA signature bytes
+     * @return DNSSEC wire-format signature
+     */
+    private static byte[] signatureForDnssec(final int algorithm, final byte[] signature) {
+        return switch (algorithm) {
+            case ALGORITHM_ECDSAP256SHA256 -> ecdsaWireSignature(signature, 32);
+            case ALGORITHM_ECDSAP384SHA384 -> ecdsaWireSignature(signature, 48);
+            default -> signature;
+        };
+    }
+
+    /**
+     * Returns the owner name used to produce an RRSet signature.
+     *
+     * @param zone   matched authoritative zone
+     * @param owner  response owner name
+     * @param record covered record
+     * @return signing owner name
+     */
+    private static String signingOwner(final DnsZone zone, final String owner, final DnsRecord record) {
+        final String wildcardOwner = wildcardSigningOwner(zone, owner, record.typeCode(), record.recordClass());
+        return wildcardOwner == null ? owner : wildcardOwner;
+    }
+
+    /**
+     * Validates response records.
+     *
+     * @param records records to validate
+     * @return immutable records
+     */
+    private static List<DnsRecord> validateRecords(final List<DnsRecord> records) {
+        if (records == null) {
+            throw new ValidateException("DNS authoritative signer records must not be null");
+        }
+        for (final DnsRecord record : records) {
+            if (record == null) {
+                throw new ValidateException("DNS authoritative signer records must not contain null");
+            }
+        }
+        return List.copyOf(records);
+    }
+
+    /**
+     * Validates a zone.
+     *
+     * @param zone zone to validate
+     */
+    private static void validateZone(final DnsZone zone) {
+        if (zone == null) {
+            throw new ValidateException("DNS authoritative signer zone must not be null");
+        }
+    }
+
+    /**
+     * Finds the wildcard owner that produced a synthesized RRSet.
+     *
+     * @param zone        matched authoritative zone
+     * @param owner       response owner name
+     * @param typeCode    covered type code
+     * @param recordClass DNS record class
+     * @return wildcard owner, or {@code null}
+     */
+    private static String wildcardSigningOwner(
+            final DnsZone zone,
+            final String owner,
+            final int typeCode,
+            final int recordClass) {
+        final String normalized = DnsName.normalize(owner);
+        if (zone.hasName(normalized) || DnsName.ROOT.equals(normalized)) {
+            return null;
+        }
+        final String[] labels = DnsName.labels(normalized);
+        for (int index = 1; index < labels.length; index++) {
+            final String candidate = DnsName.wildcardFromLabels(labels, index, labels.length);
+            if (!zone.records(candidate, typeCode, recordClass).isEmpty()) {
+                return DnsName.normalize(candidate);
             }
         }
         return null;

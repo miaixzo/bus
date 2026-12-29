@@ -97,88 +97,6 @@ public class AuditHandler<T> extends ScopedProviderHandler<T, AuditConfig, Audit
     }
 
     /**
-     * Gets the scope key for audit configuration.
-     *
-     * @return the scope key for audit configuration
-     */
-    @Override
-    protected String scope() {
-        return Args.AUDIT_KEY;
-    }
-
-    /**
-     * Gets the captured audit configuration from context.
-     *
-     * @return the captured audit configuration from context
-     */
-    @Override
-    protected AuditConfig capture() {
-        Context.MapperConfig contextConfig = Context.getMapperConfig();
-        return contextConfig != null ? contextConfig.getAudit() : null;
-    }
-
-    /**
-     * Returns the audit provider contract.
-     *
-     * @return the audit provider contract type
-     */
-    @Override
-    protected Class<AuditProvider> type() {
-        return AuditProvider.class;
-    }
-
-    /**
-     * Returns whether audit configuration requires an audit provider.
-     *
-     * @return {@code true}
-     */
-    @Override
-    protected boolean requiresProvider() {
-        return true;
-    }
-
-    /**
-     * Resolves audit configuration from properties for a specific datasource.
-     *
-     * @param datasourceKey the datasource key
-     * @param properties    the properties
-     * @param provider      the audit provider
-     * @return the audit configuration
-     */
-    @Override
-    protected AuditConfig resolve(String datasourceKey, Properties properties, AuditProvider provider) {
-        if (provider == null) {
-            return null;
-        }
-        String sharedPrefix = Args.SHARED_KEY + Symbol.DOT + Args.AUDIT_KEY + Symbol.DOT;
-        String dsPrefix = datasourceKey + Symbol.DOT + Args.AUDIT_KEY + Symbol.DOT;
-
-        long slowSqlThreshold = Long.parseLong(
-                properties.getProperty(
-                        dsPrefix + Args.AUDIT_SLOW_SQL_THRESHOLD,
-                        properties.getProperty(sharedPrefix + Args.AUDIT_SLOW_SQL_THRESHOLD, "1000")));
-        boolean logParameters = Boolean.parseBoolean(
-                properties.getProperty(
-                        dsPrefix + Args.AUDIT_LOG_PARAMETERS,
-                        properties.getProperty(sharedPrefix + Args.AUDIT_LOG_PARAMETERS, Normal.TRUE)));
-        boolean logResults = Boolean.parseBoolean(
-                properties.getProperty(
-                        dsPrefix + Args.AUDIT_LOG_RESULTS,
-                        properties.getProperty(sharedPrefix + Args.AUDIT_LOG_RESULTS, Normal.FALSE)));
-        boolean logAllSql = Boolean.parseBoolean(
-                properties.getProperty(
-                        dsPrefix + Args.AUDIT_LOG_ALL_SQL,
-                        properties.getProperty(sharedPrefix + Args.AUDIT_LOG_ALL_SQL, Normal.FALSE)));
-        boolean printConsole = Boolean.parseBoolean(
-                properties.getProperty(
-                        dsPrefix + Args.AUDIT_PRINT_CONSOLE,
-                        properties.getProperty(sharedPrefix + Args.AUDIT_PRINT_CONSOLE, Normal.FALSE)));
-
-        return AuditConfig.builder().slowSqlThreshold(slowSqlThreshold).logParameters(logParameters).provider(provider)
-                .logResults(logResults).logAllSql(logAllSql).printConsole(printConsole).build();
-    }
-
-    /**
      * Gets the order value for this handler.
      *
      * @return the order value for this handler
@@ -186,54 +104,6 @@ public class AuditHandler<T> extends ScopedProviderHandler<T, AuditConfig, Audit
     @Override
     public int getOrder() {
         return MIN_VALUE + 7;
-    }
-
-    /**
-     * Allows update execution and skips update audit record creation.
-     * <p>
-     * The current mapper interceptor lifecycle exposes the pre-update decision point to handlers but does not provide a
-     * matching post-update callback with affected row count. This method therefore only applies ignore/config checks
-     * and leaves the statement execution unchanged.
-     *
-     * @param executor        the executor
-     * @param mappedStatement the mapped statement
-     * @param parameter       the parameter
-     * @return always {@code true} to allow the update to proceed
-     */
-    @Override
-    public boolean isUpdate(Executor executor, MappedStatement mappedStatement, Object parameter) {
-        // Get current configuration
-        AuditConfig currentConfig = current();
-        if (currentConfig == null || AuditContext.isIgnore()) {
-            Logger.debug(
-                    true,
-                    "Mapper",
-                    "Audit update skipped: method={}, reason={}",
-                    mappedStatement.getId(),
-                    currentConfig == null ? "configMissing" : "contextIgnored");
-            return true;
-        }
-
-        // Create builder on-demand for current config and check if should ignore
-        AuditBuilder builder = new AuditBuilder(currentConfig);
-        if (builder.shouldIgnoreAudit(mappedStatement)) {
-            Logger.debug(
-                    true,
-                    "Mapper",
-                    "Audit update skipped by mapper ignore rule: method={}",
-                    mappedStatement.getId());
-            return true;
-        }
-
-        Logger.debug(
-                true,
-                "Mapper",
-                "Audit update skipped: method={}, reason={}, sqlType={}, parameterPresent={}",
-                mappedStatement.getId(),
-                "unsupportedUpdateLifecycle",
-                mappedStatement.getSqlCommandType(),
-                parameter != null);
-        return true;
     }
 
     /**
@@ -293,6 +163,54 @@ public class AuditHandler<T> extends ScopedProviderHandler<T, AuditConfig, Audit
     }
 
     /**
+     * Allows update execution and skips update audit record creation.
+     * <p>
+     * The current mapper interceptor lifecycle exposes the pre-update decision point to handlers but does not provide a
+     * matching post-update callback with affected row count. This method therefore only applies ignore/config checks
+     * and leaves the statement execution unchanged.
+     *
+     * @param executor        the executor
+     * @param mappedStatement the mapped statement
+     * @param parameter       the parameter
+     * @return always {@code true} to allow the update to proceed
+     */
+    @Override
+    public boolean isUpdate(Executor executor, MappedStatement mappedStatement, Object parameter) {
+        // Get current configuration
+        AuditConfig currentConfig = current();
+        if (currentConfig == null || AuditContext.isIgnore()) {
+            Logger.debug(
+                    true,
+                    "Mapper",
+                    "Audit update skipped: method={}, reason={}",
+                    mappedStatement.getId(),
+                    currentConfig == null ? "configMissing" : "contextIgnored");
+            return true;
+        }
+
+        // Create builder on-demand for current config and check if should ignore
+        AuditBuilder builder = new AuditBuilder(currentConfig);
+        if (builder.shouldIgnoreAudit(mappedStatement)) {
+            Logger.debug(
+                    true,
+                    "Mapper",
+                    "Audit update skipped by mapper ignore rule: method={}",
+                    mappedStatement.getId());
+            return true;
+        }
+
+        Logger.debug(
+                true,
+                "Mapper",
+                "Audit update skipped: method={}, reason={}, sqlType={}, parameterPresent={}",
+                mappedStatement.getId(),
+                "unsupportedUpdateLifecycle",
+                mappedStatement.getSqlCommandType(),
+                parameter != null);
+        return true;
+    }
+
+    /**
      * Processes query result and completes audit logging.
      *
      * @param result          the query result
@@ -339,6 +257,95 @@ public class AuditHandler<T> extends ScopedProviderHandler<T, AuditConfig, Audit
     }
 
     /**
+     * Gets the captured audit configuration from context.
+     *
+     * @return the captured audit configuration from context
+     */
+    @Override
+    protected AuditConfig capture() {
+        Context.MapperConfig contextConfig = Context.getMapperConfig();
+        return contextConfig != null ? contextConfig.getAudit() : null;
+    }
+
+    /**
+     * Returns whether audit configuration requires an audit provider.
+     *
+     * @return {@code true}
+     */
+    @Override
+    protected boolean requiresProvider() {
+        return true;
+    }
+
+    /**
+     * Resolves audit configuration from properties for a specific datasource.
+     *
+     * @param datasourceKey the datasource key
+     * @param properties    the properties
+     * @param provider      the audit provider
+     * @return the audit configuration
+     */
+    @Override
+    protected AuditConfig resolve(String datasourceKey, Properties properties, AuditProvider provider) {
+        if (provider == null) {
+            return null;
+        }
+        String sharedPrefix = Args.SHARED_KEY + Symbol.DOT + Args.AUDIT_KEY + Symbol.DOT;
+        String dsPrefix = datasourceKey + Symbol.DOT + Args.AUDIT_KEY + Symbol.DOT;
+
+        long slowSqlThreshold = Long.parseLong(
+                properties.getProperty(
+                        dsPrefix + Args.AUDIT_SLOW_SQL_THRESHOLD,
+                        properties.getProperty(sharedPrefix + Args.AUDIT_SLOW_SQL_THRESHOLD, "1000")));
+        boolean logParameters = Boolean.parseBoolean(
+                properties.getProperty(
+                        dsPrefix + Args.AUDIT_LOG_PARAMETERS,
+                        properties.getProperty(sharedPrefix + Args.AUDIT_LOG_PARAMETERS, Normal.TRUE)));
+        boolean logResults = Boolean.parseBoolean(
+                properties.getProperty(
+                        dsPrefix + Args.AUDIT_LOG_RESULTS,
+                        properties.getProperty(sharedPrefix + Args.AUDIT_LOG_RESULTS, Normal.FALSE)));
+        boolean logAllSql = Boolean.parseBoolean(
+                properties.getProperty(
+                        dsPrefix + Args.AUDIT_LOG_ALL_SQL,
+                        properties.getProperty(sharedPrefix + Args.AUDIT_LOG_ALL_SQL, Normal.FALSE)));
+        boolean printConsole = Boolean.parseBoolean(
+                properties.getProperty(
+                        dsPrefix + Args.AUDIT_PRINT_CONSOLE,
+                        properties.getProperty(sharedPrefix + Args.AUDIT_PRINT_CONSOLE, Normal.FALSE)));
+
+        return AuditConfig.builder().slowSqlThreshold(slowSqlThreshold).logParameters(logParameters).provider(provider)
+                .logResults(logResults).logAllSql(logAllSql).printConsole(printConsole).build();
+    }
+
+    /**
+     * Gets the scope key for audit configuration.
+     *
+     * @return the scope key for audit configuration
+     */
+    @Override
+    protected String scope() {
+        return Args.AUDIT_KEY;
+    }
+
+    /**
+     * Returns the audit provider contract.
+     *
+     * @return the audit provider contract type
+     */
+    @Override
+    protected Class<AuditProvider> type() {
+        return AuditProvider.class;
+    }
+
+    /**
+     * Clear audit cache (no-op since we don't cache builders anymore).
+     */
+    public void clear() {
+        // No-op: builder is created on-demand per SQL execution
+    }
+
+    /**
      * Returns the actual query result supplied by an earlier query handler.
      * <p>
      * The mapper interceptor passes a mutable single-slot holder into handler query callbacks. Audit must only complete
@@ -352,13 +359,6 @@ public class AuditHandler<T> extends ScopedProviderHandler<T, AuditConfig, Audit
             return holder.length > 0 ? holder[0] : null;
         }
         return result;
-    }
-
-    /**
-     * Clear audit cache (no-op since we don't cache builders anymore).
-     */
-    public void clear() {
-        // No-op: builder is created on-demand per SQL execution
     }
 
 }

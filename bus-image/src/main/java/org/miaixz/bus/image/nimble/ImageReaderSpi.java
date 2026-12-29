@@ -74,17 +74,6 @@ public class ImageReaderSpi extends javax.imageio.spi.ImageReaderSpi {
     }
 
     /**
-     * Gets the description.
-     *
-     * @param locale the locale.
-     * @return the description.
-     */
-    @Override
-    public String getDescription(Locale locale) {
-        return "DICOM Image Reader";
-    }
-
-    /**
      * Determines whether decode input.
      *
      * @param source the source.
@@ -113,6 +102,17 @@ public class ImageReaderSpi extends javax.imageio.spi.ImageReaderSpi {
     @Override
     public javax.imageio.ImageReader createReaderInstance(Object extension) {
         return new ImageReader(this);
+    }
+
+    /**
+     * Gets the description.
+     *
+     * @param locale the locale.
+     * @return the description.
+     */
+    @Override
+    public String getDescription(Locale locale) {
+        return "DICOM Image Reader";
     }
 
 }

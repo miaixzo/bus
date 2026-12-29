@@ -76,23 +76,13 @@ public class Trigger implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the created at.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
+    public Date getCreatedAt() {
+        return createdAt;
     }
 
     /**
@@ -106,33 +96,13 @@ public class Trigger implements Serializable {
     }
 
     /**
-     * Sets the description.
-     *
-     * @param description the description value
-     */
-
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    /**
-     * Returns the created at.
+     * Returns the id.
      *
      * @return the result
      */
 
-    public Date getCreatedAt() {
-        return createdAt;
-    }
-
-    /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
+    public Long getId() {
+        return id;
     }
 
     /**
@@ -146,13 +116,13 @@ public class Trigger implements Serializable {
     }
 
     /**
-     * Sets the last used.
+     * Returns the owner.
      *
-     * @param lastUsed the last used value
+     * @return the result
      */
 
-    public void setLastUsed(Date lastUsed) {
-        this.lastUsed = lastUsed;
+    public User getOwner() {
+        return owner;
     }
 
     /**
@@ -166,16 +136,6 @@ public class Trigger implements Serializable {
     }
 
     /**
-     * Sets the token.
-     *
-     * @param token the token value
-     */
-
-    public void setToken(String token) {
-        this.token = token;
-    }
-
-    /**
      * Returns the updated at.
      *
      * @return the result
@@ -186,23 +146,43 @@ public class Trigger implements Serializable {
     }
 
     /**
-     * Sets the updated at.
+     * Sets the created at.
      *
-     * @param updatedAt the updated at value
+     * @param createdAt the created at value
      */
 
-    public void setUpdatedAt(Date updatedAt) {
-        this.updatedAt = updatedAt;
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
     }
 
     /**
-     * Returns the owner.
+     * Sets the description.
      *
-     * @return the result
+     * @param description the description value
      */
 
-    public User getOwner() {
-        return owner;
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the last used.
+     *
+     * @param lastUsed the last used value
+     */
+
+    public void setLastUsed(Date lastUsed) {
+        this.lastUsed = lastUsed;
     }
 
     /**
@@ -213,6 +193,26 @@ public class Trigger implements Serializable {
 
     public void setOwner(User owner) {
         this.owner = owner;
+    }
+
+    /**
+     * Sets the token.
+     *
+     * @param token the token value
+     */
+
+    public void setToken(String token) {
+        this.token = token;
+    }
+
+    /**
+     * Sets the updated at.
+     *
+     * @param updatedAt the updated at value
+     */
+
+    public void setUpdatedAt(Date updatedAt) {
+        this.updatedAt = updatedAt;
     }
 
 }

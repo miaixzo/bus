@@ -80,6 +80,16 @@ public enum FestivalRule {
     }
 
     /**
+     * Returns a string representation of this {@code FestivalRule}.
+     *
+     * @return a string representation of this {@code FestivalRule}
+     */
+    @Override
+    public String toString() {
+        return getName();
+    }
+
+    /**
      * Gets the rule type for the given numeric code.
      *
      * @param code numeric rule code
@@ -117,16 +127,6 @@ public enum FestivalRule {
      */
     public String getName() {
         return name;
-    }
-
-    /**
-     * Returns a string representation of this {@code FestivalRule}.
-     *
-     * @return a string representation of this {@code FestivalRule}
-     */
-    @Override
-    public String toString() {
-        return getName();
     }
 
 }

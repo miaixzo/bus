@@ -66,70 +66,6 @@ public class HttpCoordinator implements HttpStage {
     }
 
     /**
-     * Creates a cache-enabled coordinator.
-     *
-     * @param cache non-null HTTP cache implementation
-     * @param clock runtime time source used for freshness calculations
-     * @return cache-enabled coordinator stage
-     * @throws ValidateException if the cache or clock is {@code null}
-     */
-    public static HttpCoordinator create(final HttpCache cache, final Clock clock) {
-        return new HttpCoordinator(require(cache, "HTTP cache"), clock);
-    }
-
-    /**
-     * Creates a transparent disabled cache coordinator.
-     *
-     * @param clock runtime time source retained for consistent stage construction
-     * @return coordinator that bypasses storage while honoring {@code only-if-cached}
-     * @throws ValidateException if {@code clock} is {@code null}
-     */
-    public static HttpCoordinator disabled(final Clock clock) {
-        return new HttpCoordinator(null, clock);
-    }
-
-    /**
-     * Returns a 504 response for unsatisfied only-if-cached requests.
-     *
-     * @param request request that cannot be satisfied without network access
-     * @return synthetic empty-body 504 response associated with the request
-     */
-    private static HttpResponse unsatisfiable(final HttpRequest request) {
-        return HttpResponse.builder().request(request).code(Http.Status.GATEWAY_TIMEOUT)
-                .message("Unsatisfiable Request (only-if-cached)").body(PayloadBody.empty()).build();
-    }
-
-    /**
-     * Normalizes a stage name.
-     *
-     * @param value stage identifier to validate and normalize
-     * @return trimmed lowercase stage identifier
-     * @throws ValidateException if the identifier is blank or contains a line break
-     */
-    private static String normalizeName(final String value) {
-        Assert.isFalse(
-                StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF),
-                () -> new ValidateException("HTTP cache name must be non-blank and single-line"));
-        return StringKit.toLowerCase(StringKit.trim(value));
-    }
-
-    /**
-     * Validates required references.
-     *
-     * @param value reference to validate
-     * @param name  logical field name included in the validation error
-     * @param <T>   reference type
-     * @return validated non-null reference
-     * @throws ValidateException if {@code value} is {@code null}
-     */
-    private static <T> T require(final T value, final String name) {
-        if (value == null) {
-            throw new ValidateException(name + " must not be null");
-        }
-        return value;
-    }
-
-    /**
      * Resolves cache before proceeding to the network stage.
      *
      * @param request request used for cache lookup and possible conditional validation
@@ -254,6 +190,70 @@ public class HttpCoordinator implements HttpStage {
     @Override
     public String name() {
         return name;
+    }
+
+    /**
+     * Creates a cache-enabled coordinator.
+     *
+     * @param cache non-null HTTP cache implementation
+     * @param clock runtime time source used for freshness calculations
+     * @return cache-enabled coordinator stage
+     * @throws ValidateException if the cache or clock is {@code null}
+     */
+    public static HttpCoordinator create(final HttpCache cache, final Clock clock) {
+        return new HttpCoordinator(require(cache, "HTTP cache"), clock);
+    }
+
+    /**
+     * Creates a transparent disabled cache coordinator.
+     *
+     * @param clock runtime time source retained for consistent stage construction
+     * @return coordinator that bypasses storage while honoring {@code only-if-cached}
+     * @throws ValidateException if {@code clock} is {@code null}
+     */
+    public static HttpCoordinator disabled(final Clock clock) {
+        return new HttpCoordinator(null, clock);
+    }
+
+    /**
+     * Normalizes a stage name.
+     *
+     * @param value stage identifier to validate and normalize
+     * @return trimmed lowercase stage identifier
+     * @throws ValidateException if the identifier is blank or contains a line break
+     */
+    private static String normalizeName(final String value) {
+        Assert.isFalse(
+                StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF),
+                () -> new ValidateException("HTTP cache name must be non-blank and single-line"));
+        return StringKit.toLowerCase(StringKit.trim(value));
+    }
+
+    /**
+     * Validates required references.
+     *
+     * @param value reference to validate
+     * @param name  logical field name included in the validation error
+     * @param <T>   reference type
+     * @return validated non-null reference
+     * @throws ValidateException if {@code value} is {@code null}
+     */
+    private static <T> T require(final T value, final String name) {
+        if (value == null) {
+            throw new ValidateException(name + " must not be null");
+        }
+        return value;
+    }
+
+    /**
+     * Returns a 504 response for unsatisfied only-if-cached requests.
+     *
+     * @param request request that cannot be satisfied without network access
+     * @return synthetic empty-body 504 response associated with the request
+     */
+    private static HttpResponse unsatisfiable(final HttpRequest request) {
+        return HttpResponse.builder().request(request).code(Http.Status.GATEWAY_TIMEOUT)
+                .message("Unsatisfiable Request (only-if-cached)").body(PayloadBody.empty()).build();
     }
 
     /**

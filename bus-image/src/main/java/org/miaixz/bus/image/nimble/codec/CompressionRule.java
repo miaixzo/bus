@@ -81,39 +81,14 @@ public class CompressionRule implements Comparable<CompressionRule>, Serializabl
     }
 
     /**
-     * Gets the common name.
+     * Executes the compare to operation.
      *
-     * @return the common name.
+     * @param o the o.
+     * @return the operation result.
      */
-    public String getCommonName() {
-        return commonName;
-    }
-
-    /**
-     * Gets the photometric interpretations.
-     *
-     * @return the photometric interpretations.
-     */
-    public Photometric[] getPhotometricInterpretations() {
-        return condition.getPhotometricInterpretations();
-    }
-
-    /**
-     * Gets the bits stored.
-     *
-     * @return the bits stored.
-     */
-    public int[] getBitsStored() {
-        return condition.getBitsStored();
-    }
-
-    /**
-     * Gets the pixel representation.
-     *
-     * @return the pixel representation.
-     */
-    public int getPixelRepresentation() {
-        return condition.pixelRepresentation;
+    @Override
+    public int compareTo(CompressionRule o) {
+        return condition.compareTo(o.condition);
     }
 
     /**
@@ -126,12 +101,12 @@ public class CompressionRule implements Comparable<CompressionRule>, Serializabl
     }
 
     /**
-     * Gets the sop classes.
+     * Gets the bits stored.
      *
-     * @return the sop classes.
+     * @return the bits stored.
      */
-    public String[] getSOPClasses() {
-        return condition.sopClasses;
+    public int[] getBitsStored() {
+        return condition.getBitsStored();
     }
 
     /**
@@ -144,12 +119,12 @@ public class CompressionRule implements Comparable<CompressionRule>, Serializabl
     }
 
     /**
-     * Gets the transfer syntax.
+     * Gets the common name.
      *
-     * @return the transfer syntax.
+     * @return the common name.
      */
-    public String getTransferSyntax() {
-        return tsuid;
+    public String getCommonName() {
+        return commonName;
     }
 
     /**
@@ -162,6 +137,42 @@ public class CompressionRule implements Comparable<CompressionRule>, Serializabl
     }
 
     /**
+     * Gets the photometric interpretations.
+     *
+     * @return the photometric interpretations.
+     */
+    public Photometric[] getPhotometricInterpretations() {
+        return condition.getPhotometricInterpretations();
+    }
+
+    /**
+     * Gets the pixel representation.
+     *
+     * @return the pixel representation.
+     */
+    public int getPixelRepresentation() {
+        return condition.pixelRepresentation;
+    }
+
+    /**
+     * Gets the sop classes.
+     *
+     * @return the sop classes.
+     */
+    public String[] getSOPClasses() {
+        return condition.sopClasses;
+    }
+
+    /**
+     * Gets the transfer syntax.
+     *
+     * @return the transfer syntax.
+     */
+    public String getTransferSyntax() {
+        return tsuid;
+    }
+
+    /**
      * Determines whether condition.
      *
      * @param aeTitle         the ae title.
@@ -170,17 +181,6 @@ public class CompressionRule implements Comparable<CompressionRule>, Serializabl
      */
     public boolean matchesCondition(String aeTitle, ImageDescriptor imageDescriptor) {
         return condition.matches(aeTitle, imageDescriptor);
-    }
-
-    /**
-     * Executes the compare to operation.
-     *
-     * @param o the o.
-     * @return the operation result.
-     */
-    @Override
-    public int compareTo(CompressionRule o) {
-        return condition.compareTo(o.condition);
     }
 
     /**
@@ -251,66 +251,6 @@ public class CompressionRule implements Comparable<CompressionRule>, Serializabl
         }
 
         /**
-         * Determines whether empty or contains.
-         *
-         * @param a the a.
-         * @param o the o.
-         * @return true if the condition is met; otherwise false.
-         */
-        private static boolean isEmptyOrContains(Object[] a, Object o) {
-            if (o == null || a.length == 0)
-                return true;
-
-            for (int i = 0; i < a.length; i++)
-                if (o.equals(a[i]))
-                    return true;
-
-            return false;
-        }
-
-        /**
-         * Converts this value to bits stored mask.
-         *
-         * @param bitsStored the bits stored.
-         * @return the operation result.
-         */
-        private int toBitsStoredMask(int[] bitsStored) {
-            int mask = 0;
-            for (int i : bitsStored)
-                mask |= 1 << i;
-
-            return mask;
-        }
-
-        /**
-         * Gets the photometric interpretations.
-         *
-         * @return the photometric interpretations.
-         */
-        Photometric[] getPhotometricInterpretations() {
-            return pmis.toArray(new Photometric[pmis.size()]);
-        }
-
-        /**
-         * Gets the bits stored.
-         *
-         * @return the bits stored.
-         */
-        int[] getBitsStored() {
-            int n = 0;
-            for (int i = 8; i <= 16; i++)
-                if (matchBitStored(i))
-                    n++;
-
-            int[] bitsStored = new int[n];
-            for (int i = 8, j = 0; i <= 16; i++)
-                if (matchBitStored(i))
-                    bitsStored[j++] = i;
-
-            return bitsStored;
-        }
-
-        /**
          * Executes the compare to operation.
          *
          * @param o the o.
@@ -338,13 +278,49 @@ public class CompressionRule implements Comparable<CompressionRule>, Serializabl
         }
 
         /**
-         * Executes the match pixel representation operation.
+         * Gets the bits stored.
          *
-         * @param pixelRepresentation the pixel representation.
+         * @return the bits stored.
+         */
+        int[] getBitsStored() {
+            int n = 0;
+            for (int i = 8; i <= 16; i++)
+                if (matchBitStored(i))
+                    n++;
+
+            int[] bitsStored = new int[n];
+            for (int i = 8, j = 0; i <= 16; i++)
+                if (matchBitStored(i))
+                    bitsStored[j++] = i;
+
+            return bitsStored;
+        }
+
+        /**
+         * Gets the photometric interpretations.
+         *
+         * @return the photometric interpretations.
+         */
+        Photometric[] getPhotometricInterpretations() {
+            return pmis.toArray(new Photometric[pmis.size()]);
+        }
+
+        /**
+         * Determines whether empty or contains.
+         *
+         * @param a the a.
+         * @param o the o.
          * @return true if the condition is met; otherwise false.
          */
-        private boolean matchPixelRepresentation(int pixelRepresentation) {
-            return this.pixelRepresentation == -1 || this.pixelRepresentation == pixelRepresentation;
+        private static boolean isEmptyOrContains(Object[] a, Object o) {
+            if (o == null || a.length == 0)
+                return true;
+
+            for (int i = 0; i < a.length; i++)
+                if (o.equals(a[i]))
+                    return true;
+
+            return false;
         }
 
         /**
@@ -355,6 +331,30 @@ public class CompressionRule implements Comparable<CompressionRule>, Serializabl
          */
         private boolean matchBitStored(int bitsStored) {
             return ((1 << bitsStored) & bitsStoredMask) != 0;
+        }
+
+        /**
+         * Executes the match pixel representation operation.
+         *
+         * @param pixelRepresentation the pixel representation.
+         * @return true if the condition is met; otherwise false.
+         */
+        private boolean matchPixelRepresentation(int pixelRepresentation) {
+            return this.pixelRepresentation == -1 || this.pixelRepresentation == pixelRepresentation;
+        }
+
+        /**
+         * Converts this value to bits stored mask.
+         *
+         * @param bitsStored the bits stored.
+         * @return the operation result.
+         */
+        private int toBitsStoredMask(int[] bitsStored) {
+            int mask = 0;
+            for (int i : bitsStored)
+                mask |= 1 << i;
+
+            return mask;
         }
 
     }

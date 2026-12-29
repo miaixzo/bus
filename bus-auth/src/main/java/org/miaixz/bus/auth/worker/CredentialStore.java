@@ -50,6 +50,26 @@ import org.miaixz.bus.core.xyz.StringKit;
 public interface CredentialStore {
 
     /**
+     * Deletes one dynamic credential without returning its material.
+     *
+     * @param key     isolated dynamic credential key
+     * @param context immutable non-secret invocation context
+     * @param timeout shared end-to-end operation timeout
+     * @return stage containing success, an expected refusal, or an operational failure
+     */
+    CompletionStage<Outcome<Void>> delete(Key key, Context context, Timeout timeout);
+
+    /**
+     * Resolves a new lease without consuming the stored dynamic credential.
+     *
+     * @param key     isolated dynamic credential key
+     * @param context immutable non-secret invocation context
+     * @param timeout shared end-to-end operation timeout
+     * @return stage containing a newly owned lease, an expected refusal, or an operational failure
+     */
+    CompletionStage<Outcome<SecretLease>> resolve(Key key, Context context, Timeout timeout);
+
+    /**
      * Securely persists one dynamic credential before completing the returned stage.
      * <p>
      * The caller retains ownership of {@code secret} and closes it after this stage completes. The implementation must
@@ -71,16 +91,6 @@ public interface CredentialStore {
             Timeout timeout);
 
     /**
-     * Resolves a new lease without consuming the stored dynamic credential.
-     *
-     * @param key     isolated dynamic credential key
-     * @param context immutable non-secret invocation context
-     * @param timeout shared end-to-end operation timeout
-     * @return stage containing a newly owned lease, an expected refusal, or an operational failure
-     */
-    CompletionStage<Outcome<SecretLease>> resolve(Key key, Context context, Timeout timeout);
-
-    /**
      * Atomically resolves a new lease and removes the stored dynamic credential.
      *
      * @param key     isolated one-time dynamic credential key
@@ -89,16 +99,6 @@ public interface CredentialStore {
      * @return stage containing a newly owned lease, an expected refusal, or an operational failure
      */
     CompletionStage<Outcome<SecretLease>> take(Key key, Context context, Timeout timeout);
-
-    /**
-     * Deletes one dynamic credential without returning its material.
-     *
-     * @param key     isolated dynamic credential key
-     * @param context immutable non-secret invocation context
-     * @param timeout shared end-to-end operation timeout
-     * @return stage containing success, an expected refusal, or an operational failure
-     */
-    CompletionStage<Outcome<Void>> delete(Key key, Context context, Timeout timeout);
 
     /**
      * Identifies dynamic credential material without containing its raw protocol binding.

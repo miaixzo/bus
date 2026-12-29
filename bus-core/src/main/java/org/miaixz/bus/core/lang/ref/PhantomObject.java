@@ -52,17 +52,6 @@ public class PhantomObject<T> extends PhantomReference<T> implements Ref<T> {
     }
 
     /**
-     * Returns the hash code for this phantom reference. The hash code is based on the hash code of the referenced
-     * object at the time of construction. This ensures that the hash code remains consistent.
-     *
-     * @return The hash code of this phantom reference.
-     */
-    @Override
-    public int hashCode() {
-        return hashCode;
-    }
-
-    /**
      * Compares this phantom reference to the specified object. The result is {@code true} if and only if the argument
      * is a {@code PhantomObject}. Note that since {@link PhantomReference#get()} always returns {@code null}, this
      * comparison does not depend on the referenced objects.
@@ -78,6 +67,17 @@ public class PhantomObject<T> extends PhantomReference<T> implements Ref<T> {
             return this.hashCode == ((PhantomObject<?>) other).hashCode;
         }
         return false;
+    }
+
+    /**
+     * Returns the hash code for this phantom reference. The hash code is based on the hash code of the referenced
+     * object at the time of construction. This ensures that the hash code remains consistent.
+     *
+     * @return The hash code of this phantom reference.
+     */
+    @Override
+    public int hashCode() {
+        return hashCode;
     }
 
 }

@@ -85,25 +85,6 @@ public class SensitiveProperties {
     }
 
     /**
-     * Supported symmetric algorithms.
-     */
-    public enum Type {
-        /**
-         * AES.
-         */
-        AES,
-        /**
-         * DES.
-         */
-        DES,
-        /**
-         * Chinese SM4.
-         */
-        SM4
-
-    }
-
-    /**
      * Encryption configuration; key contains only an external secret reference.
      *
      * @param key  lookup key
@@ -176,6 +157,25 @@ public class SensitiveProperties {
         public String toString() {
             return "Decrypt[key=***, type=" + type + Symbol.BRACKET_RIGHT;
         }
+
+    }
+
+    /**
+     * Supported symmetric algorithms.
+     */
+    public enum Type {
+        /**
+         * AES.
+         */
+        AES,
+        /**
+         * DES.
+         */
+        DES,
+        /**
+         * Chinese SM4.
+         */
+        SM4
 
     }
 

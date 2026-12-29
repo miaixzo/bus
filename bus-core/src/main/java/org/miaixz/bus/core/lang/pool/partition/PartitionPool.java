@@ -142,6 +142,66 @@ public class PartitionPool<T> implements ObjectPool<T> {
     }
 
     /**
+     * Closes the object pool, destroying all objects currently held within it and releasing resources. After calling
+     * this method, the pool should no longer be used.
+     *
+     * @throws IOException if an I/O error occurs during the closing process (though not directly applicable here, it's
+     *                     part of Closeable interface).
+     */
+    @Override
+    synchronized public void close() throws IOException {
+        this.queue.forEach((poolable) -> objectFactory.destroy(poolable.getRaw()));
+        this.queue.clear();
+        this.queue = null;
+        this.total = 0;
+    }
+
+    /**
+     * Destroys an object. This method should be used when an object is found to be corrupted or no longer needed and is
+     * outside of the pool's queue (e.g., a borrowed object that became invalid).
+     *
+     * @param object the object to be destroyed
+     * @return this object pool instance for method chaining
+     */
+    @Override
+    public synchronized PartitionPool<T> free(final T object) {
+        objectFactory.destroy(object);
+        total--;
+        return this;
+    }
+
+    /**
+     * Retrieves the number of objects currently borrowed and in active use from this pool partition.
+     *
+     * @return the count of actively used objects
+     */
+    @Override
+    public int getActiveCount() {
+        return getTotal() - getIdleCount();
+    }
+
+    /**
+     * Retrieves the number of idle objects currently available in the pool's queue.
+     *
+     * @return the count of idle objects
+     */
+    @Override
+    public int getIdleCount() {
+        return this.queue.size();
+    }
+
+    /**
+     * Retrieves the total number of objects currently managed by this pool partition. This includes both idle objects
+     * in the queue and objects currently borrowed.
+     *
+     * @return the total count of objects in the partition
+     */
+    @Override
+    public int getTotal() {
+        return this.total;
+    }
+
+    /**
      * Returns an object to the pool. The process involves:
      * <ol>
      * <li>Checking the object's validity using the {@link ObjectFactory}.</li>
@@ -184,66 +244,6 @@ public class PartitionPool<T> implements ObjectPool<T> {
     }
 
     /**
-     * Destroys an object. This method should be used when an object is found to be corrupted or no longer needed and is
-     * outside of the pool's queue (e.g., a borrowed object that became invalid).
-     *
-     * @param object the object to be destroyed
-     * @return this object pool instance for method chaining
-     */
-    @Override
-    public synchronized PartitionPool<T> free(final T object) {
-        objectFactory.destroy(object);
-        total--;
-        return this;
-    }
-
-    /**
-     * Retrieves the total number of objects currently managed by this pool partition. This includes both idle objects
-     * in the queue and objects currently borrowed.
-     *
-     * @return the total count of objects in the partition
-     */
-    @Override
-    public int getTotal() {
-        return this.total;
-    }
-
-    /**
-     * Retrieves the number of idle objects currently available in the pool's queue.
-     *
-     * @return the count of idle objects
-     */
-    @Override
-    public int getIdleCount() {
-        return this.queue.size();
-    }
-
-    /**
-     * Retrieves the number of objects currently borrowed and in active use from this pool partition.
-     *
-     * @return the count of actively used objects
-     */
-    @Override
-    public int getActiveCount() {
-        return getTotal() - getIdleCount();
-    }
-
-    /**
-     * Closes the object pool, destroying all objects currently held within it and releasing resources. After calling
-     * this method, the pool should no longer be used.
-     *
-     * @throws IOException if an I/O error occurs during the closing process (though not directly applicable here, it's
-     *                     part of Closeable interface).
-     */
-    @Override
-    synchronized public void close() throws IOException {
-        this.queue.forEach((poolable) -> objectFactory.destroy(poolable.getRaw()));
-        this.queue.clear();
-        this.queue = null;
-        this.total = 0;
-    }
-
-    /**
      * Creates a new {@link Poolable} instance by using the configured {@link ObjectFactory}. If the object factory
      * returns {@code null}, this method also returns {@code null}.
      *
@@ -252,20 +252,6 @@ public class PartitionPool<T> implements ObjectPool<T> {
     protected Poolable<T> createPoolable() {
         final T t = objectFactory.of();
         return null == t ? null : wrapPoolable(t);
-    }
-
-    /**
-     * Wraps a raw object into a {@link Poolable} instance. If the object is already an instance of {@link Poolable}, it
-     * is cast and returned directly. Otherwise, a new {@link PartitionPoolable} is created to wrap the object.
-     *
-     * @param t the raw object to wrap
-     * @return a {@link Poolable} instance wrapping the given object
-     */
-    private Poolable<T> wrapPoolable(final T t) {
-        if (t instanceof Poolable) {
-            return (Poolable<T>) t;
-        }
-        return new PartitionPoolable<>(t, this);
     }
 
     /**
@@ -314,6 +300,20 @@ public class PartitionPool<T> implements ObjectPool<T> {
         } catch (final InterruptedException e) {
             throw new InternalException(e);
         }
+    }
+
+    /**
+     * Wraps a raw object into a {@link Poolable} instance. If the object is already an instance of {@link Poolable}, it
+     * is cast and returned directly. Otherwise, a new {@link PartitionPoolable} is created to wrap the object.
+     *
+     * @param t the raw object to wrap
+     * @return a {@link Poolable} instance wrapping the given object
+     */
+    private Poolable<T> wrapPoolable(final T t) {
+        if (t instanceof Poolable) {
+            return (Poolable<T>) t;
+        }
+        return new PartitionPoolable<>(t, this);
     }
 
 }

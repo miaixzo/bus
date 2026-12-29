@@ -48,6 +48,16 @@ public record WorkerSlots(Set<Slot> slots) {
     }
 
     /**
+     * Returns whether this Source declared one project integration slot.
+     *
+     * @param slot project integration slot
+     * @return {@code true} when the slot is present
+     */
+    public boolean contains(final Slot slot) {
+        return slots.contains(Assert.notNull(slot, "Worker slot must not be null"));
+    }
+
+    /**
      * Returns an empty slot set.
      *
      * @return no required project integration slots
@@ -65,16 +75,6 @@ public record WorkerSlots(Set<Slot> slots) {
     public static WorkerSlots of(final Slot... slots) {
         Assert.notNull(slots, "Worker slots must not be null");
         return new WorkerSlots(Set.of(slots));
-    }
-
-    /**
-     * Returns whether this Source declared one project integration slot.
-     *
-     * @param slot project integration slot
-     * @return {@code true} when the slot is present
-     */
-    public boolean contains(final Slot slot) {
-        return slots.contains(Assert.notNull(slot, "Worker slot must not be null"));
     }
 
     /**

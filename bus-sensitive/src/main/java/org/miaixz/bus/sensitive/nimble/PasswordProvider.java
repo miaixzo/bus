@@ -40,16 +40,6 @@ public class PasswordProvider extends AbstractProvider {
     }
 
     /**
-     * Returns the masking strategy used to register this password provider.
-     *
-     * @return {@link EnumValue.Masking#PASSWORD}
-     */
-    @Override
-    public EnumValue.Masking type() {
-        return EnumValue.Masking.PASSWORD;
-    }
-
-    /**
      * Returns an empty string, effectively removing the password from the output.
      *
      * @param object  The original password object (ignored).
@@ -59,6 +49,16 @@ public class PasswordProvider extends AbstractProvider {
     @Override
     public Object build(Object object, Context context) {
         return Normal.EMPTY;
+    }
+
+    /**
+     * Returns the masking strategy used to register this password provider.
+     *
+     * @return {@link EnumValue.Masking#PASSWORD}
+     */
+    @Override
+    public EnumValue.Masking type() {
+        return EnumValue.Masking.PASSWORD;
     }
 
 }

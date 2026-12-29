@@ -58,14 +58,43 @@ public class JsonAnnotationFilter implements JsonPropertyFilter {
     }
 
     /**
-     * Returns the supplied annotation-aware filter unchanged, or decorates a plain property filter.
+     * Applies mandatory annotation rules followed by the caller-supplied filter.
      *
-     * @param filter property filter
-     * @return annotation-aware filter
+     * @param source owning object, or {@code null} when unavailable
+     * @param name   property name when the Java and JSON names are the same
+     * @param value  current property value
+     * @return {@code true} when both annotation and caller rules include the property
      */
-    public static JsonAnnotationFilter of(JsonPropertyFilter filter) {
-        return filter instanceof JsonAnnotationFilter annotationFilter ? annotationFilter
-                : new JsonAnnotationFilter(filter);
+    @Override
+    public boolean accept(Object source, String name, Object value) {
+        return (source == null || !isIgnored(source.getClass(), name)) && delegate.accept(source, name, value);
+    }
+
+    /**
+     * Checks annotations under the Java property name and passes the wire name to the caller filter.
+     *
+     * @param source   owning object, or null when unavailable
+     * @param javaName Java property name
+     * @param wireName output JSON member name
+     * @param value    current property value
+     * @return whether the property should be written
+     */
+    public boolean accept(Object source, String javaName, String wireName, Object value) {
+        if (source != null && isIgnored(source.getClass(), javaName)) {
+            return false;
+        }
+        // Preserve subclasses that implement the original property-filter callback.
+        return getClass() == JsonAnnotationFilter.class ? delegate.accept(source, wireName, value)
+                : accept(source, wireName, value);
+    }
+
+    /**
+     * Determines whether the decorator contains a caller rule in addition to mandatory annotation filtering.
+     *
+     * @return {@code true} when a custom filter is configured
+     */
+    public boolean hasDelegateFilter() {
+        return delegate != JsonPropertyFilter.ALWAYS;
     }
 
     /**
@@ -105,6 +134,17 @@ public class JsonAnnotationFilter implements JsonPropertyFilter {
     }
 
     /**
+     * Returns the supplied annotation-aware filter unchanged, or decorates a plain property filter.
+     *
+     * @param filter property filter
+     * @return annotation-aware filter
+     */
+    public static JsonAnnotationFilter of(JsonPropertyFilter filter) {
+        return filter instanceof JsonAnnotationFilter annotationFilter ? annotationFilter
+                : new JsonAnnotationFilter(filter);
+    }
+
+    /**
      * Checks an annotation without requiring a non-null reflective element.
      *
      * @param element        field or getter to inspect
@@ -113,46 +153,6 @@ public class JsonAnnotationFilter implements JsonPropertyFilter {
      */
     private static boolean hasAnnotation(AnnotatedElement element, Class<? extends Annotation> annotationType) {
         return element != null && element.isAnnotationPresent(annotationType);
-    }
-
-    /**
-     * Determines whether the decorator contains a caller rule in addition to mandatory annotation filtering.
-     *
-     * @return {@code true} when a custom filter is configured
-     */
-    public boolean hasDelegateFilter() {
-        return delegate != JsonPropertyFilter.ALWAYS;
-    }
-
-    /**
-     * Applies mandatory annotation rules followed by the caller-supplied filter.
-     *
-     * @param source owning object, or {@code null} when unavailable
-     * @param name   property name when the Java and JSON names are the same
-     * @param value  current property value
-     * @return {@code true} when both annotation and caller rules include the property
-     */
-    @Override
-    public boolean accept(Object source, String name, Object value) {
-        return (source == null || !isIgnored(source.getClass(), name)) && delegate.accept(source, name, value);
-    }
-
-    /**
-     * Checks annotations under the Java property name and passes the wire name to the caller filter.
-     *
-     * @param source   owning object, or null when unavailable
-     * @param javaName Java property name
-     * @param wireName output JSON member name
-     * @param value    current property value
-     * @return whether the property should be written
-     */
-    public boolean accept(Object source, String javaName, String wireName, Object value) {
-        if (source != null && isIgnored(source.getClass(), javaName)) {
-            return false;
-        }
-        // Preserve subclasses that implement the original property-filter callback.
-        return getClass() == JsonAnnotationFilter.class ? delegate.accept(source, wireName, value)
-                : accept(source, wireName, value);
     }
 
 }

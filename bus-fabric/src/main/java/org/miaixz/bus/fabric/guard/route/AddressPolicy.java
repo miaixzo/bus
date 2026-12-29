@@ -96,38 +96,57 @@ public class AddressPolicy {
     }
 
     /**
-     * Validates and snapshots the required scheme set.
+     * Returns normalized immutable CIDR notation permitted as server peer exceptions.
      *
-     * @param values candidate schemes
-     * @return immutable scheme set
-     * @throws ValidateException when the set is null, empty, or contains null
+     * @return allowed peer CIDRs
      */
-    private static Set<Protocol> schemes(Set<Protocol> values) throws ValidateException {
-        if (values == null || values.isEmpty() || values.stream().anyMatch(Objects::isNull)) {
-            throw new ValidateException("Allowed schemes must be non-empty and contain no null elements");
-        }
-        return Set.copyOf(values);
+    public Set<String> allowedPeerCidrs() {
+        return allowedPeerCidrs;
     }
 
     /**
-     * Validates and snapshots the required port set.
+     * Returns the immutable allowed destination port snapshot.
      *
-     * @param values candidate ports
-     * @return immutable port set
-     * @throws ValidateException when the set is null, empty, contains null, or contains an out-of-range port
+     * @return allowed ports
      */
-    private static Set<Integer> ports(Set<Integer> values) throws ValidateException {
-        if (values == null || values.isEmpty()) {
-            throw new ValidateException("Allowed ports must not be empty");
-        }
-        LinkedHashSet<Integer> checked = new LinkedHashSet<>();
-        for (Integer value : values) {
-            if (value == null || value < Normal._1 || value > Normal._65535) {
-                throw new ValidateException("Allowed port must be between 1 and 65535");
-            }
-            checked.add(value);
-        }
-        return Set.copyOf(checked);
+    public Set<Integer> allowedPorts() {
+        return allowedPorts;
+    }
+
+    /**
+     * Returns the immutable allowed scheme snapshot.
+     *
+     * @return allowed schemes
+     */
+    public Set<Protocol> allowedSchemes() {
+        return allowedSchemes;
+    }
+
+    /**
+     * Returns normalized immutable CIDR notation permitted as client target exceptions.
+     *
+     * @return allowed target CIDRs
+     */
+    public Set<String> allowedTargetCidrs() {
+        return allowedTargetCidrs;
+    }
+
+    /**
+     * Returns parsed peer networks to the package guard without exposing mutable state.
+     *
+     * @return immutable parsed peer networks
+     */
+    Set<CidrBlock> peerNetworks() {
+        return peerNetworks;
+    }
+
+    /**
+     * Returns parsed target networks to the package guard without exposing mutable state.
+     *
+     * @return immutable parsed target networks
+     */
+    Set<CidrBlock> targetNetworks() {
+        return targetNetworks;
     }
 
     /**
@@ -166,42 +185,6 @@ public class AddressPolicy {
             values.add(network.notation());
         }
         return Set.copyOf(values);
-    }
-
-    /**
-     * Parses one numeric CIDR and enforces network and local-address exception constraints.
-     *
-     * @param notation candidate CIDR notation
-     * @return validated CIDR block
-     * @throws ValidateException when the notation is not a permitted numeric network
-     */
-    private static CidrBlock parseNetwork(String notation) throws ValidateException {
-        if (notation == null || notation.isBlank() || !notation.equals(notation.trim())) {
-            throw new ValidateException("CIDR notation must be non-blank text without surrounding whitespace");
-        }
-        String[] parts = notation.split(Symbol.SLASH, -Normal._1);
-        if (parts.length != Normal._2) {
-            throw new ValidateException("CIDR notation must contain exactly one prefix separator");
-        }
-        InetAddress address = numericAddress(parts[0]);
-        int prefixLength;
-        try {
-            prefixLength = Integer.parseInt(parts[Normal._1]);
-        } catch (NumberFormatException exception) {
-            throw new ValidateException("CIDR prefix length is invalid", exception);
-        }
-        CidrBlock block = new CidrBlock(address, prefixLength);
-        if (!Arrays.equals(address.getAddress(), block.network())) {
-            throw new ValidateException("CIDR address must have all host bits cleared");
-        }
-        if (address.isAnyLocalAddress() || address.isMulticastAddress()) {
-            throw new ValidateException("Unspecified and multicast CIDR networks are not allowed");
-        }
-        int exactPrefix = address.getAddress().length * Byte.SIZE;
-        if ((address.isLoopbackAddress() || address.isLinkLocalAddress()) && prefixLength != exactPrefix) {
-            throw new ValidateException("Loopback and link-local CIDR entries must identify one exact address");
-        }
-        return block;
     }
 
     /**
@@ -255,57 +238,74 @@ public class AddressPolicy {
     }
 
     /**
-     * Returns the immutable allowed scheme snapshot.
+     * Parses one numeric CIDR and enforces network and local-address exception constraints.
      *
-     * @return allowed schemes
+     * @param notation candidate CIDR notation
+     * @return validated CIDR block
+     * @throws ValidateException when the notation is not a permitted numeric network
      */
-    public Set<Protocol> allowedSchemes() {
-        return allowedSchemes;
+    private static CidrBlock parseNetwork(String notation) throws ValidateException {
+        if (notation == null || notation.isBlank() || !notation.equals(notation.trim())) {
+            throw new ValidateException("CIDR notation must be non-blank text without surrounding whitespace");
+        }
+        String[] parts = notation.split(Symbol.SLASH, -Normal._1);
+        if (parts.length != Normal._2) {
+            throw new ValidateException("CIDR notation must contain exactly one prefix separator");
+        }
+        InetAddress address = numericAddress(parts[0]);
+        int prefixLength;
+        try {
+            prefixLength = Integer.parseInt(parts[Normal._1]);
+        } catch (NumberFormatException exception) {
+            throw new ValidateException("CIDR prefix length is invalid", exception);
+        }
+        CidrBlock block = new CidrBlock(address, prefixLength);
+        if (!Arrays.equals(address.getAddress(), block.network())) {
+            throw new ValidateException("CIDR address must have all host bits cleared");
+        }
+        if (address.isAnyLocalAddress() || address.isMulticastAddress()) {
+            throw new ValidateException("Unspecified and multicast CIDR networks are not allowed");
+        }
+        int exactPrefix = address.getAddress().length * Byte.SIZE;
+        if ((address.isLoopbackAddress() || address.isLinkLocalAddress()) && prefixLength != exactPrefix) {
+            throw new ValidateException("Loopback and link-local CIDR entries must identify one exact address");
+        }
+        return block;
     }
 
     /**
-     * Returns the immutable allowed destination port snapshot.
+     * Validates and snapshots the required port set.
      *
-     * @return allowed ports
+     * @param values candidate ports
+     * @return immutable port set
+     * @throws ValidateException when the set is null, empty, contains null, or contains an out-of-range port
      */
-    public Set<Integer> allowedPorts() {
-        return allowedPorts;
+    private static Set<Integer> ports(Set<Integer> values) throws ValidateException {
+        if (values == null || values.isEmpty()) {
+            throw new ValidateException("Allowed ports must not be empty");
+        }
+        LinkedHashSet<Integer> checked = new LinkedHashSet<>();
+        for (Integer value : values) {
+            if (value == null || value < Normal._1 || value > Normal._65535) {
+                throw new ValidateException("Allowed port must be between 1 and 65535");
+            }
+            checked.add(value);
+        }
+        return Set.copyOf(checked);
     }
 
     /**
-     * Returns normalized immutable CIDR notation permitted as client target exceptions.
+     * Validates and snapshots the required scheme set.
      *
-     * @return allowed target CIDRs
+     * @param values candidate schemes
+     * @return immutable scheme set
+     * @throws ValidateException when the set is null, empty, or contains null
      */
-    public Set<String> allowedTargetCidrs() {
-        return allowedTargetCidrs;
-    }
-
-    /**
-     * Returns normalized immutable CIDR notation permitted as server peer exceptions.
-     *
-     * @return allowed peer CIDRs
-     */
-    public Set<String> allowedPeerCidrs() {
-        return allowedPeerCidrs;
-    }
-
-    /**
-     * Returns parsed target networks to the package guard without exposing mutable state.
-     *
-     * @return immutable parsed target networks
-     */
-    Set<CidrBlock> targetNetworks() {
-        return targetNetworks;
-    }
-
-    /**
-     * Returns parsed peer networks to the package guard without exposing mutable state.
-     *
-     * @return immutable parsed peer networks
-     */
-    Set<CidrBlock> peerNetworks() {
-        return peerNetworks;
+    private static Set<Protocol> schemes(Set<Protocol> values) throws ValidateException {
+        if (values == null || values.isEmpty() || values.stream().anyMatch(Objects::isNull)) {
+            throw new ValidateException("Allowed schemes must be non-empty and contain no null elements");
+        }
+        return Set.copyOf(values);
     }
 
 }

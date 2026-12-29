@@ -54,162 +54,144 @@ public class Calendar extends Calculate {
     }
 
     /**
-     * Checks if the given calendar represents an AM time.
+     * Calculates the age based on a birth date.
      *
-     * @param calendar The {@link java.util.Calendar} object.
-     * @return {@code true} if it's AM, {@code false} otherwise.
+     * @param birthDay The birth date as a {@link LocalDate}.
+     * @return The age in years.
+     * @throws DateTimeException if the birth date is after the current date.
      */
-    public static boolean isAM(final java.util.Calendar calendar) {
-        return java.util.Calendar.AM == calendar.get(java.util.Calendar.AM_PM);
-    }
-
-    /**
-     * Checks if the given calendar represents a PM time.
-     *
-     * @param calendar The {@link java.util.Calendar} object.
-     * @return {@code true} if it's PM, {@code false} otherwise.
-     */
-    public static boolean isPM(final java.util.Calendar calendar) {
-        return java.util.Calendar.PM == calendar.get(java.util.Calendar.AM_PM);
-    }
-
-    /**
-     * Compares two dates to check if they fall on the same day.
-     *
-     * @param cal1 The first date.
-     * @param cal2 The second date.
-     * @return {@code true} if both dates are on the same day, {@code false} otherwise.
-     */
-    public static boolean isSameDay(final java.util.Calendar cal1, java.util.Calendar cal2) {
-        if (ObjectKit.notEquals(cal1.getTimeZone(), cal2.getTimeZone())) {
-            // Unify time zones
-            cal2 = calendar(cal2, cal1.getTimeZone());
-        }
-        return isSameYear(cal1, cal2)
-                && cal1.get(java.util.Calendar.DAY_OF_YEAR) == cal2.get(java.util.Calendar.DAY_OF_YEAR);
-    }
-
-    /**
-     * Compares two dates to check if they fall within the same week. The same week means that ERA, year, month, and
-     * week are all consistent.
-     *
-     * @param cal1  The first date.
-     * @param cal2  The second date.
-     * @param isMon {@code true} if Monday is considered the first day of the week (e.g., in China), {@code false} if
-     *              Sunday is considered the first day of the week (e.g., in the US).
-     * @return {@code true} if both dates are in the same week, {@code false} otherwise.
-     * @throws IllegalArgumentException if either calendar is null.
-     */
-    public static boolean isSameWeek(java.util.Calendar cal1, java.util.Calendar cal2, final boolean isMon) {
-        if (cal1 == null || cal2 == null) {
-            throw new IllegalArgumentException("The date must not be null");
-        }
-
-        // Prevent modification of original Calendar objects before comparison
-        cal1 = (java.util.Calendar) cal1.clone();
-
-        if (ObjectKit.notEquals(cal1.getTimeZone(), cal2.getTimeZone())) {
-            // Unify time zones
-            cal2 = calendar(cal2, cal1.getTimeZone());
+    public static int age(LocalDate birthDay) {
+        Period period = Period.between(birthDay, LocalDate.now());
+        if (period.getYears() < 0) {
+            throw new DateTimeException("birthDay is after now!");
         } else {
-            cal2 = (java.util.Calendar) cal2.clone();
+            return period.getYears();
         }
-
-        // Set both dates to the first day of their respective weeks for comparison
-        // If the two dates are the same after this, they are in the same week.
-        if (isMon) {
-            cal1.setFirstDayOfWeek(java.util.Calendar.MONDAY);
-            cal1.set(java.util.Calendar.DAY_OF_WEEK, java.util.Calendar.MONDAY);
-            cal2.setFirstDayOfWeek(java.util.Calendar.MONDAY);
-            cal2.set(java.util.Calendar.DAY_OF_WEEK, java.util.Calendar.MONDAY);
-        } else {
-            cal1.setFirstDayOfWeek(java.util.Calendar.SUNDAY);
-            cal1.set(java.util.Calendar.DAY_OF_WEEK, java.util.Calendar.SUNDAY);
-            cal2.setFirstDayOfWeek(java.util.Calendar.SUNDAY);
-            cal2.set(java.util.Calendar.DAY_OF_WEEK, java.util.Calendar.SUNDAY);
-        }
-        return isSameDay(cal1, cal2);
     }
 
     /**
-     * Compares two dates to check if they fall within the same month. The same month means that ERA, year, and month
-     * are all consistent.
+     * Calculates the age based on a birth date.
      *
-     * @param cal1 The first date.
-     * @param cal2 The second date.
-     * @return {@code true} if both dates are in the same month, {@code false} otherwise.
+     * @param birthDay The birth date as a {@link LocalDateTime}.
+     * @return The age in years.
      */
-    public static boolean isSameMonth(final java.util.Calendar cal1, java.util.Calendar cal2) {
-        if (ObjectKit.notEquals(cal1.getTimeZone(), cal2.getTimeZone())) {
-            // Unify time zones
-            cal2 = calendar(cal2, cal1.getTimeZone());
-        }
-
-        return isSameYear(cal1, cal2) && cal1.get(java.util.Calendar.MONTH) == cal2.get(java.util.Calendar.MONTH);
+    public static int age(LocalDateTime birthDay) {
+        return age(birthDay.toLocalDate());
     }
 
     /**
-     * Compares two dates to check if they fall within the same year. The same year means that ERA and year are all
-     * consistent.
+     * Calculates the age (full years) relative to a comparison date. This is commonly used to calculate the age of a
+     * specific birthday in a given year. According to Article 2 of the "Interpretation of Several Issues Concerning the
+     * Application of Law in the Trial of Criminal Cases Involving Minors" by the Supreme People's Court, the "full age"
+     * stipulated in Article 17 of the Criminal Law is calculated based on the Gregorian calendar year, month, and day,
+     * starting from the second day after the birthday.
+     * <ul>
+     * <li>Born on 2022-03-01, then relative to 2023-03-01, the full age is 0. It becomes 1 year old relative to
+     * 2023-03-02.</li>
+     * <li>Born on 1999-02-28, then relative to 2000-02-29, the full age is 1.</li>
+     * </ul>
      *
-     * @param cal1 The first date.
-     * @param cal2 The second date.
-     * @return {@code true} if both dates are in the same year, {@code false} otherwise.
-     * @throws IllegalArgumentException if either calendar is null.
+     * @param birthday      The birth date as a {@link java.util.Calendar}.
+     * @param dateToCompare The date to compare against.
+     * @return The age in years.
      */
-    public static boolean isSameYear(final java.util.Calendar cal1, java.util.Calendar cal2) {
-        if (cal1 == null || cal2 == null) {
-            throw new IllegalArgumentException("The date must not be null");
-        }
-
-        if (ObjectKit.notEquals(cal1.getTimeZone(), cal2.getTimeZone())) {
-            // Unify time zones
-            cal2 = calendar(cal2, cal1.getTimeZone());
-        }
-
-        return cal1.get(java.util.Calendar.YEAR) == cal2.get(java.util.Calendar.YEAR)
-                && cal1.get(java.util.Calendar.ERA) == cal2.get(java.util.Calendar.ERA);
+    public static int age(final java.util.Calendar birthday, final java.util.Calendar dateToCompare) {
+        return age(birthday.getTimeInMillis(), dateToCompare.getTimeInMillis());
     }
 
     /**
-     * Checks if the timestamps of two {@link java.util.Calendar} objects are identical. This method compares the
-     * millisecond timestamps of the two Calendar objects.
-     *
-     * @param date1 The first calendar.
-     * @param date2 The second calendar.
-     * @return {@code true} if the timestamps are identical. If both are {@code null}, returns {@code true}. If one is
-     *         {@code null} and the other is not, returns {@code false}.
-     */
-    public static boolean isSameInstant(final java.util.Calendar date1, final java.util.Calendar date2) {
-        if (null == date1) {
-            return null == date2;
-        }
-        if (null == date2) {
-            return false;
-        }
-
-        return date1.getTimeInMillis() == date2.getTimeInMillis();
-    }
-
-    /**
-     * Checks if the given calendar represents the first day of its month.
+     * Sets the given calendar to the beginning of the day.
      *
      * @param calendar The {@link java.util.Calendar} object.
-     * @return {@code true} if it's the first day of the month, {@code false} otherwise.
+     * @return The modified {@link java.util.Calendar} object.
      */
-    public static boolean isFirstDayOfMonth(final java.util.Calendar calendar) {
-        return 1 == calendar.get(java.util.Calendar.DAY_OF_MONTH);
+    public static java.util.Calendar beginOfDay(final java.util.Calendar calendar) {
+        return truncate(calendar, Various.DAY_OF_MONTH);
     }
 
     /**
-     * Checks if the given calendar represents the last day of its month.
+     * Sets the given calendar to the beginning of the hour.
      *
      * @param calendar The {@link java.util.Calendar} object.
-     * @return {@code true} if it's the last day of the month, {@code false} otherwise.
+     * @return The modified {@link java.util.Calendar} object.
      */
-    public static boolean isLastDayOfMonth(final java.util.Calendar calendar) {
-        return calendar.get(java.util.Calendar.DAY_OF_MONTH) == calendar
-                .getActualMaximum(java.util.Calendar.DAY_OF_MONTH);
+    public static java.util.Calendar beginOfHour(final java.util.Calendar calendar) {
+        return truncate(calendar, Various.HOUR_OF_DAY);
+    }
+
+    /**
+     * Sets the given calendar to the beginning of the minute.
+     *
+     * @param calendar The {@link java.util.Calendar} object.
+     * @return The modified {@link java.util.Calendar} object.
+     */
+    public static java.util.Calendar beginOfMinute(final java.util.Calendar calendar) {
+        return truncate(calendar, Various.MINUTE);
+    }
+
+    /**
+     * Sets the given calendar to the beginning of its current month.
+     *
+     * @param calendar The {@link java.util.Calendar} object.
+     * @return The modified {@link java.util.Calendar} object.
+     */
+    public static java.util.Calendar beginOfMonth(final java.util.Calendar calendar) {
+        return truncate(calendar, Various.MONTH);
+    }
+
+    /**
+     * Sets the given calendar to the beginning of its current quarter.
+     *
+     * @param calendar The {@link java.util.Calendar} object.
+     * @return The modified {@link java.util.Calendar} object.
+     */
+    public static java.util.Calendar beginOfQuarter(final java.util.Calendar calendar) {
+        calendar.set(java.util.Calendar.MONTH, calendar.get(Various.MONTH.getValue()) / 3 * 3);
+        calendar.set(java.util.Calendar.DAY_OF_MONTH, 1);
+        return beginOfDay(calendar);
+    }
+
+    /**
+     * Sets the given calendar to the beginning of the second, ignoring milliseconds.
+     *
+     * @param calendar The {@link java.util.Calendar} object.
+     * @return The modified {@link java.util.Calendar} object.
+     */
+    public static java.util.Calendar beginOfSecond(final java.util.Calendar calendar) {
+        return truncate(calendar, Various.SECOND);
+    }
+
+    /**
+     * Sets the given calendar to the beginning of its current week, with Monday as the first day of the week.
+     *
+     * @param calendar The {@link java.util.Calendar} object.
+     * @return The modified {@link java.util.Calendar} object.
+     */
+    public static java.util.Calendar beginOfWeek(final java.util.Calendar calendar) {
+        return beginOfWeek(calendar, true);
+    }
+
+    /**
+     * Sets the given calendar to the beginning of its current week.
+     *
+     * @param calendar           The {@link java.util.Calendar} object.
+     * @param isMondayAsFirstDay {@code true} if Monday is the first day of the week, {@code false} if Sunday is.
+     * @return The modified {@link java.util.Calendar} object.
+     */
+    public static java.util.Calendar beginOfWeek(final java.util.Calendar calendar, final boolean isMondayAsFirstDay) {
+        calendar.setFirstDayOfWeek(isMondayAsFirstDay ? java.util.Calendar.MONDAY : java.util.Calendar.SUNDAY);
+        // WEEK_OF_MONTH is the upper bound field (exclusive), the actual adjustment is DAY_OF_MONTH
+        return truncate(calendar, Various.WEEK_OF_MONTH);
+    }
+
+    /**
+     * Sets the given calendar to the beginning of its current year.
+     *
+     * @param calendar The {@link java.util.Calendar} object.
+     * @return The modified {@link java.util.Calendar} object.
+     */
+    public static java.util.Calendar beginOfYear(final java.util.Calendar calendar) {
+        return truncate(calendar, Various.YEAR);
     }
 
     /**
@@ -284,30 +266,6 @@ public class Calendar extends Calculate {
     }
 
     /**
-     * Truncates the given calendar to the beginning of a specified time field. For example, if {@code Various#SECOND}
-     * is specified, the seconds field and all smaller fields (milliseconds) will be set to their minimum possible value
-     * (0).
-     *
-     * @param calendar The {@link java.util.Calendar} object to truncate.
-     * @param various  The time field to truncate to, e.g., {@link Various#SECOND}.
-     * @return The modified {@link java.util.Calendar} object.
-     */
-    public static java.util.Calendar truncate(final java.util.Calendar calendar, final Various various) {
-        return Modifier.modify(calendar, various.getValue(), Modify.TRUNCATE);
-    }
-
-    /**
-     * Rounds the given calendar to the nearest value of a specified time field.
-     *
-     * @param calendar The {@link java.util.Calendar} object to round.
-     * @param various  The time field to round, e.g., {@link Various#MINUTE}.
-     * @return The modified {@link java.util.Calendar} object.
-     */
-    public static java.util.Calendar round(final java.util.Calendar calendar, final Various various) {
-        return Modifier.modify(calendar, various.getValue(), Modify.ROUND);
-    }
-
-    /**
      * Sets the given calendar to the end of a specified time field. Optionally, milliseconds can be truncated to 0.
      *
      * <p>
@@ -326,76 +284,16 @@ public class Calendar extends Calculate {
     }
 
     /**
-     * Sets the given calendar to the beginning of the second, ignoring milliseconds.
+     * Null-safe comparison of two {@link java.util.Calendar} objects. A {@code null} calendar is considered less than
+     * any non-null calendar.
      *
-     * @param calendar The {@link java.util.Calendar} object.
-     * @return The modified {@link java.util.Calendar} object.
+     * @param calendar1 The first calendar.
+     * @param calendar2 The second calendar.
+     * @return A negative integer, zero, or a positive integer as the first calendar is less than, equal to, or greater
+     *         than the second.
      */
-    public static java.util.Calendar beginOfSecond(final java.util.Calendar calendar) {
-        return truncate(calendar, Various.SECOND);
-    }
-
-    /**
-     * Sets the given calendar to the end of the second, setting milliseconds to 999.
-     *
-     * @param calendar The {@link java.util.Calendar} object.
-     * @param truncate {@code true} to truncate milliseconds to 0, {@code false} otherwise.
-     * @return The modified {@link java.util.Calendar} object.
-     */
-    public static java.util.Calendar endOfSecond(final java.util.Calendar calendar, final boolean truncate) {
-        return ceiling(calendar, Various.SECOND, truncate);
-    }
-
-    /**
-     * Sets the given calendar to the beginning of the hour.
-     *
-     * @param calendar The {@link java.util.Calendar} object.
-     * @return The modified {@link java.util.Calendar} object.
-     */
-    public static java.util.Calendar beginOfHour(final java.util.Calendar calendar) {
-        return truncate(calendar, Various.HOUR_OF_DAY);
-    }
-
-    /**
-     * Sets the given calendar to the end of the hour.
-     *
-     * @param calendar The {@link java.util.Calendar} object.
-     * @param truncate {@code true} to truncate milliseconds to 0, {@code false} otherwise.
-     * @return The modified {@link java.util.Calendar} object.
-     */
-    public static java.util.Calendar endOfHour(final java.util.Calendar calendar, final boolean truncate) {
-        return ceiling(calendar, Various.HOUR_OF_DAY, truncate);
-    }
-
-    /**
-     * Sets the given calendar to the beginning of the minute.
-     *
-     * @param calendar The {@link java.util.Calendar} object.
-     * @return The modified {@link java.util.Calendar} object.
-     */
-    public static java.util.Calendar beginOfMinute(final java.util.Calendar calendar) {
-        return truncate(calendar, Various.MINUTE);
-    }
-
-    /**
-     * Sets the given calendar to the end of the minute.
-     *
-     * @param calendar The {@link java.util.Calendar} object.
-     * @param truncate {@code true} to truncate milliseconds to 0, {@code false} otherwise.
-     * @return The modified {@link java.util.Calendar} object.
-     */
-    public static java.util.Calendar endOfMinute(final java.util.Calendar calendar, final boolean truncate) {
-        return ceiling(calendar, Various.MINUTE, truncate);
-    }
-
-    /**
-     * Sets the given calendar to the beginning of the day.
-     *
-     * @param calendar The {@link java.util.Calendar} object.
-     * @return The modified {@link java.util.Calendar} object.
-     */
-    public static java.util.Calendar beginOfDay(final java.util.Calendar calendar) {
-        return truncate(calendar, Various.DAY_OF_MONTH);
+    public static int compare(final java.util.Calendar calendar1, final java.util.Calendar calendar2) {
+        return CompareKit.compare(calendar1, calendar2);
     }
 
     /**
@@ -410,53 +308,25 @@ public class Calendar extends Calculate {
     }
 
     /**
-     * Sets the given calendar to the beginning of its current week, with Monday as the first day of the week.
+     * Sets the given calendar to the end of the hour.
      *
      * @param calendar The {@link java.util.Calendar} object.
+     * @param truncate {@code true} to truncate milliseconds to 0, {@code false} otherwise.
      * @return The modified {@link java.util.Calendar} object.
      */
-    public static java.util.Calendar beginOfWeek(final java.util.Calendar calendar) {
-        return beginOfWeek(calendar, true);
+    public static java.util.Calendar endOfHour(final java.util.Calendar calendar, final boolean truncate) {
+        return ceiling(calendar, Various.HOUR_OF_DAY, truncate);
     }
 
     /**
-     * Sets the given calendar to the beginning of its current week.
-     *
-     * @param calendar           The {@link java.util.Calendar} object.
-     * @param isMondayAsFirstDay {@code true} if Monday is the first day of the week, {@code false} if Sunday is.
-     * @return The modified {@link java.util.Calendar} object.
-     */
-    public static java.util.Calendar beginOfWeek(final java.util.Calendar calendar, final boolean isMondayAsFirstDay) {
-        calendar.setFirstDayOfWeek(isMondayAsFirstDay ? java.util.Calendar.MONDAY : java.util.Calendar.SUNDAY);
-        // WEEK_OF_MONTH is the upper bound field (exclusive), the actual adjustment is DAY_OF_MONTH
-        return truncate(calendar, Various.WEEK_OF_MONTH);
-    }
-
-    /**
-     * Sets the given calendar to the end of its current week.
-     *
-     * @param calendar          The {@link java.util.Calendar} object.
-     * @param isSundayAsLastDay {@code true} if Sunday is the last day of the week, {@code false} if Saturday is.
-     * @param truncate          {@code true} to truncate milliseconds to 0, {@code false} otherwise.
-     * @return The modified {@link java.util.Calendar} object.
-     */
-    public static java.util.Calendar endOfWeek(
-            final java.util.Calendar calendar,
-            final boolean isSundayAsLastDay,
-            final boolean truncate) {
-        calendar.setFirstDayOfWeek(isSundayAsLastDay ? java.util.Calendar.MONDAY : java.util.Calendar.SUNDAY);
-        // WEEK_OF_MONTH is the upper bound field (exclusive), the actual adjustment is DAY_OF_MONTH
-        return ceiling(calendar, Various.WEEK_OF_MONTH, truncate);
-    }
-
-    /**
-     * Sets the given calendar to the beginning of its current month.
+     * Sets the given calendar to the end of the minute.
      *
      * @param calendar The {@link java.util.Calendar} object.
+     * @param truncate {@code true} to truncate milliseconds to 0, {@code false} otherwise.
      * @return The modified {@link java.util.Calendar} object.
      */
-    public static java.util.Calendar beginOfMonth(final java.util.Calendar calendar) {
-        return truncate(calendar, Various.MONTH);
+    public static java.util.Calendar endOfMinute(final java.util.Calendar calendar, final boolean truncate) {
+        return ceiling(calendar, Various.MINUTE, truncate);
     }
 
     /**
@@ -468,18 +338,6 @@ public class Calendar extends Calculate {
      */
     public static java.util.Calendar endOfMonth(final java.util.Calendar calendar, final boolean truncate) {
         return ceiling(calendar, Various.MONTH, truncate);
-    }
-
-    /**
-     * Sets the given calendar to the beginning of its current quarter.
-     *
-     * @param calendar The {@link java.util.Calendar} object.
-     * @return The modified {@link java.util.Calendar} object.
-     */
-    public static java.util.Calendar beginOfQuarter(final java.util.Calendar calendar) {
-        calendar.set(java.util.Calendar.MONTH, calendar.get(Various.MONTH.getValue()) / 3 * 3);
-        calendar.set(java.util.Calendar.DAY_OF_MONTH, 1);
-        return beginOfDay(calendar);
     }
 
     /**
@@ -500,13 +358,31 @@ public class Calendar extends Calculate {
     }
 
     /**
-     * Sets the given calendar to the beginning of its current year.
+     * Sets the given calendar to the end of the second, setting milliseconds to 999.
      *
      * @param calendar The {@link java.util.Calendar} object.
+     * @param truncate {@code true} to truncate milliseconds to 0, {@code false} otherwise.
      * @return The modified {@link java.util.Calendar} object.
      */
-    public static java.util.Calendar beginOfYear(final java.util.Calendar calendar) {
-        return truncate(calendar, Various.YEAR);
+    public static java.util.Calendar endOfSecond(final java.util.Calendar calendar, final boolean truncate) {
+        return ceiling(calendar, Various.SECOND, truncate);
+    }
+
+    /**
+     * Sets the given calendar to the end of its current week.
+     *
+     * @param calendar          The {@link java.util.Calendar} object.
+     * @param isSundayAsLastDay {@code true} if Sunday is the last day of the week, {@code false} if Saturday is.
+     * @param truncate          {@code true} to truncate milliseconds to 0, {@code false} otherwise.
+     * @return The modified {@link java.util.Calendar} object.
+     */
+    public static java.util.Calendar endOfWeek(
+            final java.util.Calendar calendar,
+            final boolean isSundayAsLastDay,
+            final boolean truncate) {
+        calendar.setFirstDayOfWeek(isSundayAsLastDay ? java.util.Calendar.MONDAY : java.util.Calendar.SUNDAY);
+        // WEEK_OF_MONTH is the upper bound field (exclusive), the actual adjustment is DAY_OF_MONTH
+        return ceiling(calendar, Various.WEEK_OF_MONTH, truncate);
     }
 
     /**
@@ -521,14 +397,59 @@ public class Calendar extends Calculate {
     }
 
     /**
-     * Gets the year and quarter of the specified date. Format: [20131] represents the first quarter of 2013.
+     * Formats the specified {@link java.util.Calendar} time into a pure Chinese representation. For example:
      *
-     * @param cal The date calendar.
-     * @return The year and quarter, formatted as "YYYYQ" (e.g., "20131").
+     * <pre>
+     *     2018-02-24 12:13:14 converts to 二〇一八年二月二十四日 (if withTime is false)
+     *     2018-02-24 12:13:14 converts to 二〇一八年二月二十四日十二时十三分十四秒 (if withTime is true)
+     * </pre>
+     *
+     * @param calendar The {@link java.util.Calendar} object to format.
+     * @param withTime {@code true} to include the time part, {@code false} otherwise.
+     * @return The formatted Chinese date string.
      */
-    public static String yearAndQuarter(final java.util.Calendar cal) {
-        return StringKit.builder().append(cal.get(java.util.Calendar.YEAR))
-                .append(cal.get(java.util.Calendar.MONTH) / 3 + 1).toString();
+    public static String formatChineseDate(final java.util.Calendar calendar, final boolean withTime) {
+        final StringBuilder result = StringKit.builder();
+
+        // Year
+        final String year = String.valueOf(calendar.get(java.util.Calendar.YEAR));
+        final int length = year.length();
+        for (int i = 0; i < length; i++) {
+            result.append(ChineseNumberFormatter.formatChar(year.charAt(i), false));
+        }
+        result.append('年');
+
+        // Month
+        final int month = calendar.get(java.util.Calendar.MONTH) + 1;
+        result.append(ChineseNumberFormatter.of().setColloquialMode(true).format(month));
+        result.append('月');
+
+        // Day
+        final int day = calendar.get(java.util.Calendar.DAY_OF_MONTH);
+        result.append(ChineseNumberFormatter.of().setColloquialMode(true).format(day));
+        result.append('日');
+
+        // Replace '0' with '〇' only for year, month, day. '0' in time part does not need replacement.
+        final String temp = result.toString().replace(Symbol.C_UL_ZERO, '〇');
+        result.delete(0, result.length());
+        result.append(temp);
+
+        if (withTime) {
+            // Hour
+            final int hour = calendar.get(java.util.Calendar.HOUR_OF_DAY);
+            result.append(ChineseNumberFormatter.of().setColloquialMode(true).format(hour));
+            result.append('时');
+            // Minute
+            final int minute = calendar.get(java.util.Calendar.MINUTE);
+            result.append(ChineseNumberFormatter.of().setColloquialMode(true).format(minute));
+            result.append(Symbol.C_CNY_FEN);
+            // Second
+            final int second = calendar.get(java.util.Calendar.SECOND);
+            result.append(ChineseNumberFormatter.of().setColloquialMode(true).format(second));
+            result.append('秒');
+        }
+
+        return result.toString();
     }
 
     /**
@@ -598,96 +519,179 @@ public class Calendar extends Calculate {
     }
 
     /**
-     * Converts a {@link java.util.Calendar} object to an {@link Instant} object.
+     * Checks if the given calendar represents an AM time.
      *
      * @param calendar The {@link java.util.Calendar} object.
-     * @return The corresponding {@link Instant} object, or {@code null} if the input calendar is {@code null}.
+     * @return {@code true} if it's AM, {@code false} otherwise.
      */
-    public static Instant toInstant(final java.util.Calendar calendar) {
-        return null == calendar ? null : calendar.toInstant();
+    public static boolean isAM(final java.util.Calendar calendar) {
+        return java.util.Calendar.AM == calendar.get(java.util.Calendar.AM_PM);
     }
 
     /**
-     * Converts a {@link java.util.Calendar} object to a {@link LocalDateTime} object, using the system default time
-     * zone.
+     * Checks if the given calendar represents the first day of its month.
      *
      * @param calendar The {@link java.util.Calendar} object.
-     * @return The corresponding {@link LocalDateTime} object, or {@code null} if the input calendar is {@code null}.
+     * @return {@code true} if it's the first day of the month, {@code false} otherwise.
      */
-    public static LocalDateTime toLocalDateTime(final java.util.Calendar calendar) {
-        if (null == calendar) {
-            return null;
-        }
-        return LocalDateTime.ofInstant(calendar.toInstant(), calendar.getTimeZone().toZoneId());
+    public static boolean isFirstDayOfMonth(final java.util.Calendar calendar) {
+        return 1 == calendar.get(java.util.Calendar.DAY_OF_MONTH);
     }
 
     /**
-     * Null-safe comparison of two {@link java.util.Calendar} objects. A {@code null} calendar is considered less than
-     * any non-null calendar.
+     * Checks if the given calendar represents the last day of its month.
      *
-     * @param calendar1 The first calendar.
-     * @param calendar2 The second calendar.
-     * @return A negative integer, zero, or a positive integer as the first calendar is less than, equal to, or greater
-     *         than the second.
+     * @param calendar The {@link java.util.Calendar} object.
+     * @return {@code true} if it's the last day of the month, {@code false} otherwise.
      */
-    public static int compare(final java.util.Calendar calendar1, final java.util.Calendar calendar2) {
-        return CompareKit.compare(calendar1, calendar2);
+    public static boolean isLastDayOfMonth(final java.util.Calendar calendar) {
+        return calendar.get(java.util.Calendar.DAY_OF_MONTH) == calendar
+                .getActualMaximum(java.util.Calendar.DAY_OF_MONTH);
     }
 
     /**
-     * Formats the specified {@link java.util.Calendar} time into a pure Chinese representation. For example:
+     * Checks if the given calendar represents a PM time.
      *
-     * <pre>
-     *     2018-02-24 12:13:14 converts to 二〇一八年二月二十四日 (if withTime is false)
-     *     2018-02-24 12:13:14 converts to 二〇一八年二月二十四日十二时十三分十四秒 (if withTime is true)
-     * </pre>
-     *
-     * @param calendar The {@link java.util.Calendar} object to format.
-     * @param withTime {@code true} to include the time part, {@code false} otherwise.
-     * @return The formatted Chinese date string.
+     * @param calendar The {@link java.util.Calendar} object.
+     * @return {@code true} if it's PM, {@code false} otherwise.
      */
-    public static String formatChineseDate(final java.util.Calendar calendar, final boolean withTime) {
-        final StringBuilder result = StringKit.builder();
+    public static boolean isPM(final java.util.Calendar calendar) {
+        return java.util.Calendar.PM == calendar.get(java.util.Calendar.AM_PM);
+    }
 
-        // Year
-        final String year = String.valueOf(calendar.get(java.util.Calendar.YEAR));
-        final int length = year.length();
-        for (int i = 0; i < length; i++) {
-            result.append(ChineseNumberFormatter.formatChar(year.charAt(i), false));
+    /**
+     * Compares two dates to check if they fall on the same day.
+     *
+     * @param cal1 The first date.
+     * @param cal2 The second date.
+     * @return {@code true} if both dates are on the same day, {@code false} otherwise.
+     */
+    public static boolean isSameDay(final java.util.Calendar cal1, java.util.Calendar cal2) {
+        if (ObjectKit.notEquals(cal1.getTimeZone(), cal2.getTimeZone())) {
+            // Unify time zones
+            cal2 = calendar(cal2, cal1.getTimeZone());
         }
-        result.append('年');
+        return isSameYear(cal1, cal2)
+                && cal1.get(java.util.Calendar.DAY_OF_YEAR) == cal2.get(java.util.Calendar.DAY_OF_YEAR);
+    }
 
-        // Month
-        final int month = calendar.get(java.util.Calendar.MONTH) + 1;
-        result.append(ChineseNumberFormatter.of().setColloquialMode(true).format(month));
-        result.append('月');
-
-        // Day
-        final int day = calendar.get(java.util.Calendar.DAY_OF_MONTH);
-        result.append(ChineseNumberFormatter.of().setColloquialMode(true).format(day));
-        result.append('日');
-
-        // Replace '0' with '〇' only for year, month, day. '0' in time part does not need replacement.
-        final String temp = result.toString().replace(Symbol.C_UL_ZERO, '〇');
-        result.delete(0, result.length());
-        result.append(temp);
-
-        if (withTime) {
-            // Hour
-            final int hour = calendar.get(java.util.Calendar.HOUR_OF_DAY);
-            result.append(ChineseNumberFormatter.of().setColloquialMode(true).format(hour));
-            result.append('时');
-            // Minute
-            final int minute = calendar.get(java.util.Calendar.MINUTE);
-            result.append(ChineseNumberFormatter.of().setColloquialMode(true).format(minute));
-            result.append(Symbol.C_CNY_FEN);
-            // Second
-            final int second = calendar.get(java.util.Calendar.SECOND);
-            result.append(ChineseNumberFormatter.of().setColloquialMode(true).format(second));
-            result.append('秒');
+    /**
+     * Checks if the timestamps of two {@link java.util.Calendar} objects are identical. This method compares the
+     * millisecond timestamps of the two Calendar objects.
+     *
+     * @param date1 The first calendar.
+     * @param date2 The second calendar.
+     * @return {@code true} if the timestamps are identical. If both are {@code null}, returns {@code true}. If one is
+     *         {@code null} and the other is not, returns {@code false}.
+     */
+    public static boolean isSameInstant(final java.util.Calendar date1, final java.util.Calendar date2) {
+        if (null == date1) {
+            return null == date2;
+        }
+        if (null == date2) {
+            return false;
         }
 
-        return result.toString();
+        return date1.getTimeInMillis() == date2.getTimeInMillis();
+    }
+
+    /**
+     * Compares two dates to check if they fall within the same month. The same month means that ERA, year, and month
+     * are all consistent.
+     *
+     * @param cal1 The first date.
+     * @param cal2 The second date.
+     * @return {@code true} if both dates are in the same month, {@code false} otherwise.
+     */
+    public static boolean isSameMonth(final java.util.Calendar cal1, java.util.Calendar cal2) {
+        if (ObjectKit.notEquals(cal1.getTimeZone(), cal2.getTimeZone())) {
+            // Unify time zones
+            cal2 = calendar(cal2, cal1.getTimeZone());
+        }
+
+        return isSameYear(cal1, cal2) && cal1.get(java.util.Calendar.MONTH) == cal2.get(java.util.Calendar.MONTH);
+    }
+
+    /**
+     * Compares two dates to check if they fall within the same week. The same week means that ERA, year, month, and
+     * week are all consistent.
+     *
+     * @param cal1  The first date.
+     * @param cal2  The second date.
+     * @param isMon {@code true} if Monday is considered the first day of the week (e.g., in China), {@code false} if
+     *              Sunday is considered the first day of the week (e.g., in the US).
+     * @return {@code true} if both dates are in the same week, {@code false} otherwise.
+     * @throws IllegalArgumentException if either calendar is null.
+     */
+    public static boolean isSameWeek(java.util.Calendar cal1, java.util.Calendar cal2, final boolean isMon) {
+        if (cal1 == null || cal2 == null) {
+            throw new IllegalArgumentException("The date must not be null");
+        }
+
+        // Prevent modification of original Calendar objects before comparison
+        cal1 = (java.util.Calendar) cal1.clone();
+
+        if (ObjectKit.notEquals(cal1.getTimeZone(), cal2.getTimeZone())) {
+            // Unify time zones
+            cal2 = calendar(cal2, cal1.getTimeZone());
+        } else {
+            cal2 = (java.util.Calendar) cal2.clone();
+        }
+
+        // Set both dates to the first day of their respective weeks for comparison
+        // If the two dates are the same after this, they are in the same week.
+        if (isMon) {
+            cal1.setFirstDayOfWeek(java.util.Calendar.MONDAY);
+            cal1.set(java.util.Calendar.DAY_OF_WEEK, java.util.Calendar.MONDAY);
+            cal2.setFirstDayOfWeek(java.util.Calendar.MONDAY);
+            cal2.set(java.util.Calendar.DAY_OF_WEEK, java.util.Calendar.MONDAY);
+        } else {
+            cal1.setFirstDayOfWeek(java.util.Calendar.SUNDAY);
+            cal1.set(java.util.Calendar.DAY_OF_WEEK, java.util.Calendar.SUNDAY);
+            cal2.setFirstDayOfWeek(java.util.Calendar.SUNDAY);
+            cal2.set(java.util.Calendar.DAY_OF_WEEK, java.util.Calendar.SUNDAY);
+        }
+        return isSameDay(cal1, cal2);
+    }
+
+    /**
+     * Compares two dates to check if they fall within the same year. The same year means that ERA and year are all
+     * consistent.
+     *
+     * @param cal1 The first date.
+     * @param cal2 The second date.
+     * @return {@code true} if both dates are in the same year, {@code false} otherwise.
+     * @throws IllegalArgumentException if either calendar is null.
+     */
+    public static boolean isSameYear(final java.util.Calendar cal1, java.util.Calendar cal2) {
+        if (cal1 == null || cal2 == null) {
+            throw new IllegalArgumentException("The date must not be null");
+        }
+
+        if (ObjectKit.notEquals(cal1.getTimeZone(), cal2.getTimeZone())) {
+            // Unify time zones
+            cal2 = calendar(cal2, cal1.getTimeZone());
+        }
+
+        return cal1.get(java.util.Calendar.YEAR) == cal2.get(java.util.Calendar.YEAR)
+                && cal1.get(java.util.Calendar.ERA) == cal2.get(java.util.Calendar.ERA);
+    }
+
+    /**
+     * Parses a string into a {@link java.util.Calendar} using the specified {@link DateParser}.
+     *
+     * @param text    The date string.
+     * @param lenient {@code true} for lenient parsing, {@code false} for strict parsing.
+     * @param parser  The {@link DateParser} to use.
+     * @return The parsed {@link java.util.Calendar} object, or {@code null} if parsing fails.
+     * @throws DateException if parsing fails.
+     */
+    public static java.util.Calendar parse(
+            final CharSequence text,
+            final boolean lenient,
+            final PositionDateParser parser) {
+        Assert.notNull(parser, "Parser must be not null!");
+        return parser.parseCalendar(text, null, lenient);
     }
 
     /**
@@ -781,66 +785,62 @@ public class Calendar extends Calculate {
     }
 
     /**
-     * Parses a string into a {@link java.util.Calendar} using the specified {@link DateParser}.
+     * Rounds the given calendar to the nearest value of a specified time field.
      *
-     * @param text    The date string.
-     * @param lenient {@code true} for lenient parsing, {@code false} for strict parsing.
-     * @param parser  The {@link DateParser} to use.
-     * @return The parsed {@link java.util.Calendar} object, or {@code null} if parsing fails.
-     * @throws DateException if parsing fails.
+     * @param calendar The {@link java.util.Calendar} object to round.
+     * @param various  The time field to round, e.g., {@link Various#MINUTE}.
+     * @return The modified {@link java.util.Calendar} object.
      */
-    public static java.util.Calendar parse(
-            final CharSequence text,
-            final boolean lenient,
-            final PositionDateParser parser) {
-        Assert.notNull(parser, "Parser must be not null!");
-        return parser.parseCalendar(text, null, lenient);
+    public static java.util.Calendar round(final java.util.Calendar calendar, final Various various) {
+        return Modifier.modify(calendar, various.getValue(), Modify.ROUND);
     }
 
     /**
-     * Calculates the age based on a birth date.
+     * Converts a {@link java.util.Calendar} object to an {@link Instant} object.
      *
-     * @param birthDay The birth date as a {@link LocalDate}.
-     * @return The age in years.
-     * @throws DateTimeException if the birth date is after the current date.
+     * @param calendar The {@link java.util.Calendar} object.
+     * @return The corresponding {@link Instant} object, or {@code null} if the input calendar is {@code null}.
      */
-    public static int age(LocalDate birthDay) {
-        Period period = Period.between(birthDay, LocalDate.now());
-        if (period.getYears() < 0) {
-            throw new DateTimeException("birthDay is after now!");
-        } else {
-            return period.getYears();
+    public static Instant toInstant(final java.util.Calendar calendar) {
+        return null == calendar ? null : calendar.toInstant();
+    }
+
+    /**
+     * Converts a {@link java.util.Calendar} object to a {@link LocalDateTime} object, using the system default time
+     * zone.
+     *
+     * @param calendar The {@link java.util.Calendar} object.
+     * @return The corresponding {@link LocalDateTime} object, or {@code null} if the input calendar is {@code null}.
+     */
+    public static LocalDateTime toLocalDateTime(final java.util.Calendar calendar) {
+        if (null == calendar) {
+            return null;
         }
+        return LocalDateTime.ofInstant(calendar.toInstant(), calendar.getTimeZone().toZoneId());
     }
 
     /**
-     * Calculates the age based on a birth date.
+     * Truncates the given calendar to the beginning of a specified time field. For example, if {@code Various#SECOND}
+     * is specified, the seconds field and all smaller fields (milliseconds) will be set to their minimum possible value
+     * (0).
      *
-     * @param birthDay The birth date as a {@link LocalDateTime}.
-     * @return The age in years.
+     * @param calendar The {@link java.util.Calendar} object to truncate.
+     * @param various  The time field to truncate to, e.g., {@link Various#SECOND}.
+     * @return The modified {@link java.util.Calendar} object.
      */
-    public static int age(LocalDateTime birthDay) {
-        return age(birthDay.toLocalDate());
+    public static java.util.Calendar truncate(final java.util.Calendar calendar, final Various various) {
+        return Modifier.modify(calendar, various.getValue(), Modify.TRUNCATE);
     }
 
     /**
-     * Calculates the age (full years) relative to a comparison date. This is commonly used to calculate the age of a
-     * specific birthday in a given year. According to Article 2 of the "Interpretation of Several Issues Concerning the
-     * Application of Law in the Trial of Criminal Cases Involving Minors" by the Supreme People's Court, the "full age"
-     * stipulated in Article 17 of the Criminal Law is calculated based on the Gregorian calendar year, month, and day,
-     * starting from the second day after the birthday.
-     * <ul>
-     * <li>Born on 2022-03-01, then relative to 2023-03-01, the full age is 0. It becomes 1 year old relative to
-     * 2023-03-02.</li>
-     * <li>Born on 1999-02-28, then relative to 2000-02-29, the full age is 1.</li>
-     * </ul>
+     * Gets the year and quarter of the specified date. Format: [20131] represents the first quarter of 2013.
      *
-     * @param birthday      The birth date as a {@link java.util.Calendar}.
-     * @param dateToCompare The date to compare against.
-     * @return The age in years.
+     * @param cal The date calendar.
+     * @return The year and quarter, formatted as "YYYYQ" (e.g., "20131").
      */
-    public static int age(final java.util.Calendar birthday, final java.util.Calendar dateToCompare) {
-        return age(birthday.getTimeInMillis(), dateToCompare.getTimeInMillis());
+    public static String yearAndQuarter(final java.util.Calendar cal) {
+        return StringKit.builder().append(cal.get(java.util.Calendar.YEAR))
+                .append(cal.get(java.util.Calendar.MONTH) / 3 + 1).toString();
     }
 
     /**

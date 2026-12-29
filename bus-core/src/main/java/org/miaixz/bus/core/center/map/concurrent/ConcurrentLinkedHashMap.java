@@ -262,333 +262,6 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
     }
 
     /**
-     * Calculates the next power of two, ceiling.
-     *
-     * @param x the value to round
-     * @return the next power of two
-     */
-    static int ceilingNextPowerOfTwo(final int x) {
-        return 1 << (Integer.SIZE - Integer.numberOfLeadingZeros(x - 1));
-    }
-
-    /**
-     * Determines the index of the read buffer to use for the current thread.
-     *
-     * @return the index of the read buffer
-     */
-    static long readBufferIndex() {
-        return Thread.currentThread().threadId() & READ_BUFFERS_MASK;
-    }
-
-    /**
-     * Retrieves the maximum weighted capacity of the map.
-     *
-     * @return the maximum weighted capacity
-     */
-    public long capacity() {
-        return capacity.get();
-    }
-
-    /**
-     * Sets the maximum weighted capacity and eagerly evicts registered policy entries until their weight is within the
-     * new bound. Pending or concurrent writes can remain temporarily visible before their weights are registered.
-     *
-     * @param capacity the maximum weighted capacity of the map
-     * @throws IllegalArgumentException if the capacity is negative
-     */
-    public void setCapacity(final long capacity) {
-        Assert.isTrue(capacity >= 0);
-        evictionLock.lock();
-        try {
-            this.capacity.lazySet(Math.min(capacity, MAXIMUM_CAPACITY));
-            drainBuffers();
-            evict();
-        } finally {
-            evictionLock.unlock();
-        }
-        notifyListener();
-    }
-
-    /**
-     * Determines whether the map has exceeded its capacity.
-     *
-     * @return if the map has overflowed
-     */
-    boolean hasOverflowed() {
-        return weightedSize.get() > capacity.get();
-    }
-
-    /**
-     * Evicts entries from the map while it exceeds the capacity and appends evicted entries to the notification queue
-     * for processing.
-     */
-    void evict() {
-        while (hasOverflowed()) {
-            final Node<K, V> node = evictionDeque.poll();
-            if (node == null) {
-                return;
-            }
-            if (data.remove(node.key, node)) {
-                pendingNotifications.add(node);
-            }
-            makeDead(node);
-        }
-    }
-
-    /**
-     * Performs the post-processing work required after a read.
-     *
-     * @param node the entry in the page replacement policy
-     */
-    void afterRead(final Node<K, V> node) {
-        final long bufferIndex = readBufferIndex();
-        final long writeCount = recordRead(bufferIndex, node);
-        drainOnReadIfNeeded(bufferIndex, writeCount);
-        notifyListener();
-    }
-
-    /**
-     * Records a read in the buffer and return its write count.
-     *
-     * @param bufferIndex the index to the chosen read buffer
-     * @param node        the entry in the page replacement policy
-     * @return the number of writes on the chosen read buffer
-     */
-    long recordRead(final long bufferIndex, final Node<K, V> node) {
-        final AtomicLong counter = readBufferWriteCount[(int) bufferIndex];
-        final long writeCount = counter.get();
-        counter.lazySet(writeCount + 1);
-        final int index = (int) (writeCount & READ_BUFFER_INDEX_MASK);
-        readBuffers[(int) bufferIndex][index].lazySet(node);
-        return writeCount;
-    }
-
-    /**
-     * Attempts to drain the buffers if it is determined to be needed when post-processing a read.
-     *
-     * @param bufferIndex the index to the chosen read buffer
-     * @param writeCount  the number of writes on the chosen read buffer
-     */
-    void drainOnReadIfNeeded(final long bufferIndex, final long writeCount) {
-        final long pending = (writeCount - readBufferDrainAtWriteCount[(int) bufferIndex].get());
-        final boolean delayable = (pending < READ_BUFFER_THRESHOLD);
-        final DrainStatus status = drainStatus.get();
-        if (status.shouldDrainBuffers(delayable)) {
-            tryToDrainBuffers();
-        }
-    }
-
-    /**
-     * Performs the post-processing work required after a write.
-     *
-     * @param task the pending operation to be applied
-     */
-    void afterWrite(final RunnableX task) {
-        writeBuffer.add(task);
-        drainStatus.lazySet(DrainStatus.REQUIRED);
-        tryToDrainBuffers();
-        notifyListener();
-    }
-
-    /**
-     * Attempts to acquire the eviction lock and apply the pending operations, up to the amortized threshold, to the
-     * page replacement policy.
-     */
-    void tryToDrainBuffers() {
-        if (evictionLock.tryLock()) {
-            try {
-                drainStatus.lazySet(DrainStatus.PROCESSING);
-                drainBuffers();
-            } finally {
-                drainStatus.compareAndSet(DrainStatus.PROCESSING, DrainStatus.IDLE);
-                evictionLock.unlock();
-            }
-        }
-    }
-
-    /**
-     * Drains the read and write buffers up to an amortized threshold.
-     */
-    void drainBuffers() {
-        drainReadBuffers();
-        drainWriteBuffer();
-    }
-
-    /**
-     * Drains the read buffers, each up to an amortized threshold.
-     */
-    void drainReadBuffers() {
-        final long start = Thread.currentThread().threadId();
-        final long end = start + NUMBER_OF_READ_BUFFERS;
-        for (long i = start; i < end; i++) {
-            drainReadBuffer((int) (i & READ_BUFFERS_MASK));
-        }
-    }
-
-    /**
-     * Drains the read buffer up to an amortized threshold.
-     *
-     * @param bufferIndex the index to the chosen read buffer
-     */
-    void drainReadBuffer(final int bufferIndex) {
-        final long writeCount = readBufferWriteCount[bufferIndex].get();
-        for (int i = 0; i < READ_BUFFER_DRAIN_THRESHOLD; i++) {
-            final int index = (int) (readBufferReadCount[bufferIndex] & READ_BUFFER_INDEX_MASK);
-            final AtomicReference<Node<K, V>> slot = readBuffers[bufferIndex][index];
-            final Node<K, V> node = slot.get();
-            if (node == null) {
-                break;
-            }
-
-            slot.lazySet(null);
-            applyRead(node);
-            readBufferReadCount[bufferIndex]++;
-        }
-        readBufferDrainAtWriteCount[bufferIndex].lazySet(writeCount);
-    }
-
-    /**
-     * Updates the node's location in the page replacement policy.
-     *
-     * @param node the node to update
-     */
-    void applyRead(final Node<K, V> node) {
-        if (evictionDeque.contains(node)) {
-            evictionDeque.moveToBack(node);
-        }
-    }
-
-    /**
-     * Drains the write buffer up to an amortized threshold.
-     */
-    void drainWriteBuffer() {
-        for (int i = 0; i < WRITE_BUFFER_DRAIN_THRESHOLD; i++) {
-            final RunnableX task = writeBuffer.poll();
-            if (task == null) {
-                break;
-            }
-            FunctionKit.runUnwrapped(task);
-        }
-    }
-
-    /**
-     * Attempts to transition the node from the {@code alive} state to the {@code retired} state.
-     *
-     * @param node   the entry in the page replacement policy
-     * @param expect the expected weighted value
-     * @return {@code true} if successful
-     */
-    boolean tryToRetire(final Node<K, V> node, final WeightedValue<V> expect) {
-        if (expect.isAlive()) {
-            final WeightedValue<V> retired = new WeightedValue<>(expect.value, -expect.weight);
-            return node.compareAndSet(expect, retired);
-        }
-        return false;
-    }
-
-    /**
-     * Atomically transitions the node from the {@code alive} state to the {@code retired} state.
-     *
-     * @param node the entry in the page replacement policy
-     */
-    void makeRetired(final Node<K, V> node) {
-        for (;;) {
-            final WeightedValue<V> current = node.get();
-            if (!current.isAlive()) {
-                return;
-            }
-            final WeightedValue<V> retired = new WeightedValue<>(current.value, -current.weight);
-            if (node.compareAndSet(current, retired)) {
-                return;
-            }
-        }
-    }
-
-    /**
-     * Marks a node dead and releases only the weight currently registered in the policy. The eviction lock must be
-     * held. Repeated calls release no additional weight; an unprocessed add task therefore cannot cause a negative
-     * deduction.
-     *
-     * @param node the entry in the page replacement policy
-     */
-    void makeDead(final Node<K, V> node) {
-        for (;;) {
-            final WeightedValue<V> current = node.get();
-            if (current.isDead()) {
-                break;
-            }
-            final WeightedValue<V> dead = new WeightedValue<>(current.value, 0);
-            if (node.compareAndSet(current, dead)) {
-                break;
-            }
-        }
-        // Current value weight can differ from the amount registered by delayed policy tasks.
-        weightedSize.lazySet(weightedSize.get() - node.policyWeight);
-        node.policyWeight = 0;
-    }
-
-    /**
-     * Reconciles a live node with the weight already registered in the eviction policy. The eviction lock must be held.
-     * Old tasks cannot register removed nodes, and repeated tasks account for the current value only once.
-     *
-     * @param node node observed by a policy task
-     * @return whether the node is still the live mapping for its key
-     */
-    private boolean reconcileWeight(final Node<K, V> node) {
-        final WeightedValue<V> current = node.get();
-        if (!current.isAlive() || data.get(node.key) != node) {
-            evictionDeque.remove(node);
-            makeDead(node);
-            return false;
-        }
-        weightedSize.lazySet(weightedSize.get() + current.weight - node.policyWeight);
-        node.policyWeight = current.weight;
-        return true;
-    }
-
-    /**
-     * Notifies the listener of entries that were evicted.
-     *
-     * @throws RuntimeException if a listener callback fails
-     */
-    void notifyListener() {
-        Node<K, V> node;
-        while ((node = pendingNotifications.poll()) != null) {
-            listener.accept(node.key, node.getValue());
-        }
-    }
-
-    /**
-     * Returns {@code true} if this map contains no key-value mappings.
-     *
-     * @return {@code true} if this map contains no key-value mappings
-     */
-    @Override
-    public boolean isEmpty() {
-        return data.isEmpty();
-    }
-
-    /**
-     * Returns the number of key-value mappings in this map.
-     *
-     * @return the number of key-value mappings in this map
-     */
-    @Override
-    public int size() {
-        return data.size();
-    }
-
-    /**
-     * Returns the asynchronously maintained policy weight, clamped to zero. Pending tasks mean this is not necessarily
-     * the exact combined weight of the mappings currently visible in the backing hash table.
-     *
-     * @return the non-negative weight currently registered in the eviction policy
-     */
-    public long weightedSize() {
-        return Math.max(0, weightedSize.get());
-    }
-
-    /**
      * Removes observed mappings and their registered policy weights, including entries whose add tasks have not run.
      * Concurrent new writes follow the backing map's weakly consistent clear semantics. Delayed tasks cannot revive
      * removed nodes or reapply historical weight differences.
@@ -661,6 +334,18 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
     }
 
     /**
+     * Returns a {@link Set} view of the mappings contained in this map. The set is backed by the map, so changes to the
+     * map are reflected in the set, and vice-versa.
+     *
+     * @return a set view of the mappings contained in this map
+     */
+    @Override
+    public Set<Entry<K, V>> entrySet() {
+        final Set<Entry<K, V>> es = entrySet;
+        return (es == null) ? (entrySet = new EntrySet()) : es;
+    }
+
+    /**
      * Returns the value to which the specified key is mapped, or {@code null} if this map contains no mapping for the
      * key.
      * <p>
@@ -682,18 +367,25 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
     }
 
     /**
-     * Returns the value to which the specified key is mapped, or {@code null} if this map contains no mapping for the
-     * key. This method differs from {@link #get(Object)} in that it does not record the operation with the page
-     * replacement policy.
+     * Returns {@code true} if this map contains no key-value mappings.
      *
-     * @param key the key whose associated value is to be returned
-     * @return the value to which the specified key is mapped, or {@code null} if this map contains no mapping for the
-     *         key
-     * @throws NullPointerException if the specified key is null
+     * @return {@code true} if this map contains no key-value mappings
      */
-    public V getQuietly(final K key) {
-        final Node<K, V> node = data.get(key);
-        return (node == null) ? null : node.getValue();
+    @Override
+    public boolean isEmpty() {
+        return data.isEmpty();
+    }
+
+    /**
+     * Returns a {@link Set} view of the keys contained in this map. The set is backed by the map, so changes to the map
+     * are reflected in the set, and vice-versa.
+     *
+     * @return a set view of the keys contained in this map
+     */
+    @Override
+    public Set<K> keySet() {
+        final Set<K> ks = keySet;
+        return (ks == null) ? (keySet = new KeySet()) : ks;
     }
 
     /**
@@ -725,52 +417,6 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
     @Override
     public V putIfAbsent(final K key, final V value) {
         return put(key, value, true);
-    }
-
-    /**
-     * Adds a node to the list and the data store. If an existing node is found, then its value is updated if allowed.
-     *
-     * @param key          key with which the specified value is to be associated
-     * @param value        value to be associated with the specified key
-     * @param onlyIfAbsent a write is performed only if the key is not already associated with a value
-     * @return the prior value in the data store or null if no mapping was found
-     * @throws IllegalArgumentException if the key or value is {@code null}, or the configured weigher returns a
-     *                                  non-positive weight
-     */
-    V put(final K key, final V value, final boolean onlyIfAbsent) {
-        Assert.notNull(key);
-        Assert.notNull(value);
-
-        final int weight = weigher.weightOf(key, value);
-        final WeightedValue<V> weightedValue = new WeightedValue<>(value, weight);
-        final Node<K, V> node = new Node<>(key, weightedValue);
-
-        for (;;) {
-            final Node<K, V> prior = data.putIfAbsent(node.key, node);
-            if (prior == null) {
-                afterWrite(new AddTask(node));
-                return null;
-            } else if (onlyIfAbsent) {
-                afterRead(prior);
-                return prior.getValue();
-            }
-            for (;;) {
-                final WeightedValue<V> oldWeightedValue = prior.get();
-                if (!oldWeightedValue.isAlive()) {
-                    break;
-                }
-
-                if (prior.compareAndSet(oldWeightedValue, weightedValue)) {
-                    final int weightedDifference = weight - oldWeightedValue.weight;
-                    if (weightedDifference == 0) {
-                        afterRead(prior);
-                    } else {
-                        afterWrite(new UpdateTask(prior));
-                    }
-                    return oldWeightedValue.value;
-                }
-            }
-        }
     }
 
     /**
@@ -913,15 +559,25 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
     }
 
     /**
-     * Returns a {@link Set} view of the keys contained in this map. The set is backed by the map, so changes to the map
-     * are reflected in the set, and vice-versa.
+     * Returns the number of key-value mappings in this map.
      *
-     * @return a set view of the keys contained in this map
+     * @return the number of key-value mappings in this map
      */
     @Override
-    public Set<K> keySet() {
-        final Set<K> ks = keySet;
-        return (ks == null) ? (keySet = new KeySet()) : ks;
+    public int size() {
+        return data.size();
+    }
+
+    /**
+     * Returns a {@link Collection} view of the values contained in this map. The collection is backed by the map, so
+     * changes to the map are reflected in the collection, and vice-versa.
+     *
+     * @return a collection view of the values contained in this map
+     */
+    @Override
+    public Collection<V> values() {
+        final Collection<V> vs = values;
+        return (vs == null) ? (values = new Values()) : vs;
     }
 
     /**
@@ -957,6 +613,45 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
     }
 
     /**
+     * Returns an unmodifiable snapshot {@link Map} view of the mappings contained in this map. The map's collections
+     * return the mappings whose order of iteration is the ascending order in which its entries are considered eligible
+     * for retention, from the least-likely to be retained to the most-likely.
+     * <p>
+     * Beware that obtaining the mappings is <em>NOT</em> a constant-time operation. Because of the asynchronous nature
+     * of the page replacement policy, determining the retention ordering requires a traversal of the entries.
+     *
+     * @return a ascending snapshot view of this map
+     */
+    public Map<K, V> ascendingMap() {
+        return ascendingMapWithLimit(Integer.MAX_VALUE);
+    }
+
+    /**
+     * Returns an unmodifiable snapshot {@link Map} view of the mappings contained in this map. The map's collections
+     * return the mappings whose order of iteration is the ascending order in which its entries are considered eligible
+     * for retention, from the least-likely to be retained to the most-likely.
+     * <p>
+     * Beware that obtaining the mappings is <em>NOT</em> a constant-time operation. Because of the asynchronous nature
+     * of the page replacement policy, determining the retention ordering requires a traversal of the entries.
+     *
+     * @param limit the maximum size of the returned map
+     * @return a ascending snapshot view of this map
+     * @throws IllegalArgumentException if the limit is negative
+     */
+    public Map<K, V> ascendingMapWithLimit(final int limit) {
+        return orderedMap(true, limit);
+    }
+
+    /**
+     * Retrieves the maximum weighted capacity of the map.
+     *
+     * @return the maximum weighted capacity
+     */
+    public long capacity() {
+        return capacity.get();
+    }
+
+    /**
      * Returns an unmodifiable snapshot {@link Set} view of the keys contained in this map. The set's iterator returns
      * the keys whose order of iteration is the descending order in which its entries are considered eligible for
      * retention, from the most-likely to be retained to the least-likely.
@@ -986,88 +681,6 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
      */
     public Set<K> descendingKeySetWithLimit(final int limit) {
         return orderedKeySet(false, limit);
-    }
-
-    /**
-     * Builds an immutable key snapshot in eviction-policy order.
-     *
-     * @param ascending whether to iterate from least to most retainable
-     * @param limit     maximum number of keys
-     * @return ordered key snapshot
-     * @throws IllegalArgumentException if the limit is negative
-     */
-    Set<K> orderedKeySet(final boolean ascending, final int limit) {
-        Assert.isTrue(limit >= 0);
-        evictionLock.lock();
-        try {
-            drainBuffers();
-
-            final int initialCapacity = (weigher == Weighers.entrySingleton()) ? Math.min(limit, (int) weightedSize())
-                    : 16;
-            final Set<K> keys = new LinkedHashSet<>(initialCapacity);
-            final Iterator<Node<K, V>> iterator = ascending ? evictionDeque.iterator()
-                    : evictionDeque.descendingIterator();
-            while (iterator.hasNext() && (limit > keys.size())) {
-                keys.add(iterator.next().key);
-            }
-            return Collections.unmodifiableSet(keys);
-        } finally {
-            evictionLock.unlock();
-        }
-    }
-
-    /**
-     * Returns a {@link Collection} view of the values contained in this map. The collection is backed by the map, so
-     * changes to the map are reflected in the collection, and vice-versa.
-     *
-     * @return a collection view of the values contained in this map
-     */
-    @Override
-    public Collection<V> values() {
-        final Collection<V> vs = values;
-        return (vs == null) ? (values = new Values()) : vs;
-    }
-
-    /**
-     * Returns a {@link Set} view of the mappings contained in this map. The set is backed by the map, so changes to the
-     * map are reflected in the set, and vice-versa.
-     *
-     * @return a set view of the mappings contained in this map
-     */
-    @Override
-    public Set<Entry<K, V>> entrySet() {
-        final Set<Entry<K, V>> es = entrySet;
-        return (es == null) ? (entrySet = new EntrySet()) : es;
-    }
-
-    /**
-     * Returns an unmodifiable snapshot {@link Map} view of the mappings contained in this map. The map's collections
-     * return the mappings whose order of iteration is the ascending order in which its entries are considered eligible
-     * for retention, from the least-likely to be retained to the most-likely.
-     * <p>
-     * Beware that obtaining the mappings is <em>NOT</em> a constant-time operation. Because of the asynchronous nature
-     * of the page replacement policy, determining the retention ordering requires a traversal of the entries.
-     *
-     * @return a ascending snapshot view of this map
-     */
-    public Map<K, V> ascendingMap() {
-        return ascendingMapWithLimit(Integer.MAX_VALUE);
-    }
-
-    /**
-     * Returns an unmodifiable snapshot {@link Map} view of the mappings contained in this map. The map's collections
-     * return the mappings whose order of iteration is the ascending order in which its entries are considered eligible
-     * for retention, from the least-likely to be retained to the most-likely.
-     * <p>
-     * Beware that obtaining the mappings is <em>NOT</em> a constant-time operation. Because of the asynchronous nature
-     * of the page replacement policy, determining the retention ordering requires a traversal of the entries.
-     *
-     * @param limit the maximum size of the returned map
-     * @return a ascending snapshot view of this map
-     * @throws IllegalArgumentException if the limit is negative
-     */
-    public Map<K, V> ascendingMapWithLimit(final int limit) {
-        return orderedMap(true, limit);
     }
 
     /**
@@ -1101,6 +714,272 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
     }
 
     /**
+     * Returns the value to which the specified key is mapped, or {@code null} if this map contains no mapping for the
+     * key. This method differs from {@link #get(Object)} in that it does not record the operation with the page
+     * replacement policy.
+     *
+     * @param key the key whose associated value is to be returned
+     * @return the value to which the specified key is mapped, or {@code null} if this map contains no mapping for the
+     *         key
+     * @throws NullPointerException if the specified key is null
+     */
+    public V getQuietly(final K key) {
+        final Node<K, V> node = data.get(key);
+        return (node == null) ? null : node.getValue();
+    }
+
+    /**
+     * Sets the maximum weighted capacity and eagerly evicts registered policy entries until their weight is within the
+     * new bound. Pending or concurrent writes can remain temporarily visible before their weights are registered.
+     *
+     * @param capacity the maximum weighted capacity of the map
+     * @throws IllegalArgumentException if the capacity is negative
+     */
+    public void setCapacity(final long capacity) {
+        Assert.isTrue(capacity >= 0);
+        evictionLock.lock();
+        try {
+            this.capacity.lazySet(Math.min(capacity, MAXIMUM_CAPACITY));
+            drainBuffers();
+            evict();
+        } finally {
+            evictionLock.unlock();
+        }
+        notifyListener();
+    }
+
+    /**
+     * Returns the asynchronously maintained policy weight, clamped to zero. Pending tasks mean this is not necessarily
+     * the exact combined weight of the mappings currently visible in the backing hash table.
+     *
+     * @return the non-negative weight currently registered in the eviction policy
+     */
+    public long weightedSize() {
+        return Math.max(0, weightedSize.get());
+    }
+
+    /**
+     * Performs the post-processing work required after a read.
+     *
+     * @param node the entry in the page replacement policy
+     */
+    void afterRead(final Node<K, V> node) {
+        final long bufferIndex = readBufferIndex();
+        final long writeCount = recordRead(bufferIndex, node);
+        drainOnReadIfNeeded(bufferIndex, writeCount);
+        notifyListener();
+    }
+
+    /**
+     * Performs the post-processing work required after a write.
+     *
+     * @param task the pending operation to be applied
+     */
+    void afterWrite(final RunnableX task) {
+        writeBuffer.add(task);
+        drainStatus.lazySet(DrainStatus.REQUIRED);
+        tryToDrainBuffers();
+        notifyListener();
+    }
+
+    /**
+     * Updates the node's location in the page replacement policy.
+     *
+     * @param node the node to update
+     */
+    void applyRead(final Node<K, V> node) {
+        if (evictionDeque.contains(node)) {
+            evictionDeque.moveToBack(node);
+        }
+    }
+
+    /**
+     * Calculates the next power of two, ceiling.
+     *
+     * @param x the value to round
+     * @return the next power of two
+     */
+    static int ceilingNextPowerOfTwo(final int x) {
+        return 1 << (Integer.SIZE - Integer.numberOfLeadingZeros(x - 1));
+    }
+
+    /**
+     * Drains the read and write buffers up to an amortized threshold.
+     */
+    void drainBuffers() {
+        drainReadBuffers();
+        drainWriteBuffer();
+    }
+
+    /**
+     * Attempts to drain the buffers if it is determined to be needed when post-processing a read.
+     *
+     * @param bufferIndex the index to the chosen read buffer
+     * @param writeCount  the number of writes on the chosen read buffer
+     */
+    void drainOnReadIfNeeded(final long bufferIndex, final long writeCount) {
+        final long pending = (writeCount - readBufferDrainAtWriteCount[(int) bufferIndex].get());
+        final boolean delayable = (pending < READ_BUFFER_THRESHOLD);
+        final DrainStatus status = drainStatus.get();
+        if (status.shouldDrainBuffers(delayable)) {
+            tryToDrainBuffers();
+        }
+    }
+
+    /**
+     * Drains the read buffer up to an amortized threshold.
+     *
+     * @param bufferIndex the index to the chosen read buffer
+     */
+    void drainReadBuffer(final int bufferIndex) {
+        final long writeCount = readBufferWriteCount[bufferIndex].get();
+        for (int i = 0; i < READ_BUFFER_DRAIN_THRESHOLD; i++) {
+            final int index = (int) (readBufferReadCount[bufferIndex] & READ_BUFFER_INDEX_MASK);
+            final AtomicReference<Node<K, V>> slot = readBuffers[bufferIndex][index];
+            final Node<K, V> node = slot.get();
+            if (node == null) {
+                break;
+            }
+
+            slot.lazySet(null);
+            applyRead(node);
+            readBufferReadCount[bufferIndex]++;
+        }
+        readBufferDrainAtWriteCount[bufferIndex].lazySet(writeCount);
+    }
+
+    /**
+     * Drains the read buffers, each up to an amortized threshold.
+     */
+    void drainReadBuffers() {
+        final long start = Thread.currentThread().threadId();
+        final long end = start + NUMBER_OF_READ_BUFFERS;
+        for (long i = start; i < end; i++) {
+            drainReadBuffer((int) (i & READ_BUFFERS_MASK));
+        }
+    }
+
+    /**
+     * Drains the write buffer up to an amortized threshold.
+     */
+    void drainWriteBuffer() {
+        for (int i = 0; i < WRITE_BUFFER_DRAIN_THRESHOLD; i++) {
+            final RunnableX task = writeBuffer.poll();
+            if (task == null) {
+                break;
+            }
+            FunctionKit.runUnwrapped(task);
+        }
+    }
+
+    /**
+     * Evicts entries from the map while it exceeds the capacity and appends evicted entries to the notification queue
+     * for processing.
+     */
+    void evict() {
+        while (hasOverflowed()) {
+            final Node<K, V> node = evictionDeque.poll();
+            if (node == null) {
+                return;
+            }
+            if (data.remove(node.key, node)) {
+                pendingNotifications.add(node);
+            }
+            makeDead(node);
+        }
+    }
+
+    /**
+     * Determines whether the map has exceeded its capacity.
+     *
+     * @return if the map has overflowed
+     */
+    boolean hasOverflowed() {
+        return weightedSize.get() > capacity.get();
+    }
+
+    /**
+     * Marks a node dead and releases only the weight currently registered in the policy. The eviction lock must be
+     * held. Repeated calls release no additional weight; an unprocessed add task therefore cannot cause a negative
+     * deduction.
+     *
+     * @param node the entry in the page replacement policy
+     */
+    void makeDead(final Node<K, V> node) {
+        for (;;) {
+            final WeightedValue<V> current = node.get();
+            if (current.isDead()) {
+                break;
+            }
+            final WeightedValue<V> dead = new WeightedValue<>(current.value, 0);
+            if (node.compareAndSet(current, dead)) {
+                break;
+            }
+        }
+        // Current value weight can differ from the amount registered by delayed policy tasks.
+        weightedSize.lazySet(weightedSize.get() - node.policyWeight);
+        node.policyWeight = 0;
+    }
+
+    /**
+     * Atomically transitions the node from the {@code alive} state to the {@code retired} state.
+     *
+     * @param node the entry in the page replacement policy
+     */
+    void makeRetired(final Node<K, V> node) {
+        for (;;) {
+            final WeightedValue<V> current = node.get();
+            if (!current.isAlive()) {
+                return;
+            }
+            final WeightedValue<V> retired = new WeightedValue<>(current.value, -current.weight);
+            if (node.compareAndSet(current, retired)) {
+                return;
+            }
+        }
+    }
+
+    /**
+     * Notifies the listener of entries that were evicted.
+     *
+     * @throws RuntimeException if a listener callback fails
+     */
+    void notifyListener() {
+        Node<K, V> node;
+        while ((node = pendingNotifications.poll()) != null) {
+            listener.accept(node.key, node.getValue());
+        }
+    }
+
+    /**
+     * Builds an immutable key snapshot in eviction-policy order.
+     *
+     * @param ascending whether to iterate from least to most retainable
+     * @param limit     maximum number of keys
+     * @return ordered key snapshot
+     * @throws IllegalArgumentException if the limit is negative
+     */
+    Set<K> orderedKeySet(final boolean ascending, final int limit) {
+        Assert.isTrue(limit >= 0);
+        evictionLock.lock();
+        try {
+            drainBuffers();
+
+            final int initialCapacity = (weigher == Weighers.entrySingleton()) ? Math.min(limit, (int) weightedSize())
+                    : 16;
+            final Set<K> keys = new LinkedHashSet<>(initialCapacity);
+            final Iterator<Node<K, V>> iterator = ascending ? evictionDeque.iterator()
+                    : evictionDeque.descendingIterator();
+            while (iterator.hasNext() && (limit > keys.size())) {
+                keys.add(iterator.next().key);
+            }
+            return Collections.unmodifiableSet(keys);
+        } finally {
+            evictionLock.unlock();
+        }
+    }
+
+    /**
      * Builds an immutable entry snapshot in eviction-policy order.
      *
      * @param ascending whether to iterate from least to most retainable
@@ -1130,6 +1009,108 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
     }
 
     /**
+     * Adds a node to the list and the data store. If an existing node is found, then its value is updated if allowed.
+     *
+     * @param key          key with which the specified value is to be associated
+     * @param value        value to be associated with the specified key
+     * @param onlyIfAbsent a write is performed only if the key is not already associated with a value
+     * @return the prior value in the data store or null if no mapping was found
+     * @throws IllegalArgumentException if the key or value is {@code null}, or the configured weigher returns a
+     *                                  non-positive weight
+     */
+    V put(final K key, final V value, final boolean onlyIfAbsent) {
+        Assert.notNull(key);
+        Assert.notNull(value);
+
+        final int weight = weigher.weightOf(key, value);
+        final WeightedValue<V> weightedValue = new WeightedValue<>(value, weight);
+        final Node<K, V> node = new Node<>(key, weightedValue);
+
+        for (;;) {
+            final Node<K, V> prior = data.putIfAbsent(node.key, node);
+            if (prior == null) {
+                afterWrite(new AddTask(node));
+                return null;
+            } else if (onlyIfAbsent) {
+                afterRead(prior);
+                return prior.getValue();
+            }
+            for (;;) {
+                final WeightedValue<V> oldWeightedValue = prior.get();
+                if (!oldWeightedValue.isAlive()) {
+                    break;
+                }
+
+                if (prior.compareAndSet(oldWeightedValue, weightedValue)) {
+                    final int weightedDifference = weight - oldWeightedValue.weight;
+                    if (weightedDifference == 0) {
+                        afterRead(prior);
+                    } else {
+                        afterWrite(new UpdateTask(prior));
+                    }
+                    return oldWeightedValue.value;
+                }
+            }
+        }
+    }
+
+    /**
+     * Determines the index of the read buffer to use for the current thread.
+     *
+     * @return the index of the read buffer
+     */
+    static long readBufferIndex() {
+        return Thread.currentThread().threadId() & READ_BUFFERS_MASK;
+    }
+
+    /**
+     * Records a read in the buffer and return its write count.
+     *
+     * @param bufferIndex the index to the chosen read buffer
+     * @param node        the entry in the page replacement policy
+     * @return the number of writes on the chosen read buffer
+     */
+    long recordRead(final long bufferIndex, final Node<K, V> node) {
+        final AtomicLong counter = readBufferWriteCount[(int) bufferIndex];
+        final long writeCount = counter.get();
+        counter.lazySet(writeCount + 1);
+        final int index = (int) (writeCount & READ_BUFFER_INDEX_MASK);
+        readBuffers[(int) bufferIndex][index].lazySet(node);
+        return writeCount;
+    }
+
+    /**
+     * Attempts to acquire the eviction lock and apply the pending operations, up to the amortized threshold, to the
+     * page replacement policy.
+     */
+    void tryToDrainBuffers() {
+        if (evictionLock.tryLock()) {
+            try {
+                drainStatus.lazySet(DrainStatus.PROCESSING);
+                drainBuffers();
+            } finally {
+                drainStatus.compareAndSet(DrainStatus.PROCESSING, DrainStatus.IDLE);
+                evictionLock.unlock();
+            }
+        }
+    }
+
+    /**
+     * Attempts to transition the node from the {@code alive} state to the {@code retired} state.
+     *
+     * @param node   the entry in the page replacement policy
+     * @param expect the expected weighted value
+     * @return {@code true} if successful
+     */
+    boolean tryToRetire(final Node<K, V> node, final WeightedValue<V> expect) {
+        if (expect.isAlive()) {
+            final WeightedValue<V> retired = new WeightedValue<>(expect.value, -expect.weight);
+            return node.compareAndSet(expect, retired);
+        }
+        return false;
+    }
+
+    /**
      * Substitutes a serialization proxy containing configuration and an entry snapshot, without serializing runtime
      * queues, locks, or eviction links.
      *
@@ -1147,6 +1128,25 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
      */
     private void readObject(final ObjectInputStream stream) throws InvalidObjectException {
         throw new InvalidObjectException("Proxy required");
+    }
+
+    /**
+     * Reconciles a live node with the weight already registered in the eviction policy. The eviction lock must be held.
+     * Old tasks cannot register removed nodes, and repeated tasks account for the current value only once.
+     *
+     * @param node node observed by a policy task
+     * @return whether the node is still the live mapping for its key
+     */
+    private boolean reconcileWeight(final Node<K, V> node) {
+        final WeightedValue<V> current = node.get();
+        if (!current.isAlive() || data.get(node.key) != node) {
+            evictionDeque.remove(node);
+            makeDead(node);
+            return false;
+        }
+        weightedSize.lazySet(weightedSize.get() + current.weight - node.policyWeight);
+        node.policyWeight = current.weight;
+        return true;
     }
 
     /**
@@ -1290,15 +1290,6 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
         }
 
         /**
-         * Tests whether the mapping is retired and awaiting policy cleanup.
-         *
-         * @return {@code true} when the lifecycle weight is negative
-         */
-        boolean isRetired() {
-            return weight < 0;
-        }
-
-        /**
          * Tests whether the value has been marked dead. Releasing registered policy weight is handled separately while
          * holding the eviction lock.
          *
@@ -1306,6 +1297,15 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
          */
         boolean isDead() {
             return weight == 0;
+        }
+
+        /**
+         * Tests whether the mapping is retired and awaiting policy cleanup.
+         *
+         * @return {@code true} when the lifecycle weight is negative
+         */
+        boolean isRetired() {
+            return weight < 0;
         }
 
     }
@@ -1354,26 +1354,6 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
         }
 
         /**
-         * Returns the previous node in the eviction deque.
-         *
-         * @return the previous node, or {@code null} if this is the first node
-         */
-        @Override
-        public Node<K, V> getPrevious() {
-            return prev;
-        }
-
-        /**
-         * Sets the previous node in the eviction deque.
-         *
-         * @param prev the node to set as previous
-         */
-        @Override
-        public void setPrevious(final Node<K, V> prev) {
-            this.prev = prev;
-        }
-
-        /**
          * Returns the next node in the eviction deque.
          *
          * @return the next node, or {@code null} if this is the last node
@@ -1384,6 +1364,16 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
         }
 
         /**
+         * Returns the previous node in the eviction deque.
+         *
+         * @return the previous node, or {@code null} if this is the first node
+         */
+        @Override
+        public Node<K, V> getPrevious() {
+            return prev;
+        }
+
+        /**
          * Sets the next node in the eviction deque.
          *
          * @param next the node to set as next
@@ -1391,6 +1381,16 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
         @Override
         public void setNext(final Node<K, V> next) {
             this.next = next;
+        }
+
+        /**
+         * Sets the previous node in the eviction deque.
+         *
+         * @param prev the node to set as previous
+         */
+        @Override
+        public void setPrevious(final Node<K, V> prev) {
+            this.prev = prev;
         }
 
         /**
@@ -1574,30 +1574,14 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
         }
 
         /**
-         * Specifies the initial capacity of the hash table (default {@code 16}). This is the number of data-value pairs
-         * that the hash table can hold before a resize operation is required.
+         * Creates a new {@link ConcurrentLinkedHashMap} instance.
          *
-         * @param initialCapacity the initial capacity used to size the hash table to accommodate this many entries.
-         * @return this
-         * @throws IllegalArgumentException if the initialCapacity is negative
+         * @return ConcurrentLinkedHashMap
+         * @throws IllegalStateException if the maximum weighted capacity was not set
          */
-        public Builder<K, V> initialCapacity(final int initialCapacity) {
-            Assert.isTrue(initialCapacity >= 0);
-            this.initialCapacity = initialCapacity;
-            return this;
-        }
-
-        /**
-         * Specifies the maximum weighted capacity to coerce the map to and may exceed it temporarily.
-         *
-         * @param capacity the weighted threshold to bound the map by
-         * @return this
-         * @throws IllegalArgumentException if the maximumWeightedCapacity is negative
-         */
-        public Builder<K, V> maximumWeightedCapacity(final long capacity) {
-            Assert.isTrue(capacity >= 0);
-            this.capacity = capacity;
-            return this;
+        public ConcurrentLinkedHashMap<K, V> build() {
+            Assert.state(capacity >= 0);
+            return new ConcurrentLinkedHashMap<>(this);
         }
 
         /**
@@ -1615,6 +1599,20 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
         }
 
         /**
+         * Specifies the initial capacity of the hash table (default {@code 16}). This is the number of data-value pairs
+         * that the hash table can hold before a resize operation is required.
+         *
+         * @param initialCapacity the initial capacity used to size the hash table to accommodate this many entries.
+         * @return this
+         * @throws IllegalArgumentException if the initialCapacity is negative
+         */
+        public Builder<K, V> initialCapacity(final int initialCapacity) {
+            Assert.isTrue(initialCapacity >= 0);
+            this.initialCapacity = initialCapacity;
+            return this;
+        }
+
+        /**
          * Specifies an optional listener that is registered for notification when an entry is evicted.
          *
          * @param listener the object to forward evicted entries to
@@ -1624,6 +1622,19 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
         public Builder<K, V> listener(final BiConsumerX<K, V> listener) {
             Assert.notNull(listener);
             this.listener = listener;
+            return this;
+        }
+
+        /**
+         * Specifies the maximum weighted capacity to coerce the map to and may exceed it temporarily.
+         *
+         * @param capacity the weighted threshold to bound the map by
+         * @return this
+         * @throws IllegalArgumentException if the maximumWeightedCapacity is negative
+         */
+        public Builder<K, V> maximumWeightedCapacity(final long capacity) {
+            Assert.isTrue(capacity >= 0);
+            this.capacity = capacity;
             return this;
         }
 
@@ -1655,17 +1666,6 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
             this.weigher = (weigher == Weighers.entrySingleton()) ? Weighers.entrySingleton()
                     : new BoundedEntryWeigher<>(weigher);
             return this;
-        }
-
-        /**
-         * Creates a new {@link ConcurrentLinkedHashMap} instance.
-         *
-         * @return ConcurrentLinkedHashMap
-         * @throws IllegalStateException if the maximum weighted capacity was not set
-         */
-        public ConcurrentLinkedHashMap<K, V> build() {
-            Assert.state(capacity >= 0);
-            return new ConcurrentLinkedHashMap<>(this);
         }
 
     }
@@ -1787,31 +1787,11 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
         final ConcurrentLinkedHashMap<K, V> map = ConcurrentLinkedHashMap.this;
 
         /**
-         * Returns the number of keys in the map.
-         *
-         * @return the number of keys
-         */
-        @Override
-        public int size() {
-            return map.size();
-        }
-
-        /**
          * Clears all keys from the map.
          */
         @Override
         public void clear() {
             map.clear();
-        }
-
-        /**
-         * Returns an iterator over the keys in the map.
-         *
-         * @return an iterator over the keys
-         */
-        @Override
-        public Iterator<K> iterator() {
-            return new KeyIterator();
         }
 
         /**
@@ -1826,6 +1806,16 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
         }
 
         /**
+         * Returns an iterator over the keys in the map.
+         *
+         * @return an iterator over the keys
+         */
+        @Override
+        public Iterator<K> iterator() {
+            return new KeyIterator();
+        }
+
+        /**
          * Removes the specified key from the map.
          *
          * @param object the key to remove
@@ -1834,6 +1824,16 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
         @Override
         public boolean remove(final Object object) {
             return (map.remove(object) != null);
+        }
+
+        /**
+         * Returns the number of keys in the map.
+         *
+         * @return the number of keys
+         */
+        @Override
+        public int size() {
+            return map.size();
         }
 
         /**
@@ -1919,21 +1919,22 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
     final class Values extends AbstractCollection<V> {
 
         /**
-         * Returns the number of values in the map.
-         *
-         * @return the number of values
-         */
-        @Override
-        public int size() {
-            return ConcurrentLinkedHashMap.this.size();
-        }
-
-        /**
          * Clears all values from the map.
          */
         @Override
         public void clear() {
             ConcurrentLinkedHashMap.this.clear();
+        }
+
+        /**
+         * Returns {@code true} if this collection contains the specified value.
+         *
+         * @param o the value to check for presence
+         * @return {@code true} if this collection contains the specified value
+         */
+        @Override
+        public boolean contains(final Object o) {
+            return containsValue(o);
         }
 
         /**
@@ -1947,14 +1948,13 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
         }
 
         /**
-         * Returns {@code true} if this collection contains the specified value.
+         * Returns the number of values in the map.
          *
-         * @param o the value to check for presence
-         * @return {@code true} if this collection contains the specified value
+         * @return the number of values
          */
         @Override
-        public boolean contains(final Object o) {
-            return containsValue(o);
+        public int size() {
+            return ConcurrentLinkedHashMap.this.size();
         }
 
     }
@@ -2022,13 +2022,14 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
         final ConcurrentLinkedHashMap<K, V> map = ConcurrentLinkedHashMap.this;
 
         /**
-         * Returns the number of entries in the map.
+         * Adds the specified entry to the map if not already present.
          *
-         * @return the number of entries
+         * @param entry the entry to add
+         * @return {@code true} if the entry was added
          */
         @Override
-        public int size() {
-            return map.size();
+        public boolean add(final Entry<K, V> entry) {
+            return (map.putIfAbsent(entry.getKey(), entry.getValue()) == null);
         }
 
         /**
@@ -2037,16 +2038,6 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
         @Override
         public void clear() {
             map.clear();
-        }
-
-        /**
-         * Returns an iterator over the entries in the map.
-         *
-         * @return an iterator over the entries
-         */
-        @Override
-        public Iterator<Entry<K, V>> iterator() {
-            return new EntryIterator();
         }
 
         /**
@@ -2066,14 +2057,13 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
         }
 
         /**
-         * Adds the specified entry to the map if not already present.
+         * Returns an iterator over the entries in the map.
          *
-         * @param entry the entry to add
-         * @return {@code true} if the entry was added
+         * @return an iterator over the entries
          */
         @Override
-        public boolean add(final Entry<K, V> entry) {
-            return (map.putIfAbsent(entry.getKey(), entry.getValue()) == null);
+        public Iterator<Entry<K, V>> iterator() {
+            return new EntryIterator();
         }
 
         /**
@@ -2089,6 +2079,16 @@ public class ConcurrentLinkedHashMap<K, V> extends AbstractMap<K, V> implements 
             }
             final Entry<K, V> entry = (Entry<K, V>) object;
             return map.remove(entry.getKey(), entry.getValue());
+        }
+
+        /**
+         * Returns the number of entries in the map.
+         *
+         * @return the number of entries
+         */
+        @Override
+        public int size() {
+            return map.size();
         }
 
     }

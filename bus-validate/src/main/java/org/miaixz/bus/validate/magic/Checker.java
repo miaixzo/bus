@@ -53,25 +53,101 @@ public class Checker {
     }
 
     /**
-     * Validates an object against a specific validator rule.
+     * Performs a deep validation on each element of an array.
      *
-     * @param verified  The object to be validated, wrapped in a {@link Verified} instance.
-     * @param criterion The validation rule criterion.
-     * @return A {@link Collector} containing the validation results.
-     * @throws ValidateException if fast-fail is enabled in the context and validation fails.
+     * @param verified The array object to be validated.
+     * @return A {@link Collector} containing the deep validation results for each element.
      */
-    public Collector object(Verified verified, Criterion criterion) throws ValidateException {
+    public Collector doArrayInside(Verified verified) {
         Collector collector = new Collector(verified);
-        Context context = verified.getContext();
-
-        if (Provider.isGroup(criterion.getGroup(), context.getGroup())) {
-            collector.collect(doObject(verified, criterion));
-        }
-        List<Criterion> list = criterion.getList();
-        for (Criterion p : list) {
-            collector.collect(doObject(verified, p));
+        Object[] array = (Object[]) verified.getObject();
+        for (Object object : array) {
+            collector.collect(inside(new Verified(object, verified.getContext())));
         }
         return collector;
+    }
+
+    /**
+     * Validates each element of an array.
+     *
+     * @param verified  The array object to be validated.
+     * @param criterion The validation rule to apply to each element.
+     * @return A {@link Collector} containing the results for each element.
+     */
+    public Collector doArrayObject(Verified verified, Criterion criterion) {
+        Collector collector = new Collector(verified);
+        Object[] array = (Object[]) verified.getObject();
+        for (int i = 0; i < array.length; i++) {
+            Verified itemTarget = new Verified(array[i], new Annotation[] { criterion.getAnnotation() },
+                    verified.getContext());
+            Collector checked = itemTarget.access();
+            collector.collect(checked);
+        }
+        return collector;
+    }
+
+    /**
+     * Validates each element of a collection.
+     *
+     * @param verified  The collection object to be validated.
+     * @param criterion The validation rule to apply to each element.
+     * @return A {@link Collector} containing the results for each element.
+     */
+    public Collector doCollection(Verified verified, Criterion criterion) {
+        Collector collector = new Collector(verified);
+        Collection<?> collection = (Collection<?>) verified.getObject();
+        for (Object item : collection) {
+            Verified itemTarget = new Verified(item, new Annotation[] { criterion.getAnnotation() },
+                    verified.getContext());
+            Collector checked = itemTarget.access();
+            collector.collect(checked);
+        }
+
+        return collector;
+    }
+
+    /**
+     * Performs the actual validation of an object against a rule.
+     *
+     * @param verified  The object to be validated.
+     * @param criterion The validation rule criterion.
+     * @return A {@link Collector} containing the validation result.
+     */
+    public Collector doObject(Verified verified, Criterion criterion) {
+        Matcher matcher = (Matcher) Registry.getInstance().require(criterion.getName(), criterion.getClazz());
+        if (ObjectKit.isEmpty(matcher)) {
+            throw new NoSuchException(String.format(
+                    "Cannot find the specified validator, name:%s, class:%s",
+                    criterion.getName(),
+                    null == criterion.getClazz() ? Normal.NULL : criterion.getClazz().getName()));
+        }
+        Object validatedTarget = verified.getObject();
+        if (ObjectKit.isNotEmpty(validatedTarget) && criterion.isArray() && Provider.isArray(validatedTarget)) {
+            return doArrayObject(verified, criterion);
+        } else if (ObjectKit.isNotEmpty(validatedTarget) && criterion.isArray()
+                && Provider.isCollection(validatedTarget)) {
+            return doCollection(verified, criterion);
+        } else {
+            boolean result = matcher.on(validatedTarget, criterion.getAnnotation(), verified.getContext());
+            if (!result) {
+                if (verified.getContext().isFast()) {
+                    throw Provider.resolve(criterion, verified.getContext());
+                }
+                Provider.resolve(criterion);
+                criterion.setDesc(criterion.getMessage());
+            }
+            return new Collector(verified, criterion, result);
+        }
+    }
+
+    /**
+     * Checks if the given array of annotations contains the {@link Inside} annotation.
+     *
+     * @param annotations The array of annotations to check.
+     * @return {@code true} if {@link Inside} is present, {@code false} otherwise.
+     */
+    public boolean hasInside(Annotation[] annotations) {
+        return Arrays.stream(annotations).anyMatch(an -> an instanceof Inside);
     }
 
     /**
@@ -130,6 +206,28 @@ public class Checker {
     }
 
     /**
+     * Validates an object against a specific validator rule.
+     *
+     * @param verified  The object to be validated, wrapped in a {@link Verified} instance.
+     * @param criterion The validation rule criterion.
+     * @return A {@link Collector} containing the validation results.
+     * @throws ValidateException if fast-fail is enabled in the context and validation fails.
+     */
+    public Collector object(Verified verified, Criterion criterion) throws ValidateException {
+        Collector collector = new Collector(verified);
+        Context context = verified.getContext();
+
+        if (Provider.isGroup(criterion.getGroup(), context.getGroup())) {
+            collector.collect(doObject(verified, criterion));
+        }
+        List<Criterion> list = criterion.getList();
+        for (Criterion p : list) {
+            collector.collect(doObject(verified, p));
+        }
+        return collector;
+    }
+
+    /**
      * Creates a {@link Criterion} object representing a "not blank" validation rule.
      *
      * @param field The field to be validated.
@@ -181,94 +279,6 @@ public class Checker {
     }
 
     /**
-     * Performs the actual validation of an object against a rule.
-     *
-     * @param verified  The object to be validated.
-     * @param criterion The validation rule criterion.
-     * @return A {@link Collector} containing the validation result.
-     */
-    public Collector doObject(Verified verified, Criterion criterion) {
-        Matcher matcher = (Matcher) Registry.getInstance().require(criterion.getName(), criterion.getClazz());
-        if (ObjectKit.isEmpty(matcher)) {
-            throw new NoSuchException(String.format(
-                    "Cannot find the specified validator, name:%s, class:%s",
-                    criterion.getName(),
-                    null == criterion.getClazz() ? Normal.NULL : criterion.getClazz().getName()));
-        }
-        Object validatedTarget = verified.getObject();
-        if (ObjectKit.isNotEmpty(validatedTarget) && criterion.isArray() && Provider.isArray(validatedTarget)) {
-            return doArrayObject(verified, criterion);
-        } else if (ObjectKit.isNotEmpty(validatedTarget) && criterion.isArray()
-                && Provider.isCollection(validatedTarget)) {
-            return doCollection(verified, criterion);
-        } else {
-            boolean result = matcher.on(validatedTarget, criterion.getAnnotation(), verified.getContext());
-            if (!result) {
-                if (verified.getContext().isFast()) {
-                    throw Provider.resolve(criterion, verified.getContext());
-                }
-                Provider.resolve(criterion);
-                criterion.setDesc(criterion.getMessage());
-            }
-            return new Collector(verified, criterion, result);
-        }
-    }
-
-    /**
-     * Validates each element of a collection.
-     *
-     * @param verified  The collection object to be validated.
-     * @param criterion The validation rule to apply to each element.
-     * @return A {@link Collector} containing the results for each element.
-     */
-    public Collector doCollection(Verified verified, Criterion criterion) {
-        Collector collector = new Collector(verified);
-        Collection<?> collection = (Collection<?>) verified.getObject();
-        for (Object item : collection) {
-            Verified itemTarget = new Verified(item, new Annotation[] { criterion.getAnnotation() },
-                    verified.getContext());
-            Collector checked = itemTarget.access();
-            collector.collect(checked);
-        }
-
-        return collector;
-    }
-
-    /**
-     * Validates each element of an array.
-     *
-     * @param verified  The array object to be validated.
-     * @param criterion The validation rule to apply to each element.
-     * @return A {@link Collector} containing the results for each element.
-     */
-    public Collector doArrayObject(Verified verified, Criterion criterion) {
-        Collector collector = new Collector(verified);
-        Object[] array = (Object[]) verified.getObject();
-        for (int i = 0; i < array.length; i++) {
-            Verified itemTarget = new Verified(array[i], new Annotation[] { criterion.getAnnotation() },
-                    verified.getContext());
-            Collector checked = itemTarget.access();
-            collector.collect(checked);
-        }
-        return collector;
-    }
-
-    /**
-     * Performs a deep validation on each element of an array.
-     *
-     * @param verified The array object to be validated.
-     * @return A {@link Collector} containing the deep validation results for each element.
-     */
-    public Collector doArrayInside(Verified verified) {
-        Collector collector = new Collector(verified);
-        Object[] array = (Object[]) verified.getObject();
-        for (Object object : array) {
-            collector.collect(inside(new Verified(object, verified.getContext())));
-        }
-        return collector;
-    }
-
-    /**
      * Performs a deep validation on each element of a collection.
      *
      * @param verified The collection object to be validated.
@@ -281,16 +291,6 @@ public class Checker {
             collector.collect(inside(new Verified(item, verified.getContext())));
         }
         return collector;
-    }
-
-    /**
-     * Checks if the given array of annotations contains the {@link Inside} annotation.
-     *
-     * @param annotations The array of annotations to check.
-     * @return {@code true} if {@link Inside} is present, {@code false} otherwise.
-     */
-    public boolean hasInside(Annotation[] annotations) {
-        return Arrays.stream(annotations).anyMatch(an -> an instanceof Inside);
     }
 
 }

@@ -48,6 +48,16 @@ public final class ComponentFailure {
     }
 
     /**
+     * Reports a failed attempt when the component continues through a recovery or fallback path.
+     *
+     * @param type    structured failure type selected by the component
+     * @param failure diagnostic cause, or {@code null} for a structured rejection
+     */
+    public void attempt(Errors.Type type, Throwable failure) {
+        report(type, 0, failure, false, null);
+    }
+
+    /**
      * Reports a terminal failure while the component retains its established return or throw contract.
      *
      * @param type    structured failure type selected by the component
@@ -78,16 +88,6 @@ public final class ComponentFailure {
      */
     public void failed(Errors.Type type, int status, Throwable failure, String requestId) {
         report(type, status, failure, true, requestId);
-    }
-
-    /**
-     * Reports a failed attempt when the component continues through a recovery or fallback path.
-     *
-     * @param type    structured failure type selected by the component
-     * @param failure diagnostic cause, or {@code null} for a structured rejection
-     */
-    public void attempt(Errors.Type type, Throwable failure) {
-        report(type, 0, failure, false, null);
     }
 
     /**

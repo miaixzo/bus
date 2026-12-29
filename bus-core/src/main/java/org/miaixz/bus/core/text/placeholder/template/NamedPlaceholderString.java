@@ -111,6 +111,342 @@ public class NamedPlaceholderString extends StringTemplate {
     }
 
     /**
+     * Replaces placeholders by querying values from a Bean or Map using the placeholder variable name.
+     *
+     * @param beanOrMap The Bean or Map instance.
+     * @return The formatted string.
+     */
+    public String format(final Object beanOrMap) {
+        if (beanOrMap == null) {
+            return getTemplate();
+        }
+        if (beanOrMap instanceof Map) {
+            return format((Map<String, ?>) beanOrMap);
+        }
+        return format(fieldName -> BeanKit.getProperty(beanOrMap, fieldName));
+    }
+
+    /**
+     * Replaces placeholders by querying values from a Map using the placeholder variable name.
+     *
+     * @param map The map.
+     * @return The formatted string.
+     */
+    public String format(final Map<String, ?> map) {
+        if (null == map) {
+            return getTemplate();
+        }
+        return format(map::get, map::containsKey);
+    }
+
+    /**
+     * Replaces placeholders by querying values from a value supplier using the placeholder variable name.
+     *
+     * @param valueSupplier A function that returns a value based on the placeholder variable name.
+     * @return The formatted string.
+     */
+    public String format(final FunctionX<String, ?> valueSupplier) {
+        if (valueSupplier == null) {
+            return getTemplate();
+        }
+        return formatBySegment(segment -> valueSupplier.apply(segment.getPlaceholder()));
+    }
+
+    /**
+     * Replaces placeholders by querying values from a value supplier using the placeholder variable name.
+     *
+     * @param valueSupplier A function that returns a value based on the placeholder variable name.
+     * @param containsKey   A predicate to check if the placeholder variable name exists, e.g.,
+     *                      {@code map.containsKey(data)}.
+     * @return The formatted string.
+     */
+    public String format(final FunctionX<String, ?> valueSupplier, final PredicateX<String> containsKey) {
+        if (valueSupplier == null || containsKey == null) {
+            return getTemplate();
+        }
+
+        return formatBySegment(segment -> {
+            final String placeholder = segment.getPlaceholder();
+            if (containsKey.test(placeholder)) {
+                return valueSupplier.apply(placeholder);
+            }
+            return formatMissingKey(segment);
+        });
+    }
+
+    /**
+     * Replaces placeholders with raw array elements by index.
+     *
+     * @param array A raw type array.
+     * @return The formatted string.
+     */
+    public String formatArrayIndexed(final Object array) {
+        return formatArrayIndexed(ArrayKit.wrap(array));
+    }
+
+    /**
+     * Replaces placeholders with array elements by index.
+     *
+     * @param array The array.
+     * @return The formatted string.
+     */
+    public String formatArrayIndexed(final Object[] array) {
+        if (array == null) {
+            return getTemplate();
+        }
+        return formatIndexed(Arrays.asList(array));
+    }
+
+    /**
+     * Replaces placeholders with raw array elements in sequence.
+     *
+     * @param array A raw type array, e.g., {@code int[]}.
+     * @return The formatted string.
+     */
+    public String formatArraySequence(final Object array) {
+        return formatArraySequence(ArrayKit.wrap(array));
+    }
+
+    /**
+     * Replaces placeholders with array elements in sequence.
+     *
+     * @param array The array.
+     * @return The formatted string.
+     */
+    public String formatArraySequence(final Object[] array) {
+        if (array == null) {
+            return getTemplate();
+        }
+        return formatSequence(Arrays.asList(array));
+    }
+
+    /**
+     * Replaces placeholders with array elements by index.
+     *
+     * @param args Variable arguments.
+     * @return The formatted string.
+     */
+    public String formatIndexed(final Object... args) {
+        return formatArrayIndexed(args);
+    }
+
+    /**
+     * Replaces placeholders with collection elements by index.
+     *
+     * @param collection The collection elements.
+     * @return The formatted string.
+     */
+    public String formatIndexed(final Collection<?> collection) {
+        return formatIndexed(collection, null);
+    }
+
+    /**
+     * Replaces placeholders with collection elements by index.
+     *
+     * @param collection          The collection elements.
+     * @param missingIndexHandler A handler for when an index is not found in the collection, returns a substitute value
+     *                            based on the index.
+     * @return The formatted string.
+     */
+    public String formatIndexed(final Collection<?> collection, final IntFunction<String> missingIndexHandler) {
+        if (collection == null) {
+            return getTemplate();
+        }
+
+        final int size = collection.size();
+        final boolean isList = collection instanceof List;
+        return formatBySegment(segment -> {
+            int index = ((IndexedSegment) segment).getIndex();
+            if (index < 0) {
+                index += size;
+            }
+            if (index >= 0 && index < size) {
+                if (isList) {
+                    return ((List<?>) collection).get(index);
+                }
+                return CollKit.get(collection, index);
+            }
+            // Index out of bounds, meaning the placeholder has no corresponding value, try to get a substitute value
+            else if (missingIndexHandler != null) {
+                return missingIndexHandler.apply(index);
+            } else {
+                return formatMissingKey(segment);
+            }
+        });
+    }
+
+    /**
+     * Replaces placeholders with array elements in sequence.
+     *
+     * @param args Variable arguments.
+     * @return The formatted string.
+     */
+    public String formatSequence(final Object... args) {
+        return formatArraySequence(args);
+    }
+
+    /**
+     * Replaces placeholders with iterator elements in sequence.
+     *
+     * @param iterable The iterable.
+     * @return The formatted string.
+     */
+    @Override
+    public String formatSequence(final Iterable<?> iterable) {
+        return super.formatSequence(iterable);
+    }
+
+    /**
+     * Constructs a {@link Map} based on placeholder variables and their corresponding parsed values.
+     *
+     * @param text The string to be parsed, typically the return value of a formatting method.
+     * @return A {@link Map}.
+     */
+    public Map<String, String> matches(final String text) {
+        return matches(text, HashMap::new);
+    }
+
+    /**
+     * Constructs a map or bean instance based on placeholder variables and their corresponding parsed values.
+     *
+     * @param text              The string to be parsed, typically the return value of a formatting method.
+     * @param beanOrMapSupplier A supplier that provides a bean or map, e.g., {@code HashMap::new}.
+     * @param <T>               The type of the returned object.
+     * @return A map or bean instance.
+     */
+    public <T> T matches(final String text, final SupplierX<T> beanOrMapSupplier) {
+        Assert.notNull(beanOrMapSupplier, "beanOrMapSupplier cannot be null");
+        final T object = beanOrMapSupplier.get();
+        if (text == null || object == null || placeholderSegments.isEmpty() || !isMatches(text)) {
+            return object;
+        }
+
+        if (object instanceof Map) {
+            final Map<String, String> map = (Map<String, String>) object;
+            matchesByKey(text, map::put);
+        } else if (BeanKit.isWritableBean(object.getClass())) {
+            matchesByKey(text, (key, value) -> BeanKit.setProperty(object, key, value));
+        }
+        return object;
+    }
+
+    /**
+     * Parses the values at placeholder positions into a string list by placeholder index.
+     *
+     * @param text The string to be parsed, typically the return value of a formatting method.
+     * @return A string list.
+     * @see #matchesIndexed(String, IntFunction)
+     */
+    public List<String> matchesIndexed(final String text) {
+        return matchesIndexed(text, null);
+    }
+
+    /**
+     * Parses the values at placeholder positions into a string list by placeholder index.
+     * <p>
+     * For example, if the template is {@literal "This is between {1} and {2}"}, and the formatted result is
+     * {@literal "This is between 666 and 999"}, since the maximum index is 2, the parsing result will always have 3
+     * elements, and the result will be {@code [null, "666", "999"]}.
+     *
+     * @param text                The string to be parsed, typically the return value of a formatting method.
+     * @param missingIndexHandler A function that returns a default value based on the index when the index position is
+     *                            not found in the collection. This parameter can be {@code null}, and is only effective
+     *                            with the {@link Feature#MATCH_EMPTY_VALUE_TO_DEFAULT_VALUE} strategy.
+     * @return A string list.
+     */
+    public List<String> matchesIndexed(final String text, final IntFunction<String> missingIndexHandler) {
+        if (text == null || placeholderSegments.isEmpty() || !isMatches(text)) {
+            return ListKit.zero();
+        }
+
+        final List<String> params = new ArrayList<>(this.indexedSegmentMaxIdx + 1);
+        // Fill all positions with null values
+        ListKit.setOrPadding(params, this.indexedSegmentMaxIdx, null, null);
+        matchesIndexed(text, params::set, missingIndexHandler);
+        return params;
+    }
+
+    /**
+     * Extracts result values based on the index and the value at the indexed placeholder position.
+     * <p>
+     * For example, if the template is {@literal "This is between {1} and {2}"}, and the formatted result is
+     * {@literal "This is between 666 and 999"}, since the maximum index is 2, the parsing result will always have 3
+     * elements, and the result will be {@code [null, "666", "999"]}.
+     *
+     * @param text                The string to be parsed, typically the return value of a formatting method.
+     * @param idxValueConsumer    A consumer that processes the index and the value at the indexed placeholder position,
+     *                            e.g., {@code (idx, value) -> list.set(idx, value)}.
+     * @param missingIndexHandler A function that returns a default value based on the index when the index position is
+     *                            not found in the collection. This parameter can be {@code null}, and is only effective
+     *                            with the {@link Feature#MATCH_EMPTY_VALUE_TO_DEFAULT_VALUE} strategy.
+     */
+    public void matchesIndexed(
+            final String text,
+            final BiConsumerX<Integer, String> idxValueConsumer,
+            final IntFunction<String> missingIndexHandler) {
+        if (text == null || CollKit.isEmpty(placeholderSegments) || !isMatches(text)) {
+            return;
+        }
+
+        if (missingIndexHandler == null) {
+            matchesByKey(text, (key, value) -> idxValueConsumer.accept(Integer.parseInt(key), value));
+        } else {
+            matchesByKey(text, (key, value) -> idxValueConsumer.accept(Integer.parseInt(key), value), true, segment -> {
+                if ((segment instanceof IndexedSegment)) {
+                    return missingIndexHandler.apply(((IndexedSegment) segment).getIndex());
+                }
+                return getDefaultValue(segment);
+            });
+        }
+    }
+
+    /**
+     * Parses the values at placeholder positions into a string array by placeholder index.
+     *
+     * @param text The string to be parsed, typically the return value of a formatting method.
+     * @return A string array.
+     * @see #matchesIndexed(String, IntFunction)
+     */
+    public String[] matchesIndexedToArray(final String text) {
+        return matchesIndexed(text, null).toArray(Normal.EMPTY_STRING_ARRAY);
+    }
+
+    /**
+     * Parses the values at placeholder positions into a string array by placeholder index.
+     *
+     * @param text                The string to be parsed, typically the return value of a formatting method.
+     * @param missingIndexHandler A function that returns a default value based on the index when the index position is
+     *                            not found in the collection. This parameter can be {@code null}, and is only effective
+     *                            with the {@link Feature#MATCH_EMPTY_VALUE_TO_DEFAULT_VALUE} strategy.
+     * @return A string array.
+     * @see #matchesIndexed(String, IntFunction)
+     */
+    public String[] matchesIndexedToArray(final String text, final IntFunction<String> missingIndexHandler) {
+        return matchesIndexed(text, missingIndexHandler).toArray(Normal.EMPTY_STRING_ARRAY);
+    }
+
+    /**
+     * Parses the values at placeholder positions into a string list in sequence.
+     *
+     * @param text The string to be parsed, typically the return value of a formatting method.
+     * @return A string list.
+     */
+    @Override
+    public List<String> matchesSequence(final String text) {
+        return super.matchesSequence(text);
+    }
+
+    /**
+     * Parses the values at placeholder positions into a string array in sequence.
+     *
+     * @param text The string to be parsed, typically the return value of a formatting method.
+     * @return A string array.
+     */
+    public String[] matchesSequenceToArray(final String text) {
+        return matchesSequence(text).toArray(Normal.EMPTY_STRING_ARRAY);
+    }
+
+    /**
      * Parses the template string into a list of segments.
      *
      * @param template The template string to parse.
@@ -233,342 +569,6 @@ public class NamedPlaceholderString extends StringTemplate {
             addLiteralSegment(isLastLiteralSegment, segments, template.substring(closeCursor));
         }
         return segments;
-    }
-
-    /**
-     * Replaces placeholders with array elements in sequence.
-     *
-     * @param args Variable arguments.
-     * @return The formatted string.
-     */
-    public String formatSequence(final Object... args) {
-        return formatArraySequence(args);
-    }
-
-    /**
-     * Replaces placeholders with raw array elements in sequence.
-     *
-     * @param array A raw type array, e.g., {@code int[]}.
-     * @return The formatted string.
-     */
-    public String formatArraySequence(final Object array) {
-        return formatArraySequence(ArrayKit.wrap(array));
-    }
-
-    /**
-     * Replaces placeholders with array elements in sequence.
-     *
-     * @param array The array.
-     * @return The formatted string.
-     */
-    public String formatArraySequence(final Object[] array) {
-        if (array == null) {
-            return getTemplate();
-        }
-        return formatSequence(Arrays.asList(array));
-    }
-
-    /**
-     * Replaces placeholders with iterator elements in sequence.
-     *
-     * @param iterable The iterable.
-     * @return The formatted string.
-     */
-    @Override
-    public String formatSequence(final Iterable<?> iterable) {
-        return super.formatSequence(iterable);
-    }
-
-    /**
-     * Replaces placeholders with array elements by index.
-     *
-     * @param args Variable arguments.
-     * @return The formatted string.
-     */
-    public String formatIndexed(final Object... args) {
-        return formatArrayIndexed(args);
-    }
-
-    /**
-     * Replaces placeholders with raw array elements by index.
-     *
-     * @param array A raw type array.
-     * @return The formatted string.
-     */
-    public String formatArrayIndexed(final Object array) {
-        return formatArrayIndexed(ArrayKit.wrap(array));
-    }
-
-    /**
-     * Replaces placeholders with array elements by index.
-     *
-     * @param array The array.
-     * @return The formatted string.
-     */
-    public String formatArrayIndexed(final Object[] array) {
-        if (array == null) {
-            return getTemplate();
-        }
-        return formatIndexed(Arrays.asList(array));
-    }
-
-    /**
-     * Replaces placeholders with collection elements by index.
-     *
-     * @param collection The collection elements.
-     * @return The formatted string.
-     */
-    public String formatIndexed(final Collection<?> collection) {
-        return formatIndexed(collection, null);
-    }
-
-    /**
-     * Replaces placeholders with collection elements by index.
-     *
-     * @param collection          The collection elements.
-     * @param missingIndexHandler A handler for when an index is not found in the collection, returns a substitute value
-     *                            based on the index.
-     * @return The formatted string.
-     */
-    public String formatIndexed(final Collection<?> collection, final IntFunction<String> missingIndexHandler) {
-        if (collection == null) {
-            return getTemplate();
-        }
-
-        final int size = collection.size();
-        final boolean isList = collection instanceof List;
-        return formatBySegment(segment -> {
-            int index = ((IndexedSegment) segment).getIndex();
-            if (index < 0) {
-                index += size;
-            }
-            if (index >= 0 && index < size) {
-                if (isList) {
-                    return ((List<?>) collection).get(index);
-                }
-                return CollKit.get(collection, index);
-            }
-            // Index out of bounds, meaning the placeholder has no corresponding value, try to get a substitute value
-            else if (missingIndexHandler != null) {
-                return missingIndexHandler.apply(index);
-            } else {
-                return formatMissingKey(segment);
-            }
-        });
-    }
-
-    /**
-     * Replaces placeholders by querying values from a Bean or Map using the placeholder variable name.
-     *
-     * @param beanOrMap The Bean or Map instance.
-     * @return The formatted string.
-     */
-    public String format(final Object beanOrMap) {
-        if (beanOrMap == null) {
-            return getTemplate();
-        }
-        if (beanOrMap instanceof Map) {
-            return format((Map<String, ?>) beanOrMap);
-        }
-        return format(fieldName -> BeanKit.getProperty(beanOrMap, fieldName));
-    }
-
-    /**
-     * Replaces placeholders by querying values from a Map using the placeholder variable name.
-     *
-     * @param map The map.
-     * @return The formatted string.
-     */
-    public String format(final Map<String, ?> map) {
-        if (null == map) {
-            return getTemplate();
-        }
-        return format(map::get, map::containsKey);
-    }
-
-    /**
-     * Replaces placeholders by querying values from a value supplier using the placeholder variable name.
-     *
-     * @param valueSupplier A function that returns a value based on the placeholder variable name.
-     * @return The formatted string.
-     */
-    public String format(final FunctionX<String, ?> valueSupplier) {
-        if (valueSupplier == null) {
-            return getTemplate();
-        }
-        return formatBySegment(segment -> valueSupplier.apply(segment.getPlaceholder()));
-    }
-
-    /**
-     * Replaces placeholders by querying values from a value supplier using the placeholder variable name.
-     *
-     * @param valueSupplier A function that returns a value based on the placeholder variable name.
-     * @param containsKey   A predicate to check if the placeholder variable name exists, e.g.,
-     *                      {@code map.containsKey(data)}.
-     * @return The formatted string.
-     */
-    public String format(final FunctionX<String, ?> valueSupplier, final PredicateX<String> containsKey) {
-        if (valueSupplier == null || containsKey == null) {
-            return getTemplate();
-        }
-
-        return formatBySegment(segment -> {
-            final String placeholder = segment.getPlaceholder();
-            if (containsKey.test(placeholder)) {
-                return valueSupplier.apply(placeholder);
-            }
-            return formatMissingKey(segment);
-        });
-    }
-
-    /**
-     * Parses the values at placeholder positions into a string array in sequence.
-     *
-     * @param text The string to be parsed, typically the return value of a formatting method.
-     * @return A string array.
-     */
-    public String[] matchesSequenceToArray(final String text) {
-        return matchesSequence(text).toArray(Normal.EMPTY_STRING_ARRAY);
-    }
-
-    /**
-     * Parses the values at placeholder positions into a string list in sequence.
-     *
-     * @param text The string to be parsed, typically the return value of a formatting method.
-     * @return A string list.
-     */
-    @Override
-    public List<String> matchesSequence(final String text) {
-        return super.matchesSequence(text);
-    }
-
-    /**
-     * Parses the values at placeholder positions into a string array by placeholder index.
-     *
-     * @param text The string to be parsed, typically the return value of a formatting method.
-     * @return A string array.
-     * @see #matchesIndexed(String, IntFunction)
-     */
-    public String[] matchesIndexedToArray(final String text) {
-        return matchesIndexed(text, null).toArray(Normal.EMPTY_STRING_ARRAY);
-    }
-
-    /**
-     * Parses the values at placeholder positions into a string array by placeholder index.
-     *
-     * @param text                The string to be parsed, typically the return value of a formatting method.
-     * @param missingIndexHandler A function that returns a default value based on the index when the index position is
-     *                            not found in the collection. This parameter can be {@code null}, and is only effective
-     *                            with the {@link Feature#MATCH_EMPTY_VALUE_TO_DEFAULT_VALUE} strategy.
-     * @return A string array.
-     * @see #matchesIndexed(String, IntFunction)
-     */
-    public String[] matchesIndexedToArray(final String text, final IntFunction<String> missingIndexHandler) {
-        return matchesIndexed(text, missingIndexHandler).toArray(Normal.EMPTY_STRING_ARRAY);
-    }
-
-    /**
-     * Parses the values at placeholder positions into a string list by placeholder index.
-     *
-     * @param text The string to be parsed, typically the return value of a formatting method.
-     * @return A string list.
-     * @see #matchesIndexed(String, IntFunction)
-     */
-    public List<String> matchesIndexed(final String text) {
-        return matchesIndexed(text, null);
-    }
-
-    /**
-     * Parses the values at placeholder positions into a string list by placeholder index.
-     * <p>
-     * For example, if the template is {@literal "This is between {1} and {2}"}, and the formatted result is
-     * {@literal "This is between 666 and 999"}, since the maximum index is 2, the parsing result will always have 3
-     * elements, and the result will be {@code [null, "666", "999"]}.
-     *
-     * @param text                The string to be parsed, typically the return value of a formatting method.
-     * @param missingIndexHandler A function that returns a default value based on the index when the index position is
-     *                            not found in the collection. This parameter can be {@code null}, and is only effective
-     *                            with the {@link Feature#MATCH_EMPTY_VALUE_TO_DEFAULT_VALUE} strategy.
-     * @return A string list.
-     */
-    public List<String> matchesIndexed(final String text, final IntFunction<String> missingIndexHandler) {
-        if (text == null || placeholderSegments.isEmpty() || !isMatches(text)) {
-            return ListKit.zero();
-        }
-
-        final List<String> params = new ArrayList<>(this.indexedSegmentMaxIdx + 1);
-        // Fill all positions with null values
-        ListKit.setOrPadding(params, this.indexedSegmentMaxIdx, null, null);
-        matchesIndexed(text, params::set, missingIndexHandler);
-        return params;
-    }
-
-    /**
-     * Extracts result values based on the index and the value at the indexed placeholder position.
-     * <p>
-     * For example, if the template is {@literal "This is between {1} and {2}"}, and the formatted result is
-     * {@literal "This is between 666 and 999"}, since the maximum index is 2, the parsing result will always have 3
-     * elements, and the result will be {@code [null, "666", "999"]}.
-     *
-     * @param text                The string to be parsed, typically the return value of a formatting method.
-     * @param idxValueConsumer    A consumer that processes the index and the value at the indexed placeholder position,
-     *                            e.g., {@code (idx, value) -> list.set(idx, value)}.
-     * @param missingIndexHandler A function that returns a default value based on the index when the index position is
-     *                            not found in the collection. This parameter can be {@code null}, and is only effective
-     *                            with the {@link Feature#MATCH_EMPTY_VALUE_TO_DEFAULT_VALUE} strategy.
-     */
-    public void matchesIndexed(
-            final String text,
-            final BiConsumerX<Integer, String> idxValueConsumer,
-            final IntFunction<String> missingIndexHandler) {
-        if (text == null || CollKit.isEmpty(placeholderSegments) || !isMatches(text)) {
-            return;
-        }
-
-        if (missingIndexHandler == null) {
-            matchesByKey(text, (key, value) -> idxValueConsumer.accept(Integer.parseInt(key), value));
-        } else {
-            matchesByKey(text, (key, value) -> idxValueConsumer.accept(Integer.parseInt(key), value), true, segment -> {
-                if ((segment instanceof IndexedSegment)) {
-                    return missingIndexHandler.apply(((IndexedSegment) segment).getIndex());
-                }
-                return getDefaultValue(segment);
-            });
-        }
-    }
-
-    /**
-     * Constructs a {@link Map} based on placeholder variables and their corresponding parsed values.
-     *
-     * @param text The string to be parsed, typically the return value of a formatting method.
-     * @return A {@link Map}.
-     */
-    public Map<String, String> matches(final String text) {
-        return matches(text, HashMap::new);
-    }
-
-    /**
-     * Constructs a map or bean instance based on placeholder variables and their corresponding parsed values.
-     *
-     * @param text              The string to be parsed, typically the return value of a formatting method.
-     * @param beanOrMapSupplier A supplier that provides a bean or map, e.g., {@code HashMap::new}.
-     * @param <T>               The type of the returned object.
-     * @return A map or bean instance.
-     */
-    public <T> T matches(final String text, final SupplierX<T> beanOrMapSupplier) {
-        Assert.notNull(beanOrMapSupplier, "beanOrMapSupplier cannot be null");
-        final T object = beanOrMapSupplier.get();
-        if (text == null || object == null || placeholderSegments.isEmpty() || !isMatches(text)) {
-            return object;
-        }
-
-        if (object instanceof Map) {
-            final Map<String, String> map = (Map<String, String>) object;
-            matchesByKey(text, map::put);
-        } else if (BeanKit.isWritableBean(object.getClass())) {
-            matchesByKey(text, (key, value) -> BeanKit.setProperty(object, key, value));
-        }
-        return object;
     }
 
     /**

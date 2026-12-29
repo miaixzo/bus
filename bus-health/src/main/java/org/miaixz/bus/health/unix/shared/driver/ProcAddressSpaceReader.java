@@ -118,6 +118,15 @@ public class ProcAddressSpaceReader implements AutoCloseable {
     }
 
     /**
+     * Closes the address-space file descriptor and releases the page buffer.
+     */
+    @Override
+    public void close() {
+        this.libc.close(this.fd);
+        this.buffer.close();
+    }
+
+    /**
      * Opens the process address space for reading.
      *
      * @param libc     the C library binding
@@ -154,15 +163,24 @@ public class ProcAddressSpaceReader implements AutoCloseable {
     }
 
     /**
-     * Decodes a pointer-sized value from a buffer.
+     * Reads argument and environment strings from their respective pointer arrays.
      *
-     * @param buffer    the buffer to read from
-     * @param offset    the offset within the buffer
-     * @param increment the pointer size in bytes
-     * @return the decoded pointer value
+     * @param argc      the argument count
+     * @param argv      the argument pointer table
+     * @param envp      the environment pointer table
+     * @param increment the target process pointer size
+     * @return the argument list and environment map
      */
-    private static long decodePointer(Memory buffer, long offset, long increment) {
-        return increment == Normal._8 ? buffer.getLong(offset) : Integer.toUnsignedLong(buffer.getInt(offset));
+    public Pair<List<String>, Map<String, String>> readArgsEnv(int argc, long argv, long envp, long increment) {
+        List<String> args = readStrings(argv, argc, increment);
+        Map<String, String> env = new LinkedHashMap<>();
+        for (String entry : readStrings(envp, stringBudget, increment)) {
+            int equal = entry.indexOf(Symbol.C_EQUAL);
+            if (equal > Normal._0) {
+                env.put(entry.substring(Normal._0, equal), entry.substring(equal + Normal._1));
+            }
+        }
+        return Pair.of(args, env);
     }
 
     /**
@@ -211,24 +229,39 @@ public class ProcAddressSpaceReader implements AutoCloseable {
     }
 
     /**
-     * Reads argument and environment strings from their respective pointer arrays.
+     * Decodes a pointer-sized value from a buffer.
      *
-     * @param argc      the argument count
-     * @param argv      the argument pointer table
-     * @param envp      the environment pointer table
-     * @param increment the target process pointer size
-     * @return the argument list and environment map
+     * @param buffer    the buffer to read from
+     * @param offset    the offset within the buffer
+     * @param increment the pointer size in bytes
+     * @return the decoded pointer value
      */
-    public Pair<List<String>, Map<String, String>> readArgsEnv(int argc, long argv, long envp, long increment) {
-        List<String> args = readStrings(argv, argc, increment);
-        Map<String, String> env = new LinkedHashMap<>();
-        for (String entry : readStrings(envp, stringBudget, increment)) {
-            int equal = entry.indexOf(Symbol.C_EQUAL);
-            if (equal > Normal._0) {
-                env.put(entry.substring(Normal._0, equal), entry.substring(equal + Normal._1));
-            }
+    private static long decodePointer(Memory buffer, long offset, long increment) {
+        return increment == Normal._8 ? buffer.getLong(offset) : Integer.toUnsignedLong(buffer.getInt(offset));
+    }
+
+    /**
+     * Ensures that the requested bytes were filled by a native read.
+     *
+     * @param addr   the first address to access
+     * @param needed the number of bytes needed
+     * @return whether the bytes are available
+     */
+    private boolean ensureBuffered(long addr, int needed) {
+        long offset = addr - bufStart;
+        if (addr >= bufStart && offset >= Normal._0 && offset <= validBytes - needed) {
+            return true;
         }
-        return Pair.of(args, env);
+        this.validBytes = Normal._0;
+        long newStart = Math.floorDiv(addr, this.pageSize) * this.pageSize;
+        ssize_t result = this.libc.pread(this.fd, this.buffer, this.bufSize, new NativeLong(newStart));
+        if (result.longValue() < addr - newStart + needed) {
+            Logger.debug(false, "Health", "Failed to read page from address space: {} bytes read", result.longValue());
+            return false;
+        }
+        this.bufStart = newStart;
+        this.validBytes = Math.min(result.longValue(), buffer.size());
+        return true;
     }
 
     /**
@@ -267,39 +300,6 @@ public class ProcAddressSpaceReader implements AutoCloseable {
             from += count;
         }
         return strings;
-    }
-
-    /**
-     * Ensures that the requested bytes were filled by a native read.
-     *
-     * @param addr   the first address to access
-     * @param needed the number of bytes needed
-     * @return whether the bytes are available
-     */
-    private boolean ensureBuffered(long addr, int needed) {
-        long offset = addr - bufStart;
-        if (addr >= bufStart && offset >= Normal._0 && offset <= validBytes - needed) {
-            return true;
-        }
-        this.validBytes = Normal._0;
-        long newStart = Math.floorDiv(addr, this.pageSize) * this.pageSize;
-        ssize_t result = this.libc.pread(this.fd, this.buffer, this.bufSize, new NativeLong(newStart));
-        if (result.longValue() < addr - newStart + needed) {
-            Logger.debug(false, "Health", "Failed to read page from address space: {} bytes read", result.longValue());
-            return false;
-        }
-        this.bufStart = newStart;
-        this.validBytes = Math.min(result.longValue(), buffer.size());
-        return true;
-    }
-
-    /**
-     * Closes the address-space file descriptor and releases the page buffer.
-     */
-    @Override
-    public void close() {
-        this.libc.close(this.fd);
-        this.buffer.close();
     }
 
 }

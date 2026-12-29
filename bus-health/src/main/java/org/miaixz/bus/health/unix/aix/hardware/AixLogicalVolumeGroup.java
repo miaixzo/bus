@@ -64,6 +64,34 @@ public final class AixLogicalVolumeGroup extends AbstractLogicalVolumeGroup {
     }
 
     /**
+     * Parses the output of {@code lsvg -p}, {@code lsvg -l} or {@code lspv -l}, which print a {@code name:} line for
+     * each volume group or physical volume asked about, then a heading row, then one row per volume whose first column
+     * is its name.
+     *
+     * @param lines   the lines the command printed
+     * @param heading the start of the heading row, which is skipped
+     * @return the names in the first column, keyed by the section they appear under
+     */
+    static Map<String, Set<String>> parseSections(List<String> lines, String heading) {
+        Map<String, Set<String>> sections = new LinkedHashMap<>();
+        Set<String> current = null;
+        for (String line : lines) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            if (trimmed.endsWith(Symbol.COLON) && !trimmed.contains(Symbol.SPACE)) {
+                current = sections.computeIfAbsent(
+                        trimmed.substring(Normal._0, trimmed.length() - Normal._1),
+                        k -> new LinkedHashSet<>());
+            } else if (current != null && !isHeading(trimmed, heading)) {
+                current.add(Pattern.SPACES_PATTERN.split(trimmed, 2)[0]);
+            }
+        }
+        return sections;
+    }
+
+    /**
      * Reads the active volume groups through the given command runner. Package-private for testing.
      * <p>
      * {@code lsvg -o} names the volume groups that are varied on, and {@code lsvg -p} and {@code lsvg -l}, given all of
@@ -113,34 +141,6 @@ public final class AixLogicalVolumeGroup extends AbstractLogicalVolumeGroup {
             groups.add(new AixLogicalVolumeGroup(vg, lvMap, pvs));
         }
         return groups;
-    }
-
-    /**
-     * Parses the output of {@code lsvg -p}, {@code lsvg -l} or {@code lspv -l}, which print a {@code name:} line for
-     * each volume group or physical volume asked about, then a heading row, then one row per volume whose first column
-     * is its name.
-     *
-     * @param lines   the lines the command printed
-     * @param heading the start of the heading row, which is skipped
-     * @return the names in the first column, keyed by the section they appear under
-     */
-    static Map<String, Set<String>> parseSections(List<String> lines, String heading) {
-        Map<String, Set<String>> sections = new LinkedHashMap<>();
-        Set<String> current = null;
-        for (String line : lines) {
-            String trimmed = line.trim();
-            if (trimmed.isEmpty()) {
-                continue;
-            }
-            if (trimmed.endsWith(Symbol.COLON) && !trimmed.contains(Symbol.SPACE)) {
-                current = sections.computeIfAbsent(
-                        trimmed.substring(Normal._0, trimmed.length() - Normal._1),
-                        k -> new LinkedHashSet<>());
-            } else if (current != null && !isHeading(trimmed, heading)) {
-                current.add(Pattern.SPACES_PATTERN.split(trimmed, 2)[0]);
-            }
-        }
-        return sections;
     }
 
     /**

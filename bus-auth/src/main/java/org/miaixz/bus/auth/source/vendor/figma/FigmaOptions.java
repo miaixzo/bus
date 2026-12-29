@@ -123,6 +123,37 @@ public record FigmaOptions(Vendor.Id vendor, Vendor.Variant variant, String clie
     }
 
     /**
+     * Returns the SCIM Tenant ID only for the manifest-owned tenant path template.
+     *
+     * @return Tenant ID for SCIM or empty for browser login
+     */
+    @Override
+    public Optional<String> templateTenant() {
+        return FigmaManifest.SCIM.equals(variant) ? Optional.of(clientId) : Optional.empty();
+    }
+
+    /**
+     * Returns a diagnostic representation without app, credential, or callback values.
+     *
+     * @return redacted options description
+     */
+    @Override
+    public String toString() {
+        return "FigmaOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
+                + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<FigmaOptions> type() {
+        return FigmaOptions.class;
+    }
+
+    /**
      * Validates one credential-free absolute HTTPS callback without changing its lexical value.
      *
      * @param value registered callback URI
@@ -141,37 +172,6 @@ public record FigmaOptions(Vendor.Id vendor, Vendor.Variant variant, String clie
         } catch (URISyntaxException cause) {
             throw new ValidateException("Figma redirect URI is invalid", cause);
         }
-    }
-
-    /**
-     * Returns the SCIM Tenant ID only for the manifest-owned tenant path template.
-     *
-     * @return Tenant ID for SCIM or empty for browser login
-     */
-    @Override
-    public Optional<String> templateTenant() {
-        return FigmaManifest.SCIM.equals(variant) ? Optional.of(clientId) : Optional.empty();
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<FigmaOptions> type() {
-        return FigmaOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic representation without app, credential, or callback values.
-     *
-     * @return redacted options description
-     */
-    @Override
-    public String toString() {
-        return "FigmaOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
-                + Symbol.C_BRACKET_RIGHT;
     }
 
 }

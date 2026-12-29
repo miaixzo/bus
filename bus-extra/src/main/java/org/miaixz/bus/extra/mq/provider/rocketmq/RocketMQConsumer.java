@@ -81,36 +81,24 @@ public class RocketMQConsumer implements Consumer {
     }
 
     /**
-     * Sets the topic for consumption and subscribes the consumer to it. By default, it subscribes to all tags ('*')
-     * within the specified topic.
+     * Closes the underlying RocketMQ push consumer and releases all associated resources. This method ensures that the
+     * consumer is properly shut down.
      *
-     * @param topic The name of the topic to subscribe to.
-     * @return This consumer object, supporting chained calls.
-     * @throws MQueueException if subscribing to the topic fails due to an underlying RocketMQ client exception.
+     * @throws IOException if an I/O error occurs during closing (though RocketMQ shutdown typically handles this
+     *                     internally).
      */
-    public RocketMQConsumer setTopic(final String topic) {
+    @Override
+    public void close() throws IOException {
         final long startedAt = System.nanoTime();
-        Logger.info(true, "Extra", "RocketMQ topic subscription started: topic={}", topic);
-        try {
-            this.consumer.subscribe(topic, Symbol.STAR);
-            Logger.info(
-                    false,
-                    "Extra",
-                    "RocketMQ topic subscription registered: topic={}, elapsedMs={}",
-                    topic,
-                    (System.nanoTime() - startedAt) / 1_000_000L);
-        } catch (final MQClientException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "RocketMQ topic subscription failed: topic={}, exception={}, elapsedMs={}",
-                    topic,
-                    e.getClass().getSimpleName(),
-                    (System.nanoTime() - startedAt) / 1_000_000L);
-            throw new MQueueException(e);
+        Logger.debug(true, "Extra", "RocketMQ consumer close requested");
+        if (null != this.consumer) {
+            this.consumer.shutdown();
         }
-        return this;
+        Logger.debug(
+                false,
+                "Extra",
+                "RocketMQ consumer closed: elapsedMs={}",
+                (System.nanoTime() - startedAt) / 1_000_000L);
     }
 
     /**
@@ -147,24 +135,36 @@ public class RocketMQConsumer implements Consumer {
     }
 
     /**
-     * Closes the underlying RocketMQ push consumer and releases all associated resources. This method ensures that the
-     * consumer is properly shut down.
+     * Sets the topic for consumption and subscribes the consumer to it. By default, it subscribes to all tags ('*')
+     * within the specified topic.
      *
-     * @throws IOException if an I/O error occurs during closing (though RocketMQ shutdown typically handles this
-     *                     internally).
+     * @param topic The name of the topic to subscribe to.
+     * @return This consumer object, supporting chained calls.
+     * @throws MQueueException if subscribing to the topic fails due to an underlying RocketMQ client exception.
      */
-    @Override
-    public void close() throws IOException {
+    public RocketMQConsumer setTopic(final String topic) {
         final long startedAt = System.nanoTime();
-        Logger.debug(true, "Extra", "RocketMQ consumer close requested");
-        if (null != this.consumer) {
-            this.consumer.shutdown();
+        Logger.info(true, "Extra", "RocketMQ topic subscription started: topic={}", topic);
+        try {
+            this.consumer.subscribe(topic, Symbol.STAR);
+            Logger.info(
+                    false,
+                    "Extra",
+                    "RocketMQ topic subscription registered: topic={}, elapsedMs={}",
+                    topic,
+                    (System.nanoTime() - startedAt) / 1_000_000L);
+        } catch (final MQClientException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "RocketMQ topic subscription failed: topic={}, exception={}, elapsedMs={}",
+                    topic,
+                    e.getClass().getSimpleName(),
+                    (System.nanoTime() - startedAt) / 1_000_000L);
+            throw new MQueueException(e);
         }
-        Logger.debug(
-                false,
-                "Extra",
-                "RocketMQ consumer closed: elapsedMs={}",
-                (System.nanoTime() - startedAt) / 1_000_000L);
+        return this;
     }
 
 }

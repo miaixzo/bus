@@ -95,28 +95,19 @@ public class Context extends org.miaixz.bus.core.Context {
     }
 
     /**
+     * Clear mapper configuration for current thread.
+     */
+    public static void clearMapperConfig() {
+        MAPPER_CONFIG.remove();
+    }
+
+    /**
      * Get mapper configuration for current thread.
      *
      * @return the mapper configuration, or null if not set
      */
     public static MapperConfig getMapperConfig() {
         return MAPPER_CONFIG.get();
-    }
-
-    /**
-     * Set mapper configuration for current thread.
-     *
-     * @param config the mapper configuration
-     */
-    public static void setMapperConfig(MapperConfig config) {
-        MAPPER_CONFIG.set(config);
-    }
-
-    /**
-     * Clear mapper configuration for current thread.
-     */
-    public static void clearMapperConfig() {
-        MAPPER_CONFIG.remove();
     }
 
     /**
@@ -158,35 +149,6 @@ public class Context extends org.miaixz.bus.core.Context {
             } else {
                 clearMapperConfig();
             }
-        }
-    }
-
-    /**
-     * Set tenant ID for current thread (simplified API).
-     *
-     * @param tenantId     the tenant ID
-     * @param ignoreTables the tables to ignore tenant filtering (optional)
-     */
-    public static void setTenantId(String tenantId, String... ignoreTables) {
-        MapperConfig config = getMapperConfig();
-        if (config == null) {
-            config = new MapperConfig();
-            setMapperConfig(config);
-        }
-
-        // Create or update tenant config
-        TenantConfig tenantConfig = config.getTenant();
-        if (tenantConfig == null) {
-            tenantConfig = TenantConfig.builder().column("tenant_id").provider(() -> tenantId).build();
-            config.setTenant(tenantConfig);
-        } else {
-            // Update existing config with new tenant ID
-            tenantConfig = TenantConfig.builder().mode(tenantConfig.getMode()).column(tenantConfig.getColumn())
-                    .ignore(tenantConfig.getIgnore()).ignoreMappers(tenantConfig.getIgnoreMappers())
-                    .affixPrefix(tenantConfig.getAffixPrefix()).affixSuffix(tenantConfig.getAffixSuffix())
-                    .enableSqlCache(tenantConfig.isEnableSqlCache()).required(tenantConfig.isRequired())
-                    .provider(() -> tenantId).build();
-            config.setTenant(tenantConfig);
         }
     }
 
@@ -250,6 +212,44 @@ public class Context extends org.miaixz.bus.core.Context {
                             .ignore(tenantConfig.getIgnore()).ignoreMappers(tenantConfig.getIgnoreMappers())
                             .affixPrefix(prefix).affixSuffix(suffix).enableSqlCache(tenantConfig.isEnableSqlCache())
                             .required(tenantConfig.isRequired()).provider(tenantConfig.getProvider()).build());
+        }
+    }
+
+    /**
+     * Set mapper configuration for current thread.
+     *
+     * @param config the mapper configuration
+     */
+    public static void setMapperConfig(MapperConfig config) {
+        MAPPER_CONFIG.set(config);
+    }
+
+    /**
+     * Set tenant ID for current thread (simplified API).
+     *
+     * @param tenantId     the tenant ID
+     * @param ignoreTables the tables to ignore tenant filtering (optional)
+     */
+    public static void setTenantId(String tenantId, String... ignoreTables) {
+        MapperConfig config = getMapperConfig();
+        if (config == null) {
+            config = new MapperConfig();
+            setMapperConfig(config);
+        }
+
+        // Create or update tenant config
+        TenantConfig tenantConfig = config.getTenant();
+        if (tenantConfig == null) {
+            tenantConfig = TenantConfig.builder().column("tenant_id").provider(() -> tenantId).build();
+            config.setTenant(tenantConfig);
+        } else {
+            // Update existing config with new tenant ID
+            tenantConfig = TenantConfig.builder().mode(tenantConfig.getMode()).column(tenantConfig.getColumn())
+                    .ignore(tenantConfig.getIgnore()).ignoreMappers(tenantConfig.getIgnoreMappers())
+                    .affixPrefix(tenantConfig.getAffixPrefix()).affixSuffix(tenantConfig.getAffixSuffix())
+                    .enableSqlCache(tenantConfig.isEnableSqlCache()).required(tenantConfig.isRequired())
+                    .provider(() -> tenantId).build();
+            config.setTenant(tenantConfig);
         }
     }
 
@@ -319,13 +319,13 @@ public class Context extends org.miaixz.bus.core.Context {
             }
 
             /**
-             * Configure tenant settings.
+             * Configures prefix and suffix rewrite rules.
              *
-             * @param tenant the tenant configuration
+             * @param affix affix rule configuration
              * @return this builder
              */
-            public Builder tenant(TenantConfig tenant) {
-                config.setTenant(tenant);
+            public Builder affix(AffixRuleConfig affix) {
+                config.setAffix(affix);
                 return this;
             }
 
@@ -341,6 +341,15 @@ public class Context extends org.miaixz.bus.core.Context {
             }
 
             /**
+             * Build the configuration.
+             *
+             * @return the mapper configuration
+             */
+            public MapperConfig build() {
+                return config;
+            }
+
+            /**
              * Configure populate settings.
              *
              * @param populate the populate configuration
@@ -348,6 +357,17 @@ public class Context extends org.miaixz.bus.core.Context {
              */
             public Builder populate(PopulateConfig populate) {
                 config.setPopulate(populate);
+                return this;
+            }
+
+            /**
+             * Configure tenant settings.
+             *
+             * @param tenant the tenant configuration
+             * @return this builder
+             */
+            public Builder tenant(TenantConfig tenant) {
+                config.setTenant(tenant);
                 return this;
             }
 
@@ -360,26 +380,6 @@ public class Context extends org.miaixz.bus.core.Context {
             public Builder visible(VisibleConfig visible) {
                 config.setVisible(visible);
                 return this;
-            }
-
-            /**
-             * Configures prefix and suffix rewrite rules.
-             *
-             * @param affix affix rule configuration
-             * @return this builder
-             */
-            public Builder affix(AffixRuleConfig affix) {
-                config.setAffix(affix);
-                return this;
-            }
-
-            /**
-             * Build the configuration.
-             *
-             * @return the mapper configuration
-             */
-            public MapperConfig build() {
-                return config;
             }
 
         }

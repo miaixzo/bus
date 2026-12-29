@@ -496,317 +496,6 @@ public class WebSocketSession implements Session {
     }
 
     /**
-     * Applies the session read timeout at upgrade ownership transfer. Zero clears any HTTP drain timeout retained by
-     * the reused source.
-     *
-     * @param source  upgraded connection source
-     * @param timeout WebSocket timeout policy
-     * @return the same configured source
-     */
-    private static Source configureSource(final Source source, final Timeout timeout) {
-        final Source current = require(source, "WebSocket source");
-        current.timeout().timeout(require(timeout, "WebSocket timeout").read());
-        return current;
-    }
-
-    /**
-     * Applies the session write timeout at upgrade ownership transfer.
-     *
-     * @param sink    upgraded connection sink
-     * @param timeout WebSocket timeout policy
-     * @return the same configured sink
-     */
-    private static Sink configureSink(final Sink sink, final Timeout timeout) {
-        final Sink current = require(sink, "WebSocket sink");
-        current.timeout().timeout(require(timeout, "WebSocket timeout").write());
-        return current;
-    }
-
-    /**
-     * Completes one entry according to the selected terminal kind.
-     *
-     * @param entry       outbound entry reaching a terminal state
-     * @param termination terminal kind
-     * @param cause       completion cause
-     */
-    private static void completeEntry(final OutboundEntry entry, final Termination termination, final Throwable cause) {
-        if (termination == Termination.CANCEL) {
-            entry.cancel(cause);
-        } else {
-            entry.fail(cause);
-        }
-    }
-
-    /**
-     * Closes one resource while retaining the first failure.
-     *
-     * @param resource closeable resource, or {@code null}
-     * @param failure  current first failure
-     * @param name     resource name
-     * @return first failure
-     */
-    private static RuntimeException closeResource(
-            final AutoCloseable resource,
-            final RuntimeException failure,
-            final String name) {
-        RuntimeException current = failure;
-        if (resource == null) {
-            return current;
-        }
-        try {
-            resource.close();
-        } catch (final Exception e) {
-            final RuntimeException next = e instanceof RuntimeException runtime ? runtime
-                    : new InternalException("Unable to close " + name, e);
-            if (current == null) {
-                current = next;
-            } else if (current != next) {
-                current.addSuppressed(next);
-            }
-        }
-        return current;
-    }
-
-    /**
-     * Closes a connection lease while retaining the first cleanup failure.
-     *
-     * @param resource connection lease
-     * @param failure  current first failure
-     * @return first failure
-     */
-    private static RuntimeException closeLease(final ConnectionLease resource, final RuntimeException failure) {
-        RuntimeException current = failure;
-        if (resource == null) {
-            return current;
-        }
-        try {
-            resource.close();
-        } catch (final RuntimeException e) {
-            if (current == null) {
-                current = e;
-            } else if (current != e) {
-                current.addSuppressed(e);
-            }
-        }
-        return current;
-    }
-
-    /**
-     * Cancels and clears one dispatch handle reference.
-     *
-     * @param reference handle reference
-     */
-    private static void cancelHandle(final AtomicReference<DispatchHandle> reference) {
-        final DispatchHandle handle = reference.getAndSet(null);
-        if (handle != null) {
-            handle.cancel();
-        }
-    }
-
-    /**
-     * Calculates complete frame wire bytes including header and optional mask.
-     *
-     * @param frame  frame whose physical wire size is calculated
-     * @param masked mask flag
-     * @return complete wire bytes
-     */
-    private static long wireBytes(final WebSocketFrame frame, final boolean masked) {
-        final long payloadBytes = frame.payload().size();
-        final long lengthBytes = payloadBytes <= Builder.WEBSOCKET_CONTROL_PAYLOAD_MAX_BYTES ? Normal.LONG_ZERO
-                : payloadBytes <= Normal._65535 ? Short.BYTES : Long.BYTES;
-        return Normal._2 + lengthBytes + (masked ? Normal._4 : Normal._0) + payloadBytes;
-    }
-
-    /**
-     * Parses one already validated close frame.
-     *
-     * @param frame close frame
-     * @return close description
-     */
-    private static WebSocketClose parseClose(final WebSocketFrame frame) {
-        final byte[] payload = frame.payload().toByteArray();
-        if (payload.length == Normal._0) {
-            return WebSocketClose.of((int) Normal.KILO, Normal.EMPTY);
-        }
-        if (payload.length == Normal._1) {
-            throw new ProtocolException("Invalid WebSocket close payload");
-        }
-        final int code = (payload[Normal._0] & Builder.UNSIGNED_BYTE_MASK) << Byte.SIZE
-                | payload[Normal._1] & Builder.UNSIGNED_BYTE_MASK;
-        final String reason = decodeUtf8(payload, Short.BYTES, payload.length - Short.BYTES);
-        try {
-            return WebSocketClose.of(code, reason);
-        } catch (final ValidateException e) {
-            throw new ProtocolException("Invalid WebSocket close frame", e);
-        }
-    }
-
-    /**
-     * Strictly decodes complete text message bytes.
-     *
-     * @param value bytes
-     * @return decoded text
-     */
-    private static String decodeUtf8(final ByteString value) {
-        return decodeUtf8(value.toByteArray(), Normal._0, value.size());
-    }
-
-    /**
-     * Strictly decodes a UTF-8 byte range.
-     *
-     * @param value  bytes
-     * @param offset range offset
-     * @param length range length
-     * @return decoded text
-     */
-    private static String decodeUtf8(final byte[] value, final int offset, final int length) {
-        try {
-            return Charset.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(value, offset, length))
-                    .toString();
-        } catch (final CharacterCodingException e) {
-            throw new ValidateException("WebSocket text must be valid UTF-8", e);
-        }
-    }
-
-    /**
-     * Selects a close code for a reader failure.
-     *
-     * @param cause failure
-     * @return close code
-     */
-    private static int failureCloseCode(final Throwable cause) {
-        final String message = cause.getMessage() == null ? Normal.EMPTY : StringKit.toLowerCase(cause.getMessage());
-        if (message.contains("too large") || message.contains("size")) {
-            return Builder.WEBSOCKET_CLOSE_MESSAGE_TOO_LARGE;
-        }
-        if (message.contains(StringKit.toLowerCase(Charset.DEFAULT_UTF_8))) {
-            return Builder.WEBSOCKET_CLOSE_INVALID_PAYLOAD;
-        }
-        if (cause instanceof ProtocolException || cause instanceof ValidateException) {
-            return Builder.WEBSOCKET_CLOSE_PROTOCOL_ERROR;
-        }
-        return Builder.WEBSOCKET_CLOSE_INTERNAL_ERROR;
-    }
-
-    /**
-     * Validates text accepted by the String send overload.
-     *
-     * @param text text accepted by the String send API
-     * @return encoded text
-     */
-    private static ByteString validateSendText(final String text) {
-        if (StringKit.isBlank(text) || StringKit.containsAny(text, Symbol.C_CR, Symbol.C_LF)) {
-            throw new ValidateException("WebSocket text must be non-blank and single-line");
-        }
-        return ByteString.encodeUtf8(text);
-    }
-
-    /**
-     * Builds a complete compatibility timeout policy from a legacy ping interval.
-     *
-     * @param ping ping interval
-     * @return complete timeout policy
-     */
-    private static Timeout timeout(final Duration ping) {
-        return Timeout.builder().ping(require(ping, "WebSocket ping interval")).build();
-    }
-
-    /**
-     * Validates a dispatch key only for sessions with native transport.
-     *
-     * @param value    dispatch key
-     * @param required whether a key is required
-     * @return validated key or null
-     */
-    private static String validateDispatchKey(final String value, final boolean required) {
-        if (!required && value == null) {
-            return null;
-        }
-        if (StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF)) {
-            throw new ValidateException("WebSocket dispatch key must be non-blank and single-line");
-        }
-        return value.trim();
-    }
-
-    /**
-     * Creates a compatibility dispatch key.
-     *
-     * @param address session address
-     * @return dispatch key
-     */
-    private static String defaultDispatchKey(final Address address) {
-        final Address checked = require(address, "WebSocket address");
-        return "websocket:" + checked.host() + Symbol.COLON + checked.port();
-    }
-
-    /**
-     * Creates default session attributes.
-     *
-     * @param observer observer stored in the default attribute map
-     * @return default attributes
-     */
-    private static Map<String, Object> defaultAttributes(final EventObserver observer) {
-        return Map.of(Builder.ATTRIBUTE_OBSERVER, EventObserver.safe(observer));
-    }
-
-    /**
-     * Copies session attributes and installs the session observer.
-     *
-     * @param source   source attributes
-     * @param observer observer installed into the copied attributes
-     * @return immutable attributes
-     */
-    private static Map<String, Object> attributes(final Map<String, Object> source, final EventObserver observer) {
-        final LinkedHashMap<String, Object> result = new LinkedHashMap<>();
-        if (source != null) {
-            source.forEach((key, value) -> {
-                if (key != null && value != null) {
-                    result.put(key, value);
-                }
-            });
-        }
-        result.put(Builder.ATTRIBUTE_OBSERVER, EventObserver.safe(observer));
-        return Map.copyOf(result);
-    }
-
-    /**
-     * Combines a terminal cause with an optional cleanup failure.
-     *
-     * @param cause   terminal cause
-     * @param cleanup cleanup failure
-     * @return combined cause
-     */
-    private static Throwable combine(final Throwable cause, final RuntimeException cleanup) {
-        if (cause == null) {
-            return cleanup;
-        }
-        if (cleanup != null && cleanup != cause) {
-            cause.addSuppressed(cleanup);
-        }
-        return cause;
-    }
-
-    /**
-     * No-operation callback used as an idempotent cancellation-registration sentinel.
-     */
-    private static void noop() {
-        // No operation.
-    }
-
-    /**
-     * Validates required references.
-     *
-     * @param value reference to validate
-     * @param name  field name
-     * @param <T>   value type
-     * @return the validated reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
      * Returns the address.
      *
      * @return address
@@ -816,12 +505,45 @@ public class WebSocketSession implements Session {
     }
 
     /**
-     * Returns the endpoint role.
+     * Returns immutable session attributes.
      *
-     * @return endpoint role
+     * @return session attributes
      */
-    public WebSocketRole role() {
-        return role;
+    @Override
+    public Map<String, Object> attributes() {
+        return attributes;
+    }
+
+    /**
+     * Cancels this session and all active native work.
+     *
+     * @return true when this invocation selected the terminal path
+     */
+    @Override
+    public boolean cancel() {
+        return terminate(Termination.CANCEL, new CancellationException("WebSocket session was cancelled"));
+    }
+
+    /**
+     * Starts a normal close handshake.
+     *
+     * @return true when this invocation moved the session to closing
+     */
+    @Override
+    public boolean close() {
+        return close((int) Normal.KILO, Normal.EMPTY);
+    }
+
+    /**
+     * Creates a lazy binary send Call.
+     *
+     * @param payload binary message payload to send
+     * @return lazy send Call
+     */
+    @Override
+    public Call<Void> send(final Payload payload) {
+        final Payload checked = require(payload, "WebSocket payload");
+        return outboundCall("websocket-send", EntryKind.APPLICATION, () -> binaryFrame(checked));
     }
 
     /**
@@ -834,14 +556,35 @@ public class WebSocketSession implements Session {
     }
 
     /**
-     * Returns complete reserved outbound wire bytes.
+     * Starts a close handshake with an explicit close description.
      *
-     * @return queued bytes
+     * @param code   close code
+     * @param reason close reason
+     * @return true when this invocation moved the session to closing
      */
-    public long queueSize() {
-        synchronized (outboundLock) {
-            return queuedBytes;
+    public boolean close(final int code, final String reason) {
+        final WebSocketClose close = WebSocketClose.of(code, reason);
+        if (!beginClosing()) {
+            return false;
         }
+        Logger.info(
+                true,
+                "Fabric",
+                "WebSocket session close started: scheme={}, host={}, port={}, code={}",
+                address.scheme(),
+                address.host(),
+                address.port(),
+                close.code());
+        if (writer == null) {
+            terminate(Termination.CLOSE, null);
+            return true;
+        }
+        try {
+            enqueueClose(WebSocketFrame.close(close.code(), close.reason()));
+        } catch (final RuntimeException e) {
+            terminate(Termination.FAIL, e);
+        }
+        return true;
     }
 
     /**
@@ -854,12 +597,25 @@ public class WebSocketSession implements Session {
     }
 
     /**
-     * Returns sent ping count.
+     * Creates a lazy ping Call.
      *
-     * @return sent ping count
+     * @param payload ping payload
+     * @return lazy ping Call
      */
-    public int sentPingCount() {
-        return ping.sent();
+    public Call<Void> ping(final ByteString payload) {
+        final ByteString checked = require(payload, "WebSocket ping payload");
+        return outboundCall(Builder.WEBSOCKET_PING, EntryKind.PING, () -> pingFrame(checked));
+    }
+
+    /**
+     * Returns complete reserved outbound wire bytes.
+     *
+     * @return queued bytes
+     */
+    public long queueSize() {
+        synchronized (outboundLock) {
+            return queuedBytes;
+        }
     }
 
     /**
@@ -881,15 +637,12 @@ public class WebSocketSession implements Session {
     }
 
     /**
-     * Creates a lazy binary send Call.
+     * Returns the endpoint role.
      *
-     * @param payload binary message payload to send
-     * @return lazy send Call
+     * @return endpoint role
      */
-    @Override
-    public Call<Void> send(final Payload payload) {
-        final Payload checked = require(payload, "WebSocket payload");
-        return outboundCall("websocket-send", EntryKind.APPLICATION, () -> binaryFrame(checked));
+    public WebSocketRole role() {
+        return role;
     }
 
     /**
@@ -929,88 +682,85 @@ public class WebSocketSession implements Session {
     }
 
     /**
-     * Creates a lazy ping Call.
+     * Returns sent ping count.
      *
-     * @param payload ping payload
-     * @return lazy ping Call
+     * @return sent ping count
      */
-    public Call<Void> ping(final ByteString payload) {
-        final ByteString checked = require(payload, "WebSocket ping payload");
-        return outboundCall(Builder.WEBSOCKET_PING, EntryKind.PING, () -> pingFrame(checked));
+    public int sentPingCount() {
+        return ping.sent();
     }
 
     /**
-     * Starts a normal close handshake.
-     *
-     * @return true when this invocation moved the session to closing
+     * Completes the terminal action selected by a flushed close entry.
      */
-    @Override
-    public boolean close() {
-        return close((int) Normal.KILO, Normal.EMPTY);
-    }
-
-    /**
-     * Starts a close handshake with an explicit close description.
-     *
-     * @param code   close code
-     * @param reason close reason
-     * @return true when this invocation moved the session to closing
-     */
-    public boolean close(final int code, final String reason) {
-        final WebSocketClose close = WebSocketClose.of(code, reason);
-        if (!beginClosing()) {
-            return false;
-        }
-        Logger.info(
-                true,
-                "Fabric",
-                "WebSocket session close started: scheme={}, host={}, port={}, code={}",
-                address.scheme(),
-                address.host(),
-                address.port(),
-                close.code());
-        if (writer == null) {
+    private void afterCloseWritten() {
+        final Throwable failure = state.failureAfterClose();
+        if (failure != null) {
+            terminate(Termination.FAIL, failure);
+        } else if (state.peerCloseWasReceived() || reader == null) {
             terminate(Termination.CLOSE, null);
-            return true;
+        } else {
+            scheduleCloseTimeout();
         }
-        try {
-            enqueueClose(WebSocketFrame.close(close.code(), close.reason()));
-        } catch (final RuntimeException e) {
-            terminate(Termination.FAIL, e);
+    }
+
+    /**
+     * Copies session attributes and installs the session observer.
+     *
+     * @param source   source attributes
+     * @param observer observer installed into the copied attributes
+     * @return immutable attributes
+     */
+    private static Map<String, Object> attributes(final Map<String, Object> source, final EventObserver observer) {
+        final LinkedHashMap<String, Object> result = new LinkedHashMap<>();
+        if (source != null) {
+            source.forEach((key, value) -> {
+                if (key != null && value != null) {
+                    result.put(key, value);
+                }
+            });
         }
-        return true;
+        result.put(Builder.ATTRIBUTE_OBSERVER, EventObserver.safe(observer));
+        return Map.copyOf(result);
     }
 
     /**
-     * Cancels this session and all active native work.
+     * Waits for an entry using the shared thread coordinator.
      *
-     * @return true when this invocation selected the terminal path
+     * @param entry outbound entry whose completion is awaited
      */
-    @Override
-    public boolean cancel() {
-        return terminate(Termination.CANCEL, new CancellationException("WebSocket session was cancelled"));
+    private void awaitEntry(final OutboundEntry entry) {
+        while (!entry.terminal()) {
+            if (!ThreadKit.sleep(ENTRY_WAIT_MILLIS)) {
+                throw new CancellationException("Interrupted while waiting for WebSocket entry");
+            }
+        }
+        final Throwable cause = entry.cause();
+        if (entry.state() == EntryState.CANCELLED) {
+            final CancellationException cancelled = new CancellationException("WebSocket entry was cancelled");
+            if (cause != null) {
+                cancelled.initCause(cause);
+            }
+            throw cancelled;
+        }
+        if (entry.state() == EntryState.FAILED) {
+            if (cause instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            if (cause instanceof Error error) {
+                throw error;
+            }
+            throw new InternalException("WebSocket entry failed", cause);
+        }
     }
 
     /**
-     * Returns immutable session attributes.
+     * Moves the session to closing when legal.
      *
-     * @return session attributes
+     * @return true when state changed
      */
-    @Override
-    public Map<String, Object> attributes() {
-        return attributes;
-    }
-
-    /**
-     * Creates a lazy outbound Call.
-     *
-     * @param name    Call name
-     * @param kind    entry kind
-     * @param factory frame factory executed after Call start
-     * @return lazy outbound Call
-     */
-    private Call<Void> outboundCall(final String name, final EntryKind kind, final SupplierX<WebSocketFrame> factory) {
-        return new OutboundCall(name, kind, factory);
+    private boolean beginClosing() {
+        return !terminalNotified.get() && scope.closing();
     }
 
     /**
@@ -1039,179 +789,280 @@ public class WebSocketSession implements Session {
     }
 
     /**
-     * Builds a filtered text frame after a Call starts.
+     * Cancels one outbound entry according to whether it is queued or active.
      *
-     * @param text source text
-     * @return text frame
+     * @param entry outbound entry to cancel
      */
-    private WebSocketFrame textFrame(final String text) {
-        final ByteString source = validateSendText(text);
-        final Message outgoing = filter(Payload.of(source), Builder.WEBSOCKET_WRITE);
-        checkGuard(outgoing);
-        return WebSocketFrame.text(materialize(outgoing.payload(), "WebSocketSession.send(String)"));
-    }
-
-    /**
-     * Builds a filtered ping frame after a Call starts.
-     *
-     * @param payload source ping payload
-     * @return ping frame
-     */
-    private WebSocketFrame pingFrame(final ByteString payload) {
-        if (payload.size() > Builder.WEBSOCKET_CONTROL_PAYLOAD_MAX_BYTES) {
-            throw new ValidateException("WebSocket ping payload is too large");
+    private void cancelEntry(final OutboundEntry entry) {
+        if (entry == null || entry.terminal()) {
+            return;
         }
-        final Message outgoing = filter(Payload.of(ByteString.of(payload.toByteArray())), Builder.WEBSOCKET_PING);
-        checkGuard(outgoing);
-        final ByteString filtered = materialize(outgoing.payload(), "WebSocketSession.ping");
-        if (filtered.size() > Builder.WEBSOCKET_CONTROL_PAYLOAD_MAX_BYTES) {
-            throw new ValidateException("WebSocket ping payload is too large");
+        if (activeEntry.get() == entry) {
+            terminate(Termination.CANCEL, new CancellationException("Active WebSocket entry was cancelled"));
+            return;
         }
-        return new WebSocketFrame(Builder.WEBSOCKET_OPCODE_PING, true, filtered, true);
-    }
-
-    /**
-     * Materializes a payload without exceeding either the configured limit or the fixed message limit.
-     *
-     * @param payload   payload to materialize
-     * @param operation diagnostic operation name used for size-limit failures
-     * @return immutable bytes
-     */
-    private ByteString materialize(final Payload payload, final String operation) {
-        final long declared = payload.length();
-        if (declared > Builder.BYTES_16_MIB) {
-            throw new ValidateException("WebSocket message is too large");
-        }
-        final long limit = Math.min(materializeMaxBytes, Builder.BYTES_16_MIB);
-        try {
-            return ByteString.of(Payload.materialize(payload, limit, operation));
-        } catch (final RuntimeException e) {
-            throw new InternalException("Unable to materialize WebSocket payload for " + operation, e);
-        }
-    }
-
-    /**
-     * Enqueues an entry while reserving its complete wire bytes.
-     *
-     * @param entry outbound entry whose wire bytes are reserved
-     */
-    private void enqueue(final OutboundEntry entry) {
-        ensureWritable(entry.kind());
         synchronized (outboundLock) {
-            if (terminalNotified.get()) {
-                throw new StatefulException("WebSocket session is terminated");
+            if (outbound.remove(entry)) {
+                releaseReservation(entry);
+                entry.cancel(new CancellationException("Queued WebSocket entry was cancelled"));
             }
-            final long next = queuedBytes + entry.wireBytes();
-            if (next < queuedBytes || next > Normal.MEBI_64) {
-                throw new StatefulException("WebSocket write queue is full");
-            }
-            if (!entry.reserve()) {
-                throw new StatefulException("WebSocket entry was already reserved");
-            }
-            queuedBytes = next;
-            insert(entry);
         }
-        startDrain();
     }
 
     /**
-     * Inserts one entry according to WebSocket application and control ordering.
+     * Cancels and clears one dispatch handle reference.
      *
-     * @param entry outbound entry to place in protocol order
+     * @param reference handle reference
      */
-    private void insert(final OutboundEntry entry) {
-        if (entry.kind() == EntryKind.APPLICATION) {
-            outbound.addLast(entry);
-            return;
+    private static void cancelHandle(final AtomicReference<DispatchHandle> reference) {
+        final DispatchHandle handle = reference.getAndSet(null);
+        if (handle != null) {
+            handle.cancel();
         }
-        if (entry.kind() == EntryKind.CLOSE) {
-            outbound.addFirst(entry);
-            return;
-        }
-        final ArrayDeque<OutboundEntry> ordered = new ArrayDeque<>(outbound.size() + Normal._1);
-        while (!outbound.isEmpty() && outbound.peekFirst().kind() != EntryKind.APPLICATION) {
-            ordered.addLast(outbound.removeFirst());
-        }
-        ordered.addLast(entry);
-        ordered.addAll(outbound);
-        outbound.clear();
-        outbound.addAll(ordered);
     }
 
     /**
-     * Enqueues the single internal close entry.
+     * Applies the optional guard.
      *
-     * @param frame close frame
+     * @param message filtered WebSocket message to validate
      */
-    private void enqueueClose(final WebSocketFrame frame) {
-        if (!state.queueClose()) {
-            return;
+    private void checkGuard(final Message message) {
+        if (guard != null) {
+            guard.check(message).throwIfRejected();
+        }
+    }
+
+    /**
+     * Closes a connection lease while retaining the first cleanup failure.
+     *
+     * @param resource connection lease
+     * @param failure  current first failure
+     * @return first failure
+     */
+    private static RuntimeException closeLease(final ConnectionLease resource, final RuntimeException failure) {
+        RuntimeException current = failure;
+        if (resource == null) {
+            return current;
         }
         try {
-            enqueue(new OutboundEntry(frame, EntryKind.CLOSE, wireBytes(frame, state.writerMask())));
+            resource.close();
         } catch (final RuntimeException e) {
-            state.closeEnqueueFailed();
-            throw e;
+            if (current == null) {
+                current = e;
+            } else if (current != e) {
+                current.addSuppressed(e);
+            }
+        }
+        return current;
+    }
+
+    /**
+     * Closes all native resources once and returns the first cleanup failure.
+     *
+     * @return first cleanup failure or null
+     */
+    private RuntimeException closeNativeResources() {
+        if (!resourcesClosed.compareAndSet(false, true)) {
+            return null;
+        }
+        RuntimeException failure = null;
+        failure = closeLease(lease, failure);
+        failure = closeResource(owner, failure, "WebSocket owner");
+        if (ownsDispatcher) {
+            failure = closeResource(dispatcher, failure, "WebSocket dispatcher");
+        }
+        return failure;
+    }
+
+    /**
+     * Closes one resource while retaining the first failure.
+     *
+     * @param resource closeable resource, or {@code null}
+     * @param failure  current first failure
+     * @param name     resource name
+     * @return first failure
+     */
+    private static RuntimeException closeResource(
+            final AutoCloseable resource,
+            final RuntimeException failure,
+            final String name) {
+        RuntimeException current = failure;
+        if (resource == null) {
+            return current;
+        }
+        try {
+            resource.close();
+        } catch (final Exception e) {
+            final RuntimeException next = e instanceof RuntimeException runtime ? runtime
+                    : new InternalException("Unable to close " + name, e);
+            if (current == null) {
+                current = next;
+            } else if (current != next) {
+                current.addSuppressed(next);
+            }
+        }
+        return current;
+    }
+
+    /**
+     * Combines a terminal cause with an optional cleanup failure.
+     *
+     * @param cause   terminal cause
+     * @param cleanup cleanup failure
+     * @return combined cause
+     */
+    private static Throwable combine(final Throwable cause, final RuntimeException cleanup) {
+        if (cause == null) {
+            return cleanup;
+        }
+        if (cleanup != null && cleanup != cause) {
+            cause.addSuppressed(cleanup);
+        }
+        return cause;
+    }
+
+    /**
+     * Completes one entry according to the selected terminal kind.
+     *
+     * @param entry       outbound entry reaching a terminal state
+     * @param termination terminal kind
+     * @param cause       completion cause
+     */
+    private static void completeEntry(final OutboundEntry entry, final Termination termination, final Throwable cause) {
+        if (termination == Termination.CANCEL) {
+            entry.cancel(cause);
+        } else {
+            entry.fail(cause);
         }
     }
 
     /**
-     * Enqueues an internal pong entry for a received ping.
+     * Completes all active and queued entries exactly once during terminal cleanup.
      *
-     * @param payload ping payload
+     * @param termination terminal kind
+     * @param cause       terminal cause
      */
-    private void enqueuePong(final ByteString payload) {
-        if (scope.state() != State.RUNNING) {
-            return;
-        }
-        final WebSocketFrame frame = new WebSocketFrame(Builder.WEBSOCKET_OPCODE_PONG, true, payload, true);
-        try {
-            enqueue(new OutboundEntry(frame, EntryKind.PONG, wireBytes(frame, state.writerMask())));
-        } catch (final StatefulException e) {
-            if (scope.state() == State.RUNNING && !terminalNotified.get()) {
-                throw e;
+    private void completePending(final Termination termination, final Throwable cause) {
+        final Throwable failure = cause == null ? new StatefulException("WebSocket session closed") : cause;
+        synchronized (outboundLock) {
+            OutboundEntry entry;
+            while ((entry = outbound.pollFirst()) != null) {
+                releaseReservation(entry);
+                completeEntry(entry, termination, failure);
+            }
+            final OutboundEntry active = activeEntry.getAndSet(null);
+            if (active != null) {
+                releaseReservation(active);
+                completeEntry(active, termination, failure);
             }
         }
     }
 
     /**
-     * Starts at most one background drain.
+     * Applies the session write timeout at upgrade ownership transfer.
+     *
+     * @param sink    upgraded connection sink
+     * @param timeout WebSocket timeout policy
+     * @return the same configured sink
      */
-    private void startDrain() {
-        if (writer == null || terminalNotified.get() || state.closeWasWritten() || !hasQueued()
-                || !draining.compareAndSet(false, true)) {
-            return;
-        }
+    private static Sink configureSink(final Sink sink, final Timeout timeout) {
+        final Sink current = require(sink, "WebSocket sink");
+        current.timeout().timeout(require(timeout, "WebSocket timeout").write());
+        return current;
+    }
+
+    /**
+     * Applies the session read timeout at upgrade ownership transfer. Zero clears any HTTP drain timeout retained by
+     * the reused source.
+     *
+     * @param source  upgraded connection source
+     * @param timeout WebSocket timeout policy
+     * @return the same configured source
+     */
+    private static Source configureSource(final Source source, final Timeout timeout) {
+        final Source current = require(source, "WebSocket source");
+        current.timeout().timeout(require(timeout, "WebSocket timeout").read());
+        return current;
+    }
+
+    /**
+     * Strictly decodes complete text message bytes.
+     *
+     * @param value bytes
+     * @return decoded text
+     */
+    private static String decodeUtf8(final ByteString value) {
+        return decodeUtf8(value.toByteArray(), Normal._0, value.size());
+    }
+
+    /**
+     * Strictly decodes a UTF-8 byte range.
+     *
+     * @param value  bytes
+     * @param offset range offset
+     * @param length range length
+     * @return decoded text
+     */
+    private static String decodeUtf8(final byte[] value, final int offset, final int length) {
         try {
-            final DispatchHandle created = dispatcher.background(
-                    dispatchKey + ":drain",
-                    this,
-                    Activity.of("websocket-drain", this::drain, cancellation));
-            drainHandle.set(created);
-            created.future().whenComplete((ignored, cause) -> drainFinished(created, cause));
-        } catch (final RuntimeException | Error e) {
-            draining.set(false);
-            terminate(Termination.FAIL, e);
-            throw e;
+            return Charset.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(value, offset, length))
+                    .toString();
+        } catch (final CharacterCodingException e) {
+            throw new ValidateException("WebSocket text must be valid UTF-8", e);
         }
     }
 
     /**
-     * Handles background drain completion and closes the enqueue race.
+     * Creates default session attributes.
      *
-     * @param completed completed handle
-     * @param cause     completion cause
+     * @param observer observer stored in the default attribute map
+     * @return default attributes
      */
-    private void drainFinished(final DispatchHandle completed, final Throwable cause) {
-        drainHandle.compareAndSet(completed, null);
-        draining.set(false);
-        if (cause != null && !terminalNotified.get() && !completed.cancelled()) {
-            terminate(Termination.FAIL, cause);
-            return;
+    private static Map<String, Object> defaultAttributes(final EventObserver observer) {
+        return Map.of(Builder.ATTRIBUTE_OBSERVER, EventObserver.safe(observer));
+    }
+
+    /**
+     * Creates a compatibility dispatch key.
+     *
+     * @param address session address
+     * @return dispatch key
+     */
+    private static String defaultDispatchKey(final Address address) {
+        final Address checked = require(address, "WebSocket address");
+        return "websocket:" + checked.host() + Symbol.COLON + checked.port();
+    }
+
+    /**
+     * Delivers one complete data message through the inbound filter and guard.
+     *
+     * @param opcode  initial data opcode
+     * @param payload complete payload
+     */
+    private void deliver(final int opcode, final ByteString payload) {
+        if (payload.size() > Builder.BYTES_16_MIB) {
+            throw new ProtocolException("WebSocket aggregated message is too large");
         }
-        if (!terminalNotified.get() && hasQueued()) {
-            startDrain();
+        final Payload source;
+        if (opcode == Normal._1) {
+            source = Payload.of(decodeUtf8(payload), Charset.UTF_8);
+        } else if (opcode == Builder.WEBSOCKET_OPCODE_BINARY) {
+            source = Payload.of(payload);
+        } else {
+            throw new ProtocolException("WebSocket message opcode is invalid");
         }
+        final Message received = filter(source, Builder.WEBSOCKET_READ);
+        checkGuard(received);
+        handler.message(this, received);
+        Logger.debug(
+                false,
+                "Fabric",
+                "WebSocket message received: scheme={}, host={}, port={}, bytes={}",
+                address.scheme(),
+                address.host(),
+                address.port(),
+                payload.size());
     }
 
     /**
@@ -1267,6 +1118,236 @@ public class WebSocketSession implements Session {
     }
 
     /**
+     * Handles background drain completion and closes the enqueue race.
+     *
+     * @param completed completed handle
+     * @param cause     completion cause
+     */
+    private void drainFinished(final DispatchHandle completed, final Throwable cause) {
+        drainHandle.compareAndSet(completed, null);
+        draining.set(false);
+        if (cause != null && !terminalNotified.get() && !completed.cancelled()) {
+            terminate(Termination.FAIL, cause);
+            return;
+        }
+        if (!terminalNotified.get() && hasQueued()) {
+            startDrain();
+        }
+    }
+
+    /**
+     * Emits a WebSocket event with the complete physical wire byte count.
+     *
+     * @param marker observation marker identifying the event
+     * @param bytes  complete wire bytes
+     * @param cause  optional cause
+     */
+    private void emit(final ObservationMarker marker, final long bytes, final Throwable cause) {
+        trafficBytes.set(bytes);
+        try {
+            scope.emit(marker, cause);
+        } finally {
+            trafficBytes.remove();
+        }
+    }
+
+    /**
+     * Enqueues an entry while reserving its complete wire bytes.
+     *
+     * @param entry outbound entry whose wire bytes are reserved
+     */
+    private void enqueue(final OutboundEntry entry) {
+        ensureWritable(entry.kind());
+        synchronized (outboundLock) {
+            if (terminalNotified.get()) {
+                throw new StatefulException("WebSocket session is terminated");
+            }
+            final long next = queuedBytes + entry.wireBytes();
+            if (next < queuedBytes || next > Normal.MEBI_64) {
+                throw new StatefulException("WebSocket write queue is full");
+            }
+            if (!entry.reserve()) {
+                throw new StatefulException("WebSocket entry was already reserved");
+            }
+            queuedBytes = next;
+            insert(entry);
+        }
+        startDrain();
+    }
+
+    /**
+     * Schedules the next automatic ping tick.
+     */
+    private void enqueueAutomaticPing() {
+        final WebSocketFrame frame = new WebSocketFrame(Builder.WEBSOCKET_OPCODE_PING, true, ByteString.EMPTY, true);
+        enqueue(new OutboundEntry(frame, EntryKind.AUTOMATIC_PING, wireBytes(frame, state.writerMask())));
+    }
+
+    /**
+     * Enqueues the single internal close entry.
+     *
+     * @param frame close frame
+     */
+    private void enqueueClose(final WebSocketFrame frame) {
+        if (!state.queueClose()) {
+            return;
+        }
+        try {
+            enqueue(new OutboundEntry(frame, EntryKind.CLOSE, wireBytes(frame, state.writerMask())));
+        } catch (final RuntimeException e) {
+            state.closeEnqueueFailed();
+            throw e;
+        }
+    }
+
+    /**
+     * Enqueues an internal pong entry for a received ping.
+     *
+     * @param payload ping payload
+     */
+    private void enqueuePong(final ByteString payload) {
+        if (scope.state() != State.RUNNING) {
+            return;
+        }
+        final WebSocketFrame frame = new WebSocketFrame(Builder.WEBSOCKET_OPCODE_PONG, true, payload, true);
+        try {
+            enqueue(new OutboundEntry(frame, EntryKind.PONG, wireBytes(frame, state.writerMask())));
+        } catch (final StatefulException e) {
+            if (scope.state() == State.RUNNING && !terminalNotified.get()) {
+                throw e;
+            }
+        }
+    }
+
+    /**
+     * Ensures an entry is legal for the current session state.
+     *
+     * @param kind entry kind
+     */
+    private void ensureWritable(final EntryKind kind) {
+        if (writer == null) {
+            throw new StatefulException("WebSocket session has no transport");
+        }
+        if (terminalNotified.get()) {
+            throw new StatefulException("WebSocket session is terminated");
+        }
+        if (kind != EntryKind.CLOSE && scope.state() != State.RUNNING) {
+            throw new StatefulException("WebSocket session is not open");
+        }
+        cancellation.throwIfCancelled();
+    }
+
+    /**
+     * Selects a close code for a reader failure.
+     *
+     * @param cause failure
+     * @return close code
+     */
+    private static int failureCloseCode(final Throwable cause) {
+        final String message = cause.getMessage() == null ? Normal.EMPTY : StringKit.toLowerCase(cause.getMessage());
+        if (message.contains("too large") || message.contains("size")) {
+            return Builder.WEBSOCKET_CLOSE_MESSAGE_TOO_LARGE;
+        }
+        if (message.contains(StringKit.toLowerCase(Charset.DEFAULT_UTF_8))) {
+            return Builder.WEBSOCKET_CLOSE_INVALID_PAYLOAD;
+        }
+        if (cause instanceof ProtocolException || cause instanceof ValidateException) {
+            return Builder.WEBSOCKET_CLOSE_PROTOCOL_ERROR;
+        }
+        return Builder.WEBSOCKET_CLOSE_INTERNAL_ERROR;
+    }
+
+    /**
+     * Applies the optional message filter.
+     *
+     * @param payload WebSocket message payload represented by the filter message
+     * @param tag     direction tag
+     * @return filtered message
+     */
+    private Message filter(final Payload payload, final String tag) {
+        final Message message = Message.of(address.protocol(), address, Headers.empty(), payload, tag);
+        return filter == null ? message : FilterChain.apply(message, filter);
+    }
+
+    /**
+     * Releases the active entry reservation before completing its Call.
+     *
+     * @param entry active entry
+     */
+    private void finishReservation(final OutboundEntry entry) {
+        releaseReservation(entry);
+    }
+
+    /**
+     * Flushes the directly owned output after one complete entry.
+     */
+    private void flushOutput() {
+        if (output == null) {
+            return;
+        }
+        try {
+            output.flush();
+        } catch (final IOException e) {
+            throw new SocketException("Unable to flush WebSocket entry", e);
+        }
+    }
+
+    /**
+     * Returns whether at least one entry is queued.
+     *
+     * @return true when queued
+     */
+    private boolean hasQueued() {
+        synchronized (outboundLock) {
+            return !outbound.isEmpty();
+        }
+    }
+
+    /**
+     * Inserts one entry according to WebSocket application and control ordering.
+     *
+     * @param entry outbound entry to place in protocol order
+     */
+    private void insert(final OutboundEntry entry) {
+        if (entry.kind() == EntryKind.APPLICATION) {
+            outbound.addLast(entry);
+            return;
+        }
+        if (entry.kind() == EntryKind.CLOSE) {
+            outbound.addFirst(entry);
+            return;
+        }
+        final ArrayDeque<OutboundEntry> ordered = new ArrayDeque<>(outbound.size() + Normal._1);
+        while (!outbound.isEmpty() && outbound.peekFirst().kind() != EntryKind.APPLICATION) {
+            ordered.addLast(outbound.removeFirst());
+        }
+        ordered.addLast(entry);
+        ordered.addAll(outbound);
+        outbound.clear();
+        outbound.addAll(ordered);
+    }
+
+    /**
+     * Materializes a payload without exceeding either the configured limit or the fixed message limit.
+     *
+     * @param payload   payload to materialize
+     * @param operation diagnostic operation name used for size-limit failures
+     * @return immutable bytes
+     */
+    private ByteString materialize(final Payload payload, final String operation) {
+        final long declared = payload.length();
+        if (declared > Builder.BYTES_16_MIB) {
+            throw new ValidateException("WebSocket message is too large");
+        }
+        final long limit = Math.min(materializeMaxBytes, Builder.BYTES_16_MIB);
+        try {
+            return ByteString.of(Payload.materialize(payload, limit, operation));
+        } catch (final RuntimeException e) {
+            throw new InternalException("Unable to materialize WebSocket payload for " + operation, e);
+        }
+    }
+
+    /**
      * Removes and activates the next queued entry.
      *
      * @return active entry or null
@@ -1286,120 +1367,146 @@ public class WebSocketSession implements Session {
     }
 
     /**
-     * Flushes the directly owned output after one complete entry.
+     * No-operation callback used as an idempotent cancellation-registration sentinel.
      */
-    private void flushOutput() {
-        if (output == null) {
+    private static void noop() {
+        // No operation.
+    }
+
+    /**
+     * Notifies the user handler exactly once for the selected terminal kind.
+     *
+     * @param termination terminal kind
+     * @param cause       optional cause
+     */
+    private void notifyHandler(final Termination termination, final Throwable cause) {
+        if (handler == null) {
             return;
         }
         try {
-            output.flush();
-        } catch (final IOException e) {
-            throw new SocketException("Unable to flush WebSocket entry", e);
+            if (termination == Termination.CLOSE) {
+                handler.closed(this);
+            } else {
+                handler.failure(this, cause == null ? new StatefulException("WebSocket session terminated") : cause);
+            }
+        } catch (final RuntimeException e) {
+            Logger.warn(
+                    false,
+                    "Fabric",
+                    e,
+                    "WebSocket terminal handler failed: exception={}",
+                    e.getClass().getSimpleName());
         }
     }
 
     /**
-     * Releases the active entry reservation before completing its Call.
+     * Creates a lazy outbound Call.
      *
-     * @param entry active entry
+     * @param name    Call name
+     * @param kind    entry kind
+     * @param factory frame factory executed after Call start
+     * @return lazy outbound Call
      */
-    private void finishReservation(final OutboundEntry entry) {
-        releaseReservation(entry);
+    private Call<Void> outboundCall(final String name, final EntryKind kind, final SupplierX<WebSocketFrame> factory) {
+        return new OutboundCall(name, kind, factory);
     }
 
     /**
-     * Releases complete reserved wire bytes exactly once.
+     * Parses one already validated close frame.
      *
-     * @param entry terminal outbound entry releasing its reservation
+     * @param frame close frame
+     * @return close description
      */
-    private void releaseReservation(final OutboundEntry entry) {
-        synchronized (outboundLock) {
-            if (!entry.release()) {
-                return;
-            }
-            queuedBytes -= entry.wireBytes();
-            if (queuedBytes < Normal.LONG_ZERO) {
-                queuedBytes = Normal.LONG_ZERO;
-            }
+    private static WebSocketClose parseClose(final WebSocketFrame frame) {
+        final byte[] payload = frame.payload().toByteArray();
+        if (payload.length == Normal._0) {
+            return WebSocketClose.of((int) Normal.KILO, Normal.EMPTY);
+        }
+        if (payload.length == Normal._1) {
+            throw new ProtocolException("Invalid WebSocket close payload");
+        }
+        final int code = (payload[Normal._0] & Builder.UNSIGNED_BYTE_MASK) << Byte.SIZE
+                | payload[Normal._1] & Builder.UNSIGNED_BYTE_MASK;
+        final String reason = decodeUtf8(payload, Short.BYTES, payload.length - Short.BYTES);
+        try {
+            return WebSocketClose.of(code, reason);
+        } catch (final ValidateException e) {
+            throw new ProtocolException("Invalid WebSocket close frame", e);
         }
     }
 
     /**
-     * Cancels one outbound entry according to whether it is queued or active.
+     * Handles a peer close and enqueues the single direct close reply when needed.
      *
-     * @param entry outbound entry to cancel
+     * @param frame peer close frame
      */
-    private void cancelEntry(final OutboundEntry entry) {
-        if (entry == null || entry.terminal()) {
+    private void peerClose(final WebSocketFrame frame) {
+        final WebSocketClose close = parseClose(frame);
+        state.peerCloseReceived();
+        beginClosing();
+        Logger.info(
+                true,
+                "Fabric",
+                "WebSocket peer close received: scheme={}, host={}, port={}, code={}",
+                address.scheme(),
+                address.host(),
+                address.port(),
+                close.code());
+        if (state.closeWasWritten()) {
+            terminate(Termination.CLOSE, null);
             return;
         }
-        if (activeEntry.get() == entry) {
-            terminate(Termination.CANCEL, new CancellationException("Active WebSocket entry was cancelled"));
+        try {
+            enqueueClose(new WebSocketFrame(Normal._8, true, frame.payload(), true));
+        } catch (final RuntimeException e) {
+            terminate(Termination.FAIL, e);
+        }
+    }
+
+    /**
+     * Builds a filtered ping frame after a Call starts.
+     *
+     * @param payload source ping payload
+     * @return ping frame
+     */
+    private WebSocketFrame pingFrame(final ByteString payload) {
+        if (payload.size() > Builder.WEBSOCKET_CONTROL_PAYLOAD_MAX_BYTES) {
+            throw new ValidateException("WebSocket ping payload is too large");
+        }
+        final Message outgoing = filter(Payload.of(ByteString.of(payload.toByteArray())), Builder.WEBSOCKET_PING);
+        checkGuard(outgoing);
+        final ByteString filtered = materialize(outgoing.payload(), "WebSocketSession.ping");
+        if (filtered.size() > Builder.WEBSOCKET_CONTROL_PAYLOAD_MAX_BYTES) {
+            throw new ValidateException("WebSocket ping payload is too large");
+        }
+        return new WebSocketFrame(Builder.WEBSOCKET_OPCODE_PING, true, filtered, true);
+    }
+
+    /**
+     * Maps a reader failure to a best-effort protocol close followed by one failure notification.
+     *
+     * @param cause reader failure
+     */
+    private void readerFailure(final Throwable cause) {
+        state.failureAfterClose(cause);
+        beginClosing();
+        if (writer == null || state.closeWasWritten()) {
+            terminate(Termination.FAIL, cause);
             return;
         }
-        synchronized (outboundLock) {
-            if (outbound.remove(entry)) {
-                releaseReservation(entry);
-                entry.cancel(new CancellationException("Queued WebSocket entry was cancelled"));
-            }
+        final int code = failureCloseCode(cause);
+        final String reason = switch (code) {
+            case Builder.WEBSOCKET_CLOSE_INVALID_PAYLOAD -> "invalid payload";
+            case Builder.WEBSOCKET_CLOSE_MESSAGE_TOO_LARGE -> "message too large";
+            case Builder.WEBSOCKET_CLOSE_INTERNAL_ERROR -> "internal error";
+            default -> "protocol error";
+        };
+        try {
+            enqueueClose(WebSocketFrame.close(code, reason));
+        } catch (final RuntimeException e) {
+            cause.addSuppressed(e);
+            terminate(Termination.FAIL, cause);
         }
-    }
-
-    /**
-     * Waits for an entry using the shared thread coordinator.
-     *
-     * @param entry outbound entry whose completion is awaited
-     */
-    private void awaitEntry(final OutboundEntry entry) {
-        while (!entry.terminal()) {
-            if (!ThreadKit.sleep(ENTRY_WAIT_MILLIS)) {
-                throw new CancellationException("Interrupted while waiting for WebSocket entry");
-            }
-        }
-        final Throwable cause = entry.cause();
-        if (entry.state() == EntryState.CANCELLED) {
-            final CancellationException cancelled = new CancellationException("WebSocket entry was cancelled");
-            if (cause != null) {
-                cancelled.initCause(cause);
-            }
-            throw cancelled;
-        }
-        if (entry.state() == EntryState.FAILED) {
-            if (cause instanceof RuntimeException runtime) {
-                throw runtime;
-            }
-            if (cause instanceof Error error) {
-                throw error;
-            }
-            throw new InternalException("WebSocket entry failed", cause);
-        }
-    }
-
-    /**
-     * Returns whether at least one entry is queued.
-     *
-     * @return true when queued
-     */
-    private boolean hasQueued() {
-        synchronized (outboundLock) {
-            return !outbound.isEmpty();
-        }
-    }
-
-    /**
-     * Starts the single background reader loop.
-     */
-    private void startReader() {
-        final DispatchHandle created = dispatcher.background(
-                dispatchKey + ":reader",
-                this,
-                Activity.of(Builder.WEBSOCKET_READ, this::readFrames, cancellation));
-        if (!readerHandle.compareAndSet(null, created)) {
-            created.cancel();
-            throw new StatefulException("WebSocket reader can only be started once");
-        }
-        created.future().whenComplete((ignored, cause) -> readerHandle.compareAndSet(created, null));
     }
 
     /**
@@ -1447,103 +1554,32 @@ public class WebSocketSession implements Session {
     }
 
     /**
-     * Delivers one complete data message through the inbound filter and guard.
+     * Releases complete reserved wire bytes exactly once.
      *
-     * @param opcode  initial data opcode
-     * @param payload complete payload
+     * @param entry terminal outbound entry releasing its reservation
      */
-    private void deliver(final int opcode, final ByteString payload) {
-        if (payload.size() > Builder.BYTES_16_MIB) {
-            throw new ProtocolException("WebSocket aggregated message is too large");
-        }
-        final Payload source;
-        if (opcode == Normal._1) {
-            source = Payload.of(decodeUtf8(payload), Charset.UTF_8);
-        } else if (opcode == Builder.WEBSOCKET_OPCODE_BINARY) {
-            source = Payload.of(payload);
-        } else {
-            throw new ProtocolException("WebSocket message opcode is invalid");
-        }
-        final Message received = filter(source, Builder.WEBSOCKET_READ);
-        checkGuard(received);
-        handler.message(this, received);
-        Logger.debug(
-                false,
-                "Fabric",
-                "WebSocket message received: scheme={}, host={}, port={}, bytes={}",
-                address.scheme(),
-                address.host(),
-                address.port(),
-                payload.size());
-    }
-
-    /**
-     * Handles a peer close and enqueues the single direct close reply when needed.
-     *
-     * @param frame peer close frame
-     */
-    private void peerClose(final WebSocketFrame frame) {
-        final WebSocketClose close = parseClose(frame);
-        state.peerCloseReceived();
-        beginClosing();
-        Logger.info(
-                true,
-                "Fabric",
-                "WebSocket peer close received: scheme={}, host={}, port={}, code={}",
-                address.scheme(),
-                address.host(),
-                address.port(),
-                close.code());
-        if (state.closeWasWritten()) {
-            terminate(Termination.CLOSE, null);
-            return;
-        }
-        try {
-            enqueueClose(new WebSocketFrame(Normal._8, true, frame.payload(), true));
-        } catch (final RuntimeException e) {
-            terminate(Termination.FAIL, e);
+    private void releaseReservation(final OutboundEntry entry) {
+        synchronized (outboundLock) {
+            if (!entry.release()) {
+                return;
+            }
+            queuedBytes -= entry.wireBytes();
+            if (queuedBytes < Normal.LONG_ZERO) {
+                queuedBytes = Normal.LONG_ZERO;
+            }
         }
     }
 
     /**
-     * Maps a reader failure to a best-effort protocol close followed by one failure notification.
+     * Validates required references.
      *
-     * @param cause reader failure
+     * @param value reference to validate
+     * @param name  field name
+     * @param <T>   value type
+     * @return the validated reference
      */
-    private void readerFailure(final Throwable cause) {
-        state.failureAfterClose(cause);
-        beginClosing();
-        if (writer == null || state.closeWasWritten()) {
-            terminate(Termination.FAIL, cause);
-            return;
-        }
-        final int code = failureCloseCode(cause);
-        final String reason = switch (code) {
-            case Builder.WEBSOCKET_CLOSE_INVALID_PAYLOAD -> "invalid payload";
-            case Builder.WEBSOCKET_CLOSE_MESSAGE_TOO_LARGE -> "message too large";
-            case Builder.WEBSOCKET_CLOSE_INTERNAL_ERROR -> "internal error";
-            default -> "protocol error";
-        };
-        try {
-            enqueueClose(WebSocketFrame.close(code, reason));
-        } catch (final RuntimeException e) {
-            cause.addSuppressed(e);
-            terminate(Termination.FAIL, cause);
-        }
-    }
-
-    /**
-     * Completes the terminal action selected by a flushed close entry.
-     */
-    private void afterCloseWritten() {
-        final Throwable failure = state.failureAfterClose();
-        if (failure != null) {
-            terminate(Termination.FAIL, failure);
-        } else if (state.peerCloseWasReceived() || reader == null) {
-            terminate(Termination.CLOSE, null);
-        } else {
-            scheduleCloseTimeout();
-        }
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
     /**
@@ -1554,11 +1590,40 @@ public class WebSocketSession implements Session {
     }
 
     /**
-     * Schedules the next automatic ping tick.
+     * Starts at most one background drain.
      */
-    private void enqueueAutomaticPing() {
-        final WebSocketFrame frame = new WebSocketFrame(Builder.WEBSOCKET_OPCODE_PING, true, ByteString.EMPTY, true);
-        enqueue(new OutboundEntry(frame, EntryKind.AUTOMATIC_PING, wireBytes(frame, state.writerMask())));
+    private void startDrain() {
+        if (writer == null || terminalNotified.get() || state.closeWasWritten() || !hasQueued()
+                || !draining.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            final DispatchHandle created = dispatcher.background(
+                    dispatchKey + ":drain",
+                    this,
+                    Activity.of("websocket-drain", this::drain, cancellation));
+            drainHandle.set(created);
+            created.future().whenComplete((ignored, cause) -> drainFinished(created, cause));
+        } catch (final RuntimeException | Error e) {
+            draining.set(false);
+            terminate(Termination.FAIL, e);
+            throw e;
+        }
+    }
+
+    /**
+     * Starts the single background reader loop.
+     */
+    private void startReader() {
+        final DispatchHandle created = dispatcher.background(
+                dispatchKey + ":reader",
+                this,
+                Activity.of(Builder.WEBSOCKET_READ, this::readFrames, cancellation));
+        if (!readerHandle.compareAndSet(null, created)) {
+            created.cancel();
+            throw new StatefulException("WebSocket reader can only be started once");
+        }
+        created.future().whenComplete((ignored, cause) -> readerHandle.compareAndSet(created, null));
     }
 
     /**
@@ -1608,108 +1673,70 @@ public class WebSocketSession implements Session {
     }
 
     /**
-     * Completes all active and queued entries exactly once during terminal cleanup.
+     * Builds a filtered text frame after a Call starts.
      *
-     * @param termination terminal kind
-     * @param cause       terminal cause
+     * @param text source text
+     * @return text frame
      */
-    private void completePending(final Termination termination, final Throwable cause) {
-        final Throwable failure = cause == null ? new StatefulException("WebSocket session closed") : cause;
-        synchronized (outboundLock) {
-            OutboundEntry entry;
-            while ((entry = outbound.pollFirst()) != null) {
-                releaseReservation(entry);
-                completeEntry(entry, termination, failure);
-            }
-            final OutboundEntry active = activeEntry.getAndSet(null);
-            if (active != null) {
-                releaseReservation(active);
-                completeEntry(active, termination, failure);
-            }
-        }
+    private WebSocketFrame textFrame(final String text) {
+        final ByteString source = validateSendText(text);
+        final Message outgoing = filter(Payload.of(source), Builder.WEBSOCKET_WRITE);
+        checkGuard(outgoing);
+        return WebSocketFrame.text(materialize(outgoing.payload(), "WebSocketSession.send(String)"));
     }
 
     /**
-     * Closes all native resources once and returns the first cleanup failure.
+     * Builds a complete compatibility timeout policy from a legacy ping interval.
      *
-     * @return first cleanup failure or null
+     * @param ping ping interval
+     * @return complete timeout policy
      */
-    private RuntimeException closeNativeResources() {
-        if (!resourcesClosed.compareAndSet(false, true)) {
+    private static Timeout timeout(final Duration ping) {
+        return Timeout.builder().ping(require(ping, "WebSocket ping interval")).build();
+    }
+
+    /**
+     * Validates a dispatch key only for sessions with native transport.
+     *
+     * @param value    dispatch key
+     * @param required whether a key is required
+     * @return validated key or null
+     */
+    private static String validateDispatchKey(final String value, final boolean required) {
+        if (!required && value == null) {
             return null;
         }
-        RuntimeException failure = null;
-        failure = closeLease(lease, failure);
-        failure = closeResource(owner, failure, "WebSocket owner");
-        if (ownsDispatcher) {
-            failure = closeResource(dispatcher, failure, "WebSocket dispatcher");
+        if (StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF)) {
+            throw new ValidateException("WebSocket dispatch key must be non-blank and single-line");
         }
-        return failure;
+        return value.trim();
     }
 
     /**
-     * Notifies the user handler exactly once for the selected terminal kind.
+     * Validates text accepted by the String send overload.
      *
-     * @param termination terminal kind
-     * @param cause       optional cause
+     * @param text text accepted by the String send API
+     * @return encoded text
      */
-    private void notifyHandler(final Termination termination, final Throwable cause) {
-        if (handler == null) {
-            return;
+    private static ByteString validateSendText(final String text) {
+        if (StringKit.isBlank(text) || StringKit.containsAny(text, Symbol.C_CR, Symbol.C_LF)) {
+            throw new ValidateException("WebSocket text must be non-blank and single-line");
         }
-        try {
-            if (termination == Termination.CLOSE) {
-                handler.closed(this);
-            } else {
-                handler.failure(this, cause == null ? new StatefulException("WebSocket session terminated") : cause);
-            }
-        } catch (final RuntimeException e) {
-            Logger.warn(
-                    false,
-                    "Fabric",
-                    e,
-                    "WebSocket terminal handler failed: exception={}",
-                    e.getClass().getSimpleName());
-        }
+        return ByteString.encodeUtf8(text);
     }
 
     /**
-     * Applies the optional message filter.
+     * Calculates complete frame wire bytes including header and optional mask.
      *
-     * @param payload WebSocket message payload represented by the filter message
-     * @param tag     direction tag
-     * @return filtered message
+     * @param frame  frame whose physical wire size is calculated
+     * @param masked mask flag
+     * @return complete wire bytes
      */
-    private Message filter(final Payload payload, final String tag) {
-        final Message message = Message.of(address.protocol(), address, Headers.empty(), payload, tag);
-        return filter == null ? message : FilterChain.apply(message, filter);
-    }
-
-    /**
-     * Applies the optional guard.
-     *
-     * @param message filtered WebSocket message to validate
-     */
-    private void checkGuard(final Message message) {
-        if (guard != null) {
-            guard.check(message).throwIfRejected();
-        }
-    }
-
-    /**
-     * Emits a WebSocket event with the complete physical wire byte count.
-     *
-     * @param marker observation marker identifying the event
-     * @param bytes  complete wire bytes
-     * @param cause  optional cause
-     */
-    private void emit(final ObservationMarker marker, final long bytes, final Throwable cause) {
-        trafficBytes.set(bytes);
-        try {
-            scope.emit(marker, cause);
-        } finally {
-            trafficBytes.remove();
-        }
+    private static long wireBytes(final WebSocketFrame frame, final boolean masked) {
+        final long payloadBytes = frame.payload().size();
+        final long lengthBytes = payloadBytes <= Builder.WEBSOCKET_CONTROL_PAYLOAD_MAX_BYTES ? Normal.LONG_ZERO
+                : payloadBytes <= Normal._65535 ? Short.BYTES : Long.BYTES;
+        return Normal._2 + lengthBytes + (masked ? Normal._4 : Normal._0) + payloadBytes;
     }
 
     /**
@@ -1725,33 +1752,6 @@ public class WebSocketSession implements Session {
         }
         return new FabricEvent(event.marker(), event.time(), event.tags().with(Builder.TAG_BYTES, Long.toString(bytes)),
                 event.cause());
-    }
-
-    /**
-     * Ensures an entry is legal for the current session state.
-     *
-     * @param kind entry kind
-     */
-    private void ensureWritable(final EntryKind kind) {
-        if (writer == null) {
-            throw new StatefulException("WebSocket session has no transport");
-        }
-        if (terminalNotified.get()) {
-            throw new StatefulException("WebSocket session is terminated");
-        }
-        if (kind != EntryKind.CLOSE && scope.state() != State.RUNNING) {
-            throw new StatefulException("WebSocket session is not open");
-        }
-        cancellation.throwIfCancelled();
-    }
-
-    /**
-     * Moves the session to closing when legal.
-     *
-     * @return true when state changed
-     */
-    private boolean beginClosing() {
-        return !terminalNotified.get() && scope.closing();
     }
 
     /**
@@ -1904,94 +1904,12 @@ public class WebSocketSession implements Session {
         }
 
         /**
-         * Returns the frame.
-         *
-         * @return frame
-         */
-        private WebSocketFrame frame() {
-            return frame;
-        }
-
-        /**
-         * Returns the ordering kind.
-         *
-         * @return kind
-         */
-        private EntryKind kind() {
-            return kind;
-        }
-
-        /**
-         * Returns complete wire bytes.
-         *
-         * @return wire bytes
-         */
-        private long wireBytes() {
-            return wireBytes;
-        }
-
-        /**
-         * Returns current entry state.
-         *
-         * @return state
-         */
-        private EntryState state() {
-            return state.get();
-        }
-
-        /**
-         * Returns the terminal cause.
-         *
-         * @return cause or null
-         */
-        private Throwable cause() {
-            return cause.get();
-        }
-
-        /**
-         * Claims queue-byte reservation ownership.
-         *
-         * @return true when claimed
-         */
-        private boolean reserve() {
-            return reserved.compareAndSet(false, true);
-        }
-
-        /**
-         * Releases queue-byte reservation ownership.
-         *
-         * @return true when released
-         */
-        private boolean release() {
-            return reserved.compareAndSet(true, false);
-        }
-
-        /**
          * Marks this entry active.
          *
          * @return true when activated
          */
         private boolean activate() {
             return state.compareAndSet(EntryState.QUEUED, EntryState.ACTIVE);
-        }
-
-        /**
-         * Completes this entry successfully.
-         *
-         * @return true when completed
-         */
-        private synchronized boolean succeed() {
-            return state.compareAndSet(EntryState.ACTIVE, EntryState.SUCCEEDED);
-        }
-
-        /**
-         * Completes this entry with failure.
-         *
-         * @param failure terminal write failure
-         * @return true when completed
-         */
-        private boolean fail(final Throwable failure) {
-            return complete(EntryState.FAILED, failure);
         }
 
         /**
@@ -2002,6 +1920,15 @@ public class WebSocketSession implements Session {
          */
         private boolean cancel(final Throwable cancellation) {
             return complete(EntryState.CANCELLED, cancellation);
+        }
+
+        /**
+         * Returns the terminal cause.
+         *
+         * @return cause or null
+         */
+        private Throwable cause() {
+            return cause.get();
         }
 
         /**
@@ -2021,12 +1948,85 @@ public class WebSocketSession implements Session {
         }
 
         /**
+         * Completes this entry with failure.
+         *
+         * @param failure terminal write failure
+         * @return true when completed
+         */
+        private boolean fail(final Throwable failure) {
+            return complete(EntryState.FAILED, failure);
+        }
+
+        /**
+         * Returns the frame.
+         *
+         * @return frame
+         */
+        private WebSocketFrame frame() {
+            return frame;
+        }
+
+        /**
+         * Returns the ordering kind.
+         *
+         * @return kind
+         */
+        private EntryKind kind() {
+            return kind;
+        }
+
+        /**
+         * Releases queue-byte reservation ownership.
+         *
+         * @return true when released
+         */
+        private boolean release() {
+            return reserved.compareAndSet(true, false);
+        }
+
+        /**
+         * Claims queue-byte reservation ownership.
+         *
+         * @return true when claimed
+         */
+        private boolean reserve() {
+            return reserved.compareAndSet(false, true);
+        }
+
+        /**
+         * Returns current entry state.
+         *
+         * @return state
+         */
+        private EntryState state() {
+            return state.get();
+        }
+
+        /**
+         * Completes this entry successfully.
+         *
+         * @return true when completed
+         */
+        private synchronized boolean succeed() {
+            return state.compareAndSet(EntryState.ACTIVE, EntryState.SUCCEEDED);
+        }
+
+        /**
          * Returns whether this entry is terminal.
          *
          * @return true when terminal
          */
         private boolean terminal() {
             return state.get().terminal();
+        }
+
+        /**
+         * Returns complete wire bytes.
+         *
+         * @return wire bytes
+         */
+        private long wireBytes() {
+            return wireBytes;
         }
 
     }
@@ -2066,6 +2066,24 @@ public class WebSocketSession implements Session {
         }
 
         /**
+         * Cancels the linked queued or active entry.
+         */
+        @Override
+        protected void cancelRunning() {
+            cancelEntry(entry.get());
+        }
+
+        /**
+         * Returns the outbound dispatch key.
+         *
+         * @return dispatch key
+         */
+        @Override
+        protected String dispatchKey() {
+            return dispatchKey + ":call";
+        }
+
+        /**
          * Filters, encodes, reserves, enqueues, and waits after the Call starts.
          *
          * @return null after the entry is flushed
@@ -2081,24 +2099,6 @@ public class WebSocketSession implements Session {
             WebSocketSession.this.enqueue(created);
             awaitEntry(created);
             return null;
-        }
-
-        /**
-         * Returns the outbound dispatch key.
-         *
-         * @return dispatch key
-         */
-        @Override
-        protected String dispatchKey() {
-            return dispatchKey + ":call";
-        }
-
-        /**
-         * Cancels the linked queued or active entry.
-         */
-        @Override
-        protected void cancelRunning() {
-            cancelEntry(entry.get());
         }
 
     }

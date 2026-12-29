@@ -61,6 +61,28 @@ public class CardinalityGuard {
     }
 
     /**
+     * Enforce all registered policies on the given tag array. Tags that are denied (policy = deny) are dropped. Tags
+     * with no registered policy are accepted as-is (up to {@code defaultMax} distinct values via an implicit firstN
+     * policy).
+     *
+     * @param metricName metric name (used for logging)
+     * @param tags       input tags
+     * @return filtered tags (may be shorter than input if tags are denied)
+     */
+    public static Tag[] enforce(String metricName, Tag[] tags) {
+        return GLOBAL.enforce(metricName, tags);
+    }
+
+    /**
+     * Returns the scope used by the legacy static API.
+     *
+     * @return global compatibility scope
+     */
+    public static Scope globalScope() {
+        return GLOBAL;
+    }
+
+    /**
      * Register a policy for the given tag key.
      *
      * @param tagKey tag key
@@ -80,19 +102,6 @@ public class CardinalityGuard {
     }
 
     /**
-     * Enforce all registered policies on the given tag array. Tags that are denied (policy = deny) are dropped. Tags
-     * with no registered policy are accepted as-is (up to {@code defaultMax} distinct values via an implicit firstN
-     * policy).
-     *
-     * @param metricName metric name (used for logging)
-     * @param tags       input tags
-     * @return filtered tags (may be shorter than input if tags are denied)
-     */
-    public static Tag[] enforce(String metricName, Tag[] tags) {
-        return GLOBAL.enforce(metricName, tags);
-    }
-
-    /**
      * Returns the total number of cardinality violations recorded for the given tag key.
      *
      * @param tagKey the tag key to query
@@ -100,15 +109,6 @@ public class CardinalityGuard {
      */
     public static long violationCount(String tagKey) {
         return GLOBAL.violationCount(tagKey);
-    }
-
-    /**
-     * Returns the scope used by the legacy static API.
-     *
-     * @return global compatibility scope
-     */
-    public static Scope globalScope() {
-        return GLOBAL;
     }
 
     /**
@@ -158,52 +158,12 @@ public class CardinalityGuard {
         }
 
         /**
-         * Writes a validated string replacement through a wildcard descriptor.
+         * Adds a cardinality violation listener if it is not already registered.
          *
-         * @param builder    destination builder
-         * @param descriptor string descriptor
-         * @param value      replacement value
+         * @param listener listener to add
          */
-        private static void putString(Attributes.Builder builder, AttributeDescriptor<?> descriptor, String value) {
-            builder.put((AttributeDescriptor<String>) descriptor, value);
-        }
-
-        /**
-         * Copies one typed value into an attribute builder.
-         *
-         * @param builder destination builder
-         * @param value   typed value
-         * @param <T>     attribute value type
-         */
-        private static <T> void putValue(Attributes.Builder builder, Attributes.Value<T> value) {
-            builder.put(value.descriptor(), value.value());
-        }
-
-        /**
-         * Registers a policy for one tag key.
-         *
-         * @param tagKey tag key
-         * @param policy policy instance owned by this scope
-         * @throws IllegalArgumentException if the tag key is blank
-         */
-        public void policy(String tagKey, CardinalityPolicy policy) {
-            if (tagKey == null || tagKey.isBlank()) {
-                throw new IllegalArgumentException("Tag key must not be blank");
-            }
-            policies.put(tagKey, Objects.requireNonNull(policy, "Cardinality policy must not be null"));
-        }
-
-        /**
-         * Sets the implicit first-N limit.
-         *
-         * @param max maximum distinct values; must be positive
-         * @throws IllegalArgumentException if {@code max} is not positive
-         */
-        public void setDefaultMax(int max) {
-            if (max <= 0) {
-                throw new IllegalArgumentException("Default cardinality maximum must be positive");
-            }
-            defaultMax = max;
+        public void addViolationListener(ConsumerX<CardinalityViolation> listener) {
+            violationListeners.addIfAbsent(Objects.requireNonNull(listener, "Violation listener must not be null"));
         }
 
         /**
@@ -287,6 +247,42 @@ public class CardinalityGuard {
         }
 
         /**
+         * Registers a policy for one tag key.
+         *
+         * @param tagKey tag key
+         * @param policy policy instance owned by this scope
+         * @throws IllegalArgumentException if the tag key is blank
+         */
+        public void policy(String tagKey, CardinalityPolicy policy) {
+            if (tagKey == null || tagKey.isBlank()) {
+                throw new IllegalArgumentException("Tag key must not be blank");
+            }
+            policies.put(tagKey, Objects.requireNonNull(policy, "Cardinality policy must not be null"));
+        }
+
+        /**
+         * Removes a previously registered cardinality violation listener.
+         *
+         * @param listener listener to remove
+         */
+        public void removeViolationListener(ConsumerX<CardinalityViolation> listener) {
+            violationListeners.remove(Objects.requireNonNull(listener, "Violation listener must not be null"));
+        }
+
+        /**
+         * Sets the implicit first-N limit.
+         *
+         * @param max maximum distinct values; must be positive
+         * @throws IllegalArgumentException if {@code max} is not positive
+         */
+        public void setDefaultMax(int max) {
+            if (max <= 0) {
+                throw new IllegalArgumentException("Default cardinality maximum must be positive");
+            }
+            defaultMax = max;
+        }
+
+        /**
          * Returns the cumulative violations for one tag key in this scope.
          *
          * @param tagKey tag key
@@ -298,21 +294,25 @@ public class CardinalityGuard {
         }
 
         /**
-         * Adds a cardinality violation listener if it is not already registered.
+         * Writes a validated string replacement through a wildcard descriptor.
          *
-         * @param listener listener to add
+         * @param builder    destination builder
+         * @param descriptor string descriptor
+         * @param value      replacement value
          */
-        public void addViolationListener(ConsumerX<CardinalityViolation> listener) {
-            violationListeners.addIfAbsent(Objects.requireNonNull(listener, "Violation listener must not be null"));
+        private static void putString(Attributes.Builder builder, AttributeDescriptor<?> descriptor, String value) {
+            builder.put((AttributeDescriptor<String>) descriptor, value);
         }
 
         /**
-         * Removes a previously registered cardinality violation listener.
+         * Copies one typed value into an attribute builder.
          *
-         * @param listener listener to remove
+         * @param builder destination builder
+         * @param value   typed value
+         * @param <T>     attribute value type
          */
-        public void removeViolationListener(ConsumerX<CardinalityViolation> listener) {
-            violationListeners.remove(Objects.requireNonNull(listener, "Violation listener must not be null"));
+        private static <T> void putValue(Attributes.Builder builder, Attributes.Value<T> value) {
+            builder.put(value.descriptor(), value.value());
         }
 
         /**

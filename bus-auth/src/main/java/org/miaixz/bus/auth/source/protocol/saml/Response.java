@@ -91,6 +91,63 @@ public record Response(String id, Optional<String> inResponseTo, String version,
     }
 
     /**
+     * Returns defensive copies of the ordered protocol extension elements.
+     *
+     * @return immutable list of copied XML elements
+     */
+    @Override
+    public List<byte[]> extensions() {
+        return elements(extensions, "SAML Response extension");
+    }
+
+    /**
+     * Returns a defensive copy of the optional XML Signature element.
+     *
+     * @return optional copied signature bytes
+     */
+    @Override
+    public Optional<byte[]> signature() {
+        final byte[] value = signature.getOrNull();
+        return Optional.ofNullable(value == null ? null : value.clone());
+    }
+
+    /**
+     * Deep-copies an optional XML element.
+     *
+     * @param value optional XML bytes
+     * @param label safe element label
+     * @return normalized copied optional bytes
+     */
+    private static Optional<byte[]> bytes(final Optional<byte[]> value, final String label) {
+        Assert.notNull(value, label + " container must not be null");
+        final byte[] actual = value.getOrNull();
+        if (actual != null && actual.length == 0) {
+            throw new ValidateException(label + " element must not be empty");
+        }
+        return Optional.ofNullable(actual == null ? null : actual.clone());
+    }
+
+    /**
+     * Deep-copies ordered XML elements.
+     *
+     * @param values source elements
+     * @param label  safe item label
+     * @return immutable deep copy
+     */
+    private static List<byte[]> elements(final List<byte[]> values, final String label) {
+        Assert.notNull(values, label + " list must not be null");
+        final List<byte[]> copy = new ArrayList<>(values.size());
+        for (byte[] value : values) {
+            final byte[] actual = Assert.notNull(value, label + " must not be null");
+            if (actual.length == 0) {
+                throw new ValidateException(label + " must not be empty");
+            }
+            copy.add(actual.clone());
+        }
+        return List.copyOf(copy);
+    }
+
+    /**
      * Validates one SAML XML NCName.
      *
      * @param value candidate value
@@ -144,70 +201,6 @@ public record Response(String id, Optional<String> inResponseTo, String version,
     }
 
     /**
-     * Deep-copies an optional XML element.
-     *
-     * @param value optional XML bytes
-     * @param label safe element label
-     * @return normalized copied optional bytes
-     */
-    private static Optional<byte[]> bytes(final Optional<byte[]> value, final String label) {
-        Assert.notNull(value, label + " container must not be null");
-        final byte[] actual = value.getOrNull();
-        if (actual != null && actual.length == 0) {
-            throw new ValidateException(label + " element must not be empty");
-        }
-        return Optional.ofNullable(actual == null ? null : actual.clone());
-    }
-
-    /**
-     * Deep-copies ordered XML elements.
-     *
-     * @param values source elements
-     * @param label  safe item label
-     * @return immutable deep copy
-     */
-    private static List<byte[]> elements(final List<byte[]> values, final String label) {
-        Assert.notNull(values, label + " list must not be null");
-        final List<byte[]> copy = new ArrayList<>(values.size());
-        for (byte[] value : values) {
-            final byte[] actual = Assert.notNull(value, label + " must not be null");
-            if (actual.length == 0) {
-                throw new ValidateException(label + " must not be empty");
-            }
-            copy.add(actual.clone());
-        }
-        return List.copyOf(copy);
-    }
-
-    /**
-     * Returns a defensive copy of the optional XML Signature element.
-     *
-     * @return optional copied signature bytes
-     */
-    @Override
-    public Optional<byte[]> signature() {
-        final byte[] value = signature.getOrNull();
-        return Optional.ofNullable(value == null ? null : value.clone());
-    }
-
-    /**
-     * Returns defensive copies of the ordered protocol extension elements.
-     *
-     * @return immutable list of copied XML elements
-     */
-    @Override
-    public List<byte[]> extensions() {
-        return elements(extensions, "SAML Response extension");
-    }
-
-    /**
-     * Seals the repeated assertion-schema CHOICE accepted by {@code ResponseType}.
-     */
-    public interface AssertionContent {
-
-    }
-
-    /**
      * Preserves one decoded {@code saml:Assertion} child.
      *
      * @param assertion typed assertion
@@ -257,6 +250,13 @@ public record Response(String id, Optional<String> inResponseTo, String version,
         public byte[] xml() {
             return xml.clone();
         }
+
+    }
+
+    /**
+     * Seals the repeated assertion-schema CHOICE accepted by {@code ResponseType}.
+     */
+    public interface AssertionContent {
 
     }
 

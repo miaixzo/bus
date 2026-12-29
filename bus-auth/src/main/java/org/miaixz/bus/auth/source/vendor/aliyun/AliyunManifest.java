@@ -161,6 +161,54 @@ public class AliyunManifest implements VendorManifest<AliyunOptions> {
     }
 
     /**
+     * Returns non-sensitive Alibaba Cloud presentation metadata for external management catalogs.
+     *
+     * @return immutable Alibaba Cloud presentation metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Alibaba Cloud", "Alibaba Cloud OpenID Connect sign-in", "aliyun");
+    }
+
+    /**
+     * Returns one exact supported manifest.
+     *
+     * @param variant requested variant
+     * @return exact default Alibaba Cloud manifest
+     * @throws ValidateException if the requested variant is not supported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (DEFAULT.equals(variant)) {
+            return VARIANT;
+        }
+        if (RAM.equals(variant)) {
+            return RAM_VARIANT;
+        }
+        throw new ValidateException("Alibaba Cloud Vendor variant is not supported");
+    }
+
+    /**
+     * Returns the login Variant followed by the RAM management Variant.
+     *
+     * @return immutable two-Variant manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT, RAM_VARIANT);
+    }
+
+    /**
+     * Returns the stable platform identifier used to select this manifest.
+     *
+     * @return stable Alibaba Cloud routing identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Returns the frozen Alibaba Cloud RAM coverage description.
      *
      * @return immutable coverage description
@@ -185,54 +233,6 @@ public class AliyunManifest implements VendorManifest<AliyunOptions> {
         targets.put(Builder.REALM_ROLES, ram);
         targets.put(Builder.REALM_ROLE, ram);
         return targets;
-    }
-
-    /**
-     * Returns the stable platform identifier used to select this manifest.
-     *
-     * @return stable Alibaba Cloud routing identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Alibaba Cloud presentation metadata for external management catalogs.
-     *
-     * @return immutable Alibaba Cloud presentation metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Alibaba Cloud", "Alibaba Cloud OpenID Connect sign-in", "aliyun");
-    }
-
-    /**
-     * Returns the login Variant followed by the RAM management Variant.
-     *
-     * @return immutable two-Variant manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT, RAM_VARIANT);
-    }
-
-    /**
-     * Returns one exact supported manifest.
-     *
-     * @param variant requested variant
-     * @return exact default Alibaba Cloud manifest
-     * @throws ValidateException if the requested variant is not supported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (DEFAULT.equals(variant)) {
-            return VARIANT;
-        }
-        if (RAM.equals(variant)) {
-            return RAM_VARIANT;
-        }
-        throw new ValidateException("Alibaba Cloud Vendor variant is not supported");
     }
 
 }

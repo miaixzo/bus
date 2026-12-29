@@ -93,13 +93,12 @@ public class CharSequenceReader extends Reader {
     }
 
     /**
-     * Tells whether this stream supports the mark operation.
-     *
-     * @return True, as this stream supports the mark operation.
+     * Closes the stream. This implementation resets the internal pointers to the beginning of the character sequence.
      */
     @Override
-    public boolean markSupported() {
-        return true;
+    public void close() {
+        this.next = start;
+        this.mark = start;
     }
 
     /**
@@ -114,11 +113,13 @@ public class CharSequenceReader extends Reader {
     }
 
     /**
-     * Resets the stream to the most recent mark.
+     * Tells whether this stream supports the mark operation.
+     *
+     * @return True, as this stream supports the mark operation.
      */
     @Override
-    public void reset() {
-        next = mark;
+    public boolean markSupported() {
+        return true;
     }
 
     /**
@@ -188,6 +189,24 @@ public class CharSequenceReader extends Reader {
     }
 
     /**
+     * Tells whether this stream is ready to be read.
+     *
+     * @return True if the next read() is guaranteed not to block for input, false otherwise.
+     */
+    @Override
+    public boolean ready() {
+        return this.next < end;
+    }
+
+    /**
+     * Resets the stream to the most recent mark.
+     */
+    @Override
+    public void reset() {
+        next = mark;
+    }
+
+    /**
      * Skips characters.
      *
      * @param n The number of characters to skip.
@@ -206,25 +225,6 @@ public class CharSequenceReader extends Reader {
         final int count = dest - this.next;
         this.next = dest;
         return count;
-    }
-
-    /**
-     * Tells whether this stream is ready to be read.
-     *
-     * @return True if the next read() is guaranteed not to block for input, false otherwise.
-     */
-    @Override
-    public boolean ready() {
-        return this.next < end;
-    }
-
-    /**
-     * Closes the stream. This implementation resets the internal pointers to the beginning of the character sequence.
-     */
-    @Override
-    public void close() {
-        this.next = start;
-        this.mark = start;
     }
 
     /**

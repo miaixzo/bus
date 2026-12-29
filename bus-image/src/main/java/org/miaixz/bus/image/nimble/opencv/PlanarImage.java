@@ -31,6 +31,13 @@ import org.miaixz.bus.opencv.core.Size;
 public interface PlanarImage extends ImageSize, AutoCloseable {
 
     /**
+     * Executes the assign to operation.
+     *
+     * @param dstImg the dst img.
+     */
+    void assignTo(Mat dstImg);
+
+    /**
      * Executes the channels operation.
      *
      * @return the operation result.
@@ -38,11 +45,10 @@ public interface PlanarImage extends ImageSize, AutoCloseable {
     int channels();
 
     /**
-     * Executes the dims operation.
-     *
-     * @return the operation result.
+     * Executes the close operation.
      */
-    int dims();
+    @Override
+    void close();
 
     /**
      * Executes the depth operation.
@@ -50,6 +56,13 @@ public interface PlanarImage extends ImageSize, AutoCloseable {
      * @return the operation result.
      */
     int depth();
+
+    /**
+     * Executes the dims operation.
+     *
+     * @return the operation result.
+     */
+    int dims();
 
     /**
      * Executes the elem size operation.
@@ -64,34 +77,6 @@ public interface PlanarImage extends ImageSize, AutoCloseable {
      * @return the operation result.
      */
     long elemSize1();
-
-    /**
-     * Executes the size operation.
-     *
-     * @return the operation result.
-     */
-    Size size();
-
-    /**
-     * Executes the type operation.
-     *
-     * @return the operation result.
-     */
-    int type();
-
-    /**
-     * Executes the height operation.
-     *
-     * @return the operation result.
-     */
-    int height();
-
-    /**
-     * Executes the width operation.
-     *
-     * @return the operation result.
-     */
-    int width();
 
     /**
      * Returns the get.
@@ -153,16 +138,11 @@ public interface PlanarImage extends ImageSize, AutoCloseable {
     int get(int i, int j, double[] data);
 
     /**
-     * Executes the assign to operation.
+     * Executes the height operation.
      *
-     * @param dstImg the dst img.
+     * @return the operation result.
      */
-    void assignTo(Mat dstImg);
-
-    /**
-     * Executes the release operation.
-     */
-    void release();
+    int height();
 
     /**
      * Checks whether the released condition is true.
@@ -179,6 +159,11 @@ public interface PlanarImage extends ImageSize, AutoCloseable {
     boolean isReleasedAfterProcessing();
 
     /**
+     * Executes the release operation.
+     */
+    void release();
+
+    /**
      * Sets the released after processing.
      *
      * @param releasedAfterProcessing the released after processing.
@@ -186,22 +171,11 @@ public interface PlanarImage extends ImageSize, AutoCloseable {
     void setReleasedAfterProcessing(boolean releasedAfterProcessing);
 
     /**
-     * Executes the close operation.
-     */
-    @Override
-    void close();
-
-    /**
-     * Executes the to mat operation.
+     * Executes the size operation.
      *
      * @return the operation result.
      */
-    default Mat toMat() {
-        if (this instanceof Mat mat) {
-            return mat;
-        }
-        throw new UnsupportedOperationException("Conversion to Mat not supported for this implementation");
-    }
+    Size size();
 
     /**
      * Executes the to image CV operation.
@@ -217,5 +191,31 @@ public interface PlanarImage extends ImageSize, AutoCloseable {
         }
         throw new UnsupportedOperationException("Conversion to ImageCV not supported for this implementation");
     }
+
+    /**
+     * Executes the to mat operation.
+     *
+     * @return the operation result.
+     */
+    default Mat toMat() {
+        if (this instanceof Mat mat) {
+            return mat;
+        }
+        throw new UnsupportedOperationException("Conversion to Mat not supported for this implementation");
+    }
+
+    /**
+     * Executes the type operation.
+     *
+     * @return the operation result.
+     */
+    int type();
+
+    /**
+     * Executes the width operation.
+     *
+     * @return the operation result.
+     */
+    int width();
 
 }

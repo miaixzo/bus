@@ -61,15 +61,6 @@ public class AsymmetricSecureKey extends SecureKey implements AsymmetricKey {
     }
 
     /**
-     * Retrieves the key used for encryption, which is the public key in asymmetric cryptography.
-     *
-     * @return The public key as a byte array.
-     */
-    public byte[] getEncryptKey() {
-        return publicKey;
-    }
-
-    /**
      * Retrieves the key used for decryption, which is the private key in asymmetric cryptography.
      *
      * @return The private key as a byte array.
@@ -79,12 +70,21 @@ public class AsymmetricSecureKey extends SecureKey implements AsymmetricKey {
     }
 
     /**
-     * Retrieves the public key component of this asymmetric key.
+     * Retrieves the key used for encryption, which is the public key in asymmetric cryptography.
      *
      * @return The public key as a byte array.
      */
-    public byte[] getPublicKey() {
+    public byte[] getEncryptKey() {
         return publicKey;
+    }
+
+    /**
+     * Returns the initialization vector (IV) parameter. For asymmetric keys, this is typically {@code null}.
+     *
+     * @return {@code null} as IVs are not typically used with asymmetric keys.
+     */
+    public byte[] getIvParameter() {
+        return null;
     }
 
     /**
@@ -97,12 +97,12 @@ public class AsymmetricSecureKey extends SecureKey implements AsymmetricKey {
     }
 
     /**
-     * Returns the initialization vector (IV) parameter. For asymmetric keys, this is typically {@code null}.
+     * Retrieves the public key component of this asymmetric key.
      *
-     * @return {@code null} as IVs are not typically used with asymmetric keys.
+     * @return The public key as a byte array.
      */
-    public byte[] getIvParameter() {
-        return null;
+    public byte[] getPublicKey() {
+        return publicKey;
     }
 
 }

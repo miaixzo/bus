@@ -34,6 +34,16 @@ import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 public interface HardwareAbstractionLayer {
 
     /**
+     * Instantiates a list of {@link BluetoothDevice} objects, representing Bluetooth devices that are paired or
+     * connected and known to the system.
+     *
+     * @return A list of BluetoothDevice objects or an empty list if none are present.
+     */
+    default List<BluetoothDevice> getBluetoothDevices() {
+        return Collections.emptyList();
+    }
+
+    /**
      * Instantiates a {@link ComputerSystem} object. This represents the physical hardware, including components such as
      * BIOS/Firmware and a motherboard, logic board, etc.
      *
@@ -42,42 +52,26 @@ public interface HardwareAbstractionLayer {
     ComputerSystem getComputerSystem();
 
     /**
-     * Attempts to identify the virtualized or containerized environment.
-     *
-     * @return The virtualization platform name, or an empty optional if none was identified.
-     */
-    default Optional<String> getVirtualization() {
-        return Optional.empty();
-    }
-
-    /**
-     * Instantiates a {@link CentralProcessor} object. This represents one or more Logical CPUs.
-     *
-     * @return A {@link CentralProcessor} object.
-     */
-    CentralProcessor getProcessor();
-
-    /**
-     * Instantiates a {@link GlobalMemory} object.
-     *
-     * @return A memory object.
-     */
-    GlobalMemory getMemory();
-
-    /**
-     * Instantiates a list of {@link PowerSource} objects, representing batteries, etc.
-     *
-     * @return A list of PowerSource objects or an empty list if none are present.
-     */
-    List<PowerSource> getPowerSources();
-
-    /**
      * Instantiates a list of {@link HWDiskStore} objects, representing physical hard disks or other similar storage
      * devices.
      *
      * @return A list of HWDiskStore objects or an empty list if none are present.
      */
     List<HWDiskStore> getDiskStores();
+
+    /**
+     * Instantiates a list of {@link Display} objects, representing monitors or other video output devices.
+     *
+     * @return A list of Display objects or an empty list if none are present.
+     */
+    List<Display> getDisplays();
+
+    /**
+     * Instantiates a list of {@link GraphicsCard} objects, representing the Graphics cards.
+     *
+     * @return A list of objects or an empty list if none are present.
+     */
+    List<GraphicsCard> getGraphicsCards();
 
     /**
      * Instantiates a list of {@link LogicalVolumeGroup} objects, representing a storage pool or group of devices,
@@ -92,6 +86,13 @@ public interface HardwareAbstractionLayer {
     default List<LogicalVolumeGroup> getLogicalVolumeGroups() {
         return Collections.emptyList();
     }
+
+    /**
+     * Instantiates a {@link GlobalMemory} object.
+     *
+     * @return A memory object.
+     */
+    GlobalMemory getMemory();
 
     /**
      * Gets a list of non-local {@link NetworkIF} objects, representing a network interface. The list excludes local
@@ -110,11 +111,27 @@ public interface HardwareAbstractionLayer {
     List<NetworkIF> getNetworkIFs(boolean includeLocalInterfaces);
 
     /**
-     * Instantiates a list of {@link Display} objects, representing monitors or other video output devices.
+     * Instantiates a list of {@link PowerSource} objects, representing batteries, etc.
      *
-     * @return A list of Display objects or an empty list if none are present.
+     * @return A list of PowerSource objects or an empty list if none are present.
      */
-    List<Display> getDisplays();
+    List<PowerSource> getPowerSources();
+
+    /**
+     * Instantiates a list of {@link Printer} objects, representing printers.
+     *
+     * @return A list of Printer objects or an empty list if none are present.
+     */
+    default List<Printer> getPrinters() {
+        return Collections.emptyList();
+    }
+
+    /**
+     * Instantiates a {@link CentralProcessor} object. This represents one or more Logical CPUs.
+     *
+     * @return A {@link CentralProcessor} object.
+     */
+    CentralProcessor getProcessor();
 
     /**
      * Instantiates a {@link Sensors} object, representing CPU temperature and fan speed.
@@ -122,6 +139,13 @@ public interface HardwareAbstractionLayer {
      * @return A Sensors object
      */
     Sensors getSensors();
+
+    /**
+     * Instantiates a list of {@link SoundCard} objects, representing the Sound cards.
+     *
+     * @return A list of SoundCard objects or an empty list if none are present.
+     */
+    List<SoundCard> getSoundCards();
 
     /**
      * Instantiates a list of {@link UsbDevice} objects, representing devices connected via a usb port (including
@@ -140,36 +164,12 @@ public interface HardwareAbstractionLayer {
     List<UsbDevice> getUsbDevices(boolean tree);
 
     /**
-     * Instantiates a list of {@link SoundCard} objects, representing the Sound cards.
+     * Attempts to identify the virtualized or containerized environment.
      *
-     * @return A list of SoundCard objects or an empty list if none are present.
+     * @return The virtualization platform name, or an empty optional if none was identified.
      */
-    List<SoundCard> getSoundCards();
-
-    /**
-     * Instantiates a list of {@link GraphicsCard} objects, representing the Graphics cards.
-     *
-     * @return A list of objects or an empty list if none are present.
-     */
-    List<GraphicsCard> getGraphicsCards();
-
-    /**
-     * Instantiates a list of {@link Printer} objects, representing printers.
-     *
-     * @return A list of Printer objects or an empty list if none are present.
-     */
-    default List<Printer> getPrinters() {
-        return Collections.emptyList();
-    }
-
-    /**
-     * Instantiates a list of {@link BluetoothDevice} objects, representing Bluetooth devices that are paired or
-     * connected and known to the system.
-     *
-     * @return A list of BluetoothDevice objects or an empty list if none are present.
-     */
-    default List<BluetoothDevice> getBluetoothDevices() {
-        return Collections.emptyList();
+    default Optional<String> getVirtualization() {
+        return Optional.empty();
     }
 
 }

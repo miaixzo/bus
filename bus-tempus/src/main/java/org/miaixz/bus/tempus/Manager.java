@@ -85,6 +85,25 @@ public class Manager implements Serializable {
     }
 
     /**
+     * This method is called when an executor has finished its execution. It removes the executor from the list of
+     * running executors. This method is intended to be called by an {@link Executor} instance to notify the manager of
+     * its completion.
+     *
+     * @param executor The {@link Executor} that has completed.
+     */
+    public void notifyExecutorCompleted(final Executor executor) {
+        synchronized (executors) {
+            executors.remove(executor);
+            Logger.debug(
+                    false,
+                    "Tempus",
+                    "Scheduler executor completed: taskId={}, runningExecutorCount={}",
+                    executor == null || executor.task() == null ? null : executor.task().getId(),
+                    executors.size());
+        }
+    }
+
+    /**
      * Spawns a TaskExecutor, effectively starting a job.
      *
      * @param crontab The {@link CronCrontab} to execute.
@@ -107,6 +126,23 @@ public class Manager implements Serializable {
     }
 
     /**
+     * Called when a launcher has completed its task, removing it from the list of launchers.
+     *
+     * @param launcher The {@link Launcher} that has completed.
+     */
+    protected void notifyLauncherCompleted(final Launcher launcher) {
+        synchronized (launchers) {
+            launchers.remove(launcher);
+            Logger.debug(
+                    false,
+                    "Tempus",
+                    "Scheduler launcher completed: millis={}, activeLauncherCount={}",
+                    launcher == null ? null : launcher.millis(),
+                    launchers.size());
+        }
+    }
+
+    /**
      * Spawns a TaskLauncher.
      *
      * @param millis The timestamp in milliseconds for the trigger event.
@@ -125,42 +161,6 @@ public class Manager implements Serializable {
         }
         this.scheduler.threadExecutor.execute(launcher);
         return launcher;
-    }
-
-    /**
-     * This method is called when an executor has finished its execution. It removes the executor from the list of
-     * running executors. This method is intended to be called by an {@link Executor} instance to notify the manager of
-     * its completion.
-     *
-     * @param executor The {@link Executor} that has completed.
-     */
-    public void notifyExecutorCompleted(final Executor executor) {
-        synchronized (executors) {
-            executors.remove(executor);
-            Logger.debug(
-                    false,
-                    "Tempus",
-                    "Scheduler executor completed: taskId={}, runningExecutorCount={}",
-                    executor == null || executor.task() == null ? null : executor.task().getId(),
-                    executors.size());
-        }
-    }
-
-    /**
-     * Called when a launcher has completed its task, removing it from the list of launchers.
-     *
-     * @param launcher The {@link Launcher} that has completed.
-     */
-    protected void notifyLauncherCompleted(final Launcher launcher) {
-        synchronized (launchers) {
-            launchers.remove(launcher);
-            Logger.debug(
-                    false,
-                    "Tempus",
-                    "Scheduler launcher completed: millis={}, activeLauncherCount={}",
-                    launcher == null ? null : launcher.millis(),
-                    launchers.size());
-        }
     }
 
 }

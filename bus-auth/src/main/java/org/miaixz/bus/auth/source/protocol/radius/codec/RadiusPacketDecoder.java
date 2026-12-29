@@ -84,30 +84,6 @@ public class RadiusPacketDecoder implements Decoder<byte[], RadiusPacket> {
     }
 
     /**
-     * Maps one implemented Code to its exact immutable packet record.
-     *
-     * @param code       unsigned packet Code
-     * @param header     decoded version-specific header
-     * @param attributes decoded raw Attributes
-     * @return exact supported packet model
-     * @throws ProtocolException if the Code has no supported typed packet representation
-     */
-    private static RadiusPacket packet(
-            final int code,
-            final RadiusPacket.Header header,
-            final List<RadiusAttribute> attributes) {
-        return switch (code) {
-            case Radius.Codes.ACCESS_REQUEST -> new AccessRequest(header, attributes);
-            case Radius.Codes.ACCESS_ACCEPT -> new AccessAccept(header, attributes);
-            case Radius.Codes.ACCESS_REJECT -> new AccessReject(header, attributes);
-            case Radius.Codes.ACCOUNTING_REQUEST -> new AccountingRequest(header, attributes);
-            case Radius.Codes.ACCOUNTING_RESPONSE -> new AccountingResponse(header, attributes);
-            case Radius.Codes.ACCESS_CHALLENGE -> new AccessChallenge(header, attributes);
-            default -> throw new ProtocolException("Unsupported RADIUS packet Code: " + code);
-        };
-    }
-
-    /**
      * Decodes one complete packet and consumes every input octet.
      *
      * @param encoded one complete RADIUS packet followed by optional transport padding
@@ -144,6 +120,30 @@ public class RadiusPacketDecoder implements Decoder<byte[], RadiusPacket> {
         final List<RadiusAttribute> attributes = attributeCodec
                 .decode(Arrays.copyOfRange(encoded, Radius.HEADER_BYTES, length));
         return packet(code, header, attributes);
+    }
+
+    /**
+     * Maps one implemented Code to its exact immutable packet record.
+     *
+     * @param code       unsigned packet Code
+     * @param header     decoded version-specific header
+     * @param attributes decoded raw Attributes
+     * @return exact supported packet model
+     * @throws ProtocolException if the Code has no supported typed packet representation
+     */
+    private static RadiusPacket packet(
+            final int code,
+            final RadiusPacket.Header header,
+            final List<RadiusAttribute> attributes) {
+        return switch (code) {
+            case Radius.Codes.ACCESS_REQUEST -> new AccessRequest(header, attributes);
+            case Radius.Codes.ACCESS_ACCEPT -> new AccessAccept(header, attributes);
+            case Radius.Codes.ACCESS_REJECT -> new AccessReject(header, attributes);
+            case Radius.Codes.ACCOUNTING_REQUEST -> new AccountingRequest(header, attributes);
+            case Radius.Codes.ACCOUNTING_RESPONSE -> new AccountingResponse(header, attributes);
+            case Radius.Codes.ACCESS_CHALLENGE -> new AccessChallenge(header, attributes);
+            default -> throw new ProtocolException("Unsupported RADIUS packet Code: " + code);
+        };
     }
 
 }

@@ -89,49 +89,6 @@ public class ImageioReaderSpi extends ImageReaderSpi {
     }
 
     /**
-     * Executes the register service provider operation.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public static boolean registerServiceProvider() {
-        try {
-            IIORegistry.getDefaultInstance().registerServiceProvider(new ImageioReaderSpi());
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    /**
-     * Executes the deregister service provider operation.
-     *
-     * @param serviceProvider the service provider.
-     * @return true if the condition is met; otherwise false.
-     */
-    public static boolean deregisterServiceProvider(ImageioReaderSpi serviceProvider) {
-        if (serviceProvider == null) {
-            return false;
-        }
-        try {
-            IIORegistry.getDefaultInstance().deregisterServiceProvider(serviceProvider);
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    /**
-     * Gets the description.
-     *
-     * @param locale the locale.
-     * @return the description.
-     */
-    @Override
-    public String getDescription(Locale locale) {
-        return "DICOM Image Reader";
-    }
-
-    /**
      * Determines whether decode input.
      *
      * @param source the source.
@@ -161,6 +118,49 @@ public class ImageioReaderSpi extends ImageReaderSpi {
     @Override
     public ImageReader createReaderInstance(Object extension) throws IOException {
         return new ImageioReader(this);
+    }
+
+    /**
+     * Gets the description.
+     *
+     * @param locale the locale.
+     * @return the description.
+     */
+    @Override
+    public String getDescription(Locale locale) {
+        return "DICOM Image Reader";
+    }
+
+    /**
+     * Executes the deregister service provider operation.
+     *
+     * @param serviceProvider the service provider.
+     * @return true if the condition is met; otherwise false.
+     */
+    public static boolean deregisterServiceProvider(ImageioReaderSpi serviceProvider) {
+        if (serviceProvider == null) {
+            return false;
+        }
+        try {
+            IIORegistry.getDefaultInstance().deregisterServiceProvider(serviceProvider);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * Executes the register service provider operation.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public static boolean registerServiceProvider() {
+        try {
+            IIORegistry.getDefaultInstance().registerServiceProvider(new ImageioReaderSpi());
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
 }

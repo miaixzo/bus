@@ -134,125 +134,12 @@ public class DnsDecodedResponse {
     }
 
     /**
-     * Returns the negative-cache TTL represented by an SOA record.
+     * Returns additional records excluding the EDNS OPT pseudo-record.
      *
-     * @param record SOA record
-     * @return minimum of the SOA record TTL and SOA minimum field
+     * @return immutable additional records
      */
-    private static long soaNegativeTtl(final DnsRecord record) {
-        final byte[] data = record.wireData();
-        final DnsName.ReadResult primary = DnsName.read(data, 0);
-        final DnsName.ReadResult responsible = DnsName.read(data, primary.nextOffset());
-        if (responsible.nextOffset() + 20 > data.length) {
-            return record.ttl();
-        }
-        return Math.min(record.ttl(), DnsCodec.readUnsignedInt(data, responsible.nextOffset() + 16));
-    }
-
-    /**
-     * Returns the minimum TTL across a record list.
-     *
-     * @param current current minimum TTL
-     * @param records records being inspected
-     * @return updated minimum TTL
-     */
-    private static long minimumTtl(final long current, final List<DnsRecord> records) {
-        long ttlSeconds = current;
-        for (final DnsRecord record : records) {
-            ttlSeconds = Math.min(ttlSeconds, record.ttl());
-        }
-        return ttlSeconds;
-    }
-
-    /**
-     * Validates and copies a record list.
-     *
-     * @param records source records
-     * @param section diagnostic section name
-     * @return immutable record list
-     */
-    private static List<DnsRecord> immutableRecords(final List<DnsRecord> records, final String section) {
-        if (records == null) {
-            throw new ValidateException("DNS decoded " + section + " records must not be null");
-        }
-        for (final DnsRecord record : records) {
-            if (record == null) {
-                throw new ValidateException("DNS decoded " + section + " records must not contain null");
-            }
-        }
-        return List.copyOf(records);
-    }
-
-    /**
-     * Returns the DNS message identifier.
-     *
-     * @return unsigned 16-bit identifier
-     */
-    public int id() {
-        return id;
-    }
-
-    /**
-     * Returns the response code.
-     *
-     * @return DNS response code
-     */
-    public DnsResponseCode responseCode() {
-        return responseCode;
-    }
-
-    /**
-     * Returns whether the authoritative-answer flag is set.
-     *
-     * @return true when AA is set
-     */
-    public boolean authoritative() {
-        return authoritative;
-    }
-
-    /**
-     * Returns whether the recursion-available flag is set.
-     *
-     * @return true when RA is set
-     */
-    public boolean recursionAvailable() {
-        return recursionAvailable;
-    }
-
-    /**
-     * Returns whether the truncated-response flag is set.
-     *
-     * @return true when TC is set
-     */
-    public boolean truncated() {
-        return truncated;
-    }
-
-    /**
-     * Returns whether the authentic-data flag is set.
-     *
-     * @return true when AD is set
-     */
-    public boolean authenticData() {
-        return authenticData;
-    }
-
-    /**
-     * Returns whether the checking-disabled flag is set.
-     *
-     * @return true when CD is set
-     */
-    public boolean checkingDisabled() {
-        return checkingDisabled;
-    }
-
-    /**
-     * Returns the decoded question.
-     *
-     * @return response question
-     */
-    public DnsQuestion question() {
-        return question;
+    public List<DnsRecord> additionals() {
+        return additionals;
     }
 
     /**
@@ -265,32 +152,30 @@ public class DnsDecodedResponse {
     }
 
     /**
+     * Returns whether the authentic-data flag is set.
+     *
+     * @return true when AD is set
+     */
+    public boolean authenticData() {
+        return authenticData;
+    }
+
+    /**
+     * Returns whether the authoritative-answer flag is set.
+     *
+     * @return true when AA is set
+     */
+    public boolean authoritative() {
+        return authoritative;
+    }
+
+    /**
      * Returns authority records.
      *
      * @return immutable authority records
      */
     public List<DnsRecord> authorities() {
         return authorities;
-    }
-
-    /**
-     * Returns additional records excluding the EDNS OPT pseudo-record.
-     *
-     * @return immutable additional records
-     */
-    public List<DnsRecord> additionals() {
-        return additionals;
-    }
-
-    /**
-     * Converts this decoded response into the server response model for a caller-owned query.
-     *
-     * @param query original query that should be echoed in the encoded response
-     * @return response model using this decoded response's flags and sections
-     */
-    public DnsResponse toResponse(final DnsQuery query) {
-        return new DnsResponse(query, responseCode, authoritative, recursionAvailable, truncated, answers, authorities,
-                additionals, authenticData && !query.checkingDisabled(), null);
     }
 
     /**
@@ -315,6 +200,105 @@ public class DnsDecodedResponse {
     }
 
     /**
+     * Returns whether the checking-disabled flag is set.
+     *
+     * @return true when CD is set
+     */
+    public boolean checkingDisabled() {
+        return checkingDisabled;
+    }
+
+    /**
+     * Returns the DNS message identifier.
+     *
+     * @return unsigned 16-bit identifier
+     */
+    public int id() {
+        return id;
+    }
+
+    /**
+     * Returns the decoded question.
+     *
+     * @return response question
+     */
+    public DnsQuestion question() {
+        return question;
+    }
+
+    /**
+     * Returns whether the recursion-available flag is set.
+     *
+     * @return true when RA is set
+     */
+    public boolean recursionAvailable() {
+        return recursionAvailable;
+    }
+
+    /**
+     * Returns the response code.
+     *
+     * @return DNS response code
+     */
+    public DnsResponseCode responseCode() {
+        return responseCode;
+    }
+
+    /**
+     * Converts this decoded response into the server response model for a caller-owned query.
+     *
+     * @param query original query that should be echoed in the encoded response
+     * @return response model using this decoded response's flags and sections
+     */
+    public DnsResponse toResponse(final DnsQuery query) {
+        return new DnsResponse(query, responseCode, authoritative, recursionAvailable, truncated, answers, authorities,
+                additionals, authenticData && !query.checkingDisabled(), null);
+    }
+
+    /**
+     * Returns whether the truncated-response flag is set.
+     *
+     * @return true when TC is set
+     */
+    public boolean truncated() {
+        return truncated;
+    }
+
+    /**
+     * Validates and copies a record list.
+     *
+     * @param records source records
+     * @param section diagnostic section name
+     * @return immutable record list
+     */
+    private static List<DnsRecord> immutableRecords(final List<DnsRecord> records, final String section) {
+        if (records == null) {
+            throw new ValidateException("DNS decoded " + section + " records must not be null");
+        }
+        for (final DnsRecord record : records) {
+            if (record == null) {
+                throw new ValidateException("DNS decoded " + section + " records must not contain null");
+            }
+        }
+        return List.copyOf(records);
+    }
+
+    /**
+     * Returns the minimum TTL across a record list.
+     *
+     * @param current current minimum TTL
+     * @param records records being inspected
+     * @return updated minimum TTL
+     */
+    private static long minimumTtl(final long current, final List<DnsRecord> records) {
+        long ttlSeconds = current;
+        for (final DnsRecord record : records) {
+            ttlSeconds = Math.min(ttlSeconds, record.ttl());
+        }
+        return ttlSeconds;
+    }
+
+    /**
      * Returns the negative-cache TTL for a response without answer records.
      *
      * @return negative-cache TTL in seconds, or {@link Long#MAX_VALUE} when no TTL is available
@@ -329,6 +313,22 @@ public class DnsDecodedResponse {
             }
         }
         return ttlSeconds;
+    }
+
+    /**
+     * Returns the negative-cache TTL represented by an SOA record.
+     *
+     * @param record SOA record
+     * @return minimum of the SOA record TTL and SOA minimum field
+     */
+    private static long soaNegativeTtl(final DnsRecord record) {
+        final byte[] data = record.wireData();
+        final DnsName.ReadResult primary = DnsName.read(data, 0);
+        final DnsName.ReadResult responsible = DnsName.read(data, primary.nextOffset());
+        if (responsible.nextOffset() + 20 > data.length) {
+            return record.ttl();
+        }
+        return Math.min(record.ttl(), DnsCodec.readUnsignedInt(data, responsible.nextOffset() + 16));
     }
 
 }

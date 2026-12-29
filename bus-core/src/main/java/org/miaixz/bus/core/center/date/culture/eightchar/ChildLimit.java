@@ -96,6 +96,24 @@ public class ChildLimit {
     }
 
     /**
+     * Gets the number of days in the Child Limit.
+     *
+     * @return The number of days.
+     */
+    public int getDayCount() {
+        return info.getDayCount();
+    }
+
+    /**
+     * Gets the Grand Fortune (大运) associated with this Child Limit.
+     *
+     * @return The {@link DecadeFortune} instance.
+     */
+    public DecadeFortune getDecadeFortune() {
+        return DecadeFortune.fromChildLimit(this, -1);
+    }
+
+    /**
      * Gets the Eight Characters (八字) associated with this Child Limit.
      *
      * @return The {@link EightChar} instance.
@@ -105,48 +123,40 @@ public class ChildLimit {
     }
 
     /**
+     * Gets the ending age for the Child Limit.
+     *
+     * @return The ending age.
+     */
+    public int getEndAge() {
+        int n = getEndSixtyCycleYear().getYear() - getStartSixtyCycleYear().getYear();
+        return Math.max(n, 1);
+    }
+
+    /**
+     * Gets the Sixty-Year Cycle Year (干支年) of the end time (start of Grand Fortune).
+     *
+     * @return The {@link SixtyCycleYear} instance.
+     */
+    public SixtyCycleYear getEndSixtyCycleYear() {
+        return SixtyCycleYear.fromYear(getEndTime().getYear());
+    }
+
+    /**
+     * Gets the end time (start of Grand Fortune) of the Child Limit.
+     *
+     * @return The {@link SolarTime} instance representing the end time.
+     */
+    public SolarTime getEndTime() {
+        return info.getEndTime();
+    }
+
+    /**
      * Gets the gender of the person.
      *
      * @return The {@link Gender} of the person.
      */
     public Gender getGender() {
         return gender;
-    }
-
-    /**
-     * Checks if the fortune calculation is forward (顺推).
-     *
-     * @return {@code true} if forward, {@code false} if backward.
-     */
-    public boolean isForward() {
-        return forward;
-    }
-
-    /**
-     * Gets the number of years in the Child Limit.
-     *
-     * @return The number of years.
-     */
-    public int getYearCount() {
-        return info.getYearCount();
-    }
-
-    /**
-     * Gets the number of months in the Child Limit.
-     *
-     * @return The number of months.
-     */
-    public int getMonthCount() {
-        return info.getMonthCount();
-    }
-
-    /**
-     * Gets the number of days in the Child Limit.
-     *
-     * @return The number of days.
-     */
-    public int getDayCount() {
-        return info.getDayCount();
     }
 
     /**
@@ -168,21 +178,21 @@ public class ChildLimit {
     }
 
     /**
-     * Gets the start time (birth time) of the Child Limit.
+     * Gets the number of months in the Child Limit.
      *
-     * @return The {@link SolarTime} instance representing the start time.
+     * @return The number of months.
      */
-    public SolarTime getStartTime() {
-        return info.getStartTime();
+    public int getMonthCount() {
+        return info.getMonthCount();
     }
 
     /**
-     * Gets the end time (start of Grand Fortune) of the Child Limit.
+     * Gets the starting age for the Child Limit (always 1).
      *
-     * @return The {@link SolarTime} instance representing the end time.
+     * @return The starting age.
      */
-    public SolarTime getEndTime() {
-        return info.getEndTime();
+    public int getStartAge() {
+        return 1;
     }
 
     /**
@@ -192,15 +202,6 @@ public class ChildLimit {
      */
     public DecadeFortune getStartDecadeFortune() {
         return DecadeFortune.fromChildLimit(this, 0);
-    }
-
-    /**
-     * Gets the Grand Fortune (大运) associated with this Child Limit.
-     *
-     * @return The {@link DecadeFortune} instance.
-     */
-    public DecadeFortune getDecadeFortune() {
-        return DecadeFortune.fromChildLimit(this, -1);
     }
 
     /**
@@ -222,31 +223,30 @@ public class ChildLimit {
     }
 
     /**
-     * Gets the Sixty-Year Cycle Year (干支年) of the end time (start of Grand Fortune).
+     * Gets the start time (birth time) of the Child Limit.
      *
-     * @return The {@link SixtyCycleYear} instance.
+     * @return The {@link SolarTime} instance representing the start time.
      */
-    public SixtyCycleYear getEndSixtyCycleYear() {
-        return SixtyCycleYear.fromYear(getEndTime().getYear());
+    public SolarTime getStartTime() {
+        return info.getStartTime();
     }
 
     /**
-     * Gets the starting age for the Child Limit (always 1).
+     * Gets the number of years in the Child Limit.
      *
-     * @return The starting age.
+     * @return The number of years.
      */
-    public int getStartAge() {
-        return 1;
+    public int getYearCount() {
+        return info.getYearCount();
     }
 
     /**
-     * Gets the ending age for the Child Limit.
+     * Checks if the fortune calculation is forward (顺推).
      *
-     * @return The ending age.
+     * @return {@code true} if forward, {@code false} if backward.
      */
-    public int getEndAge() {
-        int n = getEndSixtyCycleYear().getYear() - getStartSixtyCycleYear().getYear();
-        return Math.max(n, 1);
+    public boolean isForward() {
+        return forward;
     }
 
 }

@@ -147,335 +147,6 @@ public class SamlDecryptionService {
     }
 
     /**
-     * Parses the exact supported EncryptedAssertion structure.
-     *
-     * @param xml complete EncryptedAssertion XML
-     * @return immutable cryptographic payload
-     */
-    private static EncryptedPayload payload(final byte[] xml) {
-        final Element wrapper = parse(xml).getDocumentElement();
-        require(wrapper, Saml.Namespaces.ASSERTION, "EncryptedAssertion");
-        final Element data = exactly(wrapper, Saml.Namespaces.ENCRYPTION, "EncryptedData");
-        final String type = optional(data, "Type");
-        if (type != null && !ELEMENT_TYPE.equals(type)) {
-            throw new ValidateException("SAML EncryptedData Type must identify an element");
-        }
-        final Element contentMethod = exactly(data, Saml.Namespaces.ENCRYPTION, "EncryptionMethod");
-        final String contentAlgorithm = required(contentMethod, "Algorithm");
-        if (!elements(contentMethod).isEmpty()) {
-            throw new ValidateException("SAML AES-GCM EncryptionMethod must not contain parameters");
-        }
-        final Element outerKeyInfo = exactly(data, Saml.Namespaces.SIGNATURE, "KeyInfo");
-        final Element encryptedKey = exactly(outerKeyInfo, Saml.Namespaces.ENCRYPTION, "EncryptedKey");
-        final Element keyMethod = exactly(encryptedKey, Saml.Namespaces.ENCRYPTION, "EncryptionMethod");
-        final String keyAlgorithm = required(keyMethod, "Algorithm");
-        validateOaep(keyMethod);
-        final Element innerKeyInfo = exactly(encryptedKey, Saml.Namespaces.SIGNATURE, "KeyInfo");
-        final String keyName = content(
-                exactly(innerKeyInfo, Saml.Namespaces.SIGNATURE, "KeyName"),
-                "SAML EncryptedKey KeyName");
-        final byte[] wrappedKey = cipher(
-                exactly(encryptedKey, Saml.Namespaces.ENCRYPTION, "CipherData"),
-                "SAML EncryptedKey");
-        final byte[] ciphertext = cipher(exactly(data, Saml.Namespaces.ENCRYPTION, "CipherData"), "SAML EncryptedData");
-        allowedChildren(wrapper, Set.of(q(Saml.Namespaces.ENCRYPTION, "EncryptedData")));
-        allowedChildren(
-                data,
-                Set.of(
-                        q(Saml.Namespaces.ENCRYPTION, "EncryptionMethod"),
-                        q(Saml.Namespaces.SIGNATURE, "KeyInfo"),
-                        q(Saml.Namespaces.ENCRYPTION, "CipherData")));
-        allowedChildren(outerKeyInfo, Set.of(q(Saml.Namespaces.ENCRYPTION, "EncryptedKey")));
-        allowedChildren(
-                encryptedKey,
-                Set.of(
-                        q(Saml.Namespaces.ENCRYPTION, "EncryptionMethod"),
-                        q(Saml.Namespaces.SIGNATURE, "KeyInfo"),
-                        q(Saml.Namespaces.ENCRYPTION, "CipherData")));
-        allowedChildren(innerKeyInfo, Set.of(q(Saml.Namespaces.SIGNATURE, "KeyName")));
-        return new EncryptedPayload(keyName, keyAlgorithm, contentAlgorithm, wrappedKey, ciphertext);
-    }
-
-    /**
-     * Validates explicit SHA-256 RSA-OAEP parameters.
-     *
-     * @param method RSA-OAEP EncryptionMethod
-     */
-    private static void validateOaep(final Element method) {
-        final List<Element> children = elements(method);
-        String digest = null;
-        String mgf = null;
-        for (Element child : children) {
-            if (is(child, Saml.Namespaces.SIGNATURE, "DigestMethod") && digest == null)
-                digest = required(child, "Algorithm");
-            else if (is(child, Saml.Namespaces.ENCRYPTION_11, "MGF") && mgf == null)
-                mgf = required(child, "Algorithm");
-            else
-                throw new ValidateException("SAML RSA-OAEP contains unsupported or duplicate parameters");
-        }
-        if ((digest == null) != (mgf == null)
-                || (digest != null && (!SHA256.equals(digest) || !MGF1_SHA256.equals(mgf)))) {
-            throw new ValidateException("SAML RSA-OAEP parameters must select SHA-256 digest and MGF1 together");
-        }
-    }
-
-    /**
-     * Extracts one canonical Base64 CipherValue and rejects CipherReference.
-     *
-     * @param cipherData CipherData element
-     * @param label      diagnostic label
-     * @return decoded ciphertext bytes
-     */
-    private static byte[] cipher(final Element cipherData, final String label) {
-        allowedChildren(cipherData, Set.of(q(Saml.Namespaces.ENCRYPTION, "CipherValue")));
-        final String lexical = content(
-                exactly(cipherData, Saml.Namespaces.ENCRYPTION, "CipherValue"),
-                label + " CipherValue");
-        final String encoded = lexical.replaceAll("[\\x20\\x09\\x0D\\x0A]", Normal.EMPTY);
-        try {
-            final byte[] result = Base64.getDecoder().decode(encoded);
-            if (result.length == 0 || !Base64.getEncoder().encodeToString(result).equals(encoded)) {
-                throw new ValidateException(label + " CipherValue must use canonical Base64");
-            }
-            return result;
-        } catch (IllegalArgumentException exception) {
-            throw new ValidateException(label + " CipherValue is not valid Base64", exception);
-        }
-    }
-
-    /**
-     * Returns the exact AES key size selected by an allowed XML Encryption URI.
-     *
-     * @param algorithm content-encryption algorithm URI
-     * @return key size in bytes, or zero for unsupported algorithms
-     */
-    private static int keyBytes(final String algorithm) {
-        return switch (algorithm) {
-            case AES128_GCM -> 16;
-            case AES192_GCM -> 24;
-            case AES256_GCM -> 32;
-            default -> 0;
-        };
-    }
-
-    /**
-     * Creates a copy of the Response with a completely replaced assertion sequence.
-     *
-     * @param source     original response
-     * @param assertions validated plaintext assertion choices
-     * @return immutable transformed response
-     */
-    private static Response copy(final Response source, final List<Response.AssertionContent> assertions) {
-        return new Response(source.id(), source.inResponseTo(), source.version(), source.issueInstant(),
-                source.destination(), source.consent(), source.issuer(), source.signature(), source.extensions(),
-                source.status(), List.copyOf(assertions));
-    }
-
-    /**
-     * Appends one assertion choice to a new immutable list outcome.
-     *
-     * @param source accumulated assertion choices
-     * @param value  next choice
-     * @return successful copied accumulator
-     */
-    private static Outcome<List<Response.AssertionContent>> append(
-            final List<Response.AssertionContent> source,
-            final Response.AssertionContent value) {
-        final List<Response.AssertionContent> copy = new ArrayList<>(source);
-        copy.add(value);
-        return Outcome.succeeded(copy);
-    }
-
-    /**
-     * Securely parses one encrypted XML element.
-     *
-     * @param xml complete encrypted XML bytes
-     * @return namespace-aware DOM document
-     */
-    private static Document parse(final byte[] xml) {
-        try {
-            final DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-            XXE.disableXXE(factory);
-            factory.setNamespaceAware(true);
-            factory.setXIncludeAware(false);
-            factory.setExpandEntityReferences(false);
-            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
-            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, Normal.EMPTY);
-            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, Normal.EMPTY);
-            return factory.newDocumentBuilder().parse(new ByteArrayInputStream(xml));
-        } catch (Exception exception) {
-            throw new ValidateException("SAML EncryptedAssertion cannot be parsed securely", exception);
-        }
-    }
-
-    /**
-     * Requires an exact expanded element name.
-     *
-     * @param element   element to verify
-     * @param namespace required namespace
-     * @param localName required local name
-     */
-    private static void require(final Element element, final String namespace, final String localName) {
-        if (!is(element, namespace, localName)) {
-            throw new ValidateException("Unexpected SAML encrypted XML root element");
-        }
-    }
-
-    /**
-     * Returns the unique direct child with one expanded name.
-     *
-     * @param parent    parent element
-     * @param namespace child namespace
-     * @param localName child local name
-     * @return unique direct child
-     */
-    private static Element exactly(final Element parent, final String namespace, final String localName) {
-        Element result = null;
-        for (Element child : elements(parent)) {
-            if (is(child, namespace, localName)) {
-                if (result != null)
-                    throw new ValidateException("Duplicate SAML encrypted XML element: " + localName);
-                result = child;
-            }
-        }
-        if (result == null)
-            throw new ValidateException("Missing SAML encrypted XML element: " + localName);
-        return result;
-    }
-
-    /**
-     * Returns ordered direct element children while rejecting mixed non-whitespace text.
-     *
-     * @param parent parent element
-     * @return ordered child elements
-     */
-    private static List<Element> elements(final Element parent) {
-        final List<Element> result = new ArrayList<>();
-        final NodeList nodes = parent.getChildNodes();
-        for (int index = 0; index < nodes.getLength(); index++) {
-            final Node node = nodes.item(index);
-            if (node instanceof Element element)
-                result.add(element);
-            else if ((node.getNodeType() == Node.TEXT_NODE || node.getNodeType() == Node.CDATA_SECTION_NODE)
-                    && !node.getTextContent().isBlank()) {
-                throw new ValidateException("SAML encrypted XML structural element contains unexpected text");
-            }
-        }
-        return result;
-    }
-
-    /**
-     * Rejects direct child elements outside an exact expanded-name set.
-     *
-     * @param parent  parent element
-     * @param allowed allowed expanded names
-     */
-    private static void allowedChildren(final Element parent, final Set<String> allowed) {
-        for (Element child : elements(parent)) {
-            if (!allowed.contains(q(child.getNamespaceURI(), child.getLocalName()))) {
-                throw new ValidateException("Unsupported SAML encrypted XML child: " + child.getLocalName());
-            }
-        }
-    }
-
-    /**
-     * Compares one element expanded name.
-     *
-     * @param element   candidate element
-     * @param namespace required namespace
-     * @param localName required local name
-     * @return whether the expanded names match
-     */
-    private static boolean is(final Element element, final String namespace, final String localName) {
-        return namespace.equals(element.getNamespaceURI()) && localName.equals(element.getLocalName());
-    }
-
-    /**
-     * Encodes an expanded name for fixed-set comparison.
-     *
-     * @param namespace namespace URI
-     * @param localName local name
-     * @return unambiguous expanded-name string
-     */
-    private static String q(final String namespace, final String localName) {
-        return Symbol.C_BRACE_LEFT + namespace + Symbol.C_BRACE_RIGHT + localName;
-    }
-
-    /**
-     * Reads one required non-blank attribute.
-     *
-     * @param element source element
-     * @param name    attribute name
-     * @return required value
-     */
-    private static String required(final Element element, final String name) {
-        if (!element.hasAttribute(name))
-            throw new ValidateException("Missing SAML encrypted XML attribute: " + name);
-        return Assert.notBlank(element.getAttribute(name), "SAML encrypted XML " + name + " must not be blank");
-    }
-
-    /**
-     * Reads one optional attribute.
-     *
-     * @param element source element
-     * @param name    attribute name
-     * @return nullable exact value
-     */
-    private static String optional(final Element element, final String name) {
-        return element.hasAttribute(name) ? element.getAttribute(name) : null;
-    }
-
-    /**
-     * Reads required text-only content.
-     *
-     * @param element source leaf element
-     * @param label   diagnostic label
-     * @return non-blank exact content
-     */
-    private static String content(final Element element, final String label) {
-        final NodeList children = element.getChildNodes();
-        for (int index = 0; index < children.getLength(); index++) {
-            if (children.item(index) instanceof Element) {
-                throw new ValidateException(label + " must be text-only");
-            }
-        }
-        return Assert.notBlank(element.getTextContent(), label + " must not be blank");
-    }
-
-    /**
-     * Creates an already completed outcome stage.
-     *
-     * @param outcome completed outcome
-     * @param <T>     success type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe protocol rejection.
-     *
-     * @param description non-sensitive description
-     * @param <T>         expected success type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
-    }
-
-    /**
-     * Creates a safe operational failure.
-     *
-     * @param description non-sensitive description
-     * @param <T>         expected success type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final String description) {
-        return Outcome.failed(new Outcome.Failure(ErrorCode._500, description, new JsonValue.ObjectValue(Map.of())));
-    }
-
-    /**
      * Decrypts and signature-validates every encrypted assertion as one atomic response transformation.
      *
      * @param response signature-validated SAML Response
@@ -525,6 +196,115 @@ public class SamlDecryptionService {
             case Outcome.Failed<List<Response.AssertionContent>> failed -> Outcome.failed(failed.failure());
             default -> throw new IllegalStateException("Unsupported Outcome implementation");
         });
+    }
+
+    /**
+     * Ensures both selected algorithms are explicitly allowed by the shared SAML security rule.
+     *
+     * @param payload parsed encrypted payload
+     */
+    private void algorithms(final EncryptedPayload payload) {
+        if (!RSA_OAEP.equals(payload.keyAlgorithm()) || keyBytes(payload.contentAlgorithm()) == 0) {
+            throw new ValidateException("SAML encrypted assertion algorithm is not implemented");
+        }
+        final Set<String> allowed = policies.require(Protocol.SAML).algorithms();
+        if (!allowed.contains(payload.keyAlgorithm()) || !allowed.contains(payload.contentAlgorithm())) {
+            throw new ValidateException("SAML encrypted assertion algorithm is not permitted by its security rule");
+        }
+    }
+
+    /**
+     * Rejects direct child elements outside an exact expanded-name set.
+     *
+     * @param parent  parent element
+     * @param allowed allowed expanded names
+     */
+    private static void allowedChildren(final Element parent, final Set<String> allowed) {
+        for (Element child : elements(parent)) {
+            if (!allowed.contains(q(child.getNamespaceURI(), child.getLocalName()))) {
+                throw new ValidateException("Unsupported SAML encrypted XML child: " + child.getLocalName());
+            }
+        }
+    }
+
+    /**
+     * Appends one assertion choice to a new immutable list outcome.
+     *
+     * @param source accumulated assertion choices
+     * @param value  next choice
+     * @return successful copied accumulator
+     */
+    private static Outcome<List<Response.AssertionContent>> append(
+            final List<Response.AssertionContent> source,
+            final Response.AssertionContent value) {
+        final List<Response.AssertionContent> copy = new ArrayList<>(source);
+        copy.add(value);
+        return Outcome.succeeded(copy);
+    }
+
+    /**
+     * Extracts one canonical Base64 CipherValue and rejects CipherReference.
+     *
+     * @param cipherData CipherData element
+     * @param label      diagnostic label
+     * @return decoded ciphertext bytes
+     */
+    private static byte[] cipher(final Element cipherData, final String label) {
+        allowedChildren(cipherData, Set.of(q(Saml.Namespaces.ENCRYPTION, "CipherValue")));
+        final String lexical = content(
+                exactly(cipherData, Saml.Namespaces.ENCRYPTION, "CipherValue"),
+                label + " CipherValue");
+        final String encoded = lexical.replaceAll("[\\x20\\x09\\x0D\\x0A]", Normal.EMPTY);
+        try {
+            final byte[] result = Base64.getDecoder().decode(encoded);
+            if (result.length == 0 || !Base64.getEncoder().encodeToString(result).equals(encoded)) {
+                throw new ValidateException(label + " CipherValue must use canonical Base64");
+            }
+            return result;
+        } catch (IllegalArgumentException exception) {
+            throw new ValidateException(label + " CipherValue is not valid Base64", exception);
+        }
+    }
+
+    /**
+     * Creates an already completed outcome stage.
+     *
+     * @param outcome completed outcome
+     * @param <T>     success type
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Reads required text-only content.
+     *
+     * @param element source leaf element
+     * @param label   diagnostic label
+     * @return non-blank exact content
+     */
+    private static String content(final Element element, final String label) {
+        final NodeList children = element.getChildNodes();
+        for (int index = 0; index < children.getLength(); index++) {
+            if (children.item(index) instanceof Element) {
+                throw new ValidateException(label + " must be text-only");
+            }
+        }
+        return Assert.notBlank(element.getTextContent(), label + " must not be blank");
+    }
+
+    /**
+     * Creates a copy of the Response with a completely replaced assertion sequence.
+     *
+     * @param source     original response
+     * @param assertions validated plaintext assertion choices
+     * @return immutable transformed response
+     */
+    private static Response copy(final Response source, final List<Response.AssertionContent> assertions) {
+        return new Response(source.id(), source.inResponseTo(), source.version(), source.issueInstant(),
+                source.destination(), source.consent(), source.issuer(), source.signature(), source.extensions(),
+                source.status(), List.copyOf(assertions));
     }
 
     /**
@@ -651,17 +431,237 @@ public class SamlDecryptionService {
     }
 
     /**
-     * Ensures both selected algorithms are explicitly allowed by the shared SAML security rule.
+     * Returns ordered direct element children while rejecting mixed non-whitespace text.
      *
-     * @param payload parsed encrypted payload
+     * @param parent parent element
+     * @return ordered child elements
      */
-    private void algorithms(final EncryptedPayload payload) {
-        if (!RSA_OAEP.equals(payload.keyAlgorithm()) || keyBytes(payload.contentAlgorithm()) == 0) {
-            throw new ValidateException("SAML encrypted assertion algorithm is not implemented");
+    private static List<Element> elements(final Element parent) {
+        final List<Element> result = new ArrayList<>();
+        final NodeList nodes = parent.getChildNodes();
+        for (int index = 0; index < nodes.getLength(); index++) {
+            final Node node = nodes.item(index);
+            if (node instanceof Element element)
+                result.add(element);
+            else if ((node.getNodeType() == Node.TEXT_NODE || node.getNodeType() == Node.CDATA_SECTION_NODE)
+                    && !node.getTextContent().isBlank()) {
+                throw new ValidateException("SAML encrypted XML structural element contains unexpected text");
+            }
         }
-        final Set<String> allowed = policies.require(Protocol.SAML).algorithms();
-        if (!allowed.contains(payload.keyAlgorithm()) || !allowed.contains(payload.contentAlgorithm())) {
-            throw new ValidateException("SAML encrypted assertion algorithm is not permitted by its security rule");
+        return result;
+    }
+
+    /**
+     * Returns the unique direct child with one expanded name.
+     *
+     * @param parent    parent element
+     * @param namespace child namespace
+     * @param localName child local name
+     * @return unique direct child
+     */
+    private static Element exactly(final Element parent, final String namespace, final String localName) {
+        Element result = null;
+        for (Element child : elements(parent)) {
+            if (is(child, namespace, localName)) {
+                if (result != null)
+                    throw new ValidateException("Duplicate SAML encrypted XML element: " + localName);
+                result = child;
+            }
+        }
+        if (result == null)
+            throw new ValidateException("Missing SAML encrypted XML element: " + localName);
+        return result;
+    }
+
+    /**
+     * Creates a safe operational failure.
+     *
+     * @param description non-sensitive description
+     * @param <T>         expected success type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final String description) {
+        return Outcome.failed(new Outcome.Failure(ErrorCode._500, description, new JsonValue.ObjectValue(Map.of())));
+    }
+
+    /**
+     * Compares one element expanded name.
+     *
+     * @param element   candidate element
+     * @param namespace required namespace
+     * @param localName required local name
+     * @return whether the expanded names match
+     */
+    private static boolean is(final Element element, final String namespace, final String localName) {
+        return namespace.equals(element.getNamespaceURI()) && localName.equals(element.getLocalName());
+    }
+
+    /**
+     * Returns the exact AES key size selected by an allowed XML Encryption URI.
+     *
+     * @param algorithm content-encryption algorithm URI
+     * @return key size in bytes, or zero for unsupported algorithms
+     */
+    private static int keyBytes(final String algorithm) {
+        return switch (algorithm) {
+            case AES128_GCM -> 16;
+            case AES192_GCM -> 24;
+            case AES256_GCM -> 32;
+            default -> 0;
+        };
+    }
+
+    /**
+     * Reads one optional attribute.
+     *
+     * @param element source element
+     * @param name    attribute name
+     * @return nullable exact value
+     */
+    private static String optional(final Element element, final String name) {
+        return element.hasAttribute(name) ? element.getAttribute(name) : null;
+    }
+
+    /**
+     * Securely parses one encrypted XML element.
+     *
+     * @param xml complete encrypted XML bytes
+     * @return namespace-aware DOM document
+     */
+    private static Document parse(final byte[] xml) {
+        try {
+            final DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            XXE.disableXXE(factory);
+            factory.setNamespaceAware(true);
+            factory.setXIncludeAware(false);
+            factory.setExpandEntityReferences(false);
+            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, Normal.EMPTY);
+            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, Normal.EMPTY);
+            return factory.newDocumentBuilder().parse(new ByteArrayInputStream(xml));
+        } catch (Exception exception) {
+            throw new ValidateException("SAML EncryptedAssertion cannot be parsed securely", exception);
+        }
+    }
+
+    /**
+     * Parses the exact supported EncryptedAssertion structure.
+     *
+     * @param xml complete EncryptedAssertion XML
+     * @return immutable cryptographic payload
+     */
+    private static EncryptedPayload payload(final byte[] xml) {
+        final Element wrapper = parse(xml).getDocumentElement();
+        require(wrapper, Saml.Namespaces.ASSERTION, "EncryptedAssertion");
+        final Element data = exactly(wrapper, Saml.Namespaces.ENCRYPTION, "EncryptedData");
+        final String type = optional(data, "Type");
+        if (type != null && !ELEMENT_TYPE.equals(type)) {
+            throw new ValidateException("SAML EncryptedData Type must identify an element");
+        }
+        final Element contentMethod = exactly(data, Saml.Namespaces.ENCRYPTION, "EncryptionMethod");
+        final String contentAlgorithm = required(contentMethod, "Algorithm");
+        if (!elements(contentMethod).isEmpty()) {
+            throw new ValidateException("SAML AES-GCM EncryptionMethod must not contain parameters");
+        }
+        final Element outerKeyInfo = exactly(data, Saml.Namespaces.SIGNATURE, "KeyInfo");
+        final Element encryptedKey = exactly(outerKeyInfo, Saml.Namespaces.ENCRYPTION, "EncryptedKey");
+        final Element keyMethod = exactly(encryptedKey, Saml.Namespaces.ENCRYPTION, "EncryptionMethod");
+        final String keyAlgorithm = required(keyMethod, "Algorithm");
+        validateOaep(keyMethod);
+        final Element innerKeyInfo = exactly(encryptedKey, Saml.Namespaces.SIGNATURE, "KeyInfo");
+        final String keyName = content(
+                exactly(innerKeyInfo, Saml.Namespaces.SIGNATURE, "KeyName"),
+                "SAML EncryptedKey KeyName");
+        final byte[] wrappedKey = cipher(
+                exactly(encryptedKey, Saml.Namespaces.ENCRYPTION, "CipherData"),
+                "SAML EncryptedKey");
+        final byte[] ciphertext = cipher(exactly(data, Saml.Namespaces.ENCRYPTION, "CipherData"), "SAML EncryptedData");
+        allowedChildren(wrapper, Set.of(q(Saml.Namespaces.ENCRYPTION, "EncryptedData")));
+        allowedChildren(
+                data,
+                Set.of(
+                        q(Saml.Namespaces.ENCRYPTION, "EncryptionMethod"),
+                        q(Saml.Namespaces.SIGNATURE, "KeyInfo"),
+                        q(Saml.Namespaces.ENCRYPTION, "CipherData")));
+        allowedChildren(outerKeyInfo, Set.of(q(Saml.Namespaces.ENCRYPTION, "EncryptedKey")));
+        allowedChildren(
+                encryptedKey,
+                Set.of(
+                        q(Saml.Namespaces.ENCRYPTION, "EncryptionMethod"),
+                        q(Saml.Namespaces.SIGNATURE, "KeyInfo"),
+                        q(Saml.Namespaces.ENCRYPTION, "CipherData")));
+        allowedChildren(innerKeyInfo, Set.of(q(Saml.Namespaces.SIGNATURE, "KeyName")));
+        return new EncryptedPayload(keyName, keyAlgorithm, contentAlgorithm, wrappedKey, ciphertext);
+    }
+
+    /**
+     * Encodes an expanded name for fixed-set comparison.
+     *
+     * @param namespace namespace URI
+     * @param localName local name
+     * @return unambiguous expanded-name string
+     */
+    private static String q(final String namespace, final String localName) {
+        return Symbol.C_BRACE_LEFT + namespace + Symbol.C_BRACE_RIGHT + localName;
+    }
+
+    /**
+     * Creates a safe protocol rejection.
+     *
+     * @param description non-sensitive description
+     * @param <T>         expected success type
+     * @return rejected outcome
+     */
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
+    }
+
+    /**
+     * Requires an exact expanded element name.
+     *
+     * @param element   element to verify
+     * @param namespace required namespace
+     * @param localName required local name
+     */
+    private static void require(final Element element, final String namespace, final String localName) {
+        if (!is(element, namespace, localName)) {
+            throw new ValidateException("Unexpected SAML encrypted XML root element");
+        }
+    }
+
+    /**
+     * Reads one required non-blank attribute.
+     *
+     * @param element source element
+     * @param name    attribute name
+     * @return required value
+     */
+    private static String required(final Element element, final String name) {
+        if (!element.hasAttribute(name))
+            throw new ValidateException("Missing SAML encrypted XML attribute: " + name);
+        return Assert.notBlank(element.getAttribute(name), "SAML encrypted XML " + name + " must not be blank");
+    }
+
+    /**
+     * Validates explicit SHA-256 RSA-OAEP parameters.
+     *
+     * @param method RSA-OAEP EncryptionMethod
+     */
+    private static void validateOaep(final Element method) {
+        final List<Element> children = elements(method);
+        String digest = null;
+        String mgf = null;
+        for (Element child : children) {
+            if (is(child, Saml.Namespaces.SIGNATURE, "DigestMethod") && digest == null)
+                digest = required(child, "Algorithm");
+            else if (is(child, Saml.Namespaces.ENCRYPTION_11, "MGF") && mgf == null)
+                mgf = required(child, "Algorithm");
+            else
+                throw new ValidateException("SAML RSA-OAEP contains unsupported or duplicate parameters");
+        }
+        if ((digest == null) != (mgf == null)
+                || (digest != null && (!SHA256.equals(digest) || !MGF1_SHA256.equals(mgf)))) {
+            throw new ValidateException("SAML RSA-OAEP parameters must select SHA-256 digest and MGF1 together");
         }
     }
 
@@ -697,17 +697,13 @@ public class SamlDecryptionService {
         }
 
         /**
-         * Validates and copies one non-empty secret byte sequence.
+         * Returns a defensive copy of the AES-GCM payload.
          *
-         * @param value source bytes
-         * @param label diagnostic label
-         * @return copied bytes
+         * @return copied ciphertext bytes
          */
-        private static byte[] bytes(final byte[] value, final String label) {
-            final byte[] source = Assert.notNull(value, label + " must not be null");
-            if (source.length == 0)
-                throw new ValidateException(label + " must not be empty");
-            return source.clone();
+        @Override
+        public byte[] ciphertext() {
+            return ciphertext.clone();
         }
 
         /**
@@ -721,13 +717,17 @@ public class SamlDecryptionService {
         }
 
         /**
-         * Returns a defensive copy of the AES-GCM payload.
+         * Validates and copies one non-empty secret byte sequence.
          *
-         * @return copied ciphertext bytes
+         * @param value source bytes
+         * @param label diagnostic label
+         * @return copied bytes
          */
-        @Override
-        public byte[] ciphertext() {
-            return ciphertext.clone();
+        private static byte[] bytes(final byte[] value, final String label) {
+            final byte[] source = Assert.notNull(value, label + " must not be null");
+            if (source.length == 0)
+                throw new ValidateException(label + " must not be empty");
+            return source.clone();
         }
 
     }

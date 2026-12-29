@@ -66,19 +66,6 @@ public class CheckedLinkedBlockingQueue<E> extends LinkedBlockingQueue<E> {
     }
 
     /**
-     * Enqueues the element only when it passes the configured checker.
-     *
-     * @param e the element to add
-     * @throws InterruptedException if the current thread is interrupted while waiting for queue capacity
-     */
-    @Override
-    public void put(final E e) throws InterruptedException {
-        if (checker.test(e)) {
-            super.put(e);
-        }
-    }
-
-    /**
      * Offers the element only when it passes the configured checker.
      *
      * @param e       element to enqueue
@@ -101,6 +88,19 @@ public class CheckedLinkedBlockingQueue<E> extends LinkedBlockingQueue<E> {
     @Override
     public boolean offer(final E e) {
         return checker.test(e) && super.offer(e);
+    }
+
+    /**
+     * Enqueues the element only when it passes the configured checker.
+     *
+     * @param e the element to add
+     * @throws InterruptedException if the current thread is interrupted while waiting for queue capacity
+     */
+    @Override
+    public void put(final E e) throws InterruptedException {
+        if (checker.test(e)) {
+            super.put(e);
+        }
     }
 
 }

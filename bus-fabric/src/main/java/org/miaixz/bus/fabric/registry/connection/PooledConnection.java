@@ -103,15 +103,12 @@ final class PooledConnection {
     }
 
     /**
-     * Updates the idle timestamp before the same physical entry is queued again.
+     * Returns the logical lease-capacity snapshot.
      *
-     * @param value last-use time in epoch milliseconds
+     * @return non-negative capacity captured at entry creation
      */
-    void lastUsedMillis(final long value) {
-        if (value < 0) {
-            throw new ValidateException("Pooled connection timestamp must not be negative");
-        }
-        lastUsedMillis = value;
+    int capacity() {
+        return capacity;
     }
 
     /**
@@ -133,6 +130,18 @@ final class PooledConnection {
     }
 
     /**
+     * Updates the idle timestamp before the same physical entry is queued again.
+     *
+     * @param value last-use time in epoch milliseconds
+     */
+    void lastUsedMillis(final long value) {
+        if (value < 0) {
+            throw new ValidateException("Pooled connection timestamp must not be negative");
+        }
+        lastUsedMillis = value;
+    }
+
+    /**
      * Returns the recorded idle timestamp without allocating an instant.
      *
      * @return pool-clock time in epoch milliseconds when the connection became idle
@@ -148,15 +157,6 @@ final class PooledConnection {
      */
     Protocol protocol() {
         return protocol;
-    }
-
-    /**
-     * Returns the logical lease-capacity snapshot.
-     *
-     * @return non-negative capacity captured at entry creation
-     */
-    int capacity() {
-        return capacity;
     }
 
 }

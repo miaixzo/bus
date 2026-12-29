@@ -59,24 +59,6 @@ public class SourceValidator {
     }
 
     /**
-     * Adds one missing-required-field violation when text is blank.
-     *
-     * @param violations  destination violations
-     * @param field       field name
-     * @param value       candidate value
-     * @param description safe violation description
-     */
-    private static void required(
-            final List<FieldViolation> violations,
-            final String field,
-            final String value,
-            final String description) {
-        if (StringKit.isBlank(value)) {
-            violations.add(new FieldViolation(field, ErrorCode._100100, description));
-        }
-    }
-
-    /**
      * Validates only Source association, type, protocol, and options required by framework compilation.
      *
      * @param value complete Source entity
@@ -141,6 +123,24 @@ public class SourceValidator {
      */
     private SourceDriver<?> driver(final String type) {
         return sourceLookup.requireDriver(type);
+    }
+
+    /**
+     * Adds one missing-required-field violation when text is blank.
+     *
+     * @param violations  destination violations
+     * @param field       field name
+     * @param value       candidate value
+     * @param description safe violation description
+     */
+    private static void required(
+            final List<FieldViolation> violations,
+            final String field,
+            final String value,
+            final String description) {
+        if (StringKit.isBlank(value)) {
+            violations.add(new FieldViolation(field, ErrorCode._100100, description));
+        }
     }
 
 }

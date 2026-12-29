@@ -56,22 +56,32 @@ public class ProtocolDescriptor implements SourceDescriptor {
     }
 
     /**
+     * Returns the scheme's verified formal conformance declaration.
+     *
+     * @return conformance or empty
+     */
+    @Override
+    public Optional<Conformance> conformance() {
+        return scheme.conformance();
+    }
+
+    /**
+     * Returns the scheme's exact management form.
+     *
+     * @return management form
+     */
+    @Override
+    public Scheme.Form form() {
+        return scheme.form();
+    }
+
+    /**
      * Returns the scheme identifier as the stable exact protocol selection identifier.
      *
      * @return scheme identifier
      */
     @Override
     public String id() {
-        return scheme.id();
-    }
-
-    /**
-     * Returns the scheme identifier written to Source type.
-     *
-     * @return Source type
-     */
-    @Override
-    public String type() {
         return scheme.id();
     }
 
@@ -83,6 +93,28 @@ public class ProtocolDescriptor implements SourceDescriptor {
     @Override
     public Kind kind() {
         return Kind.PROTOCOL;
+    }
+
+    /**
+     * Returns the exact scheme capabilities.
+     *
+     * @return capability manifest
+     */
+    @Override
+    public Capability.Manifest manifest() {
+        return scheme.manifest();
+    }
+
+    /**
+     * Matches Source type and protocol without interpreting options or credentials.
+     *
+     * @param source persisted Source candidate
+     * @return whether routing identity matches this descriptor
+     */
+    @Override
+    public boolean matches(final Source source) {
+        return source != null && type().equals(source.getType()) && source.getProtocol() != null
+                && protocol().name().equalsIgnoreCase(source.getProtocol());
     }
 
     /**
@@ -106,45 +138,13 @@ public class ProtocolDescriptor implements SourceDescriptor {
     }
 
     /**
-     * Returns the exact scheme capabilities.
+     * Returns the scheme identifier written to Source type.
      *
-     * @return capability manifest
+     * @return Source type
      */
     @Override
-    public Capability.Manifest manifest() {
-        return scheme.manifest();
-    }
-
-    /**
-     * Returns the scheme's verified formal conformance declaration.
-     *
-     * @return conformance or empty
-     */
-    @Override
-    public Optional<Conformance> conformance() {
-        return scheme.conformance();
-    }
-
-    /**
-     * Returns the scheme's exact management form.
-     *
-     * @return management form
-     */
-    @Override
-    public Scheme.Form form() {
-        return scheme.form();
-    }
-
-    /**
-     * Matches Source type and protocol without interpreting options or credentials.
-     *
-     * @param source persisted Source candidate
-     * @return whether routing identity matches this descriptor
-     */
-    @Override
-    public boolean matches(final Source source) {
-        return source != null && type().equals(source.getType()) && source.getProtocol() != null
-                && protocol().name().equalsIgnoreCase(source.getProtocol());
+    public String type() {
+        return scheme.id();
     }
 
 }

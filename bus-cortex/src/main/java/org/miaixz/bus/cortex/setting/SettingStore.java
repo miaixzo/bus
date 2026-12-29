@@ -59,15 +59,6 @@ public interface SettingStore {
     void delete(SettingProvider.Context context, String item, long edition, Map<String, Long> expectedReferences);
 
     /**
-     * Reads a consistent source graph and complete concurrency read-set for the requested applications.
-     *
-     * @param tenant exact tenant identifier
-     * @param apps   application identifiers whose complete source graph is required
-     * @return consistent source graph and its concurrency read-set
-     */
-    View read(String tenant, Set<String> apps);
-
-    /**
      * Tests a read-set for diagnostics; final freeze must atomically compare it in RolloutStore.submit.
      *
      * @param tenant  exact tenant identifier
@@ -75,6 +66,15 @@ public interface SettingStore {
      * @return whether all read-set expectations still match
      */
     boolean matches(String tenant, Plan.ReadSet readSet);
+
+    /**
+     * Reads a consistent source graph and complete concurrency read-set for the requested applications.
+     *
+     * @param tenant exact tenant identifier
+     * @param apps   application identifiers whose complete source graph is required
+     * @return consistent source graph and its concurrency read-set
+     */
+    View read(String tenant, Set<String> apps);
 
     /**
      * A single current-state edit.

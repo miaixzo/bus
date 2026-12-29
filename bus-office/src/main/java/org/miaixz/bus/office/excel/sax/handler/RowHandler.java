@@ -34,6 +34,13 @@ import org.miaixz.bus.core.lang.exception.TerminateException;
 public interface RowHandler {
 
     /**
+     * Performs operations after a sheet has been completely analyzed.
+     */
+    default void doAfterAllAnalysed() {
+        // pass
+    }
+
+    /**
      * Handles a row of data. If you want to stop reading, just throw {@link TerminateException}.
      *
      * @param sheetIndex The 0-based index of the current sheet.
@@ -57,13 +64,6 @@ public interface RowHandler {
             final int cellIndex,
             final Object value,
             final CellStyle xssfCellStyle) {
-        // pass
-    }
-
-    /**
-     * Performs operations after a sheet has been completely analyzed.
-     */
-    default void doAfterAllAnalysed() {
         // pass
     }
 

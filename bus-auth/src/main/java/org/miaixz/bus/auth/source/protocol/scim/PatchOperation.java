@@ -78,27 +78,6 @@ public record PatchOperation(Op op, Optional<Path> path, Optional<Value> value) 
     }
 
     /**
-     * Tests whether a standard patch path directly identifies the core password attribute.
-     *
-     * @param value validated patch path
-     * @return whether the path addresses password
-     */
-    private static boolean passwordPath(final Path value) {
-        final String normalized = StringKit.toLowerCase(value.value());
-        return "password".equals(normalized) || normalized.endsWith(":password");
-    }
-
-    /**
-     * Tests whether a pathless object contains a case-insensitive top-level password member.
-     *
-     * @param value pathless patch object
-     * @return whether password material is present
-     */
-    private static boolean containsPassword(final JsonValue.ObjectValue value) {
-        return value.values().keySet().stream().anyMatch(name -> "password".equalsIgnoreCase(name));
-    }
-
-    /**
      * Idempotently closes a present patch value so password material is erased.
      */
     @Override
@@ -120,61 +99,24 @@ public record PatchOperation(Op op, Optional<Path> path, Optional<Value> value) 
     }
 
     /**
-     * Enumerates the case-insensitive PATCH operation names with their canonical lowercase wire values.
+     * Tests whether a pathless object contains a case-insensitive top-level password member.
+     *
+     * @param value pathless patch object
+     * @return whether password material is present
      */
-    public enum Op {
-
-        /**
-         * Adds a value to the selected attribute or resource.
-         */
-        ADD("add"),
-
-        /**
-         * Removes the value selected by the required path.
-         */
-        REMOVE("remove"),
-
-        /**
-         * Replaces the selected attribute value or complete mutable resource attributes.
-         */
-        REPLACE("replace");
-
-        /**
-         * Canonical lowercase RFC 7644 wire value.
-         */
-        private final String value;
-
-        /**
-         * Associates an operation constant with its canonical wire value.
-         *
-         * @param value canonical lowercase wire value
-         */
-        Op(final String value) {
-            this.value = value;
-        }
-
-        /**
-         * Returns the canonical lowercase RFC 7644 wire value.
-         *
-         * @return canonical operation value
-         */
-        public String value() {
-            return value;
-        }
-
+    private static boolean containsPassword(final JsonValue.ObjectValue value) {
+        return value.values().keySet().stream().anyMatch(name -> "password".equalsIgnoreCase(name));
     }
 
     /**
-     * Seals patch values to ordinary immutable JSON or an erasable password lease.
+     * Tests whether a standard patch path directly identifies the core password attribute.
+     *
+     * @param value validated patch path
+     * @return whether the path addresses password
      */
-    public interface Value extends AutoCloseable {
-
-        /**
-         * Releases sensitive state owned by this value.
-         */
-        @Override
-        void close();
-
+    private static boolean passwordPath(final Path value) {
+        final String normalized = StringKit.toLowerCase(value.value());
+        return "password".equals(normalized) || normalized.endsWith(":password");
     }
 
     /**
@@ -273,6 +215,64 @@ public record PatchOperation(Op op, Optional<Path> path, Optional<Value> value) 
         public String toString() {
             return "SecretData[redacted]";
         }
+
+    }
+
+    /**
+     * Enumerates the case-insensitive PATCH operation names with their canonical lowercase wire values.
+     */
+    public enum Op {
+
+        /**
+         * Adds a value to the selected attribute or resource.
+         */
+        ADD("add"),
+
+        /**
+         * Removes the value selected by the required path.
+         */
+        REMOVE("remove"),
+
+        /**
+         * Replaces the selected attribute value or complete mutable resource attributes.
+         */
+        REPLACE("replace");
+
+        /**
+         * Canonical lowercase RFC 7644 wire value.
+         */
+        private final String value;
+
+        /**
+         * Associates an operation constant with its canonical wire value.
+         *
+         * @param value canonical lowercase wire value
+         */
+        Op(final String value) {
+            this.value = value;
+        }
+
+        /**
+         * Returns the canonical lowercase RFC 7644 wire value.
+         *
+         * @return canonical operation value
+         */
+        public String value() {
+            return value;
+        }
+
+    }
+
+    /**
+     * Seals patch values to ordinary immutable JSON or an erasable password lease.
+     */
+    public interface Value extends AutoCloseable {
+
+        /**
+         * Releases sensitive state owned by this value.
+         */
+        @Override
+        void close();
 
     }
 

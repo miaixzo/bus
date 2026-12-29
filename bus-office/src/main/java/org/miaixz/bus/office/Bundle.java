@@ -41,20 +41,24 @@ public class Bundle {
     }
 
     /**
+     * Segment input used to create an archived bundle.
+     *
+     * @param <T>          item type
+     * @param segmentIndex segment index
+     * @param segmentName  segment name
+     * @param attributes   optional segment attributes
+     * @param items        ordered items
+     */
+    public record Segment<T>(int segmentIndex, String segmentName, Map<String, String> attributes, List<T> items) {
+
+    }
+
+    /**
      * Generic codec used to convert items to and from archive payloads.
      *
      * @param <T> item type
      */
     public interface Codec<T> {
-
-        /**
-         * Encodes an item.
-         *
-         * @param value item value
-         * @return serialized bytes
-         * @throws Exception if encoding fails
-         */
-        byte[] encode(T value) throws Exception;
 
         /**
          * Decodes an item.
@@ -65,18 +69,14 @@ public class Bundle {
          */
         T decode(byte[] payload) throws Exception;
 
-    }
-
-    /**
-     * Segment input used to create an archived bundle.
-     *
-     * @param <T>          item type
-     * @param segmentIndex segment index
-     * @param segmentName  segment name
-     * @param attributes   optional segment attributes
-     * @param items        ordered items
-     */
-    public record Segment<T>(int segmentIndex, String segmentName, Map<String, String> attributes, List<T> items) {
+        /**
+         * Encodes an item.
+         *
+         * @param value item value
+         * @return serialized bytes
+         * @throws Exception if encoding fails
+         */
+        byte[] encode(T value) throws Exception;
 
     }
 

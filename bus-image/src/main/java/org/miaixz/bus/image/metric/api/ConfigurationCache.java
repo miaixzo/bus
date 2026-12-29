@@ -61,24 +61,6 @@ public abstract class ConfigurationCache<C, T> {
     }
 
     /**
-     * Gets the stale timeout.
-     *
-     * @return the stale timeout.
-     */
-    public int getStaleTimeout() {
-        return (int) (staleTimeout / 1000);
-    }
-
-    /**
-     * Sets the stale timeout.
-     *
-     * @param staleTimeout the stale timeout.
-     */
-    public void setStaleTimeout(int staleTimeout) {
-        this.staleTimeout = staleTimeout * 1000L;
-    }
-
-    /**
      * Executes the clear operation.
      */
     public void clear() {
@@ -105,6 +87,24 @@ public abstract class ConfigurationCache<C, T> {
             cache.put(key, entry);
         }
         return entry.value;
+    }
+
+    /**
+     * Gets the stale timeout.
+     *
+     * @return the stale timeout.
+     */
+    public int getStaleTimeout() {
+        return (int) (staleTimeout / 1000);
+    }
+
+    /**
+     * Sets the stale timeout.
+     *
+     * @param staleTimeout the stale timeout.
+     */
+    public void setStaleTimeout(int staleTimeout) {
+        this.staleTimeout = staleTimeout * 1000L;
     }
 
     /**

@@ -39,11 +39,11 @@ import org.miaixz.bus.health.builtin.hardware.NetworkIF;
 public interface NetworkParams {
 
     /**
-     * Gets the HostName of the machine executing OSHI.
+     * Gets the DNS Servers configured for this machine.
      *
-     * @return the hostname
+     * @return the DNS servers
      */
-    String getHostName();
+    String[] getDnsServers();
 
     /**
      * Gets the Domain Name of the machine executing OSHI.
@@ -53,11 +53,11 @@ public interface NetworkParams {
     String getDomainName();
 
     /**
-     * Gets the DNS Servers configured for this machine.
+     * Gets the HostName of the machine executing OSHI.
      *
-     * @return the DNS servers
+     * @return the hostname
      */
-    String[] getDnsServers();
+    String getHostName();
 
     /**
      * Gets the default gateway(routing destination for 0.0.0.0/0) for IPv4 connections.
@@ -153,38 +153,12 @@ public interface NetworkParams {
         }
 
         /**
-         * Converts an address byte array to a display string.
-         *
-         * @param address The address bytes.
-         * @return The display string.
-         */
-        private static String addressToString(byte[] address) {
-            if (address.length > 0) {
-                try {
-                    return InetAddress.getByAddress(address).getHostAddress();
-                } catch (UnknownHostException e) {
-                    // Cannot happen for a length of 4 or 16.
-                }
-            }
-            return Symbol.STAR;
-        }
-
-        /**
          * Gets the destination network address.
          *
          * @return The destination address.
          */
         public byte[] getDestination() {
             return Arrays.copyOf(destination, destination.length);
-        }
-
-        /**
-         * Gets the number of leading bits in the destination network mask.
-         *
-         * @return The prefix length, or {@code -1} when unavailable.
-         */
-        public int getPrefixLength() {
-            return prefixLength;
         }
 
         /**
@@ -197,15 +171,6 @@ public interface NetworkParams {
         }
 
         /**
-         * Gets the name of the interface traffic matching this route leaves by.
-         *
-         * @return The interface name, or an empty string if unavailable.
-         */
-        public String getInterfaceName() {
-            return interfaceName;
-        }
-
-        /**
          * Gets the index of the interface traffic matching this route leaves by.
          *
          * @return The interface index, matching {@link NetworkIF#getIndex()}, or {@code -1}.
@@ -215,12 +180,30 @@ public interface NetworkParams {
         }
 
         /**
+         * Gets the name of the interface traffic matching this route leaves by.
+         *
+         * @return The interface name, or an empty string if unavailable.
+         */
+        public String getInterfaceName() {
+            return interfaceName;
+        }
+
+        /**
          * Gets the cost of this route.
          *
          * @return The metric, or {@code -1} when unavailable.
          */
         public long getMetric() {
             return metric;
+        }
+
+        /**
+         * Gets the number of leading bits in the destination network mask.
+         *
+         * @return The prefix length, or {@code -1} when unavailable.
+         */
+        public int getPrefixLength() {
+            return prefixLength;
         }
 
         /**
@@ -252,6 +235,23 @@ public interface NetworkParams {
                     + addressToString(gateway) + ", interfaceName=" + interfaceName + ", interfaceIndex="
                     + interfaceIndex + ", metric=" + metric + ", isGateway=" + isGateway + ", isHost=" + isHost
                     + Symbol.BRACKET_RIGHT;
+        }
+
+        /**
+         * Converts an address byte array to a display string.
+         *
+         * @param address The address bytes.
+         * @return The display string.
+         */
+        private static String addressToString(byte[] address) {
+            if (address.length > 0) {
+                try {
+                    return InetAddress.getByAddress(address).getHostAddress();
+                } catch (UnknownHostException e) {
+                    // Cannot happen for a length of 4 or 16.
+                }
+            }
+            return Symbol.STAR;
         }
 
     }

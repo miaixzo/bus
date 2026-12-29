@@ -131,12 +131,17 @@ public class WaveformTranscoder implements Closeable {
     }
 
     /**
-     * Returns the transfer syntax read from the source stream.
+     * Closes the waveform codec or transcoder and releases resources according to its ownership policy.
      *
-     * @return source transfer syntax UID
+     * @throws IOException if DICOM data or waveform payloads cannot be opened, read, encoded or written
      */
-    public String getSourceTransferSyntax() {
-        return srcTransferSyntax;
+    @Override
+    public void close() throws IOException {
+        if (closeInputStream)
+            IoKit.closeQuietly(dis);
+        if (deleteBulkDataFiles)
+            for (File tmpFile : dis.getBulkDataFiles())
+                tmpFile.delete();
     }
 
     /**
@@ -149,39 +154,21 @@ public class WaveformTranscoder implements Closeable {
     }
 
     /**
-     * Selects a supported native, deflated or T.261 waveform output syntax.
+     * Returns the transfer syntax read from the source stream.
      *
-     * @param tsuid source or destination DICOM transfer syntax UID
-     * @throws NullPointerException     if a required waveform configuration value is null
-     * @throws IllegalArgumentException if waveform arguments or codec parameters are outside their supported ranges
+     * @return source transfer syntax UID
      */
-    public void setDestinationTransferSyntax(String tsuid) {
-        if (tsuid == null)
-            throw new NullPointerException("tsuid");
-        if (UID.from(tsuid) == null)
-            throw new IllegalArgumentException("Unknown waveform transfer syntax: " + tsuid);
-        TransferSyntaxType type = TransferSyntaxType.forUID(tsuid);
-        if (type != TransferSyntaxType.NATIVE && type != TransferSyntaxType.DEFLATED && type != TransferSyntaxType.T261)
-            throw new IllegalArgumentException("Unsupported waveform transfer syntax: " + tsuid);
-        this.destTransferSyntax = tsuid;
+    public String getSourceTransferSyntax() {
+        return srcTransferSyntax;
     }
 
     /**
-     * Controls whether output includes File Meta Information in Explicit VR Little Endian.
+     * Tests whether either the source or destination syntax requires T.261 waveform coding.
      *
-     * @param includeFileMetaInformation whether to write a File Meta Information header
+     * @return true when decoding or encoding T.261 waveform data
      */
-    public void setIncludeFileMetaInformation(boolean includeFileMetaInformation) {
-        this.includeFileMetaInformation = includeFileMetaInformation;
-    }
-
-    /**
-     * Controls whether source file metadata is retained with an updated transfer syntax.
-     *
-     * @param retainFileMetaInformation whether to retain source file metadata while updating its transfer syntax
-     */
-    public void setRetainFileMetaInformation(boolean retainFileMetaInformation) {
-        this.retainFileMetaInformation = retainFileMetaInformation;
+    public boolean isWaveformTranscoding() {
+        return T261TransferSyntax.isT261(srcTransferSyntax) || T261TransferSyntax.isT261(destTransferSyntax);
     }
 
     /**
@@ -212,6 +199,24 @@ public class WaveformTranscoder implements Closeable {
     }
 
     /**
+     * Selects a supported native, deflated or T.261 waveform output syntax.
+     *
+     * @param tsuid source or destination DICOM transfer syntax UID
+     * @throws NullPointerException     if a required waveform configuration value is null
+     * @throws IllegalArgumentException if waveform arguments or codec parameters are outside their supported ranges
+     */
+    public void setDestinationTransferSyntax(String tsuid) {
+        if (tsuid == null)
+            throw new NullPointerException("tsuid");
+        if (UID.from(tsuid) == null)
+            throw new IllegalArgumentException("Unknown waveform transfer syntax: " + tsuid);
+        TransferSyntaxType type = TransferSyntaxType.forUID(tsuid);
+        if (type != TransferSyntaxType.NATIVE && type != TransferSyntaxType.DEFLATED && type != TransferSyntaxType.T261)
+            throw new IllegalArgumentException("Unsupported waveform transfer syntax: " + tsuid);
+        this.destTransferSyntax = tsuid;
+    }
+
+    /**
      * Selects the encoding options applied to the output DICOM dataset.
      *
      * @param encOpts DICOM dataset encoding options
@@ -221,48 +226,12 @@ public class WaveformTranscoder implements Closeable {
     }
 
     /**
-     * Selects the parent directory for waveform spool files.
+     * Controls whether output includes File Meta Information in Explicit VR Little Endian.
      *
-     * @param tmpDir waveform spool directory, or null for the system temporary directory
+     * @param includeFileMetaInformation whether to write a File Meta Information header
      */
-    public void setTemporaryDirectory(File tmpDir) {
-        this.tmpDir = tmpDir;
-    }
-
-    /**
-     * Selects the finite quantization step used for lossy T.261 waveform output.
-     *
-     * @param stepSize lossy quantization step; values above 1.0 enable lossy coding
-     * @throws IllegalArgumentException if waveform arguments or codec parameters are outside their supported ranges
-     */
-    public void setStepSize(double stepSize) {
-        if (!Double.isFinite(stepSize) || stepSize < 0 || stepSize > Integer.MAX_VALUE / 1000.0)
-            throw new IllegalArgumentException("Invalid waveform step size");
-        this.stepSize = stepSize;
-    }
-
-    /**
-     * Rejects lossy output unless an explicit quantization step above one has been configured.
-     *
-     * @throws IllegalArgumentException if waveform arguments or codec parameters are outside their supported ranges
-     */
-    private void checkStepSize() {
-        if (T261TransferSyntax.isLossy(destTransferSyntax) && stepSize <= 1.0)
-            throw new IllegalArgumentException(
-                    stepSize == 0 ? "The T.261 lossy transfer syntax requires a step size above 1.0"
-                            : "T.261 lossy step size " + stepSize + " must be above 1.0 (1.0 is lossless)");
-    }
-
-    /**
-     * Selects the signal prediction preset for T.261 encoding.
-     *
-     * @param signalType signal prediction preset for the waveform encoder
-     * @throws NullPointerException if a required waveform configuration value is null
-     */
-    public void setSignalType(SignalType signalType) {
-        if (signalType == null)
-            throw new NullPointerException("signalType");
-        this.signalType = signalType;
+    public void setIncludeFileMetaInformation(boolean includeFileMetaInformation) {
+        this.includeFileMetaInformation = includeFileMetaInformation;
     }
 
     /**
@@ -290,12 +259,45 @@ public class WaveformTranscoder implements Closeable {
     }
 
     /**
-     * Tests whether either the source or destination syntax requires T.261 waveform coding.
+     * Controls whether source file metadata is retained with an updated transfer syntax.
      *
-     * @return true when decoding or encoding T.261 waveform data
+     * @param retainFileMetaInformation whether to retain source file metadata while updating its transfer syntax
      */
-    public boolean isWaveformTranscoding() {
-        return T261TransferSyntax.isT261(srcTransferSyntax) || T261TransferSyntax.isT261(destTransferSyntax);
+    public void setRetainFileMetaInformation(boolean retainFileMetaInformation) {
+        this.retainFileMetaInformation = retainFileMetaInformation;
+    }
+
+    /**
+     * Selects the signal prediction preset for T.261 encoding.
+     *
+     * @param signalType signal prediction preset for the waveform encoder
+     * @throws NullPointerException if a required waveform configuration value is null
+     */
+    public void setSignalType(SignalType signalType) {
+        if (signalType == null)
+            throw new NullPointerException("signalType");
+        this.signalType = signalType;
+    }
+
+    /**
+     * Selects the finite quantization step used for lossy T.261 waveform output.
+     *
+     * @param stepSize lossy quantization step; values above 1.0 enable lossy coding
+     * @throws IllegalArgumentException if waveform arguments or codec parameters are outside their supported ranges
+     */
+    public void setStepSize(double stepSize) {
+        if (!Double.isFinite(stepSize) || stepSize < 0 || stepSize > Integer.MAX_VALUE / 1000.0)
+            throw new IllegalArgumentException("Invalid waveform step size");
+        this.stepSize = stepSize;
+    }
+
+    /**
+     * Selects the parent directory for waveform spool files.
+     *
+     * @param tmpDir waveform spool directory, or null for the system temporary directory
+     */
+    public void setTemporaryDirectory(File tmpDir) {
+        this.tmpDir = tmpDir;
     }
 
     /**
@@ -436,17 +438,15 @@ public class WaveformTranscoder implements Closeable {
     }
 
     /**
-     * Closes the waveform codec or transcoder and releases resources according to its ownership policy.
+     * Rejects lossy output unless an explicit quantization step above one has been configured.
      *
-     * @throws IOException if DICOM data or waveform payloads cannot be opened, read, encoded or written
+     * @throws IllegalArgumentException if waveform arguments or codec parameters are outside their supported ranges
      */
-    @Override
-    public void close() throws IOException {
-        if (closeInputStream)
-            IoKit.closeQuietly(dis);
-        if (deleteBulkDataFiles)
-            for (File tmpFile : dis.getBulkDataFiles())
-                tmpFile.delete();
+    private void checkStepSize() {
+        if (T261TransferSyntax.isLossy(destTransferSyntax) && stepSize <= 1.0)
+            throw new IllegalArgumentException(
+                    stepSize == 0 ? "The T.261 lossy transfer syntax requires a step size above 1.0"
+                            : "T.261 lossy step size " + stepSize + " must be above 1.0 (1.0 is lossless)");
     }
 
 }

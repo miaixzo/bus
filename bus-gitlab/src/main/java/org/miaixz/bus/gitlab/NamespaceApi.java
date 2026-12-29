@@ -47,71 +47,6 @@ public class NamespaceApi extends AbstractApi {
     }
 
     /**
-     * Get a list of the namespaces of the authenticated user. If the user is an administrator, a list of all namespaces
-     * in the GitLab instance is created.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /namespaces</code>
-     * </pre>
-     *
-     * @return a List of Namespace instances
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Namespace> getNamespaces() throws RelevantException {
-        return (getNamespaces(getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a list of the namespaces of the authenticated user. If the user is an administrator, a list of all namespaces
-     * in the GitLab instance is returned.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /namespaces</code>
-     * </pre>
-     *
-     * @param page    the page to get
-     * @param perPage the number of Namespace instances per page
-     * @return a List of Namespace instances in the specified page range
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Namespace> getNamespaces(int page, int perPage) throws RelevantException {
-        Response response = get(Response.Status.OK, getPageQueryParams(page, perPage), "namespaces");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Get a Pager of the namespaces of the authenticated user. If the user is an administrator, a Pager of all
-     * namespaces in the GitLab instance is returned.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /namespaces</code>
-     * </pre>
-     *
-     * @param itemsPerPage the number of Project instances that will be fetched per page
-     * @return a Pager of Namespace instances
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<Namespace> getNamespaces(int itemsPerPage) throws RelevantException {
-        return (new Pager<Namespace>(this, Namespace.class, itemsPerPage, null, "namespaces"));
-    }
-
-    /**
-     * Get a Stream of the namespaces of the authenticated user. If the user is an administrator, a Stream of all
-     * namespaces in the GitLab instance is returned.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /namespaces</code>
-     * </pre>
-     *
-     * @return a Stream of Namespace instances
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Namespace> getNamespacesStream() throws RelevantException {
-        return (getNamespaces(getDefaultPerPage()).stream());
-    }
-
-    /**
      * Get all namespaces that match a string in their name or path.
      *
      * <pre>
@@ -194,6 +129,71 @@ public class NamespaceApi extends AbstractApi {
     public Namespace getNamespace(Object namespaceIdOrPath) throws RelevantException {
         Response response = get(Response.Status.OK, null, "namespaces", getNamespaceIdOrPath(namespaceIdOrPath));
         return (response.readEntity(Namespace.class));
+    }
+
+    /**
+     * Get a list of the namespaces of the authenticated user. If the user is an administrator, a list of all namespaces
+     * in the GitLab instance is created.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /namespaces</code>
+     * </pre>
+     *
+     * @return a List of Namespace instances
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Namespace> getNamespaces() throws RelevantException {
+        return (getNamespaces(getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a list of the namespaces of the authenticated user. If the user is an administrator, a list of all namespaces
+     * in the GitLab instance is returned.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /namespaces</code>
+     * </pre>
+     *
+     * @param page    the page to get
+     * @param perPage the number of Namespace instances per page
+     * @return a List of Namespace instances in the specified page range
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Namespace> getNamespaces(int page, int perPage) throws RelevantException {
+        Response response = get(Response.Status.OK, getPageQueryParams(page, perPage), "namespaces");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Get a Pager of the namespaces of the authenticated user. If the user is an administrator, a Pager of all
+     * namespaces in the GitLab instance is returned.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /namespaces</code>
+     * </pre>
+     *
+     * @param itemsPerPage the number of Project instances that will be fetched per page
+     * @return a Pager of Namespace instances
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Namespace> getNamespaces(int itemsPerPage) throws RelevantException {
+        return (new Pager<Namespace>(this, Namespace.class, itemsPerPage, null, "namespaces"));
+    }
+
+    /**
+     * Get a Stream of the namespaces of the authenticated user. If the user is an administrator, a Stream of all
+     * namespaces in the GitLab instance is returned.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /namespaces</code>
+     * </pre>
+     *
+     * @return a Stream of Namespace instances
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Namespace> getNamespacesStream() throws RelevantException {
+        return (getNamespaces(getDefaultPerPage()).stream());
     }
 
     /**

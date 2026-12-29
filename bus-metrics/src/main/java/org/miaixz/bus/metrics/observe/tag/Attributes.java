@@ -48,15 +48,6 @@ public final class Attributes {
     }
 
     /**
-     * Returns the empty attribute collection.
-     *
-     * @return shared empty attributes
-     */
-    public static Attributes empty() {
-        return EMPTY;
-    }
-
-    /**
      * Creates a builder.
      *
      * @return new builder
@@ -66,15 +57,23 @@ public final class Attributes {
     }
 
     /**
-     * Creates a single typed attribute.
+     * Returns the empty attribute collection.
      *
-     * @param descriptor attribute descriptor
-     * @param value      attribute value
-     * @param <T>        value type
-     * @return immutable attributes
+     * @return shared empty attributes
      */
-    public static <T> Attributes of(AttributeDescriptor<T> descriptor, T value) {
-        return builder().put(descriptor, value).build();
+    public static Attributes empty() {
+        return EMPTY;
+    }
+
+    /**
+     * Compares this {@code Attributes} with the given object for equality.
+     *
+     * @param object the object to compare with
+     * @return {@code true} if the given object is equal to this {@code Attributes}
+     */
+    @Override
+    public boolean equals(Object object) {
+        return this == object || object instanceof Attributes that && values.equals(that.values);
     }
 
     /**
@@ -91,15 +90,6 @@ public final class Attributes {
             builder.put(AttributeDescriptor.string(tag.key()), tag.value());
         }
         return builder.build();
-    }
-
-    /**
-     * Returns typed values sorted by attribute key.
-     *
-     * @return immutable value list
-     */
-    public List<Value<?>> values() {
-        return values;
     }
 
     /**
@@ -120,17 +110,22 @@ public final class Attributes {
     }
 
     /**
-     * Converts the values to legacy string tags without changing this collection.
+     * Returns the hash code of this {@code Attributes}.
      *
-     * @return newly allocated tag array
+     * @return the hash code of this {@code Attributes}
      */
-    public Tag[] toTags() {
-        Tag[] tags = new Tag[values.size()];
-        for (int i = 0; i < values.size(); i++) {
-            Value<?> value = values.get(i);
-            tags[i] = Tag.of(value.descriptor().key(), String.valueOf(value.value()));
-        }
-        return tags;
+    @Override
+    public int hashCode() {
+        return values.hashCode();
+    }
+
+    /**
+     * Returns whether this collection has no values.
+     *
+     * @return {@code true} when empty
+     */
+    public boolean isEmpty() {
+        return values.isEmpty();
     }
 
     /**
@@ -155,33 +150,15 @@ public final class Attributes {
     }
 
     /**
-     * Returns whether this collection has no values.
+     * Creates a single typed attribute.
      *
-     * @return {@code true} when empty
+     * @param descriptor attribute descriptor
+     * @param value      attribute value
+     * @param <T>        value type
+     * @return immutable attributes
      */
-    public boolean isEmpty() {
-        return values.isEmpty();
-    }
-
-    /**
-     * Compares this {@code Attributes} with the given object for equality.
-     *
-     * @param object the object to compare with
-     * @return {@code true} if the given object is equal to this {@code Attributes}
-     */
-    @Override
-    public boolean equals(Object object) {
-        return this == object || object instanceof Attributes that && values.equals(that.values);
-    }
-
-    /**
-     * Returns the hash code of this {@code Attributes}.
-     *
-     * @return the hash code of this {@code Attributes}
-     */
-    @Override
-    public int hashCode() {
-        return values.hashCode();
+    public static <T> Attributes of(AttributeDescriptor<T> descriptor, T value) {
+        return builder().put(descriptor, value).build();
     }
 
     /**
@@ -192,6 +169,29 @@ public final class Attributes {
     @Override
     public String toString() {
         return values.toString();
+    }
+
+    /**
+     * Converts the values to legacy string tags without changing this collection.
+     *
+     * @return newly allocated tag array
+     */
+    public Tag[] toTags() {
+        Tag[] tags = new Tag[values.size()];
+        for (int i = 0; i < values.size(); i++) {
+            Value<?> value = values.get(i);
+            tags[i] = Tag.of(value.descriptor().key(), String.valueOf(value.value()));
+        }
+        return tags;
+    }
+
+    /**
+     * Returns typed values sorted by attribute key.
+     *
+     * @return immutable value list
+     */
+    public List<Value<?>> values() {
+        return values;
     }
 
     /**
@@ -234,6 +234,18 @@ public final class Attributes {
         }
 
         /**
+         * Builds an immutable collection.
+         *
+         * @return immutable attributes
+         */
+        public Attributes build() {
+            if (values.isEmpty()) {
+                return EMPTY;
+            }
+            return new Attributes(Collections.unmodifiableList(new ArrayList<>(values.values())));
+        }
+
+        /**
          * Adds one typed value.
          *
          * @param descriptor attribute descriptor
@@ -249,18 +261,6 @@ public final class Attributes {
                 throw new IllegalArgumentException("Duplicate attribute key: " + descriptor.key());
             }
             return this;
-        }
-
-        /**
-         * Builds an immutable collection.
-         *
-         * @return immutable attributes
-         */
-        public Attributes build() {
-            if (values.isEmpty()) {
-                return EMPTY;
-            }
-            return new Attributes(Collections.unmodifiableList(new ArrayList<>(values.values())));
         }
 
     }

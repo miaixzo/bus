@@ -57,21 +57,12 @@ public class MapperBoundSql {
     }
 
     /**
-     * Gets the SQL statement.
+     * Gets the map of additional parameters.
      *
-     * @return The SQL statement string.
+     * @return A map of additional parameters.
      */
-    public String sql() {
-        return delegate.getSql();
-    }
-
-    /**
-     * Sets the SQL statement.
-     *
-     * @param sql The SQL statement to set.
-     */
-    public void sql(String sql) {
-        boundSql.setValue("sql", sql);
+    public Map<String, Object> additionalParameters() {
+        return get("additionalParameters");
     }
 
     /**
@@ -102,12 +93,21 @@ public class MapperBoundSql {
     }
 
     /**
-     * Gets the map of additional parameters.
+     * Gets the SQL statement.
      *
-     * @return A map of additional parameters.
+     * @return The SQL statement string.
      */
-    public Map<String, Object> additionalParameters() {
-        return get("additionalParameters");
+    public String sql() {
+        return delegate.getSql();
+    }
+
+    /**
+     * Sets the SQL statement.
+     *
+     * @param sql The SQL statement to set.
+     */
+    public void sql(String sql) {
+        boundSql.setValue("sql", sql);
     }
 
     /**

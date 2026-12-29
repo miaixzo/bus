@@ -64,6 +64,52 @@ public class SamlAssertionValidator {
     }
 
     /**
+     * Validates every assertion in a successful correlated SAML Response.
+     *
+     * @param response             signature-validated response containing only plaintext assertions
+     * @param expectedInResponseTo exact one-time Authentication Request ID
+     * @param options              trusted service-provider Source options
+     * @param context              immutable invocation context including observed remote address
+     * @param timeout              shared end-to-end operation timeout and clock
+     * @return completed stage containing the unchanged response or a safe protocol rejection
+     */
+    public CompletionStage<Outcome<Response>> validate(
+            final Response response,
+            final String expectedInResponseTo,
+            final SamlClientOptions options,
+            final Context context,
+            final Timeout timeout) {
+        Assert.notNull(response, "SAML Response must not be null");
+        Assert.notBlank(expectedInResponseTo, "Expected SAML InResponseTo must not be blank");
+        Assert.notNull(options, "SAML Source options must not be null");
+        Assert.notNull(context, "SAML assertion context must not be null");
+        Assert.notNull(timeout, "SAML assertion timeout must not be null");
+        if (timeout.expired()) {
+            return completed(
+                    Outcome.failed(
+                            new Outcome.Failure(ErrorCode._408, "SAML assertion validation has no remaining timeout",
+                                    new JsonValue.ObjectValue(Map.of()))));
+        }
+        final Duration maximumSkew = policies.require(Protocol.SAML).maximumClockSkew();
+        if (options.clockSkew().compareTo(maximumSkew) > 0) {
+            return completed(rejected("SAML Source clock skew exceeds its shared security rule"));
+        }
+        if (response.assertions().isEmpty()) {
+            return completed(rejected("Successful SAML Response requires at least one assertion"));
+        }
+        final Instant now = timeout.clock().now();
+        for (Response.AssertionContent content : response.assertions()) {
+            if (!(content instanceof Response.PlainAssertion plain)) {
+                return completed(rejected("SAML Response contains an assertion that was not decrypted"));
+            }
+            final String problem = assertion(plain.assertion(), expectedInResponseTo, options, context, now);
+            if (problem != null)
+                return completed(rejected(problem));
+        }
+        return completed(Outcome.succeeded(response));
+    }
+
+    /**
      * Validates one plaintext assertion against trusted Source coordinates.
      *
      * @param assertion            assertion to validate
@@ -110,6 +156,36 @@ public class SamlAssertionValidator {
     }
 
     /**
+     * Validates authentication time and optional session expiration.
+     *
+     * @param value authentication statement
+     * @param skew  permitted clock skew
+     * @param now   shared-clock current instant
+     * @return non-sensitive rejection reason, or {@code null}
+     */
+    private static String authentication(final AuthnStatement value, final Duration skew, final Instant now) {
+        if (value.authnInstant().isAfter(now.plus(skew))) {
+            return "SAML AuthnStatement AuthnInstant is in the future";
+        }
+        if (value.sessionNotOnOrAfter().isPresent()
+                && !now.minus(skew).isBefore(value.sessionNotOnOrAfter().getOrNull())) {
+            return "SAML AuthnStatement session has expired";
+        }
+        return null;
+    }
+
+    /**
+     * Creates a completed outcome stage.
+     *
+     * @param outcome completed outcome
+     * @param <T>     success type
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
      * Evaluates assertion validity bounds and every standard condition.
      *
      * @param value   assertion Conditions
@@ -150,6 +226,42 @@ public class SamlAssertionValidator {
     }
 
     /**
+     * Tests one bearer SubjectConfirmationData against the current request.
+     *
+     * @param value                bearer confirmation data
+     * @param expectedInResponseTo expected request identifier
+     * @param options              trusted Source options
+     * @param context              invocation context
+     * @param now                  shared-clock current instant
+     * @return whether every bearer constraint is satisfied
+     */
+    private static boolean confirmation(
+            final SubjectConfirmationData value,
+            final String expectedInResponseTo,
+            final SamlClientOptions options,
+            final Context context,
+            final Instant now) {
+        final Duration skew = options.clockSkew();
+        return value.recipient().isPresent()
+                && options.assertionConsumerServiceUrl().equals(value.recipient().getOrNull())
+                && value.inResponseTo().isPresent() && expectedInResponseTo.equals(value.inResponseTo().getOrNull())
+                && value.notOnOrAfter().isPresent() && now.minus(skew).isBefore(value.notOnOrAfter().getOrNull())
+                && (!value.notBefore().isPresent() || !now.plus(skew).isBefore(value.notBefore().getOrNull()))
+                && (!value.address().isPresent()
+                        || context.network().remoteAddress().equals(value.address().getOrNull()));
+    }
+
+    /**
+     * Creates a safe protocol rejection using a shared Bus error.
+     *
+     * @param description non-sensitive description
+     * @return rejected Response outcome
+     */
+    private static Outcome<Response> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
+    }
+
+    /**
      * Validates a NameID subject and at least one applicable bearer confirmation.
      *
      * @param value                assertion Subject
@@ -181,118 +293,6 @@ public class SamlAssertionValidator {
             }
         }
         return applicable ? null : "SAML Assertion has no applicable bearer SubjectConfirmation";
-    }
-
-    /**
-     * Tests one bearer SubjectConfirmationData against the current request.
-     *
-     * @param value                bearer confirmation data
-     * @param expectedInResponseTo expected request identifier
-     * @param options              trusted Source options
-     * @param context              invocation context
-     * @param now                  shared-clock current instant
-     * @return whether every bearer constraint is satisfied
-     */
-    private static boolean confirmation(
-            final SubjectConfirmationData value,
-            final String expectedInResponseTo,
-            final SamlClientOptions options,
-            final Context context,
-            final Instant now) {
-        final Duration skew = options.clockSkew();
-        return value.recipient().isPresent()
-                && options.assertionConsumerServiceUrl().equals(value.recipient().getOrNull())
-                && value.inResponseTo().isPresent() && expectedInResponseTo.equals(value.inResponseTo().getOrNull())
-                && value.notOnOrAfter().isPresent() && now.minus(skew).isBefore(value.notOnOrAfter().getOrNull())
-                && (!value.notBefore().isPresent() || !now.plus(skew).isBefore(value.notBefore().getOrNull()))
-                && (!value.address().isPresent()
-                        || context.network().remoteAddress().equals(value.address().getOrNull()));
-    }
-
-    /**
-     * Validates authentication time and optional session expiration.
-     *
-     * @param value authentication statement
-     * @param skew  permitted clock skew
-     * @param now   shared-clock current instant
-     * @return non-sensitive rejection reason, or {@code null}
-     */
-    private static String authentication(final AuthnStatement value, final Duration skew, final Instant now) {
-        if (value.authnInstant().isAfter(now.plus(skew))) {
-            return "SAML AuthnStatement AuthnInstant is in the future";
-        }
-        if (value.sessionNotOnOrAfter().isPresent()
-                && !now.minus(skew).isBefore(value.sessionNotOnOrAfter().getOrNull())) {
-            return "SAML AuthnStatement session has expired";
-        }
-        return null;
-    }
-
-    /**
-     * Creates a completed outcome stage.
-     *
-     * @param outcome completed outcome
-     * @param <T>     success type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe protocol rejection using a shared Bus error.
-     *
-     * @param description non-sensitive description
-     * @return rejected Response outcome
-     */
-    private static Outcome<Response> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
-    }
-
-    /**
-     * Validates every assertion in a successful correlated SAML Response.
-     *
-     * @param response             signature-validated response containing only plaintext assertions
-     * @param expectedInResponseTo exact one-time Authentication Request ID
-     * @param options              trusted service-provider Source options
-     * @param context              immutable invocation context including observed remote address
-     * @param timeout              shared end-to-end operation timeout and clock
-     * @return completed stage containing the unchanged response or a safe protocol rejection
-     */
-    public CompletionStage<Outcome<Response>> validate(
-            final Response response,
-            final String expectedInResponseTo,
-            final SamlClientOptions options,
-            final Context context,
-            final Timeout timeout) {
-        Assert.notNull(response, "SAML Response must not be null");
-        Assert.notBlank(expectedInResponseTo, "Expected SAML InResponseTo must not be blank");
-        Assert.notNull(options, "SAML Source options must not be null");
-        Assert.notNull(context, "SAML assertion context must not be null");
-        Assert.notNull(timeout, "SAML assertion timeout must not be null");
-        if (timeout.expired()) {
-            return completed(
-                    Outcome.failed(
-                            new Outcome.Failure(ErrorCode._408, "SAML assertion validation has no remaining timeout",
-                                    new JsonValue.ObjectValue(Map.of()))));
-        }
-        final Duration maximumSkew = policies.require(Protocol.SAML).maximumClockSkew();
-        if (options.clockSkew().compareTo(maximumSkew) > 0) {
-            return completed(rejected("SAML Source clock skew exceeds its shared security rule"));
-        }
-        if (response.assertions().isEmpty()) {
-            return completed(rejected("Successful SAML Response requires at least one assertion"));
-        }
-        final Instant now = timeout.clock().now();
-        for (Response.AssertionContent content : response.assertions()) {
-            if (!(content instanceof Response.PlainAssertion plain)) {
-                return completed(rejected("SAML Response contains an assertion that was not decrypted"));
-            }
-            final String problem = assertion(plain.assertion(), expectedInResponseTo, options, context, now);
-            if (problem != null)
-                return completed(rejected(problem));
-        }
-        return completed(Outcome.succeeded(response));
     }
 
 }

@@ -91,6 +91,12 @@ public class SqlServer extends AbstractDialect {
     private static final String DROP_CONSTRAINT = "DROP CONSTRAINT";
 
     /**
+     * Matches the integer equality representation returned by SQL Server's index catalogue.
+     */
+    private static final Pattern FILTER = Pattern
+            .compile("(?i)^\\(*\\[([a-z_][a-z_0-9]*)]\\s*=\\s*\\(*(-?[0-9]+)\\)*$");
+
+    /**
      * Creates the SQL Server dialect.
      */
     public SqlServer() {
@@ -98,82 +104,15 @@ public class SqlServer extends AbstractDialect {
     }
 
     /**
-     * Returns the UPSERT family used by SQL Server in this framework.
+     * Builds paginated SQL using SQL Server {@code OFFSET ... FETCH NEXT} syntax.
      *
-     * @return {@link Behavior#MERGE_USING_VALUES}
+     * @param originalSql the original SQL statement
+     * @param pageable    the requested pagination information
+     * @return the paginated SQL statement
      */
     @Override
-    public Behavior getUpsertType() {
-        return Behavior.MERGE_USING_VALUES;
-    }
-
-    /**
-     * Returns the database behavior set advertised by this dialect.
-     *
-     * @return the supported behavior set
-     */
-    @Override
-    public EnumSet<Behavior> types() {
-        var types = schemaTypes(getUpsertType());
-        types.add(Behavior.DROP_COLUMN_DEFAULT);
-        return types;
-    }
-
-    /**
-     * Reports support for native SQL Server filtered indexes.
-     *
-     * @return true when mapped integer equality filters can be generated and inspected
-     */
-    @Override
-    public boolean supportsPartialIndexes() {
-        return true;
-    }
-
-    /**
-     * Reports SQL Server's table-local index namespace.
-     *
-     * @return true for SQL Server
-     */
-    @Override
-    protected boolean tableLocalIndexNames() {
-        return true;
-    }
-
-    /**
-     * Reads ordinary and native filtered SQL Server indexes for one physical table.
-     *
-     * @param connection active SQL Server connection
-     * @param table      physical table scope
-     * @return complete indexes or incomplete metadata for unrepresentable filters
-     * @throws SQLException when the current database catalogue cannot be read
-     */
-    @Override
-    public List<IndexMeta> readIndexes(Connection connection, TableMeta table) throws SQLException {
-        return catalogIndexes(connection, table);
-    }
-
-    /**
-     * Checks a table-scoped name for standalone statistics before issuing index DDL.
-     *
-     * @param connection active SQL Server connection
-     * @param table      index target
-     * @param index      expected name
-     * @throws SQLException when the name is occupied by statistics
-     */
-    @Override
-    public void validateIndexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
-        validateIndexStatistics(connection, table, index);
-    }
-
-    /**
-     * Recognizes SQL Server's duplicate index or statistics name.
-     *
-     * @param failure index creation failure
-     * @return whether the name could have been concurrently occupied
-     */
-    @Override
-    public boolean isDuplicateIndexName(SQLException failure) {
-        return failure.getErrorCode() == 1913 || super.isDuplicateIndexName(failure);
+    public String buildPaginationSql(String originalSql, Pageable pageable) {
+        return paginate(originalSql, pageable);
     }
 
     /**
@@ -191,43 +130,24 @@ public class SqlServer extends AbstractDialect {
     }
 
     /**
-     * Matches the integer equality representation returned by SQL Server's index catalogue.
-     */
-    private static final Pattern FILTER = Pattern
-            .compile("(?i)^\\(*\\[([a-z_][a-z_0-9]*)]\\s*=\\s*\\(*(-?[0-9]+)\\)*$");
-
-    /**
-     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
+     * Returns the UPSERT family used by SQL Server in this framework.
      *
-     * @param column the mapper column metadata
-     * @return the SQL type descriptor for the column
+     * @return {@link Behavior#MERGE_USING_VALUES}
      */
     @Override
-    public SqlTypeDescriptor resolveType(ColumnMeta column) {
-        return commonType(column, "INT", "DATETIME2", "DATETIMEOFFSET", "VARBINARY(MAX)", "VARCHAR(MAX)", "DECIMAL");
+    public Behavior getUpsertType() {
+        return Behavior.MERGE_USING_VALUES;
     }
 
     /**
-     * Builds the dialect-specific DDL used to replace or modify a column definition.
+     * Recognizes SQL Server's duplicate index or statistics name.
      *
-     * @param table  the mapper table metadata
-     * @param column the mapper column metadata
-     * @return the generated column modification SQL
+     * @param failure index creation failure
+     * @return whether the name could have been concurrently occupied
      */
     @Override
-    protected String modifyColumn(TableMeta table, ColumnMeta column) {
-        return modifyColumn(table, column, Modify.ALTER_COLUMN);
-    }
-
-    /**
-     * Builds the DDL used to set a SQL Server table comment.
-     *
-     * @param table the mapper table metadata
-     * @return the generated table-comment SQL
-     */
-    @Override
-    public String modifyTableComment(TableMeta table) {
-        return sqlServerModifyTableComment(table);
+    public boolean isDuplicateIndexName(SQLException failure) {
+        return failure.getErrorCode() == 1913 || super.isDuplicateIndexName(failure);
     }
 
     /**
@@ -243,15 +163,141 @@ public class SqlServer extends AbstractDialect {
     }
 
     /**
-     * Builds paginated SQL using SQL Server {@code OFFSET ... FETCH NEXT} syntax.
+     * Builds the DDL used to set a SQL Server table comment.
      *
-     * @param originalSql the original SQL statement
-     * @param pageable    the requested pagination information
-     * @return the paginated SQL statement
+     * @param table the mapper table metadata
+     * @return the generated table-comment SQL
      */
     @Override
-    public String buildPaginationSql(String originalSql, Pageable pageable) {
-        return paginate(originalSql, pageable);
+    public String modifyTableComment(TableMeta table) {
+        return sqlServerModifyTableComment(table);
+    }
+
+    /**
+     * Reads ordinary and native filtered SQL Server indexes for one physical table.
+     *
+     * @param connection active SQL Server connection
+     * @param table      physical table scope
+     * @return complete indexes or incomplete metadata for unrepresentable filters
+     * @throws SQLException when the current database catalogue cannot be read
+     */
+    @Override
+    public List<IndexMeta> readIndexes(Connection connection, TableMeta table) throws SQLException {
+        return catalogIndexes(connection, table);
+    }
+
+    /**
+     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
+     *
+     * @param column the mapper column metadata
+     * @return the SQL type descriptor for the column
+     */
+    @Override
+    public SqlTypeDescriptor resolveType(ColumnMeta column) {
+        return commonType(column, "INT", "DATETIME2", "DATETIMEOFFSET", "VARBINARY(MAX)", "VARCHAR(MAX)", "DECIMAL");
+    }
+
+    /**
+     * Reports support for native SQL Server filtered indexes.
+     *
+     * @return true when mapped integer equality filters can be generated and inspected
+     */
+    @Override
+    public boolean supportsPartialIndexes() {
+        return true;
+    }
+
+    /**
+     * Returns the database behavior set advertised by this dialect.
+     *
+     * @return the supported behavior set
+     */
+    @Override
+    public EnumSet<Behavior> types() {
+        var types = schemaTypes(getUpsertType());
+        types.add(Behavior.DROP_COLUMN_DEFAULT);
+        return types;
+    }
+
+    /**
+     * Checks a table-scoped name for standalone statistics before issuing index DDL.
+     *
+     * @param connection active SQL Server connection
+     * @param table      index target
+     * @param index      expected name
+     * @throws SQLException when the name is occupied by statistics
+     */
+    @Override
+    public void validateIndexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
+        validateIndexStatistics(connection, table, index);
+    }
+
+    /**
+     * Builds the dialect-specific DDL used to replace or modify a column definition.
+     *
+     * @param table  the mapper table metadata
+     * @param column the mapper column metadata
+     * @return the generated column modification SQL
+     */
+    @Override
+    protected String modifyColumn(TableMeta table, ColumnMeta column) {
+        return modifyColumn(table, column, Modify.ALTER_COLUMN);
+    }
+
+    /**
+     * Reports SQL Server's table-local index namespace.
+     *
+     * @return true for SQL Server
+     */
+    @Override
+    protected boolean tableLocalIndexNames() {
+        return true;
+    }
+
+    /**
+     * Reads index definitions using the server's filter, validity, and ordered-key catalogue.
+     *
+     * @param connection active SQL Server connection
+     * @param table      checked table in the current catalogue
+     * @return indexes with server-authoritative filters and key columns
+     * @throws SQLException when the system catalogue cannot be read
+     */
+    static List<IndexMeta> catalogIndexes(Connection connection, TableMeta table) throws SQLException {
+        requireLocalCatalog(connection, table);
+        var filtered = new LinkedHashMap<String, IndexMeta>();
+        Set<String> incomplete = new HashSet<>();
+        try (var query = connection.prepareStatement(INDEX_CATALOG_QUERY)) {
+            query.setString(1, table.tableName());
+            try (var rows = query.executeQuery()) {
+                while (rows.next()) {
+                    String name = rows.getString(1);
+                    IndexMeta index = filtered.get(name);
+                    if (index == null) {
+                        String filter = rows.getString(2);
+                        var match = FILTER.matcher(filter == null ? Normal.EMPTY : filter.strip());
+                        String predicate = match.matches()
+                                ? IndexMeta.integerEquality(match.group(1) + " = " + match.group(2))
+                                : null;
+                        index = new IndexMeta().name(name).unique(rows.getBoolean(4)).predicate(predicate);
+                        filtered.put(name, index);
+                    }
+                    String column = rows.getString(3);
+                    if (rows.getBoolean(9) && index.predicate() == null || column == null || rows.getInt(5) <= 0
+                            || rows.getBoolean(6) || rows.getBoolean(7) || rows.getBoolean(8) || rows.getInt(10) != 2
+                            || rows.getBoolean(11) || rows.getBoolean(12)) {
+                        incomplete.add(name);
+                    } else {
+                        index.columns().add(column);
+                    }
+                }
+            }
+        }
+        for (IndexMeta index : filtered.values()) {
+            if (incomplete.contains(index.name())) {
+                index.columns().clear();
+            }
+        }
+        return new ArrayList<>(filtered.values());
     }
 
     /**
@@ -321,52 +367,6 @@ public class SqlServer extends AbstractDialect {
                 }
             }
         }
-    }
-
-    /**
-     * Reads index definitions using the server's filter, validity, and ordered-key catalogue.
-     *
-     * @param connection active SQL Server connection
-     * @param table      checked table in the current catalogue
-     * @return indexes with server-authoritative filters and key columns
-     * @throws SQLException when the system catalogue cannot be read
-     */
-    static List<IndexMeta> catalogIndexes(Connection connection, TableMeta table) throws SQLException {
-        requireLocalCatalog(connection, table);
-        var filtered = new LinkedHashMap<String, IndexMeta>();
-        Set<String> incomplete = new HashSet<>();
-        try (var query = connection.prepareStatement(INDEX_CATALOG_QUERY)) {
-            query.setString(1, table.tableName());
-            try (var rows = query.executeQuery()) {
-                while (rows.next()) {
-                    String name = rows.getString(1);
-                    IndexMeta index = filtered.get(name);
-                    if (index == null) {
-                        String filter = rows.getString(2);
-                        var match = FILTER.matcher(filter == null ? Normal.EMPTY : filter.strip());
-                        String predicate = match.matches()
-                                ? IndexMeta.integerEquality(match.group(1) + " = " + match.group(2))
-                                : null;
-                        index = new IndexMeta().name(name).unique(rows.getBoolean(4)).predicate(predicate);
-                        filtered.put(name, index);
-                    }
-                    String column = rows.getString(3);
-                    if (rows.getBoolean(9) && index.predicate() == null || column == null || rows.getInt(5) <= 0
-                            || rows.getBoolean(6) || rows.getBoolean(7) || rows.getBoolean(8) || rows.getInt(10) != 2
-                            || rows.getBoolean(11) || rows.getBoolean(12)) {
-                        incomplete.add(name);
-                    } else {
-                        index.columns().add(column);
-                    }
-                }
-            }
-        }
-        for (IndexMeta index : filtered.values()) {
-            if (incomplete.contains(index.name())) {
-                index.columns().clear();
-            }
-        }
-        return new ArrayList<>(filtered.values());
     }
 
     /**

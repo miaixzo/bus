@@ -75,26 +75,13 @@ public class TcpNetwork implements Connector {
     }
 
     /**
-     * Creates a TCP network.
-     *
-     * @param aio AIO network whose ownership is transferred to the TCP facade
-     * @return TCP network without a lifecycle listener
-     * @throws ValidateException if {@code aio} is {@code null}
+     * Closes the owned AIO network once.
      */
-    public static TcpNetwork create(final AioNetwork aio) {
-        return new TcpNetwork(aio, null);
-    }
-
-    /**
-     * Creates a TCP network with a lifecycle listener.
-     *
-     * @param aio      AIO network whose ownership is transferred to the TCP facade
-     * @param listener lifecycle listener, or {@code null} to disable notifications
-     * @return TCP network configured with the supplied listener
-     * @throws ValidateException if {@code aio} is {@code null}
-     */
-    public static TcpNetwork create(final AioNetwork aio, final Listener<Object> listener) {
-        return new TcpNetwork(aio, listener);
+    @Override
+    public void close() {
+        if (closed.compareAndSet(false, true)) {
+            aio.close();
+        }
     }
 
     /**
@@ -118,6 +105,41 @@ public class TcpNetwork implements Connector {
     }
 
     /**
+     * Returns whether a transport is supported.
+     *
+     * @param transport transport to test
+     * @return {@code true} only for {@link Transport#TCP}
+     * @throws ValidateException if {@code transport} is {@code null}
+     */
+    @Override
+    public boolean supports(final Transport transport) {
+        return SUPPORTED.contains(Assert.notNull(transport, () -> new ValidateException("Transport must not be null")));
+    }
+
+    /**
+     * Creates a TCP network.
+     *
+     * @param aio AIO network whose ownership is transferred to the TCP facade
+     * @return TCP network without a lifecycle listener
+     * @throws ValidateException if {@code aio} is {@code null}
+     */
+    public static TcpNetwork create(final AioNetwork aio) {
+        return new TcpNetwork(aio, null);
+    }
+
+    /**
+     * Creates a TCP network with a lifecycle listener.
+     *
+     * @param aio      AIO network whose ownership is transferred to the TCP facade
+     * @param listener lifecycle listener, or {@code null} to disable notifications
+     * @return TCP network configured with the supplied listener
+     * @throws ValidateException if {@code aio} is {@code null}
+     */
+    public static TcpNetwork create(final AioNetwork aio, final Listener<Object> listener) {
+        return new TcpNetwork(aio, listener);
+    }
+
+    /**
      * Opens a TCP server through the owned AIO network.
      *
      * @param address local address whose scheme must resolve to TCP
@@ -136,28 +158,6 @@ public class TcpNetwork implements Connector {
             throw new ProtocolException("TCP listener does not support transport: " + transport);
         }
         return aio.server(checkedAddress, checkedHandler, listener);
-    }
-
-    /**
-     * Returns whether a transport is supported.
-     *
-     * @param transport transport to test
-     * @return {@code true} only for {@link Transport#TCP}
-     * @throws ValidateException if {@code transport} is {@code null}
-     */
-    @Override
-    public boolean supports(final Transport transport) {
-        return SUPPORTED.contains(Assert.notNull(transport, () -> new ValidateException("Transport must not be null")));
-    }
-
-    /**
-     * Closes the owned AIO network once.
-     */
-    @Override
-    public void close() {
-        if (closed.compareAndSet(false, true)) {
-            aio.close();
-        }
     }
 
 }

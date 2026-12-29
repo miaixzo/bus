@@ -34,15 +34,6 @@ import org.miaixz.bus.image.metric.json.JSONWriter;
 public interface JsonHL7ConfigurationExtension {
 
     /**
-     * Stores the to.
-     *
-     * @param hl7App the hl7 app.
-     * @param device the device.
-     * @param writer the writer.
-     */
-    void storeTo(HL7Application hl7App, Device device, JSONWriter writer);
-
-    /**
      * Loads the hl7 application extension.
      *
      * @param device the device.
@@ -57,5 +48,14 @@ public interface JsonHL7ConfigurationExtension {
             HL7Application hl7App,
             JSONReader reader,
             ConfigurationDelegate config) throws InternalException;
+
+    /**
+     * Stores the to.
+     *
+     * @param hl7App the hl7 app.
+     * @param device the device.
+     * @param writer the writer.
+     */
+    void storeTo(HL7Application hl7App, Device device, JSONWriter writer);
 
 }

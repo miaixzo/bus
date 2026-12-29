@@ -51,6 +51,17 @@ public class BodyCodec {
     }
 
     /**
+     * Creates a repeatable byte payload.
+     *
+     * @param value non-null byte array copied into an immutable payload
+     * @return repeatable byte payload
+     * @throws ValidateException if {@code value} is {@code null}
+     */
+    public Payload bytes(final byte[] value) {
+        return Payload.of(Assert.notNull(value, () -> new ValidateException("Byte value must not be null")));
+    }
+
+    /**
      * Returns the shared body codec.
      *
      * @return process-wide stateless body codec
@@ -60,23 +71,29 @@ public class BodyCodec {
     }
 
     /**
-     * Validates a payload.
+     * Creates a repeatable file payload that captures the current file length and opens sources lazily.
+     * <p>
+     * The media type is validated for API consistency but is not retained by the returned protocol-neutral payload.
+     * </p>
      *
-     * @param payload payload reference to validate
-     * @return validated payload
+     * @param path  path that must currently identify a regular file
+     * @param media non-null media metadata validated but not stored by the payload
+     * @return repeatable payload backed by the path and captured length
+     * @throws ValidateException    if {@code path} or {@code media} is {@code null}
+     * @throws IllegalPathException if the path does not identify a regular file
+     * @throws InternalException    if the file length cannot be read
      */
-    private static Payload validatePayload(final Payload payload) {
-        return Assert.notNull(payload, () -> new ValidateException("Payload must not be null"));
-    }
-
-    /**
-     * Validates a charset.
-     *
-     * @param charset charset reference to validate
-     * @return validated charset
-     */
-    private static Charset validateCharset(final Charset charset) {
-        return Assert.notNull(charset, () -> new ValidateException("Charset must not be null"));
+    public Payload file(final Path path, final MediaType media) {
+        final Path checkedPath = Assert.notNull(path, () -> new ValidateException("File path must not be null"));
+        Assert.notNull(media, () -> new ValidateException("File media must not be null"));
+        if (!PathResolve.isFile(checkedPath, true)) {
+            throw new IllegalPathException("File path must point to a regular file: " + checkedPath);
+        }
+        try {
+            return new FilePayload(checkedPath, PathResolve.size(checkedPath));
+        } catch (final InternalException e) {
+            throw new InternalException("Unable to read file payload length", e);
+        }
     }
 
     /**
@@ -109,40 +126,23 @@ public class BodyCodec {
     }
 
     /**
-     * Creates a repeatable byte payload.
+     * Validates a charset.
      *
-     * @param value non-null byte array copied into an immutable payload
-     * @return repeatable byte payload
-     * @throws ValidateException if {@code value} is {@code null}
+     * @param charset charset reference to validate
+     * @return validated charset
      */
-    public Payload bytes(final byte[] value) {
-        return Payload.of(Assert.notNull(value, () -> new ValidateException("Byte value must not be null")));
+    private static Charset validateCharset(final Charset charset) {
+        return Assert.notNull(charset, () -> new ValidateException("Charset must not be null"));
     }
 
     /**
-     * Creates a repeatable file payload that captures the current file length and opens sources lazily.
-     * <p>
-     * The media type is validated for API consistency but is not retained by the returned protocol-neutral payload.
-     * </p>
+     * Validates a payload.
      *
-     * @param path  path that must currently identify a regular file
-     * @param media non-null media metadata validated but not stored by the payload
-     * @return repeatable payload backed by the path and captured length
-     * @throws ValidateException    if {@code path} or {@code media} is {@code null}
-     * @throws IllegalPathException if the path does not identify a regular file
-     * @throws InternalException    if the file length cannot be read
+     * @param payload payload reference to validate
+     * @return validated payload
      */
-    public Payload file(final Path path, final MediaType media) {
-        final Path checkedPath = Assert.notNull(path, () -> new ValidateException("File path must not be null"));
-        Assert.notNull(media, () -> new ValidateException("File media must not be null"));
-        if (!PathResolve.isFile(checkedPath, true)) {
-            throw new IllegalPathException("File path must point to a regular file: " + checkedPath);
-        }
-        try {
-            return new FilePayload(checkedPath, PathResolve.size(checkedPath));
-        } catch (final InternalException e) {
-            throw new InternalException("Unable to read file payload length", e);
-        }
+    private static Payload validatePayload(final Payload payload) {
+        return Assert.notNull(payload, () -> new ValidateException("Payload must not be null"));
     }
 
     /**
@@ -172,31 +172,6 @@ public class BodyCodec {
         }
 
         /**
-         * Returns the saved file length.
-         *
-         * @return file length captured at payload creation
-         */
-        @Override
-        public long length() {
-            return length;
-        }
-
-        /**
-         * Opens a new file source.
-         *
-         * @return newly opened unbuffered source for the current path contents
-         * @throws InternalException if the file cannot be opened
-         */
-        @Override
-        public Source source() {
-            try {
-                return IoKit.source(path);
-            } catch (final IOException e) {
-                throw new InternalException("Unable to open file payload source", e);
-            }
-        }
-
-        /**
          * Reads all file bytes.
          *
          * @return file bytes materialized with the default threshold
@@ -219,6 +194,41 @@ public class BodyCodec {
         @Override
         public byte[] bytes(final long maxBytes) {
             return Payload.materialize(this, maxBytes, "BodyCodec.FilePayload.bytes(long)");
+        }
+
+        /**
+         * Returns the saved file length.
+         *
+         * @return file length captured at payload creation
+         */
+        @Override
+        public long length() {
+            return length;
+        }
+
+        /**
+         * Returns whether this payload is repeatable.
+         *
+         * @return {@code true} because each source request reopens the path
+         */
+        @Override
+        public boolean repeatable() {
+            return true;
+        }
+
+        /**
+         * Opens a new file source.
+         *
+         * @return newly opened unbuffered source for the current path contents
+         * @throws InternalException if the file cannot be opened
+         */
+        @Override
+        public Source source() {
+            try {
+                return IoKit.source(path);
+            } catch (final IOException e) {
+                throw new InternalException("Unable to open file payload source", e);
+            }
         }
 
         /**
@@ -246,16 +256,6 @@ public class BodyCodec {
         @Override
         public String text(final Charset charset, final long maxBytes) {
             return new String(bytes(maxBytes), validateCharset(charset));
-        }
-
-        /**
-         * Returns whether this payload is repeatable.
-         *
-         * @return {@code true} because each source request reopens the path
-         */
-        @Override
-        public boolean repeatable() {
-            return true;
         }
 
     }

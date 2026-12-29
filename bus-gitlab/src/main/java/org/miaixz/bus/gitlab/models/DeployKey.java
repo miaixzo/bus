@@ -68,63 +68,14 @@ public class DeployKey implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return this.id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the key.
-     *
-     * @return the result
-     */
-
-    public String getKey() {
-        return this.key;
-    }
-
-    /**
-     * Sets the key.
-     *
-     * @param key the key value
-     */
-
-    public void setKey(String key) {
-        this.key = key;
-    }
-
-    /**
-     * Returns the title.
-     *
-     * @return the result
-     */
-
-    public String getTitle() {
-        return this.title;
-    }
-
-    /**
-     * Sets the title.
-     *
-     * @param title the title value
-     */
-
-    public void setTitle(String title) {
-        this.title = title;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -138,16 +89,6 @@ public class DeployKey implements Serializable {
     }
 
     /**
-     * Sets the can push.
-     *
-     * @param canPush the can push value
-     */
-
-    public void setCanPush(Boolean canPush) {
-        this.canPush = canPush;
-    }
-
-    /**
      * Returns the created at.
      *
      * @return the result
@@ -155,6 +96,46 @@ public class DeployKey implements Serializable {
 
     public Date getCreatedAt() {
         return this.createdAt;
+    }
+
+    /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return this.id;
+    }
+
+    /**
+     * Returns the key.
+     *
+     * @return the result
+     */
+
+    public String getKey() {
+        return this.key;
+    }
+
+    /**
+     * Returns the title.
+     *
+     * @return the result
+     */
+
+    public String getTitle() {
+        return this.title;
+    }
+
+    /**
+     * Sets the can push.
+     *
+     * @param canPush the can push value
+     */
+
+    public void setCanPush(Boolean canPush) {
+        this.canPush = canPush;
     }
 
     /**
@@ -168,14 +149,33 @@ public class DeployKey implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the id.
      *
-     * @return the result
+     * @param id the id value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the key.
+     *
+     * @param key the key value
+     */
+
+    public void setKey(String key) {
+        this.key = key;
+    }
+
+    /**
+     * Sets the title.
+     *
+     * @param title the title value
+     */
+
+    public void setTitle(String title) {
+        this.title = title;
     }
 
 }

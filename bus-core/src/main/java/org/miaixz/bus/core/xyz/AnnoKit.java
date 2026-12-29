@@ -102,20 +102,128 @@ public class AnnoKit {
     }
 
     /**
-     * Retrieves annotations directly declared on the given element. If a cached value exists, it is returned. This
-     * method specifically:
-     * <ul>
-     * <li>Returns only annotations directly declared on the element.</li>
-     * <li>Does not include annotations inherited from parent classes or interfaces.</li>
-     * <li>Retrieves only annotations defined on the current class, method, field, etc.</li>
-     * </ul>
+     * Aggregates the given annotation instances into a {@link SynthesizedAggregateAnnotation} without scanning
+     * meta-annotations.
      *
-     * @param element The non-null annotated element, such as a class, method, field, or constructor.
-     * @return The shared cached annotation array; callers must not modify it.
-     * @throws NullPointerException If the annotated element is null.
+     * @param annotations the annotation instances to aggregate
+     * @return the aggregate annotation
      */
-    public static Annotation[] getDeclaredAnnotations(final AnnotatedElement element) {
-        return DECLARED_ANNOTATIONS_CACHE.computeIfAbsent(element, AnnotatedElement::getDeclaredAnnotations);
+    public static SynthesizedAggregateAnnotation aggregatingFromAnnotation(final Annotation... annotations) {
+        return new GenericSynthesizedAggregateAnnotation(Arrays.asList(annotations), AnnotationScanner.NOTHING);
+    }
+
+    /**
+     * Aggregates the given annotation instances and their meta-annotations into a
+     * {@link SynthesizedAggregateAnnotation}.
+     *
+     * @param annotations the annotation instances to aggregate
+     * @return the aggregate annotation
+     */
+    public static SynthesizedAggregateAnnotation aggregatingFromAnnotationWithMeta(final Annotation... annotations) {
+        return new GenericSynthesizedAggregateAnnotation(Arrays.asList(annotations),
+                AnnotationScanner.DIRECTLY_AND_META_ANNOTATION);
+    }
+
+    /**
+     * Clears the declared-annotation, lookup, and synthesized-annotation caches owned by this class. Concurrent queries
+     * can populate them again; clearing does not form a global barrier against annotation lookups.
+     */
+    public static void clearCaches() {
+        DECLARED_ANNOTATIONS_CACHE.clear();
+        L1_ANNOTATION_CACHE.clear();
+        L2_SYNTHESIZED_ANNOTATION_CACHE.clear();
+    }
+
+    /**
+     * Scans the element with {@link AnnotationScanner#DIRECTLY} and attempts synthesis from each root annotation and
+     * its meta-annotations. Results follow root scan order and are not deduplicated. Class annotations include those
+     * exposed by JDK {@link Inherited} rules; this does not independently scan every superclass or interface.
+     *
+     * <p>
+     * Annotation synthesis rules: suppose {@code AnnotatedEle} declares annotations A, B, C in order from top to
+     * bottom, with the following meta-annotation hierarchies:
+     *
+     * <pre>
+     *    A -&gt; M1 -&gt; M2
+     *    B -&gt; M3 -&gt; M1 -&gt; M2
+     *    C -&gt; M2
+     * </pre>
+     * <p>
+     * If {@code annotationType} is {@code M1}, the synthesized annotations derived from root annotations A and B are
+     * both returned.
+     *
+     * @param annotatedEle   The annotated element, such as a class, method, field, or constructor.
+     * @param annotationType the annotation type
+     * @param <T>            the annotation type
+     * @return A list of successfully synthesized annotations, empty if the scanner finds no matching roots.
+     * @see SynthesizedAggregateAnnotation
+     */
+    public static <T extends Annotation> List<T> getAllSynthesizedAnnotations(
+            final AnnotatedElement annotatedEle,
+            final Class<T> annotationType) {
+        return AnnotationScanner.DIRECTLY.getAnnotationsIfSupport(annotatedEle).stream()
+                .map(annotation -> getSynthesizedAnnotation(annotationType, annotation)).filter(Objects::nonNull)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Retrieves the specified annotation through a combination-annotation view. Both found annotations and misses are
+     * cached by element and annotation type while the soft references remain live. Meta-annotations are included, but
+     * the lookup does not introduce an independent traversal of all superclass and interface declarations.
+     *
+     * @param <A>            The type of the annotation.
+     * @param annotationEle  The annotated element.
+     * @param annotationType The type of the annotation to retrieve.
+     * @return The annotation object, or null if either input is null or the annotation is not found.
+     */
+    public static <A extends Annotation> A getAnnotation(
+            final AnnotatedElement annotationEle,
+            final Class<A> annotationType) {
+        if (null == annotationEle || null == annotationType) {
+            return null;
+        }
+
+        // Check L1 cache first
+        final A result = (A) L1_ANNOTATION_CACHE
+                .computeIfAbsent(new AnnotationLookupKey(annotationEle, annotationType), (lookupKey) -> {
+                    // Resolve a cache miss through the same combination view used by uncached lookup.
+                    final A annotation = toCombination(annotationEle).getAnnotation(annotationType);
+                    // Store in cache: replace null with sentinel
+                    return (null == annotation) ? NULL_ANNOTATION_SENTINEL : annotation;
+                });
+        return (result == NULL_ANNOTATION_SENTINEL) ? null : result;
+    }
+
+    /**
+     * Retrieves an annotation proxy object that supports aliases.
+     *
+     * @param <T>            The type of the annotation.
+     * @param annotationEle  The annotated element.
+     * @param annotationType The type of the annotation.
+     * @return The annotation proxy object, or {@code null} if no annotation is found.
+     */
+    public static <T extends Annotation> T getAnnotationAlias(
+            final AnnotatedElement annotationEle,
+            final Class<T> annotationType) {
+        final T annotation = getAnnotation(annotationEle, annotationType);
+        if (null == annotation) {
+            return null;
+        }
+        return (T) Proxy.newProxyInstance(
+                annotationType.getClassLoader(),
+                new Class[] { annotationType },
+                new AnnotationProxy<>(annotation));
+    }
+
+    /**
+     * Retrieves the attribute methods of an annotation class.
+     *
+     * @param annotationType The annotation type.
+     * @return An array of attribute methods.
+     */
+    public static Method[] getAnnotationAttributes(final Class<? extends Annotation> annotationType) {
+        return Stream.of(MethodKit.getDeclaredMethods(annotationType)).filter(AnnoKit::isAnnotationAttribute)
+                .toArray(Method[]::new);
     }
 
     /**
@@ -130,20 +238,6 @@ public class AnnoKit {
      */
     public static Annotation[] getAnnotations(final AnnotatedElement annotationEle, final boolean isToCombination) {
         return getAnnotations(annotationEle, isToCombination, (PredicateX<Annotation>) null);
-    }
-
-    /**
-     * Retrieves combination annotations of a specific type for the given element.
-     *
-     * @param <T>            The type of the annotation.
-     * @param annotationEle  The non-null annotated element.
-     * @param annotationType The non-null type of the annotation to retrieve.
-     * @return An array of annotations of the specified type.
-     */
-    public static <T> T[] getCombinationAnnotations(
-            final AnnotatedElement annotationEle,
-            final Class<T> annotationType) {
-        return getAnnotations(annotationEle, true, annotationType);
     }
 
     /**
@@ -199,68 +293,6 @@ public class AnnoKit {
             return result;
         }
         return ArrayKit.filter(result, predicate);
-    }
-
-    /**
-     * Retrieves the specified annotation through a combination-annotation view. Both found annotations and misses are
-     * cached by element and annotation type while the soft references remain live. Meta-annotations are included, but
-     * the lookup does not introduce an independent traversal of all superclass and interface declarations.
-     *
-     * @param <A>            The type of the annotation.
-     * @param annotationEle  The annotated element.
-     * @param annotationType The type of the annotation to retrieve.
-     * @return The annotation object, or null if either input is null or the annotation is not found.
-     */
-    public static <A extends Annotation> A getAnnotation(
-            final AnnotatedElement annotationEle,
-            final Class<A> annotationType) {
-        if (null == annotationEle || null == annotationType) {
-            return null;
-        }
-
-        // Check L1 cache first
-        final A result = (A) L1_ANNOTATION_CACHE
-                .computeIfAbsent(new AnnotationLookupKey(annotationEle, annotationType), (lookupKey) -> {
-                    // Resolve a cache miss through the same combination view used by uncached lookup.
-                    final A annotation = toCombination(annotationEle).getAnnotation(annotationType);
-                    // Store in cache: replace null with sentinel
-                    return (null == annotation) ? NULL_ANNOTATION_SENTINEL : annotation;
-                });
-        return (result == NULL_ANNOTATION_SENTINEL) ? null : result;
-    }
-
-    /**
-     * Checks for an annotation identified by its fully qualified class name. A missing annotation class is treated as
-     * an absent annotation; other class-loading failures are not suppressed.
-     *
-     * @param annotationEle      The annotated element.
-     * @param annotationTypeName The fully qualified class name of the annotation type.
-     * @return {@code true} if the element contains the specified annotation, {@code false} otherwise.
-     */
-    public static boolean hasAnnotation(final AnnotatedElement annotationEle, final String annotationTypeName) {
-        Class aClass = null;
-        try {
-            aClass = Class.forName(annotationTypeName);
-        } catch (final ClassNotFoundException e) {
-            // Ignore exception
-        }
-        if (null != aClass) {
-            return hasAnnotation(annotationEle, aClass);
-        }
-        return false;
-    }
-
-    /**
-     * Checks if the specified element contains a specific annotation.
-     *
-     * @param annotationEle  The annotated element.
-     * @param annotationType The type of the annotation to check for.
-     * @return {@code true} if the element contains the specified annotation, {@code false} otherwise.
-     */
-    public static boolean hasAnnotation(
-            final AnnotatedElement annotationEle,
-            final Class<? extends Annotation> annotationType) {
-        return null != getAnnotation(annotationEle, annotationType);
     }
 
     /**
@@ -367,6 +399,37 @@ public class AnnoKit {
     }
 
     /**
+     * Retrieves combination annotations of a specific type for the given element.
+     *
+     * @param <T>            The type of the annotation.
+     * @param annotationEle  The non-null annotated element.
+     * @param annotationType The non-null type of the annotation to retrieve.
+     * @return An array of annotations of the specified type.
+     */
+    public static <T> T[] getCombinationAnnotations(
+            final AnnotatedElement annotationEle,
+            final Class<T> annotationType) {
+        return getAnnotations(annotationEle, true, annotationType);
+    }
+
+    /**
+     * Retrieves annotations directly declared on the given element. If a cached value exists, it is returned. This
+     * method specifically:
+     * <ul>
+     * <li>Returns only annotations directly declared on the element.</li>
+     * <li>Does not include annotations inherited from parent classes or interfaces.</li>
+     * <li>Retrieves only annotations defined on the current class, method, field, etc.</li>
+     * </ul>
+     *
+     * @param element The non-null annotated element, such as a class, method, field, or constructor.
+     * @return The shared cached annotation array; callers must not modify it.
+     * @throws NullPointerException If the annotated element is null.
+     */
+    public static Annotation[] getDeclaredAnnotations(final AnnotatedElement element) {
+        return DECLARED_ANNOTATIONS_CACHE.computeIfAbsent(element, AnnotatedElement::getDeclaredAnnotations);
+    }
+
+    /**
      * Retrieves the retention policy of an annotation class.
      *
      * @param annotationType The annotation type.
@@ -378,157 +441,6 @@ public class AnnoKit {
             return RetentionPolicy.CLASS;
         }
         return retention.value();
-    }
-
-    /**
-     * Retrieves the program element types supported by an annotation class.
-     *
-     * @param annotationType The annotation type.
-     * @return The declared target types, or all {@link ElementType} values as this method's fallback when
-     *         {@code @Target} is absent; the fallback is not a validation of Java source placement rules.
-     */
-    public static ElementType[] getTargetType(final Class<? extends Annotation> annotationType) {
-        final Target target = annotationType.getAnnotation(Target.class);
-        if (null == target) {
-            // Return the all-types fallback rather than enforce Java annotation placement rules.
-            return ElementType.values();
-        }
-        return target.value();
-    }
-
-    /**
-     * Checks whether a type belongs to the predefined core meta-annotation set in {@link Normal#META_ANNOTATIONS}. This
-     * does not detect every application-defined annotation that can annotate another annotation.
-     *
-     * @param annotationType The annotation type.
-     * @return Whether the type belongs to the predefined set.
-     */
-    public static boolean isMetaAnnotation(final Class<? extends Annotation> annotationType) {
-        return Normal.META_ANNOTATIONS.contains(annotationType);
-    }
-
-    /**
-     * Checks if an annotation class will be documented in Javadoc.
-     *
-     * @param annotationType The annotation type.
-     * @return {@code true} if it will be documented, {@code false} otherwise.
-     */
-    public static boolean isDocumented(final Class<? extends Annotation> annotationType) {
-        return annotationType.isAnnotationPresent(Documented.class);
-    }
-
-    /**
-     * Checks whether an annotation type declares {@link Inherited}. Java inheritance of such annotations applies to
-     * class declarations, not arbitrary method, field, or interface annotations.
-     *
-     * @param annotationType The annotation type.
-     * @return {@code true} if it can be inherited, {@code false} otherwise.
-     */
-    public static boolean isInherited(final Class<? extends Annotation> annotationType) {
-        return annotationType.isAnnotationPresent(Inherited.class);
-    }
-
-    /**
-     * Mutates the member-value map of a recognized annotation invocation handler. This changes the supplied proxy
-     * instance; it does not rewrite annotation metadata stored in a class file.
-     * <p>
-     * Reflective access must be permitted by the runtime. For a JDK annotation handler, this may require opening
-     * {@code java.base/sun.reflect.annotation} to the caller, for example with
-     * {@code --add-opens=java.base/sun.reflect.annotation=ALL-UNNAMED} for classpath applications. Other handlers may
-     * require access to their own packages. This method does not perform annotation-member type validation.
-     *
-     * @param annotation      The annotation object.
-     * @param annotationField The name of the attribute.
-     * @param value           The value to set for the attribute.
-     * @throws IllegalArgumentException If the annotation is not a proxy instance.
-     */
-    public static void setValue(final Annotation annotation, final String annotationField, final Object value) {
-        final InvocationHandler invocationHandler = Proxy.getInvocationHandler(annotation);
-        String memberAttributeName = JDK_MEMBER_ATTRIBUTE;
-        // Spring synthesized annotation
-        if (StringKit.contains(invocationHandler.getClass().getName(), SPRING_INVOCATION_HANDLER)) {
-            memberAttributeName = SPRING_MEMBER_ATTRIBUTE;
-        }
-        // Synthesized annotation
-        else if (invocationHandler instanceof AnnotationMappingProxy) {
-            memberAttributeName = BUS_MEMBER_ATTRIBUTE;
-        }
-        final Map<String, Object> memberValues = (Map<String, Object>) FieldKit
-                .getFieldValue(invocationHandler, memberAttributeName);
-        memberValues.put(annotationField, value);
-    }
-
-    /**
-     * Retrieves an annotation proxy object that supports aliases.
-     *
-     * @param <T>            The type of the annotation.
-     * @param annotationEle  The annotated element.
-     * @param annotationType The type of the annotation.
-     * @return The annotation proxy object, or {@code null} if no annotation is found.
-     */
-    public static <T extends Annotation> T getAnnotationAlias(
-            final AnnotatedElement annotationEle,
-            final Class<T> annotationType) {
-        final T annotation = getAnnotation(annotationEle, annotationType);
-        if (null == annotation) {
-            return null;
-        }
-        return (T) Proxy.newProxyInstance(
-                annotationType.getClassLoader(),
-                new Class[] { annotationType },
-                new AnnotationProxy<>(annotation));
-    }
-
-    /**
-     * Retrieves the attribute methods of an annotation class.
-     *
-     * @param annotationType The annotation type.
-     * @return An array of attribute methods.
-     */
-    public static Method[] getAnnotationAttributes(final Class<? extends Annotation> annotationType) {
-        return Stream.of(MethodKit.getDeclaredMethods(annotationType)).filter(AnnoKit::isAnnotationAttribute)
-                .toArray(Method[]::new);
-    }
-
-    /**
-     * Applies the annotation-attribute method-shape filter when inspecting annotation types. This is not a complete
-     * validation of every Java annotation declaration rule.
-     *
-     * <ul>
-     * <li>Not {@link Object#equals(Object)} method</li>
-     * <li>Not {@link Object#hashCode()} method</li>
-     * <li>Not {@link Object#toString()} method</li>
-     * <li>Not a bridge method</li>
-     * <li>Not a synthetic method</li>
-     * <li>Not a static method</li>
-     * <li>A public method</li>
-     * <li>Has no parameters</li>
-     * <li>Its return type is not the boxed {@link Void} class</li>
-     * </ul>
-     *
-     * @param attribute The method object.
-     * @return {@code true} if it is an annotation attribute method, {@code false} otherwise.
-     */
-    public static boolean isAnnotationAttribute(final Method attribute) {
-        return !MethodKit.isEqualsMethod(attribute) && !MethodKit.isHashCodeMethod(attribute)
-                && !MethodKit.isToStringMethod(attribute) && ArrayKit.isEmpty(attribute.getParameterTypes())
-                && ObjectKit.notEquals(attribute.getReturnType(), Void.class)
-                && !Modifier.isStatic(attribute.getModifiers()) && Modifier.isPublic(attribute.getModifiers())
-                && !attribute.isBridge() && !attribute.isSynthetic();
-    }
-
-    /**
-     * Converts the specified annotated element into a combination annotated element, which supports recursively
-     * obtaining annotations of annotations.
-     *
-     * @param annotationEle The annotated element.
-     * @return The combination annotated element.
-     */
-    public static CombinationAnnotatedElement toCombination(final AnnotatedElement annotationEle) {
-        if (annotationEle instanceof CombinationAnnotatedElement) {
-            return (CombinationAnnotatedElement) annotationEle;
-        }
-        return new CombinationAnnotatedElement(annotationEle);
     }
 
     /**
@@ -606,58 +518,112 @@ public class AnnoKit {
     }
 
     /**
-     * Scans the element with {@link AnnotationScanner#DIRECTLY} and attempts synthesis from each root annotation and
-     * its meta-annotations. Results follow root scan order and are not deduplicated. Class annotations include those
-     * exposed by JDK {@link Inherited} rules; this does not independently scan every superclass or interface.
+     * Retrieves the program element types supported by an annotation class.
      *
-     * <p>
-     * Annotation synthesis rules: suppose {@code AnnotatedEle} declares annotations A, B, C in order from top to
-     * bottom, with the following meta-annotation hierarchies:
-     *
-     * <pre>
-     *    A -&gt; M1 -&gt; M2
-     *    B -&gt; M3 -&gt; M1 -&gt; M2
-     *    C -&gt; M2
-     * </pre>
-     * <p>
-     * If {@code annotationType} is {@code M1}, the synthesized annotations derived from root annotations A and B are
-     * both returned.
-     *
-     * @param annotatedEle   The annotated element, such as a class, method, field, or constructor.
-     * @param annotationType the annotation type
-     * @param <T>            the annotation type
-     * @return A list of successfully synthesized annotations, empty if the scanner finds no matching roots.
-     * @see SynthesizedAggregateAnnotation
+     * @param annotationType The annotation type.
+     * @return The declared target types, or all {@link ElementType} values as this method's fallback when
+     *         {@code @Target} is absent; the fallback is not a validation of Java source placement rules.
      */
-    public static <T extends Annotation> List<T> getAllSynthesizedAnnotations(
-            final AnnotatedElement annotatedEle,
-            final Class<T> annotationType) {
-        return AnnotationScanner.DIRECTLY.getAnnotationsIfSupport(annotatedEle).stream()
-                .map(annotation -> getSynthesizedAnnotation(annotationType, annotation)).filter(Objects::nonNull)
-                .collect(Collectors.toList());
+    public static ElementType[] getTargetType(final Class<? extends Annotation> annotationType) {
+        final Target target = annotationType.getAnnotation(Target.class);
+        if (null == target) {
+            // Return the all-types fallback rather than enforce Java annotation placement rules.
+            return ElementType.values();
+        }
+        return target.value();
     }
 
     /**
-     * Aggregates the given annotation instances into a {@link SynthesizedAggregateAnnotation} without scanning
-     * meta-annotations.
+     * Checks for an annotation identified by its fully qualified class name. A missing annotation class is treated as
+     * an absent annotation; other class-loading failures are not suppressed.
      *
-     * @param annotations the annotation instances to aggregate
-     * @return the aggregate annotation
+     * @param annotationEle      The annotated element.
+     * @param annotationTypeName The fully qualified class name of the annotation type.
+     * @return {@code true} if the element contains the specified annotation, {@code false} otherwise.
      */
-    public static SynthesizedAggregateAnnotation aggregatingFromAnnotation(final Annotation... annotations) {
-        return new GenericSynthesizedAggregateAnnotation(Arrays.asList(annotations), AnnotationScanner.NOTHING);
+    public static boolean hasAnnotation(final AnnotatedElement annotationEle, final String annotationTypeName) {
+        Class aClass = null;
+        try {
+            aClass = Class.forName(annotationTypeName);
+        } catch (final ClassNotFoundException e) {
+            // Ignore exception
+        }
+        if (null != aClass) {
+            return hasAnnotation(annotationEle, aClass);
+        }
+        return false;
     }
 
     /**
-     * Aggregates the given annotation instances and their meta-annotations into a
-     * {@link SynthesizedAggregateAnnotation}.
+     * Checks if the specified element contains a specific annotation.
      *
-     * @param annotations the annotation instances to aggregate
-     * @return the aggregate annotation
+     * @param annotationEle  The annotated element.
+     * @param annotationType The type of the annotation to check for.
+     * @return {@code true} if the element contains the specified annotation, {@code false} otherwise.
      */
-    public static SynthesizedAggregateAnnotation aggregatingFromAnnotationWithMeta(final Annotation... annotations) {
-        return new GenericSynthesizedAggregateAnnotation(Arrays.asList(annotations),
-                AnnotationScanner.DIRECTLY_AND_META_ANNOTATION);
+    public static boolean hasAnnotation(
+            final AnnotatedElement annotationEle,
+            final Class<? extends Annotation> annotationType) {
+        return null != getAnnotation(annotationEle, annotationType);
+    }
+
+    /**
+     * Applies the annotation-attribute method-shape filter when inspecting annotation types. This is not a complete
+     * validation of every Java annotation declaration rule.
+     *
+     * <ul>
+     * <li>Not {@link Object#equals(Object)} method</li>
+     * <li>Not {@link Object#hashCode()} method</li>
+     * <li>Not {@link Object#toString()} method</li>
+     * <li>Not a bridge method</li>
+     * <li>Not a synthetic method</li>
+     * <li>Not a static method</li>
+     * <li>A public method</li>
+     * <li>Has no parameters</li>
+     * <li>Its return type is not the boxed {@link Void} class</li>
+     * </ul>
+     *
+     * @param attribute The method object.
+     * @return {@code true} if it is an annotation attribute method, {@code false} otherwise.
+     */
+    public static boolean isAnnotationAttribute(final Method attribute) {
+        return !MethodKit.isEqualsMethod(attribute) && !MethodKit.isHashCodeMethod(attribute)
+                && !MethodKit.isToStringMethod(attribute) && ArrayKit.isEmpty(attribute.getParameterTypes())
+                && ObjectKit.notEquals(attribute.getReturnType(), Void.class)
+                && !Modifier.isStatic(attribute.getModifiers()) && Modifier.isPublic(attribute.getModifiers())
+                && !attribute.isBridge() && !attribute.isSynthetic();
+    }
+
+    /**
+     * Checks if an annotation class will be documented in Javadoc.
+     *
+     * @param annotationType The annotation type.
+     * @return {@code true} if it will be documented, {@code false} otherwise.
+     */
+    public static boolean isDocumented(final Class<? extends Annotation> annotationType) {
+        return annotationType.isAnnotationPresent(Documented.class);
+    }
+
+    /**
+     * Checks whether an annotation type declares {@link Inherited}. Java inheritance of such annotations applies to
+     * class declarations, not arbitrary method, field, or interface annotations.
+     *
+     * @param annotationType The annotation type.
+     * @return {@code true} if it can be inherited, {@code false} otherwise.
+     */
+    public static boolean isInherited(final Class<? extends Annotation> annotationType) {
+        return annotationType.isAnnotationPresent(Inherited.class);
+    }
+
+    /**
+     * Checks whether a type belongs to the predefined core meta-annotation set in {@link Normal#META_ANNOTATIONS}. This
+     * does not detect every application-defined annotation that can annotate another annotation.
+     *
+     * @param annotationType The annotation type.
+     * @return Whether the type belongs to the predefined set.
+     */
+    public static boolean isMetaAnnotation(final Class<? extends Annotation> annotationType) {
+        return Normal.META_ANNOTATIONS.contains(annotationType);
     }
 
     /**
@@ -672,13 +638,47 @@ public class AnnoKit {
     }
 
     /**
-     * Clears the declared-annotation, lookup, and synthesized-annotation caches owned by this class. Concurrent queries
-     * can populate them again; clearing does not form a global barrier against annotation lookups.
+     * Mutates the member-value map of a recognized annotation invocation handler. This changes the supplied proxy
+     * instance; it does not rewrite annotation metadata stored in a class file.
+     * <p>
+     * Reflective access must be permitted by the runtime. For a JDK annotation handler, this may require opening
+     * {@code java.base/sun.reflect.annotation} to the caller, for example with
+     * {@code --add-opens=java.base/sun.reflect.annotation=ALL-UNNAMED} for classpath applications. Other handlers may
+     * require access to their own packages. This method does not perform annotation-member type validation.
+     *
+     * @param annotation      The annotation object.
+     * @param annotationField The name of the attribute.
+     * @param value           The value to set for the attribute.
+     * @throws IllegalArgumentException If the annotation is not a proxy instance.
      */
-    public static void clearCaches() {
-        DECLARED_ANNOTATIONS_CACHE.clear();
-        L1_ANNOTATION_CACHE.clear();
-        L2_SYNTHESIZED_ANNOTATION_CACHE.clear();
+    public static void setValue(final Annotation annotation, final String annotationField, final Object value) {
+        final InvocationHandler invocationHandler = Proxy.getInvocationHandler(annotation);
+        String memberAttributeName = JDK_MEMBER_ATTRIBUTE;
+        // Spring synthesized annotation
+        if (StringKit.contains(invocationHandler.getClass().getName(), SPRING_INVOCATION_HANDLER)) {
+            memberAttributeName = SPRING_MEMBER_ATTRIBUTE;
+        }
+        // Synthesized annotation
+        else if (invocationHandler instanceof AnnotationMappingProxy) {
+            memberAttributeName = BUS_MEMBER_ATTRIBUTE;
+        }
+        final Map<String, Object> memberValues = (Map<String, Object>) FieldKit
+                .getFieldValue(invocationHandler, memberAttributeName);
+        memberValues.put(annotationField, value);
+    }
+
+    /**
+     * Converts the specified annotated element into a combination annotated element, which supports recursively
+     * obtaining annotations of annotations.
+     *
+     * @param annotationEle The annotated element.
+     * @return The combination annotated element.
+     */
+    public static CombinationAnnotatedElement toCombination(final AnnotatedElement annotationEle) {
+        if (annotationEle instanceof CombinationAnnotatedElement) {
+            return (CombinationAnnotatedElement) annotationEle;
+        }
+        return new CombinationAnnotatedElement(annotationEle);
     }
 
 }

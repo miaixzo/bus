@@ -86,6 +86,129 @@ public class PageContext {
     }
 
     /**
+     * Clears all pagination information for the current thread.
+     * <p>
+     * This method must be called after the database operation is complete (usually in a finally block) to prevent
+     * memory leaks and thread pollution in thread-pooled environments.
+     * </p>
+     */
+    public static void clearPage() {
+        LOCAL_PAGE.remove();
+        LOCAL_COUNT.remove();
+        LOCAL_COUNT_SQL.remove();
+        LOCAL_COUNT_REQUIRED.remove();
+    }
+
+    /**
+     * Executes a select operation with automatic page clearing.
+     * <p>
+     * This method ensures {@link #clearPage()} is called regardless of success or failure.
+     * </p>
+     *
+     * @param <T>      the type of the result object
+     * @param selector the functional interface identifying the select operation
+     * @return the result of the select operation
+     */
+    public <T> T doSelect(PageSelector<T> selector) {
+        try {
+            return selector.select();
+        } finally {
+            clearPage();
+        }
+    }
+
+    /**
+     * Executes a select page operation with automatic page clearing.
+     * <p>
+     * This method ensures {@link #clearPage()} is called regardless of success or failure. If the result is not already
+     * a {@link Page}, it wraps the list in a new Page object using the current thread's pageable info.
+     * </p>
+     *
+     * @param <E>      the type of elements in the list
+     * @param selector the functional interface identifying the select operation that returns a list
+     * @return a {@link Page} containing the results and pagination metadata
+     */
+    public <E> Page<E> doSelectPage(PageSelector<List<E>> selector) {
+        try {
+            List<E> list = selector.select();
+            if (list instanceof Page) {
+                return (Page<E>) list;
+            }
+            // If the interceptor didn't convert to Page, wrap it
+            return Page.<E>builder().result(list).pageable(getLocalPage()).total(list.size()).build();
+        } finally {
+            clearPage();
+        }
+    }
+
+    /**
+     * Gets the custom count SQL for the current thread.
+     *
+     * @return the count SQL string, or {@code null} if not set
+     */
+    public static String getCountQuery() {
+        return LOCAL_COUNT_SQL.get();
+    }
+
+    /**
+     * Gets the current page number (1-based).
+     *
+     * @return the page number, or 1 if no pagination is active
+     */
+    public static int getCurrentPageNo() {
+        Pageable pageable = LOCAL_PAGE.get();
+        return pageable != null ? pageable.getPageNo() : 1;
+    }
+
+    /**
+     * Gets the current page size.
+     *
+     * @return the page size, or 0 if no pagination is active
+     */
+    public static int getCurrentPageSize() {
+        Pageable pageable = LOCAL_PAGE.get();
+        return pageable != null ? pageable.getPageSize() : 0;
+    }
+
+    /**
+     * Gets whether to perform a count query for the current thread.
+     *
+     * @return {@code true} if count should be performed, {@code false} otherwise
+     */
+    public static boolean getLocalCount() {
+        Boolean count = LOCAL_COUNT.get();
+        return count != null && count;
+    }
+
+    /**
+     * Gets the {@link Pageable} object bound to the current thread.
+     *
+     * @return the current pageable configuration, or {@code null} if pagination is not started
+     */
+    public static Pageable getLocalPage() {
+        return LOCAL_PAGE.get();
+    }
+
+    /**
+     * Checks if a count query is internally marked as required for the current thread.
+     *
+     * @return {@code true} if count query is required
+     */
+    public static boolean isCountRequired() {
+        Boolean required = LOCAL_COUNT_REQUIRED.get();
+        return required != null && required;
+    }
+
+    /**
+     * Checks if pagination is currently active for the current thread.
+     *
+     * @return {@code true} if pagination parameters are set, {@code false} otherwise
+     */
+    public static boolean isPaginationActive() {
+        return LOCAL_PAGE.get() != null;
+    }
+
+    /**
      * Starts a new page for the current thread with default count behavior (true).
      *
      * @param pageNo   the page number (1-based)
@@ -137,126 +260,6 @@ public class PageContext {
     }
 
     /**
-     * Gets the {@link Pageable} object bound to the current thread.
-     *
-     * @return the current pageable configuration, or {@code null} if pagination is not started
-     */
-    public static Pageable getLocalPage() {
-        return LOCAL_PAGE.get();
-    }
-
-    /**
-     * Sets the {@link Pageable} object for the current thread.
-     *
-     * @param pageable the pageable to set
-     */
-    public static void setLocalPage(Pageable pageable) {
-        LOCAL_PAGE.set(pageable);
-    }
-
-    /**
-     * Gets whether to perform a count query for the current thread.
-     *
-     * @return {@code true} if count should be performed, {@code false} otherwise
-     */
-    public static boolean getLocalCount() {
-        Boolean count = LOCAL_COUNT.get();
-        return count != null && count;
-    }
-
-    /**
-     * Sets whether to perform a count query for the current thread.
-     *
-     * @param count {@code true} to perform count query, {@code false} otherwise
-     */
-    public static void setLocalCount(boolean count) {
-        LOCAL_COUNT.set(count);
-    }
-
-    /**
-     * Clears all pagination information for the current thread.
-     * <p>
-     * This method must be called after the database operation is complete (usually in a finally block) to prevent
-     * memory leaks and thread pollution in thread-pooled environments.
-     * </p>
-     */
-    public static void clearPage() {
-        LOCAL_PAGE.remove();
-        LOCAL_COUNT.remove();
-        LOCAL_COUNT_SQL.remove();
-        LOCAL_COUNT_REQUIRED.remove();
-    }
-
-    /**
-     * Checks if pagination is currently active for the current thread.
-     *
-     * @return {@code true} if pagination parameters are set, {@code false} otherwise
-     */
-    public static boolean isPaginationActive() {
-        return LOCAL_PAGE.get() != null;
-    }
-
-    /**
-     * Gets the current page number (1-based).
-     *
-     * @return the page number, or 1 if no pagination is active
-     */
-    public static int getCurrentPageNo() {
-        Pageable pageable = LOCAL_PAGE.get();
-        return pageable != null ? pageable.getPageNo() : 1;
-    }
-
-    /**
-     * Gets the current page size.
-     *
-     * @return the page size, or 0 if no pagination is active
-     */
-    public static int getCurrentPageSize() {
-        Pageable pageable = LOCAL_PAGE.get();
-        return pageable != null ? pageable.getPageSize() : 0;
-    }
-
-    /**
-     * Gets the custom count SQL for the current thread.
-     *
-     * @return the count SQL string, or {@code null} if not set
-     */
-    public static String getCountQuery() {
-        return LOCAL_COUNT_SQL.get();
-    }
-
-    /**
-     * Sets a custom count SQL for the current thread.
-     *
-     * @param countSql the raw SQL to use for counting total records
-     */
-    public static void setCountQuery(String countSql) {
-        LOCAL_COUNT_SQL.set(countSql);
-    }
-
-    /**
-     * Checks if a count query is internally marked as required for the current thread.
-     *
-     * @return {@code true} if count query is required
-     */
-    public static boolean isCountRequired() {
-        Boolean required = LOCAL_COUNT_REQUIRED.get();
-        return required != null && required;
-    }
-
-    /**
-     * Sets whether a count query is required for the current thread.
-     * <p>
-     * This is typically used by internal dialect resolution mechanisms.
-     * </p>
-     *
-     * @param countRequired {@code true} if count query is required
-     */
-    public static void setCountRequired(boolean countRequired) {
-        LOCAL_COUNT_REQUIRED.set(countRequired);
-    }
-
-    /**
      * Sets the Order BY clause for the current thread by parsing a string.
      * <p>
      * If pagination is already active, this updates the existing Pageable with the new sort order. The format expected
@@ -275,6 +278,45 @@ public class PageContext {
                 LOCAL_PAGE.set(newPageable);
             }
         }
+    }
+
+    /**
+     * Sets a custom count SQL for the current thread.
+     *
+     * @param countSql the raw SQL to use for counting total records
+     */
+    public static void setCountQuery(String countSql) {
+        LOCAL_COUNT_SQL.set(countSql);
+    }
+
+    /**
+     * Sets whether a count query is required for the current thread.
+     * <p>
+     * This is typically used by internal dialect resolution mechanisms.
+     * </p>
+     *
+     * @param countRequired {@code true} if count query is required
+     */
+    public static void setCountRequired(boolean countRequired) {
+        LOCAL_COUNT_REQUIRED.set(countRequired);
+    }
+
+    /**
+     * Sets whether to perform a count query for the current thread.
+     *
+     * @param count {@code true} to perform count query, {@code false} otherwise
+     */
+    public static void setLocalCount(boolean count) {
+        LOCAL_COUNT.set(count);
+    }
+
+    /**
+     * Sets the {@link Pageable} object for the current thread.
+     *
+     * @param pageable the pageable to set
+     */
+    public static void setLocalPage(Pageable pageable) {
+        LOCAL_PAGE.set(pageable);
     }
 
     /**
@@ -312,48 +354,6 @@ public class PageContext {
         }
 
         return Sort.by(orders);
-    }
-
-    /**
-     * Executes a select operation with automatic page clearing.
-     * <p>
-     * This method ensures {@link #clearPage()} is called regardless of success or failure.
-     * </p>
-     *
-     * @param <T>      the type of the result object
-     * @param selector the functional interface identifying the select operation
-     * @return the result of the select operation
-     */
-    public <T> T doSelect(PageSelector<T> selector) {
-        try {
-            return selector.select();
-        } finally {
-            clearPage();
-        }
-    }
-
-    /**
-     * Executes a select page operation with automatic page clearing.
-     * <p>
-     * This method ensures {@link #clearPage()} is called regardless of success or failure. If the result is not already
-     * a {@link Page}, it wraps the list in a new Page object using the current thread's pageable info.
-     * </p>
-     *
-     * @param <E>      the type of elements in the list
-     * @param selector the functional interface identifying the select operation that returns a list
-     * @return a {@link Page} containing the results and pagination metadata
-     */
-    public <E> Page<E> doSelectPage(PageSelector<List<E>> selector) {
-        try {
-            List<E> list = selector.select();
-            if (list instanceof Page) {
-                return (Page<E>) list;
-            }
-            // If the interceptor didn't convert to Page, wrap it
-            return Page.<E>builder().result(list).pageable(getLocalPage()).total(list.size()).build();
-        } finally {
-            clearPage();
-        }
     }
 
     /**

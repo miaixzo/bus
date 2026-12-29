@@ -81,43 +81,6 @@ public record Endpoint(Url url, Transport transport, Optional<Http.Method> metho
     }
 
     /**
-     * Enumerates the actual transport families used by authentication endpoints.
-     */
-    public enum Transport {
-
-        /**
-         * Cleartext Hypertext Transfer Protocol.
-         */
-        HTTP,
-
-        /**
-         * Hypertext Transfer Protocol over TLS.
-         */
-        HTTPS,
-
-        /**
-         * Raw Transmission Control Protocol.
-         */
-        TCP,
-
-        /**
-         * Raw protocol transport protected by TLS.
-         */
-        TLS,
-
-        /**
-         * User Datagram Protocol.
-         */
-        UDP,
-
-        /**
-         * RADIUS protected by TLS according to the applicable RADIUS transport profile.
-         */
-        RADIUS_TLS
-
-    }
-
-    /**
      * Represents an extensible registered endpoint authentication method identifier.
      * <p>
      * Values preserve their registered spelling. The constants cover methods emitted by the supplied endpoint adapters;
@@ -178,6 +141,43 @@ public record Endpoint(Url url, Transport transport, Optional<Http.Method> metho
         public Authentication {
             Assert.notBlank(value, "Endpoint authentication value must not be blank");
         }
+
+    }
+
+    /**
+     * Enumerates the actual transport families used by authentication endpoints.
+     */
+    public enum Transport {
+
+        /**
+         * Cleartext Hypertext Transfer Protocol.
+         */
+        HTTP,
+
+        /**
+         * Hypertext Transfer Protocol over TLS.
+         */
+        HTTPS,
+
+        /**
+         * Raw Transmission Control Protocol.
+         */
+        TCP,
+
+        /**
+         * Raw protocol transport protected by TLS.
+         */
+        TLS,
+
+        /**
+         * User Datagram Protocol.
+         */
+        UDP,
+
+        /**
+         * RADIUS protected by TLS according to the applicable RADIUS transport profile.
+         */
+        RADIUS_TLS
 
     }
 

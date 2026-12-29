@@ -49,19 +49,6 @@ public class CastConverter implements MatcherConverter, Serializable {
     }
 
     /**
-     * Checks if the value is already an instance of the raw target type.
-     *
-     * @param targetType The target type.
-     * @param rawType    The raw class of the target type.
-     * @param value      The value to be checked.
-     * @return {@code true} if the value is an instance of the raw type, {@code false} otherwise.
-     */
-    @Override
-    public boolean match(final Type targetType, final Class<?> rawType, final Object value) {
-        return rawType.isInstance(value);
-    }
-
-    /**
      * Returns the value directly without any conversion, as it is already of a compatible type.
      *
      * @param targetType The target type.
@@ -74,6 +61,19 @@ public class CastConverter implements MatcherConverter, Serializable {
         // No conversion logic is needed, as the value is already of the target type
         // or a subclass/implementation thereof.
         return value;
+    }
+
+    /**
+     * Checks if the value is already an instance of the raw target type.
+     *
+     * @param targetType The target type.
+     * @param rawType    The raw class of the target type.
+     * @param value      The value to be checked.
+     * @return {@code true} if the value is an instance of the raw type, {@code false} otherwise.
+     */
+    @Override
+    public boolean match(final Type targetType, final Class<?> rawType, final Object value) {
+        return rawType.isInstance(value);
     }
 
 }

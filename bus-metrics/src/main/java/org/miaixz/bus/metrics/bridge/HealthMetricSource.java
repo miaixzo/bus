@@ -71,131 +71,6 @@ final class HealthMetricSource implements HostMetricSource {
     }
 
     /**
-     * Maps a bus-health platform to the metric shapes it can supply reliably.
-     *
-     * @param platform current platform
-     * @return platform capability declaration
-     */
-    private static HostMetricCapabilities capabilities(Platform.OS platform) {
-        boolean split = platform == Platform.OS.LINUX || platform == Platform.OS.MACOS
-                || platform == Platform.OS.FREEBSD || platform == Platform.OS.OPENBSD
-                || platform == Platform.OS.SOLARIS;
-        HostMetricCapabilities.PagingFaultShape faults = split ? HostMetricCapabilities.PagingFaultShape.SPLIT
-                : platform == Platform.OS.WINDOWS ? HostMetricCapabilities.PagingFaultShape.TOTAL
-                        : HostMetricCapabilities.PagingFaultShape.NONE;
-        boolean windows = platform == Platform.OS.WINDOWS;
-        boolean unix = platform == Platform.OS.LINUX || platform == Platform.OS.MACOS || platform == Platform.OS.FREEBSD
-                || platform == Platform.OS.OPENBSD || platform == Platform.OS.SOLARIS || platform == Platform.OS.AIX;
-        return new HostMetricCapabilities(faults, split, unix, windows, true, platform == Platform.OS.LINUX);
-    }
-
-    /**
-     * Maps a process state to the bounded telemetry vocabulary.
-     *
-     * @param state process state
-     * @return normalized process state
-     */
-    private static String processState(OSProcess.State state) {
-        return switch (state) {
-            case ZOMBIE -> "defunct";
-            case RUNNING -> "running";
-            case SLEEPING, WAITING -> "sleeping";
-            case STOPPED -> "stopped";
-            default -> "other";
-        };
-    }
-
-    /**
-     * Normalizes a protocol type into a bounded transport dimension.
-     *
-     * @param type protocol type
-     * @return normalized transport
-     */
-    private static String transport(String type) {
-        String normalized = type == null ? Normal.EMPTY : StringKit.toLowerCase(type);
-        if (normalized.startsWith("tcp"))
-            return "tcp";
-        if (normalized.startsWith("udp"))
-            return "udp";
-        if (normalized.startsWith("unix"))
-            return "unix";
-        if (normalized.startsWith("pipe"))
-            return "pipe";
-        if (normalized.startsWith("quic"))
-            return "quic";
-        return "other";
-    }
-
-    /**
-     * Normalizes a connection state into the exported vocabulary.
-     *
-     * @param state connection state
-     * @return normalized state
-     */
-    private static String connectionState(String state) {
-        String normalized = StringKit.toLowerCase(state).replace("syn_recv", "syn_received");
-        return switch (normalized) {
-            case "closed", "close_wait", "closing", "established", "fin_wait_1", "fin_wait_2", "last_ack", "listen", "syn_received", "syn_sent", "time_wait" -> normalized;
-            default -> "other";
-        };
-    }
-
-    /**
-     * Tests a comma-delimited filesystem option without accepting partial matches.
-     *
-     * @param optionsText normalized option text
-     * @param option      option to find
-     * @return whether the option is present
-     */
-    private static boolean containsOption(String optionsText, String option) {
-        return (Symbol.COMMA + optionsText + Symbol.COMMA).contains(Symbol.COMMA + option + Symbol.COMMA);
-    }
-
-    /**
-     * Reads one CPU tick bucket while tolerating platform-specific short arrays.
-     *
-     * @param ticks CPU tick array
-     * @param type  tick bucket
-     * @return non-negative tick count
-     */
-    private static long tick(long[] ticks, CentralProcessor.TickType type) {
-        int index = type.getIndex();
-        return index < ticks.length ? nonNegative(ticks[index]) : 0;
-    }
-
-    /**
-     * Converts a millisecond CPU counter to seconds and appends it to the snapshot.
-     *
-     * @param times  destination list
-     * @param cpu    logical CPU number
-     * @param mode   normalized CPU mode
-     * @param millis cumulative CPU time in milliseconds
-     */
-    private static void addTime(List<CpuSnapshot.CpuTime> times, long cpu, String mode, long millis) {
-        times.add(new CpuSnapshot.CpuTime(cpu, mode, millis / 1000.0));
-    }
-
-    /**
-     * Converts a negative bus-health sentinel to an empty optional.
-     *
-     * @param value source value
-     * @return optional non-negative value
-     */
-    private static OptionalLong optional(long value) {
-        return value < 0 ? OptionalLong.empty() : OptionalLong.of(value);
-    }
-
-    /**
-     * Clamps an unavailable or negative cumulative value to zero.
-     *
-     * @param value source value
-     * @return non-negative value
-     */
-    private static long nonNegative(long value) {
-        return Math.max(0, value);
-    }
-
-    /**
      * Returns the capabilities supported by this {@code HealthMetricSource}.
      *
      * @return the supported capabilities
@@ -206,20 +81,18 @@ final class HealthMetricSource implements HostMetricSource {
     }
 
     /**
-     * Returns the general system snapshot.
+     * Returns the container snapshot when available.
      *
-     * @return the general snapshot
+     * @return the container snapshot, or an empty optional
      */
     @Override
-    public GeneralSnapshot general() {
-        OperatingSystem os = collector.getOperatingSystem();
-        Map<String, Long> counts = new HashMap<>();
-        if (options.process().stateCounts()) {
-            for (OSProcess process : os.getProcesses(null, null, 0)) {
-                counts.merge(processState(process.getState()), 1L, Long::sum);
-            }
+    public Optional<ContainerSnapshot> container() {
+        CgroupInfo cgroup = collector.getOperatingSystem().getCgroupInfo();
+        if (!cgroup.isContainerized() || cgroup.getCpuUsage() < 0 || cgroup.getMemoryUsage() < 0
+                || cgroup.getMemoryUsage() == CgroupInfo.UNLIMITED_MEMORY) {
+            return Optional.empty();
         }
-        return new GeneralSnapshot(nonNegative(os.getSystemUptime()), counts);
+        return Optional.of(new ContainerSnapshot(cgroup.getCpuUsage() / 1_000_000_000.0, cgroup.getMemoryUsage()));
     }
 
     /**
@@ -261,30 +134,35 @@ final class HealthMetricSource implements HostMetricSource {
     }
 
     /**
-     * Returns the physical memory snapshot.
+     * Returns the snapshot of the current process when available.
      *
-     * @return the memory snapshot
+     * @return the current process snapshot, or an empty optional
      */
     @Override
-    public MemorySnapshot memory() {
-        GlobalMemory memory = collector.getHardware().getMemory();
-        long total = nonNegative(memory.getTotal());
-        long available = Math.min(total, nonNegative(memory.getAvailable()));
-        return new MemorySnapshot(total, total - available, available);
-    }
-
-    /**
-     * Returns the paging and swap snapshot.
-     *
-     * @return the paging snapshot
-     */
-    @Override
-    public PagingSnapshot paging() {
-        VirtualMemory paging = collector.getHardware().getMemory().getVirtualMemory();
-        long total = nonNegative(paging.getSwapTotal());
-        long used = Math.min(total, nonNegative(paging.getSwapUsed()));
-        return new PagingSnapshot(total, used, total - used, optional(paging.getSwapPagesIn()),
-                optional(paging.getSwapPagesOut()));
+    public Optional<ProcessSnapshot> currentProcess() {
+        OSProcess process = collector.getOperatingSystem().getCurrentProcess();
+        if (!process.updateAttributes()) {
+            return Optional.empty();
+        }
+        OptionalLong openFiles = capabilities.unixFileDescriptors() ? optional(process.getOpenFiles())
+                : OptionalLong.empty();
+        OptionalLong handles = capabilities.windowsHandles() ? optional(process.getOpenFiles()) : OptionalLong.empty();
+        OptionalLong minor = capabilities.pagingFaults() == HostMetricCapabilities.PagingFaultShape.NONE
+                ? OptionalLong.empty()
+                : optional(process.getMinorFaults());
+        OptionalLong major = capabilities.pagingFaults() == HostMetricCapabilities.PagingFaultShape.SPLIT
+                ? optional(process.getMajorFaults())
+                : OptionalLong.empty();
+        OptionalLong voluntary = capabilities.contextSwitchTypes() ? optional(process.getVoluntaryContextSwitches())
+                : OptionalLong.empty();
+        OptionalLong involuntary = capabilities.contextSwitchTypes() ? optional(process.getInvoluntaryContextSwitches())
+                : OptionalLong.empty();
+        return Optional.of(
+                new ProcessSnapshot(nonNegative(process.getUserTime()), nonNegative(process.getKernelTime()),
+                        nonNegative(process.getUpTime()), nonNegative(process.getResidentMemory()),
+                        nonNegative(process.getVirtualSize()), nonNegative(process.getBytesRead()),
+                        nonNegative(process.getBytesWritten()), nonNegative(process.getThreadCount()), openFiles,
+                        handles, minor, major, voluntary, involuntary));
     }
 
     /**
@@ -344,6 +222,36 @@ final class HealthMetricSource implements HostMetricSource {
     }
 
     /**
+     * Returns the general system snapshot.
+     *
+     * @return the general snapshot
+     */
+    @Override
+    public GeneralSnapshot general() {
+        OperatingSystem os = collector.getOperatingSystem();
+        Map<String, Long> counts = new HashMap<>();
+        if (options.process().stateCounts()) {
+            for (OSProcess process : os.getProcesses(null, null, 0)) {
+                counts.merge(processState(process.getState()), 1L, Long::sum);
+            }
+        }
+        return new GeneralSnapshot(nonNegative(os.getSystemUptime()), counts);
+    }
+
+    /**
+     * Returns the physical memory snapshot.
+     *
+     * @return the memory snapshot
+     */
+    @Override
+    public MemorySnapshot memory() {
+        GlobalMemory memory = collector.getHardware().getMemory();
+        long total = nonNegative(memory.getTotal());
+        long available = Math.min(total, nonNegative(memory.getAvailable()));
+        return new MemorySnapshot(total, total - available, available);
+    }
+
+    /**
      * Returns the network snapshot.
      *
      * @return the network snapshot
@@ -375,50 +283,48 @@ final class HealthMetricSource implements HostMetricSource {
     }
 
     /**
-     * Returns the snapshot of the current process when available.
+     * Returns the paging and swap snapshot.
      *
-     * @return the current process snapshot, or an empty optional
+     * @return the paging snapshot
      */
     @Override
-    public Optional<ProcessSnapshot> currentProcess() {
-        OSProcess process = collector.getOperatingSystem().getCurrentProcess();
-        if (!process.updateAttributes()) {
-            return Optional.empty();
-        }
-        OptionalLong openFiles = capabilities.unixFileDescriptors() ? optional(process.getOpenFiles())
-                : OptionalLong.empty();
-        OptionalLong handles = capabilities.windowsHandles() ? optional(process.getOpenFiles()) : OptionalLong.empty();
-        OptionalLong minor = capabilities.pagingFaults() == HostMetricCapabilities.PagingFaultShape.NONE
-                ? OptionalLong.empty()
-                : optional(process.getMinorFaults());
-        OptionalLong major = capabilities.pagingFaults() == HostMetricCapabilities.PagingFaultShape.SPLIT
-                ? optional(process.getMajorFaults())
-                : OptionalLong.empty();
-        OptionalLong voluntary = capabilities.contextSwitchTypes() ? optional(process.getVoluntaryContextSwitches())
-                : OptionalLong.empty();
-        OptionalLong involuntary = capabilities.contextSwitchTypes() ? optional(process.getInvoluntaryContextSwitches())
-                : OptionalLong.empty();
-        return Optional.of(
-                new ProcessSnapshot(nonNegative(process.getUserTime()), nonNegative(process.getKernelTime()),
-                        nonNegative(process.getUpTime()), nonNegative(process.getResidentMemory()),
-                        nonNegative(process.getVirtualSize()), nonNegative(process.getBytesRead()),
-                        nonNegative(process.getBytesWritten()), nonNegative(process.getThreadCount()), openFiles,
-                        handles, minor, major, voluntary, involuntary));
+    public PagingSnapshot paging() {
+        VirtualMemory paging = collector.getHardware().getMemory().getVirtualMemory();
+        long total = nonNegative(paging.getSwapTotal());
+        long used = Math.min(total, nonNegative(paging.getSwapUsed()));
+        return new PagingSnapshot(total, used, total - used, optional(paging.getSwapPagesIn()),
+                optional(paging.getSwapPagesOut()));
     }
 
     /**
-     * Returns the container snapshot when available.
+     * Converts a millisecond CPU counter to seconds and appends it to the snapshot.
      *
-     * @return the container snapshot, or an empty optional
+     * @param times  destination list
+     * @param cpu    logical CPU number
+     * @param mode   normalized CPU mode
+     * @param millis cumulative CPU time in milliseconds
      */
-    @Override
-    public Optional<ContainerSnapshot> container() {
-        CgroupInfo cgroup = collector.getOperatingSystem().getCgroupInfo();
-        if (!cgroup.isContainerized() || cgroup.getCpuUsage() < 0 || cgroup.getMemoryUsage() < 0
-                || cgroup.getMemoryUsage() == CgroupInfo.UNLIMITED_MEMORY) {
-            return Optional.empty();
-        }
-        return Optional.of(new ContainerSnapshot(cgroup.getCpuUsage() / 1_000_000_000.0, cgroup.getMemoryUsage()));
+    private static void addTime(List<CpuSnapshot.CpuTime> times, long cpu, String mode, long millis) {
+        times.add(new CpuSnapshot.CpuTime(cpu, mode, millis / 1000.0));
+    }
+
+    /**
+     * Maps a bus-health platform to the metric shapes it can supply reliably.
+     *
+     * @param platform current platform
+     * @return platform capability declaration
+     */
+    private static HostMetricCapabilities capabilities(Platform.OS platform) {
+        boolean split = platform == Platform.OS.LINUX || platform == Platform.OS.MACOS
+                || platform == Platform.OS.FREEBSD || platform == Platform.OS.OPENBSD
+                || platform == Platform.OS.SOLARIS;
+        HostMetricCapabilities.PagingFaultShape faults = split ? HostMetricCapabilities.PagingFaultShape.SPLIT
+                : platform == Platform.OS.WINDOWS ? HostMetricCapabilities.PagingFaultShape.TOTAL
+                        : HostMetricCapabilities.PagingFaultShape.NONE;
+        boolean windows = platform == Platform.OS.WINDOWS;
+        boolean unix = platform == Platform.OS.LINUX || platform == Platform.OS.MACOS || platform == Platform.OS.FREEBSD
+                || platform == Platform.OS.OPENBSD || platform == Platform.OS.SOLARIS || platform == Platform.OS.AIX;
+        return new HostMetricCapabilities(faults, split, unix, windows, true, platform == Platform.OS.LINUX);
     }
 
     /**
@@ -438,6 +344,100 @@ final class HealthMetricSource implements HostMetricSource {
             return new NetworkSnapshot.ConnectionSnapshot(entry.getKey().substring(0, separator),
                     entry.getKey().substring(separator + 1), entry.getValue());
         }).toList();
+    }
+
+    /**
+     * Normalizes a connection state into the exported vocabulary.
+     *
+     * @param state connection state
+     * @return normalized state
+     */
+    private static String connectionState(String state) {
+        String normalized = StringKit.toLowerCase(state).replace("syn_recv", "syn_received");
+        return switch (normalized) {
+            case "closed", "close_wait", "closing", "established", "fin_wait_1", "fin_wait_2", "last_ack", "listen", "syn_received", "syn_sent", "time_wait" -> normalized;
+            default -> "other";
+        };
+    }
+
+    /**
+     * Tests a comma-delimited filesystem option without accepting partial matches.
+     *
+     * @param optionsText normalized option text
+     * @param option      option to find
+     * @return whether the option is present
+     */
+    private static boolean containsOption(String optionsText, String option) {
+        return (Symbol.COMMA + optionsText + Symbol.COMMA).contains(Symbol.COMMA + option + Symbol.COMMA);
+    }
+
+    /**
+     * Clamps an unavailable or negative cumulative value to zero.
+     *
+     * @param value source value
+     * @return non-negative value
+     */
+    private static long nonNegative(long value) {
+        return Math.max(0, value);
+    }
+
+    /**
+     * Converts a negative bus-health sentinel to an empty optional.
+     *
+     * @param value source value
+     * @return optional non-negative value
+     */
+    private static OptionalLong optional(long value) {
+        return value < 0 ? OptionalLong.empty() : OptionalLong.of(value);
+    }
+
+    /**
+     * Maps a process state to the bounded telemetry vocabulary.
+     *
+     * @param state process state
+     * @return normalized process state
+     */
+    private static String processState(OSProcess.State state) {
+        return switch (state) {
+            case ZOMBIE -> "defunct";
+            case RUNNING -> "running";
+            case SLEEPING, WAITING -> "sleeping";
+            case STOPPED -> "stopped";
+            default -> "other";
+        };
+    }
+
+    /**
+     * Reads one CPU tick bucket while tolerating platform-specific short arrays.
+     *
+     * @param ticks CPU tick array
+     * @param type  tick bucket
+     * @return non-negative tick count
+     */
+    private static long tick(long[] ticks, CentralProcessor.TickType type) {
+        int index = type.getIndex();
+        return index < ticks.length ? nonNegative(ticks[index]) : 0;
+    }
+
+    /**
+     * Normalizes a protocol type into a bounded transport dimension.
+     *
+     * @param type protocol type
+     * @return normalized transport
+     */
+    private static String transport(String type) {
+        String normalized = type == null ? Normal.EMPTY : StringKit.toLowerCase(type);
+        if (normalized.startsWith("tcp"))
+            return "tcp";
+        if (normalized.startsWith("udp"))
+            return "udp";
+        if (normalized.startsWith("unix"))
+            return "unix";
+        if (normalized.startsWith("pipe"))
+            return "pipe";
+        if (normalized.startsWith("quic"))
+            return "quic";
+        return "other";
     }
 
 }

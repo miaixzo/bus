@@ -75,17 +75,6 @@ public final class ReferenceService {
     }
 
     /**
-     * Reads current source relations.
-     *
-     * @param context operation coordinates
-     * @param item    source
-     * @return current relations
-     */
-    public List<Reference> byItem(SettingProvider.Context context, String item) {
-        return List.copyOf(store.byItem(context.tenant(), item));
-    }
-
-    /**
      * Reads current application relations.
      *
      * @param context operation coordinates
@@ -97,14 +86,14 @@ public final class ReferenceService {
     }
 
     /**
-     * Counts distinct target apps in one batch.
+     * Reads current source relations.
      *
      * @param context operation coordinates
-     * @param items   source set
-     * @return counts
+     * @param item    source
+     * @return current relations
      */
-    public Map<String, Long> countByItem(SettingProvider.Context context, Set<String> items) {
-        return Map.copyOf(store.countByItem(context.tenant(), Set.copyOf(items)));
+    public List<Reference> byItem(SettingProvider.Context context, String item) {
+        return List.copyOf(store.byItem(context.tenant(), item));
     }
 
     /**
@@ -116,6 +105,17 @@ public final class ReferenceService {
      */
     public Map<String, Long> countByApp(SettingProvider.Context context, Set<String> apps) {
         return Map.copyOf(store.countByApp(context.tenant(), Set.copyOf(apps)));
+    }
+
+    /**
+     * Counts distinct target apps in one batch.
+     *
+     * @param context operation coordinates
+     * @param items   source set
+     * @return counts
+     */
+    public Map<String, Long> countByItem(SettingProvider.Context context, Set<String> items) {
+        return Map.copyOf(store.countByItem(context.tenant(), Set.copyOf(items)));
     }
 
     /**

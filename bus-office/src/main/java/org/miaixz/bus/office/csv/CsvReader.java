@@ -121,6 +121,24 @@ public class CsvReader extends CsvBaseReader implements Iterable<CsvRow>, Closea
     }
 
     /**
+     * Implements the behavior defined by the supertype.
+     */
+    @Override
+    public void close() {
+        IoKit.closeQuietly(this.reader);
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @return iterator over CSV rows
+     */
+    @Override
+    public Iterator<CsvRow> iterator() {
+        return parse(this.reader);
+    }
+
+    /**
      * Reads the entire CSV file into a {@link CsvData} object. This method can only be called once. This method
      * requires that a file path or {@link Reader} has been provided during construction.
      *
@@ -149,24 +167,6 @@ public class CsvReader extends CsvBaseReader implements Iterable<CsvRow>, Closea
      */
     public Stream<CsvRow> stream() {
         return StreamSupport.stream(spliterator(), false).onClose(this::close);
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return iterator over CSV rows
-     */
-    @Override
-    public Iterator<CsvRow> iterator() {
-        return parse(this.reader);
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     */
-    @Override
-    public void close() {
-        IoKit.closeQuietly(this.reader);
     }
 
 }

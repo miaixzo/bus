@@ -199,6 +199,88 @@ public class WindowsFileSystem extends AbstractFileSystem {
     }
 
     /**
+     * Returns the file stores.
+     *
+     * @param localOnly the local only
+     * @return the get file stores result
+     */
+    @Override
+    public List<OSFileStore> getFileStores(boolean localOnly) {
+        // Create list to hold results
+        ArrayList<OSFileStore> result;
+
+        // Begin with all the local volumes
+        result = getLocalVolumes(null);
+
+        // Build a map of existing mount point to OSFileStore
+        Map<String, OSFileStore> volumeMap = new HashMap<>();
+        for (OSFileStore volume : result) {
+            volumeMap.put(volume.getMount(), volume);
+        }
+
+        // Iterate through volumes in WMI and update description (if it exists)
+        // or add new if it doesn't (expected for network drives)
+        for (OSFileStore wmiVolume : getWmiVolumes(null, localOnly)) {
+            if (volumeMap.containsKey(wmiVolume.getMount())) {
+                // If the volume is already in our list, update the name field
+                // using WMI's more verbose name and update label if needed
+                OSFileStore volume = volumeMap.get(wmiVolume.getMount());
+                result.remove(volume);
+                result.add(
+                        new WindowsOSFileStore(wmiVolume.getName(), volume.getVolume(),
+                                volume.getLabel().isEmpty() ? wmiVolume.getLabel() : volume.getLabel(),
+                                volume.getMount(), volume.getOptions(), volume.getUUID(), volume.isLocal(),
+                                Normal.EMPTY, volume.getDescription(), volume.getType(), volume.getFreeSpace(),
+                                volume.getUsableSpace(), volume.getTotalSpace(), 0, 0));
+            } else if (!localOnly) {
+                // Otherwise add the new volume in its entirety
+                result.add(wmiVolume);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Returns the max file descriptors.
+     *
+     * @return the get max file descriptors result
+     */
+    @Override
+    public long getMaxFileDescriptors() {
+        return MAX_WINDOWS_HANDLES;
+    }
+
+    /**
+     * Returns the max file descriptors per process.
+     *
+     * @return the get max file descriptors per process result
+     */
+    @Override
+    public long getMaxFileDescriptorsPerProcess() {
+        return MAX_WINDOWS_HANDLES;
+    }
+
+    /**
+     * Returns the open file descriptors.
+     *
+     * @return the get open file descriptors result
+     */
+    @Override
+    public long getOpenFileDescriptors() {
+        try (Struct.CloseablePerformanceInformation info = new Struct.CloseablePerformanceInformation()) {
+            if (!Psapi.INSTANCE.GetPerformanceInfo(info, info.size())) {
+                Logger.error(
+                        false,
+                        "Health",
+                        "Failed to get Performance Info. Error code: {}",
+                        Kernel32.INSTANCE.GetLastError());
+                return 0L;
+            }
+            return Integer.toUnsignedLong(info.HandleCount.intValue());
+        }
+    }
+
+    /**
      * Package private method for getting all mounted local drives.
      *
      * @param volumeToMatch an optional string to filter match, null otherwise
@@ -343,88 +425,6 @@ public class WindowsFileSystem extends AbstractFileSystem {
             default:
                 return "Unknown drive type";
         }
-    }
-
-    /**
-     * Returns the file stores.
-     *
-     * @param localOnly the local only
-     * @return the get file stores result
-     */
-    @Override
-    public List<OSFileStore> getFileStores(boolean localOnly) {
-        // Create list to hold results
-        ArrayList<OSFileStore> result;
-
-        // Begin with all the local volumes
-        result = getLocalVolumes(null);
-
-        // Build a map of existing mount point to OSFileStore
-        Map<String, OSFileStore> volumeMap = new HashMap<>();
-        for (OSFileStore volume : result) {
-            volumeMap.put(volume.getMount(), volume);
-        }
-
-        // Iterate through volumes in WMI and update description (if it exists)
-        // or add new if it doesn't (expected for network drives)
-        for (OSFileStore wmiVolume : getWmiVolumes(null, localOnly)) {
-            if (volumeMap.containsKey(wmiVolume.getMount())) {
-                // If the volume is already in our list, update the name field
-                // using WMI's more verbose name and update label if needed
-                OSFileStore volume = volumeMap.get(wmiVolume.getMount());
-                result.remove(volume);
-                result.add(
-                        new WindowsOSFileStore(wmiVolume.getName(), volume.getVolume(),
-                                volume.getLabel().isEmpty() ? wmiVolume.getLabel() : volume.getLabel(),
-                                volume.getMount(), volume.getOptions(), volume.getUUID(), volume.isLocal(),
-                                Normal.EMPTY, volume.getDescription(), volume.getType(), volume.getFreeSpace(),
-                                volume.getUsableSpace(), volume.getTotalSpace(), 0, 0));
-            } else if (!localOnly) {
-                // Otherwise add the new volume in its entirety
-                result.add(wmiVolume);
-            }
-        }
-        return result;
-    }
-
-    /**
-     * Returns the open file descriptors.
-     *
-     * @return the get open file descriptors result
-     */
-    @Override
-    public long getOpenFileDescriptors() {
-        try (Struct.CloseablePerformanceInformation info = new Struct.CloseablePerformanceInformation()) {
-            if (!Psapi.INSTANCE.GetPerformanceInfo(info, info.size())) {
-                Logger.error(
-                        false,
-                        "Health",
-                        "Failed to get Performance Info. Error code: {}",
-                        Kernel32.INSTANCE.GetLastError());
-                return 0L;
-            }
-            return Integer.toUnsignedLong(info.HandleCount.intValue());
-        }
-    }
-
-    /**
-     * Returns the max file descriptors.
-     *
-     * @return the get max file descriptors result
-     */
-    @Override
-    public long getMaxFileDescriptors() {
-        return MAX_WINDOWS_HANDLES;
-    }
-
-    /**
-     * Returns the max file descriptors per process.
-     *
-     * @return the get max file descriptors per process result
-     */
-    @Override
-    public long getMaxFileDescriptorsPerProcess() {
-        return MAX_WINDOWS_HANDLES;
     }
 
 }

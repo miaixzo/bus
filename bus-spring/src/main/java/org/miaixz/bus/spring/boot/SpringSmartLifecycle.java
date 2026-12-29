@@ -60,6 +60,26 @@ public class SpringSmartLifecycle implements SmartLifecycle {
     }
 
     /**
+     * Starts this component in the earliest lifecycle phase.
+     *
+     * @return the earliest lifecycle phase value
+     */
+    @Override
+    public int getPhase() {
+        return Integer.MIN_VALUE;
+    }
+
+    /**
+     * Returns whether refresh metrics have been recorded for the current start cycle.
+     *
+     * @return {@code true} while this lifecycle component is running
+     */
+    @Override
+    public boolean isRunning() {
+        return running.get();
+    }
+
+    /**
      * Records context-refresh metrics once the lifecycle processor starts this component.
      */
     @Override
@@ -91,26 +111,6 @@ public class SpringSmartLifecycle implements SmartLifecycle {
         } finally {
             callback.run();
         }
-    }
-
-    /**
-     * Returns whether refresh metrics have been recorded for the current start cycle.
-     *
-     * @return {@code true} while this lifecycle component is running
-     */
-    @Override
-    public boolean isRunning() {
-        return running.get();
-    }
-
-    /**
-     * Starts this component in the earliest lifecycle phase.
-     *
-     * @return the earliest lifecycle phase value
-     */
-    @Override
-    public int getPhase() {
-        return Integer.MIN_VALUE;
     }
 
 }

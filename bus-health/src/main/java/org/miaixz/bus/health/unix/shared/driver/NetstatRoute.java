@@ -96,6 +96,35 @@ public final class NetstatRoute {
     }
 
     /**
+     * Queries both address families from a Solaris {@code netstat -rnv}.
+     *
+     * @param ipv4Command   The command listing the IPv4 table.
+     * @param ipv6Command   The command listing the IPv6 table.
+     * @param ifIndexByName Interface name to index map.
+     * @return The parsed routes for both families.
+     */
+    public static List<IPRoute> querySolarisRoutes(
+            String ipv4Command,
+            String ipv6Command,
+            Map<String, Integer> ifIndexByName) {
+        List<IPRoute> routes = new ArrayList<>(querySolarisRoutes(ipv4Command, false, ifIndexByName));
+        routes.addAll(querySolarisRoutes(ipv6Command, true, ifIndexByName));
+        return routes;
+    }
+
+    /**
+     * Queries and parses a Solaris {@code netstat -rnv} routing table.
+     *
+     * @param command       The command to run.
+     * @param ipv6          Whether the command selects the IPv6 table.
+     * @param ifIndexByName Interface name to index map.
+     * @return The parsed routes.
+     */
+    public static List<IPRoute> querySolarisRoutes(String command, boolean ipv6, Map<String, Integer> ifIndexByName) {
+        return parseSolarisRoutes(Executor.runNative(command), ipv6, ifIndexByName);
+    }
+
+    /**
      * Parses a BSD-derived {@code netstat} routing table.
      *
      * @param netstat            The netstat output.
@@ -131,73 +160,6 @@ public final class NetstatRoute {
             }
         }
         return routes;
-    }
-
-    /**
-     * Parses a BSD-style route row.
-     *
-     * @param fields        The row fields.
-     * @param ipv6          Whether the row belongs to IPv6.
-     * @param ifNameIndex   The interface-name field index.
-     * @param metricIndex   The metric field index.
-     * @param ifIndexByName Interface name to index map.
-     * @return The parsed route, or {@code null}.
-     */
-    private static IPRoute parseBsdRow(
-            String[] fields,
-            boolean ipv6,
-            int ifNameIndex,
-            int metricIndex,
-            Map<String, Integer> ifIndexByName) {
-        if (!Parsing.isRouteFlags(fields[Normal._2])) {
-            return null;
-        }
-        Pair<byte[], Integer> dest = Parsing.parseRouteDestination(fields[Normal._0], ipv6);
-        byte[] destination = dest.getLeft();
-        if (destination.length == Normal._0) {
-            return null;
-        }
-        String flags = fields[Normal._2];
-        boolean isGateway = flags.indexOf('G') >= Normal._0;
-        boolean hostFlag = flags.indexOf('H') >= Normal._0;
-        int prefixLength = resolvePrefixLength(dest.getRight(), hostFlag, destination.length);
-        byte[] gateway = isGateway ? parseAddress(fields[Normal._1], ipv6) : Normal.EMPTY_BYTE_ARRAY;
-        String interfaceName = readInterfaceName(fields, ifNameIndex);
-        long metric = metricIndex >= Normal._0 && metricIndex < fields.length
-                ? Parsing.parseLongOrDefault(fields[metricIndex], Normal.__1)
-                : Normal.__1;
-        return new IPRoute(destination, prefixLength, gateway, interfaceName,
-                indexOfInterface(interfaceName, ifIndexByName), metric, isGateway,
-                hostFlag || prefixLength == destination.length * Normal._8);
-    }
-
-    /**
-     * Queries both address families from a Solaris {@code netstat -rnv}.
-     *
-     * @param ipv4Command   The command listing the IPv4 table.
-     * @param ipv6Command   The command listing the IPv6 table.
-     * @param ifIndexByName Interface name to index map.
-     * @return The parsed routes for both families.
-     */
-    public static List<IPRoute> querySolarisRoutes(
-            String ipv4Command,
-            String ipv6Command,
-            Map<String, Integer> ifIndexByName) {
-        List<IPRoute> routes = new ArrayList<>(querySolarisRoutes(ipv4Command, false, ifIndexByName));
-        routes.addAll(querySolarisRoutes(ipv6Command, true, ifIndexByName));
-        return routes;
-    }
-
-    /**
-     * Queries and parses a Solaris {@code netstat -rnv} routing table.
-     *
-     * @param command       The command to run.
-     * @param ipv6          Whether the command selects the IPv6 table.
-     * @param ifIndexByName Interface name to index map.
-     * @return The parsed routes.
-     */
-    public static List<IPRoute> querySolarisRoutes(String command, boolean ipv6, Map<String, Integer> ifIndexByName) {
-        return parseSolarisRoutes(Executor.runNative(command), ipv6, ifIndexByName);
     }
 
     /**
@@ -262,44 +224,21 @@ public final class NetstatRoute {
     }
 
     /**
-     * Resolves a prefix length from route flags.
+     * Finds the first field index matching any candidate.
      *
-     * @param statedPrefix The stated prefix.
-     * @param hostFlag     Whether the host flag is present.
-     * @param addressBytes The address byte count.
-     * @return The resolved prefix.
+     * @param fields     The fields.
+     * @param candidates The candidate values.
+     * @return The matching index, or {@code -1}.
      */
-    private static int resolvePrefixLength(int statedPrefix, boolean hostFlag, int addressBytes) {
-        if (statedPrefix >= Normal._0) {
-            return statedPrefix;
+    private static int indexOfAny(String[] fields, String... candidates) {
+        for (int i = Normal._0; i < fields.length; i++) {
+            for (String candidate : candidates) {
+                if (candidate.equals(fields[i])) {
+                    return i;
+                }
+            }
         }
-        return hostFlag ? addressBytes * Normal._8 : Normal.__1;
-    }
-
-    /**
-     * Parses an address token.
-     *
-     * @param token The address token.
-     * @param ipv6  Whether to parse as IPv6.
-     * @return The parsed address bytes.
-     */
-    private static byte[] parseAddress(String token, boolean ipv6) {
-        return ipv6 ? IPv6.parseAddressToBytes(token) : IPv4.parseAddressToBytes(token);
-    }
-
-    /**
-     * Reads a valid interface name field.
-     *
-     * @param fields The fields.
-     * @param index  The field index.
-     * @return The interface name, or an empty string.
-     */
-    private static String readInterfaceName(String[] fields, int index) {
-        if (index < Normal._0 || index >= fields.length) {
-            return Normal.EMPTY;
-        }
-        String token = fields[index];
-        return INTERFACE_NAME.matcher(token).matches() ? token : Normal.EMPTY;
+        return Normal.__1;
     }
 
     /**
@@ -328,21 +267,82 @@ public final class NetstatRoute {
     }
 
     /**
-     * Finds the first field index matching any candidate.
+     * Parses an address token.
      *
-     * @param fields     The fields.
-     * @param candidates The candidate values.
-     * @return The matching index, or {@code -1}.
+     * @param token The address token.
+     * @param ipv6  Whether to parse as IPv6.
+     * @return The parsed address bytes.
      */
-    private static int indexOfAny(String[] fields, String... candidates) {
-        for (int i = Normal._0; i < fields.length; i++) {
-            for (String candidate : candidates) {
-                if (candidate.equals(fields[i])) {
-                    return i;
-                }
-            }
+    private static byte[] parseAddress(String token, boolean ipv6) {
+        return ipv6 ? IPv6.parseAddressToBytes(token) : IPv4.parseAddressToBytes(token);
+    }
+
+    /**
+     * Parses a BSD-style route row.
+     *
+     * @param fields        The row fields.
+     * @param ipv6          Whether the row belongs to IPv6.
+     * @param ifNameIndex   The interface-name field index.
+     * @param metricIndex   The metric field index.
+     * @param ifIndexByName Interface name to index map.
+     * @return The parsed route, or {@code null}.
+     */
+    private static IPRoute parseBsdRow(
+            String[] fields,
+            boolean ipv6,
+            int ifNameIndex,
+            int metricIndex,
+            Map<String, Integer> ifIndexByName) {
+        if (!Parsing.isRouteFlags(fields[Normal._2])) {
+            return null;
         }
-        return Normal.__1;
+        Pair<byte[], Integer> dest = Parsing.parseRouteDestination(fields[Normal._0], ipv6);
+        byte[] destination = dest.getLeft();
+        if (destination.length == Normal._0) {
+            return null;
+        }
+        String flags = fields[Normal._2];
+        boolean isGateway = flags.indexOf('G') >= Normal._0;
+        boolean hostFlag = flags.indexOf('H') >= Normal._0;
+        int prefixLength = resolvePrefixLength(dest.getRight(), hostFlag, destination.length);
+        byte[] gateway = isGateway ? parseAddress(fields[Normal._1], ipv6) : Normal.EMPTY_BYTE_ARRAY;
+        String interfaceName = readInterfaceName(fields, ifNameIndex);
+        long metric = metricIndex >= Normal._0 && metricIndex < fields.length
+                ? Parsing.parseLongOrDefault(fields[metricIndex], Normal.__1)
+                : Normal.__1;
+        return new IPRoute(destination, prefixLength, gateway, interfaceName,
+                indexOfInterface(interfaceName, ifIndexByName), metric, isGateway,
+                hostFlag || prefixLength == destination.length * Normal._8);
+    }
+
+    /**
+     * Reads a valid interface name field.
+     *
+     * @param fields The fields.
+     * @param index  The field index.
+     * @return The interface name, or an empty string.
+     */
+    private static String readInterfaceName(String[] fields, int index) {
+        if (index < Normal._0 || index >= fields.length) {
+            return Normal.EMPTY;
+        }
+        String token = fields[index];
+        return INTERFACE_NAME.matcher(token).matches() ? token : Normal.EMPTY;
+    }
+
+    /**
+     * Resolves a prefix length from route flags.
+     *
+     * @param statedPrefix The stated prefix.
+     * @param hostFlag     Whether the host flag is present.
+     * @param addressBytes The address byte count.
+     * @return The resolved prefix.
+     */
+    private static int resolvePrefixLength(int statedPrefix, boolean hostFlag, int addressBytes) {
+        if (statedPrefix >= Normal._0) {
+            return statedPrefix;
+        }
+        return hostFlag ? addressBytes * Normal._8 : Normal.__1;
     }
 
 }

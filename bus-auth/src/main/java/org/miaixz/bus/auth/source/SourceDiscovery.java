@@ -90,57 +90,6 @@ public final class SourceDiscovery {
     }
 
     /**
-     * Collects visitor callbacks before producing a deterministic immutable discovery snapshot.
-     */
-    private static final class Collector implements SourceConnector.Visitor {
-
-        /**
-         * Discovered protocol connectors.
-         */
-        private final List<ProtocolConnector> protocols = new ArrayList<>();
-
-        /**
-         * Discovered Vendor connectors.
-         */
-        private final List<VendorConnector> vendors = new ArrayList<>();
-
-        /**
-         * Collects one protocol connector.
-         *
-         * @param connector protocol connector
-         */
-        @Override
-        public void visit(final ProtocolConnector connector) {
-            protocols.add(Assert.notNull(connector, "Protocol connector must not be null"));
-        }
-
-        /**
-         * Collects one Vendor connector.
-         *
-         * @param connector Vendor connector
-         */
-        @Override
-        public void visit(final VendorConnector connector) {
-            vendors.add(Assert.notNull(connector, "Vendor connector must not be null"));
-        }
-
-        /**
-         * Freezes both families in their stable key order.
-         *
-         * @return immutable discovery snapshot
-         */
-        private Discovered freeze() {
-            if (protocols.isEmpty() && vendors.isEmpty()) {
-                throw new ValidateException("No Source connectors were discovered");
-            }
-            protocols.sort(Comparator.comparing(connector -> connector.key().name()));
-            vendors.sort(Comparator.comparing(connector -> connector.key().value()));
-            return new Discovered(protocols, vendors);
-        }
-
-    }
-
-    /**
      * Stores the immutable typed result of one unified Source SPI discovery.
      *
      * @param protocols protocol connectors in stable protocol order
@@ -200,6 +149,57 @@ public final class SourceDiscovery {
                 throw new ValidateException("Unknown Vendor connector selection");
             }
             return List.copyOf(filtered);
+        }
+
+    }
+
+    /**
+     * Collects visitor callbacks before producing a deterministic immutable discovery snapshot.
+     */
+    private static final class Collector implements SourceConnector.Visitor {
+
+        /**
+         * Discovered protocol connectors.
+         */
+        private final List<ProtocolConnector> protocols = new ArrayList<>();
+
+        /**
+         * Discovered Vendor connectors.
+         */
+        private final List<VendorConnector> vendors = new ArrayList<>();
+
+        /**
+         * Collects one protocol connector.
+         *
+         * @param connector protocol connector
+         */
+        @Override
+        public void visit(final ProtocolConnector connector) {
+            protocols.add(Assert.notNull(connector, "Protocol connector must not be null"));
+        }
+
+        /**
+         * Collects one Vendor connector.
+         *
+         * @param connector Vendor connector
+         */
+        @Override
+        public void visit(final VendorConnector connector) {
+            vendors.add(Assert.notNull(connector, "Vendor connector must not be null"));
+        }
+
+        /**
+         * Freezes both families in their stable key order.
+         *
+         * @return immutable discovery snapshot
+         */
+        private Discovered freeze() {
+            if (protocols.isEmpty() && vendors.isEmpty()) {
+                throw new ValidateException("No Source connectors were discovered");
+            }
+            protocols.sort(Comparator.comparing(connector -> connector.key().name()));
+            vendors.sort(Comparator.comparing(connector -> connector.key().value()));
+            return new Discovered(protocols, vendors);
         }
 
     }

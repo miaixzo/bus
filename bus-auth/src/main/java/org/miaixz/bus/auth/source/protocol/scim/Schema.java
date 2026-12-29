@@ -71,6 +71,25 @@ public record Schema(List<String> schemas, String id, Optional<String> name, Opt
     }
 
     /**
+     * Parses and requires one absolute URI.
+     *
+     * @param value URI lexical value
+     * @param label validation label
+     * @return unchanged valid URI text
+     */
+    private static String absoluteUri(final String value, final String label) {
+        final String text = Assert.notBlank(value, label + " must not be blank");
+        try {
+            if (!URI.create(text).isAbsolute()) {
+                throw new ValidateException(label + " must be absolute");
+            }
+            return text;
+        } catch (IllegalArgumentException exception) {
+            throw new ValidateException(label + " must be a valid absolute URI", exception);
+        }
+    }
+
+    /**
      * Copies an attribute list and requires case-insensitive sibling-name uniqueness.
      *
      * @param values source attribute definitions
@@ -126,22 +145,69 @@ public record Schema(List<String> schemas, String id, Optional<String> name, Opt
     }
 
     /**
-     * Parses and requires one absolute URI.
+     * Models one RFC 7643 schema attribute definition.
      *
-     * @param value URI lexical value
-     * @param label validation label
-     * @return unchanged valid URI text
+     * @param name            case-insensitive attribute name
+     * @param type            standard SCIM attribute data type
+     * @param multiValued     whether the attribute contains a value array
+     * @param description     human-readable attribute description when supplied
+     * @param required        whether resource representations require the attribute
+     * @param caseExact       whether string comparison is case-sensitive
+     * @param mutability      standard attribute mutability
+     * @param returned        standard response-return behavior
+     * @param uniqueness      standard uniqueness constraint
+     * @param canonicalValues permitted canonical string values
+     * @param referenceTypes  permitted reference resource types or {@code external}/{@code uri}
+     * @param subAttributes   recursive definitions for a complex attribute
      */
-    private static String absoluteUri(final String value, final String label) {
-        final String text = Assert.notBlank(value, label + " must not be blank");
-        try {
-            if (!URI.create(text).isAbsolute()) {
-                throw new ValidateException(label + " must be absolute");
+    public record AttributeDefinition(String name, Type type, boolean multiValued, Optional<String> description,
+            boolean required, boolean caseExact, Mutability mutability, Returned returned, Uniqueness uniqueness,
+            List<String> canonicalValues, List<String> referenceTypes, List<AttributeDefinition> subAttributes) {
+
+        /**
+         * Enforces type-specific schema attribute definition invariants.
+         *
+         * @param name            case-insensitive attribute name
+         * @param type            standard SCIM attribute data type
+         * @param multiValued     whether the attribute contains a value array
+         * @param description     human-readable attribute description when supplied
+         * @param required        whether resource representations require the attribute
+         * @param caseExact       whether string comparison is case-sensitive
+         * @param mutability      standard attribute mutability
+         * @param returned        standard response-return behavior
+         * @param uniqueness      standard uniqueness constraint
+         * @param canonicalValues permitted canonical string values
+         * @param referenceTypes  permitted reference resource types or {@code external}/{@code uri}
+         * @param subAttributes   recursive definitions for a complex attribute
+         * @throws IllegalArgumentException if a required value, container, or list entry is {@code null}
+         * @throws ValidateException        if type-specific canonical, reference, or sub-attribute rules are violated
+         */
+        public AttributeDefinition {
+            name = Assert.notBlank(name, "SCIM schema attribute name must not be blank");
+            type = Assert.notNull(type, "SCIM schema attribute type must not be null");
+            description = optionalText(description, "SCIM schema attribute description");
+            mutability = Assert.notNull(mutability, "SCIM schema attribute mutability must not be null");
+            returned = Assert.notNull(returned, "SCIM schema attribute returned value must not be null");
+            uniqueness = Assert.notNull(uniqueness, "SCIM schema attribute uniqueness must not be null");
+            canonicalValues = copyText(canonicalValues, "SCIM schema canonical value");
+            referenceTypes = copyText(referenceTypes, "SCIM schema reference type");
+            subAttributes = copyAttributes(subAttributes, "SCIM schema subAttributes");
+            if (type == Type.COMPLEX) {
+                if (subAttributes.isEmpty()) {
+                    throw new ValidateException("SCIM complex attribute requires subAttributes");
+                }
+                if (!canonicalValues.isEmpty() || !referenceTypes.isEmpty() || uniqueness != Uniqueness.NONE) {
+                    throw new ValidateException(
+                            "SCIM complex attribute prohibits canonical, reference, and uniqueness values");
+                }
+            } else if (!subAttributes.isEmpty()) {
+                throw new ValidateException("SCIM non-complex attribute prohibits subAttributes");
             }
-            return text;
-        } catch (IllegalArgumentException exception) {
-            throw new ValidateException(label + " must be a valid absolute URI", exception);
+            if (type != Type.REFERENCE && !referenceTypes.isEmpty()) {
+                throw new ValidateException("SCIM referenceTypes are permitted only for reference attributes");
+            }
         }
+
     }
 
     /**
@@ -340,72 +406,6 @@ public record Schema(List<String> schemas, String id, Optional<String> name, Opt
          */
         public String value() {
             return value;
-        }
-
-    }
-
-    /**
-     * Models one RFC 7643 schema attribute definition.
-     *
-     * @param name            case-insensitive attribute name
-     * @param type            standard SCIM attribute data type
-     * @param multiValued     whether the attribute contains a value array
-     * @param description     human-readable attribute description when supplied
-     * @param required        whether resource representations require the attribute
-     * @param caseExact       whether string comparison is case-sensitive
-     * @param mutability      standard attribute mutability
-     * @param returned        standard response-return behavior
-     * @param uniqueness      standard uniqueness constraint
-     * @param canonicalValues permitted canonical string values
-     * @param referenceTypes  permitted reference resource types or {@code external}/{@code uri}
-     * @param subAttributes   recursive definitions for a complex attribute
-     */
-    public record AttributeDefinition(String name, Type type, boolean multiValued, Optional<String> description,
-            boolean required, boolean caseExact, Mutability mutability, Returned returned, Uniqueness uniqueness,
-            List<String> canonicalValues, List<String> referenceTypes, List<AttributeDefinition> subAttributes) {
-
-        /**
-         * Enforces type-specific schema attribute definition invariants.
-         *
-         * @param name            case-insensitive attribute name
-         * @param type            standard SCIM attribute data type
-         * @param multiValued     whether the attribute contains a value array
-         * @param description     human-readable attribute description when supplied
-         * @param required        whether resource representations require the attribute
-         * @param caseExact       whether string comparison is case-sensitive
-         * @param mutability      standard attribute mutability
-         * @param returned        standard response-return behavior
-         * @param uniqueness      standard uniqueness constraint
-         * @param canonicalValues permitted canonical string values
-         * @param referenceTypes  permitted reference resource types or {@code external}/{@code uri}
-         * @param subAttributes   recursive definitions for a complex attribute
-         * @throws IllegalArgumentException if a required value, container, or list entry is {@code null}
-         * @throws ValidateException        if type-specific canonical, reference, or sub-attribute rules are violated
-         */
-        public AttributeDefinition {
-            name = Assert.notBlank(name, "SCIM schema attribute name must not be blank");
-            type = Assert.notNull(type, "SCIM schema attribute type must not be null");
-            description = optionalText(description, "SCIM schema attribute description");
-            mutability = Assert.notNull(mutability, "SCIM schema attribute mutability must not be null");
-            returned = Assert.notNull(returned, "SCIM schema attribute returned value must not be null");
-            uniqueness = Assert.notNull(uniqueness, "SCIM schema attribute uniqueness must not be null");
-            canonicalValues = copyText(canonicalValues, "SCIM schema canonical value");
-            referenceTypes = copyText(referenceTypes, "SCIM schema reference type");
-            subAttributes = copyAttributes(subAttributes, "SCIM schema subAttributes");
-            if (type == Type.COMPLEX) {
-                if (subAttributes.isEmpty()) {
-                    throw new ValidateException("SCIM complex attribute requires subAttributes");
-                }
-                if (!canonicalValues.isEmpty() || !referenceTypes.isEmpty() || uniqueness != Uniqueness.NONE) {
-                    throw new ValidateException(
-                            "SCIM complex attribute prohibits canonical, reference, and uniqueness values");
-                }
-            } else if (!subAttributes.isEmpty()) {
-                throw new ValidateException("SCIM non-complex attribute prohibits subAttributes");
-            }
-            if (type != Type.REFERENCE && !referenceTypes.isEmpty()) {
-                throw new ValidateException("SCIM referenceTypes are permitted only for reference attributes");
-            }
         }
 
     }

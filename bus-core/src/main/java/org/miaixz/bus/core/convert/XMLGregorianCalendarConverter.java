@@ -59,24 +59,6 @@ public class XMLGregorianCalendarConverter extends AbstractConverter {
     }
 
     /**
-     * Gets the date format pattern
-     *
-     * @return the date format pattern
-     */
-    public String getFormat() {
-        return format;
-    }
-
-    /**
-     * Sets the date format pattern
-     *
-     * @param format the date format pattern to set
-     */
-    public void setFormat(final String format) {
-        this.format = format;
-    }
-
-    /**
      * Converts the given value to an XMLGregorianCalendar.
      * <p>
      * Supports conversion from GregorianCalendar, Date, Calendar, Long (milliseconds), and string representations.
@@ -113,6 +95,24 @@ public class XMLGregorianCalendarConverter extends AbstractConverter {
             gregorianCalendar.setTime(date);
         }
         return datatypeFactory.newXMLGregorianCalendar(gregorianCalendar);
+    }
+
+    /**
+     * Gets the date format pattern
+     *
+     * @return the date format pattern
+     */
+    public String getFormat() {
+        return format;
+    }
+
+    /**
+     * Sets the date format pattern
+     *
+     * @param format the date format pattern to set
+     */
+    public void setFormat(final String format) {
+        this.format = format;
     }
 
 }

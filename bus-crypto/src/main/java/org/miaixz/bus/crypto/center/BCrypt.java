@@ -220,128 +220,129 @@ public class BCrypt {
     }
 
     /**
-     * Encode a byte array using bcrypt's slightly-modified base64 encoding scheme. Note that this is *not* compatible
-     * with the standard MIME-base64 encoding.
+     * Check if the plaintext password matches the hashed text.
      *
-     * @param d   the byte array to encode
-     * @param len the number of bytes to encode
-     * @return base64-encoded string
-     * @throws IllegalArgumentException if the length is invalid
+     * @param plaintext The plaintext password to be verified.
+     * @param hashed    The ciphertext.
+     * @return Whether they match.
      */
-    private static String encode_base64(final byte[] d, final int len) throws IllegalArgumentException {
-        int off = 0;
-        final StringBuilder rs = new StringBuilder();
-        int c1, c2;
+    public static boolean checkpw(final String plaintext, final String hashed) {
+        final byte[] hashed_bytes;
+        final byte[] try_bytes;
 
-        if (len <= 0 || len > d.length)
-            throw new IllegalArgumentException("Invalid len");
-
-        while (off < len) {
-            c1 = d[off++] & 0xff;
-            rs.append(BASE64_CODE[(c1 >> 2) & 0x3f]);
-            c1 = (c1 & 0x03) << 4;
-            if (off >= len) {
-                rs.append(BASE64_CODE[c1 & 0x3f]);
-                break;
-            }
-            c2 = d[off++] & 0xff;
-            c1 |= (c2 >> 4) & 0x0f;
-            rs.append(BASE64_CODE[c1 & 0x3f]);
-            c1 = (c2 & 0x0f) << 2;
-            if (off >= len) {
-                rs.append(BASE64_CODE[c1 & 0x3f]);
-                break;
-            }
-            c2 = d[off++] & 0xff;
-            c1 |= (c2 >> 6) & 0x03;
-            rs.append(BASE64_CODE[c1 & 0x3f]);
-            rs.append(BASE64_CODE[c2 & 0x3f]);
+        final String try_pw;
+        try {
+            try_pw = hashpw(plaintext, hashed);
+        } catch (final Exception ignore) {
+            Logger.debug(
+                    false,
+                    "Crypto",
+                    "Crypto operation skipped: provider={}, recoverable={}, exception={}",
+                    "BCrypt",
+                    true,
+                    ignore.getClass().getSimpleName());
+            // Return false directly if an error occurs during ciphertext generation
+            return false;
         }
-        return rs.toString();
+        hashed_bytes = hashed.getBytes(Charset.UTF_8);
+        try_bytes = try_pw.getBytes(Charset.UTF_8);
+        if (hashed_bytes.length != try_bytes.length) {
+            return false;
+        }
+        int ret = 0;
+        for (int i = 0; i < try_bytes.length; i++)
+            ret |= hashed_bytes[i] ^ try_bytes[i];
+        return ret == 0;
     }
 
     /**
-     * Look up the 3 bits base64-encoded by the specified character, range-checking againt conversion table.
+     * Encrypt the ciphertext.
      *
-     * @param x the base64-encoded value
-     * @return the decoded value of x
+     * @param password   The plaintext password.
+     * @param salt       The salt.
+     * @param log_rounds The logarithm to be superimposed in the hash.
+     * @param cdata      The encrypted data.
+     * @return The encrypted ciphertext.
      */
-    private static byte char64(final char x) {
-        if ((int) x > INDEX_64.length)
-            return -1;
-        return INDEX_64[x];
-    }
-
-    /**
-     * Decode a string encoded using bcrypt's base64 scheme to a byte array. Note that this is *not* compatible with the
-     * standard MIME-base64 encoding.
-     *
-     * @param s       the string to decode
-     * @param maxolen the maximum number of bytes to decode
-     * @return an array containing the decoded bytes
-     * @throws IllegalArgumentException if maxolen is invalid
-     */
-    private static byte[] decodeBase64(final String s, final int maxolen) throws IllegalArgumentException {
-        final StringBuilder rs = new StringBuilder();
-        int off = 0;
-        final int slen = s.length();
-        int olen = 0;
+    public byte[] crypt(final byte[] password, final byte[] salt, final int log_rounds, final int[] cdata) {
+        final int rounds;
+        int i;
+        int j;
+        final int clen = cdata.length;
         final byte[] ret;
-        byte c1, c2, c3, c4, o;
 
-        if (maxolen <= 0)
-            throw new IllegalArgumentException("Invalid maxolen");
+        if (log_rounds < 4 || log_rounds > 30)
+            throw new IllegalArgumentException("Bad number of rounds");
+        rounds = 1 << log_rounds;
+        if (salt.length != Normal._16)
+            throw new IllegalArgumentException("Bad salt length");
 
-        while (off < slen - 1 && olen < maxolen) {
-            c1 = char64(s.charAt(off++));
-            c2 = char64(s.charAt(off++));
-            if (c1 == -1 || c2 == -1)
-                break;
-            o = (byte) (c1 << 2);
-            o |= (byte) ((c2 & 0x30) >> 4);
-            rs.append((char) o);
-            if (++olen >= maxolen || off >= slen)
-                break;
-            c3 = char64(s.charAt(off++));
-            if (c3 == -1)
-                break;
-            o = (byte) ((c2 & 0x0f) << 4);
-            o |= (byte) ((c3 & 0x3c) >> 2);
-            rs.append((char) o);
-            if (++olen >= maxolen || off >= slen)
-                break;
-            c4 = char64(s.charAt(off++));
-            o = (byte) ((c3 & 0x03) << 6);
-            o |= c4;
-            rs.append((char) o);
-            ++olen;
+        init_key();
+        ekskey(salt, password);
+        for (i = 0; i != rounds; i++) {
+            key(password);
+            key(salt);
         }
 
-        ret = new byte[olen];
-        for (off = 0; off < olen; off++)
-            ret[off] = (byte) rs.charAt(off);
+        for (i = 0; i < 64; i++) {
+            for (j = 0; j < (clen >> 1); j++)
+                encipher(cdata, j << 1);
+        }
+
+        ret = new byte[clen * 4];
+        for (i = 0, j = 0; i < clen; i++) {
+            ret[j++] = (byte) ((cdata[i] >> 24) & 0xff);
+            ret[j++] = (byte) ((cdata[i] >> 16) & 0xff);
+            ret[j++] = (byte) ((cdata[i] >> 8) & 0xff);
+            ret[j++] = (byte) (cdata[i] & 0xff);
+        }
         return ret;
     }
 
     /**
-     * Cyclically extract a word of data material.
+     * Generate a salt.
      *
-     * @param data the string to extract the data from
-     * @param offp a "pointer" (as a one-entry array) to the current offset into data
-     * @return the next word of material from data
+     * @param log_rounds The logarithm of 2 to be superimposed in the hash - the work factor therefore increases as
+     *                   2**log_rounds.
+     * @param random     {@link SecureRandom}
+     * @return an encoded salt value
      */
-    private static int streamToWord(final byte[] data, final int[] offp) {
-        int i;
-        int word = 0;
-        int off = offp[0];
+    public static String gensalt(final int log_rounds, final SecureRandom random) {
+        final StringBuilder rs = new StringBuilder();
+        final byte[] rnd = new byte[Normal._16];
 
-        for (i = 0; i < 4; i++) {
-            word = (word << 8) | (data[off] & 0xff);
-            off = (off + 1) % data.length;
+        random.nextBytes(rnd);
+
+        rs.append("$2a$");
+        if (log_rounds < 10)
+            rs.append(Symbol.ZERO);
+        if (log_rounds > 30) {
+            throw new IllegalArgumentException("log_rounds exceeds maximum (30)");
         }
+        rs.append(log_rounds);
+        rs.append(Symbol.DOLLAR);
+        rs.append(encode_base64(rnd, rnd.length));
+        return rs.toString();
+    }
 
-        offp[0] = off;
-        return word;
+    /**
+     * Generate a salt.
+     *
+     * @param log_rounds the log2 of the number of rounds of hashing to apply - the work factor therefore increases as
+     *                   2**log_rounds.
+     * @return The salt.
+     */
+    public static String gensalt(final int log_rounds) {
+        return gensalt(log_rounds, Holder.getSecureRandom());
+    }
+
+    /**
+     * Generate a salt.
+     *
+     * @return The salt.
+     */
+    public static String gensalt() {
+        return gensalt(Normal._10);
     }
 
     /**
@@ -416,85 +417,101 @@ public class BCrypt {
     }
 
     /**
-     * Generate a salt.
+     * Look up the 3 bits base64-encoded by the specified character, range-checking againt conversion table.
      *
-     * @param log_rounds The logarithm of 2 to be superimposed in the hash - the work factor therefore increases as
-     *                   2**log_rounds.
-     * @param random     {@link SecureRandom}
-     * @return an encoded salt value
+     * @param x the base64-encoded value
+     * @return the decoded value of x
      */
-    public static String gensalt(final int log_rounds, final SecureRandom random) {
+    private static byte char64(final char x) {
+        if ((int) x > INDEX_64.length)
+            return -1;
+        return INDEX_64[x];
+    }
+
+    /**
+     * Decode a string encoded using bcrypt's base64 scheme to a byte array. Note that this is *not* compatible with the
+     * standard MIME-base64 encoding.
+     *
+     * @param s       the string to decode
+     * @param maxolen the maximum number of bytes to decode
+     * @return an array containing the decoded bytes
+     * @throws IllegalArgumentException if maxolen is invalid
+     */
+    private static byte[] decodeBase64(final String s, final int maxolen) throws IllegalArgumentException {
         final StringBuilder rs = new StringBuilder();
-        final byte[] rnd = new byte[Normal._16];
+        int off = 0;
+        final int slen = s.length();
+        int olen = 0;
+        final byte[] ret;
+        byte c1, c2, c3, c4, o;
 
-        random.nextBytes(rnd);
+        if (maxolen <= 0)
+            throw new IllegalArgumentException("Invalid maxolen");
 
-        rs.append("$2a$");
-        if (log_rounds < 10)
-            rs.append(Symbol.ZERO);
-        if (log_rounds > 30) {
-            throw new IllegalArgumentException("log_rounds exceeds maximum (30)");
+        while (off < slen - 1 && olen < maxolen) {
+            c1 = char64(s.charAt(off++));
+            c2 = char64(s.charAt(off++));
+            if (c1 == -1 || c2 == -1)
+                break;
+            o = (byte) (c1 << 2);
+            o |= (byte) ((c2 & 0x30) >> 4);
+            rs.append((char) o);
+            if (++olen >= maxolen || off >= slen)
+                break;
+            c3 = char64(s.charAt(off++));
+            if (c3 == -1)
+                break;
+            o = (byte) ((c2 & 0x0f) << 4);
+            o |= (byte) ((c3 & 0x3c) >> 2);
+            rs.append((char) o);
+            if (++olen >= maxolen || off >= slen)
+                break;
+            c4 = char64(s.charAt(off++));
+            o = (byte) ((c3 & 0x03) << 6);
+            o |= c4;
+            rs.append((char) o);
+            ++olen;
         }
-        rs.append(log_rounds);
-        rs.append(Symbol.DOLLAR);
-        rs.append(encode_base64(rnd, rnd.length));
-        return rs.toString();
+
+        ret = new byte[olen];
+        for (off = 0; off < olen; off++)
+            ret[off] = (byte) rs.charAt(off);
+        return ret;
     }
 
     /**
-     * Generate a salt.
+     * Perform the "enhanced data schedule" step described by Provos and Mazieres in "A Future-Adaptable Password
+     * Scheme". See http://www.openbsd.org/papers/bcrypt-paper.ps
      *
-     * @param log_rounds the log2 of the number of rounds of hashing to apply - the work factor therefore increases as
-     *                   2**log_rounds.
-     * @return The salt.
+     * @param data salt information
+     * @param key  password information
      */
-    public static String gensalt(final int log_rounds) {
-        return gensalt(log_rounds, Holder.getSecureRandom());
-    }
+    private void ekskey(final byte[] data, final byte[] key) {
+        int i;
+        final int[] koffp = { 0 };
+        final int[] doffp = { 0 };
+        final int[] lr = { 0, 0 };
+        final int plen = P.length;
+        final int slen = S.length;
 
-    /**
-     * Generate a salt.
-     *
-     * @return The salt.
-     */
-    public static String gensalt() {
-        return gensalt(Normal._10);
-    }
+        for (i = 0; i < plen; i++)
+            P[i] = P[i] ^ streamToWord(key, koffp);
 
-    /**
-     * Check if the plaintext password matches the hashed text.
-     *
-     * @param plaintext The plaintext password to be verified.
-     * @param hashed    The ciphertext.
-     * @return Whether they match.
-     */
-    public static boolean checkpw(final String plaintext, final String hashed) {
-        final byte[] hashed_bytes;
-        final byte[] try_bytes;
-
-        final String try_pw;
-        try {
-            try_pw = hashpw(plaintext, hashed);
-        } catch (final Exception ignore) {
-            Logger.debug(
-                    false,
-                    "Crypto",
-                    "Crypto operation skipped: provider={}, recoverable={}, exception={}",
-                    "BCrypt",
-                    true,
-                    ignore.getClass().getSimpleName());
-            // Return false directly if an error occurs during ciphertext generation
-            return false;
+        for (i = 0; i < plen; i += 2) {
+            lr[0] ^= streamToWord(data, doffp);
+            lr[1] ^= streamToWord(data, doffp);
+            encipher(lr, 0);
+            P[i] = lr[0];
+            P[i + 1] = lr[1];
         }
-        hashed_bytes = hashed.getBytes(Charset.UTF_8);
-        try_bytes = try_pw.getBytes(Charset.UTF_8);
-        if (hashed_bytes.length != try_bytes.length) {
-            return false;
+
+        for (i = 0; i < slen; i += 2) {
+            lr[0] ^= streamToWord(data, doffp);
+            lr[1] ^= streamToWord(data, doffp);
+            encipher(lr, 0);
+            S[i] = lr[0];
+            S[i + 1] = lr[1];
         }
-        int ret = 0;
-        for (int i = 0; i < try_bytes.length; i++)
-            ret |= hashed_bytes[i] ^ try_bytes[i];
-        return ret == 0;
     }
 
     /**
@@ -524,6 +541,47 @@ public class BCrypt {
         }
         lr[off] = r ^ P[Normal._16 + 1];
         lr[off + 1] = l;
+    }
+
+    /**
+     * Encode a byte array using bcrypt's slightly-modified base64 encoding scheme. Note that this is *not* compatible
+     * with the standard MIME-base64 encoding.
+     *
+     * @param d   the byte array to encode
+     * @param len the number of bytes to encode
+     * @return base64-encoded string
+     * @throws IllegalArgumentException if the length is invalid
+     */
+    private static String encode_base64(final byte[] d, final int len) throws IllegalArgumentException {
+        int off = 0;
+        final StringBuilder rs = new StringBuilder();
+        int c1, c2;
+
+        if (len <= 0 || len > d.length)
+            throw new IllegalArgumentException("Invalid len");
+
+        while (off < len) {
+            c1 = d[off++] & 0xff;
+            rs.append(BASE64_CODE[(c1 >> 2) & 0x3f]);
+            c1 = (c1 & 0x03) << 4;
+            if (off >= len) {
+                rs.append(BASE64_CODE[c1 & 0x3f]);
+                break;
+            }
+            c2 = d[off++] & 0xff;
+            c1 |= (c2 >> 4) & 0x0f;
+            rs.append(BASE64_CODE[c1 & 0x3f]);
+            c1 = (c2 & 0x0f) << 2;
+            if (off >= len) {
+                rs.append(BASE64_CODE[c1 & 0x3f]);
+                break;
+            }
+            c2 = d[off++] & 0xff;
+            c1 |= (c2 >> 6) & 0x03;
+            rs.append(BASE64_CODE[c1 & 0x3f]);
+            rs.append(BASE64_CODE[c2 & 0x3f]);
+        }
+        return rs.toString();
     }
 
     /**
@@ -563,82 +621,24 @@ public class BCrypt {
     }
 
     /**
-     * Perform the "enhanced data schedule" step described by Provos and Mazieres in "A Future-Adaptable Password
-     * Scheme". See http://www.openbsd.org/papers/bcrypt-paper.ps
+     * Cyclically extract a word of data material.
      *
-     * @param data salt information
-     * @param key  password information
+     * @param data the string to extract the data from
+     * @param offp a "pointer" (as a one-entry array) to the current offset into data
+     * @return the next word of material from data
      */
-    private void ekskey(final byte[] data, final byte[] key) {
+    private static int streamToWord(final byte[] data, final int[] offp) {
         int i;
-        final int[] koffp = { 0 };
-        final int[] doffp = { 0 };
-        final int[] lr = { 0, 0 };
-        final int plen = P.length;
-        final int slen = S.length;
+        int word = 0;
+        int off = offp[0];
 
-        for (i = 0; i < plen; i++)
-            P[i] = P[i] ^ streamToWord(key, koffp);
-
-        for (i = 0; i < plen; i += 2) {
-            lr[0] ^= streamToWord(data, doffp);
-            lr[1] ^= streamToWord(data, doffp);
-            encipher(lr, 0);
-            P[i] = lr[0];
-            P[i + 1] = lr[1];
+        for (i = 0; i < 4; i++) {
+            word = (word << 8) | (data[off] & 0xff);
+            off = (off + 1) % data.length;
         }
 
-        for (i = 0; i < slen; i += 2) {
-            lr[0] ^= streamToWord(data, doffp);
-            lr[1] ^= streamToWord(data, doffp);
-            encipher(lr, 0);
-            S[i] = lr[0];
-            S[i + 1] = lr[1];
-        }
-    }
-
-    /**
-     * Encrypt the ciphertext.
-     *
-     * @param password   The plaintext password.
-     * @param salt       The salt.
-     * @param log_rounds The logarithm to be superimposed in the hash.
-     * @param cdata      The encrypted data.
-     * @return The encrypted ciphertext.
-     */
-    public byte[] crypt(final byte[] password, final byte[] salt, final int log_rounds, final int[] cdata) {
-        final int rounds;
-        int i;
-        int j;
-        final int clen = cdata.length;
-        final byte[] ret;
-
-        if (log_rounds < 4 || log_rounds > 30)
-            throw new IllegalArgumentException("Bad number of rounds");
-        rounds = 1 << log_rounds;
-        if (salt.length != Normal._16)
-            throw new IllegalArgumentException("Bad salt length");
-
-        init_key();
-        ekskey(salt, password);
-        for (i = 0; i != rounds; i++) {
-            key(password);
-            key(salt);
-        }
-
-        for (i = 0; i < 64; i++) {
-            for (j = 0; j < (clen >> 1); j++)
-                encipher(cdata, j << 1);
-        }
-
-        ret = new byte[clen * 4];
-        for (i = 0, j = 0; i < clen; i++) {
-            ret[j++] = (byte) ((cdata[i] >> 24) & 0xff);
-            ret[j++] = (byte) ((cdata[i] >> 16) & 0xff);
-            ret[j++] = (byte) ((cdata[i] >> 8) & 0xff);
-            ret[j++] = (byte) (cdata[i] & 0xff);
-        }
-        return ret;
+        offp[0] = off;
+        return word;
     }
 
 }

@@ -73,38 +73,33 @@ public class KafkaConsumer implements Consumer {
     }
 
     /**
-     * Subscribes this consumer to a list of specified Kafka topics.
+     * Closes the underlying Kafka consumer and releases all associated resources. This method ensures that the consumer
+     * is properly shut down.
      *
-     * @param topics An array of topic names to subscribe to.
-     * @return This {@code KafkaConsumer} instance, allowing for method chaining.
+     * @throws IOException if an I/O error occurs during the closing process (though Kafka consumer typically handles
+     *                     this internally).
      */
-    public KafkaConsumer setTopics(final String... topics) {
-        Logger.info(true, "Extra", "Kafka topic subscription started: topics={}", topics == null ? 0 : topics.length);
-        this.consumer.subscribe(ListKit.of(topics));
-        Logger.info(
-                false,
-                "Extra",
-                "Kafka topic subscription registered: topics={}",
-                topics == null ? 0 : topics.length);
-        return this;
-    }
-
-    /**
-     * Subscribes this consumer to topics that match the given regular expression pattern. This allows for dynamic
-     * subscription to multiple topics based on a pattern.
-     *
-     * @param topicPattern The {@link Pattern} used to match topic names for subscription.
-     * @return This {@code KafkaConsumer} instance, allowing for method chaining.
-     */
-    public KafkaConsumer setTopicPattern(final Pattern topicPattern) {
-        Logger.info(true, "Extra", "Kafka topic pattern subscription started: patternPresent={}", topicPattern != null);
-        this.consumer.subscribe(topicPattern);
-        Logger.info(
-                false,
-                "Extra",
-                "Kafka topic pattern subscription registered: patternPresent={}",
-                topicPattern != null);
-        return this;
+    @Override
+    public void close() throws IOException {
+        final long startedAt = System.nanoTime();
+        Logger.debug(true, "Extra", "Kafka consumer close requested");
+        try {
+            IoKit.nullSafeClose(this.consumer);
+            Logger.debug(
+                    false,
+                    "Extra",
+                    "Kafka consumer closed: elapsedMs={}",
+                    (System.nanoTime() - startedAt) / 1_000_000L);
+        } catch (IOException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "Kafka consumer close failed: exception={}, elapsedMs={}",
+                    e.getClass().getSimpleName(),
+                    (System.nanoTime() - startedAt) / 1_000_000L);
+            throw e;
+        }
     }
 
     /**
@@ -150,33 +145,38 @@ public class KafkaConsumer implements Consumer {
     }
 
     /**
-     * Closes the underlying Kafka consumer and releases all associated resources. This method ensures that the consumer
-     * is properly shut down.
+     * Subscribes this consumer to topics that match the given regular expression pattern. This allows for dynamic
+     * subscription to multiple topics based on a pattern.
      *
-     * @throws IOException if an I/O error occurs during the closing process (though Kafka consumer typically handles
-     *                     this internally).
+     * @param topicPattern The {@link Pattern} used to match topic names for subscription.
+     * @return This {@code KafkaConsumer} instance, allowing for method chaining.
      */
-    @Override
-    public void close() throws IOException {
-        final long startedAt = System.nanoTime();
-        Logger.debug(true, "Extra", "Kafka consumer close requested");
-        try {
-            IoKit.nullSafeClose(this.consumer);
-            Logger.debug(
-                    false,
-                    "Extra",
-                    "Kafka consumer closed: elapsedMs={}",
-                    (System.nanoTime() - startedAt) / 1_000_000L);
-        } catch (IOException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "Kafka consumer close failed: exception={}, elapsedMs={}",
-                    e.getClass().getSimpleName(),
-                    (System.nanoTime() - startedAt) / 1_000_000L);
-            throw e;
-        }
+    public KafkaConsumer setTopicPattern(final Pattern topicPattern) {
+        Logger.info(true, "Extra", "Kafka topic pattern subscription started: patternPresent={}", topicPattern != null);
+        this.consumer.subscribe(topicPattern);
+        Logger.info(
+                false,
+                "Extra",
+                "Kafka topic pattern subscription registered: patternPresent={}",
+                topicPattern != null);
+        return this;
+    }
+
+    /**
+     * Subscribes this consumer to a list of specified Kafka topics.
+     *
+     * @param topics An array of topic names to subscribe to.
+     * @return This {@code KafkaConsumer} instance, allowing for method chaining.
+     */
+    public KafkaConsumer setTopics(final String... topics) {
+        Logger.info(true, "Extra", "Kafka topic subscription started: topics={}", topics == null ? 0 : topics.length);
+        this.consumer.subscribe(ListKit.of(topics));
+        Logger.info(
+                false,
+                "Extra",
+                "Kafka topic subscription registered: topics={}",
+                topics == null ? 0 : topics.length);
+        return this;
     }
 
 }

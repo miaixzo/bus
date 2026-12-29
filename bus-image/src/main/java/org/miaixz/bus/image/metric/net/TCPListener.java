@@ -103,6 +103,40 @@ public class TCPListener implements Listener {
     }
 
     /**
+     * Closes the server socket and waits up to five seconds for the accepting thread to leave the blocking socket call,
+     * allowing the listening port to be rebound. An interruption or timeout ends the wait; the caller's interrupt
+     * status is preserved.
+     *
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public void close() throws IOException {
+        try {
+            ss.close();
+        } catch (Throwable e) {
+            Logger.error(
+                    false,
+                    "Image",
+                    e,
+                    "TCP listener close failed: endpoint={}, exception={}",
+                    ss.getLocalSocketAddress(),
+                    e.getClass().getSimpleName());
+            // Ignore errors when closing server socket
+        }
+        awaitAcceptExited();
+    }
+
+    /**
+     * Gets the end point.
+     *
+     * @return the end point.
+     */
+    @Override
+    public SocketAddress getEndPoint() {
+        return ss.getLocalSocketAddress();
+    }
+
+    /**
      * Creates the tls server socket.
      *
      * @param conn the conn.
@@ -190,40 +224,6 @@ public class TCPListener implements Listener {
         } finally {
             acceptLock.unlock();
         }
-    }
-
-    /**
-     * Gets the end point.
-     *
-     * @return the end point.
-     */
-    @Override
-    public SocketAddress getEndPoint() {
-        return ss.getLocalSocketAddress();
-    }
-
-    /**
-     * Closes the server socket and waits up to five seconds for the accepting thread to leave the blocking socket call,
-     * allowing the listening port to be rebound. An interruption or timeout ends the wait; the caller's interrupt
-     * status is preserved.
-     *
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public void close() throws IOException {
-        try {
-            ss.close();
-        } catch (Throwable e) {
-            Logger.error(
-                    false,
-                    "Image",
-                    e,
-                    "TCP listener close failed: endpoint={}, exception={}",
-                    ss.getLocalSocketAddress(),
-                    e.getClass().getSimpleName());
-            // Ignore errors when closing server socket
-        }
-        awaitAcceptExited();
     }
 
     /**

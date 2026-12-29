@@ -104,183 +104,14 @@ public class License implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the plan.
-     *
-     * @return the result
-     */
-
-    public String getPlan() {
-        return plan;
-    }
-
-    /**
-     * Sets the plan.
-     *
-     * @param plan the plan value
-     */
-
-    public void setPlan(String plan) {
-        this.plan = plan;
-    }
-
-    /**
-     * Returns the created at.
-     *
-     * @return the result
-     */
-
-    public Date getCreatedAt() {
-        return createdAt;
-    }
-
-    /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns the starts at.
-     *
-     * @return the result
-     */
-
-    public Date getStartsAt() {
-        return startsAt;
-    }
-
-    /**
-     * Sets the starts at.
-     *
-     * @param startsAt the starts at value
-     */
-
-    public void setStartsAt(Date startsAt) {
-        this.startsAt = startsAt;
-    }
-
-    /**
-     * Returns the expires at.
-     *
-     * @return the result
-     */
-
-    public Date getExpiresAt() {
-        return expiresAt;
-    }
-
-    /**
-     * Sets the expires at.
-     *
-     * @param expiresAt the expires at value
-     */
-
-    public void setExpiresAt(Date expiresAt) {
-        this.expiresAt = expiresAt;
-    }
-
-    /**
-     * Returns the historical max.
-     *
-     * @return the result
-     */
-
-    public Integer getHistoricalMax() {
-        return historicalMax;
-    }
-
-    /**
-     * Sets the historical max.
-     *
-     * @param historicalMax the historical max value
-     */
-
-    public void setHistoricalMax(Integer historicalMax) {
-        this.historicalMax = historicalMax;
-    }
-
-    /**
-     * Returns the expired.
-     *
-     * @return the result
-     */
-
-    public Boolean getExpired() {
-        return expired;
-    }
-
-    /**
-     * Sets the expired.
-     *
-     * @param expired the expired value
-     */
-
-    public void setExpired(Boolean expired) {
-        this.expired = expired;
-    }
-
-    /**
-     * Returns the overage.
-     *
-     * @return the result
-     */
-
-    public Integer getOverage() {
-        return overage;
-    }
-
-    /**
-     * Sets the overage.
-     *
-     * @param overage the overage value
-     */
-
-    public void setOverage(Integer overage) {
-        this.overage = overage;
-    }
-
-    /**
-     * Returns the user limit.
-     *
-     * @return the result
-     */
-
-    public Integer getUserLimit() {
-        return userLimit;
-    }
-
-    /**
-     * Sets the user limit.
-     *
-     * @param userLimit the user limit value
-     */
-
-    public void setUserLimit(Integer userLimit) {
-        this.userLimit = userLimit;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -294,13 +125,63 @@ public class License implements Serializable {
     }
 
     /**
-     * Sets the active users.
+     * Returns the add ons.
      *
-     * @param activeUsers the active users value
+     * @return the result
      */
 
-    public void setActiveUsers(Integer activeUsers) {
-        this.activeUsers = activeUsers;
+    public Map<String, Integer> getAddOns() {
+        return addOns;
+    }
+
+    /**
+     * Returns the created at.
+     *
+     * @return the result
+     */
+
+    public Date getCreatedAt() {
+        return createdAt;
+    }
+
+    /**
+     * Returns the expired.
+     *
+     * @return the result
+     */
+
+    public Boolean getExpired() {
+        return expired;
+    }
+
+    /**
+     * Returns the expires at.
+     *
+     * @return the result
+     */
+
+    public Date getExpiresAt() {
+        return expiresAt;
+    }
+
+    /**
+     * Returns the historical max.
+     *
+     * @return the result
+     */
+
+    public Integer getHistoricalMax() {
+        return historicalMax;
+    }
+
+    /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return id;
     }
 
     /**
@@ -314,23 +195,53 @@ public class License implements Serializable {
     }
 
     /**
-     * Sets the licensee.
-     *
-     * @param licensee the licensee value
-     */
-
-    public void setLicensee(Map<String, String> licensee) {
-        this.licensee = licensee;
-    }
-
-    /**
-     * Returns the add ons.
+     * Returns the overage.
      *
      * @return the result
      */
 
-    public Map<String, Integer> getAddOns() {
-        return addOns;
+    public Integer getOverage() {
+        return overage;
+    }
+
+    /**
+     * Returns the plan.
+     *
+     * @return the result
+     */
+
+    public String getPlan() {
+        return plan;
+    }
+
+    /**
+     * Returns the starts at.
+     *
+     * @return the result
+     */
+
+    public Date getStartsAt() {
+        return startsAt;
+    }
+
+    /**
+     * Returns the user limit.
+     *
+     * @return the result
+     */
+
+    public Integer getUserLimit() {
+        return userLimit;
+    }
+
+    /**
+     * Sets the active users.
+     *
+     * @param activeUsers the active users value
+     */
+
+    public void setActiveUsers(Integer activeUsers) {
+        this.activeUsers = activeUsers;
     }
 
     /**
@@ -344,14 +255,103 @@ public class License implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the created at.
      *
-     * @return the result
+     * @param createdAt the created at value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the expired.
+     *
+     * @param expired the expired value
+     */
+
+    public void setExpired(Boolean expired) {
+        this.expired = expired;
+    }
+
+    /**
+     * Sets the expires at.
+     *
+     * @param expiresAt the expires at value
+     */
+
+    public void setExpiresAt(Date expiresAt) {
+        this.expiresAt = expiresAt;
+    }
+
+    /**
+     * Sets the historical max.
+     *
+     * @param historicalMax the historical max value
+     */
+
+    public void setHistoricalMax(Integer historicalMax) {
+        this.historicalMax = historicalMax;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the licensee.
+     *
+     * @param licensee the licensee value
+     */
+
+    public void setLicensee(Map<String, String> licensee) {
+        this.licensee = licensee;
+    }
+
+    /**
+     * Sets the overage.
+     *
+     * @param overage the overage value
+     */
+
+    public void setOverage(Integer overage) {
+        this.overage = overage;
+    }
+
+    /**
+     * Sets the plan.
+     *
+     * @param plan the plan value
+     */
+
+    public void setPlan(String plan) {
+        this.plan = plan;
+    }
+
+    /**
+     * Sets the starts at.
+     *
+     * @param startsAt the starts at value
+     */
+
+    public void setStartsAt(Date startsAt) {
+        this.startsAt = startsAt;
+    }
+
+    /**
+     * Sets the user limit.
+     *
+     * @param userLimit the user limit value
+     */
+
+    public void setUserLimit(Integer userLimit) {
+        this.userLimit = userLimit;
     }
 
 }

@@ -46,64 +46,6 @@ public class AudienceValidator {
     }
 
     /**
-     * Validates a non-empty list against an exact lexical allowlist.
-     *
-     * @param values  candidate lexical values
-     * @param allowed allowed lexical values
-     * @param label   semantic value label
-     * @param message safe validation failure message
-     * @throws IllegalArgumentException if a collection or entry is {@code null}
-     * @throws ValidateException        if the candidate list is empty, an entry is blank, or an entry is not allowed
-     */
-    private static void validateValues(
-            final List<String> values,
-            final Set<String> allowed,
-            final String label,
-            final String message) {
-        Assert.notNull(values, label + " list must not be null");
-        if (values.isEmpty()) {
-            throw new ValidateException(label + " list must not be empty");
-        }
-        validateAllowed(allowed, "Allowed " + StringKit.toLowerCase(label));
-        for (String value : values) {
-            validateValue(value, label);
-            if (!allowed.contains(value)) {
-                throw new ValidateException(message);
-            }
-        }
-    }
-
-    /**
-     * Validates an allowlist and all of its lexical entries.
-     *
-     * @param allowed lexical allowlist
-     * @param label   semantic collection label
-     * @throws IllegalArgumentException if the set or an entry is {@code null}
-     * @throws ValidateException        if an entry is blank
-     */
-    private static void validateAllowed(final Set<String> allowed, final String label) {
-        Assert.notNull(allowed, label + " set must not be null");
-        for (String value : allowed) {
-            validateValue(value, label);
-        }
-    }
-
-    /**
-     * Validates one lexical audience or resource value without normalization.
-     *
-     * @param value lexical value
-     * @param label semantic value label
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws ValidateException        if the value is blank
-     */
-    private static void validateValue(final String value, final String label) {
-        Assert.notNull(value, label + " must not be null");
-        if (value.isBlank()) {
-            throw new ValidateException(label + " must not be blank");
-        }
-    }
-
-    /**
      * Validates the single-string form of a JWT audience claim.
      *
      * @param audience audience lexical value
@@ -141,6 +83,64 @@ public class AudienceValidator {
      */
     public void validateResources(final List<String> resources, final Set<String> allowed) {
         validateValues(resources, allowed, "Resource", "Resource indicator is not allowed");
+    }
+
+    /**
+     * Validates an allowlist and all of its lexical entries.
+     *
+     * @param allowed lexical allowlist
+     * @param label   semantic collection label
+     * @throws IllegalArgumentException if the set or an entry is {@code null}
+     * @throws ValidateException        if an entry is blank
+     */
+    private static void validateAllowed(final Set<String> allowed, final String label) {
+        Assert.notNull(allowed, label + " set must not be null");
+        for (String value : allowed) {
+            validateValue(value, label);
+        }
+    }
+
+    /**
+     * Validates one lexical audience or resource value without normalization.
+     *
+     * @param value lexical value
+     * @param label semantic value label
+     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws ValidateException        if the value is blank
+     */
+    private static void validateValue(final String value, final String label) {
+        Assert.notNull(value, label + " must not be null");
+        if (value.isBlank()) {
+            throw new ValidateException(label + " must not be blank");
+        }
+    }
+
+    /**
+     * Validates a non-empty list against an exact lexical allowlist.
+     *
+     * @param values  candidate lexical values
+     * @param allowed allowed lexical values
+     * @param label   semantic value label
+     * @param message safe validation failure message
+     * @throws IllegalArgumentException if a collection or entry is {@code null}
+     * @throws ValidateException        if the candidate list is empty, an entry is blank, or an entry is not allowed
+     */
+    private static void validateValues(
+            final List<String> values,
+            final Set<String> allowed,
+            final String label,
+            final String message) {
+        Assert.notNull(values, label + " list must not be null");
+        if (values.isEmpty()) {
+            throw new ValidateException(label + " list must not be empty");
+        }
+        validateAllowed(allowed, "Allowed " + StringKit.toLowerCase(label));
+        for (String value : values) {
+            validateValue(value, label);
+            if (!allowed.contains(value)) {
+                throw new ValidateException(message);
+            }
+        }
     }
 
 }

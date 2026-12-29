@@ -93,83 +93,13 @@ public class BuildCommit {
     }
 
     /**
-     * Returns the id.
+     * Returns the author email.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the result
-     */
-
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Returns the sha.
-     *
-     * @return the result
-     */
-
-    public String getSha() {
-        return sha;
-    }
-
-    /**
-     * Sets the sha.
-     *
-     * @param sha the sha value
-     */
-
-    public void setSha(String sha) {
-        this.sha = sha;
-    }
-
-    /**
-     * Returns the message.
-     *
-     * @return the result
-     */
-
-    public String getMessage() {
-        return message;
-    }
-
-    /**
-     * Sets the message.
-     *
-     * @param message the message value
-     */
-
-    public void setMessage(String message) {
-        this.message = message;
+    public String getAuthorEmail() {
+        return authorEmail;
     }
 
     /**
@@ -183,36 +113,6 @@ public class BuildCommit {
     }
 
     /**
-     * Sets the author name.
-     *
-     * @param authorName the author name value
-     */
-
-    public void setAuthorName(String authorName) {
-        this.authorName = authorName;
-    }
-
-    /**
-     * Returns the author email.
-     *
-     * @return the result
-     */
-
-    public String getAuthorEmail() {
-        return authorEmail;
-    }
-
-    /**
-     * Sets the author email.
-     *
-     * @param authorEmail the author email value
-     */
-
-    public void setAuthorEmail(String authorEmail) {
-        this.authorEmail = authorEmail;
-    }
-
-    /**
      * Returns the author url.
      *
      * @return the result
@@ -220,36 +120,6 @@ public class BuildCommit {
 
     public String getAuthorUrl() {
         return authorUrl;
-    }
-
-    /**
-     * Sets the author url.
-     *
-     * @param authorUrl the author url value
-     */
-
-    public void setAuthorUrl(String authorUrl) {
-        this.authorUrl = authorUrl;
-    }
-
-    /**
-     * Returns the status.
-     *
-     * @return the result
-     */
-
-    public String getStatus() {
-        return status;
-    }
-
-    /**
-     * Sets the status.
-     *
-     * @param status the status value
-     */
-
-    public void setStatus(String status) {
-        this.status = status;
     }
 
     /**
@@ -263,13 +133,53 @@ public class BuildCommit {
     }
 
     /**
-     * Sets the duration.
+     * Returns the finished at.
      *
-     * @param duration the duration value
+     * @return the result
      */
 
-    public void setDuration(Float duration) {
-        this.duration = duration;
+    public Date getFinishedAt() {
+        return finishedAt;
+    }
+
+    /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * Returns the message.
+     *
+     * @return the result
+     */
+
+    public String getMessage() {
+        return message;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the result
+     */
+
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Returns the sha.
+     *
+     * @return the result
+     */
+
+    public String getSha() {
+        return sha;
     }
 
     /**
@@ -283,23 +193,53 @@ public class BuildCommit {
     }
 
     /**
-     * Sets the started at.
-     *
-     * @param startedAt the started at value
-     */
-
-    public void setStartedAt(Date startedAt) {
-        this.startedAt = startedAt;
-    }
-
-    /**
-     * Returns the finished at.
+     * Returns the status.
      *
      * @return the result
      */
 
-    public Date getFinishedAt() {
-        return finishedAt;
+    public String getStatus() {
+        return status;
+    }
+
+    /**
+     * Sets the author email.
+     *
+     * @param authorEmail the author email value
+     */
+
+    public void setAuthorEmail(String authorEmail) {
+        this.authorEmail = authorEmail;
+    }
+
+    /**
+     * Sets the author name.
+     *
+     * @param authorName the author name value
+     */
+
+    public void setAuthorName(String authorName) {
+        this.authorName = authorName;
+    }
+
+    /**
+     * Sets the author url.
+     *
+     * @param authorUrl the author url value
+     */
+
+    public void setAuthorUrl(String authorUrl) {
+        this.authorUrl = authorUrl;
+    }
+
+    /**
+     * Sets the duration.
+     *
+     * @param duration the duration value
+     */
+
+    public void setDuration(Float duration) {
+        this.duration = duration;
     }
 
     /**
@@ -310,6 +250,66 @@ public class BuildCommit {
 
     public void setFinishedAt(Date finishedAt) {
         this.finishedAt = finishedAt;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the message.
+     *
+     * @param message the message value
+     */
+
+    public void setMessage(String message) {
+        this.message = message;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Sets the sha.
+     *
+     * @param sha the sha value
+     */
+
+    public void setSha(String sha) {
+        this.sha = sha;
+    }
+
+    /**
+     * Sets the started at.
+     *
+     * @param startedAt the started at value
+     */
+
+    public void setStartedAt(Date startedAt) {
+        this.startedAt = startedAt;
+    }
+
+    /**
+     * Sets the status.
+     *
+     * @param status the status value
+     */
+
+    public void setStatus(String status) {
+        this.status = status;
     }
 
     /**

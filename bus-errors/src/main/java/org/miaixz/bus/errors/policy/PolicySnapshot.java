@@ -77,20 +77,6 @@ public record PolicySnapshot(List<Rule> rules, long version) {
     }
 
     /**
-     * Response contract selected by a matching rule.
-     */
-    public enum Mode {
-        /**
-         * Preserve the endpoint's existing response representation.
-         */
-        LEGACY,
-        /**
-         * Use the verified HTTP status and headers with an empty body.
-         */
-        NATIVE_HTTP
-    }
-
-    /**
      * Compiled rule.
      *
      * @param prefix literal prefix segments, empty for the listener root
@@ -112,6 +98,20 @@ public record PolicySnapshot(List<Rule> rules, long version) {
             java.util.Objects.requireNonNull(mode, "mode");
         }
 
+    }
+
+    /**
+     * Response contract selected by a matching rule.
+     */
+    public enum Mode {
+        /**
+         * Preserve the endpoint's existing response representation.
+         */
+        LEGACY,
+        /**
+         * Use the verified HTTP status and headers with an empty body.
+         */
+        NATIVE_HTTP
     }
 
 }

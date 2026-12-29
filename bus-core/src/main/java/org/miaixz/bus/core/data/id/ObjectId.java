@@ -67,6 +67,15 @@ public class ObjectId {
     }
 
     /**
+     * Gets a new ObjectId string (without hyphens).
+     *
+     * @return The ObjectId string.
+     */
+    public static String id() {
+        return next();
+    }
+
+    /**
      * Checks if the given string is a valid ObjectId.
      *
      * @param s The string to check.
@@ -97,24 +106,6 @@ public class ObjectId {
             return false;
         }
         return true;
-    }
-
-    /**
-     * Gets the byte representation of a new ObjectId.
-     *
-     * @return The byte array of the ObjectId.
-     */
-    public static byte[] nextBytes() {
-        return next().getBytes();
-    }
-
-    /**
-     * Gets a new ObjectId string (without hyphens).
-     *
-     * @return The ObjectId string.
-     */
-    public static String id() {
-        return next();
     }
 
     /**
@@ -169,6 +160,15 @@ public class ObjectId {
             seq >>>= 4;
         }
         return new String(ids);
+    }
+
+    /**
+     * Gets the byte representation of a new ObjectId.
+     *
+     * @return The byte array of the ObjectId.
+     */
+    public static byte[] nextBytes() {
+        return next().getBytes();
     }
 
     /**

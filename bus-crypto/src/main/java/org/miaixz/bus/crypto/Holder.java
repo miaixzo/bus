@@ -70,20 +70,6 @@ public class Holder implements org.miaixz.bus.core.Holder {
     private static volatile boolean useCustomProvider = true;
 
     /**
-     * Defers SPI discovery until an operation needs the custom provider.
-     *
-     * @author Kimi Liu
-     */
-    private static final class Custom {
-
-        /**
-         * The shared provider, or {@code null} when no provider is available.
-         */
-        private static final Provider INSTANCE = _createProvider();
-
-    }
-
-    /**
      * Constructs a new Holder instance.
      */
     public Holder() {
@@ -91,81 +77,190 @@ public class Holder implements org.miaixz.bus.core.Holder {
     }
 
     /**
-     * Retrieves the {@link java.security.Provider} instance.
+     * Creates an {@link AlgorithmParameters} for the requested algorithm.
      *
-     * @return The {@link java.security.Provider} instance, or {@code null} if not using a custom provider.
+     * @param algorithm standard JCA name or protocol identifier
+     * @return a new engine
+     * @throws NoSuchAlgorithmException if no eligible provider supports the request
      */
-    public static Provider getProvider() {
-        return useCustomProvider ? Custom.INSTANCE : null;
+    public static AlgorithmParameters createAlgorithmParameters(final String algorithm)
+            throws NoSuchAlgorithmException {
+        final Provider selected = select("AlgorithmParameters", algorithm, null, NoSuchAlgorithmException::new);
+        return selected == null ? AlgorithmParameters.getInstance(algorithm)
+                : AlgorithmParameters.getInstance(algorithm, selected);
     }
 
     /**
-     * Obtains the configured provider for operations that require its specific algorithms or encodings.
+     * Creates a {@link javax.crypto.Mac} instance for the given algorithm. If the provider is {@code null}, it attempts
+     * to find a provider using {@link Holder}; if no provider is found, the JDK's default provider is used.
      *
-     * @return the active provider
-     * @throws CryptoException if custom algorithms are disabled or unavailable
+     * @param algorithm The algorithm name.
+     * @return A new {@link javax.crypto.Mac} instance.
+     * @throws CryptoException if the algorithm is not found.
      */
-    public static Provider requireProvider() {
-        final Provider current = getProvider();
-        if (current == null) {
-            throw new CryptoException("Custom cryptographic provider is disabled or unavailable");
-        }
-        return current;
-    }
+    public static Mac createMac(final String algorithm) {
+        final Provider provider = getProvider();
 
-    /**
-     * Sets whether to use the custom {@link java.security.Provider}. If disabled, Bus JCA factories exclude BC and keep
-     * the host ordering of the remaining providers. Existing engines retain their provider.
-     *
-     * @param isUseCustomProvider {@code true} to use the custom provider, {@code false} to exclude BC.
-     */
-    public static void setUseCustomProvider(final boolean isUseCustomProvider) {
-        Logger.info(true, "Crypto", "Crypto custom provider switch requested: enabled={}", isUseCustomProvider);
-        useCustomProvider = isUseCustomProvider;
-        Logger.info(false, "Crypto", "Crypto custom provider switch applied: enabled={}", useCustomProvider);
-    }
-
-    /**
-     * Creates a {@link java.security.Provider} instance via SPI (Service Provider Interface). This method attempts to
-     * load the first available {@link BouncyCastleProvider} implementation.
-     *
-     * @return A {@link java.security.Provider} instance if found and created, otherwise {@code null} (indicating that
-     *         the JDK's default JCE providers will be used).
-     */
-    private static Provider _createProvider() {
-        final Provider registered = Security.getProvider(BOUNCY_CASTLE_PROVIDER_NAME);
-        if (null != registered) {
-            Logger.info(
+        final Mac mac;
+        try {
+            mac = createMac(algorithm, provider);
+        } catch (final NoSuchAlgorithmException e) {
+            Logger.warn(
                     false,
                     "Crypto",
-                    "Crypto SPI provider reused: providerName={}, providerVersion={}",
-                    registered.getName(),
-                    registered.getVersionStr());
-            return registered;
+                    e,
+                    "Crypto operation failed: provider={}, recoverable={}, exception={}",
+                    "Builder",
+                    false,
+                    e.getClass().getSimpleName());
+            throw new CryptoException(e);
         }
 
-        Logger.debug(
-                true,
-                "Crypto",
-                "Crypto SPI provider lookup started: providerType={}",
-                BouncyCastleProvider.class.getName());
-        final BouncyCastleProvider factory = NormalSpiLoader.loadFirstAvailable(BouncyCastleProvider.class);
-        if (null == factory) {
-            Logger.info(false, "Crypto", "Crypto SPI provider lookup completed: providerFound=false");
-            return null;
+        return mac;
+    }
+
+    /**
+     * Creates a {@link Mac} using the preferred provider when it is eligible.
+     *
+     * @param algorithm requested JCA name
+     * @param provider  preferred provider or {@code null} for standard lookup
+     * @return a new engine
+     * @throws NoSuchAlgorithmException if no eligible provider supports the request
+     */
+    public static Mac createMac(final String algorithm, final Provider provider) throws NoSuchAlgorithmException {
+        final Provider selected = select("Mac", algorithm, provider, NoSuchAlgorithmException::new);
+        return selected == null ? Mac.getInstance(algorithm) : Mac.getInstance(algorithm, selected);
+    }
+
+    /**
+     * Creates a {@link MessageDigest} instance for the given algorithm. If the provided {@code provider} is
+     * {@code null}, it attempts to find a provider using {@link Holder}; if no provider is found, the JDK's default
+     * provider is used.
+     *
+     * @param algorithm The algorithm name.
+     * @param provider  The {@link java.security.Provider} to use. If {@code null}, {@link Holder} is used to find one.
+     * @return A new {@link MessageDigest} instance.
+     * @throws CryptoException if the algorithm is not found.
+     */
+    public static MessageDigest createMessageDigest(final String algorithm, Provider provider) {
+        if (null == provider) {
+            provider = getProvider();
         }
 
-        final Provider provider = factory.create();
-        if (Keys.IS_GRAALVM_NATIVE) {
-            Security.addProvider(provider);
+        final MessageDigest messageDigest;
+        try {
+            messageDigest = getMessageDigest(algorithm, provider);
+        } catch (final NoSuchAlgorithmException e) {
+            Logger.warn(
+                    false,
+                    "Crypto",
+                    e,
+                    "Crypto operation failed: provider={}, recoverable={}, exception={}",
+                    "Builder",
+                    false,
+                    e.getClass().getSimpleName());
+            throw new CryptoException(e);
         }
-        Logger.info(
-                false,
-                "Crypto",
-                "Crypto SPI provider initialized: providerName={}, providerVersion={}",
-                provider.getName(),
-                provider.getVersionStr());
-        return provider;
+
+        return messageDigest;
+    }
+
+    /**
+     * Creates a {@link Signature} object for the given algorithm.
+     *
+     * @param algorithm The algorithm name.
+     * @return A new {@link Signature} instance.
+     * @throws CryptoException if the algorithm is not found.
+     */
+    public static Signature createSignature(final String algorithm) {
+        final Provider provider = getProvider();
+
+        final Signature signature;
+        try {
+            signature = createSignature(algorithm, provider);
+        } catch (final NoSuchAlgorithmException e) {
+            Logger.warn(
+                    false,
+                    "Crypto",
+                    e,
+                    "Crypto operation failed: provider={}, recoverable={}, exception={}",
+                    "Builder",
+                    false,
+                    e.getClass().getSimpleName());
+            throw new CryptoException(e);
+        }
+
+        return signature;
+    }
+
+    /**
+     * Creates a {@link Signature} for the requested algorithm.
+     *
+     * @param algorithm standard JCA name or protocol identifier
+     * @param provider  preferred provider, subject to the custom provider switch
+     * @return a new engine
+     * @throws NoSuchAlgorithmException if no eligible provider supports the request
+     */
+    public static Signature createSignature(final String algorithm, final Provider provider)
+            throws NoSuchAlgorithmException {
+        final Provider selected = select("Signature", algorithm, provider, NoSuchAlgorithmException::new);
+        return selected == null ? Signature.getInstance(algorithm) : Signature.getInstance(algorithm, selected);
+    }
+
+    /**
+     * Creates an {@link XMLSignatureFactory} for the requested mechanism.
+     *
+     * @param algorithm standard JCA name or protocol identifier
+     * @return a new engine
+     * @throws NoSuchMechanismException if no eligible provider supports the request
+     */
+    public static XMLSignatureFactory createXmlSignatureFactory(final String algorithm)
+            throws NoSuchMechanismException {
+        final Provider selected = select("XMLSignatureFactory", algorithm, null, NoSuchMechanismException::new);
+        return selected == null ? XMLSignatureFactory.getInstance(algorithm)
+                : XMLSignatureFactory.getInstance(algorithm, selected);
+    }
+
+    /**
+     * Creates a {@link CertificateFactory} for the requested algorithm.
+     *
+     * @param algorithm standard JCA name or protocol identifier
+     * @param provider  preferred provider, subject to the custom provider switch
+     * @return a new engine
+     * @throws CertificateException if no eligible provider supports the request
+     */
+    public static CertificateFactory getCertificateFactory(final String algorithm, final Provider provider)
+            throws CertificateException {
+        final Provider selected = select("CertificateFactory", algorithm, provider, CertificateException::new);
+        return selected == null ? CertificateFactory.getInstance(algorithm)
+                : CertificateFactory.getInstance(algorithm, selected);
+    }
+
+    /**
+     * Retrieves a {@link CertificateFactory} instance for the given certificate type.
+     *
+     * @param type The type of the certificate (e.g., {@link Keeper#TYPE_X509}).
+     * @return A {@link CertificateFactory} instance.
+     * @throws CryptoException if the certificate type is not found.
+     */
+    public static CertificateFactory getCertificateFactory(final String type) {
+        final Provider provider = getProvider();
+
+        final CertificateFactory factory;
+        try {
+            factory = getCertificateFactory(type, provider);
+        } catch (final CertificateException e) {
+            Logger.warn(
+                    false,
+                    "Crypto",
+                    e,
+                    "CertificateFactory creation failed: type={}, provider={}, exception={}",
+                    type,
+                    provider == null ? null : provider.getName(),
+                    e.getClass().getSimpleName());
+            throw new CryptoException(e);
+        }
+        return factory;
     }
 
     /**
@@ -231,6 +326,90 @@ public class Holder implements org.miaixz.bus.core.Holder {
     }
 
     /**
+     * Creates a {@link KeyFactory} for the requested algorithm.
+     *
+     * @param algorithm standard JCA name or protocol identifier
+     * @param provider  preferred provider, subject to the custom provider switch
+     * @return a new engine
+     * @throws NoSuchAlgorithmException if no eligible provider supports the request
+     */
+    public static KeyFactory getKeyFactory(final String algorithm, final Provider provider)
+            throws NoSuchAlgorithmException {
+        final Provider selected = select("KeyFactory", algorithm, provider, NoSuchAlgorithmException::new);
+        return selected == null ? KeyFactory.getInstance(algorithm) : KeyFactory.getInstance(algorithm, selected);
+    }
+
+    /**
+     * Creates a {@link KeyGenerator} for the requested algorithm.
+     *
+     * @param algorithm standard JCA name or protocol identifier
+     * @return a new engine
+     * @throws NoSuchAlgorithmException if no eligible provider supports the request
+     */
+    public static KeyGenerator getKeyGenerator(final String algorithm) throws NoSuchAlgorithmException {
+        return getKeyGenerator(algorithm, null);
+    }
+
+    /**
+     * Creates a {@link KeyManagerFactory} for the requested algorithm.
+     *
+     * @param algorithm standard JCA name or protocol identifier
+     * @return a new engine
+     * @throws NoSuchAlgorithmException if no eligible provider supports the request
+     */
+    public static KeyManagerFactory getKeyManagerFactory(final String algorithm) throws NoSuchAlgorithmException {
+        final Provider selected = select("KeyManagerFactory", algorithm, null, NoSuchAlgorithmException::new);
+        return AnyKeyManager.getKeyManagerFactoryChecked(algorithm, selected);
+    }
+
+    /**
+     * Creates a {@link KeyStore} using the preferred provider when it is eligible.
+     *
+     * @param algorithm requested JCA name
+     * @param provider  preferred provider or {@code null} for standard lookup
+     * @return a new engine
+     * @throws KeyStoreException if no eligible provider supports the request
+     */
+    public static KeyStore getKeyStore(final String algorithm, final Provider provider) throws KeyStoreException {
+        final Provider selected = select("KeyStore", algorithm, provider, KeyStoreException::new);
+        return selected == null ? KeyStore.getInstance(algorithm) : KeyStore.getInstance(algorithm, selected);
+    }
+
+    /**
+     * Creates a {@link MessageDigest} for the requested algorithm.
+     *
+     * @param algorithm standard JCA name or protocol identifier
+     * @return a new engine
+     * @throws NoSuchAlgorithmException if no eligible provider supports the request
+     */
+    public static MessageDigest getMessageDigest(final String algorithm) throws NoSuchAlgorithmException {
+        return getMessageDigest(algorithm, null);
+    }
+
+    /**
+     * Creates a {@link MessageDigest} for the requested algorithm.
+     *
+     * @param algorithm standard JCA name or protocol identifier
+     * @param provider  preferred provider, subject to the custom provider switch
+     * @return a new engine
+     * @throws NoSuchAlgorithmException if no eligible provider supports the request
+     */
+    public static MessageDigest getMessageDigest(final String algorithm, final Provider provider)
+            throws NoSuchAlgorithmException {
+        final Provider selected = select("MessageDigest", algorithm, provider, NoSuchAlgorithmException::new);
+        return selected == null ? MessageDigest.getInstance(algorithm) : MessageDigest.getInstance(algorithm, selected);
+    }
+
+    /**
+     * Retrieves the {@link java.security.Provider} instance.
+     *
+     * @return The {@link java.security.Provider} instance, or {@code null} if not using a custom provider.
+     */
+    public static Provider getProvider() {
+        return useCustomProvider ? Custom.INSTANCE : null;
+    }
+
+    /**
      * Creates a fresh random source under the current provider policy.
      *
      * @return a cryptographic random generator
@@ -269,56 +448,6 @@ public class Holder implements org.miaixz.bus.core.Holder {
             }
         }
         throw new IllegalStateException("No enabled SecureRandom provider");
-    }
-
-    /**
-     * Creates a {@link MessageDigest} for the requested algorithm.
-     *
-     * @param algorithm standard JCA name or protocol identifier
-     * @return a new engine
-     * @throws NoSuchAlgorithmException if no eligible provider supports the request
-     */
-    public static MessageDigest getMessageDigest(final String algorithm) throws NoSuchAlgorithmException {
-        return getMessageDigest(algorithm, null);
-    }
-
-    /**
-     * Creates a {@link MessageDigest} for the requested algorithm.
-     *
-     * @param algorithm standard JCA name or protocol identifier
-     * @param provider  preferred provider, subject to the custom provider switch
-     * @return a new engine
-     * @throws NoSuchAlgorithmException if no eligible provider supports the request
-     */
-    public static MessageDigest getMessageDigest(final String algorithm, final Provider provider)
-            throws NoSuchAlgorithmException {
-        final Provider selected = select("MessageDigest", algorithm, provider, NoSuchAlgorithmException::new);
-        return selected == null ? MessageDigest.getInstance(algorithm) : MessageDigest.getInstance(algorithm, selected);
-    }
-
-    /**
-     * Creates a {@link KeyGenerator} for the requested algorithm.
-     *
-     * @param algorithm standard JCA name or protocol identifier
-     * @return a new engine
-     * @throws NoSuchAlgorithmException if no eligible provider supports the request
-     */
-    public static KeyGenerator getKeyGenerator(final String algorithm) throws NoSuchAlgorithmException {
-        return getKeyGenerator(algorithm, null);
-    }
-
-    /**
-     * Creates a {@link KeyGenerator} using the preferred provider when it is eligible.
-     *
-     * @param algorithm requested JCA name
-     * @param provider  preferred provider or {@code null} for standard lookup
-     * @return a new engine
-     * @throws NoSuchAlgorithmException if no eligible provider supports the request
-     */
-    static KeyGenerator getKeyGenerator(final String algorithm, final Provider provider)
-            throws NoSuchAlgorithmException {
-        final Provider selected = select("KeyGenerator", algorithm, provider, NoSuchAlgorithmException::new);
-        return selected == null ? KeyGenerator.getInstance(algorithm) : KeyGenerator.getInstance(algorithm, selected);
     }
 
     /**
@@ -368,23 +497,60 @@ public class Holder implements org.miaixz.bus.core.Holder {
     }
 
     /**
-     * Checks whether normal JCA lookup could select a disabled provider registered by the host or Native Image.
+     * Computes a single message authentication code with a fresh engine.
      *
-     * @param enabled custom provider setting captured for this lookup
-     * @return whether the engine must explicitly select another provider
+     * @param algorithm MAC algorithm
+     * @param key       signing key
+     * @param data      encoded message
+     * @return authentication tag
+     * @throws NoSuchAlgorithmException if the algorithm is unavailable
+     * @throws InvalidKeyException      if the engine rejects the key
      */
-    private static boolean restrictLookup(final boolean enabled) {
-        return !enabled && Security.getProvider(BOUNCY_CASTLE_PROVIDER_NAME) != null;
+    public static byte[] mac(final String algorithm, final Key key, final byte[] data)
+            throws NoSuchAlgorithmException, InvalidKeyException {
+        final Mac engine = createMac(algorithm, null);
+        engine.init(key);
+        return engine.doFinal(data);
     }
 
     /**
-     * Checks the provider name without modifying the JVM-wide provider order.
+     * Obtains the configured provider for operations that require its specific algorithms or encodings.
      *
-     * @param candidate registered provider
-     * @return whether the candidate is independent of the disabled BC provider
+     * @return the active provider
+     * @throws CryptoException if custom algorithms are disabled or unavailable
      */
-    private static boolean isAlternative(final Provider candidate) {
-        return !BOUNCY_CASTLE_PROVIDER_NAME.equals(candidate.getName());
+    public static Provider requireProvider() {
+        final Provider current = getProvider();
+        if (current == null) {
+            throw new CryptoException("Custom cryptographic provider is disabled or unavailable");
+        }
+        return current;
+    }
+
+    /**
+     * Sets whether to use the custom {@link java.security.Provider}. If disabled, Bus JCA factories exclude BC and keep
+     * the host ordering of the remaining providers. Existing engines retain their provider.
+     *
+     * @param isUseCustomProvider {@code true} to use the custom provider, {@code false} to exclude BC.
+     */
+    public static void setUseCustomProvider(final boolean isUseCustomProvider) {
+        Logger.info(true, "Crypto", "Crypto custom provider switch requested: enabled={}", isUseCustomProvider);
+        useCustomProvider = isUseCustomProvider;
+        Logger.info(false, "Crypto", "Crypto custom provider switch applied: enabled={}", useCustomProvider);
+    }
+
+    /**
+     * Creates a {@link KeyGenerator} using the preferred provider when it is eligible.
+     *
+     * @param algorithm requested JCA name
+     * @param provider  preferred provider or {@code null} for standard lookup
+     * @return a new engine
+     * @throws NoSuchAlgorithmException if no eligible provider supports the request
+     */
+    static KeyGenerator getKeyGenerator(final String algorithm, final Provider provider)
+            throws NoSuchAlgorithmException {
+        final Provider selected = select("KeyGenerator", algorithm, provider, NoSuchAlgorithmException::new);
+        return selected == null ? KeyGenerator.getInstance(algorithm) : KeyGenerator.getInstance(algorithm, selected);
     }
 
     /**
@@ -420,246 +586,80 @@ public class Holder implements org.miaixz.bus.core.Holder {
     }
 
     /**
-     * Creates a {@link MessageDigest} instance for the given algorithm. If the provided {@code provider} is
-     * {@code null}, it attempts to find a provider using {@link Holder}; if no provider is found, the JDK's default
-     * provider is used.
+     * Creates a {@link java.security.Provider} instance via SPI (Service Provider Interface). This method attempts to
+     * load the first available {@link BouncyCastleProvider} implementation.
      *
-     * @param algorithm The algorithm name.
-     * @param provider  The {@link java.security.Provider} to use. If {@code null}, {@link Holder} is used to find one.
-     * @return A new {@link MessageDigest} instance.
-     * @throws CryptoException if the algorithm is not found.
+     * @return A {@link java.security.Provider} instance if found and created, otherwise {@code null} (indicating that
+     *         the JDK's default JCE providers will be used).
      */
-    public static MessageDigest createMessageDigest(final String algorithm, Provider provider) {
-        if (null == provider) {
-            provider = getProvider();
-        }
-
-        final MessageDigest messageDigest;
-        try {
-            messageDigest = getMessageDigest(algorithm, provider);
-        } catch (final NoSuchAlgorithmException e) {
-            Logger.warn(
+    private static Provider _createProvider() {
+        final Provider registered = Security.getProvider(BOUNCY_CASTLE_PROVIDER_NAME);
+        if (null != registered) {
+            Logger.info(
                     false,
                     "Crypto",
-                    e,
-                    "Crypto operation failed: provider={}, recoverable={}, exception={}",
-                    "Builder",
-                    false,
-                    e.getClass().getSimpleName());
-            throw new CryptoException(e);
+                    "Crypto SPI provider reused: providerName={}, providerVersion={}",
+                    registered.getName(),
+                    registered.getVersionStr());
+            return registered;
         }
 
-        return messageDigest;
-    }
-
-    /**
-     * Creates a {@link javax.crypto.Mac} instance for the given algorithm. If the provider is {@code null}, it attempts
-     * to find a provider using {@link Holder}; if no provider is found, the JDK's default provider is used.
-     *
-     * @param algorithm The algorithm name.
-     * @return A new {@link javax.crypto.Mac} instance.
-     * @throws CryptoException if the algorithm is not found.
-     */
-    public static Mac createMac(final String algorithm) {
-        final Provider provider = getProvider();
-
-        final Mac mac;
-        try {
-            mac = createMac(algorithm, provider);
-        } catch (final NoSuchAlgorithmException e) {
-            Logger.warn(
-                    false,
-                    "Crypto",
-                    e,
-                    "Crypto operation failed: provider={}, recoverable={}, exception={}",
-                    "Builder",
-                    false,
-                    e.getClass().getSimpleName());
-            throw new CryptoException(e);
+        Logger.debug(
+                true,
+                "Crypto",
+                "Crypto SPI provider lookup started: providerType={}",
+                BouncyCastleProvider.class.getName());
+        final BouncyCastleProvider factory = NormalSpiLoader.loadFirstAvailable(BouncyCastleProvider.class);
+        if (null == factory) {
+            Logger.info(false, "Crypto", "Crypto SPI provider lookup completed: providerFound=false");
+            return null;
         }
 
-        return mac;
-    }
-
-    /**
-     * Creates a {@link Signature} object for the given algorithm.
-     *
-     * @param algorithm The algorithm name.
-     * @return A new {@link Signature} instance.
-     * @throws CryptoException if the algorithm is not found.
-     */
-    public static Signature createSignature(final String algorithm) {
-        final Provider provider = getProvider();
-
-        final Signature signature;
-        try {
-            signature = createSignature(algorithm, provider);
-        } catch (final NoSuchAlgorithmException e) {
-            Logger.warn(
-                    false,
-                    "Crypto",
-                    e,
-                    "Crypto operation failed: provider={}, recoverable={}, exception={}",
-                    "Builder",
-                    false,
-                    e.getClass().getSimpleName());
-            throw new CryptoException(e);
+        final Provider provider = factory.create();
+        if (Keys.IS_GRAALVM_NATIVE) {
+            Security.addProvider(provider);
         }
-
-        return signature;
+        Logger.info(
+                false,
+                "Crypto",
+                "Crypto SPI provider initialized: providerName={}, providerVersion={}",
+                provider.getName(),
+                provider.getVersionStr());
+        return provider;
     }
 
     /**
-     * Creates a {@link Mac} using the preferred provider when it is eligible.
+     * Checks the provider name without modifying the JVM-wide provider order.
      *
-     * @param algorithm requested JCA name
-     * @param provider  preferred provider or {@code null} for standard lookup
-     * @return a new engine
-     * @throws NoSuchAlgorithmException if no eligible provider supports the request
+     * @param candidate registered provider
+     * @return whether the candidate is independent of the disabled BC provider
      */
-    public static Mac createMac(final String algorithm, final Provider provider) throws NoSuchAlgorithmException {
-        final Provider selected = select("Mac", algorithm, provider, NoSuchAlgorithmException::new);
-        return selected == null ? Mac.getInstance(algorithm) : Mac.getInstance(algorithm, selected);
+    private static boolean isAlternative(final Provider candidate) {
+        return !BOUNCY_CASTLE_PROVIDER_NAME.equals(candidate.getName());
     }
 
     /**
-     * Computes a single message authentication code with a fresh engine.
+     * Checks whether normal JCA lookup could select a disabled provider registered by the host or Native Image.
      *
-     * @param algorithm MAC algorithm
-     * @param key       signing key
-     * @param data      encoded message
-     * @return authentication tag
-     * @throws NoSuchAlgorithmException if the algorithm is unavailable
-     * @throws InvalidKeyException      if the engine rejects the key
+     * @param enabled custom provider setting captured for this lookup
+     * @return whether the engine must explicitly select another provider
      */
-    public static byte[] mac(final String algorithm, final Key key, final byte[] data)
-            throws NoSuchAlgorithmException, InvalidKeyException {
-        final Mac engine = createMac(algorithm, null);
-        engine.init(key);
-        return engine.doFinal(data);
+    private static boolean restrictLookup(final boolean enabled) {
+        return !enabled && Security.getProvider(BOUNCY_CASTLE_PROVIDER_NAME) != null;
     }
 
     /**
-     * Creates a {@link Signature} for the requested algorithm.
+     * Defers SPI discovery until an operation needs the custom provider.
      *
-     * @param algorithm standard JCA name or protocol identifier
-     * @param provider  preferred provider, subject to the custom provider switch
-     * @return a new engine
-     * @throws NoSuchAlgorithmException if no eligible provider supports the request
+     * @author Kimi Liu
      */
-    public static Signature createSignature(final String algorithm, final Provider provider)
-            throws NoSuchAlgorithmException {
-        final Provider selected = select("Signature", algorithm, provider, NoSuchAlgorithmException::new);
-        return selected == null ? Signature.getInstance(algorithm) : Signature.getInstance(algorithm, selected);
-    }
+    private static final class Custom {
 
-    /**
-     * Creates an {@link AlgorithmParameters} for the requested algorithm.
-     *
-     * @param algorithm standard JCA name or protocol identifier
-     * @return a new engine
-     * @throws NoSuchAlgorithmException if no eligible provider supports the request
-     */
-    public static AlgorithmParameters createAlgorithmParameters(final String algorithm)
-            throws NoSuchAlgorithmException {
-        final Provider selected = select("AlgorithmParameters", algorithm, null, NoSuchAlgorithmException::new);
-        return selected == null ? AlgorithmParameters.getInstance(algorithm)
-                : AlgorithmParameters.getInstance(algorithm, selected);
-    }
+        /**
+         * The shared provider, or {@code null} when no provider is available.
+         */
+        private static final Provider INSTANCE = _createProvider();
 
-    /**
-     * Creates an {@link XMLSignatureFactory} for the requested mechanism.
-     *
-     * @param algorithm standard JCA name or protocol identifier
-     * @return a new engine
-     * @throws NoSuchMechanismException if no eligible provider supports the request
-     */
-    public static XMLSignatureFactory createXmlSignatureFactory(final String algorithm)
-            throws NoSuchMechanismException {
-        final Provider selected = select("XMLSignatureFactory", algorithm, null, NoSuchMechanismException::new);
-        return selected == null ? XMLSignatureFactory.getInstance(algorithm)
-                : XMLSignatureFactory.getInstance(algorithm, selected);
-    }
-
-    /**
-     * Creates a {@link KeyFactory} for the requested algorithm.
-     *
-     * @param algorithm standard JCA name or protocol identifier
-     * @param provider  preferred provider, subject to the custom provider switch
-     * @return a new engine
-     * @throws NoSuchAlgorithmException if no eligible provider supports the request
-     */
-    public static KeyFactory getKeyFactory(final String algorithm, final Provider provider)
-            throws NoSuchAlgorithmException {
-        final Provider selected = select("KeyFactory", algorithm, provider, NoSuchAlgorithmException::new);
-        return selected == null ? KeyFactory.getInstance(algorithm) : KeyFactory.getInstance(algorithm, selected);
-    }
-
-    /**
-     * Creates a {@link CertificateFactory} for the requested algorithm.
-     *
-     * @param algorithm standard JCA name or protocol identifier
-     * @param provider  preferred provider, subject to the custom provider switch
-     * @return a new engine
-     * @throws CertificateException if no eligible provider supports the request
-     */
-    public static CertificateFactory getCertificateFactory(final String algorithm, final Provider provider)
-            throws CertificateException {
-        final Provider selected = select("CertificateFactory", algorithm, provider, CertificateException::new);
-        return selected == null ? CertificateFactory.getInstance(algorithm)
-                : CertificateFactory.getInstance(algorithm, selected);
-    }
-
-    /**
-     * Retrieves a {@link CertificateFactory} instance for the given certificate type.
-     *
-     * @param type The type of the certificate (e.g., {@link Keeper#TYPE_X509}).
-     * @return A {@link CertificateFactory} instance.
-     * @throws CryptoException if the certificate type is not found.
-     */
-    public static CertificateFactory getCertificateFactory(final String type) {
-        final Provider provider = getProvider();
-
-        final CertificateFactory factory;
-        try {
-            factory = getCertificateFactory(type, provider);
-        } catch (final CertificateException e) {
-            Logger.warn(
-                    false,
-                    "Crypto",
-                    e,
-                    "CertificateFactory creation failed: type={}, provider={}, exception={}",
-                    type,
-                    provider == null ? null : provider.getName(),
-                    e.getClass().getSimpleName());
-            throw new CryptoException(e);
-        }
-        return factory;
-    }
-
-    /**
-     * Creates a {@link KeyStore} using the preferred provider when it is eligible.
-     *
-     * @param algorithm requested JCA name
-     * @param provider  preferred provider or {@code null} for standard lookup
-     * @return a new engine
-     * @throws KeyStoreException if no eligible provider supports the request
-     */
-    public static KeyStore getKeyStore(final String algorithm, final Provider provider) throws KeyStoreException {
-        final Provider selected = select("KeyStore", algorithm, provider, KeyStoreException::new);
-        return selected == null ? KeyStore.getInstance(algorithm) : KeyStore.getInstance(algorithm, selected);
-    }
-
-    /**
-     * Creates a {@link KeyManagerFactory} for the requested algorithm.
-     *
-     * @param algorithm standard JCA name or protocol identifier
-     * @return a new engine
-     * @throws NoSuchAlgorithmException if no eligible provider supports the request
-     */
-    public static KeyManagerFactory getKeyManagerFactory(final String algorithm) throws NoSuchAlgorithmException {
-        final Provider selected = select("KeyManagerFactory", algorithm, null, NoSuchAlgorithmException::new);
-        return AnyKeyManager.getKeyManagerFactoryChecked(algorithm, selected);
     }
 
 }

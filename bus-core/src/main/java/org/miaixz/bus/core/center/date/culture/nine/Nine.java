@@ -53,13 +53,13 @@ public class Nine extends Samsara {
     }
 
     /**
-     * Creates a {@code Nine} instance from its name.
+     * Gets the next {@code Nine} in the cycle.
      *
-     * @param name The name of the Counting Nine period.
-     * @return A new {@code Nine} instance.
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code Nine} instance.
      */
-    public static Nine fromName(String name) {
-        return new Nine(name);
+    public Nine next(int n) {
+        return fromIndex(nextIndex(n));
     }
 
     /**
@@ -73,13 +73,13 @@ public class Nine extends Samsara {
     }
 
     /**
-     * Gets the next {@code Nine} in the cycle.
+     * Creates a {@code Nine} instance from its name.
      *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code Nine} instance.
+     * @param name The name of the Counting Nine period.
+     * @return A new {@code Nine} instance.
      */
-    public Nine next(int n) {
-        return fromIndex(nextIndex(n));
+    public static Nine fromName(String name) {
+        return new Nine(name);
     }
 
 }

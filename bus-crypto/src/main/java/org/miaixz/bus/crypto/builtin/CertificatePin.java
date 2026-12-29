@@ -65,16 +65,6 @@ public class CertificatePin {
     }
 
     /**
-     * Computes a SHA-256 certificate pin.
-     *
-     * @param certificate certificate
-     * @return SHA-256 pin
-     */
-    public static String sha256(final Certificate certificate) {
-        return SHA256_PREFIX + Base64.encode(digest(SHA256, certificate));
-    }
-
-    /**
      * Computes a SHA-1 certificate pin.
      *
      * @param certificate certificate
@@ -82,6 +72,16 @@ public class CertificatePin {
      */
     public static String sha1(final Certificate certificate) {
         return SHA1_PREFIX + Base64.encode(digest(SHA1, certificate));
+    }
+
+    /**
+     * Computes a SHA-256 certificate pin.
+     *
+     * @param certificate certificate
+     * @return SHA-256 pin
+     */
+    public static String sha256(final Certificate certificate) {
+        return SHA256_PREFIX + Base64.encode(digest(SHA256, certificate));
     }
 
     /**

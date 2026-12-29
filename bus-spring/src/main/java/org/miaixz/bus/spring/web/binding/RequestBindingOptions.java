@@ -62,21 +62,21 @@ public class RequestBindingOptions {
     }
 
     /**
-     * Indicates whether request fields without writable target properties are ignored.
-     *
-     * @return whether ignore unknown fields
-     */
-    public boolean isIgnoreUnknownFields() {
-        return true;
-    }
-
-    /**
      * Indicates whether empty multipart files participate in data binding.
      *
      * @return whether bind empty multipart files
      */
     public boolean isBindEmptyMultipartFiles() {
         return false;
+    }
+
+    /**
+     * Indicates whether request fields without writable target properties are ignored.
+     *
+     * @return whether ignore unknown fields
+     */
+    public boolean isIgnoreUnknownFields() {
+        return true;
     }
 
 }

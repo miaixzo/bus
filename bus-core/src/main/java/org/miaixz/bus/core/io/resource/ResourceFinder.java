@@ -64,35 +64,6 @@ public class ResourceFinder {
     }
 
     /**
-     * Builds a new {@code ResourceFinder} using the current environment's class loader.
-     *
-     * @return A new {@code ResourceFinder} instance.
-     */
-    public static ResourceFinder of() {
-        return of(ClassKit.getClassLoader());
-    }
-
-    /**
-     * Builds a new {@code ResourceFinder} with the specified class loader.
-     *
-     * @param classLoader The class loader to use for limiting the search scope.
-     * @return A new {@code ResourceFinder} instance.
-     */
-    public static ResourceFinder of(final ClassLoader classLoader) {
-        return new ResourceFinder(classLoader);
-    }
-
-    /**
-     * Replaces backslashes ('\') with forward slashes ('/') in the given path.
-     *
-     * @param path The path string to process.
-     * @return The path with backslashes replaced by forward slashes, or the original path if empty.
-     */
-    private static String replaceBackSlash(final String path) {
-        return StringKit.isEmpty(path) ? path : path.replace(Symbol.C_BACKSLASH, Symbol.C_SLASH);
-    }
-
-    /**
      * Finds resources corresponding to the given location pattern.
      *
      * @param locationPattern The Ant-style path pattern for resource lookup.
@@ -122,6 +93,80 @@ public class ResourceFinder {
                 throw new InternalException("Unsupported resource type: {}", rootResource.getClass().getName());
             }
         }
+
+        return result;
+    }
+
+    /**
+     * Builds a new {@code ResourceFinder} using the current environment's class loader.
+     *
+     * @return A new {@code ResourceFinder} instance.
+     */
+    public static ResourceFinder of() {
+        return of(ClassKit.getClassLoader());
+    }
+
+    /**
+     * Builds a new {@code ResourceFinder} with the specified class loader.
+     *
+     * @param classLoader The class loader to use for limiting the search scope.
+     * @return A new {@code ResourceFinder} instance.
+     */
+    public static ResourceFinder of(final ClassLoader classLoader) {
+        return new ResourceFinder(classLoader);
+    }
+
+    /**
+     * Determines the root directory from a given location pattern. The root directory is the part of the path that does
+     * not contain any pattern characters. For example, "/WEB-INF/*.xml" returns "/WEB-INF/".
+     *
+     * @param location The location pattern.
+     * @return The root directory path.
+     */
+    protected String determineRootDir(final String location) {
+        final int prefixEnd = location.indexOf(Symbol.C_COLON) + 1;
+        int rootDirEnd = location.length();
+        while (rootDirEnd > prefixEnd && pathMatcher.isPattern(location.substring(prefixEnd, rootDirEnd))) {
+            rootDirEnd = location.lastIndexOf(Symbol.C_SLASH, rootDirEnd - 2) + 1;
+        }
+        if (rootDirEnd == 0) {
+            rootDirEnd = prefixEnd;
+        }
+        return location.substring(0, rootDirEnd);
+    }
+
+    /**
+     * Traverses a directory to find files matching the specified sub-pattern.
+     *
+     * @param resource   The file resource representing the root directory.
+     * @param subPattern The sub-pattern to match against files within the directory.
+     * @return A {@link MultiResource} containing all matching files.
+     */
+    protected MultiResource findInDir(final FileResource resource, final String subPattern) {
+        final MultiResource result = new MultiResource();
+        final File rootDir = resource.getFile();
+        if (!rootDir.exists() || !rootDir.isDirectory() || !rootDir.canRead()) {
+            // Ensure the given file exists, is a directory, and is readable
+            return result;
+        }
+
+        final String fullPattern = replaceBackSlash(rootDir.getAbsolutePath() + Symbol.SLASH + subPattern);
+
+        FileKit.walkFiles(rootDir, (file -> {
+            final String currentPath = replaceBackSlash(file.getAbsolutePath());
+            if (file.isDirectory()) {
+                // Check if the directory satisfies the pattern's starting rule; if so, continue searching, otherwise
+                // skip.
+                return pathMatcher.matchStart(fullPattern, StringKit.addSuffixIfNot(currentPath, Symbol.SLASH));
+            }
+
+            if (pathMatcher.match(fullPattern, currentPath)) {
+                result.add(new FileResource(file));
+                return true;
+            }
+
+            return false;
+        }));
 
         return result;
     }
@@ -195,58 +240,13 @@ public class ResourceFinder {
     }
 
     /**
-     * Traverses a directory to find files matching the specified sub-pattern.
+     * Replaces backslashes ('\') with forward slashes ('/') in the given path.
      *
-     * @param resource   The file resource representing the root directory.
-     * @param subPattern The sub-pattern to match against files within the directory.
-     * @return A {@link MultiResource} containing all matching files.
+     * @param path The path string to process.
+     * @return The path with backslashes replaced by forward slashes, or the original path if empty.
      */
-    protected MultiResource findInDir(final FileResource resource, final String subPattern) {
-        final MultiResource result = new MultiResource();
-        final File rootDir = resource.getFile();
-        if (!rootDir.exists() || !rootDir.isDirectory() || !rootDir.canRead()) {
-            // Ensure the given file exists, is a directory, and is readable
-            return result;
-        }
-
-        final String fullPattern = replaceBackSlash(rootDir.getAbsolutePath() + Symbol.SLASH + subPattern);
-
-        FileKit.walkFiles(rootDir, (file -> {
-            final String currentPath = replaceBackSlash(file.getAbsolutePath());
-            if (file.isDirectory()) {
-                // Check if the directory satisfies the pattern's starting rule; if so, continue searching, otherwise
-                // skip.
-                return pathMatcher.matchStart(fullPattern, StringKit.addSuffixIfNot(currentPath, Symbol.SLASH));
-            }
-
-            if (pathMatcher.match(fullPattern, currentPath)) {
-                result.add(new FileResource(file));
-                return true;
-            }
-
-            return false;
-        }));
-
-        return result;
-    }
-
-    /**
-     * Determines the root directory from a given location pattern. The root directory is the part of the path that does
-     * not contain any pattern characters. For example, "/WEB-INF/*.xml" returns "/WEB-INF/".
-     *
-     * @param location The location pattern.
-     * @return The root directory path.
-     */
-    protected String determineRootDir(final String location) {
-        final int prefixEnd = location.indexOf(Symbol.C_COLON) + 1;
-        int rootDirEnd = location.length();
-        while (rootDirEnd > prefixEnd && pathMatcher.isPattern(location.substring(prefixEnd, rootDirEnd))) {
-            rootDirEnd = location.lastIndexOf(Symbol.C_SLASH, rootDirEnd - 2) + 1;
-        }
-        if (rootDirEnd == 0) {
-            rootDirEnd = prefixEnd;
-        }
-        return location.substring(0, rootDirEnd);
+    private static String replaceBackSlash(final String path) {
+        return StringKit.isEmpty(path) ? path : path.replace(Symbol.C_BACKSLASH, Symbol.C_SLASH);
     }
 
 }

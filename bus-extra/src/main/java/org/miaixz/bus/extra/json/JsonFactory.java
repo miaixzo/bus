@@ -78,29 +78,6 @@ public class JsonFactory {
     }
 
     /**
-     * Creates a new instance of {@link JsonProvider} based on the JSON engine JARs available on the classpath. It is
-     * recommended to use the singleton instance provided by {@link #get()} for better performance, as this method
-     * creates a new engine instance on each call.
-     *
-     * @return A new {@link JsonProvider} instance.
-     * @throws InternalException if no JSON library (e.g., Jackson, Gson, Fastjson) is found on the classpath.
-     */
-    public static JsonProvider of() {
-        return of("auto");
-    }
-
-    /**
-     * Creates a provider with the requested name. Automatic selection is allowed only when exactly one provider can be
-     * instantiated from the current classpath.
-     *
-     * @param requestedProvider provider name, or {@code auto}
-     * @return selected provider
-     */
-    public static JsonProvider of(String requestedProvider) {
-        return create(requestedProvider);
-    }
-
-    /**
      * Installs the application-wide provider used by {@link #get()} and {@link JsonKit}.
      *
      * @param provider selected provider
@@ -141,6 +118,29 @@ public class JsonFactory {
                 return;
             }
         }
+    }
+
+    /**
+     * Creates a new instance of {@link JsonProvider} based on the JSON engine JARs available on the classpath. It is
+     * recommended to use the singleton instance provided by {@link #get()} for better performance, as this method
+     * creates a new engine instance on each call.
+     *
+     * @return A new {@link JsonProvider} instance.
+     * @throws InternalException if no JSON library (e.g., Jackson, Gson, Fastjson) is found on the classpath.
+     */
+    public static JsonProvider of() {
+        return of("auto");
+    }
+
+    /**
+     * Creates a provider with the requested name. Automatic selection is allowed only when exactly one provider can be
+     * instantiated from the current classpath.
+     *
+     * @param requestedProvider provider name, or {@code auto}
+     * @return selected provider
+     */
+    public static JsonProvider of(String requestedProvider) {
+        return create(requestedProvider);
     }
 
     /**
@@ -191,46 +191,6 @@ public class JsonFactory {
     }
 
     /**
-     * Normalizes a configured provider name and maps the Fastjson2 alias to its canonical provider name.
-     *
-     * @param name configured provider name; {@code null} and blank values mean {@code auto}
-     * @return canonical lower-case provider name
-     */
-    private static String normalize(String name) {
-        String normalized = name == null ? "auto" : StringKit.toLowerCase(name.trim());
-        if (normalized.isEmpty()) {
-            return "auto";
-        }
-        return "fastjson2".equals(normalized) ? "fastjson" : normalized;
-    }
-
-    /**
-     * Validates and normalizes the stable selection key declared by a JSON provider.
-     *
-     * @param provider provider whose selection key is required
-     * @return canonical lower-case provider key
-     * @throws InternalException if the provider returns a null or blank key
-     */
-    private static String providerType(JsonProvider provider) {
-        final String type = provider.type();
-        if (type == null || type.isBlank()) {
-            throw new InternalException(
-                    "JSON provider type must not be null or blank: " + provider.getClass().getName());
-        }
-        return normalize(type);
-    }
-
-    /**
-     * Returns provider names in deterministic alphabetical order for diagnostics.
-     *
-     * @param providers available providers
-     * @return sorted provider names
-     */
-    private static List<String> providerNames(List<JsonProvider> providers) {
-        return providers.stream().map(JsonFactory::providerType).sorted().toList();
-    }
-
-    /**
      * Loads legacy Provider SPI entries independently. Optional JSON engines are intentionally absent from many
      * applications, so a linkage failure in one entry must not prevent later candidates from being inspected.
      *
@@ -258,6 +218,46 @@ public class JsonFactory {
             }
         }
         return new ArrayList<>(providers.values());
+    }
+
+    /**
+     * Normalizes a configured provider name and maps the Fastjson2 alias to its canonical provider name.
+     *
+     * @param name configured provider name; {@code null} and blank values mean {@code auto}
+     * @return canonical lower-case provider name
+     */
+    private static String normalize(String name) {
+        String normalized = name == null ? "auto" : StringKit.toLowerCase(name.trim());
+        if (normalized.isEmpty()) {
+            return "auto";
+        }
+        return "fastjson2".equals(normalized) ? "fastjson" : normalized;
+    }
+
+    /**
+     * Returns provider names in deterministic alphabetical order for diagnostics.
+     *
+     * @param providers available providers
+     * @return sorted provider names
+     */
+    private static List<String> providerNames(List<JsonProvider> providers) {
+        return providers.stream().map(JsonFactory::providerType).sorted().toList();
+    }
+
+    /**
+     * Validates and normalizes the stable selection key declared by a JSON provider.
+     *
+     * @param provider provider whose selection key is required
+     * @return canonical lower-case provider key
+     * @throws InternalException if the provider returns a null or blank key
+     */
+    private static String providerType(JsonProvider provider) {
+        final String type = provider.type();
+        if (type == null || type.isBlank()) {
+            throw new InternalException(
+                    "JSON provider type must not be null or blank: " + provider.getClass().getName());
+        }
+        return normalize(type);
     }
 
     /**

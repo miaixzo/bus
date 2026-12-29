@@ -31,6 +31,39 @@ import org.miaixz.bus.cortex.setting.SettingProvider;
 public interface RolloutStore {
 
     /**
+     * Atomically verifies that the flow policy permits publication and the intent matches. Claims or reuses the exact
+     * publication receipt and enters PUBLISHING. The same request returns the original intent or result. Different
+     * input conflicts with the original request.
+     *
+     * @param context        operation-scoped publisher and idempotent request identity
+     * @param rollout        exact approved workflow identifier
+     * @param edition        expected workflow concurrency counter
+     * @param frozenChecksum checksum of the approved frozen plan
+     * @return workflow bound to the exact claimed or reused publication receipt
+     */
+    Rollout beginPublication(SettingProvider.Context context, String rollout, long edition, String frozenChecksum);
+
+    /**
+     * Deletes only DRAFT with exact edition; submitted records cannot be deleted.
+     *
+     * @param tenant  exact tenant identifier
+     * @param rollout exact draft workflow identifier
+     * @param edition expected workflow concurrency counter
+     */
+    void deleteDraft(String tenant, String rollout, long edition);
+
+    /**
+     * Records failure only for the matching unfinished receipt; cannot overwrite a successful publication.
+     *
+     * @param context   operation-scoped publisher and request identity
+     * @param rollout   exact workflow identifier
+     * @param receipt   exact unfinished publication receipt identifier
+     * @param safeError failure description containing no sensitive values
+     * @return workflow after recording the matching publication failure
+     */
+    Rollout failPublication(SettingProvider.Context context, String rollout, String receipt, String safeError);
+
+    /**
      * Reads one tenant-qualified workflow.
      *
      * @param tenant  exact tenant identifier
@@ -59,15 +92,6 @@ public interface RolloutStore {
     Rollout saveDraft(Rollout draft, Long expectedEdition);
 
     /**
-     * Deletes only DRAFT with exact edition; submitted records cannot be deleted.
-     *
-     * @param tenant  exact tenant identifier
-     * @param rollout exact draft workflow identifier
-     * @param edition expected workflow concurrency counter
-     */
-    void deleteDraft(String tenant, String rollout, long edition);
-
-    /**
      * Atomically rechecks complete Item/Reference/App memberships, editions, application states and active baselines;
      * freezes the plan and transitions DRAFT to REVIEWING.
      *
@@ -84,29 +108,5 @@ public interface RolloutStore {
             long edition,
             Plan.Frozen frozen,
             Plan.ReadSet expected);
-
-    /**
-     * Atomically verifies that the flow policy permits publication and the intent matches. Claims or reuses the exact
-     * publication receipt and enters PUBLISHING. The same request returns the original intent or result. Different
-     * input conflicts with the original request.
-     *
-     * @param context        operation-scoped publisher and idempotent request identity
-     * @param rollout        exact approved workflow identifier
-     * @param edition        expected workflow concurrency counter
-     * @param frozenChecksum checksum of the approved frozen plan
-     * @return workflow bound to the exact claimed or reused publication receipt
-     */
-    Rollout beginPublication(SettingProvider.Context context, String rollout, long edition, String frozenChecksum);
-
-    /**
-     * Records failure only for the matching unfinished receipt; cannot overwrite a successful publication.
-     *
-     * @param context   operation-scoped publisher and request identity
-     * @param rollout   exact workflow identifier
-     * @param receipt   exact unfinished publication receipt identifier
-     * @param safeError failure description containing no sensitive values
-     * @return workflow after recording the matching publication failure
-     */
-    Rollout failPublication(SettingProvider.Context context, String rollout, String receipt, String safeError);
 
 }

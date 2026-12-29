@@ -50,29 +50,6 @@ public class LimitGuard implements GuardRule {
     }
 
     /**
-     * Creates a limit guard.
-     *
-     * @param maxBytes inclusive body limit from 1 byte through 16 MiB
-     * @return new body-length guard
-     */
-    public static LimitGuard of(final long maxBytes) {
-        return new LimitGuard(maxBytes);
-    }
-
-    /**
-     * Validates maximum bytes.
-     *
-     * @param maxBytes candidate inclusive body limit
-     * @return unchanged limit from 1 byte through 16 MiB
-     */
-    private static long validateMaxBytes(final long maxBytes) {
-        Assert.isTrue(
-                maxBytes > 0 && maxBytes <= Builder.BYTES_16_MIB,
-                () -> new ValidateException("Body limit must be between 1 and 16777216"));
-        return maxBytes;
-    }
-
-    /**
      * Checks message body length.
      *
      * @param message non-null message whose declared and payload lengths are compared
@@ -97,6 +74,16 @@ public class LimitGuard implements GuardRule {
     }
 
     /**
+     * Returns rule name.
+     *
+     * @return stable body-limit guard name
+     */
+    @Override
+    public String name() {
+        return Builder.GUARD_BODY_LIMIT_NAME;
+    }
+
+    /**
      * Returns maximum bytes.
      *
      * @return configured inclusive body-length limit
@@ -106,13 +93,26 @@ public class LimitGuard implements GuardRule {
     }
 
     /**
-     * Returns rule name.
+     * Creates a limit guard.
      *
-     * @return stable body-limit guard name
+     * @param maxBytes inclusive body limit from 1 byte through 16 MiB
+     * @return new body-length guard
      */
-    @Override
-    public String name() {
-        return Builder.GUARD_BODY_LIMIT_NAME;
+    public static LimitGuard of(final long maxBytes) {
+        return new LimitGuard(maxBytes);
+    }
+
+    /**
+     * Validates maximum bytes.
+     *
+     * @param maxBytes candidate inclusive body limit
+     * @return unchanged limit from 1 byte through 16 MiB
+     */
+    private static long validateMaxBytes(final long maxBytes) {
+        Assert.isTrue(
+                maxBytes > 0 && maxBytes <= Builder.BYTES_16_MIB,
+                () -> new ValidateException("Body limit must be between 1 and 16777216"));
+        return maxBytes;
     }
 
 }

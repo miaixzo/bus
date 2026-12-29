@@ -123,6 +123,30 @@ public final class ReactiveResponseGuard extends ServerHttpResponseDecorator {
     }
 
     /**
+     * Completes an empty response after validating ownership of its status.
+     *
+     * @return response completion
+     */
+    @Override
+    public Mono<Void> setComplete() {
+        return Mono.defer(() -> blocked() ? reject() : super.setComplete());
+    }
+
+    /**
+     * Adapts ordinary response writes to a Reactor body stream. Flush groups and empty responses retain the delegate's
+     * original behavior.
+     *
+     * @param response response to decorate
+     * @param writer   writes the body to the supplied delegate and signals completion
+     * @return response that delegates each body write to the supplied writer
+     */
+    public static ServerHttpResponseDecorator decorate(
+            ServerHttpResponse response,
+            BiFunctionX<ServerHttpResponse, Flux<? extends DataBuffer>, Mono<Void>> writer) {
+        return new ReactiveResponseGuard(response, null, writer);
+    }
+
+    /**
      * Installs the guard outside routing, filters and exception handling.
      *
      * @param handler  gateway HTTP handler
@@ -156,20 +180,6 @@ public final class ReactiveResponseGuard extends ServerHttpResponseDecorator {
     }
 
     /**
-     * Adapts ordinary response writes to a Reactor body stream. Flush groups and empty responses retain the delegate's
-     * original behavior.
-     *
-     * @param response response to decorate
-     * @param writer   writes the body to the supplied delegate and signals completion
-     * @return response that delegates each body write to the supplied writer
-     */
-    public static ServerHttpResponseDecorator decorate(
-            ServerHttpResponse response,
-            BiFunctionX<ServerHttpResponse, Flux<? extends DataBuffer>, Mono<Void>> writer) {
-        return new ReactiveResponseGuard(response, null, writer);
-    }
-
-    /**
      * Permits the selected public error response to use its protocol writer.
      *
      * @param response exchange response, potentially wrapped by another filter
@@ -200,6 +210,16 @@ public final class ReactiveResponseGuard extends ServerHttpResponseDecorator {
     }
 
     /**
+     * Determines whether the first public write would bypass the error boundary.
+     *
+     * @return whether a fallback is required
+     */
+    private boolean blocked() {
+        var status = getStatusCode();
+        return writer == null && !this.approved && !isCommitted() && status != null && status.isError();
+    }
+
+    /**
      * Releases an already-produced buffer and cancels the rejected body without draining an arbitrary stream.
      *
      * @param body rejected body publisher
@@ -208,6 +228,30 @@ public final class ReactiveResponseGuard extends ServerHttpResponseDecorator {
     private static Mono<Void> discard(Flux<? extends DataBuffer> body) {
         return body.take(1).doOnNext(DataBuffers::release).doOnDiscard(DataBuffer.class, DataBuffers::release).then()
                 .timeout(Duration.ofSeconds(1), Mono.empty()).onErrorResume(failure -> Mono.empty());
+    }
+
+    /**
+     * Discards unapproved response metadata and renders only the verified error status.
+     *
+     * @return completion of the safe error response
+     */
+    private Mono<Void> reject() {
+        return fallback.apply(getStatusCode());
+    }
+
+    /**
+     * Adapts a WebFlux body or flush group without collecting buffers or subscribing ahead of the writer.
+     *
+     * @param source body supplied by the HTTP response contract
+     * @param <T>    buffer or flush group element type
+     * @return lazily consumed stream
+     */
+    private static <T> Flux<T> stream(Object source) {
+        var adapter = ReactiveAdapterRegistry.getSharedInstance().getAdapter(null, source);
+        if (adapter == null) {
+            throw new IllegalArgumentException("Unsupported reactive response body");
+        }
+        return Flux.from(adapter.<T>toPublisher(source));
     }
 
     /**
@@ -247,50 +291,6 @@ public final class ReactiveResponseGuard extends ServerHttpResponseDecorator {
             }
         }
         return MethodInvoker.invokeExact(super.getDelegate(), method, args);
-    }
-
-    /**
-     * Adapts a WebFlux body or flush group without collecting buffers or subscribing ahead of the writer.
-     *
-     * @param source body supplied by the HTTP response contract
-     * @param <T>    buffer or flush group element type
-     * @return lazily consumed stream
-     */
-    private static <T> Flux<T> stream(Object source) {
-        var adapter = ReactiveAdapterRegistry.getSharedInstance().getAdapter(null, source);
-        if (adapter == null) {
-            throw new IllegalArgumentException("Unsupported reactive response body");
-        }
-        return Flux.from(adapter.<T>toPublisher(source));
-    }
-
-    /**
-     * Completes an empty response after validating ownership of its status.
-     *
-     * @return response completion
-     */
-    @Override
-    public Mono<Void> setComplete() {
-        return Mono.defer(() -> blocked() ? reject() : super.setComplete());
-    }
-
-    /**
-     * Determines whether the first public write would bypass the error boundary.
-     *
-     * @return whether a fallback is required
-     */
-    private boolean blocked() {
-        var status = getStatusCode();
-        return writer == null && !this.approved && !isCommitted() && status != null && status.isError();
-    }
-
-    /**
-     * Discards unapproved response metadata and renders only the verified error status.
-     *
-     * @return completion of the safe error response
-     */
-    private Mono<Void> reject() {
-        return fallback.apply(getStatusCode());
     }
 
 }

@@ -67,24 +67,6 @@ public enum Signing {
     }
 
     /**
-     * Resolves a request-signing mode from its stable numeric code.
-     *
-     * @param code persisted signing code
-     * @return resolved mode
-     * @throws IllegalArgumentException when the code is missing or unsupported
-     */
-    public static Signing of(Integer code) {
-        if (code == null) {
-            throw new IllegalArgumentException("Signing must be configured");
-        }
-        Signing signing = EnumKit.getBy(Signing.class, candidate -> candidate.code == code);
-        if (signing == null) {
-            throw new IllegalArgumentException("Unsupported signing code: " + code);
-        }
-        return signing;
-    }
-
-    /**
      * Returns the stable numeric code persisted by assets.
      *
      * @return signing code
@@ -100,6 +82,24 @@ public enum Signing {
      */
     public String key() {
         return key;
+    }
+
+    /**
+     * Resolves a request-signing mode from its stable numeric code.
+     *
+     * @param code persisted signing code
+     * @return resolved mode
+     * @throws IllegalArgumentException when the code is missing or unsupported
+     */
+    public static Signing of(Integer code) {
+        if (code == null) {
+            throw new IllegalArgumentException("Signing must be configured");
+        }
+        Signing signing = EnumKit.getBy(Signing.class, candidate -> candidate.code == code);
+        if (signing == null) {
+            throw new IllegalArgumentException("Unsupported signing code: " + code);
+        }
+        return signing;
     }
 
     /**

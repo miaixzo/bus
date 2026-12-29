@@ -41,16 +41,6 @@ public class LineConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Line platform key.
-     *
-     * @return stable Line platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return LineManifest.ID;
-    }
-
-    /**
      * Binds the Line manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -61,6 +51,16 @@ public class LineConnector implements VendorConnector {
                 new LineManifest(),
                 VendorRegistry.options(LineOptions::new),
                 List.of(VendorRegistry.adapter(LineManifest.class, LineSourceAdapter::new, LineManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable Line platform key.
+     *
+     * @return stable Line platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return LineManifest.ID;
     }
 
 }

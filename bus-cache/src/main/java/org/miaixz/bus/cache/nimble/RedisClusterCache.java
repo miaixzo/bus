@@ -108,55 +108,99 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
     }
 
     /**
-     * Creates a cache backed by a Redis cluster client.
-     *
-     * @param client     cluster client owned by the cache
-     * @param serializer serializer for cached values
-     * @param executor   caller-owned executor, or {@code null} for synchronous access
-     * @param <K>        key type
-     * @param <V>        value type
-     * @return a cache that closes the supplied cluster client on shutdown
+     * Flushes all data from the cluster.
+     * <p>
+     * <strong>Warning:</strong> This clears every key across all cluster nodes. Use {@code scan() + remove()} if only a
+     * specific key prefix should be removed. To shut down the cluster connection use {@link #close()}.
+     * </p>
      */
-    public static <K, V> RedisClusterCache<K, V> of(
-            RedisClusterClient client,
-            Serializer serializer,
-            Executor executor) {
-        return new RedisClusterCache<>(client, serializer, executor);
+    @Override
+    public void clear() {
+        Logger.info(true, "Cache", "Redis cluster cache clear started");
+        jedisCluster.flushDB();
+        Logger.info(false, "Cache", "Redis cluster cache clear completed");
     }
 
     /**
-     * Encodes one non-null cluster key without imposing a hash-tag layout.
-     *
-     * @param key cluster cache key
-     * @return UTF-8 key bytes
+     * Closes the owned client. A managed callback returns without waiting for pending asynchronous work, even when
+     * different executors share a worker. Other callers wait for release.
      */
-    private static byte[] keyBytes(Object key) {
-        return Objects.requireNonNull(key, "key").toString().getBytes(Charset.UTF_8);
+    @PreDestroy
+    @Override
+    public void close() {
+        lifecycle.close();
     }
 
     /**
-     * Validates the positive TTL required by atomic create and replace.
+     * Atomically creates one cluster entry with NX and PX semantics.
+     * <p>
+     * This command addresses exactly one key. A Redis hash tag is therefore optional and remains a caller-controlled
+     * routing choice; the cache does not force unrelated keys into one cluster slot.
+     * </p>
      *
-     * @param ttlMillis time to live in milliseconds
+     * @param key       cache key
+     * @param value     cache value
+     * @param ttlMillis positive time to live in milliseconds
+     * @return stage containing whether the entry was created
      */
-    private static void requirePositiveTtl(long ttlMillis) {
-        if (ttlMillis <= 0L) {
-            throw new IllegalArgumentException("ttlMillis must be greater than zero");
+    @Override
+    public CompletionStage<Boolean> create(K key, V value, long ttlMillis) {
+        if (!lifecycle.asynchronous()) {
+            return CacheX.super.create(key, value, ttlMillis);
         }
+        requirePositiveTtl(ttlMillis);
+        byte[] keyBytes = keyBytes(key);
+        byte[] valueBytes = serializer.serialize(copyValue(Objects.requireNonNull(value, "value")));
+        return lifecycle
+                .submit(() -> jedisCluster.set(keyBytes, valueBytes, SetParams.setParams().nx().px(ttlMillis)) != null);
     }
 
     /**
-     * Copies mutable byte arrays while preserving other value types.
+     * Atomically deletes one cluster entry.
      *
-     * @param value source value
-     * @param <T>   value type
-     * @return defensive byte-array copy or the original non-array value
+     * @param key cache key
+     * @return stage containing whether an entry was deleted
      */
-    private static <T> T copyValue(T value) {
-        if (value instanceof byte[] bytes) {
-            return (T) Arrays.copyOf(bytes, bytes.length);
+    @Override
+    public CompletionStage<Boolean> delete(K key) {
+        if (!lifecycle.asynchronous()) {
+            return CacheX.super.delete(key);
         }
-        return value;
+        byte[] keyBytes = keyBytes(key);
+        return lifecycle.submit(() -> jedisCluster.del(keyBytes) == 1L);
+    }
+
+    /**
+     * Reads and deserializes one cluster entry at its owning slot.
+     *
+     * @param key cache key
+     * @return stage containing a defensive value copy or {@code null}
+     */
+    @Override
+    public CompletionStage<V> get(K key) {
+        if (!lifecycle.asynchronous()) {
+            return CacheX.super.get(key);
+        }
+        byte[] keyBytes = keyBytes(key);
+        return lifecycle.submit(() -> {
+            byte[] value = jedisCluster.get(keyBytes);
+            return value == null ? null : copyValue(serializer.deserialize(value));
+        });
+    }
+
+    /**
+     * Atomically increments the counter stored at the given key and returns the new value.
+     * <p>
+     * Uses the Redis {@code INCR} command. If the key does not exist it is created with value {@code 0} and then
+     * incremented, returning {@code 1}. The counter has no TTL and persists until explicitly removed.
+     * </p>
+     *
+     * @param key the counter key
+     * @return the new counter value after increment
+     */
+    @Override
+    public long increment(K key) {
+        return jedisCluster.incr(key.toString());
     }
 
     /**
@@ -169,27 +213,6 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
     public V read(K key) {
         byte[] bytes = jedisCluster.get(key.toString().getBytes());
         return serializer.deserialize(bytes);
-    }
-
-    /**
-     * Writes a single key-value pair to the cache with a specified expiration.
-     * <p>
-     * Uses {@code SET} with {@code PX} for millisecond precision. When {@code expire} is {@link CacheExpire#FOREVER} a
-     * plain {@code SET} without expiry is issued instead.
-     * </p>
-     *
-     * @param key    The key to write. It is converted to a string.
-     * @param value  The value to be serialized and stored.
-     * @param expire The expiration time in milliseconds. If {@link CacheExpire#FOREVER}, the key will not expire.
-     */
-    @Override
-    public void write(K key, V value, long expire) {
-        byte[] bytes = serializer.serialize(value);
-        if (expire == CacheExpire.FOREVER) {
-            jedisCluster.set(key.toString().getBytes(), bytes);
-        } else {
-            jedisCluster.set(key.toString().getBytes(), bytes, SetParams.setParams().px(expire));
-        }
     }
 
     /**
@@ -212,31 +235,6 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
     }
 
     /**
-     * Writes multiple key-value pairs to the cache in a batch.
-     * <p>
-     * If `expire` is {@link CacheExpire#FOREVER}, this method attempts to use `MSET`, which is not supported across
-     * different slots in Redis Cluster and will fail. Otherwise, it iterates and performs a {@code SET} with {@code PX}
-     * for each key individually.
-     * </p>
-     *
-     * @param keyValueMap A map of key-value pairs to store.
-     * @param expire      The expiration time in milliseconds.
-     */
-    @Override
-    public void write(Map<K, V> keyValueMap, long expire) {
-        if (keyValueMap.isEmpty()) {
-            return;
-        }
-        if (expire == CacheExpire.FOREVER) {
-            jedisCluster.mset(Builder.toByteArray((Map<String, Object>) keyValueMap, this.serializer));
-        } else {
-            for (Map.Entry<K, V> entry : keyValueMap.entrySet()) {
-                write(entry.getKey(), entry.getValue(), expire);
-            }
-        }
-    }
-
-    /**
      * Removes entries from the cache.
      * <p>
      * Redis Cluster does not support multi-key {@code DEL} across different hash slots, so keys are deleted
@@ -256,32 +254,55 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
     }
 
     /**
-     * Flushes all data from the cluster.
-     * <p>
-     * <strong>Warning:</strong> This clears every key across all cluster nodes. Use {@code scan() + remove()} if only a
-     * specific key prefix should be removed. To shut down the cluster connection use {@link #close()}.
-     * </p>
+     * Refreshes the TTL of an existing entry using the Redis {@code PEXPIRE} command.
+     *
+     * @param key    the key whose TTL to refresh
+     * @param expire the new expiration time in milliseconds
+     * @return {@code true} if the TTL was set; {@code false} if the key does not exist
      */
     @Override
-    public void clear() {
-        Logger.info(true, "Cache", "Redis cluster cache clear started");
-        jedisCluster.flushDB();
-        Logger.info(false, "Cache", "Redis cluster cache clear completed");
+    public boolean renew(K key, long expire) {
+        boolean renewed = jedisCluster.pexpire(key.toString(), expire) == 1L;
+        Logger.debug(
+                false,
+                "Cache",
+                "Redis cluster cache ttl renewed: keyPresent={}, expireMs={}, renewed={}",
+                key != null,
+                expire,
+                renewed);
+        return renewed;
     }
 
     /**
-     * Atomically increments the counter stored at the given key and returns the new value.
+     * Atomically replaces one cluster entry whose serialized value equals the expected value.
      * <p>
-     * Uses the Redis {@code INCR} command. If the key does not exist it is created with value {@code 0} and then
-     * incremented, returning {@code 1}. The counter has no TTL and persists until explicitly removed.
+     * The compare-and-replace script uses only {@code KEYS[1]}, so Redis Cluster can route it without requiring a
+     * shared hash tag.
      * </p>
      *
-     * @param key the counter key
-     * @return the new counter value after increment
+     * @param key       cache key
+     * @param expected  expected cache value
+     * @param update    replacement cache value
+     * @param ttlMillis positive replacement time to live in milliseconds
+     * @return stage containing whether the entry was replaced
      */
     @Override
-    public long increment(K key) {
-        return jedisCluster.incr(key.toString());
+    public CompletionStage<Boolean> replace(K key, V expected, V update, long ttlMillis) {
+        if (!lifecycle.asynchronous()) {
+            return CacheX.super.replace(key, expected, update, ttlMillis);
+        }
+        requirePositiveTtl(ttlMillis);
+        byte[] keyBytes = keyBytes(key);
+        byte[] expectedBytes = serializer.serialize(copyValue(Objects.requireNonNull(expected, "expected")));
+        byte[] updateBytes = serializer.serialize(copyValue(Objects.requireNonNull(update, "update")));
+        byte[] ttlBytes = Long.toString(ttlMillis).getBytes(Charset.US_ASCII);
+        return lifecycle.submit(() -> {
+            byte[] script = ("if redis.call('GET', KEYS[1]) == ARGV[1] then "
+                    + "redis.call('SET', KEYS[1], ARGV[2], 'PX', ARGV[3]); return 1 else return 0 end")
+                            .getBytes(Charset.UTF_8);
+            return Long.valueOf(1L).equals(
+                    jedisCluster.eval(script, List.of(keyBytes), List.of(expectedBytes, updateBytes, ttlBytes)));
+        });
     }
 
     /**
@@ -321,50 +342,6 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
     }
 
     /**
-     * Refreshes the TTL of an existing entry using the Redis {@code PEXPIRE} command.
-     *
-     * @param key    the key whose TTL to refresh
-     * @param expire the new expiration time in milliseconds
-     * @return {@code true} if the TTL was set; {@code false} if the key does not exist
-     */
-    @Override
-    public boolean renew(K key, long expire) {
-        boolean renewed = jedisCluster.pexpire(key.toString(), expire) == 1L;
-        Logger.debug(
-                false,
-                "Cache",
-                "Redis cluster cache ttl renewed: keyPresent={}, expireMs={}, renewed={}",
-                key != null,
-                expire,
-                renewed);
-        return renewed;
-    }
-
-    /**
-     * Atomically creates one cluster entry with NX and PX semantics.
-     * <p>
-     * This command addresses exactly one key. A Redis hash tag is therefore optional and remains a caller-controlled
-     * routing choice; the cache does not force unrelated keys into one cluster slot.
-     * </p>
-     *
-     * @param key       cache key
-     * @param value     cache value
-     * @param ttlMillis positive time to live in milliseconds
-     * @return stage containing whether the entry was created
-     */
-    @Override
-    public CompletionStage<Boolean> create(K key, V value, long ttlMillis) {
-        if (!lifecycle.asynchronous()) {
-            return CacheX.super.create(key, value, ttlMillis);
-        }
-        requirePositiveTtl(ttlMillis);
-        byte[] keyBytes = keyBytes(key);
-        byte[] valueBytes = serializer.serialize(copyValue(Objects.requireNonNull(value, "value")));
-        return lifecycle
-                .submit(() -> jedisCluster.set(keyBytes, valueBytes, SetParams.setParams().nx().px(ttlMillis)) != null);
-    }
-
-    /**
      * Reports whether a caller-owned executor was supplied for the complete atomic command set.
      *
      * @return {@code true} when asynchronous atomic operations are configured
@@ -372,24 +349,6 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
     @Override
     public boolean supports() {
         return lifecycle.asynchronous();
-    }
-
-    /**
-     * Reads and deserializes one cluster entry at its owning slot.
-     *
-     * @param key cache key
-     * @return stage containing a defensive value copy or {@code null}
-     */
-    @Override
-    public CompletionStage<V> get(K key) {
-        if (!lifecycle.asynchronous()) {
-            return CacheX.super.get(key);
-        }
-        byte[] keyBytes = keyBytes(key);
-        return lifecycle.submit(() -> {
-            byte[] value = jedisCluster.get(keyBytes);
-            return value == null ? null : copyValue(serializer.deserialize(value));
-        });
     }
 
     /**
@@ -411,50 +370,49 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
     }
 
     /**
-     * Atomically replaces one cluster entry whose serialized value equals the expected value.
+     * Writes a single key-value pair to the cache with a specified expiration.
      * <p>
-     * The compare-and-replace script uses only {@code KEYS[1]}, so Redis Cluster can route it without requiring a
-     * shared hash tag.
+     * Uses {@code SET} with {@code PX} for millisecond precision. When {@code expire} is {@link CacheExpire#FOREVER} a
+     * plain {@code SET} without expiry is issued instead.
      * </p>
      *
-     * @param key       cache key
-     * @param expected  expected cache value
-     * @param update    replacement cache value
-     * @param ttlMillis positive replacement time to live in milliseconds
-     * @return stage containing whether the entry was replaced
+     * @param key    The key to write. It is converted to a string.
+     * @param value  The value to be serialized and stored.
+     * @param expire The expiration time in milliseconds. If {@link CacheExpire#FOREVER}, the key will not expire.
      */
     @Override
-    public CompletionStage<Boolean> replace(K key, V expected, V update, long ttlMillis) {
-        if (!lifecycle.asynchronous()) {
-            return CacheX.super.replace(key, expected, update, ttlMillis);
+    public void write(K key, V value, long expire) {
+        byte[] bytes = serializer.serialize(value);
+        if (expire == CacheExpire.FOREVER) {
+            jedisCluster.set(key.toString().getBytes(), bytes);
+        } else {
+            jedisCluster.set(key.toString().getBytes(), bytes, SetParams.setParams().px(expire));
         }
-        requirePositiveTtl(ttlMillis);
-        byte[] keyBytes = keyBytes(key);
-        byte[] expectedBytes = serializer.serialize(copyValue(Objects.requireNonNull(expected, "expected")));
-        byte[] updateBytes = serializer.serialize(copyValue(Objects.requireNonNull(update, "update")));
-        byte[] ttlBytes = Long.toString(ttlMillis).getBytes(Charset.US_ASCII);
-        return lifecycle.submit(() -> {
-            byte[] script = ("if redis.call('GET', KEYS[1]) == ARGV[1] then "
-                    + "redis.call('SET', KEYS[1], ARGV[2], 'PX', ARGV[3]); return 1 else return 0 end")
-                            .getBytes(Charset.UTF_8);
-            return Long.valueOf(1L).equals(
-                    jedisCluster.eval(script, List.of(keyBytes), List.of(expectedBytes, updateBytes, ttlBytes)));
-        });
     }
 
     /**
-     * Atomically deletes one cluster entry.
+     * Writes multiple key-value pairs to the cache in a batch.
+     * <p>
+     * If `expire` is {@link CacheExpire#FOREVER}, this method attempts to use `MSET`, which is not supported across
+     * different slots in Redis Cluster and will fail. Otherwise, it iterates and performs a {@code SET} with {@code PX}
+     * for each key individually.
+     * </p>
      *
-     * @param key cache key
-     * @return stage containing whether an entry was deleted
+     * @param keyValueMap A map of key-value pairs to store.
+     * @param expire      The expiration time in milliseconds.
      */
     @Override
-    public CompletionStage<Boolean> delete(K key) {
-        if (!lifecycle.asynchronous()) {
-            return CacheX.super.delete(key);
+    public void write(Map<K, V> keyValueMap, long expire) {
+        if (keyValueMap.isEmpty()) {
+            return;
         }
-        byte[] keyBytes = keyBytes(key);
-        return lifecycle.submit(() -> jedisCluster.del(keyBytes) == 1L);
+        if (expire == CacheExpire.FOREVER) {
+            jedisCluster.mset(Builder.toByteArray((Map<String, Object>) keyValueMap, this.serializer));
+        } else {
+            for (Map.Entry<K, V> entry : keyValueMap.entrySet()) {
+                write(entry.getKey(), entry.getValue(), expire);
+            }
+        }
     }
 
     /**
@@ -468,13 +426,55 @@ public class RedisClusterCache<K, V> implements CacheX<K, V>, AutoCloseable {
     }
 
     /**
-     * Closes the owned client. A managed callback returns without waiting for pending asynchronous work, even when
-     * different executors share a worker. Other callers wait for release.
+     * Creates a cache backed by a Redis cluster client.
+     *
+     * @param client     cluster client owned by the cache
+     * @param serializer serializer for cached values
+     * @param executor   caller-owned executor, or {@code null} for synchronous access
+     * @param <K>        key type
+     * @param <V>        value type
+     * @return a cache that closes the supplied cluster client on shutdown
      */
-    @PreDestroy
-    @Override
-    public void close() {
-        lifecycle.close();
+    public static <K, V> RedisClusterCache<K, V> of(
+            RedisClusterClient client,
+            Serializer serializer,
+            Executor executor) {
+        return new RedisClusterCache<>(client, serializer, executor);
+    }
+
+    /**
+     * Copies mutable byte arrays while preserving other value types.
+     *
+     * @param value source value
+     * @param <T>   value type
+     * @return defensive byte-array copy or the original non-array value
+     */
+    private static <T> T copyValue(T value) {
+        if (value instanceof byte[] bytes) {
+            return (T) Arrays.copyOf(bytes, bytes.length);
+        }
+        return value;
+    }
+
+    /**
+     * Encodes one non-null cluster key without imposing a hash-tag layout.
+     *
+     * @param key cluster cache key
+     * @return UTF-8 key bytes
+     */
+    private static byte[] keyBytes(Object key) {
+        return Objects.requireNonNull(key, "key").toString().getBytes(Charset.UTF_8);
+    }
+
+    /**
+     * Validates the positive TTL required by atomic create and replace.
+     *
+     * @param ttlMillis time to live in milliseconds
+     */
+    private static void requirePositiveTtl(long ttlMillis) {
+        if (ttlMillis <= 0L) {
+            throw new IllegalArgumentException("ttlMillis must be greater than zero");
+        }
     }
 
 }

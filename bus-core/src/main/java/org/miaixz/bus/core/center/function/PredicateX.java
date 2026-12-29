@@ -37,6 +37,32 @@ import org.miaixz.bus.core.xyz.ExceptionKit;
 public interface PredicateX<T> extends Predicate<T>, Serializable {
 
     /**
+     * Returns a composed predicate that represents a short-circuiting logical AND of this predicate and another. If
+     * this predicate is {@code false}, the other predicate is not evaluated.
+     *
+     * @param other A predicate that will be logically ANDed with this predicate.
+     * @return A composed predicate that represents a short-circuiting logical AND of this predicate and the
+     *         {@code other} predicate.
+     * @throws NullPointerException If {@code other} is {@code null}.
+     */
+    default PredicateX<T> and(final PredicateX<? super T> other) {
+        Objects.requireNonNull(other);
+        return t -> test(t) && other.test(t);
+    }
+
+    /**
+     * Returns a predicate that tests if the input argument is equal to the target object.
+     *
+     * @param <T>       The type of the input to the predicate.
+     * @param targetRef The target object reference for comparison, which may be null.
+     * @return A {@code PredicateX} that tests if the input argument is equal to the target object.
+     */
+    static <T> PredicateX<T> isEqual(final Object... targetRef) {
+        return (null == targetRef) ? Objects::isNull
+                : object -> Stream.of(targetRef).allMatch(target -> target.equals(object));
+    }
+
+    /**
      * Combines multiple {@code PredicateX} instances to perform a short-circuiting logical AND operation.
      *
      * @param predicates An array of {@code PredicateX} instances to combine.
@@ -58,58 +84,6 @@ public interface PredicateX<T> extends Predicate<T>, Serializable {
     @SafeVarargs
     static <T> PredicateX<T> multiOr(final PredicateX<T>... predicates) {
         return Stream.of(predicates).reduce(PredicateX::or).orElseGet(() -> o -> false);
-    }
-
-    /**
-     * Returns a predicate that tests if the input argument is equal to the target object.
-     *
-     * @param <T>       The type of the input to the predicate.
-     * @param targetRef The target object reference for comparison, which may be null.
-     * @return A {@code PredicateX} that tests if the input argument is equal to the target object.
-     */
-    static <T> PredicateX<T> isEqual(final Object... targetRef) {
-        return (null == targetRef) ? Objects::isNull
-                : object -> Stream.of(targetRef).allMatch(target -> target.equals(object));
-    }
-
-    /**
-     * Evaluates this predicate on the given argument, potentially throwing an exception.
-     *
-     * @param t The input argument.
-     * @return {@code true} if the input argument matches the predicate, otherwise {@code false}.
-     * @throws Throwable Any throwable exception that might occur during the evaluation.
-     */
-    boolean testing(T t) throws Throwable;
-
-    /**
-     * Evaluates this predicate on the given argument, automatically handling checked exceptions by wrapping them in a
-     * {@link RuntimeException}.
-     *
-     * @param t The input argument.
-     * @return {@code true} if the input argument matches the predicate, otherwise {@code false}.
-     * @throws RuntimeException A wrapped runtime exception if a checked exception occurs.
-     */
-    @Override
-    default boolean test(final T t) {
-        try {
-            return testing(t);
-        } catch (final Throwable e) {
-            throw ExceptionKit.wrapRuntime(e);
-        }
-    }
-
-    /**
-     * Returns a composed predicate that represents a short-circuiting logical AND of this predicate and another. If
-     * this predicate is {@code false}, the other predicate is not evaluated.
-     *
-     * @param other A predicate that will be logically ANDed with this predicate.
-     * @return A composed predicate that represents a short-circuiting logical AND of this predicate and the
-     *         {@code other} predicate.
-     * @throws NullPointerException If {@code other} is {@code null}.
-     */
-    default PredicateX<T> and(final PredicateX<? super T> other) {
-        Objects.requireNonNull(other);
-        return t -> test(t) && other.test(t);
     }
 
     /**
@@ -135,5 +109,31 @@ public interface PredicateX<T> extends Predicate<T>, Serializable {
         Objects.requireNonNull(other);
         return t -> test(t) || other.test(t);
     }
+
+    /**
+     * Evaluates this predicate on the given argument, automatically handling checked exceptions by wrapping them in a
+     * {@link RuntimeException}.
+     *
+     * @param t The input argument.
+     * @return {@code true} if the input argument matches the predicate, otherwise {@code false}.
+     * @throws RuntimeException A wrapped runtime exception if a checked exception occurs.
+     */
+    @Override
+    default boolean test(final T t) {
+        try {
+            return testing(t);
+        } catch (final Throwable e) {
+            throw ExceptionKit.wrapRuntime(e);
+        }
+    }
+
+    /**
+     * Evaluates this predicate on the given argument, potentially throwing an exception.
+     *
+     * @param t The input argument.
+     * @return {@code true} if the input argument matches the predicate, otherwise {@code false}.
+     * @throws Throwable Any throwable exception that might occur during the evaluation.
+     */
+    boolean testing(T t) throws Throwable;
 
 }

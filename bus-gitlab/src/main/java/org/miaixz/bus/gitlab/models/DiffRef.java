@@ -58,6 +58,17 @@ public class DiffRef implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the base sha.
      *
      * @return the result
@@ -65,16 +76,6 @@ public class DiffRef implements Serializable {
 
     public String getBaseSha() {
         return baseSha;
-    }
-
-    /**
-     * Sets the base sha.
-     *
-     * @param baseSha the base sha value
-     */
-
-    public void setBaseSha(final String baseSha) {
-        this.baseSha = baseSha;
     }
 
     /**
@@ -88,16 +89,6 @@ public class DiffRef implements Serializable {
     }
 
     /**
-     * Sets the head sha.
-     *
-     * @param headSha the head sha value
-     */
-
-    public void setHeadSha(final String headSha) {
-        this.headSha = headSha;
-    }
-
-    /**
      * Returns the start sha.
      *
      * @return the result
@@ -108,6 +99,26 @@ public class DiffRef implements Serializable {
     }
 
     /**
+     * Sets the base sha.
+     *
+     * @param baseSha the base sha value
+     */
+
+    public void setBaseSha(final String baseSha) {
+        this.baseSha = baseSha;
+    }
+
+    /**
+     * Sets the head sha.
+     *
+     * @param headSha the head sha value
+     */
+
+    public void setHeadSha(final String headSha) {
+        this.headSha = headSha;
+    }
+
+    /**
      * Sets the start sha.
      *
      * @param startSha the start sha value
@@ -115,17 +126,6 @@ public class DiffRef implements Serializable {
 
     public void setStartSha(final String startSha) {
         this.startSha = startSha;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

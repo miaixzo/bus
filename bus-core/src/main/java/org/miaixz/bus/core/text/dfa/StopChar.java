@@ -359,6 +359,16 @@ public class StopChar {
     }
 
     /**
+     * Checks if the given character is not a stop character (i.e., it is a valid character for processing).
+     *
+     * @param ch The character to check.
+     * @return {@code true} if the character is not a stop character, {@code false} otherwise.
+     */
+    public static boolean isNotStopChar(final char ch) {
+        return !isStopChar(ch);
+    }
+
+    /**
      * Checks if the given character is a stop character. Stop characters are typically ignored during text processing.
      *
      * @param ch The character to check.
@@ -367,16 +377,6 @@ public class StopChar {
      */
     public static boolean isStopChar(final char ch) {
         return Character.isWhitespace(ch) || STOP_WORD.contains(ch);
-    }
-
-    /**
-     * Checks if the given character is not a stop character (i.e., it is a valid character for processing).
-     *
-     * @param ch The character to check.
-     * @return {@code true} if the character is not a stop character, {@code false} otherwise.
-     */
-    public static boolean isNotStopChar(final char ch) {
-        return !isStopChar(ch);
     }
 
 }

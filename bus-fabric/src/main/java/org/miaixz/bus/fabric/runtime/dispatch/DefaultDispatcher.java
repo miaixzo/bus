@@ -154,175 +154,29 @@ final class DefaultDispatcher implements Dispatcher {
     }
 
     /**
-     * Creates a production dispatcher.
+     * Starts a tagged background activity.
      *
-     * @param observer event observer receiving dispatcher failures
-     * @return dispatcher
-     */
-    static DefaultDispatcher create(final EventObserver observer) {
-        return new DefaultDispatcher(new DispatchQueue(DispatchLimit.defaults()), DispatchWorker.create(),
-                ThreadKit.newScheduledExecutor(Normal._1), createBackgroundExecutor(), observer);
-    }
-
-    /**
-     * Fails a queued handle through the required running transition.
-     *
-     * @param handle queued handle to transition through failure
-     * @param cause  original failure
-     */
-    private static void failQueued(final DispatchHandle handle, final Throwable cause) {
-        if (handle.markRunning()) {
-            handle.fail(cause);
-        }
-    }
-
-    /**
-     * Fails a running handle while tolerating a concurrent terminal winner.
-     *
-     * @param handle running handle to fail
-     * @param cause  original failure
-     */
-    private static void failRunning(final DispatchHandle handle, final Throwable cause) {
-        if (handle.state() != State.RUNNING) {
-            return;
-        }
-        try {
-            handle.fail(cause);
-        } catch (final StatefulException ignored) {
-            // Another terminal transition won.
-        }
-    }
-
-    /**
-     * Summarizes the leading stack frames of a running dispatch thread.
-     *
-     * @param runner dispatch thread, or {@code null} when no task is running
-     * @return compact stack summary or thread-state marker
-     */
-    private static String topFrame(final Thread runner) {
-        if (runner == null)
-            return "not-running";
-        final StackTraceElement[] stack = runner.getStackTrace();
-        if (stack.length == 0)
-            return runner.getState().name();
-        return Arrays.stream(stack).limit(12L).map(StackTraceElement::toString).collect(Collectors.joining("<-"));
-    }
-
-    /**
-     * Waits for one executor without direct thread sleeping.
-     *
-     * @param executor executor whose termination is awaited
-     * @param name     resource name
-     */
-    private static void awaitTermination(final ExecutorService executor, final String name) {
-        final long start = System.nanoTime();
-        while (!executor.isTerminated()) {
-            if (System.nanoTime() - start >= CLOSE_WAIT_NANOS) {
-                throw new StatefulException(name + " did not stop in time");
-            }
-            if (!ThreadKit.sleep(Normal._1)) {
-                throw new StatefulException("Interrupted while closing " + StringKit.toLowerCase(name));
-            }
-        }
-    }
-
-    /**
-     * Creates the dedicated virtual-thread background executor.
-     *
-     * @return executor
-     */
-    private static ExecutorService createBackgroundExecutor() {
-        return Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("fabric-background-", Normal._0).factory());
-    }
-
-    /**
-     * Unwraps one completion wrapper.
-     *
-     * @param cause failure that may wrap the original cause
-     * @return original cause
-     */
-    private static Throwable unwrap(final Throwable cause) {
-        return cause instanceof CompletionException completion && completion.getCause() != null ? completion.getCause()
-                : cause;
-    }
-
-    /**
-     * Aggregates cleanup failures.
-     *
-     * @param failure current failure
-     * @param next    next failure
-     * @return primary failure
-     */
-    private static RuntimeException append(final RuntimeException failure, final RuntimeException next) {
-        if (failure == null) {
-            return next;
-        }
-        if (failure != next) {
-            failure.addSuppressed(next);
-        }
-        return failure;
-    }
-
-    /**
-     * Validates required references.
-     *
-     * @param value reference to validate
-     * @param name  diagnostic parameter name
-     * @param <T>   value type
-     * @return the validated reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
-     * Returns lifecycle state.
-     *
-     * @return state
-     */
-    public State state() {
-        return scope.state();
-    }
-
-    /**
-     * Runs one short runnable.
-     *
-     * @param key      serialization key for the queued work
-     * @param runnable action to execute
-     * @return completion future
+     * @param key      ownership key recorded for the background activity
+     * @param tag      cancellation tag associated with the handle
+     * @param activity long-running activity to start
+     * @return handle
      */
     @Override
-    public CompletableFuture<Void> run(final String key, final Runnable runnable) {
-        final Runnable current = require(runnable, "Runnable");
-        return enqueue(key, Activity.of(key, current)).future();
+    public DispatchHandle background(final String key, final Object tag, final Activity activity) {
+        return startBackground(key, tag, activity, false);
     }
 
     /**
-     * Runs one short supplier.
+     * Starts a tagged background activity on a dedicated platform thread.
      *
-     * @param key      serialization key for the queued work
-     * @param supplier value-producing action to execute
-     * @param <T>      result type
-     * @return result future
+     * @param key      ownership key recorded for the background activity
+     * @param tag      cancellation tag associated with the handle
+     * @param activity long-running activity to start
+     * @return handle
      */
     @Override
-    public <T> CompletableFuture<T> supply(final String key, final SupplierX<T> supplier) {
-        final SupplierX<T> current = require(supplier, "Supplier");
-        final CompletableFuture<T> result = new CompletableFuture<>();
-        final DispatchHandle handle = enqueue(key, Activity.of(key, () -> result.complete(current.get())));
-        handle.future().whenComplete((ignored, cause) -> {
-            if (handle.cancelled()) {
-                result.cancel(false);
-            } else if (cause != null && !result.isDone()) {
-                result.completeExceptionally(unwrap(cause));
-            }
-        });
-        result.whenComplete((value, cause) -> {
-            if (result.isCancelled()) {
-                cancel(handle);
-            }
-        });
-        return result;
+    public DispatchHandle backgroundPlatform(final String key, final Object tag, final Activity activity) {
+        return startBackground(key, tag, activity, true);
     }
 
     /**
@@ -352,6 +206,86 @@ final class DefaultDispatcher implements Dispatcher {
             }
         });
         return result;
+    }
+
+    /**
+     * Cancels one known handle.
+     *
+     * @param handle dispatch handle to cancel
+     * @return true when changed
+     */
+    @Override
+    public boolean cancel(final DispatchHandle handle) {
+        final boolean changed = cancelKnown(require(handle, "Dispatch handle"));
+        if (changed) {
+            promoteQueued();
+            drainIdleCallbacks();
+        }
+        return changed;
+    }
+
+    /**
+     * Cancels every known handle matching a tag.
+     *
+     * @param tag cancellation tag identifying matching handles
+     * @return true when changed
+     */
+    @Override
+    public boolean cancel(final Object tag) {
+        final Object current = require(tag, "Tag");
+        boolean changed = false;
+        for (final DispatchHandle handle : handles()) {
+            if (current.equals(handle.tag())) {
+                changed |= cancelKnown(handle);
+            }
+        }
+        if (changed) {
+            promoteQueued();
+            drainIdleCallbacks();
+        }
+        return changed;
+    }
+
+    /**
+     * Closes channels in submission, cancellation, scheduler, short-worker, and background order.
+     */
+    @Override
+    public void close() {
+        synchronized (submissionLock) {
+            if (!scope.closing()) {
+                return;
+            }
+        }
+        RuntimeException failure = null;
+        for (final DispatchHandle handle : handles()) {
+            try {
+                cancelKnown(handle);
+            } catch (final RuntimeException e) {
+                failure = append(failure, e);
+            }
+        }
+        queue.close();
+        failure = closeScheduler(failure);
+        try {
+            worker.close();
+        } catch (final RuntimeException e) {
+            failure = append(failure, e);
+        }
+        failure = closeBackground(failure);
+        synchronized (registry) {
+            registry.clear();
+        }
+        scope.close(this);
+        drainIdleCallbacks();
+        if (failure != null) {
+            if (Logger.isErrorEnabled()) {
+                Logger.error(false, "Fabric", failure, "Dispatcher close failed");
+            }
+            throw new InternalException("Unable to close dispatcher", failure);
+        }
+        if (Logger.isInfoEnabled()) {
+            Logger.info(false, "Fabric", "Dispatcher closed");
+        }
     }
 
     /**
@@ -392,29 +326,591 @@ final class DefaultDispatcher implements Dispatcher {
     }
 
     /**
-     * Starts a tagged background activity.
+     * Registers an isolated idle callback.
      *
-     * @param key      ownership key recorded for the background activity
-     * @param tag      cancellation tag associated with the handle
-     * @param activity long-running activity to start
-     * @return handle
+     * @param callback action isolated and invoked when all channels are idle
      */
     @Override
-    public DispatchHandle background(final String key, final Object tag, final Activity activity) {
-        return startBackground(key, tag, activity, false);
+    public void idle(final Runnable callback) {
+        final Runnable current = require(callback, "Idle callback");
+        boolean now;
+        synchronized (idleCallbacks) {
+            now = idleNow();
+            if (!now) {
+                idleCallbacks.add(current);
+            }
+        }
+        if (now) {
+            runIdleCallback(current);
+        } else {
+            drainIdleCallbacks();
+        }
     }
 
     /**
-     * Starts a tagged background activity on a dedicated platform thread.
+     * Returns queued activities across every channel.
      *
-     * @param key      ownership key recorded for the background activity
-     * @param tag      cancellation tag associated with the handle
-     * @param activity long-running activity to start
+     * @return queued activities
+     */
+    @Override
+    public List<Activity> queued() {
+        return activities(State.QUEUED);
+    }
+
+    /**
+     * Runs one short runnable.
+     *
+     * @param key      serialization key for the queued work
+     * @param runnable action to execute
+     * @return completion future
+     */
+    @Override
+    public CompletableFuture<Void> run(final String key, final Runnable runnable) {
+        final Runnable current = require(runnable, "Runnable");
+        return enqueue(key, Activity.of(key, current)).future();
+    }
+
+    /**
+     * Returns running activities across every channel.
+     *
+     * @return running activities
+     */
+    @Override
+    public List<Activity> running() {
+        return activities(State.RUNNING);
+    }
+
+    /**
+     * Schedules a short activity.
+     *
+     * @param key      serialization key for the scheduled activity
+     * @param delay    duration to wait before enqueueing
+     * @param activity short activity to schedule
      * @return handle
      */
     @Override
-    public DispatchHandle backgroundPlatform(final String key, final Object tag, final Activity activity) {
-        return startBackground(key, tag, activity, true);
+    public DispatchHandle schedule(final String key, final Duration delay, final Activity activity) {
+        final Duration currentDelay = require(delay, "Dispatch delay");
+        final Activity current = require(activity, "Dispatch activity");
+        Assert.isFalse(currentDelay.isNegative(), () -> new ValidateException("Dispatch delay must not be negative"));
+        if (currentDelay.isZero()) {
+            return enqueue(key, current);
+        }
+        final DispatchHandle handle = DispatchHandle.of(key, current.name(), current);
+        final DelayedDispatch task = new DelayedDispatch(handle);
+        synchronized (submissionLock) {
+            ensureOpen();
+            register(handle, Channel.DELAYED);
+            synchronized (delayed) {
+                delayed.add(task);
+            }
+            try {
+                task.future = scheduler.schedule(() -> runDelayed(task), currentDelay.toNanos(), TimeUnit.NANOSECONDS);
+            } catch (final RuntimeException | Error e) {
+                removeDelayed(task, true);
+                failQueued(handle, e);
+                throw e;
+            }
+        }
+        return handle;
+    }
+
+    /**
+     * Runs one short supplier.
+     *
+     * @param key      serialization key for the queued work
+     * @param supplier value-producing action to execute
+     * @param <T>      result type
+     * @return result future
+     */
+    @Override
+    public <T> CompletableFuture<T> supply(final String key, final SupplierX<T> supplier) {
+        final SupplierX<T> current = require(supplier, "Supplier");
+        final CompletableFuture<T> result = new CompletableFuture<>();
+        final DispatchHandle handle = enqueue(key, Activity.of(key, () -> result.complete(current.get())));
+        handle.future().whenComplete((ignored, cause) -> {
+            if (handle.cancelled()) {
+                result.cancel(false);
+            } else if (cause != null && !result.isDone()) {
+                result.completeExceptionally(unwrap(cause));
+            }
+        });
+        result.whenComplete((value, cause) -> {
+            if (result.isCancelled()) {
+                cancel(handle);
+            }
+        });
+        return result;
+    }
+
+    /**
+     * Returns lifecycle state.
+     *
+     * @return state
+     */
+    public State state() {
+        return scope.state();
+    }
+
+    /**
+     * Creates a production dispatcher.
+     *
+     * @param observer event observer receiving dispatcher failures
+     * @return dispatcher
+     */
+    static DefaultDispatcher create(final EventObserver observer) {
+        return new DefaultDispatcher(new DispatchQueue(DispatchLimit.defaults()), DispatchWorker.create(),
+                ThreadKit.newScheduledExecutor(Normal._1), createBackgroundExecutor(), observer);
+    }
+
+    /**
+     * Returns activities in one handle state.
+     *
+     * @param state handle state used to filter activities
+     * @return activities
+     */
+    private List<Activity> activities(final State state) {
+        final List<Activity> activities = new ArrayList<>();
+        for (final DispatchHandle handle : handles()) {
+            if (handle.state() == state) {
+                activities.add(handle.activity());
+            }
+        }
+        return List.copyOf(activities);
+    }
+
+    /**
+     * Aggregates cleanup failures.
+     *
+     * @param failure current failure
+     * @param next    next failure
+     * @return primary failure
+     */
+    private static RuntimeException append(final RuntimeException failure, final RuntimeException next) {
+        if (failure == null) {
+            return next;
+        }
+        if (failure != next) {
+            failure.addSuppressed(next);
+        }
+        return failure;
+    }
+
+    /**
+     * Waits for one executor without direct thread sleeping.
+     *
+     * @param executor executor whose termination is awaited
+     * @param name     resource name
+     */
+    private static void awaitTermination(final ExecutorService executor, final String name) {
+        final long start = System.nanoTime();
+        while (!executor.isTerminated()) {
+            if (System.nanoTime() - start >= CLOSE_WAIT_NANOS) {
+                throw new StatefulException(name + " did not stop in time");
+            }
+            if (!ThreadKit.sleep(Normal._1)) {
+                throw new StatefulException("Interrupted while closing " + StringKit.toLowerCase(name));
+            }
+        }
+    }
+
+    /**
+     * Cancels one background handle and interrupts its native future.
+     *
+     * @param handle background-work handle to cancel
+     * @return true when changed
+     */
+    private boolean cancelBackground(final DispatchHandle handle) {
+        final BackgroundDispatch task;
+        synchronized (background) {
+            task = background.get(handle);
+        }
+        final boolean changed = handle.cancel();
+        boolean nativeChanged = false;
+        if (task != null && task.future != null && (changed || !task.started.get())) {
+            nativeChanged = task.future.cancel(true);
+            if (nativeChanged && !task.started.get()) {
+                task.terminated.set(true);
+                releaseBackground(task);
+            }
+        }
+        return changed || nativeChanged;
+    }
+
+    /**
+     * Cancels one delayed record before its handle.
+     *
+     * @param handle delayed-work handle to cancel
+     * @return true when changed
+     */
+    private boolean cancelDelayed(final DispatchHandle handle) {
+        DelayedDispatch found = null;
+        synchronized (delayed) {
+            for (final DelayedDispatch task : delayed) {
+                if (task.handle == handle) {
+                    found = task;
+                    break;
+                }
+            }
+            if (found != null) {
+                delayed.remove(found);
+            }
+        }
+        if (found != null && found.future != null) {
+            found.future.cancel(false);
+        }
+        return handle.cancel();
+    }
+
+    /**
+     * Cancels a handle according to its registered channel.
+     *
+     * @param handle registered handle to cancel
+     * @return true when state or native work changed
+     */
+    private boolean cancelKnown(final DispatchHandle handle) {
+        final Channel channel;
+        synchronized (registry) {
+            channel = registry.get(handle);
+        }
+        if (channel == null) {
+            return false;
+        }
+        return switch (channel) {
+            case SHORT -> queue.cancel(handle);
+            case DELAYED -> cancelDelayed(handle);
+            case BACKGROUND -> cancelBackground(handle);
+        };
+    }
+
+    /**
+     * Closes the background executor after cancelling all retained native futures.
+     *
+     * @param failure current failure
+     * @return aggregated failure
+     */
+    private RuntimeException closeBackground(final RuntimeException failure) {
+        RuntimeException current = failure;
+        final List<BackgroundDispatch> snapshot;
+        synchronized (background) {
+            snapshot = new ArrayList<>(background.values());
+        }
+        // Never interrupt virtual threads while holding the registry monitor. A terminating task must acquire this
+        // monitor in releaseBackground; holding it across ThreadBoundFuture.cancel can form a shutdown lock cycle.
+        for (final BackgroundDispatch task : snapshot) {
+            if (task.future != null && task.handle.state() != State.CANCELLED) {
+                task.future.cancel(true);
+            }
+        }
+        // Protocol-owned tasks whose handles are already cancelled have already received their stronger native
+        // termination signal (for example socket abort). Give their finally blocks a cooperative exit window instead
+        // of re-entering the virtual-thread interrupt path that can block behind a pinned provider lock.
+        backgroundExecutor.shutdown();
+        try {
+            awaitTermination(backgroundExecutor, "Background executor");
+        } catch (final RuntimeException e) {
+            final String retained;
+            synchronized (background) {
+                retained = background.values().stream()
+                        .map(
+                                task -> task.handle.key() + Symbol.C_BRACKET_LEFT + task.handle.state().name() + "]@"
+                                        + topFrame(task.runner))
+                        .collect(Collectors.joining(Symbol.COMMA));
+            }
+            current = append(current, new StatefulException(e.getMessage() + "; retained=" + retained));
+        }
+        synchronized (background) {
+            background.clear();
+        }
+        return current;
+    }
+
+    /**
+     * Closes the delayed scheduler with ThreadKit-based waiting.
+     *
+     * @param failure current failure
+     * @return aggregated failure
+     */
+    private RuntimeException closeScheduler(final RuntimeException failure) {
+        RuntimeException current = failure;
+        scheduler.shutdownNow();
+        try {
+            awaitTermination(scheduler, "Dispatch scheduler");
+        } catch (final RuntimeException e) {
+            current = append(current, e);
+        }
+        synchronized (delayed) {
+            delayed.clear();
+        }
+        return current;
+    }
+
+    /**
+     * Creates the dedicated virtual-thread background executor.
+     *
+     * @return executor
+     */
+    private static ExecutorService createBackgroundExecutor() {
+        return Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("fabric-background-", Normal._0).factory());
+    }
+
+    /**
+     * Drains idle callbacks after all channel registrations disappear.
+     */
+    private void drainIdleCallbacks() {
+        final List<Runnable> callbacks;
+        synchronized (idleCallbacks) {
+            if (!idleNow() || idleCallbacks.isEmpty()) {
+                return;
+            }
+            callbacks = List.copyOf(idleCallbacks);
+            idleCallbacks.clear();
+        }
+        for (final Runnable callback : callbacks) {
+            runIdleCallback(callback);
+        }
+    }
+
+    /**
+     * Ensures submissions are still accepted.
+     */
+    private void ensureOpen() {
+        if (scope.state() != State.RUNNING) {
+            throw new StatefulException("Dispatcher is closed");
+        }
+    }
+
+    /**
+     * Fails a queued handle through the required running transition.
+     *
+     * @param handle queued handle to transition through failure
+     * @param cause  original failure
+     */
+    private static void failQueued(final DispatchHandle handle, final Throwable cause) {
+        if (handle.markRunning()) {
+            handle.fail(cause);
+        }
+    }
+
+    /**
+     * Fails a running handle while tolerating a concurrent terminal winner.
+     *
+     * @param handle running handle to fail
+     * @param cause  original failure
+     */
+    private static void failRunning(final DispatchHandle handle, final Throwable cause) {
+        if (handle.state() != State.RUNNING) {
+            return;
+        }
+        try {
+            handle.fail(cause);
+        } catch (final StatefulException ignored) {
+            // Another terminal transition won.
+        }
+    }
+
+    /**
+     * Returns all common registry handles.
+     *
+     * @return handle snapshot
+     */
+    private List<DispatchHandle> handles() {
+        synchronized (registry) {
+            return List.copyOf(registry.keySet());
+        }
+    }
+
+    /**
+     * Returns whether all dispatcher channels are idle.
+     *
+     * @return true when idle
+     */
+    private boolean idleNow() {
+        synchronized (registry) {
+            return registry.isEmpty();
+        }
+    }
+
+    /**
+     * Promotes all short tasks currently allowed by queue limits.
+     */
+    private void promoteQueued() {
+        final List<DispatchQueue.Entry> entries = queue.promoteEntries();
+        if (entries.size() == 1) {
+            final DispatchQueue.Entry entry = entries.get(0);
+            try {
+                worker.execute(entry);
+            } catch (final RuntimeException | Error ignored) {
+                queue.finish(entry.handle());
+            }
+            return;
+        }
+        if (entries.size() > 1) {
+            worker.executeBatch(entries);
+        }
+    }
+
+    /**
+     * Registers one handle and its terminal cleanup callback.
+     *
+     * @param handle  newly created handle to track
+     * @param channel dispatcher channel that owns the native work
+     */
+    private void register(final DispatchHandle handle, final Channel channel) {
+        synchronized (registry) {
+            if (registry.putIfAbsent(handle, channel) != null) {
+                throw new StatefulException("Dispatch handle is already registered");
+            }
+        }
+        handle.future().whenComplete((ignored, cause) -> terminal(handle));
+    }
+
+    /**
+     * Releases one terminated background record and common registration.
+     *
+     * @param task terminated background record to remove
+     */
+    private void releaseBackground(final BackgroundDispatch task) {
+        if (!task.terminated.get()) {
+            return;
+        }
+        synchronized (background) {
+            background.remove(task.handle, task);
+        }
+        synchronized (registry) {
+            registry.remove(task.handle, Channel.BACKGROUND);
+        }
+        drainIdleCallbacks();
+    }
+
+    /**
+     * Removes one delayed record and optionally cancels its native future.
+     *
+     * @param task         delayed record to remove
+     * @param cancelFuture true to cancel native scheduling
+     */
+    private void removeDelayed(final DelayedDispatch task, final boolean cancelFuture) {
+        synchronized (delayed) {
+            delayed.remove(task);
+        }
+        if (cancelFuture && task.future != null) {
+            task.future.cancel(false);
+        }
+    }
+
+    /**
+     * Removes one delayed record by handle.
+     *
+     * @param handle handle identifying the delayed record
+     */
+    private void removeDelayed(final DispatchHandle handle) {
+        synchronized (delayed) {
+            delayed.removeIf(task -> {
+                if (task.handle != handle) {
+                    return false;
+                }
+                if (task.future != null) {
+                    task.future.cancel(false);
+                }
+                return true;
+            });
+        }
+    }
+
+    /**
+     * Validates required references.
+     *
+     * @param value reference to validate
+     * @param name  diagnostic parameter name
+     * @param <T>   value type
+     * @return the validated reference
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    }
+
+    /**
+     * Runs one background activity with the same handle state machine as short tasks.
+     *
+     * @param task background task
+     */
+    private void runBackground(final BackgroundDispatch task) {
+        task.runner = Thread.currentThread();
+        task.started.set(true);
+        final DispatchHandle handle = task.handle;
+        try {
+            if (!handle.markRunning()) {
+                return;
+            }
+            handle.activity().run();
+            if (handle.activity().state() == State.CANCELLED || handle.activity().cancellation().cancelled()) {
+                handle.cancel();
+            } else if (handle.state() == State.RUNNING) {
+                handle.complete();
+            }
+        } catch (final Throwable cause) {
+            final Throwable recorded = handle.activity().failure();
+            final Throwable original = recorded == null ? cause : recorded;
+            if (handle.state() == State.CANCELLED || handle.activity().state() == State.CANCELLED
+                    || original instanceof CancellationException) {
+                handle.cancel();
+                if (Logger.isDebugEnabled()) {
+                    Logger.debug(false, "Fabric", "Background dispatch cancelled: key={}", handle.key());
+                }
+            } else {
+                failRunning(handle, original);
+                if (Logger.isErrorEnabled()) {
+                    Logger.error(
+                            false,
+                            "Fabric",
+                            original,
+                            "Background dispatch failed: key={}, exception={}",
+                            handle.key(),
+                            original.getClass().getSimpleName());
+                }
+            }
+        } finally {
+            task.terminated.set(true);
+            releaseBackground(task);
+            task.runner = null;
+        }
+    }
+
+    /**
+     * Moves a delayed record into the short-task channel.
+     *
+     * @param task delayed task
+     */
+    private void runDelayed(final DelayedDispatch task) {
+        synchronized (submissionLock) {
+            removeDelayed(task, false);
+            synchronized (registry) {
+                if (registry.get(task.handle) != Channel.DELAYED || scope.state() != State.RUNNING) {
+                    task.handle.cancel();
+                    return;
+                }
+                registry.put(task.handle, Channel.SHORT);
+            }
+            final Activity activity = task.handle.activity();
+            if (!queue.enqueue(task.handle.tag(), this, activity, activity.cancellation(), task.handle)) {
+                task.handle.cancel();
+                return;
+            }
+        }
+        promoteQueued();
+    }
+
+    /**
+     * Runs one idle callback with observer-backed failure isolation.
+     *
+     * @param callback idle action to invoke safely
+     */
+    private void runIdleCallback(final Runnable callback) {
+        try {
+            callback.run();
+        } catch (final RuntimeException | Error e) {
+            scope.emit(ObservationMarker.LISTENER_FAILED, e);
+        }
     }
 
     /**
@@ -483,337 +979,6 @@ final class DefaultDispatcher implements Dispatcher {
     }
 
     /**
-     * Schedules a short activity.
-     *
-     * @param key      serialization key for the scheduled activity
-     * @param delay    duration to wait before enqueueing
-     * @param activity short activity to schedule
-     * @return handle
-     */
-    @Override
-    public DispatchHandle schedule(final String key, final Duration delay, final Activity activity) {
-        final Duration currentDelay = require(delay, "Dispatch delay");
-        final Activity current = require(activity, "Dispatch activity");
-        Assert.isFalse(currentDelay.isNegative(), () -> new ValidateException("Dispatch delay must not be negative"));
-        if (currentDelay.isZero()) {
-            return enqueue(key, current);
-        }
-        final DispatchHandle handle = DispatchHandle.of(key, current.name(), current);
-        final DelayedDispatch task = new DelayedDispatch(handle);
-        synchronized (submissionLock) {
-            ensureOpen();
-            register(handle, Channel.DELAYED);
-            synchronized (delayed) {
-                delayed.add(task);
-            }
-            try {
-                task.future = scheduler.schedule(() -> runDelayed(task), currentDelay.toNanos(), TimeUnit.NANOSECONDS);
-            } catch (final RuntimeException | Error e) {
-                removeDelayed(task, true);
-                failQueued(handle, e);
-                throw e;
-            }
-        }
-        return handle;
-    }
-
-    /**
-     * Cancels one known handle.
-     *
-     * @param handle dispatch handle to cancel
-     * @return true when changed
-     */
-    @Override
-    public boolean cancel(final DispatchHandle handle) {
-        final boolean changed = cancelKnown(require(handle, "Dispatch handle"));
-        if (changed) {
-            promoteQueued();
-            drainIdleCallbacks();
-        }
-        return changed;
-    }
-
-    /**
-     * Cancels every known handle matching a tag.
-     *
-     * @param tag cancellation tag identifying matching handles
-     * @return true when changed
-     */
-    @Override
-    public boolean cancel(final Object tag) {
-        final Object current = require(tag, "Tag");
-        boolean changed = false;
-        for (final DispatchHandle handle : handles()) {
-            if (current.equals(handle.tag())) {
-                changed |= cancelKnown(handle);
-            }
-        }
-        if (changed) {
-            promoteQueued();
-            drainIdleCallbacks();
-        }
-        return changed;
-    }
-
-    /**
-     * Returns queued activities across every channel.
-     *
-     * @return queued activities
-     */
-    @Override
-    public List<Activity> queued() {
-        return activities(State.QUEUED);
-    }
-
-    /**
-     * Returns running activities across every channel.
-     *
-     * @return running activities
-     */
-    @Override
-    public List<Activity> running() {
-        return activities(State.RUNNING);
-    }
-
-    /**
-     * Registers an isolated idle callback.
-     *
-     * @param callback action isolated and invoked when all channels are idle
-     */
-    @Override
-    public void idle(final Runnable callback) {
-        final Runnable current = require(callback, "Idle callback");
-        boolean now;
-        synchronized (idleCallbacks) {
-            now = idleNow();
-            if (!now) {
-                idleCallbacks.add(current);
-            }
-        }
-        if (now) {
-            runIdleCallback(current);
-        } else {
-            drainIdleCallbacks();
-        }
-    }
-
-    /**
-     * Closes channels in submission, cancellation, scheduler, short-worker, and background order.
-     */
-    @Override
-    public void close() {
-        synchronized (submissionLock) {
-            if (!scope.closing()) {
-                return;
-            }
-        }
-        RuntimeException failure = null;
-        for (final DispatchHandle handle : handles()) {
-            try {
-                cancelKnown(handle);
-            } catch (final RuntimeException e) {
-                failure = append(failure, e);
-            }
-        }
-        queue.close();
-        failure = closeScheduler(failure);
-        try {
-            worker.close();
-        } catch (final RuntimeException e) {
-            failure = append(failure, e);
-        }
-        failure = closeBackground(failure);
-        synchronized (registry) {
-            registry.clear();
-        }
-        scope.close(this);
-        drainIdleCallbacks();
-        if (failure != null) {
-            if (Logger.isErrorEnabled()) {
-                Logger.error(false, "Fabric", failure, "Dispatcher close failed");
-            }
-            throw new InternalException("Unable to close dispatcher", failure);
-        }
-        if (Logger.isInfoEnabled()) {
-            Logger.info(false, "Fabric", "Dispatcher closed");
-        }
-    }
-
-    /**
-     * Registers one handle and its terminal cleanup callback.
-     *
-     * @param handle  newly created handle to track
-     * @param channel dispatcher channel that owns the native work
-     */
-    private void register(final DispatchHandle handle, final Channel channel) {
-        synchronized (registry) {
-            if (registry.putIfAbsent(handle, channel) != null) {
-                throw new StatefulException("Dispatch handle is already registered");
-            }
-        }
-        handle.future().whenComplete((ignored, cause) -> terminal(handle));
-    }
-
-    /**
-     * Promotes all short tasks currently allowed by queue limits.
-     */
-    private void promoteQueued() {
-        final List<DispatchQueue.Entry> entries = queue.promoteEntries();
-        if (entries.size() == 1) {
-            final DispatchQueue.Entry entry = entries.get(0);
-            try {
-                worker.execute(entry);
-            } catch (final RuntimeException | Error ignored) {
-                queue.finish(entry.handle());
-            }
-            return;
-        }
-        if (entries.size() > 1) {
-            worker.executeBatch(entries);
-        }
-    }
-
-    /**
-     * Moves a delayed record into the short-task channel.
-     *
-     * @param task delayed task
-     */
-    private void runDelayed(final DelayedDispatch task) {
-        synchronized (submissionLock) {
-            removeDelayed(task, false);
-            synchronized (registry) {
-                if (registry.get(task.handle) != Channel.DELAYED || scope.state() != State.RUNNING) {
-                    task.handle.cancel();
-                    return;
-                }
-                registry.put(task.handle, Channel.SHORT);
-            }
-            final Activity activity = task.handle.activity();
-            if (!queue.enqueue(task.handle.tag(), this, activity, activity.cancellation(), task.handle)) {
-                task.handle.cancel();
-                return;
-            }
-        }
-        promoteQueued();
-    }
-
-    /**
-     * Runs one background activity with the same handle state machine as short tasks.
-     *
-     * @param task background task
-     */
-    private void runBackground(final BackgroundDispatch task) {
-        task.runner = Thread.currentThread();
-        task.started.set(true);
-        final DispatchHandle handle = task.handle;
-        try {
-            if (!handle.markRunning()) {
-                return;
-            }
-            handle.activity().run();
-            if (handle.activity().state() == State.CANCELLED || handle.activity().cancellation().cancelled()) {
-                handle.cancel();
-            } else if (handle.state() == State.RUNNING) {
-                handle.complete();
-            }
-        } catch (final Throwable cause) {
-            final Throwable recorded = handle.activity().failure();
-            final Throwable original = recorded == null ? cause : recorded;
-            if (handle.state() == State.CANCELLED || handle.activity().state() == State.CANCELLED
-                    || original instanceof CancellationException) {
-                handle.cancel();
-                if (Logger.isDebugEnabled()) {
-                    Logger.debug(false, "Fabric", "Background dispatch cancelled: key={}", handle.key());
-                }
-            } else {
-                failRunning(handle, original);
-                if (Logger.isErrorEnabled()) {
-                    Logger.error(
-                            false,
-                            "Fabric",
-                            original,
-                            "Background dispatch failed: key={}, exception={}",
-                            handle.key(),
-                            original.getClass().getSimpleName());
-                }
-            }
-        } finally {
-            task.terminated.set(true);
-            releaseBackground(task);
-            task.runner = null;
-        }
-    }
-
-    /**
-     * Cancels a handle according to its registered channel.
-     *
-     * @param handle registered handle to cancel
-     * @return true when state or native work changed
-     */
-    private boolean cancelKnown(final DispatchHandle handle) {
-        final Channel channel;
-        synchronized (registry) {
-            channel = registry.get(handle);
-        }
-        if (channel == null) {
-            return false;
-        }
-        return switch (channel) {
-            case SHORT -> queue.cancel(handle);
-            case DELAYED -> cancelDelayed(handle);
-            case BACKGROUND -> cancelBackground(handle);
-        };
-    }
-
-    /**
-     * Cancels one delayed record before its handle.
-     *
-     * @param handle delayed-work handle to cancel
-     * @return true when changed
-     */
-    private boolean cancelDelayed(final DispatchHandle handle) {
-        DelayedDispatch found = null;
-        synchronized (delayed) {
-            for (final DelayedDispatch task : delayed) {
-                if (task.handle == handle) {
-                    found = task;
-                    break;
-                }
-            }
-            if (found != null) {
-                delayed.remove(found);
-            }
-        }
-        if (found != null && found.future != null) {
-            found.future.cancel(false);
-        }
-        return handle.cancel();
-    }
-
-    /**
-     * Cancels one background handle and interrupts its native future.
-     *
-     * @param handle background-work handle to cancel
-     * @return true when changed
-     */
-    private boolean cancelBackground(final DispatchHandle handle) {
-        final BackgroundDispatch task;
-        synchronized (background) {
-            task = background.get(handle);
-        }
-        final boolean changed = handle.cancel();
-        boolean nativeChanged = false;
-        if (task != null && task.future != null && (changed || !task.started.get())) {
-            nativeChanged = task.future.cancel(true);
-            if (nativeChanged && !task.started.get()) {
-                task.terminated.set(true);
-                releaseBackground(task);
-            }
-        }
-        return changed || nativeChanged;
-    }
-
-    /**
      * Handles a canonical future terminal event.
      *
      * @param handle handle whose completion reached a terminal state
@@ -847,194 +1012,29 @@ final class DefaultDispatcher implements Dispatcher {
     }
 
     /**
-     * Releases one terminated background record and common registration.
+     * Summarizes the leading stack frames of a running dispatch thread.
      *
-     * @param task terminated background record to remove
+     * @param runner dispatch thread, or {@code null} when no task is running
+     * @return compact stack summary or thread-state marker
      */
-    private void releaseBackground(final BackgroundDispatch task) {
-        if (!task.terminated.get()) {
-            return;
-        }
-        synchronized (background) {
-            background.remove(task.handle, task);
-        }
-        synchronized (registry) {
-            registry.remove(task.handle, Channel.BACKGROUND);
-        }
-        drainIdleCallbacks();
+    private static String topFrame(final Thread runner) {
+        if (runner == null)
+            return "not-running";
+        final StackTraceElement[] stack = runner.getStackTrace();
+        if (stack.length == 0)
+            return runner.getState().name();
+        return Arrays.stream(stack).limit(12L).map(StackTraceElement::toString).collect(Collectors.joining("<-"));
     }
 
     /**
-     * Removes one delayed record and optionally cancels its native future.
+     * Unwraps one completion wrapper.
      *
-     * @param task         delayed record to remove
-     * @param cancelFuture true to cancel native scheduling
+     * @param cause failure that may wrap the original cause
+     * @return original cause
      */
-    private void removeDelayed(final DelayedDispatch task, final boolean cancelFuture) {
-        synchronized (delayed) {
-            delayed.remove(task);
-        }
-        if (cancelFuture && task.future != null) {
-            task.future.cancel(false);
-        }
-    }
-
-    /**
-     * Removes one delayed record by handle.
-     *
-     * @param handle handle identifying the delayed record
-     */
-    private void removeDelayed(final DispatchHandle handle) {
-        synchronized (delayed) {
-            delayed.removeIf(task -> {
-                if (task.handle != handle) {
-                    return false;
-                }
-                if (task.future != null) {
-                    task.future.cancel(false);
-                }
-                return true;
-            });
-        }
-    }
-
-    /**
-     * Closes the delayed scheduler with ThreadKit-based waiting.
-     *
-     * @param failure current failure
-     * @return aggregated failure
-     */
-    private RuntimeException closeScheduler(final RuntimeException failure) {
-        RuntimeException current = failure;
-        scheduler.shutdownNow();
-        try {
-            awaitTermination(scheduler, "Dispatch scheduler");
-        } catch (final RuntimeException e) {
-            current = append(current, e);
-        }
-        synchronized (delayed) {
-            delayed.clear();
-        }
-        return current;
-    }
-
-    /**
-     * Closes the background executor after cancelling all retained native futures.
-     *
-     * @param failure current failure
-     * @return aggregated failure
-     */
-    private RuntimeException closeBackground(final RuntimeException failure) {
-        RuntimeException current = failure;
-        final List<BackgroundDispatch> snapshot;
-        synchronized (background) {
-            snapshot = new ArrayList<>(background.values());
-        }
-        // Never interrupt virtual threads while holding the registry monitor. A terminating task must acquire this
-        // monitor in releaseBackground; holding it across ThreadBoundFuture.cancel can form a shutdown lock cycle.
-        for (final BackgroundDispatch task : snapshot) {
-            if (task.future != null && task.handle.state() != State.CANCELLED) {
-                task.future.cancel(true);
-            }
-        }
-        // Protocol-owned tasks whose handles are already cancelled have already received their stronger native
-        // termination signal (for example socket abort). Give their finally blocks a cooperative exit window instead
-        // of re-entering the virtual-thread interrupt path that can block behind a pinned provider lock.
-        backgroundExecutor.shutdown();
-        try {
-            awaitTermination(backgroundExecutor, "Background executor");
-        } catch (final RuntimeException e) {
-            final String retained;
-            synchronized (background) {
-                retained = background.values().stream()
-                        .map(
-                                task -> task.handle.key() + Symbol.C_BRACKET_LEFT + task.handle.state().name() + "]@"
-                                        + topFrame(task.runner))
-                        .collect(Collectors.joining(Symbol.COMMA));
-            }
-            current = append(current, new StatefulException(e.getMessage() + "; retained=" + retained));
-        }
-        synchronized (background) {
-            background.clear();
-        }
-        return current;
-    }
-
-    /**
-     * Drains idle callbacks after all channel registrations disappear.
-     */
-    private void drainIdleCallbacks() {
-        final List<Runnable> callbacks;
-        synchronized (idleCallbacks) {
-            if (!idleNow() || idleCallbacks.isEmpty()) {
-                return;
-            }
-            callbacks = List.copyOf(idleCallbacks);
-            idleCallbacks.clear();
-        }
-        for (final Runnable callback : callbacks) {
-            runIdleCallback(callback);
-        }
-    }
-
-    /**
-     * Runs one idle callback with observer-backed failure isolation.
-     *
-     * @param callback idle action to invoke safely
-     */
-    private void runIdleCallback(final Runnable callback) {
-        try {
-            callback.run();
-        } catch (final RuntimeException | Error e) {
-            scope.emit(ObservationMarker.LISTENER_FAILED, e);
-        }
-    }
-
-    /**
-     * Returns all common registry handles.
-     *
-     * @return handle snapshot
-     */
-    private List<DispatchHandle> handles() {
-        synchronized (registry) {
-            return List.copyOf(registry.keySet());
-        }
-    }
-
-    /**
-     * Returns activities in one handle state.
-     *
-     * @param state handle state used to filter activities
-     * @return activities
-     */
-    private List<Activity> activities(final State state) {
-        final List<Activity> activities = new ArrayList<>();
-        for (final DispatchHandle handle : handles()) {
-            if (handle.state() == state) {
-                activities.add(handle.activity());
-            }
-        }
-        return List.copyOf(activities);
-    }
-
-    /**
-     * Returns whether all dispatcher channels are idle.
-     *
-     * @return true when idle
-     */
-    private boolean idleNow() {
-        synchronized (registry) {
-            return registry.isEmpty();
-        }
-    }
-
-    /**
-     * Ensures submissions are still accepted.
-     */
-    private void ensureOpen() {
-        if (scope.state() != State.RUNNING) {
-            throw new StatefulException("Dispatcher is closed");
-        }
+    private static Throwable unwrap(final Throwable cause) {
+        return cause instanceof CompletionException completion && completion.getCause() != null ? completion.getCause()
+                : cause;
     }
 
     /**

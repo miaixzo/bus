@@ -46,6 +46,22 @@ public class JdkGzipSerializer extends AbstractSerializer {
     }
 
     /**
+     * Performs deserialization by first GZIP decompressing the byte array and then using Java deserialization.
+     *
+     * @param bytes The byte array to be deserialized.
+     * @return The deserialized object.
+     * @throws Throwable if an I/O, class loading, or deserialization error occurs.
+     */
+    @Override
+    protected Object doDeserialize(byte[] bytes) throws Throwable {
+        try (ByteArrayInputStream bis = new ByteArrayInputStream(bytes);
+                GZIPInputStream gzin = new GZIPInputStream(bis);
+                ObjectInputStream ois = new ObjectInputStream(gzin)) {
+            return ois.readObject();
+        }
+    }
+
+    /**
      * Performs serialization by first using Java serialization and then GZIP compressing the result.
      * <p>
      * The {@link ByteArrayOutputStream} is intentionally kept outside the try-with-resources block so that
@@ -65,22 +81,6 @@ public class JdkGzipSerializer extends AbstractSerializer {
             out.writeObject(object);
         } // out and gzout are closed here; GZIP trailer is written before bos.toByteArray()
         return bos.toByteArray();
-    }
-
-    /**
-     * Performs deserialization by first GZIP decompressing the byte array and then using Java deserialization.
-     *
-     * @param bytes The byte array to be deserialized.
-     * @return The deserialized object.
-     * @throws Throwable if an I/O, class loading, or deserialization error occurs.
-     */
-    @Override
-    protected Object doDeserialize(byte[] bytes) throws Throwable {
-        try (ByteArrayInputStream bis = new ByteArrayInputStream(bytes);
-                GZIPInputStream gzin = new GZIPInputStream(bis);
-                ObjectInputStream ois = new ObjectInputStream(gzin)) {
-            return ois.readObject();
-        }
     }
 
 }

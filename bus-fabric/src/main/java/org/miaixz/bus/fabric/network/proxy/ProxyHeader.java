@@ -115,37 +115,53 @@ public record ProxyHeader(String source, String target, int sourcePort, int targ
     }
 
     /**
-     * Validates a header line.
+     * Returns the source address.
      *
-     * @param line complete header line without a terminator
-     * @return trimmed, non-blank, single-line header text
-     * @throws ValidateException if the line is blank or contains CR or LF
+     * @return normalized source IP text, or an empty string for {@code UNKNOWN}
      */
-    private static String validateLine(final String line) {
-        final String checked = Assert
-                .notBlank(line, () -> new ValidateException("PROXY header line must be non-blank and single-line"));
-        Assert.isFalse(
-                StringKit.containsAny(checked, Symbol.C_CR, Symbol.C_LF),
-                () -> new ValidateException("PROXY header line must be non-blank and single-line"));
-        return checked.trim();
+    @Override
+    public String source() {
+        return source;
     }
 
     /**
-     * Returns whether the values represent UNKNOWN.
+     * Returns the cached source address.
      *
-     * @param source     declared source text
-     * @param target     declared target text
-     * @param sourcePort declared source port
-     * @param targetPort declared target port
-     * @return {@code true} only for the canonical empty-address, zero-port sentinel
+     * @return cached TCP source endpoint, or {@code null} for {@code UNKNOWN}
      */
-    private static boolean unknown(
-            final String source,
-            final String target,
-            final int sourcePort,
-            final int targetPort) {
-        return Normal.EMPTY.equals(source) && Normal.EMPTY.equals(target) && sourcePort == Normal._0
-                && targetPort == Normal._0;
+    @Override
+    public Address sourceAddress() {
+        return sourceAddress;
+    }
+
+    /**
+     * Returns the source port.
+     *
+     * @return source TCP port, or {@code 0} for {@code UNKNOWN}
+     */
+    @Override
+    public int sourcePort() {
+        return sourcePort;
+    }
+
+    /**
+     * Returns the target address.
+     *
+     * @return normalized target IP text, or an empty string for {@code UNKNOWN}
+     */
+    @Override
+    public String target() {
+        return target;
+    }
+
+    /**
+     * Returns the target port.
+     *
+     * @return target TCP port, or {@code 0} for {@code UNKNOWN}
+     */
+    @Override
+    public int targetPort() {
+        return targetPort;
     }
 
     /**
@@ -234,6 +250,40 @@ public record ProxyHeader(String source, String target, int sourcePort, int targ
     }
 
     /**
+     * Returns whether the values represent UNKNOWN.
+     *
+     * @param source     declared source text
+     * @param target     declared target text
+     * @param sourcePort declared source port
+     * @param targetPort declared target port
+     * @return {@code true} only for the canonical empty-address, zero-port sentinel
+     */
+    private static boolean unknown(
+            final String source,
+            final String target,
+            final int sourcePort,
+            final int targetPort) {
+        return Normal.EMPTY.equals(source) && Normal.EMPTY.equals(target) && sourcePort == Normal._0
+                && targetPort == Normal._0;
+    }
+
+    /**
+     * Validates a header line.
+     *
+     * @param line complete header line without a terminator
+     * @return trimmed, non-blank, single-line header text
+     * @throws ValidateException if the line is blank or contains CR or LF
+     */
+    private static String validateLine(final String line) {
+        final String checked = Assert
+                .notBlank(line, () -> new ValidateException("PROXY header line must be non-blank and single-line"));
+        Assert.isFalse(
+                StringKit.containsAny(checked, Symbol.C_CR, Symbol.C_LF),
+                () -> new ValidateException("PROXY header line must be non-blank and single-line"));
+        return checked.trim();
+    }
+
+    /**
      * Validates a port range.
      *
      * @param port numeric port to validate
@@ -263,56 +313,6 @@ public record ProxyHeader(String source, String target, int sourcePort, int targ
                 StringKit.containsAny(checked, Symbol.C_CR, Symbol.C_LF),
                 () -> new ValidateException(name + " must be non-blank and single-line"));
         return checked;
-    }
-
-    /**
-     * Returns the source address.
-     *
-     * @return normalized source IP text, or an empty string for {@code UNKNOWN}
-     */
-    @Override
-    public String source() {
-        return source;
-    }
-
-    /**
-     * Returns the target address.
-     *
-     * @return normalized target IP text, or an empty string for {@code UNKNOWN}
-     */
-    @Override
-    public String target() {
-        return target;
-    }
-
-    /**
-     * Returns the source port.
-     *
-     * @return source TCP port, or {@code 0} for {@code UNKNOWN}
-     */
-    @Override
-    public int sourcePort() {
-        return sourcePort;
-    }
-
-    /**
-     * Returns the target port.
-     *
-     * @return target TCP port, or {@code 0} for {@code UNKNOWN}
-     */
-    @Override
-    public int targetPort() {
-        return targetPort;
-    }
-
-    /**
-     * Returns the cached source address.
-     *
-     * @return cached TCP source endpoint, or {@code null} for {@code UNKNOWN}
-     */
-    @Override
-    public Address sourceAddress() {
-        return sourceAddress;
     }
 
 }

@@ -76,117 +76,6 @@ public class CityHash implements Hash32<byte[]>, Hash64<byte[]>, Hash128<byte[]>
     }
 
     /**
-     * Fetches a 64-bit long value from a byte array in little-endian order.
-     *
-     * @param byteArray The source byte array.
-     * @param start     The starting index.
-     * @return The 64-bit long value.
-     */
-    private static long fetch64(final byte[] byteArray, final int start) {
-        return ByteKit.toLong(byteArray, start, ByteKit.CPU_ENDIAN);
-    }
-
-    /**
-     * Fetches a 32-bit integer value from a byte array in little-endian order.
-     *
-     * @param byteArray The source byte array.
-     * @param start     The starting index.
-     * @return The 32-bit integer value.
-     */
-    private static int fetch32(final byte[] byteArray, final int start) {
-        return ByteKit.toInt(byteArray, start, ByteKit.CPU_ENDIAN);
-    }
-
-    /**
-     * A Murmur-inspired hashing function for 16 bytes.
-     *
-     * @param u   The first 64-bit value.
-     * @param v   The second 64-bit value.
-     * @param mul A multiplier constant.
-     * @return The 64-bit hash value.
-     */
-    private static long hashLen16(final long u, final long v, final long mul) {
-        // Murmur-inspired hashing.
-        long a = (u ^ v) * mul;
-        a ^= (a >>> 47);
-        long b = (v ^ a) * mul;
-        b ^= (b >>> 47);
-        b *= mul;
-        return b;
-    }
-
-    /**
-     * A mixing function for 64-bit values.
-     *
-     * @param val The value to mix.
-     * @return The mixed value.
-     */
-    private static long shiftMix(final long val) {
-        return val ^ (val >>> 47);
-    }
-
-    /**
-     * A final mixing function for 32-bit values, adapted from Murmur3.
-     *
-     * @param h The hash value to finalize.
-     * @return The final mixed hash value.
-     */
-    private static int fmix(int h) {
-        h ^= h >>> 16;
-        h *= 0x85ebca6b;
-        h ^= h >>> 13;
-        h *= 0xc2b2ae35;
-        h ^= h >>> 16;
-        return h;
-    }
-
-    /**
-     * A weak hash function for 32 bytes with seeds.
-     *
-     * @param w The first 64-bit chunk.
-     * @param x The second 64-bit chunk.
-     * @param y The third 64-bit chunk.
-     * @param z The fourth 64-bit chunk.
-     * @param a The first seed.
-     * @param b The second seed.
-     * @return A 128-bit hash value.
-     */
-    private static No128 weakHashLen32WithSeeds(
-            final long w,
-            final long x,
-            final long y,
-            final long z,
-            long a,
-            long b) {
-        a += w;
-        b = Long.rotateRight(b + a + z, 21);
-        final long c = a;
-        a += x;
-        a += y;
-        b += Long.rotateRight(a, 44);
-        return new No128(b + c, a + z);
-    }
-
-    /**
-     * Return a 16-byte hash for s[0] ... s[31], a, and b. Quick and dirty.
-     *
-     * @param byteArray The byte array containing the data.
-     * @param start     The starting index of the 32-byte chunk.
-     * @param a         The first seed.
-     * @param b         The second seed.
-     * @return A 128-bit hash value.
-     */
-    private static No128 weakHashLen32WithSeeds(final byte[] byteArray, final int start, final long a, final long b) {
-        return weakHashLen32WithSeeds(
-                fetch64(byteArray, start),
-                fetch64(byteArray, start + 8),
-                fetch64(byteArray, start + 16),
-                fetch64(byteArray, start + 24),
-                a,
-                b);
-    }
-
-    /**
      * Computes a 64-bit hash value and returns it as a {@link Number}.
      *
      * @param bytes The input byte array.
@@ -195,6 +84,19 @@ public class CityHash implements Hash32<byte[]>, Hash64<byte[]>, Hash128<byte[]>
     @Override
     public Number encode(final byte[] bytes) {
         return hash64(bytes);
+    }
+
+    /**
+     * Computes the 128-bit CityHash of the given data.
+     *
+     * @param data The data to hash.
+     * @return The 128-bit hash value as a {@link No128}.
+     */
+    @Override
+    public No128 hash128(final byte[] data) {
+        final int len = data.length;
+        return len >= 16 ? hash128(data, 16, new No128(fetch64(data, 8) + k0, fetch64(data, 0)))
+                : hash128(data, 0, new No128(k1, k0));
     }
 
     /**
@@ -327,6 +229,17 @@ public class CityHash implements Hash32<byte[]>, Hash64<byte[]>, Hash128<byte[]>
     }
 
     /**
+     * Computes the 128-bit CityHash of the given data using a seed.
+     *
+     * @param data The data to hash.
+     * @param seed The 128-bit seed.
+     * @return The 128-bit hash value.
+     */
+    public No128 hash128(final byte[] data, final No128 seed) {
+        return hash128(data, 0, seed);
+    }
+
+    /**
      * Computes the 64-bit CityHash of the given data using two seeds.
      *
      * @param data  The data to hash.
@@ -350,27 +263,79 @@ public class CityHash implements Hash32<byte[]>, Hash64<byte[]>, Hash128<byte[]>
     }
 
     /**
-     * Computes the 128-bit CityHash of the given data.
+     * A Murmur-style hash function for byte arrays shorter than 128 bytes, used within the 128-bit CityHash algorithm.
      *
-     * @param data The data to hash.
-     * @return The 128-bit hash value as a {@link No128}.
+     * @param byteArray The byte array to hash.
+     * @param seed      The 128-bit seed.
+     * @return The 128-bit hash value.
      */
-    @Override
-    public No128 hash128(final byte[] data) {
-        final int len = data.length;
-        return len >= 16 ? hash128(data, 16, new No128(fetch64(data, 8) + k0, fetch64(data, 0)))
-                : hash128(data, 0, new No128(k1, k0));
+    private No128 cityMurmur(final byte[] byteArray, final No128 seed) {
+        final int len = byteArray.length;
+        long a = seed.getLeastSigBits();
+        long b = seed.getMostSigBits();
+        long c;
+        long d;
+        int l = len - 16;
+        if (l <= 0) { // len <= 16
+            a = shiftMix(a * k1) * k1;
+            c = b * k1 + hashLen0to16(byteArray);
+            d = shiftMix(a + (len >= 8 ? fetch64(byteArray, 0) : c));
+        } else { // len > 16
+            c = hashLen16(fetch64(byteArray, len - 8) + k1, a);
+            d = hashLen16(b + len, c + fetch64(byteArray, len - 16));
+            a += d;
+            int pos = 0;
+            do {
+                a ^= shiftMix(fetch64(byteArray, pos) * k1) * k1;
+                a *= k1;
+                b ^= a;
+                c ^= shiftMix(fetch64(byteArray, pos + 8) * k1) * k1;
+                c *= k1;
+                d ^= c;
+                pos += 16;
+                l -= 16;
+            } while (l > 0);
+        }
+        a = hashLen16(a, c);
+        b = hashLen16(d, b);
+        return new No128(hashLen16(b, a), a ^ b);
     }
 
     /**
-     * Computes the 128-bit CityHash of the given data using a seed.
+     * Fetches a 32-bit integer value from a byte array in little-endian order.
      *
-     * @param data The data to hash.
-     * @param seed The 128-bit seed.
-     * @return The 128-bit hash value.
+     * @param byteArray The source byte array.
+     * @param start     The starting index.
+     * @return The 32-bit integer value.
      */
-    public No128 hash128(final byte[] data, final No128 seed) {
-        return hash128(data, 0, seed);
+    private static int fetch32(final byte[] byteArray, final int start) {
+        return ByteKit.toInt(byteArray, start, ByteKit.CPU_ENDIAN);
+    }
+
+    /**
+     * Fetches a 64-bit long value from a byte array in little-endian order.
+     *
+     * @param byteArray The source byte array.
+     * @param start     The starting index.
+     * @return The 64-bit long value.
+     */
+    private static long fetch64(final byte[] byteArray, final int start) {
+        return ByteKit.toLong(byteArray, start, ByteKit.CPU_ENDIAN);
+    }
+
+    /**
+     * A final mixing function for 32-bit values, adapted from Murmur3.
+     *
+     * @param h The hash value to finalize.
+     * @return The final mixed hash value.
+     */
+    private static int fmix(int h) {
+        h ^= h >>> 16;
+        h *= 0x85ebca6b;
+        h ^= h >>> 13;
+        h *= 0xc2b2ae35;
+        h ^= h >>> 16;
+        return h;
     }
 
     /**
@@ -446,6 +411,22 @@ public class CityHash implements Hash32<byte[]>, Hash64<byte[]>, Hash128<byte[]>
     }
 
     /**
+     * Converts a 128-bit hash value to a 64-bit hash value.
+     *
+     * @param no128 The 128-bit value.
+     * @return The 64-bit hash value.
+     */
+    private long hash128to64(final No128 no128) {
+        final long kMul = 0x9ddfea08eb382d69L;
+        long a = (no128.getLeastSigBits() ^ no128.getMostSigBits()) * kMul;
+        a ^= (a >>> 47);
+        long b = (no128.getMostSigBits() ^ a) * kMul;
+        b ^= (b >>> 47);
+        b *= kMul;
+        return b;
+    }
+
+    /**
      * Hashes a byte array with a length between 0 and 4 bytes (32-bit).
      *
      * @param byteArray The byte array.
@@ -460,21 +441,6 @@ public class CityHash implements Hash32<byte[]>, Hash64<byte[]>, Hash128<byte[]>
             c ^= b;
         }
         return fmix(mur(b, mur(len, c)));
-    }
-
-    /**
-     * Hashes a byte array with a length between 5 and 12 bytes (32-bit).
-     *
-     * @param byteArray The byte array.
-     * @return The 32-bit hash value.
-     */
-    private int hash32Len5to12(final byte[] byteArray) {
-        final int len = byteArray.length;
-        int a = len, b = len * 5, c = 9, d = b;
-        a += fetch32(byteArray, 0);
-        b += fetch32(byteArray, len - 4);
-        c += fetch32(byteArray, ((len >>> 1) & 4));
-        return fmix(mur(c, mur(b, mur(a, d))));
     }
 
     /**
@@ -493,6 +459,21 @@ public class CityHash implements Hash32<byte[]>, Hash64<byte[]>, Hash128<byte[]>
         final int f = fetch32(byteArray, len - 4);
         final int h = len;
         return fmix(mur(f, mur(e, mur(d, mur(c, mur(b, mur(a, h)))))));
+    }
+
+    /**
+     * Hashes a byte array with a length between 5 and 12 bytes (32-bit).
+     *
+     * @param byteArray The byte array.
+     * @return The 32-bit hash value.
+     */
+    private int hash32Len5to12(final byte[] byteArray) {
+        final int len = byteArray.length;
+        int a = len, b = len * 5, c = 9, d = b;
+        a += fetch32(byteArray, 0);
+        b += fetch32(byteArray, len - 4);
+        c += fetch32(byteArray, ((len >>> 1) & 4));
+        return fmix(mur(c, mur(b, mur(a, d))));
     }
 
     /**
@@ -525,6 +506,35 @@ public class CityHash implements Hash32<byte[]>, Hash64<byte[]>, Hash128<byte[]>
             return shiftMix(y * k2 ^ z * k0) * k2;
         }
         return k2;
+    }
+
+    /**
+     * A Murmur-inspired hashing function for 16 bytes.
+     *
+     * @param u   The first 64-bit value.
+     * @param v   The second 64-bit value.
+     * @param mul A multiplier constant.
+     * @return The 64-bit hash value.
+     */
+    private static long hashLen16(final long u, final long v, final long mul) {
+        // Murmur-inspired hashing.
+        long a = (u ^ v) * mul;
+        a ^= (a >>> 47);
+        long b = (v ^ a) * mul;
+        b ^= (b >>> 47);
+        b *= mul;
+        return b;
+    }
+
+    /**
+     * Combines two 64-bit values into a single 64-bit hash.
+     *
+     * @param u The first value.
+     * @param v The second value.
+     * @return The combined 64-bit hash.
+     */
+    private long hashLen16(final long u, final long v) {
+        return hash128to64(new No128(v, u));
     }
 
     /**
@@ -575,33 +585,6 @@ public class CityHash implements Hash32<byte[]>, Hash64<byte[]>, Hash128<byte[]>
     }
 
     /**
-     * Combines two 64-bit values into a single 64-bit hash.
-     *
-     * @param u The first value.
-     * @param v The second value.
-     * @return The combined 64-bit hash.
-     */
-    private long hashLen16(final long u, final long v) {
-        return hash128to64(new No128(v, u));
-    }
-
-    /**
-     * Converts a 128-bit hash value to a 64-bit hash value.
-     *
-     * @param no128 The 128-bit value.
-     * @return The 64-bit hash value.
-     */
-    private long hash128to64(final No128 no128) {
-        final long kMul = 0x9ddfea08eb382d69L;
-        long a = (no128.getLeastSigBits() ^ no128.getMostSigBits()) * kMul;
-        a ^= (a >>> 47);
-        long b = (no128.getMostSigBits() ^ a) * kMul;
-        b ^= (b >>> 47);
-        b *= kMul;
-        return b;
-    }
-
-    /**
      * Mixes two 32-bit values with the Murmur3 algorithm.
      *
      * @param a The first value.
@@ -618,42 +601,59 @@ public class CityHash implements Hash32<byte[]>, Hash64<byte[]>, Hash128<byte[]>
     }
 
     /**
-     * A Murmur-style hash function for byte arrays shorter than 128 bytes, used within the 128-bit CityHash algorithm.
+     * A mixing function for 64-bit values.
      *
-     * @param byteArray The byte array to hash.
-     * @param seed      The 128-bit seed.
-     * @return The 128-bit hash value.
+     * @param val The value to mix.
+     * @return The mixed value.
      */
-    private No128 cityMurmur(final byte[] byteArray, final No128 seed) {
-        final int len = byteArray.length;
-        long a = seed.getLeastSigBits();
-        long b = seed.getMostSigBits();
-        long c;
-        long d;
-        int l = len - 16;
-        if (l <= 0) { // len <= 16
-            a = shiftMix(a * k1) * k1;
-            c = b * k1 + hashLen0to16(byteArray);
-            d = shiftMix(a + (len >= 8 ? fetch64(byteArray, 0) : c));
-        } else { // len > 16
-            c = hashLen16(fetch64(byteArray, len - 8) + k1, a);
-            d = hashLen16(b + len, c + fetch64(byteArray, len - 16));
-            a += d;
-            int pos = 0;
-            do {
-                a ^= shiftMix(fetch64(byteArray, pos) * k1) * k1;
-                a *= k1;
-                b ^= a;
-                c ^= shiftMix(fetch64(byteArray, pos + 8) * k1) * k1;
-                c *= k1;
-                d ^= c;
-                pos += 16;
-                l -= 16;
-            } while (l > 0);
-        }
-        a = hashLen16(a, c);
-        b = hashLen16(d, b);
-        return new No128(hashLen16(b, a), a ^ b);
+    private static long shiftMix(final long val) {
+        return val ^ (val >>> 47);
+    }
+
+    /**
+     * A weak hash function for 32 bytes with seeds.
+     *
+     * @param w The first 64-bit chunk.
+     * @param x The second 64-bit chunk.
+     * @param y The third 64-bit chunk.
+     * @param z The fourth 64-bit chunk.
+     * @param a The first seed.
+     * @param b The second seed.
+     * @return A 128-bit hash value.
+     */
+    private static No128 weakHashLen32WithSeeds(
+            final long w,
+            final long x,
+            final long y,
+            final long z,
+            long a,
+            long b) {
+        a += w;
+        b = Long.rotateRight(b + a + z, 21);
+        final long c = a;
+        a += x;
+        a += y;
+        b += Long.rotateRight(a, 44);
+        return new No128(b + c, a + z);
+    }
+
+    /**
+     * Return a 16-byte hash for s[0] ... s[31], a, and b. Quick and dirty.
+     *
+     * @param byteArray The byte array containing the data.
+     * @param start     The starting index of the 32-byte chunk.
+     * @param a         The first seed.
+     * @param b         The second seed.
+     * @return A 128-bit hash value.
+     */
+    private static No128 weakHashLen32WithSeeds(final byte[] byteArray, final int start, final long a, final long b) {
+        return weakHashLen32WithSeeds(
+                fetch64(byteArray, start),
+                fetch64(byteArray, start + 8),
+                fetch64(byteArray, start + 16),
+                fetch64(byteArray, start + 24),
+                a,
+                b);
     }
 
 }

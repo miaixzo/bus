@@ -56,36 +56,6 @@ public record Timeout(Clock clock, Instant deadline, Settings timeout) {
     }
 
     /**
-     * Truncates one enabled Fabric duration while preserving a zero-valued disabled duration.
-     *
-     * @param configured configured Fabric duration
-     * @param available  remaining total operation duration
-     * @return zero when disabled, otherwise the lesser duration
-     */
-    private static Duration cap(final Duration configured, final Duration available) {
-        return configured.isZero() || configured.compareTo(available) <= 0 ? configured : available;
-    }
-
-    /**
-     * Returns the non-negative duration between the shared clock and the original absolute deadline.
-     *
-     * @return remaining total duration, or {@link Duration#ZERO} after expiration
-     */
-    public Duration remaining() {
-        final Duration duration = Duration.between(clock.now(), deadline);
-        return duration.isNegative() ? Duration.ZERO : duration;
-    }
-
-    /**
-     * Returns whether no total operation time remains.
-     *
-     * @return {@code true} when the absolute deadline has been reached or passed
-     */
-    public boolean expired() {
-        return remaining().isZero();
-    }
-
-    /**
      * Produces a Fabric timeout whose six durations cannot exceed the current remaining total duration.
      * <p>
      * Fabric's zero-valued connect, read, write, call, or ping durations retain their documented disabled meaning. An
@@ -104,6 +74,36 @@ public record Timeout(Clock clock, Instant deadline, Settings timeout) {
         return new Settings(cap(timeout.connect(), available), cap(timeout.read(), available),
                 cap(timeout.write(), available), cap(timeout.call(), available), cap(timeout.ping(), available),
                 cap(timeout.close(), available));
+    }
+
+    /**
+     * Returns whether no total operation time remains.
+     *
+     * @return {@code true} when the absolute deadline has been reached or passed
+     */
+    public boolean expired() {
+        return remaining().isZero();
+    }
+
+    /**
+     * Returns the non-negative duration between the shared clock and the original absolute deadline.
+     *
+     * @return remaining total duration, or {@link Duration#ZERO} after expiration
+     */
+    public Duration remaining() {
+        final Duration duration = Duration.between(clock.now(), deadline);
+        return duration.isNegative() ? Duration.ZERO : duration;
+    }
+
+    /**
+     * Truncates one enabled Fabric duration while preserving a zero-valued disabled duration.
+     *
+     * @param configured configured Fabric duration
+     * @param available  remaining total operation duration
+     * @return zero when disabled, otherwise the lesser duration
+     */
+    private static Duration cap(final Duration configured, final Duration available) {
+        return configured.isZero() || configured.compareTo(available) <= 0 ? configured : available;
     }
 
     /**

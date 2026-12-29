@@ -105,12 +105,31 @@ public final class MvcErrorAdvice {
     }
 
     /**
-     * Runs the legacy service callback with the same isolation for direct calls and MVC dispatch.
+     * Renders a legacy business failure whose wire contract uses an HTTP success status.
      *
-     * @param callback legacy error service invocation
+     * @param component stable owner of the business error contract
+     * @param failure   original failure for diagnostic observation
+     * @param error     application error code and description
+     * @param status    existing HTTP response status
+     * @param renderer  existing business envelope renderer
+     * @param <T>       legacy response body type
+     * @return safe response in the existing business format
      */
-    public static void invokeLegacyService(RunnableX callback) {
-        ErrorBoundary.runCallback(CONTEXT, "mvc-error-advice", requestId(null), callback);
+    public static <T> T handleBusiness(
+            String component,
+            Exception failure,
+            Errors.Entry error,
+            int status,
+            FunctionX<Errors.Entry, T> renderer) {
+        var context = new ErrorContext(component, Protocol.HTTP.name, ErrorContext.Phase.OPEN);
+        var operation = ServletErrorHandler.operation(ErrorBoundary.standard(), currentRequest(null));
+        var facts = new FailureFacts(FailureFacts.Source.LOCAL, error,
+                status == Http.Status.OK || status >= Http.Status.BAD_REQUEST ? status : Http.Status.OK, false);
+        var decision = operation.decide(context, facts, failure);
+        return operation.complete(context, decision, failure, requestId(null), () -> {
+            approve();
+            return renderer.apply(decision.publicError());
+        });
     }
 
     /**
@@ -180,6 +199,113 @@ public final class MvcErrorAdvice {
     }
 
     /**
+     * Runs the legacy service callback with the same isolation for direct calls and MVC dispatch.
+     *
+     * @param callback legacy error service invocation
+     */
+    public static void invokeLegacyService(RunnableX callback) {
+        ErrorBoundary.runCallback(CONTEXT, "mvc-error-advice", requestId(null), callback);
+    }
+
+    /**
+     * Provides a final safe MVC error after specific controller and advice handlers had an opportunity to resolve it.
+     *
+     * @param request  active Servlet request
+     * @param response active Servlet response
+     * @param handler  selected MVC handler, if any
+     * @param failure  unhandled MVC failure
+     * @return resolved empty view, or null after commitment or a failed connection write
+     */
+    public static ModelAndView resolveFallback(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            Object handler,
+            Exception failure) {
+        if (response.isCommitted()) {
+            return null;
+        }
+        var mapping = AnnotatedElementUtils.findMergedAnnotation(failure.getClass(), ResponseStatus.class);
+        int status = mapping == null || !mapping.code().isError() ? 0 : mapping.code().value();
+        int verified = HttpErrorFacts.statusOf(failure);
+        if (verified != 0) {
+            status = verified;
+        }
+        HttpHeaders headers = HttpErrorFacts.headersOf(failure);
+        try {
+            response.reset();
+            ServletErrorHandler.fallback(request, response, status, failure, headers);
+            return new ModelAndView();
+        } catch (IOException disconnected) {
+            return null;
+        }
+    }
+
+    /**
+     * Reads the route policy version for this MVC request.
+     *
+     * @param request current HTTP request, if available
+     * @return the current MVC error context
+     */
+    static ErrorContext context(HttpServletRequest request) {
+        Object version = request == null ? null : request.getAttribute(MvcRouteErrorResolver.POLICY_VERSION);
+        return version instanceof Long value
+                ? new ErrorContext(Consts.MVC, Protocol.HTTP.name, ErrorContext.Phase.OPEN, value)
+                : CONTEXT;
+    }
+
+    /**
+     * Obtains correlation from the servlet container without making response handling depend on it.
+     *
+     * @param request current request, or null to use the bound request
+     * @return server-generated identifier, or null
+     */
+    static String requestId(HttpServletRequest request) {
+        try {
+            if (request == null
+                    && RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes current) {
+                request = current.getRequest();
+            }
+            return request == null ? null : request.getRequestId();
+        } catch (RuntimeException | Error failure) {
+            ErrorBoundary.diagnose(CONTEXT, "mvc-request-id", failure, null);
+            return null;
+        }
+    }
+
+    /**
+     * Approves a compatibility response when Spring writes it through the current Servlet exchange.
+     */
+    private static void approve() {
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes current
+                && current.getResponse() != null) {
+            ServletErrorFilter.approve(current.getResponse());
+        }
+    }
+
+    /**
+     * Resolves the Servlet request supplied by the caller or bound to the current MVC thread.
+     *
+     * @param request explicit request, when available
+     * @return active request, or null outside MVC dispatch
+     */
+    private static HttpServletRequest currentRequest(HttpServletRequest request) {
+        return request == null
+                && RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes current
+                        ? current.getRequest()
+                        : request;
+    }
+
+    /**
+     * Extracts verified Spring status or a stable legacy failure type for MVC observation.
+     *
+     * @param failure exception received by the selected Advice method
+     * @return verified failure facts, or unknown when no mapping applies
+     */
+    private static FailureFacts facts(Exception failure) {
+        return new FailureFacts(FailureFacts.Source.LOCAL, null, HttpErrorFacts.statusOf(failure));
+    }
+
+    /**
      * Preserves error observation and approval for both native and custom return values.
      *
      * @param component stable owner of the application error contract
@@ -221,109 +347,6 @@ public final class MvcErrorAdvice {
     }
 
     /**
-     * Reads the route policy version for this MVC request.
-     *
-     * @param request current HTTP request, if available
-     * @return the current MVC error context
-     */
-    static ErrorContext context(HttpServletRequest request) {
-        Object version = request == null ? null : request.getAttribute(MvcRouteErrorResolver.POLICY_VERSION);
-        return version instanceof Long value
-                ? new ErrorContext(Consts.MVC, Protocol.HTTP.name, ErrorContext.Phase.OPEN, value)
-                : CONTEXT;
-    }
-
-    /**
-     * Obtains correlation from the servlet container without making response handling depend on it.
-     *
-     * @param request current request, or null to use the bound request
-     * @return server-generated identifier, or null
-     */
-    static String requestId(HttpServletRequest request) {
-        try {
-            if (request == null
-                    && RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes current) {
-                request = current.getRequest();
-            }
-            return request == null ? null : request.getRequestId();
-        } catch (RuntimeException | Error failure) {
-            ErrorBoundary.diagnose(CONTEXT, "mvc-request-id", failure, null);
-            return null;
-        }
-    }
-
-    /**
-     * Extracts verified Spring status or a stable legacy failure type for MVC observation.
-     *
-     * @param failure exception received by the selected Advice method
-     * @return verified failure facts, or unknown when no mapping applies
-     */
-    private static FailureFacts facts(Exception failure) {
-        return new FailureFacts(FailureFacts.Source.LOCAL, null, HttpErrorFacts.statusOf(failure));
-    }
-
-    /**
-     * Renders a legacy business failure whose wire contract uses an HTTP success status.
-     *
-     * @param component stable owner of the business error contract
-     * @param failure   original failure for diagnostic observation
-     * @param error     application error code and description
-     * @param status    existing HTTP response status
-     * @param renderer  existing business envelope renderer
-     * @param <T>       legacy response body type
-     * @return safe response in the existing business format
-     */
-    public static <T> T handleBusiness(
-            String component,
-            Exception failure,
-            Errors.Entry error,
-            int status,
-            FunctionX<Errors.Entry, T> renderer) {
-        var context = new ErrorContext(component, Protocol.HTTP.name, ErrorContext.Phase.OPEN);
-        var operation = ServletErrorHandler.operation(ErrorBoundary.standard(), currentRequest(null));
-        var facts = new FailureFacts(FailureFacts.Source.LOCAL, error,
-                status == Http.Status.OK || status >= Http.Status.BAD_REQUEST ? status : Http.Status.OK, false);
-        var decision = operation.decide(context, facts, failure);
-        return operation.complete(context, decision, failure, requestId(null), () -> {
-            approve();
-            return renderer.apply(decision.publicError());
-        });
-    }
-
-    /**
-     * Provides a final safe MVC error after specific controller and advice handlers had an opportunity to resolve it.
-     *
-     * @param request  active Servlet request
-     * @param response active Servlet response
-     * @param handler  selected MVC handler, if any
-     * @param failure  unhandled MVC failure
-     * @return resolved empty view, or null after commitment or a failed connection write
-     */
-    public static ModelAndView resolveFallback(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            Object handler,
-            Exception failure) {
-        if (response.isCommitted()) {
-            return null;
-        }
-        var mapping = AnnotatedElementUtils.findMergedAnnotation(failure.getClass(), ResponseStatus.class);
-        int status = mapping == null || !mapping.code().isError() ? 0 : mapping.code().value();
-        int verified = HttpErrorFacts.statusOf(failure);
-        if (verified != 0) {
-            status = verified;
-        }
-        HttpHeaders headers = HttpErrorFacts.headersOf(failure);
-        try {
-            response.reset();
-            ServletErrorHandler.fallback(request, response, status, failure, headers);
-            return new ModelAndView();
-        } catch (IOException disconnected) {
-            return null;
-        }
-    }
-
-    /**
      * Discards diagnostic headers or buffered content before a replacement error response is prepared.
      */
     private static void resetAndApprove() {
@@ -332,29 +355,6 @@ public final class MvcErrorAdvice {
             current.getResponse().reset();
             ServletErrorFilter.approve(current.getResponse());
         }
-    }
-
-    /**
-     * Approves a compatibility response when Spring writes it through the current Servlet exchange.
-     */
-    private static void approve() {
-        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes current
-                && current.getResponse() != null) {
-            ServletErrorFilter.approve(current.getResponse());
-        }
-    }
-
-    /**
-     * Resolves the Servlet request supplied by the caller or bound to the current MVC thread.
-     *
-     * @param request explicit request, when available
-     * @return active request, or null outside MVC dispatch
-     */
-    private static HttpServletRequest currentRequest(HttpServletRequest request) {
-        return request == null
-                && RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes current
-                        ? current.getRequest()
-                        : request;
     }
 
     /**

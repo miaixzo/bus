@@ -238,6 +238,48 @@ public class MacFileSystem extends AbstractFileSystem {
     }
 
     /**
+     * Returns the file stores.
+     *
+     * @param localOnly the local only
+     * @return the get file stores result
+     */
+    @Override
+    public List<OSFileStore> getFileStores(boolean localOnly) {
+        // List of file systems
+        return getFileStoreMatching(null, localOnly);
+    }
+
+    /**
+     * Returns the max file descriptors.
+     *
+     * @return the get max file descriptors result
+     */
+    @Override
+    public long getMaxFileDescriptors() {
+        return SysctlKit.sysctl("kern.maxfiles", 0);
+    }
+
+    /**
+     * Returns the max file descriptors per process.
+     *
+     * @return the get max file descriptors per process result
+     */
+    @Override
+    public long getMaxFileDescriptorsPerProcess() {
+        return SysctlKit.sysctl("kern.maxfilesperproc", 0);
+    }
+
+    /**
+     * Returns the open file descriptors.
+     *
+     * @return the get open file descriptors result
+     */
+    @Override
+    public long getOpenFileDescriptors() {
+        return SysctlKit.sysctl("kern.num_files", 0);
+    }
+
+    /**
      * Returns the file store matching.
      *
      * @param nameToMatch the name to match
@@ -375,48 +417,6 @@ public class MacFileSystem extends AbstractFileSystem {
             }
         }
         return fsList;
-    }
-
-    /**
-     * Returns the file stores.
-     *
-     * @param localOnly the local only
-     * @return the get file stores result
-     */
-    @Override
-    public List<OSFileStore> getFileStores(boolean localOnly) {
-        // List of file systems
-        return getFileStoreMatching(null, localOnly);
-    }
-
-    /**
-     * Returns the open file descriptors.
-     *
-     * @return the get open file descriptors result
-     */
-    @Override
-    public long getOpenFileDescriptors() {
-        return SysctlKit.sysctl("kern.num_files", 0);
-    }
-
-    /**
-     * Returns the max file descriptors.
-     *
-     * @return the get max file descriptors result
-     */
-    @Override
-    public long getMaxFileDescriptors() {
-        return SysctlKit.sysctl("kern.maxfiles", 0);
-    }
-
-    /**
-     * Returns the max file descriptors per process.
-     *
-     * @return the get max file descriptors per process result
-     */
-    @Override
-    public long getMaxFileDescriptorsPerProcess() {
-        return SysctlKit.sysctl("kern.maxfilesperproc", 0);
     }
 
 }

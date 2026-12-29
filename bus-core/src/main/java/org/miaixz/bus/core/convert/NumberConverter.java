@@ -71,6 +71,55 @@ public class NumberConverter extends AbstractConverter implements MatcherConvert
     }
 
     /**
+     * Match method.
+     *
+     * @param targetType The target type.
+     * @param rawType    The raw class of the target type.
+     * @param value      The value to be converted.
+     * @return the boolean value
+     */
+    @Override
+    public boolean match(final Type targetType, final Class<?> rawType, final Object value) {
+        return Number.class.isAssignableFrom(rawType);
+    }
+
+    /**
+     * Convertinternal method.
+     *
+     * @param targetClass The target class to convert to.
+     * @param value       The non-null value to be converted.
+     * @return the Number value
+     */
+    @Override
+    protected Number convertInternal(final Class<?> targetClass, final Object value) {
+        return convert(value, (Class<? extends Number>) targetClass, this::convertToString);
+    }
+
+    /**
+     * Converttostring method.
+     *
+     * @param value The object to convert.
+     * @return the String value
+     */
+    @Override
+    protected String convertToString(final Object value) {
+        final String result = StringKit.trim(super.convertToString(value));
+        if (StringKit.isEmpty(result)) {
+            throw new ConvertException("Can not support empty value to Number!");
+        }
+
+        if (result.length() > 1) {
+            // Check trailing identifier for non-single characters
+            final char c = Character.toUpperCase(result.charAt(result.length() - 1));
+            if (c == 'D' || c == Symbol.C_L || c == 'F') {
+                // Type identifier form (e.g., 123.6D)
+                return StringKit.subPre(result, -1);
+            }
+        }
+        return result;
+    }
+
+    /**
      * Converts an object to a number, supporting:
      * <ul>
      * <li>Number objects</li>
@@ -243,55 +292,6 @@ public class NumberConverter extends AbstractConverter implements MatcherConvert
         }
 
         return MathKit.toBigInteger(toStrFunc.apply(value));
-    }
-
-    /**
-     * Match method.
-     *
-     * @param targetType The target type.
-     * @param rawType    The raw class of the target type.
-     * @param value      The value to be converted.
-     * @return the boolean value
-     */
-    @Override
-    public boolean match(final Type targetType, final Class<?> rawType, final Object value) {
-        return Number.class.isAssignableFrom(rawType);
-    }
-
-    /**
-     * Convertinternal method.
-     *
-     * @param targetClass The target class to convert to.
-     * @param value       The non-null value to be converted.
-     * @return the Number value
-     */
-    @Override
-    protected Number convertInternal(final Class<?> targetClass, final Object value) {
-        return convert(value, (Class<? extends Number>) targetClass, this::convertToString);
-    }
-
-    /**
-     * Converttostring method.
-     *
-     * @param value The object to convert.
-     * @return the String value
-     */
-    @Override
-    protected String convertToString(final Object value) {
-        final String result = StringKit.trim(super.convertToString(value));
-        if (StringKit.isEmpty(result)) {
-            throw new ConvertException("Can not support empty value to Number!");
-        }
-
-        if (result.length() > 1) {
-            // Check trailing identifier for non-single characters
-            final char c = Character.toUpperCase(result.charAt(result.length() - 1));
-            if (c == 'D' || c == Symbol.C_L || c == 'F') {
-                // Type identifier form (e.g., 123.6D)
-                return StringKit.subPre(result, -1);
-            }
-        }
-        return result;
     }
 
 }

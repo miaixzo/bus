@@ -49,6 +49,106 @@ final class SolarisComputerSystem extends AbstractComputerSystem {
     private final SupplierX<SmbiosStrings> smbiosStrings = Memoizer.memoize(SolarisComputerSystem::readSmbios);
 
     /**
+     * Creates the baseboard.
+     *
+     * @return the create baseboard result
+     */
+    @Override
+    public Baseboard createBaseboard() {
+        return new UnixBaseboard(smbiosStrings.get().boardManufacturer, smbiosStrings.get().boardModel,
+                smbiosStrings.get().boardSerialNumber, smbiosStrings.get().boardVersion);
+    }
+
+    /**
+     * Creates the firmware.
+     *
+     * @return the create firmware result
+     */
+    @Override
+    public Firmware createFirmware() {
+        return new SolarisFirmware(smbiosStrings.get().biosVendor, smbiosStrings.get().biosVersion,
+                smbiosStrings.get().biosDate);
+    }
+
+    /**
+     * Returns the hardware uuid.
+     *
+     * @return the get hardware uuid result
+     */
+    @Override
+    public String getHardwareUUID() {
+        return smbiosStrings.get().uuid;
+    }
+
+    /**
+     * Returns the manufacturer.
+     *
+     * @return the get manufacturer result
+     */
+    @Override
+    public String getManufacturer() {
+        return smbiosStrings.get().manufacturer;
+    }
+
+    /**
+     * Returns the model.
+     *
+     * @return the get model result
+     */
+    @Override
+    public String getModel() {
+        return smbiosStrings.get().model;
+    }
+
+    /**
+     * Returns the serial number.
+     *
+     * @return the get serial number result
+     */
+    @Override
+    public String getSerialNumber() {
+        return smbiosStrings.get().serialNumber;
+    }
+
+    /**
+     * Returns the smb type.
+     *
+     * @param checkLine the check line
+     * @return the get smb type result
+     */
+    private static SmbType getSmbType(String checkLine) {
+        for (SmbType smbType : SmbType.values()) {
+            if (checkLine.contains(smbType.name())) {
+                return smbType;
+            }
+        }
+        // First 3 SMB_TYPEs are what we need. After that no need to
+        // continue processing the output
+        return null;
+    }
+
+    /**
+     * Reads the serial number.
+     *
+     * @return the read serial number result
+     */
+    private static String readSerialNumber() {
+        // If they've installed STB (Sun Explorer) this should work
+        String serialNumber = Executor.getFirstAnswer("sneep");
+        // if that didn't work, try...
+        if (serialNumber.isEmpty()) {
+            String marker = "chassis-sn:";
+            for (String checkLine : Executor.runNative("prtconf -pv")) {
+                if (checkLine.contains(marker)) {
+                    serialNumber = Parsing.getSingleQuoteStringValue(checkLine);
+                    break;
+                }
+            }
+        }
+        return serialNumber;
+    }
+
+    /**
      * Reads the smbios.
      *
      * @return the read smbios result
@@ -125,106 +225,6 @@ final class SolarisComputerSystem extends AbstractComputerSystem {
             smbTypeSystemMap.put(serialNumMarker, readSerialNumber());
         }
         return new SmbiosStrings(smbTypeBIOSMap, smbTypeSystemMap, smbTypeBaseboardMap);
-    }
-
-    /**
-     * Reads the serial number.
-     *
-     * @return the read serial number result
-     */
-    private static String readSerialNumber() {
-        // If they've installed STB (Sun Explorer) this should work
-        String serialNumber = Executor.getFirstAnswer("sneep");
-        // if that didn't work, try...
-        if (serialNumber.isEmpty()) {
-            String marker = "chassis-sn:";
-            for (String checkLine : Executor.runNative("prtconf -pv")) {
-                if (checkLine.contains(marker)) {
-                    serialNumber = Parsing.getSingleQuoteStringValue(checkLine);
-                    break;
-                }
-            }
-        }
-        return serialNumber;
-    }
-
-    /**
-     * Returns the smb type.
-     *
-     * @param checkLine the check line
-     * @return the get smb type result
-     */
-    private static SmbType getSmbType(String checkLine) {
-        for (SmbType smbType : SmbType.values()) {
-            if (checkLine.contains(smbType.name())) {
-                return smbType;
-            }
-        }
-        // First 3 SMB_TYPEs are what we need. After that no need to
-        // continue processing the output
-        return null;
-    }
-
-    /**
-     * Returns the manufacturer.
-     *
-     * @return the get manufacturer result
-     */
-    @Override
-    public String getManufacturer() {
-        return smbiosStrings.get().manufacturer;
-    }
-
-    /**
-     * Returns the model.
-     *
-     * @return the get model result
-     */
-    @Override
-    public String getModel() {
-        return smbiosStrings.get().model;
-    }
-
-    /**
-     * Returns the serial number.
-     *
-     * @return the get serial number result
-     */
-    @Override
-    public String getSerialNumber() {
-        return smbiosStrings.get().serialNumber;
-    }
-
-    /**
-     * Returns the hardware uuid.
-     *
-     * @return the get hardware uuid result
-     */
-    @Override
-    public String getHardwareUUID() {
-        return smbiosStrings.get().uuid;
-    }
-
-    /**
-     * Creates the firmware.
-     *
-     * @return the create firmware result
-     */
-    @Override
-    public Firmware createFirmware() {
-        return new SolarisFirmware(smbiosStrings.get().biosVendor, smbiosStrings.get().biosVersion,
-                smbiosStrings.get().biosDate);
-    }
-
-    /**
-     * Creates the baseboard.
-     *
-     * @return the create baseboard result
-     */
-    @Override
-    public Baseboard createBaseboard() {
-        return new UnixBaseboard(smbiosStrings.get().boardManufacturer, smbiosStrings.get().boardModel,
-                smbiosStrings.get().boardSerialNumber, smbiosStrings.get().boardVersion);
     }
 
     /**

@@ -104,6 +104,63 @@ public class ManifestInstance implements ManifestXml, Comparable<ManifestInstanc
     }
 
     /**
+     * Executes the compare to operation.
+     *
+     * @param other the other.
+     * @return the operation result.
+     */
+    @Override
+    public int compareTo(ManifestInstance other) {
+        int numberComparison = compareInstanceNumbers(instanceNumber, other.instanceNumber);
+        return numberComparison != 0 ? numberComparison : compareNormalizedUIDs(sopInstanceUID, other.sopInstanceUID);
+    }
+
+    /**
+     * Compares this instance with another object for equality.
+     *
+     * @param object the object.
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public boolean equals(Object object) {
+        if (this == object) {
+            return true;
+        }
+        if (!(object instanceof ManifestInstance other)) {
+            return false;
+        }
+        return Objects.equals(instanceNumber, other.instanceNumber) && sopInstanceUID.equals(other.sopInstanceUID);
+    }
+
+    /**
+     * Returns the hash code.
+     *
+     * @return the hash code.
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(sopInstanceUID, instanceNumber);
+    }
+
+    /**
+     * Executes the to xml operation.
+     *
+     * @param writer the writer.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public void toXml(Writer writer) throws IOException {
+        writer.append(Symbol.LF).append(Symbol.LT).append(ManifestXml.Level.INSTANCE.getTagName()).append(Symbol.SPACE);
+        ManifestXml.addXmlAttribute(Tag.SOPInstanceUID, sopInstanceUID, writer);
+        ManifestXml.addXmlAttribute(Tag.SOPClassUID, sopClassUID, writer);
+        ManifestXml.addXmlAttribute(Tag.TransferSyntaxUID, transferSyntaxUID, writer);
+        ManifestXml.addXmlAttribute(Tag.ImageComments, imageComments, writer);
+        ManifestXml.addXmlAttribute(Tag.InstanceNumber, getStringInstanceNumber(), writer);
+        ManifestXml.addXmlAttribute(ATTR_DIRECT_DOWNLOAD_FILE, directDownloadFile, writer);
+        writer.append("/>");
+    }
+
+    /**
      * Adds the instance.
      *
      * @param instances the instances.
@@ -113,6 +170,33 @@ public class ManifestInstance implements ManifestXml, Comparable<ManifestInstanc
         if (instances != null && instance != null) {
             instances.put(buildMapKey(instance.getSopInstanceUID(), instance.getInstanceNumber()), instance);
         }
+    }
+
+    /**
+     * Gets the direct download file.
+     *
+     * @return the direct download file.
+     */
+    public String getDirectDownloadFile() {
+        return directDownloadFile;
+    }
+
+    /**
+     * Gets the graphic model.
+     *
+     * @return the graphic model.
+     */
+    public Object getGraphicModel() {
+        return graphicModel;
+    }
+
+    /**
+     * Gets the image comments.
+     *
+     * @return the image comments.
+     */
+    public String getImageComments() {
+        return imageComments;
     }
 
     /**
@@ -131,6 +215,51 @@ public class ManifestInstance implements ManifestXml, Comparable<ManifestInstanc
     }
 
     /**
+     * Gets the instance number.
+     *
+     * @return the instance number.
+     */
+    public Integer getInstanceNumber() {
+        return instanceNumber;
+    }
+
+    /**
+     * Gets the sop class uid.
+     *
+     * @return the sop class uid.
+     */
+    public String getSopClassUID() {
+        return sopClassUID;
+    }
+
+    /**
+     * Gets the sop instance uid.
+     *
+     * @return the sop instance uid.
+     */
+    public String getSopInstanceUID() {
+        return sopInstanceUID;
+    }
+
+    /**
+     * Gets the string instance number.
+     *
+     * @return the string instance number.
+     */
+    public String getStringInstanceNumber() {
+        return instanceNumber != null ? instanceNumber.toString() : null;
+    }
+
+    /**
+     * Gets the transfer syntax uid.
+     *
+     * @return the transfer syntax uid.
+     */
+    public String getTransferSyntaxUID() {
+        return transferSyntaxUID;
+    }
+
+    /**
      * Removes the instance.
      *
      * @param instances      the instances.
@@ -143,6 +272,53 @@ public class ManifestInstance implements ManifestXml, Comparable<ManifestInstanc
             String sopUID,
             Integer instanceNumber) {
         return instances == null || sopUID == null ? null : instances.remove(buildMapKey(sopUID, instanceNumber));
+    }
+
+    /**
+     * Sets the direct download file.
+     *
+     * @param directDownloadFile the direct download file.
+     */
+    public void setDirectDownloadFile(String directDownloadFile) {
+        this.directDownloadFile = directDownloadFile;
+    }
+
+    /**
+     * Sets the graphic model.
+     *
+     * @param graphicModel the graphic model.
+     */
+    public void setGraphicModel(Object graphicModel) {
+        this.graphicModel = graphicModel;
+    }
+
+    /**
+     * Sets the image comments.
+     *
+     * @param imageComments the image comments.
+     */
+    public void setImageComments(String imageComments) {
+        this.imageComments = imageComments;
+    }
+
+    /**
+     * Sets the transfer syntax uid.
+     *
+     * @param transferSyntaxUID the transfer syntax uid.
+     */
+    public void setTransferSyntaxUID(String transferSyntaxUID) {
+        this.transferSyntaxUID = hasText(transferSyntaxUID) ? transferSyntaxUID.trim() : null;
+    }
+
+    /**
+     * Builds the map key.
+     *
+     * @param sopUID         the sop uid.
+     * @param instanceNumber the instance number.
+     * @return the operation result.
+     */
+    private static String buildMapKey(String sopUID, Integer instanceNumber) {
+        return instanceNumber != null ? sopUID + KEY_SEPARATOR + instanceNumber : sopUID;
     }
 
     /**
@@ -182,6 +358,16 @@ public class ManifestInstance implements ManifestXml, Comparable<ManifestInstanc
     }
 
     /**
+     * Determines whether text.
+     *
+     * @param value the value.
+     * @return true if the condition is met; otherwise false.
+     */
+    private static boolean hasText(String value) {
+        return value != null && !value.trim().isEmpty();
+    }
+
+    /**
      * Executes the normalize uid operation.
      *
      * @param uid           the uid.
@@ -193,192 +379,6 @@ public class ManifestInstance implements ManifestXml, Comparable<ManifestInstanc
         Arrays.fill(padding, Symbol.C_ZERO);
         int lastDotIndex = uid.lastIndexOf(Symbol.C_DOT) + 1;
         return uid.substring(0, lastDotIndex) + new String(padding) + uid.substring(lastDotIndex);
-    }
-
-    /**
-     * Builds the map key.
-     *
-     * @param sopUID         the sop uid.
-     * @param instanceNumber the instance number.
-     * @return the operation result.
-     */
-    private static String buildMapKey(String sopUID, Integer instanceNumber) {
-        return instanceNumber != null ? sopUID + KEY_SEPARATOR + instanceNumber : sopUID;
-    }
-
-    /**
-     * Determines whether text.
-     *
-     * @param value the value.
-     * @return true if the condition is met; otherwise false.
-     */
-    private static boolean hasText(String value) {
-        return value != null && !value.trim().isEmpty();
-    }
-
-    /**
-     * Gets the sop instance uid.
-     *
-     * @return the sop instance uid.
-     */
-    public String getSopInstanceUID() {
-        return sopInstanceUID;
-    }
-
-    /**
-     * Gets the sop class uid.
-     *
-     * @return the sop class uid.
-     */
-    public String getSopClassUID() {
-        return sopClassUID;
-    }
-
-    /**
-     * Gets the instance number.
-     *
-     * @return the instance number.
-     */
-    public Integer getInstanceNumber() {
-        return instanceNumber;
-    }
-
-    /**
-     * Gets the string instance number.
-     *
-     * @return the string instance number.
-     */
-    public String getStringInstanceNumber() {
-        return instanceNumber != null ? instanceNumber.toString() : null;
-    }
-
-    /**
-     * Gets the image comments.
-     *
-     * @return the image comments.
-     */
-    public String getImageComments() {
-        return imageComments;
-    }
-
-    /**
-     * Sets the image comments.
-     *
-     * @param imageComments the image comments.
-     */
-    public void setImageComments(String imageComments) {
-        this.imageComments = imageComments;
-    }
-
-    /**
-     * Gets the transfer syntax uid.
-     *
-     * @return the transfer syntax uid.
-     */
-    public String getTransferSyntaxUID() {
-        return transferSyntaxUID;
-    }
-
-    /**
-     * Sets the transfer syntax uid.
-     *
-     * @param transferSyntaxUID the transfer syntax uid.
-     */
-    public void setTransferSyntaxUID(String transferSyntaxUID) {
-        this.transferSyntaxUID = hasText(transferSyntaxUID) ? transferSyntaxUID.trim() : null;
-    }
-
-    /**
-     * Gets the direct download file.
-     *
-     * @return the direct download file.
-     */
-    public String getDirectDownloadFile() {
-        return directDownloadFile;
-    }
-
-    /**
-     * Sets the direct download file.
-     *
-     * @param directDownloadFile the direct download file.
-     */
-    public void setDirectDownloadFile(String directDownloadFile) {
-        this.directDownloadFile = directDownloadFile;
-    }
-
-    /**
-     * Gets the graphic model.
-     *
-     * @return the graphic model.
-     */
-    public Object getGraphicModel() {
-        return graphicModel;
-    }
-
-    /**
-     * Sets the graphic model.
-     *
-     * @param graphicModel the graphic model.
-     */
-    public void setGraphicModel(Object graphicModel) {
-        this.graphicModel = graphicModel;
-    }
-
-    /**
-     * Executes the to xml operation.
-     *
-     * @param writer the writer.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public void toXml(Writer writer) throws IOException {
-        writer.append(Symbol.LF).append(Symbol.LT).append(ManifestXml.Level.INSTANCE.getTagName()).append(Symbol.SPACE);
-        ManifestXml.addXmlAttribute(Tag.SOPInstanceUID, sopInstanceUID, writer);
-        ManifestXml.addXmlAttribute(Tag.SOPClassUID, sopClassUID, writer);
-        ManifestXml.addXmlAttribute(Tag.TransferSyntaxUID, transferSyntaxUID, writer);
-        ManifestXml.addXmlAttribute(Tag.ImageComments, imageComments, writer);
-        ManifestXml.addXmlAttribute(Tag.InstanceNumber, getStringInstanceNumber(), writer);
-        ManifestXml.addXmlAttribute(ATTR_DIRECT_DOWNLOAD_FILE, directDownloadFile, writer);
-        writer.append("/>");
-    }
-
-    /**
-     * Executes the compare to operation.
-     *
-     * @param other the other.
-     * @return the operation result.
-     */
-    @Override
-    public int compareTo(ManifestInstance other) {
-        int numberComparison = compareInstanceNumbers(instanceNumber, other.instanceNumber);
-        return numberComparison != 0 ? numberComparison : compareNormalizedUIDs(sopInstanceUID, other.sopInstanceUID);
-    }
-
-    /**
-     * Compares this instance with another object for equality.
-     *
-     * @param object the object.
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean equals(Object object) {
-        if (this == object) {
-            return true;
-        }
-        if (!(object instanceof ManifestInstance other)) {
-            return false;
-        }
-        return Objects.equals(instanceNumber, other.instanceNumber) && sopInstanceUID.equals(other.sopInstanceUID);
-    }
-
-    /**
-     * Returns the hash code.
-     *
-     * @return the hash code.
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(sopInstanceUID, instanceNumber);
     }
 
 }

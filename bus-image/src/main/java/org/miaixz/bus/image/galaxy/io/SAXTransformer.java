@@ -119,18 +119,14 @@ public abstract class SAXTransformer {
     }
 
     /**
-     * Gets the sax writer.
+     * Executes the new templates operation.
      *
-     * @param th     the th.
-     * @param result the result.
-     * @param setup  the setup.
-     * @return the sax writer.
+     * @param source the source.
+     * @return the operation result.
+     * @throws TransformerConfigurationException if the operation cannot be completed.
      */
-    private static SAXWriter getSAXWriter(TransformerHandler th, Result result, SetupTransformer setup) {
-        th.setResult(result);
-        if (setup != null)
-            setup.setup(th.getTransformer());
-        return new SAXWriter(th);
+    public static Templates newTemplates(Source source) throws TransformerConfigurationException {
+        return SAXTransformerFactoryHolder.factory.newTemplates(source);
     }
 
     /**
@@ -179,14 +175,18 @@ public abstract class SAXTransformer {
     }
 
     /**
-     * Executes the new templates operation.
+     * Gets the sax writer.
      *
-     * @param source the source.
-     * @return the operation result.
-     * @throws TransformerConfigurationException if the operation cannot be completed.
+     * @param th     the th.
+     * @param result the result.
+     * @param setup  the setup.
+     * @return the sax writer.
      */
-    public static Templates newTemplates(Source source) throws TransformerConfigurationException {
-        return SAXTransformerFactoryHolder.factory.newTemplates(source);
+    private static SAXWriter getSAXWriter(TransformerHandler th, Result result, SetupTransformer setup) {
+        th.setResult(result);
+        if (setup != null)
+            setup.setup(th.getTransformer());
+        return new SAXWriter(th);
     }
 
     /**

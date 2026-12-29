@@ -148,76 +148,6 @@ public class Verified extends Provider {
     }
 
     /**
-     * Resolves validators based on object annotations.
-     *
-     * @param annotations The annotation information.
-     * @return A list of resolved validation criterions.
-     */
-    private List<Criterion> resolve(Annotation[] annotations) {
-        List<Criterion> list = new ArrayList<>();
-        for (Annotation annotation : annotations) {
-            if (isAnnotation(annotation)) {
-                Criterion criterion = build(annotation, this.object);
-                list.add(criterion);
-            }
-        }
-        if (ObjectKit.isNotEmpty(this.object)) {
-            Class<?> clazz = this.object.getClass();
-            List<Annotation> clazzAnnotations = getAnnotation(clazz);
-            for (Annotation annotation : clazzAnnotations) {
-                Criterion criterion = build(annotation, this.object);
-                list.add(criterion);
-            }
-        }
-        return list;
-    }
-
-    /**
-     * Configures the validation context based on object annotations.
-     *
-     * @param context     Validation context associated with the current value.
-     * @param annotations The annotation information.
-     * @return The configured context.
-     */
-    private Context resolve(Context context, Annotation[] annotations) {
-        Logger.debug(
-                true,
-                "Validate",
-                "Validation context resolution started: objectClass={}, annotationCount={}",
-                this.object == null ? null : this.object.getClass().getName(),
-                annotations == null ? 0 : annotations.length);
-        if (ObjectKit.isNotEmpty(this.object)) {
-            Class<?> clazz = this.object.getClass();
-            Inside inside = clazz.getAnnotation(Inside.class);
-            if (ObjectKit.isNotEmpty(inside)) {
-                context.setInside(true);
-            }
-        }
-        for (Annotation annotation : annotations) {
-            if (annotation instanceof Valid) {
-                context.setInside(((Valid) annotation).inside());
-                context.setField(((Valid) annotation).value());
-                context.setSkip(((Valid) annotation).skip());
-            } else if (annotation instanceof Group) {
-                context.addGroups(((Group) annotation).value());
-            } else if (annotation instanceof ValidEx) {
-                context.setException(((ValidEx) annotation).value());
-            } else if (annotation instanceof Inside) {
-                context.setInside(true);
-            }
-        }
-        Logger.debug(
-                false,
-                "Validate",
-                "Validation context resolved: inside={}, groupCount={}, selectedFieldCount={}, skippedFieldCount={}",
-                context.isInside(),
-                context.getGroup() == null ? 0 : context.getGroup().size(),
-                context.getField() == null ? 0 : context.getField().length,
-                context.getSkip() == null ? 0 : context.getSkip().length);
-        return context;
-    }
-
-    /**
      * Executes the validation. If the fast-fail property is set to true in the validation context, an exception will be
      * thrown immediately upon the first validation failure.
      *
@@ -338,6 +268,76 @@ public class Verified extends Provider {
                     "Invalid validation annotation, missing common validation attributes:" + annotationType.getName(),
                     e);
         }
+    }
+
+    /**
+     * Resolves validators based on object annotations.
+     *
+     * @param annotations The annotation information.
+     * @return A list of resolved validation criterions.
+     */
+    private List<Criterion> resolve(Annotation[] annotations) {
+        List<Criterion> list = new ArrayList<>();
+        for (Annotation annotation : annotations) {
+            if (isAnnotation(annotation)) {
+                Criterion criterion = build(annotation, this.object);
+                list.add(criterion);
+            }
+        }
+        if (ObjectKit.isNotEmpty(this.object)) {
+            Class<?> clazz = this.object.getClass();
+            List<Annotation> clazzAnnotations = getAnnotation(clazz);
+            for (Annotation annotation : clazzAnnotations) {
+                Criterion criterion = build(annotation, this.object);
+                list.add(criterion);
+            }
+        }
+        return list;
+    }
+
+    /**
+     * Configures the validation context based on object annotations.
+     *
+     * @param context     Validation context associated with the current value.
+     * @param annotations The annotation information.
+     * @return The configured context.
+     */
+    private Context resolve(Context context, Annotation[] annotations) {
+        Logger.debug(
+                true,
+                "Validate",
+                "Validation context resolution started: objectClass={}, annotationCount={}",
+                this.object == null ? null : this.object.getClass().getName(),
+                annotations == null ? 0 : annotations.length);
+        if (ObjectKit.isNotEmpty(this.object)) {
+            Class<?> clazz = this.object.getClass();
+            Inside inside = clazz.getAnnotation(Inside.class);
+            if (ObjectKit.isNotEmpty(inside)) {
+                context.setInside(true);
+            }
+        }
+        for (Annotation annotation : annotations) {
+            if (annotation instanceof Valid) {
+                context.setInside(((Valid) annotation).inside());
+                context.setField(((Valid) annotation).value());
+                context.setSkip(((Valid) annotation).skip());
+            } else if (annotation instanceof Group) {
+                context.addGroups(((Group) annotation).value());
+            } else if (annotation instanceof ValidEx) {
+                context.setException(((ValidEx) annotation).value());
+            } else if (annotation instanceof Inside) {
+                context.setInside(true);
+            }
+        }
+        Logger.debug(
+                false,
+                "Validate",
+                "Validation context resolved: inside={}, groupCount={}, selectedFieldCount={}, skippedFieldCount={}",
+                context.isInside(),
+                context.getGroup() == null ? 0 : context.getGroup().size(),
+                context.getField() == null ? 0 : context.getField().length,
+                context.getSkip() == null ? 0 : context.getSkip().length);
+        return context;
     }
 
 }

@@ -190,6 +190,117 @@ public class MacHWDiskStore extends AbstractHWDiskStore {
     }
 
     /**
+     * Returns the backing stores.
+     *
+     * @return The backing stores, or an empty optional when unavailable.
+     */
+    @Override
+    public Optional<List<String>> getBackingStores() {
+        return backingStores;
+    }
+
+    /**
+     * The length of the disk queue (#I/O's in progress). Includes I/O requests that have been issued to the device
+     * driver but have not yet completed. Not supported on macOS.
+     *
+     * @return the current disk queue length
+     */
+    @Override
+    public long getCurrentQueueLength() {
+        return currentQueueLength;
+    }
+
+    /**
+     * The partitions on this disk.
+     *
+     * @return an {@code UnmodifiableList} of the partitions on this drive.
+     */
+    @Override
+    public List<HWPartition> getPartitions() {
+        return this.partitionList;
+    }
+
+    /**
+     * The number of bytes read from the disk
+     *
+     * @return the bytes read
+     */
+    @Override
+    public long getReadBytes() {
+        return readBytes;
+    }
+
+    /**
+     * The number of reads from the disk
+     *
+     * @return the reads
+     */
+    @Override
+    public long getReads() {
+        return reads;
+    }
+
+    /**
+     * The time this disk's statistics were updated.
+     *
+     * @return the timeStamp, in milliseconds since the epoch.
+     */
+    @Override
+    public long getTimeStamp() {
+        return timeStamp;
+    }
+
+    /**
+     * The time spent reading or writing, in milliseconds.
+     *
+     * @return the transfer time
+     */
+    @Override
+    public long getTransferTime() {
+        return transferTime;
+    }
+
+    /**
+     * The number of bytes written to the disk
+     *
+     * @return the bytes written
+     */
+    @Override
+    public long getWriteBytes() {
+        return writeBytes;
+    }
+
+    /**
+     * The number of writes to the disk
+     *
+     * @return the writes
+     */
+    @Override
+    public long getWrites() {
+        return writes;
+    }
+
+    /**
+     * Make a best effort to update all the statistics about the drive without needing to recreate the drive list. This
+     * method provides for more frequent periodic updates of individual drive statistics but may be less efficient to
+     * use if updating all drives. It will not detect if a removable drive has been removed and replaced by a different
+     * drive in between method calls.
+     *
+     * @return True if the update was (probably) successful, false if the disk was not found
+     */
+    @Override
+    public synchronized boolean updateAttributes() {
+        Map<CFKey, CFStringRef> cfKeyMap = mapCFKeys();
+        try {
+            return updateDiskStats(null, Collections.emptyMap(), cfKeyMap);
+        } finally {
+            for (CFTypeRef value : cfKeyMap.values()) {
+                value.release();
+            }
+        }
+    }
+
+    /**
      * Gets the disks on this machine.
      *
      * @return A list of {@link HWDiskStore} objects representing the disks.
@@ -308,6 +419,92 @@ public class MacHWDiskStore extends AbstractHWDiskStore {
     }
 
     /**
+     * Detects the disk type from IOKit metadata.
+     *
+     * @param bsdName the BSD disk name
+     * @return the detected disk type
+     */
+    private static String detectDiskType(String bsdName) {
+        CFMutableDictionaryRef matchingDict = IOKitUtil.getBSDNameMatchingDict(bsdName);
+        if (matchingDict == null) {
+            return "Unknown";
+        }
+        IOIterator iter = IOKitUtil.getMatchingServices(matchingDict);
+        if (iter == null) {
+            return "Unknown";
+        }
+        try {
+            IORegistryEntry media = iter.next();
+            if (media != null) {
+                try {
+                    Boolean removable = media.getBooleanProperty("Removable");
+                    if (removable != null && removable) {
+                        return "Removable";
+                    }
+                    IORegistryEntry driver = media.getParentEntry("IOService");
+                    if (driver != null) {
+                        try {
+                            IORegistryEntry device = driver.getParentEntry("IOService");
+                            if (device != null) {
+                                try {
+                                    String type = readDeviceCharacteristic(device, "Medium Type");
+                                    if (type != null) {
+                                        if (type.contains("Solid State") || type.contains("SSD")) {
+                                            return "SSD";
+                                        } else if (type.contains("Rotational")) {
+                                            return "HDD";
+                                        }
+                                    }
+                                } finally {
+                                    device.release();
+                                }
+                            }
+                        } finally {
+                            driver.release();
+                        }
+                    }
+                } finally {
+                    media.release();
+                }
+            }
+        } finally {
+            iter.release();
+        }
+        return "Unknown";
+    }
+
+    /**
+     * Builds the file-store backing entry of a disk image.
+     *
+     * @param imageUrl The disk image URL.
+     * @param mountOf  A function resolving a path to its mount point.
+     * @return The backing store, or an empty optional when unavailable.
+     */
+    private static Optional<List<String>> imageBackingStore(String imageUrl, UnaryOperatorX<String> mountOf) {
+        String path = imagePath(imageUrl);
+        if (path.isEmpty()) {
+            return Optional.empty();
+        }
+        String mount = FunctionKit.applyUnaryUnwrapped(mountOf, path);
+        return mount.isEmpty() ? Optional.empty() : Optional.of(Collections.singletonList(StoreKind.FILE.entry(mount)));
+    }
+
+    /**
+     * Converts a local disk image URL to its decoded path.
+     *
+     * @param imageUrl The disk image URL.
+     * @return The local path, or an empty string for a non-file or invalid URL.
+     */
+    private static String imagePath(String imageUrl) {
+        try {
+            URI uri = new URI(imageUrl);
+            return "file".equals(uri.getScheme()) && uri.getPath() != null ? uri.getPath() : Normal.EMPTY;
+        } catch (URISyntaxException e) {
+            return Normal.EMPTY;
+        }
+    }
+
+    /**
      * Temporarily caches pointers to keys. The values from this map must be released after use.
      *
      * @return A map of keys in the {@link CFKey} enum to corresponding {@link CFStringRef}.
@@ -318,6 +515,54 @@ public class MacHWDiskStore extends AbstractHWDiskStore {
             keyMap.put(cfKey, CFStringRef.createCFString(cfKey.getKey()));
         }
         return keyMap;
+    }
+
+    /**
+     * Matches registry entries without leaking the property dictionary if setup fails.
+     *
+     * @param propertyMatch the IOKit property-matching key
+     * @param populate      writes the properties used for matching
+     * @return the matching iterator, or {@code null}
+     */
+    private static IOIterator matchByProperties(CFStringRef propertyMatch, Consumer<CFMutableDictionaryRef> populate) {
+        CFMutableDictionaryRef properties = CF
+                .CFDictionaryCreateMutable(CF.CFAllocatorGetDefault(), new CFIndex(Normal._0), null, null);
+        if (properties == null) {
+            return null;
+        }
+        try {
+            populate.accept(properties);
+            CFMutableDictionaryRef matching = CF
+                    .CFDictionaryCreateMutable(CF.CFAllocatorGetDefault(), new CFIndex(Normal._0), null, null);
+            if (matching == null) {
+                return null;
+            }
+            try {
+                matching.setValue(propertyMatch, properties);
+            } catch (RuntimeException | Error e) {
+                matching.release();
+                throw e;
+            }
+            // IOKit consumes the matching dictionary, whose null callbacks do not retain the property dictionary.
+            return IOKitUtil.getMatchingServices(matching);
+        } finally {
+            properties.release();
+        }
+    }
+
+    /**
+     * Builds the backing store of a disk layered on another media object.
+     *
+     * @param bsdName The ancestor's BSD name.
+     * @param whole   Whether the ancestor is a whole disk.
+     * @return The backing store, or an empty optional if no BSD name is available.
+     */
+    private static Optional<List<String>> mediaBackingStore(String bsdName, Boolean whole) {
+        if (bsdName == null) {
+            return Optional.empty();
+        }
+        StoreKind kind = Boolean.TRUE.equals(whole) ? StoreKind.DISK : StoreKind.PARTITION;
+        return Optional.of(Collections.singletonList(kind.entry(bsdName)));
     }
 
     /**
@@ -385,119 +630,6 @@ public class MacHWDiskStore extends AbstractHWDiskStore {
     }
 
     /**
-     * Builds the backing store of a disk layered on another media object.
-     *
-     * @param bsdName The ancestor's BSD name.
-     * @param whole   Whether the ancestor is a whole disk.
-     * @return The backing store, or an empty optional if no BSD name is available.
-     */
-    private static Optional<List<String>> mediaBackingStore(String bsdName, Boolean whole) {
-        if (bsdName == null) {
-            return Optional.empty();
-        }
-        StoreKind kind = Boolean.TRUE.equals(whole) ? StoreKind.DISK : StoreKind.PARTITION;
-        return Optional.of(Collections.singletonList(kind.entry(bsdName)));
-    }
-
-    /**
-     * Builds the file-store backing entry of a disk image.
-     *
-     * @param imageUrl The disk image URL.
-     * @param mountOf  A function resolving a path to its mount point.
-     * @return The backing store, or an empty optional when unavailable.
-     */
-    private static Optional<List<String>> imageBackingStore(String imageUrl, UnaryOperatorX<String> mountOf) {
-        String path = imagePath(imageUrl);
-        if (path.isEmpty()) {
-            return Optional.empty();
-        }
-        String mount = FunctionKit.applyUnaryUnwrapped(mountOf, path);
-        return mount.isEmpty() ? Optional.empty() : Optional.of(Collections.singletonList(StoreKind.FILE.entry(mount)));
-    }
-
-    /**
-     * Converts a local disk image URL to its decoded path.
-     *
-     * @param imageUrl The disk image URL.
-     * @return The local path, or an empty string for a non-file or invalid URL.
-     */
-    private static String imagePath(String imageUrl) {
-        try {
-            URI uri = new URI(imageUrl);
-            return "file".equals(uri.getScheme()) && uri.getPath() != null ? uri.getPath() : Normal.EMPTY;
-        } catch (URISyntaxException e) {
-            return Normal.EMPTY;
-        }
-    }
-
-    /**
-     * Resolves the mount point containing a path.
-     *
-     * @param path The local path.
-     * @return The mount point, or an empty string when unavailable.
-     */
-    private static String queryMountPoint(String path) {
-        Statfs fs = new Statfs();
-        return SystemB.INSTANCE.statfs64(path, fs) == Normal._0 ? Native.toString(fs.f_mntonname, Charset.UTF_8)
-                : Normal.EMPTY;
-    }
-
-    /**
-     * Detects the disk type from IOKit metadata.
-     *
-     * @param bsdName the BSD disk name
-     * @return the detected disk type
-     */
-    private static String detectDiskType(String bsdName) {
-        CFMutableDictionaryRef matchingDict = IOKitUtil.getBSDNameMatchingDict(bsdName);
-        if (matchingDict == null) {
-            return "Unknown";
-        }
-        IOIterator iter = IOKitUtil.getMatchingServices(matchingDict);
-        if (iter == null) {
-            return "Unknown";
-        }
-        try {
-            IORegistryEntry media = iter.next();
-            if (media != null) {
-                try {
-                    Boolean removable = media.getBooleanProperty("Removable");
-                    if (removable != null && removable) {
-                        return "Removable";
-                    }
-                    IORegistryEntry driver = media.getParentEntry("IOService");
-                    if (driver != null) {
-                        try {
-                            IORegistryEntry device = driver.getParentEntry("IOService");
-                            if (device != null) {
-                                try {
-                                    String type = readDeviceCharacteristic(device, "Medium Type");
-                                    if (type != null) {
-                                        if (type.contains("Solid State") || type.contains("SSD")) {
-                                            return "SSD";
-                                        } else if (type.contains("Rotational")) {
-                                            return "HDD";
-                                        }
-                                    }
-                                } finally {
-                                    device.release();
-                                }
-                            }
-                        } finally {
-                            driver.release();
-                        }
-                    }
-                } finally {
-                    media.release();
-                }
-            }
-        } finally {
-            iter.release();
-        }
-        return "Unknown";
-    }
-
-    /**
      * Reads the serial number from the block-storage device backing a whole disk.
      *
      * @param bsdName the BSD disk name
@@ -544,6 +676,18 @@ public class MacHWDiskStore extends AbstractHWDiskStore {
     }
 
     /**
+     * Resolves the mount point containing a path.
+     *
+     * @param path The local path.
+     * @return The mount point, or an empty string when unavailable.
+     */
+    private static String queryMountPoint(String path) {
+        Statfs fs = new Statfs();
+        return SystemB.INSTANCE.statfs64(path, fs) == Normal._0 ? Native.toString(fs.f_mntonname, Charset.UTF_8)
+                : Normal.EMPTY;
+    }
+
+    /**
      * Reads an IOKit device characteristic from an IOBlockStorageDevice entry.
      *
      * @param device the IOKit device entry
@@ -571,117 +715,6 @@ public class MacHWDiskStore extends AbstractHWDiskStore {
             characteristicKey.release();
             deviceCharacteristics.release();
             props.release();
-        }
-    }
-
-    /**
-     * The number of reads from the disk
-     *
-     * @return the reads
-     */
-    @Override
-    public long getReads() {
-        return reads;
-    }
-
-    /**
-     * The number of bytes read from the disk
-     *
-     * @return the bytes read
-     */
-    @Override
-    public long getReadBytes() {
-        return readBytes;
-    }
-
-    /**
-     * The number of writes to the disk
-     *
-     * @return the writes
-     */
-    @Override
-    public long getWrites() {
-        return writes;
-    }
-
-    /**
-     * The number of bytes written to the disk
-     *
-     * @return the bytes written
-     */
-    @Override
-    public long getWriteBytes() {
-        return writeBytes;
-    }
-
-    /**
-     * The length of the disk queue (#I/O's in progress). Includes I/O requests that have been issued to the device
-     * driver but have not yet completed. Not supported on macOS.
-     *
-     * @return the current disk queue length
-     */
-    @Override
-    public long getCurrentQueueLength() {
-        return currentQueueLength;
-    }
-
-    /**
-     * The time spent reading or writing, in milliseconds.
-     *
-     * @return the transfer time
-     */
-    @Override
-    public long getTransferTime() {
-        return transferTime;
-    }
-
-    /**
-     * The time this disk's statistics were updated.
-     *
-     * @return the timeStamp, in milliseconds since the epoch.
-     */
-    @Override
-    public long getTimeStamp() {
-        return timeStamp;
-    }
-
-    /**
-     * The partitions on this disk.
-     *
-     * @return an {@code UnmodifiableList} of the partitions on this drive.
-     */
-    @Override
-    public List<HWPartition> getPartitions() {
-        return this.partitionList;
-    }
-
-    /**
-     * Returns the backing stores.
-     *
-     * @return The backing stores, or an empty optional when unavailable.
-     */
-    @Override
-    public Optional<List<String>> getBackingStores() {
-        return backingStores;
-    }
-
-    /**
-     * Make a best effort to update all the statistics about the drive without needing to recreate the drive list. This
-     * method provides for more frequent periodic updates of individual drive statistics but may be less efficient to
-     * use if updating all drives. It will not detect if a removable drive has been removed and replaced by a different
-     * drive in between method calls.
-     *
-     * @return True if the update was (probably) successful, false if the disk was not found
-     */
-    @Override
-    public synchronized boolean updateAttributes() {
-        Map<CFKey, CFStringRef> cfKeyMap = mapCFKeys();
-        try {
-            return updateDiskStats(null, Collections.emptyMap(), cfKeyMap);
-        } finally {
-            for (CFTypeRef value : cfKeyMap.values()) {
-                value.release();
-            }
         }
     }
 
@@ -850,39 +883,6 @@ public class MacHWDiskStore extends AbstractHWDiskStore {
             }
         }
         return false;
-    }
-
-    /**
-     * Matches registry entries without leaking the property dictionary if setup fails.
-     *
-     * @param propertyMatch the IOKit property-matching key
-     * @param populate      writes the properties used for matching
-     * @return the matching iterator, or {@code null}
-     */
-    private static IOIterator matchByProperties(CFStringRef propertyMatch, Consumer<CFMutableDictionaryRef> populate) {
-        CFMutableDictionaryRef properties = CF
-                .CFDictionaryCreateMutable(CF.CFAllocatorGetDefault(), new CFIndex(Normal._0), null, null);
-        if (properties == null) {
-            return null;
-        }
-        try {
-            populate.accept(properties);
-            CFMutableDictionaryRef matching = CF
-                    .CFDictionaryCreateMutable(CF.CFAllocatorGetDefault(), new CFIndex(Normal._0), null, null);
-            if (matching == null) {
-                return null;
-            }
-            try {
-                matching.setValue(propertyMatch, properties);
-            } catch (RuntimeException | Error e) {
-                matching.release();
-                throw e;
-            }
-            // IOKit consumes the matching dictionary, whose null callbacks do not retain the property dictionary.
-            return IOKitUtil.getMatchingServices(matching);
-        } finally {
-            properties.release();
-        }
     }
 
     /**

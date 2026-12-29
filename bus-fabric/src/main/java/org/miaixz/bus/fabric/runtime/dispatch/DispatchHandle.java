@@ -104,80 +104,12 @@ public class DispatchHandle implements Lifecycle {
     }
 
     /**
-     * Creates a dispatch handle.
+     * Returns whether this handle is cancelled.
      *
-     * @param key      non-blank, single-line dispatch key
-     * @param tag      optional cancellation tag, which may be {@code null}
-     * @param activity activity controlled by the handle
-     * @return newly queued handle with an incomplete execution future
-     * @throws ValidateException if the key is blank or multi-line, or if {@code activity} is {@code null}
+     * @return {@code true} if the authoritative handle state is cancelled
      */
-    public static DispatchHandle of(final String key, final Object tag, final Activity activity) {
-        return new DispatchHandle(key, tag, activity);
-    }
-
-    /**
-     * Validates dispatch keys.
-     *
-     * @param value candidate dispatch key
-     * @return trimmed, non-blank, single-line dispatch key
-     * @throws ValidateException if the candidate is blank or contains a carriage return or line feed
-     */
-    private static String validateKey(final String value) {
-        final String current = Assert
-                .notBlank(value, () -> new ValidateException("Dispatch key must be non-blank and single-line"));
-        Assert.isFalse(
-                StringKit.containsAny(current, Symbol.C_CR, Symbol.C_LF),
-                () -> new ValidateException("Dispatch key must be non-blank and single-line"));
-        return current.trim();
-    }
-
-    /**
-     * Validates and returns a required reference.
-     *
-     * @param value reference to validate
-     * @param name  logical reference name used in the validation message
-     * @param <T>   reference type
-     * @return the validated non-null reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
-     * Returns the dispatch key.
-     *
-     * @return trimmed, single-line key used for dispatch accounting
-     */
-    public String key() {
-        return key;
-    }
-
-    /**
-     * Returns the cancellation tag.
-     *
-     * @return cancellation tag, or {@code null} when none was assigned
-     */
-    public Object tag() {
-        return tag;
-    }
-
-    /**
-     * Returns the activity.
-     *
-     * @return activity controlled by this handle
-     */
-    public Activity activity() {
-        return activity;
-    }
-
-    /**
-     * Returns the execution future.
-     *
-     * @return future completed, failed, or cancelled with this handle
-     */
-    public CompletableFuture<Void> future() {
-        return future;
+    public boolean cancelled() {
+        return state.get() == CANCELLED;
     }
 
     /**
@@ -198,12 +130,12 @@ public class DispatchHandle implements Lifecycle {
     }
 
     /**
-     * Atomically promotes this handle before a worker invokes its activity.
+     * Returns the activity.
      *
-     * @return {@code true} only for the invocation that changed the state from queued to running
+     * @return activity controlled by this handle
      */
-    boolean markRunning() {
-        return state.compareAndSet(QUEUED, RUNNING);
+    public Activity activity() {
+        return activity;
     }
 
     /**
@@ -226,15 +158,6 @@ public class DispatchHandle implements Lifecycle {
                 return true;
             }
         }
-    }
-
-    /**
-     * Returns whether this handle is cancelled.
-     *
-     * @return {@code true} if the authoritative handle state is cancelled
-     */
-    public boolean cancelled() {
-        return state.get() == CANCELLED;
     }
 
     /**
@@ -280,6 +203,83 @@ public class DispatchHandle implements Lifecycle {
                 return;
             }
         }
+    }
+
+    /**
+     * Returns the execution future.
+     *
+     * @return future completed, failed, or cancelled with this handle
+     */
+    public CompletableFuture<Void> future() {
+        return future;
+    }
+
+    /**
+     * Returns the dispatch key.
+     *
+     * @return trimmed, single-line key used for dispatch accounting
+     */
+    public String key() {
+        return key;
+    }
+
+    /**
+     * Creates a dispatch handle.
+     *
+     * @param key      non-blank, single-line dispatch key
+     * @param tag      optional cancellation tag, which may be {@code null}
+     * @param activity activity controlled by the handle
+     * @return newly queued handle with an incomplete execution future
+     * @throws ValidateException if the key is blank or multi-line, or if {@code activity} is {@code null}
+     */
+    public static DispatchHandle of(final String key, final Object tag, final Activity activity) {
+        return new DispatchHandle(key, tag, activity);
+    }
+
+    /**
+     * Returns the cancellation tag.
+     *
+     * @return cancellation tag, or {@code null} when none was assigned
+     */
+    public Object tag() {
+        return tag;
+    }
+
+    /**
+     * Atomically promotes this handle before a worker invokes its activity.
+     *
+     * @return {@code true} only for the invocation that changed the state from queued to running
+     */
+    boolean markRunning() {
+        return state.compareAndSet(QUEUED, RUNNING);
+    }
+
+    /**
+     * Validates and returns a required reference.
+     *
+     * @param value reference to validate
+     * @param name  logical reference name used in the validation message
+     * @param <T>   reference type
+     * @return the validated non-null reference
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    }
+
+    /**
+     * Validates dispatch keys.
+     *
+     * @param value candidate dispatch key
+     * @return trimmed, non-blank, single-line dispatch key
+     * @throws ValidateException if the candidate is blank or contains a carriage return or line feed
+     */
+    private static String validateKey(final String value) {
+        final String current = Assert
+                .notBlank(value, () -> new ValidateException("Dispatch key must be non-blank and single-line"));
+        Assert.isFalse(
+                StringKit.containsAny(current, Symbol.C_CR, Symbol.C_LF),
+                () -> new ValidateException("Dispatch key must be non-blank and single-line"));
+        return current.trim();
     }
 
 }

@@ -75,102 +75,6 @@ public class Informix extends AbstractDialect {
     }
 
     /**
-     * Resolves Informix URLs that use either the standard or legacy JDBC prefix.
-     *
-     * @param jdbcUrl the JDBC URL to inspect
-     * @return this dialect if the URL belongs to Informix, or {@code null} otherwise
-     */
-    @Override
-    public Dialect resolve(String jdbcUrl) {
-        if (jdbcUrl == null) {
-            return null;
-        }
-        String lower = StringKit.toLowerCase(jdbcUrl);
-        return lower.startsWith("jdbc:informix-sqli:") || lower.startsWith("jdbc:ids:") ? this : null;
-    }
-
-    /**
-     * Returns the UPSERT family used by Informix in this framework.
-     *
-     * @return {@link Behavior#MERGE_USING_VALUES}
-     */
-    @Override
-    public Behavior getUpsertType() {
-        return Behavior.MERGE_USING_VALUES;
-    }
-
-    /**
-     * Returns the database behavior set advertised by this dialect.
-     *
-     * @return the supported behavior set
-     */
-    @Override
-    public EnumSet<Behavior> types() {
-        return schemaTypes(getUpsertType());
-    }
-
-    /**
-     * Determines whether the Informix database uses owner-scoped or database-wide index names.
-     *
-     * @param connection active database connection
-     * @param target     physical coordinates of the indexed table
-     * @return the session owner in ANSI mode, or {@code null} for database-wide names
-     * @throws SQLException when the database naming mode cannot be read
-     */
-    @Override
-    protected String indexSchema(Connection connection, MetadataTarget target) throws SQLException {
-        try (var query = connection.createStatement(); var rows = query.executeQuery(INDEX_SCHEMA)) {
-            if (rows.next())
-                return rows.getInt(1) == 0 ? null : rows.getString(2).stripTrailing();
-        }
-        throw new SQLException("Informix database owner scope is unavailable for index initialization");
-    }
-
-    /**
-     * Checks Informix index ownership within the ANSI owner scope or the database-wide namespace.
-     *
-     * @param connection active database connection
-     * @param table      target of the proposed index
-     * @param index      proposed index definition
-     * @throws SQLException when another table owns the name or the catalogue cannot be read
-     */
-    @Override
-    public void validateIndexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
-        MetadataTarget target = metadataTarget(connection.getMetaData(), table);
-        boolean ansi = indexSchema(connection, target) != null;
-        validateIndexOwner(connection, table, index, ansi ? ANSI_INDEX_OWNER : INDEX_OWNER, ansi);
-    }
-
-    /**
-     * Recognizes Informix duplicate-index diagnostics for index creation.
-     *
-     * @param failure error reported by the index creation statement
-     * @return whether the error indicates an existing index name
-     */
-    @Override
-    public boolean isDuplicateIndexName(SQLException failure) {
-        return failure.getErrorCode() == -316 || super.isDuplicateIndexName(failure);
-    }
-
-    /**
-     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
-     *
-     * @param column the mapper column metadata
-     * @return the SQL type descriptor for the column
-     */
-    @Override
-    public SqlTypeDescriptor resolveType(ColumnMeta column) {
-        return commonType(
-                column,
-                "INTEGER",
-                "DATETIME YEAR TO FRACTION",
-                "DATETIME YEAR TO FRACTION",
-                "BYTE",
-                "TEXT",
-                "DECIMAL");
-    }
-
-    /**
      * Builds the DDL used to add a column to an existing table.
      *
      * @param table  the mapper table metadata
@@ -180,38 +84,6 @@ public class Informix extends AbstractDialect {
     @Override
     public String addColumn(TableMeta table, ColumnMeta column) {
         return "ALTER TABLE " + tableName(table) + " ADD (" + columnDefinition(column) + Symbol.PARENTHESE_RIGHT;
-    }
-
-    /**
-     * Builds the dialect-specific DDL used to replace or modify a column definition.
-     *
-     * @param table  the mapper table metadata
-     * @param column the mapper column metadata
-     * @return the generated column modification SQL
-     */
-    @Override
-    protected String modifyColumn(TableMeta table, ColumnMeta column) {
-        return modifyColumn(table, column, Modify.MODIFY_PARENTHESES);
-    }
-
-    /**
-     * Returns the Informix keyword used for row limits.
-     *
-     * @return the keyword {@code FIRST}
-     */
-    @Override
-    public String getLimitKeyword() {
-        return "FIRST";
-    }
-
-    /**
-     * Returns the Informix keyword used for row offsets.
-     *
-     * @return the keyword {@code SKIP}
-     */
-    @Override
-    public String getOffsetKeyword() {
-        return "SKIP";
     }
 
     /**
@@ -239,6 +111,134 @@ public class Informix extends AbstractDialect {
             sql.append(originalSql);
         }
         return sql.toString();
+    }
+
+    /**
+     * Returns the Informix keyword used for row limits.
+     *
+     * @return the keyword {@code FIRST}
+     */
+    @Override
+    public String getLimitKeyword() {
+        return "FIRST";
+    }
+
+    /**
+     * Returns the Informix keyword used for row offsets.
+     *
+     * @return the keyword {@code SKIP}
+     */
+    @Override
+    public String getOffsetKeyword() {
+        return "SKIP";
+    }
+
+    /**
+     * Returns the UPSERT family used by Informix in this framework.
+     *
+     * @return {@link Behavior#MERGE_USING_VALUES}
+     */
+    @Override
+    public Behavior getUpsertType() {
+        return Behavior.MERGE_USING_VALUES;
+    }
+
+    /**
+     * Recognizes Informix duplicate-index diagnostics for index creation.
+     *
+     * @param failure error reported by the index creation statement
+     * @return whether the error indicates an existing index name
+     */
+    @Override
+    public boolean isDuplicateIndexName(SQLException failure) {
+        return failure.getErrorCode() == -316 || super.isDuplicateIndexName(failure);
+    }
+
+    /**
+     * Resolves Informix URLs that use either the standard or legacy JDBC prefix.
+     *
+     * @param jdbcUrl the JDBC URL to inspect
+     * @return this dialect if the URL belongs to Informix, or {@code null} otherwise
+     */
+    @Override
+    public Dialect resolve(String jdbcUrl) {
+        if (jdbcUrl == null) {
+            return null;
+        }
+        String lower = StringKit.toLowerCase(jdbcUrl);
+        return lower.startsWith("jdbc:informix-sqli:") || lower.startsWith("jdbc:ids:") ? this : null;
+    }
+
+    /**
+     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
+     *
+     * @param column the mapper column metadata
+     * @return the SQL type descriptor for the column
+     */
+    @Override
+    public SqlTypeDescriptor resolveType(ColumnMeta column) {
+        return commonType(
+                column,
+                "INTEGER",
+                "DATETIME YEAR TO FRACTION",
+                "DATETIME YEAR TO FRACTION",
+                "BYTE",
+                "TEXT",
+                "DECIMAL");
+    }
+
+    /**
+     * Returns the database behavior set advertised by this dialect.
+     *
+     * @return the supported behavior set
+     */
+    @Override
+    public EnumSet<Behavior> types() {
+        return schemaTypes(getUpsertType());
+    }
+
+    /**
+     * Checks Informix index ownership within the ANSI owner scope or the database-wide namespace.
+     *
+     * @param connection active database connection
+     * @param table      target of the proposed index
+     * @param index      proposed index definition
+     * @throws SQLException when another table owns the name or the catalogue cannot be read
+     */
+    @Override
+    public void validateIndexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
+        MetadataTarget target = metadataTarget(connection.getMetaData(), table);
+        boolean ansi = indexSchema(connection, target) != null;
+        validateIndexOwner(connection, table, index, ansi ? ANSI_INDEX_OWNER : INDEX_OWNER, ansi);
+    }
+
+    /**
+     * Determines whether the Informix database uses owner-scoped or database-wide index names.
+     *
+     * @param connection active database connection
+     * @param target     physical coordinates of the indexed table
+     * @return the session owner in ANSI mode, or {@code null} for database-wide names
+     * @throws SQLException when the database naming mode cannot be read
+     */
+    @Override
+    protected String indexSchema(Connection connection, MetadataTarget target) throws SQLException {
+        try (var query = connection.createStatement(); var rows = query.executeQuery(INDEX_SCHEMA)) {
+            if (rows.next())
+                return rows.getInt(1) == 0 ? null : rows.getString(2).stripTrailing();
+        }
+        throw new SQLException("Informix database owner scope is unavailable for index initialization");
+    }
+
+    /**
+     * Builds the dialect-specific DDL used to replace or modify a column definition.
+     *
+     * @param table  the mapper table metadata
+     * @param column the mapper column metadata
+     * @return the generated column modification SQL
+     */
+    @Override
+    protected String modifyColumn(TableMeta table, ColumnMeta column) {
+        return modifyColumn(table, column, Modify.MODIFY_PARENTHESES);
     }
 
 }

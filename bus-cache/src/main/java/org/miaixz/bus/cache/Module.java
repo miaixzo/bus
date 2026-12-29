@@ -91,12 +91,70 @@ public class Module {
     }
 
     /**
-     * Retrieves the singleton instance of the {@code Module}.
+     * Retrieves a named cache instance.
      *
-     * @return The singleton {@code Module} instance.
+     * @param name The name of the cache to retrieve.
+     * @return The {@link CacheX} instance associated with the given name.
+     * @throws IllegalStateException if the cache module has not been initialized.
      */
-    private static Module getInstance() {
-        return ModuleHolder.INSTANCE;
+    public CacheX getCache(String name) {
+        if (caches == null) {
+            Logger.error(false, "Cache", "CacheFactory not initialized");
+            throw new IllegalStateException("CacheFactory not initialized");
+        }
+        CacheX cache = caches.get(name);
+        Logger.debug(
+                false,
+                "Cache",
+                "Retrieved cache: {} for name: {}",
+                cache != null ? cache.getClass().getSimpleName() : "null",
+                name);
+        return cache;
+    }
+
+    /**
+     * Retrieves the cache collector component.
+     *
+     * @return An {@link Optional} containing the {@link Collector} instance, or an empty Optional if it is not
+     *         configured.
+     */
+    public Optional<Collector> getCollector() {
+        Logger.debug(
+                false,
+                "Cache",
+                "Retrieved collector: {}",
+                collector != null ? collector.getClass().getSimpleName() : "null");
+        return Optional.ofNullable(collector);
+    }
+
+    /**
+     * Retrieves the reader for multi-key cache operations.
+     *
+     * @return The configured {@link AbstractReader} for batch lookups.
+     * @throws IllegalStateException if the cache module has not been initialized.
+     */
+    public AbstractReader getMultiCacheReader() {
+        if (multiCacheReader == null) {
+            Logger.error(false, "Cache", "CacheFactory not initialized");
+            throw new IllegalStateException("CacheFactory not initialized");
+        }
+        Logger.debug(false, "Cache", "Retrieved multiCacheReader");
+        return multiCacheReader;
+    }
+
+    /**
+     * Retrieves the reader for single-key cache operations.
+     *
+     * @return The configured {@link AbstractReader} for single lookups.
+     * @throws IllegalStateException if the cache module has not been initialized.
+     */
+    public AbstractReader getSingleCacheReader() {
+        if (singleCacheReader == null) {
+            Logger.error(false, "Cache", "CacheFactory not initialized");
+            throw new IllegalStateException("CacheFactory not initialized");
+        }
+        Logger.debug(false, "Cache", "Retrieved singleCacheReader");
+        return singleCacheReader;
     }
 
     /**
@@ -124,6 +182,15 @@ public class Module {
         module.initialized = true;
         Logger.info(false, "Cache", "Cache factory initialized successfully");
         return module.complex;
+    }
+
+    /**
+     * Retrieves the singleton instance of the {@code Module}.
+     *
+     * @return The singleton {@code Module} instance.
+     */
+    private static Module getInstance() {
+        return ModuleHolder.INSTANCE;
     }
 
     /**
@@ -176,73 +243,6 @@ public class Module {
         complex.setSingleCacheReader(singleCacheReader);
         complex.setMultiCacheReader(multiCacheReader);
         Logger.debug(false, "Cache", "Complex instance created and dependencies set");
-    }
-
-    /**
-     * Retrieves a named cache instance.
-     *
-     * @param name The name of the cache to retrieve.
-     * @return The {@link CacheX} instance associated with the given name.
-     * @throws IllegalStateException if the cache module has not been initialized.
-     */
-    public CacheX getCache(String name) {
-        if (caches == null) {
-            Logger.error(false, "Cache", "CacheFactory not initialized");
-            throw new IllegalStateException("CacheFactory not initialized");
-        }
-        CacheX cache = caches.get(name);
-        Logger.debug(
-                false,
-                "Cache",
-                "Retrieved cache: {} for name: {}",
-                cache != null ? cache.getClass().getSimpleName() : "null",
-                name);
-        return cache;
-    }
-
-    /**
-     * Retrieves the cache collector component.
-     *
-     * @return An {@link Optional} containing the {@link Collector} instance, or an empty Optional if it is not
-     *         configured.
-     */
-    public Optional<Collector> getCollector() {
-        Logger.debug(
-                false,
-                "Cache",
-                "Retrieved collector: {}",
-                collector != null ? collector.getClass().getSimpleName() : "null");
-        return Optional.ofNullable(collector);
-    }
-
-    /**
-     * Retrieves the reader for single-key cache operations.
-     *
-     * @return The configured {@link AbstractReader} for single lookups.
-     * @throws IllegalStateException if the cache module has not been initialized.
-     */
-    public AbstractReader getSingleCacheReader() {
-        if (singleCacheReader == null) {
-            Logger.error(false, "Cache", "CacheFactory not initialized");
-            throw new IllegalStateException("CacheFactory not initialized");
-        }
-        Logger.debug(false, "Cache", "Retrieved singleCacheReader");
-        return singleCacheReader;
-    }
-
-    /**
-     * Retrieves the reader for multi-key cache operations.
-     *
-     * @return The configured {@link AbstractReader} for batch lookups.
-     * @throws IllegalStateException if the cache module has not been initialized.
-     */
-    public AbstractReader getMultiCacheReader() {
-        if (multiCacheReader == null) {
-            Logger.error(false, "Cache", "CacheFactory not initialized");
-            throw new IllegalStateException("CacheFactory not initialized");
-        }
-        Logger.debug(false, "Cache", "Retrieved multiCacheReader");
-        return multiCacheReader;
     }
 
     /**

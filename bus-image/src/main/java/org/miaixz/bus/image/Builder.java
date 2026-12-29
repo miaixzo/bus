@@ -84,67 +84,15 @@ public class Builder {
     public static String LINE_SEPARATOR = System.getProperty(Keys.LINE_SEPARATOR);
 
     /**
+     * Buffer size for DICOM file streams: large requests keep network shares to few round trips.
+     */
+    public static final int FILE_BUFFER_SIZE = 64 * 1024;
+
+    /**
      * Constructs a new Builder instance.
      */
     public Builder() {
         // No initialization required.
-    }
-
-    /**
-     * Prepares a file for writing by creating its parent directories if they do not exist.
-     *
-     * @param file the file to be written.
-     * @throws IOException if the parent directories cannot be created.
-     */
-    public static void prepareToWriteFile(File file) throws IOException {
-        if (!file.exists()) {
-            File outputDir = file.getParentFile();
-            if (outputDir != null && !outputDir.exists() && !outputDir.mkdirs()) {
-                throw new IOException("Cannot write parent directory of " + file.getPath());
-            }
-        }
-    }
-
-    /**
-     * Formats a byte count into a human-readable string (e.g., "1.2 kB", "3.4 MiB").
-     *
-     * @param bytes the number of bytes.
-     * @param si    if {@code true}, use SI units (powers of 1000); if {@code false}, use binary units (powers of 1024).
-     * @return a human-readable string representation of the byte count.
-     */
-    public static String humanReadableByte(long bytes, boolean si) {
-        int unit = si ? 1000 : 1024;
-        long absBytes = bytes == Long.MIN_VALUE ? Long.MAX_VALUE : Math.abs(bytes);
-        if (absBytes < unit)
-            return bytes + " B";
-        int exp = (int) (Math.log(absBytes) / Math.log(unit));
-        long th = (long) Math.ceil(Math.pow(unit, exp) * (unit - 0.05));
-        if (exp < 6 && absBytes >= th - ((th & 0xFFF) == 0xD00 ? 51 : 0))
-            exp++;
-        String pre = (si ? "kMGTPE" : "KMGTPE").charAt(exp - 1) + (si ? Normal.EMPTY : "i");
-        if (exp > 4) {
-            bytes /= unit;
-            exp -= 1;
-        }
-        return String.format("%.1f %sB", bytes / Math.pow(unit, exp), pre);
-    }
-
-    /**
-     * Loads properties from a given URL or file path into a {@link Properties} object.
-     *
-     * @param url a string representing the URL or file path of the properties file.
-     * @param p   an existing {@link Properties} object to load into, or {@code null} to create a new one.
-     * @return the loaded {@link Properties} object.
-     * @throws IOException if an I/O error occurs while reading from the stream.
-     */
-    public static Properties loadProperties(String url, Properties p) throws IOException {
-        if (p == null) {
-            p = new Properties();
-        }
-        try (InputStream in = IoKit.openFileOrURL(url)) {
-            p.load(in);
-        }
-        return p;
     }
 
     /**
@@ -217,76 +165,134 @@ public class Builder {
     }
 
     /**
-     * Updates a target DICOM dataset with attributes from another dataset and optionally appends a suffix to UIDs.
+     * Appends a series of objects to a StringBuilder, followed by a line separator.
      *
-     * @param data      the target dataset to be updated.
-     * @param attrs     the source attributes to merge.
-     * @param uidSuffix a suffix to append to Study, Series, and SOP Instance UIDs, or {@code null} if no change.
-     * @return {@code true} if the target dataset was modified.
+     * @param sb the StringBuilder.
+     * @param ss the objects to append.
+     * @return the modified StringBuilder.
      */
-    public static boolean updateAttributes(Attributes data, Attributes attrs, String uidSuffix) {
-        if (attrs.isEmpty() && uidSuffix == null) {
-            return false;
-        }
-        if (uidSuffix != null) {
-            data.setString(Tag.StudyInstanceUID, VR.UI, data.getString(Tag.StudyInstanceUID) + uidSuffix);
-            data.setString(Tag.SeriesInstanceUID, VR.UI, data.getString(Tag.SeriesInstanceUID) + uidSuffix);
-            data.setString(Tag.SOPInstanceUID, VR.UI, data.getString(Tag.SOPInstanceUID) + uidSuffix);
-        }
-        data.update(UpdatePolicy.OVERWRITE, attrs, null);
-        return true;
+    public static StringBuilder appendLine(StringBuilder sb, Object... ss) {
+        for (Object s : ss)
+            sb.append(s);
+        return sb.append(LINE_SEPARATOR);
     }
 
     /**
-     * Shuts down an {@link ExecutorService} gracefully.
+     * Creates an "application/dicom" media type with a specified Transfer Syntax.
      *
-     * @param executorService the executor service to shut down.
+     * @param tsuid the Transfer Syntax UID.
+     * @return the constructed {@link MediaType}.
      */
-    public static void shutdown(ExecutorService executorService) {
-        if (executorService != null) {
-            try {
-                executorService.shutdown();
-            } catch (Exception e) {
-                Logger.error(false, "Image", "ExecutorService shutdown failed", e);
+    public static MediaType applicationDicomWithTransferSyntax(String tsuid) {
+        return new MediaType("application", "dicom", Collections.singletonMap("transfer-syntax", tsuid));
+    }
+
+    /**
+     * Compiles a wildcard string (*, ?) into a regular expression {@link Pattern}.
+     *
+     * @param key        the string with wildcards.
+     * @param ignoreCase if {@code true}, compile with {@link Pattern#CASE_INSENSITIVE}.
+     * @return the compiled {@link Pattern}.
+     */
+    public static Pattern compilePattern(String key, boolean ignoreCase) {
+        StringTokenizer stk = new StringTokenizer(key, "*?", true);
+        StringBuilder regex = new StringBuilder();
+        while (stk.hasMoreTokens()) {
+            String tk = stk.nextToken();
+            char ch1 = tk.charAt(0);
+            if (ch1 == Symbol.C_STAR) {
+                regex.append(".*");
+            } else if (ch1 == Symbol.C_QUESTION_MARK) {
+                regex.append(Symbol.DOT);
+            } else {
+                regex.append("\\Q").append(tk).append("\\E");
             }
         }
+        return Pattern.compile(regex.toString(), ignoreCase ? Pattern.CASE_INSENSITIVE : 0);
     }
 
     /**
-     * Creates a thread factory whose threads are prefixed with the supplied service name.
+     * Concatenates an array of strings with a delimiter.
      *
-     * @param name the thread name prefix.
-     * @return a thread factory using the requested prefix.
+     * @param ss    the array of strings.
+     * @param delim the delimiter character.
+     * @return the concatenated string.
      */
-    public static ThreadFactory getThreadFactory(String name) {
-        Objects.requireNonNull(name, "Thread factory name cannot be null");
-        return runnable -> {
-            Thread thread = Executors.defaultThreadFactory().newThread(runnable);
-            thread.setName(name + Symbol.MINUS + thread.getName());
-            return thread;
-        };
+    public static String concat(String[] ss, char delim) {
+        int n = ss.length;
+        if (n == 0)
+            return Normal.EMPTY;
+
+        if (n == 1) {
+            String s = ss[0];
+            return s != null ? s : Normal.EMPTY;
+        }
+        int len = n - 1;
+        for (String s : ss)
+            if (s != null)
+                len += s.length();
+
+        char[] cs = new char[len];
+        int off = 0;
+        int i = 0;
+        for (String s : ss) {
+            if (i++ != 0)
+                cs[off++] = delim;
+            if (s != null) {
+                int l = s.length();
+                s.getChars(0, l, cs, off);
+                off += l;
+            }
+        }
+        return new String(cs);
     }
 
     /**
-     * Alias for service-style callers that use the Weasis API naming.
+     * Checks if an array contains a specific object.
      *
-     * @param executorService the executor service to shut down.
+     * @param <T> the type of the objects.
+     * @param a   the array.
+     * @param o   the object to find.
+     * @return {@code true} if the array contains the object.
      */
-    public static void shutdownService(ExecutorService executorService) {
-        shutdown(executorService);
+    public static <T> boolean contains(T[] a, T o) {
+        for (T t : a)
+            if (Objects.equals(t, o))
+                return true;
+        return false;
     }
 
     /**
-     * Base64 encodes a byte array into a character array.
+     * Checks if a string contains wildcard characters ('*' or '?').
      *
-     * @param src     the source byte array.
-     * @param srcPos  the starting position in the source array.
-     * @param srcLen  the number of bytes to encode.
-     * @param dest    the destination character array.
-     * @param destPos the starting position in the destination array.
+     * @param s the string to check.
+     * @return {@code true} if wildcards are present.
      */
-    public static void encode(byte[] src, int srcPos, int srcLen, char[] dest, int destPos) {
-        Base64.encode(src, srcPos, srcLen, dest, destPos);
+    public static boolean containsWildCard(String s) {
+        return (s.indexOf(Symbol.C_STAR) >= 0 || s.indexOf(Symbol.C_QUESTION_MARK) >= 0);
+    }
+
+    /**
+     * Combines date and time attributes from a DICOM dataset into a {@link LocalDateTime}.
+     *
+     * @param dcm    the DICOM dataset.
+     * @param dateID the tag for the date attribute.
+     * @param timeID the tag for the time attribute.
+     * @return the combined {@link LocalDateTime}, or {@code null} if the date is not present.
+     */
+    public static LocalDateTime dateTime(Attributes dcm, int dateID, int timeID) {
+        if (dcm == null) {
+            return null;
+        }
+        LocalDate date = getDicomDate(dcm.getString(dateID));
+        if (date == null) {
+            return null;
+        }
+        LocalTime time = getDicomTime(dcm.getString(timeID));
+        if (time == null) {
+            return date.atStartOfDay();
+        }
+        return LocalDateTime.of(date, time);
     }
 
     /**
@@ -303,6 +309,314 @@ public class Builder {
     }
 
     /**
+     * Base64 encodes a byte array into a character array.
+     *
+     * @param src     the source byte array.
+     * @param srcPos  the starting position in the source array.
+     * @param srcLen  the number of bytes to encode.
+     * @param dest    the destination character array.
+     * @param destPos the starting position in the destination array.
+     */
+    public static void encode(byte[] src, int srcPos, int srcLen, char[] dest, int destPos) {
+        Base64.encode(src, srcPos, srcLen, dest, destPos);
+    }
+
+    /**
+     * A null-safe equals method.
+     *
+     * @param <T> the type of the objects.
+     * @param o1  the first object.
+     * @param o2  the second object.
+     * @return {@code true} if the objects are equal.
+     */
+    public static <T> boolean equals(T o1, T o2) {
+        return Objects.equals(o1, o2);
+    }
+
+    /**
+     * Safely closes a resource if the progress tracking in the {@link Status} object is active.
+     *
+     * @param dcmState  the current operation status.
+     * @param closeable the resource to close.
+     */
+    public static void forceGettingAttributes(Status dcmState, AutoCloseable closeable) {
+        ImageProgress p = dcmState.getProgress();
+        if (p != null) {
+            IoKit.close(closeable);
+        }
+    }
+
+    /**
+     * Formats a float as a DICOM DS (Decimal String).
+     *
+     * @param f the float value.
+     * @return the formatted string.
+     */
+    public static String formatDS(float f) {
+        String s = Float.toString(f);
+        int l = s.length();
+        if (s.startsWith(".0", l - 2))
+            return s.substring(0, l - 2);
+        int e = s.indexOf('E', l - 5);
+        return e > 0 && s.startsWith(".0", e - 2) ? cut(s, e - 2, e) : s;
+    }
+
+    /**
+     * Formats a double as a DICOM DS (Decimal String), truncating to 16 characters if necessary.
+     *
+     * @param d the double value.
+     * @return the formatted string.
+     */
+    public static String formatDS(double d) {
+        String s = Double.toString(d);
+        int l = s.length();
+        if (s.startsWith(".0", l - 2))
+            return s.substring(0, l - 2);
+        int skip = l - 16;
+        int e = s.indexOf('E', l - 5);
+        return e < 0 ? (skip > 0 ? s.substring(0, 16) : s)
+                : s.startsWith(".0", e - 2) ? cut(s, e - 2, e) : skip > 0 ? cut(s, e - skip, e) : s;
+    }
+
+    /**
+     * Determines the appropriate {@link MediaType} for a given Transfer Syntax UID.
+     *
+     * @param ts the Transfer Syntax UID.
+     * @return the corresponding {@link MediaType}.
+     * @throws IllegalArgumentException if the Transfer Syntax is not supported.
+     */
+    public static MediaType forTransferSyntax(String ts) {
+        MediaType type;
+        switch (UID.from(ts)) {
+            case UID.ExplicitVRLittleEndian:
+            case UID.ImplicitVRLittleEndian:
+                return MediaType.APPLICATION_OCTET_STREAM_TYPE;
+
+            case UID.RLELossless:
+                return MediaType.IMAGE_DICOM_RLE_TYPE;
+
+            case UID.JPEGBaseline8Bit:
+            case UID.JPEGExtended12Bit:
+            case UID.JPEGLossless:
+            case UID.JPEGLosslessSV1:
+                type = MediaType.IMAGE_JPEG_TYPE;
+                break;
+
+            case UID.JPEGLSLossless:
+            case UID.JPEGLSNearLossless:
+                type = MediaType.IMAGE_JLS_TYPE;
+                break;
+
+            case UID.JPEG2000Lossless:
+            case UID.JPEG2000:
+                type = MediaType.IMAGE_JP2_TYPE;
+                break;
+
+            case UID.JPEG2000MCLossless:
+            case UID.JPEG2000MC:
+                type = MediaType.IMAGE_JPX_TYPE;
+                break;
+
+            case UID.HTJ2KLossless:
+            case UID.HTJ2KLosslessRPCL:
+            case UID.HTJ2K:
+                type = MediaType.IMAGE_JPHC_TYPE;
+                break;
+
+            case UID.MPEG2MPML:
+            case UID.MPEG2MPHL:
+                type = MediaType.VIDEO_MPEG_TYPE;
+                break;
+
+            case UID.MPEG4HP41:
+            case UID.MPEG4HP41BD:
+                type = MediaType.VIDEO_MP4_TYPE;
+                break;
+
+            case UID.T261Lossless:
+            case UID.T261Lossy:
+                type = new MediaType("application", "mp4");
+                break;
+
+            default:
+                throw new IllegalArgumentException("ts: " + ts);
+        }
+        return new MediaType(type.getType(), type.getSubtype(), Collections.singletonMap("transfer-syntax", ts));
+    }
+
+    /**
+     * Retrieves the date value of a DICOM attribute.
+     *
+     * @param dicom        the DICOM dataset.
+     * @param tag          the attribute tag.
+     * @param defaultValue the default value.
+     * @return the date, or the default value.
+     */
+    public static Date getDateFromDicomElement(Attributes dicom, int tag, Date defaultValue) {
+        if (dicom == null || !dicom.containsValue(tag)) {
+            return defaultValue;
+        }
+        return dicom.getDate(tag, defaultValue);
+    }
+
+    /**
+     * Retrieves an array of date values from a private DICOM attribute.
+     *
+     * @param dicom            the DICOM dataset.
+     * @param tag              the attribute tag.
+     * @param privateCreatorID the private creator ID.
+     * @param defaultValue     the default value.
+     * @return the date array, or the default value.
+     */
+    public static Date[] getDatesFromDicomElement(
+            Attributes dicom,
+            int tag,
+            String privateCreatorID,
+            Date[] defaultValue) {
+        if (dicom == null || !dicom.containsValue(tag)) {
+            return defaultValue;
+        }
+        Date[] val = dicom.getDates(privateCreatorID, tag);
+        if (val == null || val.length == 0) {
+            return defaultValue;
+        }
+        return val;
+    }
+
+    /**
+     * Parses a DICOM DA (Date) string into a {@link LocalDate}.
+     *
+     * @param date the DA string.
+     * @return the parsed {@link LocalDate}, or {@code null} on failure.
+     */
+    public static LocalDate getDicomDate(String date) {
+        if (StringKit.hasText(date)) {
+            try {
+                return Format.parseDA(date);
+            } catch (Exception e) {
+                Logger.error(
+                        false,
+                        "Image",
+                        e,
+                        "DICOM date parse failed: valueChars={}, exception={}",
+                        date.length(),
+                        e.getClass().getSimpleName());
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Parses a DICOM TM (Time) string into a {@link LocalTime}.
+     *
+     * @param time the TM string.
+     * @return the parsed {@link LocalTime}, or {@code null} on failure.
+     */
+    public static LocalTime getDicomTime(String time) {
+        if (StringKit.hasText(time)) {
+            try {
+                return Format.parseTM(time);
+            } catch (Exception e1) {
+                Logger.error(
+                        false,
+                        "Image",
+                        e1,
+                        "DICOM time parse failed: valueChars={}, exception={}",
+                        time.length(),
+                        e1.getClass().getSimpleName());
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Retrieves an array of double values from a DICOM attribute.
+     *
+     * @param dicom        the DICOM dataset.
+     * @param tag          the attribute tag.
+     * @param defaultValue the default value.
+     * @return the double array, or the default value.
+     */
+    public static double[] getDoubleArrayFromDicomElement(Attributes dicom, int tag, double[] defaultValue) {
+        return getDoubleArrayFromDicomElement(dicom, tag, null, defaultValue);
+    }
+
+    /**
+     * Retrieves an array of double values from a private DICOM attribute.
+     *
+     * @param dicom            the DICOM dataset.
+     * @param tag              the attribute tag.
+     * @param privateCreatorID the private creator ID.
+     * @param defaultValue     the default value.
+     * @return the double array, or the default value.
+     */
+    public static double[] getDoubleArrayFromDicomElement(
+            Attributes dicom,
+            int tag,
+            String privateCreatorID,
+            double[] defaultValue) {
+        if (dicom == null || !dicom.containsValue(tag)) {
+            return defaultValue;
+        }
+        try {
+            double[] val = dicom.getDoubles(privateCreatorID, tag);
+            if (val != null && val.length != 0) {
+                return val;
+            }
+        } catch (NumberFormatException e) {
+            Logger.error(
+                    false,
+                    "Image",
+                    "Cannot parse double array: tag={}, exception={}",
+                    Tag.toString(tag),
+                    e.getClass().getSimpleName());
+        }
+        return defaultValue;
+    }
+
+    /**
+     * Retrieves the double value of a DICOM attribute.
+     *
+     * @param dicom        the DICOM dataset.
+     * @param tag          the attribute tag.
+     * @param defaultValue the default value.
+     * @return the double value, or the default value.
+     */
+    public static Double getDoubleFromDicomElement(Attributes dicom, int tag, Double defaultValue) {
+        return getDoubleFromDicomElement(dicom, tag, null, defaultValue);
+    }
+
+    /**
+     * Retrieves the double value of a private DICOM attribute.
+     *
+     * @param dicom            the DICOM dataset.
+     * @param tag              the attribute tag.
+     * @param privateCreatorID the private creator ID.
+     * @param defaultValue     the default value.
+     * @return the double value, or the default value.
+     */
+    public static Double getDoubleFromDicomElement(
+            Attributes dicom,
+            int tag,
+            String privateCreatorID,
+            Double defaultValue) {
+        if (dicom == null || !dicom.containsValue(tag)) {
+            return defaultValue;
+        }
+        try {
+            return dicom.getDouble(privateCreatorID, tag, defaultValue == null ? 0.0 : defaultValue);
+        } catch (NumberFormatException e) {
+            Logger.error(
+                    false,
+                    "Image",
+                    "Cannot parse Double of {}: exception={} ",
+                    Tag.toString(tag),
+                    e.getClass().getSimpleName());
+        }
+        return defaultValue;
+    }
+
+    /**
      * Converts a string to a boolean, returning {@code false} if the string is empty or null.
      *
      * @param val the string to convert.
@@ -316,85 +630,90 @@ public class Builder {
     }
 
     /**
-     * Converts a string to a boolean.
+     * Retrieves an array of float values from a DICOM attribute.
      *
-     * @param val the string to convert (case-insensitive "true").
-     * @return the boolean value.
+     * @param dicom        the DICOM dataset.
+     * @param tag          the attribute tag.
+     * @param defaultValue the default value.
+     * @return the float array, or the default value.
      */
-    private static boolean getBoolean(String val) {
-        return Boolean.TRUE.toString().equalsIgnoreCase(val);
+    public static float[] getFloatArrayFromDicomElement(Attributes dicom, int tag, float[] defaultValue) {
+        return getFloatArrayFromDicomElement(dicom, tag, null, defaultValue);
     }
 
     /**
-     * Wraps a {@link Double} in an {@link OptionalDouble}.
+     * Retrieves an array of float values from a private DICOM attribute.
      *
-     * @param val the Double value.
-     * @return an {@link OptionalDouble} containing the value, or an empty optional if the input is null.
+     * @param dicom            the DICOM dataset.
+     * @param tag              the attribute tag.
+     * @param privateCreatorID the private creator ID.
+     * @param defaultValue     the default value.
+     * @return the float array, or the default value.
      */
-    public static OptionalDouble getOptionalDouble(Double val) {
-        return val == null ? OptionalDouble.empty() : OptionalDouble.of(val);
+    public static float[] getFloatArrayFromDicomElement(
+            Attributes dicom,
+            int tag,
+            String privateCreatorID,
+            float[] defaultValue) {
+        if (dicom == null || !dicom.containsValue(tag)) {
+            return defaultValue;
+        }
+        try {
+            float[] val = dicom.getFloats(privateCreatorID, tag);
+            if (val != null && val.length != 0) {
+                return val;
+            }
+        } catch (NumberFormatException e) {
+            Logger.error(
+                    false,
+                    "Image",
+                    "Cannot parse float array: tag={}, exception={}",
+                    Tag.toString(tag),
+                    e.getClass().getSimpleName());
+        }
+        return defaultValue;
     }
 
     /**
-     * Wraps an {@link Integer} in an {@link OptionalInt}.
+     * Retrieves the float value of a DICOM attribute.
      *
-     * @param val the Integer value.
-     * @return an {@link OptionalInt} containing the value, or an empty optional if the input is null.
+     * @param dicom        the DICOM dataset.
+     * @param tag          the attribute tag.
+     * @param defaultValue the default value.
+     * @return the float value, or the default value.
      */
-    public static OptionalInt getOptionalInteger(Integer val) {
-        return val == null ? OptionalInt.empty() : OptionalInt.of(val);
+    public static Float getFloatFromDicomElement(Attributes dicom, int tag, Float defaultValue) {
+        return getFloatFromDicomElement(dicom, tag, null, defaultValue);
     }
 
     /**
-     * Checks if the given SOP Class UID corresponds to a video storage type.
+     * Retrieves the float value of a private DICOM attribute.
      *
-     * @param uid the SOP Class UID.
-     * @return {@code true} if the UID is a known video storage UID.
+     * @param dicom            the DICOM dataset.
+     * @param tag              the attribute tag.
+     * @param privateCreatorID the private creator ID.
+     * @param defaultValue     the default value.
+     * @return the float value, or the default value.
      */
-    public static boolean isVideo(String uid) {
-        return switch (UID.from(uid)) {
-            case UID.MPEG2MPML, UID.MPEG2MPMLF, UID.MPEG2MPHL, UID.MPEG2MPHLF, UID.MPEG4HP41, UID.MPEG4HP41F, UID.MPEG4HP41BD, UID.MPEG4HP41BDF, UID.MPEG4HP422D, UID.MPEG4HP422DF, UID.MPEG4HP423D, UID.MPEG4HP423DF, UID.MPEG4HP42STEREO, UID.MPEG4HP42STEREOF, UID.HEVCMP51, UID.HEVCM10P51 -> true;
-            default -> false;
-        };
-    }
-
-    /**
-     * Checks if the given Transfer Syntax UID corresponds to a JPEG 2000 compression type.
-     *
-     * @param uid the Transfer Syntax UID.
-     * @return {@code true} if the UID is a known JPEG 2000 Transfer Syntax.
-     */
-    public static boolean isJpeg2000(String uid) {
-        return switch (UID.from(uid)) {
-            case UID.JPEG2000Lossless, UID.JPEG2000, UID.JPEG2000MCLossless, UID.JPEG2000MC, UID.HTJ2KLossless, UID.HTJ2KLosslessRPCL, UID.HTJ2K -> true;
-            default -> false;
-        };
-    }
-
-    /**
-     * Checks if the given Transfer Syntax UID corresponds to a JPEG XL compression type.
-     *
-     * @param uid the Transfer Syntax UID.
-     * @return {@code true} if the UID is a known JPEG XL Transfer Syntax.
-     */
-    public static boolean isJpegXL(String uid) {
-        return switch (UID.from(uid)) {
-            case UID.JPEGXLLossless, UID.JPEGXLJPEGRecompression, UID.JPEGXL -> true;
-            default -> false;
-        };
-    }
-
-    /**
-     * Checks if the given Transfer Syntax UID is a native (uncompressed) DICOM format.
-     *
-     * @param uid the Transfer Syntax UID.
-     * @return {@code true} if the UID is a native Transfer Syntax.
-     */
-    public static boolean isNative(String uid) {
-        return switch (UID.from(uid)) {
-            case UID.ImplicitVRLittleEndian, UID.ExplicitVRLittleEndian, UID.ExplicitVRBigEndian -> true;
-            default -> false;
-        };
+    public static Float getFloatFromDicomElement(
+            Attributes dicom,
+            int tag,
+            String privateCreatorID,
+            Float defaultValue) {
+        if (dicom == null || !dicom.containsValue(tag)) {
+            return defaultValue;
+        }
+        try {
+            return dicom.getFloat(privateCreatorID, tag, defaultValue == null ? 0.0F : defaultValue);
+        } catch (NumberFormatException e) {
+            Logger.error(
+                    false,
+                    "Image",
+                    "Cannot parse Float of {}: exception={} ",
+                    Tag.toString(tag),
+                    e.getClass().getSimpleName());
+        }
+        return defaultValue;
     }
 
     /**
@@ -453,200 +772,110 @@ public class Builder {
     }
 
     /**
-     * Applies a format pattern to a value string.
-     *
-     * @param value   the string representation of the value.
-     * @param decimal whether the value is a decimal type.
-     * @param format  the format pattern.
-     * @return the formatted string.
-     */
-    protected static String formatValue(String value, boolean decimal, String format) {
-        String str = value;
-        int index = format.indexOf("$V");
-        int fmLength = 2;
-        if (index != -1) {
-            boolean suffix = format.length() > index + fmLength;
-            if (suffix && format.charAt(index + fmLength) == Symbol.C_COLON) {
-                fmLength++;
-                if (format.charAt(index + fmLength) == 'f' && decimal) {
-                    fmLength++;
-                    String pattern = getPattern(index + fmLength, format);
-                    if (pattern != null) {
-                        fmLength += pattern.length() + 2;
-                        try {
-                            str = new DecimalFormat(pattern, DecimalFormatSymbols.getInstance())
-                                    .format(Double.parseDouble(str));
-                        } catch (NumberFormatException e) {
-                            Logger.warn(false, "Image", "Cannot apply pattern to decimal value", e);
-                        }
-                    }
-                } else if (format.charAt(index + fmLength) == 'l') {
-                    fmLength++;
-                    String pattern = getPattern(index + fmLength, format);
-                    if (pattern != null) {
-                        fmLength += pattern.length() + 2;
-                        try {
-                            int limit = Integer.parseInt(pattern);
-                            int size = str.length();
-                            if (size > limit) {
-                                str = str.substring(0, limit) + "...";
-                            }
-                        } catch (NumberFormatException e) {
-                            Logger.warn(false, "Image", "Cannot apply pattern to decimal value", e);
-                        }
-                    }
-                }
-            }
-            str = format.substring(0, index) + str;
-            if (format.length() > index + fmLength) {
-                str += format.substring(index + fmLength);
-            }
-        }
-        return str;
-    }
-
-    /**
-     * Extracts a pattern enclosed in '$' characters from a format string.
-     *
-     * @param startIndex the index to start searching from.
-     * @param format     the format string.
-     * @return the extracted pattern, or {@code null}.
-     */
-    private static String getPattern(int startIndex, String format) {
-        int beginIndex = format.indexOf(Symbol.C_DOLLAR, startIndex);
-        int endIndex = format.indexOf(Symbol.C_DOLLAR, startIndex + 2);
-        if (beginIndex == -1 || endIndex == -1) {
-            return null;
-        }
-        return format.substring(beginIndex + 1, endIndex);
-    }
-
-    /**
-     * Retrieves the string value of a DICOM attribute. If the attribute is multi-valued, the values are concatenated
-     * with a backslash separator.
-     *
-     * @param dicom the DICOM dataset.
-     * @param tag   the attribute tag.
-     * @return the string value, or {@code null} if the attribute is not present.
-     */
-    public static String getStringFromDicomElement(Attributes dicom, int tag) {
-        if (dicom == null || !dicom.containsValue(tag)) {
-            return null;
-        }
-
-        String[] s = dicom.getStrings(tag);
-        if (s == null || s.length == 0) {
-            return null;
-        }
-        if (s.length == 1) {
-            return s[0];
-        }
-        StringBuilder sb = new StringBuilder(s[0]);
-        for (int i = 1; i < s.length; i++) {
-            sb.append(Symbol.BACKSLASH).append(s[i]);
-        }
-        return sb.toString();
-    }
-
-    /**
-     * Retrieves the string array value of a DICOM attribute.
-     *
-     * @param dicom the DICOM dataset.
-     * @param tag   the attribute tag.
-     * @return the string array, or {@code null} if not present.
-     */
-    public static String[] getStringArrayFromDicomElement(Attributes dicom, int tag) {
-        return getStringArrayFromDicomElement(dicom, tag, (String) null);
-    }
-
-    /**
-     * Retrieves the string array value of a private DICOM attribute.
-     *
-     * @param dicom            the DICOM dataset.
-     * @param tag              the attribute tag.
-     * @param privateCreatorID the private creator ID.
-     * @return the string array, or {@code null} if not present.
-     */
-    public static String[] getStringArrayFromDicomElement(Attributes dicom, int tag, String privateCreatorID) {
-        if (dicom == null || !dicom.containsValue(tag)) {
-            return null;
-        }
-        return dicom.getStrings(privateCreatorID, tag);
-    }
-
-    /**
-     * Retrieves the string array value of a DICOM attribute, returning a default value if not present.
-     *
-     * @param dicom        the DICOM dataset.
-     * @param tag          the attribute tag.
-     * @param defaultValue the default value to return.
-     * @return the string array, or the default value.
-     */
-    public static String[] getStringArrayFromDicomElement(Attributes dicom, int tag, String[] defaultValue) {
-        return getStringArrayFromDicomElement(dicom, tag, null, defaultValue);
-    }
-
-    /**
-     * Retrieves the string array value of a private DICOM attribute, returning a default value if not present.
-     *
-     * @param dicom            the DICOM dataset.
-     * @param tag              the attribute tag.
-     * @param privateCreatorID the private creator ID.
-     * @param defaultValue     the default value to return.
-     * @return the string array, or the default value.
-     */
-    public static String[] getStringArrayFromDicomElement(
-            Attributes dicom,
-            int tag,
-            String privateCreatorID,
-            String[] defaultValue) {
-        if (dicom == null || !dicom.containsValue(tag)) {
-            return defaultValue;
-        }
-        String[] val = dicom.getStrings(privateCreatorID, tag);
-        if (val == null || val.length == 0) {
-            return defaultValue;
-        }
-        return val;
-    }
-
-    /**
-     * Retrieves the date value of a DICOM attribute.
+     * Retrieves an array of integer values from a DICOM attribute.
      *
      * @param dicom        the DICOM dataset.
      * @param tag          the attribute tag.
      * @param defaultValue the default value.
-     * @return the date, or the default value.
+     * @return the int array, or the default value.
      */
-    public static Date getDateFromDicomElement(Attributes dicom, int tag, Date defaultValue) {
-        if (dicom == null || !dicom.containsValue(tag)) {
-            return defaultValue;
-        }
-        return dicom.getDate(tag, defaultValue);
+    public static int[] getIntArrayFromDicomElement(Attributes dicom, int tag, int[] defaultValue) {
+        return getIntArrayFromDicomElement(dicom, tag, null, defaultValue);
     }
 
     /**
-     * Retrieves an array of date values from a private DICOM attribute.
+     * Retrieves an array of integer values from a private DICOM attribute.
      *
      * @param dicom            the DICOM dataset.
      * @param tag              the attribute tag.
      * @param privateCreatorID the private creator ID.
      * @param defaultValue     the default value.
-     * @return the date array, or the default value.
+     * @return the int array, or the default value.
      */
-    public static Date[] getDatesFromDicomElement(
+    public static int[] getIntArrayFromDicomElement(
             Attributes dicom,
             int tag,
             String privateCreatorID,
-            Date[] defaultValue) {
+            int[] defaultValue) {
         if (dicom == null || !dicom.containsValue(tag)) {
             return defaultValue;
         }
-        Date[] val = dicom.getDates(privateCreatorID, tag);
-        if (val == null || val.length == 0) {
+        try {
+            int[] val = dicom.getInts(privateCreatorID, tag);
+            if (val != null && val.length != 0) {
+                return val;
+            }
+        } catch (NumberFormatException e) {
+            Logger.error(
+                    false,
+                    "Image",
+                    "Cannot parse int array: tag={}, exception={}",
+                    Tag.toString(tag),
+                    e.getClass().getSimpleName());
+        }
+        return defaultValue;
+    }
+
+    /**
+     * Retrieves the integer value of a DICOM attribute.
+     *
+     * @param dicom        the DICOM dataset.
+     * @param tag          the attribute tag.
+     * @param defaultValue the default value.
+     * @return the integer value, or the default value.
+     */
+    public static Integer getIntegerFromDicomElement(Attributes dicom, int tag, Integer defaultValue) {
+        return getIntegerFromDicomElement(dicom, tag, null, defaultValue);
+    }
+
+    /**
+     * Retrieves the integer value of a private DICOM attribute.
+     *
+     * @param dicom            the DICOM dataset.
+     * @param tag              the attribute tag.
+     * @param privateCreatorID the private creator ID.
+     * @param defaultValue     the default value.
+     * @return the integer value, or the default value.
+     */
+    public static Integer getIntegerFromDicomElement(
+            Attributes dicom,
+            int tag,
+            String privateCreatorID,
+            Integer defaultValue) {
+        if (dicom == null || !dicom.containsValue(tag)) {
             return defaultValue;
         }
-        return val;
+        try {
+            return dicom.getInt(privateCreatorID, tag, defaultValue == null ? 0 : defaultValue);
+        } catch (NumberFormatException e) {
+            Logger.error(
+                    false,
+                    "Image",
+                    "Cannot parse Integer of {}: exception={} ",
+                    Tag.toString(tag),
+                    e.getClass().getSimpleName());
+        }
+        return defaultValue;
+    }
+
+    /**
+     * Wraps a {@link Double} in an {@link OptionalDouble}.
+     *
+     * @param val the Double value.
+     * @return an {@link OptionalDouble} containing the value, or an empty optional if the input is null.
+     */
+    public static OptionalDouble getOptionalDouble(Double val) {
+        return val == null ? OptionalDouble.empty() : OptionalDouble.of(val);
+    }
+
+    /**
+     * Wraps an {@link Integer} in an {@link OptionalInt}.
+     *
+     * @param val the Integer value.
+     * @return an {@link OptionalInt} containing the value, or an empty optional if the input is null.
+     */
+    public static OptionalInt getOptionalInteger(Integer val) {
+        return val == null ? OptionalInt.empty() : OptionalInt.of(val);
     }
 
     /**
@@ -706,24 +935,6 @@ public class Builder {
     }
 
     /**
-     * Retrieves the first available date from a list of date tags in a DICOM dataset.
-     *
-     * @param dicom the DICOM dataset.
-     * @param tagID a list of date tags to check in order.
-     * @return the first found date, or {@code null}.
-     */
-    private static Date getDate(Attributes dicom, int... tagID) {
-        Date date = null;
-        for (int i : tagID) {
-            date = dicom.getDate(i);
-            if (date != null) {
-                return date;
-            }
-        }
-        return date;
-    }
-
-    /**
      * Calculates the period between two dates and formats it as a DICOM age string (e.g., "035Y", "006M", "021D").
      *
      * @param first the start date.
@@ -746,264 +957,22 @@ public class Builder {
     }
 
     /**
-     * Retrieves the float value of a DICOM attribute.
+     * Gets a value from a system property or environment variable.
      *
-     * @param dicom        the DICOM dataset.
-     * @param tag          the attribute tag.
-     * @param defaultValue the default value.
-     * @return the float value, or the default value.
+     * @param property the system property.
+     * @param env      the environment variable.
+     * @param def      the default value.
+     * @return the resolved value.
      */
-    public static Float getFloatFromDicomElement(Attributes dicom, int tag, Float defaultValue) {
-        return getFloatFromDicomElement(dicom, tag, null, defaultValue);
-    }
-
-    /**
-     * Retrieves the float value of a private DICOM attribute.
-     *
-     * @param dicom            the DICOM dataset.
-     * @param tag              the attribute tag.
-     * @param privateCreatorID the private creator ID.
-     * @param defaultValue     the default value.
-     * @return the float value, or the default value.
-     */
-    public static Float getFloatFromDicomElement(
-            Attributes dicom,
-            int tag,
-            String privateCreatorID,
-            Float defaultValue) {
-        if (dicom == null || !dicom.containsValue(tag)) {
-            return defaultValue;
-        }
-        try {
-            return dicom.getFloat(privateCreatorID, tag, defaultValue == null ? 0.0F : defaultValue);
-        } catch (NumberFormatException e) {
-            Logger.error(
-                    false,
-                    "Image",
-                    "Cannot parse Float of {}: exception={} ",
-                    Tag.toString(tag),
-                    e.getClass().getSimpleName());
-        }
-        return defaultValue;
-    }
-
-    /**
-     * Retrieves the integer value of a DICOM attribute.
-     *
-     * @param dicom        the DICOM dataset.
-     * @param tag          the attribute tag.
-     * @param defaultValue the default value.
-     * @return the integer value, or the default value.
-     */
-    public static Integer getIntegerFromDicomElement(Attributes dicom, int tag, Integer defaultValue) {
-        return getIntegerFromDicomElement(dicom, tag, null, defaultValue);
-    }
-
-    /**
-     * Retrieves the integer value of a private DICOM attribute.
-     *
-     * @param dicom            the DICOM dataset.
-     * @param tag              the attribute tag.
-     * @param privateCreatorID the private creator ID.
-     * @param defaultValue     the default value.
-     * @return the integer value, or the default value.
-     */
-    public static Integer getIntegerFromDicomElement(
-            Attributes dicom,
-            int tag,
-            String privateCreatorID,
-            Integer defaultValue) {
-        if (dicom == null || !dicom.containsValue(tag)) {
-            return defaultValue;
-        }
-        try {
-            return dicom.getInt(privateCreatorID, tag, defaultValue == null ? 0 : defaultValue);
-        } catch (NumberFormatException e) {
-            Logger.error(
-                    false,
-                    "Image",
-                    "Cannot parse Integer of {}: exception={} ",
-                    Tag.toString(tag),
-                    e.getClass().getSimpleName());
-        }
-        return defaultValue;
-    }
-
-    /**
-     * Retrieves the double value of a DICOM attribute.
-     *
-     * @param dicom        the DICOM dataset.
-     * @param tag          the attribute tag.
-     * @param defaultValue the default value.
-     * @return the double value, or the default value.
-     */
-    public static Double getDoubleFromDicomElement(Attributes dicom, int tag, Double defaultValue) {
-        return getDoubleFromDicomElement(dicom, tag, null, defaultValue);
-    }
-
-    /**
-     * Retrieves the double value of a private DICOM attribute.
-     *
-     * @param dicom            the DICOM dataset.
-     * @param tag              the attribute tag.
-     * @param privateCreatorID the private creator ID.
-     * @param defaultValue     the default value.
-     * @return the double value, or the default value.
-     */
-    public static Double getDoubleFromDicomElement(
-            Attributes dicom,
-            int tag,
-            String privateCreatorID,
-            Double defaultValue) {
-        if (dicom == null || !dicom.containsValue(tag)) {
-            return defaultValue;
-        }
-        try {
-            return dicom.getDouble(privateCreatorID, tag, defaultValue == null ? 0.0 : defaultValue);
-        } catch (NumberFormatException e) {
-            Logger.error(
-                    false,
-                    "Image",
-                    "Cannot parse Double of {}: exception={} ",
-                    Tag.toString(tag),
-                    e.getClass().getSimpleName());
-        }
-        return defaultValue;
-    }
-
-    /**
-     * Retrieves an array of integer values from a DICOM attribute.
-     *
-     * @param dicom        the DICOM dataset.
-     * @param tag          the attribute tag.
-     * @param defaultValue the default value.
-     * @return the int array, or the default value.
-     */
-    public static int[] getIntArrayFromDicomElement(Attributes dicom, int tag, int[] defaultValue) {
-        return getIntArrayFromDicomElement(dicom, tag, null, defaultValue);
-    }
-
-    /**
-     * Retrieves an array of integer values from a private DICOM attribute.
-     *
-     * @param dicom            the DICOM dataset.
-     * @param tag              the attribute tag.
-     * @param privateCreatorID the private creator ID.
-     * @param defaultValue     the default value.
-     * @return the int array, or the default value.
-     */
-    public static int[] getIntArrayFromDicomElement(
-            Attributes dicom,
-            int tag,
-            String privateCreatorID,
-            int[] defaultValue) {
-        if (dicom == null || !dicom.containsValue(tag)) {
-            return defaultValue;
-        }
-        try {
-            int[] val = dicom.getInts(privateCreatorID, tag);
-            if (val != null && val.length != 0) {
-                return val;
+    public static String getPropertyOrEnv(String property, String env, String def) {
+        String value = System.getProperty(property);
+        if (value == null) {
+            value = System.getenv(env);
+            if (value == null) {
+                value = def;
             }
-        } catch (NumberFormatException e) {
-            Logger.error(
-                    false,
-                    "Image",
-                    "Cannot parse int array: tag={}, exception={}",
-                    Tag.toString(tag),
-                    e.getClass().getSimpleName());
         }
-        return defaultValue;
-    }
-
-    /**
-     * Retrieves an array of float values from a DICOM attribute.
-     *
-     * @param dicom        the DICOM dataset.
-     * @param tag          the attribute tag.
-     * @param defaultValue the default value.
-     * @return the float array, or the default value.
-     */
-    public static float[] getFloatArrayFromDicomElement(Attributes dicom, int tag, float[] defaultValue) {
-        return getFloatArrayFromDicomElement(dicom, tag, null, defaultValue);
-    }
-
-    /**
-     * Retrieves an array of float values from a private DICOM attribute.
-     *
-     * @param dicom            the DICOM dataset.
-     * @param tag              the attribute tag.
-     * @param privateCreatorID the private creator ID.
-     * @param defaultValue     the default value.
-     * @return the float array, or the default value.
-     */
-    public static float[] getFloatArrayFromDicomElement(
-            Attributes dicom,
-            int tag,
-            String privateCreatorID,
-            float[] defaultValue) {
-        if (dicom == null || !dicom.containsValue(tag)) {
-            return defaultValue;
-        }
-        try {
-            float[] val = dicom.getFloats(privateCreatorID, tag);
-            if (val != null && val.length != 0) {
-                return val;
-            }
-        } catch (NumberFormatException e) {
-            Logger.error(
-                    false,
-                    "Image",
-                    "Cannot parse float array: tag={}, exception={}",
-                    Tag.toString(tag),
-                    e.getClass().getSimpleName());
-        }
-        return defaultValue;
-    }
-
-    /**
-     * Retrieves an array of double values from a DICOM attribute.
-     *
-     * @param dicom        the DICOM dataset.
-     * @param tag          the attribute tag.
-     * @param defaultValue the default value.
-     * @return the double array, or the default value.
-     */
-    public static double[] getDoubleArrayFromDicomElement(Attributes dicom, int tag, double[] defaultValue) {
-        return getDoubleArrayFromDicomElement(dicom, tag, null, defaultValue);
-    }
-
-    /**
-     * Retrieves an array of double values from a private DICOM attribute.
-     *
-     * @param dicom            the DICOM dataset.
-     * @param tag              the attribute tag.
-     * @param privateCreatorID the private creator ID.
-     * @param defaultValue     the default value.
-     * @return the double array, or the default value.
-     */
-    public static double[] getDoubleArrayFromDicomElement(
-            Attributes dicom,
-            int tag,
-            String privateCreatorID,
-            double[] defaultValue) {
-        if (dicom == null || !dicom.containsValue(tag)) {
-            return defaultValue;
-        }
-        try {
-            double[] val = dicom.getDoubles(privateCreatorID, tag);
-            if (val != null && val.length != 0) {
-                return val;
-            }
-        } catch (NumberFormatException e) {
-            Logger.error(
-                    false,
-                    "Image",
-                    "Cannot parse double array: tag={}, exception={}",
-                    Tag.toString(tag),
-                    e.getClass().getSimpleName());
-        }
-        return defaultValue;
+        return value;
     }
 
     /**
@@ -1024,160 +993,14 @@ public class Builder {
     }
 
     /**
-     * Checks if a specific image frame is applicable according to a Referenced Image Sequence.
+     * Extracts the shutter color from DICOM attributes.
      *
-     * @param refImgSeq      the Referenced Image Sequence.
-     * @param childTag       the tag of the referenced frame numbers within a sequence item.
-     * @param sopInstanceUID the SOP Instance UID of the image.
-     * @param frame          the frame number to check.
-     * @param required       if {@code true}, the sequence must exist for the check to pass.
-     * @return {@code true} if the frame is applicable.
+     * @param dcm the DICOM dataset.
+     * @return the shutter color as a {@link Color}.
      */
-    public static boolean isImageFrameApplicableToReferencedImageSequence(
-            List<Attributes> refImgSeq,
-            int childTag,
-            String sopInstanceUID,
-            int frame,
-            boolean required) {
-        if (!required && (refImgSeq == null || refImgSeq.isEmpty())) {
-            return true;
-        }
-        if (StringKit.hasText(sopInstanceUID)) {
-            for (Attributes sopUID : refImgSeq) {
-                if (sopInstanceUID.equals(sopUID.getString(Tag.ReferencedSOPInstanceUID))) {
-                    int[] frames = sopUID.getInts(childTag);
-                    if (frames == null || frames.length == 0) {
-                        return true;
-                    }
-                    for (int f : frames) {
-                        if (f == frame) {
-                            return true;
-                        }
-                    }
-                    return false;
-                }
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Creates a memoized (caching) supplier from an original supplier. The original supplier is only called once.
-     *
-     * @param <T>      the type of the result.
-     * @param <E>      the type of the exception thrown.
-     * @param original the original supplier.
-     * @return a memoized supplier.
-     */
-    public static <T, E extends Exception> SupplierEx<T, E> memoize(SupplierEx<T, E> original) {
-        return new SupplierEx<>() {
-
-            /**
-             * Whether the memoized supplier has completed its first invocation.
-             */
-            boolean initialized;
-
-            /**
-             * Current supplier used to initialize or return the memoized result.
-             */
-            SupplierEx<T, E> delegate = this::firstTime;
-
-            /**
-             * Returns the memoized value, initializing it through the delegate on the first call.
-             *
-             * @return the cached supplier value
-             * @throws E if the underlying value supplier fails
-             */
-            @Override
-            public T get() throws E {
-                return delegate.get();
-            }
-
-            /**
-             * Initializes the memoized supplier once and publishes its cached result.
-             *
-             * @return the initialized supplier result
-             * @throws E if this operation cannot be completed
-             */
-            private synchronized T firstTime() throws E {
-                if (!initialized) {
-                    T value = original.get();
-                    delegate = () -> value;
-                    initialized = true;
-                }
-                return delegate.get();
-            }
-
-        };
-    }
-
-    /**
-     * Parses a DICOM DA (Date) string into a {@link LocalDate}.
-     *
-     * @param date the DA string.
-     * @return the parsed {@link LocalDate}, or {@code null} on failure.
-     */
-    public static LocalDate getDicomDate(String date) {
-        if (StringKit.hasText(date)) {
-            try {
-                return Format.parseDA(date);
-            } catch (Exception e) {
-                Logger.error(
-                        false,
-                        "Image",
-                        e,
-                        "DICOM date parse failed: valueChars={}, exception={}",
-                        date.length(),
-                        e.getClass().getSimpleName());
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Parses a DICOM TM (Time) string into a {@link LocalTime}.
-     *
-     * @param time the TM string.
-     * @return the parsed {@link LocalTime}, or {@code null} on failure.
-     */
-    public static LocalTime getDicomTime(String time) {
-        if (StringKit.hasText(time)) {
-            try {
-                return Format.parseTM(time);
-            } catch (Exception e1) {
-                Logger.error(
-                        false,
-                        "Image",
-                        e1,
-                        "DICOM time parse failed: valueChars={}, exception={}",
-                        time.length(),
-                        e1.getClass().getSimpleName());
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Combines date and time attributes from a DICOM dataset into a {@link LocalDateTime}.
-     *
-     * @param dcm    the DICOM dataset.
-     * @param dateID the tag for the date attribute.
-     * @param timeID the tag for the time attribute.
-     * @return the combined {@link LocalDateTime}, or {@code null} if the date is not present.
-     */
-    public static LocalDateTime dateTime(Attributes dcm, int dateID, int timeID) {
-        if (dcm == null) {
-            return null;
-        }
-        LocalDate date = getDicomDate(dcm.getString(dateID));
-        if (date == null) {
-            return null;
-        }
-        LocalTime time = getDicomTime(dcm.getString(timeID));
-        if (time == null) {
-            return date.atStartOfDay();
-        }
-        return LocalDateTime.of(date, time);
+    public static Color getShutterColor(Attributes dcm) {
+        int[] rgb = CIELab.dicomLab2rgb(dcm.getInts(Tag.ShutterPresentationColorCIELabValue));
+        return ColorKit.getColor(dcm.getInt(Tag.ShutterPresentationValue, 0x0000), rgb);
     }
 
     /**
@@ -1252,44 +1075,371 @@ public class Builder {
     }
 
     /**
-     * Validates a {@link Polygon} to ensure it represents a valid area.
+     * Retrieves the string array value of a DICOM attribute.
      *
-     * @param polygon the polygon to validate.
-     * @return {@code true} if the polygon is valid.
+     * @param dicom the DICOM dataset.
+     * @param tag   the attribute tag.
+     * @return the string array, or {@code null} if not present.
      */
-    private static boolean isPolygonValid(Polygon polygon) {
-        int[] xPoints = polygon.xpoints;
-        int[] yPoints = polygon.ypoints;
-        double area = 0;
-        for (int i = 0; i < polygon.npoints; i++) {
-            area += (xPoints[i] * yPoints[(i + 1) % polygon.npoints])
-                    - (xPoints[(i + 1) % polygon.npoints] * yPoints[i]);
-        }
-        return area != 0 && polygon.npoints > 2;
+    public static String[] getStringArrayFromDicomElement(Attributes dicom, int tag) {
+        return getStringArrayFromDicomElement(dicom, tag, (String) null);
     }
 
     /**
-     * Extracts the shutter color from DICOM attributes.
+     * Retrieves the string array value of a private DICOM attribute.
      *
-     * @param dcm the DICOM dataset.
-     * @return the shutter color as a {@link Color}.
+     * @param dicom            the DICOM dataset.
+     * @param tag              the attribute tag.
+     * @param privateCreatorID the private creator ID.
+     * @return the string array, or {@code null} if not present.
      */
-    public static Color getShutterColor(Attributes dcm) {
-        int[] rgb = CIELab.dicomLab2rgb(dcm.getInts(Tag.ShutterPresentationColorCIELabValue));
-        return ColorKit.getColor(dcm.getInt(Tag.ShutterPresentationValue, 0x0000), rgb);
+    public static String[] getStringArrayFromDicomElement(Attributes dicom, int tag, String privateCreatorID) {
+        if (dicom == null || !dicom.containsValue(tag)) {
+            return null;
+        }
+        return dicom.getStrings(privateCreatorID, tag);
     }
 
     /**
-     * Safely closes a resource if the progress tracking in the {@link Status} object is active.
+     * Retrieves the string array value of a DICOM attribute, returning a default value if not present.
      *
-     * @param dcmState  the current operation status.
-     * @param closeable the resource to close.
+     * @param dicom        the DICOM dataset.
+     * @param tag          the attribute tag.
+     * @param defaultValue the default value to return.
+     * @return the string array, or the default value.
      */
-    public static void forceGettingAttributes(Status dcmState, AutoCloseable closeable) {
-        ImageProgress p = dcmState.getProgress();
-        if (p != null) {
-            IoKit.close(closeable);
+    public static String[] getStringArrayFromDicomElement(Attributes dicom, int tag, String[] defaultValue) {
+        return getStringArrayFromDicomElement(dicom, tag, null, defaultValue);
+    }
+
+    /**
+     * Retrieves the string array value of a private DICOM attribute, returning a default value if not present.
+     *
+     * @param dicom            the DICOM dataset.
+     * @param tag              the attribute tag.
+     * @param privateCreatorID the private creator ID.
+     * @param defaultValue     the default value to return.
+     * @return the string array, or the default value.
+     */
+    public static String[] getStringArrayFromDicomElement(
+            Attributes dicom,
+            int tag,
+            String privateCreatorID,
+            String[] defaultValue) {
+        if (dicom == null || !dicom.containsValue(tag)) {
+            return defaultValue;
         }
+        String[] val = dicom.getStrings(privateCreatorID, tag);
+        if (val == null || val.length == 0) {
+            return defaultValue;
+        }
+        return val;
+    }
+
+    /**
+     * Retrieves the string value of a DICOM attribute. If the attribute is multi-valued, the values are concatenated
+     * with a backslash separator.
+     *
+     * @param dicom the DICOM dataset.
+     * @param tag   the attribute tag.
+     * @return the string value, or {@code null} if the attribute is not present.
+     */
+    public static String getStringFromDicomElement(Attributes dicom, int tag) {
+        if (dicom == null || !dicom.containsValue(tag)) {
+            return null;
+        }
+
+        String[] s = dicom.getStrings(tag);
+        if (s == null || s.length == 0) {
+            return null;
+        }
+        if (s.length == 1) {
+            return s[0];
+        }
+        StringBuilder sb = new StringBuilder(s[0]);
+        for (int i = 1; i < s.length; i++) {
+            sb.append(Symbol.BACKSLASH).append(s[i]);
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Creates a thread factory whose threads are prefixed with the supplied service name.
+     *
+     * @param name the thread name prefix.
+     * @return a thread factory using the requested prefix.
+     */
+    public static ThreadFactory getThreadFactory(String name) {
+        Objects.requireNonNull(name, "Thread factory name cannot be null");
+        return runnable -> {
+            Thread thread = Executors.defaultThreadFactory().newThread(runnable);
+            thread.setName(name + Symbol.MINUS + thread.getName());
+            return thread;
+        };
+    }
+
+    /**
+     * Calculates the total number of sub-operations from a DIMSE command dataset.
+     *
+     * @param cmd the DIMSE command dataset.
+     * @return the total number of sub-operations.
+     */
+    public static int getTotalOfSuboperations(Attributes cmd) {
+        if (cmd != null) {
+            int c = cmd.getInt(Tag.NumberOfCompletedSuboperations, 0);
+            int f = cmd.getInt(Tag.NumberOfFailedSuboperations, 0);
+            int w = cmd.getInt(Tag.NumberOfWarningSuboperations, 0);
+            int r = cmd.getInt(Tag.NumberOfRemainingSuboperations, 0);
+            return r + c + f + w;
+        }
+        return 0;
+    }
+
+    /**
+     * Extracts the Transfer Syntax UID from an "application/dicom" media type.
+     *
+     * @param type the media type.
+     * @return the Transfer Syntax UID, or {@code null}.
+     */
+    public static String getTransferSyntax(MediaType type) {
+        return type != null && MediaType.equalsIgnoreParameters(MediaType.APPLICATION_DICOM_TYPE, type)
+                ? type.getParameters().get("transfer-syntax")
+                : null;
+    }
+
+    /**
+     * Formats a byte count into a human-readable string (e.g., "1.2 kB", "3.4 MiB").
+     *
+     * @param bytes the number of bytes.
+     * @param si    if {@code true}, use SI units (powers of 1000); if {@code false}, use binary units (powers of 1024).
+     * @return a human-readable string representation of the byte count.
+     */
+    public static String humanReadableByte(long bytes, boolean si) {
+        int unit = si ? 1000 : 1024;
+        long absBytes = bytes == Long.MIN_VALUE ? Long.MAX_VALUE : Math.abs(bytes);
+        if (absBytes < unit)
+            return bytes + " B";
+        int exp = (int) (Math.log(absBytes) / Math.log(unit));
+        long th = (long) Math.ceil(Math.pow(unit, exp) * (unit - 0.05));
+        if (exp < 6 && absBytes >= th - ((th & 0xFFF) == 0xD00 ? 51 : 0))
+            exp++;
+        String pre = (si ? "kMGTPE" : "KMGTPE").charAt(exp - 1) + (si ? Normal.EMPTY : "i");
+        if (exp > 4) {
+            bytes /= unit;
+            exp -= 1;
+        }
+        return String.format("%.1f %sB", bytes / Math.pow(unit, exp), pre);
+    }
+
+    /**
+     * Checks if a specific image frame is applicable according to a Referenced Image Sequence.
+     *
+     * @param refImgSeq      the Referenced Image Sequence.
+     * @param childTag       the tag of the referenced frame numbers within a sequence item.
+     * @param sopInstanceUID the SOP Instance UID of the image.
+     * @param frame          the frame number to check.
+     * @param required       if {@code true}, the sequence must exist for the check to pass.
+     * @return {@code true} if the frame is applicable.
+     */
+    public static boolean isImageFrameApplicableToReferencedImageSequence(
+            List<Attributes> refImgSeq,
+            int childTag,
+            String sopInstanceUID,
+            int frame,
+            boolean required) {
+        if (!required && (refImgSeq == null || refImgSeq.isEmpty())) {
+            return true;
+        }
+        if (StringKit.hasText(sopInstanceUID)) {
+            for (Attributes sopUID : refImgSeq) {
+                if (sopInstanceUID.equals(sopUID.getString(Tag.ReferencedSOPInstanceUID))) {
+                    int[] frames = sopUID.getInts(childTag);
+                    if (frames == null || frames.length == 0) {
+                        return true;
+                    }
+                    for (int f : frames) {
+                        if (f == frame) {
+                            return true;
+                        }
+                    }
+                    return false;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Checks if the given Transfer Syntax UID corresponds to a JPEG 2000 compression type.
+     *
+     * @param uid the Transfer Syntax UID.
+     * @return {@code true} if the UID is a known JPEG 2000 Transfer Syntax.
+     */
+    public static boolean isJpeg2000(String uid) {
+        return switch (UID.from(uid)) {
+            case UID.JPEG2000Lossless, UID.JPEG2000, UID.JPEG2000MCLossless, UID.JPEG2000MC, UID.HTJ2KLossless, UID.HTJ2KLosslessRPCL, UID.HTJ2K -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Checks if the given Transfer Syntax UID corresponds to a JPEG XL compression type.
+     *
+     * @param uid the Transfer Syntax UID.
+     * @return {@code true} if the UID is a known JPEG XL Transfer Syntax.
+     */
+    public static boolean isJpegXL(String uid) {
+        return switch (UID.from(uid)) {
+            case UID.JPEGXLLossless, UID.JPEGXLJPEGRecompression, UID.JPEGXL -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Checks if the given Transfer Syntax UID is a native (uncompressed) DICOM format.
+     *
+     * @param uid the Transfer Syntax UID.
+     * @return {@code true} if the UID is a native Transfer Syntax.
+     */
+    public static boolean isNative(String uid) {
+        return switch (UID.from(uid)) {
+            case UID.ImplicitVRLittleEndian, UID.ExplicitVRLittleEndian, UID.ExplicitVRBigEndian -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Checks if the given SOP Class UID corresponds to a video storage type.
+     *
+     * @param uid the SOP Class UID.
+     * @return {@code true} if the UID is a known video storage UID.
+     */
+    public static boolean isVideo(String uid) {
+        return switch (UID.from(uid)) {
+            case UID.MPEG2MPML, UID.MPEG2MPMLF, UID.MPEG2MPHL, UID.MPEG2MPHLF, UID.MPEG4HP41, UID.MPEG4HP41F, UID.MPEG4HP41BD, UID.MPEG4HP41BDF, UID.MPEG4HP422D, UID.MPEG4HP422DF, UID.MPEG4HP423D, UID.MPEG4HP423DF, UID.MPEG4HP42STEREO, UID.MPEG4HP42STEREOF, UID.HEVCMP51, UID.HEVCM10P51 -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Loads properties from a given URL or file path into a {@link Properties} object.
+     *
+     * @param url a string representing the URL or file path of the properties file.
+     * @param p   an existing {@link Properties} object to load into, or {@code null} to create a new one.
+     * @return the loaded {@link Properties} object.
+     * @throws IOException if an I/O error occurs while reading from the stream.
+     */
+    public static Properties loadProperties(String url, Properties p) throws IOException {
+        if (p == null) {
+            p = new Properties();
+        }
+        try (InputStream in = IoKit.openFileOrURL(url)) {
+            p.load(in);
+        }
+        return p;
+    }
+
+    /**
+     * Returns a mask value if the input string is null or empty.
+     *
+     * @param s    the string to check.
+     * @param mask the value to return if {@code s} is null or empty.
+     * @return {@code s} or {@code mask}.
+     */
+    public static String maskEmpty(String s, String mask) {
+        return s == null || s.isEmpty() ? mask : s;
+    }
+
+    /**
+     * Returns an empty array if the input array is null.
+     *
+     * @param ss the input string array.
+     * @return the input array or an empty array.
+     */
+    public static String[] maskNull(String[] ss) {
+        return maskNull(ss, Normal.EMPTY_STRING_ARRAY);
+    }
+
+    /**
+     * Returns a mask value if the input object is null.
+     *
+     * @param <T>  the type of the object.
+     * @param o    the object to check.
+     * @param mask the value to return if {@code o} is null.
+     * @return {@code o} or {@code mask}.
+     */
+    public static <T> T maskNull(T o, T mask) {
+        return o == null ? mask : o;
+    }
+
+    /**
+     * Matches a string against a key, which may contain wildcards (*, ?).
+     *
+     * @param s                the string to test.
+     * @param key              the match key with optional wildcards.
+     * @param matchNullOrEmpty if {@code true}, a null or empty string will match.
+     * @param ignoreCase       if {@code true}, perform a case-insensitive match.
+     * @return {@code true} if the string matches the key.
+     */
+    public static boolean matches(String s, String key, boolean matchNullOrEmpty, boolean ignoreCase) {
+        if (key == null || key.isEmpty())
+            return true;
+
+        if (s == null || s.isEmpty())
+            return matchNullOrEmpty;
+
+        return containsWildCard(key) ? compilePattern(key, ignoreCase).matcher(s).matches()
+                : ignoreCase ? key.equalsIgnoreCase(s) : key.equals(s);
+    }
+
+    /**
+     * Creates a memoized (caching) supplier from an original supplier. The original supplier is only called once.
+     *
+     * @param <T>      the type of the result.
+     * @param <E>      the type of the exception thrown.
+     * @param original the original supplier.
+     * @return a memoized supplier.
+     */
+    public static <T, E extends Exception> SupplierEx<T, E> memoize(SupplierEx<T, E> original) {
+        return new SupplierEx<>() {
+
+            /**
+             * Whether the memoized supplier has completed its first invocation.
+             */
+            boolean initialized;
+
+            /**
+             * Current supplier used to initialize or return the memoized result.
+             */
+            SupplierEx<T, E> delegate = this::firstTime;
+
+            /**
+             * Returns the memoized value, initializing it through the delegate on the first call.
+             *
+             * @return the cached supplier value
+             * @throws E if the underlying value supplier fails
+             */
+            @Override
+            public T get() throws E {
+                return delegate.get();
+            }
+
+            /**
+             * Initializes the memoized supplier once and publishes its cached result.
+             *
+             * @return the initialized supplier result
+             * @throws E if this operation cannot be completed
+             */
+            private synchronized T firstTime() throws E {
+                if (!initialized) {
+                    T value = original.get();
+                    delegate = () -> value;
+                    initialized = true;
+                }
+                return delegate.get();
+            }
+
+        };
     }
 
     /**
@@ -1334,22 +1484,6 @@ public class Builder {
     }
 
     /**
-     * Correctly spelled alias for {@link #notifyProgession(ImageProgress, Attributes, ProgressStatus, int)}.
-     *
-     * @param p                     the progress tracking object.
-     * @param cmd                   the DIMSE command dataset.
-     * @param ps                    the status of the current sub-operation.
-     * @param numberOfSuboperations the initial total number of sub-operations.
-     */
-    public static void notifyProgression(
-            ImageProgress p,
-            Attributes cmd,
-            ProgressStatus ps,
-            int numberOfSuboperations) {
-        notifyProgession(p, cmd, ps, numberOfSuboperations);
-    }
-
-    /**
      * Notifies progress by updating the {@link Status} object and its associated {@link ImageProgress}.
      *
      * @param state                 the operation status object.
@@ -1379,6 +1513,22 @@ public class Builder {
     }
 
     /**
+     * Correctly spelled alias for {@link #notifyProgession(ImageProgress, Attributes, ProgressStatus, int)}.
+     *
+     * @param p                     the progress tracking object.
+     * @param cmd                   the DIMSE command dataset.
+     * @param ps                    the status of the current sub-operation.
+     * @param numberOfSuboperations the initial total number of sub-operations.
+     */
+    public static void notifyProgression(
+            ImageProgress p,
+            Attributes cmd,
+            ProgressStatus ps,
+            int numberOfSuboperations) {
+        notifyProgession(p, cmd, ps, numberOfSuboperations);
+    }
+
+    /**
      * Correctly spelled alias for {@link #notifyProgession(Status, String, String, int, ProgressStatus, int)}.
      *
      * @param state                 the operation status object.
@@ -1399,153 +1549,13 @@ public class Builder {
     }
 
     /**
-     * Calculates the total number of sub-operations from a DIMSE command dataset.
+     * Parses a DICOM DS (Decimal String) value.
      *
-     * @param cmd the DIMSE command dataset.
-     * @return the total number of sub-operations.
+     * @param s the DS string.
+     * @return the parsed double value.
      */
-    public static int getTotalOfSuboperations(Attributes cmd) {
-        if (cmd != null) {
-            int c = cmd.getInt(Tag.NumberOfCompletedSuboperations, 0);
-            int f = cmd.getInt(Tag.NumberOfFailedSuboperations, 0);
-            int w = cmd.getInt(Tag.NumberOfWarningSuboperations, 0);
-            int r = cmd.getInt(Tag.NumberOfRemainingSuboperations, 0);
-            return r + c + f + w;
-        }
-        return 0;
-    }
-
-    /**
-     * Concatenates an array of strings with a delimiter.
-     *
-     * @param ss    the array of strings.
-     * @param delim the delimiter character.
-     * @return the concatenated string.
-     */
-    public static String concat(String[] ss, char delim) {
-        int n = ss.length;
-        if (n == 0)
-            return Normal.EMPTY;
-
-        if (n == 1) {
-            String s = ss[0];
-            return s != null ? s : Normal.EMPTY;
-        }
-        int len = n - 1;
-        for (String s : ss)
-            if (s != null)
-                len += s.length();
-
-        char[] cs = new char[len];
-        int off = 0;
-        int i = 0;
-        for (String s : ss) {
-            if (i++ != 0)
-                cs[off++] = delim;
-            if (s != null) {
-                int l = s.length();
-                s.getChars(0, l, cs, off);
-                off += l;
-            }
-        }
-        return new String(cs);
-    }
-
-    /**
-     * Appends a series of objects to a StringBuilder, followed by a line separator.
-     *
-     * @param sb the StringBuilder.
-     * @param ss the objects to append.
-     * @return the modified StringBuilder.
-     */
-    public static StringBuilder appendLine(StringBuilder sb, Object... ss) {
-        for (Object s : ss)
-            sb.append(s);
-        return sb.append(LINE_SEPARATOR);
-    }
-
-    /**
-     * Splits a string by a delimiter and trims leading/trailing whitespace from each part.
-     *
-     * @param s     the string to split.
-     * @param delim the delimiter character.
-     * @return a single trimmed String if no delimiter is found, otherwise a String array.
-     */
-    public static Object splitAndTrim(String s, char delim) {
-        int count = 1;
-        int delimPos = -1;
-        while ((delimPos = s.indexOf(delim, delimPos + 1)) >= 0)
-            count++;
-
-        if (count == 1)
-            return substring(s, 0, s.length());
-
-        String[] ss = new String[count];
-        int delimPos2 = s.length();
-        while (--count >= 0) {
-            delimPos = s.lastIndexOf(delim, delimPos2 - 1);
-            ss[count] = substring(s, delimPos + 1, delimPos2);
-            delimPos2 = delimPos;
-        }
-        return ss;
-    }
-
-    /**
-     * Splits a string by a delimiter into an array.
-     *
-     * @param s     the string to split.
-     * @param delim the delimiter character.
-     * @return an array of strings.
-     */
-    public static String[] split(String s, char delim) {
-        if (s == null || s.isEmpty())
-            return Normal.EMPTY_STRING_ARRAY;
-
-        int count = 1;
-        int delimPos = -1;
-        while ((delimPos = s.indexOf(delim, delimPos + 1)) >= 0)
-            count++;
-
-        if (count == 1)
-            return new String[] { s };
-
-        String[] ss = new String[count];
-        int delimPos2 = s.length();
-        while (--count >= 0) {
-            delimPos = s.lastIndexOf(delim, delimPos2 - 1);
-            ss[count] = s.substring(delimPos + 1, delimPos2);
-            delimPos2 = delimPos;
-        }
-        return ss;
-    }
-
-    /**
-     * Custom substring method that also trims whitespace from both ends.
-     *
-     * @param s          the source string.
-     * @param beginIndex the beginning index, inclusive.
-     * @param endIndex   the ending index, exclusive.
-     * @return the trimmed substring.
-     */
-    private static String substring(String s, int beginIndex, int endIndex) {
-        while (beginIndex < endIndex && s.charAt(beginIndex) <= Symbol.C_SPACE)
-            beginIndex++;
-        while (beginIndex < endIndex && s.charAt(endIndex - 1) <= Symbol.C_SPACE)
-            endIndex--;
-        return beginIndex < endIndex ? s.substring(beginIndex, endIndex) : Normal.EMPTY;
-    }
-
-    /**
-     * Trims trailing whitespace from a string.
-     *
-     * @param s the string to trim.
-     * @return the trimmed string.
-     */
-    public static String trimTrailing(String s) {
-        int endIndex = s.length();
-        while (endIndex > 0 && s.charAt(endIndex - 1) <= Symbol.C_SPACE)
-            endIndex--;
-        return s.substring(0, endIndex);
+    public static double parseDS(String s) {
+        return s != null && !s.isEmpty() ? Double.parseDouble(s.replace(Symbol.C_COMMA, Symbol.C_DOT)) : 0;
     }
 
     /**
@@ -1569,159 +1579,18 @@ public class Builder {
     }
 
     /**
-     * Parses a DICOM DS (Decimal String) value.
+     * Prepares a file for writing by creating its parent directories if they do not exist.
      *
-     * @param s the DS string.
-     * @return the parsed double value.
+     * @param file the file to be written.
+     * @throws IOException if the parent directories cannot be created.
      */
-    public static double parseDS(String s) {
-        return s != null && !s.isEmpty() ? Double.parseDouble(s.replace(Symbol.C_COMMA, Symbol.C_DOT)) : 0;
-    }
-
-    /**
-     * Formats a float as a DICOM DS (Decimal String).
-     *
-     * @param f the float value.
-     * @return the formatted string.
-     */
-    public static String formatDS(float f) {
-        String s = Float.toString(f);
-        int l = s.length();
-        if (s.startsWith(".0", l - 2))
-            return s.substring(0, l - 2);
-        int e = s.indexOf('E', l - 5);
-        return e > 0 && s.startsWith(".0", e - 2) ? cut(s, e - 2, e) : s;
-    }
-
-    /**
-     * Formats a double as a DICOM DS (Decimal String), truncating to 16 characters if necessary.
-     *
-     * @param d the double value.
-     * @return the formatted string.
-     */
-    public static String formatDS(double d) {
-        String s = Double.toString(d);
-        int l = s.length();
-        if (s.startsWith(".0", l - 2))
-            return s.substring(0, l - 2);
-        int skip = l - 16;
-        int e = s.indexOf('E', l - 5);
-        return e < 0 ? (skip > 0 ? s.substring(0, 16) : s)
-                : s.startsWith(".0", e - 2) ? cut(s, e - 2, e) : skip > 0 ? cut(s, e - skip, e) : s;
-    }
-
-    /**
-     * Method to cut a section out of a string.
-     *
-     * @param s     the source string
-     * @param begin the inclusive start index
-     * @param end   the exclusive end index
-     * @return the selected substring bounded by the source length
-     */
-    private static String cut(String s, int begin, int end) {
-        int l = s.length();
-        char[] ch = new char[l - (end - begin)];
-        s.getChars(0, begin, ch, 0);
-        s.getChars(end, l, ch, begin);
-        return new String(ch);
-    }
-
-    /**
-     * Matches a string against a key, which may contain wildcards (*, ?).
-     *
-     * @param s                the string to test.
-     * @param key              the match key with optional wildcards.
-     * @param matchNullOrEmpty if {@code true}, a null or empty string will match.
-     * @param ignoreCase       if {@code true}, perform a case-insensitive match.
-     * @return {@code true} if the string matches the key.
-     */
-    public static boolean matches(String s, String key, boolean matchNullOrEmpty, boolean ignoreCase) {
-        if (key == null || key.isEmpty())
-            return true;
-
-        if (s == null || s.isEmpty())
-            return matchNullOrEmpty;
-
-        return containsWildCard(key) ? compilePattern(key, ignoreCase).matcher(s).matches()
-                : ignoreCase ? key.equalsIgnoreCase(s) : key.equals(s);
-    }
-
-    /**
-     * Compiles a wildcard string (*, ?) into a regular expression {@link Pattern}.
-     *
-     * @param key        the string with wildcards.
-     * @param ignoreCase if {@code true}, compile with {@link Pattern#CASE_INSENSITIVE}.
-     * @return the compiled {@link Pattern}.
-     */
-    public static Pattern compilePattern(String key, boolean ignoreCase) {
-        StringTokenizer stk = new StringTokenizer(key, "*?", true);
-        StringBuilder regex = new StringBuilder();
-        while (stk.hasMoreTokens()) {
-            String tk = stk.nextToken();
-            char ch1 = tk.charAt(0);
-            if (ch1 == Symbol.C_STAR) {
-                regex.append(".*");
-            } else if (ch1 == Symbol.C_QUESTION_MARK) {
-                regex.append(Symbol.DOT);
-            } else {
-                regex.append("\\Q").append(tk).append("\\E");
+    public static void prepareToWriteFile(File file) throws IOException {
+        if (!file.exists()) {
+            File outputDir = file.getParentFile();
+            if (outputDir != null && !outputDir.exists() && !outputDir.mkdirs()) {
+                throw new IOException("Cannot write parent directory of " + file.getPath());
             }
         }
-        return Pattern.compile(regex.toString(), ignoreCase ? Pattern.CASE_INSENSITIVE : 0);
-    }
-
-    /**
-     * Checks if a string contains wildcard characters ('*' or '?').
-     *
-     * @param s the string to check.
-     * @return {@code true} if wildcards are present.
-     */
-    public static boolean containsWildCard(String s) {
-        return (s.indexOf(Symbol.C_STAR) >= 0 || s.indexOf(Symbol.C_QUESTION_MARK) >= 0);
-    }
-
-    /**
-     * Returns an empty array if the input array is null.
-     *
-     * @param ss the input string array.
-     * @return the input array or an empty array.
-     */
-    public static String[] maskNull(String[] ss) {
-        return maskNull(ss, Normal.EMPTY_STRING_ARRAY);
-    }
-
-    /**
-     * Returns a mask value if the input object is null.
-     *
-     * @param <T>  the type of the object.
-     * @param o    the object to check.
-     * @param mask the value to return if {@code o} is null.
-     * @return {@code o} or {@code mask}.
-     */
-    public static <T> T maskNull(T o, T mask) {
-        return o == null ? mask : o;
-    }
-
-    /**
-     * Returns a mask value if the input string is null or empty.
-     *
-     * @param s    the string to check.
-     * @param mask the value to return if {@code s} is null or empty.
-     * @return {@code s} or {@code mask}.
-     */
-    public static String maskEmpty(String s, String mask) {
-        return s == null || s.isEmpty() ? mask : s;
-    }
-
-    /**
-     * Truncates a string to a maximum length.
-     *
-     * @param s      the string to truncate.
-     * @param maxlen the maximum length.
-     * @return the truncated string.
-     */
-    public static String truncate(String s, int maxlen) {
-        return s.length() > maxlen ? s.substring(0, maxlen) : s;
     }
 
     /**
@@ -1741,18 +1610,6 @@ public class Builder {
             count++;
         }
         return count > 0 ? new String(cs) : s;
-    }
-
-    /**
-     * A null-safe equals method.
-     *
-     * @param <T> the type of the objects.
-     * @param o1  the first object.
-     * @param o2  the second object.
-     * @return {@code true} if the objects are equal.
-     */
-    public static <T> boolean equals(T o1, T o2) {
-        return Objects.equals(o1, o2);
     }
 
     /**
@@ -1786,18 +1643,16 @@ public class Builder {
     }
 
     /**
-     * Checks if an array contains a specific object.
+     * Ensures an array of strings contains no empty elements.
      *
-     * @param <T> the type of the objects.
-     * @param a   the array.
-     * @param o   the object to find.
-     * @return {@code true} if the array contains the object.
+     * @param ss      the string array.
+     * @param message the exception message if an element is empty.
+     * @return the original array.
      */
-    public static <T> boolean contains(T[] a, T o) {
-        for (T t : a)
-            if (Objects.equals(t, o))
-                return true;
-        return false;
+    public static String[] requireContainsNoEmpty(String[] ss, String message) {
+        for (String s : ss)
+            requireNotEmpty(s, message);
+        return ss;
     }
 
     /**
@@ -1830,101 +1685,108 @@ public class Builder {
     }
 
     /**
-     * Ensures an array of strings contains no empty elements.
+     * Shuts down an {@link ExecutorService} gracefully.
      *
-     * @param ss      the string array.
-     * @param message the exception message if an element is empty.
-     * @return the original array.
+     * @param executorService the executor service to shut down.
      */
-    public static String[] requireContainsNoEmpty(String[] ss, String message) {
-        for (String s : ss)
-            requireNotEmpty(s, message);
+    public static void shutdown(ExecutorService executorService) {
+        if (executorService != null) {
+            try {
+                executorService.shutdown();
+            } catch (Exception e) {
+                Logger.error(false, "Image", "ExecutorService shutdown failed", e);
+            }
+        }
+    }
+
+    /**
+     * Alias for service-style callers that use the Weasis API naming.
+     *
+     * @param executorService the executor service to shut down.
+     */
+    public static void shutdownService(ExecutorService executorService) {
+        shutdown(executorService);
+    }
+
+    /**
+     * Determines the appropriate SOP Class UID from a {@link MediaType}.
+     *
+     * @param bulkdataMediaType the media type.
+     * @return the corresponding SOP Class UID, or {@code null}.
+     */
+    public static String sopClassOf(MediaType bulkdataMediaType) {
+        String type = StringKit.toLowerCase(bulkdataMediaType.getType());
+        return type.equals("image") ? UID.SecondaryCaptureImageStorage.uid
+                : type.equals("video") ? UID.VideoPhotographicImageStorage.uid
+                        : MediaType.equalsIgnoreParameters(bulkdataMediaType, MediaType.APPLICATION_PDF_TYPE)
+                                ? UID.EncapsulatedPDFStorage.uid
+                                : MediaType.equalsIgnoreParameters(bulkdataMediaType, MediaType.APPLICATION_XML_TYPE)
+                                        ? UID.EncapsulatedCDAStorage.uid
+                                        : MediaType.isSTLType(bulkdataMediaType) ? UID.EncapsulatedSTLStorage.uid
+                                                : MediaType.equalsIgnoreParameters(
+                                                        bulkdataMediaType,
+                                                        MediaType.MODEL_OBJ_TYPE)
+                                                                ? UID.EncapsulatedOBJStorage.uid
+                                                                : MediaType.equalsIgnoreParameters(
+                                                                        bulkdataMediaType,
+                                                                        MediaType.MODEL_MTL_TYPE)
+                                                                                ? UID.EncapsulatedMTLStorage.uid
+                                                                                : null;
+    }
+
+    /**
+     * Splits a string by a delimiter into an array.
+     *
+     * @param s     the string to split.
+     * @param delim the delimiter character.
+     * @return an array of strings.
+     */
+    public static String[] split(String s, char delim) {
+        if (s == null || s.isEmpty())
+            return Normal.EMPTY_STRING_ARRAY;
+
+        int count = 1;
+        int delimPos = -1;
+        while ((delimPos = s.indexOf(delim, delimPos + 1)) >= 0)
+            count++;
+
+        if (count == 1)
+            return new String[] { s };
+
+        String[] ss = new String[count];
+        int delimPos2 = s.length();
+        while (--count >= 0) {
+            delimPos = s.lastIndexOf(delim, delimPos2 - 1);
+            ss[count] = s.substring(delimPos + 1, delimPos2);
+            delimPos2 = delimPos;
+        }
         return ss;
     }
 
     /**
-     * Gets a value from a system property or environment variable.
+     * Splits a string by a delimiter and trims leading/trailing whitespace from each part.
      *
-     * @param property the system property.
-     * @param env      the environment variable.
-     * @param def      the default value.
-     * @return the resolved value.
+     * @param s     the string to split.
+     * @param delim the delimiter character.
+     * @return a single trimmed String if no delimiter is found, otherwise a String array.
      */
-    public static String getPropertyOrEnv(String property, String env, String def) {
-        String value = System.getProperty(property);
-        if (value == null) {
-            value = System.getenv(env);
-            if (value == null) {
-                value = def;
-            }
+    public static Object splitAndTrim(String s, char delim) {
+        int count = 1;
+        int delimPos = -1;
+        while ((delimPos = s.indexOf(delim, delimPos + 1)) >= 0)
+            count++;
+
+        if (count == 1)
+            return substring(s, 0, s.length());
+
+        String[] ss = new String[count];
+        int delimPos2 = s.length();
+        while (--count >= 0) {
+            delimPos = s.lastIndexOf(delim, delimPos2 - 1);
+            ss[count] = substring(s, delimPos + 1, delimPos2);
+            delimPos2 = delimPos;
         }
-        return value;
-    }
-
-    /**
-     * Determines the appropriate {@link MediaType} for a given Transfer Syntax UID.
-     *
-     * @param ts the Transfer Syntax UID.
-     * @return the corresponding {@link MediaType}.
-     * @throws IllegalArgumentException if the Transfer Syntax is not supported.
-     */
-    public static MediaType forTransferSyntax(String ts) {
-        MediaType type;
-        switch (UID.from(ts)) {
-            case UID.ExplicitVRLittleEndian:
-            case UID.ImplicitVRLittleEndian:
-                return MediaType.APPLICATION_OCTET_STREAM_TYPE;
-
-            case UID.RLELossless:
-                return MediaType.IMAGE_DICOM_RLE_TYPE;
-
-            case UID.JPEGBaseline8Bit:
-            case UID.JPEGExtended12Bit:
-            case UID.JPEGLossless:
-            case UID.JPEGLosslessSV1:
-                type = MediaType.IMAGE_JPEG_TYPE;
-                break;
-
-            case UID.JPEGLSLossless:
-            case UID.JPEGLSNearLossless:
-                type = MediaType.IMAGE_JLS_TYPE;
-                break;
-
-            case UID.JPEG2000Lossless:
-            case UID.JPEG2000:
-                type = MediaType.IMAGE_JP2_TYPE;
-                break;
-
-            case UID.JPEG2000MCLossless:
-            case UID.JPEG2000MC:
-                type = MediaType.IMAGE_JPX_TYPE;
-                break;
-
-            case UID.HTJ2KLossless:
-            case UID.HTJ2KLosslessRPCL:
-            case UID.HTJ2K:
-                type = MediaType.IMAGE_JPHC_TYPE;
-                break;
-
-            case UID.MPEG2MPML:
-            case UID.MPEG2MPHL:
-                type = MediaType.VIDEO_MPEG_TYPE;
-                break;
-
-            case UID.MPEG4HP41:
-            case UID.MPEG4HP41BD:
-                type = MediaType.VIDEO_MP4_TYPE;
-                break;
-
-            case UID.T261Lossless:
-            case UID.T261Lossy:
-                type = new MediaType("application", "mp4");
-                break;
-
-            default:
-                throw new IllegalArgumentException("ts: " + ts);
-        }
-        return new MediaType(type.getType(), type.getSubtype(), Collections.singletonMap("transfer-syntax", ts));
+        return ss;
     }
 
     /**
@@ -1983,51 +1845,48 @@ public class Builder {
     }
 
     /**
-     * Determines the appropriate SOP Class UID from a {@link MediaType}.
+     * Trims trailing whitespace from a string.
      *
-     * @param bulkdataMediaType the media type.
-     * @return the corresponding SOP Class UID, or {@code null}.
+     * @param s the string to trim.
+     * @return the trimmed string.
      */
-    public static String sopClassOf(MediaType bulkdataMediaType) {
-        String type = StringKit.toLowerCase(bulkdataMediaType.getType());
-        return type.equals("image") ? UID.SecondaryCaptureImageStorage.uid
-                : type.equals("video") ? UID.VideoPhotographicImageStorage.uid
-                        : MediaType.equalsIgnoreParameters(bulkdataMediaType, MediaType.APPLICATION_PDF_TYPE)
-                                ? UID.EncapsulatedPDFStorage.uid
-                                : MediaType.equalsIgnoreParameters(bulkdataMediaType, MediaType.APPLICATION_XML_TYPE)
-                                        ? UID.EncapsulatedCDAStorage.uid
-                                        : MediaType.isSTLType(bulkdataMediaType) ? UID.EncapsulatedSTLStorage.uid
-                                                : MediaType.equalsIgnoreParameters(
-                                                        bulkdataMediaType,
-                                                        MediaType.MODEL_OBJ_TYPE)
-                                                                ? UID.EncapsulatedOBJStorage.uid
-                                                                : MediaType.equalsIgnoreParameters(
-                                                                        bulkdataMediaType,
-                                                                        MediaType.MODEL_MTL_TYPE)
-                                                                                ? UID.EncapsulatedMTLStorage.uid
-                                                                                : null;
+    public static String trimTrailing(String s) {
+        int endIndex = s.length();
+        while (endIndex > 0 && s.charAt(endIndex - 1) <= Symbol.C_SPACE)
+            endIndex--;
+        return s.substring(0, endIndex);
     }
 
     /**
-     * Extracts the Transfer Syntax UID from an "application/dicom" media type.
+     * Truncates a string to a maximum length.
      *
-     * @param type the media type.
-     * @return the Transfer Syntax UID, or {@code null}.
+     * @param s      the string to truncate.
+     * @param maxlen the maximum length.
+     * @return the truncated string.
      */
-    public static String getTransferSyntax(MediaType type) {
-        return type != null && MediaType.equalsIgnoreParameters(MediaType.APPLICATION_DICOM_TYPE, type)
-                ? type.getParameters().get("transfer-syntax")
-                : null;
+    public static String truncate(String s, int maxlen) {
+        return s.length() > maxlen ? s.substring(0, maxlen) : s;
     }
 
     /**
-     * Creates an "application/dicom" media type with a specified Transfer Syntax.
+     * Updates a target DICOM dataset with attributes from another dataset and optionally appends a suffix to UIDs.
      *
-     * @param tsuid the Transfer Syntax UID.
-     * @return the constructed {@link MediaType}.
+     * @param data      the target dataset to be updated.
+     * @param attrs     the source attributes to merge.
+     * @param uidSuffix a suffix to append to Study, Series, and SOP Instance UIDs, or {@code null} if no change.
+     * @return {@code true} if the target dataset was modified.
      */
-    public static MediaType applicationDicomWithTransferSyntax(String tsuid) {
-        return new MediaType("application", "dicom", Collections.singletonMap("transfer-syntax", tsuid));
+    public static boolean updateAttributes(Attributes data, Attributes attrs, String uidSuffix) {
+        if (attrs.isEmpty() && uidSuffix == null) {
+            return false;
+        }
+        if (uidSuffix != null) {
+            data.setString(Tag.StudyInstanceUID, VR.UI, data.getString(Tag.StudyInstanceUID) + uidSuffix);
+            data.setString(Tag.SeriesInstanceUID, VR.UI, data.getString(Tag.SeriesInstanceUID) + uidSuffix);
+            data.setString(Tag.SOPInstanceUID, VR.UI, data.getString(Tag.SOPInstanceUID) + uidSuffix);
+        }
+        data.update(UpdatePolicy.OVERWRITE, attrs, null);
+        return true;
     }
 
     /**
@@ -2059,8 +1918,149 @@ public class Builder {
     }
 
     /**
-     * Buffer size for DICOM file streams: large requests keep network shares to few round trips.
+     * Applies a format pattern to a value string.
+     *
+     * @param value   the string representation of the value.
+     * @param decimal whether the value is a decimal type.
+     * @param format  the format pattern.
+     * @return the formatted string.
      */
-    public static final int FILE_BUFFER_SIZE = 64 * 1024;
+    protected static String formatValue(String value, boolean decimal, String format) {
+        String str = value;
+        int index = format.indexOf("$V");
+        int fmLength = 2;
+        if (index != -1) {
+            boolean suffix = format.length() > index + fmLength;
+            if (suffix && format.charAt(index + fmLength) == Symbol.C_COLON) {
+                fmLength++;
+                if (format.charAt(index + fmLength) == 'f' && decimal) {
+                    fmLength++;
+                    String pattern = getPattern(index + fmLength, format);
+                    if (pattern != null) {
+                        fmLength += pattern.length() + 2;
+                        try {
+                            str = new DecimalFormat(pattern, DecimalFormatSymbols.getInstance())
+                                    .format(Double.parseDouble(str));
+                        } catch (NumberFormatException e) {
+                            Logger.warn(false, "Image", "Cannot apply pattern to decimal value", e);
+                        }
+                    }
+                } else if (format.charAt(index + fmLength) == 'l') {
+                    fmLength++;
+                    String pattern = getPattern(index + fmLength, format);
+                    if (pattern != null) {
+                        fmLength += pattern.length() + 2;
+                        try {
+                            int limit = Integer.parseInt(pattern);
+                            int size = str.length();
+                            if (size > limit) {
+                                str = str.substring(0, limit) + "...";
+                            }
+                        } catch (NumberFormatException e) {
+                            Logger.warn(false, "Image", "Cannot apply pattern to decimal value", e);
+                        }
+                    }
+                }
+            }
+            str = format.substring(0, index) + str;
+            if (format.length() > index + fmLength) {
+                str += format.substring(index + fmLength);
+            }
+        }
+        return str;
+    }
+
+    /**
+     * Method to cut a section out of a string.
+     *
+     * @param s     the source string
+     * @param begin the inclusive start index
+     * @param end   the exclusive end index
+     * @return the selected substring bounded by the source length
+     */
+    private static String cut(String s, int begin, int end) {
+        int l = s.length();
+        char[] ch = new char[l - (end - begin)];
+        s.getChars(0, begin, ch, 0);
+        s.getChars(end, l, ch, begin);
+        return new String(ch);
+    }
+
+    /**
+     * Converts a string to a boolean.
+     *
+     * @param val the string to convert (case-insensitive "true").
+     * @return the boolean value.
+     */
+    private static boolean getBoolean(String val) {
+        return Boolean.TRUE.toString().equalsIgnoreCase(val);
+    }
+
+    /**
+     * Retrieves the first available date from a list of date tags in a DICOM dataset.
+     *
+     * @param dicom the DICOM dataset.
+     * @param tagID a list of date tags to check in order.
+     * @return the first found date, or {@code null}.
+     */
+    private static Date getDate(Attributes dicom, int... tagID) {
+        Date date = null;
+        for (int i : tagID) {
+            date = dicom.getDate(i);
+            if (date != null) {
+                return date;
+            }
+        }
+        return date;
+    }
+
+    /**
+     * Extracts a pattern enclosed in '$' characters from a format string.
+     *
+     * @param startIndex the index to start searching from.
+     * @param format     the format string.
+     * @return the extracted pattern, or {@code null}.
+     */
+    private static String getPattern(int startIndex, String format) {
+        int beginIndex = format.indexOf(Symbol.C_DOLLAR, startIndex);
+        int endIndex = format.indexOf(Symbol.C_DOLLAR, startIndex + 2);
+        if (beginIndex == -1 || endIndex == -1) {
+            return null;
+        }
+        return format.substring(beginIndex + 1, endIndex);
+    }
+
+    /**
+     * Validates a {@link Polygon} to ensure it represents a valid area.
+     *
+     * @param polygon the polygon to validate.
+     * @return {@code true} if the polygon is valid.
+     */
+    private static boolean isPolygonValid(Polygon polygon) {
+        int[] xPoints = polygon.xpoints;
+        int[] yPoints = polygon.ypoints;
+        double area = 0;
+        for (int i = 0; i < polygon.npoints; i++) {
+            area += (xPoints[i] * yPoints[(i + 1) % polygon.npoints])
+                    - (xPoints[(i + 1) % polygon.npoints] * yPoints[i]);
+        }
+        return area != 0 && polygon.npoints > 2;
+    }
+
+    /**
+     * Custom substring method that also trims whitespace from both ends.
+     *
+     * @param s          the source string.
+     * @param beginIndex the beginning index, inclusive.
+     * @param endIndex   the ending index, exclusive.
+     * @return the trimmed substring.
+     */
+    private static String substring(String s, int beginIndex, int endIndex) {
+        while (beginIndex < endIndex && s.charAt(beginIndex) <= Symbol.C_SPACE)
+            beginIndex++;
+        while (beginIndex < endIndex && s.charAt(endIndex - 1) <= Symbol.C_SPACE)
+            endIndex--;
+        return beginIndex < endIndex ? s.substring(beginIndex, endIndex) : Normal.EMPTY;
+    }
 
 }

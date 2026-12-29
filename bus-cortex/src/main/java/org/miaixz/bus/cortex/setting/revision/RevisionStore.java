@@ -30,24 +30,6 @@ import java.util.Set;
 public interface RevisionStore {
 
     /**
-     * Reads one exact published snapshot; absence is not latest fallback.
-     *
-     * @param tenant   exact tenant identifier
-     * @param revision exact published snapshot identifier
-     * @return requested published snapshot, or null if absent
-     */
-    Revision find(String tenant, String revision);
-
-    /**
-     * Reads an exact published snapshot batch.
-     *
-     * @param tenant    exact tenant identifier
-     * @param revisions exact published snapshot identifiers
-     * @return available snapshots from the requested batch
-     */
-    List<Revision> findAll(String tenant, Set<String> revisions);
-
-    /**
      * Lists only successful publication history, never saved edits.
      *
      * @param tenant exact tenant identifier
@@ -66,5 +48,23 @@ public interface RevisionStore {
      * @return snapshots first persisted by the requested release
      */
     List<Revision> byRelease(String tenant, String release);
+
+    /**
+     * Reads one exact published snapshot; absence is not latest fallback.
+     *
+     * @param tenant   exact tenant identifier
+     * @param revision exact published snapshot identifier
+     * @return requested published snapshot, or null if absent
+     */
+    Revision find(String tenant, String revision);
+
+    /**
+     * Reads an exact published snapshot batch.
+     *
+     * @param tenant    exact tenant identifier
+     * @param revisions exact published snapshot identifiers
+     * @return available snapshots from the requested batch
+     */
+    List<Revision> findAll(String tenant, Set<String> revisions);
 
 }

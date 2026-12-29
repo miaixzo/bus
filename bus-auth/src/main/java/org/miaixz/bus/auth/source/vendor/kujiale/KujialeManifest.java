@@ -236,6 +236,51 @@ public class KujialeManifest implements VendorManifest<KujialeOptions> {
     }
 
     /**
+     * Returns non-sensitive Kujiale management metadata.
+     *
+     * @return immutable presentation metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Kujiale", "Kujiale account authorization", "kujiale");
+    }
+
+    /**
+     * Resolves the sole supported Kujiale variant.
+     *
+     * @param variant requested variant
+     * @return immutable default manifest
+     * @throws ValidateException if another variant is requested
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (!DEFAULT.equals(variant)) {
+            throw new ValidateException("Kujiale Vendor variant is not supported");
+        }
+        return VARIANT;
+    }
+
+    /**
+     * Returns the immutable single Kujiale variant manifest.
+     *
+     * @return single-element variant list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable Kujiale routing identifier.
+     *
+     * @return Kujiale platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Creates one immutable Kujiale wire-deviation declaration.
      *
      * @param operation    affected operation
@@ -256,51 +301,6 @@ public class KujialeManifest implements VendorManifest<KujialeOptions> {
             final Http.Method method,
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, standardName, mediaType, method, enveloped);
-    }
-
-    /**
-     * Returns the stable Kujiale routing identifier.
-     *
-     * @return Kujiale platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Kujiale management metadata.
-     *
-     * @return immutable presentation metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Kujiale", "Kujiale account authorization", "kujiale");
-    }
-
-    /**
-     * Returns the immutable single Kujiale variant manifest.
-     *
-     * @return single-element variant list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Resolves the sole supported Kujiale variant.
-     *
-     * @param variant requested variant
-     * @return immutable default manifest
-     * @throws ValidateException if another variant is requested
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (!DEFAULT.equals(variant)) {
-            throw new ValidateException("Kujiale Vendor variant is not supported");
-        }
-        return VARIANT;
     }
 
 }

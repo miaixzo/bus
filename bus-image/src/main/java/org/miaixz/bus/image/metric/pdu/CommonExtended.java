@@ -64,12 +64,24 @@ public class CommonExtended {
     }
 
     /**
-     * Gets the sop class uid.
+     * Gets the related general sop class ui ds.
      *
-     * @return the sop class uid.
+     * @return the related general sop class ui ds.
      */
-    public String getSOPClassUID() {
-        return sopCUID;
+    public String[] getRelatedGeneralSOPClassUIDs() {
+        return relSopCUIDs;
+    }
+
+    /**
+     * Gets the related general sop class ui ds length.
+     *
+     * @return the related general sop class ui ds length.
+     */
+    public int getRelatedGeneralSOPClassUIDsLength() {
+        int len = 0;
+        for (String cuid : relSopCUIDs)
+            len += 2 + cuid.length();
+        return len;
     }
 
     /**
@@ -82,12 +94,12 @@ public class CommonExtended {
     }
 
     /**
-     * Gets the related general sop class ui ds.
+     * Gets the sop class uid.
      *
-     * @return the related general sop class ui ds.
+     * @return the sop class uid.
      */
-    public String[] getRelatedGeneralSOPClassUIDs() {
-        return relSopCUIDs;
+    public String getSOPClassUID() {
+        return sopCUID;
     }
 
     /**
@@ -125,18 +137,6 @@ public class CommonExtended {
                 UID.promptTo(uid, sb.append("      ")).append(Builder.LINE_SEPARATOR);
         }
         return sb.append("  ]");
-    }
-
-    /**
-     * Gets the related general sop class ui ds length.
-     *
-     * @return the related general sop class ui ds length.
-     */
-    public int getRelatedGeneralSOPClassUIDsLength() {
-        int len = 0;
-        for (String cuid : relSopCUIDs)
-            len += 2 + cuid.length();
-        return len;
     }
 
 }

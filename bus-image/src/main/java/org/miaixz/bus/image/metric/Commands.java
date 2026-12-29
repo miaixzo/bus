@@ -50,55 +50,78 @@ public class Commands {
     }
 
     /**
-     * Executes the mk c store rq operation.
+     * Gets the with dataset type.
      *
-     * @param msgId    the msg id.
-     * @param cuid     the cuid.
-     * @param iuid     the iuid.
-     * @param priority the priority.
+     * @return the with dataset type.
+     */
+    public static int getWithDatasetType() {
+        return withDatasetType;
+    }
+
+    /**
+     * Determines whether dataset.
+     *
+     * @param cmd the cmd.
+     * @return true if the condition is met; otherwise false.
+     */
+    public static boolean hasDataset(Attributes cmd) {
+        return cmd.getInt(Tag.CommandDataSetType, 0) != NO_DATASET;
+    }
+
+    /**
+     * Executes the inc number of suboperations operation.
+     *
+     * @param tag the tag.
+     * @param rsp the rsp.
+     */
+    public static void incNumberOfSuboperations(int tag, Attributes rsp) {
+        synchronized (rsp) {
+            rsp.setInt(tag, VR.US, rsp.getInt(tag, 0) + 1);
+            rsp.setInt(
+                    Tag.NumberOfRemainingSuboperations,
+                    VR.US,
+                    rsp.getInt(Tag.NumberOfRemainingSuboperations, 1) - 1);
+        }
+    }
+
+    /**
+     * Executes the init number of suboperations operation.
+     *
+     * @param rsp       the rsp.
+     * @param remaining the remaining.
+     */
+    public static void initNumberOfSuboperations(Attributes rsp, int remaining) {
+        rsp.setInt(Tag.NumberOfRemainingSuboperations, VR.US, remaining);
+        rsp.setInt(Tag.NumberOfCompletedSuboperations, VR.US, 0);
+        rsp.setInt(Tag.NumberOfFailedSuboperations, VR.US, 0);
+        rsp.setInt(Tag.NumberOfWarningSuboperations, VR.US, 0);
+    }
+
+    /**
+     * Executes the mk c cancel rq operation.
+     *
+     * @param msgId the msg id.
      * @return the operation result.
      */
-    public static Attributes mkCStoreRQ(int msgId, String cuid, String iuid, int priority) {
-        Attributes rq = mkRQ(msgId, 0x0001, withDatasetType);
+    public static Attributes mkCCancelRQ(int msgId) {
+        Attributes rq = new Attributes();
+        rq.setInt(Tag.CommandField, VR.US, Dimse.C_CANCEL_RQ.commandField());
+        rq.setInt(Tag.CommandDataSetType, VR.US, NO_DATASET);
+        rq.setInt(Tag.MessageIDBeingRespondedTo, VR.US, msgId);
+        return rq;
+    }
+
+    /**
+     * Executes the mk c echo rq operation.
+     *
+     * @param msgId the msg id.
+     * @param cuid  the cuid.
+     * @return the operation result.
+     */
+    public static Attributes mkCEchoRQ(int msgId, String cuid) {
+        Attributes rq = mkRQ(msgId, 0x0030, NO_DATASET);
         rq.setString(Tag.AffectedSOPClassUID, VR.UI, cuid);
-        rq.setString(Tag.AffectedSOPInstanceUID, VR.UI, iuid);
-        rq.setInt(Tag.Priority, VR.US, priority);
         return rq;
-    }
-
-    /**
-     * Executes the mk c store rq operation.
-     *
-     * @param msgId               the msg id.
-     * @param cuid                the cuid.
-     * @param iuid                the iuid.
-     * @param priority            the priority.
-     * @param moveOriginatorAET   the move originator aet.
-     * @param moveOriginatorMsgId the move originator msg id.
-     * @return the operation result.
-     */
-    public static Attributes mkCStoreRQ(
-            int msgId,
-            String cuid,
-            String iuid,
-            int priority,
-            String moveOriginatorAET,
-            int moveOriginatorMsgId) {
-        Attributes rq = mkCStoreRQ(msgId, cuid, iuid, priority);
-        rq.setString(Tag.MoveOriginatorApplicationEntityTitle, VR.AE, moveOriginatorAET);
-        rq.setInt(Tag.MoveOriginatorMessageID, VR.US, moveOriginatorMsgId);
-        return rq;
-    }
-
-    /**
-     * Executes the mk c store rsp operation.
-     *
-     * @param cmd    the cmd.
-     * @param status the status.
-     * @return the operation result.
-     */
-    public static Attributes mkCStoreRSP(Attributes cmd, int status) {
-        return mkRSP(cmd, status, Dimse.C_STORE_RQ);
     }
 
     /**
@@ -182,30 +205,55 @@ public class Commands {
     }
 
     /**
-     * Executes the mk c cancel rq operation.
+     * Executes the mk c store rq operation.
      *
-     * @param msgId the msg id.
+     * @param msgId    the msg id.
+     * @param cuid     the cuid.
+     * @param iuid     the iuid.
+     * @param priority the priority.
      * @return the operation result.
      */
-    public static Attributes mkCCancelRQ(int msgId) {
-        Attributes rq = new Attributes();
-        rq.setInt(Tag.CommandField, VR.US, Dimse.C_CANCEL_RQ.commandField());
-        rq.setInt(Tag.CommandDataSetType, VR.US, NO_DATASET);
-        rq.setInt(Tag.MessageIDBeingRespondedTo, VR.US, msgId);
+    public static Attributes mkCStoreRQ(int msgId, String cuid, String iuid, int priority) {
+        Attributes rq = mkRQ(msgId, 0x0001, withDatasetType);
+        rq.setString(Tag.AffectedSOPClassUID, VR.UI, cuid);
+        rq.setString(Tag.AffectedSOPInstanceUID, VR.UI, iuid);
+        rq.setInt(Tag.Priority, VR.US, priority);
         return rq;
     }
 
     /**
-     * Executes the mk c echo rq operation.
+     * Executes the mk c store rq operation.
      *
-     * @param msgId the msg id.
-     * @param cuid  the cuid.
+     * @param msgId               the msg id.
+     * @param cuid                the cuid.
+     * @param iuid                the iuid.
+     * @param priority            the priority.
+     * @param moveOriginatorAET   the move originator aet.
+     * @param moveOriginatorMsgId the move originator msg id.
      * @return the operation result.
      */
-    public static Attributes mkCEchoRQ(int msgId, String cuid) {
-        Attributes rq = mkRQ(msgId, 0x0030, NO_DATASET);
-        rq.setString(Tag.AffectedSOPClassUID, VR.UI, cuid);
+    public static Attributes mkCStoreRQ(
+            int msgId,
+            String cuid,
+            String iuid,
+            int priority,
+            String moveOriginatorAET,
+            int moveOriginatorMsgId) {
+        Attributes rq = mkCStoreRQ(msgId, cuid, iuid, priority);
+        rq.setString(Tag.MoveOriginatorApplicationEntityTitle, VR.AE, moveOriginatorAET);
+        rq.setInt(Tag.MoveOriginatorMessageID, VR.US, moveOriginatorMsgId);
         return rq;
+    }
+
+    /**
+     * Executes the mk c store rsp operation.
+     *
+     * @param cmd    the cmd.
+     * @param status the status.
+     * @return the operation result.
+     */
+    public static Attributes mkCStoreRSP(Attributes cmd, int status) {
+        return mkRSP(cmd, status, Dimse.C_STORE_RQ);
     }
 
     /**
@@ -217,90 +265,6 @@ public class Commands {
      */
     public static Attributes mkEchoRSP(Attributes cmd, int status) {
         return mkRSP(cmd, status, Dimse.C_ECHO_RQ);
-    }
-
-    /**
-     * Executes the mk n event report rq operation.
-     *
-     * @param msgId       the msg id.
-     * @param cuid        the cuid.
-     * @param iuid        the iuid.
-     * @param eventTypeID the event type id.
-     * @param data        the data.
-     * @return the operation result.
-     */
-    public static Attributes mkNEventReportRQ(int msgId, String cuid, String iuid, int eventTypeID, Attributes data) {
-        Attributes rq = mkRQ(msgId, 0x0100, data == null ? NO_DATASET : withDatasetType);
-        rq.setString(Tag.AffectedSOPClassUID, VR.UI, cuid);
-        rq.setString(Tag.AffectedSOPInstanceUID, VR.UI, iuid);
-        rq.setInt(Tag.EventTypeID, VR.US, eventTypeID);
-        return rq;
-    }
-
-    /**
-     * Executes the mk n event report rsp operation.
-     *
-     * @param cmd    the cmd.
-     * @param status the status.
-     * @return the operation result.
-     */
-    public static Attributes mkNEventReportRSP(Attributes cmd, int status) {
-        return mkRSP(cmd, status, Dimse.N_EVENT_REPORT_RQ);
-    }
-
-    /**
-     * Executes the mk n get rq operation.
-     *
-     * @param msgId the msg id.
-     * @param cuid  the cuid.
-     * @param iuid  the iuid.
-     * @param tags  the tags.
-     * @return the operation result.
-     */
-    public static Attributes mkNGetRQ(int msgId, String cuid, String iuid, int[] tags) {
-        Attributes rq = mkRQ(msgId, 0x0110, NO_DATASET);
-        rq.setString(Tag.RequestedSOPClassUID, VR.UI, cuid);
-        rq.setString(Tag.RequestedSOPInstanceUID, VR.UI, iuid);
-        if (tags != null)
-            rq.setInt(Tag.AttributeIdentifierList, VR.AT, tags);
-        return rq;
-    }
-
-    /**
-     * Executes the mk n get rsp operation.
-     *
-     * @param cmd    the cmd.
-     * @param status the status.
-     * @return the operation result.
-     */
-    public static Attributes mkNGetRSP(Attributes cmd, int status) {
-        return mkRSP(cmd, status, Dimse.N_GET_RQ);
-    }
-
-    /**
-     * Executes the mk n set rq operation.
-     *
-     * @param msgId the msg id.
-     * @param cuid  the cuid.
-     * @param iuid  the iuid.
-     * @return the operation result.
-     */
-    public static Attributes mkNSetRQ(int msgId, String cuid, String iuid) {
-        Attributes rq = mkRQ(msgId, 0x0120, withDatasetType);
-        rq.setString(Tag.RequestedSOPClassUID, VR.UI, cuid);
-        rq.setString(Tag.RequestedSOPInstanceUID, VR.UI, iuid);
-        return rq;
-    }
-
-    /**
-     * Executes the mk n set rsp operation.
-     *
-     * @param cmd    the cmd.
-     * @param status the status.
-     * @return the operation result.
-     */
-    public static Attributes mkNSetRSP(Attributes cmd, int status) {
-        return mkRSP(cmd, status, Dimse.N_SET_RQ);
     }
 
     /**
@@ -389,19 +353,87 @@ public class Commands {
     }
 
     /**
-     * Executes the mk rq operation.
+     * Executes the mk n event report rq operation.
      *
      * @param msgId       the msg id.
-     * @param cmdField    the cmd field.
-     * @param datasetType the dataset type.
+     * @param cuid        the cuid.
+     * @param iuid        the iuid.
+     * @param eventTypeID the event type id.
+     * @param data        the data.
      * @return the operation result.
      */
-    private static Attributes mkRQ(int msgId, int cmdField, int datasetType) {
-        Attributes rsp = new Attributes();
-        rsp.setInt(Tag.MessageID, VR.US, msgId);
-        rsp.setInt(Tag.CommandField, VR.US, cmdField);
-        rsp.setInt(Tag.CommandDataSetType, VR.US, datasetType);
-        return rsp;
+    public static Attributes mkNEventReportRQ(int msgId, String cuid, String iuid, int eventTypeID, Attributes data) {
+        Attributes rq = mkRQ(msgId, 0x0100, data == null ? NO_DATASET : withDatasetType);
+        rq.setString(Tag.AffectedSOPClassUID, VR.UI, cuid);
+        rq.setString(Tag.AffectedSOPInstanceUID, VR.UI, iuid);
+        rq.setInt(Tag.EventTypeID, VR.US, eventTypeID);
+        return rq;
+    }
+
+    /**
+     * Executes the mk n event report rsp operation.
+     *
+     * @param cmd    the cmd.
+     * @param status the status.
+     * @return the operation result.
+     */
+    public static Attributes mkNEventReportRSP(Attributes cmd, int status) {
+        return mkRSP(cmd, status, Dimse.N_EVENT_REPORT_RQ);
+    }
+
+    /**
+     * Executes the mk n get rq operation.
+     *
+     * @param msgId the msg id.
+     * @param cuid  the cuid.
+     * @param iuid  the iuid.
+     * @param tags  the tags.
+     * @return the operation result.
+     */
+    public static Attributes mkNGetRQ(int msgId, String cuid, String iuid, int[] tags) {
+        Attributes rq = mkRQ(msgId, 0x0110, NO_DATASET);
+        rq.setString(Tag.RequestedSOPClassUID, VR.UI, cuid);
+        rq.setString(Tag.RequestedSOPInstanceUID, VR.UI, iuid);
+        if (tags != null)
+            rq.setInt(Tag.AttributeIdentifierList, VR.AT, tags);
+        return rq;
+    }
+
+    /**
+     * Executes the mk n get rsp operation.
+     *
+     * @param cmd    the cmd.
+     * @param status the status.
+     * @return the operation result.
+     */
+    public static Attributes mkNGetRSP(Attributes cmd, int status) {
+        return mkRSP(cmd, status, Dimse.N_GET_RQ);
+    }
+
+    /**
+     * Executes the mk n set rq operation.
+     *
+     * @param msgId the msg id.
+     * @param cuid  the cuid.
+     * @param iuid  the iuid.
+     * @return the operation result.
+     */
+    public static Attributes mkNSetRQ(int msgId, String cuid, String iuid) {
+        Attributes rq = mkRQ(msgId, 0x0120, withDatasetType);
+        rq.setString(Tag.RequestedSOPClassUID, VR.UI, cuid);
+        rq.setString(Tag.RequestedSOPInstanceUID, VR.UI, iuid);
+        return rq;
+    }
+
+    /**
+     * Executes the mk n set rsp operation.
+     *
+     * @param cmd    the cmd.
+     * @param status the status.
+     * @return the operation result.
+     */
+    public static Attributes mkNSetRSP(Attributes cmd, int status) {
+        return mkRSP(cmd, status, Dimse.N_SET_RQ);
     }
 
     /**
@@ -425,44 +457,6 @@ public class Commands {
     }
 
     /**
-     * Executes the init number of suboperations operation.
-     *
-     * @param rsp       the rsp.
-     * @param remaining the remaining.
-     */
-    public static void initNumberOfSuboperations(Attributes rsp, int remaining) {
-        rsp.setInt(Tag.NumberOfRemainingSuboperations, VR.US, remaining);
-        rsp.setInt(Tag.NumberOfCompletedSuboperations, VR.US, 0);
-        rsp.setInt(Tag.NumberOfFailedSuboperations, VR.US, 0);
-        rsp.setInt(Tag.NumberOfWarningSuboperations, VR.US, 0);
-    }
-
-    /**
-     * Executes the inc number of suboperations operation.
-     *
-     * @param tag the tag.
-     * @param rsp the rsp.
-     */
-    public static void incNumberOfSuboperations(int tag, Attributes rsp) {
-        synchronized (rsp) {
-            rsp.setInt(tag, VR.US, rsp.getInt(tag, 0) + 1);
-            rsp.setInt(
-                    Tag.NumberOfRemainingSuboperations,
-                    VR.US,
-                    rsp.getInt(Tag.NumberOfRemainingSuboperations, 1) - 1);
-        }
-    }
-
-    /**
-     * Gets the with dataset type.
-     *
-     * @return the with dataset type.
-     */
-    public static int getWithDatasetType() {
-        return withDatasetType;
-    }
-
-    /**
      * Sets the with dataset type.
      *
      * @param withDatasetType the with dataset type.
@@ -474,13 +468,19 @@ public class Commands {
     }
 
     /**
-     * Determines whether dataset.
+     * Executes the mk rq operation.
      *
-     * @param cmd the cmd.
-     * @return true if the condition is met; otherwise false.
+     * @param msgId       the msg id.
+     * @param cmdField    the cmd field.
+     * @param datasetType the dataset type.
+     * @return the operation result.
      */
-    public static boolean hasDataset(Attributes cmd) {
-        return cmd.getInt(Tag.CommandDataSetType, 0) != NO_DATASET;
+    private static Attributes mkRQ(int msgId, int cmdField, int datasetType) {
+        Attributes rsp = new Attributes();
+        rsp.setInt(Tag.MessageID, VR.US, msgId);
+        rsp.setInt(Tag.CommandField, VR.US, cmdField);
+        rsp.setInt(Tag.CommandDataSetType, VR.US, datasetType);
+        return rsp;
     }
 
 }

@@ -111,23 +111,6 @@ public class Tpl2Xml {
     }
 
     /**
-     * Reads a template file and parses it into a map of private dictionaries.
-     *
-     * @param template The path to the template file.
-     * @return A map where keys are private creator IDs and values are lists of dictionary elements.
-     * @throws IOException if an I/O error occurs reading the file.
-     */
-    private static Map<String, List<DictionaryElement>> privateDictsFrom(String template) throws IOException {
-        Map<String, List<DictionaryElement>> privateDictionaries = new HashMap<>();
-        Files.readAllLines(Paths.get(template)).stream().filter(line -> line.length() > 0).forEach(line -> {
-            String[] fields = line.split("[)\"][\\s\t\n]+");
-            privateDictionaries.computeIfAbsent(fields[4].substring(7), dictionaryElement -> new ArrayList<>())
-                    .add(new DictionaryElement(fields));
-        });
-        return privateDictionaries;
-    }
-
-    /**
      * Sets whether to indent the XML output.
      *
      * @param indent {@code true} to enable indentation.
@@ -137,21 +120,21 @@ public class Tpl2Xml {
     }
 
     /**
-     * Sets the XML version for the output document.
-     *
-     * @param xmlVersion The XML version string (e.g., "1.0" or "1.1").
-     */
-    public void setXMLVersion(String xmlVersion) {
-        this.xmlVersion = xmlVersion;
-    }
-
-    /**
      * Sets the output directory for the generated XML files.
      *
      * @param outDir The path to the output directory.
      */
     public void setOutDir(String outDir) {
         this.outDir = outDir;
+    }
+
+    /**
+     * Sets the XML version for the output document.
+     *
+     * @param xmlVersion The XML version string (e.g., "1.0" or "1.1").
+     */
+    public void setXMLVersion(String xmlVersion) {
+        this.xmlVersion = xmlVersion;
     }
 
     /**
@@ -242,6 +225,23 @@ public class Tpl2Xml {
     }
 
     /**
+     * Reads a template file and parses it into a map of private dictionaries.
+     *
+     * @param template The path to the template file.
+     * @return A map where keys are private creator IDs and values are lists of dictionary elements.
+     * @throws IOException if an I/O error occurs reading the file.
+     */
+    private static Map<String, List<DictionaryElement>> privateDictsFrom(String template) throws IOException {
+        Map<String, List<DictionaryElement>> privateDictionaries = new HashMap<>();
+        Files.readAllLines(Paths.get(template)).stream().filter(line -> line.length() > 0).forEach(line -> {
+            String[] fields = line.split("[)\"][\\s\t\n]+");
+            privateDictionaries.computeIfAbsent(fields[4].substring(7), dictionaryElement -> new ArrayList<>())
+                    .add(new DictionaryElement(fields));
+        });
+        return privateDictionaries;
+    }
+
+    /**
      * Represents a single element from a private dictionary template.
      */
     static class DictionaryElement {
@@ -285,15 +285,6 @@ public class Tpl2Xml {
         }
 
         /**
-         * Gets the Value Representation (VR) of the element.
-         *
-         * @return The VR string.
-         */
-        String getVr() {
-            return vr;
-        }
-
-        /**
          * Gets the keyword of the element.
          *
          * @return The keyword string.
@@ -312,6 +303,15 @@ public class Tpl2Xml {
         }
 
         /**
+         * Gets the descriptive value of the element.
+         *
+         * @return The value string.
+         */
+        String getValue() {
+            return value;
+        }
+
+        /**
          * Gets the Value Multiplicity (VM) of the element.
          *
          * @return The VM string.
@@ -321,12 +321,24 @@ public class Tpl2Xml {
         }
 
         /**
-         * Gets the descriptive value of the element.
+         * Gets the Value Representation (VR) of the element.
          *
-         * @return The value string.
+         * @return The VR string.
          */
-        String getValue() {
-            return value;
+        String getVr() {
+            return vr;
+        }
+
+        /**
+         * Cleans up an invalid keyword to conform to typical identifier standards.
+         *
+         * @param keyword The invalid keyword.
+         * @return The cleaned keyword.
+         */
+        private String improveInvalidKeyword(String keyword) {
+            if (Character.isDigit(keyword.charAt(0)))
+                keyword = wordForFirstDigit(keyword) + keyword.substring(1);
+            return keyword.replaceAll("[^A-Za-z0-9]", Normal.EMPTY);
         }
 
         /**
@@ -344,18 +356,6 @@ public class Tpl2Xml {
                             ? improveInvalidKeyword(keyword)
                             : keyword;
             this.tag = groupTag + elementTag;
-        }
-
-        /**
-         * Cleans up an invalid keyword to conform to typical identifier standards.
-         *
-         * @param keyword The invalid keyword.
-         * @return The cleaned keyword.
-         */
-        private String improveInvalidKeyword(String keyword) {
-            if (Character.isDigit(keyword.charAt(0)))
-                keyword = wordForFirstDigit(keyword) + keyword.substring(1);
-            return keyword.replaceAll("[^A-Za-z0-9]", Normal.EMPTY);
         }
 
         /**

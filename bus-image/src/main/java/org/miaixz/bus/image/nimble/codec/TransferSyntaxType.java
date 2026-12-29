@@ -158,6 +158,33 @@ public enum TransferSyntaxType {
     }
 
     /**
+     * Executes the adjust bits stored to12 operation.
+     *
+     * @param attrs the attrs.
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean adjustBitsStoredTo12(Attributes attrs) {
+        if (maxBitsStored == 12) {
+            int bitsStored = attrs.getInt(Tag.BitsStored, 8);
+            if (bitsStored > 8 && bitsStored < 12) {
+                attrs.setInt(Tag.BitsStored, VR.US, 12);
+                attrs.setInt(Tag.HighBit, VR.US, 11);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Determines whether encode signed.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean canEncodeSigned() {
+        return encodeSigned;
+    }
+
+    /**
      * Executes the for uid operation.
      *
      * @param uid the uid.
@@ -244,6 +271,24 @@ public enum TransferSyntaxType {
     }
 
     /**
+     * Gets the max bits stored.
+     *
+     * @return the max bits stored.
+     */
+    public int getMaxBitsStored() {
+        return maxBitsStored;
+    }
+
+    /**
+     * Gets the planar configuration.
+     *
+     * @return the planar configuration.
+     */
+    public int getPlanarConfiguration() {
+        return planarConfiguration;
+    }
+
+    /**
      * Determines whether lossy compression.
      *
      * @param uid the uid.
@@ -286,6 +331,24 @@ public enum TransferSyntaxType {
     }
 
     /**
+     * Determines whether pixeldata encapsulated.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isPixeldataEncapsulated() {
+        return pixeldataEncapsulated;
+    }
+
+    /**
+     * Determines whether this transfer syntax encapsulates waveform data.
+     *
+     * @return true if waveform data is encapsulated
+     */
+    public boolean isWaveformDataEncapsulated() {
+        return waveformDataEncapsulated;
+    }
+
+    /**
      * Determines whether ybr compression.
      *
      * @param uid the uid.
@@ -311,75 +374,12 @@ public enum TransferSyntaxType {
     }
 
     /**
-     * Determines whether pixeldata encapsulated.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isPixeldataEncapsulated() {
-        return pixeldataEncapsulated;
-    }
-
-    /**
-     * Determines whether this transfer syntax encapsulates waveform data.
-     *
-     * @return true if waveform data is encapsulated
-     */
-    public boolean isWaveformDataEncapsulated() {
-        return waveformDataEncapsulated;
-    }
-
-    /**
-     * Determines whether encode signed.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean canEncodeSigned() {
-        return encodeSigned;
-    }
-
-    /**
      * Executes the may frame span multiple fragments operation.
      *
      * @return true if the condition is met; otherwise false.
      */
     public boolean mayFrameSpanMultipleFragments() {
         return frameSpanMultipleFragments;
-    }
-
-    /**
-     * Gets the planar configuration.
-     *
-     * @return the planar configuration.
-     */
-    public int getPlanarConfiguration() {
-        return planarConfiguration;
-    }
-
-    /**
-     * Gets the max bits stored.
-     *
-     * @return the max bits stored.
-     */
-    public int getMaxBitsStored() {
-        return maxBitsStored;
-    }
-
-    /**
-     * Executes the adjust bits stored to12 operation.
-     *
-     * @param attrs the attrs.
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean adjustBitsStoredTo12(Attributes attrs) {
-        if (maxBitsStored == 12) {
-            int bitsStored = attrs.getInt(Tag.BitsStored, 8);
-            if (bitsStored > 8 && bitsStored < 12) {
-                attrs.setInt(Tag.BitsStored, VR.US, 12);
-                attrs.setInt(Tag.HighBit, VR.US, 11);
-                return true;
-            }
-        }
-        return false;
     }
 
 }

@@ -82,20 +82,6 @@ public class AnyKeyManager {
     }
 
     /**
-     * Looks up the exact key manager algorithm and preserves the checked JSSE exception.
-     *
-     * @param algorithm requested algorithm
-     * @param provider  explicit provider or {@code null} for platform lookup
-     * @return a fresh key manager factory
-     * @throws NoSuchAlgorithmException if the algorithm is unavailable
-     */
-    public static KeyManagerFactory getKeyManagerFactoryChecked(final String algorithm, final Provider provider)
-            throws NoSuchAlgorithmException {
-        return provider == null ? KeyManagerFactory.getInstance(algorithm)
-                : KeyManagerFactory.getInstance(algorithm, provider);
-    }
-
-    /**
      * Gets a {@link KeyManagerFactory} from a {@link KeyStore}.
      *
      * @param keyStore  The {@link KeyStore}.
@@ -117,6 +103,20 @@ public class AnyKeyManager {
             throw new CryptoException(e);
         }
         return keyManagerFactory;
+    }
+
+    /**
+     * Looks up the exact key manager algorithm and preserves the checked JSSE exception.
+     *
+     * @param algorithm requested algorithm
+     * @param provider  explicit provider or {@code null} for platform lookup
+     * @return a fresh key manager factory
+     * @throws NoSuchAlgorithmException if the algorithm is unavailable
+     */
+    public static KeyManagerFactory getKeyManagerFactoryChecked(final String algorithm, final Provider provider)
+            throws NoSuchAlgorithmException {
+        return provider == null ? KeyManagerFactory.getInstance(algorithm)
+                : KeyManagerFactory.getInstance(algorithm, provider);
     }
 
     /**

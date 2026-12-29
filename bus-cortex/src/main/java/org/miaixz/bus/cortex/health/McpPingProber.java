@@ -59,17 +59,6 @@ public class McpPingProber implements Prober {
     }
 
     /**
-     * Returns whether this prober can issue an MCP ping to the supplied instance.
-     *
-     * @param instance candidate instance
-     * @return true when the instance and host are non-null; blank hosts and protocol support are not validated
-     */
-    @Override
-    public boolean supports(Instance instance) {
-        return instance != null && instance.getHost() != null;
-    }
-
-    /**
      * Posts the fixed JSON-RPC ping body to http://host:port/mcp, using port 80 when unspecified. Success requires no
      * reported call error, a 2xx HTTP status, and a response body containing the literal substring result; the body is
      * not parsed as a JSON-RPC response.
@@ -98,6 +87,17 @@ public class McpPingProber implements Prober {
                     .detail("statusCode", Integer.toString(response.statusCode()));
         }
         return Status.fail("No response from MCP ping at " + url, name()).detail("url", url);
+    }
+
+    /**
+     * Returns whether this prober can issue an MCP ping to the supplied instance.
+     *
+     * @param instance candidate instance
+     * @return true when the instance and host are non-null; blank hosts and protocol support are not validated
+     */
+    @Override
+    public boolean supports(Instance instance) {
+        return instance != null && instance.getHost() != null;
     }
 
 }

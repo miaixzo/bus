@@ -54,6 +54,20 @@ public class PathRemover {
     }
 
     /**
+     * Clears the contents of the directory associated with this {@code PathRemover} without deleting the directory
+     * itself. All files and subdirectories within the target directory will be deleted.
+     *
+     * @throws InternalException if an I/O error occurs during the cleaning process.
+     */
+    public void clean() {
+        try (final Stream<Path> list = Files.list(this.path)) {
+            list.forEach(PathResolve::remove);
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        }
+    }
+
+    /**
      * Creates a new {@code PathRemover} instance for the given source path.
      *
      * @param src The source {@link Path} of the file or directory.
@@ -61,6 +75,26 @@ public class PathRemover {
      */
     public static PathRemover of(final Path src) {
         return new PathRemover(src);
+    }
+
+    /**
+     * Deletes the file or directory associated with this {@code PathRemover}. If the path points to a directory, it
+     * will be deleted recursively along with its contents. If the path points to a file, it will be deleted. If the
+     * path does not exist, this method does nothing.
+     *
+     * @throws InternalException if an I/O error occurs during the deletion process.
+     */
+    public void remove() throws InternalException {
+        final Path path = this.path;
+        if (Files.notExists(path)) {
+            return;
+        }
+
+        if (PathResolve.isDirectory(path)) {
+            remove(path);
+        } else {
+            removeFile(path);
+        }
     }
 
     /**
@@ -95,40 +129,6 @@ public class PathRemover {
                     return;
                 }
             }
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Deletes the file or directory associated with this {@code PathRemover}. If the path points to a directory, it
-     * will be deleted recursively along with its contents. If the path points to a file, it will be deleted. If the
-     * path does not exist, this method does nothing.
-     *
-     * @throws InternalException if an I/O error occurs during the deletion process.
-     */
-    public void remove() throws InternalException {
-        final Path path = this.path;
-        if (Files.notExists(path)) {
-            return;
-        }
-
-        if (PathResolve.isDirectory(path)) {
-            remove(path);
-        } else {
-            removeFile(path);
-        }
-    }
-
-    /**
-     * Clears the contents of the directory associated with this {@code PathRemover} without deleting the directory
-     * itself. All files and subdirectories within the target directory will be deleted.
-     *
-     * @throws InternalException if an I/O error occurs during the cleaning process.
-     */
-    public void clean() {
-        try (final Stream<Path> list = Files.list(this.path)) {
-            list.forEach(PathResolve::remove);
-        } catch (final IOException e) {
             throw new InternalException(e);
         }
     }

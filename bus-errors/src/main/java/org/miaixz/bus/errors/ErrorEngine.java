@@ -124,6 +124,19 @@ public final class ErrorEngine {
     }
 
     /**
+     * Determines a failure action. Only transparent wrappers influence semantic classification.
+     *
+     * @param context execution boundary and phase
+     * @param facts   facts established by the boundary
+     * @param failure original failure, possibly {@code null}
+     * @return error decision
+     */
+    public ErrorDecision decide(ErrorContext context, FailureFacts facts, Throwable failure) {
+        return decide(context, facts, failure, ignored -> {
+        });
+    }
+
+    /**
      * Returns the engine with standard classifications and safe projections.
      *
      * @return the engine for standard Bus classifications
@@ -154,19 +167,6 @@ public final class ErrorEngine {
             case Http.Status.REQUEST_TIMEOUT, Http.Status.GATEWAY_TIMEOUT -> Errors.Type.TIMEOUT;
             default -> Errors.Type.UNKNOWN;
         };
-    }
-
-    /**
-     * Determines a failure action. Only transparent wrappers influence semantic classification.
-     *
-     * @param context execution boundary and phase
-     * @param facts   facts established by the boundary
-     * @param failure original failure, possibly {@code null}
-     * @return error decision
-     */
-    public ErrorDecision decide(ErrorContext context, FailureFacts facts, Throwable failure) {
-        return decide(context, facts, failure, ignored -> {
-        });
     }
 
     /**
@@ -295,6 +295,36 @@ public final class ErrorEngine {
     }
 
     /**
+     * Selects the registered fallback code for a recognized exception family.
+     *
+     * @param failure exception being processed, if available
+     * @return the fallback definition, or null when no definition applies
+     */
+    private static Errors defaultCode(Throwable failure) {
+        return switch (failure) {
+            case ClassifiedException ignored -> null;
+            case BusinessException ignored -> ErrorCode._100807;
+            case AuthorizedException ignored -> ErrorCode._100806;
+            case ForbiddenException ignored -> ErrorCode._403;
+            case SignatureException ignored -> ErrorCode._100109;
+            case CrontabException ignored -> ErrorCode._100808;
+            case UncheckedException ignored -> ErrorCode._100805;
+            case RelevantException ignored -> ErrorCode._100805;
+            case null, default -> null;
+        };
+    }
+
+    /**
+     * Gets the standard HTTP status for a semantic classification.
+     *
+     * @param type semantic error classification
+     * @return the default HTTP status, or zero when no default is defined
+     */
+    private static int statusForType(Errors.Type type) {
+        return STANDARD_STATUSES.getOrDefault(type, 0);
+    }
+
+    /**
      * Resolves the HTTP status from explicit status, configured mappings and known causes.
      *
      * @param entry   error entry supplied by the boundary, if available
@@ -342,36 +372,6 @@ public final class ErrorEngine {
             case InternalException ignored -> Http.Status.INTERNAL_SERVER_ERROR;
             case UncheckedException ignored when entry == null || entry.getType() == null -> Http.Status.BAD_REQUEST;
             case null, default -> Http.Status.INTERNAL_SERVER_ERROR;
-        };
-    }
-
-    /**
-     * Gets the standard HTTP status for a semantic classification.
-     *
-     * @param type semantic error classification
-     * @return the default HTTP status, or zero when no default is defined
-     */
-    private static int statusForType(Errors.Type type) {
-        return STANDARD_STATUSES.getOrDefault(type, 0);
-    }
-
-    /**
-     * Selects the registered fallback code for a recognized exception family.
-     *
-     * @param failure exception being processed, if available
-     * @return the fallback definition, or null when no definition applies
-     */
-    private static Errors defaultCode(Throwable failure) {
-        return switch (failure) {
-            case ClassifiedException ignored -> null;
-            case BusinessException ignored -> ErrorCode._100807;
-            case AuthorizedException ignored -> ErrorCode._100806;
-            case ForbiddenException ignored -> ErrorCode._403;
-            case SignatureException ignored -> ErrorCode._100109;
-            case CrontabException ignored -> ErrorCode._100808;
-            case UncheckedException ignored -> ErrorCode._100805;
-            case RelevantException ignored -> ErrorCode._100805;
-            case null, default -> null;
         };
     }
 

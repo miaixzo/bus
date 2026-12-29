@@ -371,232 +371,33 @@ public class HttpConnect implements HttpStage, AutoCloseable {
     }
 
     /**
-     * Returns transport handshake metadata without exposing the concrete TLS conduit.
-     *
-     * @param connection established direct or TLS-routed connection
-     * @return TLS handshake metadata, or {@code null} for a plain connection
+     * Closes only resources created by this stage. Borrowed pools/connectors remain caller-owned.
      */
-    private static TlsHandshake connectionHandshake(final Connection connection) {
-        if (connection instanceof TlsRoutedConnection tls)
-            return tls.handshake();
-        if (connection instanceof TlsSocketRoutedConnection tls)
-            return tls.handshake();
-        return null;
-    }
-
-    /**
-     * Returns whether request and response connection semantics permit returning the physical connection to the pool.
-     *
-     * @param response completed response
-     * @return true when neither side requested connection closure
-     */
-    private static boolean reusable(final HttpResponse response) {
-        return !closeRequested(response.request().headers()) && !closeRequested(response.headers());
-    }
-
-    /**
-     * Detects a Connection: close token in a header collection.
-     *
-     * @param headers headers to inspect
-     * @return true when connection closure was requested
-     */
-    private static boolean closeRequested(final Headers headers) {
-        for (int index = 0; index < headers.size(); index++) {
-            if (Http.Header.CONNECTION.equalsIgnoreCase(headers.name(index))
-                    && Http.Header.CONNECTION_CLOSE.equalsIgnoreCase(headers.value(index))) {
-                return true;
+    @Override
+    public void close() {
+        directRoutes.clear();
+        RuntimeException failure = null;
+        if (ownsConnector) {
+            try {
+                connector.close();
+            } catch (final RuntimeException e) {
+                failure = e;
             }
         }
-        return false;
-    }
-
-    /**
-     * Waits for a connection future.
-     *
-     * @param future  asynchronous connection result to await
-     * @param timeout maximum duration allowed for connection establishment
-     * @return connection
-     */
-    private static Connection awaitConnection(final CompletableFuture<Connection> future, final Timeout timeout) {
-        return awaitConnection(future, timeout, Cancellation.create());
-    }
-
-    /**
-     * Waits for a connection future with cancellation support.
-     *
-     * @param future       asynchronous connection result to await
-     * @param timeout      maximum duration allowed for connection establishment
-     * @param cancellation cancellation scope
-     * @return connection
-     */
-    private static Connection awaitConnection(
-            final CompletableFuture<Connection> future,
-            final Timeout timeout,
-            final Cancellation cancellation) {
-        return require(await(future, timeout.connect(), "Connection timed out", cancellation), "Network connection");
-    }
-
-    /**
-     * Waits for TLS handshake completion.
-     *
-     * @param future asynchronous TLS handshake result to await
-     */
-    private static void awaitTls(final CompletableFuture<?> future) {
-        awaitTls(future, Cancellation.create());
-    }
-
-    /**
-     * Waits for TLS handshake completion with cancellation support.
-     *
-     * @param future       asynchronous TLS handshake result to await
-     * @param cancellation cancellation scope
-     */
-    private static void awaitTls(final CompletableFuture<?> future, final Cancellation cancellation) {
-        await(future, Duration.ZERO, "TLS handshake timed out", cancellation);
-    }
-
-    /**
-     * Waits for a future with bus exceptions.
-     *
-     * @param future  asynchronous result to await
-     * @param timeout maximum duration allowed before failing
-     * @param message timeout message
-     * @param <T>     result type
-     * @return the completed asynchronous result
-     */
-    private static <T> T await(final CompletableFuture<T> future, final Duration timeout, final String message) {
-        return await(future, timeout, message, Cancellation.create());
-    }
-
-    /**
-     * Waits for a future with bus exceptions and cancellation support.
-     *
-     * @param future       asynchronous result to await
-     * @param timeout      maximum duration allowed before failing
-     * @param message      timeout message
-     * @param cancellation cancellation scope
-     * @param <T>          result type
-     * @return the completed asynchronous result
-     */
-    private static <T> T await(
-            final CompletableFuture<T> future,
-            final Duration timeout,
-            final String message,
-            final Cancellation cancellation) {
-        final Cancellation scope = require(cancellation, "Cancellation");
-        scope.throwIfCancelled();
-        final Runnable unregister = scope.cancellable() ? scope.onCancel(() -> future.cancel(true)) : NOOP_UNREGISTER;
-        try {
-            final T result = timeout.isZero() ? future.get()
-                    : future.get(Math.max(1L, timeout.toMillis()), TimeUnit.MILLISECONDS);
-            scope.throwIfCancelled();
-            return result;
-        } catch (final java.util.concurrent.TimeoutException e) {
-            future.cancel(true);
-            throw new TimeoutException(message, e);
-        } catch (final CancellationException e) {
-            scope.throwIfCancelled();
-            throw e;
-        } catch (final InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new InternalException("Interrupted while waiting for HTTP connection", e);
-        } catch (final ExecutionException e) {
-            final Throwable cause = e.getCause();
-            if (cause instanceof RuntimeException runtime) {
-                throw runtime;
+        if (ownsPool) {
+            try {
+                pool.close();
+            } catch (final RuntimeException e) {
+                if (failure == null) {
+                    failure = e;
+                } else {
+                    failure.addSuppressed(e);
+                }
             }
-            throw new SocketException("HTTP connection failed", cause);
-        } finally {
-            unregister.run();
         }
-    }
-
-    /**
-     * Closes a lease after failure.
-     *
-     * @param lease   failed lease to close
-     * @param message diagnostic message used if closing fails
-     */
-    private static void closeLease(final ConnectionLease lease, final String message) {
-        try {
-            lease.close();
-        } catch (final RuntimeException e) {
-            throw internal(message, e);
+        if (failure != null) {
+            throw failure;
         }
-    }
-
-    /**
-     * Closes a connection after failure.
-     *
-     * @param connection failed connection to close
-     * @param message    diagnostic message used if closing fails
-     */
-    private static void closeConnection(final Connection connection, final String message) {
-        try {
-            connection.close();
-        } catch (final RuntimeException e) {
-            throw internal(message, e);
-        }
-    }
-
-    /**
-     * Normalizes a stage name.
-     *
-     * @param value raw stage name, or {@code null}
-     * @return normalized name
-     */
-    private static String normalizeName(final String value) {
-        Assert.isFalse(
-                StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF),
-                () -> new ValidateException("HTTP connect name must be non-blank and single-line"));
-        return StringKit.toLowerCase(StringKit.trim(value));
-    }
-
-    /**
-     * Wraps a runtime failure as an internal failure when needed.
-     *
-     * @param message failure message for a newly created internal exception
-     * @param failure runtime failure to preserve or wrap
-     * @return internal exception
-     */
-    private static InternalException internal(final String message, final RuntimeException failure) {
-        return failure instanceof InternalException internal ? internal : new InternalException(message, failure);
-    }
-
-    /**
-     * Protects listener callbacks from escaping.
-     *
-     * @param listener listener to protect, or {@code null} for a no-op listener
-     * @return safe listener
-     */
-    private static Listener<Object> safe(final Listener<Object> listener) {
-        return listener == null ? NoopListener.INSTANCE : new SafeListener(listener);
-    }
-
-    /**
-     * Validates required references.
-     *
-     * @param value reference to validate
-     * @param name  field name
-     * @param <T>   value type
-     * @return the validated reference
-     */
-    private static <T> T require(final T value, final String name) {
-        if (value == null) {
-            throw new ValidateException(name + " must not be null");
-        }
-        return value;
-    }
-
-    /**
-     * Creates an address that retains logical protocol identity while pinning one validated numeric host.
-     *
-     * @param logical logical target
-     * @param numeric validated numeric address
-     * @return address retaining the logical scheme, port, and path
-     */
-    private static Address numericAddress(final Address logical, final InetAddress numeric) {
-        return new Address(logical.scheme(), numeric.getHostAddress(), logical.port(), logical.path());
     }
 
     /**
@@ -661,6 +462,26 @@ public class HttpConnect implements HttpStage, AutoCloseable {
     }
 
     /**
+     * Returns stage name.
+     *
+     * @return stage name
+     */
+    @Override
+    public String name() {
+        return name;
+    }
+
+    /**
+     * Returns whether this stage touches the network.
+     *
+     * @return true
+     */
+    @Override
+    public boolean network() {
+        return true;
+    }
+
+    /**
      * Acquires a route lease from the connection pool.
      *
      * @param request request supplying the route and timeout policy
@@ -682,6 +503,27 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         final Cancellation scope = require(cancellation, "Cancellation");
         scope.throwIfCancelled();
         return acquireResolved(current, scope);
+    }
+
+    /**
+     * Releases or closes a lease based on response consumption state.
+     *
+     * @param lease    connection lease associated with the response
+     * @param response response whose body state determines reuse eligibility
+     */
+    public void release(final ConnectionLease lease, final HttpResponse response) {
+        final ConnectionLease current = require(lease, "Connection lease");
+        final HttpResponse target = require(response, "HTTP response");
+        final Payload payload = target.body().payload();
+        final HttpConnectionLease state = HttpConnectionLease.from(payload);
+        if (state != null) {
+            if (!state.matches(current)) {
+                throw new ValidateException("Connection lease does not match HTTP response");
+            }
+            state.release();
+            return;
+        }
+        releaseUntracked(current, target);
     }
 
     /**
@@ -763,74 +605,197 @@ public class HttpConnect implements HttpStage, AutoCloseable {
     }
 
     /**
-     * Releases or closes a lease based on response consumption state.
+     * Waits for a future with bus exceptions.
      *
-     * @param lease    connection lease associated with the response
-     * @param response response whose body state determines reuse eligibility
+     * @param future  asynchronous result to await
+     * @param timeout maximum duration allowed before failing
+     * @param message timeout message
+     * @param <T>     result type
+     * @return the completed asynchronous result
      */
-    public void release(final ConnectionLease lease, final HttpResponse response) {
-        final ConnectionLease current = require(lease, "Connection lease");
-        final HttpResponse target = require(response, "HTTP response");
-        final Payload payload = target.body().payload();
-        final HttpConnectionLease state = HttpConnectionLease.from(payload);
-        if (state != null) {
-            if (!state.matches(current)) {
-                throw new ValidateException("Connection lease does not match HTTP response");
-            }
-            state.release();
-            return;
-        }
-        releaseUntracked(current, target);
+    private static <T> T await(final CompletableFuture<T> future, final Duration timeout, final String message) {
+        return await(future, timeout, message, Cancellation.create());
     }
 
     /**
-     * Returns stage name.
+     * Waits for a future with bus exceptions and cancellation support.
      *
-     * @return stage name
+     * @param future       asynchronous result to await
+     * @param timeout      maximum duration allowed before failing
+     * @param message      timeout message
+     * @param cancellation cancellation scope
+     * @param <T>          result type
+     * @return the completed asynchronous result
      */
-    @Override
-    public String name() {
-        return name;
-    }
-
-    /**
-     * Closes only resources created by this stage. Borrowed pools/connectors remain caller-owned.
-     */
-    @Override
-    public void close() {
-        directRoutes.clear();
-        RuntimeException failure = null;
-        if (ownsConnector) {
-            try {
-                connector.close();
-            } catch (final RuntimeException e) {
-                failure = e;
+    private static <T> T await(
+            final CompletableFuture<T> future,
+            final Duration timeout,
+            final String message,
+            final Cancellation cancellation) {
+        final Cancellation scope = require(cancellation, "Cancellation");
+        scope.throwIfCancelled();
+        final Runnable unregister = scope.cancellable() ? scope.onCancel(() -> future.cancel(true)) : NOOP_UNREGISTER;
+        try {
+            final T result = timeout.isZero() ? future.get()
+                    : future.get(Math.max(1L, timeout.toMillis()), TimeUnit.MILLISECONDS);
+            scope.throwIfCancelled();
+            return result;
+        } catch (final java.util.concurrent.TimeoutException e) {
+            future.cancel(true);
+            throw new TimeoutException(message, e);
+        } catch (final CancellationException e) {
+            scope.throwIfCancelled();
+            throw e;
+        } catch (final InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new InternalException("Interrupted while waiting for HTTP connection", e);
+        } catch (final ExecutionException e) {
+            final Throwable cause = e.getCause();
+            if (cause instanceof RuntimeException runtime) {
+                throw runtime;
             }
-        }
-        if (ownsPool) {
-            try {
-                pool.close();
-            } catch (final RuntimeException e) {
-                if (failure == null) {
-                    failure = e;
-                } else {
-                    failure.addSuppressed(e);
-                }
-            }
-        }
-        if (failure != null) {
-            throw failure;
+            throw new SocketException("HTTP connection failed", cause);
+        } finally {
+            unregister.run();
         }
     }
 
     /**
-     * Returns whether this stage touches the network.
+     * Waits for a connection future.
      *
-     * @return true
+     * @param future  asynchronous connection result to await
+     * @param timeout maximum duration allowed for connection establishment
+     * @return connection
      */
-    @Override
-    public boolean network() {
-        return true;
+    private static Connection awaitConnection(final CompletableFuture<Connection> future, final Timeout timeout) {
+        return awaitConnection(future, timeout, Cancellation.create());
+    }
+
+    /**
+     * Waits for a connection future with cancellation support.
+     *
+     * @param future       asynchronous connection result to await
+     * @param timeout      maximum duration allowed for connection establishment
+     * @param cancellation cancellation scope
+     * @return connection
+     */
+    private static Connection awaitConnection(
+            final CompletableFuture<Connection> future,
+            final Timeout timeout,
+            final Cancellation cancellation) {
+        return require(await(future, timeout.connect(), "Connection timed out", cancellation), "Network connection");
+    }
+
+    /**
+     * Waits for TLS handshake completion.
+     *
+     * @param future asynchronous TLS handshake result to await
+     */
+    private static void awaitTls(final CompletableFuture<?> future) {
+        awaitTls(future, Cancellation.create());
+    }
+
+    /**
+     * Waits for TLS handshake completion with cancellation support.
+     *
+     * @param future       asynchronous TLS handshake result to await
+     * @param cancellation cancellation scope
+     */
+    private static void awaitTls(final CompletableFuture<?> future, final Cancellation cancellation) {
+        await(future, Duration.ZERO, "TLS handshake timed out", cancellation);
+    }
+
+    /**
+     * Closes a connection after failure.
+     *
+     * @param connection failed connection to close
+     * @param message    diagnostic message used if closing fails
+     */
+    private static void closeConnection(final Connection connection, final String message) {
+        try {
+            connection.close();
+        } catch (final RuntimeException e) {
+            throw internal(message, e);
+        }
+    }
+
+    /**
+     * Closes a lease after failure.
+     *
+     * @param lease   failed lease to close
+     * @param message diagnostic message used if closing fails
+     */
+    private static void closeLease(final ConnectionLease lease, final String message) {
+        try {
+            lease.close();
+        } catch (final RuntimeException e) {
+            throw internal(message, e);
+        }
+    }
+
+    /**
+     * Detects a Connection: close token in a header collection.
+     *
+     * @param headers headers to inspect
+     * @return true when connection closure was requested
+     */
+    private static boolean closeRequested(final Headers headers) {
+        for (int index = 0; index < headers.size(); index++) {
+            if (Http.Header.CONNECTION.equalsIgnoreCase(headers.name(index))
+                    && Http.Header.CONNECTION_CLOSE.equalsIgnoreCase(headers.value(index))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns transport handshake metadata without exposing the concrete TLS conduit.
+     *
+     * @param connection established direct or TLS-routed connection
+     * @return TLS handshake metadata, or {@code null} for a plain connection
+     */
+    private static TlsHandshake connectionHandshake(final Connection connection) {
+        if (connection instanceof TlsRoutedConnection tls)
+            return tls.handshake();
+        if (connection instanceof TlsSocketRoutedConnection tls)
+            return tls.handshake();
+        return null;
+    }
+
+    /**
+     * Wraps a runtime failure as an internal failure when needed.
+     *
+     * @param message failure message for a newly created internal exception
+     * @param failure runtime failure to preserve or wrap
+     * @return internal exception
+     */
+    private static InternalException internal(final String message, final RuntimeException failure) {
+        return failure instanceof InternalException internal ? internal : new InternalException(message, failure);
+    }
+
+    /**
+     * Normalizes a stage name.
+     *
+     * @param value raw stage name, or {@code null}
+     * @return normalized name
+     */
+    private static String normalizeName(final String value) {
+        Assert.isFalse(
+                StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF),
+                () -> new ValidateException("HTTP connect name must be non-blank and single-line"));
+        return StringKit.toLowerCase(StringKit.trim(value));
+    }
+
+    /**
+     * Creates an address that retains logical protocol identity while pinning one validated numeric host.
+     *
+     * @param logical logical target
+     * @param numeric validated numeric address
+     * @return address retaining the logical scheme, port, and path
+     */
+    private static Address numericAddress(final Address logical, final InetAddress numeric) {
+        return new Address(logical.scheme(), numeric.getHostAddress(), logical.port(), logical.path());
     }
 
     /**
@@ -957,6 +922,77 @@ public class HttpConnect implements HttpStage, AutoCloseable {
     }
 
     /**
+     * Releases an untracked response using conservative body state.
+     *
+     * @param lease    connection lease associated with the response
+     * @param response untracked response used to determine safe reuse
+     */
+    private void releaseUntracked(final ConnectionLease lease, final HttpResponse response) {
+        try {
+            if (response.body().payload().repeatable() && lease.connection().healthy()) {
+                if (DEBUG_ENABLED) {
+                    Logger.debug(
+                            false,
+                            "Fabric",
+                            "HTTP untracked lease released: code={}, repeatable={}, healthy={}",
+                            response.code(),
+                            true,
+                            true);
+                }
+                lease.release();
+            } else {
+                if (DEBUG_ENABLED) {
+                    Logger.debug(
+                            false,
+                            "Fabric",
+                            "HTTP untracked lease closed: code={}, repeatable={}, healthy={}",
+                            response.code(),
+                            response.body().payload().repeatable(),
+                            lease.connection().healthy());
+                }
+                lease.close();
+            }
+        } catch (final RuntimeException e) {
+            throw internal("Unable to release HTTP connection", e);
+        }
+    }
+
+    /**
+     * Validates required references.
+     *
+     * @param value reference to validate
+     * @param name  field name
+     * @param <T>   value type
+     * @return the validated reference
+     */
+    private static <T> T require(final T value, final String name) {
+        if (value == null) {
+            throw new ValidateException(name + " must not be null");
+        }
+        return value;
+    }
+
+    /**
+     * Returns whether request and response connection semantics permit returning the physical connection to the pool.
+     *
+     * @param response completed response
+     * @return true when neither side requested connection closure
+     */
+    private static boolean reusable(final HttpResponse response) {
+        return !closeRequested(response.request().headers()) && !closeRequested(response.headers());
+    }
+
+    /**
+     * Protects listener callbacks from escaping.
+     *
+     * @param listener listener to protect, or {@code null} for a no-op listener
+     * @return safe listener
+     */
+    private static Listener<Object> safe(final Listener<Object> listener) {
+        return listener == null ? NoopListener.INSTANCE : new SafeListener(listener);
+    }
+
+    /**
      * Creates a TLS-routed connection.
      *
      * @param destination    connection destination
@@ -1038,39 +1074,55 @@ public class HttpConnect implements HttpStage, AutoCloseable {
     }
 
     /**
-     * Releases an untracked response using conservative body state.
+     * Safe listener wrapper.
      *
-     * @param lease    connection lease associated with the response
-     * @param response untracked response used to determine safe reuse
+     * @param delegate listener delegate
      */
-    private void releaseUntracked(final ConnectionLease lease, final HttpResponse response) {
-        try {
-            if (response.body().payload().repeatable() && lease.connection().healthy()) {
-                if (DEBUG_ENABLED) {
-                    Logger.debug(
-                            false,
-                            "Fabric",
-                            "HTTP untracked lease released: code={}, repeatable={}, healthy={}",
-                            response.code(),
-                            true,
-                            true);
-                }
-                lease.release();
-            } else {
-                if (DEBUG_ENABLED) {
-                    Logger.debug(
-                            false,
-                            "Fabric",
-                            "HTTP untracked lease closed: code={}, repeatable={}, healthy={}",
-                            response.code(),
-                            response.body().payload().repeatable(),
-                            lease.connection().healthy());
-                }
-                lease.close();
+    private record SafeListener(Listener<Object> delegate) implements Listener<Object> {
+
+        /**
+         * Handles close events.
+         *
+         * @param source lifecycle source
+         */
+        @Override
+        public void close(final Object source) {
+            try {
+                delegate.close(source);
+            } catch (final RuntimeException ignored) {
+                // Listener failures must not break HTTP connection lifecycle transitions.
             }
-        } catch (final RuntimeException e) {
-            throw internal("Unable to release HTTP connection", e);
         }
+
+        /**
+         * Handles failure events.
+         *
+         * @param source lifecycle source
+         * @param cause  failure cause
+         */
+        @Override
+        public void failure(final Object source, final Throwable cause) {
+            try {
+                delegate.failure(source, cause);
+            } catch (final RuntimeException ignored) {
+                // Listener failures must not break HTTP connection lifecycle transitions.
+            }
+        }
+
+        /**
+         * Handles open events.
+         *
+         * @param source lifecycle source
+         */
+        @Override
+        public void open(final Object source) {
+            try {
+                delegate.open(source);
+            } catch (final RuntimeException ignored) {
+                // Listener failures must not break HTTP connection lifecycle transitions.
+            }
+        }
+
     }
 
     /**
@@ -1155,130 +1207,6 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         }
 
         /**
-         * Returns route destination.
-         *
-         * @return destination
-         */
-        @Override
-        public Destination destination() {
-            return destination;
-        }
-
-        /**
-         * Returns the network conduit.
-         *
-         * @return conduit
-         */
-        @Override
-        public Conduit conduit() {
-            return delegate.conduit();
-        }
-
-        /**
-         * Returns state.
-         *
-         * @return state
-         */
-        @Override
-        public State state() {
-            return delegate.state();
-        }
-
-        /**
-         * Returns the protocol-layer source.
-         *
-         * @return source view
-         */
-        @Override
-        public Source source() {
-            return delegate.source();
-        }
-
-        /**
-         * Returns the protocol-layer sink.
-         *
-         * @return sink view
-         */
-        @Override
-        public Sink sink() {
-            return delegate.sink();
-        }
-
-        /**
-         * Returns whether healthy.
-         *
-         * @return healthy flag
-         */
-        @Override
-        public boolean healthy() {
-            return !http2ShuttingDown() && delegate.healthy();
-        }
-
-        /**
-         * Returns whether both route state and the physical delegate permit another logical lease.
-         *
-         * @return true when the routed connection is reusable
-         */
-        @Override
-        public boolean reusable() {
-            return !http2ShuttingDown() && delegate.reusable() && !draining() && capacity() > Normal._0;
-        }
-
-        /**
-         * Returns whether the shared HTTP/2 session has received or sent GOAWAY.
-         * <p>
-         * HTTP/2 multiplexing means the TLS/socket can still look healthy after GOAWAY. The pool must not lease the
-         * connection again in that state.
-         * </p>
-         *
-         * @return {@code true} when the HTTP/2 session is shutting down
-         */
-        final boolean http2ShuttingDown() {
-            return attachment != null && attachment.session() instanceof Http2Connection session
-                    && session.isShuttingDown();
-        }
-
-        /**
-         * Actively validates the exclusively idle physical delegate while retaining route admission checks.
-         *
-         * @return true when both route and transport remain reusable
-         */
-        @Override
-        public boolean validateIdle() {
-            return reusable() && delegate.validateIdle();
-        }
-
-        /**
-         * Returns whether idle.
-         *
-         * @return idle flag
-         */
-        @Override
-        public boolean idle() {
-            return delegate.idle();
-        }
-
-        /**
-         * Returns the protocol negotiated or selected for this route.
-         *
-         * @return route protocol
-         */
-        @Override
-        public Protocol protocol() {
-            return protocol;
-        }
-
-        /**
-         * Reports whether this route exposes multiplexed logical streams.
-         *
-         * @return {@code true} when a multiplex attachment is present
-         */
-        @Override
-        public boolean multiplex() {
-            return attachment != null;
-        }
-
-        /**
          * Returns currently available logical stream capacity.
          *
          * @return available stream count, or one for a non-multiplex route
@@ -1289,33 +1217,11 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         }
 
         /**
-         * Reports whether the multiplex route is refusing new streams while existing work drains.
-         *
-         * @return draining flag
+         * Closes the delegate.
          */
         @Override
-        public boolean draining() {
-            return attachment != null && attachment.draining();
-        }
-
-        /**
-         * Returns the connection-local multiplex publication attachment.
-         *
-         * @return attachment, or {@code null} for a non-multiplex route
-         */
-        @Override
-        public Connection.MultiplexAttachment multiplexAttachment() {
-            return attachment;
-        }
-
-        /**
-         * Returns the connection-local sequential protocol session.
-         *
-         * @return attached session, or null before first use
-         */
-        @Override
-        public Object protocolAttachment() {
-            return protocolAttachment;
+        public void close() {
+            delegate.close();
         }
 
         /**
@@ -1331,11 +1237,157 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         }
 
         /**
-         * Closes the delegate.
+         * Returns the network conduit.
+         *
+         * @return conduit
          */
         @Override
-        public void close() {
-            delegate.close();
+        public Conduit conduit() {
+            return delegate.conduit();
+        }
+
+        /**
+         * Returns route destination.
+         *
+         * @return destination
+         */
+        @Override
+        public Destination destination() {
+            return destination;
+        }
+
+        /**
+         * Reports whether the multiplex route is refusing new streams while existing work drains.
+         *
+         * @return draining flag
+         */
+        @Override
+        public boolean draining() {
+            return attachment != null && attachment.draining();
+        }
+
+        /**
+         * Returns whether healthy.
+         *
+         * @return healthy flag
+         */
+        @Override
+        public boolean healthy() {
+            return !http2ShuttingDown() && delegate.healthy();
+        }
+
+        /**
+         * Returns whether idle.
+         *
+         * @return idle flag
+         */
+        @Override
+        public boolean idle() {
+            return delegate.idle();
+        }
+
+        /**
+         * Reports whether this route exposes multiplexed logical streams.
+         *
+         * @return {@code true} when a multiplex attachment is present
+         */
+        @Override
+        public boolean multiplex() {
+            return attachment != null;
+        }
+
+        /**
+         * Returns the connection-local multiplex publication attachment.
+         *
+         * @return attachment, or {@code null} for a non-multiplex route
+         */
+        @Override
+        public Connection.MultiplexAttachment multiplexAttachment() {
+            return attachment;
+        }
+
+        /**
+         * Returns the protocol negotiated or selected for this route.
+         *
+         * @return route protocol
+         */
+        @Override
+        public Protocol protocol() {
+            return protocol;
+        }
+
+        /**
+         * Returns the connection-local sequential protocol session.
+         *
+         * @return attached session, or null before first use
+         */
+        @Override
+        public Object protocolAttachment() {
+            return protocolAttachment;
+        }
+
+        /**
+         * Returns whether both route state and the physical delegate permit another logical lease.
+         *
+         * @return true when the routed connection is reusable
+         */
+        @Override
+        public boolean reusable() {
+            return !http2ShuttingDown() && delegate.reusable() && !draining() && capacity() > Normal._0;
+        }
+
+        /**
+         * Returns the protocol-layer sink.
+         *
+         * @return sink view
+         */
+        @Override
+        public Sink sink() {
+            return delegate.sink();
+        }
+
+        /**
+         * Returns the protocol-layer source.
+         *
+         * @return source view
+         */
+        @Override
+        public Source source() {
+            return delegate.source();
+        }
+
+        /**
+         * Returns state.
+         *
+         * @return state
+         */
+        @Override
+        public State state() {
+            return delegate.state();
+        }
+
+        /**
+         * Actively validates the exclusively idle physical delegate while retaining route admission checks.
+         *
+         * @return true when both route and transport remain reusable
+         */
+        @Override
+        public boolean validateIdle() {
+            return reusable() && delegate.validateIdle();
+        }
+
+        /**
+         * Returns whether the shared HTTP/2 session has received or sent GOAWAY.
+         * <p>
+         * HTTP/2 multiplexing means the TLS/socket can still look healthy after GOAWAY. The pool must not lease the
+         * connection again in that state.
+         * </p>
+         *
+         * @return {@code true} when the HTTP/2 session is shutting down
+         */
+        final boolean http2ShuttingDown() {
+            return attachment != null && attachment.session() instanceof Http2Connection session
+                    && session.isShuttingDown();
         }
 
     }
@@ -1383,12 +1435,34 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         }
 
         /**
-         * Returns TLS handshake metadata.
-         *
-         * @return handshake
+         * Aborts a TLS exchange that the HTTP layer has already classified as non-reusable.
          */
-        private TlsHandshake handshake() {
-            return handshake;
+        @Override
+        public void abort() {
+            // A graceful close may already own the lifecycle flag while blocked in close_notify or a physical
+            // write. Abort must still reach both transport layers so that blocked HTTP/2 reader/writer activities
+            // are released; TlsChannel and the raw connection provide their own idempotent close boundaries.
+            closed.set(true);
+            try {
+                tls.abort();
+            } finally {
+                raw.abort();
+            }
+        }
+
+        /**
+         * Closes TLS resources.
+         */
+        @Override
+        public void close() {
+            if (!closed.compareAndSet(false, true)) {
+                return;
+            }
+            try {
+                tls.abort();
+            } finally {
+                raw.abort();
+            }
         }
 
         /**
@@ -1399,26 +1473,6 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         @Override
         public Conduit conduit() {
             return tls;
-        }
-
-        /**
-         * Returns the TLS source view.
-         *
-         * @return source view
-         */
-        @Override
-        public Source source() {
-            return tls.source();
-        }
-
-        /**
-         * Returns the TLS sink view.
-         *
-         * @return sink view
-         */
-        @Override
-        public Sink sink() {
-            return tls.sink();
         }
 
         /**
@@ -1442,6 +1496,26 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         }
 
         /**
+         * Returns the TLS sink view.
+         *
+         * @return sink view
+         */
+        @Override
+        public Sink sink() {
+            return tls.sink();
+        }
+
+        /**
+         * Returns the TLS source view.
+         *
+         * @return source view
+         */
+        @Override
+        public Source source() {
+            return tls.source();
+        }
+
+        /**
          * Returns TLS lifecycle state.
          *
          * @return state
@@ -1452,34 +1526,12 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         }
 
         /**
-         * Closes TLS resources.
+         * Returns TLS handshake metadata.
+         *
+         * @return handshake
          */
-        @Override
-        public void close() {
-            if (!closed.compareAndSet(false, true)) {
-                return;
-            }
-            try {
-                tls.abort();
-            } finally {
-                raw.abort();
-            }
-        }
-
-        /**
-         * Aborts a TLS exchange that the HTTP layer has already classified as non-reusable.
-         */
-        @Override
-        public void abort() {
-            // A graceful close may already own the lifecycle flag while blocked in close_notify or a physical
-            // write. Abort must still reach both transport layers so that blocked HTTP/2 reader/writer activities
-            // are released; TlsChannel and the raw connection provide their own idempotent close boundaries.
-            closed.set(true);
-            try {
-                tls.abort();
-            } finally {
-                raw.abort();
-            }
+        private TlsHandshake handshake() {
+            return handshake;
         }
 
     }
@@ -1515,12 +1567,27 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         }
 
         /**
-         * Returns metadata from the completed TLS handshake.
-         *
-         * @return negotiated TLS handshake metadata
+         * Aborts the TLS conduit and its owning raw connection.
          */
-        private TlsHandshake handshake() {
-            return tls.handshakeMetadata();
+        @Override
+        public void abort() {
+            try {
+                tls.abort();
+            } finally {
+                raw.abort();
+            }
+        }
+
+        /**
+         * Closes the TLS conduit and its owning raw connection.
+         */
+        @Override
+        public void close() {
+            try {
+                tls.abort();
+            } finally {
+                raw.abort();
+            }
         }
 
         /**
@@ -1531,26 +1598,6 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         @Override
         public Conduit conduit() {
             return tls;
-        }
-
-        /**
-         * Returns the TLS-decoded source.
-         *
-         * @return application-data source
-         */
-        @Override
-        public Source source() {
-            return tls.source();
-        }
-
-        /**
-         * Returns the TLS-encoding sink.
-         *
-         * @return application-data sink
-         */
-        @Override
-        public Sink sink() {
-            return tls.sink();
         }
 
         /**
@@ -1574,6 +1621,26 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         }
 
         /**
+         * Returns the TLS-encoding sink.
+         *
+         * @return application-data sink
+         */
+        @Override
+        public Sink sink() {
+            return tls.sink();
+        }
+
+        /**
+         * Returns the TLS-decoded source.
+         *
+         * @return application-data source
+         */
+        @Override
+        public Source source() {
+            return tls.source();
+        }
+
+        /**
          * Returns the lifecycle state of the raw connection.
          *
          * @return current connection status
@@ -1584,27 +1651,12 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         }
 
         /**
-         * Closes the TLS conduit and its owning raw connection.
+         * Returns metadata from the completed TLS handshake.
+         *
+         * @return negotiated TLS handshake metadata
          */
-        @Override
-        public void close() {
-            try {
-                tls.abort();
-            } finally {
-                raw.abort();
-            }
-        }
-
-        /**
-         * Aborts the TLS conduit and its owning raw connection.
-         */
-        @Override
-        public void abort() {
-            try {
-                tls.abort();
-            } finally {
-                raw.abort();
-            }
+        private TlsHandshake handshake() {
+            return tls.handshakeMetadata();
         }
 
     }
@@ -1639,13 +1691,13 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         private volatile boolean draining;
 
         /**
-         * Returns the currently installed protocol session.
+         * Returns usable stream capacity, suppressing capacity while draining.
          *
-         * @return session, or {@code null} before installation
+         * @return available logical stream count
          */
         @Override
-        public Object session() {
-            return session.get();
+        public int capacity() {
+            return draining ? Normal._0 : capacity;
         }
 
         /**
@@ -1658,16 +1710,6 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         @Override
         public boolean compareAndSetSession(final Object expected, final Object update) {
             return session.compareAndSet(expected, update);
-        }
-
-        /**
-         * Returns usable stream capacity, suppressing capacity while draining.
-         *
-         * @return available logical stream count
-         */
-        @Override
-        public int capacity() {
-            return draining ? Normal._0 : capacity;
         }
 
         /**
@@ -1707,6 +1749,16 @@ public class HttpConnect implements HttpStage, AutoCloseable {
             for (final Connection.CapacityListener listener : listeners) {
                 listener.changed(capacity(), draining);
             }
+        }
+
+        /**
+         * Returns the currently installed protocol session.
+         *
+         * @return session, or {@code null} before installation
+         */
+        @Override
+        public Object session() {
+            return session.get();
         }
 
     }
@@ -1772,16 +1824,11 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         }
 
         /**
-         * Converts a timeout to socket milliseconds.
-         *
-         * @param timeout duration converted for socket APIs
-         * @return milliseconds
+         * Closes this connector.
          */
-        private static int timeoutMillis(final Duration timeout) {
-            if (timeout.isZero()) {
-                return 0;
-            }
-            return Math.toIntExact(Math.min(Integer.MAX_VALUE, Math.max(1L, timeout.toMillis())));
+        @Override
+        public void close() {
+            closed.set(true);
         }
 
         /**
@@ -1830,11 +1877,115 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         }
 
         /**
-         * Closes this connector.
+         * Connects one resolved address within the shared connect deadline.
+         *
+         * @param address        logical destination
+         * @param timeout        timeout policy
+         * @param candidate      resolved address
+         * @param deadline       shared connect deadline
+         * @param socketStream   whether to create a blocking Socket instead of a SocketChannel
+         * @param guardedAddress logical target whose policy is enforced
+         * @param resolved       complete DNS snapshot for the connection attempt
+         * @param addressGuard   optional address guard
+         * @return connected socket connection
          */
-        @Override
-        public void close() {
-            closed.set(true);
+        private Connection connectCandidate(
+                final Address address,
+                final Timeout timeout,
+                final InetAddress candidate,
+                final long deadline,
+                final boolean socketStream,
+                final Address guardedAddress,
+                final DnsResult resolved,
+                final AddressGuard addressGuard) {
+            if (socketStream) {
+                return connectSecureCandidate(
+                        address,
+                        timeout,
+                        candidate,
+                        deadline,
+                        guardedAddress,
+                        resolved,
+                        addressGuard);
+            }
+            SocketChannel channel = null;
+            try {
+                channel = SocketChannel.open();
+                final long remaining = deadline == Long.MAX_VALUE ? Long.MAX_VALUE : deadline - System.nanoTime();
+                if (remaining <= Normal._0) {
+                    throw new TimeoutException("Socket connect timed out");
+                }
+                final Duration candidateTimeout = remaining == Long.MAX_VALUE ? timeout.connect()
+                        : Duration.ofNanos(remaining);
+                channel.socket()
+                        .connect(new InetSocketAddress(candidate, address.port()), timeoutMillis(candidateTimeout));
+                if (addressGuard != null) {
+                    final InetAddress connected = ((InetSocketAddress) channel.getRemoteAddress()).getAddress();
+                    if (guardedAddress == null) {
+                        addressGuard.checkConnectedRoute(resolved, connected);
+                    } else {
+                        addressGuard.checkConnectedTarget(guardedAddress, resolved, connected);
+                    }
+                }
+                final Connection connection = new SocketConnection(address, channel, listener, dispatcher, timeout);
+                channel = null;
+                return connection;
+            } catch (final SocketTimeoutException e) {
+                throw new TimeoutException("Socket connect timed out", e);
+            } catch (final IOException e) {
+                throw new SocketException("Socket connect failed", e);
+            } finally {
+                IoKit.closeQuietly(channel);
+            }
+        }
+
+        /**
+         * Connects direct HTTPS using the plain Socket shape expected by JSSE.
+         *
+         * @param address        logical secure destination
+         * @param timeout        shared connection timeout policy
+         * @param candidate      resolved network address
+         * @param deadline       shared monotonic connection deadline
+         * @param guardedAddress logical target whose policy is enforced
+         * @param resolved       complete DNS snapshot for the connection attempt
+         * @param addressGuard   optional address guard
+         * @return connected plain-socket transport ready for TLS layering
+         */
+        private Connection connectSecureCandidate(
+                final Address address,
+                final Timeout timeout,
+                final InetAddress candidate,
+                final long deadline,
+                final Address guardedAddress,
+                final DnsResult resolved,
+                final AddressGuard addressGuard) {
+            Socket socket = null;
+            try {
+                socket = new Socket();
+                final long remaining = deadline == Long.MAX_VALUE ? Long.MAX_VALUE : deadline - System.nanoTime();
+                if (remaining <= Normal._0)
+                    throw new TimeoutException("Socket connect timed out");
+                final Duration candidateTimeout = remaining == Long.MAX_VALUE ? timeout.connect()
+                        : Duration.ofNanos(remaining);
+                socket.connect(new InetSocketAddress(candidate, address.port()), timeoutMillis(candidateTimeout));
+                if (addressGuard != null) {
+                    final InetAddress connected = ((InetSocketAddress) socket.getRemoteSocketAddress()).getAddress();
+                    if (guardedAddress == null) {
+                        addressGuard.checkConnectedRoute(resolved, connected);
+                    } else {
+                        addressGuard.checkConnectedTarget(guardedAddress, resolved, connected);
+                    }
+                }
+                final Connection connection = new SocketConnection(address, socket, listener, dispatcher, timeout);
+                socket = null;
+                return connection;
+            } catch (final SocketTimeoutException e) {
+                throw new TimeoutException("Socket connect timed out", e);
+            } catch (final IOException e) {
+                throw new SocketException("Socket connect failed", e);
+            } finally {
+                IoKit.closeQuietly(socket);
+            }
         }
 
         /**
@@ -1979,115 +2130,16 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         }
 
         /**
-         * Connects one resolved address within the shared connect deadline.
+         * Converts a timeout to socket milliseconds.
          *
-         * @param address        logical destination
-         * @param timeout        timeout policy
-         * @param candidate      resolved address
-         * @param deadline       shared connect deadline
-         * @param socketStream   whether to create a blocking Socket instead of a SocketChannel
-         * @param guardedAddress logical target whose policy is enforced
-         * @param resolved       complete DNS snapshot for the connection attempt
-         * @param addressGuard   optional address guard
-         * @return connected socket connection
+         * @param timeout duration converted for socket APIs
+         * @return milliseconds
          */
-        private Connection connectCandidate(
-                final Address address,
-                final Timeout timeout,
-                final InetAddress candidate,
-                final long deadline,
-                final boolean socketStream,
-                final Address guardedAddress,
-                final DnsResult resolved,
-                final AddressGuard addressGuard) {
-            if (socketStream) {
-                return connectSecureCandidate(
-                        address,
-                        timeout,
-                        candidate,
-                        deadline,
-                        guardedAddress,
-                        resolved,
-                        addressGuard);
+        private static int timeoutMillis(final Duration timeout) {
+            if (timeout.isZero()) {
+                return 0;
             }
-            SocketChannel channel = null;
-            try {
-                channel = SocketChannel.open();
-                final long remaining = deadline == Long.MAX_VALUE ? Long.MAX_VALUE : deadline - System.nanoTime();
-                if (remaining <= Normal._0) {
-                    throw new TimeoutException("Socket connect timed out");
-                }
-                final Duration candidateTimeout = remaining == Long.MAX_VALUE ? timeout.connect()
-                        : Duration.ofNanos(remaining);
-                channel.socket()
-                        .connect(new InetSocketAddress(candidate, address.port()), timeoutMillis(candidateTimeout));
-                if (addressGuard != null) {
-                    final InetAddress connected = ((InetSocketAddress) channel.getRemoteAddress()).getAddress();
-                    if (guardedAddress == null) {
-                        addressGuard.checkConnectedRoute(resolved, connected);
-                    } else {
-                        addressGuard.checkConnectedTarget(guardedAddress, resolved, connected);
-                    }
-                }
-                final Connection connection = new SocketConnection(address, channel, listener, dispatcher, timeout);
-                channel = null;
-                return connection;
-            } catch (final SocketTimeoutException e) {
-                throw new TimeoutException("Socket connect timed out", e);
-            } catch (final IOException e) {
-                throw new SocketException("Socket connect failed", e);
-            } finally {
-                IoKit.closeQuietly(channel);
-            }
-        }
-
-        /**
-         * Connects direct HTTPS using the plain Socket shape expected by JSSE.
-         *
-         * @param address        logical secure destination
-         * @param timeout        shared connection timeout policy
-         * @param candidate      resolved network address
-         * @param deadline       shared monotonic connection deadline
-         * @param guardedAddress logical target whose policy is enforced
-         * @param resolved       complete DNS snapshot for the connection attempt
-         * @param addressGuard   optional address guard
-         * @return connected plain-socket transport ready for TLS layering
-         */
-        private Connection connectSecureCandidate(
-                final Address address,
-                final Timeout timeout,
-                final InetAddress candidate,
-                final long deadline,
-                final Address guardedAddress,
-                final DnsResult resolved,
-                final AddressGuard addressGuard) {
-            Socket socket = null;
-            try {
-                socket = new Socket();
-                final long remaining = deadline == Long.MAX_VALUE ? Long.MAX_VALUE : deadline - System.nanoTime();
-                if (remaining <= Normal._0)
-                    throw new TimeoutException("Socket connect timed out");
-                final Duration candidateTimeout = remaining == Long.MAX_VALUE ? timeout.connect()
-                        : Duration.ofNanos(remaining);
-                socket.connect(new InetSocketAddress(candidate, address.port()), timeoutMillis(candidateTimeout));
-                if (addressGuard != null) {
-                    final InetAddress connected = ((InetSocketAddress) socket.getRemoteSocketAddress()).getAddress();
-                    if (guardedAddress == null) {
-                        addressGuard.checkConnectedRoute(resolved, connected);
-                    } else {
-                        addressGuard.checkConnectedTarget(guardedAddress, resolved, connected);
-                    }
-                }
-                final Connection connection = new SocketConnection(address, socket, listener, dispatcher, timeout);
-                socket = null;
-                return connection;
-            } catch (final SocketTimeoutException e) {
-                throw new TimeoutException("Socket connect timed out", e);
-            } catch (final IOException e) {
-                throw new SocketException("Socket connect failed", e);
-            } finally {
-                IoKit.closeQuietly(socket);
-            }
+            return Math.toIntExact(Math.min(Integer.MAX_VALUE, Math.max(1L, timeout.toMillis())));
         }
 
     }
@@ -2178,12 +2230,27 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         }
 
         /**
-         * Returns the connected blocking socket used for TLS layering.
-         *
-         * @return connected socket owned by this connection
+         * Closes the socket.
          */
-        private Socket socket() {
-            return socket;
+        @Override
+        public void close() {
+            if (!closed.compareAndSet(false, true))
+                return;
+            try {
+                conduit.close();
+            } finally {
+                listener.close(this);
+            }
+        }
+
+        /**
+         * Returns conduit.
+         *
+         * @return conduit
+         */
+        @Override
+        public Conduit conduit() {
+            return conduit;
         }
 
         /**
@@ -2202,33 +2269,23 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         }
 
         /**
-         * Returns conduit.
+         * Returns whether healthy.
          *
-         * @return conduit
+         * @return healthy flag
          */
         @Override
-        public Conduit conduit() {
-            return conduit;
+        public boolean healthy() {
+            return !closed.get() && socket.isConnected() && !socket.isClosed() && (channel == null || channel.isOpen());
         }
 
         /**
-         * Returns state.
+         * Returns whether idle.
          *
-         * @return state
+         * @return idle flag
          */
         @Override
-        public State state() {
-            return closed.get() ? State.CLOSED : State.RUNNING;
-        }
-
-        /**
-         * Returns the protocol-layer source.
-         *
-         * @return source view
-         */
-        @Override
-        public Source source() {
-            return conduit.source();
+        public boolean idle() {
+            return healthy();
         }
 
         /**
@@ -2242,13 +2299,23 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         }
 
         /**
-         * Returns whether healthy.
+         * Returns the protocol-layer source.
          *
-         * @return healthy flag
+         * @return source view
          */
         @Override
-        public boolean healthy() {
-            return !closed.get() && socket.isConnected() && !socket.isClosed() && (channel == null || channel.isOpen());
+        public Source source() {
+            return conduit.source();
+        }
+
+        /**
+         * Returns state.
+         *
+         * @return state
+         */
+        @Override
+        public State state() {
+            return closed.get() ? State.CLOSED : State.RUNNING;
         }
 
         /**
@@ -2286,27 +2353,12 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         }
 
         /**
-         * Returns whether idle.
+         * Returns the connected blocking socket used for TLS layering.
          *
-         * @return idle flag
+         * @return connected socket owned by this connection
          */
-        @Override
-        public boolean idle() {
-            return healthy();
-        }
-
-        /**
-         * Closes the socket.
-         */
-        @Override
-        public void close() {
-            if (!closed.compareAndSet(false, true))
-                return;
-            try {
-                conduit.close();
-            } finally {
-                listener.close(this);
-            }
+        private Socket socket() {
+            return socket;
         }
 
     }
@@ -2369,22 +2421,25 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         }
 
         /**
-         * Borrows one exclusive staging array without blocking socket I/O.
-         *
-         * @return reusable or transient staging array
+         * Closes the underlying socket.
          */
-        private static byte[] borrowScratch() {
-            final byte[] scratch = SCRATCH.poll();
-            return scratch == null ? new byte[Normal._8192] : scratch;
+        @Override
+        public void close() {
+            try {
+                socket.close();
+            } catch (final IOException e) {
+                throw new SocketException("Unable to close socket", e);
+            }
         }
 
         /**
-         * Returns a staging array to the bounded pool.
+         * Reports whether the socket remains open.
          *
-         * @param scratch staging array no longer used by the caller
+         * @return {@code true} while the socket is not closed
          */
-        private static void releaseScratch(final byte[] scratch) {
-            SCRATCH.offer(scratch);
+        @Override
+        public boolean opened() {
+            return !socket.isClosed();
         }
 
         /**
@@ -2424,6 +2479,26 @@ public class HttpConnect implements HttpStage, AutoCloseable {
             } finally {
                 releaseScratch(scratch);
             }
+        }
+
+        /**
+         * Returns the reusable sink view.
+         *
+         * @return conduit sink
+         */
+        @Override
+        public Sink sink() {
+            return sink;
+        }
+
+        /**
+         * Returns the reusable source view.
+         *
+         * @return conduit source
+         */
+        @Override
+        public Source source() {
+            return source;
         }
 
         /**
@@ -2468,45 +2543,22 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         }
 
         /**
-         * Returns the reusable source view.
+         * Borrows one exclusive staging array without blocking socket I/O.
          *
-         * @return conduit source
+         * @return reusable or transient staging array
          */
-        @Override
-        public Source source() {
-            return source;
+        private static byte[] borrowScratch() {
+            final byte[] scratch = SCRATCH.poll();
+            return scratch == null ? new byte[Normal._8192] : scratch;
         }
 
         /**
-         * Returns the reusable sink view.
+         * Returns a staging array to the bounded pool.
          *
-         * @return conduit sink
+         * @param scratch staging array no longer used by the caller
          */
-        @Override
-        public Sink sink() {
-            return sink;
-        }
-
-        /**
-         * Reports whether the socket remains open.
-         *
-         * @return {@code true} while the socket is not closed
-         */
-        @Override
-        public boolean opened() {
-            return !socket.isClosed();
-        }
-
-        /**
-         * Closes the underlying socket.
-         */
-        @Override
-        public void close() {
-            try {
-                socket.close();
-            } catch (final IOException e) {
-                throw new SocketException("Unable to close socket", e);
-            }
+        private static void releaseScratch(final byte[] scratch) {
+            SCRATCH.offer(scratch);
         }
 
     }
@@ -2575,40 +2627,25 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         }
 
         /**
-         * Executes one blocking-channel operation on its calling request thread. SocketChannel blocking operations are
-         * interruptible, so cancellation still closes the request promptly without an extra dispatcher task, future
-         * completion, and timer for every network read or write.
-         *
-         * @param supplier blocking socket operation executed by the calling request thread
-         * @param <T>      operation result type
-         * @return already completed or failed future containing the operation outcome
+         * Closes socket channel.
          */
-        private static <T> CompletableFuture<T> direct(final SupplierX<T> supplier) {
+        @Override
+        public void close() {
             try {
-                return CompletableFuture.completedFuture(supplier.get());
-            } catch (final Throwable failure) {
-                return CompletableFuture.failedFuture(failure);
+                socket.close();
+            } catch (final IOException e) {
+                throw new SocketException("Socket close failed", e);
             }
         }
 
         /**
-         * Returns a bounded channel read capacity.
+         * Returns open state.
          *
-         * @param byteCount requested byte count
-         * @return read capacity
+         * @return open flag
          */
-        private static int readCapacity(final long byteCount) {
-            return toIntSize(Math.min(byteCount, Normal._8192));
-        }
-
-        /**
-         * Converts a long byte count to an int size accepted by JDK buffers.
-         *
-         * @param byteCount byte count
-         * @return int size
-         */
-        private static int toIntSize(final long byteCount) {
-            return (int) Math.min(byteCount, Integer.MAX_VALUE);
+        @Override
+        public boolean opened() {
+            return socket.isOpen();
         }
 
         /**
@@ -2628,6 +2665,85 @@ public class HttpConnect implements HttpStage, AutoCloseable {
             } catch (final IOException e) {
                 return CompletableFuture.failedFuture(e);
             }
+        }
+
+        /**
+         * Reads bytes into a core.io buffer.
+         *
+         * @param target    target buffer
+         * @param byteCount maximum byte count
+         * @return read future
+         */
+        @Override
+        public CompletableFuture<Long> read(final Buffer target, final long byteCount) {
+            final Buffer checkedTarget = require(target, "Read target");
+            Assert.isTrue(byteCount >= Normal._0, () -> new ValidateException("Read byte count must not be negative"));
+            if (byteCount == Normal._0) {
+                return CompletableFuture.completedFuture(0L);
+            }
+            try {
+                return CompletableFuture.completedFuture(readSynchronously(checkedTarget, byteCount));
+            } catch (final IOException e) {
+                return CompletableFuture.failedFuture(e);
+            }
+        }
+
+        /**
+         * Reads directly from the blocking socket into the caller-owned NIO buffer.
+         *
+         * @param target writable destination
+         * @return bytes read or EOF
+         * @throws IOException when the socket cannot complete the read
+         */
+        @Override
+        public int readSynchronously(final ByteBuffer target) throws IOException {
+            final ByteBuffer checkedTarget = require(target, "Read target");
+            return readSocket(checkedTarget);
+        }
+
+        /**
+         * Performs one direct blocking socket read without creating a future or heap staging buffer.
+         *
+         * @param target    non-null core buffer receiving any bytes read
+         * @param byteCount non-negative requested maximum; each channel read is additionally capped at 8192 bytes
+         * @return number of bytes read, zero when the channel makes no progress, or -1 at end-of-stream
+         * @throws IOException when the socket cannot complete the read
+         */
+        @Override
+        public long readSynchronously(final Buffer target, final long byteCount) throws IOException {
+            final Buffer checkedTarget = require(target, "Read target");
+            Assert.isTrue(byteCount >= Normal._0, () -> new ValidateException("Read byte count must not be negative"));
+            if (byteCount == Normal._0) {
+                return Normal._0;
+            }
+            readBuffer.clear();
+            readBuffer.limit(readCapacity(Math.min(byteCount, readBuffer.capacity())));
+            final int read = readSocket(readBuffer);
+            if (read > Normal._0) {
+                readBuffer.flip();
+                checkedTarget.write(readBuffer);
+            }
+            return read;
+        }
+
+        /**
+         * Returns the core.io sink view.
+         *
+         * @return sink view
+         */
+        @Override
+        public Sink sink() {
+            return sink;
+        }
+
+        /**
+         * Returns the core.io source view.
+         *
+         * @return source view
+         */
+        @Override
+        public Source source() {
+            return source;
         }
 
         /**
@@ -2665,16 +2781,27 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         }
 
         /**
-         * Reads directly from the blocking socket into the caller-owned NIO buffer.
+         * Writes bytes from a core.io buffer.
          *
-         * @param target writable destination
-         * @return bytes read or EOF
-         * @throws IOException when the socket cannot complete the read
+         * @param source    source buffer
+         * @param byteCount byte count to write
+         * @return write future
          */
         @Override
-        public int readSynchronously(final ByteBuffer target) throws IOException {
-            final ByteBuffer checkedTarget = require(target, "Read target");
-            return readSocket(checkedTarget);
+        public CompletableFuture<Long> write(final Buffer source, final long byteCount) {
+            final Buffer checkedSource = require(source, "Write source");
+            Assert.isTrue(byteCount >= Normal._0, () -> new ValidateException("Write byte count must not be negative"));
+            Assert.isTrue(
+                    byteCount <= checkedSource.size(),
+                    () -> new ValidateException("Write byte count must not exceed source size"));
+            if (byteCount == Normal._0) {
+                return CompletableFuture.completedFuture(0L);
+            }
+            try {
+                return CompletableFuture.completedFuture(writeSynchronously(checkedSource, byteCount));
+            } catch (final IOException e) {
+                return CompletableFuture.failedFuture(e);
+            }
         }
 
         /**
@@ -2703,76 +2830,6 @@ public class HttpConnect implements HttpStage, AutoCloseable {
                 written += count;
             }
             return written == requested ? written : requested;
-        }
-
-        /**
-         * Reads bytes into a core.io buffer.
-         *
-         * @param target    target buffer
-         * @param byteCount maximum byte count
-         * @return read future
-         */
-        @Override
-        public CompletableFuture<Long> read(final Buffer target, final long byteCount) {
-            final Buffer checkedTarget = require(target, "Read target");
-            Assert.isTrue(byteCount >= Normal._0, () -> new ValidateException("Read byte count must not be negative"));
-            if (byteCount == Normal._0) {
-                return CompletableFuture.completedFuture(0L);
-            }
-            try {
-                return CompletableFuture.completedFuture(readSynchronously(checkedTarget, byteCount));
-            } catch (final IOException e) {
-                return CompletableFuture.failedFuture(e);
-            }
-        }
-
-        /**
-         * Performs one direct blocking socket read without creating a future or heap staging buffer.
-         *
-         * @param target    non-null core buffer receiving any bytes read
-         * @param byteCount non-negative requested maximum; each channel read is additionally capped at 8192 bytes
-         * @return number of bytes read, zero when the channel makes no progress, or -1 at end-of-stream
-         * @throws IOException when the socket cannot complete the read
-         */
-        @Override
-        public long readSynchronously(final Buffer target, final long byteCount) throws IOException {
-            final Buffer checkedTarget = require(target, "Read target");
-            Assert.isTrue(byteCount >= Normal._0, () -> new ValidateException("Read byte count must not be negative"));
-            if (byteCount == Normal._0) {
-                return Normal._0;
-            }
-            readBuffer.clear();
-            readBuffer.limit(readCapacity(Math.min(byteCount, readBuffer.capacity())));
-            final int read = readSocket(readBuffer);
-            if (read > Normal._0) {
-                readBuffer.flip();
-                checkedTarget.write(readBuffer);
-            }
-            return read;
-        }
-
-        /**
-         * Writes bytes from a core.io buffer.
-         *
-         * @param source    source buffer
-         * @param byteCount byte count to write
-         * @return write future
-         */
-        @Override
-        public CompletableFuture<Long> write(final Buffer source, final long byteCount) {
-            final Buffer checkedSource = require(source, "Write source");
-            Assert.isTrue(byteCount >= Normal._0, () -> new ValidateException("Write byte count must not be negative"));
-            Assert.isTrue(
-                    byteCount <= checkedSource.size(),
-                    () -> new ValidateException("Write byte count must not exceed source size"));
-            if (byteCount == Normal._0) {
-                return CompletableFuture.completedFuture(0L);
-            }
-            try {
-                return CompletableFuture.completedFuture(writeSynchronously(checkedSource, byteCount));
-            } catch (final IOException e) {
-                return CompletableFuture.failedFuture(e);
-            }
         }
 
         /**
@@ -2850,45 +2907,30 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         }
 
         /**
-         * Returns the core.io source view.
+         * Executes one blocking-channel operation on its calling request thread. SocketChannel blocking operations are
+         * interruptible, so cancellation still closes the request promptly without an extra dispatcher task, future
+         * completion, and timer for every network read or write.
          *
-         * @return source view
+         * @param supplier blocking socket operation executed by the calling request thread
+         * @param <T>      operation result type
+         * @return already completed or failed future containing the operation outcome
          */
-        @Override
-        public Source source() {
-            return source;
-        }
-
-        /**
-         * Returns the core.io sink view.
-         *
-         * @return sink view
-         */
-        @Override
-        public Sink sink() {
-            return sink;
-        }
-
-        /**
-         * Returns open state.
-         *
-         * @return open flag
-         */
-        @Override
-        public boolean opened() {
-            return socket.isOpen();
-        }
-
-        /**
-         * Closes socket channel.
-         */
-        @Override
-        public void close() {
+        private static <T> CompletableFuture<T> direct(final SupplierX<T> supplier) {
             try {
-                socket.close();
-            } catch (final IOException e) {
-                throw new SocketException("Socket close failed", e);
+                return CompletableFuture.completedFuture(supplier.get());
+            } catch (final Throwable failure) {
+                return CompletableFuture.failedFuture(failure);
             }
+        }
+
+        /**
+         * Returns a bounded channel read capacity.
+         *
+         * @param byteCount requested byte count
+         * @return read capacity
+         */
+        private static int readCapacity(final long byteCount) {
+            return toIntSize(Math.min(byteCount, Normal._8192));
         }
 
         /**
@@ -2915,6 +2957,16 @@ public class HttpConnect implements HttpStage, AutoCloseable {
                 }
                 throw failure;
             }
+        }
+
+        /**
+         * Converts a long byte count to an int size accepted by JDK buffers.
+         *
+         * @param byteCount byte count
+         * @return int size
+         */
+        private static int toIntSize(final long byteCount) {
+            return (int) Math.min(byteCount, Integer.MAX_VALUE);
         }
 
         /**
@@ -2998,6 +3050,14 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         private final class SocketSource implements Source {
 
             /**
+             * Closes the enclosing conduit.
+             */
+            @Override
+            public void close() {
+                SocketConduit.this.close();
+            }
+
+            /**
              * Reads bytes through the enclosing conduit.
              *
              * @param sink      target buffer
@@ -3020,14 +3080,6 @@ public class HttpConnect implements HttpStage, AutoCloseable {
                 return readTimeout;
             }
 
-            /**
-             * Closes the enclosing conduit.
-             */
-            @Override
-            public void close() {
-                SocketConduit.this.close();
-            }
-
         }
 
         /**
@@ -3036,15 +3088,11 @@ public class HttpConnect implements HttpStage, AutoCloseable {
         private final class SocketSink implements Sink {
 
             /**
-             * Writes bytes through the enclosing conduit.
-             *
-             * @param source    source buffer
-             * @param byteCount byte count
-             * @throws IOException when the socket cannot complete the write
+             * Closes the enclosing conduit.
              */
             @Override
-            public void write(final Buffer source, final long byteCount) throws IOException {
-                SocketConduit.this.writeSynchronously(source, byteCount);
+            public void close() {
+                SocketConduit.this.close();
             }
 
             /**
@@ -3066,65 +3114,17 @@ public class HttpConnect implements HttpStage, AutoCloseable {
             }
 
             /**
-             * Closes the enclosing conduit.
+             * Writes bytes through the enclosing conduit.
+             *
+             * @param source    source buffer
+             * @param byteCount byte count
+             * @throws IOException when the socket cannot complete the write
              */
             @Override
-            public void close() {
-                SocketConduit.this.close();
+            public void write(final Buffer source, final long byteCount) throws IOException {
+                SocketConduit.this.writeSynchronously(source, byteCount);
             }
 
-        }
-
-    }
-
-    /**
-     * Safe listener wrapper.
-     *
-     * @param delegate listener delegate
-     */
-    private record SafeListener(Listener<Object> delegate) implements Listener<Object> {
-
-        /**
-         * Handles open events.
-         *
-         * @param source lifecycle source
-         */
-        @Override
-        public void open(final Object source) {
-            try {
-                delegate.open(source);
-            } catch (final RuntimeException ignored) {
-                // Listener failures must not break HTTP connection lifecycle transitions.
-            }
-        }
-
-        /**
-         * Handles close events.
-         *
-         * @param source lifecycle source
-         */
-        @Override
-        public void close(final Object source) {
-            try {
-                delegate.close(source);
-            } catch (final RuntimeException ignored) {
-                // Listener failures must not break HTTP connection lifecycle transitions.
-            }
-        }
-
-        /**
-         * Handles failure events.
-         *
-         * @param source lifecycle source
-         * @param cause  failure cause
-         */
-        @Override
-        public void failure(final Object source, final Throwable cause) {
-            try {
-                delegate.failure(source, cause);
-            } catch (final RuntimeException ignored) {
-                // Listener failures must not break HTTP connection lifecycle transitions.
-            }
         }
 
     }

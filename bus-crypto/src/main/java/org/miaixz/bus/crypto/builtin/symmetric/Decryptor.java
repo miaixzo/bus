@@ -60,6 +60,27 @@ public interface Decryptor {
     void decrypt(InputStream data, OutputStream out, boolean isClose);
 
     /**
+     * Decrypts a string that is either Hex (hexadecimal) or Base64 encoded.
+     *
+     * @param data The string to be decrypted, must be in Hex or Base64 format.
+     * @return The decrypted byte array.
+     */
+    default byte[] decrypt(final String data) {
+        return decrypt(Builder.decode(data));
+    }
+
+    /**
+     * Decrypts data from an input stream. This method closes the stream after reading.
+     *
+     * @param data The input stream containing the data to be decrypted.
+     * @return The decrypted byte array.
+     * @throws InternalException if an I/O error occurs.
+     */
+    default byte[] decrypt(final InputStream data) throws InternalException {
+        return decrypt(IoKit.readBytes(data));
+    }
+
+    /**
      * Decrypts a byte array into a string using the specified charset.
      *
      * @param bytes   The byte array to be decrypted.
@@ -81,16 +102,6 @@ public interface Decryptor {
     }
 
     /**
-     * Decrypts a string that is either Hex (hexadecimal) or Base64 encoded.
-     *
-     * @param data The string to be decrypted, must be in Hex or Base64 format.
-     * @return The decrypted byte array.
-     */
-    default byte[] decrypt(final String data) {
-        return decrypt(Builder.decode(data));
-    }
-
-    /**
      * Decrypts a Hex (hexadecimal) or Base64 encoded string into a string using the specified charset.
      *
      * @param data    The string to be decrypted.
@@ -109,17 +120,6 @@ public interface Decryptor {
      */
     default String decryptString(final String data) {
         return decryptString(data, Charset.UTF_8);
-    }
-
-    /**
-     * Decrypts data from an input stream. This method closes the stream after reading.
-     *
-     * @param data The input stream containing the data to be decrypted.
-     * @return The decrypted byte array.
-     * @throws InternalException if an I/O error occurs.
-     */
-    default byte[] decrypt(final InputStream data) throws InternalException {
-        return decrypt(IoKit.readBytes(data));
     }
 
     /**

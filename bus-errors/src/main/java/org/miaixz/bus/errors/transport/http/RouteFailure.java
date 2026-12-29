@@ -101,13 +101,12 @@ public final class RouteFailure extends ValidateException {
     }
 
     /**
-     * Reports an unmatched route without exposing its registration.
+     * Returns the validated headers supplied by the route owner.
      *
-     * @param error public route error
-     * @return a failure with status 404
+     * @return verified response headers
      */
-    public static RouteFailure notFound(Errors error) {
-        return new RouteFailure(error, HttpStatus.NOT_FOUND, HttpHeaders.EMPTY);
+    public HttpHeaders headers() {
+        return this.headers == null ? HttpHeaders.EMPTY : this.headers;
     }
 
     /**
@@ -124,12 +123,13 @@ public final class RouteFailure extends ValidateException {
     }
 
     /**
-     * Reports an unavailable route definition.
+     * Reports an unmatched route without exposing its registration.
      *
-     * @return a failure with status 503
+     * @param error public route error
+     * @return a failure with status 404
      */
-    public static RouteFailure unavailable() {
-        return new RouteFailure(ErrorCode._503, HttpStatus.SERVICE_UNAVAILABLE, HttpHeaders.EMPTY);
+    public static RouteFailure notFound(Errors error) {
+        return new RouteFailure(error, HttpStatus.NOT_FOUND, HttpHeaders.EMPTY);
     }
 
     /**
@@ -142,12 +142,12 @@ public final class RouteFailure extends ValidateException {
     }
 
     /**
-     * Returns the validated headers supplied by the route owner.
+     * Reports an unavailable route definition.
      *
-     * @return verified response headers
+     * @return a failure with status 503
      */
-    public HttpHeaders headers() {
-        return this.headers == null ? HttpHeaders.EMPTY : this.headers;
+    public static RouteFailure unavailable() {
+        return new RouteFailure(ErrorCode._503, HttpStatus.SERVICE_UNAVAILABLE, HttpHeaders.EMPTY);
     }
 
 }

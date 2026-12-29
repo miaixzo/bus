@@ -172,345 +172,6 @@ public class ElemeSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Composes Eleme's public OAuth operations from protocol-owned clients and codecs.
-     *
-     * @param variant         selected Eleme variant
-     * @param options         validated Source options
-     * @param services        capability-limited Source services
-     * @param redirectManager shared browser correlation lifecycle
-     * @return standard authorization and token adapter
-     */
-    private static StandardAdapter standardAdapter(
-            final VendorManifest.Variant variant,
-            final ElemeOptions options,
-            final SourceServices services,
-            final RedirectManager redirectManager) {
-        final var targets = variant.targets().resolve(options);
-        final OAuth2ClientOptions oauthSettings = new OAuth2ClientOptions(targets.authorization(), targets.token(),
-                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                options.clientId(), Set.of(options.redirectUri().getOrNull()),
-                Endpoint.Authentication.CLIENT_SECRET_BASIC, Optional.of(options.credential()), false, false);
-        final OAuth2Client oauthClient = new OAuth2Client(
-                new AuthorizationClient(oauthSettings,
-                        new AuthorizationRequestEncoder(targets.authorization().getOrNull())),
-                new TokenClient(oauthSettings, services, new TokenRequestEncoder(), new TokenResponseDecoder()),
-                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
-        return new StandardAdapter(variant, options, Optional.of(redirectManager),
-                List.of(
-                        new StandardAdapter.Binding<>(OAuth2ClientScheme.AUTHORIZATION, oauthClient::authorize),
-                        new StandardAdapter.Binding<>(OAuth2ClientScheme.TOKEN, oauthClient::token)));
-    }
-
-    /**
-     * Validates the Eleme-specific constraints on a standard OAuth token success.
-     *
-     * @param response decoded standard token response
-     * @return unchanged valid response or safe failed outcome
-     */
-    private static Outcome<TokenResponse> validateToken(final TokenResponse response) {
-        try {
-            if (!TokenType.BEARER.equals(response.tokenType()) || response.expiresIn().isEmpty()
-                    || response.expiresIn().getOrNull() <= 0L || response.refreshToken().isEmpty()
-                    || response.scope().isEmpty() || !response.scope().getOrNull().values().contains("all")) {
-                throw new ValidateException("Eleme token response violates the registered OAuth manifest");
-            }
-            final Map<String, JsonValue> extensions = response.extensions().values();
-            if (extensions.size() > 1 || extensions.size() == 1 && !extensions.containsKey("trace_id")) {
-                throw new ValidateException("Eleme token response contains an unregistered extension");
-            }
-            final JsonValue trace = extensions.get("trace_id");
-            if (trace != null && (!(trace instanceof JsonValue.StringValue value) || value.value().isBlank())) {
-                throw new ValidateException("Eleme token trace identifier is invalid");
-            }
-            return Outcome.succeeded(response);
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Eleme token endpoint returned an invalid success response");
-        }
-    }
-
-    /**
-     * Classifies one strict Eleme RPC error without exposing its message.
-     *
-     * @param error strict platform error object
-     * @return rejected known client error or failed unknown platform error
-     */
-    private static Outcome<Identity> merchantError(final JsonValue.ObjectValue error) {
-        if (error.values().size() != 2 || !error.values().containsKey("code")
-                || !error.values().containsKey("message")) {
-            throw new ValidateException("Eleme merchant error has unexpected or missing members");
-        }
-        final String code = requiredString(error, "code");
-        requiredString(error, "message");
-        final Outcome.Failure failure = new Outcome.Failure(ErrorCode._400,
-                "Eleme merchant endpoint returned a platform error",
-                new JsonValue.ObjectValue(Map.of("vendor_error", new JsonValue.StringValue(code))));
-        return rejectedMerchantError(code) || code.startsWith("BIZ_") ? Outcome.rejected(failure)
-                : Outcome.failed(
-                        new Outcome.Failure(ErrorCode._502,
-                                "Eleme merchant endpoint returned an unknown platform error",
-                                new JsonValue.ObjectValue(Map.of())));
-    }
-
-    /**
-     * Classifies one documented Eleme merchant error as an expected caller or authorization rejection.
-     *
-     * @param code exact platform error code
-     * @return whether the error belongs to the documented rejection category
-     */
-    private static boolean rejectedMerchantError(final String code) {
-        return switch (code) {
-            case "ACCESS_DENIED", "EXCEED_LIMIT", "INVALID_SIGNATURE", "INVALID_TIMESTAMP", "METHOD_NOT_ALLOWED", "PERMISSION_DENIED", "UNAUTHORIZED", "VALIDATION_FAILED", "BUSINESS_ERROR" -> true;
-            default -> false;
-        };
-    }
-
-    /**
-     * Converts one standard authorization error to a safe rejected outcome.
-     *
-     * @param error decoded standard authorization error branch
-     * @param <T>   expected success type
-     * @return rejected outcome retaining only the registered OAuth error identifier
-     */
-    private static <T> Outcome<T> oauthError(final AuthorizationResponseDecoder.Error error) {
-        return Outcome.rejected(
-                new Outcome.Failure(ErrorCode._400, "Eleme authorization endpoint returned a standard error",
-                        new JsonValue.ObjectValue(Map.of(
-                                org.miaixz.bus.auth.Builder.OAUTH_ERROR,
-                                new JsonValue.StringValue(error.response().error().value())))));
-    }
-
-    /**
-     * Maps a decoded standard token error without exposing diagnostic or credential material.
-     *
-     * @param error decoded OAuth token error and original HTTP status
-     * @return rejected 4xx or failed rate-limit/upstream outcome
-     */
-    private static Outcome<TokenResponse> tokenError(final TokenResponseDecoder.Error error) {
-        final Map<String, JsonValue> details = Map.of(
-                org.miaixz.bus.auth.Builder.OAUTH_ERROR,
-                new JsonValue.StringValue(error.response().error().value()));
-        if (error.status() == Http.Status.TOO_MANY_REQUESTS) {
-            return failed(ErrorCode._429, "Eleme token endpoint rate limited the request", details);
-        }
-        if (error.status() >= Http.Status.INTERNAL_SERVER_ERROR) {
-            return failed(ErrorCode._502, "Eleme token endpoint returned an upstream error", details);
-        }
-        final Errors code = error.status() == Http.Status.UNAUTHORIZED ? ErrorCode._401 : ErrorCode._400;
-        return Outcome.rejected(
-                new Outcome.Failure(code, "Eleme token endpoint returned a standard OAuth error",
-                        new JsonValue.ObjectValue(details)));
-    }
-
-    /**
-     * Produces the exact non-secret prefix of the Eleme signature input.
-     *
-     * @param accessToken   sensitive access token
-     * @param appKeyJson    compact JSON application-key value
-     * @param timestampJson compact JSON epoch-millisecond value
-     * @return newly allocated UTF-8 signature prefix
-     */
-    private static byte[] signaturePrefix(
-            final String accessToken,
-            final byte[] appKeyJson,
-            final byte[] timestampJson) {
-        final byte[] action = USER_ACTION.getBytes(Charset.UTF_8);
-        final byte[] token = accessToken.getBytes(Charset.UTF_8);
-        final byte[] appKeyName = "app_key=".getBytes(Charset.UTF_8);
-        final byte[] timestampName = "timestamp=".getBytes(Charset.UTF_8);
-        final byte[] result = join(action, token, appKeyName, appKeyJson, timestampName, timestampJson);
-        clear(action);
-        clear(token);
-        clear(appKeyName);
-        clear(timestampName);
-        return result;
-    }
-
-    /**
-     * Appends UTF-8 encoded secret characters to a non-secret signature prefix.
-     *
-     * @param prefix non-secret signature prefix
-     * @param secret exclusively leased secret characters
-     * @return newly allocated complete signature input
-     */
-    private static byte[] append(final byte[] prefix, final char[] secret) {
-        final byte[] encoded = new String(secret).getBytes(Charset.UTF_8);
-        try {
-            final byte[] result = Arrays.copyOf(prefix, prefix.length + encoded.length);
-            System.arraycopy(encoded, 0, result, prefix.length, encoded.length);
-            return result;
-        } finally {
-            clear(encoded);
-        }
-    }
-
-    /**
-     * Concatenates byte arrays in their exact supplied order.
-     *
-     * @param values ordered byte arrays
-     * @return newly allocated concatenation
-     */
-    private static byte[] join(final byte[]... values) {
-        int length = 0;
-        for (byte[] value : values) {
-            length = Math.addExact(length, value.length);
-        }
-        final byte[] result = new byte[length];
-        int offset = 0;
-        for (byte[] value : values) {
-            System.arraycopy(value, 0, result, offset, value.length);
-            offset += value.length;
-        }
-        return result;
-    }
-
-    /**
-     * Reads one required non-blank JSON string member.
-     *
-     * @param object decoded JSON object
-     * @param name   exact member name
-     * @return non-blank string value
-     * @throws ValidateException if the member is absent, blank, null, or another JSON type
-     */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.StringValue text) || text.value().isBlank()) {
-            throw new ValidateException("Eleme response requires a non-blank string member");
-        }
-        return text.value();
-    }
-
-    /**
-     * Requires the exact Eleme merchant RPC envelope shape.
-     *
-     * @param object decoded merchant response
-     * @throws ValidateException if an envelope member is missing or unexpected
-     */
-    private static void merchantEnvelope(final JsonValue.ObjectValue object) {
-        if (object.values().size() != 3 || !object.values().containsKey("id") || !object.values().containsKey("result")
-                || !object.values().containsKey(OAuth2.Parameters.ERROR)) {
-            throw new ValidateException("Eleme merchant response has unexpected or missing members");
-        }
-    }
-
-    /**
-     * Requires the typed Eleme merchant result shape with optional authorized shops.
-     *
-     * @param object decoded merchant result
-     * @throws ValidateException if a result member is missing or unexpected
-     */
-    private static void merchantResult(final JsonValue.ObjectValue object) {
-        if (object.values().size() < 2 || object.values().size() > 3 || !object.values().containsKey("userId")
-                || !object.values().containsKey("userName")) {
-            throw new ValidateException("Eleme merchant result has unexpected or missing members");
-        }
-        for (String member : object.values().keySet()) {
-            if (!"userId".equals(member) && !"userName".equals(member) && !"authorizedShops".equals(member)) {
-                throw new ValidateException("Eleme merchant result contains an unexpected member");
-            }
-        }
-    }
-
-    /**
-     * Creates a implementation-neutral empty JSON object.
-     *
-     * @return immutable empty object
-     */
-    private static JsonValue.ObjectValue emptyObject() {
-        return new JsonValue.ObjectValue(Map.of());
-    }
-
-    /**
-     * Creates an already completed outcome stage.
-     *
-     * @param outcome completed outcome
-     * @param <T>     success type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe missing-capability rejection stage.
-     *
-     * @param <T> expected success type
-     * @return completed rejected stage
-     */
-    private static <T> CompletionStage<Outcome<T>> missing() {
-        return completed(rejected("Eleme capability is not declared by the selected manifest"));
-    }
-
-    /**
-     * Creates a safe request-contract rejection stage.
-     *
-     * @param <T> expected success type
-     * @return completed rejected stage
-     */
-    private static <T> CompletionStage<Outcome<T>> mismatch() {
-        return completed(rejected("Eleme request does not match the selected capability contract"));
-    }
-
-    /**
-     * Creates a safe expected rejection.
-     *
-     * @param description non-sensitive rejection description
-     * @param <T>         expected success type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
-    }
-
-    /**
-     * Creates a safe operational failure without details.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive failure description
-     * @param <T>         expected success type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final Errors code, final String description) {
-        return failed(code, description, Map.of());
-    }
-
-    /**
-     * Creates a safe operational failure with an immutable non-sensitive detail map.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive failure description
-     * @param details     non-sensitive structured details
-     * @param <T>         expected success type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(
-            final Errors code,
-            final String description,
-            final Map<String, JsonValue> details) {
-        return Outcome.failed(new Outcome.Failure(code, description, new JsonValue.ObjectValue(details)));
-    }
-
-    /**
-     * Erases one optional mutable byte array.
-     *
-     * @param value mutable sensitive or temporary bytes, or {@code null}
-     */
-    private static void clear(final byte[] value) {
-        if (value != null) {
-            Arrays.fill(value, (byte) 0);
-        }
-    }
-
-    /**
-     * Returns the exact capability manifest frozen by the selected Eleme manifest.
-     *
-     * @return immutable Source authentication and standard OAuth capability manifest
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
      * Routes Source authentication and the two registered standard OAuth operations.
      *
      * @param capability exact runtime-selected capability
@@ -567,56 +228,177 @@ public class ElemeSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Builds the exact Eleme authorization redirect from generated browser state.
+     * Returns the exact capability manifest frozen by the selected Eleme manifest.
      *
-     * @param initiation generated state without nonce or PKCE material
-     * @param context    immutable invocation context retained for operation consistency
-     * @param timeout    shared end-to-end timeout
-     * @return exact redirect and state correlation
+     * @return immutable Source authentication and standard OAuth capability manifest
      */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
-            final Timeout timeout) {
-        Assert.notNull(context, "Eleme authorization context must not be null");
-        if (timeout.expired()) {
-            return completed(failed(ErrorCode._408, "Eleme authorization request has no remaining timeout"));
-        }
-        if (initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
-            return completed(
-                    failed(
-                            ErrorCode._500,
-                            "Eleme browser flow generated security material outside its registered OAuth policy"));
-        }
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
+    }
+
+    /**
+     * Appends UTF-8 encoded secret characters to a non-secret signature prefix.
+     *
+     * @param prefix non-secret signature prefix
+     * @param secret exclusively leased secret characters
+     * @return newly allocated complete signature input
+     */
+    private static byte[] append(final byte[] prefix, final char[] secret) {
+        final byte[] encoded = new String(secret).getBytes(Charset.UTF_8);
         try {
-            final var endpoint = variant.targets().resolve(options).authorization().getOrNull();
-            final String location = endpoint.url().newBuilder()
-                    .query(OAuth2.Parameters.RESPONSE_TYPE, ResponseType.CODE.value())
-                    .query(OAuth2.Parameters.CLIENT_ID, options.clientId())
-                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
-                    .query(OAuth2.Parameters.STATE, initiation.state()).query(OAuth2.Parameters.SCOPE, "all").build()
-                    .toString();
-            return completed(Outcome.succeeded(new RedirectManager.Prepared(location, initiation.state())));
-        } catch (RuntimeException cause) {
-            return completed(rejected("Eleme authorization request is invalid"));
+            final byte[] result = Arrays.copyOf(prefix, prefix.length + encoded.length);
+            System.arraycopy(encoded, 0, result, prefix.length, encoded.length);
+            return result;
+        } finally {
+            clear(encoded);
         }
     }
 
     /**
-     * Extracts the unique callback state from an exact Eleme success or error branch.
+     * Executes the token and merchant RPC steps under one exclusively owned client-secret lease.
      *
-     * @param callback raw inbound callback captured by the external Web project
-     * @return unique non-blank state
-     * @throws ValidateException if callback transport, members, branch, or state is invalid
+     * @param request exact standard authorization-code token request
+     * @param secret  owned client-secret lease closed by this method's asynchronous boundary
+     * @param timeout shared end-to-end timeout
+     * @return verified merchant identity
      */
-    private String state(final Callback.Inbound callback) {
-        return switch (callback(callback)) {
-            case AuthorizationResponseDecoder.Success success -> success.response().state()
-                    .orElseThrow(() -> new ValidateException("Eleme authorization success requires state"));
-            case AuthorizationResponseDecoder.Error error -> error.response().state()
-                    .orElseThrow(() -> new ValidateException("Eleme authorization error requires state"));
-            default -> throw new IllegalStateException("Unsupported protocol model implementation");
-        };
+    private CompletionStage<Outcome<Identity>> authenticate(
+            final TokenRequest request,
+            final SecretLease secret,
+            final Timeout timeout) {
+        return CompletableFuture.supplyAsync(() -> {
+            try (secret) {
+                return switch (token(request, secret, timeout)) {
+                    case Outcome.Succeeded<TokenResponse> success -> merchant(
+                            success.value().accessToken(),
+                            secret,
+                            timeout);
+                    case Outcome.Rejected<TokenResponse> rejected -> Outcome.rejected(rejected.failure());
+                    case Outcome.Failed<TokenResponse> failed -> Outcome.failed(failed.failure());
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                };
+            } catch (RuntimeException cause) {
+                return failed(ErrorCode._502, "Eleme authentication completion failed");
+            }
+        }, services.executor());
+    }
+
+    /**
+     * Validates the exact registered callback URI, method, uniqueness, and branch members.
+     *
+     * @param callback raw inbound callback
+     * @return discriminated standard authorization response
+     * @throws ValidateException if callback transport or exact parameter vocabulary is invalid
+     */
+    private AuthorizationResponseDecoder.Decoded callback(final Callback.Inbound callback) {
+        Assert.notNull(callback, "Eleme callback must not be null");
+        if (!options.redirectUri().getOrNull().equals(callback.requestUri())) {
+            throw new ValidateException("Eleme callback URI does not match the registered redirect URI");
+        }
+        final AuthorizationResponseDecoder.Decoded decoded = authorizationResponseDecoder.decode(callback);
+        int code = 0;
+        int state = 0;
+        int error = 0;
+        int descriptionCount = 0;
+        for (Callback.Parameter parameter : callback.parameters()) {
+            switch (parameter.name()) {
+                case OAuth2.Parameters.CODE -> code++;
+                case OAuth2.Parameters.STATE -> state++;
+                case OAuth2.Parameters.ERROR -> error++;
+                case OAuth2.Parameters.ERROR_DESCRIPTION -> descriptionCount++;
+                default -> throw new ValidateException("Eleme authorization callback contains an unexpected parameter");
+            }
+        }
+        if (decoded instanceof AuthorizationResponseDecoder.Success) {
+            if (code != 1 || state != 1 || error != 0 || descriptionCount != 0) {
+                throw new ValidateException("Eleme authorization success has unexpected callback parameters");
+            }
+        } else {
+            if (code != 0 || error != 1 || descriptionCount != 1 || state > 1) {
+                throw new ValidateException("Eleme authorization error has unexpected callback parameters");
+            }
+            final String description = ((AuthorizationResponseDecoder.Error) decoded).response().errorDescription()
+                    .getOrNull();
+            if (description == null || description.isBlank()) {
+                throw new ValidateException("Eleme authorization error requires a non-blank error_description");
+            }
+        }
+        return decoded;
+    }
+
+    /**
+     * Erases one optional mutable byte array.
+     *
+     * @param value mutable sensitive or temporary bytes, or {@code null}
+     */
+    private static void clear(final byte[] value) {
+        if (value != null) {
+            Arrays.fill(value, (byte) 0);
+        }
+    }
+
+    /**
+     * Creates an already completed outcome stage.
+     *
+     * @param outcome completed outcome
+     * @param <T>     success type
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Creates a implementation-neutral empty JSON object.
+     *
+     * @return immutable empty object
+     */
+    private static JsonValue.ObjectValue emptyObject() {
+        return new JsonValue.ObjectValue(Map.of());
+    }
+
+    /**
+     * Creates a safe operational failure without details.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive failure description
+     * @param <T>         expected success type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final Errors code, final String description) {
+        return failed(code, description, Map.of());
+    }
+
+    /**
+     * Creates a safe operational failure with an immutable non-sensitive detail map.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive failure description
+     * @param details     non-sensitive structured details
+     * @param <T>         expected success type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(
+            final Errors code,
+            final String description,
+            final Map<String, JsonValue> details) {
+        return Outcome.failed(new Outcome.Failure(code, description, new JsonValue.ObjectValue(details)));
+    }
+
+    /**
+     * Applies RFC 6749 Appendix B form encoding to one HTTP Basic credential component.
+     *
+     * @param value decoded client identifier or client password
+     * @return form-encoded credential component
+     */
+    private String formComponent(final String value) {
+        final byte[] encoded = formCodec.encode(List.of(new NameValue(Normal.EMPTY, value)));
+        try {
+            return new String(encoded, 1, encoded.length - 1, Charset.UTF_8);
+        } finally {
+            clear(encoded);
+        }
     }
 
     /**
@@ -663,71 +445,38 @@ public class ElemeSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Executes the token and merchant RPC steps under one exclusively owned client-secret lease.
+     * Maps one strict successful merchant result to a implementation-neutral external identity.
      *
-     * @param request exact standard authorization-code token request
-     * @param secret  owned client-secret lease closed by this method's asynchronous boundary
-     * @param timeout shared end-to-end timeout
-     * @return verified merchant identity
+     * @param result  strict Eleme merchant result
+     * @param timeout shared clock used for evidence verification time
+     * @return verified external identity
      */
-    private CompletionStage<Outcome<Identity>> authenticate(
-            final TokenRequest request,
-            final SecretLease secret,
-            final Timeout timeout) {
-        return CompletableFuture.supplyAsync(() -> {
-            try (secret) {
-                return switch (token(request, secret, timeout)) {
-                    case Outcome.Succeeded<TokenResponse> success -> merchant(
-                            success.value().accessToken(),
-                            secret,
-                            timeout);
-                    case Outcome.Rejected<TokenResponse> rejected -> Outcome.rejected(rejected.failure());
-                    case Outcome.Failed<TokenResponse> failed -> Outcome.failed(failed.failure());
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                };
-            } catch (RuntimeException cause) {
-                return failed(ErrorCode._502, "Eleme authentication completion failed");
-            }
-        }, services.executor());
+    private Outcome<Identity> identity(final JsonValue.ObjectValue result, final Timeout timeout) {
+        final Merchant merchant = Merchant.decode(result);
+        final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
+                new Evidence.Claim("eleme_user_id", new JsonValue.StringValue(merchant.subject()), AUTHORITY,
+                        timeout.clock().now()));
+        return Outcome.succeeded(new Identity(sourceId, merchant.subject(), merchant.attributes(), List.of(evidence)));
     }
 
     /**
-     * Sends one standard Eleme token request using an existing client-secret lease.
+     * Concatenates byte arrays in their exact supplied order.
      *
-     * @param request exact standard token request
-     * @param secret  still-open client-secret lease shared with the merchant RPC
-     * @param timeout shared end-to-end timeout
-     * @return validated standard token response or closed protocol failure
+     * @param values ordered byte arrays
+     * @return newly allocated concatenation
      */
-    private Outcome<TokenResponse> token(final TokenRequest request, final SecretLease secret, final Timeout timeout) {
-        byte[] body = null;
-        try {
-            if (timeout.expired()) {
-                return failed(ErrorCode._408, "Eleme token request has no remaining timeout");
-            }
-            body = formCodec.encode(tokenRequestEncoder.encode(request));
-            final var endpoint = variant.targets().resolve(options).token().getOrNull();
-            final String authorization = FabricX
-                    .basic(formComponent(options.clientId()), formComponent(new String(secret.material())));
-            final var response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
-                    .url(endpoint.url().toString()).method(Http.Method.POST)
-                    .header(Http.Header.AUTHORIZATION, authorization)
-                    .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
-                    .body(body, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute();
-            return switch (tokenResponseDecoder.decode(response)) {
-                case TokenResponseDecoder.Success success -> success.response() instanceof TokenResponse token
-                        ? validateToken(token)
-                        : failed(ErrorCode._502, "Eleme token endpoint returned an unsupported success type");
-                case TokenResponseDecoder.Error error -> tokenError(error);
-                default -> throw new IllegalStateException("Unsupported protocol model implementation");
-            };
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Eleme token endpoint request failed");
-        } finally {
-            if (body != null) {
-                Arrays.fill(body, (byte) 0);
-            }
+    private static byte[] join(final byte[]... values) {
+        int length = 0;
+        for (byte[] value : values) {
+            length = Math.addExact(length, value.length);
         }
+        final byte[] result = new byte[length];
+        int offset = 0;
+        for (byte[] value : values) {
+            System.arraycopy(value, 0, result, offset, value.length);
+            offset += value.length;
+        }
+        return result;
     }
 
     /**
@@ -846,18 +595,300 @@ public class ElemeSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Maps one strict successful merchant result to a implementation-neutral external identity.
+     * Requires the exact Eleme merchant RPC envelope shape.
      *
-     * @param result  strict Eleme merchant result
-     * @param timeout shared clock used for evidence verification time
-     * @return verified external identity
+     * @param object decoded merchant response
+     * @throws ValidateException if an envelope member is missing or unexpected
      */
-    private Outcome<Identity> identity(final JsonValue.ObjectValue result, final Timeout timeout) {
-        final Merchant merchant = Merchant.decode(result);
-        final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
-                new Evidence.Claim("eleme_user_id", new JsonValue.StringValue(merchant.subject()), AUTHORITY,
-                        timeout.clock().now()));
-        return Outcome.succeeded(new Identity(sourceId, merchant.subject(), merchant.attributes(), List.of(evidence)));
+    private static void merchantEnvelope(final JsonValue.ObjectValue object) {
+        if (object.values().size() != 3 || !object.values().containsKey("id") || !object.values().containsKey("result")
+                || !object.values().containsKey(OAuth2.Parameters.ERROR)) {
+            throw new ValidateException("Eleme merchant response has unexpected or missing members");
+        }
+    }
+
+    /**
+     * Classifies one strict Eleme RPC error without exposing its message.
+     *
+     * @param error strict platform error object
+     * @return rejected known client error or failed unknown platform error
+     */
+    private static Outcome<Identity> merchantError(final JsonValue.ObjectValue error) {
+        if (error.values().size() != 2 || !error.values().containsKey("code")
+                || !error.values().containsKey("message")) {
+            throw new ValidateException("Eleme merchant error has unexpected or missing members");
+        }
+        final String code = requiredString(error, "code");
+        requiredString(error, "message");
+        final Outcome.Failure failure = new Outcome.Failure(ErrorCode._400,
+                "Eleme merchant endpoint returned a platform error",
+                new JsonValue.ObjectValue(Map.of("vendor_error", new JsonValue.StringValue(code))));
+        return rejectedMerchantError(code) || code.startsWith("BIZ_") ? Outcome.rejected(failure)
+                : Outcome.failed(
+                        new Outcome.Failure(ErrorCode._502,
+                                "Eleme merchant endpoint returned an unknown platform error",
+                                new JsonValue.ObjectValue(Map.of())));
+    }
+
+    /**
+     * Requires the typed Eleme merchant result shape with optional authorized shops.
+     *
+     * @param object decoded merchant result
+     * @throws ValidateException if a result member is missing or unexpected
+     */
+    private static void merchantResult(final JsonValue.ObjectValue object) {
+        if (object.values().size() < 2 || object.values().size() > 3 || !object.values().containsKey("userId")
+                || !object.values().containsKey("userName")) {
+            throw new ValidateException("Eleme merchant result has unexpected or missing members");
+        }
+        for (String member : object.values().keySet()) {
+            if (!"userId".equals(member) && !"userName".equals(member) && !"authorizedShops".equals(member)) {
+                throw new ValidateException("Eleme merchant result contains an unexpected member");
+            }
+        }
+    }
+
+    /**
+     * Creates a safe request-contract rejection stage.
+     *
+     * @param <T> expected success type
+     * @return completed rejected stage
+     */
+    private static <T> CompletionStage<Outcome<T>> mismatch() {
+        return completed(rejected("Eleme request does not match the selected capability contract"));
+    }
+
+    /**
+     * Creates a safe missing-capability rejection stage.
+     *
+     * @param <T> expected success type
+     * @return completed rejected stage
+     */
+    private static <T> CompletionStage<Outcome<T>> missing() {
+        return completed(rejected("Eleme capability is not declared by the selected manifest"));
+    }
+
+    /**
+     * Converts one standard authorization error to a safe rejected outcome.
+     *
+     * @param error decoded standard authorization error branch
+     * @param <T>   expected success type
+     * @return rejected outcome retaining only the registered OAuth error identifier
+     */
+    private static <T> Outcome<T> oauthError(final AuthorizationResponseDecoder.Error error) {
+        return Outcome.rejected(
+                new Outcome.Failure(ErrorCode._400, "Eleme authorization endpoint returned a standard error",
+                        new JsonValue.ObjectValue(Map.of(
+                                org.miaixz.bus.auth.Builder.OAUTH_ERROR,
+                                new JsonValue.StringValue(error.response().error().value())))));
+    }
+
+    /**
+     * Builds the exact Eleme authorization redirect from generated browser state.
+     *
+     * @param initiation generated state without nonce or PKCE material
+     * @param context    immutable invocation context retained for operation consistency
+     * @param timeout    shared end-to-end timeout
+     * @return exact redirect and state correlation
+     */
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
+            final Context context,
+            final Timeout timeout) {
+        Assert.notNull(context, "Eleme authorization context must not be null");
+        if (timeout.expired()) {
+            return completed(failed(ErrorCode._408, "Eleme authorization request has no remaining timeout"));
+        }
+        if (initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
+            return completed(
+                    failed(
+                            ErrorCode._500,
+                            "Eleme browser flow generated security material outside its registered OAuth policy"));
+        }
+        try {
+            final var endpoint = variant.targets().resolve(options).authorization().getOrNull();
+            final String location = endpoint.url().newBuilder()
+                    .query(OAuth2.Parameters.RESPONSE_TYPE, ResponseType.CODE.value())
+                    .query(OAuth2.Parameters.CLIENT_ID, options.clientId())
+                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
+                    .query(OAuth2.Parameters.STATE, initiation.state()).query(OAuth2.Parameters.SCOPE, "all").build()
+                    .toString();
+            return completed(Outcome.succeeded(new RedirectManager.Prepared(location, initiation.state())));
+        } catch (RuntimeException cause) {
+            return completed(rejected("Eleme authorization request is invalid"));
+        }
+    }
+
+    /**
+     * Creates a safe expected rejection.
+     *
+     * @param description non-sensitive rejection description
+     * @param <T>         expected success type
+     * @return rejected outcome
+     */
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
+    }
+
+    /**
+     * Classifies one documented Eleme merchant error as an expected caller or authorization rejection.
+     *
+     * @param code exact platform error code
+     * @return whether the error belongs to the documented rejection category
+     */
+    private static boolean rejectedMerchantError(final String code) {
+        return switch (code) {
+            case "ACCESS_DENIED", "EXCEED_LIMIT", "INVALID_SIGNATURE", "INVALID_TIMESTAMP", "METHOD_NOT_ALLOWED", "PERMISSION_DENIED", "UNAUTHORIZED", "VALIDATION_FAILED", "BUSINESS_ERROR" -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Reads one required non-blank JSON string member.
+     *
+     * @param object decoded JSON object
+     * @param name   exact member name
+     * @return non-blank string value
+     * @throws ValidateException if the member is absent, blank, null, or another JSON type
+     */
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.StringValue text) || text.value().isBlank()) {
+            throw new ValidateException("Eleme response requires a non-blank string member");
+        }
+        return text.value();
+    }
+
+    /**
+     * Produces the exact non-secret prefix of the Eleme signature input.
+     *
+     * @param accessToken   sensitive access token
+     * @param appKeyJson    compact JSON application-key value
+     * @param timestampJson compact JSON epoch-millisecond value
+     * @return newly allocated UTF-8 signature prefix
+     */
+    private static byte[] signaturePrefix(
+            final String accessToken,
+            final byte[] appKeyJson,
+            final byte[] timestampJson) {
+        final byte[] action = USER_ACTION.getBytes(Charset.UTF_8);
+        final byte[] token = accessToken.getBytes(Charset.UTF_8);
+        final byte[] appKeyName = "app_key=".getBytes(Charset.UTF_8);
+        final byte[] timestampName = "timestamp=".getBytes(Charset.UTF_8);
+        final byte[] result = join(action, token, appKeyName, appKeyJson, timestampName, timestampJson);
+        clear(action);
+        clear(token);
+        clear(appKeyName);
+        clear(timestampName);
+        return result;
+    }
+
+    /**
+     * Composes Eleme's public OAuth operations from protocol-owned clients and codecs.
+     *
+     * @param variant         selected Eleme variant
+     * @param options         validated Source options
+     * @param services        capability-limited Source services
+     * @param redirectManager shared browser correlation lifecycle
+     * @return standard authorization and token adapter
+     */
+    private static StandardAdapter standardAdapter(
+            final VendorManifest.Variant variant,
+            final ElemeOptions options,
+            final SourceServices services,
+            final RedirectManager redirectManager) {
+        final var targets = variant.targets().resolve(options);
+        final OAuth2ClientOptions oauthSettings = new OAuth2ClientOptions(targets.authorization(), targets.token(),
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+                options.clientId(), Set.of(options.redirectUri().getOrNull()),
+                Endpoint.Authentication.CLIENT_SECRET_BASIC, Optional.of(options.credential()), false, false);
+        final OAuth2Client oauthClient = new OAuth2Client(
+                new AuthorizationClient(oauthSettings,
+                        new AuthorizationRequestEncoder(targets.authorization().getOrNull())),
+                new TokenClient(oauthSettings, services, new TokenRequestEncoder(), new TokenResponseDecoder()),
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+        return new StandardAdapter(variant, options, Optional.of(redirectManager),
+                List.of(
+                        new StandardAdapter.Binding<>(OAuth2ClientScheme.AUTHORIZATION, oauthClient::authorize),
+                        new StandardAdapter.Binding<>(OAuth2ClientScheme.TOKEN, oauthClient::token)));
+    }
+
+    /**
+     * Extracts the unique callback state from an exact Eleme success or error branch.
+     *
+     * @param callback raw inbound callback captured by the external Web project
+     * @return unique non-blank state
+     * @throws ValidateException if callback transport, members, branch, or state is invalid
+     */
+    private String state(final Callback.Inbound callback) {
+        return switch (callback(callback)) {
+            case AuthorizationResponseDecoder.Success success -> success.response().state()
+                    .orElseThrow(() -> new ValidateException("Eleme authorization success requires state"));
+            case AuthorizationResponseDecoder.Error error -> error.response().state()
+                    .orElseThrow(() -> new ValidateException("Eleme authorization error requires state"));
+            default -> throw new IllegalStateException("Unsupported protocol model implementation");
+        };
+    }
+
+    /**
+     * Sends one standard Eleme token request using an existing client-secret lease.
+     *
+     * @param request exact standard token request
+     * @param secret  still-open client-secret lease shared with the merchant RPC
+     * @param timeout shared end-to-end timeout
+     * @return validated standard token response or closed protocol failure
+     */
+    private Outcome<TokenResponse> token(final TokenRequest request, final SecretLease secret, final Timeout timeout) {
+        byte[] body = null;
+        try {
+            if (timeout.expired()) {
+                return failed(ErrorCode._408, "Eleme token request has no remaining timeout");
+            }
+            body = formCodec.encode(tokenRequestEncoder.encode(request));
+            final var endpoint = variant.targets().resolve(options).token().getOrNull();
+            final String authorization = FabricX
+                    .basic(formComponent(options.clientId()), formComponent(new String(secret.material())));
+            final var response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
+                    .url(endpoint.url().toString()).method(Http.Method.POST)
+                    .header(Http.Header.AUTHORIZATION, authorization)
+                    .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
+                    .body(body, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute();
+            return switch (tokenResponseDecoder.decode(response)) {
+                case TokenResponseDecoder.Success success -> success.response() instanceof TokenResponse token
+                        ? validateToken(token)
+                        : failed(ErrorCode._502, "Eleme token endpoint returned an unsupported success type");
+                case TokenResponseDecoder.Error error -> tokenError(error);
+                default -> throw new IllegalStateException("Unsupported protocol model implementation");
+            };
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Eleme token endpoint request failed");
+        } finally {
+            if (body != null) {
+                Arrays.fill(body, (byte) 0);
+            }
+        }
+    }
+
+    /**
+     * Maps a decoded standard token error without exposing diagnostic or credential material.
+     *
+     * @param error decoded OAuth token error and original HTTP status
+     * @return rejected 4xx or failed rate-limit/upstream outcome
+     */
+    private static Outcome<TokenResponse> tokenError(final TokenResponseDecoder.Error error) {
+        final Map<String, JsonValue> details = Map.of(
+                org.miaixz.bus.auth.Builder.OAUTH_ERROR,
+                new JsonValue.StringValue(error.response().error().value()));
+        if (error.status() == Http.Status.TOO_MANY_REQUESTS) {
+            return failed(ErrorCode._429, "Eleme token endpoint rate limited the request", details);
+        }
+        if (error.status() >= Http.Status.INTERNAL_SERVER_ERROR) {
+            return failed(ErrorCode._502, "Eleme token endpoint returned an upstream error", details);
+        }
+        final Errors code = error.status() == Http.Status.UNAUTHORIZED ? ErrorCode._401 : ErrorCode._400;
+        return Outcome.rejected(
+                new Outcome.Failure(code, "Eleme token endpoint returned a standard OAuth error",
+                        new JsonValue.ObjectValue(details)));
     }
 
     /**
@@ -893,60 +924,29 @@ public class ElemeSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Validates the exact registered callback URI, method, uniqueness, and branch members.
+     * Validates the Eleme-specific constraints on a standard OAuth token success.
      *
-     * @param callback raw inbound callback
-     * @return discriminated standard authorization response
-     * @throws ValidateException if callback transport or exact parameter vocabulary is invalid
+     * @param response decoded standard token response
+     * @return unchanged valid response or safe failed outcome
      */
-    private AuthorizationResponseDecoder.Decoded callback(final Callback.Inbound callback) {
-        Assert.notNull(callback, "Eleme callback must not be null");
-        if (!options.redirectUri().getOrNull().equals(callback.requestUri())) {
-            throw new ValidateException("Eleme callback URI does not match the registered redirect URI");
-        }
-        final AuthorizationResponseDecoder.Decoded decoded = authorizationResponseDecoder.decode(callback);
-        int code = 0;
-        int state = 0;
-        int error = 0;
-        int descriptionCount = 0;
-        for (Callback.Parameter parameter : callback.parameters()) {
-            switch (parameter.name()) {
-                case OAuth2.Parameters.CODE -> code++;
-                case OAuth2.Parameters.STATE -> state++;
-                case OAuth2.Parameters.ERROR -> error++;
-                case OAuth2.Parameters.ERROR_DESCRIPTION -> descriptionCount++;
-                default -> throw new ValidateException("Eleme authorization callback contains an unexpected parameter");
-            }
-        }
-        if (decoded instanceof AuthorizationResponseDecoder.Success) {
-            if (code != 1 || state != 1 || error != 0 || descriptionCount != 0) {
-                throw new ValidateException("Eleme authorization success has unexpected callback parameters");
-            }
-        } else {
-            if (code != 0 || error != 1 || descriptionCount != 1 || state > 1) {
-                throw new ValidateException("Eleme authorization error has unexpected callback parameters");
-            }
-            final String description = ((AuthorizationResponseDecoder.Error) decoded).response().errorDescription()
-                    .getOrNull();
-            if (description == null || description.isBlank()) {
-                throw new ValidateException("Eleme authorization error requires a non-blank error_description");
-            }
-        }
-        return decoded;
-    }
-
-    /**
-     * Applies RFC 6749 Appendix B form encoding to one HTTP Basic credential component.
-     *
-     * @param value decoded client identifier or client password
-     * @return form-encoded credential component
-     */
-    private String formComponent(final String value) {
-        final byte[] encoded = formCodec.encode(List.of(new NameValue(Normal.EMPTY, value)));
+    private static Outcome<TokenResponse> validateToken(final TokenResponse response) {
         try {
-            return new String(encoded, 1, encoded.length - 1, Charset.UTF_8);
-        } finally {
-            clear(encoded);
+            if (!TokenType.BEARER.equals(response.tokenType()) || response.expiresIn().isEmpty()
+                    || response.expiresIn().getOrNull() <= 0L || response.refreshToken().isEmpty()
+                    || response.scope().isEmpty() || !response.scope().getOrNull().values().contains("all")) {
+                throw new ValidateException("Eleme token response violates the registered OAuth manifest");
+            }
+            final Map<String, JsonValue> extensions = response.extensions().values();
+            if (extensions.size() > 1 || extensions.size() == 1 && !extensions.containsKey("trace_id")) {
+                throw new ValidateException("Eleme token response contains an unregistered extension");
+            }
+            final JsonValue trace = extensions.get("trace_id");
+            if (trace != null && (!(trace instanceof JsonValue.StringValue value) || value.value().isBlank())) {
+                throw new ValidateException("Eleme token trace identifier is invalid");
+            }
+            return Outcome.succeeded(response);
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Eleme token endpoint returned an invalid success response");
         }
     }
 

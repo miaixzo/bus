@@ -65,19 +65,6 @@ public class MatOfRotatedRect extends Mat {
     }
 
     /**
-     * Wraps an existing native vector handle as this typed matrix representation.
-     *
-     * @param addr native binding handle to retain; must be nonzero and must not be owned by another cleanup wrapper
-     * @return a new Java wrapper that retains the supplied native binding handle for cleanup
-     * @throws UnsupportedOperationException if the native binding handle is zero
-     * @throws IllegalArgumentException      if the nonempty matrix does not satisfy this vector's channel, depth or
-     *                                       continuity requirements
-     */
-    public static MatOfRotatedRect fromNativeAddr(long addr) {
-        return new MatOfRotatedRect(addr);
-    }
-
-    /**
      * Creates a typed vector header sharing the source matrix storage and validates its nonempty layout.
      *
      * @param m matrix whose storage is shared through a new typed vector header
@@ -137,6 +124,31 @@ public class MatOfRotatedRect extends Mat {
     }
 
     /**
+     * Copies the list entries into this encoded vector through {@code fromArray}. An empty list follows that method's
+     * empty-array behavior.
+     *
+     * @param lr list of rectangle records to encode
+     * @throws NullPointerException if lr is null
+     */
+    public void fromList(List<RotatedRect> lr) {
+        RotatedRect ap[] = lr.toArray(new RotatedRect[0]);
+        fromArray(ap);
+    }
+
+    /**
+     * Wraps an existing native vector handle as this typed matrix representation.
+     *
+     * @param addr native binding handle to retain; must be nonzero and must not be owned by another cleanup wrapper
+     * @return a new Java wrapper that retains the supplied native binding handle for cleanup
+     * @throws UnsupportedOperationException if the native binding handle is zero
+     * @throws IllegalArgumentException      if the nonempty matrix does not satisfy this vector's channel, depth or
+     *                                       continuity requirements
+     */
+    public static MatOfRotatedRect fromNativeAddr(long addr) {
+        return new MatOfRotatedRect(addr);
+    }
+
+    /**
      * Copies the vector contents into a Java array.
      *
      * @return a new array of rotated rectangles in center-x, center-y, width, height, angle order
@@ -152,18 +164,6 @@ public class MatOfRotatedRect extends Mat {
             a[i] = new RotatedRect(new Point(buff[0], buff[1]), new Size(buff[2], buff[3]), buff[4]);
         }
         return a;
-    }
-
-    /**
-     * Copies the list entries into this encoded vector through {@code fromArray}. An empty list follows that method's
-     * empty-array behavior.
-     *
-     * @param lr list of rectangle records to encode
-     * @throws NullPointerException if lr is null
-     */
-    public void fromList(List<RotatedRect> lr) {
-        RotatedRect ap[] = lr.toArray(new RotatedRect[0]);
-        fromArray(ap);
     }
 
     /**

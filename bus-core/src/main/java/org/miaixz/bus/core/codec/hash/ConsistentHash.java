@@ -100,17 +100,6 @@ public class ConsistentHash<T> implements Serializable {
     }
 
     /**
-     * Removes a node and its corresponding virtual replicas from the hash circle.
-     *
-     * @param node The physical node to remove.
-     */
-    public void remove(final T node) {
-        for (int i = 0; i < numberOfReplicas; i++) {
-            circle.remove(hashFunc.hash32(node.toString() + i));
-        }
-    }
-
-    /**
      * Gets the node responsible for the given key by finding the nearest clockwise node on the hash circle.
      *
      * @param key The key to map to a node.
@@ -128,6 +117,17 @@ public class ConsistentHash<T> implements Serializable {
         }
         // Direct hit or wrap-around
         return circle.get(hash);
+    }
+
+    /**
+     * Removes a node and its corresponding virtual replicas from the hash circle.
+     *
+     * @param node The physical node to remove.
+     */
+    public void remove(final T node) {
+        for (int i = 0; i < numberOfReplicas; i++) {
+            circle.remove(hashFunc.hash32(node.toString() + i));
+        }
     }
 
 }

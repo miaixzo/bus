@@ -70,6 +70,32 @@ public abstract class SchemaSqlBuilder implements SqlScriptWrapper {
     }
 
     /**
+     * Checks if two objects are equal.
+     *
+     * @param o The object to compare with.
+     * @return {@code true} if the objects are equal, {@code false} otherwise.
+     */
+    @Override
+    public boolean equals(Object o) {
+        if (this == o)
+            return true;
+        if (o == null || getClass() != o.getClass())
+            return false;
+        SchemaSqlBuilder that = (SchemaSqlBuilder) o;
+        return type == that.type && target.equals(that.target);
+    }
+
+    /**
+     * Computes the hash code of the object.
+     *
+     * @return The hash code.
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(type, target);
+    }
+
+    /**
      * Gets the name of a parameter.
      *
      * @param parameter The parameter object.
@@ -106,32 +132,6 @@ public abstract class SchemaSqlBuilder implements SqlScriptWrapper {
         } else {
             return ParamNameResolver.GENERIC_NAME_PREFIX + (index + 1);
         }
-    }
-
-    /**
-     * Checks if two objects are equal.
-     *
-     * @param o The object to compare with.
-     * @return {@code true} if the objects are equal, {@code false} otherwise.
-     */
-    @Override
-    public boolean equals(Object o) {
-        if (this == o)
-            return true;
-        if (o == null || getClass() != o.getClass())
-            return false;
-        SchemaSqlBuilder that = (SchemaSqlBuilder) o;
-        return type == that.type && target.equals(that.target);
-    }
-
-    /**
-     * Computes the hash code of the object.
-     *
-     * @return The hash code.
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(type, target);
     }
 
 }

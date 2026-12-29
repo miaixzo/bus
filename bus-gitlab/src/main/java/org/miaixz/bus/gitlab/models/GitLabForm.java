@@ -57,6 +57,16 @@ public class GitLabForm {
     }
 
     /**
+     * Returns the form values.
+     *
+     * @return the result
+     */
+
+    public Map<String, GitLabFormValue> getFormValues() {
+        return formValues;
+    }
+
+    /**
      * Fluent method for adding query and form parameters to a get() or post() call.
      *
      * @param name  the name of the field/attribute to add
@@ -163,16 +173,6 @@ public class GitLabForm {
     public GitLabForm withParam(String name, Object value, boolean required) {
         formValues.put(name, new GitLabFormValue(value, GitLabFormValueType.OBJECT, required));
         return this;
-    }
-
-    /**
-     * Returns the form values.
-     *
-     * @return the result
-     */
-
-    public Map<String, GitLabFormValue> getFormValues() {
-        return formValues;
     }
 
 }

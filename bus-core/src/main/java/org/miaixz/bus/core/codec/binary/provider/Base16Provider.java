@@ -64,42 +64,6 @@ public class Base16Provider implements Encoder<byte[], char[]>, Decoder<CharSequ
     }
 
     /**
-     * Converts a hexadecimal character to an integer.
-     *
-     * @param ch    The hexadecimal character.
-     * @param index The index of the character in the input sequence.
-     * @return The integer value.
-     * @throws InternalException if the character is not a valid hexadecimal digit.
-     */
-    private static int toDigit(final char ch, final int index) {
-        final int digit = Character.digit(ch, 16);
-        if (digit < 0) {
-            throw new InternalException("Illegal hexadecimal character {} at index {}", ch, index);
-        }
-        return digit;
-    }
-
-    /**
-     * Encodes a byte array into a hexadecimal character array.
-     *
-     * @param data The byte array to encode.
-     * @return The resulting hexadecimal character array.
-     */
-    @Override
-    public char[] encode(final byte[] data) {
-        final int len = data.length;
-        final char[] out = new char[len << 1]; // len * 2
-        // Two characters for each byte
-        for (int i = 0, j = 0; i < len; i++) {
-            // High nibble
-            out[j++] = hexDigit(data[i] >> 4);
-            // Low nibble
-            out[j++] = hexDigit(data[i]);
-        }
-        return out;
-    }
-
-    /**
      * Decodes a hexadecimal character sequence into a byte array.
      *
      * @param encoded The hexadecimal character sequence to decode.
@@ -135,18 +99,23 @@ public class Base16Provider implements Encoder<byte[], char[]>, Decoder<CharSequ
     }
 
     /**
-     * Converts a character to its Unicode string representation (e.g., {@code \u0041}). The resulting string is padded
-     * with leading zeros if necessary to ensure a 4-digit hex value.
+     * Encodes a byte array into a hexadecimal character array.
      *
-     * <pre>
-     * toUnicodeHex('A') = "\\u0041"
-     * </pre>
-     *
-     * @param ch The character to convert.
-     * @return The Unicode string representation.
+     * @param data The byte array to encode.
+     * @return The resulting hexadecimal character array.
      */
-    public String toUnicodeHex(final char ch) {
-        return "\\u" + hexDigit(ch >> 12) + hexDigit(ch >> 8) + hexDigit(ch >> 4) + hexDigit(ch);
+    @Override
+    public char[] encode(final byte[] data) {
+        final int len = data.length;
+        final char[] out = new char[len << 1]; // len * 2
+        // Two characters for each byte
+        for (int i = 0, j = 0; i < len; i++) {
+            // High nibble
+            out[j++] = hexDigit(data[i] >> 4);
+            // Low nibble
+            out[j++] = hexDigit(data[i]);
+        }
+        return out;
     }
 
     /**
@@ -170,6 +139,37 @@ public class Base16Provider implements Encoder<byte[], char[]>, Decoder<CharSequ
      */
     public char hexDigit(final int b) {
         return alphabets[b & 0x0f];
+    }
+
+    /**
+     * Converts a character to its Unicode string representation (e.g., {@code \u0041}). The resulting string is padded
+     * with leading zeros if necessary to ensure a 4-digit hex value.
+     *
+     * <pre>
+     * toUnicodeHex('A') = "\\u0041"
+     * </pre>
+     *
+     * @param ch The character to convert.
+     * @return The Unicode string representation.
+     */
+    public String toUnicodeHex(final char ch) {
+        return "\\u" + hexDigit(ch >> 12) + hexDigit(ch >> 8) + hexDigit(ch >> 4) + hexDigit(ch);
+    }
+
+    /**
+     * Converts a hexadecimal character to an integer.
+     *
+     * @param ch    The hexadecimal character.
+     * @param index The index of the character in the input sequence.
+     * @return The integer value.
+     * @throws InternalException if the character is not a valid hexadecimal digit.
+     */
+    private static int toDigit(final char ch, final int index) {
+        final int digit = Character.digit(ch, 16);
+        if (digit < 0) {
+            throw new InternalException("Illegal hexadecimal character {} at index {}", ch, index);
+        }
+        return digit;
     }
 
 }

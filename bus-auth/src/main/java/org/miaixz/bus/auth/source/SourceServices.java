@@ -46,18 +46,39 @@ import org.miaixz.bus.extra.json.JsonKit;
 public interface SourceServices {
 
     /**
-     * Returns the exact immutable Blueprint entry bound to this Source service view.
+     * Returns the access-token validation cache view.
      *
-     * @return current Source Blueprint entry
+     * @return access-token cache
      */
-    Blueprint.SourceEntry entry();
+    AccessTokenCache accessTokenCache();
 
     /**
-     * Returns the executor assigned to asynchronous Source work.
+     * Returns the project subject-attribute loading port.
      *
-     * @return Source executor
+     * @return attribute loader
      */
-    Executor executor();
+    AttributeLoader attributeLoader();
+
+    /**
+     * Returns the framework subject-attribute parser.
+     *
+     * @return attribute parser
+     */
+    AttributeParser attributeParser();
+
+    /**
+     * Returns the authoritative authorization lifecycle cache view.
+     *
+     * @return authorization cache
+     */
+    AuthorizationCache authorizationCache();
+
+    /**
+     * Returns the one-time authorization-code cache view.
+     *
+     * @return authorization-code cache
+     */
+    AuthorizationCodeCache authorizationCodeCache();
 
     /**
      * Returns the project binding loading port.
@@ -65,6 +86,27 @@ public interface SourceServices {
      * @return binding resolver
      */
     BindingResolver bindingResolver();
+
+    /**
+     * Returns the project certificate loading port.
+     *
+     * @return certificate loader
+     */
+    CertificateLoader certificateLoader();
+
+    /**
+     * Returns the framework certificate parser.
+     *
+     * @return certificate parser
+     */
+    CertificateParser certificateParser();
+
+    /**
+     * Returns the project consent lookup and persistence port.
+     *
+     * @return consent service
+     */
+    ConsentService consentService();
 
     /**
      * Returns the project consumer metadata loading port.
@@ -88,6 +130,34 @@ public interface SourceServices {
     ConsumerVerifier consumerVerifier();
 
     /**
+     * Returns the project credential storage port.
+     *
+     * @return credential store
+     */
+    CredentialStore credentialStore();
+
+    /**
+     * Returns the device-authorization cache view.
+     *
+     * @return device-code cache
+     */
+    DeviceCodeCache deviceCodeCache();
+
+    /**
+     * Returns the exact immutable Blueprint entry bound to this Source service view.
+     *
+     * @return current Source Blueprint entry
+     */
+    Blueprint.SourceEntry entry();
+
+    /**
+     * Returns the executor assigned to asynchronous Source work.
+     *
+     * @return Source executor
+     */
+    Executor executor();
+
+    /**
      * Returns the project federation relation loader.
      *
      * @return federation relation loader
@@ -102,25 +172,11 @@ public interface SourceServices {
     FederationParser federationParser();
 
     /**
-     * Returns the project secret loading port.
+     * Returns the issued ID Token logout-binding cache.
      *
-     * @return secret loader
+     * @return issued ID Token binding cache
      */
-    SecretLoader secretLoader();
-
-    /**
-     * Returns the framework secret parser.
-     *
-     * @return secret parser
-     */
-    SecretParser secretParser();
-
-    /**
-     * Returns the project credential storage port.
-     *
-     * @return credential store
-     */
-    CredentialStore credentialStore();
+    IdTokenCache idTokenCache();
 
     /**
      * Returns the project cryptographic key loading port.
@@ -137,32 +193,32 @@ public interface SourceServices {
     KeyParser keyParser();
 
     /**
-     * Returns the project certificate loading port.
+     * Returns the one-time nonce cache view.
      *
-     * @return certificate loader
+     * @return nonce cache
      */
-    CertificateLoader certificateLoader();
+    NonceCache nonceCache();
 
     /**
-     * Returns the framework certificate parser.
+     * Returns immutable security limits applied to Source execution.
      *
-     * @return certificate parser
+     * @return immutable protocol security policies
      */
-    CertificateParser certificateParser();
+    Policies policies();
 
     /**
-     * Returns the project subject-attribute loading port.
+     * Returns the refresh-token family cache view.
      *
-     * @return attribute loader
+     * @return refresh-token cache
      */
-    AttributeLoader attributeLoader();
+    RefreshTokenCache refreshTokenCache();
 
     /**
-     * Returns the framework subject-attribute parser.
+     * Returns the protocol replay-prevention cache view.
      *
-     * @return attribute parser
+     * @return replay cache
      */
-    AttributeParser attributeParser();
+    ReplayCache replayCache();
 
     /**
      * Returns the project protected-resource loading port.
@@ -179,53 +235,18 @@ public interface SourceServices {
     ResourceParser resourceParser();
 
     /**
-     * Returns the callback correlation cache view.
+     * Returns the project secret loading port.
      *
-     * @return state cache
+     * @return secret loader
      */
-    StateCache stateCache();
+    SecretLoader secretLoader();
 
     /**
-     * Returns the one-time nonce cache view.
+     * Returns the framework secret parser.
      *
-     * @return nonce cache
+     * @return secret parser
      */
-    NonceCache nonceCache();
-
-    /**
-     * Returns the one-time authorization-code cache view.
-     *
-     * @return authorization-code cache
-     */
-    AuthorizationCodeCache authorizationCodeCache();
-
-    /**
-     * Returns the device-authorization cache view.
-     *
-     * @return device-code cache
-     */
-    DeviceCodeCache deviceCodeCache();
-
-    /**
-     * Returns the authoritative authorization lifecycle cache view.
-     *
-     * @return authorization cache
-     */
-    AuthorizationCache authorizationCache();
-
-    /**
-     * Returns the access-token validation cache view.
-     *
-     * @return access-token cache
-     */
-    AccessTokenCache accessTokenCache();
-
-    /**
-     * Returns the refresh-token family cache view.
-     *
-     * @return refresh-token cache
-     */
-    RefreshTokenCache refreshTokenCache();
+    SecretParser secretParser();
 
     /**
      * Returns the authentication Session cache view.
@@ -235,27 +256,6 @@ public interface SourceServices {
     SessionCache sessionCache();
 
     /**
-     * Returns the issued ID Token logout-binding cache.
-     *
-     * @return issued ID Token binding cache
-     */
-    IdTokenCache idTokenCache();
-
-    /**
-     * Returns the protocol replay-prevention cache view.
-     *
-     * @return replay cache
-     */
-    ReplayCache replayCache();
-
-    /**
-     * Returns the project consent lookup and persistence port.
-     *
-     * @return consent service
-     */
-    ConsentService consentService();
-
-    /**
      * Returns the framework authentication Session coordinator.
      *
      * @return Session worker
@@ -263,10 +263,10 @@ public interface SourceServices {
     SessionWorker sessionWorker();
 
     /**
-     * Returns immutable security limits applied to Source execution.
+     * Returns the callback correlation cache view.
      *
-     * @return immutable protocol security policies
+     * @return state cache
      */
-    Policies policies();
+    StateCache stateCache();
 
 }

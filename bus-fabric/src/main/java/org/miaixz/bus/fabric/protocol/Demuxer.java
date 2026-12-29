@@ -81,60 +81,28 @@ public class Demuxer implements Handler {
     }
 
     /**
-     * Creates a demuxer builder.
+     * Forwards a session close event to all configured targets.
      *
-     * @return a new demuxer builder
+     * @param session session that was closed
      */
-    public static Builder builder() {
-        return new Builder();
-    }
-
-    /**
-     * Validates required references.
-     *
-     * @param value reference to validate
-     * @param name  logical field name included in the validation error
-     * @param <T>   reference type
-     * @return the validated non-null reference
-     * @throws ValidateException if {@code value} is {@code null}
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
-     * Validates a channel token.
-     *
-     * @param value token text to trim and validate
-     * @param name  logical field name included in the validation error
-     * @return trimmed, non-blank, single-line token
-     * @throws ValidateException if the token is blank or contains a line break
-     */
-    private static String validateToken(final String value, final String name) {
-        final String current = value == null ? null : StringKit.trim(value);
-        if (StringKit.isBlank(current) || StringKit.containsAny(current, Symbol.C_CR, Symbol.C_LF)) {
-            throw new ValidateException(name + " must be non-blank and single-line");
+    @Override
+    public void closed(final Session session) {
+        for (final Handler handler : targets()) {
+            handler.closed(session);
         }
-        return current;
     }
 
     /**
-     * Adapts a UTF-8 text consumer to the message handler used by both socket transports.
+     * Forwards a session failure to all configured targets.
      *
-     * @param consumer text receiver, or {@code null} to discard messages
-     * @return the adapted handler
+     * @param session failed session
+     * @param cause   failure reported by the session
      */
-    public static Handler text(final ConsumerX<String> consumer) {
-        return consumer == null ? noop() : (session, message) -> consumer.accept(message.payload().text(Charset.UTF_8));
-    }
-
-    /**
-     * Returns the shared no-op message handler.
-     *
-     * @return shared handler that ignores received messages
-     */
-    public static Handler noop() {
-        return Instances.get(Demuxer.class.getName() + ".noop", NoopHandler::new);
+    @Override
+    public void failure(final Session session, final Throwable cause) {
+        for (final Handler handler : targets()) {
+            handler.failure(session, cause);
+        }
     }
 
     /**
@@ -160,46 +128,12 @@ public class Demuxer implements Handler {
     }
 
     /**
-     * Forwards a session failure to all configured targets.
+     * Creates a demuxer builder.
      *
-     * @param session failed session
-     * @param cause   failure reported by the session
+     * @return a new demuxer builder
      */
-    @Override
-    public void failure(final Session session, final Throwable cause) {
-        for (final Handler handler : targets()) {
-            handler.failure(session, cause);
-        }
-    }
-
-    /**
-     * Forwards a session close event to all configured targets.
-     *
-     * @param session session that was closed
-     */
-    @Override
-    public void closed(final Session session) {
-        for (final Handler handler : targets()) {
-            handler.closed(session);
-        }
-    }
-
-    /**
-     * Returns immutable channel handlers.
-     *
-     * @return immutable map of channel identifiers to handlers
-     */
-    public Map<String, Handler> handlers() {
-        return handlers;
-    }
-
-    /**
-     * Returns the configured channel header.
-     *
-     * @return header name used for channel lookup
-     */
-    public String channelHeader() {
-        return channelHeader;
+    public static Builder builder() {
+        return new Builder();
     }
 
     /**
@@ -228,6 +162,56 @@ public class Demuxer implements Handler {
     }
 
     /**
+     * Returns the configured channel header.
+     *
+     * @return header name used for channel lookup
+     */
+    public String channelHeader() {
+        return channelHeader;
+    }
+
+    /**
+     * Returns immutable channel handlers.
+     *
+     * @return immutable map of channel identifiers to handlers
+     */
+    public Map<String, Handler> handlers() {
+        return handlers;
+    }
+
+    /**
+     * Returns the shared no-op message handler.
+     *
+     * @return shared handler that ignores received messages
+     */
+    public static Handler noop() {
+        return Instances.get(Demuxer.class.getName() + ".noop", NoopHandler::new);
+    }
+
+    /**
+     * Adapts a UTF-8 text consumer to the message handler used by both socket transports.
+     *
+     * @param consumer text receiver, or {@code null} to discard messages
+     * @return the adapted handler
+     */
+    public static Handler text(final ConsumerX<String> consumer) {
+        return consumer == null ? noop() : (session, message) -> consumer.accept(message.payload().text(Charset.UTF_8));
+    }
+
+    /**
+     * Validates required references.
+     *
+     * @param value reference to validate
+     * @param name  logical field name included in the validation error
+     * @param <T>   reference type
+     * @return the validated non-null reference
+     * @throws ValidateException if {@code value} is {@code null}
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    }
+
+    /**
      * Returns all unique notification targets.
      *
      * @return unique handlers in notification order, including the fallback when configured
@@ -238,6 +222,22 @@ public class Demuxer implements Handler {
             result.add(fallback);
         }
         return result;
+    }
+
+    /**
+     * Validates a channel token.
+     *
+     * @param value token text to trim and validate
+     * @param name  logical field name included in the validation error
+     * @return trimmed, non-blank, single-line token
+     * @throws ValidateException if the token is blank or contains a line break
+     */
+    private static String validateToken(final String value, final String name) {
+        final String current = value == null ? null : StringKit.trim(value);
+        if (StringKit.isBlank(current) || StringKit.containsAny(current, Symbol.C_CR, Symbol.C_LF)) {
+            throw new ValidateException(name + " must be non-blank and single-line");
+        }
+        return current;
     }
 
     /**
@@ -270,6 +270,19 @@ public class Demuxer implements Handler {
          */
         public Builder() {
             // No initialization required.
+        }
+
+        /**
+         * Builds a demuxer.
+         *
+         * @return immutable demuxer configured from this builder
+         * @throws ValidateException if neither a channel handler nor a fallback is configured
+         */
+        public Demuxer build() {
+            Assert.isTrue(
+                    !handlers.isEmpty() || fallback != null,
+                    () -> new ValidateException("Demuxer must declare a channel handler or fallback"));
+            return new Demuxer(handlers, fallback, channelHeader, resolver);
         }
 
         /**
@@ -315,19 +328,6 @@ public class Demuxer implements Handler {
         public Builder resolver(final FunctionX<Message, String> resolver) {
             this.resolver = require(resolver, "Message channel resolver");
             return this;
-        }
-
-        /**
-         * Builds a demuxer.
-         *
-         * @return immutable demuxer configured from this builder
-         * @throws ValidateException if neither a channel handler nor a fallback is configured
-         */
-        public Demuxer build() {
-            Assert.isTrue(
-                    !handlers.isEmpty() || fallback != null,
-                    () -> new ValidateException("Demuxer must declare a channel handler or fallback"));
-            return new Demuxer(handlers, fallback, channelHeader, resolver);
         }
 
     }

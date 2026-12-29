@@ -348,12 +348,13 @@ public enum Protocol {
     }
 
     /**
-     * Checks whether this value identifies a concrete RADIUS wire version.
+     * Returns the canonical protocol name.
      *
-     * @return whether this value selects historic RADIUS or RADIUS/1.1 header semantics
+     * @return The protocol name.
      */
-    public boolean isRadiusVersion() {
-        return this == RADIUS_1_0 || this == RADIUS_1_1;
+    @Override
+    public String toString() {
+        return name;
     }
 
     /**
@@ -560,16 +561,6 @@ public enum Protocol {
     }
 
     /**
-     * Checks if a URL points to the local host (domain or IP), supporting IPv4 and localhost.
-     *
-     * @param url The URL to validate.
-     * @return {@code true} if it is a local host, {@code false} otherwise.
-     */
-    public static boolean isLocalHost(String url) {
-        return StringKit.isEmpty(url) || url.contains(IPv4.LOOPBACK_ADDRESS) || url.contains(Normal.LOCALHOST);
-    }
-
-    /**
      * Checks if a URL is an HTTPS protocol or points to the local host.
      *
      * @param url The URL to validate.
@@ -583,12 +574,22 @@ public enum Protocol {
     }
 
     /**
-     * Checks if the protocol is TCP-based (i.e., not UDP).
+     * Checks if a URL points to the local host (domain or IP), supporting IPv4 and localhost.
      *
-     * @return {@code true} if it is a TCP protocol, {@code false} if it is UDP.
+     * @param url The URL to validate.
+     * @return {@code true} if it is a local host, {@code false} otherwise.
      */
-    public boolean isTcp() {
-        return this != UDP;
+    public static boolean isLocalHost(String url) {
+        return StringKit.isEmpty(url) || url.contains(IPv4.LOOPBACK_ADDRESS) || url.contains(Normal.LOCALHOST);
+    }
+
+    /**
+     * Checks whether this value identifies a concrete RADIUS wire version.
+     *
+     * @return whether this value selects historic RADIUS or RADIUS/1.1 header semantics
+     */
+    public boolean isRadiusVersion() {
+        return this == RADIUS_1_0 || this == RADIUS_1_1;
     }
 
     /**
@@ -602,13 +603,12 @@ public enum Protocol {
     }
 
     /**
-     * Returns the canonical protocol name.
+     * Checks if the protocol is TCP-based (i.e., not UDP).
      *
-     * @return The protocol name.
+     * @return {@code true} if it is a TCP protocol, {@code false} if it is UDP.
      */
-    @Override
-    public String toString() {
-        return name;
+    public boolean isTcp() {
+        return this != UDP;
     }
 
 }

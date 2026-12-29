@@ -31,6 +31,14 @@ import org.miaixz.bus.image.metric.Connection;
 public interface ConnectionMonitor {
 
     /**
+     * Executes the on connection accepted operation.
+     *
+     * @param conn the conn.
+     * @param s    the s.
+     */
+    void onConnectionAccepted(Connection conn, Socket s);
+
+    /**
      * Executes the on connection established operation.
      *
      * @param conn       the conn.
@@ -50,14 +58,6 @@ public interface ConnectionMonitor {
     void onConnectionFailed(Connection conn, Connection remoteConn, Socket s, Throwable e);
 
     /**
-     * Executes the on connection rejected blacklisted operation.
-     *
-     * @param conn the conn.
-     * @param s    the s.
-     */
-    void onConnectionRejectedBlacklisted(Connection conn, Socket s);
-
-    /**
      * Executes the on connection rejected operation.
      *
      * @param conn the conn.
@@ -67,11 +67,11 @@ public interface ConnectionMonitor {
     void onConnectionRejected(Connection conn, Socket s, Throwable e);
 
     /**
-     * Executes the on connection accepted operation.
+     * Executes the on connection rejected blacklisted operation.
      *
      * @param conn the conn.
      * @param s    the s.
      */
-    void onConnectionAccepted(Connection conn, Socket s);
+    void onConnectionRejectedBlacklisted(Connection conn, Socket s);
 
 }

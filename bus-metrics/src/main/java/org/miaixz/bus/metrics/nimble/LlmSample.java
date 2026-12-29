@@ -30,6 +30,13 @@ package org.miaixz.bus.metrics.nimble;
 public interface LlmSample {
 
     /**
+     * Records a call-level error, sets the finish reason to {@code error}, and terminates the sample.
+     *
+     * @param t the throwable
+     */
+    void error(Throwable t);
+
+    /**
      * Call this when the first token arrives. Repeated calls do not replace the first timestamp.
      */
     void recordFirstToken();
@@ -42,12 +49,5 @@ public interface LlmSample {
      * @param finishReason "stop" / "length" / "tool_calls" / "error"
      */
     void stop(int inputTokens, int outputTokens, String finishReason);
-
-    /**
-     * Records a call-level error, sets the finish reason to {@code error}, and terminates the sample.
-     *
-     * @param t the throwable
-     */
-    void error(Throwable t);
 
 }

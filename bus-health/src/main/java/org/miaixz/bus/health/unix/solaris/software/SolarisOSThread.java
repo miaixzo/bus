@@ -115,64 +115,6 @@ public class SolarisOSThread extends AbstractOSThread {
     }
 
     /**
-     * Queries the lwps info.
-     *
-     * @return the query lwps info result
-     */
-    private SolarisLibc.SolarisLwpsInfo queryLwpsInfo() {
-        return PsInfo.queryLwpsInfo(this.getOwningProcessId(), this.getThreadId());
-    }
-
-    /**
-     * Queries the pr usage.
-     *
-     * @return the query pr usage result
-     */
-    private SolarisLibc.SolarisPrUsage queryPrUsage() {
-        return PsInfo.queryPrUsage(this.getOwningProcessId(), this.getThreadId());
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the get name result
-     */
-    @Override
-    public String getName() {
-        return this.name != null ? name : Normal.EMPTY;
-    }
-
-    /**
-     * Returns the thread id.
-     *
-     * @return the get thread id result
-     */
-    @Override
-    public int getThreadId() {
-        return this.threadId;
-    }
-
-    /**
-     * Returns the state.
-     *
-     * @return the get state result
-     */
-    @Override
-    public OSProcess.State getState() {
-        return this.state;
-    }
-
-    /**
-     * Returns the start memory address.
-     *
-     * @return the get start memory address result
-     */
-    @Override
-    public long getStartMemoryAddress() {
-        return this.startMemoryAddress;
-    }
-
-    /**
      * Returns the context switches.
      *
      * @return the get context switches result
@@ -193,23 +135,33 @@ public class SolarisOSThread extends AbstractOSThread {
     }
 
     /**
-     * Returns the user time.
+     * Returns the name.
      *
-     * @return the get user time result
+     * @return the get name result
      */
     @Override
-    public long getUserTime() {
-        return this.userTime;
+    public String getName() {
+        return this.name != null ? name : Normal.EMPTY;
     }
 
     /**
-     * Returns the up time.
+     * Returns the priority.
      *
-     * @return the get up time result
+     * @return the get priority result
      */
     @Override
-    public long getUpTime() {
-        return this.upTime;
+    public int getPriority() {
+        return this.priority;
+    }
+
+    /**
+     * Returns the start memory address.
+     *
+     * @return the get start memory address result
+     */
+    @Override
+    public long getStartMemoryAddress() {
+        return this.startMemoryAddress;
     }
 
     /**
@@ -223,13 +175,43 @@ public class SolarisOSThread extends AbstractOSThread {
     }
 
     /**
-     * Returns the priority.
+     * Returns the state.
      *
-     * @return the get priority result
+     * @return the get state result
      */
     @Override
-    public int getPriority() {
-        return this.priority;
+    public OSProcess.State getState() {
+        return this.state;
+    }
+
+    /**
+     * Returns the thread id.
+     *
+     * @return the get thread id result
+     */
+    @Override
+    public int getThreadId() {
+        return this.threadId;
+    }
+
+    /**
+     * Returns the up time.
+     *
+     * @return the get up time result
+     */
+    @Override
+    public long getUpTime() {
+        return this.upTime;
+    }
+
+    /**
+     * Returns the user time.
+     *
+     * @return the get user time result
+     */
+    @Override
+    public long getUserTime() {
+        return this.userTime;
     }
 
     /**
@@ -268,6 +250,24 @@ public class SolarisOSThread extends AbstractOSThread {
             this.name = Native.toString(info.pr_oldname);
         }
         return true;
+    }
+
+    /**
+     * Queries the lwps info.
+     *
+     * @return the query lwps info result
+     */
+    private SolarisLibc.SolarisLwpsInfo queryLwpsInfo() {
+        return PsInfo.queryLwpsInfo(this.getOwningProcessId(), this.getThreadId());
+    }
+
+    /**
+     * Queries the pr usage.
+     *
+     * @return the query pr usage result
+     */
+    private SolarisLibc.SolarisPrUsage queryPrUsage() {
+        return PsInfo.queryPrUsage(this.getOwningProcessId(), this.getThreadId());
     }
 
 }

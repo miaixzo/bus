@@ -36,36 +36,6 @@ import org.miaixz.bus.core.xyz.ExceptionKit;
 public interface FunctionX<T, R> extends Function<T, R>, Serializable {
 
     /**
-     * Returns a function that always returns its input argument.
-     *
-     * @param <T> The type of the input and output of the function.
-     * @return A function that always returns its input argument.
-     */
-    static <T> FunctionX<T, T> identity() {
-        return t -> t;
-    }
-
-    /**
-     * Returns an identity function that supports type casting.
-     *
-     * @param <T> The type of the input argument.
-     * @param <R> The type of the return value.
-     * @return An identity function with type casting.
-     */
-    static <T, R> FunctionX<T, R> castingIdentity() {
-        return t -> (R) t;
-    }
-
-    /**
-     * Applies this function to the given argument, potentially throwing an exception.
-     *
-     * @param t The function input argument.
-     * @return The function result.
-     * @throws Throwable Any throwable exception that might occur during the operation.
-     */
-    R applying(T t) throws Throwable;
-
-    /**
      * Applies this function to the given argument, automatically handling checked exceptions by wrapping them in a
      * {@link RuntimeException}.
      *
@@ -80,6 +50,36 @@ public interface FunctionX<T, R> extends Function<T, R>, Serializable {
         } catch (final Throwable e) {
             throw ExceptionKit.wrapRuntime(e);
         }
+    }
+
+    /**
+     * Applies this function to the given argument, potentially throwing an exception.
+     *
+     * @param t The function input argument.
+     * @return The function result.
+     * @throws Throwable Any throwable exception that might occur during the operation.
+     */
+    R applying(T t) throws Throwable;
+
+    /**
+     * Returns an identity function that supports type casting.
+     *
+     * @param <T> The type of the input argument.
+     * @param <R> The type of the return value.
+     * @return An identity function with type casting.
+     */
+    static <T, R> FunctionX<T, R> castingIdentity() {
+        return t -> (R) t;
+    }
+
+    /**
+     * Returns a function that always returns its input argument.
+     *
+     * @param <T> The type of the input and output of the function.
+     * @return A function that always returns its input argument.
+     */
+    static <T> FunctionX<T, T> identity() {
+        return t -> t;
     }
 
 }

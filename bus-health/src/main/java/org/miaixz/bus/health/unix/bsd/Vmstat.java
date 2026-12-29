@@ -46,21 +46,21 @@ public final class Vmstat {
     }
 
     /**
-     * Returns a recently sampled summary.
-     *
-     * @return the summary lines
-     */
-    public static List<String> querySummary() {
-        return SUMMARY.get();
-    }
-
-    /**
      * Reads a fresh summary for callers that use a matching native measurement.
      *
      * @return the summary lines
      */
     public static List<String> queryFreshSummary() {
         return Executor.runNative("vmstat -s");
+    }
+
+    /**
+     * Returns a recently sampled summary.
+     *
+     * @return the summary lines
+     */
+    public static List<String> querySummary() {
+        return SUMMARY.get();
     }
 
 }

@@ -37,6 +37,11 @@ import org.miaixz.bus.core.net.Http;
 public record FailureFacts(Source source, Errors.Entry entry, int status, boolean publicEntry) {
 
     /**
+     * Failure signal with no additional classification or protocol status.
+     */
+    public static final FailureFacts UNKNOWN = new FailureFacts(Source.LOCAL, null, 0);
+
+    /**
      * Creates facts for a failure reported by the execution boundary.
      *
      * @param source origin of the failure signal
@@ -46,11 +51,6 @@ public record FailureFacts(Source source, Errors.Entry entry, int status, boolea
     public FailureFacts(Source source, Errors.Entry entry, int status) {
         this(source, entry, status, false);
     }
-
-    /**
-     * Failure signal with no additional classification or protocol status.
-     */
-    public static final FailureFacts UNKNOWN = new FailureFacts(Source.LOCAL, null, 0);
 
     /**
      * Validates the verified status independently of the application code.

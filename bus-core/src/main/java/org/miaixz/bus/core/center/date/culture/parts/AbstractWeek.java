@@ -39,15 +39,6 @@ public abstract class AbstractWeek extends WeekParts {
     }
 
     /**
-     * Gets the abstract month.
-     *
-     * @return the abstract month
-     */
-    public AbstractMonth getAbstractMonth() {
-        throw new UnsupportedOperationException();
-    }
-
-    /**
      * Returns the {@code AbstractWeek} that is the given number of steps from this one.
      *
      * @param n the number of steps
@@ -88,6 +79,15 @@ public abstract class AbstractWeek extends WeekParts {
     @Override
     public String toString() {
         return getAbstractMonth() + getName();
+    }
+
+    /**
+     * Gets the abstract month.
+     *
+     * @return the abstract month
+     */
+    public AbstractMonth getAbstractMonth() {
+        throw new UnsupportedOperationException();
     }
 
 }

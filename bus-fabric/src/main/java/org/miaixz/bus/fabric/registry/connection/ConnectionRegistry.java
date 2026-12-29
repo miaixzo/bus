@@ -91,16 +91,100 @@ public class ConnectionRegistry implements AutoCloseable {
     }
 
     /**
-     * Validates required values.
+     * Atomically prevents new registrations and closes every registered physical connection outside map operations.
      *
-     * @param value reference to validate
-     * @param name  logical reference name included in the validation error
-     * @param <T>   reference type
-     * @return validated non-null reference
-     * @throws ValidateException if {@code value} is {@code null}
+     * @throws InternalException if one or more physical connections cannot be closed; later failures are suppressed
      */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    @Override
+    public void close() {
+        synchronized (closed) {
+            if (!closed.compareAndSet(false, true)) {
+                return;
+            }
+        }
+        InternalException failure = null;
+        for (final Map.Entry<Connection, Registration> entry : registrations.entrySet()) {
+            try {
+                close(entry.getValue().destination, entry.getKey());
+            } catch (final InternalException current) {
+                if (failure == null) {
+                    failure = current;
+                } else {
+                    failure.addSuppressed(current);
+                }
+            }
+        }
+        if (failure != null) {
+            throw failure;
+        }
+    }
+
+    /**
+     * Returns active connections for a destination.
+     *
+     * @param destination destination bucket to snapshot
+     * @return immutable snapshot of that destination's currently observed connections
+     * @throws ValidateException if {@code destination} is {@code null}
+     */
+    public List<Connection> active(final Destination destination) {
+        require(destination, "Connection destination");
+        final List<Connection> bucket = active.get(destination);
+        return bucket == null ? List.of() : List.copyOf(bucket);
+    }
+
+    /**
+     * Cancels active connections by tag.
+     *
+     * @param tag destination or connection identity to match by equality
+     * @return {@code true} when at least one matching registration was removed and closed
+     * @throws InternalException if a matching connection cannot be closed
+     * @throws ValidateException if {@code tag} is {@code null}
+     */
+    public boolean cancel(final Object tag) {
+        require(tag, "Tag");
+        boolean matched = false;
+        for (final Map.Entry<Destination, CopyOnWriteArrayList<Connection>> entry : active.entrySet()) {
+            for (final Connection connection : entry.getValue()) {
+                if (tag.equals(entry.getKey()) || tag.equals(connection)) {
+                    close(entry.getKey(), connection);
+                    matched = true;
+                }
+            }
+        }
+        return matched;
+    }
+
+    /**
+     * Removes and closes a matching connection.
+     *
+     * @param destination destination expected to own the registration
+     * @param connection  registered physical connection to remove and close
+     * @throws InternalException if the removed connection cannot be closed
+     * @throws ValidateException if either argument is {@code null}
+     */
+    public void close(final Destination destination, final Connection connection) {
+        require(destination, "Connection destination");
+        require(connection, "Connection");
+        if (!remove(destination, connection)) {
+            return;
+        }
+        try {
+            connection.close();
+        } catch (final RuntimeException e) {
+            throw new InternalException("Unable to close connection", e);
+        }
+    }
+
+    /**
+     * Returns the stable primitive identifier of a registered connection.
+     *
+     * @param connection physical connection to look up
+     * @return positive identifier, or zero when not registered
+     * @throws ValidateException if {@code connection} is {@code null}
+     */
+    public long id(final Connection connection) {
+        final Registration registration = registrations.get(require(connection, "Connection"));
+        return registration == null ? 0L : registration.id;
     }
 
     /**
@@ -132,27 +216,6 @@ public class ConnectionRegistry implements AutoCloseable {
     }
 
     /**
-     * Removes and closes a matching connection.
-     *
-     * @param destination destination expected to own the registration
-     * @param connection  registered physical connection to remove and close
-     * @throws InternalException if the removed connection cannot be closed
-     * @throws ValidateException if either argument is {@code null}
-     */
-    public void close(final Destination destination, final Connection connection) {
-        require(destination, "Connection destination");
-        require(connection, "Connection");
-        if (!remove(destination, connection)) {
-            return;
-        }
-        try {
-            connection.close();
-        } catch (final RuntimeException e) {
-            throw new InternalException("Unable to close connection", e);
-        }
-    }
-
-    /**
      * Removes a physical connection without performing network I/O.
      *
      * @param destination destination expected to own the registration
@@ -180,31 +243,6 @@ public class ConnectionRegistry implements AutoCloseable {
     }
 
     /**
-     * Returns the stable primitive identifier of a registered connection.
-     *
-     * @param connection physical connection to look up
-     * @return positive identifier, or zero when not registered
-     * @throws ValidateException if {@code connection} is {@code null}
-     */
-    public long id(final Connection connection) {
-        final Registration registration = registrations.get(require(connection, "Connection"));
-        return registration == null ? 0L : registration.id;
-    }
-
-    /**
-     * Returns active connections for a destination.
-     *
-     * @param destination destination bucket to snapshot
-     * @return immutable snapshot of that destination's currently observed connections
-     * @throws ValidateException if {@code destination} is {@code null}
-     */
-    public List<Connection> active(final Destination destination) {
-        require(destination, "Connection destination");
-        final List<Connection> bucket = active.get(destination);
-        return bucket == null ? List.of() : List.copyOf(bucket);
-    }
-
-    /**
      * Returns all active connections.
      *
      * @return immutable map and list copies of connections observed during concurrent traversal
@@ -218,54 +256,16 @@ public class ConnectionRegistry implements AutoCloseable {
     }
 
     /**
-     * Cancels active connections by tag.
+     * Validates required values.
      *
-     * @param tag destination or connection identity to match by equality
-     * @return {@code true} when at least one matching registration was removed and closed
-     * @throws InternalException if a matching connection cannot be closed
-     * @throws ValidateException if {@code tag} is {@code null}
+     * @param value reference to validate
+     * @param name  logical reference name included in the validation error
+     * @param <T>   reference type
+     * @return validated non-null reference
+     * @throws ValidateException if {@code value} is {@code null}
      */
-    public boolean cancel(final Object tag) {
-        require(tag, "Tag");
-        boolean matched = false;
-        for (final Map.Entry<Destination, CopyOnWriteArrayList<Connection>> entry : active.entrySet()) {
-            for (final Connection connection : entry.getValue()) {
-                if (tag.equals(entry.getKey()) || tag.equals(connection)) {
-                    close(entry.getKey(), connection);
-                    matched = true;
-                }
-            }
-        }
-        return matched;
-    }
-
-    /**
-     * Atomically prevents new registrations and closes every registered physical connection outside map operations.
-     *
-     * @throws InternalException if one or more physical connections cannot be closed; later failures are suppressed
-     */
-    @Override
-    public void close() {
-        synchronized (closed) {
-            if (!closed.compareAndSet(false, true)) {
-                return;
-            }
-        }
-        InternalException failure = null;
-        for (final Map.Entry<Connection, Registration> entry : registrations.entrySet()) {
-            try {
-                close(entry.getValue().destination, entry.getKey());
-            } catch (final InternalException current) {
-                if (failure == null) {
-                    failure = current;
-                } else {
-                    failure.addSuppressed(current);
-                }
-            }
-        }
-        if (failure != null) {
-            throw failure;
-        }
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
     /**

@@ -60,15 +60,6 @@ public class Mac implements Serializable {
     }
 
     /**
-     * Gets the MAC algorithm engine.
-     *
-     * @return The MAC algorithm engine.
-     */
-    public org.miaixz.bus.crypto.builtin.digest.mac.Mac getEngine() {
-        return this.engine;
-    }
-
-    /**
      * Generates a digest.
      *
      * @param data    The data to be digested.
@@ -87,6 +78,54 @@ public class Mac implements Serializable {
      */
     public byte[] digest(final String data) {
         return digest(data, Charset.UTF_8);
+    }
+
+    /**
+     * Generates a file digest using the default buffer size, see {@link Normal#_8192}.
+     *
+     * @param file The file to be digested.
+     * @return The digest as a byte array.
+     * @throws CryptoException Caused by IOException.
+     */
+    public byte[] digest(final File file) throws CryptoException {
+        InputStream in = null;
+        try {
+            in = FileKit.getInputStream(file);
+            return digest(in);
+        } finally {
+            IoKit.closeQuietly(in);
+        }
+    }
+
+    /**
+     * Generates a digest.
+     *
+     * @param data The data in bytes.
+     * @return The digest as a byte array.
+     */
+    public byte[] digest(final byte[] data) {
+        return digest(new ByteArrayInputStream(data), -1);
+    }
+
+    /**
+     * Generates a digest using the default buffer size, see {@link Normal#_8192}.
+     *
+     * @param data The {@link InputStream} data stream.
+     * @return The digest as a byte array.
+     */
+    public byte[] digest(final InputStream data) {
+        return digest(data, Normal._8192);
+    }
+
+    /**
+     * Generates a digest.
+     *
+     * @param data         The {@link InputStream} data stream.
+     * @param bufferLength The buffer length. If less than 1, {@link Normal#_8192} will be used as the default.
+     * @return The digest as a byte array.
+     */
+    public byte[] digest(final InputStream data, final int bufferLength) {
+        return this.engine.digest(data, bufferLength);
     }
 
     /**
@@ -135,23 +174,6 @@ public class Mac implements Serializable {
     }
 
     /**
-     * Generates a file digest using the default buffer size, see {@link Normal#_8192}.
-     *
-     * @param file The file to be digested.
-     * @return The digest as a byte array.
-     * @throws CryptoException Caused by IOException.
-     */
-    public byte[] digest(final File file) throws CryptoException {
-        InputStream in = null;
-        try {
-            in = FileKit.getInputStream(file);
-            return digest(in);
-        } finally {
-            IoKit.closeQuietly(in);
-        }
-    }
-
-    /**
      * Generates a file digest and converts it to a hex string using the default buffer size, see {@link Normal#_8192}.
      *
      * @param file The file to be digested.
@@ -159,16 +181,6 @@ public class Mac implements Serializable {
      */
     public String digestHex(final File file) {
         return HexKit.encodeString(digest(file));
-    }
-
-    /**
-     * Generates a digest.
-     *
-     * @param data The data in bytes.
-     * @return The digest as a byte array.
-     */
-    public byte[] digest(final byte[] data) {
-        return digest(new ByteArrayInputStream(data), -1);
     }
 
     /**
@@ -182,16 +194,6 @@ public class Mac implements Serializable {
     }
 
     /**
-     * Generates a digest using the default buffer size, see {@link Normal#_8192}.
-     *
-     * @param data The {@link InputStream} data stream.
-     * @return The digest as a byte array.
-     */
-    public byte[] digest(final InputStream data) {
-        return digest(data, Normal._8192);
-    }
-
-    /**
      * Generates a digest and converts it to a hex string using the default buffer size, see {@link Normal#_8192}.
      *
      * @param data The data to be digested.
@@ -199,17 +201,6 @@ public class Mac implements Serializable {
      */
     public String digestHex(final InputStream data) {
         return HexKit.encodeString(digest(data));
-    }
-
-    /**
-     * Generates a digest.
-     *
-     * @param data         The {@link InputStream} data stream.
-     * @param bufferLength The buffer length. If less than 1, {@link Normal#_8192} will be used as the default.
-     * @return The digest as a byte array.
-     */
-    public byte[] digest(final InputStream data, final int bufferLength) {
-        return this.engine.digest(data, bufferLength);
     }
 
     /**
@@ -224,15 +215,21 @@ public class Mac implements Serializable {
     }
 
     /**
-     * Verifies if the generated digest matches the given digest. Simply compares each byte.
+     * Gets the algorithm.
      *
-     * @param digest          The generated digest.
-     * @param digestToCompare The digest to compare against.
-     * @return Whether they are equal.
-     * @see MessageDigest#isEqual(byte[], byte[])
+     * @return The algorithm.
      */
-    public boolean verify(final byte[] digest, final byte[] digestToCompare) {
-        return MessageDigest.isEqual(digest, digestToCompare);
+    public String getAlgorithm() {
+        return this.engine.getAlgorithm();
+    }
+
+    /**
+     * Gets the MAC algorithm engine.
+     *
+     * @return The MAC algorithm engine.
+     */
+    public org.miaixz.bus.crypto.builtin.digest.mac.Mac getEngine() {
+        return this.engine;
     }
 
     /**
@@ -245,12 +242,15 @@ public class Mac implements Serializable {
     }
 
     /**
-     * Gets the algorithm.
+     * Verifies if the generated digest matches the given digest. Simply compares each byte.
      *
-     * @return The algorithm.
+     * @param digest          The generated digest.
+     * @param digestToCompare The digest to compare against.
+     * @return Whether they are equal.
+     * @see MessageDigest#isEqual(byte[], byte[])
      */
-    public String getAlgorithm() {
-        return this.engine.getAlgorithm();
+    public boolean verify(final byte[] digest, final byte[] digestToCompare) {
+        return MessageDigest.isEqual(digest, digestToCompare);
     }
 
 }

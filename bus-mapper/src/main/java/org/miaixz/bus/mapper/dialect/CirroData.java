@@ -48,6 +48,18 @@ public class CirroData extends AbstractDialect {
     }
 
     /**
+     * Builds paginated SQL using standard {@code LIMIT/OFFSET} syntax.
+     *
+     * @param originalSql the original SQL statement
+     * @param pageable    the requested pagination information
+     * @return the paginated SQL statement
+     */
+    @Override
+    public String buildPaginationSql(String originalSql, Pageable pageable) {
+        return buildPaginatedSql(originalSql, pageable);
+    }
+
+    /**
      * Returns the UPSERT family used by CirroData in this framework.
      *
      * @return {@link Behavior#INSERT_ON_CONFLICT}
@@ -55,53 +67,6 @@ public class CirroData extends AbstractDialect {
     @Override
     public Behavior getUpsertType() {
         return Behavior.INSERT_ON_CONFLICT;
-    }
-
-    /**
-     * Returns the database behavior set advertised by this dialect.
-     *
-     * @return the supported behavior set
-     */
-    @Override
-    public EnumSet<Behavior> types() {
-        return schemaTypes(getUpsertType());
-    }
-
-    /**
-     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
-     *
-     * @param column the mapper column metadata
-     * @return the SQL type descriptor for the column
-     */
-    @Override
-    public SqlTypeDescriptor resolveType(ColumnMeta column) {
-        return postgresqlType(column);
-    }
-
-    /**
-     * Builds the DDL used to change the SQL type of a column.
-     *
-     * @param table        the mapper table metadata
-     * @param column       the mapper column metadata
-     * @param actualColumn the column metadata currently present in the database
-     * @return the generated type-change SQL
-     */
-    @Override
-    public String modifyColumnType(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
-        return postgresqlModifyColumnType(table, column);
-    }
-
-    /**
-     * Builds the DDL used to change the character length of a column.
-     *
-     * @param table        the mapper table metadata
-     * @param column       the mapper column metadata
-     * @param actualColumn the column metadata currently present in the database
-     * @return the generated length-change SQL
-     */
-    @Override
-    public String modifyColumnLength(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
-        return modifyColumnType(table, column, actualColumn);
     }
 
     /**
@@ -114,6 +79,19 @@ public class CirroData extends AbstractDialect {
      */
     @Override
     public String modifyColumnDecimal(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
+        return modifyColumnType(table, column, actualColumn);
+    }
+
+    /**
+     * Builds the DDL used to change the character length of a column.
+     *
+     * @param table        the mapper table metadata
+     * @param column       the mapper column metadata
+     * @param actualColumn the column metadata currently present in the database
+     * @return the generated length-change SQL
+     */
+    @Override
+    public String modifyColumnLength(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
         return modifyColumnType(table, column, actualColumn);
     }
 
@@ -131,6 +109,40 @@ public class CirroData extends AbstractDialect {
     }
 
     /**
+     * Builds the DDL used to change the SQL type of a column.
+     *
+     * @param table        the mapper table metadata
+     * @param column       the mapper column metadata
+     * @param actualColumn the column metadata currently present in the database
+     * @return the generated type-change SQL
+     */
+    @Override
+    public String modifyColumnType(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
+        return postgresqlModifyColumnType(table, column);
+    }
+
+    /**
+     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
+     *
+     * @param column the mapper column metadata
+     * @return the SQL type descriptor for the column
+     */
+    @Override
+    public SqlTypeDescriptor resolveType(ColumnMeta column) {
+        return postgresqlType(column);
+    }
+
+    /**
+     * Returns the database behavior set advertised by this dialect.
+     *
+     * @return the supported behavior set
+     */
+    @Override
+    public EnumSet<Behavior> types() {
+        return schemaTypes(getUpsertType());
+    }
+
+    /**
      * Builds the dialect-specific DDL used to replace or modify a column definition.
      *
      * @param table  the mapper table metadata
@@ -140,18 +152,6 @@ public class CirroData extends AbstractDialect {
     @Override
     protected String modifyColumn(TableMeta table, ColumnMeta column) {
         return modifyColumnType(table, column, null);
-    }
-
-    /**
-     * Builds paginated SQL using standard {@code LIMIT/OFFSET} syntax.
-     *
-     * @param originalSql the original SQL statement
-     * @param pageable    the requested pagination information
-     * @return the paginated SQL statement
-     */
-    @Override
-    public String buildPaginationSql(String originalSql, Pageable pageable) {
-        return buildPaginatedSql(originalSql, pageable);
     }
 
 }

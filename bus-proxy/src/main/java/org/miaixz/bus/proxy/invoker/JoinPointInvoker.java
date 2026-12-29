@@ -51,14 +51,14 @@ public class JoinPointInvoker implements ProxyChain {
     }
 
     /**
-     * Gets the proxy instance that the method was invoked on.
+     * Gets the array of arguments that were passed to the method.
      *
-     * @return The proxy instance.
+     * @return The method arguments.
      */
 
     @Override
-    public Object getProxy() {
-        return invocation.getProxy();
+    public Object[] getArguments() {
+        return invocation.getArguments();
     }
 
     /**
@@ -73,14 +73,26 @@ public class JoinPointInvoker implements ProxyChain {
     }
 
     /**
-     * Gets the array of arguments that were passed to the method.
+     * Gets the names of the method parameters. Note: This implementation returns the argument values, not their names.
      *
-     * @return The method arguments.
+     * @return An array of parameter values.
      */
 
     @Override
-    public Object[] getArguments() {
-        return invocation.getArguments();
+    public Object[] getNames() {
+        // This implementation returns the argument values, not their names.
+        return getArguments();
+    }
+
+    /**
+     * Gets the proxy instance that the method was invoked on.
+     *
+     * @return The proxy instance.
+     */
+
+    @Override
+    public Object getProxy() {
+        return invocation.getProxy();
     }
 
     /**
@@ -93,18 +105,6 @@ public class JoinPointInvoker implements ProxyChain {
     @Override
     public Object proceed() throws Throwable {
         return invocation.proceed();
-    }
-
-    /**
-     * Gets the names of the method parameters. Note: This implementation returns the argument values, not their names.
-     *
-     * @return An array of parameter values.
-     */
-
-    @Override
-    public Object[] getNames() {
-        // This implementation returns the argument values, not their names.
-        return getArguments();
     }
 
     /**

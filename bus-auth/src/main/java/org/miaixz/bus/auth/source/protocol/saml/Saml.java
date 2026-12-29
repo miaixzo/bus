@@ -66,21 +66,21 @@ public class Saml {
     }
 
     /**
-     * Creates the server-side SAML driver.
-     *
-     * @return new SAML Server driver
-     */
-    public static SourceDriver<SamlServerOptions> server() {
-        return new SamlServerDriver();
-    }
-
-    /**
      * Creates the client-side SAML driver.
      *
      * @return new SAML Client driver
      */
     public static SourceDriver<SamlClientOptions> client() {
         return new SamlClientDriver();
+    }
+
+    /**
+     * Creates the server-side SAML driver.
+     *
+     * @return new SAML Server driver
+     */
+    public static SourceDriver<SamlServerOptions> server() {
+        return new SamlServerDriver();
     }
 
     /**

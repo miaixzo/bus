@@ -79,6 +79,74 @@ public class DeflaterSink implements Sink {
     }
 
     /**
+     * Closes this sink, finishes the compression, and releases any system resources associated with the deflater and
+     * the underlying sink.
+     *
+     * @throws IOException If an I/O error occurs during the close operation.
+     */
+    @Override
+    public void close() throws IOException {
+        if (closed)
+            return;
+        Throwable thrown = null;
+        try {
+            finishDeflate();
+        } catch (Throwable e) {
+            thrown = e;
+        }
+        try {
+            deflater.end();
+        } catch (Throwable e) {
+            if (thrown == null)
+                thrown = e;
+        }
+        try {
+            sink.close();
+        } catch (Throwable e) {
+            if (thrown == null)
+                thrown = e;
+        }
+        closed = true;
+        if (thrown != null)
+            IoKit.sneakyRethrow(thrown);
+    }
+
+    /**
+     * Flushes any buffered data to the underlying sink, performing a synchronous flush on the deflater to ensure all
+     * pending data is compressed and written.
+     *
+     * @throws IOException If an I/O error occurs during the flush operation.
+     */
+    @Override
+    public void flush() throws IOException {
+        if (closed)
+            throw new IllegalStateException("closed");
+        deflate(true);
+        sink.flush();
+    }
+
+    /**
+     * Returns the timeout for the underlying sink.
+     *
+     * @return The timeout object associated with the underlying sink.
+     */
+    @Override
+    public Timeout timeout() {
+        return sink.timeout();
+    }
+
+    /**
+     * Returns a string representation of this {@code DeflaterSink}. The string representation includes the class name
+     * and the string representation of the underlying sink.
+     *
+     * @return A string representation of this object.
+     */
+    @Override
+    public String toString() {
+        return "DeflaterSink(" + sink + Symbol.PARENTHESE_RIGHT;
+    }
+
+    /**
      * Writes {@code byteCount} bytes from {@code source} to this sink, compressing them before writing to the
      * underlying sink.
      *
@@ -107,6 +175,17 @@ public class DeflaterSink implements Sink {
             }
             byteCount -= toDeflate;
         }
+    }
+
+    /**
+     * Finishes the compression process, writing any remaining compressed data to the sink. This method should be called
+     * before closing the sink to ensure all data is written.
+     *
+     * @throws IOException If an I/O error occurs during the compression or write operation.
+     */
+    void finishDeflate() throws IOException {
+        deflater.finish();
+        deflate(false);
     }
 
     /**
@@ -146,85 +225,6 @@ public class DeflaterSink implements Sink {
                 throw new IOException("Deflater stalled without making progress");
             }
         }
-    }
-
-    /**
-     * Flushes any buffered data to the underlying sink, performing a synchronous flush on the deflater to ensure all
-     * pending data is compressed and written.
-     *
-     * @throws IOException If an I/O error occurs during the flush operation.
-     */
-    @Override
-    public void flush() throws IOException {
-        if (closed)
-            throw new IllegalStateException("closed");
-        deflate(true);
-        sink.flush();
-    }
-
-    /**
-     * Finishes the compression process, writing any remaining compressed data to the sink. This method should be called
-     * before closing the sink to ensure all data is written.
-     *
-     * @throws IOException If an I/O error occurs during the compression or write operation.
-     */
-    void finishDeflate() throws IOException {
-        deflater.finish();
-        deflate(false);
-    }
-
-    /**
-     * Closes this sink, finishes the compression, and releases any system resources associated with the deflater and
-     * the underlying sink.
-     *
-     * @throws IOException If an I/O error occurs during the close operation.
-     */
-    @Override
-    public void close() throws IOException {
-        if (closed)
-            return;
-        Throwable thrown = null;
-        try {
-            finishDeflate();
-        } catch (Throwable e) {
-            thrown = e;
-        }
-        try {
-            deflater.end();
-        } catch (Throwable e) {
-            if (thrown == null)
-                thrown = e;
-        }
-        try {
-            sink.close();
-        } catch (Throwable e) {
-            if (thrown == null)
-                thrown = e;
-        }
-        closed = true;
-        if (thrown != null)
-            IoKit.sneakyRethrow(thrown);
-    }
-
-    /**
-     * Returns the timeout for the underlying sink.
-     *
-     * @return The timeout object associated with the underlying sink.
-     */
-    @Override
-    public Timeout timeout() {
-        return sink.timeout();
-    }
-
-    /**
-     * Returns a string representation of this {@code DeflaterSink}. The string representation includes the class name
-     * and the string representation of the underlying sink.
-     *
-     * @return A string representation of this object.
-     */
-    @Override
-    public String toString() {
-        return "DeflaterSink(" + sink + Symbol.PARENTHESE_RIGHT;
     }
 
 }

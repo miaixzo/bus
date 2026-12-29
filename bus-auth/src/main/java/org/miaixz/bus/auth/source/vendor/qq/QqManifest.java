@@ -223,6 +223,69 @@ public class QqManifest implements VendorManifest<QqOptions> {
     }
 
     /**
+     * Returns the one-time QQ client form with its optional UnionID preference.
+     *
+     * @param variant exact QQ variant whose form is requested
+     * @return immutable QQ client configuration form
+     */
+    @Override
+    public Scheme.Form form(final Vendor.Variant variant) {
+        final VendorManifest.Variant selected = variant(variant);
+        return OPEN.equals(variant) ? VendorManifest.Forms.extended(
+                selected,
+                List.of(VendorManifest.Forms.field("preferUnionId", "Prefer UnionID", Scheme.Form.Type.BOOLEAN, false)))
+                : VendorManifest.Forms.common(selected);
+    }
+
+    /**
+     * Returns non-sensitive QQ presentation metadata.
+     *
+     * @return immutable QQ management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("QQ", "QQ Open Platform and Mini Program authentication", "qq");
+    }
+
+    /**
+     * Resolves the unique selected QQ variant.
+     *
+     * @param variant requested QQ variant
+     * @return exact immutable manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (OPEN.equals(variant)) {
+            return OPEN_VARIANT;
+        }
+        if (MINI_PROGRAM.equals(variant)) {
+            return MINI_VARIANT;
+        }
+        throw new ValidateException("QQ Vendor variant is not supported");
+    }
+
+    /**
+     * Returns both QQ variants in stable management order.
+     *
+     * @return open then mini-program manifests
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(OPEN_VARIANT, MINI_VARIANT);
+    }
+
+    /**
+     * Returns the stable QQ routing identifier.
+     *
+     * @return QQ platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Creates one immutable registered QQ wire deviation.
      *
      * @param operation    affected operation
@@ -244,69 +307,6 @@ public class QqManifest implements VendorManifest<QqOptions> {
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
                 method, enveloped);
-    }
-
-    /**
-     * Returns the one-time QQ client form with its optional UnionID preference.
-     *
-     * @param variant exact QQ variant whose form is requested
-     * @return immutable QQ client configuration form
-     */
-    @Override
-    public Scheme.Form form(final Vendor.Variant variant) {
-        final VendorManifest.Variant selected = variant(variant);
-        return OPEN.equals(variant) ? VendorManifest.Forms.extended(
-                selected,
-                List.of(VendorManifest.Forms.field("preferUnionId", "Prefer UnionID", Scheme.Form.Type.BOOLEAN, false)))
-                : VendorManifest.Forms.common(selected);
-    }
-
-    /**
-     * Returns the stable QQ routing identifier.
-     *
-     * @return QQ platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive QQ presentation metadata.
-     *
-     * @return immutable QQ management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("QQ", "QQ Open Platform and Mini Program authentication", "qq");
-    }
-
-    /**
-     * Returns both QQ variants in stable management order.
-     *
-     * @return open then mini-program manifests
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(OPEN_VARIANT, MINI_VARIANT);
-    }
-
-    /**
-     * Resolves the unique selected QQ variant.
-     *
-     * @param variant requested QQ variant
-     * @return exact immutable manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (OPEN.equals(variant)) {
-            return OPEN_VARIANT;
-        }
-        if (MINI_PROGRAM.equals(variant)) {
-            return MINI_VARIANT;
-        }
-        throw new ValidateException("QQ Vendor variant is not supported");
     }
 
 }

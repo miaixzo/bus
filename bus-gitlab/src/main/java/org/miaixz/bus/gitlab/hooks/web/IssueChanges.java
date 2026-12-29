@@ -51,6 +51,16 @@ public class IssueChanges extends EventChanges {
     }
 
     /**
+     * Returns the confidential.
+     *
+     * @return the result
+     */
+
+    public ChangeContainer<Boolean> getConfidential() {
+        return confidential;
+    }
+
+    /**
      * Returns the due date.
      *
      * @return the result
@@ -61,23 +71,13 @@ public class IssueChanges extends EventChanges {
     }
 
     /**
-     * Sets the due date.
-     *
-     * @param dueDate the due date value
-     */
-
-    public void setDueDate(ChangeContainer<Date> dueDate) {
-        this.dueDate = dueDate;
-    }
-
-    /**
-     * Returns the confidential.
+     * Returns the heath status.
      *
      * @return the result
      */
 
-    public ChangeContainer<Boolean> getConfidential() {
-        return confidential;
+    public ChangeContainer<String> getHeathStatus() {
+        return heathStatus;
     }
 
     /**
@@ -91,13 +91,13 @@ public class IssueChanges extends EventChanges {
     }
 
     /**
-     * Returns the heath status.
+     * Sets the due date.
      *
-     * @return the result
+     * @param dueDate the due date value
      */
 
-    public ChangeContainer<String> getHeathStatus() {
-        return heathStatus;
+    public void setDueDate(ChangeContainer<Date> dueDate) {
+        this.dueDate = dueDate;
     }
 
     /**

@@ -97,43 +97,10 @@ public class HL7Pdq extends Device {
     }
 
     /**
-     * Counts the number of query parameters in an iterator. Query parameters are identified by a leading '@' character.
-     *
-     * @param args The iterator of string arguments.
-     * @return The number of query parameters found.
+     * Closes the MLLP connection.
      */
-    private static int countQueryParams(Iterator<String> args) {
-        int count = 0;
-        while (args.hasNext() && args.next().charAt(0) == Symbol.C_AT)
-            count++;
-        return count;
-    }
-
-    /**
-     * Sets the MLLP release protocol to be used.
-     *
-     * @param mllpRelease The MLLP release version.
-     */
-    public void setMLLPRelease(MLLPRelease mllpRelease) {
-        this.mllpRelease = mllpRelease;
-    }
-
-    /**
-     * Gets the configured sending application and facility.
-     *
-     * @return The sending application string.
-     */
-    public String getSendingApplication() {
-        return sendingApplication;
-    }
-
-    /**
-     * Sets the sending application and facility.
-     *
-     * @param sendingApplication The sending application string (e.g., "APP^FACILITY").
-     */
-    public void setSendingApplication(String sendingApplication) {
-        this.sendingApplication = sendingApplication;
+    public void close() {
+        conn.close(sock);
     }
 
     /**
@@ -146,21 +113,12 @@ public class HL7Pdq extends Device {
     }
 
     /**
-     * Sets the receiving application and facility.
+     * Gets the configured sending application and facility.
      *
-     * @param receivingApplication The receiving application string (e.g., "APP^FACILITY").
+     * @return The sending application string.
      */
-    public void setReceivingApplication(String receivingApplication) {
-        this.receivingApplication = receivingApplication;
-    }
-
-    /**
-     * Sets the character set to be used for encoding the HL7 message. This value will be placed in the MSH-18 field.
-     *
-     * @param charset The name of the character set.
-     */
-    public void setCharacterSet(String charset) {
-        this.charset = charset;
+    public String getSendingApplication() {
+        return sendingApplication;
     }
 
     /**
@@ -174,13 +132,6 @@ public class HL7Pdq extends Device {
         sock = conn.connect(remote);
         sock.setSoTimeout(conn.getResponseTimeout());
         mllp = new MLLPConnection(sock, mllpRelease);
-    }
-
-    /**
-     * Closes the MLLP connection.
-     */
-    public void close() {
-        conn.close(sock);
     }
 
     /**
@@ -199,6 +150,55 @@ public class HL7Pdq extends Device {
         mllp.writeMessage(qbp.getBytes(charset));
         if (mllp.readMessage() == null)
             throw new IOException("Connection closed by receiver");
+    }
+
+    /**
+     * Sets the character set to be used for encoding the HL7 message. This value will be placed in the MSH-18 field.
+     *
+     * @param charset The name of the character set.
+     */
+    public void setCharacterSet(String charset) {
+        this.charset = charset;
+    }
+
+    /**
+     * Sets the MLLP release protocol to be used.
+     *
+     * @param mllpRelease The MLLP release version.
+     */
+    public void setMLLPRelease(MLLPRelease mllpRelease) {
+        this.mllpRelease = mllpRelease;
+    }
+
+    /**
+     * Sets the receiving application and facility.
+     *
+     * @param receivingApplication The receiving application string (e.g., "APP^FACILITY").
+     */
+    public void setReceivingApplication(String receivingApplication) {
+        this.receivingApplication = receivingApplication;
+    }
+
+    /**
+     * Sets the sending application and facility.
+     *
+     * @param sendingApplication The sending application string (e.g., "APP^FACILITY").
+     */
+    public void setSendingApplication(String sendingApplication) {
+        this.sendingApplication = sendingApplication;
+    }
+
+    /**
+     * Counts the number of query parameters in an iterator. Query parameters are identified by a leading '@' character.
+     *
+     * @param args The iterator of string arguments.
+     * @return The number of query parameters found.
+     */
+    private static int countQueryParams(Iterator<String> args) {
+        int count = 0;
+        while (args.hasNext() && args.next().charAt(0) == Symbol.C_AT)
+            count++;
+        return count;
     }
 
 }

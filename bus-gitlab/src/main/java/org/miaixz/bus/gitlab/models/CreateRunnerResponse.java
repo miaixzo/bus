@@ -58,6 +58,17 @@ public class CreateRunnerResponse implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the id.
      *
      * @return the result
@@ -65,16 +76,6 @@ public class CreateRunnerResponse implements Serializable {
 
     public Long getId() {
         return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
     }
 
     /**
@@ -88,16 +89,6 @@ public class CreateRunnerResponse implements Serializable {
     }
 
     /**
-     * Sets the token.
-     *
-     * @param token the token value
-     */
-
-    public void setToken(String token) {
-        this.token = token;
-    }
-
-    /**
      * Returns the token expires at.
      *
      * @return the result
@@ -108,6 +99,26 @@ public class CreateRunnerResponse implements Serializable {
     }
 
     /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the token.
+     *
+     * @param token the token value
+     */
+
+    public void setToken(String token) {
+        this.token = token;
+    }
+
+    /**
      * Sets the token expires at.
      *
      * @param tokenExpiresAt the token expires at value
@@ -115,17 +126,6 @@ public class CreateRunnerResponse implements Serializable {
 
     public void setTokenExpiresAt(Date tokenExpiresAt) {
         this.tokenExpiresAt = tokenExpiresAt;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

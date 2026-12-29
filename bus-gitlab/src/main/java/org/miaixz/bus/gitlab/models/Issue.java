@@ -46,6 +46,17 @@ public class Issue extends AbstractIssue {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the subscribed.
      *
      * @return the result
@@ -63,17 +74,6 @@ public class Issue extends AbstractIssue {
 
     public void setSubscribed(Boolean subscribed) {
         this.subscribed = subscribed;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

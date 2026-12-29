@@ -121,100 +121,39 @@ public class DnsDnssecChainValidator {
     }
 
     /**
-     * Creates an authenticated response.
+     * Validates a decoded DNSSEC response against the configured chain policy.
      *
      * @param query   original query
      * @param decoded decoded response
-     * @return authenticated DNS response
+     * @return DNS response with AD set only for secure validated data
      */
-    private static DnsResponse authenticated(final DnsQuery query, final DnsDecodedResponse decoded) {
-        return new DnsResponse(query, decoded.responseCode(), false, true, decoded.truncated(), decoded.answers(),
-                decoded.authorities(), decoded.additionals(), true, null);
-    }
-
-    /**
-     * Returns whether decoded sections contain DNSSEC material.
-     *
-     * @param decoded decoded response
-     * @return true when DNSSEC records or AD are present
-     */
-    private static boolean containsDnssecMaterial(final DnsDecodedResponse decoded) {
-        return containsDnssecMaterial(decoded.answers()) || containsDnssecMaterial(decoded.authorities())
-                || containsDnssecMaterial(decoded.additionals()) || decoded.authenticData();
-    }
-
-    /**
-     * Returns whether records contain DNSSEC material.
-     *
-     * @param records records to scan
-     * @return true when DNSSEC material exists
-     */
-    private static boolean containsDnssecMaterial(final List<DnsRecord> records) {
-        for (final DnsRecord record : records) {
-            if (dnssecType(record.typeCode())) {
-                return true;
-            }
+    public DnsResponse validate(final DnsQuery query, final DnsDecodedResponse decoded) {
+        if (query == null) {
+            throw new ValidateException("DNSSEC chain query must not be null");
         }
-        return false;
-    }
-
-    /**
-     * Returns whether a type code is DNSSEC material.
-     *
-     * @param typeCode record type code
-     * @return true when the type is DNSSEC related
-     */
-    private static boolean dnssecType(final int typeCode) {
-        return typeCode == DnsRecordType.RRSIG.code() || typeCode == DnsRecordType.DNSKEY.code()
-                || typeCode == DnsRecordType.DS.code() || typeCode == DnsRecordType.NSEC.code()
-                || typeCode == DnsRecordType.NSEC3.code() || typeCode == DnsRecordType.NSEC3PARAM.code();
-    }
-
-    /**
-     * Returns all response records.
-     *
-     * @param decoded decoded response
-     * @return response records
-     */
-    private static List<DnsRecord> records(final DnsDecodedResponse decoded) {
-        final ArrayList<DnsRecord> records = new ArrayList<>();
-        records.addAll(decoded.answers());
-        records.addAll(decoded.authorities());
-        records.addAll(decoded.additionals());
-        return List.copyOf(records);
-    }
-
-    /**
-     * Filters records by type.
-     *
-     * @param records source records
-     * @param type    desired type
-     * @return records of the desired type
-     */
-    private static List<DnsRecord> recordsOfType(final List<DnsRecord> records, final DnsRecordType type) {
-        final ArrayList<DnsRecord> result = new ArrayList<>();
-        for (final DnsRecord record : records) {
-            if (record.typeCode() == type.code()) {
-                result.add(record);
-            }
+        if (decoded == null) {
+            throw new ValidateException("DNSSEC chain response must not be null");
         }
-        return List.copyOf(result);
-    }
-
-    /**
-     * Returns whether all DNSSEC algorithms in records are enabled.
-     *
-     * @param records response records
-     * @return true when every algorithm is supported
-     */
-    private static boolean algorithmsEnabled(final List<DnsRecord> records) {
-        for (final DnsRecord record : records) {
-            final int algorithm = algorithm(record);
-            if (algorithm >= 0 && !DnsDnssecValidator.algorithmEnabled(algorithm)) {
-                return false;
-            }
+        if (query.checkingDisabled() || !query.dnssecOk() || !containsDnssecMaterial(decoded)) {
+            return decoded.toResponse(query);
         }
-        return true;
+        final Instant now = Instant.now(clock);
+        try {
+            if (validationCache.containsResponse(decoded, now)) {
+                return authenticated(query, decoded);
+            }
+            if (nsecProofValidator.negativeResponse(decoded) && !provesNegative(decoded, now)) {
+                return DnsResponse.empty(query, DnsResponseCode.SERVFAIL, false);
+            }
+            if (!secure(decoded, now)) {
+                return insecure(query, decoded, now);
+            }
+            validationCache.putResponseSuccess(decoded, now);
+            cacheSectionResults(decoded, now);
+            return authenticated(query, decoded);
+        } catch (final RuntimeException e) {
+            return DnsResponse.empty(query, DnsResponseCode.SERVFAIL, false);
+        }
     }
 
     /**
@@ -238,15 +177,15 @@ public class DnsDnssecChainValidator {
     }
 
     /**
-     * Returns whether every signature is currently valid.
+     * Returns whether all DNSSEC algorithms in records are enabled.
      *
-     * @param records records to inspect
-     * @param now     current instant
-     * @return true when all signatures are inside their windows
+     * @param records response records
+     * @return true when every algorithm is supported
      */
-    private static boolean signaturesCurrent(final List<DnsRecord> records, final Instant now) {
+    private static boolean algorithmsEnabled(final List<DnsRecord> records) {
         for (final DnsRecord record : records) {
-            if (record.typeCode() == DnsRecordType.RRSIG.code() && !DnsDnssecValidator.signatureCurrent(record, now)) {
+            final int algorithm = algorithm(record);
+            if (algorithm >= 0 && !DnsDnssecValidator.algorithmEnabled(algorithm)) {
                 return false;
             }
         }
@@ -254,159 +193,79 @@ public class DnsDnssecChainValidator {
     }
 
     /**
-     * Returns whether a DNSKEY trust anchor matches a carried DNSKEY.
+     * Creates an authenticated response.
      *
-     * @param trustAnchor DNSKEY trust anchor
-     * @param dnskeys     DNSKEY records
-     * @return true when matched
+     * @param query   original query
+     * @param decoded decoded response
+     * @return authenticated DNS response
      */
-    private static boolean dnskeyAnchorMatches(final DnsTrustAnchor trustAnchor, final List<DnsRecord> dnskeys) {
-        for (final DnsRecord dnskey : dnskeys) {
-            if (dnskey.name().equals(trustAnchor.name()) && dnskey.typeCode() == DnsRecordType.DNSKEY.code()
-                    && Arrays.equals(dnskey.wireData(), trustAnchor.data().wireData())) {
-                return true;
-            }
-        }
-        return false;
+    private static DnsResponse authenticated(final DnsQuery query, final DnsDecodedResponse decoded) {
+        return new DnsResponse(query, decoded.responseCode(), false, true, decoded.truncated(), decoded.answers(),
+                decoded.authorities(), decoded.additionals(), true, null);
     }
 
     /**
-     * Returns whether a DS trust anchor matches a carried DS record.
+     * Caches one validation-result kind.
      *
-     * @param trustAnchor DS trust anchor
-     * @param dsRecords   DS records
-     * @return true when matched
+     * @param kind    validation cache kind
+     * @param owner   owner name
+     * @param type    record type code
+     * @param records validated records
+     * @param now     current instant
      */
-    private static boolean dsAnchorMatches(final DnsTrustAnchor trustAnchor, final List<DnsRecord> dsRecords) {
-        for (final DnsRecord ds : dsRecords) {
-            if (ds.name().equals(trustAnchor.name()) && Arrays.equals(ds.wireData(), trustAnchor.data().wireData())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Returns whether a DNSKEY validates against a DS trust anchor.
-     *
-     * @param trustAnchor DS trust anchor
-     * @param dnskeys     DNSKEY records
-     * @return true when matched
-     */
-    private static boolean dnskeyMatchesDsAnchor(final DnsTrustAnchor trustAnchor, final List<DnsRecord> dnskeys) {
-        for (final DnsRecord dnskey : dnskeys) {
-            if (dnskeyMatchesDs(
-                    dnskey,
-                    trustAnchor.name(),
-                    trustAnchor.algorithm(),
-                    trustAnchor.keyTag(),
-                    trustAnchor.digestType(),
-                    trustAnchor.data().wireData())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Returns whether carried DS records validate carried DNSKEY records.
-     *
-     * @param dnskeys   DNSKEY records
-     * @param dsRecords DS records
-     * @return true when no DS is present or every DS can match a DNSKEY
-     */
-    private static boolean dsDigestValid(final List<DnsRecord> dnskeys, final List<DnsRecord> dsRecords) {
-        for (final DnsRecord ds : dsRecords) {
-            if (!dsMatchesAnyKey(ds, dnskeys)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Returns whether one DS record matches any DNSKEY.
-     *
-     * @param ds      DS record
-     * @param dnskeys DNSKEY records
-     * @return true when matched
-     */
-    private static boolean dsMatchesAnyKey(final DnsRecord ds, final List<DnsRecord> dnskeys) {
-        final byte[] data = ds.wireData();
-        if (data.length <= DS_FIXED_BYTES) {
-            return false;
-        }
-        for (final DnsRecord dnskey : dnskeys) {
-            if (dnskeyMatchesDs(
-                    dnskey,
-                    ds.name(),
-                    DnsCodec.readUnsignedByte(data, 2),
-                    DnsCodec.readUnsignedShort(data, 0),
-                    DnsCodec.readUnsignedByte(data, 3),
-                    data)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Returns whether one DNSKEY matches one DS value.
-     *
-     * @param dnskey     DNSKEY record
-     * @param owner      DS owner
-     * @param algorithm  DNSSEC algorithm
-     * @param keyTag     DNSKEY key tag
-     * @param digestType DS digest type
-     * @param dsRdata    DS RDATA bytes
-     * @return true when matched
-     */
-    private static boolean dnskeyMatchesDs(
-            final DnsRecord dnskey,
+    private void cacheKind(
+            final Kind kind,
             final String owner,
-            final int algorithm,
-            final int keyTag,
-            final int digestType,
-            final byte[] dsRdata) {
-        final byte[] keyData = dnskey.wireData();
-        return dnskey.typeCode() == DnsRecordType.DNSKEY.code() && dnskey.name().equals(owner)
-                && keyData.length > DnsDnssecValidator.DNSKEY_FIXED_BYTES
-                && DnsCodec.readUnsignedByte(keyData, 3) == algorithm && DnsSigningKey.keyTag(keyData) == keyTag
-                && MessageDigest.isEqual(
-                        dsDigest(dnskey, digestType),
-                        Arrays.copyOfRange(dsRdata, DS_FIXED_BYTES, dsRdata.length));
-    }
-
-    /**
-     * Returns whether every RRSIG has a corresponding DNSKEY by key tag.
-     *
-     * @param records records containing RRSIGs
-     * @param dnskeys DNSKEY records
-     * @return true when signing keys are present
-     */
-    private static boolean signingKeysAvailable(final List<DnsRecord> records, final List<DnsRecord> dnskeys) {
-        for (final DnsRecord signature : records) {
-            if (signature.typeCode() == DnsRecordType.RRSIG.code() && !signingKeyAvailable(signature, dnskeys)) {
-                return false;
-            }
+            final int type,
+            final List<DnsRecord> records,
+            final Instant now) {
+        if (!records.isEmpty()) {
+            validationCache.putSuccess(kind, owner, type, records, nearestRrsigExpiration(records), now);
         }
-        return true;
     }
 
     /**
-     * Returns whether one RRSIG has a matching DNSKEY.
+     * Caches section-level validation successes.
      *
-     * @param signature RRSIG record
-     * @param dnskeys   DNSKEY records
-     * @return true when a matching DNSKEY exists
+     * @param decoded decoded response
+     * @param now     current instant
      */
-    private static boolean signingKeyAvailable(final DnsRecord signature, final List<DnsRecord> dnskeys) {
-        final int keyTag = keyTag(signature);
-        final int algorithm = algorithm(signature);
-        for (final DnsRecord dnskey : dnskeys) {
-            final byte[] data = dnskey.wireData();
-            if (data.length > DnsDnssecValidator.DNSKEY_FIXED_BYTES && (dnskeyFlags(dnskey) & DNSKEY_ZONE_FLAG) != 0
-                    && DnsCodec.readUnsignedByte(data, 3) == algorithm && DnsSigningKey.keyTag(data) == keyTag) {
+    private void cacheSectionResults(final DnsDecodedResponse decoded, final Instant now) {
+        cacheKind(Kind.RRSET, decoded.question().name(), decoded.question().typeCode(), decoded.answers(), now);
+        cacheKind(
+                Kind.DNSKEY,
+                DnsName.ROOT,
+                DnsRecordType.DNSKEY.code(),
+                recordsOfType(records(decoded), DnsRecordType.DNSKEY),
+                now);
+        cacheKind(
+                Kind.DS,
+                DnsName.ROOT,
+                DnsRecordType.DS.code(),
+                recordsOfType(records(decoded), DnsRecordType.DS),
+                now);
+    }
+
+    /**
+     * Returns whether decoded sections contain DNSSEC material.
+     *
+     * @param decoded decoded response
+     * @return true when DNSSEC records or AD are present
+     */
+    private static boolean containsDnssecMaterial(final DnsDecodedResponse decoded) {
+        return containsDnssecMaterial(decoded.answers()) || containsDnssecMaterial(decoded.authorities())
+                || containsDnssecMaterial(decoded.additionals()) || decoded.authenticData();
+    }
+
+    /**
+     * Returns whether records contain DNSSEC material.
+     *
+     * @param records records to scan
+     * @return true when DNSSEC material exists
+     */
+    private static boolean containsDnssecMaterial(final List<DnsRecord> records) {
+        for (final DnsRecord record : records) {
+            if (dnssecType(record.typeCode())) {
                 return true;
             }
         }
@@ -456,26 +315,34 @@ public class DnsDnssecChainValidator {
     }
 
     /**
-     * Returns the RRSet covered by an RRSIG.
+     * Returns whether a DNSKEY trust anchor matches a carried DNSKEY.
      *
-     * @param owner    covered owner name
-     * @param rrClass  covered record class
-     * @param typeCode covered type code
-     * @param records  all response records
-     * @return covered RRSet records
+     * @param trustAnchor DNSKEY trust anchor
+     * @param dnskeys     DNSKEY records
+     * @return true when matched
      */
-    private static List<DnsRecord> rrset(
-            final String owner,
-            final int rrClass,
-            final int typeCode,
-            final List<DnsRecord> records) {
-        final ArrayList<DnsRecord> result = new ArrayList<>();
-        for (final DnsRecord record : records) {
-            if (record.name().equals(owner) && record.recordClass() == rrClass && record.typeCode() == typeCode) {
-                result.add(record);
+    private static boolean dnskeyAnchorMatches(final DnsTrustAnchor trustAnchor, final List<DnsRecord> dnskeys) {
+        for (final DnsRecord dnskey : dnskeys) {
+            if (dnskey.name().equals(trustAnchor.name()) && dnskey.typeCode() == DnsRecordType.DNSKEY.code()
+                    && Arrays.equals(dnskey.wireData(), trustAnchor.data().wireData())) {
+                return true;
             }
         }
-        return List.copyOf(result);
+        return false;
+    }
+
+    /**
+     * Reads the DNSKEY flags field.
+     *
+     * @param dnskey DNSKEY record
+     * @return DNSKEY flags
+     */
+    private static int dnskeyFlags(final DnsRecord dnskey) {
+        final byte[] data = dnskey.wireData();
+        if (data.length < DnsDnssecValidator.DNSKEY_FIXED_BYTES) {
+            throw new ProtocolException("DNSSEC DNSKEY RDATA is truncated");
+        }
+        return DnsCodec.readUnsignedShort(data, 0);
     }
 
     /**
@@ -494,21 +361,80 @@ public class DnsDnssecChainValidator {
     }
 
     /**
-     * Finds the nearest RRSIG expiration among records.
+     * Returns whether one DNSKEY matches one DS value.
      *
-     * @param records records to inspect
-     * @return nearest expiration, or {@code null}
+     * @param dnskey     DNSKEY record
+     * @param owner      DS owner
+     * @param algorithm  DNSSEC algorithm
+     * @param keyTag     DNSKEY key tag
+     * @param digestType DS digest type
+     * @param dsRdata    DS RDATA bytes
+     * @return true when matched
      */
-    private static Instant nearestRrsigExpiration(final List<DnsRecord> records) {
-        Instant nearest = null;
-        for (final DnsRecord record : records) {
-            if (record.typeCode() == DnsRecordType.RRSIG.code() && record.wireData().length >= 12) {
-                final Instant expiration = Instant.ofEpochSecond(
-                        DnsCodec.readUnsignedInt(record.wireData(), DnsDnssecValidator.RRSIG_EXPIRATION_OFFSET));
-                nearest = nearest == null || expiration.isBefore(nearest) ? expiration : nearest;
+    private static boolean dnskeyMatchesDs(
+            final DnsRecord dnskey,
+            final String owner,
+            final int algorithm,
+            final int keyTag,
+            final int digestType,
+            final byte[] dsRdata) {
+        final byte[] keyData = dnskey.wireData();
+        return dnskey.typeCode() == DnsRecordType.DNSKEY.code() && dnskey.name().equals(owner)
+                && keyData.length > DnsDnssecValidator.DNSKEY_FIXED_BYTES
+                && DnsCodec.readUnsignedByte(keyData, 3) == algorithm && DnsSigningKey.keyTag(keyData) == keyTag
+                && MessageDigest.isEqual(
+                        dsDigest(dnskey, digestType),
+                        Arrays.copyOfRange(dsRdata, DS_FIXED_BYTES, dsRdata.length));
+    }
+
+    /**
+     * Returns whether a DNSKEY validates against a DS trust anchor.
+     *
+     * @param trustAnchor DS trust anchor
+     * @param dnskeys     DNSKEY records
+     * @return true when matched
+     */
+    private static boolean dnskeyMatchesDsAnchor(final DnsTrustAnchor trustAnchor, final List<DnsRecord> dnskeys) {
+        for (final DnsRecord dnskey : dnskeys) {
+            if (dnskeyMatchesDs(
+                    dnskey,
+                    trustAnchor.name(),
+                    trustAnchor.algorithm(),
+                    trustAnchor.keyTag(),
+                    trustAnchor.digestType(),
+                    trustAnchor.data().wireData())) {
+                return true;
             }
         }
-        return nearest;
+        return false;
+    }
+
+    /**
+     * Returns whether a type code is DNSSEC material.
+     *
+     * @param typeCode record type code
+     * @return true when the type is DNSSEC related
+     */
+    private static boolean dnssecType(final int typeCode) {
+        return typeCode == DnsRecordType.RRSIG.code() || typeCode == DnsRecordType.DNSKEY.code()
+                || typeCode == DnsRecordType.DS.code() || typeCode == DnsRecordType.NSEC.code()
+                || typeCode == DnsRecordType.NSEC3.code() || typeCode == DnsRecordType.NSEC3PARAM.code();
+    }
+
+    /**
+     * Returns whether a DS trust anchor matches a carried DS record.
+     *
+     * @param trustAnchor DS trust anchor
+     * @param dsRecords   DS records
+     * @return true when matched
+     */
+    private static boolean dsAnchorMatches(final DnsTrustAnchor trustAnchor, final List<DnsRecord> dsRecords) {
+        for (final DnsRecord ds : dsRecords) {
+            if (ds.name().equals(trustAnchor.name()) && Arrays.equals(ds.wireData(), trustAnchor.data().wireData())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -530,126 +456,45 @@ public class DnsDnssecChainValidator {
     }
 
     /**
-     * Reads the DNSKEY flags field.
+     * Returns whether carried DS records validate carried DNSKEY records.
      *
-     * @param dnskey DNSKEY record
-     * @return DNSKEY flags
+     * @param dnskeys   DNSKEY records
+     * @param dsRecords DS records
+     * @return true when no DS is present or every DS can match a DNSKEY
      */
-    private static int dnskeyFlags(final DnsRecord dnskey) {
-        final byte[] data = dnskey.wireData();
-        if (data.length < DnsDnssecValidator.DNSKEY_FIXED_BYTES) {
-            throw new ProtocolException("DNSSEC DNSKEY RDATA is truncated");
-        }
-        return DnsCodec.readUnsignedShort(data, 0);
-    }
-
-    /**
-     * Reads the key tag from one RRSIG.
-     *
-     * @param signature RRSIG record
-     * @return key tag
-     */
-    private static int keyTag(final DnsRecord signature) {
-        final byte[] data = signature.wireData();
-        if (data.length < DnsDnssecValidator.RRSIG_FIXED_BYTES) {
-            throw new ProtocolException("DNSSEC RRSIG RDATA is truncated");
-        }
-        return DnsCodec.readUnsignedShort(data, DnsDnssecValidator.RRSIG_KEY_TAG_OFFSET);
-    }
-
-    /**
-     * Validates a decoded DNSSEC response against the configured chain policy.
-     *
-     * @param query   original query
-     * @param decoded decoded response
-     * @return DNS response with AD set only for secure validated data
-     */
-    public DnsResponse validate(final DnsQuery query, final DnsDecodedResponse decoded) {
-        if (query == null) {
-            throw new ValidateException("DNSSEC chain query must not be null");
-        }
-        if (decoded == null) {
-            throw new ValidateException("DNSSEC chain response must not be null");
-        }
-        if (query.checkingDisabled() || !query.dnssecOk() || !containsDnssecMaterial(decoded)) {
-            return decoded.toResponse(query);
-        }
-        final Instant now = Instant.now(clock);
-        try {
-            if (validationCache.containsResponse(decoded, now)) {
-                return authenticated(query, decoded);
+    private static boolean dsDigestValid(final List<DnsRecord> dnskeys, final List<DnsRecord> dsRecords) {
+        for (final DnsRecord ds : dsRecords) {
+            if (!dsMatchesAnyKey(ds, dnskeys)) {
+                return false;
             }
-            if (nsecProofValidator.negativeResponse(decoded) && !provesNegative(decoded, now)) {
-                return DnsResponse.empty(query, DnsResponseCode.SERVFAIL, false);
-            }
-            if (!secure(decoded, now)) {
-                return insecure(query, decoded, now);
-            }
-            validationCache.putResponseSuccess(decoded, now);
-            cacheSectionResults(decoded, now);
-            return authenticated(query, decoded);
-        } catch (final RuntimeException e) {
-            return DnsResponse.empty(query, DnsResponseCode.SERVFAIL, false);
         }
+        return true;
     }
 
     /**
-     * Returns whether a response is secure under the current trust anchors.
+     * Returns whether one DS record matches any DNSKEY.
      *
-     * @param decoded decoded response
-     * @param now     current instant
-     * @return true when the response is secure
+     * @param ds      DS record
+     * @param dnskeys DNSKEY records
+     * @return true when matched
      */
-    private boolean secure(final DnsDecodedResponse decoded, final Instant now) {
-        final List<DnsRecord> records = records(decoded);
-        final List<DnsRecord> dnskeys = recordsOfType(records, DnsRecordType.DNSKEY);
-        final List<DnsRecord> dsRecords = recordsOfType(records, DnsRecordType.DS);
-        return !trustAnchors.isEmpty() && algorithmsEnabled(records) && signaturesCurrent(records, now)
-                && DnsDnssecValidator.answersCovered(decoded.answers()) && trustAnchorMatches(dnskeys, dsRecords)
-                && dsDigestValid(dnskeys, dsRecords) && signingKeysAvailable(records, dnskeys)
-                && cryptographicSignaturesValid(records, dnskeys);
-    }
-
-    /**
-     * Caches section-level validation successes.
-     *
-     * @param decoded decoded response
-     * @param now     current instant
-     */
-    private void cacheSectionResults(final DnsDecodedResponse decoded, final Instant now) {
-        cacheKind(Kind.RRSET, decoded.question().name(), decoded.question().typeCode(), decoded.answers(), now);
-        cacheKind(
-                Kind.DNSKEY,
-                DnsName.ROOT,
-                DnsRecordType.DNSKEY.code(),
-                recordsOfType(records(decoded), DnsRecordType.DNSKEY),
-                now);
-        cacheKind(
-                Kind.DS,
-                DnsName.ROOT,
-                DnsRecordType.DS.code(),
-                recordsOfType(records(decoded), DnsRecordType.DS),
-                now);
-    }
-
-    /**
-     * Caches one validation-result kind.
-     *
-     * @param kind    validation cache kind
-     * @param owner   owner name
-     * @param type    record type code
-     * @param records validated records
-     * @param now     current instant
-     */
-    private void cacheKind(
-            final Kind kind,
-            final String owner,
-            final int type,
-            final List<DnsRecord> records,
-            final Instant now) {
-        if (!records.isEmpty()) {
-            validationCache.putSuccess(kind, owner, type, records, nearestRrsigExpiration(records), now);
+    private static boolean dsMatchesAnyKey(final DnsRecord ds, final List<DnsRecord> dnskeys) {
+        final byte[] data = ds.wireData();
+        if (data.length <= DS_FIXED_BYTES) {
+            return false;
         }
+        for (final DnsRecord dnskey : dnskeys) {
+            if (dnskeyMatchesDs(
+                    dnskey,
+                    ds.name(),
+                    DnsCodec.readUnsignedByte(data, 2),
+                    DnsCodec.readUnsignedShort(data, 0),
+                    DnsCodec.readUnsignedByte(data, 3),
+                    data)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -668,14 +513,35 @@ public class DnsDnssecChainValidator {
     }
 
     /**
-     * Returns whether NSEC or NSEC3 records prove a negative response.
+     * Reads the key tag from one RRSIG.
      *
-     * @param decoded decoded response
-     * @param now     current instant
-     * @return true when negative proof validates
+     * @param signature RRSIG record
+     * @return key tag
      */
-    private boolean provesNegative(final DnsDecodedResponse decoded, final Instant now) {
-        return provesNsecNegative(decoded, now) || provesNsec3Negative(decoded, now);
+    private static int keyTag(final DnsRecord signature) {
+        final byte[] data = signature.wireData();
+        if (data.length < DnsDnssecValidator.RRSIG_FIXED_BYTES) {
+            throw new ProtocolException("DNSSEC RRSIG RDATA is truncated");
+        }
+        return DnsCodec.readUnsignedShort(data, DnsDnssecValidator.RRSIG_KEY_TAG_OFFSET);
+    }
+
+    /**
+     * Finds the nearest RRSIG expiration among records.
+     *
+     * @param records records to inspect
+     * @return nearest expiration, or {@code null}
+     */
+    private static Instant nearestRrsigExpiration(final List<DnsRecord> records) {
+        Instant nearest = null;
+        for (final DnsRecord record : records) {
+            if (record.typeCode() == DnsRecordType.RRSIG.code() && record.wireData().length >= 12) {
+                final Instant expiration = Instant.ofEpochSecond(
+                        DnsCodec.readUnsignedInt(record.wireData(), DnsDnssecValidator.RRSIG_EXPIRATION_OFFSET));
+                nearest = nearest == null || expiration.isBefore(nearest) ? expiration : nearest;
+            }
+        }
+        return nearest;
     }
 
     /**
@@ -690,15 +556,26 @@ public class DnsDnssecChainValidator {
     }
 
     /**
-     * Returns whether NSEC records prove a negative response.
+     * Returns whether NSEC or NSEC3 records prove a negative response.
      *
      * @param decoded decoded response
      * @param now     current instant
-     * @return true when NSEC proof validates
+     * @return true when negative proof validates
      */
-    private boolean provesNsecNegative(final DnsDecodedResponse decoded, final Instant now) {
+    private boolean provesNegative(final DnsDecodedResponse decoded, final Instant now) {
+        return provesNsecNegative(decoded, now) || provesNsec3Negative(decoded, now);
+    }
+
+    /**
+     * Returns whether NSEC3 records prove insecure delegation.
+     *
+     * @param decoded decoded response
+     * @param now     current instant
+     * @return true when NSEC3 proof validates
+     */
+    private boolean provesNsec3InsecureDelegation(final DnsDecodedResponse decoded, final Instant now) {
         try {
-            return nsecProofValidator.provesNegative(decoded, now);
+            return nsec3ProofValidator.provesInsecureDelegation(decoded, now);
         } catch (final RuntimeException e) {
             return false;
         }
@@ -735,18 +612,141 @@ public class DnsDnssecChainValidator {
     }
 
     /**
-     * Returns whether NSEC3 records prove insecure delegation.
+     * Returns whether NSEC records prove a negative response.
      *
      * @param decoded decoded response
      * @param now     current instant
-     * @return true when NSEC3 proof validates
+     * @return true when NSEC proof validates
      */
-    private boolean provesNsec3InsecureDelegation(final DnsDecodedResponse decoded, final Instant now) {
+    private boolean provesNsecNegative(final DnsDecodedResponse decoded, final Instant now) {
         try {
-            return nsec3ProofValidator.provesInsecureDelegation(decoded, now);
+            return nsecProofValidator.provesNegative(decoded, now);
         } catch (final RuntimeException e) {
             return false;
         }
+    }
+
+    /**
+     * Returns all response records.
+     *
+     * @param decoded decoded response
+     * @return response records
+     */
+    private static List<DnsRecord> records(final DnsDecodedResponse decoded) {
+        final ArrayList<DnsRecord> records = new ArrayList<>();
+        records.addAll(decoded.answers());
+        records.addAll(decoded.authorities());
+        records.addAll(decoded.additionals());
+        return List.copyOf(records);
+    }
+
+    /**
+     * Filters records by type.
+     *
+     * @param records source records
+     * @param type    desired type
+     * @return records of the desired type
+     */
+    private static List<DnsRecord> recordsOfType(final List<DnsRecord> records, final DnsRecordType type) {
+        final ArrayList<DnsRecord> result = new ArrayList<>();
+        for (final DnsRecord record : records) {
+            if (record.typeCode() == type.code()) {
+                result.add(record);
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    /**
+     * Returns the RRSet covered by an RRSIG.
+     *
+     * @param owner    covered owner name
+     * @param rrClass  covered record class
+     * @param typeCode covered type code
+     * @param records  all response records
+     * @return covered RRSet records
+     */
+    private static List<DnsRecord> rrset(
+            final String owner,
+            final int rrClass,
+            final int typeCode,
+            final List<DnsRecord> records) {
+        final ArrayList<DnsRecord> result = new ArrayList<>();
+        for (final DnsRecord record : records) {
+            if (record.name().equals(owner) && record.recordClass() == rrClass && record.typeCode() == typeCode) {
+                result.add(record);
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    /**
+     * Returns whether a response is secure under the current trust anchors.
+     *
+     * @param decoded decoded response
+     * @param now     current instant
+     * @return true when the response is secure
+     */
+    private boolean secure(final DnsDecodedResponse decoded, final Instant now) {
+        final List<DnsRecord> records = records(decoded);
+        final List<DnsRecord> dnskeys = recordsOfType(records, DnsRecordType.DNSKEY);
+        final List<DnsRecord> dsRecords = recordsOfType(records, DnsRecordType.DS);
+        return !trustAnchors.isEmpty() && algorithmsEnabled(records) && signaturesCurrent(records, now)
+                && DnsDnssecValidator.answersCovered(decoded.answers()) && trustAnchorMatches(dnskeys, dsRecords)
+                && dsDigestValid(dnskeys, dsRecords) && signingKeysAvailable(records, dnskeys)
+                && cryptographicSignaturesValid(records, dnskeys);
+    }
+
+    /**
+     * Returns whether every signature is currently valid.
+     *
+     * @param records records to inspect
+     * @param now     current instant
+     * @return true when all signatures are inside their windows
+     */
+    private static boolean signaturesCurrent(final List<DnsRecord> records, final Instant now) {
+        for (final DnsRecord record : records) {
+            if (record.typeCode() == DnsRecordType.RRSIG.code() && !DnsDnssecValidator.signatureCurrent(record, now)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Returns whether one RRSIG has a matching DNSKEY.
+     *
+     * @param signature RRSIG record
+     * @param dnskeys   DNSKEY records
+     * @return true when a matching DNSKEY exists
+     */
+    private static boolean signingKeyAvailable(final DnsRecord signature, final List<DnsRecord> dnskeys) {
+        final int keyTag = keyTag(signature);
+        final int algorithm = algorithm(signature);
+        for (final DnsRecord dnskey : dnskeys) {
+            final byte[] data = dnskey.wireData();
+            if (data.length > DnsDnssecValidator.DNSKEY_FIXED_BYTES && (dnskeyFlags(dnskey) & DNSKEY_ZONE_FLAG) != 0
+                    && DnsCodec.readUnsignedByte(data, 3) == algorithm && DnsSigningKey.keyTag(data) == keyTag) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns whether every RRSIG has a corresponding DNSKEY by key tag.
+     *
+     * @param records records containing RRSIGs
+     * @param dnskeys DNSKEY records
+     * @return true when signing keys are present
+     */
+    private static boolean signingKeysAvailable(final List<DnsRecord> records, final List<DnsRecord> dnskeys) {
+        for (final DnsRecord signature : records) {
+            if (signature.typeCode() == DnsRecordType.RRSIG.code() && !signingKeyAvailable(signature, dnskeys)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

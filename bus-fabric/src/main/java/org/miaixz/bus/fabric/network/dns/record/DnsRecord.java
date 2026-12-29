@@ -89,25 +89,6 @@ public class DnsRecord {
     }
 
     /**
-     * Creates a raw record.
-     *
-     * @param name        owner name
-     * @param typeCode    unsigned 16-bit DNS type code
-     * @param recordClass unsigned 16-bit DNS class code
-     * @param ttl         unsigned 32-bit TTL
-     * @param wireData    RDATA wire bytes
-     * @return immutable resource record
-     */
-    public static DnsRecord raw(
-            final String name,
-            final int typeCode,
-            final int recordClass,
-            final long ttl,
-            final byte[] wireData) {
-        return new DnsRecord(name, typeCode, recordClass, ttl, wireData);
-    }
-
-    /**
      * Creates an IPv4 A record.
      *
      * @param name    owner name
@@ -131,147 +112,6 @@ public class DnsRecord {
     public static DnsRecord aaaa(final String name, final InetAddress address, final long ttl) {
         final byte[] bytes = addressBytes(address, 16, "AAAA");
         return new DnsRecord(name, DnsRecordType.AAAA.code(), CLASS_IN, ttl, bytes);
-    }
-
-    /**
-     * Creates a CNAME record.
-     *
-     * @param name   owner name
-     * @param target canonical target name
-     * @param ttl    unsigned 32-bit TTL
-     * @return immutable CNAME record
-     */
-    public static DnsRecord cname(final String name, final String target, final long ttl) {
-        return nameRecord(name, DnsRecordType.CNAME, target, ttl);
-    }
-
-    /**
-     * Creates a DNAME record.
-     *
-     * @param name   owner name
-     * @param target delegated target suffix
-     * @param ttl    unsigned 32-bit TTL
-     * @return immutable DNAME record
-     */
-    public static DnsRecord dname(final String name, final String target, final long ttl) {
-        return nameRecord(name, DnsRecordType.DNAME, target, ttl);
-    }
-
-    /**
-     * Creates an NS record.
-     *
-     * @param name   owner name
-     * @param target authoritative name server name
-     * @param ttl    unsigned 32-bit TTL
-     * @return immutable NS record
-     */
-    public static DnsRecord ns(final String name, final String target, final long ttl) {
-        return nameRecord(name, DnsRecordType.NS, target, ttl);
-    }
-
-    /**
-     * Creates a PTR record.
-     *
-     * @param name   owner name
-     * @param target pointer target name
-     * @param ttl    unsigned 32-bit TTL
-     * @return immutable PTR record
-     */
-    public static DnsRecord ptr(final String name, final String target, final long ttl) {
-        return nameRecord(name, DnsRecordType.PTR, target, ttl);
-    }
-
-    /**
-     * Creates an HINFO record.
-     *
-     * @param name owner name
-     * @param cpu  CPU description string
-     * @param os   operating-system description string
-     * @param ttl  unsigned 32-bit TTL
-     * @return immutable HINFO record
-     */
-    public static DnsRecord hinfo(final String name, final String cpu, final String os, final long ttl) {
-        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        writeCharacterString(bytes, cpu, "HINFO cpu");
-        writeCharacterString(bytes, os, "HINFO os");
-        return new DnsRecord(name, DnsRecordType.HINFO.code(), CLASS_IN, ttl, bytes.toByteArray());
-    }
-
-    /**
-     * Creates a TXT record.
-     *
-     * @param name  owner name
-     * @param texts TXT chunks
-     * @param ttl   unsigned 32-bit TTL
-     * @return immutable TXT record
-     */
-    public static DnsRecord txt(final String name, final List<String> texts, final long ttl) {
-        if (texts == null || texts.isEmpty()) {
-            throw new ValidateException("TXT record must contain at least one chunk");
-        }
-        final ByteArrayOutputStream output = new ByteArrayOutputStream();
-        for (final String text : texts) {
-            if (text == null) {
-                throw new ValidateException("TXT chunk must not be null");
-            }
-            final byte[] bytes = text.getBytes(Charset.UTF_8);
-            if (bytes.length > 255) {
-                throw new ValidateException("TXT chunk exceeds 255 bytes");
-            }
-            output.write(bytes.length);
-            output.writeBytes(bytes);
-        }
-        return new DnsRecord(name, DnsRecordType.TXT.code(), CLASS_IN, ttl, output.toByteArray());
-    }
-
-    /**
-     * Creates an MX record.
-     *
-     * @param name       owner name
-     * @param preference mail exchanger preference
-     * @param exchange   mail exchanger name
-     * @param ttl        unsigned 32-bit TTL
-     * @return immutable MX record
-     */
-    public static DnsRecord mx(final String name, final int preference, final String exchange, final long ttl) {
-        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        try (DataOutputStream output = new DataOutputStream(bytes)) {
-            output.writeShort(DnsCodec.validateUnsignedShort(preference, "MX preference"));
-            DnsName.write(output, exchange);
-        } catch (final IOException e) {
-            throw new ProtocolException("Unable to encode MX record", e);
-        }
-        return new DnsRecord(name, DnsRecordType.MX.code(), CLASS_IN, ttl, bytes.toByteArray());
-    }
-
-    /**
-     * Creates an SRV record.
-     *
-     * @param name     owner name
-     * @param priority service priority
-     * @param weight   service weight
-     * @param port     service port
-     * @param target   service target host
-     * @param ttl      unsigned 32-bit TTL
-     * @return immutable SRV record
-     */
-    public static DnsRecord srv(
-            final String name,
-            final int priority,
-            final int weight,
-            final int port,
-            final String target,
-            final long ttl) {
-        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        try (DataOutputStream output = new DataOutputStream(bytes)) {
-            output.writeShort(DnsCodec.validateUnsignedShort(priority, "SRV priority"));
-            output.writeShort(DnsCodec.validateUnsignedShort(weight, "SRV weight"));
-            output.writeShort(DnsCodec.validateUnsignedShort(port, "SRV port"));
-            DnsName.write(output, target);
-        } catch (final IOException e) {
-            throw new ProtocolException("Unable to encode SRV record", e);
-        }
-        return new DnsRecord(name, DnsRecordType.SRV.code(), CLASS_IN, ttl, bytes.toByteArray());
     }
 
     /**
@@ -299,79 +139,103 @@ public class DnsRecord {
     }
 
     /**
-     * Creates an SSHFP record.
+     * Creates a CNAME record.
      *
-     * @param name            owner name
-     * @param algorithm       SSH public key algorithm code
-     * @param fingerprintType fingerprint hash algorithm code
-     * @param fingerprint     fingerprint bytes
-     * @param ttl             unsigned 32-bit TTL
-     * @return immutable SSHFP record
+     * @param name   owner name
+     * @param target canonical target name
+     * @param ttl    unsigned 32-bit TTL
+     * @return immutable CNAME record
      */
-    public static DnsRecord sshfp(
-            final String name,
-            final int algorithm,
-            final int fingerprintType,
-            final byte[] fingerprint,
-            final long ttl) {
-        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        bytes.write(DnsCodec.validateUnsignedByte(algorithm, "SSHFP algorithm"));
-        bytes.write(DnsCodec.validateUnsignedByte(fingerprintType, "SSHFP fingerprint type"));
-        bytes.writeBytes(copyWireData(fingerprint));
-        return new DnsRecord(name, DnsRecordType.SSHFP.code(), CLASS_IN, ttl, bytes.toByteArray());
+    public static DnsRecord cname(final String name, final String target, final long ttl) {
+        return nameRecord(name, DnsRecordType.CNAME, target, ttl);
     }
 
     /**
-     * Creates a TLSA record.
+     * Creates a DNAME record.
      *
-     * @param name            owner name
-     * @param usage           certificate usage
-     * @param selector        selector code
-     * @param matchingType    matching type code
-     * @param associationData certificate association data bytes
-     * @param ttl             unsigned 32-bit TTL
-     * @return immutable TLSA record
+     * @param name   owner name
+     * @param target delegated target suffix
+     * @param ttl    unsigned 32-bit TTL
+     * @return immutable DNAME record
      */
-    public static DnsRecord tlsa(
-            final String name,
-            final int usage,
-            final int selector,
-            final int matchingType,
-            final byte[] associationData,
-            final long ttl) {
-        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        bytes.write(DnsCodec.validateUnsignedByte(usage, "TLSA certificate usage"));
-        bytes.write(DnsCodec.validateUnsignedByte(selector, "TLSA selector"));
-        bytes.write(DnsCodec.validateUnsignedByte(matchingType, "TLSA matching type"));
-        bytes.writeBytes(copyWireData(associationData));
-        return new DnsRecord(name, DnsRecordType.TLSA.code(), CLASS_IN, ttl, bytes.toByteArray());
+    public static DnsRecord dname(final String name, final String target, final long ttl) {
+        return nameRecord(name, DnsRecordType.DNAME, target, ttl);
     }
 
     /**
-     * Creates a URI record.
+     * Creates an HINFO record.
      *
-     * @param name     owner name
-     * @param priority URI priority
-     * @param weight   URI weight
-     * @param target   URI target
-     * @param ttl      unsigned 32-bit TTL
-     * @return immutable URI record
+     * @param name owner name
+     * @param cpu  CPU description string
+     * @param os   operating-system description string
+     * @param ttl  unsigned 32-bit TTL
+     * @return immutable HINFO record
      */
-    public static DnsRecord uri(
+    public static DnsRecord hinfo(final String name, final String cpu, final String os, final long ttl) {
+        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        writeCharacterString(bytes, cpu, "HINFO cpu");
+        writeCharacterString(bytes, os, "HINFO os");
+        return new DnsRecord(name, DnsRecordType.HINFO.code(), CLASS_IN, ttl, bytes.toByteArray());
+    }
+
+    /**
+     * Creates an HTTPS record.
+     *
+     * @param name       owner name
+     * @param priority   service binding priority
+     * @param target     service binding target name
+     * @param parameters service binding parameter bytes
+     * @param ttl        unsigned 32-bit TTL
+     * @return immutable HTTPS record
+     */
+    public static DnsRecord https(
             final String name,
             final int priority,
-            final int weight,
             final String target,
+            final byte[] parameters,
             final long ttl) {
+        return serviceBinding(name, DnsRecordType.HTTPS, priority, target, parameters, ttl);
+    }
+
+    /**
+     * Returns whether this record matches a query type and class.
+     *
+     * @param queryTypeCode  query type code
+     * @param queryClassCode query class code
+     * @return true when the class matches and the type is exact or ANY
+     */
+    public boolean matches(final int queryTypeCode, final int queryClassCode) {
+        return recordClass == queryClassCode
+                && (typeCode == queryTypeCode || queryTypeCode == DnsRecordType.ANY.code());
+    }
+
+    /**
+     * Creates an MX record.
+     *
+     * @param name       owner name
+     * @param preference mail exchanger preference
+     * @param exchange   mail exchanger name
+     * @param ttl        unsigned 32-bit TTL
+     * @return immutable MX record
+     */
+    public static DnsRecord mx(final String name, final int preference, final String exchange, final long ttl) {
         final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (DataOutputStream output = new DataOutputStream(bytes)) {
-            output.writeShort(DnsCodec.validateUnsignedShort(priority, "URI priority"));
-            output.writeShort(DnsCodec.validateUnsignedShort(weight, "URI weight"));
-            output.write(valueBytes(target, "URI target"));
+            output.writeShort(DnsCodec.validateUnsignedShort(preference, "MX preference"));
+            DnsName.write(output, exchange);
         } catch (final IOException e) {
-            throw new ProtocolException("Unable to encode URI record", e);
+            throw new ProtocolException("Unable to encode MX record", e);
         }
-        return new DnsRecord(name, DnsRecordType.URI.code(), CLASS_IN, ttl, bytes.toByteArray());
+        return new DnsRecord(name, DnsRecordType.MX.code(), CLASS_IN, ttl, bytes.toByteArray());
+    }
+
+    /**
+     * Returns the owner name.
+     *
+     * @return canonical owner name
+     */
+    public String name() {
+        return name;
     }
 
     /**
@@ -411,41 +275,55 @@ public class DnsRecord {
     }
 
     /**
-     * Creates an SVCB record.
+     * Creates an NS record.
      *
-     * @param name       owner name
-     * @param priority   service binding priority
-     * @param target     service binding target name
-     * @param parameters service binding parameter bytes
-     * @param ttl        unsigned 32-bit TTL
-     * @return immutable SVCB record
+     * @param name   owner name
+     * @param target authoritative name server name
+     * @param ttl    unsigned 32-bit TTL
+     * @return immutable NS record
      */
-    public static DnsRecord svcb(
-            final String name,
-            final int priority,
-            final String target,
-            final byte[] parameters,
-            final long ttl) {
-        return serviceBinding(name, DnsRecordType.SVCB, priority, target, parameters, ttl);
+    public static DnsRecord ns(final String name, final String target, final long ttl) {
+        return nameRecord(name, DnsRecordType.NS, target, ttl);
     }
 
     /**
-     * Creates an HTTPS record.
+     * Creates a PTR record.
      *
-     * @param name       owner name
-     * @param priority   service binding priority
-     * @param target     service binding target name
-     * @param parameters service binding parameter bytes
-     * @param ttl        unsigned 32-bit TTL
-     * @return immutable HTTPS record
+     * @param name   owner name
+     * @param target pointer target name
+     * @param ttl    unsigned 32-bit TTL
+     * @return immutable PTR record
      */
-    public static DnsRecord https(
+    public static DnsRecord ptr(final String name, final String target, final long ttl) {
+        return nameRecord(name, DnsRecordType.PTR, target, ttl);
+    }
+
+    /**
+     * Creates a raw record.
+     *
+     * @param name        owner name
+     * @param typeCode    unsigned 16-bit DNS type code
+     * @param recordClass unsigned 16-bit DNS class code
+     * @param ttl         unsigned 32-bit TTL
+     * @param wireData    RDATA wire bytes
+     * @return immutable resource record
+     */
+    public static DnsRecord raw(
             final String name,
-            final int priority,
-            final String target,
-            final byte[] parameters,
-            final long ttl) {
-        return serviceBinding(name, DnsRecordType.HTTPS, priority, target, parameters, ttl);
+            final int typeCode,
+            final int recordClass,
+            final long ttl,
+            final byte[] wireData) {
+        return new DnsRecord(name, typeCode, recordClass, ttl, wireData);
+    }
+
+    /**
+     * Returns the record class code.
+     *
+     * @return unsigned 16-bit DNS class code
+     */
+    public int recordClass() {
+        return recordClass;
     }
 
     /**
@@ -485,6 +363,253 @@ public class DnsRecord {
             throw new ProtocolException("Unable to encode SOA record", e);
         }
         return new DnsRecord(name, DnsRecordType.SOA.code(), CLASS_IN, ttl, bytes.toByteArray());
+    }
+
+    /**
+     * Creates an SRV record.
+     *
+     * @param name     owner name
+     * @param priority service priority
+     * @param weight   service weight
+     * @param port     service port
+     * @param target   service target host
+     * @param ttl      unsigned 32-bit TTL
+     * @return immutable SRV record
+     */
+    public static DnsRecord srv(
+            final String name,
+            final int priority,
+            final int weight,
+            final int port,
+            final String target,
+            final long ttl) {
+        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream output = new DataOutputStream(bytes)) {
+            output.writeShort(DnsCodec.validateUnsignedShort(priority, "SRV priority"));
+            output.writeShort(DnsCodec.validateUnsignedShort(weight, "SRV weight"));
+            output.writeShort(DnsCodec.validateUnsignedShort(port, "SRV port"));
+            DnsName.write(output, target);
+        } catch (final IOException e) {
+            throw new ProtocolException("Unable to encode SRV record", e);
+        }
+        return new DnsRecord(name, DnsRecordType.SRV.code(), CLASS_IN, ttl, bytes.toByteArray());
+    }
+
+    /**
+     * Creates an SSHFP record.
+     *
+     * @param name            owner name
+     * @param algorithm       SSH public key algorithm code
+     * @param fingerprintType fingerprint hash algorithm code
+     * @param fingerprint     fingerprint bytes
+     * @param ttl             unsigned 32-bit TTL
+     * @return immutable SSHFP record
+     */
+    public static DnsRecord sshfp(
+            final String name,
+            final int algorithm,
+            final int fingerprintType,
+            final byte[] fingerprint,
+            final long ttl) {
+        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        bytes.write(DnsCodec.validateUnsignedByte(algorithm, "SSHFP algorithm"));
+        bytes.write(DnsCodec.validateUnsignedByte(fingerprintType, "SSHFP fingerprint type"));
+        bytes.writeBytes(copyWireData(fingerprint));
+        return new DnsRecord(name, DnsRecordType.SSHFP.code(), CLASS_IN, ttl, bytes.toByteArray());
+    }
+
+    /**
+     * Creates an SVCB record.
+     *
+     * @param name       owner name
+     * @param priority   service binding priority
+     * @param target     service binding target name
+     * @param parameters service binding parameter bytes
+     * @param ttl        unsigned 32-bit TTL
+     * @return immutable SVCB record
+     */
+    public static DnsRecord svcb(
+            final String name,
+            final int priority,
+            final String target,
+            final byte[] parameters,
+            final long ttl) {
+        return serviceBinding(name, DnsRecordType.SVCB, priority, target, parameters, ttl);
+    }
+
+    /**
+     * Decodes this record's RDATA as one DNS name.
+     *
+     * @return decoded target name
+     * @throws ProtocolException if RDATA is not exactly one DNS name
+     */
+    public String targetName() {
+        final DnsName.ReadResult result = DnsName.read(wireData, 0);
+        if (result.nextOffset() != wireData.length) {
+            throw new ProtocolException("DNS record RDATA contains trailing data after target name");
+        }
+        return result.name();
+    }
+
+    /**
+     * Creates a TLSA record.
+     *
+     * @param name            owner name
+     * @param usage           certificate usage
+     * @param selector        selector code
+     * @param matchingType    matching type code
+     * @param associationData certificate association data bytes
+     * @param ttl             unsigned 32-bit TTL
+     * @return immutable TLSA record
+     */
+    public static DnsRecord tlsa(
+            final String name,
+            final int usage,
+            final int selector,
+            final int matchingType,
+            final byte[] associationData,
+            final long ttl) {
+        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        bytes.write(DnsCodec.validateUnsignedByte(usage, "TLSA certificate usage"));
+        bytes.write(DnsCodec.validateUnsignedByte(selector, "TLSA selector"));
+        bytes.write(DnsCodec.validateUnsignedByte(matchingType, "TLSA matching type"));
+        bytes.writeBytes(copyWireData(associationData));
+        return new DnsRecord(name, DnsRecordType.TLSA.code(), CLASS_IN, ttl, bytes.toByteArray());
+    }
+
+    /**
+     * Returns the record TTL.
+     *
+     * @return unsigned 32-bit TTL represented as a Java long
+     */
+    public long ttl() {
+        return ttl;
+    }
+
+    /**
+     * Creates a TXT record.
+     *
+     * @param name  owner name
+     * @param texts TXT chunks
+     * @param ttl   unsigned 32-bit TTL
+     * @return immutable TXT record
+     */
+    public static DnsRecord txt(final String name, final List<String> texts, final long ttl) {
+        if (texts == null || texts.isEmpty()) {
+            throw new ValidateException("TXT record must contain at least one chunk");
+        }
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+        for (final String text : texts) {
+            if (text == null) {
+                throw new ValidateException("TXT chunk must not be null");
+            }
+            final byte[] bytes = text.getBytes(Charset.UTF_8);
+            if (bytes.length > 255) {
+                throw new ValidateException("TXT chunk exceeds 255 bytes");
+            }
+            output.write(bytes.length);
+            output.writeBytes(bytes);
+        }
+        return new DnsRecord(name, DnsRecordType.TXT.code(), CLASS_IN, ttl, output.toByteArray());
+    }
+
+    /**
+     * Returns the record type.
+     *
+     * @return known record type, or {@link DnsRecordType#UNKNOWN}
+     */
+    public DnsRecordType type() {
+        return DnsRecordType.fromCode(typeCode);
+    }
+
+    /**
+     * Returns the numeric type code.
+     *
+     * @return unsigned 16-bit DNS type code
+     */
+    public int typeCode() {
+        return typeCode;
+    }
+
+    /**
+     * Creates a URI record.
+     *
+     * @param name     owner name
+     * @param priority URI priority
+     * @param weight   URI weight
+     * @param target   URI target
+     * @param ttl      unsigned 32-bit TTL
+     * @return immutable URI record
+     */
+    public static DnsRecord uri(
+            final String name,
+            final int priority,
+            final int weight,
+            final String target,
+            final long ttl) {
+        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream output = new DataOutputStream(bytes)) {
+            output.writeShort(DnsCodec.validateUnsignedShort(priority, "URI priority"));
+            output.writeShort(DnsCodec.validateUnsignedShort(weight, "URI weight"));
+            output.write(valueBytes(target, "URI target"));
+        } catch (final IOException e) {
+            throw new ProtocolException("Unable to encode URI record", e);
+        }
+        return new DnsRecord(name, DnsRecordType.URI.code(), CLASS_IN, ttl, bytes.toByteArray());
+    }
+
+    /**
+     * Returns a defensive copy of the RDATA bytes.
+     *
+     * @return RDATA wire bytes
+     */
+    public byte[] wireData() {
+        return Arrays.copyOf(wireData, wireData.length);
+    }
+
+    /**
+     * Returns a copy of this record using another owner name.
+     *
+     * @param owner replacement owner name
+     * @return record with the replacement owner and identical type, class, TTL, and RDATA
+     */
+    public DnsRecord withName(final String owner) {
+        return new DnsRecord(owner, typeCode, recordClass, ttl, wireData);
+    }
+
+    /**
+     * Returns validated IP address bytes.
+     *
+     * @param address        source address
+     * @param expectedLength required byte length
+     * @param type           record type name for diagnostics
+     * @return immutable address bytes
+     */
+    private static byte[] addressBytes(final InetAddress address, final int expectedLength, final String type) {
+        if (address == null) {
+            throw new ValidateException(type + " record address must not be null");
+        }
+        final byte[] bytes = address.getAddress();
+        if (bytes.length != expectedLength) {
+            throw new ValidateException(type + " record address length is invalid");
+        }
+        return bytes;
+    }
+
+    /**
+     * Returns a safe copy of RDATA bytes.
+     *
+     * @param wireData source RDATA bytes
+     * @return copied RDATA bytes
+     */
+    private static byte[] copyWireData(final byte[] wireData) {
+        if (wireData == null) {
+            throw new ValidateException("DNS record wire data must not be null");
+        }
+        if (wireData.length > Normal._65535) {
+            throw new ValidateException("DNS record wire data exceeds 65535 bytes");
+        }
+        return Arrays.copyOf(wireData, wireData.length);
     }
 
     /**
@@ -534,38 +659,17 @@ public class DnsRecord {
     }
 
     /**
-     * Returns validated IP address bytes.
+     * Returns a UTF-8 byte representation of a record text field.
      *
-     * @param address        source address
-     * @param expectedLength required byte length
-     * @param type           record type name for diagnostics
-     * @return immutable address bytes
+     * @param value source text
+     * @param name  diagnostic name
+     * @return UTF-8 bytes
      */
-    private static byte[] addressBytes(final InetAddress address, final int expectedLength, final String type) {
-        if (address == null) {
-            throw new ValidateException(type + " record address must not be null");
+    private static byte[] valueBytes(final String value, final String name) {
+        if (value == null) {
+            throw new ValidateException(name + " must not be null");
         }
-        final byte[] bytes = address.getAddress();
-        if (bytes.length != expectedLength) {
-            throw new ValidateException(type + " record address length is invalid");
-        }
-        return bytes;
-    }
-
-    /**
-     * Returns a safe copy of RDATA bytes.
-     *
-     * @param wireData source RDATA bytes
-     * @return copied RDATA bytes
-     */
-    private static byte[] copyWireData(final byte[] wireData) {
-        if (wireData == null) {
-            throw new ValidateException("DNS record wire data must not be null");
-        }
-        if (wireData.length > Normal._65535) {
-            throw new ValidateException("DNS record wire data exceeds 65535 bytes");
-        }
-        return Arrays.copyOf(wireData, wireData.length);
+        return value.getBytes(Charset.UTF_8);
     }
 
     /**
@@ -603,110 +707,6 @@ public class DnsRecord {
         }
         output.writeByte(bytes.length);
         output.write(bytes);
-    }
-
-    /**
-     * Returns a UTF-8 byte representation of a record text field.
-     *
-     * @param value source text
-     * @param name  diagnostic name
-     * @return UTF-8 bytes
-     */
-    private static byte[] valueBytes(final String value, final String name) {
-        if (value == null) {
-            throw new ValidateException(name + " must not be null");
-        }
-        return value.getBytes(Charset.UTF_8);
-    }
-
-    /**
-     * Returns the owner name.
-     *
-     * @return canonical owner name
-     */
-    public String name() {
-        return name;
-    }
-
-    /**
-     * Returns the record type.
-     *
-     * @return known record type, or {@link DnsRecordType#UNKNOWN}
-     */
-    public DnsRecordType type() {
-        return DnsRecordType.fromCode(typeCode);
-    }
-
-    /**
-     * Returns the numeric type code.
-     *
-     * @return unsigned 16-bit DNS type code
-     */
-    public int typeCode() {
-        return typeCode;
-    }
-
-    /**
-     * Returns the record class code.
-     *
-     * @return unsigned 16-bit DNS class code
-     */
-    public int recordClass() {
-        return recordClass;
-    }
-
-    /**
-     * Returns the record TTL.
-     *
-     * @return unsigned 32-bit TTL represented as a Java long
-     */
-    public long ttl() {
-        return ttl;
-    }
-
-    /**
-     * Returns a defensive copy of the RDATA bytes.
-     *
-     * @return RDATA wire bytes
-     */
-    public byte[] wireData() {
-        return Arrays.copyOf(wireData, wireData.length);
-    }
-
-    /**
-     * Returns a copy of this record using another owner name.
-     *
-     * @param owner replacement owner name
-     * @return record with the replacement owner and identical type, class, TTL, and RDATA
-     */
-    public DnsRecord withName(final String owner) {
-        return new DnsRecord(owner, typeCode, recordClass, ttl, wireData);
-    }
-
-    /**
-     * Decodes this record's RDATA as one DNS name.
-     *
-     * @return decoded target name
-     * @throws ProtocolException if RDATA is not exactly one DNS name
-     */
-    public String targetName() {
-        final DnsName.ReadResult result = DnsName.read(wireData, 0);
-        if (result.nextOffset() != wireData.length) {
-            throw new ProtocolException("DNS record RDATA contains trailing data after target name");
-        }
-        return result.name();
-    }
-
-    /**
-     * Returns whether this record matches a query type and class.
-     *
-     * @param queryTypeCode  query type code
-     * @param queryClassCode query class code
-     * @return true when the class matches and the type is exact or ANY
-     */
-    public boolean matches(final int queryTypeCode, final int queryClassCode) {
-        return recordClass == queryClassCode
-                && (typeCode == queryTypeCode || queryTypeCode == DnsRecordType.ANY.code());
     }
 
 }

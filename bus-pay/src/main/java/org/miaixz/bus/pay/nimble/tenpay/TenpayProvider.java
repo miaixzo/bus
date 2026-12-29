@@ -70,55 +70,6 @@ public class TenpayProvider extends AbstractProvider<Voucher, Context> {
     }
 
     /**
-     * Gets the complete URL for the API request.
-     *
-     * @return The complete URL.
-     */
-    public String getUrl() {
-        return getUrl(this.complex);
-    }
-
-    /**
-     * Gets the complete URL for the API request.
-     *
-     * @param complex The payment API interface enumeration.
-     * @return The complete URL.
-     */
-    public String getUrl(Complex complex) {
-        return (complex.isSandbox() ? Registry.TENPAY.sandbox() : Registry.TENPAY.service()).concat(complex.method());
-    }
-
-    /**
-     * Submits a micropay payment.
-     *
-     * @param params The request parameters.
-     * @return The result of the request.
-     */
-    public String microPay(Map<String, String> params) {
-        return doPost(TenpayApi.MICRO_PAY_URL, params);
-    }
-
-    /**
-     * Creates a unified order.
-     *
-     * @param params The request parameters.
-     * @return The result of the request.
-     */
-    public String unifiedOrder(Map<String, String> params) {
-        return doPost(TenpayApi.UNIFIED_ORDER_URL, params);
-    }
-
-    /**
-     * Queries an order.
-     *
-     * @param params The request parameters.
-     * @return The result of the request.
-     */
-    public String orderQuery(Map<String, String> params) {
-        return doPost(TenpayApi.ORDER_QUERY_URL, params);
-    }
-
-    /**
      * Closes an order.
      *
      * @param params The request parameters.
@@ -126,74 +77,6 @@ public class TenpayProvider extends AbstractProvider<Voucher, Context> {
      */
     public String closeOrder(Map<String, String> params) {
         return doPost(TenpayApi.CLOSE_ORDER_URL, params);
-    }
-
-    /**
-     * Reverses an order.
-     *
-     * @param params   The request parameters.
-     * @param cerPath  The certificate file path.
-     * @param certPass The certificate password.
-     * @return The result of the request.
-     */
-    public String orderReverse(Map<String, String> params, String cerPath, String certPass) {
-        return doPost(TenpayApi.ORDER_REVERSE_URL, params, cerPath, certPass);
-    }
-
-    /**
-     * Reverses an order.
-     *
-     * @param params   The request parameters.
-     * @param certFile The InputStream of the certificate file.
-     * @param certPass The certificate password.
-     * @return The result of the request.
-     */
-    public String orderReverse(Map<String, String> params, InputStream certFile, String certPass) {
-        return doPost(TenpayApi.ORDER_REVERSE_URL, params, certFile, certPass);
-    }
-
-    /**
-     * Applies for a refund.
-     *
-     * @param params   The request parameters.
-     * @param cerPath  The certificate file path.
-     * @param certPass The certificate password.
-     * @return The result of the request.
-     */
-    public String orderRefund(Map<String, String> params, String cerPath, String certPass) {
-        return doPost(TenpayApi.ORDER_REFUND_URL, params, cerPath, certPass);
-    }
-
-    /**
-     * Applies for a refund.
-     *
-     * @param params   The request parameters.
-     * @param certFile The InputStream of the certificate file.
-     * @param certPass The certificate password.
-     * @return The result of the request.
-     */
-    public String orderRefund(Map<String, String> params, InputStream certFile, String certPass) {
-        return doPost(TenpayApi.ORDER_REFUND_URL, params, certFile, certPass);
-    }
-
-    /**
-     * Queries a refund.
-     *
-     * @param params The request parameters.
-     * @return The result of the request.
-     */
-    public String refundQuery(Map<String, String> params) {
-        return doPost(TenpayApi.REFUND_QUERY_URL, params);
-    }
-
-    /**
-     * Downloads a bill.
-     *
-     * @param params The request parameters.
-     * @return The result of the request.
-     */
-    public String downloadBill(Map<String, String> params) {
-        return doPost(TenpayApi.DOWNLOAD_BILL_URL, params);
     }
 
     /**
@@ -218,70 +101,6 @@ public class TenpayProvider extends AbstractProvider<Voucher, Context> {
      */
     public String createReadPack(Map<String, String> params, InputStream certFile, String certPass) {
         return doPost(TenpayApi.CREATE_READ_PACK_URL, params, certFile, certPass);
-    }
-
-    /**
-     * Gets red packet information.
-     *
-     * @param params The request parameters.
-     * @return The result of the request.
-     */
-    public String getHbInfo(Map<String, String> params) {
-        return doPost(TenpayApi.GET_HB_INFO_URL, params);
-    }
-
-    /**
-     * Downloads a red packet bill.
-     *
-     * @param params The request parameters.
-     * @return The result of the request.
-     */
-    public String downloadHbBill(Map<String, String> params) {
-        return doPost(TenpayApi.DOWNLOAD_HB_BILL_URL, params);
-    }
-
-    /**
-     * Transfers to balance.
-     *
-     * @param params   The request parameters.
-     * @param cerPath  The certificate file path.
-     * @param certPass The certificate password.
-     * @return The result of the request.
-     */
-    public String transfer(Map<String, String> params, String cerPath, String certPass) {
-        return doPost(TenpayApi.TRANSFER_URL, params, cerPath, certPass);
-    }
-
-    /**
-     * Transfers to balance.
-     *
-     * @param params   The request parameters.
-     * @param certFile The InputStream of the certificate file.
-     * @param certPass The certificate password.
-     * @return The result of the request.
-     */
-    public String transfer(Map<String, String> params, InputStream certFile, String certPass) {
-        return doPost(TenpayApi.TRANSFER_URL, params, certFile, certPass);
-    }
-
-    /**
-     * Gets transfer information.
-     *
-     * @param params The request parameters.
-     * @return The result of the request.
-     */
-    public String getTransferInfo(Map<String, String> params) {
-        return doPost(TenpayApi.GET_TRANSFER_INFO_URL, params);
-    }
-
-    /**
-     * Downloads a transfer bill.
-     *
-     * @param params The request parameters.
-     * @return The result of the request.
-     */
-    public String downloadTransferBill(Map<String, String> params) {
-        return doPost(TenpayApi.DOWNLOAD_TRANSFER_BILL_URL, params);
     }
 
     /**
@@ -364,6 +183,187 @@ public class TenpayProvider extends AbstractProvider<Voucher, Context> {
                 params == null ? 0 : params.size(),
                 response == null ? 0 : response.length());
         return response;
+    }
+
+    /**
+     * Downloads a bill.
+     *
+     * @param params The request parameters.
+     * @return The result of the request.
+     */
+    public String downloadBill(Map<String, String> params) {
+        return doPost(TenpayApi.DOWNLOAD_BILL_URL, params);
+    }
+
+    /**
+     * Downloads a red packet bill.
+     *
+     * @param params The request parameters.
+     * @return The result of the request.
+     */
+    public String downloadHbBill(Map<String, String> params) {
+        return doPost(TenpayApi.DOWNLOAD_HB_BILL_URL, params);
+    }
+
+    /**
+     * Downloads a transfer bill.
+     *
+     * @param params The request parameters.
+     * @return The result of the request.
+     */
+    public String downloadTransferBill(Map<String, String> params) {
+        return doPost(TenpayApi.DOWNLOAD_TRANSFER_BILL_URL, params);
+    }
+
+    /**
+     * Gets red packet information.
+     *
+     * @param params The request parameters.
+     * @return The result of the request.
+     */
+    public String getHbInfo(Map<String, String> params) {
+        return doPost(TenpayApi.GET_HB_INFO_URL, params);
+    }
+
+    /**
+     * Gets transfer information.
+     *
+     * @param params The request parameters.
+     * @return The result of the request.
+     */
+    public String getTransferInfo(Map<String, String> params) {
+        return doPost(TenpayApi.GET_TRANSFER_INFO_URL, params);
+    }
+
+    /**
+     * Gets the complete URL for the API request.
+     *
+     * @return The complete URL.
+     */
+    public String getUrl() {
+        return getUrl(this.complex);
+    }
+
+    /**
+     * Gets the complete URL for the API request.
+     *
+     * @param complex The payment API interface enumeration.
+     * @return The complete URL.
+     */
+    public String getUrl(Complex complex) {
+        return (complex.isSandbox() ? Registry.TENPAY.sandbox() : Registry.TENPAY.service()).concat(complex.method());
+    }
+
+    /**
+     * Submits a micropay payment.
+     *
+     * @param params The request parameters.
+     * @return The result of the request.
+     */
+    public String microPay(Map<String, String> params) {
+        return doPost(TenpayApi.MICRO_PAY_URL, params);
+    }
+
+    /**
+     * Queries an order.
+     *
+     * @param params The request parameters.
+     * @return The result of the request.
+     */
+    public String orderQuery(Map<String, String> params) {
+        return doPost(TenpayApi.ORDER_QUERY_URL, params);
+    }
+
+    /**
+     * Applies for a refund.
+     *
+     * @param params   The request parameters.
+     * @param cerPath  The certificate file path.
+     * @param certPass The certificate password.
+     * @return The result of the request.
+     */
+    public String orderRefund(Map<String, String> params, String cerPath, String certPass) {
+        return doPost(TenpayApi.ORDER_REFUND_URL, params, cerPath, certPass);
+    }
+
+    /**
+     * Applies for a refund.
+     *
+     * @param params   The request parameters.
+     * @param certFile The InputStream of the certificate file.
+     * @param certPass The certificate password.
+     * @return The result of the request.
+     */
+    public String orderRefund(Map<String, String> params, InputStream certFile, String certPass) {
+        return doPost(TenpayApi.ORDER_REFUND_URL, params, certFile, certPass);
+    }
+
+    /**
+     * Reverses an order.
+     *
+     * @param params   The request parameters.
+     * @param cerPath  The certificate file path.
+     * @param certPass The certificate password.
+     * @return The result of the request.
+     */
+    public String orderReverse(Map<String, String> params, String cerPath, String certPass) {
+        return doPost(TenpayApi.ORDER_REVERSE_URL, params, cerPath, certPass);
+    }
+
+    /**
+     * Reverses an order.
+     *
+     * @param params   The request parameters.
+     * @param certFile The InputStream of the certificate file.
+     * @param certPass The certificate password.
+     * @return The result of the request.
+     */
+    public String orderReverse(Map<String, String> params, InputStream certFile, String certPass) {
+        return doPost(TenpayApi.ORDER_REVERSE_URL, params, certFile, certPass);
+    }
+
+    /**
+     * Queries a refund.
+     *
+     * @param params The request parameters.
+     * @return The result of the request.
+     */
+    public String refundQuery(Map<String, String> params) {
+        return doPost(TenpayApi.REFUND_QUERY_URL, params);
+    }
+
+    /**
+     * Transfers to balance.
+     *
+     * @param params   The request parameters.
+     * @param cerPath  The certificate file path.
+     * @param certPass The certificate password.
+     * @return The result of the request.
+     */
+    public String transfer(Map<String, String> params, String cerPath, String certPass) {
+        return doPost(TenpayApi.TRANSFER_URL, params, cerPath, certPass);
+    }
+
+    /**
+     * Transfers to balance.
+     *
+     * @param params   The request parameters.
+     * @param certFile The InputStream of the certificate file.
+     * @param certPass The certificate password.
+     * @return The result of the request.
+     */
+    public String transfer(Map<String, String> params, InputStream certFile, String certPass) {
+        return doPost(TenpayApi.TRANSFER_URL, params, certFile, certPass);
+    }
+
+    /**
+     * Creates a unified order.
+     *
+     * @param params The request parameters.
+     * @return The result of the request.
+     */
+    public String unifiedOrder(Map<String, String> params) {
+        return doPost(TenpayApi.UNIFIED_ORDER_URL, params);
     }
 
 }

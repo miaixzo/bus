@@ -148,28 +148,21 @@ public class RSA extends Crypto {
     }
 
     /**
-     * Generates an RSA private key.
+     * When not using the BouncyCastle provider, the block size uses the default algorithm.
      *
-     * @param modulus         The modulus (N).
-     * @param privateExponent The private exponent (d).
-     * @return {@link PrivateKey}
+     * @param bytes   The byte array to be decrypted.
+     * @param keyType The type of key to use for decryption (e.g., {@link KeyType#PrivateKey} or
+     *                {@link KeyType#PublicKey}).
+     * @return The decrypted content as a byte array.
      */
-    public static PrivateKey generatePrivateKey(final BigInteger modulus, final BigInteger privateExponent) {
-        return Keeper.generatePrivateKey(
-                Algorithm.RSA_ECB_PKCS1.getValue(),
-                new RSAPrivateKeySpec(modulus, privateExponent));
-    }
-
-    /**
-     * Generates an RSA public key.
-     *
-     * @param modulus        The modulus (N).
-     * @param publicExponent The public exponent (e).
-     * @return {@link PublicKey}
-     */
-    public static PublicKey generatePublicKey(final BigInteger modulus, final BigInteger publicExponent) {
-        return Keeper
-                .generatePublicKey(Algorithm.RSA_ECB_PKCS1.getValue(), new RSAPublicKeySpec(modulus, publicExponent));
+    @Override
+    public byte[] decrypt(final byte[] bytes, final KeyType keyType) {
+        // When not using the BouncyCastle provider, the block size uses the default algorithm.
+        if (this.decryptBlockSize < 0 && null == Holder.getProvider()) {
+            // Encrypted data length <= modulus length
+            this.decryptBlockSize = ((RSAKey) getKeyByType(keyType)).getModulus().bitLength() / 8;
+        }
+        return super.decrypt(bytes, keyType);
     }
 
     /**
@@ -188,24 +181,6 @@ public class RSA extends Crypto {
             this.encryptBlockSize = ((RSAKey) getKeyByType(keyType)).getModulus().bitLength() / 8 - 11;
         }
         return super.encrypt(data, keyType);
-    }
-
-    /**
-     * When not using the BouncyCastle provider, the block size uses the default algorithm.
-     *
-     * @param bytes   The byte array to be decrypted.
-     * @param keyType The type of key to use for decryption (e.g., {@link KeyType#PrivateKey} or
-     *                {@link KeyType#PublicKey}).
-     * @return The decrypted content as a byte array.
-     */
-    @Override
-    public byte[] decrypt(final byte[] bytes, final KeyType keyType) {
-        // When not using the BouncyCastle provider, the block size uses the default algorithm.
-        if (this.decryptBlockSize < 0 && null == Holder.getProvider()) {
-            // Encrypted data length <= modulus length
-            this.decryptBlockSize = ((RSAKey) getKeyByType(keyType)).getModulus().bitLength() / 8;
-        }
-        return super.decrypt(bytes, keyType);
     }
 
     /**
@@ -233,6 +208,31 @@ public class RSA extends Crypto {
             }
             throw e;
         }
+    }
+
+    /**
+     * Generates an RSA private key.
+     *
+     * @param modulus         The modulus (N).
+     * @param privateExponent The private exponent (d).
+     * @return {@link PrivateKey}
+     */
+    public static PrivateKey generatePrivateKey(final BigInteger modulus, final BigInteger privateExponent) {
+        return Keeper.generatePrivateKey(
+                Algorithm.RSA_ECB_PKCS1.getValue(),
+                new RSAPrivateKeySpec(modulus, privateExponent));
+    }
+
+    /**
+     * Generates an RSA public key.
+     *
+     * @param modulus        The modulus (N).
+     * @param publicExponent The public exponent (e).
+     * @return {@link PublicKey}
+     */
+    public static PublicKey generatePublicKey(final BigInteger modulus, final BigInteger publicExponent) {
+        return Keeper
+                .generatePublicKey(Algorithm.RSA_ECB_PKCS1.getValue(), new RSAPublicKeySpec(modulus, publicExponent));
     }
 
 }

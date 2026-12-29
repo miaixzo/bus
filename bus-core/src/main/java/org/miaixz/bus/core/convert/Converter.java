@@ -33,15 +33,6 @@ import org.miaixz.bus.core.xyz.ObjectKit;
 public interface Converter {
 
     /**
-     * Returns a converter that returns the original value without conversion
-     *
-     * @return this
-     */
-    static Converter identity() {
-        return (targetType, value) -> value;
-    }
-
-    /**
      * Converts to the specified type. If the type cannot be determined, the default value's type will be used as the
      * target type
      *
@@ -80,6 +71,15 @@ public interface Converter {
      */
     default <T> T convert(final Type targetType, final Object value, final T defaultValue) {
         return (T) ObjectKit.defaultIfNull(convert(targetType, value), defaultValue);
+    }
+
+    /**
+     * Returns a converter that returns the original value without conversion
+     *
+     * @return this
+     */
+    static Converter identity() {
+        return (targetType, value) -> value;
     }
 
 }

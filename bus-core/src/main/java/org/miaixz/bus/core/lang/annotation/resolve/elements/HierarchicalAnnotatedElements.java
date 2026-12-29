@@ -104,6 +104,156 @@ public class HierarchicalAnnotatedElements implements AnnotatedElement, Iterable
     }
 
     /**
+     * Compares this instance with the specified object for equality.
+     *
+     * @param o The object to compare with.
+     * @return {@code true} if the objects are equal, {@code false} otherwise.
+     */
+    @Override
+    public boolean equals(final Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (o == null || getClass() != o.getClass()) {
+            return false;
+        }
+        final HierarchicalAnnotatedElements that = (HierarchicalAnnotatedElements) o;
+        return elementFactory.equals(that.elementFactory) && source.equals(that.source);
+    }
+
+    /**
+     * Retrieves the first occurrence of the specified annotation type from any {@link AnnotatedElement} within the
+     * hierarchical structure.
+     *
+     * @param annotationType The type of the annotation to retrieve.
+     * @param <A>            The type of the annotation.
+     * @return The annotation object, or {@code null} if not found.
+     */
+    @Override
+    public <A extends Annotation> A getAnnotation(final Class<A> annotationType) {
+        return getElementMappings().stream().map(e -> e.getAnnotation(annotationType)).filter(Objects::nonNull)
+                .findFirst().orElse(null);
+    }
+
+    /**
+     * Retrieves all annotations and meta-annotations present on any {@link AnnotatedElement} within the hierarchical
+     * structure.
+     *
+     * @return An array of all annotation objects found.
+     */
+    @Override
+    public Annotation[] getAnnotations() {
+        return getElementMappings().stream().map(AnnotatedElement::getAnnotations).filter(ArrayKit::isNotEmpty)
+                .flatMap(Stream::of).toArray(Annotation[]::new);
+    }
+
+    /**
+     * Retrieves all occurrences of the specified annotation type from any {@link AnnotatedElement} within the
+     * hierarchical structure.
+     *
+     * @param annotationType The type of the annotation to retrieve.
+     * @param <A>            The type of the annotation.
+     * @return An array of all annotation objects of the specified type found.
+     */
+    public <A extends Annotation> A[] getAnnotationsByType(final Class<A> annotationType) {
+        return getElementMappings().stream().map(element -> element.getAnnotationsByType(annotationType))
+                .filter(ArrayKit::isNotEmpty).flatMap(Stream::of)
+                .toArray(size -> ArrayKit.newArray(annotationType, size));
+    }
+
+    /**
+     * Retrieves the first occurrence of the specified annotation type directly declared on any {@link AnnotatedElement}
+     * within the hierarchical structure.
+     *
+     * @param annotationType The type of the annotation to retrieve.
+     * @param <A>            The type of the annotation.
+     * @return The directly declared annotation object, or {@code null} if not found.
+     */
+    @Override
+    public <A extends Annotation> A getDeclaredAnnotation(final Class<A> annotationType) {
+        return getElementMappings().stream().map(element -> element.getDeclaredAnnotation(annotationType))
+                .filter(Objects::nonNull).findFirst().orElse(null);
+    }
+
+    /**
+     * Retrieves all annotations directly declared on any {@link AnnotatedElement} within the hierarchical structure.
+     *
+     * @return An array of all directly declared annotation objects found.
+     */
+    @Override
+    public Annotation[] getDeclaredAnnotations() {
+        return getElementMappings().stream().map(AnnoKit::getDeclaredAnnotations).filter(ArrayKit::isNotEmpty)
+                .flatMap(Stream::of).toArray(Annotation[]::new);
+    }
+
+    /**
+     * Retrieves all occurrences of the specified annotation type directly declared on any {@link AnnotatedElement}
+     * within the hierarchical structure.
+     *
+     * @param annotationType The type of the annotation to retrieve.
+     * @param <A>            The type of the annotation.
+     * @return An array of all directly declared annotation objects of the specified type found.
+     */
+    @Override
+    public <A extends Annotation> A[] getDeclaredAnnotationsByType(final Class<A> annotationType) {
+        return getElementMappings().stream().map(element -> element.getDeclaredAnnotationsByType(annotationType))
+                .filter(ArrayKit::isNotEmpty).flatMap(Stream::of)
+                .toArray(size -> ArrayKit.newArray(annotationType, size));
+    }
+
+    /**
+     * Returns a hash code value for the object.
+     *
+     * @return A hash code value for this object.
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(elementFactory, source);
+    }
+
+    /**
+     * Checks if the specified annotation type is present on any annotation or meta-annotation within the hierarchical
+     * structure.
+     *
+     * @param annotationType The type of the annotation to check for.
+     * @return {@code true} if the annotation is found, {@code false} otherwise.
+     */
+    @Override
+    public boolean isAnnotationPresent(final Class<? extends Annotation> annotationType) {
+        return getElementMappings().stream().anyMatch(element -> element.isAnnotationPresent(annotationType));
+    }
+
+    /**
+     * Returns an iterator over the {@link AnnotatedElement} objects within this hierarchical structure.
+     *
+     * @return An iterator over {@link AnnotatedElement} objects.
+     */
+    @Override
+    public Iterator<AnnotatedElement> iterator() {
+        return getElementMappings().iterator();
+    }
+
+    /**
+     * Retrieves the original wrapped {@link AnnotatedElement} object.
+     *
+     * @return The original annotated element.
+     */
+    public AnnotatedElement getElement() {
+        return source;
+    }
+
+    /**
+     * Retrieves the set of mapped {@link AnnotatedElement} objects, including the current element and all associated
+     * elements in its hierarchy. The returned set is unmodifiable.
+     *
+     * @return An unmodifiable set of {@link AnnotatedElement} mappings.
+     */
+    public Set<AnnotatedElement> getElementMappings() {
+        initElementMappingsIfNecessary();
+        return this.elementMappings;
+    }
+
+    /**
      * Creates a new {@code HierarchicalAnnotatedElements} instance. If the provided {@code element} is already a
      * {@code HierarchicalAnnotatedElements} instance, it is returned directly.
      *
@@ -130,156 +280,6 @@ public class HierarchicalAnnotatedElements implements AnnotatedElement, Iterable
             final BiFunctionX<Set<AnnotatedElement>, AnnotatedElement, AnnotatedElement> elementFactory) {
         return element instanceof HierarchicalAnnotatedElements ? (HierarchicalAnnotatedElements) element
                 : new HierarchicalAnnotatedElements(element, elementFactory);
-    }
-
-    /**
-     * Checks if the specified annotation type is present on any annotation or meta-annotation within the hierarchical
-     * structure.
-     *
-     * @param annotationType The type of the annotation to check for.
-     * @return {@code true} if the annotation is found, {@code false} otherwise.
-     */
-    @Override
-    public boolean isAnnotationPresent(final Class<? extends Annotation> annotationType) {
-        return getElementMappings().stream().anyMatch(element -> element.isAnnotationPresent(annotationType));
-    }
-
-    /**
-     * Retrieves all annotations and meta-annotations present on any {@link AnnotatedElement} within the hierarchical
-     * structure.
-     *
-     * @return An array of all annotation objects found.
-     */
-    @Override
-    public Annotation[] getAnnotations() {
-        return getElementMappings().stream().map(AnnotatedElement::getAnnotations).filter(ArrayKit::isNotEmpty)
-                .flatMap(Stream::of).toArray(Annotation[]::new);
-    }
-
-    /**
-     * Retrieves the first occurrence of the specified annotation type from any {@link AnnotatedElement} within the
-     * hierarchical structure.
-     *
-     * @param annotationType The type of the annotation to retrieve.
-     * @param <A>            The type of the annotation.
-     * @return The annotation object, or {@code null} if not found.
-     */
-    @Override
-    public <A extends Annotation> A getAnnotation(final Class<A> annotationType) {
-        return getElementMappings().stream().map(e -> e.getAnnotation(annotationType)).filter(Objects::nonNull)
-                .findFirst().orElse(null);
-    }
-
-    /**
-     * Retrieves all occurrences of the specified annotation type from any {@link AnnotatedElement} within the
-     * hierarchical structure.
-     *
-     * @param annotationType The type of the annotation to retrieve.
-     * @param <A>            The type of the annotation.
-     * @return An array of all annotation objects of the specified type found.
-     */
-    public <A extends Annotation> A[] getAnnotationsByType(final Class<A> annotationType) {
-        return getElementMappings().stream().map(element -> element.getAnnotationsByType(annotationType))
-                .filter(ArrayKit::isNotEmpty).flatMap(Stream::of)
-                .toArray(size -> ArrayKit.newArray(annotationType, size));
-    }
-
-    /**
-     * Retrieves all annotations directly declared on any {@link AnnotatedElement} within the hierarchical structure.
-     *
-     * @return An array of all directly declared annotation objects found.
-     */
-    @Override
-    public Annotation[] getDeclaredAnnotations() {
-        return getElementMappings().stream().map(AnnoKit::getDeclaredAnnotations).filter(ArrayKit::isNotEmpty)
-                .flatMap(Stream::of).toArray(Annotation[]::new);
-    }
-
-    /**
-     * Retrieves the first occurrence of the specified annotation type directly declared on any {@link AnnotatedElement}
-     * within the hierarchical structure.
-     *
-     * @param annotationType The type of the annotation to retrieve.
-     * @param <A>            The type of the annotation.
-     * @return The directly declared annotation object, or {@code null} if not found.
-     */
-    @Override
-    public <A extends Annotation> A getDeclaredAnnotation(final Class<A> annotationType) {
-        return getElementMappings().stream().map(element -> element.getDeclaredAnnotation(annotationType))
-                .filter(Objects::nonNull).findFirst().orElse(null);
-    }
-
-    /**
-     * Retrieves all occurrences of the specified annotation type directly declared on any {@link AnnotatedElement}
-     * within the hierarchical structure.
-     *
-     * @param annotationType The type of the annotation to retrieve.
-     * @param <A>            The type of the annotation.
-     * @return An array of all directly declared annotation objects of the specified type found.
-     */
-    @Override
-    public <A extends Annotation> A[] getDeclaredAnnotationsByType(final Class<A> annotationType) {
-        return getElementMappings().stream().map(element -> element.getDeclaredAnnotationsByType(annotationType))
-                .filter(ArrayKit::isNotEmpty).flatMap(Stream::of)
-                .toArray(size -> ArrayKit.newArray(annotationType, size));
-    }
-
-    /**
-     * Returns an iterator over the {@link AnnotatedElement} objects within this hierarchical structure.
-     *
-     * @return An iterator over {@link AnnotatedElement} objects.
-     */
-    @Override
-    public Iterator<AnnotatedElement> iterator() {
-        return getElementMappings().iterator();
-    }
-
-    /**
-     * Retrieves the original wrapped {@link AnnotatedElement} object.
-     *
-     * @return The original annotated element.
-     */
-    public AnnotatedElement getElement() {
-        return source;
-    }
-
-    /**
-     * Compares this instance with the specified object for equality.
-     *
-     * @param o The object to compare with.
-     * @return {@code true} if the objects are equal, {@code false} otherwise.
-     */
-    @Override
-    public boolean equals(final Object o) {
-        if (this == o) {
-            return true;
-        }
-        if (o == null || getClass() != o.getClass()) {
-            return false;
-        }
-        final HierarchicalAnnotatedElements that = (HierarchicalAnnotatedElements) o;
-        return elementFactory.equals(that.elementFactory) && source.equals(that.source);
-    }
-
-    /**
-     * Returns a hash code value for the object.
-     *
-     * @return A hash code value for this object.
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(elementFactory, source);
-    }
-
-    /**
-     * Retrieves the set of mapped {@link AnnotatedElement} objects, including the current element and all associated
-     * elements in its hierarchy. The returned set is unmodifiable.
-     *
-     * @return An unmodifiable set of {@link AnnotatedElement} mappings.
-     */
-    public Set<AnnotatedElement> getElementMappings() {
-        initElementMappingsIfNecessary();
-        return this.elementMappings;
     }
 
     /**
@@ -314,21 +314,6 @@ public class HierarchicalAnnotatedElements implements AnnotatedElement, Iterable
     }
 
     /**
-     * Initializes the {@link #elementMappings} set if it has not already been initialized. This method uses
-     * double-checked locking to ensure thread-safe lazy initialization.
-     */
-    private void initElementMappingsIfNecessary() {
-        if (Objects.isNull(elementMappings)) {
-            synchronized (this) {
-                if (Objects.isNull(elementMappings)) {
-                    final Set<AnnotatedElement> mappings = initElementMappings();
-                    elementMappings = SetKit.view(mappings);
-                }
-            }
-        }
-    }
-
-    /**
      * Traverses the hierarchical structure to collect all associated {@link AnnotatedElement}s and adds them to
      * {@link #elementMappings}.
      *
@@ -352,6 +337,33 @@ public class HierarchicalAnnotatedElements implements AnnotatedElement, Iterable
             }
         }
         return mappings;
+    }
+
+    /**
+     * Initializes the {@link #elementMappings} set if it has not already been initialized. This method uses
+     * double-checked locking to ensure thread-safe lazy initialization.
+     */
+    private void initElementMappingsIfNecessary() {
+        if (Objects.isNull(elementMappings)) {
+            synchronized (this) {
+                if (Objects.isNull(elementMappings)) {
+                    final Set<AnnotatedElement> mappings = initElementMappings();
+                    elementMappings = SetKit.view(mappings);
+                }
+            }
+        }
+    }
+
+    /**
+     * Checks if a given class needs to be processed. A class needs processing if it is not {@code null}, has not been
+     * accessed yet, and is not {@code Object.class}.
+     *
+     * @param type          The class to check.
+     * @param accessedTypes A set of classes that have already been accessed.
+     * @return {@code true} if the class needs processing, {@code false} otherwise.
+     */
+    private boolean isNeedMapping(final Class<?> type, final Set<Class<?>> accessedTypes) {
+        return Objects.nonNull(type) && !accessedTypes.contains(type) && !Objects.equals(type, Object.class);
     }
 
     /**
@@ -390,18 +402,6 @@ public class HierarchicalAnnotatedElements implements AnnotatedElement, Iterable
             deque.addLast(type.getSuperclass());
             CollKit.addAll(deque, type.getInterfaces());
         }
-    }
-
-    /**
-     * Checks if a given class needs to be processed. A class needs processing if it is not {@code null}, has not been
-     * accessed yet, and is not {@code Object.class}.
-     *
-     * @param type          The class to check.
-     * @param accessedTypes A set of classes that have already been accessed.
-     * @return {@code true} if the class needs processing, {@code false} otherwise.
-     */
-    private boolean isNeedMapping(final Class<?> type, final Set<Class<?>> accessedTypes) {
-        return Objects.nonNull(type) && !accessedTypes.contains(type) && !Objects.equals(type, Object.class);
     }
 
 }

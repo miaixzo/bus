@@ -64,6 +64,17 @@ public class PushEvent extends AbstractPushEvent implements Event {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Sets the object kind.
      *
      * @param objectKind the object kind value
@@ -74,17 +85,6 @@ public class PushEvent extends AbstractPushEvent implements Event {
             throw new RuntimeException(
                     "Invalid object_kind (" + objectKind + "), must be '" + OBJECT_KIND + Symbol.SINGLE_QUOTE);
         }
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

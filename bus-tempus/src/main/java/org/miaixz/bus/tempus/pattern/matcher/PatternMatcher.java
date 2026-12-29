@@ -65,25 +65,6 @@ public class PatternMatcher {
     }
 
     /**
-     * Checks if the day-of-month field matches, with special handling for 'L' (last day).
-     *
-     * @param matcher    The {@link PartMatcher} for the day-of-month.
-     * @param dayOfMonth The day of the month to check.
-     * @param month      The month (1-12).
-     * @param isLeapYear Whether the year is a leap year.
-     * @return {@code true} if it matches, {@code false} otherwise.
-     */
-    private static boolean matchDayOfMonth(
-            final PartMatcher matcher,
-            final int dayOfMonth,
-            final int month,
-            final boolean isLeapYear) {
-        return ((matcher instanceof DayOfMonthMatcher)
-                ? ((DayOfMonthMatcher) matcher).match(dayOfMonth, month, isLeapYear)
-                : matcher.test(dayOfMonth));
-    }
-
-    /**
      * Gets the {@link PartMatcher} for the specified cron expression part.
      *
      * @param part The cron expression part.
@@ -111,35 +92,6 @@ public class PatternMatcher {
      */
     public boolean matchWeek(final int dayOfWeekValue) {
         return get(Part.DAY_OF_WEEK).test(dayOfWeekValue);
-    }
-
-    /**
-     * Checks if the given time components match this cron pattern.
-     *
-     * @param second     The second (or -1 to ignore).
-     * @param minute     The minute.
-     * @param hour       The hour.
-     * @param dayOfMonth The day of the month.
-     * @param month      The month (1-based).
-     * @param dayOfWeek  The day of the week (0-based, 0 or 7 is Sunday).
-     * @param year       The year.
-     * @return {@code true} if it matches, {@code false} otherwise.
-     */
-    private boolean match(
-            final int second,
-            final int minute,
-            final int hour,
-            final int dayOfMonth,
-            final int month,
-            final int dayOfWeek,
-            final int year) {
-        return ((second < 0) || get(Part.SECOND).test(second)) // Match second (always true if second matching is off)
-                && get(Part.MINUTE).test(minute) // Match minute
-                && get(Part.HOUR).test(hour) // Match hour
-                && matchDayOfMonth(get(Part.DAY_OF_MONTH), dayOfMonth, month, Year.isLeap(year)) // Match day of month
-                && get(Part.MONTH).test(month) // Match month
-                && get(Part.DAY_OF_WEEK).test(dayOfWeek) // Match day of week
-                && get(Part.YEAR).test(year); // Match year
     }
 
     /**
@@ -175,6 +127,120 @@ public class PatternMatcher {
         }
 
         return calendar;
+    }
+
+    /**
+     * Returns a string representation of this {@code PatternMatcher}.
+     *
+     * @return a string representation of this {@code PatternMatcher}
+     */
+    @Override
+    public String toString() {
+        return StringKit.format("""
+                	SECOND      : {}
+                	MINUTE      : {}
+                	HOUR        : {}
+                	DAY_OF_MONTH: {}
+                	MONTH       : {}
+                	DAY_OF_WEEK : {}
+                	YEAR        : {}
+                """, (Object[]) this.matchers);
+    }
+
+    /**
+     * Gets the minimum value for a given part based on its matcher.
+     *
+     * @param part The {@link Part}.
+     * @return The minimum value.
+     */
+    private int getMin(final Part part) {
+        final PartMatcher matcher = get(part);
+
+        if (matcher instanceof AlwaysTrueMatcher) {
+            // If it matches all, the minimum is the field's absolute minimum.
+            return part.getMin();
+        } else if (matcher instanceof BoolArrayMatcher) {
+            // Get the minimum value defined by the user in the expression.
+            return ((BoolArrayMatcher) matcher).getMinValue();
+        } else {
+            // Should not happen with current matcher types.
+            throw new IllegalArgumentException("Invalid matcher: " + matcher.getClass().getName());
+        }
+    }
+
+    /**
+     * Gets the next matching value for a specific part. The result can be:
+     * <ul>
+     * <li>Greater than the original value: The part is updated, and lower parts will be reset to their minimums.</li>
+     * <li>Less than the original value: The part has rolled over to its minimum, and the next higher part needs to be
+     * incremented.</li>
+     * <li>Equal to the original value: The part matches, and the next lower part should be checked.</li>
+     * </ul>
+     *
+     * @param newValues   The time fields array.
+     * @param partOrdinal The ordinal of the part to check.
+     * @param plusValue   The value to add to the current field value before finding the next match (0 or 1).
+     * @return The next matching value.
+     */
+    private int getNextMatch(final int[] newValues, final int partOrdinal, final int plusValue) {
+        final PartMatcher matcher = get(Part.of(partOrdinal));
+        final int value = newValues[partOrdinal] + plusValue;
+
+        if (matcher instanceof DayOfMonthMatcher) {
+            final boolean isLeapYear = DateKit.isLeapYear(newValues[Part.YEAR.ordinal()]);
+            final int month = newValues[Part.MONTH.ordinal()];
+            return ((DayOfMonthMatcher) matcher).nextAfter(value, month, isLeapYear);
+        }
+
+        return matcher.nextAfter(value);
+    }
+
+    /**
+     * Checks if the given time components match this cron pattern.
+     *
+     * @param second     The second (or -1 to ignore).
+     * @param minute     The minute.
+     * @param hour       The hour.
+     * @param dayOfMonth The day of the month.
+     * @param month      The month (1-based).
+     * @param dayOfWeek  The day of the week (0-based, 0 or 7 is Sunday).
+     * @param year       The year.
+     * @return {@code true} if it matches, {@code false} otherwise.
+     */
+    private boolean match(
+            final int second,
+            final int minute,
+            final int hour,
+            final int dayOfMonth,
+            final int month,
+            final int dayOfWeek,
+            final int year) {
+        return ((second < 0) || get(Part.SECOND).test(second)) // Match second (always true if second matching is off)
+                && get(Part.MINUTE).test(minute) // Match minute
+                && get(Part.HOUR).test(hour) // Match hour
+                && matchDayOfMonth(get(Part.DAY_OF_MONTH), dayOfMonth, month, Year.isLeap(year)) // Match day of month
+                && get(Part.MONTH).test(month) // Match month
+                && get(Part.DAY_OF_WEEK).test(dayOfWeek) // Match day of week
+                && get(Part.YEAR).test(year); // Match year
+    }
+
+    /**
+     * Checks if the day-of-month field matches, with special handling for 'L' (last day).
+     *
+     * @param matcher    The {@link PartMatcher} for the day-of-month.
+     * @param dayOfMonth The day of the month to check.
+     * @param month      The month (1-12).
+     * @param isLeapYear Whether the year is a leap year.
+     * @return {@code true} if it matches, {@code false} otherwise.
+     */
+    private static boolean matchDayOfMonth(
+            final PartMatcher matcher,
+            final int dayOfMonth,
+            final int month,
+            final boolean isLeapYear) {
+        return ((matcher instanceof DayOfMonthMatcher)
+                ? ((DayOfMonthMatcher) matcher).match(dayOfMonth, month, isLeapYear)
+                : matcher.test(dayOfMonth));
     }
 
     /**
@@ -245,33 +311,6 @@ public class PatternMatcher {
     }
 
     /**
-     * Gets the next matching value for a specific part. The result can be:
-     * <ul>
-     * <li>Greater than the original value: The part is updated, and lower parts will be reset to their minimums.</li>
-     * <li>Less than the original value: The part has rolled over to its minimum, and the next higher part needs to be
-     * incremented.</li>
-     * <li>Equal to the original value: The part matches, and the next lower part should be checked.</li>
-     * </ul>
-     *
-     * @param newValues   The time fields array.
-     * @param partOrdinal The ordinal of the part to check.
-     * @param plusValue   The value to add to the current field value before finding the next match (0 or 1).
-     * @return The next matching value.
-     */
-    private int getNextMatch(final int[] newValues, final int partOrdinal, final int plusValue) {
-        final PartMatcher matcher = get(Part.of(partOrdinal));
-        final int value = newValues[partOrdinal] + plusValue;
-
-        if (matcher instanceof DayOfMonthMatcher) {
-            final boolean isLeapYear = DateKit.isLeapYear(newValues[Part.YEAR.ordinal()]);
-            final int month = newValues[Part.MONTH.ordinal()];
-            return ((DayOfMonthMatcher) matcher).nextAfter(value, month, isLeapYear);
-        }
-
-        return matcher.nextAfter(value);
-    }
-
-    /**
      * Sets all fields from SECOND up to (and including) the specified part to their minimum valid values.
      *
      * @param values The values array to modify.
@@ -292,27 +331,6 @@ public class PatternMatcher {
             }
 
             values[i] = getMin(part);
-        }
-    }
-
-    /**
-     * Gets the minimum value for a given part based on its matcher.
-     *
-     * @param part The {@link Part}.
-     * @return The minimum value.
-     */
-    private int getMin(final Part part) {
-        final PartMatcher matcher = get(part);
-
-        if (matcher instanceof AlwaysTrueMatcher) {
-            // If it matches all, the minimum is the field's absolute minimum.
-            return part.getMin();
-        } else if (matcher instanceof BoolArrayMatcher) {
-            // Get the minimum value defined by the user in the expression.
-            return ((BoolArrayMatcher) matcher).getMinValue();
-        } else {
-            // Should not happen with current matcher types.
-            throw new IllegalArgumentException("Invalid matcher: " + matcher.getClass().getName());
         }
     }
 
@@ -341,24 +359,6 @@ public class PatternMatcher {
         }
         calendar.set(part.getCalendarField(), value);
         return calendar;
-    }
-
-    /**
-     * Returns a string representation of this {@code PatternMatcher}.
-     *
-     * @return a string representation of this {@code PatternMatcher}
-     */
-    @Override
-    public String toString() {
-        return StringKit.format("""
-                	SECOND      : {}
-                	MINUTE      : {}
-                	HOUR        : {}
-                	DAY_OF_MONTH: {}
-                	MONTH       : {}
-                	DAY_OF_WEEK : {}
-                	YEAR        : {}
-                """, (Object[]) this.matchers);
     }
 
 }

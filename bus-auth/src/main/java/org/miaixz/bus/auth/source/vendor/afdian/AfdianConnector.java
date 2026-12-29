@@ -41,16 +41,6 @@ public class AfdianConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Afdian platform key.
-     *
-     * @return stable Afdian platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return AfdianManifest.ID;
-    }
-
-    /**
      * Binds the Afdian manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -63,6 +53,16 @@ public class AfdianConnector implements VendorConnector {
                 List.of(
                         VendorRegistry
                                 .adapter(AfdianManifest.class, AfdianSourceAdapter::new, AfdianManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable Afdian platform key.
+     *
+     * @return stable Afdian platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return AfdianManifest.ID;
     }
 
 }

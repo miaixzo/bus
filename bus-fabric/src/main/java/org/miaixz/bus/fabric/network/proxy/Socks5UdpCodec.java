@@ -57,17 +57,67 @@ public class Socks5UdpCodec implements UdpDatagramCodec {
     }
 
     /**
-     * Resolves the SOCKS5 address-type byte for an encoded host.
+     * Removes the SOCKS5 UDP response header and returns its application payload.
      *
-     * @param host    original host text
-     * @param address encoded address bytes
-     * @return {@code 0x01} for IPv4, {@code 0x04} for IPv6, or {@code 0x03} for a domain name
+     * @param target  logical peer associated with the connected session
+     * @param payload framed datagram received from the physical SOCKS relay
+     * @return decoded application datagram payload
+     * @throws ProtocolException if the frame is fragmented, truncated, or uses an unsupported address type
      */
-    private static byte type(final String host, final byte[] address) {
-        if (ipv4(host) != null) {
-            return 0x01;
+    @Override
+    public Payload decode(final Address target, final Payload payload) {
+        final ByteBuffer packet = ByteBuffer.wrap(payload.bytes(65_536L));
+        if (packet.remaining() < 4 || packet.getShort() != 0 || packet.get() != 0) {
+            throw new ProtocolException("Invalid or fragmented SOCKS5 UDP datagram");
         }
-        return host.indexOf(Symbol.C_COLON) >= 0 && address.length == 16 ? (byte) 0x04 : (byte) 0x03;
+        final int length = switch (packet.get()) {
+            case 0x01 -> 4;
+            case 0x03 -> packet.hasRemaining() ? packet.get() & 0xff : -1;
+            case 0x04 -> 16;
+            default -> -1;
+        };
+        if (length < 0 || packet.remaining() < length + 2) {
+            throw new ProtocolException("Invalid SOCKS5 UDP target address");
+        }
+        packet.position(packet.position() + length + 2);
+        final byte[] body = new byte[packet.remaining()];
+        packet.get(body);
+        return Payload.of(body);
+    }
+
+    /**
+     * Wraps one logical datagram in the SOCKS5 UDP request header.
+     * <p>
+     * The codec writes an unfragmented frame and preserves IPv4, IPv6, or domain-name addressing for the logical
+     * target.
+     *
+     * @param target  logical destination encoded into the SOCKS5 frame
+     * @param payload application datagram payload
+     * @return payload containing the SOCKS5 UDP header followed by the original bytes
+     * @throws ProtocolException if the target address cannot be represented by SOCKS5
+     */
+    @Override
+    public Payload encode(final Address target, final Payload payload) {
+        final byte[] address = address(target.host());
+        final byte type = type(target.host(), address);
+        final byte[] body = payload.bytes(65_536L);
+        final ByteBuffer packet = ByteBuffer.allocate(6 + address.length + (type == 0x03 ? 1 : 0) + body.length);
+        packet.putShort((short) 0).put((byte) 0).put(type);
+        if (type == 0x03) {
+            packet.put((byte) address.length);
+        }
+        packet.put(address).putShort((short) target.port()).put(body);
+        return Payload.of(packet.array());
+    }
+
+    /**
+     * Returns the physical relay endpoint supplied by the SOCKS server.
+     *
+     * @return non-null UDP relay address
+     */
+    @Override
+    public Address relay() {
+        return relay;
     }
 
     /**
@@ -111,67 +161,17 @@ public class Socks5UdpCodec implements UdpDatagramCodec {
     }
 
     /**
-     * Returns the physical relay endpoint supplied by the SOCKS server.
+     * Resolves the SOCKS5 address-type byte for an encoded host.
      *
-     * @return non-null UDP relay address
+     * @param host    original host text
+     * @param address encoded address bytes
+     * @return {@code 0x01} for IPv4, {@code 0x04} for IPv6, or {@code 0x03} for a domain name
      */
-    @Override
-    public Address relay() {
-        return relay;
-    }
-
-    /**
-     * Wraps one logical datagram in the SOCKS5 UDP request header.
-     * <p>
-     * The codec writes an unfragmented frame and preserves IPv4, IPv6, or domain-name addressing for the logical
-     * target.
-     *
-     * @param target  logical destination encoded into the SOCKS5 frame
-     * @param payload application datagram payload
-     * @return payload containing the SOCKS5 UDP header followed by the original bytes
-     * @throws ProtocolException if the target address cannot be represented by SOCKS5
-     */
-    @Override
-    public Payload encode(final Address target, final Payload payload) {
-        final byte[] address = address(target.host());
-        final byte type = type(target.host(), address);
-        final byte[] body = payload.bytes(65_536L);
-        final ByteBuffer packet = ByteBuffer.allocate(6 + address.length + (type == 0x03 ? 1 : 0) + body.length);
-        packet.putShort((short) 0).put((byte) 0).put(type);
-        if (type == 0x03) {
-            packet.put((byte) address.length);
+    private static byte type(final String host, final byte[] address) {
+        if (ipv4(host) != null) {
+            return 0x01;
         }
-        packet.put(address).putShort((short) target.port()).put(body);
-        return Payload.of(packet.array());
-    }
-
-    /**
-     * Removes the SOCKS5 UDP response header and returns its application payload.
-     *
-     * @param target  logical peer associated with the connected session
-     * @param payload framed datagram received from the physical SOCKS relay
-     * @return decoded application datagram payload
-     * @throws ProtocolException if the frame is fragmented, truncated, or uses an unsupported address type
-     */
-    @Override
-    public Payload decode(final Address target, final Payload payload) {
-        final ByteBuffer packet = ByteBuffer.wrap(payload.bytes(65_536L));
-        if (packet.remaining() < 4 || packet.getShort() != 0 || packet.get() != 0) {
-            throw new ProtocolException("Invalid or fragmented SOCKS5 UDP datagram");
-        }
-        final int length = switch (packet.get()) {
-            case 0x01 -> 4;
-            case 0x03 -> packet.hasRemaining() ? packet.get() & 0xff : -1;
-            case 0x04 -> 16;
-            default -> -1;
-        };
-        if (length < 0 || packet.remaining() < length + 2) {
-            throw new ProtocolException("Invalid SOCKS5 UDP target address");
-        }
-        packet.position(packet.position() + length + 2);
-        final byte[] body = new byte[packet.remaining()];
-        packet.get(body);
-        return Payload.of(body);
+        return host.indexOf(Symbol.C_COLON) >= 0 && address.length == 16 ? (byte) 0x04 : (byte) 0x03;
     }
 
 }

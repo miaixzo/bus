@@ -75,63 +75,14 @@ public class SshKey implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the title.
-     *
-     * @return the result
-     */
-
-    public String getTitle() {
-        return title;
-    }
-
-    /**
-     * Sets the title.
-     *
-     * @param title the title value
-     */
-
-    public void setTitle(String title) {
-        this.title = title;
-    }
-
-    /**
-     * Returns the key.
-     *
-     * @return the result
-     */
-
-    public String getKey() {
-        return key;
-    }
-
-    /**
-     * Sets the key.
-     *
-     * @param key the key value
-     */
-
-    public void setKey(String key) {
-        this.key = key;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -145,16 +96,6 @@ public class SshKey implements Serializable {
     }
 
     /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
      * Returns the expires at.
      *
      * @return the result
@@ -165,13 +106,33 @@ public class SshKey implements Serializable {
     }
 
     /**
-     * Sets the expires at.
+     * Returns the id.
      *
-     * @param expiresAt the expires at value
+     * @return the result
      */
 
-    public void setExpiresAt(Date expiresAt) {
-        this.expiresAt = expiresAt;
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * Returns the key.
+     *
+     * @return the result
+     */
+
+    public String getKey() {
+        return key;
+    }
+
+    /**
+     * Returns the title.
+     *
+     * @return the result
+     */
+
+    public String getTitle() {
+        return title;
     }
 
     /**
@@ -186,6 +147,56 @@ public class SshKey implements Serializable {
     }
 
     /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the expires at.
+     *
+     * @param expiresAt the expires at value
+     */
+
+    public void setExpiresAt(Date expiresAt) {
+        this.expiresAt = expiresAt;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the key.
+     *
+     * @param key the key value
+     */
+
+    public void setKey(String key) {
+        this.key = key;
+    }
+
+    /**
+     * Sets the title.
+     *
+     * @param title the title value
+     */
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    /**
      * Sets the user id.
      *
      * @param userId the user id value
@@ -193,17 +204,6 @@ public class SshKey implements Serializable {
 
     public void setUserId(Long userId) {
         this.userId = userId;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

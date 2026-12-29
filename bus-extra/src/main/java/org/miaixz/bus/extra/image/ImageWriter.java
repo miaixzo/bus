@@ -75,6 +75,17 @@ public class ImageWriter implements Flushable {
     }
 
     /**
+     * Flushes the underlying image resources if applicable.
+     */
+    @Override
+    public void flush() {
+        final RenderedImage renderedImage = this.image;
+        if (renderedImage instanceof Image) {
+            ImageKit.flush((Image) renderedImage);
+        }
+    }
+
+    /**
      * Creates an {@code ImageWriter} instance.
      *
      * @param image           The image to write.
@@ -95,33 +106,6 @@ public class ImageWriter implements Flushable {
      */
     public static ImageWriter of(final Image image, final String imageType) {
         return new ImageWriter(image, imageType);
-    }
-
-    /**
-     * Builds image write parameters, specifically for compression quality.
-     *
-     * @param renderedImage The image being written.
-     * @param writer        The {@link javax.imageio.ImageWriter}.
-     * @param quality       The quality setting, from 0 to 1.
-     * @return An {@link ImageWriteParam} configured with the quality, or {@code null} if no compression is applied.
-     */
-    private static ImageWriteParam buildParam(
-            final RenderedImage renderedImage,
-            final javax.imageio.ImageWriter writer,
-            final float quality) {
-        // Set quality
-        ImageWriteParam imgWriteParams = null;
-        if (quality > 0 && quality < 1) {
-            imgWriteParams = writer.getDefaultWriteParam();
-            if (imgWriteParams.canWriteCompressed()) {
-                imgWriteParams.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
-                imgWriteParams.setCompressionQuality(quality);
-                final ColorModel colorModel = renderedImage.getColorModel();
-                imgWriteParams.setDestinationType(
-                        new ImageTypeSpecifier(colorModel, colorModel.createCompatibleSampleModel(16, 16)));
-            }
-        }
-        return imgWriteParams;
     }
 
     /**
@@ -208,14 +192,30 @@ public class ImageWriter implements Flushable {
     }
 
     /**
-     * Flushes the underlying image resources if applicable.
+     * Builds image write parameters, specifically for compression quality.
+     *
+     * @param renderedImage The image being written.
+     * @param writer        The {@link javax.imageio.ImageWriter}.
+     * @param quality       The quality setting, from 0 to 1.
+     * @return An {@link ImageWriteParam} configured with the quality, or {@code null} if no compression is applied.
      */
-    @Override
-    public void flush() {
-        final RenderedImage renderedImage = this.image;
-        if (renderedImage instanceof Image) {
-            ImageKit.flush((Image) renderedImage);
+    private static ImageWriteParam buildParam(
+            final RenderedImage renderedImage,
+            final javax.imageio.ImageWriter writer,
+            final float quality) {
+        // Set quality
+        ImageWriteParam imgWriteParams = null;
+        if (quality > 0 && quality < 1) {
+            imgWriteParams = writer.getDefaultWriteParam();
+            if (imgWriteParams.canWriteCompressed()) {
+                imgWriteParams.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+                imgWriteParams.setCompressionQuality(quality);
+                final ColorModel colorModel = renderedImage.getColorModel();
+                imgWriteParams.setDestinationType(
+                        new ImageTypeSpecifier(colorModel, colorModel.createCompatibleSampleModel(16, 16)));
+            }
         }
+        return imgWriteParams;
     }
 
 }

@@ -142,6 +142,24 @@ public class FabricProperties {
         }
 
         /**
+         * Exposes the network interface on which the TCP socket server listens.
+         *
+         * @return listening host
+         */
+        public String getHost() {
+            return this.host;
+        }
+
+        /**
+         * Exposes the TCP socket server listening port.
+         *
+         * @return listening port
+         */
+        public int getPort() {
+            return this.port;
+        }
+
+        /**
          * Returns whether the TCP socket service is enabled.
          *
          * @return {@code true} when enabled
@@ -161,15 +179,6 @@ public class FabricProperties {
         }
 
         /**
-         * Exposes the network interface on which the TCP socket server listens.
-         *
-         * @return listening host
-         */
-        public String getHost() {
-            return this.host;
-        }
-
-        /**
          * Changes the TCP socket listening host.
          *
          * @param host listening host
@@ -177,15 +186,6 @@ public class FabricProperties {
         public void setHost(String host) {
             validateEndpoint(this.enabled, host, this.port, null, "socket");
             this.host = host;
-        }
-
-        /**
-         * Exposes the TCP socket server listening port.
-         *
-         * @return listening port
-         */
-        public int getPort() {
-            return this.port;
         }
 
         /**
@@ -249,6 +249,33 @@ public class FabricProperties {
         }
 
         /**
+         * Exposes the network interface on which the WebSocket server listens.
+         *
+         * @return listening host
+         */
+        public String getHost() {
+            return this.host;
+        }
+
+        /**
+         * Exposes the HTTP upgrade path accepted by the WebSocket server.
+         *
+         * @return upgrade path
+         */
+        public String getPath() {
+            return this.path;
+        }
+
+        /**
+         * Exposes the WebSocket server listening port.
+         *
+         * @return listening port
+         */
+        public int getPort() {
+            return this.port;
+        }
+
+        /**
          * Returns whether the WebSocket service is enabled.
          *
          * @return {@code true} when enabled
@@ -268,15 +295,6 @@ public class FabricProperties {
         }
 
         /**
-         * Exposes the network interface on which the WebSocket server listens.
-         *
-         * @return listening host
-         */
-        public String getHost() {
-            return this.host;
-        }
-
-        /**
          * Changes the WebSocket listening host.
          *
          * @param host listening host
@@ -287,12 +305,13 @@ public class FabricProperties {
         }
 
         /**
-         * Exposes the WebSocket server listening port.
+         * Changes the HTTP upgrade path.
          *
-         * @return listening port
+         * @param path HTTP upgrade path
          */
-        public int getPort() {
-            return this.port;
+        public void setPath(String path) {
+            validateEndpoint(this.enabled, this.host, this.port, path, "websocket");
+            this.path = path;
         }
 
         /**
@@ -303,25 +322,6 @@ public class FabricProperties {
         public void setPort(int port) {
             validateEndpoint(this.enabled, this.host, port, this.path, "websocket");
             this.port = port;
-        }
-
-        /**
-         * Exposes the HTTP upgrade path accepted by the WebSocket server.
-         *
-         * @return upgrade path
-         */
-        public String getPath() {
-            return this.path;
-        }
-
-        /**
-         * Changes the HTTP upgrade path.
-         *
-         * @param path HTTP upgrade path
-         */
-        public void setPath(String path) {
-            validateEndpoint(this.enabled, this.host, this.port, path, "websocket");
-            this.path = path;
         }
 
     }
@@ -597,16 +597,6 @@ public class FabricProperties {
         }
 
         /**
-         * Normalizes an optional DNS listener host.
-         *
-         * @param value configured listener host
-         * @return trimmed host or the default listener host
-         */
-        private static String normalizeHost(final String value) {
-            return value == null || value.isBlank() ? DEFAULT_HOST : value.trim();
-        }
-
-        /**
          * Returns immutable string values with defaults.
          *
          * @param values       configured values
@@ -621,6 +611,16 @@ public class FabricProperties {
                 }
             }
             return List.copyOf(source);
+        }
+
+        /**
+         * Normalizes an optional DNS listener host.
+         *
+         * @param value configured listener host
+         * @return trimmed host or the default listener host
+         */
+        private static String normalizeHost(final String value) {
+            return value == null || value.isBlank() ? DEFAULT_HOST : value.trim();
         }
 
         /**

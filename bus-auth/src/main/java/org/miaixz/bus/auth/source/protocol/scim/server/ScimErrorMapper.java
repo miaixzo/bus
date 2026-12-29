@@ -45,16 +45,15 @@ public class ScimErrorMapper {
     }
 
     /**
-     * Creates one standard Error resource from safe fixed values.
+     * Maps a decoder failure to a standard invalidSyntax response without exposing the exception.
      *
-     * @param status   decimal HTTP status string
-     * @param scimType registered SCIM error type, or {@code null}
-     * @param detail   fixed non-sensitive detail
-     * @return immutable standard Error resource
+     * @param cause parsing or validation failure used only to require an explicit failure signal
+     * @return standard malformed-request Error resource
+     * @throws IllegalArgumentException if {@code cause} is {@code null}
      */
-    private static ErrorResponse error(final String status, final String scimType, final String detail) {
-        return new ErrorResponse(List.of(Scim.ERROR_SCHEMA), status, Optional.ofNullable(scimType),
-                Optional.of(detail));
+    public ErrorResponse malformed(final RuntimeException cause) {
+        Assert.notNull(cause, "SCIM malformed-request cause must not be null");
+        return error("400", "invalidSyntax", "The SCIM request body or parameters are malformed.");
     }
 
     /**
@@ -83,15 +82,16 @@ public class ScimErrorMapper {
     }
 
     /**
-     * Maps a decoder failure to a standard invalidSyntax response without exposing the exception.
+     * Creates one standard Error resource from safe fixed values.
      *
-     * @param cause parsing or validation failure used only to require an explicit failure signal
-     * @return standard malformed-request Error resource
-     * @throws IllegalArgumentException if {@code cause} is {@code null}
+     * @param status   decimal HTTP status string
+     * @param scimType registered SCIM error type, or {@code null}
+     * @param detail   fixed non-sensitive detail
+     * @return immutable standard Error resource
      */
-    public ErrorResponse malformed(final RuntimeException cause) {
-        Assert.notNull(cause, "SCIM malformed-request cause must not be null");
-        return error("400", "invalidSyntax", "The SCIM request body or parameters are malformed.");
+    private static ErrorResponse error(final String status, final String scimType, final String detail) {
+        return new ErrorResponse(List.of(Scim.ERROR_SCHEMA), status, Optional.ofNullable(scimType),
+                Optional.of(detail));
     }
 
 }

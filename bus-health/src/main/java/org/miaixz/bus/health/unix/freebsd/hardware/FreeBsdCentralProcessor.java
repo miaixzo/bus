@@ -83,182 +83,175 @@ final class FreeBsdCentralProcessor extends AbstractCentralProcessor {
     private static final int CPUSTATES = 5;
 
     /**
-     * Fills the processor tick array from a FreeBSD CPU time array.
+     * Returns the system load average.
      *
-     * @param ticks       the target tick array
-     * @param cpTimeArray the source CPU time array
-     * @param offset      the starting offset in the source array
+     * @param nelem the nelem
+     * @return the get system load average result
      */
-    private static void fillTicks(long[] ticks, long[] cpTimeArray, int offset) {
-        ticks[CentralProcessor.TickType.USER.getIndex()] = cpTimeArray[offset + CP_USER];
-        ticks[CentralProcessor.TickType.NICE.getIndex()] = cpTimeArray[offset + CP_NICE];
-        ticks[CentralProcessor.TickType.SYSTEM.getIndex()] = cpTimeArray[offset + CP_SYS];
-        ticks[CentralProcessor.TickType.IRQ.getIndex()] = cpTimeArray[offset + CP_INTR];
-        ticks[CentralProcessor.TickType.IDLE.getIndex()] = cpTimeArray[offset + CP_IDLE];
+    @Override
+    public double[] getSystemLoadAverage(int nelem) {
+        if (nelem < 1 || nelem > 3) {
+            throw new IllegalArgumentException("Must include from one to three elements.");
+        }
+        double[] average = new double[nelem];
+        int retval = FreeBsdLibc.INSTANCE.getloadavg(average, nelem);
+        if (retval < nelem) {
+            Arrays.fill(average, -1d);
+        }
+        return average;
     }
 
     /**
-     * Queries a FreeBSD CPU time sysctl as an unsigned 64-bit array.
+     * Queries the context switches.
      *
-     * @param name the sysctl name
-     * @return the CPU time values, or {@code null} if the query failed
+     * @return the query context switches result
      */
-    private static long[] queryCpTimes(String name) {
-        try (Memory p = BsdSysctlKit.sysctl(name)) {
-            if (p == null) {
-                return null;
-            }
-            int count = (int) (p.size() / Long.BYTES);
-            long[] result = new long[count];
-            for (int i = 0; i < count; i++) {
-                result[i] = p.getLong((long) i * Long.BYTES);
-            }
-            return result;
-        }
+    @Override
+    public long queryContextSwitches() {
+        return BsdSysctlKit.sysctl("vm.stats.sys.v_swtch", 0L);
     }
 
     /**
-     * Parses the topology.
+     * Queries the current freq.
      *
-     * @return the parse topology result
+     * @return the query current freq result
      */
-    private static List<CentralProcessor.LogicalProcessor> parseTopology() {
-        String specification = BsdSysctlKit.sysctl("kern.sched.topology_spec", Normal.EMPTY);
-        List<TopologyGroup> groups = new ArrayList<>();
-        Deque<TopologyGroup> openGroups = new ArrayDeque<>();
-        for (String line : specification.split("[\\n\\r]")) {
-            if (line.contains("<group level=")) {
-                TopologyGroup group = new TopologyGroup(openGroups.size() + Normal._1);
-                groups.add(group);
-                openGroups.push(group);
-            } else if (line.contains("</group>")) {
-                openGroups.poll();
-            } else if (!openGroups.isEmpty()) {
-                TopologyGroup group = openGroups.element();
-                if (line.contains("<cpu")) {
-                    group.cpus.addAll(parseCpuList(line));
-                } else if (line.contains("<flag name=\"THREAD\"") || line.contains("<flag name=\"SMT\"")
-                        || line.contains("<flag name=\"HTT\"")) {
-                    group.thread = true;
-                }
-            }
+    @Override
+    public long[] queryCurrentFreq() {
+        long[] freq = new long[1];
+        freq[0] = BsdSysctlKit.sysctl("dev.cpu.0.freq", -1L);
+        if (freq[0] > 0) {
+            // If success, value is in MHz
+            freq[0] *= 1_000_000L;
+        } else {
+            freq[0] = BsdSysctlKit.sysctl("machdep.tsc_freq", -1L);
         }
-        if (groups.isEmpty()) {
-            return new ArrayList<>();
-        }
-        Map<Integer, Integer> coreOf = new HashMap<>();
-        Map<Integer, Integer> packageOf = new HashMap<>();
-        int packageNumber = Normal._0;
-        for (TopologyGroup group : groups) {
-            if (group.thread && !group.cpus.isEmpty()) {
-                int first = Collections.min(group.cpus);
-                for (int cpu : group.cpus) {
-                    coreOf.put(cpu, first);
-                }
-            } else if (group.level == Normal._2) {
-                for (int cpu : group.cpus) {
-                    packageOf.put(cpu, packageNumber);
-                }
-                packageNumber++;
-            }
-        }
-        List<CentralProcessor.LogicalProcessor> processors = new ArrayList<>();
-        Map<Integer, Integer> coreNumbers = new HashMap<>();
-        for (int cpu : new TreeSet<>(groups.get(Normal._0).cpus)) {
-            int core = coreNumbers.computeIfAbsent(coreOf.getOrDefault(cpu, cpu), unused -> coreNumbers.size());
-            processors.add(
-                    new CentralProcessor.LogicalProcessor(cpu, core, packageOf.getOrDefault(cpu, Normal._0),
-                            Normal._0));
-        }
-        return processors;
+        return freq;
     }
 
     /**
-     * Parses CPU numbers from a topology specification line.
+     * Queries the interrupts.
      *
-     * @param line CPU-topology specification line
-     * @return CPU numbers parsed from the topology specification
+     * @return the query interrupts result
      */
-    private static List<Integer> parseCpuList(String line) {
-        List<Integer> cpus = new ArrayList<>();
-        int open = line.indexOf(Symbol.C_GT);
-        int close = line.indexOf("</cpu>");
-        if (open >= Normal._0 && close > open) {
-            for (String value : line.substring(open + Normal._1, close).split(Symbol.COMMA)) {
-                int cpu = Parsing.parseIntOrDefault(value.trim(), Normal.__1);
-                if (cpu >= Normal._0) {
-                    cpus.add(cpu);
-                }
-            }
-        }
-        if (cpus.isEmpty()) {
-            Matcher matcher = CPUMASK.matcher(line);
-            if (matcher.find()) {
-                String[] words = matcher.group(Normal._1).split(Symbol.COMMA);
-                for (int word = Normal._0; word < words.length; word++) {
-                    long bits = Parsing.hexStringToLong(words[word], 0L);
-                    for (int bit = Normal._0; bit < Long.SIZE; bit++) {
-                        if ((bits & 1L << bit) != 0L) {
-                            cpus.add(word * Long.SIZE + bit);
-                        }
-                    }
-                }
-            }
-        }
-        return cpus;
+    @Override
+    public long queryInterrupts() {
+        return BsdSysctlKit.sysctl("vm.stats.sys.v_intr", 0L);
     }
 
     /**
-     * A CPU group from the scheduler topology specification.
+     * Queries the max freq.
+     *
+     * @return the query max freq result
      */
-    private static final class TopologyGroup {
-
-        /**
-         * Nesting level.
-         */
-        private final int level;
-
-        /**
-         * CPUs in the group.
-         */
-        private final List<Integer> cpus = new ArrayList<>();
-
-        /**
-         * Whether the group represents hardware threads of one core.
-         */
-        private boolean thread;
-
-        /**
-         * Creates a topology group.
-         *
-         * @param level nesting level of this CPU topology group
-         */
-        private TopologyGroup(int level) {
-            this.level = level;
+    @Override
+    public long queryMaxFreq() {
+        long max = -1L;
+        String freqLevels = BsdSysctlKit.sysctl("dev.cpu.0.freq_levels", Normal.EMPTY);
+        // MHz/Watts pairs like: 2501/32000 2187/27125 2000/24000
+        for (String s : Pattern.SPACES_PATTERN.split(freqLevels)) {
+            long freq = Parsing.parseLongOrDefault(s.split(Symbol.SLASH)[0], -1L);
+            if (max < freq) {
+                max = freq;
+            }
         }
-
+        if (max > 0) {
+            // If success, value is in MHz
+            max *= 1_000_000;
+        } else {
+            max = BsdSysctlKit.sysctl("machdep.tsc_freq", -1L);
+        }
+        return max;
     }
 
     /**
-     * Fetches the ProcessorID from dmidecode (if possible with root permissions), otherwise uses the values from
-     * /var/run/dmesg.boot
+     * Queries the processor cpu load ticks.
      *
-     * @param processorID The processorID as a long
-     * @return The ProcessorID string
+     * @return the query processor cpu load ticks result
      */
-    private static String getProcessorIDfromDmiDecode(long processorID) {
-        boolean procInfo = false;
-        String marker = "Processor Information";
-        for (String checkLine : Executor.runNative("dmidecode -t processor")) {
-            if (!procInfo && checkLine.contains(marker)) {
-                marker = "ID:";
-                procInfo = true;
-            } else if (procInfo && checkLine.contains(marker)) {
-                return Parsing.getTextAfterString(checkLine, marker).trim();
+    @Override
+    public long[][] queryProcessorCpuLoadTicks() {
+        long[][] ticks = new long[getLogicalProcessorCount()][CentralProcessor.TickType.values().length];
+        long[] cpTimes = queryCpTimes("kern.cp_times");
+        if (cpTimes == null) {
+            return ticks;
+        }
+        int cpus = Math.min(getLogicalProcessorCount(), cpTimes.length / CPUSTATES);
+        for (int cpu = 0; cpu < cpus; cpu++) {
+            fillTicks(ticks[cpu], cpTimes, cpu * CPUSTATES);
+        }
+        return ticks;
+    }
+
+    /**
+     * Queries the system cpu load ticks.
+     *
+     * @return the query system cpu load ticks result
+     */
+    @Override
+    public long[] querySystemCpuLoadTicks() {
+        long[] ticks = new long[CentralProcessor.TickType.values().length];
+        long[] cpTime = queryCpTimes("kern.cp_time");
+        if (cpTime == null || cpTime.length < CPUSTATES) {
+            return ticks;
+        }
+        fillTicks(ticks, cpTime, 0);
+        return ticks;
+    }
+
+    /**
+     * Returns the init processor counts result.
+     *
+     * @return the init processor counts result
+     */
+    @Override
+    protected Tuple initProcessorCounts() {
+        List<CentralProcessor.LogicalProcessor> logProcs = parseTopology();
+        if (BsdSysctlKit.sysctl("vm.ndomains", Normal._1) > Normal._1) {
+            logProcs.replaceAll(
+                    cpu -> new CentralProcessor.LogicalProcessor(cpu.getProcessorNumber(),
+                            cpu.getPhysicalProcessorNumber(), cpu.getPhysicalPackageNumber(),
+                            BsdSysctlKit.sysctl("dev.cpu." + cpu.getProcessorNumber() + ".%domain", Normal._0)));
+        }
+        // Force at least one processor
+        if (logProcs.isEmpty()) {
+            logProcs.add(new CentralProcessor.LogicalProcessor(0, 0, 0));
+        }
+        Map<Integer, String> dmesg = new HashMap<>();
+        // cpu0: <Open Firmware CPU> on cpulist0
+        java.util.regex.Pattern normal = java.util.regex.Pattern.compile("cpu(\\d+): (.+) on .*");
+        // CPU 0: ARM Cortex-A53 r0p4 affinity: 0 0
+        java.util.regex.Pattern hybrid = java.util.regex.Pattern.compile("CPU\\s*(\\d+): (.+) affinity:.*");
+        List<String> featureFlags = new ArrayList<>();
+        boolean readingFlags = false;
+        for (String s : Builder.readFile("/var/run/dmesg.boot", false)) {
+            Matcher h = hybrid.matcher(s);
+            if (h.matches()) {
+                int coreId = Parsing.parseIntOrDefault(h.group(1), 0);
+                // This always takes priority, overwrite if needed
+                dmesg.put(coreId, h.group(2).trim());
+            } else {
+                Matcher n = normal.matcher(s);
+                if (n.matches()) {
+                    int coreId = Parsing.parseIntOrDefault(n.group(1), 0);
+                    // Don't overwrite if h matched earlier
+                    dmesg.putIfAbsent(coreId, n.group(2).trim());
+                }
+            }
+            if (s.contains("Origin=")) {
+                readingFlags = true;
+            } else if (readingFlags) {
+                if (s.startsWith("  ")) {
+                    featureFlags.add(s.trim());
+                } else {
+                    readingFlags = false;
+                }
             }
         }
-        // If we've gotten this far, dmidecode failed. Used the passed-in values
-        return String.format(Locale.ROOT, "%016X", processorID);
+        List<CentralProcessor.PhysicalProcessor> physProcs = dmesg.isEmpty() ? null
+                : createProcListFromDmesg(logProcs, dmesg);
+        List<CentralProcessor.ProcessorCache> caches = getCacheInfoFromLscpu();
+        return new Tuple(logProcs, physProcs, caches, featureFlags);
     }
 
     /**
@@ -323,58 +316,18 @@ final class FreeBsdCentralProcessor extends AbstractCentralProcessor {
     }
 
     /**
-     * Returns the init processor counts result.
+     * Fills the processor tick array from a FreeBSD CPU time array.
      *
-     * @return the init processor counts result
+     * @param ticks       the target tick array
+     * @param cpTimeArray the source CPU time array
+     * @param offset      the starting offset in the source array
      */
-    @Override
-    protected Tuple initProcessorCounts() {
-        List<CentralProcessor.LogicalProcessor> logProcs = parseTopology();
-        if (BsdSysctlKit.sysctl("vm.ndomains", Normal._1) > Normal._1) {
-            logProcs.replaceAll(
-                    cpu -> new CentralProcessor.LogicalProcessor(cpu.getProcessorNumber(),
-                            cpu.getPhysicalProcessorNumber(), cpu.getPhysicalPackageNumber(),
-                            BsdSysctlKit.sysctl("dev.cpu." + cpu.getProcessorNumber() + ".%domain", Normal._0)));
-        }
-        // Force at least one processor
-        if (logProcs.isEmpty()) {
-            logProcs.add(new CentralProcessor.LogicalProcessor(0, 0, 0));
-        }
-        Map<Integer, String> dmesg = new HashMap<>();
-        // cpu0: <Open Firmware CPU> on cpulist0
-        java.util.regex.Pattern normal = java.util.regex.Pattern.compile("cpu(\\d+): (.+) on .*");
-        // CPU 0: ARM Cortex-A53 r0p4 affinity: 0 0
-        java.util.regex.Pattern hybrid = java.util.regex.Pattern.compile("CPU\\s*(\\d+): (.+) affinity:.*");
-        List<String> featureFlags = new ArrayList<>();
-        boolean readingFlags = false;
-        for (String s : Builder.readFile("/var/run/dmesg.boot", false)) {
-            Matcher h = hybrid.matcher(s);
-            if (h.matches()) {
-                int coreId = Parsing.parseIntOrDefault(h.group(1), 0);
-                // This always takes priority, overwrite if needed
-                dmesg.put(coreId, h.group(2).trim());
-            } else {
-                Matcher n = normal.matcher(s);
-                if (n.matches()) {
-                    int coreId = Parsing.parseIntOrDefault(n.group(1), 0);
-                    // Don't overwrite if h matched earlier
-                    dmesg.putIfAbsent(coreId, n.group(2).trim());
-                }
-            }
-            if (s.contains("Origin=")) {
-                readingFlags = true;
-            } else if (readingFlags) {
-                if (s.startsWith("  ")) {
-                    featureFlags.add(s.trim());
-                } else {
-                    readingFlags = false;
-                }
-            }
-        }
-        List<CentralProcessor.PhysicalProcessor> physProcs = dmesg.isEmpty() ? null
-                : createProcListFromDmesg(logProcs, dmesg);
-        List<CentralProcessor.ProcessorCache> caches = getCacheInfoFromLscpu();
-        return new Tuple(logProcs, physProcs, caches, featureFlags);
+    private static void fillTicks(long[] ticks, long[] cpTimeArray, int offset) {
+        ticks[CentralProcessor.TickType.USER.getIndex()] = cpTimeArray[offset + CP_USER];
+        ticks[CentralProcessor.TickType.NICE.getIndex()] = cpTimeArray[offset + CP_NICE];
+        ticks[CentralProcessor.TickType.SYSTEM.getIndex()] = cpTimeArray[offset + CP_SYS];
+        ticks[CentralProcessor.TickType.IRQ.getIndex()] = cpTimeArray[offset + CP_INTR];
+        ticks[CentralProcessor.TickType.IDLE.getIndex()] = cpTimeArray[offset + CP_IDLE];
     }
 
     /**
@@ -411,120 +364,167 @@ final class FreeBsdCentralProcessor extends AbstractCentralProcessor {
     }
 
     /**
-     * Queries the system cpu load ticks.
+     * Fetches the ProcessorID from dmidecode (if possible with root permissions), otherwise uses the values from
+     * /var/run/dmesg.boot
      *
-     * @return the query system cpu load ticks result
+     * @param processorID The processorID as a long
+     * @return The ProcessorID string
      */
-    @Override
-    public long[] querySystemCpuLoadTicks() {
-        long[] ticks = new long[CentralProcessor.TickType.values().length];
-        long[] cpTime = queryCpTimes("kern.cp_time");
-        if (cpTime == null || cpTime.length < CPUSTATES) {
-            return ticks;
-        }
-        fillTicks(ticks, cpTime, 0);
-        return ticks;
-    }
-
-    /**
-     * Queries the current freq.
-     *
-     * @return the query current freq result
-     */
-    @Override
-    public long[] queryCurrentFreq() {
-        long[] freq = new long[1];
-        freq[0] = BsdSysctlKit.sysctl("dev.cpu.0.freq", -1L);
-        if (freq[0] > 0) {
-            // If success, value is in MHz
-            freq[0] *= 1_000_000L;
-        } else {
-            freq[0] = BsdSysctlKit.sysctl("machdep.tsc_freq", -1L);
-        }
-        return freq;
-    }
-
-    /**
-     * Returns the system load average.
-     *
-     * @param nelem the nelem
-     * @return the get system load average result
-     */
-    @Override
-    public double[] getSystemLoadAverage(int nelem) {
-        if (nelem < 1 || nelem > 3) {
-            throw new IllegalArgumentException("Must include from one to three elements.");
-        }
-        double[] average = new double[nelem];
-        int retval = FreeBsdLibc.INSTANCE.getloadavg(average, nelem);
-        if (retval < nelem) {
-            Arrays.fill(average, -1d);
-        }
-        return average;
-    }
-
-    /**
-     * Queries the max freq.
-     *
-     * @return the query max freq result
-     */
-    @Override
-    public long queryMaxFreq() {
-        long max = -1L;
-        String freqLevels = BsdSysctlKit.sysctl("dev.cpu.0.freq_levels", Normal.EMPTY);
-        // MHz/Watts pairs like: 2501/32000 2187/27125 2000/24000
-        for (String s : Pattern.SPACES_PATTERN.split(freqLevels)) {
-            long freq = Parsing.parseLongOrDefault(s.split(Symbol.SLASH)[0], -1L);
-            if (max < freq) {
-                max = freq;
+    private static String getProcessorIDfromDmiDecode(long processorID) {
+        boolean procInfo = false;
+        String marker = "Processor Information";
+        for (String checkLine : Executor.runNative("dmidecode -t processor")) {
+            if (!procInfo && checkLine.contains(marker)) {
+                marker = "ID:";
+                procInfo = true;
+            } else if (procInfo && checkLine.contains(marker)) {
+                return Parsing.getTextAfterString(checkLine, marker).trim();
             }
         }
-        if (max > 0) {
-            // If success, value is in MHz
-            max *= 1_000_000;
-        } else {
-            max = BsdSysctlKit.sysctl("machdep.tsc_freq", -1L);
-        }
-        return max;
+        // If we've gotten this far, dmidecode failed. Used the passed-in values
+        return String.format(Locale.ROOT, "%016X", processorID);
     }
 
     /**
-     * Queries the processor cpu load ticks.
+     * Parses CPU numbers from a topology specification line.
      *
-     * @return the query processor cpu load ticks result
+     * @param line CPU-topology specification line
+     * @return CPU numbers parsed from the topology specification
      */
-    @Override
-    public long[][] queryProcessorCpuLoadTicks() {
-        long[][] ticks = new long[getLogicalProcessorCount()][CentralProcessor.TickType.values().length];
-        long[] cpTimes = queryCpTimes("kern.cp_times");
-        if (cpTimes == null) {
-            return ticks;
+    private static List<Integer> parseCpuList(String line) {
+        List<Integer> cpus = new ArrayList<>();
+        int open = line.indexOf(Symbol.C_GT);
+        int close = line.indexOf("</cpu>");
+        if (open >= Normal._0 && close > open) {
+            for (String value : line.substring(open + Normal._1, close).split(Symbol.COMMA)) {
+                int cpu = Parsing.parseIntOrDefault(value.trim(), Normal.__1);
+                if (cpu >= Normal._0) {
+                    cpus.add(cpu);
+                }
+            }
         }
-        int cpus = Math.min(getLogicalProcessorCount(), cpTimes.length / CPUSTATES);
-        for (int cpu = 0; cpu < cpus; cpu++) {
-            fillTicks(ticks[cpu], cpTimes, cpu * CPUSTATES);
+        if (cpus.isEmpty()) {
+            Matcher matcher = CPUMASK.matcher(line);
+            if (matcher.find()) {
+                String[] words = matcher.group(Normal._1).split(Symbol.COMMA);
+                for (int word = Normal._0; word < words.length; word++) {
+                    long bits = Parsing.hexStringToLong(words[word], 0L);
+                    for (int bit = Normal._0; bit < Long.SIZE; bit++) {
+                        if ((bits & 1L << bit) != 0L) {
+                            cpus.add(word * Long.SIZE + bit);
+                        }
+                    }
+                }
+            }
         }
-        return ticks;
+        return cpus;
     }
 
     /**
-     * Queries the context switches.
+     * Parses the topology.
      *
-     * @return the query context switches result
+     * @return the parse topology result
      */
-    @Override
-    public long queryContextSwitches() {
-        return BsdSysctlKit.sysctl("vm.stats.sys.v_swtch", 0L);
+    private static List<CentralProcessor.LogicalProcessor> parseTopology() {
+        String specification = BsdSysctlKit.sysctl("kern.sched.topology_spec", Normal.EMPTY);
+        List<TopologyGroup> groups = new ArrayList<>();
+        Deque<TopologyGroup> openGroups = new ArrayDeque<>();
+        for (String line : specification.split("[\\n\\r]")) {
+            if (line.contains("<group level=")) {
+                TopologyGroup group = new TopologyGroup(openGroups.size() + Normal._1);
+                groups.add(group);
+                openGroups.push(group);
+            } else if (line.contains("</group>")) {
+                openGroups.poll();
+            } else if (!openGroups.isEmpty()) {
+                TopologyGroup group = openGroups.element();
+                if (line.contains("<cpu")) {
+                    group.cpus.addAll(parseCpuList(line));
+                } else if (line.contains("<flag name=\"THREAD\"") || line.contains("<flag name=\"SMT\"")
+                        || line.contains("<flag name=\"HTT\"")) {
+                    group.thread = true;
+                }
+            }
+        }
+        if (groups.isEmpty()) {
+            return new ArrayList<>();
+        }
+        Map<Integer, Integer> coreOf = new HashMap<>();
+        Map<Integer, Integer> packageOf = new HashMap<>();
+        int packageNumber = Normal._0;
+        for (TopologyGroup group : groups) {
+            if (group.thread && !group.cpus.isEmpty()) {
+                int first = Collections.min(group.cpus);
+                for (int cpu : group.cpus) {
+                    coreOf.put(cpu, first);
+                }
+            } else if (group.level == Normal._2) {
+                for (int cpu : group.cpus) {
+                    packageOf.put(cpu, packageNumber);
+                }
+                packageNumber++;
+            }
+        }
+        List<CentralProcessor.LogicalProcessor> processors = new ArrayList<>();
+        Map<Integer, Integer> coreNumbers = new HashMap<>();
+        for (int cpu : new TreeSet<>(groups.get(Normal._0).cpus)) {
+            int core = coreNumbers.computeIfAbsent(coreOf.getOrDefault(cpu, cpu), unused -> coreNumbers.size());
+            processors.add(
+                    new CentralProcessor.LogicalProcessor(cpu, core, packageOf.getOrDefault(cpu, Normal._0),
+                            Normal._0));
+        }
+        return processors;
     }
 
     /**
-     * Queries the interrupts.
+     * Queries a FreeBSD CPU time sysctl as an unsigned 64-bit array.
      *
-     * @return the query interrupts result
+     * @param name the sysctl name
+     * @return the CPU time values, or {@code null} if the query failed
      */
-    @Override
-    public long queryInterrupts() {
-        return BsdSysctlKit.sysctl("vm.stats.sys.v_intr", 0L);
+    private static long[] queryCpTimes(String name) {
+        try (Memory p = BsdSysctlKit.sysctl(name)) {
+            if (p == null) {
+                return null;
+            }
+            int count = (int) (p.size() / Long.BYTES);
+            long[] result = new long[count];
+            for (int i = 0; i < count; i++) {
+                result[i] = p.getLong((long) i * Long.BYTES);
+            }
+            return result;
+        }
+    }
+
+    /**
+     * A CPU group from the scheduler topology specification.
+     */
+    private static final class TopologyGroup {
+
+        /**
+         * Nesting level.
+         */
+        private final int level;
+
+        /**
+         * CPUs in the group.
+         */
+        private final List<Integer> cpus = new ArrayList<>();
+
+        /**
+         * Whether the group represents hardware threads of one core.
+         */
+        private boolean thread;
+
+        /**
+         * Creates a topology group.
+         *
+         * @param level nesting level of this CPU topology group
+         */
+        private TopologyGroup(int level) {
+            this.level = level;
+        }
+
     }
 
 }

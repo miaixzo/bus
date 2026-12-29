@@ -41,16 +41,6 @@ public class AppleConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Apple platform key.
-     *
-     * @return stable Apple platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return AppleManifest.ID;
-    }
-
-    /**
      * Binds the Apple manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -64,6 +54,16 @@ public class AppleConnector implements VendorConnector {
                         VendorRegistry.requiredString(parameters, "teamId"),
                         VendorRegistry.requiredString(parameters, "keyId")),
                 List.of(VendorRegistry.adapter(AppleManifest.class, AppleSourceAdapter::new, AppleManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable Apple platform key.
+     *
+     * @return stable Apple platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return AppleManifest.ID;
     }
 
 }

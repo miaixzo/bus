@@ -84,22 +84,136 @@ public abstract class AbstractElement implements IniElement {
     }
 
     /**
-     * trim a value
+     * Returns the <code>char</code> value at the specified index. An index ranges from zero to length() - 1. The first
+     * <code>char</code> value of the sequence is at index zero, the next at index one, and so on, as for array
+     * indexing.
      *
-     * @param value char sequence value
-     * @return trimmed value
+     * <p>
+     * If the <code>char</code> value specified by the index is a
+     * <a href="{@docRoot}/java/lang/Character.html#unicode">surrogate</a>, the surrogate value is returned.
+     *
+     * @param index the index of the <code>char</code> value to be returned
+     * @return the specified <code>char</code> value
+     * @throws IndexOutOfBoundsException if the index argument is negative or not less than length()
      */
-    protected static String trim(String value) {
-        return value.trim();
+    @Override
+    public char charAt(int index) {
+        return value().charAt(index);
     }
 
     /**
-     * If the {@code value} changed, change the originalValue
-     *
-     * @param newValue when {@code value} changes, like {@link #setValue(String)} or {@link #setValue(FunctionX)}
-     * @return new originalValue
+     * clear comment (if exists).
      */
-    protected abstract String valueChanged(String newValue);
+    @Override
+    public void clearComment() {
+        this.comment = null;
+    }
+
+    /**
+     * Gets the comment associated with this element, if any.
+     *
+     * @return the comment associated with this element, or null if there is no comment
+     */
+    @Override
+    public IniComment getComment() {
+        return comment;
+    }
+
+    /**
+     * get the original string.
+     *
+     * @return original string value.
+     */
+    @Override
+    public String getOriginalValue() {
+        return originalValue;
+    }
+
+    /**
+     * Returns the length of this character sequence. The length is the number of 16-bit <code>char</code>s in the
+     * sequence.
+     *
+     * @return the number of <code>char</code>s in this sequence
+     */
+    @Override
+    public int length() {
+        return value().length();
+    }
+
+    /**
+     * the line number where you are.
+     *
+     * @return line number.
+     */
+    @Override
+    public int line() {
+        return lineNumber;
+    }
+
+    /**
+     * change this element's value. if you want to DIY how to set value, Recommended to cover
+     * {@link #changeValue(String)} instead of {@link #setValue(String)}
+     *
+     * @param newValue a new value
+     * @return old value
+     * @see #value()
+     */
+    @Override
+    public String setValue(String newValue) {
+        String old = value;
+        changeValue(newValue);
+        setOriginalValue(valueChanged(newValue));
+        return old;
+    }
+
+    /**
+     * Returns a <code>CharSequence</code> that is a subsequence of this sequence. The subsequence starts with the
+     * <code>char</code> value at the specified index and ends with the <code>char</code> value at index end - 1. The
+     * length (in <code>char</code>s) of the returned sequence is end - start, so if start == end then an empty sequence
+     * is returned.
+     *
+     * @param start the start index, inclusive
+     * @param end   the end index, exclusive
+     * @return the specified subsequence
+     * @throws IndexOutOfBoundsException if start or end are negative, if end is greater than length(), or if start is
+     *                                   greater than end
+     */
+    @Override
+    public CharSequence subSequence(int start, int end) {
+        return value.subSequence(start, end);
+    }
+
+    /**
+     * Get complete information. Take sec as an
+     * example：{@code section.toString() + all properties.toString() + comment.toString()} In general, it is about the
+     * same as {@link #toString()}.
+     *
+     * @return the string
+     */
+    @Override
+    public String toCompleteString() {
+        return null == comment ? originalValue : originalValue + Symbol.SPACE + comment;
+    }
+
+    /**
+     * like {@link #toString()}, without comment value(if exists).
+     *
+     * @return to string value without comment value.
+     */
+    @Override
+    public String toNoCommentString() {
+        return originalValue;
+    }
+
+    /**
+     * Default is {@code originalValue.toString()}
+     *
+     * @return string value
+     */
+    @Override
+    public String toString() {
+        return toCompleteString();
+    }
 
     /**
      * <p>
@@ -123,42 +237,6 @@ public abstract class AbstractElement implements IniElement {
     }
 
     /**
-     * change this element's value. if you want to DIY how to set value, Recommended to cover
-     * {@link #changeValue(String)} instead of {@link #setValue(String)}
-     *
-     * @param newValue a new value
-     * @return old value
-     * @see #value()
-     */
-    @Override
-    public String setValue(String newValue) {
-        String old = value;
-        changeValue(newValue);
-        setOriginalValue(valueChanged(newValue));
-        return old;
-    }
-
-    /**
-     * Default is {@code originalValue.toString()}
-     *
-     * @return string value
-     */
-    @Override
-    public String toString() {
-        return toCompleteString();
-    }
-
-    /**
-     * get the original string.
-     *
-     * @return original string value.
-     */
-    @Override
-    public String getOriginalValue() {
-        return originalValue;
-    }
-
-    /**
      * Sets the original source-line value.
      *
      * @param newOriginalValue original source-line value
@@ -168,99 +246,21 @@ public abstract class AbstractElement implements IniElement {
     }
 
     /**
-     * Gets the comment associated with this element, if any.
+     * trim a value
      *
-     * @return the comment associated with this element, or null if there is no comment
+     * @param value char sequence value
+     * @return trimmed value
      */
-    @Override
-    public IniComment getComment() {
-        return comment;
+    protected static String trim(String value) {
+        return value.trim();
     }
 
     /**
-     * clear comment (if exists).
-     */
-    @Override
-    public void clearComment() {
-        this.comment = null;
-    }
-
-    /**
-     * like {@link #toString()}, without comment value(if exists).
+     * If the {@code value} changed, change the originalValue
      *
-     * @return to string value without comment value.
+     * @param newValue when {@code value} changes, like {@link #setValue(String)} or {@link #setValue(FunctionX)}
+     * @return new originalValue
      */
-    @Override
-    public String toNoCommentString() {
-        return originalValue;
-    }
-
-    /**
-     * Get complete information. Take sec as an
-     * example：{@code section.toString() + all properties.toString() + comment.toString()} In general, it is about the
-     * same as {@link #toString()}.
-     *
-     * @return the string
-     */
-    @Override
-    public String toCompleteString() {
-        return null == comment ? originalValue : originalValue + Symbol.SPACE + comment;
-    }
-
-    /**
-     * the line number where you are.
-     *
-     * @return line number.
-     */
-    @Override
-    public int line() {
-        return lineNumber;
-    }
-
-    /**
-     * Returns the length of this character sequence. The length is the number of 16-bit <code>char</code>s in the
-     * sequence.
-     *
-     * @return the number of <code>char</code>s in this sequence
-     */
-    @Override
-    public int length() {
-        return value().length();
-    }
-
-    /**
-     * Returns the <code>char</code> value at the specified index. An index ranges from zero to length() - 1. The first
-     * <code>char</code> value of the sequence is at index zero, the next at index one, and so on, as for array
-     * indexing.
-     *
-     * <p>
-     * If the <code>char</code> value specified by the index is a
-     * <a href="{@docRoot}/java/lang/Character.html#unicode">surrogate</a>, the surrogate value is returned.
-     *
-     * @param index the index of the <code>char</code> value to be returned
-     * @return the specified <code>char</code> value
-     * @throws IndexOutOfBoundsException if the index argument is negative or not less than length()
-     */
-    @Override
-    public char charAt(int index) {
-        return value().charAt(index);
-    }
-
-    /**
-     * Returns a <code>CharSequence</code> that is a subsequence of this sequence. The subsequence starts with the
-     * <code>char</code> value at the specified index and ends with the <code>char</code> value at index end - 1. The
-     * length (in <code>char</code>s) of the returned sequence is end - start, so if start == end then an empty sequence
-     * is returned.
-     *
-     * @param start the start index, inclusive
-     * @param end   the end index, exclusive
-     * @return the specified subsequence
-     * @throws IndexOutOfBoundsException if start or end are negative, if end is greater than length(), or if start is
-     *                                   greater than end
-     */
-    @Override
-    public CharSequence subSequence(int start, int end) {
-        return value.subSequence(start, end);
-    }
+    protected abstract String valueChanged(String newValue);
 
 }

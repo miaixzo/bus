@@ -41,6 +41,55 @@ public class CharKit {
     }
 
     /**
+     * Gets the hexadecimal numeric value of a character.
+     *
+     * @param c The character (code point).
+     * @return The integer value of the hex digit.
+     */
+    public static int digit16(final int c) {
+        return Character.digit(c, 16);
+    }
+
+    /**
+     * Compares two characters for equality.
+     *
+     * @param c1              The first character.
+     * @param c2              The second character.
+     * @param caseInsensitive If {@code true}, comparison is case-insensitive.
+     * @return {@code true} if the characters are equal.
+     */
+    public static boolean equals(final char c1, final char c2, final boolean caseInsensitive) {
+        if (caseInsensitive) {
+            return Character.toLowerCase(c1) == Character.toLowerCase(c2);
+        }
+        return c1 == c2;
+    }
+
+    /**
+     * Converts a byte array to a char array using the UTF-8 charset.
+     *
+     * @param bytes The byte array.
+     * @return The resulting char array.
+     */
+    public static char[] getChars(byte[] bytes) {
+        ByteBuffer bb = ByteBuffer.allocate(bytes.length);
+        bb.put(bytes).flip();
+        CharBuffer cb = Charset.UTF_8.decode(bb);
+        return cb.array();
+    }
+
+    /**
+     * Gets the general category of a character.
+     *
+     * @param c The character (code point).
+     * @return The character type.
+     * @see Character#getType(int)
+     */
+    public static int getType(final int c) {
+        return Character.getType(c);
+    }
+
+    /**
      * Checks if the character is an ASCII character (0-127).
      *
      * <pre>
@@ -57,25 +106,6 @@ public class CharKit {
      */
     public static boolean isAscii(final char ch) {
         return ch < 128;
-    }
-
-    /**
-     * Checks if the character is a printable ASCII character (32-126).
-     *
-     * <pre>
-     * CharKit.isAsciiPrintable('a')  = true
-     * CharKit.isAsciiPrintable('A')  = true
-     * CharKit.isAsciiPrintable('3')  = true
-     * CharKit.isAsciiPrintable('-')  = true
-     * CharKit.isAsciiPrintable('\n') = false
-     * CharKit.isAsciiPrintable('&copy;') = false
-     * </pre>
-     *
-     * @param ch The character to check.
-     * @return {@code true} if the character is a printable ASCII character (32-126).
-     */
-    public static boolean isAsciiPrintable(final char ch) {
-        return ch >= 32 && ch < 127;
     }
 
     /**
@@ -98,157 +128,22 @@ public class CharKit {
     }
 
     /**
-     * Checks if the character is a letter (a-z, A-Z).
+     * Checks if the character is a printable ASCII character (32-126).
      *
      * <pre>
-     * CharKit.isLetter('a')  = true
-     * CharKit.isLetter('A')  = true
-     * CharKit.isLetter('3')  = false
-     * CharKit.isLetter('-')  = false
-     * CharKit.isLetter('\n') = false
-     * CharKit.isLetter('&copy;') = false
+     * CharKit.isAsciiPrintable('a')  = true
+     * CharKit.isAsciiPrintable('A')  = true
+     * CharKit.isAsciiPrintable('3')  = true
+     * CharKit.isAsciiPrintable('-')  = true
+     * CharKit.isAsciiPrintable('\n') = false
+     * CharKit.isAsciiPrintable('&copy;') = false
      * </pre>
      *
      * @param ch The character to check.
-     * @return {@code true} if the character is a letter (a-z, A-Z).
+     * @return {@code true} if the character is a printable ASCII character (32-126).
      */
-    public static boolean isLetter(final char ch) {
-        return isLetterUpper(ch) || isLetterLower(ch);
-    }
-
-    /**
-     * Checks if the character is an uppercase letter (A-Z).
-     *
-     * <pre>
-     * CharKit.isLetterUpper('a')  = false
-     * CharKit.isLetterUpper('A')  = true
-     * CharKit.isLetterUpper('3')  = false
-     * CharKit.isLetterUpper('-')  = false
-     * CharKit.isLetterUpper('\n') = false
-     * CharKit.isLetterUpper('&copy;') = false
-     * </pre>
-     *
-     * @param ch The character to check.
-     * @return {@code true} if the character is an uppercase letter (A-Z).
-     */
-    public static boolean isLetterUpper(final char ch) {
-        return ch >= 'A' && ch <= 'Z';
-    }
-
-    /**
-     * Checks if the character is a lowercase letter (a-z).
-     *
-     * <pre>
-     * CharKit.isLetterLower('a')  = true
-     * CharKit.isLetterLower('A')  = false
-     * CharKit.isLetterLower('3')  = false
-     * CharKit.isLetterLower('-')  = false
-     * CharKit.isLetterLower('\n') = false
-     * CharKit.isLetterLower('&copy;') = false
-     * </pre>
-     *
-     * @param ch The character to check.
-     * @return {@code true} if the character is a lowercase letter (a-z).
-     */
-    public static boolean isLetterLower(final char ch) {
-        return ch >= 'a' && ch <= 'z';
-    }
-
-    /**
-     * Checks if the character is a digit (0-9).
-     *
-     * <pre>
-     * CharKit.isNumber('a')  = false
-     * CharKit.isNumber('A')  = false
-     * CharKit.isNumber('3')  = true
-     * CharKit.isNumber('-')  = false
-     * CharKit.isNumber('\n') = false
-     * CharKit.isNumber('&copy;') = false
-     * </pre>
-     *
-     * @param ch The character to check.
-     * @return {@code true} if the character is a digit (0-9).
-     */
-    public static boolean isNumber(final char ch) {
-        return ch >= Symbol.C_ZERO && ch <= Symbol.C_NINE;
-    }
-
-    /**
-     * Checks if the character is a valid hexadecimal character.
-     * <p>
-     * A valid hex character is one of:
-     *
-     * <pre>
-     * 1. 0-9
-     * 2. a-f
-     * 3. A-F
-     * </pre>
-     *
-     * @param c The character to check.
-     * @return {@code true} if the character is a valid hexadecimal character.
-     */
-    public static boolean isHexChar(final char c) {
-        return isNumber(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
-    }
-
-    /**
-     * Checks if the character is a letter or a digit.
-     *
-     * <pre>
-     * CharKit.isLetterOrNumber('a')  = true
-     * CharKit.isLetterOrNumber('A')  = true
-     * CharKit.isLetterOrNumber('3')  = true
-     * CharKit.isLetterOrNumber('-')  = false
-     * CharKit.isLetterOrNumber('\n') = false
-     * CharKit.isLetterOrNumber('&copy;') = false
-     * </pre>
-     *
-     * @param ch The character to check.
-     * @return {@code true} if the character is a letter or a digit.
-     */
-    public static boolean isLetterOrNumber(final char ch) {
-        return isLetter(ch) || isNumber(ch);
-    }
-
-    /**
-     * Converts a character to a String. Uses a cache for ASCII characters.
-     *
-     * @param c The character.
-     * @return A String containing the character.
-     * @see ASCIIStrCache#toString(char)
-     */
-    public static String toString(final char c) {
-        return ASCIIStrCache.toString(c);
-    }
-
-    /**
-     * Checks if the given class is a character class, which includes:
-     *
-     * <pre>
-     * Character.class
-     * char.class
-     * </pre>
-     *
-     * @param clazz The class to check.
-     * @return {@code true} if it is a character class.
-     */
-    public static boolean isCharClass(final Class<?> clazz) {
-        return clazz == Character.class || clazz == char.class;
-    }
-
-    /**
-     * Checks if the given object is a character type, which includes:
-     *
-     * <pre>
-     * Character.class
-     * char.class
-     * </pre>
-     *
-     * @param value The object to check.
-     * @return {@code true} if the object is a character type.
-     */
-    public static boolean isChar(final Object value) {
-        return value instanceof Character || value.getClass() == char.class;
+    public static boolean isAsciiPrintable(final char ch) {
+        return ch >= 32 && ch < 127;
     }
 
     /**
@@ -285,6 +180,36 @@ public class CharKit {
     }
 
     /**
+     * Checks if the given object is a character type, which includes:
+     *
+     * <pre>
+     * Character.class
+     * char.class
+     * </pre>
+     *
+     * @param value The object to check.
+     * @return {@code true} if the object is a character type.
+     */
+    public static boolean isChar(final Object value) {
+        return value instanceof Character || value.getClass() == char.class;
+    }
+
+    /**
+     * Checks if the given class is a character class, which includes:
+     *
+     * <pre>
+     * Character.class
+     * char.class
+     * </pre>
+     *
+     * @param clazz The class to check.
+     * @return {@code true} if it is a character class.
+     */
+    public static boolean isCharClass(final Class<?> clazz) {
+        return clazz == Character.class || clazz == char.class;
+    }
+
+    /**
      * Checks if the character is an emoji.
      *
      * @param c The character.
@@ -304,6 +229,119 @@ public class CharKit {
      */
     public static boolean isFileSeparator(final char c) {
         return Symbol.C_SLASH == c || Symbol.C_BACKSLASH == c;
+    }
+
+    /**
+     * Checks if the character is a valid hexadecimal character.
+     * <p>
+     * A valid hex character is one of:
+     *
+     * <pre>
+     * 1. 0-9
+     * 2. a-f
+     * 3. A-F
+     * </pre>
+     *
+     * @param c The character to check.
+     * @return {@code true} if the character is a valid hexadecimal character.
+     */
+    public static boolean isHexChar(final char c) {
+        return isNumber(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+    }
+
+    /**
+     * Checks if the character is a letter (a-z, A-Z).
+     *
+     * <pre>
+     * CharKit.isLetter('a')  = true
+     * CharKit.isLetter('A')  = true
+     * CharKit.isLetter('3')  = false
+     * CharKit.isLetter('-')  = false
+     * CharKit.isLetter('\n') = false
+     * CharKit.isLetter('&copy;') = false
+     * </pre>
+     *
+     * @param ch The character to check.
+     * @return {@code true} if the character is a letter (a-z, A-Z).
+     */
+    public static boolean isLetter(final char ch) {
+        return isLetterUpper(ch) || isLetterLower(ch);
+    }
+
+    /**
+     * Checks if the character is a lowercase letter (a-z).
+     *
+     * <pre>
+     * CharKit.isLetterLower('a')  = true
+     * CharKit.isLetterLower('A')  = false
+     * CharKit.isLetterLower('3')  = false
+     * CharKit.isLetterLower('-')  = false
+     * CharKit.isLetterLower('\n') = false
+     * CharKit.isLetterLower('&copy;') = false
+     * </pre>
+     *
+     * @param ch The character to check.
+     * @return {@code true} if the character is a lowercase letter (a-z).
+     */
+    public static boolean isLetterLower(final char ch) {
+        return ch >= 'a' && ch <= 'z';
+    }
+
+    /**
+     * Checks if the character is a letter or a digit.
+     *
+     * <pre>
+     * CharKit.isLetterOrNumber('a')  = true
+     * CharKit.isLetterOrNumber('A')  = true
+     * CharKit.isLetterOrNumber('3')  = true
+     * CharKit.isLetterOrNumber('-')  = false
+     * CharKit.isLetterOrNumber('\n') = false
+     * CharKit.isLetterOrNumber('&copy;') = false
+     * </pre>
+     *
+     * @param ch The character to check.
+     * @return {@code true} if the character is a letter or a digit.
+     */
+    public static boolean isLetterOrNumber(final char ch) {
+        return isLetter(ch) || isNumber(ch);
+    }
+
+    /**
+     * Checks if the character is an uppercase letter (A-Z).
+     *
+     * <pre>
+     * CharKit.isLetterUpper('a')  = false
+     * CharKit.isLetterUpper('A')  = true
+     * CharKit.isLetterUpper('3')  = false
+     * CharKit.isLetterUpper('-')  = false
+     * CharKit.isLetterUpper('\n') = false
+     * CharKit.isLetterUpper('&copy;') = false
+     * </pre>
+     *
+     * @param ch The character to check.
+     * @return {@code true} if the character is an uppercase letter (A-Z).
+     */
+    public static boolean isLetterUpper(final char ch) {
+        return ch >= 'A' && ch <= 'Z';
+    }
+
+    /**
+     * Checks if the character is a digit (0-9).
+     *
+     * <pre>
+     * CharKit.isNumber('a')  = false
+     * CharKit.isNumber('A')  = false
+     * CharKit.isNumber('3')  = true
+     * CharKit.isNumber('-')  = false
+     * CharKit.isNumber('\n') = false
+     * CharKit.isNumber('&copy;') = false
+     * </pre>
+     *
+     * @param ch The character to check.
+     * @return {@code true} if the character is a digit (0-9).
+     */
+    public static boolean isNumber(final char ch) {
+        return ch >= Symbol.C_ZERO && ch <= Symbol.C_NINE;
     }
 
     /**
@@ -330,39 +368,25 @@ public class CharKit {
     }
 
     /**
-     * Compares two characters for equality.
+     * Converts a number from 1 to 20 to its enclosed (circled) character form. Also known as Enclosed Alphanumerics.
+     * <p>
+     * Examples:
      *
-     * @param c1              The first character.
-     * @param c2              The second character.
-     * @param caseInsensitive If {@code true}, comparison is case-insensitive.
-     * @return {@code true} if the characters are equal.
+     * <pre>
+     * 1 - '①'
+     * 12 - '⑫'
+     * 20 - '⑳'
+     * </pre>
+     *
+     * @param number The number to convert (must be between 1 and 20).
+     * @return The converted character.
+     * @see <a href="https://en.wikipedia.org/wiki/Enclosed_Alphanumerics">Enclosed Alphanumerics</a>
      */
-    public static boolean equals(final char c1, final char c2, final boolean caseInsensitive) {
-        if (caseInsensitive) {
-            return Character.toLowerCase(c1) == Character.toLowerCase(c2);
+    public static char toCloseByNumber(final int number) {
+        if (number < 1 || number > 20) {
+            throw new IllegalArgumentException("Number must be between 1 and 20.");
         }
-        return c1 == c2;
-    }
-
-    /**
-     * Gets the general category of a character.
-     *
-     * @param c The character (code point).
-     * @return The character type.
-     * @see Character#getType(int)
-     */
-    public static int getType(final int c) {
-        return Character.getType(c);
-    }
-
-    /**
-     * Gets the hexadecimal numeric value of a character.
-     *
-     * @param c The character (code point).
-     * @return The integer value of the hex digit.
-     */
-    public static int digit16(final int c) {
-        return Character.digit(c, 16);
+        return (char) ('①' + number - 1);
     }
 
     /**
@@ -393,38 +417,14 @@ public class CharKit {
     }
 
     /**
-     * Converts a number from 1 to 20 to its enclosed (circled) character form. Also known as Enclosed Alphanumerics.
-     * <p>
-     * Examples:
+     * Converts a character to a String. Uses a cache for ASCII characters.
      *
-     * <pre>
-     * 1 - '①'
-     * 12 - '⑫'
-     * 20 - '⑳'
-     * </pre>
-     *
-     * @param number The number to convert (must be between 1 and 20).
-     * @return The converted character.
-     * @see <a href="https://en.wikipedia.org/wiki/Enclosed_Alphanumerics">Enclosed Alphanumerics</a>
+     * @param c The character.
+     * @return A String containing the character.
+     * @see ASCIIStrCache#toString(char)
      */
-    public static char toCloseByNumber(final int number) {
-        if (number < 1 || number > 20) {
-            throw new IllegalArgumentException("Number must be between 1 and 20.");
-        }
-        return (char) ('①' + number - 1);
-    }
-
-    /**
-     * Converts a byte array to a char array using the UTF-8 charset.
-     *
-     * @param bytes The byte array.
-     * @return The resulting char array.
-     */
-    public static char[] getChars(byte[] bytes) {
-        ByteBuffer bb = ByteBuffer.allocate(bytes.length);
-        bb.put(bytes).flip();
-        CharBuffer cb = Charset.UTF_8.decode(bb);
-        return cb.array();
+    public static String toString(final char c) {
+        return ASCIIStrCache.toString(c);
     }
 
 }

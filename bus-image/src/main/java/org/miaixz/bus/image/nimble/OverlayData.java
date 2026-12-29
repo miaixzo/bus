@@ -57,6 +57,55 @@ public record OverlayData(int groupOffset, int rows, int columns, int imageFrame
         int[] origin, byte[] data) {
 
     /**
+     * Maximum number of overlay groups supported (0x6000-0x601E)
+     */
+    static final int MAX_OVERLAY_GROUPS = 16;
+
+    /**
+     * Bit shift value to calculate group offset (17 bits for overlay group addressing)
+     */
+    static final int GROUP_OFFSET_SHIFT = 17;
+
+    /**
+     * Default overlay pixel value (white)
+     */
+    private static final byte OVERLAY_PIXEL_VALUE = (byte) 255;
+
+    /**
+     * Paints a mask from {@link #getOverlayMask} on a rendered image, in the overlay color of the parameters.
+     *
+     * @return a new image, or {@code currentImage} when the mask does not have its size
+     * @param currentImage the rendered image retained by the caller
+     * @param mask         the embedded bit mask or image-sized overlay mask
+     * @param params       the image read options
+     */
+    public static PlanarImage applyOverlayMask(PlanarImage currentImage, ImageCV mask, ImageReadParam params) {
+        if (!hasSameDimensions(mask, currentImage)) {
+            return currentImage;
+        }
+        var overlayColor = params.getOverlayColor().orElse(Color.WHITE);
+        int bits = params.getOutputBits().orElse(8);
+        if (bits > 8 && currentImage.type() == CvType.CV_16UC1) {
+            return overlayWithinOutputRange(currentImage, mask, overlayColor, Math.min(bits, 16));
+        }
+        return ImageTransformer.overlay(currentImage.toMat(), mask, overlayColor);
+    }
+
+    /**
+     * Executes the equals operation.
+     *
+     * @param o the o.
+     * @return true if the equals condition is true; otherwise false.
+     */
+    @Override
+    public boolean equals(Object o) {
+        return this == o || (o instanceof OverlayData that && groupOffset == that.groupOffset && rows == that.rows
+                && columns == that.columns && imageFrameOrigin == that.imageFrameOrigin
+                && framesInOverlay == that.framesInOverlay && Arrays.equals(origin, that.origin)
+                && Arrays.equals(data, that.data));
+    }
+
+    /**
      * Returns the overlay data.
      *
      * @param dcm            the DCM.
@@ -65,37 +114,6 @@ public record OverlayData(int groupOffset, int rows, int columns, int imageFrame
      */
     public static List<OverlayData> getOverlayData(Attributes dcm, int activationMask) {
         return getOverlayData(dcm, activationMask, false);
-    }
-
-    /**
-     * Returns the overlay data.
-     *
-     * @param dcm            the DCM.
-     * @param activationMask the activation mask.
-     * @param pr             the pr.
-     * @return the overlay data.
-     */
-    private static List<OverlayData> getOverlayData(Attributes dcm, int activationMask, boolean pr) {
-        if (dcm == null) {
-            return Collections.emptyList();
-        }
-
-        return IntStream.range(0, MAX_OVERLAY_GROUPS).filter(groupIndex -> isGroupActivated(groupIndex, activationMask))
-                .mapToObj(groupIndex -> groupIndex << GROUP_OFFSET_SHIFT)
-                .filter(groupOffset -> isLayerActivated(dcm, groupOffset, pr))
-                .map(groupOffset -> createOverlayData(dcm, groupOffset)).filter(Optional::isPresent).map(Optional::get)
-                .toList();
-    }
-
-    /**
-     * Returns the pr overlay data.
-     *
-     * @param dcm            the DCM.
-     * @param activationMask the activation mask.
-     * @return the pr overlay data.
-     */
-    public static List<OverlayData> getPrOverlayData(Attributes dcm, int activationMask) {
-        return getOverlayData(dcm, activationMask, true);
     }
 
     /**
@@ -152,119 +170,6 @@ public record OverlayData(int groupOffset, int rows, int columns, int imageFrame
     }
 
     /**
-     * Executes the equals operation.
-     *
-     * @param o the o.
-     * @return true if the equals condition is true; otherwise false.
-     */
-    @Override
-    public boolean equals(Object o) {
-        return this == o || (o instanceof OverlayData that && groupOffset == that.groupOffset && rows == that.rows
-                && columns == that.columns && imageFrameOrigin == that.imageFrameOrigin
-                && framesInOverlay == that.framesInOverlay && Arrays.equals(origin, that.origin)
-                && Arrays.equals(data, that.data));
-    }
-
-    /**
-     * Checks whether the hash code condition is true.
-     *
-     * @return true if the hash code condition is true; otherwise false.
-     */
-    @Override
-    public int hashCode() {
-        int result = Objects.hash(groupOffset, rows, columns, imageFrameOrigin, framesInOverlay);
-        result = 31 * result + Arrays.hashCode(origin);
-        result = 31 * result + Arrays.hashCode(data);
-        return result;
-    }
-
-    /**
-     * Returns the string representation.
-     *
-     * @return the string representation.
-     */
-    @Override
-    public String toString() {
-        return "OverlayData{groupOffset=%d, rows=%d, columns=%d}".formatted(groupOffset, rows, columns);
-    }
-
-    /**
-     * Maximum number of overlay groups supported (0x6000-0x601E)
-     */
-    static final int MAX_OVERLAY_GROUPS = 16;
-
-    /**
-     * Bit shift value to calculate group offset (17 bits for overlay group addressing)
-     */
-    static final int GROUP_OFFSET_SHIFT = 17;
-
-    /**
-     * Default overlay pixel value (white)
-     */
-    private static final byte OVERLAY_PIXEL_VALUE = (byte) 255;
-
-    /**
-     * Tests an overlay group bit against the requested activation mask.
-     *
-     * @param groupIndex     the zero-based overlay group index
-     * @param activationMask the bit mask selecting enabled overlay groups
-     * @return whether the group is enabled
-     */
-    private static boolean isGroupActivated(int groupIndex, int activationMask) {
-        return (activationMask & (1 << groupIndex)) != 0;
-    }
-
-    /**
-     * Checks whether an overlay is enabled directly or by a presentation-state layer.
-     *
-     * @param dcm         the image dataset containing the overlay attributes
-     * @param groupOffset the offset from overlay group 6000H
-     * @param pr          whether activation is controlled by a presentation state
-     * @return whether the overlay layer is active
-     */
-    private static boolean isLayerActivated(Attributes dcm, int groupOffset, boolean pr) {
-        return !pr || dcm.getString(Tag.OverlayActivationLayer | groupOffset) != null;
-    }
-
-    /**
-     * Reads an overlay plane only when its required dimensions and packed bytes are available.
-     *
-     * @param dcm         the image dataset containing the overlay attributes
-     * @param groupOffset the offset from overlay group 6000H
-     * @return the decoded overlay, or an empty result for incomplete data
-     */
-    private static Optional<OverlayData> createOverlayData(Attributes dcm, int groupOffset) {
-        var overlayDataBytes = RGBImageVoiLut.getByteData(dcm, Tag.OverlayData | groupOffset);
-
-        if (overlayDataBytes.isEmpty()) {
-            return Optional.empty();
-        }
-
-        var attributes = extractOverlayAttributes(dcm, groupOffset);
-
-        return Optional.of(
-                new OverlayData(groupOffset, attributes.rows(), attributes.columns(), attributes.imageFrameOrigin(),
-                        attributes.framesInOverlay(), attributes.origin(), overlayDataBytes.get()));
-    }
-
-    /**
-     * Reads dimensions, frame mapping and origin for an overlay group.
-     *
-     * @param dcm         the image dataset containing the overlay attributes
-     * @param groupOffset the offset from overlay group 6000H
-     * @return the decoded overlay metadata
-     */
-    private static OverlayAttributes extractOverlayAttributes(Attributes dcm, int groupOffset) {
-        int rows = dcm.getInt(Tag.OverlayRows | groupOffset, 0);
-        int columns = dcm.getInt(Tag.OverlayColumns | groupOffset, 0);
-        int imageFrameOrigin = dcm.getInt(Tag.ImageFrameOrigin | groupOffset, 1);
-        int framesInOverlay = dcm.getInt(Tag.NumberOfFramesInOverlay | groupOffset, 1);
-        int[] origin = Builder.getIntArrayFromDicomElement(dcm, (Tag.OverlayOrigin | groupOffset), new int[] { 1, 1 });
-
-        return new OverlayAttributes(rows, columns, imageFrameOrigin, framesInOverlay, origin);
-    }
-
-    /**
      * Builds the mask of the overlays of a frame: embedded in the pixel data, stored in the image and brought by the
      * presentation state. It does not depend on the rendering of the image, so a caller can keep it while only the
      * window changes.
@@ -290,96 +195,37 @@ public record OverlayData(int groupOffset, int rows, int columns, int imageFrame
     }
 
     /**
-     * Paints a mask from {@link #getOverlayMask} on a rendered image, in the overlay color of the parameters.
+     * Returns the pr overlay data.
      *
-     * @return a new image, or {@code currentImage} when the mask does not have its size
-     * @param currentImage the rendered image retained by the caller
-     * @param mask         the embedded bit mask or image-sized overlay mask
-     * @param params       the image read options
+     * @param dcm            the DCM.
+     * @param activationMask the activation mask.
+     * @return the pr overlay data.
      */
-    public static PlanarImage applyOverlayMask(PlanarImage currentImage, ImageCV mask, ImageReadParam params) {
-        if (!hasSameDimensions(mask, currentImage)) {
-            return currentImage;
-        }
-        var overlayColor = params.getOverlayColor().orElse(Color.WHITE);
-        int bits = params.getOutputBits().orElse(8);
-        if (bits > 8 && currentImage.type() == CvType.CV_16UC1) {
-            return overlayWithinOutputRange(currentImage, mask, overlayColor, Math.min(bits, 16));
-        }
-        return ImageTransformer.overlay(currentImage.toMat(), mask, overlayColor);
+    public static List<OverlayData> getPrOverlayData(Attributes dcm, int activationMask) {
+        return getOverlayData(dcm, activationMask, true);
     }
 
     /**
-     * Combines image and presentation-state overlay planes with the current read options.
+     * Checks whether the hash code condition is true.
      *
-     * @param desc   the image metadata and frame-specific LUT state
-     * @param params the image read options
-     * @return the overlay context for the render operation
+     * @return true if the hash code condition is true; otherwise false.
      */
-    private static OverlayContext buildOverlayContext(ImageDescriptor desc, ImageReadParam params) {
-
-        var allOverlays = new ArrayList<>(
-                params.getPresentationState().map(PresentationLutObject::getOverlays).orElse(List.of()));
-
-        // Add regular overlays
-        allOverlays.addAll(desc.getOverlayData());
-
-        return new OverlayContext(desc.getEmbeddedOverlay(), allOverlays, params);
-    }
-
-    /**
-     * Compares the pixel dimensions of two image surfaces.
-     *
-     * @param image1 the first image
-     * @param image2 the second image
-     * @return whether their widths and heights match
-     */
-    private static boolean hasSameDimensions(PlanarImage image1, PlanarImage image2) {
-        return image1.width() == image2.width() && image1.height() == image2.height();
-    }
-
-    /**
-     * Paints an overlay using the requested grayscale precision without modifying the source.
-     *
-     * @param image the image to process
-     * @param mask  the embedded bit mask or image-sized overlay mask
-     * @param color the overlay display color
-     * @param bits  the grayscale output precision
-     * @return a new grayscale image with overlay intensities in the configured output range
-     */
-    private static ImageCV overlayWithinOutputRange(PlanarImage image, ImageCV mask, Color color, int bits) {
-        int component = Math.max(color.getRed(), Math.max(color.getGreen(), color.getBlue()));
-        var result = new ImageCV();
-        image.toMat().copyTo(result);
-        result.setTo(new Scalar(component * ((1 << bits) - 1) / 255.0), mask);
+    @Override
+    public int hashCode() {
+        int result = Objects.hash(groupOffset, rows, columns, imageFrameOrigin, framesInOverlay);
+        result = 31 * result + Arrays.hashCode(origin);
+        result = 31 * result + Arrays.hashCode(data);
         return result;
     }
 
     /**
-     * Builds an 8-bit mask from embedded and standalone overlays for the selected frame.
+     * Returns the string representation.
      *
-     * @param imageSource the source image retained by the caller
-     * @param context     the combined image and presentation-state overlay context
-     * @param frameIndex  the zero-based image frame index
-     * @param dimensions  the dimensions of the image-sized output mask
-     * @return the row-major overlay mask bytes
+     * @return the string representation.
      */
-    private static byte[] createOverlayPixelData(
-            PlanarImage imageSource,
-            OverlayContext context,
-            int frameIndex,
-            ImageDimensions dimensions) {
-
-        byte[] pixelData = new byte[dimensions.totalPixels()];
-
-        context.embeddedOverlays().forEach(overlay -> {
-            int mask = 1 << overlay.bitPosition();
-            applyEmbeddedOverlayMask(imageSource, mask, pixelData);
-        });
-
-        applyRegularOverlays(context.overlays(), pixelData, frameIndex, dimensions.width());
-
-        return pixelData;
+    @Override
+    public String toString() {
+        return "OverlayData{groupOffset=%d, rows=%d, columns=%d}".formatted(groupOffset, rows, columns);
     }
 
     /**
@@ -416,82 +262,6 @@ public record OverlayData(int groupOffset, int rows, int columns, int imageFrame
     }
 
     /**
-     * Converts an overlay bit mask to the signed or unsigned value used by the native pixel depth.
-     *
-     * @param mask  the embedded bit mask or image-sized overlay mask
-     * @param depth the native OpenCV sample depth
-     * @return the mask represented in the source sample type
-     */
-    private static int storedBitPattern(int mask, int depth) {
-        return switch (depth) {
-            case CvType.CV_8S -> (byte) mask;
-            case CvType.CV_16S -> (short) mask;
-            default -> mask;
-        };
-    }
-
-    /**
-     * Combines standalone overlay planes applicable to the selected image frame.
-     *
-     * @param overlays   the standalone overlay planes
-     * @param pixelData  the row-major mask bytes updated in place
-     * @param frameIndex the zero-based image frame index
-     * @param imageWidth the output image width in pixels
-     */
-    private static void applyRegularOverlays(
-            List<OverlayData> overlays,
-            byte[] pixelData,
-            int frameIndex,
-            int imageWidth) {
-
-        Objects.requireNonNullElse(overlays, List.<OverlayData>of()).stream()
-                .filter(overlay -> isOverlayApplicableToFrame(overlay, frameIndex))
-                .forEach(overlay -> applyOverlayToPixelData(overlay, pixelData, frameIndex, imageWidth));
-    }
-
-    /**
-     * Checks the selected image frame against the overlay frame origin and count.
-     *
-     * @param overlay    the overlay plane being positioned
-     * @param frameIndex the zero-based image frame index
-     * @return whether the overlay has data for the image frame
-     */
-    private static boolean isOverlayApplicableToFrame(OverlayData overlay, int frameIndex) {
-        int overlayFrameIndex = frameIndex - overlay.imageFrameOrigin() + 1;
-        return overlayFrameIndex >= 0 && overlayFrameIndex < overlay.framesInOverlay();
-    }
-
-    /**
-     * Positions a standalone overlay frame in the output mask.
-     *
-     * @param overlay    the overlay plane being positioned
-     * @param pixelData  the row-major mask bytes updated in place
-     * @param frameIndex the zero-based image frame index
-     * @param imageWidth the output image width in pixels
-     */
-    private static void applyOverlayToPixelData(OverlayData overlay, byte[] pixelData, int frameIndex, int imageWidth) {
-
-        var frameInfo = calculateOverlayFrameInfo(overlay, frameIndex);
-        applyOverlayBits(overlay, frameInfo, pixelData, imageWidth);
-    }
-
-    /**
-     * Calculates the packed-bit offset and zero-based image origin of an overlay frame.
-     *
-     * @param overlay    the overlay plane being positioned
-     * @param frameIndex the zero-based image frame index
-     * @return the overlay frame geometry
-     */
-    private static OverlayFrameInfo calculateOverlayFrameInfo(OverlayData overlay, int frameIndex) {
-        int overlayFrameIndex = frameIndex - overlay.imageFrameOrigin() + 1;
-        int overlayOffset = overlay.rows() * overlay.columns() * overlayFrameIndex;
-        int originX = overlay.origin()[1] - 1; // Convert from 1-based to 0-based
-        int originY = overlay.origin()[0] - 1; // Convert from 1-based to 0-based
-
-        return new OverlayFrameInfo(overlayOffset, originX, originY, overlay.rows(), overlay.columns());
-    }
-
-    /**
      * Copies active packed overlay bits into the image-sized mask, clipping to its bounds.
      *
      * @param overlay    the overlay plane being positioned
@@ -519,6 +289,217 @@ public record OverlayData(int groupOffset, int rows, int columns, int imageFrame
     }
 
     /**
+     * Positions a standalone overlay frame in the output mask.
+     *
+     * @param overlay    the overlay plane being positioned
+     * @param pixelData  the row-major mask bytes updated in place
+     * @param frameIndex the zero-based image frame index
+     * @param imageWidth the output image width in pixels
+     */
+    private static void applyOverlayToPixelData(OverlayData overlay, byte[] pixelData, int frameIndex, int imageWidth) {
+
+        var frameInfo = calculateOverlayFrameInfo(overlay, frameIndex);
+        applyOverlayBits(overlay, frameInfo, pixelData, imageWidth);
+    }
+
+    /**
+     * Combines standalone overlay planes applicable to the selected image frame.
+     *
+     * @param overlays   the standalone overlay planes
+     * @param pixelData  the row-major mask bytes updated in place
+     * @param frameIndex the zero-based image frame index
+     * @param imageWidth the output image width in pixels
+     */
+    private static void applyRegularOverlays(
+            List<OverlayData> overlays,
+            byte[] pixelData,
+            int frameIndex,
+            int imageWidth) {
+
+        Objects.requireNonNullElse(overlays, List.<OverlayData>of()).stream()
+                .filter(overlay -> isOverlayApplicableToFrame(overlay, frameIndex))
+                .forEach(overlay -> applyOverlayToPixelData(overlay, pixelData, frameIndex, imageWidth));
+    }
+
+    /**
+     * Combines image and presentation-state overlay planes with the current read options.
+     *
+     * @param desc   the image metadata and frame-specific LUT state
+     * @param params the image read options
+     * @return the overlay context for the render operation
+     */
+    private static OverlayContext buildOverlayContext(ImageDescriptor desc, ImageReadParam params) {
+
+        var allOverlays = new ArrayList<>(
+                params.getPresentationState().map(PresentationLutObject::getOverlays).orElse(List.of()));
+
+        // Add regular overlays
+        allOverlays.addAll(desc.getOverlayData());
+
+        return new OverlayContext(desc.getEmbeddedOverlay(), allOverlays, params);
+    }
+
+    /**
+     * Calculates the packed-bit offset and zero-based image origin of an overlay frame.
+     *
+     * @param overlay    the overlay plane being positioned
+     * @param frameIndex the zero-based image frame index
+     * @return the overlay frame geometry
+     */
+    private static OverlayFrameInfo calculateOverlayFrameInfo(OverlayData overlay, int frameIndex) {
+        int overlayFrameIndex = frameIndex - overlay.imageFrameOrigin() + 1;
+        int overlayOffset = overlay.rows() * overlay.columns() * overlayFrameIndex;
+        int originX = overlay.origin()[1] - 1; // Convert from 1-based to 0-based
+        int originY = overlay.origin()[0] - 1; // Convert from 1-based to 0-based
+
+        return new OverlayFrameInfo(overlayOffset, originX, originY, overlay.rows(), overlay.columns());
+    }
+
+    /**
+     * Reads an overlay plane only when its required dimensions and packed bytes are available.
+     *
+     * @param dcm         the image dataset containing the overlay attributes
+     * @param groupOffset the offset from overlay group 6000H
+     * @return the decoded overlay, or an empty result for incomplete data
+     */
+    private static Optional<OverlayData> createOverlayData(Attributes dcm, int groupOffset) {
+        var overlayDataBytes = RGBImageVoiLut.getByteData(dcm, Tag.OverlayData | groupOffset);
+
+        if (overlayDataBytes.isEmpty()) {
+            return Optional.empty();
+        }
+
+        var attributes = extractOverlayAttributes(dcm, groupOffset);
+
+        return Optional.of(
+                new OverlayData(groupOffset, attributes.rows(), attributes.columns(), attributes.imageFrameOrigin(),
+                        attributes.framesInOverlay(), attributes.origin(), overlayDataBytes.get()));
+    }
+
+    /**
+     * Copies row-major mask bytes into a newly allocated single-channel image.
+     *
+     * @param pixelData  the row-major mask bytes updated in place
+     * @param dimensions the dimensions of the image-sized output mask
+     * @return the new 8-bit overlay mask
+     */
+    private static ImageCV createOverlayImage(byte[] pixelData, ImageDimensions dimensions) {
+        var overlay = new ImageCV(dimensions.height(), dimensions.width(), CvType.CV_8UC1);
+        overlay.put(0, 0, pixelData);
+        return overlay;
+    }
+
+    /**
+     * Builds an 8-bit mask from embedded and standalone overlays for the selected frame.
+     *
+     * @param imageSource the source image retained by the caller
+     * @param context     the combined image and presentation-state overlay context
+     * @param frameIndex  the zero-based image frame index
+     * @param dimensions  the dimensions of the image-sized output mask
+     * @return the row-major overlay mask bytes
+     */
+    private static byte[] createOverlayPixelData(
+            PlanarImage imageSource,
+            OverlayContext context,
+            int frameIndex,
+            ImageDimensions dimensions) {
+
+        byte[] pixelData = new byte[dimensions.totalPixels()];
+
+        context.embeddedOverlays().forEach(overlay -> {
+            int mask = 1 << overlay.bitPosition();
+            applyEmbeddedOverlayMask(imageSource, mask, pixelData);
+        });
+
+        applyRegularOverlays(context.overlays(), pixelData, frameIndex, dimensions.width());
+
+        return pixelData;
+    }
+
+    /**
+     * Reads dimensions, frame mapping and origin for an overlay group.
+     *
+     * @param dcm         the image dataset containing the overlay attributes
+     * @param groupOffset the offset from overlay group 6000H
+     * @return the decoded overlay metadata
+     */
+    private static OverlayAttributes extractOverlayAttributes(Attributes dcm, int groupOffset) {
+        int rows = dcm.getInt(Tag.OverlayRows | groupOffset, 0);
+        int columns = dcm.getInt(Tag.OverlayColumns | groupOffset, 0);
+        int imageFrameOrigin = dcm.getInt(Tag.ImageFrameOrigin | groupOffset, 1);
+        int framesInOverlay = dcm.getInt(Tag.NumberOfFramesInOverlay | groupOffset, 1);
+        int[] origin = Builder.getIntArrayFromDicomElement(dcm, (Tag.OverlayOrigin | groupOffset), new int[] { 1, 1 });
+
+        return new OverlayAttributes(rows, columns, imageFrameOrigin, framesInOverlay, origin);
+    }
+
+    /**
+     * Returns the overlay data.
+     *
+     * @param dcm            the DCM.
+     * @param activationMask the activation mask.
+     * @param pr             the pr.
+     * @return the overlay data.
+     */
+    private static List<OverlayData> getOverlayData(Attributes dcm, int activationMask, boolean pr) {
+        if (dcm == null) {
+            return Collections.emptyList();
+        }
+
+        return IntStream.range(0, MAX_OVERLAY_GROUPS).filter(groupIndex -> isGroupActivated(groupIndex, activationMask))
+                .mapToObj(groupIndex -> groupIndex << GROUP_OFFSET_SHIFT)
+                .filter(groupOffset -> isLayerActivated(dcm, groupOffset, pr))
+                .map(groupOffset -> createOverlayData(dcm, groupOffset)).filter(Optional::isPresent).map(Optional::get)
+                .toList();
+    }
+
+    /**
+     * Compares the pixel dimensions of two image surfaces.
+     *
+     * @param image1 the first image
+     * @param image2 the second image
+     * @return whether their widths and heights match
+     */
+    private static boolean hasSameDimensions(PlanarImage image1, PlanarImage image2) {
+        return image1.width() == image2.width() && image1.height() == image2.height();
+    }
+
+    /**
+     * Tests an overlay group bit against the requested activation mask.
+     *
+     * @param groupIndex     the zero-based overlay group index
+     * @param activationMask the bit mask selecting enabled overlay groups
+     * @return whether the group is enabled
+     */
+    private static boolean isGroupActivated(int groupIndex, int activationMask) {
+        return (activationMask & (1 << groupIndex)) != 0;
+    }
+
+    /**
+     * Checks whether an overlay is enabled directly or by a presentation-state layer.
+     *
+     * @param dcm         the image dataset containing the overlay attributes
+     * @param groupOffset the offset from overlay group 6000H
+     * @param pr          whether activation is controlled by a presentation state
+     * @return whether the overlay layer is active
+     */
+    private static boolean isLayerActivated(Attributes dcm, int groupOffset, boolean pr) {
+        return !pr || dcm.getString(Tag.OverlayActivationLayer | groupOffset) != null;
+    }
+
+    /**
+     * Checks the selected image frame against the overlay frame origin and count.
+     *
+     * @param overlay    the overlay plane being positioned
+     * @param frameIndex the zero-based image frame index
+     * @return whether the overlay has data for the image frame
+     */
+    private static boolean isOverlayApplicableToFrame(OverlayData overlay, int frameIndex) {
+        int overlayFrameIndex = frameIndex - overlay.imageFrameOrigin() + 1;
+        return overlayFrameIndex >= 0 && overlayFrameIndex < overlay.framesInOverlay();
+    }
+
+    /**
      * Tests a packed bit within the selected overlay frame.
      *
      * @param overlayData the packed overlay frame bits
@@ -538,16 +519,35 @@ public record OverlayData(int groupOffset, int rows, int columns, int imageFrame
     }
 
     /**
-     * Copies row-major mask bytes into a newly allocated single-channel image.
+     * Paints an overlay using the requested grayscale precision without modifying the source.
      *
-     * @param pixelData  the row-major mask bytes updated in place
-     * @param dimensions the dimensions of the image-sized output mask
-     * @return the new 8-bit overlay mask
+     * @param image the image to process
+     * @param mask  the embedded bit mask or image-sized overlay mask
+     * @param color the overlay display color
+     * @param bits  the grayscale output precision
+     * @return a new grayscale image with overlay intensities in the configured output range
      */
-    private static ImageCV createOverlayImage(byte[] pixelData, ImageDimensions dimensions) {
-        var overlay = new ImageCV(dimensions.height(), dimensions.width(), CvType.CV_8UC1);
-        overlay.put(0, 0, pixelData);
-        return overlay;
+    private static ImageCV overlayWithinOutputRange(PlanarImage image, ImageCV mask, Color color, int bits) {
+        int component = Math.max(color.getRed(), Math.max(color.getGreen(), color.getBlue()));
+        var result = new ImageCV();
+        image.toMat().copyTo(result);
+        result.setTo(new Scalar(component * ((1 << bits) - 1) / 255.0), mask);
+        return result;
+    }
+
+    /**
+     * Converts an overlay bit mask to the signed or unsigned value used by the native pixel depth.
+     *
+     * @param mask  the embedded bit mask or image-sized overlay mask
+     * @param depth the native OpenCV sample depth
+     * @return the mask represented in the source sample type
+     */
+    private static int storedBitPattern(int mask, int depth) {
+        return switch (depth) {
+            case CvType.CV_8S -> (byte) mask;
+            case CvType.CV_16S -> (short) mask;
+            default -> mask;
+        };
     }
 
     /**

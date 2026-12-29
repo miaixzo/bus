@@ -39,16 +39,6 @@ public class RadiusConnector implements ProtocolConnector {
     }
 
     /**
-     * Returns the RADIUS protocol key that owns the registered driver.
-     *
-     * @return RADIUS protocol key
-     */
-    @Override
-    public Protocol key() {
-        return Protocol.RADIUS;
-    }
-
-    /**
      * Binds the RADIUS server driver as one removable registration.
      *
      * @param registry active Source registry
@@ -56,6 +46,16 @@ public class RadiusConnector implements ProtocolConnector {
     @Override
     public void connect(final ProtocolRegistry registry) {
         Assert.notNull(registry, "Source registry must not be null").bind(new RadiusServerDriver());
+    }
+
+    /**
+     * Returns the RADIUS protocol key that owns the registered driver.
+     *
+     * @return RADIUS protocol key
+     */
+    @Override
+    public Protocol key() {
+        return Protocol.RADIUS;
     }
 
 }

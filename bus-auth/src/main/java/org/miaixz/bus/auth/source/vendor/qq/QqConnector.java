@@ -41,16 +41,6 @@ public class QqConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Qq platform key.
-     *
-     * @return stable Qq platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return QqManifest.ID;
-    }
-
-    /**
      * Binds the Qq manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -68,6 +58,16 @@ public class QqConnector implements VendorConnector {
                                 QqSourceAdapter::new,
                                 QqManifest.OPEN,
                                 QqManifest.MINI_PROGRAM)));
+    }
+
+    /**
+     * Returns the stable Qq platform key.
+     *
+     * @return stable Qq platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return QqManifest.ID;
     }
 
 }

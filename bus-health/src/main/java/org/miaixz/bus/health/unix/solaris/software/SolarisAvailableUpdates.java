@@ -91,6 +91,21 @@ public final class SolarisAvailableUpdates {
     }
 
     /**
+     * Gets when a publisher's catalog was last refreshed, the latest time a publisher's {@code last_refreshed} file was
+     * written. pkg writes it on every successful refresh, changed or not, and not on a failed one.
+     *
+     * @param publishers the path of the image's publisher directory
+     * @return the time in milliseconds since the epoch, or 0 if no publisher was found
+     */
+    static long pkgLastChecked(String publishers) {
+        long latest = 0L;
+        for (File publisher : UpdateQueries.listFiles(new File(publishers))) {
+            latest = Math.max(latest, new File(publisher, "last_refreshed").lastModified());
+        }
+        return latest;
+    }
+
+    /**
      * Pairs each installed package that {@code pkg list -Huv} lists with the newest version {@code pkg list -Hnv} lists
      * for it. A package is often republished with only a newer timestamp in its FMRI, as OmniOS does for its core
      * packages, so the versions are compared with their timestamps, and shown with them when that is all that differs.
@@ -139,21 +154,6 @@ public final class SolarisAvailableUpdates {
     private static String fmriVersion(ApplicationInfo app) {
         String fmri = Parsing.getStringValueOrEmpty(app.getAdditionalInfo().get("fmri"));
         return fmri.substring(fmri.indexOf('@') + 1);
-    }
-
-    /**
-     * Gets when a publisher's catalog was last refreshed, the latest time a publisher's {@code last_refreshed} file was
-     * written. pkg writes it on every successful refresh, changed or not, and not on a failed one.
-     *
-     * @param publishers the path of the image's publisher directory
-     * @return the time in milliseconds since the epoch, or 0 if no publisher was found
-     */
-    static long pkgLastChecked(String publishers) {
-        long latest = 0L;
-        for (File publisher : UpdateQueries.listFiles(new File(publishers))) {
-            latest = Math.max(latest, new File(publisher, "last_refreshed").lastModified());
-        }
-        return latest;
     }
 
 }

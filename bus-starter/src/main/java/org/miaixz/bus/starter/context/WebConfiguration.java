@@ -77,17 +77,6 @@ public class WebConfiguration {
     }
 
     /**
-     * Creates the request accessor used to resolve transport values at the Servlet boundary.
-     *
-     * @return stateless accessor whose derived values are stored in Servlet request attributes
-     */
-    @Bean
-    @ConditionalOnMissingBean(ServletRequestAccessor.class)
-    ServletRequestAccessor servletRequestAccessor() {
-        return new ServletRequestAccessor();
-    }
-
-    /**
      * Creates the filter responsible for the runtime context lifecycle of a Servlet dispatch.
      *
      * <p>
@@ -109,29 +98,6 @@ public class WebConfiguration {
         return new ContextBindingFilter(resolver, accessor,
                 properties.requestBodyLimit(limits.getIfAvailable(RequestBindingOptions::new)),
                 properties.getParameters(), properties.getMaxJsonDepth());
-    }
-
-    /**
-     * Registers the context binding filter with the Servlet container.
-     *
-     * <p>
-     * The registration enables asynchronous processing, applies the filter to {@link DispatcherType#REQUEST},
-     * {@link DispatcherType#ASYNC}, and {@link DispatcherType#ERROR}, and assigns the order
-     * {@code Ordered.HIGHEST_PRECEDENCE + 30}.
-     *
-     * @param contextBindingFilter filter that manages context state for every supported dispatch
-     * @return the fully configured Servlet filter registration
-     */
-    @Bean("registrationContextFilter")
-    @ConditionalOnMissingBean(name = "registrationContextFilter")
-    @ConditionalOnProperty(prefix = GeniusBuilder.CONTEXT_WEB, name = Normal.ENABLED, havingValue = Normal.TRUE, matchIfMissing = true)
-    FilterRegistrationBean<ContextBindingFilter> registrationContextFilter(ContextBindingFilter contextBindingFilter) {
-        FilterRegistrationBean<ContextBindingFilter> registration = new FilterRegistrationBean<>();
-        registration.setFilter(contextBindingFilter);
-        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 30);
-        registration.setAsyncSupported(true);
-        registration.setDispatcherTypes(EnumSet.of(DispatcherType.REQUEST, DispatcherType.ASYNC, DispatcherType.ERROR));
-        return registration;
     }
 
     /**
@@ -160,6 +126,40 @@ public class WebConfiguration {
             }
 
         };
+    }
+
+    /**
+     * Registers the context binding filter with the Servlet container.
+     *
+     * <p>
+     * The registration enables asynchronous processing, applies the filter to {@link DispatcherType#REQUEST},
+     * {@link DispatcherType#ASYNC}, and {@link DispatcherType#ERROR}, and assigns the order
+     * {@code Ordered.HIGHEST_PRECEDENCE + 30}.
+     *
+     * @param contextBindingFilter filter that manages context state for every supported dispatch
+     * @return the fully configured Servlet filter registration
+     */
+    @Bean("registrationContextFilter")
+    @ConditionalOnMissingBean(name = "registrationContextFilter")
+    @ConditionalOnProperty(prefix = GeniusBuilder.CONTEXT_WEB, name = Normal.ENABLED, havingValue = Normal.TRUE, matchIfMissing = true)
+    FilterRegistrationBean<ContextBindingFilter> registrationContextFilter(ContextBindingFilter contextBindingFilter) {
+        FilterRegistrationBean<ContextBindingFilter> registration = new FilterRegistrationBean<>();
+        registration.setFilter(contextBindingFilter);
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 30);
+        registration.setAsyncSupported(true);
+        registration.setDispatcherTypes(EnumSet.of(DispatcherType.REQUEST, DispatcherType.ASYNC, DispatcherType.ERROR));
+        return registration;
+    }
+
+    /**
+     * Creates the request accessor used to resolve transport values at the Servlet boundary.
+     *
+     * @return stateless accessor whose derived values are stored in Servlet request attributes
+     */
+    @Bean
+    @ConditionalOnMissingBean(ServletRequestAccessor.class)
+    ServletRequestAccessor servletRequestAccessor() {
+        return new ServletRequestAccessor();
     }
 
 }

@@ -76,63 +76,12 @@ final class SseRunner {
     }
 
     /**
-     * Validates response status and media type.
+     * Builds a stable reader dispatch key.
      *
-     * @param response streaming HTTP response to validate
-     * @throws ProtocolException if the status is not successful or the content type is not {@code text/event-stream}
+     * @return stable host-and-port key used to serialize reader and reconnect activities
      */
-    private static void validateResponse(final HttpRunner.Stream response) {
-        final int status = response.status();
-        if (status < Http.Status.OK || status >= Http.Status.MULTIPLE_CHOICES) {
-            throw new ProtocolException("SSE response status must be 2xx");
-        }
-        final String value = response.headers().get(Http.Header.CONTENT_TYPE);
-        final MediaType mediaType;
-        try {
-            mediaType = MediaType.parse(value);
-        } catch (final RuntimeException e) {
-            throw new ProtocolException("SSE response has an invalid Content-Type", e);
-        }
-        if (!"text".equalsIgnoreCase(mediaType.type()) || !"event-stream".equalsIgnoreCase(mediaType.subtype())) {
-            throw new ProtocolException("SSE response must be text/event-stream");
-        }
-    }
-
-    /**
-     * Closes a reader before reconnecting.
-     *
-     * @param reader reader to close, or {@code null} when creation failed before a reader was assigned
-     */
-    private static void closeReader(final SseReader reader) {
-        try {
-            reader.close();
-        } catch (final RuntimeException ignored) {
-            // Reconnect should preserve the original stream outcome.
-        }
-    }
-
-    /**
-     * Closes an unclaimed response.
-     *
-     * @param response unclaimed streaming response to close, or {@code null}
-     */
-    private static void closeResponse(final HttpRunner.Stream response) {
-        if (response != null) {
-            response.close();
-        }
-    }
-
-    /**
-     * Validates required values.
-     *
-     * @param value reference to validate
-     * @param name  logical field name included in the validation error
-     * @param <T>   reference type
-     * @return validated non-null reference
-     * @throws ValidateException if {@code value} is {@code null}
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    String dispatchKey() {
+        return Builder.SSE_RUNNER_DISPATCH_PREFIX + spec.address().host() + Symbol.C_COLON + spec.address().port();
     }
 
     /**
@@ -227,87 +176,134 @@ final class SseRunner {
     }
 
     /**
-     * Builds a stable reader dispatch key.
+     * Checks the optional guard.
      *
-     * @return stable host-and-port key used to serialize reader and reconnect activities
+     * @param message filtered SSE message to validate
      */
-    String dispatchKey() {
-        return Builder.SSE_RUNNER_DISPATCH_PREFIX + spec.address().host() + Symbol.C_COLON + spec.address().port();
-    }
-
-    /**
-     * Creates one HTTP stream Call without starting network I/O.
-     *
-     * @param eventId      last event identifier sent during reconnect, or {@code null}
-     * @param cancellation shared cancellation scope
-     * @return deferred call that opens one HTTP response stream
-     */
-    private Call<HttpRunner.Stream> responseCall(final String eventId, final Cancellation cancellation) {
-        return MonoCall.create(
-                "sse-http-stream",
-                dispatchKey() + ":http",
-                spec.context().reactor().dispatcher(),
-                spec.observer(),
-                null,
-                spec.timeout(),
-                () -> response(eventId, cancellation),
-                cancellation::cancel);
-    }
-
-    /**
-     * Opens one HTTP response through the fabric HTTP carrier.
-     *
-     * @param eventId      last event identifier included in the request, or {@code null}
-     * @param cancellation shared cancellation scope
-     * @return accepted streaming HTTP response after request/response filtering and guard checks
-     */
-    private HttpRunner.Stream response(final String eventId, final Cancellation cancellation) {
+    private void checkGuard(final Message message) {
+        if (spec.guard() == null) {
+            return;
+        }
         Logger.debug(
                 true,
                 "Fabric",
-                "SSE HTTP stream request started: scheme={}, host={}, port={}, lastEventIdPresent={}",
-                spec.address().scheme(),
+                "SSE guard check started: host={}, port={}, tag={}",
                 spec.address().host(),
                 spec.address().port(),
-                eventId != null);
-        final Headers.Builder builder = Headers.builder().add(Http.Header.ACCEPT, MediaType.SERVER_SENT_EVENTS)
-                .add(Http.Header.CACHE_CONTROL, Http.Cache.NO_CACHE);
-        if (eventId != null) {
-            builder.add(Builder.SSE_RUNNER_LAST_EVENT_ID, eventId);
-        }
-        for (final Map.Entry<String, List<String>> entry : spec.headers().asMap().entrySet()) {
-            for (final String value : entry.getValue()) {
-                builder.add(entry.getKey(), value);
-            }
-        }
-        final Message opening = filter(
-                Message.of(Protocol.HTTP, spec.address(), builder.build(), Payload.empty(), Builder.SSE_TAG_OPEN));
-        checkGuard(opening);
-        final HttpRequest request = HttpRequest.builder().method(Http.Method.GET)
-                .url(UnoUrl.parse(spec.uri().toString())).headers(opening.headers()).timeout(spec.timeout())
-                .proxy(spec.proxy()).build();
-        final HttpRunner.Stream response = Mediator.convert(
-                Type.SSE,
-                Type.HTTP_STREAM,
-                cancellation,
-                current -> HttpRunner.stream(spec.context().withFilter(null), request, current));
-        final Message accepted = filter(
-                Message.of(
-                        Protocol.HTTP,
-                        spec.address(),
-                        response.headers(),
-                        Payload.empty(),
-                        Builder.SSE_TAG_RESPONSE));
-        spec.responseHandler().accept(response.status(), accepted.headers());
+                message.tag());
+        spec.guard().check(message).throwIfRejected();
         Logger.debug(
                 false,
                 "Fabric",
-                "SSE HTTP stream response accepted: scheme={}, host={}, port={}, status={}",
-                spec.address().scheme(),
+                "SSE guard check accepted: host={}, port={}, tag={}",
                 spec.address().host(),
                 spec.address().port(),
-                response.status());
-        return response;
+                message.tag());
+    }
+
+    /**
+     * Closes a reader before reconnecting.
+     *
+     * @param reader reader to close, or {@code null} when creation failed before a reader was assigned
+     */
+    private static void closeReader(final SseReader reader) {
+        try {
+            reader.close();
+        } catch (final RuntimeException ignored) {
+            // Reconnect should preserve the original stream outcome.
+        }
+    }
+
+    /**
+     * Closes an unclaimed response.
+     *
+     * @param response unclaimed streaming response to close, or {@code null}
+     */
+    private static void closeResponse(final HttpRunner.Stream response) {
+        if (response != null) {
+            response.close();
+        }
+    }
+
+    /**
+     * Dispatches one parsed event with synchronous backpressure and isolated handler failures.
+     *
+     * @param event       parsed event to filter, observe, and deliver
+     * @param eventId     reference updated when the event defines an identifier
+     * @param operationId stream operation identifier used for observation correlation
+     */
+    private void dispatch(final SseEvent event, final AtomicReference<String> eventId, final String operationId) {
+        if (event.id() != null) {
+            eventId.set(event.id());
+        }
+        final Payload payload = Payload.of(event.data(), Charset.UTF_8);
+        final Message received = filter(
+                Message.of(Protocol.HTTP, spec.address(), Headers.empty(), payload, Builder.SSE_TAG_EVENT));
+        checkGuard(received);
+        final Payload filteredPayload = received.payload();
+        final SseEvent filteredEvent = SseEvent.of(
+                event.id(),
+                event.event(),
+                filteredPayload.text(Charset.UTF_8, spec.context().options().materializeMaxBytes()),
+                event.retry());
+        emit(ObservationMarker.SSE_EVENT, null, filteredPayload, operationId);
+        Logger.debug(
+                false,
+                "Fabric",
+                "SSE event dispatched: host={}, port={}, idPresent={}, eventType={}, bytes={}",
+                spec.address().host(),
+                spec.address().port(),
+                event.id() != null,
+                event.event(),
+                filteredPayload.length());
+        try {
+            spec.handler().accept(filteredEvent);
+        } catch (final RuntimeException e) {
+            Logger.warn(
+                    false,
+                    "Fabric",
+                    e,
+                    "SSE event handler failed: host={}, port={}, exception={}",
+                    spec.address().host(),
+                    spec.address().port(),
+                    e.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * Emits an observation event.
+     *
+     * @param marker      observation marker to publish
+     * @param cause       failure attached to the event, or {@code null}
+     * @param payload     payload used to derive a byte-count tag, or {@code null}
+     * @param operationId operation identifier shared by this SSE session
+     */
+    private void emit(
+            final ObservationMarker marker,
+            final Throwable cause,
+            final Payload payload,
+            final String operationId) {
+        final FabricEvent.Builder event = FabricEvent.builder(marker, spec.context().clock())
+                .tag(Builder.TAG_OPERATION_ID, operationId).tag(Builder.TAG_PROTOCOL, spec.address().scheme())
+                .tag(Builder.HOST, spec.address().host())
+                .tag(Builder.TAG_PORT, Integer.toString(spec.address().port()));
+        if (payload != null && payload.length() >= Normal.LONG_ZERO) {
+            event.tag(Builder.TAG_BYTES, Long.toString(payload.length()));
+        }
+        if (cause != null) {
+            event.cause(cause);
+        }
+        spec.observer().emit(event.build());
+    }
+
+    /**
+     * Applies configured stream filters.
+     *
+     * @param message SSE lifecycle message to pass through context and exchange filters
+     * @return message produced by the complete filter chain
+     */
+    private Message filter(final Message message) {
+        return FilterChain.apply(message, spec.context().filter(), spec.filter());
     }
 
     /**
@@ -412,98 +408,6 @@ final class SseRunner {
     }
 
     /**
-     * Dispatches one parsed event with synchronous backpressure and isolated handler failures.
-     *
-     * @param event       parsed event to filter, observe, and deliver
-     * @param eventId     reference updated when the event defines an identifier
-     * @param operationId stream operation identifier used for observation correlation
-     */
-    private void dispatch(final SseEvent event, final AtomicReference<String> eventId, final String operationId) {
-        if (event.id() != null) {
-            eventId.set(event.id());
-        }
-        final Payload payload = Payload.of(event.data(), Charset.UTF_8);
-        final Message received = filter(
-                Message.of(Protocol.HTTP, spec.address(), Headers.empty(), payload, Builder.SSE_TAG_EVENT));
-        checkGuard(received);
-        final Payload filteredPayload = received.payload();
-        final SseEvent filteredEvent = SseEvent.of(
-                event.id(),
-                event.event(),
-                filteredPayload.text(Charset.UTF_8, spec.context().options().materializeMaxBytes()),
-                event.retry());
-        emit(ObservationMarker.SSE_EVENT, null, filteredPayload, operationId);
-        Logger.debug(
-                false,
-                "Fabric",
-                "SSE event dispatched: host={}, port={}, idPresent={}, eventType={}, bytes={}",
-                spec.address().host(),
-                spec.address().port(),
-                event.id() != null,
-                event.event(),
-                filteredPayload.length());
-        try {
-            spec.handler().accept(filteredEvent);
-        } catch (final RuntimeException e) {
-            Logger.warn(
-                    false,
-                    "Fabric",
-                    e,
-                    "SSE event handler failed: host={}, port={}, exception={}",
-                    spec.address().host(),
-                    spec.address().port(),
-                    e.getClass().getSimpleName());
-        }
-    }
-
-    /**
-     * Schedules a reconnect attempt without occupying a dispatcher worker.
-     *
-     * @param retry       mutable retry policy that computes the delay
-     * @param stream      terminal future for the logical SSE stream
-     * @param holder      reference containing the active session
-     * @param eventId     reference containing the most recently dispatched event identifier
-     * @param handle      reference updated with the scheduled reconnect task
-     * @param operationId identifier correlating observation events for this session
-     * @param attempt     zero-based reconnect attempt used for backoff
-     */
-    private void scheduleReconnect(
-            final SseRetry retry,
-            final CompletableFuture<Void> stream,
-            final AtomicReference<SseSession> holder,
-            final AtomicReference<String> eventId,
-            final AtomicReference<DispatchHandle> handle,
-            final String operationId,
-            final int attempt) {
-        final SseSession session = holder.get();
-        if (session == null || !session.active() || stream.isCancelled()) {
-            stream.complete(null);
-            return;
-        }
-        final Duration delay = retry.nextDelay(attempt);
-        Logger.info(
-                false,
-                "Fabric",
-                "SSE reconnect scheduled: host={}, port={}, attempt={}, delay={}",
-                spec.address().host(),
-                spec.address().port(),
-                attempt,
-                delay);
-        final DispatchHandle next = spec.context().reactor().dispatcher().schedule(
-                dispatchKey(),
-                delay,
-                Activity.of(
-                        Builder.SSE_ACTIVITY_RETRY,
-                        () -> reconnect(retry, stream, holder, eventId, handle, operationId, attempt)));
-        session.replaceReconnectHandle(next);
-        handle.set(next);
-        if (!session.active() || stream.isCancelled()) {
-            next.cancel();
-            stream.complete(null);
-        }
-    }
-
-    /**
      * Opens the replacement stream and enqueues the next reader task.
      *
      * @param retry       mutable retry policy reused by the replacement stream
@@ -563,36 +467,6 @@ final class SseRunner {
     }
 
     /**
-     * Enqueues a reader task to the shared dispatcher.
-     *
-     * @param reader      active reader to run on a dispatcher worker
-     * @param retry       mutable retry policy updated by the reader
-     * @param stream      terminal future for the logical SSE stream
-     * @param holder      reference containing the active session and serving as dispatcher owner
-     * @param eventId     reference containing the most recently dispatched event identifier
-     * @param handle      reference containing the active read or reconnect task
-     * @param operationId identifier correlating observation events for this session
-     * @param attempt     zero-based consecutive reconnect-failure count
-     * @return handle for cancelling the submitted background reader activity
-     */
-    private DispatchHandle submitRead(
-            final SseReader reader,
-            final SseRetry retry,
-            final CompletableFuture<Void> stream,
-            final AtomicReference<SseSession> holder,
-            final AtomicReference<String> eventId,
-            final AtomicReference<DispatchHandle> handle,
-            final String operationId,
-            final int attempt) {
-        return spec.context().reactor().dispatcher().background(
-                dispatchKey(),
-                holder,
-                Activity.of(
-                        Builder.SSE_ACTIVITY_READ,
-                        () -> read(reader, retry, stream, holder, eventId, handle, operationId, attempt)));
-    }
-
-    /**
      * Opens and installs a replacement reader.
      *
      * @param holder  reference containing the active session
@@ -632,65 +506,191 @@ final class SseRunner {
     }
 
     /**
-     * Checks the optional guard.
+     * Validates required values.
      *
-     * @param message filtered SSE message to validate
+     * @param value reference to validate
+     * @param name  logical field name included in the validation error
+     * @param <T>   reference type
+     * @return validated non-null reference
+     * @throws ValidateException if {@code value} is {@code null}
      */
-    private void checkGuard(final Message message) {
-        if (spec.guard() == null) {
-            return;
-        }
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    }
+
+    /**
+     * Opens one HTTP response through the fabric HTTP carrier.
+     *
+     * @param eventId      last event identifier included in the request, or {@code null}
+     * @param cancellation shared cancellation scope
+     * @return accepted streaming HTTP response after request/response filtering and guard checks
+     */
+    private HttpRunner.Stream response(final String eventId, final Cancellation cancellation) {
         Logger.debug(
                 true,
                 "Fabric",
-                "SSE guard check started: host={}, port={}, tag={}",
+                "SSE HTTP stream request started: scheme={}, host={}, port={}, lastEventIdPresent={}",
+                spec.address().scheme(),
                 spec.address().host(),
                 spec.address().port(),
-                message.tag());
-        spec.guard().check(message).throwIfRejected();
+                eventId != null);
+        final Headers.Builder builder = Headers.builder().add(Http.Header.ACCEPT, MediaType.SERVER_SENT_EVENTS)
+                .add(Http.Header.CACHE_CONTROL, Http.Cache.NO_CACHE);
+        if (eventId != null) {
+            builder.add(Builder.SSE_RUNNER_LAST_EVENT_ID, eventId);
+        }
+        for (final Map.Entry<String, List<String>> entry : spec.headers().asMap().entrySet()) {
+            for (final String value : entry.getValue()) {
+                builder.add(entry.getKey(), value);
+            }
+        }
+        final Message opening = filter(
+                Message.of(Protocol.HTTP, spec.address(), builder.build(), Payload.empty(), Builder.SSE_TAG_OPEN));
+        checkGuard(opening);
+        final HttpRequest request = HttpRequest.builder().method(Http.Method.GET)
+                .url(UnoUrl.parse(spec.uri().toString())).headers(opening.headers()).timeout(spec.timeout())
+                .proxy(spec.proxy()).build();
+        final HttpRunner.Stream response = Mediator.convert(
+                Type.SSE,
+                Type.HTTP_STREAM,
+                cancellation,
+                current -> HttpRunner.stream(spec.context().withFilter(null), request, current));
+        final Message accepted = filter(
+                Message.of(
+                        Protocol.HTTP,
+                        spec.address(),
+                        response.headers(),
+                        Payload.empty(),
+                        Builder.SSE_TAG_RESPONSE));
+        spec.responseHandler().accept(response.status(), accepted.headers());
         Logger.debug(
                 false,
                 "Fabric",
-                "SSE guard check accepted: host={}, port={}, tag={}",
+                "SSE HTTP stream response accepted: scheme={}, host={}, port={}, status={}",
+                spec.address().scheme(),
                 spec.address().host(),
                 spec.address().port(),
-                message.tag());
+                response.status());
+        return response;
     }
 
     /**
-     * Applies configured stream filters.
+     * Creates one HTTP stream Call without starting network I/O.
      *
-     * @param message SSE lifecycle message to pass through context and exchange filters
-     * @return message produced by the complete filter chain
+     * @param eventId      last event identifier sent during reconnect, or {@code null}
+     * @param cancellation shared cancellation scope
+     * @return deferred call that opens one HTTP response stream
      */
-    private Message filter(final Message message) {
-        return FilterChain.apply(message, spec.context().filter(), spec.filter());
+    private Call<HttpRunner.Stream> responseCall(final String eventId, final Cancellation cancellation) {
+        return MonoCall.create(
+                "sse-http-stream",
+                dispatchKey() + ":http",
+                spec.context().reactor().dispatcher(),
+                spec.observer(),
+                null,
+                spec.timeout(),
+                () -> response(eventId, cancellation),
+                cancellation::cancel);
     }
 
     /**
-     * Emits an observation event.
+     * Schedules a reconnect attempt without occupying a dispatcher worker.
      *
-     * @param marker      observation marker to publish
-     * @param cause       failure attached to the event, or {@code null}
-     * @param payload     payload used to derive a byte-count tag, or {@code null}
-     * @param operationId operation identifier shared by this SSE session
+     * @param retry       mutable retry policy that computes the delay
+     * @param stream      terminal future for the logical SSE stream
+     * @param holder      reference containing the active session
+     * @param eventId     reference containing the most recently dispatched event identifier
+     * @param handle      reference updated with the scheduled reconnect task
+     * @param operationId identifier correlating observation events for this session
+     * @param attempt     zero-based reconnect attempt used for backoff
      */
-    private void emit(
-            final ObservationMarker marker,
-            final Throwable cause,
-            final Payload payload,
-            final String operationId) {
-        final FabricEvent.Builder event = FabricEvent.builder(marker, spec.context().clock())
-                .tag(Builder.TAG_OPERATION_ID, operationId).tag(Builder.TAG_PROTOCOL, spec.address().scheme())
-                .tag(Builder.HOST, spec.address().host())
-                .tag(Builder.TAG_PORT, Integer.toString(spec.address().port()));
-        if (payload != null && payload.length() >= Normal.LONG_ZERO) {
-            event.tag(Builder.TAG_BYTES, Long.toString(payload.length()));
+    private void scheduleReconnect(
+            final SseRetry retry,
+            final CompletableFuture<Void> stream,
+            final AtomicReference<SseSession> holder,
+            final AtomicReference<String> eventId,
+            final AtomicReference<DispatchHandle> handle,
+            final String operationId,
+            final int attempt) {
+        final SseSession session = holder.get();
+        if (session == null || !session.active() || stream.isCancelled()) {
+            stream.complete(null);
+            return;
         }
-        if (cause != null) {
-            event.cause(cause);
+        final Duration delay = retry.nextDelay(attempt);
+        Logger.info(
+                false,
+                "Fabric",
+                "SSE reconnect scheduled: host={}, port={}, attempt={}, delay={}",
+                spec.address().host(),
+                spec.address().port(),
+                attempt,
+                delay);
+        final DispatchHandle next = spec.context().reactor().dispatcher().schedule(
+                dispatchKey(),
+                delay,
+                Activity.of(
+                        Builder.SSE_ACTIVITY_RETRY,
+                        () -> reconnect(retry, stream, holder, eventId, handle, operationId, attempt)));
+        session.replaceReconnectHandle(next);
+        handle.set(next);
+        if (!session.active() || stream.isCancelled()) {
+            next.cancel();
+            stream.complete(null);
         }
-        spec.observer().emit(event.build());
+    }
+
+    /**
+     * Enqueues a reader task to the shared dispatcher.
+     *
+     * @param reader      active reader to run on a dispatcher worker
+     * @param retry       mutable retry policy updated by the reader
+     * @param stream      terminal future for the logical SSE stream
+     * @param holder      reference containing the active session and serving as dispatcher owner
+     * @param eventId     reference containing the most recently dispatched event identifier
+     * @param handle      reference containing the active read or reconnect task
+     * @param operationId identifier correlating observation events for this session
+     * @param attempt     zero-based consecutive reconnect-failure count
+     * @return handle for cancelling the submitted background reader activity
+     */
+    private DispatchHandle submitRead(
+            final SseReader reader,
+            final SseRetry retry,
+            final CompletableFuture<Void> stream,
+            final AtomicReference<SseSession> holder,
+            final AtomicReference<String> eventId,
+            final AtomicReference<DispatchHandle> handle,
+            final String operationId,
+            final int attempt) {
+        return spec.context().reactor().dispatcher().background(
+                dispatchKey(),
+                holder,
+                Activity.of(
+                        Builder.SSE_ACTIVITY_READ,
+                        () -> read(reader, retry, stream, holder, eventId, handle, operationId, attempt)));
+    }
+
+    /**
+     * Validates response status and media type.
+     *
+     * @param response streaming HTTP response to validate
+     * @throws ProtocolException if the status is not successful or the content type is not {@code text/event-stream}
+     */
+    private static void validateResponse(final HttpRunner.Stream response) {
+        final int status = response.status();
+        if (status < Http.Status.OK || status >= Http.Status.MULTIPLE_CHOICES) {
+            throw new ProtocolException("SSE response status must be 2xx");
+        }
+        final String value = response.headers().get(Http.Header.CONTENT_TYPE);
+        final MediaType mediaType;
+        try {
+            mediaType = MediaType.parse(value);
+        } catch (final RuntimeException e) {
+            throw new ProtocolException("SSE response has an invalid Content-Type", e);
+        }
+        if (!"text".equalsIgnoreCase(mediaType.type()) || !"event-stream".equalsIgnoreCase(mediaType.subtype())) {
+            throw new ProtocolException("SSE response must be text/event-stream");
+        }
     }
 
 }

@@ -86,67 +86,39 @@ public class Builder {
     }
 
     /**
-     * Retrieves the parameter names for a given method.
+     * Converts a result collection from a method into a key-value map for batch cache writing.
      * <p>
-     * It uses a cache to store the parameter names. If not found in the cache, it resolves them using Java 8's
-     * reflection capabilities and caches the result.
+     * It uses a SpEL expression to extract an ID from each element in the collection, which is then used to look up the
+     * corresponding cache key.
      * </p>
      *
-     * @param method The method whose parameter names are to be retrieved.
-     * @return An array of parameter names.
+     * @param proceedCollection The collection returned by the original method.
+     * @param idSpel            The SpEL expression to extract the ID from each collection element.
+     * @param missKeys          The set of keys that were not found in the cache initially.
+     * @param id2Key            A map from the extracted ID to its generated cache key.
+     * @param prevent           A switch to enable or disable cache penetration prevention.
+     * @return A map of cache keys to values, ready for batch writing.
      */
-    public static String[] getArgNames(Method method) {
-        return methodParameterNames.computeIfAbsent(method, Builder::doGetArgNamesWithJava8);
-    }
-
-    /**
-     * Generates an array of synthetic argument names (e.g., "args0", "args1", ...).
-     *
-     * @param valueSize The number of argument names to generate.
-     * @return An array of synthetic argument names.
-     */
-    public static String[] getXArgNames(int valueSize) {
-        if (valueSize == 0) {
-            return Normal.EMPTY_STRING_ARRAY;
+    public static Map<String, Object> collectionToKeyValue(
+            Collection proceedCollection,
+            String idSpel,
+            Set<String> missKeys,
+            Map<Object, String> id2Key,
+            EnumValue.Switch prevent) {
+        Map<String, Object> keyValueMap = new HashMap<>(proceedCollection.size());
+        for (Object value : proceedCollection) {
+            Object id = SpelCalculator.calcSpelWithNoContext(idSpel, value);
+            String key = id2Key.get(id);
+            if (StringKit.isNotEmpty(key)) {
+                missKeys.remove(key);
+                keyValueMap.put(key, value);
+            }
         }
-        String[] xArgs = new String[valueSize];
-        for (int i = 0; i < valueSize; ++i) {
-            xArgs[i] = i < X_ARGS.length ? X_ARGS[i] : X_ARGS_PREFIX + i;
-        }
-        return xArgs;
-    }
 
-    /**
-     * Retrieves method parameter names using Java 8+ reflection.
-     * <p>
-     * This relies on the `-parameters` flag being passed to the Java compiler. If the flag is not present, the names
-     * will be like "arg0", "arg1", etc., and a warning will be logged once.
-     * </p>
-     *
-     * @param method The method to inspect.
-     * @return An array of parameter names.
-     */
-    private static String[] doGetArgNamesWithJava8(Method method) {
-        Parameter[] parameters = method.getParameters();
-        String[] argNames = Arrays.stream(parameters).map(Parameter::getName).toArray(String[]::new);
-        if (isFirst.compareAndSet(true, false) && argNames.length != 0 && argNames[0].equals("arg0")) {
-            Logger.warn(false, "Cache", "compile not set '–parameters', used default method parameter names");
+        if (prevent == EnumValue.Switch.ON && !missKeys.isEmpty()) {
+            missKeys.forEach(key -> keyValueMap.put(key, PreventObjects.getPreventObject()));
         }
-        return argNames;
-    }
-
-    /**
-     * Generates a single cache key based on annotation details and method arguments.
-     *
-     * @param annoHolder The annotation holder containing metadata about the cached method.
-     * @param argValues  The actual arguments passed to the method.
-     * @return The generated cache key as a string.
-     */
-    public static String generateSingleKey(AnnoHolder annoHolder, Object[] argValues) {
-        String[] argNames = getArgNames(annoHolder.getMethod());
-        Map<Integer, CacheKey> cacheKeyMap = annoHolder.getCacheKeyMap();
-        String prefix = annoHolder.getPrefix();
-        return doGenerateKey(cacheKeyMap, prefix, argNames, argValues);
+        return keyValueMap;
     }
 
     /**
@@ -190,75 +162,66 @@ public class Builder {
     }
 
     /**
-     * The core logic for generating a cache key.
-     *
-     * @param parameterIndex2CacheKey A map from parameter index to its {@link CacheKey} annotation.
-     * @param prefix                  The key prefix.
-     * @param argNames                The names of the method arguments.
-     * @param argValues               The values of the method arguments.
-     * @return The final generated cache key.
-     */
-    private static String doGenerateKey(
-            Map<Integer, CacheKey> parameterIndex2CacheKey,
-            String prefix,
-            String[] argNames,
-            Object[] argValues) {
-        StringBuilder sb = new StringBuilder(prefix);
-        for (Map.Entry<Integer, CacheKey> entry : parameterIndex2CacheKey.entrySet()) {
-            int argIndex = entry.getKey();
-            String argSpel = entry.getValue().value();
-            Object defaultValue = getDefaultValue(argValues, argIndex);
-            Object keyPart = SpelCalculator.calcSpelValueWithContext(argSpel, argNames, argValues, defaultValue);
-            sb.append(keyPart);
-        }
-        return sb.toString();
-    }
-
-    /**
-     * Gets the default value for a key part when the SpEL expression is empty.
+     * Generates and caches a pattern string for a method, used for statistics.
      * <p>
-     * When a {@link CacheKey} has an empty SpEL expression, the entire argument at that index is used as the key part.
+     * The pattern is created by combining the key prefix and the SpEL expressions from {@link CacheKey} annotations.
      * </p>
      *
-     * @param argValues The method argument values.
-     * @param argIndex  The index of the argument.
-     * @return The argument value at the specified index.
+     * @param annoHolder The annotation holder containing metadata.
+     * @return The generated (or cached) pattern string.
      */
-    private static Object getDefaultValue(Object[] argValues, int argIndex) {
-        return argValues[argIndex];
+    public static String generatePattern(AnnoHolder annoHolder) {
+        // The pattern depends only on the annotation metadata (prefix + key expressions), not on runtime
+        // argument values, so it is safe to cache by Method. However, to avoid stale captures when the
+        // same Method could theoretically appear in multiple annotation configurations, compute the value
+        // from the holder directly and use computeIfAbsent only when the pattern for this exact holder
+        // has not been stored yet. We derive a stable key from the method and store the full pattern.
+        return patterns.computeIfAbsent(annoHolder.getMethod(), method -> doPatternCombiner(annoHolder));
     }
 
     /**
-     * Converts the argument marked for a multi-key operation into a {@link Collection}.
+     * Generates a single cache key based on annotation details and method arguments.
      *
-     * @param multiArg The object to be converted (can be a Collection, Map, or array).
-     * @return A {@link Collection} instance.
+     * @param annoHolder The annotation holder containing metadata about the cached method.
+     * @param argValues  The actual arguments passed to the method.
+     * @return The generated cache key as a string.
      */
-    private static Collection getMultiArgEntries(Object multiArg) {
-        if (null == multiArg) {
-            return Collections.emptyList();
-        }
-        if (multiArg instanceof Collection) {
-            return (Collection) multiArg;
-        } else if (multiArg instanceof Map) {
-            return ((Map) multiArg).keySet();
-        } else {
-            // Validation should ensure that the multi-arg is one of Collection, Map, or Object[]
-            return Arrays.stream((Object[]) multiArg).collect(Collectors.toList());
-        }
+    public static String generateSingleKey(AnnoHolder annoHolder, Object[] argValues) {
+        String[] argNames = getArgNames(annoHolder.getMethod());
+        Map<Integer, CacheKey> cacheKeyMap = annoHolder.getCacheKeyMap();
+        String prefix = annoHolder.getPrefix();
+        return doGenerateKey(cacheKeyMap, prefix, argNames, argValues);
     }
 
     /**
-     * Appends an element to an array, returning a new, larger array.
+     * Retrieves the parameter names for a given method.
+     * <p>
+     * It uses a cache to store the parameter names. If not found in the cache, it resolves them using Java 8's
+     * reflection capabilities and caches the result.
+     * </p>
      *
-     * @param origin The original array.
-     * @param append The element to append.
-     * @return A new array containing all original elements plus the appended element.
+     * @param method The method whose parameter names are to be retrieved.
+     * @return An array of parameter names.
      */
-    private static Object[] appendArray(Object[] origin, Object append) {
-        Object[] dest = Arrays.copyOf(origin, origin.length + 1);
-        dest[origin.length] = append;
-        return dest;
+    public static String[] getArgNames(Method method) {
+        return methodParameterNames.computeIfAbsent(method, Builder::doGetArgNamesWithJava8);
+    }
+
+    /**
+     * Generates an array of synthetic argument names (e.g., "args0", "args1", ...).
+     *
+     * @param valueSize The number of argument names to generate.
+     * @return An array of synthetic argument names.
+     */
+    public static String[] getXArgNames(int valueSize) {
+        if (valueSize == 0) {
+            return Normal.EMPTY_STRING_ARRAY;
+        }
+        String[] xArgs = new String[valueSize];
+        for (int i = 0; i < valueSize; ++i) {
+            xArgs[i] = i < X_ARGS.length ? X_ARGS[i] : X_ARGS_PREFIX + i;
+        }
+        return xArgs;
     }
 
     /**
@@ -290,42 +253,6 @@ public class Builder {
         });
 
         // Trigger cache penetration prevention logic
-        if (prevent == EnumValue.Switch.ON && !missKeys.isEmpty()) {
-            missKeys.forEach(key -> keyValueMap.put(key, PreventObjects.getPreventObject()));
-        }
-        return keyValueMap;
-    }
-
-    /**
-     * Converts a result collection from a method into a key-value map for batch cache writing.
-     * <p>
-     * It uses a SpEL expression to extract an ID from each element in the collection, which is then used to look up the
-     * corresponding cache key.
-     * </p>
-     *
-     * @param proceedCollection The collection returned by the original method.
-     * @param idSpel            The SpEL expression to extract the ID from each collection element.
-     * @param missKeys          The set of keys that were not found in the cache initially.
-     * @param id2Key            A map from the extracted ID to its generated cache key.
-     * @param prevent           A switch to enable or disable cache penetration prevention.
-     * @return A map of cache keys to values, ready for batch writing.
-     */
-    public static Map<String, Object> collectionToKeyValue(
-            Collection proceedCollection,
-            String idSpel,
-            Set<String> missKeys,
-            Map<Object, String> id2Key,
-            EnumValue.Switch prevent) {
-        Map<String, Object> keyValueMap = new HashMap<>(proceedCollection.size());
-        for (Object value : proceedCollection) {
-            Object id = SpelCalculator.calcSpelWithNoContext(idSpel, value);
-            String key = id2Key.get(id);
-            if (StringKit.isNotEmpty(key)) {
-                missKeys.remove(key);
-                keyValueMap.put(key, value);
-            }
-        }
-
         if (prevent == EnumValue.Switch.ON && !missKeys.isEmpty()) {
             missKeys.forEach(key -> keyValueMap.put(key, PreventObjects.getPreventObject()));
         }
@@ -389,21 +316,60 @@ public class Builder {
     }
 
     /**
-     * Generates and caches a pattern string for a method, used for statistics.
+     * Appends an element to an array, returning a new, larger array.
+     *
+     * @param origin The original array.
+     * @param append The element to append.
+     * @return A new array containing all original elements plus the appended element.
+     */
+    private static Object[] appendArray(Object[] origin, Object append) {
+        Object[] dest = Arrays.copyOf(origin, origin.length + 1);
+        dest[origin.length] = append;
+        return dest;
+    }
+
+    /**
+     * The core logic for generating a cache key.
+     *
+     * @param parameterIndex2CacheKey A map from parameter index to its {@link CacheKey} annotation.
+     * @param prefix                  The key prefix.
+     * @param argNames                The names of the method arguments.
+     * @param argValues               The values of the method arguments.
+     * @return The final generated cache key.
+     */
+    private static String doGenerateKey(
+            Map<Integer, CacheKey> parameterIndex2CacheKey,
+            String prefix,
+            String[] argNames,
+            Object[] argValues) {
+        StringBuilder sb = new StringBuilder(prefix);
+        for (Map.Entry<Integer, CacheKey> entry : parameterIndex2CacheKey.entrySet()) {
+            int argIndex = entry.getKey();
+            String argSpel = entry.getValue().value();
+            Object defaultValue = getDefaultValue(argValues, argIndex);
+            Object keyPart = SpelCalculator.calcSpelValueWithContext(argSpel, argNames, argValues, defaultValue);
+            sb.append(keyPart);
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Retrieves method parameter names using Java 8+ reflection.
      * <p>
-     * The pattern is created by combining the key prefix and the SpEL expressions from {@link CacheKey} annotations.
+     * This relies on the `-parameters` flag being passed to the Java compiler. If the flag is not present, the names
+     * will be like "arg0", "arg1", etc., and a warning will be logged once.
      * </p>
      *
-     * @param annoHolder The annotation holder containing metadata.
-     * @return The generated (or cached) pattern string.
+     * @param method The method to inspect.
+     * @return An array of parameter names.
      */
-    public static String generatePattern(AnnoHolder annoHolder) {
-        // The pattern depends only on the annotation metadata (prefix + key expressions), not on runtime
-        // argument values, so it is safe to cache by Method. However, to avoid stale captures when the
-        // same Method could theoretically appear in multiple annotation configurations, compute the value
-        // from the holder directly and use computeIfAbsent only when the pattern for this exact holder
-        // has not been stored yet. We derive a stable key from the method and store the full pattern.
-        return patterns.computeIfAbsent(annoHolder.getMethod(), method -> doPatternCombiner(annoHolder));
+    private static String[] doGetArgNamesWithJava8(Method method) {
+        Parameter[] parameters = method.getParameters();
+        String[] argNames = Arrays.stream(parameters).map(Parameter::getName).toArray(String[]::new);
+        if (isFirst.compareAndSet(true, false) && argNames.length != 0 && argNames[0].equals("arg0")) {
+            Logger.warn(false, "Cache", "compile not set '–parameters', used default method parameter names");
+        }
+        return argNames;
     }
 
     /**
@@ -419,6 +385,40 @@ public class Builder {
             sb.append(cacheKey.value());
         }
         return sb.toString();
+    }
+
+    /**
+     * Gets the default value for a key part when the SpEL expression is empty.
+     * <p>
+     * When a {@link CacheKey} has an empty SpEL expression, the entire argument at that index is used as the key part.
+     * </p>
+     *
+     * @param argValues The method argument values.
+     * @param argIndex  The index of the argument.
+     * @return The argument value at the specified index.
+     */
+    private static Object getDefaultValue(Object[] argValues, int argIndex) {
+        return argValues[argIndex];
+    }
+
+    /**
+     * Converts the argument marked for a multi-key operation into a {@link Collection}.
+     *
+     * @param multiArg The object to be converted (can be a Collection, Map, or array).
+     * @return A {@link Collection} instance.
+     */
+    private static Collection getMultiArgEntries(Object multiArg) {
+        if (null == multiArg) {
+            return Collections.emptyList();
+        }
+        if (multiArg instanceof Collection) {
+            return (Collection) multiArg;
+        } else if (multiArg instanceof Map) {
+            return ((Map) multiArg).keySet();
+        } else {
+            // Validation should ensure that the multi-arg is one of Collection, Map, or Object[]
+            return Arrays.stream((Object[]) multiArg).collect(Collectors.toList());
+        }
     }
 
 }

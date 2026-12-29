@@ -67,24 +67,6 @@ public class SearchApi extends AbstractApi {
      * <code>GitLab Endpoint: POST /search?scope=:scope&amp;search=:search-query</code>
      * </pre>
      *
-     * @param <T>    result type
-     * @param scope  search the expression within the specified scope. Currently these scopes are supported: projects,
-     *               issues, merge_requests, milestones, snippet_titles, snippet_blobs, users
-     * @param search the search query
-     * @return a Stream containing the object type specified by the scope
-     * @throws RelevantException if any exception occurs
-     */
-    public <T> Stream<T> globalSearchStream(SearchScope<T> scope, String search) throws RelevantException {
-        return (globalSearch(scope, search, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Search globally across the GitLab instance.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /search?scope=:scope&amp;search=:search-query</code>
-     * </pre>
-     *
      * @param <T>          result type
      * @param scope        search the expression within the specified scope. Currently these scopes are supported:
      *                     projects, issues, merge_requests, milestones, snippet_titles, snippet_blobs, users
@@ -98,6 +80,24 @@ public class SearchApi extends AbstractApi {
         GitLabApiForm formData = new GitLabApiForm().withParam("scope", scope, true).withParam("search", search, true);
 
         return (new Pager<>(this, scope.getResultType(), itemsPerPage, formData.asMap(), "search"));
+    }
+
+    /**
+     * Search globally across the GitLab instance.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /search?scope=:scope&amp;search=:search-query</code>
+     * </pre>
+     *
+     * @param <T>    result type
+     * @param scope  search the expression within the specified scope. Currently these scopes are supported: projects,
+     *               issues, merge_requests, milestones, snippet_titles, snippet_blobs, users
+     * @param search the search query
+     * @return a Stream containing the object type specified by the scope
+     * @throws RelevantException if any exception occurs
+     */
+    public <T> Stream<T> globalSearchStream(SearchScope<T> scope, String search) throws RelevantException {
+        return (globalSearch(scope, search, getDefaultPerPage()).stream());
     }
 
     /**
@@ -134,12 +134,17 @@ public class SearchApi extends AbstractApi {
      * @param scope         search the expression within the specified scope. Currently these scopes are supported:
      *                      projects, issues, merge_requests, milestones, users
      * @param search        the search query
-     * @return a Stream containing the object type specified by the scope
+     * @param itemsPerPage  the number of items that will be fetched per page
+     * @return a Pager containing the object type specified by the scope
      * @throws RelevantException if any exception occurs
      */
-    public <T> Stream<T> groupSearchStream(Object groupIdOrPath, GroupSearchScope<T> scope, String search)
+    public <T> Pager<T> groupSearch(Object groupIdOrPath, GroupSearchScope<T> scope, String search, int itemsPerPage)
             throws RelevantException {
-        return (groupSearch(groupIdOrPath, scope, search, getDefaultPerPage()).stream());
+
+        GitLabApiForm formData = new GitLabApiForm().withParam("scope", scope, true).withParam("search", search, true);
+
+        return new Pager<>(this, scope.getResultType(), itemsPerPage, formData.asMap(), "groups",
+                getGroupIdOrPath(groupIdOrPath), "search");
     }
 
     /**
@@ -155,17 +160,12 @@ public class SearchApi extends AbstractApi {
      * @param scope         search the expression within the specified scope. Currently these scopes are supported:
      *                      projects, issues, merge_requests, milestones, users
      * @param search        the search query
-     * @param itemsPerPage  the number of items that will be fetched per page
-     * @return a Pager containing the object type specified by the scope
+     * @return a Stream containing the object type specified by the scope
      * @throws RelevantException if any exception occurs
      */
-    public <T> Pager<T> groupSearch(Object groupIdOrPath, GroupSearchScope<T> scope, String search, int itemsPerPage)
+    public <T> Stream<T> groupSearchStream(Object groupIdOrPath, GroupSearchScope<T> scope, String search)
             throws RelevantException {
-
-        GitLabApiForm formData = new GitLabApiForm().withParam("scope", scope, true).withParam("search", search, true);
-
-        return new Pager<>(this, scope.getResultType(), itemsPerPage, formData.asMap(), "groups",
-                getGroupIdOrPath(groupIdOrPath), "search");
+        return (groupSearch(groupIdOrPath, scope, search, getDefaultPerPage()).stream());
     }
 
     /**
@@ -210,53 +210,6 @@ public class SearchApi extends AbstractApi {
     public <T> List<T> projectSearch(Object projectIdOrPath, ProjectSearchScope<T> scope, String search, String ref)
             throws RelevantException {
         return (projectSearch(projectIdOrPath, scope, search, ref, this.getDefaultPerPage()).all());
-    }
-
-    /**
-     * Search within the specified project. If a user is not a member of a project and the project is private, a request
-     * on that project will result to a 404 status code.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:projectId/search?scope=:scope&amp;search=:search-query</code>
-     * </pre>
-     *
-     * @param <T>             result type
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance, required
-     * @param scope           search the expression within the specified scope. Currently these scopes are supported:
-     *                        issues, merge_requests, milestones, notes, wiki_blobs, commits, blobs, users
-     * @param search          the search query
-     * @return a Stream containing the object type specified by the scope
-     * @throws RelevantException if any exception occurs
-     */
-    public <T> Stream<T> projectSearchStream(Object projectIdOrPath, ProjectSearchScope<T> scope, String search)
-            throws RelevantException {
-        return (projectSearch(projectIdOrPath, scope, search, null, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Search within the specified project. If a user is not a member of a project and the project is private, a request
-     * on that project will result to a 404 status code.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:projectId/search?scope=:scope&amp;search=:search-query&amp;ref=ref</code>
-     * </pre>
-     *
-     * @param <T>             result type
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance, required
-     * @param scope           search the expression within the specified scope. Currently these scopes are supported:
-     *                        issues, merge_requests, milestones, notes, wiki_blobs, commits, blobs, users
-     * @param search          the search query
-     * @param ref             the name of a repository branch or tag to search on. The project’s default branch is used
-     *                        by default. This is only applicable for scopes: commits, blobs, and wiki_blobs.
-     * @return a Stream containing the object type specified by the scope
-     * @throws RelevantException if any exception occurs
-     */
-    public <T> Stream<T> projectSearchStream(
-            Object projectIdOrPath,
-            ProjectSearchScope<T> scope,
-            String search,
-            String ref) throws RelevantException {
-        return (projectSearch(projectIdOrPath, scope, search, ref, getDefaultPerPage()).stream());
     }
 
     /**
@@ -323,6 +276,53 @@ public class SearchApi extends AbstractApi {
 
         return (new Pager<>(this, scope.getResultType(), itemsPerPage, formData.asMap(), "projects",
                 getProjectIdOrPath(projectIdOrPath), "search"));
+    }
+
+    /**
+     * Search within the specified project. If a user is not a member of a project and the project is private, a request
+     * on that project will result to a 404 status code.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:projectId/search?scope=:scope&amp;search=:search-query</code>
+     * </pre>
+     *
+     * @param <T>             result type
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance, required
+     * @param scope           search the expression within the specified scope. Currently these scopes are supported:
+     *                        issues, merge_requests, milestones, notes, wiki_blobs, commits, blobs, users
+     * @param search          the search query
+     * @return a Stream containing the object type specified by the scope
+     * @throws RelevantException if any exception occurs
+     */
+    public <T> Stream<T> projectSearchStream(Object projectIdOrPath, ProjectSearchScope<T> scope, String search)
+            throws RelevantException {
+        return (projectSearch(projectIdOrPath, scope, search, null, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Search within the specified project. If a user is not a member of a project and the project is private, a request
+     * on that project will result to a 404 status code.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:projectId/search?scope=:scope&amp;search=:search-query&amp;ref=ref</code>
+     * </pre>
+     *
+     * @param <T>             result type
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance, required
+     * @param scope           search the expression within the specified scope. Currently these scopes are supported:
+     *                        issues, merge_requests, milestones, notes, wiki_blobs, commits, blobs, users
+     * @param search          the search query
+     * @param ref             the name of a repository branch or tag to search on. The project’s default branch is used
+     *                        by default. This is only applicable for scopes: commits, blobs, and wiki_blobs.
+     * @return a Stream containing the object type specified by the scope
+     * @throws RelevantException if any exception occurs
+     */
+    public <T> Stream<T> projectSearchStream(
+            Object projectIdOrPath,
+            ProjectSearchScope<T> scope,
+            String search,
+            String ref) throws RelevantException {
+        return (projectSearch(projectIdOrPath, scope, search, ref, getDefaultPerPage()).stream());
     }
 
 }

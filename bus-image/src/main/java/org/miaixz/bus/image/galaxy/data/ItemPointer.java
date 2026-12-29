@@ -93,16 +93,6 @@ public class ItemPointer implements Serializable {
     }
 
     /**
-     * Executes the equals ignore item index operation.
-     *
-     * @param that the that.
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean equalsIgnoreItemIndex(ItemPointer that) {
-        return sequenceTag == that.sequenceTag && Objects.equals(privateCreator, that.privateCreator);
-    }
-
-    /**
      * Compares this instance with another object for equality.
      *
      * @param o the o.
@@ -138,6 +128,16 @@ public class ItemPointer implements Serializable {
     public String toString() {
         return "ItemPointer{" + "sequenceTag=" + sequenceTag + ", privateCreator='" + privateCreator
                 + Symbol.C_SINGLE_QUOTE + ", itemIndex=" + itemIndex + Symbol.C_BRACE_RIGHT;
+    }
+
+    /**
+     * Executes the equals ignore item index operation.
+     *
+     * @param that the that.
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean equalsIgnoreItemIndex(ItemPointer that) {
+        return sequenceTag == that.sequenceTag && Objects.equals(privateCreator, that.privateCreator);
     }
 
 }

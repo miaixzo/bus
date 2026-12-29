@@ -209,14 +209,6 @@ public interface OpenBsdLibc extends CLibrary {
     int INT_SIZE = Native.getNativeSize(int.class);
 
     /**
-     * Returns the thread ID of the calling thread. This is used in the implementation of the thread library (-lpthread)
-     * and can appear in the output of commands such as {@code ps} and {@code kdump}.
-     *
-     * @return the thread ID of the calling thread.
-     */
-    int getthrid();
-
-    /**
      * Gets a process resource limit.
      *
      * @param resource the resource identifier
@@ -224,6 +216,14 @@ public interface OpenBsdLibc extends CLibrary {
      * @return {@code 0} on success or {@code -1} on failure
      */
     int getrlimit(int resource, Resource.Rlimit rlimit);
+
+    /**
+     * Returns the thread ID of the calling thread. This is used in the implementation of the thread library (-lpthread)
+     * and can appear in the output of commands such as {@code ps} and {@code kdump}.
+     *
+     * @return the thread ID of the calling thread.
+     */
+    int getthrid();
 
     /**
      * JNA wrapper for the bcachestats structure.

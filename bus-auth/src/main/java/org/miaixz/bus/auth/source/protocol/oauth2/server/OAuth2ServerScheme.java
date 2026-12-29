@@ -173,6 +173,77 @@ public class OAuth2ServerScheme implements ProtocolScheme<OAuth2ServerOptions> {
     }
 
     /**
+     * Returns the formal authorization server conformance declaration.
+     *
+     * @return present OAuth 2.x conformance
+     */
+    @Override
+    public Optional<Conformance> conformance() {
+        return Optional.of(CONFORMANCE);
+    }
+
+    /**
+     * Returns no deployment defaults because issuer and policy are external decisions.
+     *
+     * @return empty options defaults
+     */
+    @Override
+    public Optional<OAuth2ServerOptions> defaults() {
+        return Optional.empty();
+    }
+
+    /**
+     * Returns the immutable authorization-server management form.
+     *
+     * @return OAuth 2.x authorization server options form
+     */
+    @Override
+    public Form form() {
+        return FORM;
+    }
+
+    /**
+     * Returns the stable OAuth 2.x server scheme identifier.
+     *
+     * @return {@value #ID}
+     */
+    @Override
+    public String id() {
+        return ID;
+    }
+
+    /**
+     * Returns the exact implemented server capability manifest.
+     *
+     * @return immutable capability manifest
+     */
+    @Override
+    public Capability.Manifest manifest() {
+        return MANIFEST;
+    }
+
+    /**
+     * Returns management presentation metadata for an OAuth 2.x authorization server.
+     *
+     * @return immutable OAuth server metadata
+     */
+    @Override
+    public Metadata metadata() {
+        return new Metadata("OAuth 2.x Server", "Exposes standards-based OAuth authorization and token endpoints.",
+                OAuth2.ID);
+    }
+
+    /**
+     * Returns the OAuth 2.x authorization server category.
+     *
+     * @return OAuth 2.x authorization server type
+     */
+    @Override
+    public Protocol protocol() {
+        return Protocol.OAUTH2;
+    }
+
+    /**
      * Creates one authorization server-direction OAuth 2.x capability.
      *
      * @param key          shared direction-neutral operation key
@@ -220,77 +291,6 @@ public class OAuth2ServerScheme implements ProtocolScheme<OAuth2ServerOptions> {
             final Form.Type type,
             final boolean required) {
         return new Form.Field(key, label, type, required, Optional.empty(), List.of());
-    }
-
-    /**
-     * Returns the stable OAuth 2.x server scheme identifier.
-     *
-     * @return {@value #ID}
-     */
-    @Override
-    public String id() {
-        return ID;
-    }
-
-    /**
-     * Returns management presentation metadata for an OAuth 2.x authorization server.
-     *
-     * @return immutable OAuth server metadata
-     */
-    @Override
-    public Metadata metadata() {
-        return new Metadata("OAuth 2.x Server", "Exposes standards-based OAuth authorization and token endpoints.",
-                OAuth2.ID);
-    }
-
-    /**
-     * Returns the OAuth 2.x authorization server category.
-     *
-     * @return OAuth 2.x authorization server type
-     */
-    @Override
-    public Protocol protocol() {
-        return Protocol.OAUTH2;
-    }
-
-    /**
-     * Returns the exact implemented server capability manifest.
-     *
-     * @return immutable capability manifest
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return MANIFEST;
-    }
-
-    /**
-     * Returns the formal authorization server conformance declaration.
-     *
-     * @return present OAuth 2.x conformance
-     */
-    @Override
-    public Optional<Conformance> conformance() {
-        return Optional.of(CONFORMANCE);
-    }
-
-    /**
-     * Returns the immutable authorization-server management form.
-     *
-     * @return OAuth 2.x authorization server options form
-     */
-    @Override
-    public Form form() {
-        return FORM;
-    }
-
-    /**
-     * Returns no deployment defaults because issuer and policy are external decisions.
-     *
-     * @return empty options defaults
-     */
-    @Override
-    public Optional<OAuth2ServerOptions> defaults() {
-        return Optional.empty();
     }
 
 }

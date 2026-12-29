@@ -50,21 +50,14 @@ public class Memoizer {
     }
 
     /**
-     * Queries the memoizer expiration configuration.
+     * Returns the default expiration time (in nanoseconds) for memoized values, after which they will be refreshed.
+     * This can be updated by setting the {@link Builder} property {@code bus.health.memoizer.expiration} to a value in
+     * milliseconds.
      *
-     * @return The configured expiration time in nanoseconds.
+     * @return The time in nanoseconds that memoized values are held before being refreshed.
      */
-    private static long queryExpirationConfig() {
-        return TimeUnit.MILLISECONDS.toNanos(Builder.get(Builder._MEMOIZER_EXPIRATION, 300));
-    }
-
-    /**
-     * Returns the expiration time for slowly changing hardware state, such as connected displays or USB devices.
-     *
-     * @return The expiration time in nanoseconds, currently 3 seconds.
-     */
-    public static long slowExpiration() {
-        return TimeUnit.SECONDS.toNanos(3);
+    public static long defaultExpiration() {
+        return DEFAULT_EXPIRATION_NANOS.get();
     }
 
     /**
@@ -74,17 +67,6 @@ public class Memoizer {
      */
     public static long installedAppsExpiration() {
         return TimeUnit.MINUTES.toNanos(1);
-    }
-
-    /**
-     * Returns the default expiration time (in nanoseconds) for memoized values, after which they will be refreshed.
-     * This can be updated by setting the {@link Builder} property {@code bus.health.memoizer.expiration} to a value in
-     * milliseconds.
-     *
-     * @return The time in nanoseconds that memoized values are held before being refreshed.
-     */
-    public static long defaultExpiration() {
-        return DEFAULT_EXPIRATION_NANOS.get();
     }
 
     /**
@@ -192,6 +174,24 @@ public class Memoizer {
             }
 
         };
+    }
+
+    /**
+     * Returns the expiration time for slowly changing hardware state, such as connected displays or USB devices.
+     *
+     * @return The expiration time in nanoseconds, currently 3 seconds.
+     */
+    public static long slowExpiration() {
+        return TimeUnit.SECONDS.toNanos(3);
+    }
+
+    /**
+     * Queries the memoizer expiration configuration.
+     *
+     * @return The configured expiration time in nanoseconds.
+     */
+    private static long queryExpirationConfig() {
+        return TimeUnit.MILLISECONDS.toNanos(Builder.get(Builder._MEMOIZER_EXPIRATION, 300));
     }
 
 }

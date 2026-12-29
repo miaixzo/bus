@@ -39,16 +39,6 @@ public class ScimConnector implements ProtocolConnector {
     }
 
     /**
-     * Returns the SCIM protocol key that owns the registered driver.
-     *
-     * @return SCIM protocol key
-     */
-    @Override
-    public Protocol key() {
-        return Protocol.SCIM;
-    }
-
-    /**
      * Binds the SCIM server driver as one removable registration.
      *
      * @param registry active Source registry
@@ -56,6 +46,16 @@ public class ScimConnector implements ProtocolConnector {
     @Override
     public void connect(final ProtocolRegistry registry) {
         Assert.notNull(registry, "Source registry must not be null").bind(new ScimServerDriver());
+    }
+
+    /**
+     * Returns the SCIM protocol key that owns the registered driver.
+     *
+     * @return SCIM protocol key
+     */
+    @Override
+    public Protocol key() {
+        return Protocol.SCIM;
     }
 
 }

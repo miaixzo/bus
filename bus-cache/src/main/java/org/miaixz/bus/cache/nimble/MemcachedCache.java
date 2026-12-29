@@ -90,131 +90,6 @@ public class MemcachedCache<K, V> implements CacheX<K, V>, AutoCloseable {
     }
 
     /**
-     * Reads a single value from the cache.
-     *
-     * @param key The key whose value to retrieve. It is converted to a string.
-     * @return The deserialized value, or {@code null} if the key does not exist.
-     * @throws RuntimeException if a Memcached operation fails.
-     */
-    @Override
-    public V read(K key) {
-        try {
-            byte[] bytes = client.get(key.toString());
-            return bytes != null ? this.serializer.deserialize(bytes) : null;
-        } catch (TimeoutException | InterruptedException | MemcachedException e) {
-            Logger.error(
-                    false,
-                    "Cache",
-                    e,
-                    "Memcached cache read failed: mode=single, keyPresent={}, exception={}",
-                    key != null,
-                    e.getClass().getSimpleName());
-            throw new RuntimeException(e);
-        }
-    }
-
-    /**
-     * Writes a single key-value pair to the cache with a specified expiration.
-     * <p>
-     * The expiration time is converted from milliseconds to seconds. If {@link CacheExpire#FOREVER} is provided, the
-     * expiration is set to 30 days, the maximum allowed by Memcached.
-     * </p>
-     *
-     * @param key    The key to write. It is converted to a string.
-     * @param value  The value to be serialized and stored.
-     * @param expire The expiration time in milliseconds.
-     * @throws RuntimeException if a Memcached operation fails.
-     */
-    @Override
-    public void write(K key, V value, long expire) {
-        byte[] byteValue = this.serializer.serialize(value);
-        try {
-            int expiryInSeconds = (expire == CacheExpire.FOREVER) ? _30_DAYS : (int) (expire / 1000);
-            this.client.set(key.toString(), expiryInSeconds, byteValue);
-        } catch (TimeoutException | InterruptedException | MemcachedException e) {
-            Logger.error(
-                    false,
-                    "Cache",
-                    e,
-                    "Memcached cache write failed: mode=single, keyPresent={}, expireMs={}, exception={}",
-                    key != null,
-                    expire,
-                    e.getClass().getSimpleName());
-            throw new RuntimeException(e);
-        }
-    }
-
-    /**
-     * Reads multiple values from the cache in a batch.
-     *
-     * @param keys A collection of keys to retrieve.
-     * @return A map of keys to their deserialized values for all keys found in the cache.
-     * @throws RuntimeException if a Memcached operation fails.
-     */
-    @Override
-    public Map<K, V> read(Collection<K> keys) {
-        try {
-            Map<String, byte[]> byteMap = client.get((Collection<String>) keys);
-            Map<K, V> resultMap = new HashMap<>(byteMap.size());
-            for (Map.Entry<String, byte[]> entry : byteMap.entrySet()) {
-                String key = entry.getKey();
-                V value = serializer.deserialize(entry.getValue());
-                resultMap.put((K) key, value);
-            }
-            return resultMap;
-        } catch (TimeoutException | InterruptedException | MemcachedException e) {
-            Logger.error(
-                    false,
-                    "Cache",
-                    e,
-                    "Memcached cache read failed: mode=batch, keyCount={}, exception={}",
-                    keys.size(),
-                    e.getClass().getSimpleName());
-            throw new RuntimeException(e);
-        }
-    }
-
-    /**
-     * Writes multiple key-value pairs to the cache.
-     * <p>
-     * This is implemented by iterating over the map and calling the single `write` method for each entry.
-     * </p>
-     *
-     * @param keyValueMap A map of key-value pairs to store.
-     * @param expire      The expiration time in milliseconds, applied to each entry.
-     */
-    @Override
-    public void write(Map<K, V> keyValueMap, long expire) {
-        for (Map.Entry<K, V> entry : keyValueMap.entrySet()) {
-            this.write(entry.getKey(), entry.getValue(), expire);
-        }
-    }
-
-    /**
-     * Removes one or more entries from the cache.
-     *
-     * @param keys The keys of the entries to remove.
-     * @throws RuntimeException if a Memcached operation fails.
-     */
-    @Override
-    public void remove(K... keys) {
-        try {
-            for (K key : keys) {
-                this.client.delete(key.toString());
-            }
-        } catch (TimeoutException | InterruptedException | MemcachedException e) {
-            Logger.error(
-                    false,
-                    "Cache",
-                    e,
-                    "Memcached cache remove failed: keyCount={}, exception={}",
-                    keys.length,
-                    e.getClass().getSimpleName());
-            throw new RuntimeException(e);
-        }
-    }
-
-    /**
      * Flushes all data from all servers in the Memcached cluster.
      * <p>
      * <strong>Warning:</strong> This is a destructive operation that will wipe all data from the connected servers.
@@ -254,6 +129,131 @@ public class MemcachedCache<K, V> implements CacheX<K, V>, AutoCloseable {
                         e.getClass().getSimpleName());
                 throw new RuntimeException(e);
             }
+        }
+    }
+
+    /**
+     * Reads a single value from the cache.
+     *
+     * @param key The key whose value to retrieve. It is converted to a string.
+     * @return The deserialized value, or {@code null} if the key does not exist.
+     * @throws RuntimeException if a Memcached operation fails.
+     */
+    @Override
+    public V read(K key) {
+        try {
+            byte[] bytes = client.get(key.toString());
+            return bytes != null ? this.serializer.deserialize(bytes) : null;
+        } catch (TimeoutException | InterruptedException | MemcachedException e) {
+            Logger.error(
+                    false,
+                    "Cache",
+                    e,
+                    "Memcached cache read failed: mode=single, keyPresent={}, exception={}",
+                    key != null,
+                    e.getClass().getSimpleName());
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * Reads multiple values from the cache in a batch.
+     *
+     * @param keys A collection of keys to retrieve.
+     * @return A map of keys to their deserialized values for all keys found in the cache.
+     * @throws RuntimeException if a Memcached operation fails.
+     */
+    @Override
+    public Map<K, V> read(Collection<K> keys) {
+        try {
+            Map<String, byte[]> byteMap = client.get((Collection<String>) keys);
+            Map<K, V> resultMap = new HashMap<>(byteMap.size());
+            for (Map.Entry<String, byte[]> entry : byteMap.entrySet()) {
+                String key = entry.getKey();
+                V value = serializer.deserialize(entry.getValue());
+                resultMap.put((K) key, value);
+            }
+            return resultMap;
+        } catch (TimeoutException | InterruptedException | MemcachedException e) {
+            Logger.error(
+                    false,
+                    "Cache",
+                    e,
+                    "Memcached cache read failed: mode=batch, keyCount={}, exception={}",
+                    keys.size(),
+                    e.getClass().getSimpleName());
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * Removes one or more entries from the cache.
+     *
+     * @param keys The keys of the entries to remove.
+     * @throws RuntimeException if a Memcached operation fails.
+     */
+    @Override
+    public void remove(K... keys) {
+        try {
+            for (K key : keys) {
+                this.client.delete(key.toString());
+            }
+        } catch (TimeoutException | InterruptedException | MemcachedException e) {
+            Logger.error(
+                    false,
+                    "Cache",
+                    e,
+                    "Memcached cache remove failed: keyCount={}, exception={}",
+                    keys.length,
+                    e.getClass().getSimpleName());
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * Writes a single key-value pair to the cache with a specified expiration.
+     * <p>
+     * The expiration time is converted from milliseconds to seconds. If {@link CacheExpire#FOREVER} is provided, the
+     * expiration is set to 30 days, the maximum allowed by Memcached.
+     * </p>
+     *
+     * @param key    The key to write. It is converted to a string.
+     * @param value  The value to be serialized and stored.
+     * @param expire The expiration time in milliseconds.
+     * @throws RuntimeException if a Memcached operation fails.
+     */
+    @Override
+    public void write(K key, V value, long expire) {
+        byte[] byteValue = this.serializer.serialize(value);
+        try {
+            int expiryInSeconds = (expire == CacheExpire.FOREVER) ? _30_DAYS : (int) (expire / 1000);
+            this.client.set(key.toString(), expiryInSeconds, byteValue);
+        } catch (TimeoutException | InterruptedException | MemcachedException e) {
+            Logger.error(
+                    false,
+                    "Cache",
+                    e,
+                    "Memcached cache write failed: mode=single, keyPresent={}, expireMs={}, exception={}",
+                    key != null,
+                    expire,
+                    e.getClass().getSimpleName());
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * Writes multiple key-value pairs to the cache.
+     * <p>
+     * This is implemented by iterating over the map and calling the single `write` method for each entry.
+     * </p>
+     *
+     * @param keyValueMap A map of key-value pairs to store.
+     * @param expire      The expiration time in milliseconds, applied to each entry.
+     */
+    @Override
+    public void write(Map<K, V> keyValueMap, long expire) {
+        for (Map.Entry<K, V> entry : keyValueMap.entrySet()) {
+            this.write(entry.getKey(), entry.getValue(), expire);
         }
     }
 

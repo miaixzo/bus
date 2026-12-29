@@ -71,103 +71,17 @@ public class LambdaNodeConfig<T, R> extends NodeConfig {
     }
 
     /**
-     * Gets the function for retrieving the ID.
+     * Getchildrenkey method.
      *
-     * @return The ID getter function.
+     * @return the String value
      */
-    public FunctionX<T, R> getIdKeyFun() {
-        return idKeyFun;
-    }
-
-    /**
-     * Sets the function for retrieving the ID.
-     *
-     * @param idKeyFun The ID getter function.
-     * @return this
-     */
-    public LambdaNodeConfig<T, R> setIdKeyFun(final FunctionX<T, R> idKeyFun) {
-        this.idKeyFun = idKeyFun;
-        return this;
-    }
-
-    /**
-     * Gets the function for retrieving the parent ID.
-     *
-     * @return The parent ID getter function.
-     */
-    public FunctionX<T, R> getParentIdKeyFun() {
-        return parentIdKeyFun;
-    }
-
-    /**
-     * Sets the function for retrieving the parent ID.
-     *
-     * @param parentIdKeyFun The parent ID getter function.
-     * @return this
-     */
-    public LambdaNodeConfig<T, R> setParentIdKeyFun(final FunctionX<T, R> parentIdKeyFun) {
-        this.parentIdKeyFun = parentIdKeyFun;
-        return this;
-    }
-
-    /**
-     * Gets the function for retrieving the weight.
-     *
-     * @return The weight getter function.
-     */
-    public FunctionX<T, Comparable<?>> getWeightKeyFun() {
-        return weightKeyFun;
-    }
-
-    /**
-     * Sets the function for retrieving the weight.
-     *
-     * @param weightKeyFun The weight getter function.
-     * @return this
-     */
-    public LambdaNodeConfig<T, R> setWeightKeyFun(final FunctionX<T, Comparable<?>> weightKeyFun) {
-        this.weightKeyFun = weightKeyFun;
-        return this;
-    }
-
-    /**
-     * Gets the function for retrieving the node name.
-     *
-     * @return The node name getter function.
-     */
-    public FunctionX<T, CharSequence> getNameKeyFun() {
-        return nameKeyFun;
-    }
-
-    /**
-     * Sets the function for retrieving the node name.
-     *
-     * @param nameKeyFun The node name getter function.
-     * @return this
-     */
-    public LambdaNodeConfig<T, R> setNameKeyFun(final FunctionX<T, CharSequence> nameKeyFun) {
-        this.nameKeyFun = nameKeyFun;
-        return this;
-    }
-
-    /**
-     * Gets the function for retrieving the list of child nodes.
-     *
-     * @return The children getter function.
-     */
-    public FunctionX<T, List<T>> getChildrenKeyFun() {
-        return childrenKeyFun;
-    }
-
-    /**
-     * Sets the function for retrieving the list of child nodes.
-     *
-     * @param childrenKeyFun The children getter function.
-     * @return this
-     */
-    public LambdaNodeConfig<T, R> setChildrenKeyFun(final FunctionX<T, List<T>> childrenKeyFun) {
-        this.childrenKeyFun = childrenKeyFun;
-        return this;
+    @Override
+    public String getChildrenKey() {
+        final FunctionX<?, ?> serFunction = getChildrenKeyFun();
+        if (Objects.isNull(serFunction)) {
+            return super.getChildrenKey();
+        }
+        return LambdaKit.getFieldName(serFunction);
     }
 
     /**
@@ -180,6 +94,20 @@ public class LambdaNodeConfig<T, R> extends NodeConfig {
         final FunctionX<?, ?> serFunction = getIdKeyFun();
         if (Objects.isNull(serFunction)) {
             return super.getIdKey();
+        }
+        return LambdaKit.getFieldName(serFunction);
+    }
+
+    /**
+     * Getnamekey method.
+     *
+     * @return the String value
+     */
+    @Override
+    public String getNameKey() {
+        final FunctionX<?, ?> serFunction = getNameKeyFun();
+        if (Objects.isNull(serFunction)) {
+            return super.getNameKey();
         }
         return LambdaKit.getFieldName(serFunction);
     }
@@ -213,31 +141,103 @@ public class LambdaNodeConfig<T, R> extends NodeConfig {
     }
 
     /**
-     * Getnamekey method.
+     * Gets the function for retrieving the list of child nodes.
      *
-     * @return the String value
+     * @return The children getter function.
      */
-    @Override
-    public String getNameKey() {
-        final FunctionX<?, ?> serFunction = getNameKeyFun();
-        if (Objects.isNull(serFunction)) {
-            return super.getNameKey();
-        }
-        return LambdaKit.getFieldName(serFunction);
+    public FunctionX<T, List<T>> getChildrenKeyFun() {
+        return childrenKeyFun;
     }
 
     /**
-     * Getchildrenkey method.
+     * Gets the function for retrieving the ID.
      *
-     * @return the String value
+     * @return The ID getter function.
      */
-    @Override
-    public String getChildrenKey() {
-        final FunctionX<?, ?> serFunction = getChildrenKeyFun();
-        if (Objects.isNull(serFunction)) {
-            return super.getChildrenKey();
-        }
-        return LambdaKit.getFieldName(serFunction);
+    public FunctionX<T, R> getIdKeyFun() {
+        return idKeyFun;
+    }
+
+    /**
+     * Gets the function for retrieving the node name.
+     *
+     * @return The node name getter function.
+     */
+    public FunctionX<T, CharSequence> getNameKeyFun() {
+        return nameKeyFun;
+    }
+
+    /**
+     * Gets the function for retrieving the parent ID.
+     *
+     * @return The parent ID getter function.
+     */
+    public FunctionX<T, R> getParentIdKeyFun() {
+        return parentIdKeyFun;
+    }
+
+    /**
+     * Gets the function for retrieving the weight.
+     *
+     * @return The weight getter function.
+     */
+    public FunctionX<T, Comparable<?>> getWeightKeyFun() {
+        return weightKeyFun;
+    }
+
+    /**
+     * Sets the function for retrieving the list of child nodes.
+     *
+     * @param childrenKeyFun The children getter function.
+     * @return this
+     */
+    public LambdaNodeConfig<T, R> setChildrenKeyFun(final FunctionX<T, List<T>> childrenKeyFun) {
+        this.childrenKeyFun = childrenKeyFun;
+        return this;
+    }
+
+    /**
+     * Sets the function for retrieving the ID.
+     *
+     * @param idKeyFun The ID getter function.
+     * @return this
+     */
+    public LambdaNodeConfig<T, R> setIdKeyFun(final FunctionX<T, R> idKeyFun) {
+        this.idKeyFun = idKeyFun;
+        return this;
+    }
+
+    /**
+     * Sets the function for retrieving the node name.
+     *
+     * @param nameKeyFun The node name getter function.
+     * @return this
+     */
+    public LambdaNodeConfig<T, R> setNameKeyFun(final FunctionX<T, CharSequence> nameKeyFun) {
+        this.nameKeyFun = nameKeyFun;
+        return this;
+    }
+
+    /**
+     * Sets the function for retrieving the parent ID.
+     *
+     * @param parentIdKeyFun The parent ID getter function.
+     * @return this
+     */
+    public LambdaNodeConfig<T, R> setParentIdKeyFun(final FunctionX<T, R> parentIdKeyFun) {
+        this.parentIdKeyFun = parentIdKeyFun;
+        return this;
+    }
+
+    /**
+     * Sets the function for retrieving the weight.
+     *
+     * @param weightKeyFun The weight getter function.
+     * @return this
+     */
+    public LambdaNodeConfig<T, R> setWeightKeyFun(final FunctionX<T, Comparable<?>> weightKeyFun) {
+        this.weightKeyFun = weightKeyFun;
+        return this;
     }
 
 }

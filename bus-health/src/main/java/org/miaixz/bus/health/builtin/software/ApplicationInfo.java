@@ -83,30 +83,41 @@ public class ApplicationInfo {
     }
 
     /**
+     * Returns the equals result.
+     *
+     * @param o the o
+     * @return the equals result
+     */
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof ApplicationInfo)) {
+            return false;
+        }
+        ApplicationInfo that = (ApplicationInfo) o;
+        return timestamp == that.timestamp && Objects.equals(name, that.name) && Objects.equals(version, that.version)
+                && Objects.equals(vendor, that.vendor) && Objects.equals(additionalInfo, that.additionalInfo);
+    }
+
+    /**
+     * Gets additional application details that are OS-specific and not covered by the main fields. This map may include
+     * attributes like installation location, source, architecture, or other metadata.
+     *
+     * @return An unmodifiable map containing optional key-value pairs of application details.
+     */
+    public Map<String, String> getAdditionalInfo() {
+        return additionalInfo;
+    }
+
+    /**
      * Gets the name of the installed application.
      *
      * @return The application name, or an empty string if not available.
      */
     public String getName() {
         return name;
-    }
-
-    /**
-     * Gets the version of the installed application.
-     *
-     * @return The application version, or an empty string if not available.
-     */
-    public String getVersion() {
-        return version;
-    }
-
-    /**
-     * Gets the vendor or publisher of the installed application.
-     *
-     * @return The vendor name, or an empty string if not available.
-     */
-    public String getVendor() {
-        return vendor;
     }
 
     /**
@@ -125,32 +136,21 @@ public class ApplicationInfo {
     }
 
     /**
-     * Gets additional application details that are OS-specific and not covered by the main fields. This map may include
-     * attributes like installation location, source, architecture, or other metadata.
+     * Gets the vendor or publisher of the installed application.
      *
-     * @return An unmodifiable map containing optional key-value pairs of application details.
+     * @return The vendor name, or an empty string if not available.
      */
-    public Map<String, String> getAdditionalInfo() {
-        return additionalInfo;
+    public String getVendor() {
+        return vendor;
     }
 
     /**
-     * Returns the equals result.
+     * Gets the version of the installed application.
      *
-     * @param o the o
-     * @return the equals result
+     * @return The application version, or an empty string if not available.
      */
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) {
-            return true;
-        }
-        if (!(o instanceof ApplicationInfo)) {
-            return false;
-        }
-        ApplicationInfo that = (ApplicationInfo) o;
-        return timestamp == that.timestamp && Objects.equals(name, that.name) && Objects.equals(version, that.version)
-                && Objects.equals(vendor, that.vendor) && Objects.equals(additionalInfo, that.additionalInfo);
+    public String getVersion() {
+        return version;
     }
 
     /**

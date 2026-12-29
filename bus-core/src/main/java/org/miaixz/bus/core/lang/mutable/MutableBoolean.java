@@ -65,32 +65,15 @@ public class MutableBoolean implements Comparable<MutableBoolean>, Mutable<Boole
     }
 
     /**
-     * Gets the value.
+     * Compares this {@code MutableBoolean} object with the specified {@code MutableBoolean} object.
      *
-     * @return the value
+     * @param other The other {@code MutableBoolean} object to compare against.
+     * @return 0 if the values are equal, a negative integer if this value is {@code false} and the other value is
+     *         {@code true}, or a positive integer if this value is {@code true} and the other value is {@code false}.
      */
     @Override
-    public Boolean get() {
-        return this.value;
-    }
-
-    /**
-     * Sets the value.
-     *
-     * @param value The new value.
-     */
-    public void set(final boolean value) {
-        this.value = value;
-    }
-
-    /**
-     * Set method.
-     *
-     * @param value replacement value
-     */
-    @Override
-    public void set(final Boolean value) {
-        this.value = value;
+    public int compareTo(final MutableBoolean other) {
+        return Boolean.compare(this.value, other.value);
     }
 
     /**
@@ -114,6 +97,16 @@ public class MutableBoolean implements Comparable<MutableBoolean>, Mutable<Boole
     }
 
     /**
+     * Gets the value.
+     *
+     * @return the value
+     */
+    @Override
+    public Boolean get() {
+        return this.value;
+    }
+
+    /**
      * Returns the hash code value for this object.
      *
      * @return the hash code value
@@ -124,15 +117,13 @@ public class MutableBoolean implements Comparable<MutableBoolean>, Mutable<Boole
     }
 
     /**
-     * Compares this {@code MutableBoolean} object with the specified {@code MutableBoolean} object.
+     * Set method.
      *
-     * @param other The other {@code MutableBoolean} object to compare against.
-     * @return 0 if the values are equal, a negative integer if this value is {@code false} and the other value is
-     *         {@code true}, or a positive integer if this value is {@code true} and the other value is {@code false}.
+     * @param value replacement value
      */
     @Override
-    public int compareTo(final MutableBoolean other) {
-        return Boolean.compare(this.value, other.value);
+    public void set(final Boolean value) {
+        this.value = value;
     }
 
     /**
@@ -143,6 +134,15 @@ public class MutableBoolean implements Comparable<MutableBoolean>, Mutable<Boole
     @Override
     public String toString() {
         return String.valueOf(value);
+    }
+
+    /**
+     * Sets the value.
+     *
+     * @param value The new value.
+     */
+    public void set(final boolean value) {
+        this.value = value;
     }
 
 }

@@ -95,35 +95,93 @@ public class PptWriter implements Closeable {
     }
 
     /**
-     * Gets the underlying {@link XMLSlideShow}.
-     *
-     * @return The {@link XMLSlideShow} instance.
+     * Closes the presentation. If a target file is set, the presentation will be flushed to it before closing.
      */
-    public XMLSlideShow getPpt() {
-        return this.ppt;
+    @Override
+    public void close() {
+        if (null != this.targetFile) {
+            flush();
+        }
+        closeWithoutFlush();
     }
 
     /**
-     * Sets the target file to write the presentation to.
+     * Adds a picture to the given slide.
      *
-     * @param targetFile The target file.
+     * @param slide   The slide to add the picture to.
+     * @param picFile The image file.
+     * @param x       The x position in pixels.
+     * @param y       The y position in pixels.
+     * @param width   The width in pixels.
+     * @param height  The height in pixels.
      * @return This {@code PptWriter} instance, for chaining.
      */
-    public PptWriter setTargetFile(final File targetFile) {
-        this.targetFile = targetFile;
+    public PptWriter addPicture(
+            final XSLFSlide slide,
+            final File picFile,
+            final double x,
+            final double y,
+            final double width,
+            final double height) {
+        return addPicture(
+                slide,
+                FileKit.readBytes(picFile),
+                PptKit.toPictureType(picFile.getName()),
+                x,
+                y,
+                width,
+                height);
+    }
+
+    /**
+     * Adds a picture to the given slide from byte data.
+     *
+     * @param slide   The slide to add the picture to.
+     * @param data    The image byte data.
+     * @param picType The picture type.
+     * @param x       The x position in pixels.
+     * @param y       The y position in pixels.
+     * @param width   The width in pixels.
+     * @param height  The height in pixels.
+     * @return This {@code PptWriter} instance, for chaining.
+     */
+    public PptWriter addPicture(
+            final XSLFSlide slide,
+            final byte[] data,
+            final PictureData.PictureType picType,
+            final double x,
+            final double y,
+            final double width,
+            final double height) {
+        try {
+            final XSLFPictureData pictureData = this.ppt.addPicture(data, picType);
+            final XSLFPictureShape pic = slide.createPicture(pictureData);
+            pic.setAnchor(new Rectangle2D.Double(x, y, width, height));
+        } catch (final Exception e) {
+            throw new InternalException(e);
+        }
         return this;
     }
 
     /**
-     * Sets the slide size in points.
+     * Adds a rectangle shape to the given slide.
      *
-     * @param width  The width in points.
-     * @param height The height in points.
-     * @return This {@code PptWriter} instance, for chaining.
+     * @param slide  The slide to add the shape to.
+     * @param x      The x position in pixels.
+     * @param y      The y position in pixels.
+     * @param width  The width in pixels.
+     * @param height The height in pixels.
+     * @return The created {@link XSLFAutoShape}.
      */
-    public PptWriter setSlideSize(final double width, final double height) {
-        this.ppt.setPageSize(new Dimension((int) width, (int) height));
-        return this;
+    public XSLFAutoShape addShape(
+            final XSLFSlide slide,
+            final double x,
+            final double y,
+            final double width,
+            final double height) {
+        final XSLFAutoShape shape = slide.createAutoShape();
+        shape.setAnchor(new Rectangle2D.Double(x, y, width, height));
+        return shape;
     }
 
     /**
@@ -143,6 +201,39 @@ public class PptWriter implements Closeable {
      */
     public PptSlide addSlide(final XSLFSlideLayout layout) {
         return new PptSlide(this.ppt.createSlide(layout), this.ppt);
+    }
+
+    /**
+     * Adds a table to the given slide.
+     *
+     * @param slide  The slide to add the table to.
+     * @param data   The table data. Each element represents a row, and each row is an array of cell values.
+     * @param x      The x position in pixels.
+     * @param y      The y position in pixels.
+     * @param width  The width in pixels.
+     * @param height The height in pixels.
+     * @return This {@code PptWriter} instance, for chaining.
+     */
+    public PptWriter addTable(
+            final XSLFSlide slide,
+            final String[][] data,
+            final double x,
+            final double y,
+            final double width,
+            final double height) {
+        if (null == data || data.length == 0) {
+            return this;
+        }
+        final int numRows = data.length;
+        final int numCols = data[0].length;
+        final XSLFTable table = slide.createTable(numRows, numCols);
+        table.setAnchor(new Rectangle2D.Double(x, y, width, height));
+        for (int row = 0; row < numRows; row++) {
+            for (int col = 0; col < numCols && col < data[row].length; col++) {
+                table.getCell(row, col).setText(data[row][col]);
+            }
+        }
+        return this;
     }
 
     /**
@@ -240,134 +331,6 @@ public class PptWriter implements Closeable {
     }
 
     /**
-     * Adds a picture to the given slide.
-     *
-     * @param slide   The slide to add the picture to.
-     * @param picFile The image file.
-     * @param x       The x position in pixels.
-     * @param y       The y position in pixels.
-     * @param width   The width in pixels.
-     * @param height  The height in pixels.
-     * @return This {@code PptWriter} instance, for chaining.
-     */
-    public PptWriter addPicture(
-            final XSLFSlide slide,
-            final File picFile,
-            final double x,
-            final double y,
-            final double width,
-            final double height) {
-        return addPicture(
-                slide,
-                FileKit.readBytes(picFile),
-                PptKit.toPictureType(picFile.getName()),
-                x,
-                y,
-                width,
-                height);
-    }
-
-    /**
-     * Adds a picture to the given slide from byte data.
-     *
-     * @param slide   The slide to add the picture to.
-     * @param data    The image byte data.
-     * @param picType The picture type.
-     * @param x       The x position in pixels.
-     * @param y       The y position in pixels.
-     * @param width   The width in pixels.
-     * @param height  The height in pixels.
-     * @return This {@code PptWriter} instance, for chaining.
-     */
-    public PptWriter addPicture(
-            final XSLFSlide slide,
-            final byte[] data,
-            final PictureData.PictureType picType,
-            final double x,
-            final double y,
-            final double width,
-            final double height) {
-        try {
-            final XSLFPictureData pictureData = this.ppt.addPicture(data, picType);
-            final XSLFPictureShape pic = slide.createPicture(pictureData);
-            pic.setAnchor(new Rectangle2D.Double(x, y, width, height));
-        } catch (final Exception e) {
-            throw new InternalException(e);
-        }
-        return this;
-    }
-
-    /**
-     * Adds a table to the given slide.
-     *
-     * @param slide  The slide to add the table to.
-     * @param data   The table data. Each element represents a row, and each row is an array of cell values.
-     * @param x      The x position in pixels.
-     * @param y      The y position in pixels.
-     * @param width  The width in pixels.
-     * @param height The height in pixels.
-     * @return This {@code PptWriter} instance, for chaining.
-     */
-    public PptWriter addTable(
-            final XSLFSlide slide,
-            final String[][] data,
-            final double x,
-            final double y,
-            final double width,
-            final double height) {
-        if (null == data || data.length == 0) {
-            return this;
-        }
-        final int numRows = data.length;
-        final int numCols = data[0].length;
-        final XSLFTable table = slide.createTable(numRows, numCols);
-        table.setAnchor(new Rectangle2D.Double(x, y, width, height));
-        for (int row = 0; row < numRows; row++) {
-            for (int col = 0; col < numCols && col < data[row].length; col++) {
-                table.getCell(row, col).setText(data[row][col]);
-            }
-        }
-        return this;
-    }
-
-    /**
-     * Adds a rectangle shape to the given slide.
-     *
-     * @param slide  The slide to add the shape to.
-     * @param x      The x position in pixels.
-     * @param y      The y position in pixels.
-     * @param width  The width in pixels.
-     * @param height The height in pixels.
-     * @return The created {@link XSLFAutoShape}.
-     */
-    public XSLFAutoShape addShape(
-            final XSLFSlide slide,
-            final double x,
-            final double y,
-            final double width,
-            final double height) {
-        final XSLFAutoShape shape = slide.createAutoShape();
-        shape.setAnchor(new Rectangle2D.Double(x, y, width, height));
-        return shape;
-    }
-
-    /**
-     * Gets a slide layout by name from the first slide master.
-     *
-     * @param name The layout name (e.g., "Title Slide", "Title and Content", "Blank").
-     * @return The {@link XSLFSlideLayout}, or {@code null} if not found.
-     */
-    public XSLFSlideLayout getLayout(final String name) {
-        for (final XSLFSlideMaster master : this.ppt.getSlideMasters()) {
-            final XSLFSlideLayout layout = master.getLayout(name);
-            if (null != layout) {
-                return layout;
-            }
-        }
-        return null;
-    }
-
-    /**
      * Flushes the presentation to the pre-defined target file.
      *
      * @return This {@code PptWriter} instance, for chaining.
@@ -427,14 +390,51 @@ public class PptWriter implements Closeable {
     }
 
     /**
-     * Closes the presentation. If a target file is set, the presentation will be flushed to it before closing.
+     * Gets a slide layout by name from the first slide master.
+     *
+     * @param name The layout name (e.g., "Title Slide", "Title and Content", "Blank").
+     * @return The {@link XSLFSlideLayout}, or {@code null} if not found.
      */
-    @Override
-    public void close() {
-        if (null != this.targetFile) {
-            flush();
+    public XSLFSlideLayout getLayout(final String name) {
+        for (final XSLFSlideMaster master : this.ppt.getSlideMasters()) {
+            final XSLFSlideLayout layout = master.getLayout(name);
+            if (null != layout) {
+                return layout;
+            }
         }
-        closeWithoutFlush();
+        return null;
+    }
+
+    /**
+     * Gets the underlying {@link XMLSlideShow}.
+     *
+     * @return The {@link XMLSlideShow} instance.
+     */
+    public XMLSlideShow getPpt() {
+        return this.ppt;
+    }
+
+    /**
+     * Sets the slide size in points.
+     *
+     * @param width  The width in points.
+     * @param height The height in points.
+     * @return This {@code PptWriter} instance, for chaining.
+     */
+    public PptWriter setSlideSize(final double width, final double height) {
+        this.ppt.setPageSize(new Dimension((int) width, (int) height));
+        return this;
+    }
+
+    /**
+     * Sets the target file to write the presentation to.
+     *
+     * @param targetFile The target file.
+     * @return This {@code PptWriter} instance, for chaining.
+     */
+    public PptWriter setTargetFile(final File targetFile) {
+        this.targetFile = targetFile;
+        return this;
     }
 
     /**

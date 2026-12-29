@@ -45,6 +45,58 @@ import org.miaixz.bus.fabric.network.dns.message.DnsName;
 public interface DnsRecordData {
 
     /**
+     * Creates A record data.
+     *
+     * @param address IPv4 address
+     * @return immutable A record data
+     */
+    static DnsRecordData a(final InetAddress address) {
+        return raw(DnsRecordType.A, addressBytes(address, 4, "A"));
+    }
+
+    /**
+     * Creates AAAA record data.
+     *
+     * @param address IPv6 address
+     * @return immutable AAAA record data
+     */
+    static DnsRecordData aaaa(final InetAddress address) {
+        return raw(DnsRecordType.AAAA, addressBytes(address, 16, "AAAA"));
+    }
+
+    /**
+     * Creates CAA record data.
+     *
+     * @param flags CAA flags byte
+     * @param tag   property tag
+     * @param value property value
+     * @return immutable CAA record data
+     */
+    static DnsRecordData caa(final int flags, final String tag, final String value) {
+        return fromRecord(DnsRecord.caa(DnsName.ROOT, flags, tag, value, 0L));
+    }
+
+    /**
+     * Creates CNAME record data.
+     *
+     * @param target canonical target name
+     * @return immutable CNAME record data
+     */
+    static DnsRecordData cname(final String target) {
+        return name(DnsRecordType.CNAME, target);
+    }
+
+    /**
+     * Creates DNAME record data.
+     *
+     * @param target delegated target suffix
+     * @return immutable DNAME record data
+     */
+    static DnsRecordData dname(final String target) {
+        return name(DnsRecordType.DNAME, target);
+    }
+
+    /**
      * Creates record data from an existing DNS record.
      *
      * @param record source DNS record
@@ -55,6 +107,85 @@ public interface DnsRecordData {
             throw new ValidateException("DNS record must not be null");
         }
         return raw(record.typeCode(), record.wireData());
+    }
+
+    /**
+     * Creates HTTPS record data.
+     *
+     * @param priority   service binding priority
+     * @param target     service binding target name
+     * @param parameters service binding parameter bytes
+     * @return immutable HTTPS record data
+     */
+    static DnsRecordData https(final int priority, final String target, final byte[] parameters) {
+        return fromRecord(DnsRecord.https(DnsName.ROOT, priority, target, parameters, 0L));
+    }
+
+    /**
+     * Creates MX record data.
+     *
+     * @param preference mail exchanger preference
+     * @param exchange   mail exchanger name
+     * @return immutable MX record data
+     */
+    static DnsRecordData mx(final int preference, final String exchange) {
+        return fromRecord(DnsRecord.mx(DnsName.ROOT, preference, exchange, 0L));
+    }
+
+    /**
+     * Creates DNS-name record data for CNAME, DNAME, NS, or PTR.
+     *
+     * @param type   DNS record type requiring one domain name as RDATA
+     * @param target target DNS name
+     * @return immutable DNS-name record data
+     */
+    static DnsRecordData name(final DnsRecordType type, final String target) {
+        if (type != DnsRecordType.CNAME && type != DnsRecordType.DNAME && type != DnsRecordType.NS
+                && type != DnsRecordType.PTR) {
+            throw new ValidateException("DNS name record data type must be CNAME, DNAME, NS, or PTR");
+        }
+        return raw(type, DnsName.wire(target));
+    }
+
+    /**
+     * Creates NAPTR record data.
+     *
+     * @param order       processing order
+     * @param preference  processing preference
+     * @param flags       NAPTR flags string
+     * @param service     service string
+     * @param regexp      regular-expression replacement string
+     * @param replacement replacement domain name
+     * @return immutable NAPTR record data
+     */
+    static DnsRecordData naptr(
+            final int order,
+            final int preference,
+            final String flags,
+            final String service,
+            final String regexp,
+            final String replacement) {
+        return fromRecord(DnsRecord.naptr(DnsName.ROOT, order, preference, flags, service, regexp, replacement, 0L));
+    }
+
+    /**
+     * Creates NS record data.
+     *
+     * @param target authoritative name server name
+     * @return immutable NS record data
+     */
+    static DnsRecordData ns(final String target) {
+        return name(DnsRecordType.NS, target);
+    }
+
+    /**
+     * Creates PTR record data.
+     *
+     * @param target pointer target name
+     * @return immutable PTR record data
+     */
+    static DnsRecordData ptr(final String target) {
+        return name(DnsRecordType.PTR, target);
     }
 
     /**
@@ -83,78 +214,104 @@ public interface DnsRecordData {
     }
 
     /**
-     * Creates A record data.
+     * Creates SOA record data.
      *
-     * @param address IPv4 address
-     * @return immutable A record data
+     * @param primary     primary name server
+     * @param responsible responsible mailbox name
+     * @param serial      zone serial
+     * @param refresh     refresh interval
+     * @param retry       retry interval
+     * @param expire      expire interval
+     * @param minimum     negative-cache minimum
+     * @return immutable SOA record data
      */
-    static DnsRecordData a(final InetAddress address) {
-        return raw(DnsRecordType.A, addressBytes(address, 4, "A"));
+    static DnsRecordData soa(
+            final String primary,
+            final String responsible,
+            final long serial,
+            final long refresh,
+            final long retry,
+            final long expire,
+            final long minimum) {
+        return fromRecord(
+                DnsRecord.soa(DnsName.ROOT, primary, responsible, serial, refresh, retry, expire, minimum, 0L));
     }
 
     /**
-     * Creates AAAA record data.
+     * Creates SRV record data.
      *
-     * @param address IPv6 address
-     * @return immutable AAAA record data
+     * @param priority service priority
+     * @param weight   service weight
+     * @param port     service port
+     * @param target   service target host
+     * @return immutable SRV record data
      */
-    static DnsRecordData aaaa(final InetAddress address) {
-        return raw(DnsRecordType.AAAA, addressBytes(address, 16, "AAAA"));
+    static DnsRecordData srv(final int priority, final int weight, final int port, final String target) {
+        return fromRecord(DnsRecord.srv(DnsName.ROOT, priority, weight, port, target, 0L));
     }
 
     /**
-     * Creates DNS-name record data for CNAME, DNAME, NS, or PTR.
+     * Creates SSHFP record data.
      *
-     * @param type   DNS record type requiring one domain name as RDATA
-     * @param target target DNS name
-     * @return immutable DNS-name record data
+     * @param algorithm       SSH public key algorithm code
+     * @param fingerprintType fingerprint hash algorithm code
+     * @param fingerprint     fingerprint bytes
+     * @return immutable SSHFP record data
      */
-    static DnsRecordData name(final DnsRecordType type, final String target) {
-        if (type != DnsRecordType.CNAME && type != DnsRecordType.DNAME && type != DnsRecordType.NS
-                && type != DnsRecordType.PTR) {
-            throw new ValidateException("DNS name record data type must be CNAME, DNAME, NS, or PTR");
-        }
-        return raw(type, DnsName.wire(target));
+    static DnsRecordData sshfp(final int algorithm, final int fingerprintType, final byte[] fingerprint) {
+        return fromRecord(DnsRecord.sshfp(DnsName.ROOT, algorithm, fingerprintType, fingerprint, 0L));
     }
 
     /**
-     * Creates CNAME record data.
+     * Creates SVCB record data.
      *
-     * @param target canonical target name
-     * @return immutable CNAME record data
+     * @param priority   service binding priority
+     * @param target     service binding target name
+     * @param parameters service binding parameter bytes
+     * @return immutable SVCB record data
      */
-    static DnsRecordData cname(final String target) {
-        return name(DnsRecordType.CNAME, target);
+    static DnsRecordData svcb(final int priority, final String target, final byte[] parameters) {
+        return fromRecord(DnsRecord.svcb(DnsName.ROOT, priority, target, parameters, 0L));
     }
 
     /**
-     * Creates DNAME record data.
+     * Creates TLSA record data.
      *
-     * @param target delegated target suffix
-     * @return immutable DNAME record data
+     * @param usage           certificate usage
+     * @param selector        selector code
+     * @param matchingType    matching type code
+     * @param associationData certificate association data bytes
+     * @return immutable TLSA record data
      */
-    static DnsRecordData dname(final String target) {
-        return name(DnsRecordType.DNAME, target);
+    static DnsRecordData tlsa(
+            final int usage,
+            final int selector,
+            final int matchingType,
+            final byte[] associationData) {
+        return fromRecord(DnsRecord.tlsa(DnsName.ROOT, usage, selector, matchingType, associationData, 0L));
     }
 
     /**
-     * Creates NS record data.
+     * Converts this data value into an Internet-class DNS record.
      *
-     * @param target authoritative name server name
-     * @return immutable NS record data
+     * @param name owner name
+     * @param ttl  unsigned 32-bit record TTL
+     * @return immutable DNS record
      */
-    static DnsRecordData ns(final String target) {
-        return name(DnsRecordType.NS, target);
+    default DnsRecord toRecord(final String name, final long ttl) {
+        return toRecord(name, DnsRecord.CLASS_IN, ttl);
     }
 
     /**
-     * Creates PTR record data.
+     * Converts this data value into a DNS record.
      *
-     * @param target pointer target name
-     * @return immutable PTR record data
+     * @param name        owner name
+     * @param recordClass unsigned 16-bit record class
+     * @param ttl         unsigned 32-bit record TTL
+     * @return immutable DNS record
      */
-    static DnsRecordData ptr(final String target) {
-        return name(DnsRecordType.PTR, target);
+    default DnsRecord toRecord(final String name, final int recordClass, final long ttl) {
+        return DnsRecord.raw(name, typeCode(), recordClass, ttl, wireData());
     }
 
     /**
@@ -183,69 +340,18 @@ public interface DnsRecordData {
     }
 
     /**
-     * Creates MX record data.
+     * Returns the known DNS record type.
      *
-     * @param preference mail exchanger preference
-     * @param exchange   mail exchanger name
-     * @return immutable MX record data
+     * @return known record type, or {@link DnsRecordType#UNKNOWN}
      */
-    static DnsRecordData mx(final int preference, final String exchange) {
-        return fromRecord(DnsRecord.mx(DnsName.ROOT, preference, exchange, 0L));
-    }
+    DnsRecordType type();
 
     /**
-     * Creates SRV record data.
+     * Returns the numeric DNS record type.
      *
-     * @param priority service priority
-     * @param weight   service weight
-     * @param port     service port
-     * @param target   service target host
-     * @return immutable SRV record data
+     * @return unsigned 16-bit DNS record type code
      */
-    static DnsRecordData srv(final int priority, final int weight, final int port, final String target) {
-        return fromRecord(DnsRecord.srv(DnsName.ROOT, priority, weight, port, target, 0L));
-    }
-
-    /**
-     * Creates CAA record data.
-     *
-     * @param flags CAA flags byte
-     * @param tag   property tag
-     * @param value property value
-     * @return immutable CAA record data
-     */
-    static DnsRecordData caa(final int flags, final String tag, final String value) {
-        return fromRecord(DnsRecord.caa(DnsName.ROOT, flags, tag, value, 0L));
-    }
-
-    /**
-     * Creates SSHFP record data.
-     *
-     * @param algorithm       SSH public key algorithm code
-     * @param fingerprintType fingerprint hash algorithm code
-     * @param fingerprint     fingerprint bytes
-     * @return immutable SSHFP record data
-     */
-    static DnsRecordData sshfp(final int algorithm, final int fingerprintType, final byte[] fingerprint) {
-        return fromRecord(DnsRecord.sshfp(DnsName.ROOT, algorithm, fingerprintType, fingerprint, 0L));
-    }
-
-    /**
-     * Creates TLSA record data.
-     *
-     * @param usage           certificate usage
-     * @param selector        selector code
-     * @param matchingType    matching type code
-     * @param associationData certificate association data bytes
-     * @return immutable TLSA record data
-     */
-    static DnsRecordData tlsa(
-            final int usage,
-            final int selector,
-            final int matchingType,
-            final byte[] associationData) {
-        return fromRecord(DnsRecord.tlsa(DnsName.ROOT, usage, selector, matchingType, associationData, 0L));
-    }
+    int typeCode();
 
     /**
      * Creates URI record data.
@@ -260,73 +366,11 @@ public interface DnsRecordData {
     }
 
     /**
-     * Creates NAPTR record data.
+     * Returns a defensive copy of RDATA bytes.
      *
-     * @param order       processing order
-     * @param preference  processing preference
-     * @param flags       NAPTR flags string
-     * @param service     service string
-     * @param regexp      regular-expression replacement string
-     * @param replacement replacement domain name
-     * @return immutable NAPTR record data
+     * @return wire-format RDATA bytes
      */
-    static DnsRecordData naptr(
-            final int order,
-            final int preference,
-            final String flags,
-            final String service,
-            final String regexp,
-            final String replacement) {
-        return fromRecord(DnsRecord.naptr(DnsName.ROOT, order, preference, flags, service, regexp, replacement, 0L));
-    }
-
-    /**
-     * Creates SVCB record data.
-     *
-     * @param priority   service binding priority
-     * @param target     service binding target name
-     * @param parameters service binding parameter bytes
-     * @return immutable SVCB record data
-     */
-    static DnsRecordData svcb(final int priority, final String target, final byte[] parameters) {
-        return fromRecord(DnsRecord.svcb(DnsName.ROOT, priority, target, parameters, 0L));
-    }
-
-    /**
-     * Creates HTTPS record data.
-     *
-     * @param priority   service binding priority
-     * @param target     service binding target name
-     * @param parameters service binding parameter bytes
-     * @return immutable HTTPS record data
-     */
-    static DnsRecordData https(final int priority, final String target, final byte[] parameters) {
-        return fromRecord(DnsRecord.https(DnsName.ROOT, priority, target, parameters, 0L));
-    }
-
-    /**
-     * Creates SOA record data.
-     *
-     * @param primary     primary name server
-     * @param responsible responsible mailbox name
-     * @param serial      zone serial
-     * @param refresh     refresh interval
-     * @param retry       retry interval
-     * @param expire      expire interval
-     * @param minimum     negative-cache minimum
-     * @return immutable SOA record data
-     */
-    static DnsRecordData soa(
-            final String primary,
-            final String responsible,
-            final long serial,
-            final long refresh,
-            final long retry,
-            final long expire,
-            final long minimum) {
-        return fromRecord(
-                DnsRecord.soa(DnsName.ROOT, primary, responsible, serial, refresh, retry, expire, minimum, 0L));
-    }
+    byte[] wireData();
 
     /**
      * Validates and copies IP address bytes.
@@ -345,50 +389,6 @@ public interface DnsRecordData {
             throw new ValidateException(type + " record address length is invalid");
         }
         return data;
-    }
-
-    /**
-     * Returns the known DNS record type.
-     *
-     * @return known record type, or {@link DnsRecordType#UNKNOWN}
-     */
-    DnsRecordType type();
-
-    /**
-     * Returns the numeric DNS record type.
-     *
-     * @return unsigned 16-bit DNS record type code
-     */
-    int typeCode();
-
-    /**
-     * Returns a defensive copy of RDATA bytes.
-     *
-     * @return wire-format RDATA bytes
-     */
-    byte[] wireData();
-
-    /**
-     * Converts this data value into an Internet-class DNS record.
-     *
-     * @param name owner name
-     * @param ttl  unsigned 32-bit record TTL
-     * @return immutable DNS record
-     */
-    default DnsRecord toRecord(final String name, final long ttl) {
-        return toRecord(name, DnsRecord.CLASS_IN, ttl);
-    }
-
-    /**
-     * Converts this data value into a DNS record.
-     *
-     * @param name        owner name
-     * @param recordClass unsigned 16-bit record class
-     * @param ttl         unsigned 32-bit record TTL
-     * @return immutable DNS record
-     */
-    default DnsRecord toRecord(final String name, final int recordClass, final long ttl) {
-        return DnsRecord.raw(name, typeCode(), recordClass, ttl, wireData());
     }
 
     /**
@@ -415,52 +415,6 @@ public interface DnsRecordData {
         public Wire(final int typeCode, final byte[] wireData) {
             this.typeCode = DnsCodec.validateUnsignedShort(typeCode, "DNS record type");
             this.wireData = copyWireData(wireData);
-        }
-
-        /**
-         * Copies RDATA bytes after enforcing DNS RDATA size.
-         *
-         * @param wireData source RDATA
-         * @return copied RDATA
-         */
-        private static byte[] copyWireData(final byte[] wireData) {
-            if (wireData == null) {
-                throw new ValidateException("DNS record data bytes must not be null");
-            }
-            if (wireData.length > Normal._65535) {
-                throw new ValidateException("DNS record data bytes exceed 65535 bytes");
-            }
-            return Arrays.copyOf(wireData, wireData.length);
-        }
-
-        /**
-         * Returns the known DNS record type.
-         *
-         * @return known record type, or {@link DnsRecordType#UNKNOWN}
-         */
-        @Override
-        public DnsRecordType type() {
-            return DnsRecordType.fromCode(typeCode);
-        }
-
-        /**
-         * Returns the numeric DNS record type.
-         *
-         * @return unsigned 16-bit DNS record type code
-         */
-        @Override
-        public int typeCode() {
-            return typeCode;
-        }
-
-        /**
-         * Returns a defensive copy of RDATA bytes.
-         *
-         * @return wire-format RDATA bytes
-         */
-        @Override
-        public byte[] wireData() {
-            return Arrays.copyOf(wireData, wireData.length);
         }
 
         /**
@@ -501,6 +455,52 @@ public interface DnsRecordData {
         public String toString() {
             return "DnsRecordData[type=" + type() + ", typeCode=" + typeCode + ", bytes=" + wireData.length
                     + Symbol.BRACKET_RIGHT;
+        }
+
+        /**
+         * Returns the known DNS record type.
+         *
+         * @return known record type, or {@link DnsRecordType#UNKNOWN}
+         */
+        @Override
+        public DnsRecordType type() {
+            return DnsRecordType.fromCode(typeCode);
+        }
+
+        /**
+         * Returns the numeric DNS record type.
+         *
+         * @return unsigned 16-bit DNS record type code
+         */
+        @Override
+        public int typeCode() {
+            return typeCode;
+        }
+
+        /**
+         * Returns a defensive copy of RDATA bytes.
+         *
+         * @return wire-format RDATA bytes
+         */
+        @Override
+        public byte[] wireData() {
+            return Arrays.copyOf(wireData, wireData.length);
+        }
+
+        /**
+         * Copies RDATA bytes after enforcing DNS RDATA size.
+         *
+         * @param wireData source RDATA
+         * @return copied RDATA
+         */
+        private static byte[] copyWireData(final byte[] wireData) {
+            if (wireData == null) {
+                throw new ValidateException("DNS record data bytes must not be null");
+            }
+            if (wireData.length > Normal._65535) {
+                throw new ValidateException("DNS record data bytes exceed 65535 bytes");
+            }
+            return Arrays.copyOf(wireData, wireData.length);
         }
 
     }

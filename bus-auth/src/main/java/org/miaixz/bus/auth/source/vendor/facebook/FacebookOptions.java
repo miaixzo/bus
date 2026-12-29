@@ -98,13 +98,24 @@ public record FacebookOptions(Vendor.Id vendor, Vendor.Variant variant, String c
     }
 
     /**
-     * Tests one value against the Facebook Login permissions used by this identity projection.
+     * Returns a diagnostic representation without app, credential, or callback values.
      *
-     * @param value permission value
-     * @return whether the permission is supported
+     * @return redacted options description
      */
-    private static boolean scope(final String value) {
-        return "public_profile".equals(value) || "email".equals(value);
+    @Override
+    public String toString() {
+        return "FacebookOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
+                + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<FacebookOptions> type() {
+        return FacebookOptions.class;
     }
 
     /**
@@ -129,24 +140,13 @@ public record FacebookOptions(Vendor.Id vendor, Vendor.Variant variant, String c
     }
 
     /**
-     * Returns this immutable configuration implementation type.
+     * Tests one value against the Facebook Login permissions used by this identity projection.
      *
-     * @return exact Options implementation class
+     * @param value permission value
+     * @return whether the permission is supported
      */
-    @Override
-    public Class<FacebookOptions> type() {
-        return FacebookOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic representation without app, credential, or callback values.
-     *
-     * @return redacted options description
-     */
-    @Override
-    public String toString() {
-        return "FacebookOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
-                + Symbol.C_BRACKET_RIGHT;
+    private static boolean scope(final String value) {
+        return "public_profile".equals(value) || "email".equals(value);
     }
 
 }

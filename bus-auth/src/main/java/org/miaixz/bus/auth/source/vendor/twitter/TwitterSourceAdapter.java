@@ -146,218 +146,6 @@ public class TwitterSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Reads one required non-blank string member.
-     *
-     * @param object decoded object
-     * @param name   member name
-     * @return non-blank value
-     */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final String value = string(object, name);
-        if (value.isBlank()) {
-            throw new ValidateException("Twitter requires a non-blank string member");
-        }
-        return value;
-    }
-
-    /**
-     * Reads one required string member.
-     *
-     * @param object decoded object
-     * @param name   member name
-     * @return exact string value
-     */
-    private static String string(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.StringValue text)) {
-            throw new ValidateException("Twitter requires a string member");
-        }
-        return text.value();
-    }
-
-    /**
-     * Tests whether the response is the exact Twitter OAuth error shape.
-     *
-     * @param object decoded token response
-     * @return whether exactly the two documented error members are present
-     */
-    private static boolean errorMembers(final JsonValue.ObjectValue object) {
-        return object.values().size() == 2 && object.values().containsKey(OAuth2.Parameters.ERROR)
-                && object.values().containsKey(OAuth2.Parameters.ERROR_DESCRIPTION);
-    }
-
-    /**
-     * Classifies one Twitter OAuth error as an expected request rejection.
-     *
-     * @param error exact Twitter OAuth error
-     * @return whether caller or authorization state caused the error
-     */
-    private static boolean rejectedError(final String error) {
-        return "invalid_client".equals(error) || "invalid_grant".equals(error) || "invalid_request".equals(error)
-                || "access_denied".equals(error);
-    }
-
-    /**
-     * Tests one exact non-expiring or expiring Twitter token branch.
-     *
-     * @param object      decoded token response
-     * @param refreshable whether the response declares a refresh-token member
-     * @return whether the response contains exactly the selected branch members
-     */
-    private static boolean tokenMembers(final JsonValue.ObjectValue object, final boolean refreshable) {
-        final int size = refreshable ? 5 : 4;
-        return object.values().size() == size && object.values().containsKey(OAuth2.Parameters.ACCESS_TOKEN)
-                && object.values().containsKey(OAuth2.Parameters.TOKEN_TYPE)
-                && object.values().containsKey(OAuth2.Parameters.SCOPE)
-                && object.values().containsKey(OAuth2.Parameters.EXPIRES_IN)
-                && (!refreshable || object.values().containsKey(OAuth2.Parameters.REFRESH_TOKEN));
-    }
-
-    /**
-     * Constructs the mutable RFC 7617 credential bytes used only for the token request.
-     *
-     * @param clientId Twitter client identifier
-     * @param secret   caller-owned client secret
-     * @return mutable Basic credential bytes
-     */
-    private static byte[] basic(final String clientId, final char[] secret) {
-        final byte[] prefix = (clientId + Symbol.C_COLON).getBytes(Charset.UTF_8);
-        final byte[] suffix = new String(secret).getBytes(Charset.UTF_8);
-        final byte[] result = Arrays.copyOf(prefix, prefix.length + suffix.length);
-        System.arraycopy(suffix, 0, result, prefix.length, suffix.length);
-        clear(prefix);
-        clear(suffix);
-        return result;
-    }
-
-    /**
-     * Reads one required positive integral number.
-     *
-     * @param object decoded object
-     * @param name   member name
-     * @return positive exact long
-     */
-    private static long requiredPositiveLong(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.NumberValue number)) {
-            throw new ValidateException("Twitter requires a numeric member");
-        }
-        try {
-            final long result = number.value().longValueExact();
-            if (result <= 0L) {
-                throw new ValidateException("Twitter numeric member must be positive");
-            }
-            return result;
-        } catch (ArithmeticException cause) {
-            throw new ValidateException("Twitter numeric member must be integral", cause);
-        }
-    }
-
-    /**
-     * Classifies one HTTP status without copying its response body.
-     *
-     * @param status      exact status
-     * @param description safe description
-     * @param <T>         expected success type
-     * @return rejected or failed outcome
-     */
-    private static <T> Outcome<T> status(final int status, final String description) {
-        final Map<String, JsonValue> details = Map.of("status", number(status));
-        if (status == Http.Status.TOO_MANY_REQUESTS || status >= Http.Status.INTERNAL_SERVER_ERROR) {
-            return failed(
-                    status == Http.Status.TOO_MANY_REQUESTS ? ErrorCode._429 : ErrorCode._502,
-                    description,
-                    details);
-        }
-        if (status >= Http.Status.BAD_REQUEST && status < Http.Status.INTERNAL_SERVER_ERROR) {
-            return Outcome
-                    .rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(details)));
-        }
-        return failed(ErrorCode._502, description, details);
-    }
-
-    /**
-     * Creates one JSON integer.
-     *
-     * @param value integral value
-     * @return JSON number
-     */
-    private static JsonValue.NumberValue number(final long value) {
-        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
-    }
-
-    /**
-     * Creates one completed outcome stage.
-     *
-     * @param outcome completed outcome
-     * @param <T>     success type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates an expected rejection.
-     *
-     * @param description safe description
-     * @param <T>         success type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
-    }
-
-    /**
-     * Creates an operational failure without details.
-     *
-     * @param code        shared Bus error code
-     * @param description safe description
-     * @param <T>         success type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final Errors code, final String description) {
-        return failed(code, description, Map.of());
-    }
-
-    /**
-     * Creates an operational failure with safe details.
-     *
-     * @param code        shared Bus error code
-     * @param description safe description
-     * @param details     non-sensitive details
-     * @param <T>         success type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(
-            final Errors code,
-            final String description,
-            final Map<String, JsonValue> details) {
-        return Outcome.failed(new Outcome.Failure(code, description, new JsonValue.ObjectValue(details)));
-    }
-
-    /**
-     * Erases one mutable sensitive byte array.
-     *
-     * @param value bytes or {@code null}
-     */
-    private static void clear(final byte[] value) {
-        if (value != null) {
-            Arrays.fill(value, (byte) 0);
-        }
-    }
-
-    /**
-     * Returns the exact capability manifest frozen by the selected Twitter manifest.
-     *
-     * @return immutable Source authentication and OAuth authorization manifest
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
      * Routes Source authentication and standard OAuth authorization.
      *
      * @param capability exact runtime-selected capability
@@ -400,47 +188,149 @@ public class TwitterSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Builds the exact Twitter authorization redirect.
+     * Returns the exact capability manifest frozen by the selected Twitter manifest.
      *
-     * @param initiation generated state and S256 challenge
-     * @param context    immutable invocation context
-     * @param timeout    shared end-to-end timeout
-     * @return exact redirect and state correlation
+     * @return immutable Source authentication and OAuth authorization manifest
      */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
+    }
+
+    /**
+     * Runs the private token and REST profile chain under one secret lease.
+     *
+     * @param code     one-time authorization code
+     * @param verifier one-time RFC 7636 verifier
+     * @param secret   owned Client Secret lease
+     * @param timeout  shared end-to-end timeout
+     * @return verified external identity
+     */
+    private CompletionStage<Outcome<Identity>> authenticate(
+            final String code,
+            final String verifier,
+            final SecretLease secret,
             final Timeout timeout) {
-        Assert.notNull(context, "Twitter authorization context must not be null");
-        if (timeout.expired()) {
-            return completed(failed(ErrorCode._408, "Twitter authorization has no remaining timeout"));
-        }
-        try {
-            final var challenge = initiation.codeChallenge().getOrNull();
-            if (initiation.nonce().isPresent() || challenge == null || !PkceMethod.S256.equals(challenge.method())) {
-                return completed(failed(ErrorCode._500, "Twitter browser flow lacks required S256 PKCE material"));
+        return CompletableFuture.supplyAsync(() -> {
+            try (secret) {
+                return switch (token(code, verifier, secret, timeout)) {
+                    case Outcome.Succeeded<Access> success -> profile(success.value(), timeout);
+                    case Outcome.Rejected<Access> rejected -> Outcome.rejected(rejected.failure());
+                    case Outcome.Failed<Access> failed -> Outcome.failed(failed.failure());
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                };
+            } catch (RuntimeException cause) {
+                return failed(ErrorCode._502, "Twitter authentication completion failed");
             }
-            final var endpoint = variant.targets().resolve(options).authorization().getOrNull();
-            final String location = endpoint.url().newBuilder().query(OAuth2.Parameters.CLIENT_ID, options.clientId())
-                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
-                    .query(OAuth2.Parameters.SCOPE, String.join(Symbol.SPACE, options.scopes()))
-                    .query(OAuth2.Parameters.STATE, initiation.state())
-                    .query(OAuth2.Parameters.CODE_CHALLENGE, challenge.value())
-                    .query(OAuth2.Parameters.CODE_CHALLENGE_METHOD, PkceMethod.S256.value()).build().toString();
-            return completed(Outcome.succeeded(new RedirectManager.Prepared(location, initiation.state())));
-        } catch (RuntimeException cause) {
-            return completed(rejected("Twitter authorization request is invalid"));
+        }, services.executor());
+    }
+
+    /**
+     * Constructs the mutable RFC 7617 credential bytes used only for the token request.
+     *
+     * @param clientId Twitter client identifier
+     * @param secret   caller-owned client secret
+     * @return mutable Basic credential bytes
+     */
+    private static byte[] basic(final String clientId, final char[] secret) {
+        final byte[] prefix = (clientId + Symbol.C_COLON).getBytes(Charset.UTF_8);
+        final byte[] suffix = new String(secret).getBytes(Charset.UTF_8);
+        final byte[] result = Arrays.copyOf(prefix, prefix.length + suffix.length);
+        System.arraycopy(suffix, 0, result, prefix.length, suffix.length);
+        clear(prefix);
+        clear(suffix);
+        return result;
+    }
+
+    /**
+     * Validates and indexes one exact Twitter callback branch.
+     *
+     * @param callback raw inbound callback
+     * @return typed exact callback branch
+     */
+    private CallbackWire callback(final Callback.Inbound callback) {
+        Assert.notNull(callback, "Twitter callback must not be null");
+        if (callback.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(callback.requestUri())) {
+            throw new ValidateException("Twitter callback transport or target is invalid");
+        }
+        String code = null;
+        String state = null;
+        String error = null;
+        String errorDescription = null;
+        String errorUri = null;
+        for (Callback.Parameter parameter : callback.parameters()) {
+            final String value = Assert.notBlank(parameter.value(), "Twitter callback value must not be blank");
+            switch (parameter.name()) {
+                case OAuth2.Parameters.CODE -> code = unique(code, value);
+                case OAuth2.Parameters.STATE -> state = unique(state, value);
+                case OAuth2.Parameters.ERROR -> error = unique(error, value);
+                case OAuth2.Parameters.ERROR_DESCRIPTION -> errorDescription = unique(errorDescription, value);
+                case OAuth2.Parameters.ERROR_URI -> errorUri = unique(errorUri, value);
+                default -> throw new ValidateException("Twitter callback contains an unsupported parameter");
+            }
+        }
+        return new CallbackWire(code, state, error, errorDescription, errorUri);
+    }
+
+    /**
+     * Erases one mutable sensitive byte array.
+     *
+     * @param value bytes or {@code null}
+     */
+    private static void clear(final byte[] value) {
+        if (value != null) {
+            Arrays.fill(value, (byte) 0);
         }
     }
 
     /**
-     * Extracts the unique callback state.
+     * Creates one completed outcome stage.
      *
-     * @param callback raw inbound callback
-     * @return unique non-blank state
+     * @param outcome completed outcome
+     * @param <T>     success type
+     * @return completed stage
      */
-    private String state(final Callback.Inbound callback) {
-        return callback(callback).state();
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Tests whether the response is the exact Twitter OAuth error shape.
+     *
+     * @param object decoded token response
+     * @return whether exactly the two documented error members are present
+     */
+    private static boolean errorMembers(final JsonValue.ObjectValue object) {
+        return object.values().size() == 2 && object.values().containsKey(OAuth2.Parameters.ERROR)
+                && object.values().containsKey(OAuth2.Parameters.ERROR_DESCRIPTION);
+    }
+
+    /**
+     * Creates an operational failure without details.
+     *
+     * @param code        shared Bus error code
+     * @param description safe description
+     * @param <T>         success type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final Errors code, final String description) {
+        return failed(code, description, Map.of());
+    }
+
+    /**
+     * Creates an operational failure with safe details.
+     *
+     * @param code        shared Bus error code
+     * @param description safe description
+     * @param details     non-sensitive details
+     * @param <T>         success type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(
+            final Errors code,
+            final String description,
+            final Map<String, JsonValue> details) {
+        return Outcome.failed(new Outcome.Failure(code, description, new JsonValue.ObjectValue(details)));
     }
 
     /**
@@ -485,31 +375,210 @@ public class TwitterSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Runs the private token and REST profile chain under one secret lease.
+     * Creates one JSON integer.
      *
-     * @param code     one-time authorization code
-     * @param verifier one-time RFC 7636 verifier
-     * @param secret   owned Client Secret lease
-     * @param timeout  shared end-to-end timeout
+     * @param value integral value
+     * @return JSON number
+     */
+    private static JsonValue.NumberValue number(final long value) {
+        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
+    }
+
+    /**
+     * Decodes one bounded Twitter JSON object.
+     *
+     * @param response response whose body remains open
+     * @return strict implementation-neutral JSON object
+     */
+    private JsonValue.ObjectValue object(final Response response) {
+        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
+            throw new ValidateException("Twitter response must use application/json");
+        }
+        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("Twitter response root must be a JSON object");
+        }
+        return object;
+    }
+
+    /**
+     * Builds the exact Twitter authorization redirect.
+     *
+     * @param initiation generated state and S256 challenge
+     * @param context    immutable invocation context
+     * @param timeout    shared end-to-end timeout
+     * @return exact redirect and state correlation
+     */
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
+            final Context context,
+            final Timeout timeout) {
+        Assert.notNull(context, "Twitter authorization context must not be null");
+        if (timeout.expired()) {
+            return completed(failed(ErrorCode._408, "Twitter authorization has no remaining timeout"));
+        }
+        try {
+            final var challenge = initiation.codeChallenge().getOrNull();
+            if (initiation.nonce().isPresent() || challenge == null || !PkceMethod.S256.equals(challenge.method())) {
+                return completed(failed(ErrorCode._500, "Twitter browser flow lacks required S256 PKCE material"));
+            }
+            final var endpoint = variant.targets().resolve(options).authorization().getOrNull();
+            final String location = endpoint.url().newBuilder().query(OAuth2.Parameters.CLIENT_ID, options.clientId())
+                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
+                    .query(OAuth2.Parameters.SCOPE, String.join(Symbol.SPACE, options.scopes()))
+                    .query(OAuth2.Parameters.STATE, initiation.state())
+                    .query(OAuth2.Parameters.CODE_CHALLENGE, challenge.value())
+                    .query(OAuth2.Parameters.CODE_CHALLENGE_METHOD, PkceMethod.S256.value()).build().toString();
+            return completed(Outcome.succeeded(new RedirectManager.Prepared(location, initiation.state())));
+        } catch (RuntimeException cause) {
+            return completed(rejected("Twitter authorization request is invalid"));
+        }
+    }
+
+    /**
+     * Retrieves and validates the versioned Twitter current-user resource.
+     *
+     * @param access  private access-token result
+     * @param timeout shared end-to-end timeout
      * @return verified external identity
      */
-    private CompletionStage<Outcome<Identity>> authenticate(
-            final String code,
-            final String verifier,
-            final SecretLease secret,
-            final Timeout timeout) {
-        return CompletableFuture.supplyAsync(() -> {
-            try (secret) {
-                return switch (token(code, verifier, secret, timeout)) {
-                    case Outcome.Succeeded<Access> success -> profile(success.value(), timeout);
-                    case Outcome.Rejected<Access> rejected -> Outcome.rejected(rejected.failure());
-                    case Outcome.Failed<Access> failed -> Outcome.failed(failed.failure());
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                };
-            } catch (RuntimeException cause) {
-                return failed(ErrorCode._502, "Twitter authentication completion failed");
+    private Outcome<Identity> profile(final Access access, final Timeout timeout) {
+        try {
+            final var endpoint = variant.targets().resolve(options).userInfo().getOrNull();
+            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
+                    .url(endpoint.url().toString()).method(Http.Method.GET)
+                    .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
+                    .header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + access.accessToken()).execute()) {
+                if (response.code() != Http.Status.OK) {
+                    return status(response.code(), "Twitter current-user endpoint rejected or failed the request");
+                }
+                final JsonValue.ObjectValue envelope = object(response);
+                if (envelope.values().size() != 1
+                        || !(envelope.values().get("data") instanceof JsonValue.ObjectValue object)) {
+                    throw new ValidateException("Twitter profile requires the X API data envelope");
+                }
+                final String subject = requiredString(object, "id");
+                requiredString(object, "name");
+                requiredString(object, "username");
+                final Map<String, JsonValue> attributes = new LinkedHashMap<>(object.values());
+                attributes.remove("id");
+                final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
+                        new Evidence.Claim("twitter_user_id", new JsonValue.StringValue(subject), AUTHORITY,
+                                timeout.clock().now()));
+                return Outcome.succeeded(
+                        new Identity(sourceId, subject, new JsonValue.ObjectValue(attributes), List.of(evidence)));
             }
-        }, services.executor());
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Twitter current-user endpoint returned an invalid response");
+        }
+    }
+
+    /**
+     * Creates an expected rejection.
+     *
+     * @param description safe description
+     * @param <T>         success type
+     * @return rejected outcome
+     */
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
+    }
+
+    /**
+     * Classifies one Twitter OAuth error as an expected request rejection.
+     *
+     * @param error exact Twitter OAuth error
+     * @return whether caller or authorization state caused the error
+     */
+    private static boolean rejectedError(final String error) {
+        return "invalid_client".equals(error) || "invalid_grant".equals(error) || "invalid_request".equals(error)
+                || "access_denied".equals(error);
+    }
+
+    /**
+     * Reads one required positive integral number.
+     *
+     * @param object decoded object
+     * @param name   member name
+     * @return positive exact long
+     */
+    private static long requiredPositiveLong(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.NumberValue number)) {
+            throw new ValidateException("Twitter requires a numeric member");
+        }
+        try {
+            final long result = number.value().longValueExact();
+            if (result <= 0L) {
+                throw new ValidateException("Twitter numeric member must be positive");
+            }
+            return result;
+        } catch (ArithmeticException cause) {
+            throw new ValidateException("Twitter numeric member must be integral", cause);
+        }
+    }
+
+    /**
+     * Reads one required non-blank string member.
+     *
+     * @param object decoded object
+     * @param name   member name
+     * @return non-blank value
+     */
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final String value = string(object, name);
+        if (value.isBlank()) {
+            throw new ValidateException("Twitter requires a non-blank string member");
+        }
+        return value;
+    }
+
+    /**
+     * Extracts the unique callback state.
+     *
+     * @param callback raw inbound callback
+     * @return unique non-blank state
+     */
+    private String state(final Callback.Inbound callback) {
+        return callback(callback).state();
+    }
+
+    /**
+     * Classifies one HTTP status without copying its response body.
+     *
+     * @param status      exact status
+     * @param description safe description
+     * @param <T>         expected success type
+     * @return rejected or failed outcome
+     */
+    private static <T> Outcome<T> status(final int status, final String description) {
+        final Map<String, JsonValue> details = Map.of("status", number(status));
+        if (status == Http.Status.TOO_MANY_REQUESTS || status >= Http.Status.INTERNAL_SERVER_ERROR) {
+            return failed(
+                    status == Http.Status.TOO_MANY_REQUESTS ? ErrorCode._429 : ErrorCode._502,
+                    description,
+                    details);
+        }
+        if (status >= Http.Status.BAD_REQUEST && status < Http.Status.INTERNAL_SERVER_ERROR) {
+            return Outcome
+                    .rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(details)));
+        }
+        return failed(ErrorCode._502, description, details);
+    }
+
+    /**
+     * Reads one required string member.
+     *
+     * @param object decoded object
+     * @param name   member name
+     * @return exact string value
+     */
+    private static String string(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.StringValue text)) {
+            throw new ValidateException("Twitter requires a string member");
+        }
+        return text.value();
     }
 
     /**
@@ -608,87 +677,19 @@ public class TwitterSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Retrieves and validates the versioned Twitter current-user resource.
+     * Tests one exact non-expiring or expiring Twitter token branch.
      *
-     * @param access  private access-token result
-     * @param timeout shared end-to-end timeout
-     * @return verified external identity
+     * @param object      decoded token response
+     * @param refreshable whether the response declares a refresh-token member
+     * @return whether the response contains exactly the selected branch members
      */
-    private Outcome<Identity> profile(final Access access, final Timeout timeout) {
-        try {
-            final var endpoint = variant.targets().resolve(options).userInfo().getOrNull();
-            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
-                    .url(endpoint.url().toString()).method(Http.Method.GET)
-                    .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
-                    .header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + access.accessToken()).execute()) {
-                if (response.code() != Http.Status.OK) {
-                    return status(response.code(), "Twitter current-user endpoint rejected or failed the request");
-                }
-                final JsonValue.ObjectValue envelope = object(response);
-                if (envelope.values().size() != 1
-                        || !(envelope.values().get("data") instanceof JsonValue.ObjectValue object)) {
-                    throw new ValidateException("Twitter profile requires the X API data envelope");
-                }
-                final String subject = requiredString(object, "id");
-                requiredString(object, "name");
-                requiredString(object, "username");
-                final Map<String, JsonValue> attributes = new LinkedHashMap<>(object.values());
-                attributes.remove("id");
-                final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
-                        new Evidence.Claim("twitter_user_id", new JsonValue.StringValue(subject), AUTHORITY,
-                                timeout.clock().now()));
-                return Outcome.succeeded(
-                        new Identity(sourceId, subject, new JsonValue.ObjectValue(attributes), List.of(evidence)));
-            }
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Twitter current-user endpoint returned an invalid response");
-        }
-    }
-
-    /**
-     * Validates one public standard authorization request.
-     *
-     * @param request standard OAuth authorization request
-     * @return whether every registered value and S256 field is exact
-     */
-    private boolean valid(final AuthorizationRequest request) {
-        final Scope scope = request.scope().getOrNull();
-        return ResponseType.CODE.equals(request.responseType()) && options.clientId().equals(request.clientId())
-                && options.redirectUri().equals(request.redirectUri()) && scope != null
-                && options.scopes().equals(scope.values()) && request.state().isPresent()
-                && request.codeChallenge().isPresent()
-                && PkceMethod.S256.value().equals(request.codeChallengeMethod().getOrNull())
-                && request.extensions().values().isEmpty();
-    }
-
-    /**
-     * Validates and indexes one exact Twitter callback branch.
-     *
-     * @param callback raw inbound callback
-     * @return typed exact callback branch
-     */
-    private CallbackWire callback(final Callback.Inbound callback) {
-        Assert.notNull(callback, "Twitter callback must not be null");
-        if (callback.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(callback.requestUri())) {
-            throw new ValidateException("Twitter callback transport or target is invalid");
-        }
-        String code = null;
-        String state = null;
-        String error = null;
-        String errorDescription = null;
-        String errorUri = null;
-        for (Callback.Parameter parameter : callback.parameters()) {
-            final String value = Assert.notBlank(parameter.value(), "Twitter callback value must not be blank");
-            switch (parameter.name()) {
-                case OAuth2.Parameters.CODE -> code = unique(code, value);
-                case OAuth2.Parameters.STATE -> state = unique(state, value);
-                case OAuth2.Parameters.ERROR -> error = unique(error, value);
-                case OAuth2.Parameters.ERROR_DESCRIPTION -> errorDescription = unique(errorDescription, value);
-                case OAuth2.Parameters.ERROR_URI -> errorUri = unique(errorUri, value);
-                default -> throw new ValidateException("Twitter callback contains an unsupported parameter");
-            }
-        }
-        return new CallbackWire(code, state, error, errorDescription, errorUri);
+    private static boolean tokenMembers(final JsonValue.ObjectValue object, final boolean refreshable) {
+        final int size = refreshable ? 5 : 4;
+        return object.values().size() == size && object.values().containsKey(OAuth2.Parameters.ACCESS_TOKEN)
+                && object.values().containsKey(OAuth2.Parameters.TOKEN_TYPE)
+                && object.values().containsKey(OAuth2.Parameters.SCOPE)
+                && object.values().containsKey(OAuth2.Parameters.EXPIRES_IN)
+                && (!refreshable || object.values().containsKey(OAuth2.Parameters.REFRESH_TOKEN));
     }
 
     /**
@@ -706,20 +707,19 @@ public class TwitterSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Decodes one bounded Twitter JSON object.
+     * Validates one public standard authorization request.
      *
-     * @param response response whose body remains open
-     * @return strict implementation-neutral JSON object
+     * @param request standard OAuth authorization request
+     * @return whether every registered value and S256 field is exact
      */
-    private JsonValue.ObjectValue object(final Response response) {
-        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
-            throw new ValidateException("Twitter response must use application/json");
-        }
-        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("Twitter response root must be a JSON object");
-        }
-        return object;
+    private boolean valid(final AuthorizationRequest request) {
+        final Scope scope = request.scope().getOrNull();
+        return ResponseType.CODE.equals(request.responseType()) && options.clientId().equals(request.clientId())
+                && options.redirectUri().equals(request.redirectUri()) && scope != null
+                && options.scopes().equals(scope.values()) && request.state().isPresent()
+                && request.codeChallenge().isPresent()
+                && PkceMethod.S256.value().equals(request.codeChallengeMethod().getOrNull())
+                && request.extensions().values().isEmpty();
     }
 
     /**

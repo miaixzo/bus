@@ -71,36 +71,6 @@ public final class DiskHostMetrics implements MetricBinder {
     }
 
     /**
-     * Creates disk attributes for one direction.
-     *
-     * @param device    disk device
-     * @param direction I/O direction
-     * @return immutable disk attributes
-     */
-    private static Attributes attributes(String device, String direction) {
-        return Attributes.builder().put(DEVICE, device).put(DIRECTION, direction).build();
-    }
-
-    /**
-     * Creates a descriptor in the Bus instrumentation scope.
-     *
-     * @param name       metric name
-     * @param kind       instrument kind
-     * @param number     numeric representation
-     * @param unit       metric unit
-     * @param attributes ordered attribute schema
-     * @return metric descriptor
-     */
-    private static MetricDescriptor descriptor(
-            String name,
-            InstrumentKind kind,
-            NumberKind number,
-            String unit,
-            List<AttributeDescriptor<?>> attributes) {
-        return MetricDescriptor.of(name, kind, number, unit, Normal.EMPTY, attributes);
-    }
-
-    /**
      * Binds this {@code DiskHostMetrics} to the given provider.
      *
      * @param provider the provider
@@ -185,6 +155,36 @@ public final class DiskHostMetrics implements MetricBinder {
             registrations.close();
             registrations = null;
         }
+    }
+
+    /**
+     * Creates disk attributes for one direction.
+     *
+     * @param device    disk device
+     * @param direction I/O direction
+     * @return immutable disk attributes
+     */
+    private static Attributes attributes(String device, String direction) {
+        return Attributes.builder().put(DEVICE, device).put(DIRECTION, direction).build();
+    }
+
+    /**
+     * Creates a descriptor in the Bus instrumentation scope.
+     *
+     * @param name       metric name
+     * @param kind       instrument kind
+     * @param number     numeric representation
+     * @param unit       metric unit
+     * @param attributes ordered attribute schema
+     * @return metric descriptor
+     */
+    private static MetricDescriptor descriptor(
+            String name,
+            InstrumentKind kind,
+            NumberKind number,
+            String unit,
+            List<AttributeDescriptor<?>> attributes) {
+        return MetricDescriptor.of(name, kind, number, unit, Normal.EMPTY, attributes);
     }
 
 }

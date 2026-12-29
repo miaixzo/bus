@@ -43,14 +43,103 @@ public class Sysfs {
     }
 
     /**
-     * Query the vendor from sysfs
+     * Query the bios description from sysfs
      *
-     * @return The vendor if available, null otherwise
+     * @return The bios description if available, null otherwise
      */
-    public static String querySystemVendor() {
-        final String sysVendor = Builder.getStringFromFile(SysPath.DMI_ID + "sys_vendor").trim();
-        if (!sysVendor.isEmpty()) {
-            return sysVendor;
+    public static String queryBiosDescription() {
+        final String modalias = Builder.getStringFromFile(SysPath.DMI_ID + "modalias").trim();
+        if (!modalias.isEmpty()) {
+            return modalias;
+        }
+        return null;
+    }
+
+    /**
+     * Query the bios release date from sysfs
+     *
+     * @return The bios release date if available, null otherwise
+     */
+    public static String queryBiosReleaseDate() {
+        final String biosDate = Builder.getStringFromFile(SysPath.DMI_ID + "bios_date").trim();
+        if (!biosDate.isEmpty()) {
+            return Parsing.parseMmDdYyyyToYyyyMmDD(biosDate);
+        }
+        return null;
+    }
+
+    /**
+     * Query the bios vendor from sysfs
+     *
+     * @return The bios vendor if available, null otherwise
+     */
+    public static String queryBiosVendor() {
+        return parseBiosVendor(Builder.getStringFromFile(SysPath.DMI_ID + "bios_vendor"));
+    }
+
+    /**
+     * Query the bios version from sysfs
+     *
+     * @param biosRevision A revision string to append
+     * @return The bios version if available, null otherwise
+     */
+    public static String queryBiosVersion(String biosRevision) {
+        final String biosVersion = Builder.getStringFromFile(SysPath.DMI_ID + "bios_version").trim();
+        if (!biosVersion.isEmpty()) {
+            return biosVersion + (StringKit.isBlank(biosRevision) ? Normal.EMPTY
+                    : " (revision " + biosRevision + Symbol.PARENTHESE_RIGHT);
+        }
+        return null;
+    }
+
+    /**
+     * Query the board model from sysfs
+     *
+     * @return The board model if available, null otherwise
+     */
+    public static String queryBoardModel() {
+        final String boardName = Builder.getStringFromFile(SysPath.DMI_ID + "board_name").trim();
+        if (!boardName.isEmpty()) {
+            return boardName;
+        }
+        return null;
+    }
+
+    /**
+     * Query the board serial number from sysfs
+     *
+     * @return The board serial number if available, null otherwise
+     */
+    public static String queryBoardSerial() {
+        final String boardSerial = Builder.getStringFromFile(SysPath.DMI_ID + "board_serial").trim();
+        if (!boardSerial.isEmpty()) {
+            return boardSerial;
+        }
+        return null;
+    }
+
+    /**
+     * Query the board vendor from sysfs
+     *
+     * @return The board vendor if available, null otherwise
+     */
+    public static String queryBoardVendor() {
+        final String boardVendor = Builder.getStringFromFile(SysPath.DMI_ID + "board_vendor").trim();
+        if (!boardVendor.isEmpty()) {
+            return boardVendor;
+        }
+        return null;
+    }
+
+    /**
+     * Query the board version from sysfs
+     *
+     * @return The board version if available, null otherwise
+     */
+    public static String queryBoardVersion() {
+        final String boardVersion = Builder.getStringFromFile(SysPath.DMI_ID + "board_version").trim();
+        if (!boardVersion.isEmpty()) {
+            return boardVersion;
         }
         return null;
     }
@@ -92,6 +181,19 @@ public class Sysfs {
     }
 
     /**
+     * Query the vendor from sysfs
+     *
+     * @return The vendor if available, null otherwise
+     */
+    public static String querySystemVendor() {
+        final String sysVendor = Builder.getStringFromFile(SysPath.DMI_ID + "sys_vendor").trim();
+        if (!sysVendor.isEmpty()) {
+            return sysVendor;
+        }
+        return null;
+    }
+
+    /**
      * Query the UUID from sysfs
      *
      * @return The UUID if available, null otherwise
@@ -107,67 +209,6 @@ public class Sysfs {
     }
 
     /**
-     * Query the board vendor from sysfs
-     *
-     * @return The board vendor if available, null otherwise
-     */
-    public static String queryBoardVendor() {
-        final String boardVendor = Builder.getStringFromFile(SysPath.DMI_ID + "board_vendor").trim();
-        if (!boardVendor.isEmpty()) {
-            return boardVendor;
-        }
-        return null;
-    }
-
-    /**
-     * Query the board model from sysfs
-     *
-     * @return The board model if available, null otherwise
-     */
-    public static String queryBoardModel() {
-        final String boardName = Builder.getStringFromFile(SysPath.DMI_ID + "board_name").trim();
-        if (!boardName.isEmpty()) {
-            return boardName;
-        }
-        return null;
-    }
-
-    /**
-     * Query the board version from sysfs
-     *
-     * @return The board version if available, null otherwise
-     */
-    public static String queryBoardVersion() {
-        final String boardVersion = Builder.getStringFromFile(SysPath.DMI_ID + "board_version").trim();
-        if (!boardVersion.isEmpty()) {
-            return boardVersion;
-        }
-        return null;
-    }
-
-    /**
-     * Query the board serial number from sysfs
-     *
-     * @return The board serial number if available, null otherwise
-     */
-    public static String queryBoardSerial() {
-        final String boardSerial = Builder.getStringFromFile(SysPath.DMI_ID + "board_serial").trim();
-        if (!boardSerial.isEmpty()) {
-            return boardSerial;
-        }
-        return null;
-    }
-
-    /**
-     * Query the bios vendor from sysfs
-     *
-     * @return The bios vendor if available, null otherwise
-     */
-    public static String queryBiosVendor() {
-        return parseBiosVendor(Builder.getStringFromFile(SysPath.DMI_ID + "bios_vendor"));
-    }
-
-    /**
      * Parses the contents of the sysfs {@code bios_vendor} file.
      *
      * @param biosVendor the file contents
@@ -176,47 +217,6 @@ public class Sysfs {
     static String parseBiosVendor(String biosVendor) {
         final String trimmed = biosVendor.trim();
         return trimmed.isEmpty() ? null : trimmed;
-    }
-
-    /**
-     * Query the bios description from sysfs
-     *
-     * @return The bios description if available, null otherwise
-     */
-    public static String queryBiosDescription() {
-        final String modalias = Builder.getStringFromFile(SysPath.DMI_ID + "modalias").trim();
-        if (!modalias.isEmpty()) {
-            return modalias;
-        }
-        return null;
-    }
-
-    /**
-     * Query the bios version from sysfs
-     *
-     * @param biosRevision A revision string to append
-     * @return The bios version if available, null otherwise
-     */
-    public static String queryBiosVersion(String biosRevision) {
-        final String biosVersion = Builder.getStringFromFile(SysPath.DMI_ID + "bios_version").trim();
-        if (!biosVersion.isEmpty()) {
-            return biosVersion + (StringKit.isBlank(biosRevision) ? Normal.EMPTY
-                    : " (revision " + biosRevision + Symbol.PARENTHESE_RIGHT);
-        }
-        return null;
-    }
-
-    /**
-     * Query the bios release date from sysfs
-     *
-     * @return The bios release date if available, null otherwise
-     */
-    public static String queryBiosReleaseDate() {
-        final String biosDate = Builder.getStringFromFile(SysPath.DMI_ID + "bios_date").trim();
-        if (!biosDate.isEmpty()) {
-            return Parsing.parseMmDdYyyyToYyyyMmDD(biosDate);
-        }
-        return null;
     }
 
 }

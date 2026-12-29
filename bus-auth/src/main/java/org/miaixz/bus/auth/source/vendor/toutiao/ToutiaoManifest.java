@@ -156,6 +156,51 @@ public class ToutiaoManifest implements VendorManifest<ToutiaoOptions> {
     }
 
     /**
+     * Returns non-sensitive Toutiao presentation metadata.
+     *
+     * @return immutable Toutiao management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Toutiao", "Toutiao account authorization", "toutiao");
+    }
+
+    /**
+     * Resolves the exact default Toutiao manifest.
+     *
+     * @param variant requested Toutiao variant
+     * @return immutable default manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (!DEFAULT.equals(variant)) {
+            throw new ValidateException("Toutiao Vendor variant is not supported");
+        }
+        return VARIANT;
+    }
+
+    /**
+     * Returns the sole supported Toutiao variant.
+     *
+     * @return immutable single-element manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable Toutiao routing identifier.
+     *
+     * @return Toutiao platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Creates one exact Toutiao deviation declaration.
      *
      * @param operation    affected public or Source operation
@@ -177,51 +222,6 @@ public class ToutiaoManifest implements VendorManifest<ToutiaoOptions> {
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
                 method, enveloped);
-    }
-
-    /**
-     * Returns the stable Toutiao routing identifier.
-     *
-     * @return Toutiao platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Toutiao presentation metadata.
-     *
-     * @return immutable Toutiao management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Toutiao", "Toutiao account authorization", "toutiao");
-    }
-
-    /**
-     * Returns the sole supported Toutiao variant.
-     *
-     * @return immutable single-element manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Resolves the exact default Toutiao manifest.
-     *
-     * @param variant requested Toutiao variant
-     * @return immutable default manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (!DEFAULT.equals(variant)) {
-            throw new ValidateException("Toutiao Vendor variant is not supported");
-        }
-        return VARIANT;
     }
 
 }

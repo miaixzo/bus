@@ -34,13 +34,6 @@ import org.miaixz.bus.extra.json.JsonValue;
 public interface AuthorizationResponse {
 
     /**
-     * Returns the exact request state carried by either response variant.
-     *
-     * @return optional state parameter
-     */
-    Optional<String> state();
-
-    /**
      * Returns registered extension parameters not represented by the concrete response components.
      *
      * @return immutable extension parameters
@@ -66,5 +59,12 @@ public interface AuthorizationResponse {
         final JsonValue value = extensions().values().get(OAuth2.Parameters.SCOPE);
         return value instanceof JsonValue.StringValue text ? Optional.of(Scope.parse(text.value())) : Optional.empty();
     }
+
+    /**
+     * Returns the exact request state carried by either response variant.
+     *
+     * @return optional state parameter
+     */
+    Optional<String> state();
 
 }

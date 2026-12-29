@@ -37,47 +37,6 @@ import org.miaixz.bus.fabric.Payload;
 public interface Body extends AutoCloseable {
 
     /**
-     * Returns the body payload.
-     *
-     * @return non-null payload backing this body
-     */
-    Payload payload();
-
-    /**
-     * Returns the body media type.
-     *
-     * @return media metadata associated with the payload
-     */
-    MediaType media();
-
-    /**
-     * Returns the body length.
-     *
-     * @return payload length in bytes, or {@code -1} when unknown
-     */
-    default long length() {
-        return payload().length();
-    }
-
-    /**
-     * Returns whether this body can be read more than once.
-     *
-     * @return {@code true} when the backing payload can open more than one source
-     */
-    default boolean repeatable() {
-        return payload().repeatable();
-    }
-
-    /**
-     * Opens the body source.
-     *
-     * @return source opened by the backing payload
-     */
-    default Source source() {
-        return payload().source();
-    }
-
-    /**
      * Materializes all body bytes using {@link Normal#MEBI_64} as the safety threshold.
      *
      * @return newly materialized body bytes
@@ -99,6 +58,63 @@ public interface Body extends AutoCloseable {
      */
     default byte[] bytes(final long maxBytes) {
         return Payload.materialize(payload(), maxBytes, "Body.bytes(long)");
+    }
+
+    /**
+     * Closes the backing payload when it implements {@link AutoCloseable}; otherwise performs no work.
+     *
+     * @throws InternalException if the closeable payload reports an exception
+     */
+    @Override
+    default void close() {
+        if (payload() instanceof AutoCloseable closeable) {
+            try {
+                closeable.close();
+            } catch (final Exception e) {
+                throw new InternalException("Unable to close body payload", e);
+            }
+        }
+    }
+
+    /**
+     * Returns the body length.
+     *
+     * @return payload length in bytes, or {@code -1} when unknown
+     */
+    default long length() {
+        return payload().length();
+    }
+
+    /**
+     * Returns the body media type.
+     *
+     * @return media metadata associated with the payload
+     */
+    MediaType media();
+
+    /**
+     * Returns the body payload.
+     *
+     * @return non-null payload backing this body
+     */
+    Payload payload();
+
+    /**
+     * Returns whether this body can be read more than once.
+     *
+     * @return {@code true} when the backing payload can open more than one source
+     */
+    default boolean repeatable() {
+        return payload().repeatable();
+    }
+
+    /**
+     * Opens the body source.
+     *
+     * @return source opened by the backing payload
+     */
+    default Source source() {
+        return payload().source();
     }
 
     /**
@@ -125,22 +141,6 @@ public interface Body extends AutoCloseable {
     default String text(final Charset charset, final long maxBytes) {
         return new String(bytes(maxBytes),
                 Assert.notNull(charset, () -> new ValidateException("Charset must not be null")));
-    }
-
-    /**
-     * Closes the backing payload when it implements {@link AutoCloseable}; otherwise performs no work.
-     *
-     * @throws InternalException if the closeable payload reports an exception
-     */
-    @Override
-    default void close() {
-        if (payload() instanceof AutoCloseable closeable) {
-            try {
-                closeable.close();
-            } catch (final Exception e) {
-                throw new InternalException("Unable to close body payload", e);
-            }
-        }
     }
 
 }

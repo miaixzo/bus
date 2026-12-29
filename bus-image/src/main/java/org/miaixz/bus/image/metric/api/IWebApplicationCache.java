@@ -30,6 +30,29 @@ import org.miaixz.bus.image.metric.WebApplication;
 public interface IWebApplicationCache {
 
     /**
+     * Executes the clear operation.
+     */
+    void clear();
+
+    /**
+     * Finds the web application.
+     *
+     * @param name the name.
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    WebApplication findWebApplication(String name) throws InternalException;
+
+    /**
+     * Executes the get operation.
+     *
+     * @param aet the aet.
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    WebApplication get(String aet) throws InternalException;
+
+    /**
      * Gets the stale timeout.
      *
      * @return the stale timeout.
@@ -42,28 +65,5 @@ public interface IWebApplicationCache {
      * @param staleTimeout the stale timeout.
      */
     void setStaleTimeout(int staleTimeout);
-
-    /**
-     * Executes the clear operation.
-     */
-    void clear();
-
-    /**
-     * Executes the get operation.
-     *
-     * @param aet the aet.
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    WebApplication get(String aet) throws InternalException;
-
-    /**
-     * Finds the web application.
-     *
-     * @param name the name.
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    WebApplication findWebApplication(String name) throws InternalException;
 
 }

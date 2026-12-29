@@ -61,6 +61,23 @@ public final class ThrowableNormalizer {
     }
 
     /**
+     * Finds a diagnostic cause for a legacy compatibility mapping.
+     *
+     * @param causes bounded chain
+     * @param type   expected cause type
+     * @param <T>    expected cause type
+     * @return first matching cause, or {@code null}
+     */
+    public static <T extends Throwable> T find(List<Throwable> causes, Class<T> type) {
+        for (Throwable cause : causes) {
+            if (type.isInstance(cause)) {
+                return type.cast(cause);
+            }
+        }
+        return null;
+    }
+
+    /**
      * Selects the first non-transparent failure, preserving an empty or malformed wrapper.
      *
      * @param failure original failure
@@ -79,34 +96,6 @@ public final class ThrowableNormalizer {
             current = causeOf(current);
         }
         return failure;
-    }
-
-    /**
-     * Finds a diagnostic cause for a legacy compatibility mapping.
-     *
-     * @param causes bounded chain
-     * @param type   expected cause type
-     * @param <T>    expected cause type
-     * @return first matching cause, or {@code null}
-     */
-    public static <T extends Throwable> T find(List<Throwable> causes, Class<T> type) {
-        for (Throwable cause : causes) {
-            if (type.isInstance(cause)) {
-                return type.cast(cause);
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Identifies wrappers that expose their causes as the primary failure.
-     *
-     * @param failure candidate exception, possibly null
-     * @return whether the wrapper is transparent
-     */
-    private static boolean transparent(Throwable failure) {
-        return failure instanceof CompletionException || failure instanceof ExecutionException
-                || failure instanceof InvocationTargetException || failure instanceof UndeclaredThrowableException;
     }
 
     /**
@@ -132,6 +121,17 @@ public final class ThrowableNormalizer {
         } catch (RuntimeException malformed) {
             return null;
         }
+    }
+
+    /**
+     * Identifies wrappers that expose their causes as the primary failure.
+     *
+     * @param failure candidate exception, possibly null
+     * @return whether the wrapper is transparent
+     */
+    private static boolean transparent(Throwable failure) {
+        return failure instanceof CompletionException || failure instanceof ExecutionException
+                || failure instanceof InvocationTargetException || failure instanceof UndeclaredThrowableException;
     }
 
 }

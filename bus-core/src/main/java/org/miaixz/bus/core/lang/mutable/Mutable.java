@@ -40,6 +40,24 @@ import org.miaixz.bus.core.lang.Optional;
 public interface Mutable<T> {
 
     /**
+     * Gets the wrapped value.
+     *
+     * @return The wrapped value.
+     */
+    T get();
+
+    /**
+     * Applies an operator to the wrapped value and updates it.
+     *
+     * @param operator The operator to apply.
+     * @return This mutable object.
+     */
+    default Mutable<T> map(final UnaryOperatorX<T> operator) {
+        set(operator.apply(get()));
+        return this;
+    }
+
+    /**
      * Creates a new {@link MutableBoolean} object.
      *
      * @param value The initial value.
@@ -121,31 +139,6 @@ public interface Mutable<T> {
     }
 
     /**
-     * Gets the wrapped value.
-     *
-     * @return The wrapped value.
-     */
-    T get();
-
-    /**
-     * Sets the wrapped value.
-     *
-     * @param value The new value.
-     */
-    void set(T value);
-
-    /**
-     * Applies an operator to the wrapped value and updates it.
-     *
-     * @param operator The operator to apply.
-     * @return This mutable object.
-     */
-    default Mutable<T> map(final UnaryOperatorX<T> operator) {
-        set(operator.apply(get()));
-        return this;
-    }
-
-    /**
      * Performs an action on the wrapped value.
      *
      * @param consumer The action to perform.
@@ -157,6 +150,13 @@ public interface Mutable<T> {
     }
 
     /**
+     * Sets the wrapped value.
+     *
+     * @param value The new value.
+     */
+    void set(T value);
+
+    /**
      * Tests if the wrapped value satisfies a predicate.
      *
      * @param predicate The predicate to apply.
@@ -164,15 +164,6 @@ public interface Mutable<T> {
      */
     default boolean test(final PredicateX<T> predicate) {
         return predicate.test(get());
-    }
-
-    /**
-     * Gets the value and wraps it in an {@link Optional}.
-     *
-     * @return An {@link Optional} containing the value.
-     */
-    default Optional<T> toOpt() {
-        return to(Optional::ofNullable);
     }
 
     /**
@@ -186,6 +177,15 @@ public interface Mutable<T> {
     default <R> R to(final FunctionX<T, R> function) {
         Objects.requireNonNull(function);
         return function.apply(get());
+    }
+
+    /**
+     * Gets the value and wraps it in an {@link Optional}.
+     *
+     * @return An {@link Optional} containing the value.
+     */
+    default Optional<T> toOpt() {
+        return to(Optional::ofNullable);
     }
 
 }

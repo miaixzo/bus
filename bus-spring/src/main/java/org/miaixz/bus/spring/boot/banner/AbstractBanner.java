@@ -73,28 +73,17 @@ public abstract class AbstractBanner implements Banner {
     }
 
     /**
-     * Initializes the banner by attempting to load it from the specified resource location. If loading fails, it falls
-     * back to the default banner text.
+     * Writes the resolved banner text to Spring Boot's output stream.
+     *
+     * @param environment application environment
+     * @param sourceClass application source class
+     * @param out         banner output stream
      */
-    protected void initialize() {
-        InputStream inputStream = null;
-        String bannerText = null;
-        try {
-            if (null != resourceLocation) {
-                inputStream = resourceClass.getResourceAsStream(resourceLocation);
-                if (inputStream != null) {
-                    bannerText = IoKit.readUtf8(IoKit.toBuffered(inputStream));
-                }
-            }
-        } catch (Exception e) {
-            // Log the exception if necessary, but don't rethrow to allow startup to continue
-        } finally {
-            banner = printBanner(bannerText);
-
-            if (null != inputStream) {
-                IoKit.close(inputStream);
-            }
-        }
+    @Override
+    public void printBanner(Environment environment, Class<?> sourceClass, PrintStream out) {
+        out.println();
+        out.println(printBanner(null));
+        out.println();
     }
 
     /**
@@ -120,17 +109,28 @@ public abstract class AbstractBanner implements Banner {
     }
 
     /**
-     * Writes the resolved banner text to Spring Boot's output stream.
-     *
-     * @param environment application environment
-     * @param sourceClass application source class
-     * @param out         banner output stream
+     * Initializes the banner by attempting to load it from the specified resource location. If loading fails, it falls
+     * back to the default banner text.
      */
-    @Override
-    public void printBanner(Environment environment, Class<?> sourceClass, PrintStream out) {
-        out.println();
-        out.println(printBanner(null));
-        out.println();
+    protected void initialize() {
+        InputStream inputStream = null;
+        String bannerText = null;
+        try {
+            if (null != resourceLocation) {
+                inputStream = resourceClass.getResourceAsStream(resourceLocation);
+                if (inputStream != null) {
+                    bannerText = IoKit.readUtf8(IoKit.toBuffered(inputStream));
+                }
+            }
+        } catch (Exception e) {
+            // Log the exception if necessary, but don't rethrow to allow startup to continue
+        } finally {
+            banner = printBanner(bannerText);
+
+            if (null != inputStream) {
+                IoKit.close(inputStream);
+            }
+        }
     }
 
     /**

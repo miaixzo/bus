@@ -59,14 +59,63 @@ public final class CallerValidator {
     }
 
     /**
-     * Checks that at most one Authorization or API key header is present across all supported names. A supplied header
-     * must contain exactly one non-null value without commas.
+     * Checks a required identity against the selected subject and forwarding constraints.
      *
-     * @param headers original multi-value headers
-     * @throws IllegalArgumentException if authentication fields are ambiguous
+     * @param caller       verified caller, or null when verification supplied no identity
+     * @param subjects     permitted immediate subjects, or an empty set for no additional restriction
+     * @param origins      permitted original callers, or an empty set for no additional restriction
+     * @param requireAsset whether a verified asset claim is required
+     * @return whether the verified caller meets every supplied constraint
      */
-    public static void validate(Map<String, ? extends List<String>> headers) {
-        AccessRequest.single(headers, name -> BearerResolver.INSTANCE.supports(name) || isApiKeyHeader(name));
+    public static boolean matches(Verified caller, Set<String> subjects, Set<String> origins, boolean requireAsset) {
+        return caller != null && caller.subject() != null && !caller.subject().isBlank()
+                && (subjects.isEmpty() || subjects.contains(caller.subject()))
+                && (origins.isEmpty() || caller.origin() != null && origins.contains(caller.origin()))
+                && (!requireAsset || caller.asset() != null && !caller.asset().isBlank());
+    }
+
+    /**
+     * Checks the subject and audience of a direct service call.
+     *
+     * @param caller  verified service identity
+     * @param service expected subject and audience
+     * @return whether the caller is that service without a forwarded origin
+     */
+    public static boolean matchesDirect(Verified caller, String service) {
+        return caller != null && service != null && service.equals(caller.subject())
+                && service.equals(caller.audience()) && caller.origin() == null;
+    }
+
+    /**
+     * Checks whether the verified original caller matches the expected application code.
+     *
+     * @param caller         verified caller, or null when no identity was established
+     * @param expectedOrigin trusted application code selected by the operation
+     * @return whether the verified origin equals the expected code
+     */
+    public static boolean matchesOrigin(Verified caller, String expectedOrigin) {
+        return caller != null && expectedOrigin != null && !expectedOrigin.isBlank()
+                && expectedOrigin.equals(caller.origin());
+    }
+
+    /**
+     * Resolves a credential for request signing without applying authentication length limits. If Bearer is disabled or
+     * cannot be parsed, an enabled API key may be used. For authentication, use
+     * {@link #select(Map, boolean, boolean, int, int)}.
+     *
+     * @param headers       client request headers
+     * @param bearerEnabled whether to read the Bearer channel
+     * @param apiKeyEnabled whether to read the API key channel
+     * @return the resolved credential, or {@code null} if neither enabled channel provides one
+     */
+    public static Http.Auth.Credential resolve(Map<String, ?> headers, boolean bearerEnabled, boolean apiKeyEnabled) {
+        if (bearerEnabled && apiKeyEnabled) {
+            return Http.Auth.credential(headers);
+        }
+        if (bearerEnabled) {
+            return Http.Auth.bearerCredential(headers);
+        }
+        return apiKeyEnabled ? Http.Auth.apiKeyCredential(headers) : null;
     }
 
     /**
@@ -119,26 +168,6 @@ public final class CallerValidator {
     }
 
     /**
-     * Resolves a credential for request signing without applying authentication length limits. If Bearer is disabled or
-     * cannot be parsed, an enabled API key may be used. For authentication, use
-     * {@link #select(Map, boolean, boolean, int, int)}.
-     *
-     * @param headers       client request headers
-     * @param bearerEnabled whether to read the Bearer channel
-     * @param apiKeyEnabled whether to read the API key channel
-     * @return the resolved credential, or {@code null} if neither enabled channel provides one
-     */
-    public static Http.Auth.Credential resolve(Map<String, ?> headers, boolean bearerEnabled, boolean apiKeyEnabled) {
-        if (bearerEnabled && apiKeyEnabled) {
-            return Http.Auth.credential(headers);
-        }
-        if (bearerEnabled) {
-            return Http.Auth.bearerCredential(headers);
-        }
-        return apiKeyEnabled ? Http.Auth.apiKeyCredential(headers) : null;
-    }
-
-    /**
      * Prefers a credential already selected by the caller to the original Bearer header.
      *
      * @param selected credential already attached to the request, if present
@@ -150,43 +179,14 @@ public final class CallerValidator {
     }
 
     /**
-     * Checks a required identity against the selected subject and forwarding constraints.
+     * Checks that at most one Authorization or API key header is present across all supported names. A supplied header
+     * must contain exactly one non-null value without commas.
      *
-     * @param caller       verified caller, or null when verification supplied no identity
-     * @param subjects     permitted immediate subjects, or an empty set for no additional restriction
-     * @param origins      permitted original callers, or an empty set for no additional restriction
-     * @param requireAsset whether a verified asset claim is required
-     * @return whether the verified caller meets every supplied constraint
+     * @param headers original multi-value headers
+     * @throws IllegalArgumentException if authentication fields are ambiguous
      */
-    public static boolean matches(Verified caller, Set<String> subjects, Set<String> origins, boolean requireAsset) {
-        return caller != null && caller.subject() != null && !caller.subject().isBlank()
-                && (subjects.isEmpty() || subjects.contains(caller.subject()))
-                && (origins.isEmpty() || caller.origin() != null && origins.contains(caller.origin()))
-                && (!requireAsset || caller.asset() != null && !caller.asset().isBlank());
-    }
-
-    /**
-     * Checks whether the verified original caller matches the expected application code.
-     *
-     * @param caller         verified caller, or null when no identity was established
-     * @param expectedOrigin trusted application code selected by the operation
-     * @return whether the verified origin equals the expected code
-     */
-    public static boolean matchesOrigin(Verified caller, String expectedOrigin) {
-        return caller != null && expectedOrigin != null && !expectedOrigin.isBlank()
-                && expectedOrigin.equals(caller.origin());
-    }
-
-    /**
-     * Checks the subject and audience of a direct service call.
-     *
-     * @param caller  verified service identity
-     * @param service expected subject and audience
-     * @return whether the caller is that service without a forwarded origin
-     */
-    public static boolean matchesDirect(Verified caller, String service) {
-        return caller != null && service != null && service.equals(caller.subject())
-                && service.equals(caller.audience()) && caller.origin() == null;
+    public static void validate(Map<String, ? extends List<String>> headers) {
+        AccessRequest.single(headers, name -> BearerResolver.INSTANCE.supports(name) || isApiKeyHeader(name));
     }
 
 }

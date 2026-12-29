@@ -57,11 +57,23 @@ public class NativeRatePair implements RatePair {
     }
 
     /**
-     * Record one successful event into total and success meters.
+     * Returns error.oneMinuteRate() / total.oneMinuteRate(); 0.0 if no events.
+     *
+     * @return one-minute error fraction, or zero when no events have been recorded
      */
     @Override
-    public void recordSuccess() {
-        delegate.recordSuccess();
+    public double errorRate() {
+        return delegate.errorRate();
+    }
+
+    /**
+     * Returns the error-only meter.
+     *
+     * @return meter tracking errors
+     */
+    @Override
+    public Meter errors() {
+        return delegate.errors();
     }
 
     /**
@@ -73,13 +85,21 @@ public class NativeRatePair implements RatePair {
     }
 
     /**
-     * Returns error.oneMinuteRate() / total.oneMinuteRate(); 0.0 if no events.
-     *
-     * @return one-minute error fraction, or zero when no events have been recorded
+     * Record one successful event into total and success meters.
      */
     @Override
-    public double errorRate() {
-        return delegate.errorRate();
+    public void recordSuccess() {
+        delegate.recordSuccess();
+    }
+
+    /**
+     * Returns the success-only meter.
+     *
+     * @return meter tracking successes
+     */
+    @Override
+    public Meter successes() {
+        return delegate.successes();
     }
 
     /**
@@ -100,26 +120,6 @@ public class NativeRatePair implements RatePair {
     @Override
     public Meter total() {
         return delegate.total();
-    }
-
-    /**
-     * Returns the error-only meter.
-     *
-     * @return meter tracking errors
-     */
-    @Override
-    public Meter errors() {
-        return delegate.errors();
-    }
-
-    /**
-     * Returns the success-only meter.
-     *
-     * @return meter tracking successes
-     */
-    @Override
-    public Meter successes() {
-        return delegate.successes();
     }
 
     /**

@@ -217,207 +217,17 @@ public class Args {
     }
 
     /**
-     * Creates argument parameters bound to an existing option carrier.
+     * Configures connection-related parameters from the advanced options.
      *
-     * @param option Advanced connection/TLS options.
-     * @return A new argument instance.
+     * @param conn The connection to configure.
      */
-    public static Args of(Option option) {
-        return new Args().withOption(option);
-    }
-
-    /**
-     * Creates a copy configured with the option.
-     *
-     * @param option the option.
-     * @return the operation result.
-     */
-    public Args withOption(Option option) {
-        this.option = option;
-        return this;
-    }
-
-    /**
-     * Creates a copy configured with the information model.
-     *
-     * @param informationModel the information model.
-     * @return the operation result.
-     */
-    public Args withInformationModel(Object informationModel) {
-        this.informationModel = informationModel;
-        return this;
-    }
-
-    /**
-     * Creates a copy configured with the query options.
-     *
-     * @param queryOptions the query options.
-     * @return the operation result.
-     */
-    public Args withQueryOptions(EnumSet<QueryOption> queryOptions) {
-        setQueryOptions(queryOptions);
-        return this;
-    }
-
-    /**
-     * Creates a copy configured with the transfer syntax order.
-     *
-     * @param tsuidOrder the tsuid order.
-     * @return the operation result.
-     */
-    public Args withTransferSyntaxOrder(String... tsuidOrder) {
-        setTsuidOrder(tsuidOrder);
-        return this;
-    }
-
-    /**
-     * Creates a copy configured with the proxy.
-     *
-     * @param proxy the proxy.
-     * @return the operation result.
-     */
-    public Args withProxy(String proxy) {
-        this.proxy = proxy;
-        return this;
-    }
-
-    /**
-     * Creates a copy configured with the priority.
-     *
-     * @param priority the priority.
-     * @return the operation result.
-     */
-    public Args withPriority(int priority) {
-        this.priority = priority;
-        return this;
-    }
-
-    /**
-     * Creates a copy configured with the editors.
-     *
-     * @param editors the editors.
-     * @return the operation result.
-     */
-    public Args withEditors(List<Editors> editors) {
-        this.editors = editors;
-        return this;
-    }
-
-    /**
-     * Creates a copy configured with the default editor.
-     *
-     * @param tagToOverride the tag to override.
-     * @return the operation result.
-     */
-    public Args withDefaultEditor(Attributes tagToOverride) {
-        return withEditors(List.of(Editors.defaults(tagToOverride)));
-    }
-
-    /**
-     * Creates a copy configured with the default editor.
-     *
-     * @param generateUIDs  the generate ui ds.
-     * @param tagToOverride the tag to override.
-     * @return the operation result.
-     */
-    public Args withDefaultEditor(boolean generateUIDs, Attributes tagToOverride) {
-        return withEditors(List.of(Editors.defaults(generateUIDs, tagToOverride)));
-    }
-
-    /**
-     * Creates a copy configured with the default editor.
-     *
-     * @param generateUIDs  the generate ui ds.
-     * @param globalKey     the global key.
-     * @param tagToOverride the tag to override.
-     * @return the operation result.
-     */
-    public Args withDefaultEditor(boolean generateUIDs, String globalKey, Attributes tagToOverride) {
-        return withEditors(List.of(Editors.defaults(generateUIDs, globalKey, tagToOverride)));
-    }
-
-    /**
-     * Creates a copy configured with the accepted calling ae titles.
-     *
-     * @param acceptedCallingAETitles the accepted calling ae titles.
-     * @return the operation result.
-     */
-    public Args withAcceptedCallingAETitles(String... acceptedCallingAETitles) {
-        setAcceptedCallingAETitles(acceptedCallingAETitles);
-        return this;
-    }
-
-    /**
-     * Gets the query options.
-     *
-     * @return the query options.
-     */
-    public EnumSet<QueryOption> getQueryOptions() {
-        return queryOptions == null ? EnumSet.noneOf(QueryOption.class) : EnumSet.copyOf(queryOptions);
-    }
-
-    /**
-     * Sets the query options.
-     *
-     * @param queryOptions the query options.
-     */
-    public void setQueryOptions(EnumSet<QueryOption> queryOptions) {
-        this.queryOptions = queryOptions == null ? EnumSet.noneOf(QueryOption.class) : EnumSet.copyOf(queryOptions);
-    }
-
-    /**
-     * Gets the tsuid order.
-     *
-     * @return the tsuid order.
-     */
-    public String[] getTsuidOrder() {
-        return tsuidOrder == null ? Normal.EMPTY_STRING_ARRAY : Arrays.copyOf(tsuidOrder, tsuidOrder.length);
-    }
-
-    /**
-     * Sets the tsuid order.
-     *
-     * @param tsuidOrder the tsuid order.
-     */
-    public void setTsuidOrder(String[] tsuidOrder) {
-        this.tsuidOrder = Arrays
-                .copyOf(Objects.requireNonNull(tsuidOrder, "tsuidOrder cannot be null"), tsuidOrder.length);
-    }
-
-    /**
-     * Gets the accepted calling ae titles.
-     *
-     * @return the accepted calling ae titles.
-     */
-    public String[] getAcceptedCallingAETitles() {
-        return acceptedCallingAETitles == null ? Normal.EMPTY_STRING_ARRAY
-                : Arrays.copyOf(acceptedCallingAETitles, acceptedCallingAETitles.length);
-    }
-
-    /**
-     * Sets the accepted calling ae titles.
-     *
-     * @param acceptedCallingAETitles the accepted calling ae titles.
-     */
-    public void setAcceptedCallingAETitles(String[] acceptedCallingAETitles) {
-        this.acceptedCallingAETitles = acceptedCallingAETitles == null ? Normal.EMPTY_STRING_ARRAY
-                : Arrays.copyOf(acceptedCallingAETitles, acceptedCallingAETitles.length);
-    }
-
-    /**
-     * Configures the connection parameters for an association request.
-     *
-     * @param aAssociateRQ The association request PDU to configure.
-     * @param remote       The remote connection details.
-     * @param calledNode   The node being called.
-     */
-    public void configureConnect(AAssociateRQ aAssociateRQ, Connection remote, Node calledNode) {
-        aAssociateRQ.setCalledAET(calledNode.getAet());
-        if (identityRQ != null) {
-            aAssociateRQ.setIdentityRQ(identityRQ);
+    public void configure(Connection conn) {
+        if (option != null) {
+            configureBasicOptions(conn);
+            configureBufferOptions(conn);
+            configurePduOptions(conn);
+            configureOperationOptions(conn);
         }
-        remote.setHostname(calledNode.getHostname());
-        remote.setPort(calledNode.getPort());
     }
 
     /**
@@ -472,66 +282,19 @@ public class Args {
     }
 
     /**
-     * Configures connection-related parameters from the advanced options.
+     * Configures the connection parameters for an association request.
      *
-     * @param conn The connection to configure.
+     * @param aAssociateRQ The association request PDU to configure.
+     * @param remote       The remote connection details.
+     * @param calledNode   The node being called.
      */
-    public void configure(Connection conn) {
-        if (option != null) {
-            configureBasicOptions(conn);
-            configureBufferOptions(conn);
-            configurePduOptions(conn);
-            configureOperationOptions(conn);
+    public void configureConnect(AAssociateRQ aAssociateRQ, Connection remote, Node calledNode) {
+        aAssociateRQ.setCalledAET(calledNode.getAet());
+        if (identityRQ != null) {
+            aAssociateRQ.setIdentityRQ(identityRQ);
         }
-    }
-
-    /**
-     * Configures the basic options.
-     *
-     * @param conn the conn.
-     */
-    private void configureBasicOptions(Connection conn) {
-        conn.setBacklog(option.getBacklog());
-        conn.setConnectTimeout(option.getConnectTimeout());
-        conn.setRequestTimeout(option.getRequestTimeout());
-        conn.setAcceptTimeout(option.getAcceptTimeout());
-        conn.setReleaseTimeout(option.getReleaseTimeout());
-        conn.setResponseTimeout(option.getResponseTimeout());
-        conn.setRetrieveTimeout(option.getRetrieveTimeout());
-        conn.setIdleTimeout(option.getIdleTimeout());
-        conn.setSocketCloseDelay(option.getSocloseDelay());
-    }
-
-    /**
-     * Configures the buffer options.
-     *
-     * @param conn the conn.
-     */
-    private void configureBufferOptions(Connection conn) {
-        conn.setReceiveBufferSize(option.getSorcvBuffer());
-        conn.setSendBufferSize(option.getSosndBuffer());
-        conn.setPackPDV(option.isPackPDV());
-        conn.setTcpNoDelay(option.isTcpNoDelay());
-    }
-
-    /**
-     * Configures the pdu options.
-     *
-     * @param conn the conn.
-     */
-    private void configurePduOptions(Connection conn) {
-        conn.setReceivePDULength(option.getMaxPdulenRcv());
-        conn.setSendPDULength(option.getMaxPdulenSnd());
-    }
-
-    /**
-     * Configures the operation options.
-     *
-     * @param conn the conn.
-     */
-    private void configureOperationOptions(Connection conn) {
-        conn.setMaxOpsInvoked(option.getMaxOpsInvoked());
-        conn.setMaxOpsPerformed(option.getMaxOpsPerformed());
+        remote.setHostname(calledNode.getHostname());
+        remote.setPort(calledNode.getPort());
     }
 
     /**
@@ -575,12 +338,249 @@ public class Args {
     }
 
     /**
+     * Gets the accepted calling ae titles.
+     *
+     * @return the accepted calling ae titles.
+     */
+    public String[] getAcceptedCallingAETitles() {
+        return acceptedCallingAETitles == null ? Normal.EMPTY_STRING_ARRAY
+                : Arrays.copyOf(acceptedCallingAETitles, acceptedCallingAETitles.length);
+    }
+
+    /**
+     * Gets the query options.
+     *
+     * @return the query options.
+     */
+    public EnumSet<QueryOption> getQueryOptions() {
+        return queryOptions == null ? EnumSet.noneOf(QueryOption.class) : EnumSet.copyOf(queryOptions);
+    }
+
+    /**
+     * Gets the tsuid order.
+     *
+     * @return the tsuid order.
+     */
+    public String[] getTsuidOrder() {
+        return tsuidOrder == null ? Normal.EMPTY_STRING_ARRAY : Arrays.copyOf(tsuidOrder, tsuidOrder.length);
+    }
+
+    /**
      * Checks if there are any DICOM attribute editors configured.
      *
      * @return {@code true} if editors are configured, {@code false} otherwise.
      */
     public boolean hasEditors() {
         return editors != null && !editors.isEmpty();
+    }
+
+    /**
+     * Creates argument parameters bound to an existing option carrier.
+     *
+     * @param option Advanced connection/TLS options.
+     * @return A new argument instance.
+     */
+    public static Args of(Option option) {
+        return new Args().withOption(option);
+    }
+
+    /**
+     * Sets the accepted calling ae titles.
+     *
+     * @param acceptedCallingAETitles the accepted calling ae titles.
+     */
+    public void setAcceptedCallingAETitles(String[] acceptedCallingAETitles) {
+        this.acceptedCallingAETitles = acceptedCallingAETitles == null ? Normal.EMPTY_STRING_ARRAY
+                : Arrays.copyOf(acceptedCallingAETitles, acceptedCallingAETitles.length);
+    }
+
+    /**
+     * Sets the query options.
+     *
+     * @param queryOptions the query options.
+     */
+    public void setQueryOptions(EnumSet<QueryOption> queryOptions) {
+        this.queryOptions = queryOptions == null ? EnumSet.noneOf(QueryOption.class) : EnumSet.copyOf(queryOptions);
+    }
+
+    /**
+     * Sets the tsuid order.
+     *
+     * @param tsuidOrder the tsuid order.
+     */
+    public void setTsuidOrder(String[] tsuidOrder) {
+        this.tsuidOrder = Arrays
+                .copyOf(Objects.requireNonNull(tsuidOrder, "tsuidOrder cannot be null"), tsuidOrder.length);
+    }
+
+    /**
+     * Creates a copy configured with the accepted calling ae titles.
+     *
+     * @param acceptedCallingAETitles the accepted calling ae titles.
+     * @return the operation result.
+     */
+    public Args withAcceptedCallingAETitles(String... acceptedCallingAETitles) {
+        setAcceptedCallingAETitles(acceptedCallingAETitles);
+        return this;
+    }
+
+    /**
+     * Creates a copy configured with the default editor.
+     *
+     * @param tagToOverride the tag to override.
+     * @return the operation result.
+     */
+    public Args withDefaultEditor(Attributes tagToOverride) {
+        return withEditors(List.of(Editors.defaults(tagToOverride)));
+    }
+
+    /**
+     * Creates a copy configured with the default editor.
+     *
+     * @param generateUIDs  the generate ui ds.
+     * @param tagToOverride the tag to override.
+     * @return the operation result.
+     */
+    public Args withDefaultEditor(boolean generateUIDs, Attributes tagToOverride) {
+        return withEditors(List.of(Editors.defaults(generateUIDs, tagToOverride)));
+    }
+
+    /**
+     * Creates a copy configured with the default editor.
+     *
+     * @param generateUIDs  the generate ui ds.
+     * @param globalKey     the global key.
+     * @param tagToOverride the tag to override.
+     * @return the operation result.
+     */
+    public Args withDefaultEditor(boolean generateUIDs, String globalKey, Attributes tagToOverride) {
+        return withEditors(List.of(Editors.defaults(generateUIDs, globalKey, tagToOverride)));
+    }
+
+    /**
+     * Creates a copy configured with the editors.
+     *
+     * @param editors the editors.
+     * @return the operation result.
+     */
+    public Args withEditors(List<Editors> editors) {
+        this.editors = editors;
+        return this;
+    }
+
+    /**
+     * Creates a copy configured with the information model.
+     *
+     * @param informationModel the information model.
+     * @return the operation result.
+     */
+    public Args withInformationModel(Object informationModel) {
+        this.informationModel = informationModel;
+        return this;
+    }
+
+    /**
+     * Creates a copy configured with the option.
+     *
+     * @param option the option.
+     * @return the operation result.
+     */
+    public Args withOption(Option option) {
+        this.option = option;
+        return this;
+    }
+
+    /**
+     * Creates a copy configured with the priority.
+     *
+     * @param priority the priority.
+     * @return the operation result.
+     */
+    public Args withPriority(int priority) {
+        this.priority = priority;
+        return this;
+    }
+
+    /**
+     * Creates a copy configured with the proxy.
+     *
+     * @param proxy the proxy.
+     * @return the operation result.
+     */
+    public Args withProxy(String proxy) {
+        this.proxy = proxy;
+        return this;
+    }
+
+    /**
+     * Creates a copy configured with the query options.
+     *
+     * @param queryOptions the query options.
+     * @return the operation result.
+     */
+    public Args withQueryOptions(EnumSet<QueryOption> queryOptions) {
+        setQueryOptions(queryOptions);
+        return this;
+    }
+
+    /**
+     * Creates a copy configured with the transfer syntax order.
+     *
+     * @param tsuidOrder the tsuid order.
+     * @return the operation result.
+     */
+    public Args withTransferSyntaxOrder(String... tsuidOrder) {
+        setTsuidOrder(tsuidOrder);
+        return this;
+    }
+
+    /**
+     * Configures the basic options.
+     *
+     * @param conn the conn.
+     */
+    private void configureBasicOptions(Connection conn) {
+        conn.setBacklog(option.getBacklog());
+        conn.setConnectTimeout(option.getConnectTimeout());
+        conn.setRequestTimeout(option.getRequestTimeout());
+        conn.setAcceptTimeout(option.getAcceptTimeout());
+        conn.setReleaseTimeout(option.getReleaseTimeout());
+        conn.setResponseTimeout(option.getResponseTimeout());
+        conn.setRetrieveTimeout(option.getRetrieveTimeout());
+        conn.setIdleTimeout(option.getIdleTimeout());
+        conn.setSocketCloseDelay(option.getSocloseDelay());
+    }
+
+    /**
+     * Configures the buffer options.
+     *
+     * @param conn the conn.
+     */
+    private void configureBufferOptions(Connection conn) {
+        conn.setReceiveBufferSize(option.getSorcvBuffer());
+        conn.setSendBufferSize(option.getSosndBuffer());
+        conn.setPackPDV(option.isPackPDV());
+        conn.setTcpNoDelay(option.isTcpNoDelay());
+    }
+
+    /**
+     * Configures the operation options.
+     *
+     * @param conn the conn.
+     */
+    private void configureOperationOptions(Connection conn) {
+        conn.setMaxOpsInvoked(option.getMaxOpsInvoked());
+        conn.setMaxOpsPerformed(option.getMaxOpsPerformed());
+    }
+
+    /**
+     * Configures the pdu options.
+     *
+     * @param conn the conn.
+     */
+    private void configurePduOptions(Connection conn) {
+        conn.setReceivePDULength(option.getMaxPdulenRcv());
+        conn.setSendPDULength(option.getMaxPdulenSnd());
     }
 
 }

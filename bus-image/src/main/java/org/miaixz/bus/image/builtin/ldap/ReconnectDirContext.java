@@ -56,44 +56,6 @@ class ReconnectDirContext implements Closeable {
     }
 
     /**
-     * Determines whether ldap connection has been closed.
-     *
-     * @param e the e.
-     * @return true if the condition is met; otherwise false.
-     */
-    private static boolean isLdap_connection_has_been_closed(NamingException e) {
-        return e instanceof CommunicationException || e instanceof ServiceUnavailableException
-                || e instanceof NotContextException || e.getMessage().startsWith("LDAP connection has been closed");
-    }
-
-    /**
-     * Gets the dir ctx.
-     *
-     * @return the dir ctx.
-     */
-    public DirContext getDirCtx() {
-        return ctx;
-    }
-
-    /**
-     * Executes the reconnect operation.
-     *
-     * @throws NamingException if the operation cannot be completed.
-     */
-    private void reconnect() throws NamingException {
-        Logger.info(
-                true,
-                "Image",
-                "Image LDAP reconnect started: operation={}, protocol={}, status={}, recoverable={}",
-                "reconnect",
-                "LDAP",
-                "started",
-                true);
-        close();
-        ctx = new InitialDirContext(env);
-    }
-
-    /**
      * Executes the close operation.
      */
     @Override
@@ -110,6 +72,59 @@ class ReconnectDirContext implements Closeable {
                     "ignored",
                     true,
                     ignore.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * Creates the subcontext and close.
+     *
+     * @param name  the name.
+     * @param attrs the attrs.
+     * @throws NamingException if the operation cannot be completed.
+     */
+    public void createSubcontextAndClose(String name, Attributes attrs) throws NamingException {
+        try {
+            ctx.createSubcontext(name, attrs).close();
+        } catch (NamingException e) {
+            if (!isLdap_connection_has_been_closed(e))
+                throw e;
+            Logger.debug(
+                    false,
+                    "Image",
+                    "Image LDAP retry scheduled: operation={}, protocol={}, status={}, recoverable={}, exception={}",
+                    "createSubcontext",
+                    "LDAP",
+                    "reconnect",
+                    true,
+                    e.getClass().getSimpleName());
+            reconnect();
+            ctx.createSubcontext(name, attrs).close();
+        }
+    }
+
+    /**
+     * Executes the destroy subcontext operation.
+     *
+     * @param name the name.
+     * @throws NamingException if the operation cannot be completed.
+     */
+    public void destroySubcontext(String name) throws NamingException {
+        try {
+            ctx.destroySubcontext(name);
+        } catch (NamingException e) {
+            if (!isLdap_connection_has_been_closed(e))
+                throw e;
+            Logger.debug(
+                    false,
+                    "Image",
+                    "Image LDAP retry scheduled: operation={}, protocol={}, status={}, recoverable={}, exception={}",
+                    "destroySubcontext",
+                    "LDAP",
+                    "reconnect",
+                    true,
+                    e.getClass().getSimpleName());
+            reconnect();
+            ctx.destroySubcontext(name);
         }
     }
 
@@ -169,86 +184,12 @@ class ReconnectDirContext implements Closeable {
     }
 
     /**
-     * Executes the destroy subcontext operation.
+     * Gets the dir ctx.
      *
-     * @param name the name.
-     * @throws NamingException if the operation cannot be completed.
+     * @return the dir ctx.
      */
-    public void destroySubcontext(String name) throws NamingException {
-        try {
-            ctx.destroySubcontext(name);
-        } catch (NamingException e) {
-            if (!isLdap_connection_has_been_closed(e))
-                throw e;
-            Logger.debug(
-                    false,
-                    "Image",
-                    "Image LDAP retry scheduled: operation={}, protocol={}, status={}, recoverable={}, exception={}",
-                    "destroySubcontext",
-                    "LDAP",
-                    "reconnect",
-                    true,
-                    e.getClass().getSimpleName());
-            reconnect();
-            ctx.destroySubcontext(name);
-        }
-    }
-
-    /**
-     * Executes the search operation.
-     *
-     * @param name   the name.
-     * @param filter the filter.
-     * @param cons   the cons.
-     * @return the operation result.
-     * @throws NamingException if the operation cannot be completed.
-     */
-    public NamingEnumeration<SearchResult> search(String name, String filter, SearchControls cons)
-            throws NamingException {
-        try {
-            return ctx.search(name, filter, cons);
-        } catch (NamingException e) {
-            if (!isLdap_connection_has_been_closed(e))
-                throw e;
-            Logger.debug(
-                    false,
-                    "Image",
-                    "Image LDAP retry scheduled: operation={}, protocol={}, status={}, recoverable={}, exception={}",
-                    "search",
-                    "LDAP",
-                    "reconnect",
-                    true,
-                    e.getClass().getSimpleName());
-            reconnect();
-            return ctx.search(name, filter, cons);
-        }
-    }
-
-    /**
-     * Creates the subcontext and close.
-     *
-     * @param name  the name.
-     * @param attrs the attrs.
-     * @throws NamingException if the operation cannot be completed.
-     */
-    public void createSubcontextAndClose(String name, Attributes attrs) throws NamingException {
-        try {
-            ctx.createSubcontext(name, attrs).close();
-        } catch (NamingException e) {
-            if (!isLdap_connection_has_been_closed(e))
-                throw e;
-            Logger.debug(
-                    false,
-                    "Image",
-                    "Image LDAP retry scheduled: operation={}, protocol={}, status={}, recoverable={}, exception={}",
-                    "createSubcontext",
-                    "LDAP",
-                    "reconnect",
-                    true,
-                    e.getClass().getSimpleName());
-            reconnect();
-            ctx.createSubcontext(name, attrs).close();
-        }
+    public DirContext getDirCtx() {
+        return ctx;
     }
 
     /**
@@ -331,6 +272,65 @@ class ReconnectDirContext implements Closeable {
             reconnect();
             ctx.modifyAttributes(name, mod_op, attrs);
         }
+    }
+
+    /**
+     * Executes the search operation.
+     *
+     * @param name   the name.
+     * @param filter the filter.
+     * @param cons   the cons.
+     * @return the operation result.
+     * @throws NamingException if the operation cannot be completed.
+     */
+    public NamingEnumeration<SearchResult> search(String name, String filter, SearchControls cons)
+            throws NamingException {
+        try {
+            return ctx.search(name, filter, cons);
+        } catch (NamingException e) {
+            if (!isLdap_connection_has_been_closed(e))
+                throw e;
+            Logger.debug(
+                    false,
+                    "Image",
+                    "Image LDAP retry scheduled: operation={}, protocol={}, status={}, recoverable={}, exception={}",
+                    "search",
+                    "LDAP",
+                    "reconnect",
+                    true,
+                    e.getClass().getSimpleName());
+            reconnect();
+            return ctx.search(name, filter, cons);
+        }
+    }
+
+    /**
+     * Determines whether ldap connection has been closed.
+     *
+     * @param e the e.
+     * @return true if the condition is met; otherwise false.
+     */
+    private static boolean isLdap_connection_has_been_closed(NamingException e) {
+        return e instanceof CommunicationException || e instanceof ServiceUnavailableException
+                || e instanceof NotContextException || e.getMessage().startsWith("LDAP connection has been closed");
+    }
+
+    /**
+     * Executes the reconnect operation.
+     *
+     * @throws NamingException if the operation cannot be completed.
+     */
+    private void reconnect() throws NamingException {
+        Logger.info(
+                true,
+                "Image",
+                "Image LDAP reconnect started: operation={}, protocol={}, status={}, recoverable={}",
+                "reconnect",
+                "LDAP",
+                "started",
+                true);
+        close();
+        ctx = new InitialDirContext(env);
     }
 
 }

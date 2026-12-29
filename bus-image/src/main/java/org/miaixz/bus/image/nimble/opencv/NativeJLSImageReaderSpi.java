@@ -65,17 +65,6 @@ public class NativeJLSImageReaderSpi extends ImageReaderSpi {
     }
 
     /**
-     * Gets the description.
-     *
-     * @param locale the locale.
-     * @return the description.
-     */
-    @Override
-    public String getDescription(Locale locale) {
-        return "Natively-accelerated JPEG-LS Image Reader (CharLS based)";
-    }
-
-    /**
      * Determines whether decode input.
      *
      * @param source the source.
@@ -111,6 +100,17 @@ public class NativeJLSImageReaderSpi extends ImageReaderSpi {
     @Override
     public ImageReader createReaderInstance(Object extension) {
         return new NativeImageReader(this, false);
+    }
+
+    /**
+     * Gets the description.
+     *
+     * @param locale the locale.
+     * @return the description.
+     */
+    @Override
+    public String getDescription(Locale locale) {
+        return "Natively-accelerated JPEG-LS Image Reader (CharLS based)";
     }
 
 }

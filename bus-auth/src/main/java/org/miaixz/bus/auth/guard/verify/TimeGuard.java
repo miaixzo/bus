@@ -67,16 +67,29 @@ public class TimeGuard {
     }
 
     /**
-     * Rejects work after the shared end-to-end deadline has been reached.
+     * Validates that an expiration timestamp remains valid within the skew allowance.
      *
-     * @param timeout shared operation timeout
-     * @throws IllegalArgumentException if {@code timeout} is {@code null}
-     * @throws ValidateException        if the timeout is exhausted
+     * @param expiresAt expiration timestamp from the protocol object
+     * @param timeout   shared operation timeout
+     * @throws IllegalArgumentException if an argument is {@code null}
+     * @throws ValidateException        if the timeout is exhausted or the timestamp has expired
      */
-    public void validateTimeout(final Timeout timeout) {
-        Assert.notNull(timeout, "Authentication timeout must not be null");
-        if (timeout.expired()) {
-            throw new ValidateException("Authentication timeout has expired");
+    public void validateExpiration(final Instant expiresAt, final Timeout timeout) {
+        validateTimeout(timeout);
+        validateExpiration(expiresAt);
+    }
+
+    /**
+     * Validates that an expiration timestamp remains valid without requiring an operation timeout.
+     *
+     * @param expiresAt expiration timestamp from the protocol object
+     * @throws IllegalArgumentException if {@code expiresAt} is {@code null}
+     * @throws ValidateException        if the timestamp has expired beyond the skew allowance
+     */
+    public void validateExpiration(final Instant expiresAt) {
+        Assert.notNull(expiresAt, "Expiration timestamp must not be null");
+        if (!expiresAt.isAfter(clock.now().minus(maximumSkew))) {
+            throw new ValidateException("Expiration timestamp is outside the permitted clock skew");
         }
     }
 
@@ -109,6 +122,29 @@ public class TimeGuard {
     }
 
     /**
+     * Validates that a token age measured from one issued-at timestamp remains below an explicit maximum.
+     *
+     * @param issuedAt   issued-at timestamp
+     * @param maximumAge positive maximum accepted age
+     * @throws IllegalArgumentException if an argument is {@code null}
+     * @throws ValidateException        if the maximum is not positive or the token is too old
+     */
+    public void validateMaximumAge(final Instant issuedAt, final Duration maximumAge) {
+        Assert.notNull(issuedAt, "Issued-at timestamp must not be null");
+        Assert.notNull(maximumAge, "Maximum age must not be null");
+        if (maximumAge.isZero() || maximumAge.isNegative()) {
+            throw new ValidateException("Maximum age must be positive");
+        }
+        try {
+            if (!issuedAt.plus(maximumAge).isAfter(clock.now())) {
+                throw new ValidateException("Issued-at timestamp exceeds the permitted maximum age");
+            }
+        } catch (ArithmeticException cause) {
+            throw new ValidateException("Maximum-age calculation exceeds the supported Instant range", cause);
+        }
+    }
+
+    /**
      * Validates that a not-before timestamp has become active within the skew allowance.
      *
      * @param notBefore not-before timestamp from the protocol object
@@ -136,29 +172,16 @@ public class TimeGuard {
     }
 
     /**
-     * Validates that an expiration timestamp remains valid within the skew allowance.
+     * Rejects work after the shared end-to-end deadline has been reached.
      *
-     * @param expiresAt expiration timestamp from the protocol object
-     * @param timeout   shared operation timeout
-     * @throws IllegalArgumentException if an argument is {@code null}
-     * @throws ValidateException        if the timeout is exhausted or the timestamp has expired
+     * @param timeout shared operation timeout
+     * @throws IllegalArgumentException if {@code timeout} is {@code null}
+     * @throws ValidateException        if the timeout is exhausted
      */
-    public void validateExpiration(final Instant expiresAt, final Timeout timeout) {
-        validateTimeout(timeout);
-        validateExpiration(expiresAt);
-    }
-
-    /**
-     * Validates that an expiration timestamp remains valid without requiring an operation timeout.
-     *
-     * @param expiresAt expiration timestamp from the protocol object
-     * @throws IllegalArgumentException if {@code expiresAt} is {@code null}
-     * @throws ValidateException        if the timestamp has expired beyond the skew allowance
-     */
-    public void validateExpiration(final Instant expiresAt) {
-        Assert.notNull(expiresAt, "Expiration timestamp must not be null");
-        if (!expiresAt.isAfter(clock.now().minus(maximumSkew))) {
-            throw new ValidateException("Expiration timestamp is outside the permitted clock skew");
+    public void validateTimeout(final Timeout timeout) {
+        Assert.notNull(timeout, "Authentication timeout must not be null");
+        if (timeout.expired()) {
+            throw new ValidateException("Authentication timeout has expired");
         }
     }
 
@@ -204,29 +227,6 @@ public class TimeGuard {
         }
         if (lowerBound != null && !lowerBound.isBefore(expiresAt)) {
             throw new ValidateException("Not-before timestamp must precede expiration");
-        }
-    }
-
-    /**
-     * Validates that a token age measured from one issued-at timestamp remains below an explicit maximum.
-     *
-     * @param issuedAt   issued-at timestamp
-     * @param maximumAge positive maximum accepted age
-     * @throws IllegalArgumentException if an argument is {@code null}
-     * @throws ValidateException        if the maximum is not positive or the token is too old
-     */
-    public void validateMaximumAge(final Instant issuedAt, final Duration maximumAge) {
-        Assert.notNull(issuedAt, "Issued-at timestamp must not be null");
-        Assert.notNull(maximumAge, "Maximum age must not be null");
-        if (maximumAge.isZero() || maximumAge.isNegative()) {
-            throw new ValidateException("Maximum age must be positive");
-        }
-        try {
-            if (!issuedAt.plus(maximumAge).isAfter(clock.now())) {
-                throw new ValidateException("Issued-at timestamp exceeds the permitted maximum age");
-            }
-        } catch (ArithmeticException cause) {
-            throw new ValidateException("Maximum-age calculation exceeds the supported Instant range", cause);
         }
     }
 

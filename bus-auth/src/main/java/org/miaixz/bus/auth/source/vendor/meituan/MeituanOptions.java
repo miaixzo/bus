@@ -86,6 +86,27 @@ public record MeituanOptions(Vendor.Id vendor, Vendor.Variant variant, String cl
     }
 
     /**
+     * Returns a diagnostic summary without app id, credential-reference, or callback values.
+     *
+     * @return redacted immutable options summary
+     */
+    @Override
+    public String toString() {
+        return "MeituanOptions[vendor=" + vendor + Builder.VARIANT + variant
+                + ", clientId=[REDACTED], credential=[REDACTED], redirectUri=[REDACTED], scopes=[]]";
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<MeituanOptions> type() {
+        return MeituanOptions.class;
+    }
+
+    /**
      * Validates a canonical non-negative decimal application identifier without changing its lexical value.
      *
      * @param value externally loaded {@code app_id}
@@ -125,27 +146,6 @@ public record MeituanOptions(Vendor.Id vendor, Vendor.Variant variant, String cl
         } catch (URISyntaxException cause) {
             throw new ValidateException("Meituan redirect URI is invalid", cause);
         }
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<MeituanOptions> type() {
-        return MeituanOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic summary without app id, credential-reference, or callback values.
-     *
-     * @return redacted immutable options summary
-     */
-    @Override
-    public String toString() {
-        return "MeituanOptions[vendor=" + vendor + Builder.VARIANT + variant
-                + ", clientId=[REDACTED], credential=[REDACTED], redirectUri=[REDACTED], scopes=[]]";
     }
 
 }

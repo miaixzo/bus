@@ -67,31 +67,30 @@ public final class ErrorLogPolicy {
     }
 
     /**
-     * Severity chosen by the Bus error policy.
+     * Separates failures that need intervention from expected rejections and transient attempts.
+     *
+     * @param event structured failure event
+     * @return log level used for the event
      */
-    public enum Level {
-
-        /**
-         * Detailed diagnostic signal.
-         */
-        TRACE,
-        /**
-         * Expected rejection or recoverable attempt.
-         */
-        DEBUG,
-        /**
-         * Observable operational rejection.
-         */
-        INFO,
-        /**
-         * Failure requiring operational attention.
-         */
-        WARN,
-        /**
-         * Unexpected terminal or handler failure.
-         */
-        ERROR
-
+    public static Level levelFor(Event event) {
+        Errors.Type type = event.type();
+        if (Errors.Type.CANCELLED.equals(type)) {
+            return Level.TRACE;
+        }
+        if (!event.terminal()) {
+            return Level.DEBUG;
+        }
+        if (Errors.Type.GATEWAY_OVERLOADED.equals(type) || Errors.Type.OUTCOME_UNKNOWN.equals(type)) {
+            return Level.WARN;
+        }
+        if (Errors.Type.PAYLOAD_TOO_LARGE.equals(type)) {
+            return Level.INFO;
+        }
+        if (Http.Status.isClientError(event.status()) || Errors.Type.INVALID_REQUEST.equals(type)
+                || Errors.Type.UNAUTHENTICATED.equals(type) || Errors.Type.FORBIDDEN.equals(type)) {
+            return Level.DEBUG;
+        }
+        return Level.ERROR;
     }
 
     /**
@@ -159,33 +158,6 @@ public final class ErrorLogPolicy {
     }
 
     /**
-     * Separates failures that need intervention from expected rejections and transient attempts.
-     *
-     * @param event structured failure event
-     * @return log level used for the event
-     */
-    public static Level levelFor(Event event) {
-        Errors.Type type = event.type();
-        if (Errors.Type.CANCELLED.equals(type)) {
-            return Level.TRACE;
-        }
-        if (!event.terminal()) {
-            return Level.DEBUG;
-        }
-        if (Errors.Type.GATEWAY_OVERLOADED.equals(type) || Errors.Type.OUTCOME_UNKNOWN.equals(type)) {
-            return Level.WARN;
-        }
-        if (Errors.Type.PAYLOAD_TOO_LARGE.equals(type)) {
-            return Level.INFO;
-        }
-        if (Http.Status.isClientError(event.status()) || Errors.Type.INVALID_REQUEST.equals(type)
-                || Errors.Type.UNAUTHENTICATED.equals(type) || Errors.Type.FORBIDDEN.equals(type)) {
-            return Level.DEBUG;
-        }
-        return Level.ERROR;
-    }
-
-    /**
      * Filters component and operation labels supplied by extension boundaries.
      *
      * @param value candidate label
@@ -193,6 +165,34 @@ public final class ErrorLogPolicy {
      */
     private static String label(String value) {
         return value != null && value.length() <= 128 && LABEL.matcher(value).matches() ? value : "unknown";
+    }
+
+    /**
+     * Severity chosen by the Bus error policy.
+     */
+    public enum Level {
+
+        /**
+         * Detailed diagnostic signal.
+         */
+        TRACE,
+        /**
+         * Expected rejection or recoverable attempt.
+         */
+        DEBUG,
+        /**
+         * Observable operational rejection.
+         */
+        INFO,
+        /**
+         * Failure requiring operational attention.
+         */
+        WARN,
+        /**
+         * Unexpected terminal or handler failure.
+         */
+        ERROR
+
     }
 
 }

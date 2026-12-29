@@ -83,36 +83,20 @@ public class LunarYear extends AbstractTraditionalYear {
     }
 
     /**
-     * Validates the lunar year.
+     * Gets the leap month for this year.
      *
-     * @param year the lunar year
-     * @throws IllegalArgumentException if the year is out of valid range
+     * @return the leap month number (1-12), or 0 if there is no leap month
      */
-    public static void validate(int year) {
-        validateRange(year, -1, 9999, "lunar year");
-    }
-
-    /**
-     * Creates a LunarYear from the year.
-     *
-     * @param year the year (supports -1 to 9999)
-     * @return a new LunarYear instance
-     */
-    public static LunarYear fromYear(int year) {
-        return new LunarYear(year);
-    }
-
-    /**
-     * Gets the number of days in this year.
-     *
-     * @return the number of days
-     */
-    public int getDayCount() {
-        int n = 0;
-        for (LunarMonth m : getMonths()) {
-            n += m.getDayCount();
+    public int getLeapMonth() {
+        if (year == -1) {
+            return 11;
         }
-        return n;
+        for (int i = 0, j = LEAP.length; i < j; i++) {
+            if (Arrays.binarySearch(LEAP[i], year) >= 0) {
+                return i + 1;
+            }
+        }
+        return 0;
     }
 
     /**
@@ -139,20 +123,26 @@ public class LunarYear extends AbstractTraditionalYear {
     }
 
     /**
-     * Gets the leap month for this year.
+     * Creates a LunarYear from the year.
      *
-     * @return the leap month number (1-12), or 0 if there is no leap month
+     * @param year the year (supports -1 to 9999)
+     * @return a new LunarYear instance
      */
-    public int getLeapMonth() {
-        if (year == -1) {
-            return 11;
+    public static LunarYear fromYear(int year) {
+        return new LunarYear(year);
+    }
+
+    /**
+     * Gets the number of days in this year.
+     *
+     * @return the number of days
+     */
+    public int getDayCount() {
+        int n = 0;
+        for (LunarMonth m : getMonths()) {
+            n += m.getDayCount();
         }
-        for (int i = 0, j = LEAP.length; i < j; i++) {
-            if (Arrays.binarySearch(LEAP[i], year) >= 0) {
-                return i + 1;
-            }
-        }
-        return 0;
+        return n;
     }
 
     /**
@@ -180,6 +170,16 @@ public class LunarYear extends AbstractTraditionalYear {
      */
     public Vesta getVesta() {
         return Vesta.fromLunarYear(year);
+    }
+
+    /**
+     * Validates the lunar year.
+     *
+     * @param year the lunar year
+     * @throws IllegalArgumentException if the year is out of valid range
+     */
+    public static void validate(int year) {
+        validateRange(year, -1, 9999, "lunar year");
     }
 
 }

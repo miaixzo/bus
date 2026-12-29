@@ -447,6 +447,13 @@ public class Builder {
     }
 
     /**
+     * Clears the configuration.
+     */
+    public static void clear() {
+        getConfig().clear();
+    }
+
+    /**
      * If the given pointer is an instance of the Memory class, calls its close method to free the natively allocated
      * memory.
      *
@@ -456,6 +463,208 @@ public class Builder {
         if (p instanceof Memory) {
             ((Memory) p).close();
         }
+    }
+
+    /**
+     * Retrieves the property value associated with the specified key.
+     *
+     * @param key The property key.
+     * @return The property value if it exists; otherwise, {@code null}.
+     */
+    public static String get(String key) {
+        return getConfig().getProperty(key);
+    }
+
+    /**
+     * Retrieves the string property value associated with the specified key.
+     *
+     * @param key The property key.
+     * @param def The default value.
+     * @return The property value, or the default value if not found.
+     */
+    public static String get(String key, String def) {
+        return getConfig().getProperty(key, def);
+    }
+
+    /**
+     * Retrieves the integer property value associated with the specified key.
+     *
+     * @param key The property key.
+     * @param def The default value.
+     * @return The property value, or the default value if not found.
+     */
+    public static int get(String key, int def) {
+        String value = getConfig().getProperty(key);
+        return value == null ? def : Parsing.parseIntOrDefault(value, def);
+    }
+
+    /**
+     * Retrieves the double property value associated with the specified key.
+     *
+     * @param key The property key.
+     * @param def The default value.
+     * @return The property value, or the default value if not found.
+     */
+    public static double get(String key, double def) {
+        String value = getConfig().getProperty(key);
+        return value == null ? def : Parsing.parseDoubleOrDefault(value, def);
+    }
+
+    /**
+     * Retrieves the boolean property value associated with the specified key.
+     *
+     * @param key The property key.
+     * @param def The default value.
+     * @return The property value, or the default value if not found.
+     */
+    public static boolean get(String key, boolean def) {
+        String value = getConfig().getProperty(key);
+        return value == null ? def : Boolean.parseBoolean(value);
+    }
+
+    /**
+     * Reads a file and returns the integer value contained within it. Primarily used for Linux /sys filesystem.
+     *
+     * @param filename The file to read.
+     * @return The value contained in the file, or 0 if no value is present.
+     */
+    public static int getIntFromFile(String filename) {
+        return getIntFromFile(filename, 0);
+    }
+
+    /**
+     * Reads a file and returns the integer value contained within it. Primarily used for Linux /sys filesystem.
+     *
+     * <p>
+     * Use a default outside the real value range when callers need to distinguish an unreadable file from a genuine
+     * zero counter.
+     *
+     * @param filename     The file to read.
+     * @param defaultValue The value to return when the file cannot be read or does not contain an integer value.
+     * @return The value contained in the file, or {@code defaultValue} if no value is present.
+     */
+    public static int getIntFromFile(String filename, int defaultValue) {
+        if (Logger.isDebugEnabled()) {
+            Logger.debug(true, "Health", READING_LOG, filename);
+        }
+        try {
+            List<String> read = readLines(filename, 1, false);
+            if (!read.isEmpty()) {
+                if (Logger.isTraceEnabled()) {
+                    Logger.trace(false, "Health", READ_LOG, read.get(0));
+                }
+                return Parsing.parseIntOrDefault(read.get(0), defaultValue);
+            }
+        } catch (NumberFormatException ex) {
+            Logger.warn(
+                    false,
+                    "Health",
+                    ex,
+                    "Unable to read value: filePresent={}, exception={}",
+                    filename != null,
+                    ex.getClass().getSimpleName());
+        }
+        return defaultValue;
+    }
+
+    /**
+     * Reads a file and returns a map of string key-value pairs contained within it. Primarily used for Linux
+     * {@code /proc/[pid]} files to provide more detailed or accurate information than the API.
+     *
+     * @param filename  The file to read.
+     * @param separator The character that separates keys and values in each line of the file.
+     * @return A map of key-value pairs from the file, with values trimmed of whitespace. Returns an empty map if no
+     *         key-value pairs can be parsed.
+     */
+    public static Map<String, String> getKeyValueMapFromFile(String filename, String separator) {
+        Map<String, String> map = new HashMap<>();
+        if (Logger.isDebugEnabled()) {
+            Logger.debug(true, "Health", READING_LOG, filename);
+        }
+        List<String> lines = readFile(filename, false);
+        for (String line : lines) {
+            String[] parts = line.split(separator);
+            if (parts.length == 2) {
+                map.put(parts[0], parts[1].trim());
+            }
+        }
+        return map;
+    }
+
+    /**
+     * Reads a file and returns the long integer value contained within it. Primarily used for Linux /sys filesystem.
+     *
+     * @param filename The file to read.
+     * @return The value contained in the file, or 0 if no value is present.
+     */
+    public static long getLongFromFile(String filename) {
+        return getLongFromFile(filename, 0L);
+    }
+
+    /**
+     * Reads a file and returns the long integer value contained within it. Primarily used for Linux /sys filesystem.
+     *
+     * <p>
+     * Use a default outside the real value range when callers need to distinguish an unreadable file from a genuine
+     * zero counter.
+     *
+     * @param filename     The file to read.
+     * @param defaultValue The value to return when the file cannot be read or does not contain a long value.
+     * @return The value contained in the file, or {@code defaultValue} if no value is present.
+     */
+    public static long getLongFromFile(String filename, long defaultValue) {
+        if (Logger.isDebugEnabled()) {
+            Logger.debug(true, "Health", READING_LOG, filename);
+        }
+        List<String> read = readLines(filename, 1, false);
+        if (!read.isEmpty()) {
+            if (Logger.isTraceEnabled()) {
+                Logger.trace(false, "Health", READ_LOG, read.get(0));
+            }
+            return Parsing.parseLongOrDefault(read.get(0), defaultValue);
+        }
+        return defaultValue;
+    }
+
+    /**
+     * Reads a file and returns the string value contained within it. Primarily used for Linux /sys filesystem.
+     *
+     * @param filename The file to read.
+     * @return The value contained in the file, or an empty string if no value is present.
+     */
+    public static String getStringFromFile(String filename) {
+        if (Logger.isDebugEnabled()) {
+            Logger.debug(true, "Health", READING_LOG, filename);
+        }
+        List<String> read = readLines(filename, 1, false);
+        if (!read.isEmpty()) {
+            if (Logger.isTraceEnabled()) {
+                Logger.trace(false, "Health", READ_LOG, read.get(0));
+            }
+            return read.get(0);
+        }
+        return Normal.EMPTY;
+    }
+
+    /**
+     * Reads a file and returns the unsigned long integer value (as a long) contained within it. Primarily used for
+     * Linux /sys filesystem.
+     *
+     * @param filename The file to read.
+     * @return The value contained in the file, or 0 if no value is present.
+     */
+    public static long getUnsignedLongFromFile(String filename) {
+        if (Logger.isDebugEnabled()) {
+            Logger.debug(true, "Health", READING_LOG, filename);
+        }
+        List<String> read = readLines(filename, 1, false);
+        if (!read.isEmpty()) {
+            if (Logger.isTraceEnabled()) {
+                Logger.trace(false, "Health", READ_LOG, read.get(0));
+            }
+            return Parsing.parseUnsignedLongOrDefault(read.get(0), 0L);
+        }
+        return 0L;
     }
 
     /**
@@ -472,6 +681,19 @@ public class Builder {
     }
 
     /**
+     * Loads the given {@link java.util.Properties} into the global configuration.
+     *
+     * @param properties The new properties to load.
+     */
+    public static void load(Properties properties) {
+        if (properties == null || properties.isEmpty()) {
+            return;
+        }
+        getConfig().putAll(properties);
+        Logger.debug(false, "Health", "Health configuration merged: propertyCount={}", properties.size());
+    }
+
+    /**
      * Loads and parses file system include/exclude lines from configuration.
      *
      * @param configPropertyName The name of the configuration property containing the lines to parse.
@@ -480,6 +702,70 @@ public class Builder {
     public static List<PathMatcher> loadAndParseFileSystemConfig(String configPropertyName) {
         String config = get(configPropertyName, Normal.EMPTY);
         return Parsing.parseFileSystemConfig(config);
+    }
+
+    /**
+     * Reads an entire file at once. Primarily used for Linux /proc filesystem to avoid recalculating file contents when
+     * iterating through reads.
+     *
+     * @param filename The file to read.
+     * @return A byte array representing the file.
+     */
+    public static byte[] readAllBytes(String filename) {
+        return readAllBytes(filename, true);
+    }
+
+    /**
+     * Reads an entire file at once. Primarily used for Linux /proc filesystem to avoid recalculating file contents when
+     * iterating through reads.
+     *
+     * @param filename    The file to read.
+     * @param reportError Whether to log errors when reading the file.
+     * @return A byte array representing the file.
+     */
+    public static byte[] readAllBytes(String filename, boolean reportError) {
+        Path path = Paths.get(filename);
+        if (Files.isReadable(path)) {
+            if (Logger.isDebugEnabled()) {
+                Logger.debug(true, "Health", READING_LOG, filename);
+            }
+            try {
+                return Files.readAllBytes(path);
+            } catch (IOException e) {
+                if (reportError) {
+                    Logger.error(false, "Health", "Error reading file {}. {}", filename, e.getClass().getSimpleName());
+                } else {
+                    Logger.debug(true, "Health", "Error reading file {}. {}", filename, e.getClass().getSimpleName());
+                }
+            }
+        } else if (shouldUsePrivilegedRead(path)) {
+            byte[] bytes = Executor.readBytesWithPrivilege(filename, reportError);
+            if (bytes.length > 0) {
+                return bytes;
+            }
+        }
+        if (reportError) {
+            Logger.warn(false, "Health", "File not found or not readable: {}", filename);
+        }
+        return Normal.EMPTY_BYTE_ARRAY;
+    }
+
+    /**
+     * Reads an entire file at once. Primarily used for Unix /proc binary files to avoid recalculating file contents
+     * when iterating through reads.
+     *
+     * @param filename The file to read.
+     * @return A {@link ByteBuffer} representing the file if read successfully; otherwise, {@code null}.
+     */
+    public static ByteBuffer readAllBytesAsBuffer(String filename) {
+        byte[] bytes = readAllBytes(filename, false);
+        ByteBuffer buff = ByteBuffer.allocate(bytes.length);
+        buff.order(ByteOrder.nativeOrder());
+        for (byte b : bytes) {
+            buff.put(b);
+        }
+        buff.flip();
+        return buff;
     }
 
     /**
@@ -583,257 +869,13 @@ public class Builder {
     }
 
     /**
-     * Reads an entire file at once. Primarily used for Linux /proc filesystem to avoid recalculating file contents when
-     * iterating through reads.
+     * Reads a configuration file from the classpath and returns its properties.
      *
-     * @param filename The file to read.
-     * @return A byte array representing the file.
+     * @param fileName The name of the file.
+     * @return A {@link java.util.Properties} object containing the properties.
      */
-    public static byte[] readAllBytes(String filename) {
-        return readAllBytes(filename, true);
-    }
-
-    /**
-     * Reads an entire file at once. Primarily used for Linux /proc filesystem to avoid recalculating file contents when
-     * iterating through reads.
-     *
-     * @param filename    The file to read.
-     * @param reportError Whether to log errors when reading the file.
-     * @return A byte array representing the file.
-     */
-    public static byte[] readAllBytes(String filename, boolean reportError) {
-        Path path = Paths.get(filename);
-        if (Files.isReadable(path)) {
-            if (Logger.isDebugEnabled()) {
-                Logger.debug(true, "Health", READING_LOG, filename);
-            }
-            try {
-                return Files.readAllBytes(path);
-            } catch (IOException e) {
-                if (reportError) {
-                    Logger.error(false, "Health", "Error reading file {}. {}", filename, e.getClass().getSimpleName());
-                } else {
-                    Logger.debug(true, "Health", "Error reading file {}. {}", filename, e.getClass().getSimpleName());
-                }
-            }
-        } else if (shouldUsePrivilegedRead(path)) {
-            byte[] bytes = Executor.readBytesWithPrivilege(filename, reportError);
-            if (bytes.length > 0) {
-                return bytes;
-            }
-        }
-        if (reportError) {
-            Logger.warn(false, "Health", "File not found or not readable: {}", filename);
-        }
-        return Normal.EMPTY_BYTE_ARRAY;
-    }
-
-    /**
-     * Checks whether an unreadable file may use the configured privileged read fallback.
-     *
-     * @param path The file path.
-     * @return {@code true} when controlled privileged reading is allowed.
-     */
-    private static boolean shouldUsePrivilegedRead(Path path) {
-        return !IdGroup.isElevated() && Files.exists(path) && !Executor.getPrivilegedPrefix().isEmpty()
-                && isPrivilegedFileAllowed(path);
-    }
-
-    /**
-     * Checks a file path against the configured privileged file allowlist.
-     *
-     * @param path The file path.
-     * @return {@code true} when the path matches an allowlist entry.
-     */
-    private static boolean isPrivilegedFileAllowed(Path path) {
-        FileSystem fileSystem = FileSystems.getDefault();
-        for (String allowed : parseAllowlist(get(_LINUX_PRIVILEGED_FILE_ALLOWLIST, Normal.EMPTY))) {
-            try {
-                if (fileSystem.getPathMatcher(GLOB_PREFIX + allowed).matches(path)) {
-                    return true;
-                }
-            } catch (IllegalArgumentException e) {
-                Logger.debug(false, "Health", "Invalid privileged file allowlist pattern: {}", allowed);
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Parses a comma-separated allowlist.
-     *
-     * @param value The configured allowlist.
-     * @return The normalized entries.
-     */
-    static Set<String> parseAllowlist(String value) {
-        if (value == null || value.isBlank()) {
-            return Collections.emptySet();
-        }
-        return Arrays.stream(value.split(Symbol.COMMA)).map(String::trim).filter(entry -> !entry.isEmpty())
-                .collect(Collectors.toUnmodifiableSet());
-    }
-
-    /**
-     * Reads an entire file at once. Primarily used for Unix /proc binary files to avoid recalculating file contents
-     * when iterating through reads.
-     *
-     * @param filename The file to read.
-     * @return A {@link ByteBuffer} representing the file if read successfully; otherwise, {@code null}.
-     */
-    public static ByteBuffer readAllBytesAsBuffer(String filename) {
-        byte[] bytes = readAllBytes(filename, false);
-        ByteBuffer buff = ByteBuffer.allocate(bytes.length);
-        buff.order(ByteOrder.nativeOrder());
-        for (byte b : bytes) {
-            buff.put(b);
-        }
-        buff.flip();
-        return buff;
-    }
-
-    /**
-     * Reads a file and returns the long integer value contained within it. Primarily used for Linux /sys filesystem.
-     *
-     * @param filename The file to read.
-     * @return The value contained in the file, or 0 if no value is present.
-     */
-    public static long getLongFromFile(String filename) {
-        return getLongFromFile(filename, 0L);
-    }
-
-    /**
-     * Reads a file and returns the long integer value contained within it. Primarily used for Linux /sys filesystem.
-     *
-     * <p>
-     * Use a default outside the real value range when callers need to distinguish an unreadable file from a genuine
-     * zero counter.
-     *
-     * @param filename     The file to read.
-     * @param defaultValue The value to return when the file cannot be read or does not contain a long value.
-     * @return The value contained in the file, or {@code defaultValue} if no value is present.
-     */
-    public static long getLongFromFile(String filename, long defaultValue) {
-        if (Logger.isDebugEnabled()) {
-            Logger.debug(true, "Health", READING_LOG, filename);
-        }
-        List<String> read = readLines(filename, 1, false);
-        if (!read.isEmpty()) {
-            if (Logger.isTraceEnabled()) {
-                Logger.trace(false, "Health", READ_LOG, read.get(0));
-            }
-            return Parsing.parseLongOrDefault(read.get(0), defaultValue);
-        }
-        return defaultValue;
-    }
-
-    /**
-     * Reads a file and returns the unsigned long integer value (as a long) contained within it. Primarily used for
-     * Linux /sys filesystem.
-     *
-     * @param filename The file to read.
-     * @return The value contained in the file, or 0 if no value is present.
-     */
-    public static long getUnsignedLongFromFile(String filename) {
-        if (Logger.isDebugEnabled()) {
-            Logger.debug(true, "Health", READING_LOG, filename);
-        }
-        List<String> read = readLines(filename, 1, false);
-        if (!read.isEmpty()) {
-            if (Logger.isTraceEnabled()) {
-                Logger.trace(false, "Health", READ_LOG, read.get(0));
-            }
-            return Parsing.parseUnsignedLongOrDefault(read.get(0), 0L);
-        }
-        return 0L;
-    }
-
-    /**
-     * Reads a file and returns the integer value contained within it. Primarily used for Linux /sys filesystem.
-     *
-     * @param filename The file to read.
-     * @return The value contained in the file, or 0 if no value is present.
-     */
-    public static int getIntFromFile(String filename) {
-        return getIntFromFile(filename, 0);
-    }
-
-    /**
-     * Reads a file and returns the integer value contained within it. Primarily used for Linux /sys filesystem.
-     *
-     * <p>
-     * Use a default outside the real value range when callers need to distinguish an unreadable file from a genuine
-     * zero counter.
-     *
-     * @param filename     The file to read.
-     * @param defaultValue The value to return when the file cannot be read or does not contain an integer value.
-     * @return The value contained in the file, or {@code defaultValue} if no value is present.
-     */
-    public static int getIntFromFile(String filename, int defaultValue) {
-        if (Logger.isDebugEnabled()) {
-            Logger.debug(true, "Health", READING_LOG, filename);
-        }
-        try {
-            List<String> read = readLines(filename, 1, false);
-            if (!read.isEmpty()) {
-                if (Logger.isTraceEnabled()) {
-                    Logger.trace(false, "Health", READ_LOG, read.get(0));
-                }
-                return Parsing.parseIntOrDefault(read.get(0), defaultValue);
-            }
-        } catch (NumberFormatException ex) {
-            Logger.warn(
-                    false,
-                    "Health",
-                    ex,
-                    "Unable to read value: filePresent={}, exception={}",
-                    filename != null,
-                    ex.getClass().getSimpleName());
-        }
-        return defaultValue;
-    }
-
-    /**
-     * Reads a file and returns the string value contained within it. Primarily used for Linux /sys filesystem.
-     *
-     * @param filename The file to read.
-     * @return The value contained in the file, or an empty string if no value is present.
-     */
-    public static String getStringFromFile(String filename) {
-        if (Logger.isDebugEnabled()) {
-            Logger.debug(true, "Health", READING_LOG, filename);
-        }
-        List<String> read = readLines(filename, 1, false);
-        if (!read.isEmpty()) {
-            if (Logger.isTraceEnabled()) {
-                Logger.trace(false, "Health", READ_LOG, read.get(0));
-            }
-            return read.get(0);
-        }
-        return Normal.EMPTY;
-    }
-
-    /**
-     * Reads a file and returns a map of string key-value pairs contained within it. Primarily used for Linux
-     * {@code /proc/[pid]} files to provide more detailed or accurate information than the API.
-     *
-     * @param filename  The file to read.
-     * @param separator The character that separates keys and values in each line of the file.
-     * @return A map of key-value pairs from the file, with values trimmed of whitespace. Returns an empty map if no
-     *         key-value pairs can be parsed.
-     */
-    public static Map<String, String> getKeyValueMapFromFile(String filename, String separator) {
-        Map<String, String> map = new HashMap<>();
-        if (Logger.isDebugEnabled()) {
-            Logger.debug(true, "Health", READING_LOG, filename);
-        }
-        List<String> lines = readFile(filename, false);
-        for (String line : lines) {
-            String[] parts = line.split(separator);
-            if (parts.length == 2) {
-                map.put(parts[0], parts[1].trim());
-            }
-        }
-        return map;
+    public static Properties readProperties(String fileName) {
+        return new Props(Normal.META_INF + "/health/" + fileName);
     }
 
     /**
@@ -848,6 +890,92 @@ public class Builder {
         } catch (IOException e) {
             return null;
         }
+    }
+
+    /**
+     * Resets the specified property to its default value.
+     *
+     * @param key The property key.
+     */
+    public static void remove(String key) {
+        getConfig().remove(key);
+    }
+
+    /**
+     * Sets the specified property, overriding any existing value. If the given value is {@code null}, the property is
+     * removed.
+     *
+     * @param key The property key.
+     * @param val The new value.
+     */
+    public static void set(String key, Object val) {
+        if (val == null) {
+            getConfig().remove(key);
+        } else {
+            getConfig().setProperty(key, val.toString());
+        }
+    }
+
+    /**
+     * Converts an environment variable name to a configuration property key.
+     *
+     * @param envKey The environment variable name.
+     * @return The corresponding configuration property key.
+     */
+    static String envKeyToProperty(String envKey) {
+        return StringKit.toLowerCase(envKey).replace(Symbol.C_UNDERLINE, Symbol.C_DOT);
+    }
+
+    /**
+     * Loads external, environment, and system property overrides into the configuration.
+     *
+     * @param config The configuration properties to update.
+     */
+    static void loadExternalConfig(Properties config) {
+        String externalFile = System.getProperty(_HEALTH_PROPERTIES_FILE);
+        if (externalFile == null || externalFile.isEmpty()) {
+            externalFile = System.getenv(_HEALTH_PROPERTIES_FILE_ENV);
+        }
+        if (externalFile != null && !externalFile.isEmpty()) {
+            try (InputStream is = new FileInputStream(externalFile)) {
+                config.load(is);
+            } catch (FileNotFoundException e) {
+                Logger.debug(false, "Health", "External health configuration file not found: path={}", externalFile);
+            } catch (IOException e) {
+                Logger.debug(
+                        false,
+                        "Health",
+                        "External health configuration load failed: path={}, exception={}",
+                        externalFile,
+                        e.getClass().getSimpleName(),
+                        e);
+            }
+        }
+        System.getenv().forEach((key, value) -> {
+            if (key.startsWith("BUS_HEALTH_") && !_HEALTH_PROPERTIES_FILE_ENV.equals(key)) {
+                config.setProperty(envKeyToProperty(key), value);
+            }
+        });
+        System.getProperties().forEach((key, value) -> {
+            String propertyKey = key.toString();
+            if (propertyKey.startsWith("bus.health.") && !_HEALTH_PROPERTIES_FILE.equals(propertyKey)) {
+                config.setProperty(propertyKey, value.toString());
+            }
+        });
+    }
+
+    /**
+     * Parses a comma-separated allowlist.
+     *
+     * @param value The configured allowlist.
+     * @return The normalized entries.
+     */
+    static Set<String> parseAllowlist(String value) {
+        if (value == null || value.isBlank()) {
+            return Collections.emptySet();
+        }
+        return Arrays.stream(value.split(Symbol.COMMA)).map(String::trim).filter(entry -> !entry.isEmpty())
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     /**
@@ -893,162 +1021,34 @@ public class Builder {
     }
 
     /**
-     * Loads external, environment, and system property overrides into the configuration.
+     * Checks a file path against the configured privileged file allowlist.
      *
-     * @param config The configuration properties to update.
+     * @param path The file path.
+     * @return {@code true} when the path matches an allowlist entry.
      */
-    static void loadExternalConfig(Properties config) {
-        String externalFile = System.getProperty(_HEALTH_PROPERTIES_FILE);
-        if (externalFile == null || externalFile.isEmpty()) {
-            externalFile = System.getenv(_HEALTH_PROPERTIES_FILE_ENV);
-        }
-        if (externalFile != null && !externalFile.isEmpty()) {
-            try (InputStream is = new FileInputStream(externalFile)) {
-                config.load(is);
-            } catch (FileNotFoundException e) {
-                Logger.debug(false, "Health", "External health configuration file not found: path={}", externalFile);
-            } catch (IOException e) {
-                Logger.debug(
-                        false,
-                        "Health",
-                        "External health configuration load failed: path={}, exception={}",
-                        externalFile,
-                        e.getClass().getSimpleName(),
-                        e);
+    private static boolean isPrivilegedFileAllowed(Path path) {
+        FileSystem fileSystem = FileSystems.getDefault();
+        for (String allowed : parseAllowlist(get(_LINUX_PRIVILEGED_FILE_ALLOWLIST, Normal.EMPTY))) {
+            try {
+                if (fileSystem.getPathMatcher(GLOB_PREFIX + allowed).matches(path)) {
+                    return true;
+                }
+            } catch (IllegalArgumentException e) {
+                Logger.debug(false, "Health", "Invalid privileged file allowlist pattern: {}", allowed);
             }
         }
-        System.getenv().forEach((key, value) -> {
-            if (key.startsWith("BUS_HEALTH_") && !_HEALTH_PROPERTIES_FILE_ENV.equals(key)) {
-                config.setProperty(envKeyToProperty(key), value);
-            }
-        });
-        System.getProperties().forEach((key, value) -> {
-            String propertyKey = key.toString();
-            if (propertyKey.startsWith("bus.health.") && !_HEALTH_PROPERTIES_FILE.equals(propertyKey)) {
-                config.setProperty(propertyKey, value.toString());
-            }
-        });
+        return false;
     }
 
     /**
-     * Converts an environment variable name to a configuration property key.
+     * Checks whether an unreadable file may use the configured privileged read fallback.
      *
-     * @param envKey The environment variable name.
-     * @return The corresponding configuration property key.
+     * @param path The file path.
+     * @return {@code true} when controlled privileged reading is allowed.
      */
-    static String envKeyToProperty(String envKey) {
-        return StringKit.toLowerCase(envKey).replace(Symbol.C_UNDERLINE, Symbol.C_DOT);
-    }
-
-    /**
-     * Retrieves the property value associated with the specified key.
-     *
-     * @param key The property key.
-     * @return The property value if it exists; otherwise, {@code null}.
-     */
-    public static String get(String key) {
-        return getConfig().getProperty(key);
-    }
-
-    /**
-     * Retrieves the string property value associated with the specified key.
-     *
-     * @param key The property key.
-     * @param def The default value.
-     * @return The property value, or the default value if not found.
-     */
-    public static String get(String key, String def) {
-        return getConfig().getProperty(key, def);
-    }
-
-    /**
-     * Retrieves the integer property value associated with the specified key.
-     *
-     * @param key The property key.
-     * @param def The default value.
-     * @return The property value, or the default value if not found.
-     */
-    public static int get(String key, int def) {
-        String value = getConfig().getProperty(key);
-        return value == null ? def : Parsing.parseIntOrDefault(value, def);
-    }
-
-    /**
-     * Retrieves the double property value associated with the specified key.
-     *
-     * @param key The property key.
-     * @param def The default value.
-     * @return The property value, or the default value if not found.
-     */
-    public static double get(String key, double def) {
-        String value = getConfig().getProperty(key);
-        return value == null ? def : Parsing.parseDoubleOrDefault(value, def);
-    }
-
-    /**
-     * Retrieves the boolean property value associated with the specified key.
-     *
-     * @param key The property key.
-     * @param def The default value.
-     * @return The property value, or the default value if not found.
-     */
-    public static boolean get(String key, boolean def) {
-        String value = getConfig().getProperty(key);
-        return value == null ? def : Boolean.parseBoolean(value);
-    }
-
-    /**
-     * Sets the specified property, overriding any existing value. If the given value is {@code null}, the property is
-     * removed.
-     *
-     * @param key The property key.
-     * @param val The new value.
-     */
-    public static void set(String key, Object val) {
-        if (val == null) {
-            getConfig().remove(key);
-        } else {
-            getConfig().setProperty(key, val.toString());
-        }
-    }
-
-    /**
-     * Resets the specified property to its default value.
-     *
-     * @param key The property key.
-     */
-    public static void remove(String key) {
-        getConfig().remove(key);
-    }
-
-    /**
-     * Clears the configuration.
-     */
-    public static void clear() {
-        getConfig().clear();
-    }
-
-    /**
-     * Loads the given {@link java.util.Properties} into the global configuration.
-     *
-     * @param properties The new properties to load.
-     */
-    public static void load(Properties properties) {
-        if (properties == null || properties.isEmpty()) {
-            return;
-        }
-        getConfig().putAll(properties);
-        Logger.debug(false, "Health", "Health configuration merged: propertyCount={}", properties.size());
-    }
-
-    /**
-     * Reads a configuration file from the classpath and returns its properties.
-     *
-     * @param fileName The name of the file.
-     * @return A {@link java.util.Properties} object containing the properties.
-     */
-    public static Properties readProperties(String fileName) {
-        return new Props(Normal.META_INF + "/health/" + fileName);
+    private static boolean shouldUsePrivilegedRead(Path path) {
+        return !IdGroup.isElevated() && Files.exists(path) && !Executor.getPrivilegedPrefix().isEmpty()
+                && isPrivilegedFileAllowed(path);
     }
 
 }

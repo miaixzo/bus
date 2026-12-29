@@ -63,34 +63,18 @@ public class Pair<L, R> implements Serializable, Cloneable {
     }
 
     /**
-     * Creates a new pair instance.
+     * Creates and returns a clone of this object.
      *
-     * @param <L>   the left element type
-     * @param <R>   the right element type
-     * @param left  the left value, may be null
-     * @param right the right value, may be null
-     * @return a new {@code Pair} instance, never null
+     * @return a clone of this instance
+     * @throws CloneException if the object's class does not support the {@code Cloneable} interface
      */
-    public static <L, R> Pair<L, R> of(final L left, final R right) {
-        return new Pair<>(left, right);
-    }
-
-    /**
-     * Gets the left element from this pair.
-     *
-     * @return the left element, may be null
-     */
-    public L getLeft() {
-        return this.left;
-    }
-
-    /**
-     * Gets the right element from this pair.
-     *
-     * @return the right element, may be null
-     */
-    public R getRight() {
-        return this.right;
+    @Override
+    public Pair<L, R> clone() {
+        try {
+            return (Pair<L, R>) super.clone();
+        } catch (final CloneNotSupportedException e) {
+            throw new CloneException(e);
+        }
     }
 
     /**
@@ -135,18 +119,34 @@ public class Pair<L, R> implements Serializable, Cloneable {
     }
 
     /**
-     * Creates and returns a clone of this object.
+     * Gets the left element from this pair.
      *
-     * @return a clone of this instance
-     * @throws CloneException if the object's class does not support the {@code Cloneable} interface
+     * @return the left element, may be null
      */
-    @Override
-    public Pair<L, R> clone() {
-        try {
-            return (Pair<L, R>) super.clone();
-        } catch (final CloneNotSupportedException e) {
-            throw new CloneException(e);
-        }
+    public L getLeft() {
+        return this.left;
+    }
+
+    /**
+     * Gets the right element from this pair.
+     *
+     * @return the right element, may be null
+     */
+    public R getRight() {
+        return this.right;
+    }
+
+    /**
+     * Creates a new pair instance.
+     *
+     * @param <L>   the left element type
+     * @param <R>   the right element type
+     * @param left  the left value, may be null
+     * @param right the right value, may be null
+     * @return a new {@code Pair} instance, never null
+     */
+    public static <L, R> Pair<L, R> of(final L left, final R right) {
+        return new Pair<>(left, right);
     }
 
 }

@@ -57,6 +57,31 @@ public class RAFInputStreamAdapter extends InputStream {
     }
 
     /**
+     * Executes the mark operation.
+     *
+     * @param readlimit the readlimit.
+     */
+    @Override
+    public synchronized void mark(int readlimit) {
+        try {
+            this.markedPos = raf.getFilePointer();
+            this.markException = null;
+        } catch (IOException e) {
+            this.markException = e;
+        }
+    }
+
+    /**
+     * Executes the mark supported operation.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public boolean markSupported() {
+        return true;
+    }
+
+    /**
      * Executes the read operation.
      *
      * @return the operation result.
@@ -82,33 +107,6 @@ public class RAFInputStreamAdapter extends InputStream {
     }
 
     /**
-     * Executes the skip operation.
-     *
-     * @param n the n.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public long skip(long n) throws IOException {
-        return raf.skipBytes((int) n);
-    }
-
-    /**
-     * Executes the mark operation.
-     *
-     * @param readlimit the readlimit.
-     */
-    @Override
-    public synchronized void mark(int readlimit) {
-        try {
-            this.markedPos = raf.getFilePointer();
-            this.markException = null;
-        } catch (IOException e) {
-            this.markException = e;
-        }
-    }
-
-    /**
      * Executes the reset operation.
      *
      * @throws IOException if the operation cannot be completed.
@@ -121,13 +119,15 @@ public class RAFInputStreamAdapter extends InputStream {
     }
 
     /**
-     * Executes the mark supported operation.
+     * Executes the skip operation.
      *
-     * @return true if the condition is met; otherwise false.
+     * @param n the n.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
      */
     @Override
-    public boolean markSupported() {
-        return true;
+    public long skip(long n) throws IOException {
+        return raf.skipBytes((int) n);
     }
 
 }

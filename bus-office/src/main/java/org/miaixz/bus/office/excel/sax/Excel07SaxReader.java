@@ -106,17 +106,6 @@ public class Excel07SaxReader implements ExcelSaxReader<Excel07SaxReader> {
     }
 
     /**
-     * Sets the row handler for processing rows.
-     *
-     * @param rowHandler The row handler.
-     * @return This reader instance, for chaining.
-     */
-    public Excel07SaxReader setRowHandler(final RowHandler rowHandler) {
-        this.handler.setRowHandler(rowHandler);
-        return this;
-    }
-
-    /**
      * Reads an Excel file from a file source.
      *
      * @param file               Excel file to read.
@@ -230,6 +219,17 @@ public class Excel07SaxReader implements ExcelSaxReader<Excel07SaxReader> {
     }
 
     /**
+     * Sets the row handler for processing rows.
+     *
+     * @param rowHandler The row handler.
+     * @return This reader instance, for chaining.
+     */
+    public Excel07SaxReader setRowHandler(final RowHandler rowHandler) {
+        this.handler.setRowHandler(rowHandler);
+        return this;
+    }
+
+    /**
      * Configures the shared strings mode on an {@link XSSFReader}.
      *
      * @param xssfReader {@link XSSFReader}, the Excel reader.
@@ -238,6 +238,58 @@ public class Excel07SaxReader implements ExcelSaxReader<Excel07SaxReader> {
         if (null != xssfReader) {
             xssfReader.setUseReadOnlySharedStringsTable(this.readOnlySharedStrings);
         }
+    }
+
+    /**
+     * Gets the sheet index (0-based).
+     * <ul>
+     * <li>If the input starts with 'rId', the 'rId' prefix is removed directly.</li>
+     * <li>If the input is a pure number, it is treated as a sheet index and converted to rId via
+     * {@link SheetRidReader}.</li>
+     * <li>If the input is any other string, it is treated as a sheet name and converted to rId via
+     * {@link SheetRidReader}.</li>
+     * </ul>
+     *
+     * @param xssfReader         {@link XSSFReader}, the Excel reader.
+     * @param idOrRidOrSheetName The sheet identifier in Excel, which can be a sheet ID, an rId (prefixed with "rId",
+     *                           e.g., "rId0"), or a sheet name. If -1, all sheets will be processed.
+     * @return The sheet index (0-based).
+     * @throws IllegalArgumentException if the provided {@code idOrRidOrSheetName} is invalid or not found.
+     */
+    private int getRid(final XSSFReader xssfReader, String idOrRidOrSheetName) {
+        // Process rId directly.
+        if (StringKit.startWithIgnoreCase(idOrRidOrSheetName, RID_PREFIX)) {
+            return Integer.parseInt(StringKit.removePrefixIgnoreCase(idOrRidOrSheetName, RID_PREFIX));
+        }
+
+        // Sheet index needs to be converted to rId.
+        final SheetRidReader ridReader = SheetRidReader.parse(xssfReader);
+
+        if (StringKit.startWithIgnoreCase(idOrRidOrSheetName, SHEET_NAME_PREFIX)) {
+            // Names starting with "sheetName:" are treated directly as sheet names.
+            idOrRidOrSheetName = StringKit.removePrefixIgnoreCase(idOrRidOrSheetName, SHEET_NAME_PREFIX);
+            final Integer rid = ridReader.getRidByName(idOrRidOrSheetName);
+            if (null != rid) {
+                return rid;
+            }
+        } else {
+            // Try to find by name.
+            Integer rid = ridReader.getRidByName(idOrRidOrSheetName);
+            if (null != rid) {
+                return rid;
+            }
+
+            try {
+                final int sheetId = Integer.parseInt(idOrRidOrSheetName);
+                rid = ridReader.getRidBySheetId(sheetId);
+                // If no corresponding index is found, assume the user directly provided the rId.
+                return ObjectKit.defaultIfNull(rid, sheetId);
+            } catch (final NumberFormatException ignore) {
+                // Not a number, meaning it's not an index, and no corresponding name, throw exception.
+            }
+        }
+
+        throw new IllegalArgumentException("Invalid rId or id or sheetName: " + idOrRidOrSheetName);
     }
 
     /**
@@ -302,58 +354,6 @@ public class Excel07SaxReader implements ExcelSaxReader<Excel07SaxReader> {
             IoKit.closeQuietly(sheetInputStream);
         }
         return this;
-    }
-
-    /**
-     * Gets the sheet index (0-based).
-     * <ul>
-     * <li>If the input starts with 'rId', the 'rId' prefix is removed directly.</li>
-     * <li>If the input is a pure number, it is treated as a sheet index and converted to rId via
-     * {@link SheetRidReader}.</li>
-     * <li>If the input is any other string, it is treated as a sheet name and converted to rId via
-     * {@link SheetRidReader}.</li>
-     * </ul>
-     *
-     * @param xssfReader         {@link XSSFReader}, the Excel reader.
-     * @param idOrRidOrSheetName The sheet identifier in Excel, which can be a sheet ID, an rId (prefixed with "rId",
-     *                           e.g., "rId0"), or a sheet name. If -1, all sheets will be processed.
-     * @return The sheet index (0-based).
-     * @throws IllegalArgumentException if the provided {@code idOrRidOrSheetName} is invalid or not found.
-     */
-    private int getRid(final XSSFReader xssfReader, String idOrRidOrSheetName) {
-        // Process rId directly.
-        if (StringKit.startWithIgnoreCase(idOrRidOrSheetName, RID_PREFIX)) {
-            return Integer.parseInt(StringKit.removePrefixIgnoreCase(idOrRidOrSheetName, RID_PREFIX));
-        }
-
-        // Sheet index needs to be converted to rId.
-        final SheetRidReader ridReader = SheetRidReader.parse(xssfReader);
-
-        if (StringKit.startWithIgnoreCase(idOrRidOrSheetName, SHEET_NAME_PREFIX)) {
-            // Names starting with "sheetName:" are treated directly as sheet names.
-            idOrRidOrSheetName = StringKit.removePrefixIgnoreCase(idOrRidOrSheetName, SHEET_NAME_PREFIX);
-            final Integer rid = ridReader.getRidByName(idOrRidOrSheetName);
-            if (null != rid) {
-                return rid;
-            }
-        } else {
-            // Try to find by name.
-            Integer rid = ridReader.getRidByName(idOrRidOrSheetName);
-            if (null != rid) {
-                return rid;
-            }
-
-            try {
-                final int sheetId = Integer.parseInt(idOrRidOrSheetName);
-                rid = ridReader.getRidBySheetId(sheetId);
-                // If no corresponding index is found, assume the user directly provided the rId.
-                return ObjectKit.defaultIfNull(rid, sheetId);
-            } catch (final NumberFormatException ignore) {
-                // Not a number, meaning it's not an index, and no corresponding name, throw exception.
-            }
-        }
-
-        throw new IllegalArgumentException("Invalid rId or id or sheetName: " + idOrRidOrSheetName);
     }
 
 }

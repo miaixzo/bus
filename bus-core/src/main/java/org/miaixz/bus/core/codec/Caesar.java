@@ -46,30 +46,6 @@ public class Caesar {
     }
 
     /**
-     * Encodes the given message using the Caesar cipher with a specified offset. Only letter characters are shifted;
-     * non-letter characters remain unchanged.
-     *
-     * @param message The plaintext message to be encrypted. Must not be null.
-     * @param offset  The number of positions to shift each letter.
-     * @return The encrypted ciphertext.
-     * @throws NullPointerException if the message is null.
-     */
-    public static String encode(final String message, final int offset) {
-        Assert.notNull(message, "message must be not null!");
-        final int len = message.length();
-        final char[] plain = message.toCharArray();
-        char c;
-        for (int i = 0; i < len; i++) {
-            c = message.charAt(i);
-            if (isNotCaesarChar(c)) {
-                continue;
-            }
-            plain[i] = encodeChar(c, offset);
-        }
-        return new String(plain);
-    }
-
-    /**
      * Decodes the given ciphertext using the Caesar cipher with a specified offset. Only letter characters are shifted
      * back; non-letter characters remain unchanged.
      *
@@ -94,13 +70,43 @@ public class Caesar {
     }
 
     /**
-     * Checks whether the character is outside the Caesar alphabet.
+     * Encodes the given message using the Caesar cipher with a specified offset. Only letter characters are shifted;
+     * non-letter characters remain unchanged.
      *
-     * @param c The character to check.
-     * @return {@code true} if the character should be left unchanged.
+     * @param message The plaintext message to be encrypted. Must not be null.
+     * @param offset  The number of positions to shift each letter.
+     * @return The encrypted ciphertext.
+     * @throws NullPointerException if the message is null.
      */
-    private static boolean isNotCaesarChar(final char c) {
-        return TABLE.indexOf(c) < 0;
+    public static String encode(final String message, final int offset) {
+        Assert.notNull(message, "message must be not null!");
+        final int len = message.length();
+        final char[] plain = message.toCharArray();
+        char c;
+        for (int i = 0; i < len; i++) {
+            c = message.charAt(i);
+            if (isNotCaesarChar(c)) {
+                continue;
+            }
+            plain[i] = encodeChar(c, offset);
+        }
+        return new String(plain);
+    }
+
+    /**
+     * Decrypts a single character using the Caesar cipher. The character's position in the {@link #TABLE} is shifted
+     * back by the given offset. Handles negative results from the modulo operation to ensure a valid index.
+     *
+     * @param c      The character to be decrypted.
+     * @param offset The shift offset used during encryption.
+     * @return The decrypted character.
+     */
+    private static char decodeChar(final char c, final int offset) {
+        int position = (TABLE.indexOf(c) - offset) % 52;
+        if (position < 0) {
+            position += 52;
+        }
+        return TABLE.charAt(position);
     }
 
     /**
@@ -121,19 +127,13 @@ public class Caesar {
     }
 
     /**
-     * Decrypts a single character using the Caesar cipher. The character's position in the {@link #TABLE} is shifted
-     * back by the given offset. Handles negative results from the modulo operation to ensure a valid index.
+     * Checks whether the character is outside the Caesar alphabet.
      *
-     * @param c      The character to be decrypted.
-     * @param offset The shift offset used during encryption.
-     * @return The decrypted character.
+     * @param c The character to check.
+     * @return {@code true} if the character should be left unchanged.
      */
-    private static char decodeChar(final char c, final int offset) {
-        int position = (TABLE.indexOf(c) - offset) % 52;
-        if (position < 0) {
-            position += 52;
-        }
-        return TABLE.charAt(position);
+    private static boolean isNotCaesarChar(final char c) {
+        return TABLE.indexOf(c) < 0;
     }
 
 }

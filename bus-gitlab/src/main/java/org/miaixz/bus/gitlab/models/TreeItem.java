@@ -68,6 +68,17 @@ public class TreeItem implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the id.
      *
      * @return the result
@@ -75,16 +86,6 @@ public class TreeItem implements Serializable {
 
     public String getId() {
         return this.id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(String id) {
-        this.id = id;
     }
 
     /**
@@ -98,16 +99,6 @@ public class TreeItem implements Serializable {
     }
 
     /**
-     * Sets the mode.
-     *
-     * @param mode the mode value
-     */
-
-    public void setMode(String mode) {
-        this.mode = mode;
-    }
-
-    /**
      * Returns the name.
      *
      * @return the result
@@ -115,16 +106,6 @@ public class TreeItem implements Serializable {
 
     public String getName() {
         return this.name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
     }
 
     /**
@@ -138,16 +119,6 @@ public class TreeItem implements Serializable {
     }
 
     /**
-     * Sets the path.
-     *
-     * @param path the path value
-     */
-
-    public void setPath(String path) {
-        this.path = path;
-    }
-
-    /**
      * Returns the type.
      *
      * @return the result
@@ -158,6 +129,46 @@ public class TreeItem implements Serializable {
     }
 
     /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(String id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the mode.
+     *
+     * @param mode the mode value
+     */
+
+    public void setMode(String mode) {
+        this.mode = mode;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Sets the path.
+     *
+     * @param path the path value
+     */
+
+    public void setPath(String path) {
+        this.path = path;
+    }
+
+    /**
      * Sets the type.
      *
      * @param type the type value
@@ -165,17 +176,6 @@ public class TreeItem implements Serializable {
 
     public void setType(Type type) {
         this.type = type;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
     /**

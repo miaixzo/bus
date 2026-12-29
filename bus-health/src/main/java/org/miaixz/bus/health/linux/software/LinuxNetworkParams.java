@@ -83,56 +83,6 @@ final class LinuxNetworkParams extends AbstractNetworkParams {
     }
 
     /**
-     * Selects DNS servers from the primary resolver configuration or systemd-resolved's upstream file.
-     *
-     * @param resolv   the primary resolver configuration lines
-     * @param upstream supplies systemd-resolved's upstream configuration lines
-     * @return the DNS server addresses
-     */
-    static String[] getDnsServers(List<String> resolv, SupplierX<List<String>> upstream) {
-        String[] servers = parseDnsServers(resolv);
-        if (servers.length > 0 && Arrays.stream(servers).allMatch(RESOLVED_STUBS::contains)) {
-            String[] upstreamServers = parseDnsServers(FunctionKit.getUnwrapped(upstream), Integer.MAX_VALUE);
-            if (upstreamServers.length > 0) {
-                return upstreamServers;
-            }
-        }
-        return servers;
-    }
-
-    /**
-     * Resolves the canonical name with the native resolver.
-     *
-     * @param localAddress The resolved local address, or {@code null}.
-     * @return The canonical name, or an empty string if unavailable.
-     */
-    @Override
-    protected String queryCanonicalName(InetAddress localAddress) {
-        if (localAddress == null) {
-            return Normal.EMPTY;
-        }
-        try (CLibrary.Addrinfo hint = new CLibrary.Addrinfo()) {
-            hint.ai_flags = CLibrary.AI_CANONNAME;
-            String hostname = localAddress.getHostName();
-            try (ByRef.CloseablePointerByReference ptr = new ByRef.CloseablePointerByReference()) {
-                int res = LIBC.getaddrinfo(hostname, null, hint, ptr);
-                if (res != 0) {
-                    if (Logger.isErrorEnabled()) {
-                        Logger.error(false, "Health", "Failed getaddrinfo(): {}", LIBC.gai_strerror(res));
-                    }
-                    return Normal.EMPTY;
-                }
-                CLibrary.Addrinfo info = new CLibrary.Addrinfo(ptr.getValue());
-                try {
-                    return info.ai_canonname == null ? hostname : info.ai_canonname.trim();
-                } finally {
-                    LIBC.freeaddrinfo(ptr.getValue());
-                }
-            }
-        }
-    }
-
-    /**
      * Returns the host name.
      *
      * @return the get host name result
@@ -171,6 +121,51 @@ final class LinuxNetworkParams extends AbstractNetworkParams {
     }
 
     /**
+     * Returns the routing table.
+     *
+     * @return the routing table
+     */
+    @Override
+    public List<NetworkParams.IPRoute> getRoutes() {
+        Map<String, Integer> ifIndexByName = queryInterfaceIndexByName();
+        List<NetworkParams.IPRoute> routes = new ArrayList<>(RouteTable.queryIpv4Routes(ifIndexByName));
+        routes.addAll(RouteTable.queryIpv6Routes(ifIndexByName));
+        return routes;
+    }
+
+    /**
+     * Resolves the canonical name with the native resolver.
+     *
+     * @param localAddress The resolved local address, or {@code null}.
+     * @return The canonical name, or an empty string if unavailable.
+     */
+    @Override
+    protected String queryCanonicalName(InetAddress localAddress) {
+        if (localAddress == null) {
+            return Normal.EMPTY;
+        }
+        try (CLibrary.Addrinfo hint = new CLibrary.Addrinfo()) {
+            hint.ai_flags = CLibrary.AI_CANONNAME;
+            String hostname = localAddress.getHostName();
+            try (ByRef.CloseablePointerByReference ptr = new ByRef.CloseablePointerByReference()) {
+                int res = LIBC.getaddrinfo(hostname, null, hint, ptr);
+                if (res != 0) {
+                    if (Logger.isErrorEnabled()) {
+                        Logger.error(false, "Health", "Failed getaddrinfo(): {}", LIBC.gai_strerror(res));
+                    }
+                    return Normal.EMPTY;
+                }
+                CLibrary.Addrinfo info = new CLibrary.Addrinfo(ptr.getValue());
+                try {
+                    return info.ai_canonname == null ? hostname : info.ai_canonname.trim();
+                } finally {
+                    LIBC.freeaddrinfo(ptr.getValue());
+                }
+            }
+        }
+    }
+
+    /**
      * Selects the default gateway with the lowest metric.
      *
      * @param routes The routes for one address family.
@@ -188,16 +183,21 @@ final class LinuxNetworkParams extends AbstractNetworkParams {
     }
 
     /**
-     * Returns the routing table.
+     * Selects DNS servers from the primary resolver configuration or systemd-resolved's upstream file.
      *
-     * @return the routing table
+     * @param resolv   the primary resolver configuration lines
+     * @param upstream supplies systemd-resolved's upstream configuration lines
+     * @return the DNS server addresses
      */
-    @Override
-    public List<NetworkParams.IPRoute> getRoutes() {
-        Map<String, Integer> ifIndexByName = queryInterfaceIndexByName();
-        List<NetworkParams.IPRoute> routes = new ArrayList<>(RouteTable.queryIpv4Routes(ifIndexByName));
-        routes.addAll(RouteTable.queryIpv6Routes(ifIndexByName));
-        return routes;
+    static String[] getDnsServers(List<String> resolv, SupplierX<List<String>> upstream) {
+        String[] servers = parseDnsServers(resolv);
+        if (servers.length > 0 && Arrays.stream(servers).allMatch(RESOLVED_STUBS::contains)) {
+            String[] upstreamServers = parseDnsServers(FunctionKit.getUnwrapped(upstream), Integer.MAX_VALUE);
+            if (upstreamServers.length > 0) {
+                return upstreamServers;
+            }
+        }
+        return servers;
     }
 
 }

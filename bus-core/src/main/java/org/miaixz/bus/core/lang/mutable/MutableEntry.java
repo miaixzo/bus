@@ -59,16 +59,13 @@ public class MutableEntry<K, V> extends AbstractEntry<K, V> implements Mutable<M
     }
 
     /**
-     * Creates a new {@code MutableEntry}.
+     * Returns this entry.
      *
-     * @param key   The initial key.
-     * @param value The initial value.
-     * @param <K>   The type of the key.
-     * @param <V>   The type of the value.
-     * @return A new {@code MutableEntry} instance.
+     * @return this entry
      */
-    public static <K, V> MutableEntry<K, V> of(final K key, final V value) {
-        return new MutableEntry<>(key, value);
+    @Override
+    public Map.Entry<K, V> get() {
+        return this;
     }
 
     /**
@@ -92,15 +89,14 @@ public class MutableEntry<K, V> extends AbstractEntry<K, V> implements Mutable<M
     }
 
     /**
-     * Sets the key of this entry.
+     * Set method.
      *
-     * @param key The new key.
-     * @return The old key.
+     * @param pair pair supplying the replacement key and value
      */
-    public K setKey(final K key) {
-        final K oldKey = this.key;
-        this.key = key;
-        return oldKey;
+    @Override
+    public void set(final Map.Entry<K, V> pair) {
+        this.key = pair.getKey();
+        this.value = pair.getValue();
     }
 
     /**
@@ -117,24 +113,28 @@ public class MutableEntry<K, V> extends AbstractEntry<K, V> implements Mutable<M
     }
 
     /**
-     * Returns this entry.
+     * Creates a new {@code MutableEntry}.
      *
-     * @return this entry
+     * @param key   The initial key.
+     * @param value The initial value.
+     * @param <K>   The type of the key.
+     * @param <V>   The type of the value.
+     * @return A new {@code MutableEntry} instance.
      */
-    @Override
-    public Map.Entry<K, V> get() {
-        return this;
+    public static <K, V> MutableEntry<K, V> of(final K key, final V value) {
+        return new MutableEntry<>(key, value);
     }
 
     /**
-     * Set method.
+     * Sets the key of this entry.
      *
-     * @param pair pair supplying the replacement key and value
+     * @param key The new key.
+     * @return The old key.
      */
-    @Override
-    public void set(final Map.Entry<K, V> pair) {
-        this.key = pair.getKey();
-        this.value = pair.getValue();
+    public K setKey(final K key) {
+        final K oldKey = this.key;
+        this.key = key;
+        return oldKey;
     }
 
 }

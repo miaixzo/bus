@@ -58,6 +58,17 @@ public class Discussion implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the id.
      *
      * @return the result
@@ -65,16 +76,6 @@ public class Discussion implements Serializable {
 
     public String getId() {
         return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(String id) {
-        this.id = id;
     }
 
     /**
@@ -88,16 +89,6 @@ public class Discussion implements Serializable {
     }
 
     /**
-     * Sets the individual note.
-     *
-     * @param individualNote the individual note value
-     */
-
-    public void setIndividualNote(Boolean individualNote) {
-        this.individualNote = individualNote;
-    }
-
-    /**
      * Returns the notes.
      *
      * @return the result
@@ -108,6 +99,26 @@ public class Discussion implements Serializable {
     }
 
     /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(String id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the individual note.
+     *
+     * @param individualNote the individual note value
+     */
+
+    public void setIndividualNote(Boolean individualNote) {
+        this.individualNote = individualNote;
+    }
+
+    /**
      * Sets the notes.
      *
      * @param notes the notes value
@@ -115,17 +126,6 @@ public class Discussion implements Serializable {
 
     public void setNotes(List<Note> notes) {
         this.notes = notes;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

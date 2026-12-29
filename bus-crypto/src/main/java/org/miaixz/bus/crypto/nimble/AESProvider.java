@@ -44,13 +44,21 @@ public class AESProvider implements Provider {
     }
 
     /**
-     * Returns the stable AES algorithm name used to register this provider.
+     * Decrypts the given content using AES with the provided key.
      *
-     * @return {@link Algorithm#AES} algorithm value
+     * @param key     The decryption key as a string. It will be converted to bytes using the platform's default
+     *                charset.
+     * @param content The content to be decrypted as a byte array.
+     * @return The decrypted content as a byte array.
+     * @throws InternalException if the key is null or empty.
      */
     @Override
-    public String type() {
-        return Algorithm.AES.getValue();
+    public byte[] decrypt(String key, byte[] content) {
+        if (StringKit.isEmpty(key)) {
+            throw new InternalException("key is null!");
+        }
+        AES aes = new AES(key.getBytes());
+        return aes.decrypt(content);
     }
 
     /**
@@ -72,21 +80,13 @@ public class AESProvider implements Provider {
     }
 
     /**
-     * Decrypts the given content using AES with the provided key.
+     * Returns the stable AES algorithm name used to register this provider.
      *
-     * @param key     The decryption key as a string. It will be converted to bytes using the platform's default
-     *                charset.
-     * @param content The content to be decrypted as a byte array.
-     * @return The decrypted content as a byte array.
-     * @throws InternalException if the key is null or empty.
+     * @return {@link Algorithm#AES} algorithm value
      */
     @Override
-    public byte[] decrypt(String key, byte[] content) {
-        if (StringKit.isEmpty(key)) {
-            throw new InternalException("key is null!");
-        }
-        AES aes = new AES(key.getBytes());
-        return aes.decrypt(content);
+    public String type() {
+        return Algorithm.AES.getValue();
     }
 
 }

@@ -130,100 +130,6 @@ public class IdTokenIssuer implements AccessTokenIssuer.Augmenter {
     }
 
     /**
-     * Reports whether one standard individual claim request is essential.
-     *
-     * @param request individual claim request
-     * @return whether it contains boolean {@code essential=true}
-     */
-    private static boolean essential(final JsonValue request) {
-        return request instanceof JsonValue.ObjectValue object
-                && object.values().get("essential") instanceof JsonValue.BooleanValue flag && flag.value();
-    }
-
-    /**
-     * Computes an OIDC artifact hash from the exact signing algorithm family.
-     *
-     * @param artifact         sensitive source artifact
-     * @param signingAlgorithm selected JWS algorithm
-     * @return unpadded Base64URL left half of the digest
-     */
-    private static String artifactHash(final String artifact, final String signingAlgorithm) {
-        final Algorithm algorithm = digestAlgorithm(signingAlgorithm);
-        final byte[] digest = new Digester(algorithm).digest(artifact.getBytes(Charset.UTF_8));
-        final byte[] left = Arrays.copyOf(digest, digest.length / 2);
-        try {
-            return Base64.encodeUrlSafe(left);
-        } finally {
-            Arrays.fill(digest, (byte) 0);
-            Arrays.fill(left, (byte) 0);
-        }
-    }
-
-    /**
-     * Maps the configured JWS algorithm to the hash algorithm required by OIDC artifact hashes.
-     *
-     * @param signingAlgorithm exact JWS algorithm identifier
-     * @return Bus digest algorithm
-     * @throws ValidateException if no deterministic OIDC hash family is implemented
-     */
-    private static Algorithm digestAlgorithm(final String signingAlgorithm) {
-        final JwaAlgorithm algorithm = JwaAlgorithm.of(signingAlgorithm);
-        if (Set.of(JwaAlgorithm.HS256, JwaAlgorithm.RS256, JwaAlgorithm.PS256, JwaAlgorithm.ES256)
-                .contains(algorithm)) {
-            return Algorithm.SHA256;
-        }
-        if (Set.of(JwaAlgorithm.HS384, JwaAlgorithm.RS384, JwaAlgorithm.PS384, JwaAlgorithm.ES384)
-                .contains(algorithm)) {
-            return Algorithm.SHA384;
-        }
-        if (Set.of(JwaAlgorithm.HS512, JwaAlgorithm.RS512, JwaAlgorithm.PS512, JwaAlgorithm.ES512, JwaAlgorithm.EDDSA)
-                .contains(algorithm)) {
-            return Algorithm.SHA512;
-        }
-        throw new ValidateException("OpenID Connect signing algorithm has no implemented artifact hash mapping");
-    }
-
-    /**
-     * Creates a safe token-endpoint failure with one registered OAuth error code.
-     *
-     * @param error       shared Bus error definition
-     * @param oauthError  registered OAuth token error
-     * @param description non-sensitive diagnostic description
-     * @return immutable safe failure
-     */
-    private static Outcome.Failure failure(
-            final Errors error,
-            final OAuth2ErrorCode oauthError,
-            final String description) {
-        return new Outcome.Failure(error, description,
-                new JsonValue.ObjectValue(Map.of(Builder.OAUTH_ERROR, new JsonValue.StringValue(oauthError.value()))));
-    }
-
-    /**
-     * Creates an already completed token response outcome.
-     *
-     * @param outcome completed outcome
-     * @return completed stage
-     */
-    private static CompletionStage<Outcome<TokenEndpointResponse>> completed(
-            final Outcome<TokenEndpointResponse> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Identifies claims owned by the typed ID Token model rather than subject attributes.
-     *
-     * @param name exact requested claim name
-     * @return {@code true} when the typed model owns the claim
-     */
-    private static boolean registeredClaim(final String name) {
-        return switch (name) {
-            case JwtClaims.ISSUER, JwtClaims.SUBJECT, JwtClaims.AUDIENCE, JwtClaims.EXPIRATION, JwtClaims.ISSUED_AT, JwtClaims.NOT_BEFORE, JwtClaims.JWT_ID, OpenIdConnect.Claims.AUTH_TIME, OpenIdConnect.Claims.NONCE, OpenIdConnect.Claims.ACR, OpenIdConnect.Claims.AMR, OpenIdConnect.Claims.AUTHORIZED_PARTY, OpenIdConnect.Claims.ACCESS_TOKEN_HASH, OpenIdConnect.Claims.CODE_HASH, OpenIdConnect.Claims.STATE_HASH, OpenIdConnect.Claims.SESSION_ID -> true;
-            default -> false;
-        };
-    }
-
-    /**
      * Issues an ID Token for an OpenID Connect authorization-code grant and preserves every OAuth response member.
      *
      * @param response persisted base OAuth token response
@@ -334,136 +240,97 @@ public class IdTokenIssuer implements AccessTokenIssuer.Augmenter {
     }
 
     /**
-     * Resolves the exact signing key after the claim set is known.
+     * Computes an OIDC artifact hash from the exact signing algorithm family.
      *
-     * @param response   base token response
-     * @param grant      authorized internal grant
-     * @param binding    authorization-code-bound OIDC context
-     * @param attributes current subject attributes
-     * @param context    immutable invocation context
-     * @param timeout    shared operation timeout
-     * @return asynchronously augmented response
+     * @param artifact         sensitive source artifact
+     * @param signingAlgorithm selected JWS algorithm
+     * @return unpadded Base64URL left half of the digest
      */
-    private CompletionStage<Outcome<TokenEndpointResponse>> resolveKey(
-            final TokenResponse response,
-            final AccessTokenIssuer.Grant grant,
-            final AuthorizationCodeCache.OpenIdBinding binding,
-            final JsonValue.ObjectValue attributes,
-            final Context context,
-            final Timeout timeout) {
-        final Instant now = timeout.clock().now();
-        final KeyLoader.Request query = new KeyLoader.Request(services.entry(), options.issuer(),
-                Optional.of(options.idTokenSigningKeyId()), Builder.SIGNATURE, options.idTokenSigningAlgorithm().name(),
-                now);
-        final CompletionStage<Outcome<KeyMaterial>> resolution;
+    private static String artifactHash(final String artifact, final String signingAlgorithm) {
+        final Algorithm algorithm = digestAlgorithm(signingAlgorithm);
+        final byte[] digest = new Digester(algorithm).digest(artifact.getBytes(Charset.UTF_8));
+        final byte[] left = Arrays.copyOf(digest, digest.length / 2);
         try {
-            resolution = Outcome.mapStage(
-                    () -> services.keyLoader().load(query, context, timeout),
-                    loaded -> services.keyParser().parse(services.entry(), query, loaded));
-        } catch (RuntimeException exception) {
-            return completed(
-                    Outcome.failed(
-                            failure(
-                                    ErrorCode._500,
-                                    OAuth2ErrorCode.SERVER_ERROR,
-                                    "OpenID Connect signing key resolution failed")));
+            return Base64.encodeUrlSafe(left);
+        } finally {
+            Arrays.fill(digest, (byte) 0);
+            Arrays.fill(left, (byte) 0);
         }
-        return resolution
-                .handle(
-                        (outcome, thrown) -> thrown == null && outcome != null ? outcome
-                                : Outcome.<KeyMaterial>failed(
-                                        failure(
-                                                ErrorCode._500,
-                                                OAuth2ErrorCode.SERVER_ERROR,
-                                                "OpenID Connect signing key resolution failed")))
-                .thenCompose(outcome -> switch (outcome) {
-                    case Outcome.Succeeded<KeyMaterial> success -> issue(
-                            response,
-                            grant,
-                            binding,
-                            attributes,
-                            success.value(),
-                            now,
-                            context,
-                            timeout);
-                    case Outcome.Rejected<KeyMaterial> rejected -> completed(
-                            Outcome.rejected(
-                                    failure(
-                                            rejected.failure().error(),
-                                            OAuth2ErrorCode.SERVER_ERROR,
-                                            "OpenID Connect signing key is unavailable")));
-                    case Outcome.Failed<KeyMaterial> failed -> completed(
-                            Outcome.failed(
-                                    failure(
-                                            failed.failure().error(),
-                                            OAuth2ErrorCode.SERVER_ERROR,
-                                            "OpenID Connect signing key resolution failed")));
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                });
     }
 
     /**
-     * Builds, signs, and attaches one standard ID Token with an already resolved exact key.
+     * Persists the irreversible final-token binding before exposing the response.
      *
-     * @param response    base token response
-     * @param grant       authorized internal grant
-     * @param binding     authorization-code-bound OIDC context
-     * @param attributes  current subject attributes
-     * @param resolvedKey exact signing key
-     * @param now         current shared-clock instant
-     * @param context     immutable invocation context
-     * @param timeout     shared operation timeout
-     * @return augmented token response outcome
+     * @param response   OAuth token response to extend
+     * @param consumer   relying-party consumer metadata
+     * @param binding    authorization-code OpenID binding
+     * @param compact    final compact ID Token
+     * @param expiration ID Token expiration instant
+     * @return asynchronous indexed token response
      */
-    private CompletionStage<Outcome<TokenEndpointResponse>> issue(
+    private CompletionStage<Outcome<TokenEndpointResponse>> bind(
             final TokenResponse response,
-            final AccessTokenIssuer.Grant grant,
+            final ConsumerMetadata consumer,
             final AuthorizationCodeCache.OpenIdBinding binding,
-            final JsonValue.ObjectValue attributes,
-            final KeyMaterial resolvedKey,
-            final Instant now,
-            final Context context,
-            final Timeout timeout) {
+            final String compact,
+            final Instant expiration) {
+        final String sourceId = services.entry().resource().getId();
+        final IdTokenCache.Entry entry = new IdTokenCache.Entry(sourceId, consumer.id(), binding.subject().getOrNull(),
+                Optional.of(binding.sessionKey().value()));
         try {
-            validateResolvedKey(resolvedKey, now);
-            final Instant expiration = now.plus(options.idTokenLifetime());
-            final IdTokenClaims claims = new IdTokenClaims(options.issuer(), binding.subject().getOrNull(),
-                    List.of(grant.clientId()), expiration, now, Optional.of(binding.authenticatedAt()), binding.nonce(),
-                    binding.authenticationContextClass(), binding.authenticationMethods(), Optional.empty(),
-                    Optional.of(artifactHash(response.accessToken(), options.idTokenSigningAlgorithm().name())),
-                    Optional.empty(), Optional.empty(), Optional.of(binding.sessionKey().value()),
-                    requestedClaims(binding, attributes));
-            final JWT jwt = jwtIssuer.issue(
-                    new JwtIssuer.Request(
-                            new JwtIssuer.Profile(options.issuer(), List.of(grant.clientId()),
-                                    options.idTokenLifetime(), true),
-                            JoseHeader.jws(
-                                    options.idTokenSigningAlgorithm(),
-                                    Optional.of(options.idTokenSigningKeyId()),
-                                    Optional.empty(),
-                                    Optional.empty(),
-                                    new JsonValue.ObjectValue(Map.of())),
-                            codec.encodeClaims(claims)),
-                    resolvedKey.key());
-            final String signed = codec.encode(jwt).compact();
-            return grant.consumer().idTokenEncryptionKeyId().isPresent()
-                    ? encrypt(response, grant.consumer(), binding, signed, expiration, now, context, timeout)
-                    : bind(response, grant.consumer(), binding, signed, expiration);
-        } catch (ValidateException exception) {
-            return completed(
-                    Outcome.rejected(
-                            failure(
-                                    ErrorCode._400,
-                                    OAuth2ErrorCode.INVALID_GRANT,
-                                    "OpenID Connect requested ID Token claims cannot be satisfied")));
+            return services.idTokenCache()
+                    .bind(IdTokenCache.key(sourceId, compact), new ExpiringValue<>(entry, expiration)).handle(
+                            (created, thrown) -> thrown == null && Boolean.TRUE.equals(created)
+                                    ? Outcome.<TokenEndpointResponse>succeeded(
+                                            new OpenIdTokenResponse(response, new IdToken(compact)))
+                                    : Outcome.<TokenEndpointResponse>failed(
+                                            failure(
+                                                    ErrorCode._500,
+                                                    OAuth2ErrorCode.SERVER_ERROR,
+                                                    "OpenID Connect ID Token binding could not be persisted")));
         } catch (RuntimeException exception) {
             return completed(
                     Outcome.failed(
                             failure(
                                     ErrorCode._500,
                                     OAuth2ErrorCode.SERVER_ERROR,
-                                    "OpenID Connect ID Token signing failed")));
+                                    "OpenID Connect ID Token binding could not be persisted")));
         }
+    }
+
+    /**
+     * Creates an already completed token response outcome.
+     *
+     * @param outcome completed outcome
+     * @return completed stage
+     */
+    private static CompletionStage<Outcome<TokenEndpointResponse>> completed(
+            final Outcome<TokenEndpointResponse> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Maps the configured JWS algorithm to the hash algorithm required by OIDC artifact hashes.
+     *
+     * @param signingAlgorithm exact JWS algorithm identifier
+     * @return Bus digest algorithm
+     * @throws ValidateException if no deterministic OIDC hash family is implemented
+     */
+    private static Algorithm digestAlgorithm(final String signingAlgorithm) {
+        final JwaAlgorithm algorithm = JwaAlgorithm.of(signingAlgorithm);
+        if (Set.of(JwaAlgorithm.HS256, JwaAlgorithm.RS256, JwaAlgorithm.PS256, JwaAlgorithm.ES256)
+                .contains(algorithm)) {
+            return Algorithm.SHA256;
+        }
+        if (Set.of(JwaAlgorithm.HS384, JwaAlgorithm.RS384, JwaAlgorithm.PS384, JwaAlgorithm.ES384)
+                .contains(algorithm)) {
+            return Algorithm.SHA384;
+        }
+        if (Set.of(JwaAlgorithm.HS512, JwaAlgorithm.RS512, JwaAlgorithm.PS512, JwaAlgorithm.ES512, JwaAlgorithm.EDDSA)
+                .contains(algorithm)) {
+            return Algorithm.SHA512;
+        }
+        throw new ValidateException("OpenID Connect signing algorithm has no implemented artifact hash mapping");
     }
 
     /**
@@ -639,58 +506,107 @@ public class IdTokenIssuer implements AccessTokenIssuer.Augmenter {
     }
 
     /**
-     * Persists the irreversible final-token binding before exposing the response.
+     * Reports whether one standard individual claim request is essential.
      *
-     * @param response   OAuth token response to extend
-     * @param consumer   relying-party consumer metadata
-     * @param binding    authorization-code OpenID binding
-     * @param compact    final compact ID Token
-     * @param expiration ID Token expiration instant
-     * @return asynchronous indexed token response
+     * @param request individual claim request
+     * @return whether it contains boolean {@code essential=true}
      */
-    private CompletionStage<Outcome<TokenEndpointResponse>> bind(
+    private static boolean essential(final JsonValue request) {
+        return request instanceof JsonValue.ObjectValue object
+                && object.values().get("essential") instanceof JsonValue.BooleanValue flag && flag.value();
+    }
+
+    /**
+     * Creates a safe token-endpoint failure with one registered OAuth error code.
+     *
+     * @param error       shared Bus error definition
+     * @param oauthError  registered OAuth token error
+     * @param description non-sensitive diagnostic description
+     * @return immutable safe failure
+     */
+    private static Outcome.Failure failure(
+            final Errors error,
+            final OAuth2ErrorCode oauthError,
+            final String description) {
+        return new Outcome.Failure(error, description,
+                new JsonValue.ObjectValue(Map.of(Builder.OAUTH_ERROR, new JsonValue.StringValue(oauthError.value()))));
+    }
+
+    /**
+     * Builds, signs, and attaches one standard ID Token with an already resolved exact key.
+     *
+     * @param response    base token response
+     * @param grant       authorized internal grant
+     * @param binding     authorization-code-bound OIDC context
+     * @param attributes  current subject attributes
+     * @param resolvedKey exact signing key
+     * @param now         current shared-clock instant
+     * @param context     immutable invocation context
+     * @param timeout     shared operation timeout
+     * @return augmented token response outcome
+     */
+    private CompletionStage<Outcome<TokenEndpointResponse>> issue(
             final TokenResponse response,
-            final ConsumerMetadata consumer,
+            final AccessTokenIssuer.Grant grant,
             final AuthorizationCodeCache.OpenIdBinding binding,
-            final String compact,
-            final Instant expiration) {
-        final String sourceId = services.entry().resource().getId();
-        final IdTokenCache.Entry entry = new IdTokenCache.Entry(sourceId, consumer.id(), binding.subject().getOrNull(),
-                Optional.of(binding.sessionKey().value()));
+            final JsonValue.ObjectValue attributes,
+            final KeyMaterial resolvedKey,
+            final Instant now,
+            final Context context,
+            final Timeout timeout) {
         try {
-            return services.idTokenCache()
-                    .bind(IdTokenCache.key(sourceId, compact), new ExpiringValue<>(entry, expiration)).handle(
-                            (created, thrown) -> thrown == null && Boolean.TRUE.equals(created)
-                                    ? Outcome.<TokenEndpointResponse>succeeded(
-                                            new OpenIdTokenResponse(response, new IdToken(compact)))
-                                    : Outcome.<TokenEndpointResponse>failed(
-                                            failure(
-                                                    ErrorCode._500,
-                                                    OAuth2ErrorCode.SERVER_ERROR,
-                                                    "OpenID Connect ID Token binding could not be persisted")));
+            validateResolvedKey(resolvedKey, now);
+            final Instant expiration = now.plus(options.idTokenLifetime());
+            final IdTokenClaims claims = new IdTokenClaims(options.issuer(), binding.subject().getOrNull(),
+                    List.of(grant.clientId()), expiration, now, Optional.of(binding.authenticatedAt()), binding.nonce(),
+                    binding.authenticationContextClass(), binding.authenticationMethods(), Optional.empty(),
+                    Optional.of(artifactHash(response.accessToken(), options.idTokenSigningAlgorithm().name())),
+                    Optional.empty(), Optional.empty(), Optional.of(binding.sessionKey().value()),
+                    requestedClaims(binding, attributes));
+            final JWT jwt = jwtIssuer.issue(
+                    new JwtIssuer.Request(
+                            new JwtIssuer.Profile(options.issuer(), List.of(grant.clientId()),
+                                    options.idTokenLifetime(), true),
+                            JoseHeader.jws(
+                                    options.idTokenSigningAlgorithm(),
+                                    Optional.of(options.idTokenSigningKeyId()),
+                                    Optional.empty(),
+                                    Optional.empty(),
+                                    new JsonValue.ObjectValue(Map.of())),
+                            codec.encodeClaims(claims)),
+                    resolvedKey.key());
+            final String signed = codec.encode(jwt).compact();
+            return grant.consumer().idTokenEncryptionKeyId().isPresent()
+                    ? encrypt(response, grant.consumer(), binding, signed, expiration, now, context, timeout)
+                    : bind(response, grant.consumer(), binding, signed, expiration);
+        } catch (ValidateException exception) {
+            return completed(
+                    Outcome.rejected(
+                            failure(
+                                    ErrorCode._400,
+                                    OAuth2ErrorCode.INVALID_GRANT,
+                                    "OpenID Connect requested ID Token claims cannot be satisfied")));
         } catch (RuntimeException exception) {
             return completed(
                     Outcome.failed(
                             failure(
                                     ErrorCode._500,
                                     OAuth2ErrorCode.SERVER_ERROR,
-                                    "OpenID Connect ID Token binding could not be persisted")));
+                                    "OpenID Connect ID Token signing failed")));
         }
     }
 
     /**
-     * Validates that the loader returned exactly the configured, currently valid signing key.
+     * Identifies claims owned by the typed ID Token model rather than subject attributes.
      *
-     * @param key resolved execution key
-     * @param now current shared-clock instant
-     * @throws ValidateException if identity, algorithm, or validity interval differs from the query
+     * @param name exact requested claim name
+     * @return {@code true} when the typed model owns the claim
      */
-    private void validateResolvedKey(final KeyMaterial key, final Instant now) {
-        if (key == null || !options.idTokenSigningKeyId().equals(key.keyId())
-                || !options.idTokenSigningAlgorithm().name().equals(key.algorithm()) || now.isBefore(key.notBefore())
-                || !now.isBefore(key.notAfter())) {
-            throw new ValidateException("OpenID Connect signing key does not match the configured active key");
-        }
+    private static boolean registeredClaim(final String name) {
+        return switch (name) {
+            case JwtClaims.ISSUER, JwtClaims.SUBJECT, JwtClaims.AUDIENCE, JwtClaims.EXPIRATION, JwtClaims.ISSUED_AT, JwtClaims.NOT_BEFORE, JwtClaims.JWT_ID, OpenIdConnect.Claims.AUTH_TIME, OpenIdConnect.Claims.NONCE, OpenIdConnect.Claims.ACR, OpenIdConnect.Claims.AMR, OpenIdConnect.Claims.AUTHORIZED_PARTY, OpenIdConnect.Claims.ACCESS_TOKEN_HASH, OpenIdConnect.Claims.CODE_HASH, OpenIdConnect.Claims.STATE_HASH, OpenIdConnect.Claims.SESSION_ID -> true;
+            default -> false;
+        };
     }
 
     /**
@@ -733,6 +649,90 @@ public class IdTokenIssuer implements AccessTokenIssuer.Augmenter {
             selected.put(name, value);
         }
         return new JsonValue.ObjectValue(selected);
+    }
+
+    /**
+     * Resolves the exact signing key after the claim set is known.
+     *
+     * @param response   base token response
+     * @param grant      authorized internal grant
+     * @param binding    authorization-code-bound OIDC context
+     * @param attributes current subject attributes
+     * @param context    immutable invocation context
+     * @param timeout    shared operation timeout
+     * @return asynchronously augmented response
+     */
+    private CompletionStage<Outcome<TokenEndpointResponse>> resolveKey(
+            final TokenResponse response,
+            final AccessTokenIssuer.Grant grant,
+            final AuthorizationCodeCache.OpenIdBinding binding,
+            final JsonValue.ObjectValue attributes,
+            final Context context,
+            final Timeout timeout) {
+        final Instant now = timeout.clock().now();
+        final KeyLoader.Request query = new KeyLoader.Request(services.entry(), options.issuer(),
+                Optional.of(options.idTokenSigningKeyId()), Builder.SIGNATURE, options.idTokenSigningAlgorithm().name(),
+                now);
+        final CompletionStage<Outcome<KeyMaterial>> resolution;
+        try {
+            resolution = Outcome.mapStage(
+                    () -> services.keyLoader().load(query, context, timeout),
+                    loaded -> services.keyParser().parse(services.entry(), query, loaded));
+        } catch (RuntimeException exception) {
+            return completed(
+                    Outcome.failed(
+                            failure(
+                                    ErrorCode._500,
+                                    OAuth2ErrorCode.SERVER_ERROR,
+                                    "OpenID Connect signing key resolution failed")));
+        }
+        return resolution
+                .handle(
+                        (outcome, thrown) -> thrown == null && outcome != null ? outcome
+                                : Outcome.<KeyMaterial>failed(
+                                        failure(
+                                                ErrorCode._500,
+                                                OAuth2ErrorCode.SERVER_ERROR,
+                                                "OpenID Connect signing key resolution failed")))
+                .thenCompose(outcome -> switch (outcome) {
+                    case Outcome.Succeeded<KeyMaterial> success -> issue(
+                            response,
+                            grant,
+                            binding,
+                            attributes,
+                            success.value(),
+                            now,
+                            context,
+                            timeout);
+                    case Outcome.Rejected<KeyMaterial> rejected -> completed(
+                            Outcome.rejected(
+                                    failure(
+                                            rejected.failure().error(),
+                                            OAuth2ErrorCode.SERVER_ERROR,
+                                            "OpenID Connect signing key is unavailable")));
+                    case Outcome.Failed<KeyMaterial> failed -> completed(
+                            Outcome.failed(
+                                    failure(
+                                            failed.failure().error(),
+                                            OAuth2ErrorCode.SERVER_ERROR,
+                                            "OpenID Connect signing key resolution failed")));
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                });
+    }
+
+    /**
+     * Validates that the loader returned exactly the configured, currently valid signing key.
+     *
+     * @param key resolved execution key
+     * @param now current shared-clock instant
+     * @throws ValidateException if identity, algorithm, or validity interval differs from the query
+     */
+    private void validateResolvedKey(final KeyMaterial key, final Instant now) {
+        if (key == null || !options.idTokenSigningKeyId().equals(key.keyId())
+                || !options.idTokenSigningAlgorithm().name().equals(key.algorithm()) || now.isBefore(key.notBefore())
+                || !now.isBefore(key.notAfter())) {
+            throw new ValidateException("OpenID Connect signing key does not match the configured active key");
+        }
     }
 
 }

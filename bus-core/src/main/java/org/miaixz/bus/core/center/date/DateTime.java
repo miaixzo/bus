@@ -266,146 +266,99 @@ public class DateTime extends Date {
     }
 
     /**
-     * Creates a new {@code DateTime} object representing the current time.
+     * Sets the time of this {@code DateTime} object.
      *
-     * @return A new {@code DateTime} object representing the current time.
+     * @param time the new time in milliseconds since the epoch.
+     * @throws DateException if this object is immutable.
      */
-    public static DateTime now() {
-        return new DateTime();
-    }
-
-    /**
-     * Creates a {@code DateTime} from a timestamp in milliseconds.
-     *
-     * @param timeMillis The timestamp.
-     * @return A new {@code DateTime} instance.
-     */
-    public static DateTime of(final long timeMillis) {
-        return new DateTime(timeMillis);
-    }
-
-    /**
-     * Converts a standard {@link Date} to a {@code DateTime}.
-     *
-     * @param date The JDK {@link Date}.
-     * @return A new {@code DateTime} instance.
-     */
-    public static DateTime of(final Date date) {
-        if (date instanceof DateTime) {
-            return (DateTime) date;
-        }
-        return new DateTime(date);
-    }
-
-    /**
-     * Converts a {@link java.util.Calendar} to a {@code DateTime}, preserving the timezone.
-     *
-     * @param calendar The {@link java.util.Calendar}.
-     * @return A new {@code DateTime} instance.
-     */
-    public static DateTime of(final java.util.Calendar calendar) {
-        return new DateTime(calendar);
-    }
-
-    /**
-     * Creates a {@code DateTime} by parsing a string with a specific format.
-     *
-     * @param date   The date string.
-     * @param format The format pattern.
-     * @return A new {@code DateTime} instance.
-     */
-    public static DateTime of(final String date, final String format) {
-        return new DateTime(date, format);
-    }
-
-    /**
-     * Sets the global default string representation style for {@code DateTime} objects.
-     *
-     * @param customUseJdkToStringStyle If {@code true}, {@code toString()} will use the default {@link Date#toString()}
-     *                                  format. If {@code false} (default), it will use "yyyy-MM-dd HH:mm:ss".
-     */
-    public static void setUseJdkToStringStyle(final boolean customUseJdkToStringStyle) {
-        useJdkToStringStyle = customUseJdkToStringStyle;
-    }
-
-    /**
-     * Parses a date string using a format pattern.
-     *
-     * @param date   the date string
-     * @param format the format pattern
-     * @return the parsed {@link Date}
-     */
-    private static Date parse(final CharSequence date, final String format) {
-        final FormatManager formatManager = FormatManager.getInstance();
-        return formatManager.isCustomFormat(format) ? formatManager.parse(date, format)
-                : parse(date, Formatter.newSimpleFormat(format));
-    }
-
-    /**
-     * Parses a date string using a {@link DateFormat}.
-     *
-     * @param date   the date string
-     * @param format the date format
-     * @return the parsed {@link Date}
-     */
-    private static Date parse(final CharSequence date, final DateFormat format) {
-        Assert.notBlank(date, "Date String must be not blank!");
-        try {
-            return format.parse(date.toString());
-        } catch (final Exception e) {
-            final String pattern = (format instanceof SimpleDateFormat) ? ((SimpleDateFormat) format).toPattern()
-                    : format.toString();
-            throw new DateException(StringKit.format("Parse [{}] with format [{}] error!", date, pattern), e);
+    @Override
+    public void setTime(final long time) {
+        if (mutable) {
+            super.setTime(time);
+        } else {
+            throw new DateException("This DateTime object is immutable!");
         }
     }
 
     /**
-     * Parses a date string using a {@link DateParser}.
+     * Returns a string representation of this date. The format depends on the global setting from
+     * {@link #setUseJdkToStringStyle(boolean)}.
      *
-     * @param date    the date string
-     * @param parser  the date parser
-     * @param lenient whether parsing should be lenient
-     * @return the parsed {@link java.util.Calendar}
+     * @return The formatted date string.
      */
-    private static java.util.Calendar parse(
-            final CharSequence date,
-            final PositionDateParser parser,
-            final boolean lenient) {
-        final java.util.Calendar calendar = Calendar.parse(date, lenient, parser);
-        calendar.setFirstDayOfWeek(Week.MONDAY.getCode());
-        return calendar;
-    }
-
-    /**
-     * Offsets this date and time by a given amount.
-     *
-     * @param datePart The part of the date to modify (e.g., {@link Various#YEAR}).
-     * @param offset   The amount to add (can be negative).
-     * @return This object if mutable, or a new {@code DateTime} instance if immutable.
-     */
-    public DateTime offset(final Various datePart, final int offset) {
-        if (Various.ERA == datePart) {
-            throw new IllegalArgumentException("ERA is not supported for offset!");
+    @Override
+    public String toString() {
+        if (useJdkToStringStyle) {
+            return super.toString();
         }
-
-        final java.util.Calendar cal = toCalendar();
-        cal.add(datePart.getValue(), offset);
-
-        final DateTime dt = mutable ? this : ObjectKit.clone(this);
-        return dt.setTimeInternal(cal.getTimeInMillis());
+        return toString(this.timeZone);
     }
 
     /**
-     * Offsets this date and time, returning a new instance regardless of mutability.
+     * Calculates the duration between this date and another.
      *
-     * @param datePart The part of the date to modify.
-     * @param offset   The amount to add.
-     * @return A new {@code DateTime} instance with the offset applied.
+     * @param date The date to compare against.
+     * @return A {@link Between} object representing the duration.
      */
-    public DateTime offsetNew(final Various datePart, final int offset) {
-        final java.util.Calendar cal = toCalendar();
-        cal.add(datePart.getValue(), offset);
-        return ObjectKit.clone(this).setTimeInternal(cal.getTimeInMillis());
+    public Between between(final Date date) {
+        return new Between(this, date);
+    }
+
+    /**
+     * Calculates the duration between this date and another in a specific unit.
+     *
+     * @param date   The date to compare against.
+     * @param chrono The chronological unit for measuring the time difference (e.g., {@link Chrono#MILLISECOND},
+     *               {@link Chrono#SECOND}, {@link Chrono#MINUTE}, {@link Chrono#HOUR}, {@link Chrono#DAY}).
+     * @return The duration in the specified unit.
+     */
+    public long between(final Date date, final Chrono chrono) {
+        return new Between(this, date).between(chrono);
+    }
+
+    /**
+     * Gets the day of the month (1-31).
+     *
+     * @return The day of the month.
+     */
+    public int dayOfMonth() {
+        return getField(Various.DAY_OF_MONTH);
+    }
+
+    /**
+     * Gets the day of the week (1 for Sunday, 2 for Monday, etc.).
+     *
+     * @return The day of the week.
+     */
+    public int dayOfWeek() {
+        return getField(Various.DAY_OF_WEEK);
+    }
+
+    /**
+     * Gets the day of the week as a {@link Week} enum.
+     *
+     * @return The day of the week enum.
+     */
+    public Week dayOfWeekEnum() {
+        return Week.of(dayOfWeek());
+    }
+
+    /**
+     * Gets the day of the week within the current month (e.g., 2 for the second Tuesday in the month).
+     *
+     * @return The day of the week in the month.
+     */
+    public int dayOfWeekInMonth() {
+        return getField(Various.DAY_OF_WEEK_IN_MONTH);
+    }
+
+    /**
+     * Gets the day of the year (1-366).
+     *
+     * @return The day of the year.
+     */
+    public int dayOfYear() {
+        return getField(Various.DAY_OF_YEAR);
     }
 
     /**
@@ -429,164 +382,39 @@ public class DateTime extends Date {
     }
 
     /**
-     * Sets a specific part of the date (e.g., year, month).
+     * Gets the first day of the week.
      *
-     * @param field The date part to set (e.g., {@link Various#YEAR}).
-     * @param value The new value.
-     * @return This object if mutable, or a new instance if immutable.
+     * @return The first day of the week.
      */
-    public DateTime setField(final Various field, final int value) {
-        return setField(field.getValue(), value);
+    public Week getFirstDayOfWeek() {
+        return firstDayOfWeek;
     }
 
     /**
-     * Sets a specific part of the date using a {@link java.util.Calendar} field constant.
+     * Gets the last day of the current month.
      *
-     * @param field The {@link java.util.Calendar} field constant.
-     * @param value The new value.
-     * @return This object if mutable, or a new instance if immutable.
+     * @return The day number.
      */
-    public DateTime setField(final int field, final int value) {
-        final java.util.Calendar calendar = toCalendar();
-        calendar.set(field, value);
-
-        DateTime dt = this;
-        if (!mutable) {
-            dt = ObjectKit.clone(this);
-        }
-        return dt.setTimeInternal(calendar.getTimeInMillis());
+    public int getLastDayOfMonth() {
+        return monthEnum().getLastDay(isLeapYear());
     }
 
     /**
-     * Sets the time of this {@code DateTime} object.
+     * Gets the timezone of this object.
      *
-     * @param time the new time in milliseconds since the epoch.
-     * @throws DateException if this object is immutable.
+     * @return The timezone.
      */
-    @Override
-    public void setTime(final long time) {
-        if (mutable) {
-            super.setTime(time);
-        } else {
-            throw new DateException("This DateTime object is immutable!");
-        }
+    public TimeZone getTimeZone() {
+        return this.timeZone;
     }
 
     /**
-     * Gets the year part of the date.
+     * Gets the {@link ZoneId} corresponding to this object's timezone.
      *
-     * @return The year.
+     * @return The {@link ZoneId}.
      */
-    public int year() {
-        return getField(Various.YEAR);
-    }
-
-    /**
-     * Gets the quarter of the year (1-4).
-     *
-     * @return The quarter.
-     */
-    public int quarter() {
-        return month() / 3 + 1;
-    }
-
-    /**
-     * Gets the quarter of the year as a {@link Quarter} enum.
-     *
-     * @return The quarter enum.
-     */
-    public Quarter quarterEnum() {
-        return Quarter.of(quarter());
-    }
-
-    /**
-     * Gets the month of the year, 0-indexed (0 for January).
-     *
-     * @return The month (0-11).
-     */
-    public int month() {
-        return getField(Various.MONTH);
-    }
-
-    /**
-     * Gets the month of the year, 1-indexed (1 for January).
-     *
-     * @return The month (1-12).
-     */
-    public int monthBaseOne() {
-        return month() + 1;
-    }
-
-    /**
-     * Gets the month of the year as a {@link Month} enum.
-     *
-     * @return The month enum.
-     */
-    public Month monthEnum() {
-        return Month.of(month());
-    }
-
-    /**
-     * Gets the week number within the current year.
-     *
-     * @return The week of the year.
-     */
-    public int weekOfYear() {
-        return getField(Various.WEEK_OF_YEAR);
-    }
-
-    /**
-     * Gets the week number within the current month.
-     *
-     * @return The week of the month.
-     */
-    public int weekOfMonth() {
-        return getField(Various.WEEK_OF_MONTH);
-    }
-
-    /**
-     * Gets the day of the month (1-31).
-     *
-     * @return The day of the month.
-     */
-    public int dayOfMonth() {
-        return getField(Various.DAY_OF_MONTH);
-    }
-
-    /**
-     * Gets the day of the year (1-366).
-     *
-     * @return The day of the year.
-     */
-    public int dayOfYear() {
-        return getField(Various.DAY_OF_YEAR);
-    }
-
-    /**
-     * Gets the day of the week (1 for Sunday, 2 for Monday, etc.).
-     *
-     * @return The day of the week.
-     */
-    public int dayOfWeek() {
-        return getField(Various.DAY_OF_WEEK);
-    }
-
-    /**
-     * Gets the day of the week within the current month (e.g., 2 for the second Tuesday in the month).
-     *
-     * @return The day of the week in the month.
-     */
-    public int dayOfWeekInMonth() {
-        return getField(Various.DAY_OF_WEEK_IN_MONTH);
-    }
-
-    /**
-     * Gets the day of the week as a {@link Week} enum.
-     *
-     * @return The day of the week enum.
-     */
-    public Week dayOfWeekEnum() {
-        return Week.of(dayOfWeek());
+    public ZoneId getZoneId() {
+        return this.timeZone.toZoneId();
     }
 
     /**
@@ -601,30 +429,29 @@ public class DateTime extends Date {
     }
 
     /**
-     * Gets the minute of the hour (0-59).
+     * Checks if this date is after the specified date.
      *
-     * @return The minute.
+     * @param date The date to compare with.
+     * @return {@code true} if this date is after the specified date.
      */
-    public int minute() {
-        return getField(Various.MINUTE);
+    public boolean isAfter(final Date date) {
+        if (null == date) {
+            throw new NullPointerException("Date to compare is null!");
+        }
+        return compareTo(date) > 0;
     }
 
     /**
-     * Gets the second of the minute (0-59).
+     * Checks if this date is after or equal to the specified date.
      *
-     * @return The second.
+     * @param date The date to compare with.
+     * @return {@code true} if this date is after or equal to the specified date.
      */
-    public int second() {
-        return getField(Various.SECOND);
-    }
-
-    /**
-     * Gets the millisecond of the second (0-999).
-     *
-     * @return The millisecond.
-     */
-    public int millisecond() {
-        return getField(Various.MILLISECOND);
+    public boolean isAfterOrEquals(final Date date) {
+        if (null == date) {
+            throw new NullPointerException("Date to compare is null!");
+        }
+        return compareTo(date) >= 0;
     }
 
     /**
@@ -637,119 +464,29 @@ public class DateTime extends Date {
     }
 
     /**
-     * Checks if the time is in the afternoon/evening (PM).
+     * Checks if this date is before the specified date.
      *
-     * @return {@code true} if it is PM.
+     * @param date The date to compare with.
+     * @return {@code true} if this date is before the specified date.
      */
-    public boolean isPM() {
-        return java.util.Calendar.PM == getField(Various.AM_PM);
-    }
-
-    /**
-     * Checks if the day is a weekend (Saturday or Sunday).
-     *
-     * @return {@code true} if it is a weekend.
-     */
-    public boolean isWeekend() {
-        final int dayOfWeek = dayOfWeek();
-        return java.util.Calendar.SATURDAY == dayOfWeek || java.util.Calendar.SUNDAY == dayOfWeek;
-    }
-
-    /**
-     * Checks if the year is a leap year.
-     *
-     * @return {@code true} if it is a leap year.
-     */
-    public boolean isLeapYear() {
-        return Year.isLeap(year());
-    }
-
-    /**
-     * Converts this object to a {@link java.util.Calendar} using the default locale.
-     *
-     * @return A {@link java.util.Calendar} instance.
-     */
-    public java.util.Calendar toCalendar() {
-        return toCalendar(Locale.getDefault(Locale.Category.FORMAT));
-    }
-
-    /**
-     * Converts this object to a {@link java.util.Calendar} using the specified locale.
-     *
-     * @param locale The locale.
-     * @return A {@link java.util.Calendar} instance.
-     */
-    public java.util.Calendar toCalendar(final Locale locale) {
-        return toCalendar(this.timeZone, locale);
-    }
-
-    /**
-     * Converts this object to a {@link java.util.Calendar} using the specified timezone.
-     *
-     * @param zone The timezone.
-     * @return A {@link java.util.Calendar} instance.
-     */
-    public java.util.Calendar toCalendar(final TimeZone zone) {
-        return toCalendar(zone, Locale.getDefault(Locale.Category.FORMAT));
-    }
-
-    /**
-     * Converts this object to a {@link java.util.Calendar}.
-     *
-     * @param zone   The timezone.
-     * @param locale The locale.
-     * @return A {@link java.util.Calendar} instance.
-     */
-    public java.util.Calendar toCalendar(final TimeZone zone, Locale locale) {
-        locale = ObjectKit.defaultIfNull(locale, () -> Locale.getDefault(Locale.Category.FORMAT));
-        final java.util.Calendar cal = (null != zone) ? java.util.Calendar.getInstance(zone, locale)
-                : java.util.Calendar.getInstance(locale);
-        cal.setFirstDayOfWeek(firstDayOfWeek.getCode());
-        if (minimalDaysInFirstWeek > 0) {
-            cal.setMinimalDaysInFirstWeek(minimalDaysInFirstWeek);
+    public boolean isBefore(final Date date) {
+        if (null == date) {
+            throw new NullPointerException("Date to compare is null!");
         }
-        cal.setTime(this);
-        return cal;
+        return compareTo(date) < 0;
     }
 
     /**
-     * Converts this object to a standard JDK {@link Date} for compatibility.
+     * Checks if this date is before or equal to the specified date.
      *
-     * @return A new {@link Date} instance.
+     * @param date The date to compare with.
+     * @return {@code true} if this date is before or equal to the specified date.
      */
-    public Date toJdkDate() {
-        return new Date(this.getTime());
-    }
-
-    /**
-     * Converts this object to a {@link LocalDateTime}.
-     *
-     * @return A {@link LocalDateTime} instance.
-     */
-    public LocalDateTime toLocalDateTime() {
-        return Converter.of(this.toInstant());
-    }
-
-    /**
-     * Calculates the duration between this date and another.
-     *
-     * @param date The date to compare against.
-     * @return A {@link Between} object representing the duration.
-     */
-    public Between between(final Date date) {
-        return new Between(this, date);
-    }
-
-    /**
-     * Calculates the duration between this date and another in a specific unit.
-     *
-     * @param date   The date to compare against.
-     * @param chrono The chronological unit for measuring the time difference (e.g., {@link Chrono#MILLISECOND},
-     *               {@link Chrono#SECOND}, {@link Chrono#MINUTE}, {@link Chrono#HOUR}, {@link Chrono#DAY}).
-     * @return The duration in the specified unit.
-     */
-    public long between(final Date date, final Chrono chrono) {
-        return new Between(this, date).between(chrono);
+    public boolean isBeforeOrEquals(final Date date) {
+        if (null == date) {
+            throw new NullPointerException("Date to compare is null!");
+        }
+        return compareTo(date) <= 0;
     }
 
     /**
@@ -811,55 +548,21 @@ public class DateTime extends Date {
     }
 
     /**
-     * Checks if this date is before the specified date.
+     * Checks if this date is the last day of the month.
      *
-     * @param date The date to compare with.
-     * @return {@code true} if this date is before the specified date.
+     * @return {@code true} if this date is the last day of the month.
      */
-    public boolean isBefore(final Date date) {
-        if (null == date) {
-            throw new NullPointerException("Date to compare is null!");
-        }
-        return compareTo(date) < 0;
+    public boolean isLastDayOfMonth() {
+        return dayOfMonth() == getLastDayOfMonth();
     }
 
     /**
-     * Checks if this date is before or equal to the specified date.
+     * Checks if the year is a leap year.
      *
-     * @param date The date to compare with.
-     * @return {@code true} if this date is before or equal to the specified date.
+     * @return {@code true} if it is a leap year.
      */
-    public boolean isBeforeOrEquals(final Date date) {
-        if (null == date) {
-            throw new NullPointerException("Date to compare is null!");
-        }
-        return compareTo(date) <= 0;
-    }
-
-    /**
-     * Checks if this date is after the specified date.
-     *
-     * @param date The date to compare with.
-     * @return {@code true} if this date is after the specified date.
-     */
-    public boolean isAfter(final Date date) {
-        if (null == date) {
-            throw new NullPointerException("Date to compare is null!");
-        }
-        return compareTo(date) > 0;
-    }
-
-    /**
-     * Checks if this date is after or equal to the specified date.
-     *
-     * @param date The date to compare with.
-     * @return {@code true} if this date is after or equal to the specified date.
-     */
-    public boolean isAfterOrEquals(final Date date) {
-        if (null == date) {
-            throw new NullPointerException("Date to compare is null!");
-        }
-        return compareTo(date) >= 0;
+    public boolean isLeapYear() {
+        return Year.isLeap(year());
     }
 
     /**
@@ -869,6 +572,233 @@ public class DateTime extends Date {
      */
     public boolean isMutable() {
         return mutable;
+    }
+
+    /**
+     * Checks if the time is in the afternoon/evening (PM).
+     *
+     * @return {@code true} if it is PM.
+     */
+    public boolean isPM() {
+        return java.util.Calendar.PM == getField(Various.AM_PM);
+    }
+
+    /**
+     * Checks if the day is a weekend (Saturday or Sunday).
+     *
+     * @return {@code true} if it is a weekend.
+     */
+    public boolean isWeekend() {
+        final int dayOfWeek = dayOfWeek();
+        return java.util.Calendar.SATURDAY == dayOfWeek || java.util.Calendar.SUNDAY == dayOfWeek;
+    }
+
+    /**
+     * Gets the millisecond of the second (0-999).
+     *
+     * @return The millisecond.
+     */
+    public int millisecond() {
+        return getField(Various.MILLISECOND);
+    }
+
+    /**
+     * Gets the minute of the hour (0-59).
+     *
+     * @return The minute.
+     */
+    public int minute() {
+        return getField(Various.MINUTE);
+    }
+
+    /**
+     * Gets the month of the year, 0-indexed (0 for January).
+     *
+     * @return The month (0-11).
+     */
+    public int month() {
+        return getField(Various.MONTH);
+    }
+
+    /**
+     * Gets the month of the year, 1-indexed (1 for January).
+     *
+     * @return The month (1-12).
+     */
+    public int monthBaseOne() {
+        return month() + 1;
+    }
+
+    /**
+     * Gets the month of the year as a {@link Month} enum.
+     *
+     * @return The month enum.
+     */
+    public Month monthEnum() {
+        return Month.of(month());
+    }
+
+    /**
+     * Creates a new {@code DateTime} object representing the current time.
+     *
+     * @return A new {@code DateTime} object representing the current time.
+     */
+    public static DateTime now() {
+        return new DateTime();
+    }
+
+    /**
+     * Creates a {@code DateTime} from a timestamp in milliseconds.
+     *
+     * @param timeMillis The timestamp.
+     * @return A new {@code DateTime} instance.
+     */
+    public static DateTime of(final long timeMillis) {
+        return new DateTime(timeMillis);
+    }
+
+    /**
+     * Converts a standard {@link Date} to a {@code DateTime}.
+     *
+     * @param date The JDK {@link Date}.
+     * @return A new {@code DateTime} instance.
+     */
+    public static DateTime of(final Date date) {
+        if (date instanceof DateTime) {
+            return (DateTime) date;
+        }
+        return new DateTime(date);
+    }
+
+    /**
+     * Converts a {@link java.util.Calendar} to a {@code DateTime}, preserving the timezone.
+     *
+     * @param calendar The {@link java.util.Calendar}.
+     * @return A new {@code DateTime} instance.
+     */
+    public static DateTime of(final java.util.Calendar calendar) {
+        return new DateTime(calendar);
+    }
+
+    /**
+     * Creates a {@code DateTime} by parsing a string with a specific format.
+     *
+     * @param date   The date string.
+     * @param format The format pattern.
+     * @return A new {@code DateTime} instance.
+     */
+    public static DateTime of(final String date, final String format) {
+        return new DateTime(date, format);
+    }
+
+    /**
+     * Offsets this date and time by a given amount.
+     *
+     * @param datePart The part of the date to modify (e.g., {@link Various#YEAR}).
+     * @param offset   The amount to add (can be negative).
+     * @return This object if mutable, or a new {@code DateTime} instance if immutable.
+     */
+    public DateTime offset(final Various datePart, final int offset) {
+        if (Various.ERA == datePart) {
+            throw new IllegalArgumentException("ERA is not supported for offset!");
+        }
+
+        final java.util.Calendar cal = toCalendar();
+        cal.add(datePart.getValue(), offset);
+
+        final DateTime dt = mutable ? this : ObjectKit.clone(this);
+        return dt.setTimeInternal(cal.getTimeInMillis());
+    }
+
+    /**
+     * Offsets this date and time, returning a new instance regardless of mutability.
+     *
+     * @param datePart The part of the date to modify.
+     * @param offset   The amount to add.
+     * @return A new {@code DateTime} instance with the offset applied.
+     */
+    public DateTime offsetNew(final Various datePart, final int offset) {
+        final java.util.Calendar cal = toCalendar();
+        cal.add(datePart.getValue(), offset);
+        return ObjectKit.clone(this).setTimeInternal(cal.getTimeInMillis());
+    }
+
+    /**
+     * Gets the quarter of the year (1-4).
+     *
+     * @return The quarter.
+     */
+    public int quarter() {
+        return month() / 3 + 1;
+    }
+
+    /**
+     * Gets the quarter of the year as a {@link Quarter} enum.
+     *
+     * @return The quarter enum.
+     */
+    public Quarter quarterEnum() {
+        return Quarter.of(quarter());
+    }
+
+    /**
+     * Gets the second of the minute (0-59).
+     *
+     * @return The second.
+     */
+    public int second() {
+        return getField(Various.SECOND);
+    }
+
+    /**
+     * Sets a specific part of the date (e.g., year, month).
+     *
+     * @param field The date part to set (e.g., {@link Various#YEAR}).
+     * @param value The new value.
+     * @return This object if mutable, or a new instance if immutable.
+     */
+    public DateTime setField(final Various field, final int value) {
+        return setField(field.getValue(), value);
+    }
+
+    /**
+     * Sets a specific part of the date using a {@link java.util.Calendar} field constant.
+     *
+     * @param field The {@link java.util.Calendar} field constant.
+     * @param value The new value.
+     * @return This object if mutable, or a new instance if immutable.
+     */
+    public DateTime setField(final int field, final int value) {
+        final java.util.Calendar calendar = toCalendar();
+        calendar.set(field, value);
+
+        DateTime dt = this;
+        if (!mutable) {
+            dt = ObjectKit.clone(this);
+        }
+        return dt.setTimeInternal(calendar.getTimeInMillis());
+    }
+
+    /**
+     * Sets the first day of the week. This affects methods like {@link #weekOfMonth()} and {@link #weekOfYear()}.
+     *
+     * @param firstDayOfWeek The first day of the week.
+     * @return this {@code DateTime} instance for chaining.
+     */
+    public DateTime setFirstDayOfWeek(final Week firstDayOfWeek) {
+        this.firstDayOfWeek = firstDayOfWeek;
+        return this;
+    }
+
+    /**
+     * Sets the minimum number of days required in the first week of a year or month.
+     *
+     * @param minimalDaysInFirstWeek The minimum number of days.
+     * @return this {@code DateTime} instance for chaining.
+     */
+    public DateTime setMinimalDaysInFirstWeek(final int minimalDaysInFirstWeek) {
+        this.minimalDaysInFirstWeek = minimalDaysInFirstWeek;
+        return this;
     }
 
     /**
@@ -884,35 +814,6 @@ public class DateTime extends Date {
     }
 
     /**
-     * Gets the first day of the week.
-     *
-     * @return The first day of the week.
-     */
-    public Week getFirstDayOfWeek() {
-        return firstDayOfWeek;
-    }
-
-    /**
-     * Sets the first day of the week. This affects methods like {@link #weekOfMonth()} and {@link #weekOfYear()}.
-     *
-     * @param firstDayOfWeek The first day of the week.
-     * @return this {@code DateTime} instance for chaining.
-     */
-    public DateTime setFirstDayOfWeek(final Week firstDayOfWeek) {
-        this.firstDayOfWeek = firstDayOfWeek;
-        return this;
-    }
-
-    /**
-     * Gets the timezone of this object.
-     *
-     * @return The timezone.
-     */
-    public TimeZone getTimeZone() {
-        return this.timeZone;
-    }
-
-    /**
      * Sets the timezone of this object.
      *
      * @param timeZone The new timezone.
@@ -924,77 +825,61 @@ public class DateTime extends Date {
     }
 
     /**
-     * Gets the {@link ZoneId} corresponding to this object's timezone.
+     * Sets the global default string representation style for {@code DateTime} objects.
      *
-     * @return The {@link ZoneId}.
+     * @param customUseJdkToStringStyle If {@code true}, {@code toString()} will use the default {@link Date#toString()}
+     *                                  format. If {@code false} (default), it will use "yyyy-MM-dd HH:mm:ss".
      */
-    public ZoneId getZoneId() {
-        return this.timeZone.toZoneId();
+    public static void setUseJdkToStringStyle(final boolean customUseJdkToStringStyle) {
+        useJdkToStringStyle = customUseJdkToStringStyle;
     }
 
     /**
-     * Sets the minimum number of days required in the first week of a year or month.
+     * Converts this object to a {@link java.util.Calendar} using the default locale.
      *
-     * @param minimalDaysInFirstWeek The minimum number of days.
-     * @return this {@code DateTime} instance for chaining.
+     * @return A {@link java.util.Calendar} instance.
      */
-    public DateTime setMinimalDaysInFirstWeek(final int minimalDaysInFirstWeek) {
-        this.minimalDaysInFirstWeek = minimalDaysInFirstWeek;
-        return this;
+    public java.util.Calendar toCalendar() {
+        return toCalendar(Locale.getDefault(Locale.Category.FORMAT));
     }
 
     /**
-     * Checks if this date is the last day of the month.
+     * Converts this object to a {@link java.util.Calendar} using the specified locale.
      *
-     * @return {@code true} if this date is the last day of the month.
+     * @param locale The locale.
+     * @return A {@link java.util.Calendar} instance.
      */
-    public boolean isLastDayOfMonth() {
-        return dayOfMonth() == getLastDayOfMonth();
+    public java.util.Calendar toCalendar(final Locale locale) {
+        return toCalendar(this.timeZone, locale);
     }
 
     /**
-     * Gets the last day of the current month.
+     * Converts this object to a {@link java.util.Calendar} using the specified timezone.
      *
-     * @return The day number.
+     * @param zone The timezone.
+     * @return A {@link java.util.Calendar} instance.
      */
-    public int getLastDayOfMonth() {
-        return monthEnum().getLastDay(isLeapYear());
+    public java.util.Calendar toCalendar(final TimeZone zone) {
+        return toCalendar(zone, Locale.getDefault(Locale.Category.FORMAT));
     }
 
     /**
-     * Returns a string representation of this date. The format depends on the global setting from
-     * {@link #setUseJdkToStringStyle(boolean)}.
+     * Converts this object to a {@link java.util.Calendar}.
      *
-     * @return The formatted date string.
+     * @param zone   The timezone.
+     * @param locale The locale.
+     * @return A {@link java.util.Calendar} instance.
      */
-    @Override
-    public String toString() {
-        if (useJdkToStringStyle) {
-            return super.toString();
+    public java.util.Calendar toCalendar(final TimeZone zone, Locale locale) {
+        locale = ObjectKit.defaultIfNull(locale, () -> Locale.getDefault(Locale.Category.FORMAT));
+        final java.util.Calendar cal = (null != zone) ? java.util.Calendar.getInstance(zone, locale)
+                : java.util.Calendar.getInstance(locale);
+        cal.setFirstDayOfWeek(firstDayOfWeek.getCode());
+        if (minimalDaysInFirstWeek > 0) {
+            cal.setMinimalDaysInFirstWeek(minimalDaysInFirstWeek);
         }
-        return toString(this.timeZone);
-    }
-
-    /**
-     * Returns the date formatted as "yyyy-MM-dd HH:mm:ss" in the system's default timezone.
-     *
-     * @return The formatted date string.
-     */
-    public String toStringDefaultTimeZone() {
-        return toString(TimeZone.getDefault());
-    }
-
-    /**
-     * Returns the date formatted as "yyyy-MM-dd HH:mm:ss" in the specified timezone.
-     *
-     * @param timeZone The timezone.
-     * @return The formatted date string.
-     */
-    public String toString(final TimeZone timeZone) {
-        if (null != timeZone) {
-            return toString(Formatter.newSimpleFormat(Fields.NORM_DATETIME, null, timeZone));
-        }
-        return toString(Formatter.NORM_DATETIME_FORMAT);
+        cal.setTime(this);
+        return cal;
     }
 
     /**
@@ -1010,15 +895,43 @@ public class DateTime extends Date {
     }
 
     /**
-     * Returns the time formatted as "HH:mm:ss".
+     * Converts this object to a standard JDK {@link Date} for compatibility.
      *
-     * @return The "HH:mm:ss" formatted string.
+     * @return A new {@link Date} instance.
      */
-    public String toTimeString() {
-        if (null != this.timeZone) {
-            return toString(Formatter.newSimpleFormat(Fields.NORM_TIME, null, timeZone));
+    public Date toJdkDate() {
+        return new Date(this.getTime());
+    }
+
+    /**
+     * Converts this object to a {@link LocalDateTime}.
+     *
+     * @return A {@link LocalDateTime} instance.
+     */
+    public LocalDateTime toLocalDateTime() {
+        return Converter.of(this.toInstant());
+    }
+
+    /**
+     * Returns the date formatted as "yyyy-MM-dd HH:mm:ss.SSS".
+     *
+     * @return The standard date format string with milliseconds.
+     */
+    public String toMsString() {
+        return toString(Formatter.NORM_DATETIME_MS_FORMAT);
+    }
+
+    /**
+     * Returns the date formatted as "yyyy-MM-dd HH:mm:ss" in the specified timezone.
+     *
+     * @param timeZone The timezone.
+     * @return The formatted date string.
+     */
+    public String toString(final TimeZone timeZone) {
+        if (null != timeZone) {
+            return toString(Formatter.newSimpleFormat(Fields.NORM_DATETIME, null, timeZone));
         }
-        return toString(Formatter.NORM_TIME_FORMAT);
+        return toString(Formatter.NORM_DATETIME_FORMAT);
     }
 
     /**
@@ -1055,12 +968,99 @@ public class DateTime extends Date {
     }
 
     /**
-     * Returns the date formatted as "yyyy-MM-dd HH:mm:ss.SSS".
+     * Returns the date formatted as "yyyy-MM-dd HH:mm:ss" in the system's default timezone.
      *
-     * @return The standard date format string with milliseconds.
+     * @return The formatted date string.
      */
-    public String toMsString() {
-        return toString(Formatter.NORM_DATETIME_MS_FORMAT);
+    public String toStringDefaultTimeZone() {
+        return toString(TimeZone.getDefault());
+    }
+
+    /**
+     * Returns the time formatted as "HH:mm:ss".
+     *
+     * @return The "HH:mm:ss" formatted string.
+     */
+    public String toTimeString() {
+        if (null != this.timeZone) {
+            return toString(Formatter.newSimpleFormat(Fields.NORM_TIME, null, timeZone));
+        }
+        return toString(Formatter.NORM_TIME_FORMAT);
+    }
+
+    /**
+     * Gets the week number within the current month.
+     *
+     * @return The week of the month.
+     */
+    public int weekOfMonth() {
+        return getField(Various.WEEK_OF_MONTH);
+    }
+
+    /**
+     * Gets the week number within the current year.
+     *
+     * @return The week of the year.
+     */
+    public int weekOfYear() {
+        return getField(Various.WEEK_OF_YEAR);
+    }
+
+    /**
+     * Gets the year part of the date.
+     *
+     * @return The year.
+     */
+    public int year() {
+        return getField(Various.YEAR);
+    }
+
+    /**
+     * Parses a date string using a format pattern.
+     *
+     * @param date   the date string
+     * @param format the format pattern
+     * @return the parsed {@link Date}
+     */
+    private static Date parse(final CharSequence date, final String format) {
+        final FormatManager formatManager = FormatManager.getInstance();
+        return formatManager.isCustomFormat(format) ? formatManager.parse(date, format)
+                : parse(date, Formatter.newSimpleFormat(format));
+    }
+
+    /**
+     * Parses a date string using a {@link DateFormat}.
+     *
+     * @param date   the date string
+     * @param format the date format
+     * @return the parsed {@link Date}
+     */
+    private static Date parse(final CharSequence date, final DateFormat format) {
+        Assert.notBlank(date, "Date String must be not blank!");
+        try {
+            return format.parse(date.toString());
+        } catch (final Exception e) {
+            final String pattern = (format instanceof SimpleDateFormat) ? ((SimpleDateFormat) format).toPattern()
+                    : format.toString();
+            throw new DateException(StringKit.format("Parse [{}] with format [{}] error!", date, pattern), e);
+        }
+    }
+
+    /**
+     * Parses a date string using a {@link DateParser}.
+     *
+     * @param date    the date string
+     * @param parser  the date parser
+     * @param lenient whether parsing should be lenient
+     * @return the parsed {@link java.util.Calendar}
+     */
+    private static java.util.Calendar parse(
+            final CharSequence date,
+            final PositionDateParser parser,
+            final boolean lenient) {
+        final java.util.Calendar calendar = Calendar.parse(date, lenient, parser);
+        calendar.setFirstDayOfWeek(Week.MONDAY.getCode());
+        return calendar;
     }
 
     /**

@@ -135,29 +135,137 @@ public class HL7Application implements Serializable {
     }
 
     /**
-     * Returns the owning device.
+     * Adds a network connection to this HL7 application.
      *
-     * @return owning device
+     * @param conn network connection to add
+     * @throws IllegalArgumentException if the connection protocol is not HL7
+     * @throws IllegalStateException    if the connection belongs to another device
      */
-    public Device getDevice() {
-        return device;
+    public void addConnection(Connection conn) {
+        if (!conn.getProtocol().isHL7())
+            throw new IllegalArgumentException("protocol != HL7 - " + conn.getProtocol());
+        if (device != null && device != conn.getDevice())
+            throw new IllegalStateException(conn + " not contained by " + device.getDeviceName());
+        conns.add(conn);
     }
 
     /**
-     * Sets the owning device.
+     * Adds an HL7 application extension.
      *
-     * @param device owning device
-     * @throws IllegalStateException if the application is already owned or a connection belongs to another device
+     * @param ext HL7 application extension to add
+     * @throws IllegalStateException if an extension of the same type already exists
      */
-    void setDevice(Device device) {
-        if (device != null) {
-            if (this.device != null)
-                throw new IllegalStateException("already owned by " + this.device.getDeviceName());
-            for (Connection conn : conns)
-                if (conn.getDevice() != device)
-                    throw new IllegalStateException(conn + " not owned by " + device.getDeviceName());
-        }
-        this.device = device;
+    public void addHL7ApplicationExtension(HL7ApplicationExtension ext) {
+        Class<? extends HL7ApplicationExtension> clazz = ext.getClass();
+        if (extensions.containsKey(clazz))
+            throw new IllegalStateException("already contains AE Extension:" + clazz);
+        ext.setHL7Application(this);
+        extensions.put(clazz, ext);
+    }
+
+    /**
+     * Connects to a remote connection.
+     *
+     * @param remote remote connection
+     * @return MLLP connection
+     * @throws IOException              if an I/O error occurs
+     * @throws InternalException        if no compatible connection is available
+     * @throws GeneralSecurityException if a security error occurs
+     */
+    public MLLPConnection connect(Connection remote) throws IOException, InternalException, GeneralSecurityException {
+        return connect(findCompatibleConnection(remote), remote);
+    }
+
+    /**
+     * Connects to a remote HL7 application.
+     *
+     * @param remote remote HL7 application
+     * @return MLLP connection
+     * @throws IOException              if an I/O error occurs
+     * @throws InternalException        if no compatible connection is available
+     * @throws GeneralSecurityException if a security error occurs
+     */
+    public MLLPConnection connect(HL7Application remote)
+            throws IOException, InternalException, GeneralSecurityException {
+        Compatible cc = findCompatibleConnection(remote);
+        return connect(cc.getLocalConnection(), cc.getRemoteConnection());
+    }
+
+    /**
+     * Opens an MLLP connection using local and remote connections.
+     *
+     * @param local  local connection
+     * @param remote remote connection
+     * @return MLLP connection
+     * @throws IOException              if an I/O error occurs
+     * @throws InternalException        if no compatible connection is available
+     * @throws GeneralSecurityException if a security error occurs
+     */
+    public MLLPConnection connect(Connection local, Connection remote)
+            throws IOException, InternalException, GeneralSecurityException {
+        checkDevice();
+        checkInstalled();
+        Socket sock = local.connect(remote);
+        sock.setSoTimeout(local.getResponseTimeout());
+        return new MLLPConnection(sock);
+    }
+
+    /**
+     * Finds compatible local and remote connections for the remote HL7 application.
+     *
+     * @param remote remote HL7 application
+     * @return compatible local and remote connections
+     * @throws InternalException if no compatible connection is available
+     */
+    public Compatible findCompatibleConnection(HL7Application remote) throws InternalException {
+        for (Connection remoteConn : remote.conns)
+            if (remoteConn.isInstalled() && remoteConn.isServer())
+                for (Connection conn : conns)
+                    if (conn.isInstalled() && conn.isCompatible(remoteConn))
+                        return new Compatible(conn, remoteConn);
+        throw new InternalException(
+                "No compatible connection to " + remote.getApplicationName() + " available on " + name);
+    }
+
+    /**
+     * Finds a local connection compatible with the specified remote connection.
+     *
+     * @param remoteConn remote connection
+     * @return compatible local connection
+     * @throws InternalException if no compatible connection is available
+     */
+    public Connection findCompatibleConnection(Connection remoteConn) throws InternalException {
+        for (Connection conn : conns)
+            if (conn.isInstalled() && conn.isCompatible(remoteConn))
+                return conn;
+        throw new InternalException("No compatible connection to " + remoteConn + " available on " + name);
+    }
+
+    /**
+     * Returns accepted message types.
+     *
+     * @return accepted message types
+     */
+    public String[] getAcceptedMessageTypes() {
+        return acceptedMessageTypes.toArray(new String[acceptedMessageTypes.size()]);
+    }
+
+    /**
+     * Returns accepted sending applications.
+     *
+     * @return accepted sending applications
+     */
+    public String[] getAcceptedSendingApplications() {
+        return acceptedSendingApplications.toArray(new String[acceptedSendingApplications.size()]);
+    }
+
+    /**
+     * Returns application clusters.
+     *
+     * @return application clusters
+     */
+    public String[] getApplicationClusters() {
+        return applicationClusters;
     }
 
     /**
@@ -167,6 +275,238 @@ public class HL7Application implements Serializable {
      */
     public String getApplicationName() {
         return name;
+    }
+
+    /**
+     * Returns all network connections for this HL7 application.
+     *
+     * @return network connections
+     */
+    public List<Connection> getConnections() {
+        return conns;
+    }
+
+    /**
+     * Returns the application description.
+     *
+     * @return application description
+     */
+    public String getDescription() {
+        return description;
+    }
+
+    /**
+     * Returns the owning device.
+     *
+     * @return owning device
+     */
+    public Device getDevice() {
+        return device;
+    }
+
+    /**
+     * Returns the HL7 application extension for the specified type.
+     *
+     * @param <T>   extension type
+     * @param clazz extension class
+     * @return matching HL7 application extension
+     * @throws IllegalStateException if no extension of the specified type exists
+     */
+    public <T extends HL7ApplicationExtension> T getHL7AppExtensionNotNull(Class<T> clazz) {
+        T hl7AppExt = getHL7ApplicationExtension(clazz);
+        if (hl7AppExt == null)
+            throw new IllegalStateException("No " + clazz.getName() + " configured for HL7 Application: " + name);
+        return hl7AppExt;
+    }
+
+    /**
+     * Returns the HL7 application extension for the specified type.
+     *
+     * @param <T>   extension type
+     * @param clazz extension class
+     * @return matching HL7 application extension, or {@code null}
+     */
+    public <T extends HL7ApplicationExtension> T getHL7ApplicationExtension(Class<T> clazz) {
+        return (T) extensions.get(clazz);
+    }
+
+    /**
+     * Returns the default HL7 character set.
+     *
+     * @return default HL7 character set
+     */
+    public String getHL7DefaultCharacterSet() {
+        return hl7DefaultCharacterSet;
+    }
+
+    /**
+     * Returns the HL7 message listener.
+     *
+     * @return HL7 message listener
+     */
+    public HL7MessageListener getHL7MessageListener() {
+        HL7MessageListener listener = hl7MessageListener;
+        if (listener != null)
+            return listener;
+        HL7DeviceExtension hl7Ext = device.getDeviceExtension(HL7DeviceExtension.class);
+        return hl7Ext != null ? hl7Ext.getHL7MessageListener() : null;
+    }
+
+    /**
+     * Returns the outbound HL7 character set.
+     *
+     * @return outbound HL7 character set
+     */
+    public String getHL7SendingCharacterSet() {
+        return hl7SendingCharacterSet;
+    }
+
+    /**
+     * Returns the configured installation state.
+     *
+     * @return installation state, or {@code null} to inherit the device state
+     */
+    public Boolean getInstalled() {
+        return installed;
+    }
+
+    /**
+     * Returns optional MSH fields.
+     *
+     * @return optional MSH fields
+     */
+    public int[] getOptionalMSHFields() {
+        return optionalMSHFields;
+    }
+
+    /**
+     * Returns alternate application names.
+     *
+     * @return alternate application names
+     */
+    public String[] getOtherApplicationNames() {
+        return otherApplicationNames.toArray(new String[otherApplicationNames.size()]);
+    }
+
+    /**
+     * Checks whether the application is installed.
+     *
+     * @return {@code true} if the application is installed
+     */
+    public boolean isInstalled() {
+        return device != null && device.isInstalled() && (installed == null || installed.booleanValue());
+    }
+
+    /**
+     * Checks whether the specified name is configured as an alternate application name.
+     *
+     * @param name name to check
+     * @return {@code true} if the name is configured
+     */
+    public boolean isOtherApplicationName(String name) {
+        return otherApplicationNames.contains(name);
+    }
+
+    /**
+     * Lists all HL7 application extensions.
+     *
+     * @return HL7 application extensions
+     */
+    public Collection<HL7ApplicationExtension> listHL7ApplicationExtensions() {
+        return extensions.values();
+    }
+
+    /**
+     * Opens an HL7 connection to a remote connection.
+     *
+     * @param remote remote connection
+     * @return HL7 connection
+     * @throws IOException              if an I/O error occurs
+     * @throws InternalException        if no compatible connection is available
+     * @throws GeneralSecurityException if a security error occurs
+     */
+    public HL7Connection open(Connection remote) throws IOException, InternalException, GeneralSecurityException {
+        return new HL7Connection(this, connect(remote));
+    }
+
+    /**
+     * Opens an HL7 connection to a remote HL7 application.
+     *
+     * @param remote remote HL7 application
+     * @return HL7 connection
+     * @throws IOException              if an I/O error occurs
+     * @throws InternalException        if no compatible connection is available
+     * @throws GeneralSecurityException if a security error occurs
+     */
+    public HL7Connection open(HL7Application remote) throws IOException, InternalException, GeneralSecurityException {
+        return new HL7Connection(this, connect(remote));
+    }
+
+    /**
+     * Opens an HL7 connection using local and remote connections.
+     *
+     * @param local  local connection
+     * @param remote remote connection
+     * @return HL7 connection
+     * @throws IOException              if an I/O error occurs
+     * @throws InternalException        if no compatible connection is available
+     * @throws GeneralSecurityException if a security error occurs
+     */
+    public HL7Connection open(Connection local, Connection remote)
+            throws IOException, InternalException, GeneralSecurityException {
+        return new HL7Connection(this, connect(local, remote));
+    }
+
+    /**
+     * Removes a network connection from this HL7 application.
+     *
+     * @param conn network connection to remove
+     * @return {@code true} if the connection was removed
+     */
+    public boolean removeConnection(Connection conn) {
+        return conns.remove(conn);
+    }
+
+    /**
+     * Removes an HL7 application extension.
+     *
+     * @param ext HL7 application extension to remove
+     * @return {@code true} if the extension was removed
+     */
+    public boolean removeHL7ApplicationExtension(HL7ApplicationExtension ext) {
+        if (extensions.remove(ext.getClass()) == null)
+            return false;
+        ext.setHL7Application(null);
+        return true;
+    }
+
+    /**
+     * Sets accepted message types.
+     *
+     * @param types message types
+     */
+    public void setAcceptedMessageTypes(String... types) {
+        acceptedMessageTypes.clear();
+        Collections.addAll(acceptedMessageTypes, types);
+    }
+
+    /**
+     * Sets accepted sending applications.
+     *
+     * @param names sending application names
+     */
+    public void setAcceptedSendingApplications(String... names) {
+        acceptedSendingApplications.clear();
+        Collections.addAll(acceptedSendingApplications, names);
+    }
+
+    /**
+     * Sets application clusters.
+     *
+     * @param applicationClusters application clusters
+     */
+    public void setApplicationClusters(String[] applicationClusters) {
+        this.applicationClusters = applicationClusters;
     }
 
     /**
@@ -187,12 +527,12 @@ public class HL7Application implements Serializable {
     }
 
     /**
-     * Returns the default HL7 character set.
+     * Sets the application description.
      *
-     * @return default HL7 character set
+     * @param description application description
      */
-    public String getHL7DefaultCharacterSet() {
-        return hl7DefaultCharacterSet;
+    public void setDescription(String description) {
+        this.description = description;
     }
 
     /**
@@ -205,12 +545,12 @@ public class HL7Application implements Serializable {
     }
 
     /**
-     * Returns the outbound HL7 character set.
+     * Sets the HL7 message listener.
      *
-     * @return outbound HL7 character set
+     * @param listener HL7 message listener
      */
-    public String getHL7SendingCharacterSet() {
-        return hl7SendingCharacterSet;
+    public void setHL7MessageListener(HL7MessageListener listener) {
+        this.hl7MessageListener = listener;
     }
 
     /**
@@ -220,145 +560,6 @@ public class HL7Application implements Serializable {
      */
     public void setHL7SendingCharacterSet(String hl7SendingCharacterSet) {
         this.hl7SendingCharacterSet = hl7SendingCharacterSet;
-    }
-
-    /**
-     * Returns accepted sending applications.
-     *
-     * @return accepted sending applications
-     */
-    public String[] getAcceptedSendingApplications() {
-        return acceptedSendingApplications.toArray(new String[acceptedSendingApplications.size()]);
-    }
-
-    /**
-     * Sets accepted sending applications.
-     *
-     * @param names sending application names
-     */
-    public void setAcceptedSendingApplications(String... names) {
-        acceptedSendingApplications.clear();
-        Collections.addAll(acceptedSendingApplications, names);
-    }
-
-    /**
-     * Returns alternate application names.
-     *
-     * @return alternate application names
-     */
-    public String[] getOtherApplicationNames() {
-        return otherApplicationNames.toArray(new String[otherApplicationNames.size()]);
-    }
-
-    /**
-     * Sets alternate application names.
-     *
-     * @param names alternate application names
-     */
-    public void setOtherApplicationNames(String... names) {
-        otherApplicationNames.clear();
-        Collections.addAll(otherApplicationNames, names);
-    }
-
-    /**
-     * Checks whether the specified name is configured as an alternate application name.
-     *
-     * @param name name to check
-     * @return {@code true} if the name is configured
-     */
-    public boolean isOtherApplicationName(String name) {
-        return otherApplicationNames.contains(name);
-    }
-
-    /**
-     * Returns accepted message types.
-     *
-     * @return accepted message types
-     */
-    public String[] getAcceptedMessageTypes() {
-        return acceptedMessageTypes.toArray(new String[acceptedMessageTypes.size()]);
-    }
-
-    /**
-     * Sets accepted message types.
-     *
-     * @param types message types
-     */
-    public void setAcceptedMessageTypes(String... types) {
-        acceptedMessageTypes.clear();
-        Collections.addAll(acceptedMessageTypes, types);
-    }
-
-    /**
-     * Returns the application description.
-     *
-     * @return application description
-     */
-    public String getDescription() {
-        return description;
-    }
-
-    /**
-     * Sets the application description.
-     *
-     * @param description application description
-     */
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    /**
-     * Returns optional MSH fields.
-     *
-     * @return optional MSH fields
-     */
-    public int[] getOptionalMSHFields() {
-        return optionalMSHFields;
-    }
-
-    /**
-     * Sets optional MSH fields.
-     *
-     * @param optionalMSHFields optional MSH fields
-     */
-    public void setOptionalMSHFields(int... optionalMSHFields) {
-        this.optionalMSHFields = optionalMSHFields;
-    }
-
-    /**
-     * Returns application clusters.
-     *
-     * @return application clusters
-     */
-    public String[] getApplicationClusters() {
-        return applicationClusters;
-    }
-
-    /**
-     * Sets application clusters.
-     *
-     * @param applicationClusters application clusters
-     */
-    public void setApplicationClusters(String[] applicationClusters) {
-        this.applicationClusters = applicationClusters;
-    }
-
-    /**
-     * Checks whether the application is installed.
-     *
-     * @return {@code true} if the application is installed
-     */
-    public boolean isInstalled() {
-        return device != null && device.isInstalled() && (installed == null || installed.booleanValue());
-    }
-
-    /**
-     * Returns the configured installation state.
-     *
-     * @return installation state, or {@code null} to inherit the device state
-     */
-    public Boolean getInstalled() {
-        return installed;
     }
 
     /**
@@ -374,59 +575,42 @@ public class HL7Application implements Serializable {
     }
 
     /**
-     * Returns the HL7 message listener.
+     * Sets optional MSH fields.
      *
-     * @return HL7 message listener
+     * @param optionalMSHFields optional MSH fields
      */
-    public HL7MessageListener getHL7MessageListener() {
-        HL7MessageListener listener = hl7MessageListener;
-        if (listener != null)
-            return listener;
-        HL7DeviceExtension hl7Ext = device.getDeviceExtension(HL7DeviceExtension.class);
-        return hl7Ext != null ? hl7Ext.getHL7MessageListener() : null;
+    public void setOptionalMSHFields(int... optionalMSHFields) {
+        this.optionalMSHFields = optionalMSHFields;
     }
 
     /**
-     * Sets the HL7 message listener.
+     * Sets alternate application names.
      *
-     * @param listener HL7 message listener
+     * @param names alternate application names
      */
-    public void setHL7MessageListener(HL7MessageListener listener) {
-        this.hl7MessageListener = listener;
+    public void setOtherApplicationNames(String... names) {
+        otherApplicationNames.clear();
+        Collections.addAll(otherApplicationNames, names);
     }
 
     /**
-     * Adds a network connection to this HL7 application.
+     * Copies HL7 application attributes from the source application.
      *
-     * @param conn network connection to add
-     * @throws IllegalArgumentException if the connection protocol is not HL7
-     * @throws IllegalStateException    if the connection belongs to another device
+     * @param src source HL7 application
      */
-    public void addConnection(Connection conn) {
-        if (!conn.getProtocol().isHL7())
-            throw new IllegalArgumentException("protocol != HL7 - " + conn.getProtocol());
-        if (device != null && device != conn.getDevice())
-            throw new IllegalStateException(conn + " not contained by " + device.getDeviceName());
-        conns.add(conn);
-    }
-
-    /**
-     * Removes a network connection from this HL7 application.
-     *
-     * @param conn network connection to remove
-     * @return {@code true} if the connection was removed
-     */
-    public boolean removeConnection(Connection conn) {
-        return conns.remove(conn);
-    }
-
-    /**
-     * Returns all network connections for this HL7 application.
-     *
-     * @return network connections
-     */
-    public List<Connection> getConnections() {
-        return conns;
+    protected void setHL7ApplicationAttributes(HL7Application src) {
+        description = src.description;
+        applicationClusters = src.applicationClusters;
+        hl7DefaultCharacterSet = src.hl7DefaultCharacterSet;
+        hl7SendingCharacterSet = src.hl7SendingCharacterSet;
+        optionalMSHFields = src.optionalMSHFields;
+        acceptedSendingApplications.clear();
+        acceptedSendingApplications.addAll(src.acceptedSendingApplications);
+        otherApplicationNames.clear();
+        otherApplicationNames.addAll(src.otherApplicationNames);
+        acceptedMessageTypes.clear();
+        acceptedMessageTypes.addAll(src.acceptedMessageTypes);
+        installed = src.installed;
     }
 
     /**
@@ -446,6 +630,92 @@ public class HL7Application implements Serializable {
             throw new HL7Exception(new ERRSegment(msh).setHL7ErrorCode(ERRSegment.APPLICATION_INTERNAL_ERROR)
                     .setUserMessage("No HL7 Message Listener configured"));
         return listener.onMessage(this, conn, s, msg);
+    }
+
+    /**
+     * Reconfigures this application from the source HL7 application.
+     *
+     * @param src source HL7 application
+     */
+    void reconfigure(HL7Application src) {
+        setHL7ApplicationAttributes(src);
+        device.reconfigureConnections(conns, src.conns);
+        reconfigureHL7ApplicationExtensions(src);
+    }
+
+    /**
+     * Sets the owning device.
+     *
+     * @param device owning device
+     * @throws IllegalStateException if the application is already owned or a connection belongs to another device
+     */
+    void setDevice(Device device) {
+        if (device != null) {
+            if (this.device != null)
+                throw new IllegalStateException("already owned by " + this.device.getDeviceName());
+            for (Connection conn : conns)
+                if (conn.getDevice() != device)
+                    throw new IllegalStateException(conn + " not owned by " + device.getDeviceName());
+        }
+        this.device = device;
+    }
+
+    /**
+     * Checks that the application is attached to a device.
+     *
+     * @throws IllegalStateException if the application is not attached to a device
+     */
+    private void checkDevice() {
+        if (device == null)
+            throw new IllegalStateException("Not attached to Device");
+    }
+
+    /**
+     * Checks that the application is installed.
+     *
+     * @throws IllegalStateException if the application is not installed
+     */
+    private void checkInstalled() {
+        if (!isInstalled())
+            throw new IllegalStateException("Not installed");
+    }
+
+    /**
+     * Reconfigures HL7 application extensions from the source application.
+     *
+     * @param from source HL7 application
+     */
+    private void reconfigureHL7ApplicationExtensions(HL7Application from) {
+        extensions.keySet().removeIf(aClass -> !from.extensions.containsKey(aClass));
+        for (HL7ApplicationExtension src : from.extensions.values()) {
+            Class<? extends HL7ApplicationExtension> clazz = src.getClass();
+            HL7ApplicationExtension ext = extensions.get(clazz);
+            if (ext == null)
+                try {
+                    addHL7ApplicationExtension(ext = clazz.getDeclaredConstructor().newInstance());
+                } catch (Exception e) {
+                    Throwable cause = e instanceof InvocationTargetException ? e.getCause() : e;
+                    if (cause instanceof Error error) {
+                        throw error;
+                    }
+                    throw new RuntimeException("Failed to instantiate " + clazz.getName(), cause);
+                }
+            ext.reconfigure(src);
+        }
+    }
+
+    /**
+     * Checks whether a message code is unsupported.
+     *
+     * @param messageType message type
+     * @return {@code true} if the message code is unsupported
+     */
+    private boolean unsupportedMessageCode(String messageType) {
+        for (String acceptedMessageType : acceptedMessageTypes) {
+            if (acceptedMessageType.startsWith(messageType))
+                return false;
+        }
+        return true;
     }
 
     /**
@@ -497,276 +767,6 @@ public class HL7Application implements Serializable {
                     .setErrorLocation(ERRSegment.TRIGGER_EVENT)
                     .setUserMessage("Message Type - Trigger Event not supported"));
         }
-    }
-
-    /**
-     * Checks whether a message code is unsupported.
-     *
-     * @param messageType message type
-     * @return {@code true} if the message code is unsupported
-     */
-    private boolean unsupportedMessageCode(String messageType) {
-        for (String acceptedMessageType : acceptedMessageTypes) {
-            if (acceptedMessageType.startsWith(messageType))
-                return false;
-        }
-        return true;
-    }
-
-    /**
-     * Connects to a remote connection.
-     *
-     * @param remote remote connection
-     * @return MLLP connection
-     * @throws IOException              if an I/O error occurs
-     * @throws InternalException        if no compatible connection is available
-     * @throws GeneralSecurityException if a security error occurs
-     */
-    public MLLPConnection connect(Connection remote) throws IOException, InternalException, GeneralSecurityException {
-        return connect(findCompatibleConnection(remote), remote);
-    }
-
-    /**
-     * Connects to a remote HL7 application.
-     *
-     * @param remote remote HL7 application
-     * @return MLLP connection
-     * @throws IOException              if an I/O error occurs
-     * @throws InternalException        if no compatible connection is available
-     * @throws GeneralSecurityException if a security error occurs
-     */
-    public MLLPConnection connect(HL7Application remote)
-            throws IOException, InternalException, GeneralSecurityException {
-        Compatible cc = findCompatibleConnection(remote);
-        return connect(cc.getLocalConnection(), cc.getRemoteConnection());
-    }
-
-    /**
-     * Opens an MLLP connection using local and remote connections.
-     *
-     * @param local  local connection
-     * @param remote remote connection
-     * @return MLLP connection
-     * @throws IOException              if an I/O error occurs
-     * @throws InternalException        if no compatible connection is available
-     * @throws GeneralSecurityException if a security error occurs
-     */
-    public MLLPConnection connect(Connection local, Connection remote)
-            throws IOException, InternalException, GeneralSecurityException {
-        checkDevice();
-        checkInstalled();
-        Socket sock = local.connect(remote);
-        sock.setSoTimeout(local.getResponseTimeout());
-        return new MLLPConnection(sock);
-    }
-
-    /**
-     * Opens an HL7 connection to a remote connection.
-     *
-     * @param remote remote connection
-     * @return HL7 connection
-     * @throws IOException              if an I/O error occurs
-     * @throws InternalException        if no compatible connection is available
-     * @throws GeneralSecurityException if a security error occurs
-     */
-    public HL7Connection open(Connection remote) throws IOException, InternalException, GeneralSecurityException {
-        return new HL7Connection(this, connect(remote));
-    }
-
-    /**
-     * Opens an HL7 connection to a remote HL7 application.
-     *
-     * @param remote remote HL7 application
-     * @return HL7 connection
-     * @throws IOException              if an I/O error occurs
-     * @throws InternalException        if no compatible connection is available
-     * @throws GeneralSecurityException if a security error occurs
-     */
-    public HL7Connection open(HL7Application remote) throws IOException, InternalException, GeneralSecurityException {
-        return new HL7Connection(this, connect(remote));
-    }
-
-    /**
-     * Opens an HL7 connection using local and remote connections.
-     *
-     * @param local  local connection
-     * @param remote remote connection
-     * @return HL7 connection
-     * @throws IOException              if an I/O error occurs
-     * @throws InternalException        if no compatible connection is available
-     * @throws GeneralSecurityException if a security error occurs
-     */
-    public HL7Connection open(Connection local, Connection remote)
-            throws IOException, InternalException, GeneralSecurityException {
-        return new HL7Connection(this, connect(local, remote));
-    }
-
-    /**
-     * Finds compatible local and remote connections for the remote HL7 application.
-     *
-     * @param remote remote HL7 application
-     * @return compatible local and remote connections
-     * @throws InternalException if no compatible connection is available
-     */
-    public Compatible findCompatibleConnection(HL7Application remote) throws InternalException {
-        for (Connection remoteConn : remote.conns)
-            if (remoteConn.isInstalled() && remoteConn.isServer())
-                for (Connection conn : conns)
-                    if (conn.isInstalled() && conn.isCompatible(remoteConn))
-                        return new Compatible(conn, remoteConn);
-        throw new InternalException(
-                "No compatible connection to " + remote.getApplicationName() + " available on " + name);
-    }
-
-    /**
-     * Finds a local connection compatible with the specified remote connection.
-     *
-     * @param remoteConn remote connection
-     * @return compatible local connection
-     * @throws InternalException if no compatible connection is available
-     */
-    public Connection findCompatibleConnection(Connection remoteConn) throws InternalException {
-        for (Connection conn : conns)
-            if (conn.isInstalled() && conn.isCompatible(remoteConn))
-                return conn;
-        throw new InternalException("No compatible connection to " + remoteConn + " available on " + name);
-    }
-
-    /**
-     * Checks that the application is installed.
-     *
-     * @throws IllegalStateException if the application is not installed
-     */
-    private void checkInstalled() {
-        if (!isInstalled())
-            throw new IllegalStateException("Not installed");
-    }
-
-    /**
-     * Checks that the application is attached to a device.
-     *
-     * @throws IllegalStateException if the application is not attached to a device
-     */
-    private void checkDevice() {
-        if (device == null)
-            throw new IllegalStateException("Not attached to Device");
-    }
-
-    /**
-     * Reconfigures this application from the source HL7 application.
-     *
-     * @param src source HL7 application
-     */
-    void reconfigure(HL7Application src) {
-        setHL7ApplicationAttributes(src);
-        device.reconfigureConnections(conns, src.conns);
-        reconfigureHL7ApplicationExtensions(src);
-    }
-
-    /**
-     * Reconfigures HL7 application extensions from the source application.
-     *
-     * @param from source HL7 application
-     */
-    private void reconfigureHL7ApplicationExtensions(HL7Application from) {
-        extensions.keySet().removeIf(aClass -> !from.extensions.containsKey(aClass));
-        for (HL7ApplicationExtension src : from.extensions.values()) {
-            Class<? extends HL7ApplicationExtension> clazz = src.getClass();
-            HL7ApplicationExtension ext = extensions.get(clazz);
-            if (ext == null)
-                try {
-                    addHL7ApplicationExtension(ext = clazz.getDeclaredConstructor().newInstance());
-                } catch (Exception e) {
-                    Throwable cause = e instanceof InvocationTargetException ? e.getCause() : e;
-                    if (cause instanceof Error error) {
-                        throw error;
-                    }
-                    throw new RuntimeException("Failed to instantiate " + clazz.getName(), cause);
-                }
-            ext.reconfigure(src);
-        }
-    }
-
-    /**
-     * Copies HL7 application attributes from the source application.
-     *
-     * @param src source HL7 application
-     */
-    protected void setHL7ApplicationAttributes(HL7Application src) {
-        description = src.description;
-        applicationClusters = src.applicationClusters;
-        hl7DefaultCharacterSet = src.hl7DefaultCharacterSet;
-        hl7SendingCharacterSet = src.hl7SendingCharacterSet;
-        optionalMSHFields = src.optionalMSHFields;
-        acceptedSendingApplications.clear();
-        acceptedSendingApplications.addAll(src.acceptedSendingApplications);
-        otherApplicationNames.clear();
-        otherApplicationNames.addAll(src.otherApplicationNames);
-        acceptedMessageTypes.clear();
-        acceptedMessageTypes.addAll(src.acceptedMessageTypes);
-        installed = src.installed;
-    }
-
-    /**
-     * Adds an HL7 application extension.
-     *
-     * @param ext HL7 application extension to add
-     * @throws IllegalStateException if an extension of the same type already exists
-     */
-    public void addHL7ApplicationExtension(HL7ApplicationExtension ext) {
-        Class<? extends HL7ApplicationExtension> clazz = ext.getClass();
-        if (extensions.containsKey(clazz))
-            throw new IllegalStateException("already contains AE Extension:" + clazz);
-        ext.setHL7Application(this);
-        extensions.put(clazz, ext);
-    }
-
-    /**
-     * Removes an HL7 application extension.
-     *
-     * @param ext HL7 application extension to remove
-     * @return {@code true} if the extension was removed
-     */
-    public boolean removeHL7ApplicationExtension(HL7ApplicationExtension ext) {
-        if (extensions.remove(ext.getClass()) == null)
-            return false;
-        ext.setHL7Application(null);
-        return true;
-    }
-
-    /**
-     * Lists all HL7 application extensions.
-     *
-     * @return HL7 application extensions
-     */
-    public Collection<HL7ApplicationExtension> listHL7ApplicationExtensions() {
-        return extensions.values();
-    }
-
-    /**
-     * Returns the HL7 application extension for the specified type.
-     *
-     * @param <T>   extension type
-     * @param clazz extension class
-     * @return matching HL7 application extension, or {@code null}
-     */
-    public <T extends HL7ApplicationExtension> T getHL7ApplicationExtension(Class<T> clazz) {
-        return (T) extensions.get(clazz);
-    }
-
-    /**
-     * Returns the HL7 application extension for the specified type.
-     *
-     * @param <T>   extension type
-     * @param clazz extension class
-     * @return matching HL7 application extension
-     * @throws IllegalStateException if no extension of the specified type exists
-     */
-    public <T extends HL7ApplicationExtension> T getHL7AppExtensionNotNull(Class<T> clazz) {
-        T hl7AppExt = getHL7ApplicationExtension(clazz);
-        if (hl7AppExt == null)
-            throw new IllegalStateException("No " + clazz.getName() + " configured for HL7 Application: " + name);
-        return hl7AppExt;
     }
 
 }

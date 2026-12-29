@@ -148,16 +148,6 @@ public class AppleManifest implements VendorManifest<AppleOptions> {
     }
 
     /**
-     * Returns the stable platform identifier used to select this manifest.
-     *
-     * @return stable Apple routing identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
      * Returns non-sensitive Sign in with Apple presentation metadata.
      *
      * @return immutable Apple presentation metadata
@@ -165,16 +155,6 @@ public class AppleManifest implements VendorManifest<AppleOptions> {
     @Override
     public Scheme.Metadata metadata() {
         return new Scheme.Metadata("Apple", "Sign in with Apple OpenID Connect", "apple");
-    }
-
-    /**
-     * Returns the sole supported Sign in with Apple variant.
-     *
-     * @return immutable single-element manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
     }
 
     /**
@@ -190,6 +170,26 @@ public class AppleManifest implements VendorManifest<AppleOptions> {
             throw new ValidateException("Sign in with Apple Vendor variant is not supported");
         }
         return VARIANT;
+    }
+
+    /**
+     * Returns the sole supported Sign in with Apple variant.
+     *
+     * @return immutable single-element manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable platform identifier used to select this manifest.
+     *
+     * @return stable Apple routing identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
     }
 
 }

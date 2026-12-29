@@ -73,27 +73,6 @@ public class MLLPInputStream extends BufferedInputStream {
     }
 
     /**
-     * Determines whether more input.
-     *
-     * @return true if the condition is met; otherwise false.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public synchronized boolean hasMoreInput() throws IOException {
-        if (!eom)
-            throw new IllegalStateException();
-
-        int b = super.read();
-        if (b == -1)
-            return false;
-
-        if (b != SOM)
-            throw new IOException("Missing Start Block character");
-
-        eom = false;
-        return true;
-    }
-
-    /**
      * Executes the read operation.
      *
      * @return the operation result.
@@ -183,6 +162,27 @@ public class MLLPInputStream extends BufferedInputStream {
         pos += remaining + 1;
         eom();
         return totlen;
+    }
+
+    /**
+     * Determines whether more input.
+     *
+     * @return true if the condition is met; otherwise false.
+     * @throws IOException if the operation cannot be completed.
+     */
+    public synchronized boolean hasMoreInput() throws IOException {
+        if (!eom)
+            throw new IllegalStateException();
+
+        int b = super.read();
+        if (b == -1)
+            return false;
+
+        if (b != SOM)
+            throw new IOException("Missing Start Block character");
+
+        eom = false;
+        return true;
     }
 
     /**

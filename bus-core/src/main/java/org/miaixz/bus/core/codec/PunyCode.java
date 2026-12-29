@@ -84,22 +84,90 @@ public class PunyCode {
     }
 
     /**
-     * Encodes a domain name to Punycode. This method handles domain names with multiple parts separated by dots,
-     * encoding each part individually. The dot separators themselves are not encoded.
+     * Decodes a Punycode encoded string back to its original character sequence. This method automatically handles the
+     * "xn--" prefix if present.
      *
-     * @param domain The domain name to encode. Must not be null.
-     * @return The Punycode encoded domain name.
-     * @throws InternalException If an error occurs during encoding, such as an overflow.
+     * @param input The Punycode encoded string to decode. Must not be null.
+     * @return The decoded character sequence.
+     * @throws InternalException If an error occurs during decoding, such as an invalid input format or overflow.
      */
-    public static String encodeDomain(final String domain) throws InternalException {
+    public static String decode(String input) throws InternalException {
+        Assert.notNull(input, "input must not be null!");
+        input = StringKit.removePrefixIgnoreCase(input, PUNY_CODE_PREFIX);
+
+        int n = INITIAL_N;
+        int i = 0;
+        int bias = INITIAL_BIAS;
+        final int length = input.length();
+        final StringBuilder output = new StringBuilder(length / 4 + 1);
+        int d = input.lastIndexOf(Symbol.C_MINUS);
+        if (d > 0) {
+            for (int j = 0; j < d; j++) {
+                final char c = input.charAt(j);
+                if (isBasic(c)) {
+                    output.append(c);
+                }
+            }
+            d++;
+        } else {
+            d = 0;
+        }
+        while (d < length) {
+            final int oldi = i;
+            int w = 1;
+            for (int k = BASE;; k += BASE) {
+                if (d == length) {
+                    throw new InternalException("BAD_INPUT");
+                }
+                final int c = input.charAt(d++);
+                final int digit = codepoint2digit(c);
+                if (digit > (Integer.MAX_VALUE - i) / w) {
+                    throw new InternalException("OVERFLOW");
+                }
+                i = i + digit * w;
+                final int t;
+                if (k <= bias) {
+                    t = TMIN;
+                } else if (k >= bias + TMAX) {
+                    t = TMAX;
+                } else {
+                    t = k - bias;
+                }
+                if (digit < t) {
+                    break;
+                }
+                w = w * (BASE - t);
+            }
+            bias = adapt(i - oldi, output.length() + 1, oldi == 0);
+            if (i / (output.length() + 1) > Integer.MAX_VALUE - n) {
+                throw new InternalException("OVERFLOW");
+            }
+            n = n + i / (output.length() + 1);
+            i = i % (output.length() + 1);
+            output.insert(i, (char) n);
+            i++;
+        }
+
+        return output.toString();
+    }
+
+    /**
+     * Decodes a Punycode encoded domain name back to its original form. This method handles domain names with multiple
+     * parts separated by dots.
+     *
+     * @param domain The Punycode encoded domain name to decode. Must not be null.
+     * @return The decoded domain name.
+     * @throws InternalException If an error occurs during decoding, such as an invalid input format.
+     */
+    public static String decodeDomain(final String domain) throws InternalException {
         Assert.notNull(domain, "domain must not be null!");
         final List<String> split = CharsBacker.split(domain, Symbol.DOT);
-        final StringBuilder result = new StringBuilder(domain.length() * 4);
+        final StringBuilder result = new StringBuilder(domain.length() / 4 + 1);
         for (final String text : split) {
             if (!result.isEmpty()) {
                 result.append(Symbol.C_DOT);
             }
-            result.append(encode(text, true));
+            result.append(StringKit.startWithIgnoreEquals(text, PUNY_CODE_PREFIX) ? decode(text) : text);
         }
 
         return result.toString();
@@ -205,93 +273,25 @@ public class PunyCode {
     }
 
     /**
-     * Decodes a Punycode encoded domain name back to its original form. This method handles domain names with multiple
-     * parts separated by dots.
+     * Encodes a domain name to Punycode. This method handles domain names with multiple parts separated by dots,
+     * encoding each part individually. The dot separators themselves are not encoded.
      *
-     * @param domain The Punycode encoded domain name to decode. Must not be null.
-     * @return The decoded domain name.
-     * @throws InternalException If an error occurs during decoding, such as an invalid input format.
+     * @param domain The domain name to encode. Must not be null.
+     * @return The Punycode encoded domain name.
+     * @throws InternalException If an error occurs during encoding, such as an overflow.
      */
-    public static String decodeDomain(final String domain) throws InternalException {
+    public static String encodeDomain(final String domain) throws InternalException {
         Assert.notNull(domain, "domain must not be null!");
         final List<String> split = CharsBacker.split(domain, Symbol.DOT);
-        final StringBuilder result = new StringBuilder(domain.length() / 4 + 1);
+        final StringBuilder result = new StringBuilder(domain.length() * 4);
         for (final String text : split) {
             if (!result.isEmpty()) {
                 result.append(Symbol.C_DOT);
             }
-            result.append(StringKit.startWithIgnoreEquals(text, PUNY_CODE_PREFIX) ? decode(text) : text);
+            result.append(encode(text, true));
         }
 
         return result.toString();
-    }
-
-    /**
-     * Decodes a Punycode encoded string back to its original character sequence. This method automatically handles the
-     * "xn--" prefix if present.
-     *
-     * @param input The Punycode encoded string to decode. Must not be null.
-     * @return The decoded character sequence.
-     * @throws InternalException If an error occurs during decoding, such as an invalid input format or overflow.
-     */
-    public static String decode(String input) throws InternalException {
-        Assert.notNull(input, "input must not be null!");
-        input = StringKit.removePrefixIgnoreCase(input, PUNY_CODE_PREFIX);
-
-        int n = INITIAL_N;
-        int i = 0;
-        int bias = INITIAL_BIAS;
-        final int length = input.length();
-        final StringBuilder output = new StringBuilder(length / 4 + 1);
-        int d = input.lastIndexOf(Symbol.C_MINUS);
-        if (d > 0) {
-            for (int j = 0; j < d; j++) {
-                final char c = input.charAt(j);
-                if (isBasic(c)) {
-                    output.append(c);
-                }
-            }
-            d++;
-        } else {
-            d = 0;
-        }
-        while (d < length) {
-            final int oldi = i;
-            int w = 1;
-            for (int k = BASE;; k += BASE) {
-                if (d == length) {
-                    throw new InternalException("BAD_INPUT");
-                }
-                final int c = input.charAt(d++);
-                final int digit = codepoint2digit(c);
-                if (digit > (Integer.MAX_VALUE - i) / w) {
-                    throw new InternalException("OVERFLOW");
-                }
-                i = i + digit * w;
-                final int t;
-                if (k <= bias) {
-                    t = TMIN;
-                } else if (k >= bias + TMAX) {
-                    t = TMAX;
-                } else {
-                    t = k - bias;
-                }
-                if (digit < t) {
-                    break;
-                }
-                w = w * (BASE - t);
-            }
-            bias = adapt(i - oldi, output.length() + 1, oldi == 0);
-            if (i / (output.length() + 1) > Integer.MAX_VALUE - n) {
-                throw new InternalException("OVERFLOW");
-            }
-            n = n + i / (output.length() + 1);
-            i = i % (output.length() + 1);
-            output.insert(i, (char) n);
-            i++;
-        }
-
-        return output.toString();
     }
 
     /**
@@ -319,14 +319,28 @@ public class PunyCode {
     }
 
     /**
-     * Checks if a given character is a "basic" code point (ASCII character). Basic code points are those with a value
-     * less than 0x80 (128).
+     * Converts a character (representing a Punycode digit) to its corresponding integer digit value. The mapping is as
+     * follows:
      *
-     * @param c The character to check.
-     * @return {@code true} if the character is a basic code point, {@code false} otherwise.
+     * <pre>
+     *     'a'-'z' -> 0-25
+     *     '0'-'9' -> 26-35
+     * </pre>
+     *
+     * @param c The character to convert.
+     * @return The integer digit value.
+     * @throws InternalException If the input character is not a valid Punycode digit character.
      */
-    private static boolean isBasic(final char c) {
-        return c < 0x80;
+    private static int codepoint2digit(final int c) throws InternalException {
+        if (c - Symbol.C_ZERO < 10) {
+            // '0'..'9' : 26..35
+            return c - Symbol.C_ZERO + 26;
+        } else if (c - 'a' < 26) {
+            // 'a'..'z' : 0..25
+            return c - 'a';
+        } else {
+            throw new InternalException("BAD_INPUT");
+        }
     }
 
     /**
@@ -356,28 +370,14 @@ public class PunyCode {
     }
 
     /**
-     * Converts a character (representing a Punycode digit) to its corresponding integer digit value. The mapping is as
-     * follows:
+     * Checks if a given character is a "basic" code point (ASCII character). Basic code points are those with a value
+     * less than 0x80 (128).
      *
-     * <pre>
-     *     'a'-'z' -> 0-25
-     *     '0'-'9' -> 26-35
-     * </pre>
-     *
-     * @param c The character to convert.
-     * @return The integer digit value.
-     * @throws InternalException If the input character is not a valid Punycode digit character.
+     * @param c The character to check.
+     * @return {@code true} if the character is a basic code point, {@code false} otherwise.
      */
-    private static int codepoint2digit(final int c) throws InternalException {
-        if (c - Symbol.C_ZERO < 10) {
-            // '0'..'9' : 26..35
-            return c - Symbol.C_ZERO + 26;
-        } else if (c - 'a' < 26) {
-            // 'a'..'z' : 0..25
-            return c - 'a';
-        } else {
-            throw new InternalException("BAD_INPUT");
-        }
+    private static boolean isBasic(final char c) {
+        return c < 0x80;
     }
 
 }

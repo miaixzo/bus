@@ -53,16 +53,6 @@ public interface AuthenticationChoice {
         }
 
         /**
-         * Returns a defensive copy of the password octets.
-         *
-         * @return newly allocated password bytes
-         */
-        @Override
-        public byte[] password() {
-            return password.clone();
-        }
-
-        /**
          * Compares simple credentials by octet content.
          *
          * @param other candidate object
@@ -81,6 +71,16 @@ public interface AuthenticationChoice {
         @Override
         public int hashCode() {
             return Arrays.hashCode(password);
+        }
+
+        /**
+         * Returns a defensive copy of the password octets.
+         *
+         * @return newly allocated password bytes
+         */
+        @Override
+        public byte[] password() {
+            return password.clone();
         }
 
         /**

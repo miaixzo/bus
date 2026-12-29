@@ -124,6 +124,27 @@ public record VkOptions(Vendor.Id vendor, Vendor.Variant variant, String clientI
     }
 
     /**
+     * Returns a diagnostic representation without client, credential-reference, or callback values.
+     *
+     * @return redacted immutable options summary
+     */
+    @Override
+    public String toString() {
+        return "VkOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
+                + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<VkOptions> type() {
+        return VkOptions.class;
+    }
+
+    /**
      * Validates one absolute credential-free fragmentless HTTP(S) callback URI.
      *
      * @param value exact callback URI registered with VK ID
@@ -144,27 +165,6 @@ public record VkOptions(Vendor.Id vendor, Vendor.Variant variant, String clientI
         } catch (URISyntaxException cause) {
             throw new ValidateException("VK redirect URI is invalid", cause);
         }
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<VkOptions> type() {
-        return VkOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic representation without client, credential-reference, or callback values.
-     *
-     * @return redacted immutable options summary
-     */
-    @Override
-    public String toString() {
-        return "VkOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
-                + Symbol.BRACKET_RIGHT;
     }
 
 }

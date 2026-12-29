@@ -51,58 +51,6 @@ public class DelegatedExecutorService extends AbstractExecutorService implements
     }
 
     /**
-     * Executes the given command at some time in the future. The command may execute in a new thread, in a pooled
-     * thread, or in the calling thread, at the discretion of the {@code Executor} implementation.
-     *
-     * @param command The runnable task to execute.
-     */
-    @Override
-    public void execute(final Runnable command) {
-        this.raw.execute(command);
-    }
-
-    /**
-     * Initiates an orderly shutdown in which previously submitted tasks are executed, but no new tasks will be
-     * accepted. Invocation has no additional effect if already shut down.
-     */
-    @Override
-    public void shutdown() {
-        this.raw.shutdown();
-    }
-
-    /**
-     * Attempts to stop all actively executing tasks, halts the processing of waiting tasks, and returns a list of the
-     * tasks that were awaiting execution.
-     *
-     * @return A list of tasks that never commenced execution.
-     */
-    @Override
-    public List<Runnable> shutdownNow() {
-        return this.raw.shutdownNow();
-    }
-
-    /**
-     * Returns {@code true} if this executor has been shut down.
-     *
-     * @return {@code true} if this executor has been shut down.
-     */
-    @Override
-    public boolean isShutdown() {
-        return this.raw.isShutdown();
-    }
-
-    /**
-     * Returns {@code true} if all tasks have completed following shut down. Note that {@code isTerminated} is never
-     * {@code true} unless either {@code shutdown()} or {@code shutdownNow()} was called first.
-     *
-     * @return {@code true} if all tasks have completed following shut down.
-     */
-    @Override
-    public boolean isTerminated() {
-        return this.raw.isTerminated();
-    }
-
-    /**
      * Blocks until all tasks have completed execution after a shutdown request, or the timeout occurs, or the current
      * thread is interrupted, whichever happens first.
      *
@@ -117,42 +65,24 @@ public class DelegatedExecutorService extends AbstractExecutorService implements
     }
 
     /**
-     * Submits a {@link Runnable} task for execution and returns a {@link Future} representing that task. The
-     * {@code Future}'s {@code get} method will return {@code null} upon successful completion.
+     * Executes the given command at some time in the future. The command may execute in a new thread, in a pooled
+     * thread, or in the calling thread, at the discretion of the {@code Executor} implementation.
      *
-     * @param task The runnable task to submit.
-     * @return A {@link Future} representing the pending completion of the task.
+     * @param command The runnable task to execute.
      */
     @Override
-    public Future<?> submit(final Runnable task) {
-        return this.raw.submit(task);
+    public void execute(final Runnable command) {
+        this.raw.execute(command);
     }
 
     /**
-     * Submits a {@link Callable} task for execution and returns a {@link Future} representing that task. The
-     * {@code Future}'s {@code get} method will return the task's result upon successful completion.
+     * Returns the underlying {@link ExecutorService} instance that this object delegates to.
      *
-     * @param <T>  The type of the task's result.
-     * @param task The callable task to submit.
-     * @return A {@link Future} representing the pending completion of the task.
+     * @return The wrapped {@link ExecutorService}.
      */
     @Override
-    public <T> Future<T> submit(final Callable<T> task) {
-        return this.raw.submit(task);
-    }
-
-    /**
-     * Submits a {@link Runnable} task for execution and returns a {@link Future} representing that task. The
-     * {@code Future}'s {@code get} method will return the given result upon successful completion.
-     *
-     * @param task   The runnable task to submit.
-     * @param result The result to return on successful completion.
-     * @param <T>    The type of the result.
-     * @return A {@link Future} representing the pending completion of the task.
-     */
-    @Override
-    public <T> Future<T> submit(final Runnable task, final T result) {
-        return this.raw.submit(task, result);
+    public ExecutorService getRaw() {
+        return this.raw;
     }
 
     /**
@@ -227,13 +157,83 @@ public class DelegatedExecutorService extends AbstractExecutorService implements
     }
 
     /**
-     * Returns the underlying {@link ExecutorService} instance that this object delegates to.
+     * Returns {@code true} if this executor has been shut down.
      *
-     * @return The wrapped {@link ExecutorService}.
+     * @return {@code true} if this executor has been shut down.
      */
     @Override
-    public ExecutorService getRaw() {
-        return this.raw;
+    public boolean isShutdown() {
+        return this.raw.isShutdown();
+    }
+
+    /**
+     * Returns {@code true} if all tasks have completed following shut down. Note that {@code isTerminated} is never
+     * {@code true} unless either {@code shutdown()} or {@code shutdownNow()} was called first.
+     *
+     * @return {@code true} if all tasks have completed following shut down.
+     */
+    @Override
+    public boolean isTerminated() {
+        return this.raw.isTerminated();
+    }
+
+    /**
+     * Initiates an orderly shutdown in which previously submitted tasks are executed, but no new tasks will be
+     * accepted. Invocation has no additional effect if already shut down.
+     */
+    @Override
+    public void shutdown() {
+        this.raw.shutdown();
+    }
+
+    /**
+     * Attempts to stop all actively executing tasks, halts the processing of waiting tasks, and returns a list of the
+     * tasks that were awaiting execution.
+     *
+     * @return A list of tasks that never commenced execution.
+     */
+    @Override
+    public List<Runnable> shutdownNow() {
+        return this.raw.shutdownNow();
+    }
+
+    /**
+     * Submits a {@link Runnable} task for execution and returns a {@link Future} representing that task. The
+     * {@code Future}'s {@code get} method will return {@code null} upon successful completion.
+     *
+     * @param task The runnable task to submit.
+     * @return A {@link Future} representing the pending completion of the task.
+     */
+    @Override
+    public Future<?> submit(final Runnable task) {
+        return this.raw.submit(task);
+    }
+
+    /**
+     * Submits a {@link Callable} task for execution and returns a {@link Future} representing that task. The
+     * {@code Future}'s {@code get} method will return the task's result upon successful completion.
+     *
+     * @param <T>  The type of the task's result.
+     * @param task The callable task to submit.
+     * @return A {@link Future} representing the pending completion of the task.
+     */
+    @Override
+    public <T> Future<T> submit(final Callable<T> task) {
+        return this.raw.submit(task);
+    }
+
+    /**
+     * Submits a {@link Runnable} task for execution and returns a {@link Future} representing that task. The
+     * {@code Future}'s {@code get} method will return the given result upon successful completion.
+     *
+     * @param task   The runnable task to submit.
+     * @param result The result to return on successful completion.
+     * @param <T>    The type of the result.
+     * @return A {@link Future} representing the pending completion of the task.
+     */
+    @Override
+    public <T> Future<T> submit(final Runnable task, final T result) {
+        return this.raw.submit(task, result);
     }
 
 }

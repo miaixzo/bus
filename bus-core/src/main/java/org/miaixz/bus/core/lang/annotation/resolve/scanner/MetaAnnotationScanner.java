@@ -62,17 +62,6 @@ public class MetaAnnotationScanner implements AnnotationScanner {
     }
 
     /**
-     * Returns {@code true} only when the element is a {@link Class} that is a subtype of {@link Annotation}.
-     *
-     * @param annotatedEle {@link AnnotatedElement}, e.g. Class, Method, Field, Constructor
-     * @return {@code true} if the element is an annotation {@link Class}
-     */
-    @Override
-    public boolean support(final AnnotatedElement annotatedEle) {
-        return (annotatedEle instanceof Class && ClassKit.isAssignable(Annotation.class, (Class<?>) annotatedEle));
-    }
-
-    /**
      * Returns all meta-annotations on the annotation element. Requires {@link #support(AnnotatedElement)} to return
      * {@code true}.
      *
@@ -124,6 +113,17 @@ public class MetaAnnotationScanner implements AnnotationScanner {
             }
             distance++;
         } while (includeSupperMetaAnnotation && !deque.isEmpty());
+    }
+
+    /**
+     * Returns {@code true} only when the element is a {@link Class} that is a subtype of {@link Annotation}.
+     *
+     * @param annotatedEle {@link AnnotatedElement}, e.g. Class, Method, Field, Constructor
+     * @return {@code true} if the element is an annotation {@link Class}
+     */
+    @Override
+    public boolean support(final AnnotatedElement annotatedEle) {
+        return (annotatedEle instanceof Class && ClassKit.isAssignable(Annotation.class, (Class<?>) annotatedEle));
     }
 
 }

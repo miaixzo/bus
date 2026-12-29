@@ -83,6 +83,15 @@ public class StompX {
     }
 
     /**
+     * Returns the target address.
+     *
+     * @return immutable STOMP transport target address
+     */
+    public Address address() {
+        return spec.address();
+    }
+
+    /**
      * Creates a STOMP builder.
      *
      * @param context shared context
@@ -93,73 +102,119 @@ public class StompX {
     }
 
     /**
-     * Returns the shared no-op STOMP message handler.
+     * Creates a single-use call for this exchange.
      *
-     * @return no-op message handler
+     * @return new single-use call that opens this STOMP exchange
      */
-    private static ConsumerX<StompMessage> noopHandler() {
-        return Instances.get(StompX.class.getName() + ".noopHandler", () -> message -> {
-        });
+    public Call<StompSession> call() {
+        return StompCall.create(
+                spec.context().reactor().dispatcher(),
+                callback,
+                spec.observer(),
+                spec.timeout(),
+                cancellation -> Mediator.execute(Type.STOMP, cancellation, runner::open),
+                dispatchKey());
     }
 
     /**
-     * Validates required references.
+     * Connects this exchange synchronously.
      *
-     * @param value reference to validate
-     * @param name  field name included in the validation failure
-     * @param <T>   reference type
-     * @return validated non-null reference
+     * @return synchronously connected STOMP session
      */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    public StompSession connect() {
+        return execute();
     }
 
     /**
-     * Parses a target URI.
+     * Builds a stable dispatch key for asynchronous opens.
      *
-     * @param value raw STOMP transport URL
-     * @return validated WS, WSS, or TCP target URI
+     * @return dispatch key
      */
-    private static URI parseTarget(final String value) {
-        if (StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF)) {
-            throw new ValidateException("STOMP URL must be non-blank and single-line");
-        }
-        try {
-            final URI parsed = new URI(value.trim());
-            final String scheme = parsed.getScheme();
-            if (!Protocol.WS.name.equalsIgnoreCase(scheme) && !Protocol.WSS.name.equalsIgnoreCase(scheme)
-                    && !Protocol.TCP.name.equalsIgnoreCase(scheme)) {
-                throw new ProtocolException("STOMP URL must use ws, wss, or tcp");
-            }
-            Address.from(parsed);
-            return parsed;
-        } catch (final URISyntaxException e) {
-            throw new ProtocolException("Invalid STOMP URL", e);
-        }
+    public String dispatchKey() {
+        return "stomp" + Symbol.COLON + Symbol.SLASH + Symbol.SLASH + spec.address().host() + Symbol.C_COLON
+                + spec.address().port();
     }
 
     /**
-     * Validates a duration.
+     * Enqueues this exchange asynchronously.
      *
-     * @param duration timeout duration to validate
-     * @return validated non-negative duration
+     * @return enqueued call for this STOMP exchange
      */
-    private static Duration validateDuration(final Duration duration) {
-        return validateDuration(duration, "Timeout");
+    public Call<StompSession> enqueue() {
+        return call().enqueue();
     }
 
     /**
-     * Validates a duration.
+     * Executes this exchange synchronously.
      *
-     * @param duration candidate timeout or heartbeat duration
-     * @param name     field name
-     * @return validated non-negative duration
+     * @return STOMP session produced by synchronous execution
      */
-    private static Duration validateDuration(final Duration duration, final String name) {
-        final Duration checked = Assert
-                .notNull(duration, () -> new ValidateException(name + " must be non-null and non-negative"));
-        Assert.isFalse(checked.isNegative(), () -> new ValidateException(name + " must be non-null and non-negative"));
-        return checked;
+    public StompSession execute() {
+        return open();
+    }
+
+    /**
+     * Returns STOMP headers.
+     *
+     * @return immutable STOMP CONNECT headers including heartbeat negotiation
+     */
+    public Headers headers() {
+        return spec.headers();
+    }
+
+    /**
+     * Returns STOMP execution path.
+     *
+     * @return execution itinerary containing the transport protocol and address
+     */
+    public Itinerary itinerary() {
+        return Itinerary.of(protocol(), address());
+    }
+
+    /**
+     * Creates a protocol-neutral message from this STOMP exchange and payload.
+     *
+     * @param payload payload to attach to the protocol-neutral message
+     * @return message representing this exchange and its default destination
+     */
+    public Message message(final Payload payload) {
+        return Message.of(protocol(), address(), headers(), payload, tag());
+    }
+
+    /**
+     * Opens a STOMP session over WebSocket.
+     *
+     * @return opened and STOMP-connected session
+     */
+    public StompSession open() {
+        return call().execute();
+    }
+
+    /**
+     * Returns the STOMP transport protocol.
+     *
+     * @return transport protocol derived from the target address
+     */
+    public Protocol protocol() {
+        return spec.address().protocol();
+    }
+
+    /**
+     * Returns the default destination as the descriptor tag.
+     *
+     * @return configured default STOMP destination, or {@code null} when absent
+     */
+    public Object tag() {
+        return spec.destination();
+    }
+
+    /**
+     * Returns timeout policy.
+     *
+     * @return timeout policy captured by this exchange
+     */
+    public Timeout timeout() {
+        return spec.timeout();
     }
 
     /**
@@ -187,128 +242,73 @@ public class StompX {
     }
 
     /**
-     * Returns the STOMP transport protocol.
+     * Returns the shared no-op STOMP message handler.
      *
-     * @return transport protocol derived from the target address
+     * @return no-op message handler
      */
-    public Protocol protocol() {
-        return spec.address().protocol();
+    private static ConsumerX<StompMessage> noopHandler() {
+        return Instances.get(StompX.class.getName() + ".noopHandler", () -> message -> {
+        });
     }
 
     /**
-     * Returns the target address.
+     * Parses a target URI.
      *
-     * @return immutable STOMP transport target address
+     * @param value raw STOMP transport URL
+     * @return validated WS, WSS, or TCP target URI
      */
-    public Address address() {
-        return spec.address();
+    private static URI parseTarget(final String value) {
+        if (StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF)) {
+            throw new ValidateException("STOMP URL must be non-blank and single-line");
+        }
+        try {
+            final URI parsed = new URI(value.trim());
+            final String scheme = parsed.getScheme();
+            if (!Protocol.WS.name.equalsIgnoreCase(scheme) && !Protocol.WSS.name.equalsIgnoreCase(scheme)
+                    && !Protocol.TCP.name.equalsIgnoreCase(scheme)) {
+                throw new ProtocolException("STOMP URL must use ws, wss, or tcp");
+            }
+            Address.from(parsed);
+            return parsed;
+        } catch (final URISyntaxException e) {
+            throw new ProtocolException("Invalid STOMP URL", e);
+        }
     }
 
     /**
-     * Returns STOMP execution path.
+     * Validates required references.
      *
-     * @return execution itinerary containing the transport protocol and address
+     * @param value reference to validate
+     * @param name  field name included in the validation failure
+     * @param <T>   reference type
+     * @return validated non-null reference
      */
-    public Itinerary itinerary() {
-        return Itinerary.of(protocol(), address());
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
     /**
-     * Returns STOMP headers.
+     * Validates a duration.
      *
-     * @return immutable STOMP CONNECT headers including heartbeat negotiation
+     * @param duration timeout duration to validate
+     * @return validated non-negative duration
      */
-    public Headers headers() {
-        return spec.headers();
+    private static Duration validateDuration(final Duration duration) {
+        return validateDuration(duration, "Timeout");
     }
 
     /**
-     * Returns timeout policy.
+     * Validates a duration.
      *
-     * @return timeout policy captured by this exchange
+     * @param duration candidate timeout or heartbeat duration
+     * @param name     field name
+     * @return validated non-negative duration
      */
-    public Timeout timeout() {
-        return spec.timeout();
-    }
-
-    /**
-     * Returns the default destination as the descriptor tag.
-     *
-     * @return configured default STOMP destination, or {@code null} when absent
-     */
-    public Object tag() {
-        return spec.destination();
-    }
-
-    /**
-     * Creates a protocol-neutral message from this STOMP exchange and payload.
-     *
-     * @param payload payload to attach to the protocol-neutral message
-     * @return message representing this exchange and its default destination
-     */
-    public Message message(final Payload payload) {
-        return Message.of(protocol(), address(), headers(), payload, tag());
-    }
-
-    /**
-     * Opens a STOMP session over WebSocket.
-     *
-     * @return opened and STOMP-connected session
-     */
-    public StompSession open() {
-        return call().execute();
-    }
-
-    /**
-     * Executes this exchange synchronously.
-     *
-     * @return STOMP session produced by synchronous execution
-     */
-    public StompSession execute() {
-        return open();
-    }
-
-    /**
-     * Connects this exchange synchronously.
-     *
-     * @return synchronously connected STOMP session
-     */
-    public StompSession connect() {
-        return execute();
-    }
-
-    /**
-     * Creates a single-use call for this exchange.
-     *
-     * @return new single-use call that opens this STOMP exchange
-     */
-    public Call<StompSession> call() {
-        return StompCall.create(
-                spec.context().reactor().dispatcher(),
-                callback,
-                spec.observer(),
-                spec.timeout(),
-                cancellation -> Mediator.execute(Type.STOMP, cancellation, runner::open),
-                dispatchKey());
-    }
-
-    /**
-     * Enqueues this exchange asynchronously.
-     *
-     * @return enqueued call for this STOMP exchange
-     */
-    public Call<StompSession> enqueue() {
-        return call().enqueue();
-    }
-
-    /**
-     * Builds a stable dispatch key for asynchronous opens.
-     *
-     * @return dispatch key
-     */
-    public String dispatchKey() {
-        return "stomp" + Symbol.COLON + Symbol.SLASH + Symbol.SLASH + spec.address().host() + Symbol.C_COLON
-                + spec.address().port();
+    private static Duration validateDuration(final Duration duration, final String name) {
+        final Duration checked = Assert
+                .notNull(duration, () -> new ValidateException(name + " must be non-null and non-negative"));
+        Assert.isFalse(checked.isNegative(), () -> new ValidateException(name + " must be non-null and non-negative"));
+        return checked;
     }
 
     /**
@@ -424,24 +424,42 @@ public class StompX {
         }
 
         /**
-         * Sets target URL.
+         * Builds an exchange specification.
          *
-         * @param url raw STOMP transport URL
+         * @return immutable STOMP exchange built from the current configuration
+         */
+        public StompX build() {
+            Assert.notNull(uri, () -> new ValidateException("STOMP target must be set"));
+            return new StompX(this);
+        }
+
+        /**
+         * Creates a call for a built exchange.
+         *
+         * @return new single-use call for the built exchange
+         */
+        public Call<StompSession> call() {
+            return build().call();
+        }
+
+        /**
+         * Sets callback.
+         *
+         * @param callback call-lifecycle callback for asynchronous opening
          * @return this builder
          */
-        public Builder to(final String url) {
-            this.uri = parseTarget(url);
+        public Builder callback(final Callback<StompSession> callback) {
+            this.callback = callback;
             return this;
         }
 
         /**
-         * Sets target URL.
+         * Connects a built exchange.
          *
-         * @param url raw STOMP transport URL forwarded to {@link #to(String)}
-         * @return this builder
+         * @return synchronously connected STOMP session
          */
-        public Builder url(final String url) {
-            return to(url);
+        public StompSession connect() {
+            return open();
         }
 
         /**
@@ -456,24 +474,74 @@ public class StompX {
         }
 
         /**
-         * Sets login.
+         * Bypasses configured and system proxies for the WebSocket carrier.
          *
-         * @param login STOMP authentication login token
          * @return this builder
          */
-        public Builder login(final String login) {
-            this.login = StompMessage.validateToken(login, "STOMP login");
+        public Builder directProxy() {
+            return proxy(ProxyPlan.direct());
+        }
+
+        /**
+         * Enqueues a built exchange asynchronously.
+         *
+         * @return enqueued call for the built exchange
+         */
+        public Call<StompSession> enqueue() {
+            return build().enqueue();
+        }
+
+        /**
+         * Executes a built exchange.
+         *
+         * @return STOMP session produced by synchronous execution
+         */
+        public StompSession execute() {
+            return build().execute();
+        }
+
+        /**
+         * Sets message filter.
+         *
+         * @param filter filter applied to STOMP messages
+         * @return this builder
+         */
+        public Builder filter(final Filter filter) {
+            this.filter = filter;
             return this;
         }
 
         /**
-         * Sets passcode.
+         * Sets guard.
          *
-         * @param passcode STOMP authentication passcode token
+         * @param guard rule applied to STOMP messages
          * @return this builder
          */
-        public Builder passcode(final String passcode) {
-            this.passcode = StompMessage.validateToken(passcode, "STOMP passcode");
+        public Builder guard(final GuardRule guard) {
+            this.guard = guard;
+            return this;
+        }
+
+        /**
+         * Appends a header.
+         *
+         * @param name  STOMP CONNECT header name
+         * @param value STOMP CONNECT header value
+         * @return this builder
+         */
+        public Builder header(final String name, final String value) {
+            headers.add(name, value);
+            return this;
+        }
+
+        /**
+         * Merges headers.
+         *
+         * @param headers STOMP CONNECT headers whose values are appended
+         * @return this builder
+         */
+        public Builder headers(final Headers headers) {
+            this.headers.addAll(require(headers, "Headers"));
             return this;
         }
 
@@ -501,6 +569,47 @@ public class StompX {
         }
 
         /**
+         * Uses a fixed HTTP proxy for the WebSocket carrier.
+         *
+         * @param proxy non-null plain HTTP proxy address
+         * @return this builder
+         */
+        public Builder httpProxy(final Address proxy) {
+            return proxy(ProxyPlan.http(require(proxy, "HTTP proxy")));
+        }
+
+        /**
+         * Inherits the context-level network proxy policy for the WebSocket carrier.
+         *
+         * @return this builder
+         */
+        public Builder inheritProxy() {
+            return proxy(ProxyPlan.inherit());
+        }
+
+        /**
+         * Sets lifecycle listener.
+         *
+         * @param listener lifecycle listener
+         * @return this builder
+         */
+        public Builder listener(final Listener<? super StompSession> listener) {
+            this.listener = listener;
+            return this;
+        }
+
+        /**
+         * Sets login.
+         *
+         * @param login STOMP authentication login token
+         * @return this builder
+         */
+        public Builder login(final String login) {
+            this.login = StompMessage.validateToken(login, "STOMP login");
+            return this;
+        }
+
+        /**
          * Sets login and passcode.
          *
          * @param login    STOMP authentication login token
@@ -512,49 +621,26 @@ public class StompX {
         }
 
         /**
-         * Appends a header.
+         * Sets the event observer used by the STOMP session.
          *
-         * @param name  STOMP CONNECT header name
-         * @param value STOMP CONNECT header value
+         * @param observer observer implementation, or {@code null} to disable observation
          * @return this builder
          */
-        public Builder header(final String name, final String value) {
-            headers.add(name, value);
+        public Builder observe(final EventObserver observer) {
+            this.observer = observer == null ? EventObserver.noop() : observer;
             return this;
         }
 
         /**
-         * Merges headers.
+         * Sets error handler.
          *
-         * @param headers STOMP CONNECT headers whose values are appended
+         * @param handler consumer invoked when opening fails, or {@code null} for no action
          * @return this builder
          */
-        public Builder headers(final Headers headers) {
-            this.headers.addAll(require(headers, "Headers"));
-            return this;
-        }
-
-        /**
-         * Sets timeout.
-         *
-         * @param timeout non-negative duration assigned to connect, read, write, and call phases
-         * @return this builder
-         */
-        public Builder timeout(final Duration timeout) {
-            final Duration current = validateDuration(timeout);
-            this.timeout = new Timeout(current, current, current, current, this.timeout.ping(), this.timeout.close());
-            return this;
-        }
-
-        /**
-         * Sets timeout policy.
-         *
-         * @param timeout timeout policy
-         * @return this builder
-         */
-        public Builder timeout(final Timeout timeout) {
-            this.timeout = copyTimeout(timeout);
-            return this;
+        public Builder onError(final ConsumerX<Throwable> handler) {
+            this.errorHandler = handler == null ? cause -> {
+            } : handler;
+            return composeCallback();
         }
 
         /**
@@ -581,36 +667,22 @@ public class StompX {
         }
 
         /**
-         * Sets error handler.
+         * Opens a built exchange.
          *
-         * @param handler consumer invoked when opening fails, or {@code null} for no action
-         * @return this builder
+         * @return opened and STOMP-connected session
          */
-        public Builder onError(final ConsumerX<Throwable> handler) {
-            this.errorHandler = handler == null ? cause -> {
-            } : handler;
-            return composeCallback();
+        public StompSession open() {
+            return build().open();
         }
 
         /**
-         * Sets guard.
+         * Sets passcode.
          *
-         * @param guard rule applied to STOMP messages
+         * @param passcode STOMP authentication passcode token
          * @return this builder
          */
-        public Builder guard(final GuardRule guard) {
-            this.guard = guard;
-            return this;
-        }
-
-        /**
-         * Sets message filter.
-         *
-         * @param filter filter applied to STOMP messages
-         * @return this builder
-         */
-        public Builder filter(final Filter filter) {
-            this.filter = filter;
+        public Builder passcode(final String passcode) {
+            this.passcode = StompMessage.validateToken(passcode, "STOMP passcode");
             return this;
         }
 
@@ -626,12 +698,13 @@ public class StompX {
         }
 
         /**
-         * Inherits the context-level network proxy policy for the WebSocket carrier.
+         * Uses a fixed SOCKS5 proxy for the WebSocket carrier.
          *
+         * @param proxy non-null plain stream address of the SOCKS5 server
          * @return this builder
          */
-        public Builder inheritProxy() {
-            return proxy(ProxyPlan.inherit());
+        public Builder socksProxy(final Address proxy) {
+            return proxy(ProxyPlan.socks(require(proxy, "SOCKS proxy")));
         }
 
         /**
@@ -644,120 +717,47 @@ public class StompX {
         }
 
         /**
-         * Bypasses configured and system proxies for the WebSocket carrier.
+         * Sets timeout.
          *
+         * @param timeout non-negative duration assigned to connect, read, write, and call phases
          * @return this builder
          */
-        public Builder directProxy() {
-            return proxy(ProxyPlan.direct());
-        }
-
-        /**
-         * Uses a fixed HTTP proxy for the WebSocket carrier.
-         *
-         * @param proxy non-null plain HTTP proxy address
-         * @return this builder
-         */
-        public Builder httpProxy(final Address proxy) {
-            return proxy(ProxyPlan.http(require(proxy, "HTTP proxy")));
-        }
-
-        /**
-         * Uses a fixed SOCKS5 proxy for the WebSocket carrier.
-         *
-         * @param proxy non-null plain stream address of the SOCKS5 server
-         * @return this builder
-         */
-        public Builder socksProxy(final Address proxy) {
-            return proxy(ProxyPlan.socks(require(proxy, "SOCKS proxy")));
-        }
-
-        /**
-         * Sets the event observer used by the STOMP session.
-         *
-         * @param observer observer implementation, or {@code null} to disable observation
-         * @return this builder
-         */
-        public Builder observe(final EventObserver observer) {
-            this.observer = observer == null ? EventObserver.noop() : observer;
+        public Builder timeout(final Duration timeout) {
+            final Duration current = validateDuration(timeout);
+            this.timeout = new Timeout(current, current, current, current, this.timeout.ping(), this.timeout.close());
             return this;
         }
 
         /**
-         * Sets callback.
+         * Sets timeout policy.
          *
-         * @param callback call-lifecycle callback for asynchronous opening
+         * @param timeout timeout policy
          * @return this builder
          */
-        public Builder callback(final Callback<StompSession> callback) {
-            this.callback = callback;
+        public Builder timeout(final Timeout timeout) {
+            this.timeout = copyTimeout(timeout);
             return this;
         }
 
         /**
-         * Sets lifecycle listener.
+         * Sets target URL.
          *
-         * @param listener lifecycle listener
+         * @param url raw STOMP transport URL
          * @return this builder
          */
-        public Builder listener(final Listener<? super StompSession> listener) {
-            this.listener = listener;
+        public Builder to(final String url) {
+            this.uri = parseTarget(url);
             return this;
         }
 
         /**
-         * Builds an exchange specification.
+         * Sets target URL.
          *
-         * @return immutable STOMP exchange built from the current configuration
+         * @param url raw STOMP transport URL forwarded to {@link #to(String)}
+         * @return this builder
          */
-        public StompX build() {
-            Assert.notNull(uri, () -> new ValidateException("STOMP target must be set"));
-            return new StompX(this);
-        }
-
-        /**
-         * Opens a built exchange.
-         *
-         * @return opened and STOMP-connected session
-         */
-        public StompSession open() {
-            return build().open();
-        }
-
-        /**
-         * Connects a built exchange.
-         *
-         * @return synchronously connected STOMP session
-         */
-        public StompSession connect() {
-            return open();
-        }
-
-        /**
-         * Executes a built exchange.
-         *
-         * @return STOMP session produced by synchronous execution
-         */
-        public StompSession execute() {
-            return build().execute();
-        }
-
-        /**
-         * Creates a call for a built exchange.
-         *
-         * @return new single-use call for the built exchange
-         */
-        public Call<StompSession> call() {
-            return build().call();
-        }
-
-        /**
-         * Enqueues a built exchange asynchronously.
-         *
-         * @return enqueued call for the built exchange
-         */
-        public Call<StompSession> enqueue() {
-            return build().enqueue();
+        public Builder url(final String url) {
+            return to(url);
         }
 
         /**
@@ -769,16 +769,6 @@ public class StompX {
             this.callback = new Callback<>() {
 
                 /**
-                 * Forwards a successful open session to the configured open handler.
-                 *
-                 * @param value opened STOMP session
-                 */
-                @Override
-                public void success(final StompSession value) {
-                    openHandler.accept(value);
-                }
-
-                /**
                  * Forwards an open failure to the configured error handler.
                  *
                  * @param cause failure cause
@@ -786,6 +776,16 @@ public class StompX {
                 @Override
                 public void failure(final Throwable cause) {
                     errorHandler.accept(cause);
+                }
+
+                /**
+                 * Forwards a successful open session to the configured open handler.
+                 *
+                 * @param value opened STOMP session
+                 */
+                @Override
+                public void success(final StompSession value) {
+                    openHandler.accept(value);
                 }
 
             };

@@ -142,6 +142,57 @@ public class BoundedRange<T extends Comparable<? super T>> implements PredicateX
     }
 
     /**
+     * Indicates whether some other object is "equal to" this one. Two {@code BoundedRange} objects are considered equal
+     * if they have the same lower and upper bounds.
+     *
+     * @param o the reference object with which to compare
+     * @return {@code true} if this object is the same as the obj argument; {@code false} otherwise
+     */
+    @Override
+    public boolean equals(final Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (o == null || getClass() != o.getClass()) {
+            return false;
+        }
+        final BoundedRange<?> that = (BoundedRange<?>) o;
+        return lowerBound.equals(that.lowerBound) && upperBound.equals(that.upperBound);
+    }
+
+    /**
+     * Returns a hash code value for the object.
+     *
+     * @return a hash code value for this object
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(lowerBound, upperBound);
+    }
+
+    /**
+     * Tests if the specified value is within the current range.
+     *
+     * @param value the value to test
+     * @return {@code true} if the value is within the range, {@code false} otherwise
+     */
+    @Override
+    public boolean testing(final T value) {
+        return getLowerBound().and(getUpperBound()).test(value);
+    }
+
+    /**
+     * Returns a string representation of this range, typically in the format {@code "[a, b]"}, where 'a' is the lower
+     * bound and 'b' is the upper bound, with appropriate bracket types.
+     *
+     * @return a string representation of the range
+     */
+    @Override
+    public String toString() {
+        return getLowerBound().descBound() + ", " + getUpperBound().descBound();
+    }
+
+    /**
      * Creates a doubly unbounded range, representing all possible values: {@code {x | -∞ < x < +∞}}.
      *
      * @param <T> the type of the comparable objects in the range
@@ -149,6 +200,32 @@ public class BoundedRange<T extends Comparable<? super T>> implements PredicateX
      */
     public static <T extends Comparable<? super T>> BoundedRange<T> all() {
         return ALL;
+    }
+
+    /**
+     * Creates a range with a closed lower bound and an unbounded upper bound: {@code {x | lowerBound <= x < +∞}}.
+     *
+     * @param lowerBound the lower bound (inclusive), must not be {@code null}
+     * @param <T>        the type of the boundary values
+     * @return a {@code BoundedRange} instance representing the range
+     * @throws NullPointerException if {@code lowerBound} is {@code null}
+     * @see Bound#toRange()
+     */
+    public static <T extends Comparable<? super T>> BoundedRange<T> atLeast(final T lowerBound) {
+        return Bound.atLeast(lowerBound).toRange();
+    }
+
+    /**
+     * Creates a range with an unbounded lower bound and a closed upper bound: {@code {x | -∞ < x <= upperBound}}.
+     *
+     * @param upperBound the upper bound (inclusive), must not be {@code null}
+     * @param <T>        the type of the boundary values
+     * @return a {@code BoundedRange} instance representing the range
+     * @throws NullPointerException if {@code upperBound} is {@code null}
+     * @see Bound#toRange()
+     */
+    public static <T extends Comparable<? super T>> BoundedRange<T> atMost(final T upperBound) {
+        return Bound.atMost(upperBound).toRange();
     }
 
     /**
@@ -168,22 +245,6 @@ public class BoundedRange<T extends Comparable<? super T>> implements PredicateX
     }
 
     /**
-     * Creates an open range, excluding both lower and upper bounds: {@code {x | lowerBound < x < upperBound}}.
-     *
-     * @param lowerBound the lower bound (exclusive), must not be {@code null}
-     * @param upperBound the upper bound (exclusive), must not be {@code null}
-     * @param <T>        the type of the boundary values
-     * @return a {@code BoundedRange} instance representing the open range
-     * @throws IllegalArgumentException if the created range represents an empty set
-     * @throws NullPointerException     if {@code lowerBound} or {@code upperBound} is {@code null}
-     */
-    public static <T extends Comparable<? super T>> BoundedRange<T> open(final T lowerBound, final T upperBound) {
-        Objects.requireNonNull(lowerBound);
-        Objects.requireNonNull(upperBound);
-        return checkEmpty(new BoundedRange<>(Bound.greaterThan(lowerBound), Bound.lessThan(upperBound)));
-    }
-
-    /**
      * Creates a left-closed, right-open range: {@code {x | lowerBound <= x < upperBound}}.
      *
      * @param lowerBound the lower bound (inclusive), must not be {@code null}
@@ -200,84 +261,14 @@ public class BoundedRange<T extends Comparable<? super T>> implements PredicateX
     }
 
     /**
-     * Creates a left-open, right-closed range: {@code {x | lowerBound < x <= upperBound}}.
+     * If {@code other} is not connected to the current range, this method returns the gap between the two ranges. If
+     * the two ranges intersect, {@code null} is returned.
      *
-     * @param lowerBound the lower bound (exclusive), must not be {@code null}
-     * @param upperBound the upper bound (inclusive), must not be {@code null}
-     * @param <T>        the type of the boundary values
-     * @return a {@code BoundedRange} instance representing the left-open, right-closed range
-     * @throws IllegalArgumentException if the created range represents an empty set
-     * @throws NullPointerException     if {@code lowerBound} or {@code upperBound} is {@code null}
+     * @param other another {@code BoundedRange} to find the gap with
+     * @return a new {@code BoundedRange} representing the gap, or {@code null} if the ranges intersect
      */
-    public static <T extends Comparable<? super T>> BoundedRange<T> openClose(final T lowerBound, final T upperBound) {
-        Objects.requireNonNull(lowerBound);
-        Objects.requireNonNull(upperBound);
-        return checkEmpty(new BoundedRange<>(Bound.greaterThan(lowerBound), Bound.atMost(upperBound)));
-    }
-
-    /**
-     * Creates a range with an open lower bound and an unbounded upper bound: {@code {x | lowerBound < x < +∞}}.
-     *
-     * @param lowerBound the lower bound (exclusive), must not be {@code null}
-     * @param <T>        the type of the boundary values
-     * @return a {@code BoundedRange} instance representing the range
-     * @throws NullPointerException if {@code lowerBound} is {@code null}
-     * @see Bound#toRange()
-     */
-    public static <T extends Comparable<? super T>> BoundedRange<T> greaterThan(final T lowerBound) {
-        return Bound.greaterThan(lowerBound).toRange();
-    }
-
-    /**
-     * Creates a range with a closed lower bound and an unbounded upper bound: {@code {x | lowerBound <= x < +∞}}.
-     *
-     * @param lowerBound the lower bound (inclusive), must not be {@code null}
-     * @param <T>        the type of the boundary values
-     * @return a {@code BoundedRange} instance representing the range
-     * @throws NullPointerException if {@code lowerBound} is {@code null}
-     * @see Bound#toRange()
-     */
-    public static <T extends Comparable<? super T>> BoundedRange<T> atLeast(final T lowerBound) {
-        return Bound.atLeast(lowerBound).toRange();
-    }
-
-    /**
-     * Creates a range with an unbounded lower bound and an open upper bound: {@code {x | -∞ < x < upperBound}}.
-     *
-     * @param upperBound the upper bound (exclusive), must not be {@code null}
-     * @param <T>        the type of the boundary values
-     * @return a {@code BoundedRange} instance representing the range
-     * @throws NullPointerException if {@code upperBound} is {@code null}
-     * @see Bound#toRange()
-     */
-    public static <T extends Comparable<? super T>> BoundedRange<T> lessThan(final T upperBound) {
-        return Bound.lessThan(upperBound).toRange();
-    }
-
-    /**
-     * Creates a range with an unbounded lower bound and a closed upper bound: {@code {x | -∞ < x <= upperBound}}.
-     *
-     * @param upperBound the upper bound (inclusive), must not be {@code null}
-     * @param <T>        the type of the boundary values
-     * @return a {@code BoundedRange} instance representing the range
-     * @throws NullPointerException if {@code upperBound} is {@code null}
-     * @see Bound#toRange()
-     */
-    public static <T extends Comparable<? super T>> BoundedRange<T> atMost(final T upperBound) {
-        return Bound.atMost(upperBound).toRange();
-    }
-
-    /**
-     * Checks if the given range is empty and throws an {@link IllegalArgumentException} if it is.
-     *
-     * @param range the range to check
-     * @param <T>   the type of the boundary values
-     * @return the checked range (if not empty)
-     * @throws IllegalArgumentException if the range is empty
-     */
-    private static <T extends Comparable<? super T>> BoundedRange<T> checkEmpty(final BoundedRange<T> range) {
-        Assert.isFalse(range.isEmpty(), "{} is a empty range", range);
-        return range;
+    public BoundedRange<T> gap(final BoundedRange<T> other) {
+        return BoundedOperation.gap(this, other);
     }
 
     /**
@@ -299,15 +290,6 @@ public class BoundedRange<T extends Comparable<? super T>> implements PredicateX
     }
 
     /**
-     * Checks if this range has a finite lower bound.
-     *
-     * @return {@code true} if the lower bound is not unbounded (i.e., has a specific value), {@code false} otherwise
-     */
-    public boolean hasLowerBound() {
-        return Objects.nonNull(getLowerBound().getValue());
-    }
-
-    /**
      * Retrieves the upper bound of this range.
      *
      * @return the {@link Bound} representing the upper limit of the range
@@ -326,12 +308,56 @@ public class BoundedRange<T extends Comparable<? super T>> implements PredicateX
     }
 
     /**
+     * Creates a range with an open lower bound and an unbounded upper bound: {@code {x | lowerBound < x < +∞}}.
+     *
+     * @param lowerBound the lower bound (exclusive), must not be {@code null}
+     * @param <T>        the type of the boundary values
+     * @return a {@code BoundedRange} instance representing the range
+     * @throws NullPointerException if {@code lowerBound} is {@code null}
+     * @see Bound#toRange()
+     */
+    public static <T extends Comparable<? super T>> BoundedRange<T> greaterThan(final T lowerBound) {
+        return Bound.greaterThan(lowerBound).toRange();
+    }
+
+    /**
+     * Checks if this range has a finite lower bound.
+     *
+     * @return {@code true} if the lower bound is not unbounded (i.e., has a specific value), {@code false} otherwise
+     */
+    public boolean hasLowerBound() {
+        return Objects.nonNull(getLowerBound().getValue());
+    }
+
+    /**
      * Checks if this range has a finite upper bound.
      *
      * @return {@code true} if the upper bound is not unbounded (i.e., has a specific value), {@code false} otherwise
      */
     public boolean hasUpperBound() {
         return Objects.nonNull(getUpperBound().getValue());
+    }
+
+    /**
+     * If {@code other} intersects with the current range, this method returns the intersection of the two ranges. If
+     * there is no intersection, {@code null} is returned.
+     *
+     * @param other another {@code BoundedRange} to find the intersection with
+     * @return a new {@code BoundedRange} representing the intersection, or {@code null} if there is no intersection
+     */
+    public BoundedRange<T> intersection(final BoundedRange<T> other) {
+        return BoundedOperation.intersection(this, other);
+    }
+
+    /**
+     * Checks if the {@code other} range is disjoint from the current range. Two ranges are disjoint if they have no
+     * elements in common.
+     *
+     * @param other another {@code BoundedRange} to compare with
+     * @return {@code true} if {@code other} is disjoint from this range, {@code false} otherwise
+     */
+    public boolean isDisjoint(final BoundedRange<T> other) {
+        return BoundedOperation.isDisjoint(this, other);
     }
 
     /**
@@ -364,55 +390,26 @@ public class BoundedRange<T extends Comparable<? super T>> implements PredicateX
     }
 
     /**
-     * Returns a string representation of this range, typically in the format {@code "[a, b]"}, where 'a' is the lower
-     * bound and 'b' is the upper bound, with appropriate bracket types.
-     *
-     * @return a string representation of the range
-     */
-    @Override
-    public String toString() {
-        return getLowerBound().descBound() + ", " + getUpperBound().descBound();
-    }
-
-    /**
-     * Indicates whether some other object is "equal to" this one. Two {@code BoundedRange} objects are considered equal
-     * if they have the same lower and upper bounds.
-     *
-     * @param o the reference object with which to compare
-     * @return {@code true} if this object is the same as the obj argument; {@code false} otherwise
-     */
-    @Override
-    public boolean equals(final Object o) {
-        if (this == o) {
-            return true;
-        }
-        if (o == null || getClass() != o.getClass()) {
-            return false;
-        }
-        final BoundedRange<?> that = (BoundedRange<?>) o;
-        return lowerBound.equals(that.lowerBound) && upperBound.equals(that.upperBound);
-    }
-
-    /**
-     * Returns a hash code value for the object.
-     *
-     * @return a hash code value for this object
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(lowerBound, upperBound);
-    }
-
-    /**
-     * Checks if the {@code other} range is a superset of the current range. A range A is a superset of range B if B is
-     * contained within A.
+     * Checks if the {@code other} range intersects with the current range. Two ranges intersect if they have at least
+     * one element in common.
      *
      * @param other another {@code BoundedRange} to compare with
-     * @return {@code true} if {@code other} is a superset of this range, {@code false} otherwise
+     * @return {@code true} if {@code other} intersects with this range, {@code false} otherwise
      */
-    public boolean isSuperset(final BoundedRange<T> other) {
-        return getLowerBound().compareTo(other.getLowerBound()) <= 0
-                && getUpperBound().compareTo(other.getUpperBound()) >= 0;
+    public boolean isIntersected(final BoundedRange<T> other) {
+        return BoundedOperation.isIntersected(this, other);
+    }
+
+    /**
+     * Checks if the current range is a proper subset of the {@code other} range. A range A is a proper subset of range
+     * B if A is contained within B and A is not equal to B.
+     *
+     * @param other another {@code BoundedRange} to compare with
+     * @return {@code true} if this range is a proper subset of {@code other}, {@code false} otherwise
+     */
+    public boolean isProperSubset(final BoundedRange<T> other) {
+        return getLowerBound().compareTo(other.getLowerBound()) > 0
+                && getUpperBound().compareTo(other.getUpperBound()) < 0;
     }
 
     /**
@@ -440,59 +437,60 @@ public class BoundedRange<T extends Comparable<? super T>> implements PredicateX
     }
 
     /**
-     * Checks if the current range is a proper subset of the {@code other} range. A range A is a proper subset of range
-     * B if A is contained within B and A is not equal to B.
+     * Checks if the {@code other} range is a superset of the current range. A range A is a superset of range B if B is
+     * contained within A.
      *
      * @param other another {@code BoundedRange} to compare with
-     * @return {@code true} if this range is a proper subset of {@code other}, {@code false} otherwise
+     * @return {@code true} if {@code other} is a superset of this range, {@code false} otherwise
      */
-    public boolean isProperSubset(final BoundedRange<T> other) {
-        return getLowerBound().compareTo(other.getLowerBound()) > 0
-                && getUpperBound().compareTo(other.getUpperBound()) < 0;
+    public boolean isSuperset(final BoundedRange<T> other) {
+        return getLowerBound().compareTo(other.getLowerBound()) <= 0
+                && getUpperBound().compareTo(other.getUpperBound()) >= 0;
     }
 
     /**
-     * Checks if the {@code other} range is disjoint from the current range. Two ranges are disjoint if they have no
-     * elements in common.
+     * Creates a range with an unbounded lower bound and an open upper bound: {@code {x | -∞ < x < upperBound}}.
      *
-     * @param other another {@code BoundedRange} to compare with
-     * @return {@code true} if {@code other} is disjoint from this range, {@code false} otherwise
+     * @param upperBound the upper bound (exclusive), must not be {@code null}
+     * @param <T>        the type of the boundary values
+     * @return a {@code BoundedRange} instance representing the range
+     * @throws NullPointerException if {@code upperBound} is {@code null}
+     * @see Bound#toRange()
      */
-    public boolean isDisjoint(final BoundedRange<T> other) {
-        return BoundedOperation.isDisjoint(this, other);
+    public static <T extends Comparable<? super T>> BoundedRange<T> lessThan(final T upperBound) {
+        return Bound.lessThan(upperBound).toRange();
     }
 
     /**
-     * Checks if the {@code other} range intersects with the current range. Two ranges intersect if they have at least
-     * one element in common.
+     * Creates an open range, excluding both lower and upper bounds: {@code {x | lowerBound < x < upperBound}}.
      *
-     * @param other another {@code BoundedRange} to compare with
-     * @return {@code true} if {@code other} intersects with this range, {@code false} otherwise
+     * @param lowerBound the lower bound (exclusive), must not be {@code null}
+     * @param upperBound the upper bound (exclusive), must not be {@code null}
+     * @param <T>        the type of the boundary values
+     * @return a {@code BoundedRange} instance representing the open range
+     * @throws IllegalArgumentException if the created range represents an empty set
+     * @throws NullPointerException     if {@code lowerBound} or {@code upperBound} is {@code null}
      */
-    public boolean isIntersected(final BoundedRange<T> other) {
-        return BoundedOperation.isIntersected(this, other);
+    public static <T extends Comparable<? super T>> BoundedRange<T> open(final T lowerBound, final T upperBound) {
+        Objects.requireNonNull(lowerBound);
+        Objects.requireNonNull(upperBound);
+        return checkEmpty(new BoundedRange<>(Bound.greaterThan(lowerBound), Bound.lessThan(upperBound)));
     }
 
     /**
-     * Tests if the specified value is within the current range.
+     * Creates a left-open, right-closed range: {@code {x | lowerBound < x <= upperBound}}.
      *
-     * @param value the value to test
-     * @return {@code true} if the value is within the range, {@code false} otherwise
+     * @param lowerBound the lower bound (exclusive), must not be {@code null}
+     * @param upperBound the upper bound (inclusive), must not be {@code null}
+     * @param <T>        the type of the boundary values
+     * @return a {@code BoundedRange} instance representing the left-open, right-closed range
+     * @throws IllegalArgumentException if the created range represents an empty set
+     * @throws NullPointerException     if {@code lowerBound} or {@code upperBound} is {@code null}
      */
-    @Override
-    public boolean testing(final T value) {
-        return getLowerBound().and(getUpperBound()).test(value);
-    }
-
-    /**
-     * If {@code other} intersects with the current range, this method merges them into a new range that spans both. If
-     * the two ranges do not intersect, the current range is returned.
-     *
-     * @param other another {@code BoundedRange} to union with
-     * @return a new {@code BoundedRange} representing the union if intersected, otherwise the current range
-     */
-    public BoundedRange<T> unionIfIntersected(final BoundedRange<T> other) {
-        return BoundedOperation.unionIfIntersected(this, other);
+    public static <T extends Comparable<? super T>> BoundedRange<T> openClose(final T lowerBound, final T upperBound) {
+        Objects.requireNonNull(lowerBound);
+        Objects.requireNonNull(upperBound);
+        return checkEmpty(new BoundedRange<>(Bound.greaterThan(lowerBound), Bound.atMost(upperBound)));
     }
 
     /**
@@ -503,40 +501,6 @@ public class BoundedRange<T extends Comparable<? super T>> implements PredicateX
      */
     public BoundedRange<T> span(final BoundedRange<T> other) {
         return BoundedOperation.span(this, other);
-    }
-
-    /**
-     * If {@code other} is not connected to the current range, this method returns the gap between the two ranges. If
-     * the two ranges intersect, {@code null} is returned.
-     *
-     * @param other another {@code BoundedRange} to find the gap with
-     * @return a new {@code BoundedRange} representing the gap, or {@code null} if the ranges intersect
-     */
-    public BoundedRange<T> gap(final BoundedRange<T> other) {
-        return BoundedOperation.gap(this, other);
-    }
-
-    /**
-     * If {@code other} intersects with the current range, this method returns the intersection of the two ranges. If
-     * there is no intersection, {@code null} is returned.
-     *
-     * @param other another {@code BoundedRange} to find the intersection with
-     * @return a new {@code BoundedRange} representing the intersection, or {@code null} if there is no intersection
-     */
-    public BoundedRange<T> intersection(final BoundedRange<T> other) {
-        return BoundedOperation.intersection(this, other);
-    }
-
-    /**
-     * Truncates the current range to include only the part greater than {@code min}. If {@code min} is not within the
-     * current range, the current range itself is returned.
-     *
-     * @param min the minimum value for truncation
-     * @return a new {@code BoundedRange} representing the truncated portion, or the original range if no truncation
-     *         occurs
-     */
-    public BoundedRange<T> subGreatThan(final T min) {
-        return BoundedOperation.subGreatThan(this, min);
     }
 
     /**
@@ -552,6 +516,30 @@ public class BoundedRange<T extends Comparable<? super T>> implements PredicateX
     }
 
     /**
+     * Truncates the current range to include only the part less than or equal to {@code max}. If {@code max} is not
+     * within the current range, the current range itself is returned.
+     *
+     * @param max the maximum value for truncation (inclusive)
+     * @return a new {@code BoundedRange} representing the truncated portion, or the original range if no truncation
+     *         occurs
+     */
+    public BoundedRange<T> subAtMost(final T max) {
+        return BoundedOperation.subAtMost(this, max);
+    }
+
+    /**
+     * Truncates the current range to include only the part greater than {@code min}. If {@code min} is not within the
+     * current range, the current range itself is returned.
+     *
+     * @param min the minimum value for truncation
+     * @return a new {@code BoundedRange} representing the truncated portion, or the original range if no truncation
+     *         occurs
+     */
+    public BoundedRange<T> subGreatThan(final T min) {
+        return BoundedOperation.subGreatThan(this, min);
+    }
+
+    /**
      * Truncates the current range to include only the part less than {@code max}. If {@code max} is not within the
      * current range, the current range itself is returned.
      *
@@ -564,15 +552,27 @@ public class BoundedRange<T extends Comparable<? super T>> implements PredicateX
     }
 
     /**
-     * Truncates the current range to include only the part less than or equal to {@code max}. If {@code max} is not
-     * within the current range, the current range itself is returned.
+     * If {@code other} intersects with the current range, this method merges them into a new range that spans both. If
+     * the two ranges do not intersect, the current range is returned.
      *
-     * @param max the maximum value for truncation (inclusive)
-     * @return a new {@code BoundedRange} representing the truncated portion, or the original range if no truncation
-     *         occurs
+     * @param other another {@code BoundedRange} to union with
+     * @return a new {@code BoundedRange} representing the union if intersected, otherwise the current range
      */
-    public BoundedRange<T> subAtMost(final T max) {
-        return BoundedOperation.subAtMost(this, max);
+    public BoundedRange<T> unionIfIntersected(final BoundedRange<T> other) {
+        return BoundedOperation.unionIfIntersected(this, other);
+    }
+
+    /**
+     * Checks if the given range is empty and throws an {@link IllegalArgumentException} if it is.
+     *
+     * @param range the range to check
+     * @param <T>   the type of the boundary values
+     * @return the checked range (if not empty)
+     * @throws IllegalArgumentException if the range is empty
+     */
+    private static <T extends Comparable<? super T>> BoundedRange<T> checkEmpty(final BoundedRange<T> range) {
+        Assert.isFalse(range.isEmpty(), "{} is a empty range", range);
+        return range;
     }
 
 }

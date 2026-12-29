@@ -59,32 +59,6 @@ public class AppendableWriter extends Writer implements Appendable {
     }
 
     /**
-     * Writes a portion of an array of characters.
-     *
-     * @param cbuf An array of characters.
-     * @param off  Offset from which to start writing characters.
-     * @param len  Number of characters to write.
-     * @throws IOException If an I/O error occurs or the writer is closed.
-     */
-    @Override
-    public void write(final char[] cbuf, final int off, final int len) throws IOException {
-        checkNotClosed();
-        appendable.append(CharBuffer.wrap(cbuf), off, off + len);
-    }
-
-    /**
-     * Writes a single character.
-     *
-     * @param c The character to write.
-     * @throws IOException If an I/O error occurs or the writer is closed.
-     */
-    @Override
-    public void write(final int c) throws IOException {
-        checkNotClosed();
-        appendable.append((char) c);
-    }
-
-    /**
      * Appends the specified character to this writer.
      *
      * @param c The character to append.
@@ -129,6 +103,63 @@ public class AppendableWriter extends Writer implements Appendable {
     }
 
     /**
+     * Closes the stream, flushing it first. If the underlying appendable implements {@link Closeable}, its
+     * {@code close} method will be called.
+     *
+     * @throws IOException If an I/O error occurs.
+     */
+    @Override
+    public void close() throws IOException {
+        if (!closed) {
+            flush();
+            if (appendable instanceof Closeable) {
+                ((Closeable) appendable).close();
+            }
+            closed = true;
+        }
+    }
+
+    /**
+     * Flushes the stream. If the underlying appendable implements {@link Flushable}, its {@code flush} method will be
+     * called.
+     *
+     * @throws IOException If an I/O error occurs or the writer is closed.
+     */
+    @Override
+    public void flush() throws IOException {
+        checkNotClosed();
+        if (flushable) {
+            ((Flushable) appendable).flush();
+        }
+    }
+
+    /**
+     * Writes a portion of an array of characters.
+     *
+     * @param cbuf An array of characters.
+     * @param off  Offset from which to start writing characters.
+     * @param len  Number of characters to write.
+     * @throws IOException If an I/O error occurs or the writer is closed.
+     */
+    @Override
+    public void write(final char[] cbuf, final int off, final int len) throws IOException {
+        checkNotClosed();
+        appendable.append(CharBuffer.wrap(cbuf), off, off + len);
+    }
+
+    /**
+     * Writes a single character.
+     *
+     * @param c The character to write.
+     * @throws IOException If an I/O error occurs or the writer is closed.
+     */
+    @Override
+    public void write(final int c) throws IOException {
+        checkNotClosed();
+        appendable.append((char) c);
+    }
+
+    /**
      * Writes a portion of a string.
      *
      * @param text The string to write.
@@ -167,20 +198,6 @@ public class AppendableWriter extends Writer implements Appendable {
     }
 
     /**
-     * Flushes the stream. If the underlying appendable implements {@link Flushable}, its {@code flush} method will be
-     * called.
-     *
-     * @throws IOException If an I/O error occurs or the writer is closed.
-     */
-    @Override
-    public void flush() throws IOException {
-        checkNotClosed();
-        if (flushable) {
-            ((Flushable) appendable).flush();
-        }
-    }
-
-    /**
      * Checks if the writer has been closed.
      *
      * @throws IOException If the writer is closed.
@@ -188,23 +205,6 @@ public class AppendableWriter extends Writer implements Appendable {
     private void checkNotClosed() throws IOException {
         if (closed) {
             throw new IOException("Writer is closed! " + this);
-        }
-    }
-
-    /**
-     * Closes the stream, flushing it first. If the underlying appendable implements {@link Closeable}, its
-     * {@code close} method will be called.
-     *
-     * @throws IOException If an I/O error occurs.
-     */
-    @Override
-    public void close() throws IOException {
-        if (!closed) {
-            flush();
-            if (appendable instanceof Closeable) {
-                ((Closeable) appendable).close();
-            }
-            closed = true;
         }
     }
 

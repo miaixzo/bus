@@ -45,6 +45,71 @@ final class Http1Framing {
     }
 
     /**
+     * Returns whether chunked transfer coding is present.
+     *
+     * @param headers headers
+     * @return true when chunked
+     */
+    static boolean chunked(final Headers headers) {
+        for (final String value : HttpHeaders.values(headers, Http.Header.TRANSFER_ENCODING)) {
+            if (Http.Header.TRANSFER_CODING_CHUNKED.equalsIgnoreCase(value)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns whether Connection includes close.
+     *
+     * @param headers headers
+     * @return true when close is present
+     */
+    static boolean connectionClose(final Headers headers) {
+        for (final String value : HttpHeaders.values(headers, Http.Header.CONNECTION)) {
+            if (Http.Header.CONNECTION_CLOSE.equalsIgnoreCase(value)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns a validated Content-Length.
+     *
+     * @param headers headers
+     * @return length or -1
+     */
+    static long declaredLength(final Headers headers) {
+        final List<String> values = headers.values(Http.Header.CONTENT_LENGTH);
+        if (values.isEmpty()) {
+            return Normal.__1;
+        }
+        long normalized = Normal.__1;
+        for (final String value : values) {
+            final long current = parseLength(value);
+            if (normalized == Normal.__1) {
+                normalized = current;
+            } else if (normalized != current) {
+                throw new ProtocolException("Conflicting Content-Length values");
+            }
+        }
+        return normalized;
+    }
+
+    /**
+     * Returns a canonical header snapshot for equivalent repeated lengths.
+     *
+     * @param headers parsed headers
+     * @return canonical headers
+     */
+    static Headers normalize(final Headers headers) {
+        validate(headers);
+        return headers.values(Http.Header.CONTENT_LENGTH).size() <= Normal._1 ? headers
+                : headers.with(Http.Header.CONTENT_LENGTH, Long.toString(declaredLength(headers)));
+    }
+
+    /**
      * Determines response framing from request method, status, and headers.
      *
      * @param request originating request
@@ -80,71 +145,6 @@ final class Http1Framing {
             throw new ProtocolException("HTTP/1 cannot combine Content-Length and Transfer-Encoding");
         }
         declaredLength(headers);
-    }
-
-    /**
-     * Returns a canonical header snapshot for equivalent repeated lengths.
-     *
-     * @param headers parsed headers
-     * @return canonical headers
-     */
-    static Headers normalize(final Headers headers) {
-        validate(headers);
-        return headers.values(Http.Header.CONTENT_LENGTH).size() <= Normal._1 ? headers
-                : headers.with(Http.Header.CONTENT_LENGTH, Long.toString(declaredLength(headers)));
-    }
-
-    /**
-     * Returns a validated Content-Length.
-     *
-     * @param headers headers
-     * @return length or -1
-     */
-    static long declaredLength(final Headers headers) {
-        final List<String> values = headers.values(Http.Header.CONTENT_LENGTH);
-        if (values.isEmpty()) {
-            return Normal.__1;
-        }
-        long normalized = Normal.__1;
-        for (final String value : values) {
-            final long current = parseLength(value);
-            if (normalized == Normal.__1) {
-                normalized = current;
-            } else if (normalized != current) {
-                throw new ProtocolException("Conflicting Content-Length values");
-            }
-        }
-        return normalized;
-    }
-
-    /**
-     * Returns whether chunked transfer coding is present.
-     *
-     * @param headers headers
-     * @return true when chunked
-     */
-    static boolean chunked(final Headers headers) {
-        for (final String value : HttpHeaders.values(headers, Http.Header.TRANSFER_ENCODING)) {
-            if (Http.Header.TRANSFER_CODING_CHUNKED.equalsIgnoreCase(value)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Returns whether Connection includes close.
-     *
-     * @param headers headers
-     * @return true when close is present
-     */
-    static boolean connectionClose(final Headers headers) {
-        for (final String value : HttpHeaders.values(headers, Http.Header.CONNECTION)) {
-            if (Http.Header.CONNECTION_CLOSE.equalsIgnoreCase(value)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /**
@@ -188,6 +188,15 @@ final class Http1Framing {
     }
 
     /**
+     * Immutable body-framing decision.
+     *
+     * @param kind   body wire representation
+     * @param length fixed length, zero for no body, or -1 otherwise
+     */
+    record Decision(Kind kind, long length) {
+    }
+
+    /**
      * Body wire representation.
      */
     enum Kind {
@@ -212,15 +221,6 @@ final class Http1Framing {
          */
         UNKNOWN
 
-    }
-
-    /**
-     * Immutable body-framing decision.
-     *
-     * @param kind   body wire representation
-     * @param length fixed length, zero for no body, or -1 otherwise
-     */
-    record Decision(Kind kind, long length) {
     }
 
 }

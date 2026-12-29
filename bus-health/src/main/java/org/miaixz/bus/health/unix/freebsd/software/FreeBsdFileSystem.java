@@ -171,16 +171,6 @@ public class FreeBsdFileSystem extends AbstractFileSystem {
     }
 
     /**
-     * Returns the open file descriptors.
-     *
-     * @return the get open file descriptors result
-     */
-    @Override
-    public long getOpenFileDescriptors() {
-        return BsdSysctlKit.sysctl("kern.openfiles", 0);
-    }
-
-    /**
      * Returns the max file descriptors.
      *
      * @return the get max file descriptors result
@@ -198,6 +188,16 @@ public class FreeBsdFileSystem extends AbstractFileSystem {
     @Override
     public long getMaxFileDescriptorsPerProcess() {
         return BsdSysctlKit.sysctl("kern.maxfilesperproc", 0);
+    }
+
+    /**
+     * Returns the open file descriptors.
+     *
+     * @return the get open file descriptors result
+     */
+    @Override
+    public long getOpenFileDescriptors() {
+        return BsdSysctlKit.sysctl("kern.openfiles", 0);
     }
 
 }

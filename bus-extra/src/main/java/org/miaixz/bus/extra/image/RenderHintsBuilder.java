@@ -64,12 +64,38 @@ public class RenderHintsBuilder implements Builder<RenderingHints> {
     }
 
     /**
+     * Builds the rendering hints from the configured entries.
+     *
+     * @return the rendering hints
+     */
+    @Override
+    public RenderingHints build() {
+        return new RenderingHints(this.hintsMap);
+    }
+
+    /**
      * Creates a {@link RenderingHints} builder.
      *
      * @return A {@code RenderingHintsBuilder}.
      */
     public static RenderHintsBuilder of() {
         return new RenderHintsBuilder();
+    }
+
+    /**
+     * Sets the alpha compositing adjustment.
+     *
+     * @param alphaInterpolation The alpha compositing adjustment. If {@code null}, this option is removed.
+     * @return this
+     */
+    public RenderHintsBuilder setAlphaInterpolation(final AlphaInterpolation alphaInterpolation) {
+        final RenderingHints.Key key = RenderingHints.KEY_ALPHA_INTERPOLATION;
+        if (null == alphaInterpolation) {
+            this.hintsMap.remove(key);
+        } else {
+            this.hintsMap.put(key, alphaInterpolation.getValue());
+        }
+        return this;
     }
 
     /**
@@ -84,22 +110,6 @@ public class RenderHintsBuilder implements Builder<RenderingHints> {
             this.hintsMap.remove(key);
         } else {
             this.hintsMap.put(key, antialias.getValue());
-        }
-        return this;
-    }
-
-    /**
-     * Sets whether to use anti-aliasing for text rendering.
-     *
-     * @param textAntialias The text anti-aliasing option. If {@code null}, this option is removed.
-     * @return this
-     */
-    public RenderHintsBuilder setTextAntialias(final TextAntialias textAntialias) {
-        final RenderingHints.Key key = RenderingHints.KEY_TEXT_ANTIALIASING;
-        if (null == textAntialias) {
-            this.hintsMap.remove(key);
-        } else {
-            this.hintsMap.put(key, textAntialias.getValue());
         }
         return this;
     }
@@ -172,22 +182,6 @@ public class RenderHintsBuilder implements Builder<RenderingHints> {
     }
 
     /**
-     * Sets the alpha compositing adjustment.
-     *
-     * @param alphaInterpolation The alpha compositing adjustment. If {@code null}, this option is removed.
-     * @return this
-     */
-    public RenderHintsBuilder setAlphaInterpolation(final AlphaInterpolation alphaInterpolation) {
-        final RenderingHints.Key key = RenderingHints.KEY_ALPHA_INTERPOLATION;
-        if (null == alphaInterpolation) {
-            this.hintsMap.remove(key);
-        } else {
-            this.hintsMap.put(key, alphaInterpolation.getValue());
-        }
-        return this;
-    }
-
-    /**
      * Sets the rendering technique, balancing speed and quality.
      *
      * @param render The rendering technique. If {@code null}, this option is removed.
@@ -220,6 +214,22 @@ public class RenderHintsBuilder implements Builder<RenderingHints> {
     }
 
     /**
+     * Sets whether to use anti-aliasing for text rendering.
+     *
+     * @param textAntialias The text anti-aliasing option. If {@code null}, this option is removed.
+     * @return this
+     */
+    public RenderHintsBuilder setTextAntialias(final TextAntialias textAntialias) {
+        final RenderingHints.Key key = RenderingHints.KEY_TEXT_ANTIALIASING;
+        if (null == textAntialias) {
+            this.hintsMap.remove(key);
+        } else {
+            this.hintsMap.put(key, textAntialias.getValue());
+        }
+        return this;
+    }
+
+    /**
      * Sets the LCD text contrast rendering. A positive integer between 100 and 250. Typically, the useful range is
      * 140-180.
      *
@@ -234,16 +244,6 @@ public class RenderHintsBuilder implements Builder<RenderingHints> {
             this.hintsMap.put(key, Assert.checkBetween(textLCDContrast.intValue(), 100, 250));
         }
         return this;
-    }
-
-    /**
-     * Builds the rendering hints from the configured entries.
-     *
-     * @return the rendering hints
-     */
-    @Override
-    public RenderingHints build() {
-        return new RenderingHints(this.hintsMap);
     }
 
     /**

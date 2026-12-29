@@ -44,23 +44,6 @@ import org.miaixz.bus.core.lang.Symbol;
 public interface RadiusRequestHandler {
 
     /**
-     * Resolves the RADIUS client bound to the trusted transport source and complete request.
-     *
-     * @param sourceId      exact current server-role Source identifier
-     * @param remoteAddress trusted remote address observed by the transport boundary
-     * @param request       complete Access or Accounting packet
-     * @param context       immutable non-secret invocation context
-     * @param timeout       shared end-to-end operation timeout
-     * @return stage containing the resolved client or a silent-discard failure
-     */
-    CompletionStage<Outcome<Client>> resolve(
-            String sourceId,
-            String remoteAddress,
-            RadiusPacket request,
-            Context context,
-            Timeout timeout);
-
-    /**
      * Processes one wire-validated Access-Request.
      * <p>
      * An authentication or authorization denial is a successful {@code AccessReject} packet, not an exceptional stage
@@ -99,6 +82,23 @@ public interface RadiusRequestHandler {
             String sourceId,
             Client client,
             AccountingRequest request,
+            Context context,
+            Timeout timeout);
+
+    /**
+     * Resolves the RADIUS client bound to the trusted transport source and complete request.
+     *
+     * @param sourceId      exact current server-role Source identifier
+     * @param remoteAddress trusted remote address observed by the transport boundary
+     * @param request       complete Access or Accounting packet
+     * @param context       immutable non-secret invocation context
+     * @param timeout       shared end-to-end operation timeout
+     * @return stage containing the resolved client or a silent-discard failure
+     */
+    CompletionStage<Outcome<Client>> resolve(
+            String sourceId,
+            String remoteAddress,
+            RadiusPacket request,
             Context context,
             Timeout timeout);
 

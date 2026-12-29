@@ -53,6 +53,16 @@ public class Sound extends Samsara {
     }
 
     /**
+     * Gets the next {@code Sound} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code Sound} instance.
+     */
+    public Sound next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
      * Creates a {@code Sound} instance from its index.
      *
      * @param index The index of the Na Yin element.
@@ -70,16 +80,6 @@ public class Sound extends Samsara {
      */
     public static Sound fromName(String name) {
         return new Sound(name);
-    }
-
-    /**
-     * Gets the next {@code Sound} in the cycle.
-     *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code Sound} instance.
-     */
-    public Sound next(int n) {
-        return fromIndex(nextIndex(n));
     }
 
 }

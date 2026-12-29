@@ -83,37 +83,70 @@ public class RabbitMQProvider implements MQProvider, Closeable {
     }
 
     /**
-     * Creates a RabbitMQ {@link ConnectionFactory} based on the provided generic {@link MQConfig}. It extracts the
-     * broker URL from the {@link MQConfig} and sets it on the factory.
+     * Closes the RabbitMQ connection, releasing all associated resources. This method ensures that the connection is
+     * properly shut down.
      *
-     * @param config The {@link MQConfig} object, containing necessary connection information.
-     * @return The configured RabbitMQ {@link ConnectionFactory}.
-     * @throws MQueueException if an error occurs during factory creation or URI setting.
+     * @throws IOException if an I/O error occurs during the closing process.
      */
-    private static ConnectionFactory createFactory(final MQConfig config) {
-        final ConnectionFactory factory = new ConnectionFactory();
+    @Override
+    public void close() throws IOException {
+        final long startedAt = System.nanoTime();
+        Logger.info(true, "Extra", "RabbitMQ provider close requested");
         try {
-            Logger.info(
-                    true,
-                    "Extra",
-                    "RabbitMQ connection factory configuration started: brokerPresent={}",
-                    config != null && config.getBrokerUrl() != null);
-            factory.setUri(config.getBrokerUrl());
+            IoKit.nullSafeClose(this.connection);
             Logger.info(
                     false,
                     "Extra",
-                    "RabbitMQ connection factory configured: brokerPresent={}",
-                    config != null && config.getBrokerUrl() != null);
-        } catch (final Exception e) {
+                    "RabbitMQ provider closed: elapsedMs={}",
+                    (System.nanoTime() - startedAt) / 1_000_000L);
+        } catch (IOException e) {
             Logger.warn(
                     false,
                     "Extra",
                     e,
-                    "RabbitMQ connection factory configuration failed: exception={}",
-                    e.getClass().getSimpleName());
-            throw new MQueueException(e);
+                    "RabbitMQ provider close failed: exception={}, elapsedMs={}",
+                    e.getClass().getSimpleName(),
+                    (System.nanoTime() - startedAt) / 1_000_000L);
+            throw e;
         }
-        return factory;
+    }
+
+    /**
+     * Retrieves a {@link Consumer} instance configured for RabbitMQ. A new {@link Channel} is created for each consumer
+     * to ensure thread safety and proper resource management.
+     *
+     * @return A {@link RabbitMQConsumer} instance for receiving messages from RabbitMQ.
+     */
+    @Override
+    public Consumer getConsumer() {
+        final long startedAt = System.nanoTime();
+        Logger.debug(true, "Extra", "RabbitMQ consumer creation started");
+        Consumer consumer = new RabbitMQConsumer(createChannel());
+        Logger.debug(
+                false,
+                "Extra",
+                "RabbitMQ consumer created: elapsedMs={}",
+                (System.nanoTime() - startedAt) / 1_000_000L);
+        return consumer;
+    }
+
+    /**
+     * Retrieves a {@link Producer} instance configured for RabbitMQ. A new {@link Channel} is created for each producer
+     * to ensure thread safety and proper resource management.
+     *
+     * @return A {@link RabbitMQProducer} instance for sending messages to RabbitMQ.
+     */
+    @Override
+    public Producer getProducer() {
+        final long startedAt = System.nanoTime();
+        Logger.debug(true, "Extra", "RabbitMQ producer creation started");
+        Producer producer = new RabbitMQProducer(createChannel());
+        Logger.debug(
+                false,
+                "Extra",
+                "RabbitMQ producer created: elapsedMs={}",
+                (System.nanoTime() - startedAt) / 1_000_000L);
+        return producer;
     }
 
     /**
@@ -161,73 +194,6 @@ public class RabbitMQProvider implements MQProvider, Closeable {
     }
 
     /**
-     * Retrieves a {@link Producer} instance configured for RabbitMQ. A new {@link Channel} is created for each producer
-     * to ensure thread safety and proper resource management.
-     *
-     * @return A {@link RabbitMQProducer} instance for sending messages to RabbitMQ.
-     */
-    @Override
-    public Producer getProducer() {
-        final long startedAt = System.nanoTime();
-        Logger.debug(true, "Extra", "RabbitMQ producer creation started");
-        Producer producer = new RabbitMQProducer(createChannel());
-        Logger.debug(
-                false,
-                "Extra",
-                "RabbitMQ producer created: elapsedMs={}",
-                (System.nanoTime() - startedAt) / 1_000_000L);
-        return producer;
-    }
-
-    /**
-     * Retrieves a {@link Consumer} instance configured for RabbitMQ. A new {@link Channel} is created for each consumer
-     * to ensure thread safety and proper resource management.
-     *
-     * @return A {@link RabbitMQConsumer} instance for receiving messages from RabbitMQ.
-     */
-    @Override
-    public Consumer getConsumer() {
-        final long startedAt = System.nanoTime();
-        Logger.debug(true, "Extra", "RabbitMQ consumer creation started");
-        Consumer consumer = new RabbitMQConsumer(createChannel());
-        Logger.debug(
-                false,
-                "Extra",
-                "RabbitMQ consumer created: elapsedMs={}",
-                (System.nanoTime() - startedAt) / 1_000_000L);
-        return consumer;
-    }
-
-    /**
-     * Closes the RabbitMQ connection, releasing all associated resources. This method ensures that the connection is
-     * properly shut down.
-     *
-     * @throws IOException if an I/O error occurs during the closing process.
-     */
-    @Override
-    public void close() throws IOException {
-        final long startedAt = System.nanoTime();
-        Logger.info(true, "Extra", "RabbitMQ provider close requested");
-        try {
-            IoKit.nullSafeClose(this.connection);
-            Logger.info(
-                    false,
-                    "Extra",
-                    "RabbitMQ provider closed: elapsedMs={}",
-                    (System.nanoTime() - startedAt) / 1_000_000L);
-        } catch (IOException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "RabbitMQ provider close failed: exception={}, elapsedMs={}",
-                    e.getClass().getSimpleName(),
-                    (System.nanoTime() - startedAt) / 1_000_000L);
-            throw e;
-        }
-    }
-
-    /**
      * Creates a new RabbitMQ communication {@link Channel} from the established connection. Channels are lightweight
      * and are typically used for most API operations.
      *
@@ -246,6 +212,40 @@ public class RabbitMQProvider implements MQProvider, Closeable {
                     e.getClass().getSimpleName());
             throw new MQueueException(e);
         }
+    }
+
+    /**
+     * Creates a RabbitMQ {@link ConnectionFactory} based on the provided generic {@link MQConfig}. It extracts the
+     * broker URL from the {@link MQConfig} and sets it on the factory.
+     *
+     * @param config The {@link MQConfig} object, containing necessary connection information.
+     * @return The configured RabbitMQ {@link ConnectionFactory}.
+     * @throws MQueueException if an error occurs during factory creation or URI setting.
+     */
+    private static ConnectionFactory createFactory(final MQConfig config) {
+        final ConnectionFactory factory = new ConnectionFactory();
+        try {
+            Logger.info(
+                    true,
+                    "Extra",
+                    "RabbitMQ connection factory configuration started: brokerPresent={}",
+                    config != null && config.getBrokerUrl() != null);
+            factory.setUri(config.getBrokerUrl());
+            Logger.info(
+                    false,
+                    "Extra",
+                    "RabbitMQ connection factory configured: brokerPresent={}",
+                    config != null && config.getBrokerUrl() != null);
+        } catch (final Exception e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "RabbitMQ connection factory configuration failed: exception={}",
+                    e.getClass().getSimpleName());
+            throw new MQueueException(e);
+        }
+        return factory;
     }
 
 }

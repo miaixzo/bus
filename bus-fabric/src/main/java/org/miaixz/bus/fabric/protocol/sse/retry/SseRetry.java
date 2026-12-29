@@ -47,12 +47,31 @@ public class SseRetry {
     }
 
     /**
+     * Returns current base retry delay.
+     *
+     * @return current retry delay
+     */
+    public Duration current() {
+        return state.current();
+    }
+
+    /**
      * Creates a session-local reconnect controller using the default retry policy.
      *
      * @return reconnect controller initialized with the default policy
      */
     public static SseRetry defaults() {
         return of(SseRetryPolicy.defaults());
+    }
+
+    /**
+     * Returns the delay for a retry attempt using capped exponential backoff.
+     *
+     * @param attempt attempt index
+     * @return next delay
+     */
+    public Duration nextDelay(final int attempt) {
+        return state.nextDelay(attempt);
     }
 
     /**
@@ -75,31 +94,12 @@ public class SseRetry {
     }
 
     /**
-     * Returns current base retry delay.
-     *
-     * @return current retry delay
-     */
-    public Duration current() {
-        return state.current();
-    }
-
-    /**
      * Updates current base retry delay.
      *
      * @param retry retry delay
      */
     public void update(final Duration retry) {
         state.update(retry);
-    }
-
-    /**
-     * Returns the delay for a retry attempt using capped exponential backoff.
-     *
-     * @param attempt attempt index
-     * @return next delay
-     */
-    public Duration nextDelay(final int attempt) {
-        return state.nextDelay(attempt);
     }
 
 }

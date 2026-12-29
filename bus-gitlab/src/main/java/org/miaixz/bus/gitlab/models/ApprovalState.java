@@ -53,6 +53,17 @@ public class ApprovalState implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the approval rules overwritten.
      *
      * @return the result
@@ -60,16 +71,6 @@ public class ApprovalState implements Serializable {
 
     public Boolean getApprovalRulesOverwritten() {
         return approvalRulesOverwritten;
-    }
-
-    /**
-     * Sets the approval rules overwritten.
-     *
-     * @param approvalRulesOverwritten the approval rules overwritten value
-     */
-
-    public void setApprovalRulesOverwritten(Boolean approvalRulesOverwritten) {
-        this.approvalRulesOverwritten = approvalRulesOverwritten;
     }
 
     /**
@@ -83,6 +84,16 @@ public class ApprovalState implements Serializable {
     }
 
     /**
+     * Sets the approval rules overwritten.
+     *
+     * @param approvalRulesOverwritten the approval rules overwritten value
+     */
+
+    public void setApprovalRulesOverwritten(Boolean approvalRulesOverwritten) {
+        this.approvalRulesOverwritten = approvalRulesOverwritten;
+    }
+
+    /**
      * Sets the rules.
      *
      * @param rules the rules value
@@ -90,17 +101,6 @@ public class ApprovalState implements Serializable {
 
     public void setRules(List<ApprovalRule> rules) {
         this.rules = rules;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

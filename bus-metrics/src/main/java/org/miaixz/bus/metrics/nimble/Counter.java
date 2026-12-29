@@ -27,6 +27,13 @@ package org.miaixz.bus.metrics.nimble;
 public interface Counter {
 
     /**
+     * Returns the cumulative count since creation.
+     *
+     * @return cumulative count
+     */
+    long count();
+
+    /**
      * Increment the counter by one.
      */
     void increment();
@@ -37,12 +44,5 @@ public interface Counter {
      * @param amount number of events to add; must be non-negative
      */
     void increment(long amount);
-
-    /**
-     * Returns the cumulative count since creation.
-     *
-     * @return cumulative count
-     */
-    long count();
 
 }

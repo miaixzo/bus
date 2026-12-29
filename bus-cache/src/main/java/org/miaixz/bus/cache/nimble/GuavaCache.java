@@ -143,6 +143,18 @@ public class GuavaCache<K, V> implements CacheX<K, V> {
     }
 
     /**
+     * Performs cache maintenance, such as removing expired entries.
+     * <p>
+     * <strong>Note:</strong> This method calls Guava's {@code cleanUp()}, which performs periodic maintenance. It does
+     * <strong>not</strong> clear all entries from the cache. To remove all entries, use {@code cache.invalidateAll()}.
+     * </p>
+     */
+    @Override
+    public void clear() {
+        this.cache.cleanUp();
+    }
+
+    /**
      * Reads a single value from the cache.
      *
      * @param key The key whose associated value is to be returned.
@@ -162,6 +174,16 @@ public class GuavaCache<K, V> implements CacheX<K, V> {
     @Override
     public Map<K, V> read(Collection<K> keys) {
         return this.cache.getAllPresent(keys);
+    }
+
+    /**
+     * Removes one or more entries from the cache.
+     *
+     * @param keys The keys of the entries to remove.
+     */
+    @Override
+    public void remove(K... keys) {
+        this.cache.invalidateAll(Arrays.asList(keys));
     }
 
     /**
@@ -193,28 +215,6 @@ public class GuavaCache<K, V> implements CacheX<K, V> {
     @Override
     public void write(Map<K, V> keyValueMap, long expire) {
         this.cache.putAll(keyValueMap);
-    }
-
-    /**
-     * Removes one or more entries from the cache.
-     *
-     * @param keys The keys of the entries to remove.
-     */
-    @Override
-    public void remove(K... keys) {
-        this.cache.invalidateAll(Arrays.asList(keys));
-    }
-
-    /**
-     * Performs cache maintenance, such as removing expired entries.
-     * <p>
-     * <strong>Note:</strong> This method calls Guava's {@code cleanUp()}, which performs periodic maintenance. It does
-     * <strong>not</strong> clear all entries from the cache. To remove all entries, use {@code cache.invalidateAll()}.
-     * </p>
-     */
-    @Override
-    public void clear() {
-        this.cache.cleanUp();
     }
 
 }

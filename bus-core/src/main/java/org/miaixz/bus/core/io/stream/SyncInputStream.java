@@ -76,52 +76,6 @@ public class SyncInputStream extends FilterInputStream {
     }
 
     /**
-     * Checks if the given {@link Throwable} is an EOF (End-Of-File) related exception. This includes:
-     * <ul>
-     * <li>{@link FileNotFoundException}: Indicates no content returned from the server.</li>
-     * <li>{@link EOFException}: Standard EOF exception.</li>
-     * <li>Exceptions whose message contains "Premature EOF" (case-insensitive).</li>
-     * </ul>
-     *
-     * @param e The {@link Throwable} to check.
-     * @return {@code true} if the exception is an EOF-related exception, {@code false} otherwise.
-     */
-    private static boolean isEOFException(final Throwable e) {
-        if (e instanceof FileNotFoundException) {
-            // No content returned from the server, ignore it.
-            return true;
-        }
-        return e instanceof EOFException || StringKit.containsIgnoreCase(e.getMessage(), "Premature EOF");
-    }
-
-    /**
-     * Synchronizes the stream data into memory by reading all content into a {@link ByteArrayInputStream}. After
-     * synchronization, the original underlying stream is closed.
-     *
-     * @return This {@code SyncInputStream} instance for method chaining.
-     */
-    public SyncInputStream sync() {
-        if (asyncFlag) {
-            this.in = new ByteArrayInputStream(readBytes());
-            this.asyncFlag = false;
-        }
-
-        return this;
-    }
-
-    /**
-     * Reads all available bytes from the input stream into a byte array.
-     *
-     * @return A byte array containing all bytes read from the stream. Returns an empty array if no bytes are read.
-     * @throws InternalException If an I/O error occurs during reading, unless it's an ignorable EOF error.
-     */
-    public byte[] readBytes() {
-        final FastByteArrayOutputStream bytesOut = new FastByteArrayOutputStream(length > 0 ? (int) length : 1024);
-        final long length = copyTo(bytesOut, null);
-        return length > 0 ? bytesOut.toByteArray() : Normal.EMPTY_BYTE_ARRAY;
-    }
-
-    /**
      * Copies the content of this input stream to the specified output stream. The input stream is closed after the copy
      * operation.
      *
@@ -144,6 +98,52 @@ public class SyncInputStream extends FilterInputStream {
             IoKit.closeQuietly(in);
         }
         return copyLength;
+    }
+
+    /**
+     * Reads all available bytes from the input stream into a byte array.
+     *
+     * @return A byte array containing all bytes read from the stream. Returns an empty array if no bytes are read.
+     * @throws InternalException If an I/O error occurs during reading, unless it's an ignorable EOF error.
+     */
+    public byte[] readBytes() {
+        final FastByteArrayOutputStream bytesOut = new FastByteArrayOutputStream(length > 0 ? (int) length : 1024);
+        final long length = copyTo(bytesOut, null);
+        return length > 0 ? bytesOut.toByteArray() : Normal.EMPTY_BYTE_ARRAY;
+    }
+
+    /**
+     * Synchronizes the stream data into memory by reading all content into a {@link ByteArrayInputStream}. After
+     * synchronization, the original underlying stream is closed.
+     *
+     * @return This {@code SyncInputStream} instance for method chaining.
+     */
+    public SyncInputStream sync() {
+        if (asyncFlag) {
+            this.in = new ByteArrayInputStream(readBytes());
+            this.asyncFlag = false;
+        }
+
+        return this;
+    }
+
+    /**
+     * Checks if the given {@link Throwable} is an EOF (End-Of-File) related exception. This includes:
+     * <ul>
+     * <li>{@link FileNotFoundException}: Indicates no content returned from the server.</li>
+     * <li>{@link EOFException}: Standard EOF exception.</li>
+     * <li>Exceptions whose message contains "Premature EOF" (case-insensitive).</li>
+     * </ul>
+     *
+     * @param e The {@link Throwable} to check.
+     * @return {@code true} if the exception is an EOF-related exception, {@code false} otherwise.
+     */
+    private static boolean isEOFException(final Throwable e) {
+        if (e instanceof FileNotFoundException) {
+            // No content returned from the server, ignore it.
+            return true;
+        }
+        return e instanceof EOFException || StringKit.containsIgnoreCase(e.getMessage(), "Premature EOF");
     }
 
 }

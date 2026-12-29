@@ -67,24 +67,6 @@ public class CronTimer extends Thread implements Serializable {
     }
 
     /**
-     * Checks if the sleep time is valid. A valid sleep time must be:
-     *
-     * <pre>
-     * 1. Greater than 0, to prevent issues if the system time is moved forward.
-     * 2. Less than twice the timer unit, to prevent long sleeps if the system time is moved backward.
-     * </pre>
-     *
-     * @param millis    The sleep time in milliseconds.
-     * @param timerUnit The timer unit (milliseconds for a second or a minute).
-     * @return {@code true} if the sleep time is valid, {@code false} otherwise.
-     */
-    private static boolean isValidSleepMillis(final long millis, final long timerUnit) {
-        return millis > 0 &&
-        // Prevent long sleeps due to system time being moved backward.
-                millis < (2 * timerUnit);
-    }
-
-    /**
      * Executes the timer thread, checking for tasks at regular intervals. This method continuously checks the task list
      * every minute (or second, depending on configuration) and executes any matching tasks. It handles edge cases such
      * as system time changes (forward or backward) and ensures proper task execution timing.
@@ -167,6 +149,24 @@ public class CronTimer extends Thread implements Serializable {
         Logger.info(true, "Tempus", "Cron timer stop requested: alive={}, stopped={}", this.isAlive(), this.isStop);
         this.isStop = true;
         ThreadKit.interrupt(this, true);
+    }
+
+    /**
+     * Checks if the sleep time is valid. A valid sleep time must be:
+     *
+     * <pre>
+     * 1. Greater than 0, to prevent issues if the system time is moved forward.
+     * 2. Less than twice the timer unit, to prevent long sleeps if the system time is moved backward.
+     * </pre>
+     *
+     * @param millis    The sleep time in milliseconds.
+     * @param timerUnit The timer unit (milliseconds for a second or a minute).
+     * @return {@code true} if the sleep time is valid, {@code false} otherwise.
+     */
+    private static boolean isValidSleepMillis(final long millis, final long timerUnit) {
+        return millis > 0 &&
+        // Prevent long sleeps due to system time being moved backward.
+                millis < (2 * timerUnit);
     }
 
     /**

@@ -124,52 +124,34 @@ public class DnsUdpEndpoint implements AutoCloseable, Lifecycle {
     }
 
     /**
-     * Configures SO_REUSEPORT when available and requires it on Linux.
-     *
-     * @param channel datagram channel
-     * @throws IOException if the option write fails
+     * Closes all UDP channels and interrupts datagram loop threads.
      */
-    private static void configureReusePort(final DatagramChannel channel) throws IOException {
-        if (channel.supportedOptions().contains(StandardSocketOptions.SO_REUSEPORT)) {
-            channel.setOption(StandardSocketOptions.SO_REUSEPORT, true);
+    @Override
+    public void close() {
+        if (!closed.compareAndSet(false, true)) {
             return;
         }
-        if (linux()) {
-            throw new SocketException("DNS UDP endpoint requires SO_REUSEPORT on Linux");
+        for (final DatagramChannel channel : List.copyOf(channels)) {
+            IoKit.closeQuietly(channel);
         }
+        channels.clear();
+        for (final Thread thread : List.copyOf(threads)) {
+            thread.interrupt();
+        }
+        threads.clear();
     }
 
     /**
-     * Prepares the thread-local send buffer for one response.
+     * Returns the current endpoint lifecycle state.
      *
-     * @param response response bytes
-     * @return send buffer ready for writing
+     * @return endpoint lifecycle state
      */
-    private static ByteBuffer sendBuffer(final byte[] response) {
-        final ByteBuffer buffer = SEND_BUFFER.get();
-        buffer.clear();
-        buffer.put(response);
-        buffer.flip();
-        return buffer;
-    }
-
-    /**
-     * Extracts a client address from a socket address.
-     *
-     * @param remote remote socket address
-     * @return client address, or {@code null} when unavailable
-     */
-    private static InetAddress clientAddress(final SocketAddress remote) {
-        return remote instanceof InetSocketAddress address ? address.getAddress() : null;
-    }
-
-    /**
-     * Returns whether the process is running on Linux.
-     *
-     * @return true on Linux
-     */
-    private static boolean linux() {
-        return StringKit.toLowerCase(System.getProperty("os.name", Normal.EMPTY)).contains("linux");
+    @Override
+    public State state() {
+        if (closed.get()) {
+            return State.CLOSED;
+        }
+        return started.get() ? State.RUNNING : State.NEW;
     }
 
     /**
@@ -206,34 +188,38 @@ public class DnsUdpEndpoint implements AutoCloseable, Lifecycle {
     }
 
     /**
-     * Closes all UDP channels and interrupts datagram loop threads.
+     * Returns the number of channels bound by this endpoint.
+     *
+     * @return channel count
      */
-    @Override
-    public void close() {
-        if (!closed.compareAndSet(false, true)) {
-            return;
-        }
-        for (final DatagramChannel channel : List.copyOf(channels)) {
-            IoKit.closeQuietly(channel);
-        }
-        channels.clear();
-        for (final Thread thread : List.copyOf(threads)) {
-            thread.interrupt();
-        }
-        threads.clear();
+    private int channelCount() {
+        return Math.min(options.ioThreads(), MAX_CHANNELS);
     }
 
     /**
-     * Returns the current endpoint lifecycle state.
+     * Extracts a client address from a socket address.
      *
-     * @return endpoint lifecycle state
+     * @param remote remote socket address
+     * @return client address, or {@code null} when unavailable
      */
-    @Override
-    public State state() {
-        if (closed.get()) {
-            return State.CLOSED;
+    private static InetAddress clientAddress(final SocketAddress remote) {
+        return remote instanceof InetSocketAddress address ? address.getAddress() : null;
+    }
+
+    /**
+     * Configures SO_REUSEPORT when available and requires it on Linux.
+     *
+     * @param channel datagram channel
+     * @throws IOException if the option write fails
+     */
+    private static void configureReusePort(final DatagramChannel channel) throws IOException {
+        if (channel.supportedOptions().contains(StandardSocketOptions.SO_REUSEPORT)) {
+            channel.setOption(StandardSocketOptions.SO_REUSEPORT, true);
+            return;
         }
-        return started.get() ? State.RUNNING : State.NEW;
+        if (linux()) {
+            throw new SocketException("DNS UDP endpoint requires SO_REUSEPORT on Linux");
+        }
     }
 
     /**
@@ -272,6 +258,15 @@ public class DnsUdpEndpoint implements AutoCloseable, Lifecycle {
     }
 
     /**
+     * Returns whether the process is running on Linux.
+     *
+     * @return true on Linux
+     */
+    private static boolean linux() {
+        return StringKit.toLowerCase(System.getProperty("os.name", Normal.EMPTY)).contains("linux");
+    }
+
+    /**
      * Opens and binds one datagram channel.
      *
      * @return bound datagram channel
@@ -291,12 +286,17 @@ public class DnsUdpEndpoint implements AutoCloseable, Lifecycle {
     }
 
     /**
-     * Returns the number of channels bound by this endpoint.
+     * Prepares the thread-local send buffer for one response.
      *
-     * @return channel count
+     * @param response response bytes
+     * @return send buffer ready for writing
      */
-    private int channelCount() {
-        return Math.min(options.ioThreads(), MAX_CHANNELS);
+    private static ByteBuffer sendBuffer(final byte[] response) {
+        final ByteBuffer buffer = SEND_BUFFER.get();
+        buffer.clear();
+        buffer.put(response);
+        buffer.flip();
+        return buffer;
     }
 
     /**

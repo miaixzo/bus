@@ -82,83 +82,24 @@ public class Namespace implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return this.id;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the name.
+     * Returns the avatar url.
      *
      * @return the result
      */
 
-    public String getName() {
-        return this.name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Returns the path.
-     *
-     * @return the result
-     */
-
-    public String getPath() {
-        return this.path;
-    }
-
-    /**
-     * Sets the path.
-     *
-     * @param path the path value
-     */
-
-    public void setPath(String path) {
-        this.path = path;
-    }
-
-    /**
-     * Returns the kind.
-     *
-     * @return the result
-     */
-
-    public String getKind() {
-        return kind;
-    }
-
-    /**
-     * Sets the kind.
-     *
-     * @param kind the kind value
-     */
-
-    public void setKind(String kind) {
-        this.kind = kind;
+    public String getAvatarUrl() {
+        return avatarUrl;
     }
 
     /**
@@ -172,13 +113,33 @@ public class Namespace implements Serializable {
     }
 
     /**
-     * Sets the full path.
+     * Returns the id.
      *
-     * @param fullPath the full path value
+     * @return the result
      */
 
-    public void setFullPath(String fullPath) {
-        this.fullPath = fullPath;
+    public Long getId() {
+        return this.id;
+    }
+
+    /**
+     * Returns the kind.
+     *
+     * @return the result
+     */
+
+    public String getKind() {
+        return kind;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the result
+     */
+
+    public String getName() {
+        return this.name;
     }
 
     /**
@@ -192,6 +153,76 @@ public class Namespace implements Serializable {
     }
 
     /**
+     * Returns the path.
+     *
+     * @return the result
+     */
+
+    public String getPath() {
+        return this.path;
+    }
+
+    /**
+     * Returns the web url.
+     *
+     * @return the result
+     */
+
+    public String getWebUrl() {
+        return webUrl;
+    }
+
+    /**
+     * Sets the avatar url.
+     *
+     * @param avatarUrl the avatar url value
+     */
+
+    public void setAvatarUrl(String avatarUrl) {
+        this.avatarUrl = avatarUrl;
+    }
+
+    /**
+     * Sets the full path.
+     *
+     * @param fullPath the full path value
+     */
+
+    public void setFullPath(String fullPath) {
+        this.fullPath = fullPath;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the kind.
+     *
+     * @param kind the kind value
+     */
+
+    public void setKind(String kind) {
+        this.kind = kind;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
      * Sets the parent id.
      *
      * @param parentId the parent id value
@@ -199,6 +230,38 @@ public class Namespace implements Serializable {
 
     public void setParentId(Long parentId) {
         this.parentId = parentId;
+    }
+
+    /**
+     * Sets the path.
+     *
+     * @param path the path value
+     */
+
+    public void setPath(String path) {
+        this.path = path;
+    }
+
+    /**
+     * Sets the web url.
+     *
+     * @param webUrl the web url value
+     */
+
+    public void setWebUrl(String webUrl) {
+        this.webUrl = webUrl;
+    }
+
+    /**
+     * Sets the full path and returns this instance.
+     *
+     * @param fullPath the full path value
+     * @return the result
+     */
+
+    public Namespace withFullPath(String fullPath) {
+        this.fullPath = fullPath;
+        return this;
     }
 
     /**
@@ -210,6 +273,18 @@ public class Namespace implements Serializable {
 
     public Namespace withId(Long id) {
         this.id = id;
+        return this;
+    }
+
+    /**
+     * Sets the kind and returns this instance.
+     *
+     * @param kind the kind value
+     * @return the result
+     */
+
+    public Namespace withKind(String kind) {
+        this.kind = kind;
         return this;
     }
 
@@ -235,81 +310,6 @@ public class Namespace implements Serializable {
     public Namespace withPath(String path) {
         this.path = path;
         return this;
-    }
-
-    /**
-     * Sets the kind and returns this instance.
-     *
-     * @param kind the kind value
-     * @return the result
-     */
-
-    public Namespace withKind(String kind) {
-        this.kind = kind;
-        return this;
-    }
-
-    /**
-     * Sets the full path and returns this instance.
-     *
-     * @param fullPath the full path value
-     * @return the result
-     */
-
-    public Namespace withFullPath(String fullPath) {
-        this.fullPath = fullPath;
-        return this;
-    }
-
-    /**
-     * Returns the avatar url.
-     *
-     * @return the result
-     */
-
-    public String getAvatarUrl() {
-        return avatarUrl;
-    }
-
-    /**
-     * Sets the avatar url.
-     *
-     * @param avatarUrl the avatar url value
-     */
-
-    public void setAvatarUrl(String avatarUrl) {
-        this.avatarUrl = avatarUrl;
-    }
-
-    /**
-     * Returns the web url.
-     *
-     * @return the result
-     */
-
-    public String getWebUrl() {
-        return webUrl;
-    }
-
-    /**
-     * Sets the web url.
-     *
-     * @param webUrl the web url value
-     */
-
-    public void setWebUrl(String webUrl) {
-        this.webUrl = webUrl;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

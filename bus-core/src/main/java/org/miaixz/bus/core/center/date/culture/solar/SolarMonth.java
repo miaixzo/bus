@@ -55,38 +55,6 @@ public class SolarMonth extends AbstractMonth {
     }
 
     /**
-     * Creates a SolarMonth from year and month.
-     *
-     * @param year  the year (1-9999)
-     * @param month the month (1-12)
-     * @return a new SolarMonth instance
-     */
-    public static SolarMonth fromYm(int year, int month) {
-        return new SolarMonth(year, month);
-    }
-
-    /**
-     * Validates the year and month.
-     *
-     * @param year  the year
-     * @param month the month
-     * @throws IllegalArgumentException if validation fails
-     */
-    public static void validate(int year, int month) {
-        validateRange(month, 1, 12, "solar month");
-        SolarYear.validate(year);
-    }
-
-    /**
-     * Gets the solar year containing this month.
-     *
-     * @return the SolarYear
-     */
-    public SolarYear getSolarYear() {
-        return SolarYear.fromYear(year);
-    }
-
-    /**
      * Gets the abstract year containing this month.
      *
      * @return the abstract year
@@ -106,40 +74,12 @@ public class SolarMonth extends AbstractMonth {
     }
 
     /**
-     * Gets the number of days in the given month, accounting for the Gregorian calendar reform.
+     * Gets the first day of this month.
      *
-     * @param year  the solar year
-     * @param month the solar month (1-12)
-     * @return the number of days
+     * @return the first SolarDay of this month
      */
-    public static int getDayCount(int year, int month) {
-        if (1582 == year && 10 == month) {
-            return 21;
-        }
-        int d = DAYS[month - 1];
-        // Leap year adds one day to February
-        if (2 == month && SolarYear.isLeap(year)) {
-            d++;
-        }
-        return d;
-    }
-
-    /**
-     * Gets the index of this month within the year (0-11, where 0=January).
-     *
-     * @return the month index within the year
-     */
-    public int getIndexInYear() {
-        return month - 1;
-    }
-
-    /**
-     * Gets the solar quarter containing this month.
-     *
-     * @return the SolarQuarter
-     */
-    public SolarQuarter getQuarter() {
-        return SolarQuarter.fromIndex(year, getIndexInYear() / 3);
+    public SolarDay getFirstDay() {
+        return SolarDay.fromYmd(year, month, 1);
     }
 
     /**
@@ -164,13 +104,33 @@ public class SolarMonth extends AbstractMonth {
     }
 
     /**
-     * Gets the list of weeks in this month.
+     * Creates a SolarMonth from year and month.
      *
-     * @param start the start day of week (1=Monday, 2=Tuesday, ..., 0=Sunday)
-     * @return a list of SolarWeek objects in this month
+     * @param year  the year (1-9999)
+     * @param month the month (1-12)
+     * @return a new SolarMonth instance
      */
-    public List<SolarWeek> getWeeks(int start) {
-        return buildList(getWeekCount(start), i -> SolarWeek.fromYm(year, month, i, start));
+    public static SolarMonth fromYm(int year, int month) {
+        return new SolarMonth(year, month);
+    }
+
+    /**
+     * Gets the number of days in the given month, accounting for the Gregorian calendar reform.
+     *
+     * @param year  the solar year
+     * @param month the solar month (1-12)
+     * @return the number of days
+     */
+    public static int getDayCount(int year, int month) {
+        if (1582 == year && 10 == month) {
+            return 21;
+        }
+        int d = DAYS[month - 1];
+        // Leap year adds one day to February
+        if (2 == month && SolarYear.isLeap(year)) {
+            d++;
+        }
+        return d;
     }
 
     /**
@@ -193,12 +153,52 @@ public class SolarMonth extends AbstractMonth {
     }
 
     /**
-     * Gets the first day of this month.
+     * Gets the index of this month within the year (0-11, where 0=January).
      *
-     * @return the first SolarDay of this month
+     * @return the month index within the year
      */
-    public SolarDay getFirstDay() {
-        return SolarDay.fromYmd(year, month, 1);
+    public int getIndexInYear() {
+        return month - 1;
+    }
+
+    /**
+     * Gets the solar quarter containing this month.
+     *
+     * @return the SolarQuarter
+     */
+    public SolarQuarter getQuarter() {
+        return SolarQuarter.fromIndex(year, getIndexInYear() / 3);
+    }
+
+    /**
+     * Gets the solar year containing this month.
+     *
+     * @return the SolarYear
+     */
+    public SolarYear getSolarYear() {
+        return SolarYear.fromYear(year);
+    }
+
+    /**
+     * Gets the list of weeks in this month.
+     *
+     * @param start the start day of week (1=Monday, 2=Tuesday, ..., 0=Sunday)
+     * @return a list of SolarWeek objects in this month
+     */
+    public List<SolarWeek> getWeeks(int start) {
+        return buildList(getWeekCount(start), i -> SolarWeek.fromYm(year, month, i, start));
+    }
+
+    /**
+     * Validates the year and month.
+     *
+     * @param year  the year
+     * @param month the month
+     * @throws IllegalArgumentException if validation fails
+     */
+    public static void validate(int year, int month) {
+        validateRange(month, 1, 12, "solar month");
+        SolarYear.validate(year);
     }
 
 }

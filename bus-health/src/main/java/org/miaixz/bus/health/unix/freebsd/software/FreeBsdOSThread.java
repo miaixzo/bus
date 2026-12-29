@@ -122,46 +122,6 @@ public class FreeBsdOSThread extends AbstractOSThread {
     }
 
     /**
-     * Returns the thread id.
-     *
-     * @return the get thread id result
-     */
-    @Override
-    public int getThreadId() {
-        return this.threadId;
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the get name result
-     */
-    @Override
-    public String getName() {
-        return this.name;
-    }
-
-    /**
-     * Returns the state.
-     *
-     * @return the get state result
-     */
-    @Override
-    public OSProcess.State getState() {
-        return this.state;
-    }
-
-    /**
-     * Returns the start memory address.
-     *
-     * @return the get start memory address result
-     */
-    @Override
-    public long getStartMemoryAddress() {
-        return this.startMemoryAddress;
-    }
-
-    /**
      * Returns the context switches.
      *
      * @return the get context switches result
@@ -169,26 +129,6 @@ public class FreeBsdOSThread extends AbstractOSThread {
     @Override
     public long getContextSwitches() {
         return this.contextSwitches;
-    }
-
-    /**
-     * Returns the minor faults.
-     *
-     * @return the get minor faults result
-     */
-    @Override
-    public long getMinorFaults() {
-        return this.minorFaults;
-    }
-
-    /**
-     * Returns the major faults.
-     *
-     * @return the get major faults result
-     */
-    @Override
-    public long getMajorFaults() {
-        return this.majorFaults;
     }
 
     /**
@@ -202,23 +142,53 @@ public class FreeBsdOSThread extends AbstractOSThread {
     }
 
     /**
-     * Returns the user time.
+     * Returns the major faults.
      *
-     * @return the get user time result
+     * @return the get major faults result
      */
     @Override
-    public long getUserTime() {
-        return this.userTime;
+    public long getMajorFaults() {
+        return this.majorFaults;
     }
 
     /**
-     * Returns the up time.
+     * Returns the minor faults.
      *
-     * @return the get up time result
+     * @return the get minor faults result
      */
     @Override
-    public long getUpTime() {
-        return this.upTime;
+    public long getMinorFaults() {
+        return this.minorFaults;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the get name result
+     */
+    @Override
+    public String getName() {
+        return this.name;
+    }
+
+    /**
+     * Returns the priority.
+     *
+     * @return the get priority result
+     */
+    @Override
+    public int getPriority() {
+        return this.priority;
+    }
+
+    /**
+     * Returns the start memory address.
+     *
+     * @return the get start memory address result
+     */
+    @Override
+    public long getStartMemoryAddress() {
+        return this.startMemoryAddress;
     }
 
     /**
@@ -232,13 +202,43 @@ public class FreeBsdOSThread extends AbstractOSThread {
     }
 
     /**
-     * Returns the priority.
+     * Returns the state.
      *
-     * @return the get priority result
+     * @return the get state result
      */
     @Override
-    public int getPriority() {
-        return this.priority;
+    public OSProcess.State getState() {
+        return this.state;
+    }
+
+    /**
+     * Returns the thread id.
+     *
+     * @return the get thread id result
+     */
+    @Override
+    public int getThreadId() {
+        return this.threadId;
+    }
+
+    /**
+     * Returns the up time.
+     *
+     * @return the get up time result
+     */
+    @Override
+    public long getUpTime() {
+        return this.upTime;
+    }
+
+    /**
+     * Returns the user time.
+     *
+     * @return the get user time result
+     */
+    @Override
+    public long getUserTime() {
+        return this.userTime;
     }
 
     /**

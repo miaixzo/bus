@@ -45,6 +45,56 @@ public final class ProtocolErrorBoundary {
     }
 
     /**
+     * Claims an asynchronous termination delegated to the transport runtime.
+     *
+     * @param operation state for the active operation
+     * @param context   current protocol phase
+     * @param decision  original failure decision
+     * @return whether this caller owns the terminal signal
+     */
+    public static boolean claim(ErrorBoundary.Operation operation, ErrorContext context, ErrorDecision decision) {
+        return claim(operation, context, decision, null, null);
+    }
+
+    /**
+     * Claims asynchronous termination and includes safe correlation and cause metadata in the terminal event.
+     *
+     * @param operation state for the active operation
+     * @param context   current protocol phase
+     * @param decision  original failure decision
+     * @param failure   diagnostic exception, or null
+     * @param requestId server-generated request identifier, or null
+     * @return whether this caller owns the terminal signal
+     */
+    public static boolean claim(
+            ErrorBoundary.Operation operation,
+            ErrorContext context,
+            ErrorDecision decision,
+            Throwable failure,
+            String requestId) {
+        if (decision.action() != ErrorDecision.Action.TERMINATE || !operation.claimTermination()) {
+            return false;
+        }
+        operation.observe(context, decision, true, failure, requestId);
+        return true;
+    }
+
+    /**
+     * Resolves a code-owned HTTP error while preserving a protocol's explicit status and public fields.
+     *
+     * @param protocol protocol that supplied the verified response
+     * @param status   protocol status associated with the error
+     * @param entry    error entry supplied by the boundary, if available
+     * @return the HTTP decision for the supplied protocol response
+     */
+    public static ErrorDecision decide(Protocol protocol, int status, Errors.Entry entry) {
+        var context = new ErrorContext(protocol.name().toLowerCase(Locale.ROOT), Protocol.HTTP.name,
+                ErrorContext.Phase.OPEN);
+        return ErrorEngine.standard()
+                .decide(context, new FailureFacts(FailureFacts.Source.PROTOCOL_RESPONSE, entry, status, true), null);
+    }
+
+    /**
      * Runs a broker callback whose success result acknowledges delivery. On failure the original exception is returned
      * to the broker by throwing it, so its existing redelivery and acknowledgement rules stay in force.
      *
@@ -91,41 +141,6 @@ public final class ProtocolErrorBoundary {
     }
 
     /**
-     * Claims an asynchronous termination delegated to the transport runtime.
-     *
-     * @param operation state for the active operation
-     * @param context   current protocol phase
-     * @param decision  original failure decision
-     * @return whether this caller owns the terminal signal
-     */
-    public static boolean claim(ErrorBoundary.Operation operation, ErrorContext context, ErrorDecision decision) {
-        return claim(operation, context, decision, null, null);
-    }
-
-    /**
-     * Claims asynchronous termination and includes safe correlation and cause metadata in the terminal event.
-     *
-     * @param operation state for the active operation
-     * @param context   current protocol phase
-     * @param decision  original failure decision
-     * @param failure   diagnostic exception, or null
-     * @param requestId server-generated request identifier, or null
-     * @return whether this caller owns the terminal signal
-     */
-    public static boolean claim(
-            ErrorBoundary.Operation operation,
-            ErrorContext context,
-            ErrorDecision decision,
-            Throwable failure,
-            String requestId) {
-        if (decision.action() != ErrorDecision.Action.TERMINATE || !operation.claimTermination()) {
-            return false;
-        }
-        operation.observe(context, decision, true, failure, requestId);
-        return true;
-    }
-
-    /**
      * Runs the transport owner's terminal action and emits one terminal event.
      *
      * @param operation      state for the active operation
@@ -147,21 +162,6 @@ public final class ProtocolErrorBoundary {
             return null;
         });
         return true;
-    }
-
-    /**
-     * Resolves a code-owned HTTP error while preserving a protocol's explicit status and public fields.
-     *
-     * @param protocol protocol that supplied the verified response
-     * @param status   protocol status associated with the error
-     * @param entry    error entry supplied by the boundary, if available
-     * @return the HTTP decision for the supplied protocol response
-     */
-    public static ErrorDecision decide(Protocol protocol, int status, Errors.Entry entry) {
-        var context = new ErrorContext(protocol.name().toLowerCase(Locale.ROOT), Protocol.HTTP.name,
-                ErrorContext.Phase.OPEN);
-        return ErrorEngine.standard()
-                .decide(context, new FailureFacts(FailureFacts.Source.PROTOCOL_RESPONSE, entry, status, true), null);
     }
 
 }

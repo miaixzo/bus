@@ -51,14 +51,49 @@ public class ASN1 {
     }
 
     /**
-     * Encodes ASN.1 elements into DER (Distinguished Encoding Rules) format.
+     * Generates an X.500 distinguished name (X500Name) from provided components.
      *
-     * @param elements The ASN.1 elements to encode.
-     * @return The encoded bytes in DER format.
-     * @throws InternalException if an I/O error occurs during encoding.
+     * @param C  Country Name (e.g., CN).
+     * @param ST State or Province Name (e.g., Beijing).
+     * @param L  Locality Name (e.g., Beijing).
+     * @param O  Organization Name (e.g., company name).
+     * @param OU Organizational Unit Name (e.g., department name).
+     * @param CN Common Name (e.g., server IP or domain name, like 192.168.30.71 or www.baidu.com).
+     * @return The constructed {@link X500Name}.
      */
-    public static byte[] encodeDer(final ASN1Encodable... elements) {
-        return encode(ASN1Encoding.DER, elements);
+    public static X500Name createX500Name(
+            final String C,
+            final String ST,
+            final String L,
+            final String O,
+            final String OU,
+            final String CN) {
+        return new X500NameBuilder().addRDN(BCStyle.C, C).addRDN(BCStyle.ST, ST).addRDN(BCStyle.L, L)
+                .addRDN(BCStyle.O, O).addRDN(BCStyle.OU, OU).addRDN(BCStyle.CN, CN).build();
+    }
+
+    /**
+     * Reads an ASN.1 data stream and decodes it into an {@link ASN1Object}.
+     *
+     * @param in The {@link InputStream} containing the ASN.1 data.
+     * @return The decoded {@link ASN1Object}.
+     * @throws InternalException if an I/O error occurs during decoding.
+     */
+    public static ASN1Object decode(final InputStream in) {
+        final ASN1InputStream asn1In = new ASN1InputStream(in);
+        try {
+            return asn1In.readObject();
+        } catch (final IOException e) {
+            Logger.warn(
+                    false,
+                    "Crypto",
+                    e,
+                    "Crypto operation failed: provider={}, recoverable={}, exception={}",
+                    "ASN1",
+                    false,
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
     }
 
     /**
@@ -74,6 +109,17 @@ public class ASN1 {
         final FastByteArrayOutputStream out = new FastByteArrayOutputStream();
         encodeTo(asn1Encoding, out, elements);
         return out.toByteArray();
+    }
+
+    /**
+     * Encodes ASN.1 elements into DER (Distinguished Encoding Rules) format.
+     *
+     * @param elements The ASN.1 elements to encode.
+     * @return The encoded bytes in DER format.
+     * @throws InternalException if an I/O error occurs during encoding.
+     */
+    public static byte[] encodeDer(final ASN1Encodable... elements) {
+        return encode(ASN1Encoding.DER, elements);
     }
 
     /**
@@ -119,30 +165,6 @@ public class ASN1 {
     }
 
     /**
-     * Reads an ASN.1 data stream and decodes it into an {@link ASN1Object}.
-     *
-     * @param in The {@link InputStream} containing the ASN.1 data.
-     * @return The decoded {@link ASN1Object}.
-     * @throws InternalException if an I/O error occurs during decoding.
-     */
-    public static ASN1Object decode(final InputStream in) {
-        final ASN1InputStream asn1In = new ASN1InputStream(in);
-        try {
-            return asn1In.readObject();
-        } catch (final IOException e) {
-            Logger.warn(
-                    false,
-                    "Crypto",
-                    e,
-                    "Crypto operation failed: provider={}, recoverable={}, exception={}",
-                    "ASN1",
-                    false,
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-    }
-
-    /**
      * Retrieves a string representation of the ASN.1 format, typically used for debugging.
      *
      * @param in The {@link InputStream} containing the ASN.1 data.
@@ -152,28 +174,6 @@ public class ASN1 {
      */
     public static String getDumpString(final InputStream in) {
         return ASN1Dump.dumpAsString(decode(in));
-    }
-
-    /**
-     * Generates an X.500 distinguished name (X500Name) from provided components.
-     *
-     * @param C  Country Name (e.g., CN).
-     * @param ST State or Province Name (e.g., Beijing).
-     * @param L  Locality Name (e.g., Beijing).
-     * @param O  Organization Name (e.g., company name).
-     * @param OU Organizational Unit Name (e.g., department name).
-     * @param CN Common Name (e.g., server IP or domain name, like 192.168.30.71 or www.baidu.com).
-     * @return The constructed {@link X500Name}.
-     */
-    public static X500Name createX500Name(
-            final String C,
-            final String ST,
-            final String L,
-            final String O,
-            final String OU,
-            final String CN) {
-        return new X500NameBuilder().addRDN(BCStyle.C, C).addRDN(BCStyle.ST, ST).addRDN(BCStyle.L, L)
-                .addRDN(BCStyle.O, O).addRDN(BCStyle.OU, OU).addRDN(BCStyle.CN, CN).build();
     }
 
 }

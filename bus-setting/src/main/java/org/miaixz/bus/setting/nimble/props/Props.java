@@ -158,43 +158,69 @@ public class Props extends Properties implements TypeGetter<CharSequence> {
     }
 
     /**
-     * Creates a new, empty {@code Props} object.
+     * Returns the object value for the given key, or the default value when absent.
      *
-     * @return A new {@code Props} instance.
+     * @param key          the key
+     * @param defaultValue the default value
+     * @return the object value, or the default value
      */
-    public static Props of() {
-        return new Props();
+    @Override
+    public Object getObject(final CharSequence key, final Object defaultValue) {
+        Assert.notNull(key, "Key must be not null!");
+        return ObjectKit.defaultIfNull(getProperty(key.toString()), defaultValue);
     }
 
     /**
-     * Creates a {@code Props} object by loading a file from the classpath.
+     * Enables or disables automatic reloading of the properties file when it changes on the filesystem.
      *
-     * @param resource The path to the resource, relative to the classpath root.
-     * @return A new {@code Props} instance.
+     * @param autoReload {@code true} to enable auto-reloading, {@code false} to disable it.
      */
-    public static Props of(final String resource) {
-        return new Props(resource);
-    }
+    public void autoLoad(final boolean autoReload) {
+        if (autoReload) {
+            Assert.notNull(this.resource, "Properties resource must be not null for auto-reloading!");
+            Logger.info(true, "Setting", "Properties auto-load setup started: resourceUrl={}", this.resource.getUrl());
+            IoKit.closeQuietly(this.watchMonitor); // Close any existing monitor.
+            this.watchMonitor = WatchKit.ofModify(this.resource.getUrl(), new SimpleWatcher() {
 
-    /**
-     * Creates a {@code Props} object by loading a file from the classpath with a specified charset.
-     *
-     * @param resource The path to the resource.
-     * @param charset  The character set to use.
-     * @return A new {@code Props} instance.
-     */
-    public static Props of(final String resource, final java.nio.charset.Charset charset) {
-        return new Props(resource, charset);
-    }
+                @Serial
+                private static final long serialVersionUID = 2552552161081L;
 
-    /**
-     * Creates a copy of an existing {@code Props} object.
-     *
-     * @param properties The {@code Props} object to copy.
-     * @return A new {@code Props} instance.
-     */
-    public static Props of(final Props properties) {
-        return new Props(properties);
+                /**
+                 * Called when the watched file is modified. Reloads the properties from the file.
+                 *
+                 * @param event the watch event that occurred
+                 * @param key   the watch key representing the directory being watched
+                 */
+                @Override
+                public void onModify(final WatchEvent<?> event, final WatchKey key) {
+                    Logger.info(
+                            true,
+                            "Setting",
+                            "Properties auto-load event received: resourceUrl={}, eventKind={}",
+                            resource.getUrl(),
+                            event == null ? null : event.kind());
+                    load();
+                    Logger.info(
+                            false,
+                            "Setting",
+                            "Properties auto-load event handled: resourceUrl={}, keyCount={}",
+                            resource.getUrl(),
+                            size());
+                }
+
+            });
+            this.watchMonitor.start();
+            Logger.info(false, "Setting", "Properties auto-load enabled: resourceUrl={}", this.resource.getUrl());
+        } else {
+            Logger.info(
+                    true,
+                    "Setting",
+                    "Properties auto-load stop requested: monitorPresent={}",
+                    this.watchMonitor != null);
+            IoKit.closeQuietly(this.watchMonitor);
+            this.watchMonitor = null;
+            Logger.info(false, "Setting", "Properties auto-load stopped");
+        }
     }
 
     /**
@@ -215,42 +241,47 @@ public class Props extends Properties implements TypeGetter<CharSequence> {
     }
 
     /**
-     * Parses a string content in {@code .properties} format and populates a map.
+     * Gets a value using a lambda method reference to resolve the property name and return type.
      *
-     * @param result  The map to populate with the parsed key-value pairs.
-     * @param content The string content to parse.
+     * @param func The method reference (e.g., {@code Config::getUsername}).
+     * @param <P>  The type of the class containing the method.
+     * @param <T>  The return type of the method.
+     * @return The property value converted to the specified type.
      */
-    public static void parse(Map<String, Object> result, String content) {
-        final long startedAt = System.nanoTime();
-        int lineCount = 0;
-        int ignoredLineCount = 0;
+    public <P, T> T get(final FunctionX<P, T> func) {
+        final LambdaX lambdaX = LambdaKit.resolve(func);
+        return get(lambdaX.getFieldName(), lambdaX.getReturnType());
+    }
+
+    /**
+     * Gets and removes a property value. It tries each key in the provided list until a non-null value is found, which
+     * is then returned and removed.
+     *
+     * @param keys A list of keys to try, often used for aliases.
+     * @return The string value, or null if no key is found.
+     */
+    public String getAndRemoveString(final String... keys) {
         Logger.debug(
                 true,
                 "Setting",
-                "Properties content parse started: contentLength={}, targetPresent={}",
-                content == null ? 0 : content.length(),
-                result != null);
-        String[] lines = content.split(Symbol.LF);
-        for (String line : lines) {
-            lineCount++;
-            if (StringKit.isBlank(line) || line.startsWith(Symbol.HASH) || !line.contains(Symbol.EQUAL)) {
-                ignoredLineCount++;
-                continue;
-            }
-            String key = line.substring(0, line.indexOf(Symbol.EQUAL)).trim();
-            String value = line.substring(line.indexOf(Symbol.EQUAL) + 1).trim();
-            if (StringKit.isNotBlank(value)) {
-                result.put(key, value);
+                "Properties get-and-remove requested: candidateCount={}",
+                keys == null ? 0 : keys.length);
+        Object value = null;
+        String matchedKey = null;
+        for (final String key : keys) {
+            value = remove(key);
+            if (null != value) {
+                matchedKey = key;
+                break;
             }
         }
         Logger.debug(
                 false,
                 "Setting",
-                "Properties content parse completed: lineCount={}, ignoredLineCount={}, keyCount={}, elapsedMs={}",
-                lineCount,
-                ignoredLineCount,
-                result == null ? 0 : result.size(),
-                (System.nanoTime() - startedAt) / 1_000_000L);
+                "Properties get-and-remove completed: matchedKey={}, removed={}",
+                matchedKey,
+                value != null);
+        return (String) value;
     }
 
     /**
@@ -300,6 +331,50 @@ public class Props extends Properties implements TypeGetter<CharSequence> {
      */
     public static Props getProperties() {
         return new Props(System.getProperties());
+    }
+
+    /**
+     * Extracts a subset of properties that share a common prefix. The prefix is removed from the keys in the resulting
+     * {@code Props} object.
+     * <p>
+     * Example:
+     *
+     * <pre>
+     * a.b = 1
+     * a.c = 2
+     * b.a = 3
+     * </pre>
+     * <p>
+     * Calling {@code getSubProps("a")} would return a {@code Props} object containing:
+     *
+     * <pre>
+     * b = 1
+     * c = 2
+     * </pre>
+     *
+     * @param prefix The prefix to match. A dot is automatically appended if not present.
+     * @return A new {@code Props} object containing the subset of properties.
+     */
+    public Props getSubProps(final String prefix) {
+        Logger.debug(
+                true,
+                "Setting",
+                "Properties sub view requested: prefix={}, sourceKeyCount={}",
+                prefix,
+                this.size());
+        final Props subProps = new Props();
+        final String finalPrefix = StringKit.addSuffixIfNot(prefix, Symbol.DOT);
+        final int prefixLength = finalPrefix.length();
+
+        forEach((key, value) -> {
+            final String keyStr = key.toString();
+            if (StringKit.startWith(keyStr, finalPrefix)) {
+                subProps.set(StringKit.subSuf(keyStr, prefixLength), value);
+            }
+        });
+
+        Logger.debug(false, "Setting", "Properties sub view created: prefix={}, keyCount={}", prefix, subProps.size());
+        return subProps;
     }
 
     /**
@@ -368,170 +443,156 @@ public class Props extends Properties implements TypeGetter<CharSequence> {
     }
 
     /**
-     * Enables or disables automatic reloading of the properties file when it changes on the filesystem.
+     * Creates a new, empty {@code Props} object.
      *
-     * @param autoReload {@code true} to enable auto-reloading, {@code false} to disable it.
+     * @return A new {@code Props} instance.
      */
-    public void autoLoad(final boolean autoReload) {
-        if (autoReload) {
-            Assert.notNull(this.resource, "Properties resource must be not null for auto-reloading!");
-            Logger.info(true, "Setting", "Properties auto-load setup started: resourceUrl={}", this.resource.getUrl());
-            IoKit.closeQuietly(this.watchMonitor); // Close any existing monitor.
-            this.watchMonitor = WatchKit.ofModify(this.resource.getUrl(), new SimpleWatcher() {
-
-                @Serial
-                private static final long serialVersionUID = 2552552161081L;
-
-                /**
-                 * Called when the watched file is modified. Reloads the properties from the file.
-                 *
-                 * @param event the watch event that occurred
-                 * @param key   the watch key representing the directory being watched
-                 */
-                @Override
-                public void onModify(final WatchEvent<?> event, final WatchKey key) {
-                    Logger.info(
-                            true,
-                            "Setting",
-                            "Properties auto-load event received: resourceUrl={}, eventKind={}",
-                            resource.getUrl(),
-                            event == null ? null : event.kind());
-                    load();
-                    Logger.info(
-                            false,
-                            "Setting",
-                            "Properties auto-load event handled: resourceUrl={}, keyCount={}",
-                            resource.getUrl(),
-                            size());
-                }
-
-            });
-            this.watchMonitor.start();
-            Logger.info(false, "Setting", "Properties auto-load enabled: resourceUrl={}", this.resource.getUrl());
-        } else {
-            Logger.info(
-                    true,
-                    "Setting",
-                    "Properties auto-load stop requested: monitorPresent={}",
-                    this.watchMonitor != null);
-            IoKit.closeQuietly(this.watchMonitor);
-            this.watchMonitor = null;
-            Logger.info(false, "Setting", "Properties auto-load stopped");
-        }
+    public static Props of() {
+        return new Props();
     }
 
     /**
-     * Returns the object value for the given key, or the default value when absent.
+     * Creates a {@code Props} object by loading a file from the classpath.
      *
-     * @param key          the key
-     * @param defaultValue the default value
-     * @return the object value, or the default value
+     * @param resource The path to the resource, relative to the classpath root.
+     * @return A new {@code Props} instance.
      */
-    @Override
-    public Object getObject(final CharSequence key, final Object defaultValue) {
-        Assert.notNull(key, "Key must be not null!");
-        return ObjectKit.defaultIfNull(getProperty(key.toString()), defaultValue);
+    public static Props of(final String resource) {
+        return new Props(resource);
     }
 
     /**
-     * Gets a value using a lambda method reference to resolve the property name and return type.
+     * Creates a {@code Props} object by loading a file from the classpath with a specified charset.
      *
-     * @param func The method reference (e.g., {@code Config::getUsername}).
-     * @param <P>  The type of the class containing the method.
-     * @param <T>  The return type of the method.
-     * @return The property value converted to the specified type.
+     * @param resource The path to the resource.
+     * @param charset  The character set to use.
+     * @return A new {@code Props} instance.
      */
-    public <P, T> T get(final FunctionX<P, T> func) {
-        final LambdaX lambdaX = LambdaKit.resolve(func);
-        return get(lambdaX.getFieldName(), lambdaX.getReturnType());
+    public static Props of(final String resource, final java.nio.charset.Charset charset) {
+        return new Props(resource, charset);
     }
 
     /**
-     * Gets and removes a property value. It tries each key in the provided list until a non-null value is found, which
-     * is then returned and removed.
+     * Creates a copy of an existing {@code Props} object.
      *
-     * @param keys A list of keys to try, often used for aliases.
-     * @return The string value, or null if no key is found.
+     * @param properties The {@code Props} object to copy.
+     * @return A new {@code Props} instance.
      */
-    public String getAndRemoveString(final String... keys) {
+    public static Props of(final Props properties) {
+        return new Props(properties);
+    }
+
+    /**
+     * Parses a string content in {@code .properties} format and populates a map.
+     *
+     * @param result  The map to populate with the parsed key-value pairs.
+     * @param content The string content to parse.
+     */
+    public static void parse(Map<String, Object> result, String content) {
+        final long startedAt = System.nanoTime();
+        int lineCount = 0;
+        int ignoredLineCount = 0;
         Logger.debug(
                 true,
                 "Setting",
-                "Properties get-and-remove requested: candidateCount={}",
-                keys == null ? 0 : keys.length);
-        Object value = null;
-        String matchedKey = null;
-        for (final String key : keys) {
-            value = remove(key);
-            if (null != value) {
-                matchedKey = key;
-                break;
+                "Properties content parse started: contentLength={}, targetPresent={}",
+                content == null ? 0 : content.length(),
+                result != null);
+        String[] lines = content.split(Symbol.LF);
+        for (String line : lines) {
+            lineCount++;
+            if (StringKit.isBlank(line) || line.startsWith(Symbol.HASH) || !line.contains(Symbol.EQUAL)) {
+                ignoredLineCount++;
+                continue;
+            }
+            String key = line.substring(0, line.indexOf(Symbol.EQUAL)).trim();
+            String value = line.substring(line.indexOf(Symbol.EQUAL) + 1).trim();
+            if (StringKit.isNotBlank(value)) {
+                result.put(key, value);
             }
         }
         Logger.debug(
                 false,
                 "Setting",
-                "Properties get-and-remove completed: matchedKey={}, removed={}",
-                matchedKey,
-                value != null);
-        return (String) value;
+                "Properties content parse completed: lineCount={}, ignoredLineCount={}, keyCount={}, elapsedMs={}",
+                lineCount,
+                ignoredLineCount,
+                result == null ? 0 : result.size(),
+                (System.nanoTime() - startedAt) / 1_000_000L);
     }
 
     /**
-     * Extracts a subset of properties that share a common prefix. The prefix is removed from the keys in the resulting
-     * {@code Props} object.
+     * Sets a property value. If the key does not exist, it is created. This change is not persisted to the file until
+     * {@link #store(String)} is called.
+     *
+     * @param key   The property key.
+     * @param value The property value.
+     */
+    public void set(final String key, final Object value) {
+        Logger.debug(true, "Setting", "Properties set requested: key={}, valuePresent={}", key, value != null);
+        super.setProperty(key, value.toString());
+        Logger.debug(false, "Setting", "Properties set completed: key={}, keyCount={}", key, this.size());
+    }
+
+    /**
+     * Sets multiple properties using an array of lambda method reference suppliers. This is useful for setting
+     * properties from a bean's getters.
      * <p>
      * Example:
      *
      * <pre>
-     * a.b = 1
-     * a.c = 2
-     * b.a = 3
-     * </pre>
-     * <p>
-     * Calling {@code getSubProps("a")} would return a {@code Props} object containing:
-     *
-     * <pre>
-     * b = 1
-     * c = 2
+     * User user = new User("test", "Test User");
+     * Props.of().setFields(user::getUsername, user::getNickname);
      * </pre>
      *
-     * @param prefix The prefix to match. A dot is automatically appended if not present.
-     * @return A new {@code Props} object containing the subset of properties.
+     * @param fields An array of suppliers, where each supplier returns a property value.
+     * @return This {@code Props} instance for chaining.
      */
-    public Props getSubProps(final String prefix) {
-        Logger.debug(
-                true,
-                "Setting",
-                "Properties sub view requested: prefix={}, sourceKeyCount={}",
-                prefix,
-                this.size());
-        final Props subProps = new Props();
-        final String finalPrefix = StringKit.addSuffixIfNot(prefix, Symbol.DOT);
-        final int prefixLength = finalPrefix.length();
-
-        forEach((key, value) -> {
-            final String keyStr = key.toString();
-            if (StringKit.startWith(keyStr, finalPrefix)) {
-                subProps.set(StringKit.subSuf(keyStr, prefixLength), value);
-            }
-        });
-
-        Logger.debug(false, "Setting", "Properties sub view created: prefix={}, keyCount={}", prefix, subProps.size());
-        return subProps;
+    public Props setFields(final SupplierX<?>... fields) {
+        Arrays.stream(fields).forEach(f -> set(LambdaKit.getFieldName(f), f.get()));
+        return this;
     }
 
     /**
-     * Creates a new {@code Props} instance containing all the properties from this one.
+     * Stores the current properties to a file at the specified absolute path, overwriting its previous content.
      *
-     * @return A new {@code Props} instance.
+     * @param absolutePath The absolute path to the destination file.
+     * @throws InternalException if an I/O error occurs.
      */
-    public Props toProperties() {
-        Logger.debug(true, "Setting", "Properties copy requested: keyCount={}", this.size());
-        final Props properties = new Props();
-        properties.putAll(this);
-        Logger.debug(false, "Setting", "Properties copy completed: keyCount={}", properties.size());
-        return properties;
+    public void store(final String absolutePath) throws InternalException {
+        final long startedAt = System.nanoTime();
+        Logger.info(true, "Setting", "Properties store started: file={}, keyCount={}", absolutePath, this.size());
+        try (Writer writer = FileKit.getWriter(absolutePath, charset, false)) {
+            super.store(writer, null);
+        } catch (final IOException e) {
+            Logger.warn(
+                    false,
+                    "Setting",
+                    e,
+                    "Properties store failed: file={}, keyCount={}, exception={}, elapsedMs={}",
+                    absolutePath,
+                    this.size(),
+                    e.getClass().getSimpleName(),
+                    (System.nanoTime() - startedAt) / 1_000_000L);
+            throw new InternalException(e, "Store properties to [{}] error!", absolutePath);
+        }
+        Logger.info(
+                false,
+                "Setting",
+                "Properties store completed: file={}, keyCount={}, elapsedMs={}",
+                absolutePath,
+                this.size(),
+                (System.nanoTime() - startedAt) / 1_000_000L);
+    }
+
+    /**
+     * Stores the current properties to a file path relative to a given class.
+     *
+     * @param path  The path relative to the class.
+     * @param clazz The class to which the path is relative.
+     */
+    public void store(final String path, final Class<?> clazz) {
+        this.store(FileKit.getAbsolutePath(path, clazz));
     }
 
     /**
@@ -621,77 +682,16 @@ public class Props extends Properties implements TypeGetter<CharSequence> {
     }
 
     /**
-     * Sets a property value. If the key does not exist, it is created. This change is not persisted to the file until
-     * {@link #store(String)} is called.
+     * Creates a new {@code Props} instance containing all the properties from this one.
      *
-     * @param key   The property key.
-     * @param value The property value.
+     * @return A new {@code Props} instance.
      */
-    public void set(final String key, final Object value) {
-        Logger.debug(true, "Setting", "Properties set requested: key={}, valuePresent={}", key, value != null);
-        super.setProperty(key, value.toString());
-        Logger.debug(false, "Setting", "Properties set completed: key={}, keyCount={}", key, this.size());
-    }
-
-    /**
-     * Sets multiple properties using an array of lambda method reference suppliers. This is useful for setting
-     * properties from a bean's getters.
-     * <p>
-     * Example:
-     *
-     * <pre>
-     * User user = new User("test", "Test User");
-     * Props.of().setFields(user::getUsername, user::getNickname);
-     * </pre>
-     *
-     * @param fields An array of suppliers, where each supplier returns a property value.
-     * @return This {@code Props} instance for chaining.
-     */
-    public Props setFields(final SupplierX<?>... fields) {
-        Arrays.stream(fields).forEach(f -> set(LambdaKit.getFieldName(f), f.get()));
-        return this;
-    }
-
-    /**
-     * Stores the current properties to a file at the specified absolute path, overwriting its previous content.
-     *
-     * @param absolutePath The absolute path to the destination file.
-     * @throws InternalException if an I/O error occurs.
-     */
-    public void store(final String absolutePath) throws InternalException {
-        final long startedAt = System.nanoTime();
-        Logger.info(true, "Setting", "Properties store started: file={}, keyCount={}", absolutePath, this.size());
-        try (Writer writer = FileKit.getWriter(absolutePath, charset, false)) {
-            super.store(writer, null);
-        } catch (final IOException e) {
-            Logger.warn(
-                    false,
-                    "Setting",
-                    e,
-                    "Properties store failed: file={}, keyCount={}, exception={}, elapsedMs={}",
-                    absolutePath,
-                    this.size(),
-                    e.getClass().getSimpleName(),
-                    (System.nanoTime() - startedAt) / 1_000_000L);
-            throw new InternalException(e, "Store properties to [{}] error!", absolutePath);
-        }
-        Logger.info(
-                false,
-                "Setting",
-                "Properties store completed: file={}, keyCount={}, elapsedMs={}",
-                absolutePath,
-                this.size(),
-                (System.nanoTime() - startedAt) / 1_000_000L);
-    }
-
-    /**
-     * Stores the current properties to a file path relative to a given class.
-     *
-     * @param path  The path relative to the class.
-     * @param clazz The class to which the path is relative.
-     */
-    public void store(final String path, final Class<?> clazz) {
-        this.store(FileKit.getAbsolutePath(path, clazz));
+    public Props toProperties() {
+        Logger.debug(true, "Setting", "Properties copy requested: keyCount={}", this.size());
+        final Props properties = new Props();
+        properties.putAll(this);
+        Logger.debug(false, "Setting", "Properties copy completed: keyCount={}", properties.size());
+        return properties;
     }
 
 }

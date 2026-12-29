@@ -47,6 +47,16 @@ public class NameNode implements Node {
     }
 
     /**
+     * Returns the string representation of this node, which is its name.
+     *
+     * @return The name of the node.
+     */
+    @Override
+    public String toString() {
+        return this.name;
+    }
+
+    /**
      * Retrieves the name or index of this node.
      *
      * @return The name or index of the node.
@@ -62,16 +72,6 @@ public class NameNode implements Node {
      */
     public boolean isNumber() {
         return MathKit.isInteger(name);
-    }
-
-    /**
-     * Returns the string representation of this node, which is its name.
-     *
-     * @return The name of the node.
-     */
-    @Override
-    public String toString() {
-        return this.name;
     }
 
 }

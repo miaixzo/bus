@@ -71,12 +71,45 @@ public class FormBody implements RequestBody {
     }
 
     /**
+     * Returns form media.
+     *
+     * @return canonical form media type
+     */
+    public MediaType media() {
+        return media;
+    }
+
+    /**
+     * Returns form payload.
+     *
+     * @return repeatable lazily encoded form payload
+     */
+    public Payload payload() {
+        return payload;
+    }
+
+    /**
      * Creates a form body builder.
      *
      * @return new empty form body builder
      */
     public static Builder builder() {
         return new Builder();
+    }
+
+    /**
+     * Encodes one form component using the same space rule as UnoUrl query encoding.
+     *
+     * @param value decoded form name or content
+     * @return UTF-8 percent-encoded component text
+     * @throws ProtocolException if the URL encoder cannot encode the component
+     */
+    private static String encode(final String value) {
+        try {
+            return UrlEncoder.encodeAll(value, UTF_8);
+        } catch (final RuntimeException e) {
+            throw new ProtocolException("Unable to encode form field", e);
+        }
     }
 
     /**
@@ -106,21 +139,6 @@ public class FormBody implements RequestBody {
                     .append(entry.encoded ? entry.value : encode(entry.value));
         }
         return builder.toString();
-    }
-
-    /**
-     * Encodes one form component using the same space rule as UnoUrl query encoding.
-     *
-     * @param value decoded form name or content
-     * @return UTF-8 percent-encoded component text
-     * @throws ProtocolException if the URL encoder cannot encode the component
-     */
-    private static String encode(final String value) {
-        try {
-            return UrlEncoder.encodeAll(value, UTF_8);
-        } catch (final RuntimeException e) {
-            throw new ProtocolException("Unable to encode form field", e);
-        }
     }
 
     /**
@@ -159,24 +177,6 @@ public class FormBody implements RequestBody {
     }
 
     /**
-     * Returns form media.
-     *
-     * @return canonical form media type
-     */
-    public MediaType media() {
-        return media;
-    }
-
-    /**
-     * Returns form payload.
-     *
-     * @return repeatable lazily encoded form payload
-     */
-    public Payload payload() {
-        return payload;
-    }
-
-    /**
      * Form entry.
      *
      * @param name    validated field name
@@ -209,26 +209,6 @@ public class FormBody implements RequestBody {
         }
 
         /**
-         * Returns encoded byte length.
-         *
-         * @return encoded byte length
-         */
-        @Override
-        public long length() {
-            return encodeEntries(entries).length;
-        }
-
-        /**
-         * Opens an encoded source.
-         *
-         * @return in-memory source containing a newly encoded snapshot
-         */
-        @Override
-        public Source source() {
-            return new Buffer().write(bytes());
-        }
-
-        /**
          * Returns encoded bytes.
          *
          * @return newly encoded bytes within the default materialization limit
@@ -257,6 +237,36 @@ public class FormBody implements RequestBody {
         }
 
         /**
+         * Returns encoded byte length.
+         *
+         * @return encoded byte length
+         */
+        @Override
+        public long length() {
+            return encodeEntries(entries).length;
+        }
+
+        /**
+         * Returns repeatability.
+         *
+         * @return {@code true}, because each source is created from a fresh encoding
+         */
+        @Override
+        public boolean repeatable() {
+            return true;
+        }
+
+        /**
+         * Opens an encoded source.
+         *
+         * @return in-memory source containing a newly encoded snapshot
+         */
+        @Override
+        public Source source() {
+            return new Buffer().write(bytes());
+        }
+
+        /**
          * Reads encoded text using the supplied charset.
          *
          * @param charset character set used to decode the UTF-8 form bytes
@@ -279,16 +289,6 @@ public class FormBody implements RequestBody {
             final Charset checkedCharset = Assert
                     .notNull(charset, () -> new ValidateException("Charset must not be null"));
             return new String(bytes(maxBytes), checkedCharset);
-        }
-
-        /**
-         * Returns repeatability.
-         *
-         * @return {@code true}, because each source is created from a fresh encoding
-         */
-        @Override
-        public boolean repeatable() {
-            return true;
         }
 
     }
@@ -326,6 +326,16 @@ public class FormBody implements RequestBody {
         }
 
         /**
+         * Builds an immutable form body.
+         *
+         * @return immutable form body backed by a snapshot of the current entries
+         */
+        public FormBody build() {
+            final List<Entry> snapshot = List.copyOf(entries);
+            return new FormBody(MediaType.APPLICATION_FORM_URLENCODED_TYPE, new FormPayload(snapshot));
+        }
+
+        /**
          * Adds an already encoded form field.
          *
          * @param name  encoded field name
@@ -341,16 +351,6 @@ public class FormBody implements RequestBody {
             validatePercentEncoding(validValue);
             entries.add(new Entry(validName, validValue, true));
             return this;
-        }
-
-        /**
-         * Builds an immutable form body.
-         *
-         * @return immutable form body backed by a snapshot of the current entries
-         */
-        public FormBody build() {
-            final List<Entry> snapshot = List.copyOf(entries);
-            return new FormBody(MediaType.APPLICATION_FORM_URLENCODED_TYPE, new FormPayload(snapshot));
         }
 
     }

@@ -87,6 +87,26 @@ public class PropertyCompare<T> extends FunctionCompare<T> {
     }
 
     /**
+     * Creates a reader that reuses a lazily parsed property path and honors literal map keys.
+     *
+     * @param property The property expression.
+     * @param <T>      The bean type.
+     * @return A property reader.
+     */
+    private static <T> FunctionX<T, Comparable<?>> propertyReader(final String property) {
+        if (StringKit.isBlank(property)) {
+            return bean -> null;
+        }
+        final LazyFunLoader<BeanPath<Object>> path = LazyFunLoader.of(() -> BeanPath.of(property));
+        return bean -> {
+            if (bean instanceof Map<?, ?> map && map.containsKey(property)) {
+                return (Comparable<?>) map.get(property);
+            }
+            return (Comparable<?>) path.get().getValue(bean);
+        };
+    }
+
+    /**
      * Serializes only configuration, excluding comparator lambdas and cached non-serializable bean paths.
      *
      * @return A serialized form that recreates a cold property reader.
@@ -121,26 +141,6 @@ public class PropertyCompare<T> extends FunctionCompare<T> {
             return new PropertyCompare<>(property, compareSelf, nullGreater);
         }
 
-    }
-
-    /**
-     * Creates a reader that reuses a lazily parsed property path and honors literal map keys.
-     *
-     * @param property The property expression.
-     * @param <T>      The bean type.
-     * @return A property reader.
-     */
-    private static <T> FunctionX<T, Comparable<?>> propertyReader(final String property) {
-        if (StringKit.isBlank(property)) {
-            return bean -> null;
-        }
-        final LazyFunLoader<BeanPath<Object>> path = LazyFunLoader.of(() -> BeanPath.of(property));
-        return bean -> {
-            if (bean instanceof Map<?, ?> map && map.containsKey(property)) {
-                return (Comparable<?>) map.get(property);
-            }
-            return (Comparable<?>) path.get().getValue(bean);
-        };
     }
 
 }

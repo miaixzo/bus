@@ -46,16 +46,6 @@ import org.miaixz.bus.logger.Logger;
 public class OpenBsdOperatingSystem extends AbstractOperatingSystem {
 
     /**
-     * Queries the packages installed on this operating system.
-     *
-     * @return the installed applications
-     */
-    @Override
-    protected List<ApplicationInfo> queryInstalledApps() {
-        return OpenBsdInstalledApps.queryInstalledApps();
-    }
-
-    /**
      * The PS_COMMAND_ARGS constant.
      */
     static final String PS_COMMAND_ARGS = Arrays.stream(PsKeywords.values()).map(Enum::name)
@@ -74,61 +64,16 @@ public class OpenBsdOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Queries the system boot time.
+     * Returns the current thread.
      *
-     * @return the query system boot time result
-     */
-    private static long querySystemBootTime() {
-        // Boot time will be the first consecutive string of digits.
-        return Parsing.parseLongOrDefault(
-                Executor.getFirstAnswer("sysctl -n kern.boottime").split(Symbol.COMMA)[0]
-                        .replaceAll("\\D", Normal.EMPTY),
-                System.currentTimeMillis() / 1000);
-    }
-
-    /**
-     * Queries the manufacturer.
-     *
-     * @return the query manufacturer result
+     * @return the get current thread result
      */
     @Override
-    public String queryManufacturer() {
-        return "Unix/BSD";
-    }
-
-    /**
-     * Queries the family version info.
-     *
-     * @return the query family version info result
-     */
-    @Override
-    public Pair<String, OperatingSystem.OSVersionInfo> queryFamilyVersionInfo() {
-        int[] mib = new int[2];
-        mib[0] = OpenBsdLibc.CTL_KERN;
-        mib[1] = OpenBsdLibc.KERN_OSTYPE;
-        String family = OpenBsdSysctlKit.sysctl(mib, "OpenBSD");
-        mib[1] = OpenBsdLibc.KERN_OSRELEASE;
-        String version = OpenBsdSysctlKit.sysctl(mib, Normal.EMPTY);
-        mib[1] = OpenBsdLibc.KERN_VERSION;
-        String versionInfo = OpenBsdSysctlKit.sysctl(mib, Normal.EMPTY);
-        String buildNumber = versionInfo.split(Symbol.COLON)[0].replace(family, Normal.EMPTY)
-                .replace(version, Normal.EMPTY).trim();
-
-        return Pair.of(family, new OperatingSystem.OSVersionInfo(version, null, buildNumber));
-    }
-
-    /**
-     * Queries the bitness.
-     *
-     * @param jvmBitness the jvm bitness
-     * @return the query bitness result
-     */
-    @Override
-    protected int queryBitness(int jvmBitness) {
-        if (jvmBitness < 64 && Executor.getFirstAnswer("uname -m").indexOf("64") == -1) {
-            return jvmBitness;
-        }
-        return 64;
+    public OSThread getCurrentThread() {
+        OSProcess proc = getCurrentProcess();
+        final int tid = getThreadId();
+        return proc.getThreadDetails().stream().filter(t -> t.getThreadId() == tid).findFirst()
+                .orElseGet(() -> new OpenBsdOSThread(proc.getProcessID(), tid));
     }
 
     /**
@@ -149,6 +94,143 @@ public class OpenBsdOperatingSystem extends AbstractOperatingSystem {
     @Override
     public InternetProtocolStats getInternetProtocolStats() {
         return new OpenBsdInternetProtocolStats();
+    }
+
+    /**
+     * Returns the network params.
+     *
+     * @return the get network params result
+     */
+    @Override
+    public NetworkParams getNetworkParams() {
+        return new OpenBsdNetworkParams();
+    }
+
+    /**
+     * Returns the process.
+     *
+     * @param pid the pid
+     * @return the get process result
+     */
+    @Override
+    public OSProcess getProcess(int pid) {
+        if (pid < 0) {
+            return null;
+        }
+        List<OSProcess> procs = getProcessListFromPS(pid);
+        if (procs.isEmpty()) {
+            return null;
+        }
+        return procs.get(0);
+    }
+
+    /**
+     * Returns the process count.
+     *
+     * @return the get process count result
+     */
+    @Override
+    public int getProcessCount() {
+        List<String> procList = Executor.runNative("ps -axo pid");
+        if (!procList.isEmpty()) {
+            // Subtract 1 for header
+            return procList.size() - 1;
+        }
+        return 0;
+    }
+
+    /**
+     * Returns the process id.
+     *
+     * @return the get process id result
+     */
+    @Override
+    public int getProcessId() {
+        return OpenBsdLibc.INSTANCE.getpid();
+    }
+
+    /**
+     * Returns the services.
+     *
+     * @return the get services result
+     */
+    @Override
+    public List<OSService> getServices() {
+        // Get running services
+        List<OSService> services = new ArrayList<>();
+        Set<String> running = new HashSet<>();
+        for (OSProcess p : getChildProcesses(
+                1,
+                OperatingSystem.ProcessFiltering.ALL_PROCESSES,
+                OperatingSystem.ProcessSorting.PID_ASC,
+                0)) {
+            OSService s = new OSService(p.getName(), p.getProcessID(), OSService.State.RUNNING);
+            services.add(s);
+            running.add(p.getName());
+        }
+        // Get Directories for stopped services
+        File dir = new File("/etc/rc.d");
+        File[] listFiles;
+        if (dir.exists() && dir.isDirectory() && (listFiles = dir.listFiles()) != null) {
+            for (File f : listFiles) {
+                String name = f.getName();
+                if (f.canExecute() && !name.equals(StringKit.toUpperCase(name)) && !running.contains(name)) {
+                    OSService s = new OSService(name, 0, OSService.State.STOPPED);
+                    services.add(s);
+                }
+            }
+        } else {
+            Logger.error(false, "Health", "Directory: /etc/rc.d does not exist");
+        }
+        return services;
+    }
+
+    /**
+     * Returns the system boot time.
+     *
+     * @return the get system boot time result
+     */
+    @Override
+    public long getSystemBootTime() {
+        return BOOTTIME;
+    }
+
+    /**
+     * Returns the system uptime.
+     *
+     * @return the get system uptime result
+     */
+    @Override
+    public long getSystemUptime() {
+        return System.currentTimeMillis() / 1000 - BOOTTIME;
+    }
+
+    /**
+     * Returns the thread count.
+     *
+     * @return the get thread count result
+     */
+    @Override
+    public int getThreadCount() {
+        // -H "Also display information about kernel visible threads"
+        // -k "Also display information about kernel threads"
+        // column TID holds thread ID
+        List<String> threadList = Executor.runNative("ps -axHo tid");
+        if (!threadList.isEmpty()) {
+            // Subtract 1 for header
+            return threadList.size() - 1;
+        }
+        return 0;
+    }
+
+    /**
+     * Returns the thread id.
+     *
+     * @return the get thread id result
+     */
+    @Override
+    public int getThreadId() {
+        return OpenBsdLibc.INSTANCE.getthrid();
     }
 
     /**
@@ -188,21 +270,71 @@ public class OpenBsdOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Returns the process.
+     * Queries the family version info.
      *
-     * @param pid the pid
-     * @return the get process result
+     * @return the query family version info result
      */
     @Override
-    public OSProcess getProcess(int pid) {
-        if (pid < 0) {
-            return null;
+    public Pair<String, OperatingSystem.OSVersionInfo> queryFamilyVersionInfo() {
+        int[] mib = new int[2];
+        mib[0] = OpenBsdLibc.CTL_KERN;
+        mib[1] = OpenBsdLibc.KERN_OSTYPE;
+        String family = OpenBsdSysctlKit.sysctl(mib, "OpenBSD");
+        mib[1] = OpenBsdLibc.KERN_OSRELEASE;
+        String version = OpenBsdSysctlKit.sysctl(mib, Normal.EMPTY);
+        mib[1] = OpenBsdLibc.KERN_VERSION;
+        String versionInfo = OpenBsdSysctlKit.sysctl(mib, Normal.EMPTY);
+        String buildNumber = versionInfo.split(Symbol.COLON)[0].replace(family, Normal.EMPTY)
+                .replace(version, Normal.EMPTY).trim();
+
+        return Pair.of(family, new OperatingSystem.OSVersionInfo(version, null, buildNumber));
+    }
+
+    /**
+     * Queries the manufacturer.
+     *
+     * @return the query manufacturer result
+     */
+    @Override
+    public String queryManufacturer() {
+        return "Unix/BSD";
+    }
+
+    /**
+     * Queries the bitness.
+     *
+     * @param jvmBitness the jvm bitness
+     * @return the query bitness result
+     */
+    @Override
+    protected int queryBitness(int jvmBitness) {
+        if (jvmBitness < 64 && Executor.getFirstAnswer("uname -m").indexOf("64") == -1) {
+            return jvmBitness;
         }
-        List<OSProcess> procs = getProcessListFromPS(pid);
-        if (procs.isEmpty()) {
-            return null;
-        }
-        return procs.get(0);
+        return 64;
+    }
+
+    /**
+     * Queries the packages installed on this operating system.
+     *
+     * @return the installed applications
+     */
+    @Override
+    protected List<ApplicationInfo> queryInstalledApps() {
+        return OpenBsdInstalledApps.queryInstalledApps();
+    }
+
+    /**
+     * Counts the threads of each process from a single system-wide listing.
+     *
+     * @param rows the rows emitted by ps, including the header
+     * @return the thread counts keyed by process ID
+     */
+    static Map<String, Integer> countThreadsByPid(List<String> rows) {
+        Map<String, Integer> counts = new HashMap<>();
+        rows.stream().skip(Normal._1).map(String::trim).filter(row -> !row.isEmpty())
+                .forEach(row -> counts.merge(row, Normal._1, Integer::sum));
+        return counts;
     }
 
     /**
@@ -243,148 +375,16 @@ public class OpenBsdOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Counts the threads of each process from a single system-wide listing.
+     * Queries the system boot time.
      *
-     * @param rows the rows emitted by ps, including the header
-     * @return the thread counts keyed by process ID
+     * @return the query system boot time result
      */
-    static Map<String, Integer> countThreadsByPid(List<String> rows) {
-        Map<String, Integer> counts = new HashMap<>();
-        rows.stream().skip(Normal._1).map(String::trim).filter(row -> !row.isEmpty())
-                .forEach(row -> counts.merge(row, Normal._1, Integer::sum));
-        return counts;
-    }
-
-    /**
-     * Returns the process id.
-     *
-     * @return the get process id result
-     */
-    @Override
-    public int getProcessId() {
-        return OpenBsdLibc.INSTANCE.getpid();
-    }
-
-    /**
-     * Returns the process count.
-     *
-     * @return the get process count result
-     */
-    @Override
-    public int getProcessCount() {
-        List<String> procList = Executor.runNative("ps -axo pid");
-        if (!procList.isEmpty()) {
-            // Subtract 1 for header
-            return procList.size() - 1;
-        }
-        return 0;
-    }
-
-    /**
-     * Returns the thread id.
-     *
-     * @return the get thread id result
-     */
-    @Override
-    public int getThreadId() {
-        return OpenBsdLibc.INSTANCE.getthrid();
-    }
-
-    /**
-     * Returns the current thread.
-     *
-     * @return the get current thread result
-     */
-    @Override
-    public OSThread getCurrentThread() {
-        OSProcess proc = getCurrentProcess();
-        final int tid = getThreadId();
-        return proc.getThreadDetails().stream().filter(t -> t.getThreadId() == tid).findFirst()
-                .orElseGet(() -> new OpenBsdOSThread(proc.getProcessID(), tid));
-    }
-
-    /**
-     * Returns the thread count.
-     *
-     * @return the get thread count result
-     */
-    @Override
-    public int getThreadCount() {
-        // -H "Also display information about kernel visible threads"
-        // -k "Also display information about kernel threads"
-        // column TID holds thread ID
-        List<String> threadList = Executor.runNative("ps -axHo tid");
-        if (!threadList.isEmpty()) {
-            // Subtract 1 for header
-            return threadList.size() - 1;
-        }
-        return 0;
-    }
-
-    /**
-     * Returns the system uptime.
-     *
-     * @return the get system uptime result
-     */
-    @Override
-    public long getSystemUptime() {
-        return System.currentTimeMillis() / 1000 - BOOTTIME;
-    }
-
-    /**
-     * Returns the system boot time.
-     *
-     * @return the get system boot time result
-     */
-    @Override
-    public long getSystemBootTime() {
-        return BOOTTIME;
-    }
-
-    /**
-     * Returns the network params.
-     *
-     * @return the get network params result
-     */
-    @Override
-    public NetworkParams getNetworkParams() {
-        return new OpenBsdNetworkParams();
-    }
-
-    /**
-     * Returns the services.
-     *
-     * @return the get services result
-     */
-    @Override
-    public List<OSService> getServices() {
-        // Get running services
-        List<OSService> services = new ArrayList<>();
-        Set<String> running = new HashSet<>();
-        for (OSProcess p : getChildProcesses(
-                1,
-                OperatingSystem.ProcessFiltering.ALL_PROCESSES,
-                OperatingSystem.ProcessSorting.PID_ASC,
-                0)) {
-            OSService s = new OSService(p.getName(), p.getProcessID(), OSService.State.RUNNING);
-            services.add(s);
-            running.add(p.getName());
-        }
-        // Get Directories for stopped services
-        File dir = new File("/etc/rc.d");
-        File[] listFiles;
-        if (dir.exists() && dir.isDirectory() && (listFiles = dir.listFiles()) != null) {
-            for (File f : listFiles) {
-                String name = f.getName();
-                if (f.canExecute() && !name.equals(StringKit.toUpperCase(name)) && !running.contains(name)) {
-                    OSService s = new OSService(name, 0, OSService.State.STOPPED);
-                    services.add(s);
-                }
-            }
-        } else {
-            Logger.error(false, "Health", "Directory: /etc/rc.d does not exist");
-        }
-        return services;
+    private static long querySystemBootTime() {
+        // Boot time will be the first consecutive string of digits.
+        return Parsing.parseLongOrDefault(
+                Executor.getFirstAnswer("sysctl -n kern.boottime").split(Symbol.COMMA)[0]
+                        .replaceAll("\\D", Normal.EMPTY),
+                System.currentTimeMillis() / 1000);
     }
 
     /**

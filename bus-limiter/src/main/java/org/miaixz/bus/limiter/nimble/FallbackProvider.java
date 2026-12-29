@@ -60,16 +60,6 @@ public class FallbackProvider implements Provider {
     }
 
     /**
-     * Returns the strategy mode supported by this provider, which is {@link StrategyMode#FALLBACK}.
-     *
-     * @return The {@link StrategyMode#FALLBACK} enum value.
-     */
-    @Override
-    public StrategyMode type() {
-        return StrategyMode.FALLBACK;
-    }
-
-    /**
      * Processes the method invocation by attempting to find and invoke a fallback method. The fallback method is
      * expected to have the same parameters as the original method and its name should be the original method name
      * appended with "Fallback".
@@ -141,6 +131,16 @@ public class FallbackProvider implements Provider {
                     result == null ? "null" : result.getClass().getName());
         }
         return result;
+    }
+
+    /**
+     * Returns the strategy mode supported by this provider, which is {@link StrategyMode#FALLBACK}.
+     *
+     * @return The {@link StrategyMode#FALLBACK} enum value.
+     */
+    @Override
+    public StrategyMode type() {
+        return StrategyMode.FALLBACK;
     }
 
 }

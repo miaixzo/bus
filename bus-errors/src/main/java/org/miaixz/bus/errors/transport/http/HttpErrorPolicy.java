@@ -72,37 +72,6 @@ public final class HttpErrorPolicy {
     private final boolean matchAll;
 
     /**
-     * Compiles the shared listener policy from literal paths and explicit numeric statuses.
-     *
-     * @param prefixes     listener-relative paths, with {@code /} selecting the entire listener
-     * @param statuses     nonempty HTTP error statuses from 400 through 599
-     * @param cacheControl optional Cache-Control override
-     * @return immutable status policy shared by the MVC and reactive adapters
-     */
-    public static HttpErrorPolicy forStatuses(List<String> prefixes, Set<Integer> statuses, String cacheControl) {
-        return new HttpErrorPolicy(prefixes, statuses, cacheControl, new PolicySnapshot(List.of()), true);
-    }
-
-    /**
-     * Identifies policies configured solely by verified HTTP status.
-     *
-     * @return whether the verified status policy is active
-     */
-    public boolean isStatusOnly() {
-        return this.statusOnly;
-    }
-
-    /**
-     * Checks whether a parsed path is inside the listener policy's scope.
-     *
-     * @param path listener-relative parsed path
-     * @return whether the path matches a configured prefix
-     */
-    public boolean matchesPath(PathContainer path) {
-        return this.matchAll || this.prefixes.stream().anyMatch(prefix -> prefix.matchStartOfPath(path) != null);
-    }
-
-    /**
      * Creates a policy with legacy status rules and optional semantic rules.
      *
      * @param prefixes     legacy literal slash-terminated prefixes
@@ -152,6 +121,45 @@ public final class HttpErrorPolicy {
     }
 
     /**
+     * Returns the configured Cache-Control override for native HTTP errors.
+     *
+     * @return configured cache policy, blank to preserve existing headers
+     */
+    public String cacheControl() {
+        return this.cacheControl;
+    }
+
+    /**
+     * Compiles the shared listener policy from literal paths and explicit numeric statuses.
+     *
+     * @param prefixes     listener-relative paths, with {@code /} selecting the entire listener
+     * @param statuses     nonempty HTTP error statuses from 400 through 599
+     * @param cacheControl optional Cache-Control override
+     * @return immutable status policy shared by the MVC and reactive adapters
+     */
+    public static HttpErrorPolicy forStatuses(List<String> prefixes, Set<Integer> statuses, String cacheControl) {
+        return new HttpErrorPolicy(prefixes, statuses, cacheControl, new PolicySnapshot(List.of()), true);
+    }
+
+    /**
+     * Checks whether the listener has opted into semantic route rules.
+     *
+     * @return whether the listener configured semantic rules
+     */
+    public boolean hasSemanticRules() {
+        return !this.snapshot.rules().isEmpty();
+    }
+
+    /**
+     * Identifies policies configured solely by verified HTTP status.
+     *
+     * @return whether the verified status policy is active
+     */
+    public boolean isStatusOnly() {
+        return this.statusOnly;
+    }
+
+    /**
      * Tests the listener-relative path and verified HTTP status rules.
      *
      * @param path   Spring-parsed request path
@@ -160,6 +168,16 @@ public final class HttpErrorPolicy {
      */
     public boolean matches(PathContainer path, int status) {
         return this.statuses.contains(status) && matchesPath(path);
+    }
+
+    /**
+     * Checks whether a parsed path is inside the listener policy's scope.
+     *
+     * @param path listener-relative parsed path
+     * @return whether the path matches a configured prefix
+     */
+    public boolean matchesPath(PathContainer path) {
+        return this.matchAll || this.prefixes.stream().anyMatch(prefix -> prefix.matchStartOfPath(path) != null);
     }
 
     /**
@@ -193,30 +211,12 @@ public final class HttpErrorPolicy {
     }
 
     /**
-     * Checks whether the listener has opted into semantic route rules.
-     *
-     * @return whether the listener configured semantic rules
-     */
-    public boolean hasSemanticRules() {
-        return !this.snapshot.rules().isEmpty();
-    }
-
-    /**
      * Returns the version of this listener’s immutable policy snapshot.
      *
      * @return immutable listener policy version
      */
     public long version() {
         return this.snapshot.version();
-    }
-
-    /**
-     * Returns the configured Cache-Control override for native HTTP errors.
-     *
-     * @return configured cache policy, blank to preserve existing headers
-     */
-    public String cacheControl() {
-        return this.cacheControl;
     }
 
 }

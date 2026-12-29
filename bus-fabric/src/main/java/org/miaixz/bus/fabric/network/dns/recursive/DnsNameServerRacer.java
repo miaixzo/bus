@@ -88,275 +88,30 @@ public class DnsNameServerRacer {
     }
 
     /**
-     * Races a single healthy or failed candidate group.
+     * Returns the current health snapshot for one name server.
      *
-     * @param candidates candidate group
-     * @param request    DNS request wire bytes
-     * @param budget     retry budget available to this group
-     * @return race result
+     * @param nameServer name-server upstream
+     * @return immutable health snapshot
      */
-    private static RaceGroup raceGroup(
-            final List<DnsUpstream> candidates,
-            final byte[] request,
-            final DnsRetryBudget budget) {
-        final ExecutorService executor = Executors.newFixedThreadPool(candidates.size(), threadFactory());
-        final ExecutorCompletionService<RaceResult> completion = new ExecutorCompletionService<>(executor);
-        final ArrayList<Future<RaceResult>> futures = new ArrayList<>(candidates.size());
-        DnsRetryBudget cursor = budget;
-        try {
-            for (final DnsUpstream candidate : candidates) {
-                if (cursor.exhausted()) {
-                    break;
-                }
-                final DnsRetryBudget.Attempt attempt = cursor.reserve(candidate.timeout());
-                cursor = attempt.budget();
-                markProbe(candidate, attempt.timeout());
-                futures.add(completion.submit(task(candidate, request, attempt.timeout())));
-            }
-            if (futures.isEmpty()) {
-                return new RaceGroup(RaceResult.failure(null), cursor);
-            }
-            RaceResult failure = RaceResult.failure(null);
-            for (int remaining = 0; remaining < futures.size(); remaining++) {
-                final RaceResult result = take(completion);
-                if (result.success()) {
-                    cancel(futures);
-                    return new RaceGroup(result, cursor);
-                }
-                failure = failure.merge(result);
-            }
-            return new RaceGroup(failure, cursor);
-        } finally {
-            executor.shutdownNow();
+    public DnsNameServerHealth health(final DnsUpstream nameServer) {
+        if (nameServer == null) {
+            throw new ValidateException("DNS name-server health upstream must not be null");
         }
-    }
-
-    /**
-     * Creates one callable candidate race task.
-     *
-     * @param candidate candidate name server
-     * @param request   DNS request wire bytes
-     * @param timeout   effective request timeout
-     * @return callable race task
-     */
-    private static Callable<RaceResult> task(
-            final DnsUpstream candidate,
-            final byte[] request,
-            final Duration timeout) {
-        return () -> {
-            final long started = System.nanoTime();
-            try {
-                final byte[] response = new DnsForwarder(List.of(candidate))
-                        .forward(request, DnsRetryBudget.singleAttempt(timeout));
-                validateResponse(response);
-                markSuccess(candidate, System.nanoTime() - started);
-                return RaceResult.success(response);
-            } catch (final RuntimeException e) {
-                markFailure(candidate);
-                return RaceResult.failure(e);
-            }
-        };
-    }
-
-    /**
-     * Waits for the next completed race task.
-     *
-     * @param completion completion service
-     * @return completed race result
-     */
-    private static RaceResult take(final ExecutorCompletionService<RaceResult> completion) {
-        try {
-            return completion.take().get();
-        } catch (final InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return RaceResult.failure(new SocketException("DNS name-server race was interrupted", e));
-        } catch (final ExecutionException e) {
-            return RaceResult.failure(new SocketException("DNS name-server race task failed", e));
-        }
-    }
-
-    /**
-     * Cancels unfinished race tasks after a legal response wins.
-     *
-     * @param futures submitted futures
-     */
-    private static void cancel(final List<Future<RaceResult>> futures) {
-        for (final Future<RaceResult> future : futures) {
-            future.cancel(true);
-        }
-    }
-
-    /**
-     * Validates that a candidate response is legal for racing.
-     *
-     * @param response DNS response wire bytes
-     */
-    private static void validateResponse(final byte[] response) {
-        if (response == null || response.length == 0 || response.length > DnsCodec.MAX_MESSAGE_BYTES) {
-            throw new SocketException("DNS name-server returned an invalid response length");
-        }
-        final DnsDecodedResponse decoded = DnsCodec.decodeResponse(response);
-        if (decoded.responseCode() == DnsResponseCode.SERVFAIL) {
-            throw new SocketException("DNS name-server returned SERVFAIL");
-        }
-    }
-
-    /**
-     * Builds a SERVFAIL response for an exhausted race.
-     *
-     * @param query decoded DNS query
-     * @return SERVFAIL response wire bytes
-     */
-    private static byte[] servfail(final DnsQuery query) {
-        return DnsCodec.encodeResponse(DnsResponse.empty(query, DnsResponseCode.SERVFAIL, false));
-    }
-
-    /**
-     * Returns healthy candidates ordered by observed RTT.
-     *
-     * @param candidates source candidates
-     * @return healthy candidates
-     */
-    private static List<DnsUpstream> healthyCandidates(final List<DnsUpstream> candidates) {
+        final HealthState state = HEALTH.get(healthKey(nameServer));
         final long now = System.nanoTime();
-        final ArrayList<DnsUpstream> healthy = new ArrayList<>();
-        for (final DnsUpstream candidate : candidates) {
-            if (healthy(candidate, now)) {
-                healthy.add(candidate);
-            }
+        if (state == null) {
+            return new DnsNameServerHealth(true, 0, Long.MAX_VALUE);
         }
-        healthy.sort(Comparator.comparingLong(DnsNameServerRacer::rttNanos));
-        return List.copyOf(healthy);
+        return new DnsNameServerHealth(state.retryAfterNanos <= now, state.consecutiveFailures, state.rttNanos);
     }
 
     /**
-     * Returns failed candidates ordered by their configured order.
+     * Returns the immutable candidate name servers.
      *
-     * @param candidates source candidates
-     * @return failed candidates
+     * @return candidate name servers
      */
-    private static List<DnsUpstream> failedCandidates(final List<DnsUpstream> candidates) {
-        final long now = System.nanoTime();
-        final ArrayList<DnsUpstream> failed = new ArrayList<>();
-        for (final DnsUpstream candidate : candidates) {
-            if (!healthy(candidate, now)) {
-                failed.add(candidate);
-            }
-        }
-        return List.copyOf(failed);
-    }
-
-    /**
-     * Returns whether a candidate is in the healthy racing group.
-     *
-     * @param candidate candidate name server
-     * @param now       current monotonic time
-     * @return true when the candidate is healthy
-     */
-    private static boolean healthy(final DnsUpstream candidate, final long now) {
-        final HealthState state = HEALTH.get(healthKey(candidate));
-        return state == null || state.retryAfterNanos <= now;
-    }
-
-    /**
-     * Marks a candidate as healthy after a successful legal response.
-     *
-     * @param candidate candidate name server
-     * @param rttNanos  observed round-trip time
-     */
-    private static void markSuccess(final DnsUpstream candidate, final long rttNanos) {
-        HEALTH.compute(healthKey(candidate), (key, state) -> new HealthState(0L, 0, ewmaRttNanos(state, rttNanos)));
-    }
-
-    /**
-     * Marks a candidate as already probed for the current timeout window.
-     *
-     * @param candidate candidate name server
-     * @param timeout   probe timeout
-     */
-    private static void markProbe(final DnsUpstream candidate, final Duration timeout) {
-        HEALTH.compute(
-                healthKey(candidate),
-                (key, state) -> new HealthState(System.nanoTime() + durationToNanos(timeout),
-                        state == null ? 0 : state.consecutiveFailures,
-                        state == null ? Long.MAX_VALUE : state.rttNanos));
-    }
-
-    /**
-     * Marks a candidate as failed after an exception or SERVFAIL response.
-     *
-     * @param candidate candidate name server
-     */
-    private static void markFailure(final DnsUpstream candidate) {
-        HEALTH.compute(
-                healthKey(candidate),
-                (key, state) -> new HealthState(System.nanoTime() + FAILED_RETRY_DELAY.toNanos(),
-                        state == null ? 1 : state.consecutiveFailures + 1,
-                        state == null ? Long.MAX_VALUE : state.rttNanos));
-    }
-
-    /**
-     * Returns the observed EWMA round-trip time for a candidate.
-     *
-     * @param candidate candidate name server
-     * @return EWMA round-trip time in nanoseconds
-     */
-    private static long rttNanos(final DnsUpstream candidate) {
-        final HealthState state = HEALTH.get(healthKey(candidate));
-        return state == null ? Long.MAX_VALUE : state.rttNanos;
-    }
-
-    /**
-     * Updates a fixed-point RTT EWMA.
-     *
-     * @param state    previous health state, or {@code null}
-     * @param rttNanos latest RTT sample
-     * @return updated RTT EWMA
-     */
-    private static long ewmaRttNanos(final HealthState state, final long rttNanos) {
-        final long safeRtt = Math.max(0L, rttNanos);
-        if (state == null || state.rttNanos == Long.MAX_VALUE) {
-            return safeRtt;
-        }
-        return ((state.rttNanos * RTT_EWMA_OLD_WEIGHT) + safeRtt) / RTT_EWMA_DIVISOR;
-    }
-
-    /**
-     * Converts a timeout to nanoseconds with saturation.
-     *
-     * @param timeout timeout duration
-     * @return timeout nanoseconds
-     */
-    private static long durationToNanos(final Duration timeout) {
-        try {
-            return timeout.toNanos();
-        } catch (final ArithmeticException e) {
-            return Long.MAX_VALUE;
-        }
-    }
-
-    /**
-     * Builds a stable health key for one candidate.
-     *
-     * @param candidate candidate name server
-     * @return health key
-     */
-    private static String healthKey(final DnsUpstream candidate) {
-        return candidate.healthKey();
-    }
-
-    /**
-     * Creates a daemon thread factory for one race.
-     *
-     * @return thread factory
-     */
-    private static ThreadFactory threadFactory() {
-        final AtomicInteger cursor = new AtomicInteger();
-        return task -> {
-            final Thread thread = new Thread(task, "fabric-dns-racer-" + cursor.incrementAndGet());
-            thread.setDaemon(true);
-            return thread;
-        };
+    public List<DnsUpstream> nameServers() {
+        return nameServers;
     }
 
     /**
@@ -410,30 +165,275 @@ public class DnsNameServerRacer {
     }
 
     /**
-     * Returns the current health snapshot for one name server.
+     * Cancels unfinished race tasks after a legal response wins.
      *
-     * @param nameServer name-server upstream
-     * @return immutable health snapshot
+     * @param futures submitted futures
      */
-    public DnsNameServerHealth health(final DnsUpstream nameServer) {
-        if (nameServer == null) {
-            throw new ValidateException("DNS name-server health upstream must not be null");
+    private static void cancel(final List<Future<RaceResult>> futures) {
+        for (final Future<RaceResult> future : futures) {
+            future.cancel(true);
         }
-        final HealthState state = HEALTH.get(healthKey(nameServer));
-        final long now = System.nanoTime();
-        if (state == null) {
-            return new DnsNameServerHealth(true, 0, Long.MAX_VALUE);
-        }
-        return new DnsNameServerHealth(state.retryAfterNanos <= now, state.consecutiveFailures, state.rttNanos);
     }
 
     /**
-     * Returns the immutable candidate name servers.
+     * Converts a timeout to nanoseconds with saturation.
      *
-     * @return candidate name servers
+     * @param timeout timeout duration
+     * @return timeout nanoseconds
      */
-    public List<DnsUpstream> nameServers() {
-        return nameServers;
+    private static long durationToNanos(final Duration timeout) {
+        try {
+            return timeout.toNanos();
+        } catch (final ArithmeticException e) {
+            return Long.MAX_VALUE;
+        }
+    }
+
+    /**
+     * Updates a fixed-point RTT EWMA.
+     *
+     * @param state    previous health state, or {@code null}
+     * @param rttNanos latest RTT sample
+     * @return updated RTT EWMA
+     */
+    private static long ewmaRttNanos(final HealthState state, final long rttNanos) {
+        final long safeRtt = Math.max(0L, rttNanos);
+        if (state == null || state.rttNanos == Long.MAX_VALUE) {
+            return safeRtt;
+        }
+        return ((state.rttNanos * RTT_EWMA_OLD_WEIGHT) + safeRtt) / RTT_EWMA_DIVISOR;
+    }
+
+    /**
+     * Returns failed candidates ordered by their configured order.
+     *
+     * @param candidates source candidates
+     * @return failed candidates
+     */
+    private static List<DnsUpstream> failedCandidates(final List<DnsUpstream> candidates) {
+        final long now = System.nanoTime();
+        final ArrayList<DnsUpstream> failed = new ArrayList<>();
+        for (final DnsUpstream candidate : candidates) {
+            if (!healthy(candidate, now)) {
+                failed.add(candidate);
+            }
+        }
+        return List.copyOf(failed);
+    }
+
+    /**
+     * Builds a stable health key for one candidate.
+     *
+     * @param candidate candidate name server
+     * @return health key
+     */
+    private static String healthKey(final DnsUpstream candidate) {
+        return candidate.healthKey();
+    }
+
+    /**
+     * Returns whether a candidate is in the healthy racing group.
+     *
+     * @param candidate candidate name server
+     * @param now       current monotonic time
+     * @return true when the candidate is healthy
+     */
+    private static boolean healthy(final DnsUpstream candidate, final long now) {
+        final HealthState state = HEALTH.get(healthKey(candidate));
+        return state == null || state.retryAfterNanos <= now;
+    }
+
+    /**
+     * Returns healthy candidates ordered by observed RTT.
+     *
+     * @param candidates source candidates
+     * @return healthy candidates
+     */
+    private static List<DnsUpstream> healthyCandidates(final List<DnsUpstream> candidates) {
+        final long now = System.nanoTime();
+        final ArrayList<DnsUpstream> healthy = new ArrayList<>();
+        for (final DnsUpstream candidate : candidates) {
+            if (healthy(candidate, now)) {
+                healthy.add(candidate);
+            }
+        }
+        healthy.sort(Comparator.comparingLong(DnsNameServerRacer::rttNanos));
+        return List.copyOf(healthy);
+    }
+
+    /**
+     * Marks a candidate as failed after an exception or SERVFAIL response.
+     *
+     * @param candidate candidate name server
+     */
+    private static void markFailure(final DnsUpstream candidate) {
+        HEALTH.compute(
+                healthKey(candidate),
+                (key, state) -> new HealthState(System.nanoTime() + FAILED_RETRY_DELAY.toNanos(),
+                        state == null ? 1 : state.consecutiveFailures + 1,
+                        state == null ? Long.MAX_VALUE : state.rttNanos));
+    }
+
+    /**
+     * Marks a candidate as already probed for the current timeout window.
+     *
+     * @param candidate candidate name server
+     * @param timeout   probe timeout
+     */
+    private static void markProbe(final DnsUpstream candidate, final Duration timeout) {
+        HEALTH.compute(
+                healthKey(candidate),
+                (key, state) -> new HealthState(System.nanoTime() + durationToNanos(timeout),
+                        state == null ? 0 : state.consecutiveFailures,
+                        state == null ? Long.MAX_VALUE : state.rttNanos));
+    }
+
+    /**
+     * Marks a candidate as healthy after a successful legal response.
+     *
+     * @param candidate candidate name server
+     * @param rttNanos  observed round-trip time
+     */
+    private static void markSuccess(final DnsUpstream candidate, final long rttNanos) {
+        HEALTH.compute(healthKey(candidate), (key, state) -> new HealthState(0L, 0, ewmaRttNanos(state, rttNanos)));
+    }
+
+    /**
+     * Races a single healthy or failed candidate group.
+     *
+     * @param candidates candidate group
+     * @param request    DNS request wire bytes
+     * @param budget     retry budget available to this group
+     * @return race result
+     */
+    private static RaceGroup raceGroup(
+            final List<DnsUpstream> candidates,
+            final byte[] request,
+            final DnsRetryBudget budget) {
+        final ExecutorService executor = Executors.newFixedThreadPool(candidates.size(), threadFactory());
+        final ExecutorCompletionService<RaceResult> completion = new ExecutorCompletionService<>(executor);
+        final ArrayList<Future<RaceResult>> futures = new ArrayList<>(candidates.size());
+        DnsRetryBudget cursor = budget;
+        try {
+            for (final DnsUpstream candidate : candidates) {
+                if (cursor.exhausted()) {
+                    break;
+                }
+                final DnsRetryBudget.Attempt attempt = cursor.reserve(candidate.timeout());
+                cursor = attempt.budget();
+                markProbe(candidate, attempt.timeout());
+                futures.add(completion.submit(task(candidate, request, attempt.timeout())));
+            }
+            if (futures.isEmpty()) {
+                return new RaceGroup(RaceResult.failure(null), cursor);
+            }
+            RaceResult failure = RaceResult.failure(null);
+            for (int remaining = 0; remaining < futures.size(); remaining++) {
+                final RaceResult result = take(completion);
+                if (result.success()) {
+                    cancel(futures);
+                    return new RaceGroup(result, cursor);
+                }
+                failure = failure.merge(result);
+            }
+            return new RaceGroup(failure, cursor);
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    /**
+     * Returns the observed EWMA round-trip time for a candidate.
+     *
+     * @param candidate candidate name server
+     * @return EWMA round-trip time in nanoseconds
+     */
+    private static long rttNanos(final DnsUpstream candidate) {
+        final HealthState state = HEALTH.get(healthKey(candidate));
+        return state == null ? Long.MAX_VALUE : state.rttNanos;
+    }
+
+    /**
+     * Builds a SERVFAIL response for an exhausted race.
+     *
+     * @param query decoded DNS query
+     * @return SERVFAIL response wire bytes
+     */
+    private static byte[] servfail(final DnsQuery query) {
+        return DnsCodec.encodeResponse(DnsResponse.empty(query, DnsResponseCode.SERVFAIL, false));
+    }
+
+    /**
+     * Waits for the next completed race task.
+     *
+     * @param completion completion service
+     * @return completed race result
+     */
+    private static RaceResult take(final ExecutorCompletionService<RaceResult> completion) {
+        try {
+            return completion.take().get();
+        } catch (final InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return RaceResult.failure(new SocketException("DNS name-server race was interrupted", e));
+        } catch (final ExecutionException e) {
+            return RaceResult.failure(new SocketException("DNS name-server race task failed", e));
+        }
+    }
+
+    /**
+     * Creates one callable candidate race task.
+     *
+     * @param candidate candidate name server
+     * @param request   DNS request wire bytes
+     * @param timeout   effective request timeout
+     * @return callable race task
+     */
+    private static Callable<RaceResult> task(
+            final DnsUpstream candidate,
+            final byte[] request,
+            final Duration timeout) {
+        return () -> {
+            final long started = System.nanoTime();
+            try {
+                final byte[] response = new DnsForwarder(List.of(candidate))
+                        .forward(request, DnsRetryBudget.singleAttempt(timeout));
+                validateResponse(response);
+                markSuccess(candidate, System.nanoTime() - started);
+                return RaceResult.success(response);
+            } catch (final RuntimeException e) {
+                markFailure(candidate);
+                return RaceResult.failure(e);
+            }
+        };
+    }
+
+    /**
+     * Creates a daemon thread factory for one race.
+     *
+     * @return thread factory
+     */
+    private static ThreadFactory threadFactory() {
+        final AtomicInteger cursor = new AtomicInteger();
+        return task -> {
+            final Thread thread = new Thread(task, "fabric-dns-racer-" + cursor.incrementAndGet());
+            thread.setDaemon(true);
+            return thread;
+        };
+    }
+
+    /**
+     * Validates that a candidate response is legal for racing.
+     *
+     * @param response DNS response wire bytes
+     */
+    private static void validateResponse(final byte[] response) {
+        if (response == null || response.length == 0 || response.length > DnsCodec.MAX_MESSAGE_BYTES) {
+            throw new SocketException("DNS name-server returned an invalid response length");
+        }
+        final DnsDecodedResponse decoded = DnsCodec.decodeResponse(response);
+        if (decoded.responseCode() == DnsResponseCode.SERVFAIL) {
+            throw new SocketException("DNS name-server returned SERVFAIL");
+        }
     }
 
     /**
@@ -470,21 +470,21 @@ public class DnsNameServerRacer {
         }
 
         /**
-         * Returns whether the name server is currently healthy.
-         *
-         * @return true when the name server is healthy
-         */
-        public boolean healthy() {
-            return healthy;
-        }
-
-        /**
          * Returns the consecutive failure count.
          *
          * @return consecutive failures
          */
         public int consecutiveFailures() {
             return consecutiveFailures;
+        }
+
+        /**
+         * Returns whether the name server is currently healthy.
+         *
+         * @return true when the name server is healthy
+         */
+        public boolean healthy() {
+            return healthy;
         }
 
         /**
@@ -566,21 +566,21 @@ public class DnsNameServerRacer {
         }
 
         /**
-         * Returns a defensive copy of response wire bytes.
-         *
-         * @return response wire bytes
-         */
-        public byte[] response() {
-            return response.clone();
-        }
-
-        /**
          * Returns remaining retry budget.
          *
          * @return remaining budget
          */
         public DnsRetryBudget budget() {
             return budget;
+        }
+
+        /**
+         * Returns a defensive copy of response wire bytes.
+         *
+         * @return response wire bytes
+         */
+        public byte[] response() {
+            return response.clone();
         }
 
     }
@@ -618,21 +618,21 @@ public class DnsNameServerRacer {
         }
 
         /**
-         * Returns the internal race result.
-         *
-         * @return race result
-         */
-        private RaceResult result() {
-            return result;
-        }
-
-        /**
          * Returns remaining retry budget.
          *
          * @return remaining budget
          */
         private DnsRetryBudget budget() {
             return budget;
+        }
+
+        /**
+         * Returns the internal race result.
+         *
+         * @return race result
+         */
+        private RaceResult result() {
+            return result;
         }
 
     }
@@ -664,16 +664,6 @@ public class DnsNameServerRacer {
         }
 
         /**
-         * Creates a successful race result.
-         *
-         * @param response response bytes
-         * @return successful result
-         */
-        private static RaceResult success(final byte[] response) {
-            return new RaceResult(response, null);
-        }
-
-        /**
          * Creates a failed race result.
          *
          * @param failure failure cause
@@ -681,24 +671,6 @@ public class DnsNameServerRacer {
          */
         private static RaceResult failure(final RuntimeException failure) {
             return new RaceResult(null, failure);
-        }
-
-        /**
-         * Returns whether this result succeeded.
-         *
-         * @return true when response bytes are present
-         */
-        private boolean success() {
-            return response != null;
-        }
-
-        /**
-         * Returns a defensive copy of response bytes.
-         *
-         * @return response bytes
-         */
-        private byte[] response() {
-            return response.clone();
         }
 
         /**
@@ -715,6 +687,34 @@ public class DnsNameServerRacer {
                 failure.addSuppressed(other.failure);
             }
             return this;
+        }
+
+        /**
+         * Returns a defensive copy of response bytes.
+         *
+         * @return response bytes
+         */
+        private byte[] response() {
+            return response.clone();
+        }
+
+        /**
+         * Creates a successful race result.
+         *
+         * @param response response bytes
+         * @return successful result
+         */
+        private static RaceResult success(final byte[] response) {
+            return new RaceResult(response, null);
+        }
+
+        /**
+         * Returns whether this result succeeded.
+         *
+         * @return true when response bytes are present
+         */
+        private boolean success() {
+            return response != null;
         }
 
     }

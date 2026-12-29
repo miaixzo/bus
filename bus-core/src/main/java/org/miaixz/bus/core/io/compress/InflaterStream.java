@@ -85,6 +85,47 @@ public class InflaterStream extends InputStream {
     }
 
     /**
+     * Returns an estimate of the number of bytes that can be read from the underlying stream without blocking.
+     *
+     * @return An estimate of the number of bytes that can be read without blocking.
+     * @throws IOException If an I/O error occurs.
+     */
+    @Override
+    public int available() throws IOException {
+        return in.available();
+    }
+
+    /**
+     * Closes the underlying stream and releases any system resources associated with it.
+     *
+     * @throws IOException If an I/O error occurs.
+     */
+    @Override
+    public void close() throws IOException {
+        in.close();
+    }
+
+    /**
+     * Marks the current position in the underlying stream.
+     *
+     * @param readLimit The maximum limit of bytes that can be read before the mark position becomes invalid.
+     */
+    @Override
+    public void mark(final int readLimit) {
+        in.mark(readLimit);
+    }
+
+    /**
+     * Tests if the underlying stream supports the mark and reset methods.
+     *
+     * @return {@code true} if the stream supports mark/reset, {@code false} otherwise.
+     */
+    @Override
+    public boolean markSupported() {
+        return in.markSupported();
+    }
+
+    /**
      * Reads the next byte of data from the underlying stream.
      *
      * @return The next byte of data, or {@code -1} if the end of the stream is reached.
@@ -122,39 +163,6 @@ public class InflaterStream extends InputStream {
     }
 
     /**
-     * Skips over and discards {@code n} bytes of data from the underlying stream.
-     *
-     * @param n The number of bytes to skip.
-     * @return The actual number of bytes skipped.
-     * @throws IOException If an I/O error occurs.
-     */
-    @Override
-    public long skip(final long n) throws IOException {
-        return in.skip(n);
-    }
-
-    /**
-     * Returns an estimate of the number of bytes that can be read from the underlying stream without blocking.
-     *
-     * @return An estimate of the number of bytes that can be read without blocking.
-     * @throws IOException If an I/O error occurs.
-     */
-    @Override
-    public int available() throws IOException {
-        return in.available();
-    }
-
-    /**
-     * Marks the current position in the underlying stream.
-     *
-     * @param readLimit The maximum limit of bytes that can be read before the mark position becomes invalid.
-     */
-    @Override
-    public void mark(final int readLimit) {
-        in.mark(readLimit);
-    }
-
-    /**
      * Repositions the underlying stream to the position at the time the mark method was last called.
      *
      * @throws IOException If the stream has not been marked or if the mark has been invalidated.
@@ -165,23 +173,15 @@ public class InflaterStream extends InputStream {
     }
 
     /**
-     * Tests if the underlying stream supports the mark and reset methods.
+     * Skips over and discards {@code n} bytes of data from the underlying stream.
      *
-     * @return {@code true} if the stream supports mark/reset, {@code false} otherwise.
-     */
-    @Override
-    public boolean markSupported() {
-        return in.markSupported();
-    }
-
-    /**
-     * Closes the underlying stream and releases any system resources associated with it.
-     *
+     * @param n The number of bytes to skip.
+     * @return The actual number of bytes skipped.
      * @throws IOException If an I/O error occurs.
      */
     @Override
-    public void close() throws IOException {
-        in.close();
+    public long skip(final long n) throws IOException {
+        return in.skip(n);
     }
 
 }

@@ -71,17 +71,72 @@ public class JPEGHeader {
     }
 
     /**
-     * Executes the next marker operation.
+     * Gets the transfer syntax uid.
      *
-     * @param data the data.
-     * @param from the from.
+     * @return the transfer syntax uid.
+     */
+    public String getTransferSyntaxUID() {
+        int sofOffset = offsetSOF();
+        if (sofOffset == -1)
+            return null;
+
+        switch (data[sofOffset] & 255) {
+            case JPEG.SOF0:
+                return UID.JPEGBaseline8Bit.uid;
+
+            case JPEG.SOF1:
+                return UID.JPEGExtended12Bit.uid;
+
+            case JPEG.SOF2:
+                return UID.JPEGFullProgressionNonHierarchical1012.uid;
+
+            case JPEG.SOF3:
+                return ss() == 1 ? UID.JPEGLosslessSV1.uid : UID.JPEGLossless.uid;
+
+            case JPEG.SOF55:
+                return ss() == 0 ? UID.JPEGLSLossless.uid : UID.JPEGLSNearLossless.uid;
+        }
+        return null;
+    }
+
+    /**
+     * Executes the marker operation.
+     *
+     * @param index the index.
      * @return the operation result.
      */
-    private static int nextMarker(byte[] data, int from) {
-        for (int i = from + 1; i < data.length; i++) {
-            if (data[i - 1] == -1 && data[i] != -1 && data[i] != 0) {
-                return i;
-            }
+    public int marker(int index) {
+        return data[offsets[index]] & 255;
+    }
+
+    /**
+     * Executes the number of markers operation.
+     *
+     * @return the operation result.
+     */
+    public int numberOfMarkers() {
+        return offsets.length;
+    }
+
+    /**
+     * Executes the offset operation.
+     *
+     * @param index the index.
+     * @return the operation result.
+     */
+    public int offset(int index) {
+        return offsets[index];
+    }
+
+    /**
+     * Executes the offset after app operation.
+     *
+     * @return the operation result.
+     */
+    public int offsetAfterAPP() {
+        for (int i = 1; i < offsets.length; i++) {
+            if (!JPEG.isAPP(marker(i)))
+                return offsets[i];
         }
         return -1;
     }
@@ -111,48 +166,6 @@ public class JPEGHeader {
                 return offsets[i];
         }
         return -1;
-    }
-
-    /**
-     * Executes the offset after app operation.
-     *
-     * @return the operation result.
-     */
-    public int offsetAfterAPP() {
-        for (int i = 1; i < offsets.length; i++) {
-            if (!JPEG.isAPP(marker(i)))
-                return offsets[i];
-        }
-        return -1;
-    }
-
-    /**
-     * Executes the offset operation.
-     *
-     * @param index the index.
-     * @return the operation result.
-     */
-    public int offset(int index) {
-        return offsets[index];
-    }
-
-    /**
-     * Executes the marker operation.
-     *
-     * @param index the index.
-     * @return the operation result.
-     */
-    public int marker(int index) {
-        return data[offsets[index]] & 255;
-    }
-
-    /**
-     * Executes the number of markers operation.
-     *
-     * @return the operation result.
-     */
-    public int numberOfMarkers() {
-        return offsets.length;
     }
 
     /**
@@ -196,32 +209,19 @@ public class JPEGHeader {
     }
 
     /**
-     * Gets the transfer syntax uid.
+     * Executes the next marker operation.
      *
-     * @return the transfer syntax uid.
+     * @param data the data.
+     * @param from the from.
+     * @return the operation result.
      */
-    public String getTransferSyntaxUID() {
-        int sofOffset = offsetSOF();
-        if (sofOffset == -1)
-            return null;
-
-        switch (data[sofOffset] & 255) {
-            case JPEG.SOF0:
-                return UID.JPEGBaseline8Bit.uid;
-
-            case JPEG.SOF1:
-                return UID.JPEGExtended12Bit.uid;
-
-            case JPEG.SOF2:
-                return UID.JPEGFullProgressionNonHierarchical1012.uid;
-
-            case JPEG.SOF3:
-                return ss() == 1 ? UID.JPEGLosslessSV1.uid : UID.JPEGLossless.uid;
-
-            case JPEG.SOF55:
-                return ss() == 0 ? UID.JPEGLSLossless.uid : UID.JPEGLSNearLossless.uid;
+    private static int nextMarker(byte[] data, int from) {
+        for (int i = from + 1; i < data.length; i++) {
+            if (data[i - 1] == -1 && data[i] != -1 && data[i] != 0) {
+                return i;
+            }
         }
-        return null;
+        return -1;
     }
 
     /**

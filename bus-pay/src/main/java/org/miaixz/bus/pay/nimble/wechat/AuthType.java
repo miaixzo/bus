@@ -64,6 +64,15 @@ public enum AuthType {
     }
 
     /**
+     * Gets the platform certificate algorithm identifier.
+     *
+     * @return The certificate algorithm identifier.
+     */
+    public String getCert() {
+        return this.cert;
+    }
+
+    /**
      * Gets the authorization type code.
      *
      * @return The authorization type code.
@@ -79,15 +88,6 @@ public enum AuthType {
      */
     public String getDesc() {
         return this.desc;
-    }
-
-    /**
-     * Gets the platform certificate algorithm identifier.
-     *
-     * @return The certificate algorithm identifier.
-     */
-    public String getCert() {
-        return this.cert;
     }
 
 }

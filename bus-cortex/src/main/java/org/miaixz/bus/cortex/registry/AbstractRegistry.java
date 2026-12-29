@@ -98,35 +98,6 @@ public abstract class AbstractRegistry<T extends Assets> implements org.miaixz.b
     }
 
     /**
-     * Persists an entry to the cache with its configured TTL.
-     *
-     * @param entry entry to register
-     */
-    @Override
-    public void register(T entry) {
-        RegistryIdentity.normalize(entry, registryType);
-        long ttl = entry.getTtl() > 0 ? entry.getTtl() : 3600_000L;
-        String key = keying.key(Keying.RegistrySpec.entry(entry.getTenant_id(), registryType, entry.getId()));
-        Logger.debug(
-                true,
-                "Cortex",
-                "Registry entry write requested: type={}, tenantId={}, id={}, ttlMs={}",
-                registryType,
-                entry.getTenant_id(),
-                entry.getId(),
-                ttl);
-        cacheX.write(key, JsonKit.toJsonString(entry), ttl);
-        Logger.debug(
-                false,
-                "Cortex",
-                "Registry entry write completed: type={}, tenantId={}, id={}, key={}",
-                registryType,
-                entry.getTenant_id(),
-                entry.getId(),
-                key);
-    }
-
-    /**
      * Removes an API entry globally or an MCP/Prompt entry within its explicit tenant.
      *
      * @param tenantId explicit MCP/Prompt storage tenant, ignored for API
@@ -209,20 +180,44 @@ public abstract class AbstractRegistry<T extends Assets> implements org.miaixz.b
     }
 
     /**
-     * Tests asset coordinates and labels against normalized registry query criteria. Runtime instance state and
-     * store-specific visibility rules remain the responsibility of their existing owners.
+     * Persists an entry to the cache with its configured TTL.
      *
-     * @param entry asset to test
-     * @param query normalized registry query
-     * @return whether every supplied asset constraint matches
+     * @param entry entry to register
      */
-    protected boolean matches(T entry, RegistryQuery query) {
-        return entry != null && Objects.equals(query.getType().key(), entry.getType())
-                && (query.getId() == null || Objects.equals(query.getId(), entry.getId()))
-                && (query.getApp_id() == null || Objects.equals(query.getApp_id(), entry.getApp_id()))
-                && (query.getMethod() == null || Objects.equals(query.getMethod(), entry.getMethod()))
-                && (query.getVersion() == null || Objects.equals(query.getVersion(), entry.getVersion()))
-                && MetadataMatcher.matches(entry, query.getLabels(), query.getSelectors());
+    @Override
+    public void register(T entry) {
+        RegistryIdentity.normalize(entry, registryType);
+        long ttl = entry.getTtl() > 0 ? entry.getTtl() : 3600_000L;
+        String key = keying.key(Keying.RegistrySpec.entry(entry.getTenant_id(), registryType, entry.getId()));
+        Logger.debug(
+                true,
+                "Cortex",
+                "Registry entry write requested: type={}, tenantId={}, id={}, ttlMs={}",
+                registryType,
+                entry.getTenant_id(),
+                entry.getId(),
+                ttl);
+        cacheX.write(key, JsonKit.toJsonString(entry), ttl);
+        Logger.debug(
+                false,
+                "Cortex",
+                "Registry entry write completed: type={}, tenantId={}, id={}, key={}",
+                registryType,
+                entry.getTenant_id(),
+                entry.getId(),
+                key);
+    }
+
+    /**
+     * Cancels a watch subscription by ID.
+     *
+     * @param watch_id watch identifier previously returned by {@link #watch}
+     */
+    @Override
+    public void unwatch(String watch_id) {
+        Logger.info(true, "Cortex", "Registry unwatch requested: type={}, watchId={}", registryType, watch_id);
+        watchManager.remove(watch_id);
+        Logger.info(false, "Cortex", "Registry unwatch completed: type={}, watchId={}", registryType, watch_id);
     }
 
     /**
@@ -255,18 +250,6 @@ public abstract class AbstractRegistry<T extends Assets> implements org.miaixz.b
     }
 
     /**
-     * Cancels a watch subscription by ID.
-     *
-     * @param watch_id watch identifier previously returned by {@link #watch}
-     */
-    @Override
-    public void unwatch(String watch_id) {
-        Logger.info(true, "Cortex", "Registry unwatch requested: type={}, watchId={}", registryType, watch_id);
-        watchManager.remove(watch_id);
-        Logger.info(false, "Cortex", "Registry unwatch completed: type={}, watchId={}", registryType, watch_id);
-    }
-
-    /**
      * Deserializes a raw cache value into the managed asset type.
      *
      * @param raw raw cache value (String JSON or typed object)
@@ -283,6 +266,23 @@ public abstract class AbstractRegistry<T extends Assets> implements org.miaixz.b
             return type.cast(raw);
         }
         return JsonKit.toPojo(JsonKit.toJsonString(raw), type);
+    }
+
+    /**
+     * Tests asset coordinates and labels against normalized registry query criteria. Runtime instance state and
+     * store-specific visibility rules remain the responsibility of their existing owners.
+     *
+     * @param entry asset to test
+     * @param query normalized registry query
+     * @return whether every supplied asset constraint matches
+     */
+    protected boolean matches(T entry, RegistryQuery query) {
+        return entry != null && Objects.equals(query.getType().key(), entry.getType())
+                && (query.getId() == null || Objects.equals(query.getId(), entry.getId()))
+                && (query.getApp_id() == null || Objects.equals(query.getApp_id(), entry.getApp_id()))
+                && (query.getMethod() == null || Objects.equals(query.getMethod(), entry.getMethod()))
+                && (query.getVersion() == null || Objects.equals(query.getVersion(), entry.getVersion()))
+                && MetadataMatcher.matches(entry, query.getLabels(), query.getSelectors());
     }
 
 }

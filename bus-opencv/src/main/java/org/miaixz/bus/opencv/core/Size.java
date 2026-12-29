@@ -78,27 +78,21 @@ public class Size {
     }
 
     /**
-     * Updates this object from the supplied values.
-     *
-     * @param vals dimensions in the order width, height; null or missing entries are interpreted as zero
-     */
-    public void set(double[] vals) {
-        if (vals != null) {
-            width = vals.length > 0 ? vals[0] : 0;
-            height = vals.length > 1 ? vals[1] : 0;
-        } else {
-            width = 0;
-            height = 0;
-        }
-    }
-
-    /**
      * Returns the area represented by this size or rectangle.
      *
      * @return width multiplied by height
      */
     public double area() {
         return width * height;
+    }
+
+    /**
+     * Returns an independent value copy of this object.
+     *
+     * @return an independent {@code Size} value with copies of this object's components
+     */
+    public Size clone() {
+        return new Size(width, height);
     }
 
     /**
@@ -111,12 +105,19 @@ public class Size {
     }
 
     /**
-     * Returns an independent value copy of this object.
+     * Compares this value with another object for value equality.
      *
-     * @return an independent {@code Size} value with copies of this object's components
+     * @param obj object to compare, including null or a different Java type
+     * @return true if the objects have equal values; false otherwise
      */
-    public Size clone() {
-        return new Size(width, height);
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj)
+            return true;
+        if (!(obj instanceof Size))
+            return false;
+        Size it = (Size) obj;
+        return width == it.width && height == it.height;
     }
 
     /**
@@ -137,19 +138,18 @@ public class Size {
     }
 
     /**
-     * Compares this value with another object for value equality.
+     * Updates this object from the supplied values.
      *
-     * @param obj object to compare, including null or a different Java type
-     * @return true if the objects have equal values; false otherwise
+     * @param vals dimensions in the order width, height; null or missing entries are interpreted as zero
      */
-    @Override
-    public boolean equals(Object obj) {
-        if (this == obj)
-            return true;
-        if (!(obj instanceof Size))
-            return false;
-        Size it = (Size) obj;
-        return width == it.width && height == it.height;
+    public void set(double[] vals) {
+        if (vals != null) {
+            width = vals.length > 0 ? vals[0] : 0;
+            height = vals.length > 1 ? vals[1] : 0;
+        } else {
+            width = 0;
+            height = 0;
+        }
     }
 
     /**

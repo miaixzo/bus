@@ -63,15 +63,6 @@ final class SolarisGlobalMemory extends AbstractGlobalMemory {
     private final SupplierX<VirtualMemory> vm = Memoizer.memoize(this::createVirtualMemory);
 
     /**
-     * Queries the page size.
-     *
-     * @return the query page size result
-     */
-    private static long queryPageSize() {
-        return Parsing.parseLongOrDefault(Executor.getFirstAnswer("pagesize"), 4096L);
-    }
-
-    /**
      * Returns the available.
      *
      * @return the get available result
@@ -79,16 +70,6 @@ final class SolarisGlobalMemory extends AbstractGlobalMemory {
     @Override
     public long getAvailable() {
         return availTotal.get().getLeft() * getPageSize();
-    }
-
-    /**
-     * Returns the total.
-     *
-     * @return the get total result
-     */
-    @Override
-    public long getTotal() {
-        return availTotal.get().getRight() * getPageSize();
     }
 
     /**
@@ -102,16 +83,6 @@ final class SolarisGlobalMemory extends AbstractGlobalMemory {
     }
 
     /**
-     * Returns the virtual memory.
-     *
-     * @return the get virtual memory result
-     */
-    @Override
-    public VirtualMemory getVirtualMemory() {
-        return vm.get();
-    }
-
-    /**
      * Returns installed SMBIOS memory modules. Systems without SMBIOS, including SPARC, return an empty list.
      *
      * @return The installed memory modules.
@@ -119,6 +90,26 @@ final class SolarisGlobalMemory extends AbstractGlobalMemory {
     @Override
     public List<PhysicalMemory> getPhysicalMemory() {
         return parseSmbiosMemoryDevices(Executor.runNative("smbios -t SMB_TYPE_MEMDEVICE"));
+    }
+
+    /**
+     * Returns the total.
+     *
+     * @return the get total result
+     */
+    @Override
+    public long getTotal() {
+        return availTotal.get().getRight() * getPageSize();
+    }
+
+    /**
+     * Returns the virtual memory.
+     *
+     * @return the get virtual memory result
+     */
+    @Override
+    public VirtualMemory getVirtualMemory() {
+        return vm.get();
     }
 
     /**
@@ -184,6 +175,15 @@ final class SolarisGlobalMemory extends AbstractGlobalMemory {
      */
     private VirtualMemory createVirtualMemory() {
         return new SolarisVirtualMemory(this);
+    }
+
+    /**
+     * Queries the page size.
+     *
+     * @return the query page size result
+     */
+    private static long queryPageSize() {
+        return Parsing.parseLongOrDefault(Executor.getFirstAnswer("pagesize"), 4096L);
     }
 
 }

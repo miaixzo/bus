@@ -126,103 +126,6 @@ public class StopWatch {
     }
 
     /**
-     * Creates a new StopWatch instance.
-     *
-     * @return A new StopWatch instance.
-     */
-    public static StopWatch of() {
-        return new StopWatch();
-    }
-
-    /**
-     * Creates a new StopWatch instance with a given ID.
-     *
-     * @param id A unique ID to identify the StopWatch.
-     * @return A new StopWatch instance.
-     */
-    public static StopWatch of(final String id) {
-        return new StopWatch(id);
-    }
-
-    /**
-     * Gets the ID of this StopWatch, used to distinguish between multiple StopWatch objects.
-     *
-     * @return The ID. Defaults to an empty string if not specified.
-     * @see #StopWatch(String)
-     */
-    public String getId() {
-        return this.id;
-    }
-
-    /**
-     * Sets whether to keep the task list after stopping. {@code false} means tasks are not retained after stopping.
-     *
-     * @param keepTaskList Whether to keep the task list.
-     */
-    public void setKeepTaskList(final boolean keepTaskList) {
-        if (keepTaskList) {
-            if (null == this.taskList) {
-                this.taskList = new ArrayList<>();
-            }
-        } else {
-            this.taskList = null;
-        }
-    }
-
-    /**
-     * Starts a new task with a default name (empty string).
-     *
-     * @throws IllegalStateException if a previous task has not been stopped.
-     */
-    public void start() throws IllegalStateException {
-        start(Normal.EMPTY);
-    }
-
-    /**
-     * Starts a new task with the specified name.
-     *
-     * @param taskName The name of the new task to start.
-     * @throws IllegalStateException if a previous task has not been stopped.
-     */
-    public void start(final String taskName) throws IllegalStateException {
-        if (null != this.currentTaskName) {
-            throw new IllegalStateException("Can't start StopWatch: it's already running");
-        }
-        this.currentTaskName = taskName;
-        this.startTimeNanos = System.nanoTime();
-    }
-
-    /**
-     * Stops the current running task.
-     *
-     * @throws IllegalStateException if no task is currently running.
-     */
-    public void stop() throws IllegalStateException {
-        if (null == this.currentTaskName) {
-            throw new IllegalStateException("Can't stop StopWatch: it's not running");
-        }
-
-        final long lastTime = Math.max(System.nanoTime() - this.startTimeNanos, 0);
-        this.totalTimeNanos += lastTime;
-        this.lastTaskInfo = new TaskInfo(this.currentTaskName, lastTime);
-        if (null != this.taskList) {
-            this.taskList.add(this.lastTaskInfo);
-        }
-        ++this.taskCount;
-        this.currentTaskName = null;
-    }
-
-    /**
-     * Checks if there is a task currently running.
-     *
-     * @return {@code true} if a task is running, {@code false} otherwise.
-     * @see #currentTaskName()
-     */
-    public boolean isRunning() {
-        return (this.currentTaskName != null);
-    }
-
-    /**
      * Gets the name of the current running task.
      *
      * @return The name of the current task, or {@code null} if no task is running.
@@ -233,42 +136,13 @@ public class StopWatch {
     }
 
     /**
-     * Gets the elapsed time of the last task in nanoseconds.
+     * Gets the ID of this StopWatch, used to distinguish between multiple StopWatch objects.
      *
-     * @return The elapsed time of the last task in nanoseconds.
-     * @throws IllegalStateException if no tasks have been run.
+     * @return The ID. Defaults to an empty string if not specified.
+     * @see #StopWatch(String)
      */
-    public long getLastTaskTimeNanos() throws IllegalStateException {
-        if (this.lastTaskInfo == null) {
-            throw new IllegalStateException("No tasks run: can't get last task interval");
-        }
-        return this.lastTaskInfo.getTimeNanos();
-    }
-
-    /**
-     * Gets the elapsed time of the last task in milliseconds.
-     *
-     * @return The elapsed time of the last task in milliseconds.
-     * @throws IllegalStateException if no tasks have been run.
-     */
-    public long getLastTaskTimeMillis() throws IllegalStateException {
-        if (this.lastTaskInfo == null) {
-            throw new IllegalStateException("No tasks run: can't get last task interval");
-        }
-        return this.lastTaskInfo.getTimeMillis();
-    }
-
-    /**
-     * Gets the name of the last completed task.
-     *
-     * @return The name of the last task.
-     * @throws IllegalStateException if no tasks have been run.
-     */
-    public String getLastTaskName() throws IllegalStateException {
-        if (this.lastTaskInfo == null) {
-            throw new IllegalStateException("No tasks run: can't get last task name");
-        }
-        return this.lastTaskInfo.getTaskName();
+    public String getId() {
+        return this.id;
     }
 
     /**
@@ -285,56 +159,42 @@ public class StopWatch {
     }
 
     /**
-     * Gets the total elapsed time of all tasks.
+     * Gets the name of the last completed task.
      *
-     * @param unit The time unit to return the total time in. {@code null} defaults to {@link TimeUnit#NANOSECONDS}.
-     * @return The total elapsed time.
+     * @return The name of the last task.
+     * @throws IllegalStateException if no tasks have been run.
      */
-    public long getTotal(final TimeUnit unit) {
-        return unit.convert(this.totalTimeNanos, TimeUnit.NANOSECONDS);
+    public String getLastTaskName() throws IllegalStateException {
+        if (this.lastTaskInfo == null) {
+            throw new IllegalStateException("No tasks run: can't get last task name");
+        }
+        return this.lastTaskInfo.getTaskName();
     }
 
     /**
-     * Gets the total elapsed time of all tasks in nanoseconds.
+     * Gets the elapsed time of the last task in milliseconds.
      *
-     * @return The total elapsed time of all tasks in nanoseconds.
-     * @see #getTotalTimeMillis()
-     * @see #getTotalTimeSeconds()
+     * @return The elapsed time of the last task in milliseconds.
+     * @throws IllegalStateException if no tasks have been run.
      */
-    public long getTotalTimeNanos() {
-        return this.totalTimeNanos;
+    public long getLastTaskTimeMillis() throws IllegalStateException {
+        if (this.lastTaskInfo == null) {
+            throw new IllegalStateException("No tasks run: can't get last task interval");
+        }
+        return this.lastTaskInfo.getTimeMillis();
     }
 
     /**
-     * Gets the total elapsed time of all tasks in milliseconds.
+     * Gets the elapsed time of the last task in nanoseconds.
      *
-     * @return The total elapsed time of all tasks in milliseconds.
-     * @see #getTotalTimeNanos()
-     * @see #getTotalTimeSeconds()
+     * @return The elapsed time of the last task in nanoseconds.
+     * @throws IllegalStateException if no tasks have been run.
      */
-    public long getTotalTimeMillis() {
-        return getTotal(TimeUnit.MILLISECONDS);
-    }
-
-    /**
-     * Gets the total elapsed time of all tasks in seconds.
-     *
-     * @return The total elapsed time of all tasks in seconds.
-     * @see #getTotalTimeNanos()
-     * @see #getTotalTimeMillis()
-     */
-    public double getTotalTimeSeconds() {
-        return DateKit.nanosToSeconds(this.totalTimeNanos);
-    }
-
-    /**
-     * Gets the elapsed time from start to now (in milliseconds), formatted as: XX days XX hours XX minutes XX seconds
-     * XX milliseconds.
-     *
-     * @return The elapsed time from start to now (in milliseconds).
-     */
-    public String getTotalTimePretty() {
-        return DateKit.formatBetween(getTotalTimeMillis());
+    public long getLastTaskTimeNanos() throws IllegalStateException {
+        if (this.lastTaskInfo == null) {
+            throw new IllegalStateException("No tasks run: can't get last task interval");
+        }
+        return this.lastTaskInfo.getTimeNanos();
     }
 
     /**
@@ -361,34 +221,85 @@ public class StopWatch {
     }
 
     /**
-     * Generates a short summary of the StopWatch, similar to:
+     * Gets the total elapsed time of all tasks.
      *
-     * <pre>
-     *     StopWatch '[id]': running time = [total] ns
-     * </pre>
-     *
-     * @return A short summary string.
+     * @param unit The time unit to return the total time in. {@code null} defaults to {@link TimeUnit#NANOSECONDS}.
+     * @return The total elapsed time.
      */
-    public String shortSummary() {
-        return shortSummary(null);
+    public long getTotal(final TimeUnit unit) {
+        return unit.convert(this.totalTimeNanos, TimeUnit.NANOSECONDS);
     }
 
     /**
-     * Generates a short summary of the StopWatch, similar to:
+     * Gets the total elapsed time of all tasks in milliseconds.
      *
-     * <pre>
-     *     StopWatch '[id]': running time = [total] [unit]
-     * </pre>
-     *
-     * @param unit The time unit. {@code null} defaults to {@link TimeUnit#NANOSECONDS}.
-     * @return A short summary string.
+     * @return The total elapsed time of all tasks in milliseconds.
+     * @see #getTotalTimeNanos()
+     * @see #getTotalTimeSeconds()
      */
-    public String shortSummary(TimeUnit unit) {
-        if (null == unit) {
-            unit = TimeUnit.NANOSECONDS;
-        }
-        return StringKit
-                .format("StopWatch '{}': running time = {} {}", this.id, getTotal(unit), DateKit.getShortName(unit));
+    public long getTotalTimeMillis() {
+        return getTotal(TimeUnit.MILLISECONDS);
+    }
+
+    /**
+     * Gets the total elapsed time of all tasks in nanoseconds.
+     *
+     * @return The total elapsed time of all tasks in nanoseconds.
+     * @see #getTotalTimeMillis()
+     * @see #getTotalTimeSeconds()
+     */
+    public long getTotalTimeNanos() {
+        return this.totalTimeNanos;
+    }
+
+    /**
+     * Gets the elapsed time from start to now (in milliseconds), formatted as: XX days XX hours XX minutes XX seconds
+     * XX milliseconds.
+     *
+     * @return The elapsed time from start to now (in milliseconds).
+     */
+    public String getTotalTimePretty() {
+        return DateKit.formatBetween(getTotalTimeMillis());
+    }
+
+    /**
+     * Gets the total elapsed time of all tasks in seconds.
+     *
+     * @return The total elapsed time of all tasks in seconds.
+     * @see #getTotalTimeNanos()
+     * @see #getTotalTimeMillis()
+     */
+    public double getTotalTimeSeconds() {
+        return DateKit.nanosToSeconds(this.totalTimeNanos);
+    }
+
+    /**
+     * Checks if there is a task currently running.
+     *
+     * @return {@code true} if a task is running, {@code false} otherwise.
+     * @see #currentTaskName()
+     */
+    public boolean isRunning() {
+        return (this.currentTaskName != null);
+    }
+
+    /**
+     * Creates a new StopWatch instance.
+     *
+     * @return A new StopWatch instance.
+     */
+    public static StopWatch of() {
+        return new StopWatch();
+    }
+
+    /**
+     * Creates a new StopWatch instance with a given ID.
+     *
+     * @param id A unique ID to identify the StopWatch.
+     * @return A new StopWatch instance.
+     */
+    public static StopWatch of(final String id) {
+        return new StopWatch(id);
     }
 
     /**
@@ -443,6 +354,95 @@ public class StopWatch {
             }
         }
         return sb.toString();
+    }
+
+    /**
+     * Sets whether to keep the task list after stopping. {@code false} means tasks are not retained after stopping.
+     *
+     * @param keepTaskList Whether to keep the task list.
+     */
+    public void setKeepTaskList(final boolean keepTaskList) {
+        if (keepTaskList) {
+            if (null == this.taskList) {
+                this.taskList = new ArrayList<>();
+            }
+        } else {
+            this.taskList = null;
+        }
+    }
+
+    /**
+     * Generates a short summary of the StopWatch, similar to:
+     *
+     * <pre>
+     *     StopWatch '[id]': running time = [total] ns
+     * </pre>
+     *
+     * @return A short summary string.
+     */
+    public String shortSummary() {
+        return shortSummary(null);
+    }
+
+    /**
+     * Generates a short summary of the StopWatch, similar to:
+     *
+     * <pre>
+     *     StopWatch '[id]': running time = [total] [unit]
+     * </pre>
+     *
+     * @param unit The time unit. {@code null} defaults to {@link TimeUnit#NANOSECONDS}.
+     * @return A short summary string.
+     */
+    public String shortSummary(TimeUnit unit) {
+        if (null == unit) {
+            unit = TimeUnit.NANOSECONDS;
+        }
+        return StringKit
+                .format("StopWatch '{}': running time = {} {}", this.id, getTotal(unit), DateKit.getShortName(unit));
+    }
+
+    /**
+     * Starts a new task with a default name (empty string).
+     *
+     * @throws IllegalStateException if a previous task has not been stopped.
+     */
+    public void start() throws IllegalStateException {
+        start(Normal.EMPTY);
+    }
+
+    /**
+     * Starts a new task with the specified name.
+     *
+     * @param taskName The name of the new task to start.
+     * @throws IllegalStateException if a previous task has not been stopped.
+     */
+    public void start(final String taskName) throws IllegalStateException {
+        if (null != this.currentTaskName) {
+            throw new IllegalStateException("Can't start StopWatch: it's already running");
+        }
+        this.currentTaskName = taskName;
+        this.startTimeNanos = System.nanoTime();
+    }
+
+    /**
+     * Stops the current running task.
+     *
+     * @throws IllegalStateException if no task is currently running.
+     */
+    public void stop() throws IllegalStateException {
+        if (null == this.currentTaskName) {
+            throw new IllegalStateException("Can't stop StopWatch: it's not running");
+        }
+
+        final long lastTime = Math.max(System.nanoTime() - this.startTimeNanos, 0);
+        this.totalTimeNanos += lastTime;
+        this.lastTaskInfo = new TaskInfo(this.currentTaskName, lastTime);
+        if (null != this.taskList) {
+            this.taskList.add(this.lastTaskInfo);
+        }
+        ++this.taskCount;
+        this.currentTaskName = null;
     }
 
     /**
@@ -511,17 +511,6 @@ public class StopWatch {
         }
 
         /**
-         * Gets the elapsed time of the task in nanoseconds.
-         *
-         * @return The elapsed time of the task in nanoseconds.
-         * @see #getTimeMillis()
-         * @see #getTimeSeconds()
-         */
-        public long getTimeNanos() {
-            return this.timeNanos;
-        }
-
-        /**
          * Gets the elapsed time of the task in milliseconds.
          *
          * @return The elapsed time of the task in milliseconds.
@@ -530,6 +519,17 @@ public class StopWatch {
          */
         public long getTimeMillis() {
             return getTime(TimeUnit.MILLISECONDS);
+        }
+
+        /**
+         * Gets the elapsed time of the task in nanoseconds.
+         *
+         * @return The elapsed time of the task in nanoseconds.
+         * @see #getTimeMillis()
+         * @see #getTimeSeconds()
+         */
+        public long getTimeNanos() {
+            return this.timeNanos;
         }
 
         /**

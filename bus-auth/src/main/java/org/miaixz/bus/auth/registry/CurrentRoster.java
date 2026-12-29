@@ -53,13 +53,14 @@ public class CurrentRoster implements Roster {
     }
 
     /**
-     * Returns the complete snapshot from the current fixed Roster.
+     * Returns enabled Sources owned by one Provider from a single current fixed Roster.
      *
-     * @return current complete Blueprint snapshot
+     * @param providerId owning Provider identifier
+     * @return immutable enabled Source entries
      */
     @Override
-    public Roster.Snapshot snapshot() {
-        return current.get().snapshot();
+    public List<Blueprint.SourceEntry> enabledSources(final String providerId) {
+        return current.get().enabledSources(providerId);
     }
 
     /**
@@ -73,6 +74,16 @@ public class CurrentRoster implements Roster {
     }
 
     /**
+     * Returns the complete snapshot from the current fixed Roster.
+     *
+     * @return current complete Blueprint snapshot
+     */
+    @Override
+    public Roster.Snapshot snapshot() {
+        return current.get().snapshot();
+    }
+
+    /**
      * Returns every configured Source owned by one Provider from a single current fixed Roster.
      *
      * @param providerId owning Provider identifier
@@ -81,17 +92,6 @@ public class CurrentRoster implements Roster {
     @Override
     public List<Blueprint.SourceEntry> sources(final String providerId) {
         return current.get().sources(providerId);
-    }
-
-    /**
-     * Returns enabled Sources owned by one Provider from a single current fixed Roster.
-     *
-     * @param providerId owning Provider identifier
-     * @return immutable enabled Source entries
-     */
-    @Override
-    public List<Blueprint.SourceEntry> enabledSources(final String providerId) {
-        return current.get().enabledSources(providerId);
     }
 
 }

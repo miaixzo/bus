@@ -55,6 +55,17 @@ public class DynaBeanValueProvider implements ValueProvider<String> {
     }
 
     /**
+     * Checks if the {@link DynaBean} contains a property with the specified key.
+     *
+     * @param key The name of the property in the {@link DynaBean}.
+     * @return {@code true} if the {@link DynaBean} contains the property, {@code false} otherwise.
+     */
+    @Override
+    public boolean containsKey(final String key) {
+        return dynaBean.containsProp(key);
+    }
+
+    /**
      * Retrieves the value of a property from the {@link DynaBean} based on its key (property name). The value is
      * converted to the specified {@code valueType} if necessary.
      *
@@ -67,17 +78,6 @@ public class DynaBeanValueProvider implements ValueProvider<String> {
     public Object value(final String key, final Type valueType) {
         final Object value = dynaBean.get(key);
         return Convert.convertWithCheck(valueType, value, null, this.ignoreError);
-    }
-
-    /**
-     * Checks if the {@link DynaBean} contains a property with the specified key.
-     *
-     * @param key The name of the property in the {@link DynaBean}.
-     * @return {@code true} if the {@link DynaBean} contains the property, {@code false} otherwise.
-     */
-    @Override
-    public boolean containsKey(final String key) {
-        return dynaBean.containsProp(key);
     }
 
 }

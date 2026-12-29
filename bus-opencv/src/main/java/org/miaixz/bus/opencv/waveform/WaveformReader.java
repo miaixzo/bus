@@ -41,11 +41,10 @@ public interface WaveformReader extends AutoCloseable {
     int channels();
 
     /**
-     * Returns the sampling frequency shared by the channels.
-     *
-     * @return sampling instants per second, or zero when the frequency is unknown
+     * Releases resources owned by the reader. Previously returned matrices remain the caller's responsibility.
      */
-    double samplingFrequency();
+    @Override
+    void close();
 
     /**
      * Returns the number of sampling instants available per channel.
@@ -53,13 +52,6 @@ public interface WaveformReader extends AutoCloseable {
      * @return recording length in multichannel sample frames, not individual scalar values
      */
     long length();
-
-    /**
-     * Returns the OpenCV element type used for sample matrices.
-     *
-     * @return a single-channel OpenCV type encoding the sample depth
-     */
-    int type();
 
     /**
      * Returns the preferred number of sample frames to read in one request.
@@ -117,9 +109,17 @@ public interface WaveformReader extends AutoCloseable {
     }
 
     /**
-     * Releases resources owned by the reader. Previously returned matrices remain the caller's responsibility.
+     * Returns the sampling frequency shared by the channels.
+     *
+     * @return sampling instants per second, or zero when the frequency is unknown
      */
-    @Override
-    void close();
+    double samplingFrequency();
+
+    /**
+     * Returns the OpenCV element type used for sample matrices.
+     *
+     * @return a single-channel OpenCV type encoding the sample depth
+     */
+    int type();
 
 }

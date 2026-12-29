@@ -134,341 +134,6 @@ public class KujialeSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Validates the common Kujiale envelope and returns its exact decimal-string result code.
-     *
-     * @param object decoded envelope
-     * @return exact result-code string
-     * @throws ValidateException if members, code, or auxiliary failure data are invalid
-     */
-    private static String envelope(final JsonValue.ObjectValue object) {
-        if (!envelopeMembers(object)) {
-            throw new ValidateException("Kujiale envelope contains an unregistered member");
-        }
-        final String code = requiredString(object, "c");
-        if (!decimal(code)) {
-            throw new ValidateException("Kujiale envelope code must be a decimal string");
-        }
-        final JsonValue auxiliary = object.values().get("f");
-        if (auxiliary != null && !(auxiliary instanceof JsonValue.NullValue)) {
-            throw new ValidateException("Kujiale envelope contains unknown auxiliary failure data");
-        }
-        return code;
-    }
-
-    /**
-     * Verifies the documented members of a Kujiale response envelope.
-     *
-     * @param object decoded response envelope
-     * @return whether every present member has a registered envelope meaning
-     */
-    private static boolean envelopeMembers(final JsonValue.ObjectValue object) {
-        for (String member : object.values().keySet()) {
-            final boolean known = switch (member) {
-                case "c", "m", "d", "f" -> true;
-                default -> false;
-            };
-            if (!known) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Verifies the exact members of a Kujiale token success object.
-     *
-     * @param object decoded token data
-     * @return whether the object contains exactly access, refresh, and lifetime members
-     */
-    private static boolean tokenMembers(final JsonValue.ObjectValue object) {
-        return object.values().size() == 3 && object.values().containsKey("accessToken")
-                && object.values().containsKey("refreshToken") && object.values().containsKey("expiresIn");
-    }
-
-    /**
-     * Verifies that a Kujiale profile object contains only documented members.
-     *
-     * @param object decoded profile data
-     * @return whether every present member has a registered profile meaning
-     */
-    private static boolean profileMembers(final JsonValue.ObjectValue object) {
-        for (String member : object.values().keySet()) {
-            final boolean known = switch (member) {
-                case "userName", "openId", "avatar" -> true;
-                default -> false;
-            };
-            if (!known) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Identifies OAuth authorization errors documented for the Kujiale callback.
-     *
-     * @param error returned OAuth error code
-     * @return whether the error is registered by the platform contract
-     */
-    private static boolean callbackError(final String error) {
-        return switch (error) {
-            case "access_denied", "invalid_request", "unauthorized_client", "unsupported_response_type", "invalid_scope" -> true;
-            default -> false;
-        };
-    }
-
-    /**
-     * Copies an open client-secret lease into a transient request value and clears the intermediate characters.
-     *
-     * @param lease open client-secret lease
-     * @return transient client-secret request value
-     */
-    private static String secret(final SecretLease lease) {
-        final char[] material = lease.material();
-        try {
-            return new String(material);
-        } finally {
-            Arrays.fill(material, Symbol.C_NUL);
-        }
-    }
-
-    /**
-     * Validates the error-only fields of a nonzero Kujiale envelope and returns a safe failure.
-     *
-     * @param code        exact nonzero platform result code
-     * @param envelope    decoded envelope
-     * @param description non-sensitive operation description
-     * @param <T>         expected success type
-     * @return failed outcome containing only the platform result code
-     * @throws ValidateException if the error branch contains success data or omits its message
-     */
-    private static <T> Outcome<T> business(
-            final String code,
-            final JsonValue.ObjectValue envelope,
-            final String description) {
-        if (Symbol.ZERO.equals(code)) {
-            throw new ValidateException("Kujiale error envelope must use a nonzero code");
-        }
-        requiredString(envelope, "m");
-        final JsonValue data = envelope.values().get("d");
-        if (data != null && !(data instanceof JsonValue.NullValue)) {
-            throw new ValidateException("Kujiale error envelope must not contain success data");
-        }
-        return failed(ErrorCode._502, description, Map.of("c", new JsonValue.StringValue(code)));
-    }
-
-    /**
-     * Validates an optional Kujiale message as a JSON string without copying it into outcomes.
-     *
-     * @param envelope decoded success envelope
-     * @throws ValidateException if a present message has another JSON type
-     */
-    private static void optionalMessage(final JsonValue.ObjectValue envelope) {
-        final JsonValue message = envelope.values().get("m");
-        if (message != null && !(message instanceof JsonValue.NullValue)
-                && !(message instanceof JsonValue.StringValue)) {
-            throw new ValidateException("Kujiale envelope message must be a string when present");
-        }
-    }
-
-    /**
-     * Reads one required JSON object member.
-     *
-     * @param object decoded object
-     * @param name   exact member name
-     * @return required object value
-     * @throws ValidateException if absent or another JSON type
-     */
-    private static JsonValue.ObjectValue requiredObject(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.ObjectValue nested)) {
-            throw new ValidateException("Kujiale response requires an object member");
-        }
-        return nested;
-    }
-
-    /**
-     * Reads one required non-blank JSON string member.
-     *
-     * @param object decoded object
-     * @param name   exact member name
-     * @return non-blank string value
-     * @throws ValidateException if absent, blank, or another JSON type
-     */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.StringValue text) || text.value().isBlank()) {
-            throw new ValidateException("Kujiale response requires a non-blank string member");
-        }
-        return text.value();
-    }
-
-    /**
-     * Reads one optional JSON string member while preserving an empty platform value.
-     *
-     * @param object decoded object
-     * @param name   exact member name
-     * @return string value or {@code null} when absent or JSON null
-     * @throws ValidateException if a present value has another JSON type
-     */
-    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null || value instanceof JsonValue.NullValue) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.StringValue text)) {
-            throw new ValidateException("Kujiale optional response member must be a string");
-        }
-        return text.value();
-    }
-
-    /**
-     * Reads one required positive exact integral JSON number.
-     *
-     * @param object decoded object
-     * @param name   exact member name
-     * @return positive long value
-     * @throws ValidateException if absent, non-integral, out of range, or not positive
-     */
-    private static long positiveLong(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.NumberValue number)) {
-            throw new ValidateException("Kujiale response requires an integral numeric member");
-        }
-        try {
-            final long result = number.value().longValueExact();
-            if (result <= 0L) {
-                throw new ValidateException("Kujiale numeric member must be positive");
-            }
-            return result;
-        } catch (ArithmeticException cause) {
-            throw new ValidateException("Kujiale numeric member must be an exact long", cause);
-        }
-    }
-
-    /**
-     * Reports whether one non-empty string contains only an optional leading minus and decimal digits.
-     *
-     * @param value candidate platform result code
-     * @return whether the value is a decimal string
-     */
-    private static boolean decimal(final String value) {
-        final int first = value.charAt(0) == Symbol.C_MINUS ? 1 : 0;
-        if (first == value.length()) {
-            return false;
-        }
-        for (int index = first; index < value.length(); index++) {
-            final char character = value.charAt(index);
-            if (character < Symbol.C_ZERO || character > Symbol.C_NINE) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Classifies a Kujiale HTTP status before attempting to decode its JSON envelope.
-     *
-     * @param status      exact HTTP status
-     * @param description non-sensitive operation description
-     * @param <T>         expected success type
-     * @return {@code null} for HTTP 200, otherwise a rejected client condition or failed upstream condition
-     */
-    private static <T> Outcome<T> status(final int status, final String description) {
-        if (status == Http.Status.OK) {
-            return null;
-        }
-        if (status == Http.Status.TOO_MANY_REQUESTS || status >= Http.Status.INTERNAL_SERVER_ERROR) {
-            return failed(status == Http.Status.TOO_MANY_REQUESTS ? ErrorCode._429 : ErrorCode._502, description);
-        }
-        if (status >= Http.Status.BAD_REQUEST && status < Http.Status.INTERNAL_SERVER_ERROR) {
-            return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
-        }
-        return failed(ErrorCode._502, description);
-    }
-
-    /**
-     * Returns one required non-blank private value.
-     *
-     * @param value   candidate value
-     * @param message safe validation message
-     * @return non-blank value
-     * @throws IllegalArgumentException if the value is {@code null} or blank
-     */
-    private static String required(final String value, final String message) {
-        return Assert.notBlank(value, message);
-    }
-
-    /**
-     * Creates an already completed outcome stage.
-     *
-     * @param outcome completed outcome
-     * @param <T>     success type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe expected rejection without platform-sensitive details.
-     *
-     * @param description non-sensitive rejection description
-     * @param <T>         expected success type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
-    }
-
-    /**
-     * Creates a safe operational failure without details.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive failure description
-     * @param <T>         expected success type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final Errors code, final String description) {
-        return failed(code, description, Map.of());
-    }
-
-    /**
-     * Creates a safe operational failure with the explicitly allowed platform code detail.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive failure description
-     * @param details     non-sensitive structured details
-     * @param <T>         expected success type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(
-            final Errors code,
-            final String description,
-            final Map<String, JsonValue> details) {
-        return Outcome.failed(new Outcome.Failure(code, description, new JsonValue.ObjectValue(details)));
-    }
-
-    /**
-     * Creates one immutable implementation-neutral empty JSON object.
-     *
-     * @return empty JSON object
-     */
-    private static JsonValue.ObjectValue emptyObject() {
-        return new JsonValue.ObjectValue(Map.of());
-    }
-
-    /**
-     * Returns the exact capability manifest frozen by the selected Kujiale manifest.
-     *
-     * @return immutable Source-authentication and OAuth authorization manifest
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
      * Routes Source authentication and the single registered OAuth authorization operation.
      *
      * @param capability exact runtime-selected capability
@@ -510,38 +175,44 @@ public class KujialeSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Builds Kujiale's exact ordered authorization redirect from generated one-time state.
+     * Returns the exact capability manifest frozen by the selected Kujiale manifest.
      *
-     * @param initiation generated browser correlation without nonce or PKCE
-     * @param context    immutable invocation context retained for operation consistency
-     * @param timeout    shared end-to-end timeout
-     * @return exact redirect and state correlation
+     * @return immutable Source-authentication and OAuth authorization manifest
      */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
+    }
+
+    /**
+     * Executes Kujiale's private T/I/U sequence under one owned client-secret lease.
+     *
+     * @param code    consumed authorization code
+     * @param secret  owned client-secret lease closed after the complete private chain
+     * @param timeout shared end-to-end timeout
+     * @return verified external identity
+     */
+    private CompletionStage<Outcome<Identity>> authenticate(
+            final String code,
+            final SecretLease secret,
             final Timeout timeout) {
-        Assert.notNull(context, "Kujiale authorization context must not be null");
-        if (timeout.expired()) {
-            return completed(failed(ErrorCode._408, "Kujiale authorization has no remaining timeout"));
-        }
-        if (initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
-            return completed(
-                    failed(
-                            ErrorCode._500,
-                            "Kujiale browser flow generated security material outside its registered policy"));
-        }
-        final AuthorizationRequest request = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
-                options.redirectUri(), Optional.of(new Scope(options.scopes())), Optional.of(initiation.state()),
-                Optional.empty(), Optional.empty(), emptyObject());
-        return standardAdapter.invoke(OAuth2ClientScheme.AUTHORIZATION, request, context, timeout)
-                .thenApply(outcome -> switch (outcome) {
-                    case Outcome.Succeeded<Url> success -> Outcome
-                            .succeeded(new RedirectManager.Prepared(success.value().toString(), initiation.state()));
-                    case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
-                    case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
+        return CompletableFuture.supplyAsync(() -> {
+            try (secret) {
+                return switch (token(code, secret, timeout)) {
+                    case Outcome.Succeeded<Access> token -> switch (openId(token.value(), timeout)) {
+                        case Outcome.Succeeded<String> subject -> profile(token.value(), subject.value(), timeout);
+                        case Outcome.Rejected<String> rejected -> Outcome.rejected(rejected.failure());
+                        case Outcome.Failed<String> failed -> Outcome.failed(failed.failure());
+                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                    };
+                    case Outcome.Rejected<Access> rejected -> Outcome.rejected(rejected.failure());
+                    case Outcome.Failed<Access> failed -> Outcome.failed(failed.failure());
                     default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                });
+                };
+            } catch (RuntimeException cause) {
+                return failed(ErrorCode._502, "Kujiale authentication completion failed");
+            }
+        }, services.executor());
     }
 
     /**
@@ -569,34 +240,169 @@ public class KujialeSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Validates the exact standard Authorization Request subset accepted by Kujiale.
+     * Validates the error-only fields of a nonzero Kujiale envelope and returns a safe failure.
      *
-     * @param request request to inspect
-     * @return whether all registered values match and PKCE is absent
+     * @param code        exact nonzero platform result code
+     * @param envelope    decoded envelope
+     * @param description non-sensitive operation description
+     * @param <T>         expected success type
+     * @return failed outcome containing only the platform result code
+     * @throws ValidateException if the error branch contains success data or omits its message
      */
-    private boolean valid(final AuthorizationRequest request) {
-        final Scope scope = request == null ? null : request.scope().getOrNull();
-        return request != null && ResponseType.CODE.equals(request.responseType())
-                && options.clientId().equals(request.clientId()) && options.redirectUri().equals(request.redirectUri())
-                && scope != null && options.scopes().equals(scope.values()) && request.state().isPresent()
-                && request.codeChallenge().isEmpty() && request.codeChallengeMethod().isEmpty()
-                && request.extensions().values().isEmpty();
+    private static <T> Outcome<T> business(
+            final String code,
+            final JsonValue.ObjectValue envelope,
+            final String description) {
+        if (Symbol.ZERO.equals(code)) {
+            throw new ValidateException("Kujiale error envelope must use a nonzero code");
+        }
+        requiredString(envelope, "m");
+        final JsonValue data = envelope.values().get("d");
+        if (data != null && !(data instanceof JsonValue.NullValue)) {
+            throw new ValidateException("Kujiale error envelope must not contain success data");
+        }
+        return failed(ErrorCode._502, description, Map.of("c", new JsonValue.StringValue(code)));
     }
 
     /**
-     * Extracts the unique state before consuming the browser correlation.
-     * <p>
-     * Full success or error branch validation occurs after atomic state consumption so malformed callbacks cannot be
-     * retried against the same one-time interaction.
-     * </p>
+     * Validates one exact Kujiale callback success or OAuth error branch.
      *
      * @param callback raw inbound callback
-     * @return non-blank unique state
-     * @throws IllegalArgumentException if the callback or state is absent
-     * @throws ValidateException        if callback transport or parameter multiplicity is invalid
+     * @return immutable unique callback values
+     * @throws ValidateException if target, transport, names, branch, or values violate the frozen contract
      */
-    private String state(final Callback.Inbound callback) {
-        return required(parameters(callback).state(), "Kujiale callback state must not be blank");
+    private CallbackWire callback(final Callback.Inbound callback) {
+        final CallbackWire values = parameters(callback);
+        final boolean success = values.code() != null && values.error() == null && values.errorDescription() == null
+                && values.memberCount() == 2;
+        final boolean error = values.code() == null && values.error() != null
+                && values.memberCount() == (values.errorDescription() == null ? 2 : 3);
+        if ((!success && !error) || !values.knownMembers() || values.blank()) {
+            throw new ValidateException("Kujiale callback must contain one exact success or OAuth error branch");
+        }
+        return values;
+    }
+
+    /**
+     * Identifies OAuth authorization errors documented for the Kujiale callback.
+     *
+     * @param error returned OAuth error code
+     * @return whether the error is registered by the platform contract
+     */
+    private static boolean callbackError(final String error) {
+        return switch (error) {
+            case "access_denied", "invalid_request", "unauthorized_client", "unsupported_response_type", "invalid_scope" -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Creates an already completed outcome stage.
+     *
+     * @param outcome completed outcome
+     * @param <T>     success type
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Reports whether one non-empty string contains only an optional leading minus and decimal digits.
+     *
+     * @param value candidate platform result code
+     * @return whether the value is a decimal string
+     */
+    private static boolean decimal(final String value) {
+        final int first = value.charAt(0) == Symbol.C_MINUS ? 1 : 0;
+        if (first == value.length()) {
+            return false;
+        }
+        for (int index = first; index < value.length(); index++) {
+            final char character = value.charAt(index);
+            if (character < Symbol.C_ZERO || character > Symbol.C_NINE) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Creates one immutable implementation-neutral empty JSON object.
+     *
+     * @return empty JSON object
+     */
+    private static JsonValue.ObjectValue emptyObject() {
+        return new JsonValue.ObjectValue(Map.of());
+    }
+
+    /**
+     * Validates the common Kujiale envelope and returns its exact decimal-string result code.
+     *
+     * @param object decoded envelope
+     * @return exact result-code string
+     * @throws ValidateException if members, code, or auxiliary failure data are invalid
+     */
+    private static String envelope(final JsonValue.ObjectValue object) {
+        if (!envelopeMembers(object)) {
+            throw new ValidateException("Kujiale envelope contains an unregistered member");
+        }
+        final String code = requiredString(object, "c");
+        if (!decimal(code)) {
+            throw new ValidateException("Kujiale envelope code must be a decimal string");
+        }
+        final JsonValue auxiliary = object.values().get("f");
+        if (auxiliary != null && !(auxiliary instanceof JsonValue.NullValue)) {
+            throw new ValidateException("Kujiale envelope contains unknown auxiliary failure data");
+        }
+        return code;
+    }
+
+    /**
+     * Verifies the documented members of a Kujiale response envelope.
+     *
+     * @param object decoded response envelope
+     * @return whether every present member has a registered envelope meaning
+     */
+    private static boolean envelopeMembers(final JsonValue.ObjectValue object) {
+        for (String member : object.values().keySet()) {
+            final boolean known = switch (member) {
+                case "c", "m", "d", "f" -> true;
+                default -> false;
+            };
+            if (!known) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Creates a safe operational failure without details.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive failure description
+     * @param <T>         expected success type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final Errors code, final String description) {
+        return failed(code, description, Map.of());
+    }
+
+    /**
+     * Creates a safe operational failure with the explicitly allowed platform code detail.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive failure description
+     * @param details     non-sensitive structured details
+     * @param <T>         expected success type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(
+            final Errors code,
+            final String description,
+            final Map<String, JsonValue> details) {
+        return Outcome.failed(new Outcome.Failure(code, description, new JsonValue.ObjectValue(details)));
     }
 
     /**
@@ -655,95 +461,23 @@ public class KujialeSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Executes Kujiale's private T/I/U sequence under one owned client-secret lease.
+     * Decodes one bounded HTTP 200 Kujiale JSON object.
      *
-     * @param code    consumed authorization code
-     * @param secret  owned client-secret lease closed after the complete private chain
-     * @param timeout shared end-to-end timeout
-     * @return verified external identity
+     * @param response  response whose body remains open
+     * @param operation safe operation label used only in validation messages
+     * @return strict implementation-neutral JSON object
+     * @throws ValidateException if media, JSON shape, depth, or duplicate members are invalid
      */
-    private CompletionStage<Outcome<Identity>> authenticate(
-            final String code,
-            final SecretLease secret,
-            final Timeout timeout) {
-        return CompletableFuture.supplyAsync(() -> {
-            try (secret) {
-                return switch (token(code, secret, timeout)) {
-                    case Outcome.Succeeded<Access> token -> switch (openId(token.value(), timeout)) {
-                        case Outcome.Succeeded<String> subject -> profile(token.value(), subject.value(), timeout);
-                        case Outcome.Rejected<String> rejected -> Outcome.rejected(rejected.failure());
-                        case Outcome.Failed<String> failed -> Outcome.failed(failed.failure());
-                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                    };
-                    case Outcome.Rejected<Access> rejected -> Outcome.rejected(rejected.failure());
-                    case Outcome.Failed<Access> failed -> Outcome.failed(failed.failure());
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                };
-            } catch (RuntimeException cause) {
-                return failed(ErrorCode._502, "Kujiale authentication completion failed");
-            }
-        }, services.executor());
-    }
-
-    /**
-     * Sends Kujiale's query-authenticated authorization-code request with an exact empty form body.
-     *
-     * @param code    sensitive one-time authorization code
-     * @param secret  still-open client-secret lease
-     * @param timeout shared end-to-end timeout
-     * @return private token result or safely classified failure
-     */
-    private Outcome<Access> token(final String code, final SecretLease secret, final Timeout timeout) {
-        try {
-            if (timeout.expired()) {
-                return failed(ErrorCode._408, "Kujiale token request has no remaining timeout");
-            }
-            final var endpoint = variant.targets().resolve(options).token().getOrNull();
-            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
-                    .url(endpoint.url().toString()).method(Http.Method.POST)
-                    .query(OAuth2.Parameters.CODE, required(code, "Kujiale authorization code must not be blank"))
-                    .query(OAuth2.Parameters.CLIENT_ID, options.clientId())
-                    .query(OAuth2.Parameters.CLIENT_SECRET, secret(secret))
-                    .query(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value())
-                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
-                    .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
-                    .body(Normal.EMPTY_BYTE_ARRAY, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute()) {
-                return token(response);
-            }
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Kujiale token request failed");
+    private JsonValue.ObjectValue object(final Response response, final String operation) {
+        if (response.code() != Http.Status.OK
+                || !MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
+            throw new ValidateException("Kujiale " + operation + " response must use HTTP 200 application/json");
         }
-    }
-
-    /**
-     * Strictly decodes Kujiale's private token success or platform error envelope.
-     *
-     * @param response owned token endpoint response
-     * @return private token result without fabricating {@code token_type}, scope, or OpenID
-     */
-    private Outcome<Access> token(final Response response) {
-        final Outcome<Access> status = status(response.code(), "Kujiale token endpoint rejected or failed the request");
-        if (status != null) {
-            return status;
+        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("Kujiale " + operation + " response root must be a JSON object");
         }
-        try {
-            final JsonValue.ObjectValue envelope = object(response, "token");
-            final String code = envelope(envelope);
-            if (!Symbol.ZERO.equals(code)) {
-                return business(code, envelope, "Kujiale token endpoint returned a platform error");
-            }
-            optionalMessage(envelope);
-            final JsonValue.ObjectValue data = requiredObject(envelope, "d");
-            if (!tokenMembers(data)) {
-                throw new ValidateException("Kujiale token data members are invalid");
-            }
-            final String accessToken = requiredString(data, "accessToken");
-            final String refreshToken = requiredString(data, "refreshToken");
-            final long expiresIn = positiveLong(data, "expiresIn");
-            return Outcome.succeeded(new Access(accessToken, refreshToken, expiresIn));
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Kujiale token endpoint returned an invalid response");
-        }
+        return object;
     }
 
     /**
@@ -794,6 +528,129 @@ public class KujialeSourceAdapter implements VendorAdapter {
         } catch (RuntimeException cause) {
             return failed(ErrorCode._502, "Kujiale OpenID endpoint returned an invalid response");
         }
+    }
+
+    /**
+     * Validates an optional Kujiale message as a JSON string without copying it into outcomes.
+     *
+     * @param envelope decoded success envelope
+     * @throws ValidateException if a present message has another JSON type
+     */
+    private static void optionalMessage(final JsonValue.ObjectValue envelope) {
+        final JsonValue message = envelope.values().get("m");
+        if (message != null && !(message instanceof JsonValue.NullValue)
+                && !(message instanceof JsonValue.StringValue)) {
+            throw new ValidateException("Kujiale envelope message must be a string when present");
+        }
+    }
+
+    /**
+     * Reads one optional JSON string member while preserving an empty platform value.
+     *
+     * @param object decoded object
+     * @param name   exact member name
+     * @return string value or {@code null} when absent or JSON null
+     * @throws ValidateException if a present value has another JSON type
+     */
+    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value == null || value instanceof JsonValue.NullValue) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.StringValue text)) {
+            throw new ValidateException("Kujiale optional response member must be a string");
+        }
+        return text.value();
+    }
+
+    /**
+     * Validates callback transport and indexes each parameter exactly once.
+     *
+     * @param callback raw inbound callback
+     * @return typed callback values with member-shape metadata
+     * @throws ValidateException if target, method, or parameter multiplicity is invalid
+     */
+    private CallbackWire parameters(final Callback.Inbound callback) {
+        Assert.notNull(callback, "Kujiale callback must not be null");
+        if (callback.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(callback.requestUri())) {
+            throw new ValidateException("Kujiale callback transport or target is invalid");
+        }
+        final Map<String, String> values = new LinkedHashMap<>();
+        for (Callback.Parameter parameter : callback.parameters()) {
+            if (values.putIfAbsent(parameter.name(), parameter.value()) != null) {
+                throw new ValidateException("Kujiale callback parameter names must be unique");
+            }
+        }
+        boolean knownMembers = true;
+        for (String member : values.keySet()) {
+            if (!OAuth2.Parameters.CODE.equals(member) && !OAuth2.Parameters.ERROR.equals(member)
+                    && !OAuth2.Parameters.ERROR_DESCRIPTION.equals(member) && !OAuth2.Parameters.STATE.equals(member)) {
+                knownMembers = false;
+                break;
+            }
+        }
+        return new CallbackWire(values.get(OAuth2.Parameters.CODE), values.get(OAuth2.Parameters.ERROR),
+                values.get(OAuth2.Parameters.ERROR_DESCRIPTION), values.get(OAuth2.Parameters.STATE), values.size(),
+                knownMembers, values.values().stream().anyMatch(String::isBlank));
+    }
+
+    /**
+     * Reads one required positive exact integral JSON number.
+     *
+     * @param object decoded object
+     * @param name   exact member name
+     * @return positive long value
+     * @throws ValidateException if absent, non-integral, out of range, or not positive
+     */
+    private static long positiveLong(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.NumberValue number)) {
+            throw new ValidateException("Kujiale response requires an integral numeric member");
+        }
+        try {
+            final long result = number.value().longValueExact();
+            if (result <= 0L) {
+                throw new ValidateException("Kujiale numeric member must be positive");
+            }
+            return result;
+        } catch (ArithmeticException cause) {
+            throw new ValidateException("Kujiale numeric member must be an exact long", cause);
+        }
+    }
+
+    /**
+     * Builds Kujiale's exact ordered authorization redirect from generated one-time state.
+     *
+     * @param initiation generated browser correlation without nonce or PKCE
+     * @param context    immutable invocation context retained for operation consistency
+     * @param timeout    shared end-to-end timeout
+     * @return exact redirect and state correlation
+     */
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
+            final Context context,
+            final Timeout timeout) {
+        Assert.notNull(context, "Kujiale authorization context must not be null");
+        if (timeout.expired()) {
+            return completed(failed(ErrorCode._408, "Kujiale authorization has no remaining timeout"));
+        }
+        if (initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
+            return completed(
+                    failed(
+                            ErrorCode._500,
+                            "Kujiale browser flow generated security material outside its registered policy"));
+        }
+        final AuthorizationRequest request = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
+                options.redirectUri(), Optional.of(new Scope(options.scopes())), Optional.of(initiation.state()),
+                Optional.empty(), Optional.empty(), emptyObject());
+        return standardAdapter.invoke(OAuth2ClientScheme.AUTHORIZATION, request, context, timeout)
+                .thenApply(outcome -> switch (outcome) {
+                    case Outcome.Succeeded<Url> success -> Outcome
+                            .succeeded(new RedirectManager.Prepared(success.value().toString(), initiation.state()));
+                    case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
+                    case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                });
     }
 
     /**
@@ -871,73 +728,216 @@ public class KujialeSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Validates one exact Kujiale callback success or OAuth error branch.
+     * Verifies that a Kujiale profile object contains only documented members.
      *
-     * @param callback raw inbound callback
-     * @return immutable unique callback values
-     * @throws ValidateException if target, transport, names, branch, or values violate the frozen contract
+     * @param object decoded profile data
+     * @return whether every present member has a registered profile meaning
      */
-    private CallbackWire callback(final Callback.Inbound callback) {
-        final CallbackWire values = parameters(callback);
-        final boolean success = values.code() != null && values.error() == null && values.errorDescription() == null
-                && values.memberCount() == 2;
-        final boolean error = values.code() == null && values.error() != null
-                && values.memberCount() == (values.errorDescription() == null ? 2 : 3);
-        if ((!success && !error) || !values.knownMembers() || values.blank()) {
-            throw new ValidateException("Kujiale callback must contain one exact success or OAuth error branch");
+    private static boolean profileMembers(final JsonValue.ObjectValue object) {
+        for (String member : object.values().keySet()) {
+            final boolean known = switch (member) {
+                case "userName", "openId", "avatar" -> true;
+                default -> false;
+            };
+            if (!known) {
+                return false;
+            }
         }
-        return values;
+        return true;
     }
 
     /**
-     * Validates callback transport and indexes each parameter exactly once.
+     * Creates a safe expected rejection without platform-sensitive details.
      *
-     * @param callback raw inbound callback
-     * @return typed callback values with member-shape metadata
-     * @throws ValidateException if target, method, or parameter multiplicity is invalid
+     * @param description non-sensitive rejection description
+     * @param <T>         expected success type
+     * @return rejected outcome
      */
-    private CallbackWire parameters(final Callback.Inbound callback) {
-        Assert.notNull(callback, "Kujiale callback must not be null");
-        if (callback.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(callback.requestUri())) {
-            throw new ValidateException("Kujiale callback transport or target is invalid");
-        }
-        final Map<String, String> values = new LinkedHashMap<>();
-        for (Callback.Parameter parameter : callback.parameters()) {
-            if (values.putIfAbsent(parameter.name(), parameter.value()) != null) {
-                throw new ValidateException("Kujiale callback parameter names must be unique");
-            }
-        }
-        boolean knownMembers = true;
-        for (String member : values.keySet()) {
-            if (!OAuth2.Parameters.CODE.equals(member) && !OAuth2.Parameters.ERROR.equals(member)
-                    && !OAuth2.Parameters.ERROR_DESCRIPTION.equals(member) && !OAuth2.Parameters.STATE.equals(member)) {
-                knownMembers = false;
-                break;
-            }
-        }
-        return new CallbackWire(values.get(OAuth2.Parameters.CODE), values.get(OAuth2.Parameters.ERROR),
-                values.get(OAuth2.Parameters.ERROR_DESCRIPTION), values.get(OAuth2.Parameters.STATE), values.size(),
-                knownMembers, values.values().stream().anyMatch(String::isBlank));
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
     }
 
     /**
-     * Decodes one bounded HTTP 200 Kujiale JSON object.
+     * Returns one required non-blank private value.
      *
-     * @param response  response whose body remains open
-     * @param operation safe operation label used only in validation messages
-     * @return strict implementation-neutral JSON object
-     * @throws ValidateException if media, JSON shape, depth, or duplicate members are invalid
+     * @param value   candidate value
+     * @param message safe validation message
+     * @return non-blank value
+     * @throws IllegalArgumentException if the value is {@code null} or blank
      */
-    private JsonValue.ObjectValue object(final Response response, final String operation) {
-        if (response.code() != Http.Status.OK
-                || !MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
-            throw new ValidateException("Kujiale " + operation + " response must use HTTP 200 application/json");
+    private static String required(final String value, final String message) {
+        return Assert.notBlank(value, message);
+    }
+
+    /**
+     * Reads one required JSON object member.
+     *
+     * @param object decoded object
+     * @param name   exact member name
+     * @return required object value
+     * @throws ValidateException if absent or another JSON type
+     */
+    private static JsonValue.ObjectValue requiredObject(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.ObjectValue nested)) {
+            throw new ValidateException("Kujiale response requires an object member");
         }
-        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("Kujiale " + operation + " response root must be a JSON object");
+        return nested;
+    }
+
+    /**
+     * Reads one required non-blank JSON string member.
+     *
+     * @param object decoded object
+     * @param name   exact member name
+     * @return non-blank string value
+     * @throws ValidateException if absent, blank, or another JSON type
+     */
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.StringValue text) || text.value().isBlank()) {
+            throw new ValidateException("Kujiale response requires a non-blank string member");
         }
-        return object;
+        return text.value();
+    }
+
+    /**
+     * Copies an open client-secret lease into a transient request value and clears the intermediate characters.
+     *
+     * @param lease open client-secret lease
+     * @return transient client-secret request value
+     */
+    private static String secret(final SecretLease lease) {
+        final char[] material = lease.material();
+        try {
+            return new String(material);
+        } finally {
+            Arrays.fill(material, Symbol.C_NUL);
+        }
+    }
+
+    /**
+     * Extracts the unique state before consuming the browser correlation.
+     * <p>
+     * Full success or error branch validation occurs after atomic state consumption so malformed callbacks cannot be
+     * retried against the same one-time interaction.
+     * </p>
+     *
+     * @param callback raw inbound callback
+     * @return non-blank unique state
+     * @throws IllegalArgumentException if the callback or state is absent
+     * @throws ValidateException        if callback transport or parameter multiplicity is invalid
+     */
+    private String state(final Callback.Inbound callback) {
+        return required(parameters(callback).state(), "Kujiale callback state must not be blank");
+    }
+
+    /**
+     * Classifies a Kujiale HTTP status before attempting to decode its JSON envelope.
+     *
+     * @param status      exact HTTP status
+     * @param description non-sensitive operation description
+     * @param <T>         expected success type
+     * @return {@code null} for HTTP 200, otherwise a rejected client condition or failed upstream condition
+     */
+    private static <T> Outcome<T> status(final int status, final String description) {
+        if (status == Http.Status.OK) {
+            return null;
+        }
+        if (status == Http.Status.TOO_MANY_REQUESTS || status >= Http.Status.INTERNAL_SERVER_ERROR) {
+            return failed(status == Http.Status.TOO_MANY_REQUESTS ? ErrorCode._429 : ErrorCode._502, description);
+        }
+        if (status >= Http.Status.BAD_REQUEST && status < Http.Status.INTERNAL_SERVER_ERROR) {
+            return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
+        }
+        return failed(ErrorCode._502, description);
+    }
+
+    /**
+     * Sends Kujiale's query-authenticated authorization-code request with an exact empty form body.
+     *
+     * @param code    sensitive one-time authorization code
+     * @param secret  still-open client-secret lease
+     * @param timeout shared end-to-end timeout
+     * @return private token result or safely classified failure
+     */
+    private Outcome<Access> token(final String code, final SecretLease secret, final Timeout timeout) {
+        try {
+            if (timeout.expired()) {
+                return failed(ErrorCode._408, "Kujiale token request has no remaining timeout");
+            }
+            final var endpoint = variant.targets().resolve(options).token().getOrNull();
+            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
+                    .url(endpoint.url().toString()).method(Http.Method.POST)
+                    .query(OAuth2.Parameters.CODE, required(code, "Kujiale authorization code must not be blank"))
+                    .query(OAuth2.Parameters.CLIENT_ID, options.clientId())
+                    .query(OAuth2.Parameters.CLIENT_SECRET, secret(secret))
+                    .query(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value())
+                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
+                    .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
+                    .body(Normal.EMPTY_BYTE_ARRAY, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute()) {
+                return token(response);
+            }
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Kujiale token request failed");
+        }
+    }
+
+    /**
+     * Strictly decodes Kujiale's private token success or platform error envelope.
+     *
+     * @param response owned token endpoint response
+     * @return private token result without fabricating {@code token_type}, scope, or OpenID
+     */
+    private Outcome<Access> token(final Response response) {
+        final Outcome<Access> status = status(response.code(), "Kujiale token endpoint rejected or failed the request");
+        if (status != null) {
+            return status;
+        }
+        try {
+            final JsonValue.ObjectValue envelope = object(response, "token");
+            final String code = envelope(envelope);
+            if (!Symbol.ZERO.equals(code)) {
+                return business(code, envelope, "Kujiale token endpoint returned a platform error");
+            }
+            optionalMessage(envelope);
+            final JsonValue.ObjectValue data = requiredObject(envelope, "d");
+            if (!tokenMembers(data)) {
+                throw new ValidateException("Kujiale token data members are invalid");
+            }
+            final String accessToken = requiredString(data, "accessToken");
+            final String refreshToken = requiredString(data, "refreshToken");
+            final long expiresIn = positiveLong(data, "expiresIn");
+            return Outcome.succeeded(new Access(accessToken, refreshToken, expiresIn));
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Kujiale token endpoint returned an invalid response");
+        }
+    }
+
+    /**
+     * Verifies the exact members of a Kujiale token success object.
+     *
+     * @param object decoded token data
+     * @return whether the object contains exactly access, refresh, and lifetime members
+     */
+    private static boolean tokenMembers(final JsonValue.ObjectValue object) {
+        return object.values().size() == 3 && object.values().containsKey("accessToken")
+                && object.values().containsKey("refreshToken") && object.values().containsKey("expiresIn");
+    }
+
+    /**
+     * Validates the exact standard Authorization Request subset accepted by Kujiale.
+     *
+     * @param request request to inspect
+     * @return whether all registered values match and PKCE is absent
+     */
+    private boolean valid(final AuthorizationRequest request) {
+        final Scope scope = request == null ? null : request.scope().getOrNull();
+        return request != null && ResponseType.CODE.equals(request.responseType())
+                && options.clientId().equals(request.clientId()) && options.redirectUri().equals(request.redirectUri())
+                && scope != null && options.scopes().equals(scope.values()) && request.state().isPresent()
+                && request.codeChallenge().isEmpty() && request.codeChallengeMethod().isEmpty()
+                && request.extensions().values().isEmpty();
     }
 
     /**

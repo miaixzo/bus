@@ -77,26 +77,51 @@ public class KafkaProvider implements MQProvider {
     }
 
     /**
-     * Builds Kafka configuration properties based on the provided generic {@link MQConfig}. It extracts the broker URL
-     * and merges any additional properties from {@link MQConfig}.
+     * Retrieves a {@link Consumer} instance configured for Kafka. The returned consumer uses the properties set during
+     * the provider's initialization.
      *
-     * @param config The {@link MQConfig} object, containing necessary connection information.
-     * @return The constructed Kafka configuration {@link Properties}.
+     * @return A {@link KafkaConsumer} instance for receiving messages from Kafka.
      */
-    private static Properties buidProperties(final MQConfig config) {
+    @Override
+    public Consumer getConsumer() {
+        final long startedAt = System.nanoTime();
         Logger.debug(
                 true,
                 "Extra",
-                "Kafka provider property build started: brokerPresent={}, extraPropertyCount={}",
-                config != null && config.getBrokerUrl() != null,
-                config == null || config.getProperties() == null ? 0 : config.getProperties().size());
-        final Properties properties = new Properties();
-        // Set Kafka server address using CommonClientConfigs.BOOTSTRAP_SERVERS_CONFIG
-        properties.setProperty(CommonClientConfigs.BOOTSTRAP_SERVERS_CONFIG, config.getBrokerUrl());
-        // Add other configuration properties from MQConfig
-        properties.putAll(config.getProperties());
-        Logger.debug(false, "Extra", "Kafka provider property build completed: propertyCount={}", properties.size());
-        return properties;
+                "Kafka consumer creation started: propertyCount={}",
+                this.properties == null ? 0 : this.properties.size());
+        Consumer consumer = new KafkaConsumer(this.properties);
+        Logger.debug(
+                false,
+                "Extra",
+                "Kafka consumer created: propertyCount={}, elapsedMs={}",
+                this.properties == null ? 0 : this.properties.size(),
+                (System.nanoTime() - startedAt) / 1_000_000L);
+        return consumer;
+    }
+
+    /**
+     * Retrieves a {@link Producer} instance configured for Kafka. The returned producer uses the properties set during
+     * the provider's initialization.
+     *
+     * @return A {@link KafkaProducer} instance for sending messages to Kafka.
+     */
+    @Override
+    public Producer getProducer() {
+        final long startedAt = System.nanoTime();
+        Logger.debug(
+                true,
+                "Extra",
+                "Kafka producer creation started: propertyCount={}",
+                this.properties == null ? 0 : this.properties.size());
+        Producer producer = new KafkaProducer(this.properties);
+        Logger.debug(
+                false,
+                "Extra",
+                "Kafka producer created: propertyCount={}, elapsedMs={}",
+                this.properties == null ? 0 : this.properties.size(),
+                (System.nanoTime() - startedAt) / 1_000_000L);
+        return producer;
     }
 
     /**
@@ -115,23 +140,6 @@ public class KafkaProvider implements MQProvider {
                 "Kafka provider initialization requested: brokerPresent={}",
                 config != null && config.getBrokerUrl() != null);
         return init(buidProperties(config));
-    }
-
-    /**
-     * Initializes the Kafka provider using the provided raw Kafka {@link Properties}. This method sets the internal
-     * properties that will be used by producers and consumers.
-     *
-     * @param properties The Kafka configuration {@link Properties}.
-     * @return This {@code KafkaProvider} instance, allowing for method chaining.
-     */
-    public KafkaProvider init(final Properties properties) {
-        this.properties = properties;
-        Logger.info(
-                false,
-                "Extra",
-                "Kafka provider initialized: propertyCount={}",
-                properties == null ? 0 : properties.size());
-        return this;
     }
 
     /**
@@ -160,51 +168,43 @@ public class KafkaProvider implements MQProvider {
     }
 
     /**
-     * Retrieves a {@link Producer} instance configured for Kafka. The returned producer uses the properties set during
-     * the provider's initialization.
+     * Initializes the Kafka provider using the provided raw Kafka {@link Properties}. This method sets the internal
+     * properties that will be used by producers and consumers.
      *
-     * @return A {@link KafkaProducer} instance for sending messages to Kafka.
+     * @param properties The Kafka configuration {@link Properties}.
+     * @return This {@code KafkaProvider} instance, allowing for method chaining.
      */
-    @Override
-    public Producer getProducer() {
-        final long startedAt = System.nanoTime();
-        Logger.debug(
-                true,
-                "Extra",
-                "Kafka producer creation started: propertyCount={}",
-                this.properties == null ? 0 : this.properties.size());
-        Producer producer = new KafkaProducer(this.properties);
-        Logger.debug(
+    public KafkaProvider init(final Properties properties) {
+        this.properties = properties;
+        Logger.info(
                 false,
                 "Extra",
-                "Kafka producer created: propertyCount={}, elapsedMs={}",
-                this.properties == null ? 0 : this.properties.size(),
-                (System.nanoTime() - startedAt) / 1_000_000L);
-        return producer;
+                "Kafka provider initialized: propertyCount={}",
+                properties == null ? 0 : properties.size());
+        return this;
     }
 
     /**
-     * Retrieves a {@link Consumer} instance configured for Kafka. The returned consumer uses the properties set during
-     * the provider's initialization.
+     * Builds Kafka configuration properties based on the provided generic {@link MQConfig}. It extracts the broker URL
+     * and merges any additional properties from {@link MQConfig}.
      *
-     * @return A {@link KafkaConsumer} instance for receiving messages from Kafka.
+     * @param config The {@link MQConfig} object, containing necessary connection information.
+     * @return The constructed Kafka configuration {@link Properties}.
      */
-    @Override
-    public Consumer getConsumer() {
-        final long startedAt = System.nanoTime();
+    private static Properties buidProperties(final MQConfig config) {
         Logger.debug(
                 true,
                 "Extra",
-                "Kafka consumer creation started: propertyCount={}",
-                this.properties == null ? 0 : this.properties.size());
-        Consumer consumer = new KafkaConsumer(this.properties);
-        Logger.debug(
-                false,
-                "Extra",
-                "Kafka consumer created: propertyCount={}, elapsedMs={}",
-                this.properties == null ? 0 : this.properties.size(),
-                (System.nanoTime() - startedAt) / 1_000_000L);
-        return consumer;
+                "Kafka provider property build started: brokerPresent={}, extraPropertyCount={}",
+                config != null && config.getBrokerUrl() != null,
+                config == null || config.getProperties() == null ? 0 : config.getProperties().size());
+        final Properties properties = new Properties();
+        // Set Kafka server address using CommonClientConfigs.BOOTSTRAP_SERVERS_CONFIG
+        properties.setProperty(CommonClientConfigs.BOOTSTRAP_SERVERS_CONFIG, config.getBrokerUrl());
+        // Add other configuration properties from MQConfig
+        properties.putAll(config.getProperties());
+        Logger.debug(false, "Extra", "Kafka provider property build completed: propertyCount={}", properties.size());
+        return properties;
     }
 
 }

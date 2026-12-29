@@ -55,16 +55,6 @@ public class PlaceholderHandler implements InvocationHandler {
     }
 
     /**
-     * Returns whether a method represents standard object behavior.
-     *
-     * @param method method to inspect
-     * @return {@code true} for object methods
-     */
-    public static boolean isObjectMethod(Method method) {
-        return MethodKit.isObjectMethod(method);
-    }
-
-    /**
      * Invokes an annotation method and resolves placeholders in its result.
      *
      * @param proxy  annotation proxy
@@ -80,6 +70,16 @@ public class PlaceholderHandler implements InvocationHandler {
             return resolvePlaceholder(result);
         }
         return result;
+    }
+
+    /**
+     * Returns whether a method represents standard object behavior.
+     *
+     * @param method method to inspect
+     * @return {@code true} for object methods
+     */
+    public static boolean isObjectMethod(Method method) {
+        return MethodKit.isObjectMethod(method);
     }
 
     /**

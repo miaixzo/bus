@@ -69,6 +69,65 @@ public class ByteLookupTable extends LookupTable {
     }
 
     /**
+     * Provides DICOM processing details.
+     *
+     * @param outBits the out bits.
+     * @return the result.
+     */
+    @Override
+    public LookupTable adjustOutBits(int outBits) {
+        int diff = outBits - this.outBits;
+        if (diff != 0) {
+            byte[] lut = this.lut;
+            if (outBits > 8) {
+                short[] ss = new short[lut.length];
+                for (int i = 0; i < lut.length; i++)
+                    ss[i] = (short) ((lut[i] & 0xff) << diff);
+                return new ShortLookupTable(inBits, outBits, offset, ss);
+            }
+            if (diff < 0) {
+                diff = -diff;
+                for (int i = 0; i < lut.length; i++)
+                    lut[i] = (byte) ((lut[i] & 0xff) >> diff);
+            } else
+                for (int i = 0; i < lut.length; i++)
+                    lut[i] <<= diff;
+            this.outBits = outBits;
+        }
+        return this;
+    }
+
+    /**
+     * Provides DICOM processing details.
+     *
+     * @param other the other.
+     * @return the result.
+     */
+    @Override
+    public LookupTable combine(LookupTable other) {
+        byte[] lut = this.lut;
+        if (other.outBits > 8) {
+            short[] ss = new short[lut.length];
+            other.lookup(lut, 0, ss, 0, lut.length);
+            return new ShortLookupTable(inBits, other.outBits, offset, ss);
+        }
+        other.lookup(lut, 0, lut, 0, lut.length);
+        this.outBits = other.outBits;
+        return this;
+    }
+
+    /**
+     * Provides DICOM processing details.
+     */
+    @Override
+    public void inverse() {
+        byte[] lut = this.lut;
+        int maxOut = (1 << outBits) - 1;
+        for (int i = 0; i < lut.length; i++)
+            lut[i] = (byte) (maxOut - lut[i]);
+    }
+
+    /**
      * Gets the related value.
      *
      * @return the result.
@@ -91,17 +150,6 @@ public class ByteLookupTable extends LookupTable {
     public void lookup(byte[] src, int srcPos, byte[] dest, int destPos, int length) {
         for (int i = srcPos, endPos = srcPos + length, j = destPos; i < endPos;)
             dest[j++] = lut[index(src[i++])];
-    }
-
-    /**
-     * Provides DICOM processing details.
-     *
-     * @param pixel the pixel.
-     * @return the result.
-     */
-    private int index(int pixel) {
-        int index = inBits.valueOf(pixel) - offset;
-        return Math.min(Math.max(0, index), lut.length - 1);
     }
 
     /**
@@ -152,60 +200,12 @@ public class ByteLookupTable extends LookupTable {
     /**
      * Provides DICOM processing details.
      *
-     * @param outBits the out bits.
+     * @param pixel the pixel.
      * @return the result.
      */
-    @Override
-    public LookupTable adjustOutBits(int outBits) {
-        int diff = outBits - this.outBits;
-        if (diff != 0) {
-            byte[] lut = this.lut;
-            if (outBits > 8) {
-                short[] ss = new short[lut.length];
-                for (int i = 0; i < lut.length; i++)
-                    ss[i] = (short) ((lut[i] & 0xff) << diff);
-                return new ShortLookupTable(inBits, outBits, offset, ss);
-            }
-            if (diff < 0) {
-                diff = -diff;
-                for (int i = 0; i < lut.length; i++)
-                    lut[i] = (byte) ((lut[i] & 0xff) >> diff);
-            } else
-                for (int i = 0; i < lut.length; i++)
-                    lut[i] <<= diff;
-            this.outBits = outBits;
-        }
-        return this;
-    }
-
-    /**
-     * Provides DICOM processing details.
-     */
-    @Override
-    public void inverse() {
-        byte[] lut = this.lut;
-        int maxOut = (1 << outBits) - 1;
-        for (int i = 0; i < lut.length; i++)
-            lut[i] = (byte) (maxOut - lut[i]);
-    }
-
-    /**
-     * Provides DICOM processing details.
-     *
-     * @param other the other.
-     * @return the result.
-     */
-    @Override
-    public LookupTable combine(LookupTable other) {
-        byte[] lut = this.lut;
-        if (other.outBits > 8) {
-            short[] ss = new short[lut.length];
-            other.lookup(lut, 0, ss, 0, lut.length);
-            return new ShortLookupTable(inBits, other.outBits, offset, ss);
-        }
-        other.lookup(lut, 0, lut, 0, lut.length);
-        this.outBits = other.outBits;
-        return this;
+    private int index(int pixel) {
+        int index = inBits.valueOf(pixel) - offset;
+        return Math.min(Math.max(0, index), lut.length - 1);
     }
 
 }

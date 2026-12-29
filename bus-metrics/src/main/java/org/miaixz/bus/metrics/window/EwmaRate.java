@@ -89,12 +89,12 @@ public class EwmaRate {
     }
 
     /**
-     * Returns a new EWMA configured for a 1-minute moving average, ticked every 5 seconds.
+     * Returns a new EWMA configured for a 15-minute moving average, ticked every 5 seconds.
      *
-     * @return one-minute EWMA rate
+     * @return fifteen-minute EWMA rate
      */
-    public static EwmaRate oneMinute() {
-        return new EwmaRate(M1_ALPHA, 5, TimeUnit.SECONDS);
+    public static EwmaRate fifteenMinutes() {
+        return new EwmaRate(M15_ALPHA, 5, TimeUnit.SECONDS);
     }
 
     /**
@@ -107,21 +107,30 @@ public class EwmaRate {
     }
 
     /**
-     * Returns a new EWMA configured for a 15-minute moving average, ticked every 5 seconds.
-     *
-     * @return fifteen-minute EWMA rate
-     */
-    public static EwmaRate fifteenMinutes() {
-        return new EwmaRate(M15_ALPHA, 5, TimeUnit.SECONDS);
-    }
-
-    /**
      * Add {@code n} events to the uncounted accumulator.
      *
      * @param n number of events to mark
      */
     public void mark(long n) {
         uncounted.add(n);
+    }
+
+    /**
+     * Returns a new EWMA configured for a 1-minute moving average, ticked every 5 seconds.
+     *
+     * @return one-minute EWMA rate
+     */
+    public static EwmaRate oneMinute() {
+        return new EwmaRate(M1_ALPHA, 5, TimeUnit.SECONDS);
+    }
+
+    /**
+     * Returns the current EWMA rate in events/second.
+     *
+     * @return current EWMA rate
+     */
+    public double rate() {
+        return rate;
     }
 
     /**
@@ -135,15 +144,6 @@ public class EwmaRate {
         } else {
             rate += alpha * (instantRate - rate);
         }
-    }
-
-    /**
-     * Returns the current EWMA rate in events/second.
-     *
-     * @return current EWMA rate
-     */
-    public double rate() {
-        return rate;
     }
 
 }

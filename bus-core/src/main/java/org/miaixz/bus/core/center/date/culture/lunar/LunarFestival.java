@@ -59,6 +59,27 @@ public class LunarFestival extends AbstractFestival {
     }
 
     /**
+     * Gets the lunar day associated with this festival.
+     *
+     * @return lunar day
+     */
+    public LunarDay getDay() {
+        return (LunarDay) super.getDay();
+    }
+
+    /**
+     * Gets the next lunar festival after a specified number of festivals.
+     *
+     * @param n The number of festivals to add.
+     * @return The {@link LunarFestival} after {@code n} festivals.
+     */
+    public LunarFestival next(int n) {
+        int size = NAMES.length;
+        int i = index + n;
+        return fromIndex((day.getYear() * size + i) / size, indexOf(i, size));
+    }
+
+    /**
      * Creates a {@code LunarFestival} instance from the given year and festival index.
      *
      * @param year  The year.
@@ -126,27 +147,6 @@ public class LunarFestival extends AbstractFestival {
             }
         }
         return null;
-    }
-
-    /**
-     * Gets the next lunar festival after a specified number of festivals.
-     *
-     * @param n The number of festivals to add.
-     * @return The {@link LunarFestival} after {@code n} festivals.
-     */
-    public LunarFestival next(int n) {
-        int size = NAMES.length;
-        int i = index + n;
-        return fromIndex((day.getYear() * size + i) / size, indexOf(i, size));
-    }
-
-    /**
-     * Gets the lunar day associated with this festival.
-     *
-     * @return lunar day
-     */
-    public LunarDay getDay() {
-        return (LunarDay) super.getDay();
     }
 
     /**

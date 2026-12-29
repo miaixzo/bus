@@ -65,6 +65,20 @@ public class CharFinder extends TextFinder {
     }
 
     /**
+     * End method.
+     *
+     * @param start The found starting position.
+     * @return the int value
+     */
+    @Override
+    public int end(final int start) {
+        if (start < 0) {
+            return -1;
+        }
+        return start + 1;
+    }
+
+    /**
      * Start method.
      *
      * @param from The starting position for the search (inclusive).
@@ -88,20 +102,6 @@ public class CharFinder extends TextFinder {
             }
         }
         return -1;
-    }
-
-    /**
-     * End method.
-     *
-     * @param start The found starting position.
-     * @return the int value
-     */
-    @Override
-    public int end(final int start) {
-        if (start < 0) {
-            return -1;
-        }
-        return start + 1;
     }
 
 }

@@ -79,24 +79,6 @@ public class BodyCacheOptions {
     }
 
     /**
-     * Returns whether request caching is enabled.
-     *
-     * @return request-cache flag
-     */
-    public boolean isRequestCacheEnabled() {
-        return this.requestCacheEnabled;
-    }
-
-    /**
-     * Returns whether response caching is enabled.
-     *
-     * @return response-cache flag
-     */
-    public boolean isResponseCacheEnabled() {
-        return this.responseCacheEnabled;
-    }
-
-    /**
      * Returns the maximum cached request size.
      *
      * @return request limit in bytes
@@ -121,6 +103,24 @@ public class BodyCacheOptions {
      */
     public boolean isIncludeMultipart() {
         return this.includeMultipart;
+    }
+
+    /**
+     * Returns whether request caching is enabled.
+     *
+     * @return request-cache flag
+     */
+    public boolean isRequestCacheEnabled() {
+        return this.requestCacheEnabled;
+    }
+
+    /**
+     * Returns whether response caching is enabled.
+     *
+     * @return response-cache flag
+     */
+    public boolean isResponseCacheEnabled() {
+        return this.responseCacheEnabled;
     }
 
     /**

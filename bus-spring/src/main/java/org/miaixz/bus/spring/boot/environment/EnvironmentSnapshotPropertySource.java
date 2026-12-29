@@ -59,26 +59,6 @@ public class EnvironmentSnapshotPropertySource extends MapPropertySource {
     }
 
     /**
-     * Creates a startup property snapshot from flattened, canonical Spring Boot property names.
-     *
-     * @param name   property source name
-     * @param values flattened startup properties
-     * @return immutable startup property source
-     * @throws IllegalArgumentException if a property name is empty, invalid, or duplicated under relaxed binding
-     */
-    public static EnvironmentSnapshotPropertySource of(String name, Map<String, ?> values) {
-        Map<String, Object> snapshot = Map.copyOf(values);
-        Set<ConfigurationPropertyName> names = new HashSet<>();
-        for (String property : snapshot.keySet()) {
-            var canonical = ConfigurationPropertyName.of(property);
-            if (canonical.isEmpty() || !names.add(canonical)) {
-                throw new IllegalArgumentException("Empty or duplicate snapshot property name: " + property);
-            }
-        }
-        return new EnvironmentSnapshotPropertySource(name, snapshot, names);
-    }
-
-    /**
      * Returns whether the snapshot declares this exact property under Boot's relaxed naming rules.
      *
      * @param name canonical property name
@@ -86,16 +66,6 @@ public class EnvironmentSnapshotPropertySource extends MapPropertySource {
      */
     public final boolean declares(ConfigurationPropertyName name) {
         return names.contains(name);
-    }
-
-    /**
-     * Returns whether the snapshot supplies the binding root or one of its descendants.
-     *
-     * @param root canonical binding root
-     * @return {@code true} when the nonempty root or a descendant is present
-     */
-    public final boolean owns(ConfigurationPropertyName root) {
-        return !root.isEmpty() && names.stream().anyMatch(name -> name.equals(root) || root.isAncestorOf(name));
     }
 
     /**
@@ -117,6 +87,36 @@ public class EnvironmentSnapshotPropertySource extends MapPropertySource {
             }
         }
         return null;
+    }
+
+    /**
+     * Creates a startup property snapshot from flattened, canonical Spring Boot property names.
+     *
+     * @param name   property source name
+     * @param values flattened startup properties
+     * @return immutable startup property source
+     * @throws IllegalArgumentException if a property name is empty, invalid, or duplicated under relaxed binding
+     */
+    public static EnvironmentSnapshotPropertySource of(String name, Map<String, ?> values) {
+        Map<String, Object> snapshot = Map.copyOf(values);
+        Set<ConfigurationPropertyName> names = new HashSet<>();
+        for (String property : snapshot.keySet()) {
+            var canonical = ConfigurationPropertyName.of(property);
+            if (canonical.isEmpty() || !names.add(canonical)) {
+                throw new IllegalArgumentException("Empty or duplicate snapshot property name: " + property);
+            }
+        }
+        return new EnvironmentSnapshotPropertySource(name, snapshot, names);
+    }
+
+    /**
+     * Returns whether the snapshot supplies the binding root or one of its descendants.
+     *
+     * @param root canonical binding root
+     * @return {@code true} when the nonempty root or a descendant is present
+     */
+    public final boolean owns(ConfigurationPropertyName root) {
+        return !root.isEmpty() && names.stream().anyMatch(name -> name.equals(root) || root.isAncestorOf(name));
     }
 
 }

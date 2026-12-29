@@ -68,26 +68,47 @@ public class MySqlDataBaseQuery extends AbstractDatabaseQuery {
     }
 
     /**
-     * Retrieves information for all tables in the database.
+     * Retrieves primary key information for a specific table.
      *
-     * @return A list of {@link MySqlTable} objects, each representing a table.
+     * @param table The name of the table.
+     * @return A list of {@link PrimaryKey} objects for the specified table.
      * @throws InternalException if an error occurs during the query.
      */
     @Override
-    public List<MySqlTable> getTables() throws InternalException {
+    public List<? extends PrimaryKey> getPrimaryKeys(String table) throws InternalException {
         ResultSet resultSet = null;
         try {
-            // Query for tables
-            resultSet = getMetaData()
-                    .getTables(getCatalog(), getSchema(), Builder.PERCENT_SIGN, new String[] { "TABLE" });
-            // Map the result set to a list of MySqlTable objects
-            return Mapping.convertList(resultSet, MySqlTable.class);
+            // Query for primary keys
+            resultSet = getMetaData().getPrimaryKeys(getCatalog(), getSchema(), table);
+            // Map the result set to a list of MySqlPrimaryKey objects
+            return Mapping.convertList(resultSet, MySqlPrimaryKey.class);
+        } catch (SQLException e) {
+            throw new InternalException(e);
+        } finally {
+            close(resultSet, this.connection);
+        }
+    }
+
+    /**
+     * Retrieves primary key information for all tables.
+     *
+     * @return A list of {@link PrimaryKey} objects for all tables.
+     * @throws InternalException if an error occurs during the query.
+     */
+    @Override
+    public List<? extends PrimaryKey> getPrimaryKeys() throws InternalException {
+        ResultSet resultSet = null;
+        try {
+            // Custom SQL for better performance when querying all primary keys
+            String sql = "SELECT TABLE_SCHEMA AS TABLE_CAT, NULL AS TABLE_SCHEM, TABLE_NAME, COLUMN_NAME, SEQ_IN_INDEX AS KEY_SEQ, 'PRIMARY' AS PK_NAME FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = '%s' AND INDEX_NAME = 'PRIMARY' ORDER BY TABLE_SCHEMA, TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX";
+            // Format SQL with the database name
+            resultSet = prepareStatement(String.format(sql, getDataBase().getDatabase())).executeQuery();
+            return Mapping.convertList(resultSet, MySqlPrimaryKey.class);
         } catch (SQLException e) {
             throw new InternalException(e);
         } finally {
             close(resultSet);
         }
-
     }
 
     /**
@@ -163,47 +184,26 @@ public class MySqlDataBaseQuery extends AbstractDatabaseQuery {
     }
 
     /**
-     * Retrieves primary key information for a specific table.
+     * Retrieves information for all tables in the database.
      *
-     * @param table The name of the table.
-     * @return A list of {@link PrimaryKey} objects for the specified table.
+     * @return A list of {@link MySqlTable} objects, each representing a table.
      * @throws InternalException if an error occurs during the query.
      */
     @Override
-    public List<? extends PrimaryKey> getPrimaryKeys(String table) throws InternalException {
+    public List<MySqlTable> getTables() throws InternalException {
         ResultSet resultSet = null;
         try {
-            // Query for primary keys
-            resultSet = getMetaData().getPrimaryKeys(getCatalog(), getSchema(), table);
-            // Map the result set to a list of MySqlPrimaryKey objects
-            return Mapping.convertList(resultSet, MySqlPrimaryKey.class);
-        } catch (SQLException e) {
-            throw new InternalException(e);
-        } finally {
-            close(resultSet, this.connection);
-        }
-    }
-
-    /**
-     * Retrieves primary key information for all tables.
-     *
-     * @return A list of {@link PrimaryKey} objects for all tables.
-     * @throws InternalException if an error occurs during the query.
-     */
-    @Override
-    public List<? extends PrimaryKey> getPrimaryKeys() throws InternalException {
-        ResultSet resultSet = null;
-        try {
-            // Custom SQL for better performance when querying all primary keys
-            String sql = "SELECT TABLE_SCHEMA AS TABLE_CAT, NULL AS TABLE_SCHEM, TABLE_NAME, COLUMN_NAME, SEQ_IN_INDEX AS KEY_SEQ, 'PRIMARY' AS PK_NAME FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = '%s' AND INDEX_NAME = 'PRIMARY' ORDER BY TABLE_SCHEMA, TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX";
-            // Format SQL with the database name
-            resultSet = prepareStatement(String.format(sql, getDataBase().getDatabase())).executeQuery();
-            return Mapping.convertList(resultSet, MySqlPrimaryKey.class);
+            // Query for tables
+            resultSet = getMetaData()
+                    .getTables(getCatalog(), getSchema(), Builder.PERCENT_SIGN, new String[] { "TABLE" });
+            // Map the result set to a list of MySqlTable objects
+            return Mapping.convertList(resultSet, MySqlTable.class);
         } catch (SQLException e) {
             throw new InternalException(e);
         } finally {
             close(resultSet);
         }
+
     }
 
 }

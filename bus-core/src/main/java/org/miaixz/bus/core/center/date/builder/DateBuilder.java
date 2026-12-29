@@ -128,94 +128,12 @@ public class DateBuilder {
     }
 
     /**
-     * Creates and returns a new {@code DateBuilder} instance.
-     *
-     * @return A new {@code DateBuilder} instance.
-     */
-    public static DateBuilder of() {
-        return new DateBuilder();
-    }
-
-    /**
-     * Gets the year.
-     *
-     * @return The set year.
-     */
-    public int getYear() {
-        return year;
-    }
-
-    /**
-     * Sets the year.
-     *
-     * @param year The year to set.
-     * @return This {@code DateBuilder} instance, supporting chained calls.
-     */
-    public DateBuilder setYear(final int year) {
-        this.year = year;
-        return this;
-    }
-
-    /**
-     * Gets the month, starting from 1.
-     *
-     * @return The set month, starting from 1.
-     */
-    public int getMonth() {
-        return month;
-    }
-
-    /**
-     * Sets the month, starting from 1.
-     *
-     * @param month The month to set, starting from 1.
-     * @return This {@code DateBuilder} instance.
-     */
-    public DateBuilder setMonth(final int month) {
-        this.month = month;
-        return this;
-    }
-
-    /**
-     * Gets the current week number.
-     *
-     * @return The current week number.
-     */
-    public int getWeek() {
-        return week;
-    }
-
-    /**
-     * Sets the week number for the date builder. According to ISO8601 standard, 1 represents Monday, 2 represents
-     * Tuesday, and so on.
-     *
-     * @param week The specified week number, typically used to construct a specific date object. ISO8601 standard, 1
-     *             for Monday, 2 for Tuesday, and so on.
-     * @return This {@code DateBuilder} instance.
-     */
-    public DateBuilder setWeek(final int week) {
-        this.week = week;
-        return this;
-    }
-
-    /**
      * Gets the day of the month from the current date object.
      *
      * @return An integer representing the day of the month.
      */
     public int getDay() {
         return day;
-    }
-
-    /**
-     * Sets the day of the month in the date object.
-     *
-     * @param day The day to set, must be an integer.
-     * @return This {@code DateBuilder} instance.
-     */
-    public DateBuilder setDay(final int day) {
-        this.day = day;
-        return this;
     }
 
     /**
@@ -228,14 +146,12 @@ public class DateBuilder {
     }
 
     /**
-     * Sets the hour in the date object.
+     * Gets the timestamp (milliseconds).
      *
-     * @param hour The hour to set, must be an integer.
-     * @return This {@code DateBuilder} instance.
+     * @return The timestamp of the current object (in milliseconds).
      */
-    public DateBuilder setHour(final int hour) {
-        this.hour = hour;
-        return this;
+    public long getMillisecond() {
+        return millisecond;
     }
 
     /**
@@ -248,34 +164,12 @@ public class DateBuilder {
     }
 
     /**
-     * Sets the minute in the date builder.
+     * Gets the month, starting from 1.
      *
-     * @param minute The minute to set, must be an integer.
-     * @return This {@code DateBuilder} instance.
+     * @return The set month, starting from 1.
      */
-    public DateBuilder setMinute(final int minute) {
-        this.minute = minute;
-        return this;
-    }
-
-    /**
-     * Gets the second from the current date-time object.
-     *
-     * @return The second from the current date-time object.
-     */
-    public int getSecond() {
-        return second;
-    }
-
-    /**
-     * Sets the second in the date-time object.
-     *
-     * @param second The second to set.
-     * @return This {@code DateBuilder} instance.
-     */
-    public DateBuilder setSecond(final int second) {
-        this.second = second;
-        return this;
+    public int getMonth() {
+        return month;
     }
 
     /**
@@ -288,14 +182,12 @@ public class DateBuilder {
     }
 
     /**
-     * Sets the nanosecond.
+     * Gets the second from the current date-time object.
      *
-     * @param nanosecond The nanosecond to set.
-     * @return This {@code DateBuilder} instance.
+     * @return The second from the current date-time object.
      */
-    public DateBuilder setNanosecond(final int nanosecond) {
-        this.nanosecond = nanosecond;
-        return this;
+    public int getSecond() {
+        return second;
     }
 
     /**
@@ -308,74 +200,21 @@ public class DateBuilder {
     }
 
     /**
-     * Sets the Unix timestamp (seconds).
+     * Gets the current week number.
      *
-     * @param unixsecond The Unix timestamp to set (in seconds).
-     * @return This {@code DateBuilder} instance.
+     * @return The current week number.
      */
-    public DateBuilder setUnixsecond(final long unixsecond) {
-        this.unixsecond = unixsecond;
-        return this;
+    public int getWeek() {
+        return week;
     }
 
     /**
-     * Gets the timestamp (milliseconds).
+     * Gets the year.
      *
-     * @return The timestamp of the current object (in milliseconds).
+     * @return The set year.
      */
-    public long getMillisecond() {
-        return millisecond;
-    }
-
-    /**
-     * Sets the timestamp (milliseconds).
-     *
-     * @param millisecond The timestamp to set (in milliseconds).
-     * @return This {@code DateBuilder} instance.
-     */
-    public DateBuilder setMillisecond(final long millisecond) {
-        this.millisecond = millisecond;
-        return this;
-    }
-
-    /**
-     * Checks if the time zone offset has been set.
-     *
-     * @return {@code true} if the time zone offset has been set, {@code false} otherwise.
-     */
-    public boolean isFlag() {
-        return flag;
-    }
-
-    /**
-     * Sets the status of whether the time zone offset has been set.
-     *
-     * @param flag The status indicating whether the time zone offset has been set.
-     * @return This {@code DateBuilder} instance.
-     */
-    public DateBuilder setFlag(final boolean flag) {
-        this.flag = flag;
-        return this;
-    }
-
-    /**
-     * Gets the time zone offset.
-     *
-     * @return The set time zone offset.
-     */
-    public int getZoneOffset() {
-        return zoneOffset;
-    }
-
-    /**
-     * Sets the time zone offset.
-     *
-     * @param zoneOffset The time zone offset to set.
-     * @return This {@code DateBuilder} instance.
-     */
-    public DateBuilder setZoneOffset(final int zoneOffset) {
-        this.zoneOffset = zoneOffset;
-        return this;
+    public int getYear() {
+        return year;
     }
 
     /**
@@ -388,14 +227,12 @@ public class DateBuilder {
     }
 
     /**
-     * Sets the time zone.
+     * Gets the time zone offset.
      *
-     * @param zone The time zone to set.
-     * @return This {@code DateBuilder} instance.
+     * @return The set time zone offset.
      */
-    public DateBuilder setZone(final TimeZone zone) {
-        this.zone = zone;
-        return this;
+    public int getZoneOffset() {
+        return zoneOffset;
     }
 
     /**
@@ -408,14 +245,12 @@ public class DateBuilder {
     }
 
     /**
-     * Sets the AM status.
+     * Checks if the time zone offset has been set.
      *
-     * @param am The status indicating whether it is AM.
-     * @return This {@code DateBuilder} instance.
+     * @return {@code true} if the time zone offset has been set, {@code false} otherwise.
      */
-    public DateBuilder setAm(final boolean am) {
-        this.am = am;
-        return this;
+    public boolean isFlag() {
+        return flag;
     }
 
     /**
@@ -428,16 +263,13 @@ public class DateBuilder {
     }
 
     /**
-     * Sets the PM status.
+     * Creates and returns a new {@code DateBuilder} instance.
      *
-     * @param pm The status indicating whether it is PM.
-     * @return This {@code DateBuilder} instance.
+     * @return A new {@code DateBuilder} instance.
      */
-    public DateBuilder setPm(final boolean pm) {
-        this.pm = pm;
-        return this;
+    public static DateBuilder of() {
+        return new DateBuilder();
     }
-    // endregion
 
     /**
      * Resets all values to their default.
@@ -464,35 +296,170 @@ public class DateBuilder {
     }
 
     /**
-     * Converts the current time object to a {@link DateTime} type. This method uses different conversion strategies
-     * based on whether the time zone offset is set.
-     * <ul>
-     * <li>If the time zone offset is not set, it creates a {@link DateTime} via {@link Calendar} without time zone
-     * conversion.</li>
-     * <li>If the time zone offset is set, it converts to {@link OffsetDateTime} and then to a {@link DateTime} in the
-     * local time zone.</li>
-     * </ul>
+     * Sets the AM status.
      *
-     * @return A {@link DateTime} object representing the current time.
+     * @param am The status indicating whether it is AM.
+     * @return This {@code DateBuilder} instance.
      */
-    public DateTime toDate() {
-        if (!flag) {
-            // Time zone offset not set, convert using Calendar without reading time zone
-            return new DateTime(toCalendar().getTimeInMillis());
-        }
-        // Time zone offset set, convert directly to Date object
-        return new DateTime(toOffsetDateTime().toInstant().toEpochMilli());
+    public DateBuilder setAm(final boolean am) {
+        this.am = am;
+        return this;
     }
 
     /**
-     * Converts to a {@link DateTime} with time zone information. This method preserves the original timestamp and time
-     * zone information.
+     * Sets the day of the month in the date object.
      *
-     * @return A {@link DateTime} object.
+     * @param day The day to set, must be an integer.
+     * @return This {@code DateBuilder} instance.
      */
-    public DateTime toZonedDateTime() {
-        final Calendar calendar = toCalendar();
-        return new DateTime(calendar.getTimeInMillis(), calendar.getTimeZone());
+    public DateBuilder setDay(final int day) {
+        this.day = day;
+        return this;
+    }
+
+    /**
+     * Sets the status of whether the time zone offset has been set.
+     *
+     * @param flag The status indicating whether the time zone offset has been set.
+     * @return This {@code DateBuilder} instance.
+     */
+    public DateBuilder setFlag(final boolean flag) {
+        this.flag = flag;
+        return this;
+    }
+
+    /**
+     * Sets the hour in the date object.
+     *
+     * @param hour The hour to set, must be an integer.
+     * @return This {@code DateBuilder} instance.
+     */
+    public DateBuilder setHour(final int hour) {
+        this.hour = hour;
+        return this;
+    }
+
+    /**
+     * Sets the timestamp (milliseconds).
+     *
+     * @param millisecond The timestamp to set (in milliseconds).
+     * @return This {@code DateBuilder} instance.
+     */
+    public DateBuilder setMillisecond(final long millisecond) {
+        this.millisecond = millisecond;
+        return this;
+    }
+
+    /**
+     * Sets the minute in the date builder.
+     *
+     * @param minute The minute to set, must be an integer.
+     * @return This {@code DateBuilder} instance.
+     */
+    public DateBuilder setMinute(final int minute) {
+        this.minute = minute;
+        return this;
+    }
+
+    /**
+     * Sets the month, starting from 1.
+     *
+     * @param month The month to set, starting from 1.
+     * @return This {@code DateBuilder} instance.
+     */
+    public DateBuilder setMonth(final int month) {
+        this.month = month;
+        return this;
+    }
+
+    /**
+     * Sets the nanosecond.
+     *
+     * @param nanosecond The nanosecond to set.
+     * @return This {@code DateBuilder} instance.
+     */
+    public DateBuilder setNanosecond(final int nanosecond) {
+        this.nanosecond = nanosecond;
+        return this;
+    }
+
+    /**
+     * Sets the PM status.
+     *
+     * @param pm The status indicating whether it is PM.
+     * @return This {@code DateBuilder} instance.
+     */
+    public DateBuilder setPm(final boolean pm) {
+        this.pm = pm;
+        return this;
+    }
+
+    /**
+     * Sets the second in the date-time object.
+     *
+     * @param second The second to set.
+     * @return This {@code DateBuilder} instance.
+     */
+    public DateBuilder setSecond(final int second) {
+        this.second = second;
+        return this;
+    }
+
+    /**
+     * Sets the Unix timestamp (seconds).
+     *
+     * @param unixsecond The Unix timestamp to set (in seconds).
+     * @return This {@code DateBuilder} instance.
+     */
+    public DateBuilder setUnixsecond(final long unixsecond) {
+        this.unixsecond = unixsecond;
+        return this;
+    }
+
+    /**
+     * Sets the week number for the date builder. According to ISO8601 standard, 1 represents Monday, 2 represents
+     * Tuesday, and so on.
+     *
+     * @param week The specified week number, typically used to construct a specific date object. ISO8601 standard, 1
+     *             for Monday, 2 for Tuesday, and so on.
+     * @return This {@code DateBuilder} instance.
+     */
+    public DateBuilder setWeek(final int week) {
+        this.week = week;
+        return this;
+    }
+
+    /**
+     * Sets the year.
+     *
+     * @param year The year to set.
+     * @return This {@code DateBuilder} instance, supporting chained calls.
+     */
+    public DateBuilder setYear(final int year) {
+        this.year = year;
+        return this;
+    }
+
+    /**
+     * Sets the time zone.
+     *
+     * @param zone The time zone to set.
+     * @return This {@code DateBuilder} instance.
+     */
+    public DateBuilder setZone(final TimeZone zone) {
+        this.zone = zone;
+        return this;
+    }
+
+    /**
+     * Sets the time zone offset.
+     *
+     * @param zoneOffset The time zone offset to set.
+     * @return This {@code DateBuilder} instance.
+     */
+    public DateBuilder setZoneOffset(final int zoneOffset) {
+        this.zoneOffset = zoneOffset;
+        return this;
     }
 
     /**
@@ -541,6 +508,27 @@ public class DateBuilder {
         calendar.set(Calendar.SECOND, second);
         calendar.set(Calendar.MILLISECOND, nanosecond / 1_000_000); // Convert nanoseconds to milliseconds
         return calendar;
+    }
+
+    /**
+     * Converts the current time object to a {@link DateTime} type. This method uses different conversion strategies
+     * based on whether the time zone offset is set.
+     * <ul>
+     * <li>If the time zone offset is not set, it creates a {@link DateTime} via {@link Calendar} without time zone
+     * conversion.</li>
+     * <li>If the time zone offset is set, it converts to {@link OffsetDateTime} and then to a {@link DateTime} in the
+     * local time zone.</li>
+     * </ul>
+     *
+     * @return A {@link DateTime} object representing the current time.
+     */
+    public DateTime toDate() {
+        if (!flag) {
+            // Time zone offset not set, convert using Calendar without reading time zone
+            return new DateTime(toCalendar().getTimeInMillis());
+        }
+        // Time zone offset set, convert directly to Date object
+        return new DateTime(toOffsetDateTime().toInstant().toEpochMilli());
     }
 
     /**
@@ -631,6 +619,17 @@ public class DateBuilder {
     }
 
     /**
+     * Converts to a {@link DateTime} with time zone information. This method preserves the original timestamp and time
+     * zone information.
+     *
+     * @return A {@link DateTime} object.
+     */
+    public DateTime toZonedDateTime() {
+        final Calendar calendar = toCalendar();
+        return new DateTime(calendar.getTimeInMillis(), calendar.getTimeZone());
+    }
+
+    /**
      * Converts 12-hour format to 24-hour format based on AM/PM settings.
      */
     private void prepare() {
@@ -643,5 +642,6 @@ public class DateBuilder {
             this.hour += 12;
         }
     }
+    // endregion
 
 }

@@ -39,6 +39,62 @@ public class TiledProcessor {
     }
 
     /**
+     * Executes the blur operation.
+     *
+     * @param input         the input.
+     * @param numberOfTimes the number of times.
+     * @return the operation result.
+     */
+    public Mat blur(Mat input, int numberOfTimes) {
+        Mat sourceImage;
+        Mat destImage = input.clone();
+        for (int i = 0; i < numberOfTimes; i++) {
+            sourceImage = destImage.clone();
+            // Imgproc.blur(sourceImage, destImage, new Size(3.0, 3.0));
+            process(sourceImage, destImage, 256);
+        }
+        return destImage;
+    }
+
+    /**
+     * Executes the process operation.
+     *
+     * @param sourceImage the source image.
+     * @param resultImage the result image.
+     * @param tileSize    the tile size.
+     */
+    public void process(Mat sourceImage, Mat resultImage, int tileSize) {
+
+        if (sourceImage.rows() != resultImage.rows() || sourceImage.cols() != resultImage.cols()) {
+            throw new IllegalStateException(Normal.EMPTY);
+        }
+
+        final int rowTiles = (sourceImage.rows() / tileSize) + (sourceImage.rows() % tileSize != 0 ? 1 : 0);
+        final int colTiles = (sourceImage.cols() / tileSize) + (sourceImage.cols() % tileSize != 0 ? 1 : 0);
+
+        Mat tileInput = new Mat(tileSize, tileSize, sourceImage.type());
+        Mat tileOutput = new Mat(tileSize, tileSize, sourceImage.type());
+
+        int boderType = Core.BORDER_DEFAULT;
+        int mPadding = 3;
+
+        for (int rowTile = 0; rowTile < rowTiles; rowTile++) {
+            for (int colTile = 0; colTile < colTiles; colTile++) {
+                Rect srcTile = new Rect(colTile * tileSize - mPadding, rowTile * tileSize - mPadding,
+                        tileSize + 2 * mPadding, tileSize + 2 * mPadding);
+                Rect dstTile = new Rect(colTile * tileSize, rowTile * tileSize, tileSize, tileSize);
+                copyTileFromSource(sourceImage, tileInput, srcTile, boderType, 0, 0);
+                processTileImpl(tileInput, tileOutput);
+                copyTileToResultImage(
+                        tileOutput,
+                        resultImage,
+                        new Rect(mPadding, mPadding, tileSize, tileSize),
+                        dstTile);
+            }
+        }
+    }
+
+    /**
      * Copies the tile from source.
      *
      * @param sourceImage the source image.
@@ -96,62 +152,6 @@ public class TiledProcessor {
         } else {
             // Entire tile (with paddings lies inside image and it's safe to just take a region:
             sourceImage.submat(tile).copyTo(tileInput);
-        }
-    }
-
-    /**
-     * Executes the blur operation.
-     *
-     * @param input         the input.
-     * @param numberOfTimes the number of times.
-     * @return the operation result.
-     */
-    public Mat blur(Mat input, int numberOfTimes) {
-        Mat sourceImage;
-        Mat destImage = input.clone();
-        for (int i = 0; i < numberOfTimes; i++) {
-            sourceImage = destImage.clone();
-            // Imgproc.blur(sourceImage, destImage, new Size(3.0, 3.0));
-            process(sourceImage, destImage, 256);
-        }
-        return destImage;
-    }
-
-    /**
-     * Executes the process operation.
-     *
-     * @param sourceImage the source image.
-     * @param resultImage the result image.
-     * @param tileSize    the tile size.
-     */
-    public void process(Mat sourceImage, Mat resultImage, int tileSize) {
-
-        if (sourceImage.rows() != resultImage.rows() || sourceImage.cols() != resultImage.cols()) {
-            throw new IllegalStateException(Normal.EMPTY);
-        }
-
-        final int rowTiles = (sourceImage.rows() / tileSize) + (sourceImage.rows() % tileSize != 0 ? 1 : 0);
-        final int colTiles = (sourceImage.cols() / tileSize) + (sourceImage.cols() % tileSize != 0 ? 1 : 0);
-
-        Mat tileInput = new Mat(tileSize, tileSize, sourceImage.type());
-        Mat tileOutput = new Mat(tileSize, tileSize, sourceImage.type());
-
-        int boderType = Core.BORDER_DEFAULT;
-        int mPadding = 3;
-
-        for (int rowTile = 0; rowTile < rowTiles; rowTile++) {
-            for (int colTile = 0; colTile < colTiles; colTile++) {
-                Rect srcTile = new Rect(colTile * tileSize - mPadding, rowTile * tileSize - mPadding,
-                        tileSize + 2 * mPadding, tileSize + 2 * mPadding);
-                Rect dstTile = new Rect(colTile * tileSize, rowTile * tileSize, tileSize, tileSize);
-                copyTileFromSource(sourceImage, tileInput, srcTile, boderType, 0, 0);
-                processTileImpl(tileInput, tileOutput);
-                copyTileToResultImage(
-                        tileOutput,
-                        resultImage,
-                        new Rect(mPadding, mPadding, tileSize, tileSize),
-                        dstTile);
-            }
         }
     }
 

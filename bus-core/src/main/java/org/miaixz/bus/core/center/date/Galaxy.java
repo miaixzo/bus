@@ -543,6 +543,42 @@ public class Galaxy {
             "EqoFscDcrFpmEsF2DfFideFelFpFfFfFiaipqti1ksttikptikqckstekqttgkqttgkqteksttikptikq2fjstgjqttjkqttgkqtekstfkptikq2tijstgjiFkirFsAeACoFsiDaDiADc1AFbBfgdfikijFifegF1FhaikgFag1E2btaieeibggiffdeigFfqDfaiBkF1kEaikhkigeidhhdiegcFfakF1ggkidbiaedksaFffckekidhhdhdikcikiakicjF1deedFhFccgicdekgiFbiaikcfi1kbFibefgEgFdcFkFeFkdcfkF1kfkcickEiFkDacFiEfbiaejcFfffkhkdgkaiei1ehigikhdFikfckF1dhhdikcfgjikhfjicjicgiehdikcikggcifgiejF1jkieFhegikggcikFegiegkfjebhigikggcikdgkaFkijcfkcikfkcifikiggkaeeigefkcdfcfkhkdgkegieidhijcFfakhfgeidieidiegikhfkfckfcjbdehdikggikgkfkicjicjF1dbidikFiggcifgiejkiegkigcdiegfggcikdbgfgefjF1kfegikggcikdgFkeeijcfkcikfkekcikdgkabhkFikaffcfkhkdgkegbiaekfkiakicjhfgqdq2fkiakgkfkhfkfcjiekgFebicggbedF1jikejbbbiakgbgkacgiejkijjgigfiakggfggcibFifjefjF1kfekdgjcibFeFkijcfkfhkfkeaieigekgbhkfikidfcjeaibgekgdkiffiffkiakF1jhbakgdki1dj1ikfkicjicjieeFkgdkicggkighdF1jfgkgfgbdkicggfggkidFkiekgijkeigfiskiggfaidheigF1jekijcikickiggkidhhdbgcfkFikikhkigeidieFikggikhkffaffijhidhhakgdkhkijF1kiakF1kfheakgdkifiggkigicjiejkieedikgdfcggkigieeiejfgkgkigbgikicggkiaideeijkefjeijikhkiggkiaidheigcikaikffikijgkiahi1hhdikgjfifaakekighie1hiaikggikhkffakicjhiahaikggikhkijF1kfejfeFhidikggiffiggkigicjiekgieeigikggiffiggkidheigkgfjkeigiegikifiggkidhedeijcfkFikikhkiggkidhh1ehigcikaffkhkiggkidhh1hhigikekfiFkFikcidhh1hitcikggikhkfkicjicghiediaikggikhkijbjfejfeFhaikggifikiggkigiejkikgkgieeigikggiffiggkigieeigekijcijikggifikiggkideedeijkefkfckikhkiggkidhh1ehijcikaffkhkiggkidhh1hhigikhkikFikfckcidhh1hiaikgjikhfjicjicgiehdikcikggifikigiejfejkieFhegikggifikiggfghigkfjeijkhigikggifikiggkigieeijcijcikfksikifikiggkidehdeijcfdckikhkiggkhghh1ehijikifffffkhsFngErD1pAfBoDd1BlEtFqA2AqoEpDqElAEsEeB2BmADlDkqBtC1FnEpDqnEmFsFsAFnllBbFmDsDiCtDmAB2BmtCgpEplCpAEiBiEoFqFtEqsDcCnFtADnFlEgdkEgmEtEsCtDmADqFtAFrAtEcCqAE1BoFqC1F1DrFtBmFtAC2ACnFaoCgADcADcCcFfoFtDlAFgmFqBq2bpEoAEmkqnEeCtAE1bAEqgDfFfCrgEcBrACfAAABqAAB1AAClEnFeCtCgAADqDoBmtAAACbFiAAADsEtBqAB2FsDqpFqEmFsCeDtFlCeDtoEpClEqAAFrAFoCgFmFsFqEnAEcCqFeCtFtEnAEeFtAAEkFnErAABbFkADnAAeCtFeAfBoAEpFtAABtFqAApDcCGJ");
 
     /**
+     * Recently calculated solar terms.
+     */
+    private static final Map<Double, Double> QI_CACHE = new LinkedHashMap<Double, Double>(18, 0.75f, true) {
+
+        /**
+         * Returns whether the eldest entry should be removed from this map.
+         *
+         * @param eldest the eldest entry
+         * @return {@code true} if the eldest entry should be removed
+         */
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Double, Double> eldest) {
+            return size() > 13;
+        }
+
+    };
+
+    /**
+     * Recently calculated new moons.
+     */
+    private static final Map<Double, Double> SHUO_CACHE = new LinkedHashMap<Double, Double>(18, 0.75f, true) {
+
+        /**
+         * Returns whether the eldest entry should be removed from this map.
+         *
+         * @param eldest the eldest entry
+         * @return {@code true} if the eldest entry should be removed
+         */
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Double, Double> eldest) {
+            return size() > 13;
+        }
+
+    };
+
+    /**
      * Keeps date-calendar creation on the static API.
      */
     public Galaxy() {
@@ -550,60 +586,92 @@ public class Galaxy {
     }
 
     /**
-     * Decodes a compressed string representation of astronomical data into a numeric string.
+     * Calculates the Julian day of the solar term ('qi') for a given Julian day.
      *
-     * @param s The compressed string.
-     * @return The decoded numeric string.
+     * @param jd The Julian day.
+     * @return The Julian day of the solar term.
      */
-    private static String decode(String s) {
-        String o = "0000000000";
-        String o2 = o + o;
-        s = s.replace("J", "00");
-        s = s.replace("I", "000");
-        s = s.replace("H", "0000");
-        s = s.replace("G", "00000");
-        s = s.replace("t", "02");
-        s = s.replace("s", "002");
-        s = s.replace("r", "0002");
-        s = s.replace("q", "00002");
-        s = s.replace("p", "000002");
-        s = s.replace("o", "0000002");
-        s = s.replace("n", "00000002");
-        s = s.replace("m", "000000002");
-        s = s.replace("l", "0000000002");
-        s = s.replace("k", "01");
-        s = s.replace("j", "0101");
-        s = s.replace("i", "001");
-        s = s.replace("h", "001001");
-        s = s.replace("g", "0001");
-        s = s.replace("f", "00001");
-        s = s.replace("e", "000001");
-        s = s.replace("d", "0000001");
-        s = s.replace("c", "00000001");
-        s = s.replace("b", "000000001");
-        s = s.replace("a", "0000000001");
-        s = s.replace("A", o2 + o2 + o2);
-        s = s.replace("B", o2 + o2 + o);
-        s = s.replace("C", o2 + o2);
-        s = s.replace("D", o2 + o);
-        s = s.replace("E", o2);
-        s = s.replace("F", o);
-        return s.replace("F", o);
+    public static double calcQi(double jd) {
+        synchronized (QI_CACHE) {
+            Double v = QI_CACHE.get(jd);
+            if (v != null) {
+                return v;
+            }
+        }
+        double v = calc(true, jd, QI_KB, 7, QB);
+        synchronized (QI_CACHE) {
+            QI_CACHE.put(jd, v);
+        }
+        return v;
     }
 
     /**
-     * Calculates the nutation in longitude.
+     * Calculates the Julian day of the new moon ('shuo') for a given Julian day.
      *
-     * @param t The time parameter (usually in Julian centuries).
-     * @return The nutation in longitude.
+     * @param jd The Julian day.
+     * @return The Julian day of the new moon.
      */
-    public static double nutationLon2(double t) {
-        double a = -1.742 * t, t2 = t * t, dl = 0;
-        for (int i = 0, j = NUT_B.length; i < j; i += 5) {
-            dl += (NUT_B[i + 3] + a) * Math.sin(NUT_B[i] + NUT_B[i + 1] * t + NUT_B[i + 2] * t2);
-            a = 0;
+    public static double calcShuo(double jd) {
+        synchronized (SHUO_CACHE) {
+            Double v = SHUO_CACHE.get(jd);
+            if (v != null) {
+                return v;
+            }
         }
-        return dl / 100 / SECOND_PER_RAD;
+        double v = calc(false, jd, SHUO_KB, 14, SB);
+        synchronized (SHUO_CACHE) {
+            SHUO_CACHE.put(jd, v);
+        }
+        return v;
+    }
+
+    /**
+     * Calculates the Delta T (ΔT) value for a given year.
+     *
+     * @param y The year.
+     * @return The Delta T value.
+     */
+    public static double dtCalc(double y) {
+        int size = DT_AT.length;
+        double y0 = DT_AT[size - 2];
+        double t0 = DT_AT[size - 1];
+        if (y >= y0) {
+            double jsd = 31;
+            if (y > y0 + 100) {
+                return dtExt(y, jsd);
+            }
+            return dtExt(y, jsd) - (dtExt(y0, jsd) - t0) * (y0 + 100 - y) / 100;
+        }
+        int i;
+        for (i = 0; i < size; i += 5) {
+            if (y < DT_AT[i + 5]) {
+                break;
+            }
+        }
+        double t1 = (y - DT_AT[i]) / (DT_AT[i + 5] - DT_AT[i]) * 10, t2 = t1 * t1, t3 = t2 * t1;
+        return DT_AT[i + 1] + DT_AT[i + 2] * t1 + DT_AT[i + 3] * t2 + DT_AT[i + 4] * t3;
+    }
+
+    /**
+     * Calculates an extended Delta T (ΔT) value.
+     *
+     * @param y   The year.
+     * @param jsd A coefficient.
+     * @return The extended Delta T value.
+     */
+    public static double dtExt(double y, double jsd) {
+        double dy = (y - 1820) / 100;
+        return -20 + jsd * dy * dy;
+    }
+
+    /**
+     * Calculates the Delta T (ΔT) value as a fraction of a day.
+     *
+     * @param t A time parameter.
+     * @return The Delta T value in days.
+     */
+    public static double dtT(double t) {
+        return dtCalc(t / 365.2425 + 2000) / SECOND_PER_DAY;
     }
 
     /**
@@ -644,6 +712,32 @@ public class Galaxy {
         }
         double t2 = t * t;
         return v / XL0[0] + (-0.0728 - 2.7702 * t - 1.1019 * t2 - 0.0996 * t2 * t) / SECOND_PER_RAD;
+    }
+
+    /**
+     * Calculates an evolutionary variable related to time.
+     *
+     * @param t A time parameter.
+     * @return The calculated value.
+     */
+    public static double ev(double t) {
+        double f = 628.307585 * t;
+        return 628.332 + 21 * Math.sin(1.527 + f) + 0.44 * Math.sin(1.48 + f * 2) + 0.129 * Math.sin(5.82 + f) * t
+                + 0.00055 * Math.sin(4.21 + f) * t * t;
+    }
+
+    /**
+     * Calculates the Sun's longitude correction due to aberration.
+     *
+     * @param t A time parameter.
+     * @return The longitude correction.
+     */
+    public static double gxcSunLon(double t) {
+        double t2 = t * t;
+        // Mean anomaly.
+        double v = -0.043126 + 628.301955 * t - 0.000002732 * t2;
+        double e = 0.016708634 - 0.000042037 * t - 0.0000001267 * t2;
+        return -20.49552 * (1 + e * Math.cos(v)) / SECOND_PER_RAD;
     }
 
     /**
@@ -691,120 +785,6 @@ public class Galaxy {
     }
 
     /**
-     * Calculates the Sun's longitude correction due to aberration.
-     *
-     * @param t A time parameter.
-     * @return The longitude correction.
-     */
-    public static double gxcSunLon(double t) {
-        double t2 = t * t;
-        // Mean anomaly.
-        double v = -0.043126 + 628.301955 * t - 0.000002732 * t2;
-        double e = 0.016708634 - 0.000042037 * t - 0.0000001267 * t2;
-        return -20.49552 * (1 + e * Math.cos(v)) / SECOND_PER_RAD;
-    }
-
-    /**
-     * Calculates an evolutionary variable related to time.
-     *
-     * @param t A time parameter.
-     * @return The calculated value.
-     */
-    public static double ev(double t) {
-        double f = 628.307585 * t;
-        return 628.332 + 21 * Math.sin(1.527 + f) + 0.44 * Math.sin(1.48 + f * 2) + 0.129 * Math.sin(5.82 + f) * t
-                + 0.00055 * Math.sin(4.21 + f) * t * t;
-    }
-
-    /**
-     * Calculates the apparent longitude.
-     *
-     * @param t A time parameter.
-     * @param n A precision parameter.
-     * @return The apparent longitude.
-     */
-    public static double saLon(double t, int n) {
-        return eLon(t, n) + nutationLon2(t) + gxcSunLon(t) + Math.PI;
-    }
-
-    /**
-     * Calculates an extended Delta T (ΔT) value.
-     *
-     * @param y   The year.
-     * @param jsd A coefficient.
-     * @return The extended Delta T value.
-     */
-    public static double dtExt(double y, double jsd) {
-        double dy = (y - 1820) / 100;
-        return -20 + jsd * dy * dy;
-    }
-
-    /**
-     * Calculates the Delta T (ΔT) value for a given year.
-     *
-     * @param y The year.
-     * @return The Delta T value.
-     */
-    public static double dtCalc(double y) {
-        int size = DT_AT.length;
-        double y0 = DT_AT[size - 2];
-        double t0 = DT_AT[size - 1];
-        if (y >= y0) {
-            double jsd = 31;
-            if (y > y0 + 100) {
-                return dtExt(y, jsd);
-            }
-            return dtExt(y, jsd) - (dtExt(y0, jsd) - t0) * (y0 + 100 - y) / 100;
-        }
-        int i;
-        for (i = 0; i < size; i += 5) {
-            if (y < DT_AT[i + 5]) {
-                break;
-            }
-        }
-        double t1 = (y - DT_AT[i]) / (DT_AT[i + 5] - DT_AT[i]) * 10, t2 = t1 * t1, t3 = t2 * t1;
-        return DT_AT[i + 1] + DT_AT[i + 2] * t1 + DT_AT[i + 3] * t2 + DT_AT[i + 4] * t3;
-    }
-
-    /**
-     * Calculates the Delta T (ΔT) value as a fraction of a day.
-     *
-     * @param t A time parameter.
-     * @return The Delta T value in days.
-     */
-    public static double dtT(double t) {
-        return dtCalc(t / 365.2425 + 2000) / SECOND_PER_DAY;
-    }
-
-    /**
-     * Calculates a mean anomaly or related value.
-     *
-     * @param t A time parameter.
-     * @return The calculated value.
-     */
-    public static double mv(double t) {
-        return 8399.71 - 914 * Math.sin(0.7848 + 8328.691425 * t + 0.0001523 * t * t)
-                - (179 * Math.sin(2.543 + 15542.7543 * t) + 160 * Math.sin(0.1874 + 7214.0629 * t)
-                        + 62 * Math.sin(3.14 + 16657.3828 * t) + 34 * Math.sin(4.827 + 16866.9323 * t)
-                        + 22 * Math.sin(4.9 + 23871.4457 * t) + 12 * Math.sin(2.59 + 14914.4523 * t)
-                        + 7 * Math.sin(0.23 + 6585.7609 * t) + 5 * Math.sin(0.9 + 25195.624 * t)
-                        + 5 * Math.sin(2.32 - 7700.3895 * t) + 5 * Math.sin(3.88 + 8956.9934 * t)
-                        + 5 * Math.sin(0.49 + 7771.3771 * t));
-    }
-
-    /**
-     * Calculates the time parameter {@code t} for a given apparent longitude.
-     *
-     * @param w The apparent longitude.
-     * @return The time parameter {@code t}.
-     */
-    public static double saLonT(double w) {
-        double t = (w - 1.75347 - Math.PI) / 628.3319653318;
-        t += (w - saLon(t, 10)) / ev(t);
-        return t + (w - saLon(t, -1)) / ev(t);
-    }
-
-    /**
      * Calculates the mean solar anomaly longitude.
      *
      * @param t  A time parameter.
@@ -833,20 +813,6 @@ public class Galaxy {
     }
 
     /**
-     * A more accurate calculation for the time parameter {@code t} of a given apparent longitude.
-     *
-     * @param w The apparent longitude.
-     * @return The time parameter {@code t}.
-     */
-    public static double saLonT2(double w) {
-        double v = 628.3319653318;
-        double t = (w - 1.75347 - Math.PI) / v;
-        t -= (0.000005297 * t * t + 0.0334166 * Math.cos(4.669257 + 628.307585 * t)
-                + 0.0002061 * Math.cos(2.67823 + 628.307585 * t) * t) / v;
-        return t + (w - eLon(t, 8) - Math.PI + (20.5 + 17.2 * Math.sin(2.1824 - 33.75705 * t)) / SECOND_PER_RAD) / v;
-    }
-
-    /**
      * A more accurate calculation for the time parameter {@code t} of a given mean solar anomaly longitude.
      *
      * @param w The mean solar anomaly longitude.
@@ -868,21 +834,61 @@ public class Galaxy {
     }
 
     /**
-     * High-precision calculation for a solar term or new moon.
+     * Calculates a mean anomaly or related value.
      *
-     * @param qi whether to calculate a solar term ({@code true}) or new moon ({@code false})
-     * @param w  an angular parameter
-     * @return the calculated time parameter
+     * @param t A time parameter.
+     * @return The calculated value.
      */
-    public static double qiShuoHigh(boolean qi, double w) {
-        double t = (qi ? saLonT2(w) : msaLonT2(w)) * 36525;
-        t = t - dtT(t) + ONE_THIRD;
-        double v = ((t + 0.5) % 1) * SECOND_PER_DAY;
-        int n = qi ? 1200 : 1800;
-        if (v < n || v > SECOND_PER_DAY - n) {
-            t = (qi ? saLonT(w) : msaLonT(w)) * 36525 - dtT(t) + ONE_THIRD;
+    public static double mv(double t) {
+        return 8399.71 - 914 * Math.sin(0.7848 + 8328.691425 * t + 0.0001523 * t * t)
+                - (179 * Math.sin(2.543 + 15542.7543 * t) + 160 * Math.sin(0.1874 + 7214.0629 * t)
+                        + 62 * Math.sin(3.14 + 16657.3828 * t) + 34 * Math.sin(4.827 + 16866.9323 * t)
+                        + 22 * Math.sin(4.9 + 23871.4457 * t) + 12 * Math.sin(2.59 + 14914.4523 * t)
+                        + 7 * Math.sin(0.23 + 6585.7609 * t) + 5 * Math.sin(0.9 + 25195.624 * t)
+                        + 5 * Math.sin(2.32 - 7700.3895 * t) + 5 * Math.sin(3.88 + 8956.9934 * t)
+                        + 5 * Math.sin(0.49 + 7771.3771 * t));
+    }
+
+    /**
+     * Calculates the nutation in longitude.
+     *
+     * @param t The time parameter (usually in Julian centuries).
+     * @return The nutation in longitude.
+     */
+    public static double nutationLon2(double t) {
+        double a = -1.742 * t, t2 = t * t, dl = 0;
+        for (int i = 0, j = NUT_B.length; i < j; i += 5) {
+            dl += (NUT_B[i + 3] + a) * Math.sin(NUT_B[i] + NUT_B[i + 1] * t + NUT_B[i + 2] * t2);
+            a = 0;
         }
-        return t;
+        return dl / 100 / SECOND_PER_RAD;
+    }
+
+    /**
+     * Accurate calculation for a solar term ('qi').
+     *
+     * @param w An angular parameter.
+     * @return The calculated time parameter.
+     */
+    public static double qiAccurate(double w) {
+        double t = saLonT(w) * 36525;
+        return t - dtT(t) + ONE_THIRD;
+    }
+
+    /**
+     * A second accurate calculation for a solar term, adjusting for proximity.
+     *
+     * @param jd The Julian day.
+     * @return The calculated time parameter.
+     */
+    public static double qiAccurate2(double jd) {
+        double d = Math.PI / 12;
+        double w = Math.floor((jd + 293) / 365.2422 * 24) * d;
+        double a = qiAccurate(w);
+        if (a - jd > 5) {
+            return qiAccurate(w - d);
+        }
+        return a - jd < -5 ? qiAccurate(w + d) : a;
     }
 
     /**
@@ -893,27 +899,6 @@ public class Galaxy {
      */
     public static double qiHigh(double w) {
         return qiShuoHigh(true, w);
-    }
-
-    /**
-     * High-precision calculation for a new moon ('shuo').
-     *
-     * @param w An angular parameter.
-     * @return The calculated time parameter.
-     */
-    public static double shuoHigh(double w) {
-        return qiShuoHigh(false, w);
-    }
-
-    /**
-     * Computes the low-precision Delta-T correction for a Julian-century offset.
-     *
-     * @param t Julian-century offset
-     * @return correction expressed in Julian centuries
-     */
-    private static double low(double t) {
-        double n = t + 1.8;
-        return (32 * n * n - 20) / SECOND_PER_DAY / 36525;
     }
 
     /**
@@ -935,6 +920,71 @@ public class Galaxy {
     }
 
     /**
+     * High-precision calculation for a solar term or new moon.
+     *
+     * @param qi whether to calculate a solar term ({@code true}) or new moon ({@code false})
+     * @param w  an angular parameter
+     * @return the calculated time parameter
+     */
+    public static double qiShuoHigh(boolean qi, double w) {
+        double t = (qi ? saLonT2(w) : msaLonT2(w)) * 36525;
+        t = t - dtT(t) + ONE_THIRD;
+        double v = ((t + 0.5) % 1) * SECOND_PER_DAY;
+        int n = qi ? 1200 : 1800;
+        if (v < n || v > SECOND_PER_DAY - n) {
+            t = (qi ? saLonT(w) : msaLonT(w)) * 36525 - dtT(t) + ONE_THIRD;
+        }
+        return t;
+    }
+
+    /**
+     * Calculates the apparent longitude.
+     *
+     * @param t A time parameter.
+     * @param n A precision parameter.
+     * @return The apparent longitude.
+     */
+    public static double saLon(double t, int n) {
+        return eLon(t, n) + nutationLon2(t) + gxcSunLon(t) + Math.PI;
+    }
+
+    /**
+     * Calculates the time parameter {@code t} for a given apparent longitude.
+     *
+     * @param w The apparent longitude.
+     * @return The time parameter {@code t}.
+     */
+    public static double saLonT(double w) {
+        double t = (w - 1.75347 - Math.PI) / 628.3319653318;
+        t += (w - saLon(t, 10)) / ev(t);
+        return t + (w - saLon(t, -1)) / ev(t);
+    }
+
+    /**
+     * A more accurate calculation for the time parameter {@code t} of a given apparent longitude.
+     *
+     * @param w The apparent longitude.
+     * @return The time parameter {@code t}.
+     */
+    public static double saLonT2(double w) {
+        double v = 628.3319653318;
+        double t = (w - 1.75347 - Math.PI) / v;
+        t -= (0.000005297 * t * t + 0.0334166 * Math.cos(4.669257 + 628.307585 * t)
+                + 0.0002061 * Math.cos(2.67823 + 628.307585 * t) * t) / v;
+        return t + (w - eLon(t, 8) - Math.PI + (20.5 + 17.2 * Math.sin(2.1824 - 33.75705 * t)) / SECOND_PER_RAD) / v;
+    }
+
+    /**
+     * High-precision calculation for a new moon ('shuo').
+     *
+     * @param w An angular parameter.
+     * @return The calculated time parameter.
+     */
+    public static double shuoHigh(double w) {
+        return qiShuoHigh(false, w);
+    }
+
+    /**
      * Low-precision calculation for a new moon ('shuo').
      *
      * @param w An angular parameter.
@@ -946,22 +996,6 @@ public class Galaxy {
         t -= (-0.0000331 * t * t + 0.10976 * Math.cos(0.785 + 8328.6914 * t) + 0.02224 * Math.cos(0.187 + 7214.0629 * t)
                 - 0.03342 * Math.cos(4.669 + 628.3076 * t)) / v + low(t);
         return t * 36525 + ONE_THIRD;
-    }
-
-    /**
-     * Calculates a solar term or new moon using high/low precision algorithms.
-     *
-     * @param qi   whether to calculate a solar term ({@code true}) or new moon ({@code false})
-     * @param high whether to use the high precision algorithm
-     * @param jd   the absolute Julian day
-     * @param pc   correction offset
-     * @return the calculated day
-     */
-    private static double qiShuo(boolean qi, boolean high, double jd, int pc) {
-        double w = qi ? Math.floor((jd + pc - 2451259) / 365.2422 * 24) * Math.PI / 12
-                : Math.floor((jd + pc - 2451551) / 29.5306) * PI_2;
-        double d = qi ? (high ? qiHigh(w) : qiLow(w)) : high ? shuoHigh(w) : shuoLow(w);
-        return Math.floor(d + 0.5);
     }
 
     /**
@@ -1007,106 +1041,72 @@ public class Galaxy {
     }
 
     /**
-     * Recently calculated solar terms.
-     */
-    private static final Map<Double, Double> QI_CACHE = new LinkedHashMap<Double, Double>(18, 0.75f, true) {
-
-        /**
-         * Returns whether the eldest entry should be removed from this map.
-         *
-         * @param eldest the eldest entry
-         * @return {@code true} if the eldest entry should be removed
-         */
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<Double, Double> eldest) {
-            return size() > 13;
-        }
-
-    };
-
-    /**
-     * Recently calculated new moons.
-     */
-    private static final Map<Double, Double> SHUO_CACHE = new LinkedHashMap<Double, Double>(18, 0.75f, true) {
-
-        /**
-         * Returns whether the eldest entry should be removed from this map.
-         *
-         * @param eldest the eldest entry
-         * @return {@code true} if the eldest entry should be removed
-         */
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<Double, Double> eldest) {
-            return size() > 13;
-        }
-
-    };
-
-    /**
-     * Calculates the Julian day of the new moon ('shuo') for a given Julian day.
+     * Decodes a compressed string representation of astronomical data into a numeric string.
      *
-     * @param jd The Julian day.
-     * @return The Julian day of the new moon.
+     * @param s The compressed string.
+     * @return The decoded numeric string.
      */
-    public static double calcShuo(double jd) {
-        synchronized (SHUO_CACHE) {
-            Double v = SHUO_CACHE.get(jd);
-            if (v != null) {
-                return v;
-            }
-        }
-        double v = calc(false, jd, SHUO_KB, 14, SB);
-        synchronized (SHUO_CACHE) {
-            SHUO_CACHE.put(jd, v);
-        }
-        return v;
+    private static String decode(String s) {
+        String o = "0000000000";
+        String o2 = o + o;
+        s = s.replace("J", "00");
+        s = s.replace("I", "000");
+        s = s.replace("H", "0000");
+        s = s.replace("G", "00000");
+        s = s.replace("t", "02");
+        s = s.replace("s", "002");
+        s = s.replace("r", "0002");
+        s = s.replace("q", "00002");
+        s = s.replace("p", "000002");
+        s = s.replace("o", "0000002");
+        s = s.replace("n", "00000002");
+        s = s.replace("m", "000000002");
+        s = s.replace("l", "0000000002");
+        s = s.replace("k", "01");
+        s = s.replace("j", "0101");
+        s = s.replace("i", "001");
+        s = s.replace("h", "001001");
+        s = s.replace("g", "0001");
+        s = s.replace("f", "00001");
+        s = s.replace("e", "000001");
+        s = s.replace("d", "0000001");
+        s = s.replace("c", "00000001");
+        s = s.replace("b", "000000001");
+        s = s.replace("a", "0000000001");
+        s = s.replace("A", o2 + o2 + o2);
+        s = s.replace("B", o2 + o2 + o);
+        s = s.replace("C", o2 + o2);
+        s = s.replace("D", o2 + o);
+        s = s.replace("E", o2);
+        s = s.replace("F", o);
+        return s.replace("F", o);
     }
 
     /**
-     * Calculates the Julian day of the solar term ('qi') for a given Julian day.
+     * Computes the low-precision Delta-T correction for a Julian-century offset.
      *
-     * @param jd The Julian day.
-     * @return The Julian day of the solar term.
+     * @param t Julian-century offset
+     * @return correction expressed in Julian centuries
      */
-    public static double calcQi(double jd) {
-        synchronized (QI_CACHE) {
-            Double v = QI_CACHE.get(jd);
-            if (v != null) {
-                return v;
-            }
-        }
-        double v = calc(true, jd, QI_KB, 7, QB);
-        synchronized (QI_CACHE) {
-            QI_CACHE.put(jd, v);
-        }
-        return v;
+    private static double low(double t) {
+        double n = t + 1.8;
+        return (32 * n * n - 20) / SECOND_PER_DAY / 36525;
     }
 
     /**
-     * Accurate calculation for a solar term ('qi').
+     * Calculates a solar term or new moon using high/low precision algorithms.
      *
-     * @param w An angular parameter.
-     * @return The calculated time parameter.
+     * @param qi   whether to calculate a solar term ({@code true}) or new moon ({@code false})
+     * @param high whether to use the high precision algorithm
+     * @param jd   the absolute Julian day
+     * @param pc   correction offset
+     * @return the calculated day
      */
-    public static double qiAccurate(double w) {
-        double t = saLonT(w) * 36525;
-        return t - dtT(t) + ONE_THIRD;
-    }
-
-    /**
-     * A second accurate calculation for a solar term, adjusting for proximity.
-     *
-     * @param jd The Julian day.
-     * @return The calculated time parameter.
-     */
-    public static double qiAccurate2(double jd) {
-        double d = Math.PI / 12;
-        double w = Math.floor((jd + 293) / 365.2422 * 24) * d;
-        double a = qiAccurate(w);
-        if (a - jd > 5) {
-            return qiAccurate(w - d);
-        }
-        return a - jd < -5 ? qiAccurate(w + d) : a;
+    private static double qiShuo(boolean qi, boolean high, double jd, int pc) {
+        double w = qi ? Math.floor((jd + pc - 2451259) / 365.2422 * 24) * Math.PI / 12
+                : Math.floor((jd + pc - 2451551) / 29.5306) * PI_2;
+        double d = qi ? (high ? qiHigh(w) : qiLow(w)) : high ? shuoHigh(w) : shuoLow(w);
+        return Math.floor(d + 0.5);
     }
 
 }

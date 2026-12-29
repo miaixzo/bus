@@ -105,28 +105,6 @@ public class AuthorizationServerMetadataClient {
     }
 
     /**
-     * Creates a non-sensitive framework failure.
-     *
-     * @param code        shared Bus error code
-     * @param description safe diagnostic text
-     * @return closed failure value
-     */
-    private static Outcome.Failure failure(final Errors code, final String description) {
-        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates a completed stage with inferred success type.
-     *
-     * @param <T>     outcome success type
-     * @param outcome completed outcome
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Retrieves metadata and verifies the configured issuer. OAuth 2.1 also checks each configured endpoint and, when
      * an authorization endpoint is present, verifies the advertised code flow and PKCE method.
      *
@@ -143,6 +121,17 @@ public class AuthorizationServerMetadataClient {
             return completed(Outcome.failed(failure(ErrorCode._408, "OAuth 2.x metadata request has no timeout")));
         }
         return CompletableFuture.supplyAsync(() -> execute(timeout), services.executor());
+    }
+
+    /**
+     * Creates a completed stage with inferred success type.
+     *
+     * @param <T>     outcome success type
+     * @param outcome completed outcome
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
     }
 
     /**
@@ -184,6 +173,17 @@ public class AuthorizationServerMetadataClient {
         } catch (RuntimeException exception) {
             return Outcome.failed(failure(ErrorCode._502, "OAuth 2.x authorization server metadata request failed"));
         }
+    }
+
+    /**
+     * Creates a non-sensitive framework failure.
+     *
+     * @param code        shared Bus error code
+     * @param description safe diagnostic text
+     * @return closed failure value
+     */
+    private static Outcome.Failure failure(final Errors code, final String description) {
+        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
     }
 
 }

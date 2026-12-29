@@ -69,26 +69,129 @@ public final class T261WaveformReader implements WaveformReader {
     }
 
     /**
-     * Opens a T.261 stream from memory and releases the temporary native byte matrix.
+     * Returns the number of interleaved channels in each sample row.
      *
-     * @param stream            complete encoded T.261 stream bytes
-     * @param samplingFrequency sampling frequency in hertz, or zero when unspecified
-     * @return a windowed reader that the caller must close
+     * @return channel count
+     */
+    @Override
+    public int channels() {
+        return reader.channels();
+    }
+
+    /**
+     * Closes the waveform codec or transcoder and releases resources according to its ownership policy.
+     */
+    @Override
+    public void close() {
+        if (!closed) {
+            closed = true;
+            reader.close();
+        }
+    }
+
+    /**
+     * Returns the recording length in sample rows per channel.
+     *
+     * @return sample rows per channel
+     */
+    @Override
+    public long length() {
+        return reader.numSamples();
+    }
+
+    /**
+     * Returns the suggested number of sample rows per read operation.
+     *
+     * @return preferred window length in sample rows
+     */
+    @Override
+    public int preferredWindow() {
+        return preferredWindow;
+    }
+
+    /**
+     * Decodes a bounded window of sample rows without transferring ownership of the recording.
+     *
+     * @param start zero-based first sample row to decode
+     * @param count maximum number of sample rows to decode
+     * @return the decoded sample window owned by the caller
+     * @throws IllegalStateException    if the codec state cannot perform the requested operation
      * @throws IllegalArgumentException if waveform arguments or codec parameters are outside their supported ranges
      */
-    public static T261WaveformReader ofMemory(byte[] stream, double samplingFrequency) {
-        Objects.requireNonNull(stream);
-        Mat buf = new Mat(1, stream.length, CvType.CV_8U);
-        try {
-            buf.put(0, 0, stream);
-            DicomWaveformReader reader = new DicomWaveformReader();
-            if (!reader.open(buf)) {
-                throw new IllegalArgumentException("Not a decodable T.261 waveform stream");
-            }
-            return new T261WaveformReader(reader, samplingFrequency);
-        } finally {
-            buf.release();
+    @Override
+    public Mat read(long start, int count) {
+        if (closed) {
+            throw new IllegalStateException("Reader is closed");
         }
+        long length = reader.numSamples();
+        if (start < 0 || start >= length || count <= 0) {
+            throw new IllegalArgumentException(
+                    "Window [" + start + ", +" + count + ") outside the recording of " + length + " samples");
+        }
+        Mat window = new Mat();
+        if (!reader.read(start, count, window)) {
+            window.release();
+            throw new IllegalStateException("T.261 decoding failed at sample " + start);
+        }
+        return window;
+    }
+
+    /**
+     * Returns the waveform sampling frequency in hertz.
+     *
+     * @return samples per second, or zero when unavailable
+     */
+    @Override
+    public double samplingFrequency() {
+        return samplingFrequency;
+    }
+
+    /**
+     * Returns the OpenCV matrix type used for decoded sample windows.
+     *
+     * @return single-channel signed integer OpenCV type
+     */
+    @Override
+    public int type() {
+        return reader.bitDepth() <= 16 ? CvType.CV_16S : CvType.CV_32S;
+    }
+
+    /**
+     * Returns the significant width of decoded waveform samples.
+     *
+     * @return stored sample width in bits
+     */
+    public int bitDepth() {
+        return reader.bitDepth();
+    }
+
+    /**
+     * Returns the number of sample rows in a frame sequence.
+     *
+     * @param index zero-based frame sequence index
+     * @return sample rows in the frame sequence
+     */
+    public int frameSequenceLength(int index) {
+        return reader.frameSequenceLength(index);
+    }
+
+    /**
+     * Returns the number of indexed frame sequences available for random access.
+     *
+     * @return frame sequence count
+     */
+    public int frameSequences() {
+        return reader.numFrameSequences();
+    }
+
+    /**
+     * Returns the first sample row of an indexed frame sequence.
+     *
+     * @param index zero-based frame sequence index
+     * @return zero-based first sample row
+     */
+    public long frameSequenceStart(int index) {
+        return reader.frameSequenceStart(index);
     }
 
     /**
@@ -130,128 +233,25 @@ public final class T261WaveformReader implements WaveformReader {
     }
 
     /**
-     * Returns the number of interleaved channels in each sample row.
+     * Opens a T.261 stream from memory and releases the temporary native byte matrix.
      *
-     * @return channel count
-     */
-    @Override
-    public int channels() {
-        return reader.channels();
-    }
-
-    /**
-     * Returns the waveform sampling frequency in hertz.
-     *
-     * @return samples per second, or zero when unavailable
-     */
-    @Override
-    public double samplingFrequency() {
-        return samplingFrequency;
-    }
-
-    /**
-     * Returns the recording length in sample rows per channel.
-     *
-     * @return sample rows per channel
-     */
-    @Override
-    public long length() {
-        return reader.numSamples();
-    }
-
-    /**
-     * Returns the significant width of decoded waveform samples.
-     *
-     * @return stored sample width in bits
-     */
-    public int bitDepth() {
-        return reader.bitDepth();
-    }
-
-    /**
-     * Returns the OpenCV matrix type used for decoded sample windows.
-     *
-     * @return single-channel signed integer OpenCV type
-     */
-    @Override
-    public int type() {
-        return reader.bitDepth() <= 16 ? CvType.CV_16S : CvType.CV_32S;
-    }
-
-    /**
-     * Returns the suggested number of sample rows per read operation.
-     *
-     * @return preferred window length in sample rows
-     */
-    @Override
-    public int preferredWindow() {
-        return preferredWindow;
-    }
-
-    /**
-     * Returns the number of indexed frame sequences available for random access.
-     *
-     * @return frame sequence count
-     */
-    public int frameSequences() {
-        return reader.numFrameSequences();
-    }
-
-    /**
-     * Returns the first sample row of an indexed frame sequence.
-     *
-     * @param index zero-based frame sequence index
-     * @return zero-based first sample row
-     */
-    public long frameSequenceStart(int index) {
-        return reader.frameSequenceStart(index);
-    }
-
-    /**
-     * Returns the number of sample rows in a frame sequence.
-     *
-     * @param index zero-based frame sequence index
-     * @return sample rows in the frame sequence
-     */
-    public int frameSequenceLength(int index) {
-        return reader.frameSequenceLength(index);
-    }
-
-    /**
-     * Decodes a bounded window of sample rows without transferring ownership of the recording.
-     *
-     * @param start zero-based first sample row to decode
-     * @param count maximum number of sample rows to decode
-     * @return the decoded sample window owned by the caller
-     * @throws IllegalStateException    if the codec state cannot perform the requested operation
+     * @param stream            complete encoded T.261 stream bytes
+     * @param samplingFrequency sampling frequency in hertz, or zero when unspecified
+     * @return a windowed reader that the caller must close
      * @throws IllegalArgumentException if waveform arguments or codec parameters are outside their supported ranges
      */
-    @Override
-    public Mat read(long start, int count) {
-        if (closed) {
-            throw new IllegalStateException("Reader is closed");
-        }
-        long length = reader.numSamples();
-        if (start < 0 || start >= length || count <= 0) {
-            throw new IllegalArgumentException(
-                    "Window [" + start + ", +" + count + ") outside the recording of " + length + " samples");
-        }
-        Mat window = new Mat();
-        if (!reader.read(start, count, window)) {
-            window.release();
-            throw new IllegalStateException("T.261 decoding failed at sample " + start);
-        }
-        return window;
-    }
-
-    /**
-     * Closes the waveform codec or transcoder and releases resources according to its ownership policy.
-     */
-    @Override
-    public void close() {
-        if (!closed) {
-            closed = true;
-            reader.close();
+    public static T261WaveformReader ofMemory(byte[] stream, double samplingFrequency) {
+        Objects.requireNonNull(stream);
+        Mat buf = new Mat(1, stream.length, CvType.CV_8U);
+        try {
+            buf.put(0, 0, stream);
+            DicomWaveformReader reader = new DicomWaveformReader();
+            if (!reader.open(buf)) {
+                throw new IllegalArgumentException("Not a decodable T.261 waveform stream");
+            }
+            return new T261WaveformReader(reader, samplingFrequency);
+        } finally {
+            buf.release();
         }
     }
 

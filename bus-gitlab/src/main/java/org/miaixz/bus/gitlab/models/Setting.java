@@ -2085,6 +2085,38 @@ public enum Setting {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (enumCodec.toString(this));
+    }
+
+    /**
+     * Executes the empty array value operation.
+     *
+     * @return the result
+     */
+
+    public Object emptyArrayValue() {
+        if (type != null) {
+            if (type.isArray()) {
+                return Array.newInstance(type.getComponentType(), 0);
+            }
+        } else {
+            for (Class<?> possibleType : types) {
+                if (possibleType.isArray()) {
+                    return Array.newInstance(possibleType.getComponentType(), 0);
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
      * Returns the value.
      *
      * @param value the value value
@@ -2094,28 +2126,6 @@ public enum Setting {
     @JsonCreator
     public static Setting forValue(String value) {
         return enumCodec.forValue(value);
-    }
-
-    /**
-     * Returns the value.
-     *
-     * @return the result
-     */
-
-    @JsonValue
-    public String toValue() {
-        return (enumCodec.toString(this));
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (enumCodec.toString(this));
     }
 
     /**
@@ -2143,6 +2153,17 @@ public enum Setting {
         }
 
         return (false);
+    }
+
+    /**
+     * Returns the value.
+     *
+     * @return the result
+     */
+
+    @JsonValue
+    public String toValue() {
+        return (enumCodec.toString(this));
     }
 
     /**
@@ -2174,27 +2195,6 @@ public enum Setting {
                 value.getClass().getSimpleName(),
                 shouldBe.toString());
         throw new IllegalStateException(errorMsg);
-    }
-
-    /**
-     * Executes the empty array value operation.
-     *
-     * @return the result
-     */
-
-    public Object emptyArrayValue() {
-        if (type != null) {
-            if (type.isArray()) {
-                return Array.newInstance(type.getComponentType(), 0);
-            }
-        } else {
-            for (Class<?> possibleType : types) {
-                if (possibleType.isArray()) {
-                    return Array.newInstance(possibleType.getComponentType(), 0);
-                }
-            }
-        }
-        return null;
     }
 
 }

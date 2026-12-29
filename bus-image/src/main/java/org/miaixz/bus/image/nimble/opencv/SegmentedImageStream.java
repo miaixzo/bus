@@ -95,24 +95,6 @@ public class SegmentedImageStream {
     }
 
     /**
-     * Gets the segment positions.
-     *
-     * @return the segment positions.
-     */
-    public long[] getSegmentPositions() {
-        return segmentPositions;
-    }
-
-    /**
-     * Gets the segment lengths.
-     *
-     * @return the segment lengths.
-     */
-    public long[] getSegmentLengths() {
-        return segmentLengths;
-    }
-
-    /**
      * Gets the file.
      *
      * @return the file.
@@ -128,6 +110,24 @@ public class SegmentedImageStream {
      */
     public ImageDescriptor getImageDescriptor() {
         return imageDescriptor;
+    }
+
+    /**
+     * Gets the segment lengths.
+     *
+     * @return the segment lengths.
+     */
+    public long[] getSegmentLengths() {
+        return segmentLengths;
+    }
+
+    /**
+     * Gets the segment positions.
+     *
+     * @return the segment positions.
+     */
+    public long[] getSegmentPositions() {
+        return segmentPositions;
     }
 
 }

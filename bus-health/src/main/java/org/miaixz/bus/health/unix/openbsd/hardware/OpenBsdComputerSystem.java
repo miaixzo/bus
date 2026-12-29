@@ -66,39 +66,13 @@ public class OpenBsdComputerSystem extends AbstractComputerSystem {
     }
 
     /**
-     * Queries the manufacturer.
+     * Returns the hardware uuid.
      *
-     * @return the query manufacturer result
+     * @return the get hardware uuid result
      */
-    private static String queryManufacturer() {
-        return OpenBsdSysctlKit.sysctl("hw.vendor", Normal.UNKNOWN);
-    }
-
-    /**
-     * Queries the model.
-     *
-     * @return the query model result
-     */
-    private static String queryModel() {
-        return OpenBsdSysctlKit.sysctl("hw.version", Normal.UNKNOWN);
-    }
-
-    /**
-     * Queries the serial number.
-     *
-     * @return the query serial number result
-     */
-    private static String querySerialNumber() {
-        return OpenBsdSysctlKit.sysctl("hw.serialno", Normal.UNKNOWN);
-    }
-
-    /**
-     * Queries the uuid.
-     *
-     * @return the query uuid result
-     */
-    private static String queryUUID() {
-        return OpenBsdSysctlKit.sysctl("hw.uuid", Normal.UNKNOWN);
+    @Override
+    public String getHardwareUUID() {
+        return uuid.get();
     }
 
     /**
@@ -132,13 +106,14 @@ public class OpenBsdComputerSystem extends AbstractComputerSystem {
     }
 
     /**
-     * Returns the hardware uuid.
+     * Creates the baseboard.
      *
-     * @return the get hardware uuid result
+     * @return the create baseboard result
      */
     @Override
-    public String getHardwareUUID() {
-        return uuid.get();
+    protected Baseboard createBaseboard() {
+        return new UnixBaseboard(manufacturer.get(), model.get(), serialNumber.get(),
+                OpenBsdSysctlKit.sysctl("hw.product", Normal.UNKNOWN));
     }
 
     /**
@@ -152,14 +127,39 @@ public class OpenBsdComputerSystem extends AbstractComputerSystem {
     }
 
     /**
-     * Creates the baseboard.
+     * Queries the manufacturer.
      *
-     * @return the create baseboard result
+     * @return the query manufacturer result
      */
-    @Override
-    protected Baseboard createBaseboard() {
-        return new UnixBaseboard(manufacturer.get(), model.get(), serialNumber.get(),
-                OpenBsdSysctlKit.sysctl("hw.product", Normal.UNKNOWN));
+    private static String queryManufacturer() {
+        return OpenBsdSysctlKit.sysctl("hw.vendor", Normal.UNKNOWN);
+    }
+
+    /**
+     * Queries the model.
+     *
+     * @return the query model result
+     */
+    private static String queryModel() {
+        return OpenBsdSysctlKit.sysctl("hw.version", Normal.UNKNOWN);
+    }
+
+    /**
+     * Queries the serial number.
+     *
+     * @return the query serial number result
+     */
+    private static String querySerialNumber() {
+        return OpenBsdSysctlKit.sysctl("hw.serialno", Normal.UNKNOWN);
+    }
+
+    /**
+     * Queries the uuid.
+     *
+     * @return the query uuid result
+     */
+    private static String queryUUID() {
+        return OpenBsdSysctlKit.sysctl("hw.uuid", Normal.UNKNOWN);
     }
 
 }

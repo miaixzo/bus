@@ -73,19 +73,6 @@ public abstract class AbstractActivityHandler<R, C>
     }
 
     /**
-     * Creates the shared scheduler used for periodic activity heartbeat emission.
-     *
-     * @return the heartbeat scheduler
-     */
-    private static ScheduledExecutorService createHeartbeatScheduler() {
-        ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(
-                Math.max(2, Runtime.getRuntime().availableProcessors() / 2),
-                ThreadKit.newNamedThreadFactory("temporal-heartbeat", true));
-        executor.setRemoveOnCancelPolicy(true);
-        return executor;
-    }
-
-    /**
      * Executes the activity for the specified request.
      *
      * @param request the activity input
@@ -172,71 +159,28 @@ public abstract class AbstractActivityHandler<R, C>
     }
 
     /**
-     * Executes a success callback before the activity completion is reported to Temporal.
+     * Builds the serialized success response returned to the workflow.
      *
-     * @param notifier the callback notifier
-     * @param request  the activity input
-     * @param result   the execution result
-     * @param taskId   the logical task identifier
+     * @param taskId the logical task identifier
+     * @param result the activity execution result
+     * @return the serialized success response
      */
-    protected void notifySuccessBeforeComplete(CallbackNotifier<R> notifier, R request, Object result, String taskId) {
+    protected String buildSuccessResponse(String taskId, Object result) {
         Logger.debug(
                 true,
                 "Tempus",
-                "Inline success notifier started: taskId={}, resultType={}",
+                "Activity success response build started: taskId={}, resultType={}",
                 taskId,
                 result == null ? null : result.getClass().getName());
-        heartbeatDuring(() -> notifier.success(request, result), "notifying", taskId);
-        Logger.debug(false, "Tempus", "Inline success notifier completed: taskId={}", taskId);
-    }
-
-    /**
-     * Reports a successful activity completion first and executes the success callback afterward.
-     *
-     * @param request  the activity input
-     * @param result   the execution result
-     * @param notifier the callback notifier
-     * @param taskId   the logical task identifier
-     * @return the serialized success response already reported to Temporal
-     */
-    protected String completeThenNotifySuccess(R request, Object result, CallbackNotifier<R> notifier, String taskId) {
-        String response = buildSuccessResponse(taskId, result);
-        ActivityExecutionContext context = Activity.getExecutionContext();
-        context.doNotCompleteOnReturn();
-        ManualActivityCompletionClient completionClient = context.useLocalManualCompletion();
-        try {
-            Logger.debug(
-                    true,
-                    "Tempus",
-                    "Manual activity success completion started: taskId={}, responseLength={}",
-                    taskId,
-                    response == null ? 0 : response.length());
-            completionClient.complete(response);
-            Logger.debug(false, "Tempus", "Manual activity success completion completed: taskId={}", taskId);
-        } catch (ActivityCompletionException ex) {
-            Logger.error(
-                    false,
-                    "Tempus",
-                    ex,
-                    "Manual activity success completion failed: taskId={}, activityId={}, exception={}",
-                    taskId,
-                    ex.getActivityId().orElse(null),
-                    ex.getClass().getSimpleName());
-            throw ex;
-        }
-        try {
-            Logger.debug(true, "Tempus", "Post-complete success notifier started: taskId={}", taskId);
-            notifier.success(request, result);
-            Logger.debug(false, "Tempus", "Post-complete success notifier completed: taskId={}", taskId);
-        } catch (Exception ex) {
-            Logger.error(
-                    false,
-                    "Tempus",
-                    ex,
-                    "Post-complete success notifier failed: taskId={}, exception={}",
-                    taskId,
-                    ex.getClass().getSimpleName());
-        }
+        Map<String, Object> payload = MapKit.<String, Object>builder().put("success", true).put("taskId", taskId)
+                .put("result", parseSerializedResult(serialize(result))).build();
+        String response = JsonKit.toJsonString(payload);
+        Logger.debug(
+                false,
+                "Tempus",
+                "Activity success response build completed: taskId={}, responseLength={}",
+                taskId,
+                response == null ? 0 : response.length());
         return response;
     }
 
@@ -295,6 +239,74 @@ public abstract class AbstractActivityHandler<R, C>
     }
 
     /**
+     * Reports a successful activity completion first and executes the success callback afterward.
+     *
+     * @param request  the activity input
+     * @param result   the execution result
+     * @param notifier the callback notifier
+     * @param taskId   the logical task identifier
+     * @return the serialized success response already reported to Temporal
+     */
+    protected String completeThenNotifySuccess(R request, Object result, CallbackNotifier<R> notifier, String taskId) {
+        String response = buildSuccessResponse(taskId, result);
+        ActivityExecutionContext context = Activity.getExecutionContext();
+        context.doNotCompleteOnReturn();
+        ManualActivityCompletionClient completionClient = context.useLocalManualCompletion();
+        try {
+            Logger.debug(
+                    true,
+                    "Tempus",
+                    "Manual activity success completion started: taskId={}, responseLength={}",
+                    taskId,
+                    response == null ? 0 : response.length());
+            completionClient.complete(response);
+            Logger.debug(false, "Tempus", "Manual activity success completion completed: taskId={}", taskId);
+        } catch (ActivityCompletionException ex) {
+            Logger.error(
+                    false,
+                    "Tempus",
+                    ex,
+                    "Manual activity success completion failed: taskId={}, activityId={}, exception={}",
+                    taskId,
+                    ex.getActivityId().orElse(null),
+                    ex.getClass().getSimpleName());
+            throw ex;
+        }
+        try {
+            Logger.debug(true, "Tempus", "Post-complete success notifier started: taskId={}", taskId);
+            notifier.success(request, result);
+            Logger.debug(false, "Tempus", "Post-complete success notifier completed: taskId={}", taskId);
+        } catch (Exception ex) {
+            Logger.error(
+                    false,
+                    "Tempus",
+                    ex,
+                    "Post-complete success notifier failed: taskId={}, exception={}",
+                    taskId,
+                    ex.getClass().getSimpleName());
+        }
+        return response;
+    }
+
+    /**
+     * Returns the callback notifier used after execution completes.
+     *
+     * @return the callback notifier, or {@code null} if callbacks are disabled
+     */
+    protected CallbackNotifier<R> getCallbackNotifier() {
+        return null;
+    }
+
+    /**
+     * Returns the callback notification mode for this handler.
+     *
+     * @return the notification mode, defaulting to inline execution before activity completion
+     */
+    protected NotificationMode getNotificationMode() {
+        return NotificationMode.INLINE_BEFORE_COMPLETE;
+    }
+
+    /**
      * Returns the logical task identifier for the specified request.
      * <p>
      * Subclasses may override this method to expose business identifiers in logs, heartbeats, and responses.
@@ -304,6 +316,33 @@ public abstract class AbstractActivityHandler<R, C>
      */
     protected String getTaskId(R request) {
         return null;
+    }
+
+    /**
+     * Sends a Temporal heartbeat for the current activity execution.
+     *
+     * @param status the current execution status
+     * @param taskId the logical task identifier
+     */
+    protected void heartbeat(String status, String taskId) {
+        try {
+            Map<String, Object> details = MapKit.newHashMap(2);
+            details.put("status", status);
+            details.put("taskId", taskId);
+            Activity.getExecutionContext().heartbeat(details);
+        } catch (Exception e) {
+            if (isTerminalHeartbeatFailure(e)) {
+                throw ExceptionKit.wrapRuntime(e, "Heartbeat failed: %s", e.getMessage());
+            }
+            Logger.warn(
+                    false,
+                    "Tempus",
+                    e,
+                    "Activity heartbeat failed: taskId={}, status={}, exception={}",
+                    taskId,
+                    status,
+                    e.getClass().getSimpleName());
+        }
     }
 
     /**
@@ -396,74 +435,12 @@ public abstract class AbstractActivityHandler<R, C>
     }
 
     /**
-     * Sends a Temporal heartbeat for the current activity execution.
+     * Returns the initial heartbeat delay in seconds for long-running actions.
      *
-     * @param status the current execution status
-     * @param taskId the logical task identifier
+     * @return the initial delay in seconds, default is 5
      */
-    protected void heartbeat(String status, String taskId) {
-        try {
-            Map<String, Object> details = MapKit.newHashMap(2);
-            details.put("status", status);
-            details.put("taskId", taskId);
-            Activity.getExecutionContext().heartbeat(details);
-        } catch (Exception e) {
-            if (isTerminalHeartbeatFailure(e)) {
-                throw ExceptionKit.wrapRuntime(e, "Heartbeat failed: %s", e.getMessage());
-            }
-            Logger.warn(
-                    false,
-                    "Tempus",
-                    e,
-                    "Activity heartbeat failed: taskId={}, status={}, exception={}",
-                    taskId,
-                    status,
-                    e.getClass().getSimpleName());
-        }
-    }
-
-    /**
-     * Builds the serialized success response returned to the workflow.
-     *
-     * @param taskId the logical task identifier
-     * @param result the activity execution result
-     * @return the serialized success response
-     */
-    protected String buildSuccessResponse(String taskId, Object result) {
-        Logger.debug(
-                true,
-                "Tempus",
-                "Activity success response build started: taskId={}, resultType={}",
-                taskId,
-                result == null ? null : result.getClass().getName());
-        Map<String, Object> payload = MapKit.<String, Object>builder().put("success", true).put("taskId", taskId)
-                .put("result", parseSerializedResult(serialize(result))).build();
-        String response = JsonKit.toJsonString(payload);
-        Logger.debug(
-                false,
-                "Tempus",
-                "Activity success response build completed: taskId={}, responseLength={}",
-                taskId,
-                response == null ? 0 : response.length());
-        return response;
-    }
-
-    /**
-     * Returns the callback notifier used after execution completes.
-     *
-     * @return the callback notifier, or {@code null} if callbacks are disabled
-     */
-    protected CallbackNotifier<R> getCallbackNotifier() {
-        return null;
-    }
-
-    /**
-     * Returns the callback notification mode for this handler.
-     *
-     * @return the notification mode, defaulting to inline execution before activity completion
-     */
-    protected NotificationMode getNotificationMode() {
-        return NotificationMode.INLINE_BEFORE_COMPLETE;
+    protected long heartbeatInitialDelaySeconds() {
+        return 5;
     }
 
     /**
@@ -478,12 +455,22 @@ public abstract class AbstractActivityHandler<R, C>
     }
 
     /**
-     * Returns the initial heartbeat delay in seconds for long-running actions.
+     * Executes a success callback before the activity completion is reported to Temporal.
      *
-     * @return the initial delay in seconds, default is 5
+     * @param notifier the callback notifier
+     * @param request  the activity input
+     * @param result   the execution result
+     * @param taskId   the logical task identifier
      */
-    protected long heartbeatInitialDelaySeconds() {
-        return 5;
+    protected void notifySuccessBeforeComplete(CallbackNotifier<R> notifier, R request, Object result, String taskId) {
+        Logger.debug(
+                true,
+                "Tempus",
+                "Inline success notifier started: taskId={}, resultType={}",
+                taskId,
+                result == null ? null : result.getClass().getName());
+        heartbeatDuring(() -> notifier.success(request, result), "notifying", taskId);
+        Logger.debug(false, "Tempus", "Inline success notifier completed: taskId={}", taskId);
     }
 
     /**
@@ -500,6 +487,29 @@ public abstract class AbstractActivityHandler<R, C>
             }
         }
         return null;
+    }
+
+    /**
+     * Creates the shared scheduler used for periodic activity heartbeat emission.
+     *
+     * @return the heartbeat scheduler
+     */
+    private static ScheduledExecutorService createHeartbeatScheduler() {
+        ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(
+                Math.max(2, Runtime.getRuntime().availableProcessors() / 2),
+                ThreadKit.newNamedThreadFactory("temporal-heartbeat", true));
+        executor.setRemoveOnCancelPolicy(true);
+        return executor;
+    }
+
+    /**
+     * Returns {@code true} when a heartbeat failure indicates that the activity should no longer continue.
+     *
+     * @param error the heartbeat failure
+     * @return {@code true} if the failure represents cancellation or invalid completion state
+     */
+    private boolean isTerminalHeartbeatFailure(Exception error) {
+        return ExceptionKit.isCausedBy(error, CanceledFailure.class, ActivityCompletionException.class);
     }
 
     /**
@@ -530,16 +540,6 @@ public abstract class AbstractActivityHandler<R, C>
                     e.getClass().getSimpleName());
             return serialized;
         }
-    }
-
-    /**
-     * Returns {@code true} when a heartbeat failure indicates that the activity should no longer continue.
-     *
-     * @param error the heartbeat failure
-     * @return {@code true} if the failure represents cancellation or invalid completion state
-     */
-    private boolean isTerminalHeartbeatFailure(Exception error) {
-        return ExceptionKit.isCausedBy(error, CanceledFailure.class, ActivityCompletionException.class);
     }
 
 }

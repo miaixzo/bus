@@ -44,6 +44,30 @@ public class StyleKit {
     }
 
     /**
+     * Clones an existing {@link CellStyle} to a new one for the given cell.
+     *
+     * @param cell      The cell for which to clone the style.
+     * @param cellStyle The {@link CellStyle} to be cloned.
+     * @return The new cloned {@link CellStyle}.
+     */
+    public static CellStyle cloneCellStyle(final Cell cell, final CellStyle cellStyle) {
+        return cloneCellStyle(cell.getSheet().getWorkbook(), cellStyle);
+    }
+
+    /**
+     * Clones an existing {@link CellStyle} to a new one for the given workbook.
+     *
+     * @param workbook  The workbook to create the new style in.
+     * @param cellStyle The {@link CellStyle} to be cloned.
+     * @return The new cloned {@link CellStyle}.
+     */
+    public static CellStyle cloneCellStyle(final Workbook workbook, final CellStyle cellStyle) {
+        final CellStyle newCellStyle = createCellStyle(workbook);
+        newCellStyle.cloneStyleFrom(cellStyle);
+        return newCellStyle;
+    }
+
+    /**
      * Creates a new cell style for the workbook.
      *
      * @param workbook The {@link Workbook} to create the style for.
@@ -76,6 +100,24 @@ public class StyleKit {
     }
 
     /**
+     * Creates a new font for the workbook.
+     *
+     * @param workbook The {@link Workbook}.
+     * @param color    The font color.
+     * @param fontSize The font size.
+     * @param fontName The font name. May be {@code null} to use the default font.
+     * @return A new {@link Font}.
+     */
+    public static Font createFont(
+            final Workbook workbook,
+            final short color,
+            final short fontSize,
+            final String fontName) {
+        final Font font = workbook.createFont();
+        return setFontStyle(font, color, fontSize, fontName);
+    }
+
+    /**
      * Creates a default header style.
      *
      * @param workbook The {@link Workbook} to create the style for.
@@ -90,6 +132,18 @@ public class StyleKit {
     }
 
     /**
+     * Creates a data format and retrieves the format index.
+     *
+     * @param workbook The {@link Workbook}.
+     * @param format   The data format string.
+     * @return The format index.
+     */
+    public static Short getFormat(final Workbook workbook, final String format) {
+        final DataFormat dataFormat = workbook.createDataFormat();
+        return dataFormat.getFormat(format);
+    }
+
+    /**
      * Checks if the given style is {@code null} (no style) or the default style. The default style is considered to be
      * {@code workbook.getCellStyleAt(0)}.
      *
@@ -99,30 +153,6 @@ public class StyleKit {
      */
     public static boolean isNullOrDefaultStyle(final Workbook workbook, final CellStyle style) {
         return (null == style) || style.equals(workbook.getCellStyleAt(0));
-    }
-
-    /**
-     * Clones an existing {@link CellStyle} to a new one for the given cell.
-     *
-     * @param cell      The cell for which to clone the style.
-     * @param cellStyle The {@link CellStyle} to be cloned.
-     * @return The new cloned {@link CellStyle}.
-     */
-    public static CellStyle cloneCellStyle(final Cell cell, final CellStyle cellStyle) {
-        return cloneCellStyle(cell.getSheet().getWorkbook(), cellStyle);
-    }
-
-    /**
-     * Clones an existing {@link CellStyle} to a new one for the given workbook.
-     *
-     * @param workbook  The workbook to create the new style in.
-     * @param cellStyle The {@link CellStyle} to be cloned.
-     * @return The new cloned {@link CellStyle}.
-     */
-    public static CellStyle cloneCellStyle(final Workbook workbook, final CellStyle cellStyle) {
-        final CellStyle newCellStyle = createCellStyle(workbook);
-        newCellStyle.cloneStyleFrom(cellStyle);
-        return newCellStyle;
     }
 
     /**
@@ -256,24 +286,6 @@ public class StyleKit {
     }
 
     /**
-     * Creates a new font for the workbook.
-     *
-     * @param workbook The {@link Workbook}.
-     * @param color    The font color.
-     * @param fontSize The font size.
-     * @param fontName The font name. May be {@code null} to use the default font.
-     * @return A new {@link Font}.
-     */
-    public static Font createFont(
-            final Workbook workbook,
-            final short color,
-            final short fontSize,
-            final String fontName) {
-        final Font font = workbook.createFont();
-        return setFontStyle(font, color, fontSize, fontName);
-    }
-
-    /**
      * Sets the font style.
      *
      * @param font     The font {@link Font} to modify.
@@ -293,18 +305,6 @@ public class StyleKit {
             font.setFontName(fontName);
         }
         return font;
-    }
-
-    /**
-     * Creates a data format and retrieves the format index.
-     *
-     * @param workbook The {@link Workbook}.
-     * @param format   The data format string.
-     * @return The format index.
-     */
-    public static Short getFormat(final Workbook workbook, final String format) {
-        final DataFormat dataFormat = workbook.createDataFormat();
-        return dataFormat.getFormat(format);
     }
 
 }

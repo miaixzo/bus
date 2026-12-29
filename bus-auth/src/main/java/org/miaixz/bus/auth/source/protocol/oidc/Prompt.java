@@ -80,6 +80,15 @@ public record Prompt(List<String> values) {
     }
 
     /**
+     * Formats this prompt sequence with the required single ASCII-space delimiter.
+     *
+     * @return canonical prompt wire value
+     */
+    public String format() {
+        return String.join(Symbol.SPACE, values);
+    }
+
+    /**
      * Parses a strict single-space-delimited prompt parameter.
      *
      * @param value complete prompt wire value
@@ -109,15 +118,6 @@ public record Prompt(List<String> values) {
                 throw new ValidateException("OpenID Connect prompt contains an invalid registration-name character");
             }
         }
-    }
-
-    /**
-     * Formats this prompt sequence with the required single ASCII-space delimiter.
-     *
-     * @return canonical prompt wire value
-     */
-    public String format() {
-        return String.join(Symbol.SPACE, values);
     }
 
 }

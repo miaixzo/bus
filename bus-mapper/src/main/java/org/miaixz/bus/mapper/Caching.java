@@ -117,115 +117,6 @@ public class Caching extends XMLLanguageDriver {
     }
 
     /**
-     * Generates a cache key based on the mapper interface and method.
-     *
-     * @param context The provider context containing mapper interface and method information.
-     * @return A cache key, which is interned to be used as a lock object.
-     */
-    private static String cacheKey(ProviderContext context) {
-        return (context.getMapperType().getName() + Symbol.DOT + context.getMapperMethod().getName()).intern();
-    }
-
-    /**
-     * Checks if the mapper method is annotated with {@code @Lang(Caching.class)}.
-     *
-     * @param context The provider context containing method information.
-     * @throws RuntimeException if the method is not annotated with {@code @Lang(Caching.class)}.
-     */
-    private static void isAnnotationPresentLang(ProviderContext context) {
-        Method mapperMethod = context.getMapperMethod();
-        if (mapperMethod.isAnnotationPresent(Lang.class)) {
-            Lang lang = mapperMethod.getAnnotation(Lang.class);
-            if (lang.value() == Caching.class) {
-                return;
-            }
-        }
-        throw new RuntimeException(
-                mapperMethod + " need to configure @Lang(Caching.class) to use the Caching.cache method for caching");
-    }
-
-    /**
-     * Caches the SQL script and its associated metadata.
-     *
-     * @param context           The provider context, containing mapper interface and method information.
-     * @param entity            The entity metadata.
-     * @param sqlScriptSupplier A supplier for the SQL script string.
-     * @return The generated cache key.
-     */
-    public static String cache(ProviderContext context, TableMeta entity, SupplierX<String> sqlScriptSupplier) {
-        String cacheKey = cacheKey(context);
-
-        // Initialize metadata atomically for each provider key.
-        CACHE_SQL.computeIfAbsent(cacheKey, k -> {
-            isAnnotationPresentLang(context);
-            return new SqlMetaCache(Assert.notNull(context), Assert.notNull(entity), Assert.notNull(sqlScriptSupplier));
-        });
-
-        return cacheKey;
-    }
-
-    /**
-     * Caches a dynamic SQL script that depends on database dialect.
-     *
-     * <p>
-     * This method is used for SQL that needs to be generated differently based on the database dialect. The SQL is
-     * generated at execution time when the dialect is known, not at cache time.
-     * </p>
-     *
-     * @param context                  The provider context, containing mapper interface and method information.
-     * @param entity                   The entity metadata.
-     * @param dynamicSqlScriptFunction A function that accepts Dialect and returns SQL script.
-     * @return The generated cache key.
-     */
-    public static String cacheDynamic(
-            ProviderContext context,
-            TableMeta entity,
-            FunctionX<Dialect, String> dynamicSqlScriptFunction) {
-        String cacheKey = cacheKey(context);
-
-        // Initialize metadata atomically for each provider key.
-        CACHE_SQL.computeIfAbsent(cacheKey, k -> {
-            isAnnotationPresentLang(context);
-            return new SqlMetaCache(Assert.notNull(context), Assert.notNull(entity), null,
-                    Assert.notNull(dynamicSqlScriptFunction));
-        });
-
-        return cacheKey;
-    }
-
-    /**
-     * Gets the configuration-local SQL source cache.
-     *
-     * @param configuration the MyBatis configuration
-     * @return the configuration-local cache
-     */
-    private static Map<String, SqlSource> configurationCache(Configuration configuration) {
-        synchronized (CONFIGURATION_CACHE_KEY_MAP) {
-            return CONFIGURATION_CACHE_KEY_MAP.computeIfAbsent(configuration, k -> new ConcurrentHashMap<>());
-        }
-    }
-
-    /**
-     * Clears cached SQL sources for a single MyBatis configuration.
-     *
-     * @param configuration the MyBatis configuration to clear
-     */
-    public static void clear(Configuration configuration) {
-        synchronized (CONFIGURATION_CACHE_KEY_MAP) {
-            CONFIGURATION_CACHE_KEY_MAP.remove(configuration);
-        }
-    }
-
-    /**
-     * Clears cached SQL sources for all MyBatis configurations.
-     */
-    public static void clearAll() {
-        synchronized (CONFIGURATION_CACHE_KEY_MAP) {
-            CONFIGURATION_CACHE_KEY_MAP.clear();
-        }
-    }
-
-    /**
      * Creates an {@link SqlSource}. If a cached version exists, it is reused; otherwise, a new instance is created and
      * cached. This method uses the script parameter as a key to look up pre-parsed SQL metadata.
      *
@@ -326,6 +217,115 @@ public class Caching extends XMLLanguageDriver {
         } else {
             return parseSqlSource(configuration, script, parameterType, resolver);
         }
+    }
+
+    /**
+     * Caches the SQL script and its associated metadata.
+     *
+     * @param context           The provider context, containing mapper interface and method information.
+     * @param entity            The entity metadata.
+     * @param sqlScriptSupplier A supplier for the SQL script string.
+     * @return The generated cache key.
+     */
+    public static String cache(ProviderContext context, TableMeta entity, SupplierX<String> sqlScriptSupplier) {
+        String cacheKey = cacheKey(context);
+
+        // Initialize metadata atomically for each provider key.
+        CACHE_SQL.computeIfAbsent(cacheKey, k -> {
+            isAnnotationPresentLang(context);
+            return new SqlMetaCache(Assert.notNull(context), Assert.notNull(entity), Assert.notNull(sqlScriptSupplier));
+        });
+
+        return cacheKey;
+    }
+
+    /**
+     * Caches a dynamic SQL script that depends on database dialect.
+     *
+     * <p>
+     * This method is used for SQL that needs to be generated differently based on the database dialect. The SQL is
+     * generated at execution time when the dialect is known, not at cache time.
+     * </p>
+     *
+     * @param context                  The provider context, containing mapper interface and method information.
+     * @param entity                   The entity metadata.
+     * @param dynamicSqlScriptFunction A function that accepts Dialect and returns SQL script.
+     * @return The generated cache key.
+     */
+    public static String cacheDynamic(
+            ProviderContext context,
+            TableMeta entity,
+            FunctionX<Dialect, String> dynamicSqlScriptFunction) {
+        String cacheKey = cacheKey(context);
+
+        // Initialize metadata atomically for each provider key.
+        CACHE_SQL.computeIfAbsent(cacheKey, k -> {
+            isAnnotationPresentLang(context);
+            return new SqlMetaCache(Assert.notNull(context), Assert.notNull(entity), null,
+                    Assert.notNull(dynamicSqlScriptFunction));
+        });
+
+        return cacheKey;
+    }
+
+    /**
+     * Clears cached SQL sources for a single MyBatis configuration.
+     *
+     * @param configuration the MyBatis configuration to clear
+     */
+    public static void clear(Configuration configuration) {
+        synchronized (CONFIGURATION_CACHE_KEY_MAP) {
+            CONFIGURATION_CACHE_KEY_MAP.remove(configuration);
+        }
+    }
+
+    /**
+     * Clears cached SQL sources for all MyBatis configurations.
+     */
+    public static void clearAll() {
+        synchronized (CONFIGURATION_CACHE_KEY_MAP) {
+            CONFIGURATION_CACHE_KEY_MAP.clear();
+        }
+    }
+
+    /**
+     * Generates a cache key based on the mapper interface and method.
+     *
+     * @param context The provider context containing mapper interface and method information.
+     * @return A cache key, which is interned to be used as a lock object.
+     */
+    private static String cacheKey(ProviderContext context) {
+        return (context.getMapperType().getName() + Symbol.DOT + context.getMapperMethod().getName()).intern();
+    }
+
+    /**
+     * Gets the configuration-local SQL source cache.
+     *
+     * @param configuration the MyBatis configuration
+     * @return the configuration-local cache
+     */
+    private static Map<String, SqlSource> configurationCache(Configuration configuration) {
+        synchronized (CONFIGURATION_CACHE_KEY_MAP) {
+            return CONFIGURATION_CACHE_KEY_MAP.computeIfAbsent(configuration, k -> new ConcurrentHashMap<>());
+        }
+    }
+
+    /**
+     * Checks if the mapper method is annotated with {@code @Lang(Caching.class)}.
+     *
+     * @param context The provider context containing method information.
+     * @throws RuntimeException if the method is not annotated with {@code @Lang(Caching.class)}.
+     */
+    private static void isAnnotationPresentLang(ProviderContext context) {
+        Method mapperMethod = context.getMapperMethod();
+        if (mapperMethod.isAnnotationPresent(Lang.class)) {
+            Lang lang = mapperMethod.getAnnotation(Lang.class);
+            if (lang.value() == Caching.class) {
+                return;
+            }
+        }
+        throw new RuntimeException(
+                mapperMethod + " need to configure @Lang(Caching.class) to use the Caching.cache method for caching");
     }
 
     /**

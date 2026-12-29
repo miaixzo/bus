@@ -58,25 +58,6 @@ final class FreeBsdGlobalMemory extends AbstractGlobalMemory {
     private final SupplierX<VirtualMemory> vm = Memoizer.memoize(this::createVirtualMemory);
 
     /**
-     * Queries the phys mem.
-     *
-     * @return the query phys mem result
-     */
-    private static long queryPhysMem() {
-        return BsdSysctlKit.sysctl("hw.physmem", 0L);
-    }
-
-    /**
-     * Queries the page size.
-     *
-     * @return the query page size result
-     */
-    private static long queryPageSize() {
-        // sysctl hw.pagesize doesn't work on FreeBSD 13
-        return Parsing.parseLongOrDefault(Executor.getFirstAnswer("getconf PAGESIZE"), 4096L);
-    }
-
-    /**
      * Returns the available.
      *
      * @return the get available result
@@ -84,16 +65,6 @@ final class FreeBsdGlobalMemory extends AbstractGlobalMemory {
     @Override
     public long getAvailable() {
         return available.get();
-    }
-
-    /**
-     * Returns the total.
-     *
-     * @return the get total result
-     */
-    @Override
-    public long getTotal() {
-        return total.get();
     }
 
     /**
@@ -107,6 +78,16 @@ final class FreeBsdGlobalMemory extends AbstractGlobalMemory {
     }
 
     /**
+     * Returns the total.
+     *
+     * @return the get total result
+     */
+    @Override
+    public long getTotal() {
+        return total.get();
+    }
+
+    /**
      * Returns the virtual memory.
      *
      * @return the get virtual memory result
@@ -114,6 +95,34 @@ final class FreeBsdGlobalMemory extends AbstractGlobalMemory {
     @Override
     public VirtualMemory getVirtualMemory() {
         return vm.get();
+    }
+
+    /**
+     * Creates the virtual memory.
+     *
+     * @return the create virtual memory result
+     */
+    private VirtualMemory createVirtualMemory() {
+        return new FreeBsdVirtualMemory(this);
+    }
+
+    /**
+     * Queries the page size.
+     *
+     * @return the query page size result
+     */
+    private static long queryPageSize() {
+        // sysctl hw.pagesize doesn't work on FreeBSD 13
+        return Parsing.parseLongOrDefault(Executor.getFirstAnswer("getconf PAGESIZE"), 4096L);
+    }
+
+    /**
+     * Queries the phys mem.
+     *
+     * @return the query phys mem result
+     */
+    private static long queryPhysMem() {
+        return BsdSysctlKit.sysctl("hw.physmem", 0L);
     }
 
     /**
@@ -126,15 +135,6 @@ final class FreeBsdGlobalMemory extends AbstractGlobalMemory {
         long inactive = Integer.toUnsignedLong(BsdSysctlKit.sysctl("vm.stats.vm.v_inactive_count", 0));
         long free = Integer.toUnsignedLong(BsdSysctlKit.sysctl("vm.stats.vm.v_free_count", 0));
         return (inactive + free) * getPageSize();
-    }
-
-    /**
-     * Creates the virtual memory.
-     *
-     * @return the create virtual memory result
-     */
-    private VirtualMemory createVirtualMemory() {
-        return new FreeBsdVirtualMemory(this);
     }
 
 }

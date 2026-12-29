@@ -60,34 +60,13 @@ public class BeanMap implements Map<String, Object> {
     }
 
     /**
-     * A static factory method to create a new {@code BeanMap} for the given bean.
+     * This operation is not supported. Beans are fixed structures, and their properties cannot be cleared.
      *
-     * @param bean The Java Bean to be wrapped.
-     * @return A new {@code BeanMap} instance.
-     * @throws NullPointerException if the bean is {@code null}
-     */
-    public static BeanMap of(final Object bean) {
-        return new BeanMap(bean);
-    }
-
-    /**
-     * Returns the number of properties represented by the bean's property descriptors.
-     *
-     * @return The number of properties.
+     * @throws UnsupportedOperationException always.
      */
     @Override
-    public int size() {
-        return this.propDescMap.size();
-    }
-
-    /**
-     * Checks whether the bean has any represented properties.
-     *
-     * @return {@code true} if the bean has no properties, {@code false} otherwise.
-     */
-    @Override
-    public boolean isEmpty() {
-        return propDescMap.isEmpty();
+    public void clear() {
+        throw new UnsupportedOperationException("Cannot clear fields from a Bean!");
     }
 
     /**
@@ -115,170 +94,6 @@ public class BeanMap implements Map<String, Object> {
             }
         }
         return false;
-    }
-
-    /**
-     * Retrieves the value of the property with the specified key (name).
-     *
-     * @param key The name of the property to retrieve.
-     * @return The value of the property, or {@code null} if no such property exists.
-     */
-    @Override
-    public Object get(final Object key) {
-        final PropDesc propDesc = this.propDescMap.get(key);
-        if (null != propDesc) {
-            return propDesc.getValue(bean, false);
-        }
-        return null;
-    }
-
-    /**
-     * Retrieves the value of a property using a nested path expression (e.g., "user.address.city").
-     *
-     * @param expression The nested property path expression.
-     * @return The value of the specified property, or {@code null} if not found.
-     */
-    public Object getProperty(final String expression) {
-        return BeanKit.getProperty(bean, expression);
-    }
-
-    /**
-     * Sets the value of the property with the specified key (name).
-     *
-     * @param key   The name of the property to set.
-     * @param value The new value for the property.
-     * @return The old value of the property, or {@code null} if the property did not exist.
-     */
-    @Override
-    public Object put(final String key, final Object value) {
-        final PropDesc propDesc = this.propDescMap.get(key);
-        if (null != propDesc) {
-            final Object oldValue = propDesc.getValue(bean, false);
-            propDesc.setValue(bean, value);
-            return oldValue;
-        }
-        return null;
-    }
-
-    /**
-     * Sets the value of a property using a nested path expression (e.g., "user.address.city").
-     *
-     * @param expression The nested property path expression.
-     * @param value      The new value to set.
-     */
-    public void putProperty(final String expression, final Object value) {
-        BeanKit.setProperty(bean, expression, value);
-    }
-
-    /**
-     * This operation is not supported. Beans are fixed structures, and their properties cannot be removed.
-     *
-     * @param key The key to remove.
-     * @return Never returns, always throws an exception.
-     * @throws UnsupportedOperationException always.
-     */
-    @Override
-    public Object remove(final Object key) {
-        throw new UnsupportedOperationException("Cannot remove a field from a Bean!");
-    }
-
-    /**
-     * Copies all mappings from the specified map to this bean map.
-     *
-     * @param m The map containing the properties to set.
-     */
-    @Override
-    public void putAll(final Map<? extends String, ?> m) {
-        m.forEach(this::put);
-    }
-
-    /**
-     * This operation is not supported. Beans are fixed structures, and their properties cannot be cleared.
-     *
-     * @throws UnsupportedOperationException always.
-     */
-    @Override
-    public void clear() {
-        throw new UnsupportedOperationException("Cannot clear fields from a Bean!");
-    }
-
-    /**
-     * Returns a read-only, backed {@link Set} view of the property names. Structural modification must not affect the
-     * shared property descriptors used by other instances of the same bean type.
-     *
-     * @return A set of property names.
-     */
-    @Override
-    public Set<String> keySet() {
-        return Collections.unmodifiableSet(this.propDescMap.keySet());
-    }
-
-    /**
-     * Returns a read-only, backed {@link Collection} view of the property values. Each iteration reads the current
-     * values from the bean; removing elements cannot remove bean properties.
-     *
-     * @return A collection of property values.
-     */
-    @Override
-    public Collection<Object> values() {
-        return Collections.unmodifiableCollection(new AbstractCollection<>() {
-
-            /**
-             * Creates an iterator that reads each represented property's current value from the bean.
-             *
-             * @return a property-value iterator in descriptor encounter order
-             */
-            @Override
-            public Iterator<Object> iterator() {
-                final Iterator<PropDesc> descriptors = propDescMap.values().iterator();
-                return new Iterator<>() {
-
-                    /**
-                     * Tests whether another property descriptor remains to be read.
-                     *
-                     * @return {@code true} if another property value is available
-                     */
-                    @Override
-                    public boolean hasNext() {
-                        return descriptors.hasNext();
-                    }
-
-                    /**
-                     * Reads the current value of the next represented property.
-                     *
-                     * @return the next property value, which may be {@code null}
-                     * @throws NoSuchElementException if no property descriptor remains
-                     */
-                    @Override
-                    public Object next() {
-                        return descriptors.next().getValue(bean, false);
-                    }
-
-                };
-            }
-
-            /**
-             * Returns the number of represented bean properties, including null-valued properties.
-             *
-             * @return the size of the owning bean map
-             */
-            @Override
-            public int size() {
-                return BeanMap.this.size();
-            }
-
-            /**
-             * Searches the current bean-property values for the supplied value.
-             *
-             * @param value value to locate, including {@code null}
-             * @return {@code true} if at least one current property value matches
-             */
-            @Override
-            public boolean contains(final Object value) {
-                return BeanMap.this.containsValue(value);
-            }
-
-        });
     }
 
     /**
@@ -401,6 +216,21 @@ public class BeanMap implements Map<String, Object> {
     }
 
     /**
+     * Retrieves the value of the property with the specified key (name).
+     *
+     * @param key The name of the property to retrieve.
+     * @return The value of the property, or {@code null} if no such property exists.
+     */
+    @Override
+    public Object get(final Object key) {
+        final PropDesc propDesc = this.propDescMap.get(key);
+        if (null != propDesc) {
+            return propDesc.getValue(bean, false);
+        }
+        return null;
+    }
+
+    /**
      * Returns the sum of the current property entries' standard Map hash codes.
      *
      * @return the content-based hash code of the current property mappings
@@ -412,6 +242,176 @@ public class BeanMap implements Map<String, Object> {
             hash += entry.hashCode();
         }
         return hash;
+    }
+
+    /**
+     * Checks whether the bean has any represented properties.
+     *
+     * @return {@code true} if the bean has no properties, {@code false} otherwise.
+     */
+    @Override
+    public boolean isEmpty() {
+        return propDescMap.isEmpty();
+    }
+
+    /**
+     * Returns a read-only, backed {@link Set} view of the property names. Structural modification must not affect the
+     * shared property descriptors used by other instances of the same bean type.
+     *
+     * @return A set of property names.
+     */
+    @Override
+    public Set<String> keySet() {
+        return Collections.unmodifiableSet(this.propDescMap.keySet());
+    }
+
+    /**
+     * Sets the value of the property with the specified key (name).
+     *
+     * @param key   The name of the property to set.
+     * @param value The new value for the property.
+     * @return The old value of the property, or {@code null} if the property did not exist.
+     */
+    @Override
+    public Object put(final String key, final Object value) {
+        final PropDesc propDesc = this.propDescMap.get(key);
+        if (null != propDesc) {
+            final Object oldValue = propDesc.getValue(bean, false);
+            propDesc.setValue(bean, value);
+            return oldValue;
+        }
+        return null;
+    }
+
+    /**
+     * Copies all mappings from the specified map to this bean map.
+     *
+     * @param m The map containing the properties to set.
+     */
+    @Override
+    public void putAll(final Map<? extends String, ?> m) {
+        m.forEach(this::put);
+    }
+
+    /**
+     * This operation is not supported. Beans are fixed structures, and their properties cannot be removed.
+     *
+     * @param key The key to remove.
+     * @return Never returns, always throws an exception.
+     * @throws UnsupportedOperationException always.
+     */
+    @Override
+    public Object remove(final Object key) {
+        throw new UnsupportedOperationException("Cannot remove a field from a Bean!");
+    }
+
+    /**
+     * Returns the number of properties represented by the bean's property descriptors.
+     *
+     * @return The number of properties.
+     */
+    @Override
+    public int size() {
+        return this.propDescMap.size();
+    }
+
+    /**
+     * Returns a read-only, backed {@link Collection} view of the property values. Each iteration reads the current
+     * values from the bean; removing elements cannot remove bean properties.
+     *
+     * @return A collection of property values.
+     */
+    @Override
+    public Collection<Object> values() {
+        return Collections.unmodifiableCollection(new AbstractCollection<>() {
+
+            /**
+             * Searches the current bean-property values for the supplied value.
+             *
+             * @param value value to locate, including {@code null}
+             * @return {@code true} if at least one current property value matches
+             */
+            @Override
+            public boolean contains(final Object value) {
+                return BeanMap.this.containsValue(value);
+            }
+
+            /**
+             * Creates an iterator that reads each represented property's current value from the bean.
+             *
+             * @return a property-value iterator in descriptor encounter order
+             */
+            @Override
+            public Iterator<Object> iterator() {
+                final Iterator<PropDesc> descriptors = propDescMap.values().iterator();
+                return new Iterator<>() {
+
+                    /**
+                     * Tests whether another property descriptor remains to be read.
+                     *
+                     * @return {@code true} if another property value is available
+                     */
+                    @Override
+                    public boolean hasNext() {
+                        return descriptors.hasNext();
+                    }
+
+                    /**
+                     * Reads the current value of the next represented property.
+                     *
+                     * @return the next property value, which may be {@code null}
+                     * @throws NoSuchElementException if no property descriptor remains
+                     */
+                    @Override
+                    public Object next() {
+                        return descriptors.next().getValue(bean, false);
+                    }
+
+                };
+            }
+
+            /**
+             * Returns the number of represented bean properties, including null-valued properties.
+             *
+             * @return the size of the owning bean map
+             */
+            @Override
+            public int size() {
+                return BeanMap.this.size();
+            }
+
+        });
+    }
+
+    /**
+     * Retrieves the value of a property using a nested path expression (e.g., "user.address.city").
+     *
+     * @param expression The nested property path expression.
+     * @return The value of the specified property, or {@code null} if not found.
+     */
+    public Object getProperty(final String expression) {
+        return BeanKit.getProperty(bean, expression);
+    }
+
+    /**
+     * A static factory method to create a new {@code BeanMap} for the given bean.
+     *
+     * @param bean The Java Bean to be wrapped.
+     * @return A new {@code BeanMap} instance.
+     * @throws NullPointerException if the bean is {@code null}
+     */
+    public static BeanMap of(final Object bean) {
+        return new BeanMap(bean);
+    }
+
+    /**
+     * Sets the value of a property using a nested path expression (e.g., "user.address.city").
+     *
+     * @param expression The nested property path expression.
+     * @param value      The new value to set.
+     */
+    public void putProperty(final String expression, final Object value) {
+        BeanKit.setProperty(bean, expression, value);
     }
 
 }

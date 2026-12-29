@@ -71,14 +71,35 @@ public class DnsTrustAnchor {
     }
 
     /**
-     * Creates a DS trust anchor.
+     * Returns the DNSSEC algorithm code.
      *
-     * @param name  owner name
-     * @param rdata DS RDATA bytes
-     * @return immutable trust anchor
+     * @return unsigned 8-bit algorithm code
      */
-    public static DnsTrustAnchor ds(final String name, final byte[] rdata) {
-        return new DnsTrustAnchor(name, DnsRecordData.raw(DnsRecordType.DS, rdata));
+    public int algorithm() {
+        final byte[] rdata = data.wireData();
+        return data.type() == DnsRecordType.DS ? DnsCodec.readUnsignedByte(rdata, 2)
+                : DnsCodec.readUnsignedByte(rdata, 3);
+    }
+
+    /**
+     * Returns the trust-anchor record data.
+     *
+     * @return immutable DS or DNSKEY record data
+     */
+    public DnsRecordData data() {
+        return data;
+    }
+
+    /**
+     * Returns the DS digest type, or {@code -1} for DNSKEY anchors.
+     *
+     * @return unsigned 8-bit digest type, or {@code -1}
+     */
+    public int digestType() {
+        if (data.type() != DnsRecordType.DS) {
+            return -1;
+        }
+        return DnsCodec.readUnsignedByte(data.wireData(), 3);
     }
 
     /**
@@ -93,6 +114,17 @@ public class DnsTrustAnchor {
     }
 
     /**
+     * Creates a DS trust anchor.
+     *
+     * @param name  owner name
+     * @param rdata DS RDATA bytes
+     * @return immutable trust anchor
+     */
+    public static DnsTrustAnchor ds(final String name, final byte[] rdata) {
+        return new DnsTrustAnchor(name, DnsRecordData.raw(DnsRecordType.DS, rdata));
+    }
+
+    /**
      * Creates a trust anchor from a DS or DNSKEY record.
      *
      * @param record source DNS record
@@ -103,6 +135,56 @@ public class DnsTrustAnchor {
             throw new ValidateException("DNS trust anchor record must not be null");
         }
         return new DnsTrustAnchor(record.name(), DnsRecordData.fromRecord(record));
+    }
+
+    /**
+     * Returns the DNSSEC key tag.
+     *
+     * @return unsigned 16-bit key tag
+     */
+    public int keyTag() {
+        final byte[] rdata = data.wireData();
+        if (data.type() == DnsRecordType.DS) {
+            return DnsCodec.readUnsignedShort(rdata, 0);
+        }
+        return DnsSigningKey.keyTag(rdata);
+    }
+
+    /**
+     * Returns the trust-anchor owner name.
+     *
+     * @return canonical owner name
+     */
+    public String name() {
+        return name;
+    }
+
+    /**
+     * Converts this trust anchor into a DNS record.
+     *
+     * @param ttl unsigned 32-bit TTL
+     * @return immutable DNS record
+     */
+    public DnsRecord toRecord(final long ttl) {
+        return data.toRecord(name, ttl);
+    }
+
+    /**
+     * Returns the trust-anchor record type.
+     *
+     * @return DS or DNSKEY
+     */
+    public DnsRecordType type() {
+        return data.type();
+    }
+
+    /**
+     * Returns the numeric trust-anchor record type.
+     *
+     * @return unsigned 16-bit type code
+     */
+    public int typeCode() {
+        return data.typeCode();
     }
 
     /**
@@ -129,88 +211,6 @@ public class DnsTrustAnchor {
             return data;
         }
         throw new ValidateException("DNS trust anchor must be a DS or DNSKEY record");
-    }
-
-    /**
-     * Returns the trust-anchor owner name.
-     *
-     * @return canonical owner name
-     */
-    public String name() {
-        return name;
-    }
-
-    /**
-     * Returns the trust-anchor record type.
-     *
-     * @return DS or DNSKEY
-     */
-    public DnsRecordType type() {
-        return data.type();
-    }
-
-    /**
-     * Returns the numeric trust-anchor record type.
-     *
-     * @return unsigned 16-bit type code
-     */
-    public int typeCode() {
-        return data.typeCode();
-    }
-
-    /**
-     * Returns the trust-anchor record data.
-     *
-     * @return immutable DS or DNSKEY record data
-     */
-    public DnsRecordData data() {
-        return data;
-    }
-
-    /**
-     * Converts this trust anchor into a DNS record.
-     *
-     * @param ttl unsigned 32-bit TTL
-     * @return immutable DNS record
-     */
-    public DnsRecord toRecord(final long ttl) {
-        return data.toRecord(name, ttl);
-    }
-
-    /**
-     * Returns the DNSSEC key tag.
-     *
-     * @return unsigned 16-bit key tag
-     */
-    public int keyTag() {
-        final byte[] rdata = data.wireData();
-        if (data.type() == DnsRecordType.DS) {
-            return DnsCodec.readUnsignedShort(rdata, 0);
-        }
-        return DnsSigningKey.keyTag(rdata);
-    }
-
-    /**
-     * Returns the DNSSEC algorithm code.
-     *
-     * @return unsigned 8-bit algorithm code
-     */
-    public int algorithm() {
-        final byte[] rdata = data.wireData();
-        return data.type() == DnsRecordType.DS ? DnsCodec.readUnsignedByte(rdata, 2)
-                : DnsCodec.readUnsignedByte(rdata, 3);
-    }
-
-    /**
-     * Returns the DS digest type, or {@code -1} for DNSKEY anchors.
-     *
-     * @return unsigned 8-bit digest type, or {@code -1}
-     */
-    public int digestType() {
-        if (data.type() != DnsRecordType.DS) {
-            return -1;
-        }
-        return DnsCodec.readUnsignedByte(data.wireData(), 3);
     }
 
 }

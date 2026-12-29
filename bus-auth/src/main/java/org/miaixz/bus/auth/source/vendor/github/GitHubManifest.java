@@ -163,12 +163,84 @@ public class GitHubManifest implements VendorManifest<GitHubOptions> {
     }
 
     /**
+     * Returns non-sensitive GitHub presentation metadata.
+     *
+     * @return immutable management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("GitHub", "GitHub.com OAuth App login", "github");
+    }
+
+    /**
+     * Returns one exact supported GitHub manifest.
+     *
+     * @param variant requested variant
+     * @return exact immutable manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (DEFAULT.equals(variant)) {
+            return VARIANT;
+        }
+        if (ENTERPRISE.equals(variant)) {
+            return REALM_VARIANT;
+        }
+        throw new ValidateException("GitHub Vendor variant is not supported");
+    }
+
+    /**
+     * Returns the login Variant followed by the Enterprise management Variant.
+     *
+     * @return immutable two-Variant list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT, REALM_VARIANT);
+    }
+
+    /**
+     * Returns the stable GitHub routing identifier.
+     *
+     * @return stable platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Returns the frozen GitHub Enterprise management description.
      *
      * @return immutable coverage description
      */
     static Realm.Description realmDescription() {
         return REALM_DESCRIPTION;
+    }
+
+    /**
+     * Creates one immutable registered GitHub wire deviation.
+     *
+     * @param operation    affected Source operation
+     * @param location     exact wire location
+     * @param vendorName   exact GitHub field name
+     * @param standardName corresponding standard field
+     * @param mediaType    exact representation when applicable
+     * @param method       exact HTTP method
+     * @param enveloped    whether GitHub wraps the response
+     * @return immutable deviation declaration
+     */
+    private static VendorDeviation deviation(
+            final String operation,
+            final VendorDeviation.Location location,
+            final String vendorName,
+            final String standardName,
+            final Optional<MediaType> mediaType,
+            final Http.Method method,
+            final boolean enveloped) {
+        return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
+                method, enveloped);
     }
 
     /**
@@ -204,78 +276,6 @@ public class GitHubManifest implements VendorManifest<GitHubOptions> {
     private static VendorTargets.Template template(final String value) {
         return new VendorTargets.Template(value, Http.Method.GET, Set.of(Endpoint.Authentication.BEARER),
                 Optional.empty(), TlsClientAuth.NONE);
-    }
-
-    /**
-     * Creates one immutable registered GitHub wire deviation.
-     *
-     * @param operation    affected Source operation
-     * @param location     exact wire location
-     * @param vendorName   exact GitHub field name
-     * @param standardName corresponding standard field
-     * @param mediaType    exact representation when applicable
-     * @param method       exact HTTP method
-     * @param enveloped    whether GitHub wraps the response
-     * @return immutable deviation declaration
-     */
-    private static VendorDeviation deviation(
-            final String operation,
-            final VendorDeviation.Location location,
-            final String vendorName,
-            final String standardName,
-            final Optional<MediaType> mediaType,
-            final Http.Method method,
-            final boolean enveloped) {
-        return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
-                method, enveloped);
-    }
-
-    /**
-     * Returns the stable GitHub routing identifier.
-     *
-     * @return stable platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive GitHub presentation metadata.
-     *
-     * @return immutable management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("GitHub", "GitHub.com OAuth App login", "github");
-    }
-
-    /**
-     * Returns the login Variant followed by the Enterprise management Variant.
-     *
-     * @return immutable two-Variant list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT, REALM_VARIANT);
-    }
-
-    /**
-     * Returns one exact supported GitHub manifest.
-     *
-     * @param variant requested variant
-     * @return exact immutable manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (DEFAULT.equals(variant)) {
-            return VARIANT;
-        }
-        if (ENTERPRISE.equals(variant)) {
-            return REALM_VARIANT;
-        }
-        throw new ValidateException("GitHub Vendor variant is not supported");
     }
 
 }

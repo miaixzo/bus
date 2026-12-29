@@ -51,13 +51,14 @@ public class JiebaWord implements NLPWord {
     }
 
     /**
-     * Retrieves the text of the word from the wrapped Jieba {@link SegToken}.
+     * Retrieves the ending character offset of this word within the original text. This delegates to the
+     * {@code endOffset} field of the Jieba {@link SegToken}.
      *
-     * @return The text of the word as a {@link String}.
+     * @return The ending position (exclusive) of the word.
      */
     @Override
-    public String getText() {
-        return segToken.word;
+    public int getEndOffset() {
+        return segToken.endOffset;
     }
 
     /**
@@ -72,14 +73,13 @@ public class JiebaWord implements NLPWord {
     }
 
     /**
-     * Retrieves the ending character offset of this word within the original text. This delegates to the
-     * {@code endOffset} field of the Jieba {@link SegToken}.
+     * Retrieves the text of the word from the wrapped Jieba {@link SegToken}.
      *
-     * @return The ending position (exclusive) of the word.
+     * @return The text of the word as a {@link String}.
      */
     @Override
-    public int getEndOffset() {
-        return segToken.endOffset;
+    public String getText() {
+        return segToken.word;
     }
 
     /**

@@ -55,40 +55,14 @@ public final class ErrorObserver implements org.miaixz.bus.errors.spi.ErrorObser
     }
 
     /**
-     * Installs one process-local log observer shared by Spring contexts or standalone callers.
+     * Checks whether the backend accepts the severity selected by the policy.
      *
-     * @return independently closeable registration owned by the caller
+     * @param level policy-selected severity
+     * @return whether the backend accepts the level
      */
-    public static synchronized ErrorBoundary.Subscription install() {
-        if (owners == 0) {
-            subscription = ErrorBoundary.subscribeLogging(new ErrorObserver());
-        }
-        owners++;
-        var closed = new AtomicBoolean();
-        return () -> {
-            if (closed.compareAndSet(false, true)) {
-                release();
-            }
-        };
-    }
-
-    /**
-     * Checks whether the default observer currently owns standard error logging.
-     *
-     * @return whether a standard logging subscription is installed
-     */
-    public static synchronized boolean isInstalled() {
-        return owners > 0;
-    }
-
-    /**
-     * Removes the standard observer after its final owner closes.
-     */
-    private static synchronized void release() {
-        if (--owners == 0) {
-            subscription.close();
-            subscription = null;
-        }
+    @Override
+    public boolean isEnabled(ErrorLogPolicy.Level level) {
+        return Registry.get(ErrorObserver.class).isEnabled(Level.valueOf(level.name()));
     }
 
     /**
@@ -124,17 +98,6 @@ public final class ErrorObserver implements org.miaixz.bus.errors.spi.ErrorObser
     }
 
     /**
-     * Checks whether the backend accepts the severity selected by the policy.
-     *
-     * @param level policy-selected severity
-     * @return whether the backend accepts the level
-     */
-    @Override
-    public boolean isEnabled(ErrorLogPolicy.Level level) {
-        return Registry.get(ErrorObserver.class).isEnabled(Level.valueOf(level.name()));
-    }
-
-    /**
      * Forwards the prepared severity and fields through the Bus logger operators and provider.
      *
      * @param level     policy-selected severity
@@ -150,6 +113,43 @@ public final class ErrorObserver implements org.miaixz.bus.errors.spi.ErrorObser
             case INFO -> Logger.info(provider, format, arguments);
             case WARN -> Logger.warn(provider, format, arguments);
             case ERROR -> Logger.error(provider, format, arguments);
+        }
+    }
+
+    /**
+     * Installs one process-local log observer shared by Spring contexts or standalone callers.
+     *
+     * @return independently closeable registration owned by the caller
+     */
+    public static synchronized ErrorBoundary.Subscription install() {
+        if (owners == 0) {
+            subscription = ErrorBoundary.subscribeLogging(new ErrorObserver());
+        }
+        owners++;
+        var closed = new AtomicBoolean();
+        return () -> {
+            if (closed.compareAndSet(false, true)) {
+                release();
+            }
+        };
+    }
+
+    /**
+     * Checks whether the default observer currently owns standard error logging.
+     *
+     * @return whether a standard logging subscription is installed
+     */
+    public static synchronized boolean isInstalled() {
+        return owners > 0;
+    }
+
+    /**
+     * Removes the standard observer after its final owner closes.
+     */
+    private static synchronized void release() {
+        if (--owners == 0) {
+            subscription.close();
+            subscription = null;
         }
     }
 

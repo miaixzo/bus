@@ -81,6 +81,16 @@ public class Between implements Serializable {
     }
 
     /**
+     * Returns a string representation of the time difference, formatted with millisecond level detail.
+     *
+     * @return A string representation of the object.
+     */
+    @Override
+    public String toString() {
+        return toString(Chrono.MILLISECOND);
+    }
+
+    /**
      * Calculates the duration between the two dates held by this object in the specified {@link Chrono}.
      *
      * @param chrono The chronological unit for measuring the time difference (e.g., {@link Chrono#MILLISECOND},
@@ -184,16 +194,6 @@ public class Between implements Serializable {
      */
     public String toString(final Chrono chrono) {
         return FormatPeriod.of(between(chrono), chrono).format();
-    }
-
-    /**
-     * Returns a string representation of the time difference, formatted with millisecond level detail.
-     *
-     * @return A string representation of the object.
-     */
-    @Override
-    public String toString() {
-        return toString(Chrono.MILLISECOND);
     }
 
 }

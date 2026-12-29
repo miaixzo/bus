@@ -39,110 +39,6 @@ public abstract class Loaders {
     }
 
     /**
-     * Creates a classpath resource loader, which is an enhanced encapsulation of
-     * {@link ClassLoader#getResources(String)}. By default, it uses the {@link Thread#currentThread()}'s
-     * {@link Thread#getContextClassLoader()} as the ClassLoader. If the current thread's context class loader is
-     * {@code null}, it falls back to {@link ClassLoader#getSystemClassLoader()}.
-     * <p>
-     * Examples:
-     * <p>
-     * 1. {@code Loaders.std().load("org/miaixz/bus/core/loader");} Loads all resources under the
-     * "org/miaixz/bus/core/loader" directory in the classpath, but not its subdirectories.
-     * <p>
-     * 2. {@code Loaders.std().load("org/", true);} Loads all resources under the "org/" directory in the classpath,
-     * including its subdirectories.
-     *
-     * @return A classpath resource loader.
-     */
-    public static Loader std() {
-        return new StdLoader();
-    }
-
-    /**
-     * Creates a classpath resource loader with a specified {@link ClassLoader}.
-     * <p>
-     * Examples:
-     * <p>
-     * 1. {@code Loaders.std(myClassLoader).load("org/miaixz/bus/core/loader");} Loads all resources under the
-     * "org/miaixz/bus/core/loader" directory in the classpath using {@code myClassLoader}, but not its subdirectories.
-     * <p>
-     * 2. {@code Loaders.std(myClassLoader).load("org/", true);} Loads all resources under the "org/" directory in the
-     * classpath using {@code myClassLoader}, including its subdirectories.
-     *
-     * @param classLoader The class loader to use.
-     * @return A classpath resource loader.
-     */
-    public static Loader std(ClassLoader classLoader) {
-        return new StdLoader(classLoader);
-    }
-
-    /**
-     * Creates a package-name-based resource loader. This is a delegating loader that does not have its own resource
-     * loading logic but delegates to an actual resource loader. In this creation method, it delegates to the
-     * {@link Loaders#std()} resource loader.
-     * <p>
-     * Example: The resource path expression in a resource loader created by {@link Loaders#std()} is not very
-     * intuitive; using package names is often clearer and easier to understand.
-     * <p>
-     * 1. {@code Loaders.pkg().load("io.loadkit");} Loads all resources under the "io.loadkit" package in the classpath,
-     * but not its subpackages.
-     * <p>
-     * 2. {@code Loaders.pkg().load("io", true);} Loads all resources under the "io" package in the classpath, including
-     * its subpackages.
-     *
-     * @return A package-name-based resource loader.
-     */
-    public static Loader pkg() {
-        return new PkgLoader();
-    }
-
-    /**
-     * Creates a package-name-based resource loader. This is a delegating loader that does not have its own resource
-     * loading logic but delegates to an actual resource loader. In this creation method, it delegates to the
-     * {@link Loaders#std(ClassLoader)} resource loader.
-     * <p>
-     * Example: The resource path expression in a resource loader created by {@link Loaders#std()} is not very
-     * intuitive; using package names is often clearer and easier to understand.
-     * <p>
-     * 1. {@code Loaders.pkg(myClassLoader).load("org.miaixz.bus.core.lang.loader");} Loads all resources under the
-     * "org.miaixz.bus.core.lang.loader" package in the classpath using {@code myClassLoader}, but not its subpackages.
-     * <p>
-     * 2. {@code Loaders.pkg(myClassLoader).load("org", true);} Loads all resources under the "org" package in the
-     * classpath using {@code myClassLoader}, including its subpackages.
-     *
-     * @param classLoader The class loader to use.
-     * @return A package-name-based resource loader.
-     */
-    public static Loader pkg(ClassLoader classLoader) {
-        return new PkgLoader(classLoader);
-    }
-
-    /**
-     * Creates a package-name-based resource loader. This is a delegating loader that does not have its own resource
-     * loading logic but delegates to a specified delegate resource loader. This allows for more flexible loading
-     * methods by wrapping an actual resource loader.
-     * <p>
-     * Examples:
-     * <p>
-     * 1. {@code Loaders.pkg(Loaders.ant()).load("org.miaixz.bus.core.lang.loader.*");} Loads resources under the
-     * {@code org.miaixz.bus.core.loader} package, but does not recursively load subpackages.
-     *
-     * <p>
-     * 2. {@code Loaders.pkg(Loaders.ant()).load("org.**");} Loads resources under the {@code io} package and
-     * recursively loads all subpackages at any level.
-     *
-     * <p>
-     * 3. {@code Loaders.pkg(Loaders.ant()).load("org.miaixz.bus.core.load???.*");} Loads all resources under
-     * subpackages of {@code io} that start with "load" followed by three characters.
-     *
-     * @param delegate The delegate loader.
-     * @return A package-name-based resource loader.
-     */
-    public static Loader pkg(Loader delegate) {
-        return new PkgLoader(delegate);
-    }
-
-    /**
      * Creates an ANT-style path expression resource loader. This is a delegating loader that does not have its own
      * resource loading logic but delegates to an actual resource loader. In this creation method, it delegates to the
      * {@link Loaders#std()} resource loader.
@@ -216,71 +112,6 @@ public abstract class Loaders {
      */
     public static Loader ant(Loader delegate) {
         return new AntLoader(delegate);
-    }
-
-    /**
-     * Creates a regular expression resource loader. This is a delegating loader that does not have its own resource
-     * loading logic but delegates to an actual resource loader. In this creation method, it delegates to the
-     * {@link Loaders#std()} resource loader.
-     * <p>
-     * Examples:
-     *
-     * <p>
-     * 1. {@code Loaders.regex().load("org/miaixz/bus/core/loader/\\w+Loader.class");} Loads resources under the
-     * {@code org/miaixz/bus/core/loader/} directory that match the regular expression {@code \w+Loader.class}.
-     *
-     * <p>
-     * 2. {@code Loaders.regex().load("org/.*");} Loads all resources under the {@code org/} package.
-     *
-     * @return A regular expression resource loader.
-     */
-    public static Loader regex() {
-        return new RegexLoader();
-    }
-
-    /**
-     * Creates a regular expression resource loader. This is a delegating loader that does not have its own resource
-     * loading logic but delegates to an actual resource loader. In this creation method, it delegates to the
-     * {@link Loaders#std(ClassLoader)} resource loader.
-     * <p>
-     * Examples:
-     *
-     * <p>
-     * 1. {@code Loaders.regex(myClassLoader).load("org/miaixz/bus/core/loader/\\w+Loader.class");} Loads resources
-     * under the {@code org/miaixz/bus/core/loader/} directory using {@code myClassLoader} that match the regular
-     * expression {@code \w+Loader.class}.
-     *
-     * <p>
-     * 2. {@code Loaders.regex(myClassLoader).load("org/.*");} Loads all resources under the {@code org/} package using
-     * {@code myClassLoader}.
-     *
-     * @param classLoader The class loader to use.
-     * @return A regular expression resource loader.
-     */
-    public static Loader regex(ClassLoader classLoader) {
-        return new RegexLoader(classLoader);
-    }
-
-    /**
-     * Creates a regular expression resource loader. This is a delegating loader that does not have its own resource
-     * loading logic but delegates to a specified delegate resource loader.
-     * <p>
-     * Examples:
-     *
-     * <p>
-     * 1. {@code Loaders.regex(myDelegateLoader).load("org/miaixz/bus/core/loader/\\w+Loader.class");} Loads resources
-     * under the {@code org/miaixz/bus/core/loader/} directory using {@code myDelegateLoader} that match the regular
-     * expression {@code \w+Loader.class}.
-     *
-     * <p>
-     * 2. {@code Loaders.regex(myDelegateLoader).load("org/.*");} Loads all resources under the {@code org/} package
-     * using {@code myDelegateLoader}.
-     *
-     * @param delegate The delegate loader.
-     * @return A regular expression resource loader.
-     */
-    public static Loader regex(Loader delegate) {
-        return new RegexLoader(delegate);
     }
 
     /**
@@ -359,6 +190,175 @@ public abstract class Loaders {
      */
     public static Loader nat() {
         return new NatLoader();
+    }
+
+    /**
+     * Creates a package-name-based resource loader. This is a delegating loader that does not have its own resource
+     * loading logic but delegates to an actual resource loader. In this creation method, it delegates to the
+     * {@link Loaders#std()} resource loader.
+     * <p>
+     * Example: The resource path expression in a resource loader created by {@link Loaders#std()} is not very
+     * intuitive; using package names is often clearer and easier to understand.
+     * <p>
+     * 1. {@code Loaders.pkg().load("io.loadkit");} Loads all resources under the "io.loadkit" package in the classpath,
+     * but not its subpackages.
+     * <p>
+     * 2. {@code Loaders.pkg().load("io", true);} Loads all resources under the "io" package in the classpath, including
+     * its subpackages.
+     *
+     * @return A package-name-based resource loader.
+     */
+    public static Loader pkg() {
+        return new PkgLoader();
+    }
+
+    /**
+     * Creates a package-name-based resource loader. This is a delegating loader that does not have its own resource
+     * loading logic but delegates to an actual resource loader. In this creation method, it delegates to the
+     * {@link Loaders#std(ClassLoader)} resource loader.
+     * <p>
+     * Example: The resource path expression in a resource loader created by {@link Loaders#std()} is not very
+     * intuitive; using package names is often clearer and easier to understand.
+     * <p>
+     * 1. {@code Loaders.pkg(myClassLoader).load("org.miaixz.bus.core.lang.loader");} Loads all resources under the
+     * "org.miaixz.bus.core.lang.loader" package in the classpath using {@code myClassLoader}, but not its subpackages.
+     * <p>
+     * 2. {@code Loaders.pkg(myClassLoader).load("org", true);} Loads all resources under the "org" package in the
+     * classpath using {@code myClassLoader}, including its subpackages.
+     *
+     * @param classLoader The class loader to use.
+     * @return A package-name-based resource loader.
+     */
+    public static Loader pkg(ClassLoader classLoader) {
+        return new PkgLoader(classLoader);
+    }
+
+    /**
+     * Creates a package-name-based resource loader. This is a delegating loader that does not have its own resource
+     * loading logic but delegates to a specified delegate resource loader. This allows for more flexible loading
+     * methods by wrapping an actual resource loader.
+     * <p>
+     * Examples:
+     * <p>
+     * 1. {@code Loaders.pkg(Loaders.ant()).load("org.miaixz.bus.core.lang.loader.*");} Loads resources under the
+     * {@code org.miaixz.bus.core.loader} package, but does not recursively load subpackages.
+     *
+     * <p>
+     * 2. {@code Loaders.pkg(Loaders.ant()).load("org.**");} Loads resources under the {@code io} package and
+     * recursively loads all subpackages at any level.
+     *
+     * <p>
+     * 3. {@code Loaders.pkg(Loaders.ant()).load("org.miaixz.bus.core.load???.*");} Loads all resources under
+     * subpackages of {@code io} that start with "load" followed by three characters.
+     *
+     * @param delegate The delegate loader.
+     * @return A package-name-based resource loader.
+     */
+    public static Loader pkg(Loader delegate) {
+        return new PkgLoader(delegate);
+    }
+
+    /**
+     * Creates a regular expression resource loader. This is a delegating loader that does not have its own resource
+     * loading logic but delegates to an actual resource loader. In this creation method, it delegates to the
+     * {@link Loaders#std()} resource loader.
+     * <p>
+     * Examples:
+     *
+     * <p>
+     * 1. {@code Loaders.regex().load("org/miaixz/bus/core/loader/\\w+Loader.class");} Loads resources under the
+     * {@code org/miaixz/bus/core/loader/} directory that match the regular expression {@code \w+Loader.class}.
+     *
+     * <p>
+     * 2. {@code Loaders.regex().load("org/.*");} Loads all resources under the {@code org/} package.
+     *
+     * @return A regular expression resource loader.
+     */
+    public static Loader regex() {
+        return new RegexLoader();
+    }
+
+    /**
+     * Creates a regular expression resource loader. This is a delegating loader that does not have its own resource
+     * loading logic but delegates to an actual resource loader. In this creation method, it delegates to the
+     * {@link Loaders#std(ClassLoader)} resource loader.
+     * <p>
+     * Examples:
+     *
+     * <p>
+     * 1. {@code Loaders.regex(myClassLoader).load("org/miaixz/bus/core/loader/\\w+Loader.class");} Loads resources
+     * under the {@code org/miaixz/bus/core/loader/} directory using {@code myClassLoader} that match the regular
+     * expression {@code \w+Loader.class}.
+     *
+     * <p>
+     * 2. {@code Loaders.regex(myClassLoader).load("org/.*");} Loads all resources under the {@code org/} package using
+     * {@code myClassLoader}.
+     *
+     * @param classLoader The class loader to use.
+     * @return A regular expression resource loader.
+     */
+    public static Loader regex(ClassLoader classLoader) {
+        return new RegexLoader(classLoader);
+    }
+
+    /**
+     * Creates a regular expression resource loader. This is a delegating loader that does not have its own resource
+     * loading logic but delegates to a specified delegate resource loader.
+     * <p>
+     * Examples:
+     *
+     * <p>
+     * 1. {@code Loaders.regex(myDelegateLoader).load("org/miaixz/bus/core/loader/\\w+Loader.class");} Loads resources
+     * under the {@code org/miaixz/bus/core/loader/} directory using {@code myDelegateLoader} that match the regular
+     * expression {@code \w+Loader.class}.
+     *
+     * <p>
+     * 2. {@code Loaders.regex(myDelegateLoader).load("org/.*");} Loads all resources under the {@code org/} package
+     * using {@code myDelegateLoader}.
+     *
+     * @param delegate The delegate loader.
+     * @return A regular expression resource loader.
+     */
+    public static Loader regex(Loader delegate) {
+        return new RegexLoader(delegate);
+    }
+
+    /**
+     * Creates a classpath resource loader, which is an enhanced encapsulation of
+     * {@link ClassLoader#getResources(String)}. By default, it uses the {@link Thread#currentThread()}'s
+     * {@link Thread#getContextClassLoader()} as the ClassLoader. If the current thread's context class loader is
+     * {@code null}, it falls back to {@link ClassLoader#getSystemClassLoader()}.
+     * <p>
+     * Examples:
+     * <p>
+     * 1. {@code Loaders.std().load("org/miaixz/bus/core/loader");} Loads all resources under the
+     * "org/miaixz/bus/core/loader" directory in the classpath, but not its subdirectories.
+     * <p>
+     * 2. {@code Loaders.std().load("org/", true);} Loads all resources under the "org/" directory in the classpath,
+     * including its subdirectories.
+     *
+     * @return A classpath resource loader.
+     */
+    public static Loader std() {
+        return new StdLoader();
+    }
+
+    /**
+     * Creates a classpath resource loader with a specified {@link ClassLoader}.
+     * <p>
+     * Examples:
+     * <p>
+     * 1. {@code Loaders.std(myClassLoader).load("org/miaixz/bus/core/loader");} Loads all resources under the
+     * "org/miaixz/bus/core/loader" directory in the classpath using {@code myClassLoader}, but not its subdirectories.
+     * <p>
+     * 2. {@code Loaders.std(myClassLoader).load("org/", true);} Loads all resources under the "org/" directory in the
+     * classpath using {@code myClassLoader}, including its subdirectories.
+     *
+     * @param classLoader The class loader to use.
+     * @return A classpath resource loader.
+     */
+    public static Loader std(ClassLoader classLoader) {
+        return new StdLoader(classLoader);
     }
 
 }

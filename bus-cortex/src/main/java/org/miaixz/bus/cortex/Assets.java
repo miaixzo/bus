@@ -231,33 +231,6 @@ public class Assets extends Nature {
     }
 
     /**
-     * Returns whether the asset is currently configured to answer with mock content.
-     *
-     * @return {@code true} when mock responses are enabled
-     */
-    public boolean mockEnabled() {
-        return mock != null && mock > 0;
-    }
-
-    /**
-     * Returns the effective retry count.
-     *
-     * @return non-negative retry count; zero disables retries
-     */
-    public int retryCount() {
-        return retries == null || retries < 0 ? 0 : retries;
-    }
-
-    /**
-     * Returns the effective timeout in seconds.
-     *
-     * @return positive timeout value in seconds
-     */
-    public int timeoutSeconds() {
-        return timeout == null || timeout <= 0 ? 60 : timeout;
-    }
-
-    /**
      * Returns whether the asset contains one exact label.
      *
      * @param key   label key
@@ -266,34 +239,6 @@ public class Assets extends Nature {
      */
     public boolean hasLabel(String key, String value) {
         return labels != null && value != null && value.equals(labels.get(key));
-    }
-
-    /**
-     * Replaces the raw metadata payload through the standard setter so subtype caches are invalidated.
-     *
-     * @param metadata raw metadata JSON
-     */
-    public void metadata(String metadata) {
-        setMetadata(metadata);
-    }
-
-    /**
-     * Stores the raw metadata payload without invoking convenience methods. Subtypes override this setter to invalidate
-     * their parsed metadata views, then delegate here to store the value without recursive dispatch.
-     *
-     * @param metadata raw metadata JSON, or {@code null} to clear it
-     */
-    public void setMetadata(String metadata) {
-        this.metadata = metadata;
-    }
-
-    /**
-     * Returns an unmodifiable view of the current label map; changes to the backing map remain visible.
-     *
-     * @return unmodifiable label-map view, or an empty map
-     */
-    public Map<String, String> labelView() {
-        return labels == null ? Collections.emptyMap() : Collections.unmodifiableMap(labels);
     }
 
     /**
@@ -312,6 +257,61 @@ public class Assets extends Nature {
      */
     public void labelItems(List<Label> labelItems) {
         this.labels = LabelMapper.toMap(labelItems);
+    }
+
+    /**
+     * Returns an unmodifiable view of the current label map; changes to the backing map remain visible.
+     *
+     * @return unmodifiable label-map view, or an empty map
+     */
+    public Map<String, String> labelView() {
+        return labels == null ? Collections.emptyMap() : Collections.unmodifiableMap(labels);
+    }
+
+    /**
+     * Replaces the raw metadata payload through the standard setter so subtype caches are invalidated.
+     *
+     * @param metadata raw metadata JSON
+     */
+    public void metadata(String metadata) {
+        setMetadata(metadata);
+    }
+
+    /**
+     * Returns whether the asset is currently configured to answer with mock content.
+     *
+     * @return {@code true} when mock responses are enabled
+     */
+    public boolean mockEnabled() {
+        return mock != null && mock > 0;
+    }
+
+    /**
+     * Returns the effective retry count.
+     *
+     * @return non-negative retry count; zero disables retries
+     */
+    public int retryCount() {
+        return retries == null || retries < 0 ? 0 : retries;
+    }
+
+    /**
+     * Stores the raw metadata payload without invoking convenience methods. Subtypes override this setter to invalidate
+     * their parsed metadata views, then delegate here to store the value without recursive dispatch.
+     *
+     * @param metadata raw metadata JSON, or {@code null} to clear it
+     */
+    public void setMetadata(String metadata) {
+        this.metadata = metadata;
+    }
+
+    /**
+     * Returns the effective timeout in seconds.
+     *
+     * @return positive timeout value in seconds
+     */
+    public int timeoutSeconds() {
+        return timeout == null || timeout <= 0 ? 60 : timeout;
     }
 
 }

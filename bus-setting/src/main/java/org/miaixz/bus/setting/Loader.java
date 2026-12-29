@@ -137,6 +137,33 @@ public class Loader {
     }
 
     /**
+     * Returns the supplier for the comment formatter.
+     *
+     * @return The supplier for the comment formatter.
+     */
+    public SupplierX<ElementFormatter<IniComment>> getCommentElementFormatterSupplier() {
+        return commentElementFormatterSupplier;
+    }
+
+    /**
+     * Returns the supplier for the property formatter.
+     *
+     * @return The supplier for the property formatter.
+     */
+    public SupplierX<ElementFormatter<IniProperty>> getPropertyElementFormatterSupplier() {
+        return propertyElementFormatterSupplier;
+    }
+
+    /**
+     * Returns the supplier for the section formatter.
+     *
+     * @return The supplier for the section formatter.
+     */
+    public SupplierX<ElementFormatter<IniSection>> getSectionElementFormatterSupplier() {
+        return sectionElementFormatterSupplier;
+    }
+
+    /**
      * Loads a settings file from the given resource.
      *
      * @param resource The resource representing the configuration file.
@@ -273,6 +300,120 @@ public class Loader {
     }
 
     /**
+     * Reads INI data from an {@link InputStream}.
+     *
+     * @param in an INI data input stream.
+     * @return The parsed INI data as an {@link IniSetting}.
+     * @throws IOException if an I/O error occurs.
+     */
+    public IniSetting read(InputStream in) throws IOException {
+        return read(new InputStreamReader(in));
+    }
+
+    /**
+     * Reads an INI file.
+     *
+     * @param file The INI file.
+     * @return The parsed INI data as an {@link IniSetting}.
+     * @throws IOException if an I/O error occurs.
+     */
+    public IniSetting read(File file) throws IOException {
+        try (Reader reader = new FileReader(file)) {
+            return read(reader);
+        }
+    }
+
+    /**
+     * Reads an INI file from a {@link Path}.
+     *
+     * @param path The path to the INI file.
+     * @return The parsed INI data as an {@link IniSetting}.
+     * @throws IOException if an I/O error occurs.
+     */
+    public IniSetting read(Path path) throws IOException {
+        try (Reader reader = Files.newBufferedReader(path)) {
+            return read(reader);
+        }
+    }
+
+    /**
+     * Reads and parses INI data from a {@link Reader}.
+     *
+     * @param reader The reader containing the INI data.
+     * @return The parsed INI data as an {@link IniSetting}.
+     * @throws IOException if an I/O error occurs.
+     */
+    public IniSetting read(Reader reader) throws IOException {
+        final BufferedReader bufReader = (reader instanceof BufferedReader) ? (BufferedReader) reader
+                : new BufferedReader(reader);
+        return bufferedRead(bufReader);
+    }
+
+    /**
+     * Sets the character used to separate keys from values.
+     *
+     * @param assignFlag The assignment character.
+     * @return this {@code Loader} instance for chaining.
+     */
+    public Loader setAssignFlag(final char assignFlag) {
+        this.assignFlag = assignFlag;
+        return this;
+    }
+
+    /**
+     * Sets the supplier for the comment formatter.
+     *
+     * @param commentElementFormatterSupplier The new supplier.
+     */
+    public void setCommentElementFormatterSupplier(
+            SupplierX<ElementFormatter<IniComment>> commentElementFormatterSupplier) {
+        this.commentElementFormatterSupplier = commentElementFormatterSupplier;
+    }
+
+    /**
+     * Sets the supplier for the property formatter.
+     *
+     * @param propertyElementFormatterSupplier The new supplier.
+     */
+    public void setPropertyElementFormatterSupplier(
+            SupplierX<ElementFormatter<IniProperty>> propertyElementFormatterSupplier) {
+        this.propertyElementFormatterSupplier = propertyElementFormatterSupplier;
+    }
+
+    /**
+     * Sets the supplier for the section formatter.
+     *
+     * @param sectionElementFormatterSupplier The new supplier.
+     */
+    public void setSectionElementFormatterSupplier(
+            SupplierX<ElementFormatter<IniSection>> sectionElementFormatterSupplier) {
+        this.sectionElementFormatterSupplier = sectionElementFormatterSupplier;
+    }
+
+    /**
+     * Sets a custom value editor, which can be used to modify values (e.g., for decryption) as they are being loaded.
+     * This is called before variable substitution.
+     *
+     * @param valueEditor The value editor function.
+     * @return this {@code Loader} instance for chaining.
+     */
+    public Loader setValueEditor(final ValueEditor valueEditor) {
+        this.valueEditor = valueEditor;
+        return this;
+    }
+
+    /**
+     * Sets the regular expression for identifying variables (e.g., {@code "\\$\\{(.*?)\\}"}).
+     *
+     * @param regex The regular expression.
+     * @return this {@code Loader} instance for chaining.
+     */
+    public Loader setVarRegex(final String regex) {
+        this.varRegex = regex;
+        return this;
+    }
+
+    /**
      * Stores the current settings to a file at the specified absolute path, overwriting its content.
      *
      * @param groupedMap   The map of grouped settings to store.
@@ -322,150 +463,6 @@ public class Loader {
                 groupedMap == null ? 0 : groupedMap.keySet().size(),
                 groupedMap == null ? 0 : groupedMap.size(),
                 (System.nanoTime() - startedAt) / 1_000_000L);
-    }
-
-    /**
-     * Sets the regular expression for identifying variables (e.g., {@code "\\$\\{(.*?)\\}"}).
-     *
-     * @param regex The regular expression.
-     * @return this {@code Loader} instance for chaining.
-     */
-    public Loader setVarRegex(final String regex) {
-        this.varRegex = regex;
-        return this;
-    }
-
-    /**
-     * Sets the character used to separate keys from values.
-     *
-     * @param assignFlag The assignment character.
-     * @return this {@code Loader} instance for chaining.
-     */
-    public Loader setAssignFlag(final char assignFlag) {
-        this.assignFlag = assignFlag;
-        return this;
-    }
-
-    /**
-     * Sets a custom value editor, which can be used to modify values (e.g., for decryption) as they are being loaded.
-     * This is called before variable substitution.
-     *
-     * @param valueEditor The value editor function.
-     * @return this {@code Loader} instance for chaining.
-     */
-    public Loader setValueEditor(final ValueEditor valueEditor) {
-        this.valueEditor = valueEditor;
-        return this;
-    }
-
-    /**
-     * Stores the {@link GroupedMap} content to the given {@link PrintWriter}.
-     *
-     * @param groupedMap The map of grouped settings.
-     * @param writer     The writer to use.
-     */
-    private synchronized void store(final GroupedMap groupedMap, final PrintWriter writer) {
-        for (final Entry<String, LinkedHashMap<String, String>> groupEntry : groupedMap.entrySet()) {
-            writer.println(
-                    StringKit.format("{}{}{}", Symbol.C_BRACKET_LEFT, groupEntry.getKey(), Symbol.C_BRACKET_RIGHT));
-            for (final Entry<String, String> entry : groupEntry.getValue().entrySet()) {
-                writer.println(StringKit.format("{} {} {}", entry.getKey(), this.assignFlag, entry.getValue()));
-            }
-        }
-    }
-
-    /**
-     * Replaces variable placeholders (e.g., {@code ${var}}) in a given string with their resolved values.
-     *
-     * @param groupedMap The map to look up variable values.
-     * @param group      The current group context.
-     * @param value      The string containing placeholders.
-     * @return The string with variables replaced.
-     */
-    private String replaceVar(final GroupedMap groupedMap, final String group, String value) {
-        final Set<String> vars = PatternKit.findAll(varRegex, value, 0, new HashSet<>());
-        for (final String var : vars) {
-            String key = PatternKit.get(varRegex, var, 1);
-            if (StringKit.isNotBlank(key)) {
-                String varValue = groupedMap.get(group, key); // Look in current group.
-                if (null == varValue) { // Look in other groups.
-                    final List<String> groupAndKey = CharsBacker.split(key, Symbol.DOT, 2, true, false);
-                    if (groupAndKey.size() > 1) {
-                        varValue = groupedMap.get(groupAndKey.get(0), groupAndKey.get(1));
-                    }
-                }
-                if (null == varValue) { // Look in system properties and environment variables.
-                    varValue = Keys.get(key);
-                }
-
-                if (null != varValue) {
-                    value = value.replace(var, varValue);
-                }
-            }
-        }
-        return value;
-    }
-
-    /**
-     * Gets a default formatter using the configured factory and suppliers.
-     *
-     * @return A new {@link Format} instance.
-     */
-    protected Format getFormatter() {
-        return formatterFactory.apply(
-                commentElementFormatterSupplier.get(),
-                sectionElementFormatterSupplier.get(),
-                propertyElementFormatterSupplier.get());
-    }
-
-    /**
-     * Reads INI data from an {@link InputStream}.
-     *
-     * @param in an INI data input stream.
-     * @return The parsed INI data as an {@link IniSetting}.
-     * @throws IOException if an I/O error occurs.
-     */
-    public IniSetting read(InputStream in) throws IOException {
-        return read(new InputStreamReader(in));
-    }
-
-    /**
-     * Reads an INI file.
-     *
-     * @param file The INI file.
-     * @return The parsed INI data as an {@link IniSetting}.
-     * @throws IOException if an I/O error occurs.
-     */
-    public IniSetting read(File file) throws IOException {
-        try (Reader reader = new FileReader(file)) {
-            return read(reader);
-        }
-    }
-
-    /**
-     * Reads an INI file from a {@link Path}.
-     *
-     * @param path The path to the INI file.
-     * @return The parsed INI data as an {@link IniSetting}.
-     * @throws IOException if an I/O error occurs.
-     */
-    public IniSetting read(Path path) throws IOException {
-        try (Reader reader = Files.newBufferedReader(path)) {
-            return read(reader);
-        }
-    }
-
-    /**
-     * Reads and parses INI data from a {@link Reader}.
-     *
-     * @param reader The reader containing the INI data.
-     * @return The parsed INI data as an {@link IniSetting}.
-     * @throws IOException if an I/O error occurs.
-     */
-    public IniSetting read(Reader reader) throws IOException {
-        final BufferedReader bufReader = (reader instanceof BufferedReader) ? (BufferedReader) reader
-                : new BufferedReader(reader);
-        return bufferedRead(bufReader);
     }
 
     /**
@@ -526,6 +523,18 @@ public class Loader {
     }
 
     /**
+     * Gets a default formatter using the configured factory and suppliers.
+     *
+     * @return A new {@link Format} instance.
+     */
+    protected Format getFormatter() {
+        return formatterFactory.apply(
+                commentElementFormatterSupplier.get(),
+                sectionElementFormatterSupplier.get(),
+                propertyElementFormatterSupplier.get());
+    }
+
+    /**
      * Reads from a {@link BufferedReader} and parses the content into an {@link IniSetting}.
      *
      * @param reader The buffered reader.
@@ -544,60 +553,51 @@ public class Loader {
     }
 
     /**
-     * Returns the supplier for the comment formatter.
+     * Replaces variable placeholders (e.g., {@code ${var}}) in a given string with their resolved values.
      *
-     * @return The supplier for the comment formatter.
+     * @param groupedMap The map to look up variable values.
+     * @param group      The current group context.
+     * @param value      The string containing placeholders.
+     * @return The string with variables replaced.
      */
-    public SupplierX<ElementFormatter<IniComment>> getCommentElementFormatterSupplier() {
-        return commentElementFormatterSupplier;
+    private String replaceVar(final GroupedMap groupedMap, final String group, String value) {
+        final Set<String> vars = PatternKit.findAll(varRegex, value, 0, new HashSet<>());
+        for (final String var : vars) {
+            String key = PatternKit.get(varRegex, var, 1);
+            if (StringKit.isNotBlank(key)) {
+                String varValue = groupedMap.get(group, key); // Look in current group.
+                if (null == varValue) { // Look in other groups.
+                    final List<String> groupAndKey = CharsBacker.split(key, Symbol.DOT, 2, true, false);
+                    if (groupAndKey.size() > 1) {
+                        varValue = groupedMap.get(groupAndKey.get(0), groupAndKey.get(1));
+                    }
+                }
+                if (null == varValue) { // Look in system properties and environment variables.
+                    varValue = Keys.get(key);
+                }
+
+                if (null != varValue) {
+                    value = value.replace(var, varValue);
+                }
+            }
+        }
+        return value;
     }
 
     /**
-     * Sets the supplier for the comment formatter.
+     * Stores the {@link GroupedMap} content to the given {@link PrintWriter}.
      *
-     * @param commentElementFormatterSupplier The new supplier.
+     * @param groupedMap The map of grouped settings.
+     * @param writer     The writer to use.
      */
-    public void setCommentElementFormatterSupplier(
-            SupplierX<ElementFormatter<IniComment>> commentElementFormatterSupplier) {
-        this.commentElementFormatterSupplier = commentElementFormatterSupplier;
-    }
-
-    /**
-     * Returns the supplier for the section formatter.
-     *
-     * @return The supplier for the section formatter.
-     */
-    public SupplierX<ElementFormatter<IniSection>> getSectionElementFormatterSupplier() {
-        return sectionElementFormatterSupplier;
-    }
-
-    /**
-     * Sets the supplier for the section formatter.
-     *
-     * @param sectionElementFormatterSupplier The new supplier.
-     */
-    public void setSectionElementFormatterSupplier(
-            SupplierX<ElementFormatter<IniSection>> sectionElementFormatterSupplier) {
-        this.sectionElementFormatterSupplier = sectionElementFormatterSupplier;
-    }
-
-    /**
-     * Returns the supplier for the property formatter.
-     *
-     * @return The supplier for the property formatter.
-     */
-    public SupplierX<ElementFormatter<IniProperty>> getPropertyElementFormatterSupplier() {
-        return propertyElementFormatterSupplier;
-    }
-
-    /**
-     * Sets the supplier for the property formatter.
-     *
-     * @param propertyElementFormatterSupplier The new supplier.
-     */
-    public void setPropertyElementFormatterSupplier(
-            SupplierX<ElementFormatter<IniProperty>> propertyElementFormatterSupplier) {
-        this.propertyElementFormatterSupplier = propertyElementFormatterSupplier;
+    private synchronized void store(final GroupedMap groupedMap, final PrintWriter writer) {
+        for (final Entry<String, LinkedHashMap<String, String>> groupEntry : groupedMap.entrySet()) {
+            writer.println(
+                    StringKit.format("{}{}{}", Symbol.C_BRACKET_LEFT, groupEntry.getKey(), Symbol.C_BRACKET_RIGHT));
+            for (final Entry<String, String> entry : groupEntry.getValue().entrySet()) {
+                writer.println(StringKit.format("{} {} {}", entry.getKey(), this.assignFlag, entry.getValue()));
+            }
+        }
     }
 
     /**

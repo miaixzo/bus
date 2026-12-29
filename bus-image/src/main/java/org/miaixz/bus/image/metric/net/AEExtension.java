@@ -54,6 +54,15 @@ public class AEExtension implements Serializable {
     }
 
     /**
+     * Executes the reconfigure operation.
+     *
+     * @param from the from.
+     */
+    public void reconfigure(AEExtension from) {
+
+    }
+
+    /**
      * Sets the application entity.
      *
      * @param ae the ae.
@@ -62,15 +71,6 @@ public class AEExtension implements Serializable {
         if (ae != null && this.ae != null)
             throw new IllegalStateException("already owned by AE: " + ae.getAETitle());
         this.ae = ae;
-    }
-
-    /**
-     * Executes the reconfigure operation.
-     *
-     * @param from the from.
-     */
-    public void reconfigure(AEExtension from) {
-
     }
 
 }

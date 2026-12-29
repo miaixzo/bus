@@ -172,6 +172,71 @@ public class OktaManifest implements VendorManifest<OktaOptions> {
     }
 
     /**
+     * Returns the one-time Okta client form for organization and authorization-server selectors.
+     *
+     * @param variant exact Okta variant whose form is requested
+     * @return immutable Okta client configuration form
+     */
+    @Override
+    public Scheme.Form form(final Vendor.Variant variant) {
+        final VendorManifest.Variant selected = variant(variant);
+        final List<Scheme.Form.Field> parameters = DEFAULT.equals(variant) ? List.of(
+                VendorManifest.Forms.field("instance", "Okta organization", Scheme.Form.Type.TEXT, true),
+                VendorManifest.Forms
+                        .field("authorizationServerId", "Authorization server identifier", Scheme.Form.Type.TEXT, true))
+                : List.of(VendorManifest.Forms.field("instance", "Okta organization", Scheme.Form.Type.TEXT, true));
+        return VendorManifest.Forms.extended(selected, parameters);
+    }
+
+    /**
+     * Returns non-sensitive Okta management metadata.
+     *
+     * @return immutable Okta presentation metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Okta", "Okta custom authorization-server sign-in", "okta");
+    }
+
+    /**
+     * Resolves the exact Okta login or management manifest.
+     *
+     * @param variant requested Okta variant
+     * @return immutable matching manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (DEFAULT.equals(variant)) {
+            return VARIANT;
+        }
+        if (MANAGEMENT.equals(variant)) {
+            return MANAGEMENT_VARIANT;
+        }
+        throw new ValidateException("Okta Vendor variant is not supported");
+    }
+
+    /**
+     * Returns the login Variant followed by the service-app management Variant.
+     *
+     * @return immutable two-Variant manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT, MANAGEMENT_VARIANT);
+    }
+
+    /**
+     * Returns the stable Okta routing identifier.
+     *
+     * @return Okta platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Returns the frozen Okta management coverage description.
      *
      * @return immutable management description
@@ -227,71 +292,6 @@ public class OktaManifest implements VendorManifest<OktaOptions> {
             final Http.Method method,
             final Endpoint.Authentication authentication) {
         return new VendorTargets.Template(value, method, Set.of(authentication), Optional.empty(), TlsClientAuth.NONE);
-    }
-
-    /**
-     * Returns the one-time Okta client form for organization and authorization-server selectors.
-     *
-     * @param variant exact Okta variant whose form is requested
-     * @return immutable Okta client configuration form
-     */
-    @Override
-    public Scheme.Form form(final Vendor.Variant variant) {
-        final VendorManifest.Variant selected = variant(variant);
-        final List<Scheme.Form.Field> parameters = DEFAULT.equals(variant) ? List.of(
-                VendorManifest.Forms.field("instance", "Okta organization", Scheme.Form.Type.TEXT, true),
-                VendorManifest.Forms
-                        .field("authorizationServerId", "Authorization server identifier", Scheme.Form.Type.TEXT, true))
-                : List.of(VendorManifest.Forms.field("instance", "Okta organization", Scheme.Form.Type.TEXT, true));
-        return VendorManifest.Forms.extended(selected, parameters);
-    }
-
-    /**
-     * Returns the stable Okta routing identifier.
-     *
-     * @return Okta platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Okta management metadata.
-     *
-     * @return immutable Okta presentation metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Okta", "Okta custom authorization-server sign-in", "okta");
-    }
-
-    /**
-     * Returns the login Variant followed by the service-app management Variant.
-     *
-     * @return immutable two-Variant manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT, MANAGEMENT_VARIANT);
-    }
-
-    /**
-     * Resolves the exact Okta login or management manifest.
-     *
-     * @param variant requested Okta variant
-     * @return immutable matching manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (DEFAULT.equals(variant)) {
-            return VARIANT;
-        }
-        if (MANAGEMENT.equals(variant)) {
-            return MANAGEMENT_VARIANT;
-        }
-        throw new ValidateException("Okta Vendor variant is not supported");
     }
 
 }

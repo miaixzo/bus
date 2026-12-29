@@ -66,12 +66,77 @@ public class FormatManager {
     }
 
     /**
+     * Formats a date using a custom format.
+     *
+     * @param date   The date object.
+     * @param format The custom format identifier.
+     * @return The formatted string, or {@code null} if no corresponding rule is found.
+     */
+    public String format(final Date date, final CharSequence format) {
+        if (formatterMap != null) {
+            final FunctionX<Date, String> func = formatterMap.get(format);
+            if (func != null) {
+                return func.apply(date);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Formats a temporal accessor object using a custom format.
+     *
+     * @param temporalAccessor The temporal accessor object.
+     * @param format           The custom format identifier.
+     * @return The formatted string, or {@code null} if no corresponding rule is found.
+     */
+    public String format(final TemporalAccessor temporalAccessor, final CharSequence format) {
+        return format(DateKit.date(temporalAccessor), format);
+    }
+
+    /**
      * Gets the singleton instance of {@code FormatManager}.
      *
      * @return The singleton instance of {@code FormatManager}.
      */
     public static FormatManager getInstance() {
         return SingletonHolder.INSTANCE;
+    }
+
+    /**
+     * Checks if the given format is a custom formatting rule.
+     *
+     * @param format The format identifier.
+     * @return {@code true} if it's a custom formatting rule, {@code false} otherwise.
+     */
+    public boolean isCustomFormat(final String format) {
+        return formatterMap != null && formatterMap.containsKey(format);
+    }
+
+    /**
+     * Checks if the given format is a custom parsing rule.
+     *
+     * @param format The format identifier.
+     * @return {@code true} if it's a custom parsing rule, {@code false} otherwise.
+     */
+    public boolean isCustomParse(final String format) {
+        return parserMap != null && parserMap.containsKey(format);
+    }
+
+    /**
+     * Parses a date string using a custom format.
+     *
+     * @param date   The date string.
+     * @param format The custom format identifier.
+     * @return The parsed date object, or {@code null} if no corresponding rule is found.
+     */
+    public Date parse(final CharSequence date, final String format) {
+        if (parserMap != null) {
+            final FunctionX<CharSequence, Date> func = parserMap.get(format);
+            if (func != null) {
+                return func.apply(date);
+            }
+        }
+        return null;
     }
 
     /**
@@ -102,71 +167,6 @@ public class FormatManager {
         Assert.notNull(func, "Function must not be null!");
         parserMap.put(format, func);
         return this;
-    }
-
-    /**
-     * Checks if the given format is a custom formatting rule.
-     *
-     * @param format The format identifier.
-     * @return {@code true} if it's a custom formatting rule, {@code false} otherwise.
-     */
-    public boolean isCustomFormat(final String format) {
-        return formatterMap != null && formatterMap.containsKey(format);
-    }
-
-    /**
-     * Checks if the given format is a custom parsing rule.
-     *
-     * @param format The format identifier.
-     * @return {@code true} if it's a custom parsing rule, {@code false} otherwise.
-     */
-    public boolean isCustomParse(final String format) {
-        return parserMap != null && parserMap.containsKey(format);
-    }
-
-    /**
-     * Formats a date using a custom format.
-     *
-     * @param date   The date object.
-     * @param format The custom format identifier.
-     * @return The formatted string, or {@code null} if no corresponding rule is found.
-     */
-    public String format(final Date date, final CharSequence format) {
-        if (formatterMap != null) {
-            final FunctionX<Date, String> func = formatterMap.get(format);
-            if (func != null) {
-                return func.apply(date);
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Formats a temporal accessor object using a custom format.
-     *
-     * @param temporalAccessor The temporal accessor object.
-     * @param format           The custom format identifier.
-     * @return The formatted string, or {@code null} if no corresponding rule is found.
-     */
-    public String format(final TemporalAccessor temporalAccessor, final CharSequence format) {
-        return format(DateKit.date(temporalAccessor), format);
-    }
-
-    /**
-     * Parses a date string using a custom format.
-     *
-     * @param date   The date string.
-     * @param format The custom format identifier.
-     * @return The parsed date object, or {@code null} if no corresponding rule is found.
-     */
-    public Date parse(final CharSequence date, final String format) {
-        if (parserMap != null) {
-            final FunctionX<CharSequence, Date> func = parserMap.get(format);
-            if (func != null) {
-                return func.apply(date);
-            }
-        }
-        return null;
     }
 
     /**

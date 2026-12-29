@@ -127,139 +127,6 @@ public record AuthorizationRequest(ResponseType responseType, String clientId, O
     }
 
     /**
-     * Parses a redirect or resource URI without normalizing its original spelling.
-     *
-     * @param value unmodified callback or resource URI
-     * @return the parsed absolute URI without a fragment
-     * @throws ValidateException if the value is not an absolute URI or contains a fragment
-     */
-    private static URI absoluteUri(final String value) {
-        final URI uri = RedirectUriValidator.parse(value);
-        if (!uri.isAbsolute() || uri.getRawFragment() != null) {
-            throw new ValidateException("OAuth URI must be absolute and must not contain a fragment");
-        }
-        return uri;
-    }
-
-    /**
-     * Validates the response destination without normalizing its registered spelling.
-     *
-     * @param value    unmodified redirect URI
-     * @param reserved predicate identifying response names that the decoded query must not supply
-     * @return the parsed target with its original path and query
-     * @throws ValidateException if the target is unsafe or its query predefines a reserved response name
-     */
-    public static URI responseTarget(final String value, final Predicate<String> reserved) {
-        final URI target = RedirectUriValidator.parse(value);
-        RedirectUriValidator.validateShape(target);
-        if (target.getRawQuery() != null && new QueryCodec().decode(target.getRawQuery()).stream()
-                .anyMatch(field -> reserved.test(field.name()))) {
-            throw new ValidateException("OAuth redirect URI predefines a response field");
-        }
-        return target;
-    }
-
-    /**
-     * Checks the selected callback against the current registration. The native port exception is only for matching a
-     * registration, never for comparing the token request with the original callback.
-     *
-     * @param selected  exact callback selected at authorization, including any native loopback port
-     * @param client    current consumer registration
-     * @param validator validator for matching a callback against registered URIs
-     * @param strict    {@code true} for OAuth 2.1, {@code false} for the existing OAuth 2.0 contract
-     * @throws ValidateException if the client metadata conflicts or the selected URI fails registration checks
-     */
-    public static void validateRedirectUri(
-            final String selected,
-            final ConsumerMetadata client,
-            final RedirectUriValidator validator,
-            final boolean strict) {
-        final boolean nativeClient = nativeClient(client, strict);
-        if (strict) {
-            client.redirectUris().forEach(uri -> validateRedirectUri(uri, nativeClient));
-            validateRedirectUri(selected, nativeClient);
-        }
-        validator.validate(selected, client.redirectUris(), nativeClient);
-    }
-
-    /**
-     * Reads the trusted application type in OAuth 2.1 and the legacy metadata marker in OAuth 2.0.
-     *
-     * @param client current consumer registration
-     * @param strict {@code true} for OAuth 2.1, {@code false} for the existing OAuth 2.0 contract
-     * @return {@code true} only for an explicitly registered native application
-     * @throws ValidateException if legacy metadata contradicts the trusted application type
-     */
-    private static boolean nativeClient(final ConsumerMetadata client, final boolean strict) {
-        final JsonValue value = client.metadata().values().get(APPLICATION_TYPE);
-        if (strict) {
-            final String registered = client.applicationType().getOrNull();
-            if (value != null && (!(value instanceof JsonValue.StringValue text) || !text.value().equals(registered))) {
-                throw new ValidateException("Conflicting OAuth application type");
-            }
-            return OAuth2.ClientMetadata.NATIVE.equals(registered);
-        }
-        return value instanceof JsonValue.StringValue text && OAuth2.ClientMetadata.NATIVE.equals(text.value());
-    }
-
-    /**
-     * Checks registration shape before exact matching or the native loopback port exception.
-     *
-     * @param value        registered or requested redirect URI in its original spelling
-     * @param nativeClient whether the trusted registration permits native redirect forms
-     * @throws ValidateException if the URI violates transport, native application, port or query constraints
-     */
-    public static void validateRedirectUri(final String value, final boolean nativeClient) {
-        final URI target = responseTarget(
-                value,
-                name -> OAuth2.Parameters.response(name) || OAuth2.Parameters.tokenSuccess(name)
-                        || OAuth2.Parameters.credential(name));
-        final String scheme = target.getScheme();
-        final String authority = target.getRawAuthority();
-        final int port = target.getPort();
-        if (value.contains(Symbol.STAR) || target.isOpaque()
-                || port != -1 && (port == 0 || !NetKit.isValidPort(port))) {
-            throw new ValidateException("Invalid OAuth redirect URI");
-        }
-        if (authority != null) {
-            if (target.getHost() == null || authority.endsWith(Symbol.COLON)
-                    || !(Protocol.HTTPS.name.equals(scheme) || nativeClient && Protocol.HTTP.name.equals(scheme)
-                            && RedirectUriValidator.loopback(target.getHost()))) {
-                throw new ValidateException("Invalid OAuth redirect authority");
-            }
-        } else {
-            if (!nativeClient || !scheme.contains(Symbol.DOT) || !value.startsWith(scheme + Symbol.COLON + Symbol.SLASH)
-                    || value.startsWith(scheme + Symbol.COLON + Symbol.SLASH + Symbol.SLASH)) {
-                throw new ValidateException("Invalid native OAuth redirect");
-            }
-            if (scheme.endsWith(Symbol.DOT)) {
-                throw new ValidateException("Invalid reverse-domain scheme");
-            }
-            NetKit.normalizeHost(scheme, "OAuth reverse-domain scheme");
-        }
-    }
-
-    /**
-     * Validates an RFC 6749 visible-ASCII component.
-     *
-     * @param value    value to validate
-     * @param nonEmpty whether an empty string is prohibited
-     * @param label    safe component label used in diagnostics
-     * @throws ValidateException if the value is empty when prohibited or contains a non-visible ASCII character
-     */
-    static void requireVisibleAscii(final String value, final boolean nonEmpty, final String label) {
-        if (nonEmpty && value.isEmpty()) {
-            throw new ValidateException(label + " must not be empty");
-        }
-        for (int index = 0; index < value.length(); index++) {
-            final char character = value.charAt(index);
-            if (character < 0x20 || character > 0x7e) {
-                throw new ValidateException(label + " contains a character outside RFC 6749 VSCHAR");
-            }
-        }
-    }
-
-    /**
      * Validates the challenge and the explicit S256 method before issuing or sending a code request.
      *
      * @throws ValidateException        if the method is absent or differs from S256, or the challenge syntax is invalid
@@ -323,6 +190,139 @@ public record AuthorizationRequest(ResponseType responseType, String clientId, O
         final List<String> targets = requested.isEmpty() && registered.size() == 1 ? registered : requested;
         new AudienceValidator().validateResources(targets, Set.copyOf(registered));
         return targets;
+    }
+
+    /**
+     * Validates the response destination without normalizing its registered spelling.
+     *
+     * @param value    unmodified redirect URI
+     * @param reserved predicate identifying response names that the decoded query must not supply
+     * @return the parsed target with its original path and query
+     * @throws ValidateException if the target is unsafe or its query predefines a reserved response name
+     */
+    public static URI responseTarget(final String value, final Predicate<String> reserved) {
+        final URI target = RedirectUriValidator.parse(value);
+        RedirectUriValidator.validateShape(target);
+        if (target.getRawQuery() != null && new QueryCodec().decode(target.getRawQuery()).stream()
+                .anyMatch(field -> reserved.test(field.name()))) {
+            throw new ValidateException("OAuth redirect URI predefines a response field");
+        }
+        return target;
+    }
+
+    /**
+     * Checks the selected callback against the current registration. The native port exception is only for matching a
+     * registration, never for comparing the token request with the original callback.
+     *
+     * @param selected  exact callback selected at authorization, including any native loopback port
+     * @param client    current consumer registration
+     * @param validator validator for matching a callback against registered URIs
+     * @param strict    {@code true} for OAuth 2.1, {@code false} for the existing OAuth 2.0 contract
+     * @throws ValidateException if the client metadata conflicts or the selected URI fails registration checks
+     */
+    public static void validateRedirectUri(
+            final String selected,
+            final ConsumerMetadata client,
+            final RedirectUriValidator validator,
+            final boolean strict) {
+        final boolean nativeClient = nativeClient(client, strict);
+        if (strict) {
+            client.redirectUris().forEach(uri -> validateRedirectUri(uri, nativeClient));
+            validateRedirectUri(selected, nativeClient);
+        }
+        validator.validate(selected, client.redirectUris(), nativeClient);
+    }
+
+    /**
+     * Checks registration shape before exact matching or the native loopback port exception.
+     *
+     * @param value        registered or requested redirect URI in its original spelling
+     * @param nativeClient whether the trusted registration permits native redirect forms
+     * @throws ValidateException if the URI violates transport, native application, port or query constraints
+     */
+    public static void validateRedirectUri(final String value, final boolean nativeClient) {
+        final URI target = responseTarget(
+                value,
+                name -> OAuth2.Parameters.response(name) || OAuth2.Parameters.tokenSuccess(name)
+                        || OAuth2.Parameters.credential(name));
+        final String scheme = target.getScheme();
+        final String authority = target.getRawAuthority();
+        final int port = target.getPort();
+        if (value.contains(Symbol.STAR) || target.isOpaque()
+                || port != -1 && (port == 0 || !NetKit.isValidPort(port))) {
+            throw new ValidateException("Invalid OAuth redirect URI");
+        }
+        if (authority != null) {
+            if (target.getHost() == null || authority.endsWith(Symbol.COLON)
+                    || !(Protocol.HTTPS.name.equals(scheme) || nativeClient && Protocol.HTTP.name.equals(scheme)
+                            && RedirectUriValidator.loopback(target.getHost()))) {
+                throw new ValidateException("Invalid OAuth redirect authority");
+            }
+        } else {
+            if (!nativeClient || !scheme.contains(Symbol.DOT) || !value.startsWith(scheme + Symbol.COLON + Symbol.SLASH)
+                    || value.startsWith(scheme + Symbol.COLON + Symbol.SLASH + Symbol.SLASH)) {
+                throw new ValidateException("Invalid native OAuth redirect");
+            }
+            if (scheme.endsWith(Symbol.DOT)) {
+                throw new ValidateException("Invalid reverse-domain scheme");
+            }
+            NetKit.normalizeHost(scheme, "OAuth reverse-domain scheme");
+        }
+    }
+
+    /**
+     * Validates an RFC 6749 visible-ASCII component.
+     *
+     * @param value    value to validate
+     * @param nonEmpty whether an empty string is prohibited
+     * @param label    safe component label used in diagnostics
+     * @throws ValidateException if the value is empty when prohibited or contains a non-visible ASCII character
+     */
+    static void requireVisibleAscii(final String value, final boolean nonEmpty, final String label) {
+        if (nonEmpty && value.isEmpty()) {
+            throw new ValidateException(label + " must not be empty");
+        }
+        for (int index = 0; index < value.length(); index++) {
+            final char character = value.charAt(index);
+            if (character < 0x20 || character > 0x7e) {
+                throw new ValidateException(label + " contains a character outside RFC 6749 VSCHAR");
+            }
+        }
+    }
+
+    /**
+     * Parses a redirect or resource URI without normalizing its original spelling.
+     *
+     * @param value unmodified callback or resource URI
+     * @return the parsed absolute URI without a fragment
+     * @throws ValidateException if the value is not an absolute URI or contains a fragment
+     */
+    private static URI absoluteUri(final String value) {
+        final URI uri = RedirectUriValidator.parse(value);
+        if (!uri.isAbsolute() || uri.getRawFragment() != null) {
+            throw new ValidateException("OAuth URI must be absolute and must not contain a fragment");
+        }
+        return uri;
+    }
+
+    /**
+     * Reads the trusted application type in OAuth 2.1 and the legacy metadata marker in OAuth 2.0.
+     *
+     * @param client current consumer registration
+     * @param strict {@code true} for OAuth 2.1, {@code false} for the existing OAuth 2.0 contract
+     * @return {@code true} only for an explicitly registered native application
+     * @throws ValidateException if legacy metadata contradicts the trusted application type
+     */
+    private static boolean nativeClient(final ConsumerMetadata client, final boolean strict) {
+        final JsonValue value = client.metadata().values().get(APPLICATION_TYPE);
+        if (strict) {
+            final String registered = client.applicationType().getOrNull();
+            if (value != null && (!(value instanceof JsonValue.StringValue text) || !text.value().equals(registered))) {
+                throw new ValidateException("Conflicting OAuth application type");
+            }
+            return OAuth2.ClientMetadata.NATIVE.equals(registered);
+        }
+        return value instanceof JsonValue.StringValue text && OAuth2.ClientMetadata.NATIVE.equals(text.value());
     }
 
 }

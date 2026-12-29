@@ -77,6 +77,18 @@ public class Herddb extends AbstractDialect {
     }
 
     /**
+     * Builds paginated SQL using standard {@code LIMIT/OFFSET} syntax.
+     *
+     * @param originalSql the original SQL statement
+     * @param pageable    the requested pagination information
+     * @return the paginated SQL statement
+     */
+    @Override
+    public String buildPaginationSql(String originalSql, Pageable pageable) {
+        return buildPaginatedSql(originalSql, pageable);
+    }
+
+    /**
      * Returns the UPSERT family used by Herddb in this framework.
      *
      * @return {@link Behavior#NONE}
@@ -87,13 +99,20 @@ public class Herddb extends AbstractDialect {
     }
 
     /**
-     * Returns the database behavior set advertised by this dialect.
+     * Recognizes the native duplicate-index exception wrapped by HerdDB's JDBC driver.
      *
-     * @return the supported behavior set
+     * @param failure database failure from index creation
+     * @return whether the database reports a duplicate index
      */
     @Override
-    public EnumSet<Behavior> types() {
-        return schemaTypes(getUpsertType());
+    public boolean isDuplicateIndexName(SQLException failure) {
+        String exception = "herddb.model.IndexAlreadyExistsException";
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            String message = cause.getMessage();
+            if (exception.equals(cause.getClass().getName()) || message != null && message.contains(exception + ":"))
+                return true;
+        }
+        return super.isDuplicateIndexName(failure);
     }
 
     /**
@@ -134,6 +153,27 @@ public class Herddb extends AbstractDialect {
     }
 
     /**
+     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
+     *
+     * @param column the mapper column metadata
+     * @return the SQL type descriptor for the column
+     */
+    @Override
+    public SqlTypeDescriptor resolveType(ColumnMeta column) {
+        return commonType(column, "INTEGER", "TIMESTAMP", "TIMESTAMP", "BLOB", "CLOB", "DECIMAL");
+    }
+
+    /**
+     * Returns the database behavior set advertised by this dialect.
+     *
+     * @return the supported behavior set
+     */
+    @Override
+    public EnumSet<Behavior> types() {
+        return schemaTypes(getUpsertType());
+    }
+
+    /**
      * Checks HerdDB index ownership within the tablespace of the target table.
      *
      * @param connection active database connection
@@ -160,23 +200,6 @@ public class Herddb extends AbstractDialect {
     }
 
     /**
-     * Recognizes the native duplicate-index exception wrapped by HerdDB's JDBC driver.
-     *
-     * @param failure database failure from index creation
-     * @return whether the database reports a duplicate index
-     */
-    @Override
-    public boolean isDuplicateIndexName(SQLException failure) {
-        String exception = "herddb.model.IndexAlreadyExistsException";
-        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
-            String message = cause.getMessage();
-            if (exception.equals(cause.getClass().getName()) || message != null && message.contains(exception + ":"))
-                return true;
-        }
-        return super.isDuplicateIndexName(failure);
-    }
-
-    /**
      * Removes delimiters around the already validated tablespace in index DDL.
      *
      * @param table mapped table
@@ -185,17 +208,6 @@ public class Herddb extends AbstractDialect {
     @Override
     protected String indexTarget(TableMeta table) {
         return QUOTED_TABLESPACE.matcher(super.indexTarget(table)).replaceFirst("$2.");
-    }
-
-    /**
-     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
-     *
-     * @param column the mapper column metadata
-     * @return the SQL type descriptor for the column
-     */
-    @Override
-    public SqlTypeDescriptor resolveType(ColumnMeta column) {
-        return commonType(column, "INTEGER", "TIMESTAMP", "TIMESTAMP", "BLOB", "CLOB", "DECIMAL");
     }
 
     /**
@@ -208,18 +220,6 @@ public class Herddb extends AbstractDialect {
     @Override
     protected String modifyColumn(TableMeta table, ColumnMeta column) {
         return modifyColumn(table, column, Modify.ALTER_COLUMN);
-    }
-
-    /**
-     * Builds paginated SQL using standard {@code LIMIT/OFFSET} syntax.
-     *
-     * @param originalSql the original SQL statement
-     * @param pageable    the requested pagination information
-     * @return the paginated SQL statement
-     */
-    @Override
-    public String buildPaginationSql(String originalSql, Pageable pageable) {
-        return buildPaginatedSql(originalSql, pageable);
     }
 
     /**

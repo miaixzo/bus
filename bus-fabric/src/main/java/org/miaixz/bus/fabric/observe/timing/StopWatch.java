@@ -62,17 +62,6 @@ public class StopWatch {
     }
 
     /**
-     * Starts a stopwatch.
-     *
-     * @param clock runtime clock
-     * @return stopwatch
-     */
-    public static StopWatch start(final Clock clock) {
-        final Clock checked = Assert.notNull(clock, () -> new ValidateException("Runtime clock must not be null"));
-        return new StopWatch(checked, checked.nanos());
-    }
-
-    /**
      * Returns elapsed duration.
      *
      * @return elapsed duration
@@ -81,6 +70,17 @@ public class StopWatch {
         final long stopped = stopNanos.get();
         final long end = stopped == -1L ? clock.nanos() : stopped;
         return duration(end);
+    }
+
+    /**
+     * Starts a stopwatch.
+     *
+     * @param clock runtime clock
+     * @return stopwatch
+     */
+    public static StopWatch start(final Clock clock) {
+        final Clock checked = Assert.notNull(clock, () -> new ValidateException("Runtime clock must not be null"));
+        return new StopWatch(checked, checked.nanos());
     }
 
     /**

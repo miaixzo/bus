@@ -86,21 +86,11 @@ public abstract class AbstractFileCache implements Serializable {
     }
 
     /**
-     * Returns the currently used cache size.
-     *
-     * @return The used size in bytes.
+     * Clears the entire cache and resets the used size.
      */
-    public int getUsedSize() {
-        return usedSize;
-    }
-
-    /**
-     * Returns the maximum allowed file size for caching.
-     *
-     * @return The maximum file size in bytes.
-     */
-    public int maxFileSize() {
-        return maxFileSize;
+    public void clear() {
+        cache.clear();
+        usedSize = 0;
     }
 
     /**
@@ -110,23 +100,6 @@ public abstract class AbstractFileCache implements Serializable {
      */
     public int getCachedFilesCount() {
         return cache.size();
-    }
-
-    /**
-     * Returns the default timeout for cache entries.
-     *
-     * @return The timeout in milliseconds.
-     */
-    public long timeout() {
-        return this.timeout;
-    }
-
-    /**
-     * Clears the entire cache and resets the used size.
-     */
-    public void clear() {
-        cache.clear();
-        usedSize = 0;
     }
 
     /**
@@ -168,6 +141,33 @@ public abstract class AbstractFileCache implements Serializable {
         cache.put(file, bytes);
 
         return bytes;
+    }
+
+    /**
+     * Returns the currently used cache size.
+     *
+     * @return The used size in bytes.
+     */
+    public int getUsedSize() {
+        return usedSize;
+    }
+
+    /**
+     * Returns the maximum allowed file size for caching.
+     *
+     * @return The maximum file size in bytes.
+     */
+    public int maxFileSize() {
+        return maxFileSize;
+    }
+
+    /**
+     * Returns the default timeout for cache entries.
+     *
+     * @return The timeout in milliseconds.
+     */
+    public long timeout() {
+        return this.timeout;
     }
 
     /**

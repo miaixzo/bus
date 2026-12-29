@@ -84,6 +84,86 @@ public class SqlTypeDescriptor {
     }
 
     /**
+     * Builds the native SQL type definition without using comparison aliases. An explicit native definition takes
+     * precedence; otherwise declared length units, precision, and a zero scale are retained where supported.
+     *
+     * @return the SQL type definition
+     */
+    public String definition() {
+        if (nativeDefinition != null && !nativeDefinition.isBlank()) {
+            return nativeDefinition;
+        }
+        String normalized = typeName == null ? Normal.EMPTY : typeName.trim();
+        if (length != null && length > 0 && supportsLength(normalized)) {
+            String unit = ("VARCHAR2".equalsIgnoreCase(normalized) || "CHAR".equalsIgnoreCase(normalized))
+                    ? lengthUnit == LengthUnit.CHARACTER ? " CHAR"
+                            : lengthUnit == LengthUnit.BYTE ? " BYTE" : Normal.EMPTY
+                    : Normal.EMPTY;
+            return normalized + Symbol.PARENTHESE_LEFT + length + unit + Symbol.PARENTHESE_RIGHT;
+        }
+        if (precision != null && precision > 0 && supportsPrecision(normalized)) {
+            if (scale != null && scale >= 0) {
+                return normalized + Symbol.PARENTHESE_LEFT + precision + Symbol.COMMA + scale + Symbol.PARENTHESE_RIGHT;
+            }
+            return normalized + Symbol.PARENTHESE_LEFT + precision + Symbol.PARENTHESE_RIGHT;
+        }
+        return normalized;
+    }
+
+    /**
+     * Tests whether this descriptor has matching normalized type, capacity, precision, and scale values. A capacity
+     * with an unknown unit cannot establish equivalence; dialect-specific comparison belongs to SchemaBehavior.
+     *
+     * @param other the descriptor to compare
+     * @return {@code true} when the descriptors are equivalent
+     */
+    public boolean equivalent(SqlTypeDescriptor other) {
+        if (other == null) {
+            return false;
+        }
+        if (!Objects.equals(normalizedTypeName(), other.normalizedTypeName())) {
+            return false;
+        }
+        return Objects.equals(length, other.length)
+                && (length == null || lengthUnit != LengthUnit.UNKNOWN && lengthUnit == other.lengthUnit)
+                && Objects.equals(precision, other.precision) && Objects.equals(scale, other.scale);
+    }
+
+    /**
+     * Gets the normalized SQL type name.
+     *
+     * @return the normalized SQL type name
+     */
+    public String normalizedTypeName() {
+        return normalizeTypeName(typeName);
+    }
+
+    /**
+     * Normalizes database-specific type aliases.
+     *
+     * @param value the source SQL type name
+     * @return the normalized SQL type name
+     */
+    public static String normalizeTypeName(String value) {
+        if (value == null || value.isBlank()) {
+            return Normal.EMPTY;
+        }
+        String type = StringKit.toUpperCase(value.trim());
+        return switch (type) {
+            case "INT4" -> "INTEGER";
+            case "INT8" -> "BIGINT";
+            case "BOOL" -> "BOOLEAN";
+            case "CHARACTER VARYING", "VARCHAR2" -> "VARCHAR";
+            case "NUMBER", "DECIMAL" -> "NUMERIC";
+            case "CHARACTER" -> "CHAR";
+            case "CHARACTER LARGE OBJECT" -> "CLOB";
+            case "BINARY LARGE OBJECT" -> "BLOB";
+            case "DOUBLE PRECISION" -> "DOUBLE";
+            default -> type;
+        };
+    }
+
+    /**
      * Creates a SQL type descriptor for a type name.
      *
      * @param typeName the SQL type name
@@ -113,86 +193,6 @@ public class SqlTypeDescriptor {
     public static boolean supportsPrecision(String type) {
         String normalized = normalizeTypeName(type);
         return normalized.contains("DECIMAL") || normalized.contains("NUMERIC") || "NUMBER".equals(normalized);
-    }
-
-    /**
-     * Normalizes database-specific type aliases.
-     *
-     * @param value the source SQL type name
-     * @return the normalized SQL type name
-     */
-    public static String normalizeTypeName(String value) {
-        if (value == null || value.isBlank()) {
-            return Normal.EMPTY;
-        }
-        String type = StringKit.toUpperCase(value.trim());
-        return switch (type) {
-            case "INT4" -> "INTEGER";
-            case "INT8" -> "BIGINT";
-            case "BOOL" -> "BOOLEAN";
-            case "CHARACTER VARYING", "VARCHAR2" -> "VARCHAR";
-            case "NUMBER", "DECIMAL" -> "NUMERIC";
-            case "CHARACTER" -> "CHAR";
-            case "CHARACTER LARGE OBJECT" -> "CLOB";
-            case "BINARY LARGE OBJECT" -> "BLOB";
-            case "DOUBLE PRECISION" -> "DOUBLE";
-            default -> type;
-        };
-    }
-
-    /**
-     * Builds the native SQL type definition without using comparison aliases. An explicit native definition takes
-     * precedence; otherwise declared length units, precision, and a zero scale are retained where supported.
-     *
-     * @return the SQL type definition
-     */
-    public String definition() {
-        if (nativeDefinition != null && !nativeDefinition.isBlank()) {
-            return nativeDefinition;
-        }
-        String normalized = typeName == null ? Normal.EMPTY : typeName.trim();
-        if (length != null && length > 0 && supportsLength(normalized)) {
-            String unit = ("VARCHAR2".equalsIgnoreCase(normalized) || "CHAR".equalsIgnoreCase(normalized))
-                    ? lengthUnit == LengthUnit.CHARACTER ? " CHAR"
-                            : lengthUnit == LengthUnit.BYTE ? " BYTE" : Normal.EMPTY
-                    : Normal.EMPTY;
-            return normalized + Symbol.PARENTHESE_LEFT + length + unit + Symbol.PARENTHESE_RIGHT;
-        }
-        if (precision != null && precision > 0 && supportsPrecision(normalized)) {
-            if (scale != null && scale >= 0) {
-                return normalized + Symbol.PARENTHESE_LEFT + precision + Symbol.COMMA + scale + Symbol.PARENTHESE_RIGHT;
-            }
-            return normalized + Symbol.PARENTHESE_LEFT + precision + Symbol.PARENTHESE_RIGHT;
-        }
-        return normalized;
-    }
-
-    /**
-     * Gets the normalized SQL type name.
-     *
-     * @return the normalized SQL type name
-     */
-    public String normalizedTypeName() {
-        return normalizeTypeName(typeName);
-    }
-
-    /**
-     * Tests whether this descriptor has matching normalized type, capacity, precision, and scale values. A capacity
-     * with an unknown unit cannot establish equivalence; dialect-specific comparison belongs to SchemaBehavior.
-     *
-     * @param other the descriptor to compare
-     * @return {@code true} when the descriptors are equivalent
-     */
-    public boolean equivalent(SqlTypeDescriptor other) {
-        if (other == null) {
-            return false;
-        }
-        if (!Objects.equals(normalizedTypeName(), other.normalizedTypeName())) {
-            return false;
-        }
-        return Objects.equals(length, other.length)
-                && (length == null || lengthUnit != LengthUnit.UNKNOWN && lengthUnit == other.lengthUnit)
-                && Objects.equals(precision, other.precision) && Objects.equals(scale, other.scale);
     }
 
     /**

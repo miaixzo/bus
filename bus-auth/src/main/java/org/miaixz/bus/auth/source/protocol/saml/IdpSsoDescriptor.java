@@ -100,31 +100,43 @@ public record IdpSsoDescriptor(Optional<String> id, Optional<Instant> validUntil
     }
 
     /**
-     * Normalizes one optional non-empty string.
+     * Returns defensive copies of ContactPerson XML elements.
      *
-     * @param value optional string value
-     * @param label diagnostic role component label
-     * @return normalized optional non-empty string
+     * @return immutable ordered contact list whose byte arrays are caller-owned
      */
-    private static Optional<String> text(final Optional<String> value, final String label) {
-        Assert.notNull(value, label + " container must not be null");
-        final String actual = value.getOrNull();
-        if (actual != null)
-            Assert.notEmpty(actual, label + " must not be empty");
-        return Optional.ofNullable(actual);
+    @Override
+    public List<byte[]> contacts() {
+        return elements(contacts, "SAML IDPSSODescriptor ContactPerson");
     }
 
     /**
-     * Normalizes a generic optional value.
+     * Returns defensive copies of role extension elements.
      *
-     * @param <T>     optional value type
-     * @param value   optional container
-     * @param message null-container diagnostic message
-     * @return normalized optional preserving the contained value
+     * @return immutable ordered extension list whose byte arrays are caller-owned
      */
-    private static <T> Optional<T> optional(final Optional<T> value, final String message) {
-        Assert.notNull(value, message);
-        return Optional.ofNullable(value.getOrNull());
+    @Override
+    public List<byte[]> extensions() {
+        return elements(extensions, "SAML IDPSSODescriptor extension");
+    }
+
+    /**
+     * Returns a defensive copy of optional Organization XML.
+     *
+     * @return optional complete Organization element with caller-owned bytes
+     */
+    @Override
+    public Optional<byte[]> organization() {
+        return copy(organization);
+    }
+
+    /**
+     * Returns a defensive copy of optional Signature XML.
+     *
+     * @return optional complete Signature element with caller-owned bytes
+     */
+    @Override
+    public Optional<byte[]> signature() {
+        return copy(signature);
     }
 
     /**
@@ -191,6 +203,19 @@ public record IdpSsoDescriptor(Optional<String> id, Optional<Instant> validUntil
     }
 
     /**
+     * Normalizes a generic optional value.
+     *
+     * @param <T>     optional value type
+     * @param value   optional container
+     * @param message null-container diagnostic message
+     * @return normalized optional preserving the contained value
+     */
+    private static <T> Optional<T> optional(final Optional<T> value, final String message) {
+        Assert.notNull(value, message);
+        return Optional.ofNullable(value.getOrNull());
+    }
+
+    /**
      * Freezes a string list and optionally requires content.
      *
      * @param source   ordered string values
@@ -208,43 +233,18 @@ public record IdpSsoDescriptor(Optional<String> id, Optional<Instant> validUntil
     }
 
     /**
-     * Returns a defensive copy of optional Signature XML.
+     * Normalizes one optional non-empty string.
      *
-     * @return optional complete Signature element with caller-owned bytes
+     * @param value optional string value
+     * @param label diagnostic role component label
+     * @return normalized optional non-empty string
      */
-    @Override
-    public Optional<byte[]> signature() {
-        return copy(signature);
-    }
-
-    /**
-     * Returns defensive copies of role extension elements.
-     *
-     * @return immutable ordered extension list whose byte arrays are caller-owned
-     */
-    @Override
-    public List<byte[]> extensions() {
-        return elements(extensions, "SAML IDPSSODescriptor extension");
-    }
-
-    /**
-     * Returns a defensive copy of optional Organization XML.
-     *
-     * @return optional complete Organization element with caller-owned bytes
-     */
-    @Override
-    public Optional<byte[]> organization() {
-        return copy(organization);
-    }
-
-    /**
-     * Returns defensive copies of ContactPerson XML elements.
-     *
-     * @return immutable ordered contact list whose byte arrays are caller-owned
-     */
-    @Override
-    public List<byte[]> contacts() {
-        return elements(contacts, "SAML IDPSSODescriptor ContactPerson");
+    private static Optional<String> text(final Optional<String> value, final String label) {
+        Assert.notNull(value, label + " container must not be null");
+        final String actual = value.getOrNull();
+        if (actual != null)
+            Assert.notEmpty(actual, label + " must not be empty");
+        return Optional.ofNullable(actual);
     }
 
 }

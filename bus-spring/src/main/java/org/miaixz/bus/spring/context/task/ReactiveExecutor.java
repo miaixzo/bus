@@ -71,6 +71,14 @@ public class ReactiveExecutor implements AutoCloseable {
     }
 
     /**
+     * Shuts down the scheduler and its virtual thread executor.
+     */
+    @Override
+    public void close() {
+        scheduler.dispose();
+    }
+
+    /**
      * Schedules a synchronous controller task against the same concurrency limit as deferred operations. Only the
      * worker waits for a permit, leaving the submitting event loop free to process other requests.
      *
@@ -108,14 +116,6 @@ public class ReactiveExecutor implements AutoCloseable {
                 permits.release();
             }
         }).subscribeOn(scheduler));
-    }
-
-    /**
-     * Shuts down the scheduler and its virtual thread executor.
-     */
-    @Override
-    public void close() {
-        scheduler.dispose();
     }
 
 }

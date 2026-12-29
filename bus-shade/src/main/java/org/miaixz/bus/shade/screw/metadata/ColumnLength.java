@@ -29,11 +29,11 @@ import java.io.Serializable;
 public interface ColumnLength extends Serializable {
 
     /**
-     * Retrieves the name of the table.
+     * Retrieves the length of the column.
      *
-     * @return The table name.
+     * @return The column length.
      */
-    String getTableName();
+    String getColumnLength();
 
     /**
      * Retrieves the name of the column.
@@ -43,10 +43,10 @@ public interface ColumnLength extends Serializable {
     String getColumnName();
 
     /**
-     * Retrieves the length of the column.
+     * Retrieves the name of the table.
      *
-     * @return The column length.
+     * @return The table name.
      */
-    String getColumnLength();
+    String getTableName();
 
 }

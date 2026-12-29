@@ -71,48 +71,6 @@ public class JwkSetCodec {
     }
 
     /**
-     * Validates a public JWK Set resource request.
-     *
-     * @param request immutable Fabric HTTP request
-     * @throws IllegalArgumentException if {@code request} is {@code null}
-     * @throws ValidateException        if method, query, fragment, or body is invalid
-     */
-    public void validateRequest(final Request request) {
-        Assert.notNull(request, "OpenID Connect JWK Set HTTP request must not be null");
-        if (request.method() != Http.Method.GET || !request.url().query().isEmpty() || request.url().fragment() != null
-                || request.body().length() != 0L) {
-            throw new ValidateException(
-                    "OpenID Connect JWK Set resource requires GET without query, fragment, or body");
-        }
-    }
-
-    /**
-     * Encodes one public-only JWK Set as HTTP 200 application/jwk-set+json.
-     *
-     * @param request originating Fabric HTTP request
-     * @param jwkSet  validated public JWK Set
-     * @return complete cache-prevented HTTP response
-     * @throws IllegalArgumentException if an argument is {@code null}
-     * @throws ValidateException        if a key is private, symmetric, or not safely publishable
-     */
-    public Response encodeResponse(final Request request, final JwkSet jwkSet) {
-        Assert.notNull(request, "OpenID Connect JWK Set HTTP request must not be null");
-        Assert.notNull(jwkSet, "OpenID Connect JWK Set must not be null");
-        final List<Jwk> publicKeys = new ArrayList<>(jwkSet.keys().size());
-        for (Jwk key : jwkSet.keys()) {
-            if (key.hasPrivateMaterial() || "oct".equals(key.keyType())) {
-                throw new ValidateException("OpenID Connect JWK Set response cannot publish private or symmetric keys");
-            }
-            publicKeys.add(key.publicOnly());
-        }
-        final JwkSet publication = new JwkSet(publicKeys, jwkSet.extensions());
-        final byte[] body = JsonKit.writeValue(publication.toJson());
-        return Response.builder().request(request).code(Http.Status.OK).headers(
-                Headers.of(Http.Header.CACHE_CONTROL, Http.Cache.NO_STORE, Http.Header.PRAGMA, Http.Cache.NO_CACHE))
-                .body(Body.of(body, MediaType.APPLICATION_JWK_SET_JSON_TYPE)).build();
-    }
-
-    /**
      * Decodes and closes one bounded HTTP 200 public JWK Set response.
      *
      * @param response owned Fabric HTTP response
@@ -143,6 +101,48 @@ public class JwkSetCodec {
                 throw new ValidateException("OpenID Connect JWK Set JSON root must be an object");
             }
             return JwkSet.fromJson(object);
+        }
+    }
+
+    /**
+     * Encodes one public-only JWK Set as HTTP 200 application/jwk-set+json.
+     *
+     * @param request originating Fabric HTTP request
+     * @param jwkSet  validated public JWK Set
+     * @return complete cache-prevented HTTP response
+     * @throws IllegalArgumentException if an argument is {@code null}
+     * @throws ValidateException        if a key is private, symmetric, or not safely publishable
+     */
+    public Response encodeResponse(final Request request, final JwkSet jwkSet) {
+        Assert.notNull(request, "OpenID Connect JWK Set HTTP request must not be null");
+        Assert.notNull(jwkSet, "OpenID Connect JWK Set must not be null");
+        final List<Jwk> publicKeys = new ArrayList<>(jwkSet.keys().size());
+        for (Jwk key : jwkSet.keys()) {
+            if (key.hasPrivateMaterial() || "oct".equals(key.keyType())) {
+                throw new ValidateException("OpenID Connect JWK Set response cannot publish private or symmetric keys");
+            }
+            publicKeys.add(key.publicOnly());
+        }
+        final JwkSet publication = new JwkSet(publicKeys, jwkSet.extensions());
+        final byte[] body = JsonKit.writeValue(publication.toJson());
+        return Response.builder().request(request).code(Http.Status.OK).headers(
+                Headers.of(Http.Header.CACHE_CONTROL, Http.Cache.NO_STORE, Http.Header.PRAGMA, Http.Cache.NO_CACHE))
+                .body(Body.of(body, MediaType.APPLICATION_JWK_SET_JSON_TYPE)).build();
+    }
+
+    /**
+     * Validates a public JWK Set resource request.
+     *
+     * @param request immutable Fabric HTTP request
+     * @throws IllegalArgumentException if {@code request} is {@code null}
+     * @throws ValidateException        if method, query, fragment, or body is invalid
+     */
+    public void validateRequest(final Request request) {
+        Assert.notNull(request, "OpenID Connect JWK Set HTTP request must not be null");
+        if (request.method() != Http.Method.GET || !request.url().query().isEmpty() || request.url().fragment() != null
+                || request.body().length() != 0L) {
+            throw new ValidateException(
+                    "OpenID Connect JWK Set resource requires GET without query, fragment, or body");
         }
     }
 

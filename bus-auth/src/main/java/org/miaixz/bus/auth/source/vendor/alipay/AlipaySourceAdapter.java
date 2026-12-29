@@ -130,99 +130,6 @@ public class AlipaySourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Builds the exact lexicographically ordered RSA2 signing input.
-     *
-     * @param fields non-empty request fields excluding sign
-     * @return canonical UTF-8 text
-     */
-    private static String canonical(final Map<String, String> fields) {
-        final StringBuilder builder = new StringBuilder();
-        fields.forEach((name, value) -> {
-            if (value != null && !value.isEmpty()) {
-                if (!builder.isEmpty())
-                    builder.append(Symbol.C_AND);
-                builder.append(name).append(Symbol.C_EQUAL).append(value);
-            }
-        });
-        return builder.toString();
-    }
-
-    /**
-     * Reads one non-blank string member from a verified Alipay object.
-     *
-     * @param object verified Alipay JSON object
-     * @param name   exact member name
-     * @return non-blank member value, or {@code null} when absent or invalid
-     */
-    private static String string(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        return value instanceof JsonValue.StringValue string && !string.value().isBlank() ? string.value() : null;
-    }
-
-    /**
-     * Creates a completed rejection for a capability absent from the Alipay manifest.
-     *
-     * @param <S> expected capability response type
-     * @return completed undeclared-capability rejection
-     */
-    private static <S> CompletionStage<Outcome<S>> missing() {
-        return completed(rejected("Alipay capability is not declared"));
-    }
-
-    /**
-     * Creates a completed rejection for a request incompatible with its declared capability.
-     *
-     * @param <S> expected capability response type
-     * @return completed request-mismatch rejection
-     */
-    private static <S> CompletionStage<Outcome<S>> mismatch() {
-        return completed(rejected("Alipay capability request is invalid"));
-    }
-
-    /**
-     * Wraps one synchronous outcome in an already completed stage.
-     *
-     * @param outcome outcome to expose asynchronously
-     * @param <T>     outcome value type
-     * @return completed outcome stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a sanitized expected rejection without copying gateway diagnostics.
-     *
-     * @param description fixed non-sensitive description
-     * @param <T>         expected result type
-     * @return rejected outcome using the shared Bus error code
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
-    }
-
-    /**
-     * Creates a sanitized dependency or validation failure without sensitive details.
-     *
-     * @param description fixed non-sensitive description
-     * @param <T>         expected result type
-     * @return failed outcome using the shared Bus error code
-     */
-    private static <T> Outcome<T> failed(final String description) {
-        return Outcome.failed(new Outcome.Failure(ErrorCode._502, description, new JsonValue.ObjectValue(Map.of())));
-    }
-
-    /**
-     * Returns the immutable capability manifest frozen by the selected Alipay manifest.
-     *
-     * @return exact Alipay Source-authentication capability manifest
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
      * Routes only Alipay Source authentication initiation and completion.
      *
      * @param capability runtime-owned capability
@@ -260,41 +167,123 @@ public class AlipaySourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Builds the exact Alipay public-application authorization URL.
+     * Returns the immutable capability manifest frozen by the selected Alipay manifest.
      *
-     * @param initiation generated state
-     * @param context    invocation context
-     * @param timeout    shared timeout
-     * @return prepared redirect
+     * @return exact Alipay Source-authentication capability manifest
      */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
-            final Timeout timeout) {
-        final URI redirect = URI.create(options.redirectUri().getOrNull());
-        if (redirect.getHost() == null || Normal.LOCALHOST.equalsIgnoreCase(redirect.getHost())) {
-            return completed(rejected("Alipay redirect URI must use a registered non-local host"));
-        }
-        final List<NameValue> query = List.of(
-                new NameValue("app_id", options.clientId()),
-                new NameValue(OAuth2.Parameters.SCOPE, "auth_user"),
-                new NameValue(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull()),
-                new NameValue(OAuth2.Parameters.STATE, initiation.state()));
-        final String base = variant.targets().resolve(options).authorization().getOrNull().url().toString();
-        return completed(
-                Outcome.succeeded(
-                        new RedirectManager.Prepared(base + Symbol.C_QUESTION_MARK + queryCodec.encode(query),
-                                initiation.state())));
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
     }
 
     /**
-     * Extracts the unique Alipay state after exact callback validation.
+     * Validates exact GET callback parameters.
      *
      * @param callback raw callback
-     * @return state value
+     * @return typed private callback values
      */
-    private String state(final Callback.Inbound callback) {
-        return callback(callback).state();
+    private CallbackWire callback(final Callback.Inbound callback) {
+        if (callback.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(callback.requestUri())) {
+            throw new IllegalArgumentException("Alipay callback transport is invalid");
+        }
+        String authorizationCode = null;
+        String state = null;
+        for (Callback.Parameter parameter : callback.parameters()) {
+            switch (parameter.name()) {
+                case "auth_code" -> {
+                    if (authorizationCode != null) {
+                        throw new IllegalArgumentException("Alipay callback auth_code is duplicated");
+                    }
+                    authorizationCode = parameter.value();
+                }
+                case OAuth2.Parameters.STATE -> {
+                    if (state != null) {
+                        throw new IllegalArgumentException("Alipay callback state is duplicated");
+                    }
+                    state = parameter.value();
+                }
+                default -> throw new IllegalArgumentException("Alipay callback member is unknown");
+            }
+        }
+        if (authorizationCode == null || authorizationCode.isBlank() || state == null || state.isBlank()) {
+            throw new IllegalArgumentException("Alipay callback requires auth_code and state");
+        }
+        return new CallbackWire(authorizationCode, state);
+    }
+
+    /**
+     * Builds the exact lexicographically ordered RSA2 signing input.
+     *
+     * @param fields non-empty request fields excluding sign
+     * @return canonical UTF-8 text
+     */
+    private static String canonical(final Map<String, String> fields) {
+        final StringBuilder builder = new StringBuilder();
+        fields.forEach((name, value) -> {
+            if (value != null && !value.isEmpty()) {
+                if (!builder.isEmpty())
+                    builder.append(Symbol.C_AND);
+                builder.append(name).append(Symbol.C_EQUAL).append(value);
+            }
+        });
+        return builder.toString();
+    }
+
+    /**
+     * Wraps one synchronous outcome in an already completed stage.
+     *
+     * @param outcome outcome to expose asynchronously
+     * @param <T>     outcome value type
+     * @return completed outcome stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Creates a sanitized dependency or validation failure without sensitive details.
+     *
+     * @param description fixed non-sensitive description
+     * @param <T>         expected result type
+     * @return failed outcome using the shared Bus error code
+     */
+    private static <T> Outcome<T> failed(final String description) {
+        return Outcome.failed(new Outcome.Failure(ErrorCode._502, description, new JsonValue.ObjectValue(Map.of())));
+    }
+
+    /**
+     * Resolves the exact signing key before invoking one Alipay gateway method.
+     *
+     * @param method   official gateway method
+     * @param business exact business parameters
+     * @param context  invocation context
+     * @param timeout  shared timeout
+     * @return signature-verified business response object
+     */
+    private CompletionStage<Outcome<JsonValue.ObjectValue>> gateway(
+            final String method,
+            final Map<String, String> business,
+            final Context context,
+            final Timeout timeout) {
+        final Instant now = timeout.clock().now();
+        final KeyLoader.Request query = new KeyLoader.Request(services.entry(), AUTHORITY,
+                Optional.of(options.credential().id()), Builder.SIGNATURE, Algorithm.SHA256WITHRSA.getValue(), now);
+        return Outcome
+                .mapStage(
+                        () -> services.keyLoader().load(query, context, timeout),
+                        loaded -> services.keyParser().parse(services.entry(), query, loaded))
+                .thenCompose(resolved -> switch (resolved) {
+                    case Outcome.Succeeded<KeyMaterial> success -> send(
+                            method,
+                            business,
+                            success.value(),
+                            now,
+                            context,
+                            timeout);
+                    case Outcome.Rejected<KeyMaterial> rejected -> completed(Outcome.rejected(rejected.failure()));
+                    case Outcome.Failed<KeyMaterial> failed -> completed(Outcome.failed(failed.failure()));
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                });
     }
 
     /**
@@ -333,32 +322,51 @@ public class AlipaySourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Extracts the private token result and invokes the signed user information method.
+     * Creates a completed rejection for a request incompatible with its declared capability.
      *
-     * @param token   verified token gateway object
-     * @param context invocation context
-     * @param timeout shared timeout
-     * @return verified Alipay identity
+     * @param <S> expected capability response type
+     * @return completed request-mismatch rejection
      */
-    private CompletionStage<Outcome<Identity>> token(
-            final JsonValue.ObjectValue token,
+    private static <S> CompletionStage<Outcome<S>> mismatch() {
+        return completed(rejected("Alipay capability request is invalid"));
+    }
+
+    /**
+     * Creates a completed rejection for a capability absent from the Alipay manifest.
+     *
+     * @param <S> expected capability response type
+     * @return completed undeclared-capability rejection
+     */
+    private static <S> CompletionStage<Outcome<S>> missing() {
+        return completed(rejected("Alipay capability is not declared"));
+    }
+
+    /**
+     * Builds the exact Alipay public-application authorization URL.
+     *
+     * @param initiation generated state
+     * @param context    invocation context
+     * @param timeout    shared timeout
+     * @return prepared redirect
+     */
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
             final Context context,
             final Timeout timeout) {
-        final String accessToken = string(token, OAuth2.Parameters.ACCESS_TOKEN);
-        final String tokenUser = string(token, "user_id");
-        if (accessToken == null || tokenUser == null) {
-            return completed(failed("Alipay token response is incomplete"));
+        final URI redirect = URI.create(options.redirectUri().getOrNull());
+        if (redirect.getHost() == null || Normal.LOCALHOST.equalsIgnoreCase(redirect.getHost())) {
+            return completed(rejected("Alipay redirect URI must use a registered non-local host"));
         }
-        return gateway("alipay.user.info.share", Map.of("auth_token", accessToken), context, timeout)
-                .thenApply(profile -> switch (profile) {
-                    case Outcome.Succeeded<JsonValue.ObjectValue> success -> profile(
-                            success.value(),
-                            tokenUser,
-                            timeout);
-                    case Outcome.Rejected<JsonValue.ObjectValue> rejected -> Outcome.rejected(rejected.failure());
-                    case Outcome.Failed<JsonValue.ObjectValue> failed -> Outcome.failed(failed.failure());
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                });
+        final List<NameValue> query = List.of(
+                new NameValue("app_id", options.clientId()),
+                new NameValue(OAuth2.Parameters.SCOPE, "auth_user"),
+                new NameValue(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull()),
+                new NameValue(OAuth2.Parameters.STATE, initiation.state()));
+        final String base = variant.targets().resolve(options).authorization().getOrNull().url().toString();
+        return completed(
+                Outcome.succeeded(
+                        new RedirectManager.Prepared(base + Symbol.C_QUESTION_MARK + queryCodec.encode(query),
+                                initiation.state())));
     }
 
     /**
@@ -387,38 +395,49 @@ public class AlipaySourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Resolves the exact signing key before invoking one Alipay gateway method.
+     * Creates a sanitized expected rejection without copying gateway diagnostics.
      *
-     * @param method   official gateway method
-     * @param business exact business parameters
-     * @param context  invocation context
-     * @param timeout  shared timeout
-     * @return signature-verified business response object
+     * @param description fixed non-sensitive description
+     * @param <T>         expected result type
+     * @return rejected outcome using the shared Bus error code
      */
-    private CompletionStage<Outcome<JsonValue.ObjectValue>> gateway(
-            final String method,
-            final Map<String, String> business,
-            final Context context,
-            final Timeout timeout) {
-        final Instant now = timeout.clock().now();
-        final KeyLoader.Request query = new KeyLoader.Request(services.entry(), AUTHORITY,
-                Optional.of(options.credential().id()), Builder.SIGNATURE, Algorithm.SHA256WITHRSA.getValue(), now);
-        return Outcome
-                .mapStage(
-                        () -> services.keyLoader().load(query, context, timeout),
-                        loaded -> services.keyParser().parse(services.entry(), query, loaded))
-                .thenCompose(resolved -> switch (resolved) {
-                    case Outcome.Succeeded<KeyMaterial> success -> send(
-                            method,
-                            business,
-                            success.value(),
-                            now,
-                            context,
-                            timeout);
-                    case Outcome.Rejected<KeyMaterial> rejected -> completed(Outcome.rejected(rejected.failure()));
-                    case Outcome.Failed<KeyMaterial> failed -> completed(Outcome.failed(failed.failure()));
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                });
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
+    }
+
+    /**
+     * Sends the signed form and returns only a bounded raw JSON document.
+     *
+     * @param fields  complete signed form fields
+     * @param timeout shared timeout
+     * @return raw response outcome
+     */
+    private Outcome<byte[]> request(final Map<String, String> fields, final Timeout timeout) {
+        byte[] body = null;
+        try {
+            final List<NameValue> parameters = new ArrayList<>(fields.size());
+            fields.forEach((name, value) -> parameters.add(new NameValue(name, value)));
+            body = formCodec.encode(parameters);
+            final String endpoint = variant.targets().resolve(options).token().getOrNull().url().toString();
+            try (Response response = FabricX.http(Protocol.HTTPS, timeout, services.policies()).url(endpoint)
+                    .method(Http.Method.POST).body(body, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute()) {
+                if (response.code() == Http.Status.TOO_MANY_REQUESTS
+                        || response.code() >= Http.Status.INTERNAL_SERVER_ERROR)
+                    return failed("Alipay gateway is unavailable");
+                if (response.code() >= Http.Status.BAD_REQUEST)
+                    return rejected("Alipay gateway rejected the request");
+                if (response.code() != Http.Status.OK
+                        || !MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
+                    return failed("Alipay gateway returned an invalid response");
+                }
+                return Outcome.succeeded(response.bytes(Normal.MEBI));
+            }
+        } catch (RuntimeException cause) {
+            return failed("Alipay gateway request failed");
+        } finally {
+            if (body != null)
+                Arrays.fill(body, (byte) 0);
+        }
     }
 
     /**
@@ -471,86 +490,54 @@ public class AlipaySourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Sends the signed form and returns only a bounded raw JSON document.
+     * Extracts the unique Alipay state after exact callback validation.
      *
-     * @param fields  complete signed form fields
-     * @param timeout shared timeout
-     * @return raw response outcome
+     * @param callback raw callback
+     * @return state value
      */
-    private Outcome<byte[]> request(final Map<String, String> fields, final Timeout timeout) {
-        byte[] body = null;
-        try {
-            final List<NameValue> parameters = new ArrayList<>(fields.size());
-            fields.forEach((name, value) -> parameters.add(new NameValue(name, value)));
-            body = formCodec.encode(parameters);
-            final String endpoint = variant.targets().resolve(options).token().getOrNull().url().toString();
-            try (Response response = FabricX.http(Protocol.HTTPS, timeout, services.policies()).url(endpoint)
-                    .method(Http.Method.POST).body(body, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute()) {
-                if (response.code() == Http.Status.TOO_MANY_REQUESTS
-                        || response.code() >= Http.Status.INTERNAL_SERVER_ERROR)
-                    return failed("Alipay gateway is unavailable");
-                if (response.code() >= Http.Status.BAD_REQUEST)
-                    return rejected("Alipay gateway rejected the request");
-                if (response.code() != Http.Status.OK
-                        || !MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
-                    return failed("Alipay gateway returned an invalid response");
-                }
-                return Outcome.succeeded(response.bytes(Normal.MEBI));
-            }
-        } catch (RuntimeException cause) {
-            return failed("Alipay gateway request failed");
-        } finally {
-            if (body != null)
-                Arrays.fill(body, (byte) 0);
-        }
+    private String state(final Callback.Inbound callback) {
+        return callback(callback).state();
     }
 
     /**
-     * Resolves the exact public key and verifies the original response member bytes.
+     * Reads one non-blank string member from a verified Alipay object.
      *
-     * @param method  official gateway method
-     * @param body    original raw JSON body
+     * @param object verified Alipay JSON object
+     * @param name   exact member name
+     * @return non-blank member value, or {@code null} when absent or invalid
+     */
+    private static String string(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        return value instanceof JsonValue.StringValue string && !string.value().isBlank() ? string.value() : null;
+    }
+
+    /**
+     * Extracts the private token result and invokes the signed user information method.
+     *
+     * @param token   verified token gateway object
      * @param context invocation context
      * @param timeout shared timeout
-     * @return verified business response object
+     * @return verified Alipay identity
      */
-    private CompletionStage<Outcome<JsonValue.ObjectValue>> verify(
-            final String method,
-            final byte[] body,
+    private CompletionStage<Outcome<Identity>> token(
+            final JsonValue.ObjectValue token,
             final Context context,
             final Timeout timeout) {
-        final Instant now = timeout.clock().now();
-        final KeyLoader.Request query = new KeyLoader.Request(services.entry(), AUTHORITY,
-                Optional.of(options.verificationKeyId()), Builder.SIGNATURE, Algorithm.SHA256WITHRSA.getValue(), now);
-        try {
-            return Outcome
-                    .mapStage(
-                            () -> services.keyLoader().load(query, context, timeout),
-                            loaded -> services.keyParser().parse(services.entry(), query, loaded))
-                    .handle((resolved, cause) -> {
-                        try {
-                            if (cause != null)
-                                return failed("Alipay verification key resolution failed");
-                            if (resolved == null)
-                                return failed("Alipay verification key resolution failed");
-                            return switch (resolved) {
-                                case Outcome.Succeeded<KeyMaterial> success -> verified(
-                                        method,
-                                        body,
-                                        success.value(),
-                                        now);
-                                case Outcome.Rejected<KeyMaterial> rejected -> Outcome.rejected(rejected.failure());
-                                case Outcome.Failed<KeyMaterial> failed -> Outcome.failed(failed.failure());
-                                default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                            };
-                        } finally {
-                            Arrays.fill(body, (byte) 0);
-                        }
-                    });
-        } catch (RuntimeException cause) {
-            Arrays.fill(body, (byte) 0);
-            return completed(failed("Alipay verification key resolution failed"));
+        final String accessToken = string(token, OAuth2.Parameters.ACCESS_TOKEN);
+        final String tokenUser = string(token, "user_id");
+        if (accessToken == null || tokenUser == null) {
+            return completed(failed("Alipay token response is incomplete"));
         }
+        return gateway("alipay.user.info.share", Map.of("auth_token", accessToken), context, timeout)
+                .thenApply(profile -> switch (profile) {
+                    case Outcome.Succeeded<JsonValue.ObjectValue> success -> profile(
+                            success.value(),
+                            tokenUser,
+                            timeout);
+                    case Outcome.Rejected<JsonValue.ObjectValue> rejected -> Outcome.rejected(rejected.failure());
+                    case Outcome.Failed<JsonValue.ObjectValue> failed -> Outcome.failed(failed.failure());
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                });
     }
 
     /**
@@ -608,38 +595,51 @@ public class AlipaySourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Validates exact GET callback parameters.
+     * Resolves the exact public key and verifies the original response member bytes.
      *
-     * @param callback raw callback
-     * @return typed private callback values
+     * @param method  official gateway method
+     * @param body    original raw JSON body
+     * @param context invocation context
+     * @param timeout shared timeout
+     * @return verified business response object
      */
-    private CallbackWire callback(final Callback.Inbound callback) {
-        if (callback.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(callback.requestUri())) {
-            throw new IllegalArgumentException("Alipay callback transport is invalid");
+    private CompletionStage<Outcome<JsonValue.ObjectValue>> verify(
+            final String method,
+            final byte[] body,
+            final Context context,
+            final Timeout timeout) {
+        final Instant now = timeout.clock().now();
+        final KeyLoader.Request query = new KeyLoader.Request(services.entry(), AUTHORITY,
+                Optional.of(options.verificationKeyId()), Builder.SIGNATURE, Algorithm.SHA256WITHRSA.getValue(), now);
+        try {
+            return Outcome
+                    .mapStage(
+                            () -> services.keyLoader().load(query, context, timeout),
+                            loaded -> services.keyParser().parse(services.entry(), query, loaded))
+                    .handle((resolved, cause) -> {
+                        try {
+                            if (cause != null)
+                                return failed("Alipay verification key resolution failed");
+                            if (resolved == null)
+                                return failed("Alipay verification key resolution failed");
+                            return switch (resolved) {
+                                case Outcome.Succeeded<KeyMaterial> success -> verified(
+                                        method,
+                                        body,
+                                        success.value(),
+                                        now);
+                                case Outcome.Rejected<KeyMaterial> rejected -> Outcome.rejected(rejected.failure());
+                                case Outcome.Failed<KeyMaterial> failed -> Outcome.failed(failed.failure());
+                                default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                            };
+                        } finally {
+                            Arrays.fill(body, (byte) 0);
+                        }
+                    });
+        } catch (RuntimeException cause) {
+            Arrays.fill(body, (byte) 0);
+            return completed(failed("Alipay verification key resolution failed"));
         }
-        String authorizationCode = null;
-        String state = null;
-        for (Callback.Parameter parameter : callback.parameters()) {
-            switch (parameter.name()) {
-                case "auth_code" -> {
-                    if (authorizationCode != null) {
-                        throw new IllegalArgumentException("Alipay callback auth_code is duplicated");
-                    }
-                    authorizationCode = parameter.value();
-                }
-                case OAuth2.Parameters.STATE -> {
-                    if (state != null) {
-                        throw new IllegalArgumentException("Alipay callback state is duplicated");
-                    }
-                    state = parameter.value();
-                }
-                default -> throw new IllegalArgumentException("Alipay callback member is unknown");
-            }
-        }
-        if (authorizationCode == null || authorizationCode.isBlank() || state == null || state.isBlank()) {
-            throw new IllegalArgumentException("Alipay callback requires auth_code and state");
-        }
-        return new CallbackWire(authorizationCode, state);
     }
 
     /**

@@ -62,6 +62,17 @@ public class Repository implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the description.
      *
      * @return the result
@@ -69,16 +80,6 @@ public class Repository implements Serializable {
 
     public String getDescription() {
         return this.description;
-    }
-
-    /**
-     * Sets the description.
-     *
-     * @param description the description value
-     */
-
-    public void setDescription(String description) {
-        this.description = description;
     }
 
     /**
@@ -92,16 +93,6 @@ public class Repository implements Serializable {
     }
 
     /**
-     * Sets the homepage.
-     *
-     * @param homepage the homepage value
-     */
-
-    public void setHomepage(String homepage) {
-        this.homepage = homepage;
-    }
-
-    /**
      * Returns the name.
      *
      * @return the result
@@ -109,16 +100,6 @@ public class Repository implements Serializable {
 
     public String getName() {
         return this.name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
     }
 
     /**
@@ -132,6 +113,36 @@ public class Repository implements Serializable {
     }
 
     /**
+     * Sets the description.
+     *
+     * @param description the description value
+     */
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    /**
+     * Sets the homepage.
+     *
+     * @param homepage the homepage value
+     */
+
+    public void setHomepage(String homepage) {
+        this.homepage = homepage;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
      * Sets the url.
      *
      * @param url the url value
@@ -139,17 +150,6 @@ public class Repository implements Serializable {
 
     public void setUrl(String url) {
         this.url = url;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

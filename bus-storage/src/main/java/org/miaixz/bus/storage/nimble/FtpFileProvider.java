@@ -94,6 +94,283 @@ public class FtpFileProvider extends AbstractProvider {
     }
 
     /**
+     * Releases FTP client resources held by this provider.
+     */
+    @Override
+    public void close() {
+        try {
+            this.client.close();
+        } catch (Exception e) {
+            // Ignore close-time failures.
+        }
+    }
+
+    /**
+     * Downloads a file from the default storage bucket.
+     *
+     * @param fileName The name of the file to download.
+     * @return A {@link Message} containing the result of the operation, including the file content as a byte array if
+     *         successful.
+     */
+    @Override
+    public Message<byte[]> download(String fileName) {
+        return download(Normal.EMPTY, fileName);
+    }
+
+    /**
+     * Downloads a file from the specified storage bucket and returns its content as a byte array.
+     * <p>
+     * This method reads the entire file content into memory as a byte array, making it suitable for images, PDFs, DOCX
+     * files, and other binary files. The underlying input stream is automatically closed using try-with-resources to
+     * prevent resource leaks.
+     * </p>
+     *
+     * @param bucket   The name of the storage bucket.
+     * @param fileName The name of the file to download.
+     * @return A {@link Message} containing the result of the operation. If successful, the data field contains the file
+     *         content as a byte array; otherwise, it contains error information.
+     */
+    @Override
+    public Message<byte[]> download(String bucket, String fileName) {
+        try {
+            String objectKey = getAbsolutePath(bucket, Normal.EMPTY, fileName);
+            InputStream inputStream = client.getFileStream(objectKey);
+            // Use try-with-resources to automatically close the InputStream and prevent resource leaks
+            try (inputStream) {
+                byte[] content = inputStream.readAllBytes();
+
+                return Message.<byte[]>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                        .data(content).build();
+            }
+        } catch (InternalException | IOException e) {
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage download failed; provider={}, bucket={}, object={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    fileName,
+                    e.getMessage(),
+                    e);
+            return Message.<byte[]>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
+                    .build();
+        }
+    }
+
+    /**
+     * Downloads a file from the default storage bucket and saves it to a local file.
+     *
+     * @param fileName The name of the file to download.
+     * @param file     The target local file to save the downloaded content.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> download(String fileName, File file) {
+        return download(Normal.EMPTY, fileName, file);
+    }
+
+    /**
+     * Downloads a file from the specified storage bucket and saves it directly to a local file.
+     * <p>
+     * This method uses the FTP client's built-in download functionality, which is memory-efficient and suitable for
+     * large files.
+     * </p>
+     * <p>
+     * <strong>Recommended for:</strong> Large files, videos, archives, or any scenario where you need to persist the
+     * file locally without loading it entirely into memory.
+     * </p>
+     *
+     * @param bucket   The name of the storage bucket.
+     * @param fileName The name of the file to download.
+     * @param file     The target local file to save the downloaded content.
+     * @return A {@link Message} containing the result of the operation. If successful, the file is saved to the
+     *         specified location; otherwise, error information is returned.
+     */
+    @Override
+    public Message<Void> download(String bucket, String fileName, File file) {
+        try {
+            String objectKey = getAbsolutePath(bucket, Normal.EMPTY, fileName);
+            client.download(objectKey, file);
+            return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                    .build();
+        } catch (InternalException e) {
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage download-to-local failed; provider={}, bucket={}, object={}, targetProvided={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    fileName,
+                    file != null,
+                    e.getMessage(),
+                    e);
+            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
+                    .build();
+        }
+    }
+
+    /**
+     * Lists files in the default storage bucket.
+     *
+     * @return A {@link Message} containing the result of the operation, including a list of {@link Blob} objects if
+     *         successful.
+     */
+    @Override
+    public Message<List<Blob>> list() {
+        try {
+            String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
+            List<String> files = client.ls(prefix);
+            return Message.<List<Blob>>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                    .data(files.stream().map(fileName -> {
+                        Map<String, Object> extend = new HashMap<>();
+                        return Blob.builder().name(fileName).extend(extend).build();
+                    }).collect(Collectors.toList())).build();
+        } catch (InternalException e) {
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage list failed; provider={}, bucket={}, prefix={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    this.context.getBucket(),
+                    context.getPrefix(),
+                    e.getMessage(),
+                    e);
+            return Message.<List<Blob>>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
+                    .build();
+        }
+    }
+
+    /**
+     * Removes a file from the default storage bucket.
+     *
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String fileName) {
+        return remove(Normal.EMPTY, fileName);
+    }
+
+    /**
+     * Removes a file from a specified path in the default storage bucket.
+     *
+     * @param path     The storage path where the file is located.
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String path, String fileName) {
+        return remove(Normal.EMPTY, path, fileName);
+    }
+
+    /**
+     * Removes a file from the specified storage bucket and path.
+     *
+     * @param bucket   The name of the storage bucket.
+     * @param path     The storage path where the file is located.
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String bucket, String path, String fileName) {
+        try {
+            String objectKey = getAbsolutePath(bucket, path, fileName);
+            if (client.exist(objectKey)) {
+                client.delFile(objectKey);
+            }
+            return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                    .build();
+        } catch (InternalException e) {
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage remove failed; provider={}, bucket={}, path={}, object={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    path,
+                    fileName,
+                    e.getMessage(),
+                    e);
+            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
+                    .build();
+        }
+    }
+
+    /**
+     * Removes a file from the specified storage bucket based on its path.
+     *
+     * @param bucket The name of the storage bucket.
+     * @param path   The target path of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String bucket, Path path) {
+        return remove(bucket, path.toString(), Normal.EMPTY);
+    }
+
+    /**
+     * Renames a file in the default storage bucket.
+     *
+     * @param oldName The current name of the file.
+     * @param newName The new name for the file.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> rename(String oldName, String newName) {
+        return rename(Normal.EMPTY, oldName, newName);
+    }
+
+    /**
+     * Renames a file within a specified path in the default storage bucket.
+     *
+     * @param path    The path where the file is located.
+     * @param oldName The current name of the file.
+     * @param newName The new name for the file.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> rename(String path, String oldName, String newName) {
+        return rename(Normal.EMPTY, path, oldName, newName);
+    }
+
+    /**
+     * Renames a file within the specified bucket and path.
+     *
+     * @param bucket  The name of the storage bucket.
+     * @param path    The path where the file is located.
+     * @param oldName The current name of the file.
+     * @param newName The new name for the file.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> rename(String bucket, String path, String oldName, String newName) {
+        try {
+            String oldObjectKey = getAbsolutePath(bucket, path, oldName);
+            String newObjectKey = getAbsolutePath(bucket, path, newName);
+            if (!client.exist(oldObjectKey)) {
+                return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc("File not found").build();
+            }
+            client.rename(oldObjectKey, newObjectKey);
+            return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                    .build();
+        } catch (InternalException e) {
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage rename failed; provider={}, bucket={}, path={}, sourceObject={}, targetObject={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    path,
+                    oldName,
+                    newName,
+                    e.getMessage(),
+                    e);
+            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
+                    .build();
+        }
+    }
+
+    /**
      * Reads metadata for a file in the default FTP location.
      *
      * @param fileName The file name to read.
@@ -242,203 +519,6 @@ public class FtpFileProvider extends AbstractProvider {
     }
 
     /**
-     * Downloads a file from the default storage bucket.
-     *
-     * @param fileName The name of the file to download.
-     * @return A {@link Message} containing the result of the operation, including the file content as a byte array if
-     *         successful.
-     */
-    @Override
-    public Message<byte[]> download(String fileName) {
-        return download(Normal.EMPTY, fileName);
-    }
-
-    /**
-     * Downloads a file from the specified storage bucket and returns its content as a byte array.
-     * <p>
-     * This method reads the entire file content into memory as a byte array, making it suitable for images, PDFs, DOCX
-     * files, and other binary files. The underlying input stream is automatically closed using try-with-resources to
-     * prevent resource leaks.
-     * </p>
-     *
-     * @param bucket   The name of the storage bucket.
-     * @param fileName The name of the file to download.
-     * @return A {@link Message} containing the result of the operation. If successful, the data field contains the file
-     *         content as a byte array; otherwise, it contains error information.
-     */
-    @Override
-    public Message<byte[]> download(String bucket, String fileName) {
-        try {
-            String objectKey = getAbsolutePath(bucket, Normal.EMPTY, fileName);
-            InputStream inputStream = client.getFileStream(objectKey);
-            // Use try-with-resources to automatically close the InputStream and prevent resource leaks
-            try (inputStream) {
-                byte[] content = inputStream.readAllBytes();
-
-                return Message.<byte[]>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                        .data(content).build();
-            }
-        } catch (InternalException | IOException e) {
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage download failed; provider={}, bucket={}, object={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    fileName,
-                    e.getMessage(),
-                    e);
-            return Message.<byte[]>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
-                    .build();
-        }
-    }
-
-    /**
-     * Downloads a file from the default storage bucket and saves it to a local file.
-     *
-     * @param fileName The name of the file to download.
-     * @param file     The target local file to save the downloaded content.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> download(String fileName, File file) {
-        return download(Normal.EMPTY, fileName, file);
-    }
-
-    /**
-     * Downloads a file from the specified storage bucket and saves it directly to a local file.
-     * <p>
-     * This method uses the FTP client's built-in download functionality, which is memory-efficient and suitable for
-     * large files.
-     * </p>
-     * <p>
-     * <strong>Recommended for:</strong> Large files, videos, archives, or any scenario where you need to persist the
-     * file locally without loading it entirely into memory.
-     * </p>
-     *
-     * @param bucket   The name of the storage bucket.
-     * @param fileName The name of the file to download.
-     * @param file     The target local file to save the downloaded content.
-     * @return A {@link Message} containing the result of the operation. If successful, the file is saved to the
-     *         specified location; otherwise, error information is returned.
-     */
-    @Override
-    public Message<Void> download(String bucket, String fileName, File file) {
-        try {
-            String objectKey = getAbsolutePath(bucket, Normal.EMPTY, fileName);
-            client.download(objectKey, file);
-            return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                    .build();
-        } catch (InternalException e) {
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage download-to-local failed; provider={}, bucket={}, object={}, targetProvided={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    fileName,
-                    file != null,
-                    e.getMessage(),
-                    e);
-            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
-                    .build();
-        }
-    }
-
-    /**
-     * Lists files in the default storage bucket.
-     *
-     * @return A {@link Message} containing the result of the operation, including a list of {@link Blob} objects if
-     *         successful.
-     */
-    @Override
-    public Message<List<Blob>> list() {
-        try {
-            String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
-            List<String> files = client.ls(prefix);
-            return Message.<List<Blob>>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                    .data(files.stream().map(fileName -> {
-                        Map<String, Object> extend = new HashMap<>();
-                        return Blob.builder().name(fileName).extend(extend).build();
-                    }).collect(Collectors.toList())).build();
-        } catch (InternalException e) {
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage list failed; provider={}, bucket={}, prefix={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    this.context.getBucket(),
-                    context.getPrefix(),
-                    e.getMessage(),
-                    e);
-            return Message.<List<Blob>>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
-                    .build();
-        }
-    }
-
-    /**
-     * Renames a file in the default storage bucket.
-     *
-     * @param oldName The current name of the file.
-     * @param newName The new name for the file.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> rename(String oldName, String newName) {
-        return rename(Normal.EMPTY, oldName, newName);
-    }
-
-    /**
-     * Renames a file within a specified path in the default storage bucket.
-     *
-     * @param path    The path where the file is located.
-     * @param oldName The current name of the file.
-     * @param newName The new name for the file.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> rename(String path, String oldName, String newName) {
-        return rename(Normal.EMPTY, path, oldName, newName);
-    }
-
-    /**
-     * Renames a file within the specified bucket and path.
-     *
-     * @param bucket  The name of the storage bucket.
-     * @param path    The path where the file is located.
-     * @param oldName The current name of the file.
-     * @param newName The new name for the file.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> rename(String bucket, String path, String oldName, String newName) {
-        try {
-            String oldObjectKey = getAbsolutePath(bucket, path, oldName);
-            String newObjectKey = getAbsolutePath(bucket, path, newName);
-            if (!client.exist(oldObjectKey)) {
-                return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc("File not found").build();
-            }
-            client.rename(oldObjectKey, newObjectKey);
-            return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                    .build();
-        } catch (InternalException e) {
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage rename failed; provider={}, bucket={}, path={}, sourceObject={}, targetObject={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    path,
-                    oldName,
-                    newName,
-                    e.getMessage(),
-                    e);
-            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
-                    .build();
-        }
-    }
-
-    /**
      * Uploads a byte array to the default storage bucket.
      *
      * @param fileName The name of the file to upload.
@@ -553,83 +633,17 @@ public class FtpFileProvider extends AbstractProvider {
     }
 
     /**
-     * Removes a file from the default storage bucket.
+     * Constructs the absolute path for a file.
      *
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
+     * @param bucket   The name of the storage bucket, can be empty.
+     * @param path     The path within the bucket, can be empty.
+     * @param fileName The name of the file.
+     * @return The normalized absolute path for the file.
      */
-    @Override
-    public Message<Void> remove(String fileName) {
-        return remove(Normal.EMPTY, fileName);
-    }
-
-    /**
-     * Removes a file from a specified path in the default storage bucket.
-     *
-     * @param path     The storage path where the file is located.
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String path, String fileName) {
-        return remove(Normal.EMPTY, path, fileName);
-    }
-
-    /**
-     * Removes a file from the specified storage bucket and path.
-     *
-     * @param bucket   The name of the storage bucket.
-     * @param path     The storage path where the file is located.
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String bucket, String path, String fileName) {
-        try {
-            String objectKey = getAbsolutePath(bucket, path, fileName);
-            if (client.exist(objectKey)) {
-                client.delFile(objectKey);
-            }
-            return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                    .build();
-        } catch (InternalException e) {
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage remove failed; provider={}, bucket={}, path={}, object={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    path,
-                    fileName,
-                    e.getMessage(),
-                    e);
-            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
-                    .build();
-        }
-    }
-
-    /**
-     * Removes a file from the specified storage bucket based on its path.
-     *
-     * @param bucket The name of the storage bucket.
-     * @param path   The target path of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String bucket, Path path) {
-        return remove(bucket, path.toString(), Normal.EMPTY);
-    }
-
-    /**
-     * Releases FTP client resources held by this provider.
-     */
-    @Override
-    public void close() {
-        try {
-            this.client.close();
-        } catch (Exception e) {
-            // Ignore close-time failures.
-        }
+    private String getAbsolutePath(String bucket, String path, String fileName) {
+        String prefix = StringKit.isBlank(bucket) ? Builder.buildNormalizedPrefix(context.getPrefix())
+                : Builder.buildNormalizedPrefix(context.getPrefix() + bucket);
+        return Builder.buildObjectKey(prefix, path, fileName);
     }
 
     /**
@@ -685,20 +699,6 @@ public class FtpFileProvider extends AbstractProvider {
                     StringKit.isNotBlank(endpoint));
         }
         return 0; // Return 0 to indicate that the default port 21 should be used
-    }
-
-    /**
-     * Constructs the absolute path for a file.
-     *
-     * @param bucket   The name of the storage bucket, can be empty.
-     * @param path     The path within the bucket, can be empty.
-     * @param fileName The name of the file.
-     * @return The normalized absolute path for the file.
-     */
-    private String getAbsolutePath(String bucket, String path, String fileName) {
-        String prefix = StringKit.isBlank(bucket) ? Builder.buildNormalizedPrefix(context.getPrefix())
-                : Builder.buildNormalizedPrefix(context.getPrefix() + bucket);
-        return Builder.buildObjectKey(prefix, path, fileName);
     }
 
     /**

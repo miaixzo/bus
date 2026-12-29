@@ -164,50 +164,6 @@ public class LinuxLogicalVolumeGroup extends AbstractLogicalVolumeGroup {
     }
 
     /**
-     * Reads logical volume groups directly from the device-mapper sysfs hierarchy.
-     *
-     * @return logical volume groups available through sysfs
-     */
-    private static List<LogicalVolumeGroup> querySysfsLogicalVolumeGroups() {
-        Map<String, Map<String, Set<String>>> logicalVolumesMap = new HashMap<>();
-        Map<String, Set<String>> physicalVolumesMap = queryPhysicalVolumes();
-        File[] devices = new File(SysPath.BLOCK).listFiles();
-        if (devices == null) {
-            return Collections.emptyList();
-        }
-        for (File device : devices) {
-            String name = device.getName();
-            if (!name.startsWith("dm-")) {
-                continue;
-            }
-            String uuid = Builder.getStringFromFile(device.getPath() + "/dm/uuid").trim();
-            if (!uuid.startsWith("LVM-")) {
-                continue;
-            }
-            String[] vgLv = LinuxHWDiskStore
-                    .splitLvmDmName(Builder.getStringFromFile(device.getPath() + "/dm/name").trim());
-            addLogicalVolume(logicalVolumesMap, physicalVolumesMap, device.getPath(), vgLv[Normal._0], vgLv[Normal._1]);
-        }
-        return toLogicalVolumeGroups(logicalVolumesMap, physicalVolumesMap);
-    }
-
-    /**
-     * Reads physical-volume membership from the LVM command.
-     *
-     * @return volume-group names mapped to their physical volumes
-     */
-    private static Map<String, Set<String>> queryPhysicalVolumes() {
-        Map<String, Set<String>> physicalVolumesMap = new HashMap<>();
-        for (String text : Executor.runPrivilegedNative("pvs -o vg_name,pv_name")) {
-            String[] split = Pattern.SPACES_PATTERN.split(text.trim());
-            if (split.length == Normal._2 && split[Normal._1].startsWith(DevPath.NODE_ROOT)) {
-                physicalVolumesMap.computeIfAbsent(split[Normal._0], key -> new HashSet<>()).add(split[Normal._1]);
-            }
-        }
-        return physicalVolumesMap;
-    }
-
-    /**
      * Adds one device-mapper logical volume and its sysfs slave devices.
      *
      * @param logicalVolumesMap  the logical-volume map being assembled
@@ -235,6 +191,50 @@ public class LinuxLogicalVolumeGroup extends AbstractLogicalVolumeGroup {
                 pvSet.add(pvName);
             }
         }
+    }
+
+    /**
+     * Reads physical-volume membership from the LVM command.
+     *
+     * @return volume-group names mapped to their physical volumes
+     */
+    private static Map<String, Set<String>> queryPhysicalVolumes() {
+        Map<String, Set<String>> physicalVolumesMap = new HashMap<>();
+        for (String text : Executor.runPrivilegedNative("pvs -o vg_name,pv_name")) {
+            String[] split = Pattern.SPACES_PATTERN.split(text.trim());
+            if (split.length == Normal._2 && split[Normal._1].startsWith(DevPath.NODE_ROOT)) {
+                physicalVolumesMap.computeIfAbsent(split[Normal._0], key -> new HashSet<>()).add(split[Normal._1]);
+            }
+        }
+        return physicalVolumesMap;
+    }
+
+    /**
+     * Reads logical volume groups directly from the device-mapper sysfs hierarchy.
+     *
+     * @return logical volume groups available through sysfs
+     */
+    private static List<LogicalVolumeGroup> querySysfsLogicalVolumeGroups() {
+        Map<String, Map<String, Set<String>>> logicalVolumesMap = new HashMap<>();
+        Map<String, Set<String>> physicalVolumesMap = queryPhysicalVolumes();
+        File[] devices = new File(SysPath.BLOCK).listFiles();
+        if (devices == null) {
+            return Collections.emptyList();
+        }
+        for (File device : devices) {
+            String name = device.getName();
+            if (!name.startsWith("dm-")) {
+                continue;
+            }
+            String uuid = Builder.getStringFromFile(device.getPath() + "/dm/uuid").trim();
+            if (!uuid.startsWith("LVM-")) {
+                continue;
+            }
+            String[] vgLv = LinuxHWDiskStore
+                    .splitLvmDmName(Builder.getStringFromFile(device.getPath() + "/dm/name").trim());
+            addLogicalVolume(logicalVolumesMap, physicalVolumesMap, device.getPath(), vgLv[Normal._0], vgLv[Normal._1]);
+        }
+        return toLogicalVolumeGroups(logicalVolumesMap, physicalVolumesMap);
     }
 
     /**

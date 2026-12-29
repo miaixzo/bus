@@ -248,16 +248,6 @@ public class AcquisitionModality {
     }
 
     /**
-     * Executes the code of operation.
-     *
-     * @param modality the modality.
-     * @return the operation result.
-     */
-    public static Code codeOf(String modality) {
-        return MODALITIES.get(modality);
-    }
-
-    /**
      * Adds the code.
      *
      * @param code the code.
@@ -265,6 +255,16 @@ public class AcquisitionModality {
      */
     public static Code addCode(Code code) {
         return MODALITIES.put(code.getCodeValue(), code);
+    }
+
+    /**
+     * Executes the code of operation.
+     *
+     * @param modality the modality.
+     * @return the operation result.
+     */
+    public static Code codeOf(String modality) {
+        return MODALITIES.get(modality);
     }
 
     /**

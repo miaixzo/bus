@@ -173,15 +173,6 @@ public interface JsonValue extends Serializable {
         }
 
         /**
-         * Returns the shared JSON null value.
-         *
-         * @return singleton JSON null instance
-         */
-        public static NullValue instance() {
-            return INSTANCE;
-        }
-
-        /**
          * Tests whether another object represents JSON null.
          *
          * @param other object to compare
@@ -203,16 +194,6 @@ public interface JsonValue extends Serializable {
         }
 
         /**
-         * Restores singleton identity after Java deserialization.
-         *
-         * @return shared JSON null instance
-         */
-        @Serial
-        private Object readResolve() {
-            return INSTANCE;
-        }
-
-        /**
          * Returns the RFC 8259 literal represented by this value without exposing provider state.
          *
          * @return the literal {@code null}
@@ -220,6 +201,25 @@ public interface JsonValue extends Serializable {
         @Override
         public String toString() {
             return Normal.NULL;
+        }
+
+        /**
+         * Returns the shared JSON null value.
+         *
+         * @return singleton JSON null instance
+         */
+        public static NullValue instance() {
+            return INSTANCE;
+        }
+
+        /**
+         * Restores singleton identity after Java deserialization.
+         *
+         * @return shared JSON null instance
+         */
+        @Serial
+        private Object readResolve() {
+            return INSTANCE;
         }
 
     }

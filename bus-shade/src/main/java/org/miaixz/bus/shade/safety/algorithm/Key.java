@@ -35,11 +35,26 @@ public interface Key {
     String getAlgorithm();
 
     /**
-     * Retrieves the size of the key in bits.
+     * Retrieves the raw byte array of the key material used for decryption.
      *
-     * @return The key size.
+     * @return The decryption key as a byte array.
      */
-    int getKeysize();
+    byte[] getDecryptKey();
+
+    /**
+     * Retrieves the raw byte array of the key material used for encryption.
+     *
+     * @return The encryption key as a byte array.
+     */
+    byte[] getEncryptKey();
+
+    /**
+     * Retrieves the raw byte array of the initialization vector (IV) parameter. This is typically used in symmetric
+     * block ciphers to ensure unique ciphertext for identical plaintexts.
+     *
+     * @return The IV parameter as a byte array, or {@code null} if not applicable.
+     */
+    byte[] getIvParameter();
 
     /**
      * Retrieves the size of the initialization vector (IV) in bits. This is primarily applicable to symmetric
@@ -50,33 +65,18 @@ public interface Key {
     int getIvsize();
 
     /**
+     * Retrieves the size of the key in bits.
+     *
+     * @return The key size.
+     */
+    int getKeysize();
+
+    /**
      * Retrieves the password associated with this key, if any. This might be used for password-based key derivation
      * functions.
      *
      * @return The password string, or {@code null} if no password is associated.
      */
     String getPassword();
-
-    /**
-     * Retrieves the raw byte array of the key material used for encryption.
-     *
-     * @return The encryption key as a byte array.
-     */
-    byte[] getEncryptKey();
-
-    /**
-     * Retrieves the raw byte array of the key material used for decryption.
-     *
-     * @return The decryption key as a byte array.
-     */
-    byte[] getDecryptKey();
-
-    /**
-     * Retrieves the raw byte array of the initialization vector (IV) parameter. This is typically used in symmetric
-     * block ciphers to ensure unique ciphertext for identical plaintexts.
-     *
-     * @return The IV parameter as a byte array, or {@code null} if not applicable.
-     */
-    byte[] getIvParameter();
 
 }

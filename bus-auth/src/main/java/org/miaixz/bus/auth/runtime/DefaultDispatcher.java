@@ -65,87 +65,6 @@ final class DefaultDispatcher implements Dispatcher {
     }
 
     /**
-     * Creates an already completed operational failure stage.
-     *
-     * @param <S>         expected capability response type
-     * @param error       stable failure classification
-     * @param description safe failure description
-     * @return completed failed outcome stage
-     */
-    private static <S> CompletionStage<Outcome<S>> failed(final Errors error, final String description) {
-        return CompletableFuture.completedFuture(Outcome.failed(failure(error, description)));
-    }
-
-    /**
-     * Creates an already completed expected rejection stage.
-     *
-     * @param <S>         expected capability response type
-     * @param error       stable rejection classification
-     * @param description safe rejection description
-     * @return completed rejected outcome stage
-     */
-    private static <S> CompletionStage<Outcome<S>> rejected(final Errors error, final String description) {
-        return CompletableFuture.completedFuture(Outcome.rejected(failure(error, description)));
-    }
-
-    /**
-     * Creates one safe protocol-neutral failure value without sensitive details.
-     *
-     * @param error       stable error classification
-     * @param description safe failure description
-     * @return immutable failure value
-     */
-    private static Outcome.Failure failure(final Errors error, final String description) {
-        return new Outcome.Failure(error, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Checks the authentication boundary declared by one compiled capability.
-     * <p>
-     * The invocation boundary owns this check because it is the last framework-controlled point before arbitrary
-     * Source-worker code executes. Roster remains responsible only for Blueprint state and lookup.
-     * </p>
-     *
-     * @param security declared minimum authentication boundary
-     * @param context  trusted invocation context
-     * @return {@code null} when invocation is allowed, otherwise a safe rejection description
-     */
-    private static String securityRejection(final Capability.Security security, final Context context) {
-        return switch (security) {
-            case PUBLIC -> null;
-            case CLIENT_AUTHENTICATED -> context.clientId().isPresent() ? null
-                    : "Capability requires an authenticated protocol client";
-            case SUBJECT_AUTHENTICATED -> context.authenticatedSubject().isPresent()
-                    && context.authentication().isPresent() ? null : "Capability requires an authenticated subject";
-        };
-    }
-
-    /**
-     * Finds the exact capability declaration matching a caller-supplied capability descriptor.
-     *
-     * @param <Q>       capability request type
-     * @param <S>       capability response type
-     * @param manifest  compiled Source capability manifest
-     * @param requested caller-supplied capability descriptor
-     * @return matching compiled declaration, or {@code null}
-     */
-    private static <Q, S> Capability<Q, S> declared(
-            final Capability.Manifest manifest,
-            final Capability<Q, S> requested) {
-        if (manifest == null) {
-            return null;
-        }
-        for (Capability<?, ?> candidate : manifest.capabilities()) {
-            if (candidate.key().equals(requested.key()) && candidate.requestType().equals(requested.requestType())
-                    && candidate.responseType().equals(requested.responseType())
-                    && candidate.direction() == requested.direction() && candidate.security() == requested.security()) {
-                return (Capability<Q, S>) candidate;
-            }
-        }
-        return null;
-    }
-
-    /**
      * Tests whether the current running container exposes a worker for one Source reference.
      *
      * @param reference exact Source reference
@@ -162,29 +81,6 @@ final class DefaultDispatcher implements Dispatcher {
         }
         try {
             return lease.container().worker(reference).isPresent();
-        } finally {
-            lease.close();
-        }
-    }
-
-    /**
-     * Returns the currently compiled capability manifest for one Source reference.
-     *
-     * @param reference exact Source reference
-     * @return capability manifest or empty when unavailable
-     */
-    @Override
-    public Optional<Capability.Manifest> manifest(final Roster.Reference reference) {
-        if (!lifecycle.running() || reference == null) {
-            return Optional.empty();
-        }
-        final RuntimeContainer.Lease lease = containers.acquire();
-        if (lease == null) {
-            return Optional.empty();
-        }
-        try {
-            final SourceWorker worker = lease.container().worker(reference).getOrNull();
-            return Optional.ofNullable(worker == null ? null : worker.manifest());
         } finally {
             lease.close();
         }
@@ -413,6 +309,110 @@ final class DefaultDispatcher implements Dispatcher {
             operation.close();
             return failed(ErrorCode._500, "Source worker failed before returning an invocation stage");
         }
+    }
+
+    /**
+     * Returns the currently compiled capability manifest for one Source reference.
+     *
+     * @param reference exact Source reference
+     * @return capability manifest or empty when unavailable
+     */
+    @Override
+    public Optional<Capability.Manifest> manifest(final Roster.Reference reference) {
+        if (!lifecycle.running() || reference == null) {
+            return Optional.empty();
+        }
+        final RuntimeContainer.Lease lease = containers.acquire();
+        if (lease == null) {
+            return Optional.empty();
+        }
+        try {
+            final SourceWorker worker = lease.container().worker(reference).getOrNull();
+            return Optional.ofNullable(worker == null ? null : worker.manifest());
+        } finally {
+            lease.close();
+        }
+    }
+
+    /**
+     * Finds the exact capability declaration matching a caller-supplied capability descriptor.
+     *
+     * @param <Q>       capability request type
+     * @param <S>       capability response type
+     * @param manifest  compiled Source capability manifest
+     * @param requested caller-supplied capability descriptor
+     * @return matching compiled declaration, or {@code null}
+     */
+    private static <Q, S> Capability<Q, S> declared(
+            final Capability.Manifest manifest,
+            final Capability<Q, S> requested) {
+        if (manifest == null) {
+            return null;
+        }
+        for (Capability<?, ?> candidate : manifest.capabilities()) {
+            if (candidate.key().equals(requested.key()) && candidate.requestType().equals(requested.requestType())
+                    && candidate.responseType().equals(requested.responseType())
+                    && candidate.direction() == requested.direction() && candidate.security() == requested.security()) {
+                return (Capability<Q, S>) candidate;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Creates an already completed operational failure stage.
+     *
+     * @param <S>         expected capability response type
+     * @param error       stable failure classification
+     * @param description safe failure description
+     * @return completed failed outcome stage
+     */
+    private static <S> CompletionStage<Outcome<S>> failed(final Errors error, final String description) {
+        return CompletableFuture.completedFuture(Outcome.failed(failure(error, description)));
+    }
+
+    /**
+     * Creates one safe protocol-neutral failure value without sensitive details.
+     *
+     * @param error       stable error classification
+     * @param description safe failure description
+     * @return immutable failure value
+     */
+    private static Outcome.Failure failure(final Errors error, final String description) {
+        return new Outcome.Failure(error, description, new JsonValue.ObjectValue(Map.of()));
+    }
+
+    /**
+     * Creates an already completed expected rejection stage.
+     *
+     * @param <S>         expected capability response type
+     * @param error       stable rejection classification
+     * @param description safe rejection description
+     * @return completed rejected outcome stage
+     */
+    private static <S> CompletionStage<Outcome<S>> rejected(final Errors error, final String description) {
+        return CompletableFuture.completedFuture(Outcome.rejected(failure(error, description)));
+    }
+
+    /**
+     * Checks the authentication boundary declared by one compiled capability.
+     * <p>
+     * The invocation boundary owns this check because it is the last framework-controlled point before arbitrary
+     * Source-worker code executes. Roster remains responsible only for Blueprint state and lookup.
+     * </p>
+     *
+     * @param security declared minimum authentication boundary
+     * @param context  trusted invocation context
+     * @return {@code null} when invocation is allowed, otherwise a safe rejection description
+     */
+    private static String securityRejection(final Capability.Security security, final Context context) {
+        return switch (security) {
+            case PUBLIC -> null;
+            case CLIENT_AUTHENTICATED -> context.clientId().isPresent() ? null
+                    : "Capability requires an authenticated protocol client";
+            case SUBJECT_AUTHENTICATED -> context.authenticatedSubject().isPresent()
+                    && context.authentication().isPresent() ? null : "Capability requires an authenticated subject";
+        };
     }
 
 }

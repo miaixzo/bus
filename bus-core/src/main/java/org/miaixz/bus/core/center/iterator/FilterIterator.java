@@ -114,21 +114,21 @@ public class FilterIterator<E> implements Iterator<E> {
     }
 
     /**
-     * Gets the underlying (wrapped) iterator.
-     *
-     * @return The wrapped {@link Iterator}.
-     */
-    public Iterator<? extends E> getIterator() {
-        return iterator;
-    }
-
-    /**
      * Gets the predicate used for filtering.
      *
      * @return The filter predicate, which may be {@code null}.
      */
     public PredicateX<? super E> getFilter() {
         return filter;
+    }
+
+    /**
+     * Gets the underlying (wrapped) iterator.
+     *
+     * @return The wrapped {@link Iterator}.
+     */
+    public Iterator<? extends E> getIterator() {
+        return iterator;
     }
 
     /**

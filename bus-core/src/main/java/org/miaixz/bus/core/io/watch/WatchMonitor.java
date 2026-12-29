@@ -105,14 +105,12 @@ public class WatchMonitor extends Thread implements Closeable, Serializable {
     }
 
     /**
-     * Sets the {@link Watcher} for this monitor. If multiple watchers are needed, use {@link WatcherChain}.
-     *
-     * @param watcher The {@link Watcher} instance to be notified of events.
-     * @return This {@code WatchMonitor} instance, allowing for method chaining.
+     * Closes the underlying {@link java.nio.file.WatchService}, releasing any resources associated with it. Once
+     * closed, the monitor can no longer watch for events.
      */
-    public WatchMonitor setWatcher(final Watcher watcher) {
-        this.watcher = watcher;
-        return this;
+    @Override
+    public void close() {
+        this.watchService.close();
     }
 
     /**
@@ -121,6 +119,36 @@ public class WatchMonitor extends Thread implements Closeable, Serializable {
     @Override
     public void run() {
         watch();
+    }
+
+    /**
+     * Sets the maximum depth for recursive directory monitoring. When the value is 1 (or less than 1), it means only
+     * the current directory is monitored. Examples:
+     *
+     * <pre>
+     * maxDepth &lt;= 1: Only monitors the current directory.
+     * maxDepth = 2: Monitors the current directory and its immediate subdirectories.
+     * maxDepth = 3: Monitors the current directory and its subdirectories up to two levels deep.
+     * </pre>
+     *
+     * @param maxDepth The maximum depth for recursive directory monitoring. Use {@link Integer#MAX_VALUE} to monitor
+     *                 all subdirectories.
+     * @return This {@code WatchMonitor} instance, allowing for method chaining.
+     */
+    public WatchMonitor setMaxDepth(final int maxDepth) {
+        this.maxDepth = maxDepth;
+        return this;
+    }
+
+    /**
+     * Sets the {@link Watcher} for this monitor. If multiple watchers are needed, use {@link WatcherChain}.
+     *
+     * @param watcher The {@link Watcher} instance to be notified of events.
+     * @return This {@code WatchMonitor} instance, allowing for method chaining.
+     */
+    public WatchMonitor setWatcher(final Watcher watcher) {
+        this.watcher = watcher;
+        return this;
     }
 
     /**
@@ -154,31 +182,16 @@ public class WatchMonitor extends Thread implements Closeable, Serializable {
     }
 
     /**
-     * Sets the maximum depth for recursive directory monitoring. When the value is 1 (or less than 1), it means only
-     * the current directory is monitored. Examples:
+     * Executes the event retrieval and processing loop. This method takes events from the
+     * {@link java.nio.file.WatchService} and dispatches them to the provided {@link Watcher}.
      *
-     * <pre>
-     * maxDepth &lt;= 1: Only monitors the current directory.
-     * maxDepth = 2: Monitors the current directory and its immediate subdirectories.
-     * maxDepth = 3: Monitors the current directory and its subdirectories up to two levels deep.
-     * </pre>
-     *
-     * @param maxDepth The maximum depth for recursive directory monitoring. Use {@link Integer#MAX_VALUE} to monitor
-     *                 all subdirectories.
-     * @return This {@code WatchMonitor} instance, allowing for method chaining.
+     * @param watcher The {@link Watcher} to which events are dispatched.
      */
-    public WatchMonitor setMaxDepth(final int maxDepth) {
-        this.maxDepth = maxDepth;
-        return this;
-    }
-
-    /**
-     * Closes the underlying {@link java.nio.file.WatchService}, releasing any resources associated with it. Once
-     * closed, the monitor can no longer watch for events.
-     */
-    @Override
-    public void close() {
-        this.watchService.close();
+    private void doTakeAndWatch(final Watcher watcher) {
+        this.watchService.watch(
+                watcher,
+                // For file monitoring, ignore events for other files and directories within the monitored directory.
+                watchEvent -> null == file || file.endsWith(watchEvent.context().toString()));
     }
 
     /**
@@ -213,19 +226,6 @@ public class WatchMonitor extends Thread implements Closeable, Serializable {
             this.file = this.dir;
             this.dir = this.file.getParent();
         }
-    }
-
-    /**
-     * Executes the event retrieval and processing loop. This method takes events from the
-     * {@link java.nio.file.WatchService} and dispatches them to the provided {@link Watcher}.
-     *
-     * @param watcher The {@link Watcher} to which events are dispatched.
-     */
-    private void doTakeAndWatch(final Watcher watcher) {
-        this.watchService.watch(
-                watcher,
-                // For file monitoring, ignore events for other files and directories within the monitored directory.
-                watchEvent -> null == file || file.endsWith(watchEvent.context().toString()));
     }
 
     /**

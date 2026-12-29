@@ -57,237 +57,30 @@ public class TagsApi extends AbstractApi {
     }
 
     /**
-     * Reads the contents of a File to a String.
-     *
-     * @param file the File instance to read the contents from
-     * @return the contents of file as a String
-     * @throws IOException if any errors occur while opening or reading the file
-     */
-    public static String readFileContents(File file) throws IOException {
-
-        try (Scanner in = new Scanner(file)) {
-            in.useDelimiter("\\Z");
-            return (in.next());
-        }
-    }
-
-    /**
-     * Get a list of repository tags from a project, sorted by name in reverse alphabetical order.
+     * Add release notes to the existing git tag.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/tags</code>
+     * <code>GitLab Endpoint: POST /projects/:id/repository/tags/:tagName/release</code>
      * </pre>
      *
      * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @return the list of tags for the specified project ID
+     * @param tagName         the name of a tag
+     * @param releaseNotes    release notes with markdown support
+     * @return a Tag instance containing info on the newly created tag
      * @throws RelevantException if any exception occurs
      */
-    public List<Tag> getTags(Object projectIdOrPath) throws RelevantException {
-        return (getTags(projectIdOrPath, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a list of repository tags from a project, sorted by name in reverse alphabetical order and in the specified
-     * page range.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/tags</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param page            the page to get
-     * @param perPage         the number of Tag instances per page
-     * @return the list of tags for the specified project ID
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Tag> getTags(Object projectIdOrPath, int page, int perPage) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                getPageQueryParams(page, perPage),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "repository",
-                "tags");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Get a list of repository tags from a project, sorted by name in reverse alphabetical order.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/tags</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param itemsPerPage    the number of Project instances that will be fetched per page
-     * @return the Pager of tags for the specified project ID
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<Tag> getTags(Object projectIdOrPath, int itemsPerPage) throws RelevantException {
-        return (new Pager<>(this, Tag.class, itemsPerPage, null, "projects", getProjectIdOrPath(projectIdOrPath),
-                "repository", "tags"));
-    }
-
-    /**
-     * Get a Stream of repository tags from a project, sorted by name in reverse alphabetical order.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/tags</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @return a Stream of tags for the specified project ID
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Tag> getTagsStream(Object projectIdOrPath) throws RelevantException {
-        return (getTags(projectIdOrPath, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a list of repository tags from a project, sorted by name in reverse alphabetical order.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/tags</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param orderBy         return tags ordered by name or updated fields. Default is updated
-     * @param sortOrder       return tags sorted in asc or desc order. Default is desc
-     * @param search          return list of tags matching the search criteria
-     * @return the list of tags for the specified project ID
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Tag> getTags(Object projectIdOrPath, TagOrderBy orderBy, SortOrder sortOrder, String search)
-            throws RelevantException {
-        return (getTags(projectIdOrPath, orderBy, sortOrder, search, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a list of repository tags from a project, sorted by name in reverse alphabetical order and in the specified
-     * page range.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/tags</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param orderBy         return tags ordered by name or updated fields. Default is updated
-     * @param sortOrder       return tags sorted in asc or desc order. Default is desc
-     * @param search          return list of tags matching the search criteria
-     * @param page            the page to get
-     * @param perPage         the number of Tag instances per page
-     * @return the list of tags for the specified project ID
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Tag> getTags(
-            Object projectIdOrPath,
-            TagOrderBy orderBy,
-            SortOrder sortOrder,
-            String search,
-            int page,
-            int perPage) throws RelevantException {
-        Form formData = new GitLabApiForm().withParam("order_by", orderBy).withParam("sort", sortOrder)
-                .withParam("search", search).withParam(PAGE_PARAM, page).withParam(PER_PAGE_PARAM, perPage);
-        Response response = get(
-                Response.Status.OK,
-                formData.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "repository",
-                "tags");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Get a list of repository tags from a project, sorted by name in reverse alphabetical order.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/tags</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param orderBy         return tags ordered by name or updated fields. Default is updated
-     * @param sortOrder       return tags sorted in asc or desc order. Default is desc
-     * @param search          return list of tags matching the search criteria
-     * @param itemsPerPage    the number of Project instances that will be fetched per page
-     * @return the Pager of tags for the specified project ID
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<Tag> getTags(
-            Object projectIdOrPath,
-            TagOrderBy orderBy,
-            SortOrder sortOrder,
-            String search,
-            int itemsPerPage) throws RelevantException {
-        Form formData = new GitLabApiForm().withParam("order_by", orderBy).withParam("sort", sortOrder)
-                .withParam("search", search);
-        return (new Pager<>(this, Tag.class, itemsPerPage, formData.asMap(), "projects",
-                getProjectIdOrPath(projectIdOrPath), "repository", "tags"));
-    }
-
-    /**
-     * Get a Stream of repository tags from a project, sorted by name in reverse alphabetical order.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/tags</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param orderBy         return tags ordered by name or updated fields. Default is updated
-     * @param sortOrder       return tags sorted in asc or desc order. Default is desc
-     * @param search          return list of tags matching the search criteria
-     * @return a Stream of tags for the specified project ID
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Tag> getTagsStream(Object projectIdOrPath, TagOrderBy orderBy, SortOrder sortOrder, String search)
-            throws RelevantException {
-        return (getTags(projectIdOrPath, orderBy, sortOrder, search, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a specific repository tag determined by its name.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/tags/:tagName</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param tagName         the name of the tag to fetch the info for
-     * @return a Tag instance with info on the specified tag
-     * @throws RelevantException if any exception occurs
-     */
-    public Tag getTag(Object projectIdOrPath, String tagName) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                null,
+    public Release createRelease(Object projectIdOrPath, String tagName, String releaseNotes) throws RelevantException {
+        Form formData = new GitLabApiForm().withParam("description", releaseNotes);
+        Response response = post(
+                Response.Status.CREATED,
+                formData,
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
                 "repository",
                 "tags",
-                urlEncode(tagName));
-        return (response.readEntity(Tag.class));
-    }
-
-    /**
-     * Get an Optional instance holding a Tag instance of a specific repository tag determined by its name.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/tags/:tagName</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param tagName         the name of the tag to fetch the info for
-     * @return an Optional instance with the specified project tag as the value
-     * @throws RelevantException if any exception occurs
-     */
-    public Optional<Tag> getOptionalTag(Object projectIdOrPath, String tagName) throws RelevantException {
-        try {
-            return (Optional.ofNullable(getTag(projectIdOrPath, tagName)));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
-        }
+                urlEncode(tagName),
+                "release");
+        return (response.readEntity(Release.class));
     }
 
     /**
@@ -404,57 +197,67 @@ public class TagsApi extends AbstractApi {
     }
 
     /**
-     * Add release notes to the existing git tag.
+     * Get an Optional instance holding a protected tag or wildcard protected tag.
      *
      * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/repository/tags/:tagName/release</code>
+     * <code>GitLab Endpoint: GET /projects/:id/protected_tags/:name</code>
      * </pre>
      *
      * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param tagName         the name of a tag
-     * @param releaseNotes    release notes with markdown support
-     * @return a Tag instance containing info on the newly created tag
+     * @param name            the name of the tag or wildcard
+     * @return an Optional instance with the specified protected tag as the value
      * @throws RelevantException if any exception occurs
      */
-    public Release createRelease(Object projectIdOrPath, String tagName, String releaseNotes) throws RelevantException {
-        Form formData = new GitLabApiForm().withParam("description", releaseNotes);
-        Response response = post(
-                Response.Status.CREATED,
-                formData,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "repository",
-                "tags",
-                urlEncode(tagName),
-                "release");
-        return (response.readEntity(Release.class));
+    public Optional<ProtectedTag> getOptionalProtectedTag(Object projectIdOrPath, String name)
+            throws RelevantException {
+        try {
+            return (Optional.ofNullable(getProtectedTag(projectIdOrPath, name)));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
+        }
     }
 
     /**
-     * Updates the release notes of a given release.
+     * Get an Optional instance holding a Tag instance of a specific repository tag determined by its name.
      *
      * <pre>
-     * <code>GitLab Endpoint: PUT /projects/:id/repository/tags/:tagName/release</code>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/tags/:tagName</code>
      * </pre>
      *
      * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param tagName         the name of a tag
-     * @param releaseNotes    release notes with markdown support
-     * @return a Tag instance containing info on the newly created tag
+     * @param tagName         the name of the tag to fetch the info for
+     * @return an Optional instance with the specified project tag as the value
      * @throws RelevantException if any exception occurs
      */
-    public Release updateRelease(Object projectIdOrPath, String tagName, String releaseNotes) throws RelevantException {
-        Form formData = new GitLabApiForm().withParam("description", releaseNotes);
-        Response response = putWithFormData(
+    public Optional<Tag> getOptionalTag(Object projectIdOrPath, String tagName) throws RelevantException {
+        try {
+            return (Optional.ofNullable(getTag(projectIdOrPath, tagName)));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
+        }
+    }
+
+    /**
+     * Gets a single protected tag or wildcard protected tag
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/protected_tags/:name</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param name            the name of the tag or wildcard
+     * @return a ProtectedTag instance with info on the specified protected tag
+     * @throws RelevantException if any exception occurs
+     */
+    public ProtectedTag getProtectedTag(Object projectIdOrPath, String name) throws RelevantException {
+        Response response = get(
                 Response.Status.OK,
-                formData,
+                null,
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
-                "repository",
-                "tags",
-                urlEncode(tagName),
-                "release");
-        return (response.readEntity(Release.class));
+                "protected_tags",
+                urlEncode(name));
+        return (response.readEntity(ProtectedTag.class));
     }
 
     /**
@@ -529,47 +332,202 @@ public class TagsApi extends AbstractApi {
     }
 
     /**
-     * Gets a single protected tag or wildcard protected tag
+     * Get a specific repository tag determined by its name.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/protected_tags/:name</code>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/tags/:tagName</code>
      * </pre>
      *
      * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param name            the name of the tag or wildcard
-     * @return a ProtectedTag instance with info on the specified protected tag
+     * @param tagName         the name of the tag to fetch the info for
+     * @return a Tag instance with info on the specified tag
      * @throws RelevantException if any exception occurs
      */
-    public ProtectedTag getProtectedTag(Object projectIdOrPath, String name) throws RelevantException {
+    public Tag getTag(Object projectIdOrPath, String tagName) throws RelevantException {
         Response response = get(
                 Response.Status.OK,
                 null,
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
-                "protected_tags",
-                urlEncode(name));
-        return (response.readEntity(ProtectedTag.class));
+                "repository",
+                "tags",
+                urlEncode(tagName));
+        return (response.readEntity(Tag.class));
     }
 
     /**
-     * Get an Optional instance holding a protected tag or wildcard protected tag.
+     * Get a list of repository tags from a project, sorted by name in reverse alphabetical order.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/protected_tags/:name</code>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/tags</code>
      * </pre>
      *
      * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param name            the name of the tag or wildcard
-     * @return an Optional instance with the specified protected tag as the value
+     * @return the list of tags for the specified project ID
      * @throws RelevantException if any exception occurs
      */
-    public Optional<ProtectedTag> getOptionalProtectedTag(Object projectIdOrPath, String name)
+    public List<Tag> getTags(Object projectIdOrPath) throws RelevantException {
+        return (getTags(projectIdOrPath, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a list of repository tags from a project, sorted by name in reverse alphabetical order and in the specified
+     * page range.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/tags</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param page            the page to get
+     * @param perPage         the number of Tag instances per page
+     * @return the list of tags for the specified project ID
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Tag> getTags(Object projectIdOrPath, int page, int perPage) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                getPageQueryParams(page, perPage),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "repository",
+                "tags");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Get a list of repository tags from a project, sorted by name in reverse alphabetical order.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/tags</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param itemsPerPage    the number of Project instances that will be fetched per page
+     * @return the Pager of tags for the specified project ID
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Tag> getTags(Object projectIdOrPath, int itemsPerPage) throws RelevantException {
+        return (new Pager<>(this, Tag.class, itemsPerPage, null, "projects", getProjectIdOrPath(projectIdOrPath),
+                "repository", "tags"));
+    }
+
+    /**
+     * Get a list of repository tags from a project, sorted by name in reverse alphabetical order.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/tags</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param orderBy         return tags ordered by name or updated fields. Default is updated
+     * @param sortOrder       return tags sorted in asc or desc order. Default is desc
+     * @param search          return list of tags matching the search criteria
+     * @return the list of tags for the specified project ID
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Tag> getTags(Object projectIdOrPath, TagOrderBy orderBy, SortOrder sortOrder, String search)
             throws RelevantException {
-        try {
-            return (Optional.ofNullable(getProtectedTag(projectIdOrPath, name)));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
-        }
+        return (getTags(projectIdOrPath, orderBy, sortOrder, search, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a list of repository tags from a project, sorted by name in reverse alphabetical order and in the specified
+     * page range.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/tags</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param orderBy         return tags ordered by name or updated fields. Default is updated
+     * @param sortOrder       return tags sorted in asc or desc order. Default is desc
+     * @param search          return list of tags matching the search criteria
+     * @param page            the page to get
+     * @param perPage         the number of Tag instances per page
+     * @return the list of tags for the specified project ID
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Tag> getTags(
+            Object projectIdOrPath,
+            TagOrderBy orderBy,
+            SortOrder sortOrder,
+            String search,
+            int page,
+            int perPage) throws RelevantException {
+        Form formData = new GitLabApiForm().withParam("order_by", orderBy).withParam("sort", sortOrder)
+                .withParam("search", search).withParam(PAGE_PARAM, page).withParam(PER_PAGE_PARAM, perPage);
+        Response response = get(
+                Response.Status.OK,
+                formData.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "repository",
+                "tags");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Get a list of repository tags from a project, sorted by name in reverse alphabetical order.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/tags</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param orderBy         return tags ordered by name or updated fields. Default is updated
+     * @param sortOrder       return tags sorted in asc or desc order. Default is desc
+     * @param search          return list of tags matching the search criteria
+     * @param itemsPerPage    the number of Project instances that will be fetched per page
+     * @return the Pager of tags for the specified project ID
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Tag> getTags(
+            Object projectIdOrPath,
+            TagOrderBy orderBy,
+            SortOrder sortOrder,
+            String search,
+            int itemsPerPage) throws RelevantException {
+        Form formData = new GitLabApiForm().withParam("order_by", orderBy).withParam("sort", sortOrder)
+                .withParam("search", search);
+        return (new Pager<>(this, Tag.class, itemsPerPage, formData.asMap(), "projects",
+                getProjectIdOrPath(projectIdOrPath), "repository", "tags"));
+    }
+
+    /**
+     * Get a Stream of repository tags from a project, sorted by name in reverse alphabetical order.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/tags</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @return a Stream of tags for the specified project ID
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Tag> getTagsStream(Object projectIdOrPath) throws RelevantException {
+        return (getTags(projectIdOrPath, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get a Stream of repository tags from a project, sorted by name in reverse alphabetical order.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/tags</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param orderBy         return tags ordered by name or updated fields. Default is updated
+     * @param sortOrder       return tags sorted in asc or desc order. Default is desc
+     * @param search          return list of tags matching the search criteria
+     * @return a Stream of tags for the specified project ID
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Tag> getTagsStream(Object projectIdOrPath, TagOrderBy orderBy, SortOrder sortOrder, String search)
+            throws RelevantException {
+        return (getTags(projectIdOrPath, orderBy, sortOrder, search, getDefaultPerPage()).stream());
     }
 
     /**
@@ -599,6 +557,21 @@ public class TagsApi extends AbstractApi {
     }
 
     /**
+     * Reads the contents of a File to a String.
+     *
+     * @param file the File instance to read the contents from
+     * @return the contents of file as a String
+     * @throws IOException if any errors occur while opening or reading the file
+     */
+    public static String readFileContents(File file) throws IOException {
+
+        try (Scanner in = new Scanner(file)) {
+            in.useDelimiter("\\Z");
+            return (in.next());
+        }
+    }
+
+    /**
      * Unprotects the given protected tag or wildcard protected tag.
      *
      * <pre>
@@ -617,6 +590,33 @@ public class TagsApi extends AbstractApi {
                 getProjectIdOrPath(projectIdOrPath),
                 "protected_tags",
                 urlEncode(name));
+    }
+
+    /**
+     * Updates the release notes of a given release.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: PUT /projects/:id/repository/tags/:tagName/release</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param tagName         the name of a tag
+     * @param releaseNotes    release notes with markdown support
+     * @return a Tag instance containing info on the newly created tag
+     * @throws RelevantException if any exception occurs
+     */
+    public Release updateRelease(Object projectIdOrPath, String tagName, String releaseNotes) throws RelevantException {
+        Form formData = new GitLabApiForm().withParam("description", releaseNotes);
+        Response response = putWithFormData(
+                Response.Status.OK,
+                formData,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "repository",
+                "tags",
+                urlEncode(tagName),
+                "release");
+        return (response.readEntity(Release.class));
     }
 
 }

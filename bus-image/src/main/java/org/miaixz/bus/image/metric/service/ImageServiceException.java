@@ -112,6 +112,24 @@ public class ImageServiceException extends IOException {
     }
 
     /**
+     * Gets the dataset.
+     *
+     * @return the dataset.
+     */
+    public Attributes getDataset() {
+        return data;
+    }
+
+    /**
+     * Gets the status.
+     *
+     * @return the status.
+     */
+    public int getStatus() {
+        return rsp.getInt(Tag.Status, 0);
+    }
+
+    /**
      * Executes the initial cause of operation.
      *
      * @param e the e.
@@ -128,55 +146,48 @@ public class ImageServiceException extends IOException {
     }
 
     /**
-     * Executes the value of operation.
+     * Executes the mk rsp operation.
      *
-     * @param result the result.
-     * @param attrs  the attrs.
+     * @param cmdField the cmd field.
+     * @param msgId    the msg id.
      * @return the operation result.
      */
-    public static ImageServiceException valueOf(ValidationResult result, Attributes attrs) {
-        if (result.hasNotAllowedAttributes())
-            return new ImageServiceException(Status.NoSuchAttribute, result.getErrorComment(), false)
-                    .setAttributeIdentifierList(result.tagsOfNotAllowedAttributes());
-        if (result.hasMissingAttributes())
-            return new ImageServiceException(Status.MissingAttribute, result.getErrorComment(), false)
-                    .setAttributeIdentifierList(result.tagsOfMissingAttributes());
-        if (result.hasMissingAttributeValues())
-            return new ImageServiceException(Status.MissingAttributeValue, result.getErrorComment(), false)
-                    .setDataset(new Attributes(attrs, result.tagsOfMissingAttributeValues()));
-        if (result.hasInvalidAttributeValues())
-            return new ImageServiceException(Status.InvalidAttributeValue, result.getErrorComment(), false)
-                    .setDataset(new Attributes(attrs, result.tagsOfInvalidAttributeValues()));
-        return null;
+    public Attributes mkRSP(int cmdField, int msgId) {
+        rsp.setInt(Tag.CommandField, VR.US, cmdField);
+        rsp.setInt(Tag.MessageIDBeingRespondedTo, VR.US, msgId);
+        return rsp;
     }
 
     /**
-     * Gets the status.
+     * Sets the action type id.
      *
-     * @return the status.
-     */
-    public int getStatus() {
-        return rsp.getInt(Tag.Status, 0);
-    }
-
-    /**
-     * Sets the status.
-     *
-     * @param status the status.
-     */
-    private void setStatus(int status) {
-        rsp.setInt(Tag.Status, VR.US, status);
-    }
-
-    /**
-     * Sets the uid.
-     *
-     * @param tag   the tag.
-     * @param value the value.
+     * @param val the val.
      * @return the operation result.
      */
-    public ImageServiceException setUID(int tag, String value) {
-        rsp.setString(tag, VR.UI, value);
+    public ImageServiceException setActionTypeID(int val) {
+        rsp.setInt(Tag.ActionTypeID, VR.US, val);
+        return this;
+    }
+
+    /**
+     * Sets the attribute identifier list.
+     *
+     * @param tags the tags.
+     * @return the operation result.
+     */
+    public ImageServiceException setAttributeIdentifierList(int... tags) {
+        rsp.setInt(Tag.AttributeIdentifierList, VR.AT, tags);
+        return this;
+    }
+
+    /**
+     * Sets the dataset.
+     *
+     * @param data the data.
+     * @return the operation result.
+     */
+    public ImageServiceException setDataset(Attributes data) {
+        this.data = data;
         return this;
     }
 
@@ -215,17 +226,6 @@ public class ImageServiceException extends IOException {
     }
 
     /**
-     * Sets the action type id.
-     *
-     * @param val the val.
-     * @return the operation result.
-     */
-    public ImageServiceException setActionTypeID(int val) {
-        rsp.setInt(Tag.ActionTypeID, VR.US, val);
-        return this;
-    }
-
-    /**
      * Sets the number of completed failed warning suboperations.
      *
      * @param completed the completed.
@@ -255,47 +255,47 @@ public class ImageServiceException extends IOException {
     }
 
     /**
-     * Sets the attribute identifier list.
+     * Sets the uid.
      *
-     * @param tags the tags.
+     * @param tag   the tag.
+     * @param value the value.
      * @return the operation result.
      */
-    public ImageServiceException setAttributeIdentifierList(int... tags) {
-        rsp.setInt(Tag.AttributeIdentifierList, VR.AT, tags);
+    public ImageServiceException setUID(int tag, String value) {
+        rsp.setString(tag, VR.UI, value);
         return this;
     }
 
     /**
-     * Executes the mk rsp operation.
+     * Executes the value of operation.
      *
-     * @param cmdField the cmd field.
-     * @param msgId    the msg id.
+     * @param result the result.
+     * @param attrs  the attrs.
      * @return the operation result.
      */
-    public Attributes mkRSP(int cmdField, int msgId) {
-        rsp.setInt(Tag.CommandField, VR.US, cmdField);
-        rsp.setInt(Tag.MessageIDBeingRespondedTo, VR.US, msgId);
-        return rsp;
+    public static ImageServiceException valueOf(ValidationResult result, Attributes attrs) {
+        if (result.hasNotAllowedAttributes())
+            return new ImageServiceException(Status.NoSuchAttribute, result.getErrorComment(), false)
+                    .setAttributeIdentifierList(result.tagsOfNotAllowedAttributes());
+        if (result.hasMissingAttributes())
+            return new ImageServiceException(Status.MissingAttribute, result.getErrorComment(), false)
+                    .setAttributeIdentifierList(result.tagsOfMissingAttributes());
+        if (result.hasMissingAttributeValues())
+            return new ImageServiceException(Status.MissingAttributeValue, result.getErrorComment(), false)
+                    .setDataset(new Attributes(attrs, result.tagsOfMissingAttributeValues()));
+        if (result.hasInvalidAttributeValues())
+            return new ImageServiceException(Status.InvalidAttributeValue, result.getErrorComment(), false)
+                    .setDataset(new Attributes(attrs, result.tagsOfInvalidAttributeValues()));
+        return null;
     }
 
     /**
-     * Gets the dataset.
+     * Sets the status.
      *
-     * @return the dataset.
+     * @param status the status.
      */
-    public Attributes getDataset() {
-        return data;
-    }
-
-    /**
-     * Sets the dataset.
-     *
-     * @param data the data.
-     * @return the operation result.
-     */
-    public ImageServiceException setDataset(Attributes data) {
-        this.data = data;
-        return this;
+    private void setStatus(int status) {
+        rsp.setInt(Tag.Status, VR.US, status);
     }
 
 }

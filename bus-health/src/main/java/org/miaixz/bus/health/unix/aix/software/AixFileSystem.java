@@ -75,10 +75,73 @@ public class AixFileSystem extends AbstractFileSystem {
     private static final java.util.regex.Pattern FS_PATTERN = java.util.regex.Pattern.compile("^(?:[\\w.]+:)?/");
 
     /**
+     * Cached kernel ceiling on file descriptors per process; failed reads are not retained.
+     */
+    private static volatile long openMax;
+
+    /**
      * Constructs a new AixFileSystem instance.
      */
     public AixFileSystem() {
         // No initialization required.
+    }
+
+    /**
+     * Returns the file stores.
+     *
+     * @param localOnly the local only
+     * @return the get file stores result
+     */
+    @Override
+    public List<OSFileStore> getFileStores(boolean localOnly) {
+        return getFileStoreMatching(null, localOnly);
+    }
+
+    /**
+     * Returns the max file descriptors.
+     *
+     * @return the get max file descriptors result
+     */
+    @Override
+    public long getMaxFileDescriptors() {
+        // AIX allocates its file table dynamically.
+        return 0L;
+    }
+
+    /**
+     * Returns the max file descriptors per process.
+     *
+     * @return the get max file descriptors per process result
+     */
+    @Override
+    public long getMaxFileDescriptorsPerProcess() {
+        long maximum = openMax;
+        if (maximum <= 0L) {
+            maximum = Parsing.parseLongOrDefault(Executor.getFirstAnswer("getconf OPEN_MAX"), 0L);
+            if (maximum > 0L) {
+                openMax = maximum;
+            }
+        }
+        return maximum;
+    }
+
+    /**
+     * Returns the open file descriptors.
+     *
+     * @return the get open file descriptors result
+     */
+    @Override
+    public long getOpenFileDescriptors() {
+        boolean header = false;
+        long openfiles = 0L;
+        for (String f : Executor.runNative("lsof -nl")) {
+            if (!header) {
+                header = f.startsWith("COMMAND");
+            } else {
+                openfiles++;
+            }
+        }
+        return openfiles;
     }
 
     /**
@@ -208,68 +271,5 @@ public class AixFileSystem extends AbstractFileSystem {
         }
         return fsList;
     }
-
-    /**
-     * Returns the file stores.
-     *
-     * @param localOnly the local only
-     * @return the get file stores result
-     */
-    @Override
-    public List<OSFileStore> getFileStores(boolean localOnly) {
-        return getFileStoreMatching(null, localOnly);
-    }
-
-    /**
-     * Returns the open file descriptors.
-     *
-     * @return the get open file descriptors result
-     */
-    @Override
-    public long getOpenFileDescriptors() {
-        boolean header = false;
-        long openfiles = 0L;
-        for (String f : Executor.runNative("lsof -nl")) {
-            if (!header) {
-                header = f.startsWith("COMMAND");
-            } else {
-                openfiles++;
-            }
-        }
-        return openfiles;
-    }
-
-    /**
-     * Returns the max file descriptors.
-     *
-     * @return the get max file descriptors result
-     */
-    @Override
-    public long getMaxFileDescriptors() {
-        // AIX allocates its file table dynamically.
-        return 0L;
-    }
-
-    /**
-     * Returns the max file descriptors per process.
-     *
-     * @return the get max file descriptors per process result
-     */
-    @Override
-    public long getMaxFileDescriptorsPerProcess() {
-        long maximum = openMax;
-        if (maximum <= 0L) {
-            maximum = Parsing.parseLongOrDefault(Executor.getFirstAnswer("getconf OPEN_MAX"), 0L);
-            if (maximum > 0L) {
-                openMax = maximum;
-            }
-        }
-        return maximum;
-    }
-
-    /**
-     * Cached kernel ceiling on file descriptors per process; failed reads are not retained.
-     */
-    private static volatile long openMax;
 
 }

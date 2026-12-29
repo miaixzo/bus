@@ -90,6 +90,124 @@ public class ListServiceLoader<S> extends AbstractServiceLoader<S> {
     }
 
     /**
+     * Gets the service instance by name, using a cache. Multiple calls will return the same service object.
+     *
+     * @param serviceName the fully qualified class name of the service.
+     * @return the service object, or {@code null} if not found.
+     */
+    @Override
+    public S getService(final String serviceName) {
+        return this.serviceCache.get(serviceName, () -> createService(serviceName));
+    }
+
+    /**
+     * Gets the implementation class for the service by name.
+     *
+     * @param serviceName the fully qualified class name of the service.
+     * @return the service class, or {@code null} if not found.
+     */
+    @Override
+    public Class<S> getServiceClass(final String serviceName) {
+        return ClassKit.loadClass(serviceName);
+    }
+
+    /**
+     * Returns a list of all service names.
+     *
+     * @return an unmodifiable list of service names.
+     */
+    @Override
+    public List<String> getServiceNames() {
+        return ListKit.view(this.serviceNames);
+    }
+
+    /**
+     * Returns an iterator over the services. The iterator will return the same service object for multiple calls.
+     *
+     * @return an iterator over the services.
+     */
+    @Override
+    public Iterator<S> iterator() {
+        return new Iterator<>() {
+
+            /**
+             * Iterator for service names.
+             */
+            private final Iterator<String> nameIter = serviceNames.iterator();
+
+            /**
+             * Returns {@code true} if there are more services to iterate over.
+             *
+             * @return {@code true} if there are more services, {@code false} otherwise.
+             */
+            @Override
+            public boolean hasNext() {
+                return nameIter.hasNext();
+            }
+
+            /**
+             * Returns the next service in the iteration.
+             *
+             * @return the next service.
+             */
+            @Override
+            public S next() {
+                return getService(nameIter.next());
+            }
+
+        };
+    }
+
+    /**
+     * Loads or reloads all services. This method parses all service resources with the same name.
+     */
+    @Override
+    public void load() {
+        final MultiResource resources = ResourceKit.getResources(pathPrefix + serviceClass.getName(), this.classLoader);
+        for (final Resource resource : resources) {
+            parse(resource);
+        }
+    }
+
+    /**
+     * Returns the number of services loaded.
+     *
+     * @return the number of services.
+     */
+    @Override
+    public int size() {
+        return this.serviceNames.size();
+    }
+
+    /**
+     * Gets the service at the specified index, using a cache. Multiple calls will return the same service object.
+     *
+     * @param index The index of the service.
+     * @return The service object.
+     */
+    public S getService(final int index) {
+        final String serviceClassName = this.serviceNames.get(index);
+        if (null == serviceClassName) {
+            return null;
+        }
+        return getService(serviceClassName);
+    }
+
+    /**
+     * Gets the implementation class for the service at the specified index.
+     *
+     * @param index The index of the service.
+     * @return The implementation class corresponding to the service name.
+     */
+    public Class<S> getServiceClass(final int index) {
+        final String serviceClassName = this.serviceNames.get(index);
+        if (StringKit.isBlank(serviceClassName)) {
+            return null;
+        }
+        return getServiceClass(serviceClassName);
+    }
+
+    /**
      * Creates a new {@code ListServiceLoader} with the default path prefix.
      *
      * @param <S>          The type of the service.
@@ -129,121 +247,49 @@ public class ListServiceLoader<S> extends AbstractServiceLoader<S> {
     }
 
     /**
-     * Loads or reloads all services. This method parses all service resources with the same name.
+     * Checks the syntax of a service provider class name.
+     *
+     * @param resource The resource being parsed.
+     * @param lineNo   The current line number.
+     * @param line     The line content.
      */
-    @Override
-    public void load() {
-        final MultiResource resources = ResourceKit.getResources(pathPrefix + serviceClass.getName(), this.classLoader);
-        for (final Resource resource : resources) {
-            parse(resource);
+    private void checkLine(final Resource resource, final int lineNo, final String line) {
+        if (StringKit.containsBlank(line)) {
+            fail(resource, lineNo, "Illegal configuration-file syntax");
         }
-    }
-
-    /**
-     * Returns the number of services loaded.
-     *
-     * @return the number of services.
-     */
-    @Override
-    public int size() {
-        return this.serviceNames.size();
-    }
-
-    /**
-     * Returns a list of all service names.
-     *
-     * @return an unmodifiable list of service names.
-     */
-    @Override
-    public List<String> getServiceNames() {
-        return ListKit.view(this.serviceNames);
-    }
-
-    /**
-     * Gets the implementation class for the service at the specified index.
-     *
-     * @param index The index of the service.
-     * @return The implementation class corresponding to the service name.
-     */
-    public Class<S> getServiceClass(final int index) {
-        final String serviceClassName = this.serviceNames.get(index);
-        if (StringKit.isBlank(serviceClassName)) {
-            return null;
+        int cp = line.codePointAt(0);
+        if (!Character.isJavaIdentifierStart(cp)) {
+            fail(resource, lineNo, "Illegal provider-class name: " + line);
         }
-        return getServiceClass(serviceClassName);
-    }
-
-    /**
-     * Gets the implementation class for the service by name.
-     *
-     * @param serviceName the fully qualified class name of the service.
-     * @return the service class, or {@code null} if not found.
-     */
-    @Override
-    public Class<S> getServiceClass(final String serviceName) {
-        return ClassKit.loadClass(serviceName);
-    }
-
-    /**
-     * Gets the service at the specified index, using a cache. Multiple calls will return the same service object.
-     *
-     * @param index The index of the service.
-     * @return The service object.
-     */
-    public S getService(final int index) {
-        final String serviceClassName = this.serviceNames.get(index);
-        if (null == serviceClassName) {
-            return null;
-        }
-        return getService(serviceClassName);
-    }
-
-    /**
-     * Gets the service instance by name, using a cache. Multiple calls will return the same service object.
-     *
-     * @param serviceName the fully qualified class name of the service.
-     * @return the service object, or {@code null} if not found.
-     */
-    @Override
-    public S getService(final String serviceName) {
-        return this.serviceCache.get(serviceName, () -> createService(serviceName));
-    }
-
-    /**
-     * Returns an iterator over the services. The iterator will return the same service object for multiple calls.
-     *
-     * @return an iterator over the services.
-     */
-    @Override
-    public Iterator<S> iterator() {
-        return new Iterator<>() {
-
-            /**
-             * Iterator for service names.
-             */
-            private final Iterator<String> nameIter = serviceNames.iterator();
-
-            /**
-             * Returns {@code true} if there are more services to iterate over.
-             *
-             * @return {@code true} if there are more services, {@code false} otherwise.
-             */
-            @Override
-            public boolean hasNext() {
-                return nameIter.hasNext();
+        final int n = line.length();
+        for (int i = Character.charCount(cp); i < n; i += Character.charCount(cp)) {
+            cp = line.codePointAt(i);
+            if (!Character.isJavaIdentifierPart(cp) && (cp != Symbol.C_DOT)) {
+                fail(resource, lineNo, "Illegal provider-class name: " + line);
             }
+        }
+    }
 
-            /**
-             * Returns the next service in the iteration.
-             *
-             * @return the next service.
-             */
-            @Override
-            public S next() {
-                return getService(nameIter.next());
-            }
+    /**
+     * Creates a new service instance without caching.
+     *
+     * @param serviceClassName The fully qualified class name of the service.
+     * @return The new service object.
+     */
+    private S createService(final String serviceClassName) {
+        return ReflectKit.newInstance(ClassKit.loadClass(serviceClassName));
+    }
 
-        };
+    /**
+     * Throws an {@link InternalException} with a formatted error message.
+     *
+     * @param resource The resource where the error occurred.
+     * @param lineNo   The line number of the error.
+     * @param msg      The error message.
+     */
+    private void fail(final Resource resource, final int lineNo, final String msg) {
+        throw new InternalException(
+                this.serviceClass + Symbol.COLON + resource.getUrl() + Symbol.COLON + lineNo + ": " + msg);
     }
 
     /**
@@ -290,52 +336,6 @@ public class ListServiceLoader<S> extends AbstractServiceLoader<S> {
             }
         }
         return lineNo + 1;
-    }
-
-    /**
-     * Checks the syntax of a service provider class name.
-     *
-     * @param resource The resource being parsed.
-     * @param lineNo   The current line number.
-     * @param line     The line content.
-     */
-    private void checkLine(final Resource resource, final int lineNo, final String line) {
-        if (StringKit.containsBlank(line)) {
-            fail(resource, lineNo, "Illegal configuration-file syntax");
-        }
-        int cp = line.codePointAt(0);
-        if (!Character.isJavaIdentifierStart(cp)) {
-            fail(resource, lineNo, "Illegal provider-class name: " + line);
-        }
-        final int n = line.length();
-        for (int i = Character.charCount(cp); i < n; i += Character.charCount(cp)) {
-            cp = line.codePointAt(i);
-            if (!Character.isJavaIdentifierPart(cp) && (cp != Symbol.C_DOT)) {
-                fail(resource, lineNo, "Illegal provider-class name: " + line);
-            }
-        }
-    }
-
-    /**
-     * Throws an {@link InternalException} with a formatted error message.
-     *
-     * @param resource The resource where the error occurred.
-     * @param lineNo   The line number of the error.
-     * @param msg      The error message.
-     */
-    private void fail(final Resource resource, final int lineNo, final String msg) {
-        throw new InternalException(
-                this.serviceClass + Symbol.COLON + resource.getUrl() + Symbol.COLON + lineNo + ": " + msg);
-    }
-
-    /**
-     * Creates a new service instance without caching.
-     *
-     * @param serviceClassName The fully qualified class name of the service.
-     * @return The new service object.
-     */
-    private S createService(final String serviceClassName) {
-        return ReflectKit.newInstance(ClassKit.loadClass(serviceClassName));
     }
 
 }

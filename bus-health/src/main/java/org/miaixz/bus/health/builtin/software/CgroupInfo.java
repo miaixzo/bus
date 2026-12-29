@@ -54,21 +54,12 @@ public interface CgroupInfo {
     double UNLIMITED_CPUS = -1.0d;
 
     /**
-     * Returns whether the current process is running in a containerized environment.
+     * Returns the CPU period for the cgroup in microseconds.
      *
-     * @return {@code true} if running in a containerized environment, {@code false} otherwise
+     * @return the CPU period in microseconds, or {@link #DEFAULT_CPU_PERIOD} when not explicitly set
      */
-    default boolean isContainerized() {
-        return false;
-    }
-
-    /**
-     * Returns the cgroup version being used.
-     *
-     * @return {@code 1} for cgroup v1, {@code 2} for cgroup v2, or {@code 0} if not in a cgroup
-     */
-    default int getVersion() {
-        return 0;
+    default long getCpuPeriod() {
+        return DEFAULT_CPU_PERIOD;
     }
 
     /**
@@ -78,15 +69,6 @@ public interface CgroupInfo {
      */
     default long getCpuQuota() {
         return UNLIMITED;
-    }
-
-    /**
-     * Returns the CPU period for the cgroup in microseconds.
-     *
-     * @return the CPU period in microseconds, or {@link #DEFAULT_CPU_PERIOD} when not explicitly set
-     */
-    default long getCpuPeriod() {
-        return DEFAULT_CPU_PERIOD;
     }
 
     /**
@@ -131,6 +113,15 @@ public interface CgroupInfo {
     }
 
     /**
+     * Returns the current number of PIDs in the cgroup.
+     *
+     * @return the current PID count
+     */
+    default long getPidCurrent() {
+        return 0L;
+    }
+
+    /**
      * Returns the maximum number of PIDs allowed in the cgroup.
      *
      * @return the PID limit, or {@link #UNLIMITED} if unlimited
@@ -140,12 +131,21 @@ public interface CgroupInfo {
     }
 
     /**
-     * Returns the current number of PIDs in the cgroup.
+     * Returns the cgroup version being used.
      *
-     * @return the current PID count
+     * @return {@code 1} for cgroup v1, {@code 2} for cgroup v2, or {@code 0} if not in a cgroup
      */
-    default long getPidCurrent() {
-        return 0L;
+    default int getVersion() {
+        return 0;
+    }
+
+    /**
+     * Returns whether the current process is running in a containerized environment.
+     *
+     * @return {@code true} if running in a containerized environment, {@code false} otherwise
+     */
+    default boolean isContainerized() {
+        return false;
     }
 
 }

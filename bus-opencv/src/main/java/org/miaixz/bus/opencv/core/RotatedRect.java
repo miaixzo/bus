@@ -81,47 +81,6 @@ public class RotatedRect {
     }
 
     /**
-     * Updates this object from the supplied values.
-     *
-     * @param vals center, dimensions and angle in the order center.x, center.y, width, height, angle; null or missing
-     *             entries are interpreted as zero
-     */
-    public void set(double[] vals) {
-        if (vals != null) {
-            center.x = vals.length > 0 ? (double) vals[0] : 0;
-            center.y = vals.length > 1 ? (double) vals[1] : 0;
-            size.width = vals.length > 2 ? (double) vals[2] : 0;
-            size.height = vals.length > 3 ? (double) vals[3] : 0;
-            angle = vals.length > 4 ? (double) vals[4] : 0;
-        } else {
-            center.x = 0;
-            center.y = 0;
-            size.width = 0;
-            size.height = 0;
-            angle = 0;
-        }
-    }
-
-    /**
-     * Writes the four vertices of the rotated rectangle into the supplied array.
-     *
-     * @param pt array of length at least four that receives the rectangle vertices
-     */
-    public void points(Point pt[]) {
-        double _angle = angle * Math.PI / 180.0;
-        double b = (double) Math.cos(_angle) * 0.5f;
-        double a = (double) Math.sin(_angle) * 0.5f;
-
-        pt[0] = new Point(center.x - a * size.height - b * size.width, center.y + b * size.height - a * size.width);
-
-        pt[1] = new Point(center.x + a * size.height - b * size.width, center.y - b * size.height - a * size.width);
-
-        pt[2] = new Point(2 * center.x - pt[0].x, 2 * center.y - pt[0].y);
-
-        pt[3] = new Point(2 * center.x - pt[1].x, 2 * center.y - pt[1].y);
-    }
-
-    /**
      * Returns the enclosing axis-aligned rectangle with integer coordinates.
      *
      * @return the smallest integer-coordinate axis-aligned rectangle containing all four vertices
@@ -148,6 +107,22 @@ public class RotatedRect {
     }
 
     /**
+     * Compares this value with another object for value equality.
+     *
+     * @param obj object to compare, including null or a different Java type
+     * @return true if the objects have equal values; false otherwise
+     */
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj)
+            return true;
+        if (!(obj instanceof RotatedRect))
+            return false;
+        RotatedRect it = (RotatedRect) obj;
+        return center.equals(it.center) && size.equals(it.size) && angle == it.angle;
+    }
+
+    /**
      * Returns a hash code derived from this object's value.
      *
      * @return a hash derived from the fields used by this class's equality comparison
@@ -171,19 +146,44 @@ public class RotatedRect {
     }
 
     /**
-     * Compares this value with another object for value equality.
+     * Writes the four vertices of the rotated rectangle into the supplied array.
      *
-     * @param obj object to compare, including null or a different Java type
-     * @return true if the objects have equal values; false otherwise
+     * @param pt array of length at least four that receives the rectangle vertices
      */
-    @Override
-    public boolean equals(Object obj) {
-        if (this == obj)
-            return true;
-        if (!(obj instanceof RotatedRect))
-            return false;
-        RotatedRect it = (RotatedRect) obj;
-        return center.equals(it.center) && size.equals(it.size) && angle == it.angle;
+    public void points(Point pt[]) {
+        double _angle = angle * Math.PI / 180.0;
+        double b = (double) Math.cos(_angle) * 0.5f;
+        double a = (double) Math.sin(_angle) * 0.5f;
+
+        pt[0] = new Point(center.x - a * size.height - b * size.width, center.y + b * size.height - a * size.width);
+
+        pt[1] = new Point(center.x + a * size.height - b * size.width, center.y - b * size.height - a * size.width);
+
+        pt[2] = new Point(2 * center.x - pt[0].x, 2 * center.y - pt[0].y);
+
+        pt[3] = new Point(2 * center.x - pt[1].x, 2 * center.y - pt[1].y);
+    }
+
+    /**
+     * Updates this object from the supplied values.
+     *
+     * @param vals center, dimensions and angle in the order center.x, center.y, width, height, angle; null or missing
+     *             entries are interpreted as zero
+     */
+    public void set(double[] vals) {
+        if (vals != null) {
+            center.x = vals.length > 0 ? (double) vals[0] : 0;
+            center.y = vals.length > 1 ? (double) vals[1] : 0;
+            size.width = vals.length > 2 ? (double) vals[2] : 0;
+            size.height = vals.length > 3 ? (double) vals[3] : 0;
+            angle = vals.length > 4 ? (double) vals[4] : 0;
+        } else {
+            center.x = 0;
+            center.y = 0;
+            size.width = 0;
+            size.height = 0;
+            angle = 0;
+        }
     }
 
     /**

@@ -88,16 +88,6 @@ public class PercentCodec implements Encoder<byte[], byte[]>, Serializable {
     }
 
     /**
-     * Checks if the given character is considered a safe character by this codec. Safe characters are not encoded.
-     *
-     * @param c The character to check.
-     * @return {@code true} if the character is safe, {@code false} otherwise.
-     */
-    public boolean isSafe(final char c) {
-        return this.safeCharacters.get(c);
-    }
-
-    /**
      * Encodes a byte array using percent-encoding. Each byte is processed, and if it's not a safe character (or a space
      * to be encoded as '+'), it's converted to its percent-encoded form (%HH).
      *
@@ -167,6 +157,16 @@ public class PercentCodec implements Encoder<byte[], byte[]>, Serializable {
     }
 
     /**
+     * Checks if the given character is considered a safe character by this codec. Safe characters are not encoded.
+     *
+     * @param c The character to check.
+     * @return {@code true} if the character is safe, {@code false} otherwise.
+     */
+    public boolean isSafe(final char c) {
+        return this.safeCharacters.get(c);
+    }
+
+    /**
      * Encodes a single byte into the provided {@link ByteBuffer}. If the byte represents a safe character or a space to
      * be encoded as '+', it's written directly. Otherwise, it's written as its percent-encoded form (%HH).
      *
@@ -211,31 +211,13 @@ public class PercentCodec implements Encoder<byte[], byte[]>, Serializable {
         }
 
         /**
-         * Creates a new {@code Builder} instance by copying the safe characters from an existing {@link PercentCodec}.
+         * Builds and returns the configured {@link PercentCodec} instance.
          *
-         * @param codec The existing {@link PercentCodec} to copy safe characters from.
-         * @return A new {@code Builder} instance.
+         * @return A new {@link PercentCodec} instance with the configured settings.
          */
-        public static Builder of(final PercentCodec codec) {
-            return new Builder(new PercentCodec((BitSet) codec.safeCharacters.clone()));
-        }
-
-        /**
-         * Creates a new {@code Builder} instance, initializing its safe characters with those present in the given
-         * character sequence.
-         *
-         * @param chars The character sequence whose characters will be marked as safe. Must not be null.
-         * @return A new {@code Builder} instance.
-         * @throws NullPointerException if {@code chars} is null.
-         */
-        public static Builder of(final CharSequence chars) {
-            Assert.notNull(chars, "chars must not be null");
-            final Builder builder = of(new PercentCodec());
-            final int length = chars.length();
-            for (int i = 0; i < length; i++) {
-                builder.addSafe(chars.charAt(i));
-            }
-            return builder;
+        @Override
+        public PercentCodec build() {
+            return codec;
         }
 
         /**
@@ -265,15 +247,31 @@ public class PercentCodec implements Encoder<byte[], byte[]>, Serializable {
         }
 
         /**
-         * Removes a single character from the set of safe characters. Characters removed from the safe set will be
-         * subject to percent-encoding.
+         * Creates a new {@code Builder} instance by copying the safe characters from an existing {@link PercentCodec}.
          *
-         * @param c The character to remove from safe characters.
-         * @return This {@code Builder} instance for method chaining.
+         * @param codec The existing {@link PercentCodec} to copy safe characters from.
+         * @return A new {@code Builder} instance.
          */
-        public Builder removeSafe(final char c) {
-            codec.safeCharacters.clear(c);
-            return this;
+        public static Builder of(final PercentCodec codec) {
+            return new Builder(new PercentCodec((BitSet) codec.safeCharacters.clone()));
+        }
+
+        /**
+         * Creates a new {@code Builder} instance, initializing its safe characters with those present in the given
+         * character sequence.
+         *
+         * @param chars The character sequence whose characters will be marked as safe. Must not be null.
+         * @return A new {@code Builder} instance.
+         * @throws NullPointerException if {@code chars} is null.
+         */
+        public static Builder of(final CharSequence chars) {
+            Assert.notNull(chars, "chars must not be null");
+            final Builder builder = of(new PercentCodec());
+            final int length = chars.length();
+            for (int i = 0; i < length; i++) {
+                builder.addSafe(chars.charAt(i));
+            }
+            return builder;
         }
 
         /**
@@ -290,6 +288,18 @@ public class PercentCodec implements Encoder<byte[], byte[]>, Serializable {
         }
 
         /**
+         * Removes a single character from the set of safe characters. Characters removed from the safe set will be
+         * subject to percent-encoding.
+         *
+         * @param c The character to remove from safe characters.
+         * @return This {@code Builder} instance for method chaining.
+         */
+        public Builder removeSafe(final char c) {
+            codec.safeCharacters.clear(c);
+            return this;
+        }
+
+        /**
          * Sets whether spaces should be encoded as '+' or '%20'. If {@code true}, spaces are encoded as "+". This is
          * typically used in "application/x-www-form-urlencoded". If {@code false}, spaces are encoded as "%20". This is
          * generally used in the Query part of URLs (RFC3986 specification).
@@ -300,16 +310,6 @@ public class PercentCodec implements Encoder<byte[], byte[]>, Serializable {
         public Builder setEncodeSpaceAsPlus(final boolean encodeSpaceAsPlus) {
             codec.encodeSpaceAsPlus = encodeSpaceAsPlus;
             return this;
-        }
-
-        /**
-         * Builds and returns the configured {@link PercentCodec} instance.
-         *
-         * @return A new {@link PercentCodec} instance with the configured settings.
-         */
-        @Override
-        public PercentCodec build() {
-            return codec;
         }
 
     }

@@ -58,25 +58,12 @@ public class VolumeDouble extends Volume<Double> {
     }
 
     /**
-     * Gets the linear value.
+     * Executes the copy data operation.
      *
-     * @param index the index.
-     * @return the linear value.
+     * @return the operation result.
      */
-    @Override
-    public Double getLinearValue(long index) {
-        return data[checkedArrayIndex(index)];
-    }
-
-    /**
-     * Sets the linear value.
-     *
-     * @param index the index.
-     * @param value the value.
-     */
-    @Override
-    public void setLinearValue(long index, Double value) {
-        data[checkedArrayIndex(index)] = value;
+    public double[] copyData() {
+        return data.clone();
     }
 
     /**
@@ -90,13 +77,14 @@ public class VolumeDouble extends Volume<Double> {
     }
 
     /**
-     * Executes the native minimum operation.
+     * Gets the linear value.
      *
-     * @return the operation result.
+     * @param index the index.
+     * @return the linear value.
      */
     @Override
-    public Number nativeMinimum() {
-        return -Double.MAX_VALUE;
+    public Double getLinearValue(long index) {
+        return data[checkedArrayIndex(index)];
     }
 
     /**
@@ -110,12 +98,24 @@ public class VolumeDouble extends Volume<Double> {
     }
 
     /**
-     * Executes the copy data operation.
+     * Executes the native minimum operation.
      *
      * @return the operation result.
      */
-    public double[] copyData() {
-        return data.clone();
+    @Override
+    public Number nativeMinimum() {
+        return -Double.MAX_VALUE;
+    }
+
+    /**
+     * Sets the linear value.
+     *
+     * @param index the index.
+     * @param value the value.
+     */
+    @Override
+    public void setLinearValue(long index, Double value) {
+        data[checkedArrayIndex(index)] = value;
     }
 
 }

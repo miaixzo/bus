@@ -74,23 +74,13 @@ public class ChannelSink implements Sink {
     }
 
     /**
-     * Writes bytes from {@code source} to the channel.
+     * Closes the channel.
      *
-     * @param source    the source buffer
-     * @param byteCount the number of bytes to write
      * @throws IOException if an I/O error occurs
      */
     @Override
-    public void write(Buffer source, long byteCount) throws IOException {
-        if (source == null) {
-            throw new IllegalArgumentException("source == null");
-        }
-        IoKit.checkOffsetAndCount(source.size, 0, byteCount);
-        if (channel instanceof GatheringByteChannel gatheringChannel) {
-            writeGathering(gatheringChannel, source, byteCount);
-        } else {
-            writeSingle(source, byteCount);
-        }
+    public void close() throws IOException {
+        channel.close();
     }
 
     /**
@@ -99,16 +89,6 @@ public class ChannelSink implements Sink {
     @Override
     public void flush() {
         // No generic channel flush operation exists.
-    }
-
-    /**
-     * Closes the channel.
-     *
-     * @throws IOException if an I/O error occurs
-     */
-    @Override
-    public void close() throws IOException {
-        channel.close();
     }
 
     /**
@@ -129,6 +109,37 @@ public class ChannelSink implements Sink {
     @Override
     public String toString() {
         return "sink(" + channel + Symbol.PARENTHESE_RIGHT;
+    }
+
+    /**
+     * Writes bytes from {@code source} to the channel.
+     *
+     * @param source    the source buffer
+     * @param byteCount the number of bytes to write
+     * @throws IOException if an I/O error occurs
+     */
+    @Override
+    public void write(Buffer source, long byteCount) throws IOException {
+        if (source == null) {
+            throw new IllegalArgumentException("source == null");
+        }
+        IoKit.checkOffsetAndCount(source.size, 0, byteCount);
+        if (channel instanceof GatheringByteChannel gatheringChannel) {
+            writeGathering(gatheringChannel, source, byteCount);
+        } else {
+            writeSingle(source, byteCount);
+        }
+    }
+
+    /**
+     * Clears retained NIO views to avoid keeping old segments reachable.
+     *
+     * @param count the number of entries to clear
+     */
+    private void clearBuffers(int count) {
+        for (int i = 0; i < count; i++) {
+            buffers[i] = null;
+        }
     }
 
     /**
@@ -171,17 +182,6 @@ public class ChannelSink implements Sink {
             }
             source.skip(written);
             byteCount -= written;
-        }
-    }
-
-    /**
-     * Clears retained NIO views to avoid keeping old segments reachable.
-     *
-     * @param count the number of entries to clear
-     */
-    private void clearBuffers(int count) {
-        for (int i = 0; i < count; i++) {
-            buffers[i] = null;
         }
     }
 

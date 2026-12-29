@@ -154,6 +154,34 @@ public class GenericTypeResolver {
     }
 
     /**
+     * Resolves the actual class of a field's type by calling {@code resolveTypeToClass} after generic resolution.
+     *
+     * @param field   The field whose type needs resolution.
+     * @param srcType The source type (the class containing the field, possibly parameterized).
+     * @return The actual concrete {@code Class} of the field's type.
+     */
+    public static Class<?> resolveFieldClass(Field field, Type srcType) {
+        Type fieldType = field.getGenericType();
+        Class<?> declaringClass = field.getDeclaringClass();
+        // 1. Resolve generics
+        Type type = resolveType(fieldType, srcType, declaringClass);
+        // 2. Convert resolved Type to Class
+        return resolveTypeToClass(type);
+    }
+
+    /**
+     * Resolves the generic type of a field to its actual concrete type based on the source type context.
+     *
+     * @param field   The field whose type needs resolution.
+     * @param srcType The source type (the class containing the field, possibly parameterized).
+     * @return The actual resolved {@code Type} of the field.
+     */
+    public static Type resolveFieldType(Field field, Type srcType) {
+        return RESOLVED_FIELD_TYPE_CACHE.computeIfAbsent(field, key -> new ConcurrentHashMap<>())
+                .computeIfAbsent(srcType, key -> resolveType(field.getGenericType(), key, field.getDeclaringClass()));
+    }
+
+    /**
      * Resolves the generic types of a mapper interface (and its super-interfaces) to find the actual type arguments
      * provided by the implementation.
      *
@@ -204,95 +232,6 @@ public class GenericTypeResolver {
     }
 
     /**
-     * Resolves the generic type of a field to its actual concrete type based on the source type context.
-     *
-     * @param field   The field whose type needs resolution.
-     * @param srcType The source type (the class containing the field, possibly parameterized).
-     * @return The actual resolved {@code Type} of the field.
-     */
-    public static Type resolveFieldType(Field field, Type srcType) {
-        return RESOLVED_FIELD_TYPE_CACHE.computeIfAbsent(field, key -> new ConcurrentHashMap<>())
-                .computeIfAbsent(srcType, key -> resolveType(field.getGenericType(), key, field.getDeclaringClass()));
-    }
-
-    /**
-     * Resolves the actual class of a field's type by calling {@code resolveTypeToClass} after generic resolution.
-     *
-     * @param field   The field whose type needs resolution.
-     * @param srcType The source type (the class containing the field, possibly parameterized).
-     * @return The actual concrete {@code Class} of the field's type.
-     */
-    public static Class<?> resolveFieldClass(Field field, Type srcType) {
-        Type fieldType = field.getGenericType();
-        Class<?> declaringClass = field.getDeclaringClass();
-        // 1. Resolve generics
-        Type type = resolveType(fieldType, srcType, declaringClass);
-        // 2. Convert resolved Type to Class
-        return resolveTypeToClass(type);
-    }
-
-    /**
-     * Converts a {@link Type} (which can be a Class, ParameterizedType, TypeVariable, or GenericArrayType) to its
-     * corresponding raw {@link Class}.
-     *
-     * @param type The type to convert.
-     * @return The corresponding raw class. Returns {@code Object.class} if the resolution fails or is ambiguous.
-     */
-    public static Class<?> resolveTypeToClass(Type type) {
-        return resolveTypeToClass(type, new HashSet<>());
-    }
-
-    /**
-     * Converts a type to its raw class while preventing recursive bounds from overflowing the stack.
-     *
-     * @param type     the type to convert
-     * @param visiting types on the current resolution path, used to detect recursive bounds
-     * @return the raw class, or {@code Object.class} for a cycle or an unsupported type
-     */
-    private static Class<?> resolveTypeToClass(Type type, Set<Type> visiting) {
-        if (!visiting.add(type)) {
-            return Object.class;
-        }
-        try {
-            if (type instanceof Class<?>) {
-                return (Class<?>) type;
-            } else if (type instanceof ParameterizedType) {
-                return resolveTypeToClass(((ParameterizedType) type).getRawType(), visiting);
-            } else if (type instanceof TypeVariable<?>) {
-                Type[] bounds = ((TypeVariable<?>) type).getBounds();
-                return bounds.length == 0 ? Object.class : resolveTypeToClass(bounds[0], visiting);
-            } else if (type instanceof WildcardType) {
-                return resolveTypeToClass(((WildcardType) type).getUpperBounds()[0], visiting);
-            } else if (type instanceof GenericArrayType) {
-                return Array.newInstance(
-                        resolveTypeToClass(((GenericArrayType) type).getGenericComponentType(), visiting),
-                        0).getClass();
-            }
-            return Object.class;
-        } finally {
-            visiting.remove(type);
-        }
-    }
-
-    /**
-     * Resolves the generic return type of a method to its actual concrete type based on the source type context.
-     *
-     * @param method  The method whose return type needs resolution.
-     * @param srcType The source type (the class where the method is declared, possibly parameterized).
-     * @return The actual resolved {@code Type} of the method's return value.
-     */
-    public static Type resolveReturnType(Method method, Type srcType) {
-        // Use nested maps for zero-allocation lookups
-        return RESOLVED_RETURN_TYPE_CACHE.computeIfAbsent(method, k -> new ConcurrentHashMap<>())
-                .computeIfAbsent(srcType, k -> {
-                    Type returnType = method.getGenericReturnType();
-                    Class<?> declaringClass = method.getDeclaringClass();
-                    // Delegate to the core type resolution method
-                    return resolveType(returnType, srcType, declaringClass);
-                });
-    }
-
-    /**
      * Resolves the generic parameter types of a method to their actual concrete types based on the source type context.
      *
      * @param method  The method whose parameter types need resolution.
@@ -315,6 +254,24 @@ public class GenericTypeResolver {
     }
 
     /**
+     * Resolves the generic return type of a method to its actual concrete type based on the source type context.
+     *
+     * @param method  The method whose return type needs resolution.
+     * @param srcType The source type (the class where the method is declared, possibly parameterized).
+     * @return The actual resolved {@code Type} of the method's return value.
+     */
+    public static Type resolveReturnType(Method method, Type srcType) {
+        // Use nested maps for zero-allocation lookups
+        return RESOLVED_RETURN_TYPE_CACHE.computeIfAbsent(method, k -> new ConcurrentHashMap<>())
+                .computeIfAbsent(srcType, k -> {
+                    Type returnType = method.getGenericReturnType();
+                    Class<?> declaringClass = method.getDeclaringClass();
+                    // Delegate to the core type resolution method
+                    return resolveType(returnType, srcType, declaringClass);
+                });
+    }
+
+    /**
      * Resolves a generic type against bindings collected from the complete source hierarchy, including method-level
      * upper bounds and nested type arguments.
      *
@@ -331,6 +288,17 @@ public class GenericTypeResolver {
         Map<TypeVariable<?>, Type> bindings = new HashMap<>();
         collectBindings(srcType, bindings, new HashSet<>());
         return substitute(type, bindings, new HashSet<>(), true);
+    }
+
+    /**
+     * Converts a {@link Type} (which can be a Class, ParameterizedType, TypeVariable, or GenericArrayType) to its
+     * corresponding raw {@link Class}.
+     *
+     * @param type The type to convert.
+     * @return The corresponding raw class. Returns {@code Object.class} if the resolution fails or is ambiguous.
+     */
+    public static Class<?> resolveTypeToClass(Type type) {
+        return resolveTypeToClass(type, new HashSet<>());
     }
 
     /**
@@ -370,6 +338,38 @@ public class GenericTypeResolver {
         }
         for (Type parent : raw.getGenericInterfaces()) {
             collectBindings(parent, bindings, visited);
+        }
+    }
+
+    /**
+     * Converts a type to its raw class while preventing recursive bounds from overflowing the stack.
+     *
+     * @param type     the type to convert
+     * @param visiting types on the current resolution path, used to detect recursive bounds
+     * @return the raw class, or {@code Object.class} for a cycle or an unsupported type
+     */
+    private static Class<?> resolveTypeToClass(Type type, Set<Type> visiting) {
+        if (!visiting.add(type)) {
+            return Object.class;
+        }
+        try {
+            if (type instanceof Class<?>) {
+                return (Class<?>) type;
+            } else if (type instanceof ParameterizedType) {
+                return resolveTypeToClass(((ParameterizedType) type).getRawType(), visiting);
+            } else if (type instanceof TypeVariable<?>) {
+                Type[] bounds = ((TypeVariable<?>) type).getBounds();
+                return bounds.length == 0 ? Object.class : resolveTypeToClass(bounds[0], visiting);
+            } else if (type instanceof WildcardType) {
+                return resolveTypeToClass(((WildcardType) type).getUpperBounds()[0], visiting);
+            } else if (type instanceof GenericArrayType) {
+                return Array.newInstance(
+                        resolveTypeToClass(((GenericArrayType) type).getGenericComponentType(), visiting),
+                        0).getClass();
+            }
+            return Object.class;
+        } finally {
+            visiting.remove(type);
         }
     }
 

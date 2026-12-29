@@ -96,52 +96,6 @@ public class FabricMeter {
     }
 
     /**
-     * Creates a meter using the system clock.
-     *
-     * @return empty meter using the system clock
-     */
-    public static FabricMeter create() {
-        return new FabricMeter(Clock.system());
-    }
-
-    /**
-     * Creates a meter using an explicit runtime clock.
-     *
-     * @param clock clock used by operation timers
-     * @return empty meter using the supplied clock
-     * @throws IllegalArgumentException if {@code clock} is {@code null}
-     */
-    public static FabricMeter create(final Clock clock) {
-        return new FabricMeter(clock);
-    }
-
-    /**
-     * Validates a metric name.
-     *
-     * @param name metric name to validate without trimming or other normalization
-     * @return unchanged non-blank, single-line metric name
-     * @throws ValidateException if {@code name} is blank or contains a carriage return or line feed
-     */
-    private static String validateName(final String name) {
-        final String checked = Assert
-                .notBlank(name, () -> new ValidateException("Metric name must be non-blank and single-line"));
-        Assert.isFalse(
-                StringKit.containsAny(checked, Symbol.C_CR, Symbol.C_LF),
-                () -> new ValidateException("Metric name must be non-blank and single-line"));
-        return checked;
-    }
-
-    /**
-     * Increments a counter by one.
-     *
-     * @param name non-blank, single-line dynamic counter name
-     * @throws ValidateException if {@code name} is blank or multi-line
-     */
-    public void increment(final String name) {
-        add(name, 1);
-    }
-
-    /**
      * Adds a delta to a counter.
      *
      * @param name  non-blank, single-line dynamic counter name
@@ -150,16 +104,6 @@ public class FabricMeter {
      */
     public void add(final String name, final long delta) {
         counters.computeIfAbsent(validateName(name), key -> new LongAdder()).add(delta);
-    }
-
-    /**
-     * Increments a preallocated fixed counter by one without a map lookup or update-path allocation.
-     *
-     * @param counter preallocated counter descriptor to increment
-     * @throws ValidateException if {@code counter} is {@code null}
-     */
-    public void incrementCounter(final Counter counter) {
-        addCounter(counter, 1L);
     }
 
     /**
@@ -205,18 +149,43 @@ public class FabricMeter {
     }
 
     /**
-     * Records a duration.
+     * Creates a meter using the system clock.
      *
-     * @param name     non-blank, single-line timing name
-     * @param duration non-negative duration recorded as nanoseconds
-     * @throws ValidateException   if {@code name} is invalid or {@code duration} is null or negative
-     * @throws ArithmeticException if the duration cannot be represented in nanoseconds
+     * @return empty meter using the system clock
      */
-    public void timing(final String name, final Duration duration) {
-        final Duration checked = Assert
-                .notNull(duration, () -> new ValidateException("Duration must be non-null and non-negative"));
-        Assert.isFalse(checked.isNegative(), () -> new ValidateException("Duration must be non-null and non-negative"));
-        timings.computeIfAbsent(validateName(name), key -> new Timing()).record(checked.toNanos());
+    public static FabricMeter create() {
+        return new FabricMeter(Clock.system());
+    }
+
+    /**
+     * Creates a meter using an explicit runtime clock.
+     *
+     * @param clock clock used by operation timers
+     * @return empty meter using the supplied clock
+     * @throws IllegalArgumentException if {@code clock} is {@code null}
+     */
+    public static FabricMeter create(final Clock clock) {
+        return new FabricMeter(clock);
+    }
+
+    /**
+     * Increments a counter by one.
+     *
+     * @param name non-blank, single-line dynamic counter name
+     * @throws ValidateException if {@code name} is blank or multi-line
+     */
+    public void increment(final String name) {
+        add(name, 1);
+    }
+
+    /**
+     * Increments a preallocated fixed counter by one without a map lookup or update-path allocation.
+     *
+     * @param counter preallocated counter descriptor to increment
+     * @throws ValidateException if {@code counter} is {@code null}
+     */
+    public void incrementCounter(final Counter counter) {
+        addCounter(counter, 1L);
     }
 
     /**
@@ -258,6 +227,21 @@ public class FabricMeter {
     }
 
     /**
+     * Clears dynamic counters, timing aggregates, and active timers, and resets every fixed counter.
+     * <p>
+     * Concurrent updates may race with this operation; the reset is not an atomic global snapshot transition.
+     * </p>
+     */
+    public void reset() {
+        counters.clear();
+        for (final LongAdder counter : fixedCounters) {
+            counter.reset();
+        }
+        timings.clear();
+        activeTimers.clear();
+    }
+
+    /**
      * Returns a weakly consistent immutable snapshot of dynamic counters, non-zero fixed counters, and timing count,
      * total, and maximum values.
      *
@@ -282,18 +266,18 @@ public class FabricMeter {
     }
 
     /**
-     * Clears dynamic counters, timing aggregates, and active timers, and resets every fixed counter.
-     * <p>
-     * Concurrent updates may race with this operation; the reset is not an atomic global snapshot transition.
-     * </p>
+     * Records a duration.
+     *
+     * @param name     non-blank, single-line timing name
+     * @param duration non-negative duration recorded as nanoseconds
+     * @throws ValidateException   if {@code name} is invalid or {@code duration} is null or negative
+     * @throws ArithmeticException if the duration cannot be represented in nanoseconds
      */
-    public void reset() {
-        counters.clear();
-        for (final LongAdder counter : fixedCounters) {
-            counter.reset();
-        }
-        timings.clear();
-        activeTimers.clear();
+    public void timing(final String name, final Duration duration) {
+        final Duration checked = Assert
+                .notNull(duration, () -> new ValidateException("Duration must be non-null and non-negative"));
+        Assert.isFalse(checked.isNegative(), () -> new ValidateException("Duration must be non-null and non-negative"));
+        timings.computeIfAbsent(validateName(name), key -> new Timing()).record(checked.toNanos());
     }
 
     /**
@@ -303,6 +287,39 @@ public class FabricMeter {
      */
     int activeTimers() {
         return activeTimers.size();
+    }
+
+    /**
+     * Validates a metric name.
+     *
+     * @param name metric name to validate without trimming or other normalization
+     * @return unchanged non-blank, single-line metric name
+     * @throws ValidateException if {@code name} is blank or contains a carriage return or line feed
+     */
+    private static String validateName(final String name) {
+        final String checked = Assert
+                .notBlank(name, () -> new ValidateException("Metric name must be non-blank and single-line"));
+        Assert.isFalse(
+                StringKit.containsAny(checked, Symbol.C_CR, Symbol.C_LF),
+                () -> new ValidateException("Metric name must be non-blank and single-line"));
+        return checked;
+    }
+
+    /**
+     * Immutable active timer key.
+     *
+     * @param operationId operation identifier
+     * @param family      marker family
+     */
+    private record TimerKey(String operationId, String family) {
+    }
+
+    /**
+     * Immutable active timer value.
+     *
+     * @param startNanos start time in nanoseconds
+     */
+    private record Timer(long startNanos) {
     }
 
     /**
@@ -436,6 +453,24 @@ public class FabricMeter {
         private final AtomicLong maxNanos = new AtomicLong();
 
         /**
+         * Returns timing count.
+         *
+         * @return timing count
+         */
+        private long count() {
+            return count.sum();
+        }
+
+        /**
+         * Returns maximum nanoseconds.
+         *
+         * @return maximum nanoseconds
+         */
+        private long maxNanos() {
+            return maxNanos.get();
+        }
+
+        /**
          * Records nanoseconds.
          *
          * @param nanos non-negative duration in nanoseconds
@@ -451,15 +486,6 @@ public class FabricMeter {
         }
 
         /**
-         * Returns timing count.
-         *
-         * @return timing count
-         */
-        private long count() {
-            return count.sum();
-        }
-
-        /**
          * Returns total nanoseconds.
          *
          * @return total nanoseconds
@@ -468,32 +494,6 @@ public class FabricMeter {
             return totalNanos.sum();
         }
 
-        /**
-         * Returns maximum nanoseconds.
-         *
-         * @return maximum nanoseconds
-         */
-        private long maxNanos() {
-            return maxNanos.get();
-        }
-
-    }
-
-    /**
-     * Immutable active timer key.
-     *
-     * @param operationId operation identifier
-     * @param family      marker family
-     */
-    private record TimerKey(String operationId, String family) {
-    }
-
-    /**
-     * Immutable active timer value.
-     *
-     * @param startNanos start time in nanoseconds
-     */
-    private record Timer(long startNanos) {
     }
 
 }

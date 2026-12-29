@@ -53,16 +53,18 @@ public class DeIdentificationCoercion implements AttributesCoercion {
     }
 
     /**
-     * Creates a {@code DeIdentificationCoercion} instance if de-identification options are provided, otherwise returns
-     * the next coercion directly.
+     * Coerces the given DICOM attributes by applying de-identification and then delegates to the next coercion in the
+     * chain, if one exists.
      *
-     * @param options An array of {@link DeIdentifier.Option} to configure the de-identifier.
-     * @param next    The next {@link AttributesCoercion} in the chain, or {@code null}.
-     * @return A new {@code DeIdentificationCoercion} instance or the provided {@code next} coercion.
+     * @param attrs    The original DICOM attributes to be de-identified.
+     * @param modified The attributes where modified values should be stored (may be the same as {@code attrs}).
+     * @throws Exception if an error occurs during de-identification or subsequent coercion.
      */
-    public static AttributesCoercion valueOf(DeIdentifier.Option[] options, AttributesCoercion next) {
-        return options != null && options.length > 0 ? new DeIdentificationCoercion(new DeIdentifier(options), next)
-                : next;
+    @Override
+    public void coerce(Attributes attrs, Attributes modified) throws Exception {
+        deIdentifier.deidentify(attrs);
+        if (next != null)
+            next.coerce(attrs, modified);
     }
 
     /**
@@ -79,18 +81,16 @@ public class DeIdentificationCoercion implements AttributesCoercion {
     }
 
     /**
-     * Coerces the given DICOM attributes by applying de-identification and then delegates to the next coercion in the
-     * chain, if one exists.
+     * Creates a {@code DeIdentificationCoercion} instance if de-identification options are provided, otherwise returns
+     * the next coercion directly.
      *
-     * @param attrs    The original DICOM attributes to be de-identified.
-     * @param modified The attributes where modified values should be stored (may be the same as {@code attrs}).
-     * @throws Exception if an error occurs during de-identification or subsequent coercion.
+     * @param options An array of {@link DeIdentifier.Option} to configure the de-identifier.
+     * @param next    The next {@link AttributesCoercion} in the chain, or {@code null}.
+     * @return A new {@code DeIdentificationCoercion} instance or the provided {@code next} coercion.
      */
-    @Override
-    public void coerce(Attributes attrs, Attributes modified) throws Exception {
-        deIdentifier.deidentify(attrs);
-        if (next != null)
-            next.coerce(attrs, modified);
+    public static AttributesCoercion valueOf(DeIdentifier.Option[] options, AttributesCoercion next) {
+        return options != null && options.length > 0 ? new DeIdentificationCoercion(new DeIdentifier(options), next)
+                : next;
     }
 
 }

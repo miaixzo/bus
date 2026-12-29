@@ -101,25 +101,6 @@ public class ByteLutCollection {
     }
 
     /**
-     * Reads the LUT files from resources dir.
-     *
-     * @param lutEntries the LUT entries.
-     * @param lutFolder  the LUT folder.
-     */
-    public static void readLutFilesFromResourcesDir(List<ByteLut> lutEntries, Path lutFolder) {
-        Objects.requireNonNull(lutEntries, "LUT list cannot be null");
-        if (lutFolder == null || !Files.isDirectory(lutFolder)) {
-            return;
-        }
-        try (var paths = Files.walk(lutFolder, 1)) {
-            paths.filter(Files::isRegularFile).filter(Files::isReadable).forEach(path -> loadLutFile(lutEntries, path));
-            lutEntries.sort(Comparator.comparing(ByteLut::name));
-        } catch (IOException e) {
-            throw new IllegalStateException("Cannot read LUT directory: " + lutFolder, e);
-        }
-    }
-
-    /**
      * Reads the LUT file.
      *
      * @param scanner the scanner.
@@ -144,6 +125,40 @@ public class ByteLutCollection {
     }
 
     /**
+     * Reads the LUT files from resources dir.
+     *
+     * @param lutEntries the LUT entries.
+     * @param lutFolder  the LUT folder.
+     */
+    public static void readLutFilesFromResourcesDir(List<ByteLut> lutEntries, Path lutFolder) {
+        Objects.requireNonNull(lutEntries, "LUT list cannot be null");
+        if (lutFolder == null || !Files.isDirectory(lutFolder)) {
+            return;
+        }
+        try (var paths = Files.walk(lutFolder, 1)) {
+            paths.filter(Files::isRegularFile).filter(Files::isReadable).forEach(path -> loadLutFile(lutEntries, path));
+            lutEntries.sort(Comparator.comparing(ByteLut::name));
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot read LUT directory: " + lutFolder, e);
+        }
+    }
+
+    /**
+     * Executes the remaining entries operation.
+     *
+     * @param lut        the LUT.
+     * @param startIndex the start index.
+     */
+    private static void fillRemainingEntries(byte[][] lut, int startIndex) {
+        for (int band = 0; band < BGR_BANDS; band++) {
+            byte fillValue = startIndex > 0 ? lut[band][startIndex - 1] : 0;
+            for (int i = startIndex; i < STANDARD_LUT_SIZE; i++) {
+                lut[band][i] = startIndex > 0 ? fillValue : (byte) i;
+            }
+        }
+    }
+
+    /**
      * Loads the LUT file.
      *
      * @param lutEntries the LUT entries.
@@ -155,6 +170,28 @@ public class ByteLutCollection {
         } catch (Exception e) {
             throw new IllegalStateException("Cannot read LUT file: " + filePath, e);
         }
+    }
+
+    /**
+     * Executes the name without extension operation.
+     *
+     * @param name the name.
+     * @return the operation result.
+     */
+    private static String nameWithoutExtension(String name) {
+        int index = name.lastIndexOf(Symbol.C_DOT);
+        return index > 0 ? name.substring(0, index) : name;
+    }
+
+    /**
+     * Parses the color component.
+     *
+     * @param component the component.
+     * @return the operation result.
+     */
+    private static byte parseColorComponent(String component) {
+        int value = Integer.parseInt(component.trim());
+        return (byte) Math.max(0, Math.min(255, value));
     }
 
     /**
@@ -181,17 +218,6 @@ public class ByteLutCollection {
     }
 
     /**
-     * Parses the color component.
-     *
-     * @param component the component.
-     * @return the operation result.
-     */
-    private static byte parseColorComponent(String component) {
-        int value = Integer.parseInt(component.trim());
-        return (byte) Math.max(0, Math.min(255, value));
-    }
-
-    /**
      * Validates the LUT format.
      *
      * @param lut the LUT.
@@ -206,32 +232,6 @@ public class ByteLutCollection {
                 throw new IllegalArgumentException("All LUT bands must have the same length");
             }
         }
-    }
-
-    /**
-     * Executes the remaining entries operation.
-     *
-     * @param lut        the LUT.
-     * @param startIndex the start index.
-     */
-    private static void fillRemainingEntries(byte[][] lut, int startIndex) {
-        for (int band = 0; band < BGR_BANDS; band++) {
-            byte fillValue = startIndex > 0 ? lut[band][startIndex - 1] : 0;
-            for (int i = startIndex; i < STANDARD_LUT_SIZE; i++) {
-                lut[band][i] = startIndex > 0 ? fillValue : (byte) i;
-            }
-        }
-    }
-
-    /**
-     * Executes the name without extension operation.
-     *
-     * @param name the name.
-     * @return the operation result.
-     */
-    private static String nameWithoutExtension(String name) {
-        int index = name.lastIndexOf(Symbol.C_DOT);
-        return index > 0 ? name.substring(0, index) : name;
     }
 
 }

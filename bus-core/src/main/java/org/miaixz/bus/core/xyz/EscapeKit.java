@@ -55,58 +55,6 @@ public class EscapeKit {
     }
 
     /**
-     * Escapes special characters in XML.
-     *
-     * <pre>
-     * &amp; (ampersand) becomes &amp;amp;
-     * &lt; (less than) becomes &amp;lt;
-     * &gt; (greater than) becomes &amp;gt;
-     * &quot; (double quote) becomes &amp;quot;
-     * ' (single quote / apostrophe) becomes &amp;apos;
-     * </pre>
-     *
-     * @param xml The XML text.
-     * @return The escaped text.
-     */
-    public static String escapeXml(final CharSequence xml) {
-        final XmlEscape escape = new XmlEscape();
-        return escape.apply(xml).toString();
-    }
-
-    /**
-     * Unescapes special characters in XML.
-     *
-     * @param xml The XML text.
-     * @return The unescaped text.
-     */
-    public static String unescapeXml(final CharSequence xml) {
-        final XmlUnescape unescape = new XmlUnescape();
-        return unescape.apply(xml).toString();
-    }
-
-    /**
-     * Escapes special characters in HTML4.
-     *
-     * @param html The HTML text.
-     * @return The escaped text.
-     */
-    public static String escapeHtml4(final CharSequence html) {
-        final Html4Escape escape = new Html4Escape();
-        return escape.apply(html).toString();
-    }
-
-    /**
-     * Unescapes special characters in HTML4.
-     *
-     * @param html The HTML text.
-     * @return The unescaped text.
-     */
-    public static String unescapeHtml4(final CharSequence html) {
-        final Html4Unescape unescape = new Html4Unescape();
-        return unescape.apply(html).toString();
-    }
-
-    /**
      * Escapes a string using JavaScript's `escape()` style (Unicode). This method does not encode ASCII letters,
      * digits, or the following symbols: * @ - _ + . /
      *
@@ -115,16 +63,6 @@ public class EscapeKit {
      */
     public static String escape(final CharSequence content) {
         return escape(content, JS_ESCAPE_FILTER);
-    }
-
-    /**
-     * Escapes a string using JavaScript's `escape()` style (Unicode), escaping all non-alphanumeric characters.
-     *
-     * @param content The content to be escaped.
-     * @return The escaped string.
-     */
-    public static String escapeAll(final CharSequence content) {
-        return escape(content, c -> true);
     }
 
     /**
@@ -162,6 +100,61 @@ public class EscapeKit {
             }
         }
         return tmp.toString();
+    }
+
+    /**
+     * Escapes a string using JavaScript's `escape()` style (Unicode), escaping all non-alphanumeric characters.
+     *
+     * @param content The content to be escaped.
+     * @return The escaped string.
+     */
+    public static String escapeAll(final CharSequence content) {
+        return escape(content, c -> true);
+    }
+
+    /**
+     * Escapes special characters in HTML4.
+     *
+     * @param html The HTML text.
+     * @return The escaped text.
+     */
+    public static String escapeHtml4(final CharSequence html) {
+        final Html4Escape escape = new Html4Escape();
+        return escape.apply(html).toString();
+    }
+
+    /**
+     * Escapes special characters in XML.
+     *
+     * <pre>
+     * &amp; (ampersand) becomes &amp;amp;
+     * &lt; (less than) becomes &amp;lt;
+     * &gt; (greater than) becomes &amp;gt;
+     * &quot; (double quote) becomes &amp;quot;
+     * ' (single quote / apostrophe) becomes &amp;apos;
+     * </pre>
+     *
+     * @param xml The XML text.
+     * @return The escaped text.
+     */
+    public static String escapeXml(final CharSequence xml) {
+        final XmlEscape escape = new XmlEscape();
+        return escape.apply(xml).toString();
+    }
+
+    /**
+     * Safely unescapes a string. If the string is not in a valid escaped format, the original string is returned.
+     *
+     * @param content The content.
+     * @return The decoded string, or the original string on failure.
+     */
+    public static String safeUnescape(final String content) {
+        try {
+            return unescape(content);
+        } catch (final Exception e) {
+            // Ignore Exception
+        }
+        return content;
     }
 
     /**
@@ -215,18 +208,25 @@ public class EscapeKit {
     }
 
     /**
-     * Safely unescapes a string. If the string is not in a valid escaped format, the original string is returned.
+     * Unescapes special characters in HTML4.
      *
-     * @param content The content.
-     * @return The decoded string, or the original string on failure.
+     * @param html The HTML text.
+     * @return The unescaped text.
      */
-    public static String safeUnescape(final String content) {
-        try {
-            return unescape(content);
-        } catch (final Exception e) {
-            // Ignore Exception
-        }
-        return content;
+    public static String unescapeHtml4(final CharSequence html) {
+        final Html4Unescape unescape = new Html4Unescape();
+        return unescape.apply(html).toString();
+    }
+
+    /**
+     * Unescapes special characters in XML.
+     *
+     * @param xml The XML text.
+     * @return The unescaped text.
+     */
+    public static String unescapeXml(final CharSequence xml) {
+        final XmlUnescape unescape = new XmlUnescape();
+        return unescape.apply(xml).toString();
     }
 
 }

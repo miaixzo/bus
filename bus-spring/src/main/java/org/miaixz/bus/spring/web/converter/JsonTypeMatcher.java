@@ -97,6 +97,25 @@ public class JsonTypeMatcher {
     }
 
     /**
+     * Checks whether the given class is allowed by the current rule set.
+     *
+     * @param type the class to validate
+     * @return {@code true} if the class matches at least one rule; otherwise {@code false}
+     */
+    public boolean matches(Class<?> type) {
+        if (type == null) {
+            return false;
+        }
+        if (type.isPrimitive()) {
+            return true;
+        }
+        if (type.isArray()) {
+            return matches(type.getComponentType());
+        }
+        return matches(type.getName());
+    }
+
+    /**
      * Builds a matcher from the raw comma-separated auto-type configuration.
      * <p>
      * The built-in default rule is always present. User rules are appended after it and de-duplicated in insertion
@@ -117,22 +136,14 @@ public class JsonTypeMatcher {
     }
 
     /**
-     * Checks whether the given class is allowed by the current rule set.
+     * Returns the active rules as a log-friendly string.
      *
-     * @param type the class to validate
-     * @return {@code true} if the class matches at least one rule; otherwise {@code false}
+     * @return the current rules joined with commas
      */
-    public boolean matches(Class<?> type) {
-        if (type == null) {
-            return false;
-        }
-        if (type.isPrimitive()) {
-            return true;
-        }
-        if (type.isArray()) {
-            return matches(type.getComponentType());
-        }
-        return matches(type.getName());
+    String description() {
+        String separator = Symbol.COMMA + Symbol.SPACE;
+        return String.join(separator, this.rules) + separator + String.join(separator, DEFAULT_PREFIXES) + separator
+                + String.join(separator, DEFAULT_TYPES);
     }
 
     /**
@@ -159,17 +170,6 @@ public class JsonTypeMatcher {
     }
 
     /**
-     * Returns the active rules as a log-friendly string.
-     *
-     * @return the current rules joined with commas
-     */
-    String description() {
-        String separator = Symbol.COMMA + Symbol.SPACE;
-        return String.join(separator, this.rules) + separator + String.join(separator, DEFAULT_PREFIXES) + separator
-                + String.join(separator, DEFAULT_TYPES);
-    }
-
-    /**
      * Checks whether a type belongs to the built-in always-allowed package set.
      *
      * @param className the fully qualified class name
@@ -177,67 +177,6 @@ public class JsonTypeMatcher {
      */
     private boolean isImplicitlyAllowed(String className) {
         return DEFAULT_TYPES.contains(className) || DEFAULT_PREFIXES.stream().anyMatch(className::startsWith);
-    }
-
-    /**
-     * Checks whether a JVM array descriptor belongs to an allowed component type.
-     *
-     * @param className the JVM descriptor, such as {@code [Ljava.lang.String;} or {@code [I}
-     * @return {@code true} if the array component type is allowed; otherwise {@code false}
-     */
-    private boolean matchesArrayDescriptor(String className) {
-        int dimensionIndex = 0;
-        while (dimensionIndex < className.length() && className.charAt(dimensionIndex) == Symbol.C_BRACKET_LEFT) {
-            dimensionIndex++;
-        }
-        if (dimensionIndex >= className.length()) {
-            return false;
-        }
-
-        char componentType = className.charAt(dimensionIndex);
-        if (componentType != Symbol.C_L) {
-            return true;
-        }
-
-        int endIndex = className.indexOf(Symbol.C_SEMICOLON, dimensionIndex);
-        if (endIndex < 0) {
-            return false;
-        }
-        return matches(className.substring(dimensionIndex + 1, endIndex));
-    }
-
-    /**
-     * Matches a single rule against the target class.
-     * <p>
-     * Plain rules preserve the original prefix behavior. Wildcard rules are evaluated against the package path.
-     *
-     * @param rule        the rule to evaluate
-     * @param className   the fully qualified class name
-     * @param packageName the package portion extracted from the class name
-     * @return {@code true} if the rule matches; otherwise {@code false}
-     */
-    private boolean matchesRule(String rule, String className, String packageName) {
-        if (rule.indexOf(Symbol.C_STAR) < 0) {
-            String normalizedRule = rule.endsWith(Symbol.DOT) ? rule.substring(0, rule.length() - 1) : rule;
-            return className.equals(normalizedRule) || className.startsWith(normalizedRule + Symbol.DOT)
-                    || className.startsWith(normalizedRule + Symbol.DOLLAR) || packageName.equals(normalizedRule)
-                    || packageName.startsWith(normalizedRule + Symbol.DOT);
-        }
-        // Wildcard rules are evaluated against the package path only.
-        return matchesPackagePattern(rule, packageName);
-    }
-
-    /**
-     * Matches a wildcard rule against a package name.
-     *
-     * @param rule        the wildcard rule, such as {@code org.miaixz.bus.**}
-     * @param packageName the package name extracted from the target class
-     * @return {@code true} if the package matches the rule; otherwise {@code false}
-     */
-    private boolean matchesPackagePattern(String rule, String packageName) {
-        String[] patterns = split(rule);
-        String[] segments = split(packageName);
-        return match(patterns, 0, segments, 0);
     }
 
     /**
@@ -273,6 +212,67 @@ public class JsonTypeMatcher {
     }
 
     /**
+     * Checks whether a JVM array descriptor belongs to an allowed component type.
+     *
+     * @param className the JVM descriptor, such as {@code [Ljava.lang.String;} or {@code [I}
+     * @return {@code true} if the array component type is allowed; otherwise {@code false}
+     */
+    private boolean matchesArrayDescriptor(String className) {
+        int dimensionIndex = 0;
+        while (dimensionIndex < className.length() && className.charAt(dimensionIndex) == Symbol.C_BRACKET_LEFT) {
+            dimensionIndex++;
+        }
+        if (dimensionIndex >= className.length()) {
+            return false;
+        }
+
+        char componentType = className.charAt(dimensionIndex);
+        if (componentType != Symbol.C_L) {
+            return true;
+        }
+
+        int endIndex = className.indexOf(Symbol.C_SEMICOLON, dimensionIndex);
+        if (endIndex < 0) {
+            return false;
+        }
+        return matches(className.substring(dimensionIndex + 1, endIndex));
+    }
+
+    /**
+     * Matches a wildcard rule against a package name.
+     *
+     * @param rule        the wildcard rule, such as {@code org.miaixz.bus.**}
+     * @param packageName the package name extracted from the target class
+     * @return {@code true} if the package matches the rule; otherwise {@code false}
+     */
+    private boolean matchesPackagePattern(String rule, String packageName) {
+        String[] patterns = split(rule);
+        String[] segments = split(packageName);
+        return match(patterns, 0, segments, 0);
+    }
+
+    /**
+     * Matches a single rule against the target class.
+     * <p>
+     * Plain rules preserve the original prefix behavior. Wildcard rules are evaluated against the package path.
+     *
+     * @param rule        the rule to evaluate
+     * @param className   the fully qualified class name
+     * @param packageName the package portion extracted from the class name
+     * @return {@code true} if the rule matches; otherwise {@code false}
+     */
+    private boolean matchesRule(String rule, String className, String packageName) {
+        if (rule.indexOf(Symbol.C_STAR) < 0) {
+            String normalizedRule = rule.endsWith(Symbol.DOT) ? rule.substring(0, rule.length() - 1) : rule;
+            return className.equals(normalizedRule) || className.startsWith(normalizedRule + Symbol.DOT)
+                    || className.startsWith(normalizedRule + Symbol.DOLLAR) || packageName.equals(normalizedRule)
+                    || packageName.startsWith(normalizedRule + Symbol.DOT);
+        }
+        // Wildcard rules are evaluated against the package path only.
+        return matchesPackagePattern(rule, packageName);
+    }
+
+    /**
      * Matches a single rule segment against a single package segment.
      * <p>
      * A plain segment must match exactly. A segment containing {@code *} can match any characters inside the same
@@ -292,16 +292,6 @@ public class JsonTypeMatcher {
     }
 
     /**
-     * Splits a dotted rule or package string into path segments.
-     *
-     * @param value the dotted string to split
-     * @return the split segment array
-     */
-    private String[] split(String value) {
-        return value.split(Symbol.BACKSLASH + Symbol.DOT);
-    }
-
-    /**
      * Extracts the package part from a fully qualified class name.
      *
      * @param className the fully qualified class name
@@ -310,6 +300,16 @@ public class JsonTypeMatcher {
     private String packageNameOf(String className) {
         int index = className.lastIndexOf(Symbol.C_DOT);
         return index < 0 ? className : className.substring(0, index);
+    }
+
+    /**
+     * Splits a dotted rule or package string into path segments.
+     *
+     * @param value the dotted string to split
+     * @return the split segment array
+     */
+    private String[] split(String value) {
+        return value.split(Symbol.BACKSLASH + Symbol.DOT);
     }
 
 }

@@ -82,80 +82,14 @@ public class MapServiceLoader<S> extends AbstractServiceLoader<S> {
     }
 
     /**
-     * Creates a new {@code MapServiceLoader} with the default path prefix.
+     * Gets the service instance by name, using a cache. Multiple calls will return the same service object.
      *
-     * @param <S>          The type of the service.
-     * @param serviceClass The service interface class.
-     * @return A new {@code MapServiceLoader} instance.
-     */
-    public static <S> MapServiceLoader<S> of(final Class<S> serviceClass) {
-        return of(serviceClass, null);
-    }
-
-    /**
-     * Creates a new {@code MapServiceLoader} with the default path prefix and a specified class loader.
-     *
-     * @param <S>          The type of the service.
-     * @param serviceClass The service interface class.
-     * @param classLoader  A custom class loader, or {@code null} to use the current default class loader.
-     * @return A new {@code MapServiceLoader} instance.
-     */
-    public static <S> MapServiceLoader<S> of(final Class<S> serviceClass, final ClassLoader classLoader) {
-        return of(PREFIX, serviceClass, classLoader);
-    }
-
-    /**
-     * Creates a new {@code MapServiceLoader} with a specified path prefix and class loader.
-     *
-     * @param <S>          The type of the service.
-     * @param pathPrefix   The path prefix for the service files.
-     * @param serviceClass The service interface class.
-     * @param classLoader  A custom class loader, or {@code null} to use the current default class loader.
-     * @return A new {@code MapServiceLoader} instance.
-     */
-    public static <S> MapServiceLoader<S> of(
-            final String pathPrefix,
-            final Class<S> serviceClass,
-            final ClassLoader classLoader) {
-        return new MapServiceLoader<>(pathPrefix, serviceClass, classLoader, null);
-    }
-
-    /**
-     * Loads or reloads all services. This method parses all service resources with the same name. According to resource
-     * loading priority, resources loaded and parsed first are prioritized. Subsequent resources with the same name are
-     * discarded.
+     * @param serviceName the name of the service as defined in the properties file.
+     * @return the service object, or {@code null} if not found.
      */
     @Override
-    public void load() {
-        final Properties properties = new Properties();
-        ResourceKit.loadAllTo(
-                properties,
-                pathPrefix + serviceClass.getName(),
-                classLoader,
-                charset,
-                // non-override mode
-                false);
-        this.serviceProperties = properties;
-    }
-
-    /**
-     * Returns the number of services loaded.
-     *
-     * @return the number of services.
-     */
-    @Override
-    public int size() {
-        return this.serviceProperties.size();
-    }
-
-    /**
-     * Returns a list of all service names.
-     *
-     * @return an unmodifiable list of service names.
-     */
-    @Override
-    public List<String> getServiceNames() {
-        return ListKit.view(this.serviceCache.keys());
+    public S getService(final String serviceName) {
+        return this.serviceCache.get(serviceName, () -> createService(serviceName));
     }
 
     /**
@@ -174,14 +108,13 @@ public class MapServiceLoader<S> extends AbstractServiceLoader<S> {
     }
 
     /**
-     * Gets the service instance by name, using a cache. Multiple calls will return the same service object.
+     * Returns a list of all service names.
      *
-     * @param serviceName the name of the service as defined in the properties file.
-     * @return the service object, or {@code null} if not found.
+     * @return an unmodifiable list of service names.
      */
     @Override
-    public S getService(final String serviceName) {
-        return this.serviceCache.get(serviceName, () -> createService(serviceName));
+    public List<String> getServiceNames() {
+        return ListKit.view(this.serviceCache.keys());
     }
 
     /**
@@ -219,6 +152,73 @@ public class MapServiceLoader<S> extends AbstractServiceLoader<S> {
             }
 
         };
+    }
+
+    /**
+     * Loads or reloads all services. This method parses all service resources with the same name. According to resource
+     * loading priority, resources loaded and parsed first are prioritized. Subsequent resources with the same name are
+     * discarded.
+     */
+    @Override
+    public void load() {
+        final Properties properties = new Properties();
+        ResourceKit.loadAllTo(
+                properties,
+                pathPrefix + serviceClass.getName(),
+                classLoader,
+                charset,
+                // non-override mode
+                false);
+        this.serviceProperties = properties;
+    }
+
+    /**
+     * Returns the number of services loaded.
+     *
+     * @return the number of services.
+     */
+    @Override
+    public int size() {
+        return this.serviceProperties.size();
+    }
+
+    /**
+     * Creates a new {@code MapServiceLoader} with the default path prefix.
+     *
+     * @param <S>          The type of the service.
+     * @param serviceClass The service interface class.
+     * @return A new {@code MapServiceLoader} instance.
+     */
+    public static <S> MapServiceLoader<S> of(final Class<S> serviceClass) {
+        return of(serviceClass, null);
+    }
+
+    /**
+     * Creates a new {@code MapServiceLoader} with the default path prefix and a specified class loader.
+     *
+     * @param <S>          The type of the service.
+     * @param serviceClass The service interface class.
+     * @param classLoader  A custom class loader, or {@code null} to use the current default class loader.
+     * @return A new {@code MapServiceLoader} instance.
+     */
+    public static <S> MapServiceLoader<S> of(final Class<S> serviceClass, final ClassLoader classLoader) {
+        return of(PREFIX, serviceClass, classLoader);
+    }
+
+    /**
+     * Creates a new {@code MapServiceLoader} with a specified path prefix and class loader.
+     *
+     * @param <S>          The type of the service.
+     * @param pathPrefix   The path prefix for the service files.
+     * @param serviceClass The service interface class.
+     * @param classLoader  A custom class loader, or {@code null} to use the current default class loader.
+     * @return A new {@code MapServiceLoader} instance.
+     */
+    public static <S> MapServiceLoader<S> of(
+            final String pathPrefix,
+            final Class<S> serviceClass,
+            final ClassLoader classLoader) {
+        return new MapServiceLoader<>(pathPrefix, serviceClass, classLoader, null);
     }
 
     /**

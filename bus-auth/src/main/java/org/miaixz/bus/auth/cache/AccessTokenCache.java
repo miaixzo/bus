@@ -73,6 +73,16 @@ public class AccessTokenCache extends AuthCache<AccessTokenCache.Entry> {
     }
 
     /**
+     * Finds access-token validation state without consuming it.
+     *
+     * @param key purpose-local irreversible token digest
+     * @return stage containing validation state or {@code null}
+     */
+    public CompletionStage<ExpiringValue<Entry>> find(final String key) {
+        return super.doFind(key);
+    }
+
+    /**
      * Stores access-token validation state when the digest key is absent.
      *
      * @param key   purpose-local irreversible token digest
@@ -81,16 +91,6 @@ public class AccessTokenCache extends AuthCache<AccessTokenCache.Entry> {
      */
     public CompletionStage<Boolean> issue(final String key, final ExpiringValue<Entry> value) {
         return super.doIssue(key, value);
-    }
-
-    /**
-     * Finds access-token validation state without consuming it.
-     *
-     * @param key purpose-local irreversible token digest
-     * @return stage containing validation state or {@code null}
-     */
-    public CompletionStage<ExpiringValue<Entry>> find(final String key) {
-        return super.doFind(key);
     }
 
     /**

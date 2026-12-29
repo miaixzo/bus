@@ -53,6 +53,15 @@ public record Itinerary(Protocol protocol, Address address) {
     }
 
     /**
+     * Returns the shared empty itinerary.
+     *
+     * @return empty itinerary
+     */
+    public static Itinerary empty() {
+        return Instances.get(Itinerary.class.getName() + ".empty", () -> new Itinerary(null, null));
+    }
+
+    /**
      * Creates an itinerary.
      *
      * @param protocol bus-core protocol
@@ -61,15 +70,6 @@ public record Itinerary(Protocol protocol, Address address) {
      */
     public static Itinerary of(final Protocol protocol, final Address address) {
         return new Itinerary(protocol, address);
-    }
-
-    /**
-     * Returns the shared empty itinerary.
-     *
-     * @return empty itinerary
-     */
-    public static Itinerary empty() {
-        return Instances.get(Itinerary.class.getName() + ".empty", () -> new Itinerary(null, null));
     }
 
     /**

@@ -35,13 +35,6 @@ import org.miaixz.bus.core.lang.exception.InternalException;
 public interface Session extends Wrapper<Object>, Closeable {
 
     /**
-     * Checks if the SSH session is currently connected and active.
-     *
-     * @return {@code true} if the session is connected, {@code false} otherwise.
-     */
-    boolean isConnected();
-
-    /**
      * Binds a local port to a remote address, creating a local port forwarding tunnel. This is useful for accessing a
      * service on a remote network that is only accessible from the SSH server. For example, a request to
      * {@code localhost:localPort} on the client machine will be forwarded through the SSH tunnel to
@@ -64,6 +57,25 @@ public interface Session extends Wrapper<Object>, Closeable {
     void bindLocalPort(final InetSocketAddress localAddress, final InetSocketAddress remoteAddress);
 
     /**
+     * Binds a port on the remote SSH server to a local address, creating a remote port forwarding tunnel. This is
+     * useful for allowing the remote server to access a service running on the local client machine. For example, a
+     * connection to {@code remoteAddress} on the SSH server will be forwarded through the tunnel to
+     * {@code localAddress} on the client machine.
+     *
+     * @param remoteAddress The {@link InetSocketAddress} on the SSH server to bind.
+     * @param localAddress  The local {@link InetSocketAddress} to forward traffic to.
+     * @throws InternalException if an error occurs while binding the remote port.
+     */
+    void bindRemotePort(final InetSocketAddress remoteAddress, final InetSocketAddress localAddress);
+
+    /**
+     * Checks if the SSH session is currently connected and active.
+     *
+     * @return {@code true} if the session is connected, {@code false} otherwise.
+     */
+    boolean isConnected();
+
+    /**
      * Removes a local port forwarding binding.
      *
      * @param localPort The local port that was previously bound.
@@ -79,18 +91,6 @@ public interface Session extends Wrapper<Object>, Closeable {
      * @param localAddress The local {@link InetSocketAddress} that was previously bound.
      */
     void unBindLocalPort(final InetSocketAddress localAddress);
-
-    /**
-     * Binds a port on the remote SSH server to a local address, creating a remote port forwarding tunnel. This is
-     * useful for allowing the remote server to access a service running on the local client machine. For example, a
-     * connection to {@code remoteAddress} on the SSH server will be forwarded through the tunnel to
-     * {@code localAddress} on the client machine.
-     *
-     * @param remoteAddress The {@link InetSocketAddress} on the SSH server to bind.
-     * @param localAddress  The local {@link InetSocketAddress} to forward traffic to.
-     * @throws InternalException if an error occurs while binding the remote port.
-     */
-    void bindRemotePort(final InetSocketAddress remoteAddress, final InetSocketAddress localAddress);
 
     /**
      * Removes a remote port forwarding binding.

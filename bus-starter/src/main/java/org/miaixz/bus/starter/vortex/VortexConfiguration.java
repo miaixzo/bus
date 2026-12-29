@@ -223,6 +223,611 @@ public class VortexConfiguration {
     }
 
     /**
+     * Provides the AssetsRegistry bean with the effective route-key strategy.
+     *
+     * @param keyingProvider optional route-key strategy bean
+     * @return assets registry
+     */
+    @Bean
+    @ConditionalOnMissingBean(AssetsRegistry.class)
+    public AssetsRegistry assetsRegistry(
+            @Qualifier("registryKeying") ObjectProvider<Keying<Keying.RegistrySpec>> keyingProvider) {
+        return new AssetsRegistry(keyingProvider.getIfAvailable(() -> RegistryGenerator.INSTANCE));
+    }
+
+    /**
+     * Provides the CST qualifier strategy bean. This strategy resolves URL-based CST route assets.
+     *
+     * @param assetsRegistry The AssetsRegistry for accessing API asset information.
+     * @param identities     Shared gateway service identity adapter.
+     * @return A new instance of CstQualifierStrategy.
+     */
+    @Bean
+    @ConditionalOnMissingBean(CstQualifierStrategy.class)
+    public CstQualifierStrategy cstQualifierStrategy(AssetsRegistry assetsRegistry, IdentityGuard identities) {
+        return new CstQualifierStrategy(assetsRegistry, identities);
+    }
+
+    /**
+     * Provides the CST request strategy bean. This strategy uses REST-like parameter parsing with CST-specific chain
+     * typing.
+     *
+     * @return A new instance of CstRequestStrategy.
+     */
+    @Bean
+    @ConditionalOnMissingBean(CstRequestStrategy.class)
+    public CstRequestStrategy cstRequestStrategy() {
+        return new CstRequestStrategy();
+    }
+
+    /**
+     * Provides the CST vetting strategy bean. This strategy supplies CST-specific strategy typing while using common
+     * vetting behavior.
+     *
+     * @return A new instance of CstVettingStrategy.
+     */
+    @Bean
+    @ConditionalOnMissingBean(CstVettingStrategy.class)
+    public CstVettingStrategy cstVettingStrategy() {
+        return new CstVettingStrategy();
+    }
+
+    /**
+     * Configures the ForwardedHeaderTransformer bean.
+     * <p>
+     * This transformer processes proxy headers (X-Forwarded-For, X-Forwarded-Proto, Forwarded) to correctly identify
+     * the original client IP address, protocol, and host when the application is behind a reverse proxy (e.g., Nginx,
+     * HAProxy, AWS ELB).
+     * <p>
+     * Since Spring Framework 7.1 the header naming must be chosen explicitly, so {@code false} selects the
+     * {@code X-Forwarded-*} family (the Spring Boot default) instead of the RFC 7239 {@code Forwarded} header. The
+     * {@code X-Forwarded-Prefix} header is intentionally not applied, as Vortex strips proxy headers and normalizes
+     * them into the request context before routing.
+     *
+     * @return A new {@link ForwardedHeaderTransformer} instance.
+     */
+    @Bean
+    @ConditionalOnMissingBean(ForwardedHeaderTransformer.class)
+    public ForwardedHeaderTransformer forwardedHeaderTransformer() {
+        return new ForwardedHeaderTransformer(false);
+    }
+
+    /**
+     * Registers the native gRPC router in the shared protocol dispatcher.
+     *
+     * @param executor native streaming executor
+     * @return router for protocol 4
+     */
+    @Bean
+    @ConditionalOnMissingBean(GrpcRouter.class)
+    public GrpcRouter grpc(GrpcExecutor executor) {
+        return new GrpcRouter(executor);
+    }
+
+    /**
+     * Configures the native executor that confirms a target and streams through Egress.
+     *
+     * @param registry   shared registry and instance selector
+     * @param identities shared service identity adapter
+     * @return configured native executor
+     */
+    @Bean
+    @ConditionalOnMissingBean(GrpcExecutor.class)
+    public GrpcExecutor grpcExecutor(AssetsRegistry registry, IdentityGuard identities) {
+        return new GrpcExecutor(registry, identities, properties.getGrpc().getResponseIdleTimeout());
+    }
+
+    /**
+     * Registers native asset qualification and shared authorization with listener-specific limits.
+     *
+     * @param registry   shared registry and instance selector
+     * @param identities shared service identity adapter
+     * @return configured native qualification strategy
+     */
+    @Bean
+    public GrpcQualifierStrategy grpcQualifierStrategy(AssetsRegistry registry, IdentityGuard identities) {
+        var grpc = properties.getGrpc();
+        return new GrpcQualifierStrategy(registry, identities, grpc.getMaxConcurrentAuthorization(),
+                grpc.getAuthorizationTimeout());
+    }
+
+    /**
+     * Configures the native request stage with call timing and capacity limits.
+     *
+     * @return configured native request strategy
+     */
+    @Bean
+    public GrpcRequestStrategy grpcRequestStrategy() {
+        var grpc = properties.getGrpc();
+        return new GrpcRequestStrategy(grpc.getMaxConcurrentCalls(), grpc.getMaxCallDuration());
+    }
+
+    /**
+     * Registers the native transport and metadata checks before asset qualification.
+     *
+     * @return native vetting strategy
+     */
+    @Bean
+    public GrpcVettingStrategy grpcVettingStrategy() {
+        return new GrpcVettingStrategy();
+    }
+
+    /**
+     * Provides the LimitStrategy bean. This strategy applies rate limiting to requests.
+     *
+     * @param limiterRegistryProvider The LimiterRegistry provider for managing rate limiter configurations.
+     * @param assetsRegistry          registry providing the effective route key and asset quotas
+     * @return the shared resource limiter
+     */
+    @Bean
+    @ConditionalOnMissingBean(LimiterStrategy.class)
+    public LimiterStrategy limitStrategy(
+            ObjectProvider<LimiterRegistry> limiterRegistryProvider,
+            AssetsRegistry assetsRegistry) {
+        return new LimiterStrategy(limiterRegistryProvider.getIfAvailable(LimiterRegistry::new), assetsRegistry,
+                properties.getLimit().isEnabled());
+    }
+
+    /**
+     * Configures and provides the LLM router bean. This router is responsible for handling Large Language Model proxy
+     * routing logic.
+     *
+     * @param executor The LlmExecutor instance to be used by the router.
+     * @return A new instance of LlmRouter.
+     */
+    @Bean
+    @ConditionalOnMissingBean(LlmRouter.class)
+    public LlmRouter llm(LlmExecutor executor) {
+        return new LlmRouter(executor);
+    }
+
+    /**
+     * Provides the LlmExecutor bean. This executor handles LLM proxy requests.
+     *
+     * @param providerFactory The LLM provider factory.
+     * @return A new instance of LlmExecutor.
+     */
+    @Bean
+    @ConditionalOnMissingBean(LlmExecutor.class)
+    public LlmExecutor llmExecutor(LlmFactory providerFactory) {
+        return new LlmExecutor(providerFactory);
+    }
+
+    /**
+     * Provides the LlmFactory bean. This factory creates and caches LLM provider instances.
+     *
+     * @return A new instance of LlmFactory.
+     */
+    @Bean
+    @ConditionalOnMissingBean(LlmFactory.class)
+    public LlmFactory llmProviderFactory() {
+        return new LlmFactory();
+    }
+
+    /**
+     * Configures and provides the MCP router bean. This router is responsible for handling MCP (Model Context
+     * Protocol)-specific routing logic.
+     *
+     * @param executor The McpExecutor instance to be used by the router.
+     * @return A new instance of McpRouter.
+     */
+    @Bean
+    @ConditionalOnMissingBean(McpRouter.class)
+    public McpRouter mcp(McpExecutor executor) {
+        return new McpRouter(executor);
+    }
+
+    /**
+     * Provides the McpExecutor bean. This executor proxies standard MCP Streamable HTTP requests.
+     *
+     * @return A new instance of McpExecutor.
+     */
+    @Bean
+    @ConditionalOnMissingBean(McpExecutor.class)
+    public McpExecutor mcpExecutor() {
+        return new McpExecutor();
+    }
+
+    /**
+     * Provides the MCP qualifier strategy bean. This strategy resolves MCP ingress route assets and applies
+     * authorization before MCP vetting.
+     *
+     * @param assetsRegistry The AssetsRegistry for accessing API asset information.
+     * @param identities     Shared gateway service identity adapter.
+     * @return A new instance of McpQualifierStrategy.
+     */
+    @Bean
+    @ConditionalOnMissingBean(McpQualifierStrategy.class)
+    public McpQualifierStrategy mcpQualifierStrategy(AssetsRegistry assetsRegistry, IdentityGuard identities) {
+        return new McpQualifierStrategy(assetsRegistry, identities);
+    }
+
+    /**
+     * Provides the MCP request strategy bean. This strategy passes MCP requests through without body parsing.
+     *
+     * @return A new instance of McpRequestStrategy.
+     */
+    @Bean
+    @ConditionalOnMissingBean(McpRequestStrategy.class)
+    public McpRequestStrategy mcpRequestStrategy() {
+        return new McpRequestStrategy();
+    }
+
+    /**
+     * Provides the MCP vetting strategy bean. This strategy validates MCP Streamable HTTP rules and optional route
+     * signatures using the asset already stored in the request context.
+     *
+     * @return A new instance of McpVettingStrategy.
+     */
+    @Bean
+    @ConditionalOnMissingBean(McpVettingStrategy.class)
+    public McpVettingStrategy mcpVettingStrategy() {
+        return new McpVettingStrategy();
+    }
+
+    /**
+     * Configures and provides the MQ router bean. This router is responsible for handling Message Queue-specific
+     * routing logic.
+     *
+     * @param executor The MqExecutor instance to be used by the router.
+     * @return A new instance of MqRouter.
+     */
+    @Bean
+    @ConditionalOnMissingBean(MqRouter.class)
+    public MqRouter mq(MqExecutor executor) {
+        return new MqRouter(executor);
+    }
+
+    /**
+     * Provides the producer cache and worker pool for outbound MQ messages.
+     *
+     * @return MQ resource owner
+     */
+    @Bean(destroyMethod = "close")
+    @ConditionalOnMissingBean(Egress.Mq.class)
+    public Egress.Mq mqEgress() {
+        return new Egress.Mq();
+    }
+
+    /**
+     * Provides the MqExecutor bean. This executor handles sending messages to a message queue.
+     * <p>
+     * Uses {@link Holder#get()} to obtain the global Performance configuration installed by this configuration's
+     * constructor before executor Beans are created.
+     *
+     * @param mq outbound MQ resource owner
+     * @return MQ route executor
+     */
+    @Bean
+    @ConditionalOnMissingBean(MqExecutor.class)
+    public MqExecutor mqExecutor(Egress.Mq mq) {
+        return new MqExecutor(mq);
+    }
+
+    /**
+     * Binds the gateway request chain to the framework's sole identity adapter.
+     *
+     * @param strategyFactory ordered protocol strategies
+     * @param identity        framework identity adapter
+     * @param identities      application identity adapters
+     * @return gateway ingress
+     */
+    @Bean
+    @Lazy(false)
+    public PrimaryFilter primaryFilter(
+            StrategyFactory strategyFactory,
+            @Qualifier("vortexIdentityGuard") IdentityGuard identity,
+            ObjectProvider<IdentityGuard> identities) {
+        return new PrimaryFilter(strategyFactory, GuardCondition.unique(identity, identities));
+    }
+
+    /**
+     * Provides the basic request strategy bean. This strategy initializes request metadata without protocol-specific
+     * body parsing.
+     *
+     * @return A new instance of RequestStrategy.
+     */
+    @Bean
+    @ConditionalOnMissingBean(RequestStrategy.class)
+    public RequestStrategy requestStrategy() {
+        return new RequestStrategy();
+    }
+
+    /**
+     * Provides the ResponseStrategy bean. This strategy handles response formatting, e.g., converting JSON to XML
+     * responses when requested.
+     *
+     * @return A new instance of ResponseStrategy.
+     */
+    @Bean
+    @ConditionalOnMissingBean(ResponseStrategy.class)
+    public ResponseStrategy responseStrategy() {
+        return new ResponseStrategy();
+    }
+
+    /**
+     * Provides the default router for REST forwarding.
+     *
+     * @param executor The RestExecutor instance to be used by the router.
+     * @return A new instance of RestRouter.
+     */
+    @Bean
+    @ConditionalOnMissingBean(RestRouter.class)
+    public RestRouter rest(RestExecutor executor) {
+        return new RestRouter(executor);
+    }
+
+    /**
+     * Creates the HTTP proxy executor using the shared egress client.
+     *
+     * @return REST executor
+     */
+    @Bean
+    @ConditionalOnMissingBean(RestExecutor.class)
+    public RestExecutor restExecutor() {
+        return new RestExecutor();
+    }
+
+    /**
+     * Provides the REST qualifier strategy bean. This strategy resolves REST/API route assets and applies authorization
+     * before REST vetting.
+     *
+     * @param assetsRegistry The AssetsRegistry for accessing API asset information.
+     * @param identities     The service identity adapter for the resolved REST asset.
+     * @return A new instance of RestQualifierStrategy.
+     */
+    @Bean
+    @ConditionalOnMissingBean(RestQualifierStrategy.class)
+    public RestQualifierStrategy restQualifierStrategy(AssetsRegistry assetsRegistry, IdentityGuard identities) {
+        return new RestQualifierStrategy(assetsRegistry, identities);
+    }
+
+    /**
+     * Provides the REST request strategy bean. This strategy parses REST/API request parameters.
+     *
+     * @return A new instance of RestRequestStrategy.
+     */
+    @Bean
+    @ConditionalOnMissingBean(RestRequestStrategy.class)
+    public RestRequestStrategy restRequestStrategy() {
+        return new RestRequestStrategy();
+    }
+
+    /**
+     * Provides the REST vetting strategy bean. This strategy validates REST/API parameters and timestamps before route
+     * assets are resolved.
+     *
+     * @param auth bound request-signature and timestamp configuration
+     * @return A new instance of RestVettingStrategy.
+     */
+    @Bean
+    @ConditionalOnMissingBean(RestVettingStrategy.class)
+    public RestVettingStrategy restVettingStrategy(AuthProperties auth) {
+        return new RestVettingStrategy(auth.getGuard().getSigning());
+    }
+
+    /**
+     * Provides the service discovery and configuration router.
+     *
+     * @param executor SDC executor
+     * @return SDC router
+     */
+    @Bean
+    @ConditionalOnMissingBean(SdcRouter.class)
+    public SdcRouter sdc(SdcExecutor executor) {
+        return new SdcRouter(executor);
+    }
+
+    /**
+     * Provides the HTTP relay for the service discovery and configuration route.
+     *
+     * @return SDC executor
+     */
+    @Bean
+    @ConditionalOnMissingBean(SdcExecutor.class)
+    public SdcExecutor sdcExecutor() {
+        return new SdcExecutor();
+    }
+
+    /**
+     * Qualifies the SDC request against registered API assets.
+     *
+     * @param assetsRegistry runtime asset registry
+     * @param identities     shared gateway service identity adapter
+     * @return SDC qualification strategy
+     */
+    @Bean
+    public SdcQualifierStrategy sdcQualifierStrategy(AssetsRegistry assetsRegistry, IdentityGuard identities) {
+        return new SdcQualifierStrategy(assetsRegistry, identities);
+    }
+
+    /**
+     * Provides the service discovery and configuration request strategy.
+     *
+     * @return SDC request strategy
+     */
+    @Bean
+    @ConditionalOnMissingBean(SdcRequestStrategy.class)
+    public SdcRequestStrategy sdcRequestStrategy() {
+        return new SdcRequestStrategy();
+    }
+
+    /**
+     * Provides the service discovery and configuration vetting strategy.
+     *
+     * @return SDC vetting strategy
+     */
+    @Bean
+    @ConditionalOnMissingBean(SdcVettingStrategy.class)
+    public SdcVettingStrategy sdcVettingStrategy() {
+        return new SdcVettingStrategy();
+    }
+
+    /**
+     * Configures and provides the public slug forwarding router bean.
+     *
+     * @param executor The SlugExecutor instance to be used by the router.
+     * @return A new instance of SlugRouter.
+     */
+    @Bean
+    @ConditionalOnMissingBean(SlugRouter.class)
+    public SlugRouter slug(SlugExecutor executor) {
+        return new SlugRouter(executor);
+    }
+
+    /**
+     * Provides the public slug forwarding executor bean.
+     *
+     * @param matcher The slug route matcher.
+     * @return A new instance of SlugExecutor.
+     */
+    @Bean
+    @ConditionalOnMissingBean(SlugExecutor.class)
+    public SlugExecutor slugExecutor(SlugRouteMatcher matcher) {
+        return new SlugExecutor(matcher);
+    }
+
+    /**
+     * Provides the public slug qualifier strategy bean.
+     *
+     * @param matcher    The slug route matcher.
+     * @param identities Shared gateway service identity adapter.
+     * @return A new instance of SlugQualifierStrategy.
+     */
+    @Bean
+    @ConditionalOnMissingBean(SlugQualifierStrategy.class)
+    public SlugQualifierStrategy slugQualifierStrategy(SlugRouteMatcher matcher, IdentityGuard identities) {
+        return new SlugQualifierStrategy(matcher, identities);
+    }
+
+    /**
+     * Provides the public slug request strategy bean.
+     *
+     * @param matcher The slug route matcher.
+     * @return A new instance of SlugRequestStrategy.
+     */
+    @Bean
+    @ConditionalOnMissingBean(SlugRequestStrategy.class)
+    public SlugRequestStrategy slugRequestStrategy(SlugRouteMatcher matcher) {
+        return new SlugRequestStrategy(matcher);
+    }
+
+    /**
+     * Provides the public slug route matcher bean.
+     *
+     * @param registry The assets registry.
+     * @return A new instance of SlugRouteMatcher.
+     */
+    @Bean
+    @ConditionalOnMissingBean(SlugRouteMatcher.class)
+    public SlugRouteMatcher slugRouteMatcher(AssetsRegistry registry) {
+        return new SlugRouteMatcher(registry, properties.getAssets().getSlugMethod());
+    }
+
+    /**
+     * Provides the public slug vetting strategy bean.
+     *
+     * @return A new instance of SlugVettingStrategy.
+     */
+    @Bean
+    @ConditionalOnMissingBean(SlugVettingStrategy.class)
+    public SlugVettingStrategy slugVettingStrategy() {
+        return new SlugVettingStrategy();
+    }
+
+    /**
+     * Assembles the configured strategy chains with a default qualifier for shared protocols.
+     *
+     * @param strategies     available strategy beans
+     * @param assetsRegistry runtime asset registry for the shared qualifier
+     * @param identities     service identity guard for the shared qualifier
+     * @return factory for the assembled chains
+     */
+    @Bean
+    @ConditionalOnMissingBean(StrategyFactory.class)
+    public StrategyFactory strategyFactory(
+            List<Strategy> strategies,
+            AssetsRegistry assetsRegistry,
+            IdentityGuard identities) {
+        return new StrategyFactory(strategies, new QualifierStrategy(assetsRegistry, identities));
+    }
+
+    /**
+     * Provides the basic vetting strategy bean. This strategy supplies common undefined-value validation,
+     * authorization-attribute merge, and request metadata enrichment for routes that do not yet have protocol-specific
+     * vetting.
+     *
+     * @return A new instance of VettingStrategy.
+     */
+    @Bean
+    @ConditionalOnMissingBean(VettingStrategy.class)
+    public VettingStrategy vettingStrategy() {
+        return new VettingStrategy();
+    }
+
+    /**
+     * Registers the listener with Spring-managed startup and shutdown.
+     * <p>
+     * The default listener is registered when {@code bus.vortex.auto-start} is {@code true} or omitted and the
+     * application supplies no {@link Vortex} bean. Setting the property to {@code false} lets the application use the
+     * factory to manage the listener lifecycle directly.
+     *
+     * @param factory gateway server factory
+     * @return listener for Spring to start and stop
+     */
+    @Bean(initMethod = "start", destroyMethod = "stop")
+    @ConditionalOnMissingBean(Vortex.class)
+    @ConditionalOnProperty(prefix = GeniusBuilder.VORTEX, name = "auto-start", havingValue = "true", matchIfMissing = true)
+    public Vortex vortex(Factory factory) {
+        return factory.create();
+    }
+
+    /**
+     * Selects the unique gateway authentication provider during startup.
+     *
+     * @param providers application authentication providers
+     * @param auth      effective authentication capabilities
+     * @return supplier of the sole provider or the default denial policy
+     * @throws IllegalStateException when multiple providers are present
+     */
+    @Bean
+    @Lazy(false)
+    public SupplierX<AuthorizeProvider> vortexAuthorizeProviderSupplier(
+            ObjectProvider<AuthorizeProvider> providers,
+            AuthProperties auth) {
+        if (!auth.isGuardAvailable()) {
+            return () -> AuthorizeProvider.DENY;
+        }
+        var candidates = providers.stream().limit(Normal._2).toList();
+        if (candidates.size() > Normal._1) {
+            throw new IllegalStateException("Multiple gateway authentication providers");
+        }
+        var provider = candidates.isEmpty() ? AuthorizeProvider.DENY : candidates.getFirst();
+        return () -> provider;
+    }
+
+    /**
+     * Binds gateway admission and issuance to the sole application evaluator.
+     *
+     * @param identity         framework evaluator
+     * @param identities       application evaluators
+     * @param audienceResolver resolver for registered service audiences
+     * @param transport        normalized transport settings
+     * @return gateway identity adapter
+     */
+    @Bean
+    @Lazy(false)
+    public IdentityGuard vortexIdentityGuard(
+            @Qualifier("authGuardEvaluator") GuardEvaluator identity,
+            ObjectProvider<GuardEvaluator> identities,
+            ObjectProvider<AudienceResolver> audienceResolver,
+            AuthProperties.Transport transport) {
+        GuardCondition.unique(identity, identities);
+        transport.active(identity);
+        return new IdentityGuard(identity, audienceResolver.getIfAvailable(() -> appId -> null)::resolve);
+    }
+
+    /**
      * Configures the Vortex request pipeline and returns a factory for unstarted listeners.
      * <p>
      * The codec limit follows the bounded-request limit, multipart parts spill to disk after their configured memory
@@ -337,141 +942,6 @@ public class VortexConfiguration {
     }
 
     /**
-     * Registers the native gRPC router in the shared protocol dispatcher.
-     *
-     * @param executor native streaming executor
-     * @return router for protocol 4
-     */
-    @Bean
-    @ConditionalOnMissingBean(GrpcRouter.class)
-    public GrpcRouter grpc(GrpcExecutor executor) {
-        return new GrpcRouter(executor);
-    }
-
-    /**
-     * Configures the native executor that confirms a target and streams through Egress.
-     *
-     * @param registry   shared registry and instance selector
-     * @param identities shared service identity adapter
-     * @return configured native executor
-     */
-    @Bean
-    @ConditionalOnMissingBean(GrpcExecutor.class)
-    public GrpcExecutor grpcExecutor(AssetsRegistry registry, IdentityGuard identities) {
-        return new GrpcExecutor(registry, identities, properties.getGrpc().getResponseIdleTimeout());
-    }
-
-    /**
-     * Configures the native request stage with call timing and capacity limits.
-     *
-     * @return configured native request strategy
-     */
-    @Bean
-    public GrpcRequestStrategy grpcRequestStrategy() {
-        var grpc = properties.getGrpc();
-        return new GrpcRequestStrategy(grpc.getMaxConcurrentCalls(), grpc.getMaxCallDuration());
-    }
-
-    /**
-     * Registers the native transport and metadata checks before asset qualification.
-     *
-     * @return native vetting strategy
-     */
-    @Bean
-    public GrpcVettingStrategy grpcVettingStrategy() {
-        return new GrpcVettingStrategy();
-    }
-
-    /**
-     * Registers native asset qualification and shared authorization with listener-specific limits.
-     *
-     * @param registry   shared registry and instance selector
-     * @param identities shared service identity adapter
-     * @return configured native qualification strategy
-     */
-    @Bean
-    public GrpcQualifierStrategy grpcQualifierStrategy(AssetsRegistry registry, IdentityGuard identities) {
-        var grpc = properties.getGrpc();
-        return new GrpcQualifierStrategy(registry, identities, grpc.getMaxConcurrentAuthorization(),
-                grpc.getAuthorizationTimeout());
-    }
-
-    /**
-     * Registers the listener with Spring-managed startup and shutdown.
-     * <p>
-     * The default listener is registered when {@code bus.vortex.auto-start} is {@code true} or omitted and the
-     * application supplies no {@link Vortex} bean. Setting the property to {@code false} lets the application use the
-     * factory to manage the listener lifecycle directly.
-     *
-     * @param factory gateway server factory
-     * @return listener for Spring to start and stop
-     */
-    @Bean(initMethod = "start", destroyMethod = "stop")
-    @ConditionalOnMissingBean(Vortex.class)
-    @ConditionalOnProperty(prefix = GeniusBuilder.VORTEX, name = "auto-start", havingValue = "true", matchIfMissing = true)
-    public Vortex vortex(Factory factory) {
-        return factory.create();
-    }
-
-    /**
-     * Configures the ForwardedHeaderTransformer bean.
-     * <p>
-     * This transformer processes proxy headers (X-Forwarded-For, X-Forwarded-Proto, Forwarded) to correctly identify
-     * the original client IP address, protocol, and host when the application is behind a reverse proxy (e.g., Nginx,
-     * HAProxy, AWS ELB).
-     * <p>
-     * Since Spring Framework 7.1 the header naming must be chosen explicitly, so {@code false} selects the
-     * {@code X-Forwarded-*} family (the Spring Boot default) instead of the RFC 7239 {@code Forwarded} header. The
-     * {@code X-Forwarded-Prefix} header is intentionally not applied, as Vortex strips proxy headers and normalizes
-     * them into the request context before routing.
-     *
-     * @return A new {@link ForwardedHeaderTransformer} instance.
-     */
-    @Bean
-    @ConditionalOnMissingBean(ForwardedHeaderTransformer.class)
-    public ForwardedHeaderTransformer forwardedHeaderTransformer() {
-        return new ForwardedHeaderTransformer(false);
-    }
-
-    /**
-     * Configures and provides the MCP router bean. This router is responsible for handling MCP (Model Context
-     * Protocol)-specific routing logic.
-     *
-     * @param executor The McpExecutor instance to be used by the router.
-     * @return A new instance of McpRouter.
-     */
-    @Bean
-    @ConditionalOnMissingBean(McpRouter.class)
-    public McpRouter mcp(McpExecutor executor) {
-        return new McpRouter(executor);
-    }
-
-    /**
-     * Configures and provides the MQ router bean. This router is responsible for handling Message Queue-specific
-     * routing logic.
-     *
-     * @param executor The MqExecutor instance to be used by the router.
-     * @return A new instance of MqRouter.
-     */
-    @Bean
-    @ConditionalOnMissingBean(MqRouter.class)
-    public MqRouter mq(MqExecutor executor) {
-        return new MqRouter(executor);
-    }
-
-    /**
-     * Provides the default router for REST forwarding.
-     *
-     * @param executor The RestExecutor instance to be used by the router.
-     * @return A new instance of RestRouter.
-     */
-    @Bean
-    @ConditionalOnMissingBean(RestRouter.class)
-    public RestRouter rest(RestExecutor executor) {
-        return new RestRouter(executor);
-    }
-
-    /**
      * Configures and provides the WebSocket router bean. This router is responsible for handling WebSocket-specific
      * routing logic.
      *
@@ -485,102 +955,6 @@ public class VortexConfiguration {
     }
 
     /**
-     * Configures and provides the LLM router bean. This router is responsible for handling Large Language Model proxy
-     * routing logic.
-     *
-     * @param executor The LlmExecutor instance to be used by the router.
-     * @return A new instance of LlmRouter.
-     */
-    @Bean
-    @ConditionalOnMissingBean(LlmRouter.class)
-    public LlmRouter llm(LlmExecutor executor) {
-        return new LlmRouter(executor);
-    }
-
-    /**
-     * Provides the service discovery and configuration router.
-     *
-     * @param executor SDC executor
-     * @return SDC router
-     */
-    @Bean
-    @ConditionalOnMissingBean(SdcRouter.class)
-    public SdcRouter sdc(SdcExecutor executor) {
-        return new SdcRouter(executor);
-    }
-
-    /**
-     * Configures and provides the public slug forwarding router bean.
-     *
-     * @param executor The SlugExecutor instance to be used by the router.
-     * @return A new instance of SlugRouter.
-     */
-    @Bean
-    @ConditionalOnMissingBean(SlugRouter.class)
-    public SlugRouter slug(SlugExecutor executor) {
-        return new SlugRouter(executor);
-    }
-
-    /**
-     * Provides the McpExecutor bean. This executor proxies standard MCP Streamable HTTP requests.
-     *
-     * @return A new instance of McpExecutor.
-     */
-    @Bean
-    @ConditionalOnMissingBean(McpExecutor.class)
-    public McpExecutor mcpExecutor() {
-        return new McpExecutor();
-    }
-
-    /**
-     * Provides the MqExecutor bean. This executor handles sending messages to a message queue.
-     * <p>
-     * Uses {@link Holder#get()} to obtain the global Performance configuration installed by this configuration's
-     * constructor before executor Beans are created.
-     *
-     * @param mq outbound MQ resource owner
-     * @return MQ route executor
-     */
-    @Bean
-    @ConditionalOnMissingBean(MqExecutor.class)
-    public MqExecutor mqExecutor(Egress.Mq mq) {
-        return new MqExecutor(mq);
-    }
-
-    /**
-     * Provides the producer cache and worker pool for outbound MQ messages.
-     *
-     * @return MQ resource owner
-     */
-    @Bean(destroyMethod = "close")
-    @ConditionalOnMissingBean(Egress.Mq.class)
-    public Egress.Mq mqEgress() {
-        return new Egress.Mq();
-    }
-
-    /**
-     * Creates the HTTP proxy executor using the shared egress client.
-     *
-     * @return REST executor
-     */
-    @Bean
-    @ConditionalOnMissingBean(RestExecutor.class)
-    public RestExecutor restExecutor() {
-        return new RestExecutor();
-    }
-
-    /**
-     * Provides the HTTP relay for the service discovery and configuration route.
-     *
-     * @return SDC executor
-     */
-    @Bean
-    @ConditionalOnMissingBean(SdcExecutor.class)
-    public SdcExecutor sdcExecutor() {
-        return new SdcExecutor();
-    }
-
-    /**
      * Provides the WsExecutor bean. This executor is responsible for managing WebSocket connections and sessions.
      *
      * @return A new instance of WsExecutor.
@@ -589,252 +963,6 @@ public class VortexConfiguration {
     @ConditionalOnMissingBean(WsExecutor.class)
     public WsExecutor wsExecutor() {
         return new WsExecutor();
-    }
-
-    /**
-     * Provides the LlmFactory bean. This factory creates and caches LLM provider instances.
-     *
-     * @return A new instance of LlmFactory.
-     */
-    @Bean
-    @ConditionalOnMissingBean(LlmFactory.class)
-    public LlmFactory llmProviderFactory() {
-        return new LlmFactory();
-    }
-
-    /**
-     * Provides the LlmExecutor bean. This executor handles LLM proxy requests.
-     *
-     * @param providerFactory The LLM provider factory.
-     * @return A new instance of LlmExecutor.
-     */
-    @Bean
-    @ConditionalOnMissingBean(LlmExecutor.class)
-    public LlmExecutor llmExecutor(LlmFactory providerFactory) {
-        return new LlmExecutor(providerFactory);
-    }
-
-    /**
-     * Provides the public slug forwarding executor bean.
-     *
-     * @param matcher The slug route matcher.
-     * @return A new instance of SlugExecutor.
-     */
-    @Bean
-    @ConditionalOnMissingBean(SlugExecutor.class)
-    public SlugExecutor slugExecutor(SlugRouteMatcher matcher) {
-        return new SlugExecutor(matcher);
-    }
-
-    /**
-     * Provides the public slug route matcher bean.
-     *
-     * @param registry The assets registry.
-     * @return A new instance of SlugRouteMatcher.
-     */
-    @Bean
-    @ConditionalOnMissingBean(SlugRouteMatcher.class)
-    public SlugRouteMatcher slugRouteMatcher(AssetsRegistry registry) {
-        return new SlugRouteMatcher(registry, properties.getAssets().getSlugMethod());
-    }
-
-    /**
-     * Provides the AssetsRegistry bean with the effective route-key strategy.
-     *
-     * @param keyingProvider optional route-key strategy bean
-     * @return assets registry
-     */
-    @Bean
-    @ConditionalOnMissingBean(AssetsRegistry.class)
-    public AssetsRegistry assetsRegistry(
-            @Qualifier("registryKeying") ObjectProvider<Keying<Keying.RegistrySpec>> keyingProvider) {
-        return new AssetsRegistry(keyingProvider.getIfAvailable(() -> RegistryGenerator.INSTANCE));
-    }
-
-    /**
-     * Selects the unique gateway authentication provider during startup.
-     *
-     * @param providers application authentication providers
-     * @param auth      effective authentication capabilities
-     * @return supplier of the sole provider or the default denial policy
-     * @throws IllegalStateException when multiple providers are present
-     */
-    @Bean
-    @Lazy(false)
-    public SupplierX<AuthorizeProvider> vortexAuthorizeProviderSupplier(
-            ObjectProvider<AuthorizeProvider> providers,
-            AuthProperties auth) {
-        if (!auth.isGuardAvailable()) {
-            return () -> AuthorizeProvider.DENY;
-        }
-        var candidates = providers.stream().limit(Normal._2).toList();
-        if (candidates.size() > Normal._1) {
-            throw new IllegalStateException("Multiple gateway authentication providers");
-        }
-        var provider = candidates.isEmpty() ? AuthorizeProvider.DENY : candidates.getFirst();
-        return () -> provider;
-    }
-
-    /**
-     * Provides the basic request strategy bean. This strategy initializes request metadata without protocol-specific
-     * body parsing.
-     *
-     * @return A new instance of RequestStrategy.
-     */
-    @Bean
-    @ConditionalOnMissingBean(RequestStrategy.class)
-    public RequestStrategy requestStrategy() {
-        return new RequestStrategy();
-    }
-
-    /**
-     * Provides the REST request strategy bean. This strategy parses REST/API request parameters.
-     *
-     * @return A new instance of RestRequestStrategy.
-     */
-    @Bean
-    @ConditionalOnMissingBean(RestRequestStrategy.class)
-    public RestRequestStrategy restRequestStrategy() {
-        return new RestRequestStrategy();
-    }
-
-    /**
-     * Provides the CST request strategy bean. This strategy uses REST-like parameter parsing with CST-specific chain
-     * typing.
-     *
-     * @return A new instance of CstRequestStrategy.
-     */
-    @Bean
-    @ConditionalOnMissingBean(CstRequestStrategy.class)
-    public CstRequestStrategy cstRequestStrategy() {
-        return new CstRequestStrategy();
-    }
-
-    /**
-     * Provides the MCP request strategy bean. This strategy passes MCP requests through without body parsing.
-     *
-     * @return A new instance of McpRequestStrategy.
-     */
-    @Bean
-    @ConditionalOnMissingBean(McpRequestStrategy.class)
-    public McpRequestStrategy mcpRequestStrategy() {
-        return new McpRequestStrategy();
-    }
-
-    /**
-     * Provides the service discovery and configuration request strategy.
-     *
-     * @return SDC request strategy
-     */
-    @Bean
-    @ConditionalOnMissingBean(SdcRequestStrategy.class)
-    public SdcRequestStrategy sdcRequestStrategy() {
-        return new SdcRequestStrategy();
-    }
-
-    /**
-     * Provides the public slug request strategy bean.
-     *
-     * @param matcher The slug route matcher.
-     * @return A new instance of SlugRequestStrategy.
-     */
-    @Bean
-    @ConditionalOnMissingBean(SlugRequestStrategy.class)
-    public SlugRequestStrategy slugRequestStrategy(SlugRouteMatcher matcher) {
-        return new SlugRequestStrategy(matcher);
-    }
-
-    /**
-     * Provides the basic vetting strategy bean. This strategy supplies common undefined-value validation,
-     * authorization-attribute merge, and request metadata enrichment for routes that do not yet have protocol-specific
-     * vetting.
-     *
-     * @return A new instance of VettingStrategy.
-     */
-    @Bean
-    @ConditionalOnMissingBean(VettingStrategy.class)
-    public VettingStrategy vettingStrategy() {
-        return new VettingStrategy();
-    }
-
-    /**
-     * Provides the REST vetting strategy bean. This strategy validates REST/API parameters and timestamps before route
-     * assets are resolved.
-     *
-     * @param auth bound request-signature and timestamp configuration
-     * @return A new instance of RestVettingStrategy.
-     */
-    @Bean
-    @ConditionalOnMissingBean(RestVettingStrategy.class)
-    public RestVettingStrategy restVettingStrategy(AuthProperties auth) {
-        return new RestVettingStrategy(auth.getGuard().getSigning());
-    }
-
-    /**
-     * Provides the CST vetting strategy bean. This strategy supplies CST-specific strategy typing while using common
-     * vetting behavior.
-     *
-     * @return A new instance of CstVettingStrategy.
-     */
-    @Bean
-    @ConditionalOnMissingBean(CstVettingStrategy.class)
-    public CstVettingStrategy cstVettingStrategy() {
-        return new CstVettingStrategy();
-    }
-
-    /**
-     * Provides the MCP vetting strategy bean. This strategy validates MCP Streamable HTTP rules and optional route
-     * signatures using the asset already stored in the request context.
-     *
-     * @return A new instance of McpVettingStrategy.
-     */
-    @Bean
-    @ConditionalOnMissingBean(McpVettingStrategy.class)
-    public McpVettingStrategy mcpVettingStrategy() {
-        return new McpVettingStrategy();
-    }
-
-    /**
-     * Provides the service discovery and configuration vetting strategy.
-     *
-     * @return SDC vetting strategy
-     */
-    @Bean
-    @ConditionalOnMissingBean(SdcVettingStrategy.class)
-    public SdcVettingStrategy sdcVettingStrategy() {
-        return new SdcVettingStrategy();
-    }
-
-    /**
-     * Provides the public slug vetting strategy bean.
-     *
-     * @return A new instance of SlugVettingStrategy.
-     */
-    @Bean
-    @ConditionalOnMissingBean(SlugVettingStrategy.class)
-    public SlugVettingStrategy slugVettingStrategy() {
-        return new SlugVettingStrategy();
-    }
-
-    /**
-     * Binds gateway admission and issuance to the sole application evaluator.
-     *
-     * @param identity         framework evaluator
-     * @param identities       application evaluators
-     * @param audienceResolver resolver for registered service audiences
-     * @param transport        normalized transport settings
-     * @return gateway identity adapter
-     */
-    @Bean
-    @Lazy(false)
-    public IdentityGuard vortexIdentityGuard(
-            @Qualifier("authGuardEvaluator") GuardEvaluator identity,
-            ObjectProvider<GuardEvaluator> identities,
-            ObjectProvider<AudienceResolver> audienceResolver,
-            AuthProperties.Transport transport) {
-        GuardCondition.unique(identity, identities);
-        transport.active(identity);
-        return new IdentityGuard(identity, audienceResolver.getIfAvailable(() -> appId -> null)::resolve);
     }
 
     /**
@@ -894,134 +1022,6 @@ public class VortexConfiguration {
             throw new IllegalArgumentException("A valid Cortex gateway HTTP address is required");
         }
         return Address.from(uri);
-    }
-
-    /**
-     * Provides the REST qualifier strategy bean. This strategy resolves REST/API route assets and applies authorization
-     * before REST vetting.
-     *
-     * @param assetsRegistry The AssetsRegistry for accessing API asset information.
-     * @param identities     The service identity adapter for the resolved REST asset.
-     * @return A new instance of RestQualifierStrategy.
-     */
-    @Bean
-    @ConditionalOnMissingBean(RestQualifierStrategy.class)
-    public RestQualifierStrategy restQualifierStrategy(AssetsRegistry assetsRegistry, IdentityGuard identities) {
-        return new RestQualifierStrategy(assetsRegistry, identities);
-    }
-
-    /**
-     * Provides the CST qualifier strategy bean. This strategy resolves URL-based CST route assets.
-     *
-     * @param assetsRegistry The AssetsRegistry for accessing API asset information.
-     * @param identities     Shared gateway service identity adapter.
-     * @return A new instance of CstQualifierStrategy.
-     */
-    @Bean
-    @ConditionalOnMissingBean(CstQualifierStrategy.class)
-    public CstQualifierStrategy cstQualifierStrategy(AssetsRegistry assetsRegistry, IdentityGuard identities) {
-        return new CstQualifierStrategy(assetsRegistry, identities);
-    }
-
-    /**
-     * Provides the MCP qualifier strategy bean. This strategy resolves MCP ingress route assets and applies
-     * authorization before MCP vetting.
-     *
-     * @param assetsRegistry The AssetsRegistry for accessing API asset information.
-     * @param identities     Shared gateway service identity adapter.
-     * @return A new instance of McpQualifierStrategy.
-     */
-    @Bean
-    @ConditionalOnMissingBean(McpQualifierStrategy.class)
-    public McpQualifierStrategy mcpQualifierStrategy(AssetsRegistry assetsRegistry, IdentityGuard identities) {
-        return new McpQualifierStrategy(assetsRegistry, identities);
-    }
-
-    /**
-     * Qualifies the SDC request against registered API assets.
-     *
-     * @param assetsRegistry runtime asset registry
-     * @param identities     shared gateway service identity adapter
-     * @return SDC qualification strategy
-     */
-    @Bean
-    public SdcQualifierStrategy sdcQualifierStrategy(AssetsRegistry assetsRegistry, IdentityGuard identities) {
-        return new SdcQualifierStrategy(assetsRegistry, identities);
-    }
-
-    /**
-     * Provides the LimitStrategy bean. This strategy applies rate limiting to requests.
-     *
-     * @param limiterRegistryProvider The LimiterRegistry provider for managing rate limiter configurations.
-     * @param assetsRegistry          registry providing the effective route key and asset quotas
-     * @return the shared resource limiter
-     */
-    @Bean
-    @ConditionalOnMissingBean(LimiterStrategy.class)
-    public LimiterStrategy limitStrategy(
-            ObjectProvider<LimiterRegistry> limiterRegistryProvider,
-            AssetsRegistry assetsRegistry) {
-        return new LimiterStrategy(limiterRegistryProvider.getIfAvailable(LimiterRegistry::new), assetsRegistry,
-                properties.getLimit().isEnabled());
-    }
-
-    /**
-     * Provides the public slug qualifier strategy bean.
-     *
-     * @param matcher    The slug route matcher.
-     * @param identities Shared gateway service identity adapter.
-     * @return A new instance of SlugQualifierStrategy.
-     */
-    @Bean
-    @ConditionalOnMissingBean(SlugQualifierStrategy.class)
-    public SlugQualifierStrategy slugQualifierStrategy(SlugRouteMatcher matcher, IdentityGuard identities) {
-        return new SlugQualifierStrategy(matcher, identities);
-    }
-
-    /**
-     * Provides the ResponseStrategy bean. This strategy handles response formatting, e.g., converting JSON to XML
-     * responses when requested.
-     *
-     * @return A new instance of ResponseStrategy.
-     */
-    @Bean
-    @ConditionalOnMissingBean(ResponseStrategy.class)
-    public ResponseStrategy responseStrategy() {
-        return new ResponseStrategy();
-    }
-
-    /**
-     * Assembles the configured strategy chains with a default qualifier for shared protocols.
-     *
-     * @param strategies     available strategy beans
-     * @param assetsRegistry runtime asset registry for the shared qualifier
-     * @param identities     service identity guard for the shared qualifier
-     * @return factory for the assembled chains
-     */
-    @Bean
-    @ConditionalOnMissingBean(StrategyFactory.class)
-    public StrategyFactory strategyFactory(
-            List<Strategy> strategies,
-            AssetsRegistry assetsRegistry,
-            IdentityGuard identities) {
-        return new StrategyFactory(strategies, new QualifierStrategy(assetsRegistry, identities));
-    }
-
-    /**
-     * Binds the gateway request chain to the framework's sole identity adapter.
-     *
-     * @param strategyFactory ordered protocol strategies
-     * @param identity        framework identity adapter
-     * @param identities      application identity adapters
-     * @return gateway ingress
-     */
-    @Bean
-    @Lazy(false)
-    public PrimaryFilter primaryFilter(
-            StrategyFactory strategyFactory,
-            @Qualifier("vortexIdentityGuard") IdentityGuard identity,
-            ObjectProvider<IdentityGuard> identities) {
-        return new PrimaryFilter(strategyFactory, GuardCondition.unique(identity, identities));
     }
 
 }

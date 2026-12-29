@@ -183,56 +183,6 @@ public interface AuditProvider extends MapperProvider<AuditConfig> {
     }
 
     /**
-     * Record slow SQL execution audit log.
-     *
-     * <p>
-     * This method is called when SQL execution time exceeds the configured {@code slowSqlThreshold}. The default
-     * implementation logs detailed information including SQL statement and parameters at WARN level.
-     * </p>
-     *
-     * <p>
-     * Slow SQL detection is crucial for:
-     * </p>
-     * <ul>
-     * <li>Performance optimization - Identify queries that need index tuning</li>
-     * <li>Capacity planning - Understand which queries consume most resources</li>
-     * <li>Proactive monitoring - Alert before performance becomes critical</li>
-     * <li>Database optimization - Find candidates for query rewriting or caching</li>
-     * </ul>
-     *
-     * <p>
-     * Override this method to implement custom slow SQL handling such as:
-     * </p>
-     * <ul>
-     * <li>Send alerts to monitoring systems (PagerDuty, Slack, etc.)</li>
-     * <li>Persist to database for historical analysis</li>
-     * <li>Trigger automatic performance tuning actions</li>
-     * </ul>
-     *
-     * @param record the audit record containing slow SQL execution details
-     */
-    default void logSlowSql(AuditRecord record) {
-        Logger.warn(
-                false,
-                "Mapper",
-                "Slow SQL detected: sqlId={}, sqlType={}, elapsedMillis={}, sqlChars={}, parameterPresent={}",
-                record.getSqlId(),
-                record.getSqlType(),
-                record.getElapsedTime(),
-                record.getSql() == null ? 0 : record.getSql().length(),
-                record.getParameter() != null);
-
-        if (record.getParameter() != null) {
-            Logger.warn(
-                    false,
-                    "Mapper",
-                    "Slow SQL parameter summary: sqlId={}, parameterType={}",
-                    record.getSqlId(),
-                    record.getParameter().getClass().getName());
-        }
-    }
-
-    /**
      * Record SQL execution failure audit log.
      *
      * <p>
@@ -291,6 +241,56 @@ public interface AuditProvider extends MapperProvider<AuditConfig> {
                     record.getException().getClass().getName(),
                     record.getException().getMessage(),
                     record.getException());
+        }
+    }
+
+    /**
+     * Record slow SQL execution audit log.
+     *
+     * <p>
+     * This method is called when SQL execution time exceeds the configured {@code slowSqlThreshold}. The default
+     * implementation logs detailed information including SQL statement and parameters at WARN level.
+     * </p>
+     *
+     * <p>
+     * Slow SQL detection is crucial for:
+     * </p>
+     * <ul>
+     * <li>Performance optimization - Identify queries that need index tuning</li>
+     * <li>Capacity planning - Understand which queries consume most resources</li>
+     * <li>Proactive monitoring - Alert before performance becomes critical</li>
+     * <li>Database optimization - Find candidates for query rewriting or caching</li>
+     * </ul>
+     *
+     * <p>
+     * Override this method to implement custom slow SQL handling such as:
+     * </p>
+     * <ul>
+     * <li>Send alerts to monitoring systems (PagerDuty, Slack, etc.)</li>
+     * <li>Persist to database for historical analysis</li>
+     * <li>Trigger automatic performance tuning actions</li>
+     * </ul>
+     *
+     * @param record the audit record containing slow SQL execution details
+     */
+    default void logSlowSql(AuditRecord record) {
+        Logger.warn(
+                false,
+                "Mapper",
+                "Slow SQL detected: sqlId={}, sqlType={}, elapsedMillis={}, sqlChars={}, parameterPresent={}",
+                record.getSqlId(),
+                record.getSqlType(),
+                record.getElapsedTime(),
+                record.getSql() == null ? 0 : record.getSql().length(),
+                record.getParameter() != null);
+
+        if (record.getParameter() != null) {
+            Logger.warn(
+                    false,
+                    "Mapper",
+                    "Slow SQL parameter summary: sqlId={}, parameterType={}",
+                    record.getSqlId(),
+                    record.getParameter().getClass().getName());
         }
     }
 

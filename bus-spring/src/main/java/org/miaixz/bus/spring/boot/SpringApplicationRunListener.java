@@ -104,13 +104,34 @@ public class SpringApplicationRunListener implements org.springframework.boot.Sp
     }
 
     /**
-     * Performs no work because the environment and the feature switch are not available yet.
+     * Closes context preparation, records context loading, and registers reporting components.
      *
-     * @param bootstrapContext bootstrap context
+     * @param context loaded application context
      */
     @Override
-    public void starting(ConfigurableBootstrapContext bootstrapContext) {
-        // Startup collection is intentionally deferred until environmentPrepared.
+    public void contextLoaded(ConfigurableApplicationContext context) {
+        if (!isEnabled() || contextPreparedTime == 0) {
+            return;
+        }
+        contextLoadedTime = System.currentTimeMillis();
+        startupCollector
+                .addStage(Stage.between(Stage.APPLICATION_CONTEXT_LOAD, contextPreparedTime, contextLoadedTime));
+        registerComponents(context);
+    }
+
+    /**
+     * Opens the application-context preparation stage for an enabled report.
+     *
+     * @param context prepared application context
+     */
+    @Override
+    public void contextPrepared(ConfigurableApplicationContext context) {
+        if (!isEnabled()) {
+            return;
+        }
+        contextPreparedTime = System.currentTimeMillis();
+        startupCollector.addStage(
+                Stage.between(Stage.APPLICATION_CONTEXT_PREPARE, environmentPreparedTime, contextPreparedTime));
     }
 
     /**
@@ -142,34 +163,13 @@ public class SpringApplicationRunListener implements org.springframework.boot.Sp
     }
 
     /**
-     * Opens the application-context preparation stage for an enabled report.
+     * Runs startup reporting near the end of Spring Boot listener processing.
      *
-     * @param context prepared application context
+     * @return listener order
      */
     @Override
-    public void contextPrepared(ConfigurableApplicationContext context) {
-        if (!isEnabled()) {
-            return;
-        }
-        contextPreparedTime = System.currentTimeMillis();
-        startupCollector.addStage(
-                Stage.between(Stage.APPLICATION_CONTEXT_PREPARE, environmentPreparedTime, contextPreparedTime));
-    }
-
-    /**
-     * Closes context preparation, records context loading, and registers reporting components.
-     *
-     * @param context loaded application context
-     */
-    @Override
-    public void contextLoaded(ConfigurableApplicationContext context) {
-        if (!isEnabled() || contextPreparedTime == 0) {
-            return;
-        }
-        contextLoadedTime = System.currentTimeMillis();
-        startupCollector
-                .addStage(Stage.between(Stage.APPLICATION_CONTEXT_LOAD, contextPreparedTime, contextLoadedTime));
-        registerComponents(context);
+    public int getOrder() {
+        return Ordered.LOWEST_PRECEDENCE - 10;
     }
 
     /**
@@ -195,13 +195,61 @@ public class SpringApplicationRunListener implements org.springframework.boot.Sp
     }
 
     /**
-     * Runs startup reporting near the end of Spring Boot listener processing.
+     * Performs no work because the environment and the feature switch are not available yet.
      *
-     * @return listener order
+     * @param bootstrapContext bootstrap context
      */
     @Override
-    public int getOrder() {
-        return Ordered.LOWEST_PRECEDENCE - 10;
+    public void starting(ConfigurableBootstrapContext bootstrapContext) {
+        // Startup collection is intentionally deferred until environmentPrepared.
+    }
+
+    /**
+     * Returns whether a compatible component is already registered.
+     *
+     * @param beanFactory target Bean factory
+     * @param name        expected Bean name
+     * @param type        required component type
+     * @return {@code true} when the name or type is already registered
+     */
+    private boolean contains(ConfigurableListableBeanFactory beanFactory, String name, Class<?> type) {
+        return beanFactory.containsBean(name) || beanFactory.getBeanNamesForType(type, false, false).length > 0;
+    }
+
+    /**
+     * Returns the started message.
+     *
+     * @param context   owning application context
+     * @param timeTaken time taken
+     * @return the started message
+     */
+    private String getStartedMessage(ConfigurableApplicationContext context, Duration timeTaken) {
+        StringBuilder message = new StringBuilder("Started");
+        ConfigurableEnvironment environment = context.getEnvironment();
+        message.append(" - App Name: ").append(
+                StringKit.defaultIfEmpty(
+                        environment.getProperty(BootEnvironmentPropertyRegistry.APPLICATION_NAME),
+                        "unknown"));
+        message.append(" - Config Name: ")
+                .append(StringKit.defaultIfEmpty(environment.getProperty("spring.config.name"), "application"));
+        String[] activeProfiles = environment.getActiveProfiles();
+        message.append(" - Active Profiles: ")
+                .append(activeProfiles.length > 0 ? String.join(", ", activeProfiles) : "none");
+
+        String logging = environment.getProperty(BootEnvironmentPropertyRegistry.LOGGING_LEVEL);
+        if (!StringKit.hasText(logging)) {
+            LoggingSystem loggingSystem = context.getBean(LoggingSystem.class);
+            for (LoggerConfiguration config : loggingSystem.getLoggerConfigurations()) {
+                if ("org.miaixz".equalsIgnoreCase(config.getName())) {
+                    logging = config.getEffectiveLevel().name();
+                    break;
+                }
+            }
+        }
+        if (StringKit.hasText(logging)) {
+            message.append(" with [").append(logging).append(Symbol.C_BRACKET_RIGHT);
+        }
+        return message.append(" in ").append(timeTaken.toMillis() / 1000.0).append(" seconds").toString();
     }
 
     /**
@@ -256,54 +304,6 @@ public class SpringApplicationRunListener implements org.springframework.boot.Sp
             SpringSmartLifecycle lifecycle = new SpringSmartLifecycle(startupCollector, contextLoadedTime);
             beanFactory.registerSingleton(LIFECYCLE_BEAN_NAME, lifecycle);
         }
-    }
-
-    /**
-     * Returns whether a compatible component is already registered.
-     *
-     * @param beanFactory target Bean factory
-     * @param name        expected Bean name
-     * @param type        required component type
-     * @return {@code true} when the name or type is already registered
-     */
-    private boolean contains(ConfigurableListableBeanFactory beanFactory, String name, Class<?> type) {
-        return beanFactory.containsBean(name) || beanFactory.getBeanNamesForType(type, false, false).length > 0;
-    }
-
-    /**
-     * Returns the started message.
-     *
-     * @param context   owning application context
-     * @param timeTaken time taken
-     * @return the started message
-     */
-    private String getStartedMessage(ConfigurableApplicationContext context, Duration timeTaken) {
-        StringBuilder message = new StringBuilder("Started");
-        ConfigurableEnvironment environment = context.getEnvironment();
-        message.append(" - App Name: ").append(
-                StringKit.defaultIfEmpty(
-                        environment.getProperty(BootEnvironmentPropertyRegistry.APPLICATION_NAME),
-                        "unknown"));
-        message.append(" - Config Name: ")
-                .append(StringKit.defaultIfEmpty(environment.getProperty("spring.config.name"), "application"));
-        String[] activeProfiles = environment.getActiveProfiles();
-        message.append(" - Active Profiles: ")
-                .append(activeProfiles.length > 0 ? String.join(", ", activeProfiles) : "none");
-
-        String logging = environment.getProperty(BootEnvironmentPropertyRegistry.LOGGING_LEVEL);
-        if (!StringKit.hasText(logging)) {
-            LoggingSystem loggingSystem = context.getBean(LoggingSystem.class);
-            for (LoggerConfiguration config : loggingSystem.getLoggerConfigurations()) {
-                if ("org.miaixz".equalsIgnoreCase(config.getName())) {
-                    logging = config.getEffectiveLevel().name();
-                    break;
-                }
-            }
-        }
-        if (StringKit.hasText(logging)) {
-            message.append(" with [").append(logging).append(Symbol.C_BRACKET_RIGHT);
-        }
-        return message.append(" in ").append(timeTaken.toMillis() / 1000.0).append(" seconds").toString();
     }
 
 }

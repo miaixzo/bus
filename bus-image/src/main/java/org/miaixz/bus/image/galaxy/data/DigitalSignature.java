@@ -59,78 +59,6 @@ public class DigitalSignature extends DicomModule {
     }
 
     /**
-     * Gets the macid number.
-     *
-     * @return the macid number.
-     */
-    public int getMACIDNumber() {
-        return dcmItems.getInt(Tag.MACIDNumber, -1);
-    }
-
-    /**
-     * Sets the macid number.
-     *
-     * @param value the value.
-     */
-    public void setMACIDNumber(int value) {
-        dcmItems.setInt(Tag.MACIDNumber, VR.US, value);
-    }
-
-    /**
-     * Gets the digital signature uid.
-     *
-     * @return the digital signature uid.
-     */
-    public String getDigitalSignatureUID() {
-        return dcmItems.getString(Tag.DigitalSignatureUID);
-    }
-
-    /**
-     * Sets the digital signature uid.
-     *
-     * @param uid the uid.
-     */
-    public void setDigitalSignatureUID(String uid) {
-        dcmItems.setString(Tag.DigitalSignatureUID, VR.UI, uid);
-    }
-
-    /**
-     * Gets the digital signature date time.
-     *
-     * @return the digital signature date time.
-     */
-    public Date getDigitalSignatureDateTime() {
-        return dcmItems.getDate(Tag.DigitalSignatureDateTime);
-    }
-
-    /**
-     * Sets the digital signature date time.
-     *
-     * @param dateTime the date time.
-     */
-    public void setDigitalSignatureDateTime(Date dateTime) {
-        dcmItems.setDate(Tag.DigitalSignatureDateTime, VR.DT, dateTime);
-    }
-
-    /**
-     * Gets the certificate type.
-     *
-     * @return the certificate type.
-     */
-    public String getCertificateType() {
-        return dcmItems.getString(Tag.CertificateType);
-    }
-
-    /**
-     * Sets the certificate type.
-     *
-     * @param type the type.
-     */
-    public void setCertificateType(String type) {
-        dcmItems.setString(Tag.CertificateType, VR.CS, type);
-    }
-
-    /**
      * Gets the certificate of signer.
      *
      * @return the certificate of signer.
@@ -141,49 +69,12 @@ public class DigitalSignature extends DicomModule {
     }
 
     /**
-     * Sets the certificate of signer.
+     * Gets the certificate type.
      *
-     * @param certificate the certificate.
+     * @return the certificate type.
      */
-    public void setCertificateOfSigner(byte[] certificate) {
-        dcmItems.setBytes(Tag.CertificateOfSigner, VR.OB, certificate);
-    }
-
-    /**
-     * Gets the signature.
-     *
-     * @return the signature.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public byte[] getSignature() throws IOException {
-        return dcmItems.getBytes(Tag.Signature);
-    }
-
-    /**
-     * Sets the signature.
-     *
-     * @param signature the signature.
-     */
-    public void setSignature(byte[] signature) {
-        dcmItems.setBytes(Tag.Signature, VR.OB, signature);
-    }
-
-    /**
-     * Gets the certified timestamp type.
-     *
-     * @return the certified timestamp type.
-     */
-    public String getCertifiedTimestampType() {
-        return dcmItems.getString(Tag.CertifiedTimestampType);
-    }
-
-    /**
-     * Sets the certified timestamp type.
-     *
-     * @param type the type.
-     */
-    public void setCertifiedTimestampType(String type) {
-        dcmItems.setString(Tag.CertifiedTimestampType, VR.CS, type);
+    public String getCertificateType() {
+        return dcmItems.getString(Tag.CertificateType);
     }
 
     /**
@@ -197,12 +88,21 @@ public class DigitalSignature extends DicomModule {
     }
 
     /**
-     * Sets the certified timestamp.
+     * Gets the certified timestamp type.
      *
-     * @param timestamp the timestamp.
+     * @return the certified timestamp type.
      */
-    public void setCertifiedTimestamp(byte[] timestamp) {
-        dcmItems.setBytes(Tag.CertifiedTimestamp, VR.OB, timestamp);
+    public String getCertifiedTimestampType() {
+        return dcmItems.getString(Tag.CertifiedTimestampType);
+    }
+
+    /**
+     * Gets the digital signature date time.
+     *
+     * @return the digital signature date time.
+     */
+    public Date getDigitalSignatureDateTime() {
+        return dcmItems.getDate(Tag.DigitalSignatureDateTime);
     }
 
     /**
@@ -215,12 +115,112 @@ public class DigitalSignature extends DicomModule {
     }
 
     /**
+     * Gets the digital signature uid.
+     *
+     * @return the digital signature uid.
+     */
+    public String getDigitalSignatureUID() {
+        return dcmItems.getString(Tag.DigitalSignatureUID);
+    }
+
+    /**
+     * Gets the macid number.
+     *
+     * @return the macid number.
+     */
+    public int getMACIDNumber() {
+        return dcmItems.getInt(Tag.MACIDNumber, -1);
+    }
+
+    /**
+     * Gets the signature.
+     *
+     * @return the signature.
+     * @throws IOException if the operation cannot be completed.
+     */
+    public byte[] getSignature() throws IOException {
+        return dcmItems.getBytes(Tag.Signature);
+    }
+
+    /**
+     * Sets the certificate of signer.
+     *
+     * @param certificate the certificate.
+     */
+    public void setCertificateOfSigner(byte[] certificate) {
+        dcmItems.setBytes(Tag.CertificateOfSigner, VR.OB, certificate);
+    }
+
+    /**
+     * Sets the certificate type.
+     *
+     * @param type the type.
+     */
+    public void setCertificateType(String type) {
+        dcmItems.setString(Tag.CertificateType, VR.CS, type);
+    }
+
+    /**
+     * Sets the certified timestamp.
+     *
+     * @param timestamp the timestamp.
+     */
+    public void setCertifiedTimestamp(byte[] timestamp) {
+        dcmItems.setBytes(Tag.CertifiedTimestamp, VR.OB, timestamp);
+    }
+
+    /**
+     * Sets the certified timestamp type.
+     *
+     * @param type the type.
+     */
+    public void setCertifiedTimestampType(String type) {
+        dcmItems.setString(Tag.CertifiedTimestampType, VR.CS, type);
+    }
+
+    /**
+     * Sets the digital signature date time.
+     *
+     * @param dateTime the date time.
+     */
+    public void setDigitalSignatureDateTime(Date dateTime) {
+        dcmItems.setDate(Tag.DigitalSignatureDateTime, VR.DT, dateTime);
+    }
+
+    /**
      * Sets the digital signature purpose code.
      *
      * @param code the code.
      */
     public void setDigitalSignaturePurposeCode(Code code) {
         updateCodeSequence(Tag.DigitalSignaturePurposeCodeSequence, code);
+    }
+
+    /**
+     * Sets the digital signature uid.
+     *
+     * @param uid the uid.
+     */
+    public void setDigitalSignatureUID(String uid) {
+        dcmItems.setString(Tag.DigitalSignatureUID, VR.UI, uid);
+    }
+
+    /**
+     * Sets the macid number.
+     *
+     * @param value the value.
+     */
+    public void setMACIDNumber(int value) {
+        dcmItems.setInt(Tag.MACIDNumber, VR.US, value);
+    }
+
+    /**
+     * Sets the signature.
+     *
+     * @param signature the signature.
+     */
+    public void setSignature(byte[] signature) {
+        dcmItems.setBytes(Tag.Signature, VR.OB, signature);
     }
 
 }

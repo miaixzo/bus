@@ -46,15 +46,6 @@ final class ResourceManager {
     private static final WeakHashMap<ClassLoader, Properties> propertiesCache = new WeakHashMap<>(11);
 
     /**
-     * Gets the context class loader.
-     *
-     * @return the context class loader.
-     */
-    private static ClassLoader getContextClassLoader() {
-        return Thread.currentThread().getContextClassLoader();
-    }
-
-    /**
      * Gets the initial environment.
      *
      * @return the initial environment.
@@ -80,6 +71,15 @@ final class ResourceManager {
             propertiesCache.put(cl, props);
             return props;
         }
+    }
+
+    /**
+     * Gets the context class loader.
+     *
+     * @return the context class loader.
+     */
+    private static ClassLoader getContextClassLoader() {
+        return Thread.currentThread().getContextClassLoader();
     }
 
 }

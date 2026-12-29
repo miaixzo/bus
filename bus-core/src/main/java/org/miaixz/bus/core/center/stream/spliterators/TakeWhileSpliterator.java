@@ -63,15 +63,35 @@ public class TakeWhileSpliterator<T> implements Spliterator<T> {
     }
 
     /**
-     * Creates a new {@code TakeWhileSpliterator}.
+     * Returns a set of characteristics of this Spliterator and its elements.
      *
-     * @param source    the source {@link Spliterator}
-     * @param predicate the predicate to determine which elements to take
-     * @param <T>       the type of elements
-     * @return a new {@code TakeWhileSpliterator} instance
+     * @return a set of characteristics
      */
-    public static <T> TakeWhileSpliterator<T> of(final Spliterator<T> source, final PredicateX<? super T> predicate) {
-        return new TakeWhileSpliterator<>(source, predicate);
+    @Override
+    public int characteristics() {
+        return source.characteristics() & ~(Spliterator.SIZED | Spliterator.SUBSIZED);
+    }
+
+    /**
+     * Returns an estimate of the number of elements that would be encountered by a {@link #forEachRemaining(Consumer)}
+     * traversal, or a negative value if infinite, unknown, or too expensive to compute.
+     *
+     * @return the estimated number of elements, or 0 if the predicate has already returned {@code false}
+     */
+    @Override
+    public long estimateSize() {
+        return isContinue ? source.estimateSize() : 0;
+    }
+
+    /**
+     * If this Spliterator's source is {@link Spliterator#SORTED}, returns an {@link Optional} containing the
+     * {@link Comparator} that maintains the sort order. Otherwise, returns {@link Optional#empty()}.
+     *
+     * @return an {@link Optional} containing the {@link Comparator} or {@link Optional#empty()} if not sorted
+     */
+    @Override
+    public Comparator<? super T> getComparator() {
+        return source.getComparator();
     }
 
     /**
@@ -113,35 +133,15 @@ public class TakeWhileSpliterator<T> implements Spliterator<T> {
     }
 
     /**
-     * Returns an estimate of the number of elements that would be encountered by a {@link #forEachRemaining(Consumer)}
-     * traversal, or a negative value if infinite, unknown, or too expensive to compute.
+     * Creates a new {@code TakeWhileSpliterator}.
      *
-     * @return the estimated number of elements, or 0 if the predicate has already returned {@code false}
+     * @param source    the source {@link Spliterator}
+     * @param predicate the predicate to determine which elements to take
+     * @param <T>       the type of elements
+     * @return a new {@code TakeWhileSpliterator} instance
      */
-    @Override
-    public long estimateSize() {
-        return isContinue ? source.estimateSize() : 0;
-    }
-
-    /**
-     * Returns a set of characteristics of this Spliterator and its elements.
-     *
-     * @return a set of characteristics
-     */
-    @Override
-    public int characteristics() {
-        return source.characteristics() & ~(Spliterator.SIZED | Spliterator.SUBSIZED);
-    }
-
-    /**
-     * If this Spliterator's source is {@link Spliterator#SORTED}, returns an {@link Optional} containing the
-     * {@link Comparator} that maintains the sort order. Otherwise, returns {@link Optional#empty()}.
-     *
-     * @return an {@link Optional} containing the {@link Comparator} or {@link Optional#empty()} if not sorted
-     */
-    @Override
-    public Comparator<? super T> getComparator() {
-        return source.getComparator();
+    public static <T> TakeWhileSpliterator<T> of(final Spliterator<T> source, final PredicateX<? super T> predicate) {
+        return new TakeWhileSpliterator<>(source, predicate);
     }
 
 }

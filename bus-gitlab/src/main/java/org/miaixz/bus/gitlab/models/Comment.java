@@ -74,6 +74,17 @@ public class Comment implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the author.
      *
      * @return the result
@@ -81,16 +92,6 @@ public class Comment implements Serializable {
 
     public Author getAuthor() {
         return author;
-    }
-
-    /**
-     * Sets the author.
-     *
-     * @param author the author value
-     */
-
-    public void setAuthor(Author author) {
-        this.author = author;
     }
 
     /**
@@ -104,13 +105,13 @@ public class Comment implements Serializable {
     }
 
     /**
-     * Sets the created at.
+     * Returns the line.
      *
-     * @param createdAt the created at value
+     * @return the result
      */
 
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
+    public Integer getLine() {
+        return line;
     }
 
     /**
@@ -124,13 +125,13 @@ public class Comment implements Serializable {
     }
 
     /**
-     * Sets the line type.
+     * Returns the note.
      *
-     * @param lineType the line type value
+     * @return the result
      */
 
-    public void setLineType(LineType lineType) {
-        this.lineType = lineType;
+    public String getNote() {
+        return note;
     }
 
     /**
@@ -144,23 +145,23 @@ public class Comment implements Serializable {
     }
 
     /**
-     * Sets the path.
+     * Sets the author.
      *
-     * @param path the path value
+     * @param author the author value
      */
 
-    public void setPath(String path) {
-        this.path = path;
+    public void setAuthor(Author author) {
+        this.author = author;
     }
 
     /**
-     * Returns the line.
+     * Sets the created at.
      *
-     * @return the result
+     * @param createdAt the created at value
      */
 
-    public Integer getLine() {
-        return line;
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
     }
 
     /**
@@ -174,13 +175,13 @@ public class Comment implements Serializable {
     }
 
     /**
-     * Returns the note.
+     * Sets the line type.
      *
-     * @return the result
+     * @param lineType the line type value
      */
 
-    public String getNote() {
-        return note;
+    public void setLineType(LineType lineType) {
+        this.lineType = lineType;
     }
 
     /**
@@ -194,14 +195,13 @@ public class Comment implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the path.
      *
-     * @return the result
+     * @param path the path value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setPath(String path) {
+        this.path = path;
     }
 
 }

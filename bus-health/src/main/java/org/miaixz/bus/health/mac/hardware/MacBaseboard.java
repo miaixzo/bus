@@ -46,6 +46,46 @@ final class MacBaseboard extends AbstractBaseboard {
     private final SupplierX<Tuple> manufModelVersSerial = Memoizer.memoize(MacBaseboard::queryPlatform);
 
     /**
+     * Get the baseboard manufacturer.
+     *
+     * @return The manufacturer.
+     */
+    @Override
+    public String getManufacturer() {
+        return manufModelVersSerial.get().get(0);
+    }
+
+    /**
+     * Get the baseboard model.
+     *
+     * @return The model.
+     */
+    @Override
+    public String getModel() {
+        return manufModelVersSerial.get().get(1);
+    }
+
+    /**
+     * Get the baseboard serial number.
+     *
+     * @return The serial number.
+     */
+    @Override
+    public String getSerialNumber() {
+        return manufModelVersSerial.get().get(3);
+    }
+
+    /**
+     * Get the baseboard version.
+     *
+     * @return The version.
+     */
+    @Override
+    public String getVersion() {
+        return manufModelVersSerial.get().get(2);
+    }
+
+    /**
      * Queries the platform information from the I/O Registry to populate baseboard details.
      *
      * @return A {@link Tuple} containing the manufacturer, model, version, and serial number of the baseboard. Returns
@@ -96,46 +136,6 @@ final class MacBaseboard extends AbstractBaseboard {
                 StringKit.isBlank(model) ? Normal.UNKNOWN : model,
                 StringKit.isBlank(version) ? Normal.UNKNOWN : version,
                 StringKit.isBlank(serialNumber) ? Normal.UNKNOWN : serialNumber);
-    }
-
-    /**
-     * Get the baseboard manufacturer.
-     *
-     * @return The manufacturer.
-     */
-    @Override
-    public String getManufacturer() {
-        return manufModelVersSerial.get().get(0);
-    }
-
-    /**
-     * Get the baseboard model.
-     *
-     * @return The model.
-     */
-    @Override
-    public String getModel() {
-        return manufModelVersSerial.get().get(1);
-    }
-
-    /**
-     * Get the baseboard version.
-     *
-     * @return The version.
-     */
-    @Override
-    public String getVersion() {
-        return manufModelVersSerial.get().get(2);
-    }
-
-    /**
-     * Get the baseboard serial number.
-     *
-     * @return The serial number.
-     */
-    @Override
-    public String getSerialNumber() {
-        return manufModelVersSerial.get().get(3);
     }
 
 }

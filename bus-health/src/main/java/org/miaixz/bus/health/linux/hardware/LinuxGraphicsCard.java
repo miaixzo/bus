@@ -97,6 +97,16 @@ final class LinuxGraphicsCard extends AbstractGraphicsCard {
     }
 
     /**
+     * Creates the stats session.
+     *
+     * @return the create stats session result
+     */
+    @Override
+    public GpuStats createStatsSession() {
+        return new LinuxGpuStats(drmDevicePath, driverName, pciBusId, getName());
+    }
+
+    /**
      * public method used by {@link AbstractHardwareAbstractionLayer} to access the graphics cards.
      *
      * @return List of {@link LinuxGraphicsCard} objects.
@@ -110,6 +120,44 @@ final class LinuxGraphicsCard extends AbstractGraphicsCard {
             cardList = getGraphicsCardsFromDrm(LinuxGraphicsCard::createGraphicsCard, DRM_PATH, UdevData.RUN_UDEV_DATA);
         }
         return cardList;
+    }
+
+    /**
+     * Finds the sysfs DRM device path, driver name, and PCI bus ID for a GPU.
+     * <p>
+     * Slower, use as backup.
+     *
+     * @param pciSlot the PCI slot address, or {@code null} to use first-match
+     * @param drmPath the base DRM sysfs directory path
+     * @return triplet of (drmDevicePath, driverName, pciBusId), all empty strings if not found
+     */
+    static Triplet<String, String, String> findDrmInfo(String pciSlot, String drmPath) {
+        File drmDir = new File(drmPath);
+        File[] cards = drmDir.listFiles(f -> f.getName().matches("card\\d+"));
+        if (cards == null) {
+            return new Triplet<>(Normal.EMPTY, Normal.EMPTY, Normal.EMPTY);
+        }
+        Triplet<String, String, String> firstWithDriver = null;
+        for (File card : cards) {
+            String devicePath = card.getAbsolutePath() + "/device";
+            String driver = readDriverName(devicePath + "/driver");
+            if (driver.isEmpty()) {
+                continue;
+            }
+            String slotName = readUeventValue(devicePath + "/uevent", "PCI_SLOT_NAME");
+            if (firstWithDriver == null) {
+                firstWithDriver = new Triplet<>(devicePath, driver, slotName);
+            }
+            // Attempt PCI slot match via uevent
+            if (pciSlot != null && slotName.equalsIgnoreCase(pciSlot)) {
+                return new Triplet<>(devicePath, driver, slotName);
+            }
+        }
+        if (pciSlot != null) {
+            return new Triplet<>(Normal.EMPTY, Normal.EMPTY, Normal.EMPTY);
+        }
+        // Fall back to first card with a driver symlink.
+        return firstWithDriver != null ? firstWithDriver : new Triplet<>(Normal.EMPTY, Normal.EMPTY, Normal.EMPTY);
     }
 
     /**
@@ -168,57 +216,6 @@ final class LinuxGraphicsCard extends AbstractGraphicsCard {
             cardList.add(factory.apply(new Attrs(name, deviceId, vendor, versionInfo, 0L, devicePath, driver, slot)));
         }
         return cardList;
-    }
-
-    /**
-     * Returns the graphics cards from lspci.
-     *
-     * @return the get graphics cards from lspci result
-     */
-    private static List<GraphicsCard> getGraphicsCardsFromLspci() {
-        return getGraphicsCardsFromLspci(
-                Executor.runNative("lspci -vnnmm"),
-                LinuxGraphicsCard::createGraphicsCard,
-                slot -> queryLspciMemorySize(Executor.runNative("lspci -v -s " + slot)),
-                LinuxGraphicsCard::findDrmInfo);
-    }
-
-    /**
-     * Creates a graphics card from parsed attributes.
-     *
-     * @param attrs the parsed graphics card attributes
-     * @return the graphics card
-     */
-    private static GraphicsCard createGraphicsCard(Attrs attrs) {
-        return new LinuxGraphicsCard(attrs.getName(), attrs.getDeviceId(), attrs.getVendor(), attrs.getVersionInfo(),
-                vram(attrs), attrs.getDrmDevicePath(), attrs.getDriverName(), attrs.getPciBusId());
-    }
-
-    /**
-     * Returns NVML total VRAM when available, otherwise the parsed lspci VRAM.
-     *
-     * @param attrs the parsed graphics card attributes
-     * @return the best available VRAM total
-     */
-    private static long vram(Attrs attrs) {
-        long total = NvmlKit.getVramTotal(NvmlKit.findDevice(attrs.getPciBusId()));
-        return total > Normal._0 ? total : vramTotal(attrs);
-    }
-
-    /**
-     * Returns the total VRAM from sysfs when the driver publishes it, falling back to parsed lspci or lshw memory.
-     *
-     * @param attrs the parsed graphics card attributes
-     * @return the best available non-NVML VRAM total
-     */
-    private static long vramTotal(Attrs attrs) {
-        if (!attrs.getDrmDevicePath().isEmpty() && "amdgpu".equals(StringKit.toLowerCase(attrs.getDriverName()))) {
-            long total = Builder.getLongFromFile(attrs.getDrmDevicePath() + "/mem_info_vram_total", -1L);
-            if (total > Normal._0) {
-                return total;
-            }
-        }
-        return attrs.getVram();
     }
 
     /**
@@ -338,6 +335,69 @@ final class LinuxGraphicsCard extends AbstractGraphicsCard {
     }
 
     /**
+     * Reads the driver name.
+     *
+     * @param driverSymlink the driver symlink
+     * @return the read driver name result
+     */
+    static String readDriverName(String driverSymlink) {
+        String target = Builder.readSymlinkTarget(new File(driverSymlink));
+        if (target == null || target.isEmpty()) {
+            return Normal.EMPTY;
+        }
+        // The symlink target resolves to a driver directory,
+        // e.g. "../../../bus/pci/drivers/amdgpu"; the last path segment is the driver name.
+        String name = new File(target).getName();
+        return name.isEmpty() ? target : name;
+    }
+
+    /**
+     * Reads a key=value entry from a sysfs uevent file.
+     *
+     * @param ueventPath absolute path to the uevent file
+     * @param key        the key to look up (e.g. {@code "PCI_SLOT_NAME"})
+     * @return the value string, or empty string if not found
+     */
+    static String readUeventValue(String ueventPath, String key) {
+        List<String> lines = Builder.readFile(ueventPath);
+        String prefix = key + Symbol.EQUAL;
+        for (String line : lines) {
+            if (line.startsWith(prefix)) {
+                return line.substring(prefix.length()).trim();
+            }
+        }
+        return Normal.EMPTY;
+    }
+
+    /**
+     * Creates a graphics card from parsed attributes.
+     *
+     * @param attrs the parsed graphics card attributes
+     * @return the graphics card
+     */
+    private static GraphicsCard createGraphicsCard(Attrs attrs) {
+        return new LinuxGraphicsCard(attrs.getName(), attrs.getDeviceId(), attrs.getVendor(), attrs.getVersionInfo(),
+                vram(attrs), attrs.getDrmDevicePath(), attrs.getDriverName(), attrs.getPciBusId());
+    }
+
+    /**
+     * Finds the sysfs DRM device path, driver name, and PCI bus ID for a GPU by matching against the PCI slot address
+     * from the uevent file under each DRM card's device directory.
+     *
+     * <p>
+     * When {@code pciSlot} is non-null, each card's {@code device/uevent} file is read and the {@code PCI_SLOT_NAME}
+     * key is compared against the supplied slot (e.g. {@code "0000:01:00.0"} or {@code "01:00.0"}). The first card
+     * whose slot matches is returned. If no match is found, or if {@code pciSlot} is null (lshw path), the first card
+     * with a non-empty driver symlink is returned as a best-effort fallback.
+     *
+     * @param pciSlot the PCI slot address from lspci (e.g. {@code "01:00.0"}), or {@code null} to use first-match
+     * @return triplet of (drmDevicePath, driverName, pciBusId), all empty strings if not found
+     */
+    private static Triplet<String, String, String> findDrmInfo(String pciSlot) {
+        return findDrmInfo(pciSlot, DRM_PATH);
+    }
+
+    /**
      * Returns the graphics cards from lshw.
      *
      * @return the get graphics cards from lshw result
@@ -402,103 +462,43 @@ final class LinuxGraphicsCard extends AbstractGraphicsCard {
     }
 
     /**
-     * Finds the sysfs DRM device path, driver name, and PCI bus ID for a GPU by matching against the PCI slot address
-     * from the uevent file under each DRM card's device directory.
+     * Returns the graphics cards from lspci.
      *
-     * <p>
-     * When {@code pciSlot} is non-null, each card's {@code device/uevent} file is read and the {@code PCI_SLOT_NAME}
-     * key is compared against the supplied slot (e.g. {@code "0000:01:00.0"} or {@code "01:00.0"}). The first card
-     * whose slot matches is returned. If no match is found, or if {@code pciSlot} is null (lshw path), the first card
-     * with a non-empty driver symlink is returned as a best-effort fallback.
-     *
-     * @param pciSlot the PCI slot address from lspci (e.g. {@code "01:00.0"}), or {@code null} to use first-match
-     * @return triplet of (drmDevicePath, driverName, pciBusId), all empty strings if not found
+     * @return the get graphics cards from lspci result
      */
-    private static Triplet<String, String, String> findDrmInfo(String pciSlot) {
-        return findDrmInfo(pciSlot, DRM_PATH);
+    private static List<GraphicsCard> getGraphicsCardsFromLspci() {
+        return getGraphicsCardsFromLspci(
+                Executor.runNative("lspci -vnnmm"),
+                LinuxGraphicsCard::createGraphicsCard,
+                slot -> queryLspciMemorySize(Executor.runNative("lspci -v -s " + slot)),
+                LinuxGraphicsCard::findDrmInfo);
     }
 
     /**
-     * Finds the sysfs DRM device path, driver name, and PCI bus ID for a GPU.
-     * <p>
-     * Slower, use as backup.
+     * Returns NVML total VRAM when available, otherwise the parsed lspci VRAM.
      *
-     * @param pciSlot the PCI slot address, or {@code null} to use first-match
-     * @param drmPath the base DRM sysfs directory path
-     * @return triplet of (drmDevicePath, driverName, pciBusId), all empty strings if not found
+     * @param attrs the parsed graphics card attributes
+     * @return the best available VRAM total
      */
-    static Triplet<String, String, String> findDrmInfo(String pciSlot, String drmPath) {
-        File drmDir = new File(drmPath);
-        File[] cards = drmDir.listFiles(f -> f.getName().matches("card\\d+"));
-        if (cards == null) {
-            return new Triplet<>(Normal.EMPTY, Normal.EMPTY, Normal.EMPTY);
-        }
-        Triplet<String, String, String> firstWithDriver = null;
-        for (File card : cards) {
-            String devicePath = card.getAbsolutePath() + "/device";
-            String driver = readDriverName(devicePath + "/driver");
-            if (driver.isEmpty()) {
-                continue;
-            }
-            String slotName = readUeventValue(devicePath + "/uevent", "PCI_SLOT_NAME");
-            if (firstWithDriver == null) {
-                firstWithDriver = new Triplet<>(devicePath, driver, slotName);
-            }
-            // Attempt PCI slot match via uevent
-            if (pciSlot != null && slotName.equalsIgnoreCase(pciSlot)) {
-                return new Triplet<>(devicePath, driver, slotName);
-            }
-        }
-        if (pciSlot != null) {
-            return new Triplet<>(Normal.EMPTY, Normal.EMPTY, Normal.EMPTY);
-        }
-        // Fall back to first card with a driver symlink.
-        return firstWithDriver != null ? firstWithDriver : new Triplet<>(Normal.EMPTY, Normal.EMPTY, Normal.EMPTY);
+    private static long vram(Attrs attrs) {
+        long total = NvmlKit.getVramTotal(NvmlKit.findDevice(attrs.getPciBusId()));
+        return total > Normal._0 ? total : vramTotal(attrs);
     }
 
     /**
-     * Reads a key=value entry from a sysfs uevent file.
+     * Returns the total VRAM from sysfs when the driver publishes it, falling back to parsed lspci or lshw memory.
      *
-     * @param ueventPath absolute path to the uevent file
-     * @param key        the key to look up (e.g. {@code "PCI_SLOT_NAME"})
-     * @return the value string, or empty string if not found
+     * @param attrs the parsed graphics card attributes
+     * @return the best available non-NVML VRAM total
      */
-    static String readUeventValue(String ueventPath, String key) {
-        List<String> lines = Builder.readFile(ueventPath);
-        String prefix = key + Symbol.EQUAL;
-        for (String line : lines) {
-            if (line.startsWith(prefix)) {
-                return line.substring(prefix.length()).trim();
+    private static long vramTotal(Attrs attrs) {
+        if (!attrs.getDrmDevicePath().isEmpty() && "amdgpu".equals(StringKit.toLowerCase(attrs.getDriverName()))) {
+            long total = Builder.getLongFromFile(attrs.getDrmDevicePath() + "/mem_info_vram_total", -1L);
+            if (total > Normal._0) {
+                return total;
             }
         }
-        return Normal.EMPTY;
-    }
-
-    /**
-     * Reads the driver name.
-     *
-     * @param driverSymlink the driver symlink
-     * @return the read driver name result
-     */
-    static String readDriverName(String driverSymlink) {
-        String target = Builder.readSymlinkTarget(new File(driverSymlink));
-        if (target == null || target.isEmpty()) {
-            return Normal.EMPTY;
-        }
-        // The symlink target resolves to a driver directory,
-        // e.g. "../../../bus/pci/drivers/amdgpu"; the last path segment is the driver name.
-        String name = new File(target).getName();
-        return name.isEmpty() ? target : name;
-    }
-
-    /**
-     * Creates the stats session.
-     *
-     * @return the create stats session result
-     */
-    @Override
-    public GpuStats createStatsSession() {
-        return new LinuxGpuStats(drmDevicePath, driverName, pciBusId, getName());
+        return attrs.getVram();
     }
 
     /**
@@ -572,6 +572,33 @@ final class LinuxGraphicsCard extends AbstractGraphicsCard {
         }
 
         /**
+         * Returns the device id.
+         *
+         * @return the device id
+         */
+        String getDeviceId() {
+            return deviceId;
+        }
+
+        /**
+         * Returns the driver name.
+         *
+         * @return the driver name
+         */
+        String getDriverName() {
+            return driverName;
+        }
+
+        /**
+         * Returns the drm device path.
+         *
+         * @return the drm device path
+         */
+        String getDrmDevicePath() {
+            return drmDevicePath;
+        }
+
+        /**
          * Returns the name.
          *
          * @return the name
@@ -581,12 +608,12 @@ final class LinuxGraphicsCard extends AbstractGraphicsCard {
         }
 
         /**
-         * Returns the device id.
+         * Returns the pci bus id.
          *
-         * @return the device id
+         * @return the pci bus id
          */
-        String getDeviceId() {
-            return deviceId;
+        String getPciBusId() {
+            return pciBusId;
         }
 
         /**
@@ -614,33 +641,6 @@ final class LinuxGraphicsCard extends AbstractGraphicsCard {
          */
         long getVram() {
             return vram;
-        }
-
-        /**
-         * Returns the drm device path.
-         *
-         * @return the drm device path
-         */
-        String getDrmDevicePath() {
-            return drmDevicePath;
-        }
-
-        /**
-         * Returns the driver name.
-         *
-         * @return the driver name
-         */
-        String getDriverName() {
-            return driverName;
-        }
-
-        /**
-         * Returns the pci bus id.
-         *
-         * @return the pci bus id
-         */
-        String getPciBusId() {
-            return pciBusId;
         }
 
     }

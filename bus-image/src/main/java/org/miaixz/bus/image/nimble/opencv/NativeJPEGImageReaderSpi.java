@@ -65,37 +65,6 @@ public class NativeJPEGImageReaderSpi extends ImageReaderSpi {
     }
 
     /**
-     * Gets the description.
-     *
-     * @param locale the locale.
-     * @return the description.
-     */
-    @Override
-    public String getDescription(Locale locale) {
-        return "Natively-accelerated JPEG Image Reader (8/12/16 bits, IJG 6b based)";
-    }
-
-    /**
-     * Gets the file suffixes.
-     *
-     * @return the file suffixes.
-     */
-    @Override
-    public String[] getFileSuffixes() {
-        return SUFFIXES;
-    }
-
-    /**
-     * Gets the mime types.
-     *
-     * @return the mime types.
-     */
-    @Override
-    public String[] getMIMETypes() {
-        return MIMES;
-    }
-
-    /**
      * Determines whether decode input.
      *
      * @param source the source.
@@ -160,6 +129,37 @@ public class NativeJPEGImageReaderSpi extends ImageReaderSpi {
     @Override
     public ImageReader createReaderInstance(Object extension) {
         return new NativeImageReader(this, false);
+    }
+
+    /**
+     * Gets the description.
+     *
+     * @param locale the locale.
+     * @return the description.
+     */
+    @Override
+    public String getDescription(Locale locale) {
+        return "Natively-accelerated JPEG Image Reader (8/12/16 bits, IJG 6b based)";
+    }
+
+    /**
+     * Gets the file suffixes.
+     *
+     * @return the file suffixes.
+     */
+    @Override
+    public String[] getFileSuffixes() {
+        return SUFFIXES;
+    }
+
+    /**
+     * Gets the mime types.
+     *
+     * @return the mime types.
+     */
+    @Override
+    public String[] getMIMETypes() {
+        return MIMES;
     }
 
 }

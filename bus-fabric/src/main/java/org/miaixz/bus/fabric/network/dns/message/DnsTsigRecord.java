@@ -124,31 +124,111 @@ public class DnsTsigRecord {
     }
 
     /**
-     * Validates a non-negative long value.
+     * Returns the TSIG algorithm DNS name.
      *
-     * @param value value to validate
-     * @param name  diagnostic name
-     * @return validated value
+     * @return canonical algorithm name ending with a dot
      */
-    private static long validateNonNegative(final long value, final String name) {
-        if (value < 0L) {
-            throw new ValidateException(name + " must be non-negative");
-        }
-        return value;
+    public String algorithmName() {
+        return algorithmName;
     }
 
     /**
-     * Validates a non-negative int value.
+     * Returns the TSIG error value.
      *
-     * @param value value to validate
-     * @param name  diagnostic name
-     * @return validated value
+     * @return unsigned 16-bit TSIG error
      */
-    private static int validateNonNegative(final int value, final String name) {
-        if (value < 0) {
-            throw new ValidateException(name + " must be non-negative");
-        }
-        return value;
+    public int error() {
+        return error;
+    }
+
+    /**
+     * Returns the allowed time skew.
+     *
+     * @return fudge seconds
+     */
+    public int fudgeSeconds() {
+        return fudgeSeconds;
+    }
+
+    /**
+     * Returns the TSIG key name.
+     *
+     * @return canonical key name ending with a dot
+     */
+    public String keyName() {
+        return keyName;
+    }
+
+    /**
+     * Returns a copy of the request MAC.
+     *
+     * @return request MAC bytes
+     */
+    public byte[] mac() {
+        return Arrays.copyOf(mac, mac.length);
+    }
+
+    /**
+     * Returns the original DNS message identifier.
+     *
+     * @return unsigned 16-bit original id
+     */
+    public int originalId() {
+        return originalId;
+    }
+
+    /**
+     * Returns a copy of TSIG other data.
+     *
+     * @return other data bytes
+     */
+    public byte[] otherData() {
+        return Arrays.copyOf(otherData, otherData.length);
+    }
+
+    /**
+     * Returns the TSIG record class.
+     *
+     * @return unsigned 16-bit record class
+     */
+    public int recordClass() {
+        return recordClass;
+    }
+
+    /**
+     * Returns the offset at which the TSIG record started in the original query.
+     *
+     * @return TSIG record start offset
+     */
+    public int recordOffset() {
+        return recordOffset;
+    }
+
+    /**
+     * Returns the Time Signed value.
+     *
+     * @return Unix epoch seconds
+     */
+    public long timeSignedEpochSecond() {
+        return timeSignedEpochSecond;
+    }
+
+    /**
+     * Returns the TSIG record TTL.
+     *
+     * @return unsigned 32-bit TTL
+     */
+    public long ttl() {
+        return ttl;
+    }
+
+    /**
+     * Returns the original query with the trailing TSIG record removed.
+     *
+     * @return unsigned DNS message bytes
+     */
+    public byte[] unsignedMessage() {
+        return Arrays.copyOf(unsignedMessage, unsignedMessage.length);
     }
 
     /**
@@ -180,111 +260,31 @@ public class DnsTsigRecord {
     }
 
     /**
-     * Returns the TSIG key name.
+     * Validates a non-negative long value.
      *
-     * @return canonical key name ending with a dot
+     * @param value value to validate
+     * @param name  diagnostic name
+     * @return validated value
      */
-    public String keyName() {
-        return keyName;
+    private static long validateNonNegative(final long value, final String name) {
+        if (value < 0L) {
+            throw new ValidateException(name + " must be non-negative");
+        }
+        return value;
     }
 
     /**
-     * Returns the TSIG algorithm DNS name.
+     * Validates a non-negative int value.
      *
-     * @return canonical algorithm name ending with a dot
+     * @param value value to validate
+     * @param name  diagnostic name
+     * @return validated value
      */
-    public String algorithmName() {
-        return algorithmName;
-    }
-
-    /**
-     * Returns the TSIG record class.
-     *
-     * @return unsigned 16-bit record class
-     */
-    public int recordClass() {
-        return recordClass;
-    }
-
-    /**
-     * Returns the TSIG record TTL.
-     *
-     * @return unsigned 32-bit TTL
-     */
-    public long ttl() {
-        return ttl;
-    }
-
-    /**
-     * Returns the Time Signed value.
-     *
-     * @return Unix epoch seconds
-     */
-    public long timeSignedEpochSecond() {
-        return timeSignedEpochSecond;
-    }
-
-    /**
-     * Returns the allowed time skew.
-     *
-     * @return fudge seconds
-     */
-    public int fudgeSeconds() {
-        return fudgeSeconds;
-    }
-
-    /**
-     * Returns a copy of the request MAC.
-     *
-     * @return request MAC bytes
-     */
-    public byte[] mac() {
-        return Arrays.copyOf(mac, mac.length);
-    }
-
-    /**
-     * Returns the original DNS message identifier.
-     *
-     * @return unsigned 16-bit original id
-     */
-    public int originalId() {
-        return originalId;
-    }
-
-    /**
-     * Returns the TSIG error value.
-     *
-     * @return unsigned 16-bit TSIG error
-     */
-    public int error() {
-        return error;
-    }
-
-    /**
-     * Returns a copy of TSIG other data.
-     *
-     * @return other data bytes
-     */
-    public byte[] otherData() {
-        return Arrays.copyOf(otherData, otherData.length);
-    }
-
-    /**
-     * Returns the original query with the trailing TSIG record removed.
-     *
-     * @return unsigned DNS message bytes
-     */
-    public byte[] unsignedMessage() {
-        return Arrays.copyOf(unsignedMessage, unsignedMessage.length);
-    }
-
-    /**
-     * Returns the offset at which the TSIG record started in the original query.
-     *
-     * @return TSIG record start offset
-     */
-    public int recordOffset() {
-        return recordOffset;
+    private static int validateNonNegative(final int value, final String name) {
+        if (value < 0) {
+            throw new ValidateException(name + " must be non-negative");
+        }
+        return value;
     }
 
 }

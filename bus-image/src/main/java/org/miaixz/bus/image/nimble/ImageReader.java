@@ -159,70 +159,13 @@ public class ImageReader extends javax.imageio.ImageReader {
     }
 
     /**
-     * Determines whether the image uses a YBR color model.
+     * Adds a series-to-float-image mapping.
      *
-     * @param channel Channel.
-     * @param pmi     Photometric interpretation.
-     * @param param   Image read parameters.
-     * @return true if the image uses a YBR color model; otherwise false.
-     * @throws IOException if an I/O error occurs.
+     * @param seriesInstanceUID  Series instance UID.
+     * @param forceToFloatImages Whether conversion to float images is forced.
      */
-    private static boolean isYbrModel(SeekableByteChannel channel, Photometric pmi, ImageReadParam param)
-            throws IOException {
-        JPEGParser parser = new JPEGParser(channel);
-        String tsuid = null;
-        try {
-            tsuid = parser.getTransferSyntaxUID();
-        } catch (InternalException e) {
-            Logger.warn(false, "Image", "Cannot parse jpeg type", e);
-        }
-        if (tsuid != null && !TransferSyntaxType.isLossyCompression(tsuid)) {
-            return false;
-        }
-        boolean keepRgbForLossyJpeg;
-        if (param == null) {
-            keepRgbForLossyJpeg = false;
-        } else {
-            keepRgbForLossyJpeg = param.getKeepRgbForLossyJpeg().orElse(Boolean.FALSE);
-        }
-        if (pmi == Photometric.RGB && !keepRgbForLossyJpeg) {
-            // When RGB has JFIF header or is not RGB component (error from some manufacturers), force JPEG baseline
-            // (1.2.840.10008.1.2.4.50) to convert to YBR_FULL_422 color model.
-            return !"RGB".equals(parser.getParams().colorPhotometricInterpretation());
-        }
-        return false;
-    }
-
-    /**
-     * Determines whether YBR data should be converted to RGB.
-     *
-     * @param pmi        Photometric interpretation.
-     * @param tsuid      Transfer syntax UID.
-     * @param isYbrModel Supplier that determines whether the image uses a YBR model.
-     * @return true if conversion is required; otherwise false.
-     */
-    private static boolean ybr2rgb(Photometric pmi, String tsuid, BooleanSupplier isYbrModel) {
-        // Options only applicable to IJG native decoder
-        switch (pmi) {
-            case MONOCHROME1:
-            case MONOCHROME2:
-            case PALETTE_COLOR:
-            case YBR_ICT:
-            case YBR_RCT:
-                return false;
-
-            default:
-                break;
-        }
-        return switch (UID.from(tsuid)) {
-            case UID.JPEGBaseline8Bit, UID.JPEGExtended12Bit, UID.JPEGSpectralSelectionNonHierarchical68, UID.JPEGFullProgressionNonHierarchical1012 -> {
-                if (pmi == Photometric.RGB) {
-                    yield isYbrModel.getAsBoolean();
-                }
-                yield true;
-            }
-            default -> pmi.name().startsWith("YBR");
-        };
+    public static void addSeriesToFloatImages(String seriesInstanceUID, Boolean forceToFloatImages) {
+        series2FloatImages.put(seriesInstanceUID, forceToFloatImages);
     }
 
     /**
@@ -240,13 +183,13 @@ public class ImageReader extends javax.imageio.ImageReader {
     }
 
     /**
-     * Determines whether the image should be released after processing.
+     * Determines whether rasters can be read.
      *
-     * @param param Image read parameters.
-     * @return true if the image should be released after processing; otherwise false.
+     * @return true if rasters can be read; otherwise false.
      */
-    public static boolean isReleaseImageAfterProcessing(ImageReadParam param) {
-        return param != null && param.getReleaseImageAfterProcessing().orElse(Boolean.FALSE);
+    @Override
+    public boolean canReadRaster() {
+        return true;
     }
 
     /**
@@ -261,94 +204,21 @@ public class ImageReader extends javax.imageio.ImageReader {
     }
 
     /**
-     * Determines whether the transfer syntax is supported.
-     *
-     * @param uid Transfer syntax UID.
-     * @return true if the syntax is supported; otherwise false.
+     * Releases resources.
      */
-    public static boolean isSupportedSyntax(String uid) {
-        return switch (UID.from(uid)) {
-            case UID.ImplicitVRLittleEndian, UID.ExplicitVRLittleEndian, UID.ExplicitVRBigEndian, UID.RLELossless, UID.JPEGBaseline8Bit, UID.JPEGExtended12Bit, UID.JPEGSpectralSelectionNonHierarchical68, UID.JPEGFullProgressionNonHierarchical1012, UID.JPEGLossless, UID.JPEGLosslessSV1, UID.JPEGLSLossless, UID.JPEGLSNearLossless, UID.JPEG2000Lossless, UID.JPEG2000, UID.JPEG2000MCLossless, UID.JPEG2000MC, UID.HTJ2KLossless, UID.HTJ2KLosslessRPCL, UID.HTJ2K, UID.JPEGXL, UID.JPEGXLLossless, UID.JPEGXLJPEGRecompression -> true;
-            default -> false;
-        };
+    @Override
+    public void dispose() {
+        resetInternalState();
     }
 
     /**
-     * Handles values outside the LUT range.
+     * Gets the default read parameters.
      *
-     * @param input      Input image.
-     * @param desc       Image descriptor.
-     * @param frameIndex Frame index.
-     * @param forceFloat Whether conversion to float is forced.
-     * @return Processed image.
+     * @return Default read parameters.
      */
-    static PlanarImage rangeOutsideLut(PlanarImage input, ImageDescriptor desc, int frameIndex, boolean forceFloat) {
-        ModalityLutModule modalityLut = desc.getModalityLutForFrame(frameIndex);
-        boolean reset = modalityLut.isReset();
-        boolean forceToFloat = forceFloat || reset;
-        OptionalDouble rescaleSlope = modalityLut.getRescaleSlope();
-        if (forceToFloat || rescaleSlope.isPresent()) {
-            double slope = rescaleSlope.orElse(1.0);
-            double intercept = modalityLut.getRescaleIntercept().orElse(0.0);
-            Core.MinMaxLocResult minMax = ImageAdapter.getMinMaxValues(input, desc, frameIndex);
-            Pair<Double, Double> rescale = getRescaleSlopeAndIntercept(slope, intercept, minMax);
-            if (forceToFloat || slope < 0.5 || rangeOutsideLut(rescale, desc)) {
-                if (!reset) {
-                    desc.resetModalityLutForFrame(frameIndex);
-                }
-                ImageCV dstImg = new ImageCV();
-                boolean invertLUT = desc.getPhotometricInterpretation() == Photometric.MONOCHROME1;
-                double alpha = slope;
-                double beta = intercept;
-                if (invertLUT) {
-                    alpha = -slope;
-                    beta = rescale.getRight() + rescale.getLeft() - intercept;
-                }
-                input.toImageCV().convertTo(dstImg, CvType.CV_32F, alpha, beta);
-                return dstImg;
-            }
-        }
-        return input;
-    }
-
-    /**
-     * Determines whether values are outside the LUT range.
-     *
-     * @param rescale Rescale parameters.
-     * @param desc    Image descriptor.
-     * @return true if values are outside the LUT range; otherwise false.
-     */
-    private static boolean rangeOutsideLut(Pair<Double, Double> rescale, ImageDescriptor desc) {
-        boolean outputSigned = rescale.getLeft() < 0 || desc.isSigned();
-        Pair<Double, Double> minMax = RGBImageVoiLut.getMinMax(desc.getBitsAllocated(), outputSigned);
-        return rescale.getLeft() + 1 < minMax.getLeft() || rescale.getRight() - 1 > minMax.getRight();
-    }
-
-    /**
-     * Gets the rescale slope and intercept.
-     *
-     * @param slope     Slope.
-     * @param intercept Intercept.
-     * @param minMax    Minimum and maximum value result.
-     * @return Rescale slope and intercept pair.
-     */
-    private static Pair<Double, Double> getRescaleSlopeAndIntercept(
-            double slope,
-            double intercept,
-            Core.MinMaxLocResult minMax) {
-        double min = minMax.minVal * slope + intercept;
-        double max = minMax.maxVal * slope + intercept;
-        return new Pair<>(Math.min(min, max), Math.max(min, max));
-    }
-
-    /**
-     * Adds a series-to-float-image mapping.
-     *
-     * @param seriesInstanceUID  Series instance UID.
-     * @param forceToFloatImages Whether conversion to float images is forced.
-     */
-    public static void addSeriesToFloatImages(String seriesInstanceUID, Boolean forceToFloatImages) {
-        series2FloatImages.put(seriesInstanceUID, forceToFloatImages);
+    @Override
+    public javax.imageio.ImageReadParam getDefaultReadParam() {
+        return new ImageReadParam();
     }
 
     /**
@@ -359,85 +229,6 @@ public class ImageReader extends javax.imageio.ImageReader {
      */
     public static Boolean getForceToFloatImages(String seriesInstanceUID) {
         return series2FloatImages.get(seriesInstanceUID);
-    }
-
-    /**
-     * Removes a series-to-float-image mapping.
-     *
-     * @param seriesInstanceUID Series instance UID.
-     */
-    public static void removeSeriesToFloatImages(String seriesInstanceUID) {
-        series2FloatImages.remove(seriesInstanceUID);
-    }
-
-    /**
-     * Allows conversion to float images when the modality LUT result falls outside the original image type range.
-     * <p>
-     * Note: conversion is disabled by default. If conversion is enabled, <code>
-     * removeSeriesToFloatImages()</code> must be called when the series is released.
-     *
-     * @param allowFloatImageConversion Whether conversion to float images is allowed.
-     */
-    public static void setAllowFloatImageConversion(boolean allowFloatImageConversion) {
-        ImageReader.allowFloatImageConversion = allowFloatImageConversion;
-    }
-
-    /**
-     * Sets the input source.
-     *
-     * @param input           Input source.
-     * @param seekForwardOnly Whether seeking is forward-only.
-     * @param ignoreMetadata  Whether metadata is ignored.
-     */
-    @Override
-    public void setInput(Object input, boolean seekForwardOnly, boolean ignoreMetadata) {
-        resetInternalState();
-        if (input instanceof ImageFileInputStream) {
-            super.setInput(input, seekForwardOnly, ignoreMetadata);
-            this.dis = (ImageFileInputStream) input;
-            dis.setIncludeBulkData(ImageInputStream.IncludeBulkData.URI);
-            dis.setBulkDataDescriptor(BULK_DATA_DESCRIPTOR);
-            // Avoid copying pixelData to temporary file
-            dis.setURI(dis.getPath().toUri().toString());
-        } else if (input instanceof BytesWithImageDescriptor) {
-            this.bdis = (BytesWithImageDescriptor) input;
-        } else {
-            throw new IllegalArgumentException("Unsupported inputStream: " + input.getClass().getName());
-        }
-    }
-
-    /**
-     * Gets the image descriptor.
-     *
-     * @return Image descriptor.
-     */
-    public ImageDescriptor getImageDescriptor() {
-        if (bdis != null)
-            return bdis.getImageDescriptor();
-        return dis.getImageDescriptor();
-    }
-
-    /**
-     * Returns the number of regular images in the study, excluding overlays.
-     *
-     * @param allowSearch Whether searching is allowed.
-     * @return Image count.
-     */
-    @Override
-    public int getNumImages(boolean allowSearch) {
-        return getImageDescriptor().getFrames();
-    }
-
-    /**
-     * Gets the image width.
-     *
-     * @param frameIndex Frame index.
-     * @return Image width.
-     */
-    @Override
-    public int getWidth(int frameIndex) {
-        checkIndex(frameIndex);
-        return getImageDescriptor().getColumns();
     }
 
     /**
@@ -453,36 +244,14 @@ public class ImageReader extends javax.imageio.ImageReader {
     }
 
     /**
-     * Gets the image types.
+     * Gets the image descriptor.
      *
-     * @param frameIndex Frame index.
-     * @return Image type iterator.
+     * @return Image descriptor.
      */
-    @Override
-    public Iterator<ImageTypeSpecifier> getImageTypes(int frameIndex) {
-        throw new UnsupportedOperationException("not implemented");
-    }
-
-    /**
-     * Gets the default read parameters.
-     *
-     * @return Default read parameters.
-     */
-    @Override
-    public javax.imageio.ImageReadParam getDefaultReadParam() {
-        return new ImageReadParam();
-    }
-
-    /**
-     * Gets the stream metadata. Metadata after pixel data may be omitted unless no image exists or getStreamMetadata
-     * has been called with a node after pixel data.
-     *
-     * @return Stream metadata.
-     * @throws IOException if an I/O error occurs.
-     */
-    @Override
-    public ImageMetaData getStreamMetadata() throws IOException {
-        return dis == null ? null : dis.getMetadata();
+    public ImageDescriptor getImageDescriptor() {
+        if (bdis != null)
+            return bdis.getImageDescriptor();
+        return dis.getImageDescriptor();
     }
 
     /**
@@ -497,146 +266,14 @@ public class ImageReader extends javax.imageio.ImageReader {
     }
 
     /**
-     * Determines whether rasters can be read.
-     *
-     * @return true if rasters can be read; otherwise false.
-     */
-    @Override
-    public boolean canReadRaster() {
-        return true;
-    }
-
-    /**
-     * Reads the raster.
+     * Gets the image types.
      *
      * @param frameIndex Frame index.
-     * @param param      Image read parameters.
-     * @return Raster.
+     * @return Image type iterator.
      */
     @Override
-    public Raster readRaster(int frameIndex, javax.imageio.ImageReadParam param) {
-        try {
-            PlanarImage img = getPlanarImage(frameIndex, getDefaultReadParam(param));
-            return ImageConversion.toBufferedImage(img).getRaster();
-        } catch (Exception e) {
-            Logger.error(false, "Image", "Reading image", e);
-            return null;
-        }
-    }
-
-    /**
-     * Reads the image.
-     *
-     * @param frameIndex Frame index.
-     * @param param      Image read parameters.
-     * @return Buffered image.
-     */
-    @Override
-    public BufferedImage read(int frameIndex, javax.imageio.ImageReadParam param) {
-        try {
-            PlanarImage img = getPlanarImage(frameIndex, getDefaultReadParam(param));
-            return ImageConversion.toBufferedImage(img);
-        } catch (Exception e) {
-            Logger.error(false, "Image", "Reading image", e);
-            return null;
-        }
-    }
-
-    /**
-     * Gets the default read parameters.
-     *
-     * @param param Image read parameters.
-     * @return DICOMImage read parameters.
-     */
-    protected ImageReadParam getDefaultReadParam(javax.imageio.ImageReadParam param) {
-        ImageReadParam dcmParam;
-        if (param instanceof ImageReadParam readParam) {
-            dcmParam = readParam;
-        } else {
-            if (param == null) {
-                dcmParam = new ImageReadParam();
-            } else {
-                dcmParam = new ImageReadParam(param);
-            }
-        }
-        return dcmParam;
-    }
-
-    /**
-     * Resets the internal state.
-     */
-    private void resetInternalState() {
-        IoKit.close(dis);
-        dis = null;
-        bdis = null;
-        fragmentsPositions.clear();
-    }
-
-    /**
-     * Checks whether the index is valid.
-     *
-     * @param frameIndex Frame index.
-     */
-    private void checkIndex(int frameIndex) {
-        if (frameIndex < 0 || frameIndex >= getImageDescriptor().getFrames())
-            throw new IndexOutOfBoundsException("imageIndex: " + frameIndex);
-    }
-
-    /**
-     * Releases resources.
-     */
-    @Override
-    public void dispose() {
-        resetInternalState();
-    }
-
-    /**
-     * Determines whether an image read from a file should be converted from YBR to RGB.
-     *
-     * @param pmi   Photometric interpretation.
-     * @param tsuid Transfer syntax UID.
-     * @param seg   Segmented input image stream.
-     * @param frame Frame index.
-     * @param param Image read parameters.
-     * @return true if conversion is required; otherwise false.
-     */
-    private boolean fileYbr2rgb(
-            Photometric pmi,
-            String tsuid,
-            ExtendSegmentedInputImageStream seg,
-            int frame,
-            ImageReadParam param) {
-        BooleanSupplier isYbrModel = () -> {
-            try (SeekableByteChannel channel = Files.newByteChannel(dis.getPath(), StandardOpenOption.READ)) {
-                channel.position(seg.segmentPositions()[frame]);
-                return isYbrModel(channel, pmi, param);
-            } catch (IOException e) {
-                Logger.error(false, "Image", "Cannot read jpeg header", e);
-            }
-            return false;
-        };
-        return ybr2rgb(pmi, tsuid, isYbrModel);
-    }
-
-    /**
-     * Determines whether an image read from bytes should be converted from YBR to RGB.
-     *
-     * @param pmi   Photometric interpretation.
-     * @param tsuid Transfer syntax UID.
-     * @param frame Frame index.
-     * @param param Image read parameters.
-     * @return true if conversion is required; otherwise false.
-     */
-    private boolean byteYbr2rgb(Photometric pmi, String tsuid, int frame, ImageReadParam param) {
-        BooleanSupplier isYbrModel = () -> {
-            try (SeekableInMemoryByteChannel channel = new SeekableInMemoryByteChannel(bdis.getBytes(frame).array())) {
-                return isYbrModel(channel, pmi, param);
-            } catch (Exception e) {
-                Logger.error(false, "Image", "Cannot read jpeg header", e);
-            }
-            return false;
-        };
-        return ybr2rgb(pmi, tsuid, isYbrModel);
+    public Iterator<ImageTypeSpecifier> getImageTypes(int frameIndex) {
+        throw new UnsupportedOperationException("not implemented");
     }
 
     /**
@@ -711,28 +348,14 @@ public class ImageReader extends javax.imageio.ImageReader {
     }
 
     /**
-     * Gets all planar images.
+     * Returns the number of regular images in the study, excluding overlays.
      *
-     * @return Planar image list.
-     * @throws IOException if an I/O error occurs.
+     * @param allowSearch Whether searching is allowed.
+     * @return Image count.
      */
-    public List<PlanarImage> getPlanarImages() throws IOException {
-        return getPlanarImages(null);
-    }
-
-    /**
-     * Gets all planar images.
-     *
-     * @param param Image read parameters.
-     * @return Planar image list.
-     * @throws IOException if an I/O error occurs.
-     */
-    public List<PlanarImage> getPlanarImages(ImageReadParam param) throws IOException {
-        List<PlanarImage> list = new ArrayList<>();
-        for (int i = 0; i < getImageDescriptor().getFrames(); i++) {
-            list.add(getPlanarImage(i, param));
-        }
-        return list;
+    @Override
+    public int getNumImages(boolean allowSearch) {
+        return getImageDescriptor().getFrames();
     }
 
     /**
@@ -791,6 +414,31 @@ public class ImageReader extends javax.imageio.ImageReader {
     }
 
     /**
+     * Gets all planar images.
+     *
+     * @return Planar image list.
+     * @throws IOException if an I/O error occurs.
+     */
+    public List<PlanarImage> getPlanarImages() throws IOException {
+        return getPlanarImages(null);
+    }
+
+    /**
+     * Gets all planar images.
+     *
+     * @param param Image read parameters.
+     * @return Planar image list.
+     * @throws IOException if an I/O error occurs.
+     */
+    public List<PlanarImage> getPlanarImages(ImageReadParam param) throws IOException {
+        List<PlanarImage> list = new ArrayList<>();
+        for (int i = 0; i < getImageDescriptor().getFrames(); i++) {
+            list.add(getPlanarImage(i, param));
+        }
+        return list;
+    }
+
+    /**
      * Gets the raw image.
      *
      * @param frame Frame index.
@@ -803,6 +451,210 @@ public class ImageReader extends javax.imageio.ImageReader {
             return getRawImageFromBytes(frame, param);
         } else {
             return getRawImageFromFile(frame, param);
+        }
+    }
+
+    /**
+     * Gets the stream metadata. Metadata after pixel data may be omitted unless no image exists or getStreamMetadata
+     * has been called with a node after pixel data.
+     *
+     * @return Stream metadata.
+     * @throws IOException if an I/O error occurs.
+     */
+    @Override
+    public ImageMetaData getStreamMetadata() throws IOException {
+        return dis == null ? null : dis.getMetadata();
+    }
+
+    /**
+     * Gets the image width.
+     *
+     * @param frameIndex Frame index.
+     * @return Image width.
+     */
+    @Override
+    public int getWidth(int frameIndex) {
+        checkIndex(frameIndex);
+        return getImageDescriptor().getColumns();
+    }
+
+    /**
+     * Determines whether the image should be released after processing.
+     *
+     * @param param Image read parameters.
+     * @return true if the image should be released after processing; otherwise false.
+     */
+    public static boolean isReleaseImageAfterProcessing(ImageReadParam param) {
+        return param != null && param.getReleaseImageAfterProcessing().orElse(Boolean.FALSE);
+    }
+
+    /**
+     * Determines whether the transfer syntax is supported.
+     *
+     * @param uid Transfer syntax UID.
+     * @return true if the syntax is supported; otherwise false.
+     */
+    public static boolean isSupportedSyntax(String uid) {
+        return switch (UID.from(uid)) {
+            case UID.ImplicitVRLittleEndian, UID.ExplicitVRLittleEndian, UID.ExplicitVRBigEndian, UID.RLELossless, UID.JPEGBaseline8Bit, UID.JPEGExtended12Bit, UID.JPEGSpectralSelectionNonHierarchical68, UID.JPEGFullProgressionNonHierarchical1012, UID.JPEGLossless, UID.JPEGLosslessSV1, UID.JPEGLSLossless, UID.JPEGLSNearLossless, UID.JPEG2000Lossless, UID.JPEG2000, UID.JPEG2000MCLossless, UID.JPEG2000MC, UID.HTJ2KLossless, UID.HTJ2KLosslessRPCL, UID.HTJ2K, UID.JPEGXL, UID.JPEGXLLossless, UID.JPEGXLJPEGRecompression -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Reads the image.
+     *
+     * @param frameIndex Frame index.
+     * @param param      Image read parameters.
+     * @return Buffered image.
+     */
+    @Override
+    public BufferedImage read(int frameIndex, javax.imageio.ImageReadParam param) {
+        try {
+            PlanarImage img = getPlanarImage(frameIndex, getDefaultReadParam(param));
+            return ImageConversion.toBufferedImage(img);
+        } catch (Exception e) {
+            Logger.error(false, "Image", "Reading image", e);
+            return null;
+        }
+    }
+
+    /**
+     * Reads the raster.
+     *
+     * @param frameIndex Frame index.
+     * @param param      Image read parameters.
+     * @return Raster.
+     */
+    @Override
+    public Raster readRaster(int frameIndex, javax.imageio.ImageReadParam param) {
+        try {
+            PlanarImage img = getPlanarImage(frameIndex, getDefaultReadParam(param));
+            return ImageConversion.toBufferedImage(img).getRaster();
+        } catch (Exception e) {
+            Logger.error(false, "Image", "Reading image", e);
+            return null;
+        }
+    }
+
+    /**
+     * Removes a series-to-float-image mapping.
+     *
+     * @param seriesInstanceUID Series instance UID.
+     */
+    public static void removeSeriesToFloatImages(String seriesInstanceUID) {
+        series2FloatImages.remove(seriesInstanceUID);
+    }
+
+    /**
+     * Allows conversion to float images when the modality LUT result falls outside the original image type range.
+     * <p>
+     * Note: conversion is disabled by default. If conversion is enabled, <code>
+     * removeSeriesToFloatImages()</code> must be called when the series is released.
+     *
+     * @param allowFloatImageConversion Whether conversion to float images is allowed.
+     */
+    public static void setAllowFloatImageConversion(boolean allowFloatImageConversion) {
+        ImageReader.allowFloatImageConversion = allowFloatImageConversion;
+    }
+
+    /**
+     * Sets the input source.
+     *
+     * @param input           Input source.
+     * @param seekForwardOnly Whether seeking is forward-only.
+     * @param ignoreMetadata  Whether metadata is ignored.
+     */
+    @Override
+    public void setInput(Object input, boolean seekForwardOnly, boolean ignoreMetadata) {
+        resetInternalState();
+        if (input instanceof ImageFileInputStream) {
+            super.setInput(input, seekForwardOnly, ignoreMetadata);
+            this.dis = (ImageFileInputStream) input;
+            dis.setIncludeBulkData(ImageInputStream.IncludeBulkData.URI);
+            dis.setBulkDataDescriptor(BULK_DATA_DESCRIPTOR);
+            // Avoid copying pixelData to temporary file
+            dis.setURI(dis.getPath().toUri().toString());
+        } else if (input instanceof BytesWithImageDescriptor) {
+            this.bdis = (BytesWithImageDescriptor) input;
+        } else {
+            throw new IllegalArgumentException("Unsupported inputStream: " + input.getClass().getName());
+        }
+    }
+
+    /**
+     * Gets the default read parameters.
+     *
+     * @param param Image read parameters.
+     * @return DICOMImage read parameters.
+     */
+    protected ImageReadParam getDefaultReadParam(javax.imageio.ImageReadParam param) {
+        ImageReadParam dcmParam;
+        if (param instanceof ImageReadParam readParam) {
+            dcmParam = readParam;
+        } else {
+            if (param == null) {
+                dcmParam = new ImageReadParam();
+            } else {
+                dcmParam = new ImageReadParam(param);
+            }
+        }
+        return dcmParam;
+    }
+
+    /**
+     * Gets the raw image from bytes.
+     *
+     * @param frame Frame index.
+     * @param param Image read parameters.
+     * @return Raw image.
+     * @throws IOException if an I/O error occurs.
+     */
+    protected PlanarImage getRawImageFromBytes(int frame, ImageReadParam param) throws IOException {
+        if (bdis == null) {
+            throw new IOException("No BytesWithImageDescriptor found");
+        }
+        ImageDescriptor desc = getImageDescriptor();
+        int bitsStored = desc.getBitsStored();
+        String tsuid = bdis.getTransferSyntax();
+        TransferSyntaxType type = TransferSyntaxType.forUID(tsuid);
+        Photometric pmi = desc.getPhotometricInterpretation();
+        boolean rawData = type == TransferSyntaxType.NATIVE || type == TransferSyntaxType.RLE;
+        int dcmFlags = (type.canEncodeSigned() && desc.isSigned()) ? Imgcodecs.DICOM_FLAG_SIGNED
+                : Imgcodecs.DICOM_FLAG_UNSIGNED;
+        if (!rawData && byteYbr2rgb(pmi, tsuid, frame, param)) {
+            dcmFlags |= Imgcodecs.DICOM_FLAG_YBR;
+            if (type == TransferSyntaxType.JPEG_LS) {
+                dcmFlags |= Imgcodecs.DICOM_FLAG_FORCE_RGB_CONVERSION;
+            }
+        }
+        if (bdis.isBigEndian()) {
+            dcmFlags |= Imgcodecs.DICOM_FLAG_BIGENDIAN;
+        }
+        if (bdis.isFloatPixelData()) {
+            dcmFlags |= Imgcodecs.DICOM_FLAG_FLOAT;
+        }
+        if (UID.RLELossless.uid.equals(tsuid)) {
+            dcmFlags |= Imgcodecs.DICOM_FLAG_RLE;
+        }
+        Mat buf = null;
+        try {
+            ByteBuffer b = bdis.getBytes(frame);
+            buf = new Mat(1, b.limit(), CvType.CV_8UC1);
+            buf.put(0, 0, b.array());
+            if (rawData) {
+                int bits = bitsStored <= 8 && desc.getBitsAllocated() > 8 ? 9 : bitsStored; // Fix #94
+                int streamVR = bdis.getPixelDataVR().numEndianBytes();
+                MatOfInt dicomparams = new MatOfInt(Imgcodecs.IMREAD_UNCHANGED, dcmFlags, desc.getColumns(),
+                        desc.getRows(), Imgcodecs.DICOM_CP_UNKNOWN, desc.getSamples(), bits,
+                        desc.isBanded() ? Imgcodecs.ILV_NONE : Imgcodecs.ILV_SAMPLE, streamVR);
+                ImageCV imageCV = ImageCV.fromMat(Imgcodecs.dicomRawMatRead(buf, dicomparams, pmi.name()));
+                return applyReleaseImageAfterProcessing(imageCV, param);
+            }
+            ImageCV imageCV = ImageCV.fromMat(Imgcodecs.dicomJpgMatRead(buf, dcmFlags, Imgcodecs.IMREAD_UNCHANGED));
+            return applyReleaseImageAfterProcessing(imageCV, param);
+        } finally {
+            closeMat(buf);
         }
     }
 
@@ -912,59 +764,41 @@ public class ImageReader extends javax.imageio.ImageReader {
     }
 
     /**
-     * Gets the raw image from bytes.
+     * Handles values outside the LUT range.
      *
-     * @param frame Frame index.
-     * @param param Image read parameters.
-     * @return Raw image.
-     * @throws IOException if an I/O error occurs.
+     * @param input      Input image.
+     * @param desc       Image descriptor.
+     * @param frameIndex Frame index.
+     * @param forceFloat Whether conversion to float is forced.
+     * @return Processed image.
      */
-    protected PlanarImage getRawImageFromBytes(int frame, ImageReadParam param) throws IOException {
-        if (bdis == null) {
-            throw new IOException("No BytesWithImageDescriptor found");
-        }
-        ImageDescriptor desc = getImageDescriptor();
-        int bitsStored = desc.getBitsStored();
-        String tsuid = bdis.getTransferSyntax();
-        TransferSyntaxType type = TransferSyntaxType.forUID(tsuid);
-        Photometric pmi = desc.getPhotometricInterpretation();
-        boolean rawData = type == TransferSyntaxType.NATIVE || type == TransferSyntaxType.RLE;
-        int dcmFlags = (type.canEncodeSigned() && desc.isSigned()) ? Imgcodecs.DICOM_FLAG_SIGNED
-                : Imgcodecs.DICOM_FLAG_UNSIGNED;
-        if (!rawData && byteYbr2rgb(pmi, tsuid, frame, param)) {
-            dcmFlags |= Imgcodecs.DICOM_FLAG_YBR;
-            if (type == TransferSyntaxType.JPEG_LS) {
-                dcmFlags |= Imgcodecs.DICOM_FLAG_FORCE_RGB_CONVERSION;
+    static PlanarImage rangeOutsideLut(PlanarImage input, ImageDescriptor desc, int frameIndex, boolean forceFloat) {
+        ModalityLutModule modalityLut = desc.getModalityLutForFrame(frameIndex);
+        boolean reset = modalityLut.isReset();
+        boolean forceToFloat = forceFloat || reset;
+        OptionalDouble rescaleSlope = modalityLut.getRescaleSlope();
+        if (forceToFloat || rescaleSlope.isPresent()) {
+            double slope = rescaleSlope.orElse(1.0);
+            double intercept = modalityLut.getRescaleIntercept().orElse(0.0);
+            Core.MinMaxLocResult minMax = ImageAdapter.getMinMaxValues(input, desc, frameIndex);
+            Pair<Double, Double> rescale = getRescaleSlopeAndIntercept(slope, intercept, minMax);
+            if (forceToFloat || slope < 0.5 || rangeOutsideLut(rescale, desc)) {
+                if (!reset) {
+                    desc.resetModalityLutForFrame(frameIndex);
+                }
+                ImageCV dstImg = new ImageCV();
+                boolean invertLUT = desc.getPhotometricInterpretation() == Photometric.MONOCHROME1;
+                double alpha = slope;
+                double beta = intercept;
+                if (invertLUT) {
+                    alpha = -slope;
+                    beta = rescale.getRight() + rescale.getLeft() - intercept;
+                }
+                input.toImageCV().convertTo(dstImg, CvType.CV_32F, alpha, beta);
+                return dstImg;
             }
         }
-        if (bdis.isBigEndian()) {
-            dcmFlags |= Imgcodecs.DICOM_FLAG_BIGENDIAN;
-        }
-        if (bdis.isFloatPixelData()) {
-            dcmFlags |= Imgcodecs.DICOM_FLAG_FLOAT;
-        }
-        if (UID.RLELossless.uid.equals(tsuid)) {
-            dcmFlags |= Imgcodecs.DICOM_FLAG_RLE;
-        }
-        Mat buf = null;
-        try {
-            ByteBuffer b = bdis.getBytes(frame);
-            buf = new Mat(1, b.limit(), CvType.CV_8UC1);
-            buf.put(0, 0, b.array());
-            if (rawData) {
-                int bits = bitsStored <= 8 && desc.getBitsAllocated() > 8 ? 9 : bitsStored; // Fix #94
-                int streamVR = bdis.getPixelDataVR().numEndianBytes();
-                MatOfInt dicomparams = new MatOfInt(Imgcodecs.IMREAD_UNCHANGED, dcmFlags, desc.getColumns(),
-                        desc.getRows(), Imgcodecs.DICOM_CP_UNKNOWN, desc.getSamples(), bits,
-                        desc.isBanded() ? Imgcodecs.ILV_NONE : Imgcodecs.ILV_SAMPLE, streamVR);
-                ImageCV imageCV = ImageCV.fromMat(Imgcodecs.dicomRawMatRead(buf, dicomparams, pmi.name()));
-                return applyReleaseImageAfterProcessing(imageCV, param);
-            }
-            ImageCV imageCV = ImageCV.fromMat(Imgcodecs.dicomJpgMatRead(buf, dcmFlags, Imgcodecs.IMREAD_UNCHANGED));
-            return applyReleaseImageAfterProcessing(imageCV, param);
-        } finally {
-            closeMat(buf);
-        }
+        return input;
     }
 
     /**
@@ -1048,6 +882,172 @@ public class ImageReader extends javax.imageio.ImageReader {
             throw new IOException("Neither fragments nor BulkData!");
         }
         return new ExtendSegmentedInputImageStream(dis.getPath(), offsets, length, desc);
+    }
+
+    /**
+     * Determines whether an image read from bytes should be converted from YBR to RGB.
+     *
+     * @param pmi   Photometric interpretation.
+     * @param tsuid Transfer syntax UID.
+     * @param frame Frame index.
+     * @param param Image read parameters.
+     * @return true if conversion is required; otherwise false.
+     */
+    private boolean byteYbr2rgb(Photometric pmi, String tsuid, int frame, ImageReadParam param) {
+        BooleanSupplier isYbrModel = () -> {
+            try (SeekableInMemoryByteChannel channel = new SeekableInMemoryByteChannel(bdis.getBytes(frame).array())) {
+                return isYbrModel(channel, pmi, param);
+            } catch (Exception e) {
+                Logger.error(false, "Image", "Cannot read jpeg header", e);
+            }
+            return false;
+        };
+        return ybr2rgb(pmi, tsuid, isYbrModel);
+    }
+
+    /**
+     * Checks whether the index is valid.
+     *
+     * @param frameIndex Frame index.
+     */
+    private void checkIndex(int frameIndex) {
+        if (frameIndex < 0 || frameIndex >= getImageDescriptor().getFrames())
+            throw new IndexOutOfBoundsException("imageIndex: " + frameIndex);
+    }
+
+    /**
+     * Determines whether an image read from a file should be converted from YBR to RGB.
+     *
+     * @param pmi   Photometric interpretation.
+     * @param tsuid Transfer syntax UID.
+     * @param seg   Segmented input image stream.
+     * @param frame Frame index.
+     * @param param Image read parameters.
+     * @return true if conversion is required; otherwise false.
+     */
+    private boolean fileYbr2rgb(
+            Photometric pmi,
+            String tsuid,
+            ExtendSegmentedInputImageStream seg,
+            int frame,
+            ImageReadParam param) {
+        BooleanSupplier isYbrModel = () -> {
+            try (SeekableByteChannel channel = Files.newByteChannel(dis.getPath(), StandardOpenOption.READ)) {
+                channel.position(seg.segmentPositions()[frame]);
+                return isYbrModel(channel, pmi, param);
+            } catch (IOException e) {
+                Logger.error(false, "Image", "Cannot read jpeg header", e);
+            }
+            return false;
+        };
+        return ybr2rgb(pmi, tsuid, isYbrModel);
+    }
+
+    /**
+     * Gets the rescale slope and intercept.
+     *
+     * @param slope     Slope.
+     * @param intercept Intercept.
+     * @param minMax    Minimum and maximum value result.
+     * @return Rescale slope and intercept pair.
+     */
+    private static Pair<Double, Double> getRescaleSlopeAndIntercept(
+            double slope,
+            double intercept,
+            Core.MinMaxLocResult minMax) {
+        double min = minMax.minVal * slope + intercept;
+        double max = minMax.maxVal * slope + intercept;
+        return new Pair<>(Math.min(min, max), Math.max(min, max));
+    }
+
+    /**
+     * Determines whether the image uses a YBR color model.
+     *
+     * @param channel Channel.
+     * @param pmi     Photometric interpretation.
+     * @param param   Image read parameters.
+     * @return true if the image uses a YBR color model; otherwise false.
+     * @throws IOException if an I/O error occurs.
+     */
+    private static boolean isYbrModel(SeekableByteChannel channel, Photometric pmi, ImageReadParam param)
+            throws IOException {
+        JPEGParser parser = new JPEGParser(channel);
+        String tsuid = null;
+        try {
+            tsuid = parser.getTransferSyntaxUID();
+        } catch (InternalException e) {
+            Logger.warn(false, "Image", "Cannot parse jpeg type", e);
+        }
+        if (tsuid != null && !TransferSyntaxType.isLossyCompression(tsuid)) {
+            return false;
+        }
+        boolean keepRgbForLossyJpeg;
+        if (param == null) {
+            keepRgbForLossyJpeg = false;
+        } else {
+            keepRgbForLossyJpeg = param.getKeepRgbForLossyJpeg().orElse(Boolean.FALSE);
+        }
+        if (pmi == Photometric.RGB && !keepRgbForLossyJpeg) {
+            // When RGB has JFIF header or is not RGB component (error from some manufacturers), force JPEG baseline
+            // (1.2.840.10008.1.2.4.50) to convert to YBR_FULL_422 color model.
+            return !"RGB".equals(parser.getParams().colorPhotometricInterpretation());
+        }
+        return false;
+    }
+
+    /**
+     * Determines whether values are outside the LUT range.
+     *
+     * @param rescale Rescale parameters.
+     * @param desc    Image descriptor.
+     * @return true if values are outside the LUT range; otherwise false.
+     */
+    private static boolean rangeOutsideLut(Pair<Double, Double> rescale, ImageDescriptor desc) {
+        boolean outputSigned = rescale.getLeft() < 0 || desc.isSigned();
+        Pair<Double, Double> minMax = RGBImageVoiLut.getMinMax(desc.getBitsAllocated(), outputSigned);
+        return rescale.getLeft() + 1 < minMax.getLeft() || rescale.getRight() - 1 > minMax.getRight();
+    }
+
+    /**
+     * Resets the internal state.
+     */
+    private void resetInternalState() {
+        IoKit.close(dis);
+        dis = null;
+        bdis = null;
+        fragmentsPositions.clear();
+    }
+
+    /**
+     * Determines whether YBR data should be converted to RGB.
+     *
+     * @param pmi        Photometric interpretation.
+     * @param tsuid      Transfer syntax UID.
+     * @param isYbrModel Supplier that determines whether the image uses a YBR model.
+     * @return true if conversion is required; otherwise false.
+     */
+    private static boolean ybr2rgb(Photometric pmi, String tsuid, BooleanSupplier isYbrModel) {
+        // Options only applicable to IJG native decoder
+        switch (pmi) {
+            case MONOCHROME1:
+            case MONOCHROME2:
+            case PALETTE_COLOR:
+            case YBR_ICT:
+            case YBR_RCT:
+                return false;
+
+            default:
+                break;
+        }
+        return switch (UID.from(tsuid)) {
+            case UID.JPEGBaseline8Bit, UID.JPEGExtended12Bit, UID.JPEGSpectralSelectionNonHierarchical68, UID.JPEGFullProgressionNonHierarchical1012 -> {
+                if (pmi == Photometric.RGB) {
+                    yield isYbrModel.getAsBoolean();
+                }
+                yield true;
+            }
+            default -> pmi.name().startsWith("YBR");
+        };
     }
 
 }

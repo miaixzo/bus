@@ -62,54 +62,6 @@ public class CommitStatusFilter implements Serializable {
     }
 
     /**
-     * Sets the ref and returns this instance.
-     *
-     * @param ref the ref value
-     * @return the result
-     */
-
-    public CommitStatusFilter withRef(String ref) {
-        this.ref = ref;
-        return this;
-    }
-
-    /**
-     * Sets the stage and returns this instance.
-     *
-     * @param stage the stage value
-     * @return the result
-     */
-
-    public CommitStatusFilter withStage(String stage) {
-        this.stage = stage;
-        return this;
-    }
-
-    /**
-     * Sets the name and returns this instance.
-     *
-     * @param name the name value
-     * @return the result
-     */
-
-    public CommitStatusFilter withName(String name) {
-        this.name = name;
-        return this;
-    }
-
-    /**
-     * Sets the all and returns this instance.
-     *
-     * @param all the all value
-     * @return the result
-     */
-
-    public CommitStatusFilter withAll(Boolean all) {
-        this.all = all;
-        return this;
-    }
-
-    /**
      * Returns the query params.
      *
      * @param page    the page value
@@ -132,6 +84,54 @@ public class CommitStatusFilter implements Serializable {
     public GitLabForm getQueryParams() {
         return (new GitLabForm().withParam("ref", ref).withParam("stage", stage).withParam("name", name)
                 .withParam("all", all));
+    }
+
+    /**
+     * Sets the all and returns this instance.
+     *
+     * @param all the all value
+     * @return the result
+     */
+
+    public CommitStatusFilter withAll(Boolean all) {
+        this.all = all;
+        return this;
+    }
+
+    /**
+     * Sets the name and returns this instance.
+     *
+     * @param name the name value
+     * @return the result
+     */
+
+    public CommitStatusFilter withName(String name) {
+        this.name = name;
+        return this;
+    }
+
+    /**
+     * Sets the ref and returns this instance.
+     *
+     * @param ref the ref value
+     * @return the result
+     */
+
+    public CommitStatusFilter withRef(String ref) {
+        this.ref = ref;
+        return this;
+    }
+
+    /**
+     * Sets the stage and returns this instance.
+     *
+     * @param stage the stage value
+     * @return the result
+     */
+
+    public CommitStatusFilter withStage(String stage) {
+        this.stage = stage;
+        return this;
     }
 
 }

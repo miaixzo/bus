@@ -97,40 +97,13 @@ public abstract class AbstractAnnotationSynthesizer<T> implements AnnotationSynt
     }
 
     /**
-     * Loads all synthesized annotations required for this synthesizer.
+     * Returns all synthesized annotations.
      *
      * @return a map from annotation type to synthesized annotation instance
      */
-    protected abstract Map<Class<? extends Annotation>, SynthesizedAnnotation> loadAnnotations();
-
-    /**
-     * Synthesizes the final annotation instance of the given type from the provided synthesized annotation.
-     *
-     * @param annotationType the annotation type to synthesize
-     * @param annotation     the synthesized annotation object
-     * @param <A>            the annotation type
-     * @return the synthesized annotation instance
-     */
-    protected abstract <A extends Annotation> A synthesize(Class<A> annotationType, SynthesizedAnnotation annotation);
-
-    /**
-     * Returns the original source from which the synthesized annotations originate.
-     *
-     * @return the original source object
-     */
     @Override
-    public T getSource() {
-        return source;
-    }
-
-    /**
-     * Returns the annotation selector used to resolve duplicate annotation types.
-     *
-     * @return the annotation selector
-     */
-    @Override
-    public SynthesizedAnnotationSelector getAnnotationSelector() {
-        return annotationSelector;
+    public Map<Class<? extends Annotation>, SynthesizedAnnotation> getAllSynthesizedAnnotation() {
+        return synthesizedAnnotationMap;
     }
 
     /**
@@ -144,6 +117,26 @@ public abstract class AbstractAnnotationSynthesizer<T> implements AnnotationSynt
     }
 
     /**
+     * Returns the annotation selector used to resolve duplicate annotation types.
+     *
+     * @return the annotation selector
+     */
+    @Override
+    public SynthesizedAnnotationSelector getAnnotationSelector() {
+        return annotationSelector;
+    }
+
+    /**
+     * Returns the original source from which the synthesized annotations originate.
+     *
+     * @return the original source object
+     */
+    @Override
+    public T getSource() {
+        return source;
+    }
+
+    /**
      * Returns the synthesized annotation of the given type.
      *
      * @param annotationType the annotation type
@@ -152,16 +145,6 @@ public abstract class AbstractAnnotationSynthesizer<T> implements AnnotationSynt
     @Override
     public SynthesizedAnnotation getSynthesizedAnnotation(final Class<?> annotationType) {
         return synthesizedAnnotationMap.get(annotationType);
-    }
-
-    /**
-     * Returns all synthesized annotations.
-     *
-     * @return a map from annotation type to synthesized annotation instance
-     */
-    @Override
-    public Map<Class<? extends Annotation>, SynthesizedAnnotation> getAllSynthesizedAnnotation() {
-        return synthesizedAnnotationMap;
     }
 
     /**
@@ -187,5 +170,22 @@ public abstract class AbstractAnnotationSynthesizer<T> implements AnnotationSynt
         }
         return annotation;
     }
+
+    /**
+     * Loads all synthesized annotations required for this synthesizer.
+     *
+     * @return a map from annotation type to synthesized annotation instance
+     */
+    protected abstract Map<Class<? extends Annotation>, SynthesizedAnnotation> loadAnnotations();
+
+    /**
+     * Synthesizes the final annotation instance of the given type from the provided synthesized annotation.
+     *
+     * @param annotationType the annotation type to synthesize
+     * @param annotation     the synthesized annotation object
+     * @param <A>            the annotation type
+     * @return the synthesized annotation instance
+     */
+    protected abstract <A extends Annotation> A synthesize(Class<A> annotationType, SynthesizedAnnotation annotation);
 
 }

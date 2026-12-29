@@ -70,29 +70,6 @@ public class ScimListResponseCodec {
     }
 
     /**
-     * Creates an exact JSON integer value.
-     *
-     * @param value integer value
-     * @return implementation-neutral number
-     */
-    private static JsonValue.NumberValue number(final long value) {
-        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
-    }
-
-    /**
-     * Adds a present optional integer to an ordered JSON object map.
-     *
-     * @param values target members
-     * @param name   exact wire member name
-     * @param value  optional integer
-     */
-    private static void put(final Map<String, JsonValue> values, final String name, final Optional<Integer> value) {
-        if (!value.isEmpty()) {
-            values.put(name, number(value.getOrThrow()));
-        }
-    }
-
-    /**
      * Encodes one User/Group search ListResponse as HTTP 200 application/scim+json.
      *
      * @param request  originating Fabric HTTP request
@@ -124,6 +101,29 @@ public class ScimListResponseCodec {
         return Response.builder().request(origin).code(Http.Status.OK).headers(
                 Headers.of(Http.Header.CACHE_CONTROL, Http.Cache.NO_STORE, Http.Header.PRAGMA, Http.Cache.NO_CACHE))
                 .body(Body.of(body, MediaType.APPLICATION_SCIM_JSON_TYPE)).build();
+    }
+
+    /**
+     * Creates an exact JSON integer value.
+     *
+     * @param value integer value
+     * @return implementation-neutral number
+     */
+    private static JsonValue.NumberValue number(final long value) {
+        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
+    }
+
+    /**
+     * Adds a present optional integer to an ordered JSON object map.
+     *
+     * @param values target members
+     * @param name   exact wire member name
+     * @param value  optional integer
+     */
+    private static void put(final Map<String, JsonValue> values, final String name, final Optional<Integer> value) {
+        if (!value.isEmpty()) {
+            values.put(name, number(value.getOrThrow()));
+        }
     }
 
 }

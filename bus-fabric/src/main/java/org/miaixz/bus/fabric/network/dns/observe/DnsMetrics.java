@@ -121,119 +121,6 @@ public class DnsMetrics {
     }
 
     /**
-     * Returns the disabled metrics singleton.
-     *
-     * @return disabled metrics facade
-     */
-    public static DnsMetrics disabled() {
-        return DISABLED;
-    }
-
-    /**
-     * Creates an enabled metrics facade with a new meter.
-     *
-     * @return enabled metrics facade
-     */
-    public static DnsMetrics create() {
-        return create(FabricMeter.create());
-    }
-
-    /**
-     * Creates an enabled metrics facade with an explicit meter.
-     *
-     * @param meter target fabric meter
-     * @return enabled metrics facade
-     */
-    public static DnsMetrics create(final FabricMeter meter) {
-        return new DnsMetrics(true, meter);
-    }
-
-    /**
-     * Returns the normalized transport token.
-     *
-     * @param transport listener transport
-     * @return lower-case transport token
-     */
-    private static String transportName(final DnsTransport transport) {
-        if (transport == null) {
-            throw new ValidateException("DNS metric transport must not be null");
-        }
-        return StringKit.toLowerCase(transport.name());
-    }
-
-    /**
-     * Returns the normalized response-code token.
-     *
-     * @param responseCode response code
-     * @return lower-case response-code token
-     */
-    private static String rcodeName(final DnsResponseCode responseCode) {
-        if (responseCode == null) {
-            throw new ValidateException("DNS metric response code must not be null");
-        }
-        return StringKit.toLowerCase(responseCode.name());
-    }
-
-    /**
-     * Returns whether metric recording is enabled.
-     *
-     * @return true when metrics are enabled
-     */
-    public boolean enabled() {
-        return enabled;
-    }
-
-    /**
-     * Returns the underlying meter.
-     *
-     * @return fabric meter
-     */
-    public FabricMeter meter() {
-        return meter;
-    }
-
-    /**
-     * Returns a weakly consistent metric snapshot.
-     *
-     * @return metric snapshot from the underlying meter
-     */
-    public Map<String, Long> snapshot() {
-        return meter.snapshot();
-    }
-
-    /**
-     * Clears all metric values in the underlying meter.
-     */
-    public void reset() {
-        meter.reset();
-    }
-
-    /**
-     * Records one DNS query and its transport.
-     *
-     * @param transport listener transport
-     */
-    public void query(final DnsTransport transport) {
-        if (!enabled) {
-            return;
-        }
-        increment(QUERY_COUNT);
-        increment(TRANSPORT_PREFIX + transportName(transport) + ".count");
-    }
-
-    /**
-     * Records one DNS response code.
-     *
-     * @param responseCode response code
-     */
-    public void responseCode(final DnsResponseCode responseCode) {
-        if (!enabled) {
-            return;
-        }
-        increment(RCODE_PREFIX + rcodeName(responseCode) + ".count");
-    }
-
-    /**
      * Records a response-cache hit.
      */
     public void cacheHit() {
@@ -261,30 +148,31 @@ public class DnsMetrics {
     }
 
     /**
-     * Records one upstream forwarding attempt latency.
+     * Creates an enabled metrics facade with a new meter.
      *
-     * @param upstream     upstream server definition
-     * @param elapsedNanos non-negative elapsed nanoseconds
+     * @return enabled metrics facade
      */
-    public void forwardUpstreamLatency(final DnsUpstream upstream, final long elapsedNanos) {
-        if (!enabled || elapsedNanos < 0L) {
-            return;
-        }
-        final String transport = upstream == null ? "unknown" : StringKit.toLowerCase(upstream.transport().name());
-        final Duration elapsed = Duration.ofNanos(elapsedNanos);
-        timing(FORWARD_UPSTREAM_LATENCY, elapsed);
-        timing(PREFIX + "forward.upstream." + transport + ".latency", elapsed);
+    public static DnsMetrics create() {
+        return create(FabricMeter.create());
     }
 
     /**
-     * Records one recursive-resolution latency.
+     * Creates an enabled metrics facade with an explicit meter.
      *
-     * @param elapsedNanos non-negative elapsed nanoseconds
+     * @param meter target fabric meter
+     * @return enabled metrics facade
      */
-    public void recursiveLatency(final long elapsedNanos) {
-        if (enabled && elapsedNanos >= 0L) {
-            timing(RECURSIVE_LATENCY, Duration.ofNanos(elapsedNanos));
-        }
+    public static DnsMetrics create(final FabricMeter meter) {
+        return new DnsMetrics(true, meter);
+    }
+
+    /**
+     * Returns the disabled metrics singleton.
+     *
+     * @return disabled metrics facade
+     */
+    public static DnsMetrics disabled() {
+        return DISABLED;
     }
 
     /**
@@ -303,12 +191,98 @@ public class DnsMetrics {
     }
 
     /**
+     * Returns whether metric recording is enabled.
+     *
+     * @return true when metrics are enabled
+     */
+    public boolean enabled() {
+        return enabled;
+    }
+
+    /**
+     * Records one upstream forwarding attempt latency.
+     *
+     * @param upstream     upstream server definition
+     * @param elapsedNanos non-negative elapsed nanoseconds
+     */
+    public void forwardUpstreamLatency(final DnsUpstream upstream, final long elapsedNanos) {
+        if (!enabled || elapsedNanos < 0L) {
+            return;
+        }
+        final String transport = upstream == null ? "unknown" : StringKit.toLowerCase(upstream.transport().name());
+        final Duration elapsed = Duration.ofNanos(elapsedNanos);
+        timing(FORWARD_UPSTREAM_LATENCY, elapsed);
+        timing(PREFIX + "forward.upstream." + transport + ".latency", elapsed);
+    }
+
+    /**
+     * Returns the underlying meter.
+     *
+     * @return fabric meter
+     */
+    public FabricMeter meter() {
+        return meter;
+    }
+
+    /**
+     * Records one DNS query and its transport.
+     *
+     * @param transport listener transport
+     */
+    public void query(final DnsTransport transport) {
+        if (!enabled) {
+            return;
+        }
+        increment(QUERY_COUNT);
+        increment(TRANSPORT_PREFIX + transportName(transport) + ".count");
+    }
+
+    /**
      * Records one rate-limit drop.
      */
     public void rateLimitDrop() {
         if (enabled) {
             increment(RATE_LIMIT_DROP_COUNT);
         }
+    }
+
+    /**
+     * Records one recursive-resolution latency.
+     *
+     * @param elapsedNanos non-negative elapsed nanoseconds
+     */
+    public void recursiveLatency(final long elapsedNanos) {
+        if (enabled && elapsedNanos >= 0L) {
+            timing(RECURSIVE_LATENCY, Duration.ofNanos(elapsedNanos));
+        }
+    }
+
+    /**
+     * Clears all metric values in the underlying meter.
+     */
+    public void reset() {
+        meter.reset();
+    }
+
+    /**
+     * Records one DNS response code.
+     *
+     * @param responseCode response code
+     */
+    public void responseCode(final DnsResponseCode responseCode) {
+        if (!enabled) {
+            return;
+        }
+        increment(RCODE_PREFIX + rcodeName(responseCode) + ".count");
+    }
+
+    /**
+     * Returns a weakly consistent metric snapshot.
+     *
+     * @return metric snapshot from the underlying meter
+     */
+    public Map<String, Long> snapshot() {
+        return meter.snapshot();
     }
 
     /**
@@ -321,6 +295,19 @@ public class DnsMetrics {
     }
 
     /**
+     * Returns the normalized response-code token.
+     *
+     * @param responseCode response code
+     * @return lower-case response-code token
+     */
+    private static String rcodeName(final DnsResponseCode responseCode) {
+        if (responseCode == null) {
+            throw new ValidateException("DNS metric response code must not be null");
+        }
+        return StringKit.toLowerCase(responseCode.name());
+    }
+
+    /**
      * Records a metric duration.
      *
      * @param name     metric name
@@ -328,6 +315,19 @@ public class DnsMetrics {
      */
     private void timing(final String name, final Duration duration) {
         meter.timing(name, duration);
+    }
+
+    /**
+     * Returns the normalized transport token.
+     *
+     * @param transport listener transport
+     * @return lower-case transport token
+     */
+    private static String transportName(final DnsTransport transport) {
+        if (transport == null) {
+            throw new ValidateException("DNS metric transport must not be null");
+        }
+        return StringKit.toLowerCase(transport.name());
     }
 
     /**

@@ -65,44 +65,6 @@ public record AdaptiveObjectCreator<T>(Class<T> clazz) implements ObjectCreator<
     }
 
     /**
-     * Creates a new {@code AdaptiveObjectCreator} instance for the given class.
-     *
-     * @param clazz The class to be instantiated.
-     * @param <T>   The type of the object to be created.
-     * @return A new {@code AdaptiveObjectCreator} instance.
-     */
-    public static <T> AdaptiveObjectCreator<T> of(final Class<T> clazz) {
-        return new AdaptiveObjectCreator<>(clazz);
-    }
-
-    /**
-     * Resolves certain special interfaces to their default concrete implementations.
-     *
-     * @param type The type to resolve.
-     * @return The default concrete implementation class for the given interface type, or the original type if no
-     *         default is found.
-     */
-    private static Class<?> resolveType(final Class<?> type) {
-        if (Object.class != type) {
-            if (type.isAssignableFrom(AbstractMap.class)) {
-                return HashMap.class;
-            } else if (type.isAssignableFrom(List.class)) {
-                return ArrayList.class;
-            } else if (type == SortedSet.class) {
-                return TreeSet.class;
-            } else if (type.isAssignableFrom(Set.class)) {
-                return HashSet.class;
-            } else if (type.isAssignableFrom(Queue.class)) {
-                return LinkedList.class;
-            } else if (type.isAssignableFrom(Deque.class)) {
-                return LinkedList.class;
-            }
-        }
-
-        return type;
-    }
-
-    /**
      * Creates a new instance of the object based on its type and available constructors. This method attempts to create
      * an instance in the following order:
      * <ol>
@@ -170,6 +132,44 @@ public record AdaptiveObjectCreator<T>(Class<T> clazz) implements ObjectCreator<
             }
         }
         return null;
+    }
+
+    /**
+     * Creates a new {@code AdaptiveObjectCreator} instance for the given class.
+     *
+     * @param clazz The class to be instantiated.
+     * @param <T>   The type of the object to be created.
+     * @return A new {@code AdaptiveObjectCreator} instance.
+     */
+    public static <T> AdaptiveObjectCreator<T> of(final Class<T> clazz) {
+        return new AdaptiveObjectCreator<>(clazz);
+    }
+
+    /**
+     * Resolves certain special interfaces to their default concrete implementations.
+     *
+     * @param type The type to resolve.
+     * @return The default concrete implementation class for the given interface type, or the original type if no
+     *         default is found.
+     */
+    private static Class<?> resolveType(final Class<?> type) {
+        if (Object.class != type) {
+            if (type.isAssignableFrom(AbstractMap.class)) {
+                return HashMap.class;
+            } else if (type.isAssignableFrom(List.class)) {
+                return ArrayList.class;
+            } else if (type == SortedSet.class) {
+                return TreeSet.class;
+            } else if (type.isAssignableFrom(Set.class)) {
+                return HashSet.class;
+            } else if (type.isAssignableFrom(Queue.class)) {
+                return LinkedList.class;
+            } else if (type.isAssignableFrom(Deque.class)) {
+                return LinkedList.class;
+            }
+        }
+
+        return type;
     }
 
 }

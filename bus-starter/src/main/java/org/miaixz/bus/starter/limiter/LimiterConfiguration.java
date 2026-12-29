@@ -71,24 +71,14 @@ public class LimiterConfiguration {
     }
 
     /**
-     * Creates the {@link LimiterScanner} bean, which is a post-processor that scans for limiter annotations and creates
-     * proxies for the annotated beans.
+     * Creates the {@link FallbackProvider} bean, which handles circuit breaking (downgrade) strategies.
      *
-     * @param beanFactory current Bean factory containing the application base-package registration
-     * @return limiter scanner restricted to the application base packages
+     * @return A new {@link FallbackProvider} instance.
      */
     @Bean
-    @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
-    @ConditionalOnMissingBean(LimiterScanner.class)
-    public static LimiterScanner scanner(BeanFactory beanFactory) {
-        if (!AutoConfigurationPackages.has(beanFactory)) {
-            throw new IllegalStateException("Limiter requires Spring Boot application base-package registration");
-        }
-        List<String> basePackages = AutoConfigurationPackages.get(beanFactory);
-        if (basePackages.isEmpty()) {
-            throw new IllegalStateException("Limiter requires at least one Spring Boot application base package");
-        }
-        return new LimiterScanner(basePackages);
+    @ConditionalOnMissingBean(FallbackProvider.class)
+    public FallbackProvider fallbackProvider() {
+        return new FallbackProvider();
     }
 
     /**
@@ -105,6 +95,17 @@ public class LimiterConfiguration {
         context.setSupplier(this.properties.getSupplierClass());
         context.setExtension(this.properties.getExtension());
         return new LimiterService(context);
+    }
+
+    /**
+     * Creates the {@link MethodProvider} bean, which handles hotspot method limiting strategies.
+     *
+     * @return A new {@link MethodProvider} instance.
+     */
+    @Bean
+    @ConditionalOnMissingBean(MethodProvider.class)
+    public MethodProvider methodProvider() {
+        return new MethodProvider();
     }
 
     /**
@@ -132,25 +133,24 @@ public class LimiterConfiguration {
     }
 
     /**
-     * Creates the {@link FallbackProvider} bean, which handles circuit breaking (downgrade) strategies.
+     * Creates the {@link LimiterScanner} bean, which is a post-processor that scans for limiter annotations and creates
+     * proxies for the annotated beans.
      *
-     * @return A new {@link FallbackProvider} instance.
+     * @param beanFactory current Bean factory containing the application base-package registration
+     * @return limiter scanner restricted to the application base packages
      */
     @Bean
-    @ConditionalOnMissingBean(FallbackProvider.class)
-    public FallbackProvider fallbackProvider() {
-        return new FallbackProvider();
-    }
-
-    /**
-     * Creates the {@link MethodProvider} bean, which handles hotspot method limiting strategies.
-     *
-     * @return A new {@link MethodProvider} instance.
-     */
-    @Bean
-    @ConditionalOnMissingBean(MethodProvider.class)
-    public MethodProvider methodProvider() {
-        return new MethodProvider();
+    @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
+    @ConditionalOnMissingBean(LimiterScanner.class)
+    public static LimiterScanner scanner(BeanFactory beanFactory) {
+        if (!AutoConfigurationPackages.has(beanFactory)) {
+            throw new IllegalStateException("Limiter requires Spring Boot application base-package registration");
+        }
+        List<String> basePackages = AutoConfigurationPackages.get(beanFactory);
+        if (basePackages.isEmpty()) {
+            throw new IllegalStateException("Limiter requires at least one Spring Boot application base package");
+        }
+        return new LimiterScanner(basePackages);
     }
 
 }

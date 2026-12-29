@@ -57,6 +57,29 @@ public class PinyinKit {
     }
 
     /**
+     * Converts the input character to the first letter of its Pinyin; other characters are returned as is.
+     *
+     * @param c Any character. Chinese characters are converted to the first letter of their Pinyin, others are returned
+     *          as is.
+     * @return The first letter of the Pinyin for Chinese characters, or the original character for others.
+     */
+    public static char getFirstLetter(final char c) {
+        return getEngine().getFirstLetter(c);
+    }
+
+    /**
+     * Converts the input string to the first letter of its Pinyin; other characters are returned as is.
+     *
+     * @param text      Any character string. Chinese characters are converted to the first letter of their Pinyin,
+     *                  others are returned as is.
+     * @param separator The separator.
+     * @return The first letters of the Pinyin for Chinese characters, or the original characters for others.
+     */
+    public static String getFirstLetter(final String text, final String separator) {
+        return (text == null) ? null : getEngine().getFirstLetter(text, separator);
+    }
+
+    /**
      * If c is a Chinese character, returns its uppercase Pinyin; otherwise, returns String.valueOf(c).
      *
      * @param c Any character. Chinese characters are converted to Pinyin, others are returned as is.
@@ -119,29 +142,6 @@ public class PinyinKit {
      */
     public static String getPinyin(final String text, final String separator, final boolean tone) {
         return getEngine().getPinyin(text, separator, tone);
-    }
-
-    /**
-     * Converts the input character to the first letter of its Pinyin; other characters are returned as is.
-     *
-     * @param c Any character. Chinese characters are converted to the first letter of their Pinyin, others are returned
-     *          as is.
-     * @return The first letter of the Pinyin for Chinese characters, or the original character for others.
-     */
-    public static char getFirstLetter(final char c) {
-        return getEngine().getFirstLetter(c);
-    }
-
-    /**
-     * Converts the input string to the first letter of its Pinyin; other characters are returned as is.
-     *
-     * @param text      Any character string. Chinese characters are converted to the first letter of their Pinyin,
-     *                  others are returned as is.
-     * @param separator The separator.
-     * @return The first letters of the Pinyin for Chinese characters, or the original characters for others.
-     */
-    public static String getFirstLetter(final String text, final String separator) {
-        return (text == null) ? null : getEngine().getFirstLetter(text, separator);
     }
 
     /**

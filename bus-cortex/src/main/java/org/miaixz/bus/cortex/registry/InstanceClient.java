@@ -111,24 +111,6 @@ public final class InstanceClient {
     }
 
     /**
-     * Registers readiness or renews the exact current server session. Expired local acknowledgements are discarded.
-     *
-     * @return canonical process acknowledged by the registry
-     */
-    public synchronized Instance renew() {
-        if (acknowledged != null && !acknowledged.isOnline(DateKit.current()))
-            acknowledged = null;
-        Instance request = BeanKit.toBean(process, Instance.class);
-        if (acknowledged != null) {
-            request.setId(acknowledged.getId());
-            request.setApp_id(acknowledged.getApp_id());
-            request.setHealth(acknowledged.getHealth());
-        }
-        acknowledged = exchange(endpoint, request);
-        return BeanKit.toBean(acknowledged, Instance.class);
-    }
-
-    /**
      * Withdraws a current listener through its existing lease channel without registering a new process. The server
      * keeps the session so that earlier announcements cannot claim another process's identity.
      *
@@ -151,6 +133,24 @@ public final class InstanceClient {
                 || !ServiceRoutes.address(current).equals(ServiceRoutes.address(result)))
             throw new IllegalStateException("Registry did not withdraw the acknowledged listener");
         return true;
+    }
+
+    /**
+     * Registers readiness or renews the exact current server session. Expired local acknowledgements are discarded.
+     *
+     * @return canonical process acknowledged by the registry
+     */
+    public synchronized Instance renew() {
+        if (acknowledged != null && !acknowledged.isOnline(DateKit.current()))
+            acknowledged = null;
+        Instance request = BeanKit.toBean(process, Instance.class);
+        if (acknowledged != null) {
+            request.setId(acknowledged.getId());
+            request.setApp_id(acknowledged.getApp_id());
+            request.setHealth(acknowledged.getHealth());
+        }
+        acknowledged = exchange(endpoint, request);
+        return BeanKit.toBean(acknowledged, Instance.class);
     }
 
     /**

@@ -78,98 +78,24 @@ public final class MountTable {
     }
 
     /**
-     * One mounted file system entry.
+     * Parses BSD {@code df -i} output into free and total inode counts keyed by mount point.
+     *
+     * @param lines the command output
+     * @return a pair containing free and total inode maps
      */
-    @Immutable
-    public static final class Entry {
-
-        /**
-         * Mounted device or source.
-         */
-        private final String volume;
-
-        /**
-         * Mount-table identifier.
-         */
-        private final String uuid;
-
-        /**
-         * Mount point.
-         */
-        private final String path;
-
-        /**
-         * File-system type.
-         */
-        private final String type;
-
-        /**
-         * Mount options.
-         */
-        private final String options;
-
-        /**
-         * Creates a mounted file-system entry.
-         *
-         * @param volume  the mounted source
-         * @param uuid    the source identifier
-         * @param path    the mount point
-         * @param type    the file-system type
-         * @param options the mount options
-         */
-        Entry(String volume, String uuid, String path, String type, String options) {
-            this.volume = volume;
-            this.uuid = uuid;
-            this.path = path;
-            this.type = type;
-            this.options = options;
+    public static Pair<Map<String, Long>, Map<String, Long>> parseDfInodes(List<String> lines) {
+        Map<String, Long> free = new HashMap<>();
+        Map<String, Long> total = new HashMap<>();
+        for (String line : lines) {
+            Matcher matcher = DF_INODES.matcher(line.trim());
+            if (matcher.matches()) {
+                long used = Parsing.parseLongOrDefault(matcher.group(2), 0L);
+                long available = Parsing.parseLongOrDefault(matcher.group(3), 0L);
+                free.put(matcher.group(4), available);
+                total.put(matcher.group(4), used + available);
+            }
         }
-
-        /**
-         * Returns the mounted source.
-         *
-         * @return the mounted source
-         */
-        public String getVolume() {
-            return volume;
-        }
-
-        /**
-         * Returns the source identifier.
-         *
-         * @return the source identifier, or an empty string
-         */
-        public String getUuid() {
-            return uuid;
-        }
-
-        /**
-         * Returns the mount point.
-         *
-         * @return the mount point
-         */
-        public String getPath() {
-            return path;
-        }
-
-        /**
-         * Returns the file-system type.
-         *
-         * @return the file-system type
-         */
-        public String getType() {
-            return type;
-        }
-
-        /**
-         * Returns the mount options.
-         *
-         * @return the mount options
-         */
-        public String getOptions() {
-            return options;
-        }
-
+        return Pair.of(free, total);
     }
 
     /**
@@ -241,27 +167,6 @@ public final class MountTable {
     }
 
     /**
-     * Parses BSD {@code df -i} output into free and total inode counts keyed by mount point.
-     *
-     * @param lines the command output
-     * @return a pair containing free and total inode maps
-     */
-    public static Pair<Map<String, Long>, Map<String, Long>> parseDfInodes(List<String> lines) {
-        Map<String, Long> free = new HashMap<>();
-        Map<String, Long> total = new HashMap<>();
-        for (String line : lines) {
-            Matcher matcher = DF_INODES.matcher(line.trim());
-            if (matcher.matches()) {
-                long used = Parsing.parseLongOrDefault(matcher.group(2), 0L);
-                long available = Parsing.parseLongOrDefault(matcher.group(3), 0L);
-                free.put(matcher.group(4), available);
-                total.put(matcher.group(4), used + available);
-            }
-        }
-        return Pair.of(free, total);
-    }
-
-    /**
      * Decodes the JSON escapes used by libxo mount output.
      *
      * @param value the escaped value
@@ -320,6 +225,101 @@ public final class MountTable {
             }
         }
         return result.toString();
+    }
+
+    /**
+     * One mounted file system entry.
+     */
+    @Immutable
+    public static final class Entry {
+
+        /**
+         * Mounted device or source.
+         */
+        private final String volume;
+
+        /**
+         * Mount-table identifier.
+         */
+        private final String uuid;
+
+        /**
+         * Mount point.
+         */
+        private final String path;
+
+        /**
+         * File-system type.
+         */
+        private final String type;
+
+        /**
+         * Mount options.
+         */
+        private final String options;
+
+        /**
+         * Creates a mounted file-system entry.
+         *
+         * @param volume  the mounted source
+         * @param uuid    the source identifier
+         * @param path    the mount point
+         * @param type    the file-system type
+         * @param options the mount options
+         */
+        Entry(String volume, String uuid, String path, String type, String options) {
+            this.volume = volume;
+            this.uuid = uuid;
+            this.path = path;
+            this.type = type;
+            this.options = options;
+        }
+
+        /**
+         * Returns the mount options.
+         *
+         * @return the mount options
+         */
+        public String getOptions() {
+            return options;
+        }
+
+        /**
+         * Returns the mount point.
+         *
+         * @return the mount point
+         */
+        public String getPath() {
+            return path;
+        }
+
+        /**
+         * Returns the file-system type.
+         *
+         * @return the file-system type
+         */
+        public String getType() {
+            return type;
+        }
+
+        /**
+         * Returns the source identifier.
+         *
+         * @return the source identifier, or an empty string
+         */
+        public String getUuid() {
+            return uuid;
+        }
+
+        /**
+         * Returns the mounted source.
+         *
+         * @return the mounted source
+         */
+        public String getVolume() {
+            return volume;
+        }
+
     }
 
 }

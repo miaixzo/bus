@@ -45,26 +45,6 @@ public class ExcelShape {
     }
 
     /**
-     * Writes picture data to a file.
-     *
-     * @param pic  The {@link Picture} object containing the image data.
-     * @param file The target file to write the image to.
-     */
-    public static void writePicTo(final Picture pic, final File file) {
-        writePicTo(pic.getPictureData(), file);
-    }
-
-    /**
-     * Writes picture data to a file.
-     *
-     * @param pic  The {@link PictureData} object containing the image data.
-     * @param file The target file to write the image to.
-     */
-    public static void writePicTo(final PictureData pic, final File file) {
-        FileKit.writeBytes(pic.getData(), file);
-    }
-
-    /**
      * Gets a list of all pictures in the workbook.
      *
      * @param workbook The workbook {@link Workbook}.
@@ -109,6 +89,26 @@ public class ExcelShape {
 
         return StreamKit.of(drawing).filter(shape -> shape instanceof Picture).map(shape -> (Picture) shape)
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Writes picture data to a file.
+     *
+     * @param pic  The {@link Picture} object containing the image data.
+     * @param file The target file to write the image to.
+     */
+    public static void writePicTo(final Picture pic, final File file) {
+        writePicTo(pic.getPictureData(), file);
+    }
+
+    /**
+     * Writes picture data to a file.
+     *
+     * @param pic  The {@link PictureData} object containing the image data.
+     * @param file The target file to write the image to.
+     */
+    public static void writePicTo(final PictureData pic, final File file) {
+        FileKit.writeBytes(pic.getData(), file);
     }
 
 }

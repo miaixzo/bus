@@ -160,6 +160,28 @@ public class CFind {
     }
 
     /**
+     * Adds a DICOM attribute to an {@link Attributes} object based on an {@link ImageParam}. If the parameter has no
+     * values, a null attribute is added. For sequence tags (VR=SQ), an empty item is added.
+     *
+     * @param attrs the {@link Attributes} object to which the attribute will be added.
+     * @param param the {@link ImageParam} containing the tag and values.
+     */
+    public static void addAttributes(Attributes attrs, ImageParam param) {
+        int tag = param.getTag();
+        String[] ss = param.getValues();
+        VR vr = ElementDictionary.vrOf(tag, attrs.getPrivateCreator(tag));
+        if (ss == null || ss.length == 0) {
+            if (vr == VR.SQ) {
+                attrs.newSequence(tag, 1).add(new Attributes(0));
+            } else {
+                attrs.setNull(tag, vr);
+            }
+        } else {
+            attrs.setString(tag, vr, ss);
+        }
+    }
+
+    /**
      * Performs a DICOM C-FIND operation with default settings.
      *
      * @param callingNode the configuration of the calling DICOM node.
@@ -296,28 +318,6 @@ public class CFind {
             return (FindSCU.InformationModel) model;
         }
         return FindSCU.InformationModel.StudyRoot;
-    }
-
-    /**
-     * Adds a DICOM attribute to an {@link Attributes} object based on an {@link ImageParam}. If the parameter has no
-     * values, a null attribute is added. For sequence tags (VR=SQ), an empty item is added.
-     *
-     * @param attrs the {@link Attributes} object to which the attribute will be added.
-     * @param param the {@link ImageParam} containing the tag and values.
-     */
-    public static void addAttributes(Attributes attrs, ImageParam param) {
-        int tag = param.getTag();
-        String[] ss = param.getValues();
-        VR vr = ElementDictionary.vrOf(tag, attrs.getPrivateCreator(tag));
-        if (ss == null || ss.length == 0) {
-            if (vr == VR.SQ) {
-                attrs.newSequence(tag, 1).add(new Attributes(0));
-            } else {
-                attrs.setNull(tag, vr);
-            }
-        } else {
-            attrs.setString(tag, vr, ss);
-        }
     }
 
 }

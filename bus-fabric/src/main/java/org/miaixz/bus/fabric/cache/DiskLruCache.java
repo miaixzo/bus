@@ -250,6 +250,47 @@ public class DiskLruCache implements Closeable, Flushable {
     }
 
     /**
+     * Closes this cache. Stored values will remain on the filesystem.
+     *
+     * @throws IOException if an I/O error occurs.
+     */
+    @Override
+    public void close() throws IOException {
+        synchronized (this) {
+            if (!initialized || closed) {
+                closed = true;
+            } else {
+                // Copying for safe iteration.
+                for (Entry entry : lruEntries.values().toArray(new Entry[lruEntries.size()])) {
+                    if (entry.currentEditor != null) {
+                        entry.currentEditor.abort();
+                    }
+                }
+                trimToSize();
+                journalWriter.close();
+                journalWriter = null;
+                closed = true;
+            }
+        }
+        closeCleanup();
+    }
+
+    /**
+     * Force buffered operations to the filesystem.
+     *
+     * @throws IOException if an I/O error occurs.
+     */
+    @Override
+    public synchronized void flush() throws IOException {
+        if (!initialized)
+            return;
+
+        checkNotClosed();
+        trimToSize();
+        journalWriter.flush();
+    }
+
+    /**
      * Creates a cache that resides in {@code directory}. This cache is lazily initialized on first access and will be
      * created if it does not exist.
      *
@@ -270,6 +311,93 @@ public class DiskLruCache implements Closeable, Flushable {
         final Executor executor = command -> dispatcher.run("disk-lru-cache:cleanup", command);
 
         return new DiskLruCache(diskFile, directory, appVersion, valueCount, maxSize, executor, scope);
+    }
+
+    /**
+     * Closes the cache and deletes all of its stored values. This will delete all files in the cache directory
+     * including files that weren't created by the cache.
+     *
+     * @throws IOException if an I/O error occurs.
+     */
+    public void delete() throws IOException {
+        close();
+        diskFile.deleteContents(directory);
+    }
+
+    /**
+     * Returns an editor for the entry named {@code key}, or null if another edit is in progress.
+     *
+     * @param key the file key.
+     * @return the editor.
+     * @throws IOException if an I/O error occurs.
+     */
+    public Editor edit(String key) throws IOException {
+        return edit(key, Normal.__1);
+    }
+
+    /**
+     * Deletes all stored values from the cache. In-flight edits will complete normally but their values will not be
+     * stored.
+     *
+     * @throws IOException if an I/O error occurs.
+     */
+    public synchronized void evictAll() throws IOException {
+        initialize();
+        // Copying for safe iteration.
+        for (Entry entry : lruEntries.values().toArray(new Entry[lruEntries.size()])) {
+            removeEntry(entry);
+        }
+        mostRecentTrimFailed = false;
+    }
+
+    /**
+     * Returns a snapshot of the entry named {@code key}, or null if it doesn't exist or is not currently readable. If a
+     * value is returned, it will be moved to the head of the LRU queue.
+     *
+     * @param key the cache key.
+     * @return the snapshot.
+     * @throws IOException if an I/O error occurs.
+     */
+    public synchronized Snapshot get(String key) throws IOException {
+        initialize();
+
+        checkNotClosed();
+        validateKey(key);
+        Entry entry = lruEntries.get(key);
+        if (null == entry || !entry.readable) {
+            return null;
+        }
+
+        Snapshot snapshot = entry.snapshot();
+        if (null == snapshot) {
+            return null;
+        }
+
+        redundantOpCount++;
+        Journal.writeRead(journalWriter, key);
+        if (journalRebuildRequired()) {
+            executor.execute(cleanupRunnable);
+        }
+
+        return snapshot;
+    }
+
+    /**
+     * Returns the directory where this cache stores its data.
+     *
+     * @return the cache directory.
+     */
+    public File getDirectory() {
+        return directory;
+    }
+
+    /**
+     * Returns the maximum number of bytes that this cache should use to store its data.
+     *
+     * @return the maximum size in bytes.
+     */
+    public synchronized long getMaxSize() {
+        return maxSize;
     }
 
     /**
@@ -327,364 +455,12 @@ public class DiskLruCache implements Closeable, Flushable {
     }
 
     /**
-     * Replays the current journal into memory and prepares the append writer.
-     * <p>
-     * A truncated tail is treated as recoverable: live entries are kept and the journal is rebuilt before accepting
-     * more mutations.
-     * </p>
+     * Returns true if this cache has been closed.
      *
-     * @throws IOException when the journal header or persisted operations are invalid
+     * @return {@code true} if the cache is closed.
      */
-    private void readJournal() throws IOException {
-        try (BufferSource source = IoKit.buffer(diskFile.source(journalFile))) {
-            Journal.readHeader(source, appVersion, valueCount);
-
-            int lineCount = 0;
-            while (true) {
-                try {
-                    readJournalLine(source.readUtf8LineStrict());
-                    lineCount++;
-                } catch (EOFException endOfJournal) {
-                    Logger.warn(
-                            false,
-                            "Http",
-                            endOfJournal,
-                            "HTTP cache operation failed: provider={}, recoverable={}, exception={}",
-                            "DiskLruCache",
-                            true,
-                            endOfJournal.getClass().getSimpleName());
-                    break;
-                }
-            }
-            redundantOpCount = lineCount - lruEntries.size();
-
-            // If we ended with a truncated line, rebuild the journal before appending to it.
-            if (!source.exhausted()) {
-                rebuildJournal();
-            } else {
-                journalWriter = newJournalWriter();
-            }
-        }
-    }
-
-    /**
-     * Applies one journal mutation line to the in-memory entry map.
-     *
-     * @param line raw journal line
-     * @throws IOException when the line cannot be parsed as a known journal operation
-     */
-    private void readJournalLine(String line) throws IOException {
-        final Journal.Line parsed = Journal.parseLine(line);
-        if (parsed.remove()) {
-            lruEntries.remove(parsed.key());
-            return;
-        }
-
-        Entry entry = lruEntries.get(parsed.key());
-        if (null == entry) {
-            entry = new Entry(parsed.key());
-            lruEntries.put(parsed.key(), entry);
-        }
-
-        if (parsed.clean()) {
-            entry.readable = true;
-            entry.currentEditor = null;
-            entry.setLengths(parsed.lengths());
-        } else if (parsed.dirty()) {
-            entry.currentEditor = new Editor(entry);
-        } else if (parsed.read()) {
-            // This work was already done by calling lruEntries.get().
-        } else {
-            throw new IOException("unexpected journal line: " + line);
-        }
-    }
-
-    /**
-     * Opens the active journal for append and converts write failures into cache state.
-     *
-     * @return buffered journal writer
-     * @throws FileNotFoundException when the journal file cannot be opened
-     */
-    private BufferSink newJournalWriter() throws FileNotFoundException {
-        Sink fileSink = diskFile.appendingSink(journalFile);
-        Sink faultHidingSink = new FaultHideSink(fileSink) {
-
-            /**
-             * Called when an I/O exception occurs during journal write operations.
-             * <p>
-             * This method sets a flag to indicate that journal errors have occurred, which prevents the cache from
-             * being used until it is deleted and recreated.
-             * </p>
-             *
-             * @param e The {@link IOException} that occurred.
-             */
-            @Override
-            protected void onException(IOException e) {
-                assert (Thread.holdsLock(DiskLruCache.this));
-                hasJournalErrors = true;
-            }
-
-        };
-        return IoKit.buffer(faultHidingSink);
-    }
-
-    /**
-     * Computes the initial size and collects garbage as a part of opening the cache. Dirty entries are assumed to be
-     * inconsistent and will be deleted.
-     *
-     * @throws IOException if an I/O error occurs.
-     */
-    private void processJournal() throws IOException {
-        diskFile.delete(journalFileTmp);
-        for (Iterator<Entry> i = lruEntries.values().iterator(); i.hasNext();) {
-            Entry entry = i.next();
-            if (entry.currentEditor == null) {
-                for (int t = 0; t < valueCount; t++) {
-                    size += entry.lengths[t];
-                }
-            } else {
-                entry.currentEditor = null;
-                for (int t = 0; t < valueCount; t++) {
-                    diskFile.delete(entry.cleanFiles[t]);
-                    diskFile.delete(entry.dirtyFiles[t]);
-                }
-                i.remove();
-            }
-        }
-    }
-
-    /**
-     * Creates a new journal that omits redundant information. If a current journal exists, it will be replaced.
-     *
-     * @throws IOException if an I/O error occurs.
-     */
-    synchronized void rebuildJournal() throws IOException {
-        if (null != journalWriter) {
-            journalWriter.close();
-        }
-
-        try (BufferSink writer = IoKit.buffer(diskFile.sink(journalFileTmp))) {
-            Journal.writeHeader(writer, appVersion, valueCount);
-
-            for (Entry entry : lruEntries.values()) {
-                if (null != entry.currentEditor) {
-                    Journal.writeDirty(writer, entry.key);
-                } else {
-                    Journal.writeClean(writer, entry);
-                }
-            }
-        }
-
-        if (diskFile.exists(journalFile)) {
-            diskFile.rename(journalFile, journalFileBackup);
-        }
-        diskFile.rename(journalFileTmp, journalFile);
-        diskFile.delete(journalFileBackup);
-
-        journalWriter = newJournalWriter();
-        hasJournalErrors = false;
-        mostRecentRebuildFailed = false;
-    }
-
-    /**
-     * Returns a snapshot of the entry named {@code key}, or null if it doesn't exist or is not currently readable. If a
-     * value is returned, it will be moved to the head of the LRU queue.
-     *
-     * @param key the cache key.
-     * @return the snapshot.
-     * @throws IOException if an I/O error occurs.
-     */
-    public synchronized Snapshot get(String key) throws IOException {
-        initialize();
-
-        checkNotClosed();
-        validateKey(key);
-        Entry entry = lruEntries.get(key);
-        if (null == entry || !entry.readable) {
-            return null;
-        }
-
-        Snapshot snapshot = entry.snapshot();
-        if (null == snapshot) {
-            return null;
-        }
-
-        redundantOpCount++;
-        Journal.writeRead(journalWriter, key);
-        if (journalRebuildRequired()) {
-            executor.execute(cleanupRunnable);
-        }
-
-        return snapshot;
-    }
-
-    /**
-     * Returns an editor for the entry named {@code key}, or null if another edit is in progress.
-     *
-     * @param key the file key.
-     * @return the editor.
-     * @throws IOException if an I/O error occurs.
-     */
-    public Editor edit(String key) throws IOException {
-        return edit(key, Normal.__1);
-    }
-
-    /**
-     * Opens an editor only when the caller's expected snapshot sequence still matches the entry.
-     *
-     * @param key                    entry key
-     * @param expectedSequenceNumber expected committed sequence, or {@code -1} to accept any sequence
-     * @return editor, or {@code null} when the entry is stale, locked, or temporarily unhealthy
-     * @throws IOException when journal access fails
-     */
-    synchronized Editor edit(String key, long expectedSequenceNumber) throws IOException {
-        initialize();
-
-        checkNotClosed();
-        validateKey(key);
-        Entry entry = lruEntries.get(key);
-        if (expectedSequenceNumber != Normal.__1 && (null == entry || entry.sequenceNumber != expectedSequenceNumber)) {
-            return null; // Snapshot is stale.
-        }
-        if (null != entry && null != entry.currentEditor) {
-            return null; // Another edit is in progress.
-        }
-        if (mostRecentTrimFailed || mostRecentRebuildFailed) {
-            // The cache is in a bad state. Let the cleanup task run before creating a new edit.
-            executor.execute(cleanupRunnable);
-            return null;
-        }
-
-        // Flush the journal before creating files to prevent file leaks.
-        Journal.writeDirty(journalWriter, key);
-        journalWriter.flush();
-
-        if (hasJournalErrors) {
-            return null; // Don't edit; the journal can't be written.
-        }
-
-        if (entry == null) {
-            entry = new Entry(key);
-            lruEntries.put(key, entry);
-        }
-        Editor editor = new Editor(entry);
-        entry.currentEditor = editor;
-        return editor;
-    }
-
-    /**
-     * Returns the directory where this cache stores its data.
-     *
-     * @return the cache directory.
-     */
-    public File getDirectory() {
-        return directory;
-    }
-
-    /**
-     * Returns the maximum number of bytes that this cache should use to store its data.
-     *
-     * @return the maximum size in bytes.
-     */
-    public synchronized long getMaxSize() {
-        return maxSize;
-    }
-
-    /**
-     * Changes the maximum number of bytes the cache can store and queues a job to trim the existing store, if
-     * necessary.
-     *
-     * @param maxSize the new byte budget assigned without additional validation
-     */
-    public synchronized void setMaxSize(long maxSize) {
-        this.maxSize = maxSize;
-        if (initialized) {
-            executor.execute(cleanupRunnable);
-        }
-    }
-
-    /**
-     * Returns the number of bytes currently being used to store the values in this cache. This may be greater than the
-     * max size if a background deletion is pending.
-     *
-     * @return the current size in bytes.
-     * @throws IOException if an I/O error occurs.
-     */
-    public synchronized long size() throws IOException {
-        initialize();
-        return size;
-    }
-
-    /**
-     * Publishes or aborts an editor and records the resulting mutation in the journal.
-     *
-     * @param editor  active editor
-     * @param success true to publish dirty files as clean values
-     * @throws IOException when filesystem or journal updates fail
-     */
-    synchronized void completeEdit(Editor editor, boolean success) throws IOException {
-        Entry entry = editor.entry;
-        if (entry.currentEditor != editor) {
-            throw new IllegalStateException();
-        }
-
-        // If this edit is creating the entry for the first time, every index must have a value.
-        if (success && !entry.readable) {
-            for (int i = 0; i < valueCount; i++) {
-                if (!editor.written[i]) {
-                    editor.abort();
-                    throw new IllegalStateException("Newly created entry didn't create value for index " + i);
-                }
-                if (!diskFile.exists(entry.dirtyFiles[i])) {
-                    editor.abort();
-                    return;
-                }
-            }
-        }
-
-        for (int i = 0; i < valueCount; i++) {
-            File dirty = entry.dirtyFiles[i];
-            if (success) {
-                if (diskFile.exists(dirty)) {
-                    File clean = entry.cleanFiles[i];
-                    diskFile.rename(dirty, clean);
-                    long oldLength = entry.lengths[i];
-                    long newLength = diskFile.size(clean);
-                    entry.lengths[i] = newLength;
-                    size = size - oldLength + newLength;
-                }
-            } else {
-                diskFile.delete(dirty);
-            }
-        }
-
-        redundantOpCount++;
-        entry.currentEditor = null;
-        if (entry.readable || success) {
-            entry.readable = true;
-            Journal.writeClean(journalWriter, entry);
-            if (success) {
-                entry.sequenceNumber = nextSequenceNumber++;
-            }
-        } else {
-            lruEntries.remove(entry.key);
-            Journal.writeRemove(journalWriter, entry.key);
-        }
-        journalWriter.flush();
-
-        if (size > maxSize || journalRebuildRequired()) {
-            executor.execute(cleanupRunnable);
-        }
-    }
-
-    /**
-     * We only rebuild the journal when it will halve the size of the journal and eliminate at least 2000 ops.
-     *
-     * @return {@code true} if the journal needs to be rebuilt.
-     */
-    boolean journalRebuildRequired() {
-        final int redundantOpCompactThreshold = 2000;
-        return redundantOpCount >= redundantOpCompactThreshold && redundantOpCount >= lruEntries.size();
+    public synchronized boolean isClosed() {
+        return closed;
     }
 
     /**
@@ -710,161 +486,28 @@ public class DiskLruCache implements Closeable, Flushable {
     }
 
     /**
-     * Removes one entry's clean files and journal state.
+     * Changes the maximum number of bytes the cache can store and queues a job to trim the existing store, if
+     * necessary.
      *
-     * @param entry live entry to remove
-     * @return {@code true} after removal has been recorded
-     * @throws IOException when deleting files or writing the journal fails
+     * @param maxSize the new byte budget assigned without additional validation
      */
-    boolean removeEntry(Entry entry) throws IOException {
-        if (entry.currentEditor != null) {
-            entry.currentEditor.detach(); // Prevent the edit from completing normally.
-        }
-
-        for (int i = 0; i < valueCount; i++) {
-            diskFile.delete(entry.cleanFiles[i]);
-            size -= entry.lengths[i];
-            entry.lengths[i] = 0;
-        }
-
-        redundantOpCount++;
-        Journal.writeRemove(journalWriter, entry.key);
-        lruEntries.remove(entry.key);
-
-        if (journalRebuildRequired()) {
+    public synchronized void setMaxSize(long maxSize) {
+        this.maxSize = maxSize;
+        if (initialized) {
             executor.execute(cleanupRunnable);
         }
-
-        return true;
     }
 
     /**
-     * Returns true if this cache has been closed.
+     * Returns the number of bytes currently being used to store the values in this cache. This may be greater than the
+     * max size if a background deletion is pending.
      *
-     * @return {@code true} if the cache is closed.
-     */
-    public synchronized boolean isClosed() {
-        return closed;
-    }
-
-    /**
-     * Guards public cache operations that require the journal writer to be usable.
-     */
-    private synchronized void checkNotClosed() {
-        if (isClosed()) {
-            throw new IllegalStateException("cache is closed");
-        }
-    }
-
-    /**
-     * Force buffered operations to the filesystem.
-     *
+     * @return the current size in bytes.
      * @throws IOException if an I/O error occurs.
      */
-    @Override
-    public synchronized void flush() throws IOException {
-        if (!initialized)
-            return;
-
-        checkNotClosed();
-        trimToSize();
-        journalWriter.flush();
-    }
-
-    /**
-     * Closes this cache. Stored values will remain on the filesystem.
-     *
-     * @throws IOException if an I/O error occurs.
-     */
-    @Override
-    public void close() throws IOException {
-        synchronized (this) {
-            if (!initialized || closed) {
-                closed = true;
-            } else {
-                // Copying for safe iteration.
-                for (Entry entry : lruEntries.values().toArray(new Entry[lruEntries.size()])) {
-                    if (entry.currentEditor != null) {
-                        entry.currentEditor.abort();
-                    }
-                }
-                trimToSize();
-                journalWriter.close();
-                journalWriter = null;
-                closed = true;
-            }
-        }
-        closeCleanup();
-    }
-
-    /**
-     * Closes cleanup resources outside the cache monitor.
-     *
-     * @throws IOException when cleanup resources fail to close
-     */
-    private void closeCleanup() throws IOException {
-        if (cleanupCloseable == null) {
-            return;
-        }
-        try {
-            cleanupCloseable.close();
-        } catch (final IOException e) {
-            throw e;
-        } catch (final Exception e) {
-            throw new IOException("Unable to close DiskLruCache cleanup resources", e);
-        }
-    }
-
-    /**
-     * Evicts least-recently-used entries until the cache is within its configured byte budget.
-     *
-     * @throws IOException when entry removal fails
-     */
-    void trimToSize() throws IOException {
-        while (size > maxSize) {
-            Entry toEvict = lruEntries.values().iterator().next();
-            removeEntry(toEvict);
-        }
-        mostRecentTrimFailed = false;
-    }
-
-    /**
-     * Closes the cache and deletes all of its stored values. This will delete all files in the cache directory
-     * including files that weren't created by the cache.
-     *
-     * @throws IOException if an I/O error occurs.
-     */
-    public void delete() throws IOException {
-        close();
-        diskFile.deleteContents(directory);
-    }
-
-    /**
-     * Deletes all stored values from the cache. In-flight edits will complete normally but their values will not be
-     * stored.
-     *
-     * @throws IOException if an I/O error occurs.
-     */
-    public synchronized void evictAll() throws IOException {
+    public synchronized long size() throws IOException {
         initialize();
-        // Copying for safe iteration.
-        for (Entry entry : lruEntries.values().toArray(new Entry[lruEntries.size()])) {
-            removeEntry(entry);
-        }
-        mostRecentTrimFailed = false;
-    }
-
-    /**
-     * Validates a key before it is written into journal lines or mapped to value file names.
-     *
-     * @param key cache key
-     */
-    private void validateKey(String key) {
-        Matcher matcher = Builder.DISK_LRU_CACHE_LEGAL_KEY_PATTERN.matcher(key);
-        if (!matcher.matches()) {
-            throw new IllegalArgumentException(
-                    "keys must match regex [a-z0-9_-]{1,120}: \"" + key + Symbol.DOUBLE_QUOTES);
-        }
+        return size;
     }
 
     /**
@@ -970,6 +613,363 @@ public class DiskLruCache implements Closeable, Flushable {
     }
 
     /**
+     * Publishes or aborts an editor and records the resulting mutation in the journal.
+     *
+     * @param editor  active editor
+     * @param success true to publish dirty files as clean values
+     * @throws IOException when filesystem or journal updates fail
+     */
+    synchronized void completeEdit(Editor editor, boolean success) throws IOException {
+        Entry entry = editor.entry;
+        if (entry.currentEditor != editor) {
+            throw new IllegalStateException();
+        }
+
+        // If this edit is creating the entry for the first time, every index must have a value.
+        if (success && !entry.readable) {
+            for (int i = 0; i < valueCount; i++) {
+                if (!editor.written[i]) {
+                    editor.abort();
+                    throw new IllegalStateException("Newly created entry didn't create value for index " + i);
+                }
+                if (!diskFile.exists(entry.dirtyFiles[i])) {
+                    editor.abort();
+                    return;
+                }
+            }
+        }
+
+        for (int i = 0; i < valueCount; i++) {
+            File dirty = entry.dirtyFiles[i];
+            if (success) {
+                if (diskFile.exists(dirty)) {
+                    File clean = entry.cleanFiles[i];
+                    diskFile.rename(dirty, clean);
+                    long oldLength = entry.lengths[i];
+                    long newLength = diskFile.size(clean);
+                    entry.lengths[i] = newLength;
+                    size = size - oldLength + newLength;
+                }
+            } else {
+                diskFile.delete(dirty);
+            }
+        }
+
+        redundantOpCount++;
+        entry.currentEditor = null;
+        if (entry.readable || success) {
+            entry.readable = true;
+            Journal.writeClean(journalWriter, entry);
+            if (success) {
+                entry.sequenceNumber = nextSequenceNumber++;
+            }
+        } else {
+            lruEntries.remove(entry.key);
+            Journal.writeRemove(journalWriter, entry.key);
+        }
+        journalWriter.flush();
+
+        if (size > maxSize || journalRebuildRequired()) {
+            executor.execute(cleanupRunnable);
+        }
+    }
+
+    /**
+     * Opens an editor only when the caller's expected snapshot sequence still matches the entry.
+     *
+     * @param key                    entry key
+     * @param expectedSequenceNumber expected committed sequence, or {@code -1} to accept any sequence
+     * @return editor, or {@code null} when the entry is stale, locked, or temporarily unhealthy
+     * @throws IOException when journal access fails
+     */
+    synchronized Editor edit(String key, long expectedSequenceNumber) throws IOException {
+        initialize();
+
+        checkNotClosed();
+        validateKey(key);
+        Entry entry = lruEntries.get(key);
+        if (expectedSequenceNumber != Normal.__1 && (null == entry || entry.sequenceNumber != expectedSequenceNumber)) {
+            return null; // Snapshot is stale.
+        }
+        if (null != entry && null != entry.currentEditor) {
+            return null; // Another edit is in progress.
+        }
+        if (mostRecentTrimFailed || mostRecentRebuildFailed) {
+            // The cache is in a bad state. Let the cleanup task run before creating a new edit.
+            executor.execute(cleanupRunnable);
+            return null;
+        }
+
+        // Flush the journal before creating files to prevent file leaks.
+        Journal.writeDirty(journalWriter, key);
+        journalWriter.flush();
+
+        if (hasJournalErrors) {
+            return null; // Don't edit; the journal can't be written.
+        }
+
+        if (entry == null) {
+            entry = new Entry(key);
+            lruEntries.put(key, entry);
+        }
+        Editor editor = new Editor(entry);
+        entry.currentEditor = editor;
+        return editor;
+    }
+
+    /**
+     * We only rebuild the journal when it will halve the size of the journal and eliminate at least 2000 ops.
+     *
+     * @return {@code true} if the journal needs to be rebuilt.
+     */
+    boolean journalRebuildRequired() {
+        final int redundantOpCompactThreshold = 2000;
+        return redundantOpCount >= redundantOpCompactThreshold && redundantOpCount >= lruEntries.size();
+    }
+
+    /**
+     * Creates a new journal that omits redundant information. If a current journal exists, it will be replaced.
+     *
+     * @throws IOException if an I/O error occurs.
+     */
+    synchronized void rebuildJournal() throws IOException {
+        if (null != journalWriter) {
+            journalWriter.close();
+        }
+
+        try (BufferSink writer = IoKit.buffer(diskFile.sink(journalFileTmp))) {
+            Journal.writeHeader(writer, appVersion, valueCount);
+
+            for (Entry entry : lruEntries.values()) {
+                if (null != entry.currentEditor) {
+                    Journal.writeDirty(writer, entry.key);
+                } else {
+                    Journal.writeClean(writer, entry);
+                }
+            }
+        }
+
+        if (diskFile.exists(journalFile)) {
+            diskFile.rename(journalFile, journalFileBackup);
+        }
+        diskFile.rename(journalFileTmp, journalFile);
+        diskFile.delete(journalFileBackup);
+
+        journalWriter = newJournalWriter();
+        hasJournalErrors = false;
+        mostRecentRebuildFailed = false;
+    }
+
+    /**
+     * Removes one entry's clean files and journal state.
+     *
+     * @param entry live entry to remove
+     * @return {@code true} after removal has been recorded
+     * @throws IOException when deleting files or writing the journal fails
+     */
+    boolean removeEntry(Entry entry) throws IOException {
+        if (entry.currentEditor != null) {
+            entry.currentEditor.detach(); // Prevent the edit from completing normally.
+        }
+
+        for (int i = 0; i < valueCount; i++) {
+            diskFile.delete(entry.cleanFiles[i]);
+            size -= entry.lengths[i];
+            entry.lengths[i] = 0;
+        }
+
+        redundantOpCount++;
+        Journal.writeRemove(journalWriter, entry.key);
+        lruEntries.remove(entry.key);
+
+        if (journalRebuildRequired()) {
+            executor.execute(cleanupRunnable);
+        }
+
+        return true;
+    }
+
+    /**
+     * Evicts least-recently-used entries until the cache is within its configured byte budget.
+     *
+     * @throws IOException when entry removal fails
+     */
+    void trimToSize() throws IOException {
+        while (size > maxSize) {
+            Entry toEvict = lruEntries.values().iterator().next();
+            removeEntry(toEvict);
+        }
+        mostRecentTrimFailed = false;
+    }
+
+    /**
+     * Guards public cache operations that require the journal writer to be usable.
+     */
+    private synchronized void checkNotClosed() {
+        if (isClosed()) {
+            throw new IllegalStateException("cache is closed");
+        }
+    }
+
+    /**
+     * Closes cleanup resources outside the cache monitor.
+     *
+     * @throws IOException when cleanup resources fail to close
+     */
+    private void closeCleanup() throws IOException {
+        if (cleanupCloseable == null) {
+            return;
+        }
+        try {
+            cleanupCloseable.close();
+        } catch (final IOException e) {
+            throw e;
+        } catch (final Exception e) {
+            throw new IOException("Unable to close DiskLruCache cleanup resources", e);
+        }
+    }
+
+    /**
+     * Opens the active journal for append and converts write failures into cache state.
+     *
+     * @return buffered journal writer
+     * @throws FileNotFoundException when the journal file cannot be opened
+     */
+    private BufferSink newJournalWriter() throws FileNotFoundException {
+        Sink fileSink = diskFile.appendingSink(journalFile);
+        Sink faultHidingSink = new FaultHideSink(fileSink) {
+
+            /**
+             * Called when an I/O exception occurs during journal write operations.
+             * <p>
+             * This method sets a flag to indicate that journal errors have occurred, which prevents the cache from
+             * being used until it is deleted and recreated.
+             * </p>
+             *
+             * @param e The {@link IOException} that occurred.
+             */
+            @Override
+            protected void onException(IOException e) {
+                assert (Thread.holdsLock(DiskLruCache.this));
+                hasJournalErrors = true;
+            }
+
+        };
+        return IoKit.buffer(faultHidingSink);
+    }
+
+    /**
+     * Computes the initial size and collects garbage as a part of opening the cache. Dirty entries are assumed to be
+     * inconsistent and will be deleted.
+     *
+     * @throws IOException if an I/O error occurs.
+     */
+    private void processJournal() throws IOException {
+        diskFile.delete(journalFileTmp);
+        for (Iterator<Entry> i = lruEntries.values().iterator(); i.hasNext();) {
+            Entry entry = i.next();
+            if (entry.currentEditor == null) {
+                for (int t = 0; t < valueCount; t++) {
+                    size += entry.lengths[t];
+                }
+            } else {
+                entry.currentEditor = null;
+                for (int t = 0; t < valueCount; t++) {
+                    diskFile.delete(entry.cleanFiles[t]);
+                    diskFile.delete(entry.dirtyFiles[t]);
+                }
+                i.remove();
+            }
+        }
+    }
+
+    /**
+     * Replays the current journal into memory and prepares the append writer.
+     * <p>
+     * A truncated tail is treated as recoverable: live entries are kept and the journal is rebuilt before accepting
+     * more mutations.
+     * </p>
+     *
+     * @throws IOException when the journal header or persisted operations are invalid
+     */
+    private void readJournal() throws IOException {
+        try (BufferSource source = IoKit.buffer(diskFile.source(journalFile))) {
+            Journal.readHeader(source, appVersion, valueCount);
+
+            int lineCount = 0;
+            while (true) {
+                try {
+                    readJournalLine(source.readUtf8LineStrict());
+                    lineCount++;
+                } catch (EOFException endOfJournal) {
+                    Logger.warn(
+                            false,
+                            "Http",
+                            endOfJournal,
+                            "HTTP cache operation failed: provider={}, recoverable={}, exception={}",
+                            "DiskLruCache",
+                            true,
+                            endOfJournal.getClass().getSimpleName());
+                    break;
+                }
+            }
+            redundantOpCount = lineCount - lruEntries.size();
+
+            // If we ended with a truncated line, rebuild the journal before appending to it.
+            if (!source.exhausted()) {
+                rebuildJournal();
+            } else {
+                journalWriter = newJournalWriter();
+            }
+        }
+    }
+
+    /**
+     * Applies one journal mutation line to the in-memory entry map.
+     *
+     * @param line raw journal line
+     * @throws IOException when the line cannot be parsed as a known journal operation
+     */
+    private void readJournalLine(String line) throws IOException {
+        final Journal.Line parsed = Journal.parseLine(line);
+        if (parsed.remove()) {
+            lruEntries.remove(parsed.key());
+            return;
+        }
+
+        Entry entry = lruEntries.get(parsed.key());
+        if (null == entry) {
+            entry = new Entry(parsed.key());
+            lruEntries.put(parsed.key(), entry);
+        }
+
+        if (parsed.clean()) {
+            entry.readable = true;
+            entry.currentEditor = null;
+            entry.setLengths(parsed.lengths());
+        } else if (parsed.dirty()) {
+            entry.currentEditor = new Editor(entry);
+        } else if (parsed.read()) {
+            // This work was already done by calling lruEntries.get().
+        } else {
+            throw new IOException("unexpected journal line: " + line);
+        }
+    }
+
+    /**
+     * Validates a key before it is written into journal lines or mapped to value file names.
+     *
+     * @param key cache key
+     */
+    private void validateKey(String key) {
+        Matcher matcher = Builder.DISK_LRU_CACHE_LEGAL_KEY_PATTERN.matcher(key);
+        if (!matcher.matches()) {
+            throw new IllegalArgumentException(
+                    "keys must match regex [a-z0-9_-]{1,120}: \"" + key + Symbol.DOUBLE_QUOTES);
+        }
+    }
+
+    /**
      * Access to read and write files on a hierarchical data store. Most callers should use the {@link #SYSTEM}
      * implementation, which uses the host machine's local file system. Alternate implementations may be used to inject
      * faults (for testing) or to transform stored data (to add encryption, for example).
@@ -988,44 +988,6 @@ public class DiskLruCache implements Closeable, Flushable {
          * The host machine's local file system.
          */
         DiskFile SYSTEM = Instances.get(DiskFile.class.getName() + ".system", () -> new DiskFile() {
-
-            /**
-             * Opens a source for a file.
-             *
-             * @param file source file
-             * @return file source
-             * @throws FileNotFoundException when the file cannot be opened
-             */
-            @Override
-            public Source source(File file) throws FileNotFoundException {
-                return IoKit.source(file);
-            }
-
-            /**
-             * Opens a replacing sink for a file, creating the parent directory when needed.
-             *
-             * @param file target file
-             * @return file sink
-             * @throws FileNotFoundException when the file cannot be opened
-             */
-            @Override
-            public Sink sink(File file) throws FileNotFoundException {
-                try {
-                    return IoKit.sink(file);
-                } catch (FileNotFoundException e) {
-                    Logger.warn(
-                            false,
-                            "Http",
-                            e,
-                            "HTTP cache operation failed: provider={}, recoverable={}, exception={}",
-                            "DiskLruCache",
-                            true,
-                            e.getClass().getSimpleName());
-                    // Maybe the parent directory doesn't exist? Try creating it first.
-                    FileKit.mkdir(file.getParentFile());
-                    return IoKit.sink(file);
-                }
-            }
 
             /**
              * Opens an appending sink for a file, creating the parent directory when needed.
@@ -1068,43 +1030,6 @@ public class DiskLruCache implements Closeable, Flushable {
             }
 
             /**
-             * Returns whether a file exists.
-             *
-             * @param file filesystem path to test
-             * @return {@code true} when the path currently exists
-             */
-            @Override
-            public boolean exists(File file) {
-                return file.exists();
-            }
-
-            /**
-             * Returns the file length.
-             *
-             * @param file filesystem path to measure
-             * @return current file length in bytes, or zero when the path does not exist
-             */
-            @Override
-            public long size(File file) {
-                return file.length();
-            }
-
-            /**
-             * Renames one file to another after removing the target.
-             *
-             * @param from source file
-             * @param to   target file
-             * @throws IOException when the rename fails
-             */
-            @Override
-            public void rename(File from, File to) throws IOException {
-                delete(to);
-                if (!from.renameTo(to)) {
-                    throw new IOException("failed to rename " + from + " to " + to);
-                }
-            }
-
-            /**
              * Deletes all files below a directory.
              *
              * @param directory directory to clear
@@ -1126,25 +1051,82 @@ public class DiskLruCache implements Closeable, Flushable {
                 }
             }
 
+            /**
+             * Returns whether a file exists.
+             *
+             * @param file filesystem path to test
+             * @return {@code true} when the path currently exists
+             */
+            @Override
+            public boolean exists(File file) {
+                return file.exists();
+            }
+
+            /**
+             * Renames one file to another after removing the target.
+             *
+             * @param from source file
+             * @param to   target file
+             * @throws IOException when the rename fails
+             */
+            @Override
+            public void rename(File from, File to) throws IOException {
+                delete(to);
+                if (!from.renameTo(to)) {
+                    throw new IOException("failed to rename " + from + " to " + to);
+                }
+            }
+
+            /**
+             * Opens a replacing sink for a file, creating the parent directory when needed.
+             *
+             * @param file target file
+             * @return file sink
+             * @throws FileNotFoundException when the file cannot be opened
+             */
+            @Override
+            public Sink sink(File file) throws FileNotFoundException {
+                try {
+                    return IoKit.sink(file);
+                } catch (FileNotFoundException e) {
+                    Logger.warn(
+                            false,
+                            "Http",
+                            e,
+                            "HTTP cache operation failed: provider={}, recoverable={}, exception={}",
+                            "DiskLruCache",
+                            true,
+                            e.getClass().getSimpleName());
+                    // Maybe the parent directory doesn't exist? Try creating it first.
+                    FileKit.mkdir(file.getParentFile());
+                    return IoKit.sink(file);
+                }
+            }
+
+            /**
+             * Returns the file length.
+             *
+             * @param file filesystem path to measure
+             * @return current file length in bytes, or zero when the path does not exist
+             */
+            @Override
+            public long size(File file) {
+                return file.length();
+            }
+
+            /**
+             * Opens a source for a file.
+             *
+             * @param file source file
+             * @return file source
+             * @throws FileNotFoundException when the file cannot be opened
+             */
+            @Override
+            public Source source(File file) throws FileNotFoundException {
+                return IoKit.source(file);
+            }
+
         });
-
-        /**
-         * Reads from {@code file}.
-         *
-         * @param file the file to read from.
-         * @return a source for the file.
-         * @throws FileNotFoundException if the file does not exist.
-         */
-        Source source(File file) throws FileNotFoundException;
-
-        /**
-         * Writes to {@code file}, discarding any data already present. Creates parent directories if necessary.
-         *
-         * @param file the file to write to.
-         * @return a sink for the file.
-         * @throws FileNotFoundException if the file cannot be created.
-         */
-        Sink sink(File file) throws FileNotFoundException;
 
         /**
          * Writes to {@code file}, appending if data is already present. Creates parent directories if necessary.
@@ -1164,20 +1146,21 @@ public class DiskLruCache implements Closeable, Flushable {
         void delete(File file) throws IOException;
 
         /**
+         * Recursively delete the contents of {@code directory}. Throws an IOException if any file could not be deleted,
+         * or if {@code dir} is not a readable directory.
+         *
+         * @param directory the directory to delete.
+         * @throws IOException if the contents cannot be deleted.
+         */
+        void deleteContents(File directory) throws IOException;
+
+        /**
          * Returns true if {@code file} exists on the file system.
          *
          * @param file the file to check.
          * @return true if the file exists.
          */
         boolean exists(File file);
-
-        /**
-         * Returns the number of bytes stored in {@code file}, or 0 if it does not exist.
-         *
-         * @param file the file to measure.
-         * @return the size of the file in bytes.
-         */
-        long size(File file);
 
         /**
          * Renames {@code from} to {@code to}. Throws if the file cannot be renamed.
@@ -1189,13 +1172,30 @@ public class DiskLruCache implements Closeable, Flushable {
         void rename(File from, File to) throws IOException;
 
         /**
-         * Recursively delete the contents of {@code directory}. Throws an IOException if any file could not be deleted,
-         * or if {@code dir} is not a readable directory.
+         * Writes to {@code file}, discarding any data already present. Creates parent directories if necessary.
          *
-         * @param directory the directory to delete.
-         * @throws IOException if the contents cannot be deleted.
+         * @param file the file to write to.
+         * @return a sink for the file.
+         * @throws FileNotFoundException if the file cannot be created.
          */
-        void deleteContents(File directory) throws IOException;
+        Sink sink(File file) throws FileNotFoundException;
+
+        /**
+         * Returns the number of bytes stored in {@code file}, or 0 if it does not exist.
+         *
+         * @param file the file to measure.
+         * @return the size of the file in bytes.
+         */
+        long size(File file);
+
+        /**
+         * Reads from {@code file}.
+         *
+         * @param file the file to read from.
+         * @return a source for the file.
+         * @throws FileNotFoundException if the file does not exist.
+         */
+        Source source(File file) throws FileNotFoundException;
 
     }
 
@@ -1328,46 +1328,6 @@ public class DiskLruCache implements Closeable, Flushable {
         }
 
         /**
-         * Reads and validates a journal header.
-         *
-         * @param source     journal source
-         * @param appVersion expected app version
-         * @param valueCount expected value count
-         * @throws IOException when the header is invalid
-         */
-        static void readHeader(final BufferSource source, final int appVersion, final int valueCount)
-                throws IOException {
-            final String magic = source.readUtf8LineStrict();
-            final String version = source.readUtf8LineStrict();
-            final String appVersionString = source.readUtf8LineStrict();
-            final String valueCountString = source.readUtf8LineStrict();
-            final String blank = source.readUtf8LineStrict();
-            if (!Builder.DISK_LRU_CACHE_MAGIC.equals(magic) || !Symbol.ONE.equals(version)
-                    || !Integer.toString(appVersion).equals(appVersionString)
-                    || !Integer.toString(valueCount).equals(valueCountString) || !Normal.EMPTY.equals(blank)) {
-                throw new IOException("unexpected journal header: [" + magic + ", " + version + ", " + valueCountString
-                        + ", " + blank + Symbol.BRACKET_RIGHT);
-            }
-        }
-
-        /**
-         * Writes a journal header.
-         *
-         * @param writer     journal writer
-         * @param appVersion app version
-         * @param valueCount value count
-         * @throws IOException when writing fails
-         */
-        static void writeHeader(final BufferSink writer, final int appVersion, final int valueCount)
-                throws IOException {
-            writer.writeUtf8(Builder.DISK_LRU_CACHE_MAGIC).writeByte(Symbol.C_LF);
-            writer.writeUtf8(Symbol.ONE).writeByte(Symbol.C_LF);
-            writer.writeDecimalLong(appVersion).writeByte(Symbol.C_LF);
-            writer.writeDecimalLong(valueCount).writeByte(Symbol.C_LF);
-            writer.writeByte(Symbol.C_LF);
-        }
-
-        /**
          * Parses one journal line.
          *
          * @param line journal line
@@ -1398,15 +1358,26 @@ public class DiskLruCache implements Closeable, Flushable {
         }
 
         /**
-         * Writes a dirty entry line.
+         * Reads and validates a journal header.
          *
-         * @param writer journal writer
-         * @param key    entry key
-         * @throws IOException when writing fails
+         * @param source     journal source
+         * @param appVersion expected app version
+         * @param valueCount expected value count
+         * @throws IOException when the header is invalid
          */
-        static void writeDirty(final BufferSink writer, final String key) throws IOException {
-            writer.writeUtf8(Builder.DISK_LRU_CACHE_DIRTY).writeByte(Symbol.C_SPACE).writeUtf8(key)
-                    .writeByte(Symbol.C_LF);
+        static void readHeader(final BufferSource source, final int appVersion, final int valueCount)
+                throws IOException {
+            final String magic = source.readUtf8LineStrict();
+            final String version = source.readUtf8LineStrict();
+            final String appVersionString = source.readUtf8LineStrict();
+            final String valueCountString = source.readUtf8LineStrict();
+            final String blank = source.readUtf8LineStrict();
+            if (!Builder.DISK_LRU_CACHE_MAGIC.equals(magic) || !Symbol.ONE.equals(version)
+                    || !Integer.toString(appVersion).equals(appVersionString)
+                    || !Integer.toString(valueCount).equals(valueCountString) || !Normal.EMPTY.equals(blank)) {
+                throw new IOException("unexpected journal header: [" + magic + ", " + version + ", " + valueCountString
+                        + ", " + blank + Symbol.BRACKET_RIGHT);
+            }
         }
 
         /**
@@ -1423,15 +1394,32 @@ public class DiskLruCache implements Closeable, Flushable {
         }
 
         /**
-         * Writes a removed entry line.
+         * Writes a dirty entry line.
          *
          * @param writer journal writer
          * @param key    entry key
          * @throws IOException when writing fails
          */
-        static void writeRemove(final BufferSink writer, final String key) throws IOException {
-            writer.writeUtf8(Builder.DISK_LRU_CACHE_REMOVE).writeByte(Symbol.C_SPACE).writeUtf8(key)
+        static void writeDirty(final BufferSink writer, final String key) throws IOException {
+            writer.writeUtf8(Builder.DISK_LRU_CACHE_DIRTY).writeByte(Symbol.C_SPACE).writeUtf8(key)
                     .writeByte(Symbol.C_LF);
+        }
+
+        /**
+         * Writes a journal header.
+         *
+         * @param writer     journal writer
+         * @param appVersion app version
+         * @param valueCount value count
+         * @throws IOException when writing fails
+         */
+        static void writeHeader(final BufferSink writer, final int appVersion, final int valueCount)
+                throws IOException {
+            writer.writeUtf8(Builder.DISK_LRU_CACHE_MAGIC).writeByte(Symbol.C_LF);
+            writer.writeUtf8(Symbol.ONE).writeByte(Symbol.C_LF);
+            writer.writeDecimalLong(appVersion).writeByte(Symbol.C_LF);
+            writer.writeDecimalLong(valueCount).writeByte(Symbol.C_LF);
+            writer.writeByte(Symbol.C_LF);
         }
 
         /**
@@ -1443,6 +1431,18 @@ public class DiskLruCache implements Closeable, Flushable {
          */
         static void writeRead(final BufferSink writer, final String key) throws IOException {
             writer.writeUtf8(Builder.DISK_LRU_CACHE_READ).writeByte(Symbol.C_SPACE).writeUtf8(key)
+                    .writeByte(Symbol.C_LF);
+        }
+
+        /**
+         * Writes a removed entry line.
+         *
+         * @param writer journal writer
+         * @param key    entry key
+         * @throws IOException when writing fails
+         */
+        static void writeRemove(final BufferSink writer, final String key) throws IOException {
+            writer.writeUtf8(Builder.DISK_LRU_CACHE_REMOVE).writeByte(Symbol.C_SPACE).writeUtf8(key)
                     .writeByte(Symbol.C_LF);
         }
 
@@ -1474,21 +1474,21 @@ public class DiskLruCache implements Closeable, Flushable {
             }
 
             /**
-             * Returns whether this line marks a removed entry.
-             *
-             * @return true for removed
-             */
-            boolean remove() {
-                return Builder.DISK_LRU_CACHE_REMOVE.equals(command);
-            }
-
-            /**
              * Returns whether this line marks a read entry.
              *
              * @return true for read
              */
             boolean read() {
                 return Builder.DISK_LRU_CACHE_READ.equals(command);
+            }
+
+            /**
+             * Returns whether this line marks a removed entry.
+             *
+             * @return true for removed
+             */
+            boolean remove() {
+                return Builder.DISK_LRU_CACHE_REMOVE.equals(command);
             }
 
         }
@@ -1536,12 +1536,12 @@ public class DiskLruCache implements Closeable, Flushable {
         }
 
         /**
-         * Returns the key for this snapshot.
-         *
-         * @return the key.
+         * Closes this snapshot.
          */
-        public String key() {
-            return key;
+        public void close() {
+            for (Source in : sources) {
+                IoKit.close(in);
+            }
         }
 
         /**
@@ -1556,16 +1556,6 @@ public class DiskLruCache implements Closeable, Flushable {
         }
 
         /**
-         * Returns the unbuffered stream with the value for {@code index}.
-         *
-         * @param index the index of the value.
-         * @return the source for the value.
-         */
-        public Source getSource(int index) {
-            return sources[index];
-        }
-
-        /**
          * Returns the byte length of the value for {@code index}.
          *
          * @param index the index of the value.
@@ -1576,12 +1566,22 @@ public class DiskLruCache implements Closeable, Flushable {
         }
 
         /**
-         * Closes this snapshot.
+         * Returns the unbuffered stream with the value for {@code index}.
+         *
+         * @param index the index of the value.
+         * @return the source for the value.
          */
-        public void close() {
-            for (Source in : sources) {
-                IoKit.close(in);
-            }
+        public Source getSource(int index) {
+            return sources[index];
+        }
+
+        /**
+         * Returns the key for this snapshot.
+         *
+         * @return the key.
+         */
+        public String key() {
+            return key;
         }
 
     }
@@ -1617,59 +1617,59 @@ public class DiskLruCache implements Closeable, Flushable {
         }
 
         /**
-         * Prevents this editor from completing normally. This is necessary either when the edit causes an I/O error, or
-         * if the target entry is evicted while this editor is active. In either case we delete the editor's created
-         * files and prevent new files from being created. Note that once an editor has been detached it is possible for
-         * another editor to edit the entry.
-         */
-        void detach() {
-            if (entry.currentEditor == this) {
-                for (int i = 0; i < valueCount; i++) {
-                    try {
-                        diskFile.delete(entry.dirtyFiles[i]);
-                    } catch (IOException e) {
-                        Logger.warn(
-                                false,
-                                "Http",
-                                e,
-                                "HTTP cache operation failed: provider={}, recoverable={}, exception={}",
-                                "DiskLruCache",
-                                true,
-                                e.getClass().getSimpleName());
-                        // This file is potentially leaked. Not much we can do about that.
-                    }
-                }
-                entry.currentEditor = null;
-            }
-        }
-
-        /**
-         * Returns an unbuffered input stream to read the last committed value, or null if no value has been committed.
+         * Aborts this edit. This releases the edit lock so another edit may be started on the same key.
          *
-         * @param index the index of the value.
-         * @return a source for the value, or null.
+         * @throws IOException if an I/O error occurs.
          */
-        public Source newSource(int index) {
+        public void abort() throws IOException {
             synchronized (DiskLruCache.this) {
                 if (done) {
                     throw new IllegalStateException();
                 }
-                if (!entry.readable || entry.currentEditor != this) {
-                    return null;
+                if (entry.currentEditor == this) {
+                    completeEdit(this, false);
                 }
-                try {
-                    return diskFile.source(entry.cleanFiles[index]);
-                } catch (FileNotFoundException e) {
-                    Logger.warn(
-                            false,
-                            "Http",
-                            e,
-                            "HTTP cache operation failed: provider={}, recoverable={}, exception={}",
-                            "DiskLruCache",
-                            true,
-                            e.getClass().getSimpleName());
-                    return null;
+                done = true;
+            }
+        }
+
+        /**
+         * Aborts this edit unless it has been committed.
+         */
+        public void abortUnlessCommitted() {
+            synchronized (DiskLruCache.this) {
+                if (!done && entry.currentEditor == this) {
+                    try {
+                        completeEdit(this, false);
+                    } catch (IOException ignored) {
+                        Logger.warn(
+                                false,
+                                "Http",
+                                ignored,
+                                "HTTP cache operation failed: provider={}, recoverable={}, exception={}",
+                                "DiskLruCache",
+                                true,
+                                ignored.getClass().getSimpleName());
+                    }
                 }
+            }
+        }
+
+        /**
+         * Commits this edit so it is visible to readers. This releases the edit lock so another edit may be started on
+         * the same key.
+         *
+         * @throws IOException if an I/O error occurs.
+         */
+        public void commit() throws IOException {
+            synchronized (DiskLruCache.this) {
+                if (done) {
+                    throw new IllegalStateException();
+                }
+                if (entry.currentEditor == this) {
+                    completeEdit(this, true);
+                }
+                done = true;
             }
         }
 
@@ -1730,59 +1730,59 @@ public class DiskLruCache implements Closeable, Flushable {
         }
 
         /**
-         * Commits this edit so it is visible to readers. This releases the edit lock so another edit may be started on
-         * the same key.
+         * Returns an unbuffered input stream to read the last committed value, or null if no value has been committed.
          *
-         * @throws IOException if an I/O error occurs.
+         * @param index the index of the value.
+         * @return a source for the value, or null.
          */
-        public void commit() throws IOException {
+        public Source newSource(int index) {
             synchronized (DiskLruCache.this) {
                 if (done) {
                     throw new IllegalStateException();
                 }
-                if (entry.currentEditor == this) {
-                    completeEdit(this, true);
+                if (!entry.readable || entry.currentEditor != this) {
+                    return null;
                 }
-                done = true;
+                try {
+                    return diskFile.source(entry.cleanFiles[index]);
+                } catch (FileNotFoundException e) {
+                    Logger.warn(
+                            false,
+                            "Http",
+                            e,
+                            "HTTP cache operation failed: provider={}, recoverable={}, exception={}",
+                            "DiskLruCache",
+                            true,
+                            e.getClass().getSimpleName());
+                    return null;
+                }
             }
         }
 
         /**
-         * Aborts this edit. This releases the edit lock so another edit may be started on the same key.
-         *
-         * @throws IOException if an I/O error occurs.
+         * Prevents this editor from completing normally. This is necessary either when the edit causes an I/O error, or
+         * if the target entry is evicted while this editor is active. In either case we delete the editor's created
+         * files and prevent new files from being created. Note that once an editor has been detached it is possible for
+         * another editor to edit the entry.
          */
-        public void abort() throws IOException {
-            synchronized (DiskLruCache.this) {
-                if (done) {
-                    throw new IllegalStateException();
-                }
-                if (entry.currentEditor == this) {
-                    completeEdit(this, false);
-                }
-                done = true;
-            }
-        }
-
-        /**
-         * Aborts this edit unless it has been committed.
-         */
-        public void abortUnlessCommitted() {
-            synchronized (DiskLruCache.this) {
-                if (!done && entry.currentEditor == this) {
+        void detach() {
+            if (entry.currentEditor == this) {
+                for (int i = 0; i < valueCount; i++) {
                     try {
-                        completeEdit(this, false);
-                    } catch (IOException ignored) {
+                        diskFile.delete(entry.dirtyFiles[i]);
+                    } catch (IOException e) {
                         Logger.warn(
                                 false,
                                 "Http",
-                                ignored,
+                                e,
                                 "HTTP cache operation failed: provider={}, recoverable={}, exception={}",
                                 "DiskLruCache",
                                 true,
-                                ignored.getClass().getSimpleName());
+                                e.getClass().getSimpleName());
+                        // This file is potentially leaked. Not much we can do about that.
                     }
                 }
+                entry.currentEditor = null;
             }
         }
 

@@ -43,6 +43,36 @@ public class ConditionProvider extends BasicProvider {
     }
 
     /**
+     * Counts the total number of records based on a Condition object.
+     *
+     * @param context The provider context, containing method and interface information.
+     * @return The generated SQL cache key.
+     */
+    public static String countByCondition(ProviderContext context) {
+        return SqlScript.caching(context, new SqlScript() {
+
+            /**
+             * Returns the SQL statement for the given table metadata.
+             *
+             * @param entity the table metadata
+             * @return the SQL statement
+             */
+            @Override
+            public String getSql(TableMeta entity) {
+                return ifTest("startSql != null and startSql != ''", () -> "${startSql}") + "SELECT COUNT("
+                        + ifTest("distinct", () -> "distinct ")
+                        + ifTest(
+                                "simpleSelectColumns != null and simpleSelectColumns != ''",
+                                () -> "${simpleSelectColumns}")
+                        + ifTest("simpleSelectColumns == null or simpleSelectColumns == ''", () -> Symbol.STAR)
+                        + ") FROM " + entity.tableName() + ifParameterNotNull(() -> CONDITION_ROOT_WHERE)
+                        + ifTest("endSql != null and endSql != ''", () -> "${endSql}");
+            }
+
+        });
+    }
+
+    /**
      * Deletes records based on a Condition object.
      *
      * @param context The provider context, containing method and interface information.
@@ -58,6 +88,36 @@ public class ConditionProvider extends BasicProvider {
                         + (entity.getBoolean("deleteByCondition.allowEmpty", true) ? Normal.EMPTY
                                 : script.variableIsFalse("_parameter.isEmpty()", "Condition Criteria cannot be empty"))
                         + CONDITION_ROOT_WHERE + script.ifTest("endSql != null and endSql != ''", () -> "${endSql}"));
+    }
+
+    /**
+     * Selects records in batch based on a Condition object. The number of results is defined by the method.
+     *
+     * @param context The provider context, containing method and interface information.
+     * @return The generated SQL cache key.
+     */
+    public static String selectByCondition(ProviderContext context) {
+        return SqlScript.caching(context, new SqlScript() {
+
+            /**
+             * Returns the SQL statement for the given table metadata.
+             *
+             * @param entity the table metadata
+             * @return the SQL statement
+             */
+            @Override
+            public String getSql(TableMeta entity) {
+                return ifTest("startSql != null and startSql != ''", () -> "${startSql}") + "SELECT "
+                        + ifTest("distinct", () -> "distinct ")
+                        + ifTest("selectColumns != null and selectColumns != ''", () -> "${selectColumns}")
+                        + ifTest("selectColumns == null or selectColumns == ''", entity::baseColumnAsPropertyList)
+                        + " FROM " + entity.tableName() + ifParameterNotNull(() -> CONDITION_ROOT_WHERE)
+                        + ifTest("orderByClause != null", () -> " Order BY ${orderByClause}")
+                        + ifTest("orderByClause == null", () -> entity.orderByColumn().orElse(Normal.EMPTY))
+                        + ifTest("endSql != null and endSql != ''", () -> "${endSql}");
+            }
+
+        });
     }
 
     /**
@@ -83,37 +143,6 @@ public class ConditionProvider extends BasicProvider {
                                 () -> entity.updateColumns().stream()
                                         .map(column -> column.columnEqualsProperty("entity."))
                                         .collect(Collectors.joining(Symbol.COMMA)))
-                        + variableNotNull("condition", "Condition cannot be null")
-                // Whether to allow empty conditions; defaults to true.
-                        + (entity.getBoolean("updateByCondition.allowEmpty", true) ? Normal.EMPTY
-                                : variableIsFalse("condition.isEmpty()", "Condition Criteria cannot be empty"))
-                        + CONDITION_PARAMETER_WHERE
-                        + ifTest("condition.endSql != null and condition.endSql != ''", () -> "${condition.endSql}");
-            }
-
-        });
-    }
-
-    /**
-     * Updates entity information in batch based on a Condition object, using specified set values.
-     *
-     * @param context The provider context, containing method and interface information.
-     * @return The generated SQL cache key.
-     */
-    public static String updateByConditionSetValues(ProviderContext context) {
-        return SqlScript.caching(context, new SqlScript() {
-
-            /**
-             * Returns the SQL statement for the given table metadata.
-             *
-             * @param entity the table metadata
-             * @return the SQL statement
-             */
-            @Override
-            public String getSql(TableMeta entity) {
-                return ifTest("condition.startSql != null and condition.startSql != ''", () -> "${condition.startSql}")
-                        + variableNotEmpty("condition.setValues", "Condition setValues cannot be empty") + "UPDATE "
-                        + entity.tableName() + CONDITION_SET_VALUES
                         + variableNotNull("condition", "Condition cannot be null")
                 // Whether to allow empty conditions; defaults to true.
                         + (entity.getBoolean("updateByCondition.allowEmpty", true) ? Normal.EMPTY
@@ -163,12 +192,12 @@ public class ConditionProvider extends BasicProvider {
     }
 
     /**
-     * Selects records in batch based on a Condition object. The number of results is defined by the method.
+     * Updates entity information in batch based on a Condition object, using specified set values.
      *
      * @param context The provider context, containing method and interface information.
      * @return The generated SQL cache key.
      */
-    public static String selectByCondition(ProviderContext context) {
+    public static String updateByConditionSetValues(ProviderContext context) {
         return SqlScript.caching(context, new SqlScript() {
 
             /**
@@ -179,44 +208,15 @@ public class ConditionProvider extends BasicProvider {
              */
             @Override
             public String getSql(TableMeta entity) {
-                return ifTest("startSql != null and startSql != ''", () -> "${startSql}") + "SELECT "
-                        + ifTest("distinct", () -> "distinct ")
-                        + ifTest("selectColumns != null and selectColumns != ''", () -> "${selectColumns}")
-                        + ifTest("selectColumns == null or selectColumns == ''", entity::baseColumnAsPropertyList)
-                        + " FROM " + entity.tableName() + ifParameterNotNull(() -> CONDITION_ROOT_WHERE)
-                        + ifTest("orderByClause != null", () -> " Order BY ${orderByClause}")
-                        + ifTest("orderByClause == null", () -> entity.orderByColumn().orElse(Normal.EMPTY))
-                        + ifTest("endSql != null and endSql != ''", () -> "${endSql}");
-            }
-
-        });
-    }
-
-    /**
-     * Counts the total number of records based on a Condition object.
-     *
-     * @param context The provider context, containing method and interface information.
-     * @return The generated SQL cache key.
-     */
-    public static String countByCondition(ProviderContext context) {
-        return SqlScript.caching(context, new SqlScript() {
-
-            /**
-             * Returns the SQL statement for the given table metadata.
-             *
-             * @param entity the table metadata
-             * @return the SQL statement
-             */
-            @Override
-            public String getSql(TableMeta entity) {
-                return ifTest("startSql != null and startSql != ''", () -> "${startSql}") + "SELECT COUNT("
-                        + ifTest("distinct", () -> "distinct ")
-                        + ifTest(
-                                "simpleSelectColumns != null and simpleSelectColumns != ''",
-                                () -> "${simpleSelectColumns}")
-                        + ifTest("simpleSelectColumns == null or simpleSelectColumns == ''", () -> Symbol.STAR)
-                        + ") FROM " + entity.tableName() + ifParameterNotNull(() -> CONDITION_ROOT_WHERE)
-                        + ifTest("endSql != null and endSql != ''", () -> "${endSql}");
+                return ifTest("condition.startSql != null and condition.startSql != ''", () -> "${condition.startSql}")
+                        + variableNotEmpty("condition.setValues", "Condition setValues cannot be empty") + "UPDATE "
+                        + entity.tableName() + CONDITION_SET_VALUES
+                        + variableNotNull("condition", "Condition cannot be null")
+                // Whether to allow empty conditions; defaults to true.
+                        + (entity.getBoolean("updateByCondition.allowEmpty", true) ? Normal.EMPTY
+                                : variableIsFalse("condition.isEmpty()", "Condition Criteria cannot be empty"))
+                        + CONDITION_PARAMETER_WHERE
+                        + ifTest("condition.endSql != null and condition.endSql != ''", () -> "${condition.endSql}");
             }
 
         });

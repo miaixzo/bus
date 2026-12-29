@@ -65,35 +65,6 @@ public class AuthorizationResponseValidator {
     }
 
     /**
-     * Compares sensitive state values without prefix-dependent early return.
-     *
-     * @param expected expected state
-     * @param actual   received state
-     * @return whether both strings contain identical UTF-8 octets
-     */
-    private static boolean constantTime(final String expected, final String actual) {
-        final byte[] first = expected.getBytes(Charset.UTF_8);
-        final byte[] second = actual.getBytes(Charset.UTF_8);
-        int difference = first.length ^ second.length;
-        final int length = Math.max(first.length, second.length);
-        for (int index = 0; index < length; index++) {
-            difference |= first[index % first.length] ^ second[index % second.length];
-        }
-        return difference == 0;
-    }
-
-    /**
-     * Creates a completed asynchronous result.
-     *
-     * @param <T>     success value type
-     * @param outcome completed outcome
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Validates issuer and state before an authorization code can be redeemed.
      *
      * @param request explicit expected response bindings
@@ -139,6 +110,35 @@ public class AuthorizationResponseValidator {
                                     "OpenID Connect authorization response validation could not complete",
                                     new JsonValue.ObjectValue(Map.of()))));
         }
+    }
+
+    /**
+     * Creates a completed asynchronous result.
+     *
+     * @param <T>     success value type
+     * @param outcome completed outcome
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Compares sensitive state values without prefix-dependent early return.
+     *
+     * @param expected expected state
+     * @param actual   received state
+     * @return whether both strings contain identical UTF-8 octets
+     */
+    private static boolean constantTime(final String expected, final String actual) {
+        final byte[] first = expected.getBytes(Charset.UTF_8);
+        final byte[] second = actual.getBytes(Charset.UTF_8);
+        int difference = first.length ^ second.length;
+        final int length = Math.max(first.length, second.length);
+        for (int index = 0; index < length; index++) {
+            difference |= first[index % first.length] ^ second[index % second.length];
+        }
+        return difference == 0;
     }
 
     /**

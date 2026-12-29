@@ -142,139 +142,6 @@ public class GoogleDriveProvider extends AbstractProvider {
     }
 
     /**
-     * Reads metadata for a file in the default Google Drive folder.
-     *
-     * @param fileName The file name or Google Drive file ID to read.
-     * @return A {@link Message} containing storage metadata.
-     */
-    @Override
-    public Message<Blob> stat(String fileName) {
-        return stat(this.context.getBucket(), fileName);
-    }
-
-    /**
-     * Reads metadata for a file in the specified Google Drive folder.
-     *
-     * @param bucket   The parent folder ID.
-     * @param fileName The file name or Google Drive file ID to read.
-     * @return A {@link Message} containing storage metadata.
-     */
-    @Override
-    public Message<Blob> stat(String bucket, String fileName) {
-        return statKey(bucket, fileName);
-    }
-
-    /**
-     * Reads metadata for an exact Google Drive object key. The key may be a file ID or a file name in the folder.
-     *
-     * @param bucket    The parent folder ID.
-     * @param objectKey The Google Drive file ID or file name.
-     * @return A {@link Message} containing storage metadata.
-     */
-    @Override
-    public Message<Blob> statKey(String bucket, String objectKey) {
-        try {
-            if (StringKit.isBlank(objectKey)) {
-                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
-                        .build();
-            }
-            Map<String, Object> metadata = resolveFileMetadata(bucket, objectKey);
-            if (metadata == null) {
-                return Message.<Blob>builder().code(ErrorCode._113008.getKey()).desc(ErrorCode._113008.getValue())
-                        .build();
-            }
-            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                    .data(toBlob(bucket, objectKey, metadata, null)).build();
-        } catch (Exception e) {
-            Errors error = StringKit.containsIgnoreCase(e.getMessage(), "404") ? ErrorCode._113008 : ErrorCode._113010;
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage stat failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    objectKey,
-                    error.getKey(),
-                    e.getMessage(),
-                    e);
-            return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
-        }
-    }
-
-    /**
-     * Opens a stream for a file in the default Google Drive folder.
-     *
-     * @param fileName The file name or Google Drive file ID to read.
-     * @return A {@link Message} containing a storage resource.
-     */
-    @Override
-    public Message<Blob> stream(String fileName) {
-        return stream(this.context.getBucket(), fileName);
-    }
-
-    /**
-     * Opens a stream for a file in the specified Google Drive folder.
-     *
-     * @param bucket   The parent folder ID.
-     * @param fileName The file name or Google Drive file ID to read.
-     * @return A {@link Message} containing a storage resource.
-     */
-    @Override
-    public Message<Blob> stream(String bucket, String fileName) {
-        return streamKey(bucket, fileName);
-    }
-
-    /**
-     * Opens a stream for an exact Google Drive object key. The key may be a file ID or a file name in the folder.
-     *
-     * @param bucket    The parent folder ID.
-     * @param objectKey The Google Drive file ID or file name.
-     * @return A {@link Message} containing a storage resource.
-     */
-    @Override
-    public Message<Blob> streamKey(String bucket, String objectKey) {
-        try {
-            if (StringKit.isBlank(objectKey)) {
-                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
-                        .build();
-            }
-            Map<String, Object> metadata = resolveFileMetadata(bucket, objectKey);
-            if (metadata == null) {
-                return Message.<Blob>builder().code(ErrorCode._113008.getKey()).desc(ErrorCode._113008.getValue())
-                        .build();
-            }
-            String fileId = (String) metadata.get("id");
-            String url = context.getEndpoint() + "/files/" + fileId + "?alt=media";
-            Response response = get(url, header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + getAccessToken()));
-            if (response.code() == 401) {
-                response.close();
-                refreshAccessToken();
-                return streamKey(bucket, objectKey);
-            }
-            if (!response.successful()) {
-                Errors error = toError(response.code());
-                response.close();
-                return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
-            }
-            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                    .data(toBlob(bucket, objectKey, metadata, stream(response))).build();
-        } catch (Exception e) {
-            Errors error = StringKit.containsIgnoreCase(e.getMessage(), "404") ? ErrorCode._113008 : ErrorCode._113010;
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage stream failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    objectKey,
-                    error.getKey(),
-                    e.getMessage(),
-                    e);
-            return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
-        }
-    }
-
-    /**
      * Downloads a file from the specified storage bucket and returns its content as a byte array.
      *
      * @param bucket   The name of the storage bucket (parent folder ID).
@@ -455,6 +322,91 @@ public class GoogleDriveProvider extends AbstractProvider {
     }
 
     /**
+     * Removes a file from the default storage bucket.
+     *
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String fileName) {
+        return remove(this.context.getBucket(), Normal.EMPTY, fileName);
+    }
+
+    /**
+     * Removes a file from the specified storage bucket.
+     *
+     * @param bucket   The name of the storage bucket (parent folder ID).
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String bucket, String fileName) {
+        return remove(bucket, Normal.EMPTY, fileName);
+    }
+
+    /**
+     * Removes a file from the specified storage bucket.
+     *
+     * @param bucket   The name of the storage bucket (parent folder ID).
+     * @param path     The storage path where the file is located (not used in Google Drive).
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String bucket, String path, String fileName) {
+        try {
+            String parentId = resolveParentId(bucket);
+            String fileId = findFileByName(fileName, parentId);
+
+            if (fileId == null) {
+                return Message.<Void>builder().code(ErrorCode._100405.getKey()).desc(ErrorCode._100405.getValue())
+                        .build();
+            }
+
+            String url = context.getEndpoint() + "/files/" + fileId;
+
+            try (Response response = delete(
+                    url,
+                    header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + getAccessToken()))) {
+                if (!response.successful()) {
+                    if (response.code() == 401) {
+                        refreshAccessToken();
+                        return remove(bucket, path, fileName);
+                    }
+                    throw new IOException("Unexpected code " + response);
+                }
+
+                return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                        .build();
+            }
+        } catch (Exception e) {
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage remove failed; provider={}, bucket={}, object={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    fileName,
+                    e.getMessage(),
+                    e);
+            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
+                    .build();
+        }
+    }
+
+    /**
+     * Removes a file from the specified storage bucket based on its path.
+     *
+     * @param bucket The name of the storage bucket (parent folder ID).
+     * @param path   The target path of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String bucket, Path path) {
+        return remove(bucket, path.toString(), Normal.EMPTY);
+    }
+
+    /**
      * Renames a file in the default storage bucket.
      *
      * @param oldName The current name of the file.
@@ -531,6 +483,139 @@ public class GoogleDriveProvider extends AbstractProvider {
                     e);
             return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
                     .build();
+        }
+    }
+
+    /**
+     * Reads metadata for a file in the default Google Drive folder.
+     *
+     * @param fileName The file name or Google Drive file ID to read.
+     * @return A {@link Message} containing storage metadata.
+     */
+    @Override
+    public Message<Blob> stat(String fileName) {
+        return stat(this.context.getBucket(), fileName);
+    }
+
+    /**
+     * Reads metadata for a file in the specified Google Drive folder.
+     *
+     * @param bucket   The parent folder ID.
+     * @param fileName The file name or Google Drive file ID to read.
+     * @return A {@link Message} containing storage metadata.
+     */
+    @Override
+    public Message<Blob> stat(String bucket, String fileName) {
+        return statKey(bucket, fileName);
+    }
+
+    /**
+     * Reads metadata for an exact Google Drive object key. The key may be a file ID or a file name in the folder.
+     *
+     * @param bucket    The parent folder ID.
+     * @param objectKey The Google Drive file ID or file name.
+     * @return A {@link Message} containing storage metadata.
+     */
+    @Override
+    public Message<Blob> statKey(String bucket, String objectKey) {
+        try {
+            if (StringKit.isBlank(objectKey)) {
+                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
+                        .build();
+            }
+            Map<String, Object> metadata = resolveFileMetadata(bucket, objectKey);
+            if (metadata == null) {
+                return Message.<Blob>builder().code(ErrorCode._113008.getKey()).desc(ErrorCode._113008.getValue())
+                        .build();
+            }
+            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                    .data(toBlob(bucket, objectKey, metadata, null)).build();
+        } catch (Exception e) {
+            Errors error = StringKit.containsIgnoreCase(e.getMessage(), "404") ? ErrorCode._113008 : ErrorCode._113010;
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage stat failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    objectKey,
+                    error.getKey(),
+                    e.getMessage(),
+                    e);
+            return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
+        }
+    }
+
+    /**
+     * Opens a stream for a file in the default Google Drive folder.
+     *
+     * @param fileName The file name or Google Drive file ID to read.
+     * @return A {@link Message} containing a storage resource.
+     */
+    @Override
+    public Message<Blob> stream(String fileName) {
+        return stream(this.context.getBucket(), fileName);
+    }
+
+    /**
+     * Opens a stream for a file in the specified Google Drive folder.
+     *
+     * @param bucket   The parent folder ID.
+     * @param fileName The file name or Google Drive file ID to read.
+     * @return A {@link Message} containing a storage resource.
+     */
+    @Override
+    public Message<Blob> stream(String bucket, String fileName) {
+        return streamKey(bucket, fileName);
+    }
+
+    /**
+     * Opens a stream for an exact Google Drive object key. The key may be a file ID or a file name in the folder.
+     *
+     * @param bucket    The parent folder ID.
+     * @param objectKey The Google Drive file ID or file name.
+     * @return A {@link Message} containing a storage resource.
+     */
+    @Override
+    public Message<Blob> streamKey(String bucket, String objectKey) {
+        try {
+            if (StringKit.isBlank(objectKey)) {
+                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
+                        .build();
+            }
+            Map<String, Object> metadata = resolveFileMetadata(bucket, objectKey);
+            if (metadata == null) {
+                return Message.<Blob>builder().code(ErrorCode._113008.getKey()).desc(ErrorCode._113008.getValue())
+                        .build();
+            }
+            String fileId = (String) metadata.get("id");
+            String url = context.getEndpoint() + "/files/" + fileId + "?alt=media";
+            Response response = get(url, header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + getAccessToken()));
+            if (response.code() == 401) {
+                response.close();
+                refreshAccessToken();
+                return streamKey(bucket, objectKey);
+            }
+            if (!response.successful()) {
+                Errors error = toError(response.code());
+                response.close();
+                return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
+            }
+            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                    .data(toBlob(bucket, objectKey, metadata, stream(response))).build();
+        } catch (Exception e) {
+            Errors error = StringKit.containsIgnoreCase(e.getMessage(), "404") ? ErrorCode._113008 : ErrorCode._113010;
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage stream failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    objectKey,
+                    error.getKey(),
+                    e.getMessage(),
+                    e);
+            return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
         }
     }
 
@@ -683,159 +768,6 @@ public class GoogleDriveProvider extends AbstractProvider {
     }
 
     /**
-     * Removes a file from the default storage bucket.
-     *
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String fileName) {
-        return remove(this.context.getBucket(), Normal.EMPTY, fileName);
-    }
-
-    /**
-     * Removes a file from the specified storage bucket.
-     *
-     * @param bucket   The name of the storage bucket (parent folder ID).
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String bucket, String fileName) {
-        return remove(bucket, Normal.EMPTY, fileName);
-    }
-
-    /**
-     * Removes a file from the specified storage bucket.
-     *
-     * @param bucket   The name of the storage bucket (parent folder ID).
-     * @param path     The storage path where the file is located (not used in Google Drive).
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String bucket, String path, String fileName) {
-        try {
-            String parentId = resolveParentId(bucket);
-            String fileId = findFileByName(fileName, parentId);
-
-            if (fileId == null) {
-                return Message.<Void>builder().code(ErrorCode._100405.getKey()).desc(ErrorCode._100405.getValue())
-                        .build();
-            }
-
-            String url = context.getEndpoint() + "/files/" + fileId;
-
-            try (Response response = delete(
-                    url,
-                    header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + getAccessToken()))) {
-                if (!response.successful()) {
-                    if (response.code() == 401) {
-                        refreshAccessToken();
-                        return remove(bucket, path, fileName);
-                    }
-                    throw new IOException("Unexpected code " + response);
-                }
-
-                return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                        .build();
-            }
-        } catch (Exception e) {
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage remove failed; provider={}, bucket={}, object={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    fileName,
-                    e.getMessage(),
-                    e);
-            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
-                    .build();
-        }
-    }
-
-    /**
-     * Removes a file from the specified storage bucket based on its path.
-     *
-     * @param bucket The name of the storage bucket (parent folder ID).
-     * @param path   The target path of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String bucket, Path path) {
-        return remove(bucket, path.toString(), Normal.EMPTY);
-    }
-
-    /**
-     * Obtains a valid access token, refreshing it if necessary.
-     *
-     * @return The current valid access token.
-     * @throws IOException If token acquisition fails.
-     */
-    private String getAccessToken() throws IOException {
-        if (accessToken == null || System.currentTimeMillis() >= tokenExpireTime) {
-            refreshAccessToken();
-        }
-        return accessToken;
-    }
-
-    /**
-     * Refreshes the OAuth 2.0 access token using client credentials flow or refresh token.
-     *
-     * @throws IOException If token refresh fails.
-     */
-    private void refreshAccessToken() throws IOException {
-        String requestBody;
-
-        // Use refresh token if available, otherwise use client credentials
-        if (StringKit.isNotBlank(context.getExtension())) {
-            requestBody = String.format(
-                    "client_id=%s&client_secret=%s&refresh_token=%s&grant_type=refresh_token",
-                    URLEncoder.encode(context.getAccessKey(), Charset.UTF_8),
-                    URLEncoder.encode(context.getSecretKey(), Charset.UTF_8),
-                    URLEncoder.encode(context.getExtension(), Charset.UTF_8));
-        } else {
-            requestBody = String.format(
-                    "client_id=%s&client_secret=%s&scope=%s&grant_type=client_credentials",
-                    URLEncoder.encode(context.getAccessKey(), Charset.UTF_8),
-                    URLEncoder.encode(context.getSecretKey(), Charset.UTF_8),
-                    URLEncoder.encode("https://www.googleapis.com/auth/drive", Charset.UTF_8));
-        }
-
-        try (Response response = post(TOKEN_ENDPOINT, requestBody, MediaType.APPLICATION_FORM_URLENCODED)) {
-            if (!response.successful()) {
-                throw new IOException("Failed to refresh access token: " + response.code());
-            }
-
-            Map<String, Object> jsonMap = JsonKit.toMap(response.text());
-            this.accessToken = (String) jsonMap.get("access_token");
-            int expiresIn = ((Number) jsonMap.get("expires_in")).intValue();
-            this.tokenExpireTime = System.currentTimeMillis() + (expiresIn - 300) * 1000L;
-        }
-    }
-
-    /**
-     * Resolves the parent folder ID based on the bucket configuration.
-     *
-     * @param bucket The bucket identifier.
-     * @return The parent folder ID.
-     */
-    private String resolveParentId(String bucket) {
-        if ("root".equals(bucket) || "me".equals(bucket) || StringKit.isBlank(bucket)) {
-            return "root";
-        }
-
-        // Shared Drive: drive:{drive-id}
-        if (bucket.startsWith("drive:")) {
-            return bucket.substring(6);
-        }
-
-        // Folder ID
-        return bucket;
-    }
-
-    /**
      * Searches for a file by name in the specified parent folder.
      *
      * @param fileName The file name to search for.
@@ -875,20 +807,16 @@ public class GoogleDriveProvider extends AbstractProvider {
     }
 
     /**
-     * Resolves file metadata by treating the key as a file ID first, then as a file name in the parent folder.
+     * Obtains a valid access token, refreshing it if necessary.
      *
-     * @param bucket    The parent folder ID.
-     * @param objectKey The Google Drive file ID or file name.
-     * @return The file metadata, or {@code null} if not found.
-     * @throws IOException If metadata lookup fails.
+     * @return The current valid access token.
+     * @throws IOException If token acquisition fails.
      */
-    private Map<String, Object> resolveFileMetadata(String bucket, String objectKey) throws IOException {
-        Map<String, Object> metadata = getFileMetadata(objectKey, true);
-        if (metadata != null) {
-            return metadata;
+    private String getAccessToken() throws IOException {
+        if (accessToken == null || System.currentTimeMillis() >= tokenExpireTime) {
+            refreshAccessToken();
         }
-        String fileId = findFileByName(nameOf(objectKey), resolveParentId(bucket));
-        return fileId == null ? null : getFileMetadata(fileId, true);
+        return accessToken;
     }
 
     /**
@@ -917,6 +845,89 @@ public class GoogleDriveProvider extends AbstractProvider {
             }
             return JsonKit.toMap(response.text());
         }
+    }
+
+    /**
+     * Extracts a file name from a key or path.
+     *
+     * @param objectKey The object key.
+     * @return The file name.
+     */
+    private String nameOf(String objectKey) {
+        int index = objectKey.lastIndexOf(Symbol.SLASH);
+        return index < 0 ? objectKey : objectKey.substring(index + 1);
+    }
+
+    /**
+     * Refreshes the OAuth 2.0 access token using client credentials flow or refresh token.
+     *
+     * @throws IOException If token refresh fails.
+     */
+    private void refreshAccessToken() throws IOException {
+        String requestBody;
+
+        // Use refresh token if available, otherwise use client credentials
+        if (StringKit.isNotBlank(context.getExtension())) {
+            requestBody = String.format(
+                    "client_id=%s&client_secret=%s&refresh_token=%s&grant_type=refresh_token",
+                    URLEncoder.encode(context.getAccessKey(), Charset.UTF_8),
+                    URLEncoder.encode(context.getSecretKey(), Charset.UTF_8),
+                    URLEncoder.encode(context.getExtension(), Charset.UTF_8));
+        } else {
+            requestBody = String.format(
+                    "client_id=%s&client_secret=%s&scope=%s&grant_type=client_credentials",
+                    URLEncoder.encode(context.getAccessKey(), Charset.UTF_8),
+                    URLEncoder.encode(context.getSecretKey(), Charset.UTF_8),
+                    URLEncoder.encode("https://www.googleapis.com/auth/drive", Charset.UTF_8));
+        }
+
+        try (Response response = post(TOKEN_ENDPOINT, requestBody, MediaType.APPLICATION_FORM_URLENCODED)) {
+            if (!response.successful()) {
+                throw new IOException("Failed to refresh access token: " + response.code());
+            }
+
+            Map<String, Object> jsonMap = JsonKit.toMap(response.text());
+            this.accessToken = (String) jsonMap.get("access_token");
+            int expiresIn = ((Number) jsonMap.get("expires_in")).intValue();
+            this.tokenExpireTime = System.currentTimeMillis() + (expiresIn - 300) * 1000L;
+        }
+    }
+
+    /**
+     * Resolves file metadata by treating the key as a file ID first, then as a file name in the parent folder.
+     *
+     * @param bucket    The parent folder ID.
+     * @param objectKey The Google Drive file ID or file name.
+     * @return The file metadata, or {@code null} if not found.
+     * @throws IOException If metadata lookup fails.
+     */
+    private Map<String, Object> resolveFileMetadata(String bucket, String objectKey) throws IOException {
+        Map<String, Object> metadata = getFileMetadata(objectKey, true);
+        if (metadata != null) {
+            return metadata;
+        }
+        String fileId = findFileByName(nameOf(objectKey), resolveParentId(bucket));
+        return fileId == null ? null : getFileMetadata(fileId, true);
+    }
+
+    /**
+     * Resolves the parent folder ID based on the bucket configuration.
+     *
+     * @param bucket The bucket identifier.
+     * @return The parent folder ID.
+     */
+    private String resolveParentId(String bucket) {
+        if ("root".equals(bucket) || "me".equals(bucket) || StringKit.isBlank(bucket)) {
+            return "root";
+        }
+
+        // Shared Drive: drive:{drive-id}
+        if (bucket.startsWith("drive:")) {
+            return bucket.substring(6);
+        }
+
+        // Folder ID
+        return bucket;
     }
 
     /**
@@ -956,17 +967,6 @@ public class GoogleDriveProvider extends AbstractProvider {
             return ErrorCode._113008;
         }
         return ErrorCode._113010;
-    }
-
-    /**
-     * Extracts a file name from a key or path.
-     *
-     * @param objectKey The object key.
-     * @return The file name.
-     */
-    private String nameOf(String objectKey) {
-        int index = objectKey.lastIndexOf(Symbol.SLASH);
-        return index < 0 ? objectKey : objectKey.substring(index + 1);
     }
 
 }

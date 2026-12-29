@@ -53,13 +53,13 @@ public class PlumRain extends Samsara {
     }
 
     /**
-     * Creates a {@code PlumRain} instance from its name.
+     * Gets the next {@code PlumRain} in the cycle.
      *
-     * @param name The name of the Plum Rain period.
-     * @return A new {@code PlumRain} instance.
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code PlumRain} instance.
      */
-    public static PlumRain fromName(String name) {
-        return new PlumRain(name);
+    public PlumRain next(int n) {
+        return fromIndex(nextIndex(n));
     }
 
     /**
@@ -73,13 +73,13 @@ public class PlumRain extends Samsara {
     }
 
     /**
-     * Gets the next {@code PlumRain} in the cycle.
+     * Creates a {@code PlumRain} instance from its name.
      *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code PlumRain} instance.
+     * @param name The name of the Plum Rain period.
+     * @return A new {@code PlumRain} instance.
      */
-    public PlumRain next(int n) {
-        return fromIndex(nextIndex(n));
+    public static PlumRain fromName(String name) {
+        return new PlumRain(name);
     }
 
 }

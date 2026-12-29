@@ -103,61 +103,122 @@ public final class NativeWaveformReader implements WaveformReader {
     }
 
     /**
-     * Creates a reader sharing the buffer's remaining region without changing its position or limit. The region is
-     * fixed when the reader is created; later changes to the underlying bytes are visible to reads. Closing this reader
-     * does not close or free the caller's buffer.
+     * Returns the configured number of interleaved channels.
      *
-     * @param data              buffer whose remaining bytes contain interleaved channel samples
-     * @param channels          positive number of interleaved channels
-     * @param interpretation    integer sample representation
-     * @param bigEndian         true for big-endian multibyte samples; false for little-endian samples
-     * @param samplingFrequency sampling instants per second; negative values are stored as zero
-     * @return a reader over complete sample frames in the shared memory region
-     * @throws NullPointerException     if the buffer or interpretation is null
-     * @throws IllegalArgumentException if the channel count is not positive
-     * @throws ArithmeticException      if the byte count for one sample frame exceeds the integer range
+     * @return the column count of each sample matrix
      */
-    public static NativeWaveformReader ofMemory(
-            ByteBuffer data,
-            int channels,
-            WaveformSampleInterpretation interpretation,
-            boolean bigEndian,
-            double samplingFrequency) {
-        ByteBuffer view = Objects.requireNonNull(data).slice();
-        ByteSource source = new ByteSource() {
+    @Override
+    public int channels() {
+        return channels;
+    }
 
-            /**
-             * Creates an independent buffer view over the shared memory region.
-             *
-             * @param offset byte offset relative to the captured buffer slice
-             * @param length number of bytes to expose
-             * @return a slice sharing the original buffer storage
-             */
-            @Override
-            public ByteBuffer slice(long offset, int length) {
-                return view.duplicate().position((int) offset).limit((int) offset + length).slice();
+    /**
+     * Marks the reader closed and closes an owned file channel once. Memory-backed readers leave caller-owned storage
+     * untouched, and matrices returned by earlier reads are not released.
+     *
+     * @throws UncheckedIOException if closing the underlying file channel fails
+     */
+    @Override
+    public void close() {
+        if (!closed) {
+            closed = true;
+            source.close();
+        }
+    }
+
+    /**
+     * Returns the number of complete sample frames, excluding trailing partial-frame bytes.
+     *
+     * @return the number of sampling instants per channel
+     */
+    @Override
+    public long length() {
+        return length;
+    }
+
+    /**
+     * Returns the default processing window size for uncompressed samples.
+     *
+     * @return 4096 sample frames
+     */
+    @Override
+    public int preferredWindow() {
+        return 4096;
+    }
+
+    /**
+     * Copies an interleaved sample window into a matrix, clipping the requested row count at the recording end. Integer
+     * bits are retained without amplitude scaling or unsigned 32-bit numerical conversion.
+     *
+     * @param start zero-based first sample-frame index, strictly less than {@link #length()}
+     * @param count positive number of sample frames requested
+     * @return a newly allocated matrix with sample rows and channel columns; the caller must release it
+     * @throws IllegalStateException    if the reader has been closed
+     * @throws IllegalArgumentException if the start index is invalid or the count is not positive
+     * @throws ArithmeticException      if a requested byte offset or window size overflows its integer representation
+     * @throws UncheckedIOException     if a file-backed window cannot be mapped
+     */
+    @Override
+    public Mat read(long start, int count) {
+        if (closed) {
+            throw new IllegalStateException("Reader is closed");
+        }
+        if (start < 0 || start >= length || count <= 0) {
+            throw new IllegalArgumentException(
+                    "Window [" + start + ", +" + count + ") outside the recording of " + length + " samples");
+        }
+        int rows = (int) Math.min(count, length - start);
+        ByteBuffer bytes = source.slice(Math.multiplyExact(start, frameBytes), Math.multiplyExact(rows, frameBytes))
+                .order(byteOrder);
+        Mat window = new Mat(rows, channels, interpretation.cvType());
+        int values = rows * channels;
+        switch (interpretation.bytesPerSample()) {
+            case 1 -> {
+                byte[] data = new byte[values];
+                bytes.get(data);
+                window.put(0, 0, data);
             }
-
-            /**
-             * Returns the length of the buffer region captured when the reader was created.
-             *
-             * @return the number of bytes in the shared memory region
-             */
-            @Override
-            public long size() {
-                return view.remaining();
+            case 2 -> {
+                short[] data = new short[values];
+                bytes.asShortBuffer().get(data);
+                window.put(0, 0, data);
             }
-
-            /**
-             * Leaves the caller-owned buffer and its storage unchanged.
-             */
-            @Override
-            public void close() {
-
+            default -> {
+                int[] data = new int[values];
+                bytes.asIntBuffer().get(data);
+                window.put(0, 0, data);
             }
+        }
+        return window;
+    }
 
-        };
-        return new NativeWaveformReader(source, channels, interpretation, bigEndian, samplingFrequency);
+    /**
+     * Returns the configured sampling frequency with negative inputs clamped to zero.
+     *
+     * @return sampling instants per second
+     */
+    @Override
+    public double samplingFrequency() {
+        return samplingFrequency;
+    }
+
+    /**
+     * Returns the single-channel matrix type associated with the integer sample representation.
+     *
+     * @return the OpenCV element type used by returned windows
+     */
+    @Override
+    public int type() {
+        return interpretation.cvType();
+    }
+
+    /**
+     * Returns the configured integer sample representation, including its original signedness.
+     *
+     * @return the representation used to decode channel sample bytes
+     */
+    public WaveformSampleInterpretation interpretation() {
+        return interpretation;
     }
 
     /**
@@ -200,9 +261,80 @@ public final class NativeWaveformReader implements WaveformReader {
     }
 
     /**
+     * Creates a reader sharing the buffer's remaining region without changing its position or limit. The region is
+     * fixed when the reader is created; later changes to the underlying bytes are visible to reads. Closing this reader
+     * does not close or free the caller's buffer.
+     *
+     * @param data              buffer whose remaining bytes contain interleaved channel samples
+     * @param channels          positive number of interleaved channels
+     * @param interpretation    integer sample representation
+     * @param bigEndian         true for big-endian multibyte samples; false for little-endian samples
+     * @param samplingFrequency sampling instants per second; negative values are stored as zero
+     * @return a reader over complete sample frames in the shared memory region
+     * @throws NullPointerException     if the buffer or interpretation is null
+     * @throws IllegalArgumentException if the channel count is not positive
+     * @throws ArithmeticException      if the byte count for one sample frame exceeds the integer range
+     */
+    public static NativeWaveformReader ofMemory(
+            ByteBuffer data,
+            int channels,
+            WaveformSampleInterpretation interpretation,
+            boolean bigEndian,
+            double samplingFrequency) {
+        ByteBuffer view = Objects.requireNonNull(data).slice();
+        ByteSource source = new ByteSource() {
+
+            /**
+             * Leaves the caller-owned buffer and its storage unchanged.
+             */
+            @Override
+            public void close() {
+
+            }
+
+            /**
+             * Returns the length of the buffer region captured when the reader was created.
+             *
+             * @return the number of bytes in the shared memory region
+             */
+            @Override
+            public long size() {
+                return view.remaining();
+            }
+
+            /**
+             * Creates an independent buffer view over the shared memory region.
+             *
+             * @param offset byte offset relative to the captured buffer slice
+             * @param length number of bytes to expose
+             * @return a slice sharing the original buffer storage
+             */
+            @Override
+            public ByteBuffer slice(long offset, int length) {
+                return view.duplicate().position((int) offset).limit((int) offset + length).slice();
+            }
+
+        };
+        return new NativeWaveformReader(source, channels, interpretation, bigEndian, samplingFrequency);
+    }
+
+    /**
      * Byte-addressable storage backing an uncompressed waveform recording.
      */
     private interface ByteSource extends AutoCloseable {
+
+        /**
+         * Releases any resources owned by this byte source.
+         */
+        @Override
+        void close();
+
+        /**
+         * Returns the size of the region exposed by this source.
+         *
+         * @return the number of available bytes
+         */
+        long size();
 
         /**
          * Returns a view of the requested region relative to this source.
@@ -213,19 +345,6 @@ public final class NativeWaveformReader implements WaveformReader {
          * @throws UncheckedIOException if a file-backed region cannot be mapped
          */
         ByteBuffer slice(long offset, int length);
-
-        /**
-         * Returns the size of the region exposed by this source.
-         *
-         * @return the number of available bytes
-         */
-        long size();
-
-        /**
-         * Releases any resources owned by this byte source.
-         */
-        @Override
-        void close();
 
     }
 
@@ -287,6 +406,30 @@ public final class NativeWaveformReader implements WaveformReader {
         }
 
         /**
+         * Closes the owned read-only channel.
+         *
+         * @throws UncheckedIOException if closing the channel fails
+         */
+        @Override
+        public void close() {
+            try {
+                channel.close();
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+
+        /**
+         * Returns the validated region size, independently of the rest of the file.
+         *
+         * @return the waveform region length in bytes
+         */
+        @Override
+        public long size() {
+            return length;
+        }
+
+        /**
          * Maps a read-only window relative to the validated file region.
          *
          * @param regionOffset byte offset relative to the waveform region
@@ -303,149 +446,6 @@ public final class NativeWaveformReader implements WaveformReader {
             }
         }
 
-        /**
-         * Returns the validated region size, independently of the rest of the file.
-         *
-         * @return the waveform region length in bytes
-         */
-        @Override
-        public long size() {
-            return length;
-        }
-
-        /**
-         * Closes the owned read-only channel.
-         *
-         * @throws UncheckedIOException if closing the channel fails
-         */
-        @Override
-        public void close() {
-            try {
-                channel.close();
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-        }
-
-    }
-
-    /**
-     * Returns the configured number of interleaved channels.
-     *
-     * @return the column count of each sample matrix
-     */
-    @Override
-    public int channels() {
-        return channels;
-    }
-
-    /**
-     * Returns the configured sampling frequency with negative inputs clamped to zero.
-     *
-     * @return sampling instants per second
-     */
-    @Override
-    public double samplingFrequency() {
-        return samplingFrequency;
-    }
-
-    /**
-     * Returns the number of complete sample frames, excluding trailing partial-frame bytes.
-     *
-     * @return the number of sampling instants per channel
-     */
-    @Override
-    public long length() {
-        return length;
-    }
-
-    /**
-     * Returns the single-channel matrix type associated with the integer sample representation.
-     *
-     * @return the OpenCV element type used by returned windows
-     */
-    @Override
-    public int type() {
-        return interpretation.cvType();
-    }
-
-    /**
-     * Returns the configured integer sample representation, including its original signedness.
-     *
-     * @return the representation used to decode channel sample bytes
-     */
-    public WaveformSampleInterpretation interpretation() {
-        return interpretation;
-    }
-
-    /**
-     * Returns the default processing window size for uncompressed samples.
-     *
-     * @return 4096 sample frames
-     */
-    @Override
-    public int preferredWindow() {
-        return 4096;
-    }
-
-    /**
-     * Copies an interleaved sample window into a matrix, clipping the requested row count at the recording end. Integer
-     * bits are retained without amplitude scaling or unsigned 32-bit numerical conversion.
-     *
-     * @param start zero-based first sample-frame index, strictly less than {@link #length()}
-     * @param count positive number of sample frames requested
-     * @return a newly allocated matrix with sample rows and channel columns; the caller must release it
-     * @throws IllegalStateException    if the reader has been closed
-     * @throws IllegalArgumentException if the start index is invalid or the count is not positive
-     * @throws ArithmeticException      if a requested byte offset or window size overflows its integer representation
-     * @throws UncheckedIOException     if a file-backed window cannot be mapped
-     */
-    @Override
-    public Mat read(long start, int count) {
-        if (closed) {
-            throw new IllegalStateException("Reader is closed");
-        }
-        if (start < 0 || start >= length || count <= 0) {
-            throw new IllegalArgumentException(
-                    "Window [" + start + ", +" + count + ") outside the recording of " + length + " samples");
-        }
-        int rows = (int) Math.min(count, length - start);
-        ByteBuffer bytes = source.slice(Math.multiplyExact(start, frameBytes), Math.multiplyExact(rows, frameBytes))
-                .order(byteOrder);
-        Mat window = new Mat(rows, channels, interpretation.cvType());
-        int values = rows * channels;
-        switch (interpretation.bytesPerSample()) {
-            case 1 -> {
-                byte[] data = new byte[values];
-                bytes.get(data);
-                window.put(0, 0, data);
-            }
-            case 2 -> {
-                short[] data = new short[values];
-                bytes.asShortBuffer().get(data);
-                window.put(0, 0, data);
-            }
-            default -> {
-                int[] data = new int[values];
-                bytes.asIntBuffer().get(data);
-                window.put(0, 0, data);
-            }
-        }
-        return window;
-    }
-
-    /**
-     * Marks the reader closed and closes an owned file channel once. Memory-backed readers leave caller-owned storage
-     * untouched, and matrices returned by earlier reads are not released.
-     *
-     * @throws UncheckedIOException if closing the underlying file channel fails
-     */
-    @Override
-    public void close() {
-        if (!closed) {
-            closed = true;
-            source.close();
-        }
     }
 
 }

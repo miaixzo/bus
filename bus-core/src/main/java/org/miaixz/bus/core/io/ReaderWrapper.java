@@ -48,6 +48,16 @@ public class ReaderWrapper extends Reader implements Wrapper<Reader> {
     }
 
     /**
+     * Closes the stream and releases any system resources associated with it.
+     *
+     * @throws IOException If an I/O error occurs.
+     */
+    @Override
+    public void close() throws IOException {
+        raw.close();
+    }
+
+    /**
      * Returns the wrapped {@link Reader}.
      *
      * @return The wrapped {@link Reader}.
@@ -55,6 +65,27 @@ public class ReaderWrapper extends Reader implements Wrapper<Reader> {
     @Override
     public Reader getRaw() {
         return this.raw;
+    }
+
+    /**
+     * Marks the present position in the stream.
+     *
+     * @param readAheadLimit The maximum limit of characters that can be read before the mark position becomes invalid.
+     * @throws IOException If an I/O error occurs.
+     */
+    @Override
+    public void mark(final int readAheadLimit) throws IOException {
+        this.raw.mark(readAheadLimit);
+    }
+
+    /**
+     * Tells whether this stream supports the mark operation.
+     *
+     * @return True if this stream supports the mark operation, false otherwise.
+     */
+    @Override
+    public boolean markSupported() {
+        return this.raw.markSupported();
     }
 
     /**
@@ -107,39 +138,6 @@ public class ReaderWrapper extends Reader implements Wrapper<Reader> {
     }
 
     /**
-     * Tells whether this stream supports the mark operation.
-     *
-     * @return True if this stream supports the mark operation, false otherwise.
-     */
-    @Override
-    public boolean markSupported() {
-        return this.raw.markSupported();
-    }
-
-    /**
-     * Marks the present position in the stream.
-     *
-     * @param readAheadLimit The maximum limit of characters that can be read before the mark position becomes invalid.
-     * @throws IOException If an I/O error occurs.
-     */
-    @Override
-    public void mark(final int readAheadLimit) throws IOException {
-        this.raw.mark(readAheadLimit);
-    }
-
-    /**
-     * Skips characters.
-     *
-     * @param n The number of characters to skip.
-     * @return The number of characters actually skipped.
-     * @throws IOException If an I/O error occurs.
-     */
-    @Override
-    public long skip(final long n) throws IOException {
-        return this.raw.skip(n);
-    }
-
-    /**
      * Tells whether this stream is ready to be read.
      *
      * @return True if the next read() is guaranteed not to block for input, false otherwise.
@@ -161,13 +159,15 @@ public class ReaderWrapper extends Reader implements Wrapper<Reader> {
     }
 
     /**
-     * Closes the stream and releases any system resources associated with it.
+     * Skips characters.
      *
+     * @param n The number of characters to skip.
+     * @return The number of characters actually skipped.
      * @throws IOException If an I/O error occurs.
      */
     @Override
-    public void close() throws IOException {
-        raw.close();
+    public long skip(final long n) throws IOException {
+        return this.raw.skip(n);
     }
 
 }

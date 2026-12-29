@@ -89,47 +89,6 @@ public class SshjSession implements Session {
     }
 
     /**
-     * Retrieves the raw, unwrapped object.
-     *
-     * @return The original object.
-     */
-    @Override
-    public net.schmizz.sshj.connection.channel.direct.Session getRaw() {
-        return raw;
-    }
-
-    /**
-     * Checks if the SSH session is currently connected and active.
-     *
-     * @return {@code true} if the session is connected, {@code false} otherwise.
-     */
-    @Override
-    public boolean isConnected() {
-        return null != this.raw && (null == this.ssh || this.ssh.isConnected());
-    }
-
-    /**
-     * Closes the SSH command session and client while suppressing close failures.
-     *
-     * @throws IOException not thrown by this implementation because close failures are suppressed
-     */
-    @Override
-    public void close() throws IOException {
-        IoKit.closeQuietly(this.raw);
-        IoKit.closeQuietly(this.ssh);
-    }
-
-    /**
-     * Opens an SFTP session.
-     *
-     * @param charset The character set for file names.
-     * @return A {@link SshjSftp} instance.
-     */
-    public SshjSftp openSftp(final java.nio.charset.Charset charset) {
-        return new SshjSftp(this.ssh, charset);
-    }
-
-    /**
      * Binds a local address (host and port) to a remote address, creating a local port forwarding tunnel. This is an
      * extended version of {@link #bindLocalPort(int, InetSocketAddress)} that allows specifying the local bind address.
      *
@@ -160,21 +119,6 @@ public class SshjSession implements Session {
     }
 
     /**
-     * Removes a local port forwarding binding for a specific local address.
-     *
-     * @param localAddress The local {@link InetSocketAddress} that was previously bound.
-     * @throws InternalException if the SSH port-forwarding operation fails
-     */
-    @Override
-    public void unBindLocalPort(final InetSocketAddress localAddress) throws InternalException {
-        if (MapKit.isEmpty(this.localPortForwarderMap)) {
-            return;
-        }
-
-        IoKit.closeQuietly(this.localPortForwarderMap.remove(localAddress.toString()));
-    }
-
-    /**
      * Binds a port on the remote SSH server to a local address, creating a remote port forwarding tunnel. This is
      * useful for allowing the remote server to access a service running on the local client machine. For example, a
      * connection to {@code remoteAddress} on the SSH server will be forwarded through the tunnel to
@@ -194,6 +138,52 @@ public class SshjSession implements Session {
         } catch (final IOException e) {
             throw new InternalException(e);
         }
+    }
+
+    /**
+     * Closes the SSH command session and client while suppressing close failures.
+     *
+     * @throws IOException not thrown by this implementation because close failures are suppressed
+     */
+    @Override
+    public void close() throws IOException {
+        IoKit.closeQuietly(this.raw);
+        IoKit.closeQuietly(this.ssh);
+    }
+
+    /**
+     * Retrieves the raw, unwrapped object.
+     *
+     * @return The original object.
+     */
+    @Override
+    public net.schmizz.sshj.connection.channel.direct.Session getRaw() {
+        return raw;
+    }
+
+    /**
+     * Checks if the SSH session is currently connected and active.
+     *
+     * @return {@code true} if the session is connected, {@code false} otherwise.
+     */
+    @Override
+    public boolean isConnected() {
+        return null != this.raw && (null == this.ssh || this.ssh.isConnected());
+    }
+
+    /**
+     * Removes a local port forwarding binding for a specific local address.
+     *
+     * @param localAddress The local {@link InetSocketAddress} that was previously bound.
+     * @throws InternalException if the SSH port-forwarding operation fails
+     */
+    @Override
+    public void unBindLocalPort(final InetSocketAddress localAddress) throws InternalException {
+        if (MapKit.isEmpty(this.localPortForwarderMap)) {
+            return;
+        }
+
+        IoKit.closeQuietly(this.localPortForwarderMap.remove(localAddress.toString()));
     }
 
     /**
@@ -282,6 +272,16 @@ public class SshjSession implements Session {
         }
 
         return IoKit.read(shell.getInputStream(), charset);
+    }
+
+    /**
+     * Opens an SFTP session.
+     *
+     * @param charset The character set for file names.
+     * @return A {@link SshjSftp} instance.
+     */
+    public SshjSftp openSftp(final java.nio.charset.Charset charset) {
+        return new SshjSftp(this.ssh, charset);
     }
 
 }

@@ -60,17 +60,14 @@ public class SmcOpenFailure {
     }
 
     /**
-     * Reports that the {@code AppleSMC} service could not be found, so no sensor can be read.
+     * Reports that {@code IOServiceOpen} succeeded but handed back no connection to use.
      */
-    public void serviceNotFound() {
-        if (serviceNotFoundLogged.compareAndSet(false, true)) {
-            Logger.warn(
-                    false,
-                    "Health",
-                    "Unable to locate the AppleSMC service; hardware sensors are unavailable. "
-                            + "This is expected on a virtual machine, which does not virtualize the SMC.");
+    public void nullConnection() {
+        String message = "IOServiceOpen reported success but returned a null AppleSMC connection handle.";
+        if (nullConnectionLogged.compareAndSet(false, true)) {
+            Logger.error(false, "Health", message);
         } else {
-            Logger.debug(false, "Health", "Unable to locate AppleSMC service");
+            Logger.debug(false, "Health", message);
         }
     }
 
@@ -89,14 +86,17 @@ public class SmcOpenFailure {
     }
 
     /**
-     * Reports that {@code IOServiceOpen} succeeded but handed back no connection to use.
+     * Reports that the {@code AppleSMC} service could not be found, so no sensor can be read.
      */
-    public void nullConnection() {
-        String message = "IOServiceOpen reported success but returned a null AppleSMC connection handle.";
-        if (nullConnectionLogged.compareAndSet(false, true)) {
-            Logger.error(false, "Health", message);
+    public void serviceNotFound() {
+        if (serviceNotFoundLogged.compareAndSet(false, true)) {
+            Logger.warn(
+                    false,
+                    "Health",
+                    "Unable to locate the AppleSMC service; hardware sensors are unavailable. "
+                            + "This is expected on a virtual machine, which does not virtualize the SMC.");
         } else {
-            Logger.debug(false, "Health", message);
+            Logger.debug(false, "Health", "Unable to locate AppleSMC service");
         }
     }
 

@@ -121,6 +121,132 @@ public class OpenBsdHWDiskStore extends AbstractHWDiskStore {
     }
 
     /**
+     * Returns the current queue length.
+     *
+     * @return the get current queue length result
+     */
+    @Override
+    public long getCurrentQueueLength() {
+        return currentQueueLength;
+    }
+
+    /**
+     * Returns the partitions.
+     *
+     * @return the get partitions result
+     */
+    @Override
+    public List<HWPartition> getPartitions() {
+        return this.partitionList;
+    }
+
+    /**
+     * Returns the read bytes.
+     *
+     * @return the get read bytes result
+     */
+    @Override
+    public long getReadBytes() {
+        return readBytes;
+    }
+
+    /**
+     * Returns the reads.
+     *
+     * @return the get reads result
+     */
+    @Override
+    public long getReads() {
+        return reads;
+    }
+
+    /**
+     * Returns the time stamp.
+     *
+     * @return the get time stamp result
+     */
+    @Override
+    public long getTimeStamp() {
+        return timeStamp;
+    }
+
+    /**
+     * Returns the transfer time.
+     *
+     * @return the get transfer time result
+     */
+    @Override
+    public long getTransferTime() {
+        return transferTime;
+    }
+
+    /**
+     * Returns the write bytes.
+     *
+     * @return the get write bytes result
+     */
+    @Override
+    public long getWriteBytes() {
+        return writeBytes;
+    }
+
+    /**
+     * Returns the writes.
+     *
+     * @return the get writes result
+     */
+    @Override
+    public long getWrites() {
+        return writes;
+    }
+
+    /**
+     * Updates the attributes.
+     *
+     * @return the update attributes result
+     */
+    @Override
+    public synchronized boolean updateAttributes() {
+        // -
+        // └─ $ ▶ systat -b iostat
+        // 0 users Load 2.04 4.02 3.96 thinkpad.local 00:14:35
+        // DEVICE READ WRITE RTPS WTPS SEC STATS
+        // sd0 49937M 25774M 1326555 1695370 945.9
+        // cd0 0 0 0 0 0.0
+        // sd1 1573888 204 29 0 0.1
+        // Totals 49939M 25774M 1326585 1695371 946.0
+        // 126568 total pages
+        // 126568 dma pages
+        // 100 dirty pages
+        // 14 delwri bufs
+        // 0 busymap bufs
+        // 6553 avail kvaslots
+        // 6553 kvaslots
+        // 0 pending writes
+        // 12 pending reads
+        // 0 cache hits
+        // 0 high flips
+        // 0 high flops
+        // 0 dma flips
+        Pair<Long, List<String>> snapshot = iostat.get();
+        boolean diskFound = false;
+        for (String line : snapshot.getRight()) {
+            String[] split = Pattern.SPACES_PATTERN.split(line);
+            if (split.length >= 6 && split[0].equals(getName())) {
+                diskFound = true;
+                this.readBytes = Parsing.parseMultipliedToLongs(split[1]);
+                this.writeBytes = Parsing.parseMultipliedToLongs(split[2]);
+                this.reads = (long) Parsing.parseDoubleOrDefault(split[3], 0d);
+                this.writes = (long) Parsing.parseDoubleOrDefault(split[4], 0d);
+                // In seconds, multiply for ms
+                this.transferTime = (long) (Parsing.parseDoubleOrDefault(split[5], 0d) * 1000);
+                this.timeStamp = snapshot.getLeft();
+            }
+        }
+        return diskFound;
+    }
+
+    /**
      * Gets the disks on this machine.
      *
      * @return a list of {@link HWDiskStore} objects representing the disks
@@ -205,132 +331,6 @@ public class OpenBsdHWDiskStore extends AbstractHWDiskStore {
     private static Pair<Long, List<String>> timeIostat(SupplierX<List<String>> command) {
         List<String> lines = command.get();
         return Pair.of(System.currentTimeMillis(), lines);
-    }
-
-    /**
-     * Returns the reads.
-     *
-     * @return the get reads result
-     */
-    @Override
-    public long getReads() {
-        return reads;
-    }
-
-    /**
-     * Returns the read bytes.
-     *
-     * @return the get read bytes result
-     */
-    @Override
-    public long getReadBytes() {
-        return readBytes;
-    }
-
-    /**
-     * Returns the writes.
-     *
-     * @return the get writes result
-     */
-    @Override
-    public long getWrites() {
-        return writes;
-    }
-
-    /**
-     * Returns the write bytes.
-     *
-     * @return the get write bytes result
-     */
-    @Override
-    public long getWriteBytes() {
-        return writeBytes;
-    }
-
-    /**
-     * Returns the current queue length.
-     *
-     * @return the get current queue length result
-     */
-    @Override
-    public long getCurrentQueueLength() {
-        return currentQueueLength;
-    }
-
-    /**
-     * Returns the transfer time.
-     *
-     * @return the get transfer time result
-     */
-    @Override
-    public long getTransferTime() {
-        return transferTime;
-    }
-
-    /**
-     * Returns the time stamp.
-     *
-     * @return the get time stamp result
-     */
-    @Override
-    public long getTimeStamp() {
-        return timeStamp;
-    }
-
-    /**
-     * Returns the partitions.
-     *
-     * @return the get partitions result
-     */
-    @Override
-    public List<HWPartition> getPartitions() {
-        return this.partitionList;
-    }
-
-    /**
-     * Updates the attributes.
-     *
-     * @return the update attributes result
-     */
-    @Override
-    public synchronized boolean updateAttributes() {
-        // -
-        // └─ $ ▶ systat -b iostat
-        // 0 users Load 2.04 4.02 3.96 thinkpad.local 00:14:35
-        // DEVICE READ WRITE RTPS WTPS SEC STATS
-        // sd0 49937M 25774M 1326555 1695370 945.9
-        // cd0 0 0 0 0 0.0
-        // sd1 1573888 204 29 0 0.1
-        // Totals 49939M 25774M 1326585 1695371 946.0
-        // 126568 total pages
-        // 126568 dma pages
-        // 100 dirty pages
-        // 14 delwri bufs
-        // 0 busymap bufs
-        // 6553 avail kvaslots
-        // 6553 kvaslots
-        // 0 pending writes
-        // 12 pending reads
-        // 0 cache hits
-        // 0 high flips
-        // 0 high flops
-        // 0 dma flips
-        Pair<Long, List<String>> snapshot = iostat.get();
-        boolean diskFound = false;
-        for (String line : snapshot.getRight()) {
-            String[] split = Pattern.SPACES_PATTERN.split(line);
-            if (split.length >= 6 && split[0].equals(getName())) {
-                diskFound = true;
-                this.readBytes = Parsing.parseMultipliedToLongs(split[1]);
-                this.writeBytes = Parsing.parseMultipliedToLongs(split[2]);
-                this.reads = (long) Parsing.parseDoubleOrDefault(split[3], 0d);
-                this.writes = (long) Parsing.parseDoubleOrDefault(split[4], 0d);
-                // In seconds, multiply for ms
-                this.transferTime = (long) (Parsing.parseDoubleOrDefault(split[5], 0d) * 1000);
-                this.timeStamp = snapshot.getLeft();
-            }
-        }
-        return diskFound;
     }
 
 }

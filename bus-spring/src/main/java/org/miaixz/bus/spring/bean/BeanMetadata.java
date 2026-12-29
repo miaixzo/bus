@@ -46,80 +46,26 @@ public class BeanMetadata {
     }
 
     /**
-     * Resolves the standard FactoryBean object-type attribute.
-     *
-     * @param definition Bean definition carrying the attribute
-     * @return resolved object type, or {@code null} when the attribute is absent or unresolved
-     */
-    private static Class<?> resolveObjectTypeAttribute(BeanDefinition definition) {
-        Object attribute = definition.getAttribute(FactoryBean.OBJECT_TYPE_ATTRIBUTE);
-        if (attribute instanceof Class<?> type) {
-            return type;
-        }
-        if (attribute instanceof ResolvableType type) {
-            return useful(type.resolve());
-        }
-        return null;
-    }
-
-    /**
-     * Resolves a Bean type without returning the FactoryBean implementation itself.
-     *
-     * @param type definition resolvable type
-     * @return resolved Bean type, or {@code null} when unavailable
-     */
-    private static Class<?> resolveResolvableType(ResolvableType type) {
-        if (type == ResolvableType.NONE) {
-            return null;
-        }
-        Class<?> resolved = type.resolve();
-        if (resolved == null) {
-            return null;
-        }
-        if (!FactoryBean.class.isAssignableFrom(resolved)) {
-            return useful(resolved);
-        }
-        return useful(type.as(FactoryBean.class).getGeneric(0).resolve());
-    }
-
-    /**
-     * Resolves the raw implementation class recorded by a definition.
+     * Returns whether the resolvable definition class implements {@link FactoryBean}.
      *
      * @param definition Bean definition to inspect
-     * @return raw definition class, or {@code null} when unresolved
+     * @return {@code true} when the raw definition type implements {@link FactoryBean}
      */
-    private static Class<?> rawDefinitionClass(BeanDefinition definition) {
-        if (definition instanceof AnnotatedBeanDefinition annotated
-                && annotated.getMetadata() instanceof StandardAnnotationMetadata standardMetadata) {
-            return standardMetadata.getIntrospectedClass();
-        }
-        if (definition instanceof AbstractBeanDefinition abstractDefinition && abstractDefinition.hasBeanClass()) {
-            return abstractDefinition.getBeanClass();
-        }
-        return definition.getResolvableType().resolve();
+    public boolean isFactoryBean(BeanDefinition definition) {
+        Objects.requireNonNull(definition, "definition");
+        Class<?> type = rawDefinitionClass(definition);
+        return type != null && FactoryBean.class.isAssignableFrom(type);
     }
 
     /**
-     * Resolves a FactoryBean product type, otherwise returns the supplied class.
+     * Returns whether a definition was created from configuration-class method metadata.
      *
-     * @param type raw definition class
-     * @return product or original class, or {@code null} for an unresolved FactoryBean product
+     * @param definition Bean definition to inspect
+     * @return {@code true} when factory-method metadata identifies a configuration source
      */
-    private static Class<?> factoryProductTypeOrClass(Class<?> type) {
-        if (!FactoryBean.class.isAssignableFrom(type)) {
-            return type;
-        }
-        return useful(ResolvableType.forClass(type).as(FactoryBean.class).getGeneric(0).resolve());
-    }
-
-    /**
-     * Converts the non-specific {@link Object} type into an unresolved result.
-     *
-     * @param type candidate type
-     * @return candidate type, or {@code null} when it is {@link Object}
-     */
-    private static Class<?> useful(Class<?> type) {
-        return type == Object.class ? null : type;
+    public boolean isFromConfigurationSource(BeanDefinition definition) {
+        Objects.requireNonNull(definition, "definition");
+        return definition instanceof AnnotatedBeanDefinition annotated && annotated.getFactoryMethodMetadata() != null;
     }
 
     /**
@@ -164,26 +110,80 @@ public class BeanMetadata {
     }
 
     /**
-     * Returns whether a definition was created from configuration-class method metadata.
+     * Resolves a FactoryBean product type, otherwise returns the supplied class.
      *
-     * @param definition Bean definition to inspect
-     * @return {@code true} when factory-method metadata identifies a configuration source
+     * @param type raw definition class
+     * @return product or original class, or {@code null} for an unresolved FactoryBean product
      */
-    public boolean isFromConfigurationSource(BeanDefinition definition) {
-        Objects.requireNonNull(definition, "definition");
-        return definition instanceof AnnotatedBeanDefinition annotated && annotated.getFactoryMethodMetadata() != null;
+    private static Class<?> factoryProductTypeOrClass(Class<?> type) {
+        if (!FactoryBean.class.isAssignableFrom(type)) {
+            return type;
+        }
+        return useful(ResolvableType.forClass(type).as(FactoryBean.class).getGeneric(0).resolve());
     }
 
     /**
-     * Returns whether the resolvable definition class implements {@link FactoryBean}.
+     * Resolves the raw implementation class recorded by a definition.
      *
      * @param definition Bean definition to inspect
-     * @return {@code true} when the raw definition type implements {@link FactoryBean}
+     * @return raw definition class, or {@code null} when unresolved
      */
-    public boolean isFactoryBean(BeanDefinition definition) {
-        Objects.requireNonNull(definition, "definition");
-        Class<?> type = rawDefinitionClass(definition);
-        return type != null && FactoryBean.class.isAssignableFrom(type);
+    private static Class<?> rawDefinitionClass(BeanDefinition definition) {
+        if (definition instanceof AnnotatedBeanDefinition annotated
+                && annotated.getMetadata() instanceof StandardAnnotationMetadata standardMetadata) {
+            return standardMetadata.getIntrospectedClass();
+        }
+        if (definition instanceof AbstractBeanDefinition abstractDefinition && abstractDefinition.hasBeanClass()) {
+            return abstractDefinition.getBeanClass();
+        }
+        return definition.getResolvableType().resolve();
+    }
+
+    /**
+     * Resolves the standard FactoryBean object-type attribute.
+     *
+     * @param definition Bean definition carrying the attribute
+     * @return resolved object type, or {@code null} when the attribute is absent or unresolved
+     */
+    private static Class<?> resolveObjectTypeAttribute(BeanDefinition definition) {
+        Object attribute = definition.getAttribute(FactoryBean.OBJECT_TYPE_ATTRIBUTE);
+        if (attribute instanceof Class<?> type) {
+            return type;
+        }
+        if (attribute instanceof ResolvableType type) {
+            return useful(type.resolve());
+        }
+        return null;
+    }
+
+    /**
+     * Resolves a Bean type without returning the FactoryBean implementation itself.
+     *
+     * @param type definition resolvable type
+     * @return resolved Bean type, or {@code null} when unavailable
+     */
+    private static Class<?> resolveResolvableType(ResolvableType type) {
+        if (type == ResolvableType.NONE) {
+            return null;
+        }
+        Class<?> resolved = type.resolve();
+        if (resolved == null) {
+            return null;
+        }
+        if (!FactoryBean.class.isAssignableFrom(resolved)) {
+            return useful(resolved);
+        }
+        return useful(type.as(FactoryBean.class).getGeneric(0).resolve());
+    }
+
+    /**
+     * Converts the non-specific {@link Object} type into an unresolved result.
+     *
+     * @param type candidate type
+     * @return candidate type, or {@code null} when it is {@link Object}
+     */
+    private static Class<?> useful(Class<?> type) {
+        return type == Object.class ? null : type;
     }
 
 }

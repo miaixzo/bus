@@ -81,16 +81,6 @@ public class WindowsHardwareAbstractionLayer extends AbstractHardwareAbstraction
     }
 
     /**
-     * Returns the power sources.
-     *
-     * @return the get power sources result
-     */
-    @Override
-    public List<PowerSource> getPowerSources() {
-        return WindowsPowerSource.getPowerSources();
-    }
-
-    /**
      * Returns the disk stores.
      *
      * @return the get disk stores result
@@ -111,16 +101,6 @@ public class WindowsHardwareAbstractionLayer extends AbstractHardwareAbstraction
     }
 
     /**
-     * Returns the displays.
-     *
-     * @return the get displays result
-     */
-    @Override
-    protected List<Display> createDisplays() {
-        return WindowsDisplay.getDisplays();
-    }
-
-    /**
      * Returns the network i fs.
      *
      * @param includeLocalInterfaces the include local interfaces
@@ -132,23 +112,33 @@ public class WindowsHardwareAbstractionLayer extends AbstractHardwareAbstraction
     }
 
     /**
-     * Returns the usb devices.
+     * Returns the power sources.
      *
-     * @return the get usb devices result
+     * @return the get power sources result
      */
     @Override
-    protected List<UsbDevice> createUsbDevices() {
-        return WindowsUsbDevice.getUsbDevices(true);
+    public List<PowerSource> getPowerSources() {
+        return WindowsPowerSource.getPowerSources();
     }
 
     /**
-     * Returns the sound cards.
+     * Returns the printers.
      *
-     * @return the get sound cards result
+     * @return the get printers result
      */
     @Override
-    protected List<SoundCard> createSoundCards() {
-        return WindowsSoundCard.getSoundCards();
+    public List<Printer> getPrinters() {
+        return WindowsPrinter.getPrinters();
+    }
+
+    /**
+     * Returns the displays.
+     *
+     * @return the get displays result
+     */
+    @Override
+    protected List<Display> createDisplays() {
+        return WindowsDisplay.getDisplays();
     }
 
     /**
@@ -162,13 +152,23 @@ public class WindowsHardwareAbstractionLayer extends AbstractHardwareAbstraction
     }
 
     /**
-     * Returns the printers.
+     * Returns the sound cards.
      *
-     * @return the get printers result
+     * @return the get sound cards result
      */
     @Override
-    public List<Printer> getPrinters() {
-        return WindowsPrinter.getPrinters();
+    protected List<SoundCard> createSoundCards() {
+        return WindowsSoundCard.getSoundCards();
+    }
+
+    /**
+     * Returns the usb devices.
+     *
+     * @return the get usb devices result
+     */
+    @Override
+    protected List<UsbDevice> createUsbDevices() {
+        return WindowsUsbDevice.getUsbDevices(true);
     }
 
 }

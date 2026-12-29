@@ -27,17 +27,17 @@ package org.miaixz.bus.pay.magic;
 public interface Callback {
 
     /**
-     * Checks if the callback data matches the expected format or signature.
-     *
-     * @return {@code true} if it matches, {@code false} otherwise.
-     */
-    boolean matching();
-
-    /**
      * Gets the JSON representation of the callback data.
      *
      * @return The JSON string.
      */
     String getJson();
+
+    /**
+     * Checks if the callback data matches the expected format or signature.
+     *
+     * @return {@code true} if it matches, {@code false} otherwise.
+     */
+    boolean matching();
 
 }

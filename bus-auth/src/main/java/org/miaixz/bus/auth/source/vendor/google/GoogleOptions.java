@@ -132,20 +132,24 @@ public record GoogleOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
     }
 
     /**
-     * Validates one required value without normalizing or trimming its lexical representation.
+     * Returns a diagnostic representation without client, credential, callback, scope, or delegation values.
      *
-     * @param value externally supplied value
-     * @param label semantic validation label
-     * @return the unchanged validated value
-     * @throws IllegalArgumentException if the value is blank
-     * @throws ValidateException        if surrounding whitespace would require normalization
+     * @return redacted options description
      */
-    private static String exactText(final String value, final String label) {
-        final String checked = Assert.notBlank(value, label + " must not be blank");
-        if (!checked.equals(StringKit.trim(checked))) {
-            throw new ValidateException(label + " must not contain surrounding whitespace");
-        }
-        return checked;
+    @Override
+    public String toString() {
+        return "GoogleOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS
+                + Builder.REDACTED_VALUE + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<GoogleOptions> type() {
+        return GoogleOptions.class;
     }
 
     /**
@@ -163,6 +167,23 @@ public record GoogleOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
             return Normal.EMPTY;
         }
         return exactText(value, label);
+    }
+
+    /**
+     * Validates one required value without normalizing or trimming its lexical representation.
+     *
+     * @param value externally supplied value
+     * @param label semantic validation label
+     * @return the unchanged validated value
+     * @throws IllegalArgumentException if the value is blank
+     * @throws ValidateException        if surrounding whitespace would require normalization
+     */
+    private static String exactText(final String value, final String label) {
+        final String checked = Assert.notBlank(value, label + " must not be blank");
+        if (!checked.equals(StringKit.trim(checked))) {
+            throw new ValidateException(label + " must not contain surrounding whitespace");
+        }
+        return checked;
     }
 
     /**
@@ -184,27 +205,6 @@ public record GoogleOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
         } catch (URISyntaxException cause) {
             throw new ValidateException("Google redirect URI is invalid", cause);
         }
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<GoogleOptions> type() {
-        return GoogleOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic representation without client, credential, callback, scope, or delegation values.
-     *
-     * @return redacted options description
-     */
-    @Override
-    public String toString() {
-        return "GoogleOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS
-                + Builder.REDACTED_VALUE + Symbol.C_BRACKET_RIGHT;
     }
 
 }

@@ -47,16 +47,6 @@ public class TreeKit {
     }
 
     /**
-     * Builds a tree with a single root node.
-     *
-     * @param list The source data collection.
-     * @return A {@link MapTree}.
-     */
-    public static MapTree<Integer> buildSingle(final Iterable<TreeNode<Integer>> list) {
-        return buildSingle(list, 0);
-    }
-
-    /**
      * Builds a tree structure.
      *
      * @param list The source data collection.
@@ -64,19 +54,6 @@ public class TreeKit {
      */
     public static List<MapTree<Integer>> build(final Iterable<TreeNode<Integer>> list) {
         return build(list, 0);
-    }
-
-    /**
-     * Builds a tree with a single root node. It creates an empty node with the specified parent ID and then adds child
-     * nodes recursively.
-     *
-     * @param <E>      The type of the ID.
-     * @param list     The source data collection.
-     * @param parentId The ID of the parent for the top-level nodes (e.g., 0).
-     * @return A {@link MapTree}.
-     */
-    public static <E> MapTree<E> buildSingle(final Iterable<TreeNode<E>> list, final E parentId) {
-        return buildSingle(list, parentId, NodeConfig.DEFAULT_CONFIG, new DefaultNodeParser<>());
     }
 
     /**
@@ -89,23 +66,6 @@ public class TreeKit {
      */
     public static <E> List<MapTree<E>> build(final Iterable<TreeNode<E>> list, final E parentId) {
         return build(list, parentId, NodeConfig.DEFAULT_CONFIG, new DefaultNodeParser<>());
-    }
-
-    /**
-     * Builds a tree with a single root node.
-     *
-     * @param <T>        The type of the source data object.
-     * @param <E>        The type of the ID.
-     * @param list       The source data collection.
-     * @param parentId   The ID of the parent for the top-level nodes.
-     * @param nodeParser The parser to convert a data object to a tree node.
-     * @return A {@link MapTree}.
-     */
-    public static <T, E> MapTree<E> buildSingle(
-            final Iterable<T> list,
-            final E parentId,
-            final NodeParser<T, E> nodeParser) {
-        return buildSingle(list, parentId, NodeConfig.DEFAULT_CONFIG, nodeParser);
     }
 
     /**
@@ -145,6 +105,58 @@ public class TreeKit {
     }
 
     /**
+     * Builds a tree structure from a map of pre-constructed tree nodes.
+     *
+     * @param <E>    The type of the ID.
+     * @param map    The map of source data (ID -> MapTree).
+     * @param rootId The ID of the parent for the top-level nodes.
+     * @return A list of root nodes.
+     */
+    public static <E> List<MapTree<E>> build(final Map<E, MapTree<E>> map, final E rootId) {
+        return buildSingle(map, rootId).getChildren();
+    }
+
+    /**
+     * Builds a tree with a single root node.
+     *
+     * @param list The source data collection.
+     * @return A {@link MapTree}.
+     */
+    public static MapTree<Integer> buildSingle(final Iterable<TreeNode<Integer>> list) {
+        return buildSingle(list, 0);
+    }
+
+    /**
+     * Builds a tree with a single root node. It creates an empty node with the specified parent ID and then adds child
+     * nodes recursively.
+     *
+     * @param <E>      The type of the ID.
+     * @param list     The source data collection.
+     * @param parentId The ID of the parent for the top-level nodes (e.g., 0).
+     * @return A {@link MapTree}.
+     */
+    public static <E> MapTree<E> buildSingle(final Iterable<TreeNode<E>> list, final E parentId) {
+        return buildSingle(list, parentId, NodeConfig.DEFAULT_CONFIG, new DefaultNodeParser<>());
+    }
+
+    /**
+     * Builds a tree with a single root node.
+     *
+     * @param <T>        The type of the source data object.
+     * @param <E>        The type of the ID.
+     * @param list       The source data collection.
+     * @param parentId   The ID of the parent for the top-level nodes.
+     * @param nodeParser The parser to convert a data object to a tree node.
+     * @return A {@link MapTree}.
+     */
+    public static <T, E> MapTree<E> buildSingle(
+            final Iterable<T> list,
+            final E parentId,
+            final NodeParser<T, E> nodeParser) {
+        return buildSingle(list, parentId, NodeConfig.DEFAULT_CONFIG, nodeParser);
+    }
+
+    /**
      * Builds a tree with a single root node.
      *
      * @param <T>        The type of the source data object.
@@ -164,18 +176,6 @@ public class TreeKit {
     }
 
     /**
-     * Builds a tree structure from a map of pre-constructed tree nodes.
-     *
-     * @param <E>    The type of the ID.
-     * @param map    The map of source data (ID -> MapTree).
-     * @param rootId The ID of the parent for the top-level nodes.
-     * @return A list of root nodes.
-     */
-    public static <E> List<MapTree<E>> build(final Map<E, MapTree<E>> map, final E rootId) {
-        return buildSingle(map, rootId).getChildren();
-    }
-
-    /**
      * Builds a tree with a single root node from a map of pre-constructed tree nodes.
      *
      * @param <E>    The type of the ID.
@@ -190,6 +190,17 @@ public class TreeKit {
             return TreeBuilder.of(rootId, config).append(map).build();
         }
         return createEmptyNode(rootId);
+    }
+
+    /**
+     * Creates an empty tree node with a given ID.
+     *
+     * @param id  The node ID.
+     * @param <E> The type of the node ID.
+     * @return A {@link MapTree}.
+     */
+    public static <E> MapTree<E> createEmptyNode(final E id) {
+        return new MapTree<E>().setId(id);
     }
 
     /**
@@ -221,30 +232,6 @@ public class TreeKit {
             }
         }
         return null;
-    }
-
-    /**
-     * Gets a list of names of all parent nodes.
-     *
-     * @param <T>                The type of the node ID.
-     * @param node               The node.
-     * @param includeCurrentNode If `true`, includes the name of the current node.
-     * @return A list of all parent node names.
-     */
-    public static <T> List<CharSequence> getParentsName(final MapTree<T> node, final boolean includeCurrentNode) {
-        return getParents(node, includeCurrentNode, MapTree::getName);
-    }
-
-    /**
-     * Gets a list of IDs of all parent nodes.
-     *
-     * @param <T>                The type of the node ID.
-     * @param node               The node.
-     * @param includeCurrentNode If `true`, includes the ID of the current node.
-     * @return A list of all parent node IDs.
-     */
-    public static <T> List<T> getParentsId(final MapTree<T> node, final boolean includeCurrentNode) {
-        return getParents(node, includeCurrentNode, MapTree::getId);
     }
 
     /**
@@ -283,14 +270,27 @@ public class TreeKit {
     }
 
     /**
-     * Creates an empty tree node with a given ID.
+     * Gets a list of IDs of all parent nodes.
      *
-     * @param id  The node ID.
-     * @param <E> The type of the node ID.
-     * @return A {@link MapTree}.
+     * @param <T>                The type of the node ID.
+     * @param node               The node.
+     * @param includeCurrentNode If `true`, includes the ID of the current node.
+     * @return A list of all parent node IDs.
      */
-    public static <E> MapTree<E> createEmptyNode(final E id) {
-        return new MapTree<E>().setId(id);
+    public static <T> List<T> getParentsId(final MapTree<T> node, final boolean includeCurrentNode) {
+        return getParents(node, includeCurrentNode, MapTree::getId);
+    }
+
+    /**
+     * Gets a list of names of all parent nodes.
+     *
+     * @param <T>                The type of the node ID.
+     * @param node               The node.
+     * @param includeCurrentNode If `true`, includes the name of the current node.
+     * @return A list of all parent node names.
+     */
+    public static <T> List<CharSequence> getParentsName(final MapTree<T> node, final boolean includeCurrentNode) {
+        return getParents(node, includeCurrentNode, MapTree::getName);
     }
 
     /**

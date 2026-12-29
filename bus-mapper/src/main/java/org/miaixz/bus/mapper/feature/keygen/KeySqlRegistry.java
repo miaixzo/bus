@@ -72,64 +72,6 @@ public class KeySqlRegistry implements Registry {
     }
 
     /**
-     * Records the physical primary key columns for a statement using JDBC-generated keys.
-     *
-     * @param statement original MyBatis statement
-     * @param table     mapped entity metadata
-     */
-    public static void rememberColumns(MappedStatement statement, TableMeta table) {
-        String[] properties = statement.getKeyProperties();
-        if (statement.getSqlCommandType() != SqlCommandType.INSERT
-                || !(statement.getKeyGenerator() instanceof Jdbc3KeyGenerator) || statement.getKeyColumns() != null
-                || properties == null || properties.length == 0) {
-            return;
-        }
-        List<String> columns = new ArrayList<>(properties.length);
-        for (String key : properties) {
-            String property = key.substring(key.lastIndexOf('.') + 1);
-            ColumnMeta column = table.columns().stream().filter(candidate -> candidate.property().equals(property))
-                    .findFirst().orElse(null);
-            if (column == null) {
-                return;
-            }
-            columns.add(IdentifierValidator.unquoteIdentifier(column.column()));
-        }
-        JDBC_COLUMNS.put(statement, String.join(",", columns));
-    }
-
-    /**
-     * Copies a statement with the physical return columns required by the JDBC driver.
-     *
-     * @param statement statement with an implicit generated-key column list
-     * @return equivalent statement requesting explicit generated-key columns
-     */
-    public static MappedStatement withNamedColumns(MappedStatement statement) {
-        String columns = JDBC_COLUMNS.get(statement);
-        if (columns == null) {
-            return statement;
-        }
-        var builder = new MappedStatement.Builder(statement.getConfiguration(), statement.getId(),
-                statement.getSqlSource(), statement.getSqlCommandType()).resource(statement.getResource())
-                        .parameterMap(statement.getParameterMap()).resultMaps(statement.getResultMaps())
-                        .fetchSize(statement.getFetchSize()).timeout(statement.getTimeout())
-                        .statementType(statement.getStatementType()).resultSetType(statement.getResultSetType())
-                        .cache(statement.getCache()).flushCacheRequired(statement.isFlushCacheRequired())
-                        .useCache(statement.isUseCache()).resultOrdered(statement.isResultOrdered())
-                        .keyGenerator(statement.getKeyGenerator())
-                        .keyProperty(String.join(",", statement.getKeyProperties())).keyColumn(columns)
-                        .databaseId(statement.getDatabaseId()).lang(statement.getLang());
-        if (statement.getResultSets() != null) {
-            builder.resultSets(String.join(",", statement.getResultSets()));
-        }
-        try {
-            builder.paramNameResolver(statement.getParamNameResolver());
-        } catch (NoSuchMethodError ignored) {
-            // MyBatis 3.5 does not store a parameter-name resolver on the statement.
-        }
-        return builder.build();
-    }
-
-    /**
      * Customizes the primary key strategy, checking and applying primary key generation logic on entity classes.
      *
      * @param entity  The entity table information.
@@ -206,6 +148,95 @@ public class KeySqlRegistry implements Registry {
     }
 
     /**
+     * Records the physical primary key columns for a statement using JDBC-generated keys.
+     *
+     * @param statement original MyBatis statement
+     * @param table     mapped entity metadata
+     */
+    public static void rememberColumns(MappedStatement statement, TableMeta table) {
+        String[] properties = statement.getKeyProperties();
+        if (statement.getSqlCommandType() != SqlCommandType.INSERT
+                || !(statement.getKeyGenerator() instanceof Jdbc3KeyGenerator) || statement.getKeyColumns() != null
+                || properties == null || properties.length == 0) {
+            return;
+        }
+        List<String> columns = new ArrayList<>(properties.length);
+        for (String key : properties) {
+            String property = key.substring(key.lastIndexOf('.') + 1);
+            ColumnMeta column = table.columns().stream().filter(candidate -> candidate.property().equals(property))
+                    .findFirst().orElse(null);
+            if (column == null) {
+                return;
+            }
+            columns.add(IdentifierValidator.unquoteIdentifier(column.column()));
+        }
+        JDBC_COLUMNS.put(statement, String.join(",", columns));
+    }
+
+    /**
+     * Copies a statement with the physical return columns required by the JDBC driver.
+     *
+     * @param statement statement with an implicit generated-key column list
+     * @return equivalent statement requesting explicit generated-key columns
+     */
+    public static MappedStatement withNamedColumns(MappedStatement statement) {
+        String columns = JDBC_COLUMNS.get(statement);
+        if (columns == null) {
+            return statement;
+        }
+        var builder = new MappedStatement.Builder(statement.getConfiguration(), statement.getId(),
+                statement.getSqlSource(), statement.getSqlCommandType()).resource(statement.getResource())
+                        .parameterMap(statement.getParameterMap()).resultMaps(statement.getResultMaps())
+                        .fetchSize(statement.getFetchSize()).timeout(statement.getTimeout())
+                        .statementType(statement.getStatementType()).resultSetType(statement.getResultSetType())
+                        .cache(statement.getCache()).flushCacheRequired(statement.isFlushCacheRequired())
+                        .useCache(statement.isUseCache()).resultOrdered(statement.isResultOrdered())
+                        .keyGenerator(statement.getKeyGenerator())
+                        .keyProperty(String.join(",", statement.getKeyProperties())).keyColumn(columns)
+                        .databaseId(statement.getDatabaseId()).lang(statement.getLang());
+        if (statement.getResultSets() != null) {
+            builder.resultSets(String.join(",", statement.getResultSets()));
+        }
+        try {
+            builder.paramNameResolver(statement.getParamNameResolver());
+        } catch (NoSuchMethodError ignored) {
+            // MyBatis 3.5 does not store a parameter-name resolver on the statement.
+        }
+        return builder.build();
+    }
+
+    /**
+     * Creates a parameter mapping configuration.
+     *
+     * @param ms                 The {@link MappedStatement} object.
+     * @param parameterTypeClass The parameter type.
+     * @param statementId        The statement ID.
+     * @return The parameter map object.
+     */
+    private ParameterMap getStatementParameterMap(MappedStatement ms, Class<?> parameterTypeClass, String statementId) {
+        List<ParameterMapping> parameterMappings = new ArrayList<>();
+        ParameterMap parameterMap = new ParameterMap.Builder(ms.getConfiguration(), statementId + "-Inline",
+                parameterTypeClass, parameterMappings).build();
+        return parameterMap;
+    }
+
+    /**
+     * Creates a result mapping configuration.
+     *
+     * @param ms          The {@link MappedStatement} object.
+     * @param resultType  The result type.
+     * @param statementId The statement ID.
+     * @return The list of result maps.
+     */
+    private List<ResultMap> getStatementResultMaps(MappedStatement ms, Class<?> resultType, String statementId) {
+        List<ResultMap> resultMaps = new ArrayList<>();
+        ResultMap inlineResultMap = new ResultMap.Builder(ms.getConfiguration(), statementId + "-Inline", resultType,
+                new ArrayList<>(), null).build();
+        resultMaps.add(inlineResultMap);
+        return resultMaps;
+    }
+
+    /**
      * Generates a {@link SelectKeyGenerator} that executes SQL to obtain the primary key value.
      *
      * @param ms            The {@link MappedStatement} object.
@@ -242,37 +273,6 @@ public class KeySqlRegistry implements Registry {
         SelectKeyGenerator keyGenerator = new SelectKeyGenerator(statement, executeBefore);
         configuration.addKeyGenerator(id, keyGenerator);
         return keyGenerator;
-    }
-
-    /**
-     * Creates a parameter mapping configuration.
-     *
-     * @param ms                 The {@link MappedStatement} object.
-     * @param parameterTypeClass The parameter type.
-     * @param statementId        The statement ID.
-     * @return The parameter map object.
-     */
-    private ParameterMap getStatementParameterMap(MappedStatement ms, Class<?> parameterTypeClass, String statementId) {
-        List<ParameterMapping> parameterMappings = new ArrayList<>();
-        ParameterMap parameterMap = new ParameterMap.Builder(ms.getConfiguration(), statementId + "-Inline",
-                parameterTypeClass, parameterMappings).build();
-        return parameterMap;
-    }
-
-    /**
-     * Creates a result mapping configuration.
-     *
-     * @param ms          The {@link MappedStatement} object.
-     * @param resultType  The result type.
-     * @param statementId The statement ID.
-     * @return The list of result maps.
-     */
-    private List<ResultMap> getStatementResultMaps(MappedStatement ms, Class<?> resultType, String statementId) {
-        List<ResultMap> resultMaps = new ArrayList<>();
-        ResultMap inlineResultMap = new ResultMap.Builder(ms.getConfiguration(), statementId + "-Inline", resultType,
-                new ArrayList<>(), null).build();
-        resultMaps.add(inlineResultMap);
-        return resultMaps;
     }
 
 }

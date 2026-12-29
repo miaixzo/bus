@@ -28,6 +28,15 @@ package org.miaixz.bus.core.bean.path;
 public interface NodeBeanFactory<T> {
 
     /**
+     * Retrieves the value of the node corresponding to the given Bean and {@link BeanPath}.
+     *
+     * @param bean     The Bean object.
+     * @param beanPath The current {@link BeanPath} instance.
+     * @return The value of the node.
+     */
+    Object getValue(T bean, final BeanPath<T> beanPath);
+
+    /**
      * Creates a new Bean object for the current path. For example, if the parent object is 'a' and the {@code beanPath}
      * is 'a.b', then this method creates the Bean corresponding to 'a.b.c'. The given parent 'a' is guaranteed to
      * exist, but if the Bean corresponding to 'b' in the current path does not exist, the object created is the value
@@ -38,15 +47,6 @@ public interface NodeBeanFactory<T> {
      * @return The newly created Bean object.
      */
     T of(final T parent, final BeanPath<T> beanPath);
-
-    /**
-     * Retrieves the value of the node corresponding to the given Bean and {@link BeanPath}.
-     *
-     * @param bean     The Bean object.
-     * @param beanPath The current {@link BeanPath} instance.
-     * @return The value of the node.
-     */
-    Object getValue(T bean, final BeanPath<T> beanPath);
 
     /**
      * Sets the value of the node corresponding to the given Bean and {@link BeanPath}.

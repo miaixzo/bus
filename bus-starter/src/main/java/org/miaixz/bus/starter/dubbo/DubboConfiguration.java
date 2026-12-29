@@ -75,15 +75,15 @@ public class DubboConfiguration {
     }
 
     /**
-     * Creates the Dubbo provider configuration bean.
+     * Creates the Dubbo consumer configuration bean.
      *
-     * @return the configured Dubbo provider settings
+     * @return the configured Dubbo consumer settings
      */
     @Bean
-    @ConditionalOnMissingBean(ProviderConfig.class)
-    @ConfigurationProperties(prefix = GeniusBuilder.DUBBO + ".provider")
-    public ProviderConfig providerConfig() {
-        return new ProviderConfig();
+    @ConditionalOnMissingBean(ConsumerConfig.class)
+    @ConfigurationProperties(prefix = GeniusBuilder.DUBBO + ".consumer")
+    public ConsumerConfig consumerConfig() {
+        return new ConsumerConfig();
     }
 
     /**
@@ -99,15 +99,27 @@ public class DubboConfiguration {
     }
 
     /**
-     * Creates the Dubbo consumer configuration bean.
+     * Creates the Dubbo protocol configuration bean.
      *
-     * @return the configured Dubbo consumer settings
+     * @return the configured Dubbo protocol settings
      */
     @Bean
-    @ConditionalOnMissingBean(ConsumerConfig.class)
-    @ConfigurationProperties(prefix = GeniusBuilder.DUBBO + ".consumer")
-    public ConsumerConfig consumerConfig() {
-        return new ConsumerConfig();
+    @ConditionalOnMissingBean(ProtocolConfig.class)
+    @ConfigurationProperties(prefix = GeniusBuilder.DUBBO + ".protocol")
+    public ProtocolConfig protocolConfig() {
+        return new ProtocolConfig();
+    }
+
+    /**
+     * Creates the Dubbo provider configuration bean.
+     *
+     * @return the configured Dubbo provider settings
+     */
+    @Bean
+    @ConditionalOnMissingBean(ProviderConfig.class)
+    @ConfigurationProperties(prefix = GeniusBuilder.DUBBO + ".provider")
+    public ProviderConfig providerConfig() {
+        return new ProviderConfig();
     }
 
     /**
@@ -120,18 +132,6 @@ public class DubboConfiguration {
     @ConfigurationProperties(prefix = GeniusBuilder.DUBBO + ".registry")
     public RegistryConfig registryConfig() {
         return new RegistryConfig();
-    }
-
-    /**
-     * Creates the Dubbo protocol configuration bean.
-     *
-     * @return the configured Dubbo protocol settings
-     */
-    @Bean
-    @ConditionalOnMissingBean(ProtocolConfig.class)
-    @ConfigurationProperties(prefix = GeniusBuilder.DUBBO + ".protocol")
-    public ProtocolConfig protocolConfig() {
-        return new ProtocolConfig();
     }
 
 }

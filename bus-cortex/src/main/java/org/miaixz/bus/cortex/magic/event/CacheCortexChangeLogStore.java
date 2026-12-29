@@ -141,29 +141,6 @@ public class CacheCortexChangeLogStore implements CortexChangeLogStore {
     }
 
     /**
-     * Marks a record as delivered when the supplied claim still owns delivery.
-     *
-     * @param claim unmodified snapshot returned by {@code claimPending}
-     * @return updated record, or {@code null} when the record is absent or the claim no longer matches
-     */
-    @Override
-    public synchronized CortexChangeRecord markDelivered(CortexChangeRecord claim) {
-        return update(claim, CortexChangeStatus.DELIVERED, null, false, false);
-    }
-
-    /**
-     * Marks an owned record as failed and schedules a retry when retries remain.
-     *
-     * @param claim unmodified snapshot returned by {@code claimPending}
-     * @param error failure message
-     * @return updated record, or {@code null} when the record is absent or the claim no longer matches
-     */
-    @Override
-    public synchronized CortexChangeRecord markFailed(CortexChangeRecord claim, String error) {
-        return update(claim, CortexChangeStatus.FAILED, error, true, false);
-    }
-
-    /**
      * Claims pending records for a domain and resource type.
      *
      * @param limit        maximum records to claim
@@ -225,6 +202,170 @@ public class CacheCortexChangeLogStore implements CortexChangeLogStore {
     }
 
     /**
+     * Marks a record as delivered when the supplied claim still owns delivery.
+     *
+     * @param claim unmodified snapshot returned by {@code claimPending}
+     * @return updated record, or {@code null} when the record is absent or the claim no longer matches
+     */
+    @Override
+    public synchronized CortexChangeRecord markDelivered(CortexChangeRecord claim) {
+        return update(claim, CortexChangeStatus.DELIVERED, null, false, false);
+    }
+
+    /**
+     * Marks an owned record as failed and schedules a retry when retries remain.
+     *
+     * @param claim unmodified snapshot returned by {@code claimPending}
+     * @param error failure message
+     * @return updated record, or {@code null} when the record is absent or the claim no longer matches
+     */
+    @Override
+    public synchronized CortexChangeRecord markFailed(CortexChangeRecord claim, String error) {
+        return update(claim, CortexChangeStatus.FAILED, error, true, false);
+    }
+
+    /**
+     * Returns whether the record can be claimed at the supplied time.
+     *
+     * @param record outbox record
+     * @param now    current timestamp in epoch milliseconds
+     * @return {@code true} when the record can be claimed
+     */
+    private boolean claimable(CortexChangeRecord record, long now) {
+        CortexChangeStatus status = record.getStatus() == null ? CortexChangeStatus.PENDING : record.getStatus();
+        return switch (status) {
+            case PENDING -> true;
+            case FAILED -> record.getNextRetryAt() <= 0L || record.getNextRetryAt() <= now;
+            case CLAIMED -> record.getClaimedUntil() > 0L && record.getClaimedUntil() <= now;
+            case DELIVERED, DEAD -> false;
+        };
+    }
+
+    /**
+     * Finds a record by idempotency key.
+     *
+     * @param tenantId       the actual tenant scope, or null for the global registry partition
+     * @param idempotencyKey idempotency key
+     * @return existing record or {@code null}
+     */
+    private CortexChangeRecord findByIdempotencyKey(String tenantId, String idempotencyKey) {
+        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+            return null;
+        }
+        Object rawId = cacheX.read(idempotencyKey(tenantId, idempotencyKey));
+        return rawId instanceof String id ? read(id) : null;
+    }
+
+    /**
+     * Builds the idempotency cache key.
+     *
+     * @param tenantId       the actual tenant scope, or null for the global registry partition
+     * @param idempotencyKey idempotency key
+     * @return idempotency cache key
+     */
+    private String idempotencyKey(String tenantId, String idempotencyKey) {
+        return IDEMPOTENCY_PREFIX + (tenantId == null ? "registry" : CortexIdentity.tenantKey(tenantId)) + Symbol.COLON
+                + idempotencyKey;
+    }
+
+    /**
+     * Builds the record cache key.
+     *
+     * @param id outbox record identifier
+     * @return record cache key
+     */
+    private String key(String id) {
+        return RECORD_PREFIX + id;
+    }
+
+    /**
+     * Returns whether a record matches the optional domain filters.
+     *
+     * @param record       outbox record
+     * @param domain       optional domain filter
+     * @param resourceType optional resource type filter
+     * @return {@code true} when the record matches
+     */
+    private boolean matches(CortexChangeRecord record, String domain, String resourceType) {
+        return (domain == null || domain.equals(record.getDomain()))
+                && (resourceType == null || resourceType.equals(record.getResourceType()));
+    }
+
+    /**
+     * Normalizes a record before append.
+     *
+     * @param record raw outbox record
+     * @return prepared outbox record
+     */
+    private CortexChangeRecord prepare(CortexChangeRecord record) {
+        CortexChangeRecord prepared = record == null ? new CortexChangeRecord() : record;
+        prepared.setTenant_id(
+                "registry".equals(prepared.getDomain())
+                        ? RegistryIdentity.tenantId(Type.from(prepared.getResourceType()), prepared.getTenant_id())
+                        : "bridge".equals(prepared.getDomain())
+                                ? RegistryIdentity.tenantId(Type.API, prepared.getTenant_id())
+                                : CortexIdentity.tenantId(prepared.getTenant_id()));
+        long now = DateKit.current();
+        if (prepared.getId() == null || prepared.getId().isBlank()) {
+            prepared.setId(ID.fastSimpleUUID());
+        }
+        if (prepared.getIdempotencyKey() == null || prepared.getIdempotencyKey().isBlank()) {
+            prepared.setIdempotencyKey(prepared.getId());
+        }
+        if (prepared.getStatus() == null) {
+            prepared.setStatus(CortexChangeStatus.PENDING);
+        }
+        if (prepared.getCreated() <= 0L) {
+            prepared.setCreated(now);
+        }
+        prepared.setModified(now);
+        return prepared;
+    }
+
+    /**
+     * Reads one outbox record by identifier.
+     *
+     * @param id outbox record identifier
+     * @return outbox record or {@code null}
+     */
+    private CortexChangeRecord read(String id) {
+        Object raw = cacheX.read(key(id));
+        if (!(raw instanceof String json)) {
+            return null;
+        }
+        return JsonKit.toPojo(json, CortexChangeRecord.class);
+    }
+
+    /**
+     * Calculates exponential retry delay.
+     *
+     * @param retryCount failed retry count
+     * @return retry delay in milliseconds
+     */
+    private long retryDelay(int retryCount) {
+        int exponent = Math.max(0, retryCount - 1);
+        long multiplier = 1L << Math.min(exponent, 10);
+        return Math.min(MAX_RETRY_BACKOFF_MS, retryBackoffMs * multiplier);
+    }
+
+    /**
+     * Compares immutable event coordinates and payload, excluding delivery state and the generated record identifier.
+     *
+     * @param left  incoming event or delivery claim
+     * @param right persisted event
+     * @return {@code true} when both records represent the same event
+     */
+    private boolean sameEvent(CortexChangeRecord left, CortexChangeRecord right) {
+        return Objects.equals(left.getTenant_id(), right.getTenant_id())
+                && Objects.equals(left.getDomain(), right.getDomain())
+                && Objects.equals(left.getIdempotencyKey(), right.getIdempotencyKey())
+                && Objects.equals(left.getAction(), right.getAction())
+                && Objects.equals(left.getResourceType(), right.getResourceType())
+                && Objects.equals(left.getResourceId(), right.getResourceId())
+                && left.getSequence() == right.getSequence() && Objects.equals(left.getPayload(), right.getPayload());
+    }
+
+    /**
      * Updates delivery state only when the current persisted claim matches the delivery snapshot.
      *
      * @param claim          unmodified snapshot returned by {@code claimPending}
@@ -278,153 +419,12 @@ public class CacheCortexChangeLogStore implements CortexChangeLogStore {
     }
 
     /**
-     * Compares immutable event coordinates and payload, excluding delivery state and the generated record identifier.
-     *
-     * @param left  incoming event or delivery claim
-     * @param right persisted event
-     * @return {@code true} when both records represent the same event
-     */
-    private boolean sameEvent(CortexChangeRecord left, CortexChangeRecord right) {
-        return Objects.equals(left.getTenant_id(), right.getTenant_id())
-                && Objects.equals(left.getDomain(), right.getDomain())
-                && Objects.equals(left.getIdempotencyKey(), right.getIdempotencyKey())
-                && Objects.equals(left.getAction(), right.getAction())
-                && Objects.equals(left.getResourceType(), right.getResourceType())
-                && Objects.equals(left.getResourceId(), right.getResourceId())
-                && left.getSequence() == right.getSequence() && Objects.equals(left.getPayload(), right.getPayload());
-    }
-
-    /**
-     * Normalizes a record before append.
-     *
-     * @param record raw outbox record
-     * @return prepared outbox record
-     */
-    private CortexChangeRecord prepare(CortexChangeRecord record) {
-        CortexChangeRecord prepared = record == null ? new CortexChangeRecord() : record;
-        prepared.setTenant_id(
-                "registry".equals(prepared.getDomain())
-                        ? RegistryIdentity.tenantId(Type.from(prepared.getResourceType()), prepared.getTenant_id())
-                        : "bridge".equals(prepared.getDomain())
-                                ? RegistryIdentity.tenantId(Type.API, prepared.getTenant_id())
-                                : CortexIdentity.tenantId(prepared.getTenant_id()));
-        long now = DateKit.current();
-        if (prepared.getId() == null || prepared.getId().isBlank()) {
-            prepared.setId(ID.fastSimpleUUID());
-        }
-        if (prepared.getIdempotencyKey() == null || prepared.getIdempotencyKey().isBlank()) {
-            prepared.setIdempotencyKey(prepared.getId());
-        }
-        if (prepared.getStatus() == null) {
-            prepared.setStatus(CortexChangeStatus.PENDING);
-        }
-        if (prepared.getCreated() <= 0L) {
-            prepared.setCreated(now);
-        }
-        prepared.setModified(now);
-        return prepared;
-    }
-
-    /**
-     * Finds a record by idempotency key.
-     *
-     * @param tenantId       the actual tenant scope, or null for the global registry partition
-     * @param idempotencyKey idempotency key
-     * @return existing record or {@code null}
-     */
-    private CortexChangeRecord findByIdempotencyKey(String tenantId, String idempotencyKey) {
-        if (idempotencyKey == null || idempotencyKey.isBlank()) {
-            return null;
-        }
-        Object rawId = cacheX.read(idempotencyKey(tenantId, idempotencyKey));
-        return rawId instanceof String id ? read(id) : null;
-    }
-
-    /**
-     * Reads one outbox record by identifier.
-     *
-     * @param id outbox record identifier
-     * @return outbox record or {@code null}
-     */
-    private CortexChangeRecord read(String id) {
-        Object raw = cacheX.read(key(id));
-        if (!(raw instanceof String json)) {
-            return null;
-        }
-        return JsonKit.toPojo(json, CortexChangeRecord.class);
-    }
-
-    /**
      * Writes one outbox record.
      *
      * @param record outbox record
      */
     private void write(CortexChangeRecord record) {
         cacheX.write(key(record.getId()), JsonKit.toJsonString(record), 0L);
-    }
-
-    /**
-     * Returns whether the record can be claimed at the supplied time.
-     *
-     * @param record outbox record
-     * @param now    current timestamp in epoch milliseconds
-     * @return {@code true} when the record can be claimed
-     */
-    private boolean claimable(CortexChangeRecord record, long now) {
-        CortexChangeStatus status = record.getStatus() == null ? CortexChangeStatus.PENDING : record.getStatus();
-        return switch (status) {
-            case PENDING -> true;
-            case FAILED -> record.getNextRetryAt() <= 0L || record.getNextRetryAt() <= now;
-            case CLAIMED -> record.getClaimedUntil() > 0L && record.getClaimedUntil() <= now;
-            case DELIVERED, DEAD -> false;
-        };
-    }
-
-    /**
-     * Returns whether a record matches the optional domain filters.
-     *
-     * @param record       outbox record
-     * @param domain       optional domain filter
-     * @param resourceType optional resource type filter
-     * @return {@code true} when the record matches
-     */
-    private boolean matches(CortexChangeRecord record, String domain, String resourceType) {
-        return (domain == null || domain.equals(record.getDomain()))
-                && (resourceType == null || resourceType.equals(record.getResourceType()));
-    }
-
-    /**
-     * Calculates exponential retry delay.
-     *
-     * @param retryCount failed retry count
-     * @return retry delay in milliseconds
-     */
-    private long retryDelay(int retryCount) {
-        int exponent = Math.max(0, retryCount - 1);
-        long multiplier = 1L << Math.min(exponent, 10);
-        return Math.min(MAX_RETRY_BACKOFF_MS, retryBackoffMs * multiplier);
-    }
-
-    /**
-     * Builds the record cache key.
-     *
-     * @param id outbox record identifier
-     * @return record cache key
-     */
-    private String key(String id) {
-        return RECORD_PREFIX + id;
-    }
-
-    /**
-     * Builds the idempotency cache key.
-     *
-     * @param tenantId       the actual tenant scope, or null for the global registry partition
-     * @param idempotencyKey idempotency key
-     * @return idempotency cache key
-     */
-    private String idempotencyKey(String tenantId, String idempotencyKey) {
-        return IDEMPOTENCY_PREFIX + (tenantId == null ? "registry" : CortexIdentity.tenantKey(tenantId)) + Symbol.COLON
-                + idempotencyKey;
     }
 
 }

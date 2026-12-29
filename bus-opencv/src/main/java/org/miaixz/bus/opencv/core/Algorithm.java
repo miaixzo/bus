@@ -47,15 +47,6 @@ public class Algorithm {
     }
 
     /**
-     * Returns the opaque native handle associated with this Java wrapper.
-     *
-     * @return the opaque native handle
-     */
-    public long getNativeObjAddr() {
-        return nativeObj;
-    }
-
-    /**
      * Creates a Java wrapper for an existing native handle. This bridge is intended for binding and subclass
      * integration; the address must identify the native handle expected by this wrapper.
      *
@@ -84,21 +75,30 @@ public class Algorithm {
     }
 
     /**
-     * Serializes the algorithm state to a file. The concrete native algorithm must support serialization.
-     *
-     * @param filename destination file to receive the serialized algorithm state
-     */
-    public void save(String filename) {
-        save_0(nativeObj, filename);
-    }
-
-    /**
      * Returns the algorithm identifier used as the top-level node name during serialization.
      *
      * @return the serialization node name reported by the concrete algorithm
      */
     public String getDefaultName() {
         return getDefaultName_0(nativeObj);
+    }
+
+    /**
+     * Returns the opaque native handle associated with this Java wrapper.
+     *
+     * @return the opaque native handle
+     */
+    public long getNativeObjAddr() {
+        return nativeObj;
+    }
+
+    /**
+     * Serializes the algorithm state to a file. The concrete native algorithm must support serialization.
+     *
+     * @param filename destination file to receive the serialized algorithm state
+     */
+    public void save(String filename) {
+        save_0(nativeObj, filename);
     }
 
     /**
@@ -109,20 +109,19 @@ public class Algorithm {
     private static native void clear_0(long nativeObj);
 
     /**
+     * Deletes the native binding handle after the owning Java wrapper becomes unreachable.
+     *
+     * @param nativeObj native binding handle of this {@code Algorithm} instance
+     */
+    private static native void delete(long nativeObj);
+
+    /**
      * Native implementation of {@link org.miaixz.bus.opencv.core.Algorithm#empty()}.
      *
      * @param nativeObj native binding handle of this {@code Algorithm} instance
      * @return true if no usable contents are present; false otherwise
      */
     private static native boolean empty_0(long nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.core.Algorithm#save(String)}.
-     *
-     * @param nativeObj native binding handle of this {@code Algorithm} instance
-     * @param filename  destination file to receive the serialized algorithm state
-     */
-    private static native void save_0(long nativeObj, String filename);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.core.Algorithm#getDefaultName()}.
@@ -133,10 +132,11 @@ public class Algorithm {
     private static native String getDefaultName_0(long nativeObj);
 
     /**
-     * Deletes the native binding handle after the owning Java wrapper becomes unreachable.
+     * Native implementation of {@link org.miaixz.bus.opencv.core.Algorithm#save(String)}.
      *
      * @param nativeObj native binding handle of this {@code Algorithm} instance
+     * @param filename  destination file to receive the serialized algorithm state
      */
-    private static native void delete(long nativeObj);
+    private static native void save_0(long nativeObj, String filename);
 
 }

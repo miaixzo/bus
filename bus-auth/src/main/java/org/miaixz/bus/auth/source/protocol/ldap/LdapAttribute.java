@@ -72,6 +72,17 @@ public record LdapAttribute(String type, Set<AttributeValue> values) {
     }
 
     /**
+     * Validates an RFC 4512 object identifier in descriptor or numeric-OID form.
+     *
+     * @param value object-identifier lexical value
+     * @throws IllegalArgumentException if the value is null, blank, or malformed
+     */
+    static void requireObjectIdentifier(final String value) {
+        Assert.notBlank(value, "LDAP object identifier must not be blank");
+        Assert.isTrue(OBJECT_IDENTIFIER.matcher(value).matches(), "LDAP object identifier is malformed: {}", value);
+    }
+
+    /**
      * Validates an RFC 4512 AttributeDescription for reuse by LDAP protocol models in this package.
      *
      * @param type attribute-description lexical value
@@ -83,17 +94,6 @@ public record LdapAttribute(String type, Set<AttributeValue> values) {
                 ATTRIBUTE_DESCRIPTION.matcher(type).matches(),
                 "LDAP attribute description is malformed: {}",
                 type);
-    }
-
-    /**
-     * Validates an RFC 4512 object identifier in descriptor or numeric-OID form.
-     *
-     * @param value object-identifier lexical value
-     * @throws IllegalArgumentException if the value is null, blank, or malformed
-     */
-    static void requireObjectIdentifier(final String value) {
-        Assert.notBlank(value, "LDAP object identifier must not be blank");
-        Assert.isTrue(OBJECT_IDENTIFIER.matcher(value).matches(), "LDAP object identifier is malformed: {}", value);
     }
 
     /**
@@ -115,16 +115,6 @@ public record LdapAttribute(String type, Set<AttributeValue> values) {
          */
         public AttributeValue {
             value = Assert.notNull(value, "LDAP attribute value octets must not be null").clone();
-        }
-
-        /**
-         * Returns a defensive copy of the opaque attribute value.
-         *
-         * @return newly allocated attribute-value octets
-         */
-        @Override
-        public byte[] value() {
-            return value.clone();
         }
 
         /**
@@ -156,6 +146,16 @@ public record LdapAttribute(String type, Set<AttributeValue> values) {
         @Override
         public String toString() {
             return "AttributeValue[length=" + value.length + Symbol.BRACKET_RIGHT;
+        }
+
+        /**
+         * Returns a defensive copy of the opaque attribute value.
+         *
+         * @return newly allocated attribute-value octets
+         */
+        @Override
+        public byte[] value() {
+            return value.clone();
         }
 
     }

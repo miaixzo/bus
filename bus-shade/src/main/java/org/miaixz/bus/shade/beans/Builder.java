@@ -83,6 +83,18 @@ public class Builder {
     }
 
     /**
+     * Creates a controller class file.
+     *
+     * @param url         The base URL for file generation.
+     * @param tableEntity The entity representing the table structure.
+     * @return A status message indicating success or failure.
+     */
+    public static Object createController(String url, TableEntity tableEntity) {
+        String fileUrl = getFileUrl(url, tableEntity.getControllerUrl(), tableEntity.getEntityName(), CONTROLLER);
+        return createFile(tableEntity, CONTROLLER + SUFFIX, fileUrl);
+    }
+
+    /**
      * Creates an entity class file.
      *
      * @param url         The base URL for file generation.
@@ -150,54 +162,6 @@ public class Builder {
     public static Object createServiceImpl(String url, TableEntity tableEntity) {
         String fileUrl = getFileUrl(url, tableEntity.getServiceImplUrl(), tableEntity.getEntityName(), SERVICE_IMPL);
         return createFile(tableEntity, SERVICE_IMPL + SUFFIX, fileUrl);
-    }
-
-    /**
-     * Creates a controller class file.
-     *
-     * @param url         The base URL for file generation.
-     * @param tableEntity The entity representing the table structure.
-     * @return A status message indicating success or failure.
-     */
-    public static Object createController(String url, TableEntity tableEntity) {
-        String fileUrl = getFileUrl(url, tableEntity.getControllerUrl(), tableEntity.getEntityName(), CONTROLLER);
-        return createFile(tableEntity, CONTROLLER + SUFFIX, fileUrl);
-    }
-
-    /**
-     * Constructs the full file path for the generated file.
-     *
-     * @param url        The base output directory.
-     * @param packageUrl The package name for the file.
-     * @param entityName The name of the entity, used as the base for the file name.
-     * @param type       The type of file to generate (e.g., ENTITY, MAPPER).
-     * @return The fully qualified path for the new file, or {@code null} if the type is unknown.
-     */
-    private static String getFileUrl(String url, String packageUrl, String entityName, String type) {
-        if (ENTITY.equals(type)) {
-            return url + packageUrl.replace(Symbol.DOT, Symbol.SLASH) + Symbol.SLASH + entityName + ".java";
-        } else if (MAPPER.equals(type)) {
-            return url + packageUrl.replace(Symbol.DOT, Symbol.SLASH) + Symbol.SLASH + entityName + "Mapper.java";
-        } else if (MAPPER_XML.equals(type)) {
-            return url + pageToUrl(packageUrl) + entityName + "Mapper.xml";
-        } else if (SERVICE.equals(type)) {
-            return url + pageToUrl(packageUrl) + entityName + "Service.java";
-        } else if (SERVICE_IMPL.equals(type)) {
-            return url + pageToUrl(packageUrl) + entityName + "ServiceImpl.java";
-        } else if (CONTROLLER.equals(type)) {
-            return url + pageToUrl(packageUrl) + entityName + "Controller.java";
-        }
-        return null;
-    }
-
-    /**
-     * Converts a package name string (e.g., "org.miaixz.bus") into a URL path string (e.g., "org/miaixz/bus/").
-     *
-     * @param url The package name.
-     * @return The corresponding path string.
-     */
-    private static String pageToUrl(String url) {
-        return url.replace(Symbol.DOT, Symbol.SLASH) + Symbol.SLASH;
     }
 
     /**
@@ -280,6 +244,42 @@ public class Builder {
             }
         }
         return "Failed to create file: " + filePath;
+    }
+
+    /**
+     * Constructs the full file path for the generated file.
+     *
+     * @param url        The base output directory.
+     * @param packageUrl The package name for the file.
+     * @param entityName The name of the entity, used as the base for the file name.
+     * @param type       The type of file to generate (e.g., ENTITY, MAPPER).
+     * @return The fully qualified path for the new file, or {@code null} if the type is unknown.
+     */
+    private static String getFileUrl(String url, String packageUrl, String entityName, String type) {
+        if (ENTITY.equals(type)) {
+            return url + packageUrl.replace(Symbol.DOT, Symbol.SLASH) + Symbol.SLASH + entityName + ".java";
+        } else if (MAPPER.equals(type)) {
+            return url + packageUrl.replace(Symbol.DOT, Symbol.SLASH) + Symbol.SLASH + entityName + "Mapper.java";
+        } else if (MAPPER_XML.equals(type)) {
+            return url + pageToUrl(packageUrl) + entityName + "Mapper.xml";
+        } else if (SERVICE.equals(type)) {
+            return url + pageToUrl(packageUrl) + entityName + "Service.java";
+        } else if (SERVICE_IMPL.equals(type)) {
+            return url + pageToUrl(packageUrl) + entityName + "ServiceImpl.java";
+        } else if (CONTROLLER.equals(type)) {
+            return url + pageToUrl(packageUrl) + entityName + "Controller.java";
+        }
+        return null;
+    }
+
+    /**
+     * Converts a package name string (e.g., "org.miaixz.bus") into a URL path string (e.g., "org/miaixz/bus/").
+     *
+     * @param url The package name.
+     * @return The corresponding path string.
+     */
+    private static String pageToUrl(String url) {
+        return url.replace(Symbol.DOT, Symbol.SLASH) + Symbol.SLASH;
     }
 
 }

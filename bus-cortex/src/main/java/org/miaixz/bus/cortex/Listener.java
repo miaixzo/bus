@@ -29,13 +29,6 @@ package org.miaixz.bus.cortex;
 public interface Listener<C extends Change<?>> {
 
     /**
-     * Handles one change notification.
-     *
-     * @param event change notification to consume
-     */
-    void onEvent(C event);
-
-    /**
      * Handles one listener failure while preserving the original event context.
      *
      * @param event watched event that triggered the failure
@@ -43,5 +36,12 @@ public interface Listener<C extends Change<?>> {
      */
     default void onError(C event, Exception error) {
     }
+
+    /**
+     * Handles one change notification.
+     *
+     * @param event change notification to consume
+     */
+    void onEvent(C event);
 
 }

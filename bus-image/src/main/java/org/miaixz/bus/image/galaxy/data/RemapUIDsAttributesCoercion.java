@@ -53,18 +53,6 @@ public class RemapUIDsAttributesCoercion implements AttributesCoercion {
     }
 
     /**
-     * Executes the remap uid operation.
-     *
-     * @param uid the uid.
-     * @return the operation result.
-     */
-    @Override
-    public String remapUID(String uid) {
-        String remappedUID = uidMap != null ? Builder.maskNull(uidMap.get(uid), uid) : uid;
-        return next != null ? next.remapUID(remappedUID) : remappedUID;
-    }
-
-    /**
      * Executes the coerce operation.
      *
      * @param attrs    the attrs.
@@ -77,6 +65,18 @@ public class RemapUIDsAttributesCoercion implements AttributesCoercion {
             UID.remapUID(attrs, uidMap);
         if (next != null)
             next.coerce(attrs, modified);
+    }
+
+    /**
+     * Executes the remap uid operation.
+     *
+     * @param uid the uid.
+     * @return the operation result.
+     */
+    @Override
+    public String remapUID(String uid) {
+        String remappedUID = uidMap != null ? Builder.maskNull(uidMap.get(uid), uid) : uid;
+        return next != null ? next.remapUID(remappedUID) : remappedUID;
     }
 
 }

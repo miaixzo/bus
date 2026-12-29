@@ -52,6 +52,69 @@ public class Resolver extends Converter {
     }
 
     /**
+     * Normalizes a date string. By default, it processes date-time formats separated by spaces, where the part before
+     * the space is the date and after is the time. Replaces the following characters with "-":
+     *
+     * <pre>
+     * "."
+     * "/"
+     * "年" (year)
+     * "月" (month)
+     * </pre>
+     * <p>
+     * Removes the following characters:
+     *
+     * <pre>
+     * "日" (day)
+     * </pre>
+     * <p>
+     * Replaces the following characters with ":":
+     *
+     * <pre>
+     * "时" (hour)
+     * "分" (minute)
+     * "秒" (second)
+     * </pre>
+     * <p>
+     * Removes the trailing ":" if it exists (when milliseconds are not present).
+     *
+     * @param date The date-time string.
+     * @return The normalized date string.
+     */
+    public static String normalize(final CharSequence date) {
+        if (StringKit.isBlank(date)) {
+            return StringKit.toString(date);
+        }
+
+        // Process date and time separately
+        final List<String> dateAndTime = CharsBacker.splitTrim(date, Symbol.SPACE);
+        final int size = dateAndTime.size();
+        if (size < 1 || size > 2) {
+            // Not a format that can be standardized
+            return StringKit.toString(date);
+        }
+
+        final StringBuilder builder = StringKit.builder();
+
+        // Date part (replace "\", "/", ".", "年", "月" with "-")
+        String datePart = dateAndTime.get(0).replaceAll("[/.年月]", Symbol.MINUS);
+        datePart = StringKit.removeSuffix(datePart, "日");
+        builder.append(datePart);
+
+        // Time part
+        if (size == 2) {
+            builder.append(Symbol.C_SPACE);
+            String timePart = dateAndTime.get(1).replaceAll("[时分秒]", Symbol.COLON);
+            timePart = StringKit.removeSuffix(timePart, Symbol.COLON);
+            // Replace comma in ISO8601 with dot
+            timePart = timePart.replace(Symbol.C_COMMA, Symbol.C_DOT);
+            builder.append(timePart);
+        }
+
+        return builder.toString();
+    }
+
+    /**
      * Converts a date string to a {@link DateTime} object. Supported formats include:
      * <ol>
      * <li>yyyy-MM-dd HH:mm:ss</li>
@@ -172,6 +235,49 @@ public class Resolver extends Converter {
     }
 
     /**
+     * Parses a date string into a {@link LocalDate} object.
+     *
+     * @param date   The date string.
+     * @param format The date format, e.g., "yyyy-MM-dd".
+     * @return The {@link LocalDate} object.
+     */
+    public static LocalDate parseDate(final CharSequence date, final String format) {
+        if (StringKit.isBlank(date)) {
+            return null;
+        }
+        return parseDate(date, DateTimeFormatter.ofPattern(format));
+    }
+
+    /**
+     * Parses a date-time string into a {@link LocalDate} object. Supports date formats only.
+     *
+     * @param date      The date-time string.
+     * @param formatter The date formatter; predefined formats can be found in {@link DateTimeFormatter}.
+     * @return The {@link LocalDate} object.
+     */
+    public static LocalDate parseDate(final CharSequence date, final DateTimeFormatter formatter) {
+        if (StringKit.isBlank(date)) {
+            return null;
+        }
+        if (null == formatter) {
+            return LocalDate.parse(date);
+        }
+
+        return ofDate(formatter.parse(date));
+    }
+
+    /**
+     * Parses a date-time string into a {@link LocalDate} object. Only supports "yyyy-MM-dd'T'HH:mm:ss" format, e.g.,
+     * "2007-12-03T10:15:30".
+     *
+     * @param date The date-time string.
+     * @return The {@link LocalDate} object.
+     */
+    public static LocalDate parseDateByISO(final CharSequence date) {
+        return parseDate(date, (DateTimeFormatter) null);
+    }
+
+    /**
      * Parses a date-time string into a {@link LocalDateTime} object.
      *
      * @param date   The date-time string.
@@ -227,49 +333,6 @@ public class Resolver extends Converter {
     }
 
     /**
-     * Parses a date string into a {@link LocalDate} object.
-     *
-     * @param date   The date string.
-     * @param format The date format, e.g., "yyyy-MM-dd".
-     * @return The {@link LocalDate} object.
-     */
-    public static LocalDate parseDate(final CharSequence date, final String format) {
-        if (StringKit.isBlank(date)) {
-            return null;
-        }
-        return parseDate(date, DateTimeFormatter.ofPattern(format));
-    }
-
-    /**
-     * Parses a date-time string into a {@link LocalDate} object. Supports date formats only.
-     *
-     * @param date      The date-time string.
-     * @param formatter The date formatter; predefined formats can be found in {@link DateTimeFormatter}.
-     * @return The {@link LocalDate} object.
-     */
-    public static LocalDate parseDate(final CharSequence date, final DateTimeFormatter formatter) {
-        if (StringKit.isBlank(date)) {
-            return null;
-        }
-        if (null == formatter) {
-            return LocalDate.parse(date);
-        }
-
-        return ofDate(formatter.parse(date));
-    }
-
-    /**
-     * Parses a date-time string into a {@link LocalDate} object. Only supports "yyyy-MM-dd'T'HH:mm:ss" format, e.g.,
-     * "2007-12-03T10:15:30".
-     *
-     * @param date The date-time string.
-     * @return The {@link LocalDate} object.
-     */
-    public static LocalDate parseDateByISO(final CharSequence date) {
-        return parseDate(date, (DateTimeFormatter) null);
-    }
-
-    /**
      * Parses a date-time string into a {@link LocalDateTime} object. Supports:
      * <ul>
      * <li>{@link DateTimeFormatter#ISO_LOCAL_DATE_TIME} "yyyy-MM-dd'T'HH:mm:ss" format, e.g.,
@@ -286,69 +349,6 @@ public class Resolver extends Converter {
         } else {
             return parseTime(date, Formatter.NORM_DATETIME_FORMATTER);
         }
-    }
-
-    /**
-     * Normalizes a date string. By default, it processes date-time formats separated by spaces, where the part before
-     * the space is the date and after is the time. Replaces the following characters with "-":
-     *
-     * <pre>
-     * "."
-     * "/"
-     * "年" (year)
-     * "月" (month)
-     * </pre>
-     * <p>
-     * Removes the following characters:
-     *
-     * <pre>
-     * "日" (day)
-     * </pre>
-     * <p>
-     * Replaces the following characters with ":":
-     *
-     * <pre>
-     * "时" (hour)
-     * "分" (minute)
-     * "秒" (second)
-     * </pre>
-     * <p>
-     * Removes the trailing ":" if it exists (when milliseconds are not present).
-     *
-     * @param date The date-time string.
-     * @return The normalized date string.
-     */
-    public static String normalize(final CharSequence date) {
-        if (StringKit.isBlank(date)) {
-            return StringKit.toString(date);
-        }
-
-        // Process date and time separately
-        final List<String> dateAndTime = CharsBacker.splitTrim(date, Symbol.SPACE);
-        final int size = dateAndTime.size();
-        if (size < 1 || size > 2) {
-            // Not a format that can be standardized
-            return StringKit.toString(date);
-        }
-
-        final StringBuilder builder = StringKit.builder();
-
-        // Date part (replace "\", "/", ".", "年", "月" with "-")
-        String datePart = dateAndTime.get(0).replaceAll("[/.年月]", Symbol.MINUS);
-        datePart = StringKit.removeSuffix(datePart, "日");
-        builder.append(datePart);
-
-        // Time part
-        if (size == 2) {
-            builder.append(Symbol.C_SPACE);
-            String timePart = dateAndTime.get(1).replaceAll("[时分秒]", Symbol.COLON);
-            timePart = StringKit.removeSuffix(timePart, Symbol.COLON);
-            // Replace comma in ISO8601 with dot
-            timePart = timePart.replace(Symbol.C_COMMA, Symbol.C_DOT);
-            builder.append(timePart);
-        }
-
-        return builder.toString();
     }
 
 }

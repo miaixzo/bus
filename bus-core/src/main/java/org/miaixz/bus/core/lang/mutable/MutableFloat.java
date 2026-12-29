@@ -75,128 +75,15 @@ public class MutableFloat extends Number implements Comparable<MutableFloat>, Mu
     }
 
     /**
-     * Gets the value.
+     * Compares this {@code MutableFloat} object with the specified {@code MutableFloat} object.
      *
-     * @return the value
+     * @param other The other {@code MutableFloat} object to compare against.
+     * @return 0 if the values are equal, a negative integer if this value is less than the other value, or a positive
+     *         integer if this value is greater than the other value.
      */
     @Override
-    public Float get() {
-        return this.value;
-    }
-
-    /**
-     * Sets the value.
-     *
-     * @param value The new value.
-     */
-    public void set(final float value) {
-        this.value = value;
-    }
-
-    /**
-     * Set method.
-     *
-     * @param value replacement value
-     */
-    @Override
-    public void set(final Number value) {
-        this.value = value.floatValue();
-    }
-
-    /**
-     * Increments the value by one.
-     *
-     * @return This MutableFloat instance.
-     */
-    public MutableFloat increment() {
-        value++;
-        return this;
-    }
-
-    /**
-     * Decrements the value by one.
-     *
-     * @return This MutableFloat instance.
-     */
-    public MutableFloat decrement() {
-        value--;
-        return this;
-    }
-
-    /**
-     * Adds the specified value to this MutableFloat.
-     *
-     * @param operand The value to add.
-     * @return This MutableFloat instance.
-     */
-    public MutableFloat add(final float operand) {
-        this.value += operand;
-        return this;
-    }
-
-    /**
-     * Adds the value of the specified Number to this MutableFloat.
-     *
-     * @param operand The value to add, must not be null.
-     * @return This MutableFloat instance.
-     * @throws NullPointerException if the operand is null.
-     */
-    public MutableFloat add(final Number operand) {
-        this.value += operand.floatValue();
-        return this;
-    }
-
-    /**
-     * Subtracts the specified value from this MutableFloat.
-     *
-     * @param operand The value to subtract.
-     * @return This MutableFloat instance.
-     */
-    public MutableFloat subtract(final float operand) {
-        this.value -= operand;
-        return this;
-    }
-
-    /**
-     * Subtracts the value of the specified Number from this MutableFloat.
-     *
-     * @param operand The value to subtract, must not be null.
-     * @return This MutableFloat instance.
-     * @throws NullPointerException if the operand is null.
-     */
-    public MutableFloat subtract(final Number operand) {
-        this.value -= operand.floatValue();
-        return this;
-    }
-
-    /**
-     * Returns the value of this MutableFloat as an {@code int}.
-     *
-     * @return The numeric value represented by this object after conversion to type {@code int}.
-     */
-    @Override
-    public int intValue() {
-        return (int) value;
-    }
-
-    /**
-     * Returns the value of this MutableFloat as a {@code long}.
-     *
-     * @return The numeric value represented by this object after conversion to type {@code long}.
-     */
-    @Override
-    public long longValue() {
-        return (long) value;
-    }
-
-    /**
-     * Returns the value of this MutableFloat as a {@code float}.
-     *
-     * @return The numeric value represented by this object after conversion to type {@code float}.
-     */
-    @Override
-    public float floatValue() {
-        return value;
+    public int compareTo(final MutableFloat other) {
+        return CompareKit.compare(this.value, other.value);
     }
 
     /**
@@ -230,6 +117,26 @@ public class MutableFloat extends Number implements Comparable<MutableFloat>, Mu
     }
 
     /**
+     * Returns the value of this MutableFloat as a {@code float}.
+     *
+     * @return The numeric value represented by this object after conversion to type {@code float}.
+     */
+    @Override
+    public float floatValue() {
+        return value;
+    }
+
+    /**
+     * Gets the value.
+     *
+     * @return the value
+     */
+    @Override
+    public Float get() {
+        return this.value;
+    }
+
+    /**
      * Returns the hash code for this MutableFloat.
      *
      * @return The hash code based on the current value.
@@ -240,15 +147,33 @@ public class MutableFloat extends Number implements Comparable<MutableFloat>, Mu
     }
 
     /**
-     * Compares this {@code MutableFloat} object with the specified {@code MutableFloat} object.
+     * Returns the value of this MutableFloat as an {@code int}.
      *
-     * @param other The other {@code MutableFloat} object to compare against.
-     * @return 0 if the values are equal, a negative integer if this value is less than the other value, or a positive
-     *         integer if this value is greater than the other value.
+     * @return The numeric value represented by this object after conversion to type {@code int}.
      */
     @Override
-    public int compareTo(final MutableFloat other) {
-        return CompareKit.compare(this.value, other.value);
+    public int intValue() {
+        return (int) value;
+    }
+
+    /**
+     * Returns the value of this MutableFloat as a {@code long}.
+     *
+     * @return The numeric value represented by this object after conversion to type {@code long}.
+     */
+    @Override
+    public long longValue() {
+        return (long) value;
+    }
+
+    /**
+     * Set method.
+     *
+     * @param value replacement value
+     */
+    @Override
+    public void set(final Number value) {
+        this.value = value.floatValue();
     }
 
     /**
@@ -259,6 +184,81 @@ public class MutableFloat extends Number implements Comparable<MutableFloat>, Mu
     @Override
     public String toString() {
         return String.valueOf(value);
+    }
+
+    /**
+     * Adds the specified value to this MutableFloat.
+     *
+     * @param operand The value to add.
+     * @return This MutableFloat instance.
+     */
+    public MutableFloat add(final float operand) {
+        this.value += operand;
+        return this;
+    }
+
+    /**
+     * Adds the value of the specified Number to this MutableFloat.
+     *
+     * @param operand The value to add, must not be null.
+     * @return This MutableFloat instance.
+     * @throws NullPointerException if the operand is null.
+     */
+    public MutableFloat add(final Number operand) {
+        this.value += operand.floatValue();
+        return this;
+    }
+
+    /**
+     * Decrements the value by one.
+     *
+     * @return This MutableFloat instance.
+     */
+    public MutableFloat decrement() {
+        value--;
+        return this;
+    }
+
+    /**
+     * Increments the value by one.
+     *
+     * @return This MutableFloat instance.
+     */
+    public MutableFloat increment() {
+        value++;
+        return this;
+    }
+
+    /**
+     * Sets the value.
+     *
+     * @param value The new value.
+     */
+    public void set(final float value) {
+        this.value = value;
+    }
+
+    /**
+     * Subtracts the specified value from this MutableFloat.
+     *
+     * @param operand The value to subtract.
+     * @return This MutableFloat instance.
+     */
+    public MutableFloat subtract(final float operand) {
+        this.value -= operand;
+        return this;
+    }
+
+    /**
+     * Subtracts the value of the specified Number from this MutableFloat.
+     *
+     * @param operand The value to subtract, must not be null.
+     * @return This MutableFloat instance.
+     * @throws NullPointerException if the operand is null.
+     */
+    public MutableFloat subtract(final Number operand) {
+        this.value -= operand.floatValue();
+        return this;
     }
 
 }

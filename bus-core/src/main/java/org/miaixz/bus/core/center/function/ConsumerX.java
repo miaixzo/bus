@@ -37,6 +37,48 @@ import org.miaixz.bus.core.xyz.ExceptionKit;
 public interface ConsumerX<T> extends Consumer<T>, Serializable {
 
     /**
+     * Performs this operation on the given argument, handling checked exceptions by wrapping them in a
+     * {@link RuntimeException}.
+     *
+     * @param t The input argument.
+     * @throws RuntimeException A wrapped runtime exception if a checked exception occurs.
+     */
+    @Override
+    default void accept(final T t) {
+        try {
+            accepting(t);
+        } catch (final Throwable e) {
+            throw ExceptionKit.wrapRuntime(e);
+        }
+    }
+
+    /**
+     * Performs this operation on the given argument, potentially throwing an exception.
+     *
+     * @param t The input argument.
+     * @throws Throwable Any throwable exception that might occur during the operation.
+     */
+    void accepting(T t) throws Throwable;
+
+    /**
+     * Returns a composed {@code ConsumerX} that performs, in sequence, this operation followed by the {@code after}
+     * operation. If performing either operation throws an exception, it is relayed to the caller of the composed
+     * operation. If performing this operation throws an exception, the {@code after} operation will not be performed.
+     *
+     * @param after The operation to perform after this operation.
+     * @return A composed {@code ConsumerX} that performs in sequence this operation followed by the {@code after}
+     *         operation.
+     * @throws NullPointerException If {@code after} is {@code null}.
+     */
+    default ConsumerX<T> andThen(final ConsumerX<? super T> after) {
+        Objects.requireNonNull(after);
+        return (final T t) -> {
+            accept(t);
+            after.accept(t);
+        };
+    }
+
+    /**
      * Combines multiple {@code ConsumerX} instances to be executed in sequence.
      *
      * @param consumers An array of {@code ConsumerX} instances to combine.
@@ -57,48 +99,6 @@ public interface ConsumerX<T> extends Consumer<T>, Serializable {
      */
     static <T> ConsumerX<T> nothing() {
         return t -> {
-        };
-    }
-
-    /**
-     * Performs this operation on the given argument, potentially throwing an exception.
-     *
-     * @param t The input argument.
-     * @throws Throwable Any throwable exception that might occur during the operation.
-     */
-    void accepting(T t) throws Throwable;
-
-    /**
-     * Performs this operation on the given argument, handling checked exceptions by wrapping them in a
-     * {@link RuntimeException}.
-     *
-     * @param t The input argument.
-     * @throws RuntimeException A wrapped runtime exception if a checked exception occurs.
-     */
-    @Override
-    default void accept(final T t) {
-        try {
-            accepting(t);
-        } catch (final Throwable e) {
-            throw ExceptionKit.wrapRuntime(e);
-        }
-    }
-
-    /**
-     * Returns a composed {@code ConsumerX} that performs, in sequence, this operation followed by the {@code after}
-     * operation. If performing either operation throws an exception, it is relayed to the caller of the composed
-     * operation. If performing this operation throws an exception, the {@code after} operation will not be performed.
-     *
-     * @param after The operation to perform after this operation.
-     * @return A composed {@code ConsumerX} that performs in sequence this operation followed by the {@code after}
-     *         operation.
-     * @throws NullPointerException If {@code after} is {@code null}.
-     */
-    default ConsumerX<T> andThen(final ConsumerX<? super T> after) {
-        Objects.requireNonNull(after);
-        return (final T t) -> {
-            accept(t);
-            after.accept(t);
         };
     }
 

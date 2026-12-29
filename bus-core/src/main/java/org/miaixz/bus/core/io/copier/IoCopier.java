@@ -76,16 +76,6 @@ public abstract class IoCopier<S, T> {
     public abstract long copy(S source, T target);
 
     /**
-     * Calculates the buffer size, taking the minimum of the default buffer size and the target length.
-     *
-     * @param count The target length.
-     * @return The calculated buffer size.
-     */
-    protected int bufferSize(final long count) {
-        return (int) Math.min(this.bufferSize, count);
-    }
-
-    /**
      * Sets whether to flush after writing each buffer content.
      *
      * @param flushEveryBuffer {@code true} to flush after each buffer write, {@code false} otherwise.
@@ -94,6 +84,16 @@ public abstract class IoCopier<S, T> {
     public IoCopier<S, T> setFlushEveryBuffer(final boolean flushEveryBuffer) {
         this.flushEveryBuffer = flushEveryBuffer;
         return this;
+    }
+
+    /**
+     * Calculates the buffer size, taking the minimum of the default buffer size and the target length.
+     *
+     * @param count The target length.
+     * @return The calculated buffer size.
+     */
+    protected int bufferSize(final long count) {
+        return (int) Math.min(this.bufferSize, count);
     }
 
 }

@@ -105,104 +105,6 @@ public class MacUsbDevice extends AbstractUsbDevice {
     }
 
     /**
-     * Retrieves a list of USB devices connected to the system.
-     *
-     * @return A list of {@link UsbDevice} objects representing the USB devices.
-     */
-    private static List<UsbDevice> getUsbDevices() {
-        // Maps to store information using RegistryEntryID as the key
-        Map<Long, String> nameMap = new HashMap<>();
-        Map<Long, String> vendorMap = new HashMap<>();
-        Map<Long, String> vendorIdMap = new HashMap<>();
-        Map<Long, String> productIdMap = new HashMap<>();
-        Map<Long, String> serialMap = new HashMap<>();
-        Map<Long, List<Long>> hubMap = new HashMap<>();
-
-        Set<Long> usbControllers = new LinkedHashSet<>();
-        IORegistryEntry root = IOKitUtil.getRoot();
-        if (root == null) {
-            return Collections.emptyList();
-        }
-        // Iterate over children of root in the IOUSB plane. This does not include
-        // controllers so we have to check their parents
-        IOIterator iter = root.getChildIterator(IOUSB);
-        if (iter != null) {
-            // Define keys
-            CFStringRef locationIDKey = CFStringRef.createCFString("locationID");
-            CFStringRef ioPropertyMatchKey = CFStringRef.createCFString("IOPropertyMatch");
-
-            // Get the device directly under each controller
-            IORegistryEntry device = iter.next();
-            while (device != null) {
-                long id = 0L;
-                // The parent of this device in IOService plane is the controller
-                IORegistryEntry controller = device.getParentEntry(IOSERVICE);
-                if (controller != null) {
-                    // Unique global identifier for this controller
-                    id = controller.getRegistryEntryID();
-                    if (!usbControllers.contains(id)) {
-                        // Populate other data for the controller
-                        String controllerName = controller.getName();
-                        if (controllerName != null) {
-                            nameMap.put(id, controllerName);
-                        }
-                        // The only information we have in registry for this controller is
-                        // the locationID. Use that to search for matching PCI device to obtain
-                        // more information for the controller
-                        CFTypeRef ref = controller.createCFProperty(locationIDKey);
-                        if (ref != null) {
-                            getControllerIdByLocation(
-                                    id,
-                                    ref,
-                                    locationIDKey,
-                                    ioPropertyMatchKey,
-                                    vendorIdMap,
-                                    productIdMap);
-                            ref.release();
-                        }
-                    }
-                    controller.release();
-                }
-                usbControllers.add(id);
-
-                // Now recursively add this device and its children to the maps
-                // id is the coontroller ID and the first parent ID
-                addDeviceAndChildrenToMaps(
-                        device,
-                        id,
-                        nameMap,
-                        vendorMap,
-                        vendorIdMap,
-                        productIdMap,
-                        serialMap,
-                        hubMap);
-
-                device.release();
-                device = iter.next();
-            }
-            locationIDKey.release();
-            ioPropertyMatchKey.release();
-            iter.release();
-        }
-        root.release();
-
-        // Build tree and return
-        return usbControllers.stream()
-                .map(
-                        controller -> getDeviceAndChildren(
-                                controller,
-                                "0000",
-                                "0000",
-                                nameMap,
-                                vendorMap,
-                                vendorIdMap,
-                                productIdMap,
-                                serialMap,
-                                hubMap))
-                .collect(Collectors.toList());
-    }
-
-    /**
      * Recursively populates maps with information from a USB Device and its children.
      *
      * @param device       The device which, along with its children, should be added.
@@ -385,6 +287,104 @@ public class MacUsbDevice extends AbstractUsbDevice {
                 vendorMap.getOrDefault(registryEntryId, Normal.EMPTY), vendorId, productId,
                 serialMap.getOrDefault(registryEntryId, Normal.EMPTY), "0x" + Long.toHexString(registryEntryId),
                 usbDevices);
+    }
+
+    /**
+     * Retrieves a list of USB devices connected to the system.
+     *
+     * @return A list of {@link UsbDevice} objects representing the USB devices.
+     */
+    private static List<UsbDevice> getUsbDevices() {
+        // Maps to store information using RegistryEntryID as the key
+        Map<Long, String> nameMap = new HashMap<>();
+        Map<Long, String> vendorMap = new HashMap<>();
+        Map<Long, String> vendorIdMap = new HashMap<>();
+        Map<Long, String> productIdMap = new HashMap<>();
+        Map<Long, String> serialMap = new HashMap<>();
+        Map<Long, List<Long>> hubMap = new HashMap<>();
+
+        Set<Long> usbControllers = new LinkedHashSet<>();
+        IORegistryEntry root = IOKitUtil.getRoot();
+        if (root == null) {
+            return Collections.emptyList();
+        }
+        // Iterate over children of root in the IOUSB plane. This does not include
+        // controllers so we have to check their parents
+        IOIterator iter = root.getChildIterator(IOUSB);
+        if (iter != null) {
+            // Define keys
+            CFStringRef locationIDKey = CFStringRef.createCFString("locationID");
+            CFStringRef ioPropertyMatchKey = CFStringRef.createCFString("IOPropertyMatch");
+
+            // Get the device directly under each controller
+            IORegistryEntry device = iter.next();
+            while (device != null) {
+                long id = 0L;
+                // The parent of this device in IOService plane is the controller
+                IORegistryEntry controller = device.getParentEntry(IOSERVICE);
+                if (controller != null) {
+                    // Unique global identifier for this controller
+                    id = controller.getRegistryEntryID();
+                    if (!usbControllers.contains(id)) {
+                        // Populate other data for the controller
+                        String controllerName = controller.getName();
+                        if (controllerName != null) {
+                            nameMap.put(id, controllerName);
+                        }
+                        // The only information we have in registry for this controller is
+                        // the locationID. Use that to search for matching PCI device to obtain
+                        // more information for the controller
+                        CFTypeRef ref = controller.createCFProperty(locationIDKey);
+                        if (ref != null) {
+                            getControllerIdByLocation(
+                                    id,
+                                    ref,
+                                    locationIDKey,
+                                    ioPropertyMatchKey,
+                                    vendorIdMap,
+                                    productIdMap);
+                            ref.release();
+                        }
+                    }
+                    controller.release();
+                }
+                usbControllers.add(id);
+
+                // Now recursively add this device and its children to the maps
+                // id is the coontroller ID and the first parent ID
+                addDeviceAndChildrenToMaps(
+                        device,
+                        id,
+                        nameMap,
+                        vendorMap,
+                        vendorIdMap,
+                        productIdMap,
+                        serialMap,
+                        hubMap);
+
+                device.release();
+                device = iter.next();
+            }
+            locationIDKey.release();
+            ioPropertyMatchKey.release();
+            iter.release();
+        }
+        root.release();
+
+        // Build tree and return
+        return usbControllers.stream()
+                .map(
+                        controller -> getDeviceAndChildren(
+                                controller,
+                                "0000",
+                                "0000",
+                                nameMap,
+                                vendorMap,
+                                vendorIdMap,
+                                productIdMap,
+                                serialMap,
+                                hubMap))
+                .collect(Collectors.toList());
     }
 
 }

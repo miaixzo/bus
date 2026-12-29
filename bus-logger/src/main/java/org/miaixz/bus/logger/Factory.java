@@ -36,22 +36,6 @@ public interface Factory {
     String getName();
 
     /**
-     * Creates a new logger instance with the specified name.
-     *
-     * @param name the name of the logger.
-     * @return a new {@link Provider} instance.
-     */
-    Provider of(String name);
-
-    /**
-     * Creates a new logger instance for the specified class.
-     *
-     * @param clazz the class for which to create the logger.
-     * @return a new {@link Provider} instance.
-     */
-    Provider of(Class<?> clazz);
-
-    /**
      * Gets a singleton logger instance with the specified name.
      *
      * @param name the name of the logger.
@@ -70,5 +54,21 @@ public interface Factory {
     default Provider getProvider(final Class<?> clazz) {
         return Instances.get(getName() + clazz.getName(), () -> of(clazz));
     }
+
+    /**
+     * Creates a new logger instance with the specified name.
+     *
+     * @param name the name of the logger.
+     * @return a new {@link Provider} instance.
+     */
+    Provider of(String name);
+
+    /**
+     * Creates a new logger instance for the specified class.
+     *
+     * @param clazz the class for which to create the logger.
+     * @return a new {@link Provider} instance.
+     */
+    Provider of(Class<?> clazz);
 
 }

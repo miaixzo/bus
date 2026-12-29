@@ -45,25 +45,134 @@ import org.miaixz.bus.health.unix.shared.driver.Xwininfo;
 public interface OperatingSystem {
 
     /**
+     * Reports updates known to the system package manager without refreshing package indexes. A result with no updates
+     * and a zero timestamp can mean that the query failed or is unsupported.
+     *
+     * @return the cached package updates on Linux, FreeBSD and Solaris, or {@link AvailableUpdates#NONE}
+     */
+    default AvailableUpdates getAvailableUpdates() {
+        return AvailableUpdates.NONE;
+    }
+
+    /**
+     * Gets the bitness (32 or 64) of the operating system.
+     *
+     * @return The number of bits supported by the operating system.
+     */
+    int getBitness();
+
+    /**
+     * Retrieves cgroup information for the current process.
+     * <p>
+     * Linux returns cgroup resource limits and usage metrics when available. Other platforms return a default instance
+     * where {@link CgroupInfo#isContainerized()} returns {@code false}.
+     *
+     * @return A {@link CgroupInfo} object representing cgroup information.
+     */
+    default CgroupInfo getCgroupInfo() {
+        return new CgroupInfo() {
+        };
+    }
+
+    /**
+     * Gets currently running child processes of provided parent PID, optionally filtering, sorting, and limited to the
+     * top "N".
+     *
+     * @param parentPid The Process ID whose children to list.
+     * @param filter    An optional {@link PredicateX} limiting the results to the specified filter. Some common
+     *                  predicates are available in {@link ProcessSorting}. May be {@code null} for no filtering.
+     * @param sort      An optional {@link Comparator} specifying the sorting order. Some common comparators are
+     *                  available in {@link ProcessSorting}. May be {@code null} for no sorting.
+     * @param limit     Max number of results to return, or 0 to return all results
+     * @return A list of {@link org.miaixz.bus.health.builtin.software.OSProcess} objects representing the currently
+     *         running child processes of the provided PID, optionally filtered, sorted, and limited to the specified
+     *         number.
+     *         <p>
+     *         The list may contain processes with a state of {@link OSProcess.State#INVALID} if a process terminates
+     *         during iteration.
+     */
+    List<OSProcess> getChildProcesses(
+            int parentPid,
+            PredicateX<OSProcess> filter,
+            Comparator<OSProcess> sort,
+            int limit);
+
+    /**
+     * Gets the current process.
+     * <p>
+     * The current process exists by definition. If the platform query fails to return it, this method returns a minimal
+     * stand-in reporting the current process ID and a running state. The same stand-in is returned without a query when
+     * {@link #getProcessId()} cannot determine the process ID.
+     *
+     * @return the current process, never {@code null}
+     */
+    default OSProcess getCurrentProcess() {
+        int pid = getProcessId();
+        // An unknown PID is 0, which can identify a real kernel or idle process on some platforms.
+        OSProcess process = pid > Normal._0 ? getProcess(pid) : null;
+        return process == null ? new CurrentProcessStub(pid) : process;
+    }
+
+    /**
+     * Makes a best effort to get the current thread. May not be useful in a multithreaded environment. The thread
+     * returned may have been short-lived and no longer exist.
+     * <p>
+     * On macOS, returns the oldest thread in the calling process.
+     *
+     * @return the current thread if known; an invalid thread otherwise.
+     */
+    OSThread getCurrentThread();
+
+    /**
+     * Gets currently running processes of provided parent PID's descendants, including their children, the children's
+     * children, etc., optionally filtering, sorting, and limited to the top "N".
+     *
+     * @param parentPid The Process ID whose children to list.
+     * @param filter    An optional {@link PredicateX} limiting the results to the specified filter. Some common
+     *                  predicates are available in {@link ProcessSorting}. May be {@code null} for no filtering.
+     * @param sort      An optional {@link Comparator} specifying the sorting order. Some common comparators are
+     *                  available in {@link ProcessSorting}. May be {@code null} for no sorting.
+     * @param limit     Max number of results to return, or 0 to return all results
+     * @return A list of {@link org.miaixz.bus.health.builtin.software.OSProcess} objects representing the currently
+     *         running descendant processes of the provided PID, optionally filtered, sorted, and limited to the
+     *         specified number.
+     *         <p>
+     *         The list may contain processes with a state of {@link OSProcess.State#INVALID} if a process terminates
+     *         during iteration.
+     */
+    List<OSProcess> getDescendantProcesses(
+            int parentPid,
+            PredicateX<OSProcess> filter,
+            Comparator<OSProcess> sort,
+            int limit);
+
+    /**
+     * Gets windows on the operating system's GUI desktop.
+     * <p>
+     * On Unix-like systems, reports X11 windows only, which may be limited to the current display and will not report
+     * windows used by other window managers.
+     * <p>
+     * While not a guarantee, a best effort is made to return windows in foreground-to-background order. This ordering
+     * may be used along with {@link OSDesktopWindow#getOrder()} to (probably) determine the frontmost window.
+     *
+     * @param visibleOnly Whether to restrict the list to only windows visible to the user.
+     *                    <p>
+     *                    This is a best effort attempt at a reasonable definition of visibility. Visible windows may be
+     *                    completely transparent.
+     * @return A list of {@link OSDesktopWindow} objects representing the desktop windows.
+     */
+    default List<OSDesktopWindow> getDesktopWindows(boolean visibleOnly) {
+        // Default X11 implementation for Unix-like operating systems.
+        // Overridden on Windows and macOS
+        return Xwininfo.queryXWindows(visibleOnly);
+    }
+
+    /**
      * Get the Operating System family.
      *
      * @return the family
      */
     String getFamily();
-
-    /**
-     * Get the Operating System manufacturer.
-     *
-     * @return the manufacturer
-     */
-    String getManufacturer();
-
-    /**
-     * Get Operating System version information.
-     *
-     * @return version information
-     */
-    OSVersionInfo getVersionInfo();
 
     /**
      * Instantiates a {@link FileSystem} object.
@@ -73,11 +182,52 @@ public interface OperatingSystem {
     FileSystem getFileSystem();
 
     /**
+     * Retrieves a list of installed applications on the system.
+     * <p>
+     * This method is implemented per OS. If the OS does not support this feature, it returns an empty list.
+     *
+     * @return A list of installed applications or an empty list if unsupported.
+     */
+    default List<ApplicationInfo> getInstalledApplications() {
+        return Collections.emptyList();
+    }
+
+    /**
      * Instantiates a {@link InternetProtocolStats} object.
      *
      * @return a {@link InternetProtocolStats} object.
      */
     InternetProtocolStats getInternetProtocolStats();
+
+    /**
+     * Get the Operating System manufacturer.
+     *
+     * @return the manufacturer
+     */
+    String getManufacturer();
+
+    /**
+     * Instantiates a {@link NetworkParams} object.
+     *
+     * @return A {@link NetworkParams} object.
+     */
+    NetworkParams getNetworkParams();
+
+    /**
+     * Gets information on a currently running process.
+     *
+     * @param pid A process ID
+     * @return An {@link org.miaixz.bus.health.builtin.software.OSProcess} object for the specified process id if it is
+     *         running; null otherwise
+     */
+    OSProcess getProcess(int pid);
+
+    /**
+     * Get the number of processes currently running.
+     *
+     * @return The number of processes running
+     */
+    int getProcessCount();
 
     /**
      * Gets currently running processes. No order is guaranteed.
@@ -120,153 +270,11 @@ public interface OperatingSystem {
     }
 
     /**
-     * Gets information on a currently running process.
-     *
-     * @param pid A process ID
-     * @return An {@link org.miaixz.bus.health.builtin.software.OSProcess} object for the specified process id if it is
-     *         running; null otherwise
-     */
-    OSProcess getProcess(int pid);
-
-    /**
-     * Gets currently running child processes of provided parent PID, optionally filtering, sorting, and limited to the
-     * top "N".
-     *
-     * @param parentPid The Process ID whose children to list.
-     * @param filter    An optional {@link PredicateX} limiting the results to the specified filter. Some common
-     *                  predicates are available in {@link ProcessSorting}. May be {@code null} for no filtering.
-     * @param sort      An optional {@link Comparator} specifying the sorting order. Some common comparators are
-     *                  available in {@link ProcessSorting}. May be {@code null} for no sorting.
-     * @param limit     Max number of results to return, or 0 to return all results
-     * @return A list of {@link org.miaixz.bus.health.builtin.software.OSProcess} objects representing the currently
-     *         running child processes of the provided PID, optionally filtered, sorted, and limited to the specified
-     *         number.
-     *         <p>
-     *         The list may contain processes with a state of {@link OSProcess.State#INVALID} if a process terminates
-     *         during iteration.
-     */
-    List<OSProcess> getChildProcesses(
-            int parentPid,
-            PredicateX<OSProcess> filter,
-            Comparator<OSProcess> sort,
-            int limit);
-
-    /**
-     * Gets currently running processes of provided parent PID's descendants, including their children, the children's
-     * children, etc., optionally filtering, sorting, and limited to the top "N".
-     *
-     * @param parentPid The Process ID whose children to list.
-     * @param filter    An optional {@link PredicateX} limiting the results to the specified filter. Some common
-     *                  predicates are available in {@link ProcessSorting}. May be {@code null} for no filtering.
-     * @param sort      An optional {@link Comparator} specifying the sorting order. Some common comparators are
-     *                  available in {@link ProcessSorting}. May be {@code null} for no sorting.
-     * @param limit     Max number of results to return, or 0 to return all results
-     * @return A list of {@link org.miaixz.bus.health.builtin.software.OSProcess} objects representing the currently
-     *         running descendant processes of the provided PID, optionally filtered, sorted, and limited to the
-     *         specified number.
-     *         <p>
-     *         The list may contain processes with a state of {@link OSProcess.State#INVALID} if a process terminates
-     *         during iteration.
-     */
-    List<OSProcess> getDescendantProcesses(
-            int parentPid,
-            PredicateX<OSProcess> filter,
-            Comparator<OSProcess> sort,
-            int limit);
-
-    /**
      * Gets the current process ID (PID).
      *
      * @return the process ID of the current process if known, or 0 otherwise
      */
     int getProcessId();
-
-    /**
-     * Gets the current process.
-     * <p>
-     * The current process exists by definition. If the platform query fails to return it, this method returns a minimal
-     * stand-in reporting the current process ID and a running state. The same stand-in is returned without a query when
-     * {@link #getProcessId()} cannot determine the process ID.
-     *
-     * @return the current process, never {@code null}
-     */
-    default OSProcess getCurrentProcess() {
-        int pid = getProcessId();
-        // An unknown PID is 0, which can identify a real kernel or idle process on some platforms.
-        OSProcess process = pid > Normal._0 ? getProcess(pid) : null;
-        return process == null ? new CurrentProcessStub(pid) : process;
-    }
-
-    /**
-     * Get the number of processes currently running.
-     *
-     * @return The number of processes running
-     */
-    int getProcessCount();
-
-    /**
-     * Makes a best effort to get the current thread ID (TID). May not be useful in a multithreaded environment. The
-     * thread ID returned may have been short-lived and no longer exist.
-     * <p>
-     * Thread IDs on macOS are not correlated with any other Operating System output.
-     *
-     * @return the Thread ID of the current thread if known, 0 otherwise.
-     */
-    int getThreadId();
-
-    /**
-     * Makes a best effort to get the current thread. May not be useful in a multithreaded environment. The thread
-     * returned may have been short-lived and no longer exist.
-     * <p>
-     * On macOS, returns the oldest thread in the calling process.
-     *
-     * @return the current thread if known; an invalid thread otherwise.
-     */
-    OSThread getCurrentThread();
-
-    /**
-     * Get the number of threads currently running.
-     *
-     * @return The number of threads running
-     */
-    int getThreadCount();
-
-    /**
-     * Gets the bitness (32 or 64) of the operating system.
-     *
-     * @return The number of bits supported by the operating system.
-     */
-    int getBitness();
-
-    /**
-     * Get the System up time (time since boot).
-     *
-     * @return Number of seconds since boot.
-     */
-    long getSystemUptime();
-
-    /**
-     * Get Unix time of boot.
-     *
-     * @return The approximate time at which the system booted, in seconds since the Unix epoch.
-     */
-    long getSystemBootTime();
-
-    /**
-     * Determine whether the current process has elevated permissions such as sudo / Administrator.
-     *
-     * @return True if this process has elevated permissions
-     */
-    default boolean isElevated() {
-        return IdGroup.isElevated();
-    }
-
-    /**
-     * Instantiates a {@link NetworkParams} object.
-     *
-     * @return A {@link NetworkParams} object.
-     */
-    NetworkParams getNetworkParams();
 
     /**
      * Gets the all services on the system. The definition of what is a service is platform-dependent.
@@ -296,58 +304,50 @@ public interface OperatingSystem {
     }
 
     /**
-     * Gets windows on the operating system's GUI desktop.
-     * <p>
-     * On Unix-like systems, reports X11 windows only, which may be limited to the current display and will not report
-     * windows used by other window managers.
-     * <p>
-     * While not a guarantee, a best effort is made to return windows in foreground-to-background order. This ordering
-     * may be used along with {@link OSDesktopWindow#getOrder()} to (probably) determine the frontmost window.
+     * Get Unix time of boot.
      *
-     * @param visibleOnly Whether to restrict the list to only windows visible to the user.
-     *                    <p>
-     *                    This is a best effort attempt at a reasonable definition of visibility. Visible windows may be
-     *                    completely transparent.
-     * @return A list of {@link OSDesktopWindow} objects representing the desktop windows.
+     * @return The approximate time at which the system booted, in seconds since the Unix epoch.
      */
-    default List<OSDesktopWindow> getDesktopWindows(boolean visibleOnly) {
-        // Default X11 implementation for Unix-like operating systems.
-        // Overridden on Windows and macOS
-        return Xwininfo.queryXWindows(visibleOnly);
-    }
+    long getSystemBootTime();
 
     /**
-     * Retrieves a list of installed applications on the system.
-     * <p>
-     * This method is implemented per OS. If the OS does not support this feature, it returns an empty list.
+     * Get the System up time (time since boot).
      *
-     * @return A list of installed applications or an empty list if unsupported.
+     * @return Number of seconds since boot.
      */
-    default List<ApplicationInfo> getInstalledApplications() {
-        return Collections.emptyList();
-    }
+    long getSystemUptime();
 
     /**
-     * Reports updates known to the system package manager without refreshing package indexes. A result with no updates
-     * and a zero timestamp can mean that the query failed or is unsupported.
+     * Get the number of threads currently running.
      *
-     * @return the cached package updates on Linux, FreeBSD and Solaris, or {@link AvailableUpdates#NONE}
+     * @return The number of threads running
      */
-    default AvailableUpdates getAvailableUpdates() {
-        return AvailableUpdates.NONE;
-    }
+    int getThreadCount();
 
     /**
-     * Retrieves cgroup information for the current process.
+     * Makes a best effort to get the current thread ID (TID). May not be useful in a multithreaded environment. The
+     * thread ID returned may have been short-lived and no longer exist.
      * <p>
-     * Linux returns cgroup resource limits and usage metrics when available. Other platforms return a default instance
-     * where {@link CgroupInfo#isContainerized()} returns {@code false}.
+     * Thread IDs on macOS are not correlated with any other Operating System output.
      *
-     * @return A {@link CgroupInfo} object representing cgroup information.
+     * @return the Thread ID of the current thread if known, 0 otherwise.
      */
-    default CgroupInfo getCgroupInfo() {
-        return new CgroupInfo() {
-        };
+    int getThreadId();
+
+    /**
+     * Get Operating System version information.
+     *
+     * @return version information
+     */
+    OSVersionInfo getVersionInfo();
+
+    /**
+     * Determine whether the current process has elevated permissions such as sudo / Administrator.
+     *
+     * @return True if this process has elevated permissions
+     */
+    default boolean isElevated() {
+        return IdGroup.isElevated();
     }
 
     /**
@@ -508,12 +508,12 @@ public interface OperatingSystem {
         }
 
         /**
-         * Gets the operating system version.
+         * Gets the operating system build number.
          *
-         * @return The version, if any. May be {@code null}.
+         * @return The build number, if any. May be {@code null}.
          */
-        public String getVersion() {
-            return version;
+        public String getBuildNumber() {
+            return buildNumber;
         }
 
         /**
@@ -526,12 +526,12 @@ public interface OperatingSystem {
         }
 
         /**
-         * Gets the operating system build number.
+         * Gets the operating system version.
          *
-         * @return The build number, if any. May be {@code null}.
+         * @return The version, if any. May be {@code null}.
          */
-        public String getBuildNumber() {
-            return buildNumber;
+        public String getVersion() {
+            return version;
         }
 
         /**

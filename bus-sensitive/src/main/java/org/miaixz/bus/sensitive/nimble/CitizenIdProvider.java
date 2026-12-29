@@ -43,30 +43,6 @@ public class CitizenIdProvider extends AbstractProvider {
     }
 
     /**
-     * Masks the given ID card number.
-     *
-     * @param cardId The ID card number to mask.
-     * @param shadow The character to use for masking.
-     * @return The masked ID card number.
-     */
-    private static String cardId(final String cardId, final String shadow) {
-        final int prefixLength = 6;
-        // The middle part of a Chinese ID card (18 digits) is 10 digits long (from index 6 to 15).
-        final String middle = StringKit.fill(10, shadow);
-        return StringKit.build(cardId, middle, prefixLength);
-    }
-
-    /**
-     * Returns the masking strategy used to register this citizen-ID provider.
-     *
-     * @return {@link EnumValue.Masking#CITIZENID}
-     */
-    @Override
-    public EnumValue.Masking type() {
-        return EnumValue.Masking.CITIZENID;
-    }
-
-    /**
      * Applies citizen ID-specific desensitization logic to the provided value.
      *
      * @param object  The object containing the ID number string to be desensitized.
@@ -80,6 +56,30 @@ public class CitizenIdProvider extends AbstractProvider {
         }
         final Shield shield = context.getShield();
         return cardId(ObjectKit.isNull(object) ? Normal.EMPTY : object.toString(), shield.shadow());
+    }
+
+    /**
+     * Returns the masking strategy used to register this citizen-ID provider.
+     *
+     * @return {@link EnumValue.Masking#CITIZENID}
+     */
+    @Override
+    public EnumValue.Masking type() {
+        return EnumValue.Masking.CITIZENID;
+    }
+
+    /**
+     * Masks the given ID card number.
+     *
+     * @param cardId The ID card number to mask.
+     * @param shadow The character to use for masking.
+     * @return The masked ID card number.
+     */
+    private static String cardId(final String cardId, final String shadow) {
+        final int prefixLength = 6;
+        // The middle part of a Chinese ID card (18 digits) is 10 digits long (from index 6 to 15).
+        final String middle = StringKit.fill(10, shadow);
+        return StringKit.build(cardId, middle, prefixLength);
     }
 
 }

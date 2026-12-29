@@ -95,43 +95,25 @@ public final class Transactions {
     }
 
     /**
-     * Returns an independent variant with the requested participation rule.
+     * Obtains the scope of a declaratively advised transaction. Callback users receive their scope as an argument.
      *
-     * @param value propagation rule
-     * @return configured operations
+     * @return scope of the currently advised transaction
      */
-    public Transactions propagation(Propagation value) {
-        return new Transactions(manager, value, isolation, readOnly, timeout);
+    public static TransactionScope current() {
+        try {
+            return new TransactionScope(TransactionAspectSupport.currentTransactionStatus());
+        } catch (RuntimeException failure) {
+            throw JdbcErrorTranslator.translate(failure);
+        }
     }
 
     /**
-     * Returns an independent variant with the requested isolation level.
+     * Reads the current transaction isolation declaration.
      *
-     * @param value isolation level for new transactions
-     * @return configured operations
+     * @return declared isolation metadata for the current transaction
      */
-    public Transactions isolation(Isolation value) {
-        return new Transactions(manager, propagation, value, readOnly, timeout);
-    }
-
-    /**
-     * Returns an independent variant with the requested read-only hint.
-     *
-     * @param value whether new transactions are read-only
-     * @return configured operations
-     */
-    public Transactions readOnly(boolean value) {
-        return new Transactions(manager, propagation, isolation, value, timeout);
-    }
-
-    /**
-     * Returns an independent variant with the requested transaction timeout.
-     *
-     * @param seconds timeout in seconds, or -1 for the manager default
-     * @return configured operations
-     */
-    public Transactions timeout(int seconds) {
-        return new Transactions(manager, propagation, isolation, readOnly, seconds);
+    public static Isolation currentIsolation() {
+        return Isolation.of(TransactionSynchronizationManager.getCurrentTransactionIsolationLevel());
     }
 
     /**
@@ -185,25 +167,43 @@ public final class Transactions {
     }
 
     /**
-     * Reads the current transaction isolation declaration.
+     * Returns an independent variant with the requested isolation level.
      *
-     * @return declared isolation metadata for the current transaction
+     * @param value isolation level for new transactions
+     * @return configured operations
      */
-    public static Isolation currentIsolation() {
-        return Isolation.of(TransactionSynchronizationManager.getCurrentTransactionIsolationLevel());
+    public Transactions isolation(Isolation value) {
+        return new Transactions(manager, propagation, value, readOnly, timeout);
     }
 
     /**
-     * Obtains the scope of a declaratively advised transaction. Callback users receive their scope as an argument.
+     * Returns an independent variant with the requested participation rule.
      *
-     * @return scope of the currently advised transaction
+     * @param value propagation rule
+     * @return configured operations
      */
-    public static TransactionScope current() {
-        try {
-            return new TransactionScope(TransactionAspectSupport.currentTransactionStatus());
-        } catch (RuntimeException failure) {
-            throw JdbcErrorTranslator.translate(failure);
-        }
+    public Transactions propagation(Propagation value) {
+        return new Transactions(manager, value, isolation, readOnly, timeout);
+    }
+
+    /**
+     * Returns an independent variant with the requested read-only hint.
+     *
+     * @param value whether new transactions are read-only
+     * @return configured operations
+     */
+    public Transactions readOnly(boolean value) {
+        return new Transactions(manager, propagation, isolation, value, timeout);
+    }
+
+    /**
+     * Returns an independent variant with the requested transaction timeout.
+     *
+     * @param seconds timeout in seconds, or -1 for the manager default
+     * @return configured operations
+     */
+    public Transactions timeout(int seconds) {
+        return new Transactions(manager, propagation, isolation, readOnly, seconds);
     }
 
 }

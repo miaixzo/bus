@@ -99,6 +99,27 @@ public record FeishuOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
     }
 
     /**
+     * Returns a diagnostic representation without app, credential, callback, or scope values.
+     *
+     * @return redacted options description
+     */
+    @Override
+    public String toString() {
+        return "FeishuOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS
+                + Builder.REDACTED_VALUE + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<FeishuOptions> type() {
+        return FeishuOptions.class;
+    }
+
+    /**
      * Validates one credential-free absolute HTTPS callback without changing its lexical value.
      *
      * @param value registered callback URI
@@ -117,27 +138,6 @@ public record FeishuOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
         } catch (URISyntaxException cause) {
             throw new ValidateException("Feishu redirect URI is invalid", cause);
         }
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<FeishuOptions> type() {
-        return FeishuOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic representation without app, credential, callback, or scope values.
-     *
-     * @return redacted options description
-     */
-    @Override
-    public String toString() {
-        return "FeishuOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS
-                + Builder.REDACTED_VALUE + Symbol.C_BRACKET_RIGHT;
     }
 
 }

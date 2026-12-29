@@ -254,6 +254,323 @@ public class LinuxHWDiskStore extends AbstractHWDiskStore {
     }
 
     /**
+     * Returns the backing stores.
+     *
+     * @return The backing stores, or an empty optional if unavailable.
+     */
+    @Override
+    public Optional<List<String>> getBackingStores() {
+        return backingStores.get();
+    }
+
+    /**
+     * Returns the current queue length.
+     *
+     * @return the get current queue length result
+     */
+    @Override
+    public long getCurrentQueueLength() {
+        return currentQueueLength;
+    }
+
+    /**
+     * Returns the partitions.
+     *
+     * @return the get partitions result
+     */
+    @Override
+    public List<HWPartition> getPartitions() {
+        return this.partitionList;
+    }
+
+    /**
+     * Returns the read bytes.
+     *
+     * @return the get read bytes result
+     */
+    @Override
+    public long getReadBytes() {
+        return readBytes;
+    }
+
+    /**
+     * Returns the reads.
+     *
+     * @return the get reads result
+     */
+    @Override
+    public long getReads() {
+        return reads;
+    }
+
+    /**
+     * Returns the time stamp.
+     *
+     * @return the get time stamp result
+     */
+    @Override
+    public long getTimeStamp() {
+        return timeStamp;
+    }
+
+    /**
+     * Returns the transfer time.
+     *
+     * @return the get transfer time result
+     */
+    @Override
+    public long getTransferTime() {
+        return transferTime;
+    }
+
+    /**
+     * Returns the write bytes.
+     *
+     * @return the get write bytes result
+     */
+    @Override
+    public long getWriteBytes() {
+        return writeBytes;
+    }
+
+    /**
+     * Returns the writes.
+     *
+     * @return the get writes result
+     */
+    @Override
+    public long getWrites() {
+        return writes;
+    }
+
+    /**
+     * Updates the attributes.
+     *
+     * @return the update attributes result
+     */
+    @Override
+    public synchronized boolean updateAttributes() {
+        String name = getName();
+        if (!name.startsWith(DevPath.NODE_ROOT)) {
+            return !getDisks(this).isEmpty();
+        }
+        String device = toSysfsName(name.substring(DevPath.NODE_ROOT.length()));
+        String stat = Builder.getStringFromFile(SysPath.BLOCK + device + Symbol.SLASH + STAT).trim();
+        if (stat.isEmpty()) {
+            return false;
+        }
+        computeDiskStats(this, stat);
+        return true;
+    }
+
+    /**
+     * Gets the disks on this machine
+     *
+     * @return a list of {@link HWDiskStore} objects representing the disks
+     */
+    public static List<HWDiskStore> getDisks() {
+        return getDisks(null);
+    }
+
+    /**
+     * Splits an LVM device-mapper name into volume-group and logical-volume names.
+     *
+     * @param dmName the device-mapper name, with literal hyphens escaped as doubled hyphens
+     * @return the volume-group and logical-volume names
+     */
+    protected static String[] splitLvmDmName(String dmName) {
+        String[] names = { Normal.EMPTY, Normal.EMPTY };
+        StringBuilder value = new StringBuilder();
+        int component = Normal._0;
+        int index = Normal._0;
+        while (index < dmName.length() && component < names.length) {
+            char character = dmName.charAt(index++);
+            if (character != Symbol.C_MINUS) {
+                value.append(character);
+            } else if (index < dmName.length() && dmName.charAt(index) == Symbol.C_MINUS) {
+                value.append(Symbol.C_MINUS);
+                index++;
+            } else {
+                names[component++] = value.toString();
+                value.setLength(Normal._0);
+            }
+        }
+        if (component < names.length) {
+            names[component] = value.toString();
+        }
+        return names;
+    }
+
+    /**
+     * Parses mount records into device names and their first mount points.
+     *
+     * @param mounts the mount records
+     * @return the device-to-mount map with kernel octal escapes decoded
+     */
+    static Map<String, String> parseMountsMap(List<String> mounts) {
+        Map<String, String> mountsMap = new HashMap<>();
+        for (String mount : mounts) {
+            String[] split = Pattern.SPACES_PATTERN.split(mount);
+            if (split.length < Normal._2 || !split[Normal._0].startsWith(DevPath.NODE_ROOT)) {
+                continue;
+            }
+            mountsMap.putIfAbsent(Parsing.unescapeOctal(split[Normal._0]), Parsing.unescapeOctal(split[Normal._1]));
+        }
+        return mountsMap;
+    }
+
+    /**
+     * Reads the stores a disk is built on from its sysfs {@code slaves} directory.
+     *
+     * @param sysBlock The sysfs block directory.
+     * @param name     The disk device path.
+     * @return The sorted backing stores, or an empty optional if the directory could not be read.
+     */
+    static Optional<List<String>> readBackingStores(String sysBlock, String name) {
+        if (!name.startsWith(DevPath.NODE_ROOT)) {
+            return Optional.empty();
+        }
+        File[] slaves = new File(sysBlock + toSysfsName(name.substring(DevPath.NODE_ROOT.length())) + "/slaves")
+                .listFiles();
+        if (slaves == null) {
+            return Optional.empty();
+        }
+        List<String> stores = new ArrayList<>();
+        for (File slave : slaves) {
+            String slaveName = slave.getName();
+            StoreKind kind = new File(sysBlock + slaveName).exists() ? StoreKind.DISK : StoreKind.PARTITION;
+            stores.add(kind.entry(DevPath.NODE_ROOT + toDevName(slaveName)));
+        }
+        stores.sort(null);
+        return Optional.of(Collections.unmodifiableList(stores));
+    }
+
+    /**
+     * Adds a partition entry for a supported device-mapper device.
+     *
+     * @param store     the disk store to update
+     * @param mountsMap the map of device paths to mount points
+     * @param dmUuid    the device-mapper UUID
+     * @param vgName    the LVM volume group name
+     * @param lvName    the LVM logical volume name
+     * @param dmName    the device-mapper name
+     * @param devnode   the device node path
+     * @param sysname   the sysfs device name
+     * @param sysPath   the sysfs path for the device
+     * @param fsType    the filesystem type
+     * @param fsUuid    the filesystem UUID
+     * @param fsLabel   the filesystem label
+     * @param size      the partition size in bytes
+     * @param major     the major device ID
+     * @param minor     the minor device ID
+     */
+    private static void addDeviceMapperPartition(
+            LinuxHWDiskStore store,
+            Map<String, String> mountsMap,
+            String dmUuid,
+            String vgName,
+            String lvName,
+            String dmName,
+            String devnode,
+            String sysname,
+            String sysPath,
+            String fsType,
+            String fsUuid,
+            String fsLabel,
+            long size,
+            int major,
+            int minor) {
+        if (isLogicalVolume(dmUuid) && !StringKit.isBlank(vgName) && !StringKit.isBlank(lvName)) {
+            String vg = Parsing.getStringValueOrEmpty(vgName);
+            String lv = Parsing.getStringValueOrEmpty(lvName);
+            store.partitionList.add(
+                    new HWPartition(getPartitionNameForDmDevice(vg, lv), sysname, fsType == null ? PARTITION : fsType,
+                            fsUuid == null ? Normal.EMPTY : fsUuid, fsLabel == null ? Normal.EMPTY : fsLabel, size,
+                            major, minor, getMountPointOfDmDevice(vg, lv)));
+        } else if (isEncryptedVolume(dmUuid)) {
+            String name = getDmDevicePath(dmName, devnode);
+            store.partitionList.add(
+                    new HWPartition(name, sysname, fsType == null ? PARTITION : fsType,
+                            fsUuid == null ? Normal.EMPTY : fsUuid, fsLabel == null ? Normal.EMPTY : fsLabel, size,
+                            major, minor, getMountPointForDmDevice(mountsMap, dmName, devnode, sysPath)));
+        }
+    }
+
+    /**
+     * Handles the compute disk stats operation.
+     *
+     * @param store   the store
+     * @param devstat the devstat
+     */
+    private static void computeDiskStats(LinuxHWDiskStore store, String devstat) {
+        long[] devstatArray = Parsing
+                .parseStringToLongArray(devstat, UDEV_STAT_ORDERS, UDEV_STAT_LENGTH, Symbol.C_SPACE);
+        store.timeStamp = System.currentTimeMillis();
+
+        // Reads and writes are converted in bytes
+        store.reads = devstatArray[UdevStat.READS.ordinal()];
+        store.readBytes = devstatArray[UdevStat.READ_BYTES.ordinal()] * SECTORSIZE;
+        store.writes = devstatArray[UdevStat.WRITES.ordinal()];
+        store.writeBytes = devstatArray[UdevStat.WRITE_BYTES.ordinal()] * SECTORSIZE;
+        store.currentQueueLength = devstatArray[UdevStat.QUEUE_LENGTH.ordinal()];
+        store.transferTime = devstatArray[UdevStat.ACTIVE_MS.ordinal()];
+    }
+
+    /**
+     * Detects the disk type using Linux sysfs attributes exposed by udev.
+     *
+     * @param device the udev device
+     * @return the detected disk type
+     */
+    private static String detectDiskType(UdevDevice device) {
+        String removable = device.getSysattrValue("removable");
+        if (Symbol.ONE.equals(removable)) {
+            return "Removable";
+        }
+        String rotational = device.getSysattrValue("queue/rotational");
+        if (Symbol.ZERO.equals(rotational)) {
+            return "SSD";
+        } else if (Symbol.ONE.equals(rotational)) {
+            return "HDD";
+        }
+        return "Unknown";
+    }
+
+    /**
+     * Detects a disk type from Linux sysfs attributes.
+     *
+     * @param sysPath the disk sysfs path, ending with a slash
+     * @return the detected disk type
+     */
+    private static String detectDiskType(String sysPath) {
+        if (Builder.getIntFromFile(sysPath + "removable") == Normal._1) {
+            return "Removable";
+        }
+        int rotational = Builder.getIntFromFile(sysPath + "queue/rotational");
+        if (rotational == Normal._0) {
+            return "SSD";
+        } else if (rotational == Normal._1) {
+            return "HDD";
+        }
+        return Normal.UNKNOWN;
+    }
+
+    /**
+     * Returns the dependent names from holders directory.
+     *
+     * @param sysPath the sys path
+     * @return the get dependent names from holders directory result
+     */
+    private static String getDependentNamesFromHoldersDirectory(String sysPath) {
+        File holdersDir = new File(sysPath + "/holders");
+        File[] holders = holdersDir.listFiles();
+        if (holders != null) {
+            return Arrays.stream(holders).map(File::getName).collect(Collectors.joining(Symbol.SPACE));
+        }
+        return Normal.EMPTY;
+    }
+
+    /**
      * Returns the disks.
      *
      * @param storeToUpdate the store to update
@@ -488,162 +805,14 @@ public class LinuxHWDiskStore extends AbstractHWDiskStore {
     }
 
     /**
-     * Reads a block device's major and minor numbers from its sysfs {@code dev} file.
+     * Returns the preferred path for a device-mapper device.
      *
-     * @param sysPath the device sysfs path, ending with a slash
-     * @return the major and minor numbers
+     * @param dmName  the device-mapper name
+     * @param devnode the device node path
+     * @return the device path
      */
-    private static int[] readMajorMinor(String sysPath) {
-        String[] values = Builder.getStringFromFile(sysPath + "dev").trim().split(Symbol.COLON, Normal._2);
-        if (values.length < Normal._2) {
-            return new int[] { Normal._0, Normal._0 };
-        }
-        return new int[] { Parsing.parseIntOrDefault(values[Normal._0], Normal._0),
-                Parsing.parseIntOrDefault(values[Normal._1], Normal._0) };
-    }
-
-    /**
-     * Reads the mounts map.
-     *
-     * @return the read mounts map result
-     */
-    private static Map<String, String> readMountsMap() {
-        return parseMountsMap(Builder.readFile(ProcPath.MOUNTS));
-    }
-
-    /**
-     * Parses mount records into device names and their first mount points.
-     *
-     * @param mounts the mount records
-     * @return the device-to-mount map with kernel octal escapes decoded
-     */
-    static Map<String, String> parseMountsMap(List<String> mounts) {
-        Map<String, String> mountsMap = new HashMap<>();
-        for (String mount : mounts) {
-            String[] split = Pattern.SPACES_PATTERN.split(mount);
-            if (split.length < Normal._2 || !split[Normal._0].startsWith(DevPath.NODE_ROOT)) {
-                continue;
-            }
-            mountsMap.putIfAbsent(Parsing.unescapeOctal(split[Normal._0]), Parsing.unescapeOctal(split[Normal._1]));
-        }
-        return mountsMap;
-    }
-
-    /**
-     * Reads the stores a disk is built on from its sysfs {@code slaves} directory.
-     *
-     * @param sysBlock The sysfs block directory.
-     * @param name     The disk device path.
-     * @return The sorted backing stores, or an empty optional if the directory could not be read.
-     */
-    static Optional<List<String>> readBackingStores(String sysBlock, String name) {
-        if (!name.startsWith(DevPath.NODE_ROOT)) {
-            return Optional.empty();
-        }
-        File[] slaves = new File(sysBlock + toSysfsName(name.substring(DevPath.NODE_ROOT.length())) + "/slaves")
-                .listFiles();
-        if (slaves == null) {
-            return Optional.empty();
-        }
-        List<String> stores = new ArrayList<>();
-        for (File slave : slaves) {
-            String slaveName = slave.getName();
-            StoreKind kind = new File(sysBlock + slaveName).exists() ? StoreKind.DISK : StoreKind.PARTITION;
-            stores.add(kind.entry(DevPath.NODE_ROOT + toDevName(slaveName)));
-        }
-        stores.sort(null);
-        return Optional.of(Collections.unmodifiableList(stores));
-    }
-
-    /**
-     * Converts a sysfs block device name to its path below the device root.
-     *
-     * @param sysfsName The sysfs device name.
-     * @return The relative device path.
-     */
-    private static String toDevName(String sysfsName) {
-        return sysfsName.replace(Symbol.C_NOT, Symbol.C_SLASH);
-    }
-
-    /**
-     * Converts a relative device path to its sysfs block device name.
-     *
-     * @param devName The relative device path.
-     * @return The sysfs device name.
-     */
-    private static String toSysfsName(String devName) {
-        return devName.replace(Symbol.C_SLASH, Symbol.C_NOT);
-    }
-
-    /**
-     * Handles the compute disk stats operation.
-     *
-     * @param store   the store
-     * @param devstat the devstat
-     */
-    private static void computeDiskStats(LinuxHWDiskStore store, String devstat) {
-        long[] devstatArray = Parsing
-                .parseStringToLongArray(devstat, UDEV_STAT_ORDERS, UDEV_STAT_LENGTH, Symbol.C_SPACE);
-        store.timeStamp = System.currentTimeMillis();
-
-        // Reads and writes are converted in bytes
-        store.reads = devstatArray[UdevStat.READS.ordinal()];
-        store.readBytes = devstatArray[UdevStat.READ_BYTES.ordinal()] * SECTORSIZE;
-        store.writes = devstatArray[UdevStat.WRITES.ordinal()];
-        store.writeBytes = devstatArray[UdevStat.WRITE_BYTES.ordinal()] * SECTORSIZE;
-        store.currentQueueLength = devstatArray[UdevStat.QUEUE_LENGTH.ordinal()];
-        store.transferTime = devstatArray[UdevStat.ACTIVE_MS.ordinal()];
-    }
-
-    /**
-     * Returns the partition name for dm device.
-     *
-     * @param vgName the vg name
-     * @param lvName the lv name
-     * @return the get partition name for dm device result
-     */
-    private static String getPartitionNameForDmDevice(String vgName, String lvName) {
-        return DevPath.NODE_ROOT + vgName + Symbol.C_SLASH + lvName;
-    }
-
-    /**
-     * Splits an LVM device-mapper name into volume-group and logical-volume names.
-     *
-     * @param dmName the device-mapper name, with literal hyphens escaped as doubled hyphens
-     * @return the volume-group and logical-volume names
-     */
-    protected static String[] splitLvmDmName(String dmName) {
-        String[] names = { Normal.EMPTY, Normal.EMPTY };
-        StringBuilder value = new StringBuilder();
-        int component = Normal._0;
-        int index = Normal._0;
-        while (index < dmName.length() && component < names.length) {
-            char character = dmName.charAt(index++);
-            if (character != Symbol.C_MINUS) {
-                value.append(character);
-            } else if (index < dmName.length() && dmName.charAt(index) == Symbol.C_MINUS) {
-                value.append(Symbol.C_MINUS);
-                index++;
-            } else {
-                names[component++] = value.toString();
-                value.setLength(Normal._0);
-            }
-        }
-        if (component < names.length) {
-            names[component] = value.toString();
-        }
-        return names;
-    }
-
-    /**
-     * Returns the mount point of dm device.
-     *
-     * @param vgName the vg name
-     * @param lvName the lv name
-     * @return the get mount point of dm device result
-     */
-    private static String getMountPointOfDmDevice(String vgName, String lvName) {
-        return DevPath.MAPPER + vgName + Symbol.C_MINUS + lvName;
+    private static String getDmDevicePath(String dmName, String devnode) {
+        return StringKit.isBlank(dmName) ? devnode : DevPath.MAPPER + dmName;
     }
 
     /**
@@ -659,37 +828,6 @@ public class LinuxHWDiskStore extends AbstractHWDiskStore {
             return ENCRYPTED_VOLUME;
         }
         return DEVICE_MAPPER;
-    }
-
-    /**
-     * Returns whether a device-mapper UUID identifies an LVM logical volume.
-     *
-     * @param dmUuid the device-mapper UUID
-     * @return whether the UUID identifies an LVM logical volume
-     */
-    private static boolean isLogicalVolume(String dmUuid) {
-        return dmUuid != null && dmUuid.startsWith("LVM-");
-    }
-
-    /**
-     * Returns whether a device-mapper UUID identifies an encrypted volume.
-     *
-     * @param dmUuid the device-mapper UUID
-     * @return whether the UUID identifies an encrypted volume
-     */
-    private static boolean isEncryptedVolume(String dmUuid) {
-        return dmUuid != null && dmUuid.startsWith("CRYPT-");
-    }
-
-    /**
-     * Returns the preferred path for a device-mapper device.
-     *
-     * @param dmName  the device-mapper name
-     * @param devnode the device node path
-     * @return the device path
-     */
-    private static String getDmDevicePath(String dmName, String devnode) {
-        return StringKit.isBlank(dmName) ? devnode : DevPath.MAPPER + dmName;
     }
 
     /**
@@ -721,227 +859,89 @@ public class LinuxHWDiskStore extends AbstractHWDiskStore {
     }
 
     /**
-     * Adds a partition entry for a supported device-mapper device.
+     * Returns the mount point of dm device.
      *
-     * @param store     the disk store to update
-     * @param mountsMap the map of device paths to mount points
-     * @param dmUuid    the device-mapper UUID
-     * @param vgName    the LVM volume group name
-     * @param lvName    the LVM logical volume name
-     * @param dmName    the device-mapper name
-     * @param devnode   the device node path
-     * @param sysname   the sysfs device name
-     * @param sysPath   the sysfs path for the device
-     * @param fsType    the filesystem type
-     * @param fsUuid    the filesystem UUID
-     * @param fsLabel   the filesystem label
-     * @param size      the partition size in bytes
-     * @param major     the major device ID
-     * @param minor     the minor device ID
+     * @param vgName the vg name
+     * @param lvName the lv name
+     * @return the get mount point of dm device result
      */
-    private static void addDeviceMapperPartition(
-            LinuxHWDiskStore store,
-            Map<String, String> mountsMap,
-            String dmUuid,
-            String vgName,
-            String lvName,
-            String dmName,
-            String devnode,
-            String sysname,
-            String sysPath,
-            String fsType,
-            String fsUuid,
-            String fsLabel,
-            long size,
-            int major,
-            int minor) {
-        if (isLogicalVolume(dmUuid) && !StringKit.isBlank(vgName) && !StringKit.isBlank(lvName)) {
-            String vg = Parsing.getStringValueOrEmpty(vgName);
-            String lv = Parsing.getStringValueOrEmpty(lvName);
-            store.partitionList.add(
-                    new HWPartition(getPartitionNameForDmDevice(vg, lv), sysname, fsType == null ? PARTITION : fsType,
-                            fsUuid == null ? Normal.EMPTY : fsUuid, fsLabel == null ? Normal.EMPTY : fsLabel, size,
-                            major, minor, getMountPointOfDmDevice(vg, lv)));
-        } else if (isEncryptedVolume(dmUuid)) {
-            String name = getDmDevicePath(dmName, devnode);
-            store.partitionList.add(
-                    new HWPartition(name, sysname, fsType == null ? PARTITION : fsType,
-                            fsUuid == null ? Normal.EMPTY : fsUuid, fsLabel == null ? Normal.EMPTY : fsLabel, size,
-                            major, minor, getMountPointForDmDevice(mountsMap, dmName, devnode, sysPath)));
+    private static String getMountPointOfDmDevice(String vgName, String lvName) {
+        return DevPath.MAPPER + vgName + Symbol.C_MINUS + lvName;
+    }
+
+    /**
+     * Returns the partition name for dm device.
+     *
+     * @param vgName the vg name
+     * @param lvName the lv name
+     * @return the get partition name for dm device result
+     */
+    private static String getPartitionNameForDmDevice(String vgName, String lvName) {
+        return DevPath.NODE_ROOT + vgName + Symbol.C_SLASH + lvName;
+    }
+
+    /**
+     * Returns whether a device-mapper UUID identifies an encrypted volume.
+     *
+     * @param dmUuid the device-mapper UUID
+     * @return whether the UUID identifies an encrypted volume
+     */
+    private static boolean isEncryptedVolume(String dmUuid) {
+        return dmUuid != null && dmUuid.startsWith("CRYPT-");
+    }
+
+    /**
+     * Returns whether a device-mapper UUID identifies an LVM logical volume.
+     *
+     * @param dmUuid the device-mapper UUID
+     * @return whether the UUID identifies an LVM logical volume
+     */
+    private static boolean isLogicalVolume(String dmUuid) {
+        return dmUuid != null && dmUuid.startsWith("LVM-");
+    }
+
+    /**
+     * Reads a block device's major and minor numbers from its sysfs {@code dev} file.
+     *
+     * @param sysPath the device sysfs path, ending with a slash
+     * @return the major and minor numbers
+     */
+    private static int[] readMajorMinor(String sysPath) {
+        String[] values = Builder.getStringFromFile(sysPath + "dev").trim().split(Symbol.COLON, Normal._2);
+        if (values.length < Normal._2) {
+            return new int[] { Normal._0, Normal._0 };
         }
+        return new int[] { Parsing.parseIntOrDefault(values[Normal._0], Normal._0),
+                Parsing.parseIntOrDefault(values[Normal._1], Normal._0) };
     }
 
     /**
-     * Gets the disks on this machine
+     * Reads the mounts map.
      *
-     * @return a list of {@link HWDiskStore} objects representing the disks
+     * @return the read mounts map result
      */
-    public static List<HWDiskStore> getDisks() {
-        return getDisks(null);
+    private static Map<String, String> readMountsMap() {
+        return parseMountsMap(Builder.readFile(ProcPath.MOUNTS));
     }
 
     /**
-     * Detects the disk type using Linux sysfs attributes exposed by udev.
+     * Converts a sysfs block device name to its path below the device root.
      *
-     * @param device the udev device
-     * @return the detected disk type
+     * @param sysfsName The sysfs device name.
+     * @return The relative device path.
      */
-    private static String detectDiskType(UdevDevice device) {
-        String removable = device.getSysattrValue("removable");
-        if (Symbol.ONE.equals(removable)) {
-            return "Removable";
-        }
-        String rotational = device.getSysattrValue("queue/rotational");
-        if (Symbol.ZERO.equals(rotational)) {
-            return "SSD";
-        } else if (Symbol.ONE.equals(rotational)) {
-            return "HDD";
-        }
-        return "Unknown";
+    private static String toDevName(String sysfsName) {
+        return sysfsName.replace(Symbol.C_NOT, Symbol.C_SLASH);
     }
 
     /**
-     * Detects a disk type from Linux sysfs attributes.
+     * Converts a relative device path to its sysfs block device name.
      *
-     * @param sysPath the disk sysfs path, ending with a slash
-     * @return the detected disk type
+     * @param devName The relative device path.
+     * @return The sysfs device name.
      */
-    private static String detectDiskType(String sysPath) {
-        if (Builder.getIntFromFile(sysPath + "removable") == Normal._1) {
-            return "Removable";
-        }
-        int rotational = Builder.getIntFromFile(sysPath + "queue/rotational");
-        if (rotational == Normal._0) {
-            return "SSD";
-        } else if (rotational == Normal._1) {
-            return "HDD";
-        }
-        return Normal.UNKNOWN;
-    }
-
-    /**
-     * Returns the dependent names from holders directory.
-     *
-     * @param sysPath the sys path
-     * @return the get dependent names from holders directory result
-     */
-    private static String getDependentNamesFromHoldersDirectory(String sysPath) {
-        File holdersDir = new File(sysPath + "/holders");
-        File[] holders = holdersDir.listFiles();
-        if (holders != null) {
-            return Arrays.stream(holders).map(File::getName).collect(Collectors.joining(Symbol.SPACE));
-        }
-        return Normal.EMPTY;
-    }
-
-    /**
-     * Returns the reads.
-     *
-     * @return the get reads result
-     */
-    @Override
-    public long getReads() {
-        return reads;
-    }
-
-    /**
-     * Returns the read bytes.
-     *
-     * @return the get read bytes result
-     */
-    @Override
-    public long getReadBytes() {
-        return readBytes;
-    }
-
-    /**
-     * Returns the writes.
-     *
-     * @return the get writes result
-     */
-    @Override
-    public long getWrites() {
-        return writes;
-    }
-
-    /**
-     * Returns the write bytes.
-     *
-     * @return the get write bytes result
-     */
-    @Override
-    public long getWriteBytes() {
-        return writeBytes;
-    }
-
-    /**
-     * Returns the current queue length.
-     *
-     * @return the get current queue length result
-     */
-    @Override
-    public long getCurrentQueueLength() {
-        return currentQueueLength;
-    }
-
-    /**
-     * Returns the transfer time.
-     *
-     * @return the get transfer time result
-     */
-    @Override
-    public long getTransferTime() {
-        return transferTime;
-    }
-
-    /**
-     * Returns the time stamp.
-     *
-     * @return the get time stamp result
-     */
-    @Override
-    public long getTimeStamp() {
-        return timeStamp;
-    }
-
-    /**
-     * Returns the partitions.
-     *
-     * @return the get partitions result
-     */
-    @Override
-    public List<HWPartition> getPartitions() {
-        return this.partitionList;
-    }
-
-    /**
-     * Returns the backing stores.
-     *
-     * @return The backing stores, or an empty optional if unavailable.
-     */
-    @Override
-    public Optional<List<String>> getBackingStores() {
-        return backingStores.get();
-    }
-
-    /**
-     * Updates the attributes.
-     *
-     * @return the update attributes result
-     */
-    @Override
-    public synchronized boolean updateAttributes() {
-        String name = getName();
-        if (!name.startsWith(DevPath.NODE_ROOT)) {
-            return !getDisks(this).isEmpty();
-        }
-        String device = toSysfsName(name.substring(DevPath.NODE_ROOT.length()));
-        String stat = Builder.getStringFromFile(SysPath.BLOCK + device + Symbol.SLASH + STAT).trim();
-        if (stat.isEmpty()) {
-            return false;
-        }
-        computeDiskStats(this, stat);
-        return true;
+    private static String toSysfsName(String devName) {
+        return devName.replace(Symbol.C_SLASH, Symbol.C_NOT);
     }
 
     /**

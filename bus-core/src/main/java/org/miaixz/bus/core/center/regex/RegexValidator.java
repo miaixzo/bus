@@ -37,6 +37,38 @@ public class RegexValidator {
     }
 
     /**
+     * Checks if the given content contains any substring that matches the regular expression.
+     *
+     * @param regex   The regular expression string.
+     * @param content The content to be searched.
+     * @return {@code true} if the content contains a match, {@code false} otherwise. Returns {@code false} if regex or
+     *         content is {@code null}.
+     */
+    public static boolean contains(final String regex, final CharSequence content) {
+        if (null == regex || null == content) {
+            return false;
+        }
+
+        final java.util.regex.Pattern pattern = Pattern.get(regex, java.util.regex.Pattern.DOTALL);
+        return contains(pattern, content);
+    }
+
+    /**
+     * Checks if the given content contains any substring that matches the compiled regular expression pattern.
+     *
+     * @param pattern The compiled regular expression pattern.
+     * @param content The content to be searched.
+     * @return {@code true} if the content contains a match, {@code false} otherwise. Returns {@code false} if pattern
+     *         or content is {@code null}.
+     */
+    public static boolean contains(final java.util.regex.Pattern pattern, final CharSequence content) {
+        if (null == pattern || null == content) {
+            return false;
+        }
+        return pattern.matcher(content).find();
+    }
+
+    /**
      * Checks if the given content matches the regular expression.
      *
      * @param regex   The regular expression string.
@@ -73,38 +105,6 @@ public class RegexValidator {
             return false;
         }
         return pattern.matcher(content).matches();
-    }
-
-    /**
-     * Checks if the given content contains any substring that matches the regular expression.
-     *
-     * @param regex   The regular expression string.
-     * @param content The content to be searched.
-     * @return {@code true} if the content contains a match, {@code false} otherwise. Returns {@code false} if regex or
-     *         content is {@code null}.
-     */
-    public static boolean contains(final String regex, final CharSequence content) {
-        if (null == regex || null == content) {
-            return false;
-        }
-
-        final java.util.regex.Pattern pattern = Pattern.get(regex, java.util.regex.Pattern.DOTALL);
-        return contains(pattern, content);
-    }
-
-    /**
-     * Checks if the given content contains any substring that matches the compiled regular expression pattern.
-     *
-     * @param pattern The compiled regular expression pattern.
-     * @param content The content to be searched.
-     * @return {@code true} if the content contains a match, {@code false} otherwise. Returns {@code false} if pattern
-     *         or content is {@code null}.
-     */
-    public static boolean contains(final java.util.regex.Pattern pattern, final CharSequence content) {
-        if (null == pattern || null == content) {
-            return false;
-        }
-        return pattern.matcher(content).find();
     }
 
 }

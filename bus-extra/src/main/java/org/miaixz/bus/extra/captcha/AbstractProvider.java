@@ -133,6 +133,22 @@ public abstract class AbstractProvider implements CaptchaProvider {
     }
 
     /**
+     * Gets the CAPTCHA code.
+     * <p>
+     * If the CAPTCHA has not been created yet, this method will automatically create it first.
+     * </p>
+     *
+     * @return the CAPTCHA code string
+     */
+    @Override
+    public String get() {
+        if (null == this.code) {
+            of();
+        }
+        return this.code;
+    }
+
+    /**
      * Creates a new CAPTCHA image and code.
      * <p>
      * This method generates a random CAPTCHA code, creates the corresponding image, and stores the image data for later
@@ -157,37 +173,6 @@ public abstract class AbstractProvider implements CaptchaProvider {
     }
 
     /**
-     * Generates the CAPTCHA code string.
-     */
-    protected void generateCode() {
-        this.code = generator.generate();
-    }
-
-    /**
-     * Creates the CAPTCHA image based on the generated code.
-     *
-     * @param code The CAPTCHA code.
-     * @return The CAPTCHA image.
-     */
-    protected abstract Image createImage(String code);
-
-    /**
-     * Gets the CAPTCHA code.
-     * <p>
-     * If the CAPTCHA has not been created yet, this method will automatically create it first.
-     * </p>
-     *
-     * @return the CAPTCHA code string
-     */
-    @Override
-    public String get() {
-        if (null == this.code) {
-            of();
-        }
-        return this.code;
-    }
-
-    /**
      * Verifies the user's input against the generated CAPTCHA code.
      *
      * @param userInputCode the code entered by the user
@@ -196,30 +181,6 @@ public abstract class AbstractProvider implements CaptchaProvider {
     @Override
     public boolean verify(final String userInputCode) {
         return this.generator.verify(get(), userInputCode);
-    }
-
-    /**
-     * Writes the CAPTCHA to a file.
-     *
-     * @param path The file path.
-     * @throws InternalException if an I/O error occurs.
-     */
-    public void write(final String path) throws InternalException {
-        this.write(FileKit.touch(path));
-    }
-
-    /**
-     * Writes the CAPTCHA to a file.
-     *
-     * @param file The file.
-     * @throws InternalException if an I/O error occurs.
-     */
-    public void write(final File file) throws InternalException {
-        try (final OutputStream out = FileKit.getOutputStream(file)) {
-            this.write(out);
-        } catch (final IOException e) {
-            throw new InternalException(e);
-        }
     }
 
     /**
@@ -233,15 +194,12 @@ public abstract class AbstractProvider implements CaptchaProvider {
     }
 
     /**
-     * Gets the graphic CAPTCHA image bytes.
+     * Gets the CAPTCHA code generator.
      *
-     * @return The graphic CAPTCHA image bytes.
+     * @return The CAPTCHA code generator.
      */
-    public byte[] getImageBytes() {
-        if (null == this.imageBytes) {
-            of();
-        }
-        return this.imageBytes;
+    public CodeStrategy getGenerator() {
+        return generator;
     }
 
     /**
@@ -273,30 +231,15 @@ public abstract class AbstractProvider implements CaptchaProvider {
     }
 
     /**
-     * Sets a custom font.
+     * Gets the graphic CAPTCHA image bytes.
      *
-     * @param font The font.
+     * @return The graphic CAPTCHA image bytes.
      */
-    public void setFont(final Font font) {
-        this.font = font;
-    }
-
-    /**
-     * Gets the CAPTCHA code generator.
-     *
-     * @return The CAPTCHA code generator.
-     */
-    public CodeStrategy getGenerator() {
-        return generator;
-    }
-
-    /**
-     * Sets the CAPTCHA code generator.
-     *
-     * @param generator The CAPTCHA code generator.
-     */
-    public void setGenerator(final CodeStrategy generator) {
-        this.generator = generator;
+    public byte[] getImageBytes() {
+        if (null == this.imageBytes) {
+            of();
+        }
+        return this.imageBytes;
     }
 
     /**
@@ -309,12 +252,69 @@ public abstract class AbstractProvider implements CaptchaProvider {
     }
 
     /**
+     * Sets a custom font.
+     *
+     * @param font The font.
+     */
+    public void setFont(final Font font) {
+        this.font = font;
+    }
+
+    /**
+     * Sets the CAPTCHA code generator.
+     *
+     * @param generator The CAPTCHA code generator.
+     */
+    public void setGenerator(final CodeStrategy generator) {
+        this.generator = generator;
+    }
+
+    /**
      * Sets the text transparency.
      *
      * @param textAlpha The text transparency, a value from 0 to 1, where 1 is opaque.
      */
     public void setTextAlpha(final float textAlpha) {
         this.textAlpha = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, textAlpha);
+    }
+
+    /**
+     * Writes the CAPTCHA to a file.
+     *
+     * @param path The file path.
+     * @throws InternalException if an I/O error occurs.
+     */
+    public void write(final String path) throws InternalException {
+        this.write(FileKit.touch(path));
+    }
+
+    /**
+     * Writes the CAPTCHA to a file.
+     *
+     * @param file The file.
+     * @throws InternalException if an I/O error occurs.
+     */
+    public void write(final File file) throws InternalException {
+        try (final OutputStream out = FileKit.getOutputStream(file)) {
+            this.write(out);
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Creates the CAPTCHA image based on the generated code.
+     *
+     * @param code The CAPTCHA code.
+     * @return The CAPTCHA image.
+     */
+    protected abstract Image createImage(String code);
+
+    /**
+     * Generates the CAPTCHA code string.
+     */
+    protected void generateCode() {
+        this.code = generator.generate();
     }
 
 }

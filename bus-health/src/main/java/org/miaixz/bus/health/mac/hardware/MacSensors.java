@@ -65,6 +65,24 @@ final class MacSensors extends AbstractSensors {
     }
 
     /**
+     * Queries the CPU voltage from the SMC.
+     *
+     * @return The CPU voltage in Volts, or 0.0 if unable to retrieve.
+     */
+    @Override
+    public double queryCpuVoltage() {
+        IOConnect conn = SmcKit.smcOpen();
+        if (conn == null) {
+            return 0d;
+        }
+        try {
+            return SmcKit.smcGetFirstVoltage(conn, SmcKit.getCpuVoltageKeys());
+        } finally {
+            SmcKit.smcClose(conn);
+        }
+    }
+
+    /**
      * Queries the fan speeds from the SMC.
      *
      * @return An array of fan speeds in RPM, or an empty array if no fans are found or unable to retrieve.
@@ -82,24 +100,6 @@ final class MacSensors extends AbstractSensors {
                 fanSpeeds[i] = SmcSensorValues.toRpm(SmcKit.smcGetFloat(conn, keys.get(i)));
             }
             return fanSpeeds;
-        } finally {
-            SmcKit.smcClose(conn);
-        }
-    }
-
-    /**
-     * Queries the CPU voltage from the SMC.
-     *
-     * @return The CPU voltage in Volts, or 0.0 if unable to retrieve.
-     */
-    @Override
-    public double queryCpuVoltage() {
-        IOConnect conn = SmcKit.smcOpen();
-        if (conn == null) {
-            return 0d;
-        }
-        try {
-            return SmcKit.smcGetFirstVoltage(conn, SmcKit.getCpuVoltageKeys());
         } finally {
             SmcKit.smcClose(conn);
         }

@@ -65,6 +65,30 @@ public interface ProgressBody extends Body {
     }
 
     /**
+     * Sets callback step in bytes.
+     *
+     * @param bytes positive number of transferred bytes between callbacks
+     * @return this body
+     * @throws ValidateException if {@code bytes} is not positive
+     */
+    default ProgressBody stepBytes(final long bytes) {
+        Tracker.validateStepBytes(bytes);
+        return this;
+    }
+
+    /**
+     * Sets callback step as a total-length rate.
+     *
+     * @param rate finite fraction greater than {@code 0} and at most {@code 1} of the known total length
+     * @return this body
+     * @throws ValidateException if the rate is outside the valid range or the total length is unknown
+     */
+    default ProgressBody stepRate(final double rate) {
+        Tracker.validateStepRate(rate, total());
+        return this;
+    }
+
+    /**
      * Reads progress body text.
      *
      * @param charset character set used to decode the materialized bytes
@@ -89,15 +113,6 @@ public interface ProgressBody extends Body {
     }
 
     /**
-     * Returns transferred byte count.
-     *
-     * @return cumulative observed byte count, or {@code 0} when tracking is not implemented
-     */
-    default long transferred() {
-        return 0L;
-    }
-
-    /**
      * Returns total byte count.
      *
      * @return declared body length, or {@code -1} when unknown
@@ -107,27 +122,12 @@ public interface ProgressBody extends Body {
     }
 
     /**
-     * Sets callback step in bytes.
+     * Returns transferred byte count.
      *
-     * @param bytes positive number of transferred bytes between callbacks
-     * @return this body
-     * @throws ValidateException if {@code bytes} is not positive
+     * @return cumulative observed byte count, or {@code 0} when tracking is not implemented
      */
-    default ProgressBody stepBytes(final long bytes) {
-        Tracker.validateStepBytes(bytes);
-        return this;
-    }
-
-    /**
-     * Sets callback step as a total-length rate.
-     *
-     * @param rate finite fraction greater than {@code 0} and at most {@code 1} of the known total length
-     * @return this body
-     * @throws ValidateException if the rate is outside the valid range or the total length is unknown
-     */
-    default ProgressBody stepRate(final double rate) {
-        Tracker.validateStepRate(rate, total());
-        return this;
+    default long transferred() {
+        return 0L;
     }
 
     /**
@@ -183,6 +183,36 @@ public interface ProgressBody extends Body {
         }
 
         /**
+         * Finishes observing a core transfer.
+         */
+        @Override
+        public void finish() {
+            // Existing payload progress semantics emit the final callback from progress(long).
+        }
+
+        /**
+         * Observes a cumulative core transfer progress update.
+         *
+         * @param total       transfer-reported total byte count, ignored in favor of the original payload length
+         * @param transferred cumulative transferred byte count reported by the core transfer
+         */
+        @Override
+        public void progress(final long total, final long transferred) {
+            final long previous = this.transferred.get();
+            if (transferred > previous) {
+                progress(transferred - previous);
+            }
+        }
+
+        /**
+         * Starts observing a core transfer.
+         */
+        @Override
+        public void start() {
+            // Progress bodies emit callbacks only when byte thresholds are crossed.
+        }
+
+        /**
          * Creates a tracker.
          *
          * @param payload  non-null payload to observe
@@ -194,82 +224,12 @@ public interface ProgressBody extends Body {
         }
 
         /**
-         * Validates step bytes.
-         *
-         * @param bytes candidate callback interval in bytes
-         * @throws ValidateException if {@code bytes} is not positive
-         */
-        static void validateStepBytes(final long bytes) {
-            Assert.isTrue(bytes > 0, () -> new ValidateException("Progress step bytes must be positive"));
-        }
-
-        /**
-         * Validates step rate.
-         *
-         * @param rate  candidate fraction of the total length
-         * @param total declared total byte count
-         * @throws ValidateException if the rate is outside {@code (0, 1]} or the total is unknown
-         */
-        static void validateStepRate(final double rate, final long total) {
-            Assert.isTrue(
-                    Double.isFinite(rate) && rate > 0 && rate <= 1,
-                    () -> new ValidateException("Progress step rate must be greater than 0 and at most 1"));
-            Assert.isTrue(
-                    total >= 0,
-                    () -> new ValidateException("Progress step rate requires a known payload length"));
-        }
-
-        /**
-         * Returns the next threshold after the transferred count.
-         *
-         * @param current current cumulative byte count
-         * @param step    positive callback interval
-         * @return first aligned threshold strictly greater than {@code current}, saturated at {@link Long#MAX_VALUE}
-         */
-        private static long nextThreshold(final long current, final long step) {
-            final long remainder = current % step;
-            final long delta = remainder == 0L ? step : step - remainder;
-            return MathKit.saturatedAdd(current, delta);
-        }
-
-        /**
-         * Validates a required value.
-         *
-         * @param value reference to validate
-         * @param name  logical field name included in the validation error
-         * @param <T>   reference type
-         * @return validated non-null reference
-         * @throws ValidateException if {@code value} is {@code null}
-         */
-        private static <T> T require(final T value, final String name) {
-            return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-        }
-
-        /**
          * Returns wrapped payload.
          *
          * @return stable progress-aware wrapper around the original payload
          */
         public Payload payload() {
             return payload;
-        }
-
-        /**
-         * Returns transferred byte count.
-         *
-         * @return saturating cumulative byte count observed across wrapped sources
-         */
-        public long transferred() {
-            return transferred.get();
-        }
-
-        /**
-         * Returns total byte count.
-         *
-         * @return original payload length, or {@code -1} when unknown
-         */
-        public long total() {
-            return original.length();
         }
 
         /**
@@ -300,33 +260,91 @@ public interface ProgressBody extends Body {
         }
 
         /**
-         * Starts observing a core transfer.
+         * Returns total byte count.
+         *
+         * @return original payload length, or {@code -1} when unknown
          */
-        @Override
-        public void start() {
-            // Progress bodies emit callbacks only when byte thresholds are crossed.
+        public long total() {
+            return original.length();
         }
 
         /**
-         * Observes a cumulative core transfer progress update.
+         * Returns transferred byte count.
          *
-         * @param total       transfer-reported total byte count, ignored in favor of the original payload length
-         * @param transferred cumulative transferred byte count reported by the core transfer
+         * @return saturating cumulative byte count observed across wrapped sources
          */
-        @Override
-        public void progress(final long total, final long transferred) {
-            final long previous = this.transferred.get();
-            if (transferred > previous) {
-                progress(transferred - previous);
+        public long transferred() {
+            return transferred.get();
+        }
+
+        /**
+         * Validates step bytes.
+         *
+         * @param bytes candidate callback interval in bytes
+         * @throws ValidateException if {@code bytes} is not positive
+         */
+        static void validateStepBytes(final long bytes) {
+            Assert.isTrue(bytes > 0, () -> new ValidateException("Progress step bytes must be positive"));
+        }
+
+        /**
+         * Validates step rate.
+         *
+         * @param rate  candidate fraction of the total length
+         * @param total declared total byte count
+         * @throws ValidateException if the rate is outside {@code (0, 1]} or the total is unknown
+         */
+        static void validateStepRate(final double rate, final long total) {
+            Assert.isTrue(
+                    Double.isFinite(rate) && rate > 0 && rate <= 1,
+                    () -> new ValidateException("Progress step rate must be greater than 0 and at most 1"));
+            Assert.isTrue(
+                    total >= 0,
+                    () -> new ValidateException("Progress step rate requires a known payload length"));
+        }
+
+        /**
+         * Adds transferred bytes with saturation at {@link Long#MAX_VALUE}.
+         *
+         * @param count positive byte count
+         * @return updated transferred count
+         */
+        private long addTransferred(final long count) {
+            while (true) {
+                final long current = transferred.get();
+                final long next = MathKit.saturatedAdd(current, count);
+                if (transferred.compareAndSet(current, next)) {
+                    return next;
+                }
             }
         }
 
         /**
-         * Finishes observing a core transfer.
+         * Returns the next threshold after the transferred count.
+         *
+         * @param current current cumulative byte count
+         * @param step    positive callback interval
+         * @return first aligned threshold strictly greater than {@code current}, saturated at {@link Long#MAX_VALUE}
          */
-        @Override
-        public void finish() {
-            // Existing payload progress semantics emit the final callback from progress(long).
+        private static long nextThreshold(final long current, final long step) {
+            final long remainder = current % step;
+            final long delta = remainder == 0L ? step : step - remainder;
+            return MathKit.saturatedAdd(current, delta);
+        }
+
+        /**
+         * Notifies listener.
+         *
+         * @param current cumulative bytes to report
+         * @param total   declared original payload length, or {@code -1}
+         * @throws InternalException if the listener throws a runtime exception
+         */
+        private void notifyListener(final long current, final long total) {
+            try {
+                listener.accept(current, total);
+            } catch (final RuntimeException e) {
+                throw new InternalException("Progress listener failed", e);
+            }
         }
 
         /**
@@ -363,60 +381,22 @@ public interface ProgressBody extends Body {
         }
 
         /**
-         * Notifies listener.
+         * Validates a required value.
          *
-         * @param current cumulative bytes to report
-         * @param total   declared original payload length, or {@code -1}
-         * @throws InternalException if the listener throws a runtime exception
+         * @param value reference to validate
+         * @param name  logical field name included in the validation error
+         * @param <T>   reference type
+         * @return validated non-null reference
+         * @throws ValidateException if {@code value} is {@code null}
          */
-        private void notifyListener(final long current, final long total) {
-            try {
-                listener.accept(current, total);
-            } catch (final RuntimeException e) {
-                throw new InternalException("Progress listener failed", e);
-            }
-        }
-
-        /**
-         * Adds transferred bytes with saturation at {@link Long#MAX_VALUE}.
-         *
-         * @param count positive byte count
-         * @return updated transferred count
-         */
-        private long addTransferred(final long count) {
-            while (true) {
-                final long current = transferred.get();
-                final long next = MathKit.saturatedAdd(current, count);
-                if (transferred.compareAndSet(current, next)) {
-                    return next;
-                }
-            }
+        private static <T> T require(final T value, final String name) {
+            return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
         }
 
         /**
          * Progress-aware payload.
          */
         private final class ProgressPayload implements Payload {
-
-            /**
-             * Returns the wrapped payload length.
-             *
-             * @return original payload length, or {@code -1} when unknown
-             */
-            @Override
-            public long length() {
-                return original.length();
-            }
-
-            /**
-             * Opens a progress-reporting source over the wrapped payload.
-             *
-             * @return new source that reports positive reads to the shared tracker
-             */
-            @Override
-            public Source source() {
-                return new ProgressSource(original.source());
-            }
 
             /**
              * Materializes the payload using the default threshold.
@@ -437,6 +417,36 @@ public interface ProgressBody extends Body {
             @Override
             public byte[] bytes(final long maxBytes) {
                 return Payload.materialize(this, maxBytes, "ProgressBody.ProgressPayload.bytes(long)");
+            }
+
+            /**
+             * Returns the wrapped payload length.
+             *
+             * @return original payload length, or {@code -1} when unknown
+             */
+            @Override
+            public long length() {
+                return original.length();
+            }
+
+            /**
+             * Returns whether the wrapped payload is repeatable.
+             *
+             * @return {@code true} when the original payload can open independent sources repeatedly
+             */
+            @Override
+            public boolean repeatable() {
+                return original.repeatable();
+            }
+
+            /**
+             * Opens a progress-reporting source over the wrapped payload.
+             *
+             * @return new source that reports positive reads to the shared tracker
+             */
+            @Override
+            public Source source() {
+                return new ProgressSource(original.source());
             }
 
             /**
@@ -463,16 +473,6 @@ public interface ProgressBody extends Body {
                         Assert.notNull(charset, () -> new ValidateException("Charset must not be null")));
             }
 
-            /**
-             * Returns whether the wrapped payload is repeatable.
-             *
-             * @return {@code true} when the original payload can open independent sources repeatedly
-             */
-            @Override
-            public boolean repeatable() {
-                return original.repeatable();
-            }
-
         }
 
         /**
@@ -492,6 +492,16 @@ public interface ProgressBody extends Body {
              */
             private ProgressSource(final Source input) {
                 this.input = input;
+            }
+
+            /**
+             * Closes the delegate source.
+             *
+             * @throws IOException when the delegate close fails
+             */
+            @Override
+            public void close() throws IOException {
+                input.close();
             }
 
             /**
@@ -519,16 +529,6 @@ public interface ProgressBody extends Body {
             @Override
             public Timeout timeout() {
                 return input.timeout();
-            }
-
-            /**
-             * Closes the delegate source.
-             *
-             * @throws IOException when the delegate close fails
-             */
-            @Override
-            public void close() throws IOException {
-                input.close();
             }
 
         }

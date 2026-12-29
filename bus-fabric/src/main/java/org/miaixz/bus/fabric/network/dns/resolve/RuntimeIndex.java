@@ -122,6 +122,84 @@ public class RuntimeIndex {
     }
 
     /**
+     * Returns DNSKEY records for a key tag.
+     *
+     * @param keyTag unsigned 16-bit key tag
+     * @return immutable DNSKEY records
+     */
+    public List<DnsRecord> dnskeysByKeyTag(final int keyTag) {
+        return dnskeyByKeyTag.getOrDefault(DnsCodec.validateUnsignedShort(keyTag, "DNSSEC key tag"), List.of());
+    }
+
+    /**
+     * Returns DNSSEC trust anchors from the active snapshot.
+     *
+     * @return immutable DNSSEC trust anchors
+     */
+    public List<DnsTrustAnchor> dnssecTrustAnchors() {
+        return snapshot.dnssecTrustAnchors();
+    }
+
+    /**
+     * Returns DS records for an owner name.
+     *
+     * @param owner owner name
+     * @return immutable DS records
+     */
+    public List<DnsRecord> dsRecords(final String owner) {
+        return dsByOwner.getOrDefault(DnsName.normalize(owner), List.of());
+    }
+
+    /**
+     * Finds the best matching zone for a query name.
+     *
+     * @param name query name
+     * @return matching zone, or {@code null}
+     */
+    public DnsZone findZone(final String name) {
+        return findZone(name, null);
+    }
+
+    /**
+     * Finds the best matching zone for a query name and client address.
+     *
+     * @param name          query name
+     * @param clientAddress client address, or {@code null} when unavailable
+     * @return matching zone, or {@code null}
+     */
+    public DnsZone findZone(final String name, final InetAddress clientAddress) {
+        return selectView(clientAddress).findZone(name);
+    }
+
+    /**
+     * Returns global policy rules from the active snapshot.
+     *
+     * @return immutable global policy rules
+     */
+    public List<DnsPolicyRule> globalPolicies() {
+        return globalPolicyIndex.rules();
+    }
+
+    /**
+     * Returns the compiled global policy index.
+     *
+     * @return compiled global policy index
+     */
+    public DnsPolicyIndex globalPolicyIndex() {
+        return globalPolicyIndex;
+    }
+
+    /**
+     * Returns the effective compiled policy index selected for a client address.
+     *
+     * @param clientAddress client address, or {@code null} when unavailable
+     * @return compiled effective policy index
+     */
+    public DnsPolicyIndex policyIndex(final InetAddress clientAddress) {
+        return selectView(clientAddress).effectivePolicyIndex;
+    }
+
+    /**
      * Compiles and atomically installs a snapshot into an index reference.
      *
      * @param target   runtime index reference
@@ -138,48 +216,89 @@ public class RuntimeIndex {
     }
 
     /**
-     * Compiles all views.
+     * Returns the source snapshot.
      *
-     * @param snapshot source snapshot
-     * @return immutable compiled views
+     * @return immutable snapshot
      */
-    private static List<ViewIndex> compileViews(final DnsSnapshot snapshot) {
-        final ArrayList<ViewIndex> result = new ArrayList<>();
-        for (final DnsView view : snapshot.views()) {
-            final ArrayList<DnsPolicyRule> effectivePolicies = new ArrayList<>(snapshot.policies());
-            effectivePolicies.addAll(view.policies());
-            result.add(
-                    new ViewIndex(view, compileZones(view.zones()), DnsPolicyIndex.compile(view.policies()),
-                            DnsPolicyIndex.compile(effectivePolicies)));
-        }
-        return List.copyOf(result);
+    public DnsSnapshot snapshot() {
+        return snapshot;
     }
 
     /**
-     * Selects the default view index.
+     * Returns trust anchors for a key tag.
      *
-     * @param views compiled views
-     * @return default view index
+     * @param keyTag unsigned 16-bit key tag
+     * @return immutable trust anchors
      */
-    private static ViewIndex defaultView(final List<ViewIndex> views) {
-        for (final ViewIndex view : views) {
-            if (DnsView.DEFAULT.equals(view.view.name())) {
-                return view;
-            }
-        }
-        return views.getFirst();
+    public List<DnsTrustAnchor> trustAnchorsByKeyTag(final int keyTag) {
+        return trustAnchorsByKeyTag
+                .getOrDefault(DnsCodec.validateUnsignedShort(keyTag, "DNSSEC trust anchor key tag"), List.of());
     }
 
     /**
-     * Compiles zones into longest-origin order.
+     * Returns TSIG keys from the active snapshot.
      *
-     * @param zones source zones
-     * @return immutable sorted zones
+     * @return immutable TSIG keys
      */
-    private static List<DnsZone> compileZones(final List<DnsZone> zones) {
-        final ArrayList<DnsZone> result = new ArrayList<>(zones);
-        result.sort(Comparator.comparingInt((DnsZone zone) -> zone.origin().length()).reversed());
-        return List.copyOf(result);
+    public List<DnsTsigKey> tsigKeys() {
+        return snapshot.tsigKeys();
+    }
+
+    /**
+     * Returns the shared upstream health reference.
+     *
+     * @return upstream health reference
+     */
+    public DnsUpstreamHealth upstreamHealth() {
+        return upstreamHealth;
+    }
+
+    /**
+     * Returns upstream health references by upstream health key.
+     *
+     * @return immutable upstream health references
+     */
+    public Map<String, DnsUpstreamHealth> upstreamHealthRefs() {
+        return upstreamHealthRefs;
+    }
+
+    /**
+     * Returns global upstream DNS servers from the active snapshot.
+     *
+     * @return immutable upstream DNS servers
+     */
+    public List<DnsUpstream> upstreams() {
+        return snapshot.upstreams();
+    }
+
+    /**
+     * Returns the selected view name for a client address.
+     *
+     * @param clientAddress client address, or {@code null} when unavailable
+     * @return selected view name
+     */
+    public String viewName(final InetAddress clientAddress) {
+        return selectView(clientAddress).view.name();
+    }
+
+    /**
+     * Returns view-scoped policies selected for a client address.
+     *
+     * @param clientAddress client address, or {@code null} when unavailable
+     * @return immutable selected view policies
+     */
+    public List<DnsPolicyRule> viewPolicies(final InetAddress clientAddress) {
+        return viewPolicyIndex(clientAddress).rules();
+    }
+
+    /**
+     * Returns the compiled policy index selected for a client address.
+     *
+     * @param clientAddress client address, or {@code null} when unavailable
+     * @return compiled selected-view policy index
+     */
+    public DnsPolicyIndex viewPolicyIndex(final InetAddress clientAddress) {
+        return selectView(clientAddress).policyIndex;
     }
 
     /**
@@ -197,35 +316,6 @@ public class RuntimeIndex {
             }
         }
         return immutableRecordIndex(mutable);
-    }
-
-    /**
-     * Indexes DNSKEY records.
-     *
-     * @param target  target index
-     * @param records source records
-     */
-    private static void indexDnskeys(final Map<Integer, List<DnsRecord>> target, final List<DnsRecord> records) {
-        for (final DnsRecord record : records) {
-            if (record.typeCode() == DnsRecordType.DNSKEY.code()) {
-                target.computeIfAbsent(DnsSigningKey.keyTag(record.wireData()), ignored -> new ArrayList<>())
-                        .add(record);
-            }
-        }
-    }
-
-    /**
-     * Indexes signing keys as DNSKEY records.
-     *
-     * @param target      target index
-     * @param signingKeys source signing keys
-     */
-    private static void indexSigningKeys(
-            final Map<Integer, List<DnsRecord>> target,
-            final List<DnsSigningKey> signingKeys) {
-        for (final DnsSigningKey signingKey : signingKeys) {
-            target.computeIfAbsent(signingKey.keyTag(), ignored -> new ArrayList<>()).add(signingKey.dnskeyRecord(0L));
-        }
     }
 
     /**
@@ -291,6 +381,51 @@ public class RuntimeIndex {
     }
 
     /**
+     * Compiles all views.
+     *
+     * @param snapshot source snapshot
+     * @return immutable compiled views
+     */
+    private static List<ViewIndex> compileViews(final DnsSnapshot snapshot) {
+        final ArrayList<ViewIndex> result = new ArrayList<>();
+        for (final DnsView view : snapshot.views()) {
+            final ArrayList<DnsPolicyRule> effectivePolicies = new ArrayList<>(snapshot.policies());
+            effectivePolicies.addAll(view.policies());
+            result.add(
+                    new ViewIndex(view, compileZones(view.zones()), DnsPolicyIndex.compile(view.policies()),
+                            DnsPolicyIndex.compile(effectivePolicies)));
+        }
+        return List.copyOf(result);
+    }
+
+    /**
+     * Compiles zones into longest-origin order.
+     *
+     * @param zones source zones
+     * @return immutable sorted zones
+     */
+    private static List<DnsZone> compileZones(final List<DnsZone> zones) {
+        final ArrayList<DnsZone> result = new ArrayList<>(zones);
+        result.sort(Comparator.comparingInt((DnsZone zone) -> zone.origin().length()).reversed());
+        return List.copyOf(result);
+    }
+
+    /**
+     * Selects the default view index.
+     *
+     * @param views compiled views
+     * @return default view index
+     */
+    private static ViewIndex defaultView(final List<ViewIndex> views) {
+        for (final ViewIndex view : views) {
+            if (DnsView.DEFAULT.equals(view.view.name())) {
+                return view;
+            }
+        }
+        return views.getFirst();
+    }
+
+    /**
      * Creates an immutable integer-key record index.
      *
      * @param source mutable source index
@@ -319,167 +454,32 @@ public class RuntimeIndex {
     }
 
     /**
-     * Returns the source snapshot.
+     * Indexes DNSKEY records.
      *
-     * @return immutable snapshot
+     * @param target  target index
+     * @param records source records
      */
-    public DnsSnapshot snapshot() {
-        return snapshot;
+    private static void indexDnskeys(final Map<Integer, List<DnsRecord>> target, final List<DnsRecord> records) {
+        for (final DnsRecord record : records) {
+            if (record.typeCode() == DnsRecordType.DNSKEY.code()) {
+                target.computeIfAbsent(DnsSigningKey.keyTag(record.wireData()), ignored -> new ArrayList<>())
+                        .add(record);
+            }
+        }
     }
 
     /**
-     * Returns global policy rules from the active snapshot.
+     * Indexes signing keys as DNSKEY records.
      *
-     * @return immutable global policy rules
+     * @param target      target index
+     * @param signingKeys source signing keys
      */
-    public List<DnsPolicyRule> globalPolicies() {
-        return globalPolicyIndex.rules();
-    }
-
-    /**
-     * Returns the compiled global policy index.
-     *
-     * @return compiled global policy index
-     */
-    public DnsPolicyIndex globalPolicyIndex() {
-        return globalPolicyIndex;
-    }
-
-    /**
-     * Returns global upstream DNS servers from the active snapshot.
-     *
-     * @return immutable upstream DNS servers
-     */
-    public List<DnsUpstream> upstreams() {
-        return snapshot.upstreams();
-    }
-
-    /**
-     * Returns DNSSEC trust anchors from the active snapshot.
-     *
-     * @return immutable DNSSEC trust anchors
-     */
-    public List<DnsTrustAnchor> dnssecTrustAnchors() {
-        return snapshot.dnssecTrustAnchors();
-    }
-
-    /**
-     * Returns DNSKEY records for a key tag.
-     *
-     * @param keyTag unsigned 16-bit key tag
-     * @return immutable DNSKEY records
-     */
-    public List<DnsRecord> dnskeysByKeyTag(final int keyTag) {
-        return dnskeyByKeyTag.getOrDefault(DnsCodec.validateUnsignedShort(keyTag, "DNSSEC key tag"), List.of());
-    }
-
-    /**
-     * Returns DS records for an owner name.
-     *
-     * @param owner owner name
-     * @return immutable DS records
-     */
-    public List<DnsRecord> dsRecords(final String owner) {
-        return dsByOwner.getOrDefault(DnsName.normalize(owner), List.of());
-    }
-
-    /**
-     * Returns trust anchors for a key tag.
-     *
-     * @param keyTag unsigned 16-bit key tag
-     * @return immutable trust anchors
-     */
-    public List<DnsTrustAnchor> trustAnchorsByKeyTag(final int keyTag) {
-        return trustAnchorsByKeyTag
-                .getOrDefault(DnsCodec.validateUnsignedShort(keyTag, "DNSSEC trust anchor key tag"), List.of());
-    }
-
-    /**
-     * Returns the shared upstream health reference.
-     *
-     * @return upstream health reference
-     */
-    public DnsUpstreamHealth upstreamHealth() {
-        return upstreamHealth;
-    }
-
-    /**
-     * Returns upstream health references by upstream health key.
-     *
-     * @return immutable upstream health references
-     */
-    public Map<String, DnsUpstreamHealth> upstreamHealthRefs() {
-        return upstreamHealthRefs;
-    }
-
-    /**
-     * Returns TSIG keys from the active snapshot.
-     *
-     * @return immutable TSIG keys
-     */
-    public List<DnsTsigKey> tsigKeys() {
-        return snapshot.tsigKeys();
-    }
-
-    /**
-     * Finds the best matching zone for a query name.
-     *
-     * @param name query name
-     * @return matching zone, or {@code null}
-     */
-    public DnsZone findZone(final String name) {
-        return findZone(name, null);
-    }
-
-    /**
-     * Finds the best matching zone for a query name and client address.
-     *
-     * @param name          query name
-     * @param clientAddress client address, or {@code null} when unavailable
-     * @return matching zone, or {@code null}
-     */
-    public DnsZone findZone(final String name, final InetAddress clientAddress) {
-        return selectView(clientAddress).findZone(name);
-    }
-
-    /**
-     * Returns view-scoped policies selected for a client address.
-     *
-     * @param clientAddress client address, or {@code null} when unavailable
-     * @return immutable selected view policies
-     */
-    public List<DnsPolicyRule> viewPolicies(final InetAddress clientAddress) {
-        return viewPolicyIndex(clientAddress).rules();
-    }
-
-    /**
-     * Returns the compiled policy index selected for a client address.
-     *
-     * @param clientAddress client address, or {@code null} when unavailable
-     * @return compiled selected-view policy index
-     */
-    public DnsPolicyIndex viewPolicyIndex(final InetAddress clientAddress) {
-        return selectView(clientAddress).policyIndex;
-    }
-
-    /**
-     * Returns the effective compiled policy index selected for a client address.
-     *
-     * @param clientAddress client address, or {@code null} when unavailable
-     * @return compiled effective policy index
-     */
-    public DnsPolicyIndex policyIndex(final InetAddress clientAddress) {
-        return selectView(clientAddress).effectivePolicyIndex;
-    }
-
-    /**
-     * Returns the selected view name for a client address.
-     *
-     * @param clientAddress client address, or {@code null} when unavailable
-     * @return selected view name
-     */
-    public String viewName(final InetAddress clientAddress) {
-        return selectView(clientAddress).view.name();
+    private static void indexSigningKeys(
+            final Map<Integer, List<DnsRecord>> target,
+            final List<DnsSigningKey> signingKeys) {
+        for (final DnsSigningKey signingKey : signingKeys) {
+            target.computeIfAbsent(signingKey.keyTag(), ignored -> new ArrayList<>()).add(signingKey.dnskeyRecord(0L));
+        }
     }
 
     /**

@@ -28,17 +28,17 @@ package org.miaixz.bus.fabric;
 public interface Callback<T> {
 
     /**
-     * Receives a successful value.
-     *
-     * @param value successful value
-     */
-    void success(T value);
-
-    /**
      * Receives a failure cause.
      *
      * @param cause failure cause
      */
     void failure(Throwable cause);
+
+    /**
+     * Receives a successful value.
+     *
+     * @param value successful value
+     */
+    void success(T value);
 
 }

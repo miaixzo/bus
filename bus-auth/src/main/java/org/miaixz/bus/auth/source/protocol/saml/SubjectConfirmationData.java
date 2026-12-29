@@ -91,32 +91,13 @@ public record SubjectConfirmationData(Optional<Instant> notBefore, Optional<Inst
     }
 
     /**
-     * Normalizes a generic optional container.
+     * Returns deep copies of retained mixed XML child nodes.
      *
-     * @param <T>     optional value type
-     * @param value   optional container
-     * @param message null-container diagnostic message
-     * @return normalized optional preserving the contained value
+     * @return immutable ordered node list whose byte arrays are caller-owned
      */
-    private static <T> Optional<T> optional(final Optional<T> value, final String message) {
-        Assert.notNull(value, message);
-        return Optional.ofNullable(value.getOrNull());
-    }
-
-    /**
-     * Normalizes one optional non-empty string.
-     *
-     * @param value optional string value
-     * @param label diagnostic confirmation-data component label
-     * @return normalized optional non-empty string
-     */
-    private static Optional<String> text(final Optional<String> value, final String label) {
-        Assert.notNull(value, label + " container must not be null");
-        final String actual = value.getOrNull();
-        if (actual != null) {
-            Assert.notEmpty(actual, label + " must not be empty");
-        }
-        return Optional.ofNullable(actual);
+    @Override
+    public List<byte[]> content() {
+        return nodes(content);
     }
 
     /**
@@ -155,13 +136,32 @@ public record SubjectConfirmationData(Optional<Instant> notBefore, Optional<Inst
     }
 
     /**
-     * Returns deep copies of retained mixed XML child nodes.
+     * Normalizes a generic optional container.
      *
-     * @return immutable ordered node list whose byte arrays are caller-owned
+     * @param <T>     optional value type
+     * @param value   optional container
+     * @param message null-container diagnostic message
+     * @return normalized optional preserving the contained value
      */
-    @Override
-    public List<byte[]> content() {
-        return nodes(content);
+    private static <T> Optional<T> optional(final Optional<T> value, final String message) {
+        Assert.notNull(value, message);
+        return Optional.ofNullable(value.getOrNull());
+    }
+
+    /**
+     * Normalizes one optional non-empty string.
+     *
+     * @param value optional string value
+     * @param label diagnostic confirmation-data component label
+     * @return normalized optional non-empty string
+     */
+    private static Optional<String> text(final Optional<String> value, final String label) {
+        Assert.notNull(value, label + " container must not be null");
+        final String actual = value.getOrNull();
+        if (actual != null) {
+            Assert.notEmpty(actual, label + " must not be empty");
+        }
+        return Optional.ofNullable(actual);
     }
 
 }

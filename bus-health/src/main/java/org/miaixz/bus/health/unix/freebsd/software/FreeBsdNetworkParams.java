@@ -52,41 +52,6 @@ final class FreeBsdNetworkParams extends AbstractNetworkParams {
     private static final FreeBsdLibc LIBC = FreeBsdLibc.INSTANCE;
 
     /**
-     * Resolves the canonical name from the native hostname and resolver.
-     *
-     * @param localAddress The resolved local address, or {@code null}.
-     * @return The canonical name, or an empty string if unavailable.
-     */
-    @Override
-    protected String queryCanonicalName(InetAddress localAddress) {
-        String hostname = queryNativeHostName();
-        if (hostname.isEmpty() && localAddress != null) {
-            hostname = localAddress.getHostName();
-        }
-        if (hostname.isEmpty()) {
-            return Normal.EMPTY;
-        }
-        try (CLibrary.Addrinfo hint = new CLibrary.Addrinfo()) {
-            hint.ai_flags = CLibrary.AI_CANONNAME;
-
-            try (ByRef.CloseablePointerByReference ptr = new ByRef.CloseablePointerByReference()) {
-                int res = LIBC.getaddrinfo(hostname, null, hint, ptr);
-                if (res != Normal._0) {
-                    if (Logger.isErrorEnabled()) {
-                        Logger.warn(false, "Health", "Failed getaddrinfo(): {}", LIBC.gai_strerror(res));
-                    }
-                    return Normal.EMPTY;
-                }
-                try (CLibrary.Addrinfo info = new CLibrary.Addrinfo(ptr.getValue())) {
-                    return info.ai_canonname == null ? Normal.EMPTY : info.ai_canonname.trim();
-                } finally {
-                    LIBC.freeaddrinfo(ptr.getValue());
-                }
-            }
-        }
-    }
-
-    /**
      * Returns the host name.
      *
      * @return the get host name result
@@ -95,19 +60,6 @@ final class FreeBsdNetworkParams extends AbstractNetworkParams {
     public String getHostName() {
         String hostname = queryNativeHostName();
         return hostname.isEmpty() ? super.getHostName() : hostname;
-    }
-
-    /**
-     * Queries the native hostname without performing a DNS lookup.
-     *
-     * @return The hostname, or an empty string on failure.
-     */
-    private String queryNativeHostName() {
-        byte[] hostnameBuffer = new byte[LibCAPI.HOST_NAME_MAX + 1];
-        if (0 != LIBC.gethostname(hostnameBuffer, hostnameBuffer.length)) {
-            return Normal.EMPTY;
-        }
-        return Native.toString(hostnameBuffer);
     }
 
     /**
@@ -150,12 +102,60 @@ final class FreeBsdNetworkParams extends AbstractNetworkParams {
     }
 
     /**
+     * Resolves the canonical name from the native hostname and resolver.
+     *
+     * @param localAddress The resolved local address, or {@code null}.
+     * @return The canonical name, or an empty string if unavailable.
+     */
+    @Override
+    protected String queryCanonicalName(InetAddress localAddress) {
+        String hostname = queryNativeHostName();
+        if (hostname.isEmpty() && localAddress != null) {
+            hostname = localAddress.getHostName();
+        }
+        if (hostname.isEmpty()) {
+            return Normal.EMPTY;
+        }
+        try (CLibrary.Addrinfo hint = new CLibrary.Addrinfo()) {
+            hint.ai_flags = CLibrary.AI_CANONNAME;
+
+            try (ByRef.CloseablePointerByReference ptr = new ByRef.CloseablePointerByReference()) {
+                int res = LIBC.getaddrinfo(hostname, null, hint, ptr);
+                if (res != Normal._0) {
+                    if (Logger.isErrorEnabled()) {
+                        Logger.warn(false, "Health", "Failed getaddrinfo(): {}", LIBC.gai_strerror(res));
+                    }
+                    return Normal.EMPTY;
+                }
+                try (CLibrary.Addrinfo info = new CLibrary.Addrinfo(ptr.getValue())) {
+                    return info.ai_canonname == null ? Normal.EMPTY : info.ai_canonname.trim();
+                } finally {
+                    LIBC.freeaddrinfo(ptr.getValue());
+                }
+            }
+        }
+    }
+
+    /**
      * Fetches the kernel routing table dump.
      *
      * @return the routing table dump, or an empty array
      */
     protected byte[] queryRouteDump() {
         return BsdRouteDump.queryRouteDump(LIBC, RouteTableDump.Layout.FREEBSD);
+    }
+
+    /**
+     * Queries the native hostname without performing a DNS lookup.
+     *
+     * @return The hostname, or an empty string on failure.
+     */
+    private String queryNativeHostName() {
+        byte[] hostnameBuffer = new byte[LibCAPI.HOST_NAME_MAX + 1];
+        if (0 != LIBC.gethostname(hostnameBuffer, hostnameBuffer.length)) {
+            return Normal.EMPTY;
+        }
+        return Native.toString(hostnameBuffer);
     }
 
 }

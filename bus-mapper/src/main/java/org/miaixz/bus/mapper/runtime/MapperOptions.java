@@ -197,6 +197,16 @@ public class MapperOptions {
     }
 
     /**
+     * Resolves datasource namespace names declared by flattened Mapper feature configuration.
+     *
+     * @param resolvedProperties flattened Mapper configuration
+     * @return ordered namespace names
+     */
+    public static Set<String> resolveNamespaceNames(Properties resolvedProperties) {
+        return MapperOptionsResolver.resolveNamespaceNames(resolvedProperties);
+    }
+
+    /**
      * Resolves namespace-level schema options from mapper options.
      *
      * @param options mapper options
@@ -221,16 +231,6 @@ public class MapperOptions {
             SchemaOptions globalSchema,
             Properties resolvedProperties) {
         return MapperOptionsResolver.resolveSchemaOptions(globalSchema, resolvedProperties);
-    }
-
-    /**
-     * Resolves datasource namespace names declared by flattened Mapper feature configuration.
-     *
-     * @param resolvedProperties flattened Mapper configuration
-     * @return ordered namespace names
-     */
-    public static Set<String> resolveNamespaceNames(Properties resolvedProperties) {
-        return MapperOptionsResolver.resolveNamespaceNames(resolvedProperties);
     }
 
     /**

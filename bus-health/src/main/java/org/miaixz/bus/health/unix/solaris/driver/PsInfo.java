@@ -65,49 +65,26 @@ public class PsInfo {
     }
 
     /**
-     * Reads /proc/pid/psinfo and returns data in a structure
+     * Read the argument and environment strings from process address space
      *
-     * @param pid The process ID
-     * @return A structure containing information for the requested process
+     * @param pid    the process id
+     * @param psinfo A populated {@link SolarisLibc.SolarisPsInfo} structure containing the offset pointers for these
+     *               fields
+     * @return A pair containing a list of the arguments and a map of environment variables
      */
-    public static SolarisLibc.SolarisPsInfo queryPsInfo(int pid) {
-        return new SolarisLibc.SolarisPsInfo(
-                Builder.readAllBytesAsBuffer(String.format(Locale.ROOT, "/proc/%d/psinfo", pid)));
-    }
-
-    /**
-     * Reads /proc/pid/lwp/tid/lwpsinfo and returns data in a structure
-     *
-     * @param pid The process ID
-     * @param tid The thread ID (lwpid)
-     * @return A structure containing information for the requested thread
-     */
-    public static SolarisLibc.SolarisLwpsInfo queryLwpsInfo(int pid, int tid) {
-        return new SolarisLibc.SolarisLwpsInfo(
-                Builder.readAllBytesAsBuffer(String.format(Locale.ROOT, "/proc/%d/lwp/%d/lwpsinfo", pid, tid)));
-    }
-
-    /**
-     * Reads /proc/pid/usage and returns data in a structure
-     *
-     * @param pid The process ID
-     * @return A structure containing information for the requested process
-     */
-    public static SolarisLibc.SolarisPrUsage queryPrUsage(int pid) {
-        return new SolarisLibc.SolarisPrUsage(
-                Builder.readAllBytesAsBuffer(String.format(Locale.ROOT, "/proc/%d/usage", pid)));
-    }
-
-    /**
-     * Reads /proc/pid/lwp/tid/lwpusage and returns data in a structure
-     *
-     * @param pid The process ID
-     * @param tid The thread ID (lwpid)
-     * @return A structure containing information for the requested thread
-     */
-    public static SolarisLibc.SolarisPrUsage queryPrUsage(int pid, int tid) {
-        return new SolarisLibc.SolarisPrUsage(
-                Builder.readAllBytesAsBuffer(String.format(Locale.ROOT, "/proc/%d/lwp/%d/lwpusage", pid, tid)));
+    public static Pair<List<String>, Map<String, String>> queryArgsEnv(int pid, SolarisLibc.SolarisPsInfo psinfo) {
+        // Get the arg count and list of env vars
+        Tuple addrs = queryArgsEnvAddrs(pid, psinfo);
+        if (addrs != null) {
+            try (ProcAddressSpaceReader reader = ProcAddressSpaceReader.open(LIBC, pid, PAGE_SIZE, MAX_ARG_BYTES)) {
+                if (reader != null) {
+                    long increment = ((byte) addrs.get(Normal._3)) * Normal._4;
+                    return reader
+                            .readArgsEnv(addrs.get(Normal._0), addrs.get(Normal._1), addrs.get(Normal._2), increment);
+                }
+            }
+        }
+        return Pair.of(List.of(), Map.of());
     }
 
     /**
@@ -147,26 +124,49 @@ public class PsInfo {
     }
 
     /**
-     * Read the argument and environment strings from process address space
+     * Reads /proc/pid/lwp/tid/lwpsinfo and returns data in a structure
      *
-     * @param pid    the process id
-     * @param psinfo A populated {@link SolarisLibc.SolarisPsInfo} structure containing the offset pointers for these
-     *               fields
-     * @return A pair containing a list of the arguments and a map of environment variables
+     * @param pid The process ID
+     * @param tid The thread ID (lwpid)
+     * @return A structure containing information for the requested thread
      */
-    public static Pair<List<String>, Map<String, String>> queryArgsEnv(int pid, SolarisLibc.SolarisPsInfo psinfo) {
-        // Get the arg count and list of env vars
-        Tuple addrs = queryArgsEnvAddrs(pid, psinfo);
-        if (addrs != null) {
-            try (ProcAddressSpaceReader reader = ProcAddressSpaceReader.open(LIBC, pid, PAGE_SIZE, MAX_ARG_BYTES)) {
-                if (reader != null) {
-                    long increment = ((byte) addrs.get(Normal._3)) * Normal._4;
-                    return reader
-                            .readArgsEnv(addrs.get(Normal._0), addrs.get(Normal._1), addrs.get(Normal._2), increment);
-                }
-            }
-        }
-        return Pair.of(List.of(), Map.of());
+    public static SolarisLibc.SolarisLwpsInfo queryLwpsInfo(int pid, int tid) {
+        return new SolarisLibc.SolarisLwpsInfo(
+                Builder.readAllBytesAsBuffer(String.format(Locale.ROOT, "/proc/%d/lwp/%d/lwpsinfo", pid, tid)));
+    }
+
+    /**
+     * Reads /proc/pid/usage and returns data in a structure
+     *
+     * @param pid The process ID
+     * @return A structure containing information for the requested process
+     */
+    public static SolarisLibc.SolarisPrUsage queryPrUsage(int pid) {
+        return new SolarisLibc.SolarisPrUsage(
+                Builder.readAllBytesAsBuffer(String.format(Locale.ROOT, "/proc/%d/usage", pid)));
+    }
+
+    /**
+     * Reads /proc/pid/lwp/tid/lwpusage and returns data in a structure
+     *
+     * @param pid The process ID
+     * @param tid The thread ID (lwpid)
+     * @return A structure containing information for the requested thread
+     */
+    public static SolarisLibc.SolarisPrUsage queryPrUsage(int pid, int tid) {
+        return new SolarisLibc.SolarisPrUsage(
+                Builder.readAllBytesAsBuffer(String.format(Locale.ROOT, "/proc/%d/lwp/%d/lwpusage", pid, tid)));
+    }
+
+    /**
+     * Reads /proc/pid/psinfo and returns data in a structure
+     *
+     * @param pid The process ID
+     * @return A structure containing information for the requested process
+     */
+    public static SolarisLibc.SolarisPsInfo queryPsInfo(int pid) {
+        return new SolarisLibc.SolarisPsInfo(
+                Builder.readAllBytesAsBuffer(String.format(Locale.ROOT, "/proc/%d/psinfo", pid)));
     }
 
 }

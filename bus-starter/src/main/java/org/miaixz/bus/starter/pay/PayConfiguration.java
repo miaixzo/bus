@@ -63,20 +63,6 @@ public class PayConfiguration {
     }
 
     /**
-     * Creates the {@link PayService} bean.
-     *
-     * @param complex The complex payment parameters.
-     * @param cache   The payment cache instance.
-     * @return A new instance of {@link PayService}.
-     */
-    @Bean(destroyMethod = "close")
-    @ConditionalOnBean(Complex.class)
-    @ConditionalOnMissingBean(PayService.class)
-    PayService payService(Complex complex, @Qualifier("payCache") CacheX<String, Object> cache) {
-        return new PayService(this.properties, complex, cache);
-    }
-
-    /**
      * Creates the payment cache implementation bean.
      * <p>
      * Resolution order:
@@ -96,6 +82,20 @@ public class PayConfiguration {
             return new Factory().initialize(this.properties.getCache());
         }
         return new MemoryCache<>();
+    }
+
+    /**
+     * Creates the {@link PayService} bean.
+     *
+     * @param complex The complex payment parameters.
+     * @param cache   The payment cache instance.
+     * @return A new instance of {@link PayService}.
+     */
+    @Bean(destroyMethod = "close")
+    @ConditionalOnBean(Complex.class)
+    @ConditionalOnMissingBean(PayService.class)
+    PayService payService(Complex complex, @Qualifier("payCache") CacheX<String, Object> cache) {
+        return new PayService(this.properties, complex, cache);
     }
 
     /**

@@ -57,21 +57,21 @@ public class FieldMethod {
     }
 
     /**
-     * Sets the {@link Field} object.
-     *
-     * @param field The {@link Field} to set.
-     */
-    public void setField(Field field) {
-        this.field = field;
-    }
-
-    /**
      * Gets the {@link Method} object.
      *
      * @return The {@link Method} object.
      */
     public Method getMethod() {
         return method;
+    }
+
+    /**
+     * Sets the {@link Field} object.
+     *
+     * @param field The {@link Field} to set.
+     */
+    public void setField(Field field) {
+        this.field = field;
     }
 
     /**

@@ -153,194 +153,6 @@ public class GiteeSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Reads one required non-blank JSON string member.
-     *
-     * @param object decoded object
-     * @param name   exact member name
-     * @return non-blank string value
-     * @throws ValidateException if absent, blank, or another JSON type
-     */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.StringValue text) || text.value().isBlank()) {
-            throw new ValidateException("Gitee requires a non-blank string member");
-        }
-        return text.value();
-    }
-
-    /**
-     * Verifies the exact private Gitee token success shape.
-     *
-     * @param token decoded token response
-     * @return whether every required token member is present without unknown members
-     */
-    private static boolean tokenMembers(final JsonValue.ObjectValue token) {
-        return token.values().size() == 6 && token.values().containsKey(OAuth2.Parameters.ACCESS_TOKEN)
-                && token.values().containsKey(OAuth2.Parameters.REFRESH_TOKEN)
-                && token.values().containsKey(OAuth2.Parameters.SCOPE)
-                && token.values().containsKey(OAuth2.Parameters.TOKEN_TYPE)
-                && token.values().containsKey(OAuth2.Parameters.EXPIRES_IN) && token.values().containsKey("created_at");
-    }
-
-    /**
-     * Verifies the private Gitee current-user vocabulary.
-     *
-     * @param profile decoded current-user response
-     * @return whether every member belongs to the registered profile shape
-     */
-    private static boolean profileMembers(final JsonValue.ObjectValue profile) {
-        for (String member : profile.values().keySet()) {
-            switch (member) {
-                case "id", "login", "name", "avatar_url", "url", "html_url", "remark", "followers_url", "following_url", "gists_url", "starred_url", "subscriptions_url", "organizations_url", "repos_url", "events_url", "received_events_url", "type", "blog", "weibo", "bio", "public_repos", "public_gists", "followers", "following", "stared", "watched", "created_at", "updated_at", "email", "enterprise", "member_role" -> {
-                    // Registered Gitee profile member.
-                }
-                default -> {
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Reads one required positive exact integral JSON number.
-     *
-     * @param object decoded object
-     * @param name   exact member name
-     * @return positive long value
-     * @throws ValidateException if absent, non-integral, out of range, or not positive
-     */
-    private static long requiredPositiveLong(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.NumberValue number)) {
-            throw new ValidateException("Gitee requires an integral numeric member");
-        }
-        try {
-            final long result = number.value().longValueExact();
-            if (result <= 0L) {
-                throw new ValidateException("Gitee numeric member must be positive");
-            }
-            return result;
-        } catch (ArithmeticException cause) {
-            throw new ValidateException("Gitee numeric member must be an exact long", cause);
-        }
-    }
-
-    /**
-     * Classifies one Gitee HTTP status without parsing its undocumented error body.
-     *
-     * @param status      exact response status
-     * @param description non-sensitive operation description
-     * @param <T>         expected success type
-     * @return rejected client condition or failed upstream condition
-     */
-    private static <T> Outcome<T> status(final int status, final String description) {
-        final Map<String, JsonValue> details = Map.of("status", new JsonValue.NumberValue(BigDecimal.valueOf(status)));
-        if (status == Http.Status.TOO_MANY_REQUESTS || status >= Http.Status.INTERNAL_SERVER_ERROR) {
-            return failed(
-                    status == Http.Status.TOO_MANY_REQUESTS ? ErrorCode._429 : ErrorCode._502,
-                    description,
-                    details);
-        }
-        if (status >= Http.Status.BAD_REQUEST && status < Http.Status.INTERNAL_SERVER_ERROR) {
-            return Outcome
-                    .rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(details)));
-        }
-        return failed(ErrorCode._502, description, details);
-    }
-
-    /**
-     * Creates an already completed outcome stage.
-     *
-     * @param outcome completed outcome
-     * @param <T>     success type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe missing-capability rejection stage.
-     *
-     * @param <T> expected success type
-     * @return completed rejected stage
-     */
-    private static <T> CompletionStage<Outcome<T>> missing() {
-        return completed(rejected("Gitee capability is not declared by the selected manifest"));
-    }
-
-    /**
-     * Creates a safe request-contract rejection stage.
-     *
-     * @param <T> expected success type
-     * @return completed rejected stage
-     */
-    private static <T> CompletionStage<Outcome<T>> mismatch() {
-        return completed(rejected("Gitee request does not match the selected capability contract"));
-    }
-
-    /**
-     * Creates a safe expected rejection.
-     *
-     * @param description non-sensitive rejection description
-     * @param <T>         expected success type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
-    }
-
-    /**
-     * Creates a safe operational failure without details.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive failure description
-     * @param <T>         expected success type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final Errors code, final String description) {
-        return failed(code, description, Map.of());
-    }
-
-    /**
-     * Creates a safe operational failure with non-sensitive structured details.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive failure description
-     * @param details     non-sensitive HTTP status details
-     * @param <T>         expected success type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(
-            final Errors code,
-            final String description,
-            final Map<String, JsonValue> details) {
-        return Outcome.failed(new Outcome.Failure(code, description, new JsonValue.ObjectValue(details)));
-    }
-
-    /**
-     * Erases one optional mutable byte array.
-     *
-     * @param value mutable sensitive bytes, or {@code null}
-     */
-    private static void clear(final byte[] value) {
-        if (value != null) {
-            Arrays.fill(value, (byte) 0);
-        }
-    }
-
-    /**
-     * Returns the exact capability manifest frozen by the selected Gitee manifest.
-     *
-     * @return immutable Source authentication and OAuth authorization manifest
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
      * Routes Source authentication and the registered standard OAuth authorization operation.
      *
      * @param capability exact runtime-selected capability
@@ -383,49 +195,118 @@ public class GiteeSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Builds the exact Gitee authorization redirect from generated state.
+     * Returns the exact capability manifest frozen by the selected Gitee manifest.
      *
-     * @param initiation generated browser correlation without nonce or PKCE
-     * @param context    immutable invocation context retained for operation consistency
-     * @param timeout    shared end-to-end timeout
-     * @return exact redirect and state correlation
+     * @return immutable Source authentication and OAuth authorization manifest
      */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
+    }
+
+    /**
+     * Executes the private Gitee token and profile requests under one owned secret lease.
+     *
+     * @param code    consumed authorization code
+     * @param secret  owned Client Secret lease closed by this asynchronous operation
+     * @param timeout shared end-to-end timeout
+     * @return verified external identity
+     */
+    private CompletionStage<Outcome<Identity>> authenticate(
+            final String code,
+            final SecretLease secret,
             final Timeout timeout) {
-        Assert.notNull(context, "Gitee authorization context must not be null");
-        if (timeout.expired()) {
-            return completed(failed(ErrorCode._408, "Gitee authorization has no remaining timeout"));
+        return CompletableFuture.supplyAsync(() -> {
+            try (secret) {
+                return switch (token(code, secret, timeout)) {
+                    case Outcome.Succeeded<Access> success -> profile(success.value(), timeout);
+                    case Outcome.Rejected<Access> rejected -> Outcome.rejected(rejected.failure());
+                    case Outcome.Failed<Access> failed -> Outcome.failed(failed.failure());
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                };
+            } catch (RuntimeException cause) {
+                return failed(ErrorCode._502, "Gitee authentication completion failed");
+            }
+        }, services.executor());
+    }
+
+    /**
+     * Validates and indexes one exact Gitee GET callback branch.
+     *
+     * @param callback raw inbound callback
+     * @return typed exact callback branch
+     * @throws ValidateException if target, transport, names, branches, or values violate the frozen contract
+     */
+    private CallbackWire callback(final Callback.Inbound callback) {
+        Assert.notNull(callback, "Gitee callback must not be null");
+        if (callback.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(callback.requestUri())) {
+            throw new ValidateException("Gitee callback transport or target is invalid");
         }
-        if (initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
-            return completed(
-                    failed(
-                            ErrorCode._500,
-                            "Gitee browser flow generated security material outside its registered policy"));
+        String code = null;
+        String state = null;
+        String error = null;
+        String errorDescription = null;
+        for (Callback.Parameter parameter : callback.parameters()) {
+            final String value = Assert.notBlank(parameter.value(), "Gitee callback value must not be blank");
+            switch (parameter.name()) {
+                case OAuth2.Parameters.CODE -> code = unique(code, value);
+                case OAuth2.Parameters.STATE -> state = unique(state, value);
+                case OAuth2.Parameters.ERROR -> error = unique(error, value);
+                case OAuth2.Parameters.ERROR_DESCRIPTION -> errorDescription = unique(errorDescription, value);
+                default -> throw new ValidateException("Gitee callback contains an unsupported parameter");
+            }
         }
-        try {
-            final var endpoint = variant.targets().resolve(options).authorization().getOrNull();
-            final String redirect = endpoint.url().newBuilder().query(OAuth2.Parameters.CLIENT_ID, options.clientId())
-                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
-                    .query(OAuth2.Parameters.RESPONSE_TYPE, ResponseType.CODE.value())
-                    .query(OAuth2.Parameters.SCOPE, String.join(Symbol.SPACE, options.scopes()))
-                    .query(OAuth2.Parameters.STATE, initiation.state()).build().toString();
-            return completed(Outcome.succeeded(new RedirectManager.Prepared(redirect, initiation.state())));
-        } catch (RuntimeException cause) {
-            return completed(rejected("Gitee authorization request is invalid"));
+        return new CallbackWire(code, state, error, errorDescription);
+    }
+
+    /**
+     * Erases one optional mutable byte array.
+     *
+     * @param value mutable sensitive bytes, or {@code null}
+     */
+    private static void clear(final byte[] value) {
+        if (value != null) {
+            Arrays.fill(value, (byte) 0);
         }
     }
 
     /**
-     * Extracts the unique state from one exact Gitee callback branch.
+     * Creates an already completed outcome stage.
      *
-     * @param callback raw inbound callback captured by the external Web project
-     * @return unique non-blank state
-     * @throws ValidateException if callback transport, target, branch, or multiplicity is invalid
+     * @param outcome completed outcome
+     * @param <T>     success type
+     * @return completed stage
      */
-    private String state(final Callback.Inbound callback) {
-        return callback(callback).state();
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Creates a safe operational failure without details.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive failure description
+     * @param <T>         expected success type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final Errors code, final String description) {
+        return failed(code, description, Map.of());
+    }
+
+    /**
+     * Creates a safe operational failure with non-sensitive structured details.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive failure description
+     * @param details     non-sensitive HTTP status details
+     * @param <T>         expected success type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(
+            final Errors code,
+            final String description,
+            final Map<String, JsonValue> details) {
+        return Outcome.failed(new Outcome.Failure(code, description, new JsonValue.ObjectValue(details)));
     }
 
     /**
@@ -472,94 +353,76 @@ public class GiteeSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Executes the private Gitee token and profile requests under one owned secret lease.
+     * Creates a safe request-contract rejection stage.
      *
-     * @param code    consumed authorization code
-     * @param secret  owned Client Secret lease closed by this asynchronous operation
-     * @param timeout shared end-to-end timeout
-     * @return verified external identity
+     * @param <T> expected success type
+     * @return completed rejected stage
      */
-    private CompletionStage<Outcome<Identity>> authenticate(
-            final String code,
-            final SecretLease secret,
+    private static <T> CompletionStage<Outcome<T>> mismatch() {
+        return completed(rejected("Gitee request does not match the selected capability contract"));
+    }
+
+    /**
+     * Creates a safe missing-capability rejection stage.
+     *
+     * @param <T> expected success type
+     * @return completed rejected stage
+     */
+    private static <T> CompletionStage<Outcome<T>> missing() {
+        return completed(rejected("Gitee capability is not declared by the selected manifest"));
+    }
+
+    /**
+     * Decodes one bounded Gitee JSON object.
+     *
+     * @param response  response whose body remains open
+     * @param operation safe operation label used only in validation messages
+     * @return strict implementation-neutral JSON object
+     * @throws ValidateException if media, JSON shape, depth, or duplicate members are invalid
+     */
+    private JsonValue.ObjectValue object(final Response response, final String operation) {
+        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
+            throw new ValidateException("Gitee " + operation + " response must use application/json");
+        }
+        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("Gitee " + operation + " response root must be a JSON object");
+        }
+        return object;
+    }
+
+    /**
+     * Builds the exact Gitee authorization redirect from generated state.
+     *
+     * @param initiation generated browser correlation without nonce or PKCE
+     * @param context    immutable invocation context retained for operation consistency
+     * @param timeout    shared end-to-end timeout
+     * @return exact redirect and state correlation
+     */
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
+            final Context context,
             final Timeout timeout) {
-        return CompletableFuture.supplyAsync(() -> {
-            try (secret) {
-                return switch (token(code, secret, timeout)) {
-                    case Outcome.Succeeded<Access> success -> profile(success.value(), timeout);
-                    case Outcome.Rejected<Access> rejected -> Outcome.rejected(rejected.failure());
-                    case Outcome.Failed<Access> failed -> Outcome.failed(failed.failure());
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                };
-            } catch (RuntimeException cause) {
-                return failed(ErrorCode._502, "Gitee authentication completion failed");
-            }
-        }, services.executor());
-    }
-
-    /**
-     * Executes the exact Gitee client-secret form authorization-code request.
-     *
-     * @param code    sensitive one-time authorization code
-     * @param secret  still-open Client Secret lease
-     * @param timeout shared end-to-end timeout
-     * @return private access result or safely classified Gitee failure
-     */
-    private Outcome<Access> token(final String code, final SecretLease secret, final Timeout timeout) {
-        byte[] body = null;
-        try {
-            if (timeout.expired()) {
-                return failed(ErrorCode._408, "Gitee token request has no remaining timeout");
-            }
-            body = formCodec.encode(
-                    List.of(
-                            new NameValue(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value()),
-                            new NameValue(OAuth2.Parameters.CODE,
-                                    Assert.notBlank(code, "Gitee authorization code must not be blank")),
-                            new NameValue(OAuth2.Parameters.CLIENT_ID, options.clientId()),
-                            new NameValue(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull()),
-                            new NameValue(OAuth2.Parameters.CLIENT_SECRET, new String(secret.material()))));
-            final var endpoint = variant.targets().resolve(options).token().getOrNull();
-            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
-                    .url(endpoint.url().toString()).method(Http.Method.POST).header(Http.Header.USER_AGENT, USER_AGENT)
-                    .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
-                    .body(body, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute()) {
-                return token(response);
-            }
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Gitee token request failed");
-        } finally {
-            clear(body);
+        Assert.notNull(context, "Gitee authorization context must not be null");
+        if (timeout.expired()) {
+            return completed(failed(ErrorCode._408, "Gitee authorization has no remaining timeout"));
         }
-    }
-
-    /**
-     * Strictly decodes one Gitee token success without interpreting undocumented error bodies.
-     *
-     * @param response owned token endpoint response
-     * @return private access result or safely classified failure
-     */
-    private Outcome<Access> token(final Response response) {
-        if (response.code() < Http.Status.OK || response.code() >= Http.Status.MULTIPLE_CHOICES) {
-            return status(response.code(), "Gitee token endpoint rejected or failed the request");
+        if (initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
+            return completed(
+                    failed(
+                            ErrorCode._500,
+                            "Gitee browser flow generated security material outside its registered policy"));
         }
         try {
-            final JsonValue.ObjectValue object = object(response, "token");
-            if (!tokenMembers(object)) {
-                return failed(ErrorCode._502, "Gitee token success response is invalid");
-            }
-            final String accessToken = requiredString(object, OAuth2.Parameters.ACCESS_TOKEN);
-            requiredString(object, OAuth2.Parameters.REFRESH_TOKEN);
-            final Scope scope = Scope.parse(requiredString(object, OAuth2.Parameters.SCOPE));
-            if (!scope.values().contains("user_info")
-                    || !"bearer".equals(StringKit.toLowerCase(requiredString(object, OAuth2.Parameters.TOKEN_TYPE)))) {
-                throw new ValidateException("Gitee token response does not retain the required authorization");
-            }
-            final long expiresIn = requiredPositiveLong(object, OAuth2.Parameters.EXPIRES_IN);
-            requiredPositiveLong(object, "created_at");
-            return Outcome.succeeded(new Access(accessToken, expiresIn));
+            final var endpoint = variant.targets().resolve(options).authorization().getOrNull();
+            final String redirect = endpoint.url().newBuilder().query(OAuth2.Parameters.CLIENT_ID, options.clientId())
+                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
+                    .query(OAuth2.Parameters.RESPONSE_TYPE, ResponseType.CODE.value())
+                    .query(OAuth2.Parameters.SCOPE, String.join(Symbol.SPACE, options.scopes()))
+                    .query(OAuth2.Parameters.STATE, initiation.state()).build().toString();
+            return completed(Outcome.succeeded(new RedirectManager.Prepared(redirect, initiation.state())));
         } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Gitee token endpoint returned an invalid response");
+            return completed(rejected("Gitee authorization request is invalid"));
         }
     }
 
@@ -629,47 +492,188 @@ public class GiteeSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Validates one public standard authorization request against the Gitee registration.
+     * Verifies the private Gitee current-user vocabulary.
      *
-     * @param request standard OAuth authorization request
-     * @return {@code true} only when client, redirect, scope, state, response, and extensions are exact
+     * @param profile decoded current-user response
+     * @return whether every member belongs to the registered profile shape
      */
-    private boolean valid(final AuthorizationRequest request) {
-        final Scope scope = request.scope().getOrNull();
-        return ResponseType.CODE.equals(request.responseType()) && options.clientId().equals(request.clientId())
-                && options.redirectUri().equals(request.redirectUri()) && scope != null
-                && options.scopes().equals(scope.values()) && request.state().isPresent()
-                && request.codeChallenge().isEmpty() && request.codeChallengeMethod().isEmpty()
-                && request.extensions().values().isEmpty();
+    private static boolean profileMembers(final JsonValue.ObjectValue profile) {
+        for (String member : profile.values().keySet()) {
+            switch (member) {
+                case "id", "login", "name", "avatar_url", "url", "html_url", "remark", "followers_url", "following_url", "gists_url", "starred_url", "subscriptions_url", "organizations_url", "repos_url", "events_url", "received_events_url", "type", "blog", "weibo", "bio", "public_repos", "public_gists", "followers", "following", "stared", "watched", "created_at", "updated_at", "email", "enterprise", "member_role" -> {
+                    // Registered Gitee profile member.
+                }
+                default -> {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /**
-     * Validates and indexes one exact Gitee GET callback branch.
+     * Creates a safe expected rejection.
      *
-     * @param callback raw inbound callback
-     * @return typed exact callback branch
-     * @throws ValidateException if target, transport, names, branches, or values violate the frozen contract
+     * @param description non-sensitive rejection description
+     * @param <T>         expected success type
+     * @return rejected outcome
      */
-    private CallbackWire callback(final Callback.Inbound callback) {
-        Assert.notNull(callback, "Gitee callback must not be null");
-        if (callback.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(callback.requestUri())) {
-            throw new ValidateException("Gitee callback transport or target is invalid");
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
+    }
+
+    /**
+     * Reads one required positive exact integral JSON number.
+     *
+     * @param object decoded object
+     * @param name   exact member name
+     * @return positive long value
+     * @throws ValidateException if absent, non-integral, out of range, or not positive
+     */
+    private static long requiredPositiveLong(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.NumberValue number)) {
+            throw new ValidateException("Gitee requires an integral numeric member");
         }
-        String code = null;
-        String state = null;
-        String error = null;
-        String errorDescription = null;
-        for (Callback.Parameter parameter : callback.parameters()) {
-            final String value = Assert.notBlank(parameter.value(), "Gitee callback value must not be blank");
-            switch (parameter.name()) {
-                case OAuth2.Parameters.CODE -> code = unique(code, value);
-                case OAuth2.Parameters.STATE -> state = unique(state, value);
-                case OAuth2.Parameters.ERROR -> error = unique(error, value);
-                case OAuth2.Parameters.ERROR_DESCRIPTION -> errorDescription = unique(errorDescription, value);
-                default -> throw new ValidateException("Gitee callback contains an unsupported parameter");
+        try {
+            final long result = number.value().longValueExact();
+            if (result <= 0L) {
+                throw new ValidateException("Gitee numeric member must be positive");
             }
+            return result;
+        } catch (ArithmeticException cause) {
+            throw new ValidateException("Gitee numeric member must be an exact long", cause);
         }
-        return new CallbackWire(code, state, error, errorDescription);
+    }
+
+    /**
+     * Reads one required non-blank JSON string member.
+     *
+     * @param object decoded object
+     * @param name   exact member name
+     * @return non-blank string value
+     * @throws ValidateException if absent, blank, or another JSON type
+     */
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.StringValue text) || text.value().isBlank()) {
+            throw new ValidateException("Gitee requires a non-blank string member");
+        }
+        return text.value();
+    }
+
+    /**
+     * Extracts the unique state from one exact Gitee callback branch.
+     *
+     * @param callback raw inbound callback captured by the external Web project
+     * @return unique non-blank state
+     * @throws ValidateException if callback transport, target, branch, or multiplicity is invalid
+     */
+    private String state(final Callback.Inbound callback) {
+        return callback(callback).state();
+    }
+
+    /**
+     * Classifies one Gitee HTTP status without parsing its undocumented error body.
+     *
+     * @param status      exact response status
+     * @param description non-sensitive operation description
+     * @param <T>         expected success type
+     * @return rejected client condition or failed upstream condition
+     */
+    private static <T> Outcome<T> status(final int status, final String description) {
+        final Map<String, JsonValue> details = Map.of("status", new JsonValue.NumberValue(BigDecimal.valueOf(status)));
+        if (status == Http.Status.TOO_MANY_REQUESTS || status >= Http.Status.INTERNAL_SERVER_ERROR) {
+            return failed(
+                    status == Http.Status.TOO_MANY_REQUESTS ? ErrorCode._429 : ErrorCode._502,
+                    description,
+                    details);
+        }
+        if (status >= Http.Status.BAD_REQUEST && status < Http.Status.INTERNAL_SERVER_ERROR) {
+            return Outcome
+                    .rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(details)));
+        }
+        return failed(ErrorCode._502, description, details);
+    }
+
+    /**
+     * Executes the exact Gitee client-secret form authorization-code request.
+     *
+     * @param code    sensitive one-time authorization code
+     * @param secret  still-open Client Secret lease
+     * @param timeout shared end-to-end timeout
+     * @return private access result or safely classified Gitee failure
+     */
+    private Outcome<Access> token(final String code, final SecretLease secret, final Timeout timeout) {
+        byte[] body = null;
+        try {
+            if (timeout.expired()) {
+                return failed(ErrorCode._408, "Gitee token request has no remaining timeout");
+            }
+            body = formCodec.encode(
+                    List.of(
+                            new NameValue(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value()),
+                            new NameValue(OAuth2.Parameters.CODE,
+                                    Assert.notBlank(code, "Gitee authorization code must not be blank")),
+                            new NameValue(OAuth2.Parameters.CLIENT_ID, options.clientId()),
+                            new NameValue(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull()),
+                            new NameValue(OAuth2.Parameters.CLIENT_SECRET, new String(secret.material()))));
+            final var endpoint = variant.targets().resolve(options).token().getOrNull();
+            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
+                    .url(endpoint.url().toString()).method(Http.Method.POST).header(Http.Header.USER_AGENT, USER_AGENT)
+                    .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
+                    .body(body, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute()) {
+                return token(response);
+            }
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Gitee token request failed");
+        } finally {
+            clear(body);
+        }
+    }
+
+    /**
+     * Strictly decodes one Gitee token success without interpreting undocumented error bodies.
+     *
+     * @param response owned token endpoint response
+     * @return private access result or safely classified failure
+     */
+    private Outcome<Access> token(final Response response) {
+        if (response.code() < Http.Status.OK || response.code() >= Http.Status.MULTIPLE_CHOICES) {
+            return status(response.code(), "Gitee token endpoint rejected or failed the request");
+        }
+        try {
+            final JsonValue.ObjectValue object = object(response, "token");
+            if (!tokenMembers(object)) {
+                return failed(ErrorCode._502, "Gitee token success response is invalid");
+            }
+            final String accessToken = requiredString(object, OAuth2.Parameters.ACCESS_TOKEN);
+            requiredString(object, OAuth2.Parameters.REFRESH_TOKEN);
+            final Scope scope = Scope.parse(requiredString(object, OAuth2.Parameters.SCOPE));
+            if (!scope.values().contains("user_info")
+                    || !"bearer".equals(StringKit.toLowerCase(requiredString(object, OAuth2.Parameters.TOKEN_TYPE)))) {
+                throw new ValidateException("Gitee token response does not retain the required authorization");
+            }
+            final long expiresIn = requiredPositiveLong(object, OAuth2.Parameters.EXPIRES_IN);
+            requiredPositiveLong(object, "created_at");
+            return Outcome.succeeded(new Access(accessToken, expiresIn));
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Gitee token endpoint returned an invalid response");
+        }
+    }
+
+    /**
+     * Verifies the exact private Gitee token success shape.
+     *
+     * @param token decoded token response
+     * @return whether every required token member is present without unknown members
+     */
+    private static boolean tokenMembers(final JsonValue.ObjectValue token) {
+        return token.values().size() == 6 && token.values().containsKey(OAuth2.Parameters.ACCESS_TOKEN)
+                && token.values().containsKey(OAuth2.Parameters.REFRESH_TOKEN)
+                && token.values().containsKey(OAuth2.Parameters.SCOPE)
+                && token.values().containsKey(OAuth2.Parameters.TOKEN_TYPE)
+                && token.values().containsKey(OAuth2.Parameters.EXPIRES_IN) && token.values().containsKey("created_at");
     }
 
     /**
@@ -688,22 +692,18 @@ public class GiteeSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Decodes one bounded Gitee JSON object.
+     * Validates one public standard authorization request against the Gitee registration.
      *
-     * @param response  response whose body remains open
-     * @param operation safe operation label used only in validation messages
-     * @return strict implementation-neutral JSON object
-     * @throws ValidateException if media, JSON shape, depth, or duplicate members are invalid
+     * @param request standard OAuth authorization request
+     * @return {@code true} only when client, redirect, scope, state, response, and extensions are exact
      */
-    private JsonValue.ObjectValue object(final Response response, final String operation) {
-        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
-            throw new ValidateException("Gitee " + operation + " response must use application/json");
-        }
-        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("Gitee " + operation + " response root must be a JSON object");
-        }
-        return object;
+    private boolean valid(final AuthorizationRequest request) {
+        final Scope scope = request.scope().getOrNull();
+        return ResponseType.CODE.equals(request.responseType()) && options.clientId().equals(request.clientId())
+                && options.redirectUri().equals(request.redirectUri()) && scope != null
+                && options.scopes().equals(scope.values()) && request.state().isPresent()
+                && request.codeChallenge().isEmpty() && request.codeChallengeMethod().isEmpty()
+                && request.extensions().values().isEmpty();
     }
 
     /**

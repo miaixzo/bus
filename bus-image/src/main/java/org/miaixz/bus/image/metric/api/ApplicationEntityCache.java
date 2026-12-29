@@ -41,19 +41,6 @@ public class ApplicationEntityCache extends ConfigurationCache<DicomConfiguratio
     }
 
     /**
-     * Executes the find operation.
-     *
-     * @param conf the conf.
-     * @param key  the key.
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    @Override
-    protected ApplicationEntity find(DicomConfiguration conf, String key) throws InternalException {
-        return conf.findApplicationEntity(key);
-    }
-
-    /**
      * Finds the application entity.
      *
      * @param aet the aet.
@@ -68,6 +55,19 @@ public class ApplicationEntityCache extends ConfigurationCache<DicomConfiguratio
         if (!ae.isInstalled())
             throw new NotFoundException("AE: " + aet + " not installed");
         return ae;
+    }
+
+    /**
+     * Executes the find operation.
+     *
+     * @param conf the conf.
+     * @param key  the key.
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    @Override
+    protected ApplicationEntity find(DicomConfiguration conf, String key) throws InternalException {
+        return conf.findApplicationEntity(key);
     }
 
 }

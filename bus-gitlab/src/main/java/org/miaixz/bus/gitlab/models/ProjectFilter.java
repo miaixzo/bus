@@ -175,14 +175,14 @@ public class ProjectFilter implements Serializable {
     }
 
     /**
-     * Limit by archived status.
+     * Returns the string.
      *
-     * @param archived if true will only return archived projects
-     * @return the reference to this ProjectFilter instance
+     * @return the result
      */
-    public ProjectFilter withArchived(Boolean archived) {
-        this.archived = archived;
-        return (this);
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -196,376 +196,6 @@ public class ProjectFilter implements Serializable {
     }
 
     /**
-     * Limit by visibility public, internal, or private.
-     *
-     * @param visibility the visibility to match
-     * @return the reference to this ProjectFilter instance
-     */
-    public ProjectFilter withVisibility(Visibility visibility) {
-        this.visibility = visibility;
-        return (this);
-    }
-
-    /**
-     * Returns the visibility.
-     *
-     * @return the result
-     */
-
-    public Visibility getVisibility() {
-        return visibility;
-    }
-
-    /**
-     * Return projects ordered by id, name, path, created_at, updated_at, or last_activity_at fields. Default is
-     * created_at.
-     *
-     * @param orderBy specifies what field to order by
-     * @return the reference to this ProjectFilter instance
-     */
-    public ProjectFilter withOrderBy(ProjectOrderBy orderBy) {
-        this.orderBy = orderBy;
-        return (this);
-    }
-
-    /**
-     * Returns the order by.
-     *
-     * @return the result
-     */
-
-    public ProjectOrderBy getOrderBy() {
-        return orderBy;
-    }
-
-    /**
-     * Return projects sorted in asc or desc order. Default is desc.
-     *
-     * @param sort sort direction, ASC or DESC
-     * @return the reference to this ProjectFilter instance
-     */
-    public ProjectFilter withSortOder(SortOrder sort) {
-        this.sort = sort;
-        return (this);
-    }
-
-    /**
-     * Returns the sort.
-     *
-     * @return the result
-     */
-
-    public SortOrder getSort() {
-        return sort;
-    }
-
-    /**
-     * Return list of projects matching the search criteria.
-     *
-     * @param search the search criteria
-     * @return the reference to this ProjectFilter instance
-     */
-    public ProjectFilter withSearch(String search) {
-        this.search = search;
-        return (this);
-    }
-
-    /**
-     * Returns the search.
-     *
-     * @return the result
-     */
-
-    public String getSearch() {
-        return search;
-    }
-
-    /**
-     * Include ancestor namespaces when matching search criteria. Default is false.
-     *
-     * @param searchNamespaces if true, include ancestor namespaces when matching search criteria
-     * @return the reference to this ProjectFilter instance
-     */
-    public ProjectFilter withSearchNamespaces(Boolean searchNamespaces) {
-        this.searchNamespaces = searchNamespaces;
-        return (this);
-    }
-
-    /**
-     * Returns the search namespaces.
-     *
-     * @return the result
-     */
-
-    public Boolean getSearchNamespaces() {
-        return searchNamespaces;
-    }
-
-    /**
-     * Return only limited fields for each project. This is a no-op without authentication as then only simple fields
-     * are returned.
-     *
-     * @param simple if true, return only limited fields for each project
-     * @return the reference to this ProjectFilter instance
-     */
-    public ProjectFilter withSimple(Boolean simple) {
-        this.simple = simple;
-        return (this);
-    }
-
-    /**
-     * Returns the simple.
-     *
-     * @return the result
-     */
-
-    public Boolean getSimple() {
-        return simple;
-    }
-
-    /**
-     * Limit by projects explicitly owned by the current user
-     *
-     * @param owned if true, limit to projects explicitly owned by the current user
-     * @return the reference to this ProjectFilter instance
-     */
-    public ProjectFilter withOwned(Boolean owned) {
-        this.owned = owned;
-        return (this);
-    }
-
-    /**
-     * Returns the owned.
-     *
-     * @return the result
-     */
-
-    public Boolean getOwned() {
-        return owned;
-    }
-
-    /**
-     * Limit by projects that the current user is a member of
-     *
-     * @param membership if true, limit by projects that the current user is a member of
-     * @return the reference to this ProjectFilter instance
-     */
-    public ProjectFilter withMembership(Boolean membership) {
-        this.membership = membership;
-        return (this);
-    }
-
-    /**
-     * Returns the membership.
-     *
-     * @return the result
-     */
-
-    public Boolean getMembership() {
-        return membership;
-    }
-
-    /**
-     * Limit by projects starred by the current user.
-     *
-     * @param starred if true, limit by projects starred by the current user
-     * @return the reference to this ProjectFilter instance
-     */
-    public ProjectFilter withStarred(Boolean starred) {
-        this.starred = starred;
-        return (this);
-    }
-
-    /**
-     * Returns the starred.
-     *
-     * @return the result
-     */
-
-    public Boolean getStarred() {
-        return starred;
-    }
-
-    /**
-     * Include project statistics.
-     *
-     * @param statistics if true, include project statistics
-     * @return the reference to this ProjectFilter instance
-     */
-    public ProjectFilter withStatistics(Boolean statistics) {
-        this.statistics = statistics;
-        return (this);
-    }
-
-    /**
-     * Returns the statistics.
-     *
-     * @return the result
-     */
-
-    public Boolean getStatistics() {
-        return statistics;
-    }
-
-    /**
-     * Include custom attributes in response (admins only).
-     *
-     * @param withCustomAttributes if true, include custom attributes in the repsonse
-     * @return the reference to this ProjectFilter instance
-     */
-    public ProjectFilter withCustomAttributes(Boolean withCustomAttributes) {
-        this.withCustomAttributes = withCustomAttributes;
-        return (this);
-    }
-
-    /**
-     * Returns the with custom attributes.
-     *
-     * @return the result
-     */
-
-    public Boolean getWithCustomAttributes() {
-        return withCustomAttributes;
-    }
-
-    /**
-     * Limit by enabled issues feature
-     *
-     * @param withIssuesEnabled if true, limit by enabled issues feature
-     * @return the reference to this ProjectFilter instance
-     */
-    public ProjectFilter withIssuesEnabled(Boolean withIssuesEnabled) {
-        this.withIssuesEnabled = withIssuesEnabled;
-        return (this);
-    }
-
-    /**
-     * Returns the with issues enabled.
-     *
-     * @return the result
-     */
-
-    public Boolean getWithIssuesEnabled() {
-        return withIssuesEnabled;
-    }
-
-    /**
-     * Limit by enabled merge requests feature
-     *
-     * @param withMergeRequestsEnabled if true, limit by enabled merge requests feature
-     * @return the reference to this ProjectFilter instance
-     */
-    public ProjectFilter withMergeRequestsEnabled(Boolean withMergeRequestsEnabled) {
-        this.withMergeRequestsEnabled = withMergeRequestsEnabled;
-        return (this);
-    }
-
-    /**
-     * Returns the with merge requests enabled.
-     *
-     * @return the result
-     */
-
-    public Boolean getWithMergeRequestsEnabled() {
-        return withMergeRequestsEnabled;
-    }
-
-    /**
-     * Limit by projects which use the given programming language.
-     *
-     * @param withProgrammingLanguage limit by projects which use the given programming language
-     * @return the reference to this ProjectFilter instance
-     */
-    public ProjectFilter withProgrammingLanguage(String withProgrammingLanguage) {
-        this.withProgrammingLanguage = withProgrammingLanguage;
-        return (this);
-    }
-
-    /**
-     * Returns the with programming language.
-     *
-     * @return the result
-     */
-
-    public String getWithProgrammingLanguage() {
-        return withProgrammingLanguage;
-    }
-
-    /**
-     * Limit projects where the wiki checksum calculation has failed.
-     *
-     * @param wikiChecksumFailed if true, limit projects where the wiki checksum calculation has failed
-     * @return the reference to this ProjectFilter instance
-     */
-    public ProjectFilter withWikiChecksumFailed(Boolean wikiChecksumFailed) {
-        this.wikiChecksumFailed = wikiChecksumFailed;
-        return (this);
-    }
-
-    /**
-     * Returns the wiki checksum failed.
-     *
-     * @return the result
-     */
-
-    public Boolean getWikiChecksumFailed() {
-        return wikiChecksumFailed;
-    }
-
-    /**
-     * Limit projects where the repository checksum calculation has failed.
-     *
-     * @param repositoryChecksumFailed if true, limit projects where the repository checksum calculation has failed
-     * @return the reference to this ProjectFilter instance
-     */
-    public ProjectFilter withRepositoryChecksumFailed(Boolean repositoryChecksumFailed) {
-        this.repositoryChecksumFailed = repositoryChecksumFailed;
-        return (this);
-    }
-
-    /**
-     * Returns the repository checksum failed.
-     *
-     * @return the result
-     */
-
-    public Boolean getRepositoryChecksumFailed() {
-        return repositoryChecksumFailed;
-    }
-
-    /**
-     * Limit by current user minimal access level.
-     *
-     * @param minAccessLevel limit by current user minimal access level
-     * @return the reference to this ProjectFilter instance
-     */
-    public ProjectFilter withMinAccessLevel(AccessLevel minAccessLevel) {
-        this.minAccessLevel = minAccessLevel;
-        return (this);
-    }
-
-    /**
-     * Returns the min access level.
-     *
-     * @return the result
-     */
-
-    public AccessLevel getMinAccessLevel() {
-        return minAccessLevel;
-    }
-
-    /**
-     * Limit results to projects with IDs greater than the specified projectID.
-     *
-     * @param idAfter limit results to projects with IDs greater than the specified project ID
-     * @return the reference to this ProjectFilter instance
-     */
-    public ProjectFilter withIdAfter(Long idAfter) {
-        this.idAfter = idAfter;
-        return (this);
-    }
-
-    /**
      * Returns the id after.
      *
      * @return the result
@@ -573,17 +203,6 @@ public class ProjectFilter implements Serializable {
 
     public Long getIdAfter() {
         return idAfter;
-    }
-
-    /**
-     * Limit results to projects with IDs less than the specified project ID.
-     *
-     * @param idBefore limit results to projects with IDs less than the specified project ID
-     * @return the reference to this ProjectFilter instance
-     */
-    public ProjectFilter withIdBefore(Long idBefore) {
-        this.idBefore = idBefore;
-        return (this);
     }
 
     /**
@@ -597,14 +216,13 @@ public class ProjectFilter implements Serializable {
     }
 
     /**
-     * Limit results to projects with last_activity after specified time.
+     * Returns the imported.
      *
-     * @param lastActivityAfter limit results to projects with last_activity after specified time
-     * @return the reference to this ProjectFilter instance
+     * @return the result
      */
-    public ProjectFilter withLastActivityAfter(Date lastActivityAfter) {
-        this.lastActivityAfter = lastActivityAfter;
-        return (this);
+
+    public Boolean getImported() {
+        return imported;
     }
 
     /**
@@ -618,17 +236,6 @@ public class ProjectFilter implements Serializable {
     }
 
     /**
-     * Limit results to projects with last_activity before specified time.
-     *
-     * @param lastActivityBefore limit results to projects with last_activity before specified time
-     * @return the reference to this ProjectFilter instance
-     */
-    public ProjectFilter withLastActivityBefore(Date lastActivityBefore) {
-        this.lastActivityBefore = lastActivityBefore;
-        return (this);
-    }
-
-    /**
      * Returns the last activity before.
      *
      * @return the result
@@ -639,87 +246,43 @@ public class ProjectFilter implements Serializable {
     }
 
     /**
-     * Limit results to projects stored on the specified repository_storage. Available for admins only.
-     *
-     * @param repositoryStorage limit results to projects stored on repository_storage
-     * @return the reference to this ProjectFilter instance
-     */
-    public ProjectFilter withRepositoryStorage(String repositoryStorage) {
-        this.repositoryStorage = repositoryStorage;
-        return (this);
-    }
-
-    /**
-     * Returns the repository storage.
+     * Returns the membership.
      *
      * @return the result
      */
 
-    public String getRepositoryStorage() {
-        return repositoryStorage;
+    public Boolean getMembership() {
+        return membership;
     }
 
     /**
-     * Limit results to projects which were imported from external systems by current user.
-     *
-     * @param imported limit results to projects imported from external systems by current user
-     * @return the reference to this ProjectFilter instance
-     */
-    public ProjectFilter withImported(Boolean imported) {
-        this.imported = imported;
-        return (this);
-    }
-
-    /**
-     * Returns the imported.
+     * Returns the min access level.
      *
      * @return the result
      */
 
-    public Boolean getImported() {
-        return imported;
+    public AccessLevel getMinAccessLevel() {
+        return minAccessLevel;
     }
 
     /**
-     * Limit results to projects that match all of given topics.
-     *
-     * @param topic Comma-separated topic names.
-     * @return the reference to this ProjectFilter instance
-     */
-    public ProjectFilter withTopic(String topic) {
-        this.topic = topic;
-        return (this);
-    }
-
-    /**
-     * Returns the topic.
+     * Returns the order by.
      *
      * @return the result
      */
 
-    public String getTopic() {
-        return topic;
+    public ProjectOrderBy getOrderBy() {
+        return orderBy;
     }
 
     /**
-     * Limit results to projects with the assigned topic given by the topic ID.
-     *
-     * @param topic_id the topic ID
-     * @return the reference to this ProjectFilter instance
-     */
-    public ProjectFilter withTopicId(Integer topic_id) {
-        this.topic_id = topic_id;
-        return (this);
-    }
-
-    /**
-     * Returns the topic id.
+     * Returns the owned.
      *
      * @return the result
      */
 
-    public Integer getTopicId() {
-        return topic_id;
+    public Boolean getOwned() {
+        return owned;
     }
 
     /**
@@ -758,14 +321,451 @@ public class ProjectFilter implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Returns the repository checksum failed.
      *
      * @return the result
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public Boolean getRepositoryChecksumFailed() {
+        return repositoryChecksumFailed;
+    }
+
+    /**
+     * Returns the repository storage.
+     *
+     * @return the result
+     */
+
+    public String getRepositoryStorage() {
+        return repositoryStorage;
+    }
+
+    /**
+     * Returns the search.
+     *
+     * @return the result
+     */
+
+    public String getSearch() {
+        return search;
+    }
+
+    /**
+     * Returns the search namespaces.
+     *
+     * @return the result
+     */
+
+    public Boolean getSearchNamespaces() {
+        return searchNamespaces;
+    }
+
+    /**
+     * Returns the simple.
+     *
+     * @return the result
+     */
+
+    public Boolean getSimple() {
+        return simple;
+    }
+
+    /**
+     * Returns the sort.
+     *
+     * @return the result
+     */
+
+    public SortOrder getSort() {
+        return sort;
+    }
+
+    /**
+     * Returns the starred.
+     *
+     * @return the result
+     */
+
+    public Boolean getStarred() {
+        return starred;
+    }
+
+    /**
+     * Returns the statistics.
+     *
+     * @return the result
+     */
+
+    public Boolean getStatistics() {
+        return statistics;
+    }
+
+    /**
+     * Returns the topic.
+     *
+     * @return the result
+     */
+
+    public String getTopic() {
+        return topic;
+    }
+
+    /**
+     * Returns the topic id.
+     *
+     * @return the result
+     */
+
+    public Integer getTopicId() {
+        return topic_id;
+    }
+
+    /**
+     * Returns the visibility.
+     *
+     * @return the result
+     */
+
+    public Visibility getVisibility() {
+        return visibility;
+    }
+
+    /**
+     * Returns the wiki checksum failed.
+     *
+     * @return the result
+     */
+
+    public Boolean getWikiChecksumFailed() {
+        return wikiChecksumFailed;
+    }
+
+    /**
+     * Returns the with custom attributes.
+     *
+     * @return the result
+     */
+
+    public Boolean getWithCustomAttributes() {
+        return withCustomAttributes;
+    }
+
+    /**
+     * Returns the with issues enabled.
+     *
+     * @return the result
+     */
+
+    public Boolean getWithIssuesEnabled() {
+        return withIssuesEnabled;
+    }
+
+    /**
+     * Returns the with merge requests enabled.
+     *
+     * @return the result
+     */
+
+    public Boolean getWithMergeRequestsEnabled() {
+        return withMergeRequestsEnabled;
+    }
+
+    /**
+     * Returns the with programming language.
+     *
+     * @return the result
+     */
+
+    public String getWithProgrammingLanguage() {
+        return withProgrammingLanguage;
+    }
+
+    /**
+     * Limit by archived status.
+     *
+     * @param archived if true will only return archived projects
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withArchived(Boolean archived) {
+        this.archived = archived;
+        return (this);
+    }
+
+    /**
+     * Include custom attributes in response (admins only).
+     *
+     * @param withCustomAttributes if true, include custom attributes in the repsonse
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withCustomAttributes(Boolean withCustomAttributes) {
+        this.withCustomAttributes = withCustomAttributes;
+        return (this);
+    }
+
+    /**
+     * Limit results to projects with IDs greater than the specified projectID.
+     *
+     * @param idAfter limit results to projects with IDs greater than the specified project ID
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withIdAfter(Long idAfter) {
+        this.idAfter = idAfter;
+        return (this);
+    }
+
+    /**
+     * Limit results to projects with IDs less than the specified project ID.
+     *
+     * @param idBefore limit results to projects with IDs less than the specified project ID
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withIdBefore(Long idBefore) {
+        this.idBefore = idBefore;
+        return (this);
+    }
+
+    /**
+     * Limit results to projects which were imported from external systems by current user.
+     *
+     * @param imported limit results to projects imported from external systems by current user
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withImported(Boolean imported) {
+        this.imported = imported;
+        return (this);
+    }
+
+    /**
+     * Limit by enabled issues feature
+     *
+     * @param withIssuesEnabled if true, limit by enabled issues feature
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withIssuesEnabled(Boolean withIssuesEnabled) {
+        this.withIssuesEnabled = withIssuesEnabled;
+        return (this);
+    }
+
+    /**
+     * Limit results to projects with last_activity after specified time.
+     *
+     * @param lastActivityAfter limit results to projects with last_activity after specified time
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withLastActivityAfter(Date lastActivityAfter) {
+        this.lastActivityAfter = lastActivityAfter;
+        return (this);
+    }
+
+    /**
+     * Limit results to projects with last_activity before specified time.
+     *
+     * @param lastActivityBefore limit results to projects with last_activity before specified time
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withLastActivityBefore(Date lastActivityBefore) {
+        this.lastActivityBefore = lastActivityBefore;
+        return (this);
+    }
+
+    /**
+     * Limit by projects that the current user is a member of
+     *
+     * @param membership if true, limit by projects that the current user is a member of
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withMembership(Boolean membership) {
+        this.membership = membership;
+        return (this);
+    }
+
+    /**
+     * Limit by enabled merge requests feature
+     *
+     * @param withMergeRequestsEnabled if true, limit by enabled merge requests feature
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withMergeRequestsEnabled(Boolean withMergeRequestsEnabled) {
+        this.withMergeRequestsEnabled = withMergeRequestsEnabled;
+        return (this);
+    }
+
+    /**
+     * Limit by current user minimal access level.
+     *
+     * @param minAccessLevel limit by current user minimal access level
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withMinAccessLevel(AccessLevel minAccessLevel) {
+        this.minAccessLevel = minAccessLevel;
+        return (this);
+    }
+
+    /**
+     * Return projects ordered by id, name, path, created_at, updated_at, or last_activity_at fields. Default is
+     * created_at.
+     *
+     * @param orderBy specifies what field to order by
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withOrderBy(ProjectOrderBy orderBy) {
+        this.orderBy = orderBy;
+        return (this);
+    }
+
+    /**
+     * Limit by projects explicitly owned by the current user
+     *
+     * @param owned if true, limit to projects explicitly owned by the current user
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withOwned(Boolean owned) {
+        this.owned = owned;
+        return (this);
+    }
+
+    /**
+     * Limit by projects which use the given programming language.
+     *
+     * @param withProgrammingLanguage limit by projects which use the given programming language
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withProgrammingLanguage(String withProgrammingLanguage) {
+        this.withProgrammingLanguage = withProgrammingLanguage;
+        return (this);
+    }
+
+    /**
+     * Limit projects where the repository checksum calculation has failed.
+     *
+     * @param repositoryChecksumFailed if true, limit projects where the repository checksum calculation has failed
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withRepositoryChecksumFailed(Boolean repositoryChecksumFailed) {
+        this.repositoryChecksumFailed = repositoryChecksumFailed;
+        return (this);
+    }
+
+    /**
+     * Limit results to projects stored on the specified repository_storage. Available for admins only.
+     *
+     * @param repositoryStorage limit results to projects stored on repository_storage
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withRepositoryStorage(String repositoryStorage) {
+        this.repositoryStorage = repositoryStorage;
+        return (this);
+    }
+
+    /**
+     * Return list of projects matching the search criteria.
+     *
+     * @param search the search criteria
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withSearch(String search) {
+        this.search = search;
+        return (this);
+    }
+
+    /**
+     * Include ancestor namespaces when matching search criteria. Default is false.
+     *
+     * @param searchNamespaces if true, include ancestor namespaces when matching search criteria
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withSearchNamespaces(Boolean searchNamespaces) {
+        this.searchNamespaces = searchNamespaces;
+        return (this);
+    }
+
+    /**
+     * Return only limited fields for each project. This is a no-op without authentication as then only simple fields
+     * are returned.
+     *
+     * @param simple if true, return only limited fields for each project
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withSimple(Boolean simple) {
+        this.simple = simple;
+        return (this);
+    }
+
+    /**
+     * Return projects sorted in asc or desc order. Default is desc.
+     *
+     * @param sort sort direction, ASC or DESC
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withSortOder(SortOrder sort) {
+        this.sort = sort;
+        return (this);
+    }
+
+    /**
+     * Limit by projects starred by the current user.
+     *
+     * @param starred if true, limit by projects starred by the current user
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withStarred(Boolean starred) {
+        this.starred = starred;
+        return (this);
+    }
+
+    /**
+     * Include project statistics.
+     *
+     * @param statistics if true, include project statistics
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withStatistics(Boolean statistics) {
+        this.statistics = statistics;
+        return (this);
+    }
+
+    /**
+     * Limit results to projects that match all of given topics.
+     *
+     * @param topic Comma-separated topic names.
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withTopic(String topic) {
+        this.topic = topic;
+        return (this);
+    }
+
+    /**
+     * Limit results to projects with the assigned topic given by the topic ID.
+     *
+     * @param topic_id the topic ID
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withTopicId(Integer topic_id) {
+        this.topic_id = topic_id;
+        return (this);
+    }
+
+    /**
+     * Limit by visibility public, internal, or private.
+     *
+     * @param visibility the visibility to match
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withVisibility(Visibility visibility) {
+        this.visibility = visibility;
+        return (this);
+    }
+
+    /**
+     * Limit projects where the wiki checksum calculation has failed.
+     *
+     * @param wikiChecksumFailed if true, limit projects where the wiki checksum calculation has failed
+     * @return the reference to this ProjectFilter instance
+     */
+    public ProjectFilter withWikiChecksumFailed(Boolean wikiChecksumFailed) {
+        this.wikiChecksumFailed = wikiChecksumFailed;
+        return (this);
     }
 
 }

@@ -136,70 +136,6 @@ public class DnsTcpEndpoint implements AutoCloseable, Lifecycle {
     }
 
     /**
-     * Returns whether a candidate header contains the PROXY protocol v2 signature.
-     *
-     * @param header candidate v2 header
-     * @return true when the signature matches
-     */
-    private static boolean proxyV2Signature(final byte[] header) {
-        for (int index = 0; index < PROXY_V2_SIGNATURE.length; index++) {
-            if (header[index] != PROXY_V2_SIGNATURE[index]) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Returns the peer address of an accepted channel.
-     *
-     * @param channel accepted AIO channel
-     * @return peer IP address, or {@code null} when unavailable
-     */
-    private static InetAddress remoteAddress(final AioChannel channel) {
-        final SocketAddress remote = channel.remote();
-        return remote instanceof InetSocketAddress address ? address.getAddress() : null;
-    }
-
-    /**
-     * Closes a resource while preserving the caller's primary failure.
-     *
-     * @param closeable resource to close
-     */
-    private static void closeQuietly(final AutoCloseable closeable) {
-        IoKit.closeQuietly(closeable);
-    }
-
-    /**
-     * Starts the TCP endpoint.
-     *
-     * @return this endpoint
-     */
-    public DnsTcpEndpoint start() {
-        if (closed.get()) {
-            throw new StatefulException("DNS TCP endpoint is closed");
-        }
-        if (!started.compareAndSet(false, true)) {
-            throw new StatefulException("DNS TCP endpoint can only be started once");
-        }
-        AioGroup openedGroup = null;
-        AioServer openedServer = null;
-        try {
-            openedGroup = AioGroup.create(options.ioThreads());
-            openedServer = AioProvider.system().openAsyncServer(address(), openedGroup, null, socketOptions())
-                    .start(this::accept);
-            group = openedGroup;
-            server = openedServer;
-            return this;
-        } catch (final RuntimeException e) {
-            closeQuietly(openedServer);
-            closeQuietly(openedGroup);
-            started.set(false);
-            throw e;
-        }
-    }
-
-    /**
      * Closes the TCP endpoint and all accepted channels.
      */
     @Override
@@ -233,6 +169,35 @@ public class DnsTcpEndpoint implements AutoCloseable, Lifecycle {
     }
 
     /**
+     * Starts the TCP endpoint.
+     *
+     * @return this endpoint
+     */
+    public DnsTcpEndpoint start() {
+        if (closed.get()) {
+            throw new StatefulException("DNS TCP endpoint is closed");
+        }
+        if (!started.compareAndSet(false, true)) {
+            throw new StatefulException("DNS TCP endpoint can only be started once");
+        }
+        AioGroup openedGroup = null;
+        AioServer openedServer = null;
+        try {
+            openedGroup = AioGroup.create(options.ioThreads());
+            openedServer = AioProvider.system().openAsyncServer(address(), openedGroup, null, socketOptions())
+                    .start(this::accept);
+            group = openedGroup;
+            server = openedServer;
+            return this;
+        } catch (final RuntimeException e) {
+            closeQuietly(openedServer);
+            closeQuietly(openedGroup);
+            started.set(false);
+            throw e;
+        }
+    }
+
+    /**
      * Accepts one AIO channel and starts its connection loop.
      *
      * @param channel accepted AIO channel
@@ -246,6 +211,63 @@ public class DnsTcpEndpoint implements AutoCloseable, Lifecycle {
         final Thread thread = ThreadKit
                 .newThread(() -> clientLoop(channel), "fabric-dns-tcp-client-" + endpoint.port(), true);
         thread.start();
+    }
+
+    /**
+     * Creates a Fabric address for the AIO server.
+     *
+     * @return TCP address
+     */
+    private Address address() {
+        return endpoint.fabricAddress(Protocol.TCP);
+    }
+
+    /**
+     * Waits for an AIO operation with the configured idle timeout.
+     *
+     * @param future operation future
+     * @return operation result
+     * @throws IOException if the operation fails, is interrupted, or times out
+     */
+    private Long await(final CompletableFuture<Long> future) throws IOException {
+        try {
+            return future.get(timeoutMillis(), TimeUnit.MILLISECONDS);
+        } catch (final InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("DNS TCP operation was interrupted", e);
+        } catch (final ExecutionException e) {
+            throw new IOException("DNS TCP operation failed", e.getCause());
+        } catch (final TimeoutException e) {
+            throw new IOException("DNS TCP operation timed out", e);
+        }
+    }
+
+    /**
+     * Resolves the effective TCP client address, consuming a leading PROXY protocol header when present.
+     *
+     * @param input prefetched channel input
+     * @return effective client address
+     * @throws IOException if a PROXY header is malformed or truncated
+     */
+    private InetAddress clientAddress(final PrefetchedInput input) throws IOException {
+        final Integer first = input.readByte();
+        if (first == null) {
+            return remoteAddress(input.channel);
+        }
+        final Integer second = input.readByte();
+        if (second == null) {
+            input.unread(first);
+            return remoteAddress(input.channel);
+        }
+        if (first == 'P' && second == 'R') {
+            return proxyV1Address(input, first, second);
+        }
+        if (first == 0x0d && second == 0x0a) {
+            return proxyV2Address(input, first, second);
+        }
+        input.unread(second);
+        input.unread(first);
+        return remoteAddress(input.channel);
     }
 
     /**
@@ -285,31 +307,12 @@ public class DnsTcpEndpoint implements AutoCloseable, Lifecycle {
     }
 
     /**
-     * Resolves the effective TCP client address, consuming a leading PROXY protocol header when present.
+     * Closes a resource while preserving the caller's primary failure.
      *
-     * @param input prefetched channel input
-     * @return effective client address
-     * @throws IOException if a PROXY header is malformed or truncated
+     * @param closeable resource to close
      */
-    private InetAddress clientAddress(final PrefetchedInput input) throws IOException {
-        final Integer first = input.readByte();
-        if (first == null) {
-            return remoteAddress(input.channel);
-        }
-        final Integer second = input.readByte();
-        if (second == null) {
-            input.unread(first);
-            return remoteAddress(input.channel);
-        }
-        if (first == 'P' && second == 'R') {
-            return proxyV1Address(input, first, second);
-        }
-        if (first == 0x0d && second == 0x0a) {
-            return proxyV2Address(input, first, second);
-        }
-        input.unread(second);
-        input.unread(first);
-        return remoteAddress(input.channel);
+    private static void closeQuietly(final AutoCloseable closeable) {
+        IoKit.closeQuietly(closeable);
     }
 
     /**
@@ -343,30 +346,6 @@ public class DnsTcpEndpoint implements AutoCloseable, Lifecycle {
             throw new IOException("PROXY protocol v1 header is malformed");
         }
         return InetAddress.getByName(parts[1]);
-    }
-
-    /**
-     * Reads the remaining PROXY protocol v1 line after {@code PROXY }.
-     *
-     * @param input prefetched channel input
-     * @return ASCII line without CRLF
-     * @throws IOException if the line is truncated or exceeds the maximum length
-     */
-    private String readProxyV1Line(final PrefetchedInput input) throws IOException {
-        final StringBuilder line = new StringBuilder();
-        for (int index = 0; index < PROXY_V1_MAX_LINE_BYTES; index++) {
-            final Integer value = input.readByte();
-            if (value == null) {
-                throw new IOException("PROXY protocol v1 header is truncated");
-            }
-            if (value == Symbol.C_LF) {
-                return line.toString().trim();
-            }
-            if (value != Symbol.C_CR) {
-                line.append((char) value.intValue());
-            }
-        }
-        throw new IOException("PROXY protocol v1 header is too long");
     }
 
     /**
@@ -416,6 +395,77 @@ public class DnsTcpEndpoint implements AutoCloseable, Lifecycle {
     }
 
     /**
+     * Returns whether a candidate header contains the PROXY protocol v2 signature.
+     *
+     * @param header candidate v2 header
+     * @return true when the signature matches
+     */
+    private static boolean proxyV2Signature(final byte[] header) {
+        for (int index = 0; index < PROXY_V2_SIGNATURE.length; index++) {
+            if (header[index] != PROXY_V2_SIGNATURE[index]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Reads the remaining PROXY protocol v1 line after {@code PROXY }.
+     *
+     * @param input prefetched channel input
+     * @return ASCII line without CRLF
+     * @throws IOException if the line is truncated or exceeds the maximum length
+     */
+    private String readProxyV1Line(final PrefetchedInput input) throws IOException {
+        final StringBuilder line = new StringBuilder();
+        for (int index = 0; index < PROXY_V1_MAX_LINE_BYTES; index++) {
+            final Integer value = input.readByte();
+            if (value == null) {
+                throw new IOException("PROXY protocol v1 header is truncated");
+            }
+            if (value == Symbol.C_LF) {
+                return line.toString().trim();
+            }
+            if (value != Symbol.C_CR) {
+                line.append((char) value.intValue());
+            }
+        }
+        throw new IOException("PROXY protocol v1 header is too long");
+    }
+
+    /**
+     * Returns the peer address of an accepted channel.
+     *
+     * @param channel accepted AIO channel
+     * @return peer IP address, or {@code null} when unavailable
+     */
+    private static InetAddress remoteAddress(final AioChannel channel) {
+        final SocketAddress remote = channel.remote();
+        return remote instanceof InetSocketAddress address ? address.getAddress() : null;
+    }
+
+    /**
+     * Creates AIO socket options from DNS TCP settings.
+     *
+     * @return socket options
+     */
+    private SocketOptions socketOptions() {
+        return SocketOptions.builder().ioThreads(options.ioThreads())
+                .readBufferSize(Math.min(options.tcpMaxFrameBytes(), 8192))
+                .writeChunkSize(Math.min(options.tcpMaxFrameBytes(), 8192)).idleTimeout(options.tcpIdleTimeout())
+                .build();
+    }
+
+    /**
+     * Returns the configured idle timeout in milliseconds.
+     *
+     * @return positive idle timeout milliseconds
+     */
+    private long timeoutMillis() {
+        return Math.max(1L, options.tcpIdleTimeout().toMillis());
+    }
+
+    /**
      * Writes a DNS TCP response frame.
      *
      * @param channel  accepted AIO channel
@@ -431,56 +481,6 @@ public class DnsTcpEndpoint implements AutoCloseable, Lifecycle {
         if (written == null || written != frame.length) {
             throw new IOException("DNS TCP write ended before the frame completed");
         }
-    }
-
-    /**
-     * Waits for an AIO operation with the configured idle timeout.
-     *
-     * @param future operation future
-     * @return operation result
-     * @throws IOException if the operation fails, is interrupted, or times out
-     */
-    private Long await(final CompletableFuture<Long> future) throws IOException {
-        try {
-            return future.get(timeoutMillis(), TimeUnit.MILLISECONDS);
-        } catch (final InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("DNS TCP operation was interrupted", e);
-        } catch (final ExecutionException e) {
-            throw new IOException("DNS TCP operation failed", e.getCause());
-        } catch (final TimeoutException e) {
-            throw new IOException("DNS TCP operation timed out", e);
-        }
-    }
-
-    /**
-     * Returns the configured idle timeout in milliseconds.
-     *
-     * @return positive idle timeout milliseconds
-     */
-    private long timeoutMillis() {
-        return Math.max(1L, options.tcpIdleTimeout().toMillis());
-    }
-
-    /**
-     * Creates a Fabric address for the AIO server.
-     *
-     * @return TCP address
-     */
-    private Address address() {
-        return endpoint.fabricAddress(Protocol.TCP);
-    }
-
-    /**
-     * Creates AIO socket options from DNS TCP settings.
-     *
-     * @return socket options
-     */
-    private SocketOptions socketOptions() {
-        return SocketOptions.builder().ioThreads(options.ioThreads())
-                .readBufferSize(Math.min(options.tcpMaxFrameBytes(), 8192))
-                .writeChunkSize(Math.min(options.tcpMaxFrameBytes(), 8192)).idleTimeout(options.tcpIdleTimeout())
-                .build();
     }
 
     /**

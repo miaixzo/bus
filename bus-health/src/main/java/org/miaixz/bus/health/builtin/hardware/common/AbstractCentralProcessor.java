@@ -148,16 +148,280 @@ public abstract class AbstractCentralProcessor implements CentralProcessor {
     }
 
     /**
-     * Creates a Processor ID by encoding the stepping, model, family, and feature flags.
+     * Opens a session that samples CPU statistics using the platform query methods.
      *
-     * @param stepping The CPU stepping
-     * @param model    The CPU model
-     * @param family   The CPU family
-     * @param flags    A space-delimited list of CPU feature flags
-     * @return The Processor ID string
+     * @return a new, open CPU statistics session
      */
-    protected static String createProcessorID(String stepping, String model, String family, String[] flags) {
-        return createProcessorID(stepping, model, family, flags, 0L);
+    @Override
+    public CpuStats createStatsSession() {
+        return new QueryingCpuStats();
+    }
+
+    /**
+     * Returns the context switches.
+     *
+     * @return the get context switches result
+     */
+    @Override
+    public long getContextSwitches() {
+        return contextSwitches.get();
+    }
+
+    /**
+     * Returns the current freq.
+     *
+     * @return the get current freq result
+     */
+    @Override
+    public long[] getCurrentFreq() {
+        return perProcessorFreqs(currentFreq.get());
+    }
+
+    /**
+     * Returns the feature flags.
+     *
+     * @return the get feature flags result
+     */
+    @Override
+    public List<String> getFeatureFlags() {
+        return this.featureFlags;
+    }
+
+    /**
+     * Returns the interrupts.
+     *
+     * @return the get interrupts result
+     */
+    @Override
+    public long getInterrupts() {
+        return interrupts.get();
+    }
+
+    /**
+     * Returns the logical processor count.
+     *
+     * @return the get logical processor count result
+     */
+    @Override
+    public int getLogicalProcessorCount() {
+        return this.logicalProcessorCount;
+    }
+
+    /**
+     * Returns the logical processors.
+     *
+     * @return the get logical processors result
+     */
+    @Override
+    public List<LogicalProcessor> getLogicalProcessors() {
+        return this.logicalProcessors;
+    }
+
+    /**
+     * Returns the max freq.
+     *
+     * @return the get max freq result
+     */
+    @Override
+    public long getMaxFreq() {
+        return maxFreq.get();
+    }
+
+    /**
+     * Returns the physical package count.
+     *
+     * @return the get physical package count result
+     */
+    @Override
+    public int getPhysicalPackageCount() {
+        return this.physicalPackageCount;
+    }
+
+    /**
+     * Returns the physical processor count.
+     *
+     * @return the get physical processor count result
+     */
+    @Override
+    public int getPhysicalProcessorCount() {
+        return this.physicalProcessorCount;
+    }
+
+    /**
+     * Returns the physical processors.
+     *
+     * @return the get physical processors result
+     */
+    @Override
+    public List<PhysicalProcessor> getPhysicalProcessors() {
+        return this.physicalProcessors;
+    }
+
+    /**
+     * Returns the processor caches.
+     *
+     * @return the get processor caches result
+     */
+    @Override
+    public List<ProcessorCache> getProcessorCaches() {
+        return this.processorCaches;
+    }
+
+    /**
+     * Returns the processor cpu load between ticks.
+     *
+     * @param oldTicks the old ticks
+     * @return the get processor cpu load between ticks result
+     */
+    @Override
+    public double[] getProcessorCpuLoadBetweenTicks(long[][] oldTicks) {
+        return getProcessorCpuLoadBetweenTicks(oldTicks, getProcessorCpuLoadTicks());
+    }
+
+    /**
+     * Returns the processor cpu load between ticks.
+     *
+     * @param oldTicks the old ticks
+     * @param ticks    the ticks
+     * @return the get processor cpu load between ticks result
+     */
+    @Override
+    public double[] getProcessorCpuLoadBetweenTicks(long[][] oldTicks, long[][] ticks) {
+        if (oldTicks.length != ticks.length || oldTicks[0].length != TickType.values().length) {
+            throw new IllegalArgumentException("Provided tick array length " + oldTicks.length + " should be "
+                    + ticks.length + ", each subarray having " + TickType.values().length + " elements");
+        }
+        double[] load = new double[ticks.length];
+        for (int cpu = 0; cpu < ticks.length; cpu++) {
+            long total = 0;
+            for (int i = 0; i < ticks[cpu].length; i++) {
+                total += ticks[cpu][i] - oldTicks[cpu][i];
+            }
+            // Calculate idle from difference in idle and IOwait
+            long idle = ticks[cpu][TickType.IDLE.getIndex()] + ticks[cpu][TickType.IOWAIT.getIndex()]
+                    - oldTicks[cpu][TickType.IDLE.getIndex()] - oldTicks[cpu][TickType.IOWAIT.getIndex()];
+            Logger.trace(false, "Health", "CPU: {}  Total ticks: {}  Idle ticks: {}", cpu, total, idle);
+            // update
+            load[cpu] = total > 0 && idle >= 0 ? (double) (total - idle) / total : 0d;
+        }
+        return load;
+    }
+
+    /**
+     * Returns the processor cpu load ticks.
+     *
+     * @return the get processor cpu load ticks result
+     */
+    @Override
+    public long[][] getProcessorCpuLoadTicks() {
+        return processorCpuLoadTicks.get();
+    }
+
+    /**
+     * Returns the processor identifier.
+     *
+     * @return the get processor identifier result
+     */
+    @Override
+    public ProcessorIdentifier getProcessorIdentifier() {
+        return cpuid.get();
+    }
+
+    /**
+     * Returns the system cpu load between ticks.
+     *
+     * @param oldTicks the old ticks
+     * @return the get system cpu load between ticks result
+     */
+    @Override
+    public double getSystemCpuLoadBetweenTicks(long[] oldTicks) {
+        if (oldTicks.length != TickType.values().length) {
+            throw new IllegalArgumentException("Provided tick array length " + oldTicks.length + " should have "
+                    + TickType.values().length + " elements");
+        }
+        return getSystemCpuLoadBetweenTicks(oldTicks, getSystemCpuLoadTicks());
+    }
+
+    /**
+     * Returns the system cpu load between ticks.
+     *
+     * @param oldTicks the old ticks
+     * @param ticks    the ticks
+     * @return the get system cpu load between ticks result
+     */
+    @Override
+    public double getSystemCpuLoadBetweenTicks(long[] oldTicks, long[] ticks) {
+        if (oldTicks.length != TickType.values().length || ticks.length != TickType.values().length) {
+            throw new IllegalArgumentException("Tick arrays must both have " + TickType.values().length
+                    + " elements, but were " + oldTicks.length + " and " + ticks.length + Symbol.DOT);
+        }
+        // Calculate total
+        long total = 0;
+        for (int i = 0; i < ticks.length; i++) {
+            total += ticks[i] - oldTicks[i];
+        }
+        // Calculate idle from difference in idle and IOwait
+        long idle = ticks[TickType.IDLE.getIndex()] + ticks[TickType.IOWAIT.getIndex()]
+                - oldTicks[TickType.IDLE.getIndex()] - oldTicks[TickType.IOWAIT.getIndex()];
+        Logger.trace(false, "Health", "Total ticks: {}  Idle ticks: {}", total, idle);
+
+        return total > 0 ? (double) (total - idle) / total : 0d;
+    }
+
+    /**
+     * Returns the system cpu load ticks.
+     *
+     * @return the get system cpu load ticks result
+     */
+    @Override
+    public long[] getSystemCpuLoadTicks() {
+        return systemCpuLoadTicks.get();
+    }
+
+    /**
+     * Returns the to string result.
+     *
+     * @return the to string result
+     */
+    @Override
+    public String toString() {
+        StringBuilder sb = new StringBuilder(getProcessorIdentifier().getName());
+        sb.append("\n ").append(getPhysicalPackageCount()).append(" physical CPU package(s)");
+        sb.append("\n ").append(getPhysicalProcessorCount()).append(" physical CPU core(s)");
+        Map<Integer, Integer> efficiencyCount = new HashMap<>();
+        int maxEfficiency = 0;
+        for (PhysicalProcessor cpu : getPhysicalProcessors()) {
+            int eff = cpu.getEfficiency();
+            efficiencyCount.merge(eff, 1, Integer::sum);
+            if (eff > maxEfficiency) {
+                maxEfficiency = eff;
+            }
+        }
+        int pCores = efficiencyCount.getOrDefault(maxEfficiency, 0);
+        int eCores = getPhysicalProcessorCount() - pCores;
+        if (eCores > 0) {
+            sb.append(" (").append(pCores).append(" performance + ").append(eCores).append(" efficiency)");
+        }
+        sb.append("\n ").append(getLogicalProcessorCount()).append(" logical CPU(s)");
+        sb.append(Symbol.C_LF).append("Identifier: ").append(getProcessorIdentifier().getIdentifier());
+        sb.append(Symbol.C_LF).append("ProcessorID: ").append(getProcessorIdentifier().getProcessorID());
+        sb.append(Symbol.C_LF).append("Microarchitecture: ").append(getProcessorIdentifier().getMicroarchitecture());
+        return sb.toString();
+    }
+
+    /**
+     * Filters a set of processor caches to an ordered list
+     *
+     * @param caches A set of unique caches.
+     * @return A list sorted by level (desc), type, and size (desc)
+     */
+    public static List<ProcessorCache> orderedProcCaches(Set<ProcessorCache> caches) {
+        return caches.stream()
+                .sorted(
+                        Comparator.comparing(
+                                c -> -1000 * c.getLevel() + 100 * c.getType().ordinal()
+                                        - Integer.highestOneBit(c.getCacheSize())))
+                .collect(Collectors.toList());
     }
 
     /**
@@ -174,6 +438,19 @@ public abstract class AbstractCentralProcessor implements CentralProcessor {
             model |= cpuid >> 12 & 0xf0;
         }
         return Triplet.of(family, model, cpuid & 0xf);
+    }
+
+    /**
+     * Creates a Processor ID by encoding the stepping, model, family, and feature flags.
+     *
+     * @param stepping The CPU stepping
+     * @param model    The CPU model
+     * @param family   The CPU family
+     * @param flags    A space-delimited list of CPU feature flags
+     * @return The Processor ID string
+     */
+    protected static String createProcessorID(String stepping, String model, String family, String[] flags) {
+        return createProcessorID(stepping, model, family, flags, 0L);
     }
 
     /**
@@ -344,390 +621,6 @@ public abstract class AbstractCentralProcessor implements CentralProcessor {
     }
 
     /**
-     * Filters a set of processor caches to an ordered list
-     *
-     * @param caches A set of unique caches.
-     * @return A list sorted by level (desc), type, and size (desc)
-     */
-    public static List<ProcessorCache> orderedProcCaches(Set<ProcessorCache> caches) {
-        return caches.stream()
-                .sorted(
-                        Comparator.comparing(
-                                c -> -1000 * c.getLevel() + 100 * c.getType().ordinal()
-                                        - Integer.highestOneBit(c.getCacheSize())))
-                .collect(Collectors.toList());
-    }
-
-    /**
-     * Initializes logical and physical processor lists and feature flags.
-     *
-     * @return Lists of initialized Logical Processors, Physical Processors, Processor Caches, and Feature Flags.
-     */
-    protected abstract Tuple initProcessorCounts();
-
-    /**
-     * Updates logical and physical processor counts and arrays
-     *
-     * @return An array of initialized Logical Processors
-     */
-    protected abstract ProcessorIdentifier queryProcessorId();
-
-    /**
-     * Returns the processor identifier.
-     *
-     * @return the get processor identifier result
-     */
-    @Override
-    public ProcessorIdentifier getProcessorIdentifier() {
-        return cpuid.get();
-    }
-
-    /**
-     * Returns the max freq.
-     *
-     * @return the get max freq result
-     */
-    @Override
-    public long getMaxFreq() {
-        return maxFreq.get();
-    }
-
-    /**
-     * Get processor max frequency.
-     *
-     * @return The max frequency.
-     */
-    protected long queryMaxFreq() {
-        return Arrays.stream(getCurrentFreq()).max().orElse(-1L);
-    }
-
-    /**
-     * Returns the current freq.
-     *
-     * @return the get current freq result
-     */
-    @Override
-    public long[] getCurrentFreq() {
-        return perProcessorFreqs(currentFreq.get());
-    }
-
-    /**
-     * Expands a platform-wide frequency into one value per logical processor.
-     *
-     * @param freq the queried frequencies
-     * @return the frequency for each logical processor
-     */
-    protected final long[] perProcessorFreqs(long[] freq) {
-        if (freq.length == getLogicalProcessorCount()) {
-            return freq;
-        }
-        long[] freqs = new long[getLogicalProcessorCount()];
-        Arrays.fill(freqs, freq.length > Normal._0 ? freq[Normal._0] : -1L);
-        return freqs;
-    }
-
-    /**
-     * Opens a session that samples CPU statistics using the platform query methods.
-     *
-     * @return a new, open CPU statistics session
-     */
-    @Override
-    public CpuStats createStatsSession() {
-        return new QueryingCpuStats();
-    }
-
-    /**
-     * Samples the processor using its platform query methods.
-     */
-    @ThreadSafe
-    protected class QueryingCpuStats extends AbstractCpuStats {
-
-        /**
-         * Creates an open session backed by the enclosing processor.
-         */
-        protected QueryingCpuStats() {
-            // No initialization required.
-        }
-
-        /**
-         * Samples system-wide CPU ticks through the underlying platform query.
-         *
-         * @return cumulative CPU ticks by tick type, in milliseconds
-         */
-        @Override
-        protected long[] querySystemCpuLoadTicks() {
-            return AbstractCentralProcessor.this.querySystemCpuLoadTicks();
-        }
-
-        /**
-         * Samples per-processor CPU ticks through the underlying platform query.
-         *
-         * @return cumulative ticks in milliseconds, indexed by logical processor and tick type
-         */
-        @Override
-        protected long[][] queryProcessorCpuLoadTicks() {
-            return AbstractCentralProcessor.this.queryProcessorCpuLoadTicks();
-        }
-
-        /**
-         * Samples the platform's current frequencies, expanding a single reported value to all logical processors.
-         *
-         * @return the current frequencies, in hertz
-         */
-        @Override
-        protected long[] queryCurrentFreq() {
-            return perProcessorFreqs(AbstractCentralProcessor.this.queryCurrentFreq());
-        }
-
-        /**
-         * Reads the platform's system-wide context switch counter.
-         *
-         * @return the cumulative context switch count, or {@code 0} if unavailable
-         */
-        @Override
-        protected long queryContextSwitches() {
-            return AbstractCentralProcessor.this.queryContextSwitches();
-        }
-
-        /**
-         * Reads the platform's system-wide interrupt counter.
-         *
-         * @return the cumulative interrupt count, or {@code 0} if unavailable
-         */
-        @Override
-        protected long queryInterrupts() {
-            return AbstractCentralProcessor.this.queryInterrupts();
-        }
-
-    }
-
-    /**
-     * Get processor current frequency.
-     *
-     * @return The current frequency.
-     */
-    protected abstract long[] queryCurrentFreq();
-
-    /**
-     * Returns the context switches.
-     *
-     * @return the get context switches result
-     */
-    @Override
-    public long getContextSwitches() {
-        return contextSwitches.get();
-    }
-
-    /**
-     * Get number of context switches
-     *
-     * @return The context switches
-     */
-    protected abstract long queryContextSwitches();
-
-    /**
-     * Returns the interrupts.
-     *
-     * @return the get interrupts result
-     */
-    @Override
-    public long getInterrupts() {
-        return interrupts.get();
-    }
-
-    /**
-     * Get number of interrupts
-     *
-     * @return The interrupts
-     */
-    protected abstract long queryInterrupts();
-
-    /**
-     * Returns the logical processors.
-     *
-     * @return the get logical processors result
-     */
-    @Override
-    public List<LogicalProcessor> getLogicalProcessors() {
-        return this.logicalProcessors;
-    }
-
-    /**
-     * Returns the physical processors.
-     *
-     * @return the get physical processors result
-     */
-    @Override
-    public List<PhysicalProcessor> getPhysicalProcessors() {
-        return this.physicalProcessors;
-    }
-
-    /**
-     * Returns the processor caches.
-     *
-     * @return the get processor caches result
-     */
-    @Override
-    public List<ProcessorCache> getProcessorCaches() {
-        return this.processorCaches;
-    }
-
-    /**
-     * Returns the feature flags.
-     *
-     * @return the get feature flags result
-     */
-    @Override
-    public List<String> getFeatureFlags() {
-        return this.featureFlags;
-    }
-
-    /**
-     * Returns the system cpu load ticks.
-     *
-     * @return the get system cpu load ticks result
-     */
-    @Override
-    public long[] getSystemCpuLoadTicks() {
-        return systemCpuLoadTicks.get();
-    }
-
-    /**
-     * Get the system CPU load ticks
-     *
-     * @return The system CPU load ticks
-     */
-    protected abstract long[] querySystemCpuLoadTicks();
-
-    /**
-     * Returns the processor cpu load ticks.
-     *
-     * @return the get processor cpu load ticks result
-     */
-    @Override
-    public long[][] getProcessorCpuLoadTicks() {
-        return processorCpuLoadTicks.get();
-    }
-
-    /**
-     * Get the processor CPU load ticks
-     *
-     * @return The processor CPU load ticks
-     */
-    protected abstract long[][] queryProcessorCpuLoadTicks();
-
-    /**
-     * Returns the system cpu load between ticks.
-     *
-     * @param oldTicks the old ticks
-     * @return the get system cpu load between ticks result
-     */
-    @Override
-    public double getSystemCpuLoadBetweenTicks(long[] oldTicks) {
-        if (oldTicks.length != TickType.values().length) {
-            throw new IllegalArgumentException("Provided tick array length " + oldTicks.length + " should have "
-                    + TickType.values().length + " elements");
-        }
-        return getSystemCpuLoadBetweenTicks(oldTicks, getSystemCpuLoadTicks());
-    }
-
-    /**
-     * Returns the system cpu load between ticks.
-     *
-     * @param oldTicks the old ticks
-     * @param ticks    the ticks
-     * @return the get system cpu load between ticks result
-     */
-    @Override
-    public double getSystemCpuLoadBetweenTicks(long[] oldTicks, long[] ticks) {
-        if (oldTicks.length != TickType.values().length || ticks.length != TickType.values().length) {
-            throw new IllegalArgumentException("Tick arrays must both have " + TickType.values().length
-                    + " elements, but were " + oldTicks.length + " and " + ticks.length + Symbol.DOT);
-        }
-        // Calculate total
-        long total = 0;
-        for (int i = 0; i < ticks.length; i++) {
-            total += ticks[i] - oldTicks[i];
-        }
-        // Calculate idle from difference in idle and IOwait
-        long idle = ticks[TickType.IDLE.getIndex()] + ticks[TickType.IOWAIT.getIndex()]
-                - oldTicks[TickType.IDLE.getIndex()] - oldTicks[TickType.IOWAIT.getIndex()];
-        Logger.trace(false, "Health", "Total ticks: {}  Idle ticks: {}", total, idle);
-
-        return total > 0 ? (double) (total - idle) / total : 0d;
-    }
-
-    /**
-     * Returns the processor cpu load between ticks.
-     *
-     * @param oldTicks the old ticks
-     * @return the get processor cpu load between ticks result
-     */
-    @Override
-    public double[] getProcessorCpuLoadBetweenTicks(long[][] oldTicks) {
-        return getProcessorCpuLoadBetweenTicks(oldTicks, getProcessorCpuLoadTicks());
-    }
-
-    /**
-     * Returns the processor cpu load between ticks.
-     *
-     * @param oldTicks the old ticks
-     * @param ticks    the ticks
-     * @return the get processor cpu load between ticks result
-     */
-    @Override
-    public double[] getProcessorCpuLoadBetweenTicks(long[][] oldTicks, long[][] ticks) {
-        if (oldTicks.length != ticks.length || oldTicks[0].length != TickType.values().length) {
-            throw new IllegalArgumentException("Provided tick array length " + oldTicks.length + " should be "
-                    + ticks.length + ", each subarray having " + TickType.values().length + " elements");
-        }
-        double[] load = new double[ticks.length];
-        for (int cpu = 0; cpu < ticks.length; cpu++) {
-            long total = 0;
-            for (int i = 0; i < ticks[cpu].length; i++) {
-                total += ticks[cpu][i] - oldTicks[cpu][i];
-            }
-            // Calculate idle from difference in idle and IOwait
-            long idle = ticks[cpu][TickType.IDLE.getIndex()] + ticks[cpu][TickType.IOWAIT.getIndex()]
-                    - oldTicks[cpu][TickType.IDLE.getIndex()] - oldTicks[cpu][TickType.IOWAIT.getIndex()];
-            Logger.trace(false, "Health", "CPU: {}  Total ticks: {}  Idle ticks: {}", cpu, total, idle);
-            // update
-            load[cpu] = total > 0 && idle >= 0 ? (double) (total - idle) / total : 0d;
-        }
-        return load;
-    }
-
-    /**
-     * Returns the logical processor count.
-     *
-     * @return the get logical processor count result
-     */
-    @Override
-    public int getLogicalProcessorCount() {
-        return this.logicalProcessorCount;
-    }
-
-    /**
-     * Returns the physical processor count.
-     *
-     * @return the get physical processor count result
-     */
-    @Override
-    public int getPhysicalProcessorCount() {
-        return this.physicalProcessorCount;
-    }
-
-    /**
-     * Returns the physical package count.
-     *
-     * @return the get physical package count result
-     */
-    @Override
-    public int getPhysicalPackageCount() {
-        return this.physicalPackageCount;
-    }
-
-    /**
      * Creates the proc list from dmesg.
      *
      * @param logProcs the log procs
@@ -767,34 +660,141 @@ public abstract class AbstractCentralProcessor implements CentralProcessor {
     }
 
     /**
-     * Returns the to string result.
+     * Initializes logical and physical processor lists and feature flags.
      *
-     * @return the to string result
+     * @return Lists of initialized Logical Processors, Physical Processors, Processor Caches, and Feature Flags.
      */
-    @Override
-    public String toString() {
-        StringBuilder sb = new StringBuilder(getProcessorIdentifier().getName());
-        sb.append("\n ").append(getPhysicalPackageCount()).append(" physical CPU package(s)");
-        sb.append("\n ").append(getPhysicalProcessorCount()).append(" physical CPU core(s)");
-        Map<Integer, Integer> efficiencyCount = new HashMap<>();
-        int maxEfficiency = 0;
-        for (PhysicalProcessor cpu : getPhysicalProcessors()) {
-            int eff = cpu.getEfficiency();
-            efficiencyCount.merge(eff, 1, Integer::sum);
-            if (eff > maxEfficiency) {
-                maxEfficiency = eff;
-            }
+    protected abstract Tuple initProcessorCounts();
+
+    /**
+     * Expands a platform-wide frequency into one value per logical processor.
+     *
+     * @param freq the queried frequencies
+     * @return the frequency for each logical processor
+     */
+    protected final long[] perProcessorFreqs(long[] freq) {
+        if (freq.length == getLogicalProcessorCount()) {
+            return freq;
         }
-        int pCores = efficiencyCount.getOrDefault(maxEfficiency, 0);
-        int eCores = getPhysicalProcessorCount() - pCores;
-        if (eCores > 0) {
-            sb.append(" (").append(pCores).append(" performance + ").append(eCores).append(" efficiency)");
+        long[] freqs = new long[getLogicalProcessorCount()];
+        Arrays.fill(freqs, freq.length > Normal._0 ? freq[Normal._0] : -1L);
+        return freqs;
+    }
+
+    /**
+     * Get number of context switches
+     *
+     * @return The context switches
+     */
+    protected abstract long queryContextSwitches();
+
+    /**
+     * Get processor current frequency.
+     *
+     * @return The current frequency.
+     */
+    protected abstract long[] queryCurrentFreq();
+
+    /**
+     * Get number of interrupts
+     *
+     * @return The interrupts
+     */
+    protected abstract long queryInterrupts();
+
+    /**
+     * Get processor max frequency.
+     *
+     * @return The max frequency.
+     */
+    protected long queryMaxFreq() {
+        return Arrays.stream(getCurrentFreq()).max().orElse(-1L);
+    }
+
+    /**
+     * Get the processor CPU load ticks
+     *
+     * @return The processor CPU load ticks
+     */
+    protected abstract long[][] queryProcessorCpuLoadTicks();
+
+    /**
+     * Updates logical and physical processor counts and arrays
+     *
+     * @return An array of initialized Logical Processors
+     */
+    protected abstract ProcessorIdentifier queryProcessorId();
+
+    /**
+     * Get the system CPU load ticks
+     *
+     * @return The system CPU load ticks
+     */
+    protected abstract long[] querySystemCpuLoadTicks();
+
+    /**
+     * Samples the processor using its platform query methods.
+     */
+    @ThreadSafe
+    protected class QueryingCpuStats extends AbstractCpuStats {
+
+        /**
+         * Creates an open session backed by the enclosing processor.
+         */
+        protected QueryingCpuStats() {
+            // No initialization required.
         }
-        sb.append("\n ").append(getLogicalProcessorCount()).append(" logical CPU(s)");
-        sb.append(Symbol.C_LF).append("Identifier: ").append(getProcessorIdentifier().getIdentifier());
-        sb.append(Symbol.C_LF).append("ProcessorID: ").append(getProcessorIdentifier().getProcessorID());
-        sb.append(Symbol.C_LF).append("Microarchitecture: ").append(getProcessorIdentifier().getMicroarchitecture());
-        return sb.toString();
+
+        /**
+         * Reads the platform's system-wide context switch counter.
+         *
+         * @return the cumulative context switch count, or {@code 0} if unavailable
+         */
+        @Override
+        protected long queryContextSwitches() {
+            return AbstractCentralProcessor.this.queryContextSwitches();
+        }
+
+        /**
+         * Samples the platform's current frequencies, expanding a single reported value to all logical processors.
+         *
+         * @return the current frequencies, in hertz
+         */
+        @Override
+        protected long[] queryCurrentFreq() {
+            return perProcessorFreqs(AbstractCentralProcessor.this.queryCurrentFreq());
+        }
+
+        /**
+         * Reads the platform's system-wide interrupt counter.
+         *
+         * @return the cumulative interrupt count, or {@code 0} if unavailable
+         */
+        @Override
+        protected long queryInterrupts() {
+            return AbstractCentralProcessor.this.queryInterrupts();
+        }
+
+        /**
+         * Samples per-processor CPU ticks through the underlying platform query.
+         *
+         * @return cumulative ticks in milliseconds, indexed by logical processor and tick type
+         */
+        @Override
+        protected long[][] queryProcessorCpuLoadTicks() {
+            return AbstractCentralProcessor.this.queryProcessorCpuLoadTicks();
+        }
+
+        /**
+         * Samples system-wide CPU ticks through the underlying platform query.
+         *
+         * @return cumulative CPU ticks by tick type, in milliseconds
+         */
+        @Override
+        protected long[] querySystemCpuLoadTicks() {
+            return AbstractCentralProcessor.this.querySystemCpuLoadTicks();
+        }
+
     }
 
 }

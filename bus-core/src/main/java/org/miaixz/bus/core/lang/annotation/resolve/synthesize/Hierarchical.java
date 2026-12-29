@@ -63,6 +63,14 @@ public interface Hierarchical extends Comparable<Hierarchical> {
     }
 
     /**
+     * Returns the horizontal distance from this object to the reference object. By default, this is the scan order of
+     * this object among others at the same vertical distance.
+     *
+     * @return the horizontal distance from the root
+     */
+    int getHorizontalDistance();
+
+    /**
      * Returns the reference object, i.e., the object at coordinate {@code (0, 0)}. When this object itself is the
      * reference, this method should return {@code this}.
      *
@@ -77,14 +85,6 @@ public interface Hierarchical extends Comparable<Hierarchical> {
      * @return the vertical distance from the root
      */
     int getVerticalDistance();
-
-    /**
-     * Returns the horizontal distance from this object to the reference object. By default, this is the scan order of
-     * this object among others at the same vertical distance.
-     *
-     * @return the horizontal distance from the root
-     */
-    int getHorizontalDistance();
 
     /**
      * Selector interface for choosing the most appropriate {@link Hierarchical} object from two candidates.

@@ -36,25 +36,18 @@ import org.miaixz.bus.validate.magic.ErrorCode;
 public @interface Compare {
 
     /**
-     * The comparison condition.
-     *
-     * @return the comparison condition enum.
-     */
-    EnumValue.Compare cond() default EnumValue.Compare.EQ;
-
-    /**
-     * The name of the parameter to compare with.
-     *
-     * @return the name of the other parameter.
-     */
-    String with();
-
-    /**
      * The error code to be used when validation fails.
      *
      * @return the error code.
      */
     String code() default ErrorCode._COMPARE;
+
+    /**
+     * The comparison condition.
+     *
+     * @return the comparison condition enum.
+     */
+    EnumValue.Compare cond() default EnumValue.Compare.EQ;
 
     /**
      * The error message to be used when validation fails. The message can be a template with placeholders.
@@ -64,6 +57,13 @@ public @interface Compare {
     String desc() default ErrorCode._COMPARE_VALUE;
 
     /**
+     * The name of the field being validated.
+     *
+     * @return the field name.
+     */
+    String field() default Builder.DEFAULT_FIELD;
+
+    /**
      * The validation groups this constraint belongs to.
      *
      * @return an array of group names.
@@ -71,10 +71,10 @@ public @interface Compare {
     String[] group() default {};
 
     /**
-     * The name of the field being validated.
+     * The name of the parameter to compare with.
      *
-     * @return the field name.
+     * @return the name of the other parameter.
      */
-    String field() default Builder.DEFAULT_FIELD;
+    String with();
 
 }

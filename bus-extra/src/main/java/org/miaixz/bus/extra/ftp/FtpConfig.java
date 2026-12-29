@@ -101,13 +101,12 @@ public class FtpConfig implements Serializable {
     }
 
     /**
-     * Creates a default {@code FtpConfig} instance with no parameters set. This is a static factory method for
-     * convenient object creation.
+     * Retrieves the character set used for FTP operations.
      *
-     * @return A new {@code FtpConfig} instance.
+     * @return The {@link Charset} used for encoding and decoding.
      */
-    public static FtpConfig of() {
-        return new FtpConfig();
+    public Charset getCharset() {
+        return charset;
     }
 
     /**
@@ -120,13 +119,51 @@ public class FtpConfig implements Serializable {
     }
 
     /**
-     * Sets the connection information for the FTP server.
+     * Retrieves the server language code.
      *
-     * @param connector The {@link Connector} object to set.
+     * @return The server language code as a {@link String}.
+     */
+    public String getServerLanguageCode() {
+        return serverLanguageCode;
+    }
+
+    /**
+     * Retrieves the socket read timeout duration in milliseconds. This specifies how long to wait for data to be read
+     * from the socket before timing out.
+     *
+     * @return The socket read timeout duration in milliseconds.
+     */
+    public long getSoTimeout() {
+        return soTimeout;
+    }
+
+    /**
+     * Retrieves the server system keyword.
+     *
+     * @return The server system keyword as a {@link String}.
+     */
+    public String getSystemKey() {
+        return systemKey;
+    }
+
+    /**
+     * Creates a default {@code FtpConfig} instance with no parameters set. This is a static factory method for
+     * convenient object creation.
+     *
+     * @return A new {@code FtpConfig} instance.
+     */
+    public static FtpConfig of() {
+        return new FtpConfig();
+    }
+
+    /**
+     * Sets the character set for FTP operations.
+     *
+     * @param charset The {@link Charset} to set.
      * @return This {@code FtpConfig} instance, allowing for method chaining.
      */
-    public FtpConfig setConnector(final Connector connector) {
-        this.connector = connector;
+    public FtpConfig setCharset(final Charset charset) {
+        this.charset = charset;
         return this;
     }
 
@@ -146,53 +183,14 @@ public class FtpConfig implements Serializable {
     }
 
     /**
-     * Retrieves the character set used for FTP operations.
+     * Sets the connection information for the FTP server.
      *
-     * @return The {@link Charset} used for encoding and decoding.
-     */
-    public Charset getCharset() {
-        return charset;
-    }
-
-    /**
-     * Sets the character set for FTP operations.
-     *
-     * @param charset The {@link Charset} to set.
+     * @param connector The {@link Connector} object to set.
      * @return This {@code FtpConfig} instance, allowing for method chaining.
      */
-    public FtpConfig setCharset(final Charset charset) {
-        this.charset = charset;
+    public FtpConfig setConnector(final Connector connector) {
+        this.connector = connector;
         return this;
-    }
-
-    /**
-     * Retrieves the socket read timeout duration in milliseconds. This specifies how long to wait for data to be read
-     * from the socket before timing out.
-     *
-     * @return The socket read timeout duration in milliseconds.
-     */
-    public long getSoTimeout() {
-        return soTimeout;
-    }
-
-    /**
-     * Sets the socket read timeout duration in milliseconds.
-     *
-     * @param soTimeout The socket read timeout duration to set.
-     * @return This {@code FtpConfig} instance, allowing for method chaining.
-     */
-    public FtpConfig setSoTimeout(final long soTimeout) {
-        this.soTimeout = soTimeout;
-        return this;
-    }
-
-    /**
-     * Retrieves the server language code.
-     *
-     * @return The server language code as a {@link String}.
-     */
-    public String getServerLanguageCode() {
-        return serverLanguageCode;
     }
 
     /**
@@ -207,12 +205,14 @@ public class FtpConfig implements Serializable {
     }
 
     /**
-     * Retrieves the server system keyword.
+     * Sets the socket read timeout duration in milliseconds.
      *
-     * @return The server system keyword as a {@link String}.
+     * @param soTimeout The socket read timeout duration to set.
+     * @return This {@code FtpConfig} instance, allowing for method chaining.
      */
-    public String getSystemKey() {
-        return systemKey;
+    public FtpConfig setSoTimeout(final long soTimeout) {
+        this.soTimeout = soTimeout;
+        return this;
     }
 
     /**

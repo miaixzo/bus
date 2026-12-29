@@ -46,28 +46,6 @@ public class CheckKit {
     }
 
     /**
-     * Calculates the CRC32 checksum for a file.
-     *
-     * @param file The file, cannot be a directory.
-     * @return The CRC32 value.
-     * @throws InternalException for IO errors.
-     */
-    public static long checksumCRC32(final File file) throws InternalException {
-        return checksum(file, new CRC32()).getValue();
-    }
-
-    /**
-     * Calculates the CRC32 checksum for an InputStream. The stream is closed after calculation.
-     *
-     * @param in The InputStream.
-     * @return The CRC32 value.
-     * @throws InternalException for IO errors.
-     */
-    public static long checksumCRC32(final InputStream in) throws InternalException {
-        return checksum(in, new CRC32()).getValue();
-    }
-
-    /**
      * Calculates the checksum for a file using a given Checksum algorithm.
      *
      * @param file     The file, cannot be a directory.
@@ -108,6 +86,28 @@ public class CheckKit {
             IoKit.closeQuietly(in);
         }
         return checksum;
+    }
+
+    /**
+     * Calculates the CRC32 checksum for a file.
+     *
+     * @param file The file, cannot be a directory.
+     * @return The CRC32 value.
+     * @throws InternalException for IO errors.
+     */
+    public static long checksumCRC32(final File file) throws InternalException {
+        return checksum(file, new CRC32()).getValue();
+    }
+
+    /**
+     * Calculates the CRC32 checksum for an InputStream. The stream is closed after calculation.
+     *
+     * @param in The InputStream.
+     * @return The CRC32 value.
+     * @throws InternalException for IO errors.
+     */
+    public static long checksumCRC32(final InputStream in) throws InternalException {
+        return checksum(in, new CRC32()).getValue();
     }
 
     /**

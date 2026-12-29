@@ -41,35 +41,11 @@ import org.miaixz.bus.metrics.observe.tag.Tag;
 public interface Timer {
 
     /**
-     * Start timing. Returns a {@link Sample} handle; call {@link Sample#stop()} to record.
-     *
-     * @return a new in-flight timing sample
-     */
-    Sample start();
-
-    /**
-     * Record a duration directly.
-     *
-     * @param amount non-negative duration value
-     * @param unit   time unit of {@code amount}
-     * @throws IllegalArgumentException when {@code amount} is negative
-     */
-    void record(long amount, TimeUnit unit);
-
-    /**
      * Returns the total number of recordings.
      *
      * @return recorded duration count
      */
     long count();
-
-    /**
-     * Returns the total time accumulated across all recordings.
-     *
-     * @param unit desired time unit
-     * @return total time in the given unit
-     */
-    double totalTime(TimeUnit unit);
 
     /**
      * Returns the maximum recorded duration.
@@ -78,25 +54,6 @@ public interface Timer {
      * @return max duration in the given unit, or {@code 0} when empty
      */
     double max(TimeUnit unit);
-
-    /**
-     * Returns the percentile value over the entire lifetime of this timer.
-     *
-     * @param p    percentile 0.0–1.0 (e.g. 0.99 for P99)
-     * @param unit desired time unit
-     * @return estimated percentile value, or {@link Double#NaN} when empty
-     */
-    double percentile(double p, TimeUnit unit);
-
-    /**
-     * Returns the percentile value over the specified rolling window.
-     *
-     * @param p      percentile 0.0–1.0
-     * @param unit   desired time unit
-     * @param window rolling window (ONE_MINUTE, FIVE_MINUTES, or LIFETIME)
-     * @return estimated percentile value, or {@link Double#NaN} when empty
-     */
-    double percentile(double p, TimeUnit unit, Window window);
 
     /**
      * Registers an SLA violation callback. The callback fires on the recording thread when the rolling-window
@@ -121,6 +78,34 @@ public interface Timer {
             ConsumerX<ViolationEvent> callback);
 
     /**
+     * Returns the percentile value over the entire lifetime of this timer.
+     *
+     * @param p    percentile 0.0–1.0 (e.g. 0.99 for P99)
+     * @param unit desired time unit
+     * @return estimated percentile value, or {@link Double#NaN} when empty
+     */
+    double percentile(double p, TimeUnit unit);
+
+    /**
+     * Returns the percentile value over the specified rolling window.
+     *
+     * @param p      percentile 0.0–1.0
+     * @param unit   desired time unit
+     * @param window rolling window (ONE_MINUTE, FIVE_MINUTES, or LIFETIME)
+     * @return estimated percentile value, or {@link Double#NaN} when empty
+     */
+    double percentile(double p, TimeUnit unit, Window window);
+
+    /**
+     * Record a duration directly.
+     *
+     * @param amount non-negative duration value
+     * @param unit   time unit of {@code amount}
+     * @throws IllegalArgumentException when {@code amount} is negative
+     */
+    void record(long amount, TimeUnit unit);
+
+    /**
      * Returns an atomic snapshot of histogram state for cross-instance aggregation.
      *
      * @return timer snapshot
@@ -128,23 +113,19 @@ public interface Timer {
     TimerSnapshot snapshot();
 
     /**
-     * Rolling time window used for multi-window percentile queries.
+     * Start timing. Returns a {@link Sample} handle; call {@link Sample#stop()} to record.
+     *
+     * @return a new in-flight timing sample
      */
-    enum Window {
-        /**
-         * Last 60 seconds.
-         */
-        ONE_MINUTE,
-        /**
-         * Last 300 seconds.
-         */
-        FIVE_MINUTES,
-        /**
-         * All recordings since creation.
-         */
-        LIFETIME
+    Sample start();
 
-    }
+    /**
+     * Returns the total time accumulated across all recordings.
+     *
+     * @param unit desired time unit
+     * @return total time in the given unit
+     */
+    double totalTime(TimeUnit unit);
 
     /**
      * Carries context about a single SLA violation detected by {@link #onViolation}.
@@ -176,6 +157,25 @@ public interface Timer {
         public double thresholdMillis() {
             return thresholdNanos / 1_000_000.0;
         }
+
+    }
+
+    /**
+     * Rolling time window used for multi-window percentile queries.
+     */
+    enum Window {
+        /**
+         * Last 60 seconds.
+         */
+        ONE_MINUTE,
+        /**
+         * Last 300 seconds.
+         */
+        FIVE_MINUTES,
+        /**
+         * All recordings since creation.
+         */
+        LIFETIME
 
     }
 

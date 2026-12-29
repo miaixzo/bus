@@ -79,163 +79,14 @@ public class ReleaseParams implements Serializable {
     }
 
     /**
-     * Returns the name.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Sets the name and returns this instance.
-     *
-     * @param name the name value
-     * @return the result
-     */
-
-    public ReleaseParams withName(String name) {
-        this.name = name;
-        return (this);
-    }
-
-    /**
-     * Returns the tag name.
-     *
-     * @return the result
-     */
-
-    public String getTagName() {
-        return tagName;
-    }
-
-    /**
-     * Sets the tag name.
-     *
-     * @param tagName the tag name value
-     */
-
-    public void setTagName(String tagName) {
-        this.tagName = tagName;
-    }
-
-    /**
-     * Sets the tag name and returns this instance.
-     *
-     * @param tagName the tag name value
-     * @return the result
-     */
-
-    public ReleaseParams withTagName(String tagName) {
-        this.tagName = tagName;
-        return (this);
-    }
-
-    /**
-     * Returns the description.
-     *
-     * @return the result
-     */
-
-    public String getDescription() {
-        return description;
-    }
-
-    /**
-     * Sets the description.
-     *
-     * @param description the description value
-     */
-
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    /**
-     * Sets the description and returns this instance.
-     *
-     * @param description the description value
-     * @return the result
-     */
-
-    public ReleaseParams withDescription(String description) {
-        this.description = description;
-        return (this);
-    }
-
-    /**
-     * Returns the milestones.
-     *
-     * @return the result
-     */
-
-    public List<String> getMilestones() {
-        return milestones;
-    }
-
-    /**
-     * Sets the milestones.
-     *
-     * @param milestones the milestones value
-     */
-
-    public void setMilestones(List<String> milestones) {
-        this.milestones = milestones;
-    }
-
-    /**
-     * Sets the milestones and returns this instance.
-     *
-     * @param milestones the milestones value
-     * @return the result
-     */
-
-    public ReleaseParams withMilestones(List<String> milestones) {
-        this.milestones = milestones;
-        return (this);
-    }
-
-    /**
-     * Returns the ref.
-     *
-     * @return the result
-     */
-
-    public String getRef() {
-        return ref;
-    }
-
-    /**
-     * Sets the ref.
-     *
-     * @param ref the ref value
-     */
-
-    public void setRef(String ref) {
-        this.ref = ref;
-    }
-
-    /**
-     * Sets the ref and returns this instance.
-     *
-     * @param ref the ref value
-     * @return the result
-     */
-
-    public ReleaseParams withRef(String ref) {
-        this.ref = ref;
-        return (this);
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -249,6 +100,66 @@ public class ReleaseParams implements Serializable {
     }
 
     /**
+     * Returns the description.
+     *
+     * @return the result
+     */
+
+    public String getDescription() {
+        return description;
+    }
+
+    /**
+     * Returns the milestones.
+     *
+     * @return the result
+     */
+
+    public List<String> getMilestones() {
+        return milestones;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the result
+     */
+
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Returns the ref.
+     *
+     * @return the result
+     */
+
+    public String getRef() {
+        return ref;
+    }
+
+    /**
+     * Returns the released at.
+     *
+     * @return the result
+     */
+
+    public Date getReleasedAt() {
+        return releasedAt;
+    }
+
+    /**
+     * Returns the tag name.
+     *
+     * @return the result
+     */
+
+    public String getTagName() {
+        return tagName;
+    }
+
+    /**
      * Sets the assets.
      *
      * @param assets the assets value
@@ -256,6 +167,66 @@ public class ReleaseParams implements Serializable {
 
     public void setAssets(Assets assets) {
         this.assets = assets;
+    }
+
+    /**
+     * Sets the description.
+     *
+     * @param description the description value
+     */
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    /**
+     * Sets the milestones.
+     *
+     * @param milestones the milestones value
+     */
+
+    public void setMilestones(List<String> milestones) {
+        this.milestones = milestones;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Sets the ref.
+     *
+     * @param ref the ref value
+     */
+
+    public void setRef(String ref) {
+        this.ref = ref;
+    }
+
+    /**
+     * Sets the released at.
+     *
+     * @param releasedAt the released at value
+     */
+
+    public void setReleasedAt(Date releasedAt) {
+        this.releasedAt = releasedAt;
+    }
+
+    /**
+     * Sets the tag name.
+     *
+     * @param tagName the tag name value
+     */
+
+    public void setTagName(String tagName) {
+        this.tagName = tagName;
     }
 
     /**
@@ -271,23 +242,51 @@ public class ReleaseParams implements Serializable {
     }
 
     /**
-     * Returns the released at.
+     * Sets the description and returns this instance.
      *
+     * @param description the description value
      * @return the result
      */
 
-    public Date getReleasedAt() {
-        return releasedAt;
+    public ReleaseParams withDescription(String description) {
+        this.description = description;
+        return (this);
     }
 
     /**
-     * Sets the released at.
+     * Sets the milestones and returns this instance.
      *
-     * @param releasedAt the released at value
+     * @param milestones the milestones value
+     * @return the result
      */
 
-    public void setReleasedAt(Date releasedAt) {
-        this.releasedAt = releasedAt;
+    public ReleaseParams withMilestones(List<String> milestones) {
+        this.milestones = milestones;
+        return (this);
+    }
+
+    /**
+     * Sets the name and returns this instance.
+     *
+     * @param name the name value
+     * @return the result
+     */
+
+    public ReleaseParams withName(String name) {
+        this.name = name;
+        return (this);
+    }
+
+    /**
+     * Sets the ref and returns this instance.
+     *
+     * @param ref the ref value
+     * @return the result
+     */
+
+    public ReleaseParams withRef(String ref) {
+        this.ref = ref;
+        return (this);
     }
 
     /**
@@ -303,14 +302,15 @@ public class ReleaseParams implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the tag name and returns this instance.
      *
+     * @param tagName the tag name value
      * @return the result
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public ReleaseParams withTagName(String tagName) {
+        this.tagName = tagName;
+        return (this);
     }
 
 }

@@ -76,149 +76,6 @@ public class OpenIdServerDriver implements ProtocolDriver<OpenIdServerOptions> {
     }
 
     /**
-     * Builds the ordered capability set represented by configured OIDC and composed OAuth endpoints.
-     *
-     * @param options validated OpenID Provider options
-     * @return non-empty endpoint-accurate capability manifest
-     */
-    private static Capability.Manifest manifest(final OpenIdServerOptions options) {
-        final List<Capability<?, ?>> capabilities = new ArrayList<>();
-        if (options.oauth2Options().authorizationEndpoint().isPresent()) {
-            capabilities.add(OpenIdServerScheme.AUTHENTICATION);
-        }
-        if (options.oauth2Options().tokenEndpoint().isPresent()) {
-            capabilities.add(OAuth2ServerScheme.TOKEN);
-        }
-        if (options.oauth2Options().introspectionEndpoint().isPresent()) {
-            capabilities.add(OAuth2ServerScheme.INTROSPECTION);
-        }
-        if (options.oauth2Options().revocationEndpoint().isPresent()) {
-            capabilities.add(OAuth2ServerScheme.REVOCATION);
-        }
-        if (options.oauth2Options().deviceAuthorizationEndpoint().isPresent()) {
-            capabilities.add(OAuth2ServerScheme.DEVICE_AUTHORIZATION);
-        }
-        if (options.oauth2Options().authorizationServerMetadataEndpoint().isPresent()) {
-            capabilities.add(OAuth2ServerScheme.AUTHORIZATION_SERVER_METADATA);
-        }
-        if (options.discoveryEndpoint().isPresent()) {
-            capabilities.add(OpenIdServerScheme.DISCOVERY);
-        }
-        if (options.jwkSetEndpoint().isPresent()) {
-            capabilities.add(OpenIdServerScheme.JWK_SET);
-        }
-        if (options.userInfoEndpoint().isPresent()) {
-            capabilities.add(OpenIdServerScheme.USERINFO);
-        }
-        if (options.endSessionEndpoint().isPresent()) {
-            capabilities.add(OpenIdServerScheme.END_SESSION);
-        }
-        return new Capability.Manifest(capabilities);
-    }
-
-    /**
-     * Tests whether an enabled inherited OAuth endpoint accepts a client-secret method.
-     *
-     * @param endpoint optional configured endpoint
-     * @return whether client-secret loading is required
-     */
-    private static boolean usesClientSecret(final Endpoint endpoint) {
-        return endpoint != null && (endpoint.authentication().contains(Endpoint.Authentication.CLIENT_SECRET_BASIC)
-                || endpoint.authentication().contains(Endpoint.Authentication.CLIENT_SECRET_POST));
-    }
-
-    /**
-     * Returns the OpenID Provider scheme bound to this driver.
-     *
-     * @return immutable OpenID Provider scheme
-     */
-    @Override
-    public OpenIdServerScheme scheme() {
-        return new OpenIdServerScheme();
-    }
-
-    /**
-     * Narrows generic Source options to OpenID Connect server options.
-     *
-     * @param options generic Source options
-     * @return validated OpenID Connect server options
-     */
-    @Override
-    public OpenIdServerOptions require(final Options<?> options) {
-        if (options instanceof OpenIdServerOptions value) {
-            return value;
-        }
-        throw new ValidateException("OpenID Connect server driver requires OpenIdServerOptions");
-    }
-
-    /**
-     * Derives only the project slots used by enabled OpenID and composed OAuth endpoints.
-     *
-     * @param source  Source configuration
-     * @param options validated OpenID Connect server options
-     * @return exact project integration slots
-     */
-    @Override
-    public WorkerSlots slots(final Source source, final OpenIdServerOptions options) {
-        final OAuth2ServerOptions oauth = options.oauth2Options();
-        WorkerSlots slots = WorkerSlots.none();
-        if (oauth.authorizationEndpoint().isPresent()) {
-            slots = slots.with(WorkerSlots.Slot.CONSUMER, WorkerSlots.Slot.CONSENT, WorkerSlots.Slot.SESSION);
-        }
-        if (oauth.tokenEndpoint().isPresent()) {
-            slots = slots.with(
-                    WorkerSlots.Slot.CONSUMER,
-                    WorkerSlots.Slot.RESOURCE,
-                    WorkerSlots.Slot.ATTRIBUTE,
-                    WorkerSlots.Slot.KEY);
-        }
-        if (oauth.introspectionEndpoint().isPresent() || oauth.revocationEndpoint().isPresent()
-                || oauth.deviceAuthorizationEndpoint().isPresent()) {
-            slots = slots.with(WorkerSlots.Slot.CONSUMER);
-        }
-        if (usesClientSecret(oauth.tokenEndpoint().getOrNull())
-                || usesClientSecret(oauth.introspectionEndpoint().getOrNull())
-                || usesClientSecret(oauth.revocationEndpoint().getOrNull())
-                || usesClientSecret(oauth.deviceAuthorizationEndpoint().getOrNull())) {
-            slots = slots.with(WorkerSlots.Slot.CONSUMER_VERIFIER);
-        }
-        if (options.jwkSetEndpoint().isPresent()) {
-            slots = slots.with(WorkerSlots.Slot.KEY);
-        }
-        if (options.userInfoEndpoint().isPresent()) {
-            slots = slots.with(WorkerSlots.Slot.ATTRIBUTE);
-        }
-        if (options.endSessionEndpoint().isPresent()) {
-            slots = slots.with(WorkerSlots.Slot.CONSUMER, WorkerSlots.Slot.SESSION);
-        }
-        if (oauth.federatedJwtEnabled()) {
-            slots = slots.with(WorkerSlots.Slot.FEDERATION, WorkerSlots.Slot.KEY);
-        }
-        return slots;
-    }
-
-    /**
-     * Declares the framework state, JSON, and security services used by the OpenID Provider.
-     *
-     * @param source  Source configuration
-     * @param options validated OpenID Connect server options
-     * @return exact framework dependencies
-     */
-    @Override
-    public Dependencies dependencies(final Source source, final OpenIdServerOptions options) {
-        return Dependencies.of(
-                Dependencies.Service.AUTHORIZATION_CODE_CACHE,
-                Dependencies.Service.DEVICE_CODE_CACHE,
-                Dependencies.Service.AUTHORIZATION_CACHE,
-                Dependencies.Service.ACCESS_TOKEN_CACHE,
-                Dependencies.Service.REFRESH_TOKEN_CACHE,
-                Dependencies.Service.SESSION_CACHE,
-                Dependencies.Service.ID_TOKEN_CACHE,
-                Dependencies.Service.REPLAY_CACHE,
-                Dependencies.Service.POLICIES);
-    }
-
-    /**
      * Consumes typed options and assembles one endpoint-accurate OpenID Provider Source runtime.
      *
      * @param prepared one-time validated Source graph, Options and dependency declaration
@@ -358,6 +215,149 @@ public class OpenIdServerDriver implements ProtocolDriver<OpenIdServerOptions> {
     }
 
     /**
+     * Declares the framework state, JSON, and security services used by the OpenID Provider.
+     *
+     * @param source  Source configuration
+     * @param options validated OpenID Connect server options
+     * @return exact framework dependencies
+     */
+    @Override
+    public Dependencies dependencies(final Source source, final OpenIdServerOptions options) {
+        return Dependencies.of(
+                Dependencies.Service.AUTHORIZATION_CODE_CACHE,
+                Dependencies.Service.DEVICE_CODE_CACHE,
+                Dependencies.Service.AUTHORIZATION_CACHE,
+                Dependencies.Service.ACCESS_TOKEN_CACHE,
+                Dependencies.Service.REFRESH_TOKEN_CACHE,
+                Dependencies.Service.SESSION_CACHE,
+                Dependencies.Service.ID_TOKEN_CACHE,
+                Dependencies.Service.REPLAY_CACHE,
+                Dependencies.Service.POLICIES);
+    }
+
+    /**
+     * Narrows generic Source options to OpenID Connect server options.
+     *
+     * @param options generic Source options
+     * @return validated OpenID Connect server options
+     */
+    @Override
+    public OpenIdServerOptions require(final Options<?> options) {
+        if (options instanceof OpenIdServerOptions value) {
+            return value;
+        }
+        throw new ValidateException("OpenID Connect server driver requires OpenIdServerOptions");
+    }
+
+    /**
+     * Returns the OpenID Provider scheme bound to this driver.
+     *
+     * @return immutable OpenID Provider scheme
+     */
+    @Override
+    public OpenIdServerScheme scheme() {
+        return new OpenIdServerScheme();
+    }
+
+    /**
+     * Derives only the project slots used by enabled OpenID and composed OAuth endpoints.
+     *
+     * @param source  Source configuration
+     * @param options validated OpenID Connect server options
+     * @return exact project integration slots
+     */
+    @Override
+    public WorkerSlots slots(final Source source, final OpenIdServerOptions options) {
+        final OAuth2ServerOptions oauth = options.oauth2Options();
+        WorkerSlots slots = WorkerSlots.none();
+        if (oauth.authorizationEndpoint().isPresent()) {
+            slots = slots.with(WorkerSlots.Slot.CONSUMER, WorkerSlots.Slot.CONSENT, WorkerSlots.Slot.SESSION);
+        }
+        if (oauth.tokenEndpoint().isPresent()) {
+            slots = slots.with(
+                    WorkerSlots.Slot.CONSUMER,
+                    WorkerSlots.Slot.RESOURCE,
+                    WorkerSlots.Slot.ATTRIBUTE,
+                    WorkerSlots.Slot.KEY);
+        }
+        if (oauth.introspectionEndpoint().isPresent() || oauth.revocationEndpoint().isPresent()
+                || oauth.deviceAuthorizationEndpoint().isPresent()) {
+            slots = slots.with(WorkerSlots.Slot.CONSUMER);
+        }
+        if (usesClientSecret(oauth.tokenEndpoint().getOrNull())
+                || usesClientSecret(oauth.introspectionEndpoint().getOrNull())
+                || usesClientSecret(oauth.revocationEndpoint().getOrNull())
+                || usesClientSecret(oauth.deviceAuthorizationEndpoint().getOrNull())) {
+            slots = slots.with(WorkerSlots.Slot.CONSUMER_VERIFIER);
+        }
+        if (options.jwkSetEndpoint().isPresent()) {
+            slots = slots.with(WorkerSlots.Slot.KEY);
+        }
+        if (options.userInfoEndpoint().isPresent()) {
+            slots = slots.with(WorkerSlots.Slot.ATTRIBUTE);
+        }
+        if (options.endSessionEndpoint().isPresent()) {
+            slots = slots.with(WorkerSlots.Slot.CONSUMER, WorkerSlots.Slot.SESSION);
+        }
+        if (oauth.federatedJwtEnabled()) {
+            slots = slots.with(WorkerSlots.Slot.FEDERATION, WorkerSlots.Slot.KEY);
+        }
+        return slots;
+    }
+
+    /**
+     * Builds the ordered capability set represented by configured OIDC and composed OAuth endpoints.
+     *
+     * @param options validated OpenID Provider options
+     * @return non-empty endpoint-accurate capability manifest
+     */
+    private static Capability.Manifest manifest(final OpenIdServerOptions options) {
+        final List<Capability<?, ?>> capabilities = new ArrayList<>();
+        if (options.oauth2Options().authorizationEndpoint().isPresent()) {
+            capabilities.add(OpenIdServerScheme.AUTHENTICATION);
+        }
+        if (options.oauth2Options().tokenEndpoint().isPresent()) {
+            capabilities.add(OAuth2ServerScheme.TOKEN);
+        }
+        if (options.oauth2Options().introspectionEndpoint().isPresent()) {
+            capabilities.add(OAuth2ServerScheme.INTROSPECTION);
+        }
+        if (options.oauth2Options().revocationEndpoint().isPresent()) {
+            capabilities.add(OAuth2ServerScheme.REVOCATION);
+        }
+        if (options.oauth2Options().deviceAuthorizationEndpoint().isPresent()) {
+            capabilities.add(OAuth2ServerScheme.DEVICE_AUTHORIZATION);
+        }
+        if (options.oauth2Options().authorizationServerMetadataEndpoint().isPresent()) {
+            capabilities.add(OAuth2ServerScheme.AUTHORIZATION_SERVER_METADATA);
+        }
+        if (options.discoveryEndpoint().isPresent()) {
+            capabilities.add(OpenIdServerScheme.DISCOVERY);
+        }
+        if (options.jwkSetEndpoint().isPresent()) {
+            capabilities.add(OpenIdServerScheme.JWK_SET);
+        }
+        if (options.userInfoEndpoint().isPresent()) {
+            capabilities.add(OpenIdServerScheme.USERINFO);
+        }
+        if (options.endSessionEndpoint().isPresent()) {
+            capabilities.add(OpenIdServerScheme.END_SESSION);
+        }
+        return new Capability.Manifest(capabilities);
+    }
+
+    /**
+     * Tests whether an enabled inherited OAuth endpoint accepts a client-secret method.
+     *
+     * @param endpoint optional configured endpoint
+     * @return whether client-secret loading is required
+     */
+    private static boolean usesClientSecret(final Endpoint endpoint) {
+        return endpoint != null && (endpoint.authentication().contains(Endpoint.Authentication.CLIENT_SECRET_BASIC)
+                || endpoint.authentication().contains(Endpoint.Authentication.CLIENT_SECRET_POST));
+    }
+
+    /**
      * Adapts one compiled HTTP endpoint to the common Source-worker invocation shape.
      */
     @FunctionalInterface
@@ -403,30 +403,6 @@ public class OpenIdServerDriver implements ProtocolDriver<OpenIdServerOptions> {
         }
 
         /**
-         * Creates a completed rejection for an undeclared or request-shape-mismatched capability.
-         *
-         * @param <S> expected success type
-         * @return completed rejected outcome
-         */
-        private static <S> CompletionStage<Outcome<S>> rejected() {
-            return CompletableFuture.completedFuture(
-                    Outcome.rejected(
-                            new Outcome.Failure(ErrorCode._400,
-                                    "OpenID Provider does not implement the requested capability",
-                                    new JsonValue.ObjectValue(Map.of()))));
-        }
-
-        /**
-         * Returns the exact endpoint-backed capability manifest.
-         *
-         * @return immutable manifest
-         */
-        @Override
-        public Capability.Manifest manifest() {
-            return manifest;
-        }
-
-        /**
          * Invokes one exact declared OpenID server-role Source capability.
          *
          * @param capability exact declared capability
@@ -455,6 +431,30 @@ public class OpenIdServerDriver implements ProtocolDriver<OpenIdServerOptions> {
             }
             return endpoint.handle(httpRequest, context, timeout)
                     .thenApply(response -> Outcome.succeeded(capability.responseType().cast(response)));
+        }
+
+        /**
+         * Returns the exact endpoint-backed capability manifest.
+         *
+         * @return immutable manifest
+         */
+        @Override
+        public Capability.Manifest manifest() {
+            return manifest;
+        }
+
+        /**
+         * Creates a completed rejection for an undeclared or request-shape-mismatched capability.
+         *
+         * @param <S> expected success type
+         * @return completed rejected outcome
+         */
+        private static <S> CompletionStage<Outcome<S>> rejected() {
+            return CompletableFuture.completedFuture(
+                    Outcome.rejected(
+                            new Outcome.Failure(ErrorCode._400,
+                                    "OpenID Provider does not implement the requested capability",
+                                    new JsonValue.ObjectValue(Map.of()))));
         }
 
     }

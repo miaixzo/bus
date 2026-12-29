@@ -63,6 +63,81 @@ public final class PerfstatBuffer {
     }
 
     /**
+     * Reads the cpu counters used by Bus.
+     *
+     * @return the counters for each native cpu record
+     */
+    public static List<CpuRow> queryCpuRows() {
+        return queryAll(AixPerfstat.INSTANCE::perfstat_cpu, CpuLayout.SIZE, CpuLayout::read);
+    }
+
+    /**
+     * Reads the disk counters used by Bus.
+     *
+     * @return the counters for each native disk record
+     */
+    public static List<DiskRow> queryDiskRows() {
+        return queryAll(AixPerfstat.INSTANCE::perfstat_disk, DiskLayout.SIZE, DiskLayout::read);
+    }
+
+    /**
+     * Decodes native TCP and UDP counters using their JNA union layouts.
+     *
+     * @return the native protocol rows
+     */
+    public static List<IpRow> queryIpRows() {
+        return queryAll(AixPerfstat.INSTANCE::perfstat_protocol, IpLayout.SIZE, IpLayout::read);
+    }
+
+    /**
+     * Reads the network counters used by Bus.
+     *
+     * @return the counters for each native network record
+     */
+    public static List<NetworkRow> queryNetworkRows() {
+        return queryAll(AixPerfstat.INSTANCE::perfstat_netinterface, NetworkLayout.SIZE, NetworkLayout::read);
+    }
+
+    /**
+     * Reads the process counters for one PID.
+     *
+     * @param pid the process ID
+     * @return the counters, or {@code null} if the process no longer exists
+     */
+    public static ProcessRow queryProcessRow(int pid) {
+        List<ProcessRow> rows = readRows(
+                AixPerfstat.INSTANCE::perfstat_process,
+                ProcessLayout.SIZE,
+                Integer.toString(pid),
+                Normal._1,
+                ProcessLayout::read);
+        return rows.isEmpty() || rows.getFirst().pid() != pid ? null : rows.getFirst();
+    }
+
+    /**
+     * Reads the process records used by Bus, allowing for growth between counting and reading.
+     *
+     * @return the process rows
+     */
+    public static List<ProcessRow> queryProcessRows() {
+        Query query = AixPerfstat.INSTANCE::perfstat_process;
+        int size = ProcessLayout.SIZE;
+        int count = query.call(null, null, size, Normal._0);
+        for (int attempt = Normal._0; count > Normal._0; attempt++) {
+            int padded = count + Math.max(Normal._64, count / Normal._10);
+            List<ProcessRow> rows = readRows(query, size, Normal.EMPTY, padded, ProcessLayout::read);
+            if (rows.size() < padded || attempt >= Normal._3) {
+                return rows;
+            }
+            count = query.call(null, null, size, Normal._0);
+            if (count <= Normal._0) {
+                return rows;
+            }
+        }
+        return List.of();
+    }
+
+    /**
      * Reads a list of records by first asking the native query for its current count.
      *
      * @param <T>    the decoded row type
@@ -107,42 +182,76 @@ public final class PerfstatBuffer {
     }
 
     /**
-     * Reads the process records used by Bus, allowing for growth between counting and reading.
+     * The fields used by Bus from a native cpu record.
      *
-     * @return the process rows
+     * @param user             ticks in user mode
+     * @param sys              ticks in kernel mode
+     * @param idle             idle ticks
+     * @param ioWait           I/O wait ticks
+     * @param idle_stolen_purr stolen idle cycles
+     * @param busy_stolen_purr stolen busy cycles
      */
-    public static List<ProcessRow> queryProcessRows() {
-        Query query = AixPerfstat.INSTANCE::perfstat_process;
-        int size = ProcessLayout.SIZE;
-        int count = query.call(null, null, size, Normal._0);
-        for (int attempt = Normal._0; count > Normal._0; attempt++) {
-            int padded = count + Math.max(Normal._64, count / Normal._10);
-            List<ProcessRow> rows = readRows(query, size, Normal.EMPTY, padded, ProcessLayout::read);
-            if (rows.size() < padded || attempt >= Normal._3) {
-                return rows;
-            }
-            count = query.call(null, null, size, Normal._0);
-            if (count <= Normal._0) {
-                return rows;
-            }
-        }
-        return List.of();
+    public record CpuRow(long user, long sys, long idle, long ioWait, long idle_stolen_purr, long busy_stolen_purr) {
     }
 
     /**
-     * Reads the process counters for one PID.
+     * The fields used by Bus from a native disk record.
      *
-     * @param pid the process ID
-     * @return the counters, or {@code null} if the process no longer exists
+     * @param name        the native name
+     * @param description the disk description
+     * @param size        the disk capacity in MiB
+     * @param bsize       the block size in bytes
+     * @param xfers       the transfer count
+     * @param wblks       the blocks written
+     * @param rblks       the blocks read
+     * @param qdepth      the queue depth
+     * @param time        the transfer time
      */
-    public static ProcessRow queryProcessRow(int pid) {
-        List<ProcessRow> rows = readRows(
-                AixPerfstat.INSTANCE::perfstat_process,
-                ProcessLayout.SIZE,
-                Integer.toString(pid),
-                Normal._1,
-                ProcessLayout::read);
-        return rows.isEmpty() || rows.getFirst().pid() != pid ? null : rows.getFirst();
+    public record DiskRow(String name, String description, long size, long bsize, long xfers, long wblks, long rblks,
+            long qdepth, long time) {
+    }
+
+    /**
+     * The fields used by Bus from a native network record.
+     *
+     * @param name       the native name
+     * @param type       the native interface type
+     * @param ipackets   the packets received
+     * @param ibytes     the bytes received
+     * @param ierrors    the receive errors
+     * @param opackets   the packets sent
+     * @param obytes     the bytes sent
+     * @param oerrors    the send errors
+     * @param collisions the collisions
+     * @param bitrate    the link speed in bits per second
+     * @param if_iqdrops the dropped packets
+     */
+    public record NetworkRow(String name, byte type, long ipackets, long ibytes, long ierrors, long opackets,
+            long obytes, long oerrors, long collisions, long bitrate, long if_iqdrops) {
+    }
+
+    /**
+     * The fields used by Bus from a native process record.
+     *
+     * @param pid                the process ID
+     * @param num_threads        the thread count
+     * @param proc_real_mem_data the private resident data in KiB
+     * @param proc_real_mem_text the private resident text in KiB
+     * @param real_inuse         the resident size in KiB
+     * @param ucpu_time          the user CPU time in milliseconds
+     * @param scpu_time          the system CPU time in milliseconds
+     */
+    public record ProcessRow(long pid, long num_threads, long proc_real_mem_data, long proc_real_mem_text,
+            long real_inuse, double ucpu_time, double scpu_time) {
+    }
+
+    /**
+     * A decoded protocol record, with only the matching counter group populated.
+     *
+     * @param tcp the TCP statistics, or {@code null} if this was not a TCP record
+     * @param udp the UDP statistics, or {@code null} if this was not a UDP record
+     */
+    public record IpRow(TcpStats tcp, UdpStats udp) {
     }
 
     /**
@@ -181,28 +290,6 @@ public final class PerfstatBuffer {
          */
         T read(Pointer data, long offset);
 
-    }
-
-    /**
-     * The fields used by Bus from a native cpu record.
-     *
-     * @param user             ticks in user mode
-     * @param sys              ticks in kernel mode
-     * @param idle             idle ticks
-     * @param ioWait           I/O wait ticks
-     * @param idle_stolen_purr stolen idle cycles
-     * @param busy_stolen_purr stolen busy cycles
-     */
-    public record CpuRow(long user, long sys, long idle, long ioWait, long idle_stolen_purr, long busy_stolen_purr) {
-    }
-
-    /**
-     * Reads the cpu counters used by Bus.
-     *
-     * @return the counters for each native cpu record
-     */
-    public static List<CpuRow> queryCpuRows() {
-        return queryAll(AixPerfstat.INSTANCE::perfstat_cpu, CpuLayout.SIZE, CpuLayout::read);
     }
 
     /**
@@ -263,32 +350,6 @@ public final class PerfstatBuffer {
                     data.getLong(offset + BUSY_STOLEN_PURR));
         }
 
-    }
-
-    /**
-     * The fields used by Bus from a native disk record.
-     *
-     * @param name        the native name
-     * @param description the disk description
-     * @param size        the disk capacity in MiB
-     * @param bsize       the block size in bytes
-     * @param xfers       the transfer count
-     * @param wblks       the blocks written
-     * @param rblks       the blocks read
-     * @param qdepth      the queue depth
-     * @param time        the transfer time
-     */
-    public record DiskRow(String name, String description, long size, long bsize, long xfers, long wblks, long rblks,
-            long qdepth, long time) {
-    }
-
-    /**
-     * Reads the disk counters used by Bus.
-     *
-     * @return the counters for each native disk record
-     */
-    public static List<DiskRow> queryDiskRows() {
-        return queryAll(AixPerfstat.INSTANCE::perfstat_disk, DiskLayout.SIZE, DiskLayout::read);
     }
 
     /**
@@ -363,34 +424,6 @@ public final class PerfstatBuffer {
                     data.getLong(offset + TIME));
         }
 
-    }
-
-    /**
-     * The fields used by Bus from a native network record.
-     *
-     * @param name       the native name
-     * @param type       the native interface type
-     * @param ipackets   the packets received
-     * @param ibytes     the bytes received
-     * @param ierrors    the receive errors
-     * @param opackets   the packets sent
-     * @param obytes     the bytes sent
-     * @param oerrors    the send errors
-     * @param collisions the collisions
-     * @param bitrate    the link speed in bits per second
-     * @param if_iqdrops the dropped packets
-     */
-    public record NetworkRow(String name, byte type, long ipackets, long ibytes, long ierrors, long opackets,
-            long obytes, long oerrors, long collisions, long bitrate, long if_iqdrops) {
-    }
-
-    /**
-     * Reads the network counters used by Bus.
-     *
-     * @return the counters for each native network record
-     */
-    public static List<NetworkRow> queryNetworkRows() {
-        return queryAll(AixPerfstat.INSTANCE::perfstat_netinterface, NetworkLayout.SIZE, NetworkLayout::read);
     }
 
     /**
@@ -476,21 +509,6 @@ public final class PerfstatBuffer {
     }
 
     /**
-     * The fields used by Bus from a native process record.
-     *
-     * @param pid                the process ID
-     * @param num_threads        the thread count
-     * @param proc_real_mem_data the private resident data in KiB
-     * @param proc_real_mem_text the private resident text in KiB
-     * @param real_inuse         the resident size in KiB
-     * @param ucpu_time          the user CPU time in milliseconds
-     * @param scpu_time          the system CPU time in milliseconds
-     */
-    public record ProcessRow(long pid, long num_threads, long proc_real_mem_data, long proc_real_mem_text,
-            long real_inuse, double ucpu_time, double scpu_time) {
-    }
-
-    /**
      * Exposes the offsets JNA computes for the process counters.
      */
     public static final class ProcessLayout extends perfstat_process_t {
@@ -553,24 +571,6 @@ public final class PerfstatBuffer {
                     data.getDouble(offset + SCPU_TIME));
         }
 
-    }
-
-    /**
-     * Decodes native TCP and UDP counters using their JNA union layouts.
-     *
-     * @return the native protocol rows
-     */
-    public static List<IpRow> queryIpRows() {
-        return queryAll(AixPerfstat.INSTANCE::perfstat_protocol, IpLayout.SIZE, IpLayout::read);
-    }
-
-    /**
-     * A decoded protocol record, with only the matching counter group populated.
-     *
-     * @param tcp the TCP statistics, or {@code null} if this was not a TCP record
-     * @param udp the UDP statistics, or {@code null} if this was not a UDP record
-     */
-    public record IpRow(TcpStats tcp, UdpStats udp) {
     }
 
     /**

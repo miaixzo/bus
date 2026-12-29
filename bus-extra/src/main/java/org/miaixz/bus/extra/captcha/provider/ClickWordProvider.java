@@ -60,19 +60,6 @@ public class ClickWordProvider extends AbstractProvider {
     }
 
     /**
-     * Creates a click-word CAPTCHA image where users need to click on specific characters or words in the correct
-     * order.
-     *
-     * @param code the CAPTCHA code to render
-     * @return the generated click-word CAPTCHA image, or {@code null} if not yet implemented
-     */
-    @Override
-    protected Image createImage(String code) {
-        // TODO: Implementation for creating the click-word CAPTCHA image goes here.
-        return null;
-    }
-
-    /**
      * Retrieves the CAPTCHA data for click-word verification. This typically includes the character positions or click
      * coordinates.
      *
@@ -95,6 +82,19 @@ public class ClickWordProvider extends AbstractProvider {
     public boolean verify(String inputCode) {
         // TODO: Implementation for verifying the user's input goes here.
         return false;
+    }
+
+    /**
+     * Creates a click-word CAPTCHA image where users need to click on specific characters or words in the correct
+     * order.
+     *
+     * @param code the CAPTCHA code to render
+     * @return the generated click-word CAPTCHA image, or {@code null} if not yet implemented
+     */
+    @Override
+    protected Image createImage(String code) {
+        // TODO: Implementation for creating the click-word CAPTCHA image goes here.
+        return null;
     }
 
 }

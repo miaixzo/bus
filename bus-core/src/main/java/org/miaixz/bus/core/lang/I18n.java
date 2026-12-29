@@ -642,6 +642,24 @@ public enum I18n {
     }
 
     /**
+     * Returns the descriptive name for this locale.
+     *
+     * @return The descriptive name.
+     */
+    public String desc() {
+        return this.desc;
+    }
+
+    /**
+     * Returns the language code for this locale.
+     *
+     * @return The language code.
+     */
+    public String lang() {
+        return this.lang;
+    }
+
+    /**
      * Gets a formatted string for a specific i18n from a resource bundle.
      *
      * @param i18n       The i18n to use.
@@ -664,12 +682,15 @@ public enum I18n {
     }
 
     /**
-     * Returns the language code for this locale.
+     * Gets a formatted string for the current i18n from a resource bundle.
      *
-     * @return The language code.
+     * @param bundleName The name of the resource bundle.
+     * @param key        The key for the desired string.
+     * @param args       The message arguments.
+     * @return The formatted string.
      */
-    public String lang() {
-        return this.lang;
+    public String message(String bundleName, String key, Object... args) {
+        return message(this, bundleName, key, args);
     }
 
     /**
@@ -682,27 +703,6 @@ public enum I18n {
             return Locale.getDefault();
         }
         return Locale.forLanguageTag(this.lang.replace(Symbol.C_UNDERLINE, Symbol.C_MINUS));
-    }
-
-    /**
-     * Returns the descriptive name for this locale.
-     *
-     * @return The descriptive name.
-     */
-    public String desc() {
-        return this.desc;
-    }
-
-    /**
-     * Gets a formatted string for the current i18n from a resource bundle.
-     *
-     * @param bundleName The name of the resource bundle.
-     * @param key        The key for the desired string.
-     * @param args       The message arguments.
-     * @return The formatted string.
-     */
-    public String message(String bundleName, String key, Object... args) {
-        return message(this, bundleName, key, args);
     }
 
 }

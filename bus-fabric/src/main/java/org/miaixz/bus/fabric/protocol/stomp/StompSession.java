@@ -342,59 +342,6 @@ public class StompSession implements Session {
     }
 
     /**
-     * Applies a destination prefix when absent.
-     *
-     * @param prefix      STOMP destination namespace prefix
-     * @param destination destination to normalize
-     * @return normalized destination
-     */
-    private static String prefixed(final String prefix, final String destination) {
-        final String value = StompMessage.validateToken(destination, "STOMP destination");
-        if (value.equals(prefix) || value.startsWith(prefix + Symbol.SLASH)) {
-            return value;
-        }
-        return value.charAt(Normal._0) == Symbol.C_SLASH ? prefix + value : prefix + Symbol.SLASH + value;
-    }
-
-    /**
-     * Atomically replaces a heartbeat handle and clears it after terminal completion.
-     *
-     * @param reference owned handle reference
-     * @param created   replacement handle
-     */
-    private static void replaceHandle(final AtomicReference<DispatchHandle> reference, final DispatchHandle created) {
-        final DispatchHandle previous = reference.getAndSet(created);
-        if (previous != null) {
-            previous.cancel();
-        }
-        created.future().whenComplete((ignored, cause) -> reference.compareAndSet(created, null));
-    }
-
-    /**
-     * Cancels and clears one owned heartbeat handle.
-     *
-     * @param reference handle reference
-     */
-    private static void cancelHandle(final AtomicReference<DispatchHandle> reference) {
-        final DispatchHandle handle = reference.getAndSet(null);
-        if (handle != null) {
-            handle.cancel();
-        }
-    }
-
-    /**
-     * Validates required references.
-     *
-     * @param value reference to validate
-     * @param name  field name
-     * @param <T>   value type
-     * @return the validated reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
      * Returns the session address.
      *
      * @return session address
@@ -402,6 +349,34 @@ public class StompSession implements Session {
     @Override
     public Address address() {
         return address;
+    }
+
+    /**
+     * Returns session attributes.
+     *
+     * @return attributes
+     */
+    @Override
+    public Map<String, Object> attributes() {
+        return Map.of(Builder.ATTRIBUTE_OBSERVER, observer);
+    }
+
+    /**
+     * Cancels this session.
+     *
+     * @return true when state changed
+     */
+    public boolean cancel() {
+        return terminate(Termination.CANCEL, new StatefulException("STOMP session was cancelled"));
+    }
+
+    /**
+     * Closes this session.
+     *
+     * @return true when state changed
+     */
+    public boolean close() {
+        return terminate(Termination.CLOSE, new StatefulException("STOMP session was closed"));
     }
 
     /**
@@ -416,13 +391,86 @@ public class StompSession implements Session {
     }
 
     /**
-     * Returns session attributes.
+     * Returns lifecycle state.
      *
-     * @return attributes
+     * @return state
      */
     @Override
-    public Map<String, Object> attributes() {
-        return Map.of(Builder.ATTRIBUTE_OBSERVER, observer);
+    public State state() {
+        return scope.state();
+    }
+
+    /**
+     * Acknowledges a message.
+     *
+     * @param messageId message id
+     * @return send call
+     */
+    public Call<Void> ack(final String messageId) {
+        return acknowledge(Builder.STOMP_COMMAND_ACK, messageId);
+    }
+
+    /**
+     * Acknowledges a received message.
+     *
+     * @param message received message whose acknowledgement id is used
+     * @return send call
+     */
+    public Call<Void> ack(final StompMessage message) {
+        return acknowledge(Builder.STOMP_COMMAND_ACK, message);
+    }
+
+    /**
+     * Rejects a message.
+     *
+     * @param messageId message id
+     * @return send call
+     */
+    public Call<Void> nack(final String messageId) {
+        return acknowledge(Builder.STOMP_COMMAND_NACK, messageId);
+    }
+
+    /**
+     * Rejects a received message.
+     *
+     * @param message received message whose acknowledgement id is rejected
+     * @return send call
+     */
+    public Call<Void> nack(final StompMessage message) {
+        return acknowledge(Builder.STOMP_COMMAND_NACK, message);
+    }
+
+    /**
+     * Subscribes to a queue destination.
+     *
+     * @param destination queue suffix or absolute queue destination
+     * @param handler     message handler
+     * @return topic
+     */
+    public StompTopic queue(final String destination, final ConsumerX<StompMessage> handler) {
+        return queue(destination, Headers.empty(), handler);
+    }
+
+    /**
+     * Subscribes to a queue destination with extra headers.
+     *
+     * @param destination queue suffix or absolute queue destination
+     * @param headers     extra headers
+     * @param handler     message handler
+     * @return topic
+     */
+    public StompTopic queue(final String destination, final Headers headers, final ConsumerX<StompMessage> handler) {
+        return subscribeOnce(prefixed(Builder.STOMP_QUEUE_PREFIX, destination), headers, handler);
+    }
+
+    /**
+     * Creates a lazy receipt wait Call.
+     *
+     * @param receiptId receipt id
+     * @return receipt wait Call
+     */
+    public Call<Void> receipt(final String receiptId) {
+        return new ReceiptCall(StompMessage.validateToken(receiptId, "STOMP receipt id"));
     }
 
     /**
@@ -453,28 +501,6 @@ public class StompSession implements Session {
     }
 
     /**
-     * Sends text to a destination.
-     *
-     * @param destination STOMP destination header value
-     * @param data        text data
-     * @return send call
-     */
-    public Call<Void> sendTo(final String destination, final String data) {
-        return send(destination, Payload.of(data == null ? Normal.EMPTY : data, Charset.UTF_8));
-    }
-
-    /**
-     * Sends payload to a destination.
-     *
-     * @param destination STOMP destination header value
-     * @param payload     message payload to send
-     * @return send call
-     */
-    public Call<Void> sendTo(final String destination, final Payload payload) {
-        return send(destination, payload);
-    }
-
-    /**
      * Sends a STOMP message body.
      *
      * @param destination STOMP destination header value
@@ -501,6 +527,28 @@ public class StompSession implements Session {
                     outgoing.length());
             return StompFrame.of(Builder.STOMP_COMMAND_SEND, headers, outgoing);
         });
+    }
+
+    /**
+     * Sends text to a destination.
+     *
+     * @param destination STOMP destination header value
+     * @param data        text data
+     * @return send call
+     */
+    public Call<Void> sendTo(final String destination, final String data) {
+        return send(destination, Payload.of(data == null ? Normal.EMPTY : data, Charset.UTF_8));
+    }
+
+    /**
+     * Sends payload to a destination.
+     *
+     * @param destination STOMP destination header value
+     * @param payload     message payload to send
+     * @return send call
+     */
+    public Call<Void> sendTo(final String destination, final Payload payload) {
+        return send(destination, payload);
     }
 
     /**
@@ -594,76 +642,13 @@ public class StompSession implements Session {
     }
 
     /**
-     * Subscribes to a queue destination.
+     * Unsubscribes a queue destination.
      *
      * @param destination queue suffix or absolute queue destination
-     * @param handler     message handler
-     * @return topic
+     * @return true when removed
      */
-    public StompTopic queue(final String destination, final ConsumerX<StompMessage> handler) {
-        return queue(destination, Headers.empty(), handler);
-    }
-
-    /**
-     * Subscribes to a queue destination with extra headers.
-     *
-     * @param destination queue suffix or absolute queue destination
-     * @param headers     extra headers
-     * @param handler     message handler
-     * @return topic
-     */
-    public StompTopic queue(final String destination, final Headers headers, final ConsumerX<StompMessage> handler) {
-        return subscribeOnce(prefixed(Builder.STOMP_QUEUE_PREFIX, destination), headers, handler);
-    }
-
-    /**
-     * Creates a lazy receipt wait Call.
-     *
-     * @param receiptId receipt id
-     * @return receipt wait Call
-     */
-    public Call<Void> receipt(final String receiptId) {
-        return new ReceiptCall(StompMessage.validateToken(receiptId, "STOMP receipt id"));
-    }
-
-    /**
-     * Acknowledges a message.
-     *
-     * @param messageId message id
-     * @return send call
-     */
-    public Call<Void> ack(final String messageId) {
-        return acknowledge(Builder.STOMP_COMMAND_ACK, messageId);
-    }
-
-    /**
-     * Acknowledges a received message.
-     *
-     * @param message received message whose acknowledgement id is used
-     * @return send call
-     */
-    public Call<Void> ack(final StompMessage message) {
-        return acknowledge(Builder.STOMP_COMMAND_ACK, message);
-    }
-
-    /**
-     * Rejects a message.
-     *
-     * @param messageId message id
-     * @return send call
-     */
-    public Call<Void> nack(final String messageId) {
-        return acknowledge(Builder.STOMP_COMMAND_NACK, messageId);
-    }
-
-    /**
-     * Rejects a received message.
-     *
-     * @param message received message whose acknowledgement id is rejected
-     * @return send call
-     */
-    public Call<Void> nack(final StompMessage message) {
-        return acknowledge(Builder.STOMP_COMMAND_NACK, message);
+    public boolean unqueue(final String destination) {
+        return unsubscribe(prefixed(Builder.STOMP_QUEUE_PREFIX, destination));
     }
 
     /**
@@ -727,64 +712,6 @@ public class StompSession implements Session {
      */
     public boolean untopic(final String destination) {
         return unsubscribe(prefixed(Builder.STOMP_TOPIC_PREFIX, destination));
-    }
-
-    /**
-     * Unsubscribes a queue destination.
-     *
-     * @param destination queue suffix or absolute queue destination
-     * @return true when removed
-     */
-    public boolean unqueue(final String destination) {
-        return unsubscribe(prefixed(Builder.STOMP_QUEUE_PREFIX, destination));
-    }
-
-    /**
-     * Closes this session.
-     *
-     * @return true when state changed
-     */
-    public boolean close() {
-        return terminate(Termination.CLOSE, new StatefulException("STOMP session was closed"));
-    }
-
-    /**
-     * Cancels this session.
-     *
-     * @return true when state changed
-     */
-    public boolean cancel() {
-        return terminate(Termination.CANCEL, new StatefulException("STOMP session was cancelled"));
-    }
-
-    /**
-     * Returns lifecycle state.
-     *
-     * @return state
-     */
-    @Override
-    public State state() {
-        return scope.state();
-    }
-
-    /**
-     * Returns active subscription count.
-     *
-     * @return subscription count
-     */
-    int subscriptionCount() {
-        synchronized (topics) {
-            return topics.size();
-        }
-    }
-
-    /**
-     * Returns pending receipt count.
-     *
-     * @return receipt count
-     */
-    int receiptCount() {
-        return receipts.size();
     }
 
     /**
@@ -864,26 +791,22 @@ public class StompSession implements Session {
     }
 
     /**
-     * Fails the session and clears broker state.
+     * Returns pending receipt count.
      *
-     * @param cause failure cause
+     * @return receipt count
      */
-    private void fail(final RuntimeException cause) {
-        terminate(Termination.FAIL, cause);
+    int receiptCount() {
+        return receipts.size();
     }
 
     /**
-     * Clears local broker state.
+     * Returns active subscription count.
      *
-     * @param cause terminal cause used for pending receipts
+     * @return subscription count
      */
-    private void cleanup(final Throwable cause) {
+    int subscriptionCount() {
         synchronized (topics) {
-            topics.clear();
-        }
-        receipts.failAll(cause);
-        synchronized (codec) {
-            codec.reset();
+            return topics.size();
         }
     }
 
@@ -954,6 +877,79 @@ public class StompSession implements Session {
     }
 
     /**
+     * Cancels and clears one owned heartbeat handle.
+     *
+     * @param reference handle reference
+     */
+    private static void cancelHandle(final AtomicReference<DispatchHandle> reference) {
+        final DispatchHandle handle = reference.getAndSet(null);
+        if (handle != null) {
+            handle.cancel();
+        }
+    }
+
+    /**
+     * Checks optional guard for a STOMP frame.
+     *
+     * @param frame STOMP frame to validate
+     * @param tag   direction tag
+     */
+    private void checkGuard(final StompFrame frame, final String tag) {
+        if (guard != null && address != null) {
+            Logger.debug(
+                    true,
+                    "Fabric",
+                    "STOMP guard check started: scheme={}, host={}, port={}, command={}, tag={}",
+                    scheme(),
+                    host(),
+                    port(),
+                    frame.command(),
+                    tag);
+            guard.check(Message.of(Protocol.STOMP, address, frame.headers(), frame.body(), tag)).throwIfRejected();
+            Logger.debug(
+                    false,
+                    "Fabric",
+                    "STOMP guard check accepted: scheme={}, host={}, port={}, command={}, tag={}",
+                    scheme(),
+                    host(),
+                    port(),
+                    frame.command(),
+                    tag);
+        }
+    }
+
+    /**
+     * Clears local broker state.
+     *
+     * @param cause terminal cause used for pending receipts
+     */
+    private void cleanup(final Throwable cause) {
+        synchronized (topics) {
+            topics.clear();
+        }
+        receipts.failAll(cause);
+        synchronized (codec) {
+            codec.reset();
+        }
+    }
+
+    /**
+     * Closes an internally created compatibility dispatcher outside its active Call.
+     */
+    private void closeDispatcher() {
+        try {
+            dispatcher.close();
+        } catch (final RuntimeException e) {
+            Logger.warn(
+                    false,
+                    "Fabric",
+                    e,
+                    "STOMP dispatcher close failed: exception={}",
+                    e.getClass().getSimpleName());
+        }
+    }
+
+    /**
      * Returns the default destination derived from the session address.
      *
      * @return default destination
@@ -963,6 +959,332 @@ public class StompSession implements Session {
             throw new ValidateException("STOMP default destination must be configured");
         }
         return address.path();
+    }
+
+    /**
+     * Returns monotonic elapsed nanoseconds without exposing negative clock movement.
+     *
+     * @param activityNanos activity timestamp
+     * @return elapsed nanoseconds
+     */
+    private long elapsedSince(final long activityNanos) {
+        return Math.max(Normal.LONG_ZERO, clock.nanos() - activityNanos);
+    }
+
+    /**
+     * Emits STOMP observation events.
+     *
+     * @param marker observation marker identifying the STOMP event
+     * @param bytes  complete encoded STOMP frame bytes
+     * @param cause  failure cause
+     */
+    private void emit(final ObservationMarker marker, final long bytes, final Throwable cause) {
+        if (address == null) {
+            return;
+        }
+        logicalBytes.set(bytes);
+        try {
+            scope.emit(marker, cause);
+        } finally {
+            logicalBytes.remove();
+        }
+    }
+
+    /**
+     * Returns the complete encoded size of one normal inbound frame.
+     *
+     * @param frame decoded inbound frame whose wire size is computed
+     * @return encoded frame bytes
+     */
+    private long encodedBytes(final StompFrame frame) {
+        final Buffer output = new Buffer();
+        synchronized (codec) {
+            codec.encode(frame, output);
+        }
+        return output.size();
+    }
+
+    /**
+     * Ensures the session is open.
+     */
+    private void ensureOpen() {
+        if (!active() || terminating.get()) {
+            throw new StatefulException("STOMP session is not open");
+        }
+        cancellation.throwIfCancelled();
+    }
+
+    /**
+     * Ensures a normal Call may write, while allowing the owned DISCONNECT after termination is claimed.
+     *
+     * @param terminalWrite true for the close-owned DISCONNECT
+     */
+    private void ensureWritable(final boolean terminalWrite) {
+        if (!active() || !terminalWrite && terminating.get()) {
+            throw new StatefulException("STOMP session is not open");
+        }
+        if (!terminalWrite) {
+            cancellation.throwIfCancelled();
+        }
+    }
+
+    /**
+     * Fails the session and clears broker state.
+     *
+     * @param cause failure cause
+     */
+    private void fail(final RuntimeException cause) {
+        terminate(Termination.FAIL, cause);
+    }
+
+    /**
+     * Applies the optional message filter to a STOMP frame.
+     *
+     * @param frame STOMP frame represented as a protocol-neutral message
+     * @param tag   direction tag
+     * @return filtered frame
+     */
+    private StompFrame filter(final StompFrame frame, final String tag) {
+        if (filter == null || address == null) {
+            return frame;
+        }
+        final Message filtered = FilterChain
+                .apply(Message.of(Protocol.STOMP, address, frame.headers(), frame.body(), tag), filter);
+        return StompFrame.of(frame.command(), filtered.headers(), filtered.payload());
+    }
+
+    /**
+     * Returns the session host for logs.
+     *
+     * @return host or unknown
+     */
+    private String host() {
+        return address == null ? Normal.UNKNOWN : address.host();
+    }
+
+    /**
+     * Fails the session when the negotiated inbound deadline is exceeded.
+     *
+     * @param activityNanos read timestamp guarded by the check
+     */
+    private void inboundDeadlineExpired(final long activityNanos) {
+        if (!active() || terminating.get() || activityNanos != lastReadNanos) {
+            return;
+        }
+        final long deadlineNanos = state.inboundHeartbeatDeadlineNanos();
+        final long elapsed = elapsedSince(activityNanos);
+        if (elapsed < deadlineNanos) {
+            scheduleInboundDeadline(Duration.ofNanos(deadlineNanos - elapsed), activityNanos);
+            return;
+        }
+        fail(new TimeoutException("STOMP inbound heartbeat deadline exceeded"));
+    }
+
+    /**
+     * Materializes a payload through the configured session limit.
+     *
+     * @param payload   payload to materialize
+     * @param operation diagnostic operation name used for limit failures
+     * @return payload bytes
+     */
+    private byte[] materialize(final Payload payload, final String operation) {
+        try {
+            return Payload.materialize(payload, materializeMaxBytes, operation);
+        } catch (final RuntimeException e) {
+            throw new InternalException("Unable to materialize STOMP payload for " + operation, e);
+        }
+    }
+
+    /**
+     * Fails the session without replacing an operation failure with cleanup behavior.
+     *
+     * @param cause operation failure
+     */
+    private void operationFailed(final Throwable cause) {
+        try {
+            terminate(Termination.FAIL, cause);
+        } catch (final RuntimeException cleanupFailure) {
+            cause.addSuppressed(cleanupFailure);
+        }
+    }
+
+    /**
+     * Sends one LF heartbeat when no normal frame was written before the negotiated deadline.
+     *
+     * @param activityNanos write timestamp guarded by the check
+     */
+    private void outboundHeartbeatExpired(final long activityNanos) {
+        if (!active() || terminating.get() || activityNanos != lastWriteNanos) {
+            return;
+        }
+        final long intervalNanos = state.outboundHeartbeatNanos();
+        final long elapsed = elapsedSince(activityNanos);
+        if (elapsed < intervalNanos) {
+            scheduleOutboundHeartbeat(Duration.ofNanos(intervalNanos - elapsed), activityNanos);
+            return;
+        }
+        try {
+            final Buffer heartbeat = new Buffer().writeByte(Symbol.C_LF);
+            require(sender.apply(heartbeat), "STOMP heartbeat sender Call").execute();
+            emit(ObservationMarker.STOMP_MESSAGE, Normal._1, null);
+            touchWrite();
+        } catch (final RuntimeException e) {
+            operationFailed(e);
+        } catch (final Error e) {
+            operationFailed(e);
+            throw e;
+        }
+    }
+
+    /**
+     * Returns the session port for logs.
+     *
+     * @return port or -1
+     */
+    private int port() {
+        return address == null ? Normal.__1 : address.port();
+    }
+
+    /**
+     * Applies a destination prefix when absent.
+     *
+     * @param prefix      STOMP destination namespace prefix
+     * @param destination destination to normalize
+     * @return normalized destination
+     */
+    private static String prefixed(final String prefix, final String destination) {
+        final String value = StompMessage.validateToken(destination, "STOMP destination");
+        if (value.equals(prefix) || value.startsWith(prefix + Symbol.SLASH)) {
+            return value;
+        }
+        return value.charAt(Normal._0) == Symbol.C_SLASH ? prefix + value : prefix + Symbol.SLASH + value;
+    }
+
+    /**
+     * Atomically replaces a heartbeat handle and clears it after terminal completion.
+     *
+     * @param reference owned handle reference
+     * @param created   replacement handle
+     */
+    private static void replaceHandle(final AtomicReference<DispatchHandle> reference, final DispatchHandle created) {
+        final DispatchHandle previous = reference.getAndSet(created);
+        if (previous != null) {
+            previous.cancel();
+        }
+        created.future().whenComplete((ignored, cause) -> reference.compareAndSet(created, null));
+    }
+
+    /**
+     * Validates required references.
+     *
+     * @param value reference to validate
+     * @param name  field name
+     * @param <T>   value type
+     * @return the validated reference
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    }
+
+    /**
+     * Runs one transport hook without interrupting lifecycle cleanup.
+     *
+     * @param hook  transport cleanup action to invoke safely
+     * @param phase terminal phase
+     */
+    private void runHook(final Runnable hook, final String phase) {
+        try {
+            hook.run();
+        } catch (final RuntimeException e) {
+            scope.emit(ObservationMarker.LISTENER_FAILED, e);
+            Logger.warn(
+                    false,
+                    "Fabric",
+                    e,
+                    "STOMP transport hook failed: phase={}, exception={}",
+                    phase,
+                    e.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * Schedules the next inbound heartbeat deadline relative to the latest received byte.
+     */
+    private void scheduleInboundDeadline() {
+        if (state.inboundHeartbeatDeadline().isZero() || terminating.get() || !active()) {
+            return;
+        }
+        scheduleInboundDeadline(state.inboundHeartbeatDeadline(), lastReadNanos);
+    }
+
+    /**
+     * Installs one inbound heartbeat deadline check.
+     *
+     * @param delay         delay before checking
+     * @param activityNanos read timestamp guarded by the check
+     */
+    private void scheduleInboundDeadline(final Duration delay, final long activityNanos) {
+        final DispatchHandle created = dispatcher.schedule(
+                "stomp:heartbeat:read",
+                delay,
+                Activity.of("stomp:heartbeat:read", () -> inboundDeadlineExpired(activityNanos)));
+        replaceHandle(inboundDeadlineHandle, created);
+        if (terminating.get() || !active()) {
+            cancelHandle(inboundDeadlineHandle);
+        }
+    }
+
+    /**
+     * Schedules the next outbound heartbeat relative to the latest successful write.
+     */
+    private void scheduleOutboundHeartbeat() {
+        if (state.outboundHeartbeat().isZero() || terminating.get() || !active()) {
+            return;
+        }
+        scheduleOutboundHeartbeat(state.outboundHeartbeat(), lastWriteNanos);
+    }
+
+    /**
+     * Installs one outbound heartbeat check.
+     *
+     * @param delay         delay before checking
+     * @param activityNanos write timestamp guarded by the check
+     */
+    private void scheduleOutboundHeartbeat(final Duration delay, final long activityNanos) {
+        final DispatchHandle created = dispatcher.schedule(
+                "stomp:heartbeat:write",
+                delay,
+                Activity.of("stomp:heartbeat:write", () -> outboundHeartbeatExpired(activityNanos)));
+        replaceHandle(outboundHeartbeatHandle, created);
+        if (terminating.get() || !active()) {
+            cancelHandle(outboundHeartbeatHandle);
+        }
+    }
+
+    /**
+     * Returns the session scheme for logs.
+     *
+     * @return scheme or unknown
+     */
+    private String scheme() {
+        return address == null ? Normal.UNKNOWN : address.scheme();
+    }
+
+    /**
+     * Creates a repeatable payload snapshot for one-shot stream sends.
+     *
+     * @param payload potentially one-shot payload to snapshot
+     * @return payload snapshot
+     */
+    private Payload snapshot(final Payload payload) {
+        final long length = payload.length();
+        if (length > Integer.MAX_VALUE) {
+            throw new ValidateException("STOMP payload is too large");
+        }
+        if (length >= Normal.LONG_ZERO && payload.repeatable()) {
+            return payload;
+        }
+        return Payload.of(materialize(payload, "StompSession.snapshot(Payload)"));
     }
 
     /**
@@ -986,6 +1308,88 @@ public class StompSession implements Session {
             }
             return subscribe(target, headers, handler);
         }
+    }
+
+    /**
+     * Terminates the session after cancelling both heartbeat handles exactly once.
+     *
+     * @param termination requested terminal path
+     * @param cause       terminal cause
+     * @return true when this invocation owned termination
+     */
+    private boolean terminate(final Termination termination, final Throwable cause) {
+        if (!terminating.compareAndSet(false, true)) {
+            return false;
+        }
+        cancelHandle(outboundHeartbeatHandle);
+        cancelHandle(inboundDeadlineHandle);
+        if (termination == Termination.CLOSE && active()) {
+            try {
+                writeNow(StompFrame.of(Builder.STOMP_COMMAND_DISCONNECT, Headers.empty(), Payload.empty()), true);
+            } catch (final RuntimeException ignored) {
+                // DISCONNECT is best-effort; transport cleanup still owns close completion.
+            }
+        }
+        scope.closing();
+        cancellation.cancel(cause);
+        cleanup(cause);
+        if (termination == Termination.CLOSE) {
+            runHook(closeHook, "close");
+        } else {
+            runHook(cancelHook, termination == Termination.CANCEL ? "cancel" : "failure");
+        }
+        final boolean changed = switch (termination) {
+            case CLOSE -> scope.close(this);
+            case CANCEL -> scope.cancel(cause);
+            case FAIL -> scope.fail(cause);
+        };
+        if (ownsDispatcher) {
+            try {
+                ThreadKit.execute(this::closeDispatcher);
+            } catch (final RuntimeException e) {
+                scope.emit(ObservationMarker.LISTENER_FAILED, e);
+            }
+        }
+        Logger.info(
+                false,
+                "Fabric",
+                "STOMP session terminated: scheme={}, host={}, port={}, state={}",
+                scheme(),
+                host(),
+                port(),
+                scope.state());
+        return changed;
+    }
+
+    /**
+     * Records any inbound frame or heartbeat and replaces the inbound deadline.
+     */
+    private void touchRead() {
+        lastReadNanos = clock.nanos();
+        scheduleInboundDeadline();
+    }
+
+    /**
+     * Records a successful normal frame or heartbeat write and replaces the outbound deadline.
+     */
+    private void touchWrite() {
+        lastWriteNanos = clock.nanos();
+        scheduleOutboundHeartbeat();
+    }
+
+    /**
+     * Adds logical STOMP bytes while retaining lifecycle operation tags and timestamp.
+     *
+     * @param event lifecycle event
+     * @return event with logical frame bytes when present
+     */
+    private FabricEvent withLogicalBytes(final FabricEvent event) {
+        final Long bytes = logicalBytes.get();
+        if (bytes == null || event.marker() != ObservationMarker.STOMP_MESSAGE) {
+            return event;
+        }
+        return new FabricEvent(event.marker(), event.time(), event.tags().with(Builder.TAG_BYTES, Long.toString(bytes)),
+                event.cause());
     }
 
     /**
@@ -1061,407 +1465,13 @@ public class StompSession implements Session {
     }
 
     /**
-     * Applies the optional message filter to a STOMP frame.
+     * Subscription holder.
      *
-     * @param frame STOMP frame represented as a protocol-neutral message
-     * @param tag   direction tag
-     * @return filtered frame
+     * @param topic   subscription metadata and identifier
+     * @param handler callback receiving matching messages
      */
-    private StompFrame filter(final StompFrame frame, final String tag) {
-        if (filter == null || address == null) {
-            return frame;
-        }
-        final Message filtered = FilterChain
-                .apply(Message.of(Protocol.STOMP, address, frame.headers(), frame.body(), tag), filter);
-        return StompFrame.of(frame.command(), filtered.headers(), filtered.payload());
-    }
+    private record Subscription(StompTopic topic, ConsumerX<StompMessage> handler) {
 
-    /**
-     * Checks optional guard for a STOMP frame.
-     *
-     * @param frame STOMP frame to validate
-     * @param tag   direction tag
-     */
-    private void checkGuard(final StompFrame frame, final String tag) {
-        if (guard != null && address != null) {
-            Logger.debug(
-                    true,
-                    "Fabric",
-                    "STOMP guard check started: scheme={}, host={}, port={}, command={}, tag={}",
-                    scheme(),
-                    host(),
-                    port(),
-                    frame.command(),
-                    tag);
-            guard.check(Message.of(Protocol.STOMP, address, frame.headers(), frame.body(), tag)).throwIfRejected();
-            Logger.debug(
-                    false,
-                    "Fabric",
-                    "STOMP guard check accepted: scheme={}, host={}, port={}, command={}, tag={}",
-                    scheme(),
-                    host(),
-                    port(),
-                    frame.command(),
-                    tag);
-        }
-    }
-
-    /**
-     * Emits STOMP observation events.
-     *
-     * @param marker observation marker identifying the STOMP event
-     * @param bytes  complete encoded STOMP frame bytes
-     * @param cause  failure cause
-     */
-    private void emit(final ObservationMarker marker, final long bytes, final Throwable cause) {
-        if (address == null) {
-            return;
-        }
-        logicalBytes.set(bytes);
-        try {
-            scope.emit(marker, cause);
-        } finally {
-            logicalBytes.remove();
-        }
-    }
-
-    /**
-     * Adds logical STOMP bytes while retaining lifecycle operation tags and timestamp.
-     *
-     * @param event lifecycle event
-     * @return event with logical frame bytes when present
-     */
-    private FabricEvent withLogicalBytes(final FabricEvent event) {
-        final Long bytes = logicalBytes.get();
-        if (bytes == null || event.marker() != ObservationMarker.STOMP_MESSAGE) {
-            return event;
-        }
-        return new FabricEvent(event.marker(), event.time(), event.tags().with(Builder.TAG_BYTES, Long.toString(bytes)),
-                event.cause());
-    }
-
-    /**
-     * Returns the complete encoded size of one normal inbound frame.
-     *
-     * @param frame decoded inbound frame whose wire size is computed
-     * @return encoded frame bytes
-     */
-    private long encodedBytes(final StompFrame frame) {
-        final Buffer output = new Buffer();
-        synchronized (codec) {
-            codec.encode(frame, output);
-        }
-        return output.size();
-    }
-
-    /**
-     * Creates a repeatable payload snapshot for one-shot stream sends.
-     *
-     * @param payload potentially one-shot payload to snapshot
-     * @return payload snapshot
-     */
-    private Payload snapshot(final Payload payload) {
-        final long length = payload.length();
-        if (length > Integer.MAX_VALUE) {
-            throw new ValidateException("STOMP payload is too large");
-        }
-        if (length >= Normal.LONG_ZERO && payload.repeatable()) {
-            return payload;
-        }
-        return Payload.of(materialize(payload, "StompSession.snapshot(Payload)"));
-    }
-
-    /**
-     * Materializes a payload through the configured session limit.
-     *
-     * @param payload   payload to materialize
-     * @param operation diagnostic operation name used for limit failures
-     * @return payload bytes
-     */
-    private byte[] materialize(final Payload payload, final String operation) {
-        try {
-            return Payload.materialize(payload, materializeMaxBytes, operation);
-        } catch (final RuntimeException e) {
-            throw new InternalException("Unable to materialize STOMP payload for " + operation, e);
-        }
-    }
-
-    /**
-     * Records a successful normal frame or heartbeat write and replaces the outbound deadline.
-     */
-    private void touchWrite() {
-        lastWriteNanos = clock.nanos();
-        scheduleOutboundHeartbeat();
-    }
-
-    /**
-     * Records any inbound frame or heartbeat and replaces the inbound deadline.
-     */
-    private void touchRead() {
-        lastReadNanos = clock.nanos();
-        scheduleInboundDeadline();
-    }
-
-    /**
-     * Schedules the next outbound heartbeat relative to the latest successful write.
-     */
-    private void scheduleOutboundHeartbeat() {
-        if (state.outboundHeartbeat().isZero() || terminating.get() || !active()) {
-            return;
-        }
-        scheduleOutboundHeartbeat(state.outboundHeartbeat(), lastWriteNanos);
-    }
-
-    /**
-     * Installs one outbound heartbeat check.
-     *
-     * @param delay         delay before checking
-     * @param activityNanos write timestamp guarded by the check
-     */
-    private void scheduleOutboundHeartbeat(final Duration delay, final long activityNanos) {
-        final DispatchHandle created = dispatcher.schedule(
-                "stomp:heartbeat:write",
-                delay,
-                Activity.of("stomp:heartbeat:write", () -> outboundHeartbeatExpired(activityNanos)));
-        replaceHandle(outboundHeartbeatHandle, created);
-        if (terminating.get() || !active()) {
-            cancelHandle(outboundHeartbeatHandle);
-        }
-    }
-
-    /**
-     * Sends one LF heartbeat when no normal frame was written before the negotiated deadline.
-     *
-     * @param activityNanos write timestamp guarded by the check
-     */
-    private void outboundHeartbeatExpired(final long activityNanos) {
-        if (!active() || terminating.get() || activityNanos != lastWriteNanos) {
-            return;
-        }
-        final long intervalNanos = state.outboundHeartbeatNanos();
-        final long elapsed = elapsedSince(activityNanos);
-        if (elapsed < intervalNanos) {
-            scheduleOutboundHeartbeat(Duration.ofNanos(intervalNanos - elapsed), activityNanos);
-            return;
-        }
-        try {
-            final Buffer heartbeat = new Buffer().writeByte(Symbol.C_LF);
-            require(sender.apply(heartbeat), "STOMP heartbeat sender Call").execute();
-            emit(ObservationMarker.STOMP_MESSAGE, Normal._1, null);
-            touchWrite();
-        } catch (final RuntimeException e) {
-            operationFailed(e);
-        } catch (final Error e) {
-            operationFailed(e);
-            throw e;
-        }
-    }
-
-    /**
-     * Schedules the next inbound heartbeat deadline relative to the latest received byte.
-     */
-    private void scheduleInboundDeadline() {
-        if (state.inboundHeartbeatDeadline().isZero() || terminating.get() || !active()) {
-            return;
-        }
-        scheduleInboundDeadline(state.inboundHeartbeatDeadline(), lastReadNanos);
-    }
-
-    /**
-     * Installs one inbound heartbeat deadline check.
-     *
-     * @param delay         delay before checking
-     * @param activityNanos read timestamp guarded by the check
-     */
-    private void scheduleInboundDeadline(final Duration delay, final long activityNanos) {
-        final DispatchHandle created = dispatcher.schedule(
-                "stomp:heartbeat:read",
-                delay,
-                Activity.of("stomp:heartbeat:read", () -> inboundDeadlineExpired(activityNanos)));
-        replaceHandle(inboundDeadlineHandle, created);
-        if (terminating.get() || !active()) {
-            cancelHandle(inboundDeadlineHandle);
-        }
-    }
-
-    /**
-     * Fails the session when the negotiated inbound deadline is exceeded.
-     *
-     * @param activityNanos read timestamp guarded by the check
-     */
-    private void inboundDeadlineExpired(final long activityNanos) {
-        if (!active() || terminating.get() || activityNanos != lastReadNanos) {
-            return;
-        }
-        final long deadlineNanos = state.inboundHeartbeatDeadlineNanos();
-        final long elapsed = elapsedSince(activityNanos);
-        if (elapsed < deadlineNanos) {
-            scheduleInboundDeadline(Duration.ofNanos(deadlineNanos - elapsed), activityNanos);
-            return;
-        }
-        fail(new TimeoutException("STOMP inbound heartbeat deadline exceeded"));
-    }
-
-    /**
-     * Terminates the session after cancelling both heartbeat handles exactly once.
-     *
-     * @param termination requested terminal path
-     * @param cause       terminal cause
-     * @return true when this invocation owned termination
-     */
-    private boolean terminate(final Termination termination, final Throwable cause) {
-        if (!terminating.compareAndSet(false, true)) {
-            return false;
-        }
-        cancelHandle(outboundHeartbeatHandle);
-        cancelHandle(inboundDeadlineHandle);
-        if (termination == Termination.CLOSE && active()) {
-            try {
-                writeNow(StompFrame.of(Builder.STOMP_COMMAND_DISCONNECT, Headers.empty(), Payload.empty()), true);
-            } catch (final RuntimeException ignored) {
-                // DISCONNECT is best-effort; transport cleanup still owns close completion.
-            }
-        }
-        scope.closing();
-        cancellation.cancel(cause);
-        cleanup(cause);
-        if (termination == Termination.CLOSE) {
-            runHook(closeHook, "close");
-        } else {
-            runHook(cancelHook, termination == Termination.CANCEL ? "cancel" : "failure");
-        }
-        final boolean changed = switch (termination) {
-            case CLOSE -> scope.close(this);
-            case CANCEL -> scope.cancel(cause);
-            case FAIL -> scope.fail(cause);
-        };
-        if (ownsDispatcher) {
-            try {
-                ThreadKit.execute(this::closeDispatcher);
-            } catch (final RuntimeException e) {
-                scope.emit(ObservationMarker.LISTENER_FAILED, e);
-            }
-        }
-        Logger.info(
-                false,
-                "Fabric",
-                "STOMP session terminated: scheme={}, host={}, port={}, state={}",
-                scheme(),
-                host(),
-                port(),
-                scope.state());
-        return changed;
-    }
-
-    /**
-     * Fails the session without replacing an operation failure with cleanup behavior.
-     *
-     * @param cause operation failure
-     */
-    private void operationFailed(final Throwable cause) {
-        try {
-            terminate(Termination.FAIL, cause);
-        } catch (final RuntimeException cleanupFailure) {
-            cause.addSuppressed(cleanupFailure);
-        }
-    }
-
-    /**
-     * Runs one transport hook without interrupting lifecycle cleanup.
-     *
-     * @param hook  transport cleanup action to invoke safely
-     * @param phase terminal phase
-     */
-    private void runHook(final Runnable hook, final String phase) {
-        try {
-            hook.run();
-        } catch (final RuntimeException e) {
-            scope.emit(ObservationMarker.LISTENER_FAILED, e);
-            Logger.warn(
-                    false,
-                    "Fabric",
-                    e,
-                    "STOMP transport hook failed: phase={}, exception={}",
-                    phase,
-                    e.getClass().getSimpleName());
-        }
-    }
-
-    /**
-     * Closes an internally created compatibility dispatcher outside its active Call.
-     */
-    private void closeDispatcher() {
-        try {
-            dispatcher.close();
-        } catch (final RuntimeException e) {
-            Logger.warn(
-                    false,
-                    "Fabric",
-                    e,
-                    "STOMP dispatcher close failed: exception={}",
-                    e.getClass().getSimpleName());
-        }
-    }
-
-    /**
-     * Returns monotonic elapsed nanoseconds without exposing negative clock movement.
-     *
-     * @param activityNanos activity timestamp
-     * @return elapsed nanoseconds
-     */
-    private long elapsedSince(final long activityNanos) {
-        return Math.max(Normal.LONG_ZERO, clock.nanos() - activityNanos);
-    }
-
-    /**
-     * Ensures the session is open.
-     */
-    private void ensureOpen() {
-        if (!active() || terminating.get()) {
-            throw new StatefulException("STOMP session is not open");
-        }
-        cancellation.throwIfCancelled();
-    }
-
-    /**
-     * Ensures a normal Call may write, while allowing the owned DISCONNECT after termination is claimed.
-     *
-     * @param terminalWrite true for the close-owned DISCONNECT
-     */
-    private void ensureWritable(final boolean terminalWrite) {
-        if (!active() || !terminalWrite && terminating.get()) {
-            throw new StatefulException("STOMP session is not open");
-        }
-        if (!terminalWrite) {
-            cancellation.throwIfCancelled();
-        }
-    }
-
-    /**
-     * Returns the session scheme for logs.
-     *
-     * @return scheme or unknown
-     */
-    private String scheme() {
-        return address == null ? Normal.UNKNOWN : address.scheme();
-    }
-
-    /**
-     * Returns the session host for logs.
-     *
-     * @return host or unknown
-     */
-    private String host() {
-        return address == null ? Normal.UNKNOWN : address.host();
-    }
-
-    /**
-     * Returns the session port for logs.
-     *
-     * @return port or -1
-     */
-    private int port() {
-        return address == null ? Normal.__1 : address.port();
     }
 
     /**
@@ -1487,16 +1497,6 @@ public class StompSession implements Session {
     }
 
     /**
-     * Subscription holder.
-     *
-     * @param topic   subscription metadata and identifier
-     * @param handler callback receiving matching messages
-     */
-    private record Subscription(StompTopic topic, ConsumerX<StompMessage> handler) {
-
-    }
-
-    /**
      * Lazy receipt wait Call backed by the session-owned receipt registry.
      */
     private final class ReceiptCall extends MonoCall<Void> {
@@ -1517,6 +1517,16 @@ public class StompSession implements Session {
         }
 
         /**
+         * Returns the receipt dispatch key.
+         *
+         * @return dispatch key
+         */
+        @Override
+        protected String dispatchKey() {
+            return "stomp:receipt";
+        }
+
+        /**
          * Registers and waits for the matching receipt after the Call starts.
          *
          * @return null after receipt completion
@@ -1526,16 +1536,6 @@ public class StompSession implements Session {
             ensureOpen();
             receipts.await(receiptId, cancellation());
             return null;
-        }
-
-        /**
-         * Returns the receipt dispatch key.
-         *
-         * @return dispatch key
-         */
-        @Override
-        protected String dispatchKey() {
-            return "stomp:receipt";
         }
 
     }

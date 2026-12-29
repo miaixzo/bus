@@ -71,6 +71,15 @@ public class Oauth2LoginStreamingOutput implements StreamingOutput, AutoCloseabl
     }
 
     /**
+     * Executes the close operation.
+     */
+
+    @Override
+    public void close() {
+        clearPassword();
+    }
+
+    /**
      * Executes the write operation.
      *
      * @param output the output value
@@ -111,15 +120,6 @@ public class Oauth2LoginStreamingOutput implements StreamingOutput, AutoCloseabl
      */
     public void clearPassword() {
         password.clear();
-    }
-
-    /**
-     * Executes the close operation.
-     */
-
-    @Override
-    public void close() {
-        clearPassword();
     }
 
 }

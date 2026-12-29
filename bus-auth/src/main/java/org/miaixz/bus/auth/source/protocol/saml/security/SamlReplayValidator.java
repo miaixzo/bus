@@ -69,62 +69,6 @@ public class SamlReplayValidator {
     }
 
     /**
-     * Derives the Response replay expiry from the earliest assertion validity boundary.
-     *
-     * @param response validated response
-     * @param options  Source maximum assertion age
-     * @param deadline operation deadline
-     * @return earliest effective expiration
-     */
-    private static Instant responseExpiry(
-            final Response response,
-            final SamlClientOptions options,
-            final Instant deadline) {
-        Instant result = deadline;
-        for (Response.AssertionContent content : response.assertions()) {
-            if (content instanceof Response.PlainAssertion plain) {
-                final Instant candidate = assertionExpiry(plain.assertion(), options, deadline);
-                if (candidate.isBefore(result))
-                    result = candidate;
-            }
-        }
-        return result;
-    }
-
-    /**
-     * Derives one Assertion replay expiry from Conditions or the configured maximum assertion age.
-     *
-     * @param assertion validated assertion
-     * @param options   Source maximum assertion age
-     * @param deadline  operation deadline ceiling
-     * @return effective replay expiration
-     */
-    private static Instant assertionExpiry(
-            final Assertion assertion,
-            final SamlClientOptions options,
-            final Instant deadline) {
-        Instant expiration = assertion.issueInstant().plus(options.maximumAssertionAge());
-        if (assertion.conditions().isPresent()) {
-            final Conditions conditions = assertion.conditions().getOrNull();
-            if (conditions.notOnOrAfter().isPresent() && conditions.notOnOrAfter().getOrNull().isBefore(expiration)) {
-                expiration = conditions.notOnOrAfter().getOrNull();
-            }
-        }
-        return expiration.isBefore(deadline) ? expiration : deadline;
-    }
-
-    /**
-     * Creates a type-inferred completed stage.
-     *
-     * @param outcome completed outcome
-     * @param <T>     success type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Registers the Response ID followed by every plaintext Assertion ID.
      *
      * @param response fully validated plaintext SAML Response
@@ -176,6 +120,62 @@ public class SamlReplayValidator {
             case Outcome.Failed<Void> failed -> Outcome.failed(failed.failure());
             default -> throw new IllegalStateException("Unsupported Outcome implementation");
         });
+    }
+
+    /**
+     * Derives one Assertion replay expiry from Conditions or the configured maximum assertion age.
+     *
+     * @param assertion validated assertion
+     * @param options   Source maximum assertion age
+     * @param deadline  operation deadline ceiling
+     * @return effective replay expiration
+     */
+    private static Instant assertionExpiry(
+            final Assertion assertion,
+            final SamlClientOptions options,
+            final Instant deadline) {
+        Instant expiration = assertion.issueInstant().plus(options.maximumAssertionAge());
+        if (assertion.conditions().isPresent()) {
+            final Conditions conditions = assertion.conditions().getOrNull();
+            if (conditions.notOnOrAfter().isPresent() && conditions.notOnOrAfter().getOrNull().isBefore(expiration)) {
+                expiration = conditions.notOnOrAfter().getOrNull();
+            }
+        }
+        return expiration.isBefore(deadline) ? expiration : deadline;
+    }
+
+    /**
+     * Creates a type-inferred completed stage.
+     *
+     * @param outcome completed outcome
+     * @param <T>     success type
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Derives the Response replay expiry from the earliest assertion validity boundary.
+     *
+     * @param response validated response
+     * @param options  Source maximum assertion age
+     * @param deadline operation deadline
+     * @return earliest effective expiration
+     */
+    private static Instant responseExpiry(
+            final Response response,
+            final SamlClientOptions options,
+            final Instant deadline) {
+        Instant result = deadline;
+        for (Response.AssertionContent content : response.assertions()) {
+            if (content instanceof Response.PlainAssertion plain) {
+                final Instant candidate = assertionExpiry(plain.assertion(), options, deadline);
+                if (candidate.isBefore(result))
+                    result = candidate;
+            }
+        }
+        return result;
     }
 
 }

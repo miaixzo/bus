@@ -109,39 +109,51 @@ public class JacksonProvider extends AbstractJsonProvider {
     }
 
     /**
-     * Returns the canonical Jackson provider name used for configuration and discovery.
+     * Reads one top-level field from a JSON object through Jackson's tree model.
      *
-     * @return {@code jackson}
+     * @param <T>   caller-selected return type
+     * @param json  JSON object document
+     * @param field top-level property name
+     * @return Jackson tree value for the property, or {@code null} when absent
+     * @throws InternalException if Jackson cannot parse the document
      */
     @Override
-    public String type() {
-        return "jackson";
+    public <T> T getValue(String json, String field) {
+        try {
+            return (T) objectMapper.readTree(json).get(field);
+        } catch (JacksonException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "JSON operation failed: provider={}, exception={}",
+                    "JacksonProvider",
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
     }
 
     /**
-     * Resolves visible record components using Jackson's configured serialization metadata and mix-ins.
+     * Determines whether Jackson accepts the supplied text as JSON.
      *
-     * @param type record class
-     * @return Java property names visible to the Jackson writer
+     * @param json candidate JSON document
+     * @return {@code true} when Jackson parses a tree; otherwise {@code false}
      */
     @Override
-    public Set<String> recordOutputMembers(Class<? extends Record> type) {
-        var config = objectMapper.serializationConfig();
-        var javaType = config.constructType(type);
-        var introspector = config.classIntrospectorInstance().forOperation(config);
-        var annotations = introspector.introspectClassAnnotations(javaType);
-        var description = introspector.introspectForSerialization(javaType, annotations);
-        var ignored = config.getDefaultPropertyIgnorals(type, annotations);
-        var included = config.getDefaultPropertyInclusions(type, annotations);
-        Set<String> names = new HashSet<>();
-        for (var property : description.findProperties()) {
-            String name = property.getName();
-            if (property.couldSerialize() && (ignored == null || !ignored.findIgnoredForSerialization().contains(name))
-                    && (included == null || included.getIncluded() == null || included.getIncluded().contains(name))) {
-                names.add(property.getInternalName());
-            }
+    public boolean isJson(String json) {
+        try {
+            objectMapper.readTree(json);
+            return true;
+        } catch (JacksonException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "JSON operation failed: provider={}, exception={}",
+                    "JacksonProvider",
+                    e.getClass().getSimpleName());
+            return false;
         }
-        return names;
     }
 
     /**
@@ -187,118 +199,29 @@ public class JacksonProvider extends AbstractJsonProvider {
     }
 
     /**
-     * Parses one complete JSON document into a Jackson tree and converts it to the provider-neutral value model.
-     * Jackson is instructed to reject trailing tokens and to retain arbitrary-precision integer and decimal values.
+     * Resolves visible record components using Jackson's configured serialization metadata and mix-ins.
      *
-     * @param document complete non-empty JSON document
-     * @return immutable provider-neutral JSON value
-     * @throws InternalException if Jackson rejects the document or exposes a non-JSON tree node
+     * @param type record class
+     * @return Java property names visible to the Jackson writer
      */
     @Override
-    protected JsonValue decodeValue(final String document) {
-        try {
-            final JsonNode node = objectMapper.reader(
-                    DeserializationFeature.FAIL_ON_TRAILING_TOKENS,
-                    DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS,
-                    DeserializationFeature.USE_BIG_INTEGER_FOR_INTS).readTree(document);
-            return fromJacksonNode(node);
-        } catch (JacksonException | IllegalArgumentException failure) {
-            throw new InternalException("Jackson cannot parse the RFC 8259 document");
-        }
-    }
-
-    /**
-     * Converts the provider-neutral value to a Jackson tree before serializing one complete JSON document.
-     *
-     * @param value immutable provider-neutral JSON value
-     * @return complete JSON document
-     * @throws InternalException if Jackson cannot serialize the mapped tree
-     */
-    @Override
-    protected String encodeValue(final JsonValue value) {
-        try {
-            return objectMapper.writeValueAsString(toJacksonNode(value));
-        } catch (JacksonException | IllegalArgumentException cause) {
-            throw new InternalException("Jackson cannot serialize the provider-neutral JSON value", cause);
-        }
-    }
-
-    /**
-     * Recursively converts a Jackson tree node without exposing it through the public JSON contract.
-     *
-     * @param node Jackson tree node representing one RFC 8259 value
-     * @return immutable provider-neutral JSON value
-     * @throws InternalException if the node is absent or represents a Jackson-only value kind
-     */
-    private JsonValue fromJacksonNode(final JsonNode node) {
-        if (node == null || node.isMissingNode()) {
-            throw new InternalException("Jackson tree does not contain an RFC 8259 value");
-        }
-        if (node.isObject()) {
-            final Map<String, JsonValue> values = new LinkedHashMap<>(node.size());
-            for (Map.Entry<String, JsonNode> property : node.properties()) {
-                values.put(property.getKey(), fromJacksonNode(property.getValue()));
+    public Set<String> recordOutputMembers(Class<? extends Record> type) {
+        var config = objectMapper.serializationConfig();
+        var javaType = config.constructType(type);
+        var introspector = config.classIntrospectorInstance().forOperation(config);
+        var annotations = introspector.introspectClassAnnotations(javaType);
+        var description = introspector.introspectForSerialization(javaType, annotations);
+        var ignored = config.getDefaultPropertyIgnorals(type, annotations);
+        var included = config.getDefaultPropertyInclusions(type, annotations);
+        Set<String> names = new HashSet<>();
+        for (var property : description.findProperties()) {
+            String name = property.getName();
+            if (property.couldSerialize() && (ignored == null || !ignored.findIgnoredForSerialization().contains(name))
+                    && (included == null || included.getIncluded() == null || included.getIncluded().contains(name))) {
+                names.add(property.getInternalName());
             }
-            return new JsonValue.ObjectValue(values);
         }
-        if (node.isArray()) {
-            final List<JsonValue> values = new ArrayList<>(node.size());
-            for (JsonNode element : node) {
-                values.add(fromJacksonNode(element));
-            }
-            return new JsonValue.ArrayValue(values);
-        }
-        if (node.isString()) {
-            return new JsonValue.StringValue(node.stringValue());
-        }
-        if (node.isNumber()) {
-            final BigDecimal number = node.decimalValue();
-            if (number == null) {
-                throw new InternalException("Jackson numeric node has no exact decimal value");
-            }
-            return new JsonValue.NumberValue(number);
-        }
-        if (node.isBoolean()) {
-            return new JsonValue.BooleanValue(node.booleanValue());
-        }
-        if (node.isNull()) {
-            return JsonValue.NullValue.instance();
-        }
-        throw new InternalException("Jackson tree contains a non-JSON node: " + node.getNodeType());
-    }
-
-    /**
-     * Recursively converts the provider-neutral model into nodes created by the configured Jackson mapper.
-     *
-     * @param value immutable provider-neutral JSON value
-     * @return Jackson tree node owned by this provider
-     * @throws InternalException if an unknown JsonValue implementation reaches the provider boundary
-     */
-    private JsonNode toJacksonNode(final JsonValue value) {
-        final JsonNodeFactory factory = objectMapper.getNodeFactory();
-        if (value instanceof JsonValue.ObjectValue objectValue) {
-            final ObjectNode objectNode = factory.objectNode();
-            objectValue.values().forEach((name, member) -> objectNode.set(name, toJacksonNode(member)));
-            return objectNode;
-        }
-        if (value instanceof JsonValue.ArrayValue arrayValue) {
-            final ArrayNode arrayNode = factory.arrayNode(arrayValue.values().size());
-            arrayValue.values().forEach(element -> arrayNode.add(toJacksonNode(element)));
-            return arrayNode;
-        }
-        if (value instanceof JsonValue.StringValue stringValue) {
-            return factory.stringNode(stringValue.value());
-        }
-        if (value instanceof JsonValue.NumberValue numberValue) {
-            return factory.numberNode(numberValue.value());
-        }
-        if (value instanceof JsonValue.BooleanValue booleanValue) {
-            return factory.booleanNode(booleanValue.value());
-        }
-        if (value instanceof JsonValue.NullValue) {
-            return factory.nullNode();
-        }
-        throw new InternalException("Unsupported provider-neutral JSON value: " + value.getClass().getName());
+        return names;
     }
 
     /**
@@ -325,92 +248,6 @@ public class JacksonProvider extends AbstractJsonProvider {
     public String toJsonString(Object object, String format) {
         return new String(write(object, new JsonWriteOptions(format, true, JsonPropertyFilter.always())),
                 Charset.UTF_8);
-    }
-
-    /**
-     * Serializes a value with the shared date, null, and property-filtering options.
-     *
-     * @param object  value to serialize
-     * @param options framework-independent serialization options
-     * @return UTF-8 JSON bytes
-     * @throws InternalException if Jackson cannot serialize the value
-     */
-    @Override
-    public byte[] write(Object object, JsonWriteOptions options) {
-        JsonWriteOptions resolved = options == null ? JsonWriteOptions.defaults() : options;
-        SimpleFilterProvider filters = new SimpleFilterProvider()
-                .addFilter(FILTER_ID, new SharedPropertyFilter(resolved));
-        ObjectMapper mapper = objectMapper.rebuild().filterProvider(filters).addMixIn(Object.class, FilterMixIn.class)
-                .changeDefaultPropertyInclusion(
-                        value -> JsonInclude.Value.construct(
-                                resolved.writeNulls() ? JsonInclude.Include.ALWAYS : JsonInclude.Include.NON_NULL,
-                                resolved.writeMapNulls() ? JsonInclude.Include.ALWAYS : JsonInclude.Include.NON_NULL))
-                .build();
-        try {
-            String json = resolved.dateFormat() == null ? mapper.writeValueAsString(object)
-                    : mapper.writer(new SimpleDateFormat(resolved.dateFormat())).writeValueAsString(object);
-            return json.getBytes(Charset.UTF_8);
-        } catch (JacksonException e) {
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Deserializes a JSON document into a concrete Java class using the configured mapper.
-     *
-     * @param <T>       requested Java value type
-     * @param json      JSON document
-     * @param valueType target Java class
-     * @return value produced by Jackson
-     * @throws InternalException if Jackson cannot parse or bind the document
-     */
-    @Override
-    public <T> T toPojo(String json, Class<T> valueType) {
-        try {
-            return objectMapper.readerFor(valueType).with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
-                    .readValue(json);
-        } catch (JacksonException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    "JSON operation failed: provider={}, exception={}",
-                    "JacksonProvider",
-                    e.getClass().getSimpleName());
-            throw new InternalException("Jackson cannot bind JSON to the requested type");
-        }
-    }
-
-    /**
-     * Deserializes JSON into the supplied Java type, including parameterized generic types.
-     *
-     * @param <T>  target value type
-     * @param json JSON document
-     * @param type target Java type
-     * @return deserialized value
-     * @throws InternalException if Jackson cannot parse or bind the document
-     */
-    @Override
-    public <T> T toPojo(String json, Type type) {
-        try {
-            return objectMapper.readerFor(objectMapper.getTypeFactory().constructType(type))
-                    .with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).readValue(json);
-        } catch (JacksonException e) {
-            throw new InternalException("Jackson cannot bind JSON to the requested type");
-        }
-    }
-
-    /**
-     * Converts map entries into a target Java object through Jackson's configured conversion rules.
-     *
-     * @param <T>     target value type
-     * @param fromMap source map
-     * @param clazz   target Java class
-     * @return converted Java value
-     * @throws IllegalArgumentException if Jackson cannot convert the map
-     */
-    @Override
-    public <T> T toPojo(Map fromMap, Class<T> clazz) {
-        return objectMapper.convertValue(fromMap, clazz);
     }
 
     /**
@@ -541,51 +378,214 @@ public class JacksonProvider extends AbstractJsonProvider {
     }
 
     /**
-     * Reads one top-level field from a JSON object through Jackson's tree model.
+     * Deserializes a JSON document into a concrete Java class using the configured mapper.
      *
-     * @param <T>   caller-selected return type
-     * @param json  JSON object document
-     * @param field top-level property name
-     * @return Jackson tree value for the property, or {@code null} when absent
-     * @throws InternalException if Jackson cannot parse the document
+     * @param <T>       requested Java value type
+     * @param json      JSON document
+     * @param valueType target Java class
+     * @return value produced by Jackson
+     * @throws InternalException if Jackson cannot parse or bind the document
      */
     @Override
-    public <T> T getValue(String json, String field) {
+    public <T> T toPojo(String json, Class<T> valueType) {
         try {
-            return (T) objectMapper.readTree(json).get(field);
+            return objectMapper.readerFor(valueType).with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+                    .readValue(json);
         } catch (JacksonException e) {
             Logger.warn(
                     false,
                     "Extra",
-                    e,
                     "JSON operation failed: provider={}, exception={}",
                     "JacksonProvider",
                     e.getClass().getSimpleName());
+            throw new InternalException("Jackson cannot bind JSON to the requested type");
+        }
+    }
+
+    /**
+     * Deserializes JSON into the supplied Java type, including parameterized generic types.
+     *
+     * @param <T>  target value type
+     * @param json JSON document
+     * @param type target Java type
+     * @return deserialized value
+     * @throws InternalException if Jackson cannot parse or bind the document
+     */
+    @Override
+    public <T> T toPojo(String json, Type type) {
+        try {
+            return objectMapper.readerFor(objectMapper.getTypeFactory().constructType(type))
+                    .with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).readValue(json);
+        } catch (JacksonException e) {
+            throw new InternalException("Jackson cannot bind JSON to the requested type");
+        }
+    }
+
+    /**
+     * Converts map entries into a target Java object through Jackson's configured conversion rules.
+     *
+     * @param <T>     target value type
+     * @param fromMap source map
+     * @param clazz   target Java class
+     * @return converted Java value
+     * @throws IllegalArgumentException if Jackson cannot convert the map
+     */
+    @Override
+    public <T> T toPojo(Map fromMap, Class<T> clazz) {
+        return objectMapper.convertValue(fromMap, clazz);
+    }
+
+    /**
+     * Returns the canonical Jackson provider name used for configuration and discovery.
+     *
+     * @return {@code jackson}
+     */
+    @Override
+    public String type() {
+        return "jackson";
+    }
+
+    /**
+     * Serializes a value with the shared date, null, and property-filtering options.
+     *
+     * @param object  value to serialize
+     * @param options framework-independent serialization options
+     * @return UTF-8 JSON bytes
+     * @throws InternalException if Jackson cannot serialize the value
+     */
+    @Override
+    public byte[] write(Object object, JsonWriteOptions options) {
+        JsonWriteOptions resolved = options == null ? JsonWriteOptions.defaults() : options;
+        SimpleFilterProvider filters = new SimpleFilterProvider()
+                .addFilter(FILTER_ID, new SharedPropertyFilter(resolved));
+        ObjectMapper mapper = objectMapper.rebuild().filterProvider(filters).addMixIn(Object.class, FilterMixIn.class)
+                .changeDefaultPropertyInclusion(
+                        value -> JsonInclude.Value.construct(
+                                resolved.writeNulls() ? JsonInclude.Include.ALWAYS : JsonInclude.Include.NON_NULL,
+                                resolved.writeMapNulls() ? JsonInclude.Include.ALWAYS : JsonInclude.Include.NON_NULL))
+                .build();
+        try {
+            String json = resolved.dateFormat() == null ? mapper.writeValueAsString(object)
+                    : mapper.writer(new SimpleDateFormat(resolved.dateFormat())).writeValueAsString(object);
+            return json.getBytes(Charset.UTF_8);
+        } catch (JacksonException e) {
             throw new InternalException(e);
         }
     }
 
     /**
-     * Determines whether Jackson accepts the supplied text as JSON.
+     * Parses one complete JSON document into a Jackson tree and converts it to the provider-neutral value model.
+     * Jackson is instructed to reject trailing tokens and to retain arbitrary-precision integer and decimal values.
      *
-     * @param json candidate JSON document
-     * @return {@code true} when Jackson parses a tree; otherwise {@code false}
+     * @param document complete non-empty JSON document
+     * @return immutable provider-neutral JSON value
+     * @throws InternalException if Jackson rejects the document or exposes a non-JSON tree node
      */
     @Override
-    public boolean isJson(String json) {
+    protected JsonValue decodeValue(final String document) {
         try {
-            objectMapper.readTree(json);
-            return true;
-        } catch (JacksonException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "JSON operation failed: provider={}, exception={}",
-                    "JacksonProvider",
-                    e.getClass().getSimpleName());
-            return false;
+            final JsonNode node = objectMapper.reader(
+                    DeserializationFeature.FAIL_ON_TRAILING_TOKENS,
+                    DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS,
+                    DeserializationFeature.USE_BIG_INTEGER_FOR_INTS).readTree(document);
+            return fromJacksonNode(node);
+        } catch (JacksonException | IllegalArgumentException failure) {
+            throw new InternalException("Jackson cannot parse the RFC 8259 document");
         }
+    }
+
+    /**
+     * Converts the provider-neutral value to a Jackson tree before serializing one complete JSON document.
+     *
+     * @param value immutable provider-neutral JSON value
+     * @return complete JSON document
+     * @throws InternalException if Jackson cannot serialize the mapped tree
+     */
+    @Override
+    protected String encodeValue(final JsonValue value) {
+        try {
+            return objectMapper.writeValueAsString(toJacksonNode(value));
+        } catch (JacksonException | IllegalArgumentException cause) {
+            throw new InternalException("Jackson cannot serialize the provider-neutral JSON value", cause);
+        }
+    }
+
+    /**
+     * Recursively converts a Jackson tree node without exposing it through the public JSON contract.
+     *
+     * @param node Jackson tree node representing one RFC 8259 value
+     * @return immutable provider-neutral JSON value
+     * @throws InternalException if the node is absent or represents a Jackson-only value kind
+     */
+    private JsonValue fromJacksonNode(final JsonNode node) {
+        if (node == null || node.isMissingNode()) {
+            throw new InternalException("Jackson tree does not contain an RFC 8259 value");
+        }
+        if (node.isObject()) {
+            final Map<String, JsonValue> values = new LinkedHashMap<>(node.size());
+            for (Map.Entry<String, JsonNode> property : node.properties()) {
+                values.put(property.getKey(), fromJacksonNode(property.getValue()));
+            }
+            return new JsonValue.ObjectValue(values);
+        }
+        if (node.isArray()) {
+            final List<JsonValue> values = new ArrayList<>(node.size());
+            for (JsonNode element : node) {
+                values.add(fromJacksonNode(element));
+            }
+            return new JsonValue.ArrayValue(values);
+        }
+        if (node.isString()) {
+            return new JsonValue.StringValue(node.stringValue());
+        }
+        if (node.isNumber()) {
+            final BigDecimal number = node.decimalValue();
+            if (number == null) {
+                throw new InternalException("Jackson numeric node has no exact decimal value");
+            }
+            return new JsonValue.NumberValue(number);
+        }
+        if (node.isBoolean()) {
+            return new JsonValue.BooleanValue(node.booleanValue());
+        }
+        if (node.isNull()) {
+            return JsonValue.NullValue.instance();
+        }
+        throw new InternalException("Jackson tree contains a non-JSON node: " + node.getNodeType());
+    }
+
+    /**
+     * Recursively converts the provider-neutral model into nodes created by the configured Jackson mapper.
+     *
+     * @param value immutable provider-neutral JSON value
+     * @return Jackson tree node owned by this provider
+     * @throws InternalException if an unknown JsonValue implementation reaches the provider boundary
+     */
+    private JsonNode toJacksonNode(final JsonValue value) {
+        final JsonNodeFactory factory = objectMapper.getNodeFactory();
+        if (value instanceof JsonValue.ObjectValue objectValue) {
+            final ObjectNode objectNode = factory.objectNode();
+            objectValue.values().forEach((name, member) -> objectNode.set(name, toJacksonNode(member)));
+            return objectNode;
+        }
+        if (value instanceof JsonValue.ArrayValue arrayValue) {
+            final ArrayNode arrayNode = factory.arrayNode(arrayValue.values().size());
+            arrayValue.values().forEach(element -> arrayNode.add(toJacksonNode(element)));
+            return arrayNode;
+        }
+        if (value instanceof JsonValue.StringValue stringValue) {
+            return factory.stringNode(stringValue.value());
+        }
+        if (value instanceof JsonValue.NumberValue numberValue) {
+            return factory.numberNode(numberValue.value());
+        }
+        if (value instanceof JsonValue.BooleanValue booleanValue) {
+            return factory.booleanNode(booleanValue.value());
+        }
+        if (value instanceof JsonValue.NullValue) {
+            return factory.nullNode();
+        }
+        throw new InternalException("Unsupported provider-neutral JSON value: " + value.getClass().getName());
     }
 
     /**
@@ -600,22 +600,6 @@ public class JacksonProvider extends AbstractJsonProvider {
      * Applies Bus field exclusions while Jackson discovers accessors and creator properties.
      */
     private static final class FieldExclusions extends NopAnnotationIntrospector {
-
-        /**
-         * Marks a transient field or its bean accessor as ignored before Jackson creates a property binding.
-         *
-         * @param config mapper configuration used for discovery
-         * @param member member being considered by Jackson
-         * @return whether Bus excludes the member
-         */
-        @Override
-        public boolean hasIgnoreMarker(MapperConfig<?> config, AnnotatedMember member) {
-            return switch (member.getMember()) {
-                case Field field -> JsonFieldPolicy.excludes(field);
-                case Method method -> JsonFieldPolicy.excludes(member.getDeclaringClass(), method);
-                case null, default -> false;
-            };
-        }
 
         /**
          * Declares the JSON names and aliases of excluded properties. Jackson tracks these names separately from field
@@ -648,30 +632,19 @@ public class JacksonProvider extends AbstractJsonProvider {
         }
 
         /**
-         * Adds explicit names and input aliases for a field or accessor already marked as excluded.
+         * Marks a transient field or its bean accessor as ignored before Jackson creates a property binding.
          *
-         * @param config      mapper configuration
-         * @param annotations Jackson introspector, including application naming annotations
-         * @param member      excluded field or accessor
-         * @param excluded    JSON names being collected
+         * @param config mapper configuration used for discovery
+         * @param member member being considered by Jackson
+         * @return whether Bus excludes the member
          */
-        private static void excludeNames(
-                MapperConfig<?> config,
-                AnnotationIntrospector annotations,
-                AnnotatedMember member,
-                Set<String> excluded) {
-            PropertyName input = annotations.findNameForDeserialization(config, member);
-            if (input != null && input.hasSimpleName()) {
-                excluded.add(input.getSimpleName());
-            }
-            PropertyName output = annotations.findNameForSerialization(config, member);
-            if (output != null && output.hasSimpleName()) {
-                excluded.add(output.getSimpleName());
-            }
-            List<PropertyName> aliases = annotations.findPropertyAliases(config, member);
-            if (aliases != null) {
-                aliases.forEach(alias -> excluded.add(alias.getSimpleName()));
-            }
+        @Override
+        public boolean hasIgnoreMarker(MapperConfig<?> config, AnnotatedMember member) {
+            return switch (member.getMember()) {
+                case Field field -> JsonFieldPolicy.excludes(field);
+                case Method method -> JsonFieldPolicy.excludes(member.getDeclaringClass(), method);
+                case null, default -> false;
+            };
         }
 
         /**
@@ -705,6 +678,33 @@ public class JacksonProvider extends AbstractJsonProvider {
                 }
                 excluded.add(name);
                 excludeNames(config, annotations, argument, excluded);
+            }
+        }
+
+        /**
+         * Adds explicit names and input aliases for a field or accessor already marked as excluded.
+         *
+         * @param config      mapper configuration
+         * @param annotations Jackson introspector, including application naming annotations
+         * @param member      excluded field or accessor
+         * @param excluded    JSON names being collected
+         */
+        private static void excludeNames(
+                MapperConfig<?> config,
+                AnnotationIntrospector annotations,
+                AnnotatedMember member,
+                Set<String> excluded) {
+            PropertyName input = annotations.findNameForDeserialization(config, member);
+            if (input != null && input.hasSimpleName()) {
+                excluded.add(input.getSimpleName());
+            }
+            PropertyName output = annotations.findNameForSerialization(config, member);
+            if (output != null && output.hasSimpleName()) {
+                excluded.add(output.getSimpleName());
+            }
+            List<PropertyName> aliases = annotations.findPropertyAliases(config, member);
+            if (aliases != null) {
+                aliases.forEach(alias -> excluded.add(alias.getSimpleName()));
             }
         }
 

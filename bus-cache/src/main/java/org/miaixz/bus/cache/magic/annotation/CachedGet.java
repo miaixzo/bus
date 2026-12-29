@@ -40,14 +40,14 @@ import org.miaixz.bus.core.lang.Normal;
 public @interface CachedGet {
 
     /**
-     * The name of the cache to read from.
+     * A SpEL (Spring Expression Language) expression for conditional caching.
      * <p>
-     * If not specified, the default cache (the first one configured in the cache manager) will be used.
+     * The method will only attempt to read from the cache if this expression evaluates to {@code true}.
      * </p>
      *
-     * @return The name of the cache implementation.
+     * @return The SpEL condition.
      */
-    String value() default Normal.EMPTY;
+    String condition() default Normal.EMPTY;
 
     /**
      * A static prefix for the generated cache key.
@@ -60,13 +60,13 @@ public @interface CachedGet {
     String prefix() default Normal.EMPTY;
 
     /**
-     * A SpEL (Spring Expression Language) expression for conditional caching.
+     * The name of the cache to read from.
      * <p>
-     * The method will only attempt to read from the cache if this expression evaluates to {@code true}.
+     * If not specified, the default cache (the first one configured in the cache manager) will be used.
      * </p>
      *
-     * @return The SpEL condition.
+     * @return The name of the cache implementation.
      */
-    String condition() default Normal.EMPTY;
+    String value() default Normal.EMPTY;
 
 }

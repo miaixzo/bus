@@ -71,6 +71,50 @@ public class ProcessStat {
     }
 
     /**
+     * Gets an array of files in the /proc/{pid}/fd directory.
+     *
+     * @param pid id of process to read file descriptors for
+     * @return An array of File objects representing opened file descriptors of the process
+     */
+    public static File[] getFileDescriptorFiles(int pid) {
+        return listNumericFiles(String.format(Locale.ROOT, ProcPath.PID_FD, pid));
+    }
+
+    /**
+     * Gets an array of files in the /proc directory with only numeric digit filenames, corresponding to processes
+     *
+     * @return An array of File objects for the process files
+     */
+    public static File[] getPidFiles() {
+        return listNumericFiles(ProcPath.PROC);
+    }
+
+    /**
+     * Reads the statistics in {@code /proc/[pid]/statm} and returns the results.
+     *
+     * @param pid The process ID for which to fetch stats
+     * @return An EnumMap where the numeric values in {@link PidStatM} are mapped to a {@link Long} value.
+     *         <p>
+     *         If the process doesn't exist, returns null.
+     */
+    public static Map<PidStatM, Long> getPidStatM(int pid) {
+        String statm = Builder.getStringFromFile(String.format(Locale.ROOT, ProcPath.PID_STATM, pid));
+        if (statm.isEmpty()) {
+            // If pid doesn't exist
+            return null;
+        }
+        // Split the fields
+        String[] split = Pattern.SPACES_PATTERN.split(statm);
+
+        Map<PidStatM, Long> statmMap = new EnumMap<>(PidStatM.class);
+        PidStatM[] enumArray = PidStatM.class.getEnumConstants();
+        for (int i = 0; i < enumArray.length && i < split.length; i++) {
+            statmMap.put(enumArray[i], Parsing.parseLongOrDefault(split[i], 0L));
+        }
+        return statmMap;
+    }
+
+    /**
      * Reads the statistics in {@code /proc/[pid]/stat} and returns the results.
      *
      * @param pid The process ID for which to fetch stats
@@ -100,98 +144,6 @@ public class ProcessStat {
             statMap.put(enumArray[i], Parsing.parseLongOrDefault(split[i - 3], 0L));
         }
         return Triplet.of(name, state, statMap);
-    }
-
-    /**
-     * Reads the statistics in {@code /proc/[pid]/statm} and returns the results.
-     *
-     * @param pid The process ID for which to fetch stats
-     * @return An EnumMap where the numeric values in {@link PidStatM} are mapped to a {@link Long} value.
-     *         <p>
-     *         If the process doesn't exist, returns null.
-     */
-    public static Map<PidStatM, Long> getPidStatM(int pid) {
-        String statm = Builder.getStringFromFile(String.format(Locale.ROOT, ProcPath.PID_STATM, pid));
-        if (statm.isEmpty()) {
-            // If pid doesn't exist
-            return null;
-        }
-        // Split the fields
-        String[] split = Pattern.SPACES_PATTERN.split(statm);
-
-        Map<PidStatM, Long> statmMap = new EnumMap<>(PidStatM.class);
-        PidStatM[] enumArray = PidStatM.class.getEnumConstants();
-        for (int i = 0; i < enumArray.length && i < split.length; i++) {
-            statmMap.put(enumArray[i], Parsing.parseLongOrDefault(split[i], 0L));
-        }
-        return statmMap;
-    }
-
-    /**
-     * Gets an array of files in the /proc/{pid}/fd directory.
-     *
-     * @param pid id of process to read file descriptors for
-     * @return An array of File objects representing opened file descriptors of the process
-     */
-    public static File[] getFileDescriptorFiles(int pid) {
-        return listNumericFiles(String.format(Locale.ROOT, ProcPath.PID_FD, pid));
-    }
-
-    /**
-     * Gets an array of files in the /proc directory with only numeric digit filenames, corresponding to processes
-     *
-     * @return An array of File objects for the process files
-     */
-    public static File[] getPidFiles() {
-        return listNumericFiles(ProcPath.PROC);
-    }
-
-    /**
-     * Gets a map of sockets and their corresponding process ID
-     *
-     * @return a map with socket as the key and pid as the value
-     */
-    public static Map<Long, Integer> querySocketToPidMap() {
-        Map<Long, Integer> pidMap = new HashMap<>();
-        for (File f : getPidFiles()) {
-            int pid = Parsing.parseIntOrDefault(f.getName(), -1);
-            File[] fds = getFileDescriptorFiles(pid);
-            for (File fd : fds) {
-                String symLink = Builder.readSymlinkTarget(fd);
-                if (symLink != null) {
-                    Matcher m = SOCKET.matcher(symLink);
-                    if (m.matches()) {
-                        pidMap.put(Parsing.parseLongOrDefault(m.group(1), -1L), pid);
-                    }
-                }
-            }
-        }
-        return pidMap;
-    }
-
-    /**
-     * Gets a List of thread ids for a process from the {@code /proc/[pid]/task/} directory with only numeric digit
-     * filenames, corresponding to the threads.
-     *
-     * @param pid process id
-     * @return A list of thread id.
-     */
-    public static List<Integer> getThreadIds(int pid) {
-        File[] threads = listNumericFiles(String.format(Locale.ROOT, ProcPath.TASK_PATH, pid));
-        return Arrays.stream(threads).map(thread -> Parsing.parseIntOrDefault(thread.getName(), 0))
-                .collect(Collectors.toList());
-    }
-
-    /**
-     * Returns the list numeric files result.
-     *
-     * @param path the path
-     * @return the list numeric files result
-     */
-    private static File[] listNumericFiles(String path) {
-        File directory = new File(path);
-        File[] numericFiles = directory.listFiles(file -> Pattern.NUMBERS_PATTERN.matcher(file.getName()).matches());
-        return numericFiles == null ? new File[0] : numericFiles;
     }
 
     /**
@@ -228,6 +180,54 @@ public class ProcessStat {
                 break;
         }
         return state;
+    }
+
+    /**
+     * Gets a List of thread ids for a process from the {@code /proc/[pid]/task/} directory with only numeric digit
+     * filenames, corresponding to the threads.
+     *
+     * @param pid process id
+     * @return A list of thread id.
+     */
+    public static List<Integer> getThreadIds(int pid) {
+        File[] threads = listNumericFiles(String.format(Locale.ROOT, ProcPath.TASK_PATH, pid));
+        return Arrays.stream(threads).map(thread -> Parsing.parseIntOrDefault(thread.getName(), 0))
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Gets a map of sockets and their corresponding process ID
+     *
+     * @return a map with socket as the key and pid as the value
+     */
+    public static Map<Long, Integer> querySocketToPidMap() {
+        Map<Long, Integer> pidMap = new HashMap<>();
+        for (File f : getPidFiles()) {
+            int pid = Parsing.parseIntOrDefault(f.getName(), -1);
+            File[] fds = getFileDescriptorFiles(pid);
+            for (File fd : fds) {
+                String symLink = Builder.readSymlinkTarget(fd);
+                if (symLink != null) {
+                    Matcher m = SOCKET.matcher(symLink);
+                    if (m.matches()) {
+                        pidMap.put(Parsing.parseLongOrDefault(m.group(1), -1L), pid);
+                    }
+                }
+            }
+        }
+        return pidMap;
+    }
+
+    /**
+     * Returns the list numeric files result.
+     *
+     * @param path the path
+     * @return the list numeric files result
+     */
+    private static File[] listNumericFiles(String path) {
+        File directory = new File(path);
+        File[] numericFiles = directory.listFiles(file -> Pattern.NUMBERS_PATTERN.matcher(file.getName()).matches());
+        return numericFiles == null ? new File[0] : numericFiles;
     }
 
     /**

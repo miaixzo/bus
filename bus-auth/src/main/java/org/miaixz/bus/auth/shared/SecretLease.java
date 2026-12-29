@@ -53,6 +53,17 @@ public class SecretLease implements AutoCloseable {
     }
 
     /**
+     * Idempotently erases the complete owned array and discards its reference.
+     */
+    @Override
+    public synchronized void close() {
+        if (material != null) {
+            Arrays.fill(material, Symbol.C_NUL);
+            material = null;
+        }
+    }
+
+    /**
      * Returns the owned array for immediate use while the lease remains open.
      *
      * @return exclusively owned mutable secret array
@@ -63,17 +74,6 @@ public class SecretLease implements AutoCloseable {
             throw new ValidateException("Secret lease is closed");
         }
         return material;
-    }
-
-    /**
-     * Idempotently erases the complete owned array and discards its reference.
-     */
-    @Override
-    public synchronized void close() {
-        if (material != null) {
-            Arrays.fill(material, Symbol.C_NUL);
-            material = null;
-        }
     }
 
 }

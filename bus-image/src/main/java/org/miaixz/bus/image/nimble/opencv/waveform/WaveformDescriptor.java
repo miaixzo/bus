@@ -104,84 +104,6 @@ public final class WaveformDescriptor {
     }
 
     /**
-     * Reads and validates multiplex group metadata while preserving the dataset's original decimal-string
-     * representation.
-     *
-     * @param item DICOM Waveform Sequence item for one multiplex group
-     * @return validated waveform group metadata
-     */
-    public static WaveformDescriptor of(Attributes item) {
-        int channels = item.getInt(Tag.NumberOfWaveformChannels, 0);
-        long samples = item.getInt(Tag.NumberOfWaveformSamples, 0) & 0xFFFFFFFFL;
-
-        // Preserve the original DS representation instead of caching a parsed numeric value in the item.
-        double frequency = parseDS(item.getString(Tag.SamplingFrequency));
-        int bitsAllocated = item.getInt(Tag.WaveformBitsAllocated, 0);
-        WaveformSampleInterpretation interpretation = WaveformSampleInterpretation
-                .fromDicom(item.getString(Tag.WaveformSampleInterpretation));
-        int bitsStored = maxBitsStored(item.getSequence(Tag.ChannelDefinitionSequence));
-        if (bitsStored <= 0)
-            bitsStored = Math.min(bitsAllocated, T261_MAX_BITS_STORED);
-        return new WaveformDescriptor(channels, samples, frequency, bitsAllocated, bitsStored, interpretation,
-                item.getString(Tag.MultiplexGroupLabel));
-    }
-
-    /**
-     * Parses the sampling frequency, falling back to zero for absent or malformed decimal strings.
-     *
-     * @param s decimal-string sampling frequency read from the dataset
-     * @return parsed frequency, or zero when unavailable
-     */
-    private static double parseDS(String s) {
-        try {
-            return s == null || s.trim().isEmpty() ? 0.0 : Builder.parseDS(s.trim());
-        } catch (NumberFormatException e) {
-            return 0.0;
-        }
-    }
-
-    /**
-     * Finds the greatest declared significant sample width across channel definitions.
-     *
-     * @param channelDefinitions channel metadata used to determine the greatest stored sample width
-     * @return maximum stored sample width, or zero when unspecified
-     */
-    private static int maxBitsStored(Sequence channelDefinitions) {
-        int max = 0;
-        if (channelDefinitions != null)
-            for (Attributes channel : channelDefinitions)
-                max = Math.max(max, channel.getInt(Tag.WaveformBitsStored, 0));
-        return max;
-    }
-
-    /**
-     * Returns the multiplex group's number of interleaved sample channels.
-     *
-     * @return number of channels per sample row
-     */
-    public int getChannels() {
-        return channels;
-    }
-
-    /**
-     * Returns the number of sample rows declared for each channel.
-     *
-     * @return declared sample rows per channel
-     */
-    public long getNumberOfSamples() {
-        return numberOfSamples;
-    }
-
-    /**
-     * Returns the declared sampling frequency in hertz.
-     *
-     * @return samples per second
-     */
-    public double getSamplingFrequency() {
-        return samplingFrequency;
-    }
-
-    /**
      * Returns the allocated width of a native sample container.
      *
      * @return allocated sample width in bits
@@ -197,6 +119,15 @@ public final class WaveformDescriptor {
      */
     public int getBitsStored() {
         return bitsStored;
+    }
+
+    /**
+     * Returns the multiplex group's number of interleaved sample channels.
+     *
+     * @return number of channels per sample row
+     */
+    public int getChannels() {
+        return channels;
     }
 
     /**
@@ -224,6 +155,75 @@ public final class WaveformDescriptor {
      */
     public long getNativeLength() {
         return Math.multiplyExact(Math.multiplyExact(numberOfSamples, channels), interpretation.bytesPerSample());
+    }
+
+    /**
+     * Returns the number of sample rows declared for each channel.
+     *
+     * @return declared sample rows per channel
+     */
+    public long getNumberOfSamples() {
+        return numberOfSamples;
+    }
+
+    /**
+     * Returns the declared sampling frequency in hertz.
+     *
+     * @return samples per second
+     */
+    public double getSamplingFrequency() {
+        return samplingFrequency;
+    }
+
+    /**
+     * Reads and validates multiplex group metadata while preserving the dataset's original decimal-string
+     * representation.
+     *
+     * @param item DICOM Waveform Sequence item for one multiplex group
+     * @return validated waveform group metadata
+     */
+    public static WaveformDescriptor of(Attributes item) {
+        int channels = item.getInt(Tag.NumberOfWaveformChannels, 0);
+        long samples = item.getInt(Tag.NumberOfWaveformSamples, 0) & 0xFFFFFFFFL;
+
+        // Preserve the original DS representation instead of caching a parsed numeric value in the item.
+        double frequency = parseDS(item.getString(Tag.SamplingFrequency));
+        int bitsAllocated = item.getInt(Tag.WaveformBitsAllocated, 0);
+        WaveformSampleInterpretation interpretation = WaveformSampleInterpretation
+                .fromDicom(item.getString(Tag.WaveformSampleInterpretation));
+        int bitsStored = maxBitsStored(item.getSequence(Tag.ChannelDefinitionSequence));
+        if (bitsStored <= 0)
+            bitsStored = Math.min(bitsAllocated, T261_MAX_BITS_STORED);
+        return new WaveformDescriptor(channels, samples, frequency, bitsAllocated, bitsStored, interpretation,
+                item.getString(Tag.MultiplexGroupLabel));
+    }
+
+    /**
+     * Finds the greatest declared significant sample width across channel definitions.
+     *
+     * @param channelDefinitions channel metadata used to determine the greatest stored sample width
+     * @return maximum stored sample width, or zero when unspecified
+     */
+    private static int maxBitsStored(Sequence channelDefinitions) {
+        int max = 0;
+        if (channelDefinitions != null)
+            for (Attributes channel : channelDefinitions)
+                max = Math.max(max, channel.getInt(Tag.WaveformBitsStored, 0));
+        return max;
+    }
+
+    /**
+     * Parses the sampling frequency, falling back to zero for absent or malformed decimal strings.
+     *
+     * @param s decimal-string sampling frequency read from the dataset
+     * @return parsed frequency, or zero when unavailable
+     */
+    private static double parseDS(String s) {
+        try {
+            return s == null || s.trim().isEmpty() ? 0.0 : Builder.parseDS(s.trim());
+        } catch (NumberFormatException e) {
+            return 0.0;
+        }
     }
 
 }

@@ -101,6 +101,57 @@ public class Page<T> extends ArrayList<T> {
     }
 
     /**
+     * Compares this page result with another object.
+     * <p>
+     * ==================== Object Methods ====================.
+     *
+     * @param obj the object to compare with this instance
+     * @return {@code true} when both objects are equal
+     */
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj)
+            return true;
+        if (!(obj instanceof Page))
+            return false;
+
+        Page<?> that = (Page<?>) obj;
+
+        if (!super.equals(that))
+            return false;
+        if (!pageable.equals(that.pageable))
+            return false;
+        return total == that.total;
+    }
+
+    /**
+     * Returns the hash code for this page result.
+     *
+     * @return the hash code value
+     */
+    @Override
+    public int hashCode() {
+        int result = super.hashCode();
+        result = 31 * result + pageable.hashCode();
+        result = 31 * result + Long.hashCode(total);
+        return result;
+    }
+
+    /**
+     * Returns a readable representation of this page result.
+     *
+     * @return the string representation
+     */
+    @Override
+    public String toString() {
+        String contentType = "UNKNOWN";
+        if (!this.isEmpty()) {
+            contentType = this.get(0).getClass().getSimpleName();
+        }
+        return String.format("Page %d of %d containing %s instances", getPageNo(), getPages(), contentType);
+    }
+
+    /**
      * Creates a new builder for Page instances.
      *
      * @param <T> the type of content
@@ -132,66 +183,6 @@ public class Page<T> extends ArrayList<T> {
     }
 
     /**
-     * Gets the page content as a list. Since this class extends ArrayList, it returns itself.
-     *
-     * @return this instance as a list
-     */
-    public List<T> getResult() {
-        return this;
-    }
-
-    /**
-     * Gets the total number of elements across all pages.
-     *
-     * @return the total number of elements
-     */
-    public long getTotal() {
-        return total;
-    }
-
-    /**
-     * Gets the current page number (1-based).
-     *
-     * @return the current page number (1-based)
-     */
-    public int getPageNo() {
-        return pageable.getPageNo();
-    }
-
-    /**
-     * Gets the page size.
-     *
-     * @return the expected size of each page
-     */
-    public int getPageSize() {
-        return pageable.getPageSize();
-    }
-
-    /**
-     * Gets the total number of pages.
-     *
-     * @return the total number of pages
-     */
-    public int getPages() {
-        if (pageable.isUnpaged() || total == 0) {
-            return 1;
-        }
-        return (int) Math.ceil((double) total / pageable.getPageSize());
-    }
-
-    /**
-     * Gets the starting row number for the current page (1-based).
-     *
-     * @return the starting row number
-     */
-    public long getStartRow() {
-        if (pageable.isUnpaged()) {
-            return 1;
-        }
-        return (long) (pageable.getPageNo() - 1) * pageable.getPageSize() + 1;
-    }
-
-    /**
      * Gets the ending row number for the current page (1-based).
      *
      * @return the ending row number
@@ -204,57 +195,23 @@ public class Page<T> extends ArrayList<T> {
     }
 
     /**
-     * Checks if this is the first page.
+     * Gets the first page number in the navigation array.
      *
-     * @return true if this is the first page, false otherwise
+     * @return the first navigation page number
      */
-    public boolean isFirstPage() {
-        return getPageNo() == 1;
+    public int getNavigateFirstPage() {
+        int[] pages = getNavigatePages();
+        return pages.length > 0 ? pages[0] : 1;
     }
 
     /**
-     * Checks if this is the last page.
+     * Gets the last page number in the navigation array.
      *
-     * @return true if this is the last page, false otherwise
+     * @return the last navigation page number
      */
-    public boolean isLastPage() {
-        return getPageNo() == getPages();
-    }
-
-    /**
-     * Checks if there is a previous page.
-     *
-     * @return true if there is a previous page, false otherwise
-     */
-    public boolean hasPreviousPage() {
-        return getPageNo() > 1;
-    }
-
-    /**
-     * Checks if there is a next page.
-     *
-     * @return true if there is a next page, false otherwise
-     */
-    public boolean hasNextPage() {
-        return getPageNo() < getPages();
-    }
-
-    /**
-     * Gets the previous page number.
-     *
-     * @return the previous page number, or 0 if no previous page
-     */
-    public int getPrePage() {
-        return hasPreviousPage() ? getPageNo() - 1 : 0;
-    }
-
-    /**
-     * Gets the next page number.
-     *
-     * @return the next page number, or 0 if no next page
-     */
-    public int getNextPage() {
-        return hasNextPage() ? getPageNo() + 1 : 0;
+    public int getNavigateLastPage() {
+        int[] pages = getNavigatePages();
+        return pages.length > 0 ? pages[pages.length - 1] : 1;
     }
 
     /**
@@ -315,74 +272,117 @@ public class Page<T> extends ArrayList<T> {
     }
 
     /**
-     * Gets the first page number in the navigation array.
+     * Gets the next page number.
      *
-     * @return the first navigation page number
+     * @return the next page number, or 0 if no next page
      */
-    public int getNavigateFirstPage() {
-        int[] pages = getNavigatePages();
-        return pages.length > 0 ? pages[0] : 1;
+    public int getNextPage() {
+        return hasNextPage() ? getPageNo() + 1 : 0;
     }
 
     /**
-     * Gets the last page number in the navigation array.
+     * Gets the current page number (1-based).
      *
-     * @return the last navigation page number
+     * @return the current page number (1-based)
      */
-    public int getNavigateLastPage() {
-        int[] pages = getNavigatePages();
-        return pages.length > 0 ? pages[pages.length - 1] : 1;
+    public int getPageNo() {
+        return pageable.getPageNo();
     }
 
     /**
-     * Compares this page result with another object.
-     * <p>
-     * ==================== Object Methods ====================.
+     * Gets the total number of pages.
      *
-     * @param obj the object to compare with this instance
-     * @return {@code true} when both objects are equal
+     * @return the total number of pages
      */
-    @Override
-    public boolean equals(Object obj) {
-        if (this == obj)
-            return true;
-        if (!(obj instanceof Page))
-            return false;
-
-        Page<?> that = (Page<?>) obj;
-
-        if (!super.equals(that))
-            return false;
-        if (!pageable.equals(that.pageable))
-            return false;
-        return total == that.total;
-    }
-
-    /**
-     * Returns the hash code for this page result.
-     *
-     * @return the hash code value
-     */
-    @Override
-    public int hashCode() {
-        int result = super.hashCode();
-        result = 31 * result + pageable.hashCode();
-        result = 31 * result + Long.hashCode(total);
-        return result;
-    }
-
-    /**
-     * Returns a readable representation of this page result.
-     *
-     * @return the string representation
-     */
-    @Override
-    public String toString() {
-        String contentType = "UNKNOWN";
-        if (!this.isEmpty()) {
-            contentType = this.get(0).getClass().getSimpleName();
+    public int getPages() {
+        if (pageable.isUnpaged() || total == 0) {
+            return 1;
         }
-        return String.format("Page %d of %d containing %s instances", getPageNo(), getPages(), contentType);
+        return (int) Math.ceil((double) total / pageable.getPageSize());
+    }
+
+    /**
+     * Gets the page size.
+     *
+     * @return the expected size of each page
+     */
+    public int getPageSize() {
+        return pageable.getPageSize();
+    }
+
+    /**
+     * Gets the previous page number.
+     *
+     * @return the previous page number, or 0 if no previous page
+     */
+    public int getPrePage() {
+        return hasPreviousPage() ? getPageNo() - 1 : 0;
+    }
+
+    /**
+     * Gets the page content as a list. Since this class extends ArrayList, it returns itself.
+     *
+     * @return this instance as a list
+     */
+    public List<T> getResult() {
+        return this;
+    }
+
+    /**
+     * Gets the starting row number for the current page (1-based).
+     *
+     * @return the starting row number
+     */
+    public long getStartRow() {
+        if (pageable.isUnpaged()) {
+            return 1;
+        }
+        return (long) (pageable.getPageNo() - 1) * pageable.getPageSize() + 1;
+    }
+
+    /**
+     * Gets the total number of elements across all pages.
+     *
+     * @return the total number of elements
+     */
+    public long getTotal() {
+        return total;
+    }
+
+    /**
+     * Checks if there is a next page.
+     *
+     * @return true if there is a next page, false otherwise
+     */
+    public boolean hasNextPage() {
+        return getPageNo() < getPages();
+    }
+
+    /**
+     * Checks if there is a previous page.
+     *
+     * @return true if there is a previous page, false otherwise
+     */
+    public boolean hasPreviousPage() {
+        return getPageNo() > 1;
+    }
+
+    /**
+     * Checks if this is the first page.
+     *
+     * @return true if this is the first page, false otherwise
+     */
+    public boolean isFirstPage() {
+        return getPageNo() == 1;
+    }
+
+    /**
+     * Checks if this is the last page.
+     *
+     * @return true if this is the last page, false otherwise
+     */
+    public boolean isLastPage() {
+        return getPageNo() == getPages();
     }
 
     /**
@@ -417,14 +417,12 @@ public class Page<T> extends ArrayList<T> {
         }
 
         /**
-         * Sets the content of the page.
+         * Builds the Page instance.
          *
-         * @param result the list of content
-         * @return this builder for method chaining
+         * @return the constructed Page
          */
-        public Builder<T> result(List<T> result) {
-            this.result = result != null ? new ArrayList<>(result) : Collections.emptyList();
-            return this;
+        public Page<T> build() {
+            return new Page<>(result, pageable, total);
         }
 
         /**
@@ -439,6 +437,17 @@ public class Page<T> extends ArrayList<T> {
         }
 
         /**
+         * Sets the content of the page.
+         *
+         * @param result the list of content
+         * @return this builder for method chaining
+         */
+        public Builder<T> result(List<T> result) {
+            this.result = result != null ? new ArrayList<>(result) : Collections.emptyList();
+            return this;
+        }
+
+        /**
          * Sets the total number of elements.
          *
          * @param total the total number of elements
@@ -447,15 +456,6 @@ public class Page<T> extends ArrayList<T> {
         public Builder<T> total(long total) {
             this.total = Math.max(0, total);
             return this;
-        }
-
-        /**
-         * Builds the Page instance.
-         *
-         * @return the constructed Page
-         */
-        public Page<T> build() {
-            return new Page<>(result, pageable, total);
         }
 
     }

@@ -54,6 +54,16 @@ public class Animal extends Samsara {
     }
 
     /**
+     * Gets the next {@code Animal} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code Animal} instance.
+     */
+    public Animal next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
      * Creates an {@code Animal} instance from its index.
      *
      * @param index The index of the animal.
@@ -71,16 +81,6 @@ public class Animal extends Samsara {
      */
     public static Animal fromName(String name) {
         return new Animal(name);
-    }
-
-    /**
-     * Gets the next {@code Animal} in the cycle.
-     *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code Animal} instance.
-     */
-    public Animal next(int n) {
-        return fromIndex(nextIndex(n));
     }
 
     /**

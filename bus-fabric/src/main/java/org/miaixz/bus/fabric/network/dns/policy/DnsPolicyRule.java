@@ -155,6 +155,24 @@ public class DnsPolicyRule {
     }
 
     /**
+     * Returns the policy action.
+     *
+     * @return policy action
+     */
+    public Action action() {
+        return action;
+    }
+
+    /**
+     * Returns whether this rule is an allow rule.
+     *
+     * @return true when action is allow
+     */
+    public boolean allow() {
+        return action == Action.ALLOW;
+    }
+
+    /**
      * Creates an exact-name allow rule.
      *
      * @param name DNS name
@@ -166,6 +184,28 @@ public class DnsPolicyRule {
     }
 
     /**
+     * Returns answer records rewritten to the current query owner.
+     *
+     * @param question decoded DNS question
+     * @return immutable answer records for a matched query
+     */
+    public List<DnsRecord> answers(final DnsQuestion question) {
+        if (question == null) {
+            throw new ValidateException("DNS policy answer question must not be null");
+        }
+        if (answers.isEmpty()) {
+            return List.of();
+        }
+        final ArrayList<DnsRecord> rewritten = new ArrayList<>(answers.size());
+        for (final DnsRecord answer : answers) {
+            if (includeAnswer(question, answer)) {
+                rewritten.add(answer.withName(question.name()));
+            }
+        }
+        return List.copyOf(rewritten);
+    }
+
+    /**
      * Creates an exact-name NXDOMAIN block rule.
      *
      * @param name DNS name
@@ -173,6 +213,17 @@ public class DnsPolicyRule {
      */
     public static DnsPolicyRule blockExact(final String name) {
         return new DnsPolicyRule(Mode.EXACT, name, Action.BLOCK, DnsResponseCode.NXDOMAIN, List.of(),
+                DnsExtendedError.blocked("blocked by policy"), null, List.of(), null);
+    }
+
+    /**
+     * Creates a regular-expression NXDOMAIN block rule.
+     *
+     * @param expression regular expression matched against the normalized absolute query name
+     * @return policy rule
+     */
+    public static DnsPolicyRule blockRegex(final String expression) {
+        return new DnsPolicyRule(Mode.REGEX, expression, Action.BLOCK, DnsResponseCode.NXDOMAIN, List.of(),
                 DnsExtendedError.blocked("blocked by policy"), null, List.of(), null);
     }
 
@@ -199,25 +250,30 @@ public class DnsPolicyRule {
     }
 
     /**
-     * Creates a regular-expression NXDOMAIN block rule.
+     * Returns the optional client CIDR constraints.
      *
-     * @param expression regular expression matched against the normalized absolute query name
-     * @return policy rule
+     * @return immutable client CIDR constraints
      */
-    public static DnsPolicyRule blockRegex(final String expression) {
-        return new DnsPolicyRule(Mode.REGEX, expression, Action.BLOCK, DnsResponseCode.NXDOMAIN, List.of(),
-                DnsExtendedError.blocked("blocked by policy"), null, List.of(), null);
+    public List<CidrBlock> clientCidrs() {
+        return clientCidrs;
     }
 
     /**
-     * Creates an exact-name NOERROR/NODATA rule.
+     * Returns the optional endpoint constraint.
      *
-     * @param name DNS name
-     * @return policy rule
+     * @return endpoint name, or {@code null}
      */
-    public static DnsPolicyRule nodataExact(final String name) {
-        return new DnsPolicyRule(Mode.EXACT, name, Action.NODATA, DnsResponseCode.NOERROR, List.of(), null, null,
-                List.of(), null);
+    public String endpoint() {
+        return endpoint;
+    }
+
+    /**
+     * Returns EDNS Extended DNS Error metadata.
+     *
+     * @return EDE metadata, or {@code null}
+     */
+    public DnsExtendedError extendedError() {
+        return extendedError;
     }
 
     /**
@@ -260,18 +316,104 @@ public class DnsPolicyRule {
     }
 
     /**
-     * Compiles the pattern used by wildcard and regular-expression modes.
+     * Returns whether this rule matches a question.
      *
-     * @param mode selected match mode
-     * @param name normalized name or validated expression
+     * @param question decoded DNS question
+     * @return true when the rule matches the question name
+     */
+    public boolean matches(final DnsQuestion question) {
+        return matches(question, null, null, null);
+    }
+
+    /**
+     * Returns whether this rule matches a full policy context.
+     *
+     * @param question      decoded DNS question
+     * @param clientAddress client address, or {@code null}
+     * @param view          selected view name, or {@code null}
+     * @param endpoint      server endpoint name, or {@code null}
+     * @return true when the rule matches the query and all constraints
+     */
+    public boolean matches(
+            final DnsQuestion question,
+            final InetAddress clientAddress,
+            final String view,
+            final String endpoint) {
+        if (question == null) {
+            throw new ValidateException("DNS policy question must not be null");
+        }
+        return contextMatches(clientAddress, view, endpoint)
+                && matchesNormalizedName(DnsName.normalize(question.name()));
+    }
+
+    /**
+     * Returns the match mode.
+     *
+     * @return rule match mode
+     */
+    public Mode mode() {
+        return mode;
+    }
+
+    /**
+     * Returns the canonical match name or regex expression.
+     *
+     * @return canonical DNS name, suffix, wildcard, or regex expression
+     */
+    public String name() {
+        return name;
+    }
+
+    /**
+     * Creates an exact-name NOERROR/NODATA rule.
+     *
+     * @param name DNS name
+     * @return policy rule
+     */
+    public static DnsPolicyRule nodataExact(final String name) {
+        return new DnsPolicyRule(Mode.EXACT, name, Action.NODATA, DnsResponseCode.NOERROR, List.of(), null, null,
+                List.of(), null);
+    }
+
+    /**
+     * Returns the rule response code.
+     *
+     * @return DNS response code
+     */
+    public DnsResponseCode responseCode() {
+        return responseCode;
+    }
+
+    /**
+     * Returns the optional view constraint.
+     *
+     * @return view name, or {@code null}
+     */
+    public String viewName() {
+        return viewName;
+    }
+
+    /**
+     * Returns whether a normalized DNS name matches this rule.
+     *
+     * @param query normalized DNS query name
+     * @return true when the name matches
+     */
+    boolean matchesNormalizedName(final String query) {
+        return switch (mode) {
+            case EXACT -> query.equals(name);
+            case SUFFIX -> DnsName.inZone(query, name);
+            case WILDCARD, REGEX -> pattern.matcher(query).matches();
+        };
+    }
+
+    /**
+     * Returns the compiled pattern for wildcard or regex rules.
+     *
      * @return compiled pattern, or {@code null}
      */
-    private static Pattern compiledPattern(final Mode mode, final String name) {
-        return switch (mode) {
-            case EXACT, SUFFIX -> null;
-            case WILDCARD -> wildcardPattern(name);
-            case REGEX -> regexPattern(name);
-        };
+    Pattern pattern() {
+        return pattern;
     }
 
     /**
@@ -287,6 +429,61 @@ public class DnsPolicyRule {
             throw new ValidateException("DNS policy fixed address must not be null");
         }
         return address.getAddress().length == 4 ? DnsRecord.a(name, address, ttl) : DnsRecord.aaaa(name, address, ttl);
+    }
+
+    /**
+     * Returns whether the client CIDR constraint matches.
+     *
+     * @param clientAddress client address, or {@code null}
+     * @return true when the CIDR constraint matches
+     */
+    private boolean clientMatches(final InetAddress clientAddress) {
+        if (clientCidrs.isEmpty()) {
+            return true;
+        }
+        for (final CidrBlock cidr : clientCidrs) {
+            if (cidr.contains(clientAddress)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Compiles the pattern used by wildcard and regular-expression modes.
+     *
+     * @param mode selected match mode
+     * @param name normalized name or validated expression
+     * @return compiled pattern, or {@code null}
+     */
+    private static Pattern compiledPattern(final Mode mode, final String name) {
+        return switch (mode) {
+            case EXACT, SUFFIX -> null;
+            case WILDCARD -> wildcardPattern(name);
+            case REGEX -> regexPattern(name);
+        };
+    }
+
+    /**
+     * Returns whether all context constraints match.
+     *
+     * @param clientAddress client address, or {@code null}
+     * @param view          selected view name, or {@code null}
+     * @param endpoint      endpoint name, or {@code null}
+     * @return true when all constraints match
+     */
+    private boolean contextMatches(final InetAddress clientAddress, final String view, final String endpoint) {
+        return viewMatches(view) && endpointMatches(endpoint) && clientMatches(clientAddress);
+    }
+
+    /**
+     * Returns whether the endpoint constraint matches.
+     *
+     * @param endpoint selected endpoint, or {@code null}
+     * @return true when the endpoint constraint matches
+     */
+    private boolean endpointMatches(final String endpoint) {
+        return this.endpoint == null || this.endpoint.equals(normalizeOptional(endpoint));
     }
 
     /**
@@ -338,50 +535,18 @@ public class DnsPolicyRule {
     }
 
     /**
-     * Compiles a wildcard DNS name where {@code *} matches exactly one label.
+     * Returns whether an answer record is applicable to the query type.
      *
-     * @param name normalized wildcard DNS name
-     * @return compiled wildcard pattern
+     * @param question decoded DNS question
+     * @param answer   answer record
+     * @return true when the answer should be returned
      */
-    private static Pattern wildcardPattern(final String name) {
-        final String body = name.substring(0, name.length() - 1);
-        final StringBuilder expression = new StringBuilder(Symbol.CARET);
-        final String[] labels = DnsName.labels(body);
-        for (final String label : labels) {
-            if (label.contains(Symbol.STAR) && !Symbol.STAR.equals(label)) {
-                throw new ValidateException("DNS wildcard policy only allows * as a full label");
-            }
-            expression.append(Symbol.STAR.equals(label) ? "[^.]+" : Pattern.quote(label)).append("\\.");
+    private boolean includeAnswer(final DnsQuestion question, final DnsRecord answer) {
+        if (action != Action.FIXED_ADDRESS) {
+            return true;
         }
-        expression.append(Symbol.C_DOLLAR);
-        return Pattern.compile(expression.toString());
-    }
-
-    /**
-     * Validates a regular-expression policy expression.
-     *
-     * @param expression candidate expression
-     * @return validated expression
-     */
-    private static String validateExpression(final String expression) {
-        if (expression == null || expression.isBlank()) {
-            throw new ValidateException("DNS policy regex must be non-blank");
-        }
-        return expression.trim();
-    }
-
-    /**
-     * Compiles a regular-expression policy matcher.
-     *
-     * @param expression regular expression
-     * @return compiled pattern
-     */
-    private static Pattern regexPattern(final String expression) {
-        try {
-            return Pattern.compile(expression);
-        } catch (final PatternSyntaxException e) {
-            throw new ValidateException("DNS policy regex is invalid", e);
-        }
+        return question.typeCode() == answer.typeCode()
+                && (question.typeCode() == DnsRecordType.A.code() || question.typeCode() == DnsRecordType.AAAA.code());
     }
 
     /**
@@ -415,225 +580,17 @@ public class DnsPolicyRule {
     }
 
     /**
-     * Returns whether this rule matches a question.
+     * Compiles a regular-expression policy matcher.
      *
-     * @param question decoded DNS question
-     * @return true when the rule matches the question name
+     * @param expression regular expression
+     * @return compiled pattern
      */
-    public boolean matches(final DnsQuestion question) {
-        return matches(question, null, null, null);
-    }
-
-    /**
-     * Returns whether this rule matches a full policy context.
-     *
-     * @param question      decoded DNS question
-     * @param clientAddress client address, or {@code null}
-     * @param view          selected view name, or {@code null}
-     * @param endpoint      server endpoint name, or {@code null}
-     * @return true when the rule matches the query and all constraints
-     */
-    public boolean matches(
-            final DnsQuestion question,
-            final InetAddress clientAddress,
-            final String view,
-            final String endpoint) {
-        if (question == null) {
-            throw new ValidateException("DNS policy question must not be null");
+    private static Pattern regexPattern(final String expression) {
+        try {
+            return Pattern.compile(expression);
+        } catch (final PatternSyntaxException e) {
+            throw new ValidateException("DNS policy regex is invalid", e);
         }
-        return contextMatches(clientAddress, view, endpoint)
-                && matchesNormalizedName(DnsName.normalize(question.name()));
-    }
-
-    /**
-     * Returns whether a normalized DNS name matches this rule.
-     *
-     * @param query normalized DNS query name
-     * @return true when the name matches
-     */
-    boolean matchesNormalizedName(final String query) {
-        return switch (mode) {
-            case EXACT -> query.equals(name);
-            case SUFFIX -> DnsName.inZone(query, name);
-            case WILDCARD, REGEX -> pattern.matcher(query).matches();
-        };
-    }
-
-    /**
-     * Returns the policy action.
-     *
-     * @return policy action
-     */
-    public Action action() {
-        return action;
-    }
-
-    /**
-     * Returns whether this rule is an allow rule.
-     *
-     * @return true when action is allow
-     */
-    public boolean allow() {
-        return action == Action.ALLOW;
-    }
-
-    /**
-     * Returns the rule response code.
-     *
-     * @return DNS response code
-     */
-    public DnsResponseCode responseCode() {
-        return responseCode;
-    }
-
-    /**
-     * Returns EDNS Extended DNS Error metadata.
-     *
-     * @return EDE metadata, or {@code null}
-     */
-    public DnsExtendedError extendedError() {
-        return extendedError;
-    }
-
-    /**
-     * Returns answer records rewritten to the current query owner.
-     *
-     * @param question decoded DNS question
-     * @return immutable answer records for a matched query
-     */
-    public List<DnsRecord> answers(final DnsQuestion question) {
-        if (question == null) {
-            throw new ValidateException("DNS policy answer question must not be null");
-        }
-        if (answers.isEmpty()) {
-            return List.of();
-        }
-        final ArrayList<DnsRecord> rewritten = new ArrayList<>(answers.size());
-        for (final DnsRecord answer : answers) {
-            if (includeAnswer(question, answer)) {
-                rewritten.add(answer.withName(question.name()));
-            }
-        }
-        return List.copyOf(rewritten);
-    }
-
-    /**
-     * Returns the match mode.
-     *
-     * @return rule match mode
-     */
-    public Mode mode() {
-        return mode;
-    }
-
-    /**
-     * Returns the canonical match name or regex expression.
-     *
-     * @return canonical DNS name, suffix, wildcard, or regex expression
-     */
-    public String name() {
-        return name;
-    }
-
-    /**
-     * Returns the optional view constraint.
-     *
-     * @return view name, or {@code null}
-     */
-    public String viewName() {
-        return viewName;
-    }
-
-    /**
-     * Returns the optional client CIDR constraints.
-     *
-     * @return immutable client CIDR constraints
-     */
-    public List<CidrBlock> clientCidrs() {
-        return clientCidrs;
-    }
-
-    /**
-     * Returns the optional endpoint constraint.
-     *
-     * @return endpoint name, or {@code null}
-     */
-    public String endpoint() {
-        return endpoint;
-    }
-
-    /**
-     * Returns the compiled pattern for wildcard or regex rules.
-     *
-     * @return compiled pattern, or {@code null}
-     */
-    Pattern pattern() {
-        return pattern;
-    }
-
-    /**
-     * Returns whether all context constraints match.
-     *
-     * @param clientAddress client address, or {@code null}
-     * @param view          selected view name, or {@code null}
-     * @param endpoint      endpoint name, or {@code null}
-     * @return true when all constraints match
-     */
-    private boolean contextMatches(final InetAddress clientAddress, final String view, final String endpoint) {
-        return viewMatches(view) && endpointMatches(endpoint) && clientMatches(clientAddress);
-    }
-
-    /**
-     * Returns whether the view constraint matches.
-     *
-     * @param view selected view name, or {@code null}
-     * @return true when the view constraint matches
-     */
-    private boolean viewMatches(final String view) {
-        return viewName == null || viewName.equals(normalizeOptional(view));
-    }
-
-    /**
-     * Returns whether the endpoint constraint matches.
-     *
-     * @param endpoint selected endpoint, or {@code null}
-     * @return true when the endpoint constraint matches
-     */
-    private boolean endpointMatches(final String endpoint) {
-        return this.endpoint == null || this.endpoint.equals(normalizeOptional(endpoint));
-    }
-
-    /**
-     * Returns whether the client CIDR constraint matches.
-     *
-     * @param clientAddress client address, or {@code null}
-     * @return true when the CIDR constraint matches
-     */
-    private boolean clientMatches(final InetAddress clientAddress) {
-        if (clientCidrs.isEmpty()) {
-            return true;
-        }
-        for (final CidrBlock cidr : clientCidrs) {
-            if (cidr.contains(clientAddress)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Returns whether an answer record is applicable to the query type.
-     *
-     * @param question decoded DNS question
-     * @param answer   answer record
-     * @return true when the answer should be returned
-     */
-    private boolean includeAnswer(final DnsQuestion question, final DnsRecord answer) {
-        if (action != Action.FIXED_ADDRESS) {
-            return true;
-        }
-        return question.typeCode() == answer.typeCode()
-                && (question.typeCode() == DnsRecordType.A.code() || question.typeCode() == DnsRecordType.AAAA.code());
     }
 
     /**
@@ -649,6 +606,49 @@ public class DnsPolicyRule {
         if (action == Action.FIXED_ADDRESS && responseCode != DnsResponseCode.NOERROR) {
             throw new ValidateException("DNS fixed IP policy must use NOERROR");
         }
+    }
+
+    /**
+     * Validates a regular-expression policy expression.
+     *
+     * @param expression candidate expression
+     * @return validated expression
+     */
+    private static String validateExpression(final String expression) {
+        if (expression == null || expression.isBlank()) {
+            throw new ValidateException("DNS policy regex must be non-blank");
+        }
+        return expression.trim();
+    }
+
+    /**
+     * Returns whether the view constraint matches.
+     *
+     * @param view selected view name, or {@code null}
+     * @return true when the view constraint matches
+     */
+    private boolean viewMatches(final String view) {
+        return viewName == null || viewName.equals(normalizeOptional(view));
+    }
+
+    /**
+     * Compiles a wildcard DNS name where {@code *} matches exactly one label.
+     *
+     * @param name normalized wildcard DNS name
+     * @return compiled wildcard pattern
+     */
+    private static Pattern wildcardPattern(final String name) {
+        final String body = name.substring(0, name.length() - 1);
+        final StringBuilder expression = new StringBuilder(Symbol.CARET);
+        final String[] labels = DnsName.labels(body);
+        for (final String label : labels) {
+            if (label.contains(Symbol.STAR) && !Symbol.STAR.equals(label)) {
+                throw new ValidateException("DNS wildcard policy only allows * as a full label");
+            }
+            expression.append(Symbol.STAR.equals(label) ? "[^.]+" : Pattern.quote(label)).append("\\.");
+        }
+        expression.append(Symbol.C_DOLLAR);
+        return Pattern.compile(expression.toString());
     }
 
     /**

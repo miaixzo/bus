@@ -205,335 +205,40 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * Creates an adapter from a late-bound optional registry without exposing Micrometer in the caller's signature.
+     * Returns the capabilities supported by this {@code MicrometerProvider}.
      *
-     * @param registry         caller-owned Micrometer registry
-     * @param cardinalityGuard provider-local cardinality scope
-     * @return Micrometer-backed provider
-     * @throws NullPointerException if the registry is {@code null}
-     * @throws ClassCastException   if the object is not a Micrometer registry
+     * @return the supported capabilities
      */
-    public static Provider fromRegistry(Object registry, CardinalityGuard.Scope cardinalityGuard) {
-        Object checked = Objects.requireNonNull(registry, "MeterRegistry must not be null");
-        return new MicrometerProvider(MeterRegistry.class.cast(checked), cardinalityGuard);
+    @Override
+    public ProviderCapabilities capabilities() {
+        return capabilities;
     }
 
     /**
-     * Validates that a descriptor matches an active instrument API.
-     *
-     * @param descriptor descriptor to validate
-     * @param kind       expected instrument kind
-     * @param numberKind expected numeric kind
+     * Closes this {@code MicrometerProvider} and releases any resources it holds.
      */
-    private static void validate(MetricDescriptor descriptor, InstrumentKind kind, NumberKind numberKind) {
-        Objects.requireNonNull(descriptor, "Metric descriptor must not be null");
-        if (descriptor.kind() != kind || descriptor.numberKind() != numberKind) {
-            throw new IllegalArgumentException("Metric descriptor is incompatible with active " + kind + " API");
+    @Override
+    public void close() {
+        if (!closed.compareAndSet(false, true)) {
+            return;
         }
-    }
-
-    /**
-     * Builds the canonical key for one typed active series.
-     *
-     * @param descriptor family descriptor
-     * @param attributes series attributes
-     * @return canonical series key
-     */
-    private static String activeKey(MetricDescriptor descriptor, Attributes attributes) {
-        return MetricFamilyKey.identity(descriptor).logical() + attributes.toString();
-    }
-
-    /**
-     * Builds the legacy canonical key for one tagged series.
-     *
-     * @param name metric name
-     * @param tags metric tags
-     * @return canonical series key
-     */
-    private static String key(String name, Tag[] tags) {
-        return name + Attributes.fromTags(tags).toString();
-    }
-
-    /**
-     * Converts typed attributes to Micrometer tags.
-     *
-     * @param attributes typed attributes
-     * @return Micrometer tags
-     */
-    private static Tags tags(Attributes attributes) {
-        List<io.micrometer.core.instrument.Tag> tags = attributes.values().stream().map(
-                value -> io.micrometer.core.instrument.Tag.of(value.descriptor().key(), String.valueOf(value.value())))
-                .toList();
-        return Tags.of(tags);
-    }
-
-    /**
-     * Converts an empty base unit to Micrometer's absent-unit representation.
-     *
-     * @param value descriptor unit
-     * @return unit value, or {@code null} when empty
-     */
-    private static String emptyToNull(String value) {
-        return value.isEmpty() ? null : value;
-    }
-
-    /**
-     * Detects an optional no-argument scrape method without linking an exporter module.
-     *
-     * @param registry caller-owned registry
-     * @return scrape capability when the registry exposes it
-     */
-    private static Optional<ScrapeSupport> scrapeCapability(MeterRegistry registry) {
-        try {
-            Method method = registry.getClass().getMethod("scrape");
-            if (method.getParameterCount() != 0 || method.getReturnType() != String.class
-                    || !method.trySetAccessible()) {
-                return Optional.empty();
-            }
-            return Optional.of(new ScrapeSupport() {
-
-                /**
-                 * Renders the current metrics in a provider-specific text format.
-                 *
-                 * @return the rendered metrics
-                 */
-                @Override
-                public String scrape() {
-                    try {
-                        return (String) method.invoke(registry);
-                    } catch (IllegalAccessException | InvocationTargetException exception) {
-                        throw new IllegalStateException("Micrometer registry scrape failed", exception);
-                    }
-                }
-
-                /**
-                 * Returns the content type of the rendered metrics.
-                 *
-                 * @return the content type
-                 */
-                @Override
-                public String contentType() {
-                    return Builder.PROMETHEUS_CONTENT_TYPE;
-                }
-
-            });
-        } catch (NoSuchMethodException exception) {
-            return Optional.empty();
-        }
-    }
-
-    /**
-     * Adapts a Micrometer timer to the Bus timer contract.
-     *
-     * @param name  metric name
-     * @param tags  metric tags
-     * @param meter Micrometer timer
-     * @return Bus timer adapter
-     */
-    private static Timer timerAdapter(String name, Tag[] tags, io.micrometer.core.instrument.Timer meter) {
-        NativeTimer mirror = new NativeTimer(name, tags);
-        return new Timer() {
-
-            /**
-             * Starts a new timing sample.
-             *
-             * @return the started sample
-             */
-            @Override
-            public Sample start() {
-                long start = System.nanoTime();
-                return () -> {
-                    long duration = System.nanoTime() - start;
-                    record(duration, TimeUnit.NANOSECONDS);
-                    return duration;
-                };
-            }
-
-            /**
-             * Records the given amount.
-             *
-             * @param amount the recorded amount
-             * @param unit   the time unit
-             */
-            @Override
-            public void record(long amount, TimeUnit unit) {
-                if (amount < 0) {
-                    throw new IllegalArgumentException("Timer amount must be non-negative");
-                }
-                Objects.requireNonNull(unit, "Timer unit must not be null");
-                meter.record(amount, unit);
-                mirror.record(amount, unit);
-            }
-
-            /**
-             * Returns the number of recorded events.
-             *
-             * @return the number of recorded events
-             */
-            @Override
-            public long count() {
-                return mirror.count();
-            }
-
-            /**
-             * Returns the total recorded time in the given time unit.
-             *
-             * @param unit the time unit
-             * @return the total recorded time
-             */
-            @Override
-            public double totalTime(TimeUnit unit) {
-                return mirror.totalTime(unit);
-            }
-
-            /**
-             * Returns the maximum recorded amount in the given time unit.
-             *
-             * @param unit the time unit
-             * @return the maximum recorded amount
-             */
-            @Override
-            public double max(TimeUnit unit) {
-                return mirror.max(unit);
-            }
-
-            /**
-             * Returns the requested percentile of the recorded amounts in the given time unit.
-             *
-             * @param percentile the percentile to compute
-             * @param unit       the time unit
-             * @return the requested percentile
-             */
-            @Override
-            public double percentile(double percentile, TimeUnit unit) {
-                return mirror.percentile(percentile, unit);
-            }
-
-            /**
-             * Returns the requested percentile of the recorded amounts in the given time unit.
-             *
-             * @param percentile the percentile to compute
-             * @param unit       the time unit
-             * @param window     the time window
-             * @return the requested percentile
-             */
-            @Override
-            public double percentile(double percentile, TimeUnit unit, Window window) {
-                return mirror.percentile(percentile, unit, window);
-            }
-
-            /**
-             * Configures a percentile violation check for this timer.
-             *
-             * @param percentile the percentile to compute
-             * @param threshold  the threshold value
-             * @param unit       the time unit
-             * @param checkEvery the number of samples between checks
-             * @param callback   the consumer notified when a violation is detected
-             * @return this timer for chaining
-             */
-            @Override
-            public Timer onViolation(
-                    double percentile,
-                    long threshold,
-                    TimeUnit unit,
-                    int checkEvery,
-                    ConsumerX<ViolationEvent> callback) {
-                mirror.onViolation(percentile, threshold, unit, checkEvery, callback);
-                return this;
-            }
-
-            /**
-             * Returns a point-in-time snapshot of this timer.
-             *
-             * @return the snapshot
-             */
-            @Override
-            public TimerSnapshot snapshot() {
-                return mirror.snapshot();
-            }
-
-        };
-    }
-
-    /**
-     * Adapts a Micrometer distribution summary to the Bus histogram contract.
-     *
-     * @param name  metric name
-     * @param tags  metric tags
-     * @param meter Micrometer distribution summary
-     * @return Bus histogram adapter
-     */
-    private static Histogram histogramAdapter(String name, Tag[] tags, DistributionSummary meter) {
-        NativeHistogram mirror = new NativeHistogram(name, tags);
-        return new Histogram() {
-
-            /**
-             * Records the given amount.
-             *
-             * @param value the value
-             */
-            @Override
-            public void record(double value) {
-                if (!Double.isFinite(value)) {
-                    throw new IllegalArgumentException("Histogram value must be finite");
-                }
-                meter.record(value);
-                mirror.record(value);
-            }
-
-            /**
-             * Returns the number of recorded events.
-             *
-             * @return the number of recorded events
-             */
-            @Override
-            public long count() {
-                return mirror.count();
-            }
-
-            /**
-             * Returns the total of all recorded amounts.
-             *
-             * @return the total of all recorded amounts
-             */
-            @Override
-            public double totalAmount() {
-                return mirror.totalAmount();
-            }
-
-            /**
-             * Returns the maximum recorded amount.
-             *
-             * @return the maximum recorded amount
-             */
-            @Override
-            public double max() {
-                return mirror.max();
-            }
-
-            /**
-             * Returns the requested percentile of the recorded amounts in the given time unit.
-             *
-             * @param percentile the percentile to compute
-             * @return the requested percentile
-             */
-            @Override
-            public double percentile(double percentile) {
-                return mirror.percentile(percentile);
-            }
-
-            /**
-             * Returns a point-in-time snapshot of this timer.
-             *
-             * @return the snapshot
-             */
-            @Override
-            public TimerSnapshot snapshot() {
-                return mirror.snapshot();
-            }
-
-        };
+        cardinalityGuard.removeViolationListener(cardinalityListener);
+        scheduler.shutdownNow();
+        new ArrayList<>(observables).forEach(ObservableRegistration::close);
+        counters.values().forEach(value -> value.lease().close());
+        gauges.values().stream().filter(LeasedGauge.class::isInstance).map(LeasedGauge.class::cast)
+                .forEach(LeasedGauge::close);
+        timers.values().forEach(value -> value.lease().close());
+        histograms.values().forEach(value -> value.lease().close());
+        new ArrayList<>(ownedMeters).forEach(registry::remove);
+        ownedMeters.clear();
+        counters.clear();
+        meters.clear();
+        ratePairs.clear();
+        gauges.clear();
+        timers.clear();
+        histograms.clear();
+        llmTimers.clear();
     }
 
     /**
@@ -569,6 +274,16 @@ public class MicrometerProvider implements Provider {
             Counter counter = new Counter() {
 
                 /**
+                 * Returns the number of recorded events.
+                 *
+                 * @return the number of recorded events
+                 */
+                @Override
+                public long count() {
+                    return (long) meter.count();
+                }
+
+                /**
                  * Increments this counter by one.
                  */
                 @Override
@@ -589,53 +304,29 @@ public class MicrometerProvider implements Provider {
                     meter.increment(amount);
                 }
 
-                /**
-                 * Returns the number of recorded events.
-                 *
-                 * @return the number of recorded events
-                 */
-                @Override
-                public long count() {
-                    return (long) meter.count();
-                }
-
             };
             return new Created<>(counter, meter);
         });
     }
 
     /**
-     * Returns the meter with the given name and tags, creating it when absent.
+     * Returns the counters known to this {@code MicrometerProvider}.
      *
-     * @param name the metric name
-     * @param tags the metric tags
-     * @return the meter
+     * @return the known counters
      */
     @Override
-    public Meter meter(String name, Tag... tags) {
-        ensureOpen();
-        Tag[] guarded = cardinalityGuard.enforce(name, tags);
-        String key = key(name, guarded);
-        return meters.computeIfAbsent(key, ignored -> {
-            io.micrometer.core.instrument.Counter counter = io.micrometer.core.instrument.Counter.builder(name)
-                    .tags(tags(Attributes.fromTags(guarded))).register(registry);
-            ownedMeters.add(counter);
-            return new MeterAdapter(counter);
-        });
+    public Iterable<Counter> counters() {
+        return counters.values().stream().map(ActiveMetric::instrument).toList();
     }
 
     /**
-     * Returns the success/error rate pair with the given name and tags, creating it when absent.
+     * Returns the diagnostics sink of this {@code MicrometerProvider}.
      *
-     * @param name the metric name
-     * @param tags the metric tags
-     * @return the rate pair
+     * @return the diagnostics sink
      */
     @Override
-    public RatePair ratePair(String name, Tag... tags) {
-        ensureOpen();
-        Tag[] guarded = cardinalityGuard.enforce(name, tags);
-        return ratePairs.computeIfAbsent(key(name, guarded), ignored -> RatePair.create(this, name, guarded));
+    public MetricDiagnostics diagnostics() {
+        return diagnostics;
     }
 
     /**
@@ -681,38 +372,13 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * Returns the timer with the given name and tags, creating it when absent.
+     * Returns the gauges known to this {@code MicrometerProvider}.
      *
-     * @param name the metric name
-     * @param tags the metric tags
-     * @return the timer
+     * @return the known gauges
      */
     @Override
-    public Timer timer(String name, Tag... tags) {
-        Tag[] guarded = cardinalityGuard.enforce(name, tags);
-        Attributes attributes = Attributes.fromTags(guarded);
-        return timer(MetricDescriptor.timer(name, attributes), attributes);
-    }
-
-    /**
-     * Returns the timer with the given name and tags, creating it when absent.
-     *
-     * @param descriptor the metric descriptor
-     * @param attributes the attributes
-     * @return the timer
-     */
-    @Override
-    public Timer timer(MetricDescriptor descriptor, Attributes attributes) {
-        validate(descriptor, InstrumentKind.TIMER, NumberKind.DOUBLE);
-        Attributes guarded = guard(descriptor, attributes);
-        return active(descriptor, guarded, timers, () -> {
-            io.micrometer.core.instrument.Timer meter = io.micrometer.core.instrument.Timer.builder(descriptor.name())
-                    .description(descriptor.description()).tags(tags(guarded)).publishPercentiles(0.5, 0.95, 0.99)
-                    .register(registry);
-            ownedMeters.add(meter);
-            Timer timer = timerAdapter(descriptor.name(), guarded.toTags(), meter);
-            return new Created<>(timer, meter);
-        });
+    public Iterable<Gauge> gauges() {
+        return List.copyOf(gauges.values());
     }
 
     /**
@@ -751,6 +417,16 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
+     * Returns the histograms known to this {@code MicrometerProvider}.
+     *
+     * @return the known histograms
+     */
+    @Override
+    public Iterable<Histogram> histograms() {
+        return histograms.values().stream().map(ActiveMetric::instrument).toList();
+    }
+
+    /**
      * Returns the LLM timer with the given name and tags, creating it when absent.
      *
      * @param name the metric name
@@ -762,6 +438,60 @@ public class MicrometerProvider implements Provider {
         ensureOpen();
         Tag[] guarded = cardinalityGuard.enforce(name, tags);
         return llmTimers.computeIfAbsent(key(name, guarded), ignored -> new NativeLlmTimer(name, guarded, this));
+    }
+
+    /**
+     * Returns the LLM timers known to this {@code MicrometerProvider}.
+     *
+     * @return the known LLM timers
+     */
+    @Override
+    public Iterable<LlmTimer> llmTimers() {
+        return List.copyOf(llmTimers.values());
+    }
+
+    /**
+     * Returns the meter with the given name and tags, creating it when absent.
+     *
+     * @param name the metric name
+     * @param tags the metric tags
+     * @return the meter
+     */
+    @Override
+    public Meter meter(String name, Tag... tags) {
+        ensureOpen();
+        Tag[] guarded = cardinalityGuard.enforce(name, tags);
+        String key = key(name, guarded);
+        return meters.computeIfAbsent(key, ignored -> {
+            io.micrometer.core.instrument.Counter counter = io.micrometer.core.instrument.Counter.builder(name)
+                    .tags(tags(Attributes.fromTags(guarded))).register(registry);
+            ownedMeters.add(counter);
+            return new MeterAdapter(counter);
+        });
+    }
+
+    /**
+     * Returns the meters known to this {@code MicrometerProvider}.
+     *
+     * @return the known meters
+     */
+    @Override
+    public Iterable<Meter> meters() {
+        return List.copyOf(meters.values());
+    }
+
+    /**
+     * Returns the success/error rate pair with the given name and tags, creating it when absent.
+     *
+     * @param name the metric name
+     * @param tags the metric tags
+     * @return the rate pair
+     */
+    @Override
+    public RatePair ratePair(String name, Tag... tags) {
+        ensureOpen();
+        Tag[] guarded = cardinalityGuard.enforce(name, tags);
+        return ratePairs.computeIfAbsent(key(name, guarded), ignored -> RatePair.create(this, name, guarded));
     }
 
     /**
@@ -791,26 +521,6 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * Returns the diagnostics sink of this {@code MicrometerProvider}.
-     *
-     * @return the diagnostics sink
-     */
-    @Override
-    public MetricDiagnostics diagnostics() {
-        return diagnostics;
-    }
-
-    /**
-     * Returns the capabilities supported by this {@code MicrometerProvider}.
-     *
-     * @return the supported capabilities
-     */
-    @Override
-    public ProviderCapabilities capabilities() {
-        return capabilities;
-    }
-
-    /**
      * Returns the SLO tracker of this {@code MicrometerProvider}.
      *
      * @return the SLO tracker
@@ -821,33 +531,38 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * Returns the counters known to this {@code MicrometerProvider}.
+     * Returns the timer with the given name and tags, creating it when absent.
      *
-     * @return the known counters
+     * @param name the metric name
+     * @param tags the metric tags
+     * @return the timer
      */
     @Override
-    public Iterable<Counter> counters() {
-        return counters.values().stream().map(ActiveMetric::instrument).toList();
+    public Timer timer(String name, Tag... tags) {
+        Tag[] guarded = cardinalityGuard.enforce(name, tags);
+        Attributes attributes = Attributes.fromTags(guarded);
+        return timer(MetricDescriptor.timer(name, attributes), attributes);
     }
 
     /**
-     * Returns the meters known to this {@code MicrometerProvider}.
+     * Returns the timer with the given name and tags, creating it when absent.
      *
-     * @return the known meters
+     * @param descriptor the metric descriptor
+     * @param attributes the attributes
+     * @return the timer
      */
     @Override
-    public Iterable<Meter> meters() {
-        return List.copyOf(meters.values());
-    }
-
-    /**
-     * Returns the gauges known to this {@code MicrometerProvider}.
-     *
-     * @return the known gauges
-     */
-    @Override
-    public Iterable<Gauge> gauges() {
-        return List.copyOf(gauges.values());
+    public Timer timer(MetricDescriptor descriptor, Attributes attributes) {
+        validate(descriptor, InstrumentKind.TIMER, NumberKind.DOUBLE);
+        Attributes guarded = guard(descriptor, attributes);
+        return active(descriptor, guarded, timers, () -> {
+            io.micrometer.core.instrument.Timer meter = io.micrometer.core.instrument.Timer.builder(descriptor.name())
+                    .description(descriptor.description()).tags(tags(guarded)).publishPercentiles(0.5, 0.95, 0.99)
+                    .register(registry);
+            ownedMeters.add(meter);
+            Timer timer = timerAdapter(descriptor.name(), guarded.toTags(), meter);
+            return new Created<>(timer, meter);
+        });
     }
 
     /**
@@ -861,50 +576,17 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * Returns the histograms known to this {@code MicrometerProvider}.
+     * Creates an adapter from a late-bound optional registry without exposing Micrometer in the caller's signature.
      *
-     * @return the known histograms
+     * @param registry         caller-owned Micrometer registry
+     * @param cardinalityGuard provider-local cardinality scope
+     * @return Micrometer-backed provider
+     * @throws NullPointerException if the registry is {@code null}
+     * @throws ClassCastException   if the object is not a Micrometer registry
      */
-    @Override
-    public Iterable<Histogram> histograms() {
-        return histograms.values().stream().map(ActiveMetric::instrument).toList();
-    }
-
-    /**
-     * Returns the LLM timers known to this {@code MicrometerProvider}.
-     *
-     * @return the known LLM timers
-     */
-    @Override
-    public Iterable<LlmTimer> llmTimers() {
-        return List.copyOf(llmTimers.values());
-    }
-
-    /**
-     * Closes this {@code MicrometerProvider} and releases any resources it holds.
-     */
-    @Override
-    public void close() {
-        if (!closed.compareAndSet(false, true)) {
-            return;
-        }
-        cardinalityGuard.removeViolationListener(cardinalityListener);
-        scheduler.shutdownNow();
-        new ArrayList<>(observables).forEach(ObservableRegistration::close);
-        counters.values().forEach(value -> value.lease().close());
-        gauges.values().stream().filter(LeasedGauge.class::isInstance).map(LeasedGauge.class::cast)
-                .forEach(LeasedGauge::close);
-        timers.values().forEach(value -> value.lease().close());
-        histograms.values().forEach(value -> value.lease().close());
-        new ArrayList<>(ownedMeters).forEach(registry::remove);
-        ownedMeters.clear();
-        counters.clear();
-        meters.clear();
-        ratePairs.clear();
-        gauges.clear();
-        timers.clear();
-        histograms.clear();
-        llmTimers.clear();
+    public static Provider fromRegistry(Object registry, CardinalityGuard.Scope cardinalityGuard) {
+        Object checked = Objects.requireNonNull(registry, "MeterRegistry must not be null");
+        return new MicrometerProvider(MeterRegistry.class.cast(checked), cardinalityGuard);
     }
 
     /**
@@ -936,6 +618,36 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
+     * Builds the canonical key for one typed active series.
+     *
+     * @param descriptor family descriptor
+     * @param attributes series attributes
+     * @return canonical series key
+     */
+    private static String activeKey(MetricDescriptor descriptor, Attributes attributes) {
+        return MetricFamilyKey.identity(descriptor).logical() + attributes.toString();
+    }
+
+    /**
+     * Converts an empty base unit to Micrometer's absent-unit representation.
+     *
+     * @param value descriptor unit
+     * @return unit value, or {@code null} when empty
+     */
+    private static String emptyToNull(String value) {
+        return value.isEmpty() ? null : value;
+    }
+
+    /**
+     * Ensures that the provider still accepts operations.
+     */
+    private void ensureOpen() {
+        if (closed.get()) {
+            throw new IllegalStateException("Micrometer metrics provider is closed");
+        }
+    }
+
+    /**
      * Validates and cardinality-guards a series attribute set.
      *
      * @param descriptor family descriptor
@@ -950,12 +662,152 @@ public class MicrometerProvider implements Provider {
     }
 
     /**
-     * Ensures that the provider still accepts operations.
+     * Adapts a Micrometer distribution summary to the Bus histogram contract.
+     *
+     * @param name  metric name
+     * @param tags  metric tags
+     * @param meter Micrometer distribution summary
+     * @return Bus histogram adapter
      */
-    private void ensureOpen() {
-        if (closed.get()) {
-            throw new IllegalStateException("Micrometer metrics provider is closed");
+    private static Histogram histogramAdapter(String name, Tag[] tags, DistributionSummary meter) {
+        NativeHistogram mirror = new NativeHistogram(name, tags);
+        return new Histogram() {
+
+            /**
+             * Returns the number of recorded events.
+             *
+             * @return the number of recorded events
+             */
+            @Override
+            public long count() {
+                return mirror.count();
+            }
+
+            /**
+             * Returns the maximum recorded amount.
+             *
+             * @return the maximum recorded amount
+             */
+            @Override
+            public double max() {
+                return mirror.max();
+            }
+
+            /**
+             * Returns the requested percentile of the recorded amounts in the given time unit.
+             *
+             * @param percentile the percentile to compute
+             * @return the requested percentile
+             */
+            @Override
+            public double percentile(double percentile) {
+                return mirror.percentile(percentile);
+            }
+
+            /**
+             * Records the given amount.
+             *
+             * @param value the value
+             */
+            @Override
+            public void record(double value) {
+                if (!Double.isFinite(value)) {
+                    throw new IllegalArgumentException("Histogram value must be finite");
+                }
+                meter.record(value);
+                mirror.record(value);
+            }
+
+            /**
+             * Returns a point-in-time snapshot of this timer.
+             *
+             * @return the snapshot
+             */
+            @Override
+            public TimerSnapshot snapshot() {
+                return mirror.snapshot();
+            }
+
+            /**
+             * Returns the total of all recorded amounts.
+             *
+             * @return the total of all recorded amounts
+             */
+            @Override
+            public double totalAmount() {
+                return mirror.totalAmount();
+            }
+
+        };
+    }
+
+    /**
+     * Builds the legacy canonical key for one tagged series.
+     *
+     * @param name metric name
+     * @param tags metric tags
+     * @return canonical series key
+     */
+    private static String key(String name, Tag[] tags) {
+        return name + Attributes.fromTags(tags).toString();
+    }
+
+    /**
+     * Detects an optional no-argument scrape method without linking an exporter module.
+     *
+     * @param registry caller-owned registry
+     * @return scrape capability when the registry exposes it
+     */
+    private static Optional<ScrapeSupport> scrapeCapability(MeterRegistry registry) {
+        try {
+            Method method = registry.getClass().getMethod("scrape");
+            if (method.getParameterCount() != 0 || method.getReturnType() != String.class
+                    || !method.trySetAccessible()) {
+                return Optional.empty();
+            }
+            return Optional.of(new ScrapeSupport() {
+
+                /**
+                 * Returns the content type of the rendered metrics.
+                 *
+                 * @return the content type
+                 */
+                @Override
+                public String contentType() {
+                    return Builder.PROMETHEUS_CONTENT_TYPE;
+                }
+
+                /**
+                 * Renders the current metrics in a provider-specific text format.
+                 *
+                 * @return the rendered metrics
+                 */
+                @Override
+                public String scrape() {
+                    try {
+                        return (String) method.invoke(registry);
+                    } catch (IllegalAccessException | InvocationTargetException exception) {
+                        throw new IllegalStateException("Micrometer registry scrape failed", exception);
+                    }
+                }
+
+            });
+        } catch (NoSuchMethodException exception) {
+            return Optional.empty();
         }
+    }
+
+    /**
+     * Converts typed attributes to Micrometer tags.
+     *
+     * @param attributes typed attributes
+     * @return Micrometer tags
+     */
+    private static Tags tags(Attributes attributes) {
+        List<io.micrometer.core.instrument.Tag> tags = attributes.values().stream().map(
+                value -> io.micrometer.core.instrument.Tag.of(value.descriptor().key(), String.valueOf(value.value())))
+                .toList();
+        return Tags.of(tags);
     }
 
     /**
@@ -965,6 +817,176 @@ public class MicrometerProvider implements Provider {
         if (!closed.get()) {
             meters.values().forEach(MeterAdapter::tick);
         }
+    }
+
+    /**
+     * Adapts a Micrometer timer to the Bus timer contract.
+     *
+     * @param name  metric name
+     * @param tags  metric tags
+     * @param meter Micrometer timer
+     * @return Bus timer adapter
+     */
+    private static Timer timerAdapter(String name, Tag[] tags, io.micrometer.core.instrument.Timer meter) {
+        NativeTimer mirror = new NativeTimer(name, tags);
+        return new Timer() {
+
+            /**
+             * Returns the number of recorded events.
+             *
+             * @return the number of recorded events
+             */
+            @Override
+            public long count() {
+                return mirror.count();
+            }
+
+            /**
+             * Returns the maximum recorded amount in the given time unit.
+             *
+             * @param unit the time unit
+             * @return the maximum recorded amount
+             */
+            @Override
+            public double max(TimeUnit unit) {
+                return mirror.max(unit);
+            }
+
+            /**
+             * Configures a percentile violation check for this timer.
+             *
+             * @param percentile the percentile to compute
+             * @param threshold  the threshold value
+             * @param unit       the time unit
+             * @param checkEvery the number of samples between checks
+             * @param callback   the consumer notified when a violation is detected
+             * @return this timer for chaining
+             */
+            @Override
+            public Timer onViolation(
+                    double percentile,
+                    long threshold,
+                    TimeUnit unit,
+                    int checkEvery,
+                    ConsumerX<ViolationEvent> callback) {
+                mirror.onViolation(percentile, threshold, unit, checkEvery, callback);
+                return this;
+            }
+
+            /**
+             * Returns the requested percentile of the recorded amounts in the given time unit.
+             *
+             * @param percentile the percentile to compute
+             * @param unit       the time unit
+             * @return the requested percentile
+             */
+            @Override
+            public double percentile(double percentile, TimeUnit unit) {
+                return mirror.percentile(percentile, unit);
+            }
+
+            /**
+             * Returns the requested percentile of the recorded amounts in the given time unit.
+             *
+             * @param percentile the percentile to compute
+             * @param unit       the time unit
+             * @param window     the time window
+             * @return the requested percentile
+             */
+            @Override
+            public double percentile(double percentile, TimeUnit unit, Window window) {
+                return mirror.percentile(percentile, unit, window);
+            }
+
+            /**
+             * Records the given amount.
+             *
+             * @param amount the recorded amount
+             * @param unit   the time unit
+             */
+            @Override
+            public void record(long amount, TimeUnit unit) {
+                if (amount < 0) {
+                    throw new IllegalArgumentException("Timer amount must be non-negative");
+                }
+                Objects.requireNonNull(unit, "Timer unit must not be null");
+                meter.record(amount, unit);
+                mirror.record(amount, unit);
+            }
+
+            /**
+             * Returns a point-in-time snapshot of this timer.
+             *
+             * @return the snapshot
+             */
+            @Override
+            public TimerSnapshot snapshot() {
+                return mirror.snapshot();
+            }
+
+            /**
+             * Starts a new timing sample.
+             *
+             * @return the started sample
+             */
+            @Override
+            public Sample start() {
+                long start = System.nanoTime();
+                return () -> {
+                    long duration = System.nanoTime() - start;
+                    record(duration, TimeUnit.NANOSECONDS);
+                    return duration;
+                };
+            }
+
+            /**
+             * Returns the total recorded time in the given time unit.
+             *
+             * @param unit the time unit
+             * @return the total recorded time
+             */
+            @Override
+            public double totalTime(TimeUnit unit) {
+                return mirror.totalTime(unit);
+            }
+
+        };
+    }
+
+    /**
+     * Validates that a descriptor matches an active instrument API.
+     *
+     * @param descriptor descriptor to validate
+     * @param kind       expected instrument kind
+     * @param numberKind expected numeric kind
+     */
+    private static void validate(MetricDescriptor descriptor, InstrumentKind kind, NumberKind numberKind) {
+        Objects.requireNonNull(descriptor, "Metric descriptor must not be null");
+        if (descriptor.kind() != kind || descriptor.numberKind() != numberKind) {
+            throw new IllegalArgumentException("Metric descriptor is incompatible with active " + kind + " API");
+        }
+    }
+
+    /**
+     * Newly created Bus instrument and its Micrometer meter.
+     *
+     * @param instrument Bus instrument adapter
+     * @param meter      registered Micrometer meter
+     * @param <T>        instrument type
+     */
+    private record Created<T>(T instrument, io.micrometer.core.instrument.Meter meter) {
+    }
+
+    /**
+     * Active instrument, backing meter, and family lease.
+     *
+     * @param instrument Bus instrument adapter
+     * @param meter      registered Micrometer meter
+     * @param lease      family identity lease
+     * @param <T>        instrument type
+     */
+    private record ActiveMetric<T>(T instrument, io.micrometer.core.instrument.Meter meter,
+            MetricFamilyRegistry.Lease lease) {
     }
 
     /**
@@ -992,6 +1014,36 @@ public class MicrometerProvider implements Provider {
         }
 
         /**
+         * Returns the number of recorded events.
+         *
+         * @return the number of recorded events
+         */
+        @Override
+        public long count() {
+            return rates.count();
+        }
+
+        /**
+         * Returns the fifteen-minute exponentially weighted moving average rate.
+         *
+         * @return the fifteen-minute rate
+         */
+        @Override
+        public double fifteenMinuteRate() {
+            return rates.fifteenMinuteRate();
+        }
+
+        /**
+         * Returns the five-minute exponentially weighted moving average rate.
+         *
+         * @return the five-minute rate
+         */
+        @Override
+        public double fiveMinuteRate() {
+            return rates.fiveMinuteRate();
+        }
+
+        /**
          * Increments this {@code MeterAdapter} by one.
          */
         @Override
@@ -1014,13 +1066,13 @@ public class MicrometerProvider implements Provider {
         }
 
         /**
-         * Returns the number of recorded events.
+         * Returns the mean rate since this meter was created.
          *
-         * @return the number of recorded events
+         * @return the mean rate
          */
         @Override
-        public long count() {
-            return rates.count();
+        public double meanRate() {
+            return rates.meanRate();
         }
 
         /**
@@ -1034,64 +1086,12 @@ public class MicrometerProvider implements Provider {
         }
 
         /**
-         * Returns the five-minute exponentially weighted moving average rate.
-         *
-         * @return the five-minute rate
-         */
-        @Override
-        public double fiveMinuteRate() {
-            return rates.fiveMinuteRate();
-        }
-
-        /**
-         * Returns the fifteen-minute exponentially weighted moving average rate.
-         *
-         * @return the fifteen-minute rate
-         */
-        @Override
-        public double fifteenMinuteRate() {
-            return rates.fifteenMinuteRate();
-        }
-
-        /**
-         * Returns the mean rate since this meter was created.
-         *
-         * @return the mean rate
-         */
-        @Override
-        public double meanRate() {
-            return rates.meanRate();
-        }
-
-        /**
          * Advances the EWMA windows by one five-second interval.
          */
         private void tick() {
             rates.tick();
         }
 
-    }
-
-    /**
-     * Newly created Bus instrument and its Micrometer meter.
-     *
-     * @param instrument Bus instrument adapter
-     * @param meter      registered Micrometer meter
-     * @param <T>        instrument type
-     */
-    private record Created<T>(T instrument, io.micrometer.core.instrument.Meter meter) {
-    }
-
-    /**
-     * Active instrument, backing meter, and family lease.
-     *
-     * @param instrument Bus instrument adapter
-     * @param meter      registered Micrometer meter
-     * @param lease      family identity lease
-     * @param <T>        instrument type
-     */
-    private record ActiveMetric<T>(T instrument, io.micrometer.core.instrument.Meter meter,
-            MetricFamilyRegistry.Lease lease) {
     }
 
     /**
@@ -1199,6 +1199,21 @@ public class MicrometerProvider implements Provider {
         }
 
         /**
+         * Closes this {@code ObservableRegistration} and releases any resources it holds.
+         */
+        @Override
+        public void close() {
+            if (registrationClosed.compareAndSet(false, true)) {
+                observables.remove(this);
+                meters.forEach(meter -> {
+                    registry.remove(meter);
+                    ownedMeters.remove(meter);
+                });
+                lease.close();
+            }
+        }
+
+        /**
          * Seeds resource identities and registers the corresponding Micrometer meters.
          */
         private void initialize() {
@@ -1222,14 +1237,15 @@ public class MicrometerProvider implements Provider {
         }
 
         /**
-         * Refreshes and returns one seeded resource value.
+         * Invokes the callback into a fresh measurement buffer.
          *
-         * @param attributes seeded resource attributes
-         * @return most recently observed value
+         * @param allowed allowed resource identities, or {@code null} while seeding
+         * @return populated measurement buffer
          */
-        private double value(Attributes attributes) {
-            refresh();
-            return values.getOrDefault(attributes, 0.0);
+        private Measurement observe(Set<Attributes> allowed) {
+            Measurement measurement = new Measurement(descriptor, allowed);
+            callback.observe(measurement);
+            return measurement;
         }
 
         /**
@@ -1250,30 +1266,14 @@ public class MicrometerProvider implements Provider {
         }
 
         /**
-         * Invokes the callback into a fresh measurement buffer.
+         * Refreshes and returns one seeded resource value.
          *
-         * @param allowed allowed resource identities, or {@code null} while seeding
-         * @return populated measurement buffer
+         * @param attributes seeded resource attributes
+         * @return most recently observed value
          */
-        private Measurement observe(Set<Attributes> allowed) {
-            Measurement measurement = new Measurement(descriptor, allowed);
-            callback.observe(measurement);
-            return measurement;
-        }
-
-        /**
-         * Closes this {@code ObservableRegistration} and releases any resources it holds.
-         */
-        @Override
-        public void close() {
-            if (registrationClosed.compareAndSet(false, true)) {
-                observables.remove(this);
-                meters.forEach(meter -> {
-                    registry.remove(meter);
-                    ownedMeters.remove(meter);
-                });
-                lease.close();
-            }
+        private double value(Attributes attributes) {
+            refresh();
+            return values.getOrDefault(attributes, 0.0);
         }
 
     }
@@ -1310,6 +1310,21 @@ public class MicrometerProvider implements Provider {
         }
 
         /**
+         * Records the given double value.
+         *
+         * @param value      the value
+         * @param attributes the attributes
+         */
+        @Override
+        public void recordDouble(double value, Attributes attributes) {
+            if (descriptor.numberKind() != NumberKind.DOUBLE || !Double.isFinite(value)) {
+                diagnostics.collectionError("micrometer", "invalid_double");
+                return;
+            }
+            record(attributes, value);
+        }
+
+        /**
          * Records the given long value.
          *
          * @param value      the value
@@ -1323,21 +1338,6 @@ public class MicrometerProvider implements Provider {
             }
             if (Math.abs((double) value) > MAX_EXACT_DOUBLE_INTEGER) {
                 diagnostics.precisionLoss("micrometer", descriptor.name());
-            }
-            record(attributes, value);
-        }
-
-        /**
-         * Records the given double value.
-         *
-         * @param value      the value
-         * @param attributes the attributes
-         */
-        @Override
-        public void recordDouble(double value, Attributes attributes) {
-            if (descriptor.numberKind() != NumberKind.DOUBLE || !Double.isFinite(value)) {
-                diagnostics.collectionError("micrometer", "invalid_double");
-                return;
             }
             record(attributes, value);
         }

@@ -96,59 +96,6 @@ public abstract class AbstractSqlHandler {
     }
 
     /**
-     * Checks if a `SqlParser` annotation is present for the given {@link MetaObject}.
-     *
-     * @param metaObject The meta-object containing the mapped statement.
-     * @return {@code true} if a `SqlParser` annotation is present, {@code false} otherwise.
-     */
-    protected static boolean getSqlParserInfo(MetaObject metaObject) {
-        String id = getMappedStatement(metaObject).getId();
-        Boolean value = SQL_PARSER_CACHE.get(id);
-        if (null != value) {
-            return value;
-        }
-        String mapperName = id.substring(0, id.lastIndexOf(Symbol.DOT));
-        return SQL_PARSER_CACHE.getOrDefault(mapperName, false);
-    }
-
-    /**
-     * Gets the {@link MappedStatement} from the specified {@link MetaObject}.
-     *
-     * @param metaObject The meta-object containing the mapped statement.
-     * @return The {@link MappedStatement} object.
-     */
-    protected static MappedStatement getMappedStatement(MetaObject metaObject) {
-        return (MappedStatement) metaObject.getValue(DELEGATE_MAPPEDSTATEMENT);
-    }
-
-    /**
-     * Gets the {@link MappedStatement} from a property path within the specified {@link MetaObject}.
-     *
-     * @param metaObject The meta-object containing the mapped statement.
-     * @param property   The property path.
-     * @return The {@link MappedStatement} object.
-     */
-    protected static MappedStatement getMappedStatement(MetaObject metaObject, String property) {
-        return (MappedStatement) metaObject.getValue(property);
-    }
-
-    /**
-     * Gets the real target object by unwrapping multiple layers of proxies.
-     *
-     * @param <T>    The type of the target object.
-     * @param target The proxy object.
-     * @return The real target object.
-     */
-    protected static <T> T realTarget(Object target) {
-        if (Proxy.isProxyClass(target.getClass())) {
-            Plugin plugin = (Plugin) Proxy.getInvocationHandler(target);
-            MetaObject metaObject = getMetaObject(plugin);
-            return realTarget(metaObject.getValue("target"));
-        }
-        return (T) target;
-    }
-
-    /**
      * Gets the metadata information for an object.
      *
      * @param object The target object.
@@ -160,16 +107,6 @@ public abstract class AbstractSqlHandler {
                 SystemMetaObject.DEFAULT_OBJECT_FACTORY,
                 SystemMetaObject.DEFAULT_OBJECT_WRAPPER_FACTORY,
                 DEFAULT_REFLECTOR_FACTORY);
-    }
-
-    /**
-     * Sets additional parameters for a {@link BoundSql} object.
-     *
-     * @param boundSql             The bound SQL object.
-     * @param additionalParameters A map of additional parameters.
-     */
-    public static void setAdditionalParameter(BoundSql boundSql, Map<String, Object> additionalParameters) {
-        additionalParameters.forEach(boundSql::setAdditionalParameter);
     }
 
     /**
@@ -195,32 +132,13 @@ public abstract class AbstractSqlHandler {
     }
 
     /**
-     * Modifies the SQL in a {@link BoundSql} object using reflection.
+     * Sets additional parameters for a {@link BoundSql} object.
      *
-     * <p>
-     * This method uses reflection to directly modify the {@code sql} field in the BoundSql object, which is a private
-     * field. This is useful for interceptors that need to modify SQL at runtime.
-     * </p>
-     *
-     * @param boundSql  The BoundSql object to modify.
-     * @param actualSql The actual SQL string to set.
-     * @return {@code true} if the modification was successful, {@code false} otherwise.
+     * @param boundSql             The bound SQL object.
+     * @param additionalParameters A map of additional parameters.
      */
-    protected static boolean setBoundSql(BoundSql boundSql, String actualSql) {
-        try {
-            FieldKit.setFieldValue(boundSql, "sql", actualSql);
-            return true;
-        } catch (Exception e) {
-            FAILURES.failed(Errors.Type.EXECUTION_FAILURE, e);
-            Logger.warn(
-                    false,
-                    "Mapper",
-                    e,
-                    "Mapper operation failed: provider={}, exception={}",
-                    "AbstractSqlHandler",
-                    e.getClass().getSimpleName());
-            return false;
-        }
+    public static void setAdditionalParameter(BoundSql boundSql, Map<String, Object> additionalParameters) {
+        additionalParameters.forEach(boundSql::setAdditionalParameter);
     }
 
     /**
@@ -243,6 +161,43 @@ public abstract class AbstractSqlHandler {
     protected String getDatasourceKey() {
         String key = datasourceKeyProvider == null ? null : datasourceKeyProvider.get();
         return StringKit.isEmpty(key) ? Normal.DEFAULT : key;
+    }
+
+    /**
+     * Gets the {@link MappedStatement} from the specified {@link MetaObject}.
+     *
+     * @param metaObject The meta-object containing the mapped statement.
+     * @return The {@link MappedStatement} object.
+     */
+    protected static MappedStatement getMappedStatement(MetaObject metaObject) {
+        return (MappedStatement) metaObject.getValue(DELEGATE_MAPPEDSTATEMENT);
+    }
+
+    /**
+     * Gets the {@link MappedStatement} from a property path within the specified {@link MetaObject}.
+     *
+     * @param metaObject The meta-object containing the mapped statement.
+     * @param property   The property path.
+     * @return The {@link MappedStatement} object.
+     */
+    protected static MappedStatement getMappedStatement(MetaObject metaObject, String property) {
+        return (MappedStatement) metaObject.getValue(property);
+    }
+
+    /**
+     * Checks if a `SqlParser` annotation is present for the given {@link MetaObject}.
+     *
+     * @param metaObject The meta-object containing the mapped statement.
+     * @return {@code true} if a `SqlParser` annotation is present, {@code false} otherwise.
+     */
+    protected static boolean getSqlParserInfo(MetaObject metaObject) {
+        String id = getMappedStatement(metaObject).getId();
+        Boolean value = SQL_PARSER_CACHE.get(id);
+        if (null != value) {
+            return value;
+        }
+        String mapperName = id.substring(0, id.lastIndexOf(Symbol.DOT));
+        return SQL_PARSER_CACHE.getOrDefault(mapperName, false);
     }
 
     /**
@@ -274,6 +229,51 @@ public abstract class AbstractSqlHandler {
      */
     protected void putSqlRewrite(MappedStatement ms, String sql, Consumer<BoundSql> bindings) {
         SqlRewriteContext.put(ms.getId(), sql, bindings);
+    }
+
+    /**
+     * Gets the real target object by unwrapping multiple layers of proxies.
+     *
+     * @param <T>    The type of the target object.
+     * @param target The proxy object.
+     * @return The real target object.
+     */
+    protected static <T> T realTarget(Object target) {
+        if (Proxy.isProxyClass(target.getClass())) {
+            Plugin plugin = (Plugin) Proxy.getInvocationHandler(target);
+            MetaObject metaObject = getMetaObject(plugin);
+            return realTarget(metaObject.getValue("target"));
+        }
+        return (T) target;
+    }
+
+    /**
+     * Modifies the SQL in a {@link BoundSql} object using reflection.
+     *
+     * <p>
+     * This method uses reflection to directly modify the {@code sql} field in the BoundSql object, which is a private
+     * field. This is useful for interceptors that need to modify SQL at runtime.
+     * </p>
+     *
+     * @param boundSql  The BoundSql object to modify.
+     * @param actualSql The actual SQL string to set.
+     * @return {@code true} if the modification was successful, {@code false} otherwise.
+     */
+    protected static boolean setBoundSql(BoundSql boundSql, String actualSql) {
+        try {
+            FieldKit.setFieldValue(boundSql, "sql", actualSql);
+            return true;
+        } catch (Exception e) {
+            FAILURES.failed(Errors.Type.EXECUTION_FAILURE, e);
+            Logger.warn(
+                    false,
+                    "Mapper",
+                    e,
+                    "Mapper operation failed: provider={}, exception={}",
+                    "AbstractSqlHandler",
+                    e.getClass().getSimpleName());
+            return false;
+        }
     }
 
 }

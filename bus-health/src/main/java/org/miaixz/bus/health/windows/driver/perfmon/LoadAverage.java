@@ -72,16 +72,6 @@ public class LoadAverage {
     }
 
     /**
-     * Handles the stop daemon operation.
-     */
-    public static synchronized void stopDaemon() {
-        if (loadAvgThread != null) {
-            loadAvgThread.interrupt();
-            loadAvgThread = null;
-        }
-    }
-
-    /**
      * Handles the start daemon operation.
      */
     public static synchronized void startDaemon() {
@@ -158,6 +148,16 @@ public class LoadAverage {
         };
         loadAvgThread.setDaemon(true);
         loadAvgThread.start();
+    }
+
+    /**
+     * Handles the stop daemon operation.
+     */
+    public static synchronized void stopDaemon() {
+        if (loadAvgThread != null) {
+            loadAvgThread.interrupt();
+            loadAvgThread = null;
+        }
     }
 
     /**

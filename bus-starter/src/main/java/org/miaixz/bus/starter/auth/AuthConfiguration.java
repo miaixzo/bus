@@ -140,102 +140,6 @@ public class AuthConfiguration {
     }
 
     /**
-     * Creates the context-owned executor used by authentication cache and Runtime operations.
-     * <p>
-     * Applications may replace it with an {@link Executor} bean named {@code authExecutor}.
-     * </p>
-     *
-     * @return context-owned authentication executor
-     */
-    @Bean(name = "authExecutor", destroyMethod = "shutdown")
-    @ConditionalOnMissingBean(name = "authExecutor")
-    @Conditional(GuardCondition.Auth.class)
-    @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
-    public ExecutorService authExecutor() {
-        return Executors.newVirtualThreadPerTaskExecutor();
-    }
-
-    /**
-     * Discovers and freezes protocol and Vendor Source registrations exactly once.
-     *
-     * @return immutable Source aggregate
-     */
-    @Bean
-    @ConditionalOnMissingBean(SourceAggregate.class)
-    @Conditional(GuardCondition.Auth.class)
-    @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
-    public SourceAggregate authSources() {
-        return SourceSuite.load().freeze();
-    }
-
-    /**
-     * Binds the registered vendor clients when the default authentication service needs them.
-     *
-     * @param bindings application property resolver
-     * @param sources  shared immutable Source aggregate
-     * @return validated clients and their cache deployment identifier
-     */
-    @Bean
-    @Lazy
-    @ConditionalOnMissingBean(AuthProperties.Clients.class)
-    @Conditional(GuardCondition.Auth.class)
-    @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
-    AuthProperties.Clients authClients(EnvironmentResolver bindings, SourceAggregate sources) {
-        return new AuthProperties.Clients(bindings, sources.vendorModule().locator());
-    }
-
-    /**
-     * Creates the Spring facade over the shared Source aggregate and authentication infrastructure.
-     *
-     * @param clients  validated settings for the registered vendors
-     * @param cache    atomic authentication cache
-     * @param executor authentication Runtime executor
-     * @param sources  shared immutable Source aggregate
-     * @return configured authentication service
-     */
-    @Bean
-    @ConditionalOnMissingBean(AuthService.class)
-    @Conditional(GuardCondition.Auth.class)
-    @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
-    public AuthService authService(
-            AuthProperties.Clients clients,
-            @Qualifier("authCache") CacheX<String, Object> cache,
-            @Qualifier("authExecutor") Executor executor,
-            SourceAggregate sources) {
-        return new AuthService(clients, cache, executor, sources);
-    }
-
-    /**
-     * Creates one reusable HS256 JWT service when exact String key material is configured.
-     * <p>
-     * The service derives its key once during context initialization. Compatibility policy accepts every non-empty
-     * String and warns for values shorter than 32 UTF-8 bytes; strict policy rejects those values. Neither path logs
-     * secret or derived key material.
-     * </p>
-     *
-     * @return configured immutable JWT service
-     */
-    @Bean
-    @ConditionalOnMissingBean(JwtService.class)
-    @Conditional({ JwtSecretCondition.class, GuardCondition.Auth.class })
-    @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
-    public JwtService jwtService() {
-        final AuthProperties.Jwt jwt = Assert.notNull(properties.getJwt(), "JWT settings must not be null");
-        final String secret = Assert.notEmpty(jwt.secret(), "JWT String secret must not be empty");
-        final int secretBytes = secret.getBytes(Charset.UTF_8).length;
-        if (secretBytes < 32) {
-            if (AuthProperties.SecretPolicy.STRICT == jwt.secretPolicy()) {
-                throw new ValidateException("Strict JWT String secret must contain at least 32 UTF-8 bytes");
-            }
-            Logger.warn(
-                    false,
-                    "Starter",
-                    "Configured JWT String secret contains fewer than 32 UTF-8 bytes; compatibility mode accepts it but cannot add entropy");
-        }
-        return JwtService.hs256(secret);
-    }
-
-    /**
      * Creates the atomic cache used by authentication security-state flows.
      * <p>
      * {@code bus.auth.cache.type} may select {@code memory}, {@code redis}, or {@code redis-cluster}. When absent, the
@@ -257,59 +161,19 @@ public class AuthConfiguration {
     }
 
     /**
-     * Supplies the default local key provider for the configured service identity directions.
-     *
-     * @return service identity key provider
-     */
-    @Bean
-    @Lazy
-    @ConditionalOnMissingBean(ServiceKeyProvider.class)
-    public ServiceKeyProvider authGuardKeyProvider() {
-        return properties.getGuard().keyProvider();
-    }
-
-    /**
-     * Supplies the default HS256 service token implementation.
-     *
-     * @return service token cryptographic provider
-     */
-    @Bean
-    @ConditionalOnMissingBean(ServiceTokenProvider.class)
-    public ServiceTokenProvider authGuardTokenProvider() {
-        return new Hs256TokenProvider();
-    }
-
-    /**
-     * Exposes transport decisions from the already normalized authentication settings.
-     *
+     * Creates the context-owned executor used by authentication cache and Runtime operations.
      * <p>
-     * Checks the local factory definitions before creating either client. An AOT application must regenerate its
-     * definitions when the effective client condition changes. An unrelated application bean named client does not
-     * satisfy the Fabric condition.
+     * Applications may replace it with an {@link Executor} bean named {@code authExecutor}.
+     * </p>
      *
-     * @param environment application environment for the context binding switch
-     * @param definitions local bean definitions available without instantiating either client
-     * @return effective transport settings
-     * @throws IllegalStateException    if the client definitions disagree with the effective transport settings
-     * @throws IllegalArgumentException if delegation is configured without web context binding
+     * @return context-owned authentication executor
      */
-    @Bean
-    @Lazy(false)
-    AuthProperties.Transport authTransport(Environment environment, ConfigurableListableBeanFactory definitions) {
-        var transport = properties.getTransport();
-        boolean fabric = definitions.containsBeanDefinition("client") && definitions.getBeanDefinition("authTransport")
-                .getFactoryBeanName().equals(definitions.getBeanDefinition("client").getFactoryBeanName());
-        boolean gateway = definitions.containsBeanDefinition("vortexIdentityGuard");
-        if (fabric != transport.gatewayClient()
-                || gateway && definitions.containsBeanDefinition("cortexGatewayWebClient") != fabric) {
-            throw new IllegalStateException(
-                    "Gateway client definitions do not match the effective authentication settings");
-        }
-        if (transport.identitySource() != null && !environment
-                .getProperty(GeniusBuilder.CONTEXT_WEB + Symbol.DOT + Normal.ENABLED, Boolean.class, true)) {
-            throw new IllegalArgumentException("Identity delegation requires web context binding");
-        }
-        return transport;
+    @Bean(name = "authExecutor", destroyMethod = "shutdown")
+    @ConditionalOnMissingBean(name = "authExecutor")
+    @Conditional(GuardCondition.Auth.class)
+    @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
+    public ExecutorService authExecutor() {
+        return Executors.newVirtualThreadPerTaskExecutor();
     }
 
     /**
@@ -344,6 +208,142 @@ public class AuthConfiguration {
         var config = properties.getGuard();
         var source = config.inboundEnabled() || config.outboundEnabled() ? keys.getObject() : config.keyProvider();
         return config.identity(source, tokens, issuer::get, properties.isGuardAvailable(), local::get);
+    }
+
+    /**
+     * Supplies the default local key provider for the configured service identity directions.
+     *
+     * @return service identity key provider
+     */
+    @Bean
+    @Lazy
+    @ConditionalOnMissingBean(ServiceKeyProvider.class)
+    public ServiceKeyProvider authGuardKeyProvider() {
+        return properties.getGuard().keyProvider();
+    }
+
+    /**
+     * Supplies the default HS256 service token implementation.
+     *
+     * @return service token cryptographic provider
+     */
+    @Bean
+    @ConditionalOnMissingBean(ServiceTokenProvider.class)
+    public ServiceTokenProvider authGuardTokenProvider() {
+        return new Hs256TokenProvider();
+    }
+
+    /**
+     * Creates the Spring facade over the shared Source aggregate and authentication infrastructure.
+     *
+     * @param clients  validated settings for the registered vendors
+     * @param cache    atomic authentication cache
+     * @param executor authentication Runtime executor
+     * @param sources  shared immutable Source aggregate
+     * @return configured authentication service
+     */
+    @Bean
+    @ConditionalOnMissingBean(AuthService.class)
+    @Conditional(GuardCondition.Auth.class)
+    @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
+    public AuthService authService(
+            AuthProperties.Clients clients,
+            @Qualifier("authCache") CacheX<String, Object> cache,
+            @Qualifier("authExecutor") Executor executor,
+            SourceAggregate sources) {
+        return new AuthService(clients, cache, executor, sources);
+    }
+
+    /**
+     * Discovers and freezes protocol and Vendor Source registrations exactly once.
+     *
+     * @return immutable Source aggregate
+     */
+    @Bean
+    @ConditionalOnMissingBean(SourceAggregate.class)
+    @Conditional(GuardCondition.Auth.class)
+    @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
+    public SourceAggregate authSources() {
+        return SourceSuite.load().freeze();
+    }
+
+    /**
+     * Creates one reusable HS256 JWT service when exact String key material is configured.
+     * <p>
+     * The service derives its key once during context initialization. Compatibility policy accepts every non-empty
+     * String and warns for values shorter than 32 UTF-8 bytes; strict policy rejects those values. Neither path logs
+     * secret or derived key material.
+     * </p>
+     *
+     * @return configured immutable JWT service
+     */
+    @Bean
+    @ConditionalOnMissingBean(JwtService.class)
+    @Conditional({ JwtSecretCondition.class, GuardCondition.Auth.class })
+    @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
+    public JwtService jwtService() {
+        final AuthProperties.Jwt jwt = Assert.notNull(properties.getJwt(), "JWT settings must not be null");
+        final String secret = Assert.notEmpty(jwt.secret(), "JWT String secret must not be empty");
+        final int secretBytes = secret.getBytes(Charset.UTF_8).length;
+        if (secretBytes < 32) {
+            if (AuthProperties.SecretPolicy.STRICT == jwt.secretPolicy()) {
+                throw new ValidateException("Strict JWT String secret must contain at least 32 UTF-8 bytes");
+            }
+            Logger.warn(
+                    false,
+                    "Starter",
+                    "Configured JWT String secret contains fewer than 32 UTF-8 bytes; compatibility mode accepts it but cannot add entropy");
+        }
+        return JwtService.hs256(secret);
+    }
+
+    /**
+     * Binds the registered vendor clients when the default authentication service needs them.
+     *
+     * @param bindings application property resolver
+     * @param sources  shared immutable Source aggregate
+     * @return validated clients and their cache deployment identifier
+     */
+    @Bean
+    @Lazy
+    @ConditionalOnMissingBean(AuthProperties.Clients.class)
+    @Conditional(GuardCondition.Auth.class)
+    @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
+    AuthProperties.Clients authClients(EnvironmentResolver bindings, SourceAggregate sources) {
+        return new AuthProperties.Clients(bindings, sources.vendorModule().locator());
+    }
+
+    /**
+     * Exposes transport decisions from the already normalized authentication settings.
+     *
+     * <p>
+     * Checks the local factory definitions before creating either client. An AOT application must regenerate its
+     * definitions when the effective client condition changes. An unrelated application bean named client does not
+     * satisfy the Fabric condition.
+     *
+     * @param environment application environment for the context binding switch
+     * @param definitions local bean definitions available without instantiating either client
+     * @return effective transport settings
+     * @throws IllegalStateException    if the client definitions disagree with the effective transport settings
+     * @throws IllegalArgumentException if delegation is configured without web context binding
+     */
+    @Bean
+    @Lazy(false)
+    AuthProperties.Transport authTransport(Environment environment, ConfigurableListableBeanFactory definitions) {
+        var transport = properties.getTransport();
+        boolean fabric = definitions.containsBeanDefinition("client") && definitions.getBeanDefinition("authTransport")
+                .getFactoryBeanName().equals(definitions.getBeanDefinition("client").getFactoryBeanName());
+        boolean gateway = definitions.containsBeanDefinition("vortexIdentityGuard");
+        if (fabric != transport.gatewayClient()
+                || gateway && definitions.containsBeanDefinition("cortexGatewayWebClient") != fabric) {
+            throw new IllegalStateException(
+                    "Gateway client definitions do not match the effective authentication settings");
+        }
+        if (transport.identitySource() != null && !environment
+                .getProperty(GeniusBuilder.CONTEXT_WEB + Symbol.DOT + Normal.ENABLED, Boolean.class, true)) {
+            throw new IllegalArgumentException("Identity delegation requires web context binding");
+        }
+        return transport;
     }
 
     /**
@@ -403,17 +403,37 @@ public class AuthConfiguration {
     }
 
     /**
-     * Replaces reserved service identity headers on a copy of the supplied Fabric headers.
+     * Creates the single downstream identity resolver.
      *
-     * @param identity shared service identity evaluator
-     * @param source   original request headers
-     * @param token    issued token or {@code null} to clear the reserved headers
-     * @return request headers with the effective service identity
+     * @param identity application evaluator
+     * @param settings effective service policy
+     * @return resolver shared by both web stacks
      */
-    private static Headers serviceHeaders(GuardEvaluator identity, Headers source, String token) {
-        var headers = source.newBuilder();
-        identity.forwardHeaders(null, token, source.asMap().keySet(), headers::remove, headers::set);
-        return headers.build();
+    @Bean
+    @Conditional(GuardCondition.Downstream.class)
+    ContextResolver contextResolver(GuardEvaluator identity, ServiceSettings settings) {
+        return new ContextResolver(identity, settings);
+    }
+
+    /**
+     * Derives the downstream mode from the unique application evaluator.
+     *
+     * @param identity   framework evaluator
+     * @param identities evaluator candidates including ancestors
+     * @param transport  normalized transport switches
+     * @return shared settings for both web stacks
+     */
+    @Bean
+    @Lazy(false)
+    @Conditional(GuardCondition.Downstream.class)
+    ServiceSettings serviceSettings(
+            @Qualifier("authGuardEvaluator") GuardEvaluator identity,
+            ObjectProvider<GuardEvaluator> identities,
+            AuthProperties.Transport transport) {
+        GuardCondition.unique(identity, identities);
+        var mode = !properties.isGuardAvailable() ? ServiceMode.DISABLED
+                : transport.active(identity) ? ServiceMode.ACTIVE : ServiceMode.INACTIVE;
+        return new ServiceSettings(mode, transport.identitySource());
     }
 
     /**
@@ -430,52 +450,17 @@ public class AuthConfiguration {
     }
 
     /**
-     * Activates the optional JWT bean whenever the secret property is present, including values such as {@code false}
-     * or whitespace that generic boolean-oriented property conditions would misinterpret.
+     * Replaces reserved service identity headers on a copy of the supplied Fabric headers.
+     *
+     * @param identity shared service identity evaluator
+     * @param source   original request headers
+     * @param token    issued token or {@code null} to clear the reserved headers
+     * @return request headers with the effective service identity
      */
-    static final class JwtSecretCondition implements Condition {
-
-        /**
-         * Creates the condition used to decide whether to register the optional JWT service.
-         */
-        JwtSecretCondition() {
-            // No initialization required.
-        }
-
-        /**
-         * Returns whether Spring contains an explicit JWT secret property.
-         *
-         * @param context  current condition context
-         * @param metadata annotated component metadata
-         * @return {@code true} when the property is present
-         */
-        @Override
-        public boolean matches(final ConditionContext context, final AnnotatedTypeMetadata metadata) {
-            return context.getEnvironment().containsProperty(JWT_SECRET_PROPERTY);
-        }
-
-    }
-
-    /**
-     * Keeps the shared controller argument resolver isolated from applications without Spring Web.
-     */
-    @Configuration(proxyBeanMethods = false)
-    @ConditionalOnClass(HandlerMethodArgumentResolver.class)
-    static class WebArguments {
-
-        /**
-         * Creates the argument resolver shared by Servlet and reactive controllers.
-         *
-         * @return authentication method-argument resolver
-         */
-        @Bean
-        @ConditionalOnMissingBean(AuthMethodResolver.class)
-        @Conditional(GuardCondition.Auth.class)
-        @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
-        public AuthMethodResolver authMethodResolver() {
-            return new AuthMethodResolver();
-        }
-
+    private static Headers serviceHeaders(GuardEvaluator identity, Headers source, String token) {
+        var headers = source.newBuilder();
+        identity.forwardHeaders(null, token, source.asMap().keySet(), headers::remove, headers::set);
+        return headers.build();
     }
 
     /**
@@ -531,37 +516,52 @@ public class AuthConfiguration {
     }
 
     /**
-     * Derives the downstream mode from the unique application evaluator.
-     *
-     * @param identity   framework evaluator
-     * @param identities evaluator candidates including ancestors
-     * @param transport  normalized transport switches
-     * @return shared settings for both web stacks
+     * Activates the optional JWT bean whenever the secret property is present, including values such as {@code false}
+     * or whitespace that generic boolean-oriented property conditions would misinterpret.
      */
-    @Bean
-    @Lazy(false)
-    @Conditional(GuardCondition.Downstream.class)
-    ServiceSettings serviceSettings(
-            @Qualifier("authGuardEvaluator") GuardEvaluator identity,
-            ObjectProvider<GuardEvaluator> identities,
-            AuthProperties.Transport transport) {
-        GuardCondition.unique(identity, identities);
-        var mode = !properties.isGuardAvailable() ? ServiceMode.DISABLED
-                : transport.active(identity) ? ServiceMode.ACTIVE : ServiceMode.INACTIVE;
-        return new ServiceSettings(mode, transport.identitySource());
+    static final class JwtSecretCondition implements Condition {
+
+        /**
+         * Creates the condition used to decide whether to register the optional JWT service.
+         */
+        JwtSecretCondition() {
+            // No initialization required.
+        }
+
+        /**
+         * Returns whether Spring contains an explicit JWT secret property.
+         *
+         * @param context  current condition context
+         * @param metadata annotated component metadata
+         * @return {@code true} when the property is present
+         */
+        @Override
+        public boolean matches(final ConditionContext context, final AnnotatedTypeMetadata metadata) {
+            return context.getEnvironment().containsProperty(JWT_SECRET_PROPERTY);
+        }
+
     }
 
     /**
-     * Creates the single downstream identity resolver.
-     *
-     * @param identity application evaluator
-     * @param settings effective service policy
-     * @return resolver shared by both web stacks
+     * Keeps the shared controller argument resolver isolated from applications without Spring Web.
      */
-    @Bean
-    @Conditional(GuardCondition.Downstream.class)
-    ContextResolver contextResolver(GuardEvaluator identity, ServiceSettings settings) {
-        return new ContextResolver(identity, settings);
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(HandlerMethodArgumentResolver.class)
+    static class WebArguments {
+
+        /**
+         * Creates the argument resolver shared by Servlet and reactive controllers.
+         *
+         * @return authentication method-argument resolver
+         */
+        @Bean
+        @ConditionalOnMissingBean(AuthMethodResolver.class)
+        @Conditional(GuardCondition.Auth.class)
+        @ConditionalOnEnabled(annotation = EnableAuth.class, prefix = GeniusBuilder.AUTH, matchIfMissing = true)
+        public AuthMethodResolver authMethodResolver() {
+            return new AuthMethodResolver();
+        }
+
     }
 
     /**

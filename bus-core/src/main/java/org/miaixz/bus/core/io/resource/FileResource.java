@@ -111,26 +111,6 @@ public class FileResource implements Resource, Serializable {
     }
 
     /**
-     * Returns the URL of this file resource.
-     *
-     * @return The URL representing the file path.
-     */
-    @Override
-    public URL getUrl() {
-        return UrlKit.getURL(this.file);
-    }
-
-    /**
-     * Returns the size of this file resource.
-     *
-     * @return The size of the file in bytes.
-     */
-    @Override
-    public long size() {
-        return this.file.length();
-    }
-
-    /**
      * Returns an input stream for this file resource.
      *
      * @return An input stream for reading the file.
@@ -145,21 +125,13 @@ public class FileResource implements Resource, Serializable {
     }
 
     /**
-     * Retrieves the underlying {@link File} object.
+     * Returns the URL of this file resource.
      *
-     * @return The {@link File} object.
+     * @return The URL representing the file path.
      */
-    public File getFile() {
-        return this.file;
-    }
-
-    /**
-     * Checks if the file represented by this resource exists.
-     *
-     * @return {@code true} if the file exists, {@code false} otherwise.
-     */
-    public boolean exists() {
-        return this.file.exists();
+    @Override
+    public URL getUrl() {
+        return UrlKit.getURL(this.file);
     }
 
     /**
@@ -173,6 +145,16 @@ public class FileResource implements Resource, Serializable {
     }
 
     /**
+     * Returns the size of this file resource.
+     *
+     * @return The size of the file in bytes.
+     */
+    @Override
+    public long size() {
+        return this.file.length();
+    }
+
+    /**
      * Returns the string representation of the file path.
      *
      * @return The file path as a string.
@@ -180,6 +162,24 @@ public class FileResource implements Resource, Serializable {
     @Override
     public String toString() {
         return this.file.toString();
+    }
+
+    /**
+     * Checks if the file represented by this resource exists.
+     *
+     * @return {@code true} if the file exists, {@code false} otherwise.
+     */
+    public boolean exists() {
+        return this.file.exists();
+    }
+
+    /**
+     * Retrieves the underlying {@link File} object.
+     *
+     * @return The {@link File} object.
+     */
+    public File getFile() {
+        return this.file;
     }
 
 }

@@ -92,6 +92,37 @@ public abstract class HierarchyIterator<T> implements Iterator<T> {
     }
 
     /**
+     * Returns {@code true} if the iteration has more elements.
+     *
+     * @return {@code true} if the iteration has more elements.
+     */
+    @Override
+    public boolean hasNext() {
+        return !queue.isEmpty();
+    }
+
+    /**
+     * Returns the next element in the iteration.
+     *
+     * @return The next element in the iteration.
+     * @throws NoSuchElementException if the iteration has no more elements.
+     */
+    @Override
+    public T next() {
+        if (queue.isEmpty()) {
+            throw new NoSuchElementException();
+        }
+        final T curr = queue.removeFirst();
+        accessed.add(curr);
+        Collection<T> nextElements = elementDiscoverer.apply(curr);
+        if (Objects.nonNull(nextElements) && !nextElements.isEmpty()) {
+            nextElements = nextElements.stream().filter(filter).collect(Collectors.toList());
+            collectNextElementsToQueue(nextElements);
+        }
+        return curr;
+    }
+
+    /**
      * Creates an iterator for breadth-first traversal of a hierarchical structure.
      *
      * @param <T>            The type of the elements.
@@ -147,37 +178,6 @@ public abstract class HierarchyIterator<T> implements Iterator<T> {
      */
     public static <T> HierarchyIterator<T> depthFirst(final T root, final FunctionX<T, Collection<T>> nextDiscoverer) {
         return depthFirst(root, nextDiscoverer, t -> true);
-    }
-
-    /**
-     * Returns {@code true} if the iteration has more elements.
-     *
-     * @return {@code true} if the iteration has more elements.
-     */
-    @Override
-    public boolean hasNext() {
-        return !queue.isEmpty();
-    }
-
-    /**
-     * Returns the next element in the iteration.
-     *
-     * @return The next element in the iteration.
-     * @throws NoSuchElementException if the iteration has no more elements.
-     */
-    @Override
-    public T next() {
-        if (queue.isEmpty()) {
-            throw new NoSuchElementException();
-        }
-        final T curr = queue.removeFirst();
-        accessed.add(curr);
-        Collection<T> nextElements = elementDiscoverer.apply(curr);
-        if (Objects.nonNull(nextElements) && !nextElements.isEmpty()) {
-            nextElements = nextElements.stream().filter(filter).collect(Collectors.toList());
-            collectNextElementsToQueue(nextElements);
-        }
-        return curr;
     }
 
     /**

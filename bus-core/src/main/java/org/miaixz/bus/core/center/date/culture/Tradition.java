@@ -41,12 +41,43 @@ public abstract class Tradition implements Culture {
     }
 
     /**
+     * Compares this object with another based on its textual representation.
+     *
+     * @param o The object to compare with.
+     * @return {@code true} if the objects are equal.
+     */
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof Almanac && toString().equals(o.toString());
+    }
+
+    /**
      * Returns the display name of this traditional culture item.
      *
      * @return the display name
      */
     public String getName() {
         throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Returns a hash consistent with textual equality.
+     *
+     * @return the hash of the textual representation
+     */
+    @Override
+    public int hashCode() {
+        return toString().hashCode();
+    }
+
+    /**
+     * Returns the display name of this traditional culture item.
+     *
+     * @return The name of the traditional element.
+     */
+    @Override
+    public String toString() {
+        return getName();
     }
 
     /**
@@ -66,6 +97,17 @@ public abstract class Tradition implements Culture {
     }
 
     /**
+     * Normalizes an index to be within the valid range [0, size-1] using the modulo operator.
+     *
+     * @param index The index to normalize.
+     * @param size  The size of the cycle or range.
+     * @return The normalized 0-based index.
+     */
+    protected int indexOf(int index, int size) {
+        return Math.floorMod(index, size);
+    }
+
+    /**
      * Validates that a value is within the given inclusive range.
      *
      * @param value the value to validate
@@ -78,48 +120,6 @@ public abstract class Tradition implements Culture {
         if (value < min || value > max) {
             throw new IllegalArgumentException(String.format("illegal %s: %d", field, value));
         }
-    }
-
-    /**
-     * Returns the display name of this traditional culture item.
-     *
-     * @return The name of the traditional element.
-     */
-    @Override
-    public String toString() {
-        return getName();
-    }
-
-    /**
-     * Returns a hash consistent with textual equality.
-     *
-     * @return the hash of the textual representation
-     */
-    @Override
-    public int hashCode() {
-        return toString().hashCode();
-    }
-
-    /**
-     * Compares this object with another based on its textual representation.
-     *
-     * @param o The object to compare with.
-     * @return {@code true} if the objects are equal.
-     */
-    @Override
-    public boolean equals(Object o) {
-        return o instanceof Almanac && toString().equals(o.toString());
-    }
-
-    /**
-     * Normalizes an index to be within the valid range [0, size-1] using the modulo operator.
-     *
-     * @param index The index to normalize.
-     * @param size  The size of the cycle or range.
-     * @return The normalized 0-based index.
-     */
-    protected int indexOf(int index, int size) {
-        return Math.floorMod(index, size);
     }
 
 }

@@ -70,46 +70,6 @@ public record KeyDescriptor(Optional<Use> use, KeyInfo keyInfo, List<EncryptionM
     }
 
     /**
-     * Defines the two standard Metadata {@code KeyTypes} lexical values.
-     */
-    public enum Use {
-
-        /**
-         * Key material used for XML signatures.
-         */
-        SIGNING(Builder.SIGNING),
-
-        /**
-         * Key material used for XML encryption.
-         */
-        ENCRYPTION("encryption");
-
-        /**
-         * Exact XML lexical value.
-         */
-        private final String value;
-
-        /**
-         * Creates one constrained Metadata key use.
-         *
-         * @param value exact XML lexical value
-         */
-        Use(final String value) {
-            this.value = value;
-        }
-
-        /**
-         * Returns the exact XML lexical value.
-         *
-         * @return {@code signing} or {@code encryption}
-         */
-        public String value() {
-            return value;
-        }
-
-    }
-
-    /**
      * Carries one complete securely parsed XML Signature {@code KeyInfo} element.
      *
      * @param xml detached complete element bytes
@@ -165,6 +125,46 @@ public record KeyDescriptor(Optional<Use> use, KeyInfo keyInfo, List<EncryptionM
         @Override
         public byte[] xml() {
             return xml.clone();
+        }
+
+    }
+
+    /**
+     * Defines the two standard Metadata {@code KeyTypes} lexical values.
+     */
+    public enum Use {
+
+        /**
+         * Key material used for XML signatures.
+         */
+        SIGNING(Builder.SIGNING),
+
+        /**
+         * Key material used for XML encryption.
+         */
+        ENCRYPTION("encryption");
+
+        /**
+         * Exact XML lexical value.
+         */
+        private final String value;
+
+        /**
+         * Creates one constrained Metadata key use.
+         *
+         * @param value exact XML lexical value
+         */
+        Use(final String value) {
+            this.value = value;
+        }
+
+        /**
+         * Returns the exact XML lexical value.
+         *
+         * @return {@code signing} or {@code encryption}
+         */
+        public String value() {
+            return value;
         }
 
     }

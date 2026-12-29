@@ -101,14 +101,33 @@ public class GroupFilter implements Serializable {
     }
 
     /**
-     * Do not include the provided groups IDs.
+     * Returns the string.
      *
-     * @param skipGroups List of group IDs to not include in the search
-     * @return the reference to this GroupFilter instance
+     * @return the result
      */
-    public GroupFilter withSkipGroups(List<Long> skipGroups) {
-        this.skipGroups = skipGroups;
-        return (this);
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
+     * Get the query params specified by this filter.
+     *
+     * @return a GitLabApiForm instance holding the query parameters for this GroupFilter instance
+     */
+    public GitLabForm getQueryParams() {
+        GitLabForm form = new GitLabForm().withParam("skip_groups", skipGroups).withParam("all_available", allAvailable)
+                .withParam("search", search).withParam("order_by", orderBy).withParam("sort", sort)
+                .withParam("statistics", statistics).withParam("with_custom_attributes", withCustomAttributes)
+                .withParam("owned", owned).withParam("min_access_level", accessLevel)
+                .withParam("top_level_only", topLevelOnly);
+        for (CustomAttribute customAttribute : customAttributesFilter) {
+            form.withParam(
+                    String.format("custom_attributes[%s]", customAttribute.getKey()),
+                    customAttribute.getValue());
+        }
+        return form;
     }
 
     /**
@@ -124,13 +143,36 @@ public class GroupFilter implements Serializable {
     }
 
     /**
-     * Return list of groups matching the search criteria.
+     * Results must have custom attribute (admins only). Can be chained to combine multiple attribute checks.
      *
-     * @param search the search criteria
+     * @param key   the assets returned must have the specified custom attribute key
+     * @param value the assets returned must have the specified value for the custom attribute key
      * @return the reference to this GroupFilter instance
      */
-    public GroupFilter withSearch(String search) {
-        this.search = search;
+    public GroupFilter withCustomAttributeFilter(String key, String value) {
+        this.customAttributesFilter.add(new CustomAttribute().withKey(key).withValue(value));
+        return (this);
+    }
+
+    /**
+     * Include custom attributes in response (admins only).
+     *
+     * @param withCustomAttributes if true, include custom attributes in the response
+     * @return the reference to this GroupFilter instance
+     */
+    public GroupFilter withCustomAttributes(Boolean withCustomAttributes) {
+        this.withCustomAttributes = withCustomAttributes;
+        return (this);
+    }
+
+    /**
+     * Limit to groups where current user has at least this access level.
+     *
+     * @param accessLevel limit to groups where current user has at least this access level
+     * @return the reference to this GroupFilter instance
+     */
+    public GroupFilter withMinAccessLevel(AccessLevel accessLevel) {
+        this.accessLevel = accessLevel;
         return (this);
     }
 
@@ -143,6 +185,39 @@ public class GroupFilter implements Serializable {
      */
     public GroupFilter withOrderBy(GroupOrderBy orderBy) {
         this.orderBy = orderBy;
+        return (this);
+    }
+
+    /**
+     * Limit by groups explicitly owned by the current user
+     *
+     * @param owned if true, limit to groups explicitly owned by the current user
+     * @return the reference to this GroupFilter instance
+     */
+    public GroupFilter withOwned(Boolean owned) {
+        this.owned = owned;
+        return (this);
+    }
+
+    /**
+     * Return list of groups matching the search criteria.
+     *
+     * @param search the search criteria
+     * @return the reference to this GroupFilter instance
+     */
+    public GroupFilter withSearch(String search) {
+        this.search = search;
+        return (this);
+    }
+
+    /**
+     * Do not include the provided groups IDs.
+     *
+     * @param skipGroups List of group IDs to not include in the search
+     * @return the reference to this GroupFilter instance
+     */
+    public GroupFilter withSkipGroups(List<Long> skipGroups) {
+        this.skipGroups = skipGroups;
         return (this);
     }
 
@@ -169,51 +244,6 @@ public class GroupFilter implements Serializable {
     }
 
     /**
-     * Include custom attributes in response (admins only).
-     *
-     * @param withCustomAttributes if true, include custom attributes in the response
-     * @return the reference to this GroupFilter instance
-     */
-    public GroupFilter withCustomAttributes(Boolean withCustomAttributes) {
-        this.withCustomAttributes = withCustomAttributes;
-        return (this);
-    }
-
-    /**
-     * Results must have custom attribute (admins only). Can be chained to combine multiple attribute checks.
-     *
-     * @param key   the assets returned must have the specified custom attribute key
-     * @param value the assets returned must have the specified value for the custom attribute key
-     * @return the reference to this GroupFilter instance
-     */
-    public GroupFilter withCustomAttributeFilter(String key, String value) {
-        this.customAttributesFilter.add(new CustomAttribute().withKey(key).withValue(value));
-        return (this);
-    }
-
-    /**
-     * Limit by groups explicitly owned by the current user
-     *
-     * @param owned if true, limit to groups explicitly owned by the current user
-     * @return the reference to this GroupFilter instance
-     */
-    public GroupFilter withOwned(Boolean owned) {
-        this.owned = owned;
-        return (this);
-    }
-
-    /**
-     * Limit to groups where current user has at least this access level.
-     *
-     * @param accessLevel limit to groups where current user has at least this access level
-     * @return the reference to this GroupFilter instance
-     */
-    public GroupFilter withMinAccessLevel(AccessLevel accessLevel) {
-        this.accessLevel = accessLevel;
-        return (this);
-    }
-
-    /**
      * Limit by groups which are top level groups
      *
      * @param topLevelOnly if true, limit to groups which are top level groups
@@ -222,36 +252,6 @@ public class GroupFilter implements Serializable {
     public GroupFilter withTopLevelOnly(Boolean topLevelOnly) {
         this.topLevelOnly = topLevelOnly;
         return (this);
-    }
-
-    /**
-     * Get the query params specified by this filter.
-     *
-     * @return a GitLabApiForm instance holding the query parameters for this GroupFilter instance
-     */
-    public GitLabForm getQueryParams() {
-        GitLabForm form = new GitLabForm().withParam("skip_groups", skipGroups).withParam("all_available", allAvailable)
-                .withParam("search", search).withParam("order_by", orderBy).withParam("sort", sort)
-                .withParam("statistics", statistics).withParam("with_custom_attributes", withCustomAttributes)
-                .withParam("owned", owned).withParam("min_access_level", accessLevel)
-                .withParam("top_level_only", topLevelOnly);
-        for (CustomAttribute customAttribute : customAttributesFilter) {
-            form.withParam(
-                    String.format("custom_attributes[%s]", customAttribute.getKey()),
-                    customAttribute.getValue());
-        }
-        return form;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

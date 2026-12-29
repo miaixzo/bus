@@ -65,54 +65,6 @@ public class PatternFinder extends TextFinder {
     }
 
     /**
-     * Sets the text to search and creates a new matcher for it.
-     *
-     * @param text The text to search in.
-     * @return This {@code PatternFinder} instance for chaining.
-     */
-    @Override
-    public TextFinder setText(final CharSequence text) {
-        this.matcher = pattern.matcher(text);
-        return super.setText(text);
-    }
-
-    /**
-     * Sets the negative search direction. This operation is not supported for pattern matching.
-     *
-     * @param negative The negative flag (ignored).
-     * @return This method always throws an exception.
-     * @throws UnsupportedOperationException Always, as negative search is not supported for pattern matching.
-     */
-    @Override
-    public TextFinder setNegative(final boolean negative) {
-        throw new UnsupportedOperationException("Negative is invalid for Pattern!");
-    }
-
-    /**
-     * Finds the start position of the next pattern match.
-     *
-     * @param from The position to start searching from.
-     * @return The start position of the match, or -1 if no match is found.
-     */
-    @Override
-    public int start(final int from) {
-        if (matcher.find(from)) {
-            final int end = matcher.end();
-            // Only if the end of the matched string is within the limit, it is considered found.
-            if (end <= getValidEndIndex()) {
-                final int start = matcher.start();
-                if (start == end) {
-                    // If an empty string is matched, treat it as not matched to avoid an infinite loop.
-                    return Normal.__1;
-                }
-
-                return start;
-            }
-        }
-        return Normal.__1;
-    }
-
-    /**
      * Returns the end position of the pattern match.
      *
      * @param start The start position of the match.
@@ -142,6 +94,54 @@ public class PatternFinder extends TextFinder {
     public PatternFinder reset() {
         this.matcher.reset();
         return this;
+    }
+
+    /**
+     * Sets the negative search direction. This operation is not supported for pattern matching.
+     *
+     * @param negative The negative flag (ignored).
+     * @return This method always throws an exception.
+     * @throws UnsupportedOperationException Always, as negative search is not supported for pattern matching.
+     */
+    @Override
+    public TextFinder setNegative(final boolean negative) {
+        throw new UnsupportedOperationException("Negative is invalid for Pattern!");
+    }
+
+    /**
+     * Sets the text to search and creates a new matcher for it.
+     *
+     * @param text The text to search in.
+     * @return This {@code PatternFinder} instance for chaining.
+     */
+    @Override
+    public TextFinder setText(final CharSequence text) {
+        this.matcher = pattern.matcher(text);
+        return super.setText(text);
+    }
+
+    /**
+     * Finds the start position of the next pattern match.
+     *
+     * @param from The position to start searching from.
+     * @return The start position of the match, or -1 if no match is found.
+     */
+    @Override
+    public int start(final int from) {
+        if (matcher.find(from)) {
+            final int end = matcher.end();
+            // Only if the end of the matched string is within the limit, it is considered found.
+            if (end <= getValidEndIndex()) {
+                final int start = matcher.start();
+                if (start == end) {
+                    // If an empty string is matched, treat it as not matched to avoid an infinite loop.
+                    return Normal.__1;
+                }
+
+                return start;
+            }
+        }
+        return Normal.__1;
     }
 
 }

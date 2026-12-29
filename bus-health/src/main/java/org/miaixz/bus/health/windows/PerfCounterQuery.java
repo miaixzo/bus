@@ -90,6 +90,22 @@ public class PerfCounterQuery {
     }
 
     /**
+     * Localize a PerfCounter string. English counter names should normally be in
+     * {@code HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows
+     * NT\CurrentVersion\Perflib\009\Counter}, but language manipulations may delete the {@code 009} index. In this case
+     * we can assume English must be the language and continue. We may still fail to match the name if the assumption is
+     * wrong but it's better than nothing.
+     *
+     * @param perfObject A String to localize
+     * @param force      If true, always localize
+     * @return The localized string if localization successful, or the original string otherwise.
+     */
+    public static String localizeIfNeeded(String perfObject, boolean force) {
+        return !force && IS_VISTA_OR_GREATER ? perfObject
+                : LOCALIZE_CACHE.computeIfAbsent(perfObject, PerfCounterQuery::localizeUsingPerfIndex);
+    }
+
+    /**
      * Query the a Performance Counter using PDH, with WMI backup on failure, for values corresponding to the property
      * enum.
      *
@@ -200,22 +216,6 @@ public class PerfCounterQuery {
     }
 
     /**
-     * Localize a PerfCounter string. English counter names should normally be in
-     * {@code HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows
-     * NT\CurrentVersion\Perflib\009\Counter}, but language manipulations may delete the {@code 009} index. In this case
-     * we can assume English must be the language and continue. We may still fail to match the name if the assumption is
-     * wrong but it's better than nothing.
-     *
-     * @param perfObject A String to localize
-     * @param force      If true, always localize
-     * @return The localized string if localization successful, or the original string otherwise.
-     */
-    public static String localizeIfNeeded(String perfObject, boolean force) {
-        return !force && IS_VISTA_OR_GREATER ? perfObject
-                : LOCALIZE_CACHE.computeIfAbsent(perfObject, PerfCounterQuery::localizeUsingPerfIndex);
-    }
-
-    /**
      * Returns the localize using perf index result.
      *
      * @param perfObject the perf object
@@ -253,18 +253,18 @@ public class PerfCounterQuery {
     public interface PdhCounterProperty {
 
         /**
-         * Executes the instance. operation.
-         *
-         * @return Returns the instance.
-         */
-        String getInstance();
-
-        /**
          * Executes the counter. operation.
          *
          * @return Returns the counter.
          */
         String getCounter();
+
+        /**
+         * Executes the instance. operation.
+         *
+         * @return Returns the instance.
+         */
+        String getInstance();
 
     }
 

@@ -55,17 +55,6 @@ public class JsonConfiguration {
     }
 
     /**
-     * Creates the default provider selected exclusively from Bus properties.
-     *
-     * @return selected JSON provider
-     */
-    @Bean
-    @ConditionalOnMissingBean(JsonProvider.class)
-    public JsonProvider jsonProvider() {
-        return JsonFactory.of(this.properties.getProvider().key());
-    }
-
-    /**
      * Binds the selected Spring provider to static JSON consumers for the lifetime of the application context.
      *
      * @param provider selected application JSON provider
@@ -75,6 +64,17 @@ public class JsonConfiguration {
     @ConditionalOnMissingBean(JsonBinding.class)
     public JsonBinding jsonBinding(JsonProvider provider) {
         return new JsonBinding(provider);
+    }
+
+    /**
+     * Creates the default provider selected exclusively from Bus properties.
+     *
+     * @return selected JSON provider
+     */
+    @Bean
+    @ConditionalOnMissingBean(JsonProvider.class)
+    public JsonProvider jsonProvider() {
+        return JsonFactory.of(this.properties.getProvider().key());
     }
 
 }

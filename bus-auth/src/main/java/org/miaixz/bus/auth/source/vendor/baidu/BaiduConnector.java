@@ -41,16 +41,6 @@ public class BaiduConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Baidu platform key.
-     *
-     * @return stable Baidu platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return BaiduManifest.ID;
-    }
-
-    /**
      * Binds the Baidu manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -61,6 +51,16 @@ public class BaiduConnector implements VendorConnector {
                 new BaiduManifest(),
                 VendorRegistry.options(BaiduOptions::new),
                 List.of(VendorRegistry.adapter(BaiduManifest.class, BaiduSourceAdapter::new, BaiduManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable Baidu platform key.
+     *
+     * @return stable Baidu platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return BaiduManifest.ID;
     }
 
 }

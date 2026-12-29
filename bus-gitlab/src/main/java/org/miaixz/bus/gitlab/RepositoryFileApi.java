@@ -59,25 +59,186 @@ public class RepositoryFileApi extends AbstractApi {
     }
 
     /**
-     * Get an Optional instance with the value holding information on a file in the repository. Allows you to receive
-     * information about file in repository like name, size. Only works with GitLab 11.1.0+, value will be an empty
-     * object for earlier versions of GitLab.
+     * Create new file in repository
      *
      * <pre>
-     * <code>GitLab Endpoint: HEAD /projects/:id/repository/files</code>
+     * <code>GitLab Endpoint: POST /projects/:id/repository/files</code>
+     * </pre>
+     * <p>
+     * file_path (required) - Full path to new file. Ex. lib/class.rb branch_name (required) - The name of branch
+     * encoding (optional) - 'text' or 'base64'. Text is default. content (required) - File content commit_message
+     * (required) - Commit message
+     *
+     * @param projectIdOrPath the id, path of the project, or a Project instance holding the project ID or path
+     * @param file            a ReposityoryFile instance with info for the file to create
+     * @param branchName      the name of branch
+     * @param commitMessage   the commit message
+     * @return a RepositoryFile instance with the created file info
+     * @throws RelevantException if any exception occurs
+     */
+    public RepositoryFileResponse createFile(
+            Object projectIdOrPath,
+            RepositoryFile file,
+            String branchName,
+            String commitMessage) throws RelevantException {
+
+        Form formData = createForm(file, branchName, commitMessage);
+        Response response = post(
+                Response.Status.CREATED,
+                formData,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "repository",
+                "files",
+                urlEncode(file.getFilePath()));
+        return (response.readEntity(RepositoryFileResponse.class));
+    }
+
+    /**
+     * Delete existing file in repository
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /projects/:id/repository/files</code>
+     * </pre>
+     * <p>
+     * file_path (required) - Full path to file. Ex. lib/class.rb branch_name (required) - The name of branch
+     * commit_message (required) - Commit message
+     *
+     * @param projectIdOrPath the id, path of the project, or a Project instance holding the project ID or path
+     * @param filePath        full path to new file. Ex. lib/class.rb
+     * @param branchName      the name of branch
+     * @param commitMessage   the commit message
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteFile(Object projectIdOrPath, String filePath, String branchName, String commitMessage)
+            throws RelevantException {
+
+        if (filePath == null) {
+            throw new RuntimeException("filePath cannot be null");
+        }
+
+        Form form = new Form();
+        addFormParam(form, "branch", (branchName != null ? urlEncode(branchName) : null), true);
+        addFormParam(form, "commit_message", commitMessage, true);
+        delete(
+                Response.Status.NO_CONTENT,
+                form.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "repository",
+                "files",
+                urlEncode(filePath));
+    }
+
+    /**
+     * Get a List of file blame from repository. Allows you to receive blame information. Each blame range contains
+     * lines and corresponding commit information.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/files/:file_path/blame</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param filePath        the path of the file to get the blame for
+     * @param ref             the name of branch, tag or commit
+     * @return a List of Blame instances for the specified filePath and ref
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Blame> getBlame(Object projectIdOrPath, String filePath, String ref) throws RelevantException {
+        return (getBlame(projectIdOrPath, filePath, ref, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a Pager of file blame from repository. Allows you to receive blame information. Each blame range contains
+     * lines and corresponding commit information.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/files/:file_path/blame</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param filePath        the path of the file to get the blame for
+     * @param ref             the name of branch, tag or commit
+     * @param itemsPerPage    the number of Project instances that will be fetched per page
+     * @return a Pager of Blame instances for the specified filePath and ref
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Blame> getBlame(Object projectIdOrPath, String filePath, String ref, int itemsPerPage)
+            throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam("ref", ref, true);
+        return (new Pager<Blame>(this, Blame.class, itemsPerPage, formData.asMap(), "projects",
+                getProjectIdOrPath(projectIdOrPath), "repository", "files", urlEncode(filePath), "blame"));
+    }
+
+    /**
+     * Get a Stream of file blame from repository. Allows you to receive blame information. Each blame range contains
+     * lines and corresponding commit information.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/files/:file_path/blame</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param filePath        the path of the file to get the blame for
+     * @param ref             the name of branch, tag or commit
+     * @return a Stream of Blame instances for the specified filePath and ref
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Blame> getBlameStream(Object projectIdOrPath, String filePath, String ref) throws RelevantException {
+        return (getBlame(projectIdOrPath, filePath, ref, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get file from repository. Allows you to receive information about file in repository like name, size, content.
+     * Note that file content is Base64 encoded.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/files</code>
      * </pre>
      *
      * @param projectIdOrPath the id, path of the project, or a Project instance holding the project ID or path
      * @param filePath        (required) - Full path to the file. Ex. lib/class.rb
      * @param ref             (required) - The name of branch, tag or commit
-     * @return an Optional instance with the specified RepositoryFile as a value
+     * @return a RepositoryFile instance with the file info and file content
+     * @throws RelevantException if any exception occurs
      */
-    public Optional<RepositoryFile> getOptionalFileInfo(Object projectIdOrPath, String filePath, String ref) {
-        try {
-            return (Optional.ofNullable(getFileInfo(projectIdOrPath, filePath, ref)));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
+    public RepositoryFile getFile(Object projectIdOrPath, String filePath, String ref) throws RelevantException {
+        return (getFile(projectIdOrPath, filePath, ref, true));
+    }
+
+    /**
+     * Get file from repository. Allows you to receive information about file in repository like name, size, and
+     * optionally content. Note that file content is Base64 encoded.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/files</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the id, path of the project, or a Project instance holding the project ID or path
+     * @param filePath        (required) - Full path to the file. Ex. lib/class.rb
+     * @param ref             (required) - The name of branch, tag or commit
+     * @param includeContent  if true will also fetch file content
+     * @return a RepositoryFile instance with the file info and optionally file content
+     * @throws RelevantException if any exception occurs
+     */
+    public RepositoryFile getFile(Object projectIdOrPath, String filePath, String ref, boolean includeContent)
+            throws RelevantException {
+
+        if (!includeContent) {
+            return (getFileInfo(projectIdOrPath, filePath, ref));
         }
+
+        Form form = new Form();
+        addFormParam(form, "ref", (ref != null ? urlEncode(ref) : null), true);
+        Response response = get(
+                Response.Status.OK,
+                form.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "repository",
+                "files",
+                urlEncode(filePath));
+        return (response.readEntity(RepositoryFile.class));
     }
 
     /**
@@ -149,164 +310,25 @@ public class RepositoryFileApi extends AbstractApi {
     }
 
     /**
-     * Get file from repository. Allows you to receive information about file in repository like name, size, content.
-     * Note that file content is Base64 encoded.
+     * Get an Optional instance with the value holding information on a file in the repository. Allows you to receive
+     * information about file in repository like name, size. Only works with GitLab 11.1.0+, value will be an empty
+     * object for earlier versions of GitLab.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/files</code>
+     * <code>GitLab Endpoint: HEAD /projects/:id/repository/files</code>
      * </pre>
      *
      * @param projectIdOrPath the id, path of the project, or a Project instance holding the project ID or path
      * @param filePath        (required) - Full path to the file. Ex. lib/class.rb
      * @param ref             (required) - The name of branch, tag or commit
-     * @return a RepositoryFile instance with the file info and file content
-     * @throws RelevantException if any exception occurs
+     * @return an Optional instance with the specified RepositoryFile as a value
      */
-    public RepositoryFile getFile(Object projectIdOrPath, String filePath, String ref) throws RelevantException {
-        return (getFile(projectIdOrPath, filePath, ref, true));
-    }
-
-    /**
-     * Get file from repository. Allows you to receive information about file in repository like name, size, and
-     * optionally content. Note that file content is Base64 encoded.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/files</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the id, path of the project, or a Project instance holding the project ID or path
-     * @param filePath        (required) - Full path to the file. Ex. lib/class.rb
-     * @param ref             (required) - The name of branch, tag or commit
-     * @param includeContent  if true will also fetch file content
-     * @return a RepositoryFile instance with the file info and optionally file content
-     * @throws RelevantException if any exception occurs
-     */
-    public RepositoryFile getFile(Object projectIdOrPath, String filePath, String ref, boolean includeContent)
-            throws RelevantException {
-
-        if (!includeContent) {
-            return (getFileInfo(projectIdOrPath, filePath, ref));
+    public Optional<RepositoryFile> getOptionalFileInfo(Object projectIdOrPath, String filePath, String ref) {
+        try {
+            return (Optional.ofNullable(getFileInfo(projectIdOrPath, filePath, ref)));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
         }
-
-        Form form = new Form();
-        addFormParam(form, "ref", (ref != null ? urlEncode(ref) : null), true);
-        Response response = get(
-                Response.Status.OK,
-                form.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "repository",
-                "files",
-                urlEncode(filePath));
-        return (response.readEntity(RepositoryFile.class));
-    }
-
-    /**
-     * Create new file in repository
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/repository/files</code>
-     * </pre>
-     * <p>
-     * file_path (required) - Full path to new file. Ex. lib/class.rb branch_name (required) - The name of branch
-     * encoding (optional) - 'text' or 'base64'. Text is default. content (required) - File content commit_message
-     * (required) - Commit message
-     *
-     * @param projectIdOrPath the id, path of the project, or a Project instance holding the project ID or path
-     * @param file            a ReposityoryFile instance with info for the file to create
-     * @param branchName      the name of branch
-     * @param commitMessage   the commit message
-     * @return a RepositoryFile instance with the created file info
-     * @throws RelevantException if any exception occurs
-     */
-    public RepositoryFileResponse createFile(
-            Object projectIdOrPath,
-            RepositoryFile file,
-            String branchName,
-            String commitMessage) throws RelevantException {
-
-        Form formData = createForm(file, branchName, commitMessage);
-        Response response = post(
-                Response.Status.CREATED,
-                formData,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "repository",
-                "files",
-                urlEncode(file.getFilePath()));
-        return (response.readEntity(RepositoryFileResponse.class));
-    }
-
-    /**
-     * Update existing file in repository
-     *
-     * <pre>
-     * <code>GitLab Endpoint: PUT /projects/:id/repository/files</code>
-     * </pre>
-     * <p>
-     * file_path (required) - Full path to new file. Ex. lib/class.rb branch_name (required) - The name of branch
-     * encoding (optional) - 'text' or 'base64'. Text is default. content (required) - File content commit_message
-     * (required) - Commit message
-     *
-     * @param projectIdOrPath the id, path of the project, or a Project instance holding the project ID or path
-     * @param file            a ReposityoryFile instance with info for the file to update
-     * @param branchName      the name of branch
-     * @param commitMessage   the commit message
-     * @return a RepositoryFile instance with the updated file info
-     * @throws RelevantException if any exception occurs
-     */
-    public RepositoryFileResponse updateFile(
-            Object projectIdOrPath,
-            RepositoryFile file,
-            String branchName,
-            String commitMessage) throws RelevantException {
-
-        Form formData = createForm(file, branchName, commitMessage);
-        Response response = put(
-                Response.Status.OK,
-                formData.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "repository",
-                "files",
-                urlEncode(file.getFilePath()));
-        return (response.readEntity(RepositoryFileResponse.class));
-    }
-
-    /**
-     * Delete existing file in repository
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /projects/:id/repository/files</code>
-     * </pre>
-     * <p>
-     * file_path (required) - Full path to file. Ex. lib/class.rb branch_name (required) - The name of branch
-     * commit_message (required) - Commit message
-     *
-     * @param projectIdOrPath the id, path of the project, or a Project instance holding the project ID or path
-     * @param filePath        full path to new file. Ex. lib/class.rb
-     * @param branchName      the name of branch
-     * @param commitMessage   the commit message
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteFile(Object projectIdOrPath, String filePath, String branchName, String commitMessage)
-            throws RelevantException {
-
-        if (filePath == null) {
-            throw new RuntimeException("filePath cannot be null");
-        }
-
-        Form form = new Form();
-        addFormParam(form, "branch", (branchName != null ? urlEncode(branchName) : null), true);
-        addFormParam(form, "commit_message", commitMessage, true);
-        delete(
-                Response.Status.NO_CONTENT,
-                form.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "repository",
-                "files",
-                urlEncode(filePath));
     }
 
     /**
@@ -416,6 +438,42 @@ public class RepositoryFileApi extends AbstractApi {
     }
 
     /**
+     * Update existing file in repository
+     *
+     * <pre>
+     * <code>GitLab Endpoint: PUT /projects/:id/repository/files</code>
+     * </pre>
+     * <p>
+     * file_path (required) - Full path to new file. Ex. lib/class.rb branch_name (required) - The name of branch
+     * encoding (optional) - 'text' or 'base64'. Text is default. content (required) - File content commit_message
+     * (required) - Commit message
+     *
+     * @param projectIdOrPath the id, path of the project, or a Project instance holding the project ID or path
+     * @param file            a ReposityoryFile instance with info for the file to update
+     * @param branchName      the name of branch
+     * @param commitMessage   the commit message
+     * @return a RepositoryFile instance with the updated file info
+     * @throws RelevantException if any exception occurs
+     */
+    public RepositoryFileResponse updateFile(
+            Object projectIdOrPath,
+            RepositoryFile file,
+            String branchName,
+            String commitMessage) throws RelevantException {
+
+        Form formData = createForm(file, branchName, commitMessage);
+        Response response = put(
+                Response.Status.OK,
+                formData.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "repository",
+                "files",
+                urlEncode(file.getFilePath()));
+        return (response.readEntity(RepositoryFileResponse.class));
+    }
+
+    /**
      * Gets the query params based on the API version.
      *
      * @param file          the RepositoryFile instance with the info for the query params
@@ -438,64 +496,6 @@ public class RepositoryFileApi extends AbstractApi {
 
         addFormParam(form, "commit_message", commitMessage, true);
         return (form);
-    }
-
-    /**
-     * Get a List of file blame from repository. Allows you to receive blame information. Each blame range contains
-     * lines and corresponding commit information.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/files/:file_path/blame</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param filePath        the path of the file to get the blame for
-     * @param ref             the name of branch, tag or commit
-     * @return a List of Blame instances for the specified filePath and ref
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Blame> getBlame(Object projectIdOrPath, String filePath, String ref) throws RelevantException {
-        return (getBlame(projectIdOrPath, filePath, ref, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a Pager of file blame from repository. Allows you to receive blame information. Each blame range contains
-     * lines and corresponding commit information.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/files/:file_path/blame</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param filePath        the path of the file to get the blame for
-     * @param ref             the name of branch, tag or commit
-     * @param itemsPerPage    the number of Project instances that will be fetched per page
-     * @return a Pager of Blame instances for the specified filePath and ref
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<Blame> getBlame(Object projectIdOrPath, String filePath, String ref, int itemsPerPage)
-            throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("ref", ref, true);
-        return (new Pager<Blame>(this, Blame.class, itemsPerPage, formData.asMap(), "projects",
-                getProjectIdOrPath(projectIdOrPath), "repository", "files", urlEncode(filePath), "blame"));
-    }
-
-    /**
-     * Get a Stream of file blame from repository. Allows you to receive blame information. Each blame range contains
-     * lines and corresponding commit information.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/files/:file_path/blame</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param filePath        the path of the file to get the blame for
-     * @param ref             the name of branch, tag or commit
-     * @return a Stream of Blame instances for the specified filePath and ref
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Blame> getBlameStream(Object projectIdOrPath, String filePath, String ref) throws RelevantException {
-        return (getBlame(projectIdOrPath, filePath, ref, getDefaultPerPage()).stream());
     }
 
 }

@@ -75,6 +75,29 @@ public record BulkRequest(List<String> schemas, Optional<Integer> failOnErrors, 
     }
 
     /**
+     * Idempotently closes every typed data payload so inbound User passwords are erased.
+     */
+    @Override
+    public void close() {
+        for (Operation operation : operations) {
+            final Data payload = operation.data().getOrNull();
+            if (payload != null) {
+                payload.close();
+            }
+        }
+    }
+
+    /**
+     * Returns a fixed redacted representation that does not expose resource data or write-only passwords.
+     *
+     * @return fixed redacted bulk request representation
+     */
+    @Override
+    public String toString() {
+        return "BulkRequest[redacted]";
+    }
+
+    /**
      * Normalizes a required Bus Optional containing non-blank text.
      *
      * @param value required optional container
@@ -105,42 +128,6 @@ public record BulkRequest(List<String> schemas, Optional<Integer> failOnErrors, 
                 throw new ValidateException("SCIM bulk operation version contains an invalid entity-tag character");
             }
         }
-    }
-
-    /**
-     * Returns a fixed redacted representation that does not expose resource data or write-only passwords.
-     *
-     * @return fixed redacted bulk request representation
-     */
-    @Override
-    public String toString() {
-        return "BulkRequest[redacted]";
-    }
-
-    /**
-     * Idempotently closes every typed data payload so inbound User passwords are erased.
-     */
-    @Override
-    public void close() {
-        for (Operation operation : operations) {
-            final Data payload = operation.data().getOrNull();
-            if (payload != null) {
-                payload.close();
-            }
-        }
-    }
-
-    /**
-     * Seals bulk operation data to typed standard Resource or PatchOp payloads.
-     */
-    public interface Data extends AutoCloseable {
-
-        /**
-         * Releases sensitive data owned by this payload.
-         */
-        @Override
-        void close();
-
     }
 
     /**
@@ -269,6 +256,19 @@ public record BulkRequest(List<String> schemas, Optional<Integer> failOnErrors, 
         public void close() {
             patch.close();
         }
+
+    }
+
+    /**
+     * Seals bulk operation data to typed standard Resource or PatchOp payloads.
+     */
+    public interface Data extends AutoCloseable {
+
+        /**
+         * Releases sensitive data owned by this payload.
+         */
+        @Override
+        void close();
 
     }
 

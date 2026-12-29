@@ -63,6 +63,57 @@ public class LunarMonth extends AbstractLeapMonth {
     }
 
     /**
+     * Gets the abstract year for this month.
+     *
+     * @return the abstract year
+     */
+    @Override
+    public AbstractYear getAbstractYear() {
+        return getLunarYear();
+    }
+
+    /**
+     * Gets the number of days in this month (30 days for large month, 29 days for small month).
+     *
+     * @return the number of days
+     */
+    public int getDayCount() {
+        double w = getNewMoon();
+        // Days in this month = first day of next month - first day of this month
+        return (int) (Galaxy.calcShuo(w + 29.5306) - Galaxy.calcShuo(w));
+    }
+
+    /**
+     * Gets the first day of this month.
+     *
+     * @return the first lunar day
+     */
+    public LunarDay getFirstDay() {
+        return LunarDay.fromYmd(year, getMonthValue(), 1);
+    }
+
+    /**
+     * Gets the name of this month following the Chinese national standard "Compilation and Promulgation of the Lunar
+     * Calendar" GB/T 33661-2017.
+     *
+     * @return the name
+     */
+    public String getName() {
+        return (leap ? "闰" : Normal.EMPTY) + NAMES[month - 1];
+    }
+
+    /**
+     * Gets the lunar month that is n months after this month.
+     *
+     * @param n the number of months to advance (can be negative)
+     * @return the lunar month after n months
+     */
+    public LunarMonth next(int n) {
+        AbstractLeapMonth m = super.next(n);
+        return fromYm(m.getYear(), m.getMonthValue());
+    }
+
+    /**
      * Creates a LunarMonth from year and month.
      *
      * @param year  the lunar year
@@ -71,6 +122,99 @@ public class LunarMonth extends AbstractLeapMonth {
      */
     public static LunarMonth fromYm(int year, int month) {
         return new LunarMonth(year, month);
+    }
+
+    /**
+     * Gets the list of lunar days in this month.
+     *
+     * @return the list of lunar days
+     */
+    public List<LunarDay> getDays() {
+        int m = getMonthValue();
+        return buildDays(i -> LunarDay.fromYmd(year, m, i));
+    }
+
+    /**
+     * Gets the fetus spirit for this month.
+     *
+     * @return the fetus month
+     */
+    public FetusMonth getFetus() {
+        return FetusMonth.fromLunarMonth(this);
+    }
+
+    /**
+     * Gets the Julian Day of the first day of this month.
+     *
+     * @return the Julian Day
+     */
+    public JulianDay getFirstJulianDay() {
+        return JulianDay.fromJulianDay(JulianDay.J2000 + Galaxy.calcShuo(getNewMoon()));
+    }
+
+    /**
+     * Gets the Jupiter direction (Tai Sui position) for this month.
+     *
+     * @return the direction
+     */
+    public Direction getJupiterDirection() {
+        return Direction.monthJupiter(getSixtyCycle());
+    }
+
+    /**
+     * Gets the lunar year for this month.
+     *
+     * @return the lunar year
+     */
+    public LunarYear getLunarYear() {
+        return LunarYear.fromYear(year);
+    }
+
+    /**
+     * Gets the Minor Six Ren divination for this month.
+     *
+     * @return the Minor Six Ren
+     */
+    public MinorRen getMinorRen() {
+        return MinorRen.fromIndex((month - 1) % 6);
+    }
+
+    /**
+     * Gets the nine stars for this month.
+     *
+     * @return the nine star
+     */
+    public NineStar getNineStar() {
+        return NineStar.fromYm(getLunarYear(), getSixtyCycle());
+    }
+
+    /**
+     * Gets the lunar quarter for this month.
+     *
+     * @return the lunar quarter
+     */
+    public LunarQuarter getQuarter() {
+        return LunarQuarter.fromIndex(month - 1);
+    }
+
+    /**
+     * Gets the Sixty Cycle (Gan-Zhi) for this month.
+     *
+     * @return the Sixty Cycle
+     */
+    public SixtyCycle getSixtyCycle() {
+        return SixtyCycle.fromIndex(year * 12 + month - 47);
+    }
+
+    /**
+     * Gets the list of lunar weeks in this month.
+     *
+     * @param start the starting day of week (1-7 for Monday-Sunday, 0 for Sunday)
+     * @return the list of lunar weeks
+     */
+    public List<LunarWeek> getWeeks(int start) {
+        int m = getMonthValue();
+        return buildList(getWeekCount(start), i -> LunarWeek.fromYm(year, m, i, start));
     }
 
     /**
@@ -88,25 +232,6 @@ public class LunarMonth extends AbstractLeapMonth {
         if (month < 0 && -month != LunarYear.fromYear(year).getLeapMonth()) {
             throw new IllegalArgumentException(String.format("illegal leap month %d in lunar year %d", -month, year));
         }
-    }
-
-    /**
-     * Gets the lunar year for this month.
-     *
-     * @return the lunar year
-     */
-    public LunarYear getLunarYear() {
-        return LunarYear.fromYear(year);
-    }
-
-    /**
-     * Gets the abstract year for this month.
-     *
-     * @return the abstract year
-     */
-    @Override
-    public AbstractYear getAbstractYear() {
-        return getLunarYear();
     }
 
     /**
@@ -150,131 +275,6 @@ public class LunarMonth extends AbstractLeapMonth {
             }
             return v;
         }
-    }
-
-    /**
-     * Gets the number of days in this month (30 days for large month, 29 days for small month).
-     *
-     * @return the number of days
-     */
-    public int getDayCount() {
-        double w = getNewMoon();
-        // Days in this month = first day of next month - first day of this month
-        return (int) (Galaxy.calcShuo(w + 29.5306) - Galaxy.calcShuo(w));
-    }
-
-    /**
-     * Gets the lunar quarter for this month.
-     *
-     * @return the lunar quarter
-     */
-    public LunarQuarter getQuarter() {
-        return LunarQuarter.fromIndex(month - 1);
-    }
-
-    /**
-     * Gets the Julian Day of the first day of this month.
-     *
-     * @return the Julian Day
-     */
-    public JulianDay getFirstJulianDay() {
-        return JulianDay.fromJulianDay(JulianDay.J2000 + Galaxy.calcShuo(getNewMoon()));
-    }
-
-    /**
-     * Gets the name of this month following the Chinese national standard "Compilation and Promulgation of the Lunar
-     * Calendar" GB/T 33661-2017.
-     *
-     * @return the name
-     */
-    public String getName() {
-        return (leap ? "闰" : Normal.EMPTY) + NAMES[month - 1];
-    }
-
-    /**
-     * Gets the lunar month that is n months after this month.
-     *
-     * @param n the number of months to advance (can be negative)
-     * @return the lunar month after n months
-     */
-    public LunarMonth next(int n) {
-        AbstractLeapMonth m = super.next(n);
-        return fromYm(m.getYear(), m.getMonthValue());
-    }
-
-    /**
-     * Gets the list of lunar days in this month.
-     *
-     * @return the list of lunar days
-     */
-    public List<LunarDay> getDays() {
-        int m = getMonthValue();
-        return buildDays(i -> LunarDay.fromYmd(year, m, i));
-    }
-
-    /**
-     * Gets the first day of this month.
-     *
-     * @return the first lunar day
-     */
-    public LunarDay getFirstDay() {
-        return LunarDay.fromYmd(year, getMonthValue(), 1);
-    }
-
-    /**
-     * Gets the list of lunar weeks in this month.
-     *
-     * @param start the starting day of week (1-7 for Monday-Sunday, 0 for Sunday)
-     * @return the list of lunar weeks
-     */
-    public List<LunarWeek> getWeeks(int start) {
-        int m = getMonthValue();
-        return buildList(getWeekCount(start), i -> LunarWeek.fromYm(year, m, i, start));
-    }
-
-    /**
-     * Gets the Sixty Cycle (Gan-Zhi) for this month.
-     *
-     * @return the Sixty Cycle
-     */
-    public SixtyCycle getSixtyCycle() {
-        return SixtyCycle.fromIndex(year * 12 + month - 47);
-    }
-
-    /**
-     * Gets the nine stars for this month.
-     *
-     * @return the nine star
-     */
-    public NineStar getNineStar() {
-        return NineStar.fromYm(getLunarYear(), getSixtyCycle());
-    }
-
-    /**
-     * Gets the Jupiter direction (Tai Sui position) for this month.
-     *
-     * @return the direction
-     */
-    public Direction getJupiterDirection() {
-        return Direction.monthJupiter(getSixtyCycle());
-    }
-
-    /**
-     * Gets the fetus spirit for this month.
-     *
-     * @return the fetus month
-     */
-    public FetusMonth getFetus() {
-        return FetusMonth.fromLunarMonth(this);
-    }
-
-    /**
-     * Gets the Minor Six Ren divination for this month.
-     *
-     * @return the Minor Six Ren
-     */
-    public MinorRen getMinorRen() {
-        return MinorRen.fromIndex((month - 1) % 6);
     }
 
 }

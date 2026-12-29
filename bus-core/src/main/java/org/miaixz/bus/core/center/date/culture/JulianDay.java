@@ -51,6 +51,27 @@ public class JulianDay extends Loops {
     }
 
     /**
+     * Gets the name of this object.
+     *
+     * @return the name
+     */
+    @Override
+    public String getName() {
+        return String.valueOf(day);
+    }
+
+    /**
+     * Returns the next element in the iteration.
+     *
+     * @param n The number of units to advance.
+     * @return the next element
+     */
+    @Override
+    public JulianDay next(int n) {
+        return fromJulianDay(day + n);
+    }
+
+    /**
      * Creates a {@code JulianDay} instance from a numeric value.
      *
      * @param day The Julian Day number.
@@ -99,27 +120,6 @@ public class JulianDay extends Loops {
     }
 
     /**
-     * Gets the name of this object.
-     *
-     * @return the name
-     */
-    @Override
-    public String getName() {
-        return String.valueOf(day);
-    }
-
-    /**
-     * Returns the next element in the iteration.
-     *
-     * @param n The number of units to advance.
-     * @return the next element
-     */
-    @Override
-    public JulianDay next(int n) {
-        return fromJulianDay(day + n);
-    }
-
-    /**
      * Converts this Julian Day to a {@link SolarDay} (Gregorian calendar day).
      *
      * @return The corresponding {@code SolarDay}.
@@ -145,6 +145,25 @@ public class JulianDay extends Loops {
         // Handle second rounding overflow.
         return second < 60 ? new SolarTime(y, m, d, hour, minute, second)
                 : new SolarTime(y, m, d, hour, minute, second - 60).next(60);
+    }
+
+    /**
+     * Calculates the day of the week for this Julian Day.
+     *
+     * @return The {@link Week}.
+     */
+    public Week getWeek() {
+        return Week.fromIndex((int) (day + 0.5) + 7000001);
+    }
+
+    /**
+     * Subtracts another {@code JulianDay} from this one to find the difference in days.
+     *
+     * @param target The {@code JulianDay} to subtract.
+     * @return The difference in days.
+     */
+    public double subtract(JulianDay target) {
+        return day - target.getDay();
     }
 
     /**
@@ -191,25 +210,6 @@ public class JulianDay extends Loops {
         }
         return new SecondParts(y, m, d, hour, minute, second) {
         };
-    }
-
-    /**
-     * Calculates the day of the week for this Julian Day.
-     *
-     * @return The {@link Week}.
-     */
-    public Week getWeek() {
-        return Week.fromIndex((int) (day + 0.5) + 7000001);
-    }
-
-    /**
-     * Subtracts another {@code JulianDay} from this one to find the difference in days.
-     *
-     * @param target The {@code JulianDay} to subtract.
-     * @return The difference in days.
-     */
-    public double subtract(JulianDay target) {
-        return day - target.getDay();
     }
 
 }

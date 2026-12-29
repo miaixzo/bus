@@ -110,143 +110,14 @@ public class Iteration implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the iid.
-     *
-     * @return the result
-     */
-
-    public Long getIid() {
-        return iid;
-    }
-
-    /**
-     * Sets the iid.
-     *
-     * @param iid the iid value
-     */
-
-    public void setIid(Long iid) {
-        this.iid = iid;
-    }
-
-    /**
-     * Returns the sequence.
-     *
-     * @return the result
-     */
-
-    public Long getSequence() {
-        return sequence;
-    }
-
-    /**
-     * Sets the sequence.
-     *
-     * @param sequence the sequence value
-     */
-
-    public void setSequence(Long sequence) {
-        this.sequence = sequence;
-    }
-
-    /**
-     * Returns the group id.
-     *
-     * @return the result
-     */
-
-    public Long getGroupId() {
-        return groupId;
-    }
-
-    /**
-     * Sets the group id.
-     *
-     * @param groupId the group id value
-     */
-
-    public void setGroupId(Long groupId) {
-        this.groupId = groupId;
-    }
-
-    /**
-     * Returns the title.
-     *
-     * @return the result
-     */
-
-    public String getTitle() {
-        return title;
-    }
-
-    /**
-     * Sets the title.
-     *
-     * @param title the title value
-     */
-
-    public void setTitle(String title) {
-        this.title = title;
-    }
-
-    /**
-     * Returns the description.
-     *
-     * @return the result
-     */
-
-    public String getDescription() {
-        return description;
-    }
-
-    /**
-     * Sets the description.
-     *
-     * @param description the description value
-     */
-
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    /**
-     * Returns the state.
-     *
-     * @return the result
-     */
-
-    public IterationState getState() {
-        return state;
-    }
-
-    /**
-     * Sets the state.
-     *
-     * @param state the state value
-     */
-
-    public void setState(IterationState state) {
-        this.state = state;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -260,53 +131,13 @@ public class Iteration implements Serializable {
     }
 
     /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns the updated at.
+     * Returns the description.
      *
      * @return the result
      */
 
-    public Date getUpdatedAt() {
-        return updatedAt;
-    }
-
-    /**
-     * Sets the updated at.
-     *
-     * @param updatedAt the updated at value
-     */
-
-    public void setUpdatedAt(Date updatedAt) {
-        this.updatedAt = updatedAt;
-    }
-
-    /**
-     * Returns the start date.
-     *
-     * @return the result
-     */
-
-    public Date getStartDate() {
-        return startDate;
-    }
-
-    /**
-     * Sets the start date.
-     *
-     * @param startDate the start date value
-     */
-
-    public void setStartDate(Date startDate) {
-        this.startDate = startDate;
+    public String getDescription() {
+        return description;
     }
 
     /**
@@ -320,13 +151,83 @@ public class Iteration implements Serializable {
     }
 
     /**
-     * Sets the due date.
+     * Returns the group id.
      *
-     * @param dueDate the due date value
+     * @return the result
      */
 
-    public void setDueDate(Date dueDate) {
-        this.dueDate = dueDate;
+    public Long getGroupId() {
+        return groupId;
+    }
+
+    /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * Returns the iid.
+     *
+     * @return the result
+     */
+
+    public Long getIid() {
+        return iid;
+    }
+
+    /**
+     * Returns the sequence.
+     *
+     * @return the result
+     */
+
+    public Long getSequence() {
+        return sequence;
+    }
+
+    /**
+     * Returns the start date.
+     *
+     * @return the result
+     */
+
+    public Date getStartDate() {
+        return startDate;
+    }
+
+    /**
+     * Returns the state.
+     *
+     * @return the result
+     */
+
+    public IterationState getState() {
+        return state;
+    }
+
+    /**
+     * Returns the title.
+     *
+     * @return the result
+     */
+
+    public String getTitle() {
+        return title;
+    }
+
+    /**
+     * Returns the updated at.
+     *
+     * @return the result
+     */
+
+    public Date getUpdatedAt() {
+        return updatedAt;
     }
 
     /**
@@ -340,6 +241,116 @@ public class Iteration implements Serializable {
     }
 
     /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the description.
+     *
+     * @param description the description value
+     */
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    /**
+     * Sets the due date.
+     *
+     * @param dueDate the due date value
+     */
+
+    public void setDueDate(Date dueDate) {
+        this.dueDate = dueDate;
+    }
+
+    /**
+     * Sets the group id.
+     *
+     * @param groupId the group id value
+     */
+
+    public void setGroupId(Long groupId) {
+        this.groupId = groupId;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the iid.
+     *
+     * @param iid the iid value
+     */
+
+    public void setIid(Long iid) {
+        this.iid = iid;
+    }
+
+    /**
+     * Sets the sequence.
+     *
+     * @param sequence the sequence value
+     */
+
+    public void setSequence(Long sequence) {
+        this.sequence = sequence;
+    }
+
+    /**
+     * Sets the start date.
+     *
+     * @param startDate the start date value
+     */
+
+    public void setStartDate(Date startDate) {
+        this.startDate = startDate;
+    }
+
+    /**
+     * Sets the state.
+     *
+     * @param state the state value
+     */
+
+    public void setState(IterationState state) {
+        this.state = state;
+    }
+
+    /**
+     * Sets the title.
+     *
+     * @param title the title value
+     */
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    /**
+     * Sets the updated at.
+     *
+     * @param updatedAt the updated at value
+     */
+
+    public void setUpdatedAt(Date updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+
+    /**
      * Sets the web url.
      *
      * @param webUrl the web url value
@@ -347,17 +358,6 @@ public class Iteration implements Serializable {
 
     public void setWebUrl(String webUrl) {
         this.webUrl = webUrl;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -393,6 +393,17 @@ public class Iteration implements Serializable {
         }
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return name();
+        }
+
+        /**
          * Executes the from int value operation.
          *
          * @param value the value value
@@ -418,17 +429,6 @@ public class Iteration implements Serializable {
         @JsonValue
         public int toIntValue() {
             return this.value;
-        }
-
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return name();
         }
 
     }

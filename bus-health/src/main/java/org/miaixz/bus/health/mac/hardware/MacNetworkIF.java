@@ -101,6 +101,11 @@ public class MacNetworkIF extends AbstractNetworkIF {
     private volatile long timeStamp;
 
     /**
+     * The observed operational status of the interface.
+     */
+    private volatile IfOperStatus ifOperStatus = IfOperStatus.UNKNOWN;
+
+    /**
      * Constructs a new {@code MacNetworkIF} object.
      *
      * @param netint The {@link NetworkInterface} object.
@@ -126,63 +131,6 @@ public class MacNetworkIF extends AbstractNetworkIF {
     }
 
     /**
-     * Queries display names in one System Configuration listing.
-     *
-     * @return The localized display names keyed by BSD name.
-     */
-    private static Map<String, String> queryIfDisplayNames() {
-        Map<String, String> displayNames = new HashMap<>();
-        CFArrayRef ifArray = SystemConfiguration.INSTANCE.SCNetworkInterfaceCopyAll();
-        if (ifArray != null) {
-            try {
-                int count = ifArray.getCount();
-                for (int i = 0; i < count; i++) {
-                    Pointer pNetIf = ifArray.getValueAtIndex(i);
-                    SystemConfiguration.SCNetworkInterfaceRef scNetIf = new SystemConfiguration.SCNetworkInterfaceRef(
-                            pNetIf);
-                    CFStringRef cfName = SystemConfiguration.INSTANCE.SCNetworkInterfaceGetBSDName(scNetIf);
-                    if (cfName != null) {
-                        CFStringRef cfDisplayName = SystemConfiguration.INSTANCE
-                                .SCNetworkInterfaceGetLocalizedDisplayName(scNetIf);
-                        if (cfDisplayName != null) {
-                            displayNames.putIfAbsent(cfName.stringValue(), cfDisplayName.stringValue());
-                        }
-                    }
-                }
-            } finally {
-                ifArray.release();
-            }
-        }
-        return displayNames;
-    }
-
-    /**
-     * Gets all network interfaces on this machine.
-     *
-     * @param includeLocalInterfaces Whether to include local (loopback) interfaces in the result.
-     * @return A list of {@link NetworkIF} objects representing the interfaces.
-     */
-    public static List<NetworkIF> getNetworks(boolean includeLocalInterfaces) {
-        // One time fetch of stats
-        final Map<Integer, NetStat.IFdata> data = NetStat.queryIFdata(-1);
-        Map<String, String> displayNames = queryIfDisplayNames();
-        return getNetworks(includeLocalInterfaces, ni -> new MacNetworkIF(ni, data, displayNames));
-    }
-
-    /**
-     * (Windows, macOS) The NDIS Interface Type. NDIS interface types are registered with the Internet Assigned Numbers
-     * Authority (IANA), which publishes a list of interface types periodically in the Assigned Numbers RFC, or in a
-     * derivative of it that is specific to Internet network management number assignments. (Linux) ARP Protocol
-     * hardware identifiers defined in {@code include/uapi/linux/if_arp.h}
-     *
-     * @return the ifType
-     */
-    @Override
-    public int getIfType() {
-        return this.ifType;
-    }
-
-    /**
      * Getter for the field <code>bytesRecv</code>.
      *
      * @return The Bytes Received. This value is set when the {@link NetworkIF} is instantiated and may not be up to
@@ -205,25 +153,50 @@ public class MacNetworkIF extends AbstractNetworkIF {
     }
 
     /**
-     * Getter for the field <code>packetsRecv</code>.
+     * Getter for the field <code>collisions</code>.
      *
-     * @return The Packets Received. This value is set when the {@link NetworkIF} is instantiated and may not be up to
-     *         date. To update this value, execute the {@link #updateAttributes()} method
+     * @return Packet collisions. On Windows, returns discarded outgoing packets. This value is set when the
+     *         {@link NetworkIF} is instantiated and may not be up to date. To update this value, execute the
+     *         {@link #updateAttributes()} method
      */
     @Override
-    public long getPacketsRecv() {
-        return this.packetsRecv;
+    public long getCollisions() {
+        return this.collisions;
     }
 
     /**
-     * Getter for the field <code>packetsSent</code>.
+     * Returns the interface's observed operational status.
      *
-     * @return The Packets Sent. This value is set when the {@link NetworkIF} is instantiated and may not be up to date.
-     *         To update this value, execute the {@link #updateAttributes()} method
+     * @return the operational status
      */
     @Override
-    public long getPacketsSent() {
-        return this.packetsSent;
+    public IfOperStatus getIfOperStatus() {
+        return ifOperStatus;
+    }
+
+    /**
+     * (Windows, macOS) The NDIS Interface Type. NDIS interface types are registered with the Internet Assigned Numbers
+     * Authority (IANA), which publishes a list of interface types periodically in the Assigned Numbers RFC, or in a
+     * derivative of it that is specific to Internet network management number assignments. (Linux) ARP Protocol
+     * hardware identifiers defined in {@code include/uapi/linux/if_arp.h}
+     *
+     * @return the ifType
+     */
+    @Override
+    public int getIfType() {
+        return this.ifType;
+    }
+
+    /**
+     * Getter for the field <code>inDrops</code>.
+     *
+     * @return Incoming/Received dropped packets. On Windows, returns discarded incoming packets. This value is set when
+     *         the {@link NetworkIF} is instantiated and may not be up to date. To update this value, execute the
+     *         {@link #updateAttributes()} method
+     */
+    @Override
+    public long getInDrops() {
+        return this.inDrops;
     }
 
     /**
@@ -249,27 +222,25 @@ public class MacNetworkIF extends AbstractNetworkIF {
     }
 
     /**
-     * Getter for the field <code>inDrops</code>.
+     * Getter for the field <code>packetsRecv</code>.
      *
-     * @return Incoming/Received dropped packets. On Windows, returns discarded incoming packets. This value is set when
-     *         the {@link NetworkIF} is instantiated and may not be up to date. To update this value, execute the
-     *         {@link #updateAttributes()} method
+     * @return The Packets Received. This value is set when the {@link NetworkIF} is instantiated and may not be up to
+     *         date. To update this value, execute the {@link #updateAttributes()} method
      */
     @Override
-    public long getInDrops() {
-        return this.inDrops;
+    public long getPacketsRecv() {
+        return this.packetsRecv;
     }
 
     /**
-     * Getter for the field <code>collisions</code>.
+     * Getter for the field <code>packetsSent</code>.
      *
-     * @return Packet collisions. On Windows, returns discarded outgoing packets. This value is set when the
-     *         {@link NetworkIF} is instantiated and may not be up to date. To update this value, execute the
-     *         {@link #updateAttributes()} method
+     * @return The Packets Sent. This value is set when the {@link NetworkIF} is instantiated and may not be up to date.
+     *         To update this value, execute the {@link #updateAttributes()} method
      */
     @Override
-    public long getCollisions() {
-        return this.collisions;
+    public long getPacketsSent() {
+        return this.packetsSent;
     }
 
     /**
@@ -307,18 +278,47 @@ public class MacNetworkIF extends AbstractNetworkIF {
     }
 
     /**
-     * The observed operational status of the interface.
+     * Gets all network interfaces on this machine.
+     *
+     * @param includeLocalInterfaces Whether to include local (loopback) interfaces in the result.
+     * @return A list of {@link NetworkIF} objects representing the interfaces.
      */
-    private volatile IfOperStatus ifOperStatus = IfOperStatus.UNKNOWN;
+    public static List<NetworkIF> getNetworks(boolean includeLocalInterfaces) {
+        // One time fetch of stats
+        final Map<Integer, NetStat.IFdata> data = NetStat.queryIFdata(-1);
+        Map<String, String> displayNames = queryIfDisplayNames();
+        return getNetworks(includeLocalInterfaces, ni -> new MacNetworkIF(ni, data, displayNames));
+    }
 
     /**
-     * Returns the interface's observed operational status.
+     * Queries display names in one System Configuration listing.
      *
-     * @return the operational status
+     * @return The localized display names keyed by BSD name.
      */
-    @Override
-    public IfOperStatus getIfOperStatus() {
-        return ifOperStatus;
+    private static Map<String, String> queryIfDisplayNames() {
+        Map<String, String> displayNames = new HashMap<>();
+        CFArrayRef ifArray = SystemConfiguration.INSTANCE.SCNetworkInterfaceCopyAll();
+        if (ifArray != null) {
+            try {
+                int count = ifArray.getCount();
+                for (int i = 0; i < count; i++) {
+                    Pointer pNetIf = ifArray.getValueAtIndex(i);
+                    SystemConfiguration.SCNetworkInterfaceRef scNetIf = new SystemConfiguration.SCNetworkInterfaceRef(
+                            pNetIf);
+                    CFStringRef cfName = SystemConfiguration.INSTANCE.SCNetworkInterfaceGetBSDName(scNetIf);
+                    if (cfName != null) {
+                        CFStringRef cfDisplayName = SystemConfiguration.INSTANCE
+                                .SCNetworkInterfaceGetLocalizedDisplayName(scNetIf);
+                        if (cfDisplayName != null) {
+                            displayNames.putIfAbsent(cfName.stringValue(), cfDisplayName.stringValue());
+                        }
+                    }
+                }
+            } finally {
+                ifArray.release();
+            }
+        }
+        return displayNames;
     }
 
     /**

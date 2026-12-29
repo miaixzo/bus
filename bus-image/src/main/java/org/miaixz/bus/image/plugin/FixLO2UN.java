@@ -161,6 +161,21 @@ public class FixLO2UN extends SimpleFileVisitor<Path> {
     }
 
     /**
+     * Corrects the length by iteratively adding 65536 until the position after the element points to what appears to be
+     * a valid VR code.
+     *
+     * @param mbb    The memory-mapped byte buffer.
+     * @param length The initial 16-bit length.
+     * @return The corrected 32-bit length.
+     */
+    private int correctLength(MappedByteBuffer mbb, int length) {
+        do {
+            length += 0x10000;
+        } while (!isVRCode(mbb.getShort(mbb.position() + 6 + length)));
+        return length;
+    }
+
+    /**
      * Checks if a 2-byte integer represents a valid DICOM VR code. This is used as a heuristic to determine the end of
      * a data element.
      *
@@ -206,21 +221,6 @@ public class FixLO2UN extends SimpleFileVisitor<Path> {
     }
 
     /**
-     * Corrects the length by iteratively adding 65536 until the position after the element points to what appears to be
-     * a valid VR code.
-     *
-     * @param mbb    The memory-mapped byte buffer.
-     * @param length The initial 16-bit length.
-     * @return The corrected 32-bit length.
-     */
-    private int correctLength(MappedByteBuffer mbb, int length) {
-        do {
-            length += 0x10000;
-        } while (!isVRCode(mbb.getShort(mbb.position() + 6 + length)));
-        return length;
-    }
-
-    /**
      * An enum to handle the logic for determining the destination path, which can be either a single file or a
      * directory, preserving the source's subdirectory structure.
      */
@@ -251,16 +251,6 @@ public class FixLO2UN extends SimpleFileVisitor<Path> {
         };
 
         /**
-         * Determines the destination type based on the path.
-         *
-         * @param destPath The destination path.
-         * @return {@code DIRECTORY} if the path is a directory, {@code FILE} otherwise.
-         */
-        static Dest of(Path destPath) {
-            return Files.isDirectory(destPath) ? DIRECTORY : FILE;
-        }
-
-        /**
          * Calculates the destination file path.
          *
          * @param srcFile  The source file being processed.
@@ -270,6 +260,16 @@ public class FixLO2UN extends SimpleFileVisitor<Path> {
          */
         Path dstFile(Path srcFile, Path srcPath, Path destPath) {
             return destPath;
+        }
+
+        /**
+         * Determines the destination type based on the path.
+         *
+         * @param destPath The destination path.
+         * @return {@code DIRECTORY} if the path is a directory, {@code FILE} otherwise.
+         */
+        static Dest of(Path destPath) {
+            return Files.isDirectory(destPath) ? DIRECTORY : FILE;
         }
 
     }

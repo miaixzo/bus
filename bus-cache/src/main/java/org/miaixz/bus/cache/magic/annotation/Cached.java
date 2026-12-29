@@ -40,26 +40,6 @@ import org.miaixz.bus.core.lang.Normal;
 public @interface Cached {
 
     /**
-     * The name of the cache to use.
-     * <p>
-     * If not specified, the default cache (the first one configured in the cache manager) will be used.
-     * </p>
-     *
-     * @return The name of the cache implementation.
-     */
-    String value() default Normal.EMPTY;
-
-    /**
-     * A static prefix for the generated cache key.
-     * <p>
-     * If the annotated method has no parameters, this prefix can serve as the complete cache key.
-     * </p>
-     *
-     * @return The prefix for the cache key.
-     */
-    String prefix() default Normal.EMPTY;
-
-    /**
      * A SpEL (Spring Expression Language) expression for conditional caching.
      * <p>
      * The method will only be cached if this expression evaluates to {@code true}.
@@ -78,5 +58,25 @@ public @interface Cached {
      * @return The expiration time in milliseconds.
      */
     int expire() default CacheExpire.FOREVER;
+
+    /**
+     * A static prefix for the generated cache key.
+     * <p>
+     * If the annotated method has no parameters, this prefix can serve as the complete cache key.
+     * </p>
+     *
+     * @return The prefix for the cache key.
+     */
+    String prefix() default Normal.EMPTY;
+
+    /**
+     * The name of the cache to use.
+     * <p>
+     * If not specified, the default cache (the first one configured in the cache manager) will be used.
+     * </p>
+     *
+     * @return The name of the cache implementation.
+     */
+    String value() default Normal.EMPTY;
 
 }

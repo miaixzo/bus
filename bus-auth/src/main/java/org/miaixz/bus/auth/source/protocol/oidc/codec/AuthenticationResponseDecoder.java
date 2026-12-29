@@ -60,35 +60,6 @@ public class AuthenticationResponseDecoder implements Decoder<Callback.Inbound, 
     }
 
     /**
-     * Rejects a callback request URI that contains a fragment component.
-     *
-     * @param requestUri original callback request URI
-     * @throws ValidateException if URI syntax is invalid or a fragment is present
-     */
-    private static void rejectFragment(final String requestUri) {
-        try {
-            if (new URI(requestUri).getRawFragment() != null) {
-                throw new ValidateException("OpenID Connect callback decoder does not accept fragment response mode");
-            }
-        } catch (URISyntaxException exception) {
-            throw new ValidateException("OpenID Connect callback request URI is invalid", exception);
-        }
-    }
-
-    /**
-     * Identifies response parameters that belong to implicit, hybrid, or session-management responses.
-     *
-     * @param name exact callback parameter name
-     * @return {@code true} when the parameter is forbidden in authorization-code flow
-     */
-    private static boolean forbidden(final String name) {
-        return switch (name) {
-            case OpenIdConnect.Parameters.ID_TOKEN, OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.TOKEN_TYPE, OAuth2.Parameters.EXPIRES_IN, OpenIdConnect.Parameters.SESSION_STATE -> true;
-            default -> false;
-        };
-    }
-
-    /**
      * Decodes exactly one standard query-mode code-flow success or OAuth error response.
      *
      * @param encoded raw protocol-neutral inbound callback
@@ -111,6 +82,35 @@ public class AuthenticationResponseDecoder implements Decoder<Callback.Inbound, 
             case AuthorizationResponseDecoder.Error error -> error.response();
             default -> throw new IllegalStateException("Unsupported protocol model implementation");
         };
+    }
+
+    /**
+     * Identifies response parameters that belong to implicit, hybrid, or session-management responses.
+     *
+     * @param name exact callback parameter name
+     * @return {@code true} when the parameter is forbidden in authorization-code flow
+     */
+    private static boolean forbidden(final String name) {
+        return switch (name) {
+            case OpenIdConnect.Parameters.ID_TOKEN, OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.TOKEN_TYPE, OAuth2.Parameters.EXPIRES_IN, OpenIdConnect.Parameters.SESSION_STATE -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Rejects a callback request URI that contains a fragment component.
+     *
+     * @param requestUri original callback request URI
+     * @throws ValidateException if URI syntax is invalid or a fragment is present
+     */
+    private static void rejectFragment(final String requestUri) {
+        try {
+            if (new URI(requestUri).getRawFragment() != null) {
+                throw new ValidateException("OpenID Connect callback decoder does not accept fragment response mode");
+            }
+        } catch (URISyntaxException exception) {
+            throw new ValidateException("OpenID Connect callback request URI is invalid", exception);
+        }
     }
 
 }

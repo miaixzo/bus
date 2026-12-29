@@ -79,6 +79,16 @@ public final class ServiceTokenVerifier {
     }
 
     /**
+     * Verifies signature, issuer, audience, temporal claims and subject.
+     *
+     * @param compact compact token
+     * @return whether the token is valid for the configured subject
+     */
+    public boolean accepts(final String compact) {
+        return subject(compact) != null;
+    }
+
+    /**
      * Reads one optional, nonblank signed forwarding claim.
      *
      * @param claims registered and extension claims
@@ -96,6 +106,17 @@ public final class ServiceTokenVerifier {
     }
 
     /**
+     * Returns the validated subject after verifying the signature, issuer, audience, and lifetime.
+     *
+     * @param compact compact service token
+     * @return verified caller code or null if verification fails
+     */
+    public String subject(final String compact) {
+        JWT verified = verify(compact);
+        return verified == null ? null : verified.claims().subject().orElseThrow();
+    }
+
+    /**
      * Authenticates a compact service token against one trusted HS256 key. The caller applies its claim policy.
      *
      * @param compact compact service token
@@ -109,27 +130,6 @@ public final class ServiceTokenVerifier {
         } catch (IllegalArgumentException | ValidateException rejected) {
             return null;
         }
-    }
-
-    /**
-     * Verifies signature, issuer, audience, temporal claims and subject.
-     *
-     * @param compact compact token
-     * @return whether the token is valid for the configured subject
-     */
-    public boolean accepts(final String compact) {
-        return subject(compact) != null;
-    }
-
-    /**
-     * Returns the validated subject after verifying the signature, issuer, audience, and lifetime.
-     *
-     * @param compact compact service token
-     * @return verified caller code or null if verification fails
-     */
-    public String subject(final String compact) {
-        JWT verified = verify(compact);
-        return verified == null ? null : verified.claims().subject().orElseThrow();
     }
 
     /**

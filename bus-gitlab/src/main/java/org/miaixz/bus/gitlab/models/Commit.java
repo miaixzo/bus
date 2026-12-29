@@ -144,6 +144,17 @@ public class Commit implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the author.
      *
      * @return the result
@@ -151,16 +162,6 @@ public class Commit implements Serializable {
 
     public Author getAuthor() {
         return author;
-    }
-
-    /**
-     * Sets the author.
-     *
-     * @param author the author value
-     */
-
-    public void setAuthor(Author author) {
-        this.author = author;
     }
 
     /**
@@ -174,16 +175,6 @@ public class Commit implements Serializable {
     }
 
     /**
-     * Sets the authored date.
-     *
-     * @param authoredDate the authored date value
-     */
-
-    public void setAuthoredDate(Date authoredDate) {
-        this.authoredDate = authoredDate;
-    }
-
-    /**
      * Returns the author email.
      *
      * @return the result
@@ -191,16 +182,6 @@ public class Commit implements Serializable {
 
     public String getAuthorEmail() {
         return authorEmail;
-    }
-
-    /**
-     * Sets the author email.
-     *
-     * @param authorEmail the author email value
-     */
-
-    public void setAuthorEmail(String authorEmail) {
-        this.authorEmail = authorEmail;
     }
 
     /**
@@ -214,16 +195,6 @@ public class Commit implements Serializable {
     }
 
     /**
-     * Sets the author name.
-     *
-     * @param authorName the author name value
-     */
-
-    public void setAuthorName(String authorName) {
-        this.authorName = authorName;
-    }
-
-    /**
      * Returns the committed date.
      *
      * @return the result
@@ -231,16 +202,6 @@ public class Commit implements Serializable {
 
     public Date getCommittedDate() {
         return committedDate;
-    }
-
-    /**
-     * Sets the committed date.
-     *
-     * @param committedDate the committed date value
-     */
-
-    public void setCommittedDate(Date committedDate) {
-        this.committedDate = committedDate;
     }
 
     /**
@@ -254,16 +215,6 @@ public class Commit implements Serializable {
     }
 
     /**
-     * Sets the committer email.
-     *
-     * @param committerEmail the committer email value
-     */
-
-    public void setCommitterEmail(String committerEmail) {
-        this.committerEmail = committerEmail;
-    }
-
-    /**
      * Returns the committer name.
      *
      * @return the result
@@ -271,16 +222,6 @@ public class Commit implements Serializable {
 
     public String getCommitterName() {
         return committerName;
-    }
-
-    /**
-     * Sets the committer name.
-     *
-     * @param committerName the committer name value
-     */
-
-    public void setCommitterName(String committerName) {
-        this.committerName = committerName;
     }
 
     /**
@@ -294,16 +235,6 @@ public class Commit implements Serializable {
     }
 
     /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
      * Returns the id.
      *
      * @return the result
@@ -311,216 +242,6 @@ public class Commit implements Serializable {
 
     public String getId() {
         return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(String id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the message.
-     *
-     * @return the result
-     */
-
-    public String getMessage() {
-        return message;
-    }
-
-    /**
-     * Sets the message.
-     *
-     * @param message the message value
-     */
-
-    public void setMessage(String message) {
-        this.message = message;
-    }
-
-    /**
-     * Returns the parent ids.
-     *
-     * @return the result
-     */
-
-    public List<String> getParentIds() {
-        return parentIds;
-    }
-
-    /**
-     * Sets the parent ids.
-     *
-     * @param parentIds the parent ids value
-     */
-
-    public void setParentIds(List<String> parentIds) {
-        this.parentIds = parentIds;
-    }
-
-    /**
-     * Returns the short id.
-     *
-     * @return the result
-     */
-
-    public String getShortId() {
-        return shortId;
-    }
-
-    /**
-     * Sets the short id.
-     *
-     * @param shortId the short id value
-     */
-
-    public void setShortId(String shortId) {
-        this.shortId = shortId;
-    }
-
-    /**
-     * Returns the stats.
-     *
-     * @return the result
-     */
-
-    public CommitStats getStats() {
-        return stats;
-    }
-
-    /**
-     * Sets the stats.
-     *
-     * @param stats the stats value
-     */
-
-    public void setStats(CommitStats stats) {
-        this.stats = stats;
-    }
-
-    /**
-     * Returns the status.
-     *
-     * @return the result
-     */
-
-    public String getStatus() {
-        return status;
-    }
-
-    /**
-     * Sets the status.
-     *
-     * @param status the status value
-     */
-
-    public void setStatus(String status) {
-        this.status = status;
-    }
-
-    /**
-     * Returns the timestamp.
-     *
-     * @return the result
-     */
-
-    public Date getTimestamp() {
-        return timestamp;
-    }
-
-    /**
-     * Sets the timestamp.
-     *
-     * @param timestamp the timestamp value
-     */
-
-    public void setTimestamp(Date timestamp) {
-        this.timestamp = timestamp;
-    }
-
-    /**
-     * Returns the title.
-     *
-     * @return the result
-     */
-
-    public String getTitle() {
-        return title;
-    }
-
-    /**
-     * Sets the title.
-     *
-     * @param title the title value
-     */
-
-    public void setTitle(String title) {
-        this.title = title;
-    }
-
-    /**
-     * Returns the url.
-     *
-     * @return the result
-     */
-
-    public String getUrl() {
-        return url;
-    }
-
-    /**
-     * Sets the url.
-     *
-     * @param url the url value
-     */
-
-    public void setUrl(String url) {
-        this.url = url;
-    }
-
-    /**
-     * Returns the web url.
-     *
-     * @return the result
-     */
-
-    public String getWebUrl() {
-        return webUrl;
-    }
-
-    /**
-     * Sets the web url.
-     *
-     * @param webUrl the web url value
-     */
-
-    public void setWebUrl(String webUrl) {
-        this.webUrl = webUrl;
-    }
-
-    /**
-     * Returns the project id.
-     *
-     * @return the result
-     */
-
-    public Long getProjectId() {
-        return projectId;
-    }
-
-    /**
-     * Sets the project id.
-     *
-     * @param projectId the project id value
-     */
-
-    public void setProjectId(Long projectId) {
-        this.projectId = projectId;
     }
 
     /**
@@ -534,6 +255,196 @@ public class Commit implements Serializable {
     }
 
     /**
+     * Returns the message.
+     *
+     * @return the result
+     */
+
+    public String getMessage() {
+        return message;
+    }
+
+    /**
+     * Returns the parent ids.
+     *
+     * @return the result
+     */
+
+    public List<String> getParentIds() {
+        return parentIds;
+    }
+
+    /**
+     * Returns the project id.
+     *
+     * @return the result
+     */
+
+    public Long getProjectId() {
+        return projectId;
+    }
+
+    /**
+     * Returns the short id.
+     *
+     * @return the result
+     */
+
+    public String getShortId() {
+        return shortId;
+    }
+
+    /**
+     * Returns the stats.
+     *
+     * @return the result
+     */
+
+    public CommitStats getStats() {
+        return stats;
+    }
+
+    /**
+     * Returns the status.
+     *
+     * @return the result
+     */
+
+    public String getStatus() {
+        return status;
+    }
+
+    /**
+     * Returns the timestamp.
+     *
+     * @return the result
+     */
+
+    public Date getTimestamp() {
+        return timestamp;
+    }
+
+    /**
+     * Returns the title.
+     *
+     * @return the result
+     */
+
+    public String getTitle() {
+        return title;
+    }
+
+    /**
+     * Returns the url.
+     *
+     * @return the result
+     */
+
+    public String getUrl() {
+        return url;
+    }
+
+    /**
+     * Returns the web url.
+     *
+     * @return the result
+     */
+
+    public String getWebUrl() {
+        return webUrl;
+    }
+
+    /**
+     * Sets the author.
+     *
+     * @param author the author value
+     */
+
+    public void setAuthor(Author author) {
+        this.author = author;
+    }
+
+    /**
+     * Sets the authored date.
+     *
+     * @param authoredDate the authored date value
+     */
+
+    public void setAuthoredDate(Date authoredDate) {
+        this.authoredDate = authoredDate;
+    }
+
+    /**
+     * Sets the author email.
+     *
+     * @param authorEmail the author email value
+     */
+
+    public void setAuthorEmail(String authorEmail) {
+        this.authorEmail = authorEmail;
+    }
+
+    /**
+     * Sets the author name.
+     *
+     * @param authorName the author name value
+     */
+
+    public void setAuthorName(String authorName) {
+        this.authorName = authorName;
+    }
+
+    /**
+     * Sets the committed date.
+     *
+     * @param committedDate the committed date value
+     */
+
+    public void setCommittedDate(Date committedDate) {
+        this.committedDate = committedDate;
+    }
+
+    /**
+     * Sets the committer email.
+     *
+     * @param committerEmail the committer email value
+     */
+
+    public void setCommitterEmail(String committerEmail) {
+        this.committerEmail = committerEmail;
+    }
+
+    /**
+     * Sets the committer name.
+     *
+     * @param committerName the committer name value
+     */
+
+    public void setCommitterName(String committerName) {
+        this.committerName = committerName;
+    }
+
+    /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(String id) {
+        this.id = id;
+    }
+
+    /**
      * Sets the last pipeline.
      *
      * @param lastPipeline the last pipeline value
@@ -541,6 +452,106 @@ public class Commit implements Serializable {
 
     public void setLastPipeline(Pipeline lastPipeline) {
         this.lastPipeline = lastPipeline;
+    }
+
+    /**
+     * Sets the message.
+     *
+     * @param message the message value
+     */
+
+    public void setMessage(String message) {
+        this.message = message;
+    }
+
+    /**
+     * Sets the parent ids.
+     *
+     * @param parentIds the parent ids value
+     */
+
+    public void setParentIds(List<String> parentIds) {
+        this.parentIds = parentIds;
+    }
+
+    /**
+     * Sets the project id.
+     *
+     * @param projectId the project id value
+     */
+
+    public void setProjectId(Long projectId) {
+        this.projectId = projectId;
+    }
+
+    /**
+     * Sets the short id.
+     *
+     * @param shortId the short id value
+     */
+
+    public void setShortId(String shortId) {
+        this.shortId = shortId;
+    }
+
+    /**
+     * Sets the stats.
+     *
+     * @param stats the stats value
+     */
+
+    public void setStats(CommitStats stats) {
+        this.stats = stats;
+    }
+
+    /**
+     * Sets the status.
+     *
+     * @param status the status value
+     */
+
+    public void setStatus(String status) {
+        this.status = status;
+    }
+
+    /**
+     * Sets the timestamp.
+     *
+     * @param timestamp the timestamp value
+     */
+
+    public void setTimestamp(Date timestamp) {
+        this.timestamp = timestamp;
+    }
+
+    /**
+     * Sets the title.
+     *
+     * @param title the title value
+     */
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    /**
+     * Sets the url.
+     *
+     * @param url the url value
+     */
+
+    public void setUrl(String url) {
+        this.url = url;
+    }
+
+    /**
+     * Sets the web url.
+     *
+     * @param webUrl the web url value
+     */
+
+    public void setWebUrl(String webUrl) {
+        this.webUrl = webUrl;
     }
 
     /**
@@ -745,17 +756,6 @@ public class Commit implements Serializable {
     public Commit withUrl(String url) {
         this.url = url;
         return this;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

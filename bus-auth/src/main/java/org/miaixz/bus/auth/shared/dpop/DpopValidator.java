@@ -79,27 +79,6 @@ public class DpopValidator {
     }
 
     /**
-     * Creates an already completed outcome stage.
-     *
-     * @param outcome completed internal outcome
-     * @param <T>     outcome success type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a non-sensitive refusal using an existing Bus error definition.
-     *
-     * @param description safe generic description
-     * @return structured outcome failure
-     */
-    private static Outcome.Failure failure(final String description) {
-        return new Outcome.Failure(ErrorCode._401, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
      * Verifies, optionally binds, and atomically replay-registers one received DPoP proof.
      *
      * @param compact      received compact proof
@@ -166,6 +145,27 @@ public class DpopValidator {
             Arrays.fill(expectedCharacters, Symbol.C_NUL);
             Arrays.fill(presentedCharacters, Symbol.C_NUL);
         }
+    }
+
+    /**
+     * Creates an already completed outcome stage.
+     *
+     * @param outcome completed internal outcome
+     * @param <T>     outcome success type
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Creates a non-sensitive refusal using an existing Bus error definition.
+     *
+     * @param description safe generic description
+     * @return structured outcome failure
+     */
+    private static Outcome.Failure failure(final String description) {
+        return new Outcome.Failure(ErrorCode._401, description, new JsonValue.ObjectValue(Map.of()));
     }
 
     /**

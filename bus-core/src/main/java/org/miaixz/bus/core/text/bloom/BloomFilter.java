@@ -33,6 +33,15 @@ import java.io.Serializable;
 public interface BloomFilter extends Serializable {
 
     /**
+     * Adds a string to the Bloom filter. If the string already exists in the filter, it returns {@code false}. If the
+     * string does not exist, it adds the string and returns {@code true}.
+     *
+     * @param text The string to add.
+     * @return {@code true} if the string was added successfully, {@code false} if it already existed.
+     */
+    boolean add(String text);
+
+    /**
      * Checks if the given text is contained in the Bloom filter. If the text is definitely not in the filter, it
      * returns {@code false}. If the text might be in the filter (with a possibility of false positive), it returns
      * {@code true}.
@@ -41,14 +50,5 @@ public interface BloomFilter extends Serializable {
      * @return {@code true} if the text might be in the filter, {@code false} if it is definitely not in the filter.
      */
     boolean contains(String text);
-
-    /**
-     * Adds a string to the Bloom filter. If the string already exists in the filter, it returns {@code false}. If the
-     * string does not exist, it adds the string and returns {@code true}.
-     *
-     * @param text The string to add.
-     * @return {@code true} if the string was added successfully, {@code false} if it already existed.
-     */
-    boolean add(String text);
 
 }

@@ -71,17 +71,16 @@ public class LineCounter implements Closeable {
     }
 
     /**
-     * Sets whether a line separator found at the end of the stream should be treated as a new line. This setting
-     * affects how the total line count is determined, especially for files that may or may not have a trailing newline
-     * character.
+     * Closes the underlying input stream. This method is idempotent; calling it multiple times has no further effect
+     * after the first call.
      *
-     * @param lastLineSeparatorAsNewLine {@code true} to count a trailing line separator as an additional line;
-     *                                   {@code false} otherwise.
-     * @return This {@code LineCounter} instance, allowing for method chaining.
+     * @throws IOException If an I/O error occurs while closing the stream.
      */
-    public LineCounter setLastLineSeparatorAsNewLine(final boolean lastLineSeparatorAsNewLine) {
-        this.lastLineSeparatorAsNewLine = lastLineSeparatorAsNewLine;
-        return this;
+    @Override
+    public void close() throws IOException {
+        if (null != this.is) {
+            this.is.close();
+        }
     }
 
     /**
@@ -103,16 +102,17 @@ public class LineCounter implements Closeable {
     }
 
     /**
-     * Closes the underlying input stream. This method is idempotent; calling it multiple times has no further effect
-     * after the first call.
+     * Sets whether a line separator found at the end of the stream should be treated as a new line. This setting
+     * affects how the total line count is determined, especially for files that may or may not have a trailing newline
+     * character.
      *
-     * @throws IOException If an I/O error occurs while closing the stream.
+     * @param lastLineSeparatorAsNewLine {@code true} to count a trailing line separator as an additional line;
+     *                                   {@code false} otherwise.
+     * @return This {@code LineCounter} instance, allowing for method chaining.
      */
-    @Override
-    public void close() throws IOException {
-        if (null != this.is) {
-            this.is.close();
-        }
+    public LineCounter setLastLineSeparatorAsNewLine(final boolean lastLineSeparatorAsNewLine) {
+        this.lastLineSeparatorAsNewLine = lastLineSeparatorAsNewLine;
+        return this;
     }
 
     /**

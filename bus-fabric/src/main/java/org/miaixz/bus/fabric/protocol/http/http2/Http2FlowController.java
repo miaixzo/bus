@@ -76,27 +76,6 @@ final class Http2FlowController {
     }
 
     /**
-     * Acquires the flow synchronization boundary.
-     */
-    void lock() {
-        lock.lock();
-    }
-
-    /**
-     * Releases the flow synchronization boundary.
-     */
-    void unlock() {
-        lock.unlock();
-    }
-
-    /**
-     * Wakes all writers or stream creators awaiting a state change.
-     */
-    void signalAll() {
-        changed.signalAll();
-    }
-
-    /**
      * Waits until signalled.
      *
      * @throws InterruptedException when interrupted
@@ -114,6 +93,27 @@ final class Http2FlowController {
      */
     long awaitNanos(final long nanos) throws InterruptedException {
         return changed.awaitNanos(nanos);
+    }
+
+    /**
+     * Acquires the flow synchronization boundary.
+     */
+    void lock() {
+        lock.lock();
+    }
+
+    /**
+     * Wakes all writers or stream creators awaiting a state change.
+     */
+    void signalAll() {
+        changed.signalAll();
+    }
+
+    /**
+     * Releases the flow synchronization boundary.
+     */
+    void unlock() {
+        lock.unlock();
     }
 
 }

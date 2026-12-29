@@ -49,25 +49,75 @@ import org.miaixz.bus.health.builtin.software.OSThread;
 public interface CentralProcessor {
 
     /**
-     * The CPU's identifier strings ,including name, vendor, stepping, model, and family information (also called the
-     * signature of a CPU).
-     * <p>
-     * The Processor Identifier is primarily associated with Intel-based chips. Attempts are made to provide comparable
-     * values for other chip manufacturers.
+     * Opens a closeable session for repeated sampling of CPU counters and frequencies.
      *
-     * @return a {@link ProcessorIdentifier} object encapsulating CPU identifier information.
+     * @return a new sampling session
      */
-    ProcessorIdentifier getProcessorIdentifier();
+    default CpuStats createStatsSession() {
+        return new org.miaixz.bus.health.builtin.hardware.common.AbstractCpuStats() {
+
+            /**
+             * Reads the system-wide context switch count through the enclosing processor's public accessor.
+             *
+             * @return the cumulative context switch count, or {@code 0} if unavailable
+             */
+            @Override
+            protected long queryContextSwitches() {
+                return CentralProcessor.this.getContextSwitches();
+            }
+
+            /**
+             * Reads the current logical-processor frequencies through the enclosing processor's public accessor.
+             *
+             * @return the current frequencies, in hertz
+             */
+            @Override
+            protected long[] queryCurrentFreq() {
+                return CentralProcessor.this.getCurrentFreq();
+            }
+
+            /**
+             * Reads the system-wide interrupt count through the enclosing processor's public accessor.
+             *
+             * @return the cumulative interrupt count, or {@code 0} if unavailable
+             */
+            @Override
+            protected long queryInterrupts() {
+                return CentralProcessor.this.getInterrupts();
+            }
+
+            /**
+             * Reads the CPU ticks of each logical processor through the enclosing processor's public accessor.
+             *
+             * @return cumulative ticks in milliseconds, indexed by logical processor and tick type
+             */
+            @Override
+            protected long[][] queryProcessorCpuLoadTicks() {
+                return CentralProcessor.this.getProcessorCpuLoadTicks();
+            }
+
+            /**
+             * Reads system-wide CPU ticks through the enclosing processor's public accessor.
+             *
+             * @return cumulative CPU ticks by tick type, in milliseconds
+             */
+            @Override
+            protected long[] querySystemCpuLoadTicks() {
+                return CentralProcessor.this.getSystemCpuLoadTicks();
+            }
+
+        };
+    }
 
     /**
-     * Maximum frequency (in Hz) of the logical processors on this CPU.
+     * Get the number of system-wide context switches which have occurred.
      * <p>
-     * On Windows, this is the processor's rated frequency from {@code CallNtPowerInformation}, not its boost frequency.
-     * Values from {@link #getCurrentFreq()} can exceed it.
+     * Not available system-wide on macOS. Process- and Thread-level context switches are available from
+     * {@link OSProcess#getContextSwitches()} and {@link OSThread#getContextSwitches()}.
      *
-     * @return The max frequency or -1 if unknown.
+     * @return The number of context switches, if this information is available; 0 otherwise.
      */
-    long getMaxFreq();
+    long getContextSwitches();
 
     /**
      * Attempts to return the current frequency (in Hz), of the logical processors on this CPU.
@@ -82,38 +132,6 @@ public interface CentralProcessor {
      *         {@link #getLogicalProcessors()} to correlate these frequencies with physical packages and processors.
      */
     long[] getCurrentFreq();
-
-    /**
-     * Returns an {@code UnmodifiableList} of the CPU's logical processors. The list will be sorted in order of
-     * increasing NUMA node number, and then processor number. This order is (usually) consistent with other methods
-     * providing per-processor results.
-     * <p>
-     * On some operating systems with variable numbers of logical processors, the size of this array could change and
-     * may not align with other per-processor methods.
-     *
-     * @return An {@code UnmodifiabeList} of logical processors.
-     */
-    List<LogicalProcessor> getLogicalProcessors();
-
-    /**
-     * Returns an {@code UnmodifiableList} of the CPU's physical processors. The list will be sorted in order of
-     * increasing core ID.
-     *
-     * @return An {@code UnmodifiabeList} of physical processors.
-     */
-    List<PhysicalProcessor> getPhysicalProcessors();
-
-    /**
-     * Makes a best-effort attempt to identify the CPU's processor caches. For hybrid processors, both performance and
-     * efficiency core caches are shown. Only one instance of per-core caches is shown.
-     * <p>
-     * Values are unreliable in virtual machines and rely in information made available by the VM or hypervisor. Callers
-     * should conduct sanity checking of the returned objects. Not all values are available on all operating systems or
-     * architectures.
-     *
-     * @return An {@code UnmodifiabeList} of processor caches.
-     */
-    List<ProcessorCache> getProcessorCaches();
 
     /**
      * Returns a list of platform-specific strings which identify CPU Feature Flags. This string requires user parsing
@@ -134,101 +152,82 @@ public interface CentralProcessor {
     List<String> getFeatureFlags();
 
     /**
-     * Returns the "recent cpu usage" for the whole system by counting ticks from {@link #getSystemCpuLoadTicks()}
-     * between the user-provided value from a previous call.
+     * Get the number of system-wide interrupts which have occurred.
      * <p>
-     * This method is equivalent to calling {@link #getSystemCpuLoadTicks()} and passing those ticks to
-     * {@link #getSystemCpuLoadBetweenTicks(long[], long[])} along with a previous set of ticks.
-     * <p>
-     * On some operating systems with variable numbers of logical processors, the size of the array returned from a
-     * previous call to {@link #getSystemCpuLoadTicks()} could change and will throw an
-     * {@link IllegalArgumentException}. Calling code on these operating systems should handle this exception.
+     * Not available system-wide on macOS.
      *
-     * @param oldTicks A tick array from a previous call to {@link #getSystemCpuLoadTicks()}
-     * @return CPU load between 0 and 1 (100%)
-     * @throws IllegalArgumentException if the array sizes differ.
+     * @return The number of interrupts, if this information is available; 0 otherwise.
      */
-    double getSystemCpuLoadBetweenTicks(long[] oldTicks);
+    long getInterrupts();
 
     /**
-     * Returns the "recent cpu usage" for the whole system by counting ticks between two user-provided values, retrieved
-     * from {@link #getSystemCpuLoadTicks()} at different points in time.
+     * Get the number of logical CPUs available for processing. This value may be higher than physical CPUs if
+     * hyperthreading is enabled.
+     * <p>
+     * On some operating systems with variable numbers of logical processors, may return a max value.
      *
-     * @param oldTicks A tick array from a previous call to {@link #getSystemCpuLoadTicks()}
-     * @param newTicks A tick array from a more recent call to {@link #getSystemCpuLoadTicks()}
-     * @return CPU load between 0 and 1 (100%)
-     * @throws IllegalArgumentException if the array sizes differ.
+     * @return The number of logical CPUs available.
      */
-    double getSystemCpuLoadBetweenTicks(long[] oldTicks, long[] newTicks);
+    int getLogicalProcessorCount();
 
     /**
-     * Get System-wide CPU Load tick counters. Returns an array with eight elements representing milliseconds spent in
-     * User (0), Nice (1), System (2), Idle (3), IOwait (4), Hardware interrupts (IRQ) (5), Software interrupts/DPC
-     * (SoftIRQ) (6), or Steal (7) states. Use {@link CentralProcessor.TickType#getIndex()} to retrieve the appropriate
-     * index. By measuring the difference between ticks across a time interval, CPU load over that interval may be
-     * calculated.
+     * Returns an {@code UnmodifiableList} of the CPU's logical processors. The list will be sorted in order of
+     * increasing NUMA node number, and then processor number. This order is (usually) consistent with other methods
+     * providing per-processor results.
      * <p>
      * On some operating systems with variable numbers of logical processors, the size of this array could change and
      * may not align with other per-processor methods.
-     * <p>
-     * Note that while tick counters are in units of milliseconds, they may advance in larger increments along with
-     * (platform dependent) clock ticks. For example, by default Windows clock ticks are 1/64 of a second (about 15 or
-     * 16 milliseconds) and Linux ticks are distribution and configuration dependent but usually 1/100 of a second (10
-     * milliseconds).
-     * <p>
-     * Nice and IOWait information is not available on Windows, and IOwait and IRQ information is not available on
-     * macOS, so these ticks will always be zero.
-     * <p>
-     * To calculate overall Idle time using this method, include both Idle and IOWait ticks. Similarly, IRQ, SoftIRQ,
-     * and Steal ticks should be added to the System value to get the total. System ticks also include time executing
-     * other virtual hosts (steal).
      *
-     * @return An array of 8 long values representing time spent in User, Nice, System, Idle, IOwait, IRQ, SoftIRQ, and
-     *         Steal states.
+     * @return An {@code UnmodifiabeList} of logical processors.
      */
-    long[] getSystemCpuLoadTicks();
+    List<LogicalProcessor> getLogicalProcessors();
 
     /**
-     * Returns the system load average for the number of elements specified, up to 3, representing 1, 5, and 15 minutes.
-     * The system load average is the sum of the number of runnable entities queued to the available processors and the
-     * number of runnable entities running on the available processors averaged over a period of time.
+     * Maximum frequency (in Hz) of the logical processors on this CPU.
      * <p>
-     * This method is designed to provide a hint about the system load and may be queried frequently.
-     * <p>
-     * The way in which the load average is calculated is operating system specific but is typically a damped
-     * time-dependent average. Linux includes processes waiting for system resources such as disks, while macOS and Unix
-     * consider only processes waiting for CPU.
-     * <p>
-     * Windows does not provide a load average. Users may set the configuration property
-     * {@code bus.health.windows.loadaverage} to {@code true} to start a daemon thread which will provide a similar
-     * metric.
-     * <p>
-     * The load average may be unavailable on some platforms (e.g., Windows without the above configuration). If the
-     * load average is not available, a negative value is returned.
+     * On Windows, this is the processor's rated frequency from {@code CallNtPowerInformation}, not its boost frequency.
+     * Values from {@link #getCurrentFreq()} can exceed it.
      *
-     * @param nelem Number of elements to return.
-     * @return an array of the system load averages for 1, 5, and 15 minutes with the size of the array specified by
-     *         nelem; or negative values if not available.
+     * @return The max frequency or -1 if unknown.
      */
-    double[] getSystemLoadAverage(int nelem);
+    long getMaxFreq();
 
     /**
-     * This is a convenience method which collects an initial set of ticks using {@link #getSystemCpuLoadTicks()} and
-     * passes that result to {@link #getSystemCpuLoadBetweenTicks(long[])} after the specified delay.
+     * Get the number of packages/sockets in the system. A single package may contain multiple cores.
      *
-     * @param delay Milliseconds to wait.
-     * @return value between 0 and 1 (100%) that represents the cpu usage in the provided time period.
+     * @return The number of physical packages available.
      */
-    default double getSystemCpuLoad(long delay) {
-        long start = System.nanoTime();
-        long[] oldTicks = getSystemCpuLoadTicks();
-        long toWait = delay - (System.nanoTime() - start) / 1_000_000;
-        // protect against IllegalArgumentException
-        if (toWait > 0L) {
-            ThreadKit.sleep(delay);
-        }
-        return getSystemCpuLoadBetweenTicks(oldTicks);
-    }
+    int getPhysicalPackageCount();
+
+    /**
+     * Get the number of physical CPUs/cores available for processing.
+     * <p>
+     * On some operating systems with variable numbers of physical processors available to the OS, may return a max
+     * value.
+     *
+     * @return The number of physical CPUs available.
+     */
+    int getPhysicalProcessorCount();
+
+    /**
+     * Returns an {@code UnmodifiableList} of the CPU's physical processors. The list will be sorted in order of
+     * increasing core ID.
+     *
+     * @return An {@code UnmodifiabeList} of physical processors.
+     */
+    List<PhysicalProcessor> getPhysicalProcessors();
+
+    /**
+     * Makes a best-effort attempt to identify the CPU's processor caches. For hybrid processors, both performance and
+     * efficiency core caches are shown. Only one instance of per-core caches is shown.
+     * <p>
+     * Values are unreliable in virtual machines and rely in information made available by the VM or hypervisor. Callers
+     * should conduct sanity checking of the returned objects. Not all values are available on all operating systems or
+     * architectures.
+     *
+     * @return An {@code UnmodifiabeList} of processor caches.
+     */
+    List<ProcessorCache> getProcessorCaches();
 
     /**
      * This is a convenience method which collects an initial set of ticks using {@link #getProcessorCpuLoadTicks()} and
@@ -310,111 +309,112 @@ public interface CentralProcessor {
     long[][] getProcessorCpuLoadTicks();
 
     /**
-     * Get the number of logical CPUs available for processing. This value may be higher than physical CPUs if
-     * hyperthreading is enabled.
+     * The CPU's identifier strings ,including name, vendor, stepping, model, and family information (also called the
+     * signature of a CPU).
      * <p>
-     * On some operating systems with variable numbers of logical processors, may return a max value.
+     * The Processor Identifier is primarily associated with Intel-based chips. Attempts are made to provide comparable
+     * values for other chip manufacturers.
      *
-     * @return The number of logical CPUs available.
+     * @return a {@link ProcessorIdentifier} object encapsulating CPU identifier information.
      */
-    int getLogicalProcessorCount();
+    ProcessorIdentifier getProcessorIdentifier();
 
     /**
-     * Get the number of physical CPUs/cores available for processing.
-     * <p>
-     * On some operating systems with variable numbers of physical processors available to the OS, may return a max
-     * value.
+     * This is a convenience method which collects an initial set of ticks using {@link #getSystemCpuLoadTicks()} and
+     * passes that result to {@link #getSystemCpuLoadBetweenTicks(long[])} after the specified delay.
      *
-     * @return The number of physical CPUs available.
+     * @param delay Milliseconds to wait.
+     * @return value between 0 and 1 (100%) that represents the cpu usage in the provided time period.
      */
-    int getPhysicalProcessorCount();
-
-    /**
-     * Get the number of packages/sockets in the system. A single package may contain multiple cores.
-     *
-     * @return The number of physical packages available.
-     */
-    int getPhysicalPackageCount();
-
-    /**
-     * Get the number of system-wide context switches which have occurred.
-     * <p>
-     * Not available system-wide on macOS. Process- and Thread-level context switches are available from
-     * {@link OSProcess#getContextSwitches()} and {@link OSThread#getContextSwitches()}.
-     *
-     * @return The number of context switches, if this information is available; 0 otherwise.
-     */
-    long getContextSwitches();
-
-    /**
-     * Get the number of system-wide interrupts which have occurred.
-     * <p>
-     * Not available system-wide on macOS.
-     *
-     * @return The number of interrupts, if this information is available; 0 otherwise.
-     */
-    long getInterrupts();
-
-    /**
-     * Opens a closeable session for repeated sampling of CPU counters and frequencies.
-     *
-     * @return a new sampling session
-     */
-    default CpuStats createStatsSession() {
-        return new org.miaixz.bus.health.builtin.hardware.common.AbstractCpuStats() {
-
-            /**
-             * Reads system-wide CPU ticks through the enclosing processor's public accessor.
-             *
-             * @return cumulative CPU ticks by tick type, in milliseconds
-             */
-            @Override
-            protected long[] querySystemCpuLoadTicks() {
-                return CentralProcessor.this.getSystemCpuLoadTicks();
-            }
-
-            /**
-             * Reads the CPU ticks of each logical processor through the enclosing processor's public accessor.
-             *
-             * @return cumulative ticks in milliseconds, indexed by logical processor and tick type
-             */
-            @Override
-            protected long[][] queryProcessorCpuLoadTicks() {
-                return CentralProcessor.this.getProcessorCpuLoadTicks();
-            }
-
-            /**
-             * Reads the current logical-processor frequencies through the enclosing processor's public accessor.
-             *
-             * @return the current frequencies, in hertz
-             */
-            @Override
-            protected long[] queryCurrentFreq() {
-                return CentralProcessor.this.getCurrentFreq();
-            }
-
-            /**
-             * Reads the system-wide context switch count through the enclosing processor's public accessor.
-             *
-             * @return the cumulative context switch count, or {@code 0} if unavailable
-             */
-            @Override
-            protected long queryContextSwitches() {
-                return CentralProcessor.this.getContextSwitches();
-            }
-
-            /**
-             * Reads the system-wide interrupt count through the enclosing processor's public accessor.
-             *
-             * @return the cumulative interrupt count, or {@code 0} if unavailable
-             */
-            @Override
-            protected long queryInterrupts() {
-                return CentralProcessor.this.getInterrupts();
-            }
-
-        };
+    default double getSystemCpuLoad(long delay) {
+        long start = System.nanoTime();
+        long[] oldTicks = getSystemCpuLoadTicks();
+        long toWait = delay - (System.nanoTime() - start) / 1_000_000;
+        // protect against IllegalArgumentException
+        if (toWait > 0L) {
+            ThreadKit.sleep(delay);
+        }
+        return getSystemCpuLoadBetweenTicks(oldTicks);
     }
+
+    /**
+     * Returns the "recent cpu usage" for the whole system by counting ticks from {@link #getSystemCpuLoadTicks()}
+     * between the user-provided value from a previous call.
+     * <p>
+     * This method is equivalent to calling {@link #getSystemCpuLoadTicks()} and passing those ticks to
+     * {@link #getSystemCpuLoadBetweenTicks(long[], long[])} along with a previous set of ticks.
+     * <p>
+     * On some operating systems with variable numbers of logical processors, the size of the array returned from a
+     * previous call to {@link #getSystemCpuLoadTicks()} could change and will throw an
+     * {@link IllegalArgumentException}. Calling code on these operating systems should handle this exception.
+     *
+     * @param oldTicks A tick array from a previous call to {@link #getSystemCpuLoadTicks()}
+     * @return CPU load between 0 and 1 (100%)
+     * @throws IllegalArgumentException if the array sizes differ.
+     */
+    double getSystemCpuLoadBetweenTicks(long[] oldTicks);
+
+    /**
+     * Returns the "recent cpu usage" for the whole system by counting ticks between two user-provided values, retrieved
+     * from {@link #getSystemCpuLoadTicks()} at different points in time.
+     *
+     * @param oldTicks A tick array from a previous call to {@link #getSystemCpuLoadTicks()}
+     * @param newTicks A tick array from a more recent call to {@link #getSystemCpuLoadTicks()}
+     * @return CPU load between 0 and 1 (100%)
+     * @throws IllegalArgumentException if the array sizes differ.
+     */
+    double getSystemCpuLoadBetweenTicks(long[] oldTicks, long[] newTicks);
+
+    /**
+     * Get System-wide CPU Load tick counters. Returns an array with eight elements representing milliseconds spent in
+     * User (0), Nice (1), System (2), Idle (3), IOwait (4), Hardware interrupts (IRQ) (5), Software interrupts/DPC
+     * (SoftIRQ) (6), or Steal (7) states. Use {@link CentralProcessor.TickType#getIndex()} to retrieve the appropriate
+     * index. By measuring the difference between ticks across a time interval, CPU load over that interval may be
+     * calculated.
+     * <p>
+     * On some operating systems with variable numbers of logical processors, the size of this array could change and
+     * may not align with other per-processor methods.
+     * <p>
+     * Note that while tick counters are in units of milliseconds, they may advance in larger increments along with
+     * (platform dependent) clock ticks. For example, by default Windows clock ticks are 1/64 of a second (about 15 or
+     * 16 milliseconds) and Linux ticks are distribution and configuration dependent but usually 1/100 of a second (10
+     * milliseconds).
+     * <p>
+     * Nice and IOWait information is not available on Windows, and IOwait and IRQ information is not available on
+     * macOS, so these ticks will always be zero.
+     * <p>
+     * To calculate overall Idle time using this method, include both Idle and IOWait ticks. Similarly, IRQ, SoftIRQ,
+     * and Steal ticks should be added to the System value to get the total. System ticks also include time executing
+     * other virtual hosts (steal).
+     *
+     * @return An array of 8 long values representing time spent in User, Nice, System, Idle, IOwait, IRQ, SoftIRQ, and
+     *         Steal states.
+     */
+    long[] getSystemCpuLoadTicks();
+
+    /**
+     * Returns the system load average for the number of elements specified, up to 3, representing 1, 5, and 15 minutes.
+     * The system load average is the sum of the number of runnable entities queued to the available processors and the
+     * number of runnable entities running on the available processors averaged over a period of time.
+     * <p>
+     * This method is designed to provide a hint about the system load and may be queried frequently.
+     * <p>
+     * The way in which the load average is calculated is operating system specific but is typically a damped
+     * time-dependent average. Linux includes processes waiting for system resources such as disks, while macOS and Unix
+     * consider only processes waiting for CPU.
+     * <p>
+     * Windows does not provide a load average. Users may set the configuration property
+     * {@code bus.health.windows.loadaverage} to {@code true} to start a daemon thread which will provide a similar
+     * metric.
+     * <p>
+     * The load average may be unavailable on some platforms (e.g., Windows without the above configuration). If the
+     * load average is not available, a negative value is returned.
+     *
+     * @param nelem Number of elements to return.
+     * @return an array of the system load averages for 1, 5, and 15 minutes with the size of the array specified by
+     *         nelem; or negative values if not available.
+     */
+    double[] getSystemLoadAverage(int nelem);
 
     /**
      * Index of CPU tick counters in the {@link #getSystemCpuLoadTicks()} and {@link #getProcessorCpuLoadTicks()}
@@ -556,23 +556,13 @@ public interface CentralProcessor {
         }
 
         /**
-         * The Logical Processor number as seen by the Operating System. Used for assigning process affinity and
-         * reporting CPU usage and other statistics.
+         * The NUMA node. If the operating system supports Non-Uniform Memory Access this identifies the node number.
+         * Set to 0 if the operating system does not support NUMA. Not supported on macOS or FreeBSD.
          *
-         * @return the processorNumber
+         * @return the NUMA Node number
          */
-        public int getProcessorNumber() {
-            return processorNumber;
-        }
-
-        /**
-         * The physical processor (core) id number assigned to this logical processor. Hyperthreaded logical processors
-         * which share the same physical processor will have the same number.
-         *
-         * @return the physicalProcessorNumber
-         */
-        public int getPhysicalProcessorNumber() {
-            return physicalProcessorNumber;
+        public int getNumaNode() {
+            return numaNode;
         }
 
         /**
@@ -586,13 +576,13 @@ public interface CentralProcessor {
         }
 
         /**
-         * The NUMA node. If the operating system supports Non-Uniform Memory Access this identifies the node number.
-         * Set to 0 if the operating system does not support NUMA. Not supported on macOS or FreeBSD.
+         * The physical processor (core) id number assigned to this logical processor. Hyperthreaded logical processors
+         * which share the same physical processor will have the same number.
          *
-         * @return the NUMA Node number
+         * @return the physicalProcessorNumber
          */
-        public int getNumaNode() {
-            return numaNode;
+        public int getPhysicalProcessorNumber() {
+            return physicalProcessorNumber;
         }
 
         /**
@@ -603,6 +593,16 @@ public interface CentralProcessor {
          */
         public int getProcessorGroup() {
             return processorGroup;
+        }
+
+        /**
+         * The Logical Processor number as seen by the Operating System. Used for assigning process affinity and
+         * reporting CPU usage and other statistics.
+         *
+         * @return the processorNumber
+         */
+        public int getProcessorNumber() {
+            return processorNumber;
         }
 
         /**
@@ -673,26 +673,6 @@ public interface CentralProcessor {
         }
 
         /**
-         * Gets the package id. This is also the physical package number which corresponds to
-         * {@link LogicalProcessor#getPhysicalPackageNumber()}.
-         *
-         * @return the physicalProcessorNumber
-         */
-        public int getPhysicalPackageNumber() {
-            return physicalPackageNumber;
-        }
-
-        /**
-         * Gets the core id. This is also the physical processor number which corresponds to
-         * {@link LogicalProcessor#getPhysicalProcessorNumber()}.
-         *
-         * @return the physicalProcessorNumber
-         */
-        public int getPhysicalProcessorNumber() {
-            return physicalProcessorNumber;
-        }
-
-        /**
          * Gets a platform specific measure of processor performance vs. efficiency, useful for identifying cores in
          * hybrid/System on Chip (SoC) processors such as ARM's big.LITTLE architecture, Apple's M1, and Intel's P-core
          * and E-core hybrid technology. A core with a higher value for the efficiency class has intrinsically greater
@@ -736,6 +716,26 @@ public interface CentralProcessor {
          */
         public String getIdString() {
             return idString;
+        }
+
+        /**
+         * Gets the package id. This is also the physical package number which corresponds to
+         * {@link LogicalProcessor#getPhysicalPackageNumber()}.
+         *
+         * @return the physicalProcessorNumber
+         */
+        public int getPhysicalPackageNumber() {
+            return physicalPackageNumber;
+        }
+
+        /**
+         * Gets the core id. This is also the physical processor number which corresponds to
+         * {@link LogicalProcessor#getPhysicalProcessorNumber()}.
+         *
+         * @return the physicalProcessorNumber
+         */
+        public int getPhysicalProcessorNumber() {
+            return physicalProcessorNumber;
         }
 
         /**
@@ -813,6 +813,25 @@ public interface CentralProcessor {
         }
 
         /**
+         * Returns the equals result.
+         *
+         * @param obj the obj
+         * @return the equals result
+         */
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) {
+                return true;
+            }
+            if (!(obj instanceof ProcessorCache)) {
+                return false;
+            }
+            ProcessorCache other = (ProcessorCache) obj;
+            return associativity == other.associativity && cacheSize == other.cacheSize && level == other.level
+                    && lineSize == other.lineSize && type == other.type;
+        }
+
+        /**
          * The cache associativity as an unsigned byte. Read it with {@link Byte#toUnsignedInt(byte)} because a cache
          * may have more than 127 ways. A value of {@code 0xFF} means fully associative and {@code 0} means unknown.
          *
@@ -820,6 +839,15 @@ public interface CentralProcessor {
          */
         public byte getAssociativity() {
             return associativity;
+        }
+
+        /**
+         * The cache size, in bytes.
+         *
+         * @return the cache size
+         */
+        public int getCacheSize() {
+            return cacheSize;
         }
 
         /**
@@ -841,21 +869,22 @@ public interface CentralProcessor {
         }
 
         /**
-         * The cache size, in bytes.
-         *
-         * @return the cache size
-         */
-        public int getCacheSize() {
-            return cacheSize;
-        }
-
-        /**
          * The cache type.
          *
          * @return the type
          */
         public Type getType() {
             return type;
+        }
+
+        /**
+         * Returns whether the h code value is present.
+         *
+         * @return the hash code result
+         */
+        @Override
+        public int hashCode() {
+            return Objects.hash(associativity, cacheSize, level, lineSize, type);
         }
 
         /**
@@ -880,35 +909,6 @@ public interface CentralProcessor {
                 return "unknown";
             }
             return ways == 0xff ? "full" : ways + "-way";
-        }
-
-        /**
-         * Returns the equals result.
-         *
-         * @param obj the obj
-         * @return the equals result
-         */
-        @Override
-        public boolean equals(Object obj) {
-            if (this == obj) {
-                return true;
-            }
-            if (!(obj instanceof ProcessorCache)) {
-                return false;
-            }
-            ProcessorCache other = (ProcessorCache) obj;
-            return associativity == other.associativity && cacheSize == other.cacheSize && level == other.level
-                    && lineSize == other.lineSize && type == other.type;
-        }
-
-        /**
-         * Returns whether the h code value is present.
-         *
-         * @return the hash code result
-         */
-        @Override
-        public int hashCode() {
-            return Objects.hash(associativity, cacheSize, level, lineSize, type);
         }
 
         /**
@@ -1097,30 +1097,31 @@ public interface CentralProcessor {
         }
 
         /**
-         * Processor vendor.
-         *
-         * @return vendor string.
-         */
-        public String getVendor() {
-            return cpuVendor;
-        }
-
-        /**
-         * Name, eg. Intel(R) Core(TM)2 Duo CPU T7300 @ 2.00GHz
-         *
-         * @return Processor name.
-         */
-        public String getName() {
-            return cpuName;
-        }
-
-        /**
          * Gets the family. For non-Intel/AMD processors, returns the comparable value, such as the Architecture.
          *
          * @return the family
          */
         public String getFamily() {
             return cpuFamily;
+        }
+
+        /**
+         * Identifier, eg. x86 Family 6 Model 15 Stepping 10. For non-Intel/AMD processors, this string is populated
+         * with comparable values.
+         *
+         * @return Processor identifier.
+         */
+        public String getIdentifier() {
+            return cpuIdentifier;
+        }
+
+        /**
+         * Returns the processor's microarchitecture, if known.
+         *
+         * @return A string containing the microarchitecture if known. {@link Normal#UNKNOWN} otherwise.
+         */
+        public String getMicroarchitecture() {
+            return microArchictecture.get();
         }
 
         /**
@@ -1133,13 +1134,12 @@ public interface CentralProcessor {
         }
 
         /**
-         * Gets the stepping. For non-Intel/AMD processors, returns the comparable value, such as the rnpn composite of
-         * Variant and Revision.
+         * Name, eg. Intel(R) Core(TM)2 Duo CPU T7300 @ 2.00GHz
          *
-         * @return the stepping
+         * @return Processor name.
          */
-        public String getStepping() {
-            return cpuStepping;
+        public String getName() {
+            return cpuName;
         }
 
         /**
@@ -1165,22 +1165,22 @@ public interface CentralProcessor {
         }
 
         /**
-         * Identifier, eg. x86 Family 6 Model 15 Stepping 10. For non-Intel/AMD processors, this string is populated
-         * with comparable values.
+         * Gets the stepping. For non-Intel/AMD processors, returns the comparable value, such as the rnpn composite of
+         * Variant and Revision.
          *
-         * @return Processor identifier.
+         * @return the stepping
          */
-        public String getIdentifier() {
-            return cpuIdentifier;
+        public String getStepping() {
+            return cpuStepping;
         }
 
         /**
-         * Is CPU 64bit?
+         * Processor vendor.
          *
-         * @return True if cpu is 64bit.
+         * @return vendor string.
          */
-        public boolean isCpu64bit() {
-            return cpu64bit;
+        public String getVendor() {
+            return cpuVendor;
         }
 
         /**
@@ -1194,12 +1194,22 @@ public interface CentralProcessor {
         }
 
         /**
-         * Returns the processor's microarchitecture, if known.
+         * Is CPU 64bit?
          *
-         * @return A string containing the microarchitecture if known. {@link Normal#UNKNOWN} otherwise.
+         * @return True if cpu is 64bit.
          */
-        public String getMicroarchitecture() {
-            return microArchictecture.get();
+        public boolean isCpu64bit() {
+            return cpu64bit;
+        }
+
+        /**
+         * Returns the to string result.
+         *
+         * @return the to string result
+         */
+        @Override
+        public String toString() {
+            return getIdentifier();
         }
 
         /**
@@ -1272,16 +1282,6 @@ public interface CentralProcessor {
         private String queryVendorFromImplementer(String cpuVendor) {
             Properties archProps = Builder.readProperties(Builder._ARCHITECTURE_PROPERTIES);
             return archProps.getProperty("hw_impl." + cpuVendor, cpuVendor);
-        }
-
-        /**
-         * Returns the to string result.
-         *
-         * @return the to string result
-         */
-        @Override
-        public String toString() {
-            return getIdentifier();
         }
 
     }

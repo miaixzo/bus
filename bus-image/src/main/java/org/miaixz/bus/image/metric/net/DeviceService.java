@@ -55,30 +55,12 @@ public class DeviceService implements DeviceServiceInterface {
     }
 
     /**
-     * Executes the init operation.
-     *
-     * @param device the device.
-     */
-    protected void init(Device device) {
-        setDevice(device);
-    }
-
-    /**
      * Gets the device.
      *
      * @return the device.
      */
     public Device getDevice() {
         return device;
-    }
-
-    /**
-     * Sets the device.
-     *
-     * @param device the device.
-     */
-    public void setDevice(Device device) {
-        this.device = device;
     }
 
     /**
@@ -127,12 +109,30 @@ public class DeviceService implements DeviceServiceInterface {
     }
 
     /**
+     * Sets the device.
+     *
+     * @param device the device.
+     */
+    public void setDevice(Device device) {
+        this.device = device;
+    }
+
+    /**
      * Executes the executer service operation.
      *
      * @return the operation result.
      */
     protected ExecutorService executerService() {
         return Executors.newCachedThreadPool();
+    }
+
+    /**
+     * Executes the init operation.
+     *
+     * @param device the device.
+     */
+    protected void init(Device device) {
+        setDevice(device);
     }
 
     /**

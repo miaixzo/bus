@@ -36,6 +36,13 @@ import org.miaixz.bus.auth.Roster;
 public interface RosterListener {
 
     /**
+     * Receives the revision after its complete Roster snapshot has been committed.
+     *
+     * @param revision committed Roster revision
+     */
+    void committed(Roster.Revision revision);
+
+    /**
      * Reports that bounded asynchronous delivery discarded older observations.
      * <p>
      * Implementations must treat notifications as best-effort projections and rebuild from the current Roster when this
@@ -48,13 +55,6 @@ public interface RosterListener {
     default void overflow(final long discarded, final Roster.Revision latestCommitted) {
         // Optional observation-gap hook.
     }
-
-    /**
-     * Receives the revision after its complete Roster snapshot has been committed.
-     *
-     * @param revision committed Roster revision
-     */
-    void committed(Roster.Revision revision);
 
     /**
      * Receives a safe report when a desired snapshot is rejected before commit.

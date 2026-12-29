@@ -34,13 +34,6 @@ import org.miaixz.bus.core.lang.annotation.Immutable;
 public interface DisplayMode {
 
     /**
-     * Gets the logical width of the display on the desktop.
-     *
-     * @return the logical width
-     */
-    int getWidth();
-
-    /**
      * Gets the logical height of the display on the desktop.
      *
      * @return the logical height
@@ -48,18 +41,18 @@ public interface DisplayMode {
     int getHeight();
 
     /**
-     * Gets the width of the resolution driven to the display.
-     *
-     * @return the native pixel width
-     */
-    int getPixelWidth();
-
-    /**
      * Gets the height of the resolution driven to the display.
      *
      * @return the native pixel height
      */
     int getPixelHeight();
+
+    /**
+     * Gets the width of the resolution driven to the display.
+     *
+     * @return the native pixel width
+     */
+    int getPixelWidth();
 
     /**
      * Gets the refresh rate.
@@ -74,6 +67,13 @@ public interface DisplayMode {
      * @return the rotation in degrees: 0, 90, 180, or 270
      */
     int getRotation();
+
+    /**
+     * Gets the logical width of the display on the desktop.
+     *
+     * @return the logical width
+     */
+    int getWidth();
 
     /**
      * Gets the horizontal position of the display's top-left corner on the desktop.

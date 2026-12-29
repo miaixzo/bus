@@ -52,23 +52,14 @@ public class Version implements Serializable {
     }
 
     /**
-     * Returns the version.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public String getVersion() {
-        return version;
-    }
-
-    /**
-     * Sets the version.
-     *
-     * @param version the version value
-     */
-
-    public void setVersion(String version) {
-        this.version = version;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -82,6 +73,16 @@ public class Version implements Serializable {
     }
 
     /**
+     * Returns the version.
+     *
+     * @return the result
+     */
+
+    public String getVersion() {
+        return version;
+    }
+
+    /**
      * Sets the revision.
      *
      * @param revision the revision value
@@ -92,14 +93,13 @@ public class Version implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the version.
      *
-     * @return the result
+     * @param version the version value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setVersion(String version) {
+        this.version = version;
     }
 
 }

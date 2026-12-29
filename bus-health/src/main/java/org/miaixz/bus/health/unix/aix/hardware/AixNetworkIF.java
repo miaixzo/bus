@@ -54,26 +54,6 @@ public class AixNetworkIF extends AbstractNetworkIF {
     private volatile IfOperStatus ifOperStatus = IfOperStatus.UNKNOWN;
 
     /**
-     * Returns the interface type.
-     *
-     * @return the type reported by perfstat
-     */
-    @Override
-    public int getIfType() {
-        return ifType;
-    }
-
-    /**
-     * Returns the interface operational status.
-     *
-     * @return the state observed during the latest refresh
-     */
-    @Override
-    public IfOperStatus getIfOperStatus() {
-        return ifOperStatus;
-    }
-
-    /**
      * The netstats value.
      */
     private final SupplierX<List<NetworkRow>> netstats;
@@ -157,18 +137,6 @@ public class AixNetworkIF extends AbstractNetworkIF {
     }
 
     /**
-     * Gets all network interfaces on this machine
-     *
-     * @param includeLocalInterfaces include local interfaces in the result
-     * @return A list of {@link NetworkIF} objects representing the interfaces
-     */
-    public static List<NetworkIF> getNetworks(boolean includeLocalInterfaces) {
-        SupplierX<List<NetworkRow>> netstats = Memoizer
-                .memoize(PerfstatBuffer::queryNetworkRows, Memoizer.defaultExpiration());
-        return getNetworks(includeLocalInterfaces, ni -> new AixNetworkIF(netstats, ni));
-    }
-
-    /**
      * Returns the bytes recv.
      *
      * @return the get bytes recv result
@@ -189,23 +157,43 @@ public class AixNetworkIF extends AbstractNetworkIF {
     }
 
     /**
-     * Returns the packets recv.
+     * Returns the collisions.
      *
-     * @return the get packets recv result
+     * @return the get collisions result
      */
     @Override
-    public long getPacketsRecv() {
-        return this.packetsRecv;
+    public long getCollisions() {
+        return this.collisions;
     }
 
     /**
-     * Returns the packets sent.
+     * Returns the interface operational status.
      *
-     * @return the get packets sent result
+     * @return the state observed during the latest refresh
      */
     @Override
-    public long getPacketsSent() {
-        return this.packetsSent;
+    public IfOperStatus getIfOperStatus() {
+        return ifOperStatus;
+    }
+
+    /**
+     * Returns the interface type.
+     *
+     * @return the type reported by perfstat
+     */
+    @Override
+    public int getIfType() {
+        return ifType;
+    }
+
+    /**
+     * Returns the in drops.
+     *
+     * @return the get in drops result
+     */
+    @Override
+    public long getInDrops() {
+        return this.inDrops;
     }
 
     /**
@@ -229,23 +217,23 @@ public class AixNetworkIF extends AbstractNetworkIF {
     }
 
     /**
-     * Returns the in drops.
+     * Returns the packets recv.
      *
-     * @return the get in drops result
+     * @return the get packets recv result
      */
     @Override
-    public long getInDrops() {
-        return this.inDrops;
+    public long getPacketsRecv() {
+        return this.packetsRecv;
     }
 
     /**
-     * Returns the collisions.
+     * Returns the packets sent.
      *
-     * @return the get collisions result
+     * @return the get packets sent result
      */
     @Override
-    public long getCollisions() {
-        return this.collisions;
+    public long getPacketsSent() {
+        return this.packetsSent;
     }
 
     /**
@@ -300,6 +288,18 @@ public class AixNetworkIF extends AbstractNetworkIF {
             }
         }
         return false;
+    }
+
+    /**
+     * Gets all network interfaces on this machine
+     *
+     * @param includeLocalInterfaces include local interfaces in the result
+     * @return A list of {@link NetworkIF} objects representing the interfaces
+     */
+    public static List<NetworkIF> getNetworks(boolean includeLocalInterfaces) {
+        SupplierX<List<NetworkRow>> netstats = Memoizer
+                .memoize(PerfstatBuffer::queryNetworkRows, Memoizer.defaultExpiration());
+        return getNetworks(includeLocalInterfaces, ni -> new AixNetworkIF(netstats, ni));
     }
 
 }

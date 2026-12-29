@@ -70,51 +70,43 @@ public class ColorKit {
     }
 
     /**
-     * Converts a Color to its CSS `rgb()` representation, e.g., `rgb(255, 0, 0)`.
+     * Blends two colors together based on their alpha values.
      *
-     * @param color The AWT color.
-     * @return The `rgb(red, green, blue)` string.
+     * @param color1 The first color.
+     * @param color2 The second color.
+     * @return The blended color.
      */
-    public static String toCssRgb(final Color color) {
-        return StringKit.builder().append("rgb(").append(color.getRed()).append(Symbol.COMMA).append(color.getGreen())
-                .append(Symbol.COMMA).append(color.getBlue()).append(Symbol.PARENTHESE_RIGHT).toString();
+    public static Color add(final Color color1, final Color color2) {
+        final double r1 = color1.getRed();
+        final double g1 = color1.getGreen();
+        final double b1 = color1.getBlue();
+        final double a1 = color1.getAlpha();
+
+        final double r2 = color2.getRed();
+        final double g2 = color2.getGreen();
+        final double b2 = color2.getBlue();
+        final double a2 = color2.getAlpha();
+
+        final int r = (int) ((r1 * a1 / 255 + r2 * a2 / 255) / (a1 / 255 + a2 / 255));
+        final int g = (int) ((g1 * a1 / 255 + g2 * a2 / 255) / (a1 / 255 + a2 / 255));
+        final int b = (int) ((b1 * a1 / 255 + b2 * a2 / 255) / (a1 / 255 + a2 / 255));
+        return new Color(r, g, b);
     }
 
     /**
-     * Converts a Color to its CSS `rgba()` representation, e.g., `rgba(255, 0, 0, 0.5)`.
+     * Calculates the color distance between two colors using Euclidean distance in the RGB space.
      *
-     * @param color The AWT color.
-     * @return The `rgba(red, green, blue, alpha)` string.
+     * @param color1 The first color.
+     * @param color2 The second color.
+     * @return The color distance value.
      */
-    public static String toCssRgba(final Color color) {
-        return StringKit.builder().append("rgba(").append(color.getRed()).append(Symbol.COMMA).append(color.getGreen())
-                .append(Symbol.COMMA).append(color.getBlue()).append(Symbol.COMMA).append(color.getAlpha() / 255D)
-                .append(Symbol.PARENTHESE_RIGHT).toString();
-    }
-
-    /**
-     * Converts a {@link Color} object to its hex representation, e.g., `#fcf6d6`.
-     *
-     * @param color The {@link Color}.
-     * @return The hexadecimal color string.
-     */
-    public static String toHex(final Color color) {
-        return toHex(color.getRed(), color.getGreen(), color.getBlue());
-    }
-
-    /**
-     * Converts RGB integer values to a hexadecimal color code.
-     *
-     * @param r Red component (0-255).
-     * @param g Green component (0-255).
-     * @param b Blue component (0-255).
-     * @return The hexadecimal color string (e.g., #FF0000).
-     */
-    public static String toHex(final int r, final int g, final int b) {
-        if (r < 0 || r > 255 || g < 0 || g > 255 || b < 0 || b > 255) {
-            throw new IllegalArgumentException("RGB values must be between 0 and 255!");
+    public static int computeColorDistance(final Color color1, final Color color2) {
+        if (null == color1 || null == color2) {
+            return 0;
         }
-        return String.format("#%02X%02X%02X", r, g, b);
+        return (int) Math.sqrt(
+                Math.pow(color1.getRed() - color2.getRed(), 2) + Math.pow(color1.getGreen() - color2.getGreen(), 2)
+                        + Math.pow(color1.getBlue() - color2.getBlue(), 2));
     }
 
     /**
@@ -201,135 +193,6 @@ public class ColorKit {
     }
 
     /**
-     * Converts a hexadecimal color string (e.g., `#fcf6d6`) to a `Color` object.
-     *
-     * @param hex The hexadecimal color string.
-     * @return A {@link Color} object.
-     */
-    public static Color hexToColor(final String hex) {
-        return getColor(Integer.parseInt(StringKit.removePrefix(hex, Symbol.HASH), 16));
-    }
-
-    /**
-     * Blends two colors together based on their alpha values.
-     *
-     * @param color1 The first color.
-     * @param color2 The second color.
-     * @return The blended color.
-     */
-    public static Color add(final Color color1, final Color color2) {
-        final double r1 = color1.getRed();
-        final double g1 = color1.getGreen();
-        final double b1 = color1.getBlue();
-        final double a1 = color1.getAlpha();
-
-        final double r2 = color2.getRed();
-        final double g2 = color2.getGreen();
-        final double b2 = color2.getBlue();
-        final double a2 = color2.getAlpha();
-
-        final int r = (int) ((r1 * a1 / 255 + r2 * a2 / 255) / (a1 / 255 + a2 / 255));
-        final int g = (int) ((g1 * a1 / 255 + g2 * a2 / 255) / (a1 / 255 + a2 / 255));
-        final int b = (int) ((b1 * a1 / 255 + b2 * a2 / 255) / (a1 / 255 + a2 / 255));
-        return new Color(r, g, b);
-    }
-
-    /**
-     * Generates a random color.
-     *
-     * @return A random color.
-     */
-    public static Color randomColor() {
-        return randomColor(null);
-    }
-
-    /**
-     * Generates a random color using a specific `Random` instance.
-     *
-     * @param random The {@link Random} instance.
-     * @return A random color.
-     */
-    public static Color randomColor(Random random) {
-        if (null == random) {
-            random = RandomKit.getRandom();
-        }
-        return new Color(random.nextInt(RGB_COLOR_BOUND), random.nextInt(RGB_COLOR_BOUND),
-                random.nextInt(RGB_COLOR_BOUND));
-    }
-
-    /**
-     * Generates a random color that has a minimum distance from a given comparison color.
-     *
-     * @param compareColor The color to compare against.
-     * @param minDistance  The minimum color distance.
-     * @return A random color.
-     */
-    public static Color randomColor(final Color compareColor, final int minDistance) {
-        Color color = randomColor();
-        if (null != compareColor && minDistance > 0) {
-            Assert.isTrue(
-                    minDistance < maxDistance(compareColor) * 2 / 3,
-                    "minDistance is too large, there are too few remaining colors!");
-            while (computeColorDistance(compareColor, color) < minDistance) {
-                color = randomColor();
-            }
-        }
-        return color;
-    }
-
-    /**
-     * Calculates the color distance between two colors using Euclidean distance in the RGB space.
-     *
-     * @param color1 The first color.
-     * @param color2 The second color.
-     * @return The color distance value.
-     */
-    public static int computeColorDistance(final Color color1, final Color color2) {
-        if (null == color1 || null == color2) {
-            return 0;
-        }
-        return (int) Math.sqrt(
-                Math.pow(color1.getRed() - color2.getRed(), 2) + Math.pow(color1.getGreen() - color2.getGreen(), 2)
-                        + Math.pow(color1.getBlue() - color2.getBlue(), 2));
-    }
-
-    /**
-     * Converts an AWT {@link Color} to the nearest matching ANSI color.
-     *
-     * @param rgb          The RGB color value.
-     * @param is8Bit       If true, uses 8-bit ANSI colors; otherwise, uses 4-bit.
-     * @param isBackground If true, returns the background color version.
-     * @return The ANSI color element.
-     */
-    public static AnsiElement toAnsiColor(final int rgb, final boolean is8Bit, final boolean isBackground) {
-        return toAnsiColor(getColor(rgb), is8Bit, isBackground);
-    }
-
-    /**
-     * Converts an AWT {@link Color} to the nearest matching ANSI color.
-     *
-     * @param color        The {@link Color}.
-     * @param is8Bit       If true, uses 8-bit ANSI colors; otherwise, uses 4-bit.
-     * @param isBackground If true, returns the background color version.
-     * @return The ANSI color element.
-     */
-    public static AnsiElement toAnsiColor(final Color color, final boolean is8Bit, final boolean isBackground) {
-        if (is8Bit) {
-            final Ansi8BitColor ansiElement = (Ansi8BitColor) Ansi8bitMapping.INSTANCE.lookupClosest(color);
-            if (isBackground) {
-                return ansiElement.asBackground();
-            }
-            return ansiElement;
-        } else {
-            final Ansi4BitColor ansiElement = (Ansi4BitColor) Ansi4bitMapping.INSTANCE.lookupClosest(color);
-            if (isBackground) {
-                return ansiElement.asBackground();
-            }
-            return ansiElement;
-        }
-    }
-
-    /**
      * Gets the dominant color from a given image.
      *
      * @param image      The {@link BufferedImage}.
@@ -376,6 +239,16 @@ public class ColorKit {
     }
 
     /**
+     * Converts a hexadecimal color string (e.g., `#fcf6d6`) to a `Color` object.
+     *
+     * @param hex The hexadecimal color string.
+     * @return A {@link Color} object.
+     */
+    public static Color hexToColor(final String hex) {
+        return getColor(Integer.parseInt(StringKit.removePrefix(hex, Symbol.HASH), 16));
+    }
+
+    /**
      * Calculates the maximum possible color distance from a given color.
      *
      * @param color The color.
@@ -386,6 +259,133 @@ public class ColorKit {
         final int maxY = RGB_COLOR_BOUND - 2 * color.getGreen();
         final int maxZ = RGB_COLOR_BOUND - 2 * color.getBlue();
         return (int) Math.sqrt(maxX * maxX + maxY * maxY + maxZ * maxZ);
+    }
+
+    /**
+     * Generates a random color.
+     *
+     * @return A random color.
+     */
+    public static Color randomColor() {
+        return randomColor(null);
+    }
+
+    /**
+     * Generates a random color using a specific `Random` instance.
+     *
+     * @param random The {@link Random} instance.
+     * @return A random color.
+     */
+    public static Color randomColor(Random random) {
+        if (null == random) {
+            random = RandomKit.getRandom();
+        }
+        return new Color(random.nextInt(RGB_COLOR_BOUND), random.nextInt(RGB_COLOR_BOUND),
+                random.nextInt(RGB_COLOR_BOUND));
+    }
+
+    /**
+     * Generates a random color that has a minimum distance from a given comparison color.
+     *
+     * @param compareColor The color to compare against.
+     * @param minDistance  The minimum color distance.
+     * @return A random color.
+     */
+    public static Color randomColor(final Color compareColor, final int minDistance) {
+        Color color = randomColor();
+        if (null != compareColor && minDistance > 0) {
+            Assert.isTrue(
+                    minDistance < maxDistance(compareColor) * 2 / 3,
+                    "minDistance is too large, there are too few remaining colors!");
+            while (computeColorDistance(compareColor, color) < minDistance) {
+                color = randomColor();
+            }
+        }
+        return color;
+    }
+
+    /**
+     * Converts an AWT {@link Color} to the nearest matching ANSI color.
+     *
+     * @param rgb          The RGB color value.
+     * @param is8Bit       If true, uses 8-bit ANSI colors; otherwise, uses 4-bit.
+     * @param isBackground If true, returns the background color version.
+     * @return The ANSI color element.
+     */
+    public static AnsiElement toAnsiColor(final int rgb, final boolean is8Bit, final boolean isBackground) {
+        return toAnsiColor(getColor(rgb), is8Bit, isBackground);
+    }
+
+    /**
+     * Converts an AWT {@link Color} to the nearest matching ANSI color.
+     *
+     * @param color        The {@link Color}.
+     * @param is8Bit       If true, uses 8-bit ANSI colors; otherwise, uses 4-bit.
+     * @param isBackground If true, returns the background color version.
+     * @return The ANSI color element.
+     */
+    public static AnsiElement toAnsiColor(final Color color, final boolean is8Bit, final boolean isBackground) {
+        if (is8Bit) {
+            final Ansi8BitColor ansiElement = (Ansi8BitColor) Ansi8bitMapping.INSTANCE.lookupClosest(color);
+            if (isBackground) {
+                return ansiElement.asBackground();
+            }
+            return ansiElement;
+        } else {
+            final Ansi4BitColor ansiElement = (Ansi4BitColor) Ansi4bitMapping.INSTANCE.lookupClosest(color);
+            if (isBackground) {
+                return ansiElement.asBackground();
+            }
+            return ansiElement;
+        }
+    }
+
+    /**
+     * Converts a Color to its CSS `rgb()` representation, e.g., `rgb(255, 0, 0)`.
+     *
+     * @param color The AWT color.
+     * @return The `rgb(red, green, blue)` string.
+     */
+    public static String toCssRgb(final Color color) {
+        return StringKit.builder().append("rgb(").append(color.getRed()).append(Symbol.COMMA).append(color.getGreen())
+                .append(Symbol.COMMA).append(color.getBlue()).append(Symbol.PARENTHESE_RIGHT).toString();
+    }
+
+    /**
+     * Converts a Color to its CSS `rgba()` representation, e.g., `rgba(255, 0, 0, 0.5)`.
+     *
+     * @param color The AWT color.
+     * @return The `rgba(red, green, blue, alpha)` string.
+     */
+    public static String toCssRgba(final Color color) {
+        return StringKit.builder().append("rgba(").append(color.getRed()).append(Symbol.COMMA).append(color.getGreen())
+                .append(Symbol.COMMA).append(color.getBlue()).append(Symbol.COMMA).append(color.getAlpha() / 255D)
+                .append(Symbol.PARENTHESE_RIGHT).toString();
+    }
+
+    /**
+     * Converts a {@link Color} object to its hex representation, e.g., `#fcf6d6`.
+     *
+     * @param color The {@link Color}.
+     * @return The hexadecimal color string.
+     */
+    public static String toHex(final Color color) {
+        return toHex(color.getRed(), color.getGreen(), color.getBlue());
+    }
+
+    /**
+     * Converts RGB integer values to a hexadecimal color code.
+     *
+     * @param r Red component (0-255).
+     * @param g Green component (0-255).
+     * @param b Blue component (0-255).
+     * @return The hexadecimal color string (e.g., #FF0000).
+     */
+    public static String toHex(final int r, final int g, final int b) {
+        if (r < 0 || r > 255 || g < 0 || g > 255 || b < 0 || b > 255) {
+            throw new IllegalArgumentException("RGB values must be between 0 and 255!");
+        }
+        return String.format("#%02X%02X%02X", r, g, b);
     }
 
     /**

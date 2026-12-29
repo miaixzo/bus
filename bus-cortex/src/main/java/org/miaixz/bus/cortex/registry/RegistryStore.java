@@ -44,87 +44,6 @@ public interface RegistryStore<T extends Assets> {
     }
 
     /**
-     * Saves a single registry entry.
-     *
-     * @param entry registry entry
-     */
-    void save(T entry);
-
-    /**
-     * Saves one entry using an existing snapshot supplied by the mutation coordinator.
-     * <p>
-     * Stores that do not need the snapshot retain the ordinary save behavior.
-     * </p>
-     *
-     * @param entry    registry entry
-     * @param existing existing snapshot or {@code null} when the entry is absent
-     */
-    default void save(T entry, T existing) {
-        save(entry);
-    }
-
-    /**
-     * Saves a batch of entries.
-     *
-     * @param entries registry entries
-     */
-    default void saveAll(List<T> entries) {
-        if (entries == null) {
-            return;
-        }
-        for (T entry : entries) {
-            if (entry != null) {
-                save(entry);
-            }
-        }
-    }
-
-    /**
-     * Atomically saves a service and its instance to the shared process store. The host must preserve the existing
-     * process identity and current session; registry writes must not replace them with service coordinates. The host
-     * owns authoritative process persistence and session maintenance. Assign or reuse its exact process identifier in
-     * the supplied snapshot before returning so committed projections expose that same identity.
-     *
-     * @param entry    registry entry
-     * @param instance shared process snapshot associated with the supplied service
-     */
-    void save(T entry, Instance instance);
-
-    /**
-     * Atomically updates only the observation of an existing runtime registration. The service definition and expected
-     * instance must still match within the host transaction; stale, removed, disabled or replaced snapshots return
-     * null. Implementations must not delegate to ordinary registration, recreate rows, or publish side effects.
-     *
-     * @param service     exact service snapshot captured before probing
-     * @param expected    exact runtime snapshot captured before probing
-     * @param observation completed probe result
-     * @param started     probe start in epoch milliseconds
-     * @param finished    probe completion in epoch milliseconds
-     * @return updated runtime snapshot, or null when the observation is stale
-     */
-    Instance updateHealth(T service, Instance expected, Status observation, long started, long finished);
-
-    /**
-     * Publishes a committed runtime snapshot only while its exact definition and association remain authoritative.
-     * Hosts must exclude a concurrent replacement through the action and discard stale snapshots without dispatch.
-     *
-     * @param entry    exact captured definition
-     * @param instance exact captured runtime association
-     * @param previous retired runtime when publishing a removal, or null
-     * @param action   event construction and dispatch after the originating transaction committed
-     */
-    void publish(T entry, Instance instance, Instance previous, Runnable action);
-
-    /**
-     * Reads runtime registrations for one complete service identity, including its verb. Implementations retain every
-     * association snapshot and perform no cache writes or process-level deduplication.
-     *
-     * @param service exact service definition
-     * @return current runtime association snapshots for the supplied service
-     */
-    List<Instance> queryInstances(T service);
-
-    /**
      * Deletes an entry by type, tenantId and ID.
      *
      * @param type     asset type
@@ -201,6 +120,17 @@ public interface RegistryStore<T extends Assets> {
     }
 
     /**
+     * Publishes a committed runtime snapshot only while its exact definition and association remain authoritative.
+     * Hosts must exclude a concurrent replacement through the action and discard stale snapshots without dispatch.
+     *
+     * @param entry    exact captured definition
+     * @param instance exact captured runtime association
+     * @param previous retired runtime when publishing a removal, or null
+     * @param action   event construction and dispatch after the originating transaction committed
+     */
+    void publish(T entry, Instance instance, Instance previous, Runnable action);
+
+    /**
      * Queries entries for the given selector.
      *
      * @param type   asset type
@@ -241,6 +171,15 @@ public interface RegistryStore<T extends Assets> {
     }
 
     /**
+     * Reads runtime registrations for one complete service identity, including its verb. Implementations retain every
+     * association snapshot and perform no cache writes or process-level deduplication.
+     *
+     * @param service exact service definition
+     * @return current runtime association snapshots for the supplied service
+     */
+    List<Instance> queryInstances(T service);
+
+    /**
      * Queries shared processes using service associations maintained by this store.
      *
      * @param type     asset type
@@ -255,6 +194,53 @@ public interface RegistryStore<T extends Assets> {
     }
 
     /**
+     * Saves a single registry entry.
+     *
+     * @param entry registry entry
+     */
+    void save(T entry);
+
+    /**
+     * Saves one entry using an existing snapshot supplied by the mutation coordinator.
+     * <p>
+     * Stores that do not need the snapshot retain the ordinary save behavior.
+     * </p>
+     *
+     * @param entry    registry entry
+     * @param existing existing snapshot or {@code null} when the entry is absent
+     */
+    default void save(T entry, T existing) {
+        save(entry);
+    }
+
+    /**
+     * Atomically saves a service and its instance to the shared process store. The host must preserve the existing
+     * process identity and current session; registry writes must not replace them with service coordinates. The host
+     * owns authoritative process persistence and session maintenance. Assign or reuse its exact process identifier in
+     * the supplied snapshot before returning so committed projections expose that same identity.
+     *
+     * @param entry    registry entry
+     * @param instance shared process snapshot associated with the supplied service
+     */
+    void save(T entry, Instance instance);
+
+    /**
+     * Saves a batch of entries.
+     *
+     * @param entries registry entries
+     */
+    default void saveAll(List<T> entries) {
+        if (entries == null) {
+            return;
+        }
+        for (T entry : entries) {
+            if (entry != null) {
+                save(entry);
+            }
+        }
+    }
+
+    /**
      * Returns strongly typed store capability hints.
      *
      * @return capability flags
@@ -263,5 +249,19 @@ public interface RegistryStore<T extends Assets> {
         return Suite.of(Trait.BATCH, Trait.QUERY, Trait.DURABLE).with(Trait.ROUTE_QUERY, false)
                 .with(Trait.INSTANCES, false);
     }
+
+    /**
+     * Atomically updates only the observation of an existing runtime registration. The service definition and expected
+     * instance must still match within the host transaction; stale, removed, disabled or replaced snapshots return
+     * null. Implementations must not delegate to ordinary registration, recreate rows, or publish side effects.
+     *
+     * @param service     exact service snapshot captured before probing
+     * @param expected    exact runtime snapshot captured before probing
+     * @param observation completed probe result
+     * @param started     probe start in epoch milliseconds
+     * @param finished    probe completion in epoch milliseconds
+     * @return updated runtime snapshot, or null when the observation is stale
+     */
+    Instance updateHealth(T service, Instance expected, Status observation, long started, long finished);
 
 }

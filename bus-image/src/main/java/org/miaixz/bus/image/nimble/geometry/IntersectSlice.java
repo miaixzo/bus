@@ -52,57 +52,6 @@ public class IntersectSlice extends LocalizerPoster {
     }
 
     /**
-     * Executes the all true operation.
-     *
-     * @param array the array.
-     * @return true if the all true condition is true; otherwise false.
-     */
-    private static boolean allTrue(boolean[] array) {
-        for (boolean value : array) {
-            if (!value) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Executes the opposite edges operation.
-     *
-     * @param array the array.
-     * @return true if the opposite edges condition is true; otherwise false.
-     */
-    private static boolean oppositeEdges(boolean[] array) {
-        return array[0] && array[2] || array[1] && array[3];
-    }
-
-    /**
-     * Executes the adjacent edges operation.
-     *
-     * @param array the array.
-     * @return true if the adjacent edges condition is true; otherwise false.
-     */
-    private static boolean adjacentEdges(boolean[] array) {
-        return array[0] && array[1] || array[1] && array[2] || array[2] && array[3] || array[3] && array[0];
-    }
-
-    /**
-     * Executes the classify corners of rectangle into edges crossing z plane operation.
-     *
-     * @param corners the corners.
-     * @return the operation result.
-     */
-    private static boolean[] classifyCornersOfRectangleIntoEdgesCrossingZPlane(Vector3[] corners) {
-        int size = corners.length;
-        boolean[] classification = new boolean[size];
-        for (int i = 0; i < size; ++i) {
-            int next = (i == size - 1) ? 0 : i + 1;
-            classification[i] = classifyCornersIntoEdgeCrossingZPlane(corners[i], corners[next]);
-        }
-        return classification;
-    }
-
-    /**
      * Returns the outline on localizer for this geometry.
      *
      * @param row            the row.
@@ -133,6 +82,57 @@ public class IntersectSlice extends LocalizerPoster {
             return drawLinesBetweenAnyPointsWhichIntersectPlaneWhereZIsZero(corners);
         }
         return null;
+    }
+
+    /**
+     * Executes the adjacent edges operation.
+     *
+     * @param array the array.
+     * @return true if the adjacent edges condition is true; otherwise false.
+     */
+    private static boolean adjacentEdges(boolean[] array) {
+        return array[0] && array[1] || array[1] && array[2] || array[2] && array[3] || array[3] && array[0];
+    }
+
+    /**
+     * Executes the all true operation.
+     *
+     * @param array the array.
+     * @return true if the all true condition is true; otherwise false.
+     */
+    private static boolean allTrue(boolean[] array) {
+        for (boolean value : array) {
+            if (!value) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Executes the classify corners of rectangle into edges crossing z plane operation.
+     *
+     * @param corners the corners.
+     * @return the operation result.
+     */
+    private static boolean[] classifyCornersOfRectangleIntoEdgesCrossingZPlane(Vector3[] corners) {
+        int size = corners.length;
+        boolean[] classification = new boolean[size];
+        for (int i = 0; i < size; ++i) {
+            int next = (i == size - 1) ? 0 : i + 1;
+            classification[i] = classifyCornersIntoEdgeCrossingZPlane(corners[i], corners[next]);
+        }
+        return classification;
+    }
+
+    /**
+     * Executes the opposite edges operation.
+     *
+     * @param array the array.
+     * @return true if the opposite edges condition is true; otherwise false.
+     */
+    private static boolean oppositeEdges(boolean[] array) {
+        return array[0] && array[2] || array[1] && array[3];
     }
 
 }

@@ -58,6 +58,36 @@ public class TempusLifecycle implements SmartLifecycle {
     }
 
     /**
+     * Returns the lifecycle phase.
+     *
+     * @return lifecycle phase
+     */
+    @Override
+    public int getPhase() {
+        return PHASE;
+    }
+
+    /**
+     * Starts automatically with the Spring context.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean isAutoStartup() {
+        return true;
+    }
+
+    /**
+     * Checks whether this lifecycle is running.
+     *
+     * @return {@code true} when running
+     */
+    @Override
+    public boolean isRunning() {
+        return running.get();
+    }
+
+    /**
      * Starts the subscriber once.
      */
     @Override
@@ -99,36 +129,6 @@ public class TempusLifecycle implements SmartLifecycle {
         } finally {
             callback.run();
         }
-    }
-
-    /**
-     * Checks whether this lifecycle is running.
-     *
-     * @return {@code true} when running
-     */
-    @Override
-    public boolean isRunning() {
-        return running.get();
-    }
-
-    /**
-     * Starts automatically with the Spring context.
-     *
-     * @return {@code true}
-     */
-    @Override
-    public boolean isAutoStartup() {
-        return true;
-    }
-
-    /**
-     * Returns the lifecycle phase.
-     *
-     * @return lifecycle phase
-     */
-    @Override
-    public int getPhase() {
-        return PHASE;
     }
 
 }

@@ -56,6 +56,41 @@ public class SolarTime extends SecondParts {
     }
 
     /**
+     * Gets the time as a formatted string (HH:mm:ss).
+     *
+     * @return the formatted time string
+     */
+    public String getName() {
+        return String.format("%02d:%02d:%02d", hour, minute, second);
+    }
+
+    /**
+     * Moves this time forward or backward by a specified number of seconds.
+     *
+     * @param n the number of seconds to move (positive for forward, negative for backward)
+     * @return the SolarTime n seconds from this time
+     */
+    public SolarTime next(int n) {
+        if (n == 0) {
+            return SolarTime.fromYmdHms(year, month, day, hour, minute, second);
+        }
+        long t = hour * 3600L + minute * 60L + second + n;
+        int s = (int) Math.floorMod(t, 86400);
+        SolarDay d = getSolarDay().next((int) Math.floorDiv(t, 86400));
+        return SolarTime.fromYmdHms(d.getYear(), d.getMonth(), d.getDay(), s / 3600, (s % 3600) / 60, s % 60);
+    }
+
+    /**
+     * Returns the string representation of this object.
+     *
+     * @return the string representation
+     */
+    @Override
+    public String toString() {
+        return String.format("%s %s", getSolarDay(), getName());
+    }
+
+    /**
      * Creates a SolarTime from year, month, day, hour, minute, and second.
      *
      * @param year   the year (1-9999)
@@ -71,19 +106,59 @@ public class SolarTime extends SecondParts {
     }
 
     /**
-     * Validates the time components.
+     * Gets the Julian Day for this time.
      *
-     * @param year   the year
-     * @param month  the month
-     * @param day    the day
-     * @param hour   the hour
-     * @param minute the minute
-     * @param second the second
-     * @throws IllegalArgumentException if validation fails
+     * @return the JulianDay
      */
-    public static void validate(int year, int month, int day, int hour, int minute, int second) {
-        SecondParts.validate(hour, minute, second);
-        SolarDay.validate(year, month, day);
+    public JulianDay getJulianDay() {
+        return JulianDay.fromYmdHms(year, month, day, hour, minute, second);
+    }
+
+    /**
+     * Converts this solar time to a lunar hour (Shichen). Each Shichen is a 2-hour period in the traditional Chinese
+     * timekeeping system.
+     *
+     * @return the corresponding LunarHour
+     */
+    public LunarHour getLunarHour() {
+        LunarDay d = getSolarDay().getLunarDay();
+        return LunarHour.fromYmdHms(d.getYear(), d.getMonth(), d.getDay(), hour, minute, second);
+    }
+
+    /**
+     * Gets the moon phase for this time.
+     *
+     * @return the Phase
+     */
+    public Phase getPhase() {
+        LunarMonth month = getLunarHour().getLunarDay().getLunarMonth().next(1);
+        Phase p = Phase.fromIndex(month.getYear(), month.getMonthValue(), 0);
+        while (p.getSolarTime().isAfter(this)) {
+            p = p.next(-1);
+        }
+        return p;
+    }
+
+    /**
+     * Gets the climate pentad for this time.
+     *
+     * @return the Climate (pentad)
+     */
+    public Climate getPhenology() {
+        Climate p = getSolarDay().getPhenology();
+        if (isBefore(p.getJulianDay().getSolarTime())) {
+            p = p.next(-1);
+        }
+        return p;
+    }
+
+    /**
+     * Converts this solar time to a sexagenary cycle (Gan-Zhi) hour.
+     *
+     * @return the corresponding SixtyCycleHour
+     */
+    public SixtyCycleHour getSixtyCycleHour() {
+        return SixtyCycleHour.fromSolarTime(this);
     }
 
     /**
@@ -93,45 +168,6 @@ public class SolarTime extends SecondParts {
      */
     public SolarDay getSolarDay() {
         return SolarDay.fromYmd(year, month, day);
-    }
-
-    /**
-     * Gets the time as a formatted string (HH:mm:ss).
-     *
-     * @return the formatted time string
-     */
-    public String getName() {
-        return String.format("%02d:%02d:%02d", hour, minute, second);
-    }
-
-    /**
-     * Returns the string representation of this object.
-     *
-     * @return the string representation
-     */
-    @Override
-    public String toString() {
-        return String.format("%s %s", getSolarDay(), getName());
-    }
-
-    /**
-     * Checks if this time is before the target time.
-     *
-     * @param target the solar time to compare with
-     * @return true if this time is before the target
-     */
-    public boolean isBefore(SolarTime target) {
-        return super.isBefore(target);
-    }
-
-    /**
-     * Checks if this time is after the target time.
-     *
-     * @param target the solar time to compare with
-     * @return true if this time is after the target
-     */
-    public boolean isAfter(SolarTime target) {
-        return super.isAfter(target);
     }
 
     /**
@@ -157,25 +193,23 @@ public class SolarTime extends SecondParts {
     }
 
     /**
-     * Gets the climate pentad for this time.
+     * Checks if this time is after the target time.
      *
-     * @return the Climate (pentad)
+     * @param target the solar time to compare with
+     * @return true if this time is after the target
      */
-    public Climate getPhenology() {
-        Climate p = getSolarDay().getPhenology();
-        if (isBefore(p.getJulianDay().getSolarTime())) {
-            p = p.next(-1);
-        }
-        return p;
+    public boolean isAfter(SolarTime target) {
+        return super.isAfter(target);
     }
 
     /**
-     * Gets the Julian Day for this time.
+     * Checks if this time is before the target time.
      *
-     * @return the JulianDay
+     * @param target the solar time to compare with
+     * @return true if this time is before the target
      */
-    public JulianDay getJulianDay() {
-        return JulianDay.fromYmdHms(year, month, day, hour, minute, second);
+    public boolean isBefore(SolarTime target) {
+        return super.isBefore(target);
     }
 
     /**
@@ -193,53 +227,19 @@ public class SolarTime extends SecondParts {
     }
 
     /**
-     * Moves this time forward or backward by a specified number of seconds.
+     * Validates the time components.
      *
-     * @param n the number of seconds to move (positive for forward, negative for backward)
-     * @return the SolarTime n seconds from this time
+     * @param year   the year
+     * @param month  the month
+     * @param day    the day
+     * @param hour   the hour
+     * @param minute the minute
+     * @param second the second
+     * @throws IllegalArgumentException if validation fails
      */
-    public SolarTime next(int n) {
-        if (n == 0) {
-            return SolarTime.fromYmdHms(year, month, day, hour, minute, second);
-        }
-        long t = hour * 3600L + minute * 60L + second + n;
-        int s = (int) Math.floorMod(t, 86400);
-        SolarDay d = getSolarDay().next((int) Math.floorDiv(t, 86400));
-        return SolarTime.fromYmdHms(d.getYear(), d.getMonth(), d.getDay(), s / 3600, (s % 3600) / 60, s % 60);
-    }
-
-    /**
-     * Converts this solar time to a lunar hour (Shichen). Each Shichen is a 2-hour period in the traditional Chinese
-     * timekeeping system.
-     *
-     * @return the corresponding LunarHour
-     */
-    public LunarHour getLunarHour() {
-        LunarDay d = getSolarDay().getLunarDay();
-        return LunarHour.fromYmdHms(d.getYear(), d.getMonth(), d.getDay(), hour, minute, second);
-    }
-
-    /**
-     * Converts this solar time to a sexagenary cycle (Gan-Zhi) hour.
-     *
-     * @return the corresponding SixtyCycleHour
-     */
-    public SixtyCycleHour getSixtyCycleHour() {
-        return SixtyCycleHour.fromSolarTime(this);
-    }
-
-    /**
-     * Gets the moon phase for this time.
-     *
-     * @return the Phase
-     */
-    public Phase getPhase() {
-        LunarMonth month = getLunarHour().getLunarDay().getLunarMonth().next(1);
-        Phase p = Phase.fromIndex(month.getYear(), month.getMonthValue(), 0);
-        while (p.getSolarTime().isAfter(this)) {
-            p = p.next(-1);
-        }
-        return p;
+    public static void validate(int year, int month, int day, int hour, int minute, int second) {
+        SecondParts.validate(hour, minute, second);
+        SolarDay.validate(year, month, day);
     }
 
 }

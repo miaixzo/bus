@@ -33,15 +33,6 @@ import org.miaixz.bus.core.center.function.ConsumerX;
 public interface ZipResource extends Closeable {
 
     /**
-     * Reads and processes each {@link ZipEntry} in the Zip file.
-     *
-     * @param consumer    The {@link ZipEntry} processor.
-     * @param maxSizeDiff The maximum size difference multiplier for ZipBomb check. A value of -1 indicates no ZipBomb
-     *                    check.
-     */
-    void read(final ConsumerX<ZipEntry> consumer, final int maxSizeDiff);
-
-    /**
      * Retrieves the input stream for a specific entry within the Zip file. If in file mode, it directly gets the stream
      * corresponding to the entry. If in stream mode, it iterates through entries to find and return the corresponding
      * stream.
@@ -58,5 +49,14 @@ public interface ZipResource extends Closeable {
      * @return The input stream for the specified entry.
      */
     InputStream get(ZipEntry entry);
+
+    /**
+     * Reads and processes each {@link ZipEntry} in the Zip file.
+     *
+     * @param consumer    The {@link ZipEntry} processor.
+     * @param maxSizeDiff The maximum size difference multiplier for ZipBomb check. A value of -1 indicates no ZipBomb
+     *                    check.
+     */
+    void read(final ConsumerX<ZipEntry> consumer, final int maxSizeDiff);
 
 }

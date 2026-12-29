@@ -175,6 +175,106 @@ public class ReflectKit {
     }
 
     /**
+     * Converts a JVM descriptor to a class name.
+     *
+     * @param desc The descriptor string.
+     * @return The class name.
+     */
+    public static String descToName(final String desc) {
+        final StringBuilder sb = new StringBuilder();
+        int c = desc.lastIndexOf(Symbol.C_BRACKET_LEFT) + 1;
+        if (desc.length() == c + 1) {
+            final char descChar = desc.charAt(c);
+            final Class<?> clazz = PRIMITIVE_TABLE.getLeftByMiddle(descChar);
+            if (null != clazz) {
+                sb.append(PRIMITIVE_TABLE.getRightByLeft(clazz));
+            } else {
+                throw new InternalException("Unsupported primitive desc: {}", desc);
+            }
+        } else {
+            sb.append(desc.substring(c + 1, desc.length() - 1).replace(Symbol.C_SLASH, Symbol.C_DOT));
+        }
+        while (c-- > 0) {
+            sb.append("[]");
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Gets the code base location for a class.
+     *
+     * @param clazz The class.
+     * @return The code base path.
+     */
+    public static String getCodeBase(final Class<?> clazz) {
+        if (clazz == null) {
+            return null;
+        }
+        final ProtectionDomain domain = clazz.getProtectionDomain();
+        if (domain == null) {
+            return null;
+        }
+        final CodeSource source = domain.getCodeSource();
+        if (source == null) {
+            return null;
+        }
+        final URL location = source.getLocation();
+        if (location == null) {
+            return null;
+        }
+        return location.getFile();
+    }
+
+    /**
+     * Finds a constructor with matching parameter types.
+     *
+     * @param <T>            The object type.
+     * @param clazz          The class.
+     * @param parameterTypes The parameter types.
+     * @return The `Constructor`, or `null` if not found.
+     */
+    public static <T> Constructor<T> getConstructor(final Class<T> clazz, final Class<?>... parameterTypes) {
+        if (null == clazz) {
+            return null;
+        }
+        final Constructor<?>[] constructors = getConstructors(clazz);
+        Class<?>[] pts;
+        for (final Constructor<?> constructor : constructors) {
+            pts = constructor.getParameterTypes();
+            if (ClassKit.isAllAssignableFrom(pts, parameterTypes)) {
+                ReflectKit.setAccessible(constructor);
+                return (Constructor<T>) constructor;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Gets all constructors of a class.
+     *
+     * @param <T>       The type of the object.
+     * @param beanClass The class.
+     * @return An array of constructors.
+     * @throws SecurityException if access is denied.
+     */
+    public static <T> Constructor<T>[] getConstructors(final Class<T> beanClass) throws SecurityException {
+        Assert.notNull(beanClass);
+        return (Constructor<T>[]) CONSTRUCTORS_CACHE
+                .computeIfAbsent(beanClass, (key) -> getConstructorsDirectly(beanClass));
+    }
+
+    /**
+     * Gets all constructors of a class directly via reflection (no cache).
+     *
+     * @param beanClass The class.
+     * @return An array of constructors.
+     * @throws SecurityException if access is denied.
+     */
+    public static Constructor<?>[] getConstructorsDirectly(final Class<?> beanClass) throws SecurityException {
+        return beanClass.getDeclaredConstructors();
+    }
+
+    /**
      * Gets the JVM descriptor for a class.
      *
      * <pre>{@code
@@ -342,142 +442,6 @@ public class ReflectKit {
     }
 
     /**
-     * Converts a JVM descriptor to a class name.
-     *
-     * @param desc The descriptor string.
-     * @return The class name.
-     */
-    public static String descToName(final String desc) {
-        final StringBuilder sb = new StringBuilder();
-        int c = desc.lastIndexOf(Symbol.C_BRACKET_LEFT) + 1;
-        if (desc.length() == c + 1) {
-            final char descChar = desc.charAt(c);
-            final Class<?> clazz = PRIMITIVE_TABLE.getLeftByMiddle(descChar);
-            if (null != clazz) {
-                sb.append(PRIMITIVE_TABLE.getRightByLeft(clazz));
-            } else {
-                throw new InternalException("Unsupported primitive desc: {}", desc);
-            }
-        } else {
-            sb.append(desc.substring(c + 1, desc.length() - 1).replace(Symbol.C_SLASH, Symbol.C_DOT));
-        }
-        while (c-- > 0) {
-            sb.append("[]");
-        }
-        return sb.toString();
-    }
-
-    /**
-     * Gets the code base location for a class.
-     *
-     * @param clazz The class.
-     * @return The code base path.
-     */
-    public static String getCodeBase(final Class<?> clazz) {
-        if (clazz == null) {
-            return null;
-        }
-        final ProtectionDomain domain = clazz.getProtectionDomain();
-        if (domain == null) {
-            return null;
-        }
-        final CodeSource source = domain.getCodeSource();
-        if (source == null) {
-            return null;
-        }
-        final URL location = source.getLocation();
-        if (location == null) {
-            return null;
-        }
-        return location.getFile();
-    }
-
-    /**
-     * Sets an `AccessibleObject` to be accessible, suppressing any exceptions.
-     *
-     * @param <T>              The type of the `AccessibleObject`.
-     * @param accessibleObject The object to make accessible.
-     * @return The accessible object.
-     */
-    public static <T extends AccessibleObject> T setAccessibleQuietly(final T accessibleObject) {
-        try {
-            setAccessible(accessibleObject);
-        } catch (final RuntimeException ignore) {
-            // ignore
-        }
-        return accessibleObject;
-    }
-
-    /**
-     * Sets an `AccessibleObject` to be accessible. Note: This may fail on JDK 9+ unless the module is opened.
-     *
-     * @param <T>              The type of the `AccessibleObject`.
-     * @param accessibleObject The object to make accessible.
-     * @return The accessible object.
-     * @throws SecurityException if access is denied.
-     */
-    public static <T extends AccessibleObject> T setAccessible(final T accessibleObject) throws SecurityException {
-        if (null != accessibleObject) {
-            try {
-                accessibleObject.trySetAccessible();
-            } catch (InaccessibleObjectException e) {
-                // Fall back to setAccessible if trySetAccessible fails
-                accessibleObject.setAccessible(true);
-            }
-        }
-        return accessibleObject;
-    }
-
-    /**
-     * Finds a constructor with matching parameter types.
-     *
-     * @param <T>            The object type.
-     * @param clazz          The class.
-     * @param parameterTypes The parameter types.
-     * @return The `Constructor`, or `null` if not found.
-     */
-    public static <T> Constructor<T> getConstructor(final Class<T> clazz, final Class<?>... parameterTypes) {
-        if (null == clazz) {
-            return null;
-        }
-        final Constructor<?>[] constructors = getConstructors(clazz);
-        Class<?>[] pts;
-        for (final Constructor<?> constructor : constructors) {
-            pts = constructor.getParameterTypes();
-            if (ClassKit.isAllAssignableFrom(pts, parameterTypes)) {
-                ReflectKit.setAccessible(constructor);
-                return (Constructor<T>) constructor;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Gets all constructors of a class.
-     *
-     * @param <T>       The type of the object.
-     * @param beanClass The class.
-     * @return An array of constructors.
-     * @throws SecurityException if access is denied.
-     */
-    public static <T> Constructor<T>[] getConstructors(final Class<T> beanClass) throws SecurityException {
-        Assert.notNull(beanClass);
-        return (Constructor<T>[]) CONSTRUCTORS_CACHE
-                .computeIfAbsent(beanClass, (key) -> getConstructorsDirectly(beanClass));
-    }
-
-    /**
-     * Gets all constructors of a class directly via reflection (no cache).
-     *
-     * @param beanClass The class.
-     * @return An array of constructors.
-     * @throws SecurityException if access is denied.
-     */
-    public static Constructor<?>[] getConstructorsDirectly(final Class<?> beanClass) throws SecurityException {
-        return beanClass.getDeclaredConstructors();
-    }
-
-    /**
      * Instantiates an object from its class name. The class must have a no-arg constructor.
      *
      * @param <T>   The object type.
@@ -526,6 +490,42 @@ public class ReflectKit {
      */
     public static <T> T newInstanceIfPossible(final Class<T> type) {
         return AdaptiveObjectCreator.of(type).of();
+    }
+
+    /**
+     * Sets an `AccessibleObject` to be accessible. Note: This may fail on JDK 9+ unless the module is opened.
+     *
+     * @param <T>              The type of the `AccessibleObject`.
+     * @param accessibleObject The object to make accessible.
+     * @return The accessible object.
+     * @throws SecurityException if access is denied.
+     */
+    public static <T extends AccessibleObject> T setAccessible(final T accessibleObject) throws SecurityException {
+        if (null != accessibleObject) {
+            try {
+                accessibleObject.trySetAccessible();
+            } catch (InaccessibleObjectException e) {
+                // Fall back to setAccessible if trySetAccessible fails
+                accessibleObject.setAccessible(true);
+            }
+        }
+        return accessibleObject;
+    }
+
+    /**
+     * Sets an `AccessibleObject` to be accessible, suppressing any exceptions.
+     *
+     * @param <T>              The type of the `AccessibleObject`.
+     * @param accessibleObject The object to make accessible.
+     * @return The accessible object.
+     */
+    public static <T extends AccessibleObject> T setAccessibleQuietly(final T accessibleObject) {
+        try {
+            setAccessible(accessibleObject);
+        } catch (final RuntimeException ignore) {
+            // ignore
+        }
+        return accessibleObject;
     }
 
 }

@@ -57,43 +57,14 @@ public class ExternalStatusCheckResult implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the merge request.
-     *
-     * @return the result
-     */
-
-    public MergeRequest getMergeRequest() {
-        return mergeRequest;
-    }
-
-    /**
-     * Sets the merge request.
-     *
-     * @param mergeRequest the merge request value
-     */
-
-    public void setMergeRequest(MergeRequest mergeRequest) {
-        this.mergeRequest = mergeRequest;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -107,6 +78,26 @@ public class ExternalStatusCheckResult implements Serializable {
     }
 
     /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * Returns the merge request.
+     *
+     * @return the result
+     */
+
+    public MergeRequest getMergeRequest() {
+        return mergeRequest;
+    }
+
+    /**
      * Sets the external status check.
      *
      * @param externalStatusCheck the external status check value
@@ -117,14 +108,23 @@ public class ExternalStatusCheckResult implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the id.
      *
-     * @return the result
+     * @param id the id value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the merge request.
+     *
+     * @param mergeRequest the merge request value
+     */
+
+    public void setMergeRequest(MergeRequest mergeRequest) {
+        this.mergeRequest = mergeRequest;
     }
 
 }

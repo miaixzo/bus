@@ -68,24 +68,14 @@ public class CsvConfig<T extends CsvConfig<T>> implements Serializable {
     }
 
     /**
-     * Sets the field separator. Default is comma ','.
+     * Adds a header alias.
      *
-     * @param fieldSeparator The field separator character.
+     * @param header The original header name.
+     * @param alias  The alias for the header.
      * @return This configuration object, for chaining.
      */
-    public T setFieldSeparator(final char fieldSeparator) {
-        this.fieldSeparator = fieldSeparator;
-        return (T) this;
-    }
-
-    /**
-     * Sets the text delimiter. Default is double quotes.
-     *
-     * @param textDelimiter The text delimiter character.
-     * @return This configuration object, for chaining.
-     */
-    public T setTextDelimiter(final char textDelimiter) {
-        this.textDelimiter = textDelimiter;
+    public T addHeaderAlias(final String header, final String alias) {
+        this.headerAlias.put(header, alias);
         return (T) this;
     }
 
@@ -97,6 +87,17 @@ public class CsvConfig<T extends CsvConfig<T>> implements Serializable {
      */
     public T disableComment() {
         return setCommentCharacter(null);
+    }
+
+    /**
+     * Removes a header alias.
+     *
+     * @param header The header name whose alias is to be removed.
+     * @return This configuration object, for chaining.
+     */
+    public T removeHeaderAlias(final String header) {
+        this.headerAlias.remove(header);
+        return (T) this;
     }
 
     /**
@@ -112,6 +113,17 @@ public class CsvConfig<T extends CsvConfig<T>> implements Serializable {
     }
 
     /**
+     * Sets the field separator. Default is comma ','.
+     *
+     * @param fieldSeparator The field separator character.
+     * @return This configuration object, for chaining.
+     */
+    public T setFieldSeparator(final char fieldSeparator) {
+        this.fieldSeparator = fieldSeparator;
+        return (T) this;
+    }
+
+    /**
      * Sets the header alias map.
      *
      * @param headerAlias The map of header aliases.
@@ -123,25 +135,13 @@ public class CsvConfig<T extends CsvConfig<T>> implements Serializable {
     }
 
     /**
-     * Adds a header alias.
+     * Sets the text delimiter. Default is double quotes.
      *
-     * @param header The original header name.
-     * @param alias  The alias for the header.
+     * @param textDelimiter The text delimiter character.
      * @return This configuration object, for chaining.
      */
-    public T addHeaderAlias(final String header, final String alias) {
-        this.headerAlias.put(header, alias);
-        return (T) this;
-    }
-
-    /**
-     * Removes a header alias.
-     *
-     * @param header The header name whose alias is to be removed.
-     * @return This configuration object, for chaining.
-     */
-    public T removeHeaderAlias(final String header) {
-        this.headerAlias.remove(header);
+    public T setTextDelimiter(final char textDelimiter) {
+        this.textDelimiter = textDelimiter;
         return (T) this;
     }
 

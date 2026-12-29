@@ -197,89 +197,44 @@ public class Crypto extends AbstractCrypto<Crypto> {
     }
 
     /**
-     * Retrieves the encryption block size.
+     * Decrypts the given byte array using the specified key type.
      *
-     * @return The encryption block size in bytes.
-     */
-    public int getEncryptBlockSize() {
-        return encryptBlockSize;
-    }
-
-    /**
-     * Sets the encryption block size.
-     *
-     * @param encryptBlockSize The encryption block size in bytes.
-     */
-    public void setEncryptBlockSize(final int encryptBlockSize) {
-        this.encryptBlockSize = encryptBlockSize;
-    }
-
-    /**
-     * Retrieves the decryption block size.
-     *
-     * @return The decryption block size in bytes.
-     */
-    public int getDecryptBlockSize() {
-        return decryptBlockSize;
-    }
-
-    /**
-     * Sets the decryption block size.
-     *
-     * @param decryptBlockSize The decryption block size in bytes.
-     */
-    public void setDecryptBlockSize(final int decryptBlockSize) {
-        this.decryptBlockSize = decryptBlockSize;
-    }
-
-    /**
-     * Retrieves the {@link AlgorithmParameterSpec} used by this crypto instance. In some algorithms, specific
-     * parameters are required, such as {@code IESParameterSpec} in ECIES.
-     *
-     * @return The {@link AlgorithmParameterSpec}.
-     */
-    public AlgorithmParameterSpec getAlgorithmParameterSpec() {
-        return this.algorithmParameterSpec;
-    }
-
-    /**
-     * Sets the {@link AlgorithmParameterSpec} for this crypto instance. In some algorithms, specific parameters are
-     * required, such as {@code IESParameterSpec} in ECIES.
-     *
-     * @param algorithmParameterSpec The {@link AlgorithmParameterSpec} to set.
-     * @return This {@code Crypto} instance.
-     */
-    public Crypto setAlgorithmParameterSpec(final AlgorithmParameterSpec algorithmParameterSpec) {
-        this.algorithmParameterSpec = algorithmParameterSpec;
-        return this;
-    }
-
-    /**
-     * Sets the {@link SecureRandom} instance for generating random numbers, allowing for custom seeds.
-     *
-     * @param random The {@link SecureRandom} instance to use.
-     * @return This {@code Crypto} instance.
-     */
-    public Crypto setRandom(final SecureRandom random) {
-        this.random = random;
-        return this;
-    }
-
-    /**
-     * Initializes the object.
-     *
-     * If both private and public keys in the key pair are null, a new key pair is generated. If only one key is
-     * provided, it can only be used for encryption (signing) or decryption (verification) with that specific key.
-     *
-     * @param algorithm The algorithm to use.
-     * @param keyPair   The key pair, which includes the private and public key.
-     * @return this instance.
+     * @param data    The byte array to be decrypted.
+     * @param keyType The type of key to use for decryption (e.g., {@link KeyType#PrivateKey} or
+     *                {@link KeyType#PublicKey}).
+     * @return The decrypted content as a byte array.
      */
     @Override
-    public Crypto init(final String algorithm, final KeyPair keyPair) {
-        super.init(algorithm, keyPair);
-        initCipher();
-        return this;
+    public byte[] decrypt(final byte[] data, final KeyType keyType) {
+        final Key key = getKeyByType(keyType);
+        lock.lock();
+        try {
+            final Cipher cipher = initMode(Algorithm.Type.DECRYPT, key);
+
+            if (this.decryptBlockSize < 0) {
+                // If BC library is introduced, automatically get block size
+                final int blockSize = cipher.getBlockSize();
+                if (blockSize > 0) {
+                    this.decryptBlockSize = blockSize;
+                }
+            }
+
+            return doFinal(data, this.decryptBlockSize < 0 ? data.length : this.decryptBlockSize);
+        } catch (final Exception e) {
+            Logger.warn(
+                    false,
+                    "Crypto",
+                    e,
+                    "Asymmetric decryption failed: algorithm={}, keyType={}, inputBytes={}, blockSize={}, exception={}",
+                    this.algorithm,
+                    keyType,
+                    data == null ? 0 : data.length,
+                    this.decryptBlockSize,
+                    e.getClass().getSimpleName());
+            throw new CryptoException(e);
+        } finally {
+            lock.unlock();
+        }
     }
 
     /**
@@ -324,44 +279,30 @@ public class Crypto extends AbstractCrypto<Crypto> {
     }
 
     /**
-     * Decrypts the given byte array using the specified key type.
+     * Initializes the object.
      *
-     * @param data    The byte array to be decrypted.
-     * @param keyType The type of key to use for decryption (e.g., {@link KeyType#PrivateKey} or
-     *                {@link KeyType#PublicKey}).
-     * @return The decrypted content as a byte array.
+     * If both private and public keys in the key pair are null, a new key pair is generated. If only one key is
+     * provided, it can only be used for encryption (signing) or decryption (verification) with that specific key.
+     *
+     * @param algorithm The algorithm to use.
+     * @param keyPair   The key pair, which includes the private and public key.
+     * @return this instance.
      */
     @Override
-    public byte[] decrypt(final byte[] data, final KeyType keyType) {
-        final Key key = getKeyByType(keyType);
-        lock.lock();
-        try {
-            final Cipher cipher = initMode(Algorithm.Type.DECRYPT, key);
+    public Crypto init(final String algorithm, final KeyPair keyPair) {
+        super.init(algorithm, keyPair);
+        initCipher();
+        return this;
+    }
 
-            if (this.decryptBlockSize < 0) {
-                // If BC library is introduced, automatically get block size
-                final int blockSize = cipher.getBlockSize();
-                if (blockSize > 0) {
-                    this.decryptBlockSize = blockSize;
-                }
-            }
-
-            return doFinal(data, this.decryptBlockSize < 0 ? data.length : this.decryptBlockSize);
-        } catch (final Exception e) {
-            Logger.warn(
-                    false,
-                    "Crypto",
-                    e,
-                    "Asymmetric decryption failed: algorithm={}, keyType={}, inputBytes={}, blockSize={}, exception={}",
-                    this.algorithm,
-                    keyType,
-                    data == null ? 0 : data.length,
-                    this.decryptBlockSize,
-                    e.getClass().getSimpleName());
-            throw new CryptoException(e);
-        } finally {
-            lock.unlock();
-        }
+    /**
+     * Retrieves the {@link AlgorithmParameterSpec} used by this crypto instance. In some algorithms, specific
+     * parameters are required, such as {@code IESParameterSpec} in ECIES.
+     *
+     * @return The {@link AlgorithmParameterSpec}.
+     */
+    public AlgorithmParameterSpec getAlgorithmParameterSpec() {
+        return this.algorithmParameterSpec;
     }
 
     /**
@@ -371,6 +312,65 @@ public class Crypto extends AbstractCrypto<Crypto> {
      */
     public Cipher getCipher() {
         return this.cipher;
+    }
+
+    /**
+     * Retrieves the decryption block size.
+     *
+     * @return The decryption block size in bytes.
+     */
+    public int getDecryptBlockSize() {
+        return decryptBlockSize;
+    }
+
+    /**
+     * Retrieves the encryption block size.
+     *
+     * @return The encryption block size in bytes.
+     */
+    public int getEncryptBlockSize() {
+        return encryptBlockSize;
+    }
+
+    /**
+     * Sets the {@link AlgorithmParameterSpec} for this crypto instance. In some algorithms, specific parameters are
+     * required, such as {@code IESParameterSpec} in ECIES.
+     *
+     * @param algorithmParameterSpec The {@link AlgorithmParameterSpec} to set.
+     * @return This {@code Crypto} instance.
+     */
+    public Crypto setAlgorithmParameterSpec(final AlgorithmParameterSpec algorithmParameterSpec) {
+        this.algorithmParameterSpec = algorithmParameterSpec;
+        return this;
+    }
+
+    /**
+     * Sets the decryption block size.
+     *
+     * @param decryptBlockSize The decryption block size in bytes.
+     */
+    public void setDecryptBlockSize(final int decryptBlockSize) {
+        this.decryptBlockSize = decryptBlockSize;
+    }
+
+    /**
+     * Sets the encryption block size.
+     *
+     * @param encryptBlockSize The encryption block size in bytes.
+     */
+    public void setEncryptBlockSize(final int encryptBlockSize) {
+        this.encryptBlockSize = encryptBlockSize;
+    }
+
+    /**
+     * Sets the {@link SecureRandom} instance for generating random numbers, allowing for custom seeds.
+     *
+     * @param random The {@link SecureRandom} instance to use.
+     * @return This {@code Crypto} instance.
+     */
+    public Crypto setRandom(final SecureRandom random) {
+        this.random = random;
+        return this;
     }
 
     /**

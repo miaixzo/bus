@@ -61,6 +61,27 @@ public class SaltMagic {
     }
 
     /**
+     * Adds a magic header to the encrypted data. The generated ciphertext format is:
+     *
+     * <pre>
+     * Salted__[salt][data]
+     * </pre>
+     *
+     * @param data The encrypted data.
+     * @param salt The salt value, which must be 8 bytes long. If {@code null}, the original data is returned without
+     *             modification.
+     * @return The ciphertext with the magic header and salt prepended.
+     * @throws IllegalArgumentException if the salt length is not 8 bytes.
+     */
+    public static byte[] addMagic(final byte[] data, final byte[] salt) {
+        if (null == salt) {
+            return data;
+        }
+        Assert.isTrue(SALT_LEN == salt.length);
+        return ByteKit.concat(SALTED_MAGIC, salt, data);
+    }
+
+    /**
      * Retrieves the actual encrypted data by removing the leading salt header, if present. If the data does not start
      * with the {@link #SALTED_MAGIC} bytes, the original data is returned.
      *
@@ -122,27 +143,6 @@ public class SaltMagic {
             return Arrays.copyOfRange(encryptedData, SALTED_MAGIC.length, MAGIC_SALT_LENGTH);
         }
         return null;
-    }
-
-    /**
-     * Adds a magic header to the encrypted data. The generated ciphertext format is:
-     *
-     * <pre>
-     * Salted__[salt][data]
-     * </pre>
-     *
-     * @param data The encrypted data.
-     * @param salt The salt value, which must be 8 bytes long. If {@code null}, the original data is returned without
-     *             modification.
-     * @return The ciphertext with the magic header and salt prepended.
-     * @throws IllegalArgumentException if the salt length is not 8 bytes.
-     */
-    public static byte[] addMagic(final byte[] data, final byte[] salt) {
-        if (null == salt) {
-            return data;
-        }
-        Assert.isTrue(SALT_LEN == salt.length);
-        return ByteKit.concat(SALTED_MAGIC, salt, data);
     }
 
     /**

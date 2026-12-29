@@ -59,12 +59,23 @@ public class CsvData implements Iterable<CsvRow>, Serializable {
     }
 
     /**
-     * Gets the total number of rows in the CSV data.
+     * Implements the behavior defined by the supertype.
      *
-     * @return The total number of rows.
+     * @return iterator over the CSV rows
      */
-    public int getRowCount() {
-        return this.rows.size();
+    @Override
+    public Iterator<CsvRow> iterator() {
+        return this.rows.iterator();
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @return string representation of this CSV data
+     */
+    @Override
+    public String toString() {
+        return "CsvData{" + "header=" + header + ", rows=" + rows + Symbol.C_BRACE_RIGHT;
     }
 
     /**
@@ -88,32 +99,21 @@ public class CsvData implements Iterable<CsvRow>, Serializable {
     }
 
     /**
+     * Gets the total number of rows in the CSV data.
+     *
+     * @return The total number of rows.
+     */
+    public int getRowCount() {
+        return this.rows.size();
+    }
+
+    /**
      * Gets all rows in the CSV data.
      *
      * @return A list of all {@link CsvRow} objects.
      */
     public List<CsvRow> getRows() {
         return this.rows;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return iterator over the CSV rows
-     */
-    @Override
-    public Iterator<CsvRow> iterator() {
-        return this.rows.iterator();
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return string representation of this CSV data
-     */
-    @Override
-    public String toString() {
-        return "CsvData{" + "header=" + header + ", rows=" + rows + Symbol.C_BRACE_RIGHT;
     }
 
 }

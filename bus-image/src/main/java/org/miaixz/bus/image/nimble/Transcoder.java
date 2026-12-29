@@ -80,59 +80,20 @@ public class Transcoder {
     }
 
     /**
-     * Convert a DICOM image to a standard image with some rendering parameters
+     * Add a file index to the file name. The index number is added before the file extension.
      *
-     * @param srcPath the path to a single source DICOM file; it must exist and be a regular file, not a directory
-     * @param dstPath the path of the destination image or the path of a directory in which the source image filename
-     *                will be used
-     * @param params  the standard image conversion parameters
-     * @return the converted image paths
-     * @throws Exception if the image conversion fails
+     * @param path      the file path
+     * @param index     the index to add the filename
+     * @param indexSize the minimal number of digits of the index (0 padding)
+     * @return the new path
      */
-    public static List<Path> dcm2image(Path srcPath, Path dstPath, TranscodeParam params) throws Exception {
-        List<Path> outFiles = new ArrayList<>();
-        Format format = params.getFormat();
-        ImageReader reader = new ImageReader(IMAGE_READER_SPI);
-        MatOfInt map = null;
-        try (ImageFileInputStream inputStream = new ImageFileInputStream(srcPath)) {
-            map = format == Format.JPEG ? new MatOfInt(Imgcodecs.IMWRITE_JPEG_QUALITY, getCompressionRatio(params))
-                    : null;
-            reader.setInput(inputStream, false, false);
-            int nbFrames = reader.getImageDescriptor().getFrames();
-            int indexSize = (int) Math.log10(nbFrames);
-            indexSize = nbFrames > 1 ? indexSize + 1 : 0;
-            for (int i = 0; i < nbFrames; i++) {
-                PlanarImage source = reader.getPlanarImage(i, params.getReadParam());
-                if (source == null) {
-                    throw new IOException("Cannot read frame " + i);
-                }
-                PlanarImage rendered = null;
-                try {
-                    boolean rawImg = isPreserveRawImage(params, format, source.type());
-                    rendered = rawImg
-                            ? ImageRendering
-                                    .getRawRenderedImage(source, reader.getImageDescriptor(), params.getReadParam(), i)
-                            : ImageRendering.getDefaultRenderedImage(
-                                    source,
-                                    reader.getImageDescriptor(),
-                                    params.getReadParam(),
-                                    i);
-                    Path outPath = writeImage(rendered, getOutputPath(srcPath, dstPath), format, map, i + 1, indexSize);
-                    outFiles.add(outPath);
-                } finally {
-                    if (rendered != null && rendered != source) {
-                        rendered.release();
-                    }
-                    source.release();
-                }
-            }
-        } finally {
-            if (map != null) {
-                map.release();
-            }
-            reader.dispose();
+    public static Path addFileIndex(Path path, int index, int indexSize) {
+        if (indexSize < 1) {
+            return path;
         }
-        return outFiles;
+        String pattern = "$1-%0" + indexSize + "d$2";
+        String insert = String.format(pattern, index);
+        return path.resolveSibling(path.getFileName().toString().replaceFirst("(.*?)(\\.[^.]+)?$", insert));
     }
 
     /**
@@ -238,6 +199,62 @@ public class Transcoder {
     }
 
     /**
+     * Convert a DICOM image to a standard image with some rendering parameters
+     *
+     * @param srcPath the path to a single source DICOM file; it must exist and be a regular file, not a directory
+     * @param dstPath the path of the destination image or the path of a directory in which the source image filename
+     *                will be used
+     * @param params  the standard image conversion parameters
+     * @return the converted image paths
+     * @throws Exception if the image conversion fails
+     */
+    public static List<Path> dcm2image(Path srcPath, Path dstPath, TranscodeParam params) throws Exception {
+        List<Path> outFiles = new ArrayList<>();
+        Format format = params.getFormat();
+        ImageReader reader = new ImageReader(IMAGE_READER_SPI);
+        MatOfInt map = null;
+        try (ImageFileInputStream inputStream = new ImageFileInputStream(srcPath)) {
+            map = format == Format.JPEG ? new MatOfInt(Imgcodecs.IMWRITE_JPEG_QUALITY, getCompressionRatio(params))
+                    : null;
+            reader.setInput(inputStream, false, false);
+            int nbFrames = reader.getImageDescriptor().getFrames();
+            int indexSize = (int) Math.log10(nbFrames);
+            indexSize = nbFrames > 1 ? indexSize + 1 : 0;
+            for (int i = 0; i < nbFrames; i++) {
+                PlanarImage source = reader.getPlanarImage(i, params.getReadParam());
+                if (source == null) {
+                    throw new IOException("Cannot read frame " + i);
+                }
+                PlanarImage rendered = null;
+                try {
+                    boolean rawImg = isPreserveRawImage(params, format, source.type());
+                    rendered = rawImg
+                            ? ImageRendering
+                                    .getRawRenderedImage(source, reader.getImageDescriptor(), params.getReadParam(), i)
+                            : ImageRendering.getDefaultRenderedImage(
+                                    source,
+                                    reader.getImageDescriptor(),
+                                    params.getReadParam(),
+                                    i);
+                    Path outPath = writeImage(rendered, getOutputPath(srcPath, dstPath), format, map, i + 1, indexSize);
+                    outFiles.add(outPath);
+                } finally {
+                    if (rendered != null && rendered != source) {
+                        rendered.release();
+                    }
+                    source.release();
+                }
+            }
+        } finally {
+            if (map != null) {
+                map.release();
+            }
+            reader.dispose();
+        }
+        return outFiles;
+    }
+
+    /**
      * Gets the masked image.
      *
      * @param m the m.
@@ -258,15 +275,40 @@ public class Transcoder {
     }
 
     /**
-     * Gets the mask.
+     * Get the combined path. If output is a file, it is returned as is. If output is a directory, the input filename is
+     * added to the output path.
      *
-     * @param dataSet the data set.
-     * @param params  the params.
-     * @return the mask.
+     * @param input  The input filename
+     * @param output The output path
+     * @return The name of the file without extension.
      */
-    private static Editable<PlanarImage> getMask(Attributes dataSet, TranscodeParam params) {
-        String stationName = dataSet.getString(Tag.StationName, Symbol.STAR);
-        return getMaskedImage(params.getMask(stationName));
+    public static Path getOutputPath(Path input, Path output) {
+        if (Files.isDirectory(output)) {
+            return FileSystems.getDefault().getPath(output.toString(), input.getFileName().toString());
+        } else {
+            return output;
+        }
+    }
+
+    /**
+     * Executes the adapt file extension operation.
+     *
+     * @param path   the path.
+     * @param inExt  the in ext.
+     * @param outExt the out ext.
+     * @return the operation result.
+     */
+    private static Path adaptFileExtension(Path path, String inExt, String outExt) {
+        String fname = path.getFileName().toString();
+        String suffix = FileName.getSuffix(fname);
+        if (suffix.equals(outExt)) {
+            return path;
+        }
+        if (suffix.endsWith(inExt)) {
+            return FileSystems.getDefault()
+                    .getPath(path.getParent().toString(), fname.substring(0, fname.length() - inExt.length()) + outExt);
+        }
+        return path.resolveSibling(fname + outExt);
     }
 
     /**
@@ -280,6 +322,18 @@ public class Transcoder {
             return 80;
         }
         return params.getJpegCompressionQuality().orElse(80);
+    }
+
+    /**
+     * Gets the mask.
+     *
+     * @param dataSet the data set.
+     * @param params  the params.
+     * @return the mask.
+     */
+    private static Editable<PlanarImage> getMask(Attributes dataSet, TranscodeParam params) {
+        String stationName = dataSet.getString(Tag.StationName, Symbol.STAR);
+        return getMaskedImage(params.getMask(stationName));
     }
 
     /**
@@ -312,27 +366,6 @@ public class Transcoder {
     }
 
     /**
-     * Executes the adapt file extension operation.
-     *
-     * @param path   the path.
-     * @param inExt  the in ext.
-     * @param outExt the out ext.
-     * @return the operation result.
-     */
-    private static Path adaptFileExtension(Path path, String inExt, String outExt) {
-        String fname = path.getFileName().toString();
-        String suffix = FileName.getSuffix(fname);
-        if (suffix.equals(outExt)) {
-            return path;
-        }
-        if (suffix.endsWith(inExt)) {
-            return FileSystems.getDefault()
-                    .getPath(path.getParent().toString(), fname.substring(0, fname.length() - inExt.length()) + outExt);
-        }
-        return path.resolveSibling(fname + outExt);
-    }
-
-    /**
      * Writes the image.
      *
      * @param img       the img.
@@ -358,39 +391,6 @@ public class Transcoder {
             }
         }
         return outPath;
-    }
-
-    /**
-     * Get the combined path. If output is a file, it is returned as is. If output is a directory, the input filename is
-     * added to the output path.
-     *
-     * @param input  The input filename
-     * @param output The output path
-     * @return The name of the file without extension.
-     */
-    public static Path getOutputPath(Path input, Path output) {
-        if (Files.isDirectory(output)) {
-            return FileSystems.getDefault().getPath(output.toString(), input.getFileName().toString());
-        } else {
-            return output;
-        }
-    }
-
-    /**
-     * Add a file index to the file name. The index number is added before the file extension.
-     *
-     * @param path      the file path
-     * @param index     the index to add the filename
-     * @param indexSize the minimal number of digits of the index (0 padding)
-     * @return the new path
-     */
-    public static Path addFileIndex(Path path, int index, int indexSize) {
-        if (indexSize < 1) {
-            return path;
-        }
-        String pattern = "$1-%0" + indexSize + "d$2";
-        String insert = String.format(pattern, index);
-        return path.resolveSibling(path.getFileName().toString().replaceFirst("(.*?)(\\.[^.]+)?$", insert));
     }
 
     /**

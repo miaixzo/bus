@@ -137,33 +137,6 @@ final class Http2StreamState {
     }
 
     /**
-     * Returns the HTTP/2 stream identifier.
-     *
-     * @return positive stream identifier
-     */
-    int streamId() {
-        return streamId;
-    }
-
-    /**
-     * Returns the inbound DATA queue.
-     *
-     * @return stream-owned body buffer
-     */
-    Http2StreamBuffer body() {
-        return body;
-    }
-
-    /**
-     * Returns the writer-owned outbound flow-control window.
-     *
-     * @return current signed window value
-     */
-    long writeWindow() {
-        return writeWindow;
-    }
-
-    /**
      * Adjusts the writer-owned outbound window.
      *
      * @param delta signed SETTINGS or WINDOW_UPDATE delta
@@ -179,68 +152,44 @@ final class Http2StreamState {
     }
 
     /**
-     * Charges received bytes to the reader-owned window.
+     * Waits until response headers or a terminal state is visible.
      *
-     * @param count received DATA bytes
+     * @return response headers, possibly {@code null} after a terminal event
      */
-    void receiveBytes(final long count) {
-        if (count < 0L || count > readWindow) {
-            throw new ProtocolException("HTTP/2 stream flow-control window exceeded");
+    Headers awaitResponseHeaders() {
+        for (;;) {
+            final Headers current = responseHeaders;
+            if (current != null || isTerminal()) {
+                return current;
+            }
+            waiter = Thread.currentThread();
+            if (responseHeaders == null && !isTerminal()) {
+                LockSupport.park(this);
+            }
+            waiter = null;
+            if (Thread.interrupted()) {
+                cancel();
+                return null;
+            }
         }
-        readWindow -= count;
-        unacknowledgedBytes += count;
     }
 
     /**
-     * Returns accumulated inbound credit and restores the read window.
+     * Returns the inbound DATA queue.
      *
-     * @return bytes to acknowledge
+     * @return stream-owned body buffer
      */
-    long takeUnacknowledgedBytes() {
-        final long count = unacknowledgedBytes;
-        unacknowledgedBytes = 0L;
-        readWindow += count;
-        return count;
+    Http2StreamBuffer body() {
+        return body;
     }
 
     /**
-     * Publishes final response headers.
-     *
-     * @param headers immutable response headers
+     * Atomically marks local cancellation and clears the inbound queue on the first transition.
      */
-    void responseHeaders(final Headers headers) {
-        if (headers == null) {
-            throw new ValidateException("HTTP/2 response headers must not be null");
+    void cancel() {
+        if (mergeTerminal(CANCELLED)) {
+            body.cancel();
         }
-        responseHeaders = headers;
-        signalWaiter();
-    }
-
-    /**
-     * Returns currently published final response headers.
-     *
-     * @return immutable response headers, or null while none are published
-     */
-    Headers responseHeaders() {
-        return responseHeaders;
-    }
-
-    /**
-     * Publishes trailer headers.
-     *
-     * @param headers immutable trailer headers
-     */
-    void trailers(final Headers headers) {
-        trailers = headers == null ? Headers.empty() : headers;
-    }
-
-    /**
-     * Returns the currently published trailer headers.
-     *
-     * @return immutable trailers, empty when none were supplied
-     */
-    Headers trailers() {
-        return trailers;
     }
 
     /**
@@ -275,30 +224,12 @@ final class Http2StreamState {
     }
 
     /**
-     * Atomically marks local cancellation and clears the inbound queue on the first transition.
-     */
-    void cancel() {
-        if (mergeTerminal(CANCELLED)) {
-            body.cancel();
-        }
-    }
-
-    /**
      * Returns the published terminal failure.
      *
      * @return runtime failure, or null when none was stored
      */
     RuntimeException failure() {
         return failure;
-    }
-
-    /**
-     * Returns the atomically merged terminal facts.
-     *
-     * @return current terminal bit mask
-     */
-    int terminalBits() {
-        return terminal.get();
     }
 
     /**
@@ -312,29 +243,6 @@ final class Http2StreamState {
     }
 
     /**
-     * Waits until response headers or a terminal state is visible.
-     *
-     * @return response headers, possibly {@code null} after a terminal event
-     */
-    Headers awaitResponseHeaders() {
-        for (;;) {
-            final Headers current = responseHeaders;
-            if (current != null || isTerminal()) {
-                return current;
-            }
-            waiter = Thread.currentThread();
-            if (responseHeaders == null && !isTerminal()) {
-                LockSupport.park(this);
-            }
-            waiter = null;
-            if (Thread.interrupted()) {
-                cancel();
-                return null;
-            }
-        }
-    }
-
-    /**
      * Convenience publication of inbound DATA for the connection reader.
      *
      * @param source reader-owned source
@@ -344,6 +252,98 @@ final class Http2StreamState {
     boolean offerData(final Buffer source, final long count) {
         receiveBytes(count);
         return body.offer(source, count);
+    }
+
+    /**
+     * Charges received bytes to the reader-owned window.
+     *
+     * @param count received DATA bytes
+     */
+    void receiveBytes(final long count) {
+        if (count < 0L || count > readWindow) {
+            throw new ProtocolException("HTTP/2 stream flow-control window exceeded");
+        }
+        readWindow -= count;
+        unacknowledgedBytes += count;
+    }
+
+    /**
+     * Publishes final response headers.
+     *
+     * @param headers immutable response headers
+     */
+    void responseHeaders(final Headers headers) {
+        if (headers == null) {
+            throw new ValidateException("HTTP/2 response headers must not be null");
+        }
+        responseHeaders = headers;
+        signalWaiter();
+    }
+
+    /**
+     * Returns currently published final response headers.
+     *
+     * @return immutable response headers, or null while none are published
+     */
+    Headers responseHeaders() {
+        return responseHeaders;
+    }
+
+    /**
+     * Returns the HTTP/2 stream identifier.
+     *
+     * @return positive stream identifier
+     */
+    int streamId() {
+        return streamId;
+    }
+
+    /**
+     * Returns accumulated inbound credit and restores the read window.
+     *
+     * @return bytes to acknowledge
+     */
+    long takeUnacknowledgedBytes() {
+        final long count = unacknowledgedBytes;
+        unacknowledgedBytes = 0L;
+        readWindow += count;
+        return count;
+    }
+
+    /**
+     * Returns the atomically merged terminal facts.
+     *
+     * @return current terminal bit mask
+     */
+    int terminalBits() {
+        return terminal.get();
+    }
+
+    /**
+     * Publishes trailer headers.
+     *
+     * @param headers immutable trailer headers
+     */
+    void trailers(final Headers headers) {
+        trailers = headers == null ? Headers.empty() : headers;
+    }
+
+    /**
+     * Returns the currently published trailer headers.
+     *
+     * @return immutable trailers, empty when none were supplied
+     */
+    Headers trailers() {
+        return trailers;
+    }
+
+    /**
+     * Returns the writer-owned outbound flow-control window.
+     *
+     * @return current signed window value
+     */
+    long writeWindow() {
+        return writeWindow;
     }
 
     /**

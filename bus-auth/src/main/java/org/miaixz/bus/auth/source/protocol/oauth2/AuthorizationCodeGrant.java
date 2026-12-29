@@ -80,20 +80,14 @@ public record AuthorizationCodeGrant(String code, Optional<String> redirectUri, 
     }
 
     /**
-     * Validates an absolute no-fragment redirect URI.
+     * Returns a diagnostic representation without authorization code or PKCE verifier material.
      *
-     * @param value redirect URI wire value
-     * @throws ValidateException if the value is not a valid absolute no-fragment URI
+     * @return redacted grant summary
      */
-    private static void validateRedirectUri(final String value) {
-        try {
-            final URI uri = new URI(value);
-            if (!uri.isAbsolute() || uri.getRawFragment() != null) {
-                throw new ValidateException("OAuth 2.x redirect URI must be absolute and must not contain a fragment");
-            }
-        } catch (URISyntaxException exception) {
-            throw new ValidateException("OAuth 2.x redirect URI must be a valid absolute URI", exception);
-        }
+    @Override
+    public String toString() {
+        return "AuthorizationCodeGrant[code=[REDACTED], redirectUri=" + redirectUri + ", clientId=" + clientId
+                + ", codeVerifier=[REDACTED]]";
     }
 
     /**
@@ -113,14 +107,20 @@ public record AuthorizationCodeGrant(String code, Optional<String> redirectUri, 
     }
 
     /**
-     * Returns a diagnostic representation without authorization code or PKCE verifier material.
+     * Validates an absolute no-fragment redirect URI.
      *
-     * @return redacted grant summary
+     * @param value redirect URI wire value
+     * @throws ValidateException if the value is not a valid absolute no-fragment URI
      */
-    @Override
-    public String toString() {
-        return "AuthorizationCodeGrant[code=[REDACTED], redirectUri=" + redirectUri + ", clientId=" + clientId
-                + ", codeVerifier=[REDACTED]]";
+    private static void validateRedirectUri(final String value) {
+        try {
+            final URI uri = new URI(value);
+            if (!uri.isAbsolute() || uri.getRawFragment() != null) {
+                throw new ValidateException("OAuth 2.x redirect URI must be absolute and must not contain a fragment");
+            }
+        } catch (URISyntaxException exception) {
+            throw new ValidateException("OAuth 2.x redirect URI must be a valid absolute URI", exception);
+        }
     }
 
 }

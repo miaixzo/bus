@@ -79,6 +79,22 @@ public class SynthesizedAnnotationProxy implements InvocationHandler {
     }
 
     /**
+     * Dispatches the proxied method call to the appropriate handler, or falls back to invoking the method directly on
+     * the original annotation.
+     *
+     * @param proxy  the proxy instance
+     * @param method the method being invoked
+     * @param args   the method arguments
+     * @return the result of the method invocation
+     * @throws Throwable if an error occurs during invocation
+     */
+    @Override
+    public Object invoke(final Object proxy, final Method method, final Object[] args) throws Throwable {
+        return Optional.ofNullable(methods.get(method.getName())).map(m -> m.apply(method, args))
+                .orElseGet(() -> MethodKit.invoke(annotation.getAnnotation(), method, args));
+    }
+
+    /**
      * Creates a proxy annotation instance. The generated proxy implements both {@link SynthesizedProxyAnnotation} and
      * the specified annotation type.
      *
@@ -129,22 +145,6 @@ public class SynthesizedAnnotationProxy implements InvocationHandler {
     }
 
     /**
-     * Dispatches the proxied method call to the appropriate handler, or falls back to invoking the method directly on
-     * the original annotation.
-     *
-     * @param proxy  the proxy instance
-     * @param method the method being invoked
-     * @param args   the method arguments
-     * @return the result of the method invocation
-     * @throws Throwable if an error occurs during invocation
-     */
-    @Override
-    public Object invoke(final Object proxy, final Method method, final Object[] args) throws Throwable {
-        return Optional.ofNullable(methods.get(method.getName())).map(m -> m.apply(method, args))
-                .orElseGet(() -> MethodKit.invoke(annotation.getAnnotation(), method, args));
-    }
-
-    /**
      * Loads the method handler map, registering built-in proxy methods and user-defined annotation attribute methods.
      */
     void loadMethods() {
@@ -170,16 +170,23 @@ public class SynthesizedAnnotationProxy implements InvocationHandler {
     }
 
     /**
-     * Returns the string representation of the proxied annotation, including all attribute values.
+     * Retrieves the attribute value for the given attribute method from the annotation attribute value provider.
      *
-     * @return the string representation
+     * @param attributeMethod the attribute method to retrieve the value for
+     * @return the attribute value
      */
-    private String proxyToString() {
-        final String attributes = Stream.of(MethodKit.getDeclaredMethods(annotation.getAnnotation().annotationType()))
-                .filter(MethodKit::isAttributeMethod)
-                .map(method -> StringKit.format("{}={}", method.getName(), proxyAttributeValue(method)))
-                .collect(Collectors.joining(Symbol.COMMA + Symbol.SPACE));
-        return StringKit.format("@{}({})", annotation.annotationType().getName(), attributes);
+    private Object proxyAttributeValue(final Method attributeMethod) {
+        return annotationAttributeValueProvider
+                .getAttributeValue(attributeMethod.getName(), attributeMethod.getReturnType());
+    }
+
+    /**
+     * Returns the underlying {@link SynthesizedAnnotation} wrapped by this proxy.
+     *
+     * @return the synthesized annotation
+     */
+    private Object proxyGetSynthesizedAnnotation() {
+        return annotation;
     }
 
     /**
@@ -193,23 +200,16 @@ public class SynthesizedAnnotationProxy implements InvocationHandler {
     }
 
     /**
-     * Returns the underlying {@link SynthesizedAnnotation} wrapped by this proxy.
+     * Returns the string representation of the proxied annotation, including all attribute values.
      *
-     * @return the synthesized annotation
+     * @return the string representation
      */
-    private Object proxyGetSynthesizedAnnotation() {
-        return annotation;
-    }
-
-    /**
-     * Retrieves the attribute value for the given attribute method from the annotation attribute value provider.
-     *
-     * @param attributeMethod the attribute method to retrieve the value for
-     * @return the attribute value
-     */
-    private Object proxyAttributeValue(final Method attributeMethod) {
-        return annotationAttributeValueProvider
-                .getAttributeValue(attributeMethod.getName(), attributeMethod.getReturnType());
+    private String proxyToString() {
+        final String attributes = Stream.of(MethodKit.getDeclaredMethods(annotation.getAnnotation().annotationType()))
+                .filter(MethodKit::isAttributeMethod)
+                .map(method -> StringKit.format("{}={}", method.getName(), proxyAttributeValue(method)))
+                .collect(Collectors.joining(Symbol.COMMA + Symbol.SPACE));
+        return StringKit.format("@{}({})", annotation.annotationType().getName(), attributes);
     }
 
     /**

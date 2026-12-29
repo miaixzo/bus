@@ -76,71 +76,17 @@ public class StringFinder extends TextFinder {
     }
 
     /**
-     * Creates a finder. After construction, {@link #setText(CharSequence)} must be called to set the text to be
-     * searched.
+     * Returns the end position of the match.
      *
-     * @param strToFind       The string to be searched.
-     * @param caseInsensitive Whether to ignore case.
-     * @return A new {@code StringFinder} instance.
+     * @param start The start position of the match.
+     * @return The end position, or -1 if the start position is invalid.
      */
-    public static StringFinder of(final CharSequence strToFind, final boolean caseInsensitive) {
-        return new StringFinder(strToFind, caseInsensitive);
-    }
-
-    /**
-     * Builds the forward offset map for the Sunday algorithm.
-     * <p>
-     * The offset indicates how far to jump if the character following the current window match attempt does not match.
-     * It maps characters in the pattern to their distance from the end of the pattern.
-     * </p>
-     *
-     * @param pattern         The pattern string.
-     * @param caseInsensitive Whether the search is case-insensitive.
-     * @return A map of character offsets.
-     */
-    private static Map<Character, Integer> buildForwardOffsetMap(CharSequence pattern, boolean caseInsensitive) {
-        int m = pattern.length();
-        Map<Character, Integer> map = new HashMap<>(Math.min(m, 128));
-
-        for (int i = 0; i < m; i++) {
-            char c = pattern.charAt(i);
-            int jump = m - i;
-
-            if (caseInsensitive) {
-                map.put(foldCase(c), jump);
-            } else {
-                map.put(c, jump);
-            }
+    @Override
+    public int end(final int start) {
+        if (start < 0) {
+            return -1;
         }
-        return map;
-    }
-
-    /**
-     * Builds the reverse offset map for the Sunday algorithm (adapted for backward searching).
-     * <p>
-     * The offset indicates how far to jump backwards if the character preceding the current window match attempt does
-     * not match. It maps characters in the pattern to their distance from the start of the pattern.
-     * </p>
-     *
-     * @param pattern         The pattern string.
-     * @param caseInsensitive Whether the search is case-insensitive.
-     * @return A map of character offsets.
-     */
-    private static Map<Character, Integer> buildReverseOffsetMap(CharSequence pattern, boolean caseInsensitive) {
-        int m = pattern.length();
-        Map<Character, Integer> map = new HashMap<>(Math.min(m, 128));
-
-        for (int i = m - 1; i >= 0; i--) {
-            char c = pattern.charAt(i);
-            int jump = i + 1;
-
-            if (caseInsensitive) {
-                map.put(foldCase(c), jump);
-            } else {
-                map.put(c, jump);
-            }
-        }
-        return map;
+        return start + strToFind.length();
     }
 
     /**
@@ -218,6 +164,74 @@ public class StringFinder extends TextFinder {
     }
 
     /**
+     * Creates a finder. After construction, {@link #setText(CharSequence)} must be called to set the text to be
+     * searched.
+     *
+     * @param strToFind       The string to be searched.
+     * @param caseInsensitive Whether to ignore case.
+     * @return A new {@code StringFinder} instance.
+     */
+    public static StringFinder of(final CharSequence strToFind, final boolean caseInsensitive) {
+        return new StringFinder(strToFind, caseInsensitive);
+    }
+
+    /**
+     * Builds the forward offset map for the Sunday algorithm.
+     * <p>
+     * The offset indicates how far to jump if the character following the current window match attempt does not match.
+     * It maps characters in the pattern to their distance from the end of the pattern.
+     * </p>
+     *
+     * @param pattern         The pattern string.
+     * @param caseInsensitive Whether the search is case-insensitive.
+     * @return A map of character offsets.
+     */
+    private static Map<Character, Integer> buildForwardOffsetMap(CharSequence pattern, boolean caseInsensitive) {
+        int m = pattern.length();
+        Map<Character, Integer> map = new HashMap<>(Math.min(m, 128));
+
+        for (int i = 0; i < m; i++) {
+            char c = pattern.charAt(i);
+            int jump = m - i;
+
+            if (caseInsensitive) {
+                map.put(foldCase(c), jump);
+            } else {
+                map.put(c, jump);
+            }
+        }
+        return map;
+    }
+
+    /**
+     * Builds the reverse offset map for the Sunday algorithm (adapted for backward searching).
+     * <p>
+     * The offset indicates how far to jump backwards if the character preceding the current window match attempt does
+     * not match. It maps characters in the pattern to their distance from the start of the pattern.
+     * </p>
+     *
+     * @param pattern         The pattern string.
+     * @param caseInsensitive Whether the search is case-insensitive.
+     * @return A map of character offsets.
+     */
+    private static Map<Character, Integer> buildReverseOffsetMap(CharSequence pattern, boolean caseInsensitive) {
+        int m = pattern.length();
+        Map<Character, Integer> map = new HashMap<>(Math.min(m, 128));
+
+        for (int i = m - 1; i >= 0; i--) {
+            char c = pattern.charAt(i);
+            int jump = i + 1;
+
+            if (caseInsensitive) {
+                map.put(foldCase(c), jump);
+            } else {
+                map.put(c, jump);
+            }
+        }
+        return map;
+    }
+
+    /**
      * Canonicalizes a UTF-16 code unit using the same upper-then-lower comparison rule as ignore-case matching. This
      * keeps Sunday offsets valid for equivalent characters such as dotted/dotless I and final sigma. Surrogates share a
      * conservative offset key: supplementary case equivalents can have different UTF-16 code units, while the actual
@@ -235,20 +249,6 @@ public class StringFinder extends TextFinder {
             return Character.MIN_SURROGATE;
         }
         return Character.toLowerCase(Character.toUpperCase(value));
-    }
-
-    /**
-     * Returns the end position of the match.
-     *
-     * @param start The start position of the match.
-     * @return The end position, or -1 if the start position is invalid.
-     */
-    @Override
-    public int end(final int start) {
-        if (start < 0) {
-            return -1;
-        }
-        return start + strToFind.length();
     }
 
 }

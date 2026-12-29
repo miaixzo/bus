@@ -112,6 +112,53 @@ public class CortexContributor implements EnvironmentContributor {
     }
 
     /**
+     * Preserves the selected source boundary across Spring Boot environment conversion and configuration parsing.
+     *
+     * @param application the Spring Boot application being prepared
+     * @param environment the prepared environment for this startup
+     * @throws IllegalStateException if a derived logging key conflicts with the remote snapshot
+     */
+    @Override
+    public void afterContributions(SpringApplication application, ConfigurableEnvironment environment) {
+        Source selected = this.pendingSnapshot;
+        if (selected == null) {
+            return;
+        }
+        this.pendingSnapshot = null;
+
+        var propertySources = environment.getPropertySources();
+        if (propertySources.get(LOGGING_BRIDGE) instanceof MapPropertySource bridge) {
+            for (String key : bridge.getPropertyNames()) {
+                if (selected.declares(ConfigurationPropertyName.of(key))) {
+                    throw new IllegalStateException("Cortex configuration has another source for " + key);
+                }
+            }
+        }
+        Set<PropertySource<?>> accepted = Collections.newSetFromMap(new IdentityHashMap<>());
+        propertySources.forEach(accepted::add);
+        Class<?> attachedType = propertySources.stream()
+                .filter(ConfigurationPropertySources::isAttachedConfigurationPropertySource).map(Object::getClass)
+                .findFirst().orElseThrow();
+        application.addInitializers(context -> {
+            validateSources(context.getEnvironment(), selected, accepted, attachedType);
+            context.addBeanFactoryPostProcessor(factory -> {
+                validateSources(context.getEnvironment(), selected, accepted, attachedType);
+                factory.registerSingleton("busCortexConfigBindingAdvisor", selected.advisor());
+            });
+        });
+    }
+
+    /**
+     * Returns the order for selecting the configuration source before Bus derives other properties.
+     *
+     * @return the configuration source order
+     */
+    @Override
+    public int getOrder() {
+        return CONFIGURATION_SOURCE_ORDER;
+    }
+
+    /**
      * Selects and installs a published snapshot for an enabled application.
      *
      * @param environment the environment for this startup
@@ -152,50 +199,14 @@ public class CortexContributor implements EnvironmentContributor {
     }
 
     /**
-     * Returns the order for selecting the configuration source before Bus derives other properties.
+     * Matches a property name against complete namespace segments.
      *
-     * @return the configuration source order
+     * @param name     canonical property name
+     * @param prefixes namespace roots
+     * @return {@code true} when the name is a namespace root or one of its descendants
      */
-    @Override
-    public int getOrder() {
-        return CONFIGURATION_SOURCE_ORDER;
-    }
-
-    /**
-     * Preserves the selected source boundary across Spring Boot environment conversion and configuration parsing.
-     *
-     * @param application the Spring Boot application being prepared
-     * @param environment the prepared environment for this startup
-     * @throws IllegalStateException if a derived logging key conflicts with the remote snapshot
-     */
-    @Override
-    public void afterContributions(SpringApplication application, ConfigurableEnvironment environment) {
-        Source selected = this.pendingSnapshot;
-        if (selected == null) {
-            return;
-        }
-        this.pendingSnapshot = null;
-
-        var propertySources = environment.getPropertySources();
-        if (propertySources.get(LOGGING_BRIDGE) instanceof MapPropertySource bridge) {
-            for (String key : bridge.getPropertyNames()) {
-                if (selected.declares(ConfigurationPropertyName.of(key))) {
-                    throw new IllegalStateException("Cortex configuration has another source for " + key);
-                }
-            }
-        }
-        Set<PropertySource<?>> accepted = Collections.newSetFromMap(new IdentityHashMap<>());
-        propertySources.forEach(accepted::add);
-        Class<?> attachedType = propertySources.stream()
-                .filter(ConfigurationPropertySources::isAttachedConfigurationPropertySource).map(Object::getClass)
-                .findFirst().orElseThrow();
-        application.addInitializers(context -> {
-            validateSources(context.getEnvironment(), selected, accepted, attachedType);
-            context.addBeanFactoryPostProcessor(factory -> {
-                validateSources(context.getEnvironment(), selected, accepted, attachedType);
-                factory.registerSingleton("busCortexConfigBindingAdvisor", selected.advisor());
-            });
-        });
+    private static boolean belongs(ConfigurationPropertyName name, List<ConfigurationPropertyName> prefixes) {
+        return prefixes.stream().anyMatch(prefix -> prefix.equals(name) || prefix.isAncestorOf(name));
     }
 
     /**
@@ -231,172 +242,6 @@ public class CortexContributor implements EnvironmentContributor {
             }
         }
         return values;
-    }
-
-    /**
-     * Replaces business property sources with the selected snapshot and minimal boot inputs.
-     *
-     * @param environment application startup environment
-     * @param selected    validated Cortex snapshot
-     * @param bootstrap   filtered bootstrap values
-     */
-    private static void install(ConfigurableEnvironment environment, Source selected, Map<String, Object> bootstrap) {
-        var sources = environment.getPropertySources();
-        List<PropertySource<?>> metadata = new ArrayList<>();
-        for (var source : sources) {
-            if (source instanceof RandomValuePropertySource) {
-                metadata.add(source);
-            } else if (APPLICATION_INFO.equals(source.getName())) {
-                Map<String, Object> info = new LinkedHashMap<>();
-                for (String key : List.of("spring.application.pid", "spring.application.version")) {
-                    Object value = source.getProperty(key);
-                    if (value != null) {
-                        info.put(key, value);
-                    }
-                }
-                metadata.add(new MapPropertySource(APPLICATION_INFO, Map.copyOf(info)));
-            }
-        }
-
-        sources.stream().map(PropertySource::getName).toList().forEach(sources::remove);
-        sources.addLast(selected);
-        sources.addLast(new MapPropertySource(BOOTSTRAP_SOURCE, Map.copyOf(bootstrap)));
-        metadata.forEach(sources::addLast);
-        ConfigurationPropertySources.attach(environment);
-    }
-
-    /**
-     * Rejects properties introduced outside the selected startup sources.
-     *
-     * @param environment  current application environment
-     * @param selected     selected remote snapshot
-     * @param accepted     accepted startup sources by identity
-     * @param attachedType Boot's attached property source type
-     * @throws IllegalStateException if the snapshot was replaced or a local source was added
-     */
-    private static void validateSources(
-            ConfigurableEnvironment environment,
-            Source selected,
-            Set<PropertySource<?>> accepted,
-            Class<?> attachedType) {
-        var sources = environment.getPropertySources();
-        if (sources.get(SOURCE) != selected) {
-            throw new IllegalStateException("Cortex startup configuration snapshot was replaced");
-        }
-        for (var source : sources) {
-            if (!accepted.contains(source)
-                    && !(source.getClass() == attachedType
-                            && ConfigurationPropertySources.isAttachedConfigurationPropertySource(source))
-                    && !(source instanceof PropertySource.StubPropertySource)) {
-                throw new IllegalStateException(
-                        "Unexpected property source in Cortex remote mode: " + source.getName());
-            }
-        }
-    }
-
-    /**
-     * Matches a property name against complete namespace segments.
-     *
-     * @param name     canonical property name
-     * @param prefixes namespace roots
-     * @return {@code true} when the name is a namespace root or one of its descendants
-     */
-    private static boolean belongs(ConfigurationPropertyName name, List<ConfigurationPropertyName> prefixes) {
-        return prefixes.stream().anyMatch(prefix -> prefix.equals(name) || prefix.isAncestorOf(name));
-    }
-
-    /**
-     * Reads one Cortex bootstrap parameter.
-     *
-     * @param binder binder for the initial Spring environment
-     * @param key    property name relative to the Cortex startup namespace
-     * @return configured value, or an empty string when absent
-     */
-    private static String value(Binder binder, String key) {
-        return binder.bind(PREFIX + Symbol.DOT + key, String.class).orElse(Normal.EMPTY);
-    }
-
-    /**
-     * Reads a required deployment field name or status for the startup configuration protocol.
-     *
-     * @param binder local startup binder
-     * @param name   field relative to the wire namespace
-     * @return configured name or status
-     */
-    private static String requiredWireField(Binder binder, String name) {
-        String configured = value(binder, "wire." + name);
-        if (configured.isBlank()) {
-            throw new IllegalStateException("Cortex startup configuration requires " + PREFIX + ".wire." + name);
-        }
-        return configured;
-    }
-
-    /**
-     * Holds the validated settings for reading a startup snapshot.
-     *
-     * @param endpoint complete Vortex discovery URL
-     * @param app      registered application code
-     * @param token    application reader credential
-     * @param ca       optional Vortex trust root file
-     * @param wire     deployment request and response fields
-     */
-    private record Options(URI endpoint, String app, String token, Path ca, CortexFetcher.Wire wire) {
-
-        /**
-         * Validates the endpoint, application identity, and optional trust file.
-         *
-         * @param binder     binder for local startup settings
-         * @param configured shared registration URL
-         * @param app        registered application code
-         * @param token      application reader credential
-         * @return validated startup settings
-         * @throws IllegalArgumentException if the endpoint or trust file is invalid
-         * @throws IllegalStateException    if the configuration violates the startup contract
-         */
-        static Options read(Binder binder, String configured, String app, String token) {
-            URI endpoint = RegistryEndpoint.parse(configured);
-            if (!RegistryManifest.validCoordinate(app) || !RegistryManifest.validCredential(token)) {
-                throw new IllegalStateException(
-                        "Cortex startup configuration requires a registered app ID and a reader token");
-            }
-            String caFile = value(binder, "ca.file");
-            Path ca = caFile.isBlank() ? null : Path.of(caFile);
-            if (ca != null && !ca.isAbsolute()) {
-                throw new IllegalStateException("SDC trust file location must be absolute");
-            }
-            var nodes = new RegistryManifest.NodeFields(requiredWireField(binder, "node-code"),
-                    requiredWireField(binder, "node-format"), requiredWireField(binder, "node-content"),
-                    requiredWireField(binder, "node-value"), requiredWireField(binder, "node-fallback"));
-            var protocol = new CortexFetcher.Wire(requiredWireField(binder, "application"),
-                    value(binder, "wire.selector"), value(binder, "wire.selection"),
-                    requiredWireField(binder, "configurations"), requiredWireField(binder, "status"),
-                    requiredWireField(binder, "success"), requiredWireField(binder, "data"), nodes);
-            return new Options(endpoint, app, token, ca, protocol);
-        }
-
-    }
-
-    /**
-     * Fetches a published release and converts it into a startup property source.
-     *
-     * @param options validated startup settings
-     * @return property source containing the selected snapshot
-     * @throws IOException           if the configured gateway trust file cannot be read
-     * @throws IllegalStateException if the release is unavailable or invalid
-     */
-    private static Source load(Options options) throws IOException {
-        var remote = new CortexFetcher(options.endpoint(), options.app(), options.token(), options.ca(), options.wire())
-                .fetch();
-        if (remote.unavailable() != null) {
-            throw new IllegalStateException("SDC startup configuration unavailable: " + remote.unavailable());
-        }
-
-        Map<String, Object> values = new LinkedHashMap<>();
-        Set<ConfigurationPropertyName> emptyLists = new LinkedHashSet<>();
-        for (var node : remote.configs().values()) {
-            flatten(Normal.EMPTY, node, values, emptyLists);
-        }
-        return new Source(values, validate(values, emptyLists));
     }
 
     /**
@@ -448,6 +293,100 @@ public class CortexContributor implements EnvironmentContributor {
     }
 
     /**
+     * Replaces business property sources with the selected snapshot and minimal boot inputs.
+     *
+     * @param environment application startup environment
+     * @param selected    validated Cortex snapshot
+     * @param bootstrap   filtered bootstrap values
+     */
+    private static void install(ConfigurableEnvironment environment, Source selected, Map<String, Object> bootstrap) {
+        var sources = environment.getPropertySources();
+        List<PropertySource<?>> metadata = new ArrayList<>();
+        for (var source : sources) {
+            if (source instanceof RandomValuePropertySource) {
+                metadata.add(source);
+            } else if (APPLICATION_INFO.equals(source.getName())) {
+                Map<String, Object> info = new LinkedHashMap<>();
+                for (String key : List.of("spring.application.pid", "spring.application.version")) {
+                    Object value = source.getProperty(key);
+                    if (value != null) {
+                        info.put(key, value);
+                    }
+                }
+                metadata.add(new MapPropertySource(APPLICATION_INFO, Map.copyOf(info)));
+            }
+        }
+
+        sources.stream().map(PropertySource::getName).toList().forEach(sources::remove);
+        sources.addLast(selected);
+        sources.addLast(new MapPropertySource(BOOTSTRAP_SOURCE, Map.copyOf(bootstrap)));
+        metadata.forEach(sources::addLast);
+        ConfigurationPropertySources.attach(environment);
+    }
+
+    /**
+     * Identifies bootstrap properties and existing deployment aliases that a release cannot replace.
+     *
+     * @param name canonical property name
+     * @return whether the property belongs to the deployment bootstrap
+     */
+    private static boolean isBootstrapKey(ConfigurationPropertyName name) {
+        if (belongs(name, BOOT_CONTROLS) || belongs(
+                name,
+                List.of(
+                        ConfigurationPropertyName.of(PREFIX),
+                        ConfigurationPropertyName.of(RegistryEndpoint.PATH_PROPERTY)))) {
+            return true;
+        }
+        for (String key : DEPLOYMENT_KEYS) {
+            String dotted = key.toLowerCase(Locale.ROOT).replace(Symbol.C_UNDERLINE, Symbol.C_DOT);
+            if (name.equals(ConfigurationPropertyName.of(dotted))
+                    || name.equals(ConfigurationPropertyName.adapt(key, Symbol.C_DOT))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Fetches a published release and converts it into a startup property source.
+     *
+     * @param options validated startup settings
+     * @return property source containing the selected snapshot
+     * @throws IOException           if the configured gateway trust file cannot be read
+     * @throws IllegalStateException if the release is unavailable or invalid
+     */
+    private static Source load(Options options) throws IOException {
+        var remote = new CortexFetcher(options.endpoint(), options.app(), options.token(), options.ca(), options.wire())
+                .fetch();
+        if (remote.unavailable() != null) {
+            throw new IllegalStateException("SDC startup configuration unavailable: " + remote.unavailable());
+        }
+
+        Map<String, Object> values = new LinkedHashMap<>();
+        Set<ConfigurationPropertyName> emptyLists = new LinkedHashSet<>();
+        for (var node : remote.configs().values()) {
+            flatten(Normal.EMPTY, node, values, emptyLists);
+        }
+        return new Source(values, validate(values, emptyLists));
+    }
+
+    /**
+     * Reads a required deployment field name or status for the startup configuration protocol.
+     *
+     * @param binder local startup binder
+     * @param name   field relative to the wire namespace
+     * @return configured name or status
+     */
+    private static String requiredWireField(Binder binder, String name) {
+        String configured = value(binder, "wire." + name);
+        if (configured.isBlank()) {
+            throw new IllegalStateException("Cortex startup configuration requires " + PREFIX + ".wire." + name);
+        }
+        return configured;
+    }
+
+    /**
      * Validates canonical keys, reserved bootstrap names and explicit empty-list boundaries.
      *
      * @param values     flattened snapshot
@@ -481,27 +420,88 @@ public class CortexContributor implements EnvironmentContributor {
     }
 
     /**
-     * Identifies bootstrap properties and existing deployment aliases that a release cannot replace.
+     * Rejects properties introduced outside the selected startup sources.
      *
-     * @param name canonical property name
-     * @return whether the property belongs to the deployment bootstrap
+     * @param environment  current application environment
+     * @param selected     selected remote snapshot
+     * @param accepted     accepted startup sources by identity
+     * @param attachedType Boot's attached property source type
+     * @throws IllegalStateException if the snapshot was replaced or a local source was added
      */
-    private static boolean isBootstrapKey(ConfigurationPropertyName name) {
-        if (belongs(name, BOOT_CONTROLS) || belongs(
-                name,
-                List.of(
-                        ConfigurationPropertyName.of(PREFIX),
-                        ConfigurationPropertyName.of(RegistryEndpoint.PATH_PROPERTY)))) {
-            return true;
+    private static void validateSources(
+            ConfigurableEnvironment environment,
+            Source selected,
+            Set<PropertySource<?>> accepted,
+            Class<?> attachedType) {
+        var sources = environment.getPropertySources();
+        if (sources.get(SOURCE) != selected) {
+            throw new IllegalStateException("Cortex startup configuration snapshot was replaced");
         }
-        for (String key : DEPLOYMENT_KEYS) {
-            String dotted = key.toLowerCase(Locale.ROOT).replace(Symbol.C_UNDERLINE, Symbol.C_DOT);
-            if (name.equals(ConfigurationPropertyName.of(dotted))
-                    || name.equals(ConfigurationPropertyName.adapt(key, Symbol.C_DOT))) {
-                return true;
+        for (var source : sources) {
+            if (!accepted.contains(source)
+                    && !(source.getClass() == attachedType
+                            && ConfigurationPropertySources.isAttachedConfigurationPropertySource(source))
+                    && !(source instanceof PropertySource.StubPropertySource)) {
+                throw new IllegalStateException(
+                        "Unexpected property source in Cortex remote mode: " + source.getName());
             }
         }
-        return false;
+    }
+
+    /**
+     * Reads one Cortex bootstrap parameter.
+     *
+     * @param binder binder for the initial Spring environment
+     * @param key    property name relative to the Cortex startup namespace
+     * @return configured value, or an empty string when absent
+     */
+    private static String value(Binder binder, String key) {
+        return binder.bind(PREFIX + Symbol.DOT + key, String.class).orElse(Normal.EMPTY);
+    }
+
+    /**
+     * Holds the validated settings for reading a startup snapshot.
+     *
+     * @param endpoint complete Vortex discovery URL
+     * @param app      registered application code
+     * @param token    application reader credential
+     * @param ca       optional Vortex trust root file
+     * @param wire     deployment request and response fields
+     */
+    private record Options(URI endpoint, String app, String token, Path ca, CortexFetcher.Wire wire) {
+
+        /**
+         * Validates the endpoint, application identity, and optional trust file.
+         *
+         * @param binder     binder for local startup settings
+         * @param configured shared registration URL
+         * @param app        registered application code
+         * @param token      application reader credential
+         * @return validated startup settings
+         * @throws IllegalArgumentException if the endpoint or trust file is invalid
+         * @throws IllegalStateException    if the configuration violates the startup contract
+         */
+        static Options read(Binder binder, String configured, String app, String token) {
+            URI endpoint = RegistryEndpoint.parse(configured);
+            if (!RegistryManifest.validCoordinate(app) || !RegistryManifest.validCredential(token)) {
+                throw new IllegalStateException(
+                        "Cortex startup configuration requires a registered app ID and a reader token");
+            }
+            String caFile = value(binder, "ca.file");
+            Path ca = caFile.isBlank() ? null : Path.of(caFile);
+            if (ca != null && !ca.isAbsolute()) {
+                throw new IllegalStateException("SDC trust file location must be absolute");
+            }
+            var nodes = new RegistryManifest.NodeFields(requiredWireField(binder, "node-code"),
+                    requiredWireField(binder, "node-format"), requiredWireField(binder, "node-content"),
+                    requiredWireField(binder, "node-value"), requiredWireField(binder, "node-fallback"));
+            var protocol = new CortexFetcher.Wire(requiredWireField(binder, "application"),
+                    value(binder, "wire.selector"), value(binder, "wire.selection"),
+                    requiredWireField(binder, "configurations"), requiredWireField(binder, "status"),
+                    requiredWireField(binder, "success"), requiredWireField(binder, "data"), nodes);
+            return new Options(endpoint, app, token, ca, protocol);
+        }
+
     }
 
     /**

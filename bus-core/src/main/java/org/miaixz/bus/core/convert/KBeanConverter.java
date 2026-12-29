@@ -62,19 +62,6 @@ public class KBeanConverter implements MatcherConverter, Serializable {
     }
 
     /**
-     * Match method.
-     *
-     * @param targetType The target type.
-     * @param rawType    The raw class of the target type.
-     * @param value      The value to be converted.
-     * @return the boolean value
-     */
-    @Override
-    public boolean match(final Type targetType, final Class<?> rawType, final Object value) {
-        return KotlinKit.isKotlinClass(rawType);
-    }
-
-    /**
      * Convert method.
      *
      * @param targetType The target type to convert to.
@@ -98,6 +85,19 @@ public class KBeanConverter implements MatcherConverter, Serializable {
         Assert.notNull(targetClass, "Target type is not a class!");
 
         return convertInternal(targetType, targetClass, value);
+    }
+
+    /**
+     * Match method.
+     *
+     * @param targetType The target type.
+     * @param rawType    The raw class of the target type.
+     * @param value      The value to be converted.
+     * @return the boolean value
+     */
+    @Override
+    public boolean match(final Type targetType, final Class<?> rawType, final Object value) {
+        return KotlinKit.isKotlinClass(rawType);
     }
 
     /**

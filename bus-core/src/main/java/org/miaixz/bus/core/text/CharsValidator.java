@@ -46,161 +46,6 @@ public class CharsValidator {
     }
 
     /**
-     * Checks if a string is blank. A string is considered blank if it is:
-     * <ol>
-     * <li>{@code null}</li>
-     * <li>An empty string: {@code ""}</li>
-     * <li>Contains only whitespace characters (spaces, full-width spaces, tabs, newlines, etc.)</li>
-     * </ol>
-     * <ul>
-     * <li>{@code isBlank(null)     // true}</li>
-     * <li>{@code isBlank("")       // true}</li>
-     * <li>{@code isBlank(" \t\n")  // true}</li>
-     * <li>{@code isBlank("abc")    // false}</li>
-     * </ul>
-     *
-     * <p>
-     * Note: The difference between this method and {@link #isEmpty(CharSequence)} is that this method checks for
-     * whitespace characters and is slightly slower than {@link #isEmpty(CharSequence)}.
-     *
-     * <p>
-     * Recommendation:
-     *
-     * <ul>
-     * <li>This method is recommended only for parameters passed from clients (or third-party interfaces).</li>
-     * <li>When checking multiple strings simultaneously, it is recommended to use
-     * {@link ArrayKit#hasBlank(CharSequence...)} or {@link ArrayKit#isAllBlank(CharSequence...)}.</li>
-     * </ul>
-     *
-     * @param text The {@link CharSequence} to check.
-     * @return {@code true} if the string is blank, {@code false} otherwise.
-     * @see #isEmpty(CharSequence)
-     */
-    public static boolean isBlank(final CharSequence text) {
-        final int length;
-
-        if ((text == null) || ((length = text.length()) == 0)) {
-            return true;
-        }
-
-        for (int i = 0; i < length; i++) {
-            // As long as there is one non-blank character, it is not a blank string.
-            if (!CharKit.isBlankChar(text.charAt(i))) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Checks if a string is not blank. A string is considered not blank if it is:
-     * <ol>
-     * <li>Not {@code null}</li>
-     * <li>Not an empty string: {@code ""}</li>
-     * <li>Does not contain only whitespace characters (spaces, full-width spaces, tabs, newlines, etc.)</li>
-     * </ol>
-     * <ul>
-     * <li>{@code isNotBlank(null)     // false}</li>
-     * <li>{@code isNotBlank("")       // false}</li>
-     * <li>{@code isNotBlank(" \t\n")  // false}</li>
-     * <li>{@code isNotBlank("abc")    // true}</li>
-     * </ul>
-     *
-     * <p>
-     * Note: The difference between this method and {@link #isNotEmpty(CharSequence)} is that this method checks for
-     * whitespace characters and is slightly slower than {@link #isNotEmpty(CharSequence)}.
-     *
-     * <p>
-     * Recommendation: This method is recommended only for parameters passed from clients (or third-party interfaces).
-     *
-     * @param text The {@link CharSequence} to check.
-     * @return {@code true} if the string is not blank, {@code false} otherwise.
-     * @see #isBlank(CharSequence)
-     */
-    public static boolean isNotBlank(final CharSequence text) {
-        final int length;
-
-        if ((text == null) || ((length = text.length()) == 0)) {
-            // empty
-            return false;
-        }
-
-        for (int i = 0; i < length; i++) {
-            // As long as there is one non-blank character, it is not a blank string.
-            if (!CharKit.isBlankChar(text.charAt(i))) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Checks if a string is empty. A string is considered empty if it is:
-     * <ol>
-     * <li>{@code null}</li>
-     * <li>An empty string: {@code ""}</li>
-     * </ol>
-     * <ul>
-     * <li>{@code isEmpty(null)     // true}</li>
-     * <li>{@code isEmpty("")       // true}</li>
-     * <li>{@code isEmpty(" \t\n")  // false}</li>
-     * <li>{@code isEmpty("abc")    // false}</li>
-     * </ul>
-     *
-     * <p>
-     * Note: The difference between this method and {@link #isBlank(CharSequence)} is that this method does not check
-     * for whitespace characters.
-     *
-     * <p>
-     * Recommendation:
-     *
-     * <ul>
-     * <li>This method is recommended for use in classes or for validating method parameters where the expected input is
-     * known.</li>
-     * <li>When checking multiple strings simultaneously, it is recommended to use {@link #hasEmpty(CharSequence...)} or
-     * {@link #isAllEmpty(CharSequence...)}.</li>
-     * </ul>
-     *
-     * @param text The {@link CharSequence} to check.
-     * @return {@code true} if the string is empty, {@code false} otherwise.
-     * @see #isBlank(CharSequence)
-     */
-    public static boolean isEmpty(final CharSequence text) {
-        return text == null || text.isEmpty();
-    }
-
-    /**
-     * Checks if a string is not empty. A string is considered not empty if it is:
-     * <ol>
-     * <li>Not {@code null}</li>
-     * <li>Not an empty string: {@code ""}</li>
-     * </ol>
-     * <ul>
-     * <li>{@code isNotEmpty(null)     // false}</li>
-     * <li>{@code isNotEmpty("")       // false}</li>
-     * <li>{@code isNotEmpty(" \t\n")  // true}</li>
-     * <li>{@code isNotEmpty("abc")    // true}</li>
-     * </ul>
-     *
-     * <p>
-     * Note: The difference between this method and {@link #isNotBlank(CharSequence)} is that this method does not check
-     * for whitespace characters.
-     *
-     * <p>
-     * Recommendation: This method is recommended for use in classes or for validating method parameters where the
-     * expected input is known.
-     *
-     * @param text The {@link CharSequence} to check.
-     * @return {@code true} if the string is not empty, {@code false} otherwise.
-     * @see #isEmpty(CharSequence)
-     */
-    public static boolean isNotEmpty(final CharSequence text) {
-        return !isEmpty(text);
-    }
-
-    /**
      * Checks if any string in the given array is blank. Returns {@code true} if the specified string array has a length
      * of 0, or if any element is a blank string.
      * <ul>
@@ -223,41 +68,6 @@ public class CharsValidator {
      */
     public static boolean hasBlank(final CharSequence... strs) {
         return ArrayKit.hasBlank(strs);
-    }
-
-    /**
-     * Checks if all provided {@link CharSequence} objects are not {@code null}, not empty, and not blank.
-     *
-     * @param args One or more {@link CharSequence} objects to check.
-     * @return {@code true} if all objects are not blank, {@code false} otherwise.
-     */
-    public static boolean isAllNotBlank(final CharSequence... args) {
-        return ArrayKit.isAllNotBlank(args);
-    }
-
-    /**
-     * Checks if all strings in the given array are blank. Returns {@code true} if the specified string array has a
-     * length of 0, or if all elements are blank strings.
-     * <ul>
-     * <li>{@code isAllBlank()                  // true}</li>
-     * <li>{@code isAllBlank("", null, " ")     // true}</li>
-     * <li>{@code isAllBlank("123", " ")        // false}</li>
-     * <li>{@code isAllBlank("123", "abc")      // false}</li>
-     * </ul>
-     *
-     * <p>
-     * Note: The difference between this method and {@link #hasBlank(CharSequence...)} is:
-     *
-     * <ul>
-     * <li>{@link #hasBlank(CharSequence...)} is equivalent to {@code isBlank(...) || isBlank(...) || ...}</li>
-     * <li>{@code isAllBlank(CharSequence...)} is equivalent to {@code isBlank(...) && isBlank(...) && ...}</li>
-     * </ul>
-     *
-     * @param strs An array of {@link CharSequence}s to check.
-     * @return {@code true} if all strings in the array are blank, {@code false} otherwise.
-     */
-    public static boolean isAllBlank(final CharSequence... strs) {
-        return ArrayKit.isAllBlank(strs);
     }
 
     /**
@@ -316,6 +126,50 @@ public class CharsValidator {
     }
 
     /**
+     * Checks if all strings in the given array are blank. Returns {@code true} if the specified string array has a
+     * length of 0, or if all elements are blank strings.
+     * <ul>
+     * <li>{@code isAllBlank()                  // true}</li>
+     * <li>{@code isAllBlank("", null, " ")     // true}</li>
+     * <li>{@code isAllBlank("123", " ")        // false}</li>
+     * <li>{@code isAllBlank("123", "abc")      // false}</li>
+     * </ul>
+     *
+     * <p>
+     * Note: The difference between this method and {@link #hasBlank(CharSequence...)} is:
+     *
+     * <ul>
+     * <li>{@link #hasBlank(CharSequence...)} is equivalent to {@code isBlank(...) || isBlank(...) || ...}</li>
+     * <li>{@code isAllBlank(CharSequence...)} is equivalent to {@code isBlank(...) && isBlank(...) && ...}</li>
+     * </ul>
+     *
+     * @param strs An array of {@link CharSequence}s to check.
+     * @return {@code true} if all strings in the array are blank, {@code false} otherwise.
+     */
+    public static boolean isAllBlank(final CharSequence... strs) {
+        return ArrayKit.isAllBlank(strs);
+    }
+
+    /**
+     * Checks if every character in the given string matches the provided {@link PredicateX}.
+     *
+     * @param value   The {@link CharSequence} to check.
+     * @param matcher The {@link PredicateX} to test each character against.
+     * @return {@code true} if all characters match the predicate, {@code false} otherwise.
+     */
+    public static boolean isAllCharMatch(final CharSequence value, final PredicateX<Character> matcher) {
+        if (isBlank(value)) {
+            return false;
+        }
+        for (int i = value.length(); --i >= 0;) {
+            if (!matcher.test(value.charAt(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Checks if all strings in the given array are empty. Returns {@code true} if the specified string array has a
      * length of 0, or if all elements are empty strings.
      * <ul>
@@ -369,6 +223,16 @@ public class CharsValidator {
     }
 
     /**
+     * Checks if all provided {@link CharSequence} objects are not {@code null}, not empty, and not blank.
+     *
+     * @param args One or more {@link CharSequence} objects to check.
+     * @return {@code true} if all objects are not blank, {@code false} otherwise.
+     */
+    public static boolean isAllNotBlank(final CharSequence... args) {
+        return ArrayKit.isAllNotBlank(args);
+    }
+
+    /**
      * Checks if all strings in the given array are not empty. Returns {@code true} if the specified string array has a
      * length greater than 0, and all elements are not empty strings.
      * <ul>
@@ -395,29 +259,51 @@ public class CharsValidator {
     }
 
     /**
-     * Checks if a string is {@code null}, the string "null", or the string "undefined".
+     * Checks if a string is blank. A string is considered blank if it is:
+     * <ol>
+     * <li>{@code null}</li>
+     * <li>An empty string: {@code ""}</li>
+     * <li>Contains only whitespace characters (spaces, full-width spaces, tabs, newlines, etc.)</li>
+     * </ol>
+     * <ul>
+     * <li>{@code isBlank(null)     // true}</li>
+     * <li>{@code isBlank("")       // true}</li>
+     * <li>{@code isBlank(" \t\n")  // true}</li>
+     * <li>{@code isBlank("abc")    // false}</li>
+     * </ul>
+     *
+     * <p>
+     * Note: The difference between this method and {@link #isEmpty(CharSequence)} is that this method checks for
+     * whitespace characters and is slightly slower than {@link #isEmpty(CharSequence)}.
+     *
+     * <p>
+     * Recommendation:
+     *
+     * <ul>
+     * <li>This method is recommended only for parameters passed from clients (or third-party interfaces).</li>
+     * <li>When checking multiple strings simultaneously, it is recommended to use
+     * {@link ArrayKit#hasBlank(CharSequence...)} or {@link ArrayKit#isAllBlank(CharSequence...)}.</li>
+     * </ul>
      *
      * @param text The {@link CharSequence} to check.
-     * @return {@code true} if the string is {@code null}, "null", or "undefined", {@code false} otherwise.
+     * @return {@code true} if the string is blank, {@code false} otherwise.
+     * @see #isEmpty(CharSequence)
      */
-    public static boolean isNullOrUndefined(final CharSequence text) {
-        if (null == text) {
-            return true;
-        }
-        return isNullOrUndefinedString(text);
-    }
+    public static boolean isBlank(final CharSequence text) {
+        final int length;
 
-    /**
-     * Checks if a string is empty ({@code null} or ""), the string "null", or the string "undefined".
-     *
-     * @param text The {@link CharSequence} to check.
-     * @return {@code true} if the string is empty, "null", or "undefined", {@code false} otherwise.
-     */
-    public static boolean isEmptyOrUndefined(final CharSequence text) {
-        if (isEmpty(text)) {
+        if ((text == null) || ((length = text.length()) == 0)) {
             return true;
         }
-        return isNullOrUndefinedString(text);
+
+        for (int i = 0; i < length; i++) {
+            // As long as there is one non-blank character, it is not a blank string.
+            if (!CharKit.isBlankChar(text.charAt(i))) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -434,6 +320,139 @@ public class CharsValidator {
     }
 
     /**
+     * Checks if a string is empty. A string is considered empty if it is:
+     * <ol>
+     * <li>{@code null}</li>
+     * <li>An empty string: {@code ""}</li>
+     * </ol>
+     * <ul>
+     * <li>{@code isEmpty(null)     // true}</li>
+     * <li>{@code isEmpty("")       // true}</li>
+     * <li>{@code isEmpty(" \t\n")  // false}</li>
+     * <li>{@code isEmpty("abc")    // false}</li>
+     * </ul>
+     *
+     * <p>
+     * Note: The difference between this method and {@link #isBlank(CharSequence)} is that this method does not check
+     * for whitespace characters.
+     *
+     * <p>
+     * Recommendation:
+     *
+     * <ul>
+     * <li>This method is recommended for use in classes or for validating method parameters where the expected input is
+     * known.</li>
+     * <li>When checking multiple strings simultaneously, it is recommended to use {@link #hasEmpty(CharSequence...)} or
+     * {@link #isAllEmpty(CharSequence...)}.</li>
+     * </ul>
+     *
+     * @param text The {@link CharSequence} to check.
+     * @return {@code true} if the string is empty, {@code false} otherwise.
+     * @see #isBlank(CharSequence)
+     */
+    public static boolean isEmpty(final CharSequence text) {
+        return text == null || text.isEmpty();
+    }
+
+    /**
+     * Checks if a string is empty ({@code null} or ""), the string "null", or the string "undefined".
+     *
+     * @param text The {@link CharSequence} to check.
+     * @return {@code true} if the string is empty, "null", or "undefined", {@code false} otherwise.
+     */
+    public static boolean isEmptyOrUndefined(final CharSequence text) {
+        if (isEmpty(text)) {
+            return true;
+        }
+        return isNullOrUndefinedString(text);
+    }
+
+    /**
+     * Checks if a string is not blank. A string is considered not blank if it is:
+     * <ol>
+     * <li>Not {@code null}</li>
+     * <li>Not an empty string: {@code ""}</li>
+     * <li>Does not contain only whitespace characters (spaces, full-width spaces, tabs, newlines, etc.)</li>
+     * </ol>
+     * <ul>
+     * <li>{@code isNotBlank(null)     // false}</li>
+     * <li>{@code isNotBlank("")       // false}</li>
+     * <li>{@code isNotBlank(" \t\n")  // false}</li>
+     * <li>{@code isNotBlank("abc")    // true}</li>
+     * </ul>
+     *
+     * <p>
+     * Note: The difference between this method and {@link #isNotEmpty(CharSequence)} is that this method checks for
+     * whitespace characters and is slightly slower than {@link #isNotEmpty(CharSequence)}.
+     *
+     * <p>
+     * Recommendation: This method is recommended only for parameters passed from clients (or third-party interfaces).
+     *
+     * @param text The {@link CharSequence} to check.
+     * @return {@code true} if the string is not blank, {@code false} otherwise.
+     * @see #isBlank(CharSequence)
+     */
+    public static boolean isNotBlank(final CharSequence text) {
+        final int length;
+
+        if ((text == null) || ((length = text.length()) == 0)) {
+            // empty
+            return false;
+        }
+
+        for (int i = 0; i < length; i++) {
+            // As long as there is one non-blank character, it is not a blank string.
+            if (!CharKit.isBlankChar(text.charAt(i))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Checks if a string is not empty. A string is considered not empty if it is:
+     * <ol>
+     * <li>Not {@code null}</li>
+     * <li>Not an empty string: {@code ""}</li>
+     * </ol>
+     * <ul>
+     * <li>{@code isNotEmpty(null)     // false}</li>
+     * <li>{@code isNotEmpty("")       // false}</li>
+     * <li>{@code isNotEmpty(" \t\n")  // true}</li>
+     * <li>{@code isNotEmpty("abc")    // true}</li>
+     * </ul>
+     *
+     * <p>
+     * Note: The difference between this method and {@link #isNotBlank(CharSequence)} is that this method does not check
+     * for whitespace characters.
+     *
+     * <p>
+     * Recommendation: This method is recommended for use in classes or for validating method parameters where the
+     * expected input is known.
+     *
+     * @param text The {@link CharSequence} to check.
+     * @return {@code true} if the string is not empty, {@code false} otherwise.
+     * @see #isEmpty(CharSequence)
+     */
+    public static boolean isNotEmpty(final CharSequence text) {
+        return !isEmpty(text);
+    }
+
+    /**
+     * Checks if a string is {@code null}, the string "null", or the string "undefined".
+     *
+     * @param text The {@link CharSequence} to check.
+     * @return {@code true} if the string is {@code null}, "null", or "undefined", {@code false} otherwise.
+     */
+    public static boolean isNullOrUndefined(final CharSequence text) {
+        if (null == text) {
+            return true;
+        }
+        return isNullOrUndefinedString(text);
+    }
+
+    /**
      * Checks if a string is "null" or "undefined", without performing a null pointer check on the input
      * {@link CharSequence}.
      *
@@ -443,25 +462,6 @@ public class CharsValidator {
     private static boolean isNullOrUndefinedString(final CharSequence text) {
         final String strString = text.toString().trim();
         return Normal.NULL.equals(strString) || "undefined".equals(strString);
-    }
-
-    /**
-     * Checks if every character in the given string matches the provided {@link PredicateX}.
-     *
-     * @param value   The {@link CharSequence} to check.
-     * @param matcher The {@link PredicateX} to test each character against.
-     * @return {@code true} if all characters match the predicate, {@code false} otherwise.
-     */
-    public static boolean isAllCharMatch(final CharSequence value, final PredicateX<Character> matcher) {
-        if (isBlank(value)) {
-            return false;
-        }
-        for (int i = value.length(); --i >= 0;) {
-            if (!matcher.test(value.charAt(i))) {
-                return false;
-            }
-        }
-        return true;
     }
 
 }

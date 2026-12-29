@@ -59,6 +59,45 @@ public class SpecialConverter extends ConverterWithRoot implements Serializable 
     }
 
     /**
+     * Convert method.
+     *
+     * @param targetType The target type to convert to.
+     * @param value      The value to convert.
+     * @return the Object value
+     * @throws ConvertException if the value cannot be converted to the requested target type
+     */
+    @Override
+    public Object convert(final Type targetType, final Object value) throws ConvertException {
+        return convert(targetType, TypeKit.getClass(targetType), value);
+    }
+
+    /**
+     * Converts value
+     *
+     * @param targetType the target type
+     * @param rawType    the target raw type (i.e., target Class)
+     * @param value      the value to convert
+     * @return the converted value, returns {@code null} if no converter found
+     * @throws ConvertException if conversion fails, i.e., corresponding converter found but conversion failed
+     */
+    public Object convert(final Type targetType, final Class<?> rawType, final Object value) throws ConvertException {
+        final Converter converter = getConverter(targetType, rawType, value);
+        return null == converter ? null : converter.convert(targetType, value);
+    }
+
+    /**
+     * Gets the matching converter
+     *
+     * @param type    the type
+     * @param rawType the Class of target type
+     * @param value   the value to convert
+     * @return the converter
+     */
+    public Converter getConverter(final Type type, final Class<?> rawType, final Object value) {
+        return getConverterFromSet(this.converterSet, type, rawType, value);
+    }
+
+    /**
      * Finds a matching converter from the specified set
      *
      * @param type         the type
@@ -117,45 +156,6 @@ public class SpecialConverter extends ConverterWithRoot implements Serializable 
         converterSet.add(ZoneIdConverter.INSTANCE);
 
         return converterSet;
-    }
-
-    /**
-     * Convert method.
-     *
-     * @param targetType The target type to convert to.
-     * @param value      The value to convert.
-     * @return the Object value
-     * @throws ConvertException if the value cannot be converted to the requested target type
-     */
-    @Override
-    public Object convert(final Type targetType, final Object value) throws ConvertException {
-        return convert(targetType, TypeKit.getClass(targetType), value);
-    }
-
-    /**
-     * Converts value
-     *
-     * @param targetType the target type
-     * @param rawType    the target raw type (i.e., target Class)
-     * @param value      the value to convert
-     * @return the converted value, returns {@code null} if no converter found
-     * @throws ConvertException if conversion fails, i.e., corresponding converter found but conversion failed
-     */
-    public Object convert(final Type targetType, final Class<?> rawType, final Object value) throws ConvertException {
-        final Converter converter = getConverter(targetType, rawType, value);
-        return null == converter ? null : converter.convert(targetType, value);
-    }
-
-    /**
-     * Gets the matching converter
-     *
-     * @param type    the type
-     * @param rawType the Class of target type
-     * @param value   the value to convert
-     * @return the converter
-     */
-    public Converter getConverter(final Type type, final Class<?> rawType, final Object value) {
-        return getConverterFromSet(this.converterSet, type, rawType, value);
     }
 
 }

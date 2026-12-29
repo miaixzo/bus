@@ -190,12 +190,32 @@ public class RelevantException extends IOException {
     }
 
     /**
-     * Creates a new RelevantException indicating an unimplemented feature.
+     * Returns the localized exception message.
      *
-     * @return A new RelevantException instance.
+     * @return The localized exception message.
      */
-    protected static RelevantException noImplement() {
-        return new RelevantException("Not implement yet!");
+    @Override
+    public String getLocalizedMessage() {
+        return Errors.localizedMessage(error.getKey(), error.getValue(), super.getLocalizedMessage());
+    }
+
+    /**
+     * Returns the resolved exception message.
+     *
+     * @return The resolved exception message.
+     */
+    @Override
+    public String getMessage() {
+        return Errors.message(error.getKey(), error.getValue(), super.getMessage());
+    }
+
+    /**
+     * Returns the immutable error entry.
+     *
+     * @return the immutable error entry
+     */
+    public Errors.Entry getError() {
+        return error;
     }
 
     /**
@@ -205,6 +225,31 @@ public class RelevantException extends IOException {
      */
     protected static RelevantException impossible() {
         return new RelevantException("r u kidding me?! It is impossible!");
+    }
+
+    /**
+     * Checks if the given throwable or any of its causes is of the specified cause type.
+     *
+     * @param e         The throwable to check.
+     * @param causeType The class of the cause type to look for.
+     * @return True if the throwable or any of its causes is of the specified type, false otherwise.
+     */
+    protected static boolean isCauseBy(final Throwable e, final Class<? extends Throwable> causeType) {
+        if (e.getClass() == causeType)
+            return true;
+        Throwable cause = e.getCause();
+        if (null == cause)
+            return false;
+        return isCauseBy(cause, causeType);
+    }
+
+    /**
+     * Creates a new RelevantException indicating an unimplemented feature.
+     *
+     * @return A new RelevantException instance.
+     */
+    protected static RelevantException noImplement() {
+        return new RelevantException("Not implement yet!");
     }
 
     /**
@@ -227,51 +272,6 @@ public class RelevantException extends IOException {
             return unwrapThrow(e.getCause());
         }
         return e;
-    }
-
-    /**
-     * Checks if the given throwable or any of its causes is of the specified cause type.
-     *
-     * @param e         The throwable to check.
-     * @param causeType The class of the cause type to look for.
-     * @return True if the throwable or any of its causes is of the specified type, false otherwise.
-     */
-    protected static boolean isCauseBy(final Throwable e, final Class<? extends Throwable> causeType) {
-        if (e.getClass() == causeType)
-            return true;
-        Throwable cause = e.getCause();
-        if (null == cause)
-            return false;
-        return isCauseBy(cause, causeType);
-    }
-
-    /**
-     * Returns the immutable error entry.
-     *
-     * @return the immutable error entry
-     */
-    public Errors.Entry getError() {
-        return error;
-    }
-
-    /**
-     * Returns the resolved exception message.
-     *
-     * @return The resolved exception message.
-     */
-    @Override
-    public String getMessage() {
-        return Errors.message(error.getKey(), error.getValue(), super.getMessage());
-    }
-
-    /**
-     * Returns the localized exception message.
-     *
-     * @return The localized exception message.
-     */
-    @Override
-    public String getLocalizedMessage() {
-        return Errors.localizedMessage(error.getKey(), error.getValue(), super.getLocalizedMessage());
     }
 
 }

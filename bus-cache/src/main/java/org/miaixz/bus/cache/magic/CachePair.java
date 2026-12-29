@@ -54,19 +54,6 @@ public class CachePair<L, R> {
     }
 
     /**
-     * Creates a new {@code CachePair} instance.
-     *
-     * @param <L>   The type of the left value.
-     * @param <R>   The type of the right value.
-     * @param left  The left value.
-     * @param right The right value.
-     * @return A new {@code CachePair} instance containing the provided values.
-     */
-    public static <L, R> CachePair<L, R> of(L left, R right) {
-        return new CachePair<>(left, right);
-    }
-
-    /**
      * Gets the left value from the pair.
      *
      * @return The left value.
@@ -82,6 +69,19 @@ public class CachePair<L, R> {
      */
     public R getRight() {
         return right;
+    }
+
+    /**
+     * Creates a new {@code CachePair} instance.
+     *
+     * @param <L>   The type of the left value.
+     * @param <R>   The type of the right value.
+     * @param left  The left value.
+     * @param right The right value.
+     * @return A new {@code CachePair} instance containing the provided values.
+     */
+    public static <L, R> CachePair<L, R> of(L left, R right) {
+        return new CachePair<>(left, right);
     }
 
 }

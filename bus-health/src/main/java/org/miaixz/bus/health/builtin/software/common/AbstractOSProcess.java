@@ -42,6 +42,74 @@ import org.miaixz.bus.logger.Logger;
 public abstract class AbstractOSProcess implements OSProcess {
 
     /**
+     * The cumulativeCpuLoad value.
+     */
+    private final SupplierX<Double> cumulativeCpuLoad = Memoizer
+            .memoize(this::queryCumulativeCpuLoad, Memoizer.defaultExpiration());
+
+    /**
+     * The processID value.
+     */
+    private final int processID;
+
+    /**
+     * Creates a new AbstractOSProcess instance.
+     *
+     * @param pid the pid
+     */
+    public AbstractOSProcess(int pid) {
+        this.processID = pid;
+    }
+
+    /**
+     * Returns the process cpu load between ticks.
+     *
+     * @param priorSnapshot the prior snapshot
+     * @return the get process cpu load between ticks result
+     */
+    @Override
+    public double getProcessCpuLoadBetweenTicks(OSProcess priorSnapshot) {
+        if (priorSnapshot != null && this.processID == priorSnapshot.getProcessID()
+                && getUpTime() > priorSnapshot.getUpTime()) {
+            return (getUserTime() - priorSnapshot.getUserTime() + getKernelTime() - priorSnapshot.getKernelTime())
+                    / (double) (getUpTime() - priorSnapshot.getUpTime());
+        }
+        return getProcessCpuLoadCumulative();
+    }
+
+    /**
+     * Returns the process cpu load cumulative.
+     *
+     * @return the get process cpu load cumulative result
+     */
+    @Override
+    public double getProcessCpuLoadCumulative() {
+        return cumulativeCpuLoad.get();
+    }
+
+    /**
+     * Returns the process id.
+     *
+     * @return the get process id result
+     */
+    @Override
+    public int getProcessID() {
+        return this.processID;
+    }
+
+    /**
+     * Returns the to string result.
+     *
+     * @return the to string result
+     */
+    @Override
+    public String toString() {
+        String builder = "OSProcess@" + Integer.toHexString(hashCode()) + "[processID=" + this.processID + ", name="
+                + getName() + Symbol.C_BRACKET_RIGHT;
+        return builder;
+    }
+
+    /**
      * Reads the procfs working-directory link without resolving its target filesystem.
      *
      * @param link the procfs link
@@ -67,80 +135,12 @@ public abstract class AbstractOSProcess implements OSProcess {
     }
 
     /**
-     * The cumulativeCpuLoad value.
-     */
-    private final SupplierX<Double> cumulativeCpuLoad = Memoizer
-            .memoize(this::queryCumulativeCpuLoad, Memoizer.defaultExpiration());
-
-    /**
-     * The processID value.
-     */
-    private final int processID;
-
-    /**
-     * Creates a new AbstractOSProcess instance.
-     *
-     * @param pid the pid
-     */
-    public AbstractOSProcess(int pid) {
-        this.processID = pid;
-    }
-
-    /**
-     * Returns the process id.
-     *
-     * @return the get process id result
-     */
-    @Override
-    public int getProcessID() {
-        return this.processID;
-    }
-
-    /**
-     * Returns the process cpu load cumulative.
-     *
-     * @return the get process cpu load cumulative result
-     */
-    @Override
-    public double getProcessCpuLoadCumulative() {
-        return cumulativeCpuLoad.get();
-    }
-
-    /**
      * Queries the cumulative cpu load.
      *
      * @return the query cumulative cpu load result
      */
     private double queryCumulativeCpuLoad() {
         return getUpTime() > 0d ? (getKernelTime() + getUserTime()) / (double) getUpTime() : 0d;
-    }
-
-    /**
-     * Returns the process cpu load between ticks.
-     *
-     * @param priorSnapshot the prior snapshot
-     * @return the get process cpu load between ticks result
-     */
-    @Override
-    public double getProcessCpuLoadBetweenTicks(OSProcess priorSnapshot) {
-        if (priorSnapshot != null && this.processID == priorSnapshot.getProcessID()
-                && getUpTime() > priorSnapshot.getUpTime()) {
-            return (getUserTime() - priorSnapshot.getUserTime() + getKernelTime() - priorSnapshot.getKernelTime())
-                    / (double) (getUpTime() - priorSnapshot.getUpTime());
-        }
-        return getProcessCpuLoadCumulative();
-    }
-
-    /**
-     * Returns the to string result.
-     *
-     * @return the to string result
-     */
-    @Override
-    public String toString() {
-        String builder = "OSProcess@" + Integer.toHexString(hashCode()) + "[processID=" + this.processID + ", name="
-                + getName() + Symbol.C_BRACKET_RIGHT;
-        return builder;
     }
 
 }

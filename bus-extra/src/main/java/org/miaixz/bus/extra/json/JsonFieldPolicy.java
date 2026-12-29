@@ -49,6 +49,29 @@ public final class JsonFieldPolicy {
     }
 
     /**
+     * Resolves a method's JavaBean property name independently of names configured in the JSON engine.
+     *
+     * @param method candidate getter or setter
+     * @return the Java property name, or null for other methods
+     */
+    public static String accessorProperty(Method method) {
+        String name = method.getName();
+        if (Modifier.isStatic(method.getModifiers())) {
+            return null;
+        }
+        boolean getter = name.startsWith("get") && method.getParameterCount() == 0
+                && method.getReturnType() != void.class;
+        boolean setter = name.startsWith("set") && method.getParameterCount() == 1;
+        if (name.length() > 3 && (getter || setter)) {
+            return Introspector.decapitalize(name.substring(3));
+        }
+        return name.startsWith("is") && name.length() > 2 && method.getParameterCount() == 0
+                && (method.getReturnType() == boolean.class || method.getReturnType() == Boolean.class)
+                        ? Introspector.decapitalize(name.substring(2))
+                        : null;
+    }
+
+    /**
      * Tests whether a Java field is excluded from JSON object mapping.
      *
      * @param field Java field, or null if the property has no backing field
@@ -79,17 +102,6 @@ public final class JsonFieldPolicy {
     }
 
     /**
-     * Checks whether the nearest declaration of any field is excluded before a provider inspects the type's properties
-     * or creators. A subclass field with the same name takes precedence over its inherited counterpart.
-     *
-     * @param type type being mapped
-     * @return whether the type has a property excluded from JSON mapping
-     */
-    public static boolean hasExclusions(Class<?> type) {
-        return FieldKit.getFieldMap(type).values().stream().anyMatch(JsonFieldPolicy::excludes);
-    }
-
-    /**
      * Tests a bean accessor using the Java name of its backing field.
      *
      * @param type   concrete type being mapped
@@ -98,29 +110,6 @@ public final class JsonFieldPolicy {
      */
     public static boolean excludes(Class<?> type, Method method) {
         return excludes(type, accessorProperty(method));
-    }
-
-    /**
-     * Resolves a method's JavaBean property name independently of names configured in the JSON engine.
-     *
-     * @param method candidate getter or setter
-     * @return the Java property name, or null for other methods
-     */
-    public static String accessorProperty(Method method) {
-        String name = method.getName();
-        if (Modifier.isStatic(method.getModifiers())) {
-            return null;
-        }
-        boolean getter = name.startsWith("get") && method.getParameterCount() == 0
-                && method.getReturnType() != void.class;
-        boolean setter = name.startsWith("set") && method.getParameterCount() == 1;
-        if (name.length() > 3 && (getter || setter)) {
-            return Introspector.decapitalize(name.substring(3));
-        }
-        return name.startsWith("is") && name.length() > 2 && method.getParameterCount() == 0
-                && (method.getReturnType() == boolean.class || method.getReturnType() == Boolean.class)
-                        ? Introspector.decapitalize(name.substring(2))
-                        : null;
     }
 
     /**
@@ -140,6 +129,17 @@ public final class JsonFieldPolicy {
         }
         var parameter = creator.getParameters()[index];
         return excludes(type, parameter.isNamePresent() ? parameter.getName() : mappedName);
+    }
+
+    /**
+     * Checks whether the nearest declaration of any field is excluded before a provider inspects the type's properties
+     * or creators. A subclass field with the same name takes precedence over its inherited counterpart.
+     *
+     * @param type type being mapped
+     * @return whether the type has a property excluded from JSON mapping
+     */
+    public static boolean hasExclusions(Class<?> type) {
+        return FieldKit.getFieldMap(type).values().stream().anyMatch(JsonFieldPolicy::excludes);
     }
 
     /**

@@ -65,20 +65,6 @@ public class RegistryScopeMapping {
     }
 
     /**
-     * Converts a public vector into a registry watch scope.
-     *
-     * @param vector       public compatibility vector
-     * @param fallbackType managed registry type
-     * @return registry watch scope
-     */
-    public static RegistryWatchScope watch(Vector vector, Type fallbackType) {
-        RegistryWatchScope scope = new RegistryWatchScope();
-        scope.setQuery(query(vector, fallbackType));
-        scope.setRequestId(vector == null ? null : vector.getRequestId());
-        return scope;
-    }
-
-    /**
      * Converts a public vector into a registry refresh scope.
      *
      * @param vector       public compatibility vector
@@ -162,19 +148,17 @@ public class RegistryScopeMapping {
     }
 
     /**
-     * Resolves and bounds a raw registry type to the managed fallback type.
+     * Converts a public vector into a registry watch scope.
      *
-     * @param rawType      raw numeric type key
+     * @param vector       public compatibility vector
      * @param fallbackType managed registry type
-     * @return resolved registry type
+     * @return registry watch scope
      */
-    private static Type resolveRegistryType(Integer rawType, Type fallbackType) {
-        Type fallback = fallbackType == null ? Type.API : Type.requireRegistry(fallbackType);
-        if (rawType == null) {
-            return fallback;
-        }
-        Type requested = Type.requireRegistryKey(rawType);
-        return requested.is(fallback) ? requested : fallback;
+    public static RegistryWatchScope watch(Vector vector, Type fallbackType) {
+        RegistryWatchScope scope = new RegistryWatchScope();
+        scope.setQuery(query(vector, fallbackType));
+        scope.setRequestId(vector == null ? null : vector.getRequestId());
+        return scope;
     }
 
     /**
@@ -198,6 +182,22 @@ public class RegistryScopeMapping {
             vector.setOffset(scope.getOffset());
         }
         return vector;
+    }
+
+    /**
+     * Resolves and bounds a raw registry type to the managed fallback type.
+     *
+     * @param rawType      raw numeric type key
+     * @param fallbackType managed registry type
+     * @return resolved registry type
+     */
+    private static Type resolveRegistryType(Integer rawType, Type fallbackType) {
+        Type fallback = fallbackType == null ? Type.API : Type.requireRegistry(fallbackType);
+        if (rawType == null) {
+            return fallback;
+        }
+        Type requested = Type.requireRegistryKey(rawType);
+        return requested.is(fallback) ? requested : fallback;
     }
 
 }

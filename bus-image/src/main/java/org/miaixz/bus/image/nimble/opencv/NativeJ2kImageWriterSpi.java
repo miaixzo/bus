@@ -66,17 +66,6 @@ public class NativeJ2kImageWriterSpi extends ImageWriterSpi {
     }
 
     /**
-     * Gets the description.
-     *
-     * @param locale the locale.
-     * @return the description.
-     */
-    @Override
-    public String getDescription(Locale locale) {
-        return "Natively-accelerated JPEG2000 Image Writer (OpenJPEG based)";
-    }
-
-    /**
      * Creates the writer instance.
      *
      * @param extension the extension.
@@ -85,6 +74,17 @@ public class NativeJ2kImageWriterSpi extends ImageWriterSpi {
     @Override
     public ImageWriter createWriterInstance(Object extension) {
         return new NativeJ2kImageWriter(this);
+    }
+
+    /**
+     * Gets the description.
+     *
+     * @param locale the locale.
+     * @return the description.
+     */
+    @Override
+    public String getDescription(Locale locale) {
+        return "Natively-accelerated JPEG2000 Image Writer (OpenJPEG based)";
     }
 
 }

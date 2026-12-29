@@ -87,16 +87,6 @@ public enum PayrollCardApi implements Matcher {
     }
 
     /**
-     * Gets the transaction type.
-     *
-     * @return The transaction type.
-     */
-    @Override
-    public String type() {
-        return this.name();
-    }
-
-    /**
      * Gets the type description.
      *
      * @return The type description.
@@ -114,6 +104,16 @@ public enum PayrollCardApi implements Matcher {
     @Override
     public String method() {
         return this.method;
+    }
+
+    /**
+     * Gets the transaction type.
+     *
+     * @return The transaction type.
+     */
+    @Override
+    public String type() {
+        return this.name();
     }
 
 }

@@ -52,6 +52,36 @@ public class ThreadInfo {
     public static final int PROC_THREADINFO_SIZE = 112;
 
     /**
+     * Pattern for parsing `ps -awwxM` output for thread information. Groups: 1: PID 2: CPU usage 3: State 4: Priority
+     * 5: System time 6: User time
+     */
+    private static final Pattern PS_M = Pattern.compile(
+            "\\D+(\\d+).+(\\d+\\.\\d)\\s+(\\w)\\s+(\\d+)\\D+(\\d+:\\d{2}\\.\\d{2})\\s+(\\d+:\\d{2}\\.\\d{2}).+");
+
+    /**
+     * Keeps macOS thread metadata queries on the static API.
+     */
+    public ThreadInfo() {
+        // No initialization required.
+    }
+
+    /**
+     * Checks that each listed handle names a unique thread; zero means the thread has not set up its handle yet.
+     *
+     * @param handles The listed thread handles.
+     * @return Whether every handle is nonzero and distinct.
+     */
+    public static boolean handlesAreDistinct(long[] handles) {
+        Set<Long> seen = new HashSet<>();
+        for (long handle : handles) {
+            if (handle == Normal._0 || !seen.add(handle)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Parses native process thread info in listing order so the thread ID remains the listing index.
      *
      * @param infos The native records; missing records retain their place in the listing.
@@ -73,53 +103,6 @@ public class ThreadInfo {
                             buf.getInt(Normal._20) == Normal._1 ? buf.getInt(Normal._36) : buf.getInt(Normal._40)));
         }
         return threads;
-    }
-
-    /**
-     * Checks that each listed handle names a unique thread; zero means the thread has not set up its handle yet.
-     *
-     * @param handles The listed thread handles.
-     * @return Whether every handle is nonzero and distinct.
-     */
-    public static boolean handlesAreDistinct(long[] handles) {
-        Set<Long> seen = new HashSet<>();
-        for (long handle : handles) {
-            if (handle == Normal._0 || !seen.add(handle)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Converts a native run state to its equivalent ps state.
-     *
-     * @param state The Mach thread run state.
-     * @return The equivalent ps state character.
-     */
-    private static char stateChar(int state) {
-        return switch (state) {
-            case Normal._1 -> 'R';
-            case Normal._2 -> 'T';
-            case Normal._3 -> 'S';
-            case Normal._4 -> 'U';
-            case Normal._5 -> 'H';
-            default -> '?';
-        };
-    }
-
-    /**
-     * Pattern for parsing `ps -awwxM` output for thread information. Groups: 1: PID 2: CPU usage 3: State 4: Priority
-     * 5: System time 6: User time
-     */
-    private static final Pattern PS_M = Pattern.compile(
-            "\\D+(\\d+).+(\\d+\\.\\d)\\s+(\\w)\\s+(\\d+)\\D+(\\d+:\\d{2}\\.\\d{2})\\s+(\\d+:\\d{2}\\.\\d{2}).+");
-
-    /**
-     * Keeps macOS thread metadata queries on the static API.
-     */
-    public ThreadInfo() {
-        // No initialization required.
     }
 
     /**
@@ -148,6 +131,23 @@ public class ThreadInfo {
             }
         }
         return taskThreads;
+    }
+
+    /**
+     * Converts a native run state to its equivalent ps state.
+     *
+     * @param state The Mach thread run state.
+     * @return The equivalent ps state character.
+     */
+    private static char stateChar(int state) {
+        return switch (state) {
+            case Normal._1 -> 'R';
+            case Normal._2 -> 'T';
+            case Normal._3 -> 'S';
+            case Normal._4 -> 'U';
+            case Normal._5 -> 'H';
+            default -> '?';
+        };
     }
 
     /**
@@ -233,39 +233,12 @@ public class ThreadInfo {
         }
 
         /**
-         * Gets the thread ID.
+         * Gets the priority of the thread.
          *
-         * @return The thread ID.
+         * @return The priority.
          */
-        public int getThreadId() {
-            return threadId;
-        }
-
-        /**
-         * Gets the user time used by the thread.
-         *
-         * @return The user time.
-         */
-        public long getUserTime() {
-            return userTime;
-        }
-
-        /**
-         * Gets the system time used by the thread.
-         *
-         * @return The system time.
-         */
-        public long getSystemTime() {
-            return systemTime;
-        }
-
-        /**
-         * Gets the uptime of the thread.
-         *
-         * @return The uptime.
-         */
-        public long getUpTime() {
-            return upTime;
+        public int getPriority() {
+            return priority;
         }
 
         /**
@@ -278,12 +251,39 @@ public class ThreadInfo {
         }
 
         /**
-         * Gets the priority of the thread.
+         * Gets the system time used by the thread.
          *
-         * @return The priority.
+         * @return The system time.
          */
-        public int getPriority() {
-            return priority;
+        public long getSystemTime() {
+            return systemTime;
+        }
+
+        /**
+         * Gets the thread ID.
+         *
+         * @return The thread ID.
+         */
+        public int getThreadId() {
+            return threadId;
+        }
+
+        /**
+         * Gets the uptime of the thread.
+         *
+         * @return The uptime.
+         */
+        public long getUpTime() {
+            return upTime;
+        }
+
+        /**
+         * Gets the user time used by the thread.
+         *
+         * @return The user time.
+         */
+        public long getUserTime() {
+            return userTime;
         }
 
     }

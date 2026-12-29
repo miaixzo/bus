@@ -36,34 +36,6 @@ import org.miaixz.bus.core.xyz.ExceptionKit;
 public interface BiPredicateX<T, U> extends BiPredicate<T, U>, Serializable {
 
     /**
-     * Evaluates this predicate on the given arguments, potentially throwing an exception.
-     *
-     * @param t The first input argument.
-     * @param u The second input argument.
-     * @return {@code true} if the input arguments match the predicate, otherwise {@code false}.
-     * @throws Throwable Any throwable exception that might occur during the evaluation.
-     */
-    boolean testing(T t, U u) throws Throwable;
-
-    /**
-     * Evaluates this predicate on the given arguments, automatically handling checked exceptions by wrapping them in a
-     * {@link RuntimeException}.
-     *
-     * @param t The first input argument.
-     * @param u The second input argument.
-     * @return {@code true} if the input arguments match the predicate, otherwise {@code false}.
-     * @throws RuntimeException A wrapped runtime exception if a checked exception occurs.
-     */
-    @Override
-    default boolean test(final T t, final U u) {
-        try {
-            return testing(t, u);
-        } catch (final Throwable e) {
-            throw ExceptionKit.wrapRuntime(e);
-        }
-    }
-
-    /**
      * Returns a composed predicate that represents a short-circuiting logical AND of this predicate and another. If
      * this predicate is {@code false}, the other predicate is not evaluated.
      *
@@ -100,5 +72,33 @@ public interface BiPredicateX<T, U> extends BiPredicate<T, U>, Serializable {
         Objects.requireNonNull(other);
         return (T t, U u) -> test(t, u) || other.test(t, u);
     }
+
+    /**
+     * Evaluates this predicate on the given arguments, automatically handling checked exceptions by wrapping them in a
+     * {@link RuntimeException}.
+     *
+     * @param t The first input argument.
+     * @param u The second input argument.
+     * @return {@code true} if the input arguments match the predicate, otherwise {@code false}.
+     * @throws RuntimeException A wrapped runtime exception if a checked exception occurs.
+     */
+    @Override
+    default boolean test(final T t, final U u) {
+        try {
+            return testing(t, u);
+        } catch (final Throwable e) {
+            throw ExceptionKit.wrapRuntime(e);
+        }
+    }
+
+    /**
+     * Evaluates this predicate on the given arguments, potentially throwing an exception.
+     *
+     * @param t The first input argument.
+     * @param u The second input argument.
+     * @return {@code true} if the input arguments match the predicate, otherwise {@code false}.
+     * @throws Throwable Any throwable exception that might occur during the evaluation.
+     */
+    boolean testing(T t, U u) throws Throwable;
 
 }

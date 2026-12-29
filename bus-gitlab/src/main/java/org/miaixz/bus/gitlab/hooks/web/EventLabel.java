@@ -97,43 +97,14 @@ public class EventLabel implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the title.
-     *
-     * @return the result
-     */
-
-    public String getTitle() {
-        return title;
-    }
-
-    /**
-     * Sets the title.
-     *
-     * @param title the title value
-     */
-
-    public void setTitle(String title) {
-        this.title = title;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -147,36 +118,6 @@ public class EventLabel implements Serializable {
     }
 
     /**
-     * Sets the color.
-     *
-     * @param color the color value
-     */
-
-    public void setColor(String color) {
-        this.color = color;
-    }
-
-    /**
-     * Returns the project id.
-     *
-     * @return the result
-     */
-
-    public Long getProjectId() {
-        return projectId;
-    }
-
-    /**
-     * Sets the project id.
-     *
-     * @param projectId the project id value
-     */
-
-    public void setProjectId(Long projectId) {
-        this.projectId = projectId;
-    }
-
-    /**
      * Returns the created at.
      *
      * @return the result
@@ -184,56 +125,6 @@ public class EventLabel implements Serializable {
 
     public Date getCreatedAt() {
         return createdAt;
-    }
-
-    /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns the updated at.
-     *
-     * @return the result
-     */
-
-    public Date getUpdatedAt() {
-        return updatedAt;
-    }
-
-    /**
-     * Sets the updated at.
-     *
-     * @param updatedAt the updated at value
-     */
-
-    public void setUpdatedAt(Date updatedAt) {
-        this.updatedAt = updatedAt;
-    }
-
-    /**
-     * Returns the template.
-     *
-     * @return the result
-     */
-
-    public Boolean getTemplate() {
-        return template;
-    }
-
-    /**
-     * Sets the template.
-     *
-     * @param template the template value
-     */
-
-    public void setTemplate(Boolean template) {
-        this.template = template;
     }
 
     /**
@@ -247,13 +138,53 @@ public class EventLabel implements Serializable {
     }
 
     /**
-     * Sets the description.
+     * Returns the group id.
      *
-     * @param description the description value
+     * @return the result
      */
 
-    public void setDescription(String description) {
-        this.description = description;
+    public Long getGroupId() {
+        return groupId;
+    }
+
+    /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * Returns the project id.
+     *
+     * @return the result
+     */
+
+    public Long getProjectId() {
+        return projectId;
+    }
+
+    /**
+     * Returns the template.
+     *
+     * @return the result
+     */
+
+    public Boolean getTemplate() {
+        return template;
+    }
+
+    /**
+     * Returns the title.
+     *
+     * @return the result
+     */
+
+    public String getTitle() {
+        return title;
     }
 
     /**
@@ -267,23 +198,43 @@ public class EventLabel implements Serializable {
     }
 
     /**
-     * Sets the type.
-     *
-     * @param type the type value
-     */
-
-    public void setType(LabelType type) {
-        this.type = type;
-    }
-
-    /**
-     * Returns the group id.
+     * Returns the updated at.
      *
      * @return the result
      */
 
-    public Long getGroupId() {
-        return groupId;
+    public Date getUpdatedAt() {
+        return updatedAt;
+    }
+
+    /**
+     * Sets the color.
+     *
+     * @param color the color value
+     */
+
+    public void setColor(String color) {
+        this.color = color;
+    }
+
+    /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the description.
+     *
+     * @param description the description value
+     */
+
+    public void setDescription(String description) {
+        this.description = description;
     }
 
     /**
@@ -297,14 +248,63 @@ public class EventLabel implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the id.
      *
-     * @return the result
+     * @param id the id value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the project id.
+     *
+     * @param projectId the project id value
+     */
+
+    public void setProjectId(Long projectId) {
+        this.projectId = projectId;
+    }
+
+    /**
+     * Sets the template.
+     *
+     * @param template the template value
+     */
+
+    public void setTemplate(Boolean template) {
+        this.template = template;
+    }
+
+    /**
+     * Sets the title.
+     *
+     * @param title the title value
+     */
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    /**
+     * Sets the type.
+     *
+     * @param type the type value
+     */
+
+    public void setType(LabelType type) {
+        this.type = type;
+    }
+
+    /**
+     * Sets the updated at.
+     *
+     * @param updatedAt the updated at value
+     */
+
+    public void setUpdatedAt(Date updatedAt) {
+        this.updatedAt = updatedAt;
     }
 
     /**
@@ -328,6 +328,17 @@ public class EventLabel implements Serializable {
                 true);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -347,17 +358,6 @@ public class EventLabel implements Serializable {
 
         @JsonValue
         public String toValue() {
-            return (enumCodec.toString(this));
-        }
-
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
             return (enumCodec.toString(this));
         }
 

@@ -53,6 +53,16 @@ public record Binding<T>(String key, T value, Options options) {
     }
 
     /**
+     * Returns the binding key.
+     *
+     * @return trimmed, non-blank, single-line registry key
+     */
+    @Override
+    public String key() {
+        return key;
+    }
+
+    /**
      * Creates a binding without options.
      *
      * @param key   non-blank, single-line binding key
@@ -66,29 +76,23 @@ public record Binding<T>(String key, T value, Options options) {
     }
 
     /**
-     * Validates binding keys.
+     * Returns the binding options.
      *
-     * @param key candidate binding or option key
-     * @return trimmed, non-blank, single-line key
-     * @throws ValidateException if {@code key} is blank or contains a carriage return or line feed
+     * @return non-null immutable option snapshot
      */
-    private static String validateKey(final String key) {
-        if (StringKit.isBlank(key) || StringKit.containsAny(key, Symbol.C_CR, Symbol.C_LF)) {
-            throw new ValidateException("Registry key must be non-blank and single-line");
-        }
-        return key.trim();
+    @Override
+    public Options options() {
+        return options;
     }
 
     /**
-     * Validates and returns a required reference.
+     * Returns the binding value.
      *
-     * @param value reference to validate
-     * @param name  logical reference name used in the validation message
-     * @param <T>   reference type
-     * @return the validated non-null reference
+     * @return non-null value associated with this binding
      */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    @Override
+    public T value() {
+        return value;
     }
 
     /**
@@ -105,33 +109,29 @@ public record Binding<T>(String key, T value, Options options) {
     }
 
     /**
-     * Returns the binding key.
+     * Validates and returns a required reference.
      *
-     * @return trimmed, non-blank, single-line registry key
+     * @param value reference to validate
+     * @param name  logical reference name used in the validation message
+     * @param <T>   reference type
+     * @return the validated non-null reference
      */
-    @Override
-    public String key() {
-        return key;
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
     /**
-     * Returns the binding value.
+     * Validates binding keys.
      *
-     * @return non-null value associated with this binding
+     * @param key candidate binding or option key
+     * @return trimmed, non-blank, single-line key
+     * @throws ValidateException if {@code key} is blank or contains a carriage return or line feed
      */
-    @Override
-    public T value() {
-        return value;
-    }
-
-    /**
-     * Returns the binding options.
-     *
-     * @return non-null immutable option snapshot
-     */
-    @Override
-    public Options options() {
-        return options;
+    private static String validateKey(final String key) {
+        if (StringKit.isBlank(key) || StringKit.containsAny(key, Symbol.C_CR, Symbol.C_LF)) {
+            throw new ValidateException("Registry key must be non-blank and single-line");
+        }
+        return key.trim();
     }
 
 }

@@ -57,6 +57,17 @@ public class CommitStats implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the additions.
      *
      * @return the result
@@ -64,16 +75,6 @@ public class CommitStats implements Serializable {
 
     public Integer getAdditions() {
         return additions;
-    }
-
-    /**
-     * Sets the additions.
-     *
-     * @param additions the additions value
-     */
-
-    public void setAdditions(Integer additions) {
-        this.additions = additions;
     }
 
     /**
@@ -87,16 +88,6 @@ public class CommitStats implements Serializable {
     }
 
     /**
-     * Sets the deletions.
-     *
-     * @param deletions the deletions value
-     */
-
-    public void setDeletions(Integer deletions) {
-        this.deletions = deletions;
-    }
-
-    /**
      * Returns the total.
      *
      * @return the result
@@ -107,6 +98,26 @@ public class CommitStats implements Serializable {
     }
 
     /**
+     * Sets the additions.
+     *
+     * @param additions the additions value
+     */
+
+    public void setAdditions(Integer additions) {
+        this.additions = additions;
+    }
+
+    /**
+     * Sets the deletions.
+     *
+     * @param deletions the deletions value
+     */
+
+    public void setDeletions(Integer deletions) {
+        this.deletions = deletions;
+    }
+
+    /**
      * Sets the total.
      *
      * @param total the total value
@@ -114,17 +125,6 @@ public class CommitStats implements Serializable {
 
     public void setTotal(Integer total) {
         this.total = total;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

@@ -44,16 +44,6 @@ public class DiscardingQueue extends AbstractQueue<Object> {
     }
 
     /**
-     * Gets the singleton empty queue instance.
-     *
-     * @param <E> the element type
-     * @return the DiscardingQueue instance
-     */
-    public static <E> Queue<E> getInstance() {
-        return (Queue<E>) INSTANCE;
-    }
-
-    /**
      * Add method.
      *
      * @param e element to enqueue
@@ -62,6 +52,16 @@ public class DiscardingQueue extends AbstractQueue<Object> {
     @Override
     public boolean add(final Object e) {
         return true;
+    }
+
+    /**
+     * Returns an iterator over elements of type T.
+     *
+     * @return an Iterator
+     */
+    @Override
+    public Iterator<Object> iterator() {
+        return Collections.emptyIterator();
     }
 
     /**
@@ -76,22 +76,22 @@ public class DiscardingQueue extends AbstractQueue<Object> {
     }
 
     /**
-     * Poll method.
-     *
-     * @return the Object value
-     */
-    @Override
-    public Object poll() {
-        return null;
-    }
-
-    /**
      * Peek method.
      *
      * @return the Object value
      */
     @Override
     public Object peek() {
+        return null;
+    }
+
+    /**
+     * Poll method.
+     *
+     * @return the Object value
+     */
+    @Override
+    public Object poll() {
         return null;
     }
 
@@ -106,13 +106,13 @@ public class DiscardingQueue extends AbstractQueue<Object> {
     }
 
     /**
-     * Returns an iterator over elements of type T.
+     * Gets the singleton empty queue instance.
      *
-     * @return an Iterator
+     * @param <E> the element type
+     * @return the DiscardingQueue instance
      */
-    @Override
-    public Iterator<Object> iterator() {
-        return Collections.emptyIterator();
+    public static <E> Queue<E> getInstance() {
+        return (Queue<E>) INSTANCE;
     }
 
 }

@@ -63,22 +63,6 @@ public class SourceWorkflow {
     }
 
     /**
-     * Creates the initiation declaration implemented by one concrete Source scheme.
-     * <p>
-     * The returned capability retains the canonical initiation key and Q/S contract while narrowing its interaction
-     * metadata to the modes that the concrete runtime actually implements.
-     * </p>
-     *
-     * @param interactions non-empty subset of direct, redirect, and device initiation interactions
-     * @return immutable profile-specific initiation capability
-     * @throws IllegalArgumentException if the set is null or empty
-     */
-    public static Capability<Request.Start, Stage> initiate(final Set<Capability.Interaction> interactions) {
-        return new Capability<>(Capability.Key.application("source-authentication.initiate"), Request.Start.class,
-                Stage.class, Capability.Direction.CLIENT, interactions, Capability.Security.PUBLIC);
-    }
-
-    /**
      * Creates the completion declaration implemented by one concrete Source scheme.
      * <p>
      * Direct and one-time-code interactions complete during initiation, so completion declarations accept only redirect
@@ -98,6 +82,22 @@ public class SourceWorkflow {
     }
 
     /**
+     * Creates the initiation declaration implemented by one concrete Source scheme.
+     * <p>
+     * The returned capability retains the canonical initiation key and Q/S contract while narrowing its interaction
+     * metadata to the modes that the concrete runtime actually implements.
+     * </p>
+     *
+     * @param interactions non-empty subset of direct, redirect, and device initiation interactions
+     * @return immutable profile-specific initiation capability
+     * @throws IllegalArgumentException if the set is null or empty
+     */
+    public static Capability<Request.Start, Stage> initiate(final Set<Capability.Interaction> interactions) {
+        return new Capability<>(Capability.Key.application("source-authentication.initiate"), Request.Start.class,
+                Stage.class, Capability.Direction.CLIENT, interactions, Capability.Security.PUBLIC);
+    }
+
+    /**
      * Defines the closed application-level requests accepted by external Source authentication.
      * <p>
      * The request family identifies an interaction and its configured Source but intentionally excludes OAuth, OpenID
@@ -106,20 +106,6 @@ public class SourceWorkflow {
      * </p>
      */
     public interface Request {
-
-        /**
-         * Marks requests that begin a Source authentication interaction.
-         */
-        interface Start extends Request {
-
-        }
-
-        /**
-         * Marks requests that resume and complete a previously initiated Source authentication interaction.
-         */
-        interface Completion extends Request {
-
-        }
 
         /**
          * Starts an authentication flow that redirects a user agent and later receives a callback.
@@ -268,6 +254,20 @@ public class SourceWorkflow {
                 Assert.notBlank(sourceId, "Device polling Source id must not be blank");
                 Assert.notBlank(deviceCode, "Device code must not be blank");
             }
+
+        }
+
+        /**
+         * Marks requests that begin a Source authentication interaction.
+         */
+        interface Start extends Request {
+
+        }
+
+        /**
+         * Marks requests that resume and complete a previously initiated Source authentication interaction.
+         */
+        interface Completion extends Request {
 
         }
 

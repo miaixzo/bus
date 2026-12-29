@@ -70,78 +70,33 @@ public class SimpleFtpServer {
     }
 
     /**
-     * Creates a new {@code SimpleFtpServer} instance. To start the server, call {@link SimpleFtpServer#start()}.
+     * Adds an anonymous user to the FTP server. The anonymous user will have read/write permissions to the specified
+     * home directory.
      *
-     * @return A new {@code SimpleFtpServer} instance.
-     */
-    public static SimpleFtpServer of() {
-        return new SimpleFtpServer();
-    }
-
-    /**
-     * Retrieves the underlying {@link FtpServerFactory} to allow for advanced configuration of the FTP server
-     * properties.
-     *
-     * @return The {@link FtpServerFactory} instance.
-     */
-    public FtpServerFactory getServerFactory() {
-        return this.serverFactory;
-    }
-
-    /**
-     * Sets the connection configuration for the FTP server. Use {@link org.apache.ftpserver.ConnectionConfigFactory} to
-     * create a {@link ConnectionConfig} object.
-     *
-     * @param connectionConfig The {@link ConnectionConfig} object to set.
+     * @param homePath The home directory path for the anonymous user.
      * @return This {@code SimpleFtpServer} instance, allowing for method chaining.
      */
-    public SimpleFtpServer setConnectionConfig(final ConnectionConfig connectionConfig) {
-        this.serverFactory.setConnectionConfig(connectionConfig);
-        return this;
+    public SimpleFtpServer addAnonymous(final String homePath) {
+        final BaseUser user = new BaseUser();
+        user.setName("anonymous");
+        user.setHomeDirectory(homePath);
+        final List<Authority> authorities = new ArrayList<>();
+        // Add write permission for the anonymous user
+        authorities.add(new WritePermission());
+        user.setAuthorities(authorities);
+        return addUser(user);
     }
 
     /**
-     * Retrieves the underlying {@link ListenerFactory} to allow for advanced configuration of FTP server listeners,
-     * such as port, SSL, etc.
+     * Adds an FTP action behavior listener (Ftplet) to the server. By implementing {@link Ftplet}, custom logic can be
+     * executed in response to user actions.
      *
-     * @return The {@link ListenerFactory} instance.
-     */
-    public ListenerFactory getListenerFactory() {
-        return this.listenerFactory;
-    }
-
-    /**
-     * Sets the default port for the FTP server. If not set, the default port 21 will be used.
-     *
-     * @param port The port number to set. Must be a valid port number.
-     * @return This {@code SimpleFtpServer} instance, allowing for method chaining.
-     * @throws IllegalArgumentException if the provided port is not a valid port number.
-     */
-    public SimpleFtpServer setPort(final int port) {
-        Assert.isTrue(NetKit.isValidPort(port), "Invalid port!");
-        this.listenerFactory.setPort(port);
-        return this;
-    }
-
-    /**
-     * Retrieves the {@link UserManager} for managing FTP user accounts. This manager can be used to add, find, and
-     * delete user information.
-     *
-     * @return The {@link UserManager} instance.
-     */
-    public UserManager getUserManager() {
-        return this.serverFactory.getUserManager();
-    }
-
-    /**
-     * Sets a custom {@link UserManager} for the FTP server. This is typically used when user information is configured
-     * via a properties file or a custom database.
-     *
-     * @param userManager The custom {@link UserManager} to set.
+     * @param name   The name of the Ftplet.
+     * @param ftplet The {@link Ftplet} instance, which defines custom listener rules.
      * @return This {@code SimpleFtpServer} instance, allowing for method chaining.
      */
-    public SimpleFtpServer setUserManager(final UserManager userManager) {
-        this.serverFactory.setUserManager(userManager);
+    public SimpleFtpServer addFtplet(final String name, final Ftplet ftplet) {
+        this.serverFactory.getFtplets().put(name, ftplet);
         return this;
     }
 
@@ -169,24 +124,6 @@ public class SimpleFtpServer {
     }
 
     /**
-     * Adds an anonymous user to the FTP server. The anonymous user will have read/write permissions to the specified
-     * home directory.
-     *
-     * @param homePath The home directory path for the anonymous user.
-     * @return This {@code SimpleFtpServer} instance, allowing for method chaining.
-     */
-    public SimpleFtpServer addAnonymous(final String homePath) {
-        final BaseUser user = new BaseUser();
-        user.setName("anonymous");
-        user.setHomeDirectory(homePath);
-        final List<Authority> authorities = new ArrayList<>();
-        // Add write permission for the anonymous user
-        authorities.add(new WritePermission());
-        user.setAuthorities(authorities);
-        return addUser(user);
-    }
-
-    /**
      * Deletes an FTP user from the server's user manager.
      *
      * @param userName The username of the FTP user to delete.
@@ -206,6 +143,70 @@ public class SimpleFtpServer {
                     e.getClass().getSimpleName());
             throw new InternalException(e);
         }
+        return this;
+    }
+
+    /**
+     * Retrieves the underlying {@link ListenerFactory} to allow for advanced configuration of FTP server listeners,
+     * such as port, SSL, etc.
+     *
+     * @return The {@link ListenerFactory} instance.
+     */
+    public ListenerFactory getListenerFactory() {
+        return this.listenerFactory;
+    }
+
+    /**
+     * Retrieves the underlying {@link FtpServerFactory} to allow for advanced configuration of the FTP server
+     * properties.
+     *
+     * @return The {@link FtpServerFactory} instance.
+     */
+    public FtpServerFactory getServerFactory() {
+        return this.serverFactory;
+    }
+
+    /**
+     * Retrieves the {@link UserManager} for managing FTP user accounts. This manager can be used to add, find, and
+     * delete user information.
+     *
+     * @return The {@link UserManager} instance.
+     */
+    public UserManager getUserManager() {
+        return this.serverFactory.getUserManager();
+    }
+
+    /**
+     * Creates a new {@code SimpleFtpServer} instance. To start the server, call {@link SimpleFtpServer#start()}.
+     *
+     * @return A new {@code SimpleFtpServer} instance.
+     */
+    public static SimpleFtpServer of() {
+        return new SimpleFtpServer();
+    }
+
+    /**
+     * Sets the connection configuration for the FTP server. Use {@link org.apache.ftpserver.ConnectionConfigFactory} to
+     * create a {@link ConnectionConfig} object.
+     *
+     * @param connectionConfig The {@link ConnectionConfig} object to set.
+     * @return This {@code SimpleFtpServer} instance, allowing for method chaining.
+     */
+    public SimpleFtpServer setConnectionConfig(final ConnectionConfig connectionConfig) {
+        this.serverFactory.setConnectionConfig(connectionConfig);
+        return this;
+    }
+
+    /**
+     * Sets the default port for the FTP server. If not set, the default port 21 will be used.
+     *
+     * @param port The port number to set. Must be a valid port number.
+     * @return This {@code SimpleFtpServer} instance, allowing for method chaining.
+     * @throws IllegalArgumentException if the provided port is not a valid port number.
+     */
+    public SimpleFtpServer setPort(final int port) {
+        Assert.isTrue(NetKit.isValidPort(port), "Invalid port!");
+        this.listenerFactory.setPort(port);
         return this;
     }
 
@@ -237,6 +238,18 @@ public class SimpleFtpServer {
     }
 
     /**
+     * Sets a custom {@link UserManager} for the FTP server. This is typically used when user information is configured
+     * via a properties file or a custom database.
+     *
+     * @param userManager The custom {@link UserManager} to set.
+     * @return This {@code SimpleFtpServer} instance, allowing for method chaining.
+     */
+    public SimpleFtpServer setUserManager(final UserManager userManager) {
+        this.serverFactory.setUserManager(userManager);
+        return this;
+    }
+
+    /**
      * Sets a custom user information configuration file. This method will reset the current user manager and configure
      * it to load users from the specified properties file.
      *
@@ -247,19 +260,6 @@ public class SimpleFtpServer {
         final PropertiesUserManagerFactory userManagerFactory = new PropertiesUserManagerFactory();
         userManagerFactory.setFile(propertiesFile);
         return this.setUserManager(userManagerFactory.createUserManager());
-    }
-
-    /**
-     * Adds an FTP action behavior listener (Ftplet) to the server. By implementing {@link Ftplet}, custom logic can be
-     * executed in response to user actions.
-     *
-     * @param name   The name of the Ftplet.
-     * @param ftplet The {@link Ftplet} instance, which defines custom listener rules.
-     * @return This {@code SimpleFtpServer} instance, allowing for method chaining.
-     */
-    public SimpleFtpServer addFtplet(final String name, final Ftplet ftplet) {
-        this.serverFactory.getFtplets().put(name, ftplet);
-        return this;
     }
 
     /**

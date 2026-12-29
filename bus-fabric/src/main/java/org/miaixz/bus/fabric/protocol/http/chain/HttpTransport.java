@@ -144,44 +144,132 @@ public class HttpTransport implements HttpStage {
     }
 
     /**
-     * Creates a network codec from the current chain.
+     * Writes a request and reads the response through the chain connection.
      *
-     * @param chain chain whose selected physical connection is adapted
-     * @return HTTP/1 codec or HTTP/2 stream codec matching the connection protocol
-     * @throws StatefulException if the chain has no selected network connection
+     * @param request request to serialize on the selected connection
+     * @param chain   exchange chain containing cancellation state and a network connection
+     * @return response with request-sent and response-received timestamps
+     * @throws StatefulException if request writing or response reading fails
+     * @throws ValidateException if the request, chain, or produced codec is {@code null}
      */
-    private static HttpCodec networkCodec(final HttpChain chain) {
-        final Connection connection = Assert.notNull(
-                chain.connection(),
-                () -> new StatefulException("HTTP chain does not contain a network connection"));
-        if (http2(connection)) {
-            return new Http2Codec(http2Session(connection, null, null, null));
+    @Override
+    public HttpResponse execute(final HttpRequest request, final HttpChain chain) {
+        final HttpRequest current = require(request, "HTTP request");
+        final HttpChain context = require(chain, "HTTP chain");
+        final Cancellation cancellation = context.cancellation();
+        cancellation.throwIfCancelled();
+        final HttpCodec codec = require(codecs.apply(context), "HTTP codec");
+        final Runnable unregister = cancellation.cancellable() ? cancellation.onCancel(codec::cancel) : NOOP_UNREGISTER;
+        try {
+            try {
+                writeRequest(current, codec);
+            } catch (final RuntimeException e) {
+                if (HttpChain.ExchangeFailure.from(e) == null) {
+                    throw failure(context, cancellation, connectionScope(codec), true, e);
+                }
+                throw e;
+            }
+            final long sentRequestAtMillis = clock.millis();
+            cancellation.throwIfCancelled();
+            final HttpResponse response;
+            try {
+                response = readResponse(current, codec);
+            } catch (final RuntimeException e) {
+                if (HttpChain.ExchangeFailure.from(e) == null) {
+                    throw failure(context, cancellation, connectionScope(codec), codec.beforeResponse(), e);
+                }
+                throw e;
+            }
+            final long receivedResponseAtMillis = clock.millis();
+            return response.withTiming(sentRequestAtMillis, receivedResponseAtMillis);
+        } finally {
+            unregister.run();
         }
-        return http1Codec(connection);
     }
 
     /**
-     * Creates a network codec from the current chain.
+     * Returns stage name.
      *
-     * @param chain        chain whose selected physical connection is adapted
-     * @param dispatcher   shared dispatcher used for a newly initialized HTTP/2 session
-     * @param pingInterval interval between HTTP/2 keepalive pings when configured
-     * @param pingTimeout  time allowed for an HTTP/2 ping acknowledgement when configured
-     * @return HTTP/1 codec or HTTP/2 stream codec matching the connection protocol
-     * @throws StatefulException if the chain has no selected network connection
+     * @return normalized transport-stage identifier
      */
-    private static HttpCodec networkCodec(
+    @Override
+    public String name() {
+        return name;
+    }
+
+    /**
+     * Reads a response through a codec.
+     *
+     * @param request request whose response is expected
+     * @param codec   active protocol codec that reads the response
+     * @return response decoded by the codec
+     * @throws ValidateException if the request or codec is {@code null}
+     */
+    public HttpResponse readResponse(final HttpRequest request, final HttpCodec codec) {
+        return require(codec, "HTTP codec").readResponse(require(request, "HTTP request"));
+    }
+
+    /**
+     * Writes a request through a codec.
+     *
+     * @param request request to serialize
+     * @param codec   active protocol codec that writes the request
+     * @throws ValidateException if the request or codec is {@code null}
+     */
+    public void writeRequest(final HttpRequest request, final HttpCodec codec) {
+        require(codec, "HTTP codec").writeRequest(require(request, "HTTP request"));
+    }
+
+    /**
+     * HTTP/2 failures are stream-scoped unless the session owner reports a connection failure later.
+     *
+     * @param codec active HTTP codec
+     * @return conservative failure scope for the codec
+     */
+    private static HttpChain.FailureScope connectionScope(final HttpCodec codec) {
+        return codec instanceof Http2Codec ? HttpChain.FailureScope.STREAM : HttpChain.FailureScope.CONNECTION;
+    }
+
+    /**
+     * Wraps an unstructured transport failure with conservative authoritative facts.
+     *
+     * @param chain          active exchange chain
+     * @param cancellation   cancellation scope used to classify cancellation
+     * @param scope          transport resource scope affected by the failure
+     * @param beforeResponse whether the failure occurred before a response was observed
+     * @param cause          original runtime failure
+     * @return structured exchange failure
+     */
+    private static StatefulException failure(
             final HttpChain chain,
-            final Dispatcher dispatcher,
-            final Duration pingInterval,
-            final Duration pingTimeout) {
-        final Connection connection = Assert.notNull(
-                chain.connection(),
-                () -> new StatefulException("HTTP chain does not contain a network connection"));
-        if (http2(connection)) {
-            return new Http2Codec(http2Session(connection, dispatcher, pingInterval, pingTimeout));
+            final Cancellation cancellation,
+            final HttpChain.FailureScope scope,
+            final boolean beforeResponse,
+            final RuntimeException cause) {
+        final Throwable cancellationCause = cancellation.cause();
+        final Throwable cancellationTimeout = timeoutCause(cancellationCause);
+        final Throwable timeoutCause = cancellationTimeout != null ? cancellationTimeout : timeoutCause(cause);
+        final HttpChain.FailureReason reason;
+        final Throwable effectiveCause;
+        if (timeoutCause != null) {
+            reason = HttpChain.FailureReason.TIMEOUT;
+            effectiveCause = timeoutCause;
+        } else if (cancellation.cancelled()) {
+            reason = HttpChain.FailureReason.CANCELLED;
+            effectiveCause = cancellationCause != null ? cancellationCause : cause;
+        } else if (cause instanceof ProtocolException) {
+            reason = HttpChain.FailureReason.PROTOCOL;
+            effectiveCause = cause;
+        } else {
+            reason = HttpChain.FailureReason.IO;
+            effectiveCause = cause;
         }
-        return http1Codec(connection);
+        final ConnectionLease lease = chain.lease();
+        final Connection connection = chain.connection();
+        final boolean reusedConnection = lease != null && lease.reusedConnection() && connection != null
+                && !connection.multiplex();
+        return new HttpChain.ExchangeFailure(HttpChain.DeliveryState.MAYBE_PROCESSED, scope, reason, reusedConnection,
+                beforeResponse, effectiveCause).exception();
     }
 
     /**
@@ -264,76 +352,44 @@ public class HttpTransport implements HttpStage {
     }
 
     /**
-     * Wraps an unstructured transport failure with conservative authoritative facts.
+     * Creates a network codec from the current chain.
      *
-     * @param chain          active exchange chain
-     * @param cancellation   cancellation scope used to classify cancellation
-     * @param scope          transport resource scope affected by the failure
-     * @param beforeResponse whether the failure occurred before a response was observed
-     * @param cause          original runtime failure
-     * @return structured exchange failure
+     * @param chain chain whose selected physical connection is adapted
+     * @return HTTP/1 codec or HTTP/2 stream codec matching the connection protocol
+     * @throws StatefulException if the chain has no selected network connection
      */
-    private static StatefulException failure(
+    private static HttpCodec networkCodec(final HttpChain chain) {
+        final Connection connection = Assert.notNull(
+                chain.connection(),
+                () -> new StatefulException("HTTP chain does not contain a network connection"));
+        if (http2(connection)) {
+            return new Http2Codec(http2Session(connection, null, null, null));
+        }
+        return http1Codec(connection);
+    }
+
+    /**
+     * Creates a network codec from the current chain.
+     *
+     * @param chain        chain whose selected physical connection is adapted
+     * @param dispatcher   shared dispatcher used for a newly initialized HTTP/2 session
+     * @param pingInterval interval between HTTP/2 keepalive pings when configured
+     * @param pingTimeout  time allowed for an HTTP/2 ping acknowledgement when configured
+     * @return HTTP/1 codec or HTTP/2 stream codec matching the connection protocol
+     * @throws StatefulException if the chain has no selected network connection
+     */
+    private static HttpCodec networkCodec(
             final HttpChain chain,
-            final Cancellation cancellation,
-            final HttpChain.FailureScope scope,
-            final boolean beforeResponse,
-            final RuntimeException cause) {
-        final Throwable cancellationCause = cancellation.cause();
-        final Throwable cancellationTimeout = timeoutCause(cancellationCause);
-        final Throwable timeoutCause = cancellationTimeout != null ? cancellationTimeout : timeoutCause(cause);
-        final HttpChain.FailureReason reason;
-        final Throwable effectiveCause;
-        if (timeoutCause != null) {
-            reason = HttpChain.FailureReason.TIMEOUT;
-            effectiveCause = timeoutCause;
-        } else if (cancellation.cancelled()) {
-            reason = HttpChain.FailureReason.CANCELLED;
-            effectiveCause = cancellationCause != null ? cancellationCause : cause;
-        } else if (cause instanceof ProtocolException) {
-            reason = HttpChain.FailureReason.PROTOCOL;
-            effectiveCause = cause;
-        } else {
-            reason = HttpChain.FailureReason.IO;
-            effectiveCause = cause;
+            final Dispatcher dispatcher,
+            final Duration pingInterval,
+            final Duration pingTimeout) {
+        final Connection connection = Assert.notNull(
+                chain.connection(),
+                () -> new StatefulException("HTTP chain does not contain a network connection"));
+        if (http2(connection)) {
+            return new Http2Codec(http2Session(connection, dispatcher, pingInterval, pingTimeout));
         }
-        final ConnectionLease lease = chain.lease();
-        final Connection connection = chain.connection();
-        final boolean reusedConnection = lease != null && lease.reusedConnection() && connection != null
-                && !connection.multiplex();
-        return new HttpChain.ExchangeFailure(HttpChain.DeliveryState.MAYBE_PROCESSED, scope, reason, reusedConnection,
-                beforeResponse, effectiveCause).exception();
-    }
-
-    /**
-     * Finds a configured or socket-level timeout in a bounded causal chain.
-     *
-     * @param failure failure candidate
-     * @return timeout cause, or {@code null}
-     */
-    private static Throwable timeoutCause(final Throwable failure) {
-        Throwable current = failure;
-        for (int depth = 0; current != null && depth < 16; depth++) {
-            if (current instanceof TimeoutException || current instanceof SocketTimeoutException) {
-                return current;
-            }
-            final Throwable next = current.getCause();
-            if (next == current) {
-                break;
-            }
-            current = next;
-        }
-        return null;
-    }
-
-    /**
-     * HTTP/2 failures are stream-scoped unless the session owner reports a connection failure later.
-     *
-     * @param codec active HTTP codec
-     * @return conservative failure scope for the codec
-     */
-    private static HttpChain.FailureScope connectionScope(final HttpCodec codec) {
-        return codec instanceof Http2Codec ? HttpChain.FailureScope.STREAM : HttpChain.FailureScope.CONNECTION;
+        return http1Codec(connection);
     }
 
     /**
@@ -367,80 +423,24 @@ public class HttpTransport implements HttpStage {
     }
 
     /**
-     * Writes a request and reads the response through the chain connection.
+     * Finds a configured or socket-level timeout in a bounded causal chain.
      *
-     * @param request request to serialize on the selected connection
-     * @param chain   exchange chain containing cancellation state and a network connection
-     * @return response with request-sent and response-received timestamps
-     * @throws StatefulException if request writing or response reading fails
-     * @throws ValidateException if the request, chain, or produced codec is {@code null}
+     * @param failure failure candidate
+     * @return timeout cause, or {@code null}
      */
-    @Override
-    public HttpResponse execute(final HttpRequest request, final HttpChain chain) {
-        final HttpRequest current = require(request, "HTTP request");
-        final HttpChain context = require(chain, "HTTP chain");
-        final Cancellation cancellation = context.cancellation();
-        cancellation.throwIfCancelled();
-        final HttpCodec codec = require(codecs.apply(context), "HTTP codec");
-        final Runnable unregister = cancellation.cancellable() ? cancellation.onCancel(codec::cancel) : NOOP_UNREGISTER;
-        try {
-            try {
-                writeRequest(current, codec);
-            } catch (final RuntimeException e) {
-                if (HttpChain.ExchangeFailure.from(e) == null) {
-                    throw failure(context, cancellation, connectionScope(codec), true, e);
-                }
-                throw e;
+    private static Throwable timeoutCause(final Throwable failure) {
+        Throwable current = failure;
+        for (int depth = 0; current != null && depth < 16; depth++) {
+            if (current instanceof TimeoutException || current instanceof SocketTimeoutException) {
+                return current;
             }
-            final long sentRequestAtMillis = clock.millis();
-            cancellation.throwIfCancelled();
-            final HttpResponse response;
-            try {
-                response = readResponse(current, codec);
-            } catch (final RuntimeException e) {
-                if (HttpChain.ExchangeFailure.from(e) == null) {
-                    throw failure(context, cancellation, connectionScope(codec), codec.beforeResponse(), e);
-                }
-                throw e;
+            final Throwable next = current.getCause();
+            if (next == current) {
+                break;
             }
-            final long receivedResponseAtMillis = clock.millis();
-            return response.withTiming(sentRequestAtMillis, receivedResponseAtMillis);
-        } finally {
-            unregister.run();
+            current = next;
         }
-    }
-
-    /**
-     * Writes a request through a codec.
-     *
-     * @param request request to serialize
-     * @param codec   active protocol codec that writes the request
-     * @throws ValidateException if the request or codec is {@code null}
-     */
-    public void writeRequest(final HttpRequest request, final HttpCodec codec) {
-        require(codec, "HTTP codec").writeRequest(require(request, "HTTP request"));
-    }
-
-    /**
-     * Reads a response through a codec.
-     *
-     * @param request request whose response is expected
-     * @param codec   active protocol codec that reads the response
-     * @return response decoded by the codec
-     * @throws ValidateException if the request or codec is {@code null}
-     */
-    public HttpResponse readResponse(final HttpRequest request, final HttpCodec codec) {
-        return require(codec, "HTTP codec").readResponse(require(request, "HTTP request"));
-    }
-
-    /**
-     * Returns stage name.
-     *
-     * @return normalized transport-stage identifier
-     */
-    @Override
-    public String name() {
-        return name;
+        return null;
     }
 
 }

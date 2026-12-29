@@ -36,17 +36,6 @@ import org.miaixz.bus.core.center.function.PredicateX;
 public class NoOpAnnotationScanner implements AnnotationScanner {
 
     /**
-     * Returns {@code true} for all annotated elements.
-     *
-     * @param annotatedEle {@link AnnotatedElement}, e.g. Class, Method, Field, Constructor
-     * @return {@code true} always
-     */
-    @Override
-    public boolean support(final AnnotatedElement annotatedEle) {
-        return true;
-    }
-
-    /**
      * Always returns an empty list; this scanner does not scan any annotations.
      *
      * @param annotatedEle {@link AnnotatedElement}, e.g. Class, Method, Field, Constructor
@@ -70,6 +59,17 @@ public class NoOpAnnotationScanner implements AnnotationScanner {
             final AnnotatedElement annotatedEle,
             final PredicateX<Annotation> filter) {
         // do nothing
+    }
+
+    /**
+     * Returns {@code true} for all annotated elements.
+     *
+     * @param annotatedEle {@link AnnotatedElement}, e.g. Class, Method, Field, Constructor
+     * @return {@code true} always
+     */
+    @Override
+    public boolean support(final AnnotatedElement annotatedEle) {
+        return true;
     }
 
 }

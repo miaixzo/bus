@@ -89,69 +89,18 @@ public final class WaveformReaders {
     }
 
     /**
-     * Opens encapsulated T.261 payloads from file regions where possible, otherwise from memory.
+     * Resolves a bulk data URI to a local file path without fragment offset parameters.
      *
-     * @param value waveform bytes, bulk data or encapsulated fragments
-     * @param desc  validated metadata describing the multiplex group
-     * @return T.261 reader owned by the caller
+     * @param bulk bulk data reference to the local waveform payload
+     * @return local path containing the referenced waveform bytes
      * @throws IOException if DICOM data or waveform payloads cannot be opened, read, encoded or written
      */
-    private static WaveformReader openT261(Object value, WaveformDescriptor desc) throws IOException {
-        if (value instanceof Fragments) {
-            Fragments fragments = (Fragments) value;
-            List<BulkData> items = bulkItems(fragments);
-            if (items != null) {
-                long[] positions = new long[items.size()];
-                long[] lengths = new long[items.size()];
-                for (int i = 0; i < items.size(); i++) {
-                    positions[i] = items.get(i).offset();
-                    lengths[i] = items.get(i).longLength();
-                }
-                return T261WaveformReader.ofFile(pathOf(items.get(0)), positions, lengths, desc.getSamplingFrequency());
-            }
-            return T261WaveformReader.ofMemory(concatenate(fragments), desc.getSamplingFrequency());
+    static Path pathOf(BulkData bulk) throws IOException {
+        try {
+            return Paths.get(URI.create(bulk.uriWithoutOffsetAndLength()));
+        } catch (IllegalArgumentException e) {
+            throw new IOException("Bulk data is not a local file: " + bulk.getURI(), e);
         }
-        if (value instanceof BulkData)
-            return T261WaveformReader.ofMemory(readAll((BulkData) value), desc.getSamplingFrequency());
-        if (value instanceof byte[])
-            return T261WaveformReader.ofMemory((byte[]) value, desc.getSamplingFrequency());
-        throw new IOException("Unsupported Waveform Data value: " + value.getClass().getName());
-    }
-
-    /**
-     * Opens native waveform samples using their declared byte order and logical sample length.
-     *
-     * @param value            waveform bytes, bulk data or encapsulated fragments
-     * @param desc             validated metadata describing the multiplex group
-     * @param datasetBigEndian whether in-memory native samples use big-endian byte order
-     * @return native reader owned by the caller
-     * @throws IOException if DICOM data or waveform payloads cannot be opened, read, encoded or written
-     */
-    private static WaveformReader openNative(Object value, WaveformDescriptor desc, boolean datasetBigEndian)
-            throws IOException {
-        if (value instanceof BulkData) {
-            BulkData bulk = (BulkData) value;
-            return NativeWaveformReader.ofFile(
-                    pathOf(bulk),
-                    bulk.offset(),
-                    Math.min(bulk.longLength(), desc.getNativeLength()),
-                    desc.getChannels(),
-                    desc.getInterpretation(),
-                    bulk.bigEndian(),
-                    desc.getSamplingFrequency());
-        }
-        if (value instanceof byte[]) {
-            byte[] bytes = (byte[]) value;
-            return NativeWaveformReader.ofMemory(
-                    ByteBuffer.wrap(bytes, 0, (int) Math.min(bytes.length, desc.getNativeLength())),
-                    desc.getChannels(),
-                    desc.getInterpretation(),
-                    datasetBigEndian,
-                    desc.getSamplingFrequency());
-        }
-        if (value instanceof Fragments)
-            throw new IOException("Encapsulated Waveform Data in a native transfer syntax");
-        throw new IOException("Unsupported Waveform Data value: " + value.getClass().getName());
     }
 
     /**
@@ -192,6 +141,72 @@ public final class WaveformReaders {
     }
 
     /**
+     * Opens native waveform samples using their declared byte order and logical sample length.
+     *
+     * @param value            waveform bytes, bulk data or encapsulated fragments
+     * @param desc             validated metadata describing the multiplex group
+     * @param datasetBigEndian whether in-memory native samples use big-endian byte order
+     * @return native reader owned by the caller
+     * @throws IOException if DICOM data or waveform payloads cannot be opened, read, encoded or written
+     */
+    private static WaveformReader openNative(Object value, WaveformDescriptor desc, boolean datasetBigEndian)
+            throws IOException {
+        if (value instanceof BulkData) {
+            BulkData bulk = (BulkData) value;
+            return NativeWaveformReader.ofFile(
+                    pathOf(bulk),
+                    bulk.offset(),
+                    Math.min(bulk.longLength(), desc.getNativeLength()),
+                    desc.getChannels(),
+                    desc.getInterpretation(),
+                    bulk.bigEndian(),
+                    desc.getSamplingFrequency());
+        }
+        if (value instanceof byte[]) {
+            byte[] bytes = (byte[]) value;
+            return NativeWaveformReader.ofMemory(
+                    ByteBuffer.wrap(bytes, 0, (int) Math.min(bytes.length, desc.getNativeLength())),
+                    desc.getChannels(),
+                    desc.getInterpretation(),
+                    datasetBigEndian,
+                    desc.getSamplingFrequency());
+        }
+        if (value instanceof Fragments)
+            throw new IOException("Encapsulated Waveform Data in a native transfer syntax");
+        throw new IOException("Unsupported Waveform Data value: " + value.getClass().getName());
+    }
+
+    /**
+     * Opens encapsulated T.261 payloads from file regions where possible, otherwise from memory.
+     *
+     * @param value waveform bytes, bulk data or encapsulated fragments
+     * @param desc  validated metadata describing the multiplex group
+     * @return T.261 reader owned by the caller
+     * @throws IOException if DICOM data or waveform payloads cannot be opened, read, encoded or written
+     */
+    private static WaveformReader openT261(Object value, WaveformDescriptor desc) throws IOException {
+        if (value instanceof Fragments) {
+            Fragments fragments = (Fragments) value;
+            List<BulkData> items = bulkItems(fragments);
+            if (items != null) {
+                long[] positions = new long[items.size()];
+                long[] lengths = new long[items.size()];
+                for (int i = 0; i < items.size(); i++) {
+                    positions[i] = items.get(i).offset();
+                    lengths[i] = items.get(i).longLength();
+                }
+                return T261WaveformReader.ofFile(pathOf(items.get(0)), positions, lengths, desc.getSamplingFrequency());
+            }
+            return T261WaveformReader.ofMemory(concatenate(fragments), desc.getSamplingFrequency());
+        }
+        if (value instanceof BulkData)
+            return T261WaveformReader.ofMemory(readAll((BulkData) value), desc.getSamplingFrequency());
+        if (value instanceof byte[])
+            return T261WaveformReader.ofMemory((byte[]) value, desc.getSamplingFrequency());
+        throw new IOException("Unsupported Waveform Data value: " + value.getClass().getName());
+    }
+
+    /**
      * Reads the full referenced bulk payload and closes the input stream.
      *
      * @param bulk bulk data reference to the local waveform payload
@@ -207,21 +222,6 @@ public final class WaveformReaders {
             in.close();
         }
         return bytes;
-    }
-
-    /**
-     * Resolves a bulk data URI to a local file path without fragment offset parameters.
-     *
-     * @param bulk bulk data reference to the local waveform payload
-     * @return local path containing the referenced waveform bytes
-     * @throws IOException if DICOM data or waveform payloads cannot be opened, read, encoded or written
-     */
-    static Path pathOf(BulkData bulk) throws IOException {
-        try {
-            return Paths.get(URI.create(bulk.uriWithoutOffsetAndLength()));
-        } catch (IllegalArgumentException e) {
-            throw new IOException("Bulk data is not a local file: " + bulk.getURI(), e);
-        }
     }
 
 }

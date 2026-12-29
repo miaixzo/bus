@@ -55,12 +55,23 @@ public class ImageioMetaData extends IIOMetadata {
     }
 
     /**
-     * Gets the file meta information.
+     * Executes the big endian operation.
      *
-     * @return the file meta information.
+     * @return true if the condition is met; otherwise false.
      */
-    public Attributes getFileMetaInformation() {
-        return fileMetaInformation;
+    public boolean bigEndian() {
+        return getAttributes().bigEndian();
+    }
+
+    /**
+     * Gets the as tree.
+     *
+     * @param formatName the format name.
+     * @return the as tree.
+     */
+    @Override
+    public Node getAsTree(String formatName) {
+        throw new UnsupportedOperationException();
     }
 
     /**
@@ -73,6 +84,24 @@ public class ImageioMetaData extends IIOMetadata {
     }
 
     /**
+     * Gets the file meta information.
+     *
+     * @return the file meta information.
+     */
+    public Attributes getFileMetaInformation() {
+        return fileMetaInformation;
+    }
+
+    /**
+     * Gets the transfer syntax uid.
+     *
+     * @return the transfer syntax uid.
+     */
+    public String getTransferSyntaxUID() {
+        return getFileMetaInformation().getString(Tag.TransferSyntaxUID);
+    }
+
+    /**
      * Determines whether read only.
      *
      * @return true if the condition is met; otherwise false.
@@ -80,17 +109,6 @@ public class ImageioMetaData extends IIOMetadata {
     @Override
     public boolean isReadOnly() {
         return true;
-    }
-
-    /**
-     * Gets the as tree.
-     *
-     * @param formatName the format name.
-     * @return the as tree.
-     */
-    @Override
-    public Node getAsTree(String formatName) {
-        throw new UnsupportedOperationException();
     }
 
     /**
@@ -110,24 +128,6 @@ public class ImageioMetaData extends IIOMetadata {
     @Override
     public void reset() {
         throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Gets the transfer syntax uid.
-     *
-     * @return the transfer syntax uid.
-     */
-    public String getTransferSyntaxUID() {
-        return getFileMetaInformation().getString(Tag.TransferSyntaxUID);
-    }
-
-    /**
-     * Executes the big endian operation.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean bigEndian() {
-        return getAttributes().bigEndian();
     }
 
 }

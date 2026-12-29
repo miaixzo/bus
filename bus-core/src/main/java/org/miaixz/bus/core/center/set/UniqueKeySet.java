@@ -132,48 +132,6 @@ public class UniqueKeySet<K, V> extends AbstractSet<V> implements Serializable {
     }
 
     /**
-     * Returns an iterator over the elements in this set.
-     *
-     * @return An {@link Iterator} over the elements in this set.
-     */
-    @Override
-    public Iterator<V> iterator() {
-        return map.values().iterator();
-    }
-
-    /**
-     * Returns the number of elements in this set (its cardinality).
-     *
-     * @return The number of elements in this set.
-     */
-    @Override
-    public int size() {
-        return map.size();
-    }
-
-    /**
-     * Returns {@code true} if this set contains no elements.
-     *
-     * @return {@code true} if this set contains no elements.
-     */
-    @Override
-    public boolean isEmpty() {
-        return map.isEmpty();
-    }
-
-    /**
-     * Returns {@code true} if this set contains the specified element. The presence is determined by the unique key
-     * generated for the element.
-     *
-     * @param o The element whose presence in this set is to be tested.
-     * @return {@code true} if this set contains the specified element.
-     */
-    @Override
-    public boolean contains(final Object o) {
-        return map.containsKey(this.uniqueGenerator.apply((V) o));
-    }
-
-    /**
      * Adds the specified element to this set if it is not already present. The uniqueness is determined by the unique
      * key generated for the element.
      *
@@ -183,45 +141,6 @@ public class UniqueKeySet<K, V> extends AbstractSet<V> implements Serializable {
     @Override
     public boolean add(final V v) {
         return null == map.put(this.uniqueGenerator.apply(v), v);
-    }
-
-    /**
-     * Adds the specified element to this set if it is not already present. If the value already exists (based on its
-     * unique key), it is ignored.
-     *
-     * @param v The element to be added to this set.
-     * @return {@code true} if the element was successfully added (i.e., it was not already present).
-     */
-    public boolean addIfAbsent(final V v) {
-        return null == map.putIfAbsent(this.uniqueGenerator.apply(v), v);
-    }
-
-    /**
-     * Adds all of the elements in the specified collection to this set if they are not already present. If an element
-     * already exists (based on its unique key), it is ignored.
-     *
-     * @param c The collection containing elements to be added to this set.
-     * @return {@code true} if this set changed as a result of the call (i.e., one or more elements were added).
-     */
-    public boolean addAllIfAbsent(final Collection<? extends V> c) {
-        boolean modified = false;
-        for (final V v : c)
-            if (addIfAbsent(v)) {
-                modified = true;
-            }
-        return modified;
-    }
-
-    /**
-     * Removes the specified element from this set if it is present. The element to remove is identified by its unique
-     * key.
-     *
-     * @param o The element to be removed from this set, if present.
-     * @return {@code true} if the set contained the specified element.
-     */
-    @Override
-    public boolean remove(final Object o) {
-        return null != map.remove(this.uniqueGenerator.apply((V) o));
     }
 
     /**
@@ -249,6 +168,87 @@ public class UniqueKeySet<K, V> extends AbstractSet<V> implements Serializable {
             // This should not happen since we implement Cloneable.
             throw new InternalError(e);
         }
+    }
+
+    /**
+     * Returns {@code true} if this set contains the specified element. The presence is determined by the unique key
+     * generated for the element.
+     *
+     * @param o The element whose presence in this set is to be tested.
+     * @return {@code true} if this set contains the specified element.
+     */
+    @Override
+    public boolean contains(final Object o) {
+        return map.containsKey(this.uniqueGenerator.apply((V) o));
+    }
+
+    /**
+     * Returns {@code true} if this set contains no elements.
+     *
+     * @return {@code true} if this set contains no elements.
+     */
+    @Override
+    public boolean isEmpty() {
+        return map.isEmpty();
+    }
+
+    /**
+     * Returns an iterator over the elements in this set.
+     *
+     * @return An {@link Iterator} over the elements in this set.
+     */
+    @Override
+    public Iterator<V> iterator() {
+        return map.values().iterator();
+    }
+
+    /**
+     * Removes the specified element from this set if it is present. The element to remove is identified by its unique
+     * key.
+     *
+     * @param o The element to be removed from this set, if present.
+     * @return {@code true} if the set contained the specified element.
+     */
+    @Override
+    public boolean remove(final Object o) {
+        return null != map.remove(this.uniqueGenerator.apply((V) o));
+    }
+
+    /**
+     * Returns the number of elements in this set (its cardinality).
+     *
+     * @return The number of elements in this set.
+     */
+    @Override
+    public int size() {
+        return map.size();
+    }
+
+    /**
+     * Adds all of the elements in the specified collection to this set if they are not already present. If an element
+     * already exists (based on its unique key), it is ignored.
+     *
+     * @param c The collection containing elements to be added to this set.
+     * @return {@code true} if this set changed as a result of the call (i.e., one or more elements were added).
+     */
+    public boolean addAllIfAbsent(final Collection<? extends V> c) {
+        boolean modified = false;
+        for (final V v : c)
+            if (addIfAbsent(v)) {
+                modified = true;
+            }
+        return modified;
+    }
+
+    /**
+     * Adds the specified element to this set if it is not already present. If the value already exists (based on its
+     * unique key), it is ignored.
+     *
+     * @param v The element to be added to this set.
+     * @return {@code true} if the element was successfully added (i.e., it was not already present).
+     */
+    public boolean addIfAbsent(final V v) {
+        return null == map.putIfAbsent(this.uniqueGenerator.apply(v), v);
     }
 
 }

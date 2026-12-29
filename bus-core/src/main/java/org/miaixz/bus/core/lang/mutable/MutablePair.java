@@ -46,19 +46,6 @@ public class MutablePair<L, R> extends Pair<L, R> implements Mutable<MutablePair
     }
 
     /**
-     * Creates a new {@code MutablePair}.
-     *
-     * @param <L>   The type of the left value.
-     * @param <R>   The type of the right value.
-     * @param left  The initial left value.
-     * @param right The initial right value.
-     * @return A new {@code MutablePair} instance.
-     */
-    public static <L, R> MutablePair<L, R> of(final L left, final R right) {
-        return new MutablePair<>(left, right);
-    }
-
-    /**
      * Gets the value.
      *
      * @return the value
@@ -77,6 +64,19 @@ public class MutablePair<L, R> extends Pair<L, R> implements Mutable<MutablePair
     public void set(final MutablePair<L, R> value) {
         this.left = value.left;
         this.right = value.right;
+    }
+
+    /**
+     * Creates a new {@code MutablePair}.
+     *
+     * @param <L>   The type of the left value.
+     * @param <R>   The type of the right value.
+     * @param left  The initial left value.
+     * @param right The initial right value.
+     * @return A new {@code MutablePair} instance.
+     */
+    public static <L, R> MutablePair<L, R> of(final L left, final R right) {
+        return new MutablePair<>(left, right);
     }
 
     /**

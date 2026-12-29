@@ -97,6 +97,32 @@ public class FastStringWriter extends Writer {
     }
 
     /**
+     * Closing has no effect on this writer.
+     */
+    @Override
+    public void close() {
+        // Nothing to be closed
+    }
+
+    /**
+     * Flushing has no effect on this writer.
+     */
+    @Override
+    public void flush() {
+        // Nothing to be flushed
+    }
+
+    /**
+     * Returns the contents of the internal buffer as a string.
+     *
+     * @return The string content of this writer.
+     */
+    @Override
+    public String toString() {
+        return this.stringBuilder.toString();
+    }
+
+    /**
      * Writes a single character.
      *
      * @param c The character to write.
@@ -154,32 +180,6 @@ public class FastStringWriter extends Writer {
             return;
         }
         this.stringBuilder.append(c, off, len);
-    }
-
-    /**
-     * Flushing has no effect on this writer.
-     */
-    @Override
-    public void flush() {
-        // Nothing to be flushed
-    }
-
-    /**
-     * Closing has no effect on this writer.
-     */
-    @Override
-    public void close() {
-        // Nothing to be closed
-    }
-
-    /**
-     * Returns the contents of the internal buffer as a string.
-     *
-     * @return The string content of this writer.
-     */
-    @Override
-    public String toString() {
-        return this.stringBuilder.toString();
     }
 
 }

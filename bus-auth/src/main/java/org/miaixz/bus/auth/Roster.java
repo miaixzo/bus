@@ -40,6 +40,21 @@ import org.miaixz.bus.core.lang.Optional;
 public interface Roster {
 
     /**
+     * Returns enabled Source entries owned by one Provider in snapshot order.
+     *
+     * @param providerId owning Provider identifier
+     * @return detached enabled Source entries
+     */
+    List<Blueprint.SourceEntry> enabledSources(String providerId);
+
+    /**
+     * Returns the revision of the currently committed Roster.
+     *
+     * @return current Roster snapshot revision
+     */
+    Revision revision();
+
+    /**
      * Returns the complete Blueprint snapshot associated with the currently committed Roster.
      * <p>
      * The snapshot owns an unmodifiable record list. Each record returns a detached framework entity copy.
@@ -50,27 +65,12 @@ public interface Roster {
     Snapshot snapshot();
 
     /**
-     * Returns the revision of the currently committed Roster.
-     *
-     * @return current Roster snapshot revision
-     */
-    Revision revision();
-
-    /**
      * Returns every configured Source owned by one Provider in snapshot order.
      *
      * @param providerId owning Provider identifier
      * @return detached configured Source entries, including disabled entries
      */
     List<Blueprint.SourceEntry> sources(String providerId);
-
-    /**
-     * Returns enabled Source entries owned by one Provider in snapshot order.
-     *
-     * @param providerId owning Provider identifier
-     * @return detached enabled Source entries
-     */
-    List<Blueprint.SourceEntry> enabledSources(String providerId);
 
     /**
      * Identifies the monotonically increasing version of a complete committed Roster snapshot.

@@ -46,20 +46,6 @@ public class KeysApi extends AbstractApi {
     }
 
     /**
-     * Returns the user by sshkey fingerprint.
-     *
-     * @param fingerprint The md5 hash of a ssh public key with : separating the bytes Or SHA256:$base64hash
-     * @return The Key which includes the user who owns the key
-     * @throws RelevantException If anything goes wrong
-     */
-    public Key getUserBySSHKeyFingerprint(String fingerprint) throws RelevantException {
-        MultivaluedMap<String, String> queryParams = new MultivaluedHashMap<>();
-        queryParams.put("fingerprint", Collections.singletonList(fingerprint));
-        Response response = get(Response.Status.OK, queryParams, "keys");
-        return response.readEntity(Key.class);
-    }
-
-    /**
      * Get a single key by id.
      *
      * <pre>
@@ -72,6 +58,20 @@ public class KeysApi extends AbstractApi {
      */
     public Key getKey(String keyId) throws RelevantException {
         Response response = get(Response.Status.OK, null, "keys", keyId);
+        return response.readEntity(Key.class);
+    }
+
+    /**
+     * Returns the user by sshkey fingerprint.
+     *
+     * @param fingerprint The md5 hash of a ssh public key with : separating the bytes Or SHA256:$base64hash
+     * @return The Key which includes the user who owns the key
+     * @throws RelevantException If anything goes wrong
+     */
+    public Key getUserBySSHKeyFingerprint(String fingerprint) throws RelevantException {
+        MultivaluedMap<String, String> queryParams = new MultivaluedHashMap<>();
+        queryParams.put("fingerprint", Collections.singletonList(fingerprint));
+        Response response = get(Response.Status.OK, queryParams, "keys");
         return response.readEntity(Key.class);
     }
 

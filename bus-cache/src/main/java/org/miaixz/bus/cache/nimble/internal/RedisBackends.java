@@ -95,6 +95,29 @@ public class RedisBackends {
     }
 
     /**
+     * Creates a single-node Redis atomic object cache on the caller-owned blocking executor. This entry point keeps the
+     * concrete implementation and Jedis construction outside the regular factory path until Redis atomic mode is
+     * explicitly selected.
+     *
+     * @param options  cache and Redis connection options
+     * @param executor caller-owned executor for atomic commands and asynchronous client release
+     * @return Redis atomic object cache
+     */
+    public static CacheX<String, Object> redisCache(Options options, Executor executor) {
+        Options.Redis redis = redis(options);
+        ConnectionPoolConfig config = new ConnectionPoolConfig();
+        config.setMaxTotal(redis.getMaxActive());
+        config.setMaxIdle(redis.getMaxIdle());
+        config.setMinIdle(redis.getMinIdle());
+        RedisClient client = RedisClient.builder().hostAndPort(redis.getHost(), redis.getPort()).poolConfig(config)
+                .clientConfig(
+                        DefaultJedisClientConfig.builder().timeoutMillis(redis.getTimeout())
+                                .password(redis.getPassword()).build())
+                .build();
+        return RedisCache.of(client, new Hessian2Serializer(), executor);
+    }
+
+    /**
      * Creates a Redis cluster backend from the configured cluster node list.
      *
      * @param options cache options
@@ -116,29 +139,6 @@ public class RedisBackends {
                 .of(RedisClusterClient.create(hostAndPorts), new Hessian2Serializer(), null);
         Logger.info(false, "Cache", "Redis cluster cache initialization completed: nodeCount={}", hostAndPorts.size());
         return cache;
-    }
-
-    /**
-     * Creates a single-node Redis atomic object cache on the caller-owned blocking executor. This entry point keeps the
-     * concrete implementation and Jedis construction outside the regular factory path until Redis atomic mode is
-     * explicitly selected.
-     *
-     * @param options  cache and Redis connection options
-     * @param executor caller-owned executor for atomic commands and asynchronous client release
-     * @return Redis atomic object cache
-     */
-    public static CacheX<String, Object> redisCache(Options options, Executor executor) {
-        Options.Redis redis = redis(options);
-        ConnectionPoolConfig config = new ConnectionPoolConfig();
-        config.setMaxTotal(redis.getMaxActive());
-        config.setMaxIdle(redis.getMaxIdle());
-        config.setMinIdle(redis.getMinIdle());
-        RedisClient client = RedisClient.builder().hostAndPort(redis.getHost(), redis.getPort()).poolConfig(config)
-                .clientConfig(
-                        DefaultJedisClientConfig.builder().timeoutMillis(redis.getTimeout())
-                                .password(redis.getPassword()).build())
-                .build();
-        return RedisCache.of(client, new Hessian2Serializer(), executor);
     }
 
     /**
@@ -255,12 +255,48 @@ public class RedisBackends {
         }
 
         /**
+         * Waits for release outside managed callbacks. Distinct executors can delegate to the same worker, so a
+         * callback must leave pending asynchronous work free to drain. Use {@link #closeAsync()} for its outcome.
+         */
+        @Override
+        public void close() {
+            CompletableFuture<Void> completion = beginClose(false);
+            if (!completion.isDone()) {
+                Deque<Lifecycle> stack = ACTIVE.get();
+                if (stack != null && (asynchronous() || stack.contains(this))) {
+                    return;
+                }
+            }
+            try {
+                completion.join();
+            } catch (CompletionException failure) {
+                if (executor == null && failure.getCause() instanceof RuntimeException cause) {
+                    throw cause;
+                }
+                if (executor == null && failure.getCause() instanceof Error cause) {
+                    throw cause;
+                }
+                throw failure;
+            }
+        }
+
+        /**
          * Tests whether the caller supplied an executor for the full asynchronous contract.
          *
          * @return whether atomic operations are enabled
          */
         public boolean asynchronous() {
             return executor != null;
+        }
+
+        /**
+         * Initiates shutdown without waiting for admitted commands. An idle client is released on the configured
+         * executor, falling back to the caller if there is no executor or it rejects the task.
+         *
+         * @return a read-only view reporting completion or failure of the client release
+         */
+        public CompletionStage<Void> closeAsync() {
+            return beginClose(true).minimalCompletionStage();
         }
 
         /**
@@ -305,55 +341,6 @@ public class RedisBackends {
         }
 
         /**
-         * Keeps synchronous dependents of command and shutdown notifications inside the worker scope. A nested close
-         * must leave the worker available for commands already queued on the same executor.
-         *
-         * @param task operation including its completion notification
-         */
-        private void managed(Runnable task) {
-            Deque<Lifecycle> stack = ACTIVE.get();
-            if (stack == null) {
-                stack = new ArrayDeque<>(2);
-                ACTIVE.set(stack);
-            }
-            stack.push(this);
-            try {
-                task.run();
-            } finally {
-                stack.pop();
-                if (stack.isEmpty()) {
-                    ACTIVE.remove();
-                }
-            }
-        }
-
-        /**
-         * Transfers responsibility for shutdown to the last admitted operation when closing.
-         */
-        private void finish() {
-            synchronized (this) {
-                if (--inFlight != 0 || closing == null) {
-                    return;
-                }
-            }
-            release();
-        }
-
-        /**
-         * Releases the client outside the monitor and records the outcome for every closer.
-         */
-        private void release() {
-            managed(() -> {
-                try {
-                    shutdown.run();
-                    closing.complete(null);
-                } catch (Throwable failure) {
-                    closing.completeExceptionally(failure);
-                }
-            });
-        }
-
-        /**
          * Stops admission. The first closer or the last operation owns client release.
          *
          * @param async whether to dispatch idle client release to the configured executor
@@ -382,39 +369,52 @@ public class RedisBackends {
         }
 
         /**
-         * Initiates shutdown without waiting for admitted commands. An idle client is released on the configured
-         * executor, falling back to the caller if there is no executor or it rejects the task.
-         *
-         * @return a read-only view reporting completion or failure of the client release
+         * Transfers responsibility for shutdown to the last admitted operation when closing.
          */
-        public CompletionStage<Void> closeAsync() {
-            return beginClose(true).minimalCompletionStage();
-        }
-
-        /**
-         * Waits for release outside managed callbacks. Distinct executors can delegate to the same worker, so a
-         * callback must leave pending asynchronous work free to drain. Use {@link #closeAsync()} for its outcome.
-         */
-        @Override
-        public void close() {
-            CompletableFuture<Void> completion = beginClose(false);
-            if (!completion.isDone()) {
-                Deque<Lifecycle> stack = ACTIVE.get();
-                if (stack != null && (asynchronous() || stack.contains(this))) {
+        private void finish() {
+            synchronized (this) {
+                if (--inFlight != 0 || closing == null) {
                     return;
                 }
             }
-            try {
-                completion.join();
-            } catch (CompletionException failure) {
-                if (executor == null && failure.getCause() instanceof RuntimeException cause) {
-                    throw cause;
-                }
-                if (executor == null && failure.getCause() instanceof Error cause) {
-                    throw cause;
-                }
-                throw failure;
+            release();
+        }
+
+        /**
+         * Keeps synchronous dependents of command and shutdown notifications inside the worker scope. A nested close
+         * must leave the worker available for commands already queued on the same executor.
+         *
+         * @param task operation including its completion notification
+         */
+        private void managed(Runnable task) {
+            Deque<Lifecycle> stack = ACTIVE.get();
+            if (stack == null) {
+                stack = new ArrayDeque<>(2);
+                ACTIVE.set(stack);
             }
+            stack.push(this);
+            try {
+                task.run();
+            } finally {
+                stack.pop();
+                if (stack.isEmpty()) {
+                    ACTIVE.remove();
+                }
+            }
+        }
+
+        /**
+         * Releases the client outside the monitor and records the outcome for every closer.
+         */
+        private void release() {
+            managed(() -> {
+                try {
+                    shutdown.run();
+                    closing.complete(null);
+                } catch (Throwable failure) {
+                    closing.completeExceptionally(failure);
+                }
+            });
         }
 
     }

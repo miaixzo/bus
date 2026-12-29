@@ -79,6 +79,123 @@ public class PaypalProvider extends AbstractProvider<Voucher, Context> {
     }
 
     /**
+     * Captures an order.
+     *
+     * @param id   The order ID.
+     * @param data The request data.
+     * @return The result of the request as a {@link Message}.
+     */
+    public Message captureOrder(String id, String data) {
+        Logger.info(
+                true,
+                "Pay",
+                "PayPal order capture started: orderId={}, dataBytes={}",
+                id,
+                data == null ? 0 : data.length());
+        AccessToken accessToken = getAccessToken(false);
+        String url = String.format(getUrl(PayPalApi.CAPTURE_ORDER), id);
+        Message response = post(url, data, getBaseHeaders(accessToken));
+        Logger.info(
+                false,
+                "Pay",
+                "PayPal order capture completed: orderId={}, status={}, responseBytes={}",
+                id,
+                response == null ? null : response.getStatus(),
+                response == null || response.getBody() == null ? 0 : response.getBody().length());
+        return response;
+    }
+
+    /**
+     * Queries a captured order.
+     *
+     * @param captureId The capture ID.
+     * @return The result of the request as a {@link Message}.
+     */
+    public Message captureQuery(String captureId) {
+        Logger.info(true, "Pay", "PayPal capture query started: captureId={}", captureId);
+        AccessToken accessToken = getAccessToken(false);
+        String url = String.format(getUrl(PayPalApi.CAPTURE_QUERY), captureId);
+        Message response = get(url, null, getBaseHeaders(accessToken));
+        Logger.info(
+                false,
+                "Pay",
+                "PayPal capture query completed: captureId={}, status={}, responseBytes={}",
+                captureId,
+                response == null ? null : response.getStatus(),
+                response == null || response.getBody() == null ? 0 : response.getBody().length());
+        return response;
+    }
+
+    /**
+     * Creates an order.
+     *
+     * @param data The request data.
+     * @return The result of the request as a {@link Message}.
+     */
+    public Message createOrder(String data) {
+        Logger.info(true, "Pay", "PayPal order create started: dataBytes={}", data == null ? 0 : data.length());
+        AccessToken accessToken = getAccessToken(false);
+        Message response = post(getUrl(PayPalApi.CHECKOUT_ORDERS), data, getBaseHeaders(accessToken));
+        Logger.info(
+                false,
+                "Pay",
+                "PayPal order create completed: status={}, responseBytes={}",
+                response == null ? null : response.getStatus(),
+                response == null || response.getBody() == null ? 0 : response.getBody().length());
+        return response;
+    }
+
+    /**
+     * Gets the access token, retrieving it from the cache if available or fetching a new one.
+     *
+     * @param forceRefresh Whether to force a refresh of the token.
+     * @return The {@link AccessToken}.
+     */
+    public AccessToken getAccessToken(boolean forceRefresh) {
+        Logger.info(
+                true,
+                "Pay",
+                "PayPal access token resolve started: forceRefresh={}, clientPresent={}",
+                forceRefresh,
+                StringKit.isNotEmpty(this.context.getAppKey()));
+        PayCache accessTokenCache = PayCache.INSTANCE;
+        // Get AccessToken from cache
+        if (!forceRefresh) {
+            String json = (String) accessTokenCache.read(this.context.getAppKey());
+            if (StringKit.isNotEmpty(json)) {
+                AccessToken accessToken = new AccessToken(json, 200);
+                if (accessToken.isAvailable()) {
+                    Logger.info(
+                            false,
+                            "Pay",
+                            "PayPal access token resolve completed: source=cache, available={}",
+                            true);
+                    return accessToken;
+                }
+                Logger.warn(false, "Pay", "PayPal cached access token ignored: reason=unavailable");
+            }
+        }
+
+        AccessToken result = PaypalBuilder.retryOnException(3, () -> {
+            Message response = getToken();
+            return new AccessToken(response.getBody(), response.getStatus());
+        });
+
+        // If the AccessToken is still unavailable after three requests, it is still put into the cache
+        // to facilitate troubleshooting by the upper layer through the properties in the AccessToken.
+        if (null != result) {
+            // Use clientId and accessToken to establish an association, supporting multiple accounts
+            accessTokenCache.write(this.context.getAppKey(), result.getCacheJson());
+        }
+        Logger.info(
+                false,
+                "Pay",
+                "PayPal access token resolve completed: source=remote, available={}",
+                result != null && result.isAvailable());
+        return result;
+    }
+
+    /**
      * Gets the base headers for API requests.
      *
      * @param accessToken The access token.
@@ -138,25 +255,6 @@ public class PaypalProvider extends AbstractProvider<Voucher, Context> {
     }
 
     /**
-     * Gets the complete URL for the API request.
-     *
-     * @return The complete URL.
-     */
-    public String getUrl() {
-        return getUrl(this.complex);
-    }
-
-    /**
-     * Gets the complete URL for the API request.
-     *
-     * @param complex The payment API interface enumeration.
-     * @return The complete URL.
-     */
-    public String getUrl(Complex complex) {
-        return (complex.isSandbox() ? Registry.PAYPAL.sandbox() : Registry.PAYPAL.service()).concat(complex.method());
-    }
-
-    /**
      * Gets the access token.
      *
      * @return The result of the request as a {@link Message}.
@@ -189,49 +287,22 @@ public class PaypalProvider extends AbstractProvider<Voucher, Context> {
     }
 
     /**
-     * Creates an order.
+     * Gets the complete URL for the API request.
      *
-     * @param data The request data.
-     * @return The result of the request as a {@link Message}.
+     * @return The complete URL.
      */
-    public Message createOrder(String data) {
-        Logger.info(true, "Pay", "PayPal order create started: dataBytes={}", data == null ? 0 : data.length());
-        AccessToken accessToken = getAccessToken(false);
-        Message response = post(getUrl(PayPalApi.CHECKOUT_ORDERS), data, getBaseHeaders(accessToken));
-        Logger.info(
-                false,
-                "Pay",
-                "PayPal order create completed: status={}, responseBytes={}",
-                response == null ? null : response.getStatus(),
-                response == null || response.getBody() == null ? 0 : response.getBody().length());
-        return response;
+    public String getUrl() {
+        return getUrl(this.complex);
     }
 
     /**
-     * Updates an order.
+     * Gets the complete URL for the API request.
      *
-     * @param id   The order ID.
-     * @param data The request data.
-     * @return The result of the request as a {@link Message}.
+     * @param complex The payment API interface enumeration.
+     * @return The complete URL.
      */
-    public Message updateOrder(String id, String data) {
-        Logger.info(
-                true,
-                "Pay",
-                "PayPal order update started: orderId={}, dataBytes={}",
-                id,
-                data == null ? 0 : data.length());
-        AccessToken accessToken = getAccessToken(false);
-        String url = getUrl(PayPalApi.CHECKOUT_ORDERS).concat(Symbol.SLASH).concat(id);
-        Message response = post(url, data, getBaseHeaders(accessToken));
-        Logger.info(
-                false,
-                "Pay",
-                "PayPal order update completed: orderId={}, status={}, responseBytes={}",
-                id,
-                response == null ? null : response.getStatus(),
-                response == null || response.getBody() == null ? 0 : response.getBody().length());
-        return response;
+    public String getUrl(Complex complex) {
+        return (complex.isSandbox() ? Registry.PAYPAL.sandbox() : Registry.PAYPAL.service()).concat(complex.method());
     }
 
     /**
@@ -250,54 +321,6 @@ public class PaypalProvider extends AbstractProvider<Voucher, Context> {
                 "Pay",
                 "PayPal order query completed: orderId={}, status={}, responseBytes={}",
                 orderId,
-                response == null ? null : response.getStatus(),
-                response == null || response.getBody() == null ? 0 : response.getBody().length());
-        return response;
-    }
-
-    /**
-     * Captures an order.
-     *
-     * @param id   The order ID.
-     * @param data The request data.
-     * @return The result of the request as a {@link Message}.
-     */
-    public Message captureOrder(String id, String data) {
-        Logger.info(
-                true,
-                "Pay",
-                "PayPal order capture started: orderId={}, dataBytes={}",
-                id,
-                data == null ? 0 : data.length());
-        AccessToken accessToken = getAccessToken(false);
-        String url = String.format(getUrl(PayPalApi.CAPTURE_ORDER), id);
-        Message response = post(url, data, getBaseHeaders(accessToken));
-        Logger.info(
-                false,
-                "Pay",
-                "PayPal order capture completed: orderId={}, status={}, responseBytes={}",
-                id,
-                response == null ? null : response.getStatus(),
-                response == null || response.getBody() == null ? 0 : response.getBody().length());
-        return response;
-    }
-
-    /**
-     * Queries a captured order.
-     *
-     * @param captureId The capture ID.
-     * @return The result of the request as a {@link Message}.
-     */
-    public Message captureQuery(String captureId) {
-        Logger.info(true, "Pay", "PayPal capture query started: captureId={}", captureId);
-        AccessToken accessToken = getAccessToken(false);
-        String url = String.format(getUrl(PayPalApi.CAPTURE_QUERY), captureId);
-        Message response = get(url, null, getBaseHeaders(accessToken));
-        Logger.info(
-                false,
-                "Pay",
-                "PayPal capture query completed: captureId={}, status={}, responseBytes={}",
-                captureId,
                 response == null ? null : response.getStatus(),
                 response == null || response.getBody() == null ? 0 : response.getBody().length());
         return response;
@@ -352,53 +375,30 @@ public class PaypalProvider extends AbstractProvider<Voucher, Context> {
     }
 
     /**
-     * Gets the access token, retrieving it from the cache if available or fetching a new one.
+     * Updates an order.
      *
-     * @param forceRefresh Whether to force a refresh of the token.
-     * @return The {@link AccessToken}.
+     * @param id   The order ID.
+     * @param data The request data.
+     * @return The result of the request as a {@link Message}.
      */
-    public AccessToken getAccessToken(boolean forceRefresh) {
+    public Message updateOrder(String id, String data) {
         Logger.info(
                 true,
                 "Pay",
-                "PayPal access token resolve started: forceRefresh={}, clientPresent={}",
-                forceRefresh,
-                StringKit.isNotEmpty(this.context.getAppKey()));
-        PayCache accessTokenCache = PayCache.INSTANCE;
-        // Get AccessToken from cache
-        if (!forceRefresh) {
-            String json = (String) accessTokenCache.read(this.context.getAppKey());
-            if (StringKit.isNotEmpty(json)) {
-                AccessToken accessToken = new AccessToken(json, 200);
-                if (accessToken.isAvailable()) {
-                    Logger.info(
-                            false,
-                            "Pay",
-                            "PayPal access token resolve completed: source=cache, available={}",
-                            true);
-                    return accessToken;
-                }
-                Logger.warn(false, "Pay", "PayPal cached access token ignored: reason=unavailable");
-            }
-        }
-
-        AccessToken result = PaypalBuilder.retryOnException(3, () -> {
-            Message response = getToken();
-            return new AccessToken(response.getBody(), response.getStatus());
-        });
-
-        // If the AccessToken is still unavailable after three requests, it is still put into the cache
-        // to facilitate troubleshooting by the upper layer through the properties in the AccessToken.
-        if (null != result) {
-            // Use clientId and accessToken to establish an association, supporting multiple accounts
-            accessTokenCache.write(this.context.getAppKey(), result.getCacheJson());
-        }
+                "PayPal order update started: orderId={}, dataBytes={}",
+                id,
+                data == null ? 0 : data.length());
+        AccessToken accessToken = getAccessToken(false);
+        String url = getUrl(PayPalApi.CHECKOUT_ORDERS).concat(Symbol.SLASH).concat(id);
+        Message response = post(url, data, getBaseHeaders(accessToken));
         Logger.info(
                 false,
                 "Pay",
-                "PayPal access token resolve completed: source=remote, available={}",
-                result != null && result.isAvailable());
-        return result;
+                "PayPal order update completed: orderId={}, status={}, responseBytes={}",
+                id,
+                response == null ? null : response.getStatus(),
+                response == null || response.getBody() == null ? 0 : response.getBody().length());
+        return response;
     }
 
 }

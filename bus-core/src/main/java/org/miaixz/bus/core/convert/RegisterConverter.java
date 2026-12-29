@@ -91,6 +91,128 @@ public class RegisterConverter extends ConverterWithRoot implements Serializable
     }
 
     /**
+     * Convert method.
+     *
+     * @param targetType The target type to convert to.
+     * @param value      The value to convert.
+     * @return the Object value
+     * @throws ConvertException if the value cannot be converted to the requested target type
+     */
+    @Override
+    public Object convert(final Type targetType, final Object value) throws ConvertException {
+        // Standard converter
+        final Converter converter = getConverter(targetType, value, true);
+        if (null != converter) {
+            return converter.convert(targetType, value);
+        }
+
+        // Unable to convert
+        throw new ConvertException("Can not support from {}: [{}] to [{}]", value.getClass().getName(), value,
+                targetType.getTypeName());
+    }
+
+    /**
+     * Gets the converter.
+     *
+     * @param type          the type
+     * @param value         the value to be converted
+     * @param isCustomFirst whether custom converters have priority
+     * @return the converter
+     */
+    public Converter getConverter(final Type type, final Object value, final boolean isCustomFirst) {
+        Converter converter;
+        if (isCustomFirst) {
+            converter = this.getCustomConverter(type, value);
+            if (null == converter) {
+                converter = this.getCustomConverter(type);
+            }
+            if (null == converter) {
+                converter = this.getDefaultConverter(type);
+            }
+        } else {
+            converter = this.getDefaultConverter(type);
+            if (null == converter) {
+                converter = this.getCustomConverter(type, value);
+            }
+            if (null == converter) {
+                converter = this.getCustomConverter(type);
+            }
+        }
+        return converter;
+    }
+
+    /**
+     * Gets the custom converter matching the type.
+     *
+     * @param type  the type
+     * @param value the value to be converted
+     * @return the converter
+     */
+    public Converter getCustomConverter(final Type type, final Object value) {
+        return StreamKit.of(converterSet).filter((predicate) -> predicate.match(type, value)).findFirst().orElse(null);
+    }
+
+    /**
+     * Gets the custom converter for the specified type.
+     *
+     * @param type the type
+     * @return the converter
+     */
+    public Converter getCustomConverter(final Type type) {
+        return (null == customConverterMap) ? null : customConverterMap.get(type);
+    }
+
+    /**
+     * Gets the default converter.
+     *
+     * @param type the type
+     * @return the converter
+     */
+    public Converter getDefaultConverter(final Type type) {
+        final Class<?> key = null == type ? null : TypeKit.getClass(type);
+        return (null == defaultConverterMap || null == key) ? null : defaultConverterMap.get(key);
+    }
+
+    /**
+     * Registers a custom converter. The registered target type must be consistent.
+     *
+     * @param type      the target type of the conversion
+     * @param converter the converter
+     * @return this
+     */
+    public RegisterConverter register(final Type type, final Converter converter) {
+        if (null == customConverterMap) {
+            synchronized (this) {
+                if (null == customConverterMap) {
+                    customConverterMap = new ConcurrentHashMap<>();
+                }
+            }
+        }
+        final Type actualType = (type instanceof TypeReference) ? ((TypeReference<?>) type).getType() : type;
+        customConverterMap.put(actualType, converter);
+        return this;
+    }
+
+    /**
+     * Registers a custom converter. If it matches {@link MatcherConverter#match(Type, Class, Object)}, the converter is
+     * used.
+     *
+     * @param converter the converter
+     * @return this
+     */
+    public RegisterConverter register(final MatcherConverter converter) {
+        if (null == this.converterSet) {
+            synchronized (this) {
+                if (null == this.converterSet) {
+                    this.converterSet = new ConcurrentHashSet<>();
+                }
+            }
+        }
+        this.converterSet.add(converter);
+        return this;
+    }
+
+    /**
      * Initializes the default converters.
      *
      * @param rootConverter the root converter for recursive sub-object conversion
@@ -160,128 +282,6 @@ public class RegisterConverter extends ConverterWithRoot implements Serializable
         converterMap.put(Tuple.class, TupleConverter.INSTANCE);
 
         return converterMap;
-    }
-
-    /**
-     * Convert method.
-     *
-     * @param targetType The target type to convert to.
-     * @param value      The value to convert.
-     * @return the Object value
-     * @throws ConvertException if the value cannot be converted to the requested target type
-     */
-    @Override
-    public Object convert(final Type targetType, final Object value) throws ConvertException {
-        // Standard converter
-        final Converter converter = getConverter(targetType, value, true);
-        if (null != converter) {
-            return converter.convert(targetType, value);
-        }
-
-        // Unable to convert
-        throw new ConvertException("Can not support from {}: [{}] to [{}]", value.getClass().getName(), value,
-                targetType.getTypeName());
-    }
-
-    /**
-     * Gets the converter.
-     *
-     * @param type          the type
-     * @param value         the value to be converted
-     * @param isCustomFirst whether custom converters have priority
-     * @return the converter
-     */
-    public Converter getConverter(final Type type, final Object value, final boolean isCustomFirst) {
-        Converter converter;
-        if (isCustomFirst) {
-            converter = this.getCustomConverter(type, value);
-            if (null == converter) {
-                converter = this.getCustomConverter(type);
-            }
-            if (null == converter) {
-                converter = this.getDefaultConverter(type);
-            }
-        } else {
-            converter = this.getDefaultConverter(type);
-            if (null == converter) {
-                converter = this.getCustomConverter(type, value);
-            }
-            if (null == converter) {
-                converter = this.getCustomConverter(type);
-            }
-        }
-        return converter;
-    }
-
-    /**
-     * Gets the default converter.
-     *
-     * @param type the type
-     * @return the converter
-     */
-    public Converter getDefaultConverter(final Type type) {
-        final Class<?> key = null == type ? null : TypeKit.getClass(type);
-        return (null == defaultConverterMap || null == key) ? null : defaultConverterMap.get(key);
-    }
-
-    /**
-     * Gets the custom converter matching the type.
-     *
-     * @param type  the type
-     * @param value the value to be converted
-     * @return the converter
-     */
-    public Converter getCustomConverter(final Type type, final Object value) {
-        return StreamKit.of(converterSet).filter((predicate) -> predicate.match(type, value)).findFirst().orElse(null);
-    }
-
-    /**
-     * Gets the custom converter for the specified type.
-     *
-     * @param type the type
-     * @return the converter
-     */
-    public Converter getCustomConverter(final Type type) {
-        return (null == customConverterMap) ? null : customConverterMap.get(type);
-    }
-
-    /**
-     * Registers a custom converter. The registered target type must be consistent.
-     *
-     * @param type      the target type of the conversion
-     * @param converter the converter
-     * @return this
-     */
-    public RegisterConverter register(final Type type, final Converter converter) {
-        if (null == customConverterMap) {
-            synchronized (this) {
-                if (null == customConverterMap) {
-                    customConverterMap = new ConcurrentHashMap<>();
-                }
-            }
-        }
-        final Type actualType = (type instanceof TypeReference) ? ((TypeReference<?>) type).getType() : type;
-        customConverterMap.put(actualType, converter);
-        return this;
-    }
-
-    /**
-     * Registers a custom converter. If it matches {@link MatcherConverter#match(Type, Class, Object)}, the converter is
-     * used.
-     *
-     * @param converter the converter
-     * @return this
-     */
-    public RegisterConverter register(final MatcherConverter converter) {
-        if (null == this.converterSet) {
-            synchronized (this) {
-                if (null == this.converterSet) {
-                    this.converterSet = new ConcurrentHashSet<>();
-                }
-            }
-        }
-        this.converterSet.add(converter);
-        return this;
     }
 
 }

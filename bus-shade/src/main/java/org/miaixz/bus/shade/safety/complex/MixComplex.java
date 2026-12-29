@@ -68,6 +68,15 @@ public abstract class MixComplex<E> implements Complex<E> {
     }
 
     /**
+     * Abstract method to mix (add) a new filter into the composite. Subclasses must implement this to define how new
+     * filters are integrated into their specific logical operation.
+     *
+     * @param filter The {@link Complex} filter to mix in.
+     * @return This {@code MixComplex} instance, allowing for method chaining.
+     */
+    public abstract MixComplex<E> mix(Complex<? extends E> filter);
+
+    /**
      * Removes a sub-filter from this composite filter.
      *
      * @param filter The {@link Complex} filter to remove.
@@ -76,14 +85,5 @@ public abstract class MixComplex<E> implements Complex<E> {
     public boolean remove(Complex<? extends E> filter) {
         return filters.remove(filter);
     }
-
-    /**
-     * Abstract method to mix (add) a new filter into the composite. Subclasses must implement this to define how new
-     * filters are integrated into their specific logical operation.
-     *
-     * @param filter The {@link Complex} filter to mix in.
-     * @return This {@code MixComplex} instance, allowing for method chaining.
-     */
-    public abstract MixComplex<E> mix(Complex<? extends E> filter);
 
 }

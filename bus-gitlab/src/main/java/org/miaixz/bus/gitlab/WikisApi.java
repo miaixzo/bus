@@ -52,6 +52,90 @@ public class WikisApi extends AbstractApi {
     }
 
     /**
+     * Creates a new project wiki page. The user must have permission to create new wiki page.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/wikis</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param title           the title of a snippet, required
+     * @param content         the content of a wiki page, required
+     * @return a WikiPage instance with info on the created page
+     * @throws RelevantException if any exception occurs
+     */
+    public WikiPage createPage(Object projectIdOrPath, String title, String content) throws RelevantException {
+        // one of title or content is required
+        GitLabApiForm formData = new GitLabApiForm().withParam("title", title).withParam("content", content);
+
+        Response response = post(
+                Response.Status.CREATED,
+                formData,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "wikis");
+        return (response.readEntity(WikiPage.class));
+    }
+
+    /**
+     * Deletes an existing project wiki page. This is an idempotent function and deleting a non-existent page does not
+     * cause an error.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /projects/:id/wikis/:slug</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param slug            the slug of the project's wiki page
+     * @throws RelevantException if any exception occurs
+     */
+    public void deletePage(Object projectIdOrPath, String slug) throws RelevantException {
+        delete(Response.Status.NO_CONTENT, null, "projects", getProjectIdOrPath(projectIdOrPath), "wikis", slug);
+    }
+
+    /**
+     * Get a single page of project wiki as an Optional instance.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/wikis/:slug</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param slug            the slug of the project's wiki page
+     * @return the specified project Snippet as an Optional instance
+     */
+    public Optional<WikiPage> getOptionalPage(Object projectIdOrPath, String slug) {
+        try {
+            return (Optional.ofNullable(getPage(projectIdOrPath, slug)));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
+        }
+    }
+
+    /**
+     * Get a single page of project wiki.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/wikis/:slug</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param slug            the slug of the project's wiki page
+     * @return the specified project Snippet
+     * @throws RelevantException if any exception occurs
+     */
+    public WikiPage getPage(Object projectIdOrPath, String slug) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "wikis",
+                slug);
+        return (response.readEntity(WikiPage.class));
+    }
+
+    /**
      * Get a list of pages in project wiki.
      *
      * <pre>
@@ -80,21 +164,6 @@ public class WikisApi extends AbstractApi {
      */
     public Pager<WikiPage> getPages(Object projectIdOrPath, int itemsPerPage) throws RelevantException {
         return (getPages(projectIdOrPath, false, itemsPerPage));
-    }
-
-    /**
-     * Get a Stream of pages in project wiki.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/wikis</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @return a Pager of pages in project's wiki for the specified range
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<WikiPage> getPagesStream(Object projectIdOrPath) throws RelevantException {
-        return (getPages(projectIdOrPath, false, getDefaultPerPage()).stream());
     }
 
     /**
@@ -144,80 +213,27 @@ public class WikisApi extends AbstractApi {
      * </pre>
      *
      * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @return a Pager of pages in project's wiki for the specified range
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<WikiPage> getPagesStream(Object projectIdOrPath) throws RelevantException {
+        return (getPages(projectIdOrPath, false, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get a Stream of pages in project wiki.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/wikis</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
      * @param withContent     if true the results will include the pages content
      * @return a Stream of pages in project's wiki for the specified range
      * @throws RelevantException if any exception occurs
      */
     public Stream<WikiPage> getPagesStream(Object projectIdOrPath, Boolean withContent) throws RelevantException {
         return (getPages(projectIdOrPath, withContent, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a single page of project wiki.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/wikis/:slug</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param slug            the slug of the project's wiki page
-     * @return the specified project Snippet
-     * @throws RelevantException if any exception occurs
-     */
-    public WikiPage getPage(Object projectIdOrPath, String slug) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "wikis",
-                slug);
-        return (response.readEntity(WikiPage.class));
-    }
-
-    /**
-     * Get a single page of project wiki as an Optional instance.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/wikis/:slug</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param slug            the slug of the project's wiki page
-     * @return the specified project Snippet as an Optional instance
-     */
-    public Optional<WikiPage> getOptionalPage(Object projectIdOrPath, String slug) {
-        try {
-            return (Optional.ofNullable(getPage(projectIdOrPath, slug)));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
-        }
-    }
-
-    /**
-     * Creates a new project wiki page. The user must have permission to create new wiki page.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/wikis</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param title           the title of a snippet, required
-     * @param content         the content of a wiki page, required
-     * @return a WikiPage instance with info on the created page
-     * @throws RelevantException if any exception occurs
-     */
-    public WikiPage createPage(Object projectIdOrPath, String title, String content) throws RelevantException {
-        // one of title or content is required
-        GitLabApiForm formData = new GitLabApiForm().withParam("title", title).withParam("content", content);
-
-        Response response = post(
-                Response.Status.CREATED,
-                formData,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "wikis");
-        return (response.readEntity(WikiPage.class));
     }
 
     /**
@@ -248,22 +264,6 @@ public class WikisApi extends AbstractApi {
                 "wikis",
                 slug);
         return (response.readEntity(WikiPage.class));
-    }
-
-    /**
-     * Deletes an existing project wiki page. This is an idempotent function and deleting a non-existent page does not
-     * cause an error.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /projects/:id/wikis/:slug</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param slug            the slug of the project's wiki page
-     * @throws RelevantException if any exception occurs
-     */
-    public void deletePage(Object projectIdOrPath, String slug) throws RelevantException {
-        delete(Response.Status.NO_CONTENT, null, "projects", getProjectIdOrPath(projectIdOrPath), "wikis", slug);
     }
 
     /**

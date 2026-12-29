@@ -83,6 +83,45 @@ public class ServletRequestAccessor {
     }
 
     /**
+     * Releases the form access decision when the request lifecycle completes.
+     *
+     * @param request completed Servlet request
+     */
+    public static void clearFormAccess(ServletRequest request) {
+        request.removeAttribute(RAW_FORM_ATTRIBUTE);
+    }
+
+    /**
+     * Reads credentials from the incoming headers before any request body access.
+     *
+     * @param request current dispatch
+     * @return first header values
+     */
+    public Map<String, String> headers(HttpServletRequest request) {
+        Map<String, String> result = new CaseInsensitiveMap<>();
+        var names = request.getHeaderNames();
+        if (names != null) {
+            names.asIterator().forEachRemaining(name -> result.put(name, request.getHeader(name)));
+        }
+        return result;
+    }
+
+    /**
+     * Retains header cardinality until credential validation has completed.
+     *
+     * @param request current dispatch
+     * @return all request headers including repeated values
+     */
+    public Map<String, List<String>> headerValues(HttpServletRequest request) {
+        Map<String, List<String>> headers = new LinkedHashMap<>();
+        var names = request.getHeaderNames();
+        if (names != null) {
+            names.asIterator().forEachRemaining(name -> headers.put(name, Collections.list(request.getHeaders(name))));
+        }
+        return headers;
+    }
+
+    /**
      * Records the form access decision before Servlet parameter access can parse the original bytes.
      *
      * @param request original HTTP request at its first dispatch
@@ -104,45 +143,6 @@ public class ServletRequestAccessor {
     }
 
     /**
-     * Releases the form access decision when the request lifecycle completes.
-     *
-     * @param request completed Servlet request
-     */
-    public static void clearFormAccess(ServletRequest request) {
-        request.removeAttribute(RAW_FORM_ATTRIBUTE);
-    }
-
-    /**
-     * Retains header cardinality until credential validation has completed.
-     *
-     * @param request current dispatch
-     * @return all request headers including repeated values
-     */
-    public Map<String, List<String>> headerValues(HttpServletRequest request) {
-        Map<String, List<String>> headers = new LinkedHashMap<>();
-        var names = request.getHeaderNames();
-        if (names != null) {
-            names.asIterator().forEachRemaining(name -> headers.put(name, Collections.list(request.getHeaders(name))));
-        }
-        return headers;
-    }
-
-    /**
-     * Reads credentials from the incoming headers before any request body access.
-     *
-     * @param request current dispatch
-     * @return first header values
-     */
-    public Map<String, String> headers(HttpServletRequest request) {
-        Map<String, String> result = new CaseInsensitiveMap<>();
-        var names = request.getHeaderNames();
-        if (names != null) {
-            names.asIterator().forEachRemaining(name -> result.put(name, request.getHeader(name)));
-        }
-        return result;
-    }
-
-    /**
      * Selects scalar fields for a detached application context, with query values taking precedence.
      *
      * @param request current dispatch
@@ -161,38 +161,6 @@ public class ServletRequestAccessor {
         });
         json(request, depth, names::contains, true).forEach(values::putIfAbsent);
         return values;
-    }
-
-    /**
-     * Reads only a cached document. Optional inspection never changes the endpoint's validation outcome.
-     *
-     * @param request current dispatch
-     * @param depth   maximum JSON nesting
-     * @param names   selected members
-     * @param strict  whether invalid input must fail context binding
-     * @return decoded JSON members
-     * @throws RelevantException when strict decoding fails
-     */
-    private Map<String, Object> json(HttpServletRequest request, int depth, PredicateX<String> names, boolean strict)
-            throws RelevantException {
-        var cached = WebUtils.getNativeRequest(request, CachedBodyRequestWrapper.class);
-        if (cached == null || !MediaType.isJson(request.getContentType())) {
-            return Map.of();
-        }
-        byte[] bytes = cached.getBody();
-        Map<String, Object> fields = new LinkedHashMap<>();
-        if (bytes.length > 0) {
-            try {
-                AbstractJsonProvider.readMembers(bytes, depth, names)
-                        .forEach((key, value) -> fields.put(key, JsonKit.toJavaValue(value)));
-            } catch (RuntimeException invalid) {
-                if (strict) {
-                    throw RouteFailure.badRequest(invalid);
-                }
-                return Map.of();
-            }
-        }
-        return fields;
     }
 
     /**
@@ -252,6 +220,38 @@ public class ServletRequestAccessor {
             }
 
         };
+    }
+
+    /**
+     * Reads only a cached document. Optional inspection never changes the endpoint's validation outcome.
+     *
+     * @param request current dispatch
+     * @param depth   maximum JSON nesting
+     * @param names   selected members
+     * @param strict  whether invalid input must fail context binding
+     * @return decoded JSON members
+     * @throws RelevantException when strict decoding fails
+     */
+    private Map<String, Object> json(HttpServletRequest request, int depth, PredicateX<String> names, boolean strict)
+            throws RelevantException {
+        var cached = WebUtils.getNativeRequest(request, CachedBodyRequestWrapper.class);
+        if (cached == null || !MediaType.isJson(request.getContentType())) {
+            return Map.of();
+        }
+        byte[] bytes = cached.getBody();
+        Map<String, Object> fields = new LinkedHashMap<>();
+        if (bytes.length > 0) {
+            try {
+                AbstractJsonProvider.readMembers(bytes, depth, names)
+                        .forEach((key, value) -> fields.put(key, JsonKit.toJavaValue(value)));
+            } catch (RuntimeException invalid) {
+                if (strict) {
+                    throw RouteFailure.badRequest(invalid);
+                }
+                return Map.of();
+            }
+        }
+        return fields;
     }
 
     /**

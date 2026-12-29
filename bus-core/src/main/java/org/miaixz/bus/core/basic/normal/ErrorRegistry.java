@@ -70,34 +70,6 @@ public class ErrorRegistry implements Errors {
     }
 
     /**
-     * Gets a new {@link Builder} instance for constructing an {@code ErrorRegistry} object.
-     *
-     * @return A new {@link Builder} instance.
-     */
-    public static Builder builder() {
-        return new Builder();
-    }
-
-    /**
-     * Creates and registers an error code entry.
-     *
-     * @param key   unique error code used for lookup, localization, and duplicate detection
-     * @param value default error message used when no localized message is available
-     * @return registered error descriptor containing the supplied code and default message
-     * @throws IllegalArgumentException if {@code key} or {@code value} is blank
-     * @throws DuplicateException       if the same {@code key} has already been registered
-     */
-    public static Errors register(String key, String value) {
-        if (StringKit.isBlank(key)) {
-            throw new IllegalArgumentException("Key cannot be blank");
-        }
-        if (StringKit.isBlank(value)) {
-            throw new IllegalArgumentException("Value cannot be blank");
-        }
-        return builder().key(key).value(value).build();
-    }
-
-    /**
      * Gets the unique error code key.
      *
      * @return The error code key.
@@ -118,6 +90,15 @@ public class ErrorRegistry implements Errors {
     }
 
     /**
+     * Gets a new {@link Builder} instance for constructing an {@code ErrorRegistry} object.
+     *
+     * @return A new {@link Builder} instance.
+     */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /**
      * Gets the localized error message for the specified locale.
      *
      * @param i18n The locale enumeration; use {@link I18n#AUTO_DETECT} for auto-detection.
@@ -134,6 +115,25 @@ public class ErrorRegistry implements Errors {
         // Fallback to the error message registered in the ERRORS_CACHE.
         Entry entry = Errors.require(this.key);
         return entry != null ? entry.getValue() : this.value;
+    }
+
+    /**
+     * Creates and registers an error code entry.
+     *
+     * @param key   unique error code used for lookup, localization, and duplicate detection
+     * @param value default error message used when no localized message is available
+     * @return registered error descriptor containing the supplied code and default message
+     * @throws IllegalArgumentException if {@code key} or {@code value} is blank
+     * @throws DuplicateException       if the same {@code key} has already been registered
+     */
+    public static Errors register(String key, String value) {
+        if (StringKit.isBlank(key)) {
+            throw new IllegalArgumentException("Key cannot be blank");
+        }
+        if (StringKit.isBlank(value)) {
+            throw new IllegalArgumentException("Value cannot be blank");
+        }
+        return builder().key(key).value(value).build();
     }
 
     /**
@@ -159,6 +159,15 @@ public class ErrorRegistry implements Errors {
         }
 
         /**
+         * Builds a new {@link ErrorRegistry} instance.
+         *
+         * @return A new {@link ErrorRegistry} instance.
+         */
+        public ErrorRegistry build() {
+            return new ErrorRegistry(this);
+        }
+
+        /**
          * Sets the error code key.
          *
          * @param key The error code key.
@@ -178,15 +187,6 @@ public class ErrorRegistry implements Errors {
         public Builder value(String value) {
             this.value = value;
             return this;
-        }
-
-        /**
-         * Builds a new {@link ErrorRegistry} instance.
-         *
-         * @return A new {@link ErrorRegistry} instance.
-         */
-        public ErrorRegistry build() {
-            return new ErrorRegistry(this);
         }
 
     }

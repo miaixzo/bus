@@ -47,6 +47,14 @@ public class HL7Charset {
     }
 
     /**
+     * Reset mapping of field MSH-18-character to named charsets as specified by
+     * <a href="http://www.hl7.eu/HL7v2x/v251/hl7v251tab0211.htm">HL7 table 0211 - Alternate character sets</a>.
+     */
+    public static void resetCharsetNameMappings() {
+        CHARSET_NAMES_MAP.clear();
+    }
+
+    /**
      * Extend/override mapping of field MSH-18-character to named charset specified by
      * <a href="http://www.hl7.eu/HL7v2x/v251/hl7v251tab0211.htm">HL7 table 0211 - Alternate character sets</a>.. For
      * example, {@code HL7Charset.setCharsetNameMapping("Windows-1252", "windows-1252")} associate proprietary field
@@ -64,14 +72,6 @@ public class HL7Charset {
         if (!java.nio.charset.Charset.isSupported(charsetName))
             throw new UnsupportedCharsetException(charsetName);
         CHARSET_NAMES_MAP.put(code, charsetName);
-    }
-
-    /**
-     * Reset mapping of field MSH-18-character to named charsets as specified by
-     * <a href="http://www.hl7.eu/HL7v2x/v251/hl7v251tab0211.htm">HL7 table 0211 - Alternate character sets</a>.
-     */
-    public static void resetCharsetNameMappings() {
-        CHARSET_NAMES_MAP.clear();
     }
 
     /**

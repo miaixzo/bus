@@ -48,16 +48,6 @@ public class ICCProfile {
     }
 
     /**
-     * Determines whether present in.
-     *
-     * @param attrs the attrs.
-     * @return true if the condition is met; otherwise false.
-     */
-    public static boolean isPresentIn(Attributes attrs) {
-        return attrs.containsValue(Tag.ICCProfile) || attrs.containsValue(Tag.OpticalPathSequence);
-    }
-
-    /**
      * Executes the color space factory of operation.
      *
      * @param attrs the attrs.
@@ -79,6 +69,16 @@ public class ICCProfile {
         }
         Optional<ColorSpace> cs = Optional.of(new ICC_ColorSpace(ICC_Profile.getInstance(b)));
         return frameIndex -> cs;
+    }
+
+    /**
+     * Determines whether present in.
+     *
+     * @param attrs the attrs.
+     * @return true if the condition is met; otherwise false.
+     */
+    public static boolean isPresentIn(Attributes attrs) {
+        return attrs.containsValue(Tag.ICCProfile) || attrs.containsValue(Tag.OpticalPathSequence);
     }
 
     /**
@@ -215,6 +215,36 @@ public class ICCProfile {
         }
 
         /**
+         * Executes the adjust operation.
+         *
+         * @param bi the bi.
+         * @return the operation result.
+         */
+        public BufferedImage adjust(BufferedImage bi) {
+            ColorModel cm = bi.getColorModel();
+            return cm.getNumColorComponents() == 3 ? convertColor(toRGB(bi, cm)) : bi;
+        }
+
+        /**
+         * Executes the convert color operation.
+         *
+         * @param bi the bi.
+         * @return the operation result.
+         */
+        protected BufferedImage convertColor(BufferedImage bi) {
+            return colorModel == null ? none.convertColor(bi) : BufferedImages.convertColor(bi, colorModel);
+        }
+
+        /**
+         * Gets the color model.
+         *
+         * @return the color model.
+         */
+        private ColorModel getColorModel() {
+            return colorModel;
+        }
+
+        /**
          * Determines whether cs s rgb.
          *
          * @param bi the bi.
@@ -235,36 +265,6 @@ public class ICCProfile {
             return cm instanceof PaletteColorModel ? BufferedImages.convertPalettetoRGB(bi, null)
                     : cm.getColorSpace().getType() == ColorSpace.TYPE_YCbCr ? BufferedImages.convertYBRtoRGB(bi, null)
                             : bi;
-        }
-
-        /**
-         * Gets the color model.
-         *
-         * @return the color model.
-         */
-        private ColorModel getColorModel() {
-            return colorModel;
-        }
-
-        /**
-         * Executes the adjust operation.
-         *
-         * @param bi the bi.
-         * @return the operation result.
-         */
-        public BufferedImage adjust(BufferedImage bi) {
-            ColorModel cm = bi.getColorModel();
-            return cm.getNumColorComponents() == 3 ? convertColor(toRGB(bi, cm)) : bi;
-        }
-
-        /**
-         * Executes the convert color operation.
-         *
-         * @param bi the bi.
-         * @return the operation result.
-         */
-        protected BufferedImage convertColor(BufferedImage bi) {
-            return colorModel == null ? none.convertColor(bi) : BufferedImages.convertColor(bi, colorModel);
         }
 
     }

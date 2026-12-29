@@ -57,39 +57,12 @@ public class MacParameters extends DicomModule {
     }
 
     /**
-     * Gets the macid number.
+     * Gets the data elements signed.
      *
-     * @return the macid number.
+     * @return the data elements signed.
      */
-    public int getMACIDNumber() {
-        return dcmItems.getInt(Tag.MACIDNumber, -1);
-    }
-
-    /**
-     * Sets the macid number.
-     *
-     * @param macId the mac id.
-     */
-    public void setMACIDNumber(int macId) {
-        dcmItems.setInt(Tag.MACIDNumber, VR.US, macId);
-    }
-
-    /**
-     * Gets the mac calculation transfer syntax uid.
-     *
-     * @return the mac calculation transfer syntax uid.
-     */
-    public String getMACCalculationTransferSyntaxUID() {
-        return dcmItems.getString(Tag.MACCalculationTransferSyntaxUID);
-    }
-
-    /**
-     * Sets the mac calculation transfer syntax uid.
-     *
-     * @param transferSyntaxUID the transfer syntax uid.
-     */
-    public void setMACCalculationTransferSyntaxUID(String transferSyntaxUID) {
-        dcmItems.setString(Tag.MACCalculationTransferSyntaxUID, VR.UI, transferSyntaxUID);
+    public int[] getDataElementsSigned() {
+        return dcmItems.getInts(Tag.DataElementsSigned);
     }
 
     /**
@@ -102,21 +75,21 @@ public class MacParameters extends DicomModule {
     }
 
     /**
-     * Sets the mac algorithm.
+     * Gets the mac calculation transfer syntax uid.
      *
-     * @param algorithm the algorithm.
+     * @return the mac calculation transfer syntax uid.
      */
-    public void setMACAlgorithm(String algorithm) {
-        dcmItems.setString(Tag.MACAlgorithm, VR.CS, algorithm);
+    public String getMACCalculationTransferSyntaxUID() {
+        return dcmItems.getString(Tag.MACCalculationTransferSyntaxUID);
     }
 
     /**
-     * Gets the data elements signed.
+     * Gets the macid number.
      *
-     * @return the data elements signed.
+     * @return the macid number.
      */
-    public int[] getDataElementsSigned() {
-        return dcmItems.getInts(Tag.DataElementsSigned);
+    public int getMACIDNumber() {
+        return dcmItems.getInt(Tag.MACIDNumber, -1);
     }
 
     /**
@@ -126,6 +99,33 @@ public class MacParameters extends DicomModule {
      */
     public void setDataElementsSigned(int[] signedTags) {
         dcmItems.setInt(Tag.DataElementsSigned, VR.AT, signedTags);
+    }
+
+    /**
+     * Sets the mac algorithm.
+     *
+     * @param algorithm the algorithm.
+     */
+    public void setMACAlgorithm(String algorithm) {
+        dcmItems.setString(Tag.MACAlgorithm, VR.CS, algorithm);
+    }
+
+    /**
+     * Sets the mac calculation transfer syntax uid.
+     *
+     * @param transferSyntaxUID the transfer syntax uid.
+     */
+    public void setMACCalculationTransferSyntaxUID(String transferSyntaxUID) {
+        dcmItems.setString(Tag.MACCalculationTransferSyntaxUID, VR.UI, transferSyntaxUID);
+    }
+
+    /**
+     * Sets the macid number.
+     *
+     * @param macId the mac id.
+     */
+    public void setMACIDNumber(int macId) {
+        dcmItems.setInt(Tag.MACIDNumber, VR.US, macId);
     }
 
 }

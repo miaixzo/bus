@@ -58,20 +58,6 @@ import org.miaixz.bus.core.lang.Normal;
 public @interface Visible {
 
     /**
-     * Defines the scope of data visibility.
-     * <p>
-     * Common values might include:
-     * <ul>
-     * <li>{@code TENANT}: Visible only within the current tenant.</li>
-     * <li>{@code DEPT}: Visible only within the current department (and sub-departments).</li>
-     * <li>{@code SELF}: Visible only to the creator/owner.</li>
-     * </ul>
-     *
-     * @return the visibility scope(s) required.
-     */
-    String[] value() default {};
-
-    /**
      * Specifies the table alias used in the SQL statement.
      * <p>
      * This is crucial for SQL parsing when joins are involved. For example, if the SQL is
@@ -89,5 +75,19 @@ public @interface Visible {
      * @return true if visibility checks should be skipped.
      */
     boolean ignore() default false;
+
+    /**
+     * Defines the scope of data visibility.
+     * <p>
+     * Common values might include:
+     * <ul>
+     * <li>{@code TENANT}: Visible only within the current tenant.</li>
+     * <li>{@code DEPT}: Visible only within the current department (and sub-departments).</li>
+     * <li>{@code SELF}: Visible only to the creator/owner.</li>
+     * </ul>
+     *
+     * @return the visibility scope(s) required.
+     */
+    String[] value() default {};
 
 }

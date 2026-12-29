@@ -27,6 +27,15 @@ package org.miaixz.bus.cortex.magic.runtime;
 public interface CortexLifecycle {
 
     /**
+     * Returns whether the runtime component is running.
+     *
+     * @return {@code true} when running
+     */
+    default boolean isRunning() {
+        return true;
+    }
+
+    /**
      * Starts the runtime component.
      */
     default void start() {
@@ -36,15 +45,6 @@ public interface CortexLifecycle {
      * Stops the runtime component.
      */
     default void stop() {
-    }
-
-    /**
-     * Returns whether the runtime component is running.
-     *
-     * @return {@code true} when running
-     */
-    default boolean isRunning() {
-        return true;
     }
 
 }

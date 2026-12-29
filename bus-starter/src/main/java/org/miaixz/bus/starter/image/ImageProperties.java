@@ -132,6 +132,15 @@ public class ImageProperties {
         }
 
         /**
+         * Exposes the DICOM application entity title used for association negotiation.
+         *
+         * @return application entity title
+         */
+        public String getAeTitle() {
+            return aeTitle;
+        }
+
+        /**
          * Exposes the remote DICOM peer host name or address.
          *
          * @return node host
@@ -150,15 +159,6 @@ public class ImageProperties {
         }
 
         /**
-         * Exposes the DICOM application entity title used for association negotiation.
-         *
-         * @return application entity title
-         */
-        public String getAeTitle() {
-            return aeTitle;
-        }
-
-        /**
          * Returns the configured DICOM service-object pair class names.
          *
          * @return SOP classes resource
@@ -168,21 +168,21 @@ public class ImageProperties {
         }
 
         /**
-         * Returns the configured DICOM service-object pair class UIDs.
-         *
-         * @return SOP class UID resource
-         */
-        public String getSopClassesUID() {
-            return sopClassesUID;
-        }
-
-        /**
          * Returns the configured transfer syntaxes for the service-object pair classes.
          *
          * @return SOP transfer capabilities resource
          */
         public String getSopClassesTCS() {
             return sopClassesTCS;
+        }
+
+        /**
+         * Returns the configured DICOM service-object pair class UIDs.
+         *
+         * @return SOP class UID resource
+         */
+        public String getSopClassesUID() {
+            return sopClassesUID;
         }
 
     }

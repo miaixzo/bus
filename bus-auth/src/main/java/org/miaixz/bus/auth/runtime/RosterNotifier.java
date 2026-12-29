@@ -96,46 +96,12 @@ final class RosterNotifier {
     }
 
     /**
-     * Queues one committed revision while the Roster commit gate is held.
-     *
-     * @param revision committed revision
+     * Permanently disables notification delivery and clears queued callbacks.
      */
-    synchronized void enqueueCommitted(final Roster.Revision revision) {
-        latestCommitted = Assert.notNull(revision, "Committed Roster revision must not be null");
-        enqueue(listener -> listener.committed(revision));
-    }
-
-    /**
-     * Queues and schedules one rejected Blueprint report.
-     *
-     * @param report rejected validation report
-     */
-    void rejected(final Roster.Report report) {
-        synchronized (this) {
-            enqueue(listener -> listener.rejected(report));
-        }
-        dispatch();
-    }
-
-    /**
-     * Adds one callback to the bounded queue.
-     *
-     * @param notification callback to enqueue
-     */
-    private void enqueue(final ConsumerX<RosterListener> notification) {
-        if (!closed && !listeners.isEmpty()) {
-            if (pending.size() == Normal._256) {
-                pending.poll();
-                dropped++;
-                Logger.warn(
-                        false,
-                        "Auth",
-                        "Roster notification queue overflow: dropped={}, capacity={}",
-                        dropped,
-                        Normal._256);
-            }
-            pending.add(Assert.notNull(notification, "Roster notification must not be null"));
-        }
+    synchronized void close() {
+        closed = true;
+        pending.clear();
+        Logger.debug(false, "Auth", "Roster notifier closed: listeners={}", listeners.size());
     }
 
     /**
@@ -175,20 +141,45 @@ final class RosterNotifier {
     }
 
     /**
-     * Drains pending callbacks in order until the queue becomes empty.
+     * Queues one committed revision while the Roster commit gate is held.
+     *
+     * @param revision committed revision
      */
-    private void drain() {
-        while (true) {
-            deliverOverflow();
-            final ConsumerX<RosterListener> notification;
-            synchronized (this) {
-                notification = pending.poll();
-                if (notification == null) {
-                    dispatching = false;
-                    return;
-                }
+    synchronized void enqueueCommitted(final Roster.Revision revision) {
+        latestCommitted = Assert.notNull(revision, "Committed Roster revision must not be null");
+        enqueue(listener -> listener.committed(revision));
+    }
+
+    /**
+     * Queues and schedules one rejected Blueprint report.
+     *
+     * @param report rejected validation report
+     */
+    void rejected(final Roster.Report report) {
+        synchronized (this) {
+            enqueue(listener -> listener.rejected(report));
+        }
+        dispatch();
+    }
+
+    /**
+     * Delivers one callback to every listener without propagating listener failures.
+     *
+     * @param notification callback
+     */
+    private void deliver(final ConsumerX<RosterListener> notification) {
+        for (RosterListener listener : listeners) {
+            try {
+                FunctionKit.acceptUnwrapped(notification, listener);
+            } catch (RuntimeException cause) {
+                Logger.warn(
+                        false,
+                        "Auth",
+                        cause,
+                        "Roster listener failed: listener={}, exception={}",
+                        listener.getClass().getName(),
+                        cause.getClass().getSimpleName());
             }
-            deliver(notification);
         }
     }
 
@@ -228,33 +219,42 @@ final class RosterNotifier {
     }
 
     /**
-     * Delivers one callback to every listener without propagating listener failures.
-     *
-     * @param notification callback
+     * Drains pending callbacks in order until the queue becomes empty.
      */
-    private void deliver(final ConsumerX<RosterListener> notification) {
-        for (RosterListener listener : listeners) {
-            try {
-                FunctionKit.acceptUnwrapped(notification, listener);
-            } catch (RuntimeException cause) {
-                Logger.warn(
-                        false,
-                        "Auth",
-                        cause,
-                        "Roster listener failed: listener={}, exception={}",
-                        listener.getClass().getName(),
-                        cause.getClass().getSimpleName());
+    private void drain() {
+        while (true) {
+            deliverOverflow();
+            final ConsumerX<RosterListener> notification;
+            synchronized (this) {
+                notification = pending.poll();
+                if (notification == null) {
+                    dispatching = false;
+                    return;
+                }
             }
+            deliver(notification);
         }
     }
 
     /**
-     * Permanently disables notification delivery and clears queued callbacks.
+     * Adds one callback to the bounded queue.
+     *
+     * @param notification callback to enqueue
      */
-    synchronized void close() {
-        closed = true;
-        pending.clear();
-        Logger.debug(false, "Auth", "Roster notifier closed: listeners={}", listeners.size());
+    private void enqueue(final ConsumerX<RosterListener> notification) {
+        if (!closed && !listeners.isEmpty()) {
+            if (pending.size() == Normal._256) {
+                pending.poll();
+                dropped++;
+                Logger.warn(
+                        false,
+                        "Auth",
+                        "Roster notification queue overflow: dropped={}, capacity={}",
+                        dropped,
+                        Normal._256);
+            }
+            pending.add(Assert.notNull(notification, "Roster notification must not be null"));
+        }
     }
 
 }

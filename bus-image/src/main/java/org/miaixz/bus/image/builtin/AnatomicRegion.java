@@ -2110,72 +2110,15 @@ public class AnatomicRegion {
     }
 
     /**
-     * Creates the standard category map.
+     * Adds the code.
      *
-     * @return the standard category map.
-     */
-    private static Map<CategoryBuilder, List<Code>> createCategoryMap() {
-        Map<CategoryBuilder, List<Code>> map = new LinkedHashMap<>();
-        map.put(Category.SURFACE, filterByCodeValues(SURFACE_REGION_CODES));
-        map.put(Category.ALL_REGIONS, allRegionCodes());
-        map.put(Category.COMMON, filterByCodeValues(COMMON_REGION_CODES));
-        map.put(Category.ENDOSCOPY, filterByCodeValues(ENDOSCOPIC_REGION_CODES));
-        return Collections.unmodifiableMap(map);
-    }
-
-    /**
-     * Returns all region codes currently registered by legacy body part keys.
-     *
-     * @return all region codes.
-     */
-    private static List<Code> allRegionCodes() {
-        return BODY_PART_EXAMINED.values().stream().distinct().toList();
-    }
-
-    /**
-     * Filters region codes by DICOM code value.
-     *
-     * @param codeValues the code values.
-     * @return the matching region codes.
-     */
-    private static List<Code> filterByCodeValues(Set<String> codeValues) {
-        return allRegionCodes().stream().filter(code -> codeValues.contains(code.getCodeValue())).toList();
-    }
-
-    /**
-     * Validates a DICOM VR.CS context identifier.
-     *
-     * @param identifier the context identifier.
-     */
-    private static void validateIdentifier(String identifier) {
-        if (identifier.length() > MAX_IDENTIFIER_LENGTH || !identifier.matches(VR_CS_PATTERN)) {
-            throw new IllegalArgumentException("Identifier must be a valid DICOM VR.CS value");
-        }
-    }
-
-    /**
-     * Normalizes a body part examined value for legacy lookup.
-     *
-     * @param bodyPartExamined the body part examined value.
-     * @return the normalized body part examined value.
-     */
-    private static String normalizeBodyPartExamined(String bodyPartExamined) {
-        if (bodyPartExamined == null) {
-            return null;
-        }
-        String value = bodyPartExamined.trim();
-        return value.isEmpty() ? null : StringKit.toUpperCase(value);
-    }
-
-    /**
-     * Executes the code of operation.
-     *
+     * @param code             the code.
      * @param bodyPartExamined the body part examined.
      * @return the operation result.
      */
-    public static Code codeOf(String bodyPartExamined) {
+    public static Code addCode(Code code, String bodyPartExamined) {
         String normalized = normalizeBodyPartExamined(bodyPartExamined);
-        return normalized == null ? null : BODY_PART_EXAMINED.get(normalized);
+        return normalized == null ? null : BODY_PART_EXAMINED.put(normalized, code);
     }
 
     /**
@@ -2193,20 +2136,96 @@ public class AnatomicRegion {
     }
 
     /**
-     * Reads the region.
+     * Finds a category referenced by a DICOM code.
      *
-     * @param attributes the attributes.
+     * @param code the DICOM code.
+     * @return the matching category.
+     */
+    public static Optional<CategoryBuilder> categoryOf(Code code) {
+        if (code == null) {
+            return Optional.empty();
+        }
+        Optional<ExtendedCategory> extended = getExtendedCategory(code.getContextGroupExtensionCreatorUID());
+        if (extended.isPresent()) {
+            return Optional.of(extended.get());
+        }
+        return getCategoryFromContextUID(code.getContextUID());
+    }
+
+    /**
+     * Executes the code of operation.
+     *
+     * @param bodyPartExamined the body part examined.
      * @return the operation result.
      */
-    public static Code readRegion(Attributes attributes) {
-        if (attributes == null) {
-            return null;
+    public static Code codeOf(String bodyPartExamined) {
+        String normalized = normalizeBodyPartExamined(bodyPartExamined);
+        return normalized == null ? null : BODY_PART_EXAMINED.get(normalized);
+    }
+
+    /**
+     * Finds a category by context UID.
+     *
+     * @param contextUID the context UID.
+     * @return the matching category.
+     */
+    public static Optional<CategoryBuilder> getCategoryFromContextUID(String contextUID) {
+        if (contextUID == null) {
+            return Optional.empty();
         }
-        Attributes item = attributes.getNestedDataset(Tag.AnatomicRegionSequence);
-        if (item != null) {
-            return new Code(item);
+        Optional<Category> standard = Category.fromContextUID(contextUID);
+        if (standard.isPresent()) {
+            return Optional.of(standard.get());
         }
-        return codeOf(attributes.getString(Tag.BodyPartExamined));
+        return EXTENSION_CATEGORIES.get().keySet().stream()
+                .filter(category -> Objects.equals(category.getContextUID(), contextUID)).findFirst();
+    }
+
+    /**
+     * Returns the region codes for a category.
+     *
+     * @param category the category.
+     * @return the region codes.
+     */
+    public static List<Code> getCategoryItems(CategoryBuilder category) {
+        if (category == null) {
+            return List.of();
+        }
+        List<Code> items = STANDARD_CATEGORIES.get(category);
+        if (items == null) {
+            items = EXTENSION_CATEGORIES.get().get(category);
+        }
+        return items == null ? List.of() : items;
+    }
+
+    /**
+     * Returns the standard and registered anatomic categories.
+     *
+     * @return the category map.
+     */
+    public static Map<CategoryBuilder, List<Code>> getCategoryMap() {
+        Map<CategoryBuilder, List<Code>> extensions = EXTENSION_CATEGORIES.get();
+        if (extensions.isEmpty()) {
+            return STANDARD_CATEGORIES;
+        }
+        Map<CategoryBuilder, List<Code>> merged = new LinkedHashMap<>(STANDARD_CATEGORIES);
+        merged.putAll(extensions);
+        return Collections.unmodifiableMap(merged);
+    }
+
+    /**
+     * Finds an extended category by extension creator UID.
+     *
+     * @param extensionCreatorUID the extension creator UID.
+     * @return the matching extended category.
+     */
+    public static Optional<ExtendedCategory> getExtendedCategory(String extensionCreatorUID) {
+        if (extensionCreatorUID == null || extensionCreatorUID.isBlank()) {
+            return Optional.empty();
+        }
+        return EXTENSION_CATEGORIES.get().keySet().stream().filter(ExtendedCategory.class::isInstance)
+                .map(ExtendedCategory.class::cast)
+                .filter(category -> Objects.equals(category.getExtensionCreatorUID(), extensionCreatorUID)).findFirst();
     }
 
     /**
@@ -2231,142 +2250,20 @@ public class AnatomicRegion {
     }
 
     /**
-     * Writes the region.
+     * Reads the region.
      *
      * @param attributes the attributes.
-     * @param region     the region.
-     * @param modifiers  the modifiers.
+     * @return the operation result.
      */
-    public static void writeRegion(Attributes attributes, Code region, Code... modifiers) {
-        writeRegion(attributes, null, region, modifiers);
-    }
-
-    /**
-     * Writes the region with category context.
-     *
-     * @param attributes the attributes.
-     * @param category   the category.
-     * @param region     the region.
-     * @param modifiers  the modifiers.
-     */
-    public static void writeRegion(Attributes attributes, CategoryBuilder category, Code region, Code... modifiers) {
-        if (attributes == null || region == null) {
-            return;
+    public static Code readRegion(Attributes attributes) {
+        if (attributes == null) {
+            return null;
         }
-        Attributes item = region.toItem();
-        writeRegionContext(item, category);
-        List<Code> modifierList = modifiers == null ? List.of()
-                : Arrays.stream(modifiers).filter(code -> code != null).toList();
-        if (!modifierList.isEmpty()) {
-            Sequence sequence = item.newSequence(Tag.AnatomicRegionModifierSequence, modifierList.size());
-            modifierList.forEach(modifier -> sequence.add(modifier.toItem()));
+        Attributes item = attributes.getNestedDataset(Tag.AnatomicRegionSequence);
+        if (item != null) {
+            return new Code(item);
         }
-        attributes.newSequence(Tag.AnatomicRegionSequence, 1).add(item);
-
-        String legacyBodyPart = bodyPartOf(region);
-        if (legacyBodyPart != null) {
-            attributes.setString(Tag.BodyPartExamined, VR.CS, legacyBodyPart);
-        }
-    }
-
-    /**
-     * Writes category context attributes.
-     *
-     * @param item     the item.
-     * @param category the category.
-     */
-    private static void writeRegionContext(Attributes item, CategoryBuilder category) {
-        if (item == null || category == null) {
-            return;
-        }
-        item.setString(Tag.ContextUID, VR.UI, category.getContextUID());
-        item.setString(Tag.ContextIdentifier, VR.CS, category.getIdentifier());
-        if (category instanceof ExtendedCategory extended) {
-            item.setString(Tag.ContextGroupExtensionFlag, VR.CS, "Y");
-            item.setString(Tag.ContextGroupExtensionCreatorUID, VR.UI, extended.getExtensionCreatorUID());
-        }
-    }
-
-    /**
-     * Returns the standard and registered anatomic categories.
-     *
-     * @return the category map.
-     */
-    public static Map<CategoryBuilder, List<Code>> getCategoryMap() {
-        Map<CategoryBuilder, List<Code>> extensions = EXTENSION_CATEGORIES.get();
-        if (extensions.isEmpty()) {
-            return STANDARD_CATEGORIES;
-        }
-        Map<CategoryBuilder, List<Code>> merged = new LinkedHashMap<>(STANDARD_CATEGORIES);
-        merged.putAll(extensions);
-        return Collections.unmodifiableMap(merged);
-    }
-
-    /**
-     * Returns the region codes for a category.
-     *
-     * @param category the category.
-     * @return the region codes.
-     */
-    public static List<Code> getCategoryItems(CategoryBuilder category) {
-        if (category == null) {
-            return List.of();
-        }
-        List<Code> items = STANDARD_CATEGORIES.get(category);
-        if (items == null) {
-            items = EXTENSION_CATEGORIES.get().get(category);
-        }
-        return items == null ? List.of() : items;
-    }
-
-    /**
-     * Finds a category by context UID.
-     *
-     * @param contextUID the context UID.
-     * @return the matching category.
-     */
-    public static Optional<CategoryBuilder> getCategoryFromContextUID(String contextUID) {
-        if (contextUID == null) {
-            return Optional.empty();
-        }
-        Optional<Category> standard = Category.fromContextUID(contextUID);
-        if (standard.isPresent()) {
-            return Optional.of(standard.get());
-        }
-        return EXTENSION_CATEGORIES.get().keySet().stream()
-                .filter(category -> Objects.equals(category.getContextUID(), contextUID)).findFirst();
-    }
-
-    /**
-     * Finds an extended category by extension creator UID.
-     *
-     * @param extensionCreatorUID the extension creator UID.
-     * @return the matching extended category.
-     */
-    public static Optional<ExtendedCategory> getExtendedCategory(String extensionCreatorUID) {
-        if (extensionCreatorUID == null || extensionCreatorUID.isBlank()) {
-            return Optional.empty();
-        }
-        return EXTENSION_CATEGORIES.get().keySet().stream().filter(ExtendedCategory.class::isInstance)
-                .map(ExtendedCategory.class::cast)
-                .filter(category -> Objects.equals(category.getExtensionCreatorUID(), extensionCreatorUID)).findFirst();
-    }
-
-    /**
-     * Finds a category referenced by a DICOM code.
-     *
-     * @param code the DICOM code.
-     * @return the matching category.
-     */
-    public static Optional<CategoryBuilder> categoryOf(Code code) {
-        if (code == null) {
-            return Optional.empty();
-        }
-        Optional<ExtendedCategory> extended = getExtendedCategory(code.getContextGroupExtensionCreatorUID());
-        if (extended.isPresent()) {
-            return Optional.of(extended.get());
-        }
-        return getCategoryFromContextUID(code.getContextUID());
+        return codeOf(attributes.getString(Tag.BodyPartExamined));
     }
 
     /**
@@ -2392,6 +2289,17 @@ public class AnatomicRegion {
             updated.put(category, copy);
             return Collections.unmodifiableMap(updated);
         });
+    }
+
+    /**
+     * Removes the code.
+     *
+     * @param bodyPartExamined the body part examined.
+     * @return the operation result.
+     */
+    public static Code removeCode(String bodyPartExamined) {
+        String normalized = normalizeBodyPartExamined(bodyPartExamined);
+        return normalized == null ? null : BODY_PART_EXAMINED.remove(normalized);
     }
 
     /**
@@ -2439,26 +2347,118 @@ public class AnatomicRegion {
     }
 
     /**
-     * Adds the code.
+     * Writes the region.
      *
-     * @param code             the code.
-     * @param bodyPartExamined the body part examined.
-     * @return the operation result.
+     * @param attributes the attributes.
+     * @param region     the region.
+     * @param modifiers  the modifiers.
      */
-    public static Code addCode(Code code, String bodyPartExamined) {
-        String normalized = normalizeBodyPartExamined(bodyPartExamined);
-        return normalized == null ? null : BODY_PART_EXAMINED.put(normalized, code);
+    public static void writeRegion(Attributes attributes, Code region, Code... modifiers) {
+        writeRegion(attributes, null, region, modifiers);
     }
 
     /**
-     * Removes the code.
+     * Writes the region with category context.
      *
-     * @param bodyPartExamined the body part examined.
-     * @return the operation result.
+     * @param attributes the attributes.
+     * @param category   the category.
+     * @param region     the region.
+     * @param modifiers  the modifiers.
      */
-    public static Code removeCode(String bodyPartExamined) {
-        String normalized = normalizeBodyPartExamined(bodyPartExamined);
-        return normalized == null ? null : BODY_PART_EXAMINED.remove(normalized);
+    public static void writeRegion(Attributes attributes, CategoryBuilder category, Code region, Code... modifiers) {
+        if (attributes == null || region == null) {
+            return;
+        }
+        Attributes item = region.toItem();
+        writeRegionContext(item, category);
+        List<Code> modifierList = modifiers == null ? List.of()
+                : Arrays.stream(modifiers).filter(code -> code != null).toList();
+        if (!modifierList.isEmpty()) {
+            Sequence sequence = item.newSequence(Tag.AnatomicRegionModifierSequence, modifierList.size());
+            modifierList.forEach(modifier -> sequence.add(modifier.toItem()));
+        }
+        attributes.newSequence(Tag.AnatomicRegionSequence, 1).add(item);
+
+        String legacyBodyPart = bodyPartOf(region);
+        if (legacyBodyPart != null) {
+            attributes.setString(Tag.BodyPartExamined, VR.CS, legacyBodyPart);
+        }
+    }
+
+    /**
+     * Returns all region codes currently registered by legacy body part keys.
+     *
+     * @return all region codes.
+     */
+    private static List<Code> allRegionCodes() {
+        return BODY_PART_EXAMINED.values().stream().distinct().toList();
+    }
+
+    /**
+     * Creates the standard category map.
+     *
+     * @return the standard category map.
+     */
+    private static Map<CategoryBuilder, List<Code>> createCategoryMap() {
+        Map<CategoryBuilder, List<Code>> map = new LinkedHashMap<>();
+        map.put(Category.SURFACE, filterByCodeValues(SURFACE_REGION_CODES));
+        map.put(Category.ALL_REGIONS, allRegionCodes());
+        map.put(Category.COMMON, filterByCodeValues(COMMON_REGION_CODES));
+        map.put(Category.ENDOSCOPY, filterByCodeValues(ENDOSCOPIC_REGION_CODES));
+        return Collections.unmodifiableMap(map);
+    }
+
+    /**
+     * Filters region codes by DICOM code value.
+     *
+     * @param codeValues the code values.
+     * @return the matching region codes.
+     */
+    private static List<Code> filterByCodeValues(Set<String> codeValues) {
+        return allRegionCodes().stream().filter(code -> codeValues.contains(code.getCodeValue())).toList();
+    }
+
+    /**
+     * Normalizes a body part examined value for legacy lookup.
+     *
+     * @param bodyPartExamined the body part examined value.
+     * @return the normalized body part examined value.
+     */
+    private static String normalizeBodyPartExamined(String bodyPartExamined) {
+        if (bodyPartExamined == null) {
+            return null;
+        }
+        String value = bodyPartExamined.trim();
+        return value.isEmpty() ? null : StringKit.toUpperCase(value);
+    }
+
+    /**
+     * Validates a DICOM VR.CS context identifier.
+     *
+     * @param identifier the context identifier.
+     */
+    private static void validateIdentifier(String identifier) {
+        if (identifier.length() > MAX_IDENTIFIER_LENGTH || !identifier.matches(VR_CS_PATTERN)) {
+            throw new IllegalArgumentException("Identifier must be a valid DICOM VR.CS value");
+        }
+    }
+
+    /**
+     * Writes category context attributes.
+     *
+     * @param item     the item.
+     * @param category the category.
+     */
+    private static void writeRegionContext(Attributes item, CategoryBuilder category) {
+        if (item == null || category == null) {
+            return;
+        }
+        item.setString(Tag.ContextUID, VR.UI, category.getContextUID());
+        item.setString(Tag.ContextIdentifier, VR.CS, category.getIdentifier());
+        if (category instanceof ExtendedCategory extended) {
+            item.setString(Tag.ContextGroupExtensionFlag, VR.CS, "Y");
+            item.setString(Tag.ContextGroupExtensionCreatorUID, VR.UI, extended.getExtensionCreatorUID());
+        }
     }
 
     /**
@@ -2521,29 +2521,6 @@ public class AnatomicRegion {
         }
 
         /**
-         * Creates the context UID lookup.
-         *
-         * @return the context UID lookup.
-         */
-        private static Map<String, Category> createUidLookup() {
-            Map<String, Category> map = new LinkedHashMap<>();
-            for (Category category : values()) {
-                map.put(category.getContextUID(), category);
-            }
-            return Collections.unmodifiableMap(map);
-        }
-
-        /**
-         * Finds a standard category by context UID.
-         *
-         * @param uid the context UID.
-         * @return the matching category.
-         */
-        public static Optional<Category> fromContextUID(String uid) {
-            return Optional.ofNullable(UID_LOOKUP.get(uid));
-        }
-
-        /**
          * Returns the DICOM context UID for the category.
          *
          * @return the DICOM context UID.
@@ -2574,6 +2551,26 @@ public class AnatomicRegion {
         }
 
         /**
+         * Returns the string representation.
+         *
+         * @return the string representation.
+         */
+        @Override
+        public String toString() {
+            return getTitle();
+        }
+
+        /**
+         * Finds a standard category by context UID.
+         *
+         * @param uid the context UID.
+         * @return the matching category.
+         */
+        public static Optional<Category> fromContextUID(String uid) {
+            return Optional.ofNullable(UID_LOOKUP.get(uid));
+        }
+
+        /**
          * Returns the display title for the requested locale.
          *
          * @param locale the requested locale.
@@ -2584,13 +2581,16 @@ public class AnatomicRegion {
         }
 
         /**
-         * Returns the string representation.
+         * Creates the context UID lookup.
          *
-         * @return the string representation.
+         * @return the context UID lookup.
          */
-        @Override
-        public String toString() {
-            return getTitle();
+        private static Map<String, Category> createUidLookup() {
+            Map<String, Category> map = new LinkedHashMap<>();
+            for (Category category : values()) {
+                map.put(category.getContextUID(), category);
+            }
+            return Collections.unmodifiableMap(map);
         }
 
     }
@@ -2658,6 +2658,17 @@ public class AnatomicRegion {
         }
 
         /**
+         * Compares this category with another object for equality.
+         *
+         * @param object the object.
+         * @return true if the categories have the same context UID.
+         */
+        @Override
+        public boolean equals(Object object) {
+            return object instanceof OtherCategory other && Objects.equals(contextUID, other.contextUID);
+        }
+
+        /**
          * Returns the DICOM context UID for the category.
          *
          * @return the DICOM context UID.
@@ -2688,27 +2699,6 @@ public class AnatomicRegion {
         }
 
         /**
-         * Returns the string representation.
-         *
-         * @return the string representation.
-         */
-        @Override
-        public String toString() {
-            return getTitle();
-        }
-
-        /**
-         * Compares this category with another object for equality.
-         *
-         * @param object the object.
-         * @return true if the categories have the same context UID.
-         */
-        @Override
-        public boolean equals(Object object) {
-            return object instanceof OtherCategory other && Objects.equals(contextUID, other.contextUID);
-        }
-
-        /**
          * Returns the hash code.
          *
          * @return the hash code.
@@ -2716,6 +2706,16 @@ public class AnatomicRegion {
         @Override
         public int hashCode() {
             return Objects.hashCode(contextUID);
+        }
+
+        /**
+         * Returns the string representation.
+         *
+         * @return the string representation.
+         */
+        @Override
+        public String toString() {
+            return getTitle();
         }
 
     }
@@ -2755,6 +2755,18 @@ public class AnatomicRegion {
         }
 
         /**
+         * Compares this category with another object for equality.
+         *
+         * @param object the object.
+         * @return true if the base category and extension creator UID are equal.
+         */
+        @Override
+        public boolean equals(Object object) {
+            return object instanceof ExtendedCategory other && baseCategory == other.baseCategory
+                    && Objects.equals(extensionCreatorUID, other.extensionCreatorUID);
+        }
+
+        /**
          * Returns the DICOM context UID for the category.
          *
          * @return the DICOM context UID.
@@ -2785,6 +2797,26 @@ public class AnatomicRegion {
         }
 
         /**
+         * Returns the hash code.
+         *
+         * @return the hash code.
+         */
+        @Override
+        public int hashCode() {
+            return Objects.hash(baseCategory, extensionCreatorUID);
+        }
+
+        /**
+         * Returns the string representation.
+         *
+         * @return the string representation.
+         */
+        @Override
+        public String toString() {
+            return getTitle();
+        }
+
+        /**
          * Returns the standard category extended by this category.
          *
          * @return the standard category.
@@ -2800,38 +2832,6 @@ public class AnatomicRegion {
          */
         public String getExtensionCreatorUID() {
             return extensionCreatorUID;
-        }
-
-        /**
-         * Returns the string representation.
-         *
-         * @return the string representation.
-         */
-        @Override
-        public String toString() {
-            return getTitle();
-        }
-
-        /**
-         * Compares this category with another object for equality.
-         *
-         * @param object the object.
-         * @return true if the base category and extension creator UID are equal.
-         */
-        @Override
-        public boolean equals(Object object) {
-            return object instanceof ExtendedCategory other && baseCategory == other.baseCategory
-                    && Objects.equals(extensionCreatorUID, other.extensionCreatorUID);
-        }
-
-        /**
-         * Returns the hash code.
-         *
-         * @return the hash code.
-         */
-        @Override
-        public int hashCode() {
-            return Objects.hash(baseCategory, extensionCreatorUID);
         }
 
     }

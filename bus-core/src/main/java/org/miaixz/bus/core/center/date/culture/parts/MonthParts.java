@@ -55,15 +55,6 @@ public abstract class MonthParts extends YearParts {
     }
 
     /**
-     * Gets the month of the year.
-     *
-     * @return the month of the year (1-12, depending on the calendar system)
-     */
-    public int getMonth() {
-        return month;
-    }
-
-    /**
      * Gets the index used for chronological comparisons.
      *
      * @return comparison index
@@ -71,6 +62,15 @@ public abstract class MonthParts extends YearParts {
     @Override
     protected long getCompareIndex() {
         return super.getCompareIndex() + (month > 0 ? month * 2L : 1 - month * 2L) * 100;
+    }
+
+    /**
+     * Gets the month of the year.
+     *
+     * @return the month of the year (1-12, depending on the calendar system)
+     */
+    public int getMonth() {
+        return month;
     }
 
 }

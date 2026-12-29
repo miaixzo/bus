@@ -57,27 +57,6 @@ public record Control(String controlType, boolean criticality, Optional<byte[]> 
     }
 
     /**
-     * Clones the value contained by an optional OCTET STRING.
-     *
-     * @param source source optional value
-     * @return independently owned optional value
-     */
-    private static Optional<byte[]> copy(final Optional<byte[]> source) {
-        return source.isEmpty() ? Optional.empty() : Optional.of(source.getOrThrow().clone());
-    }
-
-    /**
-     * Validates the RFC 4512 numeric-OID form required by LDAPOID fields.
-     *
-     * @param value numeric object identifier
-     * @throws IllegalArgumentException if the value is null, blank, or malformed
-     */
-    static void requireNumericOid(final String value) {
-        Assert.notBlank(value, "LDAP numeric object identifier must not be blank");
-        Assert.isTrue(NUMERIC_OID.matcher(value).matches(), "LDAP value must be a numeric object identifier");
-    }
-
-    /**
      * Returns a separately owned optional control value.
      *
      * @return empty option or a new copy of the control-value octets
@@ -125,6 +104,27 @@ public record Control(String controlType, boolean criticality, Optional<byte[]> 
     public String toString() {
         return "Control[controlType=" + controlType + ", criticality=" + criticality + ", controlValuePresent="
                 + !controlValue.isEmpty() + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Validates the RFC 4512 numeric-OID form required by LDAPOID fields.
+     *
+     * @param value numeric object identifier
+     * @throws IllegalArgumentException if the value is null, blank, or malformed
+     */
+    static void requireNumericOid(final String value) {
+        Assert.notBlank(value, "LDAP numeric object identifier must not be blank");
+        Assert.isTrue(NUMERIC_OID.matcher(value).matches(), "LDAP value must be a numeric object identifier");
+    }
+
+    /**
+     * Clones the value contained by an optional OCTET STRING.
+     *
+     * @param source source optional value
+     * @return independently owned optional value
+     */
+    private static Optional<byte[]> copy(final Optional<byte[]> source) {
+        return source.isEmpty() ? Optional.empty() : Optional.of(source.getOrThrow().clone());
     }
 
 }

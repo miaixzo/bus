@@ -85,71 +85,86 @@ public enum InterpolationSpace {
     private static final double GAMMA_INVERSE_THRESHOLD = 0.0404482362771076;
 
     /**
-     * Linearly interpolates two floating-point values.
+     * CIE L*a*b* (D65) to sRGB components in {@code [0, 1]}. An out-of-gamut color is shifted by its most negative
+     * channel before gamma so its hue survives, then clamped.
      *
-     * @param a start value
-     * @param b end value
-     * @param t interpolation fraction
-     * @return interpolated value
+     * @param l CIE lightness component from zero to one hundred
+     * @param a CIE a* color component
+     * @param b blue sRGB component in the unit interval
+     * @return sRGB components in red, green and blue order, clamped to the unit interval
      */
-    private static float lerp(float a, float b, float t) {
-        return a + (b - a) * t;
+    public static double[] labToRgb(double l, double a, double b) {
+        double fy = (l + 16.0) / 116.0;
+        double fx = fy + a / 500.0;
+        double fz = fy - b / 200.0;
+        double x = D65_X * labInverse(fx);
+        double y = D65_Y * labInverse(fy);
+        double z = D65_Z * labInverse(fz);
+        double r = 3.2406 * x - 1.5372 * y - 0.4986 * z;
+        double g = -0.9689 * x + 1.8758 * y + 0.0415 * z;
+        double bl = 0.0557 * x - 0.2040 * y + 1.0570 * z;
+        double min = Math.min(r, Math.min(g, bl));
+        if (min < 0) {
+            r -= min;
+            g -= min;
+            bl -= min;
+        }
+        return new double[] { clamp01(gamma(r)), clamp01(gamma(g)), clamp01(gamma(bl)) };
     }
 
     /**
-     * Blends two colors in hue, saturation, and brightness space using the shortest hue arc.
+     * Color at fraction {@code t} between {@code from} (0) and {@code to} (1), opaque.
      *
-     * @param from start color
-     * @param to   end color
-     * @param t    interpolation fraction
-     * @return blended opaque color
+     * @param from starting opaque color
+     * @param to   ending opaque color
+     * @param t    interpolation fraction from zero to one
+     * @return interpolated opaque color
      */
-    private static Rgba mixHsb(Rgba from, Rgba to, float t) {
-        float[] a = toHsb(from);
-        float[] b = toHsb(to);
-        // A gray has no hue: borrow the other end's so the ramp does not sweep the wheel.
-        if (a[1] == 0f) {
-            a[0] = b[0];
-        } else if (b[1] == 0f) {
-            b[0] = a[0];
+    public Rgba mix(Rgba from, Rgba to, double t) {
+        float f = (float) Math.max(0.0, Math.min(1.0, t));
+        switch (this) {
+            case HSL:
+                return mixHsb(from, to, f);
+
+            case LAB:
+                return mixLab(from, to, f);
+
+            default:
+                return new Rgba(lerp(from.red(), to.red(), f), lerp(from.green(), to.green(), f),
+                        lerp(from.blue(), to.blue(), f), 1f);
         }
-        float dh = b[0] - a[0];
-        if (dh > 0.5f) {
-            dh -= 1f;
-        } else if (dh < -0.5f) {
-            dh += 1f;
-        }
-        float h = a[0] + dh * t;
-        h -= (float) Math.floor(h);
-        return fromHsb(h, lerp(a[1], b[1], t), lerp(a[2], b[2], t));
     }
 
     /**
-     * Converts an RGB color to hue, saturation, and brightness components.
+     * sRGB components in {@code [0, 1]} to CIE L*a*b* (D65), as {@code {L, a, b}} with L in {@code
+     * [0, 100]}.
      *
-     * @param c source color
-     * @return HSB components in the order hue, saturation, brightness
+     * @param r red sRGB component in the unit interval
+     * @param g green sRGB component in the unit interval
+     * @param b blue sRGB component in the unit interval
+     * @return CIE L*a*b* components in L, a and b order
      */
-    private static float[] toHsb(Rgba c) {
-        float max = Math.max(c.red(), Math.max(c.green(), c.blue()));
-        float min = Math.min(c.red(), Math.min(c.green(), c.blue()));
-        float delta = max - min;
-        float s = max == 0f ? 0f : delta / max;
-        float h = 0f;
-        if (delta > 0f) {
-            if (max == c.red()) {
-                h = (c.green() - c.blue()) / delta;
-            } else if (max == c.green()) {
-                h = 2f + (c.blue() - c.red()) / delta;
-            } else {
-                h = 4f + (c.red() - c.green()) / delta;
-            }
-            h /= 6f;
-            if (h < 0f) {
-                h += 1f;
-            }
-        }
-        return new float[] { h, s, max };
+    public static double[] rgbToLab(double r, double g, double b) {
+        double lr = inverseGamma(r);
+        double lg = inverseGamma(g);
+        double lb = inverseGamma(b);
+        double x = (0.4123955889674142161 * lr + 0.3575834307637148171 * lg + 0.1804926473817015735 * lb);
+        double y = (0.2125862307855955516 * lr + 0.7151703037034108499 * lg + 0.07220049864333622685 * lb);
+        double z = (0.01929721549174694484 * lr + 0.1191838645808485318 * lg + 0.9504971251315797660 * lb);
+        double fx = labF(x / D65_X);
+        double fy = labF(y / D65_Y);
+        double fz = labF(z / D65_Z);
+        return new double[] { 116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz) };
+    }
+
+    /**
+     * Clamps a component to the normalized range.
+     *
+     * @param value component value
+     * @return value constrained to {@code [0, 1]}
+     */
+    private static double clamp01(double value) {
+        return Math.max(0.0, Math.min(1.0, value));
     }
 
     /**
@@ -189,80 +204,23 @@ public enum InterpolationSpace {
     }
 
     /**
-     * Blends two colors in CIE L*a*b* space.
+     * Encodes a linear RGB component with the sRGB transfer function.
      *
-     * @param from start color
-     * @param to   end color
-     * @param t    interpolation fraction
-     * @return blended opaque color
+     * @param value linear component
+     * @return gamma-encoded component
      */
-    private static Rgba mixLab(Rgba from, Rgba to, float t) {
-        double[] a = rgbToLab(from.red(), from.green(), from.blue());
-        double[] b = rgbToLab(to.red(), to.green(), to.blue());
-        double[] rgb = labToRgb(lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t));
-        return new Rgba((float) rgb[0], (float) rgb[1], (float) rgb[2], 1f);
+    private static double gamma(double value) {
+        return value <= GAMMA_THRESHOLD ? 12.92 * value : 1.055 * Math.pow(value, 1.0 / 2.4) - 0.055;
     }
 
     /**
-     * Linearly interpolates two double-precision values.
+     * Decodes an sRGB component to linear light.
      *
-     * @param a start value
-     * @param b end value
-     * @param t interpolation fraction
-     * @return interpolated value
+     * @param value gamma-encoded component
+     * @return linear component
      */
-    private static double lerp(double a, double b, float t) {
-        return a + (b - a) * t;
-    }
-
-    /**
-     * sRGB components in {@code [0, 1]} to CIE L*a*b* (D65), as {@code {L, a, b}} with L in {@code
-     * [0, 100]}.
-     *
-     * @param r red sRGB component in the unit interval
-     * @param g green sRGB component in the unit interval
-     * @param b blue sRGB component in the unit interval
-     * @return CIE L*a*b* components in L, a and b order
-     */
-    public static double[] rgbToLab(double r, double g, double b) {
-        double lr = inverseGamma(r);
-        double lg = inverseGamma(g);
-        double lb = inverseGamma(b);
-        double x = (0.4123955889674142161 * lr + 0.3575834307637148171 * lg + 0.1804926473817015735 * lb);
-        double y = (0.2125862307855955516 * lr + 0.7151703037034108499 * lg + 0.07220049864333622685 * lb);
-        double z = (0.01929721549174694484 * lr + 0.1191838645808485318 * lg + 0.9504971251315797660 * lb);
-        double fx = labF(x / D65_X);
-        double fy = labF(y / D65_Y);
-        double fz = labF(z / D65_Z);
-        return new double[] { 116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz) };
-    }
-
-    /**
-     * CIE L*a*b* (D65) to sRGB components in {@code [0, 1]}. An out-of-gamut color is shifted by its most negative
-     * channel before gamma so its hue survives, then clamped.
-     *
-     * @param l CIE lightness component from zero to one hundred
-     * @param a CIE a* color component
-     * @param b blue sRGB component in the unit interval
-     * @return sRGB components in red, green and blue order, clamped to the unit interval
-     */
-    public static double[] labToRgb(double l, double a, double b) {
-        double fy = (l + 16.0) / 116.0;
-        double fx = fy + a / 500.0;
-        double fz = fy - b / 200.0;
-        double x = D65_X * labInverse(fx);
-        double y = D65_Y * labInverse(fy);
-        double z = D65_Z * labInverse(fz);
-        double r = 3.2406 * x - 1.5372 * y - 0.4986 * z;
-        double g = -0.9689 * x + 1.8758 * y + 0.0415 * z;
-        double bl = 0.0557 * x - 0.2040 * y + 1.0570 * z;
-        double min = Math.min(r, Math.min(g, bl));
-        if (min < 0) {
-            r -= min;
-            g -= min;
-            bl -= min;
-        }
-        return new double[] { clamp01(gamma(r)), clamp01(gamma(g)), clamp01(gamma(bl)) };
+    private static double inverseGamma(double value) {
+        return value <= GAMMA_INVERSE_THRESHOLD ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
     }
 
     /**
@@ -286,56 +244,98 @@ public enum InterpolationSpace {
     }
 
     /**
-     * Encodes a linear RGB component with the sRGB transfer function.
+     * Linearly interpolates two floating-point values.
      *
-     * @param value linear component
-     * @return gamma-encoded component
+     * @param a start value
+     * @param b end value
+     * @param t interpolation fraction
+     * @return interpolated value
      */
-    private static double gamma(double value) {
-        return value <= GAMMA_THRESHOLD ? 12.92 * value : 1.055 * Math.pow(value, 1.0 / 2.4) - 0.055;
+    private static float lerp(float a, float b, float t) {
+        return a + (b - a) * t;
     }
 
     /**
-     * Decodes an sRGB component to linear light.
+     * Linearly interpolates two double-precision values.
      *
-     * @param value gamma-encoded component
-     * @return linear component
+     * @param a start value
+     * @param b end value
+     * @param t interpolation fraction
+     * @return interpolated value
      */
-    private static double inverseGamma(double value) {
-        return value <= GAMMA_INVERSE_THRESHOLD ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+    private static double lerp(double a, double b, float t) {
+        return a + (b - a) * t;
     }
 
     /**
-     * Clamps a component to the normalized range.
+     * Blends two colors in hue, saturation, and brightness space using the shortest hue arc.
      *
-     * @param value component value
-     * @return value constrained to {@code [0, 1]}
+     * @param from start color
+     * @param to   end color
+     * @param t    interpolation fraction
+     * @return blended opaque color
      */
-    private static double clamp01(double value) {
-        return Math.max(0.0, Math.min(1.0, value));
-    }
-
-    /**
-     * Color at fraction {@code t} between {@code from} (0) and {@code to} (1), opaque.
-     *
-     * @param from starting opaque color
-     * @param to   ending opaque color
-     * @param t    interpolation fraction from zero to one
-     * @return interpolated opaque color
-     */
-    public Rgba mix(Rgba from, Rgba to, double t) {
-        float f = (float) Math.max(0.0, Math.min(1.0, t));
-        switch (this) {
-            case HSL:
-                return mixHsb(from, to, f);
-
-            case LAB:
-                return mixLab(from, to, f);
-
-            default:
-                return new Rgba(lerp(from.red(), to.red(), f), lerp(from.green(), to.green(), f),
-                        lerp(from.blue(), to.blue(), f), 1f);
+    private static Rgba mixHsb(Rgba from, Rgba to, float t) {
+        float[] a = toHsb(from);
+        float[] b = toHsb(to);
+        // A gray has no hue: borrow the other end's so the ramp does not sweep the wheel.
+        if (a[1] == 0f) {
+            a[0] = b[0];
+        } else if (b[1] == 0f) {
+            b[0] = a[0];
         }
+        float dh = b[0] - a[0];
+        if (dh > 0.5f) {
+            dh -= 1f;
+        } else if (dh < -0.5f) {
+            dh += 1f;
+        }
+        float h = a[0] + dh * t;
+        h -= (float) Math.floor(h);
+        return fromHsb(h, lerp(a[1], b[1], t), lerp(a[2], b[2], t));
+    }
+
+    /**
+     * Blends two colors in CIE L*a*b* space.
+     *
+     * @param from start color
+     * @param to   end color
+     * @param t    interpolation fraction
+     * @return blended opaque color
+     */
+    private static Rgba mixLab(Rgba from, Rgba to, float t) {
+        double[] a = rgbToLab(from.red(), from.green(), from.blue());
+        double[] b = rgbToLab(to.red(), to.green(), to.blue());
+        double[] rgb = labToRgb(lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t));
+        return new Rgba((float) rgb[0], (float) rgb[1], (float) rgb[2], 1f);
+    }
+
+    /**
+     * Converts an RGB color to hue, saturation, and brightness components.
+     *
+     * @param c source color
+     * @return HSB components in the order hue, saturation, brightness
+     */
+    private static float[] toHsb(Rgba c) {
+        float max = Math.max(c.red(), Math.max(c.green(), c.blue()));
+        float min = Math.min(c.red(), Math.min(c.green(), c.blue()));
+        float delta = max - min;
+        float s = max == 0f ? 0f : delta / max;
+        float h = 0f;
+        if (delta > 0f) {
+            if (max == c.red()) {
+                h = (c.green() - c.blue()) / delta;
+            } else if (max == c.green()) {
+                h = 2f + (c.blue() - c.red()) / delta;
+            } else {
+                h = 4f + (c.red() - c.green()) / delta;
+            }
+            h /= 6f;
+            if (h < 0f) {
+                h += 1f;
+            }
+        }
+        return new float[] { h, s, max };
     }
 
 }

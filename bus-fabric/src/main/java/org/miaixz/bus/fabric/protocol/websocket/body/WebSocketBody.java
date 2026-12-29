@@ -99,196 +99,6 @@ public class WebSocketBody implements MessageBody, ProgressBody {
     }
 
     /**
-     * Creates a text body.
-     *
-     * @param text Unicode text validated for disallowed control characters
-     * @return WebSocket body
-     */
-    public static WebSocketBody text(final String text) {
-        final ByteString bytes = validateText(text);
-        return text(bytes, bytes.utf8());
-    }
-
-    /**
-     * Creates a text body.
-     *
-     * @param text strict UTF-8 text bytes
-     * @return WebSocket body
-     */
-    public static WebSocketBody text(final ByteString text) {
-        final ByteString checked = require(text, "WebSocket text");
-        final String value = decodeUtf8(checked);
-        validateTextValue(value);
-        return text(checked, value);
-    }
-
-    /**
-     * Creates a binary body.
-     *
-     * @param bytes binary message bytes
-     * @return WebSocket body
-     */
-    public static WebSocketBody binary(final byte[] bytes) {
-        return new WebSocketBody(Kind.BINARY, null, Payload.of(bytes), MediaType.APPLICATION_OCTET_STREAM_TYPE);
-    }
-
-    /**
-     * Creates a binary body.
-     *
-     * @param bytes immutable binary message bytes
-     * @return WebSocket body
-     */
-    public static WebSocketBody binary(final ByteString bytes) {
-        return new WebSocketBody(Kind.BINARY, null, Payload.of(require(bytes, "WebSocket binary value")),
-                MediaType.APPLICATION_OCTET_STREAM_TYPE);
-    }
-
-    /**
-     * Creates a binary body with media metadata.
-     *
-     * @param payload binary message payload of at most 16 MiB when length is known
-     * @param media   binary payload media metadata
-     * @return WebSocket body
-     */
-    public static WebSocketBody of(final Payload payload, final MediaType media) {
-        final Payload current = require(payload, "WebSocket payload");
-        if (current.length() > Builder.BYTES_16_MIB) {
-            throw new ProtocolException("WebSocket body payload is too large");
-        }
-        return new WebSocketBody(Kind.BINARY, null, current, require(media, "WebSocket media"));
-    }
-
-    /**
-     * Validates text.
-     *
-     * @param text Unicode text to validate and encode
-     * @return validated text encoded as UTF-8 bytes
-     */
-    private static ByteString validateText(final String text) {
-        final String checked = require(text, "WebSocket text");
-        validateTextValue(checked);
-        return ByteString.encodeUtf8(checked);
-    }
-
-    /**
-     * Creates a text body from validated values.
-     *
-     * @param bytes validated UTF-8 text bytes
-     * @param text  decoded validated text value
-     * @return WebSocket body
-     */
-    private static WebSocketBody text(final ByteString bytes, final String text) {
-        return new WebSocketBody(Kind.TEXT, text, Payload.of(bytes),
-                MediaType.TEXT_PLAIN_TYPE.withCharset(Charset.UTF_8));
-    }
-
-    /**
-     * Validates text characters.
-     *
-     * @param text decoded text whose control characters are validated
-     */
-    private static void validateTextValue(final String text) {
-        for (int i = Normal._0; i < text.length(); i++) {
-            final char current = text.charAt(i);
-            if (current < Symbol.C_SPACE && current != Symbol.C_CR && current != Symbol.C_LF) {
-                throw new ValidateException("WebSocket text contains an invalid control character");
-            }
-        }
-    }
-
-    /**
-     * Decodes text bytes as strict UTF-8.
-     *
-     * @param text text bytes
-     * @return decoded text
-     */
-    private static String decodeUtf8(final ByteString text) {
-        try {
-            return Charset.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(text.asByteBuffer()).toString();
-        } catch (final CharacterCodingException e) {
-            throw new ValidateException("WebSocket text must be valid UTF-8", e);
-        }
-    }
-
-    /**
-     * Validates a required reference.
-     *
-     * @param value reference to validate
-     * @param name  field name included in the validation failure
-     * @param <T>   reference type
-     * @return validated non-null reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
-     * Returns message kind.
-     *
-     * @return text or binary message kind
-     */
-    public Kind kind() {
-        return kind;
-    }
-
-    /**
-     * Returns whether this body is a text message.
-     *
-     * @return true for text
-     */
-    public boolean textMessage() {
-        return kind == Kind.TEXT;
-    }
-
-    /**
-     * Returns whether this body is a binary message.
-     *
-     * @return true for binary
-     */
-    public boolean binaryMessage() {
-        return kind == Kind.BINARY;
-    }
-
-    /**
-     * Returns text value.
-     *
-     * @return text value or null for binary
-     */
-    public String textValue() {
-        return text;
-    }
-
-    /**
-     * Returns immutable binary bytes.
-     *
-     * @return binary bytes
-     */
-    public ByteString binaryBytes() {
-        return ByteString.of(payload().bytes(Builder.BYTES_16_MIB));
-    }
-
-    /**
-     * Returns a progress-aware copy of this WebSocket body.
-     *
-     * @param listener callback receiving transferred and total byte counts
-     * @return progress-aware WebSocket body
-     */
-    public WebSocketBody progress(final BiConsumerX<Long, Long> listener) {
-        return new WebSocketBody(kind, text, payload, media, ProgressBody.Tracker.of(payload, listener));
-    }
-
-    /**
-     * Returns the current payload, wrapped with progress tracking when enabled.
-     *
-     * @return current payload
-     */
-    @Override
-    public Payload payload() {
-        return progress == null ? payload : progress.payload();
-    }
-
-    /**
      * Returns the WebSocket body media type.
      *
      * @return media type
@@ -299,23 +109,13 @@ public class WebSocketBody implements MessageBody, ProgressBody {
     }
 
     /**
-     * Returns transferred byte count reported by the progress tracker.
+     * Returns the current payload, wrapped with progress tracking when enabled.
      *
-     * @return transferred bytes
+     * @return current payload
      */
     @Override
-    public long transferred() {
-        return progress == null ? Normal.LONG_ZERO : progress.transferred();
-    }
-
-    /**
-     * Returns the declared payload length.
-     *
-     * @return total bytes, or -1 when unknown
-     */
-    @Override
-    public long total() {
-        return payload.length();
+    public Payload payload() {
+        return progress == null ? payload : progress.payload();
     }
 
     /**
@@ -348,6 +148,206 @@ public class WebSocketBody implements MessageBody, ProgressBody {
             progress.stepRate(rate);
         }
         return this;
+    }
+
+    /**
+     * Returns the declared payload length.
+     *
+     * @return total bytes, or -1 when unknown
+     */
+    @Override
+    public long total() {
+        return payload.length();
+    }
+
+    /**
+     * Returns transferred byte count reported by the progress tracker.
+     *
+     * @return transferred bytes
+     */
+    @Override
+    public long transferred() {
+        return progress == null ? Normal.LONG_ZERO : progress.transferred();
+    }
+
+    /**
+     * Creates a binary body.
+     *
+     * @param bytes binary message bytes
+     * @return WebSocket body
+     */
+    public static WebSocketBody binary(final byte[] bytes) {
+        return new WebSocketBody(Kind.BINARY, null, Payload.of(bytes), MediaType.APPLICATION_OCTET_STREAM_TYPE);
+    }
+
+    /**
+     * Creates a binary body.
+     *
+     * @param bytes immutable binary message bytes
+     * @return WebSocket body
+     */
+    public static WebSocketBody binary(final ByteString bytes) {
+        return new WebSocketBody(Kind.BINARY, null, Payload.of(require(bytes, "WebSocket binary value")),
+                MediaType.APPLICATION_OCTET_STREAM_TYPE);
+    }
+
+    /**
+     * Returns immutable binary bytes.
+     *
+     * @return binary bytes
+     */
+    public ByteString binaryBytes() {
+        return ByteString.of(payload().bytes(Builder.BYTES_16_MIB));
+    }
+
+    /**
+     * Returns whether this body is a binary message.
+     *
+     * @return true for binary
+     */
+    public boolean binaryMessage() {
+        return kind == Kind.BINARY;
+    }
+
+    /**
+     * Returns message kind.
+     *
+     * @return text or binary message kind
+     */
+    public Kind kind() {
+        return kind;
+    }
+
+    /**
+     * Creates a binary body with media metadata.
+     *
+     * @param payload binary message payload of at most 16 MiB when length is known
+     * @param media   binary payload media metadata
+     * @return WebSocket body
+     */
+    public static WebSocketBody of(final Payload payload, final MediaType media) {
+        final Payload current = require(payload, "WebSocket payload");
+        if (current.length() > Builder.BYTES_16_MIB) {
+            throw new ProtocolException("WebSocket body payload is too large");
+        }
+        return new WebSocketBody(Kind.BINARY, null, current, require(media, "WebSocket media"));
+    }
+
+    /**
+     * Returns a progress-aware copy of this WebSocket body.
+     *
+     * @param listener callback receiving transferred and total byte counts
+     * @return progress-aware WebSocket body
+     */
+    public WebSocketBody progress(final BiConsumerX<Long, Long> listener) {
+        return new WebSocketBody(kind, text, payload, media, ProgressBody.Tracker.of(payload, listener));
+    }
+
+    /**
+     * Creates a text body.
+     *
+     * @param text Unicode text validated for disallowed control characters
+     * @return WebSocket body
+     */
+    public static WebSocketBody text(final String text) {
+        final ByteString bytes = validateText(text);
+        return text(bytes, bytes.utf8());
+    }
+
+    /**
+     * Creates a text body.
+     *
+     * @param text strict UTF-8 text bytes
+     * @return WebSocket body
+     */
+    public static WebSocketBody text(final ByteString text) {
+        final ByteString checked = require(text, "WebSocket text");
+        final String value = decodeUtf8(checked);
+        validateTextValue(value);
+        return text(checked, value);
+    }
+
+    /**
+     * Returns whether this body is a text message.
+     *
+     * @return true for text
+     */
+    public boolean textMessage() {
+        return kind == Kind.TEXT;
+    }
+
+    /**
+     * Returns text value.
+     *
+     * @return text value or null for binary
+     */
+    public String textValue() {
+        return text;
+    }
+
+    /**
+     * Decodes text bytes as strict UTF-8.
+     *
+     * @param text text bytes
+     * @return decoded text
+     */
+    private static String decodeUtf8(final ByteString text) {
+        try {
+            return Charset.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(text.asByteBuffer()).toString();
+        } catch (final CharacterCodingException e) {
+            throw new ValidateException("WebSocket text must be valid UTF-8", e);
+        }
+    }
+
+    /**
+     * Validates a required reference.
+     *
+     * @param value reference to validate
+     * @param name  field name included in the validation failure
+     * @param <T>   reference type
+     * @return validated non-null reference
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    }
+
+    /**
+     * Creates a text body from validated values.
+     *
+     * @param bytes validated UTF-8 text bytes
+     * @param text  decoded validated text value
+     * @return WebSocket body
+     */
+    private static WebSocketBody text(final ByteString bytes, final String text) {
+        return new WebSocketBody(Kind.TEXT, text, Payload.of(bytes),
+                MediaType.TEXT_PLAIN_TYPE.withCharset(Charset.UTF_8));
+    }
+
+    /**
+     * Validates text.
+     *
+     * @param text Unicode text to validate and encode
+     * @return validated text encoded as UTF-8 bytes
+     */
+    private static ByteString validateText(final String text) {
+        final String checked = require(text, "WebSocket text");
+        validateTextValue(checked);
+        return ByteString.encodeUtf8(checked);
+    }
+
+    /**
+     * Validates text characters.
+     *
+     * @param text decoded text whose control characters are validated
+     */
+    private static void validateTextValue(final String text) {
+        for (int i = Normal._0; i < text.length(); i++) {
+            final char current = text.charAt(i);
+            if (current < Symbol.C_SPACE && current != Symbol.C_CR && current != Symbol.C_LF) {
+                throw new ValidateException("WebSocket text contains an invalid control character");
+            }
+        }
     }
 
     /**

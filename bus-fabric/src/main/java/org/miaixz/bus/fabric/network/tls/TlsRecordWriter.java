@@ -94,18 +94,12 @@ final class TlsRecordWriter {
     }
 
     /**
-     * Allocates a larger empty direct buffer using the greater of the provider hint and doubled capacity.
+     * Returns the number of engine wrap operations.
      *
-     * @param current buffer whose capacity establishes the growth baseline
-     * @param hint    provider-reported minimum capacity candidate
-     * @return larger empty direct buffer in write mode
+     * @return engine wrap call count
      */
-    private static ByteBuffer grow(final ByteBuffer current, final int hint) {
-        final int capacity = Math.max(hint, current.capacity() << 1);
-        if (capacity <= current.capacity()) {
-            throw new SocketException("TLS packet buffer cannot grow safely");
-        }
-        return ByteBuffer.allocateDirect(capacity);
+    long wrapCount() {
+        return wrapCount;
     }
 
     /**
@@ -146,21 +140,27 @@ final class TlsRecordWriter {
     }
 
     /**
-     * Returns the number of engine wrap operations.
-     *
-     * @return engine wrap call count
-     */
-    long wrapCount() {
-        return wrapCount;
-    }
-
-    /**
      * Returns the number of productive encrypted transport writes.
      *
      * @return encrypted transport write call count
      */
     long writeCount() {
         return writeCount;
+    }
+
+    /**
+     * Allocates a larger empty direct buffer using the greater of the provider hint and doubled capacity.
+     *
+     * @param current buffer whose capacity establishes the growth baseline
+     * @param hint    provider-reported minimum capacity candidate
+     * @return larger empty direct buffer in write mode
+     */
+    private static ByteBuffer grow(final ByteBuffer current, final int hint) {
+        final int capacity = Math.max(hint, current.capacity() << 1);
+        if (capacity <= current.capacity()) {
+            throw new SocketException("TLS packet buffer cannot grow safely");
+        }
+        return ByteBuffer.allocateDirect(capacity);
     }
 
     /**

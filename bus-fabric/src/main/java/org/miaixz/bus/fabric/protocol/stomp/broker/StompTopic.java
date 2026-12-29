@@ -49,6 +49,49 @@ public record StompTopic(String id, String destination) {
     }
 
     /**
+     * Returns the destination.
+     *
+     * @return exact destination or trailing single-/multi-level wildcard pattern
+     */
+    @Override
+    public String destination() {
+        return destination;
+    }
+
+    /**
+     * Returns the subscription id.
+     *
+     * @return explicit identifier or the destination selected as its default
+     */
+    @Override
+    public String id() {
+        return id;
+    }
+
+    /**
+     * Returns whether this topic matches a message destination.
+     *
+     * @param message message whose destination is compared with this topic pattern
+     * @return {@code true} for an exact match or a match accepted by a trailing {@code /*} or {@code /**} wildcard
+     * @throws ValidateException if {@code message} is {@code null}
+     */
+    public boolean matches(final StompMessage message) {
+        Assert.notNull(message, () -> new ValidateException("STOMP message must not be null"));
+        final String value = message.destination();
+        if (destination.equals(value)) {
+            return true;
+        }
+        if (destination.endsWith(Builder.STOMP_TOPIC_MULTI_LEVEL_WILDCARD)) {
+            return value.startsWith(destination.substring(Normal._0, destination.length() - Normal._2));
+        }
+        if (destination.endsWith(Builder.STOMP_TOPIC_SINGLE_LEVEL_WILDCARD)) {
+            final String prefix = destination.substring(Normal._0, destination.length() - Normal._1);
+            return value.startsWith(prefix) && value.indexOf(Symbol.C_SLASH, prefix.length()) < Normal._0;
+        }
+        return false;
+    }
+
+    /**
      * Creates a topic.
      *
      * @param id          optional subscription identifier; blank text selects the destination
@@ -73,49 +116,6 @@ public record StompTopic(String id, String destination) {
             throw new ValidateException(name + " must be non-blank and single-line");
         }
         return value;
-    }
-
-    /**
-     * Returns the subscription id.
-     *
-     * @return explicit identifier or the destination selected as its default
-     */
-    @Override
-    public String id() {
-        return id;
-    }
-
-    /**
-     * Returns the destination.
-     *
-     * @return exact destination or trailing single-/multi-level wildcard pattern
-     */
-    @Override
-    public String destination() {
-        return destination;
-    }
-
-    /**
-     * Returns whether this topic matches a message destination.
-     *
-     * @param message message whose destination is compared with this topic pattern
-     * @return {@code true} for an exact match or a match accepted by a trailing {@code /*} or {@code /**} wildcard
-     * @throws ValidateException if {@code message} is {@code null}
-     */
-    public boolean matches(final StompMessage message) {
-        Assert.notNull(message, () -> new ValidateException("STOMP message must not be null"));
-        final String value = message.destination();
-        if (destination.equals(value)) {
-            return true;
-        }
-        if (destination.endsWith(Builder.STOMP_TOPIC_MULTI_LEVEL_WILDCARD)) {
-            return value.startsWith(destination.substring(Normal._0, destination.length() - Normal._2));
-        }
-        if (destination.endsWith(Builder.STOMP_TOPIC_SINGLE_LEVEL_WILDCARD)) {
-            final String prefix = destination.substring(Normal._0, destination.length() - Normal._1);
-            return value.startsWith(prefix) && value.indexOf(Symbol.C_SLASH, prefix.length()) < Normal._0;
-        }
-        return false;
     }
 
 }

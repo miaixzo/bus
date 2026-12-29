@@ -78,19 +78,44 @@ final class HttpRoutePlanner {
     }
 
     /**
-     * Validates supported proxy transports.
+     * Plans one immutable route.
      *
-     * @param proxy proxy plan
+     * @param target    request target
+     * @param proxy     proxy plan
+     * @param nativeTls whether the connector supports native TLS
+     * @return route plan
      */
-    private static void validate(final ProxyPlan proxy) {
-        proxy.proxy().ifPresent(address -> {
-            if (proxy.isHttp() && !Protocol.HTTP.name.equals(address.scheme())) {
-                throw new ProtocolException("Unsupported HTTP proxy transport");
-            }
-            if (proxy.isSocks() && (address.secure() || !Transport.fromScheme(address.scheme()).connectionOriented())) {
-                throw new ProtocolException("Unsupported SOCKS proxy transport");
-            }
-        });
+    Plan plan(final Address target, final ProxyPlan proxy, final boolean nativeTls) {
+        validate(proxy);
+        final Protocol protocol = target.secure() ? Protocol.HTTPS : Protocol.HTTP;
+        Options options = contextOptions.with(Builder.OPTION_TLS, target.secure())
+                .with(Builder.OPTION_SECURE, target.secure())
+                .with(Builder.OPTION_MULTIPLEX, protocol == Protocol.HTTP_2)
+                .with(Builder.OPTION_PROTOCOL, protocol.name).with(Builder.OPTION_ROUTE_PROXY, routeIdentity(proxy))
+                .with(Builder.OPTION_ROUTE_TUNNEL, proxy.requiresTunnel(target));
+        if (tlsPolicy != null) {
+            options = options.with(TlsPolicy.OPTION, tlsPolicy);
+        }
+        final Destination destination = Destination.of(protocol, target, options);
+        final Address connectAddress = proxy.proxy().orElseGet(
+                () -> target.secure() && !nativeTls
+                        ? new Address(Protocol.TCP.toString(), target.host(), target.port(), target.path())
+                        : target);
+        return new Plan(destination, connectAddress, proxy.requiresTunnel(target), mode(proxy));
+    }
+
+    /**
+     * Resolves request proxy configuration.
+     *
+     * @param request request
+     * @return proxy plan
+     */
+    ProxyPlan proxy(final HttpRequest request) {
+        final ProxyPlan configured = request.proxy();
+        Assert.isTrue(
+                configured.isResolved(),
+                () -> new ValidateException("HTTP route requires a resolved proxy plan"));
+        return configured;
     }
 
     /**
@@ -125,44 +150,19 @@ final class HttpRoutePlanner {
     }
 
     /**
-     * Resolves request proxy configuration.
+     * Validates supported proxy transports.
      *
-     * @param request request
-     * @return proxy plan
+     * @param proxy proxy plan
      */
-    ProxyPlan proxy(final HttpRequest request) {
-        final ProxyPlan configured = request.proxy();
-        Assert.isTrue(
-                configured.isResolved(),
-                () -> new ValidateException("HTTP route requires a resolved proxy plan"));
-        return configured;
-    }
-
-    /**
-     * Plans one immutable route.
-     *
-     * @param target    request target
-     * @param proxy     proxy plan
-     * @param nativeTls whether the connector supports native TLS
-     * @return route plan
-     */
-    Plan plan(final Address target, final ProxyPlan proxy, final boolean nativeTls) {
-        validate(proxy);
-        final Protocol protocol = target.secure() ? Protocol.HTTPS : Protocol.HTTP;
-        Options options = contextOptions.with(Builder.OPTION_TLS, target.secure())
-                .with(Builder.OPTION_SECURE, target.secure())
-                .with(Builder.OPTION_MULTIPLEX, protocol == Protocol.HTTP_2)
-                .with(Builder.OPTION_PROTOCOL, protocol.name).with(Builder.OPTION_ROUTE_PROXY, routeIdentity(proxy))
-                .with(Builder.OPTION_ROUTE_TUNNEL, proxy.requiresTunnel(target));
-        if (tlsPolicy != null) {
-            options = options.with(TlsPolicy.OPTION, tlsPolicy);
-        }
-        final Destination destination = Destination.of(protocol, target, options);
-        final Address connectAddress = proxy.proxy().orElseGet(
-                () -> target.secure() && !nativeTls
-                        ? new Address(Protocol.TCP.toString(), target.host(), target.port(), target.path())
-                        : target);
-        return new Plan(destination, connectAddress, proxy.requiresTunnel(target), mode(proxy));
+    private static void validate(final ProxyPlan proxy) {
+        proxy.proxy().ifPresent(address -> {
+            if (proxy.isHttp() && !Protocol.HTTP.name.equals(address.scheme())) {
+                throw new ProtocolException("Unsupported HTTP proxy transport");
+            }
+            if (proxy.isSocks() && (address.secure() || !Transport.fromScheme(address.scheme()).connectionOriented())) {
+                throw new ProtocolException("Unsupported SOCKS proxy transport");
+            }
+        });
     }
 
     /**

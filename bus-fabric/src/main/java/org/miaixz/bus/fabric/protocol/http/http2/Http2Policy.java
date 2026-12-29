@@ -45,16 +45,6 @@ public record Http2Policy(int maxMultiplexStreams) implements Policy {
     }
 
     /**
-     * Creates an HTTP/2 policy.
-     *
-     * @param maxMultiplexStreams positive logical stream limit
-     * @return validated policy
-     */
-    public static Http2Policy of(final int maxMultiplexStreams) {
-        return new Http2Policy(maxMultiplexStreams);
-    }
-
-    /**
      * Writes the stream limit into its network-owned destination option.
      *
      * @param options immutable option source
@@ -64,6 +54,16 @@ public record Http2Policy(int maxMultiplexStreams) implements Policy {
     public Options from(final Options options) {
         return Assert.notNull(options, () -> new ValidateException("Options must not be null"))
                 .with(Builder.OPTION_MAX_MULTIPLEX_STREAMS, maxMultiplexStreams);
+    }
+
+    /**
+     * Creates an HTTP/2 policy.
+     *
+     * @param maxMultiplexStreams positive logical stream limit
+     * @return validated policy
+     */
+    public static Http2Policy of(final int maxMultiplexStreams) {
+        return new Http2Policy(maxMultiplexStreams);
     }
 
 }

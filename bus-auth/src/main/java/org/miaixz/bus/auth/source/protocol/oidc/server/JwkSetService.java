@@ -75,27 +75,6 @@ public class JwkSetService {
     }
 
     /**
-     * Creates a safe key-publication failure without retaining loader details or key material.
-     *
-     * @param error       shared Bus error definition
-     * @param description non-sensitive diagnostic description
-     * @return immutable safe failure
-     */
-    private static Outcome.Failure failure(final Errors error, final String description) {
-        return new Outcome.Failure(error, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates an already completed JWK Set outcome stage.
-     *
-     * @param outcome completed outcome
-     * @return completed stage
-     */
-    private static CompletionStage<Outcome<JwkSet>> completed(final Outcome<JwkSet> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Resolves and validates the OpenID Provider's current public signing keys.
      *
      * @param context immutable invocation context
@@ -126,6 +105,27 @@ public class JwkSetService {
                                 : Outcome.<JwkSet>failed(
                                         failure(ErrorCode._500, "OpenID Connect public key resolution failed")))
                 .thenApply(this::validate);
+    }
+
+    /**
+     * Creates an already completed JWK Set outcome stage.
+     *
+     * @param outcome completed outcome
+     * @return completed stage
+     */
+    private static CompletionStage<Outcome<JwkSet>> completed(final Outcome<JwkSet> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Creates a safe key-publication failure without retaining loader details or key material.
+     *
+     * @param error       shared Bus error definition
+     * @param description non-sensitive diagnostic description
+     * @return immutable safe failure
+     */
+    private static Outcome.Failure failure(final Errors error, final String description) {
+        return new Outcome.Failure(error, description, new JsonValue.ObjectValue(Map.of()));
     }
 
     /**

@@ -51,6 +51,16 @@ public class Beast extends Samsara {
     }
 
     /**
+     * Gets the next {@code Beast} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code Beast} instance.
+     */
+    public Beast next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
      * Creates a {@code Beast} instance from its index.
      *
      * @param index The index of the Beast.
@@ -68,16 +78,6 @@ public class Beast extends Samsara {
      */
     public static Beast fromName(String name) {
         return new Beast(name);
-    }
-
-    /**
-     * Gets the next {@code Beast} in the cycle.
-     *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code Beast} instance.
-     */
-    public Beast next(int n) {
-        return fromIndex(nextIndex(n));
     }
 
     /**

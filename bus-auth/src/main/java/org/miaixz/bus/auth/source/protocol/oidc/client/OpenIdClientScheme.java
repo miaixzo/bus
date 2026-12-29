@@ -163,6 +163,76 @@ public class OpenIdClientScheme implements ProtocolScheme<OpenIdClientOptions> {
     }
 
     /**
+     * Returns the formal OpenID Connect conformance declaration.
+     *
+     * @return present conformance declaration
+     */
+    @Override
+    public Optional<Conformance> conformance() {
+        return Optional.of(CONFORMANCE);
+    }
+
+    /**
+     * Returns no deployment defaults because issuer, endpoints, and client registration are external data.
+     *
+     * @return empty options defaults
+     */
+    @Override
+    public Optional<OpenIdClientOptions> defaults() {
+        return Optional.empty();
+    }
+
+    /**
+     * Returns the external management form.
+     *
+     * @return immutable OpenID Connect client form
+     */
+    @Override
+    public Form form() {
+        return FORM;
+    }
+
+    /**
+     * Returns the stable generic OpenID Connect scheme identifier.
+     *
+     * @return {@value #ID}
+     */
+    @Override
+    public String id() {
+        return ID;
+    }
+
+    /**
+     * Returns the immutable potential Source capability manifest.
+     *
+     * @return OpenID Connect Source capabilities
+     */
+    @Override
+    public Capability.Manifest manifest() {
+        return MANIFEST;
+    }
+
+    /**
+     * Returns management presentation metadata for a generic OpenID Connect client Source.
+     *
+     * @return immutable OpenID Connect client metadata
+     */
+    @Override
+    public Metadata metadata() {
+        return new Metadata("OpenID Connect Client", "Connects to a standards-based OpenID Provider.", "openid");
+    }
+
+    /**
+     * Returns the OpenID Connect Source category.
+     *
+     * @return OIDC Source type
+     */
+    @Override
+    public Protocol protocol() {
+        return Protocol.OIDC;
+    }
+
+    /**
      * Creates one Source-direction OpenID Connect capability.
      *
      * @param key          direction-neutral operation key
@@ -210,76 +280,6 @@ public class OpenIdClientScheme implements ProtocolScheme<OpenIdClientOptions> {
             final Form.Type type,
             final boolean required) {
         return new Form.Field(key, label, type, required, Optional.empty(), List.of());
-    }
-
-    /**
-     * Returns the stable generic OpenID Connect scheme identifier.
-     *
-     * @return {@value #ID}
-     */
-    @Override
-    public String id() {
-        return ID;
-    }
-
-    /**
-     * Returns management presentation metadata for a generic OpenID Connect client Source.
-     *
-     * @return immutable OpenID Connect client metadata
-     */
-    @Override
-    public Metadata metadata() {
-        return new Metadata("OpenID Connect Client", "Connects to a standards-based OpenID Provider.", "openid");
-    }
-
-    /**
-     * Returns the OpenID Connect Source category.
-     *
-     * @return OIDC Source type
-     */
-    @Override
-    public Protocol protocol() {
-        return Protocol.OIDC;
-    }
-
-    /**
-     * Returns the immutable potential Source capability manifest.
-     *
-     * @return OpenID Connect Source capabilities
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return MANIFEST;
-    }
-
-    /**
-     * Returns the formal OpenID Connect conformance declaration.
-     *
-     * @return present conformance declaration
-     */
-    @Override
-    public Optional<Conformance> conformance() {
-        return Optional.of(CONFORMANCE);
-    }
-
-    /**
-     * Returns the external management form.
-     *
-     * @return immutable OpenID Connect client form
-     */
-    @Override
-    public Form form() {
-        return FORM;
-    }
-
-    /**
-     * Returns no deployment defaults because issuer, endpoints, and client registration are external data.
-     *
-     * @return empty options defaults
-     */
-    @Override
-    public Optional<OpenIdClientOptions> defaults() {
-        return Optional.empty();
     }
 
 }

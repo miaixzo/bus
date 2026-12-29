@@ -99,32 +99,6 @@ public class ReactiveJsonReader implements HttpMessageReader<Object> {
     }
 
     /**
-     * Creates a bounded reader shared by request context extraction and typed JSON binding.
-     *
-     * @param limit maximum document size in bytes
-     * @return reader of the original document bytes with the supplied codec hints
-     */
-    public static BiFunctionX<ReactiveHttpInputMessage, Map<String, Object>, Mono<byte[]>> bodyReader(int limit) {
-        var decoder = new ByteArrayDecoder();
-        decoder.setMaxInMemorySize(limit);
-        return (input, hints) -> decoder.decodeToMono(
-                input.getBody(),
-                ResolvableType.forClass(byte[].class),
-                input.getHeaders().getContentType(),
-                hints).onErrorMap(DataBufferLimitException.class, error -> RouteFailure.contentTooLarge(error));
-    }
-
-    /**
-     * Lists the media types accepted by this reader.
-     *
-     * @return supported JSON types
-     */
-    @Override
-    public List<org.springframework.http.MediaType> getReadableMediaTypes() {
-        return TYPES;
-    }
-
-    /**
      * Leaves raw request bytes, text and multi-value streams to WebFlux.
      *
      * @param type  requested element type
@@ -143,6 +117,16 @@ public class ReactiveJsonReader implements HttpMessageReader<Object> {
             }
         }
         return RequestBinding.jsonValue(type.resolve());
+    }
+
+    /**
+     * Lists the media types accepted by this reader.
+     *
+     * @return supported JSON types
+     */
+    @Override
+    public List<org.springframework.http.MediaType> getReadableMediaTypes() {
+        return TYPES;
     }
 
     /**
@@ -188,6 +172,22 @@ public class ReactiveJsonReader implements HttpMessageReader<Object> {
             }
             return target;
         }));
+    }
+
+    /**
+     * Creates a bounded reader shared by request context extraction and typed JSON binding.
+     *
+     * @param limit maximum document size in bytes
+     * @return reader of the original document bytes with the supplied codec hints
+     */
+    public static BiFunctionX<ReactiveHttpInputMessage, Map<String, Object>, Mono<byte[]>> bodyReader(int limit) {
+        var decoder = new ByteArrayDecoder();
+        decoder.setMaxInMemorySize(limit);
+        return (input, hints) -> decoder.decodeToMono(
+                input.getBody(),
+                ResolvableType.forClass(byte[].class),
+                input.getHeaders().getContentType(),
+                hints).onErrorMap(DataBufferLimitException.class, error -> RouteFailure.contentTooLarge(error));
     }
 
 }

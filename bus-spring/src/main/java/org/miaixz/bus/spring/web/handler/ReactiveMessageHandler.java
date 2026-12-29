@@ -86,6 +86,20 @@ public final class ReactiveMessageHandler implements HandlerResultHandler, Order
     }
 
     /**
+     * Resolves a synchronous or asynchronous message once.
+     *
+     * @param exchange current HTTP exchange
+     * @param result   controller invocation result
+     * @return write completion
+     */
+    @Override
+    public Mono<Void> handleResult(ServerWebExchange exchange, HandlerResult result) {
+        Object value = result.getReturnValue();
+        return value instanceof Mono<?> mono ? mono.flatMap(message -> write(exchange, (Message<?>) message))
+                : write(exchange, (Message<?>) value);
+    }
+
+    /**
      * Leaves streaming, binary and other return types to the standard WebFlux handlers.
      *
      * @param result controller invocation result
@@ -99,17 +113,13 @@ public final class ReactiveMessageHandler implements HandlerResultHandler, Order
     }
 
     /**
-     * Resolves a synchronous or asynchronous message once.
+     * Creates a writer for errors already approved by the error boundary.
      *
-     * @param exchange current HTTP exchange
-     * @param result   controller invocation result
-     * @return write completion
+     * @param provider application JSON provider
+     * @return error writer using the same serialization settings as successful responses
      */
-    @Override
-    public Mono<Void> handleResult(ServerWebExchange exchange, HandlerResult result) {
-        Object value = result.getReturnValue();
-        return value instanceof Mono<?> mono ? mono.flatMap(message -> write(exchange, (Message<?>) message))
-                : write(exchange, (Message<?>) value);
+    public static ReactiveErrorHandler.Writer errorWriter(JsonProvider provider) {
+        return (exchange, code, description) -> writeResponse(exchange, Message.failure(code, description), provider);
     }
 
     /**
@@ -135,16 +145,6 @@ public final class ReactiveMessageHandler implements HandlerResultHandler, Order
             }
         }
         return writeResponse(exchange, message, provider);
-    }
-
-    /**
-     * Creates a writer for errors already approved by the error boundary.
-     *
-     * @param provider application JSON provider
-     * @return error writer using the same serialization settings as successful responses
-     */
-    public static ReactiveErrorHandler.Writer errorWriter(JsonProvider provider) {
-        return (exchange, code, description) -> writeResponse(exchange, Message.failure(code, description), provider);
     }
 
     /**

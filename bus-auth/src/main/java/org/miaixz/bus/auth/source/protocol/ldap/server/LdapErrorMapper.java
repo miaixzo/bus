@@ -62,6 +62,66 @@ public class LdapErrorMapper {
     }
 
     /**
+     * Maps an undecodable BER or LDAPMessage failure to the RFC 4511 Notice of Disconnection unsolicited notification.
+     *
+     * @param cause parsing or validation failure used only to require an explicit failure signal
+     * @return message-ID-zero Notice of Disconnection with protocolError
+     * @throws IllegalArgumentException if {@code cause} is {@code null}
+     */
+    public LdapMessage malformed(final RuntimeException cause) {
+        Assert.notNull(cause, "LDAP malformed-message cause must not be null");
+        final ExtendedResponse response = new ExtendedResponse(
+                result(LdapResultCode.PROTOCOL_ERROR, MALFORMED_DIAGNOSTIC),
+                Optional.of(Ldap.NOTICE_OF_DISCONNECTION_OID), Optional.empty());
+        return new LdapMessage(0, response, List.of());
+    }
+
+    /**
+     * Maps one closed Bus failure to the formal response operation associated with the supplied request.
+     *
+     * @param request complete LDAP request whose message identifier is retained
+     * @param failure closed internal failure
+     * @return empty for Unbind and Abandon, otherwise one complete standard response message
+     * @throws IllegalArgumentException if an argument is {@code null}, the identifier is zero, or the operation is not
+     *                                  a request operation
+     */
+    public Optional<LdapMessage> map(final LdapMessage request, final Outcome.Failure failure) {
+        Assert.notNull(request, "LDAP error-mapping request must not be null");
+        Assert.notNull(failure, "LDAP error-mapping failure must not be null");
+        Assert.isTrue(request.messageId() > 0, "LDAP request message identifier must be positive");
+        final LdapMessage.ProtocolOp operation = request.protocolOp();
+        if (operation instanceof UnbindRequest || operation instanceof AbandonRequest) {
+            return Optional.empty();
+        }
+
+        final LdapResult result = result(code(failure), OPERATION_DIAGNOSTIC);
+        final LdapMessage.ProtocolOp response = response(operation, result);
+        return Optional.of(new LdapMessage(request.messageId(), response, List.of()));
+    }
+
+    /**
+     * Maps one existing Bus error key to a standard LDAP result code.
+     *
+     * @param failure closed internal failure
+     * @return corresponding standard LDAP result code
+     */
+    private static LdapResultCode code(final Outcome.Failure failure) {
+        return switch (failure.error().getKey()) {
+            case "400", "422" -> LdapResultCode.PROTOCOL_ERROR;
+            case "401" -> LdapResultCode.INVALID_CREDENTIALS;
+            case "403" -> LdapResultCode.INSUFFICIENT_ACCESS_RIGHTS;
+            case "404" -> LdapResultCode.NO_SUCH_OBJECT;
+            case "408", "504" -> LdapResultCode.TIME_LIMIT_EXCEEDED;
+            case "409" -> LdapResultCode.ENTRY_ALREADY_EXISTS;
+            case "413" -> LdapResultCode.ADMIN_LIMIT_EXCEEDED;
+            case "429" -> LdapResultCode.BUSY;
+            case "501" -> LdapResultCode.UNWILLING_TO_PERFORM;
+            case "503" -> LdapResultCode.UNAVAILABLE;
+            default -> LdapResultCode.OTHER;
+        };
+    }
+
+    /**
      * Creates the formal response operation for one response-bearing LDAP request.
      *
      * @param request standard request operation
@@ -98,28 +158,6 @@ public class LdapErrorMapper {
     }
 
     /**
-     * Maps one existing Bus error key to a standard LDAP result code.
-     *
-     * @param failure closed internal failure
-     * @return corresponding standard LDAP result code
-     */
-    private static LdapResultCode code(final Outcome.Failure failure) {
-        return switch (failure.error().getKey()) {
-            case "400", "422" -> LdapResultCode.PROTOCOL_ERROR;
-            case "401" -> LdapResultCode.INVALID_CREDENTIALS;
-            case "403" -> LdapResultCode.INSUFFICIENT_ACCESS_RIGHTS;
-            case "404" -> LdapResultCode.NO_SUCH_OBJECT;
-            case "408", "504" -> LdapResultCode.TIME_LIMIT_EXCEEDED;
-            case "409" -> LdapResultCode.ENTRY_ALREADY_EXISTS;
-            case "413" -> LdapResultCode.ADMIN_LIMIT_EXCEEDED;
-            case "429" -> LdapResultCode.BUSY;
-            case "501" -> LdapResultCode.UNWILLING_TO_PERFORM;
-            case "503" -> LdapResultCode.UNAVAILABLE;
-            default -> LdapResultCode.OTHER;
-        };
-    }
-
-    /**
      * Creates one referral-free LDAPResult without exposing a matched directory object.
      *
      * @param code       standard result code
@@ -128,44 +166,6 @@ public class LdapErrorMapper {
      */
     private static LdapResult result(final LdapResultCode code, final String diagnostic) {
         return new LdapResult(code, EMPTY_DN, diagnostic, Optional.empty());
-    }
-
-    /**
-     * Maps one closed Bus failure to the formal response operation associated with the supplied request.
-     *
-     * @param request complete LDAP request whose message identifier is retained
-     * @param failure closed internal failure
-     * @return empty for Unbind and Abandon, otherwise one complete standard response message
-     * @throws IllegalArgumentException if an argument is {@code null}, the identifier is zero, or the operation is not
-     *                                  a request operation
-     */
-    public Optional<LdapMessage> map(final LdapMessage request, final Outcome.Failure failure) {
-        Assert.notNull(request, "LDAP error-mapping request must not be null");
-        Assert.notNull(failure, "LDAP error-mapping failure must not be null");
-        Assert.isTrue(request.messageId() > 0, "LDAP request message identifier must be positive");
-        final LdapMessage.ProtocolOp operation = request.protocolOp();
-        if (operation instanceof UnbindRequest || operation instanceof AbandonRequest) {
-            return Optional.empty();
-        }
-
-        final LdapResult result = result(code(failure), OPERATION_DIAGNOSTIC);
-        final LdapMessage.ProtocolOp response = response(operation, result);
-        return Optional.of(new LdapMessage(request.messageId(), response, List.of()));
-    }
-
-    /**
-     * Maps an undecodable BER or LDAPMessage failure to the RFC 4511 Notice of Disconnection unsolicited notification.
-     *
-     * @param cause parsing or validation failure used only to require an explicit failure signal
-     * @return message-ID-zero Notice of Disconnection with protocolError
-     * @throws IllegalArgumentException if {@code cause} is {@code null}
-     */
-    public LdapMessage malformed(final RuntimeException cause) {
-        Assert.notNull(cause, "LDAP malformed-message cause must not be null");
-        final ExtendedResponse response = new ExtendedResponse(
-                result(LdapResultCode.PROTOCOL_ERROR, MALFORMED_DIAGNOSTIC),
-                Optional.of(Ldap.NOTICE_OF_DISCONNECTION_OID), Optional.empty());
-        return new LdapMessage(0, response, List.of());
     }
 
 }

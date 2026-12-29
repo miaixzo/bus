@@ -65,6 +65,16 @@ public enum HiddenStems {
     }
 
     /**
+     * Returns the name of this Hidden Stem type.
+     *
+     * @return The name of this Hidden Stem type.
+     */
+    @Override
+    public String toString() {
+        return getName();
+    }
+
+    /**
      * Retrieves a {@code HiddenStems} enum entry by its code.
      *
      * @param code The code of the Hidden Stem type to retrieve.
@@ -102,16 +112,6 @@ public enum HiddenStems {
      */
     public String getName() {
         return name;
-    }
-
-    /**
-     * Returns the name of this Hidden Stem type.
-     *
-     * @return The name of this Hidden Stem type.
-     */
-    @Override
-    public String toString() {
-        return getName();
     }
 
 }

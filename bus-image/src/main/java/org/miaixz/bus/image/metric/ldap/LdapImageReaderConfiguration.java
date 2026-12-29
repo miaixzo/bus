@@ -60,77 +60,6 @@ public class LdapImageReaderConfiguration extends LdapDicomConfigurationExtensio
     }
 
     /**
-     * Stores the childs.
-     *
-     * @param diffs    the diffs.
-     * @param deviceDN the device dn.
-     * @param device   the device.
-     * @throws NamingException if the operation cannot be completed.
-     */
-    @Override
-    protected void storeChilds(ConfigurationChanges diffs, String deviceDN, Device device) throws NamingException {
-        ImageReaderExtension ext = device.getDeviceExtension(ImageReaderExtension.class);
-        if (ext != null)
-            store(diffs, deviceDN, ext.getImageReaderFactory());
-    }
-
-    /**
-     * Executes the dn of operation.
-     *
-     * @param tsuid          the tsuid.
-     * @param imageReadersDN the image readers dn.
-     * @return the operation result.
-     */
-    private String dnOf(String tsuid, String imageReadersDN) {
-        return LdapBuilder.dnOf("dicomTransferSyntax", tsuid, imageReadersDN);
-    }
-
-    /**
-     * Executes the store operation.
-     *
-     * @param diffs    the diffs.
-     * @param deviceDN the device dn.
-     * @param factory  the factory.
-     * @throws NamingException if the operation cannot be completed.
-     */
-    private void store(ConfigurationChanges diffs, String deviceDN, ImageReaderFactory factory) throws NamingException {
-        String imageReadersDN = CN_IMAGE_READER_FACTORY + deviceDN;
-        config.createSubcontext(
-                imageReadersDN,
-                LdapBuilder.attrs("dcmImageReaderFactory", "cn", "Image Reader Factory"));
-        for (Entry<String, ImageReaderParam> entry : factory.getEntries()) {
-            String tsuid = entry.getKey();
-            String dn = dnOf(tsuid, imageReadersDN);
-            ConfigurationChanges.ModifiedObject ldapObj1 = ConfigurationChanges
-                    .addModifiedObjectIfVerbose(diffs, dn, ConfigurationChanges.ChangeType.C);
-            config.createSubcontext(dn, storeTo(ldapObj1, tsuid, entry.getValue(), new BasicAttributes(true)));
-        }
-    }
-
-    /**
-     * Stores the to.
-     *
-     * @param ldapObj the ldap obj.
-     * @param tsuid   the tsuid.
-     * @param param   the param.
-     * @param attrs   the attrs.
-     * @return the operation result.
-     */
-    private Attributes storeTo(
-            ConfigurationChanges.ModifiedObject ldapObj,
-            String tsuid,
-            ImageReaderParam param,
-            Attributes attrs) {
-        attrs.put("objectclass", "dcmImageReader");
-        attrs.put("dicomTransferSyntax", tsuid);
-        attrs.put("dcmIIOFormatName", param.formatName);
-        LdapBuilder.storeNotNullOrDef(ldapObj, attrs, "dcmJavaClassName", param.className, null);
-        LdapBuilder.storeNotNullOrDef(ldapObj, attrs, "dcmPatchJPEGLS", param.patchJPEGLS, null);
-        LdapBuilder.storeNotEmpty(ldapObj, attrs, "dcmImageReadParam", param.getImageReadParams());
-        return attrs;
-    }
-
-    /**
      * Loads the childs.
      *
      * @param device   the device.
@@ -195,6 +124,32 @@ public class LdapImageReaderConfiguration extends LdapDicomConfigurationExtensio
     }
 
     /**
+     * Stores the childs.
+     *
+     * @param diffs    the diffs.
+     * @param deviceDN the device dn.
+     * @param device   the device.
+     * @throws NamingException if the operation cannot be completed.
+     */
+    @Override
+    protected void storeChilds(ConfigurationChanges diffs, String deviceDN, Device device) throws NamingException {
+        ImageReaderExtension ext = device.getDeviceExtension(ImageReaderExtension.class);
+        if (ext != null)
+            store(diffs, deviceDN, ext.getImageReaderFactory());
+    }
+
+    /**
+     * Executes the dn of operation.
+     *
+     * @param tsuid          the tsuid.
+     * @param imageReadersDN the image readers dn.
+     * @return the operation result.
+     */
+    private String dnOf(String tsuid, String imageReadersDN) {
+        return LdapBuilder.dnOf("dicomTransferSyntax", tsuid, imageReadersDN);
+    }
+
+    /**
      * Executes the merge operation.
      *
      * @param diffs          the diffs.
@@ -240,6 +195,28 @@ public class LdapImageReaderConfiguration extends LdapDicomConfigurationExtensio
     }
 
     /**
+     * Executes the store operation.
+     *
+     * @param diffs    the diffs.
+     * @param deviceDN the device dn.
+     * @param factory  the factory.
+     * @throws NamingException if the operation cannot be completed.
+     */
+    private void store(ConfigurationChanges diffs, String deviceDN, ImageReaderFactory factory) throws NamingException {
+        String imageReadersDN = CN_IMAGE_READER_FACTORY + deviceDN;
+        config.createSubcontext(
+                imageReadersDN,
+                LdapBuilder.attrs("dcmImageReaderFactory", "cn", "Image Reader Factory"));
+        for (Entry<String, ImageReaderParam> entry : factory.getEntries()) {
+            String tsuid = entry.getKey();
+            String dn = dnOf(tsuid, imageReadersDN);
+            ConfigurationChanges.ModifiedObject ldapObj1 = ConfigurationChanges
+                    .addModifiedObjectIfVerbose(diffs, dn, ConfigurationChanges.ChangeType.C);
+            config.createSubcontext(dn, storeTo(ldapObj1, tsuid, entry.getValue(), new BasicAttributes(true)));
+        }
+    }
+
+    /**
      * Stores the diffs.
      *
      * @param ldapObj   the ldap obj.
@@ -263,6 +240,29 @@ public class LdapImageReaderConfiguration extends LdapDicomConfigurationExtensio
                 prevParam.getImageReadParams(),
                 param.getImageReadParams());
         return mods;
+    }
+
+    /**
+     * Stores the to.
+     *
+     * @param ldapObj the ldap obj.
+     * @param tsuid   the tsuid.
+     * @param param   the param.
+     * @param attrs   the attrs.
+     * @return the operation result.
+     */
+    private Attributes storeTo(
+            ConfigurationChanges.ModifiedObject ldapObj,
+            String tsuid,
+            ImageReaderParam param,
+            Attributes attrs) {
+        attrs.put("objectclass", "dcmImageReader");
+        attrs.put("dicomTransferSyntax", tsuid);
+        attrs.put("dcmIIOFormatName", param.formatName);
+        LdapBuilder.storeNotNullOrDef(ldapObj, attrs, "dcmJavaClassName", param.className, null);
+        LdapBuilder.storeNotNullOrDef(ldapObj, attrs, "dcmPatchJPEGLS", param.patchJPEGLS, null);
+        LdapBuilder.storeNotEmpty(ldapObj, attrs, "dcmImageReadParam", param.getImageReadParams());
+        return attrs;
     }
 
 }

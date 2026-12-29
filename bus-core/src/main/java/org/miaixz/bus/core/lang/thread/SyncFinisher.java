@@ -95,25 +95,12 @@ public class SyncFinisher implements Closeable {
     }
 
     /**
-     * Sets whether all worker threads should begin execution at the same time.
-     *
-     * @param isBeginAtSameTime {@code true} if all worker threads should start simultaneously; {@code false} otherwise.
-     * @return This {@code SyncFinisher} instance for method chaining.
+     * Closes this {@code SyncFinisher}, stopping the underlying {@link ExecutorService} and releasing resources. This
+     * is equivalent to calling {@link #stop()}.
      */
-    public SyncFinisher setBeginAtSameTime(final boolean isBeginAtSameTime) {
-        this.isBeginAtSameTime = isBeginAtSameTime;
-        return this;
-    }
-
-    /**
-     * Sets the {@link Thread.UncaughtExceptionHandler} for worker threads.
-     *
-     * @param exceptionHandler The exception handler to be set.
-     * @return This {@code SyncFinisher} instance for method chaining.
-     */
-    public SyncFinisher setExceptionHandler(final Thread.UncaughtExceptionHandler exceptionHandler) {
-        this.exceptionHandler = exceptionHandler;
-        return this;
+    @Override
+    public void close() {
+        stop();
     }
 
     /**
@@ -170,6 +157,44 @@ public class SyncFinisher implements Closeable {
      */
     synchronized public SyncFinisher addWorker(final Worker worker) {
         workers.add(worker);
+        return this;
+    }
+
+    /**
+     * Clears all registered worker tasks from this finisher.
+     */
+    public void clearWorker() {
+        workers.clear();
+    }
+
+    /**
+     * Returns the current count of remaining tasks that have not yet completed.
+     *
+     * @return The number of tasks remaining.
+     */
+    public long count() {
+        return endLatch.getCount();
+    }
+
+    /**
+     * Sets whether all worker threads should begin execution at the same time.
+     *
+     * @param isBeginAtSameTime {@code true} if all worker threads should start simultaneously; {@code false} otherwise.
+     * @return This {@code SyncFinisher} instance for method chaining.
+     */
+    public SyncFinisher setBeginAtSameTime(final boolean isBeginAtSameTime) {
+        this.isBeginAtSameTime = isBeginAtSameTime;
+        return this;
+    }
+
+    /**
+     * Sets the {@link Thread.UncaughtExceptionHandler} for worker threads.
+     *
+     * @param exceptionHandler The exception handler to be set.
+     * @return This {@code SyncFinisher} instance for method chaining.
+     */
+    public SyncFinisher setExceptionHandler(final Thread.UncaughtExceptionHandler exceptionHandler) {
+        this.exceptionHandler = exceptionHandler;
         return this;
     }
 
@@ -246,31 +271,6 @@ public class SyncFinisher implements Closeable {
         }
 
         clearWorker();
-    }
-
-    /**
-     * Clears all registered worker tasks from this finisher.
-     */
-    public void clearWorker() {
-        workers.clear();
-    }
-
-    /**
-     * Returns the current count of remaining tasks that have not yet completed.
-     *
-     * @return The number of tasks remaining.
-     */
-    public long count() {
-        return endLatch.getCount();
-    }
-
-    /**
-     * Closes this {@code SyncFinisher}, stopping the underlying {@link ExecutorService} and releasing resources. This
-     * is equivalent to calling {@link #stop()}.
-     */
-    @Override
-    public void close() {
-        stop();
     }
 
     /**

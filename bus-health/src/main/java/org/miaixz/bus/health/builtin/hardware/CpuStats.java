@@ -68,29 +68,13 @@ public interface CpuStats extends AutoCloseable {
     void close();
 
     /**
-     * Returns {@code true} if {@link #close()} has been called on this session.
+     * Reads the number of system-wide context switches that have occurred, as
+     * {@link CentralProcessor#getContextSwitches()} describes it.
      *
-     * @return whether this session is closed
-     */
-    boolean isClosed();
-
-    /**
-     * Reads the system-wide CPU load ticks, as {@link CentralProcessor#getSystemCpuLoadTicks()} describes them.
-     *
-     * @return an array of tick counts, indexed by {@link CentralProcessor.TickType#getIndex()}
+     * @return the number of context switches, if this information is available; 0 otherwise
      * @throws IllegalStateException if the session has been closed
      */
-    long[] getSystemCpuLoadTicks();
-
-    /**
-     * Reads each logical processor's CPU load ticks, as {@link CentralProcessor#getProcessorCpuLoadTicks()} describes
-     * them.
-     *
-     * @return a two-dimensional array of tick counts, the first index the logical processor and the second indexed by
-     *         {@link CentralProcessor.TickType#getIndex()}
-     * @throws IllegalStateException if the session has been closed
-     */
-    long[][] getProcessorCpuLoadTicks();
+    long getContextSwitches();
 
     /**
      * Reads each logical processor's current frequency, as {@link CentralProcessor#getCurrentFreq()} describes it.
@@ -107,15 +91,6 @@ public interface CpuStats extends AutoCloseable {
     long[] getCurrentFreq();
 
     /**
-     * Reads the number of system-wide context switches that have occurred, as
-     * {@link CentralProcessor#getContextSwitches()} describes it.
-     *
-     * @return the number of context switches, if this information is available; 0 otherwise
-     * @throws IllegalStateException if the session has been closed
-     */
-    long getContextSwitches();
-
-    /**
      * Reads the number of system-wide interrupts that have occurred, as {@link CentralProcessor#getInterrupts()}
      * describes it.
      *
@@ -123,5 +98,30 @@ public interface CpuStats extends AutoCloseable {
      * @throws IllegalStateException if the session has been closed
      */
     long getInterrupts();
+
+    /**
+     * Reads each logical processor's CPU load ticks, as {@link CentralProcessor#getProcessorCpuLoadTicks()} describes
+     * them.
+     *
+     * @return a two-dimensional array of tick counts, the first index the logical processor and the second indexed by
+     *         {@link CentralProcessor.TickType#getIndex()}
+     * @throws IllegalStateException if the session has been closed
+     */
+    long[][] getProcessorCpuLoadTicks();
+
+    /**
+     * Reads the system-wide CPU load ticks, as {@link CentralProcessor#getSystemCpuLoadTicks()} describes them.
+     *
+     * @return an array of tick counts, indexed by {@link CentralProcessor.TickType#getIndex()}
+     * @throws IllegalStateException if the session has been closed
+     */
+    long[] getSystemCpuLoadTicks();
+
+    /**
+     * Returns {@code true} if {@link #close()} has been called on this session.
+     *
+     * @return whether this session is closed
+     */
+    boolean isClosed();
 
 }

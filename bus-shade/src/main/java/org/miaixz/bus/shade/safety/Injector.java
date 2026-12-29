@@ -64,36 +64,6 @@ public class Injector {
     }
 
     /**
-     * Checks a root entry before encryption. Matching launcher bytes are emitted once during injection. Ordinary
-     * libraries without a main class keep their original filtering and encryption rules.
-     *
-     * @param name     archive entry name
-     * @param manifest manifest read so far, if present
-     * @param input    current entry stream
-     * @return whether the launcher will supply the entry
-     * @throws IOException if the application and launcher require different class bytes
-     */
-    public boolean reserve(final String name, final Manifest manifest, final InputStream input) throws IOException {
-        if (!name.endsWith(FileType.CLASS) || !Inventory.NAMES.contains(name)) {
-            return false;
-        }
-        if (manifest == null) {
-            early.add(name);
-            return false;
-        }
-        if (manifest.getMainAttributes().getValue(Attributes.Name.MAIN_CLASS) == null) {
-            return false;
-        }
-        try (InputStream resource = open(name)) {
-            final byte[] expected = resource.readAllBytes();
-            if (!Arrays.equals(expected, input.readNBytes(expected.length + 1))) {
-                throw new IOException("Conflicting archive launcher class " + name);
-            }
-        }
-        return true;
-    }
-
-    /**
      * Rejects a late executable manifest if a launcher class has already been written as application data.
      *
      * @param output    archive being written
@@ -125,6 +95,36 @@ public class Injector {
                 output.closeArchiveEntry();
             }
         }
+    }
+
+    /**
+     * Checks a root entry before encryption. Matching launcher bytes are emitted once during injection. Ordinary
+     * libraries without a main class keep their original filtering and encryption rules.
+     *
+     * @param name     archive entry name
+     * @param manifest manifest read so far, if present
+     * @param input    current entry stream
+     * @return whether the launcher will supply the entry
+     * @throws IOException if the application and launcher require different class bytes
+     */
+    public boolean reserve(final String name, final Manifest manifest, final InputStream input) throws IOException {
+        if (!name.endsWith(FileType.CLASS) || !Inventory.NAMES.contains(name)) {
+            return false;
+        }
+        if (manifest == null) {
+            early.add(name);
+            return false;
+        }
+        if (manifest.getMainAttributes().getValue(Attributes.Name.MAIN_CLASS) == null) {
+            return false;
+        }
+        try (InputStream resource = open(name)) {
+            final byte[] expected = resource.readAllBytes();
+            if (!Arrays.equals(expected, input.readNBytes(expected.length + 1))) {
+                throw new IOException("Conflicting archive launcher class " + name);
+            }
+        }
+        return true;
     }
 
     /**

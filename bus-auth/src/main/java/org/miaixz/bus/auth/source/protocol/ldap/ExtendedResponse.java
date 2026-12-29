@@ -56,26 +56,6 @@ public record ExtendedResponse(LdapResult result, Optional<String> responseName,
     }
 
     /**
-     * Clones optional extended-response bytes.
-     *
-     * @param source source optional value
-     * @return independent optional value
-     */
-    private static Optional<byte[]> copy(final Optional<byte[]> source) {
-        return source.isEmpty() ? Optional.empty() : Optional.of(source.getOrThrow().clone());
-    }
-
-    /**
-     * Returns a separately owned optional extended-response value.
-     *
-     * @return empty option or newly allocated response octets
-     */
-    @Override
-    public Optional<byte[]> responseValue() {
-        return copy(responseValue);
-    }
-
-    /**
      * Compares extended responses using response-value content.
      *
      * @param other candidate object
@@ -105,6 +85,16 @@ public record ExtendedResponse(LdapResult result, Optional<String> responseName,
     }
 
     /**
+     * Returns a separately owned optional extended-response value.
+     *
+     * @return empty option or newly allocated response octets
+     */
+    @Override
+    public Optional<byte[]> responseValue() {
+        return copy(responseValue);
+    }
+
+    /**
      * Returns a structural response description without exposing opaque value bytes.
      *
      * @return result, response name, and value-presence description
@@ -113,6 +103,16 @@ public record ExtendedResponse(LdapResult result, Optional<String> responseName,
     public String toString() {
         return "ExtendedResponse[result=" + result + ", responseName=" + responseName + ", responseValuePresent="
                 + !responseValue.isEmpty() + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Clones optional extended-response bytes.
+     *
+     * @param source source optional value
+     * @return independent optional value
+     */
+    private static Optional<byte[]> copy(final Optional<byte[]> source) {
+        return source.isEmpty() ? Optional.empty() : Optional.of(source.getOrThrow().clone());
     }
 
 }

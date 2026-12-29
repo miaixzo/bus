@@ -54,6 +54,36 @@ public record SseEvent(String id, String event, String data, Duration retry) {
     }
 
     /**
+     * Returns event data.
+     *
+     * @return normalized non-null event data
+     */
+    @Override
+    public String data() {
+        return data;
+    }
+
+    /**
+     * Returns the event type.
+     *
+     * @return explicit event type or the SSE default event name
+     */
+    @Override
+    public String event() {
+        return event;
+    }
+
+    /**
+     * Returns the event identifier.
+     *
+     * @return validated event identifier, or null when absent
+     */
+    @Override
+    public String id() {
+        return id;
+    }
+
+    /**
      * Creates an event.
      *
      * @param id    single-line event identifier, or null
@@ -64,6 +94,36 @@ public record SseEvent(String id, String event, String data, Duration retry) {
      */
     public static SseEvent of(final String id, final String event, final String data, final Duration retry) {
         return new SseEvent(id, event, data, retry);
+    }
+
+    /**
+     * Returns retry directive.
+     *
+     * @return non-negative reconnection delay, or null when absent
+     */
+    @Override
+    public Duration retry() {
+        return retry;
+    }
+
+    /**
+     * Normalizes event data.
+     *
+     * @param value event data candidate, or null
+     * @return validated data preserving line feeds, or empty text for null
+     */
+    private static String normalizeData(final String value) {
+        if (value == null) {
+            return Normal.EMPTY;
+        }
+        final int length = value.length();
+        for (int i = 0; i < length; i++) {
+            final char current = value.charAt(i);
+            if (current == Symbol.C_CR || current < Symbol.C_SPACE && current != Symbol.C_LF) {
+                throw new ValidateException("SSE event data must not contain control characters");
+            }
+        }
+        return value;
     }
 
     /**
@@ -90,22 +150,15 @@ public record SseEvent(String id, String event, String data, Duration retry) {
     }
 
     /**
-     * Normalizes event data.
+     * Validates retry directives.
      *
-     * @param value event data candidate, or null
-     * @return validated data preserving line feeds, or empty text for null
+     * @param value reconnection-delay candidate, or null
+     * @return unchanged null or non-negative duration
      */
-    private static String normalizeData(final String value) {
-        if (value == null) {
-            return Normal.EMPTY;
-        }
-        final int length = value.length();
-        for (int i = 0; i < length; i++) {
-            final char current = value.charAt(i);
-            if (current == Symbol.C_CR || current < Symbol.C_SPACE && current != Symbol.C_LF) {
-                throw new ValidateException("SSE event data must not contain control characters");
-            }
-        }
+    private static Duration validateRetry(final Duration value) {
+        Assert.isFalse(
+                value != null && value.isNegative(),
+                () -> new ValidateException("SSE retry must be non-negative"));
         return value;
     }
 
@@ -132,59 +185,6 @@ public record SseEvent(String id, String event, String data, Duration retry) {
             }
         }
         return value;
-    }
-
-    /**
-     * Validates retry directives.
-     *
-     * @param value reconnection-delay candidate, or null
-     * @return unchanged null or non-negative duration
-     */
-    private static Duration validateRetry(final Duration value) {
-        Assert.isFalse(
-                value != null && value.isNegative(),
-                () -> new ValidateException("SSE retry must be non-negative"));
-        return value;
-    }
-
-    /**
-     * Returns the event identifier.
-     *
-     * @return validated event identifier, or null when absent
-     */
-    @Override
-    public String id() {
-        return id;
-    }
-
-    /**
-     * Returns the event type.
-     *
-     * @return explicit event type or the SSE default event name
-     */
-    @Override
-    public String event() {
-        return event;
-    }
-
-    /**
-     * Returns event data.
-     *
-     * @return normalized non-null event data
-     */
-    @Override
-    public String data() {
-        return data;
-    }
-
-    /**
-     * Returns retry directive.
-     *
-     * @return non-negative reconnection delay, or null when absent
-     */
-    @Override
-    public Duration retry() {
-        return retry;
     }
 
 }

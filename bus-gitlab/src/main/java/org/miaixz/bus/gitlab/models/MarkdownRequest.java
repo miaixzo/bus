@@ -74,6 +74,16 @@ public class MarkdownRequest implements Serializable {
     }
 
     /**
+     * Returns the project.
+     *
+     * @return the result
+     */
+
+    public String getProject() {
+        return project;
+    }
+
+    /**
      * Returns the text.
      *
      * @return the result
@@ -81,16 +91,6 @@ public class MarkdownRequest implements Serializable {
 
     public String getText() {
         return text;
-    }
-
-    /**
-     * Sets the text.
-     *
-     * @param text the text value
-     */
-
-    public void setText(String text) {
-        this.text = text;
     }
 
     /**
@@ -114,16 +114,6 @@ public class MarkdownRequest implements Serializable {
     }
 
     /**
-     * Returns the project.
-     *
-     * @return the result
-     */
-
-    public String getProject() {
-        return project;
-    }
-
-    /**
      * Sets the project.
      *
      * @param project the project value
@@ -131,6 +121,16 @@ public class MarkdownRequest implements Serializable {
 
     public void setProject(String project) {
         this.project = project;
+    }
+
+    /**
+     * Sets the text.
+     *
+     * @param text the text value
+     */
+
+    public void setText(String text) {
+        this.text = text;
     }
 
 }

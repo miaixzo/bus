@@ -84,6 +84,16 @@ public class God extends Samsara {
     }
 
     /**
+     * Gets the next {@code God} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code God} instance.
+     */
+    public God next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
      * Creates a {@code God} instance from its index.
      *
      * @param index The index of the God or Evil.
@@ -121,16 +131,6 @@ public class God extends Samsara {
             }
         }
         return l;
-    }
-
-    /**
-     * Gets the next {@code God} in the cycle.
-     *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code God} instance.
-     */
-    public God next(int n) {
-        return fromIndex(nextIndex(n));
     }
 
     /**

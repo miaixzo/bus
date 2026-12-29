@@ -62,17 +62,6 @@ public class BiMap<K, V> extends MapWrapper<K, V> {
         return Collections.unmodifiableMap(new AbstractMap<>() {
 
             /**
-             * Scans current forward mappings for the last key whose value equals the supplied reverse key.
-             *
-             * @param value forward value to locate
-             * @return the representative forward key, or {@code null} if absent or represented by a null key
-             */
-            @Override
-            public K get(final Object value) {
-                return BiMap.this.getKey((V) value);
-            }
-
-            /**
              * Tests whether the current forward map contains the supplied reverse key as a value.
              *
              * @param value forward value whose presence is to be tested
@@ -81,26 +70,6 @@ public class BiMap<K, V> extends MapWrapper<K, V> {
             @Override
             public boolean containsKey(final Object value) {
                 return BiMap.this.containsValue(value);
-            }
-
-            /**
-             * Tests whether the current forward map contains no mappings.
-             *
-             * @return {@code true} if the forward map and this reverse view are empty
-             */
-            @Override
-            public boolean isEmpty() {
-                return BiMap.this.isEmpty();
-            }
-
-            /**
-             * Counts current distinct forward values using a temporary set.
-             *
-             * @return the number of reverse keys currently represented
-             */
-            @Override
-            public int size() {
-                return inverseSize();
             }
 
             /**
@@ -137,6 +106,37 @@ public class BiMap<K, V> extends MapWrapper<K, V> {
                 };
             }
 
+            /**
+             * Scans current forward mappings for the last key whose value equals the supplied reverse key.
+             *
+             * @param value forward value to locate
+             * @return the representative forward key, or {@code null} if absent or represented by a null key
+             */
+            @Override
+            public K get(final Object value) {
+                return BiMap.this.getKey((V) value);
+            }
+
+            /**
+             * Tests whether the current forward map contains no mappings.
+             *
+             * @return {@code true} if the forward map and this reverse view are empty
+             */
+            @Override
+            public boolean isEmpty() {
+                return BiMap.this.isEmpty();
+            }
+
+            /**
+             * Counts current distinct forward values using a temporary set.
+             *
+             * @return the number of reverse keys currently represented
+             */
+            @Override
+            public int size() {
+                return inverseSize();
+            }
+
         });
     }
 
@@ -157,6 +157,15 @@ public class BiMap<K, V> extends MapWrapper<K, V> {
     }
 
     /**
+     * Counts reverse keys using only a temporary set of current forward values.
+     *
+     * @return the number of distinct current forward values
+     */
+    private int inverseSize() {
+        return new HashSet<>(getRaw().values()).size();
+    }
+
+    /**
      * Captures one reverse-iteration snapshot. This temporary table is owned by the iterator, never by the BiMap.
      *
      * @return reverse mappings in forward encounter order, with the last matching key retained for each value
@@ -165,15 +174,6 @@ public class BiMap<K, V> extends MapWrapper<K, V> {
         final Map<V, K> snapshot = new LinkedHashMap<>();
         getRaw().forEach((key, value) -> snapshot.put(value, key));
         return snapshot;
-    }
-
-    /**
-     * Counts reverse keys using only a temporary set of current forward values.
-     *
-     * @return the number of distinct current forward values
-     */
-    private int inverseSize() {
-        return new HashSet<>(getRaw().values()).size();
     }
 
 }

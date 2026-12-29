@@ -87,154 +87,14 @@ public class Branch implements Serializable {
     }
 
     /**
-     * Returns whether the valid is enabled.
-     *
-     * @param branch the branch value
-     * @return the result
-     */
-
-    public static boolean isValid(Branch branch) {
-        return (branch != null && branch.getName() != null);
-    }
-
-    /**
-     * Returns the commit.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Commit getCommit() {
-        return commit;
-    }
-
-    /**
-     * Sets the commit.
-     *
-     * @param commit the commit value
-     */
-
-    public void setCommit(Commit commit) {
-        this.commit = commit;
-    }
-
-    /**
-     * Returns the developers can merge.
-     *
-     * @return the result
-     */
-
-    public Boolean getDevelopersCanMerge() {
-        return developersCanMerge;
-    }
-
-    /**
-     * Sets the developers can merge.
-     *
-     * @param developersCanMerge the developers can merge value
-     */
-
-    public void setDevelopersCanMerge(Boolean developersCanMerge) {
-        this.developersCanMerge = developersCanMerge;
-    }
-
-    /**
-     * Returns the developers can push.
-     *
-     * @return the result
-     */
-
-    public Boolean getDevelopersCanPush() {
-        return developersCanPush;
-    }
-
-    /**
-     * Sets the developers can push.
-     *
-     * @param developersCanPush the developers can push value
-     */
-
-    public void setDevelopersCanPush(Boolean developersCanPush) {
-        this.developersCanPush = developersCanPush;
-    }
-
-    /**
-     * Returns the merged.
-     *
-     * @return the result
-     */
-
-    public Boolean getMerged() {
-        return merged;
-    }
-
-    /**
-     * Sets the merged.
-     *
-     * @param merged the merged value
-     */
-
-    public void setMerged(Boolean merged) {
-        this.merged = merged;
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the result
-     */
-
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Returns the protected.
-     *
-     * @return the result
-     */
-
-    public Boolean getProtected() {
-        return isProtected;
-    }
-
-    /**
-     * Sets the protected.
-     *
-     * @param isProtected the is protected value
-     */
-
-    public void setProtected(Boolean isProtected) {
-        this.isProtected = isProtected;
-    }
-
-    /**
-     * Returns the default.
-     *
-     * @return the result
-     */
-
-    public Boolean getDefault() {
-        return isDefault;
-    }
-
-    /**
-     * Sets the default.
-     *
-     * @param isDefault the is default value
-     */
-
-    public void setDefault(Boolean isDefault) {
-        this.isDefault = isDefault;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -248,13 +108,73 @@ public class Branch implements Serializable {
     }
 
     /**
-     * Sets the can push.
+     * Returns the commit.
      *
-     * @param canPush the can push value
+     * @return the result
      */
 
-    public void setCanPush(Boolean canPush) {
-        this.canPush = canPush;
+    public Commit getCommit() {
+        return commit;
+    }
+
+    /**
+     * Returns the default.
+     *
+     * @return the result
+     */
+
+    public Boolean getDefault() {
+        return isDefault;
+    }
+
+    /**
+     * Returns the developers can merge.
+     *
+     * @return the result
+     */
+
+    public Boolean getDevelopersCanMerge() {
+        return developersCanMerge;
+    }
+
+    /**
+     * Returns the developers can push.
+     *
+     * @return the result
+     */
+
+    public Boolean getDevelopersCanPush() {
+        return developersCanPush;
+    }
+
+    /**
+     * Returns the merged.
+     *
+     * @return the result
+     */
+
+    public Boolean getMerged() {
+        return merged;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the result
+     */
+
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Returns the protected.
+     *
+     * @return the result
+     */
+
+    public Boolean getProtected() {
+        return isProtected;
     }
 
     /**
@@ -265,6 +185,97 @@ public class Branch implements Serializable {
 
     public String getWebUrl() {
         return webUrl;
+    }
+
+    /**
+     * Returns whether the valid is enabled.
+     *
+     * @param branch the branch value
+     * @return the result
+     */
+
+    public static boolean isValid(Branch branch) {
+        return (branch != null && branch.getName() != null);
+    }
+
+    /**
+     * Sets the can push.
+     *
+     * @param canPush the can push value
+     */
+
+    public void setCanPush(Boolean canPush) {
+        this.canPush = canPush;
+    }
+
+    /**
+     * Sets the commit.
+     *
+     * @param commit the commit value
+     */
+
+    public void setCommit(Commit commit) {
+        this.commit = commit;
+    }
+
+    /**
+     * Sets the default.
+     *
+     * @param isDefault the is default value
+     */
+
+    public void setDefault(Boolean isDefault) {
+        this.isDefault = isDefault;
+    }
+
+    /**
+     * Sets the developers can merge.
+     *
+     * @param developersCanMerge the developers can merge value
+     */
+
+    public void setDevelopersCanMerge(Boolean developersCanMerge) {
+        this.developersCanMerge = developersCanMerge;
+    }
+
+    /**
+     * Sets the developers can push.
+     *
+     * @param developersCanPush the developers can push value
+     */
+
+    public void setDevelopersCanPush(Boolean developersCanPush) {
+        this.developersCanPush = developersCanPush;
+    }
+
+    /**
+     * Sets the merged.
+     *
+     * @param merged the merged value
+     */
+
+    public void setMerged(Boolean merged) {
+        this.merged = merged;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Sets the protected.
+     *
+     * @param isProtected the is protected value
+     */
+
+    public void setProtected(Boolean isProtected) {
+        this.isProtected = isProtected;
     }
 
     /**
@@ -314,6 +325,18 @@ public class Branch implements Serializable {
     }
 
     /**
+     * Sets the is protected and returns this instance.
+     *
+     * @param isProtected the is protected value
+     * @return the result
+     */
+
+    public Branch withIsProtected(Boolean isProtected) {
+        this.isProtected = isProtected;
+        return this;
+    }
+
+    /**
      * Sets the merged and returns this instance.
      *
      * @param merged the merged value
@@ -335,29 +358,6 @@ public class Branch implements Serializable {
     public Branch withName(String name) {
         this.name = name;
         return this;
-    }
-
-    /**
-     * Sets the is protected and returns this instance.
-     *
-     * @param isProtected the is protected value
-     * @return the result
-     */
-
-    public Branch withIsProtected(Boolean isProtected) {
-        this.isProtected = isProtected;
-        return this;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

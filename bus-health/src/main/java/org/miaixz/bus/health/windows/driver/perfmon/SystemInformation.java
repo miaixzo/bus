@@ -102,16 +102,6 @@ public class SystemInformation {
         }
 
         /**
-         * Returns the instance.
-         *
-         * @return the get instance result
-         */
-        @Override
-        public String getInstance() {
-            return instance;
-        }
-
-        /**
          * Returns the counter.
          *
          * @return the get counter result
@@ -119,6 +109,16 @@ public class SystemInformation {
         @Override
         public String getCounter() {
             return counter;
+        }
+
+        /**
+         * Returns the instance.
+         *
+         * @return the get instance result
+         */
+        @Override
+        public String getInstance() {
+            return instance;
         }
 
     }
@@ -155,16 +155,6 @@ public class SystemInformation {
         }
 
         /**
-         * Returns the instance.
-         *
-         * @return the get instance result
-         */
-        @Override
-        public String getInstance() {
-            return instance;
-        }
-
-        /**
          * Returns the counter.
          *
          * @return the get counter result
@@ -172,6 +162,16 @@ public class SystemInformation {
         @Override
         public String getCounter() {
             return counter;
+        }
+
+        /**
+         * Returns the instance.
+         *
+         * @return the get instance result
+         */
+        @Override
+        public String getInstance() {
+            return instance;
         }
 
     }

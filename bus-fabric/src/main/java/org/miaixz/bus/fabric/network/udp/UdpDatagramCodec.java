@@ -30,11 +30,13 @@ import org.miaixz.bus.fabric.Payload;
 public interface UdpDatagramCodec {
 
     /**
-     * Physical relay address used by the connected UDP channel.
+     * Decodes one payload received from the relay.
      *
-     * @return non-null physical relay destination
+     * @param target  logical peer expected by the connected session
+     * @param payload framed payload received from the physical relay
+     * @return decoded application datagram payload
      */
-    Address relay();
+    Payload decode(Address target, Payload payload);
 
     /**
      * Encodes one payload for transmission to the relay.
@@ -46,12 +48,10 @@ public interface UdpDatagramCodec {
     Payload encode(Address target, Payload payload);
 
     /**
-     * Decodes one payload received from the relay.
+     * Physical relay address used by the connected UDP channel.
      *
-     * @param target  logical peer expected by the connected session
-     * @param payload framed payload received from the physical relay
-     * @return decoded application datagram payload
+     * @return non-null physical relay destination
      */
-    Payload decode(Address target, Payload payload);
+    Address relay();
 
 }

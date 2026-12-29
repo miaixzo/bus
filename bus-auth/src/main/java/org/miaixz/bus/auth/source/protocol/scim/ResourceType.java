@@ -87,21 +87,6 @@ public record ResourceType(List<String> schemas, Optional<String> id, String nam
     }
 
     /**
-     * Normalizes a required Bus Optional containing non-blank text.
-     *
-     * @param value required optional container
-     * @param label validation label
-     * @return independent optional with the same text value
-     */
-    private static Optional<String> optionalText(final Optional<String> value, final String label) {
-        Assert.notNull(value, label + " container must not be null");
-        if (!value.isEmpty()) {
-            Assert.notBlank(value.getOrThrow(), label + " must not be blank");
-        }
-        return Optional.ofNullable(value.getOrNull());
-    }
-
-    /**
      * Parses and requires one absolute schema URI.
      *
      * @param value URI lexical value
@@ -118,6 +103,21 @@ public record ResourceType(List<String> schemas, Optional<String> id, String nam
         } catch (IllegalArgumentException exception) {
             throw new ValidateException(label + " must be a valid absolute URI", exception);
         }
+    }
+
+    /**
+     * Normalizes a required Bus Optional containing non-blank text.
+     *
+     * @param value required optional container
+     * @param label validation label
+     * @return independent optional with the same text value
+     */
+    private static Optional<String> optionalText(final Optional<String> value, final String label) {
+        Assert.notNull(value, label + " container must not be null");
+        if (!value.isEmpty()) {
+            Assert.notBlank(value.getOrThrow(), label + " must not be blank");
+        }
+        return Optional.ofNullable(value.getOrNull());
     }
 
     /**

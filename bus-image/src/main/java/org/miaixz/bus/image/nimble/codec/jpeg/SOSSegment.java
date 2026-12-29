@@ -58,21 +58,31 @@ public class SOSSegment {
     }
 
     /**
-     * Executes the offset operation.
+     * Gets the ah.
      *
-     * @return the operation result.
+     * @return the ah.
      */
-    public int offset() {
-        return offset;
+    public int getAh() {
+        return (data[offset + 6 + numComponents * 2] >> 4) & 15;
     }
 
     /**
-     * Gets the marker.
+     * Gets the al.
      *
-     * @return the marker.
+     * @return the al.
      */
-    public int getMarker() {
-        return data[offset] & 255;
+    public int getAl() {
+        return (data[offset + 6 + numComponents * 2]) & 15;
+    }
+
+    /**
+     * Gets the component id.
+     *
+     * @param index the index.
+     * @return the component id.
+     */
+    public int getComponentID(int index) {
+        return data[offset + 4 + index * 2] & 255;
     }
 
     /**
@@ -85,6 +95,33 @@ public class SOSSegment {
     }
 
     /**
+     * Gets the ilv.
+     *
+     * @return the ilv.
+     */
+    public int getILV() {
+        return getSe();
+    }
+
+    /**
+     * Gets the marker.
+     *
+     * @return the marker.
+     */
+    public int getMarker() {
+        return data[offset] & 255;
+    }
+
+    /**
+     * Gets the near.
+     *
+     * @return the near.
+     */
+    public int getNear() {
+        return getSs();
+    }
+
+    /**
      * Gets the num components.
      *
      * @return the num components.
@@ -94,13 +131,21 @@ public class SOSSegment {
     }
 
     /**
-     * Gets the component id.
+     * Gets the se.
      *
-     * @param index the index.
-     * @return the component id.
+     * @return the se.
      */
-    public int getComponentID(int index) {
-        return data[offset + 4 + index * 2] & 255;
+    public int getSe() {
+        return data[offset + 5 + numComponents * 2] & 255;
+    }
+
+    /**
+     * Gets the ss.
+     *
+     * @return the ss.
+     */
+    public int getSs() {
+        return data[offset + 4 + numComponents * 2] & 255;
     }
 
     /**
@@ -124,57 +169,12 @@ public class SOSSegment {
     }
 
     /**
-     * Gets the ss.
+     * Executes the offset operation.
      *
-     * @return the ss.
+     * @return the operation result.
      */
-    public int getSs() {
-        return data[offset + 4 + numComponents * 2] & 255;
-    }
-
-    /**
-     * Gets the se.
-     *
-     * @return the se.
-     */
-    public int getSe() {
-        return data[offset + 5 + numComponents * 2] & 255;
-    }
-
-    /**
-     * Gets the ah.
-     *
-     * @return the ah.
-     */
-    public int getAh() {
-        return (data[offset + 6 + numComponents * 2] >> 4) & 15;
-    }
-
-    /**
-     * Gets the al.
-     *
-     * @return the al.
-     */
-    public int getAl() {
-        return (data[offset + 6 + numComponents * 2]) & 15;
-    }
-
-    /**
-     * Gets the near.
-     *
-     * @return the near.
-     */
-    public int getNear() {
-        return getSs();
-    }
-
-    /**
-     * Gets the ilv.
-     *
-     * @return the ilv.
-     */
-    public int getILV() {
-        return getSe();
+    public int offset() {
+        return offset;
     }
 
     /**

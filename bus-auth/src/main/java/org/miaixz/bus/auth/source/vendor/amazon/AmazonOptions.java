@@ -95,16 +95,14 @@ public record AmazonOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
     }
 
     /**
-     * Tests one scope against the exact Login with Amazon registration vocabulary.
+     * Returns a diagnostic representation without client, credential, or callback data.
      *
-     * @param value scope value
-     * @return whether Login with Amazon accepts the value
+     * @return redacted options description
      */
-    private static boolean scope(final String value) {
-        return switch (value) {
-            case "profile", "profile:user_id", "postal_code" -> true;
-            default -> false;
-        };
+    @Override
+    public String toString() {
+        return "AmazonOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
+                + ", pkce=" + pkce + Symbol.BRACKET_RIGHT;
     }
 
     /**
@@ -118,14 +116,16 @@ public record AmazonOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
     }
 
     /**
-     * Returns a diagnostic representation without client, credential, or callback data.
+     * Tests one scope against the exact Login with Amazon registration vocabulary.
      *
-     * @return redacted options description
+     * @param value scope value
+     * @return whether Login with Amazon accepts the value
      */
-    @Override
-    public String toString() {
-        return "AmazonOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
-                + ", pkce=" + pkce + Symbol.BRACKET_RIGHT;
+    private static boolean scope(final String value) {
+        return switch (value) {
+            case "profile", "profile:user_id", "postal_code" -> true;
+            default -> false;
+        };
     }
 
 }

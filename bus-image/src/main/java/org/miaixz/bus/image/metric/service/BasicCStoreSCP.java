@@ -75,20 +75,6 @@ public class BasicCStoreSCP extends AbstractImageService {
     }
 
     /**
-     * Executes the store operation.
-     *
-     * @param as   the as.
-     * @param pc   the pc.
-     * @param rq   the rq.
-     * @param data the data.
-     * @param rsp  the rsp.
-     * @throws IOException if the operation cannot be completed.
-     */
-    protected void store(Association as, PresentationContext pc, Attributes rq, PDVInputStream data, Attributes rsp)
-            throws IOException {
-    }
-
-    /**
      * Executes the on dimse rq operation.
      *
      * @param as    the as.
@@ -102,6 +88,20 @@ public class BasicCStoreSCP extends AbstractImageService {
     protected void onDimseRQ(Association as, PresentationContext pc, Dimse dimse, Attributes cmd, Attributes data)
             throws IOException {
         throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Executes the store operation.
+     *
+     * @param as   the as.
+     * @param pc   the pc.
+     * @param rq   the rq.
+     * @param data the data.
+     * @param rsp  the rsp.
+     * @throws IOException if the operation cannot be completed.
+     */
+    protected void store(Association as, PresentationContext pc, Attributes rq, PDVInputStream data, Attributes rsp)
+            throws IOException {
     }
 
 }

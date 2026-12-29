@@ -58,6 +58,16 @@ public class Zodiac extends Samsara {
     }
 
     /**
+     * Gets the next {@code Zodiac} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code Zodiac} instance.
+     */
+    public Zodiac next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
      * Creates a {@code Zodiac} instance from its index.
      *
      * @param index The index of the Zodiac animal.
@@ -75,6 +85,15 @@ public class Zodiac extends Samsara {
      */
     public static Zodiac fromName(String name) {
         return new Zodiac(name);
+    }
+
+    /**
+     * Gets the corresponding {@link EarthBranch} for this zodiac animal.
+     *
+     * @return The {@link EarthBranch} associated with this Zodiac animal.
+     */
+    public EarthBranch getEarthBranch() {
+        return EarthBranch.fromIndex(index);
     }
 
     /**
@@ -110,25 +129,6 @@ public class Zodiac extends Samsara {
      */
     public static String getName(final int year) {
         return NAMES[year % Normal._12];
-    }
-
-    /**
-     * Gets the next {@code Zodiac} in the cycle.
-     *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code Zodiac} instance.
-     */
-    public Zodiac next(int n) {
-        return fromIndex(nextIndex(n));
-    }
-
-    /**
-     * Gets the corresponding {@link EarthBranch} for this zodiac animal.
-     *
-     * @return The {@link EarthBranch} associated with this Zodiac animal.
-     */
-    public EarthBranch getEarthBranch() {
-        return EarthBranch.fromIndex(index);
     }
 
 }

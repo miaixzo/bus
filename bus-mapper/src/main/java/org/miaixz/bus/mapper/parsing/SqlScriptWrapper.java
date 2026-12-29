@@ -34,6 +34,16 @@ import org.miaixz.bus.mapper.Order;
 public interface SqlScriptWrapper extends Order {
 
     /**
+     * Processes and modifies the SQL script.
+     *
+     * @param context   The current interface and method information.
+     * @param entity    The entity class information.
+     * @param sqlScript The SQL script.
+     * @return The processed SQL script.
+     */
+    SqlScript wrap(ProviderContext context, TableMeta entity, SqlScript sqlScript);
+
+    /**
      * Wraps an SQL script by applying all {@link SqlScriptWrapper} implementations.
      *
      * @param context   The current interface and method information.
@@ -47,16 +57,6 @@ public interface SqlScriptWrapper extends Order {
         }
         return sqlScript;
     }
-
-    /**
-     * Processes and modifies the SQL script.
-     *
-     * @param context   The current interface and method information.
-     * @param entity    The entity class information.
-     * @param sqlScript The SQL script.
-     * @return The processed SQL script.
-     */
-    SqlScript wrap(ProviderContext context, TableMeta entity, SqlScript sqlScript);
 
     /**
      * A holder class that manages {@link SqlScriptWrapper} SPI implementations.

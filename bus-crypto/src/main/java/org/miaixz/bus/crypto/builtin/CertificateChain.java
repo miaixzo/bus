@@ -45,16 +45,6 @@ public record CertificateChain(List<Certificate> certificates) {
     }
 
     /**
-     * Creates a certificate chain.
-     *
-     * @param certificates certificates
-     * @return certificate chain
-     */
-    public static CertificateChain of(final List<Certificate> certificates) {
-        return new CertificateChain(certificates);
-    }
-
-    /**
      * Returns certificate snapshot.
      *
      * @return certificates
@@ -62,6 +52,15 @@ public record CertificateChain(List<Certificate> certificates) {
     @Override
     public List<Certificate> certificates() {
         return List.copyOf(certificates);
+    }
+
+    /**
+     * Returns whether this chain has no certificates.
+     *
+     * @return true when empty
+     */
+    public boolean empty() {
+        return certificates.isEmpty();
     }
 
     /**
@@ -77,12 +76,13 @@ public record CertificateChain(List<Certificate> certificates) {
     }
 
     /**
-     * Returns whether this chain has no certificates.
+     * Creates a certificate chain.
      *
-     * @return true when empty
+     * @param certificates certificates
+     * @return certificate chain
      */
-    public boolean empty() {
-        return certificates.isEmpty();
+    public static CertificateChain of(final List<Certificate> certificates) {
+        return new CertificateChain(certificates);
     }
 
 }

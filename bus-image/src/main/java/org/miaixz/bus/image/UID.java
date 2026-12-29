@@ -2283,33 +2283,43 @@ public enum UID {
     }
 
     /**
-     * Retrieves the UID enum constant corresponding to the given UID string.
+     * Creates a new name-based UID from a byte array using the default root.
      *
-     * @param uid The UID string to look up.
-     * @return The matching UID enum constant, or {@code null} if no match is found.
+     * @param name The byte array from which to generate the UID.
+     * @return A new name-based UID string.
      */
-    public static UID from(String uid) {
-        for (UID u : UID.values()) {
-            if (u.uid.equals(uid)) {
-                return u;
-            }
-        }
-        return null;
+    public static String createNameBasedUID(byte[] name) {
+        return nameBasedUID(name, root);
     }
 
     /**
-     * Gets the description for a given UID string.
+     * Creates a new random UID using the default root.
      *
-     * @param uid The UID string.
-     * @return The description of the UID, or "?" if the UID is not found.
+     * @return A new UID string.
      */
-    public static String nameOf(String uid) {
-        for (UID u : UID.values()) {
-            if (Objects.equals(u.uid, uid)) {
-                return u.desc;
-            }
-        }
-        return Symbol.QUESTION_MARK;
+    public static String createUID() {
+        return randomUID(root);
+    }
+
+    /**
+     * Creates a new random UID using the specified root.
+     *
+     * @param root The root for the new UID.
+     * @return A new UID string.
+     */
+    public static String createUID(String root) {
+        checkRoot(root);
+        return randomUID(root);
+    }
+
+    /**
+     * Returns the given UID if it is not null, otherwise creates a new random UID using the default root.
+     *
+     * @param uid The original UID, which can be {@code null}.
+     * @return The original UID or a newly created one if the original was {@code null}.
+     */
+    public static String createUIDIfNull(String uid) {
+        return uid == null ? randomUID(root) : uid;
     }
 
     /**
@@ -2328,74 +2338,62 @@ public enum UID {
     }
 
     /**
-     * Converts a string to a standard UID format. The input can be a UID string, a keyword (enum constant name), or
-     * "*".
+     * Retrieves the UID enum constant corresponding to the given UID string.
      *
-     * @param uid The input string to convert.
-     * @return The converted UID string.
+     * @param uid The UID string to look up.
+     * @return The matching UID enum constant, or {@code null} if no match is found.
      */
-    public static String toUID(String uid) {
-        uid = uid.trim();
-        return (uid.equals(Symbol.STAR) || Character.isDigit(uid.charAt(0))) ? uid : forName(uid);
+    public static UID from(String uid) {
+        for (UID u : UID.values()) {
+            if (u.uid.equals(uid)) {
+                return u;
+            }
+        }
+        return null;
     }
 
     /**
-     * Converts a UUID into a DICOM UID string under a specified root.
+     * Gets the description of this enum constant.
      *
-     * @param root The root for the new UID.
-     * @param uuid The UUID to convert.
-     * @return The generated UID string.
+     * @return The UID description.
      */
-    private static String toUID(String root, UUID uuid) {
-        byte[] b17 = new byte[17];
-        ByteKit.longToBytesBE(uuid.getMostSignificantBits(), b17, 1);
-        ByteKit.longToBytesBE(uuid.getLeastSignificantBits(), b17, 9);
-        String uuidStr = new BigInteger(b17).toString();
-        int rootlen = root.length();
-        int uuidlen = uuidStr.length();
-        char[] cs = new char[rootlen + uuidlen + 1];
-        root.getChars(0, rootlen, cs, 0);
-        cs[rootlen] = Symbol.C_DOT;
-        uuidStr.getChars(0, uuidlen, cs, rootlen + 1);
-        return new String(cs);
+    public String getDesc() {
+        return desc;
     }
 
     /**
-     * Converts a comma-separated string of UIDs or keywords into a UID array.
+     * Gets the UID string of this enum constant.
      *
-     * @param s The comma-separated string, or "*" for a wildcard.
-     * @return An array of UID strings.
+     * @return The UID string.
      */
-    public static String[] toUIDs(String s) {
-        if (Symbol.STAR.equals(s)) {
-            return new String[] { Symbol.STAR };
-        }
-        String[] uids = StringKit.splitToArray(s, Symbol.COMMA);
-        for (int i = 0; i < uids.length; i++) {
-            uids[i] = toUID(uids[i]);
-        }
-        return uids;
+    public String getUid() {
+        return uid;
     }
 
     /**
-     * Finds UIDs whose keywords match the given regular expression.
+     * Gets the description for a given UID string.
      *
-     * @param regex The regular expression to match against UID keywords (enum constant names).
-     * @return An array of matching UID strings.
+     * @param uid The UID string.
+     * @return The description of the UID, or "?" if the UID is not found.
      */
-    private static String[] findUIDs(String regex) {
-        Pattern p = Pattern.compile(regex);
-        Field[] fields = UID.class.getFields();
-        String[] uids = new String[fields.length];
-        int j = 0;
-        for (Field field : fields) {
-            if (p.matcher(field.getName()).matches())
-                try {
-                    uids[j++] = (String) field.get(null);
-                } catch (Exception ignore) {
-                }
+    public static String nameOf(String uid) {
+        for (UID u : UID.values()) {
+            if (Objects.equals(u.uid, uid)) {
+                return u.desc;
+            }
         }
-        return Arrays.copyOf(uids, j);
+        return Symbol.QUESTION_MARK;
+    }
+
+    /**
+     * Appends a formatted UID string (UID and its description) to a {@link StringBuilder}.
+     *
+     * @param uid The UID string.
+     * @param sb  The {@link StringBuilder} to append to.
+     * @return The modified {@link StringBuilder}.
+     */
+    public static StringBuilder promptTo(String uid, StringBuilder sb) {
+        return sb.append(uid).append(" - ").append(nameOf(uid));
     }
 
     /**
@@ -2434,6 +2432,135 @@ public enum UID {
     }
 
     /**
+     * Converts a string to a standard UID format. The input can be a UID string, a keyword (enum constant name), or
+     * "*".
+     *
+     * @param uid The input string to convert.
+     * @return The converted UID string.
+     */
+    public static String toUID(String uid) {
+        uid = uid.trim();
+        return (uid.equals(Symbol.STAR) || Character.isDigit(uid.charAt(0))) ? uid : forName(uid);
+    }
+
+    /**
+     * Converts a comma-separated string of UIDs or keywords into a UID array.
+     *
+     * @param s The comma-separated string, or "*" for a wildcard.
+     * @return An array of UID strings.
+     */
+    public static String[] toUIDs(String s) {
+        if (Symbol.STAR.equals(s)) {
+            return new String[] { Symbol.STAR };
+        }
+        String[] uids = StringKit.splitToArray(s, Symbol.COMMA);
+        for (int i = 0; i < uids.length; i++) {
+            uids[i] = toUID(uids[i]);
+        }
+        return uids;
+    }
+
+    /**
+     * Checks if the provided UID root is valid. A valid root must not exceed 24 characters and must conform to the UID
+     * format.
+     *
+     * @param root The UID root to check.
+     * @throws IllegalArgumentException if the UID root is invalid.
+     */
+    private static void checkRoot(String root) {
+        if (root.length() > 24)
+            throw new IllegalArgumentException("root length > 24");
+        if (!isValid1(root))
+            throw new IllegalArgumentException(root);
+    }
+
+    /**
+     * Creates a new name-based UID from a byte array using the specified root.
+     *
+     * @param name The byte array from which to generate the UID.
+     * @param root The root for the new UID.
+     * @return A new name-based UID string.
+     */
+    private static String createNameBasedUID(byte[] name, String root) {
+        checkRoot(root);
+        return nameBasedUID(name, root);
+    }
+
+    /**
+     * Returns the given UID if it is not null, otherwise creates a new random UID using the specified root.
+     *
+     * @param uid  The original UID, which can be {@code null}.
+     * @param root The root to use for UID creation if the original is {@code null}.
+     * @return The original UID or a newly created one.
+     */
+    private static String createUIDIfNull(String uid, String root) {
+        checkRoot(root);
+        return uid == null ? randomUID(root) : uid;
+    }
+
+    /**
+     * Finds UIDs whose keywords match the given regular expression.
+     *
+     * @param regex The regular expression to match against UID keywords (enum constant names).
+     * @return An array of matching UID strings.
+     */
+    private static String[] findUIDs(String regex) {
+        Pattern p = Pattern.compile(regex);
+        Field[] fields = UID.class.getFields();
+        String[] uids = new String[fields.length];
+        int j = 0;
+        for (Field field : fields) {
+            if (p.matcher(field.getName()).matches())
+                try {
+                    uids[j++] = (String) field.get(null);
+                } catch (Exception ignore) {
+                }
+        }
+        return Arrays.copyOf(uids, j);
+    }
+
+    /**
+     * Gets the current default UID root.
+     *
+     * @return The current UID root string.
+     */
+    private static final String getRoot() {
+        return root;
+    }
+
+    /**
+     * Validates if the given string conforms to the DICOM UID format. A valid UID has a maximum length of 64 characters
+     * and matches the defined pattern.
+     *
+     * @param uid The UID string to validate.
+     * @return {@code true} if the UID format is valid, {@code false} otherwise.
+     */
+    private static boolean isValid1(String uid) {
+        return uid.length() <= 64 && PATTERN.matcher(uid).matches();
+    }
+
+    /**
+     * Generates a name-based UID using the specified root.
+     *
+     * @param name The byte array from which to generate the UID.
+     * @param root The root for the new UID.
+     * @return A name-based UID string.
+     */
+    private static String nameBasedUID(byte[] name, String root) {
+        return toUID(root, UUID.nameUUIDFromBytes(name));
+    }
+
+    /**
+     * Generates a random UID using the specified root.
+     *
+     * @param root The root for the new UID.
+     * @return A randomly generated UID string.
+     */
+    private static String randomUID(String root) {
+        return toUID(root, UUID.randomUUID());
+    }
+
+    /**
      * Remaps UIDs within a DICOM {@link Attributes} object based on a given mapping, optionally recording the original
      * values of modified attributes.
      *
@@ -2454,122 +2581,6 @@ public enum UID {
     }
 
     /**
-     * Generates a random UID using the specified root.
-     *
-     * @param root The root for the new UID.
-     * @return A randomly generated UID string.
-     */
-    private static String randomUID(String root) {
-        return toUID(root, UUID.randomUUID());
-    }
-
-    /**
-     * Generates a name-based UID using the specified root.
-     *
-     * @param name The byte array from which to generate the UID.
-     * @param root The root for the new UID.
-     * @return A name-based UID string.
-     */
-    private static String nameBasedUID(byte[] name, String root) {
-        return toUID(root, UUID.nameUUIDFromBytes(name));
-    }
-
-    /**
-     * Appends a formatted UID string (UID and its description) to a {@link StringBuilder}.
-     *
-     * @param uid The UID string.
-     * @param sb  The {@link StringBuilder} to append to.
-     * @return The modified {@link StringBuilder}.
-     */
-    public static StringBuilder promptTo(String uid, StringBuilder sb) {
-        return sb.append(uid).append(" - ").append(nameOf(uid));
-    }
-
-    /**
-     * Creates a new random UID using the default root.
-     *
-     * @return A new UID string.
-     */
-    public static String createUID() {
-        return randomUID(root);
-    }
-
-    /**
-     * Creates a new random UID using the specified root.
-     *
-     * @param root The root for the new UID.
-     * @return A new UID string.
-     */
-    public static String createUID(String root) {
-        checkRoot(root);
-        return randomUID(root);
-    }
-
-    /**
-     * Creates a new name-based UID from a byte array using the default root.
-     *
-     * @param name The byte array from which to generate the UID.
-     * @return A new name-based UID string.
-     */
-    public static String createNameBasedUID(byte[] name) {
-        return nameBasedUID(name, root);
-    }
-
-    /**
-     * Creates a new name-based UID from a byte array using the specified root.
-     *
-     * @param name The byte array from which to generate the UID.
-     * @param root The root for the new UID.
-     * @return A new name-based UID string.
-     */
-    private static String createNameBasedUID(byte[] name, String root) {
-        checkRoot(root);
-        return nameBasedUID(name, root);
-    }
-
-    /**
-     * Returns the given UID if it is not null, otherwise creates a new random UID using the default root.
-     *
-     * @param uid The original UID, which can be {@code null}.
-     * @return The original UID or a newly created one if the original was {@code null}.
-     */
-    public static String createUIDIfNull(String uid) {
-        return uid == null ? randomUID(root) : uid;
-    }
-
-    /**
-     * Returns the given UID if it is not null, otherwise creates a new random UID using the specified root.
-     *
-     * @param uid  The original UID, which can be {@code null}.
-     * @param root The root to use for UID creation if the original is {@code null}.
-     * @return The original UID or a newly created one.
-     */
-    private static String createUIDIfNull(String uid, String root) {
-        checkRoot(root);
-        return uid == null ? randomUID(root) : uid;
-    }
-
-    /**
-     * Validates if the given string conforms to the DICOM UID format. A valid UID has a maximum length of 64 characters
-     * and matches the defined pattern.
-     *
-     * @param uid The UID string to validate.
-     * @return {@code true} if the UID format is valid, {@code false} otherwise.
-     */
-    private static boolean isValid1(String uid) {
-        return uid.length() <= 64 && PATTERN.matcher(uid).matches();
-    }
-
-    /**
-     * Gets the current default UID root.
-     *
-     * @return The current UID root string.
-     */
-    private static final String getRoot() {
-        return root;
-    }
-
-    /**
      * Sets the default UID root.
      *
      * @param root The new UID root string.
@@ -2580,35 +2591,24 @@ public enum UID {
     }
 
     /**
-     * Checks if the provided UID root is valid. A valid root must not exceed 24 characters and must conform to the UID
-     * format.
+     * Converts a UUID into a DICOM UID string under a specified root.
      *
-     * @param root The UID root to check.
-     * @throws IllegalArgumentException if the UID root is invalid.
+     * @param root The root for the new UID.
+     * @param uuid The UUID to convert.
+     * @return The generated UID string.
      */
-    private static void checkRoot(String root) {
-        if (root.length() > 24)
-            throw new IllegalArgumentException("root length > 24");
-        if (!isValid1(root))
-            throw new IllegalArgumentException(root);
-    }
-
-    /**
-     * Gets the UID string of this enum constant.
-     *
-     * @return The UID string.
-     */
-    public String getUid() {
-        return uid;
-    }
-
-    /**
-     * Gets the description of this enum constant.
-     *
-     * @return The UID description.
-     */
-    public String getDesc() {
-        return desc;
+    private static String toUID(String root, UUID uuid) {
+        byte[] b17 = new byte[17];
+        ByteKit.longToBytesBE(uuid.getMostSignificantBits(), b17, 1);
+        ByteKit.longToBytesBE(uuid.getLeastSignificantBits(), b17, 9);
+        String uuidStr = new BigInteger(b17).toString();
+        int rootlen = root.length();
+        int uuidlen = uuidStr.length();
+        char[] cs = new char[rootlen + uuidlen + 1];
+        root.getChars(0, rootlen, cs, 0);
+        cs[rootlen] = Symbol.C_DOT;
+        uuidStr.getChars(0, uuidlen, cs, rootlen + 1);
+        return new String(cs);
     }
 
 }

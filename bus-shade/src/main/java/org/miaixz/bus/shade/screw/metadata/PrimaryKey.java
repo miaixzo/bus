@@ -29,20 +29,6 @@ import java.io.Serializable;
 public interface PrimaryKey extends Serializable {
 
     /**
-     * Gets the table name.
-     *
-     * @return {@link String} The table name.
-     */
-    String getTableName();
-
-    /**
-     * Gets the primary key name.
-     *
-     * @return {@link String} The primary key name.
-     */
-    String getPkName();
-
-    /**
      * Gets the column name that is part of the primary key.
      *
      * @return {@link String} The column name.
@@ -55,5 +41,19 @@ public interface PrimaryKey extends Serializable {
      * @return {@link String} The key sequence.
      */
     String getKeySeq();
+
+    /**
+     * Gets the primary key name.
+     *
+     * @return {@link String} The primary key name.
+     */
+    String getPkName();
+
+    /**
+     * Gets the table name.
+     *
+     * @return {@link String} The table name.
+     */
+    String getTableName();
 
 }

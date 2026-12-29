@@ -920,28 +920,6 @@ public class FileType {
     }
 
     /**
-     * Adds a file type mapping. If a mapping for the given hexadecimal head already exists, it will be overwritten.
-     *
-     * @param fileStreamHexHead The hexadecimal string representing the file stream's head (magic number).
-     * @param extName           The file extension name (e.g., "jpg", "pdf").
-     * @return The previously associated file extension for the given hexadecimal head, or {@code null} if none was
-     *         present.
-     */
-    public static String putFileType(final String fileStreamHexHead, final String extName) {
-        return FILE_TYPE.put(fileStreamHexHead, extName);
-    }
-
-    /**
-     * Removes a file type mapping.
-     *
-     * @param fileStreamHexHead The hexadecimal string representing the file stream's head (magic number).
-     * @return The removed file extension name, or {@code null} if no mapping was found for the given hexadecimal head.
-     */
-    public static String removeFileType(final String fileStreamHexHead) {
-        return FILE_TYPE.remove(fileStreamHexHead);
-    }
-
-    /**
      * Determines the file type based on the hexadecimal header of a file stream.
      *
      * @param fileStreamHexHead The hexadecimal string representing the file stream's head.
@@ -1157,6 +1135,39 @@ public class FileType {
     }
 
     /**
+     * Adds a file type mapping. If a mapping for the given hexadecimal head already exists, it will be overwritten.
+     *
+     * @param fileStreamHexHead The hexadecimal string representing the file stream's head (magic number).
+     * @param extName           The file extension name (e.g., "jpg", "pdf").
+     * @return The previously associated file extension for the given hexadecimal head, or {@code null} if none was
+     *         present.
+     */
+    public static String putFileType(final String fileStreamHexHead, final String extName) {
+        return FILE_TYPE.put(fileStreamHexHead, extName);
+    }
+
+    /**
+     * Removes a file type mapping.
+     *
+     * @param fileStreamHexHead The hexadecimal string representing the file stream's head (magic number).
+     * @return The removed file extension name, or {@code null} if no mapping was found for the given hexadecimal head.
+     */
+    public static String removeFileType(final String fileStreamHexHead) {
+        return FILE_TYPE.remove(fileStreamHexHead);
+    }
+
+    /**
+     * Reads the first 64 bytes from an input stream and converts them to an uppercase hexadecimal string.
+     *
+     * @param in The {@link InputStream}.
+     * @return The hexadecimal string representation of the first 64 bytes (or fewer if the stream is shorter).
+     * @throws InternalException If an I/O error occurs while reading the stream.
+     */
+    private static String readHex64Upper(final InputStream in) throws InternalException {
+        return IoKit.readHex(in, 64, false);
+    }
+
+    /**
      * Reads the first 8192 bytes from an input stream and converts them to an uppercase hexadecimal string.
      *
      * @param in The {@link InputStream}.
@@ -1169,17 +1180,6 @@ public class FileType {
         } catch (final IOException e) {
             throw new InternalException(e);
         }
-    }
-
-    /**
-     * Reads the first 64 bytes from an input stream and converts them to an uppercase hexadecimal string.
-     *
-     * @param in The {@link InputStream}.
-     * @return The hexadecimal string representation of the first 64 bytes (or fewer if the stream is shorter).
-     * @throws InternalException If an I/O error occurs while reading the stream.
-     */
-    private static String readHex64Upper(final InputStream in) throws InternalException {
-        return IoKit.readHex(in, 64, false);
     }
 
 }

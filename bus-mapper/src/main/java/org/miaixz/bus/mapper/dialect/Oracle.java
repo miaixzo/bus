@@ -78,6 +78,60 @@ public class Oracle extends AbstractDialect {
     }
 
     /**
+     * Builds the DDL used to add a column to an existing table.
+     *
+     * @param table  the mapper table metadata
+     * @param column the mapper column metadata
+     * @return the generated add-column SQL
+     */
+    @Override
+    public String addColumn(TableMeta table, ColumnMeta column) {
+        return oracleAddColumn(table, column);
+    }
+
+    /**
+     * Builds a count query for Oracle by wrapping the original SQL as a subquery.
+     *
+     * @param originalSql the original SQL statement
+     * @return the generated count SQL
+     */
+    @Override
+    public String buildCountSql(String originalSql) {
+        return "SELECT COUNT(*) FROM (" + originalSql + Symbol.PARENTHESE_RIGHT;
+    }
+
+    /**
+     * Builds paginated SQL using Oracle {@code OFFSET ... FETCH NEXT} syntax.
+     *
+     * @param originalSql the original SQL statement
+     * @param pageable    the requested pagination information
+     * @return the paginated SQL statement
+     */
+    @Override
+    public String buildPaginationSql(String originalSql, Pageable pageable) {
+        if (pageable.isUnpaged()) {
+            return originalSql;
+        }
+        StringBuilder sql = new StringBuilder(originalSql.length() + 100);
+        sql.append(originalSql);
+        if (pageable.getOffset() > 0) {
+            sql.append(" OFFSET ").append(pageable.getOffset()).append(" ROWS");
+        }
+        sql.append(" FETCH NEXT ").append(pageable.getPageSize()).append(" ROWS ONLY");
+        return sql.toString();
+    }
+
+    /**
+     * Returns the keyword used by Oracle to express row limits.
+     *
+     * @return the keyword {@code FETCH NEXT}
+     */
+    @Override
+    public String getLimitKeyword() {
+        return "FETCH NEXT";
+    }
+
+    /**
      * Returns the UPSERT family used by Oracle in this framework.
      *
      * @return {@link Behavior#MERGE_USING_DUAL}
@@ -85,83 +139,6 @@ public class Oracle extends AbstractDialect {
     @Override
     public Behavior getUpsertType() {
         return Behavior.MERGE_USING_DUAL;
-    }
-
-    /**
-     * Returns the database behavior set advertised by this dialect.
-     *
-     * @return the supported behavior set
-     */
-    @Override
-    public EnumSet<Behavior> types() {
-        return schemaTypes(getUpsertType());
-    }
-
-    /**
-     * Uses the session's current schema, which owns an unqualified CREATE INDEX name.
-     *
-     * @param connection active Oracle connection
-     * @param target     the indexed table, which may be in a different schema
-     * @return the current index schema
-     * @throws SQLException when the current schema cannot be established
-     */
-    @Override
-    protected String indexSchema(Connection connection, MetadataTarget target) throws SQLException {
-        try (var query = connection.createStatement(); var rows = query.executeQuery(CURRENT_INDEX_SCHEMA)) {
-            if (rows.next() && rows.getString(1) != null)
-                return rows.getString(1);
-        }
-        throw new SQLException("Oracle current schema is unavailable for index initialization");
-    }
-
-    /**
-     * Reads Oracle index definitions in the scope that an unqualified CREATE INDEX uses.
-     *
-     * @param connection active Oracle connection
-     * @param table      physical table
-     * @return indexes with unsupported or unusable definitions marked incomplete
-     * @throws SQLException when the Oracle catalogue cannot be read
-     */
-    @Override
-    public List<IndexMeta> readIndexes(Connection connection, TableMeta table) throws SQLException {
-        MetadataTarget target = metadataTarget(connection.getMetaData(), table);
-        var indexes = new LinkedHashMap<String, IndexMeta>();
-        var incomplete = new HashSet<String>();
-        try (var query = connection.prepareStatement(INDEX_STATE)) {
-            query.setString(1, indexSchema(connection, target));
-            query.setString(2, target.schema());
-            query.setString(3, target.table());
-            try (var rows = query.executeQuery()) {
-                while (rows.next()) {
-                    String name = rows.getString(1);
-                    boolean unique = "UNIQUE".equals(rows.getString(2));
-                    var index = indexes.computeIfAbsent(name, key -> new IndexMeta().name(key).unique(unique));
-                    String column = rows.getString(5);
-                    if (!"VALID".equals(rows.getString(3)) || !"NORMAL".equals(rows.getString(4)) || column == null
-                            || !"ASC".equals(rows.getString(6))) {
-                        incomplete.add(name);
-                    } else {
-                        index.columns().add(column);
-                    }
-                }
-            }
-        }
-        for (String name : incomplete)
-            indexes.get(name).columns().clear();
-        return new ArrayList<>(indexes.values());
-    }
-
-    /**
-     * Checks Oracle's index owner namespace before applying index DDL.
-     *
-     * @param connection active Oracle connection
-     * @param table      index target
-     * @param index      mapped index name
-     * @throws SQLException when another table already uses the name
-     */
-    @Override
-    public void validateIndexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
-        validateIndexOwner(connection, table, index, INDEX_OWNER, true);
     }
 
     /**
@@ -173,21 +150,6 @@ public class Oracle extends AbstractDialect {
     @Override
     public boolean isDuplicateIndexName(SQLException failure) {
         return failure.getErrorCode() == 955 || super.isDuplicateIndexName(failure);
-    }
-
-    /**
-     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
-     *
-     * @param column the mapper column metadata
-     * @return the SQL type descriptor for the column
-     */
-    @Override
-    public SqlTypeDescriptor resolveType(ColumnMeta column) {
-        SqlTypeDescriptor type = oracleType(column);
-        if ("VARCHAR2".equals(type.typeName()) && type.nativeDefinition() == null) {
-            type.lengthUnit(SqlTypeDescriptor.LengthUnit.CHARACTER);
-        }
-        return type;
     }
 
     /**
@@ -239,15 +201,95 @@ public class Oracle extends AbstractDialect {
     }
 
     /**
-     * Builds the DDL used to add a column to an existing table.
+     * Reads Oracle index definitions in the scope that an unqualified CREATE INDEX uses.
      *
-     * @param table  the mapper table metadata
-     * @param column the mapper column metadata
-     * @return the generated add-column SQL
+     * @param connection active Oracle connection
+     * @param table      physical table
+     * @return indexes with unsupported or unusable definitions marked incomplete
+     * @throws SQLException when the Oracle catalogue cannot be read
      */
     @Override
-    public String addColumn(TableMeta table, ColumnMeta column) {
-        return oracleAddColumn(table, column);
+    public List<IndexMeta> readIndexes(Connection connection, TableMeta table) throws SQLException {
+        MetadataTarget target = metadataTarget(connection.getMetaData(), table);
+        var indexes = new LinkedHashMap<String, IndexMeta>();
+        var incomplete = new HashSet<String>();
+        try (var query = connection.prepareStatement(INDEX_STATE)) {
+            query.setString(1, indexSchema(connection, target));
+            query.setString(2, target.schema());
+            query.setString(3, target.table());
+            try (var rows = query.executeQuery()) {
+                while (rows.next()) {
+                    String name = rows.getString(1);
+                    boolean unique = "UNIQUE".equals(rows.getString(2));
+                    var index = indexes.computeIfAbsent(name, key -> new IndexMeta().name(key).unique(unique));
+                    String column = rows.getString(5);
+                    if (!"VALID".equals(rows.getString(3)) || !"NORMAL".equals(rows.getString(4)) || column == null
+                            || !"ASC".equals(rows.getString(6))) {
+                        incomplete.add(name);
+                    } else {
+                        index.columns().add(column);
+                    }
+                }
+            }
+        }
+        for (String name : incomplete)
+            indexes.get(name).columns().clear();
+        return new ArrayList<>(indexes.values());
+    }
+
+    /**
+     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
+     *
+     * @param column the mapper column metadata
+     * @return the SQL type descriptor for the column
+     */
+    @Override
+    public SqlTypeDescriptor resolveType(ColumnMeta column) {
+        SqlTypeDescriptor type = oracleType(column);
+        if ("VARCHAR2".equals(type.typeName()) && type.nativeDefinition() == null) {
+            type.lengthUnit(SqlTypeDescriptor.LengthUnit.CHARACTER);
+        }
+        return type;
+    }
+
+    /**
+     * Returns the database behavior set advertised by this dialect.
+     *
+     * @return the supported behavior set
+     */
+    @Override
+    public EnumSet<Behavior> types() {
+        return schemaTypes(getUpsertType());
+    }
+
+    /**
+     * Checks Oracle's index owner namespace before applying index DDL.
+     *
+     * @param connection active Oracle connection
+     * @param table      index target
+     * @param index      mapped index name
+     * @throws SQLException when another table already uses the name
+     */
+    @Override
+    public void validateIndexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
+        validateIndexOwner(connection, table, index, INDEX_OWNER, true);
+    }
+
+    /**
+     * Uses the session's current schema, which owns an unqualified CREATE INDEX name.
+     *
+     * @param connection active Oracle connection
+     * @param target     the indexed table, which may be in a different schema
+     * @return the current index schema
+     * @throws SQLException when the current schema cannot be established
+     */
+    @Override
+    protected String indexSchema(Connection connection, MetadataTarget target) throws SQLException {
+        try (var query = connection.createStatement(); var rows = query.executeQuery(CURRENT_INDEX_SCHEMA)) {
+            if (rows.next() && rows.getString(1) != null)
+                return rows.getString(1);
+        }
+        throw new SQLException("Oracle current schema is unavailable for index initialization");
     }
 
     /**
@@ -260,48 +302,6 @@ public class Oracle extends AbstractDialect {
     @Override
     protected String modifyColumn(TableMeta table, ColumnMeta column) {
         return oracleModifyColumn(table, column);
-    }
-
-    /**
-     * Returns the keyword used by Oracle to express row limits.
-     *
-     * @return the keyword {@code FETCH NEXT}
-     */
-    @Override
-    public String getLimitKeyword() {
-        return "FETCH NEXT";
-    }
-
-    /**
-     * Builds a count query for Oracle by wrapping the original SQL as a subquery.
-     *
-     * @param originalSql the original SQL statement
-     * @return the generated count SQL
-     */
-    @Override
-    public String buildCountSql(String originalSql) {
-        return "SELECT COUNT(*) FROM (" + originalSql + Symbol.PARENTHESE_RIGHT;
-    }
-
-    /**
-     * Builds paginated SQL using Oracle {@code OFFSET ... FETCH NEXT} syntax.
-     *
-     * @param originalSql the original SQL statement
-     * @param pageable    the requested pagination information
-     * @return the paginated SQL statement
-     */
-    @Override
-    public String buildPaginationSql(String originalSql, Pageable pageable) {
-        if (pageable.isUnpaged()) {
-            return originalSql;
-        }
-        StringBuilder sql = new StringBuilder(originalSql.length() + 100);
-        sql.append(originalSql);
-        if (pageable.getOffset() > 0) {
-            sql.append(" OFFSET ").append(pageable.getOffset()).append(" ROWS");
-        }
-        sql.append(" FETCH NEXT ").append(pageable.getPageSize()).append(" ROWS ONLY");
-        return sql.toString();
     }
 
 }

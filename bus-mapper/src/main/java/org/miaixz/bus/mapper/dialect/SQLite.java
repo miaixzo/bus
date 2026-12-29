@@ -198,6 +198,58 @@ public class SQLite extends AbstractDialect {
     }
 
     /**
+     * Builds paginated SQL using SQLite {@code LIMIT/OFFSET} syntax.
+     *
+     * @param originalSql the original SQL statement
+     * @param pageable    the requested pagination information
+     * @return the paginated SQL statement
+     */
+    @Override
+    public String buildPaginationSql(String originalSql, Pageable pageable) {
+        return buildPaginatedSql(originalSql, pageable);
+    }
+
+    /**
+     * Rejects foreign key creation on existing SQLite tables.
+     *
+     * @param table      the mapper table metadata
+     * @param foreignKey the mapper foreign key metadata
+     * @return never returns normally
+     */
+    @Override
+    public String createForeignKey(TableMeta table, ForeignKeyMeta foreignKey) {
+        throw unsupportedSchema("CREATE_FOREIGN_KEY", table);
+    }
+
+    /**
+     * Builds the column definitions and appends the mapped primary key inside the new table definition. This supports
+     * table creation only; existing-table primary-key changes remain unsupported.
+     *
+     * @param table the mapped table and its ordered primary-key columns
+     * @return CREATE TABLE SQL containing the primary key when one is mapped
+     */
+    @Override
+    public String createTable(TableMeta table) {
+        String base = super.createTable(table);
+        if (table.primaryKey() == null)
+            return base;
+        return base.substring(0, base.length() - 1) + ", PRIMARY KEY (" + columnList(table.primaryKey().columns())
+                + "))";
+    }
+
+    /**
+     * Rejects foreign key dropping on existing SQLite tables.
+     *
+     * @param table      the mapper table metadata
+     * @param foreignKey the mapper foreign key metadata
+     * @return never returns normally
+     */
+    @Override
+    public String dropForeignKey(TableMeta table, ForeignKeyMeta foreignKey) {
+        throw unsupportedSchema("DROP_FOREIGN_KEY", table);
+    }
+
+    /**
      * Returns the UPSERT family used by SQLite.
      *
      * @return {@link Behavior#INSERT_OR_REPLACE}
@@ -205,51 +257,6 @@ public class SQLite extends AbstractDialect {
     @Override
     public Behavior getUpsertType() {
         return Behavior.INSERT_OR_REPLACE;
-    }
-
-    /**
-     * Returns the database behavior set advertised by this dialect.
-     *
-     * @return the supported behavior set
-     */
-    @Override
-    public EnumSet<Behavior> types() {
-        EnumSet<Behavior> types = schemaTypes(getUpsertType());
-        types.add(Behavior.DROP_COLUMN_DEFAULT);
-        types.add(Behavior.REORDER_COLUMNS);
-        types.removeAll(
-                EnumSet.of(
-                        Behavior.CREATE_FOREIGN_KEY,
-                        Behavior.DROP_FOREIGN_KEY,
-                        Behavior.MODIFY_TABLE_COMMENT,
-                        Behavior.MODIFY_COLUMN_COMMENT,
-                        Behavior.MODIFY_COLUMN_TYPE,
-                        Behavior.MODIFY_COLUMN_LENGTH,
-                        Behavior.MODIFY_COLUMN_DECIMAL,
-                        Behavior.MODIFY_COLUMN_NULLABLE,
-                        Behavior.CREATE_PRIMARY_KEY,
-                        Behavior.DROP_PRIMARY_KEY));
-        return types;
-    }
-
-    /**
-     * Reports support for native SQLite filtered indexes.
-     *
-     * @return true because SQLite generates and reads mapped partial indexes
-     */
-    @Override
-    public boolean supportsPartialIndexes() {
-        return true;
-    }
-
-    /**
-     * Tests whether tables and indexes compete for names in one attached database.
-     *
-     * @return true because tables, views, and indexes share SQLite's relation namespace
-     */
-    @Override
-    public boolean indexNamesShareTableNamespace() {
-        return true;
     }
 
     /**
@@ -264,6 +271,68 @@ public class SQLite extends AbstractDialect {
     @Override
     public IndexName indexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
         return new IndexName(null, sqliteName(database(connection, table)), null, sqliteName(unquote(index.name())));
+    }
+
+    /**
+     * Tests whether tables and indexes compete for names in one attached database.
+     *
+     * @return true because tables, views, and indexes share SQLite's relation namespace
+     */
+    @Override
+    public boolean indexNamesShareTableNamespace() {
+        return true;
+    }
+
+    /**
+     * Indicates that a new table's primary key is emitted inside CREATE TABLE, because SQLite cannot add it to an
+     * existing table with the generic ALTER TABLE operation.
+     *
+     * @return true so the differ omits a duplicate post-creation primary-key operation
+     */
+    @Override
+    public boolean inlinePrimaryKey() {
+        return true;
+    }
+
+    /**
+     * Recognizes the SQLite driver's duplicate-index diagnostic.
+     *
+     * @param failure index creation failure
+     * @return whether the failure is a duplicate index name
+     */
+    @Override
+    public boolean isDuplicateIndexName(SQLException failure) {
+        return failure.getErrorCode() == 1 && failure.getMessage() != null
+                && DUPLICATE_INDEX.matcher(failure.getMessage()).find() || super.isDuplicateIndexName(failure);
+    }
+
+    /**
+     * Builds the DDL used to change the nullable flag for a column.
+     *
+     * @param table        the mapper table metadata
+     * @param column       the mapper column metadata
+     * @param actualColumn the column metadata currently present in the database
+     * @return the generated nullable-change SQL
+     */
+    @Override
+    public String modifyColumnNullable(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
+        return alterColumnNullable(table, column);
+    }
+
+    /**
+     * Prepares a SQLite table replacement for a default or physical column order change.
+     *
+     * @param connection active SQLite connection
+     * @param diff       selected table or column operation
+     * @throws SQLException when the source definition or dependencies cannot be safely restored
+     */
+    @Override
+    public void prepareMaintenance(Connection connection, SchemaDiff diff) throws SQLException {
+        if (diff.type() == Behavior.DROP_COLUMN_DEFAULT || diff.type() == Behavior.REORDER_COLUMNS) {
+            prepareReplacement(connection, diff, diff.actualColumn() == null ? null : diff.actualColumn().name());
+        } else {
+            throw unsupportedSchema(diff.type().name(), diff.tableMeta());
+        }
     }
 
     /**
@@ -314,6 +383,52 @@ public class SQLite extends AbstractDialect {
     }
 
     /**
+     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
+     *
+     * @param column the mapper column metadata
+     * @return the SQL type descriptor for the column
+     */
+    @Override
+    public SqlTypeDescriptor resolveType(ColumnMeta column) {
+        return commonType(column, "INTEGER", "TEXT", "TEXT", "BLOB", "TEXT", "NUMERIC");
+    }
+
+    /**
+     * Reports support for native SQLite filtered indexes.
+     *
+     * @return true because SQLite generates and reads mapped partial indexes
+     */
+    @Override
+    public boolean supportsPartialIndexes() {
+        return true;
+    }
+
+    /**
+     * Returns the database behavior set advertised by this dialect.
+     *
+     * @return the supported behavior set
+     */
+    @Override
+    public EnumSet<Behavior> types() {
+        EnumSet<Behavior> types = schemaTypes(getUpsertType());
+        types.add(Behavior.DROP_COLUMN_DEFAULT);
+        types.add(Behavior.REORDER_COLUMNS);
+        types.removeAll(
+                EnumSet.of(
+                        Behavior.CREATE_FOREIGN_KEY,
+                        Behavior.DROP_FOREIGN_KEY,
+                        Behavior.MODIFY_TABLE_COMMENT,
+                        Behavior.MODIFY_COLUMN_COMMENT,
+                        Behavior.MODIFY_COLUMN_TYPE,
+                        Behavior.MODIFY_COLUMN_LENGTH,
+                        Behavior.MODIFY_COLUMN_DECIMAL,
+                        Behavior.MODIFY_COLUMN_NULLABLE,
+                        Behavior.CREATE_PRIMARY_KEY,
+                        Behavior.DROP_PRIMARY_KEY));
+        return types;
+    }
+
+    /**
      * Checks both index ownership and other objects occupying the SQLite relation name.
      *
      * @param connection active SQLite connection
@@ -345,85 +460,6 @@ public class SQLite extends AbstractDialect {
     }
 
     /**
-     * Recognizes the SQLite driver's duplicate-index diagnostic.
-     *
-     * @param failure index creation failure
-     * @return whether the failure is a duplicate index name
-     */
-    @Override
-    public boolean isDuplicateIndexName(SQLException failure) {
-        return failure.getErrorCode() == 1 && failure.getMessage() != null
-                && DUPLICATE_INDEX.matcher(failure.getMessage()).find() || super.isDuplicateIndexName(failure);
-    }
-
-    /**
-     * Indicates that a new table's primary key is emitted inside CREATE TABLE, because SQLite cannot add it to an
-     * existing table with the generic ALTER TABLE operation.
-     *
-     * @return true so the differ omits a duplicate post-creation primary-key operation
-     */
-    @Override
-    public boolean inlinePrimaryKey() {
-        return true;
-    }
-
-    /**
-     * Builds the column definitions and appends the mapped primary key inside the new table definition. This supports
-     * table creation only; existing-table primary-key changes remain unsupported.
-     *
-     * @param table the mapped table and its ordered primary-key columns
-     * @return CREATE TABLE SQL containing the primary key when one is mapped
-     */
-    @Override
-    public String createTable(TableMeta table) {
-        String base = super.createTable(table);
-        if (table.primaryKey() == null)
-            return base;
-        return base.substring(0, base.length() - 1) + ", PRIMARY KEY (" + columnList(table.primaryKey().columns())
-                + "))";
-    }
-
-    /**
-     * Prepares a SQLite table replacement for a default or physical column order change.
-     *
-     * @param connection active SQLite connection
-     * @param diff       selected table or column operation
-     * @throws SQLException when the source definition or dependencies cannot be safely restored
-     */
-    @Override
-    public void prepareMaintenance(Connection connection, SchemaDiff diff) throws SQLException {
-        if (diff.type() == Behavior.DROP_COLUMN_DEFAULT || diff.type() == Behavior.REORDER_COLUMNS) {
-            prepareReplacement(connection, diff, diff.actualColumn() == null ? null : diff.actualColumn().name());
-        } else {
-            throw unsupportedSchema(diff.type().name(), diff.tableMeta());
-        }
-    }
-
-    /**
-     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
-     *
-     * @param column the mapper column metadata
-     * @return the SQL type descriptor for the column
-     */
-    @Override
-    public SqlTypeDescriptor resolveType(ColumnMeta column) {
-        return commonType(column, "INTEGER", "TEXT", "TEXT", "BLOB", "TEXT", "NUMERIC");
-    }
-
-    /**
-     * Builds the DDL used to change the nullable flag for a column.
-     *
-     * @param table        the mapper table metadata
-     * @param column       the mapper column metadata
-     * @param actualColumn the column metadata currently present in the database
-     * @return the generated nullable-change SQL
-     */
-    @Override
-    public String modifyColumnNullable(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
-        return alterColumnNullable(table, column);
-    }
-
-    /**
      * Builds the dialect-specific DDL used to replace or modify a column definition.
      *
      * @param table  the mapper table metadata
@@ -433,42 +469,6 @@ public class SQLite extends AbstractDialect {
     @Override
     protected String modifyColumn(TableMeta table, ColumnMeta column) {
         return modifyColumn(table, column, Modify.ALTER_COLUMN_TYPE);
-    }
-
-    /**
-     * Rejects foreign key creation on existing SQLite tables.
-     *
-     * @param table      the mapper table metadata
-     * @param foreignKey the mapper foreign key metadata
-     * @return never returns normally
-     */
-    @Override
-    public String createForeignKey(TableMeta table, ForeignKeyMeta foreignKey) {
-        throw unsupportedSchema("CREATE_FOREIGN_KEY", table);
-    }
-
-    /**
-     * Rejects foreign key dropping on existing SQLite tables.
-     *
-     * @param table      the mapper table metadata
-     * @param foreignKey the mapper foreign key metadata
-     * @return never returns normally
-     */
-    @Override
-    public String dropForeignKey(TableMeta table, ForeignKeyMeta foreignKey) {
-        throw unsupportedSchema("DROP_FOREIGN_KEY", table);
-    }
-
-    /**
-     * Builds paginated SQL using SQLite {@code LIMIT/OFFSET} syntax.
-     *
-     * @param originalSql the original SQL statement
-     * @param pageable    the requested pagination information
-     * @return the paginated SQL statement
-     */
-    @Override
-    public String buildPaginationSql(String originalSql, Pageable pageable) {
-        return buildPaginatedSql(originalSql, pageable);
     }
 
     /**
@@ -486,18 +486,131 @@ public class SQLite extends AbstractDialect {
     }
 
     /**
-     * Folds only ASCII letters, matching SQLite's identifier comparison.
+     * Reads the exact trusted DDL of the table being rebuilt.
      *
-     * @param name physical identifier
-     * @return case-normalized identifier
+     * @param connection current database connection
+     * @param name       physical table name
+     * @return the database's original create statement
+     * @throws SQLException when the table definition is unavailable
      */
-    private String sqliteName(String name) {
-        StringBuilder folded = new StringBuilder(name.length());
-        for (int i = 0; i < name.length(); i++) {
-            char c = name.charAt(i);
-            folded.append(c >= 'A' && c <= 'Z' ? (char) (c + 'a' - 'A') : c);
+    private static String definition(Connection connection, String name) throws SQLException {
+        try (var query = connection.prepareStatement(TABLE_DEFINITION_QUERY)) {
+            query.setString(1, name);
+            try (var rows = query.executeQuery()) {
+                require(rows.next() && rows.getString(1) != null, "SQLite catalogue has no table definition");
+                return rows.getString(1);
+            }
         }
-        return folded.toString();
+    }
+
+    /**
+     * Captures table-owned indexes and triggers after rejecting dependencies outside the replacement.
+     *
+     * @param connection active database connection
+     * @param name       target SQLite table
+     * @return the SQL statements that restore table-owned objects
+     * @throws SQLException when dependencies need a coordinated rebuild
+     */
+    private static List<String> dependents(Connection connection, String name) throws SQLException {
+        try (var query = connection.prepareStatement(REBUILD_DEPENDENCIES_QUERY)) {
+            for (int position = 1; position <= 4; position++) {
+                query.setString(position, name);
+            }
+            try (var rows = query.executeQuery()) {
+                require(!rows.next(), "SQLite foreign keys and external dependencies require a coordinated rebuild");
+            }
+        }
+        try (var query = connection.prepareStatement(ATTACHED_OBJECTS_QUERY)) {
+            query.setString(1, name);
+            List<String> sql = new ArrayList<>();
+            try (var rows = query.executeQuery()) {
+                while (rows.next()) {
+                    sql.add(rows.getString(3));
+                }
+            }
+            return sql;
+        }
+    }
+
+    /**
+     * Splits the table body without changing expressions or quoted content.
+     *
+     * @param body contents between the table's opening and closing parentheses
+     * @return intact column and constraint definitions
+     * @throws SQLException when a quoted token or group is incomplete
+     */
+    private static List<String> fragments(String body) throws SQLException {
+        String mask = topLevel(body);
+        List<String> results = new ArrayList<>();
+        int start = 0;
+        for (int at = 0; at < mask.length(); at++) {
+            if (mask.charAt(at) == Symbol.C_COMMA) {
+                results.add(body.substring(start, at).strip());
+                start = at + 1;
+            }
+        }
+        results.add(body.substring(start).strip());
+        return results;
+    }
+
+    /**
+     * Reads a quoted SQLite token, accounting for doubled delimiters.
+     *
+     * @param sql   definition fragment
+     * @param start offset of the first delimiter
+     * @return offset of the final delimiter
+     * @throws SQLException when the token is incomplete
+     */
+    private static int lastQuoted(String sql, int start) throws SQLException {
+        char open = sql.charAt(start);
+        char close = open == Symbol.C_BRACKET_LEFT ? Symbol.C_BRACKET_RIGHT : open;
+        for (int at = start + 1; at < sql.length(); at++) {
+            if (sql.charAt(at) == close) {
+                if (open == Symbol.C_BRACKET_LEFT || at + 1 == sql.length() || sql.charAt(at + 1) != close) {
+                    return at;
+                }
+                at++;
+            }
+        }
+        throw new SQLException("Unterminated SQLite quoted token");
+    }
+
+    /**
+     * Finds the matching closing parenthesis of a SQL group.
+     *
+     * @param sql   definition fragment
+     * @param start offset of the opening parenthesis
+     * @return the matching closing offset
+     * @throws SQLException if the expression is incomplete
+     */
+    private static int matchingParenthesis(String sql, int start) throws SQLException {
+        int depth = 0;
+        for (int at = start; at < sql.length(); at++) {
+            char ch = sql.charAt(at);
+            if (quoted(ch)) {
+                at = lastQuoted(sql, at);
+            } else if (ch == Symbol.C_PARENTHESE_LEFT) {
+                depth++;
+            } else if (ch == Symbol.C_PARENTHESE_RIGHT && --depth == 0) {
+                return at;
+            }
+        }
+        throw new SQLException("Incomplete SQLite table expression");
+    }
+
+    /**
+     * Decodes one column identifier from a SQLite table definition.
+     *
+     * @param token stored column name with optional delimiters
+     * @return actual column name
+     */
+    private static String physicalName(String token) {
+        char open = token.charAt(0);
+        if (!quoted(open)) {
+            return token;
+        }
+        String delimiter = String.valueOf(open);
+        return token.substring(1, token.length() - 1).replace(delimiter + delimiter, delimiter);
     }
 
     /**
@@ -599,91 +712,24 @@ public class SQLite extends AbstractDialect {
     }
 
     /**
-     * Reads the exact trusted DDL of the table being rebuilt.
+     * Quotes a physical SQLite identifier.
      *
-     * @param connection current database connection
-     * @param name       physical table name
-     * @return the database's original create statement
-     * @throws SQLException when the table definition is unavailable
+     * @param name actual database identifier
+     * @return SQL identifier with escaped delimiters
      */
-    private static String definition(Connection connection, String name) throws SQLException {
-        try (var query = connection.prepareStatement(TABLE_DEFINITION_QUERY)) {
-            query.setString(1, name);
-            try (var rows = query.executeQuery()) {
-                require(rows.next() && rows.getString(1) != null, "SQLite catalogue has no table definition");
-                return rows.getString(1);
-            }
-        }
+    private static String quote(String name) {
+        return AbstractDialect.quotePhysicalIdentifier(name, Symbol.DOUBLE_QUOTES);
     }
 
     /**
-     * Captures table-owned indexes and triggers after rejecting dependencies outside the replacement.
+     * Identifies SQLite's literal and identifier delimiter characters.
      *
-     * @param connection active database connection
-     * @param name       target SQLite table
-     * @return the SQL statements that restore table-owned objects
-     * @throws SQLException when dependencies need a coordinated rebuild
+     * @param ch character that may introduce a quoted token
+     * @return whether the character introduces a quoted token
      */
-    private static List<String> dependents(Connection connection, String name) throws SQLException {
-        try (var query = connection.prepareStatement(REBUILD_DEPENDENCIES_QUERY)) {
-            for (int position = 1; position <= 4; position++) {
-                query.setString(position, name);
-            }
-            try (var rows = query.executeQuery()) {
-                require(!rows.next(), "SQLite foreign keys and external dependencies require a coordinated rebuild");
-            }
-        }
-        try (var query = connection.prepareStatement(ATTACHED_OBJECTS_QUERY)) {
-            query.setString(1, name);
-            List<String> sql = new ArrayList<>();
-            try (var rows = query.executeQuery()) {
-                while (rows.next()) {
-                    sql.add(rows.getString(3));
-                }
-            }
-            return sql;
-        }
-    }
-
-    /**
-     * Splits the table body without changing expressions or quoted content.
-     *
-     * @param body contents between the table's opening and closing parentheses
-     * @return intact column and constraint definitions
-     * @throws SQLException when a quoted token or group is incomplete
-     */
-    private static List<String> fragments(String body) throws SQLException {
-        String mask = topLevel(body);
-        List<String> results = new ArrayList<>();
-        int start = 0;
-        for (int at = 0; at < mask.length(); at++) {
-            if (mask.charAt(at) == Symbol.C_COMMA) {
-                results.add(body.substring(start, at).strip());
-                start = at + 1;
-            }
-        }
-        results.add(body.substring(start).strip());
-        return results;
-    }
-
-    /**
-     * Masks quoted tokens and groups while retaining their string offsets.
-     *
-     * @param sql SQLite definition fragment
-     * @return text with only top-level unquoted tokens visible
-     * @throws SQLException when a quoted token or expression remains open
-     */
-    private static String topLevel(String sql) throws SQLException {
-        StringBuilder mask = new StringBuilder(sql);
-        for (int at = 0; at < sql.length(); at++) {
-            char ch = sql.charAt(at);
-            if (quoted(ch) || ch == Symbol.C_PARENTHESE_LEFT) {
-                int end = quoted(ch) ? lastQuoted(sql, at) : matchingParenthesis(sql, at);
-                mask.replace(at, end + 1, Symbol.SPACE.repeat(end - at + 1));
-                at = end;
-            }
-        }
-        return mask.toString();
+    private static boolean quoted(char ch) {
+        return ch == Symbol.C_SINGLE_QUOTE || ch == Symbol.C_DOUBLE_QUOTES || ch == Symbol.C_BACKTICK
+                || ch == Symbol.C_BRACKET_LEFT;
     }
 
     /**
@@ -718,87 +764,6 @@ public class SQLite extends AbstractDialect {
     }
 
     /**
-     * Finds the matching closing parenthesis of a SQL group.
-     *
-     * @param sql   definition fragment
-     * @param start offset of the opening parenthesis
-     * @return the matching closing offset
-     * @throws SQLException if the expression is incomplete
-     */
-    private static int matchingParenthesis(String sql, int start) throws SQLException {
-        int depth = 0;
-        for (int at = start; at < sql.length(); at++) {
-            char ch = sql.charAt(at);
-            if (quoted(ch)) {
-                at = lastQuoted(sql, at);
-            } else if (ch == Symbol.C_PARENTHESE_LEFT) {
-                depth++;
-            } else if (ch == Symbol.C_PARENTHESE_RIGHT && --depth == 0) {
-                return at;
-            }
-        }
-        throw new SQLException("Incomplete SQLite table expression");
-    }
-
-    /**
-     * Identifies SQLite's literal and identifier delimiter characters.
-     *
-     * @param ch character that may introduce a quoted token
-     * @return whether the character introduces a quoted token
-     */
-    private static boolean quoted(char ch) {
-        return ch == Symbol.C_SINGLE_QUOTE || ch == Symbol.C_DOUBLE_QUOTES || ch == Symbol.C_BACKTICK
-                || ch == Symbol.C_BRACKET_LEFT;
-    }
-
-    /**
-     * Reads a quoted SQLite token, accounting for doubled delimiters.
-     *
-     * @param sql   definition fragment
-     * @param start offset of the first delimiter
-     * @return offset of the final delimiter
-     * @throws SQLException when the token is incomplete
-     */
-    private static int lastQuoted(String sql, int start) throws SQLException {
-        char open = sql.charAt(start);
-        char close = open == Symbol.C_BRACKET_LEFT ? Symbol.C_BRACKET_RIGHT : open;
-        for (int at = start + 1; at < sql.length(); at++) {
-            if (sql.charAt(at) == close) {
-                if (open == Symbol.C_BRACKET_LEFT || at + 1 == sql.length() || sql.charAt(at + 1) != close) {
-                    return at;
-                }
-                at++;
-            }
-        }
-        throw new SQLException("Unterminated SQLite quoted token");
-    }
-
-    /**
-     * Decodes one column identifier from a SQLite table definition.
-     *
-     * @param token stored column name with optional delimiters
-     * @return actual column name
-     */
-    private static String physicalName(String token) {
-        char open = token.charAt(0);
-        if (!quoted(open)) {
-            return token;
-        }
-        String delimiter = String.valueOf(open);
-        return token.substring(1, token.length() - 1).replace(delimiter + delimiter, delimiter);
-    }
-
-    /**
-     * Quotes a physical SQLite identifier.
-     *
-     * @param name actual database identifier
-     * @return SQL identifier with escaped delimiters
-     */
-    private static String quote(String name) {
-        return AbstractDialect.quotePhysicalIdentifier(name, Symbol.DOUBLE_QUOTES);
-    }
-
-    /**
      * Rejects a replacement when a chapter of the original structure cannot be checked.
      *
      * @param condition property required by the replacement
@@ -809,6 +774,41 @@ public class SQLite extends AbstractDialect {
         if (!condition) {
             throw new SQLException(reason);
         }
+    }
+
+    /**
+     * Folds only ASCII letters, matching SQLite's identifier comparison.
+     *
+     * @param name physical identifier
+     * @return case-normalized identifier
+     */
+    private String sqliteName(String name) {
+        StringBuilder folded = new StringBuilder(name.length());
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            folded.append(c >= 'A' && c <= 'Z' ? (char) (c + 'a' - 'A') : c);
+        }
+        return folded.toString();
+    }
+
+    /**
+     * Masks quoted tokens and groups while retaining their string offsets.
+     *
+     * @param sql SQLite definition fragment
+     * @return text with only top-level unquoted tokens visible
+     * @throws SQLException when a quoted token or expression remains open
+     */
+    private static String topLevel(String sql) throws SQLException {
+        StringBuilder mask = new StringBuilder(sql);
+        for (int at = 0; at < sql.length(); at++) {
+            char ch = sql.charAt(at);
+            if (quoted(ch) || ch == Symbol.C_PARENTHESE_LEFT) {
+                int end = quoted(ch) ? lastQuoted(sql, at) : matchingParenthesis(sql, at);
+                mask.replace(at, end + 1, Symbol.SPACE.repeat(end - at + 1));
+                at = end;
+            }
+        }
+        return mask.toString();
     }
 
 }

@@ -104,26 +104,6 @@ final class RuntimeReloadService {
     }
 
     /**
-     * Creates one non-sensitive rejection report for a failed reload stage.
-     *
-     * @param revision    attempted or currently visible revision
-     * @param stage       reload stage that rejected the candidate
-     * @param field       logical input or boundary responsible for the rejection
-     * @param error       stable framework error code
-     * @param description safe non-sensitive failure description
-     * @return immutable rejection report
-     */
-    private static Roster.Report report(
-            final long revision,
-            final Roster.Fault.Stage stage,
-            final String field,
-            final Errors error,
-            final String description) {
-        return new Roster.Report(new Roster.Revision(Math.max(0L, revision)),
-                List.of(Roster.Fault.snapshot(stage, Optional.ofNullable(field), error, description)));
-    }
-
-    /**
      * Attempts to publish one complete desired Blueprint snapshot.
      *
      * @param context immutable non-secret invocation context
@@ -209,6 +189,14 @@ final class RuntimeReloadService {
                                                 ErrorCode._500,
                                                 "Blueprint loader stage failed")))
                 .thenCompose(FunctionX.identity()).whenComplete((ignored, cause) -> lease.close());
+    }
+
+    /**
+     * Closes Roster notification delivery owned by this reload service.
+     */
+    void close() {
+        notifier.close();
+        Logger.debug(false, "Auth", "Runtime reload service closed");
     }
 
     /**
@@ -434,11 +422,23 @@ final class RuntimeReloadService {
     }
 
     /**
-     * Closes Roster notification delivery owned by this reload service.
+     * Creates one non-sensitive rejection report for a failed reload stage.
+     *
+     * @param revision    attempted or currently visible revision
+     * @param stage       reload stage that rejected the candidate
+     * @param field       logical input or boundary responsible for the rejection
+     * @param error       stable framework error code
+     * @param description safe non-sensitive failure description
+     * @return immutable rejection report
      */
-    void close() {
-        notifier.close();
-        Logger.debug(false, "Auth", "Runtime reload service closed");
+    private static Roster.Report report(
+            final long revision,
+            final Roster.Fault.Stage stage,
+            final String field,
+            final Errors error,
+            final String description) {
+        return new Roster.Report(new Roster.Revision(Math.max(0L, revision)),
+                List.of(Roster.Fault.snapshot(stage, Optional.ofNullable(field), error, description)));
     }
 
 }

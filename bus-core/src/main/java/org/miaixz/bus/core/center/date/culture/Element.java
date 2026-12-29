@@ -71,6 +71,16 @@ public class Element extends Samsara {
     }
 
     /**
+     * Gets the next {@code Element} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code Element} instance.
+     */
+    public Element next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
      * Creates an {@code Element} instance from its index.
      *
      * @param index The index of the element.
@@ -91,13 +101,12 @@ public class Element extends Samsara {
     }
 
     /**
-     * Gets the next {@code Element} in the cycle.
+     * Gets the corresponding {@link Direction} for this Element.
      *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code Element} instance.
+     * @return The {@link Direction} associated with this Element.
      */
-    public Element next(int n) {
-        return fromIndex(nextIndex(n));
+    public Direction getDirection() {
+        return Direction.fromIndex(new int[] { 2, 8, 4, 6, 0 }[index]);
     }
 
     /**
@@ -110,15 +119,6 @@ public class Element extends Samsara {
     }
 
     /**
-     * Gets the element controlled by this element.
-     *
-     * @return The restraining {@link Element}.
-     */
-    public Element getRestrain() {
-        return next(2);
-    }
-
-    /**
      * Gets the element that generates this element.
      *
      * @return The reinforced {@link Element}.
@@ -128,21 +128,21 @@ public class Element extends Samsara {
     }
 
     /**
+     * Gets the element controlled by this element.
+     *
+     * @return The restraining {@link Element}.
+     */
+    public Element getRestrain() {
+        return next(2);
+    }
+
+    /**
      * Gets the element that controls this element.
      *
      * @return The restrained {@link Element}.
      */
     public Element getRestrained() {
         return next(-2);
-    }
-
-    /**
-     * Gets the corresponding {@link Direction} for this Element.
-     *
-     * @return The {@link Direction} associated with this Element.
-     */
-    public Direction getDirection() {
-        return Direction.fromIndex(new int[] { 2, 8, 4, 6, 0 }[index]);
     }
 
 }

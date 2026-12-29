@@ -54,16 +54,6 @@ public record DefaultWlPresentation(PresentationStateLut presentationState, bool
         implements WlPresentation {
 
     /**
-     * Determines whether pixel padding.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean isPixelPadding() {
-        return pixelPadding;
-    }
-
-    /**
      * Gets the presentation state.
      *
      * @return the presentation state.
@@ -71,6 +61,16 @@ public record DefaultWlPresentation(PresentationStateLut presentationState, bool
     @Override
     public PresentationStateLut getPresentationState() {
         return presentationState;
+    }
+
+    /**
+     * Determines whether pixel padding.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public boolean isPixelPadding() {
+        return pixelPadding;
     }
 
 }

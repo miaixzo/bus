@@ -128,6 +128,21 @@ public class ImageReadParam extends javax.imageio.ImageReadParam {
     private Color overlayColor;
 
     /**
+     * Requested VOI output precision; rendering clamps configured values to the supported 8-to-16-bit range.
+     */
+    private Integer outputBits;
+
+    /**
+     * Whether supplemental palettes color the upper stored-value range; null uses the enabled default.
+     */
+    private Boolean applySupplementalPalette;
+
+    /**
+     * Per-request floating-point conversion override, or null to retain the reader-wide compatibility setting.
+     */
+    private Boolean allowFloatImageConversion;
+
+    /**
      * Creates a new instance.
      */
     public ImageReadParam() {
@@ -146,13 +161,222 @@ public class ImageReadParam extends javax.imageio.ImageReadParam {
     }
 
     /**
-     * Sets the destination offset.
+     * Gets the apply pixel padding.
      *
-     * @param destinationOffset the destination offset.
+     * @return the apply pixel padding.
      */
-    @Override
-    public void setDestinationOffset(Point destinationOffset) {
-        throw new UnsupportedOperationException(NOT_COMPATIBLE);
+    public Optional<Boolean> getApplyPixelPadding() {
+        return Optional.ofNullable(applyPixelPadding);
+    }
+
+    /**
+     * Returns the explicit supplemental palette policy.
+     *
+     * @return the configured policy, or an empty optional to enable supplemental palettes by default
+     */
+    public Optional<Boolean> getApplySupplementalPalette() {
+        return Optional.ofNullable(applySupplementalPalette);
+    }
+
+    /**
+     * Gets the apply window level to color image.
+     *
+     * @return the apply window level to color image.
+     */
+    public Optional<Boolean> getApplyWindowLevelToColorImage() {
+        return Optional.ofNullable(applyWindowLevelToColorImage);
+    }
+
+    /**
+     * Gets the fill outside lut range.
+     *
+     * @return the fill outside lut range.
+     */
+    public Optional<Boolean> getFillOutsideLutRange() {
+        return Optional.ofNullable(fillOutsideLutRange);
+    }
+
+    /**
+     * Gets the inverse lut.
+     *
+     * @return the inverse lut.
+     */
+    public Optional<Boolean> getInverseLut() {
+        return Optional.ofNullable(inverseLut);
+    }
+
+    /**
+     * Gets the keep rgb for lossy jpeg.
+     *
+     * @return the keep rgb for lossy jpeg.
+     */
+    public Optional<Boolean> getKeepRgbForLossyJpeg() {
+        return Optional.ofNullable(keepRgbForLossyJpeg);
+    }
+
+    /**
+     * Gets the level max.
+     *
+     * @return the level max.
+     */
+    public OptionalDouble getLevelMax() {
+        return Builder.getOptionalDouble(levelMax);
+    }
+
+    /**
+     * Gets the level min.
+     *
+     * @return the level min.
+     */
+    public OptionalDouble getLevelMin() {
+        return Builder.getOptionalDouble(levelMin);
+    }
+
+    /**
+     * Returns the explicitly requested VOI output precision.
+     *
+     * @return the configured bit count, or an empty optional to use eight-bit output
+     */
+    public Optional<Integer> getOutputBits() {
+        return Optional.ofNullable(outputBits);
+    }
+
+    /**
+     * Gets the overlay activation mask.
+     *
+     * @return the overlay activation mask.
+     */
+    public int getOverlayActivationMask() {
+        return overlayActivationMask;
+    }
+
+    /**
+     * Gets the overlay color.
+     *
+     * @return the overlay color.
+     */
+    public Optional<Color> getOverlayColor() {
+        return Optional.ofNullable(overlayColor);
+    }
+
+    /**
+     * Gets the overlay grayscale value.
+     *
+     * @return the overlay grayscale value.
+     */
+    public int getOverlayGrayscaleValue() {
+        return overlayGrayscaleValue;
+    }
+
+    /**
+     * Gets the presentation state.
+     *
+     * @return the presentation state.
+     */
+    public Optional<PresentationLutObject> getPresentationState() {
+        return Optional.ofNullable(presentationState);
+    }
+
+    /**
+     * Gets the release image after processing.
+     *
+     * @return the release image after processing.
+     */
+    public Optional<Boolean> getReleaseImageAfterProcessing() {
+        return Optional.ofNullable(releaseImageAfterProcessing);
+    }
+
+    /**
+     * Gets the voi lut index.
+     *
+     * @return the voi lut index.
+     */
+    public int getVoiLUTIndex() {
+        return voiLUTIndex;
+    }
+
+    /**
+     * Gets the voi lut shape.
+     *
+     * @return the voi lut shape.
+     */
+    public Optional<LutShape> getVoiLutShape() {
+        return Optional.ofNullable(voiLutShape);
+    }
+
+    /**
+     * Gets the window center.
+     *
+     * @return the window center.
+     */
+    public OptionalDouble getWindowCenter() {
+        return Builder.getOptionalDouble(windowCenter);
+    }
+
+    /**
+     * Gets the window index.
+     *
+     * @return the window index.
+     */
+    public int getWindowIndex() {
+        return windowIndex;
+    }
+
+    /**
+     * Gets the window width.
+     *
+     * @return the window width.
+     */
+    public OptionalDouble getWindowWidth() {
+        return Builder.getOptionalDouble(windowWidth);
+    }
+
+    /**
+     * Tests whether this request explicitly enables floating-point conversion after modality rescaling.
+     *
+     * @return true when enabled for this request; false when disabled or left to the reader-wide setting
+     */
+    public boolean isAllowFloatImageConversion() {
+        return Boolean.TRUE.equals(allowFloatImageConversion);
+    }
+
+    /**
+     * Overrides the reader-wide conversion setting for this request. Floating-point conversion avoids clipping when
+     * modality-rescaled values exceed the original sample type. Series conversion decisions remain cached until
+     * {@link ImageReader#removeSeriesToFloatImages(String)} is called.
+     *
+     * @param allow whether this request may convert rescaled samples to floating point
+     */
+    public void setAllowFloatImageConversion(boolean allow) {
+        allowFloatImageConversion = allow;
+    }
+
+    /**
+     * Sets the apply pixel padding.
+     *
+     * @param applyPixelPadding the apply pixel padding.
+     */
+    public void setApplyPixelPadding(Boolean applyPixelPadding) {
+        this.applyPixelPadding = applyPixelPadding;
+    }
+
+    /**
+     * Whether the Supplemental Palette Color LUT of a grayscale image colors its upper range (true by default); false
+     * displays the whole range in grayscale, which PS3.3 C.8.16.2 also allows.
+     *
+     * @param applySupplementalPalette whether to apply the palette; null restores the enabled default
+     */
+    public void setApplySupplementalPalette(Boolean applySupplementalPalette) {
+        this.applySupplementalPalette = applySupplementalPalette;
+    }
+
+    /**
+     * Sets the apply window level to color image.
+     *
+     * @param applyWindowLevelToColorImage the apply window level to color image.
+     */
+    public void setApplyWindowLevelToColorImage(Boolean applyWindowLevelToColorImage) {
+        this.applyWindowLevelToColorImage = applyWindowLevelToColorImage;
     }
 
     /**
@@ -162,33 +386,6 @@ public class ImageReadParam extends javax.imageio.ImageReadParam {
      */
     @Override
     public void setController(IIOParamController controller) {
-        throw new UnsupportedOperationException(NOT_COMPATIBLE);
-    }
-
-    /**
-     * Sets the source bands.
-     *
-     * @param sourceBands the source bands.
-     */
-    @Override
-    public void setSourceBands(int[] sourceBands) {
-        throw new UnsupportedOperationException(NOT_COMPATIBLE);
-    }
-
-    /**
-     * Sets the source subsampling.
-     *
-     * @param sourceXSubsampling the source x subsampling.
-     * @param sourceYSubsampling the source y subsampling.
-     * @param subsamplingXOffset the subsampling x offset.
-     * @param subsamplingYOffset the subsampling y offset.
-     */
-    @Override
-    public void setSourceSubsampling(
-            int sourceXSubsampling,
-            int sourceYSubsampling,
-            int subsamplingXOffset,
-            int subsamplingYOffset) {
         throw new UnsupportedOperationException(NOT_COMPATIBLE);
     }
 
@@ -213,12 +410,132 @@ public class ImageReadParam extends javax.imageio.ImageReadParam {
     }
 
     /**
+     * Sets the destination offset.
+     *
+     * @param destinationOffset the destination offset.
+     */
+    @Override
+    public void setDestinationOffset(Point destinationOffset) {
+        throw new UnsupportedOperationException(NOT_COMPATIBLE);
+    }
+
+    /**
      * Sets the destination type.
      *
      * @param destinationType the destination type.
      */
     @Override
     public void setDestinationType(ImageTypeSpecifier destinationType) {
+        throw new UnsupportedOperationException(NOT_COMPATIBLE);
+    }
+
+    /**
+     * Sets the fill outside lut range.
+     *
+     * @param fillOutsideLutRange the fill outside lut range.
+     */
+    public void setFillOutsideLutRange(Boolean fillOutsideLutRange) {
+        this.fillOutsideLutRange = fillOutsideLutRange;
+    }
+
+    /**
+     * Sets the inverse lut.
+     *
+     * @param inverseLut the inverse lut.
+     */
+    public void setInverseLut(Boolean inverseLut) {
+        this.inverseLut = inverseLut;
+    }
+
+    /**
+     * Sets the keep rgb for lossy jpeg.
+     *
+     * @param keepRgbForLossyJpeg the keep rgb for lossy jpeg.
+     */
+    public void setKeepRgbForLossyJpeg(Boolean keepRgbForLossyJpeg) {
+        this.keepRgbForLossyJpeg = keepRgbForLossyJpeg;
+    }
+
+    /**
+     * Executes the image. operation.
+     *
+     * @param levelMax the max DICOM value in the image.
+     */
+    public void setLevelMax(Double levelMax) {
+        this.levelMax = levelMax;
+    }
+
+    /**
+     * Executes the image. operation.
+     *
+     * @param levelMin the min DICOM value in the image.
+     */
+    public void setLevelMin(Double levelMin) {
+        this.levelMin = levelMin;
+    }
+
+    /**
+     * Bit depth of the windowed output, 8 by default. Above 8 the VOI stage yields a 16-bit index image over
+     * {@code [0, 2^bits - 1]}; ignored when a presentation LUT follows the VOI LUT.
+     *
+     * @param outputBits the requested bit count, clamped during rendering to 8 through 16; null restores the default
+     */
+    public void setOutputBits(Integer outputBits) {
+        this.outputBits = outputBits;
+    }
+
+    /**
+     * Sets the overlay activation mask.
+     *
+     * @param overlayActivationMask the overlay activation mask.
+     */
+    public void setOverlayActivationMask(int overlayActivationMask) {
+        this.overlayActivationMask = overlayActivationMask;
+    }
+
+    /**
+     * Sets the overlay color.
+     *
+     * @param overlayColor the overlay color.
+     */
+    public void setOverlayColor(Color overlayColor) {
+        this.overlayColor = overlayColor;
+    }
+
+    /**
+     * Sets the overlay grayscale value.
+     *
+     * @param overlayGrayscaleValue the overlay grayscale value.
+     */
+    public void setOverlayGrayscaleValue(int overlayGrayscaleValue) {
+        this.overlayGrayscaleValue = overlayGrayscaleValue;
+    }
+
+    /**
+     * Sets the presentation state.
+     *
+     * @param presentationState the presentation state.
+     */
+    public void setPresentationState(PresentationLutObject presentationState) {
+        this.presentationState = presentationState;
+    }
+
+    /**
+     * Sets the release image after processing.
+     *
+     * @param releaseImageAfterProcessing the release image after processing.
+     */
+    public void setReleaseImageAfterProcessing(Boolean releaseImageAfterProcessing) {
+        this.releaseImageAfterProcessing = releaseImageAfterProcessing;
+    }
+
+    /**
+     * Sets the source bands.
+     *
+     * @param sourceBands the source bands.
+     */
+    @Override
+    public void setSourceBands(int[] sourceBands) {
         throw new UnsupportedOperationException(NOT_COMPATIBLE);
     }
 
@@ -234,210 +551,20 @@ public class ImageReadParam extends javax.imageio.ImageReadParam {
     }
 
     /**
-     * Gets the window center.
+     * Sets the source subsampling.
      *
-     * @return the window center.
+     * @param sourceXSubsampling the source x subsampling.
+     * @param sourceYSubsampling the source y subsampling.
+     * @param subsamplingXOffset the subsampling x offset.
+     * @param subsamplingYOffset the subsampling y offset.
      */
-    public OptionalDouble getWindowCenter() {
-        return Builder.getOptionalDouble(windowCenter);
-    }
-
-    /**
-     * Executes the values. operation.
-     *
-     * @param windowCenter the center of window DICOM values.
-     */
-    public void setWindowCenter(Double windowCenter) {
-        this.windowCenter = windowCenter;
-    }
-
-    /**
-     * Gets the window width.
-     *
-     * @return the window width.
-     */
-    public OptionalDouble getWindowWidth() {
-        return Builder.getOptionalDouble(windowWidth);
-    }
-
-    /**
-     * Executes the level. operation.
-     *
-     * @param windowWidth the width from low to high input DICOM values around level.
-     */
-    public void setWindowWidth(Double windowWidth) {
-        this.windowWidth = windowWidth;
-    }
-
-    /**
-     * Gets the level min.
-     *
-     * @return the level min.
-     */
-    public OptionalDouble getLevelMin() {
-        return Builder.getOptionalDouble(levelMin);
-    }
-
-    /**
-     * Executes the image. operation.
-     *
-     * @param levelMin the min DICOM value in the image.
-     */
-    public void setLevelMin(Double levelMin) {
-        this.levelMin = levelMin;
-    }
-
-    /**
-     * Gets the level max.
-     *
-     * @return the level max.
-     */
-    public OptionalDouble getLevelMax() {
-        return Builder.getOptionalDouble(levelMax);
-    }
-
-    /**
-     * Executes the image. operation.
-     *
-     * @param levelMax the max DICOM value in the image.
-     */
-    public void setLevelMax(Double levelMax) {
-        this.levelMax = levelMax;
-    }
-
-    /**
-     * Gets the voi lut shape.
-     *
-     * @return the voi lut shape.
-     */
-    public Optional<LutShape> getVoiLutShape() {
-        return Optional.ofNullable(voiLutShape);
-    }
-
-    /**
-     * Sets the voi lut shape.
-     *
-     * @param voiLutShape the voi lut shape.
-     */
-    public void setVoiLutShape(LutShape voiLutShape) {
-        this.voiLutShape = voiLutShape;
-    }
-
-    /**
-     * Gets the apply pixel padding.
-     *
-     * @return the apply pixel padding.
-     */
-    public Optional<Boolean> getApplyPixelPadding() {
-        return Optional.ofNullable(applyPixelPadding);
-    }
-
-    /**
-     * Sets the apply pixel padding.
-     *
-     * @param applyPixelPadding the apply pixel padding.
-     */
-    public void setApplyPixelPadding(Boolean applyPixelPadding) {
-        this.applyPixelPadding = applyPixelPadding;
-    }
-
-    /**
-     * Gets the inverse lut.
-     *
-     * @return the inverse lut.
-     */
-    public Optional<Boolean> getInverseLut() {
-        return Optional.ofNullable(inverseLut);
-    }
-
-    /**
-     * Sets the inverse lut.
-     *
-     * @param inverseLut the inverse lut.
-     */
-    public void setInverseLut(Boolean inverseLut) {
-        this.inverseLut = inverseLut;
-    }
-
-    /**
-     * Gets the release image after processing.
-     *
-     * @return the release image after processing.
-     */
-    public Optional<Boolean> getReleaseImageAfterProcessing() {
-        return Optional.ofNullable(releaseImageAfterProcessing);
-    }
-
-    /**
-     * Sets the release image after processing.
-     *
-     * @param releaseImageAfterProcessing the release image after processing.
-     */
-    public void setReleaseImageAfterProcessing(Boolean releaseImageAfterProcessing) {
-        this.releaseImageAfterProcessing = releaseImageAfterProcessing;
-    }
-
-    /**
-     * Gets the fill outside lut range.
-     *
-     * @return the fill outside lut range.
-     */
-    public Optional<Boolean> getFillOutsideLutRange() {
-        return Optional.ofNullable(fillOutsideLutRange);
-    }
-
-    /**
-     * Sets the fill outside lut range.
-     *
-     * @param fillOutsideLutRange the fill outside lut range.
-     */
-    public void setFillOutsideLutRange(Boolean fillOutsideLutRange) {
-        this.fillOutsideLutRange = fillOutsideLutRange;
-    }
-
-    /**
-     * Gets the apply window level to color image.
-     *
-     * @return the apply window level to color image.
-     */
-    public Optional<Boolean> getApplyWindowLevelToColorImage() {
-        return Optional.ofNullable(applyWindowLevelToColorImage);
-    }
-
-    /**
-     * Sets the apply window level to color image.
-     *
-     * @param applyWindowLevelToColorImage the apply window level to color image.
-     */
-    public void setApplyWindowLevelToColorImage(Boolean applyWindowLevelToColorImage) {
-        this.applyWindowLevelToColorImage = applyWindowLevelToColorImage;
-    }
-
-    /**
-     * Gets the keep rgb for lossy jpeg.
-     *
-     * @return the keep rgb for lossy jpeg.
-     */
-    public Optional<Boolean> getKeepRgbForLossyJpeg() {
-        return Optional.ofNullable(keepRgbForLossyJpeg);
-    }
-
-    /**
-     * Sets the keep rgb for lossy jpeg.
-     *
-     * @param keepRgbForLossyJpeg the keep rgb for lossy jpeg.
-     */
-    public void setKeepRgbForLossyJpeg(Boolean keepRgbForLossyJpeg) {
-        this.keepRgbForLossyJpeg = keepRgbForLossyJpeg;
-    }
-
-    /**
-     * Gets the voi lut index.
-     *
-     * @return the voi lut index.
-     */
-    public int getVoiLUTIndex() {
-        return voiLUTIndex;
+    @Override
+    public void setSourceSubsampling(
+            int sourceXSubsampling,
+            int sourceYSubsampling,
+            int subsamplingXOffset,
+            int subsamplingYOffset) {
+        throw new UnsupportedOperationException(NOT_COMPATIBLE);
     }
 
     /**
@@ -450,12 +577,21 @@ public class ImageReadParam extends javax.imageio.ImageReadParam {
     }
 
     /**
-     * Gets the window index.
+     * Sets the voi lut shape.
      *
-     * @return the window index.
+     * @param voiLutShape the voi lut shape.
      */
-    public int getWindowIndex() {
-        return windowIndex;
+    public void setVoiLutShape(LutShape voiLutShape) {
+        this.voiLutShape = voiLutShape;
+    }
+
+    /**
+     * Executes the values. operation.
+     *
+     * @param windowCenter the center of window DICOM values.
+     */
+    public void setWindowCenter(Double windowCenter) {
+        this.windowCenter = windowCenter;
     }
 
     /**
@@ -468,110 +604,12 @@ public class ImageReadParam extends javax.imageio.ImageReadParam {
     }
 
     /**
-     * Gets the presentation state.
+     * Executes the level. operation.
      *
-     * @return the presentation state.
+     * @param windowWidth the width from low to high input DICOM values around level.
      */
-    public Optional<PresentationLutObject> getPresentationState() {
-        return Optional.ofNullable(presentationState);
-    }
-
-    /**
-     * Sets the presentation state.
-     *
-     * @param presentationState the presentation state.
-     */
-    public void setPresentationState(PresentationLutObject presentationState) {
-        this.presentationState = presentationState;
-    }
-
-    /**
-     * Gets the overlay activation mask.
-     *
-     * @return the overlay activation mask.
-     */
-    public int getOverlayActivationMask() {
-        return overlayActivationMask;
-    }
-
-    /**
-     * Sets the overlay activation mask.
-     *
-     * @param overlayActivationMask the overlay activation mask.
-     */
-    public void setOverlayActivationMask(int overlayActivationMask) {
-        this.overlayActivationMask = overlayActivationMask;
-    }
-
-    /**
-     * Gets the overlay grayscale value.
-     *
-     * @return the overlay grayscale value.
-     */
-    public int getOverlayGrayscaleValue() {
-        return overlayGrayscaleValue;
-    }
-
-    /**
-     * Sets the overlay grayscale value.
-     *
-     * @param overlayGrayscaleValue the overlay grayscale value.
-     */
-    public void setOverlayGrayscaleValue(int overlayGrayscaleValue) {
-        this.overlayGrayscaleValue = overlayGrayscaleValue;
-    }
-
-    /**
-     * Gets the overlay color.
-     *
-     * @return the overlay color.
-     */
-    public Optional<Color> getOverlayColor() {
-        return Optional.ofNullable(overlayColor);
-    }
-
-    /**
-     * Sets the overlay color.
-     *
-     * @param overlayColor the overlay color.
-     */
-    public void setOverlayColor(Color overlayColor) {
-        this.overlayColor = overlayColor;
-    }
-
-    /**
-     * Requested VOI output precision; rendering clamps configured values to the supported 8-to-16-bit range.
-     */
-    private Integer outputBits;
-
-    /**
-     * Whether supplemental palettes color the upper stored-value range; null uses the enabled default.
-     */
-    private Boolean applySupplementalPalette;
-
-    /**
-     * Per-request floating-point conversion override, or null to retain the reader-wide compatibility setting.
-     */
-    private Boolean allowFloatImageConversion;
-
-    /**
-     * Tests whether this request explicitly enables floating-point conversion after modality rescaling.
-     *
-     * @return true when enabled for this request; false when disabled or left to the reader-wide setting
-     */
-    public boolean isAllowFloatImageConversion() {
-        return Boolean.TRUE.equals(allowFloatImageConversion);
-    }
-
-    /**
-     * Overrides the reader-wide conversion setting for this request. Floating-point conversion avoids clipping when
-     * modality-rescaled values exceed the original sample type. Series conversion decisions remain cached until
-     * {@link ImageReader#removeSeriesToFloatImages(String)} is called.
-     *
-     * @param allow whether this request may convert rescaled samples to floating point
-     */
-    public void setAllowFloatImageConversion(boolean allow) {
-        allowFloatImageConversion = allow;
+    public void setWindowWidth(Double windowWidth) {
+        this.windowWidth = windowWidth;
     }
 
     /**
@@ -582,44 +620,6 @@ public class ImageReadParam extends javax.imageio.ImageReadParam {
      */
     boolean resolveFloatImageConversion(boolean defaultValue) {
         return allowFloatImageConversion == null ? defaultValue : allowFloatImageConversion;
-    }
-
-    /**
-     * Returns the explicitly requested VOI output precision.
-     *
-     * @return the configured bit count, or an empty optional to use eight-bit output
-     */
-    public Optional<Integer> getOutputBits() {
-        return Optional.ofNullable(outputBits);
-    }
-
-    /**
-     * Bit depth of the windowed output, 8 by default. Above 8 the VOI stage yields a 16-bit index image over
-     * {@code [0, 2^bits - 1]}; ignored when a presentation LUT follows the VOI LUT.
-     *
-     * @param outputBits the requested bit count, clamped during rendering to 8 through 16; null restores the default
-     */
-    public void setOutputBits(Integer outputBits) {
-        this.outputBits = outputBits;
-    }
-
-    /**
-     * Returns the explicit supplemental palette policy.
-     *
-     * @return the configured policy, or an empty optional to enable supplemental palettes by default
-     */
-    public Optional<Boolean> getApplySupplementalPalette() {
-        return Optional.ofNullable(applySupplementalPalette);
-    }
-
-    /**
-     * Whether the Supplemental Palette Color LUT of a grayscale image colors its upper range (true by default); false
-     * displays the whole range in grayscale, which PS3.3 C.8.16.2 also allows.
-     *
-     * @param applySupplementalPalette whether to apply the palette; null restores the enabled default
-     */
-    public void setApplySupplementalPalette(Boolean applySupplementalPalette) {
-        this.applySupplementalPalette = applySupplementalPalette;
     }
 
 }

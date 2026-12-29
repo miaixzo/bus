@@ -93,6 +93,36 @@ public class SixtyCycleHour extends Loops {
     }
 
     /**
+     * Gets the name of this Sixty-Year Cycle Hour.
+     *
+     * @return The name of the hour as a formatted string.
+     */
+    public String getName() {
+        return hour + "时";
+    }
+
+    /**
+     * Gets the next {@code SixtyCycleHour} by adding a specified number of seconds.
+     *
+     * @param n The number of seconds to add.
+     * @return The next {@code SixtyCycleHour} instance.
+     */
+    @Override
+    public SixtyCycleHour next(int n) {
+        return fromSolarTime(solarTime.next(n));
+    }
+
+    /**
+     * Returns a string representation of this Sixty-Year Cycle Hour, including the day and hour.
+     *
+     * @return A string representation of the Sixty-Year Cycle Hour.
+     */
+    @Override
+    public String toString() {
+        return day + getName();
+    }
+
+    /**
      * Creates a {@code SixtyCycleHour} instance from a {@link SolarTime}.
      *
      * @param solarTime The Gregorian time.
@@ -103,12 +133,40 @@ public class SixtyCycleHour extends Loops {
     }
 
     /**
-     * Gets the year pillar.
+     * Gets the list of activities to avoid for this hour.
      *
-     * @return The {@link SixtyCycle} instance representing the year.
+     * @return A list of {@link Taboo} objects representing activities to avoid.
      */
-    public SixtyCycle getYear() {
-        return day.getYear();
+    public List<Taboo> getAvoids() {
+        return Taboo.getHourAvoids(getDay(), hour);
+    }
+
+    /**
+     * Gets the day pillar.
+     *
+     * @return The {@link SixtyCycle} instance representing the day.
+     */
+    public SixtyCycle getDay() {
+        return day.getSixtyCycle();
+    }
+
+    /**
+     * Gets the Eight Characters for this Sixty-Year Cycle hour.
+     *
+     * @return The {@link EightChar} instance.
+     */
+    public EightChar getEightChar() {
+        return new EightChar(getYear(), getMonth(), getDay(), hour);
+    }
+
+    /**
+     * Gets the index of this hour within the day (0-11).
+     *
+     * @return The index of the hour in the day.
+     */
+    public int getIndexInDay() {
+        int h = solarTime.getHour();
+        return h == 23 ? 0 : (h + 1) / 2;
     }
 
     /**
@@ -121,12 +179,21 @@ public class SixtyCycleHour extends Loops {
     }
 
     /**
-     * Gets the day pillar.
+     * Gets the nine-star marker associated with this hour.
      *
-     * @return The {@link SixtyCycle} instance representing the day.
+     * @return The {@link NineStar} instance.
      */
-    public SixtyCycle getDay() {
-        return day.getSixtyCycle();
+    public NineStar getNineStar() {
+        return NineStar.fromHour(solarTime.getSolarDay(), getDay(), getIndexInDay());
+    }
+
+    /**
+     * Gets the list of recommended activities for this hour.
+     *
+     * @return A list of {@link Taboo} objects representing recommended activities.
+     */
+    public List<Taboo> getRecommends() {
+        return Taboo.getHourRecommends(getDay(), hour);
     }
 
     /**
@@ -157,44 +224,6 @@ public class SixtyCycleHour extends Loops {
     }
 
     /**
-     * Gets the name of this Sixty-Year Cycle Hour.
-     *
-     * @return The name of the hour as a formatted string.
-     */
-    public String getName() {
-        return hour + "时";
-    }
-
-    /**
-     * Returns a string representation of this Sixty-Year Cycle Hour, including the day and hour.
-     *
-     * @return A string representation of the Sixty-Year Cycle Hour.
-     */
-    @Override
-    public String toString() {
-        return day + getName();
-    }
-
-    /**
-     * Gets the index of this hour within the day (0-11).
-     *
-     * @return The index of the hour in the day.
-     */
-    public int getIndexInDay() {
-        int h = solarTime.getHour();
-        return h == 23 ? 0 : (h + 1) / 2;
-    }
-
-    /**
-     * Gets the nine-star marker associated with this hour.
-     *
-     * @return The {@link NineStar} instance.
-     */
-    public NineStar getNineStar() {
-        return NineStar.fromHour(solarTime.getSolarDay(), getDay(), getIndexInDay());
-    }
-
-    /**
      * Gets the twelve-star marker associated with this hour.
      *
      * @return The {@link TwelveStar} instance.
@@ -204,41 +233,12 @@ public class SixtyCycleHour extends Loops {
     }
 
     /**
-     * Gets the list of recommended activities for this hour.
+     * Gets the year pillar.
      *
-     * @return A list of {@link Taboo} objects representing recommended activities.
+     * @return The {@link SixtyCycle} instance representing the year.
      */
-    public List<Taboo> getRecommends() {
-        return Taboo.getHourRecommends(getDay(), hour);
-    }
-
-    /**
-     * Gets the list of activities to avoid for this hour.
-     *
-     * @return A list of {@link Taboo} objects representing activities to avoid.
-     */
-    public List<Taboo> getAvoids() {
-        return Taboo.getHourAvoids(getDay(), hour);
-    }
-
-    /**
-     * Gets the next {@code SixtyCycleHour} by adding a specified number of seconds.
-     *
-     * @param n The number of seconds to add.
-     * @return The next {@code SixtyCycleHour} instance.
-     */
-    @Override
-    public SixtyCycleHour next(int n) {
-        return fromSolarTime(solarTime.next(n));
-    }
-
-    /**
-     * Gets the Eight Characters for this Sixty-Year Cycle hour.
-     *
-     * @return The {@link EightChar} instance.
-     */
-    public EightChar getEightChar() {
-        return new EightChar(getYear(), getMonth(), getDay(), hour);
+    public SixtyCycle getYear() {
+        return day.getYear();
     }
 
 }

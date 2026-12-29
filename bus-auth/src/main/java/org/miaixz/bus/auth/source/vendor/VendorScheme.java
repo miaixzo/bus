@@ -87,6 +87,37 @@ public class VendorScheme implements Scheme<VendorOptions<?>> {
     }
 
     /**
+     * Returns no aggregate conformance claim because conformance belongs to each selected Variant.
+     *
+     * @return empty conformance container
+     */
+    @Override
+    public Optional<Conformance> conformance() {
+        return Optional.empty();
+    }
+
+    /**
+     * Returns no default Vendor options because a platform and Variant must be selected explicitly.
+     *
+     * @return empty default-options container
+     */
+    @Override
+    public Optional<VendorOptions<?>> defaults() {
+        // A concrete platform and variant must be selected before deployment options can exist.
+        return Optional.empty();
+    }
+
+    /**
+     * Returns the empty aggregate form used before a concrete platform is selected.
+     *
+     * @return immutable empty aggregate form
+     */
+    @Override
+    public Form form() {
+        return FORM;
+    }
+
+    /**
      * Returns the stable aggregate Vendor Source type identifier.
      *
      * @return stable Vendor scheme identifier
@@ -94,6 +125,16 @@ public class VendorScheme implements Scheme<VendorOptions<?>> {
     @Override
     public String id() {
         return ID;
+    }
+
+    /**
+     * Returns the capability intersection shared by every registered Vendor variant.
+     *
+     * @return immutable common capability manifest, currently empty
+     */
+    @Override
+    public Capability.Manifest manifest() {
+        return CAPABILITIES;
     }
 
     /**
@@ -114,47 +155,6 @@ public class VendorScheme implements Scheme<VendorOptions<?>> {
     @Override
     public Set<Protocol> protocols() {
         return protocols;
-    }
-
-    /**
-     * Returns the capability intersection shared by every registered Vendor variant.
-     *
-     * @return immutable common capability manifest, currently empty
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return CAPABILITIES;
-    }
-
-    /**
-     * Returns no aggregate conformance claim because conformance belongs to each selected Variant.
-     *
-     * @return empty conformance container
-     */
-    @Override
-    public Optional<Conformance> conformance() {
-        return Optional.empty();
-    }
-
-    /**
-     * Returns the empty aggregate form used before a concrete platform is selected.
-     *
-     * @return immutable empty aggregate form
-     */
-    @Override
-    public Form form() {
-        return FORM;
-    }
-
-    /**
-     * Returns no default Vendor options because a platform and Variant must be selected explicitly.
-     *
-     * @return empty default-options container
-     */
-    @Override
-    public Optional<VendorOptions<?>> defaults() {
-        // A concrete platform and variant must be selected before deployment options can exist.
-        return Optional.empty();
     }
 
 }

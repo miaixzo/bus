@@ -36,42 +36,93 @@ public class FunctionKit {
     }
 
     /**
-     * Gets a value from the supplier.
+     * Executes the consumer.
      * <p>
-     * Returns {@code null} when the supplier is {@code null}.
+     * Does nothing when the consumer is {@code null}.
      * </p>
      *
-     * @param supplier SupplierX function.
+     * @param consumer ConsumerX.
+     * @param t        Input argument.
      * @param <T>      Value type.
-     * @return The supplied value, or {@code null}.
      */
-    public static <T> T get(final SupplierX<T> supplier) {
-        return supplier == null ? null : supplier.get();
+    public static <T> void accept(final ConsumerX<T> consumer, final T t) {
+        if (consumer != null) {
+            consumer.accept(t);
+        }
     }
 
     /**
-     * Gets the supplied value and propagates the original failure unchanged.
+     * Executes the bi-consumer.
+     * <p>
+     * Does nothing when the consumer is {@code null}.
+     * </p>
      *
-     * @param supplier Value supplier.
-     * @param <T>      Value type.
-     * @return The supplied value.
+     * @param consumer Bi-consumer.
+     * @param t        First argument.
+     * @param u        Second argument.
+     * @param <T>      First value type.
+     * @param <U>      Second value type.
      */
-    public static <T> T getUnwrapped(final SupplierX<T> supplier) {
+    public static <T, U> void accept(final BiConsumerX<T, U> consumer, final T t, final U u) {
+        if (consumer != null) {
+            consumer.accept(t, u);
+        }
+    }
+
+    /**
+     * Executes the 3-argument consumer.
+     * <p>
+     * Does nothing when the consumer is {@code null}.
+     * </p>
+     *
+     * @param consumer 3-argument consumer.
+     * @param p1       First argument.
+     * @param p2       Second argument.
+     * @param p3       Third argument.
+     * @param <P1>     First argument type.
+     * @param <P2>     Second argument type.
+     * @param <P3>     Third argument type.
+     */
+    public static <P1, P2, P3> void accept(
+            final Consumer3X<P1, P2, P3> consumer,
+            final P1 p1,
+            final P2 p2,
+            final P3 p3) {
+        if (consumer != null) {
+            consumer.accept(p1, p2, p3);
+        }
+    }
+
+    /**
+     * Executes the consumer and propagates the original failure unchanged.
+     *
+     * @param consumer Consumer to execute.
+     * @param value    Input argument.
+     * @param <T>      Input type.
+     */
+    public static <T> void acceptUnwrapped(final ConsumerX<? super T> consumer, final T value) {
         try {
-            return supplier.getting();
+            consumer.accepting(value);
         } catch (final Throwable failure) {
             throw rethrow(failure);
         }
     }
 
     /**
-     * Runs the task and propagates the original failure unchanged.
+     * Executes the two-argument consumer and propagates the original failure unchanged.
      *
-     * @param task Task to run.
+     * @param consumer Consumer to execute.
+     * @param first    First input argument.
+     * @param second   Second input argument.
+     * @param <T>      First input type.
+     * @param <U>      Second input type.
      */
-    public static void runUnwrapped(final RunnableX task) {
+    public static <T, U> void acceptUnwrapped(
+            final BiConsumerX<? super T, ? super U> consumer,
+            final T first,
+            final U second) {
         try {
-            task.running();
+            consumer.accepting(first, second);
         } catch (final Throwable failure) {
             throw rethrow(failure);
         }
@@ -93,19 +144,19 @@ public class FunctionKit {
     }
 
     /**
-     * Applies the unary operator and propagates the original failure unchanged.
+     * Applies the function.
+     * <p>
+     * Returns {@code null} when the function is {@code null}.
+     * </p>
      *
-     * @param operator Operator to apply.
-     * @param value    Input argument.
-     * @param <T>      Operand and result type.
-     * @return The result.
+     * @param function FunctionX.
+     * @param t        Input argument.
+     * @param <T>      Input type.
+     * @param <R>      Result type.
+     * @return The result value, or {@code null}.
      */
-    public static <T> T applyUnaryUnwrapped(final UnaryOperatorX<T> operator, final T value) {
-        try {
-            return operator.applying(value);
-        } catch (final Throwable failure) {
-            throw rethrow(failure);
-        }
+    public static <T, R> R apply(final FunctionX<T, R> function, final T t) {
+        return function == null ? null : function.apply(t);
     }
 
     /**
@@ -126,19 +177,19 @@ public class FunctionKit {
     }
 
     /**
-     * Applies the function.
-     * <p>
-     * Returns {@code null} when the function is {@code null}.
-     * </p>
+     * Applies the unary operator and propagates the original failure unchanged.
      *
-     * @param function FunctionX.
-     * @param t        Input argument.
-     * @param <T>      Input type.
-     * @param <R>      Result type.
-     * @return The result value, or {@code null}.
+     * @param operator Operator to apply.
+     * @param value    Input argument.
+     * @param <T>      Operand and result type.
+     * @return The result.
      */
-    public static <T, R> R apply(final FunctionX<T, R> function, final T t) {
-        return function == null ? null : function.apply(t);
+    public static <T> T applyUnaryUnwrapped(final UnaryOperatorX<T> operator, final T value) {
+        try {
+            return operator.applying(value);
+        } catch (final Throwable failure) {
+            throw rethrow(failure);
+        }
     }
 
     /**
@@ -181,106 +232,44 @@ public class FunctionKit {
     }
 
     /**
-     * Executes the consumer.
+     * Gets a value from the supplier.
      * <p>
-     * Does nothing when the consumer is {@code null}.
+     * Returns {@code null} when the supplier is {@code null}.
      * </p>
      *
-     * @param consumer ConsumerX.
-     * @param t        Input argument.
+     * @param supplier SupplierX function.
      * @param <T>      Value type.
+     * @return The supplied value, or {@code null}.
      */
-    public static <T> void accept(final ConsumerX<T> consumer, final T t) {
-        if (consumer != null) {
-            consumer.accept(t);
-        }
+    public static <T> T get(final SupplierX<T> supplier) {
+        return supplier == null ? null : supplier.get();
     }
 
     /**
-     * Executes the consumer and propagates the original failure unchanged.
+     * Gets the supplied value and propagates the original failure unchanged.
      *
-     * @param consumer Consumer to execute.
-     * @param value    Input argument.
-     * @param <T>      Input type.
+     * @param supplier Value supplier.
+     * @param <T>      Value type.
+     * @return The supplied value.
      */
-    public static <T> void acceptUnwrapped(final ConsumerX<? super T> consumer, final T value) {
+    public static <T> T getUnwrapped(final SupplierX<T> supplier) {
         try {
-            consumer.accepting(value);
+            return supplier.getting();
         } catch (final Throwable failure) {
             throw rethrow(failure);
         }
     }
 
     /**
-     * Rethrows the original failure for callers with an unchecked signature.
+     * Runs the task and propagates the original failure unchanged.
      *
-     * @param failure Failure to propagate.
-     * @return Never returns.
+     * @param task Task to run.
      */
-    private static RuntimeException rethrow(final Throwable failure) {
-        IoKit.sneakyRethrow(failure);
-        throw new AssertionError(failure);
-    }
-
-    /**
-     * Executes the bi-consumer.
-     * <p>
-     * Does nothing when the consumer is {@code null}.
-     * </p>
-     *
-     * @param consumer Bi-consumer.
-     * @param t        First argument.
-     * @param u        Second argument.
-     * @param <T>      First value type.
-     * @param <U>      Second value type.
-     */
-    public static <T, U> void accept(final BiConsumerX<T, U> consumer, final T t, final U u) {
-        if (consumer != null) {
-            consumer.accept(t, u);
-        }
-    }
-
-    /**
-     * Executes the two-argument consumer and propagates the original failure unchanged.
-     *
-     * @param consumer Consumer to execute.
-     * @param first    First input argument.
-     * @param second   Second input argument.
-     * @param <T>      First input type.
-     * @param <U>      Second input type.
-     */
-    public static <T, U> void acceptUnwrapped(
-            final BiConsumerX<? super T, ? super U> consumer,
-            final T first,
-            final U second) {
+    public static void runUnwrapped(final RunnableX task) {
         try {
-            consumer.accepting(first, second);
+            task.running();
         } catch (final Throwable failure) {
             throw rethrow(failure);
-        }
-    }
-
-    /**
-     * Executes the 3-argument consumer.
-     * <p>
-     * Does nothing when the consumer is {@code null}.
-     * </p>
-     *
-     * @param consumer 3-argument consumer.
-     * @param p1       First argument.
-     * @param p2       Second argument.
-     * @param p3       Third argument.
-     * @param <P1>     First argument type.
-     * @param <P2>     Second argument type.
-     * @param <P3>     Third argument type.
-     */
-    public static <P1, P2, P3> void accept(
-            final Consumer3X<P1, P2, P3> consumer,
-            final P1 p1,
-            final P2 p2,
-            final P3 p3) {
-        if (consumer != null) {
-            consumer.accept(p1, p2, p3);
         }
     }
 
@@ -335,6 +324,17 @@ public class FunctionKit {
         } catch (final Throwable failure) {
             throw rethrow(failure);
         }
+    }
+
+    /**
+     * Rethrows the original failure for callers with an unchecked signature.
+     *
+     * @param failure Failure to propagate.
+     * @return Never returns.
+     */
+    private static RuntimeException rethrow(final Throwable failure) {
+        IoKit.sneakyRethrow(failure);
+        throw new AssertionError(failure);
     }
 
 }

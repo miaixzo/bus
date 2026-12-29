@@ -52,6 +52,16 @@ public class AttributeCoercions implements Iterable<AttributeCoercion>, Serializ
     }
 
     /**
+     * Executes the iterator operation.
+     *
+     * @return the operation result.
+     */
+    @Override
+    public Iterator<AttributeCoercion> iterator() {
+        return list.iterator();
+    }
+
+    /**
      * Executes the add operation.
      *
      * @param ac the ac.
@@ -76,33 +86,10 @@ public class AttributeCoercions implements Iterable<AttributeCoercion>, Serializ
     }
 
     /**
-     * Executes the remove operation.
-     *
-     * @param ac the ac.
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean remove(AttributeCoercion ac) {
-        return list.remove(ac);
-    }
-
-    /**
      * Executes the clear operation.
      */
     public void clear() {
         list.clear();
-    }
-
-    /**
-     * Finds the by common name.
-     *
-     * @param commonName the common name.
-     * @return the operation result.
-     */
-    public AttributeCoercion findByCommonName(String commonName) {
-        for (AttributeCoercion ac : list)
-            if (commonName.equals(ac.getCommonName()))
-                return ac;
-        return null;
     }
 
     /**
@@ -126,13 +113,26 @@ public class AttributeCoercions implements Iterable<AttributeCoercion>, Serializ
     }
 
     /**
-     * Executes the iterator operation.
+     * Finds the by common name.
      *
+     * @param commonName the common name.
      * @return the operation result.
      */
-    @Override
-    public Iterator<AttributeCoercion> iterator() {
-        return list.iterator();
+    public AttributeCoercion findByCommonName(String commonName) {
+        for (AttributeCoercion ac : list)
+            if (commonName.equals(ac.getCommonName()))
+                return ac;
+        return null;
+    }
+
+    /**
+     * Executes the remove operation.
+     *
+     * @param ac the ac.
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean remove(AttributeCoercion ac) {
+        return list.remove(ac);
     }
 
 }

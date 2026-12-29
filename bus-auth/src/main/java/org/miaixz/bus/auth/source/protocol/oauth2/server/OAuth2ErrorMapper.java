@@ -117,24 +117,15 @@ public class OAuth2ErrorMapper {
             OAuth2ErrorCode.TEMPORARILY_UNAVAILABLE);
 
     /**
-     * Creates a standard OAuth error mapper that serializes JSON errors through {@link JsonKit}.
-     */
-    public OAuth2ErrorMapper() {
-        this(null);
-    }
-
-    /**
      * Trusted issuer attached to OAuth 2.1 authorization errors, or {@code null} for the legacy contract.
      */
     private final String issuer;
 
     /**
-     * Reports whether this mapper was constructed with an issuer for OAuth 2.1.
-     *
-     * @return {@code true} when errors must carry the configured issuer on a trusted redirect
+     * Creates a standard OAuth error mapper that serializes JSON errors through {@link JsonKit}.
      */
-    boolean strict() {
-        return issuer != null;
+    public OAuth2ErrorMapper() {
+        this(null);
     }
 
     /**
@@ -145,185 +136,6 @@ public class OAuth2ErrorMapper {
      */
     public OAuth2ErrorMapper(final String issuer) {
         this.issuer = issuer == null ? null : Assert.notBlank(issuer, "OAuth issuer must not be blank");
-    }
-
-    /**
-     * Builds the authorization error for a previously validated redirect or a local OAuth 2.0 response. Only the
-     * issuer-bound flow may return {@code invalid_client} to the registered redirect URI.
-     *
-     * @param failure closed internal failure
-     * @param state   decoded authorization state or empty
-     * @return immutable standard error response
-     */
-    private AuthorizationErrorResponse authorizationResponse(
-            final Outcome.Failure failure,
-            final Optional<String> state) {
-        final OAuth2ErrorCode error = operational(
-                failure,
-                candidate -> AUTHORIZATION_ERRORS.contains(candidate)
-                        || strict() && OAuth2ErrorCode.INVALID_CLIENT.equals(candidate),
-                OAuth2ErrorCode.INVALID_REQUEST);
-        final String description = OAuth2ErrorCode.nqschar(failure.safeDescription()) ? failure.safeDescription()
-                : null;
-        return new AuthorizationErrorResponse(error, Optional.ofNullable(description), Optional.empty(), state,
-                new JsonValue.ObjectValue(
-                        issuer == null ? Map.of() : Map.of(OAuth2.Parameters.ISS, new JsonValue.StringValue(issuer))));
-    }
-
-    /**
-     * Converts an internal failure to a standard token endpoint error body.
-     *
-     * @param failure  closed internal failure
-     * @param allowed  exact endpoint error allow-list
-     * @param fallback protocol fallback error
-     * @return immutable token error response
-     */
-    private TokenErrorResponse tokenResponse(
-            final Outcome.Failure failure,
-            final Set<OAuth2ErrorCode> allowed,
-            final OAuth2ErrorCode fallback) {
-        final OAuth2ErrorCode error = operational(failure, allowed::contains, fallback);
-        final String description = OAuth2ErrorCode.nqschar(failure.safeDescription()) ? failure.safeDescription()
-                : null;
-        return new TokenErrorResponse(error, Optional.ofNullable(description), Optional.empty(),
-                new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Resolves operational errors first and otherwise accepts only an endpoint-allowed detail value.
-     *
-     * @param failure  closed internal failure
-     * @param allowed  predicate selecting errors that the endpoint may disclose
-     * @param fallback protocol fallback error
-     * @return allowed registered OAuth error
-     */
-    private static OAuth2ErrorCode operational(
-            final Outcome.Failure failure,
-            final Predicate<OAuth2ErrorCode> allowed,
-            final OAuth2ErrorCode fallback) {
-        if (same(failure, ErrorCode._408)) {
-            return OAuth2ErrorCode.TEMPORARILY_UNAVAILABLE;
-        }
-        if (serverFailure(failure)) {
-            return OAuth2ErrorCode.SERVER_ERROR;
-        }
-        final JsonValue value = failure.details().values().get(Builder.OAUTH_ERROR);
-        if (value instanceof JsonValue.StringValue text) {
-            try {
-                final OAuth2ErrorCode candidate = new OAuth2ErrorCode(text.value());
-                if (allowed.test(candidate)) {
-                    return candidate;
-                }
-            } catch (RuntimeException ignored) {
-                // Invalid internal detail is deliberately replaced by the endpoint fallback.
-            }
-        }
-        return fallback;
-    }
-
-    /**
-     * Returns an exact redirect URI only after explicit prior validation.
-     *
-     * @param failure closed internal authorization failure
-     * @return validated redirect URI or {@code null}
-     */
-    private static String validatedRedirect(final Outcome.Failure failure) {
-        final JsonValue validated = failure.details().values().get(Builder.REDIRECT_VALIDATED);
-        final JsonValue redirect = failure.details().values().get(OAuth2.Parameters.REDIRECT_URI);
-        return validated instanceof JsonValue.BooleanValue flag && flag.value()
-                && redirect instanceof JsonValue.StringValue text ? text.value() : null;
-    }
-
-    /**
-     * Creates an empty HTTP response with cache prevention.
-     *
-     * @param request originating HTTP request
-     * @param status  HTTP status
-     * @return complete empty response
-     */
-    private static Response empty(final Request request, final int status) {
-        var decision = ProtocolErrorBoundary.decide(Protocol.OAUTH2, status, null);
-        return Response.builder().request(request).code(decision.status()).headers(noStoreHeaders().build()).build();
-    }
-
-    /**
-     * Creates the standard cache-prevention header builder used by OAuth responses.
-     *
-     * @return mutable header builder containing no-store and no-cache directives
-     */
-    private static HeadersBuilder noStoreHeaders() {
-        return Headers.builder().add(Http.Header.CACHE_CONTROL, Http.Cache.NO_STORE)
-                .add(Http.Header.PRAGMA, Http.Cache.NO_CACHE);
-    }
-
-    /**
-     * Selects the HTTP status for one OAuth error.
-     *
-     * @param error   mapped standard error
-     * @param failure source failure
-     * @return standard HTTP status
-     */
-    private static int status(final OAuth2ErrorCode error, final Outcome.Failure failure) {
-        if (OAuth2ErrorCode.INVALID_CLIENT.equals(error)) {
-            return Http.Status.UNAUTHORIZED;
-        }
-        if (OAuth2ErrorCode.TEMPORARILY_UNAVAILABLE.equals(error) || same(failure, ErrorCode._408)) {
-            return Http.Status.SERVICE_UNAVAILABLE;
-        }
-        return OAuth2ErrorCode.SERVER_ERROR.equals(error) || serverFailure(failure) ? Http.Status.INTERNAL_SERVER_ERROR
-                : Http.Status.BAD_REQUEST;
-    }
-
-    /**
-     * Selects the empty HTTP status for the metadata resource.
-     *
-     * @param failure source failure
-     * @return metadata HTTP status
-     */
-    private static int metadataStatus(final Outcome.Failure failure) {
-        if (same(failure, ErrorCode._408)) {
-            return Http.Status.SERVICE_UNAVAILABLE;
-        }
-        if (same(failure, ErrorCode._401)) {
-            return Http.Status.UNAUTHORIZED;
-        }
-        final String key = failure.error().getKey();
-        return key.length() == 3 && key.charAt(0) == Symbol.C_FOUR ? Http.Status.BAD_REQUEST
-                : Http.Status.INTERNAL_SERVER_ERROR;
-    }
-
-    /**
-     * Detects a Basic client-authentication attempt without interpreting credentials.
-     *
-     * @param request originating HTTP request
-     * @return whether the Authorization scheme is Basic
-     */
-    private static boolean basic(final Request request) {
-        final String authorization = request.headers().get(Http.Header.AUTHORIZATION);
-        final String prefix = Http.Auth.BASIC + Symbol.SPACE;
-        return authorization != null && authorization.regionMatches(true, 0, prefix, 0, prefix.length());
-    }
-
-    /**
-     * Determines whether a failure belongs to the internal server-error class.
-     *
-     * @param failure closed internal failure
-     * @return whether the Bus error key is a five-hundred status
-     */
-    private static boolean serverFailure(final Outcome.Failure failure) {
-        final String key = failure.error().getKey();
-        return key.length() == 3 && key.charAt(0) == Symbol.C_FIVE;
-    }
-
-    /**
-     * Compares one failure with a shared Bus error definition by stable key.
-     *
-     * @param failure closed internal failure
-     * @param error   shared Bus error definition
-     * @return whether the stable keys are equal
-     */
-    private static boolean same(final Outcome.Failure failure, final Errors error) {
-        return failure.error().getKey().equals(error.getKey());
     }
 
     /**
@@ -341,6 +153,135 @@ public class OAuth2ErrorMapper {
         Assert.notNull(request, "OAuth 2.x authorization HTTP request must not be null");
         Assert.notNull(authorization, "OAuth 2.x decoded authorization request must not be null");
         return authorization(request, authorization.state(), failure);
+    }
+
+    /**
+     * Maps an undecodable authorization request without reflecting unverified redirect or state input.
+     *
+     * @param request originating Fabric HTTP request
+     * @return local invalid_request response
+     */
+    public Response authorizationMalformed(final Request request) {
+        return malformed(request);
+    }
+
+    /**
+     * Maps a device authorization endpoint failure to RFC 8628-compatible JSON.
+     *
+     * @param request originating Fabric HTTP request
+     * @param failure closed internal failure
+     * @return complete device authorization error response
+     */
+    public Response deviceAuthorization(final Request request, final Outcome.Failure failure) {
+        return endpoint(request, failure, DEVICE_ERRORS);
+    }
+
+    /**
+     * Maps an undecodable device authorization request to invalid_request.
+     *
+     * @param request originating Fabric HTTP request
+     * @return standard malformed device authorization response
+     */
+    public Response deviceAuthorizationMalformed(final Request request) {
+        return malformed(request);
+    }
+
+    /**
+     * Maps an introspection endpoint failure without fabricating an active response.
+     *
+     * @param request originating Fabric HTTP request
+     * @param failure closed internal failure
+     * @return complete introspection error response
+     */
+    public Response introspection(final Request request, final Outcome.Failure failure) {
+        return endpoint(request, failure, INTROSPECTION_ERRORS);
+    }
+
+    /**
+     * Maps an undecodable introspection request to invalid_request.
+     *
+     * @param request originating Fabric HTTP request
+     * @return standard malformed introspection response
+     */
+    public Response introspectionMalformed(final Request request) {
+        return malformed(request);
+    }
+
+    /**
+     * Maps a metadata service failure to an empty HTTP error because RFC 8414 defines no OAuth error envelope here.
+     *
+     * @param request originating Fabric HTTP request
+     * @param failure closed internal failure
+     * @return empty metadata error response
+     */
+    public Response metadata(final Request request, final Outcome.Failure failure) {
+        Assert.notNull(request, "OAuth 2.x metadata HTTP request must not be null");
+        Assert.notNull(failure, "OAuth 2.x metadata failure must not be null");
+        return empty(request, metadataStatus(failure));
+    }
+
+    /**
+     * Maps an invalid metadata resource request to an empty bad-request response.
+     *
+     * @param request originating Fabric HTTP request
+     * @return empty metadata bad-request response
+     */
+    public Response metadataMalformed(final Request request) {
+        Assert.notNull(request, "OAuth 2.x metadata HTTP request must not be null");
+        return empty(request, Http.Status.BAD_REQUEST);
+    }
+
+    /**
+     * Maps a revocation endpoint failure while preserving RFC 7009 error names.
+     *
+     * @param request originating Fabric HTTP request
+     * @param failure closed internal failure
+     * @return complete revocation error response
+     */
+    public Response revocation(final Request request, final Outcome.Failure failure) {
+        return endpoint(request, failure, REVOCATION_ERRORS);
+    }
+
+    /**
+     * Maps an undecodable revocation request to invalid_request.
+     *
+     * @param request originating Fabric HTTP request
+     * @return standard malformed revocation response
+     */
+    public Response revocationMalformed(final Request request) {
+        return malformed(request);
+    }
+
+    /**
+     * Maps a token endpoint failure to a standard JSON response.
+     *
+     * @param request originating Fabric HTTP request
+     * @param failure closed internal failure
+     * @return complete token endpoint response
+     */
+    public Response token(final Request request, final Outcome.Failure failure) {
+        return endpoint(request, failure, TOKEN_ERRORS);
+    }
+
+    /**
+     * Maps an undecodable token request to invalid_request.
+     *
+     * @param request originating Fabric HTTP request
+     * @param failure shared Bus parsing failure, optionally carrying a registered OAuth error identifier
+     * @return standard malformed token response
+     */
+    public Response tokenMalformed(final Request request, final RuntimeException failure) {
+        Assert.notNull(request, "OAuth 2.x token HTTP request must not be null");
+        Assert.notNull(failure, "OAuth 2.x token parsing failure must not be null");
+        final OAuth2ErrorCode error = failure instanceof UncheckedException unchecked
+                && OAuth2ErrorCode.UNSUPPORTED_GRANT_TYPE.value().equals(unchecked.getError().getKey())
+                        ? OAuth2ErrorCode.UNSUPPORTED_GRANT_TYPE
+                        : OAuth2ErrorCode.INVALID_REQUEST;
+        return errorJson(
+                request,
+                new TokenErrorResponse(error, Optional.empty(), Optional.empty(), new JsonValue.ObjectValue(Map.of())),
+                Optional.empty(),
+                Http.Status.BAD_REQUEST);
     }
 
     /**
@@ -380,132 +321,59 @@ public class OAuth2ErrorMapper {
     }
 
     /**
-     * Maps an undecodable authorization request without reflecting unverified redirect or state input.
+     * Reports whether this mapper was constructed with an issuer for OAuth 2.1.
      *
-     * @param request originating Fabric HTTP request
-     * @return local invalid_request response
+     * @return {@code true} when errors must carry the configured issuer on a trusted redirect
      */
-    public Response authorizationMalformed(final Request request) {
-        return malformed(request);
+    boolean strict() {
+        return issuer != null;
     }
 
     /**
-     * Maps a token endpoint failure to a standard JSON response.
+     * Builds the authorization error for a previously validated redirect or a local OAuth 2.0 response. Only the
+     * issuer-bound flow may return {@code invalid_client} to the registered redirect URI.
      *
-     * @param request originating Fabric HTTP request
      * @param failure closed internal failure
-     * @return complete token endpoint response
+     * @param state   decoded authorization state or empty
+     * @return immutable standard error response
      */
-    public Response token(final Request request, final Outcome.Failure failure) {
-        return endpoint(request, failure, TOKEN_ERRORS);
+    private AuthorizationErrorResponse authorizationResponse(
+            final Outcome.Failure failure,
+            final Optional<String> state) {
+        final OAuth2ErrorCode error = operational(
+                failure,
+                candidate -> AUTHORIZATION_ERRORS.contains(candidate)
+                        || strict() && OAuth2ErrorCode.INVALID_CLIENT.equals(candidate),
+                OAuth2ErrorCode.INVALID_REQUEST);
+        final String description = OAuth2ErrorCode.nqschar(failure.safeDescription()) ? failure.safeDescription()
+                : null;
+        return new AuthorizationErrorResponse(error, Optional.ofNullable(description), Optional.empty(), state,
+                new JsonValue.ObjectValue(
+                        issuer == null ? Map.of() : Map.of(OAuth2.Parameters.ISS, new JsonValue.StringValue(issuer))));
     }
 
     /**
-     * Maps an undecodable token request to invalid_request.
+     * Detects a Basic client-authentication attempt without interpreting credentials.
      *
-     * @param request originating Fabric HTTP request
-     * @param failure shared Bus parsing failure, optionally carrying a registered OAuth error identifier
-     * @return standard malformed token response
+     * @param request originating HTTP request
+     * @return whether the Authorization scheme is Basic
      */
-    public Response tokenMalformed(final Request request, final RuntimeException failure) {
-        Assert.notNull(request, "OAuth 2.x token HTTP request must not be null");
-        Assert.notNull(failure, "OAuth 2.x token parsing failure must not be null");
-        final OAuth2ErrorCode error = failure instanceof UncheckedException unchecked
-                && OAuth2ErrorCode.UNSUPPORTED_GRANT_TYPE.value().equals(unchecked.getError().getKey())
-                        ? OAuth2ErrorCode.UNSUPPORTED_GRANT_TYPE
-                        : OAuth2ErrorCode.INVALID_REQUEST;
-        return errorJson(
-                request,
-                new TokenErrorResponse(error, Optional.empty(), Optional.empty(), new JsonValue.ObjectValue(Map.of())),
-                Optional.empty(),
-                Http.Status.BAD_REQUEST);
+    private static boolean basic(final Request request) {
+        final String authorization = request.headers().get(Http.Header.AUTHORIZATION);
+        final String prefix = Http.Auth.BASIC + Symbol.SPACE;
+        return authorization != null && authorization.regionMatches(true, 0, prefix, 0, prefix.length());
     }
 
     /**
-     * Maps an introspection endpoint failure without fabricating an active response.
+     * Creates an empty HTTP response with cache prevention.
      *
-     * @param request originating Fabric HTTP request
-     * @param failure closed internal failure
-     * @return complete introspection error response
+     * @param request originating HTTP request
+     * @param status  HTTP status
+     * @return complete empty response
      */
-    public Response introspection(final Request request, final Outcome.Failure failure) {
-        return endpoint(request, failure, INTROSPECTION_ERRORS);
-    }
-
-    /**
-     * Maps an undecodable introspection request to invalid_request.
-     *
-     * @param request originating Fabric HTTP request
-     * @return standard malformed introspection response
-     */
-    public Response introspectionMalformed(final Request request) {
-        return malformed(request);
-    }
-
-    /**
-     * Maps a revocation endpoint failure while preserving RFC 7009 error names.
-     *
-     * @param request originating Fabric HTTP request
-     * @param failure closed internal failure
-     * @return complete revocation error response
-     */
-    public Response revocation(final Request request, final Outcome.Failure failure) {
-        return endpoint(request, failure, REVOCATION_ERRORS);
-    }
-
-    /**
-     * Maps an undecodable revocation request to invalid_request.
-     *
-     * @param request originating Fabric HTTP request
-     * @return standard malformed revocation response
-     */
-    public Response revocationMalformed(final Request request) {
-        return malformed(request);
-    }
-
-    /**
-     * Maps a device authorization endpoint failure to RFC 8628-compatible JSON.
-     *
-     * @param request originating Fabric HTTP request
-     * @param failure closed internal failure
-     * @return complete device authorization error response
-     */
-    public Response deviceAuthorization(final Request request, final Outcome.Failure failure) {
-        return endpoint(request, failure, DEVICE_ERRORS);
-    }
-
-    /**
-     * Maps an undecodable device authorization request to invalid_request.
-     *
-     * @param request originating Fabric HTTP request
-     * @return standard malformed device authorization response
-     */
-    public Response deviceAuthorizationMalformed(final Request request) {
-        return malformed(request);
-    }
-
-    /**
-     * Maps a metadata service failure to an empty HTTP error because RFC 8414 defines no OAuth error envelope here.
-     *
-     * @param request originating Fabric HTTP request
-     * @param failure closed internal failure
-     * @return empty metadata error response
-     */
-    public Response metadata(final Request request, final Outcome.Failure failure) {
-        Assert.notNull(request, "OAuth 2.x metadata HTTP request must not be null");
-        Assert.notNull(failure, "OAuth 2.x metadata failure must not be null");
-        return empty(request, metadataStatus(failure));
-    }
-
-    /**
-     * Maps an invalid metadata resource request to an empty bad-request response.
-     *
-     * @param request originating Fabric HTTP request
-     * @return empty metadata bad-request response
-     */
-    public Response metadataMalformed(final Request request) {
-        Assert.notNull(request, "OAuth 2.x metadata HTTP request must not be null");
-        return empty(request, Http.Status.BAD_REQUEST);
+    private static Response empty(final Request request, final int status) {
+        var decision = ProtocolErrorBoundary.decide(Protocol.OAUTH2, status, null);
+        return Response.builder().request(request).code(decision.status()).headers(noStoreHeaders().build()).build();
     }
 
     /**
@@ -534,22 +402,6 @@ public class OAuth2ErrorMapper {
                 strict() && OAuth2ErrorCode.INVALID_CLIENT.equals(error.error()) && !basic(request)
                         ? Http.Status.BAD_REQUEST
                         : status(error.error(), failure));
-    }
-
-    /**
-     * Creates the fixed malformed-request JSON response shared by OAuth form endpoints.
-     *
-     * @param request originating HTTP request
-     * @return standard invalid_request response
-     */
-    private Response malformed(final Request request) {
-        Assert.notNull(request, "OAuth 2.x malformed HTTP request must not be null");
-        return errorJson(
-                request,
-                new TokenErrorResponse(OAuth2ErrorCode.INVALID_REQUEST, Optional.empty(), Optional.empty(),
-                        new JsonValue.ObjectValue(Map.of())),
-                Optional.empty(),
-                Http.Status.BAD_REQUEST);
     }
 
     /**
@@ -590,6 +442,154 @@ public class OAuth2ErrorMapper {
         final byte[] body = JsonKit.writeValue(new JsonValue.ObjectValue(members));
         return Response.builder().request(request).code(decision.status()).headers(headers.build())
                 .body(Body.of(body, MediaType.APPLICATION_JSON_TYPE)).build();
+    }
+
+    /**
+     * Creates the fixed malformed-request JSON response shared by OAuth form endpoints.
+     *
+     * @param request originating HTTP request
+     * @return standard invalid_request response
+     */
+    private Response malformed(final Request request) {
+        Assert.notNull(request, "OAuth 2.x malformed HTTP request must not be null");
+        return errorJson(
+                request,
+                new TokenErrorResponse(OAuth2ErrorCode.INVALID_REQUEST, Optional.empty(), Optional.empty(),
+                        new JsonValue.ObjectValue(Map.of())),
+                Optional.empty(),
+                Http.Status.BAD_REQUEST);
+    }
+
+    /**
+     * Selects the empty HTTP status for the metadata resource.
+     *
+     * @param failure source failure
+     * @return metadata HTTP status
+     */
+    private static int metadataStatus(final Outcome.Failure failure) {
+        if (same(failure, ErrorCode._408)) {
+            return Http.Status.SERVICE_UNAVAILABLE;
+        }
+        if (same(failure, ErrorCode._401)) {
+            return Http.Status.UNAUTHORIZED;
+        }
+        final String key = failure.error().getKey();
+        return key.length() == 3 && key.charAt(0) == Symbol.C_FOUR ? Http.Status.BAD_REQUEST
+                : Http.Status.INTERNAL_SERVER_ERROR;
+    }
+
+    /**
+     * Creates the standard cache-prevention header builder used by OAuth responses.
+     *
+     * @return mutable header builder containing no-store and no-cache directives
+     */
+    private static HeadersBuilder noStoreHeaders() {
+        return Headers.builder().add(Http.Header.CACHE_CONTROL, Http.Cache.NO_STORE)
+                .add(Http.Header.PRAGMA, Http.Cache.NO_CACHE);
+    }
+
+    /**
+     * Resolves operational errors first and otherwise accepts only an endpoint-allowed detail value.
+     *
+     * @param failure  closed internal failure
+     * @param allowed  predicate selecting errors that the endpoint may disclose
+     * @param fallback protocol fallback error
+     * @return allowed registered OAuth error
+     */
+    private static OAuth2ErrorCode operational(
+            final Outcome.Failure failure,
+            final Predicate<OAuth2ErrorCode> allowed,
+            final OAuth2ErrorCode fallback) {
+        if (same(failure, ErrorCode._408)) {
+            return OAuth2ErrorCode.TEMPORARILY_UNAVAILABLE;
+        }
+        if (serverFailure(failure)) {
+            return OAuth2ErrorCode.SERVER_ERROR;
+        }
+        final JsonValue value = failure.details().values().get(Builder.OAUTH_ERROR);
+        if (value instanceof JsonValue.StringValue text) {
+            try {
+                final OAuth2ErrorCode candidate = new OAuth2ErrorCode(text.value());
+                if (allowed.test(candidate)) {
+                    return candidate;
+                }
+            } catch (RuntimeException ignored) {
+                // Invalid internal detail is deliberately replaced by the endpoint fallback.
+            }
+        }
+        return fallback;
+    }
+
+    /**
+     * Compares one failure with a shared Bus error definition by stable key.
+     *
+     * @param failure closed internal failure
+     * @param error   shared Bus error definition
+     * @return whether the stable keys are equal
+     */
+    private static boolean same(final Outcome.Failure failure, final Errors error) {
+        return failure.error().getKey().equals(error.getKey());
+    }
+
+    /**
+     * Determines whether a failure belongs to the internal server-error class.
+     *
+     * @param failure closed internal failure
+     * @return whether the Bus error key is a five-hundred status
+     */
+    private static boolean serverFailure(final Outcome.Failure failure) {
+        final String key = failure.error().getKey();
+        return key.length() == 3 && key.charAt(0) == Symbol.C_FIVE;
+    }
+
+    /**
+     * Selects the HTTP status for one OAuth error.
+     *
+     * @param error   mapped standard error
+     * @param failure source failure
+     * @return standard HTTP status
+     */
+    private static int status(final OAuth2ErrorCode error, final Outcome.Failure failure) {
+        if (OAuth2ErrorCode.INVALID_CLIENT.equals(error)) {
+            return Http.Status.UNAUTHORIZED;
+        }
+        if (OAuth2ErrorCode.TEMPORARILY_UNAVAILABLE.equals(error) || same(failure, ErrorCode._408)) {
+            return Http.Status.SERVICE_UNAVAILABLE;
+        }
+        return OAuth2ErrorCode.SERVER_ERROR.equals(error) || serverFailure(failure) ? Http.Status.INTERNAL_SERVER_ERROR
+                : Http.Status.BAD_REQUEST;
+    }
+
+    /**
+     * Converts an internal failure to a standard token endpoint error body.
+     *
+     * @param failure  closed internal failure
+     * @param allowed  exact endpoint error allow-list
+     * @param fallback protocol fallback error
+     * @return immutable token error response
+     */
+    private TokenErrorResponse tokenResponse(
+            final Outcome.Failure failure,
+            final Set<OAuth2ErrorCode> allowed,
+            final OAuth2ErrorCode fallback) {
+        final OAuth2ErrorCode error = operational(failure, allowed::contains, fallback);
+        final String description = OAuth2ErrorCode.nqschar(failure.safeDescription()) ? failure.safeDescription()
+                : null;
+        return new TokenErrorResponse(error, Optional.ofNullable(description), Optional.empty(),
+                new JsonValue.ObjectValue(Map.of()));
+    }
+
+    /**
+     * Returns an exact redirect URI only after explicit prior validation.
+     *
+     * @param failure closed internal authorization failure
+     * @return validated redirect URI or {@code null}
+     */
+    private static String validatedRedirect(final Outcome.Failure failure) {
+        final JsonValue validated = failure.details().values().get(Builder.REDIRECT_VALIDATED);
+        final JsonValue redirect = failure.details().values().get(OAuth2.Parameters.REDIRECT_URI);
+        return validated instanceof JsonValue.BooleanValue flag && flag.value()
+                && redirect instanceof JsonValue.StringValue text ? text.value() : null;
     }
 
 }

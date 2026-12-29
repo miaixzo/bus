@@ -61,6 +61,26 @@ public class ReleaseLinkParams {
     }
 
     /**
+     * Returns the filepath.
+     *
+     * @return the result
+     */
+
+    public String getFilepath() {
+        return filepath;
+    }
+
+    /**
+     * Returns the link type.
+     *
+     * @return the result
+     */
+
+    public String getLinkType() {
+        return linkType;
+    }
+
+    /**
      * Returns the name.
      *
      * @return the result
@@ -68,28 +88,6 @@ public class ReleaseLinkParams {
 
     public String getName() {
         return name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Sets the name and returns this instance.
-     *
-     * @param name the name value
-     * @return the result
-     */
-
-    public ReleaseLinkParams withName(String name) {
-        this.name = name;
-        return (this);
     }
 
     /**
@@ -103,28 +101,6 @@ public class ReleaseLinkParams {
     }
 
     /**
-     * Sets the tag name.
-     *
-     * @param tagName the tag name value
-     */
-
-    public void setTagName(String tagName) {
-        this.tagName = tagName;
-    }
-
-    /**
-     * Sets the tag name and returns this instance.
-     *
-     * @param tagName the tag name value
-     * @return the result
-     */
-
-    public ReleaseLinkParams withTagName(String tagName) {
-        this.tagName = tagName;
-        return (this);
-    }
-
-    /**
      * Returns the url.
      *
      * @return the result
@@ -132,6 +108,46 @@ public class ReleaseLinkParams {
 
     public String getUrl() {
         return url;
+    }
+
+    /**
+     * Sets the filepath.
+     *
+     * @param filepath the filepath value
+     */
+
+    public void setFilepath(String filepath) {
+        this.filepath = filepath;
+    }
+
+    /**
+     * Sets the link type.
+     *
+     * @param linkType the link type value
+     */
+
+    public void setLinkType(String linkType) {
+        this.linkType = linkType;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Sets the tag name.
+     *
+     * @param tagName the tag name value
+     */
+
+    public void setTagName(String tagName) {
+        this.tagName = tagName;
     }
 
     /**
@@ -145,35 +161,14 @@ public class ReleaseLinkParams {
     }
 
     /**
-     * Sets the url and returns this instance.
-     *
-     * @param url the url value
-     * @return the result
-     */
-
-    public ReleaseLinkParams withUrl(String url) {
-        this.url = url;
-        return (this);
-    }
-
-    /**
-     * Returns the filepath.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public String getFilepath() {
-        return filepath;
-    }
-
-    /**
-     * Sets the filepath.
-     *
-     * @param filepath the filepath value
-     */
-
-    public void setFilepath(String filepath) {
-        this.filepath = filepath;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -189,26 +184,6 @@ public class ReleaseLinkParams {
     }
 
     /**
-     * Returns the link type.
-     *
-     * @return the result
-     */
-
-    public String getLinkType() {
-        return linkType;
-    }
-
-    /**
-     * Sets the link type.
-     *
-     * @param linkType the link type value
-     */
-
-    public void setLinkType(String linkType) {
-        this.linkType = linkType;
-    }
-
-    /**
      * Sets the link type and returns this instance.
      *
      * @param linkType the link type value
@@ -221,14 +196,39 @@ public class ReleaseLinkParams {
     }
 
     /**
-     * Returns the string.
+     * Sets the name and returns this instance.
      *
+     * @param name the name value
      * @return the result
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public ReleaseLinkParams withName(String name) {
+        this.name = name;
+        return (this);
+    }
+
+    /**
+     * Sets the tag name and returns this instance.
+     *
+     * @param tagName the tag name value
+     * @return the result
+     */
+
+    public ReleaseLinkParams withTagName(String tagName) {
+        this.tagName = tagName;
+        return (this);
+    }
+
+    /**
+     * Sets the url and returns this instance.
+     *
+     * @param url the url value
+     * @return the result
+     */
+
+    public ReleaseLinkParams withUrl(String url) {
+        this.url = url;
+        return (this);
     }
 
 }

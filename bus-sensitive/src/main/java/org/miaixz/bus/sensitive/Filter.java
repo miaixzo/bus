@@ -66,22 +66,6 @@ public class Filter {
     }
 
     /**
-     * Extracts a custom condition provider from an array of annotations.
-     *
-     * @param annotations The array of annotations on a field.
-     * @return An instance of the condition provider, or null if none is found.
-     */
-    private static ConditionProvider getConditionOpt(final Annotation[] annotations) {
-        for (Annotation annotation : annotations) {
-            Condition sensitiveCondition = annotation.annotationType().getAnnotation(Condition.class);
-            if (ObjectKit.isNotNull(sensitiveCondition)) {
-                return ReflectKit.newInstance(sensitiveCondition.value());
-            }
-        }
-        return null;
-    }
-
-    /**
      * Processes a specific field of an object for desensitization.
      *
      * @param object The object being processed.
@@ -118,59 +102,19 @@ public class Filter {
     }
 
     /**
-     * Handles desensitization for array types.
+     * Extracts a custom condition provider from an array of annotations.
      *
-     * @param fieldTypeClass The class type of the array.
-     * @param arrays         The array to process.
-     * @return The processed array with desensitized elements.
+     * @param annotations The array of annotations on a field.
+     * @return An instance of the condition provider, or null if none is found.
      */
-    private Object processArray(Class<?> fieldTypeClass, Object[] arrays) {
-        if (ArrayKit.isEmpty(arrays)) {
-            return arrays;
-        }
-
-        Object firstArrayEntry = ArrayKit.firstNonNull(arrays);
-        if (firstArrayEntry == null) {
-            return arrays;
-        }
-
-        final Class<?> entryFieldClass = firstArrayEntry.getClass();
-        if (isBaseType(entryFieldClass)) {
-            Object newArray = Array.newInstance(entryFieldClass, arrays.length);
-            for (int i = 0; i < arrays.length; i++) {
-                sensitiveContext.setEntry(arrays[i]);
-                Array.set(newArray, i, handleSensitive(sensitiveContext, sensitiveContext.getCurrentField()));
+    private static ConditionProvider getConditionOpt(final Annotation[] annotations) {
+        for (Annotation annotation : annotations) {
+            Condition sensitiveCondition = annotation.annotationType().getAnnotation(Condition.class);
+            if (ObjectKit.isNotNull(sensitiveCondition)) {
+                return ReflectKit.newInstance(sensitiveCondition.value());
             }
-            return newArray;
         }
-        return arrays;
-    }
-
-    /**
-     * Handles desensitization for collection types.
-     *
-     * @param collection The collection to process.
-     * @return The processed collection with desensitized elements.
-     */
-    private Object processCollection(Collection<?> collection) {
-        if (CollKit.isEmpty(collection)) {
-            return collection;
-        }
-
-        Object firstCollectionEntry = ArrayKit.firstNonNull(collection);
-        if (firstCollectionEntry == null) {
-            return collection;
-        }
-
-        if (isBaseType(firstCollectionEntry.getClass())) {
-            List<Object> newResultList = new ArrayList<>(collection.size());
-            for (Object entry : collection) {
-                sensitiveContext.setEntry(entry);
-                newResultList.add(handleSensitive(sensitiveContext, sensitiveContext.getCurrentField()));
-            }
-            return newResultList;
-        }
-        return collection;
+        return null;
     }
 
     /**
@@ -246,6 +190,62 @@ public class Filter {
     private boolean isBaseType(final Class<?> fieldTypeClass) {
         return TypeKit.isBase(fieldTypeClass) && !TypeKit.isJavaBean(fieldTypeClass) && !TypeKit.isArray(fieldTypeClass)
                 && !TypeKit.isCollection(fieldTypeClass) && !TypeKit.isMap(fieldTypeClass);
+    }
+
+    /**
+     * Handles desensitization for array types.
+     *
+     * @param fieldTypeClass The class type of the array.
+     * @param arrays         The array to process.
+     * @return The processed array with desensitized elements.
+     */
+    private Object processArray(Class<?> fieldTypeClass, Object[] arrays) {
+        if (ArrayKit.isEmpty(arrays)) {
+            return arrays;
+        }
+
+        Object firstArrayEntry = ArrayKit.firstNonNull(arrays);
+        if (firstArrayEntry == null) {
+            return arrays;
+        }
+
+        final Class<?> entryFieldClass = firstArrayEntry.getClass();
+        if (isBaseType(entryFieldClass)) {
+            Object newArray = Array.newInstance(entryFieldClass, arrays.length);
+            for (int i = 0; i < arrays.length; i++) {
+                sensitiveContext.setEntry(arrays[i]);
+                Array.set(newArray, i, handleSensitive(sensitiveContext, sensitiveContext.getCurrentField()));
+            }
+            return newArray;
+        }
+        return arrays;
+    }
+
+    /**
+     * Handles desensitization for collection types.
+     *
+     * @param collection The collection to process.
+     * @return The processed collection with desensitized elements.
+     */
+    private Object processCollection(Collection<?> collection) {
+        if (CollKit.isEmpty(collection)) {
+            return collection;
+        }
+
+        Object firstCollectionEntry = ArrayKit.firstNonNull(collection);
+        if (firstCollectionEntry == null) {
+            return collection;
+        }
+
+        if (isBaseType(firstCollectionEntry.getClass())) {
+            List<Object> newResultList = new ArrayList<>(collection.size());
+            for (Object entry : collection) {
+                sensitiveContext.setEntry(entry);
+                newResultList.add(handleSensitive(sensitiveContext, sensitiveContext.getCurrentField()));
+            }
+            return newResultList;
+        }
+        return collection;
     }
 
 }

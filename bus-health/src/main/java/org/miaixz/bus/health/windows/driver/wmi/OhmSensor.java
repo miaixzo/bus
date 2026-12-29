@@ -55,6 +55,43 @@ public class OhmSensor {
     }
 
     /**
+     * Builds the WMI class name with WHERE clause for sensor value queries.
+     *
+     * @param identifier The identifier whose value to query
+     * @param sensorType The type of sensor to query
+     * @return the WMI class name with WHERE clause
+     */
+    public static String buildSensorWmiClassNameWithWhere(String identifier, String sensorType) {
+        return buildSensorWmiClassNameWithWhere(List.of(identifier), sensorType);
+    }
+
+    /**
+     * Builds a filter for matching sensors of one type across several hardware parents.
+     *
+     * @param identifiers The hardware identifiers, with at least one entry.
+     * @param sensorType  The sensor type.
+     * @return The WMI class name and filter.
+     */
+    public static String buildSensorWmiClassNameWithWhere(List<String> identifiers, String sensorType) {
+        StringBuilder sb = new StringBuilder(SENSOR).append(" WHERE ");
+        boolean multiple = identifiers.size() > 1;
+        if (multiple) {
+            sb.append(Symbol.C_PARENTHESE_LEFT);
+        }
+        for (int i = 0; i < identifiers.size(); i++) {
+            if (i > 0) {
+                sb.append(" OR ");
+            }
+            sb.append("Parent = \"").append(identifiers.get(i)).append(Symbol.C_DOUBLE_QUOTES);
+        }
+        if (multiple) {
+            sb.append(Symbol.C_PARENTHESE_RIGHT);
+        }
+        sb.append(" AND SensorType = \"").append(sensorType).append(Symbol.C_DOUBLE_QUOTES);
+        return sb.toString();
+    }
+
+    /**
      * Queries the sensor value of a hardware identifier and sensor type.
      *
      * @param h          An instantiated {@link WmiQueryHandler}. User should have already initialized COM.
@@ -100,43 +137,6 @@ public class OhmSensor {
      */
     public static WmiResult<ValueProperty> querySensorValue(WmiQueryHandler h, String identifier, String sensorType) {
         return querySensorValue(h, OHM_NAMESPACE, identifier, sensorType);
-    }
-
-    /**
-     * Builds the WMI class name with WHERE clause for sensor value queries.
-     *
-     * @param identifier The identifier whose value to query
-     * @param sensorType The type of sensor to query
-     * @return the WMI class name with WHERE clause
-     */
-    public static String buildSensorWmiClassNameWithWhere(String identifier, String sensorType) {
-        return buildSensorWmiClassNameWithWhere(List.of(identifier), sensorType);
-    }
-
-    /**
-     * Builds a filter for matching sensors of one type across several hardware parents.
-     *
-     * @param identifiers The hardware identifiers, with at least one entry.
-     * @param sensorType  The sensor type.
-     * @return The WMI class name and filter.
-     */
-    public static String buildSensorWmiClassNameWithWhere(List<String> identifiers, String sensorType) {
-        StringBuilder sb = new StringBuilder(SENSOR).append(" WHERE ");
-        boolean multiple = identifiers.size() > 1;
-        if (multiple) {
-            sb.append(Symbol.C_PARENTHESE_LEFT);
-        }
-        for (int i = 0; i < identifiers.size(); i++) {
-            if (i > 0) {
-                sb.append(" OR ");
-            }
-            sb.append("Parent = \"").append(identifiers.get(i)).append(Symbol.C_DOUBLE_QUOTES);
-        }
-        if (multiple) {
-            sb.append(Symbol.C_PARENTHESE_RIGHT);
-        }
-        sb.append(" AND SensorType = \"").append(sensorType).append(Symbol.C_DOUBLE_QUOTES);
-        return sb.toString();
     }
 
     /**

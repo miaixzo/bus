@@ -91,28 +91,6 @@ public class MetadataClient {
     }
 
     /**
-     * Creates a non-sensitive framework failure.
-     *
-     * @param code        shared Bus error code
-     * @param description safe diagnostic description
-     * @return closed failure value
-     */
-    private static Outcome.Failure failure(final Errors code, final String description) {
-        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates a type-inferred completed stage.
-     *
-     * @param outcome completed outcome
-     * @param <T>     success value type
-     * @return completed asynchronous stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Retrieves, decodes, validates, and trust-binds identity-provider metadata.
      *
      * @param context immutable invocation context
@@ -143,6 +121,52 @@ public class MetadataClient {
                             .failed(failed.failure());
                     default -> throw new IllegalStateException("Unsupported Outcome implementation");
                 });
+    }
+
+    /**
+     * Creates a type-inferred completed stage.
+     *
+     * @param outcome completed outcome
+     * @param <T>     success value type
+     * @return completed asynchronous stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Checks that one IdP role declares the exact configured Redirect SSO and optional Redirect SLO locations.
+     *
+     * @param metadata decoded identity-provider metadata
+     * @return {@code true} when one role exactly covers every configured remote endpoint
+     */
+    private boolean declaresConfiguredEndpoints(final EntityDescriptor metadata) {
+        final String signOn = options.singleSignOnServiceEndpoint().url().toString();
+        final var configuredLogout = options.singleLogoutServiceEndpoint().getOrNull();
+        final String logout = configuredLogout == null ? null : configuredLogout.url().toString();
+        for (IdpSsoDescriptor identityProvider : metadata.identityProviders()) {
+            final boolean signOnDeclared = identityProvider.singleSignOnServices().stream().anyMatch(
+                    endpoint -> SamlBinding.HTTP_REDIRECT.equals(endpoint.binding())
+                            && signOn.equals(endpoint.location()));
+            final boolean logoutDeclared = logout == null || identityProvider.singleLogoutServices().stream().anyMatch(
+                    endpoint -> SamlBinding.HTTP_REDIRECT.equals(endpoint.binding())
+                            && logout.equals(endpoint.location()));
+            if (signOnDeclared && logoutDeclared) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Creates a non-sensitive framework failure.
+     *
+     * @param code        shared Bus error code
+     * @param description safe diagnostic description
+     * @return closed failure value
+     */
+    private static Outcome.Failure failure(final Errors code, final String description) {
+        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
     }
 
     /**
@@ -181,30 +205,6 @@ public class MetadataClient {
         } catch (RuntimeException exception) {
             return Outcome.failed(failure(ErrorCode._502, "SAML Metadata endpoint request failed"));
         }
-    }
-
-    /**
-     * Checks that one IdP role declares the exact configured Redirect SSO and optional Redirect SLO locations.
-     *
-     * @param metadata decoded identity-provider metadata
-     * @return {@code true} when one role exactly covers every configured remote endpoint
-     */
-    private boolean declaresConfiguredEndpoints(final EntityDescriptor metadata) {
-        final String signOn = options.singleSignOnServiceEndpoint().url().toString();
-        final var configuredLogout = options.singleLogoutServiceEndpoint().getOrNull();
-        final String logout = configuredLogout == null ? null : configuredLogout.url().toString();
-        for (IdpSsoDescriptor identityProvider : metadata.identityProviders()) {
-            final boolean signOnDeclared = identityProvider.singleSignOnServices().stream().anyMatch(
-                    endpoint -> SamlBinding.HTTP_REDIRECT.equals(endpoint.binding())
-                            && signOn.equals(endpoint.location()));
-            final boolean logoutDeclared = logout == null || identityProvider.singleLogoutServices().stream().anyMatch(
-                    endpoint -> SamlBinding.HTTP_REDIRECT.equals(endpoint.binding())
-                            && logout.equals(endpoint.location()));
-            if (signOnDeclared && logoutDeclared) {
-                return true;
-            }
-        }
-        return false;
     }
 
 }

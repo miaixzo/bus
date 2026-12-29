@@ -40,6 +40,22 @@ public class Factory {
     }
 
     /**
+     * Creates a new proxy provider instance by loading the first available implementation found via SPI.
+     *
+     * @return A new {@link Provider} instance.
+     */
+    public static Provider createEngine() {
+        Logger.debug(true, "Proxy", "Proxy engine SPI lookup started: providerType={}", Provider.class.getName());
+        Provider provider = NormalSpiLoader.loadFirstAvailable(Provider.class);
+        Logger.debug(
+                false,
+                "Proxy",
+                "Proxy engine SPI lookup completed: provider={}",
+                provider == null ? null : provider.getClass().getName());
+        return provider;
+    }
+
+    /**
      * Gets the singleton instance of the proxy provider. It uses SPI to find the best available provider and caches it
      * for subsequent calls.
      *
@@ -54,22 +70,6 @@ public class Factory {
                 "Default proxy engine selected: engine={}",
                 StringKit.removeSuffix(engine.getClass().getSimpleName(), "Engine"));
         return engine;
-    }
-
-    /**
-     * Creates a new proxy provider instance by loading the first available implementation found via SPI.
-     *
-     * @return A new {@link Provider} instance.
-     */
-    public static Provider createEngine() {
-        Logger.debug(true, "Proxy", "Proxy engine SPI lookup started: providerType={}", Provider.class.getName());
-        Provider provider = NormalSpiLoader.loadFirstAvailable(Provider.class);
-        Logger.debug(
-                false,
-                "Proxy",
-                "Proxy engine SPI lookup completed: provider={}",
-                provider == null ? null : provider.getClass().getName());
-        return provider;
     }
 
 }

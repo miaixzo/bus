@@ -72,20 +72,6 @@ public class RadiusPacketEncoder implements Encoder<RadiusPacket, byte[]> {
     }
 
     /**
-     * Rejects packet Codes outside the implemented Access and Accounting set.
-     *
-     * @param code unsigned packet Code
-     * @throws ProtocolException if the Code has no supported typed packet representation
-     */
-    private static void ensureImplementedCode(final int code) {
-        if (code != Radius.Codes.ACCESS_REQUEST && code != Radius.Codes.ACCESS_ACCEPT
-                && code != Radius.Codes.ACCESS_REJECT && code != Radius.Codes.ACCOUNTING_REQUEST
-                && code != Radius.Codes.ACCOUNTING_RESPONSE && code != Radius.Codes.ACCESS_CHALLENGE) {
-            throw new ProtocolException("Unsupported RADIUS packet Code: " + code);
-        }
-    }
-
-    /**
      * Encodes one supported complete packet with an exact Length field.
      *
      * @param data supported Access or Accounting packet
@@ -126,6 +112,20 @@ public class RadiusPacketEncoder implements Encoder<RadiusPacket, byte[]> {
         }
         output.put(attributes);
         return output.array();
+    }
+
+    /**
+     * Rejects packet Codes outside the implemented Access and Accounting set.
+     *
+     * @param code unsigned packet Code
+     * @throws ProtocolException if the Code has no supported typed packet representation
+     */
+    private static void ensureImplementedCode(final int code) {
+        if (code != Radius.Codes.ACCESS_REQUEST && code != Radius.Codes.ACCESS_ACCEPT
+                && code != Radius.Codes.ACCESS_REJECT && code != Radius.Codes.ACCOUNTING_REQUEST
+                && code != Radius.Codes.ACCOUNTING_RESPONSE && code != Radius.Codes.ACCESS_CHALLENGE) {
+            throw new ProtocolException("Unsupported RADIUS packet Code: " + code);
+        }
     }
 
 }

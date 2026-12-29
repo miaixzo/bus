@@ -62,6 +62,17 @@ public class LinkedIssue extends AbstractIssue {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the issue link id.
      *
      * @return the result
@@ -69,36 +80,6 @@ public class LinkedIssue extends AbstractIssue {
 
     public Long getIssueLinkId() {
         return issueLinkId;
-    }
-
-    /**
-     * Sets the issue link id.
-     *
-     * @param issueLinkId the issue link id value
-     */
-
-    public void setIssueLinkId(Long issueLinkId) {
-        this.issueLinkId = issueLinkId;
-    }
-
-    /**
-     * Returns the link type.
-     *
-     * @return the result
-     */
-
-    public LinkType getLinkType() {
-        return linkType;
-    }
-
-    /**
-     * Sets the link type.
-     *
-     * @param linkType the link type value
-     */
-
-    public void setLinkType(LinkType linkType) {
-        this.linkType = linkType;
     }
 
     /**
@@ -112,13 +93,13 @@ public class LinkedIssue extends AbstractIssue {
     }
 
     /**
-     * Sets the link created at.
+     * Returns the link type.
      *
-     * @param linkCreatedAt the link created at value
+     * @return the result
      */
 
-    public void setLinkCreatedAt(Date linkCreatedAt) {
-        this.linkCreatedAt = linkCreatedAt;
+    public LinkType getLinkType() {
+        return linkType;
     }
 
     /**
@@ -132,6 +113,36 @@ public class LinkedIssue extends AbstractIssue {
     }
 
     /**
+     * Sets the issue link id.
+     *
+     * @param issueLinkId the issue link id value
+     */
+
+    public void setIssueLinkId(Long issueLinkId) {
+        this.issueLinkId = issueLinkId;
+    }
+
+    /**
+     * Sets the link created at.
+     *
+     * @param linkCreatedAt the link created at value
+     */
+
+    public void setLinkCreatedAt(Date linkCreatedAt) {
+        this.linkCreatedAt = linkCreatedAt;
+    }
+
+    /**
+     * Sets the link type.
+     *
+     * @param linkType the link type value
+     */
+
+    public void setLinkType(LinkType linkType) {
+        this.linkType = linkType;
+    }
+
+    /**
      * Sets the link updated at.
      *
      * @param linkUpdatedAt the link updated at value
@@ -139,17 +150,6 @@ public class LinkedIssue extends AbstractIssue {
 
     public void setLinkUpdatedAt(Date linkUpdatedAt) {
         this.linkUpdatedAt = linkUpdatedAt;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

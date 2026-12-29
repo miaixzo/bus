@@ -66,6 +66,25 @@ public class PerfCounterWildcardQuery {
     }
 
     /**
+     * Opens a wildcard query that can be collected repeatedly.
+     *
+     * @param <T>    the counter property type
+     * @param type   the counter property enum
+     * @param object the performance object
+     * @return the prepared query, or {@code null} if a counter could not be added
+     */
+    public static <T extends Enum<T> & PdhCounterWildcardProperty> PreparedQuery<T> prepare(
+            Class<T> type,
+            String object) {
+        T[] props = type.getEnumConstants();
+        if (props.length < Normal._2) {
+            throw new IllegalArgumentException(
+                    "Enum " + type.getName() + " must have at least two elements, an instance filter and a counter.");
+        }
+        return prepare(type, props, object, props[Normal._0].getCounter().toLowerCase(Locale.ROOT));
+    }
+
+    /**
      * Query the a Performance Counter using PDH, with WMI backup on failure, for values corresponding to the property
      * enum.
      *
@@ -293,57 +312,48 @@ public class PerfCounterWildcardQuery {
     }
 
     /**
-     * Contract for Counter Property Enums
-     */
-    public interface PdhCounterWildcardProperty {
-
-        /**
-         * Returns the counter name or instance filter.
-         *
-         * @return Returns the counter. The first element of the enum will return the instance filter rather than a
-         *         counter.
-         */
-        String getCounter();
-
-    }
-
-    /**
-     * Collects all instances per counter and aligns their values by instance name.
+     * Aligns arrays from the same PDH collection by position. Names are not unique: several processes may have the same
+     * executable name.
      *
      * @param <T>    the counter property type
-     * @param type   the property class
-     * @param props  the filter and counter properties
-     * @param object the performance object
-     * @param filter the instance filter
-     * @return aligned values, or {@code null} to use the existing query fallback
+     * @param type   the enum of counter properties
+     * @param props  the enum values, with the filter first
+     * @param filter the normalized instance filter
+     * @param arrays the counter arrays in property order
+     * @return the matching samples, or {@code null} if the arrays describe different instances
      */
-    private static <T extends Enum<T>> Pair<List<String>, Map<T, List<Long>>> queryCounterArrays(
+    static <T extends Enum<T>> Pair<List<String>, Map<T, List<Long>>> alignSamples(
             Class<T> type,
             T[] props,
-            String object,
-            String filter) {
-        try (PreparedQuery<T> query = prepare(type, props, object, filter)) {
-            return query == null ? null : query.read();
+            String filter,
+            List<List<PerfDataKit.CounterSample>> arrays) {
+        if (arrays.isEmpty() || arrays.size() != props.length - Normal._1) {
+            return null;
         }
-    }
-
-    /**
-     * Opens a wildcard query that can be collected repeatedly.
-     *
-     * @param <T>    the counter property type
-     * @param type   the counter property enum
-     * @param object the performance object
-     * @return the prepared query, or {@code null} if a counter could not be added
-     */
-    public static <T extends Enum<T> & PdhCounterWildcardProperty> PreparedQuery<T> prepare(
-            Class<T> type,
-            String object) {
-        T[] props = type.getEnumConstants();
-        if (props.length < Normal._2) {
-            throw new IllegalArgumentException(
-                    "Enum " + type.getName() + " must have at least two elements, an instance filter and a counter.");
+        List<PerfDataKit.CounterSample> first = arrays.getFirst();
+        List<String> names = new ArrayList<>();
+        List<Integer> matching = new ArrayList<>();
+        for (int i = Normal._0; i < first.size(); i++) {
+            String name = first.get(i).name();
+            if (Parsing.wildcardMatch(name.toLowerCase(Locale.ROOT), filter)) {
+                names.add(name);
+                matching.add(i);
+            }
         }
-        return prepare(type, props, object, props[Normal._0].getCounter().toLowerCase(Locale.ROOT));
+        EnumMap<T, List<Long>> values = new EnumMap<>(type);
+        for (int i = Normal._0; i < arrays.size(); i++) {
+            List<PerfDataKit.CounterSample> samples = arrays.get(i);
+            if (samples.size() != first.size()) {
+                return null;
+            }
+            for (int j = Normal._0; j < samples.size(); j++) {
+                if (!samples.get(j).name().equals(first.get(j).name())) {
+                    return null;
+                }
+            }
+            values.put(props[i + Normal._1], matching.stream().map(j -> samples.get(j).value()).toList());
+        }
+        return Pair.of(names, values);
     }
 
     /**
@@ -373,6 +383,41 @@ public class PerfCounterWildcardQuery {
             counters.add(counter);
         }
         return new PreparedQuery<>(type, props, filter, query, counters);
+    }
+
+    /**
+     * Collects all instances per counter and aligns their values by instance name.
+     *
+     * @param <T>    the counter property type
+     * @param type   the property class
+     * @param props  the filter and counter properties
+     * @param object the performance object
+     * @param filter the instance filter
+     * @return aligned values, or {@code null} to use the existing query fallback
+     */
+    private static <T extends Enum<T>> Pair<List<String>, Map<T, List<Long>>> queryCounterArrays(
+            Class<T> type,
+            T[] props,
+            String object,
+            String filter) {
+        try (PreparedQuery<T> query = prepare(type, props, object, filter)) {
+            return query == null ? null : query.read();
+        }
+    }
+
+    /**
+     * Contract for Counter Property Enums
+     */
+    public interface PdhCounterWildcardProperty {
+
+        /**
+         * Returns the counter name or instance filter.
+         *
+         * @return Returns the counter. The first element of the enum will return the instance filter rather than a
+         *         counter.
+         */
+        String getCounter();
+
     }
 
     /**
@@ -422,6 +467,14 @@ public class PerfCounterWildcardQuery {
         }
 
         /**
+         * Releases the query and its counters.
+         */
+        @Override
+        public void close() {
+            query.close();
+        }
+
+        /**
          * Collects and aligns the latest values for each instance.
          *
          * @return the aligned values, or {@code null} if they could not be read
@@ -441,59 +494,6 @@ public class PerfCounterWildcardQuery {
             return alignSamples(type, props, filter, arrays);
         }
 
-        /**
-         * Releases the query and its counters.
-         */
-        @Override
-        public void close() {
-            query.close();
-        }
-
-    }
-
-    /**
-     * Aligns arrays from the same PDH collection by position. Names are not unique: several processes may have the same
-     * executable name.
-     *
-     * @param <T>    the counter property type
-     * @param type   the enum of counter properties
-     * @param props  the enum values, with the filter first
-     * @param filter the normalized instance filter
-     * @param arrays the counter arrays in property order
-     * @return the matching samples, or {@code null} if the arrays describe different instances
-     */
-    static <T extends Enum<T>> Pair<List<String>, Map<T, List<Long>>> alignSamples(
-            Class<T> type,
-            T[] props,
-            String filter,
-            List<List<PerfDataKit.CounterSample>> arrays) {
-        if (arrays.isEmpty() || arrays.size() != props.length - Normal._1) {
-            return null;
-        }
-        List<PerfDataKit.CounterSample> first = arrays.getFirst();
-        List<String> names = new ArrayList<>();
-        List<Integer> matching = new ArrayList<>();
-        for (int i = Normal._0; i < first.size(); i++) {
-            String name = first.get(i).name();
-            if (Parsing.wildcardMatch(name.toLowerCase(Locale.ROOT), filter)) {
-                names.add(name);
-                matching.add(i);
-            }
-        }
-        EnumMap<T, List<Long>> values = new EnumMap<>(type);
-        for (int i = Normal._0; i < arrays.size(); i++) {
-            List<PerfDataKit.CounterSample> samples = arrays.get(i);
-            if (samples.size() != first.size()) {
-                return null;
-            }
-            for (int j = Normal._0; j < samples.size(); j++) {
-                if (!samples.get(j).name().equals(first.get(j).name())) {
-                    return null;
-                }
-            }
-            values.put(props[i + Normal._1], matching.stream().map(j -> samples.get(j).value()).toList());
-        }
-        return Pair.of(names, values);
     }
 
 }

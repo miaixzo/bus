@@ -50,17 +50,6 @@ public interface FileSystem {
     List<OSFileStore> getFileStores(boolean localOnly);
 
     /**
-     * The current number of open file descriptors. A file descriptor is an abstract handle used to access I/O resources
-     * such as files and network connections. On UNIX-based systems there is a system-wide limit on the number of open
-     * file descriptors. On Windows systems, this method returns the total number of handles held by Processes. While
-     * Windows handles are conceptually similar to file descriptors, they may also refer to a number of non-I/O related
-     * objects.
-     *
-     * @return The number of open file descriptors if available, 0 otherwise.
-     */
-    long getOpenFileDescriptors();
-
-    /**
      * The maximum number of open file descriptors. A file descriptor is an abstract handle used to access I/O resources
      * such as files and network connections. On UNIX-based systems there is a system-wide limit on the number of open
      * file descriptors. On Windows systems, this method returns the theoretical max number of handles (2^24-2^15 on
@@ -78,5 +67,16 @@ public interface FileSystem {
      * @return The maximum number of file descriptors of each process if available, 0 otherwise.
      */
     long getMaxFileDescriptorsPerProcess();
+
+    /**
+     * The current number of open file descriptors. A file descriptor is an abstract handle used to access I/O resources
+     * such as files and network connections. On UNIX-based systems there is a system-wide limit on the number of open
+     * file descriptors. On Windows systems, this method returns the total number of handles held by Processes. While
+     * Windows handles are conceptually similar to file descriptors, they may also refer to a number of non-I/O related
+     * objects.
+     *
+     * @return The number of open file descriptors if available, 0 otherwise.
+     */
+    long getOpenFileDescriptors();
 
 }

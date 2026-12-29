@@ -56,18 +56,6 @@ public class Voxel<T extends Number> {
     }
 
     /**
-     * Sets the value.
-     *
-     * @param channel the channel.
-     * @param value   the value.
-     */
-    public void setValue(int channel, T value) {
-        if (channel >= 0 && channel < values.length) {
-            values[channel] = value;
-        }
-    }
-
-    /**
      * Gets the value.
      *
      * @param channel the channel.
@@ -93,6 +81,18 @@ public class Voxel<T extends Number> {
      */
     public Number[] getValues() {
         return values.clone();
+    }
+
+    /**
+     * Sets the value.
+     *
+     * @param channel the channel.
+     * @param value   the value.
+     */
+    public void setValue(int channel, T value) {
+        if (channel >= 0 && channel < values.length) {
+            values[channel] = value;
+        }
     }
 
     /**

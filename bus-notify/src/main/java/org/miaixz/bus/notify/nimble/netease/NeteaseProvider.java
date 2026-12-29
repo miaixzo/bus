@@ -61,65 +61,6 @@ public abstract class NeteaseProvider<T extends Notice, K extends Context> exten
     }
 
     /**
-     * Encodes a string value using SHA1 algorithm.
-     *
-     * @param value The string value to encode.
-     * @return The SHA1 encoded string.
-     * @throws RuntimeException if the SHA1 algorithm is not found.
-     */
-    private static String encode(String value) {
-        if (null == value) {
-            return null;
-        }
-        try {
-            MessageDigest messageDigest = Holder.getMessageDigest("sha1");
-            messageDigest.update(value.getBytes());
-            return getFormattedText(messageDigest.digest());
-        } catch (Exception e) {
-            Logger.error(
-                    false,
-                    "Notify",
-                    e,
-                    "NetEase checksum encoding failed: valuePresent={}, exception={}",
-                    value != null,
-                    e.getClass().getSimpleName());
-            throw new RuntimeException(e);
-        }
-    }
-
-    /**
-     * Converts a byte array to its hexadecimal string representation.
-     *
-     * @param bytes The byte array to convert.
-     * @return The hexadecimal string representation.
-     */
-    private static String getFormattedText(byte[] bytes) {
-        int len = bytes.length;
-        StringBuilder buf = new StringBuilder(len * 2);
-        for (byte aByte : bytes) {
-            buf.append(HEX_DIGITS[(aByte >> 4) & 0x0f]);
-            buf.append(HEX_DIGITS[aByte & 0x0f]);
-        }
-        return buf.toString();
-    }
-
-    /**
-     * Retrieves the HTTP headers required for NetEase Cloud API POST requests. These headers include AppKey, Nonce,
-     * CurTime, and CheckSum for authentication.
-     *
-     * @return A {@link HashMap} containing the necessary HTTP headers.
-     */
-    protected HashMap<String, String> getPostHeader() {
-        String curTime = String.valueOf((new Date()).getTime() / 1000L);
-        HashMap<String, String> map = new HashMap<>();
-        map.put("AppKey", context.getAppKey());
-        map.put("Nonce", context.getNonce());
-        map.put("CurTime", curTime);
-        map.put("CheckSum", getCheckSum(curTime));
-        return map;
-    }
-
-    /**
      * Sends a POST request to the specified router URL with the given parameters and headers.
      *
      * @param routerUrl The URL to send the POST request to.
@@ -152,6 +93,49 @@ public abstract class NeteaseProvider<T extends Notice, K extends Context> exten
     }
 
     /**
+     * Retrieves the HTTP headers required for NetEase Cloud API POST requests. These headers include AppKey, Nonce,
+     * CurTime, and CheckSum for authentication.
+     *
+     * @return A {@link HashMap} containing the necessary HTTP headers.
+     */
+    protected HashMap<String, String> getPostHeader() {
+        String curTime = String.valueOf((new Date()).getTime() / 1000L);
+        HashMap<String, String> map = new HashMap<>();
+        map.put("AppKey", context.getAppKey());
+        map.put("Nonce", context.getNonce());
+        map.put("CurTime", curTime);
+        map.put("CheckSum", getCheckSum(curTime));
+        return map;
+    }
+
+    /**
+     * Encodes a string value using SHA1 algorithm.
+     *
+     * @param value The string value to encode.
+     * @return The SHA1 encoded string.
+     * @throws RuntimeException if the SHA1 algorithm is not found.
+     */
+    private static String encode(String value) {
+        if (null == value) {
+            return null;
+        }
+        try {
+            MessageDigest messageDigest = Holder.getMessageDigest("sha1");
+            messageDigest.update(value.getBytes());
+            return getFormattedText(messageDigest.digest());
+        } catch (Exception e) {
+            Logger.error(
+                    false,
+                    "Notify",
+                    e,
+                    "NetEase checksum encoding failed: valuePresent={}, exception={}",
+                    value != null,
+                    e.getClass().getSimpleName());
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
      * Calculates the CheckSum for NetEase Cloud API authentication.
      *
      * @param curTime The current time in seconds since epoch.
@@ -159,6 +143,22 @@ public abstract class NeteaseProvider<T extends Notice, K extends Context> exten
      */
     private String getCheckSum(String curTime) {
         return encode(context.getAppSecret() + context.getNonce() + curTime);
+    }
+
+    /**
+     * Converts a byte array to its hexadecimal string representation.
+     *
+     * @param bytes The byte array to convert.
+     * @return The hexadecimal string representation.
+     */
+    private static String getFormattedText(byte[] bytes) {
+        int len = bytes.length;
+        StringBuilder buf = new StringBuilder(len * 2);
+        for (byte aByte : bytes) {
+            buf.append(HEX_DIGITS[(aByte >> 4) & 0x0f]);
+            buf.append(HEX_DIGITS[aByte & 0x0f]);
+        }
+        return buf.toString();
     }
 
 }

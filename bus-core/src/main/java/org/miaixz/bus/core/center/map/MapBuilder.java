@@ -63,6 +63,69 @@ public class MapBuilder<K, V> implements Builder<Map<K, V>> {
     }
 
     /**
+     * Builds and returns the final map instance.
+     *
+     * @return The built {@link Map}.
+     */
+    @Override
+    public Map<K, V> build() {
+        return map();
+    }
+
+    /**
+     * Removes all mappings from the map being built.
+     *
+     * @return This {@code MapBuilder} instance for method chaining.
+     */
+    public MapBuilder<K, V> clear() {
+        this.map.clear();
+        return this;
+    }
+
+    /**
+     * Joins the map entries into a string using the specified separators.
+     *
+     * @param separator         The separator to use between each entry.
+     * @param keyValueSeparator The separator to use between each key and its value.
+     * @return The joined string.
+     */
+    public String join(final String separator, final String keyValueSeparator) {
+        return MapKit.join(this.map, separator, keyValueSeparator);
+    }
+
+    /**
+     * Joins the map entries into a string with an option to ignore nulls.
+     *
+     * @param separator         The separator to use between each entry.
+     * @param keyValueSeparator The separator to use between each key and its value.
+     * @param isIgnoreNull      If {@code true}, entries with a {@code null} key or value are skipped.
+     * @return The joined string.
+     */
+    public String join(final String separator, final String keyValueSeparator, final boolean isIgnoreNull) {
+        return MapKit.join(this.map, separator, keyValueSeparator, isIgnoreNull);
+    }
+
+    /**
+     * Joins the map entries into a string, ignoring entries where the key or value is {@code null}.
+     *
+     * @param separator         The separator to use between each entry.
+     * @param keyValueSeparator The separator to use between each key and its value.
+     * @return The joined string.
+     */
+    public String joinIgnoreNull(final String separator, final String keyValueSeparator) {
+        return MapKit.joinIgnoreNull(this.map, separator, keyValueSeparator);
+    }
+
+    /**
+     * Returns the underlying map instance that is being built.
+     *
+     * @return The built {@link Map}.
+     */
+    public Map<K, V> map() {
+        return map;
+    }
+
+    /**
      * Creates a new {@code MapBuilder} with a {@link HashMap} and adds an initial key-value pair.
      *
      * @param <K>   The type of keys.
@@ -163,69 +226,6 @@ public class MapBuilder<K, V> implements Builder<Map<K, V>> {
     public MapBuilder<K, V> putAll(final Map<K, V> map) {
         this.map.putAll(map);
         return this;
-    }
-
-    /**
-     * Removes all mappings from the map being built.
-     *
-     * @return This {@code MapBuilder} instance for method chaining.
-     */
-    public MapBuilder<K, V> clear() {
-        this.map.clear();
-        return this;
-    }
-
-    /**
-     * Returns the underlying map instance that is being built.
-     *
-     * @return The built {@link Map}.
-     */
-    public Map<K, V> map() {
-        return map;
-    }
-
-    /**
-     * Builds and returns the final map instance.
-     *
-     * @return The built {@link Map}.
-     */
-    @Override
-    public Map<K, V> build() {
-        return map();
-    }
-
-    /**
-     * Joins the map entries into a string using the specified separators.
-     *
-     * @param separator         The separator to use between each entry.
-     * @param keyValueSeparator The separator to use between each key and its value.
-     * @return The joined string.
-     */
-    public String join(final String separator, final String keyValueSeparator) {
-        return MapKit.join(this.map, separator, keyValueSeparator);
-    }
-
-    /**
-     * Joins the map entries into a string, ignoring entries where the key or value is {@code null}.
-     *
-     * @param separator         The separator to use between each entry.
-     * @param keyValueSeparator The separator to use between each key and its value.
-     * @return The joined string.
-     */
-    public String joinIgnoreNull(final String separator, final String keyValueSeparator) {
-        return MapKit.joinIgnoreNull(this.map, separator, keyValueSeparator);
-    }
-
-    /**
-     * Joins the map entries into a string with an option to ignore nulls.
-     *
-     * @param separator         The separator to use between each entry.
-     * @param keyValueSeparator The separator to use between each key and its value.
-     * @param isIgnoreNull      If {@code true}, entries with a {@code null} key or value are skipped.
-     * @return The joined string.
-     */
-    public String join(final String separator, final String keyValueSeparator, final boolean isIgnoreNull) {
-        return MapKit.join(this.map, separator, keyValueSeparator, isIgnoreNull);
     }
 
 }

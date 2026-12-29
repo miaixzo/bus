@@ -117,86 +117,6 @@ public class EventProject {
     }
 
     /**
-     * Returns the id.
-     *
-     * @return the result
-     */
-
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the result
-     */
-
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Returns the description.
-     *
-     * @return the result
-     */
-
-    public String getDescription() {
-        return description;
-    }
-
-    /**
-     * Sets the description.
-     *
-     * @param description the description value
-     */
-
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    /**
-     * Returns the web url.
-     *
-     * @return the result
-     */
-
-    public String getWebUrl() {
-        return webUrl;
-    }
-
-    /**
-     * Sets the web url.
-     *
-     * @param webUrl the web url value
-     */
-
-    public void setWebUrl(String webUrl) {
-        this.webUrl = webUrl;
-    }
-
-    /**
      * Returns the avatar url.
      *
      * @return the result
@@ -204,136 +124,6 @@ public class EventProject {
 
     public String getAvatarUrl() {
         return avatarUrl;
-    }
-
-    /**
-     * Sets the avatar url.
-     *
-     * @param avatarUrl the avatar url value
-     */
-
-    public void setAvatarUrl(String avatarUrl) {
-        this.avatarUrl = avatarUrl;
-    }
-
-    /**
-     * Returns the git ssh url.
-     *
-     * @return the result
-     */
-
-    public String getGitSshUrl() {
-        return gitSshUrl;
-    }
-
-    /**
-     * Sets the git ssh url.
-     *
-     * @param gitSshUrl the git ssh url value
-     */
-
-    public void setGitSshUrl(String gitSshUrl) {
-        this.gitSshUrl = gitSshUrl;
-    }
-
-    /**
-     * Returns the git http url.
-     *
-     * @return the result
-     */
-
-    public String getGitHttpUrl() {
-        return gitHttpUrl;
-    }
-
-    /**
-     * Sets the git http url.
-     *
-     * @param gitHttpUrl the git http url value
-     */
-
-    public void setGitHttpUrl(String gitHttpUrl) {
-        this.gitHttpUrl = gitHttpUrl;
-    }
-
-    /**
-     * Returns the namespace.
-     *
-     * @return the result
-     */
-
-    public String getNamespace() {
-        return namespace;
-    }
-
-    /**
-     * Sets the namespace.
-     *
-     * @param namespace the namespace value
-     */
-
-    public void setNamespace(String namespace) {
-        this.namespace = namespace;
-    }
-
-    /**
-     * Returns the visibility level.
-     *
-     * @return the result
-     */
-
-    public AccessLevel getVisibilityLevel() {
-        return visibilityLevel;
-    }
-
-    /**
-     * Sets the visibility level.
-     *
-     * @param visibilityLevel the visibility level value
-     */
-
-    public void setVisibilityLevel(AccessLevel visibilityLevel) {
-        this.visibilityLevel = visibilityLevel;
-    }
-
-    /**
-     * Returns the path with namespace.
-     *
-     * @return the result
-     */
-
-    public String getPathWithNamespace() {
-        return pathWithNamespace;
-    }
-
-    /**
-     * Sets the path with namespace.
-     *
-     * @param pathWithNamespace the path with namespace value
-     */
-
-    public void setPathWithNamespace(String pathWithNamespace) {
-        this.pathWithNamespace = pathWithNamespace;
-    }
-
-    /**
-     * Returns the default branch.
-     *
-     * @return the result
-     */
-
-    public String getDefaultBranch() {
-        return defaultBranch;
-    }
-
-    /**
-     * Sets the default branch.
-     *
-     * @param defaultBranch the default branch value
-     */
-
-    public void setDefaultBranch(String defaultBranch) {
-        this.defaultBranch = defaultBranch;
     }
 
     /**
@@ -347,13 +137,43 @@ public class EventProject {
     }
 
     /**
-     * Sets the ci config path.
+     * Returns the default branch.
      *
-     * @param ciConfigPath the ci config path value
+     * @return the result
      */
 
-    public void setCiConfigPath(String ciConfigPath) {
-        this.ciConfigPath = ciConfigPath;
+    public String getDefaultBranch() {
+        return defaultBranch;
+    }
+
+    /**
+     * Returns the description.
+     *
+     * @return the result
+     */
+
+    public String getDescription() {
+        return description;
+    }
+
+    /**
+     * Returns the git http url.
+     *
+     * @return the result
+     */
+
+    public String getGitHttpUrl() {
+        return gitHttpUrl;
+    }
+
+    /**
+     * Returns the git ssh url.
+     *
+     * @return the result
+     */
+
+    public String getGitSshUrl() {
+        return gitSshUrl;
     }
 
     /**
@@ -367,33 +187,53 @@ public class EventProject {
     }
 
     /**
-     * Sets the homepage.
-     *
-     * @param homepage the homepage value
-     */
-
-    public void setHomepage(String homepage) {
-        this.homepage = homepage;
-    }
-
-    /**
-     * Returns the url.
+     * Returns the http url.
      *
      * @return the result
      */
 
-    public String getUrl() {
-        return url;
+    public String getHttpUrl() {
+        return httpUrl;
     }
 
     /**
-     * Sets the url.
+     * Returns the id.
      *
-     * @param url the url value
+     * @return the result
      */
 
-    public void setUrl(String url) {
-        this.url = url;
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the result
+     */
+
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Returns the namespace.
+     *
+     * @return the result
+     */
+
+    public String getNamespace() {
+        return namespace;
+    }
+
+    /**
+     * Returns the path with namespace.
+     *
+     * @return the result
+     */
+
+    public String getPathWithNamespace() {
+        return pathWithNamespace;
     }
 
     /**
@@ -407,23 +247,103 @@ public class EventProject {
     }
 
     /**
-     * Sets the ssh url.
-     *
-     * @param sshUrl the ssh url value
-     */
-
-    public void setSshUrl(String sshUrl) {
-        this.sshUrl = sshUrl;
-    }
-
-    /**
-     * Returns the http url.
+     * Returns the url.
      *
      * @return the result
      */
 
-    public String getHttpUrl() {
-        return httpUrl;
+    public String getUrl() {
+        return url;
+    }
+
+    /**
+     * Returns the visibility level.
+     *
+     * @return the result
+     */
+
+    public AccessLevel getVisibilityLevel() {
+        return visibilityLevel;
+    }
+
+    /**
+     * Returns the web url.
+     *
+     * @return the result
+     */
+
+    public String getWebUrl() {
+        return webUrl;
+    }
+
+    /**
+     * Sets the avatar url.
+     *
+     * @param avatarUrl the avatar url value
+     */
+
+    public void setAvatarUrl(String avatarUrl) {
+        this.avatarUrl = avatarUrl;
+    }
+
+    /**
+     * Sets the ci config path.
+     *
+     * @param ciConfigPath the ci config path value
+     */
+
+    public void setCiConfigPath(String ciConfigPath) {
+        this.ciConfigPath = ciConfigPath;
+    }
+
+    /**
+     * Sets the default branch.
+     *
+     * @param defaultBranch the default branch value
+     */
+
+    public void setDefaultBranch(String defaultBranch) {
+        this.defaultBranch = defaultBranch;
+    }
+
+    /**
+     * Sets the description.
+     *
+     * @param description the description value
+     */
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    /**
+     * Sets the git http url.
+     *
+     * @param gitHttpUrl the git http url value
+     */
+
+    public void setGitHttpUrl(String gitHttpUrl) {
+        this.gitHttpUrl = gitHttpUrl;
+    }
+
+    /**
+     * Sets the git ssh url.
+     *
+     * @param gitSshUrl the git ssh url value
+     */
+
+    public void setGitSshUrl(String gitSshUrl) {
+        this.gitSshUrl = gitSshUrl;
+    }
+
+    /**
+     * Sets the homepage.
+     *
+     * @param homepage the homepage value
+     */
+
+    public void setHomepage(String homepage) {
+        this.homepage = homepage;
     }
 
     /**
@@ -434,6 +354,86 @@ public class EventProject {
 
     public void setHttpUrl(String httpUrl) {
         this.httpUrl = httpUrl;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Sets the namespace.
+     *
+     * @param namespace the namespace value
+     */
+
+    public void setNamespace(String namespace) {
+        this.namespace = namespace;
+    }
+
+    /**
+     * Sets the path with namespace.
+     *
+     * @param pathWithNamespace the path with namespace value
+     */
+
+    public void setPathWithNamespace(String pathWithNamespace) {
+        this.pathWithNamespace = pathWithNamespace;
+    }
+
+    /**
+     * Sets the ssh url.
+     *
+     * @param sshUrl the ssh url value
+     */
+
+    public void setSshUrl(String sshUrl) {
+        this.sshUrl = sshUrl;
+    }
+
+    /**
+     * Sets the url.
+     *
+     * @param url the url value
+     */
+
+    public void setUrl(String url) {
+        this.url = url;
+    }
+
+    /**
+     * Sets the visibility level.
+     *
+     * @param visibilityLevel the visibility level value
+     */
+
+    public void setVisibilityLevel(AccessLevel visibilityLevel) {
+        this.visibilityLevel = visibilityLevel;
+    }
+
+    /**
+     * Sets the web url.
+     *
+     * @param webUrl the web url value
+     */
+
+    public void setWebUrl(String webUrl) {
+        this.webUrl = webUrl;
     }
 
     /**

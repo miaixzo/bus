@@ -62,12 +62,42 @@ public abstract class SrcToDestCopier<T, C extends SrcToDestCopier<T, C>> implem
     }
 
     /**
+     * Retrieves the copy predicate (filter) used by this copier.
+     *
+     * @return The {@link PredicateX} used for filtering copy operations.
+     */
+    public PredicateX<T> getCopyPredicate() {
+        return copyPredicate;
+    }
+
+    /**
      * Retrieves the source object of the copier.
      *
      * @return The source object.
      */
     public T getSrc() {
         return src;
+    }
+
+    /**
+     * Retrieves the target object of the copier.
+     *
+     * @return The target object.
+     */
+    public T getTarget() {
+        return target;
+    }
+
+    /**
+     * Sets the copy predicate (filter) for this copier. This predicate can be used to selectively copy elements from
+     * the source to the target.
+     *
+     * @param copyPredicate The {@link PredicateX} to set.
+     * @return This copier instance, allowing for method chaining.
+     */
+    public C setCopyPredicate(final PredicateX<T> copyPredicate) {
+        this.copyPredicate = copyPredicate;
+        return (C) this;
     }
 
     /**
@@ -82,15 +112,6 @@ public abstract class SrcToDestCopier<T, C extends SrcToDestCopier<T, C>> implem
     }
 
     /**
-     * Retrieves the target object of the copier.
-     *
-     * @return The target object.
-     */
-    public T getTarget() {
-        return target;
-    }
-
-    /**
      * Sets the target object for the copier.
      *
      * @param target The target object.
@@ -98,27 +119,6 @@ public abstract class SrcToDestCopier<T, C extends SrcToDestCopier<T, C>> implem
      */
     public C setTarget(final T target) {
         this.target = target;
-        return (C) this;
-    }
-
-    /**
-     * Retrieves the copy predicate (filter) used by this copier.
-     *
-     * @return The {@link PredicateX} used for filtering copy operations.
-     */
-    public PredicateX<T> getCopyPredicate() {
-        return copyPredicate;
-    }
-
-    /**
-     * Sets the copy predicate (filter) for this copier. This predicate can be used to selectively copy elements from
-     * the source to the target.
-     *
-     * @param copyPredicate The {@link PredicateX} to set.
-     * @return This copier instance, allowing for method chaining.
-     */
-    public C setCopyPredicate(final PredicateX<T> copyPredicate) {
-        this.copyPredicate = copyPredicate;
         return (C) this;
     }
 

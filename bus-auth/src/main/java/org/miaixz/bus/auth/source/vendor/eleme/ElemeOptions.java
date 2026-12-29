@@ -92,6 +92,27 @@ public record ElemeOptions(Vendor.Id vendor, Vendor.Variant variant, String clie
     }
 
     /**
+     * Returns a diagnostic description without client, credential, or callback values.
+     *
+     * @return redacted options description
+     */
+    @Override
+    public String toString() {
+        return "ElemeOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
+                + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<ElemeOptions> type() {
+        return ElemeOptions.class;
+    }
+
+    /**
      * Validates one credential-free absolute HTTPS callback without changing its lexical value.
      *
      * @param value registered callback URI
@@ -108,27 +129,6 @@ public record ElemeOptions(Vendor.Id vendor, Vendor.Variant variant, String clie
         } catch (URISyntaxException cause) {
             throw new ValidateException("Eleme redirect URI is invalid", cause);
         }
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<ElemeOptions> type() {
-        return ElemeOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic description without client, credential, or callback values.
-     *
-     * @return redacted options description
-     */
-    @Override
-    public String toString() {
-        return "ElemeOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
-                + Symbol.C_BRACKET_RIGHT;
     }
 
 }

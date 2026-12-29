@@ -88,6 +88,76 @@ public class LdapClientScheme implements ProtocolScheme<LdapClientOptions> {
     }
 
     /**
+     * Returns the formal LDAPv3 conformance declaration.
+     *
+     * @return present LDAP conformance
+     */
+    @Override
+    public Optional<Conformance> conformance() {
+        return Optional.of(CONFORMANCE);
+    }
+
+    /**
+     * Returns no defaults because the remote directory and security limits are deployment input.
+     *
+     * @return empty options defaults
+     */
+    @Override
+    public Optional<LdapClientOptions> defaults() {
+        return Optional.empty();
+    }
+
+    /**
+     * Returns the external management form for LDAP Source deployment options.
+     *
+     * @return immutable LDAP Source form
+     */
+    @Override
+    public Form form() {
+        return FORM;
+    }
+
+    /**
+     * Returns the stable LDAP Source configuration type.
+     *
+     * @return {@value #ID}
+     */
+    @Override
+    public String id() {
+        return ID;
+    }
+
+    /**
+     * Returns the single application-level initiation capability.
+     *
+     * @return immutable LDAP Source manifest
+     */
+    @Override
+    public Capability.Manifest manifest() {
+        return MANIFEST;
+    }
+
+    /**
+     * Returns management presentation metadata for a generic LDAP client Source.
+     *
+     * @return immutable LDAP client metadata
+     */
+    @Override
+    public Metadata metadata() {
+        return new Metadata("LDAP Client", "Connects to an external LDAP directory for identity operations.", "ldap");
+    }
+
+    /**
+     * Returns the generic LDAP directory Source category.
+     *
+     * @return LDAP Source type
+     */
+    @Override
+    public Protocol protocol() {
+        return Protocol.LDAP;
+    }
+
+    /**
      * Creates one formal LDAP standards citation.
      *
      * @param url     official RFC URL
@@ -113,76 +183,6 @@ public class LdapClientScheme implements ProtocolScheme<LdapClientOptions> {
             final Form.Type type,
             final boolean required) {
         return new Form.Field(key, label, type, required, Optional.empty(), List.of());
-    }
-
-    /**
-     * Returns the stable LDAP Source configuration type.
-     *
-     * @return {@value #ID}
-     */
-    @Override
-    public String id() {
-        return ID;
-    }
-
-    /**
-     * Returns management presentation metadata for a generic LDAP client Source.
-     *
-     * @return immutable LDAP client metadata
-     */
-    @Override
-    public Metadata metadata() {
-        return new Metadata("LDAP Client", "Connects to an external LDAP directory for identity operations.", "ldap");
-    }
-
-    /**
-     * Returns the generic LDAP directory Source category.
-     *
-     * @return LDAP Source type
-     */
-    @Override
-    public Protocol protocol() {
-        return Protocol.LDAP;
-    }
-
-    /**
-     * Returns the single application-level initiation capability.
-     *
-     * @return immutable LDAP Source manifest
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return MANIFEST;
-    }
-
-    /**
-     * Returns the formal LDAPv3 conformance declaration.
-     *
-     * @return present LDAP conformance
-     */
-    @Override
-    public Optional<Conformance> conformance() {
-        return Optional.of(CONFORMANCE);
-    }
-
-    /**
-     * Returns the external management form for LDAP Source deployment options.
-     *
-     * @return immutable LDAP Source form
-     */
-    @Override
-    public Form form() {
-        return FORM;
-    }
-
-    /**
-     * Returns no defaults because the remote directory and security limits are deployment input.
-     *
-     * @return empty options defaults
-     */
-    @Override
-    public Optional<LdapClientOptions> defaults() {
-        return Optional.empty();
     }
 
 }

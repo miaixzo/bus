@@ -36,24 +36,72 @@ import org.miaixz.bus.core.convert.Convert;
 public interface GroupedTypeGetter<K, G> {
 
     /**
-     * Retrieves an Object property value without any type conversion or validation.
+     * Retrieves a BigDecimal property value.
      *
      * @param key          The key of the property.
      * @param group        The group key.
      * @param defaultValue The default value to return if the property is not found or is null.
-     * @return The property value as an Object, or the default value if not found.
+     * @return The property value as a BigDecimal, or the default value if not found.
      */
-    Object getObjectByGroup(K key, G group, Object defaultValue);
+    default BigDecimal getBigDecimalByGroup(final K key, final G group, final BigDecimal defaultValue) {
+        return getByGroup(key, group, BigDecimal.class, defaultValue);
+    }
 
     /**
-     * Retrieves an Object property value without any type conversion or validation.
+     * Retrieves a BigDecimal property value.
      *
      * @param key   The key of the property.
      * @param group The group key.
-     * @return The property value as an Object, or null if not found.
+     * @return The property value as a BigDecimal, or null if not found.
      */
-    default Object getObjectByGroup(final K key, final G group) {
-        return getObjectByGroup(key, group, null);
+    default BigDecimal getBigDecimalByGroup(final K key, final G group) {
+        return getBigDecimalByGroup(key, group, null);
+    }
+
+    /**
+     * Retrieves a BigInteger property value.
+     *
+     * @param key          The key of the property.
+     * @param group        The group key.
+     * @param defaultValue The default value to return if the property is not found or is null.
+     * @return The property value as a BigInteger, or the default value if not found.
+     */
+    default BigInteger getBigIntegerByGroup(final K key, final G group, final BigInteger defaultValue) {
+        return getByGroup(key, group, BigInteger.class, defaultValue);
+    }
+
+    /**
+     * Retrieves a BigInteger property value.
+     *
+     * @param key   The key of the property.
+     * @param group The group key.
+     * @return The property value as a BigInteger, or null if not found.
+     */
+    default BigInteger getBigIntegerByGroup(final K key, final G group) {
+        return getBigIntegerByGroup(key, group, null);
+    }
+
+    /**
+     * Retrieves a Boolean property value.
+     *
+     * @param key          The key of the property.
+     * @param group        The group key.
+     * @param defaultValue The default value to return if the property is not found or is null.
+     * @return The property value as a Boolean, or the default value if not found.
+     */
+    default Boolean getBooleanByGroup(final K key, final G group, final Boolean defaultValue) {
+        return getByGroup(key, group, Boolean.class, defaultValue);
+    }
+
+    /**
+     * Retrieves a Boolean property value.
+     *
+     * @param key   The key of the property.
+     * @param group The group key.
+     * @return The property value as a Boolean, or null if not found.
+     */
+    default Boolean getBooleanByGroup(final K key, final G group) {
+        return getBooleanByGroup(key, group, null);
     }
 
     /**
@@ -84,118 +132,26 @@ public interface GroupedTypeGetter<K, G> {
     }
 
     /**
-     * Retrieves a String property value.
+     * Retrieves a Byte property value.
      *
      * @param key          The key of the property.
      * @param group        The group key.
      * @param defaultValue The default value to return if the property is not found or is null.
-     * @return The property value as a String, or the default value if not found.
+     * @return The property value as a Byte, or the default value if not found.
      */
-    default String getStringByGroup(final K key, final G group, final String defaultValue) {
-        return getByGroup(key, group, String.class, defaultValue);
+    default Byte getByteByGroup(final K key, final G group, final Byte defaultValue) {
+        return getByGroup(key, group, Byte.class, defaultValue);
     }
 
     /**
-     * Retrieves a String property value.
+     * Retrieves a Byte property value.
      *
      * @param key   The key of the property.
      * @param group The group key.
-     * @return The property value as a String, or null if not found.
+     * @return The property value as a Byte, or null if not found.
      */
-    default String getStringByGroup(final K key, final G group) {
-        return getStringByGroup(key, group, null);
-    }
-
-    /**
-     * Retrieves an Integer property value.
-     *
-     * @param key          The key of the property.
-     * @param group        The group key.
-     * @param defaultValue The default value to return if the property is not found or is null.
-     * @return The property value as an Integer, or the default value if not found.
-     */
-    default Integer getIntByGroup(final K key, final G group, final Integer defaultValue) {
-        return getByGroup(key, group, Integer.class, defaultValue);
-    }
-
-    /**
-     * Retrieves an Integer property value.
-     *
-     * @param key   The key of the property.
-     * @param group The group key.
-     * @return The property value as an Integer, or null if not found.
-     */
-    default Integer getIntByGroup(final K key, final G group) {
-        return getIntByGroup(key, group, null);
-    }
-
-    /**
-     * Retrieves a Short property value.
-     *
-     * @param key          The key of the property.
-     * @param group        The group key.
-     * @param defaultValue The default value to return if the property is not found or is null.
-     * @return The property value as a Short, or the default value if not found.
-     */
-    default Short getShortByGroup(final K key, final G group, final Short defaultValue) {
-        return getByGroup(key, group, Short.class, defaultValue);
-    }
-
-    /**
-     * Retrieves a Short property value.
-     *
-     * @param key   The key of the property.
-     * @param group The group key.
-     * @return The property value as a Short, or null if not found.
-     */
-    default Short getShortByGroup(final K key, final G group) {
-        return getShortByGroup(key, group, null);
-    }
-
-    /**
-     * Retrieves a Boolean property value.
-     *
-     * @param key          The key of the property.
-     * @param group        The group key.
-     * @param defaultValue The default value to return if the property is not found or is null.
-     * @return The property value as a Boolean, or the default value if not found.
-     */
-    default Boolean getBooleanByGroup(final K key, final G group, final Boolean defaultValue) {
-        return getByGroup(key, group, Boolean.class, defaultValue);
-    }
-
-    /**
-     * Retrieves a Boolean property value.
-     *
-     * @param key   The key of the property.
-     * @param group The group key.
-     * @return The property value as a Boolean, or null if not found.
-     */
-    default Boolean getBooleanByGroup(final K key, final G group) {
-        return getBooleanByGroup(key, group, null);
-    }
-
-    /**
-     * Retrieves a Long property value.
-     *
-     * @param key          The key of the property.
-     * @param group        The group key.
-     * @param defaultValue The default value to return if the property is not found or is null.
-     * @return The property value as a Long, or the default value if not found.
-     */
-    default Long getLongByGroup(final K key, final G group, final Long defaultValue) {
-        return getByGroup(key, group, Long.class, defaultValue);
-    }
-
-    /**
-     * Retrieves a Long property value.
-     *
-     * @param key   The key of the property.
-     * @param group The group key.
-     * @return The property value as a Long, or null if not found.
-     */
-    default Long getLongByGroup(final K key, final G group) {
-        return getLongByGroup(key, group, null);
+    default Byte getByteByGroup(final K key, final G group) {
+        return getByteByGroup(key, group, null);
     }
 
     /**
@@ -245,72 +201,116 @@ public interface GroupedTypeGetter<K, G> {
     }
 
     /**
-     * Retrieves a Byte property value.
+     * Retrieves an Integer property value.
      *
      * @param key          The key of the property.
      * @param group        The group key.
      * @param defaultValue The default value to return if the property is not found or is null.
-     * @return The property value as a Byte, or the default value if not found.
+     * @return The property value as an Integer, or the default value if not found.
      */
-    default Byte getByteByGroup(final K key, final G group, final Byte defaultValue) {
-        return getByGroup(key, group, Byte.class, defaultValue);
+    default Integer getIntByGroup(final K key, final G group, final Integer defaultValue) {
+        return getByGroup(key, group, Integer.class, defaultValue);
     }
 
     /**
-     * Retrieves a Byte property value.
+     * Retrieves an Integer property value.
      *
      * @param key   The key of the property.
      * @param group The group key.
-     * @return The property value as a Byte, or null if not found.
+     * @return The property value as an Integer, or null if not found.
      */
-    default Byte getByteByGroup(final K key, final G group) {
-        return getByteByGroup(key, group, null);
+    default Integer getIntByGroup(final K key, final G group) {
+        return getIntByGroup(key, group, null);
     }
 
     /**
-     * Retrieves a BigDecimal property value.
+     * Retrieves a Long property value.
      *
      * @param key          The key of the property.
      * @param group        The group key.
      * @param defaultValue The default value to return if the property is not found or is null.
-     * @return The property value as a BigDecimal, or the default value if not found.
+     * @return The property value as a Long, or the default value if not found.
      */
-    default BigDecimal getBigDecimalByGroup(final K key, final G group, final BigDecimal defaultValue) {
-        return getByGroup(key, group, BigDecimal.class, defaultValue);
+    default Long getLongByGroup(final K key, final G group, final Long defaultValue) {
+        return getByGroup(key, group, Long.class, defaultValue);
     }
 
     /**
-     * Retrieves a BigDecimal property value.
+     * Retrieves a Long property value.
      *
      * @param key   The key of the property.
      * @param group The group key.
-     * @return The property value as a BigDecimal, or null if not found.
+     * @return The property value as a Long, or null if not found.
      */
-    default BigDecimal getBigDecimalByGroup(final K key, final G group) {
-        return getBigDecimalByGroup(key, group, null);
+    default Long getLongByGroup(final K key, final G group) {
+        return getLongByGroup(key, group, null);
     }
 
     /**
-     * Retrieves a BigInteger property value.
+     * Retrieves an Object property value without any type conversion or validation.
      *
      * @param key          The key of the property.
      * @param group        The group key.
      * @param defaultValue The default value to return if the property is not found or is null.
-     * @return The property value as a BigInteger, or the default value if not found.
+     * @return The property value as an Object, or the default value if not found.
      */
-    default BigInteger getBigIntegerByGroup(final K key, final G group, final BigInteger defaultValue) {
-        return getByGroup(key, group, BigInteger.class, defaultValue);
-    }
+    Object getObjectByGroup(K key, G group, Object defaultValue);
 
     /**
-     * Retrieves a BigInteger property value.
+     * Retrieves an Object property value without any type conversion or validation.
      *
      * @param key   The key of the property.
      * @param group The group key.
-     * @return The property value as a BigInteger, or null if not found.
+     * @return The property value as an Object, or null if not found.
      */
-    default BigInteger getBigIntegerByGroup(final K key, final G group) {
-        return getBigIntegerByGroup(key, group, null);
+    default Object getObjectByGroup(final K key, final G group) {
+        return getObjectByGroup(key, group, null);
+    }
+
+    /**
+     * Retrieves a Short property value.
+     *
+     * @param key          The key of the property.
+     * @param group        The group key.
+     * @param defaultValue The default value to return if the property is not found or is null.
+     * @return The property value as a Short, or the default value if not found.
+     */
+    default Short getShortByGroup(final K key, final G group, final Short defaultValue) {
+        return getByGroup(key, group, Short.class, defaultValue);
+    }
+
+    /**
+     * Retrieves a Short property value.
+     *
+     * @param key   The key of the property.
+     * @param group The group key.
+     * @return The property value as a Short, or null if not found.
+     */
+    default Short getShortByGroup(final K key, final G group) {
+        return getShortByGroup(key, group, null);
+    }
+
+    /**
+     * Retrieves a String property value.
+     *
+     * @param key          The key of the property.
+     * @param group        The group key.
+     * @param defaultValue The default value to return if the property is not found or is null.
+     * @return The property value as a String, or the default value if not found.
+     */
+    default String getStringByGroup(final K key, final G group, final String defaultValue) {
+        return getByGroup(key, group, String.class, defaultValue);
+    }
+
+    /**
+     * Retrieves a String property value.
+     *
+     * @param key   The key of the property.
+     * @param group The group key.
+     * @return The property value as a String, or null if not found.
+     */
+    default String getStringByGroup(final K key, final G group) {
+        return getStringByGroup(key, group, null);
     }
 
 }

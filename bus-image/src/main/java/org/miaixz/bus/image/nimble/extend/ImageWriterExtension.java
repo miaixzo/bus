@@ -51,15 +51,6 @@ public class ImageWriterExtension extends DeviceExtension {
     }
 
     /**
-     * Gets the image writer factory.
-     *
-     * @return the image writer factory.
-     */
-    public ImageWriterFactory getImageWriterFactory() {
-        return factory;
-    }
-
-    /**
      * Creates a distinct device extension using the same codec factory as reconfiguration.
      *
      * @return a detached extension retaining the source factory
@@ -77,6 +68,15 @@ public class ImageWriterExtension extends DeviceExtension {
     @Override
     public void reconfigure(DeviceExtension from) {
         reconfigureImageWriter((ImageWriterExtension) from);
+    }
+
+    /**
+     * Gets the image writer factory.
+     *
+     * @return the image writer factory.
+     */
+    public ImageWriterFactory getImageWriterFactory() {
+        return factory;
     }
 
     /**

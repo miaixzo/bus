@@ -114,128 +114,34 @@ public class UdpNetwork implements AutoCloseable {
     }
 
     /**
-     * Creates a UDP network.
+     * Permanently closes this network and all currently managed channels.
      *
-     * @param group AIO group that supplies channel dispatchers
-     * @return UDP network without a lifecycle listener
      */
-    public static UdpNetwork create(final AioGroup group) {
-        return new UdpNetwork(group, null);
-    }
-
-    /**
-     * Creates a UDP network with a lifecycle listener.
-     *
-     * @param group    AIO group that supplies channel dispatchers
-     * @param listener lifecycle listener, or {@code null} to disable notifications
-     * @return UDP network configured with the supplied listener
-     */
-    public static UdpNetwork create(final AioGroup group, final Listener<Object> listener) {
-        return new UdpNetwork(group, listener);
-    }
-
-    /**
-     * Validates that an address resolves to the UDP transport.
-     *
-     * @param address address whose scheme is validated
-     */
-    private static void requireUdp(final Address address) {
-        final Transport transport = Transport.fromScheme(address.scheme());
-        if (transport != Transport.UDP) {
-            throw new ProtocolException("UDP network does not support transport: " + transport);
+    @Override
+    public synchronized void close() {
+        if (!closed.compareAndSet(false, true)) {
+            return;
         }
-    }
-
-    /**
-     * Creates a bind socket address.
-     *
-     * @param address fabric address containing the bind host and port
-     * @return internet socket address created from the fabric address
-     */
-    private static InetSocketAddress socket(final Address address) {
-        return NetKit.createAddress(address.host(), address.port());
-    }
-
-    /**
-     * Creates an address retaining the logical scheme and path while replacing its host and port with numeric values.
-     *
-     * @param logical logical source address
-     * @param numeric validated numeric address
-     * @param port    effective numeric port
-     * @return numeric immutable address
-     */
-    private static Address numericAddress(final Address logical, final InetAddress numeric, final int port) {
-        return new Address(logical.scheme(), numeric.getHostAddress(), port, logical.path());
-    }
-
-    /**
-     * Validates server payload and concurrency limits.
-     *
-     * @param maxDatagramBytes maximum datagram bytes
-     * @param maxInFlight      maximum concurrent handlers
-     */
-    private static void validateLimits(final int maxDatagramBytes, final int maxInFlight) {
-        if (maxDatagramBytes < Normal._1 || maxDatagramBytes > Normal._65535 - Normal._28) {
-            throw new ValidateException("Maximum UDP datagram bytes must be between 1 and 65507");
-        }
-        if (maxInFlight < Normal._1 || maxInFlight > Normal._1024) {
-            throw new ValidateException("Maximum UDP in-flight handlers must be between 1 and 1024");
-        }
-    }
-
-    /**
-     * Validates a required address.
-     *
-     * @param address candidate address
-     * @param name    argument label
-     * @return validated address
-     */
-    private static Address requireAddress(final Address address, final String name) {
-        return require(address, name);
-    }
-
-    /**
-     * Validates a required object.
-     *
-     * @param value candidate value
-     * @param name  argument label
-     * @param <T>   value type
-     * @return validated value
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
-     * Closes a channel opened by a failed construction path.
-     *
-     * @param channel channel to close, or {@code null}
-     */
-    private static void closeQuietly(final DatagramChannel channel) {
-        if (channel != null) {
+        RuntimeException failure = null;
+        for (final ServerBinding binding : bindings) {
             try {
-                channel.close();
-            } catch (final IOException ignored) {
-                // The construction failure remains authoritative.
+                binding.shutdown();
+            } catch (final RuntimeException e) {
+                failure = append(failure, e);
             }
         }
-    }
-
-    /**
-     * Appends a cleanup failure without suppressing an exception onto itself.
-     *
-     * @param current current failure, or {@code null}
-     * @param next    next failure
-     * @return accumulated failure
-     */
-    private static RuntimeException append(final RuntimeException current, final RuntimeException next) {
-        if (current == null) {
-            return next;
+        bindings.clear();
+        for (final UdpChannel channel : channels) {
+            try {
+                channel.close();
+            } catch (final RuntimeException e) {
+                failure = append(failure, e);
+            }
         }
-        if (current != next) {
-            current.addSuppressed(next);
+        channels.clear();
+        if (failure != null) {
+            throw failure;
         }
-        return current;
     }
 
     /**
@@ -302,6 +208,16 @@ public class UdpNetwork implements AutoCloseable {
     }
 
     /**
+     * Prunes closed channels and returns the number of managed channels that remain open.
+     *
+     * @return number of currently open managed channels
+     */
+    public int channelCount() {
+        channels.removeIf(channel -> !channel.active());
+        return channels.size();
+    }
+
+    /**
      * Opens an ephemeral managed datagram channel and creates a session targeting a remote UDP address.
      *
      * @param remote remote UDP address targeted by the session
@@ -333,20 +249,6 @@ public class UdpNetwork implements AutoCloseable {
             final InetAddress numeric = guard.checkTarget(checkedRemote, result);
             return connectNumeric(checkedRemote, numeric, checkedPolicy);
         });
-    }
-
-    /**
-     * Configures relay framing for subsequently opened UDP and KCP sessions.
-     *
-     * @param codec     non-null logical-to-physical datagram codec
-     * @param closeHook non-null cleanup invoked when the relayed session closes
-     * @return this network
-     */
-    public synchronized UdpNetwork relay(final UdpDatagramCodec codec, final Runnable closeHook) {
-        this.relayCodec = Assert.notNull(codec, () -> new ValidateException("UDP relay codec must not be null"));
-        this.relayCloseHook = Assert
-                .notNull(closeHook, () -> new ValidateException("UDP relay close hook must not be null"));
-        return this;
     }
 
     /**
@@ -388,6 +290,68 @@ public class UdpNetwork implements AutoCloseable {
     }
 
     /**
+     * Creates a UDP network.
+     *
+     * @param group AIO group that supplies channel dispatchers
+     * @return UDP network without a lifecycle listener
+     */
+    public static UdpNetwork create(final AioGroup group) {
+        return new UdpNetwork(group, null);
+    }
+
+    /**
+     * Creates a UDP network with a lifecycle listener.
+     *
+     * @param group    AIO group that supplies channel dispatchers
+     * @param listener lifecycle listener, or {@code null} to disable notifications
+     * @return UDP network configured with the supplied listener
+     */
+    public static UdpNetwork create(final AioGroup group, final Listener<Object> listener) {
+        return new UdpNetwork(group, listener);
+    }
+
+    /**
+     * Configures relay framing for subsequently opened UDP and KCP sessions.
+     *
+     * @param codec     non-null logical-to-physical datagram codec
+     * @param closeHook non-null cleanup invoked when the relayed session closes
+     * @return this network
+     */
+    public synchronized UdpNetwork relay(final UdpDatagramCodec codec, final Runnable closeHook) {
+        this.relayCodec = Assert.notNull(codec, () -> new ValidateException("UDP relay codec must not be null"));
+        this.relayCloseHook = Assert
+                .notNull(closeHook, () -> new ValidateException("UDP relay close hook must not be null"));
+        return this;
+    }
+
+    /**
+     * Returns whether this network supports a transport.
+     *
+     * @param transport transport to test
+     * @return {@code true} only for {@link Transport#UDP}
+     */
+    public boolean supports(final Transport transport) {
+        return SUPPORTED.contains(Assert.notNull(transport, () -> new ValidateException("Transport must not be null")));
+    }
+
+    /**
+     * Appends a cleanup failure without suppressing an exception onto itself.
+     *
+     * @param current current failure, or {@code null}
+     * @param next    next failure
+     * @return accumulated failure
+     */
+    private static RuntimeException append(final RuntimeException current, final RuntimeException next) {
+        if (current == null) {
+            return next;
+        }
+        if (current != next) {
+            current.addSuppressed(next);
+        }
+        return current;
+    }
+
+    /**
      * Binds one channel to a resolver-supplied numeric address.
      *
      * @param logical logical local address retaining the configured scheme and port
@@ -411,6 +375,21 @@ public class UdpNetwork implements AutoCloseable {
                 throw runtime;
             }
             throw new SocketException("Unable to bind guarded UDP channel", failure);
+        }
+    }
+
+    /**
+     * Closes a channel opened by a failed construction path.
+     *
+     * @param channel channel to close, or {@code null}
+     */
+    private static void closeQuietly(final DatagramChannel channel) {
+        if (channel != null) {
+            try {
+                channel.close();
+            } catch (final IOException ignored) {
+                // The construction failure remains authoritative.
+            }
         }
     }
 
@@ -453,63 +432,84 @@ public class UdpNetwork implements AutoCloseable {
     }
 
     /**
-     * Returns whether this network supports a transport.
-     *
-     * @param transport transport to test
-     * @return {@code true} only for {@link Transport#UDP}
-     */
-    public boolean supports(final Transport transport) {
-        return SUPPORTED.contains(Assert.notNull(transport, () -> new ValidateException("Transport must not be null")));
-    }
-
-    /**
-     * Prunes closed channels and returns the number of managed channels that remain open.
-     *
-     * @return number of currently open managed channels
-     */
-    public int channelCount() {
-        channels.removeIf(channel -> !channel.active());
-        return channels.size();
-    }
-
-    /**
-     * Permanently closes this network and all currently managed channels.
-     *
-     */
-    @Override
-    public synchronized void close() {
-        if (!closed.compareAndSet(false, true)) {
-            return;
-        }
-        RuntimeException failure = null;
-        for (final ServerBinding binding : bindings) {
-            try {
-                binding.shutdown();
-            } catch (final RuntimeException e) {
-                failure = append(failure, e);
-            }
-        }
-        bindings.clear();
-        for (final UdpChannel channel : channels) {
-            try {
-                channel.close();
-            } catch (final RuntimeException e) {
-                failure = append(failure, e);
-            }
-        }
-        channels.clear();
-        if (failure != null) {
-            throw failure;
-        }
-    }
-
-    /**
      * Rejects channel creation after network closure.
      *
      */
     private void ensureOpen() {
         if (closed.get()) {
             throw new StatefulException("UDP network is closed");
+        }
+    }
+
+    /**
+     * Creates an address retaining the logical scheme and path while replacing its host and port with numeric values.
+     *
+     * @param logical logical source address
+     * @param numeric validated numeric address
+     * @param port    effective numeric port
+     * @return numeric immutable address
+     */
+    private static Address numericAddress(final Address logical, final InetAddress numeric, final int port) {
+        return new Address(logical.scheme(), numeric.getHostAddress(), port, logical.path());
+    }
+
+    /**
+     * Validates a required object.
+     *
+     * @param value candidate value
+     * @param name  argument label
+     * @param <T>   value type
+     * @return validated value
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    }
+
+    /**
+     * Validates a required address.
+     *
+     * @param address candidate address
+     * @param name    argument label
+     * @return validated address
+     */
+    private static Address requireAddress(final Address address, final String name) {
+        return require(address, name);
+    }
+
+    /**
+     * Validates that an address resolves to the UDP transport.
+     *
+     * @param address address whose scheme is validated
+     */
+    private static void requireUdp(final Address address) {
+        final Transport transport = Transport.fromScheme(address.scheme());
+        if (transport != Transport.UDP) {
+            throw new ProtocolException("UDP network does not support transport: " + transport);
+        }
+    }
+
+    /**
+     * Creates a bind socket address.
+     *
+     * @param address fabric address containing the bind host and port
+     * @return internet socket address created from the fabric address
+     */
+    private static InetSocketAddress socket(final Address address) {
+        return NetKit.createAddress(address.host(), address.port());
+    }
+
+    /**
+     * Validates server payload and concurrency limits.
+     *
+     * @param maxDatagramBytes maximum datagram bytes
+     * @param maxInFlight      maximum concurrent handlers
+     */
+    private static void validateLimits(final int maxDatagramBytes, final int maxInFlight) {
+        if (maxDatagramBytes < Normal._1 || maxDatagramBytes > Normal._65535 - Normal._28) {
+            throw new ValidateException("Maximum UDP datagram bytes must be between 1 and 65507");
+        }
+        if (maxInFlight < Normal._1 || maxInFlight > Normal._1024) {
+            throw new ValidateException("Maximum UDP in-flight handlers must be between 1 and 1024");
         }
     }
 
@@ -647,10 +647,16 @@ public class UdpNetwork implements AutoCloseable {
         }
 
         /**
-         * Starts the first asynchronous receive.
+         * Atomically admits one handler without racing shutdown or exceeding the configured limit.
+         *
+         * @return true when one handler slot was acquired
          */
-        private void start() {
-            receive();
+        private synchronized boolean acquire() {
+            if (!accepting.get() || inFlight.get() >= maxInFlight) {
+                return false;
+            }
+            inFlight.incrementAndGet();
+            return true;
         }
 
         /**
@@ -660,6 +666,79 @@ public class UdpNetwork implements AutoCloseable {
          */
         private CompletableFuture<Void> closed() {
             return closed;
+        }
+
+        /**
+         * Completes the shared shutdown stage after admission is closed and all entered handlers drain.
+         */
+        private synchronized void completeIfDrained() {
+            if (accepting.get() || inFlight.get() != Normal._0 || closed.isDone()) {
+                return;
+            }
+            final Throwable failure = terminalFailure;
+            if (failure == null) {
+                closed.complete(null);
+            } else {
+                closed.completeExceptionally(failure);
+            }
+        }
+
+        /**
+         * Terminates receive admission after a fatal channel failure.
+         *
+         * @param cause fatal channel failure
+         */
+        private void fail(final Throwable cause) {
+            terminalFailure = cause;
+            shutdown();
+        }
+
+        /**
+         * Logs one generic handler or response failure and keeps the receive loop alive.
+         *
+         * @param cause handler or response failure
+         */
+        private void handlerFailed(final Throwable cause) {
+            Logger.warn(
+                    false,
+                    "Fabric",
+                    cause,
+                    "UDP datagram processing failed: exception={}",
+                    cause.getClass().getSimpleName());
+        }
+
+        /**
+         * Invokes the handler and owns its optional response through send completion.
+         *
+         * @param message validated datagram
+         * @param peer    validated numeric peer
+         */
+        private void invoke(final Message message, final InetAddress peer) {
+            final CompletionStage<Optional<Payload>> stage;
+            try {
+                stage = require(handler.onDatagram(message), "UDP handler stage");
+            } catch (final RuntimeException failure) {
+                handlerFailed(failure);
+                release();
+                return;
+            }
+            stage.whenComplete((response, cause) -> {
+                if (cause != null) {
+                    handlerFailed(cause);
+                    release();
+                    return;
+                }
+                if (response == null) {
+                    handlerFailed(new ValidateException("UDP handler result must not be null"));
+                    release();
+                    return;
+                }
+                if (response.isEmpty()) {
+                    release();
+                    return;
+                }
+                send(response.get(), peer, message.address().port());
+            });
         }
 
         /**
@@ -704,66 +783,11 @@ public class UdpNetwork implements AutoCloseable {
         }
 
         /**
-         * Validates the numeric peer before handler admission.
-         *
-         * @param datagram received datagram and numeric peer
+         * Releases one entered handler slot and completes shutdown after the final drain.
          */
-        private void validatePeer(final UdpChannel.ReceivedDatagram datagram) {
-            try {
-                final InetAddress peer = guard.checkPeer(datagram.peer());
-                if (acquire()) {
-                    invoke(datagram.message(), peer);
-                }
-            } catch (final RuntimeException ignored) {
-                // Peer-policy rejection is a silent datagram drop.
-            }
-        }
-
-        /**
-         * Atomically admits one handler without racing shutdown or exceeding the configured limit.
-         *
-         * @return true when one handler slot was acquired
-         */
-        private synchronized boolean acquire() {
-            if (!accepting.get() || inFlight.get() >= maxInFlight) {
-                return false;
-            }
-            inFlight.incrementAndGet();
-            return true;
-        }
-
-        /**
-         * Invokes the handler and owns its optional response through send completion.
-         *
-         * @param message validated datagram
-         * @param peer    validated numeric peer
-         */
-        private void invoke(final Message message, final InetAddress peer) {
-            final CompletionStage<Optional<Payload>> stage;
-            try {
-                stage = require(handler.onDatagram(message), "UDP handler stage");
-            } catch (final RuntimeException failure) {
-                handlerFailed(failure);
-                release();
-                return;
-            }
-            stage.whenComplete((response, cause) -> {
-                if (cause != null) {
-                    handlerFailed(cause);
-                    release();
-                    return;
-                }
-                if (response == null) {
-                    handlerFailed(new ValidateException("UDP handler result must not be null"));
-                    release();
-                    return;
-                }
-                if (response.isEmpty()) {
-                    release();
-                    return;
-                }
-                send(response.get(), peer, message.address().port());
-            });
+        private void release() {
+            inFlight.decrementAndGet();
+            completeIfDrained();
         }
 
         /**
@@ -793,28 +817,6 @@ public class UdpNetwork implements AutoCloseable {
         }
 
         /**
-         * Logs one generic handler or response failure and keeps the receive loop alive.
-         *
-         * @param cause handler or response failure
-         */
-        private void handlerFailed(final Throwable cause) {
-            Logger.warn(
-                    false,
-                    "Fabric",
-                    cause,
-                    "UDP datagram processing failed: exception={}",
-                    cause.getClass().getSimpleName());
-        }
-
-        /**
-         * Releases one entered handler slot and completes shutdown after the final drain.
-         */
-        private void release() {
-            inFlight.decrementAndGet();
-            completeIfDrained();
-        }
-
-        /**
          * Initiates idempotent shutdown and returns the shared drain stage.
          *
          * @return shared shutdown stage
@@ -832,27 +834,25 @@ public class UdpNetwork implements AutoCloseable {
         }
 
         /**
-         * Terminates receive admission after a fatal channel failure.
-         *
-         * @param cause fatal channel failure
+         * Starts the first asynchronous receive.
          */
-        private void fail(final Throwable cause) {
-            terminalFailure = cause;
-            shutdown();
+        private void start() {
+            receive();
         }
 
         /**
-         * Completes the shared shutdown stage after admission is closed and all entered handlers drain.
+         * Validates the numeric peer before handler admission.
+         *
+         * @param datagram received datagram and numeric peer
          */
-        private synchronized void completeIfDrained() {
-            if (accepting.get() || inFlight.get() != Normal._0 || closed.isDone()) {
-                return;
-            }
-            final Throwable failure = terminalFailure;
-            if (failure == null) {
-                closed.complete(null);
-            } else {
-                closed.completeExceptionally(failure);
+        private void validatePeer(final UdpChannel.ReceivedDatagram datagram) {
+            try {
+                final InetAddress peer = guard.checkPeer(datagram.peer());
+                if (acquire()) {
+                    invoke(datagram.message(), peer);
+                }
+            } catch (final RuntimeException ignored) {
+                // Peer-policy rejection is a silent datagram drop.
             }
         }
 

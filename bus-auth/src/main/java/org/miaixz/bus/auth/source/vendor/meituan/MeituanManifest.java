@@ -226,6 +226,51 @@ public class MeituanManifest implements VendorManifest<MeituanOptions> {
     }
 
     /**
+     * Returns non-sensitive Meituan management metadata.
+     *
+     * @return immutable presentation metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Meituan", "Meituan Waimai account authorization", "meituan");
+    }
+
+    /**
+     * Resolves the sole supported Meituan variant.
+     *
+     * @param variant requested variant
+     * @return immutable default manifest
+     * @throws ValidateException if another variant is requested
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (!DEFAULT.equals(variant)) {
+            throw new ValidateException("Meituan Vendor variant is not supported");
+        }
+        return VARIANT;
+    }
+
+    /**
+     * Returns the immutable single Meituan variant manifest.
+     *
+     * @return single-element variant list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable Meituan routing identifier.
+     *
+     * @return Meituan platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Creates one immutable Meituan wire-deviation declaration.
      *
      * @param operation    affected operation
@@ -247,51 +292,6 @@ public class MeituanManifest implements VendorManifest<MeituanOptions> {
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName),
                 Optional.ofNullable(mediaType), method, enveloped);
-    }
-
-    /**
-     * Returns the stable Meituan routing identifier.
-     *
-     * @return Meituan platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Meituan management metadata.
-     *
-     * @return immutable presentation metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Meituan", "Meituan Waimai account authorization", "meituan");
-    }
-
-    /**
-     * Returns the immutable single Meituan variant manifest.
-     *
-     * @return single-element variant list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Resolves the sole supported Meituan variant.
-     *
-     * @param variant requested variant
-     * @return immutable default manifest
-     * @throws ValidateException if another variant is requested
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (!DEFAULT.equals(variant)) {
-            throw new ValidateException("Meituan Vendor variant is not supported");
-        }
-        return VARIANT;
     }
 
 }

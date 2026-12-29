@@ -64,26 +64,6 @@ public class PixelAspectRatio {
     }
 
     /**
-     * Executes the spacing for image operation.
-     *
-     * @param attrs the attrs.
-     * @return the operation result.
-     */
-    public static double[] spacingForImage(Attributes attrs) {
-        return pixelSpacing(attrs, Tag.PixelSpacing, Tag.ImagerPixelSpacing, Tag.NominalScannedPixelSpacing);
-    }
-
-    /**
-     * Executes the spacing for presentation state operation.
-     *
-     * @param attrs the attrs.
-     * @return the operation result.
-     */
-    public static double[] spacingForPresentationState(Attributes attrs) {
-        return pixelSpacing(attrs, Tag.PresentationPixelSpacing);
-    }
-
-    /**
      * Executes the measurements operation.
      *
      * @param attrs       the attrs.
@@ -114,6 +94,26 @@ public class PixelAspectRatio {
         double calibrationRatio = spacing == null ? 1.0 : spacing[1];
         Unit unit = spacing == null ? Unit.PIXEL : Unit.MILLIMETER;
         return new MeasurementsAdapter(calibrationRatio, offsetX, offsetY, upYAxis, imageHeight, unit);
+    }
+
+    /**
+     * Executes the spacing for image operation.
+     *
+     * @param attrs the attrs.
+     * @return the operation result.
+     */
+    public static double[] spacingForImage(Attributes attrs) {
+        return pixelSpacing(attrs, Tag.PixelSpacing, Tag.ImagerPixelSpacing, Tag.NominalScannedPixelSpacing);
+    }
+
+    /**
+     * Executes the spacing for presentation state operation.
+     *
+     * @param attrs the attrs.
+     * @return the operation result.
+     */
+    public static double[] spacingForPresentationState(Attributes attrs) {
+        return pixelSpacing(attrs, Tag.PresentationPixelSpacing);
     }
 
     /**

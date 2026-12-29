@@ -58,6 +58,28 @@ public class DnsRecursionPlanner {
     }
 
     /**
+     * Builds an immutable plan for one decoded client query.
+     *
+     * @param query decoded client query
+     * @return immutable recursion plan
+     */
+    public DnsRecursionPlan plan(final DnsQuery query) {
+        if (query == null) {
+            throw new ValidateException("DNS recursion plan query must not be null");
+        }
+        return DnsRecursionPlan.create(query.question(), query.question(), rootHints, List.of());
+    }
+
+    /**
+     * Returns the immutable root-hint upstreams captured by this planner.
+     *
+     * @return root-hint upstreams
+     */
+    public List<DnsUpstream> rootHints() {
+        return rootHints;
+    }
+
+    /**
      * Validates and copies root-hint upstreams.
      *
      * @param rootHints source root hints
@@ -124,28 +146,6 @@ public class DnsRecursionPlanner {
     }
 
     /**
-     * Builds an immutable plan for one decoded client query.
-     *
-     * @param query decoded client query
-     * @return immutable recursion plan
-     */
-    public DnsRecursionPlan plan(final DnsQuery query) {
-        if (query == null) {
-            throw new ValidateException("DNS recursion plan query must not be null");
-        }
-        return DnsRecursionPlan.create(query.question(), query.question(), rootHints, List.of());
-    }
-
-    /**
-     * Returns the immutable root-hint upstreams captured by this planner.
-     *
-     * @return root-hint upstreams
-     */
-    public List<DnsUpstream> rootHints() {
-        return rootHints;
-    }
-
-    /**
      * Immutable recursion plan for one original client question and one active target.
      */
     public static class DnsRecursionPlan {
@@ -199,55 +199,21 @@ public class DnsRecursionPlanner {
         }
 
         /**
-         * Creates a recursion plan.
+         * Returns the active question that the resolver must currently answer.
          *
-         * @param originalQuestion client-visible original question
-         * @param activeQuestion   current active question
-         * @param rootHints        root-hint upstreams
-         * @param aliases          alias transitions already followed
-         * @return immutable recursion plan
+         * @return active question
          */
-        private static DnsRecursionPlan create(
-                final DnsQuestion originalQuestion,
-                final DnsQuestion activeQuestion,
-                final List<DnsUpstream> rootHints,
-                final List<DnsAliasStep> aliases) {
-            return new DnsRecursionPlan(originalQuestion, activeQuestion, rootHints, aliases);
+        public DnsQuestion activeQuestion() {
+            return activeQuestion;
         }
 
         /**
-         * Creates minimized steps for one active question.
+         * Returns alias transitions followed by this plan.
          *
-         * @param question active question
-         * @return immutable minimized steps
+         * @return immutable alias transitions
          */
-        private static List<DnsRecursionStep> stepsFor(final DnsQuestion question) {
-            final List<String> names = DnsRecursionPlanner.minimizedNames(question.name());
-            final ArrayList<DnsRecursionStep> result = new ArrayList<>(names.size());
-            for (int index = 0; index < names.size(); index++) {
-                result.add(
-                        new DnsRecursionStep(index, names.get(index), DnsRecordType.NS.code(), question.recordClass(),
-                                index == 0));
-            }
-            return List.copyOf(result);
-        }
-
-        /**
-         * Validates and copies alias transitions.
-         *
-         * @param aliases source aliases
-         * @return immutable aliases
-         */
-        private static List<DnsAliasStep> immutableAliases(final List<DnsAliasStep> aliases) {
-            if (aliases == null) {
-                throw new ValidateException("DNS recursion aliases must not be null");
-            }
-            for (final DnsAliasStep alias : aliases) {
-                if (alias == null) {
-                    throw new ValidateException("DNS recursion aliases must not contain null");
-                }
-            }
-            return List.copyOf(aliases);
+        public List<DnsAliasStep> aliases() {
+            return aliases;
         }
 
         /**
@@ -281,21 +247,25 @@ public class DnsRecursionPlanner {
         }
 
         /**
+         * Returns only the minimized query names in step order.
+         *
+         * @return immutable minimized query names
+         */
+        public List<String> minimizedNames() {
+            final ArrayList<String> names = new ArrayList<>(steps.size());
+            for (final DnsRecursionStep step : steps) {
+                names.add(step.queryName());
+            }
+            return List.copyOf(names);
+        }
+
+        /**
          * Returns the original client-visible question.
          *
          * @return original question
          */
         public DnsQuestion originalQuestion() {
             return originalQuestion;
-        }
-
-        /**
-         * Returns the active question that the resolver must currently answer.
-         *
-         * @return active question
-         */
-        public DnsQuestion activeQuestion() {
-            return activeQuestion;
         }
 
         /**
@@ -317,25 +287,55 @@ public class DnsRecursionPlanner {
         }
 
         /**
-         * Returns alias transitions followed by this plan.
+         * Creates a recursion plan.
          *
-         * @return immutable alias transitions
+         * @param originalQuestion client-visible original question
+         * @param activeQuestion   current active question
+         * @param rootHints        root-hint upstreams
+         * @param aliases          alias transitions already followed
+         * @return immutable recursion plan
          */
-        public List<DnsAliasStep> aliases() {
-            return aliases;
+        private static DnsRecursionPlan create(
+                final DnsQuestion originalQuestion,
+                final DnsQuestion activeQuestion,
+                final List<DnsUpstream> rootHints,
+                final List<DnsAliasStep> aliases) {
+            return new DnsRecursionPlan(originalQuestion, activeQuestion, rootHints, aliases);
         }
 
         /**
-         * Returns only the minimized query names in step order.
+         * Validates and copies alias transitions.
          *
-         * @return immutable minimized query names
+         * @param aliases source aliases
+         * @return immutable aliases
          */
-        public List<String> minimizedNames() {
-            final ArrayList<String> names = new ArrayList<>(steps.size());
-            for (final DnsRecursionStep step : steps) {
-                names.add(step.queryName());
+        private static List<DnsAliasStep> immutableAliases(final List<DnsAliasStep> aliases) {
+            if (aliases == null) {
+                throw new ValidateException("DNS recursion aliases must not be null");
             }
-            return List.copyOf(names);
+            for (final DnsAliasStep alias : aliases) {
+                if (alias == null) {
+                    throw new ValidateException("DNS recursion aliases must not contain null");
+                }
+            }
+            return List.copyOf(aliases);
+        }
+
+        /**
+         * Creates minimized steps for one active question.
+         *
+         * @param question active question
+         * @return immutable minimized steps
+         */
+        private static List<DnsRecursionStep> stepsFor(final DnsQuestion question) {
+            final List<String> names = DnsRecursionPlanner.minimizedNames(question.name());
+            final ArrayList<DnsRecursionStep> result = new ArrayList<>(names.size());
+            for (int index = 0; index < names.size(); index++) {
+                result.add(
+                        new DnsRecursionStep(index, names.get(index), DnsRecordType.NS.code(), question.recordClass(),
+                                index == 0));
+            }
+            return List.copyOf(result);
         }
 
     }
@@ -410,15 +410,6 @@ public class DnsRecursionPlanner {
         }
 
         /**
-         * Returns the numeric query type code.
-         *
-         * @return query type code
-         */
-        public int typeCode() {
-            return typeCode;
-        }
-
-        /**
          * Returns the numeric query class code.
          *
          * @return query class code
@@ -434,6 +425,15 @@ public class DnsRecursionPlanner {
          */
         public boolean rootHintStep() {
             return rootHintStep;
+        }
+
+        /**
+         * Returns the numeric query type code.
+         *
+         * @return query type code
+         */
+        public int typeCode() {
+            return typeCode;
         }
 
     }
@@ -472,28 +472,6 @@ public class DnsRecursionPlanner {
         }
 
         /**
-         * Creates a CNAME alias transition.
-         *
-         * @param sourceName CNAME owner name
-         * @param targetName CNAME target name
-         * @return immutable alias transition
-         */
-        private static DnsAliasStep cname(final String sourceName, final String targetName) {
-            return new DnsAliasStep(sourceName, targetName, DnsRecordType.CNAME.code());
-        }
-
-        /**
-         * Creates a DNAME-synthesized CNAME alias transition.
-         *
-         * @param sourceName active query name before DNAME synthesis
-         * @param targetName synthesized target name
-         * @return immutable alias transition
-         */
-        private static DnsAliasStep dname(final String sourceName, final String targetName) {
-            return new DnsAliasStep(sourceName, targetName, DnsRecordType.DNAME.code());
-        }
-
-        /**
          * Returns the alias source owner name.
          *
          * @return source owner name
@@ -518,6 +496,28 @@ public class DnsRecursionPlanner {
          */
         public int typeCode() {
             return typeCode;
+        }
+
+        /**
+         * Creates a CNAME alias transition.
+         *
+         * @param sourceName CNAME owner name
+         * @param targetName CNAME target name
+         * @return immutable alias transition
+         */
+        private static DnsAliasStep cname(final String sourceName, final String targetName) {
+            return new DnsAliasStep(sourceName, targetName, DnsRecordType.CNAME.code());
+        }
+
+        /**
+         * Creates a DNAME-synthesized CNAME alias transition.
+         *
+         * @param sourceName active query name before DNAME synthesis
+         * @param targetName synthesized target name
+         * @return immutable alias transition
+         */
+        private static DnsAliasStep dname(final String sourceName, final String targetName) {
+            return new DnsAliasStep(sourceName, targetName, DnsRecordType.DNAME.code());
         }
 
     }

@@ -65,6 +65,34 @@ public class SentinelRequestHandler implements HandlerInterceptor {
     }
 
     /**
+     * Records completion status and elapsed time without headers, parameter values, or body content.
+     *
+     * @param request   current HTTP request
+     * @param response  current HTTP response
+     * @param handler   selected request handler
+     * @param exception failure raised during request processing, or null on success
+     */
+    @Override
+    public void afterCompletion(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            Object handler,
+            Exception exception) {
+        long duration = elapsedMillis(request.getAttribute(START_ATTRIBUTE));
+        Logger.info(
+                false,
+                "Starter",
+                "Response: requestId={}, method={}, path={}, status={}, durationMs={}, parameterCount={}, bodyBytes={}",
+                requestId(),
+                request.getMethod(),
+                normalizePath(request.getRequestURI()),
+                response.getStatus(),
+                duration,
+                count(request.getAttribute(PARAMETER_COUNT_ATTRIBUTE)),
+                count(request.getAttribute(BODY_BYTES_ATTRIBUTE)));
+    }
+
+    /**
      * Records only correlation metadata and aggregate input counts.
      *
      * @param request  current HTTP request
@@ -94,41 +122,13 @@ public class SentinelRequestHandler implements HandlerInterceptor {
     }
 
     /**
-     * Records completion status and elapsed time without headers, parameter values, or body content.
+     * Reads a recorded measurement. A parameter count of minus one means counting was skipped.
      *
-     * @param request   current HTTP request
-     * @param response  current HTTP response
-     * @param handler   selected request handler
-     * @param exception failure raised during request processing, or null on success
+     * @param value request attribute value
+     * @return recorded count, or zero when absent
      */
-    @Override
-    public void afterCompletion(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            Object handler,
-            Exception exception) {
-        long duration = elapsedMillis(request.getAttribute(START_ATTRIBUTE));
-        Logger.info(
-                false,
-                "Starter",
-                "Response: requestId={}, method={}, path={}, status={}, durationMs={}, parameterCount={}, bodyBytes={}",
-                requestId(),
-                request.getMethod(),
-                normalizePath(request.getRequestURI()),
-                response.getStatus(),
-                duration,
-                count(request.getAttribute(PARAMETER_COUNT_ATTRIBUTE)),
-                count(request.getAttribute(BODY_BYTES_ATTRIBUTE)));
-    }
-
-    /**
-     * Resolves the request identifier used for access logging.
-     *
-     * @return the existing request identifier, or a generated identifier when absent
-     */
-    private String requestId() {
-        String requestId = ContextBuilder.getRequestId();
-        return requestId == null ? Normal.EMPTY : requestId;
+    private int count(Object value) {
+        return value instanceof Integer count ? count : 0;
     }
 
     /**
@@ -142,16 +142,6 @@ public class SentinelRequestHandler implements HandlerInterceptor {
             return 0;
         }
         return TimeUnit.NANOSECONDS.toMillis(Math.max(0, System.nanoTime() - started));
-    }
-
-    /**
-     * Reads a recorded measurement. A parameter count of minus one means counting was skipped.
-     *
-     * @param value request attribute value
-     * @return recorded count, or zero when absent
-     */
-    private int count(Object value) {
-        return value instanceof Integer count ? count : 0;
     }
 
     /**
@@ -196,6 +186,16 @@ public class SentinelRequestHandler implements HandlerInterceptor {
             }
         }
         return normalized.isEmpty() ? Symbol.SLASH : normalized.toString();
+    }
+
+    /**
+     * Resolves the request identifier used for access logging.
+     *
+     * @return the existing request identifier, or a generated identifier when absent
+     */
+    private String requestId() {
+        String requestId = ContextBuilder.getRequestId();
+        return requestId == null ? Normal.EMPTY : requestId;
     }
 
 }

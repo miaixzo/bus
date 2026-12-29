@@ -68,24 +68,6 @@ public class DateConverter extends AbstractConverter implements MatcherConverter
     }
 
     /**
-     * Gets the date format pattern
-     *
-     * @return the date format pattern
-     */
-    public String getFormat() {
-        return format;
-    }
-
-    /**
-     * Sets the date format pattern
-     *
-     * @param format the date format pattern
-     */
-    public void setFormat(final String format) {
-        this.format = format;
-    }
-
-    /**
      * Match method.
      *
      * @param targetType The target type.
@@ -129,6 +111,24 @@ public class DateConverter extends AbstractConverter implements MatcherConverter
 
         throw new ConvertException("Can not support {}:[{}] to {}", value.getClass().getName(), value,
                 targetClass.getName());
+    }
+
+    /**
+     * Gets the date format pattern
+     *
+     * @return the date format pattern
+     */
+    public String getFormat() {
+        return format;
+    }
+
+    /**
+     * Sets the date format pattern
+     *
+     * @param format the date format pattern
+     */
+    public void setFormat(final String format) {
+        this.format = format;
     }
 
     /**

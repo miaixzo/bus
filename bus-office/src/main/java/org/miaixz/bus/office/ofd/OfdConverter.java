@@ -56,6 +56,216 @@ public class OfdConverter {
     }
 
     /**
+     * Converts multiple image files to a single OFD file.
+     *
+     * @param target The path to the target OFD file.
+     * @param images An array of paths to the source image files.
+     * @throws InternalException if an I/O error occurs during conversion.
+     */
+    public static void imgToOfd(final Path target, final Path... images) {
+        Logger.info(
+                true,
+                "Office",
+                "Image to OFD conversion started: targetFile={}, imageCount={}",
+                target == null ? null : target.getFileName(),
+                images == null ? 0 : images.length);
+        try (final DocConverter converter = new ImageConverter(target)) {
+            for (final Path image : images) {
+                converter.convert(image);
+            }
+        } catch (final IOException e) {
+            Logger.error(
+                    false,
+                    "Office",
+                    e,
+                    "Image to OFD conversion failed: targetFile={}, imageCount={}, exception={}",
+                    target == null ? null : target.getFileName(),
+                    images == null ? 0 : images.length,
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+        Logger.info(
+                false,
+                "Office",
+                "Image to OFD conversion completed: targetFile={}, imageCount={}",
+                target == null ? null : target.getFileName(),
+                images == null ? 0 : images.length);
+    }
+
+    /**
+     * Converts an OFD file to an HTML file.
+     *
+     * @param src        The path to the source OFD file.
+     * @param targetPath The path to the target HTML file.
+     * @throws InternalException if an I/O error occurs during conversion.
+     */
+    public static void odfToHtml(final Path src, final Path targetPath) {
+        Logger.info(
+                true,
+                "Office",
+                "OFD to HTML conversion started: sourceFile={}, targetFile={}",
+                src == null ? null : src.getFileName(),
+                targetPath == null ? null : targetPath.getFileName());
+        try (final HTMLExporter exporter = new HTMLExporter(src, targetPath)) {
+            exporter.export();
+        } catch (final IOException e) {
+            Logger.error(
+                    false,
+                    "Office",
+                    e,
+                    "OFD to HTML conversion failed: sourceFile={}, targetFile={}, exception={}",
+                    src == null ? null : src.getFileName(),
+                    targetPath == null ? null : targetPath.getFileName(),
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+        Logger.info(
+                false,
+                "Office",
+                "OFD to HTML conversion completed: sourceFile={}, targetFile={}",
+                src == null ? null : src.getFileName(),
+                targetPath == null ? null : targetPath.getFileName());
+    }
+
+    /**
+     * Converts an OFD file to image files.
+     *
+     * @param src       The path to the source OFD file.
+     * @param targetDir The directory where the generated image files will be stored.
+     * @param imgType   The format of the generated images, e.g., JPG, PNG, GIF, BMP, SVG.
+     * @param ppm       The quality of the converted images, pixels per millimeter.
+     * @throws InternalException if an I/O error occurs during conversion.
+     */
+    public static void odfToImage(final Path src, final Path targetDir, final String imgType, final double ppm) {
+        Logger.info(
+                true,
+                "Office",
+                "OFD to image conversion started: sourceFile={}, targetDir={}, imageType={}, ppm={}",
+                src == null ? null : src.getFileName(),
+                targetDir == null ? null : targetDir.getFileName(),
+                imgType,
+                ppm);
+        if ("svg".equalsIgnoreCase(imgType)) {
+            odfToSvg(src, targetDir, ppm);
+        }
+        try (final CanvasImageExporter exporter = new CanvasImageExporter(src, targetDir, imgType, ppm)) {
+            exporter.setFilenamePattern("%d");
+            exporter.setFilenameIndexBase(IndexBase.SEQUENCE);
+            exporter.setMaxPixels(0);
+            exporter.export();
+        } catch (final IOException e) {
+            Logger.error(
+                    false,
+                    "Office",
+                    e,
+                    "OFD to image conversion failed: sourceFile={}, targetDir={}, imageType={}, ppm={}, exception={}",
+                    src == null ? null : src.getFileName(),
+                    targetDir == null ? null : targetDir.getFileName(),
+                    imgType,
+                    ppm,
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+        Logger.info(
+                false,
+                "Office",
+                "OFD to image conversion completed: sourceFile={}, targetDir={}, imageType={}, ppm={}",
+                src == null ? null : src.getFileName(),
+                targetDir == null ? null : targetDir.getFileName(),
+                imgType,
+                ppm);
+    }
+
+    /**
+     * Converts an OFD file to a PDF file.
+     *
+     * @param src        The path to the source OFD file.
+     * @param targetPath The path to the target PDF file.
+     * @throws InternalException if an I/O error occurs during conversion, or if required PDF libraries are missing.
+     */
+    public static void odfToPdf(final Path src, final Path targetPath) {
+        Logger.info(
+                true,
+                "Office",
+                "OFD to PDF conversion started: sourceFile={}, targetFile={}",
+                src == null ? null : src.getFileName(),
+                targetPath == null ? null : targetPath.getFileName());
+        Exception firstFailure = null;
+        while (true) {
+            try (final OFDExporter exporter = new PDFExporter(src, targetPath)) {
+                exporter.export();
+                break;
+            } catch (final IOException e) {
+                Logger.error(
+                        false,
+                        "Office",
+                        e,
+                        "OFD to PDF conversion failed: sourceFile={}, targetFile={}, exporter={}, exception={}",
+                        src == null ? null : src.getFileName(),
+                        targetPath == null ? null : targetPath.getFileName(),
+                        "PDFExporter",
+                        e.getClass().getSimpleName());
+                throw new InternalException(firstFailure == null ? e : firstFailure);
+            } catch (final Exception e) {
+                if (firstFailure != null) {
+                    throw e;
+                }
+                firstFailure = e;
+                Logger.warn(
+                        false,
+                        "Office",
+                        e,
+                        "OFD to PDF retry requested: sourceFile={}, targetFile={}, exporter={}, exception={}",
+                        src == null ? null : src.getFileName(),
+                        targetPath == null ? null : targetPath.getFileName(),
+                        "PDFExporter",
+                        e.getClass().getSimpleName());
+            }
+        }
+        Logger.info(
+                false,
+                "Office",
+                "OFD to PDF conversion completed: sourceFile={}, targetFile={}",
+                src == null ? null : src.getFileName(),
+                targetPath == null ? null : targetPath.getFileName());
+    }
+
+    /**
+     * Converts an OFD file to a plain text file.
+     *
+     * @param src        The path to the source OFD file.
+     * @param targetPath The path to the target text file.
+     * @throws InternalException if an I/O error occurs during conversion.
+     */
+    public static void odfToText(final Path src, final Path targetPath) {
+        Logger.info(
+                true,
+                "Office",
+                "OFD to text conversion started: sourceFile={}, targetFile={}",
+                src == null ? null : src.getFileName(),
+                targetPath == null ? null : targetPath.getFileName());
+        try (final TextExporter exporter = new TextExporter(src, targetPath)) {
+            exporter.export();
+        } catch (final IOException e) {
+            Logger.error(
+                    false,
+                    "Office",
+                    e,
+                    "OFD to text conversion failed: sourceFile={}, targetFile={}, exception={}",
+                    src == null ? null : src.getFileName(),
+                    targetPath == null ? null : targetPath.getFileName(),
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+        Logger.info(
+                false,
+                "Office",
+                "OFD to text conversion completed: sourceFile={}, targetFile={}",
+                src == null ? null : src.getFileName(),
+                targetPath == null ? null : targetPath.getFileName());
+    }
+
+    /**
      * Converts a PDF file to an OFD file.
      *
      * @param src    The path to the source PDF file.
@@ -132,216 +342,6 @@ public class OfdConverter {
                 src == null ? null : src.getFileName(),
                 target == null ? null : target.getFileName(),
                 fontSize);
-    }
-
-    /**
-     * Converts multiple image files to a single OFD file.
-     *
-     * @param target The path to the target OFD file.
-     * @param images An array of paths to the source image files.
-     * @throws InternalException if an I/O error occurs during conversion.
-     */
-    public static void imgToOfd(final Path target, final Path... images) {
-        Logger.info(
-                true,
-                "Office",
-                "Image to OFD conversion started: targetFile={}, imageCount={}",
-                target == null ? null : target.getFileName(),
-                images == null ? 0 : images.length);
-        try (final DocConverter converter = new ImageConverter(target)) {
-            for (final Path image : images) {
-                converter.convert(image);
-            }
-        } catch (final IOException e) {
-            Logger.error(
-                    false,
-                    "Office",
-                    e,
-                    "Image to OFD conversion failed: targetFile={}, imageCount={}, exception={}",
-                    target == null ? null : target.getFileName(),
-                    images == null ? 0 : images.length,
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-        Logger.info(
-                false,
-                "Office",
-                "Image to OFD conversion completed: targetFile={}, imageCount={}",
-                target == null ? null : target.getFileName(),
-                images == null ? 0 : images.length);
-    }
-
-    /**
-     * Converts an OFD file to image files.
-     *
-     * @param src       The path to the source OFD file.
-     * @param targetDir The directory where the generated image files will be stored.
-     * @param imgType   The format of the generated images, e.g., JPG, PNG, GIF, BMP, SVG.
-     * @param ppm       The quality of the converted images, pixels per millimeter.
-     * @throws InternalException if an I/O error occurs during conversion.
-     */
-    public static void odfToImage(final Path src, final Path targetDir, final String imgType, final double ppm) {
-        Logger.info(
-                true,
-                "Office",
-                "OFD to image conversion started: sourceFile={}, targetDir={}, imageType={}, ppm={}",
-                src == null ? null : src.getFileName(),
-                targetDir == null ? null : targetDir.getFileName(),
-                imgType,
-                ppm);
-        if ("svg".equalsIgnoreCase(imgType)) {
-            odfToSvg(src, targetDir, ppm);
-        }
-        try (final CanvasImageExporter exporter = new CanvasImageExporter(src, targetDir, imgType, ppm)) {
-            exporter.setFilenamePattern("%d");
-            exporter.setFilenameIndexBase(IndexBase.SEQUENCE);
-            exporter.setMaxPixels(0);
-            exporter.export();
-        } catch (final IOException e) {
-            Logger.error(
-                    false,
-                    "Office",
-                    e,
-                    "OFD to image conversion failed: sourceFile={}, targetDir={}, imageType={}, ppm={}, exception={}",
-                    src == null ? null : src.getFileName(),
-                    targetDir == null ? null : targetDir.getFileName(),
-                    imgType,
-                    ppm,
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-        Logger.info(
-                false,
-                "Office",
-                "OFD to image conversion completed: sourceFile={}, targetDir={}, imageType={}, ppm={}",
-                src == null ? null : src.getFileName(),
-                targetDir == null ? null : targetDir.getFileName(),
-                imgType,
-                ppm);
-    }
-
-    /**
-     * Converts an OFD file to an HTML file.
-     *
-     * @param src        The path to the source OFD file.
-     * @param targetPath The path to the target HTML file.
-     * @throws InternalException if an I/O error occurs during conversion.
-     */
-    public static void odfToHtml(final Path src, final Path targetPath) {
-        Logger.info(
-                true,
-                "Office",
-                "OFD to HTML conversion started: sourceFile={}, targetFile={}",
-                src == null ? null : src.getFileName(),
-                targetPath == null ? null : targetPath.getFileName());
-        try (final HTMLExporter exporter = new HTMLExporter(src, targetPath)) {
-            exporter.export();
-        } catch (final IOException e) {
-            Logger.error(
-                    false,
-                    "Office",
-                    e,
-                    "OFD to HTML conversion failed: sourceFile={}, targetFile={}, exception={}",
-                    src == null ? null : src.getFileName(),
-                    targetPath == null ? null : targetPath.getFileName(),
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-        Logger.info(
-                false,
-                "Office",
-                "OFD to HTML conversion completed: sourceFile={}, targetFile={}",
-                src == null ? null : src.getFileName(),
-                targetPath == null ? null : targetPath.getFileName());
-    }
-
-    /**
-     * Converts an OFD file to a plain text file.
-     *
-     * @param src        The path to the source OFD file.
-     * @param targetPath The path to the target text file.
-     * @throws InternalException if an I/O error occurs during conversion.
-     */
-    public static void odfToText(final Path src, final Path targetPath) {
-        Logger.info(
-                true,
-                "Office",
-                "OFD to text conversion started: sourceFile={}, targetFile={}",
-                src == null ? null : src.getFileName(),
-                targetPath == null ? null : targetPath.getFileName());
-        try (final TextExporter exporter = new TextExporter(src, targetPath)) {
-            exporter.export();
-        } catch (final IOException e) {
-            Logger.error(
-                    false,
-                    "Office",
-                    e,
-                    "OFD to text conversion failed: sourceFile={}, targetFile={}, exception={}",
-                    src == null ? null : src.getFileName(),
-                    targetPath == null ? null : targetPath.getFileName(),
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-        Logger.info(
-                false,
-                "Office",
-                "OFD to text conversion completed: sourceFile={}, targetFile={}",
-                src == null ? null : src.getFileName(),
-                targetPath == null ? null : targetPath.getFileName());
-    }
-
-    /**
-     * Converts an OFD file to a PDF file.
-     *
-     * @param src        The path to the source OFD file.
-     * @param targetPath The path to the target PDF file.
-     * @throws InternalException if an I/O error occurs during conversion, or if required PDF libraries are missing.
-     */
-    public static void odfToPdf(final Path src, final Path targetPath) {
-        Logger.info(
-                true,
-                "Office",
-                "OFD to PDF conversion started: sourceFile={}, targetFile={}",
-                src == null ? null : src.getFileName(),
-                targetPath == null ? null : targetPath.getFileName());
-        Exception firstFailure = null;
-        while (true) {
-            try (final OFDExporter exporter = new PDFExporter(src, targetPath)) {
-                exporter.export();
-                break;
-            } catch (final IOException e) {
-                Logger.error(
-                        false,
-                        "Office",
-                        e,
-                        "OFD to PDF conversion failed: sourceFile={}, targetFile={}, exporter={}, exception={}",
-                        src == null ? null : src.getFileName(),
-                        targetPath == null ? null : targetPath.getFileName(),
-                        "PDFExporter",
-                        e.getClass().getSimpleName());
-                throw new InternalException(firstFailure == null ? e : firstFailure);
-            } catch (final Exception e) {
-                if (firstFailure != null) {
-                    throw e;
-                }
-                firstFailure = e;
-                Logger.warn(
-                        false,
-                        "Office",
-                        e,
-                        "OFD to PDF retry requested: sourceFile={}, targetFile={}, exporter={}, exception={}",
-                        src == null ? null : src.getFileName(),
-                        targetPath == null ? null : targetPath.getFileName(),
-                        "PDFExporter",
-                        e.getClass().getSimpleName());
-            }
-        }
-        Logger.info(
-                false,
-                "Office",
-                "OFD to PDF conversion completed: sourceFile={}, targetFile={}",
-                src == null ? null : src.getFileName(),
-                targetPath == null ? null : targetPath.getFileName());
     }
 
     /**

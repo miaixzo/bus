@@ -178,23 +178,6 @@ public class KernelData {
     }
 
     /**
-     * Normalizes the normalize.
-     *
-     * @param source  the source.
-     * @param divisor the divisor.
-     * @return the operation result.
-     */
-    private static float[] normalize(float[] source, int divisor) {
-        float[] copy = Arrays.copyOf(source, source.length);
-        if (divisor != 0 && divisor != 1) {
-            for (int i = 0; i < copy.length; i++) {
-                copy[i] /= divisor;
-            }
-        }
-        return copy;
-    }
-
-    /**
      * Creates the gaussian kernel.
      *
      * @param name the name.
@@ -236,6 +219,24 @@ public class KernelData {
     }
 
     /**
+     * Returns the data.
+     *
+     * @return the data.
+     */
+    public float[] getData() {
+        return Arrays.copyOf(data, data.length);
+    }
+
+    /**
+     * Returns the height.
+     *
+     * @return the height.
+     */
+    public int getHeight() {
+        return height;
+    }
+
+    /**
      * Returns the name.
      *
      * @return the name.
@@ -263,15 +264,6 @@ public class KernelData {
     }
 
     /**
-     * Returns the height.
-     *
-     * @return the height.
-     */
-    public int getHeight() {
-        return height;
-    }
-
-    /**
      * Returns the x origin.
      *
      * @return the x origin.
@@ -290,15 +282,6 @@ public class KernelData {
     }
 
     /**
-     * Returns the data.
-     *
-     * @return the data.
-     */
-    public float[] getData() {
-        return Arrays.copyOf(data, data.length);
-    }
-
-    /**
      * Returns the string representation.
      *
      * @return the string representation.
@@ -306,6 +289,23 @@ public class KernelData {
     @Override
     public String toString() {
         return name;
+    }
+
+    /**
+     * Normalizes the normalize.
+     *
+     * @param source  the source.
+     * @param divisor the divisor.
+     * @return the operation result.
+     */
+    private static float[] normalize(float[] source, int divisor) {
+        float[] copy = Arrays.copyOf(source, source.length);
+        if (divisor != 0 && divisor != 1) {
+            for (int i = 0; i < copy.length; i++) {
+                copy[i] /= divisor;
+            }
+        }
+        return copy;
     }
 
     /**

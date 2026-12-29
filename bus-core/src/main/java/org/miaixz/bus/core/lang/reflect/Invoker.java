@@ -31,16 +31,6 @@ import java.lang.reflect.Type;
 public interface Invoker {
 
     /**
-     * Invokes a method on the specified target object.
-     *
-     * @param target The target object on which the method is to be invoked.
-     * @param args   The array of arguments to be passed to the method.
-     * @param <T>    The expected return type of the method.
-     * @return The return value of the method invocation. The return type can be any type.
-     */
-    <T> T invoke(Object target, Object... args);
-
-    /**
      * Retrieves the name of the invoked method.
      *
      * @return The name of the method as a {@code String}.
@@ -61,5 +51,15 @@ public interface Invoker {
      * @return The {@link Class} object representing the raw type.
      */
     Class<?> getTypeClass();
+
+    /**
+     * Invokes a method on the specified target object.
+     *
+     * @param target The target object on which the method is to be invoked.
+     * @param args   The array of arguments to be passed to the method.
+     * @param <T>    The expected return type of the method.
+     * @return The return value of the method invocation. The return type can be any type.
+     */
+    <T> T invoke(Object target, Object... args);
 
 }

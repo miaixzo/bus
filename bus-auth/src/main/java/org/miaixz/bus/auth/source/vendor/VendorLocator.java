@@ -101,15 +101,6 @@ public class VendorLocator {
     }
 
     /**
-     * Returns all Vendor manifests in deterministic construction order.
-     *
-     * @return immutable Vendor manifest list
-     */
-    public List<VendorManifest<?>> manifests() {
-        return manifests;
-    }
-
-    /**
      * Finds a Vendor manifest by its exact stable identifier.
      *
      * @param id platform identifier
@@ -118,6 +109,15 @@ public class VendorLocator {
     public Optional<VendorManifest<?>> find(final Vendor.Id id) {
         Assert.notNull(id, "Vendor manifest id must not be null");
         return Optional.ofNullable(manifestsById.get(id));
+    }
+
+    /**
+     * Returns all Vendor manifests in deterministic construction order.
+     *
+     * @return immutable Vendor manifest list
+     */
+    public List<VendorManifest<?>> manifests() {
+        return manifests;
     }
 
     /**

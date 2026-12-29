@@ -47,30 +47,6 @@ public class HttpCookie {
     }
 
     /**
-     * Parses response {@code Set-Cookie} headers that pass the basic name/value shape check.
-     *
-     * @param url     response URL used as the cookie origin
-     * @param headers response headers containing zero or more {@code Set-Cookie} values
-     * @return immutable list of parsed cookies in header order
-     * @throws ValidateException if {@code url} or {@code headers} is {@code null}, or if a structurally accepted value
-     *                           fails cookie validation
-     * @throws ProtocolException if a structurally accepted value violates cookie protocol rules
-     */
-    public static List<Cookie> parseAll(final UnoUrl url, final Headers headers) {
-        final UnoUrl sourceUrl = require(url, "URL");
-        final Headers sourceHeaders = require(headers, "Headers");
-        final List<String> values = sourceHeaders.values(Http.Header.SET_COOKIE);
-        final List<Cookie> cookies = new ArrayList<>(values.size());
-        for (final String header : values) {
-            if (malformed(header)) {
-                continue;
-            }
-            cookies.add(Cookie.parse(header, sourceUrl));
-        }
-        return List.copyOf(cookies);
-    }
-
-    /**
      * Replaces any existing {@code Cookie} header with cookies that match a request URL.
      *
      * @param url     request URL used for cookie matching
@@ -132,6 +108,42 @@ public class HttpCookie {
     }
 
     /**
+     * Parses response {@code Set-Cookie} headers that pass the basic name/value shape check.
+     *
+     * @param url     response URL used as the cookie origin
+     * @param headers response headers containing zero or more {@code Set-Cookie} values
+     * @return immutable list of parsed cookies in header order
+     * @throws ValidateException if {@code url} or {@code headers} is {@code null}, or if a structurally accepted value
+     *                           fails cookie validation
+     * @throws ProtocolException if a structurally accepted value violates cookie protocol rules
+     */
+    public static List<Cookie> parseAll(final UnoUrl url, final Headers headers) {
+        final UnoUrl sourceUrl = require(url, "URL");
+        final Headers sourceHeaders = require(headers, "Headers");
+        final List<String> values = sourceHeaders.values(Http.Header.SET_COOKIE);
+        final List<Cookie> cookies = new ArrayList<>(values.size());
+        for (final String header : values) {
+            if (malformed(header)) {
+                continue;
+            }
+            cookies.add(Cookie.parse(header, sourceUrl));
+        }
+        return List.copyOf(cookies);
+    }
+
+    /**
+     * Copies headers into a new builder.
+     *
+     * @param headers source headers whose names and values are copied
+     * @return mutable builder containing every source header value
+     */
+    private static Headers.Builder copy(final Headers headers) {
+        final Headers.Builder builder = Headers.builder();
+        headers.asMap().forEach((name, values) -> values.forEach(value -> builder.add(name, value)));
+        return builder;
+    }
+
+    /**
      * Returns whether a Set-Cookie value is too malformed to parse.
      *
      * @param header candidate {@code Set-Cookie} header value
@@ -145,18 +157,6 @@ public class HttpCookie {
         final int boundary = header.indexOf(Symbol.C_SEMICOLON);
         final int separator = header.indexOf(Symbol.C_EQUAL);
         return separator <= 0 || (boundary >= 0 && separator > boundary);
-    }
-
-    /**
-     * Copies headers into a new builder.
-     *
-     * @param headers source headers whose names and values are copied
-     * @return mutable builder containing every source header value
-     */
-    private static Headers.Builder copy(final Headers headers) {
-        final Headers.Builder builder = Headers.builder();
-        headers.asMap().forEach((name, values) -> values.forEach(value -> builder.add(name, value)));
-        return builder;
     }
 
     /**

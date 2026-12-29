@@ -548,12 +548,143 @@ public class WeChatManifest implements VendorManifest<WeChatOptions> {
     }
 
     /**
+     * Returns the one-time WeChat client form for variant-scoped WeCom selectors.
+     *
+     * @param variant exact WeChat variant whose form is requested
+     * @return immutable WeChat client configuration form
+     */
+    @Override
+    public Scheme.Form form(final Vendor.Variant variant) {
+        final VendorManifest.Variant selected = variant(variant);
+        final List<Scheme.Form.Field> parameters;
+        if (EE.equals(variant)) {
+            parameters = List.of(
+                    VendorManifest.Forms.field("loginType", "WeCom login type", Scheme.Form.Type.TEXT, false),
+                    VendorManifest.Forms.field("agentId", "WeCom agent identifier", Scheme.Form.Type.TEXT, false),
+                    VendorManifest.Forms.field("language", "WeCom language", Scheme.Form.Type.TEXT, false));
+        } else if (EE_QRCODE.equals(variant)) {
+            parameters = List
+                    .of(VendorManifest.Forms.field("userType", "WeCom user type", Scheme.Form.Type.TEXT, true));
+        } else if (EE_WEB.equals(variant)) {
+            parameters = List
+                    .of(VendorManifest.Forms.field("agentId", "WeCom agent identifier", Scheme.Form.Type.TEXT, true));
+        } else {
+            parameters = List.of();
+        }
+        final boolean scopes = OPEN.equals(variant) || MP.equals(variant) || EE_WEB.equals(variant);
+        return VendorManifest.Forms.extended(selected, scopes, parameters);
+    }
+
+    /**
+     * Returns non-sensitive WeChat presentation metadata.
+     *
+     * @return immutable WeChat management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("WeChat", "WeChat authentication and WeCom enterprise directory access", "wechat");
+    }
+
+    /**
+     * Resolves the unique selected WeChat variant.
+     *
+     * @param variant requested WeChat variant
+     * @return exact immutable manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (OPEN.equals(variant)) {
+            return OPEN_VARIANT;
+        }
+        if (MP.equals(variant)) {
+            return MP_VARIANT;
+        }
+        if (MINI.equals(variant)) {
+            return MINI_VARIANT;
+        }
+        if (EE.equals(variant)) {
+            return EE_VARIANT;
+        }
+        if (EE_QRCODE.equals(variant)) {
+            return EE_QRCODE_VARIANT;
+        }
+        if (EE_WEB.equals(variant)) {
+            return EE_WEB_VARIANT;
+        }
+        if (EE_ENTERPRISE.equals(variant)) {
+            return EE_REALM_VARIANT;
+        }
+        throw new ValidateException("WeChat Vendor variant is not supported");
+    }
+
+    /**
+     * Returns all seven variants in stable management order.
+     *
+     * @return immutable ordered variant manifests
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(
+                OPEN_VARIANT,
+                MP_VARIANT,
+                MINI_VARIANT,
+                EE_VARIANT,
+                EE_QRCODE_VARIANT,
+                EE_WEB_VARIANT,
+                EE_REALM_VARIANT);
+    }
+
+    /**
+     * Returns the stable WeChat routing identifier.
+     *
+     * @return WeChat platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
+     * Returns the additional enterprise member endpoints used after an EE identity callback.
+     *
+     * @return immutable enterprise member endpoint association
+     */
+    public WeChatTargets enterpriseTargets() {
+        return EE_TARGETS;
+    }
+
+    /**
      * Returns the frozen WeCom Realm coverage description.
      *
      * @return immutable Realm description
      */
     static Realm.Description realmDescription() {
         return REALM_DESCRIPTION;
+    }
+
+    /**
+     * Creates one immutable registered WeChat wire deviation.
+     *
+     * @param operation    affected operation
+     * @param location     exact wire location
+     * @param vendorName   exact WeChat field or representation name
+     * @param standardName corresponding standard field, or {@code null}
+     * @param mediaType    exact representation when applicable
+     * @param method       exact HTTP method
+     * @param enveloped    whether the result uses a platform envelope
+     * @return immutable deviation declaration
+     */
+    private static VendorDeviation deviation(
+            final String operation,
+            final VendorDeviation.Location location,
+            final String vendorName,
+            final String standardName,
+            final Optional<MediaType> mediaType,
+            final Http.Method method,
+            final boolean enveloped) {
+        return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
+                method, enveloped);
     }
 
     /**
@@ -611,137 +742,6 @@ public class WeChatManifest implements VendorManifest<WeChatOptions> {
         return new VendorTargets(Optional.ofNullable(authorization), Optional.ofNullable(token),
                 Optional.ofNullable(userInfo), Optional.ofNullable(refresh), Optional.empty(), Optional.empty(),
                 Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
-    }
-
-    /**
-     * Creates one immutable registered WeChat wire deviation.
-     *
-     * @param operation    affected operation
-     * @param location     exact wire location
-     * @param vendorName   exact WeChat field or representation name
-     * @param standardName corresponding standard field, or {@code null}
-     * @param mediaType    exact representation when applicable
-     * @param method       exact HTTP method
-     * @param enveloped    whether the result uses a platform envelope
-     * @return immutable deviation declaration
-     */
-    private static VendorDeviation deviation(
-            final String operation,
-            final VendorDeviation.Location location,
-            final String vendorName,
-            final String standardName,
-            final Optional<MediaType> mediaType,
-            final Http.Method method,
-            final boolean enveloped) {
-        return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
-                method, enveloped);
-    }
-
-    /**
-     * Returns the one-time WeChat client form for variant-scoped WeCom selectors.
-     *
-     * @param variant exact WeChat variant whose form is requested
-     * @return immutable WeChat client configuration form
-     */
-    @Override
-    public Scheme.Form form(final Vendor.Variant variant) {
-        final VendorManifest.Variant selected = variant(variant);
-        final List<Scheme.Form.Field> parameters;
-        if (EE.equals(variant)) {
-            parameters = List.of(
-                    VendorManifest.Forms.field("loginType", "WeCom login type", Scheme.Form.Type.TEXT, false),
-                    VendorManifest.Forms.field("agentId", "WeCom agent identifier", Scheme.Form.Type.TEXT, false),
-                    VendorManifest.Forms.field("language", "WeCom language", Scheme.Form.Type.TEXT, false));
-        } else if (EE_QRCODE.equals(variant)) {
-            parameters = List
-                    .of(VendorManifest.Forms.field("userType", "WeCom user type", Scheme.Form.Type.TEXT, true));
-        } else if (EE_WEB.equals(variant)) {
-            parameters = List
-                    .of(VendorManifest.Forms.field("agentId", "WeCom agent identifier", Scheme.Form.Type.TEXT, true));
-        } else {
-            parameters = List.of();
-        }
-        final boolean scopes = OPEN.equals(variant) || MP.equals(variant) || EE_WEB.equals(variant);
-        return VendorManifest.Forms.extended(selected, scopes, parameters);
-    }
-
-    /**
-     * Returns the stable WeChat routing identifier.
-     *
-     * @return WeChat platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive WeChat presentation metadata.
-     *
-     * @return immutable WeChat management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("WeChat", "WeChat authentication and WeCom enterprise directory access", "wechat");
-    }
-
-    /**
-     * Returns the additional enterprise member endpoints used after an EE identity callback.
-     *
-     * @return immutable enterprise member endpoint association
-     */
-    public WeChatTargets enterpriseTargets() {
-        return EE_TARGETS;
-    }
-
-    /**
-     * Returns all seven variants in stable management order.
-     *
-     * @return immutable ordered variant manifests
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(
-                OPEN_VARIANT,
-                MP_VARIANT,
-                MINI_VARIANT,
-                EE_VARIANT,
-                EE_QRCODE_VARIANT,
-                EE_WEB_VARIANT,
-                EE_REALM_VARIANT);
-    }
-
-    /**
-     * Resolves the unique selected WeChat variant.
-     *
-     * @param variant requested WeChat variant
-     * @return exact immutable manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (OPEN.equals(variant)) {
-            return OPEN_VARIANT;
-        }
-        if (MP.equals(variant)) {
-            return MP_VARIANT;
-        }
-        if (MINI.equals(variant)) {
-            return MINI_VARIANT;
-        }
-        if (EE.equals(variant)) {
-            return EE_VARIANT;
-        }
-        if (EE_QRCODE.equals(variant)) {
-            return EE_QRCODE_VARIANT;
-        }
-        if (EE_WEB.equals(variant)) {
-            return EE_WEB_VARIANT;
-        }
-        if (EE_ENTERPRISE.equals(variant)) {
-            return EE_REALM_VARIANT;
-        }
-        throw new ValidateException("WeChat Vendor variant is not supported");
     }
 
 }

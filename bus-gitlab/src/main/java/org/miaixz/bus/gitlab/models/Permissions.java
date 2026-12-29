@@ -52,23 +52,14 @@ public class Permissions implements Serializable {
     }
 
     /**
-     * Returns the project access.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public ProjectAccess getProjectAccess() {
-        return projectAccess;
-    }
-
-    /**
-     * Sets the project access.
-     *
-     * @param projectAccess the project access value
-     */
-
-    public void setProjectAccess(ProjectAccess projectAccess) {
-        this.projectAccess = projectAccess;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -82,6 +73,16 @@ public class Permissions implements Serializable {
     }
 
     /**
+     * Returns the project access.
+     *
+     * @return the result
+     */
+
+    public ProjectAccess getProjectAccess() {
+        return projectAccess;
+    }
+
+    /**
      * Sets the group access.
      *
      * @param groupAccess the group access value
@@ -92,14 +93,13 @@ public class Permissions implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the project access.
      *
-     * @return the result
+     * @param projectAccess the project access value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setProjectAccess(ProjectAccess projectAccess) {
+        this.projectAccess = projectAccess;
     }
 
 }

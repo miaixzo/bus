@@ -51,23 +51,38 @@ public class HijriDay extends AbstractDay {
         validate(year, month, day);
     }
 
+    /**
+     * Gets the localized day name.
+     *
+     * @return day name
+     */
+    public String getName() {
+        return NAMES[day - 1];
+    }
+
     @Override
     public Week getWeek() {
         return getJulianDay().getWeek();
     }
 
     /**
-     * Validates a Hijri date.
+     * Gets the day that is {@code n} days away.
      *
-     * @param year  Hijri year
-     * @param month Hijri month
-     * @param day   Hijri day
-     * @throws IllegalArgumentException if the date is invalid
+     * @param n number of days to move
+     * @return target Hijri day
      */
-    public static void validate(int year, int month, int day) {
-        if (day < 1 || day > HijriMonth.fromYm(year, month).getDayCount()) {
-            throw new IllegalArgumentException(String.format("illegal hijri day: %d-%d-%d", year, month, day));
-        }
+    public HijriDay next(int n) {
+        return getSolarDay().next(n).getHijriDay();
+    }
+
+    /**
+     * Returns the display text of this day.
+     *
+     * @return display text
+     */
+    @Override
+    public String toString() {
+        return getHijriMonth() + getName();
     }
 
     /**
@@ -92,71 +107,12 @@ public class HijriDay extends AbstractDay {
     }
 
     /**
-     * Gets the localized day name.
-     *
-     * @return day name
-     */
-    public String getName() {
-        return NAMES[day - 1];
-    }
-
-    /**
-     * Returns the display text of this day.
-     *
-     * @return display text
-     */
-    @Override
-    public String toString() {
-        return getHijriMonth() + getName();
-    }
-
-    /**
-     * Gets the day that is {@code n} days away.
-     *
-     * @param n number of days to move
-     * @return target Hijri day
-     */
-    public HijriDay next(int n) {
-        return getSolarDay().next(n).getHijriDay();
-    }
-
-    /**
-     * Checks whether this day is before the target day.
-     *
-     * @param target target day
-     * @return {@code true} if this day is before target
-     */
-    public boolean isBefore(HijriDay target) {
-        return super.isBefore(target);
-    }
-
-    /**
-     * Checks whether this day is after the target day.
-     *
-     * @param target target day
-     * @return {@code true} if this day is after target
-     */
-    public boolean isAfter(HijriDay target) {
-        return super.isAfter(target);
-    }
-
-    /**
      * Gets this day's index within the year.
      *
      * @return index from 0
      */
     public int getIndexInYear() {
         return subtract(new HijriDay(year, 1, 1));
-    }
-
-    /**
-     * Calculates the day difference between this day and the target.
-     *
-     * @param target target day
-     * @return day difference
-     */
-    public int subtract(HijriDay target) {
-        return (int) getJulianDay().subtract(target.getJulianDay());
     }
 
     /**
@@ -177,6 +133,50 @@ public class HijriDay extends AbstractDay {
      */
     public SolarDay getSolarDay() {
         return SolarDay.fromYmd(622, 7, 16).next(subtract(HijriDay.fromYmd(1, 1, 1)));
+    }
+
+    /**
+     * Checks whether this day is after the target day.
+     *
+     * @param target target day
+     * @return {@code true} if this day is after target
+     */
+    public boolean isAfter(HijriDay target) {
+        return super.isAfter(target);
+    }
+
+    /**
+     * Checks whether this day is before the target day.
+     *
+     * @param target target day
+     * @return {@code true} if this day is before target
+     */
+    public boolean isBefore(HijriDay target) {
+        return super.isBefore(target);
+    }
+
+    /**
+     * Calculates the day difference between this day and the target.
+     *
+     * @param target target day
+     * @return day difference
+     */
+    public int subtract(HijriDay target) {
+        return (int) getJulianDay().subtract(target.getJulianDay());
+    }
+
+    /**
+     * Validates a Hijri date.
+     *
+     * @param year  Hijri year
+     * @param month Hijri month
+     * @param day   Hijri day
+     * @throws IllegalArgumentException if the date is invalid
+     */
+    public static void validate(int year, int month, int day) {
+        if (day < 1 || day > HijriMonth.fromYm(year, month).getDayCount()) {
+            throw new IllegalArgumentException(String.format("illegal hijri day: %d-%d-%d", year, month, day));
+        }
     }
 
 }

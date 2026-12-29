@@ -104,47 +104,6 @@ final class InboundEvaluator {
     }
 
     /**
-     * Checks whether any configured path rule requires service token verification.
-     *
-     * @return whether any inbound rule uses {@link Mode#REQUIRED}
-     */
-    boolean hasRequiredRules() {
-        return enabled() && policy.rules().stream().anyMatch(rule -> rule.mode() == Mode.REQUIRED);
-    }
-
-    /**
-     * Determines the path-level inbound requirement without looking at any credential.
-     *
-     * @param path  context-relative ingress path
-     * @param fixed fixed route requirement, or null for configurable paths
-     * @return path-level requirement before applying asset restrictions
-     */
-    Mode mode(String path, Mode fixed) {
-        return inboundMode(fixed, null, Rule.match(policy.rules(), null, null, path));
-    }
-
-    /**
-     * Combines the fixed boundary, the selected deployment rule and the asset restriction. A service path without a
-     * rule or fixed boundary requires a token by default.
-     *
-     * @param fixed     fixed route requirement
-     * @param assetMode resolved asset mode
-     * @param rule      effective path rule
-     * @return inbound verification requirement
-     */
-    private static Mode inboundMode(Mode fixed, Mode assetMode, Rule rule) {
-        if (fixed == null && rule == null) {
-            return Mode.REQUIRED;
-        }
-        Mode pathMode = rule == null ? Mode.OFF : rule.mode();
-        if (fixed == Mode.REQUIRED || assetMode == Mode.REQUIRED || pathMode == Mode.REQUIRED)
-            return Mode.REQUIRED;
-        if (fixed == Mode.OPTIONAL || assetMode == Mode.OPTIONAL || pathMode == Mode.OPTIONAL)
-            return Mode.OPTIONAL;
-        return Mode.OFF;
-    }
-
-    /**
      * Evaluates a downstream service request. An unmatched path requires a service token. Gateway ingress instead uses
      * the channel and the selected asset to determine caller requirements.
      *
@@ -236,6 +195,47 @@ final class InboundEvaluator {
             return new InboundDecision(Status.UNAVAILABLE, null);
         }
         return new InboundDecision(Status.REJECTED, null);
+    }
+
+    /**
+     * Checks whether any configured path rule requires service token verification.
+     *
+     * @return whether any inbound rule uses {@link Mode#REQUIRED}
+     */
+    boolean hasRequiredRules() {
+        return enabled() && policy.rules().stream().anyMatch(rule -> rule.mode() == Mode.REQUIRED);
+    }
+
+    /**
+     * Determines the path-level inbound requirement without looking at any credential.
+     *
+     * @param path  context-relative ingress path
+     * @param fixed fixed route requirement, or null for configurable paths
+     * @return path-level requirement before applying asset restrictions
+     */
+    Mode mode(String path, Mode fixed) {
+        return inboundMode(fixed, null, Rule.match(policy.rules(), null, null, path));
+    }
+
+    /**
+     * Combines the fixed boundary, the selected deployment rule and the asset restriction. A service path without a
+     * rule or fixed boundary requires a token by default.
+     *
+     * @param fixed     fixed route requirement
+     * @param assetMode resolved asset mode
+     * @param rule      effective path rule
+     * @return inbound verification requirement
+     */
+    private static Mode inboundMode(Mode fixed, Mode assetMode, Rule rule) {
+        if (fixed == null && rule == null) {
+            return Mode.REQUIRED;
+        }
+        Mode pathMode = rule == null ? Mode.OFF : rule.mode();
+        if (fixed == Mode.REQUIRED || assetMode == Mode.REQUIRED || pathMode == Mode.REQUIRED)
+            return Mode.REQUIRED;
+        if (fixed == Mode.OPTIONAL || assetMode == Mode.OPTIONAL || pathMode == Mode.OPTIONAL)
+            return Mode.OPTIONAL;
+        return Mode.OFF;
     }
 
     /**

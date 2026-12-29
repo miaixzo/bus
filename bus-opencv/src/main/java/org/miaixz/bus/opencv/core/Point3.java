@@ -89,29 +89,23 @@ public class Point3 {
     }
 
     /**
-     * Updates this object from the supplied values.
-     *
-     * @param vals coordinates in the order x, y, z; null or missing entries are interpreted as zero
-     */
-    public void set(double[] vals) {
-        if (vals != null) {
-            x = vals.length > 0 ? vals[0] : 0;
-            y = vals.length > 1 ? vals[1] : 0;
-            z = vals.length > 2 ? vals[2] : 0;
-        } else {
-            x = 0;
-            y = 0;
-            z = 0;
-        }
-    }
-
-    /**
      * Returns an independent value copy of this object.
      *
      * @return an independent {@code Point3} value with copies of this object's components
      */
     public Point3 clone() {
         return new Point3(x, y, z);
+    }
+
+    /**
+     * Computes the cross product with the supplied vector.
+     *
+     * @param p point supplying the other vector's coordinates
+     * @return the three-dimensional cross-product vector
+     * @throws NullPointerException if p is null
+     */
+    public Point3 cross(Point3 p) {
+        return new Point3(y * p.z - z * p.y, z * p.x - x * p.z, x * p.y - y * p.x);
     }
 
     /**
@@ -126,14 +120,19 @@ public class Point3 {
     }
 
     /**
-     * Computes the cross product with the supplied vector.
+     * Compares this value with another object for value equality.
      *
-     * @param p point supplying the other vector's coordinates
-     * @return the three-dimensional cross-product vector
-     * @throws NullPointerException if p is null
+     * @param obj object to compare, including null or a different Java type
+     * @return true if the objects have equal values; false otherwise
      */
-    public Point3 cross(Point3 p) {
-        return new Point3(y * p.z - z * p.y, z * p.x - x * p.z, x * p.y - y * p.x);
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj)
+            return true;
+        if (!(obj instanceof Point3))
+            return false;
+        Point3 it = (Point3) obj;
+        return x == it.x && y == it.y && z == it.z;
     }
 
     /**
@@ -156,19 +155,20 @@ public class Point3 {
     }
 
     /**
-     * Compares this value with another object for value equality.
+     * Updates this object from the supplied values.
      *
-     * @param obj object to compare, including null or a different Java type
-     * @return true if the objects have equal values; false otherwise
+     * @param vals coordinates in the order x, y, z; null or missing entries are interpreted as zero
      */
-    @Override
-    public boolean equals(Object obj) {
-        if (this == obj)
-            return true;
-        if (!(obj instanceof Point3))
-            return false;
-        Point3 it = (Point3) obj;
-        return x == it.x && y == it.y && z == it.z;
+    public void set(double[] vals) {
+        if (vals != null) {
+            x = vals.length > 0 ? vals[0] : 0;
+            y = vals.length > 1 ? vals[1] : 0;
+            z = vals.length > 2 ? vals[2] : 0;
+        } else {
+            x = 0;
+            y = 0;
+            z = 0;
+        }
     }
 
     /**

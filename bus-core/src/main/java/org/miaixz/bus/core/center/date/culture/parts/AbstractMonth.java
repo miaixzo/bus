@@ -40,27 +40,6 @@ public abstract class AbstractMonth extends MonthParts {
     }
 
     /**
-     * Gets the week count in this month.
-     *
-     * @param start the starting weekday, 1-6 for Monday-Saturday and 0 for Sunday
-     * @return the week count
-     */
-    public int getWeekCount(final int start) {
-        return (indexOf(getFirstDay().getWeek().getIndex() - start, 7) + getDayCount() + 6) / 7;
-    }
-
-    /**
-     * Builds the days of this month from one-based day numbers.
-     *
-     * @param factory the day factory
-     * @param <T>     the day type
-     * @return the generated days
-     */
-    protected <T> List<T> buildDays(IntFunction<T> factory) {
-        return buildList(getDayCount(), i -> factory.apply(i + 1));
-    }
-
-    /**
      * Returns the {@code AbstractMonth} that is the given number of steps from this one.
      *
      * @param n the number of steps
@@ -68,6 +47,25 @@ public abstract class AbstractMonth extends MonthParts {
      */
     @Override
     public abstract AbstractMonth next(int n);
+
+    /**
+     * Returns a string representation of this {@code AbstractMonth}.
+     *
+     * @return a string representation of this {@code AbstractMonth}
+     */
+    @Override
+    public String toString() {
+        return getAbstractYear() + getName();
+    }
+
+    /**
+     * Gets the abstract year.
+     *
+     * @return the abstract year
+     */
+    public AbstractYear getAbstractYear() {
+        throw new UnsupportedOperationException();
+    }
 
     /**
      * Gets the day count.
@@ -97,22 +95,24 @@ public abstract class AbstractMonth extends MonthParts {
     }
 
     /**
-     * Gets the abstract year.
+     * Gets the week count in this month.
      *
-     * @return the abstract year
+     * @param start the starting weekday, 1-6 for Monday-Saturday and 0 for Sunday
+     * @return the week count
      */
-    public AbstractYear getAbstractYear() {
-        throw new UnsupportedOperationException();
+    public int getWeekCount(final int start) {
+        return (indexOf(getFirstDay().getWeek().getIndex() - start, 7) + getDayCount() + 6) / 7;
     }
 
     /**
-     * Returns a string representation of this {@code AbstractMonth}.
+     * Builds the days of this month from one-based day numbers.
      *
-     * @return a string representation of this {@code AbstractMonth}
+     * @param factory the day factory
+     * @param <T>     the day type
+     * @return the generated days
      */
-    @Override
-    public String toString() {
-        return getAbstractYear() + getName();
+    protected <T> List<T> buildDays(IntFunction<T> factory) {
+        return buildList(getDayCount(), i -> factory.apply(i + 1));
     }
 
 }

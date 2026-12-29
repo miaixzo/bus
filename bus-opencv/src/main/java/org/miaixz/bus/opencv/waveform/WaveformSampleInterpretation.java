@@ -98,12 +98,12 @@ public enum WaveformSampleInterpretation {
     }
 
     /**
-     * Indicates whether encoded sample values are signed integers.
+     * Returns the storage width of one channel sample in bytes.
      *
-     * @return true for signed representations; false for unsigned representations
+     * @return allocated bytes per sample: 1, 2 or 4
      */
-    public boolean isSigned() {
-        return signed;
+    public int bytesPerSample() {
+        return bitsAllocated / 8;
     }
 
     /**
@@ -113,15 +113,6 @@ public enum WaveformSampleInterpretation {
      */
     public int cvType() {
         return cvType;
-    }
-
-    /**
-     * Returns the storage width of one channel sample in bytes.
-     *
-     * @return allocated bytes per sample: 1, 2 or 4
-     */
-    public int bytesPerSample() {
-        return bitsAllocated / 8;
     }
 
     /**
@@ -143,6 +134,15 @@ public enum WaveformSampleInterpretation {
             }
         }
         throw new IllegalArgumentException("Unsupported Waveform Sample Interpretation: " + definedTerm);
+    }
+
+    /**
+     * Indicates whether encoded sample values are signed integers.
+     *
+     * @return true for signed representations; false for unsigned representations
+     */
+    public boolean isSigned() {
+        return signed;
     }
 
 }

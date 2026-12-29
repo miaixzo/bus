@@ -60,6 +60,16 @@ public abstract class AbstractSoundCard implements SoundCard {
     }
 
     /**
+     * Returns the codec.
+     *
+     * @return the get codec result
+     */
+    @Override
+    public String getCodec() {
+        return this.codec;
+    }
+
+    /**
      * Returns the driver version.
      *
      * @return the get driver version result
@@ -77,16 +87,6 @@ public abstract class AbstractSoundCard implements SoundCard {
     @Override
     public String getName() {
         return this.name;
-    }
-
-    /**
-     * Returns the codec.
-     *
-     * @return the get codec result
-     */
-    @Override
-    public String getCodec() {
-        return this.codec;
     }
 
     /**

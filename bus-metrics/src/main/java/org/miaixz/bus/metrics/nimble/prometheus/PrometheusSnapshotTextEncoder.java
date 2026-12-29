@@ -43,6 +43,22 @@ public final class PrometheusSnapshotTextEncoder {
     }
 
     /**
+     * Encodes registry snapshots using stable family, point, and label ordering.
+     *
+     * @param snapshots Prometheus model snapshots
+     * @return text exposition
+     */
+    public String encode(MetricSnapshots snapshots) {
+        List<MetricSnapshot> families = snapshots.stream()
+                .sorted(Comparator.comparing(value -> value.getMetadata().getPrometheusName())).toList();
+        StringBuilder output = new StringBuilder();
+        for (MetricSnapshot family : families) {
+            appendFamily(output, family);
+        }
+        return output.toString();
+    }
+
+    /**
      * Appends metadata and samples for one Prometheus model family.
      *
      * @param output destination buffer
@@ -131,38 +147,6 @@ public final class PrometheusSnapshotTextEncoder {
     }
 
     /**
-     * Appends ordered summary quantiles, sum, and count.
-     *
-     * @param output destination buffer
-     * @param name   exported family name
-     * @param point  summary point
-     */
-    private static void appendSummary(
-            StringBuilder output,
-            String name,
-            SummarySnapshot.SummaryDataPointSnapshot point) {
-        List<Quantile> quantiles = new ArrayList<>();
-        point.getQuantiles().forEach(quantiles::add);
-        quantiles.sort(Comparator.comparingDouble(Quantile::getQuantile));
-        for (Quantile quantile : quantiles) {
-            appendSample(
-                    output,
-                    name,
-                    point.getLabels(),
-                    "quantile=\"" + NativePrometheusTextEncoder.formatDouble(quantile.getQuantile())
-                            + Symbol.DOUBLE_QUOTES,
-                    NativePrometheusTextEncoder.formatDouble(quantile.getValue()));
-        }
-        appendSample(
-                output,
-                name + "_sum",
-                point.getLabels(),
-                null,
-                NativePrometheusTextEncoder.formatDouble(point.getSum()));
-        appendSample(output, name + "_count", point.getLabels(), null, Long.toString(point.getCount()));
-    }
-
-    /**
      * Appends one sample with stable label ordering.
      *
      * @param output     destination buffer
@@ -207,6 +191,38 @@ public final class PrometheusSnapshotTextEncoder {
     }
 
     /**
+     * Appends ordered summary quantiles, sum, and count.
+     *
+     * @param output destination buffer
+     * @param name   exported family name
+     * @param point  summary point
+     */
+    private static void appendSummary(
+            StringBuilder output,
+            String name,
+            SummarySnapshot.SummaryDataPointSnapshot point) {
+        List<Quantile> quantiles = new ArrayList<>();
+        point.getQuantiles().forEach(quantiles::add);
+        quantiles.sort(Comparator.comparingDouble(Quantile::getQuantile));
+        for (Quantile quantile : quantiles) {
+            appendSample(
+                    output,
+                    name,
+                    point.getLabels(),
+                    "quantile=\"" + NativePrometheusTextEncoder.formatDouble(quantile.getQuantile())
+                            + Symbol.DOUBLE_QUOTES,
+                    NativePrometheusTextEncoder.formatDouble(quantile.getValue()));
+        }
+        appendSample(
+                output,
+                name + "_sum",
+                point.getLabels(),
+                null,
+                NativePrometheusTextEncoder.formatDouble(point.getSum()));
+        appendSample(output, name + "_count", point.getLabels(), null, Long.toString(point.getCount()));
+    }
+
+    /**
      * Sorts data points by their stable label representation.
      *
      * @param points points to order
@@ -243,22 +259,6 @@ public final class PrometheusSnapshotTextEncoder {
             return "stateset";
         }
         throw new IllegalArgumentException("Unsupported Prometheus snapshot type: " + snapshot.getClass().getName());
-    }
-
-    /**
-     * Encodes registry snapshots using stable family, point, and label ordering.
-     *
-     * @param snapshots Prometheus model snapshots
-     * @return text exposition
-     */
-    public String encode(MetricSnapshots snapshots) {
-        List<MetricSnapshot> families = snapshots.stream()
-                .sorted(Comparator.comparing(value -> value.getMetadata().getPrometheusName())).toList();
-        StringBuilder output = new StringBuilder();
-        for (MetricSnapshot family : families) {
-            appendFamily(output, family);
-        }
-        return output.toString();
     }
 
 }

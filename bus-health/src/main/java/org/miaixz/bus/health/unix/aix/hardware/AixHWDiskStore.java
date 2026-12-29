@@ -58,17 +58,6 @@ public class AixHWDiskStore extends AbstractHWDiskStore {
     private static final DiskInfoCache<DiskInfo> DISK_INFO = new DiskInfoCache<>(DiskInfo::complete);
 
     /**
-     * Static details for a disk.
-     *
-     * @param model      the device model
-     * @param serial     the device serial
-     * @param partitions the device partitions
-     * @param complete   whether the device details could be read
-     */
-    private record DiskInfo(String model, String serial, List<HWPartition> partitions, boolean complete) {
-    }
-
-    /**
      * The diskStats value.
      */
     private final SupplierX<List<DiskRow>> diskStats;
@@ -141,6 +130,124 @@ public class AixHWDiskStore extends AbstractHWDiskStore {
     }
 
     /**
+     * Returns the current queue length.
+     *
+     * @return the get current queue length result
+     */
+    @Override
+    public synchronized long getCurrentQueueLength() {
+        return currentQueueLength;
+    }
+
+    /**
+     * Returns the partitions.
+     *
+     * @return the get partitions result
+     */
+    @Override
+    public List<HWPartition> getPartitions() {
+        return this.partitionList;
+    }
+
+    /**
+     * Returns the read bytes.
+     *
+     * @return the get read bytes result
+     */
+    @Override
+    public synchronized long getReadBytes() {
+        return readBytes;
+    }
+
+    /**
+     * Returns the reads.
+     *
+     * @return the get reads result
+     */
+    @Override
+    public synchronized long getReads() {
+        return reads;
+    }
+
+    /**
+     * Returns the time stamp.
+     *
+     * @return the get time stamp result
+     */
+    @Override
+    public synchronized long getTimeStamp() {
+        return timeStamp;
+    }
+
+    /**
+     * Returns the transfer time.
+     *
+     * @return the get transfer time result
+     */
+    @Override
+    public synchronized long getTransferTime() {
+        return transferTime;
+    }
+
+    /**
+     * Returns the write bytes.
+     *
+     * @return the get write bytes result
+     */
+    @Override
+    public synchronized long getWriteBytes() {
+        return writeBytes;
+    }
+
+    /**
+     * Returns the writes.
+     *
+     * @return the get writes result
+     */
+    @Override
+    public synchronized long getWrites() {
+        return writes;
+    }
+
+    /**
+     * Updates the attributes.
+     *
+     * @return the update attributes result
+     */
+    @Override
+    public synchronized boolean updateAttributes() {
+        long now = System.currentTimeMillis();
+        for (DiskRow stat : diskStats.get()) {
+            String name = stat.name();
+            if (name.equals(this.getName())) {
+                // we only have total transfers so estimate read/write ratio from blocks
+                long blks = stat.rblks() + stat.wblks();
+                if (blks == 0L) {
+                    this.reads = stat.xfers();
+                    this.writes = 0L;
+                } else {
+                    long approximateReads = Math.round(stat.xfers() * stat.rblks() / (double) blks);
+                    long approximateWrites = stat.xfers() - approximateReads;
+                    // Enforce monotonic increase
+                    if (approximateReads > this.reads) {
+                        this.reads = approximateReads;
+                    }
+                    if (approximateWrites > this.writes) {
+                        this.writes = approximateWrites;
+                    }
+                }
+                this.readBytes = stat.rblks() * stat.bsize();
+                this.writeBytes = stat.wblks() * stat.bsize();
+                this.currentQueueLength = stat.qdepth();
+                this.transferTime = stat.time();
+                this.timeStamp = now;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Gets the disks on this machine
      *
      * @param diskStats Memoized supplier of disk statistics
@@ -174,32 +281,6 @@ public class AixHWDiskStore extends AbstractHWDiskStore {
                 Comparator.comparingInt(
                         s -> s.getPartitions().isEmpty() ? Integer.MAX_VALUE : s.getPartitions().get(0).getMajor()))
                 .collect(Collectors.toList());
-    }
-
-    /**
-     * Reads slow disk details once for this set of devices.
-     *
-     * @param disks the current native disk list
-     * @return static disk details, keyed by name
-     */
-    private static Map<String, DiskInfo> queryDiskInfo(List<DiskRow> disks) {
-        Map<String, DiskInfo> result = new LinkedHashMap<>();
-        if (disks.isEmpty()) {
-            return result;
-        }
-        Map<String, Pair<Integer, Integer>> numbers = Ls.queryDeviceMajorMinor();
-        for (DiskRow disk : disks) {
-            String name = disk.name();
-            List<String> lines = Lscfg.queryDevice(name);
-            Pair<String, String> identity = Lscfg.parseModelSerial(lines, name);
-            String model = identity.getLeft() == null ? disk.description() : identity.getLeft();
-            String serial = identity.getRight() == null ? Normal.UNKNOWN : identity.getRight();
-            result.put(
-                    name,
-                    new DiskInfo(model.isEmpty() ? Normal.UNKNOWN : model, serial,
-                            Lspv.queryLogicalVolumes(name, numbers), !lines.isEmpty()));
-        }
-        return result;
     }
 
     /**
@@ -242,121 +323,40 @@ public class AixHWDiskStore extends AbstractHWDiskStore {
     }
 
     /**
-     * Returns the reads.
+     * Reads slow disk details once for this set of devices.
      *
-     * @return the get reads result
+     * @param disks the current native disk list
+     * @return static disk details, keyed by name
      */
-    @Override
-    public synchronized long getReads() {
-        return reads;
-    }
-
-    /**
-     * Returns the read bytes.
-     *
-     * @return the get read bytes result
-     */
-    @Override
-    public synchronized long getReadBytes() {
-        return readBytes;
-    }
-
-    /**
-     * Returns the writes.
-     *
-     * @return the get writes result
-     */
-    @Override
-    public synchronized long getWrites() {
-        return writes;
-    }
-
-    /**
-     * Returns the write bytes.
-     *
-     * @return the get write bytes result
-     */
-    @Override
-    public synchronized long getWriteBytes() {
-        return writeBytes;
-    }
-
-    /**
-     * Returns the current queue length.
-     *
-     * @return the get current queue length result
-     */
-    @Override
-    public synchronized long getCurrentQueueLength() {
-        return currentQueueLength;
-    }
-
-    /**
-     * Returns the transfer time.
-     *
-     * @return the get transfer time result
-     */
-    @Override
-    public synchronized long getTransferTime() {
-        return transferTime;
-    }
-
-    /**
-     * Returns the time stamp.
-     *
-     * @return the get time stamp result
-     */
-    @Override
-    public synchronized long getTimeStamp() {
-        return timeStamp;
-    }
-
-    /**
-     * Returns the partitions.
-     *
-     * @return the get partitions result
-     */
-    @Override
-    public List<HWPartition> getPartitions() {
-        return this.partitionList;
-    }
-
-    /**
-     * Updates the attributes.
-     *
-     * @return the update attributes result
-     */
-    @Override
-    public synchronized boolean updateAttributes() {
-        long now = System.currentTimeMillis();
-        for (DiskRow stat : diskStats.get()) {
-            String name = stat.name();
-            if (name.equals(this.getName())) {
-                // we only have total transfers so estimate read/write ratio from blocks
-                long blks = stat.rblks() + stat.wblks();
-                if (blks == 0L) {
-                    this.reads = stat.xfers();
-                    this.writes = 0L;
-                } else {
-                    long approximateReads = Math.round(stat.xfers() * stat.rblks() / (double) blks);
-                    long approximateWrites = stat.xfers() - approximateReads;
-                    // Enforce monotonic increase
-                    if (approximateReads > this.reads) {
-                        this.reads = approximateReads;
-                    }
-                    if (approximateWrites > this.writes) {
-                        this.writes = approximateWrites;
-                    }
-                }
-                this.readBytes = stat.rblks() * stat.bsize();
-                this.writeBytes = stat.wblks() * stat.bsize();
-                this.currentQueueLength = stat.qdepth();
-                this.transferTime = stat.time();
-                this.timeStamp = now;
-                return true;
-            }
+    private static Map<String, DiskInfo> queryDiskInfo(List<DiskRow> disks) {
+        Map<String, DiskInfo> result = new LinkedHashMap<>();
+        if (disks.isEmpty()) {
+            return result;
         }
-        return false;
+        Map<String, Pair<Integer, Integer>> numbers = Ls.queryDeviceMajorMinor();
+        for (DiskRow disk : disks) {
+            String name = disk.name();
+            List<String> lines = Lscfg.queryDevice(name);
+            Pair<String, String> identity = Lscfg.parseModelSerial(lines, name);
+            String model = identity.getLeft() == null ? disk.description() : identity.getLeft();
+            String serial = identity.getRight() == null ? Normal.UNKNOWN : identity.getRight();
+            result.put(
+                    name,
+                    new DiskInfo(model.isEmpty() ? Normal.UNKNOWN : model, serial,
+                            Lspv.queryLogicalVolumes(name, numbers), !lines.isEmpty()));
+        }
+        return result;
+    }
+
+    /**
+     * Static details for a disk.
+     *
+     * @param model      the device model
+     * @param serial     the device serial
+     * @param partitions the device partitions
+     * @param complete   whether the device details could be read
+     */
+    private record DiskInfo(String model, String serial, List<HWPartition> partitions, boolean complete) {
     }
 
 }

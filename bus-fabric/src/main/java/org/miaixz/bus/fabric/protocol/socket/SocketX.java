@@ -91,6 +91,15 @@ public class SocketX {
     }
 
     /**
+     * Returns the target address.
+     *
+     * @return immutable target address
+     */
+    public Address address() {
+        return spec.address();
+    }
+
+    /**
      * Creates a socket builder.
      *
      * @param context shared context
@@ -101,26 +110,132 @@ public class SocketX {
     }
 
     /**
-     * Validates required references.
+     * Creates a single-use call for this exchange.
      *
-     * @param value reference to validate
-     * @param name  field name included in the validation failure
-     * @param <T>   reference type
-     * @return validated non-null reference
+     * @return new single-use call that opens this exchange
      */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    public Call<SocketSession> call() {
+        return SocketCall.create(
+                spec.context().reactor().dispatcher(),
+                callback,
+                spec.observer(),
+                spec.timeout(),
+                cancellation -> Mediator.execute(Type.SOCKET, cancellation, runner::open),
+                dispatchKey());
     }
 
     /**
-     * Resolves the complete Socket-specific or generic TLS policy.
+     * Connects this exchange synchronously.
      *
-     * @param context shared context
-     * @return configured or shared default TLS policy
+     * @return connected socket session
      */
-    private static TlsPolicy tlsPolicy(final Context context) {
-        final TlsPolicy configured = context.options().get(SocketOptions.TLS_POLICY);
-        return configured == null ? TlsPolicy.resolve(context.options()) : configured;
+    public SocketSession connect() {
+        return execute();
+    }
+
+    /**
+     * Builds a stable dispatch key for asynchronous opens.
+     *
+     * @return dispatch key
+     */
+    public String dispatchKey() {
+        return spec.address().scheme() + Symbol.COLON + Symbol.SLASH + Symbol.SLASH + spec.address().host()
+                + Symbol.C_COLON + spec.address().port();
+    }
+
+    /**
+     * Enqueues this exchange asynchronously.
+     *
+     * @return enqueued call for this exchange
+     */
+    public Call<SocketSession> enqueue() {
+        return call().enqueue();
+    }
+
+    /**
+     * Executes this exchange synchronously.
+     *
+     * @return socket session produced by synchronous execution
+     */
+    public SocketSession execute() {
+        return open();
+    }
+
+    /**
+     * Returns request headers.
+     *
+     * @return immutable headers sent when the socket is opened
+     */
+    public Headers headers() {
+        return spec.headers();
+    }
+
+    /**
+     * Returns socket execution path.
+     *
+     * @return execution itinerary containing the socket protocol and target address
+     */
+    public Itinerary itinerary() {
+        return Itinerary.of(protocol(), address());
+    }
+
+    /**
+     * Creates a protocol-neutral message from this socket exchange and payload.
+     *
+     * @param payload payload to attach to the protocol-neutral message
+     * @return message representing this exchange and the supplied payload
+     */
+    public Message message(final Payload payload) {
+        return Message.of(protocol(), address(), headers(), payload, null);
+    }
+
+    /**
+     * Opens a socket session.
+     *
+     * @return opened socket session
+     */
+    public SocketSession open() {
+        return call().execute();
+    }
+
+    /**
+     * Returns socket tuning options.
+     *
+     * @return socket tuning options captured by this exchange
+     */
+    public SocketOptions options() {
+        return spec.socketOptions();
+    }
+
+    /**
+     * Returns the socket protocol.
+     *
+     * @return transport protocol derived from the target address
+     */
+    public Protocol protocol() {
+        return spec.address().protocol();
+    }
+
+    /**
+     * Returns timeout policy.
+     *
+     * @return timeout policy captured by this exchange
+     */
+    public Timeout timeout() {
+        return spec.timeout();
+    }
+
+    /**
+     * Returns whether a context options map contains socket-specific keys.
+     *
+     * @param options context option snapshot to inspect
+     * @return true when socket-specific keys exist
+     */
+    private static boolean hasSocketOptions(final Options options) {
+        return options.contains(OPTION_SOCKET_READ_BUFFER_SIZE) || options.contains(OPTION_SOCKET_WRITE_CHUNK_SIZE)
+                || options.contains(OPTION_SOCKET_WRITE_CHUNK_COUNT) || options.contains(OPTION_SOCKET_IO_THREADS)
+                || options.contains(OPTION_SOCKET_OPTIONS) || options.contains(OPTION_SOCKET_RETAIN_READ_BUFFER)
+                || options.contains(OPTION_SOCKET_IDLE_TIMEOUT);
     }
 
     /**
@@ -149,6 +264,18 @@ public class SocketX {
     }
 
     /**
+     * Validates required references.
+     *
+     * @param value reference to validate
+     * @param name  field name included in the validation failure
+     * @param <T>   reference type
+     * @return validated non-null reference
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    }
+
+    /**
      * Builds a socket URI from transport parts.
      *
      * @param scheme supported socket transport scheme
@@ -171,6 +298,17 @@ public class SocketX {
     }
 
     /**
+     * Resolves the complete Socket-specific or generic TLS policy.
+     *
+     * @param context shared context
+     * @return configured or shared default TLS policy
+     */
+    private static TlsPolicy tlsPolicy(final Context context) {
+        final TlsPolicy configured = context.options().get(SocketOptions.TLS_POLICY);
+        return configured == null ? TlsPolicy.resolve(context.options()) : configured;
+    }
+
+    /**
      * Validates a duration.
      *
      * @param value timeout duration to validate
@@ -181,144 +319,6 @@ public class SocketX {
                 .notNull(value, () -> new ValidateException("Timeout must be non-null and non-negative"));
         Assert.isTrue(!checked.isNegative(), () -> new ValidateException("Timeout must be non-null and non-negative"));
         return checked;
-    }
-
-    /**
-     * Returns whether a context options map contains socket-specific keys.
-     *
-     * @param options context option snapshot to inspect
-     * @return true when socket-specific keys exist
-     */
-    private static boolean hasSocketOptions(final Options options) {
-        return options.contains(OPTION_SOCKET_READ_BUFFER_SIZE) || options.contains(OPTION_SOCKET_WRITE_CHUNK_SIZE)
-                || options.contains(OPTION_SOCKET_WRITE_CHUNK_COUNT) || options.contains(OPTION_SOCKET_IO_THREADS)
-                || options.contains(OPTION_SOCKET_OPTIONS) || options.contains(OPTION_SOCKET_RETAIN_READ_BUFFER)
-                || options.contains(OPTION_SOCKET_IDLE_TIMEOUT);
-    }
-
-    /**
-     * Returns the socket protocol.
-     *
-     * @return transport protocol derived from the target address
-     */
-    public Protocol protocol() {
-        return spec.address().protocol();
-    }
-
-    /**
-     * Returns the target address.
-     *
-     * @return immutable target address
-     */
-    public Address address() {
-        return spec.address();
-    }
-
-    /**
-     * Returns socket execution path.
-     *
-     * @return execution itinerary containing the socket protocol and target address
-     */
-    public Itinerary itinerary() {
-        return Itinerary.of(protocol(), address());
-    }
-
-    /**
-     * Returns request headers.
-     *
-     * @return immutable headers sent when the socket is opened
-     */
-    public Headers headers() {
-        return spec.headers();
-    }
-
-    /**
-     * Returns timeout policy.
-     *
-     * @return timeout policy captured by this exchange
-     */
-    public Timeout timeout() {
-        return spec.timeout();
-    }
-
-    /**
-     * Returns socket tuning options.
-     *
-     * @return socket tuning options captured by this exchange
-     */
-    public SocketOptions options() {
-        return spec.socketOptions();
-    }
-
-    /**
-     * Creates a protocol-neutral message from this socket exchange and payload.
-     *
-     * @param payload payload to attach to the protocol-neutral message
-     * @return message representing this exchange and the supplied payload
-     */
-    public Message message(final Payload payload) {
-        return Message.of(protocol(), address(), headers(), payload, null);
-    }
-
-    /**
-     * Opens a socket session.
-     *
-     * @return opened socket session
-     */
-    public SocketSession open() {
-        return call().execute();
-    }
-
-    /**
-     * Executes this exchange synchronously.
-     *
-     * @return socket session produced by synchronous execution
-     */
-    public SocketSession execute() {
-        return open();
-    }
-
-    /**
-     * Connects this exchange synchronously.
-     *
-     * @return connected socket session
-     */
-    public SocketSession connect() {
-        return execute();
-    }
-
-    /**
-     * Creates a single-use call for this exchange.
-     *
-     * @return new single-use call that opens this exchange
-     */
-    public Call<SocketSession> call() {
-        return SocketCall.create(
-                spec.context().reactor().dispatcher(),
-                callback,
-                spec.observer(),
-                spec.timeout(),
-                cancellation -> Mediator.execute(Type.SOCKET, cancellation, runner::open),
-                dispatchKey());
-    }
-
-    /**
-     * Enqueues this exchange asynchronously.
-     *
-     * @return enqueued call for this exchange
-     */
-    public Call<SocketSession> enqueue() {
-        return call().enqueue();
-    }
-
-    /**
-     * Builds a stable dispatch key for asynchronous opens.
-     *
-     * @return dispatch key
-     */
-    public String dispatchKey() {
-        return spec.address().scheme() + Symbol.COLON + Symbol.SLASH + Symbol.SLASH + spec.address().host()
-                + Symbol.C_COLON + spec.address().port();
     }
 
     /**
@@ -445,68 +445,169 @@ public class SocketX {
         }
 
         /**
-         * Sets target.
+         * Installs the client destination policy enforced during DNS resolution and connection establishment.
          *
-         * @param url raw socket target URL
+         * @param addressPolicy non-null immutable address policy
          * @return this builder
          */
-        public Builder to(final String url) {
-            this.uri = parseTarget(url);
+        public Builder addressPolicy(final AddressPolicy addressPolicy) {
+            this.addressPolicy = require(addressPolicy, "Address policy");
             return this;
         }
 
         /**
-         * Sets target URL.
+         * Builds an exchange.
          *
-         * @param url raw socket target URL forwarded to {@link #to(String)}
-         * @return this builder
+         * @return immutable socket exchange built from the current configuration
          */
-        public Builder url(final String url) {
-            return to(url);
+        public SocketX build() {
+            if (uri == null) {
+                throw new ValidateException("Socket target must be set");
+            }
+            return new SocketX(this);
         }
 
         /**
-         * Sets a TCP target.
+         * Creates a call for a built exchange.
          *
-         * @param host remote TCP host name or IP address
-         * @param port remote TCP port
-         * @return this builder
+         * @return new single-use call for the built exchange
          */
-        public Builder tcp(final String host, final int port) {
-            return to(target(Protocol.TCP.name, host, port));
+        public Call<SocketSession> call() {
+            return build().call();
         }
 
         /**
-         * Sets a TLS-over-TCP target.
+         * Sets callback.
          *
-         * @param host remote TLS host name or IP address
-         * @param port remote TLS port
+         * @param callback callback notified when asynchronous opening succeeds or fails
          * @return this builder
          */
-        public Builder tls(final String host, final int port) {
-            return to(target(Protocol.TLS.name, host, port));
+        public Builder callback(final Callback<SocketSession> callback) {
+            this.callback = callback;
+            return this;
         }
 
         /**
-         * Sets a UDP target.
+         * Registers a channel message handler.
          *
-         * @param host remote UDP host name or IP address
-         * @param port remote UDP port
+         * @param channel channel identifier selected by the demultiplexer
+         * @param handler handler invoked for messages on the channel
          * @return this builder
          */
-        public Builder udp(final String host, final int port) {
-            return to(target(Protocol.UDP.name, host, port));
+        public Builder channel(final String channel, final Handler handler) {
+            demuxer().channel(channel, handler);
+            return this;
         }
 
         /**
-         * Sets a KCP target.
+         * Sets the header used for channel lookup.
          *
-         * @param host remote KCP host name or IP address
-         * @param port remote KCP port
+         * @param name header name
          * @return this builder
          */
-        public Builder kcp(final String host, final int port) {
-            return to(target(SOCKET_X_KCP_SCHEME, host, port));
+        public Builder channelHeader(final String name) {
+            demuxer().header(name);
+            return this;
+        }
+
+        /**
+         * Connects a built exchange.
+         *
+         * @return connected socket session
+         */
+        public SocketSession connect() {
+            return open();
+        }
+
+        /**
+         * Uses a delimiter-based frame codec.
+         *
+         * @param delimiter frame delimiter
+         * @return this builder
+         */
+        public Builder delimiterFrame(final byte[] delimiter) {
+            return frame(LineCodec.of(delimiter));
+        }
+
+        /**
+         * Forces a direct connection and bypasses every configured selector.
+         *
+         * @return this builder
+         */
+        public Builder directProxy() {
+            return proxy(ProxyPlan.direct());
+        }
+
+        /**
+         * Enqueues a built exchange asynchronously.
+         *
+         * @return enqueued call for the built exchange
+         */
+        public Call<SocketSession> enqueue() {
+            return build().enqueue();
+        }
+
+        /**
+         * Executes a built exchange.
+         *
+         * @return socket session produced by synchronous execution
+         */
+        public SocketSession execute() {
+            return build().execute();
+        }
+
+        /**
+         * Sets fallback message handler for unmatched channels.
+         *
+         * @param handler fallback handler
+         * @return this builder
+         */
+        public Builder fallback(final Handler handler) {
+            demuxer().fallback(handler);
+            return this;
+        }
+
+        /**
+         * Sets message filter.
+         *
+         * @param filter filter applied to socket messages
+         * @return this builder
+         */
+        public Builder filter(final Filter filter) {
+            this.filter = filter;
+            return this;
+        }
+
+        /**
+         * Uses a fixed-length frame codec.
+         *
+         * @param length frame length
+         * @return this builder
+         */
+        public Builder fixedFrame(final int length) {
+            return frame(FrameCodec.length(length));
+        }
+
+        /**
+         * Sets frame codec.
+         *
+         * @param codec codec used to delimit inbound and outbound messages
+         * @return this builder
+         */
+        public Builder frame(final FrameCodec codec) {
+            this.frameCodec = require(codec, "Frame codec");
+            return this;
+        }
+
+        /**
+         * Sets guard.
+         *
+         * @param guard rule evaluated for socket messages
+         * @return this builder
+         */
+        public Builder guard(final GuardRule guard) {
+            this.guard = guard;
+            return this;
         }
 
         /**
@@ -533,109 +634,13 @@ public class SocketX {
         }
 
         /**
-         * Sets timeout.
+         * Routes the stream through an HTTP CONNECT proxy.
          *
-         * @param timeout non-negative duration assigned to every timeout phase
+         * @param proxy plain HTTP proxy address used for TCP and TLS streams
          * @return this builder
          */
-        public Builder timeout(final Duration timeout) {
-            this.timeout = Timeout.of(timeout);
-            return this;
-        }
-
-        /**
-         * Sets timeout policy.
-         *
-         * @param timeout complete timeout policy for socket operations
-         * @return this builder
-         */
-        public Builder timeout(final Timeout timeout) {
-            this.timeout = require(timeout, "Timeout");
-            return this;
-        }
-
-        /**
-         * Installs the client destination policy enforced during DNS resolution and connection establishment.
-         *
-         * @param addressPolicy non-null immutable address policy
-         * @return this builder
-         */
-        public Builder addressPolicy(final AddressPolicy addressPolicy) {
-            this.addressPolicy = require(addressPolicy, "Address policy");
-            return this;
-        }
-
-        /**
-         * Sets all socket tuning options.
-         *
-         * @param options socket options
-         * @return this builder
-         */
-        public Builder socketOptions(final SocketOptions options) {
-            this.socketOptions = require(options, "Socket options");
-            return this;
-        }
-
-        /**
-         * Sets read buffer size.
-         *
-         * @param size read buffer size
-         * @return this builder
-         */
-        public Builder readBufferSize(final int size) {
-            return socketOptions(socketOptions.toBuilder().readBufferSize(size).build());
-        }
-
-        /**
-         * Sets write chunk size.
-         *
-         * @param size write chunk size
-         * @return this builder
-         */
-        public Builder writeChunkSize(final int size) {
-            return socketOptions(socketOptions.toBuilder().writeChunkSize(size).build());
-        }
-
-        /**
-         * Sets write chunk count hint.
-         *
-         * @param count write chunk count
-         * @return this builder
-         */
-        public Builder writeChunkCount(final int count) {
-            return socketOptions(socketOptions.toBuilder().writeChunkCount(count).build());
-        }
-
-        /**
-         * Sets AIO read I/O thread count.
-         *
-         * @param ioThreads I/O thread count
-         * @return this builder
-         */
-        public Builder ioThreads(final int ioThreads) {
-            return socketOptions(socketOptions.toBuilder().ioThreads(ioThreads).build());
-        }
-
-        /**
-         * Adds one JDK socket option.
-         *
-         * @param option socket option
-         * @param value  option value
-         * @param <T>    value type
-         * @return this builder
-         */
-        public <T> Builder socketOption(final SocketOption<T> option, final T value) {
-            return socketOptions(socketOptions.toBuilder().socketOption(option, value).build());
-        }
-
-        /**
-         * Sets whether a read buffer is retained by each session.
-         *
-         * @param retain true to retain
-         * @return this builder
-         */
-        public Builder retainReadBuffer(final boolean retain) {
-            return socketOptions(socketOptions.toBuilder().retainReadBuffer(retain).build());
+        public Builder httpProxy(final Address proxy) {
+            return proxy(ProxyPlan.http(require(proxy, "HTTP proxy address")));
         }
 
         /**
@@ -649,6 +654,36 @@ public class SocketX {
         }
 
         /**
+         * Inherits the context-level network proxy policy.
+         *
+         * @return this builder
+         */
+        public Builder inheritProxy() {
+            return proxy(ProxyPlan.inherit());
+        }
+
+        /**
+         * Sets AIO read I/O thread count.
+         *
+         * @param ioThreads I/O thread count
+         * @return this builder
+         */
+        public Builder ioThreads(final int ioThreads) {
+            return socketOptions(socketOptions.toBuilder().ioThreads(ioThreads).build());
+        }
+
+        /**
+         * Sets a KCP target.
+         *
+         * @param host remote KCP host name or IP address
+         * @param port remote KCP port
+         * @return this builder
+         */
+        public Builder kcp(final String host, final int port) {
+            return to(target(SOCKET_X_KCP_SCHEME, host, port));
+        }
+
+        /**
          * Sets the KCP wire-format version retained in the socket option snapshot.
          *
          * @param version wire-format version, either {@code 1} or {@code 2}
@@ -656,46 +691,6 @@ public class SocketX {
          */
         public Builder kcpWireVersion(final int version) {
             return socketOptions(socketOptions.toBuilder().kcpWireVersion(version).build());
-        }
-
-        /**
-         * Sets frame codec.
-         *
-         * @param codec codec used to delimit inbound and outbound messages
-         * @return this builder
-         */
-        public Builder frame(final FrameCodec codec) {
-            this.frameCodec = require(codec, "Frame codec");
-            return this;
-        }
-
-        /**
-         * Uses the default LF-delimited frame codec.
-         *
-         * @return this builder
-         */
-        public Builder lineFrame() {
-            return frame(FrameCodec.line());
-        }
-
-        /**
-         * Uses a delimiter-based frame codec.
-         *
-         * @param delimiter frame delimiter
-         * @return this builder
-         */
-        public Builder delimiterFrame(final byte[] delimiter) {
-            return frame(LineCodec.of(delimiter));
-        }
-
-        /**
-         * Uses a fixed-length frame codec.
-         *
-         * @param length frame length
-         * @return this builder
-         */
-        public Builder fixedFrame(final int length) {
-            return frame(FrameCodec.length(length));
         }
 
         /**
@@ -708,124 +703,22 @@ public class SocketX {
         }
 
         /**
-         * Uses an unframed raw byte codec.
+         * Uses the default LF-delimited frame codec.
          *
          * @return this builder
          */
-        public Builder rawFrame() {
-            return frame(FrameCodec.raw());
+        public Builder lineFrame() {
+            return frame(FrameCodec.line());
         }
 
         /**
-         * Sets message handler.
+         * Sets lifecycle listener.
          *
-         * @param handler message handler, or {@code null} to install a no-op handler
+         * @param listener listener notified of socket session lifecycle events
          * @return this builder
          */
-        public Builder onMessage(final Handler handler) {
-            this.handler = handler == null ? Demuxer.noop() : handler;
-            this.demuxer = null;
-            return this;
-        }
-
-        /**
-         * Registers a channel message handler.
-         *
-         * @param channel channel identifier selected by the demultiplexer
-         * @param handler handler invoked for messages on the channel
-         * @return this builder
-         */
-        public Builder channel(final String channel, final Handler handler) {
-            demuxer().channel(channel, handler);
-            return this;
-        }
-
-        /**
-         * Sets fallback message handler for unmatched channels.
-         *
-         * @param handler fallback handler
-         * @return this builder
-         */
-        public Builder fallback(final Handler handler) {
-            demuxer().fallback(handler);
-            return this;
-        }
-
-        /**
-         * Sets the header used for channel lookup.
-         *
-         * @param name header name
-         * @return this builder
-         */
-        public Builder channelHeader(final String name) {
-            demuxer().header(name);
-            return this;
-        }
-
-        /**
-         * Sets a custom message channel resolver.
-         *
-         * @param resolver function that resolves a channel identifier from each message
-         * @return this builder
-         */
-        public Builder resolver(final FunctionX<Message, String> resolver) {
-            demuxer().resolver(resolver);
-            return this;
-        }
-
-        /**
-         * Sets a UTF-8 text message handler.
-         *
-         * @param handler UTF-8 text consumer, or {@code null} to install a no-op handler
-         * @return this builder
-         */
-        public Builder onText(final ConsumerX<String> handler) {
-            return onMessage(Demuxer.text(handler));
-        }
-
-        /**
-         * Sets open handler.
-         *
-         * @param handler consumer invoked after a session opens, or {@code null} for no action
-         * @return this builder
-         */
-        public Builder onOpen(final ConsumerX<SocketSession> handler) {
-            this.openHandler = handler == null ? session -> {
-            } : handler;
-            return composeCallback();
-        }
-
-        /**
-         * Sets error handler.
-         *
-         * @param handler consumer invoked when opening fails, or {@code null} for no action
-         * @return this builder
-         */
-        public Builder onError(final ConsumerX<Throwable> handler) {
-            this.errorHandler = handler == null ? cause -> {
-            } : handler;
-            return composeCallback();
-        }
-
-        /**
-         * Sets guard.
-         *
-         * @param guard rule evaluated for socket messages
-         * @return this builder
-         */
-        public Builder guard(final GuardRule guard) {
-            this.guard = guard;
-            return this;
-        }
-
-        /**
-         * Sets message filter.
-         *
-         * @param filter filter applied to socket messages
-         * @return this builder
-         */
-        public Builder filter(final Filter filter) {
-            this.filter = filter;
+        public Builder listener(final Listener<? super SocketSession> listener) {
+            this.listener = listener;
             return this;
         }
 
@@ -841,6 +734,71 @@ public class SocketX {
         }
 
         /**
+         * Sets error handler.
+         *
+         * @param handler consumer invoked when opening fails, or {@code null} for no action
+         * @return this builder
+         */
+        public Builder onError(final ConsumerX<Throwable> handler) {
+            this.errorHandler = handler == null ? cause -> {
+            } : handler;
+            return composeCallback();
+        }
+
+        /**
+         * Sets message handler.
+         *
+         * @param handler message handler, or {@code null} to install a no-op handler
+         * @return this builder
+         */
+        public Builder onMessage(final Handler handler) {
+            this.handler = handler == null ? Demuxer.noop() : handler;
+            this.demuxer = null;
+            return this;
+        }
+
+        /**
+         * Sets open handler.
+         *
+         * @param handler consumer invoked after a session opens, or {@code null} for no action
+         * @return this builder
+         */
+        public Builder onOpen(final ConsumerX<SocketSession> handler) {
+            this.openHandler = handler == null ? session -> {
+            } : handler;
+            return composeCallback();
+        }
+
+        /**
+         * Sets a UTF-8 text message handler.
+         *
+         * @param handler UTF-8 text consumer, or {@code null} to install a no-op handler
+         * @return this builder
+         */
+        public Builder onText(final ConsumerX<String> handler) {
+            return onMessage(Demuxer.text(handler));
+        }
+
+        /**
+         * Opens a built exchange.
+         *
+         * @return opened socket session
+         */
+        public SocketSession open() {
+            return build().open();
+        }
+
+        /**
+         * Enables shared TCP connection pooling for this socket exchange.
+         *
+         * @return this builder
+         */
+        public Builder pooled() {
+            this.pooled = true;
+            return this;
+        }
+
+        /**
          * Sets the outbound network proxy policy.
          *
          * @param proxy non-null inherited, system, direct, HTTP, or SOCKS policy
@@ -849,53 +807,6 @@ public class SocketX {
         public Builder proxy(final ProxyPlan proxy) {
             this.proxy = require(proxy, "Proxy plan");
             return this;
-        }
-
-        /**
-         * Inherits the context-level network proxy policy.
-         *
-         * @return this builder
-         */
-        public Builder inheritProxy() {
-            return proxy(ProxyPlan.inherit());
-        }
-
-        /**
-         * Forces selection through the system proxy selector.
-         *
-         * @return this builder
-         */
-        public Builder systemProxy() {
-            return proxy(ProxyPlan.system());
-        }
-
-        /**
-         * Forces a direct connection and bypasses every configured selector.
-         *
-         * @return this builder
-         */
-        public Builder directProxy() {
-            return proxy(ProxyPlan.direct());
-        }
-
-        /**
-         * Routes the stream through an HTTP CONNECT proxy.
-         *
-         * @param proxy plain HTTP proxy address used for TCP and TLS streams
-         * @return this builder
-         */
-        public Builder httpProxy(final Address proxy) {
-            return proxy(ProxyPlan.http(require(proxy, "HTTP proxy address")));
-        }
-
-        /**
-         * Routes the stream or datagram through a SOCKS5 proxy.
-         *
-         * @param proxy plain stream address of the SOCKS5 server
-         * @return this builder
-         */
-        public Builder socksProxy(final Address proxy) {
-            return proxy(ProxyPlan.socks(require(proxy, "SOCKS proxy address")));
         }
 
         /**
@@ -920,92 +831,181 @@ public class SocketX {
         }
 
         /**
-         * Sets callback.
+         * Uses an unframed raw byte codec.
          *
-         * @param callback callback notified when asynchronous opening succeeds or fails
          * @return this builder
          */
-        public Builder callback(final Callback<SocketSession> callback) {
-            this.callback = callback;
+        public Builder rawFrame() {
+            return frame(FrameCodec.raw());
+        }
+
+        /**
+         * Sets read buffer size.
+         *
+         * @param size read buffer size
+         * @return this builder
+         */
+        public Builder readBufferSize(final int size) {
+            return socketOptions(socketOptions.toBuilder().readBufferSize(size).build());
+        }
+
+        /**
+         * Sets a custom message channel resolver.
+         *
+         * @param resolver function that resolves a channel identifier from each message
+         * @return this builder
+         */
+        public Builder resolver(final FunctionX<Message, String> resolver) {
+            demuxer().resolver(resolver);
             return this;
         }
 
         /**
-         * Sets lifecycle listener.
+         * Sets whether a read buffer is retained by each session.
          *
-         * @param listener listener notified of socket session lifecycle events
+         * @param retain true to retain
          * @return this builder
          */
-        public Builder listener(final Listener<? super SocketSession> listener) {
-            this.listener = listener;
+        public Builder retainReadBuffer(final boolean retain) {
+            return socketOptions(socketOptions.toBuilder().retainReadBuffer(retain).build());
+        }
+
+        /**
+         * Adds one JDK socket option.
+         *
+         * @param option socket option
+         * @param value  option value
+         * @param <T>    value type
+         * @return this builder
+         */
+        public <T> Builder socketOption(final SocketOption<T> option, final T value) {
+            return socketOptions(socketOptions.toBuilder().socketOption(option, value).build());
+        }
+
+        /**
+         * Sets all socket tuning options.
+         *
+         * @param options socket options
+         * @return this builder
+         */
+        public Builder socketOptions(final SocketOptions options) {
+            this.socketOptions = require(options, "Socket options");
             return this;
         }
 
         /**
-         * Enables shared TCP connection pooling for this socket exchange.
+         * Routes the stream or datagram through a SOCKS5 proxy.
+         *
+         * @param proxy plain stream address of the SOCKS5 server
+         * @return this builder
+         */
+        public Builder socksProxy(final Address proxy) {
+            return proxy(ProxyPlan.socks(require(proxy, "SOCKS proxy address")));
+        }
+
+        /**
+         * Forces selection through the system proxy selector.
          *
          * @return this builder
          */
-        public Builder pooled() {
-            this.pooled = true;
+        public Builder systemProxy() {
+            return proxy(ProxyPlan.system());
+        }
+
+        /**
+         * Sets a TCP target.
+         *
+         * @param host remote TCP host name or IP address
+         * @param port remote TCP port
+         * @return this builder
+         */
+        public Builder tcp(final String host, final int port) {
+            return to(target(Protocol.TCP.name, host, port));
+        }
+
+        /**
+         * Sets timeout.
+         *
+         * @param timeout non-negative duration assigned to every timeout phase
+         * @return this builder
+         */
+        public Builder timeout(final Duration timeout) {
+            this.timeout = Timeout.of(timeout);
             return this;
         }
 
         /**
-         * Builds an exchange.
+         * Sets timeout policy.
          *
-         * @return immutable socket exchange built from the current configuration
+         * @param timeout complete timeout policy for socket operations
+         * @return this builder
          */
-        public SocketX build() {
-            if (uri == null) {
-                throw new ValidateException("Socket target must be set");
-            }
-            return new SocketX(this);
+        public Builder timeout(final Timeout timeout) {
+            this.timeout = require(timeout, "Timeout");
+            return this;
         }
 
         /**
-         * Opens a built exchange.
+         * Sets a TLS-over-TCP target.
          *
-         * @return opened socket session
+         * @param host remote TLS host name or IP address
+         * @param port remote TLS port
+         * @return this builder
          */
-        public SocketSession open() {
-            return build().open();
+        public Builder tls(final String host, final int port) {
+            return to(target(Protocol.TLS.name, host, port));
         }
 
         /**
-         * Connects a built exchange.
+         * Sets target.
          *
-         * @return connected socket session
+         * @param url raw socket target URL
+         * @return this builder
          */
-        public SocketSession connect() {
-            return open();
+        public Builder to(final String url) {
+            this.uri = parseTarget(url);
+            return this;
         }
 
         /**
-         * Executes a built exchange.
+         * Sets a UDP target.
          *
-         * @return socket session produced by synchronous execution
+         * @param host remote UDP host name or IP address
+         * @param port remote UDP port
+         * @return this builder
          */
-        public SocketSession execute() {
-            return build().execute();
+        public Builder udp(final String host, final int port) {
+            return to(target(Protocol.UDP.name, host, port));
         }
 
         /**
-         * Creates a call for a built exchange.
+         * Sets target URL.
          *
-         * @return new single-use call for the built exchange
+         * @param url raw socket target URL forwarded to {@link #to(String)}
+         * @return this builder
          */
-        public Call<SocketSession> call() {
-            return build().call();
+        public Builder url(final String url) {
+            return to(url);
         }
 
         /**
-         * Enqueues a built exchange asynchronously.
+         * Sets write chunk count hint.
          *
-         * @return enqueued call for the built exchange
+         * @param count write chunk count
+         * @return this builder
          */
-        public Call<SocketSession> enqueue() {
-            return build().enqueue();
+        public Builder writeChunkCount(final int count) {
+            return socketOptions(socketOptions.toBuilder().writeChunkCount(count).build());
+        }
+
+        /**
+         * Sets write chunk size.
+         *
+         * @param size write chunk size
+         * @return this builder
+         */
+        public Builder writeChunkSize(final int size) {
+            return socketOptions(socketOptions.toBuilder().writeChunkSize(size).build());
         }
 
         /**
@@ -1058,16 +1058,6 @@ public class SocketX {
             }
 
             /**
-             * Forwards a successful open session to the configured open handler.
-             *
-             * @param value opened socket session
-             */
-            @Override
-            public void success(final SocketSession value) {
-                openHandler.accept(value);
-            }
-
-            /**
              * Forwards an open failure to the configured error handler.
              *
              * @param cause failure cause
@@ -1075,6 +1065,16 @@ public class SocketX {
             @Override
             public void failure(final Throwable cause) {
                 errorHandler.accept(cause);
+            }
+
+            /**
+             * Forwards a successful open session to the configured open handler.
+             *
+             * @param value opened socket session
+             */
+            @Override
+            public void success(final SocketSession value) {
+                openHandler.accept(value);
             }
 
         }

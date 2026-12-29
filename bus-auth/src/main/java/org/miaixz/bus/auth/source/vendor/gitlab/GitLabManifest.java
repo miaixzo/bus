@@ -181,38 +181,60 @@ public class GitLabManifest implements VendorManifest<GitLabOptions> {
     }
 
     /**
+     * Returns non-sensitive GitLab presentation metadata.
+     *
+     * @return immutable management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("GitLab", "GitLab.com OAuth App login", "gitlab");
+    }
+
+    /**
+     * Returns one exact supported GitLab manifest.
+     *
+     * @param variant requested variant
+     * @return exact immutable manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (DEFAULT.equals(variant)) {
+            return VARIANT;
+        }
+        if (ENTERPRISE.equals(variant)) {
+            return REALM_VARIANT;
+        }
+        throw new ValidateException("GitLab Vendor variant is not supported");
+    }
+
+    /**
+     * Returns the login Variant followed by the Enterprise REST management Variant.
+     *
+     * @return immutable two-Variant list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT, REALM_VARIANT);
+    }
+
+    /**
+     * Returns the stable GitLab routing identifier.
+     *
+     * @return stable platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Returns the frozen GitLab Enterprise REST coverage description.
      *
      * @return immutable coverage description
      */
     static Realm.Description realmDescription() {
         return REALM_DESCRIPTION;
-    }
-
-    /**
-     * Creates the exact ordered constrained GitLab REST management targets.
-     *
-     * @return immutable-by-construction management target map
-     */
-    private static Map<String, VendorTargets.Target> managementTargets() {
-        final Map<String, VendorTargets.Target> targets = new LinkedHashMap<>();
-        targets.put(Builder.REALM_USERS, template("https://{instance}/api/v4/users"));
-        targets.put(Builder.REALM_USER, template("https://{instance}/api/v4/users"));
-        targets.put(Builder.REALM_ORGANIZATIONS, template("https://{instance}/api/v4/groups/{tenant}"));
-        targets.put(Builder.REALM_ORGANIZATION, template("https://{instance}/api/v4/groups"));
-        targets.put(Builder.REALM_ORGANIZATION_USERS, template("https://{instance}/api/v4/groups"));
-        return targets;
-    }
-
-    /**
-     * Creates one constrained GitLab deployment target template.
-     *
-     * @param value manifest-owned endpoint template
-     * @return immutable constrained target
-     */
-    private static VendorTargets.Template template(final String value) {
-        return new VendorTargets.Template(value, Http.Method.GET, Set.of(PRIVATE_TOKEN), Optional.empty(),
-                TlsClientAuth.NONE);
     }
 
     /**
@@ -240,51 +262,29 @@ public class GitLabManifest implements VendorManifest<GitLabOptions> {
     }
 
     /**
-     * Returns the stable GitLab routing identifier.
+     * Creates the exact ordered constrained GitLab REST management targets.
      *
-     * @return stable platform identifier
+     * @return immutable-by-construction management target map
      */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
+    private static Map<String, VendorTargets.Target> managementTargets() {
+        final Map<String, VendorTargets.Target> targets = new LinkedHashMap<>();
+        targets.put(Builder.REALM_USERS, template("https://{instance}/api/v4/users"));
+        targets.put(Builder.REALM_USER, template("https://{instance}/api/v4/users"));
+        targets.put(Builder.REALM_ORGANIZATIONS, template("https://{instance}/api/v4/groups/{tenant}"));
+        targets.put(Builder.REALM_ORGANIZATION, template("https://{instance}/api/v4/groups"));
+        targets.put(Builder.REALM_ORGANIZATION_USERS, template("https://{instance}/api/v4/groups"));
+        return targets;
     }
 
     /**
-     * Returns non-sensitive GitLab presentation metadata.
+     * Creates one constrained GitLab deployment target template.
      *
-     * @return immutable management metadata
+     * @param value manifest-owned endpoint template
+     * @return immutable constrained target
      */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("GitLab", "GitLab.com OAuth App login", "gitlab");
-    }
-
-    /**
-     * Returns the login Variant followed by the Enterprise REST management Variant.
-     *
-     * @return immutable two-Variant list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT, REALM_VARIANT);
-    }
-
-    /**
-     * Returns one exact supported GitLab manifest.
-     *
-     * @param variant requested variant
-     * @return exact immutable manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (DEFAULT.equals(variant)) {
-            return VARIANT;
-        }
-        if (ENTERPRISE.equals(variant)) {
-            return REALM_VARIANT;
-        }
-        throw new ValidateException("GitLab Vendor variant is not supported");
+    private static VendorTargets.Template template(final String value) {
+        return new VendorTargets.Template(value, Http.Method.GET, Set.of(PRIVATE_TOKEN), Optional.empty(),
+                TlsClientAuth.NONE);
     }
 
 }

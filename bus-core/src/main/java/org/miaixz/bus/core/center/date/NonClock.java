@@ -76,6 +76,15 @@ public class NonClock {
     }
 
     /**
+     * Gets the current time in milliseconds.
+     *
+     * @return The current time in milliseconds.
+     */
+    private long currentTimeMillis() {
+        return now;
+    }
+
+    /**
      * Starts the clock update thread.
      */
     private void scheduleClockUpdating() {
@@ -85,15 +94,6 @@ public class NonClock {
             return thread;
         });
         scheduler.scheduleAtFixedRate(() -> now = System.currentTimeMillis(), period, period, TimeUnit.MILLISECONDS);
-    }
-
-    /**
-     * Gets the current time in milliseconds.
-     *
-     * @return The current time in milliseconds.
-     */
-    private long currentTimeMillis() {
-        return now;
     }
 
     /**

@@ -52,54 +52,6 @@ public class ExternalStatusCheckApi extends AbstractApi {
     }
 
     /**
-     * Gets a list of all external status checks for a given project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/external_status_checks</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @return a List of ExternalStatusCheck
-     * @throws RelevantException if any exception occurs
-     */
-    public List<ExternalStatusCheck> getExternalStatusChecks(Object projectIdOrPath) throws RelevantException {
-        return (getExternalStatusChecks(projectIdOrPath, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Gets a Pager of all external status checks for a given project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/external_status_checks</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param itemsPerPage    the number of ExternalStatusCheck instances that will be fetched per page
-     * @return the Pager of ExternalStatusCheck instances
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<ExternalStatusCheck> getExternalStatusChecks(Object projectIdOrPath, int itemsPerPage)
-            throws RelevantException {
-        return (new Pager<ExternalStatusCheck>(this, ExternalStatusCheck.class, itemsPerPage, null, "projects",
-                getProjectIdOrPath(projectIdOrPath), "external_status_checks"));
-    }
-
-    /**
-     * Gets a Stream of all external status checks for a given project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/external_status_checks</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @return a Stream of ExternalStatusCheck
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<ExternalStatusCheck> getExternalStatusChecksStream(Object projectIdOrPath) throws RelevantException {
-        return (getExternalStatusChecks(projectIdOrPath, getDefaultPerPage()).stream());
-    }
-
-    /**
      * Creates a new external status check.
      *
      * <pre>
@@ -170,6 +122,192 @@ public class ExternalStatusCheckApi extends AbstractApi {
                 getProjectIdOrPath(projectIdOrPath),
                 "external_status_checks");
         return (response.readEntity(ExternalStatusCheck.class));
+    }
+
+    /**
+     * Deletes an external status check.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /projects/:id/external_status_checks/:check_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param checkId         ID of an external status check
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteExternalStatusCheck(Object projectIdOrPath, Long checkId) throws RelevantException {
+        delete(
+                Response.Status.NO_CONTENT,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "external_status_checks",
+                checkId);
+    }
+
+    /**
+     * Gets a list of all external status checks for a given project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/external_status_checks</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @return a List of ExternalStatusCheck
+     * @throws RelevantException if any exception occurs
+     */
+    public List<ExternalStatusCheck> getExternalStatusChecks(Object projectIdOrPath) throws RelevantException {
+        return (getExternalStatusChecks(projectIdOrPath, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Gets a Pager of all external status checks for a given project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/external_status_checks</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param itemsPerPage    the number of ExternalStatusCheck instances that will be fetched per page
+     * @return the Pager of ExternalStatusCheck instances
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<ExternalStatusCheck> getExternalStatusChecks(Object projectIdOrPath, int itemsPerPage)
+            throws RelevantException {
+        return (new Pager<ExternalStatusCheck>(this, ExternalStatusCheck.class, itemsPerPage, null, "projects",
+                getProjectIdOrPath(projectIdOrPath), "external_status_checks"));
+    }
+
+    /**
+     * Gets a Stream of all external status checks for a given project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/external_status_checks</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @return a Stream of ExternalStatusCheck
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<ExternalStatusCheck> getExternalStatusChecksStream(Object projectIdOrPath) throws RelevantException {
+        return (getExternalStatusChecks(projectIdOrPath, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Gets a list of all statuses of the external status checks for a given merge request.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/status_checks</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param mergeRequestIid the merge request IID to get the statuses
+     * @return a List of ExternalStatusCheckStatus
+     * @throws RelevantException if any exception occurs
+     */
+    public List<ExternalStatusCheckStatus> getExternalStatusCheckStatuses(Object projectIdOrPath, Long mergeRequestIid)
+            throws RelevantException {
+        return (getExternalStatusCheckStatuses(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Gets a Pager of all statuses of the external status checks for a given merge request.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/status_checks</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param mergeRequestIid the merge request IID to get the statuses
+     * @param itemsPerPage    the number of ExternalStatusCheckStatus instances that will be fetched per page
+     * @return the Pager of ExternalStatusCheckStatus instances
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<ExternalStatusCheckStatus> getExternalStatusCheckStatuses(
+            Object projectIdOrPath,
+            Long mergeRequestIid,
+            int itemsPerPage) throws RelevantException {
+        return (new Pager<ExternalStatusCheckStatus>(this, ExternalStatusCheckStatus.class, itemsPerPage, null,
+                "projects", getProjectIdOrPath(projectIdOrPath), "merge_requests", mergeRequestIid, "status_checks"));
+    }
+
+    /**
+     * Gets a Stream of all statuses of the external status checks for a given merge request.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/status_checks</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param mergeRequestIid the merge request IID to get the statuses
+     * @return a Stream of ExternalStatusCheckStatus
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<ExternalStatusCheckStatus> getExternalStatusCheckStatusesStream(
+            Object projectIdOrPath,
+            Long mergeRequestIid) throws RelevantException {
+        return (getExternalStatusCheckStatuses(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Retry the specified failed external status check for a single merge request. Even though the merge request hasn’t
+     * changed, this endpoint resends the current state of merge request to the defined external service.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/merge_requests/:merge_request_iid/status_checks/:external_status_check_id/retry</code>
+     * </pre>
+     *
+     * @param projectIdOrPath       id, path of the project, or a Project instance holding the project ID or path
+     * @param mergeRequestIid       the merge request IID to get the statuses
+     * @param externalStatusCheckId ID of an external status check
+     * @throws RelevantException if any exception occurs
+     */
+    public void retryExternalStatusCheck(Object projectIdOrPath, Long mergeRequestIid, Long externalStatusCheckId)
+            throws RelevantException {
+        post(
+                Response.Status.ACCEPTED,
+                (Form) null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "merge_requests",
+                mergeRequestIid,
+                "status_checks",
+                externalStatusCheckId,
+                "retry");
+    }
+
+    /**
+     * Set the status of an external status check for a given merge request.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/merge_requests/:merge_request_iid/status_check_responses</code>
+     * </pre>
+     *
+     * @param projectIdOrPath       id, path of the project, or a Project instance holding the project ID or path
+     * @param mergeRequestIid       the merge request IID to get the statuses
+     * @param sha                   the commit SHA to set the status for (required)
+     * @param externalStatusCheckId ID of an external status check (required)
+     * @param status                the status to set (optional)
+     * @return an ExternalStatusCheckResult instance containing info on the newly created status
+     * @throws RelevantException if any exception occurs
+     */
+    public ExternalStatusCheckResult setStatusOfExternalStatusCheck(
+            Object projectIdOrPath,
+            Long mergeRequestIid,
+            String sha,
+            Long externalStatusCheckId,
+            Status status) throws RelevantException {
+        Form formData = new GitLabApiForm().withParam("sha", sha)
+                .withParam("external_status_check_id", externalStatusCheckId).withParam("status", status);
+        Response response = post(
+                Response.Status.CREATED,
+                formData.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "merge_requests",
+                mergeRequestIid,
+                "status_check_responses");
+        return (response.readEntity(ExternalStatusCheckResult.class));
     }
 
     /**
@@ -259,144 +397,6 @@ public class ExternalStatusCheckApi extends AbstractApi {
         }
         return externalStatusCheck.getProtectedBranches().stream().map(ExternalStatusCheckProtectedBranch::getId)
                 .collect(Collectors.toList());
-    }
-
-    /**
-     * Deletes an external status check.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /projects/:id/external_status_checks/:check_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param checkId         ID of an external status check
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteExternalStatusCheck(Object projectIdOrPath, Long checkId) throws RelevantException {
-        delete(
-                Response.Status.NO_CONTENT,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "external_status_checks",
-                checkId);
-    }
-
-    /**
-     * Gets a list of all statuses of the external status checks for a given merge request.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/status_checks</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param mergeRequestIid the merge request IID to get the statuses
-     * @return a List of ExternalStatusCheckStatus
-     * @throws RelevantException if any exception occurs
-     */
-    public List<ExternalStatusCheckStatus> getExternalStatusCheckStatuses(Object projectIdOrPath, Long mergeRequestIid)
-            throws RelevantException {
-        return (getExternalStatusCheckStatuses(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Gets a Pager of all statuses of the external status checks for a given merge request.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/status_checks</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param mergeRequestIid the merge request IID to get the statuses
-     * @param itemsPerPage    the number of ExternalStatusCheckStatus instances that will be fetched per page
-     * @return the Pager of ExternalStatusCheckStatus instances
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<ExternalStatusCheckStatus> getExternalStatusCheckStatuses(
-            Object projectIdOrPath,
-            Long mergeRequestIid,
-            int itemsPerPage) throws RelevantException {
-        return (new Pager<ExternalStatusCheckStatus>(this, ExternalStatusCheckStatus.class, itemsPerPage, null,
-                "projects", getProjectIdOrPath(projectIdOrPath), "merge_requests", mergeRequestIid, "status_checks"));
-    }
-
-    /**
-     * Gets a Stream of all statuses of the external status checks for a given merge request.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/status_checks</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param mergeRequestIid the merge request IID to get the statuses
-     * @return a Stream of ExternalStatusCheckStatus
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<ExternalStatusCheckStatus> getExternalStatusCheckStatusesStream(
-            Object projectIdOrPath,
-            Long mergeRequestIid) throws RelevantException {
-        return (getExternalStatusCheckStatuses(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Set the status of an external status check for a given merge request.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/merge_requests/:merge_request_iid/status_check_responses</code>
-     * </pre>
-     *
-     * @param projectIdOrPath       id, path of the project, or a Project instance holding the project ID or path
-     * @param mergeRequestIid       the merge request IID to get the statuses
-     * @param sha                   the commit SHA to set the status for (required)
-     * @param externalStatusCheckId ID of an external status check (required)
-     * @param status                the status to set (optional)
-     * @return an ExternalStatusCheckResult instance containing info on the newly created status
-     * @throws RelevantException if any exception occurs
-     */
-    public ExternalStatusCheckResult setStatusOfExternalStatusCheck(
-            Object projectIdOrPath,
-            Long mergeRequestIid,
-            String sha,
-            Long externalStatusCheckId,
-            Status status) throws RelevantException {
-        Form formData = new GitLabApiForm().withParam("sha", sha)
-                .withParam("external_status_check_id", externalStatusCheckId).withParam("status", status);
-        Response response = post(
-                Response.Status.CREATED,
-                formData.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "merge_requests",
-                mergeRequestIid,
-                "status_check_responses");
-        return (response.readEntity(ExternalStatusCheckResult.class));
-    }
-
-    /**
-     * Retry the specified failed external status check for a single merge request. Even though the merge request hasn’t
-     * changed, this endpoint resends the current state of merge request to the defined external service.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/merge_requests/:merge_request_iid/status_checks/:external_status_check_id/retry</code>
-     * </pre>
-     *
-     * @param projectIdOrPath       id, path of the project, or a Project instance holding the project ID or path
-     * @param mergeRequestIid       the merge request IID to get the statuses
-     * @param externalStatusCheckId ID of an external status check
-     * @throws RelevantException if any exception occurs
-     */
-    public void retryExternalStatusCheck(Object projectIdOrPath, Long mergeRequestIid, Long externalStatusCheckId)
-            throws RelevantException {
-        post(
-                Response.Status.ACCEPTED,
-                (Form) null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "merge_requests",
-                mergeRequestIid,
-                "status_checks",
-                externalStatusCheckId,
-                "retry");
     }
 
 }

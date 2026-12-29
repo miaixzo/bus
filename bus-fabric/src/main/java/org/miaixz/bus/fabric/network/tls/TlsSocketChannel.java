@@ -163,174 +163,31 @@ public class TlsSocketChannel implements Conduit {
     }
 
     /**
-     * Creates a configured channel over a connected socket.
-     *
-     * @param context      TLS context used to create the layered socket
-     * @param raw          connected raw socket
-     * @param address      target network address
-     * @param settings     TLS configuration
-     * @param timeout      socket timeout policy
-     * @param dispatcher   runtime dispatcher for asynchronous handshakes
-     * @param cancellation connection cancellation scope
-     * @return configured TLS socket channel
+     * Closes this {@code TlsSocketChannel} and releases any resources it holds.
      */
-    public static TlsSocketChannel wrap(
-            final TlsContext context,
-            final Socket raw,
-            final Address address,
-            final TlsSettings settings,
-            final Timeout timeout,
-            final Dispatcher dispatcher,
-            final Cancellation cancellation) {
-        return new TlsSocketChannel(context.socket(raw, address, settings), address, settings, timeout, dispatcher,
-                cancellation);
-    }
-
-    /**
-     * Borrows an exclusive staging array without blocking the I/O operation.
-     *
-     * @return reusable or transient staging array
-     */
-    private static byte[] borrowScratch() {
-        final byte[] scratch = SCRATCH.poll();
-        return scratch == null ? new byte[Normal._8192] : scratch;
-    }
-
-    /**
-     * Returns a staging array to the bounded pool.
-     *
-     * @param scratch staging array no longer used by the caller
-     */
-    private static void releaseScratch(final byte[] scratch) {
-        SCRATCH.offer(scratch);
-    }
-
-    /**
-     * Converts a duration to a positive socket timeout bounded by the integer range.
-     *
-     * @param value timeout duration; {@code null} and zero disable the timeout
-     * @return timeout in milliseconds, or zero when disabled
-     */
-    private static int timeoutMillis(final Duration value) {
-        if (value == null || value.isZero())
-            return 0;
-        return (int) Math.min(Integer.MAX_VALUE, Math.max(1L, value.toMillis()));
-    }
-
-    /**
-     * Performs the blocking handshake on the calling thread and exposes its outcome as a completed future.
-     *
-     * @return future completed with negotiated handshake metadata
-     */
-    public CompletableFuture<TlsHandshake> handshake() {
-        CompletableFuture<TlsHandshake> current = handshakeFuture;
+    @Override
+    public void close() {
+        if (!closed.compareAndSet(false, true))
+            return;
+        final CompletableFuture<TlsHandshake> current = handshakeFuture;
         if (current != null) {
-            return current;
-        }
-        synchronized (this) {
-            current = handshakeFuture;
-            if (current != null) {
-                return current;
-            }
-            cancellation.throwIfCancelled();
-            current = dispatcher.backgroundSupply("tls-socket:handshake", this, this::handshakeSynchronously);
-            handshakeFuture = current;
-            final CompletableFuture<TlsHandshake> published = current;
-            final Runnable unregister = cancellation.onCancel(() -> published.cancel(true));
-            current.whenComplete((result, cause) -> {
-                unregister.run();
-                synchronized (TlsSocketChannel.this) {
-                    if (handshakeFuture == published) {
-                        handshakeFuture = null;
-                    }
-                }
-            });
-            return current;
-        }
-    }
-
-    /**
-     * Performs the handshake on the calling carrier, avoiding an unnecessary scheduler round trip.
-     *
-     * @return negotiated handshake metadata
-     */
-    public TlsHandshake handshakeSynchronously() {
-        handshakeSessionSynchronously();
-        return handshakeMetadata();
-    }
-
-    /**
-     * Completes the physical handshake without materializing certificate wrapper objects when JSSE already owns all
-     * required trust and endpoint verification.
-     *
-     * @return negotiated JSSE session
-     */
-    public SSLSession handshakeSessionSynchronously() {
-        SSLSession current = session;
-        if (current != null) {
-            return current;
+            current.cancel(true);
         }
         try {
-            final int handshakeTimeout = timeoutMillis(timeout.connect());
-            final int readTimeout = timeoutMillis(timeout.read());
-            socket.setSoTimeout(handshakeTimeout);
-            socket.startHandshake();
-            if (readTimeout != handshakeTimeout) {
-                socket.setSoTimeout(readTimeout);
-            }
-            current = socket.getSession();
-            session = current;
-            if (requiresPolicyValidation()) {
-                handshakeMetadata();
-            }
-            return current;
+            socket.close();
         } catch (final IOException e) {
-            throw new SocketException("TLS socket handshake failed", e);
+            throw new SocketException("Unable to close TLS socket", e);
         }
     }
 
     /**
-     * Materializes and caches certificate-bearing handshake metadata on first observation.
+     * Returns whether this {@code TlsSocketChannel} is open.
      *
-     * @return negotiated handshake metadata
+     * @return {@code true} while the channel is open
      */
-    public TlsHandshake handshakeMetadata() {
-        TlsHandshake current = handshake;
-        if (current != null) {
-            return current;
-        }
-        synchronized (this) {
-            current = handshake;
-            if (current != null) {
-                return current;
-            }
-            final SSLSession negotiated = session;
-            if (negotiated == null) {
-                throw new IllegalStateException("TLS handshake has not completed");
-            }
-            try {
-                final Certificate[] certificates = negotiated.getPeerCertificates();
-                final CertificateChain chain = CertificateChain.of(List.of(certificates));
-                if (!chain.empty() && requiresPolicyValidation()) {
-                    settings.certificate().checkPeer(address.host(), chain);
-                }
-                current = TlsHandshake.of(negotiated.getProtocol(), negotiated.getCipherSuite(), chain);
-                handshake = current;
-                return current;
-            } catch (final SSLPeerUnverifiedException e) {
-                throw new SocketException("TLS peer certificate is not available", e);
-            }
-        }
-    }
-
-    /**
-     * Returns negotiated ALPN.
-     *
-     * @return negotiated protocol, or an empty string when none was selected
-     */
-    public String applicationProtocol() {
-        final String protocol = socket.getApplicationProtocol();
-        return protocol == null ? Normal.EMPTY : protocol;
+    @Override
+    public boolean opened() {
+        return !closed.get() && !socket.isClosed();
     }
 
     /**
@@ -393,6 +250,26 @@ public class TlsSocketChannel implements Conduit {
         } finally {
             releaseScratch(scratch);
         }
+    }
+
+    /**
+     * Returns the write-side sink of this {@code TlsSocketChannel}.
+     *
+     * @return the write-side sink
+     */
+    @Override
+    public Sink sink() {
+        return sink;
+    }
+
+    /**
+     * Returns the read-side source of this {@code TlsSocketChannel}.
+     *
+     * @return the read-side source
+     */
+    @Override
+    public Source source() {
+        return source;
     }
 
     /**
@@ -460,54 +337,6 @@ public class TlsSocketChannel implements Conduit {
     }
 
     /**
-     * Returns the read-side source of this {@code TlsSocketChannel}.
-     *
-     * @return the read-side source
-     */
-    @Override
-    public Source source() {
-        return source;
-    }
-
-    /**
-     * Returns the write-side sink of this {@code TlsSocketChannel}.
-     *
-     * @return the write-side sink
-     */
-    @Override
-    public Sink sink() {
-        return sink;
-    }
-
-    /**
-     * Returns whether this {@code TlsSocketChannel} is open.
-     *
-     * @return {@code true} while the channel is open
-     */
-    @Override
-    public boolean opened() {
-        return !closed.get() && !socket.isClosed();
-    }
-
-    /**
-     * Closes this {@code TlsSocketChannel} and releases any resources it holds.
-     */
-    @Override
-    public void close() {
-        if (!closed.compareAndSet(false, true))
-            return;
-        final CompletableFuture<TlsHandshake> current = handshakeFuture;
-        if (current != null) {
-            current.cancel(true);
-        }
-        try {
-            socket.close();
-        } catch (final IOException e) {
-            throw new SocketException("Unable to close TLS socket", e);
-        }
-    }
-
-    /**
      * Marks the wrapper closed; the owning raw connection closes the transport without close_notify.
      */
     public void abort() {
@@ -519,12 +348,183 @@ public class TlsSocketChannel implements Conduit {
     }
 
     /**
+     * Returns negotiated ALPN.
+     *
+     * @return negotiated protocol, or an empty string when none was selected
+     */
+    public String applicationProtocol() {
+        final String protocol = socket.getApplicationProtocol();
+        return protocol == null ? Normal.EMPTY : protocol;
+    }
+
+    /**
+     * Performs the blocking handshake on the calling thread and exposes its outcome as a completed future.
+     *
+     * @return future completed with negotiated handshake metadata
+     */
+    public CompletableFuture<TlsHandshake> handshake() {
+        CompletableFuture<TlsHandshake> current = handshakeFuture;
+        if (current != null) {
+            return current;
+        }
+        synchronized (this) {
+            current = handshakeFuture;
+            if (current != null) {
+                return current;
+            }
+            cancellation.throwIfCancelled();
+            current = dispatcher.backgroundSupply("tls-socket:handshake", this, this::handshakeSynchronously);
+            handshakeFuture = current;
+            final CompletableFuture<TlsHandshake> published = current;
+            final Runnable unregister = cancellation.onCancel(() -> published.cancel(true));
+            current.whenComplete((result, cause) -> {
+                unregister.run();
+                synchronized (TlsSocketChannel.this) {
+                    if (handshakeFuture == published) {
+                        handshakeFuture = null;
+                    }
+                }
+            });
+            return current;
+        }
+    }
+
+    /**
+     * Materializes and caches certificate-bearing handshake metadata on first observation.
+     *
+     * @return negotiated handshake metadata
+     */
+    public TlsHandshake handshakeMetadata() {
+        TlsHandshake current = handshake;
+        if (current != null) {
+            return current;
+        }
+        synchronized (this) {
+            current = handshake;
+            if (current != null) {
+                return current;
+            }
+            final SSLSession negotiated = session;
+            if (negotiated == null) {
+                throw new IllegalStateException("TLS handshake has not completed");
+            }
+            try {
+                final Certificate[] certificates = negotiated.getPeerCertificates();
+                final CertificateChain chain = CertificateChain.of(List.of(certificates));
+                if (!chain.empty() && requiresPolicyValidation()) {
+                    settings.certificate().checkPeer(address.host(), chain);
+                }
+                current = TlsHandshake.of(negotiated.getProtocol(), negotiated.getCipherSuite(), chain);
+                handshake = current;
+                return current;
+            } catch (final SSLPeerUnverifiedException e) {
+                throw new SocketException("TLS peer certificate is not available", e);
+            }
+        }
+    }
+
+    /**
+     * Completes the physical handshake without materializing certificate wrapper objects when JSSE already owns all
+     * required trust and endpoint verification.
+     *
+     * @return negotiated JSSE session
+     */
+    public SSLSession handshakeSessionSynchronously() {
+        SSLSession current = session;
+        if (current != null) {
+            return current;
+        }
+        try {
+            final int handshakeTimeout = timeoutMillis(timeout.connect());
+            final int readTimeout = timeoutMillis(timeout.read());
+            socket.setSoTimeout(handshakeTimeout);
+            socket.startHandshake();
+            if (readTimeout != handshakeTimeout) {
+                socket.setSoTimeout(readTimeout);
+            }
+            current = socket.getSession();
+            session = current;
+            if (requiresPolicyValidation()) {
+                handshakeMetadata();
+            }
+            return current;
+        } catch (final IOException e) {
+            throw new SocketException("TLS socket handshake failed", e);
+        }
+    }
+
+    /**
+     * Performs the handshake on the calling carrier, avoiding an unnecessary scheduler round trip.
+     *
+     * @return negotiated handshake metadata
+     */
+    public TlsHandshake handshakeSynchronously() {
+        handshakeSessionSynchronously();
+        return handshakeMetadata();
+    }
+
+    /**
+     * Creates a configured channel over a connected socket.
+     *
+     * @param context      TLS context used to create the layered socket
+     * @param raw          connected raw socket
+     * @param address      target network address
+     * @param settings     TLS configuration
+     * @param timeout      socket timeout policy
+     * @param dispatcher   runtime dispatcher for asynchronous handshakes
+     * @param cancellation connection cancellation scope
+     * @return configured TLS socket channel
+     */
+    public static TlsSocketChannel wrap(
+            final TlsContext context,
+            final Socket raw,
+            final Address address,
+            final TlsSettings settings,
+            final Timeout timeout,
+            final Dispatcher dispatcher,
+            final Cancellation cancellation) {
+        return new TlsSocketChannel(context.socket(raw, address, settings), address, settings, timeout, dispatcher,
+                cancellation);
+    }
+
+    /**
+     * Borrows an exclusive staging array without blocking the I/O operation.
+     *
+     * @return reusable or transient staging array
+     */
+    private static byte[] borrowScratch() {
+        final byte[] scratch = SCRATCH.poll();
+        return scratch == null ? new byte[Normal._8192] : scratch;
+    }
+
+    /**
+     * Returns a staging array to the bounded pool.
+     *
+     * @param scratch staging array no longer used by the caller
+     */
+    private static void releaseScratch(final byte[] scratch) {
+        SCRATCH.offer(scratch);
+    }
+
+    /**
      * JSSE already performs trust and endpoint verification; only custom cleaning or pins need a second pass.
      *
      * @return whether custom certificate cleaning or certificate pins require an additional validation pass
      */
     private boolean requiresPolicyValidation() {
         return settings.certificate().chainCleaner() != null || !settings.certificate().pins().isEmpty();
+    }
+
+    /**
+     * Converts a duration to a positive socket timeout bounded by the integer range.
+     *
+     * @param value timeout duration; {@code null} and zero disable the timeout
+     * @return timeout in milliseconds, or zero when disabled
+     */
+    private static int timeoutMillis(final Duration value) {
+        if (value == null || value.isZero())
+            return 0;
+        return (int) Math.min(Integer.MAX_VALUE, Math.max(1L, value.toMillis()));
     }
 
 }

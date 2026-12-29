@@ -150,15 +150,12 @@ public abstract class AbstractWorkflowHandler<A, R> {
     }
 
     /**
-     * Returns the maximum activity execution duration in hours for the request.
-     * <p>
-     * Subclasses may override this method to create activity stubs with request-specific timeouts.
+     * Returns the activity interface class used to create request-specific stubs.
      *
-     * @param request the workflow input
-     * @return the maximum duration in hours, or {@code null} if the default options should be used
+     * @return the activity interface class
      */
-    protected Integer getMaxDurationHours(R request) {
-        return null;
+    protected Class<A> getActivityClass() {
+        return activityClass;
     }
 
     /**
@@ -172,6 +169,18 @@ public abstract class AbstractWorkflowHandler<A, R> {
     }
 
     /**
+     * Returns the maximum activity execution duration in hours for the request.
+     * <p>
+     * Subclasses may override this method to create activity stubs with request-specific timeouts.
+     *
+     * @param request the workflow input
+     * @return the maximum duration in hours, or {@code null} if the default options should be used
+     */
+    protected Integer getMaxDurationHours(R request) {
+        return null;
+    }
+
+    /**
      * Invokes the target activity for the specified request.
      *
      * @param activity the activity stub to invoke
@@ -179,14 +188,5 @@ public abstract class AbstractWorkflowHandler<A, R> {
      * @return the activity result
      */
     protected abstract String invokeActivity(A activity, R request);
-
-    /**
-     * Returns the activity interface class used to create request-specific stubs.
-     *
-     * @return the activity interface class
-     */
-    protected Class<A> getActivityClass() {
-        return activityClass;
-    }
 
 }

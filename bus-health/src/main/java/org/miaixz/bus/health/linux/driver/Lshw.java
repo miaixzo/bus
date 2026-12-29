@@ -64,30 +64,12 @@ public class Lshw {
     }
 
     /**
-     * Parse model, serial number, and UUID from lshw system output.
+     * Query the CPU capacity (max frequency) from lshw
      *
-     * @param lines output of {@code lshw -C system}
-     * @return triplet of (model, serial, uuid), with null for missing values
+     * @return The CPU capacity (max frequency) if available, -1 otherwise
      */
-    static Triplet<String, String, String> parseSystemInfo(List<String> lines) {
-        String model = null;
-        String serial = null;
-        String uuid = null;
-
-        String modelMarker = "product:";
-        String serialMarker = "serial:";
-        String uuidMarker = "uuid:";
-
-        for (String checkLine : lines) {
-            if (checkLine.contains(modelMarker)) {
-                model = Parsing.getTextAfterString(checkLine, modelMarker).trim();
-            } else if (checkLine.contains(serialMarker)) {
-                serial = Parsing.getTextAfterString(checkLine, serialMarker).trim();
-            } else if (checkLine.contains(uuidMarker)) {
-                uuid = Parsing.getTextAfterString(checkLine, uuidMarker).trim();
-            }
-        }
-        return Triplet.of(model, serial, uuid);
+    public static long queryCpuCapacity() {
+        return queryCpuCapacity(Executor.runPrivilegedNative("lshw -class processor"));
     }
 
     /**
@@ -118,12 +100,30 @@ public class Lshw {
     }
 
     /**
-     * Query the CPU capacity (max frequency) from lshw
+     * Parse model, serial number, and UUID from lshw system output.
      *
-     * @return The CPU capacity (max frequency) if available, -1 otherwise
+     * @param lines output of {@code lshw -C system}
+     * @return triplet of (model, serial, uuid), with null for missing values
      */
-    public static long queryCpuCapacity() {
-        return queryCpuCapacity(Executor.runPrivilegedNative("lshw -class processor"));
+    static Triplet<String, String, String> parseSystemInfo(List<String> lines) {
+        String model = null;
+        String serial = null;
+        String uuid = null;
+
+        String modelMarker = "product:";
+        String serialMarker = "serial:";
+        String uuidMarker = "uuid:";
+
+        for (String checkLine : lines) {
+            if (checkLine.contains(modelMarker)) {
+                model = Parsing.getTextAfterString(checkLine, modelMarker).trim();
+            } else if (checkLine.contains(serialMarker)) {
+                serial = Parsing.getTextAfterString(checkLine, serialMarker).trim();
+            } else if (checkLine.contains(uuidMarker)) {
+                uuid = Parsing.getTextAfterString(checkLine, uuidMarker).trim();
+            }
+        }
+        return Triplet.of(model, serial, uuid);
     }
 
     /**

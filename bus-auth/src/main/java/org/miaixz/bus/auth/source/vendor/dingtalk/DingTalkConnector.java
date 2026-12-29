@@ -41,16 +41,6 @@ public class DingTalkConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable DingTalk platform key.
-     *
-     * @return stable DingTalk platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return DingTalkManifest.ID;
-    }
-
-    /**
      * Binds the DingTalk manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -75,6 +65,16 @@ public class DingTalkConnector implements VendorConnector {
                                 DingTalkManifest.class,
                                 DingTalkRealmAdapter::new,
                                 DingTalkManifest.ENTERPRISE)));
+    }
+
+    /**
+     * Returns the stable DingTalk platform key.
+     *
+     * @return stable DingTalk platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return DingTalkManifest.ID;
     }
 
 }

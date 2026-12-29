@@ -147,81 +147,6 @@ public class MacInstalledApps {
     }
 
     /**
-     * Resolves the vendor from the application source and signer.
-     *
-     * @param obtainedFrom the obtained-from value
-     * @param signedBy     the signed-by value
-     * @return the resolved vendor
-     */
-    static String resolveVendor(String obtainedFrom, String signedBy) {
-        if ("apple".equals(obtainedFrom)) {
-            obtainedFrom = "Apple";
-        } else if ("mac_app_store".equals(obtainedFrom)) {
-            obtainedFrom = "App Store";
-        }
-        if ("identified_developer".equals(obtainedFrom)) {
-            if (signedBy.startsWith("Developer ID Application: ")) {
-                return signedBy.substring(26);
-            }
-            return signedBy;
-        } else if (Normal.UNKNOWN.equals(obtainedFrom) && !Normal.UNKNOWN.equals(signedBy)) {
-            return signedBy;
-        }
-        return obtainedFrom;
-    }
-
-    /**
-     * Reads the first bytes.
-     *
-     * @param file the file
-     * @return the read first bytes result
-     * @throws IOException if the io exception condition occurs
-     */
-    private static byte[] readFirstBytes(File file) throws IOException {
-        byte[] buffer = new byte[8];
-        try (FileInputStream fis = new FileInputStream(file)) {
-            int bytesRead = fis.read(buffer);
-            if (bytesRead < buffer.length) {
-                byte[] result = new byte[Math.max(0, bytesRead)];
-                System.arraycopy(buffer, 0, result, 0, result.length);
-                return result;
-            }
-            return buffer;
-        }
-    }
-
-    /**
-     * Parses the items.
-     *
-     * @param xml the xml
-     * @return the parse items result
-     */
-    static List<Map<String, String>> parseItems(String xml) {
-        if (xml == null) {
-            return Collections.emptyList();
-        }
-
-        Matcher m = Pattern.compile("<key>\\s*_items\\s*</key>").matcher(xml);
-        if (!m.find()) {
-            return Collections.emptyList();
-        }
-
-        int arrayOpen = xml.indexOf(TAG_ARRAY_OPEN, m.end());
-        if (arrayOpen < 0) {
-            return Collections.emptyList();
-        }
-
-        String arrayBody = extractBalancedInner(xml, arrayOpen, TAG_ARRAY_OPEN, TAG_ARRAY_CLOSE);
-        if (arrayBody == null) {
-            return Collections.emptyList();
-        }
-
-        return Collections.unmodifiableList(
-                extractTopLevelBlocks(arrayBody, "<dict>", "</dict>").stream().map(MacInstalledApps::parseDict)
-                        .collect(Collectors.toList()));
-    }
-
-    /**
      * Parses the dict.
      *
      * @param dictInner the dict inner
@@ -287,6 +212,37 @@ public class MacInstalledApps {
     }
 
     /**
+     * Parses the items.
+     *
+     * @param xml the xml
+     * @return the parse items result
+     */
+    static List<Map<String, String>> parseItems(String xml) {
+        if (xml == null) {
+            return Collections.emptyList();
+        }
+
+        Matcher m = Pattern.compile("<key>\\s*_items\\s*</key>").matcher(xml);
+        if (!m.find()) {
+            return Collections.emptyList();
+        }
+
+        int arrayOpen = xml.indexOf(TAG_ARRAY_OPEN, m.end());
+        if (arrayOpen < 0) {
+            return Collections.emptyList();
+        }
+
+        String arrayBody = extractBalancedInner(xml, arrayOpen, TAG_ARRAY_OPEN, TAG_ARRAY_CLOSE);
+        if (arrayBody == null) {
+            return Collections.emptyList();
+        }
+
+        return Collections.unmodifiableList(
+                extractTopLevelBlocks(arrayBody, "<dict>", "</dict>").stream().map(MacInstalledApps::parseDict)
+                        .collect(Collectors.toList()));
+    }
+
+    /**
      * Parses the string array.
      *
      * @param arrayInner the array inner
@@ -304,51 +260,38 @@ public class MacInstalledApps {
     }
 
     /**
-     * Returns the starts with result.
+     * Resolves the vendor from the application source and signer.
      *
-     * @param s   the s
-     * @param pos the pos
-     * @param tag the tag
-     * @return the starts with result
+     * @param obtainedFrom the obtained-from value
+     * @param signedBy     the signed-by value
+     * @return the resolved vendor
      */
-    private static boolean startsWith(String s, int pos, String tag) {
-        int end = pos + tag.length();
-        return end <= s.length() && s.regionMatches(false, pos, tag, 0, tag.length());
+    static String resolveVendor(String obtainedFrom, String signedBy) {
+        if ("apple".equals(obtainedFrom)) {
+            obtainedFrom = "Apple";
+        } else if ("mac_app_store".equals(obtainedFrom)) {
+            obtainedFrom = "App Store";
+        }
+        if ("identified_developer".equals(obtainedFrom)) {
+            if (signedBy.startsWith("Developer ID Application: ")) {
+                return signedBy.substring(26);
+            }
+            return signedBy;
+        } else if (Normal.UNKNOWN.equals(obtainedFrom) && !Normal.UNKNOWN.equals(signedBy)) {
+            return signedBy;
+        }
+        return obtainedFrom;
     }
 
     /**
-     * Returns the extract simple inner result.
+     * Returns the unescape result.
      *
-     * @param s        the s
-     * @param openPos  the open pos
-     * @param openTag  the open tag
-     * @param closeTag the close tag
-     * @return the extract simple inner result
+     * @param s the s
+     * @return the unescape result
      */
-    private static String extractSimpleInner(String s, int openPos, String openTag, String closeTag) {
-        int start = s.indexOf(openTag, openPos);
-        if (start < 0) {
-            return Normal.EMPTY;
-        }
-        int end = s.indexOf(closeTag, start + openTag.length());
-        if (end < 0) {
-            return Normal.EMPTY;
-        }
-        return s.substring(start + openTag.length(), end);
-    }
-
-    /**
-     * Returns the extract balanced inner result.
-     *
-     * @param s        the s
-     * @param openPos  the open pos
-     * @param openTag  the open tag
-     * @param closeTag the close tag
-     * @return the extract balanced inner result
-     */
-    private static String extractBalancedInner(String s, int openPos, String openTag, String closeTag) {
-        int end = balancedEnd(s, openPos, openTag, closeTag);
-        return end < 0 ? null : s.substring(openPos + openTag.length(), end - closeTag.length());
+    static String unescape(String s) {
+        return s.replace("&lt;", Symbol.LT).replace("&gt;", Symbol.GT).replace("&quot;", Symbol.DOUBLE_QUOTES)
+                .replace("&apos;", Symbol.SINGLE_QUOTE).replace("&amp;", Symbol.AND);
     }
 
     /**
@@ -388,6 +331,41 @@ public class MacInstalledApps {
     }
 
     /**
+     * Returns the extract balanced inner result.
+     *
+     * @param s        the s
+     * @param openPos  the open pos
+     * @param openTag  the open tag
+     * @param closeTag the close tag
+     * @return the extract balanced inner result
+     */
+    private static String extractBalancedInner(String s, int openPos, String openTag, String closeTag) {
+        int end = balancedEnd(s, openPos, openTag, closeTag);
+        return end < 0 ? null : s.substring(openPos + openTag.length(), end - closeTag.length());
+    }
+
+    /**
+     * Returns the extract simple inner result.
+     *
+     * @param s        the s
+     * @param openPos  the open pos
+     * @param openTag  the open tag
+     * @param closeTag the close tag
+     * @return the extract simple inner result
+     */
+    private static String extractSimpleInner(String s, int openPos, String openTag, String closeTag) {
+        int start = s.indexOf(openTag, openPos);
+        if (start < 0) {
+            return Normal.EMPTY;
+        }
+        int end = s.indexOf(closeTag, start + openTag.length());
+        if (end < 0) {
+            return Normal.EMPTY;
+        }
+        return s.substring(start + openTag.length(), end);
+    }
+
+    /**
      * Returns the extract top level blocks result.
      *
      * @param containerInner the container inner
@@ -414,14 +392,23 @@ public class MacInstalledApps {
     }
 
     /**
-     * Returns the unescape result.
+     * Reads the first bytes.
      *
-     * @param s the s
-     * @return the unescape result
+     * @param file the file
+     * @return the read first bytes result
+     * @throws IOException if the io exception condition occurs
      */
-    static String unescape(String s) {
-        return s.replace("&lt;", Symbol.LT).replace("&gt;", Symbol.GT).replace("&quot;", Symbol.DOUBLE_QUOTES)
-                .replace("&apos;", Symbol.SINGLE_QUOTE).replace("&amp;", Symbol.AND);
+    private static byte[] readFirstBytes(File file) throws IOException {
+        byte[] buffer = new byte[8];
+        try (FileInputStream fis = new FileInputStream(file)) {
+            int bytesRead = fis.read(buffer);
+            if (bytesRead < buffer.length) {
+                byte[] result = new byte[Math.max(0, bytesRead)];
+                System.arraycopy(buffer, 0, result, 0, result.length);
+                return result;
+            }
+            return buffer;
+        }
     }
 
     /**
@@ -444,6 +431,19 @@ public class MacInstalledApps {
             }
         }
         return null;
+    }
+
+    /**
+     * Returns the starts with result.
+     *
+     * @param s   the s
+     * @param pos the pos
+     * @param tag the tag
+     * @return the starts with result
+     */
+    private static boolean startsWith(String s, int pos, String tag) {
+        int end = pos + tag.length();
+        return end <= s.length() && s.regionMatches(false, pos, tag, 0, tag.length());
     }
 
 }

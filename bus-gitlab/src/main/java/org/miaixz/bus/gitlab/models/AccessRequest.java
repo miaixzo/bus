@@ -50,24 +50,6 @@ public class AccessRequest extends AbstractUser<AccessRequest> {
     }
 
     /**
-     * Returns the requested at.
-     *
-     * @return the result
-     */
-    public Date getRequestedAt() {
-        return requestedAt;
-    }
-
-    /**
-     * Sets the requested at.
-     *
-     * @param requestedAt the requested at value
-     */
-    public void setRequestedAt(Date requestedAt) {
-        this.requestedAt = requestedAt;
-    }
-
-    /**
      * Returns the access level.
      *
      * @return the result
@@ -77,12 +59,30 @@ public class AccessRequest extends AbstractUser<AccessRequest> {
     }
 
     /**
+     * Returns the requested at.
+     *
+     * @return the result
+     */
+    public Date getRequestedAt() {
+        return requestedAt;
+    }
+
+    /**
      * Sets the access level.
      *
      * @param accessLevel the access level value
      */
     public void setAccessLevel(AccessLevel accessLevel) {
         this.accessLevel = accessLevel;
+    }
+
+    /**
+     * Sets the requested at.
+     *
+     * @param requestedAt the requested at value
+     */
+    public void setRequestedAt(Date requestedAt) {
+        this.requestedAt = requestedAt;
     }
 
 }

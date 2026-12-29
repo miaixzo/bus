@@ -70,45 +70,6 @@ public class RollingWindow {
     }
 
     /**
-     * Creates a rolling window whose bucket duration divides the total window exactly.
-     *
-     * @param window positive total window duration
-     * @param bucket positive duration of each bucket
-     * @return empty rolling window with the requested durations
-     * @throws ValidateException if either duration is null, non-positive, outside nanosecond range, larger than the
-     *                           window, or does not divide the window exactly
-     */
-    public static RollingWindow of(final Duration window, final Duration bucket) {
-        final long windowNanos = validateDuration(window, "Window");
-        final long bucketNanos = validateDuration(bucket, "Bucket");
-        Assert.isTrue(
-                bucketNanos <= windowNanos && windowNanos % bucketNanos == 0,
-                () -> new ValidateException("Bucket must divide window and be no larger than window"));
-        return new RollingWindow(windowNanos, bucketNanos);
-    }
-
-    /**
-     * Validates a positive duration.
-     *
-     * @param duration duration to validate and convert
-     * @param name     logical duration name used in validation messages
-     * @return positive duration in nanoseconds
-     * @throws ValidateException if the duration is null, non-positive, or outside nanosecond range
-     */
-    private static long validateDuration(final Duration duration, final String name) {
-        final Duration checked = Assert
-                .notNull(duration, () -> new ValidateException(name + " duration must be positive"));
-        Assert.isTrue(
-                checked.compareTo(Duration.ZERO) > 0,
-                () -> new ValidateException(name + " duration must be positive"));
-        try {
-            return checked.toNanos();
-        } catch (final ArithmeticException e) {
-            throw new ValidateException(name + " duration is out of range", e);
-        }
-    }
-
-    /**
      * Adds a non-negative sample to the bucket containing its timestamp.
      * <p>
      * A sample older than a newer state already occupying the same ring slot is ignored.
@@ -153,27 +114,6 @@ public class RollingWindow {
     }
 
     /**
-     * Returns the sum of samples in buckets active at the supplied time.
-     *
-     * @param now timestamp defining the newest active bucket
-     * @return sum across the configured rolling window
-     * @throws ValidateException if {@code now} is null or outside the supported range
-     */
-    public long sum(final Instant now) {
-        final long current = bucketKey(now);
-        final long stamp = lock.readLock();
-        try {
-            long sum = 0L;
-            for (int i = 0; i < buckets.length(); i++) {
-                sum += value(i, current, true);
-            }
-            return sum;
-        } finally {
-            lock.unlockRead(stamp);
-        }
-    }
-
-    /**
      * Returns the number of samples in buckets active at the supplied time.
      *
      * @param now timestamp defining the newest active bucket
@@ -192,6 +132,24 @@ public class RollingWindow {
         } finally {
             lock.unlockRead(stamp);
         }
+    }
+
+    /**
+     * Creates a rolling window whose bucket duration divides the total window exactly.
+     *
+     * @param window positive total window duration
+     * @param bucket positive duration of each bucket
+     * @return empty rolling window with the requested durations
+     * @throws ValidateException if either duration is null, non-positive, outside nanosecond range, larger than the
+     *                           window, or does not divide the window exactly
+     */
+    public static RollingWindow of(final Duration window, final Duration bucket) {
+        final long windowNanos = validateDuration(window, "Window");
+        final long bucketNanos = validateDuration(bucket, "Bucket");
+        Assert.isTrue(
+                bucketNanos <= windowNanos && windowNanos % bucketNanos == 0,
+                () -> new ValidateException("Bucket must divide window and be no larger than window"));
+        return new RollingWindow(windowNanos, bucketNanos);
     }
 
     /**
@@ -230,6 +188,27 @@ public class RollingWindow {
     }
 
     /**
+     * Returns the sum of samples in buckets active at the supplied time.
+     *
+     * @param now timestamp defining the newest active bucket
+     * @return sum across the configured rolling window
+     * @throws ValidateException if {@code now} is null or outside the supported range
+     */
+    public long sum(final Instant now) {
+        final long current = bucketKey(now);
+        final long stamp = lock.readLock();
+        try {
+            long sum = 0L;
+            for (int i = 0; i < buckets.length(); i++) {
+                sum += value(i, current, true);
+            }
+            return sum;
+        } finally {
+            lock.unlockRead(stamp);
+        }
+    }
+
+    /**
      * Returns whether a bucket is active for a current key.
      *
      * @param bucket  bucket state to test, or {@code null} for an empty ring slot
@@ -245,6 +224,55 @@ public class RollingWindow {
             return false;
         }
         return bucket.key <= current;
+    }
+
+    /**
+     * Returns a bucket key.
+     *
+     * @param time timestamp to convert to a bucket key
+     * @return floor-divided epoch-nanosecond bucket key
+     * @throws ValidateException if {@code time} is null or its epoch nanoseconds overflow
+     */
+    private long bucketKey(final Instant time) {
+        final Instant checked = Assert.notNull(time, () -> new ValidateException("Window time must not be null"));
+        final long nanos;
+        try {
+            nanos = Math.addExact(Math.multiplyExact(checked.getEpochSecond(), Normal.GIGA), checked.getNano());
+        } catch (final ArithmeticException e) {
+            throw new ValidateException("Window time is out of range", e);
+        }
+        return Math.floorDiv(nanos, bucketNanos);
+    }
+
+    /**
+     * Returns a bucket array index.
+     *
+     * @param key time-derived bucket key
+     * @return non-negative ring slot index for the key
+     */
+    private int index(final long key) {
+        return Math.floorMod(key, buckets.length());
+    }
+
+    /**
+     * Validates a positive duration.
+     *
+     * @param duration duration to validate and convert
+     * @param name     logical duration name used in validation messages
+     * @return positive duration in nanoseconds
+     * @throws ValidateException if the duration is null, non-positive, or outside nanosecond range
+     */
+    private static long validateDuration(final Duration duration, final String name) {
+        final Duration checked = Assert
+                .notNull(duration, () -> new ValidateException(name + " duration must be positive"));
+        Assert.isTrue(
+                checked.compareTo(Duration.ZERO) > 0,
+                () -> new ValidateException(name + " duration must be positive"));
+        try {
+            return checked.toNanos();
+        } catch (final ArithmeticException e) {
+            throw new ValidateException(name + " duration is out of range", e);
+        }
     }
 
     /**
@@ -264,34 +292,6 @@ public class RollingWindow {
             value = active(state, current) ? state.value(sum) : 0L;
         }
         return value;
-    }
-
-    /**
-     * Returns a bucket array index.
-     *
-     * @param key time-derived bucket key
-     * @return non-negative ring slot index for the key
-     */
-    private int index(final long key) {
-        return Math.floorMod(key, buckets.length());
-    }
-
-    /**
-     * Returns a bucket key.
-     *
-     * @param time timestamp to convert to a bucket key
-     * @return floor-divided epoch-nanosecond bucket key
-     * @throws ValidateException if {@code time} is null or its epoch nanoseconds overflow
-     */
-    private long bucketKey(final Instant time) {
-        final Instant checked = Assert.notNull(time, () -> new ValidateException("Window time must not be null"));
-        final long nanos;
-        try {
-            nanos = Math.addExact(Math.multiplyExact(checked.getEpochSecond(), Normal.GIGA), checked.getNano());
-        } catch (final ArithmeticException e) {
-            throw new ValidateException("Window time is out of range", e);
-        }
-        return Math.floorDiv(nanos, bucketNanos);
     }
 
     /**

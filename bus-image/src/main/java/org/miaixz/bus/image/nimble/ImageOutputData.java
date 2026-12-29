@@ -112,35 +112,6 @@ public class ImageOutputData {
     }
 
     /**
-     * Executes the adapt tags to raw image operation.
-     *
-     * @param data the data.
-     * @param img  the img.
-     * @param desc the desc.
-     */
-    public static void adaptTagsToRawImage(Attributes data, PlanarImage img, ImageDescriptor desc) {
-        int cvType = img.type();
-        int channels = CvType.channels(cvType);
-        int signed = CvType.depth(cvType) == CvType.CV_16S || desc.isSigned() ? 1 : 0;
-        data.setInt(Tag.Columns, VR.US, img.width());
-        data.setInt(Tag.Rows, VR.US, img.height());
-        data.setInt(Tag.SamplesPerPixel, VR.US, channels);
-        int bitsAllocated = (int) img.elemSize1() * 8;
-        int bitsStored = Math.min(desc.getBitsStored(), bitsAllocated);
-        data.setInt(Tag.BitsAllocated, VR.US, bitsAllocated);
-        data.setInt(Tag.BitsStored, VR.US, bitsStored);
-        data.setInt(Tag.HighBit, VR.US, bitsStored - 1);
-        data.setInt(Tag.PixelRepresentation, VR.US, signed);
-        String pmi = desc.getPhotometricInterpretation().toString();
-        if (img.channels() > 1) {
-            pmi = Photometric.RGB.toString();
-            data.setInt(Tag.PlanarConfiguration, VR.US, 0);
-            RGBImageVoiLut.removePaletteColorLookupTable(data);
-        }
-        data.setString(Tag.PhotometricInterpretation, VR.CS, pmi);
-    }
-
-    /**
      * Executes the adapt suitable syntax operation.
      *
      * @param bitStored the bit stored.
@@ -182,338 +153,6 @@ public class ImageOutputData {
 
             default:
                 return dstTsuid;
-        }
-    }
-
-    /**
-     * Determines whether adaptable syntax.
-     *
-     * @param uid the uid.
-     * @return true if the condition is met; otherwise false.
-     */
-    public static boolean isAdaptableSyntax(String uid) {
-        switch (UID.from(uid)) {
-            case UID.JPEGBaseline8Bit:
-            case UID.JPEGExtended12Bit:
-            case UID.JPEGSpectralSelectionNonHierarchical68:
-            case UID.JPEGFullProgressionNonHierarchical1012:
-                return true;
-
-            default:
-                return false;
-        }
-    }
-
-    /**
-     * Determines whether native syntax.
-     *
-     * @param uid the uid.
-     * @return true if the condition is met; otherwise false.
-     */
-    public static boolean isNativeSyntax(String uid) {
-        switch (UID.from(uid)) {
-            case UID.ImplicitVRLittleEndian:
-            case UID.ExplicitVRLittleEndian:
-                return true;
-
-            default:
-                return false;
-        }
-    }
-
-    /**
-     * Determines whether supported syntax.
-     *
-     * @param uid the uid.
-     * @return true if the condition is met; otherwise false.
-     */
-    public static boolean isSupportedSyntax(String uid) {
-        switch (UID.from(uid)) {
-            case UID.ImplicitVRLittleEndian:
-            case UID.ExplicitVRLittleEndian:
-            case UID.JPEGBaseline8Bit:
-            case UID.JPEGExtended12Bit:
-            case UID.JPEGSpectralSelectionNonHierarchical68:
-            case UID.JPEGFullProgressionNonHierarchical1012:
-            case UID.JPEGLossless:
-            case UID.JPEGLosslessSV1:
-            case UID.JPEGLSLossless:
-            case UID.JPEGLSNearLossless:
-            case UID.JPEG2000Lossless:
-            case UID.JPEG2000:
-            case UID.JPEGXLLossless:
-            case UID.JPEGXLJPEGRecompression:
-            case UID.JPEGXL:
-                // case UID.JPEG2000Part2MultiComponentLosslessOnly:
-                // case UID.JPEG2000Part2MultiComponent:
-                return true;
-
-            default:
-                return false;
-        }
-    }
-
-    /**
-     * Gets the frame size in bytes.
-     *
-     * @param image the image.
-     * @return the frame size.
-     */
-    private static double frameSizeInBytes(PlanarImage image) {
-        return (double) image.width() * image.height() * image.elemSize();
-    }
-
-    /**
-     * Gets the first image.
-     *
-     * @return the first image.
-     */
-    public SupplierEx<PlanarImage, IOException> getFirstImage() {
-        return images.get(0);
-    }
-
-    /**
-     * Gets the images.
-     *
-     * @return the images.
-     */
-    public List<SupplierEx<PlanarImage, IOException>> getImages() {
-        return images;
-    }
-
-    /**
-     * Gets the tsuid.
-     *
-     * @return the tsuid.
-     */
-    public String getTsuid() {
-        return tsuid;
-    }
-
-    /**
-     * Writes the compressed image data.
-     *
-     * @param dos     the dos.
-     * @param dataSet the data set.
-     * @param params  the params.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public void writeCompressedImageData(ImageOutputStream dos, Attributes dataSet, int[] params) throws IOException {
-        Mat buf = null;
-        MatOfInt dicomParams = null;
-        try {
-            dicomParams = new MatOfInt(params);
-            double uncompressedFrameSize = frameSizeInBytes(images.get(0).get());
-            for (int i = 0; i < images.size(); i++) {
-                PlanarImage image = images.get(i).get();
-                boolean releaseSrc = image.isReleasedAfterProcessing();
-                PlanarImage writeImg = Builder.isJpeg2000(tsuid) || Builder.isJpegXL(tsuid) ? image
-                        : RGBImageVoiLut.bgr2rgb(image);
-                if (releaseSrc && !writeImg.equals(image)) {
-                    image.release();
-                }
-                buf = Imgcodecs.dicomJpgWrite(writeImg.toMat(), dicomParams, Normal.EMPTY);
-                if (buf.empty()) {
-                    writeImg.release();
-                    throw new IOException("Native encoding error: null image");
-                }
-                int compressedLength = buf.width() * buf.height() * (int) buf.elemSize();
-                if (i == 0) {
-                    adaptCompressionRatio(dataSet, params, uncompressedFrameSize / compressedLength);
-                    dos.writeDataset(null, dataSet);
-                    dos.writeHeader(Tag.PixelData, VR.OB, -1);
-                    dos.writeHeader(Tag.Item, null, 0);
-                }
-                if (releaseSrc) {
-                    writeImg.release();
-                }
-
-                byte[] bSrcData = new byte[compressedLength];
-                buf.get(0, 0, bSrcData);
-                dos.writeHeader(Tag.Item, null, bSrcData.length);
-                dos.write(bSrcData);
-            }
-            dos.writeHeader(Tag.SequenceDelimitationItem, null, 0);
-        } catch (Throwable t) {
-            throw new IOException("Native encoding error", t);
-        } finally {
-            ImageReader.closeMat(dicomParams);
-            ImageReader.closeMat(buf);
-        }
-    }
-
-    /**
-     * Executes the adapt compression ratio operation.
-     *
-     * @param dataSet the data set.
-     * @param params  the params.
-     * @param ratio   the ratio.
-     */
-    private void adaptCompressionRatio(Attributes dataSet, int[] params, double ratio) {
-        if (TransferSyntaxType.isLossyCompression(tsuid)) {
-            setLossyCompressionTags(dataSet, params[Imgcodecs.DICOM_PARAM_COMPRESSION], ratio);
-        }
-    }
-
-    /**
-     * Sets lossy compression tags.
-     *
-     * @param dataSet      the data set.
-     * @param compressType the compression type.
-     * @param ratio        the compression ratio.
-     */
-    private void setLossyCompressionTags(Attributes dataSet, int compressType, double ratio) {
-        dataSet.setString(Tag.LossyImageCompression, VR.CS, "01");
-
-        String method = getCompressionMethod(compressType);
-        dataSet.setString(Tag.LossyImageCompressionMethod, VR.CS, updateCompressionMethods(dataSet, method));
-        if (ratio > 0 && Double.isFinite(ratio)) {
-            dataSet.setDouble(Tag.LossyImageCompressionRatio, VR.DS, updateCompressionRatios(dataSet, ratio));
-        } else {
-            Logger.warn(false, "Image", "Cannot compute the lossy compression ratio of {}", method);
-        }
-    }
-
-    /**
-     * Gets the compression method.
-     *
-     * @param compressType the compression type.
-     * @return the compression method.
-     */
-    private String getCompressionMethod(int compressType) {
-        return switch (compressType) {
-            case Imgcodecs.DICOM_CP_J2K -> "ISO_15444_1";
-            case Imgcodecs.DICOM_CP_JPLS -> "ISO_14495_1";
-            case Imgcodecs.DICOM_CP_JXL -> "ISO_18181_1";
-            default -> "ISO_10918_1";
-        };
-    }
-
-    /**
-     * Updates compression ratios.
-     *
-     * @param dataSet the data set.
-     * @param ratio   the ratio.
-     * @return the updated ratios.
-     */
-    private double[] updateCompressionRatios(Attributes dataSet, double ratio) {
-        double[] existing = dataSet.getDoubles(Tag.LossyImageCompressionRatio);
-        return existing == null ? new double[] { ratio } : appendToArray(existing, ratio);
-    }
-
-    /**
-     * Appends a value to an array.
-     *
-     * @param array the array.
-     * @param value the value.
-     * @return the updated array.
-     */
-    private double[] appendToArray(double[] array, double value) {
-        double[] result = Arrays.copyOf(array, array.length + 1);
-        result[result.length - 1] = value;
-        return result;
-    }
-
-    /**
-     * Updates compression methods.
-     *
-     * @param dataSet the data set.
-     * @param method  the method.
-     * @return the updated methods.
-     */
-    private String[] updateCompressionMethods(Attributes dataSet, String method) {
-        String[] existing = Builder
-                .getStringArrayFromDicomElement(dataSet, Tag.LossyImageCompressionMethod, Normal.EMPTY_STRING_ARRAY);
-        String[] updated = Arrays.copyOf(existing, existing.length + 1);
-        updated[updated.length - 1] = method;
-        return sanitizeCompressionMethods(updated);
-    }
-
-    /**
-     * Sanitizes compression methods.
-     *
-     * @param methods the methods.
-     * @return the sanitized methods.
-     */
-    private String[] sanitizeCompressionMethods(String[] methods) {
-        for (int i = 0; i < methods.length; i++) {
-            if (!StringKit.hasText(methods[i])) {
-                methods[i] = "unknown";
-            }
-        }
-        return methods;
-    }
-
-    /**
-     * Executes the writ raw image data operation.
-     *
-     * @param dos  the dos.
-     * @param data the data.
-     */
-    public void writRawImageData(ImageOutputStream dos, Attributes data) {
-        try {
-            PlanarImage fistImage = getFirstImage().get();
-            adaptTagsToRawImage(data, fistImage, desc);
-            dos.writeDataset(null, data);
-
-            int type = CvType.depth(fistImage.type());
-            int imgSize = fistImage.width() * fistImage.height();
-            int channels = CvType.channels(fistImage.type());
-            int length = images.size() * imgSize * (int) fistImage.elemSize();
-            dos.writeHeader(Tag.PixelData, VR.OB, length);
-
-            if (type <= CvType.CV_8S) {
-                byte[] srcData = new byte[imgSize * channels];
-                for (SupplierEx<PlanarImage, IOException> image : images) {
-                    PlanarImage img = RGBImageVoiLut.bgr2rgb(image.get());
-                    img.get(0, 0, srcData);
-                    dos.write(srcData);
-                }
-            } else if (type <= CvType.CV_16S) {
-                short[] srcData = new short[imgSize * channels];
-                ByteBuffer bb = ByteBuffer.allocate(srcData.length * 2);
-                bb.order(ByteOrder.LITTLE_ENDIAN);
-                for (SupplierEx<PlanarImage, IOException> image : images) {
-                    PlanarImage img = RGBImageVoiLut.bgr2rgb(image.get());
-                    img.get(0, 0, srcData);
-                    bb.asShortBuffer().put(srcData);
-                    dos.write(bb.array());
-                }
-            } else if (type == CvType.CV_32S) {
-                int[] srcData = new int[imgSize * channels];
-                ByteBuffer bb = ByteBuffer.allocate(srcData.length * 4);
-                bb.order(ByteOrder.LITTLE_ENDIAN);
-                for (SupplierEx<PlanarImage, IOException> image : images) {
-                    PlanarImage img = RGBImageVoiLut.bgr2rgb(image.get());
-                    img.get(0, 0, srcData);
-                    bb.asIntBuffer().put(srcData);
-                    dos.write(bb.array());
-                }
-            } else if (type == CvType.CV_32F) {
-                float[] srcData = new float[imgSize * channels];
-                ByteBuffer bb = ByteBuffer.allocate(srcData.length * 4);
-                bb.order(ByteOrder.LITTLE_ENDIAN);
-                for (SupplierEx<PlanarImage, IOException> image : images) {
-                    PlanarImage img = RGBImageVoiLut.bgr2rgb(image.get());
-                    img.get(0, 0, srcData);
-                    bb.asFloatBuffer().put(srcData);
-                    dos.write(bb.array());
-                }
-            } else if (type == CvType.CV_64F) {
-                double[] srcData = new double[imgSize * channels];
-                ByteBuffer bb = ByteBuffer.allocate(srcData.length * 8);
-                bb.order(ByteOrder.LITTLE_ENDIAN);
-                for (SupplierEx<PlanarImage, IOException> image : images) {
-                    PlanarImage img = RGBImageVoiLut.bgr2rgb(image.get());
-                    img.get(0, 0, srcData);
-                    bb.asDoubleBuffer().put(srcData);
-                    dos.write(bb.array());
-                }
-            } else {
-                throw new IllegalStateException("Cannot write this unknown image type");
-            }
-        } catch (Exception e) {
-            Logger.error(false, "Image", "Writing raw pixel data", e);
         }
     }
 
@@ -626,6 +265,367 @@ public class ImageOutputData {
         }
         data.setString(Tag.PhotometricInterpretation, VR.CS, pmi.toString());
         return params;
+    }
+
+    /**
+     * Executes the adapt tags to raw image operation.
+     *
+     * @param data the data.
+     * @param img  the img.
+     * @param desc the desc.
+     */
+    public static void adaptTagsToRawImage(Attributes data, PlanarImage img, ImageDescriptor desc) {
+        int cvType = img.type();
+        int channels = CvType.channels(cvType);
+        int signed = CvType.depth(cvType) == CvType.CV_16S || desc.isSigned() ? 1 : 0;
+        data.setInt(Tag.Columns, VR.US, img.width());
+        data.setInt(Tag.Rows, VR.US, img.height());
+        data.setInt(Tag.SamplesPerPixel, VR.US, channels);
+        int bitsAllocated = (int) img.elemSize1() * 8;
+        int bitsStored = Math.min(desc.getBitsStored(), bitsAllocated);
+        data.setInt(Tag.BitsAllocated, VR.US, bitsAllocated);
+        data.setInt(Tag.BitsStored, VR.US, bitsStored);
+        data.setInt(Tag.HighBit, VR.US, bitsStored - 1);
+        data.setInt(Tag.PixelRepresentation, VR.US, signed);
+        String pmi = desc.getPhotometricInterpretation().toString();
+        if (img.channels() > 1) {
+            pmi = Photometric.RGB.toString();
+            data.setInt(Tag.PlanarConfiguration, VR.US, 0);
+            RGBImageVoiLut.removePaletteColorLookupTable(data);
+        }
+        data.setString(Tag.PhotometricInterpretation, VR.CS, pmi);
+    }
+
+    /**
+     * Gets the first image.
+     *
+     * @return the first image.
+     */
+    public SupplierEx<PlanarImage, IOException> getFirstImage() {
+        return images.get(0);
+    }
+
+    /**
+     * Gets the images.
+     *
+     * @return the images.
+     */
+    public List<SupplierEx<PlanarImage, IOException>> getImages() {
+        return images;
+    }
+
+    /**
+     * Gets the tsuid.
+     *
+     * @return the tsuid.
+     */
+    public String getTsuid() {
+        return tsuid;
+    }
+
+    /**
+     * Determines whether adaptable syntax.
+     *
+     * @param uid the uid.
+     * @return true if the condition is met; otherwise false.
+     */
+    public static boolean isAdaptableSyntax(String uid) {
+        switch (UID.from(uid)) {
+            case UID.JPEGBaseline8Bit:
+            case UID.JPEGExtended12Bit:
+            case UID.JPEGSpectralSelectionNonHierarchical68:
+            case UID.JPEGFullProgressionNonHierarchical1012:
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
+    /**
+     * Determines whether native syntax.
+     *
+     * @param uid the uid.
+     * @return true if the condition is met; otherwise false.
+     */
+    public static boolean isNativeSyntax(String uid) {
+        switch (UID.from(uid)) {
+            case UID.ImplicitVRLittleEndian:
+            case UID.ExplicitVRLittleEndian:
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
+    /**
+     * Determines whether supported syntax.
+     *
+     * @param uid the uid.
+     * @return true if the condition is met; otherwise false.
+     */
+    public static boolean isSupportedSyntax(String uid) {
+        switch (UID.from(uid)) {
+            case UID.ImplicitVRLittleEndian:
+            case UID.ExplicitVRLittleEndian:
+            case UID.JPEGBaseline8Bit:
+            case UID.JPEGExtended12Bit:
+            case UID.JPEGSpectralSelectionNonHierarchical68:
+            case UID.JPEGFullProgressionNonHierarchical1012:
+            case UID.JPEGLossless:
+            case UID.JPEGLosslessSV1:
+            case UID.JPEGLSLossless:
+            case UID.JPEGLSNearLossless:
+            case UID.JPEG2000Lossless:
+            case UID.JPEG2000:
+            case UID.JPEGXLLossless:
+            case UID.JPEGXLJPEGRecompression:
+            case UID.JPEGXL:
+                // case UID.JPEG2000Part2MultiComponentLosslessOnly:
+                // case UID.JPEG2000Part2MultiComponent:
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
+    /**
+     * Writes the compressed image data.
+     *
+     * @param dos     the dos.
+     * @param dataSet the data set.
+     * @param params  the params.
+     * @throws IOException if the operation cannot be completed.
+     */
+    public void writeCompressedImageData(ImageOutputStream dos, Attributes dataSet, int[] params) throws IOException {
+        Mat buf = null;
+        MatOfInt dicomParams = null;
+        try {
+            dicomParams = new MatOfInt(params);
+            double uncompressedFrameSize = frameSizeInBytes(images.get(0).get());
+            for (int i = 0; i < images.size(); i++) {
+                PlanarImage image = images.get(i).get();
+                boolean releaseSrc = image.isReleasedAfterProcessing();
+                PlanarImage writeImg = Builder.isJpeg2000(tsuid) || Builder.isJpegXL(tsuid) ? image
+                        : RGBImageVoiLut.bgr2rgb(image);
+                if (releaseSrc && !writeImg.equals(image)) {
+                    image.release();
+                }
+                buf = Imgcodecs.dicomJpgWrite(writeImg.toMat(), dicomParams, Normal.EMPTY);
+                if (buf.empty()) {
+                    writeImg.release();
+                    throw new IOException("Native encoding error: null image");
+                }
+                int compressedLength = buf.width() * buf.height() * (int) buf.elemSize();
+                if (i == 0) {
+                    adaptCompressionRatio(dataSet, params, uncompressedFrameSize / compressedLength);
+                    dos.writeDataset(null, dataSet);
+                    dos.writeHeader(Tag.PixelData, VR.OB, -1);
+                    dos.writeHeader(Tag.Item, null, 0);
+                }
+                if (releaseSrc) {
+                    writeImg.release();
+                }
+
+                byte[] bSrcData = new byte[compressedLength];
+                buf.get(0, 0, bSrcData);
+                dos.writeHeader(Tag.Item, null, bSrcData.length);
+                dos.write(bSrcData);
+            }
+            dos.writeHeader(Tag.SequenceDelimitationItem, null, 0);
+        } catch (Throwable t) {
+            throw new IOException("Native encoding error", t);
+        } finally {
+            ImageReader.closeMat(dicomParams);
+            ImageReader.closeMat(buf);
+        }
+    }
+
+    /**
+     * Executes the writ raw image data operation.
+     *
+     * @param dos  the dos.
+     * @param data the data.
+     */
+    public void writRawImageData(ImageOutputStream dos, Attributes data) {
+        try {
+            PlanarImage fistImage = getFirstImage().get();
+            adaptTagsToRawImage(data, fistImage, desc);
+            dos.writeDataset(null, data);
+
+            int type = CvType.depth(fistImage.type());
+            int imgSize = fistImage.width() * fistImage.height();
+            int channels = CvType.channels(fistImage.type());
+            int length = images.size() * imgSize * (int) fistImage.elemSize();
+            dos.writeHeader(Tag.PixelData, VR.OB, length);
+
+            if (type <= CvType.CV_8S) {
+                byte[] srcData = new byte[imgSize * channels];
+                for (SupplierEx<PlanarImage, IOException> image : images) {
+                    PlanarImage img = RGBImageVoiLut.bgr2rgb(image.get());
+                    img.get(0, 0, srcData);
+                    dos.write(srcData);
+                }
+            } else if (type <= CvType.CV_16S) {
+                short[] srcData = new short[imgSize * channels];
+                ByteBuffer bb = ByteBuffer.allocate(srcData.length * 2);
+                bb.order(ByteOrder.LITTLE_ENDIAN);
+                for (SupplierEx<PlanarImage, IOException> image : images) {
+                    PlanarImage img = RGBImageVoiLut.bgr2rgb(image.get());
+                    img.get(0, 0, srcData);
+                    bb.asShortBuffer().put(srcData);
+                    dos.write(bb.array());
+                }
+            } else if (type == CvType.CV_32S) {
+                int[] srcData = new int[imgSize * channels];
+                ByteBuffer bb = ByteBuffer.allocate(srcData.length * 4);
+                bb.order(ByteOrder.LITTLE_ENDIAN);
+                for (SupplierEx<PlanarImage, IOException> image : images) {
+                    PlanarImage img = RGBImageVoiLut.bgr2rgb(image.get());
+                    img.get(0, 0, srcData);
+                    bb.asIntBuffer().put(srcData);
+                    dos.write(bb.array());
+                }
+            } else if (type == CvType.CV_32F) {
+                float[] srcData = new float[imgSize * channels];
+                ByteBuffer bb = ByteBuffer.allocate(srcData.length * 4);
+                bb.order(ByteOrder.LITTLE_ENDIAN);
+                for (SupplierEx<PlanarImage, IOException> image : images) {
+                    PlanarImage img = RGBImageVoiLut.bgr2rgb(image.get());
+                    img.get(0, 0, srcData);
+                    bb.asFloatBuffer().put(srcData);
+                    dos.write(bb.array());
+                }
+            } else if (type == CvType.CV_64F) {
+                double[] srcData = new double[imgSize * channels];
+                ByteBuffer bb = ByteBuffer.allocate(srcData.length * 8);
+                bb.order(ByteOrder.LITTLE_ENDIAN);
+                for (SupplierEx<PlanarImage, IOException> image : images) {
+                    PlanarImage img = RGBImageVoiLut.bgr2rgb(image.get());
+                    img.get(0, 0, srcData);
+                    bb.asDoubleBuffer().put(srcData);
+                    dos.write(bb.array());
+                }
+            } else {
+                throw new IllegalStateException("Cannot write this unknown image type");
+            }
+        } catch (Exception e) {
+            Logger.error(false, "Image", "Writing raw pixel data", e);
+        }
+    }
+
+    /**
+     * Executes the adapt compression ratio operation.
+     *
+     * @param dataSet the data set.
+     * @param params  the params.
+     * @param ratio   the ratio.
+     */
+    private void adaptCompressionRatio(Attributes dataSet, int[] params, double ratio) {
+        if (TransferSyntaxType.isLossyCompression(tsuid)) {
+            setLossyCompressionTags(dataSet, params[Imgcodecs.DICOM_PARAM_COMPRESSION], ratio);
+        }
+    }
+
+    /**
+     * Appends a value to an array.
+     *
+     * @param array the array.
+     * @param value the value.
+     * @return the updated array.
+     */
+    private double[] appendToArray(double[] array, double value) {
+        double[] result = Arrays.copyOf(array, array.length + 1);
+        result[result.length - 1] = value;
+        return result;
+    }
+
+    /**
+     * Gets the frame size in bytes.
+     *
+     * @param image the image.
+     * @return the frame size.
+     */
+    private static double frameSizeInBytes(PlanarImage image) {
+        return (double) image.width() * image.height() * image.elemSize();
+    }
+
+    /**
+     * Gets the compression method.
+     *
+     * @param compressType the compression type.
+     * @return the compression method.
+     */
+    private String getCompressionMethod(int compressType) {
+        return switch (compressType) {
+            case Imgcodecs.DICOM_CP_J2K -> "ISO_15444_1";
+            case Imgcodecs.DICOM_CP_JPLS -> "ISO_14495_1";
+            case Imgcodecs.DICOM_CP_JXL -> "ISO_18181_1";
+            default -> "ISO_10918_1";
+        };
+    }
+
+    /**
+     * Sanitizes compression methods.
+     *
+     * @param methods the methods.
+     * @return the sanitized methods.
+     */
+    private String[] sanitizeCompressionMethods(String[] methods) {
+        for (int i = 0; i < methods.length; i++) {
+            if (!StringKit.hasText(methods[i])) {
+                methods[i] = "unknown";
+            }
+        }
+        return methods;
+    }
+
+    /**
+     * Sets lossy compression tags.
+     *
+     * @param dataSet      the data set.
+     * @param compressType the compression type.
+     * @param ratio        the compression ratio.
+     */
+    private void setLossyCompressionTags(Attributes dataSet, int compressType, double ratio) {
+        dataSet.setString(Tag.LossyImageCompression, VR.CS, "01");
+
+        String method = getCompressionMethod(compressType);
+        dataSet.setString(Tag.LossyImageCompressionMethod, VR.CS, updateCompressionMethods(dataSet, method));
+        if (ratio > 0 && Double.isFinite(ratio)) {
+            dataSet.setDouble(Tag.LossyImageCompressionRatio, VR.DS, updateCompressionRatios(dataSet, ratio));
+        } else {
+            Logger.warn(false, "Image", "Cannot compute the lossy compression ratio of {}", method);
+        }
+    }
+
+    /**
+     * Updates compression methods.
+     *
+     * @param dataSet the data set.
+     * @param method  the method.
+     * @return the updated methods.
+     */
+    private String[] updateCompressionMethods(Attributes dataSet, String method) {
+        String[] existing = Builder
+                .getStringArrayFromDicomElement(dataSet, Tag.LossyImageCompressionMethod, Normal.EMPTY_STRING_ARRAY);
+        String[] updated = Arrays.copyOf(existing, existing.length + 1);
+        updated[updated.length - 1] = method;
+        return sanitizeCompressionMethods(updated);
+    }
+
+    /**
+     * Updates compression ratios.
+     *
+     * @param dataSet the data set.
+     * @param ratio   the ratio.
+     * @return the updated ratios.
+     */
+    private double[] updateCompressionRatios(Attributes dataSet, double ratio) {
+        double[] existing = dataSet.getDoubles(Tag.LossyImageCompressionRatio);
+        return existing == null ? new double[] { ratio } : appendToArray(existing, ratio);
     }
 
 }

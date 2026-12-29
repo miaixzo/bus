@@ -40,19 +40,6 @@ import org.miaixz.bus.extra.json.JsonKit;
 public class AuditLogger {
 
     /**
-     * Fixed audit envelope; event-specific details remain an explicitly dynamic document.
-     *
-     * @param op       operation identity
-     * @param id       affected resource identity
-     * @param operator verified operator
-     * @param ts       event timestamp
-     * @param details  optional event-specific attributes
-     */
-    public record Entry(String op, String id, String operator, long ts, Map<String, Object> details) {
-        // No initialization required.
-    }
-
-    /**
      * Shared cache used to persist audit log entries.
      */
     private final CacheX<String, Object> cacheX;
@@ -64,6 +51,24 @@ public class AuditLogger {
      */
     public AuditLogger(CacheX<String, Object> cacheX) {
         this.cacheX = cacheX;
+    }
+
+    /**
+     * Loads one audit entry from the backing cache.
+     *
+     * @param tenantId  tenantId
+     * @param operation operation
+     * @param id        resource identifier
+     * @return serialized audit payload or {@code null}
+     */
+    public String get(String tenantId, String operation, String id) {
+        Map<String, Object> entries = cacheX.scan(auditPrefix(tenantId, operation, id) + Symbol.COLON);
+        if (entries == null || entries.isEmpty()) {
+            return null;
+        }
+        String latestKey = entries.keySet().stream().max(Comparator.naturalOrder()).orElse(null);
+        Object payload = latestKey == null ? null : entries.get(latestKey);
+        return payload == null ? null : payload.toString();
     }
 
     /**
@@ -97,24 +102,6 @@ public class AuditLogger {
     }
 
     /**
-     * Loads one audit entry from the backing cache.
-     *
-     * @param tenantId  tenantId
-     * @param operation operation
-     * @param id        resource identifier
-     * @return serialized audit payload or {@code null}
-     */
-    public String get(String tenantId, String operation, String id) {
-        Map<String, Object> entries = cacheX.scan(auditPrefix(tenantId, operation, id) + Symbol.COLON);
-        if (entries == null || entries.isEmpty()) {
-            return null;
-        }
-        String latestKey = entries.keySet().stream().max(Comparator.naturalOrder()).orElse(null);
-        Object payload = latestKey == null ? null : entries.get(latestKey);
-        return payload == null ? null : payload.toString();
-    }
-
-    /**
      * Builds the common audit-key prefix shared by all records of the same resource.
      *
      * @param tenantId  tenantId
@@ -124,6 +111,19 @@ public class AuditLogger {
      */
     private String auditPrefix(String tenantId, String operation, String id) {
         return Builder.AUDIT_PREFIX + CortexIdentity.tenantKey(tenantId) + Symbol.COLON + operation + Symbol.COLON + id;
+    }
+
+    /**
+     * Fixed audit envelope; event-specific details remain an explicitly dynamic document.
+     *
+     * @param op       operation identity
+     * @param id       affected resource identity
+     * @param operator verified operator
+     * @param ts       event timestamp
+     * @param details  optional event-specific attributes
+     */
+    public record Entry(String op, String id, String operator, long ts, Map<String, Object> details) {
+        // No initialization required.
     }
 
 }

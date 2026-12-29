@@ -94,22 +94,6 @@ public class Scalar {
     }
 
     /**
-     * Updates this object from the supplied values.
-     *
-     * @param vals channel values in the order channel 0, channel 1, channel 2, channel 3; null or missing entries are
-     *             interpreted as zero
-     */
-    public void set(double[] vals) {
-        if (vals != null) {
-            val[0] = vals.length > 0 ? vals[0] : 0;
-            val[1] = vals.length > 1 ? vals[1] : 0;
-            val[2] = vals.length > 2 ? vals[2] : 0;
-            val[3] = vals.length > 3 ? vals[3] : 0;
-        } else
-            val[0] = val[1] = val[2] = val[3] = 0;
-    }
-
-    /**
      * Creates a scalar with all four channel values equal to v.
      *
      * @param v value assigned to each of the four scalar components
@@ -126,6 +110,55 @@ public class Scalar {
      */
     public Scalar clone() {
         return new Scalar(val);
+    }
+
+    /**
+     * Returns the scalar conjugate with the last three components negated.
+     *
+     * @return a scalar with components one through three negated
+     */
+    public Scalar conj() {
+        return new Scalar(val[0], -val[1], -val[2], -val[3]);
+    }
+
+    /**
+     * Compares this value with another object for value equality.
+     *
+     * @param obj object to compare, including null or a different Java type
+     * @return true if the objects have equal values; false otherwise
+     */
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj)
+            return true;
+        if (!(obj instanceof Scalar))
+            return false;
+        Scalar it = (Scalar) obj;
+        if (!java.util.Arrays.equals(val, it.val))
+            return false;
+        return true;
+    }
+
+    /**
+     * Returns a hash code derived from this object's value.
+     *
+     * @return a hash derived from the fields used by this class's equality comparison
+     */
+    @Override
+    public int hashCode() {
+        final int prime = 31;
+        int result = 1;
+        result = prime * result + java.util.Arrays.hashCode(val);
+        return result;
+    }
+
+    /**
+     * Reports whether the scalar has no imaginary components.
+     *
+     * @return true if the last three components are zero
+     */
+    public boolean isReal() {
+        return val[1] == 0 && val[2] == 0 && val[3] == 0;
     }
 
     /**
@@ -152,52 +185,19 @@ public class Scalar {
     }
 
     /**
-     * Returns the scalar conjugate with the last three components negated.
+     * Updates this object from the supplied values.
      *
-     * @return a scalar with components one through three negated
+     * @param vals channel values in the order channel 0, channel 1, channel 2, channel 3; null or missing entries are
+     *             interpreted as zero
      */
-    public Scalar conj() {
-        return new Scalar(val[0], -val[1], -val[2], -val[3]);
-    }
-
-    /**
-     * Reports whether the scalar has no imaginary components.
-     *
-     * @return true if the last three components are zero
-     */
-    public boolean isReal() {
-        return val[1] == 0 && val[2] == 0 && val[3] == 0;
-    }
-
-    /**
-     * Returns a hash code derived from this object's value.
-     *
-     * @return a hash derived from the fields used by this class's equality comparison
-     */
-    @Override
-    public int hashCode() {
-        final int prime = 31;
-        int result = 1;
-        result = prime * result + java.util.Arrays.hashCode(val);
-        return result;
-    }
-
-    /**
-     * Compares this value with another object for value equality.
-     *
-     * @param obj object to compare, including null or a different Java type
-     * @return true if the objects have equal values; false otherwise
-     */
-    @Override
-    public boolean equals(Object obj) {
-        if (this == obj)
-            return true;
-        if (!(obj instanceof Scalar))
-            return false;
-        Scalar it = (Scalar) obj;
-        if (!java.util.Arrays.equals(val, it.val))
-            return false;
-        return true;
+    public void set(double[] vals) {
+        if (vals != null) {
+            val[0] = vals.length > 0 ? vals[0] : 0;
+            val[1] = vals.length > 1 ? vals[1] : 0;
+            val[2] = vals.length > 2 ? vals[2] : 0;
+            val[3] = vals.length > 3 ? vals[3] : 0;
+        } else
+            val[0] = val[1] = val[2] = val[3] = 0;
     }
 
     /**

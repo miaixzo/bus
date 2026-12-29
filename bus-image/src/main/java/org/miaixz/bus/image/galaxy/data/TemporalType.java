@@ -39,16 +39,16 @@ enum TemporalType {
     DA {
 
         /**
-         * Parses the string into a temporal value.
+         * Formats the date according to this value type.
          *
-         * @param s         the string value
+         * @param tz        the time zone
+         * @param date      the date
          * @param precision the date precision
-         * @return the parsed temporal value
+         * @return the formatted date
          */
         @Override
-        public Temporal parseTemporal(String s, DatePrecision precision) {
-            precision.lastField = Calendar.DAY_OF_MONTH;
-            return Format.parseLocalDA(s);
+        public String format(TimeZone tz, Date date, DatePrecision precision) {
+            return Format.formatDA(tz, date);
         }
 
         /**
@@ -67,16 +67,16 @@ enum TemporalType {
         }
 
         /**
-         * Formats the date according to this value type.
+         * Parses the string into a temporal value.
          *
-         * @param tz        the time zone
-         * @param date      the date
+         * @param s         the string value
          * @param precision the date precision
-         * @return the formatted date
+         * @return the parsed temporal value
          */
         @Override
-        public String format(TimeZone tz, Date date, DatePrecision precision) {
-            return Format.formatDA(tz, date);
+        public Temporal parseTemporal(String s, DatePrecision precision) {
+            precision.lastField = Calendar.DAY_OF_MONTH;
+            return Format.parseLocalDA(s);
         }
 
     },
@@ -86,14 +86,16 @@ enum TemporalType {
     DT {
 
         /**
-         * Parses a DICOM date-time value into a temporal representation.
+         * Formats the date according to this value type.
          *
-         * @param s         DICOM date-time text to parse
-         * @param precision precision populated while parsing the date-time value
-         * @return parsed temporal value
+         * @param tz        the time zone
+         * @param date      the date
+         * @param precision the date precision
+         * @return the formatted date
          */
-        public Temporal parseTemporal(String s, DatePrecision precision) {
-            return Format.parseTemporalDT(s, precision);
+        @Override
+        public String format(TimeZone tz, Date date, DatePrecision precision) {
+            return Format.formatDT(tz, date, precision);
         }
 
         /**
@@ -111,16 +113,14 @@ enum TemporalType {
         }
 
         /**
-         * Formats the date according to this value type.
+         * Parses a DICOM date-time value into a temporal representation.
          *
-         * @param tz        the time zone
-         * @param date      the date
-         * @param precision the date precision
-         * @return the formatted date
+         * @param s         DICOM date-time text to parse
+         * @param precision precision populated while parsing the date-time value
+         * @return parsed temporal value
          */
-        @Override
-        public String format(TimeZone tz, Date date, DatePrecision precision) {
-            return Format.formatDT(tz, date, precision);
+        public Temporal parseTemporal(String s, DatePrecision precision) {
+            return Format.parseTemporalDT(s, precision);
         }
 
     },
@@ -130,15 +130,16 @@ enum TemporalType {
     TM {
 
         /**
-         * Parses the string into a temporal value.
+         * Formats the date according to this value type.
          *
-         * @param s         the string value
+         * @param tz        the time zone
+         * @param date      the date
          * @param precision the date precision
-         * @return the parsed temporal value
+         * @return the formatted date
          */
         @Override
-        public Temporal parseTemporal(String s, DatePrecision precision) {
-            return Format.parseLocalTM(s, precision);
+        public String format(TimeZone tz, Date date, DatePrecision precision) {
+            return Format.formatTM(tz, date, precision);
         }
 
         /**
@@ -156,28 +157,28 @@ enum TemporalType {
         }
 
         /**
-         * Formats the date according to this value type.
+         * Parses the string into a temporal value.
          *
-         * @param tz        the time zone
-         * @param date      the date
+         * @param s         the string value
          * @param precision the date precision
-         * @return the formatted date
+         * @return the parsed temporal value
          */
         @Override
-        public String format(TimeZone tz, Date date, DatePrecision precision) {
-            return Format.formatTM(tz, date, precision);
+        public Temporal parseTemporal(String s, DatePrecision precision) {
+            return Format.parseLocalTM(s, precision);
         }
 
     };
 
     /**
-     * Parses the temporal.
+     * Executes the format operation.
      *
-     * @param s         the s.
+     * @param tz        the tz.
+     * @param date      the date.
      * @param precision the precision.
      * @return the operation result.
      */
-    public abstract Temporal parseTemporal(String s, DatePrecision precision);
+    public abstract String format(TimeZone tz, Date date, DatePrecision precision);
 
     /**
      * Executes the parse operation.
@@ -191,13 +192,12 @@ enum TemporalType {
     public abstract Date parse(TimeZone tz, String val, boolean ceil, DatePrecision precision);
 
     /**
-     * Executes the format operation.
+     * Parses the temporal.
      *
-     * @param tz        the tz.
-     * @param date      the date.
+     * @param s         the s.
      * @param precision the precision.
      * @return the operation result.
      */
-    public abstract String format(TimeZone tz, Date date, DatePrecision precision);
+    public abstract Temporal parseTemporal(String s, DatePrecision precision);
 
 }

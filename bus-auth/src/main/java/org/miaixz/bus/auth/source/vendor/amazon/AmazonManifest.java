@@ -104,16 +104,6 @@ public class AmazonManifest implements VendorManifest<AmazonOptions> {
     }
 
     /**
-     * Returns the stable platform identifier used to select this manifest.
-     *
-     * @return stable Amazon routing identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
      * Returns non-sensitive presentation metadata for external management catalogs.
      *
      * @return immutable Login with Amazon presentation metadata
@@ -121,16 +111,6 @@ public class AmazonManifest implements VendorManifest<AmazonOptions> {
     @Override
     public Scheme.Metadata metadata() {
         return new Scheme.Metadata("Amazon", "Login with Amazon OAuth 2.0 sign-in", "amazon");
-    }
-
-    /**
-     * Returns the sole supported Login with Amazon variant.
-     *
-     * @return immutable single-element manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
     }
 
     /**
@@ -146,6 +126,26 @@ public class AmazonManifest implements VendorManifest<AmazonOptions> {
             throw new ValidateException("Login with Amazon Vendor variant is not supported");
         }
         return VARIANT;
+    }
+
+    /**
+     * Returns the sole supported Login with Amazon variant.
+     *
+     * @return immutable single-element manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable platform identifier used to select this manifest.
+     *
+     * @return stable Amazon routing identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
     }
 
 }

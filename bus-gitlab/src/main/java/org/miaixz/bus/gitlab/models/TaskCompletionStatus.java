@@ -52,23 +52,14 @@ public class TaskCompletionStatus implements Serializable {
     }
 
     /**
-     * Returns the count.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Integer getCount() {
-        return count;
-    }
-
-    /**
-     * Sets the count.
-     *
-     * @param count the count value
-     */
-
-    public void setCount(Integer count) {
-        this.count = count;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -82,6 +73,16 @@ public class TaskCompletionStatus implements Serializable {
     }
 
     /**
+     * Returns the count.
+     *
+     * @return the result
+     */
+
+    public Integer getCount() {
+        return count;
+    }
+
+    /**
      * Sets the completed count.
      *
      * @param completedCount the completed count value
@@ -92,14 +93,13 @@ public class TaskCompletionStatus implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the count.
      *
-     * @return the result
+     * @param count the count value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setCount(Integer count) {
+        this.count = count;
     }
 
 }

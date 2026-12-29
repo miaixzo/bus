@@ -52,80 +52,6 @@ public class ContainerRegistryApi extends AbstractApi {
     }
 
     /**
-     * Get a list of registry repositories in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/registry/repositories</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @return a list of pages in the project's registry repositories
-     * @throws RelevantException if any exception occurs
-     */
-    public List<RegistryRepository> getRepositories(Object projectIdOrPath) throws RelevantException {
-        return (getRepositories(projectIdOrPath, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a list of registry repositories in a project that fall within the specified page parameters.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/registry/repositories</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param page            the page to get
-     * @param perPage         the number of Package instances per page
-     * @return a list of registry repositories for the specified range
-     * @throws RelevantException if any exception occurs
-     */
-    public List<RegistryRepository> getRepositories(Object projectIdOrPath, int page, int perPage)
-            throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                getPageQueryParams(page, perPage),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "registry",
-                "repositories");
-        return response.readEntity(new GenericType<>() {
-        });
-    }
-
-    /**
-     * Get a Pager of registry repositories in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/registry/repositories</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param itemsPerPage    the number of RegistryRepository instances per page
-     * @return a Pager of registry repositories for the specified range
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<RegistryRepository> getRepositories(Object projectIdOrPath, int itemsPerPage)
-            throws RelevantException {
-        return (new Pager<>(this, RegistryRepository.class, itemsPerPage, null, "projects",
-                getProjectIdOrPath(projectIdOrPath), "registry", "repositories"));
-    }
-
-    /**
-     * Get a Stream of registry repositories in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/registry/repositories</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @return a Stream of pages in the project's registry repositories
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<RegistryRepository> getRepositoriesStream(Object projectIdOrPath) throws RelevantException {
-        return (getRepositories(projectIdOrPath, getDefaultPerPage()).stream());
-    }
-
-    /**
      * Delete a repository in registry.
      * <p>
      * This operation is executed asynchronously and might take some time to get executed.
@@ -152,111 +78,6 @@ public class ContainerRegistryApi extends AbstractApi {
                 "registry",
                 "repositories",
                 repositoryId);
-    }
-
-    /**
-     * Get a list of tags for given registry repository.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/registry/repositories/:repository_id/tags</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param repositoryId    the ID of registry repository
-     * @return a list of Repository Tags for the specified repository ID
-     * @throws RelevantException if any exception occurs
-     */
-    public List<RegistryRepositoryTag> getRepositoryTags(Object projectIdOrPath, Long repositoryId)
-            throws RelevantException {
-        return getRepositoryTags(projectIdOrPath, repositoryId, getDefaultPerPage()).all();
-    }
-
-    /**
-     * Get a Pager of tags for given registry repository.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/registry/repositories/:repository_id/tags</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param repositoryId    the ID of registry repository
-     * @param itemsPerPage    the number of RegistryRepositoryTag instances per page
-     * @return a Pager of Repository Tags for the specified repository ID
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<RegistryRepositoryTag> getRepositoryTags(Object projectIdOrPath, Long repositoryId, int itemsPerPage)
-            throws RelevantException {
-        return (new Pager<>(this, RegistryRepositoryTag.class, itemsPerPage, null, "projects",
-                getProjectIdOrPath(projectIdOrPath), "registry", "repositories", repositoryId, "tags"));
-    }
-
-    /**
-     * Get a Stream of tags for given registry repository.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/registry/repositories/:repository_id/tags</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param repositoryId    the ID of registry repository
-     * @return a list of Repository Tags for the specified repository ID
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<RegistryRepositoryTag> getRepositoryTagsStream(Object projectIdOrPath, Long repositoryId)
-            throws RelevantException {
-        return getRepositoryTags(projectIdOrPath, repositoryId, getDefaultPerPage()).stream();
-    }
-
-    /**
-     * Get details of a registry repository tag.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/registry/repositories/:repository_id/tags/:tag_name</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param repositoryId    the ID of registry repository
-     * @param tagName         the name of tag
-     * @return the Repository Tag for the specified repository ID
-     * @throws RelevantException if any exception occurs
-     */
-    public RegistryRepositoryTag getRepositoryTag(Object projectIdOrPath, Long repositoryId, String tagName)
-            throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "registry",
-                "repositories",
-                repositoryId,
-                "tags",
-                tagName);
-        return response.readEntity(new GenericType<>() {
-        });
-    }
-
-    /**
-     * Get details of a registry repository tag as the value of an Optional.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/registry/repositories/:repository_id/tags/:tag_name</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param repositoryId    the ID of registry repository
-     * @param tagName         the name of tag
-     * @return the Repository Tag for the specified repository ID as the value of the Optional
-     */
-    public Optional<RegistryRepositoryTag> getOptionalRepositoryTag(
-            Object projectIdOrPath,
-            Long repositoryId,
-            String tagName) {
-        try {
-            return (Optional.ofNullable(getRepositoryTag(projectIdOrPath, repositoryId, tagName)));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
-        }
     }
 
     /**
@@ -338,6 +159,185 @@ public class ContainerRegistryApi extends AbstractApi {
                 "repositories",
                 repositoryId,
                 "tags");
+    }
+
+    /**
+     * Get details of a registry repository tag as the value of an Optional.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/registry/repositories/:repository_id/tags/:tag_name</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param repositoryId    the ID of registry repository
+     * @param tagName         the name of tag
+     * @return the Repository Tag for the specified repository ID as the value of the Optional
+     */
+    public Optional<RegistryRepositoryTag> getOptionalRepositoryTag(
+            Object projectIdOrPath,
+            Long repositoryId,
+            String tagName) {
+        try {
+            return (Optional.ofNullable(getRepositoryTag(projectIdOrPath, repositoryId, tagName)));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
+        }
+    }
+
+    /**
+     * Get a list of registry repositories in a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/registry/repositories</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @return a list of pages in the project's registry repositories
+     * @throws RelevantException if any exception occurs
+     */
+    public List<RegistryRepository> getRepositories(Object projectIdOrPath) throws RelevantException {
+        return (getRepositories(projectIdOrPath, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a list of registry repositories in a project that fall within the specified page parameters.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/registry/repositories</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param page            the page to get
+     * @param perPage         the number of Package instances per page
+     * @return a list of registry repositories for the specified range
+     * @throws RelevantException if any exception occurs
+     */
+    public List<RegistryRepository> getRepositories(Object projectIdOrPath, int page, int perPage)
+            throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                getPageQueryParams(page, perPage),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "registry",
+                "repositories");
+        return response.readEntity(new GenericType<>() {
+        });
+    }
+
+    /**
+     * Get a Pager of registry repositories in a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/registry/repositories</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param itemsPerPage    the number of RegistryRepository instances per page
+     * @return a Pager of registry repositories for the specified range
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<RegistryRepository> getRepositories(Object projectIdOrPath, int itemsPerPage)
+            throws RelevantException {
+        return (new Pager<>(this, RegistryRepository.class, itemsPerPage, null, "projects",
+                getProjectIdOrPath(projectIdOrPath), "registry", "repositories"));
+    }
+
+    /**
+     * Get a Stream of registry repositories in a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/registry/repositories</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @return a Stream of pages in the project's registry repositories
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<RegistryRepository> getRepositoriesStream(Object projectIdOrPath) throws RelevantException {
+        return (getRepositories(projectIdOrPath, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get details of a registry repository tag.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/registry/repositories/:repository_id/tags/:tag_name</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param repositoryId    the ID of registry repository
+     * @param tagName         the name of tag
+     * @return the Repository Tag for the specified repository ID
+     * @throws RelevantException if any exception occurs
+     */
+    public RegistryRepositoryTag getRepositoryTag(Object projectIdOrPath, Long repositoryId, String tagName)
+            throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "registry",
+                "repositories",
+                repositoryId,
+                "tags",
+                tagName);
+        return response.readEntity(new GenericType<>() {
+        });
+    }
+
+    /**
+     * Get a list of tags for given registry repository.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/registry/repositories/:repository_id/tags</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param repositoryId    the ID of registry repository
+     * @return a list of Repository Tags for the specified repository ID
+     * @throws RelevantException if any exception occurs
+     */
+    public List<RegistryRepositoryTag> getRepositoryTags(Object projectIdOrPath, Long repositoryId)
+            throws RelevantException {
+        return getRepositoryTags(projectIdOrPath, repositoryId, getDefaultPerPage()).all();
+    }
+
+    /**
+     * Get a Pager of tags for given registry repository.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/registry/repositories/:repository_id/tags</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param repositoryId    the ID of registry repository
+     * @param itemsPerPage    the number of RegistryRepositoryTag instances per page
+     * @return a Pager of Repository Tags for the specified repository ID
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<RegistryRepositoryTag> getRepositoryTags(Object projectIdOrPath, Long repositoryId, int itemsPerPage)
+            throws RelevantException {
+        return (new Pager<>(this, RegistryRepositoryTag.class, itemsPerPage, null, "projects",
+                getProjectIdOrPath(projectIdOrPath), "registry", "repositories", repositoryId, "tags"));
+    }
+
+    /**
+     * Get a Stream of tags for given registry repository.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/registry/repositories/:repository_id/tags</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param repositoryId    the ID of registry repository
+     * @return a list of Repository Tags for the specified repository ID
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<RegistryRepositoryTag> getRepositoryTagsStream(Object projectIdOrPath, Long repositoryId)
+            throws RelevantException {
+        return getRepositoryTags(projectIdOrPath, repositoryId, getDefaultPerPage()).stream();
     }
 
 }

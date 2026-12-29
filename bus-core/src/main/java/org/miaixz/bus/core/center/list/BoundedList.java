@@ -61,26 +61,6 @@ public class BoundedList<E> extends ListWrapper<E> implements BoundedCollection<
     }
 
     /**
-     * Checks if this list is full.
-     *
-     * @return {@code true} if the current size of the list equals its maximum capacity, {@code false} otherwise
-     */
-    @Override
-    public boolean isFull() {
-        return size() == this.maxSize;
-    }
-
-    /**
-     * Returns the maximum allowed size of this list.
-     *
-     * @return the maximum size of the list
-     */
-    @Override
-    public int maxSize() {
-        return this.maxSize;
-    }
-
-    /**
      * Appends the specified element to the end of this list. This operation is only allowed if the list is not full.
      *
      * @param e element to be appended to this list
@@ -137,6 +117,26 @@ public class BoundedList<E> extends ListWrapper<E> implements BoundedCollection<
     public boolean addAll(final int index, final Collection<? extends E> c) {
         checkFull(c.size());
         return super.addAll(index, c);
+    }
+
+    /**
+     * Checks if this list is full.
+     *
+     * @return {@code true} if the current size of the list equals its maximum capacity, {@code false} otherwise
+     */
+    @Override
+    public boolean isFull() {
+        return size() == this.maxSize;
+    }
+
+    /**
+     * Returns the maximum allowed size of this list.
+     *
+     * @return the maximum size of the list
+     */
+    @Override
+    public int maxSize() {
+        return this.maxSize;
     }
 
     /**

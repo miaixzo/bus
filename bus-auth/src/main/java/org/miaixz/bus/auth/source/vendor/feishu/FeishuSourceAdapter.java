@@ -138,362 +138,6 @@ public class FeishuSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Classifies one exact Feishu token error without retaining its description.
-     *
-     * @param status original HTTP status
-     * @param code   exact Feishu numeric code
-     * @param error  exact OAuth-like platform error token
-     * @param <T>    expected success type
-     * @return rejected client request or failed upstream condition
-     */
-    private static <T> Outcome<T> tokenError(final int status, final long code, final String error) {
-        final Map<String, JsonValue> details = new LinkedHashMap<>();
-        details.put("code", number(code));
-        details.put(Builder.OAUTH_ERROR, new JsonValue.StringValue(error));
-        if (status == Http.Status.TOO_MANY_REQUESTS || status >= Http.Status.INTERNAL_SERVER_ERROR || code == 20050L) {
-            return failed(
-                    status == Http.Status.TOO_MANY_REQUESTS ? ErrorCode._429 : ErrorCode._502,
-                    "Feishu token endpoint returned a transient or upstream error",
-                    details);
-        }
-        if (code >= 20000L && code <= 20049L) {
-            return Outcome.rejected(
-                    new Outcome.Failure(ErrorCode._400, "Feishu token endpoint rejected the request",
-                            new JsonValue.ObjectValue(details)));
-        }
-        return failed(ErrorCode._502, "Feishu token endpoint returned an unclassified error", details);
-    }
-
-    /**
-     * Classifies one Feishu identity error code without retaining profile diagnostics.
-     *
-     * @param status original HTTP status
-     * @param code   exact Feishu numeric code
-     * @param <T>    expected success type
-     * @return rejected access condition or failed upstream condition
-     */
-    private static <T> Outcome<T> identityError(final int status, final long code) {
-        final Map<String, JsonValue> details = Map.of("code", number(code));
-        if (identityRejection(code)) {
-            return Outcome.rejected(
-                    new Outcome.Failure(ErrorCode._400, "Feishu profile endpoint rejected the access token",
-                            new JsonValue.ObjectValue(details)));
-        }
-        if (status == Http.Status.TOO_MANY_REQUESTS || status >= Http.Status.INTERNAL_SERVER_ERROR || code == 20050L) {
-            return failed(
-                    status == Http.Status.TOO_MANY_REQUESTS ? ErrorCode._429 : ErrorCode._502,
-                    "Feishu profile endpoint returned a transient or upstream error",
-                    details);
-        }
-        return failed(ErrorCode._502, "Feishu profile endpoint returned an unclassified error", details);
-    }
-
-    /**
-     * Classifies one Feishu identity code as an expected access rejection.
-     *
-     * @param code exact Feishu identity error code
-     * @return whether the profile request was rejected by authorization state
-     */
-    private static boolean identityRejection(final long code) {
-        return code == 20001L || code == 20005L || code == 20008L || code == 20021L || code == 20022L || code == 20023L;
-    }
-
-    /**
-     * Verifies the private Feishu token success vocabulary.
-     *
-     * @param token decoded token envelope
-     * @return whether every member belongs to the documented success branch
-     */
-    private static boolean tokenSuccessMembers(final JsonValue.ObjectValue token) {
-        for (String member : token.values().keySet()) {
-            switch (member) {
-                case "code", OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.TOKEN_TYPE, OAuth2.Parameters.EXPIRES_IN, OAuth2.Parameters.REFRESH_TOKEN, "refresh_token_expires_in", OAuth2.Parameters.SCOPE -> {
-                    // Registered Feishu token success member.
-                }
-                default -> {
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Verifies the exact private Feishu token error vocabulary.
-     *
-     * @param token decoded token error envelope
-     * @return whether the envelope contains exactly its three registered members
-     */
-    private static boolean tokenErrorMembers(final JsonValue.ObjectValue token) {
-        return token.values().size() == 3 && token.values().containsKey("code")
-                && token.values().containsKey(OAuth2.Parameters.ERROR)
-                && token.values().containsKey(OAuth2.Parameters.ERROR_DESCRIPTION);
-    }
-
-    /**
-     * Verifies the private Feishu profile-envelope vocabulary.
-     *
-     * @param profile decoded profile envelope
-     * @return whether every member is registered
-     */
-    private static boolean profileMembers(final JsonValue.ObjectValue profile) {
-        for (String member : profile.values().keySet()) {
-            if (!"code".equals(member) && !"msg".equals(member) && !"data".equals(member)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Verifies the private Feishu user vocabulary.
-     *
-     * @param user decoded user object
-     * @return whether every member belongs to the identity projection
-     */
-    private static boolean userMembers(final JsonValue.ObjectValue user) {
-        for (String member : user.values().keySet()) {
-            switch (member) {
-                case "name", "en_name", "avatar_url", "avatar_thumb", "avatar_middle", "avatar_big", "open_id", "union_id", "email", "enterprise_email", "user_id", "mobile", "tenant_key", "employee_no" -> {
-                    // Registered Feishu user member.
-                }
-                default -> {
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Copies one optional private Feishu user string into verified attributes.
-     *
-     * @param source decoded user object
-     * @param target verified attribute destination
-     * @param name   official Feishu member name
-     * @throws ValidateException if a present value is not a JSON string
-     */
-    private static void optionalAttribute(
-            final JsonValue.ObjectValue source,
-            final Map<String, JsonValue> target,
-            final String name) {
-        final JsonValue value = source.values().get(name);
-        if (value != null) {
-            if (!(value instanceof JsonValue.StringValue)) {
-                throw new ValidateException("Feishu profile field has an invalid JSON type");
-            }
-            target.put(name, value);
-        }
-    }
-
-    /**
-     * Reads one required non-blank JSON string member.
-     *
-     * @param object decoded object
-     * @param name   exact member name
-     * @return non-blank string value
-     * @throws ValidateException if the member is absent, blank, or another JSON type
-     */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final String value = string(object, name);
-        if (value.isBlank()) {
-            throw new ValidateException("Feishu requires a non-blank string member");
-        }
-        return value;
-    }
-
-    /**
-     * Reads one required JSON string member while permitting an empty diagnostic value.
-     *
-     * @param object decoded object
-     * @param name   exact member name
-     * @return exact string value
-     * @throws ValidateException if the member is absent or another JSON type
-     */
-    private static String string(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.StringValue text)) {
-            throw new ValidateException("Feishu requires a string member");
-        }
-        return text.value();
-    }
-
-    /**
-     * Reads one optional non-blank JSON string member.
-     *
-     * @param object decoded object
-     * @param name   exact member name
-     * @return non-blank value or {@code null} when absent
-     * @throws ValidateException if a present value is blank or another JSON type
-     */
-    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.StringValue text) || text.value().isBlank()) {
-            throw new ValidateException("Feishu optional string member must be non-blank");
-        }
-        return text.value();
-    }
-
-    /**
-     * Reads one required exact integral JSON number.
-     *
-     * @param object decoded object
-     * @param name   exact member name
-     * @return exact long value
-     * @throws ValidateException if absent, non-integral, out of range, or another JSON type
-     */
-    private static long requiredLong(final JsonValue.ObjectValue object, final String name) {
-        final Long value = optionalLong(object, name);
-        if (value == null) {
-            throw new ValidateException("Feishu requires an integral numeric member");
-        }
-        return value;
-    }
-
-    /**
-     * Reads one required positive exact integral JSON number.
-     *
-     * @param object decoded object
-     * @param name   exact member name
-     * @return positive long value
-     * @throws ValidateException if absent or not positive
-     */
-    private static long requiredPositiveLong(final JsonValue.ObjectValue object, final String name) {
-        final long value = requiredLong(object, name);
-        if (value <= 0L) {
-            throw new ValidateException("Feishu lifetime must be positive");
-        }
-        return value;
-    }
-
-    /**
-     * Reads one optional exact integral JSON number.
-     *
-     * @param object decoded object
-     * @param name   exact member name
-     * @return exact long or {@code null} when absent
-     * @throws ValidateException if a present value is non-integral, out of range, or another JSON type
-     */
-    private static Long optionalLong(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.NumberValue number)) {
-            throw new ValidateException("Feishu numeric member has an invalid JSON type");
-        }
-        try {
-            return number.value().longValueExact();
-        } catch (ArithmeticException cause) {
-            throw new ValidateException("Feishu numeric member must be an exact long", cause);
-        }
-    }
-
-    /**
-     * Creates one exact JSON integer value.
-     *
-     * @param value integral value
-     * @return immutable JSON number
-     */
-    private static JsonValue.NumberValue number(final long value) {
-        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
-    }
-
-    /**
-     * Creates an already completed outcome stage.
-     *
-     * @param outcome completed outcome
-     * @param <T>     success type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe missing-capability rejection stage.
-     *
-     * @param <T> expected success type
-     * @return completed rejected stage
-     */
-    private static <T> CompletionStage<Outcome<T>> missing() {
-        return completed(rejected("Feishu capability is not declared by the selected manifest"));
-    }
-
-    /**
-     * Creates a safe request-contract rejection stage.
-     *
-     * @param <T> expected success type
-     * @return completed rejected stage
-     */
-    private static <T> CompletionStage<Outcome<T>> mismatch() {
-        return completed(rejected("Feishu request does not match the selected capability contract"));
-    }
-
-    /**
-     * Creates a safe expected rejection.
-     *
-     * @param description non-sensitive rejection description
-     * @param <T>         expected success type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
-    }
-
-    /**
-     * Creates a safe operational failure without details.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive failure description
-     * @param <T>         expected success type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final Errors code, final String description) {
-        return failed(code, description, Map.of());
-    }
-
-    /**
-     * Creates a safe operational failure with non-sensitive structured details.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive failure description
-     * @param details     non-sensitive numeric and error-token details
-     * @param <T>         expected success type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(
-            final Errors code,
-            final String description,
-            final Map<String, JsonValue> details) {
-        return Outcome.failed(new Outcome.Failure(code, description, new JsonValue.ObjectValue(details)));
-    }
-
-    /**
-     * Erases one optional mutable byte array.
-     *
-     * @param value mutable sensitive bytes, or {@code null}
-     */
-    private static void clear(final byte[] value) {
-        if (value != null) {
-            Arrays.fill(value, (byte) 0);
-        }
-    }
-
-    /**
-     * Returns the exact capability manifest frozen by the selected Feishu manifest.
-     *
-     * @return immutable Source authentication and OAuth authorization manifest
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
      * Routes Source authentication and the registered standard OAuth authorization operation.
      *
      * @param capability exact runtime-selected capability
@@ -536,52 +180,118 @@ public class FeishuSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Builds the exact Feishu authorization redirect from generated state and S256 challenge.
+     * Returns the exact capability manifest frozen by the selected Feishu manifest.
      *
-     * @param initiation generated browser correlation and PKCE challenge
-     * @param context    immutable invocation context retained for operation consistency
-     * @param timeout    shared end-to-end timeout
-     * @return exact redirect and state correlation
+     * @return immutable Source authentication and OAuth authorization manifest
      */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
+    }
+
+    /**
+     * Executes the private Feishu token and profile requests under one owned secret lease.
+     *
+     * @param code     consumed authorization code
+     * @param verifier consumed RFC 7636 verifier
+     * @param secret   owned App Secret lease closed by this asynchronous operation
+     * @param timeout  shared end-to-end timeout
+     * @return verified external identity
+     */
+    private CompletionStage<Outcome<Identity>> authenticate(
+            final String code,
+            final String verifier,
+            final SecretLease secret,
             final Timeout timeout) {
-        Assert.notNull(context, "Feishu authorization context must not be null");
-        if (timeout.expired()) {
-            return completed(failed(ErrorCode._408, "Feishu authorization has no remaining timeout"));
+        return CompletableFuture.supplyAsync(() -> {
+            try (secret) {
+                return switch (token(code, verifier, secret, timeout)) {
+                    case Outcome.Succeeded<Access> success -> profile(success.value(), timeout);
+                    case Outcome.Rejected<Access> rejected -> Outcome.rejected(rejected.failure());
+                    case Outcome.Failed<Access> failed -> Outcome.failed(failed.failure());
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                };
+            } catch (RuntimeException cause) {
+                return failed(ErrorCode._502, "Feishu authentication completion failed");
+            }
+        }, services.executor());
+    }
+
+    /**
+     * Validates and indexes one exact Feishu GET callback.
+     *
+     * @param callback raw inbound callback
+     * @return typed exact callback branch
+     * @throws ValidateException if target, transport, names, branches, or values violate the frozen contract
+     */
+    private CallbackWire callback(final Callback.Inbound callback) {
+        Assert.notNull(callback, "Feishu callback must not be null");
+        if (callback.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(callback.requestUri())) {
+            throw new ValidateException("Feishu callback transport or target is invalid");
         }
-        try {
-            final var challenge = initiation.codeChallenge().getOrNull();
-            if (initiation.nonce().isPresent() || challenge == null || !PkceMethod.S256.equals(challenge.method())) {
-                return completed(
-                        failed(ErrorCode._500, "Feishu browser flow did not generate the required S256 PKCE material"));
+        String code = null;
+        String state = null;
+        String error = null;
+        for (Callback.Parameter parameter : callback.parameters()) {
+            final String value = Assert.notBlank(parameter.value(), "Feishu callback value must not be blank");
+            switch (parameter.name()) {
+                case OAuth2.Parameters.CODE -> code = unique(code, value);
+                case OAuth2.Parameters.STATE -> state = unique(state, value);
+                case OAuth2.Parameters.ERROR -> error = unique(error, value);
+                default -> throw new ValidateException("Feishu callback contains an unsupported parameter");
             }
-            final var endpoint = variant.targets().resolve(options).authorization().getOrNull();
-            final var location = endpoint.url().newBuilder().query(OAuth2.Parameters.CLIENT_ID, options.clientId())
-                    .query(OAuth2.Parameters.RESPONSE_TYPE, ResponseType.CODE.value())
-                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull());
-            if (!options.scopes().isEmpty()) {
-                location.query(OAuth2.Parameters.SCOPE, String.join(Symbol.SPACE, options.scopes()));
-            }
-            final String redirect = location.query(OAuth2.Parameters.STATE, initiation.state())
-                    .query(OAuth2.Parameters.CODE_CHALLENGE, challenge.value())
-                    .query(OAuth2.Parameters.CODE_CHALLENGE_METHOD, PkceMethod.S256.value()).build().toString();
-            return completed(Outcome.succeeded(new RedirectManager.Prepared(redirect, initiation.state())));
-        } catch (RuntimeException cause) {
-            return completed(rejected("Feishu authorization request is invalid"));
+        }
+        return new CallbackWire(code, state, error);
+    }
+
+    /**
+     * Erases one optional mutable byte array.
+     *
+     * @param value mutable sensitive bytes, or {@code null}
+     */
+    private static void clear(final byte[] value) {
+        if (value != null) {
+            Arrays.fill(value, (byte) 0);
         }
     }
 
     /**
-     * Extracts the unique state from one exact Feishu callback branch.
+     * Creates an already completed outcome stage.
      *
-     * @param callback raw inbound callback captured by the external Web project
-     * @return unique non-blank state
-     * @throws ValidateException if callback transport, target, branch, or multiplicity is invalid
+     * @param outcome completed outcome
+     * @param <T>     success type
+     * @return completed stage
      */
-    private String state(final Callback.Inbound callback) {
-        return callback(callback).state();
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Creates a safe operational failure without details.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive failure description
+     * @param <T>         expected success type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final Errors code, final String description) {
+        return failed(code, description, Map.of());
+    }
+
+    /**
+     * Creates a safe operational failure with non-sensitive structured details.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive failure description
+     * @param details     non-sensitive numeric and error-token details
+     * @param <T>         expected success type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(
+            final Errors code,
+            final String description,
+            final Map<String, JsonValue> details) {
+        return Outcome.failed(new Outcome.Failure(code, description, new JsonValue.ObjectValue(details)));
     }
 
     /**
@@ -630,31 +340,362 @@ public class FeishuSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Executes the private Feishu token and profile requests under one owned secret lease.
+     * Classifies one Feishu identity error code without retaining profile diagnostics.
      *
-     * @param code     consumed authorization code
-     * @param verifier consumed RFC 7636 verifier
-     * @param secret   owned App Secret lease closed by this asynchronous operation
-     * @param timeout  shared end-to-end timeout
+     * @param status original HTTP status
+     * @param code   exact Feishu numeric code
+     * @param <T>    expected success type
+     * @return rejected access condition or failed upstream condition
+     */
+    private static <T> Outcome<T> identityError(final int status, final long code) {
+        final Map<String, JsonValue> details = Map.of("code", number(code));
+        if (identityRejection(code)) {
+            return Outcome.rejected(
+                    new Outcome.Failure(ErrorCode._400, "Feishu profile endpoint rejected the access token",
+                            new JsonValue.ObjectValue(details)));
+        }
+        if (status == Http.Status.TOO_MANY_REQUESTS || status >= Http.Status.INTERNAL_SERVER_ERROR || code == 20050L) {
+            return failed(
+                    status == Http.Status.TOO_MANY_REQUESTS ? ErrorCode._429 : ErrorCode._502,
+                    "Feishu profile endpoint returned a transient or upstream error",
+                    details);
+        }
+        return failed(ErrorCode._502, "Feishu profile endpoint returned an unclassified error", details);
+    }
+
+    /**
+     * Classifies one Feishu identity code as an expected access rejection.
+     *
+     * @param code exact Feishu identity error code
+     * @return whether the profile request was rejected by authorization state
+     */
+    private static boolean identityRejection(final long code) {
+        return code == 20001L || code == 20005L || code == 20008L || code == 20021L || code == 20022L || code == 20023L;
+    }
+
+    /**
+     * Creates a safe request-contract rejection stage.
+     *
+     * @param <T> expected success type
+     * @return completed rejected stage
+     */
+    private static <T> CompletionStage<Outcome<T>> mismatch() {
+        return completed(rejected("Feishu request does not match the selected capability contract"));
+    }
+
+    /**
+     * Creates a safe missing-capability rejection stage.
+     *
+     * @param <T> expected success type
+     * @return completed rejected stage
+     */
+    private static <T> CompletionStage<Outcome<T>> missing() {
+        return completed(rejected("Feishu capability is not declared by the selected manifest"));
+    }
+
+    /**
+     * Creates one exact JSON integer value.
+     *
+     * @param value integral value
+     * @return immutable JSON number
+     */
+    private static JsonValue.NumberValue number(final long value) {
+        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
+    }
+
+    /**
+     * Decodes one bounded Feishu JSON object for any HTTP status branch.
+     *
+     * @param response  response whose body remains open
+     * @param operation safe operation label used only in validation messages
+     * @return strict implementation-neutral JSON object
+     * @throws ValidateException if media, JSON shape, depth, or duplicate members are invalid
+     */
+    private JsonValue.ObjectValue object(final Response response, final String operation) {
+        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
+            throw new ValidateException("Feishu " + operation + " response must use application/json");
+        }
+        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("Feishu " + operation + " response root must be a JSON object");
+        }
+        return object;
+    }
+
+    /**
+     * Copies one optional private Feishu user string into verified attributes.
+     *
+     * @param source decoded user object
+     * @param target verified attribute destination
+     * @param name   official Feishu member name
+     * @throws ValidateException if a present value is not a JSON string
+     */
+    private static void optionalAttribute(
+            final JsonValue.ObjectValue source,
+            final Map<String, JsonValue> target,
+            final String name) {
+        final JsonValue value = source.values().get(name);
+        if (value != null) {
+            if (!(value instanceof JsonValue.StringValue)) {
+                throw new ValidateException("Feishu profile field has an invalid JSON type");
+            }
+            target.put(name, value);
+        }
+    }
+
+    /**
+     * Reads one optional exact integral JSON number.
+     *
+     * @param object decoded object
+     * @param name   exact member name
+     * @return exact long or {@code null} when absent
+     * @throws ValidateException if a present value is non-integral, out of range, or another JSON type
+     */
+    private static Long optionalLong(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value == null) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.NumberValue number)) {
+            throw new ValidateException("Feishu numeric member has an invalid JSON type");
+        }
+        try {
+            return number.value().longValueExact();
+        } catch (ArithmeticException cause) {
+            throw new ValidateException("Feishu numeric member must be an exact long", cause);
+        }
+    }
+
+    /**
+     * Reads one optional non-blank JSON string member.
+     *
+     * @param object decoded object
+     * @param name   exact member name
+     * @return non-blank value or {@code null} when absent
+     * @throws ValidateException if a present value is blank or another JSON type
+     */
+    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value == null) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.StringValue text) || text.value().isBlank()) {
+            throw new ValidateException("Feishu optional string member must be non-blank");
+        }
+        return text.value();
+    }
+
+    /**
+     * Builds the exact Feishu authorization redirect from generated state and S256 challenge.
+     *
+     * @param initiation generated browser correlation and PKCE challenge
+     * @param context    immutable invocation context retained for operation consistency
+     * @param timeout    shared end-to-end timeout
+     * @return exact redirect and state correlation
+     */
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
+            final Context context,
+            final Timeout timeout) {
+        Assert.notNull(context, "Feishu authorization context must not be null");
+        if (timeout.expired()) {
+            return completed(failed(ErrorCode._408, "Feishu authorization has no remaining timeout"));
+        }
+        try {
+            final var challenge = initiation.codeChallenge().getOrNull();
+            if (initiation.nonce().isPresent() || challenge == null || !PkceMethod.S256.equals(challenge.method())) {
+                return completed(
+                        failed(ErrorCode._500, "Feishu browser flow did not generate the required S256 PKCE material"));
+            }
+            final var endpoint = variant.targets().resolve(options).authorization().getOrNull();
+            final var location = endpoint.url().newBuilder().query(OAuth2.Parameters.CLIENT_ID, options.clientId())
+                    .query(OAuth2.Parameters.RESPONSE_TYPE, ResponseType.CODE.value())
+                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull());
+            if (!options.scopes().isEmpty()) {
+                location.query(OAuth2.Parameters.SCOPE, String.join(Symbol.SPACE, options.scopes()));
+            }
+            final String redirect = location.query(OAuth2.Parameters.STATE, initiation.state())
+                    .query(OAuth2.Parameters.CODE_CHALLENGE, challenge.value())
+                    .query(OAuth2.Parameters.CODE_CHALLENGE_METHOD, PkceMethod.S256.value()).build().toString();
+            return completed(Outcome.succeeded(new RedirectManager.Prepared(redirect, initiation.state())));
+        } catch (RuntimeException cause) {
+            return completed(rejected("Feishu authorization request is invalid"));
+        }
+    }
+
+    /**
+     * Retrieves the Feishu user profile using the private access result.
+     *
+     * @param access  private access-token result
+     * @param timeout shared end-to-end timeout
      * @return verified external identity
      */
-    private CompletionStage<Outcome<Identity>> authenticate(
-            final String code,
-            final String verifier,
-            final SecretLease secret,
-            final Timeout timeout) {
-        return CompletableFuture.supplyAsync(() -> {
-            try (secret) {
-                return switch (token(code, verifier, secret, timeout)) {
-                    case Outcome.Succeeded<Access> success -> profile(success.value(), timeout);
-                    case Outcome.Rejected<Access> rejected -> Outcome.rejected(rejected.failure());
-                    case Outcome.Failed<Access> failed -> Outcome.failed(failed.failure());
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                };
-            } catch (RuntimeException cause) {
-                return failed(ErrorCode._502, "Feishu authentication completion failed");
+    private Outcome<Identity> profile(final Access access, final Timeout timeout) {
+        try {
+            if (timeout.expired()) {
+                return failed(ErrorCode._408, "Feishu profile request has no remaining timeout");
             }
-        }, services.executor());
+            final var endpoint = variant.targets().resolve(options).userInfo().getOrNull();
+            final MediaType json = MediaType.APPLICATION_JSON_TYPE.withCharset(Charset.UTF_8);
+            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
+                    .url(endpoint.url().toString()).method(Http.Method.GET)
+                    .header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + access.accessToken())
+                    .header(Http.Header.CONTENT_TYPE, json.toString()).execute()) {
+                return profile(response, timeout);
+            }
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Feishu profile request failed");
+        }
+    }
+
+    /**
+     * Strictly decodes one Feishu profile envelope and maps its union identifier.
+     *
+     * @param response owned user-information response
+     * @param timeout  shared clock used for evidence verification time
+     * @return verified identity or safely classified Feishu failure
+     */
+    private Outcome<Identity> profile(final Response response, final Timeout timeout) {
+        try {
+            final JsonValue.ObjectValue object = object(response, "profile");
+            if (!profileMembers(object) || !object.values().containsKey("code")
+                    || !object.values().containsKey("msg")) {
+                return failed(ErrorCode._502, "Feishu profile envelope contains an unknown member");
+            }
+            final long code = requiredLong(object, "code");
+            string(object, "msg");
+            if (code != 0L) {
+                return identityError(response.code(), code);
+            }
+            if (response.code() != Http.Status.OK || object.values().size() != 3 || !object.values().containsKey("data")
+                    || !(object.values().get("data") instanceof JsonValue.ObjectValue data) || !userMembers(data)) {
+                return failed(ErrorCode._502, "Feishu profile success envelope is invalid");
+            }
+            requiredString(data, "open_id");
+            final String subject = requiredString(data, "union_id");
+            final Map<String, JsonValue> attributes = new LinkedHashMap<>();
+            optionalAttribute(data, attributes, "name");
+            optionalAttribute(data, attributes, "en_name");
+            optionalAttribute(data, attributes, "avatar_url");
+            optionalAttribute(data, attributes, "avatar_thumb");
+            optionalAttribute(data, attributes, "avatar_middle");
+            optionalAttribute(data, attributes, "avatar_big");
+            optionalAttribute(data, attributes, "open_id");
+            optionalAttribute(data, attributes, "email");
+            optionalAttribute(data, attributes, "enterprise_email");
+            optionalAttribute(data, attributes, "user_id");
+            optionalAttribute(data, attributes, "mobile");
+            optionalAttribute(data, attributes, "tenant_key");
+            optionalAttribute(data, attributes, "employee_no");
+            final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
+                    new Evidence.Claim("feishu_union_id", new JsonValue.StringValue(subject), AUTHORITY,
+                            timeout.clock().now()));
+            return Outcome.succeeded(
+                    new Identity(sourceId, subject, new JsonValue.ObjectValue(attributes), List.of(evidence)));
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Feishu profile endpoint returned an invalid response");
+        }
+    }
+
+    /**
+     * Verifies the private Feishu profile-envelope vocabulary.
+     *
+     * @param profile decoded profile envelope
+     * @return whether every member is registered
+     */
+    private static boolean profileMembers(final JsonValue.ObjectValue profile) {
+        for (String member : profile.values().keySet()) {
+            if (!"code".equals(member) && !"msg".equals(member) && !"data".equals(member)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Creates a safe expected rejection.
+     *
+     * @param description non-sensitive rejection description
+     * @param <T>         expected success type
+     * @return rejected outcome
+     */
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
+    }
+
+    /**
+     * Reads one required exact integral JSON number.
+     *
+     * @param object decoded object
+     * @param name   exact member name
+     * @return exact long value
+     * @throws ValidateException if absent, non-integral, out of range, or another JSON type
+     */
+    private static long requiredLong(final JsonValue.ObjectValue object, final String name) {
+        final Long value = optionalLong(object, name);
+        if (value == null) {
+            throw new ValidateException("Feishu requires an integral numeric member");
+        }
+        return value;
+    }
+
+    /**
+     * Reads one required positive exact integral JSON number.
+     *
+     * @param object decoded object
+     * @param name   exact member name
+     * @return positive long value
+     * @throws ValidateException if absent or not positive
+     */
+    private static long requiredPositiveLong(final JsonValue.ObjectValue object, final String name) {
+        final long value = requiredLong(object, name);
+        if (value <= 0L) {
+            throw new ValidateException("Feishu lifetime must be positive");
+        }
+        return value;
+    }
+
+    /**
+     * Reads one required non-blank JSON string member.
+     *
+     * @param object decoded object
+     * @param name   exact member name
+     * @return non-blank string value
+     * @throws ValidateException if the member is absent, blank, or another JSON type
+     */
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final String value = string(object, name);
+        if (value.isBlank()) {
+            throw new ValidateException("Feishu requires a non-blank string member");
+        }
+        return value;
+    }
+
+    /**
+     * Extracts the unique state from one exact Feishu callback branch.
+     *
+     * @param callback raw inbound callback captured by the external Web project
+     * @return unique non-blank state
+     * @throws ValidateException if callback transport, target, branch, or multiplicity is invalid
+     */
+    private String state(final Callback.Inbound callback) {
+        return callback(callback).state();
+    }
+
+    /**
+     * Reads one required JSON string member while permitting an empty diagnostic value.
+     *
+     * @param object decoded object
+     * @param name   exact member name
+     * @return exact string value
+     * @throws ValidateException if the member is absent or another JSON type
+     */
+    private static String string(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.StringValue text)) {
+            throw new ValidateException("Feishu requires a string member");
+        }
+        return text.value();
     }
 
     /**
@@ -744,77 +785,97 @@ public class FeishuSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Retrieves the Feishu user profile using the private access result.
+     * Classifies one exact Feishu token error without retaining its description.
      *
-     * @param access  private access-token result
-     * @param timeout shared end-to-end timeout
-     * @return verified external identity
+     * @param status original HTTP status
+     * @param code   exact Feishu numeric code
+     * @param error  exact OAuth-like platform error token
+     * @param <T>    expected success type
+     * @return rejected client request or failed upstream condition
      */
-    private Outcome<Identity> profile(final Access access, final Timeout timeout) {
-        try {
-            if (timeout.expired()) {
-                return failed(ErrorCode._408, "Feishu profile request has no remaining timeout");
-            }
-            final var endpoint = variant.targets().resolve(options).userInfo().getOrNull();
-            final MediaType json = MediaType.APPLICATION_JSON_TYPE.withCharset(Charset.UTF_8);
-            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
-                    .url(endpoint.url().toString()).method(Http.Method.GET)
-                    .header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + access.accessToken())
-                    .header(Http.Header.CONTENT_TYPE, json.toString()).execute()) {
-                return profile(response, timeout);
-            }
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Feishu profile request failed");
+    private static <T> Outcome<T> tokenError(final int status, final long code, final String error) {
+        final Map<String, JsonValue> details = new LinkedHashMap<>();
+        details.put("code", number(code));
+        details.put(Builder.OAUTH_ERROR, new JsonValue.StringValue(error));
+        if (status == Http.Status.TOO_MANY_REQUESTS || status >= Http.Status.INTERNAL_SERVER_ERROR || code == 20050L) {
+            return failed(
+                    status == Http.Status.TOO_MANY_REQUESTS ? ErrorCode._429 : ErrorCode._502,
+                    "Feishu token endpoint returned a transient or upstream error",
+                    details);
         }
+        if (code >= 20000L && code <= 20049L) {
+            return Outcome.rejected(
+                    new Outcome.Failure(ErrorCode._400, "Feishu token endpoint rejected the request",
+                            new JsonValue.ObjectValue(details)));
+        }
+        return failed(ErrorCode._502, "Feishu token endpoint returned an unclassified error", details);
     }
 
     /**
-     * Strictly decodes one Feishu profile envelope and maps its union identifier.
+     * Verifies the exact private Feishu token error vocabulary.
      *
-     * @param response owned user-information response
-     * @param timeout  shared clock used for evidence verification time
-     * @return verified identity or safely classified Feishu failure
+     * @param token decoded token error envelope
+     * @return whether the envelope contains exactly its three registered members
      */
-    private Outcome<Identity> profile(final Response response, final Timeout timeout) {
-        try {
-            final JsonValue.ObjectValue object = object(response, "profile");
-            if (!profileMembers(object) || !object.values().containsKey("code")
-                    || !object.values().containsKey("msg")) {
-                return failed(ErrorCode._502, "Feishu profile envelope contains an unknown member");
+    private static boolean tokenErrorMembers(final JsonValue.ObjectValue token) {
+        return token.values().size() == 3 && token.values().containsKey("code")
+                && token.values().containsKey(OAuth2.Parameters.ERROR)
+                && token.values().containsKey(OAuth2.Parameters.ERROR_DESCRIPTION);
+    }
+
+    /**
+     * Verifies the private Feishu token success vocabulary.
+     *
+     * @param token decoded token envelope
+     * @return whether every member belongs to the documented success branch
+     */
+    private static boolean tokenSuccessMembers(final JsonValue.ObjectValue token) {
+        for (String member : token.values().keySet()) {
+            switch (member) {
+                case "code", OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.TOKEN_TYPE, OAuth2.Parameters.EXPIRES_IN, OAuth2.Parameters.REFRESH_TOKEN, "refresh_token_expires_in", OAuth2.Parameters.SCOPE -> {
+                    // Registered Feishu token success member.
+                }
+                default -> {
+                    return false;
+                }
             }
-            final long code = requiredLong(object, "code");
-            string(object, "msg");
-            if (code != 0L) {
-                return identityError(response.code(), code);
-            }
-            if (response.code() != Http.Status.OK || object.values().size() != 3 || !object.values().containsKey("data")
-                    || !(object.values().get("data") instanceof JsonValue.ObjectValue data) || !userMembers(data)) {
-                return failed(ErrorCode._502, "Feishu profile success envelope is invalid");
-            }
-            requiredString(data, "open_id");
-            final String subject = requiredString(data, "union_id");
-            final Map<String, JsonValue> attributes = new LinkedHashMap<>();
-            optionalAttribute(data, attributes, "name");
-            optionalAttribute(data, attributes, "en_name");
-            optionalAttribute(data, attributes, "avatar_url");
-            optionalAttribute(data, attributes, "avatar_thumb");
-            optionalAttribute(data, attributes, "avatar_middle");
-            optionalAttribute(data, attributes, "avatar_big");
-            optionalAttribute(data, attributes, "open_id");
-            optionalAttribute(data, attributes, "email");
-            optionalAttribute(data, attributes, "enterprise_email");
-            optionalAttribute(data, attributes, "user_id");
-            optionalAttribute(data, attributes, "mobile");
-            optionalAttribute(data, attributes, "tenant_key");
-            optionalAttribute(data, attributes, "employee_no");
-            final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
-                    new Evidence.Claim("feishu_union_id", new JsonValue.StringValue(subject), AUTHORITY,
-                            timeout.clock().now()));
-            return Outcome.succeeded(
-                    new Identity(sourceId, subject, new JsonValue.ObjectValue(attributes), List.of(evidence)));
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Feishu profile endpoint returned an invalid response");
         }
+        return true;
+    }
+
+    /**
+     * Accepts one callback value only once.
+     *
+     * @param current previously decoded value, or {@code null}
+     * @param value   newly decoded non-blank value
+     * @return newly decoded value
+     * @throws ValidateException if the callback repeats a parameter
+     */
+    private String unique(final String current, final String value) {
+        if (current != null) {
+            throw new ValidateException("Feishu callback parameter names must be unique");
+        }
+        return value;
+    }
+
+    /**
+     * Verifies the private Feishu user vocabulary.
+     *
+     * @param user decoded user object
+     * @return whether every member belongs to the identity projection
+     */
+    private static boolean userMembers(final JsonValue.ObjectValue user) {
+        for (String member : user.values().keySet()) {
+            switch (member) {
+                case "name", "en_name", "avatar_url", "avatar_thumb", "avatar_middle", "avatar_big", "open_id", "union_id", "email", "enterprise_email", "user_id", "mobile", "tenant_key", "employee_no" -> {
+                    // Registered Feishu user member.
+                }
+                default -> {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /**
@@ -834,67 +895,6 @@ public class FeishuSourceAdapter implements VendorAdapter {
                 && options.redirectUri().equals(request.redirectUri()) && scopeMatches && request.state().isPresent()
                 && request.codeChallenge().isPresent()
                 && PkceMethod.S256.value().equals(request.codeChallengeMethod().getOrNull()) && prompt;
-    }
-
-    /**
-     * Validates and indexes one exact Feishu GET callback.
-     *
-     * @param callback raw inbound callback
-     * @return typed exact callback branch
-     * @throws ValidateException if target, transport, names, branches, or values violate the frozen contract
-     */
-    private CallbackWire callback(final Callback.Inbound callback) {
-        Assert.notNull(callback, "Feishu callback must not be null");
-        if (callback.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(callback.requestUri())) {
-            throw new ValidateException("Feishu callback transport or target is invalid");
-        }
-        String code = null;
-        String state = null;
-        String error = null;
-        for (Callback.Parameter parameter : callback.parameters()) {
-            final String value = Assert.notBlank(parameter.value(), "Feishu callback value must not be blank");
-            switch (parameter.name()) {
-                case OAuth2.Parameters.CODE -> code = unique(code, value);
-                case OAuth2.Parameters.STATE -> state = unique(state, value);
-                case OAuth2.Parameters.ERROR -> error = unique(error, value);
-                default -> throw new ValidateException("Feishu callback contains an unsupported parameter");
-            }
-        }
-        return new CallbackWire(code, state, error);
-    }
-
-    /**
-     * Accepts one callback value only once.
-     *
-     * @param current previously decoded value, or {@code null}
-     * @param value   newly decoded non-blank value
-     * @return newly decoded value
-     * @throws ValidateException if the callback repeats a parameter
-     */
-    private String unique(final String current, final String value) {
-        if (current != null) {
-            throw new ValidateException("Feishu callback parameter names must be unique");
-        }
-        return value;
-    }
-
-    /**
-     * Decodes one bounded Feishu JSON object for any HTTP status branch.
-     *
-     * @param response  response whose body remains open
-     * @param operation safe operation label used only in validation messages
-     * @return strict implementation-neutral JSON object
-     * @throws ValidateException if media, JSON shape, depth, or duplicate members are invalid
-     */
-    private JsonValue.ObjectValue object(final Response response, final String operation) {
-        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
-            throw new ValidateException("Feishu " + operation + " response must use application/json");
-        }
-        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("Feishu " + operation + " response root must be a JSON object");
-        }
-        return object;
     }
 
     /**

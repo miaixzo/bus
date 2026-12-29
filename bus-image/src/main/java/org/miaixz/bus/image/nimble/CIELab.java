@@ -32,6 +32,36 @@ import org.miaixz.bus.image.nimble.opencv.lut.colormap.InterpolationSpace;
 public class CIELab {
 
     /**
+     * Scale converting CIELAB lightness to the unsigned 16-bit DICOM encoding.
+     */
+    private static final double DICOM_L_SCALE = 65535.0 / 100.0;
+
+    /**
+     * Scale converting CIELAB chroma components to the unsigned 16-bit DICOM encoding.
+     */
+    private static final double DICOM_AB_SCALE = 65535.0 / 255.0;
+
+    /**
+     * Offset converting signed CIELAB chroma components to unsigned DICOM values.
+     */
+    private static final double DICOM_AB_OFFSET = 128.0;
+
+    /**
+     * Maximum intensity of an 8-bit RGB component.
+     */
+    private static final double RGB_MAX_VALUE = 255.0;
+
+    /**
+     * Minimum encoded RGB or DICOM color component.
+     */
+    private static final int RGB_MIN = 0;
+
+    /**
+     * Maximum unsigned 16-bit DICOM color component.
+     */
+    private static final int DICOM_MAX = 65535;
+
+    /**
      * Creates an instance for compatibility with existing callers.
      */
     public CIELab() {
@@ -95,35 +125,5 @@ public class CIELab {
                 Math.clamp((int) Math.round((lab[1] + DICOM_AB_OFFSET) * DICOM_AB_SCALE), RGB_MIN, DICOM_MAX),
                 Math.clamp((int) Math.round((lab[2] + DICOM_AB_OFFSET) * DICOM_AB_SCALE), RGB_MIN, DICOM_MAX) };
     }
-
-    /**
-     * Scale converting CIELAB lightness to the unsigned 16-bit DICOM encoding.
-     */
-    private static final double DICOM_L_SCALE = 65535.0 / 100.0;
-
-    /**
-     * Scale converting CIELAB chroma components to the unsigned 16-bit DICOM encoding.
-     */
-    private static final double DICOM_AB_SCALE = 65535.0 / 255.0;
-
-    /**
-     * Offset converting signed CIELAB chroma components to unsigned DICOM values.
-     */
-    private static final double DICOM_AB_OFFSET = 128.0;
-
-    /**
-     * Maximum intensity of an 8-bit RGB component.
-     */
-    private static final double RGB_MAX_VALUE = 255.0;
-
-    /**
-     * Minimum encoded RGB or DICOM color component.
-     */
-    private static final int RGB_MIN = 0;
-
-    /**
-     * Maximum unsigned 16-bit DICOM color component.
-     */
-    private static final int DICOM_MAX = 65535;
 
 }

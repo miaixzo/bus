@@ -75,24 +75,128 @@ public abstract class AbstractNetworkParams implements NetworkParams {
     }
 
     /**
-     * Convenience method to parse the output of the `route` command. While the command arguments vary between OS's the
-     * output is consistently parsable.
+     * Returns the dns servers.
      *
-     * @param lines output of OS-specific route command
-     * @return default gateway
+     * @return the get dns servers result
      */
-    protected static String searchGateway(List<String> lines) {
-        for (String line : lines) {
-            String leftTrimmed = Parsing.trimLeadingWhitespace(line);
-            if (leftTrimmed.startsWith("gateway:")) {
-                String[] split = Pattern.SPACES_PATTERN.split(leftTrimmed);
-                if (split.length < 2) {
-                    return Normal.EMPTY;
+    @Override
+    public String[] getDnsServers() {
+        return parseDnsServers(Builder.readFile("/etc/resolv.conf"));
+    }
+
+    /**
+     * Returns the domain name.
+     *
+     * @return the get domain name result
+     */
+    @Override
+    public String getDomainName() {
+        int timeout = lookupTimeoutMillis();
+        long ttl = lookupCacheNanos();
+        InetAddress addr = this.localHost.get(this::queryLocalHost, timeout, ttl);
+        return Parsing.getStringValueOrEmpty(
+                addr == null
+                        ? this.canonicalNameWithoutHost
+                                .get(() -> queryCanonicalName(null), timeout, Math.max(ttl, Normal._0))
+                        : this.canonicalName.get(() -> queryCanonicalName(addr), timeout, ttl));
+    }
+
+    /**
+     * Returns the host name.
+     *
+     * @return the get host name result
+     */
+    @Override
+    public String getHostName() {
+        InetAddress addr = this.localHost.get(this::queryLocalHost, lookupTimeoutMillis(), lookupCacheNanos());
+        if (addr == null) {
+            return Normal.EMPTY;
+        }
+        String hn = addr.getHostName();
+        int dot = hn.indexOf(Symbol.C_DOT);
+        if (dot == -1) {
+            return hn;
+        }
+        return hn.substring(0, dot);
+    }
+
+    /**
+     * Returns the to string result.
+     *
+     * @return the to string result
+     */
+    @Override
+    public String toString() {
+        return String.format(
+                Locale.ROOT,
+                "Host name: %s, Domain name: %s, DNS servers: %s, IPv4 Gateway: %s, IPv6 Gateway: %s",
+                this.getHostName(),
+                this.getDomainName(),
+                Arrays.toString(this.getDnsServers()),
+                this.getIpv4DefaultGateway(),
+                this.getIpv6DefaultGateway());
+    }
+
+    /**
+     * Returns the lifetime of a cached lookup result.
+     *
+     * @return The lifetime in nanoseconds, or a negative value to keep completed results.
+     */
+    protected long lookupCacheNanos() {
+        return Memoizer.defaultExpiration();
+    }
+
+    /**
+     * Returns the maximum wait for an individual name lookup.
+     *
+     * @return The timeout in milliseconds.
+     */
+    protected int lookupTimeoutMillis() {
+        return Math.max(Normal._0, Builder.get(Builder._HOSTNAME_LOOKUP_TIMEOUT, Normal._500));
+    }
+
+    /**
+     * Parses the first three name-server entries from resolver configuration lines.
+     *
+     * @param resolv the resolver configuration lines
+     * @return the name-server addresses
+     */
+    protected static String[] parseDnsServers(List<String> resolv) {
+        return parseDnsServers(resolv, 3);
+    }
+
+    /**
+     * Parses up to the requested number of name-server entries from resolver configuration lines.
+     *
+     * @param resolv        the resolver configuration lines
+     * @param maxNameServer the maximum number of entries to return
+     * @return the name-server addresses
+     */
+    protected static String[] parseDnsServers(List<String> resolv, int maxNameServer) {
+        String key = NAMESERVER;
+        List<String> servers = new ArrayList<>();
+        for (int i = 0; i < resolv.size() && servers.size() < maxNameServer; i++) {
+            String line = resolv.get(i);
+            if (line.startsWith(key) && line.length() > key.length()
+                    && (line.charAt(key.length()) == Symbol.C_SPACE || line.charAt(key.length()) == Symbol.C_TAB)) {
+                String value = Parsing.trimLeadingWhitespace(line.substring(key.length()));
+                if (!value.isEmpty() && value.charAt(0) != Symbol.C_HASH && value.charAt(0) != Symbol.C_SEMICOLON) {
+                    String val = value.split("[ \t#;]", 2)[0];
+                    servers.add(val);
                 }
-                return split[1].split(Symbol.PERCENT)[0];
             }
         }
-        return Normal.EMPTY;
+        return servers.toArray(Normal.EMPTY_STRING_ARRAY);
+    }
+
+    /**
+     * Resolves the canonical name on the bounded lookup thread.
+     *
+     * @param localAddress The local address, or {@code null} when it could not be resolved.
+     * @return The resolved name, or {@code null}.
+     */
+    protected String queryCanonicalName(InetAddress localAddress) {
+        return localAddress == null ? null : localAddress.getCanonicalHostName();
     }
 
     /**
@@ -122,6 +226,41 @@ public abstract class AbstractNetworkParams implements NetworkParams {
     }
 
     /**
+     * Resolves the local host.
+     *
+     * @return The local host, or {@code null} if it does not resolve.
+     */
+    protected InetAddress queryLocalHost() {
+        try {
+            return InetAddress.getLocalHost();
+        } catch (UnknownHostException e) {
+            Logger.debug(false, "Health", "Unknown host exception when getting address of local host", e);
+            return null;
+        }
+    }
+
+    /**
+     * Convenience method to parse the output of the `route` command. While the command arguments vary between OS's the
+     * output is consistently parsable.
+     *
+     * @param lines output of OS-specific route command
+     * @return default gateway
+     */
+    protected static String searchGateway(List<String> lines) {
+        for (String line : lines) {
+            String leftTrimmed = Parsing.trimLeadingWhitespace(line);
+            if (leftTrimmed.startsWith("gateway:")) {
+                String[] split = Pattern.SPACES_PATTERN.split(leftTrimmed);
+                if (split.length < 2) {
+                    return Normal.EMPTY;
+                }
+                return split[1].split(Symbol.PERCENT)[0];
+            }
+        }
+        return Normal.EMPTY;
+    }
+
+    /**
      * Queries available network interfaces.
      *
      * @return A list of network interfaces.
@@ -133,84 +272,6 @@ public abstract class AbstractNetworkParams implements NetworkParams {
         } catch (Exception e) {
             Logger.debug(false, "Health", "Socket exception when retrieving interfaces", e);
             return Collections.emptyList();
-        }
-    }
-
-    /**
-     * Returns the domain name.
-     *
-     * @return the get domain name result
-     */
-    @Override
-    public String getDomainName() {
-        int timeout = lookupTimeoutMillis();
-        long ttl = lookupCacheNanos();
-        InetAddress addr = this.localHost.get(this::queryLocalHost, timeout, ttl);
-        return Parsing.getStringValueOrEmpty(
-                addr == null
-                        ? this.canonicalNameWithoutHost
-                                .get(() -> queryCanonicalName(null), timeout, Math.max(ttl, Normal._0))
-                        : this.canonicalName.get(() -> queryCanonicalName(addr), timeout, ttl));
-    }
-
-    /**
-     * Resolves the canonical name on the bounded lookup thread.
-     *
-     * @param localAddress The local address, or {@code null} when it could not be resolved.
-     * @return The resolved name, or {@code null}.
-     */
-    protected String queryCanonicalName(InetAddress localAddress) {
-        return localAddress == null ? null : localAddress.getCanonicalHostName();
-    }
-
-    /**
-     * Returns the maximum wait for an individual name lookup.
-     *
-     * @return The timeout in milliseconds.
-     */
-    protected int lookupTimeoutMillis() {
-        return Math.max(Normal._0, Builder.get(Builder._HOSTNAME_LOOKUP_TIMEOUT, Normal._500));
-    }
-
-    /**
-     * Returns the lifetime of a cached lookup result.
-     *
-     * @return The lifetime in nanoseconds, or a negative value to keep completed results.
-     */
-    protected long lookupCacheNanos() {
-        return Memoizer.defaultExpiration();
-    }
-
-    /**
-     * Returns the host name.
-     *
-     * @return the get host name result
-     */
-    @Override
-    public String getHostName() {
-        InetAddress addr = this.localHost.get(this::queryLocalHost, lookupTimeoutMillis(), lookupCacheNanos());
-        if (addr == null) {
-            return Normal.EMPTY;
-        }
-        String hn = addr.getHostName();
-        int dot = hn.indexOf(Symbol.C_DOT);
-        if (dot == -1) {
-            return hn;
-        }
-        return hn.substring(0, dot);
-    }
-
-    /**
-     * Resolves the local host.
-     *
-     * @return The local host, or {@code null} if it does not resolve.
-     */
-    protected InetAddress queryLocalHost() {
-        try {
-            return InetAddress.getLocalHost();
-        } catch (UnknownHostException e) {
-            Logger.debug(false, "Health", "Unknown host exception when getting address of local host", e);
-            return null;
         }
     }
 
@@ -316,67 +377,6 @@ public abstract class AbstractNetworkParams implements NetworkParams {
             }
         }
 
-    }
-
-    /**
-     * Returns the dns servers.
-     *
-     * @return the get dns servers result
-     */
-    @Override
-    public String[] getDnsServers() {
-        return parseDnsServers(Builder.readFile("/etc/resolv.conf"));
-    }
-
-    /**
-     * Parses the first three name-server entries from resolver configuration lines.
-     *
-     * @param resolv the resolver configuration lines
-     * @return the name-server addresses
-     */
-    protected static String[] parseDnsServers(List<String> resolv) {
-        return parseDnsServers(resolv, 3);
-    }
-
-    /**
-     * Parses up to the requested number of name-server entries from resolver configuration lines.
-     *
-     * @param resolv        the resolver configuration lines
-     * @param maxNameServer the maximum number of entries to return
-     * @return the name-server addresses
-     */
-    protected static String[] parseDnsServers(List<String> resolv, int maxNameServer) {
-        String key = NAMESERVER;
-        List<String> servers = new ArrayList<>();
-        for (int i = 0; i < resolv.size() && servers.size() < maxNameServer; i++) {
-            String line = resolv.get(i);
-            if (line.startsWith(key) && line.length() > key.length()
-                    && (line.charAt(key.length()) == Symbol.C_SPACE || line.charAt(key.length()) == Symbol.C_TAB)) {
-                String value = Parsing.trimLeadingWhitespace(line.substring(key.length()));
-                if (!value.isEmpty() && value.charAt(0) != Symbol.C_HASH && value.charAt(0) != Symbol.C_SEMICOLON) {
-                    String val = value.split("[ \t#;]", 2)[0];
-                    servers.add(val);
-                }
-            }
-        }
-        return servers.toArray(Normal.EMPTY_STRING_ARRAY);
-    }
-
-    /**
-     * Returns the to string result.
-     *
-     * @return the to string result
-     */
-    @Override
-    public String toString() {
-        return String.format(
-                Locale.ROOT,
-                "Host name: %s, Domain name: %s, DNS servers: %s, IPv4 Gateway: %s, IPv6 Gateway: %s",
-                this.getHostName(),
-                this.getDomainName(),
-                Arrays.toString(this.getDnsServers()),
-                this.getIpv4DefaultGateway(),
-                this.getIpv6DefaultGateway());
     }
 
 }

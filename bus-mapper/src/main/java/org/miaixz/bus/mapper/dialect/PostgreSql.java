@@ -100,6 +100,41 @@ public class PostgreSql extends AbstractDialect {
     }
 
     /**
+     * Acquires a PostgreSQL advisory lock for schema initialization.
+     *
+     * @param connection the active database connection
+     * @param table      the table metadata
+     * @return the advisory lock handle
+     * @throws SQLException when the lock cannot be acquired
+     */
+    @Override
+    public AutoCloseable acquireSchemaInitializationLock(Connection connection, TableMeta table) throws SQLException {
+        long lockKey = advisoryLockKey(connection, table);
+        try (PreparedStatement statement = connection.prepareStatement("SELECT pg_advisory_lock(?)")) {
+            statement.setLong(1, lockKey);
+            statement.execute();
+        }
+        return () -> {
+            try (PreparedStatement statement = connection.prepareStatement("SELECT pg_advisory_unlock(?)")) {
+                statement.setLong(1, lockKey);
+                statement.execute();
+            }
+        };
+    }
+
+    /**
+     * Builds paginated SQL using PostgreSQL {@code LIMIT/OFFSET} syntax.
+     *
+     * @param originalSql the original SQL statement
+     * @param pageable    the requested pagination information
+     * @return the paginated SQL statement
+     */
+    @Override
+    public String buildPaginationSql(String originalSql, Pageable pageable) {
+        return buildPaginatedSql(originalSql, pageable);
+    }
+
+    /**
      * Creates a PostgreSQL schema if it does not already exist.
      *
      * @param schema physical destination schema
@@ -108,46 +143,6 @@ public class PostgreSql extends AbstractDialect {
     @Override
     public String createSchema(String schema) {
         return CREATE_SCHEMA_IF_ABSENT + Symbol.SPACE + migrationIdentifier(schema);
-    }
-
-    /**
-     * Moves a PostgreSQL table to another schema and keeps the same table name.
-     *
-     * @param table  physical table coordinate
-     * @param schema destination schema
-     * @return generated table transfer SQL
-     */
-    @Override
-    public String moveTable(TableMeta table, String schema) {
-        return "ALTER TABLE " + migrationTable(table) + " SET SCHEMA " + migrationIdentifier(schema);
-    }
-
-    /**
-     * Takes an exclusive PostgreSQL table lock for the current transaction.
-     *
-     * @param table physical table coordinate
-     * @return generated exclusive lock SQL
-     */
-    @Override
-    public String lockTable(TableMeta table) {
-        return "LOCK TABLE " + migrationTable(table) + " IN ACCESS EXCLUSIVE MODE";
-    }
-
-    /**
-     * Restores a PostgreSQL check constraint from its database catalogue definition.
-     *
-     * @param table      physical replacement table
-     * @param name       existing constraint name
-     * @param definition complete check definition read from the database
-     * @return generated constraint creation SQL
-     */
-    @Override
-    public String restoreCheck(TableMeta table, String name, String definition) {
-        if (definition == null || !definition.startsWith("CHECK (")) {
-            throw new IllegalArgumentException("A PostgreSQL check definition is required.");
-        }
-        return "ALTER TABLE " + migrationTable(table) + " ADD CONSTRAINT " + migrationIdentifier(name) + Symbol.SPACE
-                + definition;
     }
 
     /**
@@ -164,16 +159,6 @@ public class PostgreSql extends AbstractDialect {
     }
 
     /**
-     * Reports PostgreSQL support for direct default removal during schema synchronization.
-     *
-     * @return true when native default removal is available
-     */
-    @Override
-    protected boolean supportsStandardColumnDefault() {
-        return true;
-    }
-
-    /**
      * Returns the UPSERT family used by PostgreSQL.
      *
      * @return {@link Behavior#INSERT_ON_CONFLICT}
@@ -184,26 +169,6 @@ public class PostgreSql extends AbstractDialect {
     }
 
     /**
-     * Returns the database behavior set advertised by this dialect.
-     *
-     * @return the supported behavior set
-     */
-    @Override
-    public EnumSet<Behavior> types() {
-        return schemaTypes(getUpsertType());
-    }
-
-    /**
-     * Identifies dialects that generate and introspect supported partial indexes.
-     *
-     * @return whether the supported index predicates are available
-     */
-    @Override
-    public boolean supportsPartialIndexes() {
-        return true;
-    }
-
-    /**
      * Indicates that indexes and tables share the PostgreSQL relation namespace.
      *
      * @return true for PostgreSQL
@@ -211,6 +176,93 @@ public class PostgreSql extends AbstractDialect {
     @Override
     public boolean indexNamesShareTableNamespace() {
         return true;
+    }
+
+    /**
+     * Recognizes PostgreSQL relation-name collisions, including a concurrent insert into the name catalogue.
+     *
+     * @param failure the index creation error
+     * @return whether the failure concerns an occupied relation name
+     */
+    @Override
+    public boolean isDuplicateIndexName(SQLException failure) {
+        return "42P07".equals(failure.getSQLState()) || "23505".equals(failure.getSQLState())
+                && failure.getMessage() != null && failure.getMessage().contains("pg_class_relname_nsp_index");
+    }
+
+    /**
+     * Takes an exclusive PostgreSQL table lock for the current transaction.
+     *
+     * @param table physical table coordinate
+     * @return generated exclusive lock SQL
+     */
+    @Override
+    public String lockTable(TableMeta table) {
+        return "LOCK TABLE " + migrationTable(table) + " IN ACCESS EXCLUSIVE MODE";
+    }
+
+    /**
+     * Builds the DDL used to change the numeric precision or scale of a column.
+     *
+     * @param table        the mapper table metadata
+     * @param column       the mapper column metadata
+     * @param actualColumn the column metadata currently present in the database
+     * @return the generated decimal-change SQL
+     */
+    @Override
+    public String modifyColumnDecimal(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
+        return modifyColumnType(table, column, actualColumn);
+    }
+
+    /**
+     * Builds the DDL used to change the character length of a column.
+     *
+     * @param table        the mapper table metadata
+     * @param column       the mapper column metadata
+     * @param actualColumn the column metadata currently present in the database
+     * @return the generated length-change SQL
+     */
+    @Override
+    public String modifyColumnLength(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
+        return modifyColumnType(table, column, actualColumn);
+    }
+
+    /**
+     * Builds the DDL used to change the nullable flag for a column.
+     *
+     * @param table        the mapper table metadata
+     * @param column       the mapper column metadata
+     * @param actualColumn the column metadata currently present in the database
+     * @return the generated nullable-change SQL
+     */
+    @Override
+    public String modifyColumnNullable(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
+        return postgresqlModifyColumnNullable(table, column);
+    }
+
+    /**
+     * Builds the DDL used to change the SQL type of a column.
+     *
+     * @param table        the mapper table metadata
+     * @param column       the mapper column metadata
+     * @param actualColumn the column metadata currently present in the database
+     * @return the generated type-change SQL
+     */
+    @Override
+    public String modifyColumnType(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
+        return postgresqlModifyColumnType(table, column);
+    }
+
+    /**
+     * Moves a PostgreSQL table to another schema and keeps the same table name.
+     *
+     * @param table  physical table coordinate
+     * @param schema destination schema
+     * @return generated table transfer SQL
+     */
+    @Override
+    public String moveTable(TableMeta table, String schema) {
+        return "ALTER TABLE " + migrationTable(table) + " SET SCHEMA " + migrationIdentifier(schema);
     }
 
     /**
@@ -245,6 +297,54 @@ public class PostgreSql extends AbstractDialect {
     }
 
     /**
+     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
+     *
+     * @param column the mapper column metadata
+     * @return the SQL type descriptor for the column
+     */
+    @Override
+    public SqlTypeDescriptor resolveType(ColumnMeta column) {
+        return postgresqlType(column);
+    }
+
+    /**
+     * Restores a PostgreSQL check constraint from its database catalogue definition.
+     *
+     * @param table      physical replacement table
+     * @param name       existing constraint name
+     * @param definition complete check definition read from the database
+     * @return generated constraint creation SQL
+     */
+    @Override
+    public String restoreCheck(TableMeta table, String name, String definition) {
+        if (definition == null || !definition.startsWith("CHECK (")) {
+            throw new IllegalArgumentException("A PostgreSQL check definition is required.");
+        }
+        return "ALTER TABLE " + migrationTable(table) + " ADD CONSTRAINT " + migrationIdentifier(name) + Symbol.SPACE
+                + definition;
+    }
+
+    /**
+     * Identifies dialects that generate and introspect supported partial indexes.
+     *
+     * @return whether the supported index predicates are available
+     */
+    @Override
+    public boolean supportsPartialIndexes() {
+        return true;
+    }
+
+    /**
+     * Returns the database behavior set advertised by this dialect.
+     *
+     * @return the supported behavior set
+     */
+    @Override
+    public EnumSet<Behavior> types() {
+        return schemaTypes(getUpsertType());
+    }
+
+    /**
      * Verifies that the target schema's relation name is available or belongs to an index on the exact target table.
      *
      * @param connection active PostgreSQL connection
@@ -276,81 +376,6 @@ public class PostgreSql extends AbstractDialect {
     }
 
     /**
-     * Recognizes PostgreSQL relation-name collisions, including a concurrent insert into the name catalogue.
-     *
-     * @param failure the index creation error
-     * @return whether the failure concerns an occupied relation name
-     */
-    @Override
-    public boolean isDuplicateIndexName(SQLException failure) {
-        return "42P07".equals(failure.getSQLState()) || "23505".equals(failure.getSQLState())
-                && failure.getMessage() != null && failure.getMessage().contains("pg_class_relname_nsp_index");
-    }
-
-    /**
-     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
-     *
-     * @param column the mapper column metadata
-     * @return the SQL type descriptor for the column
-     */
-    @Override
-    public SqlTypeDescriptor resolveType(ColumnMeta column) {
-        return postgresqlType(column);
-    }
-
-    /**
-     * Builds the DDL used to change the SQL type of a column.
-     *
-     * @param table        the mapper table metadata
-     * @param column       the mapper column metadata
-     * @param actualColumn the column metadata currently present in the database
-     * @return the generated type-change SQL
-     */
-    @Override
-    public String modifyColumnType(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
-        return postgresqlModifyColumnType(table, column);
-    }
-
-    /**
-     * Builds the DDL used to change the character length of a column.
-     *
-     * @param table        the mapper table metadata
-     * @param column       the mapper column metadata
-     * @param actualColumn the column metadata currently present in the database
-     * @return the generated length-change SQL
-     */
-    @Override
-    public String modifyColumnLength(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
-        return modifyColumnType(table, column, actualColumn);
-    }
-
-    /**
-     * Builds the DDL used to change the numeric precision or scale of a column.
-     *
-     * @param table        the mapper table metadata
-     * @param column       the mapper column metadata
-     * @param actualColumn the column metadata currently present in the database
-     * @return the generated decimal-change SQL
-     */
-    @Override
-    public String modifyColumnDecimal(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
-        return modifyColumnType(table, column, actualColumn);
-    }
-
-    /**
-     * Builds the DDL used to change the nullable flag for a column.
-     *
-     * @param table        the mapper table metadata
-     * @param column       the mapper column metadata
-     * @param actualColumn the column metadata currently present in the database
-     * @return the generated nullable-change SQL
-     */
-    @Override
-    public String modifyColumnNullable(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
-        return postgresqlModifyColumnNullable(table, column);
-    }
-
-    /**
      * Builds the dialect-specific DDL used to replace or modify a column definition.
      *
      * @param table  the mapper table metadata
@@ -363,63 +388,13 @@ public class PostgreSql extends AbstractDialect {
     }
 
     /**
-     * Builds paginated SQL using PostgreSQL {@code LIMIT/OFFSET} syntax.
+     * Reports PostgreSQL support for direct default removal during schema synchronization.
      *
-     * @param originalSql the original SQL statement
-     * @param pageable    the requested pagination information
-     * @return the paginated SQL statement
+     * @return true when native default removal is available
      */
     @Override
-    public String buildPaginationSql(String originalSql, Pageable pageable) {
-        return buildPaginatedSql(originalSql, pageable);
-    }
-
-    /**
-     * Acquires a PostgreSQL advisory lock for schema initialization.
-     *
-     * @param connection the active database connection
-     * @param table      the table metadata
-     * @return the advisory lock handle
-     * @throws SQLException when the lock cannot be acquired
-     */
-    @Override
-    public AutoCloseable acquireSchemaInitializationLock(Connection connection, TableMeta table) throws SQLException {
-        long lockKey = advisoryLockKey(connection, table);
-        try (PreparedStatement statement = connection.prepareStatement("SELECT pg_advisory_lock(?)")) {
-            statement.setLong(1, lockKey);
-            statement.execute();
-        }
-        return () -> {
-            try (PreparedStatement statement = connection.prepareStatement("SELECT pg_advisory_unlock(?)")) {
-                statement.setLong(1, lockKey);
-                statement.execute();
-            }
-        };
-    }
-
-    /**
-     * Qualifies the table with its explicit schema in the current PostgreSQL database.
-     *
-     * @param table physical table coordinate used for a migration
-     * @return quoted schema and table names
-     */
-    private String migrationTable(TableMeta table) {
-        return (table.schema() == null ? Normal.EMPTY : migrationIdentifier(unquote(table.schema())) + Symbol.DOT)
-                + migrationIdentifier(unquote(table.table()));
-    }
-
-    /**
-     * Quotes one unqualified PostgreSQL identifier supplied by maintenance configuration.
-     *
-     * @param value unqualified identifier
-     * @return quoted identifier
-     */
-    private String migrationIdentifier(String value) {
-        if (StringKit.isBlank(value) || value.indexOf(0) >= 0) {
-            throw new IllegalArgumentException("A PostgreSQL migration identifier is required.");
-        }
-        return Symbol.DOUBLE_QUOTES + value.replace(Symbol.DOUBLE_QUOTES, Symbol.DOUBLE_QUOTES + Symbol.DOUBLE_QUOTES)
-                + Symbol.DOUBLE_QUOTES;
+    protected boolean supportsStandardColumnDefault() {
+        return true;
     }
 
     /**
@@ -450,6 +425,31 @@ public class PostgreSql extends AbstractDialect {
             }
         }
         return Normal.EMPTY;
+    }
+
+    /**
+     * Quotes one unqualified PostgreSQL identifier supplied by maintenance configuration.
+     *
+     * @param value unqualified identifier
+     * @return quoted identifier
+     */
+    private String migrationIdentifier(String value) {
+        if (StringKit.isBlank(value) || value.indexOf(0) >= 0) {
+            throw new IllegalArgumentException("A PostgreSQL migration identifier is required.");
+        }
+        return Symbol.DOUBLE_QUOTES + value.replace(Symbol.DOUBLE_QUOTES, Symbol.DOUBLE_QUOTES + Symbol.DOUBLE_QUOTES)
+                + Symbol.DOUBLE_QUOTES;
+    }
+
+    /**
+     * Qualifies the table with its explicit schema in the current PostgreSQL database.
+     *
+     * @param table physical table coordinate used for a migration
+     * @return quoted schema and table names
+     */
+    private String migrationTable(TableMeta table) {
+        return (table.schema() == null ? Normal.EMPTY : migrationIdentifier(unquote(table.schema())) + Symbol.DOT)
+                + migrationIdentifier(unquote(table.table()));
     }
 
     /**

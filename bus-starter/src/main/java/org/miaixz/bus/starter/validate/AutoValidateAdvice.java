@@ -64,6 +64,12 @@ public class AutoValidateAdvice {
     private final ValidationExecutor validationExecutor;
 
     /**
+     * Indicates whether Reactor types can be resolved on the current classpath.
+     */
+    private static final boolean REACTOR = ClassUtils
+            .isPresent("reactor.core.publisher.Mono", AutoValidateAdvice.class.getClassLoader());
+
+    /**
      * Initializes validation advice backed by the standard Bus validation executor.
      */
     public AutoValidateAdvice() {
@@ -118,6 +124,29 @@ public class AutoValidateAdvice {
     }
 
     /**
+     * Proceeds with the execution of the intercepted method.
+     * <p>
+     * Ensures that the AOP chain continues. It is designed to work with {@link ProceedingJoinPoint}, which is available
+     * in {@code @Around} advice.
+     *
+     * @param joinPoint The AOP join point.
+     * @param arguments The method arguments.
+     * @return the value returned by the intercepted method
+     * @throws Throwable if an exception is thrown by the intercepted method.
+     */
+    private Object proceed(JoinPoint joinPoint, Object[] arguments) throws Throwable {
+        if (joinPoint instanceof ProceedingJoinPoint) {
+            return ((ProceedingJoinPoint) joinPoint).proceed(arguments);
+        }
+        Logger.warn(
+                false,
+                "Starter",
+                "AutoValidateAdvice used with a non-proceeding join point type: {}. The original method cannot be executed by this advice.",
+                joinPoint.getKind());
+        return null;
+    }
+
+    /**
      * Validates one direct argument or one emitted element in an independent validation context.
      *
      * @param method      concrete handler method
@@ -146,12 +175,6 @@ public class AutoValidateAdvice {
     }
 
     /**
-     * Indicates whether Reactor types can be resolved on the current classpath.
-     */
-    private static final boolean REACTOR = ClassUtils
-            .isPresent("reactor.core.publisher.Mono", AutoValidateAdvice.class.getClassLoader());
-
-    /**
      * Isolates the optional Reactor dependency and preserves subscription ownership and backpressure.
      */
     private static final class Publishers {
@@ -177,29 +200,6 @@ public class AutoValidateAdvice {
             return value instanceof Mono<?> single ? single.doOnNext(validate) : ((Flux<?>) value).doOnNext(validate);
         }
 
-    }
-
-    /**
-     * Proceeds with the execution of the intercepted method.
-     * <p>
-     * Ensures that the AOP chain continues. It is designed to work with {@link ProceedingJoinPoint}, which is available
-     * in {@code @Around} advice.
-     *
-     * @param joinPoint The AOP join point.
-     * @param arguments The method arguments.
-     * @return the value returned by the intercepted method
-     * @throws Throwable if an exception is thrown by the intercepted method.
-     */
-    private Object proceed(JoinPoint joinPoint, Object[] arguments) throws Throwable {
-        if (joinPoint instanceof ProceedingJoinPoint) {
-            return ((ProceedingJoinPoint) joinPoint).proceed(arguments);
-        }
-        Logger.warn(
-                false,
-                "Starter",
-                "AutoValidateAdvice used with a non-proceeding join point type: {}. The original method cannot be executed by this advice.",
-                joinPoint.getKind());
-        return null;
     }
 
     /**

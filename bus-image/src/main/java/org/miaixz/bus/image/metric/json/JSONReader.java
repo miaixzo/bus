@@ -111,40 +111,80 @@ public class JSONReader {
     }
 
     /**
-     * Converts this value to connection index.
-     *
-     * @param connRef the conn ref.
-     * @return the operation result.
-     */
-    public static int toConnectionIndex(String connRef) {
-        return Integer.parseInt(connRef.substring(CONN_REF_INDEX_START));
-    }
-
-    /**
-     * Determines whether skip bulk data uri.
+     * Executes the boolean value operation.
      *
      * @return true if the condition is met; otherwise false.
      */
-    public boolean isSkipBulkDataURI() {
-        return skipBulkDataURI;
+    public boolean booleanValue() {
+        switch (next()) {
+            case VALUE_FALSE:
+                return false;
+
+            case VALUE_TRUE:
+                return true;
+        }
+        throw new JsonParsingException("Unexpected " + event + ", expected VALUE_FALSE or VALUE_TRUE",
+                parser.getLocation());
     }
 
     /**
-     * Sets the skip bulk data uri.
+     * Executes the code array operation.
      *
-     * @param skipBulkDataURI the skip bulk data uri.
+     * @return the operation result.
      */
-    public void setSkipBulkDataURI(boolean skipBulkDataURI) {
-        this.skipBulkDataURI = skipBulkDataURI;
+    public Code[] codeArray() {
+        next();
+        expect(JsonParser.Event.START_ARRAY);
+        ArrayList<Code> a = new ArrayList<>();
+        while (next() == JsonParser.Event.VALUE_STRING)
+            a.add(new Code(getString()));
+        expect(JsonParser.Event.END_ARRAY);
+        return a.toArray(EMPTY_CODES);
     }
 
     /**
-     * Sets the bulk data creator.
+     * Executes the date time value operation.
      *
-     * @param bulkDataCreator the bulk data creator.
+     * @return the operation result.
      */
-    public void setBulkDataCreator(BulkData.Creator bulkDataCreator) {
-        this.bulkDataCreator = Objects.requireNonNull(bulkDataCreator);
+    public Date dateTimeValue() {
+        return Format.parseDT(null, stringValue(), new DatePrecision());
+    }
+
+    /**
+     * Executes the enum array operation.
+     *
+     * @param enumType the enum type.
+     * @param <T>      the value type
+     * @return the operation result.
+     */
+    public <T extends Enum<T>> T[] enumArray(Class<T> enumType) {
+        next();
+        expect(JsonParser.Event.START_ARRAY);
+        EnumSet<T> a = EnumSet.noneOf(enumType);
+        while (next() == JsonParser.Event.VALUE_STRING)
+            a.add(T.valueOf(enumType, getString()));
+        expect(JsonParser.Event.END_ARRAY);
+        return a.toArray((T[]) Array.newInstance(enumType, a.size()));
+    }
+
+    /**
+     * Executes the expect operation.
+     *
+     * @param expected the expected.
+     */
+    public void expect(Event expected) {
+        if (this.event != expected)
+            throw new JsonParsingException("Unexpected " + event + ", expected " + expected, parser.getLocation());
+    }
+
+    /**
+     * Gets the event.
+     *
+     * @return the event.
+     */
+    public JsonParser.Event getEvent() {
+        return event;
     }
 
     /**
@@ -157,13 +197,12 @@ public class JSONReader {
     }
 
     /**
-     * Executes the next operation.
+     * Gets the location.
      *
-     * @return the operation result.
+     * @return the location.
      */
-    public Event next() {
-        text = null;
-        return event = parser.next();
+    public JsonLocation getLocation() {
+        return parser.getLocation();
     }
 
     /**
@@ -178,24 +217,73 @@ public class JSONReader {
     }
 
     /**
-     * Executes the expect operation.
-     *
-     * @param expected the expected.
-     */
-    public void expect(Event expected) {
-        if (this.event != expected)
-            throw new JsonParsingException("Unexpected " + event + ", expected " + expected, parser.getLocation());
-    }
-
-    /**
-     * Executes the value string operation.
+     * Executes the int array operation.
      *
      * @return the operation result.
      */
-    private String valueString() {
+    public int[] intArray() {
         next();
-        expect(Event.VALUE_STRING);
-        return getString();
+        expect(JsonParser.Event.START_ARRAY);
+        ArrayList<String> a = new ArrayList<>();
+        while (next() == JsonParser.Event.VALUE_NUMBER) {
+            a.add(getString());
+        }
+        expect(JsonParser.Event.END_ARRAY);
+        int[] is = new int[a.size()];
+        for (int i = 0; i < is.length; i++) {
+            is[i] = Integer.parseInt(a.get(i));
+        }
+        return is;
+    }
+
+    /**
+     * Executes the int value operation.
+     *
+     * @return the operation result.
+     */
+    public int intValue() {
+        next();
+        expect(JsonParser.Event.VALUE_NUMBER);
+        return Integer.parseInt(getString());
+    }
+
+    /**
+     * Determines whether skip bulk data uri.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isSkipBulkDataURI() {
+        return skipBulkDataURI;
+    }
+
+    /**
+     * Determines whether suer value.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public Issuer issuerValue() {
+        return new Issuer(stringValue());
+    }
+
+    /**
+     * Executes the long value operation.
+     *
+     * @return the operation result.
+     */
+    public long longValue() {
+        next();
+        expect(JsonParser.Event.VALUE_NUMBER);
+        return Long.parseLong(getString());
+    }
+
+    /**
+     * Executes the next operation.
+     *
+     * @return the operation result.
+     */
+    public Event next() {
+        text = null;
+        return event = parser.next();
     }
 
     /**
@@ -237,6 +325,77 @@ public class JSONReader {
             callback.onDataset(fmi, attrs);
         }
         expect(Event.END_ARRAY);
+    }
+
+    /**
+     * Sets the bulk data creator.
+     *
+     * @param bulkDataCreator the bulk data creator.
+     */
+    public void setBulkDataCreator(BulkData.Creator bulkDataCreator) {
+        this.bulkDataCreator = Objects.requireNonNull(bulkDataCreator);
+    }
+
+    /**
+     * Sets the skip bulk data uri.
+     *
+     * @param skipBulkDataURI the skip bulk data uri.
+     */
+    public void setSkipBulkDataURI(boolean skipBulkDataURI) {
+        this.skipBulkDataURI = skipBulkDataURI;
+    }
+
+    /**
+     * Executes the skip unknown property operation.
+     */
+    public void skipUnknownProperty() {
+        Logger.warn(false, "Image", "Skip unknown property: property={}", text);
+        skipValue();
+    }
+
+    /**
+     * Executes the string array operation.
+     *
+     * @return the operation result.
+     */
+    public String[] stringArray() {
+        next();
+        expect(JsonParser.Event.START_ARRAY);
+        ArrayList<String> a = new ArrayList<>();
+        while (next() == JsonParser.Event.VALUE_STRING)
+            a.add(getString());
+        expect(JsonParser.Event.END_ARRAY);
+        return a.toArray(Normal.EMPTY_STRING_ARRAY);
+    }
+
+    /**
+     * Executes the string value operation.
+     *
+     * @return the operation result.
+     */
+    public String stringValue() {
+        next();
+        expect(JsonParser.Event.VALUE_STRING);
+        return getString();
+    }
+
+    /**
+     * Executes the time zone value operation.
+     *
+     * @return the operation result.
+     */
+    public TimeZone timeZoneValue() {
+        return TimeZone.getTimeZone(stringValue());
+    }
+
+    /**
+     * Converts this value to connection index.
+     *
+     * @param connRef the conn ref.
+     * @return the operation result.
+     */
+    public static int toConnectionIndex(String connRef) {
+        return Integer.parseInt(connRef.substring(CONN_REF_INDEX_START));
     }
 
     /**
@@ -386,42 +545,31 @@ public class JSONReader {
     }
 
     /**
-     * Reads the values.
+     * Reads the data fragment.
      *
      * @return the operation result.
      */
-    private List<Object> readValues() {
-        ArrayList<Object> list = new ArrayList<>();
-        next();
-        if (this.event == Event.VALUE_STRING) {
-            Logger.info(false, "Image", "Missing value array at {} - treat as single value", parser.getLocation());
-            list.add(getString());
-            return list;
-        }
-        expect(Event.START_ARRAY);
-        while (next() != Event.END_ARRAY) {
-            switch (event) {
-                case START_OBJECT:
-                    list.add(readItemOrPersonName());
+    private Object readDataFragment() {
+        byte[] bytes = null;
+        String bulkDataURI = null;
+        while (next() == Event.KEY_NAME) {
+            switch (getString()) {
+                case "BulkDataURI":
+                    bulkDataURI = valueString();
                     break;
 
-                case VALUE_STRING:
-                    list.add(parser.getString());
-                    break;
-
-                case VALUE_NUMBER:
-                    list.add(parser.getBigDecimal());
-                    break;
-
-                case VALUE_NULL:
-                    list.add(null);
+                case "InlineBinary":
+                    bytes = readInlineBinary();
                     break;
 
                 default:
-                    throw new JsonParsingException("Unexpected " + event, parser.getLocation());
+                    throw new JsonParsingException(
+                            "Unexpected \"" + getString() + "\", expected \"InlineBinary\"" + " or \"BulkDataURI\"",
+                            parser.getLocation());
             }
         }
-        return list;
+        expect(Event.END_OBJECT);
+        return bulkDataURI != null && !skipBulkDataURI ? new BulkData(null, bulkDataURI, false) : bytes;
     }
 
     /**
@@ -448,6 +596,22 @@ public class JSONReader {
             }
         }
         return list;
+    }
+
+    /**
+     * Reads the inline binary.
+     *
+     * @return the operation result.
+     */
+    private byte[] readInlineBinary() {
+        char[] base64 = valueString().toCharArray();
+        bout.reset();
+        try {
+            Builder.decode(base64, 0, base64.length, bout);
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+        return bout.toByteArray();
     }
 
     /**
@@ -502,217 +666,42 @@ public class JSONReader {
     }
 
     /**
-     * Reads the inline binary.
+     * Reads the values.
      *
      * @return the operation result.
      */
-    private byte[] readInlineBinary() {
-        char[] base64 = valueString().toCharArray();
-        bout.reset();
-        try {
-            Builder.decode(base64, 0, base64.length, bout);
-        } catch (IOException e) {
-            throw new RuntimeException(e);
+    private List<Object> readValues() {
+        ArrayList<Object> list = new ArrayList<>();
+        next();
+        if (this.event == Event.VALUE_STRING) {
+            Logger.info(false, "Image", "Missing value array at {} - treat as single value", parser.getLocation());
+            list.add(getString());
+            return list;
         }
-        return bout.toByteArray();
-    }
-
-    /**
-     * Reads the data fragment.
-     *
-     * @return the operation result.
-     */
-    private Object readDataFragment() {
-        byte[] bytes = null;
-        String bulkDataURI = null;
-        while (next() == Event.KEY_NAME) {
-            switch (getString()) {
-                case "BulkDataURI":
-                    bulkDataURI = valueString();
+        expect(Event.START_ARRAY);
+        while (next() != Event.END_ARRAY) {
+            switch (event) {
+                case START_OBJECT:
+                    list.add(readItemOrPersonName());
                     break;
 
-                case "InlineBinary":
-                    bytes = readInlineBinary();
+                case VALUE_STRING:
+                    list.add(parser.getString());
+                    break;
+
+                case VALUE_NUMBER:
+                    list.add(parser.getBigDecimal());
+                    break;
+
+                case VALUE_NULL:
+                    list.add(null);
                     break;
 
                 default:
-                    throw new JsonParsingException(
-                            "Unexpected \"" + getString() + "\", expected \"InlineBinary\"" + " or \"BulkDataURI\"",
-                            parser.getLocation());
+                    throw new JsonParsingException("Unexpected " + event, parser.getLocation());
             }
         }
-        expect(Event.END_OBJECT);
-        return bulkDataURI != null && !skipBulkDataURI ? new BulkData(null, bulkDataURI, false) : bytes;
-    }
-
-    /**
-     * Gets the event.
-     *
-     * @return the event.
-     */
-    public JsonParser.Event getEvent() {
-        return event;
-    }
-
-    /**
-     * Gets the location.
-     *
-     * @return the location.
-     */
-    public JsonLocation getLocation() {
-        return parser.getLocation();
-    }
-
-    /**
-     * Executes the string value operation.
-     *
-     * @return the operation result.
-     */
-    public String stringValue() {
-        next();
-        expect(JsonParser.Event.VALUE_STRING);
-        return getString();
-    }
-
-    /**
-     * Executes the string array operation.
-     *
-     * @return the operation result.
-     */
-    public String[] stringArray() {
-        next();
-        expect(JsonParser.Event.START_ARRAY);
-        ArrayList<String> a = new ArrayList<>();
-        while (next() == JsonParser.Event.VALUE_STRING)
-            a.add(getString());
-        expect(JsonParser.Event.END_ARRAY);
-        return a.toArray(Normal.EMPTY_STRING_ARRAY);
-    }
-
-    /**
-     * Executes the enum array operation.
-     *
-     * @param enumType the enum type.
-     * @param <T>      the value type
-     * @return the operation result.
-     */
-    public <T extends Enum<T>> T[] enumArray(Class<T> enumType) {
-        next();
-        expect(JsonParser.Event.START_ARRAY);
-        EnumSet<T> a = EnumSet.noneOf(enumType);
-        while (next() == JsonParser.Event.VALUE_STRING)
-            a.add(T.valueOf(enumType, getString()));
-        expect(JsonParser.Event.END_ARRAY);
-        return a.toArray((T[]) Array.newInstance(enumType, a.size()));
-    }
-
-    /**
-     * Executes the long value operation.
-     *
-     * @return the operation result.
-     */
-    public long longValue() {
-        next();
-        expect(JsonParser.Event.VALUE_NUMBER);
-        return Long.parseLong(getString());
-    }
-
-    /**
-     * Executes the int value operation.
-     *
-     * @return the operation result.
-     */
-    public int intValue() {
-        next();
-        expect(JsonParser.Event.VALUE_NUMBER);
-        return Integer.parseInt(getString());
-    }
-
-    /**
-     * Executes the int array operation.
-     *
-     * @return the operation result.
-     */
-    public int[] intArray() {
-        next();
-        expect(JsonParser.Event.START_ARRAY);
-        ArrayList<String> a = new ArrayList<>();
-        while (next() == JsonParser.Event.VALUE_NUMBER) {
-            a.add(getString());
-        }
-        expect(JsonParser.Event.END_ARRAY);
-        int[] is = new int[a.size()];
-        for (int i = 0; i < is.length; i++) {
-            is[i] = Integer.parseInt(a.get(i));
-        }
-        return is;
-    }
-
-    /**
-     * Executes the boolean value operation.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean booleanValue() {
-        switch (next()) {
-            case VALUE_FALSE:
-                return false;
-
-            case VALUE_TRUE:
-                return true;
-        }
-        throw new JsonParsingException("Unexpected " + event + ", expected VALUE_FALSE or VALUE_TRUE",
-                parser.getLocation());
-    }
-
-    /**
-     * Determines whether suer value.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public Issuer issuerValue() {
-        return new Issuer(stringValue());
-    }
-
-    /**
-     * Executes the code array operation.
-     *
-     * @return the operation result.
-     */
-    public Code[] codeArray() {
-        next();
-        expect(JsonParser.Event.START_ARRAY);
-        ArrayList<Code> a = new ArrayList<>();
-        while (next() == JsonParser.Event.VALUE_STRING)
-            a.add(new Code(getString()));
-        expect(JsonParser.Event.END_ARRAY);
-        return a.toArray(EMPTY_CODES);
-    }
-
-    /**
-     * Executes the time zone value operation.
-     *
-     * @return the operation result.
-     */
-    public TimeZone timeZoneValue() {
-        return TimeZone.getTimeZone(stringValue());
-    }
-
-    /**
-     * Executes the date time value operation.
-     *
-     * @return the operation result.
-     */
-    public Date dateTimeValue() {
-        return Format.parseDT(null, stringValue(), new DatePrecision());
-    }
-
-    /**
-     * Executes the skip unknown property operation.
-     */
-    public void skipUnknownProperty() {
-        Logger.warn(false, "Image", "Skip unknown property: property={}", text);
-        skipValue();
+        return list;
     }
 
     /**
@@ -733,6 +722,17 @@ public class JSONReader {
                     break;
             }
         } while (level > 0);
+    }
+
+    /**
+     * Executes the value string operation.
+     *
+     * @return the operation result.
+     */
+    private String valueString() {
+        next();
+        expect(Event.VALUE_STRING);
+        return getString();
     }
 
     /**
@@ -785,20 +785,6 @@ public class JSONReader {
         }
 
         /**
-         * Converts this value to strings.
-         *
-         * @return the operation result.
-         */
-        String[] toStrings() {
-            String[] ss = new String[values.size()];
-            for (int i = 0; i < ss.length; i++) {
-                Object value = values.get(i);
-                ss[i] = value != null ? value.toString() : null;
-            }
-            return ss;
-        }
-
-        /**
          * Converts this value to doubles.
          *
          * @return the operation result.
@@ -827,6 +813,17 @@ public class JSONReader {
         }
 
         /**
+         * Executes the to fragments operation.
+         *
+         * @param fragments the fragments.
+         */
+        void toFragments(Fragments fragments) {
+            for (Object value : values) {
+                fragments.add(value);
+            }
+        }
+
+        /**
          * Converts this value to ints.
          *
          * @return the operation result.
@@ -837,6 +834,17 @@ public class JSONReader {
                 is[i] = ((Number) values.get(i)).intValue();
             }
             return is;
+        }
+
+        /**
+         * Executes the to items operation.
+         *
+         * @param seq the seq.
+         */
+        void toItems(Sequence seq) {
+            for (Object value : values) {
+                seq.add(value != null ? (Attributes) value : new Attributes(0));
+            }
         }
 
         /**
@@ -854,6 +862,20 @@ public class JSONReader {
         }
 
         /**
+         * Converts this value to strings.
+         *
+         * @return the operation result.
+         */
+        String[] toStrings() {
+            String[] ss = new String[values.size()];
+            for (int i = 0; i < ss.length; i++) {
+                Object value = values.get(i);
+                ss[i] = value != null ? value.toString() : null;
+            }
+            return ss;
+        }
+
+        /**
          * Executes the long value of operation.
          *
          * @param string2long the string2long.
@@ -862,28 +884,6 @@ public class JSONReader {
          */
         private long longValueOf(ToLongFunction<String> string2long, Object o) {
             return o instanceof Number ? ((Number) o).longValue() : string2long.applyAsLong((String) o);
-        }
-
-        /**
-         * Executes the to items operation.
-         *
-         * @param seq the seq.
-         */
-        void toItems(Sequence seq) {
-            for (Object value : values) {
-                seq.add(value != null ? (Attributes) value : new Attributes(0));
-            }
-        }
-
-        /**
-         * Executes the to fragments operation.
-         *
-         * @param fragments the fragments.
-         */
-        void toFragments(Fragments fragments) {
-            for (Object value : values) {
-                fragments.add(value);
-            }
         }
 
     }

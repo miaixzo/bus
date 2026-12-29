@@ -79,88 +79,6 @@ public class Sequence extends ArrayList<Attributes> implements Value {
     }
 
     /**
-     * Determines whether read only.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isReadOnly() {
-        return readOnly;
-    }
-
-    /**
-     * Sets the read only.
-     */
-    public void setReadOnly() {
-        this.readOnly = true;
-        for (Attributes attrs : this) {
-            attrs.setReadOnly();
-        }
-    }
-
-    /**
-     * Executes the ensure modifiable operation.
-     */
-    private void ensureModifiable() {
-        if (readOnly) {
-            throw new UnsupportedOperationException("read-only");
-        }
-    }
-
-    /**
-     * Gets the parent.
-     *
-     * @return the parent.
-     */
-    public Attributes getParent() {
-        return parent;
-    }
-
-    /**
-     * Sets the parent.
-     *
-     * @param c the c.
-     */
-    private void setParent(Collection<? extends Attributes> c) {
-        boolean bigEndian = parent.bigEndian();
-        for (Attributes attrs : c) {
-            if (attrs.bigEndian() != bigEndian)
-                throw new IllegalArgumentException("Endian of Item must match Endian of parent Data Set");
-            if (!attrs.isRoot())
-                throw new IllegalArgumentException("Item already contained by Sequence");
-        }
-        for (Attributes attrs : c)
-            attrs.setParent(parent, privateCreator, tag);
-    }
-
-    /**
-     * Executes the trim to size operation.
-     *
-     * @param recursive the recursive.
-     */
-    public void trimToSize(boolean recursive) {
-        ensureModifiable();
-        super.trimToSize();
-        if (recursive)
-            for (Attributes attrs : this)
-                attrs.trimToSize(recursive);
-    }
-
-    /**
-     * Executes the index of operation.
-     *
-     * @param o the o.
-     * @return the operation result.
-     */
-    @Override
-    public int indexOf(Object o) {
-        ListIterator<Attributes> it = listIterator();
-        while (it.hasNext())
-            if (it.next() == o)
-                return it.previousIndex();
-        return -1;
-    }
-
-    /**
      * Executes the add operation.
      *
      * @param attrs the attrs.
@@ -212,6 +130,28 @@ public class Sequence extends ArrayList<Attributes> implements Value {
     }
 
     /**
+     * Executes the calc length operation.
+     *
+     * @param encOpts    the enc opts.
+     * @param explicitVR the explicit vr.
+     * @param vr         the vr.
+     * @return the operation result.
+     */
+    @Override
+    public int calcLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
+        int len = 0;
+        for (Attributes item : this) {
+            len += 8 + item.calcLength(encOpts, explicitVR);
+            if (item.isEmpty() ? encOpts.undefEmptyItemLength : encOpts.undefItemLength)
+                len += 8;
+        }
+        if (isEmpty() ? encOpts.undefEmptySequenceLength : encOpts.undefSequenceLength)
+            len += 8;
+        length = len;
+        return len;
+    }
+
+    /**
      * Executes the clear operation.
      */
     @Override
@@ -220,6 +160,43 @@ public class Sequence extends ArrayList<Attributes> implements Value {
         for (Attributes attrs : this)
             attrs.setParent(null, null, 0);
         super.clear();
+    }
+
+    /**
+     * Gets the encoded length.
+     *
+     * @param encOpts    the enc opts.
+     * @param explicitVR the explicit vr.
+     * @param vr         the vr.
+     * @return the encoded length.
+     */
+    @Override
+    public int getEncodedLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
+        if (isEmpty())
+            return encOpts.undefEmptySequenceLength ? -1 : 0;
+
+        if (encOpts.undefSequenceLength)
+            return -1;
+
+        if (length == -1)
+            calcLength(encOpts, explicitVR, vr);
+
+        return length;
+    }
+
+    /**
+     * Executes the index of operation.
+     *
+     * @param o the o.
+     * @return the operation result.
+     */
+    @Override
+    public int indexOf(Object o) {
+        ListIterator<Attributes> it = listIterator();
+        while (it.hasNext())
+            if (it.next() == o)
+                return it.previousIndex();
+        return -1;
     }
 
     /**
@@ -264,6 +241,19 @@ public class Sequence extends ArrayList<Attributes> implements Value {
     }
 
     /**
+     * Converts this value to bytes.
+     *
+     * @param vr        the vr.
+     * @param bigEndian the big endian.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public byte[] toBytes(VR vr, boolean bigEndian) throws IOException {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
      * Returns the string representation.
      *
      * @return the string representation.
@@ -271,50 +261,6 @@ public class Sequence extends ArrayList<Attributes> implements Value {
     @Override
     public String toString() {
         return size() + " Items";
-    }
-
-    /**
-     * Executes the calc length operation.
-     *
-     * @param encOpts    the enc opts.
-     * @param explicitVR the explicit vr.
-     * @param vr         the vr.
-     * @return the operation result.
-     */
-    @Override
-    public int calcLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
-        int len = 0;
-        for (Attributes item : this) {
-            len += 8 + item.calcLength(encOpts, explicitVR);
-            if (item.isEmpty() ? encOpts.undefEmptyItemLength : encOpts.undefItemLength)
-                len += 8;
-        }
-        if (isEmpty() ? encOpts.undefEmptySequenceLength : encOpts.undefSequenceLength)
-            len += 8;
-        length = len;
-        return len;
-    }
-
-    /**
-     * Gets the encoded length.
-     *
-     * @param encOpts    the enc opts.
-     * @param explicitVR the explicit vr.
-     * @param vr         the vr.
-     * @return the encoded length.
-     */
-    @Override
-    public int getEncodedLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
-        if (isEmpty())
-            return encOpts.undefEmptySequenceLength ? -1 : 0;
-
-        if (encOpts.undefSequenceLength)
-            return -1;
-
-        if (length == -1)
-            calcLength(encOpts, explicitVR, vr);
-
-        return length;
     }
 
     /**
@@ -331,16 +277,70 @@ public class Sequence extends ArrayList<Attributes> implements Value {
     }
 
     /**
-     * Converts this value to bytes.
+     * Gets the parent.
      *
-     * @param vr        the vr.
-     * @param bigEndian the big endian.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
+     * @return the parent.
      */
-    @Override
-    public byte[] toBytes(VR vr, boolean bigEndian) throws IOException {
-        throw new UnsupportedOperationException();
+    public Attributes getParent() {
+        return parent;
+    }
+
+    /**
+     * Determines whether read only.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isReadOnly() {
+        return readOnly;
+    }
+
+    /**
+     * Sets the read only.
+     */
+    public void setReadOnly() {
+        this.readOnly = true;
+        for (Attributes attrs : this) {
+            attrs.setReadOnly();
+        }
+    }
+
+    /**
+     * Executes the trim to size operation.
+     *
+     * @param recursive the recursive.
+     */
+    public void trimToSize(boolean recursive) {
+        ensureModifiable();
+        super.trimToSize();
+        if (recursive)
+            for (Attributes attrs : this)
+                attrs.trimToSize(recursive);
+    }
+
+    /**
+     * Executes the ensure modifiable operation.
+     */
+    private void ensureModifiable() {
+        if (readOnly) {
+            throw new UnsupportedOperationException("read-only");
+        }
+    }
+
+    /**
+     * Sets the parent.
+     *
+     * @param c the c.
+     */
+    private void setParent(Collection<? extends Attributes> c) {
+        boolean bigEndian = parent.bigEndian();
+        for (Attributes attrs : c) {
+            if (attrs.bigEndian() != bigEndian)
+                throw new IllegalArgumentException("Endian of Item must match Endian of parent Data Set");
+            if (!attrs.isRoot())
+                throw new IllegalArgumentException("Item already contained by Sequence");
+        }
+        for (Attributes attrs : c)
+            attrs.setParent(parent, privateCreator, tag);
     }
 
 }

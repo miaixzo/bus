@@ -131,19 +131,6 @@ public class RequestWebMvcConfigurer implements WebMvcConfigurer {
         }
 
         /**
-         * Selects explicit model attributes that require identity binding or a discovered Builder.
-         *
-         * @param parameter controller method parameter
-         * @return whether this resolver owns native identity-bearing model-attribute binding
-         */
-        @Override
-        public boolean supportsParameter(MethodParameter parameter) {
-            return parameter.hasParameterAnnotation(ModelAttribute.class)
-                    && (Authorize.class.isAssignableFrom(parameter.getParameterType())
-                            || BuilderCreator.find(parameter.getParameterType()) != null);
-        }
-
-        /**
          * Preserves native construction, editors, multipart conversion, validation, and binding-result handling.
          *
          * @param parameter     controller method parameter
@@ -175,6 +162,19 @@ public class RequestWebMvcConfigurer implements WebMvcConfigurer {
             return target;
         }
 
+        /**
+         * Selects explicit model attributes that require identity binding or a discovered Builder.
+         *
+         * @param parameter controller method parameter
+         * @return whether this resolver owns native identity-bearing model-attribute binding
+         */
+        @Override
+        public boolean supportsParameter(MethodParameter parameter) {
+            return parameter.hasParameterAnnotation(ModelAttribute.class)
+                    && (Authorize.class.isAssignableFrom(parameter.getParameterType())
+                            || BuilderCreator.find(parameter.getParameterType()) != null);
+        }
+
     }
 
     /**
@@ -203,18 +203,6 @@ public class RequestWebMvcConfigurer implements WebMvcConfigurer {
         }
 
         /**
-         * Applies identity once a constructed target is available, including binding-disabled attributes.
-         *
-         * @param binder native binder containing the current model attribute
-         */
-        private void bindAuthorize(WebDataBinder binder) {
-            if (!this.bound && binder.getTarget() instanceof Authorize) {
-                this.resolver.bindAuthorize(binder.getTarget());
-                this.bound = true;
-            }
-        }
-
-        /**
          * Preserves native parameter and multipart binding, then replaces identity even when binding reports errors.
          *
          * @param binder  native binder for the model attribute
@@ -240,6 +228,18 @@ public class RequestWebMvcConfigurer implements WebMvcConfigurer {
         protected void validateIfApplicable(WebDataBinder binder, MethodParameter parameter) {
             bindAuthorize(binder);
             super.validateIfApplicable(binder, parameter);
+        }
+
+        /**
+         * Applies identity once a constructed target is available, including binding-disabled attributes.
+         *
+         * @param binder native binder containing the current model attribute
+         */
+        private void bindAuthorize(WebDataBinder binder) {
+            if (!this.bound && binder.getTarget() instanceof Authorize) {
+                this.resolver.bindAuthorize(binder.getTarget());
+                this.bound = true;
+            }
         }
 
     }

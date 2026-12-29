@@ -62,25 +62,14 @@ public class GeniusStarter {
     }
 
     /**
-     * Discovers Builder-backed models when Spring generates the application initializer.
+     * Registers the side-effect-free Bean metadata inspection service.
      *
-     * @return Builder processor used during ahead-of-time generation
+     * @return the Bean metadata inspection service
      */
     @Bean
-    static NativeBuilder nativeBuilder() {
-        return new NativeBuilder();
-    }
-
-    /**
-     * Registers the holder for the current Spring application context.
-     *
-     * @param applicationContext application context
-     * @return the application-context holder
-     */
-    @Bean
-    @ConditionalOnMissingBean(SpringContext.class)
-    SpringContext springContext(ApplicationContext applicationContext) {
-        return new SpringContext(applicationContext);
+    @ConditionalOnMissingBean(BeanMetadata.class)
+    BeanMetadata beanMetadata() {
+        return new BeanMetadata();
     }
 
     /**
@@ -108,14 +97,24 @@ public class GeniusStarter {
     }
 
     /**
-     * Registers the side-effect-free Bean metadata inspection service.
+     * Registers the task decorator that propagates request context across executors.
      *
-     * @return the Bean metadata inspection service
+     * @return the task decorator that propagates request context
      */
     @Bean
-    @ConditionalOnMissingBean(BeanMetadata.class)
-    BeanMetadata beanMetadata() {
-        return new BeanMetadata();
+    @ConditionalOnMissingBean(ContextTaskDecorator.class)
+    ContextTaskDecorator contextTaskDecorator() {
+        return new ContextTaskDecorator();
+    }
+
+    /**
+     * Discovers Builder-backed models when Spring generates the application initializer.
+     *
+     * @return Builder processor used during ahead-of-time generation
+     */
+    @Bean
+    static NativeBuilder nativeBuilder() {
+        return new NativeBuilder();
     }
 
     /**
@@ -156,14 +155,15 @@ public class GeniusStarter {
     }
 
     /**
-     * Registers the task decorator that propagates request context across executors.
+     * Registers the holder for the current Spring application context.
      *
-     * @return the task decorator that propagates request context
+     * @param applicationContext application context
+     * @return the application-context holder
      */
     @Bean
-    @ConditionalOnMissingBean(ContextTaskDecorator.class)
-    ContextTaskDecorator contextTaskDecorator() {
-        return new ContextTaskDecorator();
+    @ConditionalOnMissingBean(SpringContext.class)
+    SpringContext springContext(ApplicationContext applicationContext) {
+        return new SpringContext(applicationContext);
     }
 
     /**

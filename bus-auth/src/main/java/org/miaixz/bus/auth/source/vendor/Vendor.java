@@ -50,15 +50,6 @@ public class Vendor {
     }
 
     /**
-     * Creates a complete immutable Vendor integration set.
-     *
-     * @return newly constructed Vendor module
-     */
-    public static VendorModule module() {
-        return builder().builtins().build();
-    }
-
-    /**
      * Creates an empty builder for discovered, explicit, or combined platform registrations.
      *
      * @return mutable build-scoped Vendor module builder
@@ -74,6 +65,15 @@ public class Vendor {
      */
     public static VendorLocator locator() {
         return module().locator();
+    }
+
+    /**
+     * Creates a complete immutable Vendor integration set.
+     *
+     * @return newly constructed Vendor module
+     */
+    public static VendorModule module() {
+        return builder().builtins().build();
     }
 
     /**
@@ -198,6 +198,160 @@ public class Vendor {
         }
 
         /**
+         * Verifies an object's exact member-name closure.
+         *
+         * @param object   decoded object
+         * @param expected exact allowed and required member set
+         * @param label    safe semantic label
+         */
+        public static void exactMembers(
+                final JsonValue.ObjectValue object,
+                final Set<String> expected,
+                final String label) {
+            if (!object.values().keySet().equals(expected)) {
+                throw new ValidateException(label + " contains an invalid member set");
+            }
+        }
+
+        /**
+         * Reads one non-negative exact JSON int member.
+         *
+         * @param object decoded parent object
+         * @param name   exact member name
+         * @return non-negative int value
+         */
+        public static int nonNegativeInt(final JsonValue.ObjectValue object, final String name) {
+            final int value = requiredInt(object, name);
+            if (value < 0) {
+                throw new ValidateException(name + " must not be negative");
+            }
+            return value;
+        }
+
+        /**
+         * Converts one optional string into a JSON string or explicit JSON null.
+         *
+         * @param value optional original string
+         * @return implementation-neutral JSON value
+         */
+        public static JsonValue nullable(final Optional<String> value) {
+            return value.isPresent() ? new JsonValue.StringValue(value.getOrNull()) : JsonValue.NullValue.instance();
+        }
+
+        /**
+         * Reads one canonical optional JSON string member whose explicit absence is JSON null.
+         *
+         * @param object decoded parent object
+         * @param name   exact member name
+         * @return optional validated string
+         */
+        public static Optional<String> nullableString(final JsonValue.ObjectValue object, final String name) {
+            final JsonValue value = object.values().get(name);
+            if (value instanceof JsonValue.NullValue) {
+                return Optional.empty();
+            }
+            if (!(value instanceof JsonValue.StringValue text)) {
+                throw new ValidateException(name + " must be a JSON string or null");
+            }
+            return Optional.of(requireText(text.value(), name));
+        }
+
+        /**
+         * Creates one exact JSON integer value.
+         *
+         * @param value integral value
+         * @return immutable JSON number
+         */
+        public static JsonValue.NumberValue number(final long value) {
+            return new JsonValue.NumberValue(BigDecimal.valueOf(value));
+        }
+
+        /**
+         * Reads one optional non-blank JSON string or JSON null.
+         *
+         * @param object decoded parent object
+         * @param name   exact member name
+         * @return normalized optional original string
+         */
+        public static Optional<String> optionalText(final JsonValue.ObjectValue object, final String name) {
+            final JsonValue value = object.values().get(name);
+            if (value == null || value instanceof JsonValue.NullValue) {
+                return Optional.empty();
+            }
+            if (!(value instanceof JsonValue.StringValue text)) {
+                throw new ValidateException(name + " must be a JSON string or null");
+            }
+            if (text.value().isEmpty()) {
+                return Optional.empty();
+            }
+            return Optional.of(requireText(text.value(), name));
+        }
+
+        /**
+         * Reads one required JSON array member.
+         *
+         * @param object decoded parent object
+         * @param name   exact member name
+         * @return immutable decoded array elements
+         */
+        public static List<JsonValue> requiredArray(final JsonValue.ObjectValue object, final String name) {
+            final JsonValue value = object.values().get(name);
+            if (!(value instanceof JsonValue.ArrayValue array)) {
+                throw new ValidateException(name + " must be a JSON array");
+            }
+            return array.values();
+        }
+
+        /**
+         * Reads one required JSON boolean member.
+         *
+         * @param object decoded parent object
+         * @param name   exact member name
+         * @return decoded boolean value
+         */
+        public static boolean requiredBoolean(final JsonValue.ObjectValue object, final String name) {
+            final JsonValue value = object.values().get(name);
+            if (!(value instanceof JsonValue.BooleanValue flag)) {
+                throw new ValidateException(name + " must be a JSON boolean");
+            }
+            return flag.value();
+        }
+
+        /**
+         * Reads one required exact JSON int member.
+         *
+         * @param object decoded parent object
+         * @param name   exact member name
+         * @return exact int value
+         */
+        public static int requiredInt(final JsonValue.ObjectValue object, final String name) {
+            final long value = requiredLong(object, name);
+            if (value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) {
+                throw new ValidateException(name + " exceeds the integer range");
+            }
+            return (int) value;
+        }
+
+        /**
+         * Reads one required exact JSON long member.
+         *
+         * @param object decoded parent object
+         * @param name   exact member name
+         * @return exact long value
+         */
+        public static long requiredLong(final JsonValue.ObjectValue object, final String name) {
+            final JsonValue value = object.values().get(name);
+            if (!(value instanceof JsonValue.NumberValue number)) {
+                throw new ValidateException(name + " must be a JSON number");
+            }
+            try {
+                return number.value().longValueExact();
+            } catch (ArithmeticException cause) {
+                throw new ValidateException(name + " must be an exact integer", cause);
+            }
+        }
+
+        /**
          * Reads one required JSON object member.
          *
          * @param object decoded parent object
@@ -223,91 +377,6 @@ public class Vendor {
         }
 
         /**
-         * Reads one required JSON array member.
-         *
-         * @param object decoded parent object
-         * @param name   exact member name
-         * @return immutable decoded array elements
-         */
-        public static List<JsonValue> requiredArray(final JsonValue.ObjectValue object, final String name) {
-            final JsonValue value = object.values().get(name);
-            if (!(value instanceof JsonValue.ArrayValue array)) {
-                throw new ValidateException(name + " must be a JSON array");
-            }
-            return array.values();
-        }
-
-        /**
-         * Reads one required non-blank JSON string without trimming it.
-         *
-         * @param object decoded parent object
-         * @param name   exact member name
-         * @return original validated string
-         */
-        public static String requiredString(final JsonValue.ObjectValue object, final String name) {
-            final JsonValue value = object.values().get(name);
-            if (!(value instanceof JsonValue.StringValue text)) {
-                throw new ValidateException(name + " must be a JSON string");
-            }
-            return requireText(text.value(), name);
-        }
-
-        /**
-         * Reads one optional non-blank JSON string or JSON null.
-         *
-         * @param object decoded parent object
-         * @param name   exact member name
-         * @return normalized optional original string
-         */
-        public static Optional<String> optionalText(final JsonValue.ObjectValue object, final String name) {
-            final JsonValue value = object.values().get(name);
-            if (value == null || value instanceof JsonValue.NullValue) {
-                return Optional.empty();
-            }
-            if (!(value instanceof JsonValue.StringValue text)) {
-                throw new ValidateException(name + " must be a JSON string or null");
-            }
-            if (text.value().isEmpty()) {
-                return Optional.empty();
-            }
-            return Optional.of(requireText(text.value(), name));
-        }
-
-        /**
-         * Reads one required JSON boolean member.
-         *
-         * @param object decoded parent object
-         * @param name   exact member name
-         * @return decoded boolean value
-         */
-        public static boolean requiredBoolean(final JsonValue.ObjectValue object, final String name) {
-            final JsonValue value = object.values().get(name);
-            if (!(value instanceof JsonValue.BooleanValue flag)) {
-                throw new ValidateException(name + " must be a JSON boolean");
-            }
-            return flag.value();
-        }
-
-        /**
-         * Reads one required exact JSON long member.
-         *
-         * @param object decoded parent object
-         * @param name   exact member name
-         * @return exact long value
-         */
-        public static long requiredLong(final JsonValue.ObjectValue object, final String name) {
-            final JsonValue value = object.values().get(name);
-            if (!(value instanceof JsonValue.NumberValue number)) {
-                throw new ValidateException(name + " must be a JSON number");
-            }
-            try {
-                return number.value().longValueExact();
-            } catch (ArithmeticException cause) {
-                throw new ValidateException(name + " must be an exact integer", cause);
-            }
-        }
-
-        /**
          * Reads one required positive JSON long member.
          *
          * @param object decoded parent object
@@ -323,87 +392,18 @@ public class Vendor {
         }
 
         /**
-         * Reads one required exact JSON int member.
+         * Reads one required non-blank JSON string without trimming it.
          *
          * @param object decoded parent object
          * @param name   exact member name
-         * @return exact int value
+         * @return original validated string
          */
-        public static int requiredInt(final JsonValue.ObjectValue object, final String name) {
-            final long value = requiredLong(object, name);
-            if (value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) {
-                throw new ValidateException(name + " exceeds the integer range");
-            }
-            return (int) value;
-        }
-
-        /**
-         * Reads one non-negative exact JSON int member.
-         *
-         * @param object decoded parent object
-         * @param name   exact member name
-         * @return non-negative int value
-         */
-        public static int nonNegativeInt(final JsonValue.ObjectValue object, final String name) {
-            final int value = requiredInt(object, name);
-            if (value < 0) {
-                throw new ValidateException(name + " must not be negative");
-            }
-            return value;
-        }
-
-        /**
-         * Reads one canonical optional JSON string member whose explicit absence is JSON null.
-         *
-         * @param object decoded parent object
-         * @param name   exact member name
-         * @return optional validated string
-         */
-        public static Optional<String> nullableString(final JsonValue.ObjectValue object, final String name) {
+        public static String requiredString(final JsonValue.ObjectValue object, final String name) {
             final JsonValue value = object.values().get(name);
-            if (value instanceof JsonValue.NullValue) {
-                return Optional.empty();
-            }
             if (!(value instanceof JsonValue.StringValue text)) {
-                throw new ValidateException(name + " must be a JSON string or null");
+                throw new ValidateException(name + " must be a JSON string");
             }
-            return Optional.of(requireText(text.value(), name));
-        }
-
-        /**
-         * Verifies an object's exact member-name closure.
-         *
-         * @param object   decoded object
-         * @param expected exact allowed and required member set
-         * @param label    safe semantic label
-         */
-        public static void exactMembers(
-                final JsonValue.ObjectValue object,
-                final Set<String> expected,
-                final String label) {
-            if (!object.values().keySet().equals(expected)) {
-                throw new ValidateException(label + " contains an invalid member set");
-            }
-        }
-
-        /**
-         * Converts one optional string into a JSON string or explicit JSON null.
-         *
-         * @param value optional original string
-         * @return implementation-neutral JSON value
-         */
-        public static JsonValue nullable(final Optional<String> value) {
-            return value.isPresent() ? new JsonValue.StringValue(value.getOrNull()) : JsonValue.NullValue.instance();
-        }
-
-        /**
-         * Creates one exact JSON integer value.
-         *
-         * @param value integral value
-         * @return immutable JSON number
-         */
-        public static JsonValue.NumberValue number(final long value) {
-            return new JsonValue.NumberValue(BigDecimal.valueOf(value));
+            return requireText(text.value(), name);
         }
 
         /**

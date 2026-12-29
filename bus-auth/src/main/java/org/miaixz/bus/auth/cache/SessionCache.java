@@ -89,6 +89,16 @@ public class SessionCache extends AuthCache<Session> {
     }
 
     /**
+     * Invalidates Session state.
+     *
+     * @param key Session digest
+     * @return removal stage
+     */
+    public CompletionStage<Boolean> invalidate(final String key) {
+        return super.doRevoke(key);
+    }
+
+    /**
      * Atomically replaces exact Session state.
      *
      * @param key      Session digest
@@ -101,16 +111,6 @@ public class SessionCache extends AuthCache<Session> {
             final ExpiringValue<Session> expected,
             final ExpiringValue<Session> update) {
         return super.doUpdate(key, expected, update);
-    }
-
-    /**
-     * Invalidates Session state.
-     *
-     * @param key Session digest
-     * @return removal stage
-     */
-    public CompletionStage<Boolean> invalidate(final String key) {
-        return super.doRevoke(key);
     }
 
 }

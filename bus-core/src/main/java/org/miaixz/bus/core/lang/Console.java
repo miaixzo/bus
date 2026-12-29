@@ -43,174 +43,6 @@ public class Console {
     }
 
     /**
-     * Prints a new line to the console, similar to {@code System.out.println()}.
-     */
-    public static void log() {
-        System.out.println();
-    }
-
-    /**
-     * Prints an object to the console, similar to {@code System.out.println()}. If the object is a {@link Throwable},
-     * its stack trace is also printed.
-     *
-     * @param object The object to print.
-     */
-    public static void log(final Object object) {
-        if (object instanceof Throwable e) {
-            log(e, e.getMessage());
-        } else {
-            log(Symbol.DELIM, object);
-        }
-    }
-
-    /**
-     * Prints multiple objects to the console, separated by spaces. If the first object is a {@link Throwable}, its
-     * stack trace is also printed.
-     *
-     * @param obj1      The first object to print.
-     * @param otherObjs Other objects to print.
-     */
-    public static void log(final Object obj1, final Object... otherObjs) {
-        if (ArrayKit.isEmpty(otherObjs)) {
-            log(obj1);
-        } else {
-            log(buildTemplateSplitBySpace(otherObjs.length + 1), ArrayKit.insert(otherObjs, 0, obj1));
-        }
-    }
-
-    /**
-     * Prints a formatted message to the console, similar to {@code System.out.println()}. If the template does not
-     * contain "{}", the arguments are printed separated by spaces.
-     *
-     * @param template The text template, with "{}" as placeholders for arguments.
-     * @param values   The arguments to fill into the template.
-     */
-    public static void log(final String template, final Object... values) {
-        if (ArrayKit.isEmpty(values) || StringKit.contains(template, Symbol.DELIM)) {
-            logInternal(template, values);
-        } else {
-            logInternal(buildTemplateSplitBySpace(values.length + 1), ArrayKit.insert(values, 0, template));
-        }
-    }
-
-    /**
-     * Prints a formatted message and a {@link Throwable}'s stack trace to the console, similar to
-     * {@code System.out.println()}.
-     *
-     * @param t        The {@link Throwable} object whose stack trace is to be printed.
-     * @param template The text template, with "{}" as placeholders for arguments.
-     * @param values   The arguments to fill into the template.
-     */
-    public static void log(final Throwable t, final String template, final Object... values) {
-        System.out.println(StringKit.format(template, values));
-        if (null != t) {
-            t.printStackTrace(System.out);
-            System.out.flush();
-        }
-    }
-
-    /**
-     * Internal method to print a formatted message to {@code System.out}.
-     *
-     * @param template The text template, with "{}" as placeholders for arguments.
-     * @param values   The arguments to fill into the template.
-     */
-    private static void logInternal(final String template, final Object... values) {
-        log(null, template, values);
-    }
-
-    /**
-     * Prints a console table to the console.
-     *
-     * @param consoleTable The {@link Table} object to print.
-     */
-    public static void table(final Table consoleTable) {
-        print(consoleTable.toString());
-    }
-
-    /**
-     * Prints an object to the console without a new line, similar to {@code System.out.print()}.
-     *
-     * @param object The object to print.
-     */
-    public static void print(final Object object) {
-        print(Symbol.DELIM, object);
-    }
-
-    /**
-     * Prints multiple objects to the console, separated by spaces, without a new line. If the first object is a
-     * {@link Throwable}, its stack trace is also printed.
-     *
-     * @param object    The first object to print.
-     * @param otherObjs Other objects to print.
-     */
-    public static void print(final Object object, final Object... otherObjs) {
-        if (ArrayKit.isEmpty(otherObjs)) {
-            print(object);
-        } else {
-            print(buildTemplateSplitBySpace(otherObjs.length + 1), ArrayKit.insert(otherObjs, 0, object));
-        }
-    }
-
-    /**
-     * Prints a formatted message to the console without a new line, similar to {@code System.out.print()}. If the
-     * template does not contain "{}", the arguments are printed separated by spaces.
-     *
-     * @param template The text template, with "{}" as placeholders for arguments.
-     * @param values   The arguments to fill into the template.
-     */
-    public static void print(final String template, final Object... values) {
-        if (ArrayKit.isEmpty(values) || StringKit.contains(template, Symbol.DELIM)) {
-            printInternal(template, values);
-        } else {
-            printInternal(buildTemplateSplitBySpace(values.length + 1), ArrayKit.insert(values, 0, template));
-        }
-    }
-
-    /**
-     * Prints a progress bar to the console.
-     *
-     * @param showChar The character used to display the progress, e.g., '#'.
-     * @param len      The length of the progress bar to print.
-     */
-    public static void printProgress(final char showChar, final int len) {
-        print("{}{}", Symbol.C_CR, StringKit.repeat(showChar, len));
-    }
-
-    /**
-     * Prints a progress bar to the console based on a given rate.
-     *
-     * @param showChar The character used to display the progress, e.g., '#'.
-     * @param totalLen The total length of the progress bar.
-     * @param rate     The progress rate, a value between 0 and 1 (inclusive).
-     * @throws IllegalArgumentException if the rate is not between 0 and 1.
-     */
-    public static void printProgress(final char showChar, final int totalLen, final double rate) {
-        Assert.isTrue(rate >= 0 && rate <= 1, "Rate must between 0 and 1 (both include)");
-        printProgress(showChar, (int) (totalLen * rate));
-    }
-
-    /**
-     * Same as System.out.printf() method, formats and prints console log
-     *
-     * @param template The template
-     * @param values   The parameters
-     */
-    public static void printf(final String template, final Object... values) {
-        System.out.printf(template, values);
-    }
-
-    /**
-     * Internal method to print a formatted message to {@code System.out} without a new line.
-     *
-     * @param template The text template, with "{}" as placeholders for arguments.
-     * @param values   The arguments to fill into the template.
-     */
-    private static void printInternal(final String template, final Object... values) {
-        System.out.print(StringKit.format(template, values));
-    }
-
-    /**
      * Prints a new line to the error console, similar to {@code System.err.println()}.
      */
     public static void error() {
@@ -279,13 +111,160 @@ public class Console {
     }
 
     /**
-     * Internal method to print a formatted message to {@code System.err}.
+     * Reads a line of content entered by the user from the console (until a newline character is encountered).
+     *
+     * @return The content entered by the user.
+     */
+    public static String input() {
+        return scanner().nextLine();
+    }
+
+    /**
+     * Returns the current line number. (Not supported for use within Lambdas, inner classes, or recursion).
+     *
+     * @return The current line number.
+     */
+    public static Integer lineNumber() {
+        return new Throwable().getStackTrace()[1].getLineNumber();
+    }
+
+    /**
+     * Prints a new line to the console, similar to {@code System.out.println()}.
+     */
+    public static void log() {
+        System.out.println();
+    }
+
+    /**
+     * Prints an object to the console, similar to {@code System.out.println()}. If the object is a {@link Throwable},
+     * its stack trace is also printed.
+     *
+     * @param object The object to print.
+     */
+    public static void log(final Object object) {
+        if (object instanceof Throwable e) {
+            log(e, e.getMessage());
+        } else {
+            log(Symbol.DELIM, object);
+        }
+    }
+
+    /**
+     * Prints multiple objects to the console, separated by spaces. If the first object is a {@link Throwable}, its
+     * stack trace is also printed.
+     *
+     * @param obj1      The first object to print.
+     * @param otherObjs Other objects to print.
+     */
+    public static void log(final Object obj1, final Object... otherObjs) {
+        if (ArrayKit.isEmpty(otherObjs)) {
+            log(obj1);
+        } else {
+            log(buildTemplateSplitBySpace(otherObjs.length + 1), ArrayKit.insert(otherObjs, 0, obj1));
+        }
+    }
+
+    /**
+     * Prints a formatted message to the console, similar to {@code System.out.println()}. If the template does not
+     * contain "{}", the arguments are printed separated by spaces.
      *
      * @param template The text template, with "{}" as placeholders for arguments.
      * @param values   The arguments to fill into the template.
      */
-    private static void errorInternal(final String template, final Object... values) {
-        error(null, template, values);
+    public static void log(final String template, final Object... values) {
+        if (ArrayKit.isEmpty(values) || StringKit.contains(template, Symbol.DELIM)) {
+            logInternal(template, values);
+        } else {
+            logInternal(buildTemplateSplitBySpace(values.length + 1), ArrayKit.insert(values, 0, template));
+        }
+    }
+
+    /**
+     * Prints a formatted message and a {@link Throwable}'s stack trace to the console, similar to
+     * {@code System.out.println()}.
+     *
+     * @param t        The {@link Throwable} object whose stack trace is to be printed.
+     * @param template The text template, with "{}" as placeholders for arguments.
+     * @param values   The arguments to fill into the template.
+     */
+    public static void log(final Throwable t, final String template, final Object... values) {
+        System.out.println(StringKit.format(template, values));
+        if (null != t) {
+            t.printStackTrace(System.out);
+            System.out.flush();
+        }
+    }
+
+    /**
+     * Prints an object to the console without a new line, similar to {@code System.out.print()}.
+     *
+     * @param object The object to print.
+     */
+    public static void print(final Object object) {
+        print(Symbol.DELIM, object);
+    }
+
+    /**
+     * Prints multiple objects to the console, separated by spaces, without a new line. If the first object is a
+     * {@link Throwable}, its stack trace is also printed.
+     *
+     * @param object    The first object to print.
+     * @param otherObjs Other objects to print.
+     */
+    public static void print(final Object object, final Object... otherObjs) {
+        if (ArrayKit.isEmpty(otherObjs)) {
+            print(object);
+        } else {
+            print(buildTemplateSplitBySpace(otherObjs.length + 1), ArrayKit.insert(otherObjs, 0, object));
+        }
+    }
+
+    /**
+     * Prints a formatted message to the console without a new line, similar to {@code System.out.print()}. If the
+     * template does not contain "{}", the arguments are printed separated by spaces.
+     *
+     * @param template The text template, with "{}" as placeholders for arguments.
+     * @param values   The arguments to fill into the template.
+     */
+    public static void print(final String template, final Object... values) {
+        if (ArrayKit.isEmpty(values) || StringKit.contains(template, Symbol.DELIM)) {
+            printInternal(template, values);
+        } else {
+            printInternal(buildTemplateSplitBySpace(values.length + 1), ArrayKit.insert(values, 0, template));
+        }
+    }
+
+    /**
+     * Same as System.out.printf() method, formats and prints console log
+     *
+     * @param template The template
+     * @param values   The parameters
+     */
+    public static void printf(final String template, final Object... values) {
+        System.out.printf(template, values);
+    }
+
+    /**
+     * Prints a progress bar to the console.
+     *
+     * @param showChar The character used to display the progress, e.g., '#'.
+     * @param len      The length of the progress bar to print.
+     */
+    public static void printProgress(final char showChar, final int len) {
+        print("{}{}", Symbol.C_CR, StringKit.repeat(showChar, len));
+    }
+
+    /**
+     * Prints a progress bar to the console based on a given rate.
+     *
+     * @param showChar The character used to display the progress, e.g., '#'.
+     * @param totalLen The total length of the progress bar.
+     * @param rate     The progress rate, a value between 0 and 1 (inclusive).
+     * @throws IllegalArgumentException if the rate is not between 0 and 1.
+     */
+    public static void printProgress(final char showChar, final int totalLen, final double rate) {
+        Assert.isTrue(rate >= 0 && rate <= 1, "Rate must between 0 and 1 (both include)");
+        printProgress(showChar, (int) (totalLen * rate));
     }
 
     /**
@@ -298,12 +277,12 @@ public class Console {
     }
 
     /**
-     * Reads a line of content entered by the user from the console (until a newline character is encountered).
+     * Prints a console table to the console.
      *
-     * @return The content entered by the user.
+     * @param consoleTable The {@link Table} object to print.
      */
-    public static String input() {
-        return scanner().nextLine();
+    public static void table(final Table consoleTable) {
+        print(consoleTable.toString());
     }
 
     /**
@@ -322,15 +301,6 @@ public class Console {
     }
 
     /**
-     * Returns the current line number. (Not supported for use within Lambdas, inner classes, or recursion).
-     *
-     * @return The current line number.
-     */
-    public static Integer lineNumber() {
-        return new Throwable().getStackTrace()[1].getLineNumber();
-    }
-
-    /**
      * Builds a space-separated template string, e.g., "{} {} {} {}".
      *
      * @param count The number of placeholders.
@@ -338,6 +308,36 @@ public class Console {
      */
     private static String buildTemplateSplitBySpace(final int count) {
         return StringKit.repeatAndJoin(Symbol.DELIM, count, Symbol.SPACE);
+    }
+
+    /**
+     * Internal method to print a formatted message to {@code System.err}.
+     *
+     * @param template The text template, with "{}" as placeholders for arguments.
+     * @param values   The arguments to fill into the template.
+     */
+    private static void errorInternal(final String template, final Object... values) {
+        error(null, template, values);
+    }
+
+    /**
+     * Internal method to print a formatted message to {@code System.out}.
+     *
+     * @param template The text template, with "{}" as placeholders for arguments.
+     * @param values   The arguments to fill into the template.
+     */
+    private static void logInternal(final String template, final Object... values) {
+        log(null, template, values);
+    }
+
+    /**
+     * Internal method to print a formatted message to {@code System.out} without a new line.
+     *
+     * @param template The text template, with "{}" as placeholders for arguments.
+     * @param values   The arguments to fill into the template.
+     */
+    private static void printInternal(final String template, final Object... values) {
+        System.out.print(StringKit.format(template, values));
     }
 
     /**
@@ -379,23 +379,15 @@ public class Console {
         }
 
         /**
-         * Creates a new {@code Table} instance.
+         * Adds a body row to the table.
          *
-         * @return A new {@code Table} object.
-         */
-        public static Table of() {
-            return new Table();
-        }
-
-        /**
-         * Sets whether to use full-width character mode. When Chinese characters are included, the output table may not
-         * align correctly. In full-width mode, all characters are converted to full-width to ensure proper alignment.
-         *
-         * @param isSBCMode {@code true} to enable full-width mode, {@code false} otherwise.
+         * @param values The column values for the body row.
          * @return This {@code Table} instance for method chaining.
          */
-        public Table setSBCMode(final boolean isSBCMode) {
-            this.isSBCMode = isSBCMode;
+        public Table addBody(final String... values) {
+            final List<String> l = new ArrayList<>();
+            bodyList.add(l);
+            fillColumns(l, values);
             return this;
         }
 
@@ -416,16 +408,61 @@ public class Console {
         }
 
         /**
-         * Adds a body row to the table.
+         * Creates a new {@code Table} instance.
          *
-         * @param values The column values for the body row.
+         * @return A new {@code Table} object.
+         */
+        public static Table of() {
+            return new Table();
+        }
+
+        /**
+         * Prints the table to the console.
+         */
+        public void print() {
+            Console.print(toString());
+        }
+
+        /**
+         * Sets whether to use full-width character mode. When Chinese characters are included, the output table may not
+         * align correctly. In full-width mode, all characters are converted to full-width to ensure proper alignment.
+         *
+         * @param isSBCMode {@code true} to enable full-width mode, {@code false} otherwise.
          * @return This {@code Table} instance for method chaining.
          */
-        public Table addBody(final String... values) {
-            final List<String> l = new ArrayList<>();
-            bodyList.add(l);
-            fillColumns(l, values);
+        public Table setSBCMode(final boolean isSBCMode) {
+            this.isSBCMode = isSBCMode;
             return this;
+        }
+
+        /**
+         * Generates the string representation of the table.
+         *
+         * @return The formatted table as a string.
+         */
+        @Override
+        public String toString() {
+            final StringBuilder sb = new StringBuilder();
+            fillBorder(sb);
+            fillRows(sb, headerList);
+            fillBorder(sb);
+            fillRows(sb, bodyList);
+            fillBorder(sb);
+            return sb.toString();
+        }
+
+        /**
+         * Appends a border line to the {@link StringBuilder}.
+         *
+         * @param sb The {@link StringBuilder} to append the border to.
+         */
+        private void fillBorder(final StringBuilder sb) {
+            sb.append(Symbol.C_PLUS);
+            for (final Integer width : columnCharNumber) {
+                sb.append(StringKit.repeat(Symbol.C_LINE, width + 2));
+                sb.append(Symbol.C_PLUS);
+            }
+            sb.append(Symbol.C_LF);
         }
 
         /**
@@ -446,36 +483,6 @@ public class Console {
                 if (width > columnCharNumber.get(i)) {
                     columnCharNumber.set(i, width);
                 }
-            }
-        }
-
-        /**
-         * Generates the string representation of the table.
-         *
-         * @return The formatted table as a string.
-         */
-        @Override
-        public String toString() {
-            final StringBuilder sb = new StringBuilder();
-            fillBorder(sb);
-            fillRows(sb, headerList);
-            fillBorder(sb);
-            fillRows(sb, bodyList);
-            fillBorder(sb);
-            return sb.toString();
-        }
-
-        /**
-         * Fills the rows of the table (either header or body) into the {@link StringBuilder}.
-         *
-         * @param sb   The {@link StringBuilder} to append the rows to.
-         * @param list The list of rows (each row is a list of strings).
-         */
-        private void fillRows(final StringBuilder sb, final List<List<String>> list) {
-            for (final List<String> row : list) {
-                sb.append(Symbol.C_OR);
-                fillRow(sb, row);
-                sb.append(Symbol.C_LF);
             }
         }
 
@@ -505,24 +512,17 @@ public class Console {
         }
 
         /**
-         * Appends a border line to the {@link StringBuilder}.
+         * Fills the rows of the table (either header or body) into the {@link StringBuilder}.
          *
-         * @param sb The {@link StringBuilder} to append the border to.
+         * @param sb   The {@link StringBuilder} to append the rows to.
+         * @param list The list of rows (each row is a list of strings).
          */
-        private void fillBorder(final StringBuilder sb) {
-            sb.append(Symbol.C_PLUS);
-            for (final Integer width : columnCharNumber) {
-                sb.append(StringKit.repeat(Symbol.C_LINE, width + 2));
-                sb.append(Symbol.C_PLUS);
+        private void fillRows(final StringBuilder sb, final List<List<String>> list) {
+            for (final List<String> row : list) {
+                sb.append(Symbol.C_OR);
+                fillRow(sb, row);
+                sb.append(Symbol.C_LF);
             }
-            sb.append(Symbol.C_LF);
-        }
-
-        /**
-         * Prints the table to the console.
-         */
-        public void print() {
-            Console.print(toString());
         }
 
         /**

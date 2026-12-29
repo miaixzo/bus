@@ -43,13 +43,25 @@ public class RSAProvider implements Provider {
     }
 
     /**
-     * Returns the stable RSA algorithm name used to register this provider.
+     * Decrypts the given content using RSA with the provided key. The key string is expected to be a comma-separated
+     * string containing the private key, public key, and key type. Example:
+     * "privateKeyBase64,publicKeyBase64,PrivateKey" or "privateKeyBase64,publicKeyBase64,PublicKey".
      *
-     * @return {@link Algorithm#RSA} algorithm value
+     * @param key     The decryption key string.
+     * @param content The content to be decrypted as a byte array.
+     * @return The decrypted content as a byte array.
+     * @throws InternalException        if the key string is null or empty.
+     * @throws IllegalArgumentException if the key string format is invalid or KeyType is not recognized.
      */
     @Override
-    public String type() {
-        return Algorithm.RSA.getValue();
+    public byte[] decrypt(String key, byte[] content) {
+        if (StringKit.isEmpty(key)) {
+            throw new InternalException("key is null!");
+        }
+        String[] array = StringKit.splitToArray(key, Symbol.COMMA);
+
+        RSA rsa = new RSA(array[0], array[1]);
+        return rsa.decrypt(content, KeyType.valueOf(array[2]));
     }
 
     /**
@@ -74,25 +86,13 @@ public class RSAProvider implements Provider {
     }
 
     /**
-     * Decrypts the given content using RSA with the provided key. The key string is expected to be a comma-separated
-     * string containing the private key, public key, and key type. Example:
-     * "privateKeyBase64,publicKeyBase64,PrivateKey" or "privateKeyBase64,publicKeyBase64,PublicKey".
+     * Returns the stable RSA algorithm name used to register this provider.
      *
-     * @param key     The decryption key string.
-     * @param content The content to be decrypted as a byte array.
-     * @return The decrypted content as a byte array.
-     * @throws InternalException        if the key string is null or empty.
-     * @throws IllegalArgumentException if the key string format is invalid or KeyType is not recognized.
+     * @return {@link Algorithm#RSA} algorithm value
      */
     @Override
-    public byte[] decrypt(String key, byte[] content) {
-        if (StringKit.isEmpty(key)) {
-            throw new InternalException("key is null!");
-        }
-        String[] array = StringKit.splitToArray(key, Symbol.COMMA);
-
-        RSA rsa = new RSA(array[0], array[1]);
-        return rsa.decrypt(content, KeyType.valueOf(array[2]));
+    public String type() {
+        return Algorithm.RSA.getValue();
     }
 
 }

@@ -40,12 +40,47 @@ final class PoolWaiters implements Iterable<PoolWaiters.Waiter> {
     private final ArrayDeque<Waiter> queue = new ArrayDeque<>();
 
     /**
+     * Returns the FIFO iterator. The caller must hold the pool coordination lock.
+     *
+     * @return waiter iterator
+     */
+    @Override
+    public Iterator<Waiter> iterator() {
+        return queue.iterator();
+    }
+
+    /**
      * Adds one waiter at the tail.
      *
      * @param waiter waiter to add
      */
     void addLast(final Waiter waiter) {
         queue.addLast(waiter);
+    }
+
+    /**
+     * Clears all waiter references.
+     */
+    void clear() {
+        queue.clear();
+    }
+
+    /**
+     * Returns whether the queue is empty.
+     *
+     * @return true when empty
+     */
+    boolean isEmpty() {
+        return queue.isEmpty();
+    }
+
+    /**
+     * Returns the oldest waiter.
+     *
+     * @return queue head or {@code null}
+     */
+    Waiter peekFirst() {
+        return queue.peekFirst();
     }
 
     /**
@@ -59,47 +94,12 @@ final class PoolWaiters implements Iterable<PoolWaiters.Waiter> {
     }
 
     /**
-     * Returns the oldest waiter.
-     *
-     * @return queue head or {@code null}
-     */
-    Waiter peekFirst() {
-        return queue.peekFirst();
-    }
-
-    /**
-     * Returns whether the queue is empty.
-     *
-     * @return true when empty
-     */
-    boolean isEmpty() {
-        return queue.isEmpty();
-    }
-
-    /**
      * Returns queue size.
      *
      * @return waiter count
      */
     int size() {
         return queue.size();
-    }
-
-    /**
-     * Clears all waiter references.
-     */
-    void clear() {
-        queue.clear();
-    }
-
-    /**
-     * Returns the FIFO iterator. The caller must hold the pool coordination lock.
-     *
-     * @return waiter iterator
-     */
-    @Override
-    public Iterator<Waiter> iterator() {
-        return queue.iterator();
     }
 
     /**

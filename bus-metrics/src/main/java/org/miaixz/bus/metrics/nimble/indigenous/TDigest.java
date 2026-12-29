@@ -109,61 +109,12 @@ class TDigest {
     }
 
     /**
-     * Estimate the value at the given quantile.
-     *
-     * @param q quantile in [0.0, 1.0], e.g. 0.99 for P99
-     * @return estimated value, or {@link Double#NaN} if no data has been added
-     */
-    double quantile(double q) {
-        if (!Double.isFinite(q) || q < 0 || q > 1) {
-            throw new IllegalArgumentException("Quantile must be between 0 and 1");
-        }
-        lock.readLock().lock();
-        try {
-            if (centroids.isEmpty()) {
-                return Double.NaN;
-            }
-            if (centroids.size() == 1) {
-                return centroids.get(0).mean;
-            }
-            long total = countTotal.get();
-            double target = q * total;
-            double cumulative = 0;
-            for (int i = 0; i < centroids.size(); i++) {
-                Centroid c = centroids.get(i);
-                double nextCumulative = cumulative + c.count;
-                if (target <= nextCumulative) {
-                    if (i == 0) {
-                        return c.mean;
-                    }
-                    Centroid prev = centroids.get(i - 1);
-                    double fraction = (target - cumulative) / c.count;
-                    return prev.mean + fraction * (c.mean - prev.mean);
-                }
-                cumulative = nextCumulative;
-            }
-            return centroids.get(centroids.size() - 1).mean;
-        } finally {
-            lock.readLock().unlock();
-        }
-    }
-
-    /**
      * Returns the total number of values added.
      *
      * @return number of values added to the digest
      */
     long count() {
         return countTotal.get();
-    }
-
-    /**
-     * Returns the sum of all values added.
-     *
-     * @return sum of the values added to the digest
-     */
-    double sum() {
-        return sumTotal.sum();
     }
 
     /**
@@ -217,6 +168,99 @@ class TDigest {
     }
 
     /**
+     * Estimate the value at the given quantile.
+     *
+     * @param q quantile in [0.0, 1.0], e.g. 0.99 for P99
+     * @return estimated value, or {@link Double#NaN} if no data has been added
+     */
+    double quantile(double q) {
+        if (!Double.isFinite(q) || q < 0 || q > 1) {
+            throw new IllegalArgumentException("Quantile must be between 0 and 1");
+        }
+        lock.readLock().lock();
+        try {
+            if (centroids.isEmpty()) {
+                return Double.NaN;
+            }
+            if (centroids.size() == 1) {
+                return centroids.get(0).mean;
+            }
+            long total = countTotal.get();
+            double target = q * total;
+            double cumulative = 0;
+            for (int i = 0; i < centroids.size(); i++) {
+                Centroid c = centroids.get(i);
+                double nextCumulative = cumulative + c.count;
+                if (target <= nextCumulative) {
+                    if (i == 0) {
+                        return c.mean;
+                    }
+                    Centroid prev = centroids.get(i - 1);
+                    double fraction = (target - cumulative) / c.count;
+                    return prev.mean + fraction * (c.mean - prev.mean);
+                }
+                cumulative = nextCumulative;
+            }
+            return centroids.get(centroids.size() - 1).mean;
+        } finally {
+            lock.readLock().unlock();
+        }
+    }
+
+    /**
+     * Returns the sum of all values added.
+     *
+     * @return sum of the values added to the digest
+     */
+    double sum() {
+        return sumTotal.sum();
+    }
+
+    /**
+     * Merges adjacent centroids to keep the list size within {@link #COMPRESSION}.
+     */
+    private void compress() {
+        if (centroids.size() <= COMPRESSION) {
+            return;
+        }
+        List<Centroid> merged = new ArrayList<>(COMPRESSION);
+        long n = countTotal.get();
+        double cumulative = 0;
+        for (Centroid c : centroids) {
+            if (merged.isEmpty()) {
+                merged.add(new Centroid(c.mean, c.count));
+            } else {
+                Centroid last = merged.get(merged.size() - 1);
+                double q = (cumulative + last.count / 2.0) / n;
+                double limit = 4.0 * n * q * (1 - q) / COMPRESSION;
+                if (last.count + c.count <= limit) {
+                    last.mean = (last.mean * last.count + c.mean * c.count) / (last.count + c.count);
+                    last.count += c.count;
+                } else {
+                    merged.add(new Centroid(c.mean, c.count));
+                }
+            }
+            cumulative += c.count;
+        }
+        centroids.clear();
+        centroids.addAll(merged);
+    }
+
+    /**
+     * Returns the cumulative count of all centroids before the given index.
+     *
+     * @param index the centroid index (exclusive upper bound)
+     * @return sum of counts for centroids [0, index)
+     */
+    private long cumulativeCountBefore(int index) {
+        long sum = 0;
+        for (int i = 0; i < index; i++) {
+            sum += centroids.get(i).count;
+        }
+        return sum;
+    }
+
+    /**
      * Returns the index of the centroid whose mean is nearest to {@code value}, or -1 if empty.
      *
      * @param value the value to search for
@@ -258,50 +302,6 @@ class TDigest {
             }
         }
         return lo;
-    }
-
-    /**
-     * Returns the cumulative count of all centroids before the given index.
-     *
-     * @param index the centroid index (exclusive upper bound)
-     * @return sum of counts for centroids [0, index)
-     */
-    private long cumulativeCountBefore(int index) {
-        long sum = 0;
-        for (int i = 0; i < index; i++) {
-            sum += centroids.get(i).count;
-        }
-        return sum;
-    }
-
-    /**
-     * Merges adjacent centroids to keep the list size within {@link #COMPRESSION}.
-     */
-    private void compress() {
-        if (centroids.size() <= COMPRESSION) {
-            return;
-        }
-        List<Centroid> merged = new ArrayList<>(COMPRESSION);
-        long n = countTotal.get();
-        double cumulative = 0;
-        for (Centroid c : centroids) {
-            if (merged.isEmpty()) {
-                merged.add(new Centroid(c.mean, c.count));
-            } else {
-                Centroid last = merged.get(merged.size() - 1);
-                double q = (cumulative + last.count / 2.0) / n;
-                double limit = 4.0 * n * q * (1 - q) / COMPRESSION;
-                if (last.count + c.count <= limit) {
-                    last.mean = (last.mean * last.count + c.mean * c.count) / (last.count + c.count);
-                    last.count += c.count;
-                } else {
-                    merged.add(new Centroid(c.mean, c.count));
-                }
-            }
-            cumulative += c.count;
-        }
-        centroids.clear();
-        centroids.addAll(merged);
     }
 
     /**

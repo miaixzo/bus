@@ -78,6 +78,31 @@ public class UrlEncoder {
     }
 
     /**
+     * Encodes only the whitespace characters in a URL string to "%20".
+     *
+     * @param urlStr The URL string.
+     * @return The encoded string.
+     */
+    public static String encodeBlank(final CharSequence urlStr) {
+        if (urlStr == null) {
+            return null;
+        }
+
+        final int len = urlStr.length();
+        final StringBuilder sb = new StringBuilder(len);
+        char c;
+        for (int i = 0; i < len; i++) {
+            c = urlStr.charAt(i);
+            if (CharKit.isBlankChar(c)) {
+                sb.append("%20");
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
      * Encodes a single URL component with only RFC 3986 unreserved characters left unescaped.
      *
      * @param value component value
@@ -143,28 +168,14 @@ public class UrlEncoder {
     }
 
     /**
-     * Encodes only the whitespace characters in a URL string to "%20".
+     * Appends one byte value as an uppercase percent escape.
      *
-     * @param urlStr The URL string.
-     * @return The encoded string.
+     * @param builder target builder
+     * @param value   byte value
      */
-    public static String encodeBlank(final CharSequence urlStr) {
-        if (urlStr == null) {
-            return null;
-        }
-
-        final int len = urlStr.length();
-        final StringBuilder sb = new StringBuilder(len);
-        char c;
-        for (int i = 0; i < len; i++) {
-            c = urlStr.charAt(i);
-            if (CharKit.isBlankChar(c)) {
-                sb.append("%20");
-            } else {
-                sb.append(c);
-            }
-        }
-        return sb.toString();
+    private static void appendPercentEncoded(final StringBuilder builder, final int value) {
+        builder.append(Symbol.C_PERCENT).append(Normal.DIGITS_16_UPPER[value >> 4])
+                .append(Normal.DIGITS_16_UPPER[value & 0xf]);
     }
 
     /**
@@ -177,17 +188,6 @@ public class UrlEncoder {
         return value >= Symbol.C_ZERO && value <= Symbol.C_NINE || value >= 'A' && value <= 'Z'
                 || value >= 'a' && value <= 'z' || value == Symbol.C_MINUS || value == Symbol.C_DOT
                 || value == Symbol.C_UNDERLINE || value == Symbol.C_TILDE;
-    }
-
-    /**
-     * Appends one byte value as an uppercase percent escape.
-     *
-     * @param builder target builder
-     * @param value   byte value
-     */
-    private static void appendPercentEncoded(final StringBuilder builder, final int value) {
-        builder.append(Symbol.C_PERCENT).append(Normal.DIGITS_16_UPPER[value >> 4])
-                .append(Normal.DIGITS_16_UPPER[value & 0xf]);
     }
 
 }

@@ -95,6 +95,83 @@ public class RetryableTask<T> {
     }
 
     /**
+     * Executes the retryable task asynchronously.
+     *
+     * @return A {@link CompletableFuture} that will complete with this {@code RetryableTask} instance after execution.
+     */
+    public CompletableFuture<RetryableTask<T>> asyncExecute() {
+        return CompletableFuture.supplyAsync(this::doExecute, GlobalThreadPool.getExecutor());
+    }
+
+    /**
+     * Sets the retry backoff strategy.
+     *
+     * @param backoff The backoff strategy.
+     * @return This {@code RetryableTask} instance for method chaining.
+     * @throws IllegalArgumentException if {@code backoff} is {@code null}.
+     */
+    public RetryableTask<T> backoff(final Backoff backoff) {
+        Assert.notNull(backoff, "backoff parameter cannot be null");
+        this.backoff = backoff;
+        return this;
+    }
+
+    /**
+     * Sets the delay duration between retry attempts.
+     *
+     * @param delay The {@link Duration} to wait before retrying the task.
+     * @return This {@code RetryableTask} instance for method chaining.
+     * @throws IllegalArgumentException if {@code delay} is {@code null}.
+     */
+    public RetryableTask<T> delay(final Duration delay) {
+        Assert.notNull(delay, "delay parameter cannot be null");
+        return this.backoff(new FixedBackoff(delay));
+    }
+
+    /**
+     * Executes the retryable task synchronously.
+     *
+     * @return This {@code RetryableTask} instance after execution.
+     */
+    public RetryableTask<T> execute() {
+        return doExecute();
+    }
+
+    /**
+     * Returns an {@link Optional} containing the result of the task execution, if successful.
+     *
+     * @return An {@link Optional} describing the result, or an empty {@link Optional} if the task failed or returned
+     *         {@code null}.
+     */
+    public Optional<T> get() {
+        return Optional.ofNullable(this.result);
+    }
+
+    /**
+     * Sets the maximum number of attempts for this retryable task.
+     *
+     * @param maxAttempts The maximum number of times the task should be attempted, including the initial execution.
+     * @return This {@code RetryableTask} instance for method chaining.
+     * @throws IllegalArgumentException if {@code maxAttempts} is not greater than 0.
+     */
+    public RetryableTask<T> maxAttempts(final long maxAttempts) {
+        Assert.isTrue(maxAttempts > 0, "maxAttempts must be greater than 0");
+
+        this.maxAttempts = maxAttempts;
+        return this;
+    }
+
+    /**
+     * Retrieves the result of the task execution, or throws the last encountered exception if the task failed.
+     *
+     * @return The result of the task.
+     * @throws Throwable The last {@link Throwable} thrown during task execution if no result was obtained.
+     */
+    public T orElseThrow() throws Throwable {
+        return Optional.ofNullable(this.result).orElseThrow(() -> this.throwable().orElse(new RuntimeException()));
+    }
+
+    /**
      * Creates a {@code RetryableTask} that retries execution if a specified exception type is thrown. This method is
      * for tasks that do not return a value.
      *
@@ -168,72 +245,12 @@ public class RetryableTask<T> {
     }
 
     /**
-     * Adapts a void task while preserving the failure type used by the retry predicate.
-     */
-    private static <T> SupplierX<T> runnableSupplier(final RunnableX runnable) {
-        return new SupplierX<>() {
-
-            @Override
-            public T getting() throws Throwable {
-                runnable.running();
-                return null;
-            }
-
-            @Override
-            public T get() {
-                return FunctionKit.getUnwrapped(this);
-            }
-
-        };
-    }
-
-    /**
-     * Sets the maximum number of attempts for this retryable task.
+     * Returns whether the task finished without an exception and no more retries were requested.
      *
-     * @param maxAttempts The maximum number of times the task should be attempted, including the initial execution.
-     * @return This {@code RetryableTask} instance for method chaining.
-     * @throws IllegalArgumentException if {@code maxAttempts} is not greater than 0.
+     * @return {@code true} if the task completed successfully.
      */
-    public RetryableTask<T> maxAttempts(final long maxAttempts) {
-        Assert.isTrue(maxAttempts > 0, "maxAttempts must be greater than 0");
-
-        this.maxAttempts = maxAttempts;
-        return this;
-    }
-
-    /**
-     * Sets the delay duration between retry attempts.
-     *
-     * @param delay The {@link Duration} to wait before retrying the task.
-     * @return This {@code RetryableTask} instance for method chaining.
-     * @throws IllegalArgumentException if {@code delay} is {@code null}.
-     */
-    public RetryableTask<T> delay(final Duration delay) {
-        Assert.notNull(delay, "delay parameter cannot be null");
-        return this.backoff(new FixedBackoff(delay));
-    }
-
-    /**
-     * Sets the retry backoff strategy.
-     *
-     * @param backoff The backoff strategy.
-     * @return This {@code RetryableTask} instance for method chaining.
-     * @throws IllegalArgumentException if {@code backoff} is {@code null}.
-     */
-    public RetryableTask<T> backoff(final Backoff backoff) {
-        Assert.notNull(backoff, "backoff parameter cannot be null");
-        this.backoff = backoff;
-        return this;
-    }
-
-    /**
-     * Retrieves the result of the task execution, or throws the last encountered exception if the task failed.
-     *
-     * @return The result of the task.
-     * @throws Throwable The last {@link Throwable} thrown during task execution if no result was obtained.
-     */
-    public T orElseThrow() throws Throwable {
-        return Optional.ofNullable(this.result).orElseThrow(() -> this.throwable().orElse(new RuntimeException()));
+    public boolean success() {
+        return this.success;
     }
 
     /**
@@ -244,43 +261,6 @@ public class RetryableTask<T> {
      */
     public Optional<Throwable> throwable() {
         return Optional.ofNullable(this.throwable);
-    }
-
-    /**
-     * Returns an {@link Optional} containing the result of the task execution, if successful.
-     *
-     * @return An {@link Optional} describing the result, or an empty {@link Optional} if the task failed or returned
-     *         {@code null}.
-     */
-    public Optional<T> get() {
-        return Optional.ofNullable(this.result);
-    }
-
-    /**
-     * Returns whether the task finished without an exception and no more retries were requested.
-     *
-     * @return {@code true} if the task completed successfully.
-     */
-    public boolean success() {
-        return this.success;
-    }
-
-    /**
-     * Executes the retryable task asynchronously.
-     *
-     * @return A {@link CompletableFuture} that will complete with this {@code RetryableTask} instance after execution.
-     */
-    public CompletableFuture<RetryableTask<T>> asyncExecute() {
-        return CompletableFuture.supplyAsync(this::doExecute, GlobalThreadPool.getExecutor());
-    }
-
-    /**
-     * Executes the retryable task synchronously.
-     *
-     * @return This {@code RetryableTask} instance after execution.
-     */
-    public RetryableTask<T> execute() {
-        return doExecute();
     }
 
     /**
@@ -320,6 +300,26 @@ public class RetryableTask<T> {
 
         this.throwable = failure;
         return this;
+    }
+
+    /**
+     * Adapts a void task while preserving the failure type used by the retry predicate.
+     */
+    private static <T> SupplierX<T> runnableSupplier(final RunnableX runnable) {
+        return new SupplierX<>() {
+
+            @Override
+            public T get() {
+                return FunctionKit.getUnwrapped(this);
+            }
+
+            @Override
+            public T getting() throws Throwable {
+                runnable.running();
+                return null;
+            }
+
+        };
     }
 
 }

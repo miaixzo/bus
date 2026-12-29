@@ -71,6 +71,19 @@ public class FixedLinkedHashMap<K, V> extends LinkedHashMap<K, V> {
     }
 
     /**
+     * Determines whether the eldest entry should be removed. This method is called by {@code put} and {@code putAll}
+     * after inserting a new entry into the map.
+     *
+     * @param eldest The least recently inserted or accessed entry in the map.
+     * @return {@code false}, because excess entries are removed directly before listeners are notified
+     */
+    @Override
+    protected boolean removeEldestEntry(final Entry<K, V> eldest) {
+        removeExcessEntries();
+        return false;
+    }
+
+    /**
      * Returns the maximum capacity of this map.
      *
      * @return The capacity.
@@ -103,19 +116,6 @@ public class FixedLinkedHashMap<K, V> extends LinkedHashMap<K, V> {
      */
     public void setRemoveListener(final ConsumerX<Map.Entry<K, V>> removeListener) {
         this.removeListener = removeListener;
-    }
-
-    /**
-     * Determines whether the eldest entry should be removed. This method is called by {@code put} and {@code putAll}
-     * after inserting a new entry into the map.
-     *
-     * @param eldest The least recently inserted or accessed entry in the map.
-     * @return {@code false}, because excess entries are removed directly before listeners are notified
-     */
-    @Override
-    protected boolean removeEldestEntry(final Entry<K, V> eldest) {
-        removeExcessEntries();
-        return false;
     }
 
     /**

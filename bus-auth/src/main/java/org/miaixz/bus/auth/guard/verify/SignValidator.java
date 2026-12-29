@@ -56,6 +56,31 @@ public final class SignValidator {
     }
 
     /**
+     * Derives a V1 signing key using the supplied signature and credential domains.
+     *
+     * @param profile        signature domain identifier
+     * @param credentialType credential domain identifier
+     * @param credential     bounded bearer or API key selected by the caller
+     * @param method         logical API method
+     * @param timestamp      request timestamp
+     * @return signing key owned by the caller, which clears it after use
+     */
+    public static byte[] deriveKey(
+            String profile,
+            String credentialType,
+            String credential,
+            String method,
+            String timestamp) {
+        MessageDigest digest = new Digester(Algorithm.SHA256).getRaw();
+        update(digest, profile);
+        update(digest, credentialType);
+        update(digest, credential);
+        update(digest, method);
+        update(digest, timestamp);
+        return digest.digest();
+    }
+
+    /**
      * Checks whether a client timestamp falls inside the inclusive tolerance around the server clock.
      *
      * @param timestampMillis client timestamp in epoch milliseconds
@@ -82,6 +107,36 @@ public final class SignValidator {
     }
 
     /**
+     * Checks the bounded ASCII API key format used for V1 key derivation.
+     *
+     * @param apiKey    API key credential
+     * @param maxLength maximum accepted credential length
+     * @return whether the credential has a supported V1 signing format and length
+     */
+    public static boolean isValidApiKey(String apiKey, int maxLength) {
+        return isAsciiWithin(apiKey, maxLength);
+    }
+
+    /**
+     * Checks the bounded Bearer formats supported for V1 key derivation.
+     *
+     * @param token     Bearer credential
+     * @param maxLength maximum accepted credential length
+     * @return whether the credential has a supported V1 signing format and length
+     */
+    public static boolean isValidBearer(String token, int maxLength) {
+        if (!isAsciiWithin(token, maxLength))
+            return false;
+        int first = token.indexOf(Symbol.DOT);
+        if (first < 0)
+            return token.length() == Normal._43 && isBase64Url(token, 0, token.length());
+        int second = token.indexOf(Symbol.DOT, first + 1);
+        return first > 0 && second > first + 1 && second < token.length() - 1
+                && token.indexOf(Symbol.DOT, second + 1) < 0 && isBase64Url(token, 0, first)
+                && isBase64Url(token, first + 1, second) && isBase64Url(token, second + 1, token.length());
+    }
+
+    /**
      * Resolves the effective signing mode, reading the configured profile only when verification is enabled.
      *
      * @param enabled    whether request signing is enabled
@@ -99,6 +154,92 @@ public final class SignValidator {
             case "v1" -> supportsV1 ? RequestMode.V1 : RequestMode.UNSUPPORTED;
             default -> RequestMode.UNSUPPORTED;
         };
+    }
+
+    /**
+     * Computes the legacy or V1 parameter signature using a key provided by the caller.
+     *
+     * @param key                signing key
+     * @param httpMethod         actual HTTP method
+     * @param parameters         parsed request parameters
+     * @param signatureParameter name of the signature field excluded from the canonical input
+     * @return standard Base64 request signature
+     */
+    public static String signParameters(
+            byte[] key,
+            String httpMethod,
+            Map<String, ?> parameters,
+            String signatureParameter) {
+        Objects.requireNonNull(httpMethod);
+        Objects.requireNonNull(signatureParameter);
+        String encodedParameters = parameters.entrySet().stream()
+                .filter(entry -> entry.getKey() != null && !signatureParameter.equalsIgnoreCase(entry.getKey()))
+                .map(entry -> Map.entry(entry.getKey(), normalize(entry.getValue())))
+                .filter(entry -> StringKit.isNotEmpty(entry.getValue())).sorted(Map.Entry.comparingByKey())
+                .map(
+                        entry -> UrlEncoder.encodeAll(entry.getKey(), Charset.UTF_8)
+                                + UrlEncoder.encodeAll(entry.getValue(), Charset.UTF_8))
+                .collect(Collectors.joining());
+        byte[] canonical = (httpMethod + Symbol.LF + encodedParameters).getBytes(Charset.UTF_8);
+        return Base64.encode(hmacSha256(key, canonical));
+    }
+
+    /**
+     * Verifies a signature over protocol canonical fields and the SHA-256 digest of the body.
+     *
+     * @param credential supplier of the selected credential, if present
+     * @param fallback   protocol signing material used when the client supplies no credential
+     * @param canonical  protocol fields including the delimiter before the body digest
+     * @param body       exact request bytes, or null for an empty body
+     * @param signature  supplied request signature
+     * @return whether suitable signing material and a matching signature were supplied
+     */
+    public static boolean verifyBody(
+            SupplierX<String> credential,
+            String fallback,
+            String canonical,
+            byte[] body,
+            String signature) {
+        String payload = canonical
+                + new Digester(Algorithm.SHA256).digestHex(body == null ? Normal.EMPTY_BYTE_ARRAY : body);
+        String selected = credential.get();
+        String secret = StringKit.isNotBlank(selected) ? selected : fallback;
+        return StringKit.isNotBlank(secret) && verifyCanonical(secret, payload, signature);
+    }
+
+    /**
+     * Checks an HMAC signature over the exact canonical text prepared by a protocol adapter.
+     *
+     * @param key       signing secret
+     * @param canonical canonical request text
+     * @param signature standard Base64 signature supplied with the request
+     * @return whether the signature matches
+     */
+    public static boolean verifyCanonical(String key, String canonical, String signature) {
+        if (signature == null)
+            return false;
+        String expected = Base64.encode(hmacSha256(ByteKit.toBytes(key), canonical.getBytes(Charset.UTF_8)));
+        return matches(expected, signature);
+    }
+
+    /**
+     * Checks a parameter signature against the request inputs selected by the caller.
+     *
+     * @param key                signing key
+     * @param httpMethod         actual HTTP method
+     * @param parameters         parsed request parameters
+     * @param signatureParameter name of the signature field excluded from the canonical input
+     * @param signature          signature supplied with the request
+     * @return whether the signature matches
+     */
+    public static boolean verifyParameters(
+            byte[] key,
+            String httpMethod,
+            Map<String, ?> parameters,
+            String signatureParameter,
+            String signature) {
+        return parameters != null && signature != null
+                && matches(signParameters(key, httpMethod, parameters, signatureParameter), signature);
     }
 
     /**
@@ -152,128 +293,6 @@ public final class SignValidator {
     }
 
     /**
-     * Verifies a signature over protocol canonical fields and the SHA-256 digest of the body.
-     *
-     * @param credential supplier of the selected credential, if present
-     * @param fallback   protocol signing material used when the client supplies no credential
-     * @param canonical  protocol fields including the delimiter before the body digest
-     * @param body       exact request bytes, or null for an empty body
-     * @param signature  supplied request signature
-     * @return whether suitable signing material and a matching signature were supplied
-     */
-    public static boolean verifyBody(
-            SupplierX<String> credential,
-            String fallback,
-            String canonical,
-            byte[] body,
-            String signature) {
-        String payload = canonical
-                + new Digester(Algorithm.SHA256).digestHex(body == null ? Normal.EMPTY_BYTE_ARRAY : body);
-        String selected = credential.get();
-        String secret = StringKit.isNotBlank(selected) ? selected : fallback;
-        return StringKit.isNotBlank(secret) && verifyCanonical(secret, payload, signature);
-    }
-
-    /**
-     * Derives a V1 signing key using the supplied signature and credential domains.
-     *
-     * @param profile        signature domain identifier
-     * @param credentialType credential domain identifier
-     * @param credential     bounded bearer or API key selected by the caller
-     * @param method         logical API method
-     * @param timestamp      request timestamp
-     * @return signing key owned by the caller, which clears it after use
-     */
-    public static byte[] deriveKey(
-            String profile,
-            String credentialType,
-            String credential,
-            String method,
-            String timestamp) {
-        MessageDigest digest = new Digester(Algorithm.SHA256).getRaw();
-        update(digest, profile);
-        update(digest, credentialType);
-        update(digest, credential);
-        update(digest, method);
-        update(digest, timestamp);
-        return digest.digest();
-    }
-
-    /**
-     * Computes the legacy or V1 parameter signature using a key provided by the caller.
-     *
-     * @param key                signing key
-     * @param httpMethod         actual HTTP method
-     * @param parameters         parsed request parameters
-     * @param signatureParameter name of the signature field excluded from the canonical input
-     * @return standard Base64 request signature
-     */
-    public static String signParameters(
-            byte[] key,
-            String httpMethod,
-            Map<String, ?> parameters,
-            String signatureParameter) {
-        Objects.requireNonNull(httpMethod);
-        Objects.requireNonNull(signatureParameter);
-        String encodedParameters = parameters.entrySet().stream()
-                .filter(entry -> entry.getKey() != null && !signatureParameter.equalsIgnoreCase(entry.getKey()))
-                .map(entry -> Map.entry(entry.getKey(), normalize(entry.getValue())))
-                .filter(entry -> StringKit.isNotEmpty(entry.getValue())).sorted(Map.Entry.comparingByKey())
-                .map(
-                        entry -> UrlEncoder.encodeAll(entry.getKey(), Charset.UTF_8)
-                                + UrlEncoder.encodeAll(entry.getValue(), Charset.UTF_8))
-                .collect(Collectors.joining());
-        byte[] canonical = (httpMethod + Symbol.LF + encodedParameters).getBytes(Charset.UTF_8);
-        return Base64.encode(hmacSha256(key, canonical));
-    }
-
-    /**
-     * Checks a parameter signature against the request inputs selected by the caller.
-     *
-     * @param key                signing key
-     * @param httpMethod         actual HTTP method
-     * @param parameters         parsed request parameters
-     * @param signatureParameter name of the signature field excluded from the canonical input
-     * @param signature          signature supplied with the request
-     * @return whether the signature matches
-     */
-    public static boolean verifyParameters(
-            byte[] key,
-            String httpMethod,
-            Map<String, ?> parameters,
-            String signatureParameter,
-            String signature) {
-        return parameters != null && signature != null
-                && matches(signParameters(key, httpMethod, parameters, signatureParameter), signature);
-    }
-
-    /**
-     * Checks an HMAC signature over the exact canonical text prepared by a protocol adapter.
-     *
-     * @param key       signing secret
-     * @param canonical canonical request text
-     * @param signature standard Base64 signature supplied with the request
-     * @return whether the signature matches
-     */
-    public static boolean verifyCanonical(String key, String canonical, String signature) {
-        if (signature == null)
-            return false;
-        String expected = Base64.encode(hmacSha256(ByteKit.toBytes(key), canonical.getBytes(Charset.UTF_8)));
-        return matches(expected, signature);
-    }
-
-    /**
-     * Computes HMAC-SHA256 over the canonical request bytes using the Bus provider policy.
-     *
-     * @param key   signing key
-     * @param value canonical request bytes
-     * @return raw MAC bytes
-     */
-    private static byte[] hmacSha256(byte[] key, byte[] value) {
-        return new HMac(Algorithm.HMACSHA256, key).digest(value);
-    }
-
-    /**
      * Verifies an SM2 signature encoded as canonical hexadecimal.
      *
      * @param verifier  verifier configured with the trusted public key
@@ -296,33 +315,69 @@ public final class SignValidator {
     }
 
     /**
-     * Checks the bounded Bearer formats supported for V1 key derivation.
+     * Computes HMAC-SHA256 over the canonical request bytes using the Bus provider policy.
      *
-     * @param token     Bearer credential
-     * @param maxLength maximum accepted credential length
-     * @return whether the credential has a supported V1 signing format and length
+     * @param key   signing key
+     * @param value canonical request bytes
+     * @return raw MAC bytes
      */
-    public static boolean isValidBearer(String token, int maxLength) {
-        if (!isAsciiWithin(token, maxLength))
-            return false;
-        int first = token.indexOf(Symbol.DOT);
-        if (first < 0)
-            return token.length() == Normal._43 && isBase64Url(token, 0, token.length());
-        int second = token.indexOf(Symbol.DOT, first + 1);
-        return first > 0 && second > first + 1 && second < token.length() - 1
-                && token.indexOf(Symbol.DOT, second + 1) < 0 && isBase64Url(token, 0, first)
-                && isBase64Url(token, first + 1, second) && isBase64Url(token, second + 1, token.length());
+    private static byte[] hmacSha256(byte[] key, byte[] value) {
+        return new HMac(Algorithm.HMACSHA256, key).digest(value);
     }
 
     /**
-     * Checks the bounded ASCII API key format used for V1 key derivation.
+     * Tests whether a credential consists of bounded printable, non-whitespace ASCII.
      *
-     * @param apiKey    API key credential
-     * @param maxLength maximum accepted credential length
-     * @return whether the credential has a supported V1 signing format and length
+     * @param value   credential text
+     * @param maximum permitted length
+     * @return whether the input satisfies both constraints
      */
-    public static boolean isValidApiKey(String apiKey, int maxLength) {
-        return isAsciiWithin(apiKey, maxLength);
+    private static boolean isAsciiWithin(String value, int maximum) {
+        if (StringKit.isEmpty(value) || value.length() > maximum)
+            return false;
+        for (int index = 0; index < value.length(); index++) {
+            char character = value.charAt(index);
+            if (!CharKit.isAsciiPrintable(character) || Character.isWhitespace(character))
+                return false;
+        }
+        return true;
+    }
+
+    /**
+     * Tests whether a segment consists of unpadded Base64URL characters.
+     *
+     * @param value source text
+     * @param start inclusive start offset
+     * @param end   exclusive end offset
+     * @return whether the segment uses the expected alphabet
+     */
+    private static boolean isBase64Url(String value, int start, int end) {
+        for (int index = start; index < end; index++) {
+            char character = value.charAt(index);
+            if (!(character >= 'A' && character <= 'Z') && !(character >= 'a' && character <= 'z')
+                    && !(character >= '0' && character <= '9') && character != Symbol.C_MINUS
+                    && character != Symbol.C_UNDERLINE)
+                return false;
+        }
+        return true;
+    }
+
+    /**
+     * Compares signature bytes without an early exit at the first differing byte.
+     *
+     * @param expected  expected signature bytes
+     * @param signature presented signature
+     * @return whether the signatures match
+     */
+    private static boolean matches(String expected, String signature) {
+        byte[] expectedBytes = expected.getBytes(Charset.UTF_8);
+        byte[] suppliedBytes = signature.getBytes(Charset.UTF_8);
+        try {
+            return MessageDigest.isEqual(expectedBytes, suppliedBytes);
+        } finally {
+            Arrays.fill(expectedBytes, (byte) 0);
+            Arrays.fill(suppliedBytes, (byte) 0);
+        }
     }
 
     /**
@@ -350,61 +405,6 @@ public final class SignValidator {
             digest.update((byte) Symbol.C_LF);
         } finally {
             Arrays.fill(bytes, (byte) 0);
-        }
-    }
-
-    /**
-     * Tests whether a segment consists of unpadded Base64URL characters.
-     *
-     * @param value source text
-     * @param start inclusive start offset
-     * @param end   exclusive end offset
-     * @return whether the segment uses the expected alphabet
-     */
-    private static boolean isBase64Url(String value, int start, int end) {
-        for (int index = start; index < end; index++) {
-            char character = value.charAt(index);
-            if (!(character >= 'A' && character <= 'Z') && !(character >= 'a' && character <= 'z')
-                    && !(character >= '0' && character <= '9') && character != Symbol.C_MINUS
-                    && character != Symbol.C_UNDERLINE)
-                return false;
-        }
-        return true;
-    }
-
-    /**
-     * Tests whether a credential consists of bounded printable, non-whitespace ASCII.
-     *
-     * @param value   credential text
-     * @param maximum permitted length
-     * @return whether the input satisfies both constraints
-     */
-    private static boolean isAsciiWithin(String value, int maximum) {
-        if (StringKit.isEmpty(value) || value.length() > maximum)
-            return false;
-        for (int index = 0; index < value.length(); index++) {
-            char character = value.charAt(index);
-            if (!CharKit.isAsciiPrintable(character) || Character.isWhitespace(character))
-                return false;
-        }
-        return true;
-    }
-
-    /**
-     * Compares signature bytes without an early exit at the first differing byte.
-     *
-     * @param expected  expected signature bytes
-     * @param signature presented signature
-     * @return whether the signatures match
-     */
-    private static boolean matches(String expected, String signature) {
-        byte[] expectedBytes = expected.getBytes(Charset.UTF_8);
-        byte[] suppliedBytes = signature.getBytes(Charset.UTF_8);
-        try {
-            return MessageDigest.isEqual(expectedBytes, suppliedBytes);
-        } finally {
-            Arrays.fill(expectedBytes, (byte) 0);
-            Arrays.fill(suppliedBytes, (byte) 0);
         }
     }
 

@@ -92,6 +92,22 @@ public class AspectjValidateProxy {
     }
 
     /**
+     * Around advice that applies validation logic before and after the matched method execution.
+     * <p>
+     * This method invokes the {@link AutoValidateAdvice} to perform parameter validation before the target method is
+     * executed. If validation passes, the target method proceeds; otherwise, an exception is thrown.
+     * </p>
+     *
+     * @param point The join point, which contains information about the target method.
+     * @return the value returned by the target method
+     * @throws Throwable if validation fails or the target method throws an exception.
+     */
+    @Around("match()")
+    public Object around(ProceedingJoinPoint point) throws Throwable {
+        return advice.access(point);
+    }
+
+    /**
      * Defines the pointcut that matches all methods annotated with Spring Web annotations or methods with parameters
      * annotated with {@code @Valid}.
      * <p>
@@ -119,22 +135,6 @@ public class AspectjValidateProxy {
             + "||@annotation(org.springframework.web.bind.annotation.CrossOrigin)"
             + "||execution(* *(.., @org.miaixz.bus.validate.magic.annotation.Valid (*), ..))")
     public void match() {
-    }
-
-    /**
-     * Around advice that applies validation logic before and after the matched method execution.
-     * <p>
-     * This method invokes the {@link AutoValidateAdvice} to perform parameter validation before the target method is
-     * executed. If validation passes, the target method proceeds; otherwise, an exception is thrown.
-     * </p>
-     *
-     * @param point The join point, which contains information about the target method.
-     * @return the value returned by the target method
-     * @throws Throwable if validation fails or the target method throws an exception.
-     */
-    @Around("match()")
-    public Object around(ProceedingJoinPoint point) throws Throwable {
-        return advice.access(point);
     }
 
 }

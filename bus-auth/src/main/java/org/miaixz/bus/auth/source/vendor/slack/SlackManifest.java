@@ -214,38 +214,60 @@ public class SlackManifest implements VendorManifest<SlackOptions> {
     }
 
     /**
+     * Returns non-sensitive Slack presentation metadata.
+     *
+     * @return immutable Slack management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Slack", "Slack workspace account authorization", "slack");
+    }
+
+    /**
+     * Resolves one exact supported Slack manifest.
+     *
+     * @param variant requested Slack variant
+     * @return immutable login or SCIM manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (DEFAULT.equals(variant)) {
+            return VARIANT;
+        }
+        if (SCIM.equals(variant)) {
+            return SCIM_VARIANT;
+        }
+        throw new ValidateException("Slack Vendor variant is not supported");
+    }
+
+    /**
+     * Returns the login Variant followed by the administrator SCIM Variant.
+     *
+     * @return immutable two-Variant manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT, SCIM_VARIANT);
+    }
+
+    /**
+     * Returns the stable Slack routing identifier.
+     *
+     * @return Slack platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Returns the frozen Slack administrator SCIM coverage description.
      *
      * @return immutable SCIM management description
      */
     static Realm.Description realmDescription() {
         return REALM_DESCRIPTION;
-    }
-
-    /**
-     * Creates the exact ordered Slack SCIM resource-target declarations.
-     *
-     * @return immutable-by-construction SCIM management target map
-     */
-    private static Map<String, VendorTargets.Target> managementTargets() {
-        final Map<String, VendorTargets.Target> targets = new LinkedHashMap<>();
-        targets.put(
-                Builder.REALM_USERS,
-                VendorTargets.Fixed
-                        .of("https://api.slack.com/scim/v2/Users", Http.Method.GET, Endpoint.Authentication.BEARER));
-        targets.put(
-                Builder.REALM_USER,
-                VendorTargets.Fixed
-                        .of("https://api.slack.com/scim/v2/Users", Http.Method.GET, Endpoint.Authentication.BEARER));
-        targets.put(
-                Builder.REALM_GROUPS,
-                VendorTargets.Fixed
-                        .of("https://api.slack.com/scim/v2/Groups", Http.Method.GET, Endpoint.Authentication.BEARER));
-        targets.put(
-                Builder.REALM_GROUP,
-                VendorTargets.Fixed
-                        .of("https://api.slack.com/scim/v2/Groups", Http.Method.GET, Endpoint.Authentication.BEARER));
-        return targets;
     }
 
     /**
@@ -273,51 +295,29 @@ public class SlackManifest implements VendorManifest<SlackOptions> {
     }
 
     /**
-     * Returns the stable Slack routing identifier.
+     * Creates the exact ordered Slack SCIM resource-target declarations.
      *
-     * @return Slack platform identifier
+     * @return immutable-by-construction SCIM management target map
      */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Slack presentation metadata.
-     *
-     * @return immutable Slack management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Slack", "Slack workspace account authorization", "slack");
-    }
-
-    /**
-     * Returns the login Variant followed by the administrator SCIM Variant.
-     *
-     * @return immutable two-Variant manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT, SCIM_VARIANT);
-    }
-
-    /**
-     * Resolves one exact supported Slack manifest.
-     *
-     * @param variant requested Slack variant
-     * @return immutable login or SCIM manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (DEFAULT.equals(variant)) {
-            return VARIANT;
-        }
-        if (SCIM.equals(variant)) {
-            return SCIM_VARIANT;
-        }
-        throw new ValidateException("Slack Vendor variant is not supported");
+    private static Map<String, VendorTargets.Target> managementTargets() {
+        final Map<String, VendorTargets.Target> targets = new LinkedHashMap<>();
+        targets.put(
+                Builder.REALM_USERS,
+                VendorTargets.Fixed
+                        .of("https://api.slack.com/scim/v2/Users", Http.Method.GET, Endpoint.Authentication.BEARER));
+        targets.put(
+                Builder.REALM_USER,
+                VendorTargets.Fixed
+                        .of("https://api.slack.com/scim/v2/Users", Http.Method.GET, Endpoint.Authentication.BEARER));
+        targets.put(
+                Builder.REALM_GROUPS,
+                VendorTargets.Fixed
+                        .of("https://api.slack.com/scim/v2/Groups", Http.Method.GET, Endpoint.Authentication.BEARER));
+        targets.put(
+                Builder.REALM_GROUP,
+                VendorTargets.Fixed
+                        .of("https://api.slack.com/scim/v2/Groups", Http.Method.GET, Endpoint.Authentication.BEARER));
+        return targets;
     }
 
 }

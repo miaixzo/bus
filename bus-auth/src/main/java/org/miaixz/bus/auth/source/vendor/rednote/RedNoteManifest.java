@@ -189,6 +189,52 @@ public class RedNoteManifest implements VendorManifest<RedNoteOptions> {
     }
 
     /**
+     * Returns non-sensitive RedNote presentation metadata.
+     *
+     * @return immutable RedNote management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Xiaohongshu Marketing", "Xiaohongshu marketing account authorization",
+                "rednote-marketing");
+    }
+
+    /**
+     * Resolves the exact marketing manifest.
+     *
+     * @param variant requested RedNote variant
+     * @return immutable marketing manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (!MARKETING.equals(variant)) {
+            throw new ValidateException("RedNote Vendor variant is not supported");
+        }
+        return VARIANT;
+    }
+
+    /**
+     * Returns the sole marketing variant.
+     *
+     * @return immutable single-element manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable RedNote routing identifier.
+     *
+     * @return RedNote platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Creates one immutable registered RedNote wire deviation.
      *
      * @param operation    affected profile-scoped operation
@@ -210,52 +256,6 @@ public class RedNoteManifest implements VendorManifest<RedNoteOptions> {
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
                 method, enveloped);
-    }
-
-    /**
-     * Returns the stable RedNote routing identifier.
-     *
-     * @return RedNote platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive RedNote presentation metadata.
-     *
-     * @return immutable RedNote management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Xiaohongshu Marketing", "Xiaohongshu marketing account authorization",
-                "rednote-marketing");
-    }
-
-    /**
-     * Returns the sole marketing variant.
-     *
-     * @return immutable single-element manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Resolves the exact marketing manifest.
-     *
-     * @param variant requested RedNote variant
-     * @return immutable marketing manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (!MARKETING.equals(variant)) {
-            throw new ValidateException("RedNote Vendor variant is not supported");
-        }
-        return VARIANT;
     }
 
     /**

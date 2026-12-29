@@ -169,6 +169,76 @@ public class OpenIdServerScheme implements ProtocolScheme<OpenIdServerOptions> {
     }
 
     /**
+     * Returns the formal OpenID Connect conformance declaration.
+     *
+     * @return present conformance declaration
+     */
+    @Override
+    public Optional<Conformance> conformance() {
+        return Optional.of(CONFORMANCE);
+    }
+
+    /**
+     * Returns no deployment defaults because endpoints and policies are external data.
+     *
+     * @return empty options defaults
+     */
+    @Override
+    public Optional<OpenIdServerOptions> defaults() {
+        return Optional.empty();
+    }
+
+    /**
+     * Returns the external OpenID Provider management form.
+     *
+     * @return immutable OpenID Provider form
+     */
+    @Override
+    public Form form() {
+        return FORM;
+    }
+
+    /**
+     * Returns the stable OpenID server scheme identifier.
+     *
+     * @return {@value #ID}
+     */
+    @Override
+    public String id() {
+        return ID;
+    }
+
+    /**
+     * Returns the immutable potential server-role Source capability manifest.
+     *
+     * @return OpenID Provider capabilities
+     */
+    @Override
+    public Capability.Manifest manifest() {
+        return MANIFEST;
+    }
+
+    /**
+     * Returns management presentation metadata for an OpenID Provider.
+     *
+     * @return immutable OpenID Connect server metadata
+     */
+    @Override
+    public Metadata metadata() {
+        return new Metadata("OpenID Connect Server", "Exposes standards-based OpenID Provider endpoints.", "openid");
+    }
+
+    /**
+     * Returns the OpenID Provider category.
+     *
+     * @return OpenID Provider type
+     */
+    @Override
+    public Protocol protocol() {
+        return Protocol.OIDC;
+    }
+
+    /**
      * Creates one OpenID Provider direction capability.
      *
      * @param key          direction-neutral operation key
@@ -216,76 +286,6 @@ public class OpenIdServerScheme implements ProtocolScheme<OpenIdServerOptions> {
             final Form.Type type,
             final boolean required) {
         return new Form.Field(key, label, type, required, Optional.empty(), List.of());
-    }
-
-    /**
-     * Returns the stable OpenID server scheme identifier.
-     *
-     * @return {@value #ID}
-     */
-    @Override
-    public String id() {
-        return ID;
-    }
-
-    /**
-     * Returns management presentation metadata for an OpenID Provider.
-     *
-     * @return immutable OpenID Connect server metadata
-     */
-    @Override
-    public Metadata metadata() {
-        return new Metadata("OpenID Connect Server", "Exposes standards-based OpenID Provider endpoints.", "openid");
-    }
-
-    /**
-     * Returns the OpenID Provider category.
-     *
-     * @return OpenID Provider type
-     */
-    @Override
-    public Protocol protocol() {
-        return Protocol.OIDC;
-    }
-
-    /**
-     * Returns the immutable potential server-role Source capability manifest.
-     *
-     * @return OpenID Provider capabilities
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return MANIFEST;
-    }
-
-    /**
-     * Returns the formal OpenID Connect conformance declaration.
-     *
-     * @return present conformance declaration
-     */
-    @Override
-    public Optional<Conformance> conformance() {
-        return Optional.of(CONFORMANCE);
-    }
-
-    /**
-     * Returns the external OpenID Provider management form.
-     *
-     * @return immutable OpenID Provider form
-     */
-    @Override
-    public Form form() {
-        return FORM;
-    }
-
-    /**
-     * Returns no deployment defaults because endpoints and policies are external data.
-     *
-     * @return empty options defaults
-     */
-    @Override
-    public Optional<OpenIdServerOptions> defaults() {
-        return Optional.empty();
     }
 
 }

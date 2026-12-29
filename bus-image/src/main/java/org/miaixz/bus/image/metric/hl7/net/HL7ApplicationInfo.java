@@ -80,93 +80,13 @@ public class HL7ApplicationInfo implements Serializable {
     }
 
     /**
-     * Gets the installed.
+     * Returns the string representation.
      *
-     * @return the installed.
+     * @return the string representation.
      */
-    public Boolean getInstalled() {
-        return installed;
-    }
-
-    /**
-     * Sets the installed.
-     *
-     * @param installed the installed.
-     */
-    public void setInstalled(Boolean installed) {
-        this.installed = installed;
-    }
-
-    /**
-     * Gets the device name.
-     *
-     * @return the device name.
-     */
-    public String getDeviceName() {
-        return deviceName;
-    }
-
-    /**
-     * Sets the device name.
-     *
-     * @param deviceName the device name.
-     */
-    public void setDeviceName(String deviceName) {
-        this.deviceName = deviceName;
-    }
-
-    /**
-     * Gets the description.
-     *
-     * @return the description.
-     */
-    public String getDescription() {
-        return description;
-    }
-
-    /**
-     * Sets the description.
-     *
-     * @param description the description.
-     */
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    /**
-     * Gets the hl7 application name.
-     *
-     * @return the hl7 application name.
-     */
-    public String getHl7ApplicationName() {
-        return hl7ApplicationName;
-    }
-
-    /**
-     * Sets the hl7 application name.
-     *
-     * @param hl7ApplicationName the hl7 application name.
-     */
-    public void setHl7ApplicationName(String hl7ApplicationName) {
-        this.hl7ApplicationName = hl7ApplicationName;
-    }
-
-    /**
-     * Gets the hl7 other application name.
-     *
-     * @return the hl7 other application name.
-     */
-    public String[] getHl7OtherApplicationName() {
-        return hl7OtherApplicationName;
-    }
-
-    /**
-     * Sets the hl7 other application name.
-     *
-     * @param hl7OtherApplicationName the hl7 other application name.
-     */
-    public void setHl7OtherApplicationName(String[] hl7OtherApplicationName) {
-        this.hl7OtherApplicationName = hl7OtherApplicationName;
+    @Override
+    public String toString() {
+        return "HL7ApplicationInfo[hl7ApplicationName=" + hl7ApplicationName + Symbol.BRACKET_RIGHT;
     }
 
     /**
@@ -179,15 +99,6 @@ public class HL7ApplicationInfo implements Serializable {
     }
 
     /**
-     * Sets the application clusters.
-     *
-     * @param applicationClusters the application clusters.
-     */
-    public void setApplicationClusters(String[] applicationClusters) {
-        this.applicationClusters = applicationClusters;
-    }
-
-    /**
      * Gets the connections.
      *
      * @return the connections.
@@ -197,13 +108,102 @@ public class HL7ApplicationInfo implements Serializable {
     }
 
     /**
-     * Returns the string representation.
+     * Gets the description.
      *
-     * @return the string representation.
+     * @return the description.
      */
-    @Override
-    public String toString() {
-        return "HL7ApplicationInfo[hl7ApplicationName=" + hl7ApplicationName + Symbol.BRACKET_RIGHT;
+    public String getDescription() {
+        return description;
+    }
+
+    /**
+     * Gets the device name.
+     *
+     * @return the device name.
+     */
+    public String getDeviceName() {
+        return deviceName;
+    }
+
+    /**
+     * Gets the hl7 application name.
+     *
+     * @return the hl7 application name.
+     */
+    public String getHl7ApplicationName() {
+        return hl7ApplicationName;
+    }
+
+    /**
+     * Gets the hl7 other application name.
+     *
+     * @return the hl7 other application name.
+     */
+    public String[] getHl7OtherApplicationName() {
+        return hl7OtherApplicationName;
+    }
+
+    /**
+     * Gets the installed.
+     *
+     * @return the installed.
+     */
+    public Boolean getInstalled() {
+        return installed;
+    }
+
+    /**
+     * Sets the application clusters.
+     *
+     * @param applicationClusters the application clusters.
+     */
+    public void setApplicationClusters(String[] applicationClusters) {
+        this.applicationClusters = applicationClusters;
+    }
+
+    /**
+     * Sets the description.
+     *
+     * @param description the description.
+     */
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    /**
+     * Sets the device name.
+     *
+     * @param deviceName the device name.
+     */
+    public void setDeviceName(String deviceName) {
+        this.deviceName = deviceName;
+    }
+
+    /**
+     * Sets the hl7 application name.
+     *
+     * @param hl7ApplicationName the hl7 application name.
+     */
+    public void setHl7ApplicationName(String hl7ApplicationName) {
+        this.hl7ApplicationName = hl7ApplicationName;
+    }
+
+    /**
+     * Sets the hl7 other application name.
+     *
+     * @param hl7OtherApplicationName the hl7 other application name.
+     */
+    public void setHl7OtherApplicationName(String[] hl7OtherApplicationName) {
+        this.hl7OtherApplicationName = hl7OtherApplicationName;
+    }
+
+    /**
+     * Sets the installed.
+     *
+     * @param installed the installed.
+     */
+    public void setInstalled(Boolean installed) {
+        this.installed = installed;
     }
 
 }

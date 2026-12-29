@@ -83,31 +83,20 @@ public class Status {
     }
 
     /**
-     * Creates a successful health result.
+     * Adds one structured detail item to the status payload.
      *
-     * @param latencyMs probe latency in milliseconds
-     * @return healthy result
+     * @param key   detail key
+     * @param value detail value
+     * @return current status
      */
-    public static Status ok(long latencyMs) {
-        return ok(latencyMs, "probe");
-    }
-
-    /**
-     * Creates a successful health result.
-     *
-     * @param latencyMs probe latency in milliseconds
-     * @param source    probe source
-     * @return healthy result
-     */
-    public static Status ok(long latencyMs, String source) {
-        Status r = new Status();
-        r.healthy = true;
-        r.latencyMs = latencyMs;
-        r.message = "OK";
-        r.source = source;
-        r.state = Health.UP.name();
-        r.timestamp = DateKit.current();
-        return r;
+    public Status detail(String key, String value) {
+        if (key != null && value != null) {
+            if (details == null) {
+                details = new LinkedHashMap<>();
+            }
+            details.put(key, value);
+        }
+        return this;
     }
 
     /**
@@ -139,20 +128,31 @@ public class Status {
     }
 
     /**
-     * Adds one structured detail item to the status payload.
+     * Creates a successful health result.
      *
-     * @param key   detail key
-     * @param value detail value
-     * @return current status
+     * @param latencyMs probe latency in milliseconds
+     * @return healthy result
      */
-    public Status detail(String key, String value) {
-        if (key != null && value != null) {
-            if (details == null) {
-                details = new LinkedHashMap<>();
-            }
-            details.put(key, value);
-        }
-        return this;
+    public static Status ok(long latencyMs) {
+        return ok(latencyMs, "probe");
+    }
+
+    /**
+     * Creates a successful health result.
+     *
+     * @param latencyMs probe latency in milliseconds
+     * @param source    probe source
+     * @return healthy result
+     */
+    public static Status ok(long latencyMs, String source) {
+        Status r = new Status();
+        r.healthy = true;
+        r.latencyMs = latencyMs;
+        r.message = "OK";
+        r.source = source;
+        r.state = Health.UP.name();
+        r.timestamp = DateKit.current();
+        return r;
     }
 
     /**

@@ -64,6 +64,36 @@ public class NativeMeter implements Meter {
     }
 
     /**
+     * Returns the cumulative count since creation.
+     *
+     * @return cumulative event count since creation
+     */
+    @Override
+    public long count() {
+        return adder.sum();
+    }
+
+    /**
+     * Returns the 15-minute EWMA rate in events/second.
+     *
+     * @return fifteen-minute exponentially weighted event rate per second
+     */
+    @Override
+    public double fifteenMinuteRate() {
+        return m15.rate();
+    }
+
+    /**
+     * Returns the 5-minute EWMA rate in events/second.
+     *
+     * @return five-minute exponentially weighted event rate per second
+     */
+    @Override
+    public double fiveMinuteRate() {
+        return m5.rate();
+    }
+
+    /**
      * Increment by one.
      */
     @Override
@@ -88,22 +118,14 @@ public class NativeMeter implements Meter {
     }
 
     /**
-     * Returns the cumulative count since creation.
+     * Returns the mean rate since creation in events/second.
      *
-     * @return cumulative event count since creation
+     * @return mean event rate per second since creation
      */
     @Override
-    public long count() {
-        return adder.sum();
-    }
-
-    /**
-     * Advances every EWMA by one five-second interval.
-     */
-    public void tick() {
-        m1.tick();
-        m5.tick();
-        m15.tick();
+    public double meanRate() {
+        double elapsedSeconds = (System.nanoTime() - startNanos) / 1_000_000_000.0;
+        return elapsedSeconds <= 0 ? 0 : adder.sum() / elapsedSeconds;
     }
 
     /**
@@ -117,34 +139,12 @@ public class NativeMeter implements Meter {
     }
 
     /**
-     * Returns the 5-minute EWMA rate in events/second.
-     *
-     * @return five-minute exponentially weighted event rate per second
+     * Advances every EWMA by one five-second interval.
      */
-    @Override
-    public double fiveMinuteRate() {
-        return m5.rate();
-    }
-
-    /**
-     * Returns the 15-minute EWMA rate in events/second.
-     *
-     * @return fifteen-minute exponentially weighted event rate per second
-     */
-    @Override
-    public double fifteenMinuteRate() {
-        return m15.rate();
-    }
-
-    /**
-     * Returns the mean rate since creation in events/second.
-     *
-     * @return mean event rate per second since creation
-     */
-    @Override
-    public double meanRate() {
-        double elapsedSeconds = (System.nanoTime() - startNanos) / 1_000_000_000.0;
-        return elapsedSeconds <= 0 ? 0 : adder.sum() / elapsedSeconds;
+    public void tick() {
+        m1.tick();
+        m5.tick();
+        m15.tick();
     }
 
 }

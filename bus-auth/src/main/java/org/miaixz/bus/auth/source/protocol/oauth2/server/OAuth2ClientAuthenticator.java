@@ -167,69 +167,64 @@ public class OAuth2ClientAuthenticator implements ClientAuthenticator<Request> {
     }
 
     /**
-     * Creates a JWT verifier only when one configured authentication profile requires it.
+     * Authenticates one request using only methods declared by its configured endpoint.
      *
-     * @param tenantId tenant identifier resolved from the owning Library
-     * @param options  frozen OAuth authorization server options
-     * @param services capability-limited Source services
-     * @param strict   {@code true} for OAuth 2.1, {@code false} for the existing OAuth 2.0 contract
-     * @return configured verifier or {@code null} when JWT authentication is disabled
+     * @param request OAuth 2.x client-authentication request
+     * @param context trusted invocation context
+     * @param timeout authentication deadline
+     * @return asynchronous authenticated-client outcome
      */
-    private static JwtClientAuthenticator jwt(
-            final String tenantId,
-            final OAuth2ServerOptions options,
-            final SourceServices services,
-            final boolean strict) {
-        final String tenant = Assert.notBlank(tenantId, "OAuth 2.x owning Library tenant id must not be blank");
-        return options.federatedJwtEnabled()
-                || options.tokenEndpointAuthMethodsSupported().contains(ClientAuthenticationMethod.PRIVATE_KEY_JWT)
-                        ? new JwtClientAuthenticator(tenant, options, services, strict)
-                        : null;
+    @Override
+    public CompletionStage<Outcome<ClientAuthentication>> authenticate(
+            final Request request,
+            final Context context,
+            final Timeout timeout) {
+        return authenticate(request, context, timeout, null);
     }
 
     /**
-     * Creates a safe client-authentication rejection or operational failure.
+     * Authenticates from the same effective fields used by the grant decoder without copying secret values into
+     * extensions.
      *
-     * @param operational whether the failure belongs to an unavailable dependency
-     * @param description safe failure description
-     * @return immutable failure value
+     * @param request originating HTTP request
+     * @param context invocation context for this request
+     * @param timeout shared operation deadline and clock
+     * @param fields  immutable OAuth 2.1 token fields, or {@code null} for independent endpoint decoding
+     * @return the asynchronous authentication decision after closing any borrowed secret
      */
-    private static Outcome.Failure failure(final boolean operational, final String description) {
-        Map<String, JsonValue> details = operational ? Map.of()
-                : Map.of(Builder.OAUTH_ERROR, new JsonValue.StringValue(OAuth2ErrorCode.INVALID_CLIENT.value()));
-        return new Outcome.Failure(operational ? ErrorCode._500 : ErrorCode._401, description,
-                new JsonValue.ObjectValue(details));
-    }
-
-    /**
-     * Wraps an outcome in an already completed stage.
-     *
-     * @param <T>     outcome value type
-     * @param outcome outcome to expose
-     * @return completed outcome stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Applies RFC 6749 form decoding to one Basic credential component.
-     *
-     * @param value encoded credential component
-     * @return decoded component
-     * @throws ValidateException if the component is not exactly one form-encoded value
-     */
-    private String decoded(final String value) {
-        final byte[] encoded = (Symbol.EQUAL + value).getBytes(Charset.UTF_8);
-        try {
-            final List<NameValue> parameters = formCodec.decode(encoded);
-            if (parameters.size() != 1 || !parameters.getFirst().name().isEmpty()) {
-                throw new ValidateException("OAuth 2.x Basic credential contains invalid form encoding");
-            }
-            return parameters.getFirst().value();
-        } finally {
-            Arrays.fill(encoded, (byte) 0);
+    CompletionStage<Outcome<ClientAuthentication>> authenticate(
+            final Request request,
+            final Context context,
+            final Timeout timeout,
+            final Map<String, List<String>> fields) {
+        Assert.notNull(request, "OAuth 2.x client authentication request must not be null");
+        Assert.notNull(context, "OAuth 2.x client authentication context must not be null");
+        Assert.notNull(timeout, "OAuth 2.x client authentication timeout must not be null");
+        if (timeout.expired()) {
+            return completed(Outcome.failed(failure(true, "OAuth 2.x client authentication timeout expired")));
         }
+        final Evidence evidence;
+        try {
+            evidence = evidence(request, fields);
+            if (!endpoint.authentication().contains(evidence.method())
+                    && !(Endpoint.Authentication.PRIVATE_KEY_JWT.equals(evidence.method())
+                            && jwtAuthenticator != null)) {
+                evidence.close();
+                return completed(
+                        Outcome.rejected(failure(false, "OAuth 2.x client authentication method is disabled")));
+            }
+        } catch (RuntimeException cause) {
+            if (strict && cause instanceof ProtocolException) {
+                return completed(
+                        Outcome.rejected(
+                                new Outcome.Failure(ErrorCode._400, "Invalid OAuth credentials",
+                                        new JsonValue.ObjectValue(Map.of(
+                                                Builder.OAUTH_ERROR,
+                                                new JsonValue.StringValue(OAuth2ErrorCode.INVALID_REQUEST.value()))))));
+            }
+            return completed(Outcome.rejected(failure(false, "OAuth 2.x client authentication evidence is invalid")));
+        }
+        return load(evidence, context, timeout).whenComplete((ignored, cause) -> evidence.close());
     }
 
     /**
@@ -282,32 +277,34 @@ public class OAuth2ClientAuthenticator implements ClientAuthenticator<Request> {
     }
 
     /**
-     * Reads the bounded form for an endpoint that does not share token decoder output. Control requests expose only
-     * authentication fields and check their cardinality before treating empty values as absent.
+     * Wraps an outcome in an already completed stage.
      *
-     * @param request buffered endpoint request
-     * @return lookup of client authentication fields by their decoded names
-     * @throws ValidateException if the form cannot be buffered safely or repeats a single-valued field
+     * @param <T>     outcome value type
+     * @param outcome outcome to expose
+     * @return completed outcome stage
      */
-    private Function<String, String> form(final Request request) {
-        if (!request.body().repeatable() || request.body().length() < 0L
-                || request.body().length() > TokenRequestDecoder.MAXIMUM_FORM_BYTES) {
-            throw new ValidateException("OAuth 2.x client authentication requires a bounded buffered form");
-        }
-        final List<NameValue> pairs = formCodec.decode(request.body().bytes(TokenRequestDecoder.MAXIMUM_FORM_BYTES));
-        if (control) {
-            final var fields = OAuth2.Parameters.group(
-                    pairs,
-                    name -> OAuth2.Parameters.credential(name) || OAuth2.Parameters.CLIENT_ID.equals(name));
-            return name -> OAuth2.Parameters.single(fields, name);
-        }
-        final Map<String, String> values = new LinkedHashMap<>();
-        for (NameValue parameter : pairs) {
-            if (values.putIfAbsent(parameter.name(), parameter.value()) != null) {
-                throw new ValidateException("OAuth 2.x client authentication parameters must not be repeated");
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Applies RFC 6749 form decoding to one Basic credential component.
+     *
+     * @param value encoded credential component
+     * @return decoded component
+     * @throws ValidateException if the component is not exactly one form-encoded value
+     */
+    private String decoded(final String value) {
+        final byte[] encoded = (Symbol.EQUAL + value).getBytes(Charset.UTF_8);
+        try {
+            final List<NameValue> parameters = formCodec.decode(encoded);
+            if (parameters.size() != 1 || !parameters.getFirst().name().isEmpty()) {
+                throw new ValidateException("OAuth 2.x Basic credential contains invalid form encoding");
             }
+            return parameters.getFirst().value();
+        } finally {
+            Arrays.fill(encoded, (byte) 0);
         }
-        return values::get;
     }
 
     /**
@@ -362,6 +359,70 @@ public class OAuth2ClientAuthenticator implements ClientAuthenticator<Request> {
             throw new ValidateException("OAuth 2.x public client request requires client_id");
         }
         return new Evidence(clientId, null, null, Endpoint.Authentication.NONE, grantType);
+    }
+
+    /**
+     * Creates a safe client-authentication rejection or operational failure.
+     *
+     * @param operational whether the failure belongs to an unavailable dependency
+     * @param description safe failure description
+     * @return immutable failure value
+     */
+    private static Outcome.Failure failure(final boolean operational, final String description) {
+        Map<String, JsonValue> details = operational ? Map.of()
+                : Map.of(Builder.OAUTH_ERROR, new JsonValue.StringValue(OAuth2ErrorCode.INVALID_CLIENT.value()));
+        return new Outcome.Failure(operational ? ErrorCode._500 : ErrorCode._401, description,
+                new JsonValue.ObjectValue(details));
+    }
+
+    /**
+     * Reads the bounded form for an endpoint that does not share token decoder output. Control requests expose only
+     * authentication fields and check their cardinality before treating empty values as absent.
+     *
+     * @param request buffered endpoint request
+     * @return lookup of client authentication fields by their decoded names
+     * @throws ValidateException if the form cannot be buffered safely or repeats a single-valued field
+     */
+    private Function<String, String> form(final Request request) {
+        if (!request.body().repeatable() || request.body().length() < 0L
+                || request.body().length() > TokenRequestDecoder.MAXIMUM_FORM_BYTES) {
+            throw new ValidateException("OAuth 2.x client authentication requires a bounded buffered form");
+        }
+        final List<NameValue> pairs = formCodec.decode(request.body().bytes(TokenRequestDecoder.MAXIMUM_FORM_BYTES));
+        if (control) {
+            final var fields = OAuth2.Parameters.group(
+                    pairs,
+                    name -> OAuth2.Parameters.credential(name) || OAuth2.Parameters.CLIENT_ID.equals(name));
+            return name -> OAuth2.Parameters.single(fields, name);
+        }
+        final Map<String, String> values = new LinkedHashMap<>();
+        for (NameValue parameter : pairs) {
+            if (values.putIfAbsent(parameter.name(), parameter.value()) != null) {
+                throw new ValidateException("OAuth 2.x client authentication parameters must not be repeated");
+            }
+        }
+        return values::get;
+    }
+
+    /**
+     * Creates a JWT verifier only when one configured authentication profile requires it.
+     *
+     * @param tenantId tenant identifier resolved from the owning Library
+     * @param options  frozen OAuth authorization server options
+     * @param services capability-limited Source services
+     * @param strict   {@code true} for OAuth 2.1, {@code false} for the existing OAuth 2.0 contract
+     * @return configured verifier or {@code null} when JWT authentication is disabled
+     */
+    private static JwtClientAuthenticator jwt(
+            final String tenantId,
+            final OAuth2ServerOptions options,
+            final SourceServices services,
+            final boolean strict) {
+        final String tenant = Assert.notBlank(tenantId, "OAuth 2.x owning Library tenant id must not be blank");
+        return options.federatedJwtEnabled()
+                || options.tokenEndpointAuthMethodsSupported().contains(ClientAuthenticationMethod.PRIVATE_KEY_JWT)
+                        ? new JwtClientAuthenticator(tenant, options, services, strict)
+                        : null;
     }
 
     /**
@@ -466,67 +527,6 @@ public class OAuth2ClientAuthenticator implements ClientAuthenticator<Request> {
                     ? Outcome.failed(failure(true, "OAuth 2.x client verification failed"))
                     : Outcome.rejected(failure(false, "OAuth 2.x client authentication failed"));
         });
-    }
-
-    /**
-     * Authenticates one request using only methods declared by its configured endpoint.
-     *
-     * @param request OAuth 2.x client-authentication request
-     * @param context trusted invocation context
-     * @param timeout authentication deadline
-     * @return asynchronous authenticated-client outcome
-     */
-    @Override
-    public CompletionStage<Outcome<ClientAuthentication>> authenticate(
-            final Request request,
-            final Context context,
-            final Timeout timeout) {
-        return authenticate(request, context, timeout, null);
-    }
-
-    /**
-     * Authenticates from the same effective fields used by the grant decoder without copying secret values into
-     * extensions.
-     *
-     * @param request originating HTTP request
-     * @param context invocation context for this request
-     * @param timeout shared operation deadline and clock
-     * @param fields  immutable OAuth 2.1 token fields, or {@code null} for independent endpoint decoding
-     * @return the asynchronous authentication decision after closing any borrowed secret
-     */
-    CompletionStage<Outcome<ClientAuthentication>> authenticate(
-            final Request request,
-            final Context context,
-            final Timeout timeout,
-            final Map<String, List<String>> fields) {
-        Assert.notNull(request, "OAuth 2.x client authentication request must not be null");
-        Assert.notNull(context, "OAuth 2.x client authentication context must not be null");
-        Assert.notNull(timeout, "OAuth 2.x client authentication timeout must not be null");
-        if (timeout.expired()) {
-            return completed(Outcome.failed(failure(true, "OAuth 2.x client authentication timeout expired")));
-        }
-        final Evidence evidence;
-        try {
-            evidence = evidence(request, fields);
-            if (!endpoint.authentication().contains(evidence.method())
-                    && !(Endpoint.Authentication.PRIVATE_KEY_JWT.equals(evidence.method())
-                            && jwtAuthenticator != null)) {
-                evidence.close();
-                return completed(
-                        Outcome.rejected(failure(false, "OAuth 2.x client authentication method is disabled")));
-            }
-        } catch (RuntimeException cause) {
-            if (strict && cause instanceof ProtocolException) {
-                return completed(
-                        Outcome.rejected(
-                                new Outcome.Failure(ErrorCode._400, "Invalid OAuth credentials",
-                                        new JsonValue.ObjectValue(Map.of(
-                                                Builder.OAUTH_ERROR,
-                                                new JsonValue.StringValue(OAuth2ErrorCode.INVALID_REQUEST.value()))))));
-            }
-            return completed(Outcome.rejected(failure(false, "OAuth 2.x client authentication evidence is invalid")));
-        }
-        return load(evidence, context, timeout).whenComplete((ignored, cause) -> evidence.close());
     }
 
     /**

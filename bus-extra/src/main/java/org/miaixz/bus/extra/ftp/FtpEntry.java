@@ -101,93 +101,12 @@ public class FtpEntry implements Serializable {
     }
 
     /**
-     * Creates an FTP entry for the given path.
+     * Returns the access time reported by the remote server.
      *
-     * @param path The remote entry path.
-     * @return A new {@code FtpEntry} instance.
+     * @return The access time reported by the remote server.
      */
-    public static FtpEntry of(final String path) {
-        return new FtpEntry().setPath(path);
-    }
-
-    /**
-     * Returns the remote entry name.
-     *
-     * @return The remote entry name.
-     */
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the remote entry name.
-     *
-     * @param name The remote entry name.
-     * @return This {@code FtpEntry} instance.
-     */
-    public FtpEntry setName(final String name) {
-        this.name = name;
-        return this;
-    }
-
-    /**
-     * Returns the remote entry path.
-     *
-     * @return The remote entry path.
-     */
-    public String getPath() {
-        return path;
-    }
-
-    /**
-     * Sets the remote entry path.
-     *
-     * @param path The remote entry path.
-     * @return This {@code FtpEntry} instance.
-     */
-    public FtpEntry setPath(final String path) {
-        this.path = path;
-        return this;
-    }
-
-    /**
-     * Returns the remote entry size.
-     *
-     * @return The remote entry size.
-     */
-    public long getSize() {
-        return size;
-    }
-
-    /**
-     * Sets the remote entry size.
-     *
-     * @param size The remote entry size.
-     * @return This {@code FtpEntry} instance.
-     */
-    public FtpEntry setSize(final long size) {
-        this.size = size;
-        return this;
-    }
-
-    /**
-     * Returns the remote owner user id.
-     *
-     * @return The remote owner user id.
-     */
-    public int getUid() {
-        return uid;
-    }
-
-    /**
-     * Sets the remote owner user id.
-     *
-     * @param uid The remote owner user id.
-     * @return This {@code FtpEntry} instance.
-     */
-    public FtpEntry setUid(final int uid) {
-        this.uid = uid;
-        return this;
+    public long getAccessTime() {
+        return accessTime;
     }
 
     /**
@@ -200,14 +119,30 @@ public class FtpEntry implements Serializable {
     }
 
     /**
-     * Sets the remote owner group id.
+     * Returns the modified time reported by the remote server.
      *
-     * @param gid The remote owner group id.
-     * @return This {@code FtpEntry} instance.
+     * @return The modified time reported by the remote server.
      */
-    public FtpEntry setGid(final int gid) {
-        this.gid = gid;
-        return this;
+    public long getModifiedTime() {
+        return modifiedTime;
+    }
+
+    /**
+     * Returns the remote entry name.
+     *
+     * @return The remote entry name.
+     */
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Returns the remote entry path.
+     *
+     * @return The remote entry path.
+     */
+    public String getPath() {
+        return path;
     }
 
     /**
@@ -220,17 +155,6 @@ public class FtpEntry implements Serializable {
     }
 
     /**
-     * Sets the raw permission value.
-     *
-     * @param permissions The raw permission value.
-     * @return This {@code FtpEntry} instance.
-     */
-    public FtpEntry setPermissions(final int permissions) {
-        this.permissions = permissions;
-        return this;
-    }
-
-    /**
      * Returns the display permission text.
      *
      * @return The display permission text.
@@ -240,23 +164,58 @@ public class FtpEntry implements Serializable {
     }
 
     /**
-     * Sets the display permission text.
+     * Returns the remote entry size.
      *
-     * @param permissionsText The display permission text.
-     * @return This {@code FtpEntry} instance.
+     * @return The remote entry size.
      */
-    public FtpEntry setPermissionsText(final String permissionsText) {
-        this.permissionsText = permissionsText;
-        return this;
+    public long getSize() {
+        return size;
     }
 
     /**
-     * Returns the access time reported by the remote server.
+     * Returns the remote owner user id.
      *
-     * @return The access time reported by the remote server.
+     * @return The remote owner user id.
      */
-    public long getAccessTime() {
-        return accessTime;
+    public int getUid() {
+        return uid;
+    }
+
+    /**
+     * Returns whether the remote entry is a directory.
+     *
+     * @return {@code true} if the remote entry is a directory.
+     */
+    public boolean isDirectory() {
+        return directory;
+    }
+
+    /**
+     * Returns whether the remote entry is a symbolic link.
+     *
+     * @return {@code true} if the remote entry is a symbolic link.
+     */
+    public boolean isLink() {
+        return link;
+    }
+
+    /**
+     * Returns whether the remote entry is a regular file.
+     *
+     * @return {@code true} if the remote entry is a regular file.
+     */
+    public boolean isRegularFile() {
+        return regularFile;
+    }
+
+    /**
+     * Creates an FTP entry for the given path.
+     *
+     * @param path The remote entry path.
+     * @return A new {@code FtpEntry} instance.
+     */
+    public static FtpEntry of(final String path) {
+        return new FtpEntry().setPath(path);
     }
 
     /**
@@ -271,12 +230,36 @@ public class FtpEntry implements Serializable {
     }
 
     /**
-     * Returns the modified time reported by the remote server.
+     * Sets whether the remote entry is a directory.
      *
-     * @return The modified time reported by the remote server.
+     * @param directory Whether the remote entry is a directory.
+     * @return This {@code FtpEntry} instance.
      */
-    public long getModifiedTime() {
-        return modifiedTime;
+    public FtpEntry setDirectory(final boolean directory) {
+        this.directory = directory;
+        return this;
+    }
+
+    /**
+     * Sets the remote owner group id.
+     *
+     * @param gid The remote owner group id.
+     * @return This {@code FtpEntry} instance.
+     */
+    public FtpEntry setGid(final int gid) {
+        this.gid = gid;
+        return this;
+    }
+
+    /**
+     * Sets whether the remote entry is a symbolic link.
+     *
+     * @param link Whether the remote entry is a symbolic link.
+     * @return This {@code FtpEntry} instance.
+     */
+    public FtpEntry setLink(final boolean link) {
+        this.link = link;
+        return this;
     }
 
     /**
@@ -291,32 +274,47 @@ public class FtpEntry implements Serializable {
     }
 
     /**
-     * Returns whether the remote entry is a directory.
+     * Sets the remote entry name.
      *
-     * @return {@code true} if the remote entry is a directory.
-     */
-    public boolean isDirectory() {
-        return directory;
-    }
-
-    /**
-     * Sets whether the remote entry is a directory.
-     *
-     * @param directory Whether the remote entry is a directory.
+     * @param name The remote entry name.
      * @return This {@code FtpEntry} instance.
      */
-    public FtpEntry setDirectory(final boolean directory) {
-        this.directory = directory;
+    public FtpEntry setName(final String name) {
+        this.name = name;
         return this;
     }
 
     /**
-     * Returns whether the remote entry is a regular file.
+     * Sets the remote entry path.
      *
-     * @return {@code true} if the remote entry is a regular file.
+     * @param path The remote entry path.
+     * @return This {@code FtpEntry} instance.
      */
-    public boolean isRegularFile() {
-        return regularFile;
+    public FtpEntry setPath(final String path) {
+        this.path = path;
+        return this;
+    }
+
+    /**
+     * Sets the raw permission value.
+     *
+     * @param permissions The raw permission value.
+     * @return This {@code FtpEntry} instance.
+     */
+    public FtpEntry setPermissions(final int permissions) {
+        this.permissions = permissions;
+        return this;
+    }
+
+    /**
+     * Sets the display permission text.
+     *
+     * @param permissionsText The display permission text.
+     * @return This {@code FtpEntry} instance.
+     */
+    public FtpEntry setPermissionsText(final String permissionsText) {
+        this.permissionsText = permissionsText;
+        return this;
     }
 
     /**
@@ -331,22 +329,24 @@ public class FtpEntry implements Serializable {
     }
 
     /**
-     * Returns whether the remote entry is a symbolic link.
+     * Sets the remote entry size.
      *
-     * @return {@code true} if the remote entry is a symbolic link.
+     * @param size The remote entry size.
+     * @return This {@code FtpEntry} instance.
      */
-    public boolean isLink() {
-        return link;
+    public FtpEntry setSize(final long size) {
+        this.size = size;
+        return this;
     }
 
     /**
-     * Sets whether the remote entry is a symbolic link.
+     * Sets the remote owner user id.
      *
-     * @param link Whether the remote entry is a symbolic link.
+     * @param uid The remote owner user id.
      * @return This {@code FtpEntry} instance.
      */
-    public FtpEntry setLink(final boolean link) {
-        this.link = link;
+    public FtpEntry setUid(final int uid) {
+        this.uid = uid;
         return this;
     }
 

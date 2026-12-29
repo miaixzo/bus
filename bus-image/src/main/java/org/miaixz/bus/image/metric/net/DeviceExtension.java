@@ -57,26 +57,6 @@ public class DeviceExtension implements Serializable {
     }
 
     /**
-     * Sets the device.
-     *
-     * @param device the device.
-     */
-    public void setDevice(Device device) {
-        if (device != null && this.device != null)
-            throw new IllegalStateException("already owned by Device: " + device.getDeviceName());
-        this.device = device;
-    }
-
-    /**
-     * Executes the verify not used operation.
-     *
-     * @param conn the conn.
-     */
-    public void verifyNotUsed(Connection conn) {
-
-    }
-
-    /**
      * Creates an unattached extension for a device being reconfigured. Extensions with constructor dependencies can
      * override this method to supply those dependencies from the source instance.
      *
@@ -97,6 +77,26 @@ public class DeviceExtension implements Serializable {
      * @param from the from.
      */
     public void reconfigure(DeviceExtension from) {
+
+    }
+
+    /**
+     * Sets the device.
+     *
+     * @param device the device.
+     */
+    public void setDevice(Device device) {
+        if (device != null && this.device != null)
+            throw new IllegalStateException("already owned by Device: " + device.getDeviceName());
+        this.device = device;
+    }
+
+    /**
+     * Executes the verify not used operation.
+     *
+     * @param conn the conn.
+     */
+    public void verifyNotUsed(Connection conn) {
 
     }
 

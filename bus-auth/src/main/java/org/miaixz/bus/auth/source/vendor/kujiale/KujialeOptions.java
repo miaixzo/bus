@@ -97,6 +97,27 @@ public record KujialeOptions(Vendor.Id vendor, Vendor.Variant variant, String cl
     }
 
     /**
+     * Returns a diagnostic summary without client, secret-reference, or callback values.
+     *
+     * @return redacted immutable options summary
+     */
+    @Override
+    public String toString() {
+        return "KujialeOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
+                + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<KujialeOptions> type() {
+        return KujialeOptions.class;
+    }
+
+    /**
      * Identifies a permission scope supported by the Kujiale Source contract.
      *
      * @param value parsed scope value
@@ -123,27 +144,6 @@ public record KujialeOptions(Vendor.Id vendor, Vendor.Variant variant, String cl
         } catch (URISyntaxException cause) {
             throw new ValidateException("Kujiale redirect URI is invalid", cause);
         }
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<KujialeOptions> type() {
-        return KujialeOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic summary without client, secret-reference, or callback values.
-     *
-     * @return redacted immutable options summary
-     */
-    @Override
-    public String toString() {
-        return "KujialeOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
-                + Symbol.C_BRACKET_RIGHT;
     }
 
 }

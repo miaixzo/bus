@@ -39,32 +39,6 @@ public interface Enumers<E extends Enumers<E>> extends Serializable {
     int code();
 
     /**
-     * Returns the name of this enum constant.
-     *
-     * @return The enum name.
-     */
-    String name();
-
-    /**
-     * Returns a descriptive text for this enum constant. In a Chinese context, enums often have a corresponding Chinese
-     * description.
-     *
-     * @return The descriptive text, defaulting to the enum name if not overridden.
-     */
-    default String text() {
-        return name();
-    }
-
-    /**
-     * Returns an array containing all of the enum constants of this enum type, in the order they're declared.
-     *
-     * @return An array containing all the enum constants.
-     */
-    default E[] items() {
-        return (E[]) this.getClass().getEnumConstants();
-    }
-
-    /**
      * Retrieves an enum constant by its integer code.
      *
      * @param intVal The integer value to search for.
@@ -101,6 +75,32 @@ public interface Enumers<E extends Enumers<E>> extends Serializable {
             }
         }
         return null;
+    }
+
+    /**
+     * Returns an array containing all of the enum constants of this enum type, in the order they're declared.
+     *
+     * @return An array containing all the enum constants.
+     */
+    default E[] items() {
+        return (E[]) this.getClass().getEnumConstants();
+    }
+
+    /**
+     * Returns the name of this enum constant.
+     *
+     * @return The enum name.
+     */
+    String name();
+
+    /**
+     * Returns a descriptive text for this enum constant. In a Chinese context, enums often have a corresponding Chinese
+     * description.
+     *
+     * @return The descriptive text, defaulting to the enum name if not overridden.
+     */
+    default String text() {
+        return name();
     }
 
 }

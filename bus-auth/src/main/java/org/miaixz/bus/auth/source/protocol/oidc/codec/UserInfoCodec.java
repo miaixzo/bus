@@ -66,340 +66,35 @@ public class UserInfoCodec {
     }
 
     /**
-     * Parses and validates the RFC 6750 Authorization credential syntax.
+     * Decodes and closes one bounded UserInfo success or standard OAuth Bearer error response.
      *
-     * @param value complete Authorization field value
-     * @return sensitive bearer token
-     * @throws ValidateException if scheme, whitespace, or b64token grammar is invalid
+     * @param response owned Fabric HTTP response
+     * @return discriminated standard success or error branch
+     * @throws IllegalArgumentException if {@code response} is {@code null}
+     * @throws ValidateException        if status, media, JSON, challenge, or branch shape is invalid
      */
-    private static String bearerToken(final String value) {
-        return new HeaderCodec().token68(value, Http.Auth.BEARER);
-    }
-
-    /**
-     * Identifies standard OpenID Connect UserInfo claims represented by typed components.
-     *
-     * @param name exact claim name
-     * @return {@code true} for a typed standard claim
-     */
-    private static boolean standardClaim(final String name) {
-        return switch (name) {
-            case JwtClaims.SUBJECT, OpenIdConnect.Claims.NAME, OpenIdConnect.Claims.GIVEN_NAME, OpenIdConnect.Claims.FAMILY_NAME, OpenIdConnect.Claims.MIDDLE_NAME, OpenIdConnect.Claims.NICKNAME, OpenIdConnect.Claims.PREFERRED_USERNAME, OpenIdConnect.Claims.PROFILE, OpenIdConnect.Claims.PICTURE, OpenIdConnect.Claims.WEBSITE, OpenIdConnect.Claims.EMAIL, OpenIdConnect.Claims.EMAIL_VERIFIED, OpenIdConnect.Claims.GENDER, OpenIdConnect.Claims.BIRTHDATE, OpenIdConnect.Claims.ZONE_INFO, OpenIdConnect.Claims.LOCALE, OpenIdConnect.Claims.PHONE_NUMBER, OpenIdConnect.Claims.PHONE_NUMBER_VERIFIED, OpenIdConnect.Claims.ADDRESS, OpenIdConnect.Claims.UPDATED_AT -> true;
-            default -> false;
-        };
-    }
-
-    /**
-     * Converts a standard UserInfo Claims object to the typed success branch.
-     *
-     * @param object parsed response object
-     * @return decoded successful branch
-     * @throws ValidateException if subject or branch exclusivity is invalid
-     */
-    private static Success success(final JsonValue.ObjectValue object) {
-        for (String name : object.values().keySet()) {
-            if (OAuth2.Parameters.error(name)) {
-                throw new ValidateException("OpenID Connect UserInfo success must not contain OAuth error members");
+    public Decoded decode(final Response response) {
+        final Response encoded = Assert.notNull(response, "OpenID Connect UserInfo HTTP response must not be null");
+        try (encoded) {
+            if (encoded.body().length() > Builder.MAXIMUM_DOCUMENT_BYTES) {
+                throw new ValidateException("OpenID Connect UserInfo response exceeds one MiB");
             }
-        }
-        final JsonValue subjectValue = object.values().get(JwtClaims.SUBJECT);
-        if (!(subjectValue instanceof JsonValue.StringValue subject) || subject.value().isBlank()) {
-            throw new ValidateException("OpenID Connect UserInfo response requires non-blank string sub");
-        }
-        final Map<String, JsonValue> values = object.values();
-        final Map<String, JsonValue> extensions = new LinkedHashMap<>();
-        values.forEach((name, value) -> {
-            if (!standardClaim(name)) {
-                extensions.put(name, value);
+            if (encoded.code() == Http.Status.OK) {
+                return success(jsonObject(encoded));
             }
-        });
-        return new Success(new UserInfoResponse(new UserInfoResponse.Subject(subject.value()), name(values),
-                address(values), phone(values), email(values), text(values, OpenIdConnect.Claims.PROFILE),
-                text(values, OpenIdConnect.Claims.PICTURE), text(values, OpenIdConnect.Claims.WEBSITE),
-                text(values, OpenIdConnect.Claims.GENDER), text(values, OpenIdConnect.Claims.BIRTHDATE),
-                text(values, OpenIdConnect.Claims.ZONE_INFO), text(values, OpenIdConnect.Claims.LOCALE),
-                integer(values, OpenIdConnect.Claims.UPDATED_AT), new JsonValue.ObjectValue(extensions)));
-    }
-
-    /**
-     * Reads one optional string claim.
-     *
-     * @param values claim object members
-     * @param name   exact claim name
-     * @return normalized optional string
-     */
-    private static Optional<String> text(final Map<String, JsonValue> values, final String name) {
-        return Optional.ofNullable(optionalString(values, name));
-    }
-
-    /**
-     * Reads one optional Boolean claim.
-     *
-     * @param values claim object members
-     * @param name   exact claim name
-     * @return normalized optional Boolean
-     */
-    private static Optional<Boolean> flag(final Map<String, JsonValue> values, final String name) {
-        final JsonValue value = values.get(name);
-        if (value == null) {
-            return Optional.empty();
-        }
-        if (value instanceof JsonValue.BooleanValue flag) {
-            return Optional.of(flag.value());
-        }
-        throw new ValidateException("OpenID Connect UserInfo claim must be a Boolean: " + name);
-    }
-
-    /**
-     * Reads one optional non-negative integral NumericDate claim.
-     *
-     * @param values claim object members
-     * @param name   exact claim name
-     * @return normalized optional long
-     */
-    private static Optional<Long> integer(final Map<String, JsonValue> values, final String name) {
-        final JsonValue value = values.get(name);
-        if (value == null) {
-            return Optional.empty();
-        }
-        if (!(value instanceof JsonValue.NumberValue number)) {
-            throw new ValidateException("OpenID Connect UserInfo NumericDate must be a JSON number");
-        }
-        try {
-            return Optional.of(number.value().longValueExact());
-        } catch (ArithmeticException cause) {
-            throw new ValidateException("OpenID Connect UserInfo NumericDate must be an integral long", cause);
-        }
-    }
-
-    /**
-     * Tests whether any named claim is present.
-     *
-     * @param values claim object members
-     * @param names  candidate claim names
-     * @return {@code true} when at least one claim exists
-     */
-    private static boolean present(final Map<String, JsonValue> values, final String... names) {
-        for (String name : names) {
-            if (values.containsKey(name)) {
-                return true;
+            if (encoded.code() < Http.Status.BAD_REQUEST || encoded.code() >= Http.Status.INTERNAL_SERVER_ERROR + 100) {
+                throw new ValidateException("OpenID Connect UserInfo endpoint returned a non-standard HTTP status");
             }
-        }
-        return false;
-    }
-
-    /**
-     * Decodes the standard person-name claim group.
-     *
-     * @param values claim object members
-     * @return optional typed name group
-     */
-    private static Optional<UserInfoResponse.Name> name(final Map<String, JsonValue> values) {
-        if (!present(
-                values,
-                OpenIdConnect.Claims.NAME,
-                OpenIdConnect.Claims.GIVEN_NAME,
-                OpenIdConnect.Claims.FAMILY_NAME,
-                OpenIdConnect.Claims.MIDDLE_NAME,
-                OpenIdConnect.Claims.NICKNAME,
-                OpenIdConnect.Claims.PREFERRED_USERNAME)) {
-            return Optional.empty();
-        }
-        return Optional.of(
-                new UserInfoResponse.Name(text(values, OpenIdConnect.Claims.NAME),
-                        text(values, OpenIdConnect.Claims.GIVEN_NAME), text(values, OpenIdConnect.Claims.FAMILY_NAME),
-                        text(values, OpenIdConnect.Claims.MIDDLE_NAME), text(values, OpenIdConnect.Claims.NICKNAME),
-                        text(values, OpenIdConnect.Claims.PREFERRED_USERNAME)));
-    }
-
-    /**
-     * Decodes the structured address claim.
-     *
-     * @param values claim object members
-     * @return optional typed address
-     */
-    private static Optional<UserInfoResponse.Address> address(final Map<String, JsonValue> values) {
-        final JsonValue value = values.get(OpenIdConnect.Claims.ADDRESS);
-        if (value == null) {
-            return Optional.empty();
-        }
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("OpenID Connect UserInfo address must be a JSON object");
-        }
-        for (String name : object.values().keySet()) {
-            if (!addressMember(name)) {
-                throw new ValidateException("OpenID Connect UserInfo address contains an unknown member");
+            final OAuth2ErrorResponse challenge = bearerChallenge(encoded);
+            final OAuth2ErrorResponse json = encoded.body().length() == 0L ? null : error(jsonObject(encoded));
+            if (challenge == null && json == null) {
+                throw new ValidateException("OpenID Connect UserInfo error requires OAuth JSON or a Bearer challenge");
             }
-        }
-        return Optional.of(
-                new UserInfoResponse.Address(text(object.values(), OpenIdConnect.Claims.FORMATTED),
-                        text(object.values(), OpenIdConnect.Claims.STREET_ADDRESS),
-                        text(object.values(), OpenIdConnect.Claims.LOCALITY),
-                        text(object.values(), OpenIdConnect.Claims.REGION),
-                        text(object.values(), OpenIdConnect.Claims.POSTAL_CODE),
-                        text(object.values(), OpenIdConnect.Claims.COUNTRY)));
-    }
-
-    /**
-     * Identifies structured address members.
-     *
-     * @param name exact address member name
-     * @return {@code true} for a standard address member
-     */
-    private static boolean addressMember(final String name) {
-        return switch (name) {
-            case OpenIdConnect.Claims.FORMATTED, OpenIdConnect.Claims.STREET_ADDRESS, OpenIdConnect.Claims.LOCALITY, OpenIdConnect.Claims.REGION, OpenIdConnect.Claims.POSTAL_CODE, OpenIdConnect.Claims.COUNTRY -> true;
-            default -> false;
-        };
-    }
-
-    /**
-     * Decodes telephone claims.
-     *
-     * @param values claim object members
-     * @return optional typed telephone group
-     */
-    private static Optional<UserInfoResponse.Phone> phone(final Map<String, JsonValue> values) {
-        if (!present(values, OpenIdConnect.Claims.PHONE_NUMBER, OpenIdConnect.Claims.PHONE_NUMBER_VERIFIED)) {
-            return Optional.empty();
-        }
-        return Optional.of(
-                new UserInfoResponse.Phone(text(values, OpenIdConnect.Claims.PHONE_NUMBER),
-                        flag(values, OpenIdConnect.Claims.PHONE_NUMBER_VERIFIED)));
-    }
-
-    /**
-     * Decodes email claims.
-     *
-     * @param values claim object members
-     * @return optional typed email group
-     */
-    private static Optional<UserInfoResponse.Email> email(final Map<String, JsonValue> values) {
-        if (!present(values, OpenIdConnect.Claims.EMAIL, OpenIdConnect.Claims.EMAIL_VERIFIED)) {
-            return Optional.empty();
-        }
-        return Optional.of(
-                new UserInfoResponse.Email(text(values, OpenIdConnect.Claims.EMAIL),
-                        flag(values, OpenIdConnect.Claims.EMAIL_VERIFIED)));
-    }
-
-    /**
-     * Converts a strict standard OAuth JSON error object.
-     *
-     * @param object parsed error response object
-     * @return standard OAuth error model
-     * @throws ValidateException if members are missing, unknown, or have invalid types
-     */
-    private static OAuth2ErrorResponse error(final JsonValue.ObjectValue object) {
-        for (String name : object.values().keySet()) {
-            if (!OAuth2.Parameters.error(name)) {
-                throw new ValidateException("OpenID Connect UserInfo OAuth error contains non-error members");
+            if (challenge != null && json != null && !challenge.error().equals(json.error())) {
+                throw new ValidateException("OpenID Connect UserInfo error representations disagree");
             }
+            return new Error(json == null ? challenge : json, encoded.code());
         }
-        return new OAuth2ErrorResponse(new OAuth2ErrorCode(requiredString(object.values(), OAuth2.Parameters.ERROR)),
-                Optional.ofNullable(optionalString(object.values(), OAuth2.Parameters.ERROR_DESCRIPTION)),
-                Optional.ofNullable(optionalString(object.values(), OAuth2.Parameters.ERROR_URI)), Optional.empty());
-    }
-
-    /**
-     * Parses an optional unique RFC 6750 Bearer challenge.
-     *
-     * @param response error HTTP response
-     * @return standard OAuth error response or {@code null} when no challenge exists
-     * @throws ValidateException if multiplicity, scheme, or registered parameters are invalid
-     */
-    private static OAuth2ErrorResponse bearerChallenge(final Response response) {
-        final List<String> values = response.headers().values(Http.Header.WWW_AUTHENTICATE);
-        if (values.isEmpty()) {
-            return null;
-        }
-        if (values.size() != 1) {
-            throw new ValidateException("OpenID Connect UserInfo requires one WWW-Authenticate challenge");
-        }
-        final Challenge challenge = Challenge.parse(values.get(0));
-        if (!TokenType.BEARER.value().equalsIgnoreCase(challenge.scheme())) {
-            throw new ValidateException("OpenID Connect UserInfo challenge must use the Bearer scheme");
-        }
-        for (String name : challenge.parameters().keySet()) {
-            if (!challengeParameter(name)) {
-                throw new ValidateException("OpenID Connect UserInfo Bearer challenge contains an unknown parameter");
-            }
-        }
-        final String error = challenge.parameters().get(OAuth2.Parameters.ERROR);
-        if (error == null || error.isEmpty()) {
-            throw new ValidateException("OpenID Connect UserInfo Bearer challenge requires error");
-        }
-        return new OAuth2ErrorResponse(new OAuth2ErrorCode(error),
-                Optional.ofNullable(challenge.parameters().get(OAuth2.Parameters.ERROR_DESCRIPTION)),
-                Optional.ofNullable(challenge.parameters().get(OAuth2.Parameters.ERROR_URI)), Optional.empty());
-    }
-
-    /**
-     * Identifies parameters permitted in an RFC 6750 Bearer challenge.
-     *
-     * @param name exact challenge parameter name
-     * @return {@code true} for a registered Bearer challenge parameter
-     */
-    private static boolean challengeParameter(final String name) {
-        return HeaderValue.REALM.equals(name) || OAuth2.Parameters.error(name) || OAuth2.Parameters.SCOPE.equals(name);
-    }
-
-    /**
-     * Reads a required non-empty JSON string member.
-     *
-     * @param values parsed object members
-     * @param name   exact member name
-     * @return non-empty string value
-     */
-    private static String requiredString(final Map<String, JsonValue> values, final String name) {
-        final String value = optionalString(values, name);
-        if (value == null || value.isEmpty()) {
-            throw new ValidateException("OpenID Connect UserInfo error requires non-empty " + name);
-        }
-        return value;
-    }
-
-    /**
-     * Reads an optional JSON string member without coercion.
-     *
-     * @param values parsed object members
-     * @param name   exact member name
-     * @return string value or {@code null}
-     */
-    private static String optionalString(final Map<String, JsonValue> values, final String name) {
-        final JsonValue value = values.get(name);
-        if (value == null) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.StringValue string)) {
-            throw new ValidateException("OpenID Connect UserInfo error member must be a string: " + name);
-        }
-        return string.value();
-    }
-
-    /**
-     * Adds an optional string claim.
-     *
-     * @param members mutable claim object
-     * @param name    exact claim name
-     * @param value   optional string value
-     */
-    private static void put(final Map<String, JsonValue> members, final String name, final Optional<String> value) {
-        value.ifPresent(item -> members.put(name, new JsonValue.StringValue(item)));
-    }
-
-    /**
-     * Adds an optional Boolean claim.
-     *
-     * @param members mutable claim object
-     * @param name    exact claim name
-     * @param value   optional Boolean value
-     */
-    private static void putFlag(
-            final Map<String, JsonValue> members,
-            final String name,
-            final Optional<Boolean> value) {
-        value.ifPresent(item -> members.put(name, new JsonValue.BooleanValue(item)));
     }
 
     /**
@@ -501,34 +196,170 @@ public class UserInfoCodec {
     }
 
     /**
-     * Decodes and closes one bounded UserInfo success or standard OAuth Bearer error response.
+     * Decodes the structured address claim.
      *
-     * @param response owned Fabric HTTP response
-     * @return discriminated standard success or error branch
-     * @throws IllegalArgumentException if {@code response} is {@code null}
-     * @throws ValidateException        if status, media, JSON, challenge, or branch shape is invalid
+     * @param values claim object members
+     * @return optional typed address
      */
-    public Decoded decode(final Response response) {
-        final Response encoded = Assert.notNull(response, "OpenID Connect UserInfo HTTP response must not be null");
-        try (encoded) {
-            if (encoded.body().length() > Builder.MAXIMUM_DOCUMENT_BYTES) {
-                throw new ValidateException("OpenID Connect UserInfo response exceeds one MiB");
+    private static Optional<UserInfoResponse.Address> address(final Map<String, JsonValue> values) {
+        final JsonValue value = values.get(OpenIdConnect.Claims.ADDRESS);
+        if (value == null) {
+            return Optional.empty();
+        }
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("OpenID Connect UserInfo address must be a JSON object");
+        }
+        for (String name : object.values().keySet()) {
+            if (!addressMember(name)) {
+                throw new ValidateException("OpenID Connect UserInfo address contains an unknown member");
             }
-            if (encoded.code() == Http.Status.OK) {
-                return success(jsonObject(encoded));
+        }
+        return Optional.of(
+                new UserInfoResponse.Address(text(object.values(), OpenIdConnect.Claims.FORMATTED),
+                        text(object.values(), OpenIdConnect.Claims.STREET_ADDRESS),
+                        text(object.values(), OpenIdConnect.Claims.LOCALITY),
+                        text(object.values(), OpenIdConnect.Claims.REGION),
+                        text(object.values(), OpenIdConnect.Claims.POSTAL_CODE),
+                        text(object.values(), OpenIdConnect.Claims.COUNTRY)));
+    }
+
+    /**
+     * Identifies structured address members.
+     *
+     * @param name exact address member name
+     * @return {@code true} for a standard address member
+     */
+    private static boolean addressMember(final String name) {
+        return switch (name) {
+            case OpenIdConnect.Claims.FORMATTED, OpenIdConnect.Claims.STREET_ADDRESS, OpenIdConnect.Claims.LOCALITY, OpenIdConnect.Claims.REGION, OpenIdConnect.Claims.POSTAL_CODE, OpenIdConnect.Claims.COUNTRY -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Parses an optional unique RFC 6750 Bearer challenge.
+     *
+     * @param response error HTTP response
+     * @return standard OAuth error response or {@code null} when no challenge exists
+     * @throws ValidateException if multiplicity, scheme, or registered parameters are invalid
+     */
+    private static OAuth2ErrorResponse bearerChallenge(final Response response) {
+        final List<String> values = response.headers().values(Http.Header.WWW_AUTHENTICATE);
+        if (values.isEmpty()) {
+            return null;
+        }
+        if (values.size() != 1) {
+            throw new ValidateException("OpenID Connect UserInfo requires one WWW-Authenticate challenge");
+        }
+        final Challenge challenge = Challenge.parse(values.get(0));
+        if (!TokenType.BEARER.value().equalsIgnoreCase(challenge.scheme())) {
+            throw new ValidateException("OpenID Connect UserInfo challenge must use the Bearer scheme");
+        }
+        for (String name : challenge.parameters().keySet()) {
+            if (!challengeParameter(name)) {
+                throw new ValidateException("OpenID Connect UserInfo Bearer challenge contains an unknown parameter");
             }
-            if (encoded.code() < Http.Status.BAD_REQUEST || encoded.code() >= Http.Status.INTERNAL_SERVER_ERROR + 100) {
-                throw new ValidateException("OpenID Connect UserInfo endpoint returned a non-standard HTTP status");
+        }
+        final String error = challenge.parameters().get(OAuth2.Parameters.ERROR);
+        if (error == null || error.isEmpty()) {
+            throw new ValidateException("OpenID Connect UserInfo Bearer challenge requires error");
+        }
+        return new OAuth2ErrorResponse(new OAuth2ErrorCode(error),
+                Optional.ofNullable(challenge.parameters().get(OAuth2.Parameters.ERROR_DESCRIPTION)),
+                Optional.ofNullable(challenge.parameters().get(OAuth2.Parameters.ERROR_URI)), Optional.empty());
+    }
+
+    /**
+     * Parses and validates the RFC 6750 Authorization credential syntax.
+     *
+     * @param value complete Authorization field value
+     * @return sensitive bearer token
+     * @throws ValidateException if scheme, whitespace, or b64token grammar is invalid
+     */
+    private static String bearerToken(final String value) {
+        return new HeaderCodec().token68(value, Http.Auth.BEARER);
+    }
+
+    /**
+     * Identifies parameters permitted in an RFC 6750 Bearer challenge.
+     *
+     * @param name exact challenge parameter name
+     * @return {@code true} for a registered Bearer challenge parameter
+     */
+    private static boolean challengeParameter(final String name) {
+        return HeaderValue.REALM.equals(name) || OAuth2.Parameters.error(name) || OAuth2.Parameters.SCOPE.equals(name);
+    }
+
+    /**
+     * Decodes email claims.
+     *
+     * @param values claim object members
+     * @return optional typed email group
+     */
+    private static Optional<UserInfoResponse.Email> email(final Map<String, JsonValue> values) {
+        if (!present(values, OpenIdConnect.Claims.EMAIL, OpenIdConnect.Claims.EMAIL_VERIFIED)) {
+            return Optional.empty();
+        }
+        return Optional.of(
+                new UserInfoResponse.Email(text(values, OpenIdConnect.Claims.EMAIL),
+                        flag(values, OpenIdConnect.Claims.EMAIL_VERIFIED)));
+    }
+
+    /**
+     * Converts a strict standard OAuth JSON error object.
+     *
+     * @param object parsed error response object
+     * @return standard OAuth error model
+     * @throws ValidateException if members are missing, unknown, or have invalid types
+     */
+    private static OAuth2ErrorResponse error(final JsonValue.ObjectValue object) {
+        for (String name : object.values().keySet()) {
+            if (!OAuth2.Parameters.error(name)) {
+                throw new ValidateException("OpenID Connect UserInfo OAuth error contains non-error members");
             }
-            final OAuth2ErrorResponse challenge = bearerChallenge(encoded);
-            final OAuth2ErrorResponse json = encoded.body().length() == 0L ? null : error(jsonObject(encoded));
-            if (challenge == null && json == null) {
-                throw new ValidateException("OpenID Connect UserInfo error requires OAuth JSON or a Bearer challenge");
-            }
-            if (challenge != null && json != null && !challenge.error().equals(json.error())) {
-                throw new ValidateException("OpenID Connect UserInfo error representations disagree");
-            }
-            return new Error(json == null ? challenge : json, encoded.code());
+        }
+        return new OAuth2ErrorResponse(new OAuth2ErrorCode(requiredString(object.values(), OAuth2.Parameters.ERROR)),
+                Optional.ofNullable(optionalString(object.values(), OAuth2.Parameters.ERROR_DESCRIPTION)),
+                Optional.ofNullable(optionalString(object.values(), OAuth2.Parameters.ERROR_URI)), Optional.empty());
+    }
+
+    /**
+     * Reads one optional Boolean claim.
+     *
+     * @param values claim object members
+     * @param name   exact claim name
+     * @return normalized optional Boolean
+     */
+    private static Optional<Boolean> flag(final Map<String, JsonValue> values, final String name) {
+        final JsonValue value = values.get(name);
+        if (value == null) {
+            return Optional.empty();
+        }
+        if (value instanceof JsonValue.BooleanValue flag) {
+            return Optional.of(flag.value());
+        }
+        throw new ValidateException("OpenID Connect UserInfo claim must be a Boolean: " + name);
+    }
+
+    /**
+     * Reads one optional non-negative integral NumericDate claim.
+     *
+     * @param values claim object members
+     * @param name   exact claim name
+     * @return normalized optional long
+     */
+    private static Optional<Long> integer(final Map<String, JsonValue> values, final String name) {
+        final JsonValue value = values.get(name);
+        if (value == null) {
+            return Optional.empty();
+        }
+        if (!(value instanceof JsonValue.NumberValue number)) {
+            throw new ValidateException("OpenID Connect UserInfo NumericDate must be a JSON number");
+        }
+        try {
+            return Optional.of(number.value().longValueExact());
+        } catch (ArithmeticException cause) {
+            throw new ValidateException("OpenID Connect UserInfo NumericDate must be an integral long", cause);
         }
     }
 
@@ -556,10 +387,172 @@ public class UserInfoCodec {
     }
 
     /**
-     * Discriminates standard UserInfo success from OAuth Bearer error responses.
+     * Decodes the standard person-name claim group.
+     *
+     * @param values claim object members
+     * @return optional typed name group
      */
-    public interface Decoded {
+    private static Optional<UserInfoResponse.Name> name(final Map<String, JsonValue> values) {
+        if (!present(
+                values,
+                OpenIdConnect.Claims.NAME,
+                OpenIdConnect.Claims.GIVEN_NAME,
+                OpenIdConnect.Claims.FAMILY_NAME,
+                OpenIdConnect.Claims.MIDDLE_NAME,
+                OpenIdConnect.Claims.NICKNAME,
+                OpenIdConnect.Claims.PREFERRED_USERNAME)) {
+            return Optional.empty();
+        }
+        return Optional.of(
+                new UserInfoResponse.Name(text(values, OpenIdConnect.Claims.NAME),
+                        text(values, OpenIdConnect.Claims.GIVEN_NAME), text(values, OpenIdConnect.Claims.FAMILY_NAME),
+                        text(values, OpenIdConnect.Claims.MIDDLE_NAME), text(values, OpenIdConnect.Claims.NICKNAME),
+                        text(values, OpenIdConnect.Claims.PREFERRED_USERNAME)));
+    }
 
+    /**
+     * Reads an optional JSON string member without coercion.
+     *
+     * @param values parsed object members
+     * @param name   exact member name
+     * @return string value or {@code null}
+     */
+    private static String optionalString(final Map<String, JsonValue> values, final String name) {
+        final JsonValue value = values.get(name);
+        if (value == null) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.StringValue string)) {
+            throw new ValidateException("OpenID Connect UserInfo error member must be a string: " + name);
+        }
+        return string.value();
+    }
+
+    /**
+     * Decodes telephone claims.
+     *
+     * @param values claim object members
+     * @return optional typed telephone group
+     */
+    private static Optional<UserInfoResponse.Phone> phone(final Map<String, JsonValue> values) {
+        if (!present(values, OpenIdConnect.Claims.PHONE_NUMBER, OpenIdConnect.Claims.PHONE_NUMBER_VERIFIED)) {
+            return Optional.empty();
+        }
+        return Optional.of(
+                new UserInfoResponse.Phone(text(values, OpenIdConnect.Claims.PHONE_NUMBER),
+                        flag(values, OpenIdConnect.Claims.PHONE_NUMBER_VERIFIED)));
+    }
+
+    /**
+     * Tests whether any named claim is present.
+     *
+     * @param values claim object members
+     * @param names  candidate claim names
+     * @return {@code true} when at least one claim exists
+     */
+    private static boolean present(final Map<String, JsonValue> values, final String... names) {
+        for (String name : names) {
+            if (values.containsKey(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Adds an optional string claim.
+     *
+     * @param members mutable claim object
+     * @param name    exact claim name
+     * @param value   optional string value
+     */
+    private static void put(final Map<String, JsonValue> members, final String name, final Optional<String> value) {
+        value.ifPresent(item -> members.put(name, new JsonValue.StringValue(item)));
+    }
+
+    /**
+     * Adds an optional Boolean claim.
+     *
+     * @param members mutable claim object
+     * @param name    exact claim name
+     * @param value   optional Boolean value
+     */
+    private static void putFlag(
+            final Map<String, JsonValue> members,
+            final String name,
+            final Optional<Boolean> value) {
+        value.ifPresent(item -> members.put(name, new JsonValue.BooleanValue(item)));
+    }
+
+    /**
+     * Reads a required non-empty JSON string member.
+     *
+     * @param values parsed object members
+     * @param name   exact member name
+     * @return non-empty string value
+     */
+    private static String requiredString(final Map<String, JsonValue> values, final String name) {
+        final String value = optionalString(values, name);
+        if (value == null || value.isEmpty()) {
+            throw new ValidateException("OpenID Connect UserInfo error requires non-empty " + name);
+        }
+        return value;
+    }
+
+    /**
+     * Identifies standard OpenID Connect UserInfo claims represented by typed components.
+     *
+     * @param name exact claim name
+     * @return {@code true} for a typed standard claim
+     */
+    private static boolean standardClaim(final String name) {
+        return switch (name) {
+            case JwtClaims.SUBJECT, OpenIdConnect.Claims.NAME, OpenIdConnect.Claims.GIVEN_NAME, OpenIdConnect.Claims.FAMILY_NAME, OpenIdConnect.Claims.MIDDLE_NAME, OpenIdConnect.Claims.NICKNAME, OpenIdConnect.Claims.PREFERRED_USERNAME, OpenIdConnect.Claims.PROFILE, OpenIdConnect.Claims.PICTURE, OpenIdConnect.Claims.WEBSITE, OpenIdConnect.Claims.EMAIL, OpenIdConnect.Claims.EMAIL_VERIFIED, OpenIdConnect.Claims.GENDER, OpenIdConnect.Claims.BIRTHDATE, OpenIdConnect.Claims.ZONE_INFO, OpenIdConnect.Claims.LOCALE, OpenIdConnect.Claims.PHONE_NUMBER, OpenIdConnect.Claims.PHONE_NUMBER_VERIFIED, OpenIdConnect.Claims.ADDRESS, OpenIdConnect.Claims.UPDATED_AT -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Converts a standard UserInfo Claims object to the typed success branch.
+     *
+     * @param object parsed response object
+     * @return decoded successful branch
+     * @throws ValidateException if subject or branch exclusivity is invalid
+     */
+    private static Success success(final JsonValue.ObjectValue object) {
+        for (String name : object.values().keySet()) {
+            if (OAuth2.Parameters.error(name)) {
+                throw new ValidateException("OpenID Connect UserInfo success must not contain OAuth error members");
+            }
+        }
+        final JsonValue subjectValue = object.values().get(JwtClaims.SUBJECT);
+        if (!(subjectValue instanceof JsonValue.StringValue subject) || subject.value().isBlank()) {
+            throw new ValidateException("OpenID Connect UserInfo response requires non-blank string sub");
+        }
+        final Map<String, JsonValue> values = object.values();
+        final Map<String, JsonValue> extensions = new LinkedHashMap<>();
+        values.forEach((name, value) -> {
+            if (!standardClaim(name)) {
+                extensions.put(name, value);
+            }
+        });
+        return new Success(new UserInfoResponse(new UserInfoResponse.Subject(subject.value()), name(values),
+                address(values), phone(values), email(values), text(values, OpenIdConnect.Claims.PROFILE),
+                text(values, OpenIdConnect.Claims.PICTURE), text(values, OpenIdConnect.Claims.WEBSITE),
+                text(values, OpenIdConnect.Claims.GENDER), text(values, OpenIdConnect.Claims.BIRTHDATE),
+                text(values, OpenIdConnect.Claims.ZONE_INFO), text(values, OpenIdConnect.Claims.LOCALE),
+                integer(values, OpenIdConnect.Claims.UPDATED_AT), new JsonValue.ObjectValue(extensions)));
+    }
+
+    /**
+     * Reads one optional string claim.
+     *
+     * @param values claim object members
+     * @param name   exact claim name
+     * @return normalized optional string
+     */
+    private static Optional<String> text(final Map<String, JsonValue> values, final String name) {
+        return Optional.ofNullable(optionalString(values, name));
     }
 
     /**
@@ -601,6 +594,13 @@ public class UserInfoCodec {
                 throw new ValidateException("OpenID Connect UserInfo error status must be 4xx or 5xx");
             }
         }
+
+    }
+
+    /**
+     * Discriminates standard UserInfo success from OAuth Bearer error responses.
+     */
+    public interface Decoded {
 
     }
 

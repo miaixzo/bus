@@ -42,16 +42,6 @@ public class CnapsProvider extends AbstractProvider {
     }
 
     /**
-     * Returns the masking strategy used to register this CNAPS-code provider.
-     *
-     * @return {@link EnumValue.Masking#CNAPS_CODE}
-     */
-    @Override
-    public EnumValue.Masking type() {
-        return EnumValue.Masking.CNAPS_CODE;
-    }
-
-    /**
      * Applies CNAPS code-specific desensitization logic to the provided value.
      *
      * @param object  The object containing the CNAPS code string to be desensitized.
@@ -67,6 +57,16 @@ public class CnapsProvider extends AbstractProvider {
         String snapCard = object.toString();
         return StringKit
                 .padPre(StringKit.left(snapCard, 4), StringKit.length(snapCard), StringKit.fill(10, shield.shadow()));
+    }
+
+    /**
+     * Returns the masking strategy used to register this CNAPS-code provider.
+     *
+     * @return {@link EnumValue.Masking#CNAPS_CODE}
+     */
+    @Override
+    public EnumValue.Masking type() {
+        return EnumValue.Masking.CNAPS_CODE;
     }
 
 }

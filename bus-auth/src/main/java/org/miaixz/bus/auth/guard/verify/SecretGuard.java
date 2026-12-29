@@ -51,49 +51,14 @@ public class SecretGuard {
     }
 
     /**
-     * Strictly encodes secret characters as an exactly sized UTF-8 byte array.
+     * Overwrites caller-owned secret character material in place.
      *
-     * @param secret secret character material
-     * @return exact encoded bytes owned by the caller
-     * @throws ValidateException if malformed Unicode input cannot be encoded
-     */
-    private static byte[] encode(final char[] secret) {
-        try {
-            final ByteBuffer buffer = Charset.UTF_8.newEncoder().onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT).encode(CharBuffer.wrap(secret));
-            final byte[] encoded = new byte[buffer.remaining()];
-            buffer.get(encoded);
-            if (buffer.hasArray()) {
-                Arrays.fill(buffer.array(), (byte) 0);
-            }
-            return encoded;
-        } catch (CharacterCodingException cause) {
-            throw new ValidateException("Secret material is not valid UTF-8 input", cause);
-        }
-    }
-
-    /**
-     * Validates strict UTF-8 encoding and inclusive encoded length limits.
-     *
-     * @param secret       short-lived secret character material
-     * @param minimumBytes minimum permitted UTF-8 byte length, inclusive
-     * @param maximumBytes maximum permitted UTF-8 byte length, inclusive
+     * @param secret secret material to erase
      * @throws IllegalArgumentException if {@code secret} is {@code null}
-     * @throws ValidateException        if bounds are invalid, encoding fails, or the byte length is outside the bounds
      */
-    public void validate(final char[] secret, final int minimumBytes, final int maximumBytes) {
+    public void clear(final char[] secret) {
         Assert.notNull(secret, "Secret material must not be null");
-        if (minimumBytes < 0 || maximumBytes < minimumBytes) {
-            throw new ValidateException("Secret byte-length bounds are invalid");
-        }
-        final byte[] encoded = encode(secret);
-        try {
-            if (encoded.length < minimumBytes || encoded.length > maximumBytes) {
-                throw new ValidateException("Secret UTF-8 byte length is outside the permitted bounds");
-            }
-        } finally {
-            Arrays.fill(encoded, (byte) 0);
-        }
+        Arrays.fill(secret, Symbol.C_NUL);
     }
 
     /**
@@ -122,14 +87,49 @@ public class SecretGuard {
     }
 
     /**
-     * Overwrites caller-owned secret character material in place.
+     * Validates strict UTF-8 encoding and inclusive encoded length limits.
      *
-     * @param secret secret material to erase
+     * @param secret       short-lived secret character material
+     * @param minimumBytes minimum permitted UTF-8 byte length, inclusive
+     * @param maximumBytes maximum permitted UTF-8 byte length, inclusive
      * @throws IllegalArgumentException if {@code secret} is {@code null}
+     * @throws ValidateException        if bounds are invalid, encoding fails, or the byte length is outside the bounds
      */
-    public void clear(final char[] secret) {
+    public void validate(final char[] secret, final int minimumBytes, final int maximumBytes) {
         Assert.notNull(secret, "Secret material must not be null");
-        Arrays.fill(secret, Symbol.C_NUL);
+        if (minimumBytes < 0 || maximumBytes < minimumBytes) {
+            throw new ValidateException("Secret byte-length bounds are invalid");
+        }
+        final byte[] encoded = encode(secret);
+        try {
+            if (encoded.length < minimumBytes || encoded.length > maximumBytes) {
+                throw new ValidateException("Secret UTF-8 byte length is outside the permitted bounds");
+            }
+        } finally {
+            Arrays.fill(encoded, (byte) 0);
+        }
+    }
+
+    /**
+     * Strictly encodes secret characters as an exactly sized UTF-8 byte array.
+     *
+     * @param secret secret character material
+     * @return exact encoded bytes owned by the caller
+     * @throws ValidateException if malformed Unicode input cannot be encoded
+     */
+    private static byte[] encode(final char[] secret) {
+        try {
+            final ByteBuffer buffer = Charset.UTF_8.newEncoder().onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT).encode(CharBuffer.wrap(secret));
+            final byte[] encoded = new byte[buffer.remaining()];
+            buffer.get(encoded);
+            if (buffer.hasArray()) {
+                Arrays.fill(buffer.array(), (byte) 0);
+            }
+            return encoded;
+        } catch (CharacterCodingException cause) {
+            throw new ValidateException("Secret material is not valid UTF-8 input", cause);
+        }
     }
 
 }

@@ -72,75 +72,27 @@ public class ValueSelector implements Serializable {
     }
 
     /**
-     * Executes the value of operation.
+     * Compares this instance with another object for equality.
      *
-     * @param s the s.
-     * @return the operation result.
+     * @param object the object.
+     * @return true if the condition is met; otherwise false.
      */
-    public static ValueSelector valueOf(String s) {
-        int fromIndex = s.lastIndexOf("DicomAttribute");
-        try {
-            return new ValueSelector(AttributeSelector.valueOf(s), AttributeSelector.selectNumber(s, fromIndex) - 1);
-        } catch (Exception e) {
-            throw new IllegalArgumentException(s);
-        }
+    @Override
+    public boolean equals(Object object) {
+        if (!(object instanceof ValueSelector))
+            return false;
+
+        return toString().equals(object.toString());
     }
 
     /**
-     * Executes the tag operation.
+     * Returns the hash code.
      *
-     * @return the operation result.
+     * @return true if the condition is met; otherwise false.
      */
-    public int tag() {
-        return attributeSelector.tag();
-    }
-
-    /**
-     * Executes the private creator operation.
-     *
-     * @return the operation result.
-     */
-    public String privateCreator() {
-        return attributeSelector.privateCreator();
-    }
-
-    /**
-     * Executes the level operation.
-     *
-     * @return the operation result.
-     */
-    public int level() {
-        return attributeSelector.level();
-    }
-
-    /**
-     * Executes the item pointer operation.
-     *
-     * @param index the index.
-     * @return the operation result.
-     */
-    public ItemPointer itemPointer(int index) {
-        return attributeSelector.itemPointer(index);
-    }
-
-    /**
-     * Executes the value index operation.
-     *
-     * @return the operation result.
-     */
-    public int valueIndex() {
-        return valueIndex;
-    }
-
-    /**
-     * Executes the select string value operation.
-     *
-     * @param attrs  the attrs.
-     * @param defVal the def val.
-     * @return the operation result.
-     */
-    public String selectStringValue(Attributes attrs, String defVal) {
-        return attributeSelector.selectStringValue(attrs, valueIndex, defVal);
+    @Override
+    public int hashCode() {
+        return toString().hashCode();
     }
 
     /**
@@ -157,27 +109,75 @@ public class ValueSelector implements Serializable {
     }
 
     /**
-     * Returns the hash code.
+     * Executes the item pointer operation.
      *
-     * @return true if the condition is met; otherwise false.
+     * @param index the index.
+     * @return the operation result.
      */
-    @Override
-    public int hashCode() {
-        return toString().hashCode();
+    public ItemPointer itemPointer(int index) {
+        return attributeSelector.itemPointer(index);
     }
 
     /**
-     * Compares this instance with another object for equality.
+     * Executes the level operation.
      *
-     * @param object the object.
-     * @return true if the condition is met; otherwise false.
+     * @return the operation result.
      */
-    @Override
-    public boolean equals(Object object) {
-        if (!(object instanceof ValueSelector))
-            return false;
+    public int level() {
+        return attributeSelector.level();
+    }
 
-        return toString().equals(object.toString());
+    /**
+     * Executes the private creator operation.
+     *
+     * @return the operation result.
+     */
+    public String privateCreator() {
+        return attributeSelector.privateCreator();
+    }
+
+    /**
+     * Executes the select string value operation.
+     *
+     * @param attrs  the attrs.
+     * @param defVal the def val.
+     * @return the operation result.
+     */
+    public String selectStringValue(Attributes attrs, String defVal) {
+        return attributeSelector.selectStringValue(attrs, valueIndex, defVal);
+    }
+
+    /**
+     * Executes the tag operation.
+     *
+     * @return the operation result.
+     */
+    public int tag() {
+        return attributeSelector.tag();
+    }
+
+    /**
+     * Executes the value index operation.
+     *
+     * @return the operation result.
+     */
+    public int valueIndex() {
+        return valueIndex;
+    }
+
+    /**
+     * Executes the value of operation.
+     *
+     * @param s the s.
+     * @return the operation result.
+     */
+    public static ValueSelector valueOf(String s) {
+        int fromIndex = s.lastIndexOf("DicomAttribute");
+        try {
+            return new ValueSelector(AttributeSelector.valueOf(s), AttributeSelector.selectNumber(s, fromIndex) - 1);
+        } catch (Exception e) {
+            throw new IllegalArgumentException(s);
+        }
     }
 
 }

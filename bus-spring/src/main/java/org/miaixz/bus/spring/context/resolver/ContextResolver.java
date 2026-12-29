@@ -57,149 +57,14 @@ public final class ContextResolver {
     private final ServiceSettings settings;
 
     /**
-     * HTTP data available only inside the active dispatch. Routing metadata becomes available after mapping. This view
-     * is deliberately separate from transferable {@link ContextState} instances.
+     * Binds the application's evaluator and effective service mode.
      *
-     * @param method     HTTP verb
-     * @param path       application-relative path
-     * @param headers    visible header values in wire order
-     * @param parameters query and form values
-     * @param cookies    first cookie of each name
-     * @param json       cached JSON object
-     * @param multipart  text parts only
-     * @param variables  matched path variables
-     * @param handler    mapped controller type
-     * @param attribute  server-side attribute lookup
+     * @param guard    shared evaluator
+     * @param settings normalized service configuration
      */
-    public record Request(String method, String path, Map<String, List<String>> headers,
-            Map<String, List<String>> parameters, Map<String, String> cookies, Map<String, Object> json,
-            Map<String, String> multipart, SupplierX<Map<String, String>> variables, SupplierX<Class<?>> handler,
-            FunctionX<String, Object> attribute) {
-
-        /**
-         * Empty view used outside HTTP dispatches.
-         */
-        public static final Request EMPTY = new Request(null, null, Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
-                Map::of, () -> null, name -> null);
-
-        /**
-         * Detaches all value collections, including nested JSON objects and arrays.
-         *
-         * @param method     HTTP verb
-         * @param path       application-relative path
-         * @param headers    visible header values in wire order
-         * @param parameters query and form values
-         * @param cookies    first cookie of each name
-         * @param json       cached JSON object
-         * @param multipart  text parts only
-         * @param variables  matched path variables
-         * @param handler    mapped controller type
-         * @param attribute  server-side attribute lookup
-         */
-        public Request {
-            headers = copy(headers, true);
-            parameters = copy(parameters, false);
-            cookies = Map.copyOf(cookies);
-            json = freeze(json);
-            multipart = Map.copyOf(multipart);
-        }
-
-        /**
-         * Prevents logs from revealing cookies, headers or request fields.
-         *
-         * @return the view type without request data
-         */
-        @Override
-        public String toString() {
-            return Request.class.getSimpleName();
-        }
-
-        /**
-         * Copies all values, retaining header case-insensitivity and parameter spelling.
-         *
-         * @param source  incoming values
-         * @param headers whether names are HTTP headers
-         * @return immutable multi-value map
-         */
-        private static Map<String, List<String>> copy(Map<String, List<String>> source, boolean headers) {
-            Map<String, List<String>> values = headers ? new CaseInsensitiveMap<>() : new LinkedHashMap<>();
-            source.forEach((key, list) -> values.merge(key, List.copyOf(list), (first, next) -> {
-                List<String> combined = new ArrayList<>(first);
-                combined.addAll(next);
-                return List.copyOf(combined);
-            }));
-            return Collections.unmodifiableMap(values);
-        }
-
-        /**
-         * Freezes JSON containers while retaining JSON nulls.
-         *
-         * @param value decoded JSON
-         * @param <T>   JSON value type
-         * @return immutable representation
-         */
-        private static <T> T freeze(T value) {
-            if (value instanceof Map<?, ?> object) {
-                Map<Object, Object> result = new LinkedHashMap<>();
-                object.forEach((key, item) -> result.put(key, freeze(item)));
-                return (T) Collections.unmodifiableMap(result);
-            }
-            if (value instanceof List<?> array) {
-                return (T) array.stream().map(Request::freeze).toList();
-            }
-            return value;
-        }
-
-        /**
-         * Returns a first-value projection without discarding repeated values in the snapshot.
-         *
-         * @param source header or parameter values
-         * @return read-only projection
-         */
-        public Map<String, String> first(Map<String, List<String>> source) {
-            Map<String, String> result = source == headers ? new CaseInsensitiveMap<>() : new LinkedHashMap<>();
-            source.forEach((name, values) -> {
-                if (!values.isEmpty()) {
-                    result.put(name, values.getFirst());
-                }
-            });
-            return Collections.unmodifiableMap(result);
-        }
-
-    }
-
-    /**
-     * Chooses the identity source before reading the body. When service admission is inactive, upstream identity fields
-     * are accepted from any caller, including direct clients.
-     *
-     * @param decision current service decision, absent when the filter is inactive
-     * @return the only permitted identity source
-     * @throws ValidateException if a required decision is absent or admission failed
-     */
-    public Source source(InboundDecision decision) {
-        if (settings.mode() == ServiceMode.DISABLED) {
-            return Source.NONE;
-        }
-        if (decision != null && decision.status() != InboundDecision.Status.ACCEPTED) {
-            var error = switch (decision.status()) {
-                case REJECTED -> ErrorCode._401;
-                case FORBIDDEN -> ErrorCode._403;
-                default -> ErrorCode._503;
-            };
-            throw new ValidateException(Errors.Entry.of(decision.httpStatus(), error.getKey(), error.getValue()));
-        }
-        if (settings.mode() == ServiceMode.INACTIVE) {
-            return Source.UPSTREAM;
-        }
-        if (settings.mode() == ServiceMode.ACTIVE) {
-            if (decision == null) {
-                throw RouteFailure.unavailable();
-            }
-            if (settings.identitySource() != null) {
-                return decision.delegatesFrom(settings.identitySource()) ? Source.DIRECT_SERVICE : Source.NONE;
-            }
-        }
-        return guard.hasLocalProviders() ? Source.LOCAL : Source.NONE;
+    public ContextResolver(GuardEvaluator guard, ServiceSettings settings) {
+        this.guard = Objects.requireNonNull(guard);
+        this.settings = Objects.requireNonNull(settings);
     }
 
     /**
@@ -211,35 +76,6 @@ public final class ContextResolver {
      */
     public boolean needsFields(Set<String> names, Source source) {
         return !names.isEmpty() || source.delegated();
-    }
-
-    /**
-     * Reads the identity projection without allowing a second representation to override the first.
-     *
-     * @param request immutable request fields
-     * @return verified subject or null when no claims were supplied
-     */
-    private static Authorize subject(Request request) {
-        Map<String, String> fields = MapKit.newHashMap(true);
-        request.parameters().forEach((name, values) -> {
-            if (AccessClaims.canonical(name) != null) {
-                if (!AccessClaims.transferable(name) || values.size() != Normal._1) {
-                    throw RouteFailure.badRequest(null);
-                }
-                fields.put(name, values.getFirst());
-            }
-        });
-        request.json().forEach((name, value) -> {
-            if (AccessClaims.canonical(name) != null && (!AccessClaims.transferable(name)
-                    || !(value instanceof String text) || fields.putIfAbsent(name, text) != null)) {
-                throw RouteFailure.badRequest(null);
-            }
-        });
-        var subject = AccessClaims.subject(fields);
-        if (subject != null && !AccessClaims.complete(subject)) {
-            throw new AuthorizedException(ErrorCode._401);
-        }
-        return subject;
     }
 
     /**
@@ -299,14 +135,193 @@ public final class ContextResolver {
     }
 
     /**
-     * Binds the application's evaluator and effective service mode.
+     * Chooses the identity source before reading the body. When service admission is inactive, upstream identity fields
+     * are accepted from any caller, including direct clients.
      *
-     * @param guard    shared evaluator
-     * @param settings normalized service configuration
+     * @param decision current service decision, absent when the filter is inactive
+     * @return the only permitted identity source
+     * @throws ValidateException if a required decision is absent or admission failed
      */
-    public ContextResolver(GuardEvaluator guard, ServiceSettings settings) {
-        this.guard = Objects.requireNonNull(guard);
-        this.settings = Objects.requireNonNull(settings);
+    public Source source(InboundDecision decision) {
+        if (settings.mode() == ServiceMode.DISABLED) {
+            return Source.NONE;
+        }
+        if (decision != null && decision.status() != InboundDecision.Status.ACCEPTED) {
+            var error = switch (decision.status()) {
+                case REJECTED -> ErrorCode._401;
+                case FORBIDDEN -> ErrorCode._403;
+                default -> ErrorCode._503;
+            };
+            throw new ValidateException(Errors.Entry.of(decision.httpStatus(), error.getKey(), error.getValue()));
+        }
+        if (settings.mode() == ServiceMode.INACTIVE) {
+            return Source.UPSTREAM;
+        }
+        if (settings.mode() == ServiceMode.ACTIVE) {
+            if (decision == null) {
+                throw RouteFailure.unavailable();
+            }
+            if (settings.identitySource() != null) {
+                return decision.delegatesFrom(settings.identitySource()) ? Source.DIRECT_SERVICE : Source.NONE;
+            }
+        }
+        return guard.hasLocalProviders() ? Source.LOCAL : Source.NONE;
+    }
+
+    /**
+     * Reads the identity projection without allowing a second representation to override the first.
+     *
+     * @param request immutable request fields
+     * @return verified subject or null when no claims were supplied
+     */
+    private static Authorize subject(Request request) {
+        Map<String, String> fields = MapKit.newHashMap(true);
+        request.parameters().forEach((name, values) -> {
+            if (AccessClaims.canonical(name) != null) {
+                if (!AccessClaims.transferable(name) || values.size() != Normal._1) {
+                    throw RouteFailure.badRequest(null);
+                }
+                fields.put(name, values.getFirst());
+            }
+        });
+        request.json().forEach((name, value) -> {
+            if (AccessClaims.canonical(name) != null && (!AccessClaims.transferable(name)
+                    || !(value instanceof String text) || fields.putIfAbsent(name, text) != null)) {
+                throw RouteFailure.badRequest(null);
+            }
+        });
+        var subject = AccessClaims.subject(fields);
+        if (subject != null && !AccessClaims.complete(subject)) {
+            throw new AuthorizedException(ErrorCode._401);
+        }
+        return subject;
+    }
+
+    /**
+     * HTTP data available only inside the active dispatch. Routing metadata becomes available after mapping. This view
+     * is deliberately separate from transferable {@link ContextState} instances.
+     *
+     * @param method     HTTP verb
+     * @param path       application-relative path
+     * @param headers    visible header values in wire order
+     * @param parameters query and form values
+     * @param cookies    first cookie of each name
+     * @param json       cached JSON object
+     * @param multipart  text parts only
+     * @param variables  matched path variables
+     * @param handler    mapped controller type
+     * @param attribute  server-side attribute lookup
+     */
+    public record Request(String method, String path, Map<String, List<String>> headers,
+            Map<String, List<String>> parameters, Map<String, String> cookies, Map<String, Object> json,
+            Map<String, String> multipart, SupplierX<Map<String, String>> variables, SupplierX<Class<?>> handler,
+            FunctionX<String, Object> attribute) {
+
+        /**
+         * Empty view used outside HTTP dispatches.
+         */
+        public static final Request EMPTY = new Request(null, null, Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
+                Map::of, () -> null, name -> null);
+
+        /**
+         * Detaches all value collections, including nested JSON objects and arrays.
+         *
+         * @param method     HTTP verb
+         * @param path       application-relative path
+         * @param headers    visible header values in wire order
+         * @param parameters query and form values
+         * @param cookies    first cookie of each name
+         * @param json       cached JSON object
+         * @param multipart  text parts only
+         * @param variables  matched path variables
+         * @param handler    mapped controller type
+         * @param attribute  server-side attribute lookup
+         */
+        public Request {
+            headers = copy(headers, true);
+            parameters = copy(parameters, false);
+            cookies = Map.copyOf(cookies);
+            json = freeze(json);
+            multipart = Map.copyOf(multipart);
+        }
+
+        /**
+         * Returns a first-value projection without discarding repeated values in the snapshot.
+         *
+         * @param source header or parameter values
+         * @return read-only projection
+         */
+        public Map<String, String> first(Map<String, List<String>> source) {
+            Map<String, String> result = source == headers ? new CaseInsensitiveMap<>() : new LinkedHashMap<>();
+            source.forEach((name, values) -> {
+                if (!values.isEmpty()) {
+                    result.put(name, values.getFirst());
+                }
+            });
+            return Collections.unmodifiableMap(result);
+        }
+
+        /**
+         * Prevents logs from revealing cookies, headers or request fields.
+         *
+         * @return the view type without request data
+         */
+        @Override
+        public String toString() {
+            return Request.class.getSimpleName();
+        }
+
+        /**
+         * Copies all values, retaining header case-insensitivity and parameter spelling.
+         *
+         * @param source  incoming values
+         * @param headers whether names are HTTP headers
+         * @return immutable multi-value map
+         */
+        private static Map<String, List<String>> copy(Map<String, List<String>> source, boolean headers) {
+            Map<String, List<String>> values = headers ? new CaseInsensitiveMap<>() : new LinkedHashMap<>();
+            source.forEach((key, list) -> values.merge(key, List.copyOf(list), (first, next) -> {
+                List<String> combined = new ArrayList<>(first);
+                combined.addAll(next);
+                return List.copyOf(combined);
+            }));
+            return Collections.unmodifiableMap(values);
+        }
+
+        /**
+         * Freezes JSON containers while retaining JSON nulls.
+         *
+         * @param value decoded JSON
+         * @param <T>   JSON value type
+         * @return immutable representation
+         */
+        private static <T> T freeze(T value) {
+            if (value instanceof Map<?, ?> object) {
+                Map<Object, Object> result = new LinkedHashMap<>();
+                object.forEach((key, item) -> result.put(key, freeze(item)));
+                return (T) Collections.unmodifiableMap(result);
+            }
+            if (value instanceof List<?> array) {
+                return (T) array.stream().map(Request::freeze).toList();
+            }
+            return value;
+        }
+
+    }
+
+    /**
+     * Immutable application settings without service credentials.
+     *
+     * @param mode           actual service filter status
+     * @param identitySource configured direct gateway, if any
+     */
+    public record ServiceSettings(ServiceMode mode, String identitySource) {
+
+        /**
+         * Default for applications without service guard integration.
+         */
+        public static final ServiceSettings UNKNOWN = new ServiceSettings(ServiceMode.UNKNOWN, null);
+
     }
 
     /**
@@ -333,21 +348,6 @@ public final class ContextResolver {
          * No service configuration is available.
          */
         UNKNOWN
-    }
-
-    /**
-     * Immutable application settings without service credentials.
-     *
-     * @param mode           actual service filter status
-     * @param identitySource configured direct gateway, if any
-     */
-    public record ServiceSettings(ServiceMode mode, String identitySource) {
-
-        /**
-         * Default for applications without service guard integration.
-         */
-        public static final ServiceSettings UNKNOWN = new ServiceSettings(ServiceMode.UNKNOWN, null);
-
     }
 
     /**

@@ -59,54 +59,6 @@ public class RadiusServerDriver implements ProtocolDriver<RadiusServerOptions> {
     }
 
     /**
-     * Returns the RADIUS server scheme bound to this driver.
-     *
-     * @return immutable RADIUS server scheme
-     */
-    @Override
-    public RadiusServerScheme scheme() {
-        return new RadiusServerScheme();
-    }
-
-    /**
-     * Narrows generic Source options to RADIUS server options.
-     *
-     * @param options generic Source options
-     * @return validated RADIUS server options
-     */
-    @Override
-    public RadiusServerOptions require(final Options<?> options) {
-        if (options instanceof RadiusServerOptions value) {
-            return value;
-        }
-        throw new ValidateException("RADIUS server driver requires RadiusServerOptions");
-    }
-
-    /**
-     * Declares the request binding and shared-secret slots required by RADIUS.
-     *
-     * @param source  Source configuration
-     * @param options validated RADIUS server options
-     * @return exact project integration slots
-     */
-    @Override
-    public WorkerSlots slots(final Source source, final RadiusServerOptions options) {
-        return WorkerSlots.of(WorkerSlots.Slot.BINDING, WorkerSlots.Slot.SECRET);
-    }
-
-    /**
-     * Declares the security rule required by the RADIUS server.
-     *
-     * @param source  Source configuration
-     * @param options validated RADIUS server options
-     * @return exact framework dependencies
-     */
-    @Override
-    public Dependencies dependencies(final Source source, final RadiusServerOptions options) {
-        return Dependencies.of(Dependencies.Service.POLICIES);
-    }
-
-    /**
      * Consumes typed options, resolves the exact handler binding, and assembles both RADIUS operations.
      *
      * @param prepared one-time validated Source graph, Options and dependency declaration
@@ -149,6 +101,54 @@ public class RadiusServerDriver implements ProtocolDriver<RadiusServerOptions> {
     }
 
     /**
+     * Declares the security rule required by the RADIUS server.
+     *
+     * @param source  Source configuration
+     * @param options validated RADIUS server options
+     * @return exact framework dependencies
+     */
+    @Override
+    public Dependencies dependencies(final Source source, final RadiusServerOptions options) {
+        return Dependencies.of(Dependencies.Service.POLICIES);
+    }
+
+    /**
+     * Narrows generic Source options to RADIUS server options.
+     *
+     * @param options generic Source options
+     * @return validated RADIUS server options
+     */
+    @Override
+    public RadiusServerOptions require(final Options<?> options) {
+        if (options instanceof RadiusServerOptions value) {
+            return value;
+        }
+        throw new ValidateException("RADIUS server driver requires RadiusServerOptions");
+    }
+
+    /**
+     * Returns the RADIUS server scheme bound to this driver.
+     *
+     * @return immutable RADIUS server scheme
+     */
+    @Override
+    public RadiusServerScheme scheme() {
+        return new RadiusServerScheme();
+    }
+
+    /**
+     * Declares the request binding and shared-secret slots required by RADIUS.
+     *
+     * @param source  Source configuration
+     * @param options validated RADIUS server options
+     * @return exact project integration slots
+     */
+    @Override
+    public WorkerSlots slots(final Source source, final RadiusServerOptions options) {
+        return WorkerSlots.of(WorkerSlots.Slot.BINDING, WorkerSlots.Slot.SECRET);
+    }
+
+    /**
      * Routes the exact RADIUS capability manifest to its two immutable services.
      */
     private static final class CompiledServer implements SourceWorker {
@@ -180,74 +180,6 @@ public class RadiusServerDriver implements ProtocolDriver<RadiusServerOptions> {
             this.manifest = Assert.notNull(manifest, "RADIUS server manifest must not be null");
             this.access = Assert.notNull(access, "RADIUS Access service must not be null");
             this.accounting = Assert.notNull(accounting, "RADIUS Accounting service must not be null");
-        }
-
-        /**
-         * Narrows a delegated outcome through the exact declared response class.
-         *
-         * @param stage        delegated operation stage
-         * @param responseType exact capability response type
-         * @param <S>          expected success type
-         * @return type-safe delegated outcome
-         */
-        private static <S> CompletionStage<Outcome<S>> narrow(
-                final CompletionStage<? extends Outcome<?>> stage,
-                final Class<S> responseType) {
-            return stage.thenApply(outcome -> switch (outcome) {
-                case Outcome.Succeeded<?> success -> Outcome
-                        .succeeded(success.value() == null ? null : responseType.cast(success.value()));
-                case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-                case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-                default -> throw new IllegalStateException("Unsupported Outcome implementation");
-            });
-        }
-
-        /**
-         * Returns a safe rejection for an undeclared capability.
-         *
-         * @param <S> expected success type
-         * @return completed not-found outcome
-         */
-        private static <S> CompletionStage<Outcome<S>> missing() {
-            return completed(
-                    Outcome.rejected(
-                            new Outcome.Failure(ErrorCode._404, "RADIUS server capability is not available",
-                                    new JsonValue.ObjectValue(Map.of()))));
-        }
-
-        /**
-         * Returns a safe rejection for a request or response type mismatch.
-         *
-         * @param <S> expected success type
-         * @return completed bad-request outcome
-         */
-        private static <S> CompletionStage<Outcome<S>> mismatch() {
-            return completed(
-                    Outcome.rejected(
-                            new Outcome.Failure(ErrorCode._400,
-                                    "RADIUS server capability type does not match the request",
-                                    new JsonValue.ObjectValue(Map.of()))));
-        }
-
-        /**
-         * Creates an already completed stage.
-         *
-         * @param outcome completed outcome
-         * @param <T>     success type
-         * @return completed stage
-         */
-        private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-            return CompletableFuture.completedFuture(outcome);
-        }
-
-        /**
-         * Returns the exact RADIUS server manifest.
-         *
-         * @return immutable capability manifest
-         */
-        @Override
-        public Capability.Manifest manifest() {
-            return manifest;
         }
 
         /**
@@ -283,6 +215,74 @@ public class RadiusServerDriver implements ProtocolDriver<RadiusServerOptions> {
                 return mismatch();
             }
             return narrow(stage, capability.responseType());
+        }
+
+        /**
+         * Returns the exact RADIUS server manifest.
+         *
+         * @return immutable capability manifest
+         */
+        @Override
+        public Capability.Manifest manifest() {
+            return manifest;
+        }
+
+        /**
+         * Creates an already completed stage.
+         *
+         * @param outcome completed outcome
+         * @param <T>     success type
+         * @return completed stage
+         */
+        private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+            return CompletableFuture.completedFuture(outcome);
+        }
+
+        /**
+         * Returns a safe rejection for a request or response type mismatch.
+         *
+         * @param <S> expected success type
+         * @return completed bad-request outcome
+         */
+        private static <S> CompletionStage<Outcome<S>> mismatch() {
+            return completed(
+                    Outcome.rejected(
+                            new Outcome.Failure(ErrorCode._400,
+                                    "RADIUS server capability type does not match the request",
+                                    new JsonValue.ObjectValue(Map.of()))));
+        }
+
+        /**
+         * Returns a safe rejection for an undeclared capability.
+         *
+         * @param <S> expected success type
+         * @return completed not-found outcome
+         */
+        private static <S> CompletionStage<Outcome<S>> missing() {
+            return completed(
+                    Outcome.rejected(
+                            new Outcome.Failure(ErrorCode._404, "RADIUS server capability is not available",
+                                    new JsonValue.ObjectValue(Map.of()))));
+        }
+
+        /**
+         * Narrows a delegated outcome through the exact declared response class.
+         *
+         * @param stage        delegated operation stage
+         * @param responseType exact capability response type
+         * @param <S>          expected success type
+         * @return type-safe delegated outcome
+         */
+        private static <S> CompletionStage<Outcome<S>> narrow(
+                final CompletionStage<? extends Outcome<?>> stage,
+                final Class<S> responseType) {
+            return stage.thenApply(outcome -> switch (outcome) {
+                case Outcome.Succeeded<?> success -> Outcome
+                        .succeeded(success.value() == null ? null : responseType.cast(success.value()));
+                case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
+                case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
+                default -> throw new IllegalStateException("Unsupported Outcome implementation");
+            });
         }
 
     }

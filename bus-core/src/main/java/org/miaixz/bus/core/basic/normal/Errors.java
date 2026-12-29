@@ -56,26 +56,18 @@ public interface Errors {
     }
 
     /**
-     * Retrieves the error code entry for the specified key from the global cache.
+     * Gets the unique error code.
      *
-     * @param key The error code.
-     * @return The corresponding {@link Entry} object, or {@code null} if it does not exist.
+     * @return The error code string, used to uniquely identify an error.
      */
-    static Entry require(String key) {
-        return ERRORS_CACHE.get(key);
-    }
+    String getKey();
 
     /**
-     * Resolves an exception message from an error code, explicit message, and fallback message.
+     * Gets the detailed error message.
      *
-     * @param code     The error code.
-     * @param desc     The explicit error message.
-     * @param fallback The fallback message.
-     * @return The resolved message.
+     * @return The error message string, describing the error in detail.
      */
-    static String message(final String code, final String desc, final String fallback) {
-        return null != code && null != desc ? desc : fallback;
-    }
+    String getValue();
 
     /**
      * Resolves a localized exception message using auto-detected locale.
@@ -119,18 +111,16 @@ public interface Errors {
     }
 
     /**
-     * Gets the unique error code.
+     * Resolves an exception message from an error code, explicit message, and fallback message.
      *
-     * @return The error code string, used to uniquely identify an error.
+     * @param code     The error code.
+     * @param desc     The explicit error message.
+     * @param fallback The fallback message.
+     * @return The resolved message.
      */
-    String getKey();
-
-    /**
-     * Gets the detailed error message.
-     *
-     * @return The error message string, describing the error in detail.
-     */
-    String getValue();
+    static String message(final String code, final String desc, final String fallback) {
+        return null != code && null != desc ? desc : fallback;
+    }
 
     /**
      * Registers the error code into the global cache. If the error code already exists in the cache, this method will
@@ -149,230 +139,13 @@ public interface Errors {
     }
 
     /**
-     * Immutable entry storing an error code and description.
+     * Retrieves the error code entry for the specified key from the global cache.
+     *
+     * @param key The error code.
+     * @return The corresponding {@link Entry} object, or {@code null} if it does not exist.
      */
-    final class Entry implements Errors, Serializable {
-
-        @Serial
-        private static final long serialVersionUID = 2536912255335L;
-
-        /**
-         * The unique error code.
-         */
-        private final String key;
-
-        /**
-         * The detailed error message.
-         */
-        private final String value;
-
-        /**
-         * Constructs a new error code entry.
-         *
-         * @param key   The error code.
-         * @param value The error message.
-         */
-        public Entry(String key, String value) {
-            this(key, value, null, null, null, Map.of());
-        }
-
-        /**
-         * Semantic classification supplied by a component or the error engine.
-         */
-        private final Type type;
-        /**
-         * Optional protocol status, independent of the application code.
-         */
-        private final Integer status;
-        /**
-         * Reference used to look up the public message template.
-         */
-        private final String reference;
-        /**
-         * Immutable arguments supplied for message rendering.
-         */
-        private final Map<String, String> args;
-
-        /**
-         * Creates an immutable entry from its application and protocol fields.
-         *
-         * @param key       application error code, if supplied
-         * @param value     original error description
-         * @param type      semantic error classification
-         * @param status    protocol status associated with the error
-         * @param reference reference to the public message template
-         * @param args      arguments stored in the immutable entry
-         */
-        private Entry(String key, String value, Type type, Integer status, String reference, Map<String, String> args) {
-            this.key = key;
-            this.value = value;
-            this.type = type;
-            this.status = status;
-            this.reference = reference;
-            this.args = Map.copyOf(args);
-        }
-
-        /**
-         * Creates an entry carrying an application code and description.
-         *
-         * @param key   application error code, if supplied
-         * @param value original error description
-         * @return the immutable error entry
-         */
-        public static Entry of(String key, String value) {
-            return new Entry(key, value);
-        }
-
-        /**
-         * Creates an entry carrying an explicit protocol status.
-         *
-         * @param status protocol status associated with the error
-         * @return the immutable error entry
-         */
-        public static Entry of(int status) {
-            return of(status, null, null);
-        }
-
-        /**
-         * Creates an entry carrying both a protocol status and application error data.
-         *
-         * @param status protocol status associated with the error
-         * @param key    application error code, if supplied
-         * @param value  original error description
-         * @return the immutable error entry
-         */
-        public static Entry of(int status, String key, String value) {
-            return new Entry(key, value).withStatus(status);
-        }
-
-        /**
-         * Creates a classified entry using the type identifier as its default message key.
-         *
-         * @param type semantic error classification
-         * @return the immutable error entry
-         */
-        public static Entry of(Type type) {
-            return of(type, null, Objects.requireNonNull(type, "type").id(), Map.of());
-        }
-
-        /**
-         * Creates a classified entry with an optional application code and approved message arguments.
-         *
-         * @param type      semantic error classification
-         * @param key       application error code, if supplied
-         * @param reference reference to the public message template
-         * @param args      arguments stored in the immutable entry
-         * @return the immutable error entry
-         */
-        public static Entry of(Type type, String key, String reference, Map<String, String> args) {
-            Objects.requireNonNull(type, "type");
-            if (Objects.requireNonNull(reference, "reference").isBlank() || (key != null && key.isBlank())) {
-                throw new IllegalArgumentException("Error message key and any application code must be nonblank");
-            }
-            Map<String, String> parameters = Map.copyOf(args);
-            if (parameters.keySet().stream().anyMatch(String::isBlank)) {
-                throw new IllegalArgumentException("Public error parameter names must be nonblank");
-            }
-            return new Entry(key, null, type, null, reference, parameters);
-        }
-
-        /**
-         * Copies an error definition, retaining an immutable entry's complete metadata.
-         *
-         * @param error error information supplied by the caller
-         * @return the immutable error entry
-         */
-        public static Entry of(Errors error) {
-            return error instanceof Entry entry ? entry : new Entry(error.getKey(), error.getValue());
-        }
-
-        /**
-         * Returns a copy carrying the supplied protocol status.
-         *
-         * @param status protocol status associated with the error
-         * @return the copied entry with the supplied status
-         */
-        public Entry withStatus(int status) {
-            return new Entry(key, value, type, status, reference, args);
-        }
-
-        /**
-         * Returns an entry with the supplied description.
-         *
-         * @param value original error description
-         * @return the copied entry with the supplied description
-         */
-        public Entry withDescription(String value) {
-            return new Entry(key, value, type, status, reference, args);
-        }
-
-        /**
-         * Supplies the semantic classification inferred from verified facts.
-         *
-         * @param type semantic error classification
-         * @return the copied entry with the supplied classification
-         */
-        public Entry withType(Type type) {
-            Objects.requireNonNull(type, "type");
-            return new Entry(key, value, type, status, reference == null ? type.id() : reference, args);
-        }
-
-        /**
-         * Returns the semantic classification when supplied.
-         *
-         * @return the classification, or null when absent
-         */
-        public Type getType() {
-            return type;
-        }
-
-        /**
-         * Returns the declared status, or null when absent.
-         *
-         * @return the declared protocol status, or null when absent
-         */
-        public Integer getStatus() {
-            return status;
-        }
-
-        /**
-         * Returns the public message key when supplied.
-         *
-         * @return the public message reference, or null when absent
-         */
-        public String getReference() {
-            return reference;
-        }
-
-        /**
-         * Returns the immutable message arguments.
-         *
-         * @return the immutable arguments supplied for rendering
-         */
-        public Map<String, String> getArgs() {
-            return args;
-        }
-
-        /**
-         * Gets the unique error code.
-         *
-         * @return The error code string.
-         */
-        @Override
-        public String getKey() {
-            return key;
-        }
-
-        /**
-         * Gets the detailed error message.
-         *
-         * @return The error message string.
-         */
-        @Override
-        public String getValue() {
-            return value;
-        }
-
+    static Entry require(String key) {
+        return ERRORS_CACHE.get(key);
     }
 
     /**
@@ -514,6 +287,233 @@ public interface Errors {
             if (!IDENTIFIER.matcher(id).matches()) {
                 throw new IllegalArgumentException("Invalid error type identifier");
             }
+        }
+
+    }
+
+    /**
+     * Immutable entry storing an error code and description.
+     */
+    final class Entry implements Errors, Serializable {
+
+        @Serial
+        private static final long serialVersionUID = 2536912255335L;
+
+        /**
+         * The unique error code.
+         */
+        private final String key;
+
+        /**
+         * The detailed error message.
+         */
+        private final String value;
+
+        /**
+         * Semantic classification supplied by a component or the error engine.
+         */
+        private final Type type;
+        /**
+         * Optional protocol status, independent of the application code.
+         */
+        private final Integer status;
+        /**
+         * Reference used to look up the public message template.
+         */
+        private final String reference;
+        /**
+         * Immutable arguments supplied for message rendering.
+         */
+        private final Map<String, String> args;
+
+        /**
+         * Constructs a new error code entry.
+         *
+         * @param key   The error code.
+         * @param value The error message.
+         */
+        public Entry(String key, String value) {
+            this(key, value, null, null, null, Map.of());
+        }
+
+        /**
+         * Creates an immutable entry from its application and protocol fields.
+         *
+         * @param key       application error code, if supplied
+         * @param value     original error description
+         * @param type      semantic error classification
+         * @param status    protocol status associated with the error
+         * @param reference reference to the public message template
+         * @param args      arguments stored in the immutable entry
+         */
+        private Entry(String key, String value, Type type, Integer status, String reference, Map<String, String> args) {
+            this.key = key;
+            this.value = value;
+            this.type = type;
+            this.status = status;
+            this.reference = reference;
+            this.args = Map.copyOf(args);
+        }
+
+        /**
+         * Gets the unique error code.
+         *
+         * @return The error code string.
+         */
+        @Override
+        public String getKey() {
+            return key;
+        }
+
+        /**
+         * Gets the detailed error message.
+         *
+         * @return The error message string.
+         */
+        @Override
+        public String getValue() {
+            return value;
+        }
+
+        /**
+         * Returns the immutable message arguments.
+         *
+         * @return the immutable arguments supplied for rendering
+         */
+        public Map<String, String> getArgs() {
+            return args;
+        }
+
+        /**
+         * Returns the public message key when supplied.
+         *
+         * @return the public message reference, or null when absent
+         */
+        public String getReference() {
+            return reference;
+        }
+
+        /**
+         * Returns the declared status, or null when absent.
+         *
+         * @return the declared protocol status, or null when absent
+         */
+        public Integer getStatus() {
+            return status;
+        }
+
+        /**
+         * Returns the semantic classification when supplied.
+         *
+         * @return the classification, or null when absent
+         */
+        public Type getType() {
+            return type;
+        }
+
+        /**
+         * Creates an entry carrying an application code and description.
+         *
+         * @param key   application error code, if supplied
+         * @param value original error description
+         * @return the immutable error entry
+         */
+        public static Entry of(String key, String value) {
+            return new Entry(key, value);
+        }
+
+        /**
+         * Creates an entry carrying an explicit protocol status.
+         *
+         * @param status protocol status associated with the error
+         * @return the immutable error entry
+         */
+        public static Entry of(int status) {
+            return of(status, null, null);
+        }
+
+        /**
+         * Creates an entry carrying both a protocol status and application error data.
+         *
+         * @param status protocol status associated with the error
+         * @param key    application error code, if supplied
+         * @param value  original error description
+         * @return the immutable error entry
+         */
+        public static Entry of(int status, String key, String value) {
+            return new Entry(key, value).withStatus(status);
+        }
+
+        /**
+         * Creates a classified entry using the type identifier as its default message key.
+         *
+         * @param type semantic error classification
+         * @return the immutable error entry
+         */
+        public static Entry of(Type type) {
+            return of(type, null, Objects.requireNonNull(type, "type").id(), Map.of());
+        }
+
+        /**
+         * Creates a classified entry with an optional application code and approved message arguments.
+         *
+         * @param type      semantic error classification
+         * @param key       application error code, if supplied
+         * @param reference reference to the public message template
+         * @param args      arguments stored in the immutable entry
+         * @return the immutable error entry
+         */
+        public static Entry of(Type type, String key, String reference, Map<String, String> args) {
+            Objects.requireNonNull(type, "type");
+            if (Objects.requireNonNull(reference, "reference").isBlank() || (key != null && key.isBlank())) {
+                throw new IllegalArgumentException("Error message key and any application code must be nonblank");
+            }
+            Map<String, String> parameters = Map.copyOf(args);
+            if (parameters.keySet().stream().anyMatch(String::isBlank)) {
+                throw new IllegalArgumentException("Public error parameter names must be nonblank");
+            }
+            return new Entry(key, null, type, null, reference, parameters);
+        }
+
+        /**
+         * Copies an error definition, retaining an immutable entry's complete metadata.
+         *
+         * @param error error information supplied by the caller
+         * @return the immutable error entry
+         */
+        public static Entry of(Errors error) {
+            return error instanceof Entry entry ? entry : new Entry(error.getKey(), error.getValue());
+        }
+
+        /**
+         * Returns an entry with the supplied description.
+         *
+         * @param value original error description
+         * @return the copied entry with the supplied description
+         */
+        public Entry withDescription(String value) {
+            return new Entry(key, value, type, status, reference, args);
+        }
+
+        /**
+         * Returns a copy carrying the supplied protocol status.
+         *
+         * @param status protocol status associated with the error
+         * @return the copied entry with the supplied status
+         */
+        public Entry withStatus(int status) {
+            return new Entry(key, value, type, status, reference, args);
+        }
+
+        /**
+         * Supplies the semantic classification inferred from verified facts.
+         *
+         * @param type semantic error classification
+         * @return the copied entry with the supplied classification
+         */
+        public Entry withType(Type type) {
+            Objects.requireNonNull(type, "type");
+            return new Entry(key, value, type, status, reference == null ? type.id() : reference, args);
         }
 
     }

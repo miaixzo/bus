@@ -97,69 +97,24 @@ public record LogoutRequest(String id, String version, Instant issueInstant, Opt
     }
 
     /**
-     * Validates one XML NCName.
+     * Returns defensive copies of ordered Extensions children.
      *
-     * @param value XML identifier lexical value
-     * @param label diagnostic request component label
-     * @return validated non-blank NCName
+     * @return immutable list of copied XML elements
      */
-    private static String ncName(final String value, final String label) {
-        final String actual = Assert.notBlank(value, label + " must not be blank");
-        if (!actual.matches("[A-Za-z_][A-Za-z0-9._-]*")) {
-            throw new ValidateException(label + " must be an XML NCName");
-        }
-        return actual;
+    @Override
+    public List<byte[]> extensions() {
+        return elements(extensions, "SAML LogoutRequest extension");
     }
 
     /**
-     * Normalizes one optional absolute URI.
+     * Returns a defensive copy of optional Signature XML.
      *
-     * @param value optional URI lexical value
-     * @param label diagnostic request component label
-     * @return normalized optional absolute URI
+     * @return optional copied Signature element
      */
-    private static Optional<String> uri(final Optional<String> value, final String label) {
-        final Optional<String> result = text(value, label);
-        final String actual = result.getOrNull();
-        if (actual != null) {
-            try {
-                if (!new URI(actual).isAbsolute()) {
-                    throw new ValidateException(label + " must be absolute");
-                }
-            } catch (URISyntaxException exception) {
-                throw new ValidateException(label + " is not a valid URI", exception);
-            }
-        }
-        return result;
-    }
-
-    /**
-     * Normalizes one optional non-empty string.
-     *
-     * @param value optional string value
-     * @param label diagnostic request component label
-     * @return normalized optional non-empty string
-     */
-    private static Optional<String> text(final Optional<String> value, final String label) {
-        Assert.notNull(value, label + " container must not be null");
-        final String actual = value.getOrNull();
-        if (actual != null) {
-            Assert.notEmpty(actual, label + " must not be empty");
-        }
-        return Optional.ofNullable(actual);
-    }
-
-    /**
-     * Normalizes one generic optional container.
-     *
-     * @param <T>     optional value type
-     * @param value   optional container
-     * @param message null-container diagnostic message
-     * @return normalized optional preserving the contained value
-     */
-    private static <T> Optional<T> optional(final Optional<T> value, final String message) {
-        Assert.notNull(value, message);
-        return Optional.ofNullable(value.getOrNull());
+    @Override
+    public Optional<byte[]> signature() {
+        final byte[] value = signature.getOrNull();
+        return Optional.ofNullable(value == null ? null : value.clone());
     }
 
     /**
@@ -199,24 +154,69 @@ public record LogoutRequest(String id, String version, Instant issueInstant, Opt
     }
 
     /**
-     * Returns a defensive copy of optional Signature XML.
+     * Validates one XML NCName.
      *
-     * @return optional copied Signature element
+     * @param value XML identifier lexical value
+     * @param label diagnostic request component label
+     * @return validated non-blank NCName
      */
-    @Override
-    public Optional<byte[]> signature() {
-        final byte[] value = signature.getOrNull();
-        return Optional.ofNullable(value == null ? null : value.clone());
+    private static String ncName(final String value, final String label) {
+        final String actual = Assert.notBlank(value, label + " must not be blank");
+        if (!actual.matches("[A-Za-z_][A-Za-z0-9._-]*")) {
+            throw new ValidateException(label + " must be an XML NCName");
+        }
+        return actual;
     }
 
     /**
-     * Returns defensive copies of ordered Extensions children.
+     * Normalizes one generic optional container.
      *
-     * @return immutable list of copied XML elements
+     * @param <T>     optional value type
+     * @param value   optional container
+     * @param message null-container diagnostic message
+     * @return normalized optional preserving the contained value
      */
-    @Override
-    public List<byte[]> extensions() {
-        return elements(extensions, "SAML LogoutRequest extension");
+    private static <T> Optional<T> optional(final Optional<T> value, final String message) {
+        Assert.notNull(value, message);
+        return Optional.ofNullable(value.getOrNull());
+    }
+
+    /**
+     * Normalizes one optional non-empty string.
+     *
+     * @param value optional string value
+     * @param label diagnostic request component label
+     * @return normalized optional non-empty string
+     */
+    private static Optional<String> text(final Optional<String> value, final String label) {
+        Assert.notNull(value, label + " container must not be null");
+        final String actual = value.getOrNull();
+        if (actual != null) {
+            Assert.notEmpty(actual, label + " must not be empty");
+        }
+        return Optional.ofNullable(actual);
+    }
+
+    /**
+     * Normalizes one optional absolute URI.
+     *
+     * @param value optional URI lexical value
+     * @param label diagnostic request component label
+     * @return normalized optional absolute URI
+     */
+    private static Optional<String> uri(final Optional<String> value, final String label) {
+        final Optional<String> result = text(value, label);
+        final String actual = result.getOrNull();
+        if (actual != null) {
+            try {
+                if (!new URI(actual).isAbsolute()) {
+                    throw new ValidateException(label + " must be absolute");
+                }
+            } catch (URISyntaxException exception) {
+                throw new ValidateException(label + " is not a valid URI", exception);
+            }
+        }
+        return result;
     }
 
 }

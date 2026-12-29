@@ -70,36 +70,15 @@ final class LinuxSoundCard extends AbstractSoundCard {
     }
 
     /**
-     * Method to find all the card folders contained in the <b>asound</b> folder denoting the cards currently contained
-     * in our machine.
+     * public method used by {@link AbstractHardwareAbstractionLayer} to access the sound cards.
      *
-     * @return : A list of files starting with 'card'
+     * @return List of {@link LinuxSoundCard} objects.
      */
-    private static List<File> getCardFolders() {
-        File cardsDirectory = new File(ProcPath.ASOUND);
-        List<File> cardFolders = new ArrayList<>();
-        File[] allContents = cardsDirectory.listFiles();
-        if (allContents != null) {
-            for (File card : allContents) {
-                if (card.getName().startsWith(CARD_FOLDER) && card.isDirectory()) {
-                    cardFolders.add(card);
-                }
-            }
-        } else {
-            Logger.warn(false, "Health", "No Audio Cards Found");
-        }
-        return cardFolders;
-    }
-
-    /**
-     * Reads the 'version' file in the asound folder that contains the complete name of the ALSA driver. Reads all the
-     * lines of the file and retrieves the first line.
-     *
-     * @return The complete name of the ALSA driver currently residing in our machine
-     */
-    private static String getSoundCardVersion() {
-        String driverVersion = Builder.getStringFromFile(ProcPath.ASOUND + "version");
-        return driverVersion.isEmpty() ? "not available" : driverVersion;
+    public static List<SoundCard> getSoundCards() {
+        String version = getSoundCardVersion();
+        return getCardFolders().stream()
+                .map(cardFile -> new LinuxSoundCard(version, getCardName(cardFile), getCardCodec(cardFile)))
+                .collect(Collectors.toList());
     }
 
     /**
@@ -140,6 +119,28 @@ final class LinuxSoundCard extends AbstractSoundCard {
     }
 
     /**
+     * Method to find all the card folders contained in the <b>asound</b> folder denoting the cards currently contained
+     * in our machine.
+     *
+     * @return : A list of files starting with 'card'
+     */
+    private static List<File> getCardFolders() {
+        File cardsDirectory = new File(ProcPath.ASOUND);
+        List<File> cardFolders = new ArrayList<>();
+        File[] allContents = cardsDirectory.listFiles();
+        if (allContents != null) {
+            for (File card : allContents) {
+                if (card.getName().startsWith(CARD_FOLDER) && card.isDirectory()) {
+                    cardFolders.add(card);
+                }
+            }
+        } else {
+            Logger.warn(false, "Health", "No Audio Cards Found");
+        }
+        return cardFolders;
+    }
+
+    /**
      * Retrieves the name of the sound card by :
      * <ol>
      * <li>Reading the <b>id</b> file and comparing each id with the card id present in the <b>cards</b> file</li>
@@ -164,15 +165,14 @@ final class LinuxSoundCard extends AbstractSoundCard {
     }
 
     /**
-     * public method used by {@link AbstractHardwareAbstractionLayer} to access the sound cards.
+     * Reads the 'version' file in the asound folder that contains the complete name of the ALSA driver. Reads all the
+     * lines of the file and retrieves the first line.
      *
-     * @return List of {@link LinuxSoundCard} objects.
+     * @return The complete name of the ALSA driver currently residing in our machine
      */
-    public static List<SoundCard> getSoundCards() {
-        String version = getSoundCardVersion();
-        return getCardFolders().stream()
-                .map(cardFile -> new LinuxSoundCard(version, getCardName(cardFile), getCardCodec(cardFile)))
-                .collect(Collectors.toList());
+    private static String getSoundCardVersion() {
+        String driverVersion = Builder.getStringFromFile(ProcPath.ASOUND + "version");
+        return driverVersion.isEmpty() ? "not available" : driverVersion;
     }
 
 }

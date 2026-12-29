@@ -51,6 +51,20 @@ public class Win32Process {
     }
 
     /**
+     * Builds the WMI class name with optional WHERE clause filtering by process IDs.
+     *
+     * @param pids Process IDs to filter, or {@code null} to query all processes
+     * @return the WMI class name with WHERE clause appended if pids is non-null
+     */
+    public static String buildWmiClassNameWithPidFilter(Collection<Integer> pids) {
+        if (pids == null || pids.isEmpty()) {
+            return WIN32_PROCESS;
+        }
+        return WIN32_PROCESS + " WHERE ProcessID="
+                + pids.stream().map(String::valueOf).collect(Collectors.joining(" OR PROCESSID="));
+    }
+
+    /**
      * Returns process command lines
      *
      * @param pidsToQuery Process IDs to query for command lines. Pass {@code null} to query all processes.
@@ -72,20 +86,6 @@ public class Win32Process {
         String sb = buildWmiClassNameWithPidFilter(pids);
         WmiQuery<ProcessXPProperty> processQueryXP = new WmiQuery<>(sb, ProcessXPProperty.class);
         return Objects.requireNonNull(WmiQueryHandler.createInstance()).queryWMI(processQueryXP);
-    }
-
-    /**
-     * Builds the WMI class name with optional WHERE clause filtering by process IDs.
-     *
-     * @param pids Process IDs to filter, or {@code null} to query all processes
-     * @return the WMI class name with WHERE clause appended if pids is non-null
-     */
-    public static String buildWmiClassNameWithPidFilter(Collection<Integer> pids) {
-        if (pids == null || pids.isEmpty()) {
-            return WIN32_PROCESS;
-        }
-        return WIN32_PROCESS + " WHERE ProcessID="
-                + pids.stream().map(String::valueOf).collect(Collectors.joining(" OR PROCESSID="));
     }
 
     /**

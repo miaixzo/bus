@@ -81,6 +81,17 @@ public class Badge implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the id.
      *
      * @return the result
@@ -88,56 +99,6 @@ public class Badge implements Serializable {
 
     public Long getId() {
         return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the result
-     */
-
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Returns the link url.
-     *
-     * @return the result
-     */
-
-    public String getLinkUrl() {
-        return linkUrl;
-    }
-
-    /**
-     * Sets the link url.
-     *
-     * @param linkUrl the link url value
-     */
-
-    public void setLinkUrl(String linkUrl) {
-        this.linkUrl = linkUrl;
     }
 
     /**
@@ -151,13 +112,33 @@ public class Badge implements Serializable {
     }
 
     /**
-     * Sets the image url.
+     * Returns the kind.
      *
-     * @param imageUrl the image url value
+     * @return the result
      */
 
-    public void setImageUrl(String imageUrl) {
-        this.imageUrl = imageUrl;
+    public BadgeKind getKind() {
+        return kind;
+    }
+
+    /**
+     * Returns the link url.
+     *
+     * @return the result
+     */
+
+    public String getLinkUrl() {
+        return linkUrl;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the result
+     */
+
+    public String getName() {
+        return name;
     }
 
     /**
@@ -171,16 +152,6 @@ public class Badge implements Serializable {
     }
 
     /**
-     * Sets the rendered image url.
-     *
-     * @param renderedImageUrl the rendered image url value
-     */
-
-    public void setRenderedImageUrl(String renderedImageUrl) {
-        this.renderedImageUrl = renderedImageUrl;
-    }
-
-    /**
      * Returns the rendered link url.
      *
      * @return the result
@@ -191,23 +162,23 @@ public class Badge implements Serializable {
     }
 
     /**
-     * Sets the rendered link url.
+     * Sets the id.
      *
-     * @param renderedLinkUrl the rendered link url value
+     * @param id the id value
      */
 
-    public void setRenderedLinkUrl(String renderedLinkUrl) {
-        this.renderedLinkUrl = renderedLinkUrl;
+    public void setId(Long id) {
+        this.id = id;
     }
 
     /**
-     * Returns the kind.
+     * Sets the image url.
      *
-     * @return the result
+     * @param imageUrl the image url value
      */
 
-    public BadgeKind getKind() {
-        return kind;
+    public void setImageUrl(String imageUrl) {
+        this.imageUrl = imageUrl;
     }
 
     /**
@@ -221,14 +192,43 @@ public class Badge implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the link url.
      *
-     * @return the result
+     * @param linkUrl the link url value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setLinkUrl(String linkUrl) {
+        this.linkUrl = linkUrl;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Sets the rendered image url.
+     *
+     * @param renderedImageUrl the rendered image url value
+     */
+
+    public void setRenderedImageUrl(String renderedImageUrl) {
+        this.renderedImageUrl = renderedImageUrl;
+    }
+
+    /**
+     * Sets the rendered link url.
+     *
+     * @param renderedLinkUrl the rendered link url value
+     */
+
+    public void setRenderedLinkUrl(String renderedLinkUrl) {
+        this.renderedLinkUrl = renderedLinkUrl;
     }
 
     /**
@@ -251,6 +251,17 @@ public class Badge implements Serializable {
         private static JacksonJsonEnumCodec<BadgeKind> enumCodec = new JacksonJsonEnumCodec<>(BadgeKind.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Executes the for value operation.
          *
          * @param value the value value
@@ -270,17 +281,6 @@ public class Badge implements Serializable {
 
         @JsonValue
         public String toValue() {
-            return (enumCodec.toString(this));
-        }
-
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
             return (enumCodec.toString(this));
         }
 

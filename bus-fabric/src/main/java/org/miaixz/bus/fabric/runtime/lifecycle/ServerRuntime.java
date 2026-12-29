@@ -74,6 +74,55 @@ public class ServerRuntime<S> {
     }
 
     /**
+     * Atomically starts shutdown.
+     *
+     * @return true for the first shutdown caller
+     */
+    public boolean beginShutdown() {
+        if (!shuttingDown.compareAndSet(false, true)) {
+            return false;
+        }
+        lifecycle.closing();
+        return true;
+    }
+
+    /**
+     * Completes cancellation.
+     *
+     * @return true when state changed
+     */
+    public boolean cancel() {
+        return lifecycle.cancel();
+    }
+
+    /**
+     * Cancels all tracked tasks.
+     */
+    public void cancelTasks() {
+        DispatchHandle handle;
+        while ((handle = handles.poll()) != null) {
+            handle.cancel();
+        }
+    }
+
+    /**
+     * Clears terminal session registrations.
+     */
+    public void clearSessions() {
+        sessions.clear();
+    }
+
+    /**
+     * Completes normal closure.
+     *
+     * @param source listener source
+     * @return true when state changed
+     */
+    public boolean close(final Object source) {
+        return lifecycle.close(source);
+    }
+
+    /**
      * Creates a protocol-neutral server runtime.
      *
      * @param source   server callback source
@@ -93,24 +142,32 @@ public class ServerRuntime<S> {
     }
 
     /**
-     * Validates required values.
+     * Emits one server observation.
      *
-     * @param value value
-     * @param name  diagnostic name
-     * @param <T>   value type
-     * @return validated value
+     * @param marker marker
+     * @param cause  cause
      */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    public void emit(final ObservationMarker marker, final Throwable cause) {
+        lifecycle.emit(marker, cause);
     }
 
     /**
-     * Returns the public lifecycle state.
+     * Completes failure.
      *
-     * @return state
+     * @param cause failure
+     * @return true when state changed
      */
-    public State state() {
-        return lifecycle.state();
+    public boolean fail(final Throwable cause) {
+        return lifecycle.fail(cause);
+    }
+
+    /**
+     * Returns whether registered sessions remain.
+     *
+     * @return true when non-empty
+     */
+    public boolean hasSessions() {
+        return !sessions.isEmpty();
     }
 
     /**
@@ -121,28 +178,6 @@ public class ServerRuntime<S> {
      */
     public boolean open(final Object source) {
         return lifecycle.open(source);
-    }
-
-    /**
-     * Returns whether shutdown has started.
-     *
-     * @return true after shutdown admission closes
-     */
-    public boolean shuttingDown() {
-        return shuttingDown.get();
-    }
-
-    /**
-     * Atomically starts shutdown.
-     *
-     * @return true for the first shutdown caller
-     */
-    public boolean beginShutdown() {
-        if (!shuttingDown.compareAndSet(false, true)) {
-            return false;
-        }
-        lifecycle.closing();
-        return true;
     }
 
     /**
@@ -180,19 +215,21 @@ public class ServerRuntime<S> {
     }
 
     /**
-     * Returns whether registered sessions remain.
+     * Returns whether shutdown has started.
      *
-     * @return true when non-empty
+     * @return true after shutdown admission closes
      */
-    public boolean hasSessions() {
-        return !sessions.isEmpty();
+    public boolean shuttingDown() {
+        return shuttingDown.get();
     }
 
     /**
-     * Clears terminal session registrations.
+     * Returns the public lifecycle state.
+     *
+     * @return state
      */
-    public void clearSessions() {
-        sessions.clear();
+    public State state() {
+        return lifecycle.state();
     }
 
     /**
@@ -209,52 +246,15 @@ public class ServerRuntime<S> {
     }
 
     /**
-     * Cancels all tracked tasks.
-     */
-    public void cancelTasks() {
-        DispatchHandle handle;
-        while ((handle = handles.poll()) != null) {
-            handle.cancel();
-        }
-    }
-
-    /**
-     * Completes normal closure.
+     * Validates required values.
      *
-     * @param source listener source
-     * @return true when state changed
+     * @param value value
+     * @param name  diagnostic name
+     * @param <T>   value type
+     * @return validated value
      */
-    public boolean close(final Object source) {
-        return lifecycle.close(source);
-    }
-
-    /**
-     * Completes cancellation.
-     *
-     * @return true when state changed
-     */
-    public boolean cancel() {
-        return lifecycle.cancel();
-    }
-
-    /**
-     * Completes failure.
-     *
-     * @param cause failure
-     * @return true when state changed
-     */
-    public boolean fail(final Throwable cause) {
-        return lifecycle.fail(cause);
-    }
-
-    /**
-     * Emits one server observation.
-     *
-     * @param marker marker
-     * @param cause  cause
-     */
-    public void emit(final ObservationMarker marker, final Throwable cause) {
-        lifecycle.emit(marker, cause);
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
 }

@@ -69,6 +69,15 @@ public class TenantBuilder {
     }
 
     /**
+     * Discards all cached statement scans.
+     */
+    public void clear() {
+        if (sqlCache != null) {
+            sqlCache.clear();
+        }
+    }
+
+    /**
      * Applies a tenant literal for callers that operate on SQL text alone.
      *
      * @param originalSql statement to rewrite
@@ -194,15 +203,6 @@ public class TenantBuilder {
                 return result.append(sql, last, sql.length()).toString();
             }
             tuple = SqlScanner.skip(sql, comma + 1);
-        }
-    }
-
-    /**
-     * Discards all cached statement scans.
-     */
-    public void clear() {
-        if (sqlCache != null) {
-            sqlCache.clear();
         }
     }
 

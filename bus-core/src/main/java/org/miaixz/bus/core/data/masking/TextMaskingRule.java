@@ -127,123 +127,47 @@ public class TextMaskingRule {
     }
 
     /**
-     * Gets the name of the rule.
+     * Adds an HTML tag to be excluded.
      *
-     * @return The name of the rule.
-     */
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the name of the rule.
-     *
-     * @param name The name of the rule.
+     * @param tag The non-null HTML tag to be excluded.
      * @return this
+     * @throws NullPointerException if {@code tag} is null
      */
-    public TextMaskingRule setName(final String name) {
-        this.name = name;
+    public TextMaskingRule addExcludeTag(final String tag) {
+        Objects.requireNonNull(tag, "HTML tag must not be null");
+        this.excludeTags.add(StringKit.toLowerCase(tag));
         return this;
     }
 
     /**
-     * Gets the matching pattern (regular expression).
+     * Adds an HTML tag to be processed exclusively.
      *
-     * @return The matching pattern (regular expression).
-     */
-    public String getPattern() {
-        return pattern;
-    }
-
-    /**
-     * Sets the matching pattern (regular expression).
-     *
-     * @param pattern The matching pattern (regular expression).
+     * @param tag The non-null HTML tag to be processed exclusively.
      * @return this
+     * @throws NullPointerException if {@code tag} is null
      */
-    public TextMaskingRule setPattern(final String pattern) {
-        this.pattern = pattern;
+    public TextMaskingRule addIncludeTag(final String tag) {
+        Objects.requireNonNull(tag, "HTML tag must not be null");
+        this.includeTags.add(StringKit.toLowerCase(tag));
         return this;
     }
 
     /**
-     * Gets the masking type.
+     * Gets the HTML tags to be excluded.
      *
-     * @return The masking type.
+     * @return The HTML tags to be excluded.
      */
-    public EnumValue.Masking getMasking() {
-        return masking;
+    public Set<String> getExcludeTags() {
+        return excludeTags;
     }
 
     /**
-     * Sets the masking type.
+     * Gets the HTML tags to be processed exclusively.
      *
-     * @param masking The masking type.
-     * @return this
+     * @return The HTML tags to be processed exclusively.
      */
-    public TextMaskingRule setMasking(final EnumValue.Masking masking) {
-        this.masking = masking;
-        return this;
-    }
-
-    /**
-     * Gets the replacement content.
-     *
-     * @return The replacement content.
-     */
-    public String getReplacement() {
-        return replacement;
-    }
-
-    /**
-     * Sets the replacement content.
-     *
-     * @param replacement The replacement content.
-     * @return this
-     */
-    public TextMaskingRule setReplacement(final String replacement) {
-        this.replacement = replacement;
-        return this;
-    }
-
-    /**
-     * Gets the number of characters to preserve on the left.
-     *
-     * @return The number of characters to preserve on the left.
-     */
-    public int getPreserveLeft() {
-        return preserveLeft;
-    }
-
-    /**
-     * Sets the number of characters to preserve on the left.
-     *
-     * @param preserveLeft The number of characters to preserve on the left.
-     * @return this
-     */
-    public TextMaskingRule setPreserveLeft(final int preserveLeft) {
-        this.preserveLeft = preserveLeft;
-        return this;
-    }
-
-    /**
-     * Gets the number of characters to preserve on the right.
-     *
-     * @return The number of characters to preserve on the right.
-     */
-    public int getPreserveRight() {
-        return preserveRight;
-    }
-
-    /**
-     * Sets the number of characters to preserve on the right.
-     *
-     * @param preserveRight The number of characters to preserve on the right.
-     * @return this
-     */
-    public TextMaskingRule setPreserveRight(final int preserveRight) {
-        this.preserveRight = preserveRight;
-        return this;
+    public Set<String> getIncludeTags() {
+        return includeTags;
     }
 
     /**
@@ -256,14 +180,57 @@ public class TextMaskingRule {
     }
 
     /**
-     * Sets the masking character.
+     * Gets the masking type.
      *
-     * @param maskChar The masking character.
-     * @return this
+     * @return The masking type.
      */
-    public TextMaskingRule setMaskChar(final char maskChar) {
-        this.maskChar = maskChar;
-        return this;
+    public EnumValue.Masking getMasking() {
+        return masking;
+    }
+
+    /**
+     * Gets the name of the rule.
+     *
+     * @return The name of the rule.
+     */
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Gets the matching pattern (regular expression).
+     *
+     * @return The matching pattern (regular expression).
+     */
+    public String getPattern() {
+        return pattern;
+    }
+
+    /**
+     * Gets the number of characters to preserve on the left.
+     *
+     * @return The number of characters to preserve on the left.
+     */
+    public int getPreserveLeft() {
+        return preserveLeft;
+    }
+
+    /**
+     * Gets the number of characters to preserve on the right.
+     *
+     * @return The number of characters to preserve on the right.
+     */
+    public int getPreserveRight() {
+        return preserveRight;
+    }
+
+    /**
+     * Gets the replacement content.
+     *
+     * @return The replacement content.
+     */
+    public String getReplacement() {
+        return replacement;
     }
 
     /**
@@ -273,26 +240,6 @@ public class TextMaskingRule {
      */
     public boolean isProcessHtmlTags() {
         return processHtmlTags;
-    }
-
-    /**
-     * Sets whether to process the content of HTML tags.
-     *
-     * @param processHtmlTags Whether to process the content of HTML tags.
-     * @return this
-     */
-    public TextMaskingRule setProcessHtmlTags(final boolean processHtmlTags) {
-        this.processHtmlTags = processHtmlTags;
-        return this;
-    }
-
-    /**
-     * Gets the HTML tags to be excluded.
-     *
-     * @return The HTML tags to be excluded.
-     */
-    public Set<String> getExcludeTags() {
-        return excludeTags;
     }
 
     /**
@@ -307,28 +254,6 @@ public class TextMaskingRule {
     }
 
     /**
-     * Adds an HTML tag to be excluded.
-     *
-     * @param tag The non-null HTML tag to be excluded.
-     * @return this
-     * @throws NullPointerException if {@code tag} is null
-     */
-    public TextMaskingRule addExcludeTag(final String tag) {
-        Objects.requireNonNull(tag, "HTML tag must not be null");
-        this.excludeTags.add(StringKit.toLowerCase(tag));
-        return this;
-    }
-
-    /**
-     * Gets the HTML tags to be processed exclusively.
-     *
-     * @return The HTML tags to be processed exclusively.
-     */
-    public Set<String> getIncludeTags() {
-        return includeTags;
-    }
-
-    /**
      * Sets the HTML tags to be processed exclusively.
      *
      * @param includeTags The HTML tags to be processed exclusively.
@@ -340,15 +265,90 @@ public class TextMaskingRule {
     }
 
     /**
-     * Adds an HTML tag to be processed exclusively.
+     * Sets the masking character.
      *
-     * @param tag The non-null HTML tag to be processed exclusively.
+     * @param maskChar The masking character.
      * @return this
-     * @throws NullPointerException if {@code tag} is null
      */
-    public TextMaskingRule addIncludeTag(final String tag) {
-        Objects.requireNonNull(tag, "HTML tag must not be null");
-        this.includeTags.add(StringKit.toLowerCase(tag));
+    public TextMaskingRule setMaskChar(final char maskChar) {
+        this.maskChar = maskChar;
+        return this;
+    }
+
+    /**
+     * Sets the masking type.
+     *
+     * @param masking The masking type.
+     * @return this
+     */
+    public TextMaskingRule setMasking(final EnumValue.Masking masking) {
+        this.masking = masking;
+        return this;
+    }
+
+    /**
+     * Sets the name of the rule.
+     *
+     * @param name The name of the rule.
+     * @return this
+     */
+    public TextMaskingRule setName(final String name) {
+        this.name = name;
+        return this;
+    }
+
+    /**
+     * Sets the matching pattern (regular expression).
+     *
+     * @param pattern The matching pattern (regular expression).
+     * @return this
+     */
+    public TextMaskingRule setPattern(final String pattern) {
+        this.pattern = pattern;
+        return this;
+    }
+
+    /**
+     * Sets the number of characters to preserve on the left.
+     *
+     * @param preserveLeft The number of characters to preserve on the left.
+     * @return this
+     */
+    public TextMaskingRule setPreserveLeft(final int preserveLeft) {
+        this.preserveLeft = preserveLeft;
+        return this;
+    }
+
+    /**
+     * Sets the number of characters to preserve on the right.
+     *
+     * @param preserveRight The number of characters to preserve on the right.
+     * @return this
+     */
+    public TextMaskingRule setPreserveRight(final int preserveRight) {
+        this.preserveRight = preserveRight;
+        return this;
+    }
+
+    /**
+     * Sets whether to process the content of HTML tags.
+     *
+     * @param processHtmlTags Whether to process the content of HTML tags.
+     * @return this
+     */
+    public TextMaskingRule setProcessHtmlTags(final boolean processHtmlTags) {
+        this.processHtmlTags = processHtmlTags;
+        return this;
+    }
+
+    /**
+     * Sets the replacement content.
+     *
+     * @param replacement The replacement content.
+     * @return this
+     */
+    public TextMaskingRule setReplacement(final String replacement) {
+        this.replacement = replacement;
         return this;
     }
 

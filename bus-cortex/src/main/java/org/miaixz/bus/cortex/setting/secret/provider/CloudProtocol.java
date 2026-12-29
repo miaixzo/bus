@@ -86,116 +86,13 @@ final class CloudProtocol {
     }
 
     /**
-     * Borrows a Fabric runtime after rejecting policies that could replay signatures or retain secrets. The returned
-     * factory does not take ownership of the runtime.
+     * Encodes a UTF-8 component using the existing Bus RFC 3986 encoder; only unreserved characters remain literal.
      *
-     * @param context caller-owned Fabric runtime with all replay and persistence policies explicitly disabled
-     * @return factory for fresh native Fabric builders
-     * @throws IllegalArgumentException if the Fabric runtime permits replay, redirects, retries, or persistence of
-     *                                  secret traffic
+     * @param text unencoded UTF-8 query or path component
+     * @return percent-encoded component
      */
-    static SupplierX<HttpX.Builder> http(Context context) {
-        Objects.requireNonNull(context, "Fabric context");
-        HttpRetryPolicy retry = HttpRetryPolicy.resolve(context.options());
-        if (retry.maxAttempts() != 0 || retry.maxStaleRetries() != 0 || retry.maxRedirects() != 0
-                || retry.retryOnConnectionFailure() || context.options().get(HttpCache.OPTION) != null
-                || context.options().get(HttpAuthenticator.OPTION) != null
-                || !context.options().contains(CookieJar.OPTION) || context.options().get(CookieJar.OPTION) != null
-                || context.filter() != null) {
-            throw new IllegalArgumentException(
-                    "Secret reads require Fabric retry/redirect/cache/auth/cookie/filter disabled");
-        }
-        return () -> Fabric.http(context);
-    }
-
-    /**
-     * Validates the HTTPS request URI, applies the remaining attempt deadline and a connect timeout capped at five
-     * seconds, then executes one Fabric call without transport retries.
-     *
-     * @param builder native Fabric request builder, used once for execution
-     * @param context authenticated caller identity and absolute request deadline; never populated from an untrusted
-     *                reference
-     * @return native response which the caller must close
-     */
-    private static HttpResponse execute(HttpX.Builder builder, SecretContext context) {
-        context.checkDeadline();
-        requestUri(builder.request().url().uri());
-        Duration remaining = timeout(context);
-        Duration connect = remaining.compareTo(Duration.ofSeconds(5)) < 0 ? remaining : Duration.ofSeconds(5);
-        builder.timeout(new Timeout(connect, remaining, remaining, remaining, Duration.ZERO, remaining));
-        return builder.call().execute();
-    }
-
-    /**
-     * Consumes a bounded response body within the attempt deadline. Restores any original Bus Source deadline before
-     * closing the source, and never returns a borrowed buffer.
-     *
-     * @param response native Fabric response whose body is bounded and consumed by this operation
-     * @param context  authenticated caller identity and absolute request deadline; never populated from an untrusted
-     *                 reference
-     * @return new response-body bytes which the caller must erase
-     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
-     *                                                               representation is not permitted
-     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
-     *                                                               checks fail; inspect the exception type;
-     *                                                               diagnostics are deliberately sanitized
-     */
-    private static byte[] read(HttpResponse response, SecretContext context) {
-        context.checkDeadline();
-        try (Source source = response.body().payload().source()) {
-            var timeout = source.timeout();
-            boolean hadDeadline = timeout.hasDeadline();
-            long previous = hadDeadline ? timeout.deadlineNanoTime() : 0;
-            long deadline = System.nanoTime() + timeout(context).toNanos();
-            timeout.deadlineNanoTime(hadDeadline ? Math.min(previous, deadline) : deadline);
-            try {
-                // Materializer closes its input. Keep the actual source owned by this scope so its
-                // original deadline is restored before response closure releases a pooled connection.
-                var borrowed = new AssignSource(source) {
-
-                    /**
-                     * Checks the caller deadline before forwarding each bounded read to the borrowed source.
-                     *
-                     * @param sink  buffer receiving the next response chunk
-                     * @param count maximum bytes requested from the source
-                     * @return bytes read, or -1 when exhausted
-                     * @throws java.io.IOException if the source fails or its I/O deadline expires
-                     */
-                    @Override
-                    public long read(Buffer sink, long count) throws IOException {
-                        context.checkDeadline();
-                        timeout.throwIfReached();
-                        return super.read(sink, count);
-                    }
-
-                    /**
-                     * Leaves the borrowed source open; the enclosing response-read scope restores its deadline before
-                     * closing the real source.
-                     */
-                    @Override
-                    public void close() {
-                    }
-
-                };
-                byte[] bytes = Payload.source(borrowed, response.body().length())
-                        .bytes(Math.min(Normal.BYTES_PER_MB, response.body().materializeMaxBytes()));
-                try {
-                    context.checkDeadline();
-                    return bytes;
-                } catch (RuntimeException failure) {
-                    Arrays.fill(bytes, (byte) 0);
-                    throw failure;
-                }
-            } finally {
-                if (hadDeadline) {
-                    timeout.deadlineNanoTime(previous);
-                } else {
-                    timeout.clearDeadline();
-                }
-            }
-        } catch (IOException failure) {
-            throw new UncheckedIOException(failure);
-        }
+    static String encode(String text) {
+        return UrlEncoder.encodeAll(text, Charset.UTF_8);
     }
 
     /**
@@ -222,43 +119,6 @@ final class CloudProtocol {
     }
 
     /**
-     * Checks an outgoing request URI for HTTPS safety and encoded or decoded traversal segments before any network I/O.
-     *
-     * @param uri complete backend request URI
-     * @throws IllegalArgumentException if the URI is not a safe absolute HTTPS request URI
-     */
-    static void requestUri(URI uri) {
-        if (uri == null || !Protocol.HTTPS.name.equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
-                || uri.getUserInfo() != null || uri.getFragment() != null || !uri.getRawPath().startsWith(Symbol.SLASH)
-                || !uri.normalize().getRawPath().equals(uri.getRawPath())
-                || Arrays.stream(uri.getPath().split(Symbol.SLASH, -1))
-                        .anyMatch(part -> part.equals(Symbol.DOT) || part.equals(Symbol.DOUBLE_DOT))
-                || uri.getPath().chars().anyMatch(c -> Character.isISOControl(c) || c == Symbol.C_BACKSLASH)) {
-            throw new IllegalArgumentException("A safe HTTPS request URI is required");
-        }
-    }
-
-    /**
-     * Accepts only an exact integral JSON number within signed-long range; fractional, overflowing or non-numeric
-     * values are rejected.
-     *
-     * @param value backend JSON numeric value requiring exact signed-long conversion
-     * @return validated integral value
-     * @throws org.miaixz.bus.core.lang.exception.CryptoException if the value is non-numeric, fractional, or outside
-     *                                                            the signed-long range
-     */
-    static long integer(Object value) {
-        try {
-            if (!(value instanceof Number number)) {
-                throw new IllegalArgumentException();
-            }
-            return new BigDecimal(number.toString()).longValueExact();
-        } catch (RuntimeException failure) {
-            throw new CryptoException("Secret backend is unavailable");
-        }
-    }
-
-    /**
      * Parses a backend epoch-seconds timestamp with exact integer validation. Malformed or unrepresentable times are
      * rejected.
      *
@@ -275,178 +135,6 @@ final class CloudProtocol {
             return Instant.ofEpochSecond(integer(value));
         } catch (RuntimeException failure) {
             throw new CryptoException("Secret backend is unavailable");
-        }
-    }
-
-    /**
-     * Maps Azure/Vault HTTP status to a sanitized Secret exception without exposing backend messages. Authentication
-     * failures are never retried.
-     *
-     * @param status HTTP response status
-     * @param body   decoded backend JSON object; raw error messages must not escape this boundary
-     * @return sanitized status classification
-     */
-    static UncheckedException restError(int status, Map<?, ?> body) {
-        if (status == Http.Status.UNAUTHORIZED || status == Http.Status.FORBIDDEN) {
-            return new ForbiddenException("Secret access denied");
-        }
-        return new CryptoException("Secret backend rejected the request");
-    }
-
-    /**
-     * Returns the lowercase raw authority, including a non-default port, for canonical signature headers.
-     *
-     * @param uri complete backend request URI
-     * @return canonical Host header value
-     */
-    static String host(URI uri) {
-        return StringKit.toLowerCase(uri.getRawAuthority());
-    }
-
-    /**
-     * Encodes a UTF-8 component using the existing Bus RFC 3986 encoder; only unreserved characters remain literal.
-     *
-     * @param text unencoded UTF-8 query or path component
-     * @return percent-encoded component
-     */
-    static String encode(String text) {
-        return UrlEncoder.encodeAll(text, Charset.UTF_8);
-    }
-
-    /**
-     * Sorts query fields by key and RFC 3986-encodes names and values for the cloud canonical query representation.
-     *
-     * @param values query fields sorted by key before RFC 3986 encoding
-     * @return canonical query string without a leading question mark
-     */
-    static String query(Map<String, String> values) {
-        return new TreeMap<>(values).entrySet().stream()
-                .map(e -> encode(e.getKey()) + Symbol.EQUAL + encode(e.getValue()))
-                .collect(Collectors.joining(Symbol.AND));
-    }
-
-    /**
-     * Computes a Bus Crypto HMAC over UTF-8 input. The caller retains responsibility for clearing the key bytes.
-     * Cryptographic failures are reported using a safe category.
-     *
-     * @param algorithm shared HMAC algorithm selected by the cloud signing protocol
-     * @param key       caller-owned signing key bytes
-     * @param input     string encoded as UTF-8 before authentication
-     * @return new HMAC result bytes owned by the caller
-     * @throws CryptoException if the requested HMAC cannot be initialized or computed
-     */
-    static byte[] hmac(Algorithm algorithm, byte[] key, String input) {
-        try {
-            return Builder.hmac(algorithm, key).digest(input, Charset.UTF_8);
-        } catch (CryptoException failure) {
-            throw new CryptoException("Secret backend is unavailable");
-        }
-    }
-
-    /**
-     * Computes a lowercase hexadecimal SHA-256 digest through Bus Crypto.
-     *
-     * @param bytes input bytes; the caller retains ownership
-     * @return lowercase SHA-256 digest
-     * @throws CryptoException if the SHA-256 digest cannot be computed
-     */
-    static String hash(byte[] bytes) {
-        try {
-            return Builder.sha256Hex(bytes);
-        } catch (CryptoException failure) {
-            throw new CryptoException("Secret backend is unavailable");
-        }
-    }
-
-    /**
-     * Computes a strictly positive remaining duration capped at ten seconds; expired requests fail before network
-     * access.
-     *
-     * @param context authenticated caller identity and absolute request deadline; never populated from an untrusted
-     *                reference
-     * @return remaining attempt timeout
-     * @throws CryptoException if the invocation deadline has been reached
-     */
-    static Duration timeout(SecretContext context) {
-        context.checkDeadline();
-        Duration remaining = Duration.between(Instant.now(), context.deadline());
-        if (remaining.isNegative() || remaining.isZero()) {
-            throw new CryptoException("Secret operation timed out");
-        }
-        return remaining.compareTo(Duration.ofSeconds(10)) < 0 ? remaining : Duration.ofSeconds(10);
-    }
-
-    /**
-     * Parses a strict depth-limited JSON object and removes parser diagnostics from failures. Arrays, scalar roots and
-     * malformed input are rejected.
-     *
-     * @param bytes input bytes; the caller retains ownership
-     * @return neutral JSON object map
-     * @throws org.miaixz.bus.core.lang.exception.CryptoException if parsing fails, exceeds its depth bound, or does not
-     *                                                            produce an object
-     */
-    static Map<?, ?> object(byte[] bytes) {
-        try {
-            Object parsed = JsonKit.toJavaValue(JsonKit.readValue(bytes, 32, true));
-            if (parsed instanceof Map<?, ?> map) {
-                return map;
-            }
-        } catch (RuntimeException ignored) {
-            // Never expose backend payload or parser diagnostics.
-        }
-        throw new CryptoException("Secret backend is unavailable");
-    }
-
-    /**
-     * Extracts a required JSON string from a backend response without copying arbitrary parser or service error details
-     * into exceptions.
-     *
-     * @param map decoded JSON object
-     * @param key field name or cache key to look up
-     * @return string field value
-     * @throws org.miaixz.bus.core.lang.exception.CryptoException if the selected property is absent, null, or not a
-     *                                                            string
-     */
-    static String required(Map<?, ?> map, String key) {
-        if (map.get(key) instanceof String value) {
-            return value;
-        }
-        throw new CryptoException("Secret backend is unavailable");
-    }
-
-    /**
-     * Copies a complete backend value into an owned character container with the actual immutable version, generation
-     * and optional backend expiration. Temporary input characters are erased.
-     *
-     * @param value      complete backend plaintext to copy into owned storage
-     * @param version    required nonblank immutable version actually returned by the backend
-     * @param generation non-negative connection configuration generation attached to returned materials
-     * @return caller-owned material
-     */
-    static SecretMaterial material(String value, String version, long generation) {
-        return material(value, version, generation, null);
-    }
-
-    /**
-     * Copies a complete backend value into an owned character container with the actual immutable version, generation
-     * and optional backend expiration. Temporary input characters are erased.
-     *
-     * @param value      complete backend plaintext to copy into owned storage
-     * @param version    required nonblank immutable version actually returned by the backend
-     * @param generation non-negative connection configuration generation attached to returned materials
-     * @param expiresAt  absolute backend or identity expiration; null means unknown, not unlimited validity
-     * @return caller-owned material
-     * @throws CryptoException if the backend version is blank or material metadata is invalid
-     */
-    static SecretMaterial material(String value, String version, long generation, Instant expiresAt) {
-        if (version.isBlank()) {
-            throw new CryptoException("Secret backend is unavailable");
-        }
-        char[] chars = value.toCharArray();
-        try {
-            return new SecretMaterial(chars, version, Instant.now(), expiresAt, generation);
-        } finally {
-            Arrays.fill(chars, Symbol.C_NUL);
         }
     }
 
@@ -480,18 +168,6 @@ final class CloudProtocol {
             return new CryptoException("Invalid secret reference");
         }
         return new CryptoException("Secret backend is unavailable");
-    }
-
-    /**
-     * Shared HTTP-only transient policy selected explicitly by REST adapters. Client failures, redirects and gateway
-     * timeout responses are terminal; native business-code policies remain in the relevant cloud provider.
-     *
-     * @param status native HTTP status
-     * @return true for HTTP throttling or temporary internal/service/gateway failures
-     */
-    static boolean retryableStatus(int status) {
-        return status == Http.Status.TOO_MANY_REQUESTS || status == Http.Status.INTERNAL_SERVER_ERROR
-                || status == Http.Status.BAD_GATEWAY || status == Http.Status.SERVICE_UNAVAILABLE;
     }
 
     /**
@@ -601,17 +277,327 @@ final class CloudProtocol {
     }
 
     /**
-     * Removes all source messages, causes and suppressed diagnostics, retaining only a forbidden exception type. This
-     * method deliberately does not manufacture machine-readable categories or preserve custom error fields.
+     * Computes a lowercase hexadecimal SHA-256 digest through Bus Crypto.
      *
-     * @param failure internal failure or an exception from an extension
-     * @return new exception with fixed, non-sensitive text and no cause
+     * @param bytes input bytes; the caller retains ownership
+     * @return lowercase SHA-256 digest
+     * @throws CryptoException if the SHA-256 digest cannot be computed
      */
-    private static UncheckedException sanitize(Throwable failure) {
-        boolean forbidden = ExceptionKit.getThrowableList(failure).stream()
-                .anyMatch(ForbiddenException.class::isInstance);
-        return forbidden ? new ForbiddenException("Secret access denied")
-                : new CryptoException("Secret request failed");
+    static String hash(byte[] bytes) {
+        try {
+            return Builder.sha256Hex(bytes);
+        } catch (CryptoException failure) {
+            throw new CryptoException("Secret backend is unavailable");
+        }
+    }
+
+    /**
+     * Computes a Bus Crypto HMAC over UTF-8 input. The caller retains responsibility for clearing the key bytes.
+     * Cryptographic failures are reported using a safe category.
+     *
+     * @param algorithm shared HMAC algorithm selected by the cloud signing protocol
+     * @param key       caller-owned signing key bytes
+     * @param input     string encoded as UTF-8 before authentication
+     * @return new HMAC result bytes owned by the caller
+     * @throws CryptoException if the requested HMAC cannot be initialized or computed
+     */
+    static byte[] hmac(Algorithm algorithm, byte[] key, String input) {
+        try {
+            return Builder.hmac(algorithm, key).digest(input, Charset.UTF_8);
+        } catch (CryptoException failure) {
+            throw new CryptoException("Secret backend is unavailable");
+        }
+    }
+
+    /**
+     * Returns the lowercase raw authority, including a non-default port, for canonical signature headers.
+     *
+     * @param uri complete backend request URI
+     * @return canonical Host header value
+     */
+    static String host(URI uri) {
+        return StringKit.toLowerCase(uri.getRawAuthority());
+    }
+
+    /**
+     * Borrows a Fabric runtime after rejecting policies that could replay signatures or retain secrets. The returned
+     * factory does not take ownership of the runtime.
+     *
+     * @param context caller-owned Fabric runtime with all replay and persistence policies explicitly disabled
+     * @return factory for fresh native Fabric builders
+     * @throws IllegalArgumentException if the Fabric runtime permits replay, redirects, retries, or persistence of
+     *                                  secret traffic
+     */
+    static SupplierX<HttpX.Builder> http(Context context) {
+        Objects.requireNonNull(context, "Fabric context");
+        HttpRetryPolicy retry = HttpRetryPolicy.resolve(context.options());
+        if (retry.maxAttempts() != 0 || retry.maxStaleRetries() != 0 || retry.maxRedirects() != 0
+                || retry.retryOnConnectionFailure() || context.options().get(HttpCache.OPTION) != null
+                || context.options().get(HttpAuthenticator.OPTION) != null
+                || !context.options().contains(CookieJar.OPTION) || context.options().get(CookieJar.OPTION) != null
+                || context.filter() != null) {
+            throw new IllegalArgumentException(
+                    "Secret reads require Fabric retry/redirect/cache/auth/cookie/filter disabled");
+        }
+        return () -> Fabric.http(context);
+    }
+
+    /**
+     * Accepts only an exact integral JSON number within signed-long range; fractional, overflowing or non-numeric
+     * values are rejected.
+     *
+     * @param value backend JSON numeric value requiring exact signed-long conversion
+     * @return validated integral value
+     * @throws org.miaixz.bus.core.lang.exception.CryptoException if the value is non-numeric, fractional, or outside
+     *                                                            the signed-long range
+     */
+    static long integer(Object value) {
+        try {
+            if (!(value instanceof Number number)) {
+                throw new IllegalArgumentException();
+            }
+            return new BigDecimal(number.toString()).longValueExact();
+        } catch (RuntimeException failure) {
+            throw new CryptoException("Secret backend is unavailable");
+        }
+    }
+
+    /**
+     * Copies a complete backend value into an owned character container with the actual immutable version, generation
+     * and optional backend expiration. Temporary input characters are erased.
+     *
+     * @param value      complete backend plaintext to copy into owned storage
+     * @param version    required nonblank immutable version actually returned by the backend
+     * @param generation non-negative connection configuration generation attached to returned materials
+     * @return caller-owned material
+     */
+    static SecretMaterial material(String value, String version, long generation) {
+        return material(value, version, generation, null);
+    }
+
+    /**
+     * Copies a complete backend value into an owned character container with the actual immutable version, generation
+     * and optional backend expiration. Temporary input characters are erased.
+     *
+     * @param value      complete backend plaintext to copy into owned storage
+     * @param version    required nonblank immutable version actually returned by the backend
+     * @param generation non-negative connection configuration generation attached to returned materials
+     * @param expiresAt  absolute backend or identity expiration; null means unknown, not unlimited validity
+     * @return caller-owned material
+     * @throws CryptoException if the backend version is blank or material metadata is invalid
+     */
+    static SecretMaterial material(String value, String version, long generation, Instant expiresAt) {
+        if (version.isBlank()) {
+            throw new CryptoException("Secret backend is unavailable");
+        }
+        char[] chars = value.toCharArray();
+        try {
+            return new SecretMaterial(chars, version, Instant.now(), expiresAt, generation);
+        } finally {
+            Arrays.fill(chars, Symbol.C_NUL);
+        }
+    }
+
+    /**
+     * Parses a strict depth-limited JSON object and removes parser diagnostics from failures. Arrays, scalar roots and
+     * malformed input are rejected.
+     *
+     * @param bytes input bytes; the caller retains ownership
+     * @return neutral JSON object map
+     * @throws org.miaixz.bus.core.lang.exception.CryptoException if parsing fails, exceeds its depth bound, or does not
+     *                                                            produce an object
+     */
+    static Map<?, ?> object(byte[] bytes) {
+        try {
+            Object parsed = JsonKit.toJavaValue(JsonKit.readValue(bytes, 32, true));
+            if (parsed instanceof Map<?, ?> map) {
+                return map;
+            }
+        } catch (RuntimeException ignored) {
+            // Never expose backend payload or parser diagnostics.
+        }
+        throw new CryptoException("Secret backend is unavailable");
+    }
+
+    /**
+     * Sorts query fields by key and RFC 3986-encodes names and values for the cloud canonical query representation.
+     *
+     * @param values query fields sorted by key before RFC 3986 encoding
+     * @return canonical query string without a leading question mark
+     */
+    static String query(Map<String, String> values) {
+        return new TreeMap<>(values).entrySet().stream()
+                .map(e -> encode(e.getKey()) + Symbol.EQUAL + encode(e.getValue()))
+                .collect(Collectors.joining(Symbol.AND));
+    }
+
+    /**
+     * Checks an outgoing request URI for HTTPS safety and encoded or decoded traversal segments before any network I/O.
+     *
+     * @param uri complete backend request URI
+     * @throws IllegalArgumentException if the URI is not a safe absolute HTTPS request URI
+     */
+    static void requestUri(URI uri) {
+        if (uri == null || !Protocol.HTTPS.name.equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
+                || uri.getUserInfo() != null || uri.getFragment() != null || !uri.getRawPath().startsWith(Symbol.SLASH)
+                || !uri.normalize().getRawPath().equals(uri.getRawPath())
+                || Arrays.stream(uri.getPath().split(Symbol.SLASH, -1))
+                        .anyMatch(part -> part.equals(Symbol.DOT) || part.equals(Symbol.DOUBLE_DOT))
+                || uri.getPath().chars().anyMatch(c -> Character.isISOControl(c) || c == Symbol.C_BACKSLASH)) {
+            throw new IllegalArgumentException("A safe HTTPS request URI is required");
+        }
+    }
+
+    /**
+     * Extracts a required JSON string from a backend response without copying arbitrary parser or service error details
+     * into exceptions.
+     *
+     * @param map decoded JSON object
+     * @param key field name or cache key to look up
+     * @return string field value
+     * @throws org.miaixz.bus.core.lang.exception.CryptoException if the selected property is absent, null, or not a
+     *                                                            string
+     */
+    static String required(Map<?, ?> map, String key) {
+        if (map.get(key) instanceof String value) {
+            return value;
+        }
+        throw new CryptoException("Secret backend is unavailable");
+    }
+
+    /**
+     * Maps Azure/Vault HTTP status to a sanitized Secret exception without exposing backend messages. Authentication
+     * failures are never retried.
+     *
+     * @param status HTTP response status
+     * @param body   decoded backend JSON object; raw error messages must not escape this boundary
+     * @return sanitized status classification
+     */
+    static UncheckedException restError(int status, Map<?, ?> body) {
+        if (status == Http.Status.UNAUTHORIZED || status == Http.Status.FORBIDDEN) {
+            return new ForbiddenException("Secret access denied");
+        }
+        return new CryptoException("Secret backend rejected the request");
+    }
+
+    /**
+     * Shared HTTP-only transient policy selected explicitly by REST adapters. Client failures, redirects and gateway
+     * timeout responses are terminal; native business-code policies remain in the relevant cloud provider.
+     *
+     * @param status native HTTP status
+     * @return true for HTTP throttling or temporary internal/service/gateway failures
+     */
+    static boolean retryableStatus(int status) {
+        return status == Http.Status.TOO_MANY_REQUESTS || status == Http.Status.INTERNAL_SERVER_ERROR
+                || status == Http.Status.BAD_GATEWAY || status == Http.Status.SERVICE_UNAVAILABLE;
+    }
+
+    /**
+     * Computes a strictly positive remaining duration capped at ten seconds; expired requests fail before network
+     * access.
+     *
+     * @param context authenticated caller identity and absolute request deadline; never populated from an untrusted
+     *                reference
+     * @return remaining attempt timeout
+     * @throws CryptoException if the invocation deadline has been reached
+     */
+    static Duration timeout(SecretContext context) {
+        context.checkDeadline();
+        Duration remaining = Duration.between(Instant.now(), context.deadline());
+        if (remaining.isNegative() || remaining.isZero()) {
+            throw new CryptoException("Secret operation timed out");
+        }
+        return remaining.compareTo(Duration.ofSeconds(10)) < 0 ? remaining : Duration.ofSeconds(10);
+    }
+
+    /**
+     * Validates the HTTPS request URI, applies the remaining attempt deadline and a connect timeout capped at five
+     * seconds, then executes one Fabric call without transport retries.
+     *
+     * @param builder native Fabric request builder, used once for execution
+     * @param context authenticated caller identity and absolute request deadline; never populated from an untrusted
+     *                reference
+     * @return native response which the caller must close
+     */
+    private static HttpResponse execute(HttpX.Builder builder, SecretContext context) {
+        context.checkDeadline();
+        requestUri(builder.request().url().uri());
+        Duration remaining = timeout(context);
+        Duration connect = remaining.compareTo(Duration.ofSeconds(5)) < 0 ? remaining : Duration.ofSeconds(5);
+        builder.timeout(new Timeout(connect, remaining, remaining, remaining, Duration.ZERO, remaining));
+        return builder.call().execute();
+    }
+
+    /**
+     * Consumes a bounded response body within the attempt deadline. Restores any original Bus Source deadline before
+     * closing the source, and never returns a borrowed buffer.
+     *
+     * @param response native Fabric response whose body is bounded and consumed by this operation
+     * @param context  authenticated caller identity and absolute request deadline; never populated from an untrusted
+     *                 reference
+     * @return new response-body bytes which the caller must erase
+     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
+     *                                                               representation is not permitted
+     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
+     *                                                               checks fail; inspect the exception type;
+     *                                                               diagnostics are deliberately sanitized
+     */
+    private static byte[] read(HttpResponse response, SecretContext context) {
+        context.checkDeadline();
+        try (Source source = response.body().payload().source()) {
+            var timeout = source.timeout();
+            boolean hadDeadline = timeout.hasDeadline();
+            long previous = hadDeadline ? timeout.deadlineNanoTime() : 0;
+            long deadline = System.nanoTime() + timeout(context).toNanos();
+            timeout.deadlineNanoTime(hadDeadline ? Math.min(previous, deadline) : deadline);
+            try {
+                // Materializer closes its input. Keep the actual source owned by this scope so its
+                // original deadline is restored before response closure releases a pooled connection.
+                var borrowed = new AssignSource(source) {
+
+                    /**
+                     * Leaves the borrowed source open; the enclosing response-read scope restores its deadline before
+                     * closing the real source.
+                     */
+                    @Override
+                    public void close() {
+                    }
+
+                    /**
+                     * Checks the caller deadline before forwarding each bounded read to the borrowed source.
+                     *
+                     * @param sink  buffer receiving the next response chunk
+                     * @param count maximum bytes requested from the source
+                     * @return bytes read, or -1 when exhausted
+                     * @throws java.io.IOException if the source fails or its I/O deadline expires
+                     */
+                    @Override
+                    public long read(Buffer sink, long count) throws IOException {
+                        context.checkDeadline();
+                        timeout.throwIfReached();
+                        return super.read(sink, count);
+                    }
+
+                };
+                byte[] bytes = Payload.source(borrowed, response.body().length())
+                        .bytes(Math.min(Normal.BYTES_PER_MB, response.body().materializeMaxBytes()));
+                try {
+                    context.checkDeadline();
+                    return bytes;
+                } catch (RuntimeException failure) {
+                    Arrays.fill(bytes, (byte) 0);
+                    throw failure;
+                }
+            } finally {
+                if (hadDeadline) {
+                    timeout.deadlineNanoTime(previous);
+                } else {
+                    timeout.clearDeadline();
+                }
+            }
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
+        }
     }
 
     /**
@@ -630,6 +616,20 @@ final class CloudProtocol {
             return false;
         }
         return causes.stream().anyMatch(IOException.class::isInstance);
+    }
+
+    /**
+     * Removes all source messages, causes and suppressed diagnostics, retaining only a forbidden exception type. This
+     * method deliberately does not manufacture machine-readable categories or preserve custom error fields.
+     *
+     * @param failure internal failure or an exception from an extension
+     * @return new exception with fixed, non-sensitive text and no cause
+     */
+    private static UncheckedException sanitize(Throwable failure) {
+        boolean forbidden = ExceptionKit.getThrowableList(failure).stream()
+                .anyMatch(ForbiddenException.class::isInstance);
+        return forbidden ? new ForbiddenException("Secret access denied")
+                : new CryptoException("Secret request failed");
     }
 
 }

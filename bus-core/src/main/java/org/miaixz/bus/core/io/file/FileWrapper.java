@@ -74,24 +74,21 @@ public class FileWrapper implements Wrapper<File>, Serializable {
     }
 
     /**
-     * Sets the wrapped {@link File} object.
-     *
-     * @param file The new {@link File} object to set. Must not be {@code null}.
-     * @return This {@code FileWrapper} instance, allowing for method chaining.
-     * @throws NullPointerException if the provided {@code file} is {@code null}.
-     */
-    public FileWrapper setFile(final File file) {
-        this.file = file;
-        return this;
-    }
-
-    /**
      * Gets the character set encoding associated with this file wrapper.
      *
      * @return The {@link java.nio.charset.Charset} used for file operations.
      */
     public java.nio.charset.Charset getCharset() {
         return charset;
+    }
+
+    /**
+     * Returns a human-readable string representation of the file size. For example, "1.23 MB", "456 KB", "789 Bytes".
+     *
+     * @return A string representing the readable file size.
+     */
+    public String readableFileSize() {
+        return FileKit.readableFileSize(file.length());
     }
 
     /**
@@ -107,12 +104,15 @@ public class FileWrapper implements Wrapper<File>, Serializable {
     }
 
     /**
-     * Returns a human-readable string representation of the file size. For example, "1.23 MB", "456 KB", "789 Bytes".
+     * Sets the wrapped {@link File} object.
      *
-     * @return A string representing the readable file size.
+     * @param file The new {@link File} object to set. Must not be {@code null}.
+     * @return This {@code FileWrapper} instance, allowing for method chaining.
+     * @throws NullPointerException if the provided {@code file} is {@code null}.
      */
-    public String readableFileSize() {
-        return FileKit.readableFileSize(file.length());
+    public FileWrapper setFile(final File file) {
+        this.file = file;
+        return this;
     }
 
 }

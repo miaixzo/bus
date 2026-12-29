@@ -31,14 +31,6 @@ import org.miaixz.bus.sensitive.Context;
 public interface StrategyProvider extends Provider<EnumValue.Masking> {
 
     /**
-     * Returns the non-null masking strategy used to register and select this provider.
-     *
-     * @return masking strategy implemented by this provider
-     */
-    @Override
-    EnumValue.Masking type();
-
-    /**
      * Applies the desensitization logic to the given object.
      *
      * @param object  The original object/value to be desensitized.
@@ -46,5 +38,13 @@ public interface StrategyProvider extends Provider<EnumValue.Masking> {
      * @return The desensitized value, typically a string.
      */
     Object build(final Object object, final Context context);
+
+    /**
+     * Returns the non-null masking strategy used to register and select this provider.
+     *
+     * @return masking strategy implemented by this provider
+     */
+    @Override
+    EnumValue.Masking type();
 
 }

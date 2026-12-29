@@ -71,13 +71,15 @@ public class MetroHash128 extends AbstractMetroHash<MetroHash128> implements Has
     }
 
     /**
-     * Creates a new {@code MetroHash128} object with the given seed.
+     * Computes the 128-bit MetroHash for the given byte array. This method wraps the byte array in a {@link ByteBuffer}
+     * and then applies the hash function.
      *
-     * @param seed The seed value for the hash function.
-     * @return A new {@code MetroHash128} object.
+     * @param bytes The byte array for which to compute the hash.
+     * @return The 128-bit hash value encapsulated in a {@link No128} object.
      */
-    public static MetroHash128 of(final long seed) {
-        return new MetroHash128(seed);
+    @Override
+    public No128 hash128(final byte[] bytes) {
+        return apply(ByteBuffer.wrap(bytes)).get();
     }
 
     /**
@@ -94,28 +96,6 @@ public class MetroHash128 extends AbstractMetroHash<MetroHash128> implements Has
         v3 = (seed - K1) * K3;
         nChunks = 0;
         return this;
-    }
-
-    /**
-     * Retrieves the computed 128-bit hash value as a {@link No128} object. The most significant bits are stored in
-     * {@code v0} and the least significant bits in {@code v1}.
-     *
-     * @return The 128-bit hash value encapsulated in a {@link No128} object.
-     */
-    public No128 get() {
-        return new No128(v0, v1);
-    }
-
-    /**
-     * Computes the 128-bit MetroHash for the given byte array. This method wraps the byte array in a {@link ByteBuffer}
-     * and then applies the hash function.
-     *
-     * @param bytes The byte array for which to compute the hash.
-     * @return The 128-bit hash value encapsulated in a {@link No128} object.
-     */
-    @Override
-    public No128 hash128(final byte[] bytes) {
-        return apply(ByteBuffer.wrap(bytes)).get();
     }
 
     /**
@@ -196,14 +176,34 @@ public class MetroHash128 extends AbstractMetroHash<MetroHash128> implements Has
     }
 
     /**
-     * Performs a 32-byte finalization step for MetroHash128. This mixes the internal state variables (v0, v1, v2, v3)
-     * to contribute to the final hash.
+     * Retrieves the computed 128-bit hash value as a {@link No128} object. The most significant bits are stored in
+     * {@code v0} and the least significant bits in {@code v1}.
+     *
+     * @return The 128-bit hash value encapsulated in a {@link No128} object.
      */
-    private void metroHash128_32() {
-        v2 ^= Long.rotateRight((v0 + v3) * K0 + v1, 21) * K1;
-        v3 ^= Long.rotateRight((v1 + v2) * K1 + v0, 21) * K0;
-        v0 ^= Long.rotateRight((v0 + v2) * K0 + v3, 21) * K1;
-        v1 ^= Long.rotateRight((v1 + v3) * K1 + v2, 21) * K0;
+    public No128 get() {
+        return new No128(v0, v1);
+    }
+
+    /**
+     * Creates a new {@code MetroHash128} object with the given seed.
+     *
+     * @param seed The seed value for the hash function.
+     * @return A new {@code MetroHash128} object.
+     */
+    public static MetroHash128 of(final long seed) {
+        return new MetroHash128(seed);
+    }
+
+    /**
+     * Processes a 1-byte tail chunk for MetroHash128.
+     *
+     * @param bb The {@link ByteBuffer} containing the 1-byte tail.
+     */
+    private void metroHash128_1(final ByteBuffer bb) {
+        v1 += grab(bb, 1) * K2;
+        v1 = Long.rotateRight(v1, 33) * K3;
+        v1 ^= Long.rotateRight(v1 * K3 + v0, 58) * K0;
     }
 
     /**
@@ -221,14 +221,25 @@ public class MetroHash128 extends AbstractMetroHash<MetroHash128> implements Has
     }
 
     /**
-     * Processes an 8-byte tail chunk for MetroHash128.
+     * Processes a 2-byte tail chunk for MetroHash128.
      *
-     * @param bb The {@link ByteBuffer} containing the 8-byte tail.
+     * @param bb The {@link ByteBuffer} containing the 2-byte tail.
      */
-    private void metroHash128_8(final ByteBuffer bb) {
-        v0 += grab(bb, 8) * K2;
+    private void metroHash128_2(final ByteBuffer bb) {
+        v0 += grab(bb, 2) * K2;
         v0 = Long.rotateRight(v0, 33) * K3;
-        v0 ^= Long.rotateRight(v0 * K2 + v1, 27) * K1;
+        v0 ^= Long.rotateRight(v0 * K2 + v1, 22) * K1;
+    }
+
+    /**
+     * Performs a 32-byte finalization step for MetroHash128. This mixes the internal state variables (v0, v1, v2, v3)
+     * to contribute to the final hash.
+     */
+    private void metroHash128_32() {
+        v2 ^= Long.rotateRight((v0 + v3) * K0 + v1, 21) * K1;
+        v3 ^= Long.rotateRight((v1 + v2) * K1 + v0, 21) * K0;
+        v0 ^= Long.rotateRight((v0 + v2) * K0 + v3, 21) * K1;
+        v1 ^= Long.rotateRight((v1 + v3) * K1 + v2, 21) * K0;
     }
 
     /**
@@ -243,25 +254,14 @@ public class MetroHash128 extends AbstractMetroHash<MetroHash128> implements Has
     }
 
     /**
-     * Processes a 2-byte tail chunk for MetroHash128.
+     * Processes an 8-byte tail chunk for MetroHash128.
      *
-     * @param bb The {@link ByteBuffer} containing the 2-byte tail.
+     * @param bb The {@link ByteBuffer} containing the 8-byte tail.
      */
-    private void metroHash128_2(final ByteBuffer bb) {
-        v0 += grab(bb, 2) * K2;
+    private void metroHash128_8(final ByteBuffer bb) {
+        v0 += grab(bb, 8) * K2;
         v0 = Long.rotateRight(v0, 33) * K3;
-        v0 ^= Long.rotateRight(v0 * K2 + v1, 22) * K1;
-    }
-
-    /**
-     * Processes a 1-byte tail chunk for MetroHash128.
-     *
-     * @param bb The {@link ByteBuffer} containing the 1-byte tail.
-     */
-    private void metroHash128_1(final ByteBuffer bb) {
-        v1 += grab(bb, 1) * K2;
-        v1 = Long.rotateRight(v1, 33) * K3;
-        v1 ^= Long.rotateRight(v1 * K3 + v0, 58) * K0;
+        v0 ^= Long.rotateRight(v0 * K2 + v1, 27) * K1;
     }
 
 }

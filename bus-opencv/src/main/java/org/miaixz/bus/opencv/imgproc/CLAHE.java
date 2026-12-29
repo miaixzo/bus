@@ -65,12 +65,19 @@ public class CLAHE extends Algorithm {
     }
 
     /**
-     * Sets threshold for contrast limiting.
-     *
-     * @param clipLimit threshold value
+     * Releases reusable internal processing buffers retained by the algorithm.
      */
-    public void setClipLimit(double clipLimit) {
-        setClipLimit_0(nativeObj, clipLimit);
+    public void collectGarbage() {
+        collectGarbage_0(nativeObj);
+    }
+
+    /**
+     * Returns the bit shift parameter for histogram bins.
+     *
+     * @return right shift applied to input values before histogram-bin selection
+     */
+    public int getBitShift() {
+        return getBitShift_0(nativeObj);
     }
 
     /**
@@ -80,16 +87,6 @@ public class CLAHE extends Algorithm {
      */
     public double getClipLimit() {
         return getClipLimit_0(nativeObj);
-    }
-
-    /**
-     * Sets size of grid for histogram equalization. Input image will be divided into equally sized rectangular tiles.
-     *
-     * @param tileGridSize defines the number of tiles in row and column
-     * @throws NullPointerException if tileGridSize is null
-     */
-    public void setTilesGridSize(Size tileGridSize) {
-        setTilesGridSize_0(nativeObj, tileGridSize.width, tileGridSize.height);
     }
 
     /**
@@ -111,19 +108,22 @@ public class CLAHE extends Algorithm {
     }
 
     /**
-     * Returns the bit shift parameter for histogram bins.
+     * Sets threshold for contrast limiting.
      *
-     * @return right shift applied to input values before histogram-bin selection
+     * @param clipLimit threshold value
      */
-    public int getBitShift() {
-        return getBitShift_0(nativeObj);
+    public void setClipLimit(double clipLimit) {
+        setClipLimit_0(nativeObj, clipLimit);
     }
 
     /**
-     * Releases reusable internal processing buffers retained by the algorithm.
+     * Sets size of grid for histogram equalization. Input image will be divided into equally sized rectangular tiles.
+     *
+     * @param tileGridSize defines the number of tiles in row and column
+     * @throws NullPointerException if tileGridSize is null
      */
-    public void collectGarbage() {
-        collectGarbage_0(nativeObj);
+    public void setTilesGridSize(Size tileGridSize) {
+        setTilesGridSize_0(nativeObj, tileGridSize.width, tileGridSize.height);
     }
 
     /**
@@ -136,12 +136,27 @@ public class CLAHE extends Algorithm {
     private static native void apply_0(long nativeObj, long src_nativeObj, long dst_nativeObj);
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.CLAHE#setClipLimit(double)}.
+     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.CLAHE#collectGarbage()}.
      *
      * @param nativeObj native binding handle of this {@code CLAHE} instance
-     * @param clipLimit threshold value
      */
-    private static native void setClipLimit_0(long nativeObj, double clipLimit);
+    private static native void collectGarbage_0(long nativeObj);
+
+    /**
+     * Deletes the native {@code CLAHE} binding handle. This compatibility declaration is retained in addition to
+     * cleanup inherited from Algorithm.
+     *
+     * @param nativeObj native binding handle of the matching algorithm type
+     */
+    private static native void delete(long nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.CLAHE#getBitShift()}.
+     *
+     * @param nativeObj native binding handle of this {@code CLAHE} instance
+     * @return right shift applied to input values before histogram-bin selection
+     */
+    private static native int getBitShift_0(long nativeObj);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.imgproc.CLAHE#getClipLimit()}.
@@ -150,18 +165,6 @@ public class CLAHE extends Algorithm {
      * @return contrast-limiting threshold
      */
     private static native double getClipLimit_0(long nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.CLAHE#setTilesGridSize(Size)}.
-     *
-     * @param nativeObj           native binding handle of this {@code CLAHE} instance
-     * @param tileGridSize_width  {@code tileGridSize.width} component of defines the number of tiles in row and column
-     * @param tileGridSize_height {@code tileGridSize.height} component of defines the number of tiles in row and column
-     */
-    private static native void setTilesGridSize_0(
-            long nativeObj,
-            double tileGridSize_width,
-            double tileGridSize_height);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.imgproc.CLAHE#getTilesGridSize()}.
@@ -180,26 +183,23 @@ public class CLAHE extends Algorithm {
     private static native void setBitShift_0(long nativeObj, int bitShift);
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.CLAHE#getBitShift()}.
+     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.CLAHE#setClipLimit(double)}.
      *
      * @param nativeObj native binding handle of this {@code CLAHE} instance
-     * @return right shift applied to input values before histogram-bin selection
+     * @param clipLimit threshold value
      */
-    private static native int getBitShift_0(long nativeObj);
+    private static native void setClipLimit_0(long nativeObj, double clipLimit);
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.CLAHE#collectGarbage()}.
+     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.CLAHE#setTilesGridSize(Size)}.
      *
-     * @param nativeObj native binding handle of this {@code CLAHE} instance
+     * @param nativeObj           native binding handle of this {@code CLAHE} instance
+     * @param tileGridSize_width  {@code tileGridSize.width} component of defines the number of tiles in row and column
+     * @param tileGridSize_height {@code tileGridSize.height} component of defines the number of tiles in row and column
      */
-    private static native void collectGarbage_0(long nativeObj);
-
-    /**
-     * Deletes the native {@code CLAHE} binding handle. This compatibility declaration is retained in addition to
-     * cleanup inherited from Algorithm.
-     *
-     * @param nativeObj native binding handle of the matching algorithm type
-     */
-    private static native void delete(long nativeObj);
+    private static native void setTilesGridSize_0(
+            long nativeObj,
+            double tileGridSize_width,
+            double tileGridSize_height);
 
 }

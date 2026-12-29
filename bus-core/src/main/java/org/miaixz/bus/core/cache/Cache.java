@@ -35,6 +35,13 @@ import org.miaixz.bus.core.center.function.SupplierX;
 public interface Cache<K, V> extends Iterable<V>, Serializable {
 
     /**
+     * Returns an iterator over the cache objects, including keys and values.
+     *
+     * @return An iterator for {@link CacheObject}.
+     */
+    Iterator<CacheObject<K, V>> cacheObjIterator();
+
+    /**
      * Returns the cache capacity. A value of {@code 0} indicates no size limit.
      *
      * @return The cache capacity.
@@ -42,30 +49,17 @@ public interface Cache<K, V> extends Iterable<V>, Serializable {
     int capacity();
 
     /**
-     * Returns the cache timeout in milliseconds. A value of {@code 0} indicates that no timeout is set.
-     *
-     * @return The cache timeout.
+     * Clears the entire cache, removing all objects.
      */
-    long timeout();
+    void clear();
 
     /**
-     * Puts an object into the cache with the default timeout.
+     * Checks if the cache contains the specified key.
      *
-     * @param key    The key.
-     * @param object The object to be cached.
-     * @see #put(Object, Object, long)
+     * @param key The key to check.
+     * @return {@code true} if the cache contains the key, otherwise {@code false}.
      */
-    void put(K key, V object);
-
-    /**
-     * Puts an object into the cache with a specified timeout. If the cache is full, {@link #prune()} will be called to
-     * make space for the new object.
-     *
-     * @param key     The key.
-     * @param object  The object to be cached.
-     * @param timeout The timeout for the object in milliseconds.
-     */
-    void put(K key, V object, long timeout);
+    boolean containsKey(K key);
 
     /**
      * Gets an object from the cache. Returns {@code null} if the object is not in the cache or has expired.
@@ -126,18 +120,11 @@ public interface Cache<K, V> extends Iterable<V>, Serializable {
     }
 
     /**
-     * Returns an iterator over the cache objects, including keys and values.
+     * Checks if the cache is empty.
      *
-     * @return An iterator for {@link CacheObject}.
+     * @return {@code true} if the cache is empty, otherwise {@code false}.
      */
-    Iterator<CacheObject<K, V>> cacheObjIterator();
-
-    /**
-     * Removes expired objects from the cache. The pruning strategy depends on the specific implementation.
-     *
-     * @return The number of objects removed.
-     */
-    int prune();
+    boolean isEmpty();
 
     /**
      * Checks if the cache is full. This is only applicable for caches with a size limit.
@@ -147,38 +134,37 @@ public interface Cache<K, V> extends Iterable<V>, Serializable {
     boolean isFull();
 
     /**
+     * Removes expired objects from the cache. The pruning strategy depends on the specific implementation.
+     *
+     * @return The number of objects removed.
+     */
+    int prune();
+
+    /**
+     * Puts an object into the cache with the default timeout.
+     *
+     * @param key    The key.
+     * @param object The object to be cached.
+     * @see #put(Object, Object, long)
+     */
+    void put(K key, V object);
+
+    /**
+     * Puts an object into the cache with a specified timeout. If the cache is full, {@link #prune()} will be called to
+     * make space for the new object.
+     *
+     * @param key     The key.
+     * @param object  The object to be cached.
+     * @param timeout The timeout for the object in milliseconds.
+     */
+    void put(K key, V object, long timeout);
+
+    /**
      * Removes an object from the cache by its key.
      *
      * @param key The key of the object to remove.
      */
     void remove(K key);
-
-    /**
-     * Clears the entire cache, removing all objects.
-     */
-    void clear();
-
-    /**
-     * Returns the number of objects currently in the cache.
-     *
-     * @return The size of the cache.
-     */
-    int size();
-
-    /**
-     * Checks if the cache is empty.
-     *
-     * @return {@code true} if the cache is empty, otherwise {@code false}.
-     */
-    boolean isEmpty();
-
-    /**
-     * Checks if the cache contains the specified key.
-     *
-     * @param key The key to check.
-     * @return {@code true} if the cache contains the key, otherwise {@code false}.
-     */
-    boolean containsKey(K key);
 
     /**
      * Sets a listener for cache events, such as object removal.
@@ -189,5 +175,19 @@ public interface Cache<K, V> extends Iterable<V>, Serializable {
     default Cache<K, V> setListener(final CacheListener<K, V> listener) {
         return this;
     }
+
+    /**
+     * Returns the number of objects currently in the cache.
+     *
+     * @return The size of the cache.
+     */
+    int size();
+
+    /**
+     * Returns the cache timeout in milliseconds. A value of {@code 0} indicates that no timeout is set.
+     *
+     * @return The cache timeout.
+     */
+    long timeout();
 
 }

@@ -49,6 +49,89 @@ public class DefaultNodeBeanFactory implements NodeBeanFactory<Object> {
     }
 
     /**
+     * Retrieves the value of the node specified by the {@link BeanPath} from the given Bean.
+     *
+     * @param bean     The Bean object.
+     * @param beanPath The current {@link BeanPath} instance.
+     * @return The value of the node, or {@code null} if the node is empty or not found.
+     * @throws UnsupportedOperationException if the node type is not supported for value retrieval.
+     */
+    @Override
+    public Object getValue(final Object bean, final BeanPath<Object> beanPath) {
+        final Node node = beanPath.getNode();
+        if (null == node || node instanceof EmptyNode) {
+            return null;
+        } else if (node instanceof ListNode) {
+            return getValueByListNode(bean, (ListNode) node);
+        } else if (node instanceof NameNode) {
+            return getValueByNameNode(bean, (NameNode) node);
+        } else if (node instanceof RangeNode) {
+            return getValueByRangeNode(bean, (RangeNode) node);
+        }
+
+        throw new UnsupportedOperationException("Unsupported node type: " + node.getClass());
+    }
+
+    /**
+     * Creates a new Bean object based on the parent and the current {@link BeanPath}. If the parent is a Map, List, or
+     * Array, it creates a new Map or List based on the next node type. If the parent is a regular Bean, it creates a
+     * new instance of the field's type.
+     *
+     * @param parent   The parent Bean object.
+     * @param beanPath The current {@link BeanPath} instance.
+     * @return The newly created Bean object.
+     * @throws IllegalArgumentException      if a field is not found for a Bean parent.
+     * @throws UnsupportedOperationException if the node type is not supported for creation.
+     */
+    @Override
+    public Object of(final Object parent, final BeanPath<Object> beanPath) {
+        if (parent instanceof Map || parent instanceof List || ArrayKit.isArray(parent)) {
+            // Based on the next node type, determine the type of the current node name.
+            final Node node = beanPath.next().getNode();
+            if (node instanceof NameNode) {
+                return ((NameNode) node).isNumber() ? new ArrayList<>() : new HashMap<>();
+            }
+            return new HashMap<>();
+        }
+
+        // Regular Bean.
+        final Node node = beanPath.getNode();
+        if (node instanceof NameNode) {
+            final String name = ((NameNode) node).getName();
+
+            final Field field = FieldKit.getField(parent.getClass(), name);
+            if (null == field) {
+                throw new IllegalArgumentException("No field found for name: " + name);
+            }
+            return ReflectKit.newInstanceIfPossible(field.getType());
+        }
+
+        throw new UnsupportedOperationException("Unsupported node type: " + node.getClass());
+    }
+
+    /**
+     * Sets the value of the node specified by the {@link BeanPath} in the given Bean.
+     *
+     * @param bean     The Bean object.
+     * @param value    The value to set for the node.
+     * @param beanPath The current {@link BeanPath} instance.
+     * @return The Bean object. If the value is set on the original Bean object, the original Bean is returned;
+     *         otherwise, a new Bean is returned.
+     * @throws UnsupportedOperationException if the node type is not supported for value setting.
+     */
+    @Override
+    public Object setValue(final Object bean, final Object value, final BeanPath<Object> beanPath) {
+        final Node node = beanPath.getNode();
+        if (null == node || node instanceof EmptyNode) {
+            return bean;
+        } else if (node instanceof NameNode) {
+            return DynaBean.of(bean).set(((NameNode) node).getName(), value).getBean();
+        }
+
+        throw new UnsupportedOperationException("Unsupported node type: " + node.getClass());
+    }
+
+    /**
      * Retrieves values from a Bean, Collection, or Array based on a list of names or indices. If it's a list of names,
      * it retrieves corresponding key/field values from a Map or Bean. If it's a list of numbers, it retrieves
      * corresponding indexed values from a Collection or Array.
@@ -121,89 +204,6 @@ public class DefaultNodeBeanFactory implements NodeBeanFactory<Object> {
         }
 
         throw new UnsupportedOperationException("Can not get range value for: " + bean.getClass());
-    }
-
-    /**
-     * Creates a new Bean object based on the parent and the current {@link BeanPath}. If the parent is a Map, List, or
-     * Array, it creates a new Map or List based on the next node type. If the parent is a regular Bean, it creates a
-     * new instance of the field's type.
-     *
-     * @param parent   The parent Bean object.
-     * @param beanPath The current {@link BeanPath} instance.
-     * @return The newly created Bean object.
-     * @throws IllegalArgumentException      if a field is not found for a Bean parent.
-     * @throws UnsupportedOperationException if the node type is not supported for creation.
-     */
-    @Override
-    public Object of(final Object parent, final BeanPath<Object> beanPath) {
-        if (parent instanceof Map || parent instanceof List || ArrayKit.isArray(parent)) {
-            // Based on the next node type, determine the type of the current node name.
-            final Node node = beanPath.next().getNode();
-            if (node instanceof NameNode) {
-                return ((NameNode) node).isNumber() ? new ArrayList<>() : new HashMap<>();
-            }
-            return new HashMap<>();
-        }
-
-        // Regular Bean.
-        final Node node = beanPath.getNode();
-        if (node instanceof NameNode) {
-            final String name = ((NameNode) node).getName();
-
-            final Field field = FieldKit.getField(parent.getClass(), name);
-            if (null == field) {
-                throw new IllegalArgumentException("No field found for name: " + name);
-            }
-            return ReflectKit.newInstanceIfPossible(field.getType());
-        }
-
-        throw new UnsupportedOperationException("Unsupported node type: " + node.getClass());
-    }
-
-    /**
-     * Retrieves the value of the node specified by the {@link BeanPath} from the given Bean.
-     *
-     * @param bean     The Bean object.
-     * @param beanPath The current {@link BeanPath} instance.
-     * @return The value of the node, or {@code null} if the node is empty or not found.
-     * @throws UnsupportedOperationException if the node type is not supported for value retrieval.
-     */
-    @Override
-    public Object getValue(final Object bean, final BeanPath<Object> beanPath) {
-        final Node node = beanPath.getNode();
-        if (null == node || node instanceof EmptyNode) {
-            return null;
-        } else if (node instanceof ListNode) {
-            return getValueByListNode(bean, (ListNode) node);
-        } else if (node instanceof NameNode) {
-            return getValueByNameNode(bean, (NameNode) node);
-        } else if (node instanceof RangeNode) {
-            return getValueByRangeNode(bean, (RangeNode) node);
-        }
-
-        throw new UnsupportedOperationException("Unsupported node type: " + node.getClass());
-    }
-
-    /**
-     * Sets the value of the node specified by the {@link BeanPath} in the given Bean.
-     *
-     * @param bean     The Bean object.
-     * @param value    The value to set for the node.
-     * @param beanPath The current {@link BeanPath} instance.
-     * @return The Bean object. If the value is set on the original Bean object, the original Bean is returned;
-     *         otherwise, a new Bean is returned.
-     * @throws UnsupportedOperationException if the node type is not supported for value setting.
-     */
-    @Override
-    public Object setValue(final Object bean, final Object value, final BeanPath<Object> beanPath) {
-        final Node node = beanPath.getNode();
-        if (null == node || node instanceof EmptyNode) {
-            return bean;
-        } else if (node instanceof NameNode) {
-            return DynaBean.of(bean).set(((NameNode) node).getName(), value).getBean();
-        }
-
-        throw new UnsupportedOperationException("Unsupported node type: " + node.getClass());
     }
 
 }

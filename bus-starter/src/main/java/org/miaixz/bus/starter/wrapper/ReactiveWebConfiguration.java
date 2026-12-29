@@ -151,6 +151,53 @@ public class ReactiveWebConfiguration {
     }
 
     /**
+     * Uses the configured Bus boundary to redact errors before sending the public application message.
+     *
+     * @param boundary application error boundary
+     * @return reactive error handler ordered before the default WebFlux error page
+     */
+    @Bean
+    @Order(-2)
+    @ConditionalOnMissingBean(ReactiveErrorHandler.class)
+    ReactiveErrorHandler reactiveErrorHandler(ErrorBoundary boundary) {
+        return new ReactiveErrorHandler("webflux", null, ReactiveMessageHandler.errorWriter(provider), boundary);
+    }
+
+    /**
+     * Handles single Bus responses without changing streaming codec selection.
+     *
+     * @param errors public error response boundary
+     * @return the application message handler
+     */
+    @Bean
+    @ConditionalOnProperty(prefix = GeniusBuilder.WRAPPER_MESSAGE_CONVERTERS, name = Normal.ENABLED, matchIfMissing = true)
+    ReactiveMessageHandler reactiveMessageHandler(ReactiveErrorHandler errors) {
+        return new ReactiveMessageHandler(provider, errors);
+    }
+
+    /**
+     * Applies the application response boundary to WebFlux services. Vortex installs its own HTTP handler guard.
+     *
+     * @param errors application error handler
+     * @return filter protecting raw and grouped error writes
+     */
+    @Bean
+    @Order(Ordered.HIGHEST_PRECEDENCE)
+    @Conditional(GuardCondition.Downstream.class)
+    WebFilter reactiveResponseGuard(ReactiveErrorHandler errors) {
+        return ReactiveResponseGuard.guard(errors);
+    }
+
+    /**
+     * Configures the shared limit for blocking controller invocations and deferred operations.
+     *
+     * @param concurrency maximum active operations, defaulting to Reactor's bounded elastic worker count
+     */
+    @ConfigurationProperties(prefix = GeniusBuilder.WRAPPER_EXECUTION)
+    public record ExecutionProperties(Integer concurrency) {
+    }
+
+    /**
      * Applies identity protection to explicit WebFlux model attributes only when request binding is enabled.
      */
     @ControllerAdvice
@@ -175,13 +222,6 @@ public class ReactiveWebConfiguration {
     public static class ContextConfiguration implements InitializingBean, DisposableBean {
 
         /**
-         * Creates the configuration for request context binding and scheduler propagation.
-         */
-        public ContextConfiguration() {
-            // No initialization required.
-        }
-
-        /**
          * Shared scheduler hook key, scoped to HTTP continuations.
          */
         private static final String KEY = ContextConfiguration.class.getName();
@@ -190,6 +230,13 @@ public class ReactiveWebConfiguration {
          * Number of active contexts sharing the same Reactor scheduler hook.
          */
         private static int users;
+
+        /**
+         * Creates the configuration for request context binding and scheduler propagation.
+         */
+        public ContextConfiguration() {
+            // No initialization required.
+        }
 
         /**
          * Installs the propagation hook once across coexisting WebFlux application contexts.
@@ -294,44 +341,6 @@ public class ReactiveWebConfiguration {
     }
 
     /**
-     * Handles single Bus responses without changing streaming codec selection.
-     *
-     * @param errors public error response boundary
-     * @return the application message handler
-     */
-    @Bean
-    @ConditionalOnProperty(prefix = GeniusBuilder.WRAPPER_MESSAGE_CONVERTERS, name = Normal.ENABLED, matchIfMissing = true)
-    ReactiveMessageHandler reactiveMessageHandler(ReactiveErrorHandler errors) {
-        return new ReactiveMessageHandler(provider, errors);
-    }
-
-    /**
-     * Uses the configured Bus boundary to redact errors before sending the public application message.
-     *
-     * @param boundary application error boundary
-     * @return reactive error handler ordered before the default WebFlux error page
-     */
-    @Bean
-    @Order(-2)
-    @ConditionalOnMissingBean(ReactiveErrorHandler.class)
-    ReactiveErrorHandler reactiveErrorHandler(ErrorBoundary boundary) {
-        return new ReactiveErrorHandler("webflux", null, ReactiveMessageHandler.errorWriter(provider), boundary);
-    }
-
-    /**
-     * Applies the application response boundary to WebFlux services. Vortex installs its own HTTP handler guard.
-     *
-     * @param errors application error handler
-     * @return filter protecting raw and grouped error writes
-     */
-    @Bean
-    @Order(Ordered.HIGHEST_PRECEDENCE)
-    @Conditional(GuardCondition.Downstream.class)
-    WebFilter reactiveResponseGuard(ReactiveErrorHandler errors) {
-        return ReactiveResponseGuard.guard(errors);
-    }
-
-    /**
      * Keeps Reactor's bounded elastic scheduler as the default for applications without base controllers.
      */
     @Configuration(proxyBeanMethods = false)
@@ -362,15 +371,6 @@ public class ReactiveWebConfiguration {
                             view.getOrDefault(Request.class, null)));
         }
 
-    }
-
-    /**
-     * Configures the shared limit for blocking controller invocations and deferred operations.
-     *
-     * @param concurrency maximum active operations, defaulting to Reactor's bounded elastic worker count
-     */
-    @ConfigurationProperties(prefix = GeniusBuilder.WRAPPER_EXECUTION)
-    public record ExecutionProperties(Integer concurrency) {
     }
 
 }

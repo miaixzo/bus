@@ -81,60 +81,6 @@ public class UserInfoClient {
     }
 
     /**
-     * Converts codec-only standard success/error discrimination to the framework outcome boundary.
-     *
-     * @param decoded decoded UserInfo success or RFC 6750 error
-     * @return successful UserInfo response, rejected client error, or failed upstream server error
-     */
-    private static Outcome<UserInfoResponse> decoded(final UserInfoCodec.Decoded decoded) {
-        return switch (decoded) {
-            case UserInfoCodec.Success success -> Outcome.succeeded(success.response());
-            case UserInfoCodec.Error error -> remote(error);
-            default -> throw new IllegalStateException("Unsupported protocol model implementation");
-        };
-    }
-
-    /**
-     * Maps a valid RFC 6750 bearer error without exposing descriptions or bearer material.
-     *
-     * @param error decoded bearer error and HTTP status
-     * @return rejected protocol 4xx, failed 429 rate limit, or failed 5xx outcome
-     */
-    private static Outcome<UserInfoResponse> remote(final UserInfoCodec.Error error) {
-        final boolean rateLimited = error.status() == Http.Status.TOO_MANY_REQUESTS;
-        final boolean upstreamFailure = error.status() >= Http.Status.INTERNAL_SERVER_ERROR;
-        final Errors code = rateLimited ? ErrorCode._429
-                : upstreamFailure ? ErrorCode._502
-                        : error.status() == Http.Status.UNAUTHORIZED ? ErrorCode._401 : ErrorCode._400;
-        final Outcome.Failure failure = failure(
-                code,
-                "OpenID Connect UserInfo endpoint returned a standard bearer error");
-        return rateLimited || upstreamFailure ? Outcome.failed(failure) : Outcome.rejected(failure);
-    }
-
-    /**
-     * Creates a non-sensitive framework failure.
-     *
-     * @param code        shared Bus error code
-     * @param description safe diagnostic text
-     * @return closed failure value
-     */
-    private static Outcome.Failure failure(final Errors code, final String description) {
-        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates a completed asynchronous result.
-     *
-     * @param <T>     success value type
-     * @param outcome completed outcome
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Retrieves claims authorized by the supplied bearer access token.
      *
      * @param request standard UserInfo request
@@ -153,6 +99,31 @@ public class UserInfoClient {
             return completed(Outcome.failed(failure(ErrorCode._408, "OpenID Connect UserInfo request has no timeout")));
         }
         return CompletableFuture.supplyAsync(() -> execute(request, timeout), services.executor());
+    }
+
+    /**
+     * Creates a completed asynchronous result.
+     *
+     * @param <T>     success value type
+     * @param outcome completed outcome
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Converts codec-only standard success/error discrimination to the framework outcome boundary.
+     *
+     * @param decoded decoded UserInfo success or RFC 6750 error
+     * @return successful UserInfo response, rejected client error, or failed upstream server error
+     */
+    private static Outcome<UserInfoResponse> decoded(final UserInfoCodec.Decoded decoded) {
+        return switch (decoded) {
+            case UserInfoCodec.Success success -> Outcome.succeeded(success.response());
+            case UserInfoCodec.Error error -> remote(error);
+            default -> throw new IllegalStateException("Unsupported protocol model implementation");
+        };
     }
 
     /**
@@ -176,6 +147,35 @@ public class UserInfoClient {
         } catch (RuntimeException exception) {
             return Outcome.failed(failure(ErrorCode._502, "OpenID Connect UserInfo endpoint request failed"));
         }
+    }
+
+    /**
+     * Creates a non-sensitive framework failure.
+     *
+     * @param code        shared Bus error code
+     * @param description safe diagnostic text
+     * @return closed failure value
+     */
+    private static Outcome.Failure failure(final Errors code, final String description) {
+        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
+    }
+
+    /**
+     * Maps a valid RFC 6750 bearer error without exposing descriptions or bearer material.
+     *
+     * @param error decoded bearer error and HTTP status
+     * @return rejected protocol 4xx, failed 429 rate limit, or failed 5xx outcome
+     */
+    private static Outcome<UserInfoResponse> remote(final UserInfoCodec.Error error) {
+        final boolean rateLimited = error.status() == Http.Status.TOO_MANY_REQUESTS;
+        final boolean upstreamFailure = error.status() >= Http.Status.INTERNAL_SERVER_ERROR;
+        final Errors code = rateLimited ? ErrorCode._429
+                : upstreamFailure ? ErrorCode._502
+                        : error.status() == Http.Status.UNAUTHORIZED ? ErrorCode._401 : ErrorCode._400;
+        final Outcome.Failure failure = failure(
+                code,
+                "OpenID Connect UserInfo endpoint returned a standard bearer error");
+        return rateLimited || upstreamFailure ? Outcome.failed(failure) : Outcome.rejected(failure);
     }
 
 }

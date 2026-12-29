@@ -144,123 +144,33 @@ public class Mail implements Builder<MimeMessage> {
     }
 
     /**
-     * Creates a new {@code Mail} instance with the specified mail account.
+     * Builds the {@link MimeMessage} object from the current configuration. This method consolidates all settings into
+     * a complete mail message object ready for sending.
      *
-     * @param mailAccount The mail account configuration.
-     * @return A new {@code Mail} instance.
+     * @return The constructed {@link SMTPMessage} object.
      */
-    public static Mail of(final MailAccount mailAccount) {
-        return new Mail(mailAccount);
+    @Override
+    public SMTPMessage build() {
+        return SMTPMessage.of(this.mailAccount, this.useGlobalSession, this.debugOutput).setTos(this.tos)
+                .setCcs(this.ccs).setBccs(this.bccs).setReply(this.reply).setTitle(this.title)
+                .setContent(this.content, this.isHtml).addAttachments(this.attachments);
     }
 
     /**
-     * Creates a new {@code Mail} instance using the global mail account configuration.
+     * Adds attachments to the email, represented by {@link DataSource} objects.
      *
-     * @return A new {@code Mail} instance.
-     */
-    public static Mail of() {
-        return new Mail();
-    }
-
-    /**
-     * Sets the recipient email addresses.
-     *
-     * @param tos The recipient email addresses.
-     * @return This {@code Mail} instance for method chaining.
-     * @see #setTos(String...)
-     */
-    public Mail to(final String... tos) {
-        return setTos(tos);
-    }
-
-    /**
-     * Sets multiple recipient email addresses, overwriting any previously set recipients.
-     *
-     * @param tos An array of recipient email addresses.
+     * @param attachments An array of {@link DataSource} objects to attach.
      * @return This {@code Mail} instance for method chaining.
      */
-    public Mail setTos(final String... tos) {
-        this.tos = tos;
+    public Mail addAttachments(final DataSource... attachments) {
+        if (ArrayKit.isNotEmpty(attachments)) {
+            if (null == this.attachments) {
+                this.attachments = attachments;
+            } else {
+                this.attachments = ArrayKit.addAll(this.attachments, attachments);
+            }
+        }
         return this;
-    }
-
-    /**
-     * Sets multiple carbon copy (CC) recipient email addresses, overwriting any previously set CC recipients.
-     *
-     * @param ccs An array of CC recipient email addresses.
-     * @return This {@code Mail} instance for method chaining.
-     */
-    public Mail setCcs(final String... ccs) {
-        this.ccs = ccs;
-        return this;
-    }
-
-    /**
-     * Sets multiple blind carbon copy (BCC) recipient email addresses, overwriting any previously set BCC recipients.
-     *
-     * @param bccs An array of BCC recipient email addresses.
-     * @return This {@code Mail} instance for method chaining.
-     */
-    public Mail setBccs(final String... bccs) {
-        this.bccs = bccs;
-        return this;
-    }
-
-    /**
-     * Sets multiple 'Reply-To' email addresses, overwriting any previously set reply-to addresses.
-     *
-     * @param reply An array of 'Reply-To' email addresses.
-     * @return This {@code Mail} instance for method chaining.
-     */
-    public Mail setReply(final String... reply) {
-        this.reply = reply;
-        return this;
-    }
-
-    /**
-     * Sets the subject of the email.
-     *
-     * @param title The subject of the email.
-     * @return This {@code Mail} instance for method chaining.
-     */
-    public Mail setTitle(final String title) {
-        this.title = title;
-        return this;
-    }
-
-    /**
-     * Sets the body content of the email. The content can be plain text or HTML. Use {@link #setHtml(boolean)} to
-     * specify the content type.
-     *
-     * @param content The body content of the email.
-     * @return This {@code Mail} instance for method chaining.
-     */
-    public Mail setContent(final String content) {
-        this.content = content;
-        return this;
-    }
-
-    /**
-     * Sets whether the email content is in HTML format.
-     *
-     * @param isHtml {@code true} if the content is HTML, {@code false} for plain text.
-     * @return This {@code Mail} instance for method chaining.
-     */
-    public Mail setHtml(final boolean isHtml) {
-        this.isHtml = isHtml;
-        return this;
-    }
-
-    /**
-     * Sets both the body content and the content type (HTML or plain text).
-     *
-     * @param content The body content of the email.
-     * @param isHtml  {@code true} if the content is HTML, {@code false} for plain text.
-     * @return This {@code Mail} instance for method chaining.
-     */
-    public Mail setContent(final String content, final boolean isHtml) {
-        setContent(content);
-        return setHtml(isHtml);
     }
 
     /**
@@ -338,19 +248,53 @@ public class Mail implements Builder<MimeMessage> {
     }
 
     /**
-     * Adds attachments to the email, represented by {@link DataSource} objects.
+     * Creates a new {@code Mail} instance with the specified mail account.
      *
-     * @param attachments An array of {@link DataSource} objects to attach.
+     * @param mailAccount The mail account configuration.
+     * @return A new {@code Mail} instance.
+     */
+    public static Mail of(final MailAccount mailAccount) {
+        return new Mail(mailAccount);
+    }
+
+    /**
+     * Creates a new {@code Mail} instance using the global mail account configuration.
+     *
+     * @return A new {@code Mail} instance.
+     */
+    public static Mail of() {
+        return new Mail();
+    }
+
+    /**
+     * Builds and sends the email.
+     *
+     * @return The unique message-id of the sent email, which can be used for tracking.
+     * @throws InternalException if sending the email fails.
+     */
+    public String send() {
+        return build().send();
+    }
+
+    /**
+     * Sets multiple blind carbon copy (BCC) recipient email addresses, overwriting any previously set BCC recipients.
+     *
+     * @param bccs An array of BCC recipient email addresses.
      * @return This {@code Mail} instance for method chaining.
      */
-    public Mail addAttachments(final DataSource... attachments) {
-        if (ArrayKit.isNotEmpty(attachments)) {
-            if (null == this.attachments) {
-                this.attachments = attachments;
-            } else {
-                this.attachments = ArrayKit.addAll(this.attachments, attachments);
-            }
-        }
+    public Mail setBccs(final String... bccs) {
+        this.bccs = bccs;
+        return this;
+    }
+
+    /**
+     * Sets multiple carbon copy (CC) recipient email addresses, overwriting any previously set CC recipients.
+     *
+     * @param ccs An array of CC recipient email addresses.
+     * @return This {@code Mail} instance for method chaining.
+     */
+    public Mail setCcs(final String... ccs) {
+        this.ccs = ccs;
         return this;
     }
 
@@ -367,15 +311,27 @@ public class Mail implements Builder<MimeMessage> {
     }
 
     /**
-     * Sets whether to use a global session for sending mail. Defaults to false.
+     * Sets the body content of the email. The content can be plain text or HTML. Use {@link #setHtml(boolean)} to
+     * specify the content type.
      *
-     * @param isUseGlobalSession {@code true} to use a global session, {@code false} to create a new session for each
-     *                           email.
+     * @param content The body content of the email.
      * @return This {@code Mail} instance for method chaining.
      */
-    public Mail setUseGlobalSession(final boolean isUseGlobalSession) {
-        this.useGlobalSession = isUseGlobalSession;
+    public Mail setContent(final String content) {
+        this.content = content;
         return this;
+    }
+
+    /**
+     * Sets both the body content and the content type (HTML or plain text).
+     *
+     * @param content The body content of the email.
+     * @param isHtml  {@code true} if the content is HTML, {@code false} for plain text.
+     * @return This {@code Mail} instance for method chaining.
+     */
+    public Mail setContent(final String content, final boolean isHtml) {
+        setContent(content);
+        return setHtml(isHtml);
     }
 
     /**
@@ -390,26 +346,70 @@ public class Mail implements Builder<MimeMessage> {
     }
 
     /**
-     * Builds the {@link MimeMessage} object from the current configuration. This method consolidates all settings into
-     * a complete mail message object ready for sending.
+     * Sets whether the email content is in HTML format.
      *
-     * @return The constructed {@link SMTPMessage} object.
+     * @param isHtml {@code true} if the content is HTML, {@code false} for plain text.
+     * @return This {@code Mail} instance for method chaining.
      */
-    @Override
-    public SMTPMessage build() {
-        return SMTPMessage.of(this.mailAccount, this.useGlobalSession, this.debugOutput).setTos(this.tos)
-                .setCcs(this.ccs).setBccs(this.bccs).setReply(this.reply).setTitle(this.title)
-                .setContent(this.content, this.isHtml).addAttachments(this.attachments);
+    public Mail setHtml(final boolean isHtml) {
+        this.isHtml = isHtml;
+        return this;
     }
 
     /**
-     * Builds and sends the email.
+     * Sets multiple 'Reply-To' email addresses, overwriting any previously set reply-to addresses.
      *
-     * @return The unique message-id of the sent email, which can be used for tracking.
-     * @throws InternalException if sending the email fails.
+     * @param reply An array of 'Reply-To' email addresses.
+     * @return This {@code Mail} instance for method chaining.
      */
-    public String send() {
-        return build().send();
+    public Mail setReply(final String... reply) {
+        this.reply = reply;
+        return this;
+    }
+
+    /**
+     * Sets the subject of the email.
+     *
+     * @param title The subject of the email.
+     * @return This {@code Mail} instance for method chaining.
+     */
+    public Mail setTitle(final String title) {
+        this.title = title;
+        return this;
+    }
+
+    /**
+     * Sets multiple recipient email addresses, overwriting any previously set recipients.
+     *
+     * @param tos An array of recipient email addresses.
+     * @return This {@code Mail} instance for method chaining.
+     */
+    public Mail setTos(final String... tos) {
+        this.tos = tos;
+        return this;
+    }
+
+    /**
+     * Sets whether to use a global session for sending mail. Defaults to false.
+     *
+     * @param isUseGlobalSession {@code true} to use a global session, {@code false} to create a new session for each
+     *                           email.
+     * @return This {@code Mail} instance for method chaining.
+     */
+    public Mail setUseGlobalSession(final boolean isUseGlobalSession) {
+        this.useGlobalSession = isUseGlobalSession;
+        return this;
+    }
+
+    /**
+     * Sets the recipient email addresses.
+     *
+     * @param tos The recipient email addresses.
+     * @return This {@code Mail} instance for method chaining.
+     * @see #setTos(String...)
+     */
+    public Mail to(final String... tos) {
+        return setTos(tos);
     }
 
 }

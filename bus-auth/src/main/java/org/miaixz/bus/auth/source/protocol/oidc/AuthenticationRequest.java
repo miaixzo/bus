@@ -124,19 +124,16 @@ public record AuthenticationRequest(AuthorizationRequest authorizationRequest, O
     }
 
     /**
-     * Normalizes optional non-empty text.
+     * Returns a diagnostic summary without nonce, hints, claims, or extension values.
      *
-     * @param value optional text container
-     * @param label safe field label
-     * @return normalized optional text
+     * @return redacted authentication request summary
      */
-    private static Optional<String> optionalText(final Optional<String> value, final String label) {
-        Assert.notNull(value, label + " container must not be null");
-        final String text = value.getOrNull();
-        if (text != null) {
-            Assert.notEmpty(text, label + " must not be empty when present");
-        }
-        return Optional.ofNullable(text);
+    @Override
+    public String toString() {
+        return "AuthenticationRequest[authorizationRequest=" + authorizationRequest + ", nonce=[REDACTED], display="
+                + display + ", prompt=" + prompt + ", maxAge=" + maxAge + ", uiLocales=" + uiLocales
+                + ", idTokenHint=[REDACTED], loginHint=[REDACTED], acrValues=" + acrValues
+                + ", claims=[REDACTED], responseMode=" + responseMode + ", extensions=[REDACTED]]";
     }
 
     /**
@@ -155,6 +152,64 @@ public record AuthenticationRequest(AuthorizationRequest authorizationRequest, O
             }
         }
         return copy;
+    }
+
+    /**
+     * Identifies OAuth authorization members represented by the composed request.
+     *
+     * @param name exact request parameter name
+     * @return {@code true} for an OAuth authorization component
+     */
+    private static boolean oauthMember(final String name) {
+        return switch (name) {
+            case OAuth2.Parameters.RESPONSE_TYPE, OAuth2.Parameters.CLIENT_ID, OAuth2.Parameters.REDIRECT_URI, OAuth2.Parameters.SCOPE, OAuth2.Parameters.STATE, OAuth2.Parameters.CODE_CHALLENGE, OAuth2.Parameters.CODE_CHALLENGE_METHOD -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Identifies OpenID Connect request members represented by explicit components.
+     *
+     * @param name exact request parameter name
+     * @return {@code true} for an OpenID Connect component
+     */
+    private static boolean oidcMember(final String name) {
+        return switch (name) {
+            case OpenIdConnect.Parameters.NONCE, OpenIdConnect.Parameters.DISPLAY, OpenIdConnect.Parameters.PROMPT, OpenIdConnect.Parameters.MAX_AGE, OpenIdConnect.Parameters.UI_LOCALES, OpenIdConnect.Parameters.ID_TOKEN_HINT, OpenIdConnect.Parameters.LOGIN_HINT, OpenIdConnect.Parameters.ACR_VALUES, OpenIdConnect.Parameters.CLAIMS, OpenIdConnect.Parameters.RESPONSE_MODE, OpenIdConnect.Parameters.REQUEST, OpenIdConnect.Parameters.REQUEST_URI -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Normalizes optional non-empty text.
+     *
+     * @param value optional text container
+     * @param label safe field label
+     * @return normalized optional text
+     */
+    private static Optional<String> optionalText(final Optional<String> value, final String label) {
+        Assert.notNull(value, label + " container must not be null");
+        final String text = value.getOrNull();
+        if (text != null) {
+            Assert.notEmpty(text, label + " must not be empty when present");
+        }
+        return Optional.ofNullable(text);
+    }
+
+    /**
+     * Rejects registered members from an extension object.
+     *
+     * @param extensions extension object
+     * @param oidc       whether OpenID Connect members are prohibited
+     * @param oauth      whether OAuth authorization members are prohibited
+     * @throws ValidateException if a reserved member is present
+     */
+    private static void reject(final JsonValue.ObjectValue extensions, final boolean oidc, final boolean oauth) {
+        for (String name : extensions.values().keySet()) {
+            if (oidc && oidcMember(name) || oauth && oauthMember(name)) {
+                throw new ValidateException("OpenID Connect extensions contain reserved member: " + name);
+            }
+        }
     }
 
     /**
@@ -197,61 +252,6 @@ public record AuthenticationRequest(AuthorizationRequest authorizationRequest, O
             copy.add(item);
         }
         return List.copyOf(copy);
-    }
-
-    /**
-     * Rejects registered members from an extension object.
-     *
-     * @param extensions extension object
-     * @param oidc       whether OpenID Connect members are prohibited
-     * @param oauth      whether OAuth authorization members are prohibited
-     * @throws ValidateException if a reserved member is present
-     */
-    private static void reject(final JsonValue.ObjectValue extensions, final boolean oidc, final boolean oauth) {
-        for (String name : extensions.values().keySet()) {
-            if (oidc && oidcMember(name) || oauth && oauthMember(name)) {
-                throw new ValidateException("OpenID Connect extensions contain reserved member: " + name);
-            }
-        }
-    }
-
-    /**
-     * Identifies OpenID Connect request members represented by explicit components.
-     *
-     * @param name exact request parameter name
-     * @return {@code true} for an OpenID Connect component
-     */
-    private static boolean oidcMember(final String name) {
-        return switch (name) {
-            case OpenIdConnect.Parameters.NONCE, OpenIdConnect.Parameters.DISPLAY, OpenIdConnect.Parameters.PROMPT, OpenIdConnect.Parameters.MAX_AGE, OpenIdConnect.Parameters.UI_LOCALES, OpenIdConnect.Parameters.ID_TOKEN_HINT, OpenIdConnect.Parameters.LOGIN_HINT, OpenIdConnect.Parameters.ACR_VALUES, OpenIdConnect.Parameters.CLAIMS, OpenIdConnect.Parameters.RESPONSE_MODE, OpenIdConnect.Parameters.REQUEST, OpenIdConnect.Parameters.REQUEST_URI -> true;
-            default -> false;
-        };
-    }
-
-    /**
-     * Identifies OAuth authorization members represented by the composed request.
-     *
-     * @param name exact request parameter name
-     * @return {@code true} for an OAuth authorization component
-     */
-    private static boolean oauthMember(final String name) {
-        return switch (name) {
-            case OAuth2.Parameters.RESPONSE_TYPE, OAuth2.Parameters.CLIENT_ID, OAuth2.Parameters.REDIRECT_URI, OAuth2.Parameters.SCOPE, OAuth2.Parameters.STATE, OAuth2.Parameters.CODE_CHALLENGE, OAuth2.Parameters.CODE_CHALLENGE_METHOD -> true;
-            default -> false;
-        };
-    }
-
-    /**
-     * Returns a diagnostic summary without nonce, hints, claims, or extension values.
-     *
-     * @return redacted authentication request summary
-     */
-    @Override
-    public String toString() {
-        return "AuthenticationRequest[authorizationRequest=" + authorizationRequest + ", nonce=[REDACTED], display="
-                + display + ", prompt=" + prompt + ", maxAge=" + maxAge + ", uiLocales=" + uiLocales
-                + ", idTokenHint=[REDACTED], loginHint=[REDACTED], acrValues=" + acrValues
-                + ", claims=[REDACTED], responseMode=" + responseMode + ", extensions=[REDACTED]]";
     }
 
 }

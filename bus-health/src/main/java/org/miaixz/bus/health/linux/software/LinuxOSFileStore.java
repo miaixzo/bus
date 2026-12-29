@@ -141,16 +141,6 @@ public class LinuxOSFileStore extends AbstractOSFileStore {
     }
 
     /**
-     * Returns the logical volume.
-     *
-     * @return the get logical volume result
-     */
-    @Override
-    public String getLogicalVolume() {
-        return this.logicalVolume;
-    }
-
-    /**
      * Returns the description.
      *
      * @return the get description result
@@ -158,46 +148,6 @@ public class LinuxOSFileStore extends AbstractOSFileStore {
     @Override
     public String getDescription() {
         return this.description;
-    }
-
-    /**
-     * Returns the type.
-     *
-     * @return the get type result
-     */
-    @Override
-    public String getType() {
-        return this.fsType;
-    }
-
-    /**
-     * Returns the free space.
-     *
-     * @return the get free space result
-     */
-    @Override
-    public long getFreeSpace() {
-        return this.freeSpace;
-    }
-
-    /**
-     * Returns the usable space.
-     *
-     * @return the get usable space result
-     */
-    @Override
-    public long getUsableSpace() {
-        return this.usableSpace;
-    }
-
-    /**
-     * Returns the total space.
-     *
-     * @return the get total space result
-     */
-    @Override
-    public long getTotalSpace() {
-        return this.totalSpace;
     }
 
     /**
@@ -211,6 +161,26 @@ public class LinuxOSFileStore extends AbstractOSFileStore {
     }
 
     /**
+     * Returns the free space.
+     *
+     * @return the get free space result
+     */
+    @Override
+    public long getFreeSpace() {
+        return this.freeSpace;
+    }
+
+    /**
+     * Returns the logical volume.
+     *
+     * @return the get logical volume result
+     */
+    @Override
+    public String getLogicalVolume() {
+        return this.logicalVolume;
+    }
+
+    /**
      * Returns the total inodes.
      *
      * @return the get total inodes result
@@ -218,6 +188,36 @@ public class LinuxOSFileStore extends AbstractOSFileStore {
     @Override
     public long getTotalInodes() {
         return this.totalInodes;
+    }
+
+    /**
+     * Returns the total space.
+     *
+     * @return the get total space result
+     */
+    @Override
+    public long getTotalSpace() {
+        return this.totalSpace;
+    }
+
+    /**
+     * Returns the type.
+     *
+     * @return the get type result
+     */
+    @Override
+    public String getType() {
+        return this.fsType;
+    }
+
+    /**
+     * Returns the usable space.
+     *
+     * @return the get usable space result
+     */
+    @Override
+    public long getUsableSpace() {
+        return this.usableSpace;
     }
 
     /**

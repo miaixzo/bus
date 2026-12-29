@@ -57,15 +57,6 @@ public class CallerKit {
     }
 
     /**
-     * Gets the caller of the caller.
-     *
-     * @return The caller of the caller.
-     */
-    public static Class<?> getCallers() {
-        return INSTANCE.getCallers();
-    }
-
-    /**
      * Gets the caller class at a specified stack depth. The hierarchy is as follows:
      *
      * <pre>
@@ -83,16 +74,6 @@ public class CallerKit {
     }
 
     /**
-     * Checks if the current method was invoked by a specific class.
-     *
-     * @param clazz The class to check against.
-     * @return {@code true} if called by the specified class, {@code false} otherwise.
-     */
-    public static boolean isCalledBy(final Class<?> clazz) {
-        return INSTANCE.isCalledBy(clazz);
-    }
-
-    /**
      * Gets the name of the method that called this method.
      *
      * @param isFullName If true, returns the fully qualified method name (including the class path).
@@ -106,6 +87,25 @@ public class CallerKit {
         }
 
         return stackTraceElement.getClassName() + Symbol.DOT + methodName;
+    }
+
+    /**
+     * Gets the caller of the caller.
+     *
+     * @return The caller of the caller.
+     */
+    public static Class<?> getCallers() {
+        return INSTANCE.getCallers();
+    }
+
+    /**
+     * Checks if the current method was invoked by a specific class.
+     *
+     * @param clazz The class to check against.
+     * @return {@code true} if called by the specified class, {@code false} otherwise.
+     */
+    public static boolean isCalledBy(final Class<?> clazz) {
+        return INSTANCE.isCalledBy(clazz);
     }
 
     /**

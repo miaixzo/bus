@@ -39,36 +39,6 @@ import org.miaixz.bus.logger.Logger;
 public interface Mac {
 
     /**
-     * Updates the MAC with the entire contents of the given byte array.
-     *
-     * @param in The byte array containing the data to be processed.
-     */
-    default void update(final byte[] in) {
-        update(in, 0, in.length);
-    }
-
-    /**
-     * Updates the MAC with the specified portion of the given byte array.
-     *
-     * @param in    The byte array containing the data to be processed.
-     * @param inOff The offset in the input array where the data begins.
-     * @param len   The number of bytes to process from the input array.
-     */
-    void update(byte[] in, int inOff, int len);
-
-    /**
-     * Completes the MAC calculation and returns the result. The MAC is reset after this operation.
-     *
-     * @return The calculated MAC value as a byte array.
-     */
-    byte[] doFinal();
-
-    /**
-     * Resets the MAC to its initial state, discarding all processed data.
-     */
-    void reset();
-
-    /**
      * Generates a message digest (MAC) from the data provided by an {@link InputStream}. Uses a default buffer size of
      * {@link Normal#_8192} if {@code bufferLength} is less than 1. The MAC is reset after this operation.
      *
@@ -111,11 +81,11 @@ public interface Mac {
     }
 
     /**
-     * Retrieves the length of the MAC in bytes.
+     * Completes the MAC calculation and returns the result. The MAC is reset after this operation.
      *
-     * @return The MAC length in bytes.
+     * @return The calculated MAC value as a byte array.
      */
-    int getMacLength();
+    byte[] doFinal();
 
     /**
      * Retrieves the name of the MAC algorithm.
@@ -123,5 +93,35 @@ public interface Mac {
      * @return The algorithm name.
      */
     String getAlgorithm();
+
+    /**
+     * Retrieves the length of the MAC in bytes.
+     *
+     * @return The MAC length in bytes.
+     */
+    int getMacLength();
+
+    /**
+     * Resets the MAC to its initial state, discarding all processed data.
+     */
+    void reset();
+
+    /**
+     * Updates the MAC with the entire contents of the given byte array.
+     *
+     * @param in The byte array containing the data to be processed.
+     */
+    default void update(final byte[] in) {
+        update(in, 0, in.length);
+    }
+
+    /**
+     * Updates the MAC with the specified portion of the given byte array.
+     *
+     * @param in    The byte array containing the data to be processed.
+     * @param inOff The offset in the input array where the data begins.
+     * @param len   The number of bytes to process from the input array.
+     */
+    void update(byte[] in, int inOff, int len);
 
 }

@@ -62,6 +62,17 @@ public class Link implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the id.
      *
      * @return the result
@@ -69,56 +80,6 @@ public class Link implements Serializable {
 
     public Integer getId() {
         return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Integer id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the result
-     */
-
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Returns the url.
-     *
-     * @return the result
-     */
-
-    public String getUrl() {
-        return url;
-    }
-
-    /**
-     * Sets the url.
-     *
-     * @param url the url value
-     */
-
-    public void setUrl(String url) {
-        this.url = url;
     }
 
     /**
@@ -132,6 +93,36 @@ public class Link implements Serializable {
     }
 
     /**
+     * Returns the name.
+     *
+     * @return the result
+     */
+
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Returns the url.
+     *
+     * @return the result
+     */
+
+    public String getUrl() {
+        return url;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Integer id) {
+        this.id = id;
+    }
+
+    /**
      * Sets the link type.
      *
      * @param linkType the link type value
@@ -142,14 +133,23 @@ public class Link implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the name.
      *
-     * @return the result
+     * @param name the name value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Sets the url.
+     *
+     * @param url the url value
+     */
+
+    public void setUrl(String url) {
+        this.url = url;
     }
 
 }

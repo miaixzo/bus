@@ -65,33 +65,12 @@ public final class RouteErrorPolicy {
     }
 
     /**
-     * Adapts a shared policy for the existing Spring MVC resolver API.
-     *
-     * @param policy compiled shared HTTP error policy
-     * @return compatibility view of the supplied policy
-     */
-    public static RouteErrorPolicy fromCompiled(HttpErrorPolicy policy) {
-        return new RouteErrorPolicy(policy);
-    }
-
-    /**
      * Reuses an existing immutable listener policy.
      *
      * @param policy compiled shared HTTP error policy
      */
     private RouteErrorPolicy(HttpErrorPolicy policy) {
         this.delegate = Objects.requireNonNull(policy, "policy");
-    }
-
-    /**
-     * Matches the original status and path policy.
-     *
-     * @param path   listener-relative parsed path
-     * @param status HTTP status
-     * @return whether the legacy policy matches
-     */
-    public boolean matches(PathContainer path, int status) {
-        return this.delegate.matches(path, status);
     }
 
     /**
@@ -110,6 +89,27 @@ public final class RouteErrorPolicy {
      */
     public HttpErrorPolicy compiled() {
         return this.delegate;
+    }
+
+    /**
+     * Adapts a shared policy for the existing Spring MVC resolver API.
+     *
+     * @param policy compiled shared HTTP error policy
+     * @return compatibility view of the supplied policy
+     */
+    public static RouteErrorPolicy fromCompiled(HttpErrorPolicy policy) {
+        return new RouteErrorPolicy(policy);
+    }
+
+    /**
+     * Matches the original status and path policy.
+     *
+     * @param path   listener-relative parsed path
+     * @param status HTTP status
+     * @return whether the legacy policy matches
+     */
+    public boolean matches(PathContainer path, int status) {
+        return this.delegate.matches(path, status);
     }
 
 }

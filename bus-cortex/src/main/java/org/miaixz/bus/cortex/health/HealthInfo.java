@@ -126,18 +126,15 @@ public class HealthInfo {
     }
 
     /**
-     * Reads one optional JSON string without scalar coercion.
+     * Validates and serializes this complete snapshot using the existing health JSON structure. Null members clear
+     * values; callers retain ownership of concurrency fencing and of the individual members they change.
      *
-     * @param value JSON member value
-     * @return string value, or null for a JSON null
-     * @throws IllegalArgumentException if the value is not a string or null
+     * @return health JSON object text
+     * @throws IllegalArgumentException if a text length, path, timestamp or lease is invalid
      */
-    private static String text(JsonValue value) {
-        if (value instanceof JsonValue.NullValue)
-            return null;
-        if (!(value instanceof JsonValue.StringValue string))
-            throw new IllegalArgumentException("Invalid health text member");
-        return string.value();
+    public String toJson() {
+        validate(this);
+        return JsonKit.toJsonString(this);
     }
 
     /**
@@ -160,36 +157,6 @@ public class HealthInfo {
     }
 
     /**
-     * Applies the same member constraints to parsed JSON and typed snapshots before persistence.
-     *
-     * @param value complete health value
-     * @throws IllegalArgumentException if a text length, path, timestamp or lease is invalid
-     */
-    private static void validate(HealthInfo value) {
-        if (value == null)
-            throw new IllegalArgumentException("Health value required");
-        for (String text : Arrays.asList(value.getScheme(), value.getPath(), value.getOrigin(), value.getSession()))
-            if (text != null && text.length() > 1024)
-                throw new IllegalArgumentException("Health text too long");
-        if (value.getPath() != null && (!value.getPath().startsWith(Symbol.SLASH) || value.getPath().startsWith("//"))
-                || value.getTime() != null && value.getTime() < 0 || value.getBeat() != null && value.getBeat() < 0
-                || value.getLease() != null && value.getLease() < 1)
-            throw new IllegalArgumentException("Invalid health value");
-    }
-
-    /**
-     * Validates and serializes this complete snapshot using the existing health JSON structure. Null members clear
-     * values; callers retain ownership of concurrency fencing and of the individual members they change.
-     *
-     * @return health JSON object text
-     * @throws IllegalArgumentException if a text length, path, timestamp or lease is invalid
-     */
-    public String toJson() {
-        validate(this);
-        return JsonKit.toJsonString(this);
-    }
-
-    /**
      * Parses one optional JSON object using the shared bounded JSON reader.
      *
      * @param text JSON object text, or null for an empty object
@@ -208,6 +175,39 @@ public class HealthInfo {
         if (!(value instanceof JsonValue.ObjectValue object))
             throw new IllegalArgumentException("Health attributes must be JSON objects");
         return object;
+    }
+
+    /**
+     * Reads one optional JSON string without scalar coercion.
+     *
+     * @param value JSON member value
+     * @return string value, or null for a JSON null
+     * @throws IllegalArgumentException if the value is not a string or null
+     */
+    private static String text(JsonValue value) {
+        if (value instanceof JsonValue.NullValue)
+            return null;
+        if (!(value instanceof JsonValue.StringValue string))
+            throw new IllegalArgumentException("Invalid health text member");
+        return string.value();
+    }
+
+    /**
+     * Applies the same member constraints to parsed JSON and typed snapshots before persistence.
+     *
+     * @param value complete health value
+     * @throws IllegalArgumentException if a text length, path, timestamp or lease is invalid
+     */
+    private static void validate(HealthInfo value) {
+        if (value == null)
+            throw new IllegalArgumentException("Health value required");
+        for (String text : Arrays.asList(value.getScheme(), value.getPath(), value.getOrigin(), value.getSession()))
+            if (text != null && text.length() > 1024)
+                throw new IllegalArgumentException("Health text too long");
+        if (value.getPath() != null && (!value.getPath().startsWith(Symbol.SLASH) || value.getPath().startsWith("//"))
+                || value.getTime() != null && value.getTime() < 0 || value.getBeat() != null && value.getBeat() < 0
+                || value.getLease() != null && value.getLease() < 1)
+            throw new IllegalArgumentException("Invalid health value");
     }
 
 }

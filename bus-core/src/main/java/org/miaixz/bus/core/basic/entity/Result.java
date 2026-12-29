@@ -70,18 +70,6 @@ public class Result<T> implements Serializable {
     }
 
     /**
-     * Creates a paginated result using the framework's existing {@code total}/{@code rows} response structure.
-     *
-     * @param rows  the result rows
-     * @param total the total number of matching records
-     * @param <T>   the row type
-     * @return a paginated result
-     */
-    public static <T> Result<T> of(List<T> rows, long total) {
-        return Result.<T>builder().rows(rows).total(total).build();
-    }
-
-    /**
      * Retrieves a sublist of data for a specific page number.
      *
      * @param pageNo The page number to retrieve.
@@ -103,6 +91,18 @@ public class Result<T> implements Serializable {
         int toIndex = (int) Math.min((long) pageNo * this.pageSize, this.rows.size());
         // Return the sublist for the requested page.
         return this.rows.subList(fromIndex, toIndex);
+    }
+
+    /**
+     * Creates a paginated result using the framework's existing {@code total}/{@code rows} response structure.
+     *
+     * @param rows  the result rows
+     * @param total the total number of matching records
+     * @param <T>   the row type
+     * @return a paginated result
+     */
+    public static <T> Result<T> of(List<T> rows, long total) {
+        return Result.<T>builder().rows(rows).total(total).build();
     }
 
 }

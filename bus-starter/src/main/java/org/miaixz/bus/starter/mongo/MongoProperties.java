@@ -141,21 +141,21 @@ public class MongoProperties {
         }
 
         /**
-         * Exposes the socket read timeout in milliseconds.
-         *
-         * @return read timeout milliseconds
-         */
-        public long getReadTimeoutMilliSeconds() {
-            return readTimeout.toMillis();
-        }
-
-        /**
          * Exposes the socket connection timeout in milliseconds.
          *
          * @return connect timeout milliseconds
          */
         public long getConnectTimeoutMilliSeconds() {
             return connectTimeout.toMillis();
+        }
+
+        /**
+         * Exposes the socket read timeout in milliseconds.
+         *
+         * @return read timeout milliseconds
+         */
+        public long getReadTimeoutMilliSeconds() {
+            return readTimeout.toMillis();
         }
 
         /**
@@ -206,6 +206,15 @@ public class MongoProperties {
         }
 
         /**
+         * Exposes the cluster latency threshold in milliseconds.
+         *
+         * @return local threshold milliseconds
+         */
+        public long getLocalThresholdMilliSeconds() {
+            return localThreshold.toMillis();
+        }
+
+        /**
          * Exposes the MongoDB cluster connection mode.
          *
          * @return connection mode
@@ -230,15 +239,6 @@ public class MongoProperties {
          */
         public String getRequiredReplicaSetName() {
             return requiredReplicaSetName;
-        }
-
-        /**
-         * Exposes the cluster latency threshold in milliseconds.
-         *
-         * @return local threshold milliseconds
-         */
-        public long getLocalThresholdMilliSeconds() {
-            return localThreshold.toMillis();
         }
 
         /**
@@ -332,48 +332,12 @@ public class MongoProperties {
         }
 
         /**
-         * Exposes the maximum number of connections retained by the pool.
+         * Exposes the connection-pool maintenance interval in milliseconds.
          *
-         * @return maximum pool size
+         * @return maintenance frequency milliseconds
          */
-        public int getMaxSize() {
-            return maxSize;
-        }
-
-        /**
-         * Exposes the minimum number of connections retained by the pool.
-         *
-         * @return minimum pool size
-         */
-        public int getMinSize() {
-            return minSize;
-        }
-
-        /**
-         * Exposes the maximum connection-pool wait time in milliseconds.
-         *
-         * @return wait milliseconds
-         */
-        public long getMaxWaitTimeMilliSeconds() {
-            return maxWaitTime.toMillis();
-        }
-
-        /**
-         * Exposes the maximum pooled-connection lifetime in milliseconds.
-         *
-         * @return lifetime milliseconds
-         */
-        public long getMaxConnectionLifeTimeMilliSeconds() {
-            return maxConnectionLifeTime.toMillis();
-        }
-
-        /**
-         * Exposes the maximum pooled-connection idle time in milliseconds.
-         *
-         * @return idle milliseconds
-         */
-        public long getMaxConnectionIdleTimeMilliSeconds() {
-            return maxConnectionIdleTime.toMillis();
+        public long getMaintenanceFrequencyMilliSeconds() {
+            return maintenanceFrequency.toMillis();
         }
 
         /**
@@ -386,12 +350,48 @@ public class MongoProperties {
         }
 
         /**
-         * Exposes the connection-pool maintenance interval in milliseconds.
+         * Exposes the maximum pooled-connection idle time in milliseconds.
          *
-         * @return maintenance frequency milliseconds
+         * @return idle milliseconds
          */
-        public long getMaintenanceFrequencyMilliSeconds() {
-            return maintenanceFrequency.toMillis();
+        public long getMaxConnectionIdleTimeMilliSeconds() {
+            return maxConnectionIdleTime.toMillis();
+        }
+
+        /**
+         * Exposes the maximum pooled-connection lifetime in milliseconds.
+         *
+         * @return lifetime milliseconds
+         */
+        public long getMaxConnectionLifeTimeMilliSeconds() {
+            return maxConnectionLifeTime.toMillis();
+        }
+
+        /**
+         * Exposes the maximum number of connections retained by the pool.
+         *
+         * @return maximum pool size
+         */
+        public int getMaxSize() {
+            return maxSize;
+        }
+
+        /**
+         * Exposes the maximum connection-pool wait time in milliseconds.
+         *
+         * @return wait milliseconds
+         */
+        public long getMaxWaitTimeMilliSeconds() {
+            return maxWaitTime.toMillis();
+        }
+
+        /**
+         * Exposes the minimum number of connections retained by the pool.
+         *
+         * @return minimum pool size
+         */
+        public int getMinSize() {
+            return minSize;
         }
 
     }

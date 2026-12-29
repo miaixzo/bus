@@ -95,6 +95,62 @@ public class Json2Rst {
     }
 
     /**
+     * Ensures that any substitution references in the description are properly escaped for RST.
+     *
+     * @param desc The description string.
+     * @return The escaped description string.
+     */
+    private String ensureNoUndefinedSubstitutionReferenced(String desc) {
+        if (!desc.contains(Symbol.OR))
+            return desc;
+
+        StringBuffer sb = new StringBuffer(desc.length());
+        Matcher matcher = Pattern.compile(" \\|([^ ]*?)\\|").matcher(desc);
+        while (matcher.find()) {
+            matcher.appendReplacement(sb, " `|" + matcher.group(1) + "|`");
+        }
+        matcher.appendTail(sb);
+        return sb.toString();
+    }
+
+    /**
+     * Formats HTML anchor tags in the description into RST-style links.
+     *
+     * @param desc The description string.
+     * @return The formatted description string.
+     */
+    private String formatURL(String desc) {
+        int urlIndex = desc.indexOf("<a href");
+        if (urlIndex == -1)
+            return desc;
+
+        String url = desc.substring(urlIndex + 9, desc.indexOf("\" target"));
+        String placeholder = desc.substring(desc.indexOf("target=\"_blank\">") + 16, desc.indexOf("</a>"));
+        String desc2 = desc.substring(0, urlIndex) + Symbol.C_BACKTICK + placeholder + " <" + url + ">`_"
+                + desc.substring(desc.indexOf("</a>") + 4);
+        return desc2.contains("<a href") ? formatURL(desc2) : desc2;
+    }
+
+    /**
+     * Checks if the schema is for a standard DICOM-defined object.
+     *
+     * @param outFileName The name of the output RST file.
+     * @return {@code true} if it's a standard DICOM object, {@code false} otherwise.
+     */
+    private boolean isDefinedByDicom(String outFileName) {
+        switch (outFileName) {
+            case "device.rst":
+            case "networkAE.rst":
+            case "networkConnection.rst":
+            case "transferCapability.rst":
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
+    /**
      * Starts the conversion process. It iterates through the file queue and transforms each file.
      *
      * @throws IOException if an I/O error occurs during file processing.
@@ -119,22 +175,6 @@ public class Json2Rst {
             JsonReader reader = Json.createReader(is);
             writeTo(reader.readObject(), out, outFileName);
         }
-    }
-
-    /**
-     * Writes the content of a JSON document to an RST file.
-     *
-     * @param doc         The {@link JsonObject} representing the JSON schema.
-     * @param out         The {@link PrintStream} for the output RST file.
-     * @param outFileName The name of the output file.
-     * @throws IOException if an I/O error occurs.
-     */
-    private void writeTo(JsonObject doc, PrintStream out, String outFileName) throws IOException {
-        writeHeader(doc, out, outFileName);
-        ArrayList<String> refs = new ArrayList<>();
-        writePropertiesTo(doc, out, refs);
-        if (!refs.isEmpty())
-            writeTocTree(refs, out);
     }
 
     /**
@@ -170,41 +210,6 @@ public class Json2Rst {
         out.println("    :header: Name, Type, Description (LDAP Attribute)");
         out.println("    :widths: 23, 7, 70");
         out.println();
-    }
-
-    /**
-     * Checks if the schema is for a standard DICOM-defined object.
-     *
-     * @param outFileName The name of the output RST file.
-     * @return {@code true} if it's a standard DICOM object, {@code false} otherwise.
-     */
-    private boolean isDefinedByDicom(String outFileName) {
-        switch (outFileName) {
-            case "device.rst":
-            case "networkAE.rst":
-            case "networkConnection.rst":
-            case "transferCapability.rst":
-                return true;
-
-            default:
-                return false;
-        }
-    }
-
-    /**
-     * Writes a 'toctree' (table of contents tree) directive for all referenced schemas.
-     *
-     * @param refs A list of schema references.
-     * @param out  The output stream.
-     */
-    private void writeTocTree(ArrayList<String> refs, PrintStream out) {
-        out.println();
-        out.println(".. toctree::");
-        out.println();
-        for (String ref : refs) {
-            out.print("    ");
-            out.println(ref.substring(0, ref.length() - 12));
-        }
     }
 
     /**
@@ -300,40 +305,35 @@ public class Json2Rst {
     }
 
     /**
-     * Formats HTML anchor tags in the description into RST-style links.
+     * Writes the content of a JSON document to an RST file.
      *
-     * @param desc The description string.
-     * @return The formatted description string.
+     * @param doc         The {@link JsonObject} representing the JSON schema.
+     * @param out         The {@link PrintStream} for the output RST file.
+     * @param outFileName The name of the output file.
+     * @throws IOException if an I/O error occurs.
      */
-    private String formatURL(String desc) {
-        int urlIndex = desc.indexOf("<a href");
-        if (urlIndex == -1)
-            return desc;
-
-        String url = desc.substring(urlIndex + 9, desc.indexOf("\" target"));
-        String placeholder = desc.substring(desc.indexOf("target=\"_blank\">") + 16, desc.indexOf("</a>"));
-        String desc2 = desc.substring(0, urlIndex) + Symbol.C_BACKTICK + placeholder + " <" + url + ">`_"
-                + desc.substring(desc.indexOf("</a>") + 4);
-        return desc2.contains("<a href") ? formatURL(desc2) : desc2;
+    private void writeTo(JsonObject doc, PrintStream out, String outFileName) throws IOException {
+        writeHeader(doc, out, outFileName);
+        ArrayList<String> refs = new ArrayList<>();
+        writePropertiesTo(doc, out, refs);
+        if (!refs.isEmpty())
+            writeTocTree(refs, out);
     }
 
     /**
-     * Ensures that any substitution references in the description are properly escaped for RST.
+     * Writes a 'toctree' (table of contents tree) directive for all referenced schemas.
      *
-     * @param desc The description string.
-     * @return The escaped description string.
+     * @param refs A list of schema references.
+     * @param out  The output stream.
      */
-    private String ensureNoUndefinedSubstitutionReferenced(String desc) {
-        if (!desc.contains(Symbol.OR))
-            return desc;
-
-        StringBuffer sb = new StringBuffer(desc.length());
-        Matcher matcher = Pattern.compile(" \\|([^ ]*?)\\|").matcher(desc);
-        while (matcher.find()) {
-            matcher.appendReplacement(sb, " `|" + matcher.group(1) + "|`");
+    private void writeTocTree(ArrayList<String> refs, PrintStream out) {
+        out.println();
+        out.println(".. toctree::");
+        out.println();
+        for (String ref : refs) {
+            out.print("    ");
+            out.println(ref.substring(0, ref.length() - 12));
         }
-        matcher.appendTail(sb);
-        return sb.toString();
     }
 
 }

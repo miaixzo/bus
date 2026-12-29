@@ -202,6 +202,15 @@ public class TlsCipherSuite {
     }
 
     /**
+     * Returns the Java name.
+     *
+     * @return Java name
+     */
+    public String javaName() {
+        return javaName;
+    }
+
+    /**
      * Converts suites to Java names.
      *
      * @param suites suites
@@ -233,19 +242,8 @@ public class TlsCipherSuite {
         return name;
     }
 
-    /**
-     * Returns an alternate SSL_/TLS_ Java name.
-     *
-     * @param javaName Java name
-     * @return alternate name
-     */
-    private static String secondaryName(final String javaName) {
-        if (javaName.startsWith(TLS_PREFIX)) {
-            return SSL_PREFIX + javaName.substring(PREFIX_LENGTH);
-        }
-        if (javaName.startsWith(SSL_PREFIX)) {
-            return TLS_PREFIX + javaName.substring(PREFIX_LENGTH);
-        }
+    @Override
+    public String toString() {
         return javaName;
     }
 
@@ -262,16 +260,18 @@ public class TlsCipherSuite {
     }
 
     /**
-     * Returns the Java name.
+     * Returns an alternate SSL_/TLS_ Java name.
      *
-     * @return Java name
+     * @param javaName Java name
+     * @return alternate name
      */
-    public String javaName() {
-        return javaName;
-    }
-
-    @Override
-    public String toString() {
+    private static String secondaryName(final String javaName) {
+        if (javaName.startsWith(TLS_PREFIX)) {
+            return SSL_PREFIX + javaName.substring(PREFIX_LENGTH);
+        }
+        if (javaName.startsWith(SSL_PREFIX)) {
+            return TLS_PREFIX + javaName.substring(PREFIX_LENGTH);
+        }
         return javaName;
     }
 

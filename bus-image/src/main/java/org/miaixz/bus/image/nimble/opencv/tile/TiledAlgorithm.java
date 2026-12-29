@@ -91,6 +91,17 @@ public class TiledAlgorithm {
     }
 
     /**
+     * Copies the source tile.
+     *
+     * @param sourceImage the source image.
+     * @param tileInput   the tile input.
+     * @param tile        the tile.
+     */
+    private void copySourceTile(Mat sourceImage, Mat tileInput, Rect tile) {
+        TiledProcessor.copyTileFromSource(sourceImage, tileInput, tile, mBorderType, tile.x, tile.y);
+    }
+
+    /**
      * Copies the tile to result image.
      *
      * @param tileOutput  the tile output.
@@ -130,17 +141,6 @@ public class TiledAlgorithm {
      */
     private void processTileImpl(Mat tileInput, Mat tileOutput) {
         // No tile processing is currently implemented.
-    }
-
-    /**
-     * Copies the source tile.
-     *
-     * @param sourceImage the source image.
-     * @param tileInput   the tile input.
-     * @param tile        the tile.
-     */
-    private void copySourceTile(Mat sourceImage, Mat tileInput, Rect tile) {
-        TiledProcessor.copyTileFromSource(sourceImage, tileInput, tile, mBorderType, tile.x, tile.y);
     }
 
 }

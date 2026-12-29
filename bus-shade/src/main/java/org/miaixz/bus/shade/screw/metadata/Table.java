@@ -27,17 +27,17 @@ package org.miaixz.bus.shade.screw.metadata;
 public interface Table {
 
     /**
-     * Gets the table name.
-     *
-     * @return {@link String} The table name.
-     */
-    String getTableName();
-
-    /**
      * Gets the explanatory comment on the table.
      *
      * @return {@link String} The remarks.
      */
     String getRemarks();
+
+    /**
+     * Gets the table name.
+     *
+     * @return {@link String} The table name.
+     */
+    String getTableName();
 
 }

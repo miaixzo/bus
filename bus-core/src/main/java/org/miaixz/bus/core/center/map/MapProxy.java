@@ -76,116 +76,6 @@ public class MapProxy implements Map<Object, Object>, TypeGetter<Object>, Invoca
     }
 
     /**
-     * Creates a {@code MapProxy} instance. If the given map is already a {@code MapProxy}, it is cast and returned;
-     * otherwise, a new {@code MapProxy} is created to wrap it.
-     *
-     * @param map The map to be proxied.
-     * @return A {@code MapProxy} instance.
-     * @throws NullPointerException if the map is {@code null}
-     */
-    public static MapProxy of(final Map<?, ?> map) {
-        return (map instanceof MapProxy) ? (MapProxy) map : new MapProxy(map);
-    }
-
-    /**
-     * Retrieves the value for the specified key, returning a default value if the key is not found.
-     *
-     * @param key          The key whose associated value is to be returned.
-     * @param defaultValue The default value to return if the key is not present in the map.
-     * @return The value associated with the key, or the default value.
-     */
-    @Override
-    public Object getObject(final Object key, final Object defaultValue) {
-        return map.getOrDefault(key, defaultValue);
-    }
-
-    /**
-     * Returns the number of mappings reported by the backing map.
-     *
-     * @return the number of mappings
-     */
-    @Override
-    public int size() {
-        return map.size();
-    }
-
-    /**
-     * Tests whether the backing map has no mappings.
-     *
-     * @return whether the backing map is empty
-     */
-    @Override
-    public boolean isEmpty() {
-        return map.isEmpty();
-    }
-
-    /**
-     * Tests whether the backing map contains the specified key.
-     *
-     * @param key the key whose presence is to be tested
-     * @return whether the key has a mapping
-     */
-    @Override
-    public boolean containsKey(final Object key) {
-        return map.containsKey(key);
-    }
-
-    /**
-     * Tests whether the backing map contains the specified value.
-     *
-     * @param value the value whose presence is to be tested
-     * @return whether at least one mapping has the value
-     */
-    @Override
-    public boolean containsValue(final Object value) {
-        return map.containsValue(value);
-    }
-
-    /**
-     * Returns the backing value for the specified key.
-     *
-     * @param key the key whose associated value is to be returned
-     * @return the value associated with the key, or null if no mapping
-     */
-    @Override
-    public Object get(final Object key) {
-        return map.get(key);
-    }
-
-    /**
-     * Associates the specified key and value in the backing map.
-     *
-     * @param key   the key to associate the value with
-     * @param value the value to associate with the key
-     * @return the previous value associated with the key, or null if there was no mapping
-     */
-    @Override
-    public Object put(final Object key, final Object value) {
-        return map.put(key, value);
-    }
-
-    /**
-     * Removes the specified key from the backing map.
-     *
-     * @param key the key whose mapping is to be removed
-     * @return the previous value, or {@code null} if no value was associated
-     */
-    @Override
-    public Object remove(final Object key) {
-        return map.remove(key);
-    }
-
-    /**
-     * Copies the supplied mappings into the shared backing map.
-     *
-     * @param m the source mappings
-     */
-    @Override
-    public void putAll(final Map<?, ?> m) {
-        map.putAll(m);
-    }
-
-    /**
      * Removes all mappings from the shared backing map.
      */
     @Override
@@ -194,114 +84,17 @@ public class MapProxy implements Map<Object, Object>, TypeGetter<Object>, Invoca
     }
 
     /**
-     * Returns the backing map's key view, with its existing mutation and consistency semantics.
+     * Preserves the backing map's general computation implementation.
      *
-     * @return the backed key set
+     * @param key      the key to compute
+     * @param function the function receiving the key and previous value, possibly null
+     * @return the resulting value, or {@code null} if no value remains
      */
     @Override
-    public Set<Object> keySet() {
-        return map.keySet();
-    }
-
-    /**
-     * Returns the backing map's value view, with its existing mutation and consistency semantics.
-     *
-     * @return the backed value collection
-     */
-    @Override
-    public Collection<Object> values() {
-        return map.values();
-    }
-
-    /**
-     * Returns the backing map's entry view without copying its mappings.
-     *
-     * @return the backed entry set
-     */
-    @Override
-    public Set<Entry<Object, Object>> entrySet() {
-        return map.entrySet();
-    }
-
-    /**
-     * Returns the backing map's value or the caller's unchanged default.
-     *
-     * @param key          the lookup key
-     * @param defaultValue the fallback when the key is absent
-     * @return the associated value, or the fallback when absent
-     */
-    @Override
-    public Object getOrDefault(final Object key, final Object defaultValue) {
-        return map.getOrDefault(key, defaultValue);
-    }
-
-    /**
-     * Delegates traversal without replacing the backing map's consistency guarantees.
-     *
-     * @param action the action applied to each mapping
-     */
-    @Override
-    public void forEach(final BiConsumer<? super Object, ? super Object> action) {
-        map.forEach(action);
-    }
-
-    /**
-     * Delegates replacement to the backing map's implementation.
-     *
-     * @param function the function producing a replacement for each mapping
-     */
-    @Override
-    public void replaceAll(final BiFunction<? super Object, ? super Object, ? extends Object> function) {
-        map.replaceAll(function);
-    }
-
-    /**
-     * Preserves the backing map's put-if-absent implementation and any atomicity it provides.
-     *
-     * @param key   the candidate key
-     * @param value the candidate value
-     * @return the previous value, or {@code null} if no non-null value was associated
-     */
-    @Override
-    public Object putIfAbsent(final Object key, final Object value) {
-        return map.putIfAbsent(key, value);
-    }
-
-    /**
-     * Preserves the backing map's conditional removal implementation.
-     *
-     * @param key   the key to remove
-     * @param value the expected associated value
-     * @return whether a matching mapping was removed
-     */
-    @Override
-    public boolean remove(final Object key, final Object value) {
-        return map.remove(key, value);
-    }
-
-    /**
-     * Delegates replacement of a present mapping.
-     *
-     * @param key   the key whose value is to be replaced
-     * @param value the replacement value
-     * @return the previous value, or {@code null} if no value was associated
-     */
-    @Override
-    public Object replace(final Object key, final Object value) {
-        return map.replace(key, value);
-    }
-
-    /**
-     * Preserves the backing map's conditional replacement implementation.
-     *
-     * @param key      the key whose value is to be replaced
-     * @param oldValue the expected current value
-     * @param newValue the replacement value
-     * @return whether a matching mapping was replaced
-     */
-    @Override
-    public boolean replace(final Object key, final Object oldValue, final Object newValue) {
-        return map.replace(key, oldValue, newValue);
+    public Object compute(
+            final Object key,
+            final BiFunction<? super Object, ? super Object, ? extends Object> function) {
+        return map.compute(key, function);
     }
 
     /**
@@ -331,33 +124,35 @@ public class MapProxy implements Map<Object, Object>, TypeGetter<Object>, Invoca
     }
 
     /**
-     * Preserves the backing map's general computation implementation.
+     * Tests whether the backing map contains the specified key.
      *
-     * @param key      the key to compute
-     * @param function the function receiving the key and previous value, possibly null
-     * @return the resulting value, or {@code null} if no value remains
+     * @param key the key whose presence is to be tested
+     * @return whether the key has a mapping
      */
     @Override
-    public Object compute(
-            final Object key,
-            final BiFunction<? super Object, ? super Object, ? extends Object> function) {
-        return map.compute(key, function);
+    public boolean containsKey(final Object key) {
+        return map.containsKey(key);
     }
 
     /**
-     * Preserves the backing map's merge implementation.
+     * Tests whether the backing map contains the specified value.
      *
-     * @param key      the key to merge
-     * @param value    the incoming non-null value
-     * @param function the function combining an existing value with the incoming value
-     * @return the resulting value, or {@code null} if merging removed the mapping
+     * @param value the value whose presence is to be tested
+     * @return whether at least one mapping has the value
      */
     @Override
-    public Object merge(
-            final Object key,
-            final Object value,
-            final BiFunction<? super Object, ? super Object, ? extends Object> function) {
-        return map.merge(key, value, function);
+    public boolean containsValue(final Object value) {
+        return map.containsValue(value);
+    }
+
+    /**
+     * Returns the backing map's entry view without copying its mappings.
+     *
+     * @return the backed entry set
+     */
+    @Override
+    public Set<Entry<Object, Object>> entrySet() {
+        return map.entrySet();
     }
 
     /**
@@ -372,6 +167,51 @@ public class MapProxy implements Map<Object, Object>, TypeGetter<Object>, Invoca
     }
 
     /**
+     * Delegates traversal without replacing the backing map's consistency guarantees.
+     *
+     * @param action the action applied to each mapping
+     */
+    @Override
+    public void forEach(final BiConsumer<? super Object, ? super Object> action) {
+        map.forEach(action);
+    }
+
+    /**
+     * Returns the backing value for the specified key.
+     *
+     * @param key the key whose associated value is to be returned
+     * @return the value associated with the key, or null if no mapping
+     */
+    @Override
+    public Object get(final Object key) {
+        return map.get(key);
+    }
+
+    /**
+     * Retrieves the value for the specified key, returning a default value if the key is not found.
+     *
+     * @param key          The key whose associated value is to be returned.
+     * @param defaultValue The default value to return if the key is not present in the map.
+     * @return The value associated with the key, or the default value.
+     */
+    @Override
+    public Object getObject(final Object key, final Object defaultValue) {
+        return map.getOrDefault(key, defaultValue);
+    }
+
+    /**
+     * Returns the backing map's value or the caller's unchanged default.
+     *
+     * @param key          the lookup key
+     * @param defaultValue the fallback when the key is absent
+     * @return the associated value, or the fallback when absent
+     */
+    @Override
+    public Object getOrDefault(final Object key, final Object defaultValue) {
+        return map.getOrDefault(key, defaultValue);
+    }
+
+    /**
      * Returns the backing mappings' Map hash code.
      *
      * @return the backing map's content hash code
@@ -379,16 +219,6 @@ public class MapProxy implements Map<Object, Object>, TypeGetter<Object>, Invoca
     @Override
     public int hashCode() {
         return map.hashCode();
-    }
-
-    /**
-     * Returns the backing map's representation.
-     *
-     * @return the backing map's string representation
-     */
-    @Override
-    public String toString() {
-        return map.toString();
     }
 
     /**
@@ -458,6 +288,176 @@ public class MapProxy implements Map<Object, Object>, TypeGetter<Object>, Invoca
         }
 
         throw new UnsupportedOperationException(method.toGenericString());
+    }
+
+    /**
+     * Tests whether the backing map has no mappings.
+     *
+     * @return whether the backing map is empty
+     */
+    @Override
+    public boolean isEmpty() {
+        return map.isEmpty();
+    }
+
+    /**
+     * Returns the backing map's key view, with its existing mutation and consistency semantics.
+     *
+     * @return the backed key set
+     */
+    @Override
+    public Set<Object> keySet() {
+        return map.keySet();
+    }
+
+    /**
+     * Preserves the backing map's merge implementation.
+     *
+     * @param key      the key to merge
+     * @param value    the incoming non-null value
+     * @param function the function combining an existing value with the incoming value
+     * @return the resulting value, or {@code null} if merging removed the mapping
+     */
+    @Override
+    public Object merge(
+            final Object key,
+            final Object value,
+            final BiFunction<? super Object, ? super Object, ? extends Object> function) {
+        return map.merge(key, value, function);
+    }
+
+    /**
+     * Associates the specified key and value in the backing map.
+     *
+     * @param key   the key to associate the value with
+     * @param value the value to associate with the key
+     * @return the previous value associated with the key, or null if there was no mapping
+     */
+    @Override
+    public Object put(final Object key, final Object value) {
+        return map.put(key, value);
+    }
+
+    /**
+     * Copies the supplied mappings into the shared backing map.
+     *
+     * @param m the source mappings
+     */
+    @Override
+    public void putAll(final Map<?, ?> m) {
+        map.putAll(m);
+    }
+
+    /**
+     * Preserves the backing map's put-if-absent implementation and any atomicity it provides.
+     *
+     * @param key   the candidate key
+     * @param value the candidate value
+     * @return the previous value, or {@code null} if no non-null value was associated
+     */
+    @Override
+    public Object putIfAbsent(final Object key, final Object value) {
+        return map.putIfAbsent(key, value);
+    }
+
+    /**
+     * Removes the specified key from the backing map.
+     *
+     * @param key the key whose mapping is to be removed
+     * @return the previous value, or {@code null} if no value was associated
+     */
+    @Override
+    public Object remove(final Object key) {
+        return map.remove(key);
+    }
+
+    /**
+     * Preserves the backing map's conditional removal implementation.
+     *
+     * @param key   the key to remove
+     * @param value the expected associated value
+     * @return whether a matching mapping was removed
+     */
+    @Override
+    public boolean remove(final Object key, final Object value) {
+        return map.remove(key, value);
+    }
+
+    /**
+     * Delegates replacement of a present mapping.
+     *
+     * @param key   the key whose value is to be replaced
+     * @param value the replacement value
+     * @return the previous value, or {@code null} if no value was associated
+     */
+    @Override
+    public Object replace(final Object key, final Object value) {
+        return map.replace(key, value);
+    }
+
+    /**
+     * Preserves the backing map's conditional replacement implementation.
+     *
+     * @param key      the key whose value is to be replaced
+     * @param oldValue the expected current value
+     * @param newValue the replacement value
+     * @return whether a matching mapping was replaced
+     */
+    @Override
+    public boolean replace(final Object key, final Object oldValue, final Object newValue) {
+        return map.replace(key, oldValue, newValue);
+    }
+
+    /**
+     * Delegates replacement to the backing map's implementation.
+     *
+     * @param function the function producing a replacement for each mapping
+     */
+    @Override
+    public void replaceAll(final BiFunction<? super Object, ? super Object, ? extends Object> function) {
+        map.replaceAll(function);
+    }
+
+    /**
+     * Returns the number of mappings reported by the backing map.
+     *
+     * @return the number of mappings
+     */
+    @Override
+    public int size() {
+        return map.size();
+    }
+
+    /**
+     * Returns the backing map's representation.
+     *
+     * @return the backing map's string representation
+     */
+    @Override
+    public String toString() {
+        return map.toString();
+    }
+
+    /**
+     * Returns the backing map's value view, with its existing mutation and consistency semantics.
+     *
+     * @return the backed value collection
+     */
+    @Override
+    public Collection<Object> values() {
+        return map.values();
+    }
+
+    /**
+     * Creates a {@code MapProxy} instance. If the given map is already a {@code MapProxy}, it is cast and returned;
+     * otherwise, a new {@code MapProxy} is created to wrap it.
+     *
+     * @param map The map to be proxied.
+     * @return A {@code MapProxy} instance.
+     * @throws NullPointerException if the map is {@code null}
+     */
+    public static MapProxy of(final Map<?, ?> map) {
+        return (map instanceof MapProxy) ? (MapProxy) map : new MapProxy(map);
     }
 
     /**

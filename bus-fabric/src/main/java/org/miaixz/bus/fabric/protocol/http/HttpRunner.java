@@ -203,25 +203,6 @@ public class HttpRunner {
     }
 
     /**
-     * Resolves the immutable pipeline with an identity fast path for repeated calls on one context.
-     *
-     * @param context execution context
-     * @return context-owned pipeline
-     */
-    private static Pipeline pipeline(final Context context) {
-        final PipelineCache cached = pipelineCache;
-        if (cached != null && cached.context == context) {
-            return cached.pipeline;
-        }
-        final Pipeline resolved = context.reactor().directory().service(
-                PIPELINE_SERVICE + Integer.toUnsignedString(System.identityHashCode(context)),
-                Pipeline.class,
-                () -> Pipeline.create(context));
-        pipelineCache = new PipelineCache(context, resolved);
-        return resolved;
-    }
-
-    /**
      * Creates an HTTP runner with default optional execution components.
      *
      * @param context shared context supplying the context-scoped HTTP pipeline
@@ -232,181 +213,6 @@ public class HttpRunner {
     public static HttpRunner create(final Context context, final HttpRequest request) {
         return new HttpRunner(new HttpSpec(require(context, "Context"), require(request, "HTTP request"),
                 EventObserver.noop(), null, null), false);
-    }
-
-    /**
-     * Executes a builder-owned synchronous exchange without allocating an intermediate {@link HttpX} facade.
-     *
-     * @param context  pipeline owner and runtime configuration
-     * @param request  immutable request to execute
-     * @param observer exchange lifecycle observer
-     * @param filter   optional response filter
-     * @param guard    optional attempt guard
-     * @return final response after pipeline processing
-     */
-    static HttpResponse executeSync(
-            final Context context,
-            final HttpRequest request,
-            final EventObserver observer,
-            final Filter filter,
-            final GuardRule guard) {
-        final HttpSpec spec = new HttpSpec(context, request, observer, filter, guard);
-        return new HttpRunner(spec, observer != EventObserver.noop()).run(Cancellation.none());
-    }
-
-    /**
-     * Opens an HTTP response stream with a new cancellation scope.
-     *
-     * @param context shared context supplying the HTTP pipeline
-     * @param request immutable HTTP request
-     * @return owned HTTP stream
-     * @throws ValidateException if the context or request is {@code null}
-     */
-    public static Stream stream(final Context context, final HttpRequest request) {
-        return stream(context, request, Cancellation.create());
-    }
-
-    /**
-     * Opens an HTTP response stream.
-     *
-     * @param context      shared context supplying the HTTP pipeline
-     * @param request      immutable HTTP request
-     * @param cancellation scope governing the complete exchange
-     * @return response metadata and payload whose owner is released by the stream
-     * @throws ValidateException if any argument is {@code null}
-     */
-    public static Stream stream(final Context context, final HttpRequest request, final Cancellation cancellation) {
-        final HttpResponse response = create(context, request).run(require(cancellation, "Cancellation"));
-        return new Stream(response.code(), response.headers(), response.body().payload(), response);
-    }
-
-    /**
-     * Performs an HTTP/1.1 upgrade with a new cancellation scope.
-     *
-     * @param context shared context supplying connection and bridge services
-     * @param request immutable HTTP upgrade request
-     * @return HTTP upgrade result
-     * @throws ValidateException if the context or request is {@code null}
-     */
-    public static Upgrade upgrade(final Context context, final HttpRequest request) {
-        return upgrade(context, request, Cancellation.create());
-    }
-
-    /**
-     * Performs an HTTP/1.1 upgrade.
-     *
-     * @param context      shared context supplying connection and bridge services
-     * @param request      immutable HTTP upgrade request
-     * @param cancellation scope governing connection acquisition and handshake I/O
-     * @return response metadata, upgraded physical connection, and its owning lease
-     * @throws ValidateException if any argument is {@code null}
-     */
-    public static Upgrade upgrade(final Context context, final HttpRequest request, final Cancellation cancellation) {
-        return create(context, request).upgrade(require(cancellation, "Cancellation"));
-    }
-
-    /**
-     * Finds a timeout in a bounded causal chain.
-     *
-     * @param failure failure candidate
-     * @return timeout cause, or {@code null}
-     */
-    private static Throwable timeoutCause(final Throwable failure) {
-        Throwable current = failure;
-        for (int depth = 0; current != null && depth < 16; depth++) {
-            if (current instanceof TimeoutException || current instanceof SocketTimeoutException) {
-                return current;
-            }
-            final Throwable next = current.getCause();
-            if (next == current) {
-                break;
-            }
-            current = next;
-        }
-        return null;
-    }
-
-    /**
-     * Returns the response filter tag for a request.
-     *
-     * @param request request whose lifecycle tag selects ordinary HTTP or SOAP response tagging
-     * @return response filter tag
-     */
-    private static String responseTag(final HttpRequest request) {
-        return Builder.HTTP_TAG_SOAP_REQUEST.equals(request.tag()) ? Builder.HTTP_TAG_SOAP_RESPONSE
-                : Builder.HTTP_TAG_RESPONSE;
-    }
-
-    /**
-     * Returns configured HTTP cache, if present.
-     *
-     * @param context runtime context containing HTTP options
-     * @return cache or null
-     */
-    private static HttpCache cache(final Context context) {
-        return context.options().get(HttpCache.OPTION);
-    }
-
-    /**
-     * Returns configured cookie jar, if present.
-     *
-     * @param context runtime context containing HTTP options and services
-     * @return cookie jar or null
-     */
-    private static CookieJar cookieJar(final Context context) {
-        if (context.options().contains(CookieJar.OPTION)) {
-            return context.options().get(CookieJar.OPTION);
-        }
-        return context.reactor().directory()
-                .service(CookieJar.OPTION.name(), CookieJar.class, () -> CookieJar.memory(context.clock()));
-    }
-
-    /**
-     * Returns configured HTTP authenticator.
-     *
-     * @param context runtime context containing HTTP options
-     * @return authenticator
-     */
-    private static HttpAuthenticator authenticator(final Context context) {
-        final HttpAuthenticator value = context.options().get(HttpAuthenticator.OPTION);
-        return value == null ? HttpAuthenticator.none() : value;
-    }
-
-    /**
-     * Returns configured HTTP User-Agent.
-     *
-     * @param context runtime context containing HTTP options
-     * @return User-Agent
-     */
-    private static String userAgent(final Context context) {
-        final String value = context.options().get(Builder.OPTION_HTTP_USER_AGENT);
-        return value == null || value.isBlank() ? HttpBridge.defaultUserAgent() : value;
-    }
-
-    /**
-     * Returns the complete configured TLS policy.
-     *
-     * @param context runtime context containing TLS options
-     * @return configured or shared default TLS policy
-     */
-    private static TlsPolicy tlsPolicy(final Context context) {
-        return TlsPolicy.resolve(context.options());
-    }
-
-    /**
-     * Validates required references.
-     *
-     * @param value reference to validate
-     * @param name  logical field name included in the validation error
-     * @param <T>   reference type
-     * @return validated non-null reference
-     * @throws ValidateException if {@code value} is {@code null}
-     */
-    private static <T> T require(final T value, final String name) {
-        if (value == null) {
-            throw new ValidateException(name + " must not be null");
-        }
-        return value;
     }
 
     /**
@@ -476,6 +282,301 @@ public class HttpRunner {
     }
 
     /**
+     * Opens an HTTP response stream with a new cancellation scope.
+     *
+     * @param context shared context supplying the HTTP pipeline
+     * @param request immutable HTTP request
+     * @return owned HTTP stream
+     * @throws ValidateException if the context or request is {@code null}
+     */
+    public static Stream stream(final Context context, final HttpRequest request) {
+        return stream(context, request, Cancellation.create());
+    }
+
+    /**
+     * Opens an HTTP response stream.
+     *
+     * @param context      shared context supplying the HTTP pipeline
+     * @param request      immutable HTTP request
+     * @param cancellation scope governing the complete exchange
+     * @return response metadata and payload whose owner is released by the stream
+     * @throws ValidateException if any argument is {@code null}
+     */
+    public static Stream stream(final Context context, final HttpRequest request, final Cancellation cancellation) {
+        final HttpResponse response = create(context, request).run(require(cancellation, "Cancellation"));
+        return new Stream(response.code(), response.headers(), response.body().payload(), response);
+    }
+
+    /**
+     * Performs an HTTP/1.1 upgrade with a new cancellation scope.
+     *
+     * @param context shared context supplying connection and bridge services
+     * @param request immutable HTTP upgrade request
+     * @return HTTP upgrade result
+     * @throws ValidateException if the context or request is {@code null}
+     */
+    public static Upgrade upgrade(final Context context, final HttpRequest request) {
+        return upgrade(context, request, Cancellation.create());
+    }
+
+    /**
+     * Performs an HTTP/1.1 upgrade.
+     *
+     * @param context      shared context supplying connection and bridge services
+     * @param request      immutable HTTP upgrade request
+     * @param cancellation scope governing connection acquisition and handshake I/O
+     * @return response metadata, upgraded physical connection, and its owning lease
+     * @throws ValidateException if any argument is {@code null}
+     */
+    public static Upgrade upgrade(final Context context, final HttpRequest request, final Cancellation cancellation) {
+        return create(context, request).upgrade(require(cancellation, "Cancellation"));
+    }
+
+    /**
+     * Executes a builder-owned synchronous exchange without allocating an intermediate {@link HttpX} facade.
+     *
+     * @param context  pipeline owner and runtime configuration
+     * @param request  immutable request to execute
+     * @param observer exchange lifecycle observer
+     * @param filter   optional response filter
+     * @param guard    optional attempt guard
+     * @return final response after pipeline processing
+     */
+    static HttpResponse executeSync(
+            final Context context,
+            final HttpRequest request,
+            final EventObserver observer,
+            final Filter filter,
+            final GuardRule guard) {
+        final HttpSpec spec = new HttpSpec(context, request, observer, filter, guard);
+        return new HttpRunner(spec, observer != EventObserver.noop()).run(Cancellation.none());
+    }
+
+    /**
+     * Returns configured HTTP authenticator.
+     *
+     * @param context runtime context containing HTTP options
+     * @return authenticator
+     */
+    private static HttpAuthenticator authenticator(final Context context) {
+        final HttpAuthenticator value = context.options().get(HttpAuthenticator.OPTION);
+        return value == null ? HttpAuthenticator.none() : value;
+    }
+
+    /**
+     * Returns configured HTTP cache, if present.
+     *
+     * @param context runtime context containing HTTP options
+     * @return cache or null
+     */
+    private static HttpCache cache(final Context context) {
+        return context.options().get(HttpCache.OPTION);
+    }
+
+    /**
+     * Returns configured cookie jar, if present.
+     *
+     * @param context runtime context containing HTTP options and services
+     * @return cookie jar or null
+     */
+    private static CookieJar cookieJar(final Context context) {
+        if (context.options().contains(CookieJar.OPTION)) {
+            return context.options().get(CookieJar.OPTION);
+        }
+        return context.reactor().directory()
+                .service(CookieJar.OPTION.name(), CookieJar.class, () -> CookieJar.memory(context.clock()));
+    }
+
+    /**
+     * Emits an observation event.
+     *
+     * @param marker   HTTP lifecycle marker to publish
+     * @param response response supplying a status-code tag, or {@code null}
+     * @param cause    failure attached to the event, or {@code null}
+     */
+    private void emit(final ObservationMarker marker, final HttpResponse response, final Throwable cause) {
+        if (!observed) {
+            return;
+        }
+        FabricEvent.Builder builder = FabricEvent.builder(marker, spec.context().clock())
+                .tag(Builder.TAG_OPERATION_ID, operationId).tag(Http.Param.METHOD, spec.request().method().value())
+                .tag(Builder.TAG_URL, spec.request().url().encoded());
+        if (response != null) {
+            builder = builder.tag(Builder.TAG_CODE, Integer.toString(response.code()));
+        }
+        if (cause != null) {
+            builder = builder.cause(cause);
+        }
+        spec.observer().emit(builder.build());
+    }
+
+    /**
+     * Executes a prepared request through the native fabric HTTP chain.
+     *
+     * @param current      request already prepared by proxy, filter, and guard hooks
+     * @param cancellation cancellation scope governing the exchange
+     * @return materialization-limited and response-filtered chain result
+     */
+    private HttpResponse exchange(final HttpRequest current, final Cancellation cancellation) {
+        final HttpResponse response = HttpChain.create(stages, cancellation).proceed(current);
+        return filterResponse(materializeLimited(response));
+    }
+
+    /**
+     * Applies configured response filters without materializing the response body.
+     *
+     * @param response materialization-limited response to pass through configured filters
+     * @return original response when no filter exists, otherwise a copy using filtered headers and payload
+     */
+    private HttpResponse filterResponse(final HttpResponse response) {
+        final HttpResponse current = require(response, "HTTP response");
+        if (filter == null) {
+            return current;
+        }
+        final Message filtered = FilterChain.apply(
+                Message.of(
+                        current.protocol(),
+                        current.request().url().address(),
+                        current.headers(),
+                        current.body().payload(),
+                        responseTag(current.request())),
+                filter);
+        final PayloadBody body = PayloadBody.of(filtered.payload(), current.body().media(), materializeMaxBytes);
+        return current.toBuilder().headers(filtered.headers()).body(body).build();
+    }
+
+    /**
+     * Marks this exchange as started.
+     */
+    private void markExecuted() {
+        if (!(boolean) EXECUTED.compareAndSet(this, false, true)) {
+            throw new StatefulException("HTTP exchange can only be executed once");
+        }
+    }
+
+    /**
+     * Applies the context materialize threshold to the response body.
+     *
+     * @param response chain response whose body policy is inspected
+     * @return original response when already limited, otherwise a copy with the context materialization limit
+     */
+    private HttpResponse materializeLimited(final HttpResponse response) {
+        final HttpResponse current = require(response, "HTTP response");
+        if (current.body().materializeMaxBytes() == materializeMaxBytes) {
+            return current;
+        }
+        final PayloadBody body = current.body().materializeMaxBytes(materializeMaxBytes);
+        return current.toBuilder().body(body).build();
+    }
+
+    /**
+     * Resolves the immutable pipeline with an identity fast path for repeated calls on one context.
+     *
+     * @param context execution context
+     * @return context-owned pipeline
+     */
+    private static Pipeline pipeline(final Context context) {
+        final PipelineCache cached = pipelineCache;
+        if (cached != null && cached.context == context) {
+            return cached.pipeline;
+        }
+        final Pipeline resolved = context.reactor().directory().service(
+                PIPELINE_SERVICE + Integer.toUnsignedString(System.identityHashCode(context)),
+                Pipeline.class,
+                () -> Pipeline.create(context));
+        pipelineCache = new PipelineCache(context, resolved);
+        return resolved;
+    }
+
+    /**
+     * Applies guard and filter hooks before network execution.
+     *
+     * @return prepared request
+     */
+    private HttpRequest prepareRequest() {
+        final HttpRequest source = spec.request();
+        final HttpRequest request = source;
+        if (filter == null && spec.guard() == null) {
+            return request;
+        }
+        Message message = Message.of(
+                request.url().address().protocol(),
+                request.url().address(),
+                request.headers(),
+                request.body().payload(),
+                request.tag() == null ? Builder.HTTP_TAG_REQUEST : request.tag());
+        if (filter != null) {
+            message = FilterChain.apply(message, filter);
+        }
+        if (spec.guard() != null) {
+            spec.guard().check(message).throwIfRejected();
+        }
+        if (filter == null) {
+            return request;
+        }
+        final PayloadBody body = PayloadBody.of(message.payload(), request.body().media(), materializeMaxBytes);
+        return request.toBuilder().headers(message.headers()).body(body).tag(message.tag()).build();
+    }
+
+    /**
+     * Validates required references.
+     *
+     * @param value reference to validate
+     * @param name  logical field name included in the validation error
+     * @param <T>   reference type
+     * @return validated non-null reference
+     * @throws ValidateException if {@code value} is {@code null}
+     */
+    private static <T> T require(final T value, final String name) {
+        if (value == null) {
+            throw new ValidateException(name + " must not be null");
+        }
+        return value;
+    }
+
+    /**
+     * Returns the response filter tag for a request.
+     *
+     * @param request request whose lifecycle tag selects ordinary HTTP or SOAP response tagging
+     * @return response filter tag
+     */
+    private static String responseTag(final HttpRequest request) {
+        return Builder.HTTP_TAG_SOAP_REQUEST.equals(request.tag()) ? Builder.HTTP_TAG_SOAP_RESPONSE
+                : Builder.HTTP_TAG_RESPONSE;
+    }
+
+    /**
+     * Finds a timeout in a bounded causal chain.
+     *
+     * @param failure failure candidate
+     * @return timeout cause, or {@code null}
+     */
+    private static Throwable timeoutCause(final Throwable failure) {
+        Throwable current = failure;
+        for (int depth = 0; current != null && depth < 16; depth++) {
+            if (current instanceof TimeoutException || current instanceof SocketTimeoutException) {
+                return current;
+            }
+            final Throwable next = current.getCause();
+            if (next == current) {
+                break;
+            }
+            current = next;
+        }
+        return null;
+    }
+
+    /**
+     * Returns the complete configured TLS policy.
+     *
+     * @param context runtime context containing TLS options
+     * @return configured or shared default TLS policy
+     */
+    private static TlsPolicy tlsPolicy(final Context context) {
+        return TlsPolicy.resolve(context.options());
+    }
+
+    /**
      * Performs the configured HTTP/1.1 upgrade through one resolved route candidate.
      * <p>
      * The upgrade path acquires its connection outside the normal HTTP stage pipeline, so it performs the same ordered
@@ -531,115 +632,14 @@ public class HttpRunner {
     }
 
     /**
-     * Marks this exchange as started.
-     */
-    private void markExecuted() {
-        if (!(boolean) EXECUTED.compareAndSet(this, false, true)) {
-            throw new StatefulException("HTTP exchange can only be executed once");
-        }
-    }
-
-    /**
-     * Applies guard and filter hooks before network execution.
+     * Returns configured HTTP User-Agent.
      *
-     * @return prepared request
+     * @param context runtime context containing HTTP options
+     * @return User-Agent
      */
-    private HttpRequest prepareRequest() {
-        final HttpRequest source = spec.request();
-        final HttpRequest request = source;
-        if (filter == null && spec.guard() == null) {
-            return request;
-        }
-        Message message = Message.of(
-                request.url().address().protocol(),
-                request.url().address(),
-                request.headers(),
-                request.body().payload(),
-                request.tag() == null ? Builder.HTTP_TAG_REQUEST : request.tag());
-        if (filter != null) {
-            message = FilterChain.apply(message, filter);
-        }
-        if (spec.guard() != null) {
-            spec.guard().check(message).throwIfRejected();
-        }
-        if (filter == null) {
-            return request;
-        }
-        final PayloadBody body = PayloadBody.of(message.payload(), request.body().media(), materializeMaxBytes);
-        return request.toBuilder().headers(message.headers()).body(body).tag(message.tag()).build();
-    }
-
-    /**
-     * Executes a prepared request through the native fabric HTTP chain.
-     *
-     * @param current      request already prepared by proxy, filter, and guard hooks
-     * @param cancellation cancellation scope governing the exchange
-     * @return materialization-limited and response-filtered chain result
-     */
-    private HttpResponse exchange(final HttpRequest current, final Cancellation cancellation) {
-        final HttpResponse response = HttpChain.create(stages, cancellation).proceed(current);
-        return filterResponse(materializeLimited(response));
-    }
-
-    /**
-     * Applies the context materialize threshold to the response body.
-     *
-     * @param response chain response whose body policy is inspected
-     * @return original response when already limited, otherwise a copy with the context materialization limit
-     */
-    private HttpResponse materializeLimited(final HttpResponse response) {
-        final HttpResponse current = require(response, "HTTP response");
-        if (current.body().materializeMaxBytes() == materializeMaxBytes) {
-            return current;
-        }
-        final PayloadBody body = current.body().materializeMaxBytes(materializeMaxBytes);
-        return current.toBuilder().body(body).build();
-    }
-
-    /**
-     * Applies configured response filters without materializing the response body.
-     *
-     * @param response materialization-limited response to pass through configured filters
-     * @return original response when no filter exists, otherwise a copy using filtered headers and payload
-     */
-    private HttpResponse filterResponse(final HttpResponse response) {
-        final HttpResponse current = require(response, "HTTP response");
-        if (filter == null) {
-            return current;
-        }
-        final Message filtered = FilterChain.apply(
-                Message.of(
-                        current.protocol(),
-                        current.request().url().address(),
-                        current.headers(),
-                        current.body().payload(),
-                        responseTag(current.request())),
-                filter);
-        final PayloadBody body = PayloadBody.of(filtered.payload(), current.body().media(), materializeMaxBytes);
-        return current.toBuilder().headers(filtered.headers()).body(body).build();
-    }
-
-    /**
-     * Emits an observation event.
-     *
-     * @param marker   HTTP lifecycle marker to publish
-     * @param response response supplying a status-code tag, or {@code null}
-     * @param cause    failure attached to the event, or {@code null}
-     */
-    private void emit(final ObservationMarker marker, final HttpResponse response, final Throwable cause) {
-        if (!observed) {
-            return;
-        }
-        FabricEvent.Builder builder = FabricEvent.builder(marker, spec.context().clock())
-                .tag(Builder.TAG_OPERATION_ID, operationId).tag(Http.Param.METHOD, spec.request().method().value())
-                .tag(Builder.TAG_URL, spec.request().url().encoded());
-        if (response != null) {
-            builder = builder.tag(Builder.TAG_CODE, Integer.toString(response.code()));
-        }
-        if (cause != null) {
-            builder = builder.cause(cause);
-        }
-        spec.observer().emit(builder.build());
+    private static String userAgent(final Context context) {
+        final String value = context.options().get(Builder.OPTION_HTTP_USER_AGENT);
+        return value == null || value.isBlank() ? HttpBridge.defaultUserAgent() : value;
     }
 
     /**
@@ -649,6 +649,92 @@ public class HttpRunner {
      * @param pipeline immutable pipeline associated with the context
      */
     private record PipelineCache(Context context, Pipeline pipeline) {
+    }
+
+    /**
+     * Owned HTTP response stream.
+     *
+     * @param status  HTTP response status code
+     * @param headers immutable response headers
+     * @param body    streaming response payload
+     * @param owner   resource retaining the response connection or stream
+     */
+    public record Stream(int status, Headers headers, Payload body, AutoCloseable owner) implements AutoCloseable {
+
+        /**
+         * Creates a validated stream result.
+         *
+         * @param status  HTTP response status code
+         * @param headers response headers
+         * @param body    streaming response payload
+         * @param owner   resource released when the stream closes
+         * @throws ValidateException if headers, body, or owner is {@code null}
+         */
+        public Stream {
+            headers = require(headers, "Headers");
+            body = require(body, "Payload");
+            owner = require(owner, "Stream owner");
+        }
+
+        /**
+         * Closes the response owner.
+         */
+        @Override
+        public void close() {
+            try {
+                owner.close();
+            } catch (final RuntimeException e) {
+                throw e;
+            } catch (final Exception e) {
+                throw new InternalException("Unable to close HTTP stream", e);
+            }
+        }
+
+        /**
+         * Opens the response body source and binds it to the response owner.
+         *
+         * @return source wrapper that closes the response owner after its body source
+         */
+        public Source source() {
+            return new OwnedSource(body.source(), this);
+        }
+
+    }
+
+    /**
+     * HTTP/1.1 upgrade result with its leased connection.
+     *
+     * @param status     HTTP upgrade response status code
+     * @param headers    immutable upgrade response headers
+     * @param connection upgraded physical connection
+     * @param lease      lease retaining ownership of that connection
+     */
+    public record Upgrade(int status, Headers headers, Connection connection, ConnectionLease lease)
+            implements AutoCloseable {
+
+        /**
+         * Creates a validated upgrade result.
+         *
+         * @param status     HTTP upgrade response status code
+         * @param headers    upgrade response headers
+         * @param connection upgraded physical connection
+         * @param lease      lease owning the upgraded connection
+         * @throws ValidateException if headers, connection, or lease is {@code null}
+         */
+        public Upgrade {
+            headers = require(headers, "Headers");
+            connection = require(connection, "Network connection");
+            lease = require(lease, "Connection lease");
+        }
+
+        /**
+         * Releases the upgraded connection lease.
+         */
+        @Override
+        public void close() {
+            lease.close();
+        }
+
     }
 
     /**
@@ -761,92 +847,6 @@ public class HttpRunner {
          */
         private static Pipeline create(final Context context) {
             return new Pipeline(context);
-        }
-
-    }
-
-    /**
-     * Owned HTTP response stream.
-     *
-     * @param status  HTTP response status code
-     * @param headers immutable response headers
-     * @param body    streaming response payload
-     * @param owner   resource retaining the response connection or stream
-     */
-    public record Stream(int status, Headers headers, Payload body, AutoCloseable owner) implements AutoCloseable {
-
-        /**
-         * Creates a validated stream result.
-         *
-         * @param status  HTTP response status code
-         * @param headers response headers
-         * @param body    streaming response payload
-         * @param owner   resource released when the stream closes
-         * @throws ValidateException if headers, body, or owner is {@code null}
-         */
-        public Stream {
-            headers = require(headers, "Headers");
-            body = require(body, "Payload");
-            owner = require(owner, "Stream owner");
-        }
-
-        /**
-         * Opens the response body source and binds it to the response owner.
-         *
-         * @return source wrapper that closes the response owner after its body source
-         */
-        public Source source() {
-            return new OwnedSource(body.source(), this);
-        }
-
-        /**
-         * Closes the response owner.
-         */
-        @Override
-        public void close() {
-            try {
-                owner.close();
-            } catch (final RuntimeException e) {
-                throw e;
-            } catch (final Exception e) {
-                throw new InternalException("Unable to close HTTP stream", e);
-            }
-        }
-
-    }
-
-    /**
-     * HTTP/1.1 upgrade result with its leased connection.
-     *
-     * @param status     HTTP upgrade response status code
-     * @param headers    immutable upgrade response headers
-     * @param connection upgraded physical connection
-     * @param lease      lease retaining ownership of that connection
-     */
-    public record Upgrade(int status, Headers headers, Connection connection, ConnectionLease lease)
-            implements AutoCloseable {
-
-        /**
-         * Creates a validated upgrade result.
-         *
-         * @param status     HTTP upgrade response status code
-         * @param headers    upgrade response headers
-         * @param connection upgraded physical connection
-         * @param lease      lease owning the upgraded connection
-         * @throws ValidateException if headers, connection, or lease is {@code null}
-         */
-        public Upgrade {
-            headers = require(headers, "Headers");
-            connection = require(connection, "Network connection");
-            lease = require(lease, "Connection lease");
-        }
-
-        /**
-         * Releases the upgraded connection lease.
-         */
-        @Override
-        public void close() {
-            lease.close();
         }
 
     }

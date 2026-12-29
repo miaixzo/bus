@@ -37,6 +37,23 @@ import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 public interface InternetProtocolStats {
 
     /**
+     * Gets a list of TCP and UDP connections.
+     *
+     * @return A list of {@link IPConnection} objects for TCP and UDP connections.
+     */
+    List<IPConnection> getConnections();
+
+    /**
+     * Lists TCP and UDP connections, optionally skipping process ownership lookups.
+     *
+     * @param includeOwningProcess whether to resolve the owning process when supported
+     * @return the connections; on Linux and macOS, omitted owners have an ID of {@code -1}
+     */
+    default List<IPConnection> getConnections(boolean includeOwningProcess) {
+        return getConnections();
+    }
+
+    /**
      * Get the TCP stats for IPv4 connections. On macOS connection information requires elevated permissions. Without
      * elevatd permissions, segment data is estimated.
      *
@@ -66,23 +83,6 @@ public interface InternetProtocolStats {
      * @return a {@link UdpStats} object encapsulating the stats.
      */
     UdpStats getUDPv6Stats();
-
-    /**
-     * Gets a list of TCP and UDP connections.
-     *
-     * @return A list of {@link IPConnection} objects for TCP and UDP connections.
-     */
-    List<IPConnection> getConnections();
-
-    /**
-     * Lists TCP and UDP connections, optionally skipping process ownership lookups.
-     *
-     * @param includeOwningProcess whether to resolve the owning process when supported
-     * @return the connections; on Linux and macOS, omitted owners have an ID of {@code -1}
-     */
-    default List<IPConnection> getConnections(boolean includeOwningProcess) {
-        return getConnections();
-    }
 
     /**
      * The TCP connection state as described in RFC 793.
@@ -201,6 +201,52 @@ public interface InternetProtocolStats {
         }
 
         /**
+         * Maps a Linux TCP state code to a {@link TcpState}.
+         *
+         * @param state the Linux TCP state code
+         * @return the corresponding TCP state, or {@link #UNKNOWN}
+         */
+        public static TcpState fromLinuxState(int state) {
+            switch (state) {
+                case 0x01:
+                    return ESTABLISHED;
+
+                case 0x02:
+                    return SYN_SENT;
+
+                case 0x03:
+                    return SYN_RECV;
+
+                case 0x04:
+                    return FIN_WAIT_1;
+
+                case 0x05:
+                    return FIN_WAIT_2;
+
+                case 0x06:
+                    return TIME_WAIT;
+
+                case 0x07:
+                    return CLOSED;
+
+                case 0x08:
+                    return CLOSE_WAIT;
+
+                case 0x09:
+                    return LAST_ACK;
+
+                case 0x0A:
+                    return LISTEN;
+
+                case 0x0B:
+                    return CLOSING;
+
+                default:
+                    return UNKNOWN;
+            }
+        }
+
+        /**
          * Maps a Windows {@code MIB_TCP_STATE} code to a {@link TcpState}.
          *
          * @param state the Windows TCP state code
@@ -241,52 +287,6 @@ public interface InternetProtocolStats {
 
                 case 11:
                     return TIME_WAIT;
-
-                default:
-                    return UNKNOWN;
-            }
-        }
-
-        /**
-         * Maps a Linux TCP state code to a {@link TcpState}.
-         *
-         * @param state the Linux TCP state code
-         * @return the corresponding TCP state, or {@link #UNKNOWN}
-         */
-        public static TcpState fromLinuxState(int state) {
-            switch (state) {
-                case 0x01:
-                    return ESTABLISHED;
-
-                case 0x02:
-                    return SYN_SENT;
-
-                case 0x03:
-                    return SYN_RECV;
-
-                case 0x04:
-                    return FIN_WAIT_1;
-
-                case 0x05:
-                    return FIN_WAIT_2;
-
-                case 0x06:
-                    return TIME_WAIT;
-
-                case 0x07:
-                    return CLOSED;
-
-                case 0x08:
-                    return CLOSE_WAIT;
-
-                case 0x09:
-                    return LAST_ACK;
-
-                case 0x0A:
-                    return LISTEN;
-
-                case 0x0B:
-                    return CLOSING;
 
                 default:
                     return UNKNOWN;
@@ -381,13 +381,14 @@ public interface InternetProtocolStats {
         }
 
         /**
-         * Connections Established is the number of TCP connections for which the current state is either ESTABLISHED or
-         * CLOSE-WAIT
+         * Connection Failures is the number of times TCP connections have made a direct transition to the CLOSED state
+         * from the SYN-SENT state or the SYN-RCVD state, plus the number of times TCP connections have made a direct
+         * transition to the LISTEN state from the SYN-RCVD state.
          *
-         * @return the connectionsEstablished
+         * @return the connectionFailures
          */
-        public long getConnectionsEstablished() {
-            return connectionsEstablished;
+        public long getConnectionFailures() {
+            return connectionFailures;
         }
 
         /**
@@ -402,6 +403,16 @@ public interface InternetProtocolStats {
         }
 
         /**
+         * Connections Established is the number of TCP connections for which the current state is either ESTABLISHED or
+         * CLOSE-WAIT
+         *
+         * @return the connectionsEstablished
+         */
+        public long getConnectionsEstablished() {
+            return connectionsEstablished;
+        }
+
+        /**
          * Connections Passive is the number of times TCP connections have made a direct transition to the SYN-RCVD
          * state from the LISTEN state. In other words, it shows a number of connections to the local computer, which
          * are initiated by remote computers. The value is a cumulative total.
@@ -410,17 +421,6 @@ public interface InternetProtocolStats {
          */
         public long getConnectionsPassive() {
             return connectionsPassive;
-        }
-
-        /**
-         * Connection Failures is the number of times TCP connections have made a direct transition to the CLOSED state
-         * from the SYN-SENT state or the SYN-RCVD state, plus the number of times TCP connections have made a direct
-         * transition to the LISTEN state from the SYN-RCVD state.
-         *
-         * @return the connectionFailures
-         */
-        public long getConnectionFailures() {
-            return connectionFailures;
         }
 
         /**
@@ -434,13 +434,21 @@ public interface InternetProtocolStats {
         }
 
         /**
-         * Segments Sent is the number of segments sent, including those on current connections, but excluding those
-         * containing only retransmitted bytes.
+         * The number of errors received.
          *
-         * @return the segmentsSent
+         * @return the inErrors
          */
-        public long getSegmentsSent() {
-            return segmentsSent;
+        public long getInErrors() {
+            return inErrors;
+        }
+
+        /**
+         * The number of segments transmitted with the reset flag set.
+         *
+         * @return the outResets
+         */
+        public long getOutResets() {
+            return outResets;
         }
 
         /**
@@ -464,21 +472,13 @@ public interface InternetProtocolStats {
         }
 
         /**
-         * The number of errors received.
+         * Segments Sent is the number of segments sent, including those on current connections, but excluding those
+         * containing only retransmitted bytes.
          *
-         * @return the inErrors
+         * @return the segmentsSent
          */
-        public long getInErrors() {
-            return inErrors;
-        }
-
-        /**
-         * The number of segments transmitted with the reset flag set.
-         *
-         * @return the outResets
-         */
-        public long getOutResets() {
-            return outResets;
+        public long getSegmentsSent() {
+            return segmentsSent;
         }
 
         /**
@@ -540,12 +540,13 @@ public interface InternetProtocolStats {
         }
 
         /**
-         * Datagrams Sent is the number of UDP datagrams sent from the entity.
+         * Datagrams No Port is the number of received UDP datagrams for which there was no application at the
+         * destination port.
          *
-         * @return the datagramsSent
+         * @return the datagramsNoPort
          */
-        public long getDatagramsSent() {
-            return datagramsSent;
+        public long getDatagramsNoPort() {
+            return datagramsNoPort;
         }
 
         /**
@@ -558,16 +559,6 @@ public interface InternetProtocolStats {
         }
 
         /**
-         * Datagrams No Port is the number of received UDP datagrams for which there was no application at the
-         * destination port.
-         *
-         * @return the datagramsNoPort
-         */
-        public long getDatagramsNoPort() {
-            return datagramsNoPort;
-        }
-
-        /**
          * Datagrams Received Errors is the number of received UDP datagrams that could not be delivered for reasons
          * other than the lack of an application at the destination port.
          *
@@ -575,6 +566,15 @@ public interface InternetProtocolStats {
          */
         public long getDatagramsReceivedErrors() {
             return datagramsReceivedErrors;
+        }
+
+        /**
+         * Datagrams Sent is the number of UDP datagrams sent from the entity.
+         *
+         * @return the datagramsSent
+         */
+        public long getDatagramsSent() {
+            return datagramsSent;
         }
 
         /**
@@ -669,12 +669,25 @@ public interface InternetProtocolStats {
         }
 
         /**
-         * Returns the connection protocol type, e.g., tcp4, tcp6, tcp46, udp4, udp6, udp46
+         * Gets the foreign/remote address. For IPv4 addresses this is a 4-byte array. For IPv6 addresses this is a
+         * 16-byte array.
+         * <p>
+         * On Unix operating systems, this value may be truncated. IPv6 addresses ending in zeroes should be considered
+         * suspect.
          *
-         * @return The protocol type
+         * @return The foreign/remote address, or an empty array if unknown. An empty array will also result if
          */
-        public String getType() {
-            return type;
+        public byte[] getForeignAddress() {
+            return Arrays.copyOf(foreignAddress, foreignAddress.length);
+        }
+
+        /**
+         * Gets the foreign/remote port.
+         *
+         * @return The foreign/remote port, or 0 if unknown.
+         */
+        public int getForeignPort() {
+            return foreignPort;
         }
 
         /**
@@ -700,25 +713,21 @@ public interface InternetProtocolStats {
         }
 
         /**
-         * Gets the foreign/remote address. For IPv4 addresses this is a 4-byte array. For IPv6 addresses this is a
-         * 16-byte array.
-         * <p>
-         * On Unix operating systems, this value may be truncated. IPv6 addresses ending in zeroes should be considered
-         * suspect.
+         * Gets the id of the process which holds this connection.
          *
-         * @return The foreign/remote address, or an empty array if unknown. An empty array will also result if
+         * @return The process id of the process which holds this connection if known, -1 otherwise.
          */
-        public byte[] getForeignAddress() {
-            return Arrays.copyOf(foreignAddress, foreignAddress.length);
+        public int getowningProcessId() {
+            return owningProcessId;
         }
 
         /**
-         * Gets the foreign/remote port.
+         * Gets the size of the receive queue. Not available on Windows.
          *
-         * @return The foreign/remote port, or 0 if unknown.
+         * @return The size of the receive queue, or 0 if unknown.
          */
-        public int getForeignPort() {
-            return foreignPort;
+        public int getReceiveQueue() {
+            return receiveQueue;
         }
 
         /**
@@ -741,21 +750,12 @@ public interface InternetProtocolStats {
         }
 
         /**
-         * Gets the size of the receive queue. Not available on Windows.
+         * Returns the connection protocol type, e.g., tcp4, tcp6, tcp46, udp4, udp6, udp46
          *
-         * @return The size of the receive queue, or 0 if unknown.
+         * @return The protocol type
          */
-        public int getReceiveQueue() {
-            return receiveQueue;
-        }
-
-        /**
-         * Gets the id of the process which holds this connection.
-         *
-         * @return The process id of the process which holds this connection if known, -1 otherwise.
-         */
-        public int getowningProcessId() {
-            return owningProcessId;
+        public String getType() {
+            return type;
         }
 
         /**

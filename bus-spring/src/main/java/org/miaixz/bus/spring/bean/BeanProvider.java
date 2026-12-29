@@ -46,6 +46,16 @@ public class BeanProvider {
     }
 
     /**
+     * Returns whether the context contains the named Bean.
+     *
+     * @param name Bean name
+     * @return {@code true} when the Bean is available
+     */
+    public boolean containsBean(String name) {
+        return this.context.get().containsBean(name);
+    }
+
+    /**
      * Returns a named Bean with its required type.
      *
      * @param <T>  required Bean type
@@ -105,17 +115,6 @@ public class BeanProvider {
     }
 
     /**
-     * Returns all Beans of a type keyed by Bean name.
-     *
-     * @param <T>  required Bean type
-     * @param type required Bean class
-     * @return immutable map of names to matching Beans
-     */
-    public <T> Map<String, T> getBeansOfType(Class<T> type) {
-        return Map.copyOf(this.context.get().getBeansOfType(type));
-    }
-
-    /**
      * Returns all Bean names assignable to a type.
      *
      * @param type required Bean class
@@ -136,13 +135,14 @@ public class BeanProvider {
     }
 
     /**
-     * Returns whether the context contains the named Bean.
+     * Returns all Beans of a type keyed by Bean name.
      *
-     * @param name Bean name
-     * @return {@code true} when the Bean is available
+     * @param <T>  required Bean type
+     * @param type required Bean class
+     * @return immutable map of names to matching Beans
      */
-    public boolean containsBean(String name) {
-        return this.context.get().containsBean(name);
+    public <T> Map<String, T> getBeansOfType(Class<T> type) {
+        return Map.copyOf(this.context.get().getBeansOfType(type));
     }
 
 }

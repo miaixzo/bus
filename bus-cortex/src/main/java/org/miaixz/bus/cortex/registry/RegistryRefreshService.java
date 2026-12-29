@@ -67,17 +67,22 @@ public class RegistryRefreshService {
     }
 
     /**
-     * Refreshes one entry or route projection from durable state.
+     * Evicts one entry from cache without touching durable state.
      *
      * @param scope refresh scope
-     * @return refreshed entry or {@code null}
      */
-    public Assets refresh(Vector scope) {
+    public void evict(Vector scope) {
         Vector criteria = RegistryScopeMapping.copyScope(scope);
-        if (criteria.getType() == null) {
-            return firstAcrossTypes(criteria, this::refreshSingle);
+        if (StringKit.isEmpty(criteria.getId())) {
+            return;
         }
-        return refreshSingle(criteria);
+        if (criteria.getType() == null) {
+            for (Type type : supportedTypes()) {
+                registry(type).evict(criteria.getTenant_id(), criteria.getId());
+            }
+            return;
+        }
+        registry(RegistryIdentity.type(criteria.getType())).evict(criteria.getTenant_id(), criteria.getId());
     }
 
     /**
@@ -98,35 +103,46 @@ public class RegistryRefreshService {
     }
 
     /**
-     * Evicts one entry from cache without touching durable state.
+     * Refreshes one entry or route projection from durable state.
      *
      * @param scope refresh scope
+     * @return refreshed entry or {@code null}
      */
-    public void evict(Vector scope) {
+    public Assets refresh(Vector scope) {
         Vector criteria = RegistryScopeMapping.copyScope(scope);
-        if (StringKit.isEmpty(criteria.getId())) {
-            return;
-        }
         if (criteria.getType() == null) {
-            for (Type type : supportedTypes()) {
-                registry(type).evict(criteria.getTenant_id(), criteria.getId());
-            }
-            return;
+            return firstAcrossTypes(criteria, this::refreshSingle);
         }
-        registry(RegistryIdentity.type(criteria.getType())).evict(criteria.getTenant_id(), criteria.getId());
+        return refreshSingle(criteria);
     }
 
     /**
-     * Applies one type override to the supplied refresh scope.
+     * Resolves the first non-null result produced while scanning all supported types.
      *
-     * @param scope base refresh scope
-     * @param type  target type
-     * @return type-specific refresh scope
+     * @param criteria base criteria
+     * @param <T>      resolved value type
+     * @param resolver type-specific resolver
+     * @return first non-null result or {@code null}
      */
-    private Vector typeScope(Vector scope, Type type) {
-        Vector criteria = RegistryScopeMapping.copyScope(scope);
-        criteria.setType(type.key());
-        return criteria;
+    private <T> T firstAcrossTypes(Vector criteria, FunctionX<Vector, T> resolver) {
+        for (Type type : supportedTypes()) {
+            T resolved = resolver.apply(typeScope(criteria, type));
+            if (resolved != null) {
+                return resolved;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Rebuilds one type-specific registry snapshot and converts it to a mutable list.
+     *
+     * @param criteria rebuild criteria
+     * @return rebuilt registry snapshot
+     */
+    private List<Assets> rebuildSingle(Vector criteria) {
+        List<? extends Assets> entries = registry(RegistryIdentity.type(criteria.getType())).rebuild(criteria);
+        return new ArrayList<>(entries);
     }
 
     /**
@@ -152,44 +168,6 @@ public class RegistryRefreshService {
     }
 
     /**
-     * Rebuilds one type-specific registry snapshot and converts it to a mutable list.
-     *
-     * @param criteria rebuild criteria
-     * @return rebuilt registry snapshot
-     */
-    private List<Assets> rebuildSingle(Vector criteria) {
-        List<? extends Assets> entries = registry(RegistryIdentity.type(criteria.getType())).rebuild(criteria);
-        return new ArrayList<>(entries);
-    }
-
-    /**
-     * Returns all registry types currently supported by this service.
-     *
-     * @return supported type list
-     */
-    private List<Type> supportedTypes() {
-        return List.of(Type.API, Type.MCP, Type.PROMPT);
-    }
-
-    /**
-     * Resolves the first non-null result produced while scanning all supported types.
-     *
-     * @param criteria base criteria
-     * @param <T>      resolved value type
-     * @param resolver type-specific resolver
-     * @return first non-null result or {@code null}
-     */
-    private <T> T firstAcrossTypes(Vector criteria, FunctionX<Vector, T> resolver) {
-        for (Type type : supportedTypes()) {
-            T resolved = resolver.apply(typeScope(criteria, type));
-            if (resolved != null) {
-                return resolved;
-            }
-        }
-        return null;
-    }
-
-    /**
      * Resolves the concrete registry implementation for the requested type.
      *
      * @param type target registry type
@@ -204,6 +182,28 @@ public class RegistryRefreshService {
             case PROMPT -> promptRegistry;
             default -> throw new IllegalArgumentException("Unsupported registry refresh type: " + effective);
         };
+    }
+
+    /**
+     * Returns all registry types currently supported by this service.
+     *
+     * @return supported type list
+     */
+    private List<Type> supportedTypes() {
+        return List.of(Type.API, Type.MCP, Type.PROMPT);
+    }
+
+    /**
+     * Applies one type override to the supplied refresh scope.
+     *
+     * @param scope base refresh scope
+     * @param type  target type
+     * @return type-specific refresh scope
+     */
+    private Vector typeScope(Vector scope, Type type) {
+        Vector criteria = RegistryScopeMapping.copyScope(scope);
+        criteria.setType(type.key());
+        return criteria;
     }
 
 }

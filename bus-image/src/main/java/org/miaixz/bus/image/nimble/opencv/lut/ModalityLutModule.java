@@ -132,6 +132,90 @@ public class ModalityLutModule {
     }
 
     /**
+     * Adjusts this module once to compensate for low-order overlay bits, retaining its original rescale slope and
+     * intercept. Use {@link #withOverlayBitMask(int)} for modules shared between frames.
+     *
+     * @param shiftHighBit the number of low-order bits to discard, from 0 through 15
+     * @throws IllegalArgumentException if the shift is outside the supported 16-bit pixel range
+     */
+    public void adaptWithOverlayBitMask(int shiftHighBit) {
+        if (shiftHighBit < 0 || shiftHighBit > 15) {
+            throw new IllegalArgumentException("Overlay bit shift must be between 0 and 15");
+        }
+        if (overlayBitMaskApplied) {
+            return;
+        }
+        double rs = rescaleSlope.orElse(1.0);
+        if (rescaleSlope.isEmpty()) {
+            // Set valid modality LUT values
+            if (rescaleIntercept.isEmpty()) {
+                rescaleIntercept = OptionalDouble.of(0.0);
+            }
+            if (rescaleType.isEmpty()) {
+                rescaleType = Optional.of("US");
+            }
+        }
+        // Divide pixel value by (2 ^ rightBit) => remove right bits
+        rs /= 1 << shiftHighBit;
+        this.rescaleSlope = OptionalDouble.of(rs);
+        overlayBitMaskApplied = true;
+    }
+
+    /**
+     * Gets the lut.
+     *
+     * @return the lut.
+     */
+    public Optional<LookupTableCV> getLut() {
+        return lut;
+    }
+
+    /**
+     * Gets the lut explanation.
+     *
+     * @return the lut explanation.
+     */
+    public Optional<String> getLutExplanation() {
+        return lutExplanation;
+    }
+
+    /**
+     * Gets the lut type.
+     *
+     * @return the lut type.
+     */
+    public Optional<String> getLutType() {
+        return lutType;
+    }
+
+    /**
+     * Gets the rescale intercept.
+     *
+     * @return the rescale intercept.
+     */
+    public OptionalDouble getRescaleIntercept() {
+        return rescaleIntercept;
+    }
+
+    /**
+     * Gets the rescale slope.
+     *
+     * @return the rescale slope.
+     */
+    public OptionalDouble getRescaleSlope() {
+        return rescaleSlope;
+    }
+
+    /**
+     * Gets the rescale type.
+     *
+     * @return the rescale type.
+     */
+    public Optional<String> getRescaleType() {
+        return rescaleType;
+    }
+
+    /**
      * Gets a reset identity instance.
      *
      * @return the reset instance.
@@ -150,6 +234,57 @@ public class ModalityLutModule {
      */
     public static ModalityLutModule getResetInstance(Double rescaleSlope, Double rescaleIntercept, String rescaleType) {
         return new ModalityLutModule(rescaleSlope, rescaleIntercept, rescaleType);
+    }
+
+    /**
+     * Determines whether this module is a reset identity instance.
+     *
+     * @return true if this module is reset; otherwise false.
+     */
+    public boolean isReset() {
+        return reset;
+    }
+
+    /**
+     * Returns a frame-local module whose slope compensates for low-order overlay bits. An already adapted module is
+     * returned unchanged; the original module is otherwise left untouched.
+     *
+     * @param shiftHighBit the number of low-order bits to discard, from 0 through 15
+     * @return the adapted module, sharing the original LUT references
+     * @throws IllegalArgumentException if the shift is outside the supported 16-bit pixel range
+     */
+    public ModalityLutModule withOverlayBitMask(int shiftHighBit) {
+        if (overlayBitMaskApplied) {
+            return this;
+        }
+        ModalityLutModule adapted = new ModalityLutModule(this);
+        adapted.adaptWithOverlayBitMask(shiftHighBit);
+        return adapted;
+    }
+
+    /**
+     * Applies the mlut.
+     *
+     * @param dcm      the dcm.
+     * @param modality the modality.
+     * @param dcmLut   the dcm lut.
+     */
+    private void applyMLUT(Attributes dcm, String modality, Attributes dcmLut) {
+        boolean canApplyMLUT = true;
+
+        // See http://dicom.nema.org/medical/dicom/current/output/html/part04.html#figure_N.2-1 and
+        // http://dicom.nema.org/medical/dicom/current/output/html/part03.html#sect_C.8.7.1.1.2
+        if ("XA".equals(modality) || "XRF".equals(modality)) {
+            String pixRel = dcm.getString(Tag.PixelIntensityRelationship);
+            if (("LOG".equalsIgnoreCase(pixRel) || "DISP".equalsIgnoreCase(pixRel))) {
+                canApplyMLUT = false;
+            }
+        }
+        if (canApplyMLUT) {
+            this.lutType = Optional.ofNullable(dcmLut.getString(Tag.ModalityLUTType));
+            this.lutExplanation = Optional.ofNullable(dcmLut.getString(Tag.LUTExplanation));
+            this.lut = RGBImageVoiLut.createLut(dcmLut);
+        }
     }
 
     /**
@@ -185,31 +320,6 @@ public class ModalityLutModule {
     }
 
     /**
-     * Applies the mlut.
-     *
-     * @param dcm      the dcm.
-     * @param modality the modality.
-     * @param dcmLut   the dcm lut.
-     */
-    private void applyMLUT(Attributes dcm, String modality, Attributes dcmLut) {
-        boolean canApplyMLUT = true;
-
-        // See http://dicom.nema.org/medical/dicom/current/output/html/part04.html#figure_N.2-1 and
-        // http://dicom.nema.org/medical/dicom/current/output/html/part03.html#sect_C.8.7.1.1.2
-        if ("XA".equals(modality) || "XRF".equals(modality)) {
-            String pixRel = dcm.getString(Tag.PixelIntensityRelationship);
-            if (("LOG".equalsIgnoreCase(pixRel) || "DISP".equalsIgnoreCase(pixRel))) {
-                canApplyMLUT = false;
-            }
-        }
-        if (canApplyMLUT) {
-            this.lutType = Optional.ofNullable(dcmLut.getString(Tag.ModalityLUTType));
-            this.lutExplanation = Optional.ofNullable(dcmLut.getString(Tag.LUTExplanation));
-            this.lut = RGBImageVoiLut.createLut(dcmLut);
-        }
-    }
-
-    /**
      * Executes the log modality lut consistency operation.
      */
     private void logModalityLutConsistency() {
@@ -235,116 +345,6 @@ public class ModalityLutModule {
                 Logger.trace(false, "Image", "Modality Rescale Slope is required if Rescale Intercept is present.");
             }
         }
-    }
-
-    /**
-     * Gets the rescale slope.
-     *
-     * @return the rescale slope.
-     */
-    public OptionalDouble getRescaleSlope() {
-        return rescaleSlope;
-    }
-
-    /**
-     * Gets the rescale intercept.
-     *
-     * @return the rescale intercept.
-     */
-    public OptionalDouble getRescaleIntercept() {
-        return rescaleIntercept;
-    }
-
-    /**
-     * Gets the rescale type.
-     *
-     * @return the rescale type.
-     */
-    public Optional<String> getRescaleType() {
-        return rescaleType;
-    }
-
-    /**
-     * Gets the lut type.
-     *
-     * @return the lut type.
-     */
-    public Optional<String> getLutType() {
-        return lutType;
-    }
-
-    /**
-     * Gets the lut explanation.
-     *
-     * @return the lut explanation.
-     */
-    public Optional<String> getLutExplanation() {
-        return lutExplanation;
-    }
-
-    /**
-     * Gets the lut.
-     *
-     * @return the lut.
-     */
-    public Optional<LookupTableCV> getLut() {
-        return lut;
-    }
-
-    /**
-     * Determines whether this module is a reset identity instance.
-     *
-     * @return true if this module is reset; otherwise false.
-     */
-    public boolean isReset() {
-        return reset;
-    }
-
-    /**
-     * Returns a frame-local module whose slope compensates for low-order overlay bits. An already adapted module is
-     * returned unchanged; the original module is otherwise left untouched.
-     *
-     * @param shiftHighBit the number of low-order bits to discard, from 0 through 15
-     * @return the adapted module, sharing the original LUT references
-     * @throws IllegalArgumentException if the shift is outside the supported 16-bit pixel range
-     */
-    public ModalityLutModule withOverlayBitMask(int shiftHighBit) {
-        if (overlayBitMaskApplied) {
-            return this;
-        }
-        ModalityLutModule adapted = new ModalityLutModule(this);
-        adapted.adaptWithOverlayBitMask(shiftHighBit);
-        return adapted;
-    }
-
-    /**
-     * Adjusts this module once to compensate for low-order overlay bits, retaining its original rescale slope and
-     * intercept. Use {@link #withOverlayBitMask(int)} for modules shared between frames.
-     *
-     * @param shiftHighBit the number of low-order bits to discard, from 0 through 15
-     * @throws IllegalArgumentException if the shift is outside the supported 16-bit pixel range
-     */
-    public void adaptWithOverlayBitMask(int shiftHighBit) {
-        if (shiftHighBit < 0 || shiftHighBit > 15) {
-            throw new IllegalArgumentException("Overlay bit shift must be between 0 and 15");
-        }
-        if (overlayBitMaskApplied) {
-            return;
-        }
-        double rs = rescaleSlope.orElse(1.0);
-        if (rescaleSlope.isEmpty()) {
-            // Set valid modality LUT values
-            if (rescaleIntercept.isEmpty()) {
-                rescaleIntercept = OptionalDouble.of(0.0);
-            }
-            if (rescaleType.isEmpty()) {
-                rescaleType = Optional.of("US");
-            }
-        }
-        // Divide pixel value by (2 ^ rightBit) => remove right bits
-        rs /= 1 << shiftHighBit;
-        this.rescaleSlope = OptionalDouble.of(rs);
-        overlayBitMaskApplied = true;
     }
 
 }

@@ -70,6 +70,29 @@ public class H2 extends AbstractDialect {
     }
 
     /**
+     * Builds paginated SQL using standard {@code LIMIT/OFFSET} syntax.
+     *
+     * @param originalSql the original SQL statement
+     * @param pageable    the requested pagination information
+     * @return the paginated SQL statement
+     */
+    @Override
+    public String buildPaginationSql(String originalSql, Pageable pageable) {
+        return buildPaginatedSql(originalSql, pageable);
+    }
+
+    /**
+     * Creates an H2 schema if it does not already exist.
+     *
+     * @param schema physical destination schema
+     * @return native schema creation SQL
+     */
+    @Override
+    public String createSchema(String schema) {
+        return CREATE_SCHEMA_IF_ABSENT + Symbol.SPACE + quotePhysicalIdentifier(schema, schemaQuote());
+    }
+
+    /**
      * Returns the UPSERT family used by H2 in this framework.
      *
      * @return {@link Behavior#MERGE_INTO_KEY}
@@ -80,13 +103,16 @@ public class H2 extends AbstractDialect {
     }
 
     /**
-     * Returns the database behavior set advertised by this dialect.
+     * Builds the H2 DDL used to change a column nullable constraint.
      *
-     * @return the supported behavior set
+     * @param table        the mapper table metadata
+     * @param column       the mapper column metadata
+     * @param actualColumn the column metadata currently present in the database
+     * @return the generated nullable modification SQL
      */
     @Override
-    public EnumSet<Behavior> types() {
-        return schemaTypes(getUpsertType());
+    public String modifyColumnNullable(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
+        return alterColumnNullable(table, column);
     }
 
     /**
@@ -119,6 +145,40 @@ public class H2 extends AbstractDialect {
     }
 
     /**
+     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
+     *
+     * @param column the mapper column metadata
+     * @return the SQL type descriptor for the column
+     */
+    @Override
+    public SqlTypeDescriptor resolveType(ColumnMeta column) {
+        return commonType(column, "INTEGER", "TIMESTAMP", "TIMESTAMP WITH TIME ZONE", "BLOB", "CLOB", "DECIMAL");
+    }
+
+    /**
+     * Restores a named check constraint from a single catalogue definition in this dialect.
+     *
+     * @param table      physical table receiving the check
+     * @param name       actual constraint name
+     * @param definition complete CHECK clause from the database catalogue
+     * @return native DDL for the named constraint
+     */
+    @Override
+    public String restoreCheck(TableMeta table, String name, String definition) {
+        return standardRestoreCheck(table, name, definition);
+    }
+
+    /**
+     * Returns the database behavior set advertised by this dialect.
+     *
+     * @return the supported behavior set
+     */
+    @Override
+    public EnumSet<Behavior> types() {
+        return schemaTypes(getUpsertType());
+    }
+
+    /**
      * Checks H2's schema-wide index namespace before DDL.
      *
      * @param connection active H2 connection
@@ -136,51 +196,6 @@ public class H2 extends AbstractDialect {
     }
 
     /**
-     * Reports the native column default removal supported by this dialect.
-     *
-     * @return true when an ALTER COLUMN DROP DEFAULT statement can be generated
-     */
-    @Override
-    protected boolean supportsStandardColumnDefault() {
-        return true;
-    }
-
-    /**
-     * Restores a named check constraint from a single catalogue definition in this dialect.
-     *
-     * @param table      physical table receiving the check
-     * @param name       actual constraint name
-     * @param definition complete CHECK clause from the database catalogue
-     * @return native DDL for the named constraint
-     */
-    @Override
-    public String restoreCheck(TableMeta table, String name, String definition) {
-        return standardRestoreCheck(table, name, definition);
-    }
-
-    /**
-     * Creates an H2 schema if it does not already exist.
-     *
-     * @param schema physical destination schema
-     * @return native schema creation SQL
-     */
-    @Override
-    public String createSchema(String schema) {
-        return CREATE_SCHEMA_IF_ABSENT + Symbol.SPACE + quotePhysicalIdentifier(schema, schemaQuote());
-    }
-
-    /**
-     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
-     *
-     * @param column the mapper column metadata
-     * @return the SQL type descriptor for the column
-     */
-    @Override
-    public SqlTypeDescriptor resolveType(ColumnMeta column) {
-        return commonType(column, "INTEGER", "TIMESTAMP", "TIMESTAMP WITH TIME ZONE", "BLOB", "CLOB", "DECIMAL");
-    }
-
-    /**
      * Builds the dialect-specific DDL used to replace or modify a column definition.
      *
      * @param table  the mapper table metadata
@@ -193,28 +208,13 @@ public class H2 extends AbstractDialect {
     }
 
     /**
-     * Builds the H2 DDL used to change a column nullable constraint.
+     * Reports the native column default removal supported by this dialect.
      *
-     * @param table        the mapper table metadata
-     * @param column       the mapper column metadata
-     * @param actualColumn the column metadata currently present in the database
-     * @return the generated nullable modification SQL
+     * @return true when an ALTER COLUMN DROP DEFAULT statement can be generated
      */
     @Override
-    public String modifyColumnNullable(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
-        return alterColumnNullable(table, column);
-    }
-
-    /**
-     * Builds paginated SQL using standard {@code LIMIT/OFFSET} syntax.
-     *
-     * @param originalSql the original SQL statement
-     * @param pageable    the requested pagination information
-     * @return the paginated SQL statement
-     */
-    @Override
-    public String buildPaginationSql(String originalSql, Pageable pageable) {
-        return buildPaginatedSql(originalSql, pageable);
+    protected boolean supportsStandardColumnDefault() {
+        return true;
     }
 
 }

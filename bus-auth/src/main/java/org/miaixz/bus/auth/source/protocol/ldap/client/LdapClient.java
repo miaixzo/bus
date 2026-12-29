@@ -131,15 +131,14 @@ public class LdapClient implements AutoCloseable {
     }
 
     /**
-     * Creates a safe operational failure without exception text or secret details.
-     *
-     * @param error       existing Bus error code
-     * @param description fixed non-sensitive failure description
-     * @param <T>         absent success type
-     * @return failed operation outcome
+     * Permanently closes this client and its current exclusive socket session.
      */
-    private static <T> Outcome<T> failed(final Errors error, final String description) {
-        return Outcome.failed(new Outcome.Failure(error, description, new JsonValue.ObjectValue(Map.of())));
+    @Override
+    public void close() {
+        synchronized (lifecycleLock) {
+            closed = true;
+            closeSession();
+        }
     }
 
     /**
@@ -203,41 +202,30 @@ public class LdapClient implements AutoCloseable {
     }
 
     /**
-     * Permanently closes this client and its current exclusive socket session.
+     * Closes and clears the current exclusive socket session without changing permanent client state.
      */
-    @Override
-    public void close() {
+    private void closeSession() {
         synchronized (lifecycleLock) {
-            closed = true;
-            closeSession();
+            final FabricX.Socket current = session;
+            session = null;
+            if (current != null) {
+                current.close();
+            }
         }
     }
 
     /**
-     * Adds one operation to the exclusive serialized connection tail.
+     * Exchanges one request for exactly one response with the same message identifier.
      *
-     * @param context   immutable invocation context validated before scheduling
-     * @param timeout   shared operation timeout validated before scheduling
-     * @param operation blocking operation executed on the caller-owned executor
-     * @param <T>       operation success type
-     * @return serialized asynchronous closed Outcome
+     * @param operation standard request protocol operation
+     * @param timeout   shared operation timeout
+     * @return matching complete response message
      */
-    private <T> CompletionStage<Outcome<T>> serial(
-            final Context context,
-            final Timeout timeout,
-            final SupplierX<Outcome<T>> operation) {
-        Assert.notNull(context, "LDAP client invocation context must not be null");
-        Assert.notNull(timeout, "LDAP client timeout must not be null");
-        Assert.notNull(operation, "LDAP client operation must not be null");
-        synchronized (lifecycleLock) {
-            if (closed) {
-                return CompletableFuture.completedFuture(failed(ErrorCode._503, "LDAP client connection is closed."));
-            }
-            final CompletableFuture<Outcome<T>> result = tail.handle((ignored, previousFailure) -> null)
-                    .thenApplyAsync(ignored -> execute(operation, timeout), executor);
-            tail = result.handle((ignored, failure) -> null);
-            return result;
-        }
+    private LdapMessage exchange(final LdapMessage.ProtocolOp operation, final Timeout timeout) {
+        final FabricX.Socket current = requireSession(timeout);
+        final int messageId = messageId();
+        send(current, new LdapMessage(messageId, operation, List.of()), timeout);
+        return receive(current, messageId, timeout);
     }
 
     /**
@@ -268,43 +256,43 @@ public class LdapClient implements AutoCloseable {
     }
 
     /**
-     * Exchanges one request for exactly one response with the same message identifier.
+     * Creates a safe operational failure without exception text or secret details.
      *
-     * @param operation standard request protocol operation
-     * @param timeout   shared operation timeout
-     * @return matching complete response message
+     * @param error       existing Bus error code
+     * @param description fixed non-sensitive failure description
+     * @param <T>         absent success type
+     * @return failed operation outcome
      */
-    private LdapMessage exchange(final LdapMessage.ProtocolOp operation, final Timeout timeout) {
-        final FabricX.Socket current = requireSession(timeout);
-        final int messageId = messageId();
-        send(current, new LdapMessage(messageId, operation, List.of()), timeout);
-        return receive(current, messageId, timeout);
+    private static <T> Outcome<T> failed(final Errors error, final String description) {
+        return Outcome.failed(new Outcome.Failure(error, description, new JsonValue.ObjectValue(Map.of())));
     }
 
     /**
-     * Executes Search and stops only after a single final SearchResultDone.
+     * Allocates one positive LDAP message identifier and wraps safely after the signed integer maximum.
      *
-     * @param request standard Search request
-     * @param timeout shared operation timeout
-     * @return immutable ordered LDAP Search response messages
+     * @return next positive message identifier
      */
-    private List<LdapMessage> searchNow(final SearchRequest request, final Timeout timeout) {
-        final FabricX.Socket current = requireSession(timeout);
-        final int messageId = messageId();
-        send(current, new LdapMessage(messageId, request, List.of()), timeout);
-        final List<LdapMessage> responses = new ArrayList<>();
-        while (true) {
-            final LdapMessage response = receive(current, messageId, timeout);
-            if (!(response.protocolOp() instanceof SearchResultEntry)
-                    && !(response.protocolOp() instanceof SearchResultReference)
-                    && !(response.protocolOp() instanceof SearchResultDone)) {
-                throw new ProtocolException("LDAP Search received an invalid response operation");
-            }
-            responses.add(response);
-            if (response.protocolOp() instanceof SearchResultDone) {
-                return List.copyOf(responses);
-            }
+    private int messageId() {
+        return nextMessageId.getAndUpdate(current -> current == Integer.MAX_VALUE ? 1 : current + 1);
+    }
+
+    /**
+     * Receives and decodes one complete response with the expected message identifier and no unsupported controls.
+     *
+     * @param current           open socket session
+     * @param expectedMessageId request message identifier
+     * @param timeout           shared operation timeout
+     * @return matching complete response message
+     */
+    private LdapMessage receive(final FabricX.Socket current, final int expectedMessageId, final Timeout timeout) {
+        final LdapMessage response = decoder.decode(current.receive(options.maximumMessageBytes(), timeout));
+        if (response.messageId() != expectedMessageId) {
+            throw new ProtocolException("LDAP response messageID does not match the outstanding request");
         }
+        if (!response.controls().isEmpty()) {
+            throw new ProtocolException("LDAP Source received unsupported response Controls");
+        }
+        return response;
     }
 
     /**
@@ -335,6 +323,70 @@ public class LdapClient implements AutoCloseable {
     }
 
     /**
+     * Executes Search and stops only after a single final SearchResultDone.
+     *
+     * @param request standard Search request
+     * @param timeout shared operation timeout
+     * @return immutable ordered LDAP Search response messages
+     */
+    private List<LdapMessage> searchNow(final SearchRequest request, final Timeout timeout) {
+        final FabricX.Socket current = requireSession(timeout);
+        final int messageId = messageId();
+        send(current, new LdapMessage(messageId, request, List.of()), timeout);
+        final List<LdapMessage> responses = new ArrayList<>();
+        while (true) {
+            final LdapMessage response = receive(current, messageId, timeout);
+            if (!(response.protocolOp() instanceof SearchResultEntry)
+                    && !(response.protocolOp() instanceof SearchResultReference)
+                    && !(response.protocolOp() instanceof SearchResultDone)) {
+                throw new ProtocolException("LDAP Search received an invalid response operation");
+            }
+            responses.add(response);
+            if (response.protocolOp() instanceof SearchResultDone) {
+                return List.copyOf(responses);
+            }
+        }
+    }
+
+    /**
+     * Encodes and sends one complete LDAPMessage.
+     *
+     * @param current open socket session
+     * @param message complete request message
+     * @param timeout shared operation timeout
+     */
+    private void send(final FabricX.Socket current, final LdapMessage message, final Timeout timeout) {
+        current.send(encoder.encode(message), timeout);
+    }
+
+    /**
+     * Adds one operation to the exclusive serialized connection tail.
+     *
+     * @param context   immutable invocation context validated before scheduling
+     * @param timeout   shared operation timeout validated before scheduling
+     * @param operation blocking operation executed on the caller-owned executor
+     * @param <T>       operation success type
+     * @return serialized asynchronous closed Outcome
+     */
+    private <T> CompletionStage<Outcome<T>> serial(
+            final Context context,
+            final Timeout timeout,
+            final SupplierX<Outcome<T>> operation) {
+        Assert.notNull(context, "LDAP client invocation context must not be null");
+        Assert.notNull(timeout, "LDAP client timeout must not be null");
+        Assert.notNull(operation, "LDAP client operation must not be null");
+        synchronized (lifecycleLock) {
+            if (closed) {
+                return CompletableFuture.completedFuture(failed(ErrorCode._503, "LDAP client connection is closed."));
+            }
+            final CompletableFuture<Outcome<T>> result = tail.handle((ignored, previousFailure) -> null)
+                    .thenApplyAsync(ignored -> execute(operation, timeout), executor);
+            tail = result.handle((ignored, failure) -> null);
+            return result;
+        }
+    }
+
+    /**
      * Performs the standard StartTLS extended exchange and upgrades the same Fabric session.
      *
      * @param current open plaintext TCP session
@@ -352,58 +404,6 @@ public class LdapClient implements AutoCloseable {
             throw new ProtocolException("LDAP StartTLS did not return a successful ExtendedResponse");
         }
         current.upgradeTls(timeout);
-    }
-
-    /**
-     * Encodes and sends one complete LDAPMessage.
-     *
-     * @param current open socket session
-     * @param message complete request message
-     * @param timeout shared operation timeout
-     */
-    private void send(final FabricX.Socket current, final LdapMessage message, final Timeout timeout) {
-        current.send(encoder.encode(message), timeout);
-    }
-
-    /**
-     * Receives and decodes one complete response with the expected message identifier and no unsupported controls.
-     *
-     * @param current           open socket session
-     * @param expectedMessageId request message identifier
-     * @param timeout           shared operation timeout
-     * @return matching complete response message
-     */
-    private LdapMessage receive(final FabricX.Socket current, final int expectedMessageId, final Timeout timeout) {
-        final LdapMessage response = decoder.decode(current.receive(options.maximumMessageBytes(), timeout));
-        if (response.messageId() != expectedMessageId) {
-            throw new ProtocolException("LDAP response messageID does not match the outstanding request");
-        }
-        if (!response.controls().isEmpty()) {
-            throw new ProtocolException("LDAP Source received unsupported response Controls");
-        }
-        return response;
-    }
-
-    /**
-     * Allocates one positive LDAP message identifier and wraps safely after the signed integer maximum.
-     *
-     * @return next positive message identifier
-     */
-    private int messageId() {
-        return nextMessageId.getAndUpdate(current -> current == Integer.MAX_VALUE ? 1 : current + 1);
-    }
-
-    /**
-     * Closes and clears the current exclusive socket session without changing permanent client state.
-     */
-    private void closeSession() {
-        synchronized (lifecycleLock) {
-            final FabricX.Socket current = session;
-            session = null;
-            if (current != null) {
-                current.close();
-            }
-        }
     }
 
 }

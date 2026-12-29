@@ -107,6 +107,75 @@ public class UdpChannel implements Lifecycle, AutoCloseable {
     }
 
     /**
+     * Returns whether this channel remains active.
+     *
+     * @return {@code true} while the lifecycle and datagram channel remain active
+     */
+    @Override
+    public boolean active() {
+        return Lifecycle.super.active() && channel.isOpen();
+    }
+
+    /**
+     * Closes this channel.
+     */
+    @Override
+    public void close() {
+        if (scope.state().terminal()) {
+            return;
+        }
+        RuntimeException failure = null;
+        try {
+            channel.close();
+        } catch (final IOException e) {
+            failure = new SocketException("Unable to close UDP channel", e);
+        } finally {
+            buffers.close();
+            scope.close(this);
+        }
+        if (failure != null) {
+            throw failure;
+        }
+    }
+
+    /**
+     * Returns lifecycle state.
+     *
+     * @return state
+     */
+    @Override
+    public State state() {
+        return scope.state();
+    }
+
+    /**
+     * Returns the local address.
+     *
+     * @return local address
+     */
+    public Address local() {
+        return local;
+    }
+
+    /**
+     * Returns pending asynchronous send count.
+     *
+     * @return pending sends
+     */
+    public int pendingSends() {
+        return pendingSends.get();
+    }
+
+    /**
+     * Receives a datagram.
+     *
+     * @return datagram future
+     */
+    public CompletableFuture<Message> receive() {
+        return receiveDatagram().thenApply(datagram -> datagram == null ? null : datagram.message());
+    }
+
+    /**
      * Sends a datagram.
      *
      * @param source    source buffer
@@ -165,15 +234,6 @@ public class UdpChannel implements Lifecycle, AutoCloseable {
     }
 
     /**
-     * Receives a datagram.
-     *
-     * @return datagram future
-     */
-    public CompletableFuture<Message> receive() {
-        return receiveDatagram().thenApply(datagram -> datagram == null ? null : datagram.message());
-    }
-
-    /**
      * Receives a datagram together with the numeric peer supplied by the network channel.
      *
      * @return datagram future retaining the original numeric peer
@@ -211,86 +271,6 @@ public class UdpChannel implements Lifecycle, AutoCloseable {
     }
 
     /**
-     * Returns the local address.
-     *
-     * @return local address
-     */
-    public Address local() {
-        return local;
-    }
-
-    /**
-     * Returns whether this channel remains active.
-     *
-     * @return {@code true} while the lifecycle and datagram channel remain active
-     */
-    @Override
-    public boolean active() {
-        return Lifecycle.super.active() && channel.isOpen();
-    }
-
-    /**
-     * Returns lifecycle state.
-     *
-     * @return state
-     */
-    @Override
-    public State state() {
-        return scope.state();
-    }
-
-    /**
-     * Returns pending asynchronous send count.
-     *
-     * @return pending sends
-     */
-    public int pendingSends() {
-        return pendingSends.get();
-    }
-
-    /**
-     * Closes this channel.
-     */
-    @Override
-    public void close() {
-        if (scope.state().terminal()) {
-            return;
-        }
-        RuntimeException failure = null;
-        try {
-            channel.close();
-        } catch (final IOException e) {
-            failure = new SocketException("Unable to close UDP channel", e);
-        } finally {
-            buffers.close();
-            scope.close(this);
-        }
-        if (failure != null) {
-            throw failure;
-        }
-    }
-
-    /**
-     * Ensures this channel is open.
-     */
-    private void ensureOpened() {
-        if (!active()) {
-            throw new StatefulException("UDP channel is closed");
-        }
-    }
-
-    /**
-     * Releases one pending-send slot exactly once after completion, failure, or cancellation.
-     *
-     * @param released per-send guard
-     */
-    private void releasePending(final AtomicBoolean released) {
-        if (released.compareAndSet(false, true)) {
-            pendingSends.decrementAndGet();
-        }
-    }
-
-    /**
      * Runs one blocking datagram operation on the dispatcher's background executor.
      *
      * @param key      dispatch key
@@ -314,6 +294,26 @@ public class UdpChannel implements Lifecycle, AutoCloseable {
             }
         });
         return result;
+    }
+
+    /**
+     * Ensures this channel is open.
+     */
+    private void ensureOpened() {
+        if (!active()) {
+            throw new StatefulException("UDP channel is closed");
+        }
+    }
+
+    /**
+     * Releases one pending-send slot exactly once after completion, failure, or cancellation.
+     *
+     * @param released per-send guard
+     */
+    private void releasePending(final AtomicBoolean released) {
+        if (released.compareAndSet(false, true)) {
+            pendingSends.decrementAndGet();
+        }
     }
 
     /**

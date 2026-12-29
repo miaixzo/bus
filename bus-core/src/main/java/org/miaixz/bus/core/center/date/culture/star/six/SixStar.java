@@ -53,6 +53,16 @@ public class SixStar extends Samsara {
     }
 
     /**
+     * Gets the next {@code SixStar} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code SixStar} instance.
+     */
+    public SixStar next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
      * Creates a {@code SixStar} instance from its index.
      *
      * @param index The index of the Rokuyo day.
@@ -70,16 +80,6 @@ public class SixStar extends Samsara {
      */
     public static SixStar fromName(String name) {
         return new SixStar(name);
-    }
-
-    /**
-     * Gets the next {@code SixStar} in the cycle.
-     *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code SixStar} instance.
-     */
-    public SixStar next(int n) {
-        return fromIndex(nextIndex(n));
     }
 
 }

@@ -31,6 +31,25 @@ import org.miaixz.bus.fabric.observe.event.FabricEvent;
 public interface EventObserver {
 
     /**
+     * Combines this observer with a second observer using ordered, best-effort runtime-exception isolation.
+     *
+     * @param next non-null observer invoked after this observer
+     * @return ordered composite that attempts both observers for each valid event
+     * @throws ValidateException if {@code next} is {@code null}
+     */
+    default EventObserver and(final EventObserver next) {
+        return new ChainedEventObserver(this,
+                Assert.notNull(next, () -> new ValidateException("Next observer must not be null")));
+    }
+
+    /**
+     * Emits an event object.
+     *
+     * @param event lifecycle event delivered to this observer
+     */
+    void emit(FabricEvent event);
+
+    /**
      * Returns a no-operation observer.
      *
      * @return shared observer that ignores every event
@@ -53,25 +72,6 @@ public interface EventObserver {
             return observer;
         }
         return new SafeEventObserver(observer);
-    }
-
-    /**
-     * Emits an event object.
-     *
-     * @param event lifecycle event delivered to this observer
-     */
-    void emit(FabricEvent event);
-
-    /**
-     * Combines this observer with a second observer using ordered, best-effort runtime-exception isolation.
-     *
-     * @param next non-null observer invoked after this observer
-     * @return ordered composite that attempts both observers for each valid event
-     * @throws ValidateException if {@code next} is {@code null}
-     */
-    default EventObserver and(final EventObserver next) {
-        return new ChainedEventObserver(this,
-                Assert.notNull(next, () -> new ValidateException("Next observer must not be null")));
     }
 
 }

@@ -110,52 +110,6 @@ public final class ContextBindingFilter implements Filter {
     }
 
     /**
-     * Completes synchronous cleanup or registers cleanup for an active asynchronous lifecycle.
-     *
-     * @param request   current HTTP request
-     * @param completed whether the downstream chain returned normally
-     */
-    private static void finishDispatch(HttpServletRequest request, boolean completed) {
-        if (request.isAsyncStarted()) {
-            registerAsyncListener(request);
-            return;
-        }
-        DispatcherType type = request.getDispatcherType();
-        if (type == DispatcherType.ERROR || completed) {
-            cleanup(request);
-        }
-    }
-
-    /**
-     * Registers exactly one listener to retain state across and clean state after asynchronous dispatches.
-     *
-     * @param request request with an active asynchronous context
-     */
-    private static void registerAsyncListener(HttpServletRequest request) {
-        if (request.getAttribute(ASYNC_LISTENER_ATTRIBUTE) != null) {
-            return;
-        }
-        ContextAsyncListener listener = new ContextAsyncListener();
-        request.setAttribute(ASYNC_LISTENER_ATTRIBUTE, listener);
-        try {
-            request.getAsyncContext().addListener(listener);
-        } catch (IllegalStateException ignored) {
-            cleanup(request);
-        }
-    }
-
-    /**
-     * Removes context-lifecycle attributes from a completed request.
-     *
-     * @param request request whose context lifecycle has completed
-     */
-    private static void cleanup(ServletRequest request) {
-        request.removeAttribute(STATE_ATTRIBUTE);
-        request.removeAttribute(ASYNC_LISTENER_ATTRIBUTE);
-        ServletRequestAccessor.clearFormAccess(request);
-    }
-
-    /**
      * Resolves, installs, captures, and finally removes context state around one Servlet dispatch.
      *
      * @param request  incoming Servlet request
@@ -213,6 +167,52 @@ public final class ContextBindingFilter implements Filter {
     }
 
     /**
+     * Removes context-lifecycle attributes from a completed request.
+     *
+     * @param request request whose context lifecycle has completed
+     */
+    private static void cleanup(ServletRequest request) {
+        request.removeAttribute(STATE_ATTRIBUTE);
+        request.removeAttribute(ASYNC_LISTENER_ATTRIBUTE);
+        ServletRequestAccessor.clearFormAccess(request);
+    }
+
+    /**
+     * Completes synchronous cleanup or registers cleanup for an active asynchronous lifecycle.
+     *
+     * @param request   current HTTP request
+     * @param completed whether the downstream chain returned normally
+     */
+    private static void finishDispatch(HttpServletRequest request, boolean completed) {
+        if (request.isAsyncStarted()) {
+            registerAsyncListener(request);
+            return;
+        }
+        DispatcherType type = request.getDispatcherType();
+        if (type == DispatcherType.ERROR || completed) {
+            cleanup(request);
+        }
+    }
+
+    /**
+     * Registers exactly one listener to retain state across and clean state after asynchronous dispatches.
+     *
+     * @param request request with an active asynchronous context
+     */
+    private static void registerAsyncListener(HttpServletRequest request) {
+        if (request.getAttribute(ASYNC_LISTENER_ATTRIBUTE) != null) {
+            return;
+        }
+        ContextAsyncListener listener = new ContextAsyncListener();
+        request.setAttribute(ASYNC_LISTENER_ATTRIBUTE, listener);
+        try {
+            request.getAsyncContext().addListener(listener);
+        } catch (IllegalStateException ignored) {
+            cleanup(request);
+        }
+    }
+
+    /**
      * Reuses a state from an earlier dispatch or resolves a new state for an initial request.
      *
      * @param request current HTTP request
@@ -265,15 +265,6 @@ public final class ContextBindingFilter implements Filter {
         }
 
         /**
-         * Retains the request snapshot for timeout handlers and any subsequent asynchronous or error dispatch.
-         *
-         * @param event asynchronous timeout event
-         */
-        @Override
-        public void onTimeout(AsyncEvent event) {
-        }
-
-        /**
          * Retains the request snapshot until error handling or asynchronous completion has finished.
          *
          * @param event asynchronous error event
@@ -294,6 +285,15 @@ public final class ContextBindingFilter implements Filter {
                 request.setAttribute(STATE_ATTRIBUTE, ContextBuilder.capture());
             }
             event.getAsyncContext().addListener(this);
+        }
+
+        /**
+         * Retains the request snapshot for timeout handlers and any subsequent asynchronous or error dispatch.
+         *
+         * @param event asynchronous timeout event
+         */
+        @Override
+        public void onTimeout(AsyncEvent event) {
         }
 
     }

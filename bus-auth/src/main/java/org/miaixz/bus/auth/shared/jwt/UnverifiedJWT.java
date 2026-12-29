@@ -67,24 +67,6 @@ public final class UnverifiedJWT {
     }
 
     /**
-     * Returns the untrusted protected JOSE Header.
-     *
-     * @return parsed Header
-     */
-    public JoseHeader header() {
-        return header;
-    }
-
-    /**
-     * Returns the untrusted Claims Set.
-     *
-     * @return parsed claims
-     */
-    public JwtClaims claims() {
-        return claims;
-    }
-
-    /**
      * Looks up one untrusted exact claim without coercion.
      *
      * @param name exact case-sensitive claim name
@@ -104,6 +86,34 @@ public final class UnverifiedJWT {
      */
     public <T> Optional<T> claim(final String name, final Class<T> type) {
         return claims.claim(name, type);
+    }
+
+    /**
+     * Returns the untrusted Claims Set.
+     *
+     * @return parsed claims
+     */
+    public JwtClaims claims() {
+        return claims;
+    }
+
+    /**
+     * Returns the untrusted protected JOSE Header.
+     *
+     * @return parsed Header
+     */
+    public JoseHeader header() {
+        return header;
+    }
+
+    /**
+     * Returns a redacted diagnostic representation that emphasizes the trust boundary.
+     *
+     * @return fixed non-sensitive description
+     */
+    @Override
+    public String toString() {
+        return "UnverifiedJWT[compact=[REDACTED]]";
     }
 
     /**
@@ -146,16 +156,6 @@ public final class UnverifiedJWT {
      */
     public JWT verify(final JwaAlgorithm expectedAlgorithm, final Key key) {
         return JWT.verify(compact, expectedAlgorithm, key);
-    }
-
-    /**
-     * Returns a redacted diagnostic representation that emphasizes the trust boundary.
-     *
-     * @return fixed non-sensitive description
-     */
-    @Override
-    public String toString() {
-        return "UnverifiedJWT[compact=[REDACTED]]";
     }
 
 }

@@ -152,17 +152,6 @@ public abstract class FabricX {
     }
 
     /**
-     * Returns whether headers request JSON body semantics.
-     *
-     * @param headers headers
-     * @return true when JSON
-     */
-    private static boolean json(final Map<String, ?> headers) {
-        final Object contentType = HttpX.firstHeader(headers, Http.Header.CONTENT_TYPE);
-        return contentType != null && MediaType.isJson(contentType.toString());
-    }
-
-    /**
      * Reports a failed request while propagating the original Fabric exception to the notification provider.
      *
      * @param request request using the original transport and response decoding
@@ -175,6 +164,17 @@ public abstract class FabricX {
         } catch (RuntimeException failure) {
             throw FAILURES.propagate(type, failure);
         }
+    }
+
+    /**
+     * Returns whether headers request JSON body semantics.
+     *
+     * @param headers headers
+     * @return true when JSON
+     */
+    private static boolean json(final Map<String, ?> headers) {
+        final Object contentType = HttpX.firstHeader(headers, Http.Header.CONTENT_TYPE);
+        return contentType != null && MediaType.isJson(contentType.toString());
     }
 
 }

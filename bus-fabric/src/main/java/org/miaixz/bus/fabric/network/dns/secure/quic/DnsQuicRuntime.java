@@ -57,6 +57,16 @@ public class DnsQuicRuntime {
     }
 
     /**
+     * Creates the fixed adapter-missing error used after dependency probing succeeds.
+     *
+     * @param endpoint endpoint or upstream label used in the error message
+     * @return validation exception describing the missing adapter
+     */
+    public static ValidateException adapterUnavailable(final String endpoint) {
+        return new ValidateException("DNS-over-QUIC " + endpoint + " requires the isolated bus-fabric DoQ adapter");
+    }
+
+    /**
      * Returns whether the optional QUIC runtime dependency is present.
      *
      * @return true when the Netty QUIC marker class can be loaded
@@ -81,16 +91,6 @@ public class DnsQuicRuntime {
             throw new ValidateException(
                     "DNS-over-QUIC " + endpoint + " requires optional dependency " + DEPENDENCY_COORDINATE);
         }
-    }
-
-    /**
-     * Creates the fixed adapter-missing error used after dependency probing succeeds.
-     *
-     * @param endpoint endpoint or upstream label used in the error message
-     * @return validation exception describing the missing adapter
-     */
-    public static ValidateException adapterUnavailable(final String endpoint) {
-        return new ValidateException("DNS-over-QUIC " + endpoint + " requires the isolated bus-fabric DoQ adapter");
     }
 
 }

@@ -253,110 +253,49 @@ public class AioChannel implements Conduit {
     }
 
     /**
-     * Wraps an already accepted native channel and captures its addresses.
-     *
-     * @param channel    accepted JDK channel
-     * @param dispatcher borrowed runtime dispatcher
-     * @param scope      lifecycle owning the accepted channel
-     * @param options    accepted socket options
-     * @return callback-enabled accepted channel
+     * Closes this channel.
      */
-    static AioChannel accepted(
-            final AsynchronousSocketChannel channel,
-            final Dispatcher dispatcher,
-            final LifecycleScope scope,
-            final SocketOptions options) {
-        final AioChannel accepted = new AioChannel(channel, dispatcher, options, true);
-        Assert.notNull(scope, () -> new ValidateException("AIO lifecycle scope must not be null")).own(accepted);
-        try {
-            accepted.local = channel.getLocalAddress();
-            accepted.remote = channel.getRemoteAddress();
-            return accepted;
-        } catch (final IOException e) {
-            accepted.closeAfterFailure();
-            throw new SocketException("Unable to read accepted AIO channel addresses", e);
-        }
-    }
-
-    /**
-     * Maps native asynchronous failures to the Fabric socket exception contract.
-     *
-     * @param message failure message
-     * @param cause   native failure
-     * @return mapped failure
-     */
-    private static RuntimeException socketFailure(final String message, final Throwable cause) {
-        return cause instanceof RuntimeException runtime ? runtime : new SocketException(message, cause);
-    }
-
-    /**
-     * Converts a long byte count to an int size accepted by JDK buffers.
-     *
-     * @param byteCount byte count
-     * @return int size
-     */
-    private static int toIntSize(final long byteCount) {
-        return (int) Math.min(byteCount, Integer.MAX_VALUE);
-    }
-
-    /**
-     * Connects this channel.
-     *
-     * @param address socket address
-     * @param timeout timeout policy
-     * @return connection future
-     */
-    public CompletableFuture<Void> connect(final SocketAddress address, final Timeout timeout) {
-        final SocketAddress checkedAddress = Assert
-                .notNull(address, () -> new ValidateException("Socket address must not be null"));
-        final Timeout checkedTimeout = Assert.notNull(timeout, () -> new ValidateException("Timeout must not be null"));
-        final Operation<Void> operation = new Operation<>("AIO connect failed", null);
-        if (!operation.active()) {
-            return operation.future();
-        }
-        try {
-            scheduleConnectTimeout(operation, checkedTimeout);
-            channel.connect(checkedAddress, operation, new CompletionHandler<>() {
-
-                /**
-                 * Completes the connection and captures both socket addresses.
-                 *
-                 * @param ignored   unused result
-                 * @param completed completed operation
-                 */
-                @Override
-                public void completed(final Void ignored, final Operation<Void> completed) {
-                    if (!completed.active()) {
-                        return;
+    @Override
+    public void close() {
+        if (closed.compareAndSet(false, true)) {
+            RuntimeException failure = null;
+            try {
+                channel.close();
+            } catch (final IOException e) {
+                failure = new SocketException("Unable to close AIO channel", e);
+            } finally {
+                synchronized (writes) {
+                    final SocketException closedFailure = new SocketException("AIO channel is closed");
+                    for (final WriteRequest request : writes) {
+                        if (request instanceof CallbackWriteRequest callback) {
+                            if (callback.terminate()) {
+                                callback.complete(null, closedFailure);
+                            }
+                        } else {
+                            request.future.completeExceptionally(closedFailure);
+                        }
                     }
-                    try {
-                        local = channel.getLocalAddress();
-                        remote = channel.getRemoteAddress();
-                        completed.complete(null);
-                    } catch (final IOException e) {
-                        completed.fail(new SocketException("Unable to read AIO channel addresses", e));
-                        closeAfterFailure();
-                    }
+                    writes.clear();
                 }
-
-                /**
-                 * Fails the connection attempt.
-                 *
-                 * @param cause     connection failure
-                 * @param completed completed operation
-                 */
-                @Override
-                public void failed(final Throwable cause, final Operation<Void> completed) {
-                    completed.fail(socketFailure("AIO connect failed", cause));
-                    closeAfterFailure();
+                final SocketException closedFailure = new SocketException("AIO channel is closed");
+                for (final Operation<?> operation : Set.copyOf(pending)) {
+                    operation.fail(closedFailure);
                 }
-
-            });
-        } catch (final RuntimeException e) {
-            operation.fail(socketFailure("AIO connect failed", e));
-            closeAfterFailure();
+                buffers.close();
+            }
+            if (failure != null) {
+                throw failure;
+            }
         }
-        return operation.future();
+    }
+
+    /**
+     * Returns whether the channel is open.
+     *
+     * @return true when open
+     */
+    public boolean opened() {
+        return !closed.get() && channel.isOpen();
     }
 
     /**
@@ -483,33 +422,6 @@ public class AioChannel implements Conduit {
     }
 
     /**
-     * Transfers one native callback read into the caller buffer and publishes its terminal outcome.
-     *
-     * @param count completed byte count, or {@code null} on failure
-     * @param cause terminal failure, or {@code null} on success
-     */
-    private void completeCallbackRead(final Integer count, final Throwable cause) {
-        final Buffer target = callbackReadTarget;
-        final BiConsumerX<? super Long, ? super Throwable> callback = callbackReadCompletion;
-        Throwable failure = cause;
-        if (failure == null && count == null) {
-            failure = new SocketException("AIO read completed without a byte count");
-        }
-        if (failure == null && count != null && count > Normal._0) {
-            try {
-                callbackReadBuffer.flip();
-                target.write(callbackReadBuffer);
-            } catch (final IOException | RuntimeException e) {
-                failure = e;
-            }
-        }
-        callbackReadTarget = null;
-        callbackReadCompletion = null;
-        callbackReadActive.set(false);
-        callback.accept(failure == null ? count.longValue() : null, failure);
-    }
-
-    /**
      * Writes bytes from a core.io buffer.
      *
      * @param source    source buffer
@@ -586,6 +498,66 @@ public class AioChannel implements Conduit {
     }
 
     /**
+     * Connects this channel.
+     *
+     * @param address socket address
+     * @param timeout timeout policy
+     * @return connection future
+     */
+    public CompletableFuture<Void> connect(final SocketAddress address, final Timeout timeout) {
+        final SocketAddress checkedAddress = Assert
+                .notNull(address, () -> new ValidateException("Socket address must not be null"));
+        final Timeout checkedTimeout = Assert.notNull(timeout, () -> new ValidateException("Timeout must not be null"));
+        final Operation<Void> operation = new Operation<>("AIO connect failed", null);
+        if (!operation.active()) {
+            return operation.future();
+        }
+        try {
+            scheduleConnectTimeout(operation, checkedTimeout);
+            channel.connect(checkedAddress, operation, new CompletionHandler<>() {
+
+                /**
+                 * Completes the connection and captures both socket addresses.
+                 *
+                 * @param ignored   unused result
+                 * @param completed completed operation
+                 */
+                @Override
+                public void completed(final Void ignored, final Operation<Void> completed) {
+                    if (!completed.active()) {
+                        return;
+                    }
+                    try {
+                        local = channel.getLocalAddress();
+                        remote = channel.getRemoteAddress();
+                        completed.complete(null);
+                    } catch (final IOException e) {
+                        completed.fail(new SocketException("Unable to read AIO channel addresses", e));
+                        closeAfterFailure();
+                    }
+                }
+
+                /**
+                 * Fails the connection attempt.
+                 *
+                 * @param cause     connection failure
+                 * @param completed completed operation
+                 */
+                @Override
+                public void failed(final Throwable cause, final Operation<Void> completed) {
+                    completed.fail(socketFailure("AIO connect failed", cause));
+                    closeAfterFailure();
+                }
+
+            });
+        } catch (final RuntimeException e) {
+            operation.fail(socketFailure("AIO connect failed", e));
+            closeAfterFailure();
+        }
+        return operation.future();
+    }
+
+    /**
      * Returns the local socket address.
      *
      * @return local address
@@ -604,49 +576,29 @@ public class AioChannel implements Conduit {
     }
 
     /**
-     * Closes this channel.
-     */
-    @Override
-    public void close() {
-        if (closed.compareAndSet(false, true)) {
-            RuntimeException failure = null;
-            try {
-                channel.close();
-            } catch (final IOException e) {
-                failure = new SocketException("Unable to close AIO channel", e);
-            } finally {
-                synchronized (writes) {
-                    final SocketException closedFailure = new SocketException("AIO channel is closed");
-                    for (final WriteRequest request : writes) {
-                        if (request instanceof CallbackWriteRequest callback) {
-                            if (callback.terminate()) {
-                                callback.complete(null, closedFailure);
-                            }
-                        } else {
-                            request.future.completeExceptionally(closedFailure);
-                        }
-                    }
-                    writes.clear();
-                }
-                final SocketException closedFailure = new SocketException("AIO channel is closed");
-                for (final Operation<?> operation : Set.copyOf(pending)) {
-                    operation.fail(closedFailure);
-                }
-                buffers.close();
-            }
-            if (failure != null) {
-                throw failure;
-            }
-        }
-    }
-
-    /**
-     * Returns whether the channel is open.
+     * Wraps an already accepted native channel and captures its addresses.
      *
-     * @return true when open
+     * @param channel    accepted JDK channel
+     * @param dispatcher borrowed runtime dispatcher
+     * @param scope      lifecycle owning the accepted channel
+     * @param options    accepted socket options
+     * @return callback-enabled accepted channel
      */
-    public boolean opened() {
-        return !closed.get() && channel.isOpen();
+    static AioChannel accepted(
+            final AsynchronousSocketChannel channel,
+            final Dispatcher dispatcher,
+            final LifecycleScope scope,
+            final SocketOptions options) {
+        final AioChannel accepted = new AioChannel(channel, dispatcher, options, true);
+        Assert.notNull(scope, () -> new ValidateException("AIO lifecycle scope must not be null")).own(accepted);
+        try {
+            accepted.local = channel.getLocalAddress();
+            accepted.remote = channel.getRemoteAddress();
+            return accepted;
+        } catch (final IOException e) {
+            accepted.closeAfterFailure();
+            throw new SocketException("Unable to read accepted AIO channel addresses", e);
+        }
     }
 
     /**
@@ -672,6 +624,152 @@ public class AioChannel implements Conduit {
     }
 
     /**
+     * Closes this channel after an operation failure without masking the original failure.
+     */
+    private void closeAfterFailure() {
+        try {
+            close();
+        } catch (final RuntimeException ignored) {
+            // The operation already carries the authoritative failure.
+        }
+    }
+
+    /**
+     * Transfers one native callback read into the caller buffer and publishes its terminal outcome.
+     *
+     * @param count completed byte count, or {@code null} on failure
+     * @param cause terminal failure, or {@code null} on success
+     */
+    private void completeCallbackRead(final Integer count, final Throwable cause) {
+        final Buffer target = callbackReadTarget;
+        final BiConsumerX<? super Long, ? super Throwable> callback = callbackReadCompletion;
+        Throwable failure = cause;
+        if (failure == null && count == null) {
+            failure = new SocketException("AIO read completed without a byte count");
+        }
+        if (failure == null && count != null && count > Normal._0) {
+            try {
+                callbackReadBuffer.flip();
+                target.write(callbackReadBuffer);
+            } catch (final IOException | RuntimeException e) {
+                failure = e;
+            }
+        }
+        callbackReadTarget = null;
+        callbackReadCompletion = null;
+        callbackReadActive.set(false);
+        callback.accept(failure == null ? count.longValue() : null, failure);
+    }
+
+    /**
+     * Processes one native callback write completion.
+     *
+     * @param queued active queued request
+     * @param count  completed byte count, or {@code null} on failure
+     * @param cause  terminal failure, or {@code null} on success
+     */
+    private void completeCallbackWrite(final WriteRequest queued, final Integer count, final Throwable cause) {
+        final CallbackWriteRequest request = (CallbackWriteRequest) queued;
+        if (request.terminal()) {
+            return;
+        }
+        if (cause != null) {
+            finishWrite(request, null, cause);
+            return;
+        }
+        if (count == null || count < Normal._0 || count > request.chunk) {
+            finishWrite(request, null, new SocketException("AIO write returned an invalid byte count"));
+            return;
+        }
+        if (count == Normal._0) {
+            final int stalled = request.zeroProgress + Normal._1;
+            if (stalled >= Normal._16) {
+                finishWrite(request, null, new SocketException("AIO write made no progress after 16 attempts"));
+            } else {
+                writeCallbackChunk(request, request.written, stalled);
+            }
+            return;
+        }
+        try {
+            request.source.skip(count);
+        } catch (final IOException e) {
+            finishWrite(request, null, new SocketException("AIO write failed", e));
+            return;
+        }
+        writeCallbackChunk(request, request.written + count, Normal._0);
+    }
+
+    /**
+     * Starts queued writes one at a time and absorbs synchronous callback recursion.
+     */
+    private void drainWrites() {
+        synchronized (writes) {
+            if (writeDraining) {
+                return;
+            }
+            writeDraining = true;
+        }
+        while (true) {
+            final WriteRequest request;
+            synchronized (writes) {
+                if (writeActive || (request = writes.peekFirst()) == null) {
+                    writeDraining = false;
+                    return;
+                }
+                writeActive = true;
+            }
+            if (!(request instanceof CallbackWriteRequest callback)) {
+                final Operation<Long> operation = new Operation<>("AIO write failed", null);
+                operation.future().whenComplete((value, cause) -> finishWrite(request, value, cause));
+                writeChunk(request.source, request.byteCount, Normal._0, Normal._0, operation);
+            } else {
+                writeCallbackChunk(callback, Normal._0, Normal._0);
+            }
+            synchronized (writes) {
+                if (writeActive) {
+                    writeDraining = false;
+                    return;
+                }
+            }
+        }
+    }
+
+    /**
+     * Completes one queued request and schedules the next drain.
+     *
+     * @param request completed queued write request
+     * @param value   completed byte count, or {@code null} on failure
+     * @param cause   terminal failure, or {@code null} on success
+     */
+    private void finishWrite(final WriteRequest request, final Long value, final Throwable cause) {
+        if (request instanceof CallbackWriteRequest callback && !callback.terminate()) {
+            return;
+        }
+        synchronized (writes) {
+            writes.removeFirstOccurrence(request);
+            writeActive = false;
+        }
+        if (request instanceof CallbackWriteRequest callback) {
+            callback.complete(value, cause);
+        } else if (cause == null) {
+            request.future.complete(value);
+        } else {
+            request.future.completeExceptionally(cause);
+        }
+        drainWrites();
+    }
+
+    /**
+     * Returns a bounded read capacity.
+     *
+     * @param byteCount requested byte count
+     * @return read capacity
+     */
+    private int readCapacity(final long byteCount) {
+        return toIntSize(Math.min(byteCount, options.readBufferSize()));
+    }
+
+    /**
      * Schedules the connect deadline without blocking a dispatcher worker.
      *
      * @param operation connect operation
@@ -689,6 +787,64 @@ public class AioChannel implements Conduit {
                     }
                 }));
         operation.deadline(deadline);
+    }
+
+    /**
+     * Maps native asynchronous failures to the Fabric socket exception contract.
+     *
+     * @param message failure message
+     * @param cause   native failure
+     * @return mapped failure
+     */
+    private static RuntimeException socketFailure(final String message, final Throwable cause) {
+        return cause instanceof RuntimeException runtime ? runtime : new SocketException(message, cause);
+    }
+
+    /**
+     * Converts a long byte count to an int size accepted by JDK buffers.
+     *
+     * @param byteCount byte count
+     * @return int size
+     */
+    private static int toIntSize(final long byteCount) {
+        return (int) Math.min(byteCount, Integer.MAX_VALUE);
+    }
+
+    /**
+     * Starts or continues one callback write chunk.
+     *
+     * @param request      active callback request
+     * @param written      bytes already accepted
+     * @param zeroProgress consecutive zero-progress completions
+     */
+    private void writeCallbackChunk(final CallbackWriteRequest request, final long written, final int zeroProgress) {
+        if (request.terminal()) {
+            return;
+        }
+        if (closed.get()) {
+            finishWrite(request, null, new SocketException("AIO channel is closed"));
+            return;
+        }
+        if (written == request.byteCount) {
+            finishWrite(request, request.byteCount, null);
+            return;
+        }
+        final int chunk = toIntSize(Math.min(request.byteCount - written, options.writeChunkSize()));
+        final ByteBuffer view;
+        try {
+            view = request.source.nioBuffer(chunk);
+        } catch (final RuntimeException e) {
+            finishWrite(request, null, socketFailure("AIO write failed", e));
+            return;
+        }
+        request.written = written;
+        request.zeroProgress = zeroProgress;
+        request.chunk = chunk;
+        try {
+            channel.write(view, request, callbackWriteHandler);
+        } catch (final RuntimeException e) {
+            finishWrite(request, null, socketFailure("AIO write failed", e));
+        }
     }
 
     /**
@@ -772,162 +928,6 @@ public class AioChannel implements Conduit {
         } catch (final RuntimeException e) {
             operation.fail(socketFailure("AIO write failed", e));
         }
-    }
-
-    /**
-     * Starts queued writes one at a time and absorbs synchronous callback recursion.
-     */
-    private void drainWrites() {
-        synchronized (writes) {
-            if (writeDraining) {
-                return;
-            }
-            writeDraining = true;
-        }
-        while (true) {
-            final WriteRequest request;
-            synchronized (writes) {
-                if (writeActive || (request = writes.peekFirst()) == null) {
-                    writeDraining = false;
-                    return;
-                }
-                writeActive = true;
-            }
-            if (!(request instanceof CallbackWriteRequest callback)) {
-                final Operation<Long> operation = new Operation<>("AIO write failed", null);
-                operation.future().whenComplete((value, cause) -> finishWrite(request, value, cause));
-                writeChunk(request.source, request.byteCount, Normal._0, Normal._0, operation);
-            } else {
-                writeCallbackChunk(callback, Normal._0, Normal._0);
-            }
-            synchronized (writes) {
-                if (writeActive) {
-                    writeDraining = false;
-                    return;
-                }
-            }
-        }
-    }
-
-    /**
-     * Completes one queued request and schedules the next drain.
-     *
-     * @param request completed queued write request
-     * @param value   completed byte count, or {@code null} on failure
-     * @param cause   terminal failure, or {@code null} on success
-     */
-    private void finishWrite(final WriteRequest request, final Long value, final Throwable cause) {
-        if (request instanceof CallbackWriteRequest callback && !callback.terminate()) {
-            return;
-        }
-        synchronized (writes) {
-            writes.removeFirstOccurrence(request);
-            writeActive = false;
-        }
-        if (request instanceof CallbackWriteRequest callback) {
-            callback.complete(value, cause);
-        } else if (cause == null) {
-            request.future.complete(value);
-        } else {
-            request.future.completeExceptionally(cause);
-        }
-        drainWrites();
-    }
-
-    /**
-     * Starts or continues one callback write chunk.
-     *
-     * @param request      active callback request
-     * @param written      bytes already accepted
-     * @param zeroProgress consecutive zero-progress completions
-     */
-    private void writeCallbackChunk(final CallbackWriteRequest request, final long written, final int zeroProgress) {
-        if (request.terminal()) {
-            return;
-        }
-        if (closed.get()) {
-            finishWrite(request, null, new SocketException("AIO channel is closed"));
-            return;
-        }
-        if (written == request.byteCount) {
-            finishWrite(request, request.byteCount, null);
-            return;
-        }
-        final int chunk = toIntSize(Math.min(request.byteCount - written, options.writeChunkSize()));
-        final ByteBuffer view;
-        try {
-            view = request.source.nioBuffer(chunk);
-        } catch (final RuntimeException e) {
-            finishWrite(request, null, socketFailure("AIO write failed", e));
-            return;
-        }
-        request.written = written;
-        request.zeroProgress = zeroProgress;
-        request.chunk = chunk;
-        try {
-            channel.write(view, request, callbackWriteHandler);
-        } catch (final RuntimeException e) {
-            finishWrite(request, null, socketFailure("AIO write failed", e));
-        }
-    }
-
-    /**
-     * Processes one native callback write completion.
-     *
-     * @param queued active queued request
-     * @param count  completed byte count, or {@code null} on failure
-     * @param cause  terminal failure, or {@code null} on success
-     */
-    private void completeCallbackWrite(final WriteRequest queued, final Integer count, final Throwable cause) {
-        final CallbackWriteRequest request = (CallbackWriteRequest) queued;
-        if (request.terminal()) {
-            return;
-        }
-        if (cause != null) {
-            finishWrite(request, null, cause);
-            return;
-        }
-        if (count == null || count < Normal._0 || count > request.chunk) {
-            finishWrite(request, null, new SocketException("AIO write returned an invalid byte count"));
-            return;
-        }
-        if (count == Normal._0) {
-            final int stalled = request.zeroProgress + Normal._1;
-            if (stalled >= Normal._16) {
-                finishWrite(request, null, new SocketException("AIO write made no progress after 16 attempts"));
-            } else {
-                writeCallbackChunk(request, request.written, stalled);
-            }
-            return;
-        }
-        try {
-            request.source.skip(count);
-        } catch (final IOException e) {
-            finishWrite(request, null, new SocketException("AIO write failed", e));
-            return;
-        }
-        writeCallbackChunk(request, request.written + count, Normal._0);
-    }
-
-    /**
-     * Closes this channel after an operation failure without masking the original failure.
-     */
-    private void closeAfterFailure() {
-        try {
-            close();
-        } catch (final RuntimeException ignored) {
-            // The operation already carries the authoritative failure.
-        }
-    }
-
-    /**
-     * Returns a bounded read capacity.
-     *
-     * @param byteCount requested byte count
-     * @return read capacity
-     */
-    private int readCapacity(final long byteCount) {
-        return toIntSize(Math.min(byteCount, options.readBufferSize()));
     }
 
     /**
@@ -1121,21 +1121,26 @@ public class AioChannel implements Conduit {
         }
 
         /**
-         * Returns the caller-visible future.
-         *
-         * @return operation future
-         */
-        private CompletableFuture<T> future() {
-            return future;
-        }
-
-        /**
          * Returns whether the operation may still touch native or leased state.
          *
          * @return true while active
          */
         private boolean active() {
             return !terminal.get();
+        }
+
+        /**
+         * Completes this operation once.
+         *
+         * @param value result value
+         * @return true when this call completed the operation
+         */
+        private boolean complete(final T value) {
+            if (!terminate()) {
+                return false;
+            }
+            future.complete(value);
+            return true;
         }
 
         /**
@@ -1154,20 +1159,6 @@ public class AioChannel implements Conduit {
         }
 
         /**
-         * Completes this operation once.
-         *
-         * @param value result value
-         * @return true when this call completed the operation
-         */
-        private boolean complete(final T value) {
-            if (!terminate()) {
-                return false;
-            }
-            future.complete(value);
-            return true;
-        }
-
-        /**
          * Fails this operation once.
          *
          * @param cause failure cause
@@ -1179,6 +1170,15 @@ public class AioChannel implements Conduit {
             }
             future.completeExceptionally(cause);
             return true;
+        }
+
+        /**
+         * Returns the caller-visible future.
+         *
+         * @return operation future
+         */
+        private CompletableFuture<T> future() {
+            return future;
         }
 
         /**

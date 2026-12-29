@@ -119,6 +119,83 @@ public enum Month {
     }
 
     /**
+     * Gets the display name of the month.
+     *
+     * @param style The style of the name (e.g., full, short).
+     * @return The display name.
+     */
+    public String getDisplayName(final TextStyle style) {
+        return getDisplayName(style, Locale.getDefault());
+    }
+
+    /**
+     * Gets the display name of the month with a specified locale.
+     *
+     * @param style  The style of the name (e.g., full, short).
+     * @param locale The {@link Locale} to use.
+     * @return The display name.
+     */
+    public String getDisplayName(final TextStyle style, final Locale locale) {
+        return toJdkMonth().getDisplayName(style, locale);
+    }
+
+    /**
+     * Gets the month value, which corresponds to {@link java.time.Month}. This value starts from 1, where 1 represents
+     * January.
+     *
+     * @return The month value, corresponding to {@link java.time.Month}, counted from 1.
+     * @throws IllegalArgumentException if {@link #UNDECIMBER} is used, as it is unsupported.
+     */
+    public int getIsoValue() {
+        Assert.isFalse(this == UNDECIMBER, "Unsupported Undecimber field");
+        return getValue() + 1;
+    }
+
+    /**
+     * Gets the last day of the specified month.
+     *
+     * @param month      The month, starting from 0 (0 for January).
+     * @param isLeapYear Whether it is a leap year. Leap year only affects February.
+     * @return The last day of the month, which can be 28, 29, 30, or 31.
+     */
+    public static int getLastDay(final int month, final boolean isLeapYear) {
+        final Month of = of(month);
+        Assert.notNull(of, "Invalid Month base 0: " + month);
+        return of.getLastDay(isLeapYear);
+    }
+
+    /**
+     * Gets the value of the last day of this month. Does not support {@link #UNDECIMBER}.
+     *
+     * @param isLeapYear True if it is a leap year, false otherwise.
+     * @return The value of the last day of this month.
+     */
+    public int getLastDay(final boolean isLeapYear) {
+        switch (this) {
+            case FEBRUARY:
+                return isLeapYear ? 29 : 28;
+
+            case APRIL:
+            case JUNE:
+            case SEPTEMBER:
+            case NOVEMBER:
+                return 30;
+
+            default:
+                return 31;
+        }
+    }
+
+    /**
+     * Gets the corresponding value in {@link Calendar}. This value starts from 0, where 0 represents January.
+     *
+     * @return The corresponding month value in {@link Calendar}, counted from 0.
+     */
+    public int getValue() {
+        return this.value;
+    }
+
+    /**
      * Converts a {@link Calendar} month int value to a {@link Month} enum object. Returns {@code null} if not found.
      *
      * @param calendarMonthIntValue The int value of the month in Calendar, starting from 0.
@@ -255,89 +332,12 @@ public enum Month {
     }
 
     /**
-     * Gets the last day of the specified month.
-     *
-     * @param month      The month, starting from 0 (0 for January).
-     * @param isLeapYear Whether it is a leap year. Leap year only affects February.
-     * @return The last day of the month, which can be 28, 29, 30, or 31.
-     */
-    public static int getLastDay(final int month, final boolean isLeapYear) {
-        final Month of = of(month);
-        Assert.notNull(of, "Invalid Month base 0: " + month);
-        return of.getLastDay(isLeapYear);
-    }
-
-    /**
-     * Gets the corresponding value in {@link Calendar}. This value starts from 0, where 0 represents January.
-     *
-     * @return The corresponding month value in {@link Calendar}, counted from 0.
-     */
-    public int getValue() {
-        return this.value;
-    }
-
-    /**
-     * Gets the month value, which corresponds to {@link java.time.Month}. This value starts from 1, where 1 represents
-     * January.
-     *
-     * @return The month value, corresponding to {@link java.time.Month}, counted from 1.
-     * @throws IllegalArgumentException if {@link #UNDECIMBER} is used, as it is unsupported.
-     */
-    public int getIsoValue() {
-        Assert.isFalse(this == UNDECIMBER, "Unsupported Undecimber field");
-        return getValue() + 1;
-    }
-
-    /**
-     * Gets the value of the last day of this month. Does not support {@link #UNDECIMBER}.
-     *
-     * @param isLeapYear True if it is a leap year, false otherwise.
-     * @return The value of the last day of this month.
-     */
-    public int getLastDay(final boolean isLeapYear) {
-        switch (this) {
-            case FEBRUARY:
-                return isLeapYear ? 29 : 28;
-
-            case APRIL:
-            case JUNE:
-            case SEPTEMBER:
-            case NOVEMBER:
-                return 30;
-
-            default:
-                return 31;
-        }
-    }
-
-    /**
      * Converts this {@link Month} enum to a {@link java.time.Month} object.
      *
      * @return The corresponding {@link java.time.Month} object.
      */
     public java.time.Month toJdkMonth() {
         return java.time.Month.of(getIsoValue());
-    }
-
-    /**
-     * Gets the display name of the month.
-     *
-     * @param style The style of the name (e.g., full, short).
-     * @return The display name.
-     */
-    public String getDisplayName(final TextStyle style) {
-        return getDisplayName(style, Locale.getDefault());
-    }
-
-    /**
-     * Gets the display name of the month with a specified locale.
-     *
-     * @param style  The style of the name (e.g., full, short).
-     * @param locale The {@link Locale} to use.
-     * @return The display name.
-     */
-    public String getDisplayName(final TextStyle style, final Locale locale) {
-        return toJdkMonth().getDisplayName(style, locale);
     }
 
 }

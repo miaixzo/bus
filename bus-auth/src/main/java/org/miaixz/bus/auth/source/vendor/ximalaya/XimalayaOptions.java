@@ -105,6 +105,28 @@ public record XimalayaOptions(Vendor.Id vendor, Vendor.Variant variant, String c
     }
 
     /**
+     * Returns a diagnostic representation without application, credential, callback, device, or package values.
+     *
+     * @return redacted immutable options summary
+     */
+    @Override
+    public String toString() {
+        return "XimalayaOptions[vendor=" + vendor + Builder.VARIANT + variant
+                + ", clientId=[REDACTED], credential=[REDACTED], redirectUri=[REDACTED], scopes=[]"
+                + ", deviceId=[REDACTED], clientOsType=" + clientOsType + ", packageId=[REDACTED]]";
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<XimalayaOptions> type() {
+        return XimalayaOptions.class;
+    }
+
+    /**
      * Requires one exact credential-free absolute HTTP(S) callback without fragment.
      *
      * @param redirectUri registered callback container
@@ -150,28 +172,6 @@ public record XimalayaOptions(Vendor.Id vendor, Vendor.Variant variant, String c
             }
         }
         return checked;
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<XimalayaOptions> type() {
-        return XimalayaOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic representation without application, credential, callback, device, or package values.
-     *
-     * @return redacted immutable options summary
-     */
-    @Override
-    public String toString() {
-        return "XimalayaOptions[vendor=" + vendor + Builder.VARIANT + variant
-                + ", clientId=[REDACTED], credential=[REDACTED], redirectUri=[REDACTED], scopes=[]"
-                + ", deviceId=[REDACTED], clientOsType=" + clientOsType + ", packageId=[REDACTED]]";
     }
 
 }

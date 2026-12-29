@@ -79,23 +79,23 @@ public class PptKit {
     }
 
     /**
-     * Gets the {@link PictureData.PictureType} enum for a given file name.
+     * Creates a PowerPoint reader from a file.
      *
-     * @param fileName The name of the file.
-     * @return The corresponding {@link PictureData.PictureType}. Defaults to {@link PictureData.PictureType#JPEG} if
-     *         the type is unknown.
+     * @param file The PPTX file to read.
+     * @return A new {@link PptReader} instance.
      */
-    public static PictureData.PictureType toPictureType(final String fileName) {
-        String extName = StringKit.toUpperCase(FileName.extName(fileName));
-        if ("JPG".equals(extName)) {
-            extName = "JPEG";
-        }
+    public static PptReader getReader(final File file) {
+        return new PptReader(file);
+    }
 
-        try {
-            return PictureData.PictureType.valueOf(extName);
-        } catch (final IllegalArgumentException e) {
-            return PictureData.PictureType.JPEG;
-        }
+    /**
+     * Creates a PowerPoint reader from an input stream.
+     *
+     * @param in The input stream of the PPTX file.
+     * @return A new {@link PptReader} instance.
+     */
+    public static PptReader getReader(final InputStream in) {
+        return new PptReader(in);
     }
 
     /**
@@ -118,23 +118,23 @@ public class PptKit {
     }
 
     /**
-     * Creates a PowerPoint reader from a file.
+     * Gets the {@link PictureData.PictureType} enum for a given file name.
      *
-     * @param file The PPTX file to read.
-     * @return A new {@link PptReader} instance.
+     * @param fileName The name of the file.
+     * @return The corresponding {@link PictureData.PictureType}. Defaults to {@link PictureData.PictureType#JPEG} if
+     *         the type is unknown.
      */
-    public static PptReader getReader(final File file) {
-        return new PptReader(file);
-    }
+    public static PictureData.PictureType toPictureType(final String fileName) {
+        String extName = StringKit.toUpperCase(FileName.extName(fileName));
+        if ("JPG".equals(extName)) {
+            extName = "JPEG";
+        }
 
-    /**
-     * Creates a PowerPoint reader from an input stream.
-     *
-     * @param in The input stream of the PPTX file.
-     * @return A new {@link PptReader} instance.
-     */
-    public static PptReader getReader(final InputStream in) {
-        return new PptReader(in);
+        try {
+            return PictureData.PictureType.valueOf(extName);
+        } catch (final IllegalArgumentException e) {
+            return PictureData.PictureType.JPEG;
+        }
     }
 
 }

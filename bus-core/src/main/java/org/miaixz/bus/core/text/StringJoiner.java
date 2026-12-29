@@ -141,105 +141,82 @@ public class StringJoiner implements Appendable, Serializable {
     }
 
     /**
-     * Creates a new {@code StringJoiner} with the same configuration as an existing one.
+     * Append method.
      *
-     * @param joiner The existing {@code StringJoiner}.
-     * @return A new {@code StringJoiner} with identical settings.
+     * @param csq The character sequence to append.
+     * @return the StringJoiner value
      */
-    public static StringJoiner of(final StringJoiner joiner) {
-        final StringJoiner joinerNew = new StringJoiner(joiner.delimiter, joiner.prefix, joiner.suffix);
-        joinerNew.wrapElement = joiner.wrapElement;
-        joinerNew.nullMode = joiner.nullMode;
-        joinerNew.emptyResult = joiner.emptyResult;
-        return joinerNew;
+    @Override
+    public StringJoiner append(final CharSequence csq) {
+        return append(csq, 0, StringKit.length(csq));
     }
 
     /**
-     * Creates a {@code StringJoiner} with a specified delimiter.
+     * Append method.
      *
-     * @param delimiter The delimiter.
-     * @return A new {@code StringJoiner}.
+     * @param csq          The character sequence from which a subsequence will be appended.
+     * @param startInclude inclusive first character index
+     * @param endExclude   exclusive final character index
+     * @return the StringJoiner value
      */
-    public static StringJoiner of(final CharSequence delimiter) {
-        return new StringJoiner(delimiter);
-    }
+    @Override
+    public StringJoiner append(CharSequence csq, final int startInclude, int endExclude) {
+        if (null == csq) {
+            switch (this.nullMode) {
+                case IGNORE:
+                    return this;
 
-    /**
-     * Creates a {@code StringJoiner} with a delimiter, prefix, and suffix.
-     *
-     * @param delimiter The delimiter.
-     * @param prefix    The prefix.
-     * @param suffix    The suffix.
-     * @return A new {@code StringJoiner}.
-     */
-    public static StringJoiner of(final CharSequence delimiter, final CharSequence prefix, final CharSequence suffix) {
-        return new StringJoiner(delimiter, prefix, suffix);
-    }
+                case TO_EMPTY:
+                    csq = Normal.EMPTY;
+                    break;
 
-    /**
-     * Sets the delimiter.
-     *
-     * @param delimiter The delimiter.
-     * @return this instance for chaining.
-     */
-    public StringJoiner setDelimiter(final CharSequence delimiter) {
-        this.delimiter = delimiter;
+                case NULL_STRING:
+                    csq = Normal.NULL;
+                    endExclude = Normal.NULL.length();
+                    break;
+            }
+        }
+        try {
+            final Appendable appendable = prepare();
+            if (wrapElement && StringKit.isNotEmpty(this.prefix)) {
+                appendable.append(prefix);
+            }
+            appendable.append(csq, startInclude, endExclude);
+            if (wrapElement && StringKit.isNotEmpty(this.suffix)) {
+                appendable.append(suffix);
+            }
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        }
         return this;
     }
 
     /**
-     * Sets the prefix.
+     * Append method.
      *
-     * @param prefix The prefix.
-     * @return this instance for chaining.
+     * @param c The character to append.
+     * @return the StringJoiner value
      */
-    public StringJoiner setPrefix(final CharSequence prefix) {
-        this.prefix = prefix;
-        return this;
+    @Override
+    public StringJoiner append(final char c) {
+        return append(String.valueOf(c));
     }
 
     /**
-     * Sets the suffix.
+     * Returns the string representation of this object.
      *
-     * @param suffix The suffix.
-     * @return this instance for chaining.
+     * @return the string representation
      */
-    public StringJoiner setSuffix(final CharSequence suffix) {
-        this.suffix = suffix;
-        return this;
-    }
-
-    /**
-     * Sets whether the prefix and suffix should wrap each element instead of the entire string.
-     *
-     * @param wrapElement {@code true} to wrap each element, {@code false} to wrap the whole string.
-     * @return this instance for chaining.
-     */
-    public StringJoiner setWrapElement(final boolean wrapElement) {
-        this.wrapElement = wrapElement;
-        return this;
-    }
-
-    /**
-     * Sets the handling strategy for null elements.
-     *
-     * @param nullMode The null handling mode.
-     * @return this instance for chaining.
-     */
-    public StringJoiner setNullMode(final NullMode nullMode) {
-        this.nullMode = nullMode;
-        return this;
-    }
-
-    /**
-     * Sets the default string to return if no elements are added.
-     *
-     * @param emptyResult The default string for an empty result.
-     * @return this instance for chaining.
-     */
-    public StringJoiner setEmptyResult(final String emptyResult) {
-        this.emptyResult = emptyResult;
-        return this;
+    @Override
+    public String toString() {
+        if (null == this.appendable) {
+            return emptyResult;
+        }
+        String result = this.appendable.toString();
+        if (!wrapElement && StringKit.isNotEmpty(this.suffix)) {
+            result += this.suffix;
+        }
+        return result;
     }
 
     /**
@@ -342,65 +319,14 @@ public class StringJoiner implements Appendable, Serializable {
     }
 
     /**
-     * Append method.
+     * Returns the current length of the joined string.
      *
-     * @param csq The character sequence to append.
-     * @return the StringJoiner value
+     * @return The length, or -1 if the result would be null.
      */
-    @Override
-    public StringJoiner append(final CharSequence csq) {
-        return append(csq, 0, StringKit.length(csq));
-    }
-
-    /**
-     * Append method.
-     *
-     * @param csq          The character sequence from which a subsequence will be appended.
-     * @param startInclude inclusive first character index
-     * @param endExclude   exclusive final character index
-     * @return the StringJoiner value
-     */
-    @Override
-    public StringJoiner append(CharSequence csq, final int startInclude, int endExclude) {
-        if (null == csq) {
-            switch (this.nullMode) {
-                case IGNORE:
-                    return this;
-
-                case TO_EMPTY:
-                    csq = Normal.EMPTY;
-                    break;
-
-                case NULL_STRING:
-                    csq = Normal.NULL;
-                    endExclude = Normal.NULL.length();
-                    break;
-            }
-        }
-        try {
-            final Appendable appendable = prepare();
-            if (wrapElement && StringKit.isNotEmpty(this.prefix)) {
-                appendable.append(prefix);
-            }
-            appendable.append(csq, startInclude, endExclude);
-            if (wrapElement && StringKit.isNotEmpty(this.suffix)) {
-                appendable.append(suffix);
-            }
-        } catch (final IOException e) {
-            throw new InternalException(e);
-        }
-        return this;
-    }
-
-    /**
-     * Append method.
-     *
-     * @param c The character to append.
-     * @return the StringJoiner value
-     */
-    @Override
-    public StringJoiner append(final char c) {
-        return append(String.valueOf(c));
+    public int length() {
+        return (this.appendable != null
+                ? this.appendable.toString().length() + (wrapElement ? 0 : StringKit.length(suffix))
+                : (this.emptyResult == null ? -1 : this.emptyResult.length()));
     }
 
     /**
@@ -426,31 +352,123 @@ public class StringJoiner implements Appendable, Serializable {
     }
 
     /**
-     * Returns the current length of the joined string.
+     * Creates a new {@code StringJoiner} with the same configuration as an existing one.
      *
-     * @return The length, or -1 if the result would be null.
+     * @param joiner The existing {@code StringJoiner}.
+     * @return A new {@code StringJoiner} with identical settings.
      */
-    public int length() {
-        return (this.appendable != null
-                ? this.appendable.toString().length() + (wrapElement ? 0 : StringKit.length(suffix))
-                : (this.emptyResult == null ? -1 : this.emptyResult.length()));
+    public static StringJoiner of(final StringJoiner joiner) {
+        final StringJoiner joinerNew = new StringJoiner(joiner.delimiter, joiner.prefix, joiner.suffix);
+        joinerNew.wrapElement = joiner.wrapElement;
+        joinerNew.nullMode = joiner.nullMode;
+        joinerNew.emptyResult = joiner.emptyResult;
+        return joinerNew;
     }
 
     /**
-     * Returns the string representation of this object.
+     * Creates a {@code StringJoiner} with a specified delimiter.
      *
-     * @return the string representation
+     * @param delimiter The delimiter.
+     * @return A new {@code StringJoiner}.
      */
-    @Override
-    public String toString() {
-        if (null == this.appendable) {
-            return emptyResult;
+    public static StringJoiner of(final CharSequence delimiter) {
+        return new StringJoiner(delimiter);
+    }
+
+    /**
+     * Creates a {@code StringJoiner} with a delimiter, prefix, and suffix.
+     *
+     * @param delimiter The delimiter.
+     * @param prefix    The prefix.
+     * @param suffix    The suffix.
+     * @return A new {@code StringJoiner}.
+     */
+    public static StringJoiner of(final CharSequence delimiter, final CharSequence prefix, final CharSequence suffix) {
+        return new StringJoiner(delimiter, prefix, suffix);
+    }
+
+    /**
+     * Sets the delimiter.
+     *
+     * @param delimiter The delimiter.
+     * @return this instance for chaining.
+     */
+    public StringJoiner setDelimiter(final CharSequence delimiter) {
+        this.delimiter = delimiter;
+        return this;
+    }
+
+    /**
+     * Sets the default string to return if no elements are added.
+     *
+     * @param emptyResult The default string for an empty result.
+     * @return this instance for chaining.
+     */
+    public StringJoiner setEmptyResult(final String emptyResult) {
+        this.emptyResult = emptyResult;
+        return this;
+    }
+
+    /**
+     * Sets the handling strategy for null elements.
+     *
+     * @param nullMode The null handling mode.
+     * @return this instance for chaining.
+     */
+    public StringJoiner setNullMode(final NullMode nullMode) {
+        this.nullMode = nullMode;
+        return this;
+    }
+
+    /**
+     * Sets the prefix.
+     *
+     * @param prefix The prefix.
+     * @return this instance for chaining.
+     */
+    public StringJoiner setPrefix(final CharSequence prefix) {
+        this.prefix = prefix;
+        return this;
+    }
+
+    /**
+     * Sets the suffix.
+     *
+     * @param suffix The suffix.
+     * @return this instance for chaining.
+     */
+    public StringJoiner setSuffix(final CharSequence suffix) {
+        this.suffix = suffix;
+        return this;
+    }
+
+    /**
+     * Sets whether the prefix and suffix should wrap each element instead of the entire string.
+     *
+     * @param wrapElement {@code true} to wrap each element, {@code false} to wrap the whole string.
+     * @return this instance for chaining.
+     */
+    public StringJoiner setWrapElement(final boolean wrapElement) {
+        this.wrapElement = wrapElement;
+        return this;
+    }
+
+    /**
+     * Checks if the provided {@link Appendable} already contains content.
+     *
+     * @param appendable The {@link Appendable} to check.
+     */
+    private void checkHasContent(final Appendable appendable) {
+        if (appendable instanceof CharSequence charSequence) {
+            if (!charSequence.isEmpty() && StringKit.endWith(charSequence, delimiter)) {
+                this.hasContent = true;
+            }
+        } else {
+            final String initStr = appendable.toString();
+            if (StringKit.isNotEmpty(initStr) && !StringKit.endWith(initStr, delimiter)) {
+                this.hasContent = true;
+            }
         }
-        String result = this.appendable.toString();
-        if (!wrapElement && StringKit.isNotEmpty(this.suffix)) {
-            result += this.suffix;
-        }
-        return result;
     }
 
     /**
@@ -475,24 +493,6 @@ public class StringJoiner implements Appendable, Serializable {
             this.hasContent = true;
         }
         return this.appendable;
-    }
-
-    /**
-     * Checks if the provided {@link Appendable} already contains content.
-     *
-     * @param appendable The {@link Appendable} to check.
-     */
-    private void checkHasContent(final Appendable appendable) {
-        if (appendable instanceof CharSequence charSequence) {
-            if (!charSequence.isEmpty() && StringKit.endWith(charSequence, delimiter)) {
-                this.hasContent = true;
-            }
-        } else {
-            final String initStr = appendable.toString();
-            if (StringKit.isNotEmpty(initStr) && !StringKit.endWith(initStr, delimiter)) {
-                this.hasContent = true;
-            }
-        }
     }
 
     /**

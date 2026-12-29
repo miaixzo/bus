@@ -51,14 +51,20 @@ public class DayOfMonthMatcher extends BoolArrayMatcher {
     }
 
     /**
-     * Gets the last day of the given month.
+     * Gets the minimum matching value for the given month. If 'L' is specified, this will return the actual last day of
+     * the given month.
      *
      * @param month      The month (1-based).
      * @param isLeapYear Whether it is a leap year.
-     * @return The last day of the month.
+     * @return The minimum matching value.
      */
-    private static int getLastDay(final int month, final boolean isLeapYear) {
-        return Month.getLastDay(month - 1, isLeapYear);
+    public int getMinValue(final int month, final boolean isLeapYear) {
+        final int minValue = super.getMinValue();
+        if (LAST_DAY == minValue) {
+            // If the user specified 'L', the minimum value is the actual last day of the month.
+            return getLastDay(month, isLeapYear);
+        }
+        return minValue;
     }
 
     /**
@@ -105,20 +111,14 @@ public class DayOfMonthMatcher extends BoolArrayMatcher {
     }
 
     /**
-     * Gets the minimum matching value for the given month. If 'L' is specified, this will return the actual last day of
-     * the given month.
+     * Gets the last day of the given month.
      *
      * @param month      The month (1-based).
      * @param isLeapYear Whether it is a leap year.
-     * @return The minimum matching value.
+     * @return The last day of the month.
      */
-    public int getMinValue(final int month, final boolean isLeapYear) {
-        final int minValue = super.getMinValue();
-        if (LAST_DAY == minValue) {
-            // If the user specified 'L', the minimum value is the actual last day of the month.
-            return getLastDay(month, isLeapYear);
-        }
-        return minValue;
+    private static int getLastDay(final int month, final boolean isLeapYear) {
+        return Month.getLastDay(month - 1, isLeapYear);
     }
 
     /**

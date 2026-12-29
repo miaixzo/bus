@@ -47,6 +47,16 @@ public record TlsHandshake(String protocol, String cipher, CertificateChain peer
     }
 
     /**
+     * Returns the negotiated cipher.
+     *
+     * @return cipher
+     */
+    @Override
+    public String cipher() {
+        return cipher;
+    }
+
+    /**
      * Creates handshake metadata.
      *
      * @param protocol protocol
@@ -59,26 +69,6 @@ public record TlsHandshake(String protocol, String cipher, CertificateChain peer
     }
 
     /**
-     * Returns the negotiated protocol.
-     *
-     * @return protocol
-     */
-    @Override
-    public String protocol() {
-        return protocol;
-    }
-
-    /**
-     * Returns the negotiated cipher.
-     *
-     * @return cipher
-     */
-    @Override
-    public String cipher() {
-        return cipher;
-    }
-
-    /**
      * Returns the peer certificate chain.
      *
      * @return peer chain
@@ -86,6 +76,16 @@ public record TlsHandshake(String protocol, String cipher, CertificateChain peer
     @Override
     public CertificateChain peer() {
         return peer;
+    }
+
+    /**
+     * Returns the negotiated protocol.
+     *
+     * @return protocol
+     */
+    @Override
+    public String protocol() {
+        return protocol;
     }
 
     /**

@@ -63,6 +63,27 @@ public class JsonHL7Configuration extends JsonConfigurationExtension {
     }
 
     /**
+     * Loads the device extension.
+     *
+     * @param device the device.
+     * @param reader the reader.
+     * @param config the config.
+     * @return true if the condition is met; otherwise false.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    @Override
+    public boolean loadDeviceExtension(Device device, JSONReader reader, ConfigurationDelegate config)
+            throws InternalException {
+        if (!reader.getString().equals("hl7Application"))
+            return false;
+
+        HL7DeviceExtension ext = new HL7DeviceExtension();
+        loadFrom(ext, reader, device, config);
+        device.addDeviceExtension(ext);
+        return true;
+    }
+
+    /**
      * Removes the hl7 configuration extension.
      *
      * @param ext the ext.
@@ -88,52 +109,6 @@ public class JsonHL7Configuration extends JsonConfigurationExtension {
         for (HL7Application hl7App : ext.getHL7Applications())
             writeTo(device, hl7App, writer);
 
-        writer.writeEnd();
-    }
-
-    /**
-     * Loads the device extension.
-     *
-     * @param device the device.
-     * @param reader the reader.
-     * @param config the config.
-     * @return true if the condition is met; otherwise false.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    @Override
-    public boolean loadDeviceExtension(Device device, JSONReader reader, ConfigurationDelegate config)
-            throws InternalException {
-        if (!reader.getString().equals("hl7Application"))
-            return false;
-
-        HL7DeviceExtension ext = new HL7DeviceExtension();
-        loadFrom(ext, reader, device, config);
-        device.addDeviceExtension(ext);
-        return true;
-    }
-
-    /**
-     * Writes the to.
-     *
-     * @param device the device.
-     * @param hl7App the hl7 app.
-     * @param writer the writer.
-     */
-    private void writeTo(Device device, HL7Application hl7App, JSONWriter writer) {
-        writer.writeStartObject();
-        writer.writeNotNullOrDef("hl7ApplicationName", hl7App.getApplicationName(), null);
-        writer.writeNotNull("dicomInstalled", hl7App.getInstalled());
-        writer.writeConnRefs(device.listConnections(), hl7App.getConnections());
-        writer.writeNotEmpty("hl7AcceptedSendingApplication", hl7App.getAcceptedSendingApplications());
-        writer.writeNotEmpty("hl7OtherApplicationName", hl7App.getOtherApplicationNames());
-        writer.writeNotEmpty("hl7AcceptedMessageType", hl7App.getAcceptedMessageTypes());
-        writer.writeNotNullOrDef("hl7DefaultCharacterSet", hl7App.getHL7DefaultCharacterSet(), "ASCII");
-        writer.writeNotNullOrDef("hl7SendingCharacterSet", hl7App.getHL7SendingCharacterSet(), "ASCII");
-        writer.writeNotEmpty("hl7OptionalMSHField", hl7App.getOptionalMSHFields());
-        writer.writeNotNullOrDef("dicomDescription", hl7App.getDescription(), null);
-        writer.writeNotEmpty("dicomApplicationCluster", hl7App.getApplicationClusters());
-        for (JsonHL7ConfigurationExtension ext : extensions)
-            ext.storeTo(hl7App, device, writer);
         writer.writeEnd();
     }
 
@@ -249,6 +224,31 @@ public class JsonHL7Configuration extends JsonConfigurationExtension {
             if (ext.loadHL7ApplicationExtension(device, hl7App, reader, config))
                 return true;
         return false;
+    }
+
+    /**
+     * Writes the to.
+     *
+     * @param device the device.
+     * @param hl7App the hl7 app.
+     * @param writer the writer.
+     */
+    private void writeTo(Device device, HL7Application hl7App, JSONWriter writer) {
+        writer.writeStartObject();
+        writer.writeNotNullOrDef("hl7ApplicationName", hl7App.getApplicationName(), null);
+        writer.writeNotNull("dicomInstalled", hl7App.getInstalled());
+        writer.writeConnRefs(device.listConnections(), hl7App.getConnections());
+        writer.writeNotEmpty("hl7AcceptedSendingApplication", hl7App.getAcceptedSendingApplications());
+        writer.writeNotEmpty("hl7OtherApplicationName", hl7App.getOtherApplicationNames());
+        writer.writeNotEmpty("hl7AcceptedMessageType", hl7App.getAcceptedMessageTypes());
+        writer.writeNotNullOrDef("hl7DefaultCharacterSet", hl7App.getHL7DefaultCharacterSet(), "ASCII");
+        writer.writeNotNullOrDef("hl7SendingCharacterSet", hl7App.getHL7SendingCharacterSet(), "ASCII");
+        writer.writeNotEmpty("hl7OptionalMSHField", hl7App.getOptionalMSHFields());
+        writer.writeNotNullOrDef("dicomDescription", hl7App.getDescription(), null);
+        writer.writeNotEmpty("dicomApplicationCluster", hl7App.getApplicationClusters());
+        for (JsonHL7ConfigurationExtension ext : extensions)
+            ext.storeTo(hl7App, device, writer);
+        writer.writeEnd();
     }
 
 }

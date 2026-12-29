@@ -75,15 +75,6 @@ final class AixGlobalMemory extends AbstractGlobalMemory {
     }
 
     /**
-     * Queries the perfstat.
-     *
-     * @return the query perfstat result
-     */
-    private static perfstat_memory_total_t queryPerfstat() {
-        return PerfstatMemory.queryMemoryTotal();
-    }
-
-    /**
      * Returns the available.
      *
      * @return the get available result
@@ -94,16 +85,6 @@ final class AixGlobalMemory extends AbstractGlobalMemory {
     }
 
     /**
-     * Returns the total.
-     *
-     * @return the get total result
-     */
-    @Override
-    public long getTotal() {
-        return perfstatMem.get().real_total * PAGESIZE;
-    }
-
-    /**
      * Returns the page size.
      *
      * @return the get page size result
@@ -111,16 +92,6 @@ final class AixGlobalMemory extends AbstractGlobalMemory {
     @Override
     public long getPageSize() {
         return PAGESIZE;
-    }
-
-    /**
-     * Returns the virtual memory.
-     *
-     * @return the get virtual memory result
-     */
-    @Override
-    public VirtualMemory getVirtualMemory() {
-        return vm.get();
     }
 
     /**
@@ -198,6 +169,26 @@ final class AixGlobalMemory extends AbstractGlobalMemory {
     }
 
     /**
+     * Returns the total.
+     *
+     * @return the get total result
+     */
+    @Override
+    public long getTotal() {
+        return perfstatMem.get().real_total * PAGESIZE;
+    }
+
+    /**
+     * Returns the virtual memory.
+     *
+     * @return the get virtual memory result
+     */
+    @Override
+    public VirtualMemory getVirtualMemory() {
+        return vm.get();
+    }
+
+    /**
      * Adds an installed DIMM after its record has been read.
      *
      * @param modules    the destination list
@@ -220,6 +211,15 @@ final class AixGlobalMemory extends AbstractGlobalMemory {
      */
     private VirtualMemory createVirtualMemory() {
         return new AixVirtualMemory(perfstatMem);
+    }
+
+    /**
+     * Queries the perfstat.
+     *
+     * @return the query perfstat result
+     */
+    private static perfstat_memory_total_t queryPerfstat() {
+        return PerfstatMemory.queryMemoryTotal();
     }
 
 }

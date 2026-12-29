@@ -137,6 +137,61 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
     }
 
     /**
+     * Performs a GET request.
+     *
+     * @param url     The request URL.
+     * @param formMap The request parameters.
+     * @return The result of the request.
+     */
+    public static String get(String url, Map<String, String> formMap) {
+        return FabricX.get(url, formMap);
+    }
+
+    /**
+     * Performs a GET request.
+     *
+     * @param url       The request URL.
+     * @param formMap   The request parameters.
+     * @param headerMap The request headers.
+     * @return The result of the request as a {@link Message}.
+     */
+    public static Message get(String url, Map<String, String> formMap, Map<String, String> headerMap) {
+        try {
+            FabricX.Response response = FabricX.get(url, formMap, headerMap);
+            String body = response.body();
+            Logger.info(
+                    false,
+                    "Pay",
+                    "Payment HTTP response assembled: method=GET, url={}, status={}, headerCount={}, responseBytes={}",
+                    url == null ? null : url.replaceFirst("\\?.*$", Normal.EMPTY),
+                    response.code(),
+                    response.headerCount(),
+                    body == null ? 0 : body.getBytes(Charset.UTF_8).length);
+            return Message.builder().body(body).status(response.code()).headers(response.headers()).build();
+        } catch (Exception e) {
+            FAILURES.failed(Errors.Type.DEPENDENCY_UNAVAILABLE, e);
+            Logger.error(
+                    false,
+                    "Pay",
+                    e,
+                    "Payment HTTP response read failed: method=GET, url={}, exception={}",
+                    url == null ? null : url.replaceFirst("\\?.*$", Normal.EMPTY),
+                    e.getClass().getSimpleName());
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * Performs a GET request.
+     *
+     * @param url The request URL.
+     * @return The result of the request.
+     */
+    public String get(String url) {
+        return FabricX.get(url);
+    }
+
+    /**
      * Gets all scopes marked as default from the {@link PayScope} array.
      *
      * @param scopes The array of scopes.
@@ -160,17 +215,6 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
             return null;
         }
         return Arrays.stream(scopes).map(PayScope::getScope).collect(Collectors.toList());
-    }
-
-    /**
-     * Performs a GET request.
-     *
-     * @param url     The request URL.
-     * @param formMap The request parameters.
-     * @return The result of the request.
-     */
-    public static String get(String url, Map<String, String> formMap) {
-        return FabricX.get(url, formMap);
     }
 
     /**
@@ -239,40 +283,6 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
                     "Pay",
                     e,
                     "Payment HTTP response read failed: method=POST, url={}, exception={}",
-                    url == null ? null : url.replaceFirst("\\?.*$", Normal.EMPTY),
-                    e.getClass().getSimpleName());
-            throw new RuntimeException(e);
-        }
-    }
-
-    /**
-     * Performs a GET request.
-     *
-     * @param url       The request URL.
-     * @param formMap   The request parameters.
-     * @param headerMap The request headers.
-     * @return The result of the request as a {@link Message}.
-     */
-    public static Message get(String url, Map<String, String> formMap, Map<String, String> headerMap) {
-        try {
-            FabricX.Response response = FabricX.get(url, formMap, headerMap);
-            String body = response.body();
-            Logger.info(
-                    false,
-                    "Pay",
-                    "Payment HTTP response assembled: method=GET, url={}, status={}, headerCount={}, responseBytes={}",
-                    url == null ? null : url.replaceFirst("\\?.*$", Normal.EMPTY),
-                    response.code(),
-                    response.headerCount(),
-                    body == null ? 0 : body.getBytes(Charset.UTF_8).length);
-            return Message.builder().body(body).status(response.code()).headers(response.headers()).build();
-        } catch (Exception e) {
-            FAILURES.failed(Errors.Type.DEPENDENCY_UNAVAILABLE, e);
-            Logger.error(
-                    false,
-                    "Pay",
-                    e,
-                    "Payment HTTP response read failed: method=GET, url={}, exception={}",
                     url == null ? null : url.replaceFirst("\\?.*$", Normal.EMPTY),
                     e.getClass().getSimpleName());
             throw new RuntimeException(e);
@@ -451,6 +461,17 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
     }
 
     /**
+     * Performs a POST request.
+     *
+     * @param url     The request URL.
+     * @param formMap The request parameters.
+     * @return The result of the request.
+     */
+    public String post(String url, Map<String, String> formMap) {
+        return FabricX.post(url, formMap);
+    }
+
+    /**
      * Performs a PUT request.
      *
      * @param url       The request URL.
@@ -461,6 +482,40 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
     public static Message put(String url, String data, Map<String, String> headerMap) {
         try {
             FabricX.Response response = FabricX.put(url, headerMap, data);
+            String body = response.body();
+            Logger.info(
+                    false,
+                    "Pay",
+                    "Payment HTTP response assembled: method=PUT, url={}, status={}, headerCount={}, responseBytes={}",
+                    url == null ? null : url.replaceFirst("\\?.*$", Normal.EMPTY),
+                    response.code(),
+                    response.headerCount(),
+                    body == null ? 0 : body.getBytes(Charset.UTF_8).length);
+            return Message.builder().body(body).status(response.code()).headers(response.headers()).build();
+        } catch (Exception e) {
+            FAILURES.failed(Errors.Type.OUTCOME_UNKNOWN, e);
+            Logger.error(
+                    false,
+                    "Pay",
+                    e,
+                    "Payment HTTP response read failed: method=PUT, url={}, exception={}",
+                    url == null ? null : url.replaceFirst("\\?.*$", Normal.EMPTY),
+                    e.getClass().getSimpleName());
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * Performs a PUT request.
+     *
+     * @param url       The request URL.
+     * @param formMap   The request parameters.
+     * @param headerMap The request headers.
+     * @return The result of the request as a {@link Message}.
+     */
+    public Message put(String url, Map<String, Object> formMap, Map<String, String> headerMap) {
+        try {
+            FabricX.Response response = FabricX.put(url, headerMap, formMap);
             String body = response.body();
             Logger.info(
                     false,
@@ -551,6 +606,30 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
     }
 
     /**
+     * Gets the scope information separated by a separator.
+     *
+     * @param separator     The separator between multiple scopes.
+     * @param encode        Whether to encode the scope.
+     * @param defaultScopes The default scopes to use when the client has not configured any.
+     * @return The formatted scope string.
+     */
+    protected String getScopes(String separator, boolean encode, List<String> defaultScopes) {
+        List<String> scopes = context.getScopes();
+        if (null == scopes || scopes.isEmpty()) {
+            if (null == defaultScopes || defaultScopes.isEmpty()) {
+                return Normal.EMPTY;
+            }
+            scopes = defaultScopes;
+        }
+        if (null == separator) {
+            // Default to space
+            separator = Symbol.SPACE;
+        }
+        String scope = String.join(separator, scopes);
+        return encode ? UrlEncoder.encodeAll(scope) : scope;
+    }
+
+    /**
      * Handles exceptions and returns a unified response.
      *
      * @param e The specific exception.
@@ -576,85 +655,6 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
                 code,
                 e == null ? null : e.getClass().getSimpleName());
         return Message.builder().code(code).desc(desc).build();
-    }
-
-    /**
-     * Gets the scope information separated by a separator.
-     *
-     * @param separator     The separator between multiple scopes.
-     * @param encode        Whether to encode the scope.
-     * @param defaultScopes The default scopes to use when the client has not configured any.
-     * @return The formatted scope string.
-     */
-    protected String getScopes(String separator, boolean encode, List<String> defaultScopes) {
-        List<String> scopes = context.getScopes();
-        if (null == scopes || scopes.isEmpty()) {
-            if (null == defaultScopes || defaultScopes.isEmpty()) {
-                return Normal.EMPTY;
-            }
-            scopes = defaultScopes;
-        }
-        if (null == separator) {
-            // Default to space
-            separator = Symbol.SPACE;
-        }
-        String scope = String.join(separator, scopes);
-        return encode ? UrlEncoder.encodeAll(scope) : scope;
-    }
-
-    /**
-     * Performs a GET request.
-     *
-     * @param url The request URL.
-     * @return The result of the request.
-     */
-    public String get(String url) {
-        return FabricX.get(url);
-    }
-
-    /**
-     * Performs a POST request.
-     *
-     * @param url     The request URL.
-     * @param formMap The request parameters.
-     * @return The result of the request.
-     */
-    public String post(String url, Map<String, String> formMap) {
-        return FabricX.post(url, formMap);
-    }
-
-    /**
-     * Performs a PUT request.
-     *
-     * @param url       The request URL.
-     * @param formMap   The request parameters.
-     * @param headerMap The request headers.
-     * @return The result of the request as a {@link Message}.
-     */
-    public Message put(String url, Map<String, Object> formMap, Map<String, String> headerMap) {
-        try {
-            FabricX.Response response = FabricX.put(url, headerMap, formMap);
-            String body = response.body();
-            Logger.info(
-                    false,
-                    "Pay",
-                    "Payment HTTP response assembled: method=PUT, url={}, status={}, headerCount={}, responseBytes={}",
-                    url == null ? null : url.replaceFirst("\\?.*$", Normal.EMPTY),
-                    response.code(),
-                    response.headerCount(),
-                    body == null ? 0 : body.getBytes(Charset.UTF_8).length);
-            return Message.builder().body(body).status(response.code()).headers(response.headers()).build();
-        } catch (Exception e) {
-            FAILURES.failed(Errors.Type.OUTCOME_UNKNOWN, e);
-            Logger.error(
-                    false,
-                    "Pay",
-                    e,
-                    "Payment HTTP response read failed: method=PUT, url={}, exception={}",
-                    url == null ? null : url.replaceFirst("\\?.*$", Normal.EMPTY),
-                    e.getClass().getSimpleName());
-            throw new RuntimeException(e);
-        }
     }
 
 }

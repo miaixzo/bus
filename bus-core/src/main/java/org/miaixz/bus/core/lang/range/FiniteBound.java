@@ -59,46 +59,6 @@ public class FiniteBound<T extends Comparable<? super T>> implements Bound<T> {
     }
 
     /**
-     * Retrieves the finite value of this boundary.
-     *
-     * @return the boundary value
-     */
-    @Override
-    public T getValue() {
-        return value;
-    }
-
-    /**
-     * Retrieves the type of this boundary.
-     *
-     * @return the {@link BoundType} of this boundary
-     */
-    @Override
-    public BoundType getType() {
-        return type;
-    }
-
-    /**
-     * Tests if the given value satisfies the condition defined by this boundary. For example, if this bound represents
-     * {@code x > t}, it returns {@code true} if the given value is greater than {@code t}.
-     *
-     * @param t the value to test, must not be {@code null}
-     * @return {@code true} if the value satisfies the boundary condition, {@code false} otherwise
-     * @throws NullPointerException if {@code t} is {@code null}
-     */
-    @Override
-    public boolean testing(final T t) {
-        final BoundType bt = this.getType();
-        final int compareValue = getValue().compareTo(t);
-        // If equal to the boundary value
-        if (compareValue == 0) {
-            return bt.isClose();
-        }
-        // Less than or greater than the boundary value
-        return compareValue > 0 ? bt.isUpperBound() : bt.isLowerBound();
-    }
-
-    /**
      * <p>
      * Compares the position of another boundary relative to this boundary on the coordinate axis. If the current
      * boundary is <em>t1</em> and the other boundary is <em>t2</em>, then:
@@ -143,29 +103,6 @@ public class FiniteBound<T extends Comparable<? super T>> implements Bound<T> {
     }
 
     /**
-     * Returns a new {@code Bound} instance that represents the negation of this bound. For example, if this bound is
-     * {@code x > t}, its negation would be {@code x <= t}.
-     *
-     * @return a new {@code Bound} instance representing the negation of this bound
-     */
-    @Override
-    public Bound<T> negate() {
-        return new FiniteBound<>(value, getType().negate());
-    }
-
-    /**
-     * Converts this single-sided finite bound into a {@link BoundedRange} instance. The resulting range will be
-     * unbounded on one side and bounded by this instance on the other.
-     *
-     * @return a {@link BoundedRange} representing this bound as part of a range
-     */
-    @Override
-    public BoundedRange<T> toRange() {
-        return getType().isLowerBound() ? new BoundedRange<>(this, Bound.noneUpperBound())
-                : new BoundedRange<>(Bound.noneLowerBound(), this);
-    }
-
-    /**
      * Indicates whether some other object is "equal to" this one. Two {@code FiniteBound} objects are considered equal
      * if they have the same value and {@link BoundType}.
      *
@@ -185,6 +122,26 @@ public class FiniteBound<T extends Comparable<? super T>> implements Bound<T> {
     }
 
     /**
+     * Retrieves the type of this boundary.
+     *
+     * @return the {@link BoundType} of this boundary
+     */
+    @Override
+    public BoundType getType() {
+        return type;
+    }
+
+    /**
+     * Retrieves the finite value of this boundary.
+     *
+     * @return the boundary value
+     */
+    @Override
+    public T getValue() {
+        return value;
+    }
+
+    /**
      * Returns a hash code value for the object.
      *
      * @return a hash code value for this object
@@ -192,6 +149,49 @@ public class FiniteBound<T extends Comparable<? super T>> implements Bound<T> {
     @Override
     public int hashCode() {
         return Objects.hash(value, type);
+    }
+
+    /**
+     * Returns a new {@code Bound} instance that represents the negation of this bound. For example, if this bound is
+     * {@code x > t}, its negation would be {@code x <= t}.
+     *
+     * @return a new {@code Bound} instance representing the negation of this bound
+     */
+    @Override
+    public Bound<T> negate() {
+        return new FiniteBound<>(value, getType().negate());
+    }
+
+    /**
+     * Tests if the given value satisfies the condition defined by this boundary. For example, if this bound represents
+     * {@code x > t}, it returns {@code true} if the given value is greater than {@code t}.
+     *
+     * @param t the value to test, must not be {@code null}
+     * @return {@code true} if the value satisfies the boundary condition, {@code false} otherwise
+     * @throws NullPointerException if {@code t} is {@code null}
+     */
+    @Override
+    public boolean testing(final T t) {
+        final BoundType bt = this.getType();
+        final int compareValue = getValue().compareTo(t);
+        // If equal to the boundary value
+        if (compareValue == 0) {
+            return bt.isClose();
+        }
+        // Less than or greater than the boundary value
+        return compareValue > 0 ? bt.isUpperBound() : bt.isLowerBound();
+    }
+
+    /**
+     * Converts this single-sided finite bound into a {@link BoundedRange} instance. The resulting range will be
+     * unbounded on one side and bounded by this instance on the other.
+     *
+     * @return a {@link BoundedRange} representing this bound as part of a range
+     */
+    @Override
+    public BoundedRange<T> toRange() {
+        return getType().isLowerBound() ? new BoundedRange<>(this, Bound.noneUpperBound())
+                : new BoundedRange<>(Bound.noneLowerBound(), this);
     }
 
     /**

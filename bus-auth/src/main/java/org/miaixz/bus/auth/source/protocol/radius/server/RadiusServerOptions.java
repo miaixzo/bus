@@ -65,16 +65,6 @@ public record RadiusServerOptions(Set<Protocol> versions, boolean eapSupported, 
     }
 
     /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<RadiusServerOptions> type() {
-        return RadiusServerOptions.class;
-    }
-
-    /**
      * Returns this already immutable RADIUS server configuration snapshot.
      *
      * @return this immutable options value
@@ -82,6 +72,16 @@ public record RadiusServerOptions(Set<Protocol> versions, boolean eapSupported, 
     @Override
     public RadiusServerOptions snapshot() {
         return this;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<RadiusServerOptions> type() {
+        return RadiusServerOptions.class;
     }
 
 }

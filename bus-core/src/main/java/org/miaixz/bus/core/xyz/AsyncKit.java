@@ -47,52 +47,6 @@ public class AsyncKit {
     }
 
     /**
-     * Waits for all tasks to complete, wrapping any exceptions.
-     *
-     * @param tasks The parallel tasks.
-     * @throws UndeclaredThrowableException If an unchecked exception occurs during task execution.
-     */
-    public static void waitAll(final CompletableFuture<?>... tasks) {
-        try {
-            CompletableFuture.allOf(tasks).get();
-        } catch (final InterruptedException | ExecutionException e) {
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Waits for any one of the tasks to complete, wrapping any exceptions.
-     *
-     * @param <T>   The return type of the task.
-     * @param tasks The parallel tasks.
-     * @return The return value of the completed task.
-     * @throws UndeclaredThrowableException If an unchecked exception occurs during task execution.
-     */
-    public static <T> T waitAny(final CompletableFuture<?>... tasks) {
-        try {
-            return (T) CompletableFuture.anyOf(tasks).get();
-        } catch (final InterruptedException | ExecutionException e) {
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Retrieves the result of an asynchronous task, wrapping any exceptions.
-     *
-     * @param <T>  The return type of the task.
-     * @param task The asynchronous task.
-     * @return The return value of the task.
-     * @throws RuntimeException If an unchecked exception occurs during task execution.
-     */
-    public static <T> T get(final CompletableFuture<T> task) {
-        try {
-            return task.get();
-        } catch (final InterruptedException | ExecutionException e) {
-            throw new InternalException(e);
-        }
-    }
-
-    /**
      * Retrieves the return values of all tasks.
      *
      * @param <T>   The return type of the task.
@@ -145,6 +99,22 @@ public class AsyncKit {
         Assert.notEmpty(tasks);
 
         return execute(tasks, eHandler, false);
+    }
+
+    /**
+     * Retrieves the result of an asynchronous task, wrapping any exceptions.
+     *
+     * @param <T>  The return type of the task.
+     * @param task The asynchronous task.
+     * @return The return value of the task.
+     * @throws RuntimeException If an unchecked exception occurs during task execution.
+     */
+    public static <T> T get(final CompletableFuture<T> task) {
+        try {
+            return task.get();
+        } catch (final InterruptedException | ExecutionException e) {
+            throw new InternalException(e);
+        }
     }
 
     /**
@@ -206,6 +176,36 @@ public class AsyncKit {
         Assert.notEmpty(tasks);
 
         return execute(tasks, eHandler, true);
+    }
+
+    /**
+     * Waits for all tasks to complete, wrapping any exceptions.
+     *
+     * @param tasks The parallel tasks.
+     * @throws UndeclaredThrowableException If an unchecked exception occurs during task execution.
+     */
+    public static void waitAll(final CompletableFuture<?>... tasks) {
+        try {
+            CompletableFuture.allOf(tasks).get();
+        } catch (final InterruptedException | ExecutionException e) {
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Waits for any one of the tasks to complete, wrapping any exceptions.
+     *
+     * @param <T>   The return type of the task.
+     * @param tasks The parallel tasks.
+     * @return The return value of the completed task.
+     * @throws UndeclaredThrowableException If an unchecked exception occurs during task execution.
+     */
+    public static <T> T waitAny(final CompletableFuture<?>... tasks) {
+        try {
+            return (T) CompletableFuture.anyOf(tasks).get();
+        } catch (final InterruptedException | ExecutionException e) {
+            throw new InternalException(e);
+        }
     }
 
     /**

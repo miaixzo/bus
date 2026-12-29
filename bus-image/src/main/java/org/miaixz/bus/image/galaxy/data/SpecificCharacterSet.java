@@ -91,6 +91,127 @@ public class SpecificCharacterSet {
     }
 
     /**
+     * Determines whether the condition is met.
+     *
+     * @param charsetName the charset name.
+     * @return the result.
+     * @throws UnsupportedCharsetException if the operation cannot be completed.
+     */
+    public static String checkCharsetName(String charsetName) {
+        if (!java.nio.charset.Charset.isSupported(charsetName))
+            throw new UnsupportedCharsetException(charsetName);
+        return charsetName;
+    }
+
+    /**
+     * Determines whether the condition is met.
+     *
+     * @param code the code.
+     * @return the result.
+     */
+    public static String checkSpecificCharacterSet(String code) {
+        Codec.forCode(code, false);
+        return code;
+    }
+
+    /**
+     * Finds a common character set, falling back to UTF-8 for incompatible character sets.
+     *
+     * @param cs1 the first character set
+     * @param cs2 the second character set
+     * @return the common character set
+     */
+    public static SpecificCharacterSet common(SpecificCharacterSet cs1, SpecificCharacterSet cs2) {
+        return cs1.contains(cs2) ? cs1 : cs2.contains(cs1) ? cs2 : UTF8;
+    }
+
+    /**
+     * Finds a common character set for the supplied character sets.
+     *
+     * @param cs     the initial character set
+     * @param others the other character sets
+     * @return the common character set
+     */
+    public static SpecificCharacterSet common(SpecificCharacterSet cs, Collection<SpecificCharacterSet> others) {
+        for (SpecificCharacterSet other : others)
+            cs = common(cs, other);
+        return cs;
+    }
+
+    /**
+     * Determines whether every supplied character set contains this character set.
+     *
+     * @param others the character sets to check
+     * @return true if every supplied character set contains this character set
+     */
+    public boolean containedByAll(Collection<SpecificCharacterSet> others) {
+        for (SpecificCharacterSet other : others) {
+            if (!other.contains(this))
+                return false;
+        }
+        return true;
+    }
+
+    /**
+     * Determines whether the condition is met.
+     *
+     * @param other the other.
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean contains(SpecificCharacterSet other) {
+        return Arrays.equals(codecs, other.codecs) || (other.isASCII() || other == ASCII) && containsASCII();
+    }
+
+    /**
+     * Determines whether the condition is met.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean containsASCII() {
+        return codecs[0].containsASCII();
+    }
+
+    /**
+     * Decodes the related value.
+     *
+     * @param val        the val.
+     * @param delimiters the delimiters.
+     * @return the result.
+     */
+    public String decode(byte[] val, String delimiters) {
+        return codecs[0].decode(val, 0, val.length);
+    }
+
+    /**
+     * Encodes the related value.
+     *
+     * @param val        the val.
+     * @param delimiters the delimiters.
+     * @return the result.
+     */
+    public byte[] encode(String val, String delimiters) {
+        return codecs[0].encode(val);
+    }
+
+    /**
+     * Compares this instance with another object for equality.
+     *
+     * @param other the other.
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public boolean equals(Object other) {
+        if (other == null) {
+            return false;
+        }
+        if (getClass() != other.getClass()) {
+            return false;
+        }
+        final SpecificCharacterSet othercs = (SpecificCharacterSet) other;
+        return Arrays.equals(this.codecs, othercs.codecs);
+    }
+
+    /**
      * Gets the related value.
      *
      * @return the result.
@@ -100,16 +221,38 @@ public class SpecificCharacterSet {
     }
 
     /**
-     * Sets the related value.
+     * Returns the hash code.
      *
-     * @param code the code.
-     * @throws IllegalArgumentException if the operation cannot be completed.
+     * @return true if the condition is met; otherwise false.
      */
-    public static void setDefaultCharacterSet(String code) {
-        SpecificCharacterSet cs = code != null ? valueOf(code) : ASCII;
-        if (!cs.containsASCII())
-            throw new IllegalArgumentException("Default Character Set must contain ASCII - " + code);
-        DEFAULT = cs;
+    @Override
+    public int hashCode() {
+        return Arrays.hashCode(this.codecs);
+    }
+
+    /**
+     * Determines whether the condition is met.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isASCII() {
+        return codecs[0].equals(Codec.ISO_646);
+    }
+
+    /**
+     * Determines whether the condition is met.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isUTF8() {
+        return codecs[0].equals(Codec.UTF_8);
+    }
+
+    /**
+     * Resets DICOM specific character set mappings to the default DICOM PS 3.3 C.12-2 table.
+     */
+    public static void resetCharsetNameMappings() {
+        Codec.resetCharsetNames();
     }
 
     /**
@@ -130,58 +273,45 @@ public class SpecificCharacterSet {
     }
 
     /**
-     * Resets DICOM specific character set mappings to the default DICOM PS 3.3 C.12-2 table.
-     */
-    public static void resetCharsetNameMappings() {
-        Codec.resetCharsetNames();
-    }
-
-    /**
-     * Determines whether the condition is met.
+     * Sets the related value.
      *
      * @param code the code.
-     * @return the result.
+     * @throws IllegalArgumentException if the operation cannot be completed.
      */
-    public static String checkSpecificCharacterSet(String code) {
-        Codec.forCode(code, false);
-        return code;
+    public static void setDefaultCharacterSet(String code) {
+        SpecificCharacterSet cs = code != null ? valueOf(code) : ASCII;
+        if (!cs.containsASCII())
+            throw new IllegalArgumentException("Default Character Set must contain ASCII - " + code);
+        DEFAULT = cs;
     }
 
     /**
-     * Determines whether the condition is met.
+     * Gets the related value.
      *
-     * @param charsetName the charset name.
      * @return the result.
-     * @throws UnsupportedCharsetException if the operation cannot be completed.
      */
-    public static String checkCharsetName(String charsetName) {
-        if (!java.nio.charset.Charset.isSupported(charsetName))
-            throw new UnsupportedCharsetException(charsetName);
-        return charsetName;
+    public String[] toCodes() {
+        return dicomCodes;
+    }
+
+    /**
+     * Returns the string representation.
+     *
+     * @return the character set and its DICOM codes
+     */
+    @Override
+    public String toString() {
+        return "SpecificCharacterSet" + Arrays.toString(dicomCodes);
     }
 
     /**
      * Provides DICOM processing details.
      *
-     * @param codes the codes.
+     * @param s the s.
      * @return the result.
      */
-    public static SpecificCharacterSet valueOf(String... codes) {
-        if (codes == null || codes.length == 0)
-            return DEFAULT;
-        boolean iso2022 = codes.length > 1;
-        Codec defCodec = SpecificCharacterSet.DEFAULT.codecs[0];
-        if (iso2022) {
-            codes = checkISO2022(codes);
-            if (defCodec == Codec.UTF_8) {
-                defCodec = Codec.ISO_646;
-            }
-        }
-        Codec[] infos = new Codec[codes.length];
-        for (int i = 0; i < codes.length; i++) {
-            infos[i] = Codec.forCode(codes[i], true, defCodec);
-        }
-        return iso2022 ? new ISO2022(infos, codes) : new SpecificCharacterSet(infos, codes);
+    public String toText(String s) {
+        return codecs[0].toText(s);
     }
 
     /**
@@ -246,6 +376,30 @@ public class SpecificCharacterSet {
     }
 
     /**
+     * Provides DICOM processing details.
+     *
+     * @param codes the codes.
+     * @return the result.
+     */
+    public static SpecificCharacterSet valueOf(String... codes) {
+        if (codes == null || codes.length == 0)
+            return DEFAULT;
+        boolean iso2022 = codes.length > 1;
+        Codec defCodec = SpecificCharacterSet.DEFAULT.codecs[0];
+        if (iso2022) {
+            codes = checkISO2022(codes);
+            if (defCodec == Codec.UTF_8) {
+                defCodec = Codec.ISO_646;
+            }
+        }
+        Codec[] infos = new Codec[codes.length];
+        for (int i = 0; i < codes.length; i++) {
+            infos[i] = Codec.forCode(codes[i], true, defCodec);
+        }
+        return iso2022 ? new ISO2022(infos, codes) : new SpecificCharacterSet(infos, codes);
+    }
+
+    /**
      * Determines whether the condition is met.
      *
      * @param codes the codes.
@@ -294,6 +448,21 @@ public class SpecificCharacterSet {
     }
 
     /**
+     * Gets the related value.
+     *
+     * @param tl    the tl.
+     * @param codec the codec.
+     * @return the result.
+     */
+    private static Encoder encoder(ThreadLocal<SoftReference<Encoder>> tl, Codec codec) {
+        SoftReference<Encoder> sr;
+        Encoder enc;
+        if ((sr = tl.get()) == null || (enc = sr.get()) == null || enc.codec != codec)
+            tl.set(new SoftReference<>(enc = new Encoder(codec)));
+        return enc;
+    }
+
+    /**
      * Provides DICOM processing details.
      *
      * @param codes the codes.
@@ -326,175 +495,6 @@ public class SpecificCharacterSet {
                 Builder.concat(codes, Symbol.C_BACKSLASH),
                 Builder.concat(withASCII, Symbol.C_BACKSLASH));
         return withASCII;
-    }
-
-    /**
-     * Gets the related value.
-     *
-     * @param tl    the tl.
-     * @param codec the codec.
-     * @return the result.
-     */
-    private static Encoder encoder(ThreadLocal<SoftReference<Encoder>> tl, Codec codec) {
-        SoftReference<Encoder> sr;
-        Encoder enc;
-        if ((sr = tl.get()) == null || (enc = sr.get()) == null || enc.codec != codec)
-            tl.set(new SoftReference<>(enc = new Encoder(codec)));
-        return enc;
-    }
-
-    /**
-     * Gets the related value.
-     *
-     * @return the result.
-     */
-    public String[] toCodes() {
-        return dicomCodes;
-    }
-
-    /**
-     * Encodes the related value.
-     *
-     * @param val        the val.
-     * @param delimiters the delimiters.
-     * @return the result.
-     */
-    public byte[] encode(String val, String delimiters) {
-        return codecs[0].encode(val);
-    }
-
-    /**
-     * Decodes the related value.
-     *
-     * @param val        the val.
-     * @param delimiters the delimiters.
-     * @return the result.
-     */
-    public String decode(byte[] val, String delimiters) {
-        return codecs[0].decode(val, 0, val.length);
-    }
-
-    /**
-     * Determines whether the condition is met.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isUTF8() {
-        return codecs[0].equals(Codec.UTF_8);
-    }
-
-    /**
-     * Determines whether the condition is met.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isASCII() {
-        return codecs[0].equals(Codec.ISO_646);
-    }
-
-    /**
-     * Determines whether the condition is met.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean containsASCII() {
-        return codecs[0].containsASCII();
-    }
-
-    /**
-     * Determines whether the condition is met.
-     *
-     * @param other the other.
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean contains(SpecificCharacterSet other) {
-        return Arrays.equals(codecs, other.codecs) || (other.isASCII() || other == ASCII) && containsASCII();
-    }
-
-    /**
-     * Determines whether every supplied character set contains this character set.
-     *
-     * @param others the character sets to check
-     * @return true if every supplied character set contains this character set
-     */
-    public boolean containedByAll(Collection<SpecificCharacterSet> others) {
-        for (SpecificCharacterSet other : others) {
-            if (!other.contains(this))
-                return false;
-        }
-        return true;
-    }
-
-    /**
-     * Finds a common character set, falling back to UTF-8 for incompatible character sets.
-     *
-     * @param cs1 the first character set
-     * @param cs2 the second character set
-     * @return the common character set
-     */
-    public static SpecificCharacterSet common(SpecificCharacterSet cs1, SpecificCharacterSet cs2) {
-        return cs1.contains(cs2) ? cs1 : cs2.contains(cs1) ? cs2 : UTF8;
-    }
-
-    /**
-     * Finds a common character set for the supplied character sets.
-     *
-     * @param cs     the initial character set
-     * @param others the other character sets
-     * @return the common character set
-     */
-    public static SpecificCharacterSet common(SpecificCharacterSet cs, Collection<SpecificCharacterSet> others) {
-        for (SpecificCharacterSet other : others)
-            cs = common(cs, other);
-        return cs;
-    }
-
-    /**
-     * Provides DICOM processing details.
-     *
-     * @param s the s.
-     * @return the result.
-     */
-    public String toText(String s) {
-        return codecs[0].toText(s);
-    }
-
-    /**
-     * Compares this instance with another object for equality.
-     *
-     * @param other the other.
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean equals(Object other) {
-        if (other == null) {
-            return false;
-        }
-        if (getClass() != other.getClass()) {
-            return false;
-        }
-        final SpecificCharacterSet othercs = (SpecificCharacterSet) other;
-        return Arrays.equals(this.codecs, othercs.codecs);
-    }
-
-    /**
-     * Returns the hash code.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public int hashCode() {
-        return Arrays.hashCode(this.codecs);
-    }
-
-    /**
-     * Returns the string representation.
-     *
-     * @return the character set and its DICOM codes
-     */
-    @Override
-    public String toString() {
-        return "SpecificCharacterSet" + Arrays.toString(dicomCodes);
     }
 
     /**
@@ -646,38 +646,42 @@ public class SpecificCharacterSet {
         }
 
         /**
-         * Resets the related value.
+         * Determines whether the condition is met.
+         *
+         * @return true if the condition is met; otherwise false.
          */
-        private static void resetCharsetNames() {
-            resetCharsetNames(charsetNames);
+        public boolean containsASCII() {
+            return containsASCII;
         }
 
         /**
-         * Resets the related value.
+         * Decodes the related value.
          *
-         * @param charsetNames the charset names.
+         * @param b   the b.
+         * @param off the off.
+         * @param len the len.
          * @return the result.
          */
-        private static String[] resetCharsetNames(String[] charsetNames) {
-            charsetNames[0] = Charset.DEFAULT_US_ASCII;
-            charsetNames[1] = Charset.DEFAULT_ISO_8859_1;
-            charsetNames[2] = "ISO-8859-2";
-            charsetNames[3] = "ISO-8859-3";
-            charsetNames[4] = "ISO-8859-4";
-            charsetNames[5] = "ISO-8859-5";
-            charsetNames[6] = "ISO-8859-6";
-            charsetNames[7] = "ISO-8859-7";
-            charsetNames[8] = "ISO-8859-8";
-            charsetNames[9] = "ISO-8859-9";
-            charsetNames[10] = "JIS_X0201";
-            charsetNames[11] = "TIS-620";
-            charsetNames[12] = "x-JIS0208";
-            charsetNames[13] = "JIS_X0212-1990";
-            charsetNames[14] = "EUC-KR";
-            charsetNames[15] = Charset.DEFAULT_GB_2312;
-            charsetNames[16] = Charset.DEFAULT_UTF_8;
-            charsetNames[17] = Charset.DEFAULT_GB_18030;
-            return charsetNames;
+        public String decode(byte[] b, int off, int len) {
+            try {
+                return new String(b, off, len, charsetName());
+            } catch (UnsupportedEncodingException e) {
+                throw new AssertionError(e);
+            }
+        }
+
+        /**
+         * Encodes the related value.
+         *
+         * @param val the val.
+         * @return the result.
+         */
+        public byte[] encode(String val) {
+            try {
+                return val.getBytes(charsetName());
+            } catch (UnsupportedEncodingException e) {
+                throw new AssertionError(e);
+            }
         }
 
         /**
@@ -688,6 +692,52 @@ public class SpecificCharacterSet {
          */
         public static Codec forCode(String code) {
             return forCode(code, true);
+        }
+
+        /**
+         * Gets the related value.
+         *
+         * @return the result.
+         */
+        public int getBytesPerChar() {
+            return bytesPerChar;
+        }
+
+        /**
+         * Gets the related value.
+         *
+         * @return the result.
+         */
+        public int getEscSeq0() {
+            return escSeq0;
+        }
+
+        /**
+         * Gets the related value.
+         *
+         * @return the result.
+         */
+        public int getEscSeq1() {
+            return escSeq1;
+        }
+
+        /**
+         * Provides DICOM processing details.
+         *
+         * @param s the s.
+         * @return the result.
+         */
+        public String toText(String s) {
+            return s;
+        }
+
+        /**
+         * Gets the related value.
+         *
+         * @return the result.
+         */
+        private String charsetName() {
+            return charsetNames[ordinal()];
         }
 
         /**
@@ -784,26 +834,38 @@ public class SpecificCharacterSet {
         }
 
         /**
-         * Encodes the related value.
-         *
-         * @param val the val.
-         * @return the result.
+         * Resets the related value.
          */
-        public byte[] encode(String val) {
-            try {
-                return val.getBytes(charsetName());
-            } catch (UnsupportedEncodingException e) {
-                throw new AssertionError(e);
-            }
+        private static void resetCharsetNames() {
+            resetCharsetNames(charsetNames);
         }
 
         /**
-         * Gets the related value.
+         * Resets the related value.
          *
+         * @param charsetNames the charset names.
          * @return the result.
          */
-        private String charsetName() {
-            return charsetNames[ordinal()];
+        private static String[] resetCharsetNames(String[] charsetNames) {
+            charsetNames[0] = Charset.DEFAULT_US_ASCII;
+            charsetNames[1] = Charset.DEFAULT_ISO_8859_1;
+            charsetNames[2] = "ISO-8859-2";
+            charsetNames[3] = "ISO-8859-3";
+            charsetNames[4] = "ISO-8859-4";
+            charsetNames[5] = "ISO-8859-5";
+            charsetNames[6] = "ISO-8859-6";
+            charsetNames[7] = "ISO-8859-7";
+            charsetNames[8] = "ISO-8859-8";
+            charsetNames[9] = "ISO-8859-9";
+            charsetNames[10] = "JIS_X0201";
+            charsetNames[11] = "TIS-620";
+            charsetNames[12] = "x-JIS0208";
+            charsetNames[13] = "JIS_X0212-1990";
+            charsetNames[14] = "EUC-KR";
+            charsetNames[15] = Charset.DEFAULT_GB_2312;
+            charsetNames[16] = Charset.DEFAULT_UTF_8;
+            charsetNames[17] = Charset.DEFAULT_GB_18030;
+            return charsetNames;
         }
 
         /**
@@ -813,68 +875,6 @@ public class SpecificCharacterSet {
          */
         private void setCharsetName(String charsetName) {
             charsetNames[ordinal()] = charsetName;
-        }
-
-        /**
-         * Decodes the related value.
-         *
-         * @param b   the b.
-         * @param off the off.
-         * @param len the len.
-         * @return the result.
-         */
-        public String decode(byte[] b, int off, int len) {
-            try {
-                return new String(b, off, len, charsetName());
-            } catch (UnsupportedEncodingException e) {
-                throw new AssertionError(e);
-            }
-        }
-
-        /**
-         * Determines whether the condition is met.
-         *
-         * @return true if the condition is met; otherwise false.
-         */
-        public boolean containsASCII() {
-            return containsASCII;
-        }
-
-        /**
-         * Gets the related value.
-         *
-         * @return the result.
-         */
-        public int getEscSeq0() {
-            return escSeq0;
-        }
-
-        /**
-         * Gets the related value.
-         *
-         * @return the result.
-         */
-        public int getEscSeq1() {
-            return escSeq1;
-        }
-
-        /**
-         * Gets the related value.
-         *
-         * @return the result.
-         */
-        public int getBytesPerChar() {
-            return bytesPerChar;
-        }
-
-        /**
-         * Provides DICOM processing details.
-         *
-         * @param s the s.
-         * @return the result.
-         */
-        public String toText(String s) {
-            return s;
         }
 
     }
@@ -921,23 +921,6 @@ public class SpecificCharacterSet {
         public Encoder(Codec codec) {
             this.codec = codec;
             this.encoder = java.nio.charset.Charset.forName(codec.charsetName()).newEncoder();
-        }
-
-        /**
-         * Adds the related value.
-         *
-         * @param bb  the bb.
-         * @param seq the seq.
-         */
-        private static void escSeq(ByteBuffer bb, int seq) {
-            if (seq == 0)
-                return;
-            bb.put((byte) 0x1b);
-            int b1 = seq >> 16;
-            if (b1 != 0)
-                bb.put((byte) b1);
-            bb.put((byte) (seq >> 8));
-            bb.put((byte) seq);
         }
 
         /**
@@ -994,6 +977,23 @@ public class SpecificCharacterSet {
             return encoder.replacement();
         }
 
+        /**
+         * Adds the related value.
+         *
+         * @param bb  the bb.
+         * @param seq the seq.
+         */
+        private static void escSeq(ByteBuffer bb, int seq) {
+            if (seq == 0)
+                return;
+            bb.put((byte) 0x1b);
+            int b1 = seq >> 16;
+            if (b1 != 0)
+                bb.put((byte) b1);
+            bb.put((byte) (seq >> 8));
+            bb.put((byte) seq);
+        }
+
     }
 
     /**
@@ -1009,111 +1009,6 @@ public class SpecificCharacterSet {
          */
         private ISO2022(Codec[] charsetInfos, String... codes) {
             super(charsetInfos, codes);
-        }
-
-        /**
-         * Executes the encode operation.
-         *
-         * @param val        the val.
-         * @param delimiters the delimiters.
-         * @return the operation result.
-         */
-        @Override
-        public byte[] encode(String val, String delimiters) {
-            int strlen = val.length();
-            CharBuffer cb = CharBuffer.wrap(val.toCharArray());
-            Encoder enc1 = encoder(cachedEncoder1, codecs[0]);
-            byte[] buf = new byte[strlen];
-            ByteBuffer bb = ByteBuffer.wrap(buf);
-            // Try to encode the entire string value using the character set specified by value1 of (0008,0005) specific
-            // character set
-            if (!enc1.encode(cb, bb, 0, G0G1.Both, CodingErrorAction.REPORT)) {
-                // Split the entire string value according to VR-specific delimiters
-                // And try to encode each component separately
-                Encoder[] encs = new Encoder[codecs.length];
-                encs[0] = enc1;
-                encs[1] = encoder(cachedEncoder2, codecs[1]);
-                StringTokenizer comps = new StringTokenizer(val, delimiters, true);
-                buf = new byte[(2 + 4) * strlen];
-                bb = ByteBuffer.wrap(buf);
-                int[] cur = { 0, 0 };
-                while (comps.hasMoreTokens()) {
-                    String comp = comps.nextToken();
-                    if (comp.length() == 1 && delimiters.indexOf(comp.charAt(0)) >= 0) { // If it is a delimiter
-                        activateInitialCharacterSet(bb, cur);
-                        bb.put((byte) comp.charAt(0));
-                        continue;
-                    }
-                    cb = CharBuffer.wrap(comp.toCharArray());
-                    encodeComponent(encs, cb, bb, cur);
-                }
-                activateInitialCharacterSet(bb, cur);
-            }
-            return Arrays.copyOf(buf, bb.position());
-        }
-
-        /**
-         * Encodes the related value.
-         *
-         * @param encs the encs.
-         * @param cb   the cb.
-         * @param bb   the bb.
-         * @param cur  the cur.
-         */
-        private void encodeComponent(Encoder[] encs, CharBuffer cb, ByteBuffer bb, int[] cur) {
-            // Try to encode component using G1's current active character set
-            if (codecs[cur[1]].getEscSeq1() != 0 && encs[cur[1]].encode(cb, bb, 0, G0G1.G1, CodingErrorAction.REPORT))
-                return;
-            // Try to encode component using G0's current active character set, if different from G1
-            if ((codecs[cur[1]].getEscSeq1() == 0 || codecs[cur[1]].getEscSeq0() != codecs[cur[0]].getEscSeq0())
-                    && encs[cur[0]].encode(cb, bb, 0, G0G1.G0, CodingErrorAction.REPORT))
-                return;
-            int next = encs.length;
-            while (--next >= 0) {
-                if (encs[next] == null)
-                    encs[next] = new Encoder(codecs[next]);
-                if (codecs[next].getEscSeq1() != 0) {
-                    if (encs[next].encode(cb, bb, codecs[next].getEscSeq1(), G0G1.G1, CodingErrorAction.REPORT)) {
-                        cur[1] = next;
-                        break;
-                    }
-                }
-                if (codecs[next].getEscSeq0() != 0) {
-                    if (encs[next].encode(cb, bb, codecs[next].getEscSeq0(), G0G1.G0, CodingErrorAction.REPORT)) {
-                        cur[0] = next;
-                        break;
-                    }
-                }
-            }
-            if (next < 0) {
-                if (cb.length() > 1) {
-                    for (int i = 0; i < cb.length(); i++) {
-                        encodeComponent(encs, cb.subSequence(i, i + 1), bb, cur);
-                    }
-                } else {
-                    // Unable to encode characters using any specified character set,
-                    // Use G0's current character set to encode it, using character set decoder's default replacement
-                    // Replace characters that cannot be encoded
-                    bb.put(encs[cur[0]].replacement());
-                }
-            }
-        }
-
-        /**
-         * Provides DICOM processing details.
-         *
-         * @param bb  the bb.
-         * @param cur the cur.
-         */
-        private void activateInitialCharacterSet(ByteBuffer bb, int[] cur) {
-            if (cur[0] != 0) {
-                Encoder.escSeq(bb, codecs[0].getEscSeq0());
-                cur[0] = 0;
-            }
-            if (cur[1] != 0) {
-                Encoder.escSeq(bb, codecs[0].getEscSeq1());
-                cur[1] = 0;
-            }
         }
 
         /**
@@ -1242,6 +1137,111 @@ public class SpecificCharacterSet {
                 sb.append(codec[g].decode(b, off, Math.min(cur, b.length) - off));
             }
             return sb.toString();
+        }
+
+        /**
+         * Executes the encode operation.
+         *
+         * @param val        the val.
+         * @param delimiters the delimiters.
+         * @return the operation result.
+         */
+        @Override
+        public byte[] encode(String val, String delimiters) {
+            int strlen = val.length();
+            CharBuffer cb = CharBuffer.wrap(val.toCharArray());
+            Encoder enc1 = encoder(cachedEncoder1, codecs[0]);
+            byte[] buf = new byte[strlen];
+            ByteBuffer bb = ByteBuffer.wrap(buf);
+            // Try to encode the entire string value using the character set specified by value1 of (0008,0005) specific
+            // character set
+            if (!enc1.encode(cb, bb, 0, G0G1.Both, CodingErrorAction.REPORT)) {
+                // Split the entire string value according to VR-specific delimiters
+                // And try to encode each component separately
+                Encoder[] encs = new Encoder[codecs.length];
+                encs[0] = enc1;
+                encs[1] = encoder(cachedEncoder2, codecs[1]);
+                StringTokenizer comps = new StringTokenizer(val, delimiters, true);
+                buf = new byte[(2 + 4) * strlen];
+                bb = ByteBuffer.wrap(buf);
+                int[] cur = { 0, 0 };
+                while (comps.hasMoreTokens()) {
+                    String comp = comps.nextToken();
+                    if (comp.length() == 1 && delimiters.indexOf(comp.charAt(0)) >= 0) { // If it is a delimiter
+                        activateInitialCharacterSet(bb, cur);
+                        bb.put((byte) comp.charAt(0));
+                        continue;
+                    }
+                    cb = CharBuffer.wrap(comp.toCharArray());
+                    encodeComponent(encs, cb, bb, cur);
+                }
+                activateInitialCharacterSet(bb, cur);
+            }
+            return Arrays.copyOf(buf, bb.position());
+        }
+
+        /**
+         * Provides DICOM processing details.
+         *
+         * @param bb  the bb.
+         * @param cur the cur.
+         */
+        private void activateInitialCharacterSet(ByteBuffer bb, int[] cur) {
+            if (cur[0] != 0) {
+                Encoder.escSeq(bb, codecs[0].getEscSeq0());
+                cur[0] = 0;
+            }
+            if (cur[1] != 0) {
+                Encoder.escSeq(bb, codecs[0].getEscSeq1());
+                cur[1] = 0;
+            }
+        }
+
+        /**
+         * Encodes the related value.
+         *
+         * @param encs the encs.
+         * @param cb   the cb.
+         * @param bb   the bb.
+         * @param cur  the cur.
+         */
+        private void encodeComponent(Encoder[] encs, CharBuffer cb, ByteBuffer bb, int[] cur) {
+            // Try to encode component using G1's current active character set
+            if (codecs[cur[1]].getEscSeq1() != 0 && encs[cur[1]].encode(cb, bb, 0, G0G1.G1, CodingErrorAction.REPORT))
+                return;
+            // Try to encode component using G0's current active character set, if different from G1
+            if ((codecs[cur[1]].getEscSeq1() == 0 || codecs[cur[1]].getEscSeq0() != codecs[cur[0]].getEscSeq0())
+                    && encs[cur[0]].encode(cb, bb, 0, G0G1.G0, CodingErrorAction.REPORT))
+                return;
+            int next = encs.length;
+            while (--next >= 0) {
+                if (encs[next] == null)
+                    encs[next] = new Encoder(codecs[next]);
+                if (codecs[next].getEscSeq1() != 0) {
+                    if (encs[next].encode(cb, bb, codecs[next].getEscSeq1(), G0G1.G1, CodingErrorAction.REPORT)) {
+                        cur[1] = next;
+                        break;
+                    }
+                }
+                if (codecs[next].getEscSeq0() != 0) {
+                    if (encs[next].encode(cb, bb, codecs[next].getEscSeq0(), G0G1.G0, CodingErrorAction.REPORT)) {
+                        cur[0] = next;
+                        break;
+                    }
+                }
+            }
+            if (next < 0) {
+                if (cb.length() > 1) {
+                    for (int i = 0; i < cb.length(); i++) {
+                        encodeComponent(encs, cb.subSequence(i, i + 1), bb, cur);
+                    }
+                } else {
+                    // Unable to encode characters using any specified character set,
+                    // Use G0's current character set to encode it, using character set decoder's default replacement
+                    // Replace characters that cannot be encoded
+                    bb.put(encs[cur[0]].replacement());
+                }
+            }
         }
 
         /**

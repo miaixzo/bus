@@ -47,14 +47,6 @@ import org.miaixz.bus.validate.nimble.EachMatcher;
 public @interface Each {
 
     /**
-     * An array of validator names. If this is not empty, validators will be looked up by these names, and the
-     * {@code classes} attribute will be ignored.
-     *
-     * @return an array of validator names.
-     */
-    String[] value() default {};
-
-    /**
      * An array of validator classes. This is used when the {@code value} array (validator names) is empty.
      *
      * @return an array of {@link Matcher} classes.
@@ -76,6 +68,13 @@ public @interface Each {
     String desc() default ErrorCode._EACH_VALUE;
 
     /**
+     * The name of the field being validated.
+     *
+     * @return the field name.
+     */
+    String field() default Builder.DEFAULT_FIELD;
+
+    /**
      * The validation groups this constraint belongs to.
      *
      * @return an array of group names.
@@ -83,10 +82,11 @@ public @interface Each {
     String[] group() default {};
 
     /**
-     * The name of the field being validated.
+     * An array of validator names. If this is not empty, validators will be looked up by these names, and the
+     * {@code classes} attribute will be ignored.
      *
-     * @return the field name.
+     * @return an array of validator names.
      */
-    String field() default Builder.DEFAULT_FIELD;
+    String[] value() default {};
 
 }

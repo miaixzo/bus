@@ -77,21 +77,20 @@ public class PptReader implements Closeable {
     }
 
     /**
-     * Reads all text content from a given slide.
-     *
-     * @param slide The {@link XSLFSlide} to read text from.
-     * @return The text content of the slide.
+     * Closes this {@code PptReader} and releases any resources it holds.
      */
-    public static String readSlideText(final XSLFSlide slide) {
-        final StringBuilder sb = new StringBuilder();
-        for (final XSLFShape shape : slide.getShapes()) {
-            if (shape instanceof XSLFTextShape textShape) {
-                for (final XSLFTextParagraph paragraph : textShape.getTextParagraphs()) {
-                    sb.append(paragraph.getText()).append(Symbol.C_LF);
-                }
-            }
-        }
-        return sb.toString().trim();
+    @Override
+    public void close() {
+        IoKit.closeQuietly(this.ppt);
+    }
+
+    /**
+     * Gets all picture data from the presentation.
+     *
+     * @return A list of {@link XSLFPictureData}.
+     */
+    public List<XSLFPictureData> getPictures() {
+        return this.ppt.getPictureData();
     }
 
     /**
@@ -101,34 +100,6 @@ public class PptReader implements Closeable {
      */
     public XMLSlideShow getPpt() {
         return this.ppt;
-    }
-
-    /**
-     * Gets the number of slides in the presentation.
-     *
-     * @return The slide count.
-     */
-    public int getSlideCount() {
-        return this.ppt.getSlides().size();
-    }
-
-    /**
-     * Gets all slides in the presentation.
-     *
-     * @return A list of {@link XSLFSlide}.
-     */
-    public List<XSLFSlide> getSlides() {
-        return this.ppt.getSlides();
-    }
-
-    /**
-     * Gets a slide by index (0-based).
-     *
-     * @param index The slide index.
-     * @return The {@link XSLFSlide} at the specified index.
-     */
-    public XSLFSlide getSlide(final int index) {
-        return this.ppt.getSlides().get(index);
     }
 
     /**
@@ -155,6 +126,96 @@ public class PptReader implements Closeable {
     }
 
     /**
+     * Gets all shapes from a specific slide.
+     *
+     * @param index The slide index (0-based).
+     * @return A list of {@link XSLFShape} on the slide.
+     */
+    public List<XSLFShape> getShapes(final int index) {
+        return getSlide(index).getShapes();
+    }
+
+    /**
+     * Gets a slide by index (0-based).
+     *
+     * @param index The slide index.
+     * @return The {@link XSLFSlide} at the specified index.
+     */
+    public XSLFSlide getSlide(final int index) {
+        return this.ppt.getSlides().get(index);
+    }
+
+    /**
+     * Gets the number of slides in the presentation.
+     *
+     * @return The slide count.
+     */
+    public int getSlideCount() {
+        return this.ppt.getSlides().size();
+    }
+
+    /**
+     * Gets all slides in the presentation.
+     *
+     * @return A list of {@link XSLFSlide}.
+     */
+    public List<XSLFSlide> getSlides() {
+        return this.ppt.getSlides();
+    }
+
+    /**
+     * Gets the slide size as a {@link java.awt.Dimension}.
+     *
+     * @return The slide size.
+     */
+    public Dimension getSlideSize() {
+        return this.ppt.getPageSize();
+    }
+
+    /**
+     * Gets all tables from a specific slide.
+     *
+     * @param index The slide index (0-based).
+     * @return A list of {@link XSLFTable} on the slide.
+     */
+    public List<XSLFTable> getTables(final int index) {
+        final List<XSLFTable> tables = new ArrayList<>();
+        for (final XSLFShape shape : getSlide(index).getShapes()) {
+            if (shape instanceof XSLFTable table) {
+                tables.add(table);
+            }
+        }
+        return tables;
+    }
+
+    /**
+     * Creates a {@link PptWriter} from this reader's presentation for modification.
+     *
+     * @return A new {@link PptWriter} wrapping the same {@link XMLSlideShow}.
+     */
+    public PptWriter getWriter() {
+        return new PptWriter(this.ppt);
+    }
+
+    /**
+     * Reads all text content from a given slide.
+     *
+     * @param slide The {@link XSLFSlide} to read text from.
+     * @return The text content of the slide.
+     */
+    public static String readSlideText(final XSLFSlide slide) {
+        final StringBuilder sb = new StringBuilder();
+        for (final XSLFShape shape : slide.getShapes()) {
+            if (shape instanceof XSLFTextShape textShape) {
+                for (final XSLFTextParagraph paragraph : textShape.getTextParagraphs()) {
+                    sb.append(paragraph.getText()).append(Symbol.C_LF);
+                }
+            }
+        }
+        return sb.toString().trim();
+    }
+
+    /**
      * Reads all text content from all slides.
      *
      * @return A list of strings, one per slide, containing all text from that slide.
@@ -175,67 +236,6 @@ public class PptReader implements Closeable {
      */
     public String readText(final int index) {
         return readSlideText(getSlide(index));
-    }
-
-    /**
-     * Gets all picture data from the presentation.
-     *
-     * @return A list of {@link XSLFPictureData}.
-     */
-    public List<XSLFPictureData> getPictures() {
-        return this.ppt.getPictureData();
-    }
-
-    /**
-     * Gets all shapes from a specific slide.
-     *
-     * @param index The slide index (0-based).
-     * @return A list of {@link XSLFShape} on the slide.
-     */
-    public List<XSLFShape> getShapes(final int index) {
-        return getSlide(index).getShapes();
-    }
-
-    /**
-     * Gets all tables from a specific slide.
-     *
-     * @param index The slide index (0-based).
-     * @return A list of {@link XSLFTable} on the slide.
-     */
-    public List<XSLFTable> getTables(final int index) {
-        final List<XSLFTable> tables = new ArrayList<>();
-        for (final XSLFShape shape : getSlide(index).getShapes()) {
-            if (shape instanceof XSLFTable table) {
-                tables.add(table);
-            }
-        }
-        return tables;
-    }
-
-    /**
-     * Gets the slide size as a {@link java.awt.Dimension}.
-     *
-     * @return The slide size.
-     */
-    public Dimension getSlideSize() {
-        return this.ppt.getPageSize();
-    }
-
-    /**
-     * Creates a {@link PptWriter} from this reader's presentation for modification.
-     *
-     * @return A new {@link PptWriter} wrapping the same {@link XMLSlideShow}.
-     */
-    public PptWriter getWriter() {
-        return new PptWriter(this.ppt);
-    }
-
-    /**
-     * Closes this {@code PptReader} and releases any resources it holds.
-     */
-    @Override
-    public void close() {
-        IoKit.closeQuietly(this.ppt);
     }
 
 }

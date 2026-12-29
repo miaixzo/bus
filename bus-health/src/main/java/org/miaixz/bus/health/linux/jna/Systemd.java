@@ -41,31 +41,12 @@ public interface Systemd extends Library {
     Systemd INSTANCE = Native.load("systemd", Systemd.class);
 
     /**
-     * Get start time of session
+     * Enumerate sessions
      *
-     * @param session Session ID or null for current session
-     * @param usec    Pointer to store microseconds since epoch
-     * @return 0 on success, negative errno on failure
+     * @param sessions Pointer to store array of session IDs (must be freed)
+     * @return Number of sessions on success, negative errno on failure
      */
-    int sd_session_get_start_time(String session, LongByReference usec);
-
-    /**
-     * Get username of session
-     *
-     * @param session  Session ID or null for current session
-     * @param username Pointer to store username string (must be freed)
-     * @return 0 on success, negative errno on failure
-     */
-    int sd_session_get_username(String session, PointerByReference username);
-
-    /**
-     * Get TTY of session
-     *
-     * @param session Session ID or null for current session
-     * @param tty     Pointer to store TTY string (must be freed)
-     * @return 0 on success, negative errno on failure
-     */
-    int sd_session_get_tty(String session, PointerByReference tty);
+    int sd_get_sessions(PointerByReference sessions);
 
     /**
      * Get remote host of session
@@ -77,11 +58,30 @@ public interface Systemd extends Library {
     int sd_session_get_remote_host(String session, PointerByReference remote_host);
 
     /**
-     * Enumerate sessions
+     * Get start time of session
      *
-     * @param sessions Pointer to store array of session IDs (must be freed)
-     * @return Number of sessions on success, negative errno on failure
+     * @param session Session ID or null for current session
+     * @param usec    Pointer to store microseconds since epoch
+     * @return 0 on success, negative errno on failure
      */
-    int sd_get_sessions(PointerByReference sessions);
+    int sd_session_get_start_time(String session, LongByReference usec);
+
+    /**
+     * Get TTY of session
+     *
+     * @param session Session ID or null for current session
+     * @param tty     Pointer to store TTY string (must be freed)
+     * @return 0 on success, negative errno on failure
+     */
+    int sd_session_get_tty(String session, PointerByReference tty);
+
+    /**
+     * Get username of session
+     *
+     * @param session  Session ID or null for current session
+     * @param username Pointer to store username string (must be freed)
+     * @return 0 on success, negative errno on failure
+     */
+    int sd_session_get_username(String session, PointerByReference username);
 
 }

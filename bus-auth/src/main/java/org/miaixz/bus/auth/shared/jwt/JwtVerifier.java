@@ -77,26 +77,6 @@ public class JwtVerifier {
     }
 
     /**
-     * Counts compact segments without accepting empty or ambiguous separators as validation success.
-     *
-     * @param compact compact JOSE text
-     * @return segment count
-     */
-    private static int segments(final String compact) {
-        return compact.split("\\.", -1).length;
-    }
-
-    /**
-     * Applies media type case rules to the abbreviated or full JWT content type.
-     *
-     * @param value JOSE cty value
-     * @return whether it identifies application/JWT
-     */
-    private static boolean jwtMediaType(final String value) {
-        return "JWT".equalsIgnoreCase(value) || MediaType.APPLICATION_JWT.equalsIgnoreCase(value);
-    }
-
-    /**
      * Verifies a signed or encrypted compact JWT according to the explicitly selected operation.
      *
      * @param compact      sensitive compact JWT representation
@@ -111,6 +91,40 @@ public class JwtVerifier {
             case Encrypted encrypted -> verify(compact, encrypted);
             default -> throw new IllegalStateException("Unsupported protocol model implementation");
         };
+    }
+
+    /**
+     * Parses exact UTF-8 JSON payload bytes as an object-backed JWT Claims Set.
+     *
+     * @param payload verified or decrypted payload bytes
+     * @return validated claims
+     */
+    private JwtClaims claims(final byte[] payload) {
+        final JsonValue value = JsonKit.readValue(payload);
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("JWT Claims Set must be a JSON object");
+        }
+        return new JwtClaims(object);
+    }
+
+    /**
+     * Applies media type case rules to the abbreviated or full JWT content type.
+     *
+     * @param value JOSE cty value
+     * @return whether it identifies application/JWT
+     */
+    private static boolean jwtMediaType(final String value) {
+        return "JWT".equalsIgnoreCase(value) || MediaType.APPLICATION_JWT.equalsIgnoreCase(value);
+    }
+
+    /**
+     * Counts compact segments without accepting empty or ambiguous separators as validation success.
+     *
+     * @param compact compact JOSE text
+     * @return segment count
+     */
+    private static int segments(final String compact) {
+        return compact.split("\\.", -1).length;
     }
 
     /**
@@ -163,27 +177,6 @@ public class JwtVerifier {
     }
 
     /**
-     * Parses exact UTF-8 JSON payload bytes as an object-backed JWT Claims Set.
-     *
-     * @param payload verified or decrypted payload bytes
-     * @return validated claims
-     */
-    private JwtClaims claims(final byte[] payload) {
-        final JsonValue value = JsonKit.readValue(payload);
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("JWT Claims Set must be a JSON object");
-        }
-        return new JwtClaims(object);
-    }
-
-    /**
-     * Seals the two cryptographic verification shapes accepted by this service.
-     */
-    public interface Verification {
-
-    }
-
-    /**
      * Supplies one explicit JWS verification key and processed critical extensions.
      *
      * @param key      public or symmetric JWS verification key
@@ -232,6 +225,13 @@ public class JwtVerifier {
             outerCritical = Set.copyOf(outerCritical);
             innerCritical = Set.copyOf(innerCritical);
         }
+
+    }
+
+    /**
+     * Seals the two cryptographic verification shapes accepted by this service.
+     */
+    public interface Verification {
 
     }
 

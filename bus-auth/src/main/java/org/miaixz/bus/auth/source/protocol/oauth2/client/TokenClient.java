@@ -128,59 +128,6 @@ public class TokenClient {
     }
 
     /**
-     * Converts the codec-only success/error discrimination to the framework outcome boundary.
-     *
-     * @param decoded standard token success or OAuth error response
-     * @return successful token response, rejected client error, or failed upstream server error
-     */
-    private static Outcome<TokenEndpointResponse> decoded(final TokenResponseDecoder.Decoded decoded) {
-        return switch (decoded) {
-            case TokenResponseDecoder.Success success -> Outcome.succeeded(success.response());
-            case TokenResponseDecoder.Error error -> remote(error);
-            default -> Outcome
-                    .failed(failure(ErrorCode._502, "OAuth 2.x token decoder returned an unsupported result"));
-        };
-    }
-
-    /**
-     * Maps a valid standard OAuth error response without exposing its diagnostic description or token material.
-     *
-     * @param error decoded OAuth error response and original HTTP status
-     * @return rejected protocol 4xx, failed 429 rate limit, or failed 5xx framework outcome
-     */
-    private static Outcome<TokenEndpointResponse> remote(final TokenResponseDecoder.Error error) {
-        final boolean rateLimited = error.status() == Http.Status.TOO_MANY_REQUESTS;
-        final boolean upstreamFailure = error.status() >= Http.Status.INTERNAL_SERVER_ERROR;
-        final Errors code = rateLimited ? ErrorCode._429
-                : upstreamFailure ? ErrorCode._502
-                        : error.status() == Http.Status.UNAUTHORIZED ? ErrorCode._401 : ErrorCode._400;
-        final Outcome.Failure failure = failure(code, "OAuth 2.x token endpoint returned a standard error response");
-        return rateLimited || upstreamFailure ? Outcome.failed(failure) : Outcome.rejected(failure);
-    }
-
-    /**
-     * Creates a non-sensitive framework failure.
-     *
-     * @param code        shared Bus error code
-     * @param description safe diagnostic text
-     * @return closed failure value
-     */
-    private static Outcome.Failure failure(final Errors code, final String description) {
-        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates a completed stage with inferred success type.
-     *
-     * @param <T>     outcome success type
-     * @param outcome completed outcome
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Sends one standard grant request to the token endpoint. For OAuth 2.1 the authorization-code request checks the
      * supplied client and redirect against registration before omitting the redirect and placing credentials according
      * to the configured authentication method. Device codes are rejected before credential lookup or transport in this
@@ -245,6 +192,52 @@ public class TokenClient {
     }
 
     /**
+     * Adds exactly the client authentication parameters selected by the Source options.
+     *
+     * @param encoded standard grant parameters
+     * @param secret  optional client-secret lease
+     * @return immutable ordered form parameters
+     */
+    private List<NameValue> authenticated(final List<NameValue> encoded, final SecretLease secret) {
+        final List<NameValue> parameters = new ArrayList<>(
+                Assert.notNull(encoded, "OAuth 2.x encoded token parameters must not be null"));
+        final Endpoint.Authentication method = options.clientAuthenticationMethod();
+        if (Endpoint.Authentication.NONE.equals(method) || Endpoint.Authentication.CLIENT_SECRET_POST.equals(method)) {
+            parameters.add(new NameValue(OAuth2.Parameters.CLIENT_ID, options.clientId()));
+        }
+        if (Endpoint.Authentication.CLIENT_SECRET_POST.equals(method)) {
+            parameters.add(new NameValue(OAuth2.Parameters.CLIENT_SECRET, new String(secret.material())));
+        }
+        return List.copyOf(parameters);
+    }
+
+    /**
+     * Creates a completed stage with inferred success type.
+     *
+     * @param <T>     outcome success type
+     * @param outcome completed outcome
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Converts the codec-only success/error discrimination to the framework outcome boundary.
+     *
+     * @param decoded standard token success or OAuth error response
+     * @return successful token response, rejected client error, or failed upstream server error
+     */
+    private static Outcome<TokenEndpointResponse> decoded(final TokenResponseDecoder.Decoded decoded) {
+        return switch (decoded) {
+            case TokenResponseDecoder.Success success -> Outcome.succeeded(success.response());
+            case TokenResponseDecoder.Error error -> remote(error);
+            default -> Outcome
+                    .failed(failure(ErrorCode._502, "OAuth 2.x token decoder returned an unsupported result"));
+        };
+    }
+
+    /**
      * Encodes, authenticates, sends, and decodes one token request.
      *
      * @param request validated token request
@@ -302,23 +295,14 @@ public class TokenClient {
     }
 
     /**
-     * Adds exactly the client authentication parameters selected by the Source options.
+     * Creates a non-sensitive framework failure.
      *
-     * @param encoded standard grant parameters
-     * @param secret  optional client-secret lease
-     * @return immutable ordered form parameters
+     * @param code        shared Bus error code
+     * @param description safe diagnostic text
+     * @return closed failure value
      */
-    private List<NameValue> authenticated(final List<NameValue> encoded, final SecretLease secret) {
-        final List<NameValue> parameters = new ArrayList<>(
-                Assert.notNull(encoded, "OAuth 2.x encoded token parameters must not be null"));
-        final Endpoint.Authentication method = options.clientAuthenticationMethod();
-        if (Endpoint.Authentication.NONE.equals(method) || Endpoint.Authentication.CLIENT_SECRET_POST.equals(method)) {
-            parameters.add(new NameValue(OAuth2.Parameters.CLIENT_ID, options.clientId()));
-        }
-        if (Endpoint.Authentication.CLIENT_SECRET_POST.equals(method)) {
-            parameters.add(new NameValue(OAuth2.Parameters.CLIENT_SECRET, new String(secret.material())));
-        }
-        return List.copyOf(parameters);
+    private static Outcome.Failure failure(final Errors code, final String description) {
+        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
     }
 
     /**
@@ -334,6 +318,22 @@ public class TokenClient {
         } finally {
             Arrays.fill(encoded, (byte) 0);
         }
+    }
+
+    /**
+     * Maps a valid standard OAuth error response without exposing its diagnostic description or token material.
+     *
+     * @param error decoded OAuth error response and original HTTP status
+     * @return rejected protocol 4xx, failed 429 rate limit, or failed 5xx framework outcome
+     */
+    private static Outcome<TokenEndpointResponse> remote(final TokenResponseDecoder.Error error) {
+        final boolean rateLimited = error.status() == Http.Status.TOO_MANY_REQUESTS;
+        final boolean upstreamFailure = error.status() >= Http.Status.INTERNAL_SERVER_ERROR;
+        final Errors code = rateLimited ? ErrorCode._429
+                : upstreamFailure ? ErrorCode._502
+                        : error.status() == Http.Status.UNAUTHORIZED ? ErrorCode._401 : ErrorCode._400;
+        final Outcome.Failure failure = failure(code, "OAuth 2.x token endpoint returned a standard error response");
+        return rateLimited || upstreamFailure ? Outcome.failed(failure) : Outcome.rejected(failure);
     }
 
 }

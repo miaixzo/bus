@@ -141,6 +141,51 @@ public class TeambitionManifest implements VendorManifest<TeambitionOptions> {
     }
 
     /**
+     * Returns non-sensitive Teambition presentation metadata.
+     *
+     * @return immutable Teambition management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Teambition", "Teambition account authorization", "teambition");
+    }
+
+    /**
+     * Resolves the exact default Teambition manifest.
+     *
+     * @param variant requested Teambition variant
+     * @return immutable default manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (!DEFAULT.equals(variant)) {
+            throw new ValidateException("Teambition Vendor variant is not supported");
+        }
+        return VARIANT;
+    }
+
+    /**
+     * Returns the sole supported Teambition variant.
+     *
+     * @return immutable single-element manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable Teambition routing identifier.
+     *
+     * @return Teambition platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Creates one exact Teambition deviation declaration.
      *
      * @param operation    affected Source operation
@@ -162,51 +207,6 @@ public class TeambitionManifest implements VendorManifest<TeambitionOptions> {
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
                 method, enveloped);
-    }
-
-    /**
-     * Returns the stable Teambition routing identifier.
-     *
-     * @return Teambition platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Teambition presentation metadata.
-     *
-     * @return immutable Teambition management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Teambition", "Teambition account authorization", "teambition");
-    }
-
-    /**
-     * Returns the sole supported Teambition variant.
-     *
-     * @return immutable single-element manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Resolves the exact default Teambition manifest.
-     *
-     * @param variant requested Teambition variant
-     * @return immutable default manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (!DEFAULT.equals(variant)) {
-            throw new ValidateException("Teambition Vendor variant is not supported");
-        }
-        return VARIANT;
     }
 
 }

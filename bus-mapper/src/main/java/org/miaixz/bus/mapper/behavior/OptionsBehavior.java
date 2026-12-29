@@ -38,13 +38,12 @@ import org.miaixz.bus.mapper.Charter.Group;
 public interface OptionsBehavior extends UpsertBehavior {
 
     /**
-     * Returns all operation types supported by this dialect.
+     * Indicates whether JDBC requires explicit return columns for primary keys.
      *
-     * @return supported operation types
+     * @return whether to request generated keys by column name
      */
-    default EnumSet<Behavior> types() {
-        Behavior type = getUpsertType();
-        return type == null || type == Behavior.NONE ? EnumSet.noneOf(Behavior.class) : EnumSet.of(type);
+    default boolean requiresGeneratedKeyColumns() {
+        return false;
     }
 
     /**
@@ -68,12 +67,13 @@ public interface OptionsBehavior extends UpsertBehavior {
     }
 
     /**
-     * Indicates whether JDBC requires explicit return columns for primary keys.
+     * Returns all operation types supported by this dialect.
      *
-     * @return whether to request generated keys by column name
+     * @return supported operation types
      */
-    default boolean requiresGeneratedKeyColumns() {
-        return false;
+    default EnumSet<Behavior> types() {
+        Behavior type = getUpsertType();
+        return type == null || type == Behavior.NONE ? EnumSet.noneOf(Behavior.class) : EnumSet.of(type);
     }
 
 }

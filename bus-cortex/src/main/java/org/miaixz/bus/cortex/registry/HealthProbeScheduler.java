@@ -140,6 +140,53 @@ public class HealthProbeScheduler implements AutoCloseable, CortexLifecycle, Cor
     }
 
     /**
+     * Closes the scheduler by stopping probe submission and shutting down its executors.
+     */
+    @Override
+    public void close() {
+        stop();
+    }
+
+    /**
+     * Returns current health-probe diagnostics.
+     *
+     * @return diagnostics snapshot
+     */
+    @Override
+    public DiagnosticsSnapshot diagnostics() {
+        DiagnosticsSnapshot snapshot = new DiagnosticsSnapshot();
+        snapshot.setComponent("health-probe");
+        snapshot.setStatus(isRunning() ? "running" : "stopped");
+        snapshot.setMetrics(
+                Map.of(
+                        "running",
+                        isRunning(),
+                        "probeCount",
+                        probeCount.get(),
+                        "failureCount",
+                        failureCount.get(),
+                        "lastProbeAt",
+                        lastProbeAt,
+                        "intervalMs",
+                        intervalMs,
+                        "timeoutMs",
+                        timeoutMs));
+        snapshot.setLastError(lastError);
+        snapshot.setUpdatedAt(DateKit.current());
+        return snapshot;
+    }
+
+    /**
+     * Returns whether the periodic health scheduler is active.
+     *
+     * @return {@code true} when probes are scheduled and the scheduler is not stopped
+     */
+    @Override
+    public boolean isRunning() {
+        return started.get() && !stopped.get();
+    }
+
+    /**
      * Starts the periodic health probe scheduler.
      *
      * @throws IllegalStateException if the scheduler has already been stopped
@@ -171,42 +218,28 @@ public class HealthProbeScheduler implements AutoCloseable, CortexLifecycle, Cor
     }
 
     /**
-     * Returns whether the periodic health scheduler is active.
+     * Awaits termination of one executor during scheduler shutdown.
      *
-     * @return {@code true} when probes are scheduled and the scheduler is not stopped
+     * @param executorService executor to await
+     * @param name            logical executor name used for diagnostics
      */
-    @Override
-    public boolean isRunning() {
-        return started.get() && !stopped.get();
-    }
-
-    /**
-     * Returns current health-probe diagnostics.
-     *
-     * @return diagnostics snapshot
-     */
-    @Override
-    public DiagnosticsSnapshot diagnostics() {
-        DiagnosticsSnapshot snapshot = new DiagnosticsSnapshot();
-        snapshot.setComponent("health-probe");
-        snapshot.setStatus(isRunning() ? "running" : "stopped");
-        snapshot.setMetrics(
-                Map.of(
-                        "running",
-                        isRunning(),
-                        "probeCount",
-                        probeCount.get(),
-                        "failureCount",
-                        failureCount.get(),
-                        "lastProbeAt",
-                        lastProbeAt,
-                        "intervalMs",
-                        intervalMs,
-                        "timeoutMs",
-                        timeoutMs));
-        snapshot.setLastError(lastError);
-        snapshot.setUpdatedAt(DateKit.current());
-        return snapshot;
+    private void awaitTermination(ExecutorService executorService, String name) {
+        try {
+            if (!executorService
+                    .awaitTermination(Math.max(timeoutMs, Chrono.SECOND.getMillis()), TimeUnit.MILLISECONDS)) {
+                Logger.warn(false, "Cortex", "Health timed out while stopping {}", name);
+            }
+        } catch (InterruptedException e) {
+            Logger.warn(
+                    false,
+                    "Cortex",
+                    e,
+                    "Cortex operation failed: provider={}, recoverable={}, exception={}",
+                    "HealthProbeScheduler",
+                    false,
+                    e.getClass().getSimpleName());
+            Thread.currentThread().interrupt();
+        }
     }
 
     /**
@@ -356,39 +389,6 @@ public class HealthProbeScheduler implements AutoCloseable, CortexLifecycle, Cor
                 Protocol.TCP.name.equals(scheme) ? null : health.getPath() == null ? "/health" : health.getPath());
         target.health(health);
         return target;
-    }
-
-    /**
-     * Awaits termination of one executor during scheduler shutdown.
-     *
-     * @param executorService executor to await
-     * @param name            logical executor name used for diagnostics
-     */
-    private void awaitTermination(ExecutorService executorService, String name) {
-        try {
-            if (!executorService
-                    .awaitTermination(Math.max(timeoutMs, Chrono.SECOND.getMillis()), TimeUnit.MILLISECONDS)) {
-                Logger.warn(false, "Cortex", "Health timed out while stopping {}", name);
-            }
-        } catch (InterruptedException e) {
-            Logger.warn(
-                    false,
-                    "Cortex",
-                    e,
-                    "Cortex operation failed: provider={}, recoverable={}, exception={}",
-                    "HealthProbeScheduler",
-                    false,
-                    e.getClass().getSimpleName());
-            Thread.currentThread().interrupt();
-        }
-    }
-
-    /**
-     * Closes the scheduler by stopping probe submission and shutting down its executors.
-     */
-    @Override
-    public void close() {
-        stop();
     }
 
 }

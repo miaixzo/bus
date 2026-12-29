@@ -81,6 +81,27 @@ public record TaobaoOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
     }
 
     /**
+     * Returns a diagnostic representation without client, credential-reference, or callback values.
+     *
+     * @return redacted immutable options summary
+     */
+    @Override
+    public String toString() {
+        return "TaobaoOptions[vendor=" + vendor + Builder.VARIANT + variant
+                + ", clientId=[REDACTED], credential=[REDACTED], redirectUri=[REDACTED], scopes=[]]";
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<TaobaoOptions> type() {
+        return TaobaoOptions.class;
+    }
+
+    /**
      * Validates one absolute credential-free fragmentless application callback.
      *
      * @param value callback URI registered with Taobao
@@ -101,27 +122,6 @@ public record TaobaoOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
         } catch (URISyntaxException cause) {
             throw new ValidateException("Taobao redirect URI is invalid", cause);
         }
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<TaobaoOptions> type() {
-        return TaobaoOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic representation without client, credential-reference, or callback values.
-     *
-     * @return redacted immutable options summary
-     */
-    @Override
-    public String toString() {
-        return "TaobaoOptions[vendor=" + vendor + Builder.VARIANT + variant
-                + ", clientId=[REDACTED], credential=[REDACTED], redirectUri=[REDACTED], scopes=[]]";
     }
 
 }

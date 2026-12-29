@@ -93,58 +93,6 @@ public class DeviceAuthorizationClient {
     }
 
     /**
-     * Converts codec branch discrimination into the framework outcome boundary.
-     *
-     * @param decoded standard device authorization success or OAuth error
-     * @return successful response, rejected client error, or failed upstream server error
-     */
-    private static Outcome<DeviceAuthorizationResponse> decoded(final DeviceAuthorizationCodec.Decoded decoded) {
-        return switch (decoded) {
-            case DeviceAuthorizationCodec.Success success -> Outcome.succeeded(success.response());
-            case DeviceAuthorizationCodec.Error error -> remote(error);
-            default -> throw new IllegalStateException("Unsupported protocol model implementation");
-        };
-    }
-
-    /**
-     * Maps a valid standard OAuth endpoint error without exposing its description or device credentials.
-     *
-     * @param error decoded OAuth error response and original status
-     * @return rejected 4xx or failed 5xx outcome
-     */
-    private static Outcome<DeviceAuthorizationResponse> remote(final DeviceAuthorizationCodec.Error error) {
-        final Errors code = error.status() >= Http.Status.INTERNAL_SERVER_ERROR ? ErrorCode._502
-                : error.status() == Http.Status.UNAUTHORIZED ? ErrorCode._401 : ErrorCode._400;
-        final Outcome.Failure failure = new Outcome.Failure(code,
-                "OAuth 2.x device authorization endpoint returned a standard error response",
-                new JsonValue.ObjectValue(Map.of()));
-        return error.status() >= Http.Status.INTERNAL_SERVER_ERROR ? Outcome.failed(failure)
-                : Outcome.rejected(failure);
-    }
-
-    /**
-     * Creates a non-sensitive framework failure.
-     *
-     * @param code        shared Bus error code
-     * @param description safe diagnostic text
-     * @return closed failure value
-     */
-    private static Outcome.Failure failure(final Errors code, final String description) {
-        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates a completed stage with inferred success type.
-     *
-     * @param <T>     outcome success type
-     * @param outcome completed outcome
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Obtains device and user codes for the registered public client.
      *
      * @param request standard device authorization request
@@ -187,6 +135,47 @@ public class DeviceAuthorizationClient {
                     case Outcome.Failed<SecretLease> failed -> completed(Outcome.failed(failed.failure()));
                     default -> throw new IllegalStateException("Unsupported Outcome implementation");
                 });
+    }
+
+    /**
+     * Adds the body credential required by the selected client authentication method.
+     *
+     * @param encoded standard device authorization parameters containing client_id
+     * @param secret  optional client-secret lease
+     * @return immutable ordered form parameters
+     */
+    private List<NameValue> authenticated(final List<NameValue> encoded, final SecretLease secret) {
+        final List<NameValue> parameters = new ArrayList<>(
+                Assert.notNull(encoded, "OAuth 2.x encoded device authorization parameters must not be null"));
+        if (Endpoint.Authentication.CLIENT_SECRET_POST.equals(options.clientAuthenticationMethod())) {
+            parameters.add(new NameValue(OAuth2.Parameters.CLIENT_SECRET, new String(secret.material())));
+        }
+        return List.copyOf(parameters);
+    }
+
+    /**
+     * Creates a completed stage with inferred success type.
+     *
+     * @param <T>     outcome success type
+     * @param outcome completed outcome
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Converts codec branch discrimination into the framework outcome boundary.
+     *
+     * @param decoded standard device authorization success or OAuth error
+     * @return successful response, rejected client error, or failed upstream server error
+     */
+    private static Outcome<DeviceAuthorizationResponse> decoded(final DeviceAuthorizationCodec.Decoded decoded) {
+        return switch (decoded) {
+            case DeviceAuthorizationCodec.Success success -> Outcome.succeeded(success.response());
+            case DeviceAuthorizationCodec.Error error -> remote(error);
+            default -> throw new IllegalStateException("Unsupported protocol model implementation");
+        };
     }
 
     /**
@@ -236,19 +225,14 @@ public class DeviceAuthorizationClient {
     }
 
     /**
-     * Adds the body credential required by the selected client authentication method.
+     * Creates a non-sensitive framework failure.
      *
-     * @param encoded standard device authorization parameters containing client_id
-     * @param secret  optional client-secret lease
-     * @return immutable ordered form parameters
+     * @param code        shared Bus error code
+     * @param description safe diagnostic text
+     * @return closed failure value
      */
-    private List<NameValue> authenticated(final List<NameValue> encoded, final SecretLease secret) {
-        final List<NameValue> parameters = new ArrayList<>(
-                Assert.notNull(encoded, "OAuth 2.x encoded device authorization parameters must not be null"));
-        if (Endpoint.Authentication.CLIENT_SECRET_POST.equals(options.clientAuthenticationMethod())) {
-            parameters.add(new NameValue(OAuth2.Parameters.CLIENT_SECRET, new String(secret.material())));
-        }
-        return List.copyOf(parameters);
+    private static Outcome.Failure failure(final Errors code, final String description) {
+        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
     }
 
     /**
@@ -264,6 +248,22 @@ public class DeviceAuthorizationClient {
         } finally {
             Arrays.fill(encoded, (byte) 0);
         }
+    }
+
+    /**
+     * Maps a valid standard OAuth endpoint error without exposing its description or device credentials.
+     *
+     * @param error decoded OAuth error response and original status
+     * @return rejected 4xx or failed 5xx outcome
+     */
+    private static Outcome<DeviceAuthorizationResponse> remote(final DeviceAuthorizationCodec.Error error) {
+        final Errors code = error.status() >= Http.Status.INTERNAL_SERVER_ERROR ? ErrorCode._502
+                : error.status() == Http.Status.UNAUTHORIZED ? ErrorCode._401 : ErrorCode._400;
+        final Outcome.Failure failure = new Outcome.Failure(code,
+                "OAuth 2.x device authorization endpoint returned a standard error response",
+                new JsonValue.ObjectValue(Map.of()));
+        return error.status() >= Http.Status.INTERNAL_SERVER_ERROR ? Outcome.failed(failure)
+                : Outcome.rejected(failure);
     }
 
 }

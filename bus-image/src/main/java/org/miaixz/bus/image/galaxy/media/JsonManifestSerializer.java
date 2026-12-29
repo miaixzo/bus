@@ -51,17 +51,6 @@ public class JsonManifestSerializer {
     }
 
     /**
-     * Gets a DICOM keyword.
-     *
-     * @param tag the tag.
-     * @return the keyword.
-     */
-    private static String keyword(int tag) {
-        String keyword = ElementDictionary.getStandardElementDictionary().keywordOf(tag);
-        return keyword == null || keyword.isBlank() ? Tag.toString(tag) : keyword;
-    }
-
-    /**
      * Writes a manifest as JSON.
      *
      * @param manifest the manifest.
@@ -83,6 +72,17 @@ public class JsonManifestSerializer {
         }
 
         writer.append("}}");
+    }
+
+    /**
+     * Gets a DICOM keyword.
+     *
+     * @param tag the tag.
+     * @return the keyword.
+     */
+    private static String keyword(int tag) {
+        String keyword = ElementDictionary.getStandardElementDictionary().keywordOf(tag);
+        return keyword == null || keyword.isBlank() ? Tag.toString(tag) : keyword;
     }
 
     /**
@@ -124,6 +124,53 @@ public class JsonManifestSerializer {
     }
 
     /**
+     * Writes an attribute.
+     *
+     * @param first whether this is the first property.
+     * @param name  the name.
+     * @param value the value.
+     * @return false after a property has been written.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private boolean writeAttribute(boolean first, String name, String value) throws IOException {
+        if (name == null || value == null || value.trim().isEmpty()) {
+            return first;
+        }
+        writeComma(first);
+        writeName(name);
+        writeString(value);
+        return false;
+    }
+
+    /**
+     * Writes a boolean attribute.
+     *
+     * @param first whether this is the first property.
+     * @param name  the name.
+     * @param value the value.
+     * @return false after a property has been written.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private boolean writeBooleanAttribute(boolean first, String name, boolean value) throws IOException {
+        writeComma(first);
+        writeName(name);
+        writer.append(Boolean.toString(value));
+        return false;
+    }
+
+    /**
+     * Writes a comma when needed.
+     *
+     * @param first whether this is the first property.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private void writeComma(boolean first) throws IOException {
+        if (!first) {
+            writer.append(Symbol.C_COMMA);
+        }
+    }
+
+    /**
      * Writes HTTP tags.
      *
      * @param first whether this is the first property.
@@ -155,35 +202,80 @@ public class JsonManifestSerializer {
     }
 
     /**
-     * Writes viewer messages.
+     * Writes an instance.
      *
-     * @param first    whether this is the first property.
-     * @param messages the viewer messages.
+     * @param instance the instance.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private void writeInstance(ManifestInstance instance) throws IOException {
+        writer.append(Symbol.C_BRACE_LEFT);
+        boolean first = true;
+        first = writeAttribute(first, keyword(Tag.SOPInstanceUID), instance.getSopInstanceUID());
+        first = writeAttribute(first, keyword(Tag.SOPClassUID), instance.getSopClassUID());
+        first = writeAttribute(first, keyword(Tag.TransferSyntaxUID), instance.getTransferSyntaxUID());
+        first = writeAttribute(first, keyword(Tag.ImageComments), instance.getImageComments());
+        first = writeAttribute(first, keyword(Tag.InstanceNumber), instance.getStringInstanceNumber());
+        writeAttribute(first, "DirectDownloadFile", instance.getDirectDownloadFile());
+        writer.append(Symbol.C_BRACE_RIGHT);
+    }
+
+    /**
+     * Writes instances.
+     *
+     * @param first     whether this is the first property.
+     * @param instances the instances.
      * @return false after a property has been written.
      * @throws IOException if the operation cannot be completed.
      */
-    private boolean writeViewerMessages(boolean first, Collection<ViewerMessage> messages) throws IOException {
-        if (messages == null || messages.isEmpty()) {
+    private boolean writeInstances(boolean first, Collection<ManifestInstance> instances) throws IOException {
+        if (instances == null || instances.isEmpty()) {
             return first;
         }
         writeComma(first);
-        writeName(ViewerMessage.TAG_DOCUMENT_MSG);
+        writeName(ManifestXml.Level.INSTANCE.getTagName());
         writer.append(Symbol.C_BRACKET_LEFT);
 
+        ArrayList<ManifestInstance> sortedInstances = new ArrayList<>(instances);
+        Collections.sort(sortedInstances);
         boolean itemFirst = true;
-        for (ViewerMessage message : messages) {
+        for (ManifestInstance instance : sortedInstances) {
             writeComma(itemFirst);
-            writer.append(Symbol.C_BRACE_LEFT);
-            boolean propertyFirst = true;
-            propertyFirst = writeAttribute(propertyFirst, ViewerMessage.MSG_ATTRIBUTE_TITLE, message.title());
-            propertyFirst = writeAttribute(propertyFirst, ViewerMessage.MSG_ATTRIBUTE_DESC, message.message());
-            writeAttribute(propertyFirst, ViewerMessage.MSG_ATTRIBUTE_LEVEL, message.level().name());
-            writer.append(Symbol.C_BRACE_RIGHT);
+            writeInstance(instance);
             itemFirst = false;
         }
 
         writer.append(Symbol.C_BRACKET_RIGHT);
         return false;
+    }
+
+    /**
+     * Writes a property name.
+     *
+     * @param name the name.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private void writeName(String name) throws IOException {
+        writeString(name);
+        writer.append(Symbol.C_COLON);
+    }
+
+    /**
+     * Writes a patient.
+     *
+     * @param patient the patient.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private void writePatient(ManifestPatient patient) throws IOException {
+        writer.append(Symbol.C_BRACE_LEFT);
+        boolean first = true;
+        first = writeAttribute(first, keyword(Tag.PatientID), patient.getPatientID());
+        first = writeAttribute(first, keyword(Tag.IssuerOfPatientID), patient.getIssuerOfPatientID());
+        first = writeAttribute(first, keyword(Tag.PatientName), patient.getPatientName());
+        first = writeAttribute(first, keyword(Tag.PatientBirthDate), patient.getPatientBirthDate());
+        first = writeAttribute(first, keyword(Tag.PatientBirthTime), patient.getPatientBirthTime());
+        first = writeAttribute(first, keyword(Tag.PatientSex), patient.getPatientSex());
+        writeStudies(first, patient.getStudies());
+        writer.append(Symbol.C_BRACE_RIGHT);
     }
 
     /**
@@ -213,74 +305,6 @@ public class JsonManifestSerializer {
 
         writer.append(Symbol.C_BRACKET_RIGHT);
         return false;
-    }
-
-    /**
-     * Writes a patient.
-     *
-     * @param patient the patient.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private void writePatient(ManifestPatient patient) throws IOException {
-        writer.append(Symbol.C_BRACE_LEFT);
-        boolean first = true;
-        first = writeAttribute(first, keyword(Tag.PatientID), patient.getPatientID());
-        first = writeAttribute(first, keyword(Tag.IssuerOfPatientID), patient.getIssuerOfPatientID());
-        first = writeAttribute(first, keyword(Tag.PatientName), patient.getPatientName());
-        first = writeAttribute(first, keyword(Tag.PatientBirthDate), patient.getPatientBirthDate());
-        first = writeAttribute(first, keyword(Tag.PatientBirthTime), patient.getPatientBirthTime());
-        first = writeAttribute(first, keyword(Tag.PatientSex), patient.getPatientSex());
-        writeStudies(first, patient.getStudies());
-        writer.append(Symbol.C_BRACE_RIGHT);
-    }
-
-    /**
-     * Writes studies.
-     *
-     * @param first   whether this is the first property.
-     * @param studies the studies.
-     * @return false after a property has been written.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private boolean writeStudies(boolean first, Collection<ManifestStudy> studies) throws IOException {
-        if (studies == null || studies.isEmpty()) {
-            return first;
-        }
-        writeComma(first);
-        writeName(ManifestXml.Level.STUDY.getTagName());
-        writer.append(Symbol.C_BRACKET_LEFT);
-
-        ArrayList<ManifestStudy> sortedStudies = new ArrayList<>(studies);
-        Collections.sort(sortedStudies);
-        boolean itemFirst = true;
-        for (ManifestStudy study : sortedStudies) {
-            writeComma(itemFirst);
-            writeStudy(study);
-            itemFirst = false;
-        }
-
-        writer.append(Symbol.C_BRACKET_RIGHT);
-        return false;
-    }
-
-    /**
-     * Writes a study.
-     *
-     * @param study the study.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private void writeStudy(ManifestStudy study) throws IOException {
-        writer.append(Symbol.C_BRACE_LEFT);
-        boolean first = true;
-        first = writeAttribute(first, keyword(Tag.StudyInstanceUID), study.getStudyInstanceUID());
-        first = writeAttribute(first, keyword(Tag.StudyDescription), study.getStudyDescription());
-        first = writeAttribute(first, keyword(Tag.StudyDate), study.getStudyDate());
-        first = writeAttribute(first, keyword(Tag.StudyTime), study.getStudyTime());
-        first = writeAttribute(first, keyword(Tag.AccessionNumber), study.getAccessionNumber());
-        first = writeAttribute(first, keyword(Tag.StudyID), study.getStudyID());
-        first = writeAttribute(first, keyword(Tag.ReferringPhysicianName), study.getReferringPhysicianName());
-        writeSeries(first, study.getSeries());
-        writer.append(Symbol.C_BRACE_RIGHT);
     }
 
     /**
@@ -335,99 +359,6 @@ public class JsonManifestSerializer {
     }
 
     /**
-     * Writes instances.
-     *
-     * @param first     whether this is the first property.
-     * @param instances the instances.
-     * @return false after a property has been written.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private boolean writeInstances(boolean first, Collection<ManifestInstance> instances) throws IOException {
-        if (instances == null || instances.isEmpty()) {
-            return first;
-        }
-        writeComma(first);
-        writeName(ManifestXml.Level.INSTANCE.getTagName());
-        writer.append(Symbol.C_BRACKET_LEFT);
-
-        ArrayList<ManifestInstance> sortedInstances = new ArrayList<>(instances);
-        Collections.sort(sortedInstances);
-        boolean itemFirst = true;
-        for (ManifestInstance instance : sortedInstances) {
-            writeComma(itemFirst);
-            writeInstance(instance);
-            itemFirst = false;
-        }
-
-        writer.append(Symbol.C_BRACKET_RIGHT);
-        return false;
-    }
-
-    /**
-     * Writes an instance.
-     *
-     * @param instance the instance.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private void writeInstance(ManifestInstance instance) throws IOException {
-        writer.append(Symbol.C_BRACE_LEFT);
-        boolean first = true;
-        first = writeAttribute(first, keyword(Tag.SOPInstanceUID), instance.getSopInstanceUID());
-        first = writeAttribute(first, keyword(Tag.SOPClassUID), instance.getSopClassUID());
-        first = writeAttribute(first, keyword(Tag.TransferSyntaxUID), instance.getTransferSyntaxUID());
-        first = writeAttribute(first, keyword(Tag.ImageComments), instance.getImageComments());
-        first = writeAttribute(first, keyword(Tag.InstanceNumber), instance.getStringInstanceNumber());
-        writeAttribute(first, "DirectDownloadFile", instance.getDirectDownloadFile());
-        writer.append(Symbol.C_BRACE_RIGHT);
-    }
-
-    /**
-     * Writes a boolean attribute.
-     *
-     * @param first whether this is the first property.
-     * @param name  the name.
-     * @param value the value.
-     * @return false after a property has been written.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private boolean writeBooleanAttribute(boolean first, String name, boolean value) throws IOException {
-        writeComma(first);
-        writeName(name);
-        writer.append(Boolean.toString(value));
-        return false;
-    }
-
-    /**
-     * Writes an attribute.
-     *
-     * @param first whether this is the first property.
-     * @param name  the name.
-     * @param value the value.
-     * @return false after a property has been written.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private boolean writeAttribute(boolean first, String name, String value) throws IOException {
-        if (name == null || value == null || value.trim().isEmpty()) {
-            return first;
-        }
-        writeComma(first);
-        writeName(name);
-        writeString(value);
-        return false;
-    }
-
-    /**
-     * Writes a property name.
-     *
-     * @param name the name.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private void writeName(String name) throws IOException {
-        writeString(name);
-        writer.append(Symbol.C_COLON);
-    }
-
-    /**
      * Writes a JSON string.
      *
      * @param value the value.
@@ -458,15 +389,84 @@ public class JsonManifestSerializer {
     }
 
     /**
-     * Writes a comma when needed.
+     * Writes studies.
      *
-     * @param first whether this is the first property.
+     * @param first   whether this is the first property.
+     * @param studies the studies.
+     * @return false after a property has been written.
      * @throws IOException if the operation cannot be completed.
      */
-    private void writeComma(boolean first) throws IOException {
-        if (!first) {
-            writer.append(Symbol.C_COMMA);
+    private boolean writeStudies(boolean first, Collection<ManifestStudy> studies) throws IOException {
+        if (studies == null || studies.isEmpty()) {
+            return first;
         }
+        writeComma(first);
+        writeName(ManifestXml.Level.STUDY.getTagName());
+        writer.append(Symbol.C_BRACKET_LEFT);
+
+        ArrayList<ManifestStudy> sortedStudies = new ArrayList<>(studies);
+        Collections.sort(sortedStudies);
+        boolean itemFirst = true;
+        for (ManifestStudy study : sortedStudies) {
+            writeComma(itemFirst);
+            writeStudy(study);
+            itemFirst = false;
+        }
+
+        writer.append(Symbol.C_BRACKET_RIGHT);
+        return false;
+    }
+
+    /**
+     * Writes a study.
+     *
+     * @param study the study.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private void writeStudy(ManifestStudy study) throws IOException {
+        writer.append(Symbol.C_BRACE_LEFT);
+        boolean first = true;
+        first = writeAttribute(first, keyword(Tag.StudyInstanceUID), study.getStudyInstanceUID());
+        first = writeAttribute(first, keyword(Tag.StudyDescription), study.getStudyDescription());
+        first = writeAttribute(first, keyword(Tag.StudyDate), study.getStudyDate());
+        first = writeAttribute(first, keyword(Tag.StudyTime), study.getStudyTime());
+        first = writeAttribute(first, keyword(Tag.AccessionNumber), study.getAccessionNumber());
+        first = writeAttribute(first, keyword(Tag.StudyID), study.getStudyID());
+        first = writeAttribute(first, keyword(Tag.ReferringPhysicianName), study.getReferringPhysicianName());
+        writeSeries(first, study.getSeries());
+        writer.append(Symbol.C_BRACE_RIGHT);
+    }
+
+    /**
+     * Writes viewer messages.
+     *
+     * @param first    whether this is the first property.
+     * @param messages the viewer messages.
+     * @return false after a property has been written.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private boolean writeViewerMessages(boolean first, Collection<ViewerMessage> messages) throws IOException {
+        if (messages == null || messages.isEmpty()) {
+            return first;
+        }
+        writeComma(first);
+        writeName(ViewerMessage.TAG_DOCUMENT_MSG);
+        writer.append(Symbol.C_BRACKET_LEFT);
+
+        boolean itemFirst = true;
+        for (ViewerMessage message : messages) {
+            writeComma(itemFirst);
+            writer.append(Symbol.C_BRACE_LEFT);
+            boolean propertyFirst = true;
+            propertyFirst = writeAttribute(propertyFirst, ViewerMessage.MSG_ATTRIBUTE_TITLE, message.title());
+            propertyFirst = writeAttribute(propertyFirst, ViewerMessage.MSG_ATTRIBUTE_DESC, message.message());
+            writeAttribute(propertyFirst, ViewerMessage.MSG_ATTRIBUTE_LEVEL, message.level().name());
+            writer.append(Symbol.C_BRACE_RIGHT);
+            itemFirst = false;
+        }
+
+        writer.append(Symbol.C_BRACKET_RIGHT);
+        return false;
     }
 
 }

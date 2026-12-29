@@ -72,21 +72,21 @@ public class JdbcDescriptor {
     }
 
     /**
-     * Returns datasource prefixes in descending priority order.
-     *
-     * @return immutable datasource prefix list
-     */
-    List<String> getPrefixes() {
-        return this.prefixes;
-    }
-
-    /**
      * Returns the default datasource implementation class name.
      *
      * @return default datasource implementation class name
      */
     String getDefaultType() {
         return this.defaultType;
+    }
+
+    /**
+     * Returns datasource prefixes in descending priority order.
+     *
+     * @return immutable datasource prefix list
+     */
+    List<String> getPrefixes() {
+        return this.prefixes;
     }
 
 }

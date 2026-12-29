@@ -81,84 +81,6 @@ public class DynamicDataSource extends AbstractRoutingDataSource implements Auto
     }
 
     /**
-     * Closes an owned datasource when it exposes an explicit close contract.
-     *
-     * @param dataSource owned datasource
-     */
-    private static void closeDataSource(DataSource dataSource) {
-        if (dataSource instanceof AutoCloseable closeable) {
-            try {
-                closeable.close();
-            } catch (RuntimeException exception) {
-                throw exception;
-            } catch (Exception exception) {
-                throw new IllegalStateException("Failed to close datasource: " + dataSource.getClass().getName(),
-                        exception);
-            }
-        }
-    }
-
-    /**
-     * Adds a secondary lifecycle failure without losing the first failure.
-     *
-     * @param current   first failure, or {@code null}
-     * @param secondary subsequent failure
-     * @return retained first failure
-     */
-    private static RuntimeException append(RuntimeException current, RuntimeException secondary) {
-        if (current == null) {
-            return secondary;
-        }
-        current.addSuppressed(secondary);
-        return current;
-    }
-
-    /**
-     * Sets the primary datasource key.
-     *
-     * @param primary configured primary key
-     */
-    public synchronized void setPrimary(String primary) {
-        ensureOpen();
-        if (primary == null || primary.isBlank()) {
-            throw new IllegalArgumentException("Primary datasource key must not be blank");
-        }
-        String previous = this.primary;
-        this.primary = primary.trim();
-        if (this.initialized) {
-            try {
-                refreshRoutes();
-            } catch (RuntimeException | Error exception) {
-                this.primary = previous;
-                try {
-                    refreshRoutes();
-                } catch (RuntimeException rollbackException) {
-                    exception.addSuppressed(rollbackException);
-                }
-                throw exception;
-            }
-        }
-    }
-
-    /**
-     * Returns the explicitly selected key or the primary route.
-     *
-     * @return effective datasource lookup key
-     */
-    @Override
-    protected Object determineCurrentLookupKey() {
-        ensureOpen();
-        String key = this.dataSourceHolder.getCurrentKey();
-        if (key == null) {
-            return this.primary;
-        }
-        if (!this.keySet.contains(key)) {
-            throw new IllegalStateException("Unable to locate datasource by key '" + key + Symbol.SINGLE_QUOTE);
-        }
-        return key;
-    }
-
-    /**
      * Resolves registered routes with strict fallback behavior.
      */
     @Override
@@ -181,18 +103,50 @@ public class DynamicDataSource extends AbstractRoutingDataSource implements Auto
     }
 
     /**
-     * Rebuilds Spring's resolved datasource map from the current route definitions.
+     * Releases every datasource owned by this routing bean and clears its thread routing state.
+     * <p>
+     * Closing is idempotent. Each datasource instance is closed at most once even when multiple routing keys reference
+     * it.
      */
-    private void refreshRoutes() {
-        if (this.primary == null || !this.targetDataSources.containsKey(this.primary)) {
-            throw new IllegalStateException("Primary datasource key is not registered");
+    @Override
+    public synchronized void close() {
+        if (this.closed) {
+            return;
         }
-        super.setTargetDataSources(this.targetDataSources);
-        super.setDefaultTargetDataSource(this.targetDataSources.get(this.primary));
-        super.setLenientFallback(false);
-        super.afterPropertiesSet();
+        this.closed = true;
+        Map<Object, Object> owned = new LinkedHashMap<>(this.targetDataSources);
+        this.targetDataSources.clear();
         this.keySet.clear();
-        this.keySet.addAll(getResolvedDataSources().keySet());
+        this.initialized = false;
+        this.dataSourceHolder.remove();
+
+        Set<DataSource> released = Collections.newSetFromMap(new IdentityHashMap<>());
+        RuntimeException failure = null;
+        try {
+            super.setTargetDataSources(Map.of());
+            super.setDefaultTargetDataSource(null);
+            super.afterPropertiesSet();
+        } catch (RuntimeException exception) {
+            failure = append(failure, exception);
+        }
+        for (Map.Entry<Object, Object> entry : owned.entrySet()) {
+            DataSource dataSource = (DataSource) entry.getValue();
+            try {
+                notifyRemoved(entry.getKey(), dataSource);
+            } catch (RuntimeException exception) {
+                failure = append(failure, exception);
+            }
+            if (released.add(dataSource)) {
+                try {
+                    closeDataSource(dataSource);
+                } catch (RuntimeException exception) {
+                    failure = append(failure, exception);
+                }
+            }
+        }
+        if (failure != null) {
+            throw failure;
+        }
     }
 
     /**
@@ -249,12 +203,21 @@ public class DynamicDataSource extends AbstractRoutingDataSource implements Auto
     }
 
     /**
-     * Returns an immutable view of configured datasource targets.
+     * Returns the explicitly selected key or the primary route.
      *
-     * @return datasource targets keyed by routing name
+     * @return effective datasource lookup key
      */
-    public synchronized Map<Object, Object> getAllDataSources() {
-        return Map.copyOf(this.targetDataSources);
+    @Override
+    protected Object determineCurrentLookupKey() {
+        ensureOpen();
+        String key = this.dataSourceHolder.getCurrentKey();
+        if (key == null) {
+            return this.primary;
+        }
+        if (!this.keySet.contains(key)) {
+            throw new IllegalStateException("Unable to locate datasource by key '" + key + Symbol.SINGLE_QUOTE);
+        }
+        return key;
     }
 
     /**
@@ -303,6 +266,25 @@ public class DynamicDataSource extends AbstractRoutingDataSource implements Auto
     }
 
     /**
+     * Returns an immutable view of configured datasource targets.
+     *
+     * @return datasource targets keyed by routing name
+     */
+    public synchronized Map<Object, Object> getAllDataSources() {
+        return Map.copyOf(this.targetDataSources);
+    }
+
+    /**
+     * Returns the datasource selected for the current routing scope.
+     *
+     * @return active datasource
+     */
+    public DataSource getCurrentDataSource() {
+        ensureOpen();
+        return super.determineTargetDataSource();
+    }
+
+    /**
      * Removes a non-primary datasource and refreshes resolved routes.
      *
      * @param key datasource key
@@ -332,60 +314,82 @@ public class DynamicDataSource extends AbstractRoutingDataSource implements Auto
     }
 
     /**
-     * Releases every datasource owned by this routing bean and clears its thread routing state.
-     * <p>
-     * Closing is idempotent. Each datasource instance is closed at most once even when multiple routing keys reference
-     * it.
+     * Sets the primary datasource key.
+     *
+     * @param primary configured primary key
      */
-    @Override
-    public synchronized void close() {
-        if (this.closed) {
-            return;
+    public synchronized void setPrimary(String primary) {
+        ensureOpen();
+        if (primary == null || primary.isBlank()) {
+            throw new IllegalArgumentException("Primary datasource key must not be blank");
         }
-        this.closed = true;
-        Map<Object, Object> owned = new LinkedHashMap<>(this.targetDataSources);
-        this.targetDataSources.clear();
-        this.keySet.clear();
-        this.initialized = false;
-        this.dataSourceHolder.remove();
-
-        Set<DataSource> released = Collections.newSetFromMap(new IdentityHashMap<>());
-        RuntimeException failure = null;
-        try {
-            super.setTargetDataSources(Map.of());
-            super.setDefaultTargetDataSource(null);
-            super.afterPropertiesSet();
-        } catch (RuntimeException exception) {
-            failure = append(failure, exception);
-        }
-        for (Map.Entry<Object, Object> entry : owned.entrySet()) {
-            DataSource dataSource = (DataSource) entry.getValue();
+        String previous = this.primary;
+        this.primary = primary.trim();
+        if (this.initialized) {
             try {
-                notifyRemoved(entry.getKey(), dataSource);
-            } catch (RuntimeException exception) {
-                failure = append(failure, exception);
-            }
-            if (released.add(dataSource)) {
+                refreshRoutes();
+            } catch (RuntimeException | Error exception) {
+                this.primary = previous;
                 try {
-                    closeDataSource(dataSource);
-                } catch (RuntimeException exception) {
-                    failure = append(failure, exception);
+                    refreshRoutes();
+                } catch (RuntimeException rollbackException) {
+                    exception.addSuppressed(rollbackException);
                 }
+                throw exception;
             }
-        }
-        if (failure != null) {
-            throw failure;
         }
     }
 
     /**
-     * Returns the datasource selected for the current routing scope.
+     * Adds a secondary lifecycle failure without losing the first failure.
      *
-     * @return active datasource
+     * @param current   first failure, or {@code null}
+     * @param secondary subsequent failure
+     * @return retained first failure
      */
-    public DataSource getCurrentDataSource() {
-        ensureOpen();
-        return super.determineTargetDataSource();
+    private static RuntimeException append(RuntimeException current, RuntimeException secondary) {
+        if (current == null) {
+            return secondary;
+        }
+        current.addSuppressed(secondary);
+        return current;
+    }
+
+    /**
+     * Closes an owned datasource when it exposes an explicit close contract.
+     *
+     * @param dataSource owned datasource
+     */
+    private static void closeDataSource(DataSource dataSource) {
+        if (dataSource instanceof AutoCloseable closeable) {
+            try {
+                closeable.close();
+            } catch (RuntimeException exception) {
+                throw exception;
+            } catch (Exception exception) {
+                throw new IllegalStateException("Failed to close datasource: " + dataSource.getClass().getName(),
+                        exception);
+            }
+        }
+    }
+
+    /**
+     * Rejects route mutations after this datasource has been closed.
+     */
+    private void ensureOpen() {
+        if (this.closed) {
+            throw new IllegalStateException("Dynamic datasource is closed");
+        }
+    }
+
+    /**
+     * Returns whether a datasource instance remains registered under another key.
+     *
+     * @param candidate datasource instance
+     * @return {@code true} when the exact instance remains registered
+     */
+    private boolean isRegistered(DataSource candidate) {
+        return this.targetDataSources.values().stream().anyMatch(value -> value == candidate);
     }
 
     /**
@@ -409,6 +413,21 @@ public class DynamicDataSource extends AbstractRoutingDataSource implements Auto
     }
 
     /**
+     * Rebuilds Spring's resolved datasource map from the current route definitions.
+     */
+    private void refreshRoutes() {
+        if (this.primary == null || !this.targetDataSources.containsKey(this.primary)) {
+            throw new IllegalStateException("Primary datasource key is not registered");
+        }
+        super.setTargetDataSources(this.targetDataSources);
+        super.setDefaultTargetDataSource(this.targetDataSources.get(this.primary));
+        super.setLenientFallback(false);
+        super.afterPropertiesSet();
+        this.keySet.clear();
+        this.keySet.addAll(getResolvedDataSources().keySet());
+    }
+
+    /**
      * Notifies listeners and closes a removed datasource when no remaining route references it.
      *
      * @param key        removed routing key
@@ -421,25 +440,6 @@ public class DynamicDataSource extends AbstractRoutingDataSource implements Auto
             if (!isRegistered(dataSource)) {
                 closeDataSource(dataSource);
             }
-        }
-    }
-
-    /**
-     * Returns whether a datasource instance remains registered under another key.
-     *
-     * @param candidate datasource instance
-     * @return {@code true} when the exact instance remains registered
-     */
-    private boolean isRegistered(DataSource candidate) {
-        return this.targetDataSources.values().stream().anyMatch(value -> value == candidate);
-    }
-
-    /**
-     * Rejects route mutations after this datasource has been closed.
-     */
-    private void ensureOpen() {
-        if (this.closed) {
-            throw new IllegalStateException("Dynamic datasource is closed");
         }
     }
 

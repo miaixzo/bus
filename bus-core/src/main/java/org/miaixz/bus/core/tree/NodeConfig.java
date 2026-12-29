@@ -76,43 +76,30 @@ public class NodeConfig implements Serializable {
     }
 
     /**
+     * Gets the property name for the node's children list.
+     *
+     * @return The children property name.
+     */
+    public String getChildrenKey() {
+        return this.childrenKey;
+    }
+
+    /**
+     * Gets the maximum recursion depth for building the tree.
+     *
+     * @return The maximum depth, or {@code null} for unlimited.
+     */
+    public Integer getDeep() {
+        return this.deep;
+    }
+
+    /**
      * Gets the property name for the node's ID.
      *
      * @return The ID property name.
      */
     public String getIdKey() {
         return this.idKey;
-    }
-
-    /**
-     * Sets the property name for the node's ID.
-     *
-     * @param idKey The new ID property name.
-     * @return this
-     */
-    public NodeConfig setIdKey(final String idKey) {
-        this.idKey = idKey;
-        return this;
-    }
-
-    /**
-     * Gets the property name for the node's weight.
-     *
-     * @return The weight property name.
-     */
-    public String getWeightKey() {
-        return this.weightKey;
-    }
-
-    /**
-     * Sets the property name for the node's weight.
-     *
-     * @param weightKey The new weight property name.
-     * @return this
-     */
-    public NodeConfig setWeightKey(final String weightKey) {
-        this.weightKey = weightKey;
-        return this;
     }
 
     /**
@@ -125,23 +112,21 @@ public class NodeConfig implements Serializable {
     }
 
     /**
-     * Sets the property name for the node's name.
+     * Gets the property name for the node's parent ID.
      *
-     * @param nameKey The new name property name.
-     * @return this
+     * @return The parent ID property name.
      */
-    public NodeConfig setNameKey(final String nameKey) {
-        this.nameKey = nameKey;
-        return this;
+    public String getParentIdKey() {
+        return this.parentIdKey;
     }
 
     /**
-     * Gets the property name for the node's children list.
+     * Gets the property name for the node's weight.
      *
-     * @return The children property name.
+     * @return The weight property name.
      */
-    public String getChildrenKey() {
-        return this.childrenKey;
+    public String getWeightKey() {
+        return this.weightKey;
     }
 
     /**
@@ -156,12 +141,36 @@ public class NodeConfig implements Serializable {
     }
 
     /**
-     * Gets the property name for the node's parent ID.
+     * Sets the maximum recursion depth for building the tree.
      *
-     * @return The parent ID property name.
+     * @param deep The maximum depth (starting from 0).
+     * @return this
      */
-    public String getParentIdKey() {
-        return this.parentIdKey;
+    public NodeConfig setDeep(final Integer deep) {
+        this.deep = deep;
+        return this;
+    }
+
+    /**
+     * Sets the property name for the node's ID.
+     *
+     * @param idKey The new ID property name.
+     * @return this
+     */
+    public NodeConfig setIdKey(final String idKey) {
+        this.idKey = idKey;
+        return this;
+    }
+
+    /**
+     * Sets the property name for the node's name.
+     *
+     * @param nameKey The new name property name.
+     * @return this
+     */
+    public NodeConfig setNameKey(final String nameKey) {
+        this.nameKey = nameKey;
+        return this;
     }
 
     /**
@@ -176,22 +185,13 @@ public class NodeConfig implements Serializable {
     }
 
     /**
-     * Gets the maximum recursion depth for building the tree.
+     * Sets the property name for the node's weight.
      *
-     * @return The maximum depth, or {@code null} for unlimited.
-     */
-    public Integer getDeep() {
-        return this.deep;
-    }
-
-    /**
-     * Sets the maximum recursion depth for building the tree.
-     *
-     * @param deep The maximum depth (starting from 0).
+     * @param weightKey The new weight property name.
      * @return this
      */
-    public NodeConfig setDeep(final Integer deep) {
-        this.deep = deep;
+    public NodeConfig setWeightKey(final String weightKey) {
+        this.weightKey = weightKey;
         return this;
     }
 

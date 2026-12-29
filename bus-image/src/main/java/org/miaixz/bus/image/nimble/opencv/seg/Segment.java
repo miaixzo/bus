@@ -117,6 +117,44 @@ public class Segment extends ArrayList<Point2D> {
     }
 
     /**
+     * Executes the equals operation.
+     *
+     * @param o the o.
+     * @return true if the equals condition is true; otherwise false.
+     */
+    @Override
+    public boolean equals(Object o) {
+        if (this == o)
+            return true;
+        if (!(o instanceof Segment segment))
+            return false;
+        if (!super.equals(o))
+            return false;
+        return Objects.equals(children, segment.children);
+    }
+
+    /**
+     * Checks whether the hash code condition is true.
+     *
+     * @return true if the hash code condition is true; otherwise false.
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(super.hashCode(), children);
+    }
+
+    /**
+     * Adds the child.
+     *
+     * @param child the child.
+     */
+    public void addChild(Segment child) {
+        if (child != null && child != this) {
+            children.add(child);
+        }
+    }
+
+    /**
      * Converts the float to double.
      *
      * @param floatArray the float array.
@@ -131,6 +169,15 @@ public class Segment extends ArrayList<Point2D> {
             doubleArray[i] = floatArray[i];
         }
         return doubleArray;
+    }
+
+    /**
+     * Returns the children.
+     *
+     * @return the children.
+     */
+    public List<Segment> getChildren() {
+        return childrenView;
     }
 
     /**
@@ -209,22 +256,6 @@ public class Segment extends ArrayList<Point2D> {
     }
 
     /**
-     * Applies the transform.
-     *
-     * @param points    the points.
-     * @param transform the transform.
-     * @return the operation result.
-     */
-    private double[] applyTransform(double[] points, AffineTransform transform) {
-        if (transform == null) {
-            return points;
-        }
-        double[] transformedPoints = new double[points.length];
-        transform.transform(points, 0, transformedPoints, 0, points.length / 2);
-        return transformedPoints;
-    }
-
-    /**
      * Adds the points from array.
      *
      * @param pts        the pts.
@@ -252,13 +283,19 @@ public class Segment extends ArrayList<Point2D> {
     }
 
     /**
-     * Checks whether the valid dimension condition is true.
+     * Applies the transform.
      *
-     * @param dim the dim.
-     * @return true if the valid dimension condition is true; otherwise false.
+     * @param points    the points.
+     * @param transform the transform.
+     * @return the operation result.
      */
-    private boolean isValidDimension(Dimension dim) {
-        return dim != null && dim.width > 0 && dim.height > 0;
+    private double[] applyTransform(double[] points, AffineTransform transform) {
+        if (transform == null) {
+            return points;
+        }
+        double[] transformedPoints = new double[points.length];
+        transform.transform(points, 0, transformedPoints, 0, points.length / 2);
+        return transformedPoints;
     }
 
     /**
@@ -271,50 +308,13 @@ public class Segment extends ArrayList<Point2D> {
     }
 
     /**
-     * Returns the children.
+     * Checks whether the valid dimension condition is true.
      *
-     * @return the children.
+     * @param dim the dim.
+     * @return true if the valid dimension condition is true; otherwise false.
      */
-    public List<Segment> getChildren() {
-        return childrenView;
-    }
-
-    /**
-     * Adds the child.
-     *
-     * @param child the child.
-     */
-    public void addChild(Segment child) {
-        if (child != null && child != this) {
-            children.add(child);
-        }
-    }
-
-    /**
-     * Executes the equals operation.
-     *
-     * @param o the o.
-     * @return true if the equals condition is true; otherwise false.
-     */
-    @Override
-    public boolean equals(Object o) {
-        if (this == o)
-            return true;
-        if (!(o instanceof Segment segment))
-            return false;
-        if (!super.equals(o))
-            return false;
-        return Objects.equals(children, segment.children);
-    }
-
-    /**
-     * Checks whether the hash code condition is true.
-     *
-     * @return true if the hash code condition is true; otherwise false.
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(super.hashCode(), children);
+    private boolean isValidDimension(Dimension dim) {
+        return dim != null && dim.width > 0 && dim.height > 0;
     }
 
 }

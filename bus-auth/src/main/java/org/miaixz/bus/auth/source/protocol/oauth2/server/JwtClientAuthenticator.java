@@ -161,29 +161,6 @@ public class JwtClientAuthenticator {
     }
 
     /**
-     * Creates a safe assertion rejection or operational failure.
-     *
-     * @param operational whether the failure belongs to an unavailable dependency
-     * @param description safe failure description
-     * @return immutable failure value
-     */
-    private static Outcome.Failure failure(final boolean operational, final String description) {
-        return new Outcome.Failure(operational ? ErrorCode._500 : ErrorCode._401, description,
-                new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Wraps an outcome in an already completed stage.
-     *
-     * @param <T>     outcome value type
-     * @param outcome outcome to expose
-     * @return completed outcome stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Verifies one client assertion under exactly one selected trust profile. Standard OAuth 2.1 authentication
      * requires exactly one audience equal to the configured issuer. The OAuth 2.0 and federated profiles keep the token
      * endpoint audience. Successful verification also registers the assertion identifier for replay detection.
@@ -250,6 +227,42 @@ public class JwtClientAuthenticator {
     }
 
     /**
+     * Uses the registered JWS mapping for both authentication and discovery, excluding shared secrets.
+     *
+     * @param algorithm registered JOSE algorithm to examine
+     * @return {@code true} for a supported asymmetric signature algorithm
+     */
+    public static boolean signingAlgorithm(final JwaAlgorithm algorithm) {
+        final var registration = algorithm.registration().getOrNull();
+        return registration != null && registration.kind() == JwaAlgorithm.Kind.SIGNATURE
+                && registration.coreAlgorithm().isPresent()
+                && !registration.keyTypes().equals(JwaAlgorithm.HS256.registration().getOrNull().keyTypes());
+    }
+
+    /**
+     * Wraps an outcome in an already completed stage.
+     *
+     * @param <T>     outcome value type
+     * @param outcome outcome to expose
+     * @return completed outcome stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Creates a safe assertion rejection or operational failure.
+     *
+     * @param operational whether the failure belongs to an unavailable dependency
+     * @param description safe failure description
+     * @return immutable failure value
+     */
+    private static Outcome.Failure failure(final boolean operational, final String description) {
+        return new Outcome.Failure(operational ? ErrorCode._500 : ErrorCode._401, description,
+                new JsonValue.ObjectValue(Map.of()));
+    }
+
+    /**
      * Parses a bounded assertion and checks its time window. The caller must still validate the audience, bind the
      * registered key, verify the signature and register the replay identifier.
      *
@@ -289,6 +302,49 @@ public class JwtClientAuthenticator {
         timeGuard.validateWindow(issuedAt, claims.notBefore(), expiresAt, timeout);
         return new Assertion(parsed, header.algorithm(), header.keyId().getOrNull(), claims, issuer, subject, jwtId,
                 expiresAt);
+    }
+
+    /**
+     * Registers the verified assertion identifier before returning authentication facts.
+     *
+     * @param consumer   registered OAuth consumer
+     * @param assertion  verified assertion facts
+     * @param federation optional resolved federation relation
+     * @param timeout    shared operation timeout
+     * @return stage resolving to single-use client authentication
+     */
+    private CompletionStage<Outcome<ClientAuthentication>> registerReplay(
+            final ConsumerMetadata consumer,
+            final Assertion assertion,
+            final FederationMetadata federation,
+            final Timeout timeout) {
+        final Instant minimum = timeout.clock().now().plus(rule.minimumReplayWindow());
+        final Instant replayExpiry = assertion.expiresAt().isAfter(minimum) ? assertion.expiresAt() : minimum;
+        final String authority = sourceId + Symbol.C_NUL + consumer.id() + Symbol.C_NUL + assertion.issuer();
+        return replayGuard.register(
+                tenantId,
+                Protocol.OAUTH2,
+                authority,
+                ASSERTION_PURPOSE,
+                assertion.jwtId(),
+                replayExpiry,
+                timeout).thenApply(outcome -> switch (outcome) {
+                    case Outcome.Succeeded<Void> ignored -> federation == null
+                            ? Outcome.succeeded(
+                                    ClientAuthentication.standard(consumer, ClientAuthenticationMethod.PRIVATE_KEY_JWT))
+                            : Outcome.succeeded(
+                                    ClientAuthentication.federated(
+                                            consumer,
+                                            federation.issuer(),
+                                            federation.externalSubject(),
+                                            federation.subject(),
+                                            assertion.claims().values()));
+                    case Outcome.Rejected<Void> rejected -> Outcome
+                            .rejected(failure(false, "OAuth 2.x client assertion was already used"));
+                    case Outcome.Failed<Void> failed -> Outcome
+                            .failed(failure(true, "OAuth 2.x client assertion replay registration failed"));
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                });
     }
 
     /**
@@ -384,49 +440,6 @@ public class JwtClientAuthenticator {
     }
 
     /**
-     * Registers the verified assertion identifier before returning authentication facts.
-     *
-     * @param consumer   registered OAuth consumer
-     * @param assertion  verified assertion facts
-     * @param federation optional resolved federation relation
-     * @param timeout    shared operation timeout
-     * @return stage resolving to single-use client authentication
-     */
-    private CompletionStage<Outcome<ClientAuthentication>> registerReplay(
-            final ConsumerMetadata consumer,
-            final Assertion assertion,
-            final FederationMetadata federation,
-            final Timeout timeout) {
-        final Instant minimum = timeout.clock().now().plus(rule.minimumReplayWindow());
-        final Instant replayExpiry = assertion.expiresAt().isAfter(minimum) ? assertion.expiresAt() : minimum;
-        final String authority = sourceId + Symbol.C_NUL + consumer.id() + Symbol.C_NUL + assertion.issuer();
-        return replayGuard.register(
-                tenantId,
-                Protocol.OAUTH2,
-                authority,
-                ASSERTION_PURPOSE,
-                assertion.jwtId(),
-                replayExpiry,
-                timeout).thenApply(outcome -> switch (outcome) {
-                    case Outcome.Succeeded<Void> ignored -> federation == null
-                            ? Outcome.succeeded(
-                                    ClientAuthentication.standard(consumer, ClientAuthenticationMethod.PRIVATE_KEY_JWT))
-                            : Outcome.succeeded(
-                                    ClientAuthentication.federated(
-                                            consumer,
-                                            federation.issuer(),
-                                            federation.externalSubject(),
-                                            federation.subject(),
-                                            assertion.claims().values()));
-                    case Outcome.Rejected<Void> rejected -> Outcome
-                            .rejected(failure(false, "OAuth 2.x client assertion was already used"));
-                    case Outcome.Failed<Void> failed -> Outcome
-                            .failed(failure(true, "OAuth 2.x client assertion replay registration failed"));
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                });
-    }
-
-    /**
      * Retains bounded parsed assertion facts until exact-key verification completes.
      *
      * @param jws       parsed compact JWS
@@ -441,19 +454,6 @@ public class JwtClientAuthenticator {
     private record Assertion(JwsService.Jws jws, String algorithm, String keyId, JwtClaims claims, String issuer,
             String subject, String jwtId, Instant expiresAt) {
 
-    }
-
-    /**
-     * Uses the registered JWS mapping for both authentication and discovery, excluding shared secrets.
-     *
-     * @param algorithm registered JOSE algorithm to examine
-     * @return {@code true} for a supported asymmetric signature algorithm
-     */
-    public static boolean signingAlgorithm(final JwaAlgorithm algorithm) {
-        final var registration = algorithm.registration().getOrNull();
-        return registration != null && registration.kind() == JwaAlgorithm.Kind.SIGNATURE
-                && registration.coreAlgorithm().isPresent()
-                && !registration.keyTypes().equals(JwaAlgorithm.HS256.registration().getOrNull().keyTypes());
     }
 
 }

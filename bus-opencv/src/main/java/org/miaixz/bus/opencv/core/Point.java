@@ -70,21 +70,6 @@ public class Point {
     }
 
     /**
-     * Updates this object from the supplied values.
-     *
-     * @param vals coordinates in the order x, y; null or missing entries are interpreted as zero
-     */
-    public void set(double[] vals) {
-        if (vals != null) {
-            x = vals.length > 0 ? vals[0] : 0;
-            y = vals.length > 1 ? vals[1] : 0;
-        } else {
-            x = 0;
-            y = 0;
-        }
-    }
-
-    /**
      * Returns an independent value copy of this object.
      *
      * @return an independent {@code Point} value with copies of this object's components
@@ -105,6 +90,22 @@ public class Point {
     }
 
     /**
+     * Compares this value with another object for value equality.
+     *
+     * @param obj object to compare, including null or a different Java type
+     * @return true if the objects have equal values; false otherwise
+     */
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj)
+            return true;
+        if (!(obj instanceof Point))
+            return false;
+        Point it = (Point) obj;
+        return x == it.x && y == it.y;
+    }
+
+    /**
      * Returns a hash code derived from this object's value.
      *
      * @return a hash derived from the fields used by this class's equality comparison
@@ -122,22 +123,6 @@ public class Point {
     }
 
     /**
-     * Compares this value with another object for value equality.
-     *
-     * @param obj object to compare, including null or a different Java type
-     * @return true if the objects have equal values; false otherwise
-     */
-    @Override
-    public boolean equals(Object obj) {
-        if (this == obj)
-            return true;
-        if (!(obj instanceof Point))
-            return false;
-        Point it = (Point) obj;
-        return x == it.x && y == it.y;
-    }
-
-    /**
      * Tests whether this point lies inside the supplied rectangle.
      *
      * @param r rectangle whose half-open boundaries are used for containment
@@ -146,6 +131,21 @@ public class Point {
      */
     public boolean inside(Rect r) {
         return r.contains(this);
+    }
+
+    /**
+     * Updates this object from the supplied values.
+     *
+     * @param vals coordinates in the order x, y; null or missing entries are interpreted as zero
+     */
+    public void set(double[] vals) {
+        if (vals != null) {
+            x = vals.length > 0 ? vals[0] : 0;
+            y = vals.length > 1 ? vals[1] : 0;
+        } else {
+            x = 0;
+            y = 0;
+        }
     }
 
     /**

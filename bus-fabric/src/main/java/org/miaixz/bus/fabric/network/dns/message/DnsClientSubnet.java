@@ -95,6 +95,80 @@ public class DnsClientSubnet {
     }
 
     /**
+     * Returns the normalized subnet address.
+     *
+     * @return normalized subnet address
+     */
+    public InetAddress address() {
+        return address;
+    }
+
+    /**
+     * Returns whether another object has the same subnet fields.
+     *
+     * @param other object being compared
+     * @return true when the object has the same address family, prefixes, and normalized address
+     */
+    @Override
+    public boolean equals(final Object other) {
+        if (this == other) {
+            return true;
+        }
+        if (!(other instanceof DnsClientSubnet subnet)) {
+            return false;
+        }
+        return family == subnet.family && sourcePrefixLength == subnet.sourcePrefixLength
+                && scopePrefixLength == subnet.scopePrefixLength && address.equals(subnet.address);
+    }
+
+    /**
+     * Returns the EDNS Client Subnet address family.
+     *
+     * @return address family code
+     */
+    public int family() {
+        return family;
+    }
+
+    /**
+     * Returns the hash code for this subnet.
+     *
+     * @return stable hash code based on subnet fields
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(family, sourcePrefixLength, scopePrefixLength, address);
+    }
+
+    /**
+     * Returns the scope prefix length.
+     *
+     * @return scope prefix length in bits
+     */
+    public int scopePrefixLength() {
+        return scopePrefixLength;
+    }
+
+    /**
+     * Returns the source prefix length.
+     *
+     * @return source prefix length in bits
+     */
+    public int sourcePrefixLength() {
+        return sourcePrefixLength;
+    }
+
+    /**
+     * Returns a stable textual form for cache partitioning and diagnostics.
+     *
+     * @return textual subnet form
+     */
+    @Override
+    public String toString() {
+        return address.getHostAddress() + Symbol.SLASH + sourcePrefixLength + Symbol.SLASH + scopePrefixLength;
+    }
+
+    /**
      * Decodes an EDNS Client Subnet option.
      *
      * @param family             EDNS address family code
@@ -125,20 +199,12 @@ public class DnsClientSubnet {
     }
 
     /**
-     * Returns the EDNS family code for an address.
+     * Returns the address bytes as they must appear in EDNS Client Subnet RDATA.
      *
-     * @param address internet address
-     * @return EDNS Client Subnet family code
+     * @return truncated network address bytes
      */
-    private static int family(final InetAddress address) {
-        final int length = address.getAddress().length;
-        if (length == IPV4_BYTES) {
-            return FAMILY_IPV4;
-        }
-        if (length == IPV6_BYTES) {
-            return FAMILY_IPV6;
-        }
-        throw new ValidateException("DNS client subnet address family is unsupported");
+    byte[] wireAddress() {
+        return Arrays.copyOf(address.getAddress(), wireAddressLength(sourcePrefixLength));
     }
 
     /**
@@ -158,26 +224,20 @@ public class DnsClientSubnet {
     }
 
     /**
-     * Validates a source or scope prefix.
+     * Returns the EDNS family code for an address.
      *
-     * @param prefixLength prefix length in bits
-     * @param addressBytes address byte length
-     * @param name         diagnostic name
+     * @param address internet address
+     * @return EDNS Client Subnet family code
      */
-    private static void validatePrefix(final int prefixLength, final int addressBytes, final String name) {
-        if (prefixLength < 0 || prefixLength > addressBytes * 8) {
-            throw new ValidateException(name + " is out of range");
+    private static int family(final InetAddress address) {
+        final int length = address.getAddress().length;
+        if (length == IPV4_BYTES) {
+            return FAMILY_IPV4;
         }
-    }
-
-    /**
-     * Returns the number of address bytes required for a source prefix.
-     *
-     * @param sourcePrefixLength source prefix length in bits
-     * @return truncated wire address byte length
-     */
-    private static int wireAddressLength(final int sourcePrefixLength) {
-        return (sourcePrefixLength + 7) / 8;
+        if (length == IPV6_BYTES) {
+            return FAMILY_IPV6;
+        }
+        throw new ValidateException("DNS client subnet address family is unsupported");
     }
 
     /**
@@ -210,86 +270,26 @@ public class DnsClientSubnet {
     }
 
     /**
-     * Returns the EDNS Client Subnet address family.
+     * Validates a source or scope prefix.
      *
-     * @return address family code
+     * @param prefixLength prefix length in bits
+     * @param addressBytes address byte length
+     * @param name         diagnostic name
      */
-    public int family() {
-        return family;
-    }
-
-    /**
-     * Returns the source prefix length.
-     *
-     * @return source prefix length in bits
-     */
-    public int sourcePrefixLength() {
-        return sourcePrefixLength;
-    }
-
-    /**
-     * Returns the scope prefix length.
-     *
-     * @return scope prefix length in bits
-     */
-    public int scopePrefixLength() {
-        return scopePrefixLength;
-    }
-
-    /**
-     * Returns the normalized subnet address.
-     *
-     * @return normalized subnet address
-     */
-    public InetAddress address() {
-        return address;
-    }
-
-    /**
-     * Returns the address bytes as they must appear in EDNS Client Subnet RDATA.
-     *
-     * @return truncated network address bytes
-     */
-    byte[] wireAddress() {
-        return Arrays.copyOf(address.getAddress(), wireAddressLength(sourcePrefixLength));
-    }
-
-    /**
-     * Returns whether another object has the same subnet fields.
-     *
-     * @param other object being compared
-     * @return true when the object has the same address family, prefixes, and normalized address
-     */
-    @Override
-    public boolean equals(final Object other) {
-        if (this == other) {
-            return true;
+    private static void validatePrefix(final int prefixLength, final int addressBytes, final String name) {
+        if (prefixLength < 0 || prefixLength > addressBytes * 8) {
+            throw new ValidateException(name + " is out of range");
         }
-        if (!(other instanceof DnsClientSubnet subnet)) {
-            return false;
-        }
-        return family == subnet.family && sourcePrefixLength == subnet.sourcePrefixLength
-                && scopePrefixLength == subnet.scopePrefixLength && address.equals(subnet.address);
     }
 
     /**
-     * Returns the hash code for this subnet.
+     * Returns the number of address bytes required for a source prefix.
      *
-     * @return stable hash code based on subnet fields
+     * @param sourcePrefixLength source prefix length in bits
+     * @return truncated wire address byte length
      */
-    @Override
-    public int hashCode() {
-        return Objects.hash(family, sourcePrefixLength, scopePrefixLength, address);
-    }
-
-    /**
-     * Returns a stable textual form for cache partitioning and diagnostics.
-     *
-     * @return textual subnet form
-     */
-    @Override
-    public String toString() {
-        return address.getHostAddress() + Symbol.SLASH + sourcePrefixLength + Symbol.SLASH + scopePrefixLength;
+    private static int wireAddressLength(final int sourcePrefixLength) {
+        return (sourcePrefixLength + 7) / 8;
     }
 
 }

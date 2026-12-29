@@ -68,63 +68,14 @@ public class ExternalStatusCheck implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the result
-     */
-
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Returns the project id.
-     *
-     * @return the result
-     */
-
-    public Long getProjectId() {
-        return projectId;
-    }
-
-    /**
-     * Sets the project id.
-     *
-     * @param projectId the project id value
-     */
-
-    public void setProjectId(Long projectId) {
-        this.projectId = projectId;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -138,13 +89,33 @@ public class ExternalStatusCheck implements Serializable {
     }
 
     /**
-     * Sets the external url.
+     * Returns the id.
      *
-     * @param externalUrl the external url value
+     * @return the result
      */
 
-    public void setExternalUrl(String externalUrl) {
-        this.externalUrl = externalUrl;
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the result
+     */
+
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Returns the project id.
+     *
+     * @return the result
+     */
+
+    public Long getProjectId() {
+        return projectId;
     }
 
     /**
@@ -158,6 +129,46 @@ public class ExternalStatusCheck implements Serializable {
     }
 
     /**
+     * Sets the external url.
+     *
+     * @param externalUrl the external url value
+     */
+
+    public void setExternalUrl(String externalUrl) {
+        this.externalUrl = externalUrl;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Sets the project id.
+     *
+     * @param projectId the project id value
+     */
+
+    public void setProjectId(Long projectId) {
+        this.projectId = projectId;
+    }
+
+    /**
      * Sets the protected branches.
      *
      * @param protectedBranches the protected branches value
@@ -165,17 +176,6 @@ public class ExternalStatusCheck implements Serializable {
 
     public void setProtectedBranches(List<ExternalStatusCheckProtectedBranch> protectedBranches) {
         this.protectedBranches = protectedBranches;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

@@ -110,6 +110,61 @@ public final class ContextState {
     }
 
     /**
+     * Returns the validated API-key credential.
+     *
+     * @return API-key credential, or {@code null} when absent
+     */
+    public Http.Auth.Credential getApiKeyCredential() {
+        return apiKeyCredential;
+    }
+
+    /**
+     * Returns a defensive copy of the authenticated subject.
+     *
+     * @return detached authenticated subject, or {@code null} when absent
+     */
+    public Authorize getAuthorize() {
+        return copy(authorize);
+    }
+
+    /**
+     * Returns the immutable selection of request parameters.
+     *
+     * @return selected values, or {@code null} when no request binding is active
+     */
+    public Map<String, String> getParameters() {
+        return parameters;
+    }
+
+    /**
+     * Returns the request correlation identifier.
+     *
+     * @return request identifier, or {@code null} when absent
+     */
+    public String getRequestId() {
+        return requestId;
+    }
+
+    /**
+     * Returns the validated Bearer-token credential.
+     *
+     * @return Bearer-token credential, or {@code null} when absent
+     */
+    public Http.Auth.Credential getTokenCredential() {
+        return tokenCredential;
+    }
+
+    /**
+     * Tests whether this snapshot contains no correlation, identity, or credential values.
+     *
+     * @return {@code true} when every context value is absent
+     */
+    public boolean isEmpty() {
+        return requestId == null && authorize == null && tokenCredential == null && apiKeyCredential == null
+                && parameters == null;
+    }
+
+    /**
      * Creates a state from explicit values.
      *
      * @param requestId        request correlation identifier
@@ -141,6 +196,44 @@ public final class ContextState {
     }
 
     /**
+     * Returns a copy containing only request correlation information.
+     *
+     * @return request-only state
+     */
+    public ContextState requestOnly() {
+        return of(this.requestId, null, null, null);
+    }
+
+    /**
+     * Returns a copy containing the supplied authenticated subject.
+     *
+     * @param value authenticated subject
+     * @return updated immutable state
+     */
+    public ContextState withAuthorize(Authorize value) {
+        return new ContextState(requestId, value, tokenCredential, apiKeyCredential, parameters);
+    }
+
+    /**
+     * Returns a copy without raw request credentials.
+     *
+     * @return credential-free state
+     */
+    public ContextState withoutCredentials() {
+        return of(this.requestId, this.authorize, null, null);
+    }
+
+    /**
+     * Attaches selected scalar values for the current request only. Reduced snapshots drop these values.
+     *
+     * @param values application-selected request parameters without credentials
+     * @return a detached state with the same identity and credentials
+     */
+    public ContextState withParameters(Map<String, String> values) {
+        return new ContextState(requestId, authorize, tokenCredential, apiKeyCredential, values);
+    }
+
+    /**
      * Defensively copies an authenticated subject.
      *
      * @param value subject to copy
@@ -148,6 +241,16 @@ public final class ContextState {
      */
     private static Authorize copy(Authorize value) {
         return value == null ? null : ObjectKit.clone(value);
+    }
+
+    /**
+     * Trims a text value and converts blank text to {@code null}.
+     *
+     * @param value value to normalize
+     * @return normalized value, or {@code null} when absent or blank
+     */
+    private static String normalize(String value) {
+        return StringKit.isBlank(value) ? null : value.trim();
     }
 
     /**
@@ -165,109 +268,6 @@ public final class ContextState {
         if (credential != null && StringKit.isBlank(credential.value())) {
             throw new IllegalArgumentException("Expected non-blank " + label + " credential value");
         }
-    }
-
-    /**
-     * Trims a text value and converts blank text to {@code null}.
-     *
-     * @param value value to normalize
-     * @return normalized value, or {@code null} when absent or blank
-     */
-    private static String normalize(String value) {
-        return StringKit.isBlank(value) ? null : value.trim();
-    }
-
-    /**
-     * Returns a copy containing the supplied authenticated subject.
-     *
-     * @param value authenticated subject
-     * @return updated immutable state
-     */
-    public ContextState withAuthorize(Authorize value) {
-        return new ContextState(requestId, value, tokenCredential, apiKeyCredential, parameters);
-    }
-
-    /**
-     * Attaches selected scalar values for the current request only. Reduced snapshots drop these values.
-     *
-     * @param values application-selected request parameters without credentials
-     * @return a detached state with the same identity and credentials
-     */
-    public ContextState withParameters(Map<String, String> values) {
-        return new ContextState(requestId, authorize, tokenCredential, apiKeyCredential, values);
-    }
-
-    /**
-     * Returns the immutable selection of request parameters.
-     *
-     * @return selected values, or {@code null} when no request binding is active
-     */
-    public Map<String, String> getParameters() {
-        return parameters;
-    }
-
-    /**
-     * Returns a copy without raw request credentials.
-     *
-     * @return credential-free state
-     */
-    public ContextState withoutCredentials() {
-        return of(this.requestId, this.authorize, null, null);
-    }
-
-    /**
-     * Returns a copy containing only request correlation information.
-     *
-     * @return request-only state
-     */
-    public ContextState requestOnly() {
-        return of(this.requestId, null, null, null);
-    }
-
-    /**
-     * Returns the request correlation identifier.
-     *
-     * @return request identifier, or {@code null} when absent
-     */
-    public String getRequestId() {
-        return requestId;
-    }
-
-    /**
-     * Returns a defensive copy of the authenticated subject.
-     *
-     * @return detached authenticated subject, or {@code null} when absent
-     */
-    public Authorize getAuthorize() {
-        return copy(authorize);
-    }
-
-    /**
-     * Returns the validated Bearer-token credential.
-     *
-     * @return Bearer-token credential, or {@code null} when absent
-     */
-    public Http.Auth.Credential getTokenCredential() {
-        return tokenCredential;
-    }
-
-    /**
-     * Returns the validated API-key credential.
-     *
-     * @return API-key credential, or {@code null} when absent
-     */
-    public Http.Auth.Credential getApiKeyCredential() {
-        return apiKeyCredential;
-    }
-
-    /**
-     * Tests whether this snapshot contains no correlation, identity, or credential values.
-     *
-     * @return {@code true} when every context value is absent
-     */
-    public boolean isEmpty() {
-        return requestId == null && authorize == null && tokenCredential == null && apiKeyCredential == null
-                && parameters == null;
     }
 
 }

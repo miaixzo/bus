@@ -59,21 +59,6 @@ public class StringConverter extends AbstractConverter {
     }
 
     /**
-     * Adds custom toString rules for object types.
-     *
-     * @param clazz          the type
-     * @param stringFunction the serialization function
-     * @return this
-     */
-    public StringConverter putStringer(final Class<?> clazz, final FunctionX<Object, String> stringFunction) {
-        if (null == stringer) {
-            stringer = new HashMap<>();
-        }
-        stringer.put(clazz, stringFunction);
-        return this;
-    }
-
-    /**
      * Convertinternal method.
      *
      * @param targetClass The target class to convert to.
@@ -108,6 +93,21 @@ public class StringConverter extends AbstractConverter {
 
         // Other cases
         return convertToString(value);
+    }
+
+    /**
+     * Adds custom toString rules for object types.
+     *
+     * @param clazz          the type
+     * @param stringFunction the serialization function
+     * @return this
+     */
+    public StringConverter putStringer(final Class<?> clazz, final FunctionX<Object, String> stringFunction) {
+        if (null == stringer) {
+            stringer = new HashMap<>();
+        }
+        stringer.put(clazz, stringFunction);
+        return this;
     }
 
 }

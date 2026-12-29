@@ -147,6 +147,16 @@ public class WindowsPowerSource extends AbstractPowerSource {
     }
 
     /**
+     * Queries the power sources.
+     *
+     * @return the query power sources result
+     */
+    @Override
+    protected List<PowerSource> queryPowerSources() {
+        return getPowerSources();
+    }
+
+    /**
      * Gets Battery Information.
      *
      * @return A list of PowerSource objects representing batteries, etc.
@@ -479,16 +489,6 @@ public class WindowsPowerSource extends AbstractPowerSource {
             String name = CHAR_WIDTH > 1 ? nameBuf.getWideString(0) : nameBuf.getString(0);
             return name.isEmpty() ? Normal.UNKNOWN : name;
         }
-    }
-
-    /**
-     * Queries the power sources.
-     *
-     * @return the query power sources result
-     */
-    @Override
-    protected List<PowerSource> queryPowerSources() {
-        return getPowerSources();
     }
 
 }

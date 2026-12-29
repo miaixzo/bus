@@ -38,14 +38,15 @@ import org.miaixz.bus.core.lang.Normal;
 public @interface Invalid {
 
     /**
-     * The name of the cache from which to invalidate entries.
+     * A SpEL (Spring Expression Language) expression for conditional invalidation.
      * <p>
-     * This functions identically to the {@code value} attribute in the {@link Cached} annotation.
+     * The invalidation will only occur if this expression evaluates to {@code true}. This functions identically to the
+     * {@code condition} attribute in the {@link Cached} annotation.
      * </p>
      *
-     * @return The name of the cache implementation.
+     * @return The SpEL condition.
      */
-    String value() default Normal.EMPTY;
+    String condition() default Normal.EMPTY;
 
     /**
      * A static prefix for the cache key(s) to be invalidated.
@@ -58,14 +59,13 @@ public @interface Invalid {
     String prefix() default Normal.EMPTY;
 
     /**
-     * A SpEL (Spring Expression Language) expression for conditional invalidation.
+     * The name of the cache from which to invalidate entries.
      * <p>
-     * The invalidation will only occur if this expression evaluates to {@code true}. This functions identically to the
-     * {@code condition} attribute in the {@link Cached} annotation.
+     * This functions identically to the {@code value} attribute in the {@link Cached} annotation.
      * </p>
      *
-     * @return The SpEL condition.
+     * @return The name of the cache implementation.
      */
-    String condition() default Normal.EMPTY;
+    String value() default Normal.EMPTY;
 
 }

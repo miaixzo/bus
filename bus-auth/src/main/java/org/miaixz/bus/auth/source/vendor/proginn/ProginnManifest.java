@@ -103,16 +103,6 @@ public class ProginnManifest implements VendorManifest<ProginnOptions> {
     }
 
     /**
-     * Returns the stable Proginn routing identifier.
-     *
-     * @return Proginn platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
      * Returns non-sensitive Proginn presentation metadata.
      *
      * @return immutable Proginn management metadata
@@ -120,16 +110,6 @@ public class ProginnManifest implements VendorManifest<ProginnOptions> {
     @Override
     public Scheme.Metadata metadata() {
         return new Scheme.Metadata("Proginn", "Proginn account authorization", "proginn");
-    }
-
-    /**
-     * Returns the sole supported Proginn variant.
-     *
-     * @return immutable single-element manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
     }
 
     /**
@@ -145,6 +125,26 @@ public class ProginnManifest implements VendorManifest<ProginnOptions> {
             throw new ValidateException("Proginn Vendor variant is not supported");
         }
         return VARIANT;
+    }
+
+    /**
+     * Returns the sole supported Proginn variant.
+     *
+     * @return immutable single-element manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable Proginn routing identifier.
+     *
+     * @return Proginn platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
     }
 
 }

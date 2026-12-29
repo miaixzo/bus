@@ -71,25 +71,6 @@ public class OpenIdTokenResponseCodec {
     }
 
     /**
-     * Validates JSON media metadata before materializing the response body.
-     *
-     * @param response response to validate
-     */
-    private static void validateMedia(final Response response) {
-        if (response.body().length() > Builder.MAXIMUM_DOCUMENT_BYTES) {
-            throw new ValidateException("OpenID Connect token response exceeds the maximum JSON size");
-        }
-        final MediaType media = response.body().media();
-        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(media)) {
-            throw new ValidateException("OpenID Connect token response must use application/json");
-        }
-        final String charset = media.parameter(MediaType.CHARSET_PARAMETER);
-        if (charset != null && !Charset.UTF_8.equals(media.charset())) {
-            throw new ValidateException("OpenID Connect token response charset must be UTF-8");
-        }
-    }
-
-    /**
      * Decodes one owned token endpoint response and closes it on every path.
      *
      * @param response owned token endpoint response
@@ -170,10 +151,22 @@ public class OpenIdTokenResponseCodec {
     }
 
     /**
-     * Discriminates OpenID Connect token success from standard OAuth token error.
+     * Validates JSON media metadata before materializing the response body.
+     *
+     * @param response response to validate
      */
-    public interface Decoded {
-
+    private static void validateMedia(final Response response) {
+        if (response.body().length() > Builder.MAXIMUM_DOCUMENT_BYTES) {
+            throw new ValidateException("OpenID Connect token response exceeds the maximum JSON size");
+        }
+        final MediaType media = response.body().media();
+        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(media)) {
+            throw new ValidateException("OpenID Connect token response must use application/json");
+        }
+        final String charset = media.parameter(MediaType.CHARSET_PARAMETER);
+        if (charset != null && !Charset.UTF_8.equals(media.charset())) {
+            throw new ValidateException("OpenID Connect token response charset must be UTF-8");
+        }
     }
 
     /**
@@ -214,6 +207,13 @@ public class OpenIdTokenResponseCodec {
                 throw new ValidateException("OpenID Connect token error status must be 4xx or 5xx");
             }
         }
+
+    }
+
+    /**
+     * Discriminates OpenID Connect token success from standard OAuth token error.
+     */
+    public interface Decoded {
 
     }
 

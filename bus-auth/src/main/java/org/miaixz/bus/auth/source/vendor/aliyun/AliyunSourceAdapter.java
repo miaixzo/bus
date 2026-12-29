@@ -179,252 +179,6 @@ public class AliyunSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Composes the standard OpenID Connect operations from protocol-owned clients and codecs.
-     *
-     * @param variant         selected Alibaba Cloud variant
-     * @param options         validated Alibaba Cloud Source options
-     * @param services        capability-limited Source services
-     * @param redirectManager shared browser correlation lifecycle
-     * @return adapter containing only standard protocol operation bindings
-     */
-    private static StandardAdapter standardAdapter(
-            final VendorManifest.Variant variant,
-            final AliyunOptions options,
-            final SourceServices services,
-            final RedirectManager redirectManager) {
-        final var targets = variant.targets().resolve(options);
-        final String redirectUri = options.redirectUri().orElseThrow(
-                () -> new ValidateException("Alibaba Cloud browser Source requires a registered redirect URI"));
-        final OAuth2ClientOptions oauthSettings = new OAuth2ClientOptions(targets.authorization(), targets.token(),
-                targets.introspection(), targets.revocation(), targets.deviceAuthorization(), Optional.empty(),
-                Optional.of(ISSUER), options.clientId(), Set.of(redirectUri),
-                Endpoint.Authentication.CLIENT_SECRET_POST, Optional.of(options.credential()), true, false);
-        final AuthorizationClient authorizationClient = new AuthorizationClient(oauthSettings,
-                new AuthorizationRequestEncoder(targets.authorization().getOrNull()));
-        final TokenClient tokenClient = new TokenClient(oauthSettings, services, new TokenRequestEncoder(),
-                new TokenResponseDecoder());
-        final RevocationClient revocationClient = new RevocationClient(oauthSettings, services,
-                new RevocationRequestEncoder());
-        final OAuth2Client oauthClient = new OAuth2Client(authorizationClient, tokenClient, Optional.empty(),
-                Optional.of(revocationClient), Optional.empty(), Optional.empty());
-        final OpenIdClientOptions openIdSettings = new OpenIdClientOptions(oauthSettings, targets.discovery(),
-                targets.userInfo(), targets.jwks(), targets.endSession(), Set.of(JwaAlgorithm.RS256));
-        final OpenIdClient openIdClient = new OpenIdClient(oauthClient, new AuthenticationRequestEncoder(),
-                new DiscoveryClient(openIdSettings, services, new OpenIdProviderMetadataCodec()),
-                Optional.of(new UserInfoClient(openIdSettings, services, new UserInfoCodec())), Optional.empty());
-        return new StandardAdapter(variant, options, Optional.of(redirectManager),
-                List.of(
-                        new StandardAdapter.Binding<>(OpenIdClientScheme.AUTHENTICATION, openIdClient::authorize),
-                        new StandardAdapter.Binding<>(OAuth2ClientScheme.TOKEN, openIdClient::token),
-                        new StandardAdapter.Binding<>(OAuth2ClientScheme.REVOCATION, openIdClient::revoke),
-                        new StandardAdapter.Binding<>(OpenIdClientScheme.DISCOVERY,
-                                (ignored, context, timeout) -> openIdClient.discover(context, timeout)),
-                        new StandardAdapter.Binding<>(OpenIdClientScheme.USERINFO, openIdClient::userInfo)));
-    }
-
-    /**
-     * Accepts only the two RFC 7009 token type hints registered by Alibaba Cloud.
-     *
-     * @param request standard revocation request
-     * @return {@code true} when the hint is absent, {@code access_token}, or {@code refresh_token}
-     */
-    private static boolean validHint(final RevocationRequest request) {
-        final String hint = request.tokenTypeHint().getOrNull();
-        return hint == null || OAuth2.Parameters.ACCESS_TOKEN.equals(hint)
-                || OAuth2.Parameters.REFRESH_TOKEN.equals(hint);
-    }
-
-    /**
-     * Reads one mandatory non-blank string-valued Discovery extension.
-     *
-     * @param metadata decoded OpenID Provider metadata
-     * @param name     exact extension member name
-     * @return exact extension value
-     * @throws ValidateException if the extension is absent, blank, or not a string
-     */
-    private static String extension(final OpenIdProviderMetadata metadata, final String name) {
-        final JsonValue value = metadata.extensions().values().get(name);
-        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
-            throw new ValidateException("Alibaba Cloud discovery string extension is invalid");
-        }
-        return string.value();
-    }
-
-    /**
-     * Reads one mandatory array of unique non-blank string Discovery extension values.
-     *
-     * @param metadata decoded OpenID Provider metadata
-     * @param name     exact extension member name
-     * @return immutable extension string values
-     * @throws ValidateException if the extension is absent or contains another JSON shape
-     */
-    private static List<String> extensionArray(final OpenIdProviderMetadata metadata, final String name) {
-        final JsonValue value = metadata.extensions().values().get(name);
-        if (!(value instanceof JsonValue.ArrayValue array)) {
-            throw new ValidateException("Alibaba Cloud discovery array extension is invalid");
-        }
-        final ArrayList<String> values = new ArrayList<>(array.values().size());
-        for (JsonValue item : array.values()) {
-            if (!(item instanceof JsonValue.StringValue string) || string.value().isBlank()
-                    || values.contains(string.value())) {
-                throw new ValidateException("Alibaba Cloud discovery array extension contains an invalid value");
-            }
-            values.add(string.value());
-        }
-        return List.copyOf(values);
-    }
-
-    /**
-     * Converts one selected RSA JWK using the existing bus-crypto key construction primitive.
-     *
-     * @param jwk selected public RSA JWK
-     * @return JCA RSA public verification key
-     * @throws ValidateException if modulus or exponent is missing or cannot form an RSA public key
-     */
-    private static PublicKey rsaPublicKey(final Jwk jwk) {
-        if (!"RSA".equals(jwk.keyType()) || jwk.hasPrivateMaterial()) {
-            throw new ValidateException("Alibaba Cloud ID Token requires a public RSA JWK");
-        }
-        final byte[] modulus = binary(jwk, "n");
-        final byte[] exponent = binary(jwk, "e");
-        try {
-            return Keeper.getRSAPublicKey(new BigInteger(1, modulus), new BigInteger(1, exponent));
-        } finally {
-            Arrays.fill(modulus, (byte) 0);
-            Arrays.fill(exponent, (byte) 0);
-        }
-    }
-
-    /**
-     * Decodes one required unpadded Base64URL JWK integer member through the bus-core Base64 codec.
-     *
-     * @param jwk  source JWK
-     * @param name exact registered member name
-     * @return newly allocated unsigned integer octets
-     * @throws ValidateException if the member is absent, has the wrong JSON type, or decodes to an empty value
-     */
-    private static byte[] binary(final Jwk jwk, final String name) {
-        final JsonValue value = jwk.parameter(name)
-                .orElseThrow(() -> new ValidateException("Alibaba Cloud RSA JWK lacks required member " + name));
-        if (!(value instanceof JsonValue.StringValue string)) {
-            throw new ValidateException("Alibaba Cloud RSA JWK member must be a Base64URL string");
-        }
-        final byte[] decoded = Base64.decode(string.value());
-        if (decoded == null || decoded.length == 0) {
-            throw new ValidateException("Alibaba Cloud RSA JWK integer must not be empty");
-        }
-        return decoded;
-    }
-
-    /**
-     * Decodes the Alibaba Cloud profile extension object into one typed private wire value.
-     *
-     * @param userInfo verified standard UserInfo claims
-     * @param claims   verified ID Token claims used only when UserInfo omits an extension
-     * @return typed Alibaba Cloud profile extensions
-     * @throws ValidateException if a present extension is not a non-blank string
-     */
-    private static ProfileClaims profileClaims(final UserInfoResponse userInfo, final IdTokenClaims claims) {
-        return new ProfileClaims(profileClaim(userInfo, claims, "login_name"), profileClaim(userInfo, claims, "name"),
-                profileClaim(userInfo, claims, "type"), profileClaim(userInfo, claims, "upn"),
-                profileClaim(userInfo, claims, "aid"), profileClaim(userInfo, claims, "uid"));
-    }
-
-    /**
-     * Reads one Alibaba Cloud profile extension with UserInfo taking precedence over the ID Token.
-     *
-     * @param userInfo verified standard UserInfo claims
-     * @param claims   verified ID Token claims
-     * @param name     exact Alibaba Cloud extension member
-     * @return decoded string or {@code null} when the extension is absent
-     * @throws ValidateException if a present extension is not a non-blank string
-     */
-    private static String profileClaim(final UserInfoResponse userInfo, final IdTokenClaims claims, final String name) {
-        final JsonValue value = userInfo.claims().values().containsKey(name) ? userInfo.claims().values().get(name)
-                : claims.extensions().values().get(name);
-        if (value == null) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
-            throw new ValidateException("Alibaba Cloud identity attribute must be a non-blank string");
-        }
-        return string.value();
-    }
-
-    /**
-     * Creates a implementation-neutral empty JSON object for standard extension fields.
-     *
-     * @return immutable empty JSON object
-     */
-    private static JsonValue.ObjectValue emptyObject() {
-        return new JsonValue.ObjectValue(Map.of());
-    }
-
-    /**
-     * Creates a completed undeclared-capability rejection.
-     *
-     * @param <S> expected successful response type
-     * @return completed rejection stage
-     */
-    private static <S> CompletionStage<Outcome<S>> missing() {
-        return completed(rejected("Alibaba Cloud capability is not declared"));
-    }
-
-    /**
-     * Creates a completed request-shape or unavailable-operation rejection.
-     *
-     * @param <S> expected successful response type
-     * @return completed rejection stage
-     */
-    private static <S> CompletionStage<Outcome<S>> mismatch() {
-        return completed(rejected("Alibaba Cloud capability request is invalid"));
-    }
-
-    /**
-     * Creates an already completed asynchronous outcome.
-     *
-     * @param outcome completed outcome value
-     * @param <T>     successful value type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe expected protocol or upstream rejection.
-     *
-     * @param description non-sensitive rejection description
-     * @param <T>         expected successful value type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
-    }
-
-    /**
-     * Creates a safe operational failure using a shared Bus error code.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive failure description
-     * @param <T>         expected successful value type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final Errors code, final String description) {
-        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
-    }
-
-    /**
-     * Returns the exact frozen Alibaba Cloud capability manifest.
-     *
-     * @return immutable manifest containing Source authentication and supported standard OIDC operations
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
      * Routes Source authentication, public JWK retrieval, and unmodified standard OIDC operations.
      *
      * @param capability exact runtime-selected capability
@@ -478,113 +232,139 @@ public class AliyunSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Executes only the authorization-code and refresh-token grants registered by the Alibaba Cloud profile.
+     * Returns the exact frozen Alibaba Cloud capability manifest.
      *
-     * @param request standard token request carrying one supported grant
+     * @return immutable manifest containing Source authentication and supported standard OIDC operations
+     */
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
+    }
+
+    /**
+     * Decodes one required unpadded Base64URL JWK integer member through the bus-core Base64 codec.
+     *
+     * @param jwk  source JWK
+     * @param name exact registered member name
+     * @return newly allocated unsigned integer octets
+     * @throws ValidateException if the member is absent, has the wrong JSON type, or decodes to an empty value
+     */
+    private static byte[] binary(final Jwk jwk, final String name) {
+        final JsonValue value = jwk.parameter(name)
+                .orElseThrow(() -> new ValidateException("Alibaba Cloud RSA JWK lacks required member " + name));
+        if (!(value instanceof JsonValue.StringValue string)) {
+            throw new ValidateException("Alibaba Cloud RSA JWK member must be a Base64URL string");
+        }
+        final byte[] decoded = Base64.decode(string.value());
+        if (decoded == null || decoded.length == 0) {
+            throw new ValidateException("Alibaba Cloud RSA JWK integer must not be empty");
+        }
+        return decoded;
+    }
+
+    /**
+     * Validates the exact registered callback URI before applying the standard response decoder.
+     *
+     * @param callback raw inbound callback
+     * @return discriminated standard authorization response
+     * @throws ValidateException if the callback target differs from the registered redirect URI
+     */
+    private AuthorizationResponseDecoder.Decoded callback(final Callback.Inbound callback) {
+        Assert.notNull(callback, "Alibaba Cloud callback must not be null");
+        if (!options.redirectUri().getOrNull().equals(callback.requestUri())) {
+            throw new ValidateException("Alibaba Cloud callback URI does not match the registered redirect URI");
+        }
+        return authorizationResponseDecoder.decode(callback);
+    }
+
+    /**
+     * Creates an already completed asynchronous outcome.
+     *
+     * @param outcome completed outcome value
+     * @param <T>     successful value type
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Delegates OpenID Provider Discovery and binds every security-relevant returned endpoint and capability to the
+     * frozen Alibaba Cloud manifest.
+     *
      * @param context immutable invocation context
      * @param timeout shared end-to-end timeout
-     * @return standard token response after profile-specific success constraints are checked
+     * @return standard metadata only after all fixed-profile bindings succeed
      */
-    private CompletionStage<Outcome<TokenEndpointResponse>> token(
-            final TokenRequest request,
-            final Context context,
-            final Timeout timeout) {
-        if (!(request.grant() instanceof AuthorizationCodeGrant) && !(request.grant() instanceof RefreshTokenGrant)) {
-            return completed(rejected("Alibaba Cloud token endpoint does not support the requested grant type"));
-        }
-        return standardAdapter.invoke(OAuth2ClientScheme.TOKEN, request, context, timeout)
+    private CompletionStage<Outcome<OpenIdProviderMetadata>> discover(final Context context, final Timeout timeout) {
+        return standardAdapter.invoke(OpenIdClientScheme.DISCOVERY, null, context, timeout)
                 .thenApply(outcome -> switch (outcome) {
-                    case Outcome.Succeeded<TokenEndpointResponse> success -> token(success.value(), request.grant());
-                    case Outcome.Rejected<TokenEndpointResponse> rejected -> Outcome.rejected(rejected.failure());
-                    case Outcome.Failed<TokenEndpointResponse> failed -> Outcome.failed(failed.failure());
+                    case Outcome.Succeeded<OpenIdProviderMetadata> success -> metadata(success.value());
+                    case Outcome.Rejected<OpenIdProviderMetadata> rejected -> Outcome.rejected(rejected.failure());
+                    case Outcome.Failed<OpenIdProviderMetadata> failed -> Outcome.failed(failed.failure());
                     default -> throw new IllegalStateException("Unsupported Outcome implementation");
                 });
     }
 
     /**
-     * Applies the success requirements belonging to the grant that produced a standard token response.
+     * Creates a implementation-neutral empty JSON object for standard extension fields.
      *
-     * @param response decoded standard token response
-     * @param grant    exact standard grant submitted to the endpoint
-     * @return unchanged successful response or a safe protocol rejection
+     * @return immutable empty JSON object
      */
-    private Outcome<TokenEndpointResponse> token(final TokenEndpointResponse response, final TokenRequest.Grant grant) {
-        try {
-            final TokenResponse oauth = response instanceof OpenIdTokenResponse openId ? openId.tokenResponse()
-                    : (TokenResponse) response;
-            if (!TokenType.BEARER.equals(oauth.tokenType()) || oauth.expiresIn().isEmpty()
-                    || oauth.expiresIn().getOrNull() <= 0L) {
-                throw new ValidateException("Alibaba Cloud token response requires Bearer and positive expires_in");
-            }
-            if (grant instanceof AuthorizationCodeGrant) {
-                if (!(response instanceof OpenIdTokenResponse openId)) {
-                    throw new ValidateException("Alibaba Cloud authorization-code response requires an ID Token");
-                }
-                requireToken(openId);
-            }
-            return Outcome.succeeded(response);
-        } catch (RuntimeException cause) {
-            return rejected("Alibaba Cloud token response does not satisfy the registered grant profile");
-        }
+    private static JsonValue.ObjectValue emptyObject() {
+        return new JsonValue.ObjectValue(Map.of());
     }
 
     /**
-     * Builds a standard OIDC Authentication Request containing the generated nonce and mandatory S256 challenge.
+     * Reads one mandatory non-blank string-valued Discovery extension.
      *
-     * @param initiation generated one-time browser security material
-     * @param context    immutable invocation context
-     * @param timeout    shared end-to-end timeout
-     * @return standard-client-produced authorization URL bound to the generated state
+     * @param metadata decoded OpenID Provider metadata
+     * @param name     exact extension member name
+     * @return exact extension value
+     * @throws ValidateException if the extension is absent, blank, or not a string
      */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
-            final Timeout timeout) {
-        try {
-            final List<String> requestedScopes = requestedScopes();
-            final var challenge = initiation.codeChallenge().getOrNull();
-            final String nonce = initiation.nonce().getOrNull();
-            if (challenge == null || nonce == null || !PkceMethod.S256.equals(challenge.method())) {
-                return completed(
-                        failed(
-                                ErrorCode._500,
-                                "Alibaba Cloud browser flow did not generate required nonce and S256 PKCE material"));
-            }
-            final AuthorizationRequest authorization = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
-                    options.redirectUri(), Optional.of(new Scope(requestedScopes)), Optional.of(initiation.state()),
-                    Optional.of(challenge.value()), Optional.of(PkceMethod.S256.value()), emptyObject());
-            final AuthenticationRequest authentication = new AuthenticationRequest(authorization, Optional.of(nonce),
-                    Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
-                    List.of(), Optional.empty(), Optional.empty(), emptyObject());
-            return standardAdapter.invoke(OpenIdClientScheme.AUTHENTICATION, authentication, context, timeout)
-                    .thenApply(outcome -> switch (outcome) {
-                        case Outcome.Succeeded<Url> success -> Outcome.succeeded(
-                                new RedirectManager.Prepared(success.value().toString(), initiation.state()));
-                        case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
-                        case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
-                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                    });
-        } catch (RuntimeException cause) {
-            return completed(rejected("Alibaba Cloud Authentication Request is invalid"));
+    private static String extension(final OpenIdProviderMetadata metadata, final String name) {
+        final JsonValue value = metadata.extensions().values().get(name);
+        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
+            throw new ValidateException("Alibaba Cloud discovery string extension is invalid");
         }
+        return string.value();
     }
 
     /**
-     * Extracts the unique standard callback state after checking the exact registered redirect transport.
+     * Reads one mandatory array of unique non-blank string Discovery extension values.
      *
-     * @param callback raw inbound callback captured by the external Web project
-     * @return state from either the standard success or error branch
-     * @throws ValidateException if the callback URI, method, multiplicity, branch, or state is invalid
+     * @param metadata decoded OpenID Provider metadata
+     * @param name     exact extension member name
+     * @return immutable extension string values
+     * @throws ValidateException if the extension is absent or contains another JSON shape
      */
-    private String state(final Callback.Inbound callback) {
-        final AuthorizationResponseDecoder.Decoded decoded = callback(callback);
-        return switch (decoded) {
-            case AuthorizationResponseDecoder.Success success -> success.response().state().orElseThrow(
-                    () -> new ValidateException("Alibaba Cloud authorization success response requires state"));
-            case AuthorizationResponseDecoder.Error error -> error.response().state().orElseThrow(
-                    () -> new ValidateException("Alibaba Cloud authorization error response requires state"));
-            default -> throw new IllegalStateException("Unsupported protocol model implementation");
-        };
+    private static List<String> extensionArray(final OpenIdProviderMetadata metadata, final String name) {
+        final JsonValue value = metadata.extensions().values().get(name);
+        if (!(value instanceof JsonValue.ArrayValue array)) {
+            throw new ValidateException("Alibaba Cloud discovery array extension is invalid");
+        }
+        final ArrayList<String> values = new ArrayList<>(array.values().size());
+        for (JsonValue item : array.values()) {
+            if (!(item instanceof JsonValue.StringValue string) || string.value().isBlank()
+                    || values.contains(string.value())) {
+                throw new ValidateException("Alibaba Cloud discovery array extension contains an invalid value");
+            }
+            values.add(string.value());
+        }
+        return List.copyOf(values);
+    }
+
+    /**
+     * Creates a safe operational failure using a shared Bus error code.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive failure description
+     * @param <T>         expected successful value type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final Errors code, final String description) {
+        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
     }
 
     /**
@@ -643,41 +423,396 @@ public class AliyunSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Retrieves the current issuer-bound JWK Set before selecting and verifying the returned ID Token.
+     * Maps claims only after enforcing the OpenID Connect UserInfo subject-binding rule.
      *
-     * @param token      standard token endpoint response
-     * @param response   correlated authorization response
-     * @param completion consumed browser correlation material
+     * @param userInfo standard UserInfo response
+     * @param claims   verified ID Token claims
+     * @param timeout  shared clock used to timestamp verification evidence
+     * @return verified external identity or a safe rejection
+     */
+    private Outcome<Identity> identity(
+            final UserInfoResponse userInfo,
+            final IdTokenClaims claims,
+            final Timeout timeout) {
+        if (!claims.subject().equals(userInfo.subject())) {
+            return rejected("Alibaba Cloud UserInfo subject does not match the verified ID Token");
+        }
+        final JsonValue.ObjectValue attributes;
+        try {
+            attributes = profileClaims(userInfo, claims).attributes();
+        } catch (RuntimeException cause) {
+            return rejected("Alibaba Cloud identity attributes are invalid");
+        }
+        final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
+                new Evidence.Claim(JwtClaims.SUBJECT, new JsonValue.StringValue(claims.subject()), ISSUER,
+                        timeout.clock().now()));
+        return Outcome.succeeded(new Identity(sourceId, claims.subject(), attributes, List.of(evidence)));
+    }
+
+    /**
+     * Retrieves and strictly decodes the configured Alibaba Cloud public JWK Set resource.
+     *
+     * @param context immutable invocation context retained for the uniform operation signature
+     * @param timeout shared end-to-end timeout
+     * @return current issuer public JWK Set or a closed framework failure
+     */
+    private CompletionStage<Outcome<JwkSet>> jwks(final Context context, final Timeout timeout) {
+        Assert.notNull(context, "Alibaba Cloud JWK Set context must not be null");
+        Assert.notNull(timeout, "Alibaba Cloud JWK Set timeout must not be null");
+        if (timeout.expired()) {
+            return completed(failed(ErrorCode._408, "Alibaba Cloud JWK Set request has no remaining timeout"));
+        }
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                if (timeout.expired()) {
+                    return failed(ErrorCode._408, "Alibaba Cloud JWK Set request exhausted its timeout");
+                }
+                final String endpoint = variant.targets().resolve(options).jwks().getOrNull().url().toString();
+                return Outcome.succeeded(
+                        jwkSetCodec.decode(
+                                FabricX.http(Protocol.OIDC, timeout, services.policies()).url(endpoint)
+                                        .method(Http.Method.GET).execute()));
+            } catch (RuntimeException cause) {
+                return failed(ErrorCode._502, "Alibaba Cloud JWK Set endpoint request failed");
+            }
+        }, services.executor());
+    }
+
+    /**
+     * Validates Alibaba Cloud metadata without allowing remote discovery to rewrite the compiled profile.
+     *
+     * @param metadata issuer-bound standard metadata
+     * @return unchanged metadata or a safe rejection
+     */
+    private Outcome<OpenIdProviderMetadata> metadata(final OpenIdProviderMetadata metadata) {
+        try {
+            final var resolvedTargets = variant.targets().resolve(options);
+            issuerValidator.validate(ISSUER, metadata.issuer());
+            if (!resolvedTargets.authorization().getOrNull().url().toString().equals(metadata.authorizationEndpoint())
+                    || !resolvedTargets.token().getOrNull().url().toString().equals(metadata.tokenEndpoint())
+                    || metadata.userInfoEndpoint().isEmpty()
+                    || !resolvedTargets.userInfo().getOrNull().url().toString()
+                            .equals(metadata.userInfoEndpoint().getOrNull())
+                    || !resolvedTargets.jwks().getOrNull().url().toString().equals(metadata.jwksUri())
+                    || !metadata.responseTypesSupported().contains(ResponseType.CODE)
+                    || !metadata.subjectTypesSupported().contains(SubjectType.PUBLIC)
+                    || !metadata.scopesSupported().containsAll(List.of("openid", "profile", "aliuid"))
+                    || !metadata.idTokenSigningAlgValuesSupported().contains(JwaAlgorithm.RS256)
+                    || !extension(metadata, OAuth2.Metadata.REVOCATION_ENDPOINT)
+                            .equals(resolvedTargets.revocation().getOrNull().url().toString())
+                    || !extensionArray(metadata, OAuth2.Metadata.CODE_CHALLENGE_METHODS_SUPPORTED)
+                            .contains(PkceMethod.S256.value())) {
+                throw new ValidateException("Alibaba Cloud discovery metadata differs from the frozen manifest");
+            }
+            return Outcome.succeeded(metadata);
+        } catch (RuntimeException cause) {
+            return rejected("Alibaba Cloud discovery metadata does not match the configured Source");
+        }
+    }
+
+    /**
+     * Creates a completed request-shape or unavailable-operation rejection.
+     *
+     * @param <S> expected successful response type
+     * @return completed rejection stage
+     */
+    private static <S> CompletionStage<Outcome<S>> mismatch() {
+        return completed(rejected("Alibaba Cloud capability request is invalid"));
+    }
+
+    /**
+     * Creates a completed undeclared-capability rejection.
+     *
+     * @param <S> expected successful response type
+     * @return completed rejection stage
+     */
+    private static <S> CompletionStage<Outcome<S>> missing() {
+        return completed(rejected("Alibaba Cloud capability is not declared"));
+    }
+
+    /**
+     * Builds a standard OIDC Authentication Request containing the generated nonce and mandatory S256 challenge.
+     *
+     * @param initiation generated one-time browser security material
      * @param context    immutable invocation context
      * @param timeout    shared end-to-end timeout
-     * @return verified identity operation stage
+     * @return standard-client-produced authorization URL bound to the generated state
      */
-    private CompletionStage<Outcome<Identity>> verifyToken(
-            final OpenIdTokenResponse token,
-            final AuthorizationCodeResponse response,
-            final RedirectManager.Completion completion,
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
             final Context context,
             final Timeout timeout) {
-        final String compact;
         try {
-            requireToken(token);
-            compact = token.idToken().compact();
+            final List<String> requestedScopes = requestedScopes();
+            final var challenge = initiation.codeChallenge().getOrNull();
+            final String nonce = initiation.nonce().getOrNull();
+            if (challenge == null || nonce == null || !PkceMethod.S256.equals(challenge.method())) {
+                return completed(
+                        failed(
+                                ErrorCode._500,
+                                "Alibaba Cloud browser flow did not generate required nonce and S256 PKCE material"));
+            }
+            final AuthorizationRequest authorization = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
+                    options.redirectUri(), Optional.of(new Scope(requestedScopes)), Optional.of(initiation.state()),
+                    Optional.of(challenge.value()), Optional.of(PkceMethod.S256.value()), emptyObject());
+            final AuthenticationRequest authentication = new AuthenticationRequest(authorization, Optional.of(nonce),
+                    Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
+                    List.of(), Optional.empty(), Optional.empty(), emptyObject());
+            return standardAdapter.invoke(OpenIdClientScheme.AUTHENTICATION, authentication, context, timeout)
+                    .thenApply(outcome -> switch (outcome) {
+                        case Outcome.Succeeded<Url> success -> Outcome.succeeded(
+                                new RedirectManager.Prepared(success.value().toString(), initiation.state()));
+                        case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
+                        case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
+                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                    });
         } catch (RuntimeException cause) {
-            return completed(rejected("Alibaba Cloud token response does not satisfy the registered OIDC manifest"));
+            return completed(rejected("Alibaba Cloud Authentication Request is invalid"));
         }
-        return jwks(context, timeout).thenCompose(keys -> switch (keys) {
-            case Outcome.Succeeded<JwkSet> success -> verifyIdToken(
-                    token,
-                    compact,
-                    success.value(),
-                    response,
-                    completion,
-                    context,
-                    timeout);
-            case Outcome.Rejected<JwkSet> rejected -> completed(Outcome.rejected(rejected.failure()));
-            case Outcome.Failed<JwkSet> failed -> completed(Outcome.failed(failed.failure()));
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
+    }
+
+    /**
+     * Reads one Alibaba Cloud profile extension with UserInfo taking precedence over the ID Token.
+     *
+     * @param userInfo verified standard UserInfo claims
+     * @param claims   verified ID Token claims
+     * @param name     exact Alibaba Cloud extension member
+     * @return decoded string or {@code null} when the extension is absent
+     * @throws ValidateException if a present extension is not a non-blank string
+     */
+    private static String profileClaim(final UserInfoResponse userInfo, final IdTokenClaims claims, final String name) {
+        final JsonValue value = userInfo.claims().values().containsKey(name) ? userInfo.claims().values().get(name)
+                : claims.extensions().values().get(name);
+        if (value == null) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
+            throw new ValidateException("Alibaba Cloud identity attribute must be a non-blank string");
+        }
+        return string.value();
+    }
+
+    /**
+     * Decodes the Alibaba Cloud profile extension object into one typed private wire value.
+     *
+     * @param userInfo verified standard UserInfo claims
+     * @param claims   verified ID Token claims used only when UserInfo omits an extension
+     * @return typed Alibaba Cloud profile extensions
+     * @throws ValidateException if a present extension is not a non-blank string
+     */
+    private static ProfileClaims profileClaims(final UserInfoResponse userInfo, final IdTokenClaims claims) {
+        return new ProfileClaims(profileClaim(userInfo, claims, "login_name"), profileClaim(userInfo, claims, "name"),
+                profileClaim(userInfo, claims, "type"), profileClaim(userInfo, claims, "upn"),
+                profileClaim(userInfo, claims, "aid"), profileClaim(userInfo, claims, "uid"));
+    }
+
+    /**
+     * Creates a safe expected protocol or upstream rejection.
+     *
+     * @param description non-sensitive rejection description
+     * @param <T>         expected successful value type
+     * @return rejected outcome
+     */
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
+    }
+
+    /**
+     * Returns the explicit registered scopes or the immutable manifest defaults.
+     *
+     * @return ordered effective Alibaba Cloud scopes
+     */
+    private List<String> requestedScopes() {
+        return options.scopes().isEmpty() ? variant.defaultScopes() : options.scopes();
+    }
+
+    /**
+     * Enforces the token success constraints required by the frozen Alibaba Cloud OIDC manifest.
+     *
+     * @param token decoded standard token response
+     * @throws ValidateException if token type, lifetime, ID Token, or returned scope is invalid
+     */
+    private void requireToken(final OpenIdTokenResponse token) {
+        Assert.notNull(token, "Alibaba Cloud token response must not be null");
+        if (!TokenType.BEARER.equals(token.tokenType()) || token.expiresIn().isEmpty()
+                || token.expiresIn().getOrNull() <= 0L) {
+            throw new ValidateException(
+                    "Alibaba Cloud authorization-code response requires Bearer, expires_in, and id_token");
+        }
+        final Scope returned = token.scope().getOrNull();
+        if (returned != null && !returned.values().containsAll(requestedScopes())) {
+            throw new ValidateException("Alibaba Cloud token response scope omits a requested scope");
+        }
+    }
+
+    /**
+     * Converts one selected RSA JWK using the existing bus-crypto key construction primitive.
+     *
+     * @param jwk selected public RSA JWK
+     * @return JCA RSA public verification key
+     * @throws ValidateException if modulus or exponent is missing or cannot form an RSA public key
+     */
+    private static PublicKey rsaPublicKey(final Jwk jwk) {
+        if (!"RSA".equals(jwk.keyType()) || jwk.hasPrivateMaterial()) {
+            throw new ValidateException("Alibaba Cloud ID Token requires a public RSA JWK");
+        }
+        final byte[] modulus = binary(jwk, "n");
+        final byte[] exponent = binary(jwk, "e");
+        try {
+            return Keeper.getRSAPublicKey(new BigInteger(1, modulus), new BigInteger(1, exponent));
+        } finally {
+            Arrays.fill(modulus, (byte) 0);
+            Arrays.fill(exponent, (byte) 0);
+        }
+    }
+
+    /**
+     * Composes the standard OpenID Connect operations from protocol-owned clients and codecs.
+     *
+     * @param variant         selected Alibaba Cloud variant
+     * @param options         validated Alibaba Cloud Source options
+     * @param services        capability-limited Source services
+     * @param redirectManager shared browser correlation lifecycle
+     * @return adapter containing only standard protocol operation bindings
+     */
+    private static StandardAdapter standardAdapter(
+            final VendorManifest.Variant variant,
+            final AliyunOptions options,
+            final SourceServices services,
+            final RedirectManager redirectManager) {
+        final var targets = variant.targets().resolve(options);
+        final String redirectUri = options.redirectUri().orElseThrow(
+                () -> new ValidateException("Alibaba Cloud browser Source requires a registered redirect URI"));
+        final OAuth2ClientOptions oauthSettings = new OAuth2ClientOptions(targets.authorization(), targets.token(),
+                targets.introspection(), targets.revocation(), targets.deviceAuthorization(), Optional.empty(),
+                Optional.of(ISSUER), options.clientId(), Set.of(redirectUri),
+                Endpoint.Authentication.CLIENT_SECRET_POST, Optional.of(options.credential()), true, false);
+        final AuthorizationClient authorizationClient = new AuthorizationClient(oauthSettings,
+                new AuthorizationRequestEncoder(targets.authorization().getOrNull()));
+        final TokenClient tokenClient = new TokenClient(oauthSettings, services, new TokenRequestEncoder(),
+                new TokenResponseDecoder());
+        final RevocationClient revocationClient = new RevocationClient(oauthSettings, services,
+                new RevocationRequestEncoder());
+        final OAuth2Client oauthClient = new OAuth2Client(authorizationClient, tokenClient, Optional.empty(),
+                Optional.of(revocationClient), Optional.empty(), Optional.empty());
+        final OpenIdClientOptions openIdSettings = new OpenIdClientOptions(oauthSettings, targets.discovery(),
+                targets.userInfo(), targets.jwks(), targets.endSession(), Set.of(JwaAlgorithm.RS256));
+        final OpenIdClient openIdClient = new OpenIdClient(oauthClient, new AuthenticationRequestEncoder(),
+                new DiscoveryClient(openIdSettings, services, new OpenIdProviderMetadataCodec()),
+                Optional.of(new UserInfoClient(openIdSettings, services, new UserInfoCodec())), Optional.empty());
+        return new StandardAdapter(variant, options, Optional.of(redirectManager),
+                List.of(
+                        new StandardAdapter.Binding<>(OpenIdClientScheme.AUTHENTICATION, openIdClient::authorize),
+                        new StandardAdapter.Binding<>(OAuth2ClientScheme.TOKEN, openIdClient::token),
+                        new StandardAdapter.Binding<>(OAuth2ClientScheme.REVOCATION, openIdClient::revoke),
+                        new StandardAdapter.Binding<>(OpenIdClientScheme.DISCOVERY,
+                                (ignored, context, timeout) -> openIdClient.discover(context, timeout)),
+                        new StandardAdapter.Binding<>(OpenIdClientScheme.USERINFO, openIdClient::userInfo)));
+    }
+
+    /**
+     * Extracts the unique standard callback state after checking the exact registered redirect transport.
+     *
+     * @param callback raw inbound callback captured by the external Web project
+     * @return state from either the standard success or error branch
+     * @throws ValidateException if the callback URI, method, multiplicity, branch, or state is invalid
+     */
+    private String state(final Callback.Inbound callback) {
+        final AuthorizationResponseDecoder.Decoded decoded = callback(callback);
+        return switch (decoded) {
+            case AuthorizationResponseDecoder.Success success -> success.response().state().orElseThrow(
+                    () -> new ValidateException("Alibaba Cloud authorization success response requires state"));
+            case AuthorizationResponseDecoder.Error error -> error.response().state().orElseThrow(
+                    () -> new ValidateException("Alibaba Cloud authorization error response requires state"));
+            default -> throw new IllegalStateException("Unsupported protocol model implementation");
+        };
+    }
+
+    /**
+     * Executes only the authorization-code and refresh-token grants registered by the Alibaba Cloud profile.
+     *
+     * @param request standard token request carrying one supported grant
+     * @param context immutable invocation context
+     * @param timeout shared end-to-end timeout
+     * @return standard token response after profile-specific success constraints are checked
+     */
+    private CompletionStage<Outcome<TokenEndpointResponse>> token(
+            final TokenRequest request,
+            final Context context,
+            final Timeout timeout) {
+        if (!(request.grant() instanceof AuthorizationCodeGrant) && !(request.grant() instanceof RefreshTokenGrant)) {
+            return completed(rejected("Alibaba Cloud token endpoint does not support the requested grant type"));
+        }
+        return standardAdapter.invoke(OAuth2ClientScheme.TOKEN, request, context, timeout)
+                .thenApply(outcome -> switch (outcome) {
+                    case Outcome.Succeeded<TokenEndpointResponse> success -> token(success.value(), request.grant());
+                    case Outcome.Rejected<TokenEndpointResponse> rejected -> Outcome.rejected(rejected.failure());
+                    case Outcome.Failed<TokenEndpointResponse> failed -> Outcome.failed(failed.failure());
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                });
+    }
+
+    /**
+     * Applies the success requirements belonging to the grant that produced a standard token response.
+     *
+     * @param response decoded standard token response
+     * @param grant    exact standard grant submitted to the endpoint
+     * @return unchanged successful response or a safe protocol rejection
+     */
+    private Outcome<TokenEndpointResponse> token(final TokenEndpointResponse response, final TokenRequest.Grant grant) {
+        try {
+            final TokenResponse oauth = response instanceof OpenIdTokenResponse openId ? openId.tokenResponse()
+                    : (TokenResponse) response;
+            if (!TokenType.BEARER.equals(oauth.tokenType()) || oauth.expiresIn().isEmpty()
+                    || oauth.expiresIn().getOrNull() <= 0L) {
+                throw new ValidateException("Alibaba Cloud token response requires Bearer and positive expires_in");
+            }
+            if (grant instanceof AuthorizationCodeGrant) {
+                if (!(response instanceof OpenIdTokenResponse openId)) {
+                    throw new ValidateException("Alibaba Cloud authorization-code response requires an ID Token");
+                }
+                requireToken(openId);
+            }
+            return Outcome.succeeded(response);
+        } catch (RuntimeException cause) {
+            return rejected("Alibaba Cloud token response does not satisfy the registered grant profile");
+        }
+    }
+
+    /**
+     * Retrieves standard UserInfo and requires its subject to equal the cryptographically verified ID Token subject.
+     *
+     * @param token   standard token response containing the bearer access token
+     * @param claims  verified typed ID Token claims
+     * @param context immutable invocation context
+     * @param timeout shared end-to-end timeout
+     * @return verified external identity
+     */
+    private CompletionStage<Outcome<Identity>> userInfo(
+            final OpenIdTokenResponse token,
+            final IdTokenClaims claims,
+            final Context context,
+            final Timeout timeout) {
+        return standardAdapter
+                .invoke(OpenIdClientScheme.USERINFO, new UserInfoRequest(token.accessToken()), context, timeout)
+                .thenApply(outcome -> switch (outcome) {
+                    case Outcome.Succeeded<UserInfoResponse> success -> identity(success.value(), claims, timeout);
+                    case Outcome.Rejected<UserInfoResponse> rejected -> Outcome.rejected(rejected.failure());
+                    case Outcome.Failed<UserInfoResponse> failed -> Outcome.failed(failed.failure());
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                });
+    }
+
+    /**
+     * Accepts only the two RFC 7009 token type hints registered by Alibaba Cloud.
+     *
+     * @param request standard revocation request
+     * @return {@code true} when the hint is absent, {@code access_token}, or {@code refresh_token}
+     */
+    private static boolean validHint(final RevocationRequest request) {
+        final String hint = request.tokenTypeHint().getOrNull();
+        return hint == null || OAuth2.Parameters.ACCESS_TOKEN.equals(hint)
+                || OAuth2.Parameters.REFRESH_TOKEN.equals(hint);
     }
 
     /**
@@ -735,176 +870,41 @@ public class AliyunSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Retrieves standard UserInfo and requires its subject to equal the cryptographically verified ID Token subject.
+     * Retrieves the current issuer-bound JWK Set before selecting and verifying the returned ID Token.
      *
-     * @param token   standard token response containing the bearer access token
-     * @param claims  verified typed ID Token claims
-     * @param context immutable invocation context
-     * @param timeout shared end-to-end timeout
-     * @return verified external identity
+     * @param token      standard token endpoint response
+     * @param response   correlated authorization response
+     * @param completion consumed browser correlation material
+     * @param context    immutable invocation context
+     * @param timeout    shared end-to-end timeout
+     * @return verified identity operation stage
      */
-    private CompletionStage<Outcome<Identity>> userInfo(
+    private CompletionStage<Outcome<Identity>> verifyToken(
             final OpenIdTokenResponse token,
-            final IdTokenClaims claims,
+            final AuthorizationCodeResponse response,
+            final RedirectManager.Completion completion,
             final Context context,
             final Timeout timeout) {
-        return standardAdapter
-                .invoke(OpenIdClientScheme.USERINFO, new UserInfoRequest(token.accessToken()), context, timeout)
-                .thenApply(outcome -> switch (outcome) {
-                    case Outcome.Succeeded<UserInfoResponse> success -> identity(success.value(), claims, timeout);
-                    case Outcome.Rejected<UserInfoResponse> rejected -> Outcome.rejected(rejected.failure());
-                    case Outcome.Failed<UserInfoResponse> failed -> Outcome.failed(failed.failure());
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                });
-    }
-
-    /**
-     * Maps claims only after enforcing the OpenID Connect UserInfo subject-binding rule.
-     *
-     * @param userInfo standard UserInfo response
-     * @param claims   verified ID Token claims
-     * @param timeout  shared clock used to timestamp verification evidence
-     * @return verified external identity or a safe rejection
-     */
-    private Outcome<Identity> identity(
-            final UserInfoResponse userInfo,
-            final IdTokenClaims claims,
-            final Timeout timeout) {
-        if (!claims.subject().equals(userInfo.subject())) {
-            return rejected("Alibaba Cloud UserInfo subject does not match the verified ID Token");
-        }
-        final JsonValue.ObjectValue attributes;
+        final String compact;
         try {
-            attributes = profileClaims(userInfo, claims).attributes();
+            requireToken(token);
+            compact = token.idToken().compact();
         } catch (RuntimeException cause) {
-            return rejected("Alibaba Cloud identity attributes are invalid");
+            return completed(rejected("Alibaba Cloud token response does not satisfy the registered OIDC manifest"));
         }
-        final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
-                new Evidence.Claim(JwtClaims.SUBJECT, new JsonValue.StringValue(claims.subject()), ISSUER,
-                        timeout.clock().now()));
-        return Outcome.succeeded(new Identity(sourceId, claims.subject(), attributes, List.of(evidence)));
-    }
-
-    /**
-     * Delegates OpenID Provider Discovery and binds every security-relevant returned endpoint and capability to the
-     * frozen Alibaba Cloud manifest.
-     *
-     * @param context immutable invocation context
-     * @param timeout shared end-to-end timeout
-     * @return standard metadata only after all fixed-profile bindings succeed
-     */
-    private CompletionStage<Outcome<OpenIdProviderMetadata>> discover(final Context context, final Timeout timeout) {
-        return standardAdapter.invoke(OpenIdClientScheme.DISCOVERY, null, context, timeout)
-                .thenApply(outcome -> switch (outcome) {
-                    case Outcome.Succeeded<OpenIdProviderMetadata> success -> metadata(success.value());
-                    case Outcome.Rejected<OpenIdProviderMetadata> rejected -> Outcome.rejected(rejected.failure());
-                    case Outcome.Failed<OpenIdProviderMetadata> failed -> Outcome.failed(failed.failure());
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                });
-    }
-
-    /**
-     * Validates Alibaba Cloud metadata without allowing remote discovery to rewrite the compiled profile.
-     *
-     * @param metadata issuer-bound standard metadata
-     * @return unchanged metadata or a safe rejection
-     */
-    private Outcome<OpenIdProviderMetadata> metadata(final OpenIdProviderMetadata metadata) {
-        try {
-            final var resolvedTargets = variant.targets().resolve(options);
-            issuerValidator.validate(ISSUER, metadata.issuer());
-            if (!resolvedTargets.authorization().getOrNull().url().toString().equals(metadata.authorizationEndpoint())
-                    || !resolvedTargets.token().getOrNull().url().toString().equals(metadata.tokenEndpoint())
-                    || metadata.userInfoEndpoint().isEmpty()
-                    || !resolvedTargets.userInfo().getOrNull().url().toString()
-                            .equals(metadata.userInfoEndpoint().getOrNull())
-                    || !resolvedTargets.jwks().getOrNull().url().toString().equals(metadata.jwksUri())
-                    || !metadata.responseTypesSupported().contains(ResponseType.CODE)
-                    || !metadata.subjectTypesSupported().contains(SubjectType.PUBLIC)
-                    || !metadata.scopesSupported().containsAll(List.of("openid", "profile", "aliuid"))
-                    || !metadata.idTokenSigningAlgValuesSupported().contains(JwaAlgorithm.RS256)
-                    || !extension(metadata, OAuth2.Metadata.REVOCATION_ENDPOINT)
-                            .equals(resolvedTargets.revocation().getOrNull().url().toString())
-                    || !extensionArray(metadata, OAuth2.Metadata.CODE_CHALLENGE_METHODS_SUPPORTED)
-                            .contains(PkceMethod.S256.value())) {
-                throw new ValidateException("Alibaba Cloud discovery metadata differs from the frozen manifest");
-            }
-            return Outcome.succeeded(metadata);
-        } catch (RuntimeException cause) {
-            return rejected("Alibaba Cloud discovery metadata does not match the configured Source");
-        }
-    }
-
-    /**
-     * Enforces the token success constraints required by the frozen Alibaba Cloud OIDC manifest.
-     *
-     * @param token decoded standard token response
-     * @throws ValidateException if token type, lifetime, ID Token, or returned scope is invalid
-     */
-    private void requireToken(final OpenIdTokenResponse token) {
-        Assert.notNull(token, "Alibaba Cloud token response must not be null");
-        if (!TokenType.BEARER.equals(token.tokenType()) || token.expiresIn().isEmpty()
-                || token.expiresIn().getOrNull() <= 0L) {
-            throw new ValidateException(
-                    "Alibaba Cloud authorization-code response requires Bearer, expires_in, and id_token");
-        }
-        final Scope returned = token.scope().getOrNull();
-        if (returned != null && !returned.values().containsAll(requestedScopes())) {
-            throw new ValidateException("Alibaba Cloud token response scope omits a requested scope");
-        }
-    }
-
-    /**
-     * Returns the explicit registered scopes or the immutable manifest defaults.
-     *
-     * @return ordered effective Alibaba Cloud scopes
-     */
-    private List<String> requestedScopes() {
-        return options.scopes().isEmpty() ? variant.defaultScopes() : options.scopes();
-    }
-
-    /**
-     * Retrieves and strictly decodes the configured Alibaba Cloud public JWK Set resource.
-     *
-     * @param context immutable invocation context retained for the uniform operation signature
-     * @param timeout shared end-to-end timeout
-     * @return current issuer public JWK Set or a closed framework failure
-     */
-    private CompletionStage<Outcome<JwkSet>> jwks(final Context context, final Timeout timeout) {
-        Assert.notNull(context, "Alibaba Cloud JWK Set context must not be null");
-        Assert.notNull(timeout, "Alibaba Cloud JWK Set timeout must not be null");
-        if (timeout.expired()) {
-            return completed(failed(ErrorCode._408, "Alibaba Cloud JWK Set request has no remaining timeout"));
-        }
-        return CompletableFuture.supplyAsync(() -> {
-            try {
-                if (timeout.expired()) {
-                    return failed(ErrorCode._408, "Alibaba Cloud JWK Set request exhausted its timeout");
-                }
-                final String endpoint = variant.targets().resolve(options).jwks().getOrNull().url().toString();
-                return Outcome.succeeded(
-                        jwkSetCodec.decode(
-                                FabricX.http(Protocol.OIDC, timeout, services.policies()).url(endpoint)
-                                        .method(Http.Method.GET).execute()));
-            } catch (RuntimeException cause) {
-                return failed(ErrorCode._502, "Alibaba Cloud JWK Set endpoint request failed");
-            }
-        }, services.executor());
-    }
-
-    /**
-     * Validates the exact registered callback URI before applying the standard response decoder.
-     *
-     * @param callback raw inbound callback
-     * @return discriminated standard authorization response
-     * @throws ValidateException if the callback target differs from the registered redirect URI
-     */
-    private AuthorizationResponseDecoder.Decoded callback(final Callback.Inbound callback) {
-        Assert.notNull(callback, "Alibaba Cloud callback must not be null");
-        if (!options.redirectUri().getOrNull().equals(callback.requestUri())) {
-            throw new ValidateException("Alibaba Cloud callback URI does not match the registered redirect URI");
-        }
-        return authorizationResponseDecoder.decode(callback);
+        return jwks(context, timeout).thenCompose(keys -> switch (keys) {
+            case Outcome.Succeeded<JwkSet> success -> verifyIdToken(
+                    token,
+                    compact,
+                    success.value(),
+                    response,
+                    completion,
+                    context,
+                    timeout);
+            case Outcome.Rejected<JwkSet> rejected -> completed(Outcome.rejected(rejected.failure()));
+            case Outcome.Failed<JwkSet> failed -> completed(Outcome.failed(failed.failure()));
+            default -> throw new IllegalStateException("Unsupported Outcome implementation");
+        });
     }
 
     /**

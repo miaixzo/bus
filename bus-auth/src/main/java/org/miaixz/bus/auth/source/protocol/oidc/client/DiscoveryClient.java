@@ -76,28 +76,6 @@ public class DiscoveryClient {
     }
 
     /**
-     * Creates a non-sensitive framework failure.
-     *
-     * @param code        shared Bus error code
-     * @param description safe diagnostic text
-     * @return closed failure value
-     */
-    private static Outcome.Failure failure(final Errors code, final String description) {
-        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates a completed asynchronous result.
-     *
-     * @param <T>     success value type
-     * @param outcome completed outcome
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Retrieves metadata and verifies its exact issuer binding.
      *
      * @param context immutable invocation context
@@ -112,6 +90,17 @@ public class DiscoveryClient {
                     Outcome.failed(failure(ErrorCode._408, "OpenID Connect discovery request has no timeout")));
         }
         return CompletableFuture.supplyAsync(() -> execute(timeout), services.executor());
+    }
+
+    /**
+     * Creates a completed asynchronous result.
+     *
+     * @param <T>     success value type
+     * @param outcome completed outcome
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
     }
 
     /**
@@ -147,6 +136,17 @@ public class DiscoveryClient {
         } catch (RuntimeException exception) {
             return Outcome.failed(failure(ErrorCode._502, "OpenID Connect discovery endpoint request failed"));
         }
+    }
+
+    /**
+     * Creates a non-sensitive framework failure.
+     *
+     * @param code        shared Bus error code
+     * @param description safe diagnostic text
+     * @return closed failure value
+     */
+    private static Outcome.Failure failure(final Errors code, final String description) {
+        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
     }
 
 }

@@ -73,65 +73,6 @@ public class AuthorizationCache extends AuthCache<AuthorizationCache.Entry> {
     }
 
     /**
-     * Produces the irreversible Source-isolated key shared by token issuance and validation paths.
-     *
-     * @param sourceId        authorization-server Source identifier
-     * @param authorizationId random internal authorization identifier
-     * @return hexadecimal SHA-256 cache key
-     */
-    public static String key(final String sourceId, final String authorizationId) {
-        return Builder.sha256Hex(
-                Assert.notBlank(sourceId, "Authorization Source id must not be blank") + Symbol.C_NUL + "authorization"
-                        + Symbol.C_NUL + Assert.notBlank(authorizationId, "Authorization id must not be blank"));
-    }
-
-    /**
-     * Stores a new authoritative authorization lifecycle when its key is absent.
-     *
-     * @param key   Source-isolated authorization digest
-     * @param value lifecycle state and its absolute expiry instant
-     * @return stage containing whether the lifecycle was stored
-     */
-    public CompletionStage<Boolean> issue(final String key, final ExpiringValue<Entry> value) {
-        return super.doIssue(key, value);
-    }
-
-    /**
-     * Finds an authoritative authorization lifecycle without changing it.
-     *
-     * @param key Source-isolated authorization digest
-     * @return stage containing lifecycle state or {@code null}
-     */
-    public CompletionStage<ExpiringValue<Entry>> find(final String key) {
-        return super.doFind(key);
-    }
-
-    /**
-     * Atomically replaces an exact authorization lifecycle value.
-     *
-     * @param key      Source-isolated authorization digest
-     * @param expected exact current lifecycle value
-     * @param update   replacement lifecycle value
-     * @return stage containing whether replacement succeeded
-     */
-    public CompletionStage<Boolean> update(
-            final String key,
-            final ExpiringValue<Entry> expected,
-            final ExpiringValue<Entry> update) {
-        return super.doUpdate(key, expected, update);
-    }
-
-    /**
-     * Removes an authorization lifecycle.
-     *
-     * @param key Source-isolated authorization digest
-     * @return stage containing whether the lifecycle was removed
-     */
-    public CompletionStage<Boolean> delete(final String key) {
-        return super.doRevoke(key);
-    }
-
-    /**
      * Atomically invalidates a bound authorization family, rechecking its state after a lost update.
      *
      * @param sourceId identifier of the Source that issued the credential
@@ -147,6 +88,65 @@ public class AuthorizationCache extends AuthCache<AuthorizationCache.Entry> {
             final String familyId,
             final Timeout timeout) {
         return compromiseFamily(sourceId, clientId, familyId, timeout, 1);
+    }
+
+    /**
+     * Removes an authorization lifecycle.
+     *
+     * @param key Source-isolated authorization digest
+     * @return stage containing whether the lifecycle was removed
+     */
+    public CompletionStage<Boolean> delete(final String key) {
+        return super.doRevoke(key);
+    }
+
+    /**
+     * Finds an authoritative authorization lifecycle without changing it.
+     *
+     * @param key Source-isolated authorization digest
+     * @return stage containing lifecycle state or {@code null}
+     */
+    public CompletionStage<ExpiringValue<Entry>> find(final String key) {
+        return super.doFind(key);
+    }
+
+    /**
+     * Stores a new authoritative authorization lifecycle when its key is absent.
+     *
+     * @param key   Source-isolated authorization digest
+     * @param value lifecycle state and its absolute expiry instant
+     * @return stage containing whether the lifecycle was stored
+     */
+    public CompletionStage<Boolean> issue(final String key, final ExpiringValue<Entry> value) {
+        return super.doIssue(key, value);
+    }
+
+    /**
+     * Produces the irreversible Source-isolated key shared by token issuance and validation paths.
+     *
+     * @param sourceId        authorization-server Source identifier
+     * @param authorizationId random internal authorization identifier
+     * @return hexadecimal SHA-256 cache key
+     */
+    public static String key(final String sourceId, final String authorizationId) {
+        return Builder.sha256Hex(
+                Assert.notBlank(sourceId, "Authorization Source id must not be blank") + Symbol.C_NUL + "authorization"
+                        + Symbol.C_NUL + Assert.notBlank(authorizationId, "Authorization id must not be blank"));
+    }
+
+    /**
+     * Atomically replaces an exact authorization lifecycle value.
+     *
+     * @param key      Source-isolated authorization digest
+     * @param expected exact current lifecycle value
+     * @param update   replacement lifecycle value
+     * @return stage containing whether replacement succeeded
+     */
+    public CompletionStage<Boolean> update(
+            final String key,
+            final ExpiringValue<Entry> expected,
+            final ExpiringValue<Entry> update) {
+        return super.doUpdate(key, expected, update);
     }
 
     /**
@@ -223,28 +223,6 @@ public class AuthorizationCache extends AuthCache<AuthorizationCache.Entry> {
     }
 
     /**
-     * Represents the security state shared by all credentials derived from one authorization.
-     */
-    public enum Status {
-
-        /**
-         * Authorization and all derived credentials remain active.
-         */
-        ACTIVE,
-
-        /**
-         * Authorization was explicitly revoked.
-         */
-        REVOKED,
-
-        /**
-         * Authorization was invalidated after credential reuse or another compromise signal.
-         */
-        COMPROMISED
-
-    }
-
-    /**
      * Carries the minimal client-bound authoritative authorization state.
      *
      * @param sourceId owning authorization-server Source
@@ -265,6 +243,28 @@ public class AuthorizationCache extends AuthCache<AuthorizationCache.Entry> {
             Assert.notBlank(clientId, "Authorization client id must not be blank");
             Assert.notNull(status, "Authorization status must not be null");
         }
+
+    }
+
+    /**
+     * Represents the security state shared by all credentials derived from one authorization.
+     */
+    public enum Status {
+
+        /**
+         * Authorization and all derived credentials remain active.
+         */
+        ACTIVE,
+
+        /**
+         * Authorization was explicitly revoked.
+         */
+        REVOKED,
+
+        /**
+         * Authorization was invalidated after credential reuse or another compromise signal.
+         */
+        COMPROMISED
 
     }
 

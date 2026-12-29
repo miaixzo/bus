@@ -91,6 +91,35 @@ public class LuminanceSource extends com.google.zxing.LuminanceSource {
     }
 
     /**
+     * Returns a cropped view of this luminance source.
+     *
+     * @param left   the left offset of the crop
+     * @param top    the top offset of the crop
+     * @param width  the width of the crop
+     * @param height the height of the crop
+     * @return the cropped luminance source
+     */
+    @Override
+    public com.google.zxing.LuminanceSource crop(final int left, final int top, final int width, final int height) {
+        return new LuminanceSource(image, this.left + left, this.top + top, width, height);
+    }
+
+    /**
+     * Returns the full matrix of luminance values in row-major order.
+     *
+     * @return the luminance values of the whole image
+     */
+    @Override
+    public byte[] getMatrix() {
+        final int width = getWidth();
+        final int height = getHeight();
+        final int area = width * height;
+        final byte[] matrix = new byte[area];
+        image.getRaster().getDataElements(left, top, width, height, matrix);
+        return matrix;
+    }
+
+    /**
      * Returns one row of luminance values from the source image.
      *
      * @param y   the row index
@@ -111,21 +140,6 @@ public class LuminanceSource extends com.google.zxing.LuminanceSource {
     }
 
     /**
-     * Returns the full matrix of luminance values in row-major order.
-     *
-     * @return the luminance values of the whole image
-     */
-    @Override
-    public byte[] getMatrix() {
-        final int width = getWidth();
-        final int height = getHeight();
-        final int area = width * height;
-        final byte[] matrix = new byte[area];
-        image.getRaster().getDataElements(left, top, width, height, matrix);
-        return matrix;
-    }
-
-    /**
      * Returns whether this source supports cropping.
      *
      * @return {@code true} as the image is fully buffered
@@ -133,20 +147,6 @@ public class LuminanceSource extends com.google.zxing.LuminanceSource {
     @Override
     public boolean isCropSupported() {
         return true;
-    }
-
-    /**
-     * Returns a cropped view of this luminance source.
-     *
-     * @param left   the left offset of the crop
-     * @param top    the top offset of the crop
-     * @param width  the width of the crop
-     * @param height the height of the crop
-     * @return the cropped luminance source
-     */
-    @Override
-    public com.google.zxing.LuminanceSource crop(final int left, final int top, final int width, final int height) {
-        return new LuminanceSource(image, this.left + left, this.top + top, width, height);
     }
 
     /**

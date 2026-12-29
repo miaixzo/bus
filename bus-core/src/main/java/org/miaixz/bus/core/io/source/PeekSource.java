@@ -83,6 +83,16 @@ public class PeekSource implements Source {
     }
 
     /**
+     * Closes this peek source. Once closed, further read operations will throw an {@link IllegalStateException}.
+     *
+     * @throws IOException If an I/O error occurs during closing (though this implementation does not throw one).
+     */
+    @Override
+    public void close() throws IOException {
+        closed = true;
+    }
+
+    /**
      * Reads at least 1 byte and at most {@code byteCount} bytes from this peek source and appends them to {@code sink}.
      * This method does not consume data from the underlying {@link BufferSource}. If the underlying source has been
      * consumed directly, this method will throw an {@link IllegalStateException}.
@@ -134,16 +144,6 @@ public class PeekSource implements Source {
     @Override
     public Timeout timeout() {
         return upstream.timeout();
-    }
-
-    /**
-     * Closes this peek source. Once closed, further read operations will throw an {@link IllegalStateException}.
-     *
-     * @throws IOException If an I/O error occurs during closing (though this implementation does not throw one).
-     */
-    @Override
-    public void close() throws IOException {
-        closed = true;
     }
 
 }

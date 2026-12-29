@@ -55,6 +55,140 @@ public class Base62 {
     }
 
     /**
+     * Decodes a Base62 string into a byte array. The decoder is case-sensitive and automatically detects the alphabet.
+     *
+     * @param base62Str The Base62 string to be decoded.
+     * @return The decoded byte array.
+     */
+    public static byte[] decode(final CharSequence base62Str) {
+        return decode(ByteKit.toBytes(base62Str, Charset.UTF_8));
+    }
+
+    /**
+     * Decodes a Base62 byte array into a byte array. The decoder is case-sensitive and automatically detects the
+     * alphabet.
+     *
+     * @param base62bytes The Base62 input as a byte array.
+     * @return The decoded byte array.
+     */
+    public static byte[] decode(final byte[] base62bytes) {
+        return Base62Provider.INSTANCE.decode(base62bytes);
+    }
+
+    /**
+     * Decodes a Base62 string (using the inverted alphabet) into a byte array.
+     *
+     * @param base62 The Base62 string to be decoded.
+     * @return The decoded byte array.
+     */
+    public static byte[] decodeInverted(final CharSequence base62) {
+        return decodeInverted(ByteKit.toBytes(base62, Charset.UTF_8));
+    }
+
+    /**
+     * Decodes a Base62 byte array (using the inverted alphabet) into a byte array.
+     *
+     * @param base62bytes The Base62 input as a byte array.
+     * @return The decoded byte array.
+     */
+    public static byte[] decodeInverted(final byte[] base62bytes) {
+        return Base62Provider.INSTANCE.decode(base62bytes, true);
+    }
+
+    /**
+     * Decodes a Base62 string into a string using the default UTF-8 charset. The decoder is case-sensitive and
+     * automatically detects the alphabet (standard or inverted).
+     *
+     * @param source The Base62 string to be decoded.
+     * @return The decoded string.
+     */
+    public static String decodeString(final CharSequence source) {
+        return decodeString(source, Charset.UTF_8);
+    }
+
+    /**
+     * Decodes a Base62 string into a string using the specified charset. The decoder is case-sensitive and
+     * automatically detects the alphabet (standard or inverted).
+     *
+     * @param source  The Base62 string to be decoded.
+     * @param charset The character set to use.
+     * @return The decoded string.
+     */
+    public static String decodeString(final CharSequence source, final java.nio.charset.Charset charset) {
+        return StringKit.toString(decode(source), charset);
+    }
+
+    /**
+     * Decodes a Base62 string (using the inverted alphabet) into a string using the default UTF-8 charset.
+     *
+     * @param source The Base62 string to be decoded.
+     * @return The decoded string.
+     */
+    public static String decodeStrInverted(final CharSequence source) {
+        return decodeStrInverted(source, Charset.UTF_8);
+    }
+
+    /**
+     * Decodes a Base62 string (using the inverted alphabet) into a string using the specified charset.
+     *
+     * @param source  The Base62 string to be decoded.
+     * @param charset The character set to use.
+     * @return The decoded string.
+     */
+    public static String decodeStrInverted(final CharSequence source, final java.nio.charset.Charset charset) {
+        return StringKit.toString(decodeInverted(source), charset);
+    }
+
+    /**
+     * Decodes a Base62 string and writes the result to a file. The decoder is case-sensitive and automatically detects
+     * the alphabet.
+     *
+     * @param base62   The Base62 string to be decoded.
+     * @param destFile The destination file.
+     * @return The destination file.
+     */
+    public static File decodeToFile(final CharSequence base62, final File destFile) {
+        return FileKit.writeBytes(decode(base62), destFile);
+    }
+
+    /**
+     * Decodes a Base62 string (using the inverted alphabet) and writes the result to a file.
+     *
+     * @param base62   The Base62 string to be decoded.
+     * @param destFile The destination file.
+     * @return The destination file.
+     */
+    public static File decodeToFileInverted(final CharSequence base62, final File destFile) {
+        return FileKit.writeBytes(decodeInverted(base62), destFile);
+    }
+
+    /**
+     * Decodes a Base62 string and writes the result to an {@link OutputStream}. The decoder is case-sensitive and
+     * automatically detects the alphabet.
+     *
+     * @param base62Str  The Base62 string to be decoded.
+     * @param out        The output stream to write to.
+     * @param isCloseOut Whether to close the output stream after writing.
+     */
+    public static void decodeToStream(final CharSequence base62Str, final OutputStream out, final boolean isCloseOut) {
+        IoKit.write(out, isCloseOut, decode(base62Str));
+    }
+
+    /**
+     * Decodes a Base62 string (using the inverted alphabet) and writes the result to an {@link OutputStream}.
+     *
+     * @param base62     The Base62 string to be decoded.
+     * @param out        The output stream to write to.
+     * @param isCloseOut Whether to close the output stream after writing.
+     */
+    public static void decodeToStreamInverted(
+            final CharSequence base62,
+            final OutputStream out,
+            final boolean isCloseOut) {
+        IoKit.write(out, isCloseOut, decodeInverted(base62));
+    }
+
+    /**
      * Encodes a string into a Base62 string using the standard alphabet and default UTF-8 charset.
      *
      * @param source The string to be encoded.
@@ -154,140 +288,6 @@ public class Base62 {
      */
     public static String encodeInverted(final File file) {
         return encodeInverted(FileKit.readBytes(file));
-    }
-
-    /**
-     * Decodes a Base62 string into a string using the default UTF-8 charset. The decoder is case-sensitive and
-     * automatically detects the alphabet (standard or inverted).
-     *
-     * @param source The Base62 string to be decoded.
-     * @return The decoded string.
-     */
-    public static String decodeString(final CharSequence source) {
-        return decodeString(source, Charset.UTF_8);
-    }
-
-    /**
-     * Decodes a Base62 string into a string using the specified charset. The decoder is case-sensitive and
-     * automatically detects the alphabet (standard or inverted).
-     *
-     * @param source  The Base62 string to be decoded.
-     * @param charset The character set to use.
-     * @return The decoded string.
-     */
-    public static String decodeString(final CharSequence source, final java.nio.charset.Charset charset) {
-        return StringKit.toString(decode(source), charset);
-    }
-
-    /**
-     * Decodes a Base62 string and writes the result to a file. The decoder is case-sensitive and automatically detects
-     * the alphabet.
-     *
-     * @param base62   The Base62 string to be decoded.
-     * @param destFile The destination file.
-     * @return The destination file.
-     */
-    public static File decodeToFile(final CharSequence base62, final File destFile) {
-        return FileKit.writeBytes(decode(base62), destFile);
-    }
-
-    /**
-     * Decodes a Base62 string and writes the result to an {@link OutputStream}. The decoder is case-sensitive and
-     * automatically detects the alphabet.
-     *
-     * @param base62Str  The Base62 string to be decoded.
-     * @param out        The output stream to write to.
-     * @param isCloseOut Whether to close the output stream after writing.
-     */
-    public static void decodeToStream(final CharSequence base62Str, final OutputStream out, final boolean isCloseOut) {
-        IoKit.write(out, isCloseOut, decode(base62Str));
-    }
-
-    /**
-     * Decodes a Base62 string into a byte array. The decoder is case-sensitive and automatically detects the alphabet.
-     *
-     * @param base62Str The Base62 string to be decoded.
-     * @return The decoded byte array.
-     */
-    public static byte[] decode(final CharSequence base62Str) {
-        return decode(ByteKit.toBytes(base62Str, Charset.UTF_8));
-    }
-
-    /**
-     * Decodes a Base62 byte array into a byte array. The decoder is case-sensitive and automatically detects the
-     * alphabet.
-     *
-     * @param base62bytes The Base62 input as a byte array.
-     * @return The decoded byte array.
-     */
-    public static byte[] decode(final byte[] base62bytes) {
-        return Base62Provider.INSTANCE.decode(base62bytes);
-    }
-
-    /**
-     * Decodes a Base62 string (using the inverted alphabet) into a string using the default UTF-8 charset.
-     *
-     * @param source The Base62 string to be decoded.
-     * @return The decoded string.
-     */
-    public static String decodeStrInverted(final CharSequence source) {
-        return decodeStrInverted(source, Charset.UTF_8);
-    }
-
-    /**
-     * Decodes a Base62 string (using the inverted alphabet) into a string using the specified charset.
-     *
-     * @param source  The Base62 string to be decoded.
-     * @param charset The character set to use.
-     * @return The decoded string.
-     */
-    public static String decodeStrInverted(final CharSequence source, final java.nio.charset.Charset charset) {
-        return StringKit.toString(decodeInverted(source), charset);
-    }
-
-    /**
-     * Decodes a Base62 string (using the inverted alphabet) and writes the result to a file.
-     *
-     * @param base62   The Base62 string to be decoded.
-     * @param destFile The destination file.
-     * @return The destination file.
-     */
-    public static File decodeToFileInverted(final CharSequence base62, final File destFile) {
-        return FileKit.writeBytes(decodeInverted(base62), destFile);
-    }
-
-    /**
-     * Decodes a Base62 string (using the inverted alphabet) and writes the result to an {@link OutputStream}.
-     *
-     * @param base62     The Base62 string to be decoded.
-     * @param out        The output stream to write to.
-     * @param isCloseOut Whether to close the output stream after writing.
-     */
-    public static void decodeToStreamInverted(
-            final CharSequence base62,
-            final OutputStream out,
-            final boolean isCloseOut) {
-        IoKit.write(out, isCloseOut, decodeInverted(base62));
-    }
-
-    /**
-     * Decodes a Base62 string (using the inverted alphabet) into a byte array.
-     *
-     * @param base62 The Base62 string to be decoded.
-     * @return The decoded byte array.
-     */
-    public static byte[] decodeInverted(final CharSequence base62) {
-        return decodeInverted(ByteKit.toBytes(base62, Charset.UTF_8));
-    }
-
-    /**
-     * Decodes a Base62 byte array (using the inverted alphabet) into a byte array.
-     *
-     * @param base62bytes The Base62 input as a byte array.
-     * @return The decoded byte array.
-     */
-    public static byte[] decodeInverted(final byte[] base62bytes) {
-        return Base62Provider.INSTANCE.decode(base62bytes, true);
     }
 
 }

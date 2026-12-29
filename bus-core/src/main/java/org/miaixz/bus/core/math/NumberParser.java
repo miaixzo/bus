@@ -105,6 +105,98 @@ public class NumberParser {
     }
 
     /**
+     * Parses a string into a {@link BigInteger}, supporting hexadecimal, decimal, and octal formats. Returns
+     * {@code null} for blank strings.
+     *
+     * @param text The string to parse.
+     * @return A {@link BigInteger} or {@code null}.
+     */
+    public BigInteger parseBigInteger(String text) {
+        text = StringKit.trimToNull(text);
+        if (null == text) {
+            return null;
+        }
+
+        int pos = 0; // Position in the string.
+        int radix = 10;
+        boolean negate = false; // Whether the number is negative.
+        if (text.startsWith(Symbol.MINUS)) {
+            negate = true;
+            pos = 1;
+        }
+        if (text.startsWith("0x", pos) || text.startsWith("0X", pos)) {
+            // Hexadecimal
+            radix = 16;
+            pos += 2;
+        } else if (text.startsWith(Symbol.HASH, pos)) {
+            // Alternative hex (allowed by Long/Integer).
+            radix = 16;
+            pos++;
+        } else if (text.startsWith(Symbol.ZERO, pos) && text.length() > pos + 1) {
+            // Octal, so long as there are additional digits.
+            radix = 8;
+            pos++;
+        } // Default is to treat as decimal.
+
+        if (pos > 0) {
+            text = text.substring(pos);
+        }
+        final BigInteger value = new BigInteger(text, radix);
+        return negate ? value.negate() : value;
+    }
+
+    /**
+     * Parses a string into a double based on the following rules:
+     *
+     * <pre>
+     * 1. Leading zeros are ignored.
+     * 2. Empty strings return 0.
+     * 3. Other cases are converted as base-10 numbers.
+     * 4. Formats like ".123" return 0.123.
+     * 5. "NaN" returns 0.
+     * </pre>
+     *
+     * @param numberStr The string to parse.
+     * @return The parsed double.
+     */
+    public double parseDouble(final String numberStr) {
+        if (isBlankOrNaN(numberStr)) {
+            return 0;
+        }
+
+        try {
+            return Double.parseDouble(numberStr);
+        } catch (final NumberFormatException e) {
+            return doParse(numberStr).doubleValue();
+        }
+    }
+
+    /**
+     * Parses a string into a float based on the following rules:
+     *
+     * <pre>
+     * 1. Leading zeros are ignored.
+     * 2. Empty strings return 0.
+     * 3. Other cases are converted as base-10 numbers.
+     * 4. Formats like ".123" return 0.123.
+     * </pre>
+     *
+     * @param numberStr The string to parse.
+     * @return The parsed float.
+     */
+    public float parseFloat(final String numberStr) {
+        if (isBlankOrNaN(numberStr)) {
+            return 0;
+        }
+
+        try {
+            return Float.parseFloat(numberStr);
+        } catch (final NumberFormatException e) {
+            return doParse(numberStr).floatValue();
+        }
+    }
+
+    /**
      * Parses a string into an int based on the following rules:
      *
      * <pre>
@@ -256,98 +348,6 @@ public class NumberParser {
                 throw invalid;
             }
         }
-    }
-
-    /**
-     * Parses a string into a float based on the following rules:
-     *
-     * <pre>
-     * 1. Leading zeros are ignored.
-     * 2. Empty strings return 0.
-     * 3. Other cases are converted as base-10 numbers.
-     * 4. Formats like ".123" return 0.123.
-     * </pre>
-     *
-     * @param numberStr The string to parse.
-     * @return The parsed float.
-     */
-    public float parseFloat(final String numberStr) {
-        if (isBlankOrNaN(numberStr)) {
-            return 0;
-        }
-
-        try {
-            return Float.parseFloat(numberStr);
-        } catch (final NumberFormatException e) {
-            return doParse(numberStr).floatValue();
-        }
-    }
-
-    /**
-     * Parses a string into a double based on the following rules:
-     *
-     * <pre>
-     * 1. Leading zeros are ignored.
-     * 2. Empty strings return 0.
-     * 3. Other cases are converted as base-10 numbers.
-     * 4. Formats like ".123" return 0.123.
-     * 5. "NaN" returns 0.
-     * </pre>
-     *
-     * @param numberStr The string to parse.
-     * @return The parsed double.
-     */
-    public double parseDouble(final String numberStr) {
-        if (isBlankOrNaN(numberStr)) {
-            return 0;
-        }
-
-        try {
-            return Double.parseDouble(numberStr);
-        } catch (final NumberFormatException e) {
-            return doParse(numberStr).doubleValue();
-        }
-    }
-
-    /**
-     * Parses a string into a {@link BigInteger}, supporting hexadecimal, decimal, and octal formats. Returns
-     * {@code null} for blank strings.
-     *
-     * @param text The string to parse.
-     * @return A {@link BigInteger} or {@code null}.
-     */
-    public BigInteger parseBigInteger(String text) {
-        text = StringKit.trimToNull(text);
-        if (null == text) {
-            return null;
-        }
-
-        int pos = 0; // Position in the string.
-        int radix = 10;
-        boolean negate = false; // Whether the number is negative.
-        if (text.startsWith(Symbol.MINUS)) {
-            negate = true;
-            pos = 1;
-        }
-        if (text.startsWith("0x", pos) || text.startsWith("0X", pos)) {
-            // Hexadecimal
-            radix = 16;
-            pos += 2;
-        } else if (text.startsWith(Symbol.HASH, pos)) {
-            // Alternative hex (allowed by Long/Integer).
-            radix = 16;
-            pos++;
-        } else if (text.startsWith(Symbol.ZERO, pos) && text.length() > pos + 1) {
-            // Octal, so long as there are additional digits.
-            radix = 8;
-            pos++;
-        } // Default is to treat as decimal.
-
-        if (pos > 0) {
-            text = text.substring(pos);
-        }
-        final BigInteger value = new BigInteger(text, radix);
-        return negate ? value.negate() : value;
     }
 
     /**

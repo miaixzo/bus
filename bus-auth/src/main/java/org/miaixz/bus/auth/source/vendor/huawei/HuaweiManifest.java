@@ -218,6 +218,51 @@ public class HuaweiManifest implements VendorManifest<HuaweiOptions> {
     }
 
     /**
+     * Returns non-sensitive Huawei management presentation metadata.
+     *
+     * @return immutable presentation metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Huawei", "Huawei Account Kit OpenID Connect sign-in", "huawei");
+    }
+
+    /**
+     * Resolves the sole supported Huawei variant.
+     *
+     * @param variant requested variant
+     * @return immutable default manifest
+     * @throws ValidateException if another variant is requested
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (!DEFAULT.equals(variant)) {
+            throw new ValidateException("Huawei Vendor variant is not supported");
+        }
+        return VARIANT;
+    }
+
+    /**
+     * Returns the immutable single Huawei variant manifest.
+     *
+     * @return single-element variant list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable Huawei routing identifier.
+     *
+     * @return Huawei platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Creates one immutable exact Huawei wire deviation.
      *
      * @param operation    affected operation
@@ -238,51 +283,6 @@ public class HuaweiManifest implements VendorManifest<HuaweiOptions> {
             final Http.Method method,
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, standardName, mediaType, method, enveloped);
-    }
-
-    /**
-     * Returns the stable Huawei routing identifier.
-     *
-     * @return Huawei platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Huawei management presentation metadata.
-     *
-     * @return immutable presentation metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Huawei", "Huawei Account Kit OpenID Connect sign-in", "huawei");
-    }
-
-    /**
-     * Returns the immutable single Huawei variant manifest.
-     *
-     * @return single-element variant list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Resolves the sole supported Huawei variant.
-     *
-     * @param variant requested variant
-     * @return immutable default manifest
-     * @throws ValidateException if another variant is requested
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (!DEFAULT.equals(variant)) {
-            throw new ValidateException("Huawei Vendor variant is not supported");
-        }
-        return VARIANT;
     }
 
 }

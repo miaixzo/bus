@@ -104,78 +104,324 @@ public class ExcelKit {
     }
 
     /**
-     * Reads an Excel file using SAX, supporting both '03 and '07 formats.
+     * Gets a streaming reader for large Excel files.
      *
-     * @param path       The path to the Excel file.
-     * @param rid        The sheet rid. -1 for all sheets, 0 for the first sheet.
-     * @param rowHandler The row handler.
+     * @param bookFilePath Excel file path.
+     * @return A {@link BigExcelReader}.
      */
-    public static void readBySax(final String path, final int rid, final RowHandler rowHandler) {
-        readBySax(FileKit.file(path), rid, rowHandler);
+    public static BigExcelReader getBigReader(final String bookFilePath) {
+        return getBigReader(bookFilePath, -1);
     }
 
     /**
-     * Reads an Excel file using SAX, supporting both '03 and '07 formats.
+     * Gets a streaming reader for large Excel files.
      *
-     * @param path       The path to the Excel file.
-     * @param idOrRid    The sheet ID or rid in the Excel file. The rid must be prefixed with "rId", e.g., "rId1". If
-     *                   -1, all numbered sheets are processed.
-     * @param rowHandler The row handler.
+     * @param bookFilePath Excel file path.
+     * @param sheetIndex   sheet index, -1 means all sheets.
+     * @return A {@link BigExcelReader}.
      */
-    public static void readBySax(final String path, final String idOrRid, final RowHandler rowHandler) {
-        readBySax(FileKit.file(path), idOrRid, rowHandler);
+    public static BigExcelReader getBigReader(final String bookFilePath, final int sheetIndex) {
+        try {
+            return new BigExcelReader(bookFilePath, sheetIndex);
+        } catch (final NoClassDefFoundError e) {
+            Logger.warn(
+                    false,
+                    "Office",
+                    e,
+                    "Excel operation failed: provider={}, exception={}",
+                    "ExcelKit",
+                    e.getClass().getSimpleName());
+            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
+        }
     }
 
     /**
-     * Reads an Excel file using SAX, supporting both '03 and '07 formats.
+     * Gets a streaming reader for large Excel files.
      *
-     * @param file       The Excel file.
-     * @param rid        The sheet rid. -1 for all sheets, 0 for the first sheet.
-     * @param rowHandler The row handler.
+     * @param bookFilePath Excel file path.
+     * @param sheetName    sheet name.
+     * @return A {@link BigExcelReader}.
      */
-    public static void readBySax(final File file, final int rid, final RowHandler rowHandler) {
-        final ExcelSaxReader<?> reader = ExcelSaxKit.createSaxReader(Builder.isXlsx(file), rowHandler);
-        reader.read(file, rid);
+    public static BigExcelReader getBigReader(final String bookFilePath, final String sheetName) {
+        try {
+            return new BigExcelReader(bookFilePath, sheetName);
+        } catch (final NoClassDefFoundError e) {
+            Logger.warn(
+                    false,
+                    "Office",
+                    e,
+                    "Excel operation failed: provider={}, exception={}",
+                    "ExcelKit",
+                    e.getClass().getSimpleName());
+            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
+        }
     }
 
     /**
-     * Reads an Excel file using SAX, supporting both '03 and '07 formats.
+     * Gets a streaming reader for large Excel files.
      *
-     * @param file               The Excel file.
-     * @param idOrRidOrSheetName The sheet ID, rid, or sheet name in the Excel file. The rid must be prefixed with
-     *                           "rId", e.g., "rId1". If -1, all numbered sheets are processed.
-     * @param rowHandler         The row handler.
+     * @param bookFile Excel file.
+     * @return A {@link BigExcelReader}.
      */
-    public static void readBySax(final File file, final String idOrRidOrSheetName, final RowHandler rowHandler) {
-        final ExcelSaxReader<?> reader = ExcelSaxKit.createSaxReader(Builder.isXlsx(file), rowHandler);
-        reader.read(file, idOrRidOrSheetName);
+    public static BigExcelReader getBigReader(final File bookFile) {
+        return getBigReader(bookFile, -1);
     }
 
     /**
-     * Reads an Excel file from a stream using SAX, supporting both '03 and '07 formats.
+     * Gets a streaming reader for large Excel files.
      *
-     * @param in         The Excel stream.
-     * @param rid        The sheet rid. -1 for all sheets, 0 for the first sheet.
-     * @param rowHandler The row handler.
+     * @param bookFile   Excel file.
+     * @param sheetIndex sheet index, -1 means all sheets.
+     * @return A {@link BigExcelReader}.
      */
-    public static void readBySax(InputStream in, final int rid, final RowHandler rowHandler) {
-        in = IoKit.toMarkSupport(in);
-        final ExcelSaxReader<?> reader = ExcelSaxKit.createSaxReader(Builder.isXlsx(in), rowHandler);
-        reader.read(in, rid);
+    public static BigExcelReader getBigReader(final File bookFile, final int sheetIndex) {
+        try {
+            return new BigExcelReader(bookFile, sheetIndex);
+        } catch (final NoClassDefFoundError e) {
+            Logger.warn(
+                    false,
+                    "Office",
+                    e,
+                    "Excel operation failed: provider={}, exception={}",
+                    "ExcelKit",
+                    e.getClass().getSimpleName());
+            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
+        }
     }
 
     /**
-     * Reads an Excel file from a stream using SAX, supporting both '03 and '07 formats.
+     * Gets a streaming reader for large Excel files.
      *
-     * @param in                 The Excel stream.
-     * @param idOrRidOrSheetName The sheet ID, rid, or sheet name in the Excel file. The rid must be prefixed with
-     *                           "rId", e.g., "rId1". If -1, all numbered sheets are processed.
-     * @param rowHandler         The row handler.
+     * @param bookFile  Excel file.
+     * @param sheetName sheet name.
+     * @return A {@link BigExcelReader}.
      */
-    public static void readBySax(InputStream in, final String idOrRidOrSheetName, final RowHandler rowHandler) {
-        in = IoKit.toMarkSupport(in);
-        final ExcelSaxReader<?> reader = ExcelSaxKit.createSaxReader(Builder.isXlsx(in), rowHandler);
-        reader.read(in, idOrRidOrSheetName);
+    public static BigExcelReader getBigReader(final File bookFile, final String sheetName) {
+        try {
+            return new BigExcelReader(bookFile, sheetName);
+        } catch (final NoClassDefFoundError e) {
+            Logger.warn(
+                    false,
+                    "Office",
+                    e,
+                    "Excel operation failed: provider={}, exception={}",
+                    "ExcelKit",
+                    e.getClass().getSimpleName());
+            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
+        }
+    }
+
+    /**
+     * Gets a streaming reader for large Excel files.
+     *
+     * @param bookStream Excel stream.
+     * @return A {@link BigExcelReader}.
+     */
+    public static BigExcelReader getBigReader(final InputStream bookStream) {
+        return getBigReader(bookStream, -1);
+    }
+
+    /**
+     * Gets a streaming reader for large Excel files.
+     *
+     * @param bookStream Excel stream.
+     * @param sheetIndex sheet index, -1 means all sheets.
+     * @return A {@link BigExcelReader}.
+     */
+    public static BigExcelReader getBigReader(final InputStream bookStream, final int sheetIndex) {
+        try {
+            return new BigExcelReader(bookStream, sheetIndex);
+        } catch (final NoClassDefFoundError e) {
+            Logger.warn(
+                    false,
+                    "Office",
+                    e,
+                    "Excel operation failed: provider={}, exception={}",
+                    "ExcelKit",
+                    e.getClass().getSimpleName());
+            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
+        }
+    }
+
+    /**
+     * Gets a streaming reader for large Excel files.
+     *
+     * @param bookStream Excel stream.
+     * @param sheetName  sheet name.
+     * @return A {@link BigExcelReader}.
+     */
+    public static BigExcelReader getBigReader(final InputStream bookStream, final String sheetName) {
+        try {
+            return new BigExcelReader(bookStream, sheetName);
+        } catch (final NoClassDefFoundError e) {
+            Logger.warn(
+                    false,
+                    "Office",
+                    e,
+                    "Excel operation failed: provider={}, exception={}",
+                    "ExcelKit",
+                    e.getClass().getSimpleName());
+            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
+        }
+    }
+
+    /**
+     * Gets a {@link BigExcelWriter}, which defaults to writing to the first sheet. If no output file path is provided,
+     * you can only write to a stream using {@code ExcelWriter#flush(OutputStream)}.
+     *
+     * @return A {@link BigExcelWriter}.
+     */
+    public static BigExcelWriter getBigWriter() {
+        try {
+            return new BigExcelWriter();
+        } catch (final NoClassDefFoundError e) {
+            Logger.warn(
+                    false,
+                    "Office",
+                    e,
+                    "Excel operation failed: provider={}, exception={}",
+                    "ExcelKit",
+                    e.getClass().getSimpleName());
+            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
+        }
+    }
+
+    /**
+     * Gets a {@link BigExcelWriter}, which defaults to writing to the first sheet.
+     *
+     * @param rowAccessWindowSize The number of rows to keep in memory.
+     * @return A {@link BigExcelWriter}.
+     */
+    public static BigExcelWriter getBigWriter(final int rowAccessWindowSize) {
+        try {
+            return new BigExcelWriter(rowAccessWindowSize);
+        } catch (final NoClassDefFoundError e) {
+            Logger.warn(
+                    false,
+                    "Office",
+                    e,
+                    "Excel operation failed: provider={}, exception={}",
+                    "ExcelKit",
+                    e.getClass().getSimpleName());
+            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
+        }
+    }
+
+    /**
+     * Gets a {@link BigExcelWriter}, which defaults to writing to the first sheet.
+     *
+     * @param destFilePath The path to the destination file.
+     * @return A {@link BigExcelWriter}.
+     */
+    public static BigExcelWriter getBigWriter(final String destFilePath) {
+        try {
+            return new BigExcelWriter(destFilePath);
+        } catch (final NoClassDefFoundError e) {
+            Logger.warn(
+                    false,
+                    "Office",
+                    e,
+                    "Excel operation failed: provider={}, exception={}",
+                    "ExcelKit",
+                    e.getClass().getSimpleName());
+            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
+        }
+    }
+
+    /**
+     * Gets a {@link BigExcelWriter}, which defaults to writing to the first sheet, named "sheet1".
+     *
+     * @param destFile The destination file.
+     * @return A {@link BigExcelWriter}.
+     */
+    public static BigExcelWriter getBigWriter(final File destFile) {
+        try {
+            return new BigExcelWriter(destFile);
+        } catch (final NoClassDefFoundError e) {
+            Logger.warn(
+                    false,
+                    "Office",
+                    e,
+                    "Excel operation failed: provider={}, exception={}",
+                    "ExcelKit",
+                    e.getClass().getSimpleName());
+            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
+        }
+    }
+
+    /**
+     * Gets a {@link BigExcelWriter}.
+     *
+     * @param destFilePath The path to the destination file.
+     * @param sheetName    The sheet name.
+     * @return A {@link BigExcelWriter}.
+     */
+    public static BigExcelWriter getBigWriter(final String destFilePath, final String sheetName) {
+        try {
+            return new BigExcelWriter(destFilePath, sheetName);
+        } catch (final NoClassDefFoundError e) {
+            Logger.warn(
+                    false,
+                    "Office",
+                    e,
+                    "Excel operation failed: provider={}, exception={}",
+                    "ExcelKit",
+                    e.getClass().getSimpleName());
+            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
+        }
+    }
+
+    /**
+     * Gets a {@link BigExcelWriter}.
+     *
+     * @param destFile  The destination file.
+     * @param sheetName The sheet name.
+     * @return A {@link BigExcelWriter}.
+     */
+    public static BigExcelWriter getBigWriter(final File destFile, final String sheetName) {
+        try {
+            return new BigExcelWriter(destFile, sheetName);
+        } catch (final NoClassDefFoundError e) {
+            Logger.warn(
+                    false,
+                    "Office",
+                    e,
+                    "Excel operation failed: provider={}, exception={}",
+                    "ExcelKit",
+                    e.getClass().getSimpleName());
+            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
+        }
+    }
+
+    /**
+     * Gets a {@link BigExcelWriter} with SXSSF tuning options.
+     *
+     * @param destFile              The destination file.
+     * @param rowAccessWindowSize   The number of rows to keep in memory.
+     * @param compressTmpFiles      Whether to compress SXSSF temp files.
+     * @param useSharedStringsTable Whether to use shared strings table.
+     * @param sheetName             The sheet name.
+     * @return A {@link BigExcelWriter}.
+     */
+    public static BigExcelWriter getBigWriter(
+            final File destFile,
+            final int rowAccessWindowSize,
+            final boolean compressTmpFiles,
+            final boolean useSharedStringsTable,
+            final String sheetName) {
+        try {
+            return new BigExcelWriter(destFile, rowAccessWindowSize, compressTmpFiles, useSharedStringsTable,
+                    sheetName);
+        } catch (final NoClassDefFoundError e) {
+            Logger.warn(
+                    false,
+                    "Office",
+                    e,
+                    "Excel operation failed: provider={}, exception={}",
+                    "ExcelKit",
+                    e.getClass().getSimpleName());
+            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
+        }
     }
 
     /**
@@ -406,27 +652,6 @@ public class ExcelKit {
     }
 
     /**
-     * Gets an {@link ExcelWriter}, which defaults to writing to the first sheet.
-     *
-     * @param sheetName The sheet name.
-     * @return An {@link ExcelWriter}.
-     */
-    public static ExcelWriter getWriterWithSheet(final String sheetName) {
-        try {
-            return new ExcelWriter((File) null, sheetName);
-        } catch (final NoClassDefFoundError e) {
-            Logger.warn(
-                    false,
-                    "Office",
-                    e,
-                    "Excel operation failed: provider={}, exception={}",
-                    "ExcelKit",
-                    e.getClass().getSimpleName());
-            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
-        }
-    }
-
-    /**
      * Gets an {@link ExcelWriter}, which defaults to writing to the first sheet, named "sheet1".
      *
      * @param templateFile The target file.
@@ -492,314 +717,14 @@ public class ExcelKit {
     }
 
     /**
-     * Gets a {@link BigExcelWriter}, which defaults to writing to the first sheet. If no output file path is provided,
-     * you can only write to a stream using {@code ExcelWriter#flush(OutputStream)}.
+     * Gets an {@link ExcelWriter}, which defaults to writing to the first sheet.
      *
-     * @return A {@link BigExcelWriter}.
-     */
-    public static BigExcelWriter getBigWriter() {
-        try {
-            return new BigExcelWriter();
-        } catch (final NoClassDefFoundError e) {
-            Logger.warn(
-                    false,
-                    "Office",
-                    e,
-                    "Excel operation failed: provider={}, exception={}",
-                    "ExcelKit",
-                    e.getClass().getSimpleName());
-            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
-        }
-    }
-
-    /**
-     * Gets a {@link BigExcelWriter}, which defaults to writing to the first sheet.
-     *
-     * @param rowAccessWindowSize The number of rows to keep in memory.
-     * @return A {@link BigExcelWriter}.
-     */
-    public static BigExcelWriter getBigWriter(final int rowAccessWindowSize) {
-        try {
-            return new BigExcelWriter(rowAccessWindowSize);
-        } catch (final NoClassDefFoundError e) {
-            Logger.warn(
-                    false,
-                    "Office",
-                    e,
-                    "Excel operation failed: provider={}, exception={}",
-                    "ExcelKit",
-                    e.getClass().getSimpleName());
-            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
-        }
-    }
-
-    /**
-     * Gets a {@link BigExcelWriter}, which defaults to writing to the first sheet.
-     *
-     * @param destFilePath The path to the destination file.
-     * @return A {@link BigExcelWriter}.
-     */
-    public static BigExcelWriter getBigWriter(final String destFilePath) {
-        try {
-            return new BigExcelWriter(destFilePath);
-        } catch (final NoClassDefFoundError e) {
-            Logger.warn(
-                    false,
-                    "Office",
-                    e,
-                    "Excel operation failed: provider={}, exception={}",
-                    "ExcelKit",
-                    e.getClass().getSimpleName());
-            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
-        }
-    }
-
-    /**
-     * Gets a {@link BigExcelWriter}, which defaults to writing to the first sheet, named "sheet1".
-     *
-     * @param destFile The destination file.
-     * @return A {@link BigExcelWriter}.
-     */
-    public static BigExcelWriter getBigWriter(final File destFile) {
-        try {
-            return new BigExcelWriter(destFile);
-        } catch (final NoClassDefFoundError e) {
-            Logger.warn(
-                    false,
-                    "Office",
-                    e,
-                    "Excel operation failed: provider={}, exception={}",
-                    "ExcelKit",
-                    e.getClass().getSimpleName());
-            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
-        }
-    }
-
-    /**
-     * Gets a {@link BigExcelWriter}.
-     *
-     * @param destFilePath The path to the destination file.
-     * @param sheetName    The sheet name.
-     * @return A {@link BigExcelWriter}.
-     */
-    public static BigExcelWriter getBigWriter(final String destFilePath, final String sheetName) {
-        try {
-            return new BigExcelWriter(destFilePath, sheetName);
-        } catch (final NoClassDefFoundError e) {
-            Logger.warn(
-                    false,
-                    "Office",
-                    e,
-                    "Excel operation failed: provider={}, exception={}",
-                    "ExcelKit",
-                    e.getClass().getSimpleName());
-            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
-        }
-    }
-
-    /**
-     * Gets a {@link BigExcelWriter}.
-     *
-     * @param destFile  The destination file.
      * @param sheetName The sheet name.
-     * @return A {@link BigExcelWriter}.
+     * @return An {@link ExcelWriter}.
      */
-    public static BigExcelWriter getBigWriter(final File destFile, final String sheetName) {
+    public static ExcelWriter getWriterWithSheet(final String sheetName) {
         try {
-            return new BigExcelWriter(destFile, sheetName);
-        } catch (final NoClassDefFoundError e) {
-            Logger.warn(
-                    false,
-                    "Office",
-                    e,
-                    "Excel operation failed: provider={}, exception={}",
-                    "ExcelKit",
-                    e.getClass().getSimpleName());
-            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
-        }
-    }
-
-    /**
-     * Gets a {@link BigExcelWriter} with SXSSF tuning options.
-     *
-     * @param destFile              The destination file.
-     * @param rowAccessWindowSize   The number of rows to keep in memory.
-     * @param compressTmpFiles      Whether to compress SXSSF temp files.
-     * @param useSharedStringsTable Whether to use shared strings table.
-     * @param sheetName             The sheet name.
-     * @return A {@link BigExcelWriter}.
-     */
-    public static BigExcelWriter getBigWriter(
-            final File destFile,
-            final int rowAccessWindowSize,
-            final boolean compressTmpFiles,
-            final boolean useSharedStringsTable,
-            final String sheetName) {
-        try {
-            return new BigExcelWriter(destFile, rowAccessWindowSize, compressTmpFiles, useSharedStringsTable,
-                    sheetName);
-        } catch (final NoClassDefFoundError e) {
-            Logger.warn(
-                    false,
-                    "Office",
-                    e,
-                    "Excel operation failed: provider={}, exception={}",
-                    "ExcelKit",
-                    e.getClass().getSimpleName());
-            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
-        }
-    }
-
-    /**
-     * Gets a streaming reader for large Excel files.
-     *
-     * @param bookFilePath Excel file path.
-     * @return A {@link BigExcelReader}.
-     */
-    public static BigExcelReader getBigReader(final String bookFilePath) {
-        return getBigReader(bookFilePath, -1);
-    }
-
-    /**
-     * Gets a streaming reader for large Excel files.
-     *
-     * @param bookFilePath Excel file path.
-     * @param sheetIndex   sheet index, -1 means all sheets.
-     * @return A {@link BigExcelReader}.
-     */
-    public static BigExcelReader getBigReader(final String bookFilePath, final int sheetIndex) {
-        try {
-            return new BigExcelReader(bookFilePath, sheetIndex);
-        } catch (final NoClassDefFoundError e) {
-            Logger.warn(
-                    false,
-                    "Office",
-                    e,
-                    "Excel operation failed: provider={}, exception={}",
-                    "ExcelKit",
-                    e.getClass().getSimpleName());
-            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
-        }
-    }
-
-    /**
-     * Gets a streaming reader for large Excel files.
-     *
-     * @param bookFilePath Excel file path.
-     * @param sheetName    sheet name.
-     * @return A {@link BigExcelReader}.
-     */
-    public static BigExcelReader getBigReader(final String bookFilePath, final String sheetName) {
-        try {
-            return new BigExcelReader(bookFilePath, sheetName);
-        } catch (final NoClassDefFoundError e) {
-            Logger.warn(
-                    false,
-                    "Office",
-                    e,
-                    "Excel operation failed: provider={}, exception={}",
-                    "ExcelKit",
-                    e.getClass().getSimpleName());
-            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
-        }
-    }
-
-    /**
-     * Gets a streaming reader for large Excel files.
-     *
-     * @param bookFile Excel file.
-     * @return A {@link BigExcelReader}.
-     */
-    public static BigExcelReader getBigReader(final File bookFile) {
-        return getBigReader(bookFile, -1);
-    }
-
-    /**
-     * Gets a streaming reader for large Excel files.
-     *
-     * @param bookFile   Excel file.
-     * @param sheetIndex sheet index, -1 means all sheets.
-     * @return A {@link BigExcelReader}.
-     */
-    public static BigExcelReader getBigReader(final File bookFile, final int sheetIndex) {
-        try {
-            return new BigExcelReader(bookFile, sheetIndex);
-        } catch (final NoClassDefFoundError e) {
-            Logger.warn(
-                    false,
-                    "Office",
-                    e,
-                    "Excel operation failed: provider={}, exception={}",
-                    "ExcelKit",
-                    e.getClass().getSimpleName());
-            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
-        }
-    }
-
-    /**
-     * Gets a streaming reader for large Excel files.
-     *
-     * @param bookFile  Excel file.
-     * @param sheetName sheet name.
-     * @return A {@link BigExcelReader}.
-     */
-    public static BigExcelReader getBigReader(final File bookFile, final String sheetName) {
-        try {
-            return new BigExcelReader(bookFile, sheetName);
-        } catch (final NoClassDefFoundError e) {
-            Logger.warn(
-                    false,
-                    "Office",
-                    e,
-                    "Excel operation failed: provider={}, exception={}",
-                    "ExcelKit",
-                    e.getClass().getSimpleName());
-            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
-        }
-    }
-
-    /**
-     * Gets a streaming reader for large Excel files.
-     *
-     * @param bookStream Excel stream.
-     * @return A {@link BigExcelReader}.
-     */
-    public static BigExcelReader getBigReader(final InputStream bookStream) {
-        return getBigReader(bookStream, -1);
-    }
-
-    /**
-     * Gets a streaming reader for large Excel files.
-     *
-     * @param bookStream Excel stream.
-     * @param sheetIndex sheet index, -1 means all sheets.
-     * @return A {@link BigExcelReader}.
-     */
-    public static BigExcelReader getBigReader(final InputStream bookStream, final int sheetIndex) {
-        try {
-            return new BigExcelReader(bookStream, sheetIndex);
-        } catch (final NoClassDefFoundError e) {
-            Logger.warn(
-                    false,
-                    "Office",
-                    e,
-                    "Excel operation failed: provider={}, exception={}",
-                    "ExcelKit",
-                    e.getClass().getSimpleName());
-            throw new DependencyException(ObjectKit.defaultIfNull(e.getCause(), e), Builder.NO_POI_ERROR_MSG);
-        }
-    }
-
-    /**
-     * Gets a streaming reader for large Excel files.
-     *
-     * @param bookStream Excel stream.
-     * @param sheetName  sheet name.
-     * @return A {@link BigExcelReader}.
-     */
-    public static BigExcelReader getBigReader(final InputStream bookStream, final String sheetName) {
-        try {
-            return new BigExcelReader(bookStream, sheetName);
+            return new ExcelWriter((File) null, sheetName);
         } catch (final NoClassDefFoundError e) {
             Logger.warn(
                     false,
@@ -846,86 +771,78 @@ public class ExcelKit {
     }
 
     /**
-     * Reads Excel with unified routing.
+     * Reads an Excel file using SAX, supporting both '03 and '07 formats.
      *
-     * @param file        excel file.
-     * @param inputStream excel stream.
-     * @param config      read config.
-     * @param rowHandler  row handler.
+     * @param path       The path to the Excel file.
+     * @param rid        The sheet rid. -1 for all sheets, 0 for the first sheet.
+     * @param rowHandler The row handler.
      */
-    private static void read(
-            final File file,
-            final InputStream inputStream,
-            final ExcelReadConfig config,
-            final RowHandler rowHandler) {
-        if (null == rowHandler) {
-            return;
-        }
-
-        final ExcelReadConfig effectiveConfig = null == config ? new ExcelReadConfig() : config;
-        final ReadMode mode = resolveReadMode(effectiveConfig, file, inputStream);
-
-        if (ReadMode.MEMORY == mode) {
-            if (null != file) {
-                readInMemory(file, effectiveConfig, rowHandler);
-            } else {
-                readInMemory(inputStream, effectiveConfig, rowHandler);
-            }
-            return;
-        }
-
-        if (null != file) {
-            readInStreaming(file, effectiveConfig, rowHandler);
-        } else {
-            readInStreaming(inputStream, effectiveConfig, rowHandler);
-        }
+    public static void readBySax(final String path, final int rid, final RowHandler rowHandler) {
+        readBySax(FileKit.file(path), rid, rowHandler);
     }
 
     /**
-     * Writes data with unified routing.
+     * Reads an Excel file using SAX, supporting both '03 and '07 formats.
      *
-     * @param path   destination file path.
-     * @param data   row data.
-     * @param config write config.
-     * @return Created writer instance.
+     * @param path       The path to the Excel file.
+     * @param idOrRid    The sheet ID or rid in the Excel file. The rid must be prefixed with "rId", e.g., "rId1". If
+     *                   -1, all numbered sheets are processed.
+     * @param rowHandler The row handler.
      */
-    public static ExcelWriter write(final String path, final Iterable<?> data, final ExcelWriteConfig config) {
-        return write(FileKit.file(path), data, config);
+    public static void readBySax(final String path, final String idOrRid, final RowHandler rowHandler) {
+        readBySax(FileKit.file(path), idOrRid, rowHandler);
     }
 
     /**
-     * Writes data with unified routing.
+     * Reads an Excel file using SAX, supporting both '03 and '07 formats.
      *
-     * @param dest   destination file.
-     * @param data   row data.
-     * @param config write config.
-     * @return Created writer instance.
+     * @param file       The Excel file.
+     * @param rid        The sheet rid. -1 for all sheets, 0 for the first sheet.
+     * @param rowHandler The row handler.
      */
-    public static ExcelWriter write(final File dest, final Iterable<?> data, final ExcelWriteConfig config) {
-        final ExcelWriteConfig effectiveConfig = optimizeBigWriterDefaults(
-                null == config ? new ExcelWriteConfig() : config);
-        final boolean useBigWriter = effectiveConfig.isAutoSplitSheet()
-                || effectiveConfig.getExpectedRows() >= 1_000_000;
+    public static void readBySax(final File file, final int rid, final RowHandler rowHandler) {
+        final ExcelSaxReader<?> reader = ExcelSaxKit.createSaxReader(Builder.isXlsx(file), rowHandler);
+        reader.read(file, rid);
+    }
 
-        final ExcelWriter writer;
-        if (useBigWriter) {
-            final BigExcelWriter bigWriter = getBigWriter(
-                    dest,
-                    effectiveConfig.getBigWriterRowAccessWindowSize(),
-                    effectiveConfig.isBigWriterCompressTmpFiles(),
-                    effectiveConfig.isBigWriterUseSharedStringsTable(),
-                    null);
-            bigWriter.setConfig(effectiveConfig);
-            writer = bigWriter;
-        } else {
-            writer = getWriter(dest);
-            writer.setConfig(effectiveConfig);
-        }
+    /**
+     * Reads an Excel file using SAX, supporting both '03 and '07 formats.
+     *
+     * @param file               The Excel file.
+     * @param idOrRidOrSheetName The sheet ID, rid, or sheet name in the Excel file. The rid must be prefixed with
+     *                           "rId", e.g., "rId1". If -1, all numbered sheets are processed.
+     * @param rowHandler         The row handler.
+     */
+    public static void readBySax(final File file, final String idOrRidOrSheetName, final RowHandler rowHandler) {
+        final ExcelSaxReader<?> reader = ExcelSaxKit.createSaxReader(Builder.isXlsx(file), rowHandler);
+        reader.read(file, idOrRidOrSheetName);
+    }
 
-        if (null != data) {
-            writer.write(data, false);
-        }
-        return writer;
+    /**
+     * Reads an Excel file from a stream using SAX, supporting both '03 and '07 formats.
+     *
+     * @param in         The Excel stream.
+     * @param rid        The sheet rid. -1 for all sheets, 0 for the first sheet.
+     * @param rowHandler The row handler.
+     */
+    public static void readBySax(InputStream in, final int rid, final RowHandler rowHandler) {
+        in = IoKit.toMarkSupport(in);
+        final ExcelSaxReader<?> reader = ExcelSaxKit.createSaxReader(Builder.isXlsx(in), rowHandler);
+        reader.read(in, rid);
+    }
+
+    /**
+     * Reads an Excel file from a stream using SAX, supporting both '03 and '07 formats.
+     *
+     * @param in                 The Excel stream.
+     * @param idOrRidOrSheetName The sheet ID, rid, or sheet name in the Excel file. The rid must be prefixed with
+     *                           "rId", e.g., "rId1". If -1, all numbered sheets are processed.
+     * @param rowHandler         The row handler.
+     */
+    public static void readBySax(InputStream in, final String idOrRidOrSheetName, final RowHandler rowHandler) {
+        in = IoKit.toMarkSupport(in);
+        final ExcelSaxReader<?> reader = ExcelSaxKit.createSaxReader(Builder.isXlsx(in), rowHandler);
+        reader.read(in, idOrRidOrSheetName);
     }
 
     /**
@@ -1013,6 +930,108 @@ public class ExcelKit {
     }
 
     /**
+     * Writes data with unified routing.
+     *
+     * @param path   destination file path.
+     * @param data   row data.
+     * @param config write config.
+     * @return Created writer instance.
+     */
+    public static ExcelWriter write(final String path, final Iterable<?> data, final ExcelWriteConfig config) {
+        return write(FileKit.file(path), data, config);
+    }
+
+    /**
+     * Writes data with unified routing.
+     *
+     * @param dest   destination file.
+     * @param data   row data.
+     * @param config write config.
+     * @return Created writer instance.
+     */
+    public static ExcelWriter write(final File dest, final Iterable<?> data, final ExcelWriteConfig config) {
+        final ExcelWriteConfig effectiveConfig = optimizeBigWriterDefaults(
+                null == config ? new ExcelWriteConfig() : config);
+        final boolean useBigWriter = effectiveConfig.isAutoSplitSheet()
+                || effectiveConfig.getExpectedRows() >= 1_000_000;
+
+        final ExcelWriter writer;
+        if (useBigWriter) {
+            final BigExcelWriter bigWriter = getBigWriter(
+                    dest,
+                    effectiveConfig.getBigWriterRowAccessWindowSize(),
+                    effectiveConfig.isBigWriterCompressTmpFiles(),
+                    effectiveConfig.isBigWriterUseSharedStringsTable(),
+                    null);
+            bigWriter.setConfig(effectiveConfig);
+            writer = bigWriter;
+        } else {
+            writer = getWriter(dest);
+            writer.setConfig(effectiveConfig);
+        }
+
+        if (null != data) {
+            writer.write(data, false);
+        }
+        return writer;
+    }
+
+    /**
+     * Consumes row batches and writes them into the target writer.
+     *
+     * @param writer        Big writer consuming row batches.
+     * @param queue         Shared queue carrying row batches.
+     * @param poison        Poison marker batch used to stop the consumer.
+     * @param error         Shared error reference for producer-consumer propagation.
+     * @param pollTimeoutMs Queue poll timeout in milliseconds.
+     */
+    private static void consumeBatches(
+            final BigExcelWriter writer,
+            final BlockingQueue<List<List<Object>>> queue,
+            final List<List<Object>> poison,
+            final AtomicReference<Throwable> error,
+            final long pollTimeoutMs) {
+        try {
+            while (true) {
+                final List<List<Object>> rows = queue.poll(pollTimeoutMs, TimeUnit.MILLISECONDS);
+                if (null == rows) {
+                    final Throwable producerError = error.get();
+                    if (null != producerError) {
+                        return;
+                    }
+                    continue;
+                }
+                if (rows == poison) {
+                    return;
+                }
+                for (final List<Object> row : rows) {
+                    writer.writeRow(row);
+                }
+            }
+        } catch (final Throwable e) {
+            Logger.warn(
+                    false,
+                    "Office",
+                    e,
+                    "Excel operation failed: provider={}, exception={}",
+                    "ExcelKit",
+                    e.getClass().getSimpleName());
+            error.compareAndSet(null, e);
+        }
+    }
+
+    /**
+     * Checks whether include columns are configured.
+     *
+     * @param includeColumns include columns.
+     * @return {@code true} if at least one valid include column exists.
+     */
+    private static boolean hasIncludeColumns(final int[] includeColumns) {
+        final int[] normalized = RowKit.normalizeIncludeColumns(includeColumns);
+        return null != normalized && normalized.length > 0;
+    }
+
+    /**
      * Resolves effective column count used for transfer tuning.
      *
      * @param readConfig         read config.
@@ -1027,44 +1046,104 @@ public class ExcelKit {
     }
 
     /**
-     * Resolves transfer batch size.
+     * Waits for the writer thread and propagates interruptions as runtime errors.
      *
-     * @param readConfig       read config.
-     * @param effectiveColumns effective column count.
-     * @return transfer batch size.
+     * @param writerThread Writer thread.
+     * @param error        Shared error reference for producer-consumer propagation.
      */
-    private static int resolveTransferBatchSize(final ExcelReadConfig readConfig, final int effectiveColumns) {
-        if (readConfig.getBatchSize() > 0) {
-            return readConfig.getBatchSize();
+    private static void joinWriterThread(final Thread writerThread, final AtomicReference<Throwable> error) {
+        try {
+            writerThread.join();
+        } catch (final InterruptedException e) {
+            Logger.warn(
+                    false,
+                    "Office",
+                    e,
+                    "Excel operation failed: provider={}, exception={}",
+                    "ExcelKit",
+                    e.getClass().getSimpleName());
+            Thread.currentThread().interrupt();
+            error.compareAndSet(null, e);
+            throw new IllegalStateException("Interrupted while waiting writer thread", e);
         }
-        final int estimated = TRANSFER_TARGET_CELLS_PER_BATCH / Math.max(1, effectiveColumns);
-        return Math.max(TRANSFER_BATCH_SIZE_MIN, Math.min(TRANSFER_BATCH_SIZE_MAX, estimated));
     }
 
     /**
-     * Resolves transfer queue capacity.
+     * Offers poison batch to queue to stop consumer thread.
      *
-     * @param readConfig       read config.
-     * @param effectiveColumns effective column count.
-     * @return transfer queue capacity.
+     * @param queue         Shared queue carrying row batches.
+     * @param poison        Poison marker batch.
+     * @param pollTimeoutMs Queue offer timeout in milliseconds.
      */
-    private static int resolveTransferQueueCapacity(final ExcelReadConfig readConfig, final int effectiveColumns) {
-        if (readConfig.getTransferQueueCapacity() > 0) {
-            return readConfig.getTransferQueueCapacity();
+    private static void offerPoison(
+            final BlockingQueue<List<List<Object>>> queue,
+            final List<List<Object>> poison,
+            final long pollTimeoutMs) {
+        boolean offered = false;
+        while (!offered) {
+            try {
+                offered = queue.offer(poison, pollTimeoutMs, TimeUnit.MILLISECONDS);
+            } catch (final InterruptedException e) {
+                Logger.warn(
+                        false,
+                        "Office",
+                        e,
+                        "Excel operation failed: provider={}, exception={}",
+                        "ExcelKit",
+                        e.getClass().getSimpleName());
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Interrupted while finishing transfer pipeline", e);
+            }
         }
-        final int estimated = TRANSFER_QUEUE_CAPACITY_DEFAULT + Math.max(0, (effectiveColumns - 50) / 10);
-        return Math.max(TRANSFER_QUEUE_CAPACITY_MIN, Math.min(TRANSFER_QUEUE_CAPACITY_MAX, estimated));
     }
 
     /**
-     * Resolves transfer queue poll timeout.
+     * Optimizes big writer defaults for throughput-sensitive scenarios.
      *
-     * @param readConfig read config.
-     * @return transfer queue poll timeout in milliseconds.
+     * @param config Write config to optimize.
+     * @return Optimized write config.
      */
-    private static long resolveTransferPollTimeoutMs(final ExcelReadConfig readConfig) {
-        return readConfig.getTransferPollTimeoutMs() > 0 ? readConfig.getTransferPollTimeoutMs()
-                : TRANSFER_POLL_TIMEOUT_MS_DEFAULT;
+    private static ExcelWriteConfig optimizeBigWriterDefaults(final ExcelWriteConfig config) {
+        if (config.getBigWriterRowAccessWindowSize() <= 0) {
+            config.setBigWriterRowAccessWindowSize(1024);
+        }
+        return config;
+    }
+
+    /**
+     * Reads Excel with unified routing.
+     *
+     * @param file        excel file.
+     * @param inputStream excel stream.
+     * @param config      read config.
+     * @param rowHandler  row handler.
+     */
+    private static void read(
+            final File file,
+            final InputStream inputStream,
+            final ExcelReadConfig config,
+            final RowHandler rowHandler) {
+        if (null == rowHandler) {
+            return;
+        }
+
+        final ExcelReadConfig effectiveConfig = null == config ? new ExcelReadConfig() : config;
+        final ReadMode mode = resolveReadMode(effectiveConfig, file, inputStream);
+
+        if (ReadMode.MEMORY == mode) {
+            if (null != file) {
+                readInMemory(file, effectiveConfig, rowHandler);
+            } else {
+                readInMemory(inputStream, effectiveConfig, rowHandler);
+            }
+            return;
+        }
+
+        if (null != file) {
+            readInStreaming(file, effectiveConfig, rowHandler);
+        } else {
+            readInStreaming(inputStream, effectiveConfig, rowHandler);
+        }
     }
 
     /**
@@ -1093,37 +1172,6 @@ public class ExcelKit {
             final RowHandler rowHandler) {
         try (ExcelReader reader = getReader(inputStream, 0)) {
             readInMemory(reader, config, rowHandler);
-        }
-    }
-
-    /**
-     * Reads data in streaming mode from file source.
-     *
-     * @param file       excel file.
-     * @param config     read config.
-     * @param rowHandler row handler.
-     */
-    private static void readInStreaming(final File file, final ExcelReadConfig config, final RowHandler rowHandler) {
-        try (BigExcelReader reader = getBigReader(file, -1)) {
-            reader.setConfig(config);
-            reader.read(rowHandler);
-        }
-    }
-
-    /**
-     * Reads data in streaming mode from stream source.
-     *
-     * @param inputStream excel stream.
-     * @param config      read config.
-     * @param rowHandler  row handler.
-     */
-    private static void readInStreaming(
-            final InputStream inputStream,
-            final ExcelReadConfig config,
-            final RowHandler rowHandler) {
-        try (BigExcelReader reader = getBigReader(inputStream, -1)) {
-            reader.setConfig(config);
-            reader.read(rowHandler);
         }
     }
 
@@ -1198,122 +1246,33 @@ public class ExcelKit {
     }
 
     /**
-     * Checks whether include columns are configured.
+     * Reads data in streaming mode from file source.
      *
-     * @param includeColumns include columns.
-     * @return {@code true} if at least one valid include column exists.
+     * @param file       excel file.
+     * @param config     read config.
+     * @param rowHandler row handler.
      */
-    private static boolean hasIncludeColumns(final int[] includeColumns) {
-        final int[] normalized = RowKit.normalizeIncludeColumns(includeColumns);
-        return null != normalized && normalized.length > 0;
-    }
-
-    /**
-     * Optimizes big writer defaults for throughput-sensitive scenarios.
-     *
-     * @param config Write config to optimize.
-     * @return Optimized write config.
-     */
-    private static ExcelWriteConfig optimizeBigWriterDefaults(final ExcelWriteConfig config) {
-        if (config.getBigWriterRowAccessWindowSize() <= 0) {
-            config.setBigWriterRowAccessWindowSize(1024);
-        }
-        return config;
-    }
-
-    /**
-     * Consumes row batches and writes them into the target writer.
-     *
-     * @param writer        Big writer consuming row batches.
-     * @param queue         Shared queue carrying row batches.
-     * @param poison        Poison marker batch used to stop the consumer.
-     * @param error         Shared error reference for producer-consumer propagation.
-     * @param pollTimeoutMs Queue poll timeout in milliseconds.
-     */
-    private static void consumeBatches(
-            final BigExcelWriter writer,
-            final BlockingQueue<List<List<Object>>> queue,
-            final List<List<Object>> poison,
-            final AtomicReference<Throwable> error,
-            final long pollTimeoutMs) {
-        try {
-            while (true) {
-                final List<List<Object>> rows = queue.poll(pollTimeoutMs, TimeUnit.MILLISECONDS);
-                if (null == rows) {
-                    final Throwable producerError = error.get();
-                    if (null != producerError) {
-                        return;
-                    }
-                    continue;
-                }
-                if (rows == poison) {
-                    return;
-                }
-                for (final List<Object> row : rows) {
-                    writer.writeRow(row);
-                }
-            }
-        } catch (final Throwable e) {
-            Logger.warn(
-                    false,
-                    "Office",
-                    e,
-                    "Excel operation failed: provider={}, exception={}",
-                    "ExcelKit",
-                    e.getClass().getSimpleName());
-            error.compareAndSet(null, e);
+    private static void readInStreaming(final File file, final ExcelReadConfig config, final RowHandler rowHandler) {
+        try (BigExcelReader reader = getBigReader(file, -1)) {
+            reader.setConfig(config);
+            reader.read(rowHandler);
         }
     }
 
     /**
-     * Offers poison batch to queue to stop consumer thread.
+     * Reads data in streaming mode from stream source.
      *
-     * @param queue         Shared queue carrying row batches.
-     * @param poison        Poison marker batch.
-     * @param pollTimeoutMs Queue offer timeout in milliseconds.
+     * @param inputStream excel stream.
+     * @param config      read config.
+     * @param rowHandler  row handler.
      */
-    private static void offerPoison(
-            final BlockingQueue<List<List<Object>>> queue,
-            final List<List<Object>> poison,
-            final long pollTimeoutMs) {
-        boolean offered = false;
-        while (!offered) {
-            try {
-                offered = queue.offer(poison, pollTimeoutMs, TimeUnit.MILLISECONDS);
-            } catch (final InterruptedException e) {
-                Logger.warn(
-                        false,
-                        "Office",
-                        e,
-                        "Excel operation failed: provider={}, exception={}",
-                        "ExcelKit",
-                        e.getClass().getSimpleName());
-                Thread.currentThread().interrupt();
-                throw new IllegalStateException("Interrupted while finishing transfer pipeline", e);
-            }
-        }
-    }
-
-    /**
-     * Waits for the writer thread and propagates interruptions as runtime errors.
-     *
-     * @param writerThread Writer thread.
-     * @param error        Shared error reference for producer-consumer propagation.
-     */
-    private static void joinWriterThread(final Thread writerThread, final AtomicReference<Throwable> error) {
-        try {
-            writerThread.join();
-        } catch (final InterruptedException e) {
-            Logger.warn(
-                    false,
-                    "Office",
-                    e,
-                    "Excel operation failed: provider={}, exception={}",
-                    "ExcelKit",
-                    e.getClass().getSimpleName());
-            Thread.currentThread().interrupt();
-            error.compareAndSet(null, e);
-            throw new IllegalStateException("Interrupted while waiting writer thread", e);
+    private static void readInStreaming(
+            final InputStream inputStream,
+            final ExcelReadConfig config,
+            final RowHandler rowHandler) {
+        try (BigExcelReader reader = getBigReader(inputStream, -1)) {
+            reader.setConfig(config);
+            reader.read(rowHandler);
         }
     }
 
@@ -1347,6 +1306,47 @@ public class ExcelKit {
         }
 
         return ReadMode.MEMORY;
+    }
+
+    /**
+     * Resolves transfer batch size.
+     *
+     * @param readConfig       read config.
+     * @param effectiveColumns effective column count.
+     * @return transfer batch size.
+     */
+    private static int resolveTransferBatchSize(final ExcelReadConfig readConfig, final int effectiveColumns) {
+        if (readConfig.getBatchSize() > 0) {
+            return readConfig.getBatchSize();
+        }
+        final int estimated = TRANSFER_TARGET_CELLS_PER_BATCH / Math.max(1, effectiveColumns);
+        return Math.max(TRANSFER_BATCH_SIZE_MIN, Math.min(TRANSFER_BATCH_SIZE_MAX, estimated));
+    }
+
+    /**
+     * Resolves transfer queue poll timeout.
+     *
+     * @param readConfig read config.
+     * @return transfer queue poll timeout in milliseconds.
+     */
+    private static long resolveTransferPollTimeoutMs(final ExcelReadConfig readConfig) {
+        return readConfig.getTransferPollTimeoutMs() > 0 ? readConfig.getTransferPollTimeoutMs()
+                : TRANSFER_POLL_TIMEOUT_MS_DEFAULT;
+    }
+
+    /**
+     * Resolves transfer queue capacity.
+     *
+     * @param readConfig       read config.
+     * @param effectiveColumns effective column count.
+     * @return transfer queue capacity.
+     */
+    private static int resolveTransferQueueCapacity(final ExcelReadConfig readConfig, final int effectiveColumns) {
+        if (readConfig.getTransferQueueCapacity() > 0) {
+            return readConfig.getTransferQueueCapacity();
+        }
+        final int estimated = TRANSFER_QUEUE_CAPACITY_DEFAULT + Math.max(0, (effectiveColumns - 50) / 10);
+        return Math.max(TRANSFER_QUEUE_CAPACITY_MIN, Math.min(TRANSFER_QUEUE_CAPACITY_MAX, estimated));
     }
 
 }

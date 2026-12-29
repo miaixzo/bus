@@ -74,6 +74,15 @@ public final class AccessGrant {
     }
 
     /**
+     * Returns the confirmed resource.
+     *
+     * @return approved target or null for authentication alone
+     */
+    public Target approvedTarget() {
+        return approvedTarget;
+    }
+
+    /**
      * Authenticates a user without approving a particular resource.
      *
      * @param subject verified user
@@ -97,6 +106,15 @@ public final class AccessGrant {
     }
 
     /**
+     * Supplies the existing credential exchange result only to the request transport.
+     *
+     * @return optional forwarding material
+     */
+    public Forward forward() {
+        return forward;
+    }
+
+    /**
      * Returns a detached user snapshot.
      *
      * @return verified user or null for anonymous access
@@ -106,21 +124,13 @@ public final class AccessGrant {
     }
 
     /**
-     * Returns the confirmed resource.
+     * Constructs the standard unauthenticated result without disclosing credentials.
      *
-     * @return approved target or null for authentication alone
+     * @return a public authentication refusal
      */
-    public Target approvedTarget() {
-        return approvedTarget;
-    }
-
-    /**
-     * Supplies the existing credential exchange result only to the request transport.
-     *
-     * @return optional forwarding material
-     */
-    public Forward forward() {
-        return forward;
+    public static Outcome<AccessGrant> unauthenticated() {
+        var code = ErrorCode._401;
+        return Outcome.rejected(new Outcome.Failure(code, code.getValue(), new ObjectValue(MapKit.empty())));
     }
 
     /**
@@ -142,16 +152,6 @@ public final class AccessGrant {
             return "Forward[redacted]";
         }
 
-    }
-
-    /**
-     * Constructs the standard unauthenticated result without disclosing credentials.
-     *
-     * @return a public authentication refusal
-     */
-    public static Outcome<AccessGrant> unauthenticated() {
-        var code = ErrorCode._401;
-        return Outcome.rejected(new Outcome.Failure(code, code.getValue(), new ObjectValue(MapKit.empty())));
     }
 
 }

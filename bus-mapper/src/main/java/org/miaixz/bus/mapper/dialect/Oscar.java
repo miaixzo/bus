@@ -47,6 +47,30 @@ public class Oscar extends AbstractDialect {
     }
 
     /**
+     * Builds the DDL used to add a column to an existing table.
+     *
+     * @param table  the mapper table metadata
+     * @param column the mapper column metadata
+     * @return the generated add-column SQL
+     */
+    @Override
+    public String addColumn(TableMeta table, ColumnMeta column) {
+        return oracleAddColumn(table, column);
+    }
+
+    /**
+     * Builds paginated SQL using standard {@code LIMIT/OFFSET} syntax.
+     *
+     * @param originalSql the original SQL statement
+     * @param pageable    the requested pagination information
+     * @return the paginated SQL statement
+     */
+    @Override
+    public String buildPaginationSql(String originalSql, Pageable pageable) {
+        return buildPaginatedSql(originalSql, pageable);
+    }
+
+    /**
      * Returns the UPSERT family used by Oscar in this framework.
      *
      * @return {@link Behavior#MERGE_USING_DUAL}
@@ -54,16 +78,6 @@ public class Oscar extends AbstractDialect {
     @Override
     public Behavior getUpsertType() {
         return Behavior.MERGE_USING_DUAL;
-    }
-
-    /**
-     * Returns the database behavior set advertised by this dialect.
-     *
-     * @return the supported behavior set
-     */
-    @Override
-    public EnumSet<Behavior> types() {
-        return schemaTypes(getUpsertType());
     }
 
     /**
@@ -88,15 +102,13 @@ public class Oscar extends AbstractDialect {
     }
 
     /**
-     * Builds the DDL used to add a column to an existing table.
+     * Returns the database behavior set advertised by this dialect.
      *
-     * @param table  the mapper table metadata
-     * @param column the mapper column metadata
-     * @return the generated add-column SQL
+     * @return the supported behavior set
      */
     @Override
-    public String addColumn(TableMeta table, ColumnMeta column) {
-        return oracleAddColumn(table, column);
+    public EnumSet<Behavior> types() {
+        return schemaTypes(getUpsertType());
     }
 
     /**
@@ -109,18 +121,6 @@ public class Oscar extends AbstractDialect {
     @Override
     protected String modifyColumn(TableMeta table, ColumnMeta column) {
         return oracleModifyColumn(table, column);
-    }
-
-    /**
-     * Builds paginated SQL using standard {@code LIMIT/OFFSET} syntax.
-     *
-     * @param originalSql the original SQL statement
-     * @param pageable    the requested pagination information
-     * @return the paginated SQL statement
-     */
-    @Override
-    public String buildPaginationSql(String originalSql, Pageable pageable) {
-        return buildPaginatedSql(originalSql, pageable);
     }
 
 }

@@ -82,32 +82,20 @@ public interface CoreGraphics extends Library {
     int kCGWindowListExcludeDesktopElements = 1 << 4;
 
     /**
-     * Returns an array of dictionaries, where each dictionary describes a window in the current window list.
+     * Returns the display bounds in global desktop coordinates.
      *
-     * @param option           A bit mask of options for specifying which windows to include in the list.
-     * @param relativeToWindow The ID of a window to which the options relate.
-     * @return A CFArrayRef containing CFDictionaryRef objects, each describing a window.
+     * @param display The display identifier.
+     * @return The display bounds.
      */
-    CFArrayRef CGWindowListCopyWindowInfo(int option, int relativeToWindow);
+    CGRectByValue CGDisplayBounds(int display);
 
     /**
-     * Creates a CGRect structure from a dictionary representation.
+     * Copies the display's current mode.
      *
-     * @param dict The dictionary representation of the CGRect.
-     * @param rect The CGRect structure to populate.
-     * @return True if the CGRect was successfully created, false otherwise.
+     * @param display The display identifier.
+     * @return A display mode reference, or {@code null}.
      */
-    boolean CGRectMakeWithDictionaryRepresentation(CFDictionaryRef dict, CGRect rect);
-
-    /**
-     * Gets the active display identifiers.
-     *
-     * @param maxDisplays    The maximum number of display identifiers to return.
-     * @param activeDisplays The target array for display identifiers, or {@code null} to query the count.
-     * @param displayCount   The number of active displays.
-     * @return The CoreGraphics result code.
-     */
-    int CGGetActiveDisplayList(int maxDisplays, int[] activeDisplays, IntByReference displayCount);
+    Pointer CGDisplayCopyDisplayMode(int display);
 
     /**
      * Returns whether the display is the built-in display.
@@ -126,52 +114,12 @@ public interface CoreGraphics extends Library {
     int CGDisplayIsMain(int display);
 
     /**
-     * Returns the display vendor number.
+     * Returns a display mode's native pixel height.
      *
-     * @param display The display identifier.
-     * @return The vendor number.
+     * @param mode The display mode reference.
+     * @return The native pixel height.
      */
-    int CGDisplayVendorNumber(int display);
-
-    /**
-     * Returns the display model number.
-     *
-     * @param display The display identifier.
-     * @return The model number.
-     */
-    int CGDisplayModelNumber(int display);
-
-    /**
-     * Returns the display serial number.
-     *
-     * @param display The display identifier.
-     * @return The serial number.
-     */
-    int CGDisplaySerialNumber(int display);
-
-    /**
-     * Returns the physical display size in millimeters.
-     *
-     * @param display The display identifier.
-     * @return A size structure containing width and height in millimeters.
-     */
-    CGSizeByValue CGDisplayScreenSize(int display);
-
-    /**
-     * Returns the display bounds in global desktop coordinates.
-     *
-     * @param display The display identifier.
-     * @return The display bounds.
-     */
-    CGRectByValue CGDisplayBounds(int display);
-
-    /**
-     * Copies the display's current mode.
-     *
-     * @param display The display identifier.
-     * @return A display mode reference, or {@code null}.
-     */
-    Pointer CGDisplayCopyDisplayMode(int display);
+    long CGDisplayModeGetPixelHeight(Pointer mode);
 
     /**
      * Returns a display mode's native pixel width.
@@ -182,20 +130,27 @@ public interface CoreGraphics extends Library {
     long CGDisplayModeGetPixelWidth(Pointer mode);
 
     /**
-     * Returns a display mode's native pixel height.
-     *
-     * @param mode The display mode reference.
-     * @return The native pixel height.
-     */
-    long CGDisplayModeGetPixelHeight(Pointer mode);
-
-    /**
      * Returns a display mode's refresh rate.
      *
      * @param mode The display mode reference.
      * @return The refresh rate in hertz, or 0 when not fixed.
      */
     double CGDisplayModeGetRefreshRate(Pointer mode);
+
+    /**
+     * Returns the display model number.
+     *
+     * @param display The display identifier.
+     * @return The model number.
+     */
+    int CGDisplayModelNumber(int display);
+
+    /**
+     * Releases a display mode reference.
+     *
+     * @param mode The display mode reference.
+     */
+    void CGDisplayModeRelease(Pointer mode);
 
     /**
      * Returns the display's clockwise rotation.
@@ -206,11 +161,56 @@ public interface CoreGraphics extends Library {
     double CGDisplayRotation(int display);
 
     /**
-     * Releases a display mode reference.
+     * Returns the physical display size in millimeters.
      *
-     * @param mode The display mode reference.
+     * @param display The display identifier.
+     * @return A size structure containing width and height in millimeters.
      */
-    void CGDisplayModeRelease(Pointer mode);
+    CGSizeByValue CGDisplayScreenSize(int display);
+
+    /**
+     * Returns the display serial number.
+     *
+     * @param display The display identifier.
+     * @return The serial number.
+     */
+    int CGDisplaySerialNumber(int display);
+
+    /**
+     * Returns the display vendor number.
+     *
+     * @param display The display identifier.
+     * @return The vendor number.
+     */
+    int CGDisplayVendorNumber(int display);
+
+    /**
+     * Gets the active display identifiers.
+     *
+     * @param maxDisplays    The maximum number of display identifiers to return.
+     * @param activeDisplays The target array for display identifiers, or {@code null} to query the count.
+     * @param displayCount   The number of active displays.
+     * @return The CoreGraphics result code.
+     */
+    int CGGetActiveDisplayList(int maxDisplays, int[] activeDisplays, IntByReference displayCount);
+
+    /**
+     * Creates a CGRect structure from a dictionary representation.
+     *
+     * @param dict The dictionary representation of the CGRect.
+     * @param rect The CGRect structure to populate.
+     * @return True if the CGRect was successfully created, false otherwise.
+     */
+    boolean CGRectMakeWithDictionaryRepresentation(CFDictionaryRef dict, CGRect rect);
+
+    /**
+     * Returns an array of dictionaries, where each dictionary describes a window in the current window list.
+     *
+     * @param option           A bit mask of options for specifying which windows to include in the list.
+     * @param relativeToWindow The ID of a window to which the options relate.
+     * @return A CFArrayRef containing CFDictionaryRef objects, each describing a window.
+     */
+    CFArrayRef CGWindowListCopyWindowInfo(int option, int relativeToWindow);
 
     /**
      * JNA wrapper for the CGPoint structure.

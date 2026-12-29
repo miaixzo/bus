@@ -47,20 +47,6 @@ public class PerfstatCpu {
     }
 
     /**
-     * Queries perfstat_cpu_total for total CPU usage statistics
-     *
-     * @return usage statistics
-     */
-    public static perfstat_cpu_total_t queryCpuTotal() {
-        perfstat_cpu_total_t cpu = new perfstat_cpu_total_t();
-        int ret = PERF.perfstat_cpu_total(null, cpu, cpu.size(), 1);
-        if (ret > 0) {
-            return cpu;
-        }
-        return new perfstat_cpu_total_t();
-    }
-
-    /**
      * Queries perfstat_cpu for per-CPU usage statistics
      *
      * @return an array of usage statistics
@@ -91,6 +77,20 @@ public class PerfstatCpu {
             return (1L << cpus) - 1;
         }
         return cpus == 63 ? Long.MAX_VALUE : -1L;
+    }
+
+    /**
+     * Queries perfstat_cpu_total for total CPU usage statistics
+     *
+     * @return usage statistics
+     */
+    public static perfstat_cpu_total_t queryCpuTotal() {
+        perfstat_cpu_total_t cpu = new perfstat_cpu_total_t();
+        int ret = PERF.perfstat_cpu_total(null, cpu, cpu.size(), 1);
+        if (ret > 0) {
+            return cpu;
+        }
+        return new perfstat_cpu_total_t();
     }
 
 }

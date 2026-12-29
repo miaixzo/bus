@@ -47,6 +47,17 @@ public class Markdown implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the html.
      *
      * @return the result
@@ -64,17 +75,6 @@ public class Markdown implements Serializable {
 
     public void setHtml(String html) {
         this.html = html;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

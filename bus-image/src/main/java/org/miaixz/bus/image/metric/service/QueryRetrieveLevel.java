@@ -227,36 +227,6 @@ public enum QueryRetrieveLevel {
     };
 
     /**
-     * Executes the value of operation.
-     *
-     * @param attrs    the attrs.
-     * @param qrLevels the qr levels.
-     * @return the operation result.
-     * @throws ImageServiceException if the operation cannot be completed.
-     */
-    public static QueryRetrieveLevel valueOf(Attributes attrs, String[] qrLevels) throws ImageServiceException {
-        ValidationResult result = new ValidationResult();
-        attrs.validate(
-                new IOD.DataElement(Tag.QueryRetrieveLevel, VR.LO, IOD.DataElementType.TYPE_1, 1, 1, 0)
-                        .setValues(qrLevels),
-                result);
-        check(result);
-        return QueryRetrieveLevel.valueOf(attrs.getString(Tag.QueryRetrieveLevel));
-    }
-
-    /**
-     * Executes the check operation.
-     *
-     * @param result the result.
-     * @throws ImageServiceException if the operation cannot be completed.
-     */
-    private static void check(ValidationResult result) throws ImageServiceException {
-        if (!result.isValid())
-            throw new ImageServiceException(Status.IdentifierDoesNotMatchSOPClass, result.getErrorComment())
-                    .setOffendingElements(result.getOffendingElements());
-    }
-
-    /**
      * Validates the query keys.
      *
      * @param attrs      the attrs.
@@ -283,6 +253,24 @@ public enum QueryRetrieveLevel {
     }
 
     /**
+     * Executes the value of operation.
+     *
+     * @param attrs    the attrs.
+     * @param qrLevels the qr levels.
+     * @return the operation result.
+     * @throws ImageServiceException if the operation cannot be completed.
+     */
+    public static QueryRetrieveLevel valueOf(Attributes attrs, String[] qrLevels) throws ImageServiceException {
+        ValidationResult result = new ValidationResult();
+        attrs.validate(
+                new IOD.DataElement(Tag.QueryRetrieveLevel, VR.LO, IOD.DataElementType.TYPE_1, 1, 1, 0)
+                        .setValues(qrLevels),
+                result);
+        check(result);
+        return QueryRetrieveLevel.valueOf(attrs.getString(Tag.QueryRetrieveLevel));
+    }
+
+    /**
      * Executes the query keys iod operation.
      *
      * @param rootLevel  the root level.
@@ -299,5 +287,17 @@ public enum QueryRetrieveLevel {
      * @return the operation result.
      */
     protected abstract IOD retrieveKeysIOD(QueryRetrieveLevel rootLevel, boolean relational);
+
+    /**
+     * Executes the check operation.
+     *
+     * @param result the result.
+     * @throws ImageServiceException if the operation cannot be completed.
+     */
+    private static void check(ValidationResult result) throws ImageServiceException {
+        if (!result.isValid())
+            throw new ImageServiceException(Status.IdentifierDoesNotMatchSOPClass, result.getErrorComment())
+                    .setOffendingElements(result.getOffendingElements());
+    }
 
 }

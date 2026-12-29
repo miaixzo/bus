@@ -42,22 +42,35 @@ public abstract class AbstractSerializer implements Serializer {
     }
 
     /**
-     * Performs the actual serialization of the object.
+     * Deserializes a byte array back into an object.
+     * <p>
+     * This method handles null input and wraps the deserialization logic with a try-catch block to log any errors that
+     * occur.
+     * </p>
      *
-     * @param object The object to be serialized.
-     * @return The resulting byte array.
-     * @throws Throwable if an error occurs during serialization.
-     */
-    protected abstract byte[] doSerialize(Object object) throws Throwable;
-
-    /**
-     * Performs the actual deserialization of the byte array.
-     *
+     * @param <T>   The expected type of the deserialized object.
      * @param bytes The byte array to be deserialized.
-     * @return The deserialized object.
-     * @throws Throwable if an error occurs during deserialization.
+     * @return The deserialized object, or {@code null} if the input is null or deserialization fails.
      */
-    protected abstract Object doDeserialize(byte[] bytes) throws Throwable;
+    @Override
+    public <T> T deserialize(byte[] bytes) {
+        if (null == bytes) {
+            return null;
+        }
+        try {
+            return (T) doDeserialize(bytes);
+        } catch (Throwable t) {
+            Logger.error(
+                    false,
+                    "Cache",
+                    t,
+                    "Cache deserialize failed: serializer={}, byteCount={}, exception={}",
+                    this.getClass().getName(),
+                    bytes.length,
+                    t.getClass().getSimpleName());
+            return null;
+        }
+    }
 
     /**
      * Serializes an object into a byte array.
@@ -91,34 +104,21 @@ public abstract class AbstractSerializer implements Serializer {
     }
 
     /**
-     * Deserializes a byte array back into an object.
-     * <p>
-     * This method handles null input and wraps the deserialization logic with a try-catch block to log any errors that
-     * occur.
-     * </p>
+     * Performs the actual deserialization of the byte array.
      *
-     * @param <T>   The expected type of the deserialized object.
      * @param bytes The byte array to be deserialized.
-     * @return The deserialized object, or {@code null} if the input is null or deserialization fails.
+     * @return The deserialized object.
+     * @throws Throwable if an error occurs during deserialization.
      */
-    @Override
-    public <T> T deserialize(byte[] bytes) {
-        if (null == bytes) {
-            return null;
-        }
-        try {
-            return (T) doDeserialize(bytes);
-        } catch (Throwable t) {
-            Logger.error(
-                    false,
-                    "Cache",
-                    t,
-                    "Cache deserialize failed: serializer={}, byteCount={}, exception={}",
-                    this.getClass().getName(),
-                    bytes.length,
-                    t.getClass().getSimpleName());
-            return null;
-        }
-    }
+    protected abstract Object doDeserialize(byte[] bytes) throws Throwable;
+
+    /**
+     * Performs the actual serialization of the object.
+     *
+     * @param object The object to be serialized.
+     * @return The resulting byte array.
+     * @throws Throwable if an error occurs during serialization.
+     */
+    protected abstract byte[] doSerialize(Object object) throws Throwable;
 
 }

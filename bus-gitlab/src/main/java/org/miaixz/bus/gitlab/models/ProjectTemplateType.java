@@ -63,6 +63,16 @@ public enum ProjectTemplateType {
             ProjectTemplateType.class);
 
     /**
+     * Converts this project template type to the GitLab API value.
+     *
+     * @return the GitLab API value
+     */
+    @Override
+    public String toString() {
+        return (enumCodec.toString(this));
+    }
+
+    /**
      * Converts a GitLab API value into a project template type.
      *
      * @param value the GitLab API value
@@ -80,16 +90,6 @@ public enum ProjectTemplateType {
      */
     @JsonValue
     public String toValue() {
-        return (enumCodec.toString(this));
-    }
-
-    /**
-     * Converts this project template type to the GitLab API value.
-     *
-     * @return the GitLab API value
-     */
-    @Override
-    public String toString() {
         return (enumCodec.toString(this));
     }
 

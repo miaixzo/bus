@@ -92,30 +92,28 @@ public class TermCriteria {
     }
 
     /**
-     * Updates this object from the supplied values.
-     *
-     * @param vals termination settings in the order type, maxCount, epsilon; null or missing entries are interpreted as
-     *             zero
-     */
-    public void set(double[] vals) {
-        if (vals != null) {
-            type = vals.length > 0 ? (int) vals[0] : 0;
-            maxCount = vals.length > 1 ? (int) vals[1] : 0;
-            epsilon = vals.length > 2 ? (double) vals[2] : 0;
-        } else {
-            type = 0;
-            maxCount = 0;
-            epsilon = 0;
-        }
-    }
-
-    /**
      * Returns an independent value copy of this object.
      *
      * @return an independent {@code TermCriteria} value with copies of this object's components
      */
     public TermCriteria clone() {
         return new TermCriteria(type, maxCount, epsilon);
+    }
+
+    /**
+     * Compares this value with another object for value equality.
+     *
+     * @param obj object to compare, including null or a different Java type
+     * @return true if the objects have equal values; false otherwise
+     */
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj)
+            return true;
+        if (!(obj instanceof TermCriteria))
+            return false;
+        TermCriteria it = (TermCriteria) obj;
+        return type == it.type && maxCount == it.maxCount && epsilon == it.epsilon;
     }
 
     /**
@@ -138,19 +136,21 @@ public class TermCriteria {
     }
 
     /**
-     * Compares this value with another object for value equality.
+     * Updates this object from the supplied values.
      *
-     * @param obj object to compare, including null or a different Java type
-     * @return true if the objects have equal values; false otherwise
+     * @param vals termination settings in the order type, maxCount, epsilon; null or missing entries are interpreted as
+     *             zero
      */
-    @Override
-    public boolean equals(Object obj) {
-        if (this == obj)
-            return true;
-        if (!(obj instanceof TermCriteria))
-            return false;
-        TermCriteria it = (TermCriteria) obj;
-        return type == it.type && maxCount == it.maxCount && epsilon == it.epsilon;
+    public void set(double[] vals) {
+        if (vals != null) {
+            type = vals.length > 0 ? (int) vals[0] : 0;
+            maxCount = vals.length > 1 ? (int) vals[1] : 0;
+            epsilon = vals.length > 2 ? (double) vals[2] : 0;
+        } else {
+            type = 0;
+            maxCount = 0;
+            epsilon = 0;
+        }
     }
 
     /**

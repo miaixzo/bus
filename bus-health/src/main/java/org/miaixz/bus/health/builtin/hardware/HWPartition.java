@@ -136,39 +136,6 @@ public class HWPartition {
 
     /**
      * <p>
-     * Getter for the field <code>name</code>.
-     * </p>
-     *
-     * @return Returns the name.
-     */
-    public String getName() {
-        return this.name;
-    }
-
-    /**
-     * <p>
-     * Getter for the field <code>type</code>.
-     * </p>
-     *
-     * @return Returns the type.
-     */
-    public String getType() {
-        return this.type;
-    }
-
-    /**
-     * <p>
-     * Getter for the field <code>uuid</code>.
-     * </p>
-     *
-     * @return Returns the uuid.
-     */
-    public String getUuid() {
-        return this.uuid;
-    }
-
-    /**
-     * <p>
      * Getter for the field <code>label</code>.
      * </p>
      *
@@ -176,17 +143,6 @@ public class HWPartition {
      */
     public String getLabel() {
         return this.label;
-    }
-
-    /**
-     * <p>
-     * Getter for the field <code>size</code>.
-     * </p>
-     *
-     * @return Returns the size in bytes.
-     */
-    public long getSize() {
-        return this.size;
     }
 
     /**
@@ -220,6 +176,50 @@ public class HWPartition {
      */
     public String getMountPoint() {
         return this.mountPoint;
+    }
+
+    /**
+     * <p>
+     * Getter for the field <code>name</code>.
+     * </p>
+     *
+     * @return Returns the name.
+     */
+    public String getName() {
+        return this.name;
+    }
+
+    /**
+     * <p>
+     * Getter for the field <code>size</code>.
+     * </p>
+     *
+     * @return Returns the size in bytes.
+     */
+    public long getSize() {
+        return this.size;
+    }
+
+    /**
+     * <p>
+     * Getter for the field <code>type</code>.
+     * </p>
+     *
+     * @return Returns the type.
+     */
+    public String getType() {
+        return this.type;
+    }
+
+    /**
+     * <p>
+     * Getter for the field <code>uuid</code>.
+     * </p>
+     *
+     * @return Returns the uuid.
+     */
+    public String getUuid() {
+        return this.uuid;
     }
 
     /**

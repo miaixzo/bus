@@ -242,132 +242,12 @@ public class ImageDescriptor {
     }
 
     /**
-     * Reads the series range, resolving ambiguous US/SS values using Pixel Representation.
-     *
-     * @param dcm            the image attributes
-     * @param representation zero for unsigned pixels or one for signed pixels
-     * @return the ordered range, or {@code null} when absent or invalid
-     */
-    private static MinMaxLocResult readSeriesPixelRange(Attributes dcm, int representation) {
-        Integer min = Builder.getIntegerFromDicomElement(dcm, Tag.SmallestPixelValueInSeries, null);
-        Integer max = Builder.getIntegerFromDicomElement(dcm, Tag.LargestPixelValueInSeries, null);
-        if (min == null || max == null) {
-            return null;
-        }
-        MinMaxLocResult range = new MinMaxLocResult();
-        range.minVal = representation == 1 ? (short) min.intValue() : min;
-        range.maxVal = representation == 1 ? (short) max.intValue() : max;
-        return range.minVal <= range.maxVal ? range : null;
-    }
-
-    /**
-     * Returns the SOP Instance UID.
-     *
-     * @return the SOP Instance UID
-     */
-    public String getSopInstanceUID() {
-        return sopInstanceUID;
-    }
-
-    /**
-     * Returns the stored pixel range reported for the series.
-     *
-     * @return the range, or {@code null} when unavailable
-     */
-    public MinMaxLocResult getSeriesPixelRange() {
-        return seriesPixelRange;
-    }
-
-    /**
-     * Returns the image's palette color lookup table.
-     *
-     * @return the lookup table, or {@code null} when unavailable
-     */
-    public LookupTableCV getPaletteColorLookupTable() {
-        return paletteColorLookupTable;
-    }
-
-    /**
-     * Tests whether a monochrome image carries a supplemental color palette.
-     *
-     * @return whether supplemental color is declared
-     */
-    public boolean hasSupplementalPaletteColorLookupTable() {
-        return photometric.isMonochrome()
-                && ("MIXED".equalsIgnoreCase(pixelPresentation) || "COLOR".equalsIgnoreCase(pixelPresentation));
-    }
-
-    /**
-     * Gets the lut module.
-     *
-     * @param list    the list.
-     * @param baseLut the base lut.
-     * @param frame   the frame.
-     * @return the lut module.
-     * @param <T> the modality or VOI module type stored for each frame
-     */
-    private static <T> T getLutModule(List<T> list, T baseLut, int frame) {
-        if (frame < 0 || frame >= list.size()) {
-            if (frame != 0) {
-                Logger.error(false, "Image", "Invalid frame index for LUT: frameIndex={}", frame);
-            }
-            return baseLut;
-        }
-        return list.get(frame) != null ? list.get(frame) : baseLut;
-    }
-
-    /**
-     * Gets the rows.
-     *
-     * @return the rows.
-     */
-    public int getRows() {
-        return rows;
-    }
-
-    /**
-     * Gets the columns.
-     *
-     * @return the columns.
-     */
-    public int getColumns() {
-        return columns;
-    }
-
-    /**
-     * Gets the samples.
-     *
-     * @return the samples.
-     */
-    public int getSamples() {
-        return samples;
-    }
-
-    /**
-     * Gets the photometric interpretation.
-     *
-     * @return the photometric interpretation.
-     */
-    public Photometric getPhotometricInterpretation() {
-        return photometric;
-    }
-
-    /**
      * Gets the bits allocated.
      *
      * @return the bits allocated.
      */
     public int getBitsAllocated() {
         return bitsAllocated;
-    }
-
-    /**
-     * Gets the bits stored.
-     *
-     * @return the bits stored.
-     */
-    public int getBitsStored() {
-        return bitsStored;
     }
 
     /**
@@ -380,21 +260,162 @@ public class ImageDescriptor {
     }
 
     /**
+     * Gets the bits stored.
+     *
+     * @return the bits stored.
+     */
+    public int getBitsStored() {
+        return bitsStored;
+    }
+
+    /**
+     * Gets the columns.
+     *
+     * @return the columns.
+     */
+    public int getColumns() {
+        return columns;
+    }
+
+    /**
+     * Gets the embedded overlay.
+     *
+     * @return the embedded overlay.
+     */
+    public List<EmbeddedOverlay> getEmbeddedOverlay() {
+        return embeddedOverlay;
+    }
+
+    /**
+     * Gets the frame length.
+     *
+     * @return the frame length.
+     */
+    public int getFrameLength() {
+        return rows * columns * samples * bitsAllocated / 8;
+    }
+
+    /**
+     * Gets the frames.
+     *
+     * @return the frames.
+     */
+    public int getFrames() {
+        return frames;
+    }
+
+    /**
+     * Gets the high bit.
+     *
+     * @return the high bit.
+     */
+    public int getHighBit() {
+        return highBit;
+    }
+
+    /**
+     * Gets the length.
+     *
+     * @return the length.
+     */
+    public int getLength() {
+        return getFrameLength() * frames;
+    }
+
+    /**
+     * Gets the min max pixel value.
+     *
+     * @param frame the frame.
+     * @return the min max pixel value.
+     */
+    public Core.MinMaxLocResult getMinMaxPixelValue(int frame) {
+        if (frame < 0 || frame >= minMaxPixelValues.size()) {
+            Logger.error(false, "Image", "Invalid frame index: frameIndex={}", frame);
+            return null;
+        }
+        return minMaxPixelValues.get(frame);
+    }
+
+    /**
+     * Gets the modality.
+     *
+     * @return the modality.
+     */
+    public String getModality() {
+        return modality;
+    }
+
+    /**
+     * Gets the modality lut.
+     *
+     * @return the modality lut.
+     */
+    public ModalityLutModule getModalityLUT() {
+        return modalityLUT;
+    }
+
+    /**
+     * Gets the modality lut for frame.
+     *
+     * @param frame the frame.
+     * @return the modality lut for frame.
+     */
+    public ModalityLutModule getModalityLutForFrame(int frame) {
+        return getLutModule(modalityLutPerFrame, modalityLUT, frame);
+    }
+
+    /**
+     * Gets the overlay data.
+     *
+     * @return the overlay data.
+     */
+    public List<OverlayData> getOverlayData() {
+        return overlayData;
+    }
+
+    /**
+     * Returns the image's palette color lookup table.
+     *
+     * @return the lookup table, or {@code null} when unavailable
+     */
+    public LookupTableCV getPaletteColorLookupTable() {
+        return paletteColorLookupTable;
+    }
+
+    /**
+     * Gets the photometric interpretation.
+     *
+     * @return the photometric interpretation.
+     */
+    public Photometric getPhotometricInterpretation() {
+        return photometric;
+    }
+
+    /**
+     * Gets the pixel padding range limit.
+     *
+     * @return the pixel padding range limit.
+     */
+    public Integer getPixelPaddingRangeLimit() {
+        return pixelPaddingRangeLimit;
+    }
+
+    /**
+     * Gets the pixel padding value.
+     *
+     * @return the pixel padding value.
+     */
+    public Integer getPixelPaddingValue() {
+        return pixelPaddingValue;
+    }
+
+    /**
      * Gets the pixel presentation.
      *
      * @return the pixel presentation.
      */
     public String getPixelPresentation() {
         return pixelPresentation;
-    }
-
-    /**
-     * Determines whether palette color lookup table.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean hasPaletteColorLookupTable() {
-        return photometric == Photometric.PALETTE_COLOR || hasSupplementalPaletteColorLookupTable();
     }
 
     /**
@@ -416,96 +437,6 @@ public class ImageDescriptor {
     }
 
     /**
-     * Gets the sop class uid.
-     *
-     * @return the sop class uid.
-     */
-    public String getSopClassUID() {
-        return sopClassUID;
-    }
-
-    /**
-     * Gets the station name.
-     *
-     * @return the station name.
-     */
-    public String getStationName() {
-        return stationName;
-    }
-
-    /**
-     * Gets the frames.
-     *
-     * @return the frames.
-     */
-    public int getFrames() {
-        return frames;
-    }
-
-    /**
-     * Determines whether multiframe.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isMultiframe() {
-        return frames > 1;
-    }
-
-    /**
-     * Gets the frame length.
-     *
-     * @return the frame length.
-     */
-    public int getFrameLength() {
-        return rows * columns * samples * bitsAllocated / 8;
-    }
-
-    /**
-     * Gets the length.
-     *
-     * @return the length.
-     */
-    public int getLength() {
-        return getFrameLength() * frames;
-    }
-
-    /**
-     * Determines whether signed.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isSigned() {
-        return pixelRepresentation != 0;
-    }
-
-    /**
-     * Determines whether banded.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isBanded() {
-        return planarConfiguration != 0;
-    }
-
-    /**
-     * Gets the embedded overlay.
-     *
-     * @return the embedded overlay.
-     */
-    public List<EmbeddedOverlay> getEmbeddedOverlay() {
-        return embeddedOverlay;
-    }
-
-    /**
-     * Determines whether multiframe with embedded overlays.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isMultiframeWithEmbeddedOverlays() {
-        return !embeddedOverlay.isEmpty() && frames > 1;
-    }
-
-    /**
      * Gets the presentation lut shape.
      *
      * @return the presentation lut shape.
@@ -515,75 +446,21 @@ public class ImageDescriptor {
     }
 
     /**
-     * Gets the modality.
+     * Gets the rows.
      *
-     * @return the modality.
+     * @return the rows.
      */
-    public String getModality() {
-        return modality;
+    public int getRows() {
+        return rows;
     }
 
     /**
-     * Gets the pixel padding value.
+     * Gets the samples.
      *
-     * @return the pixel padding value.
+     * @return the samples.
      */
-    public Integer getPixelPaddingValue() {
-        return pixelPaddingValue;
-    }
-
-    /**
-     * Gets the pixel padding range limit.
-     *
-     * @return the pixel padding range limit.
-     */
-    public Integer getPixelPaddingRangeLimit() {
-        return pixelPaddingRangeLimit;
-    }
-
-    /**
-     * Gets the modality lut.
-     *
-     * @return the modality lut.
-     */
-    public ModalityLutModule getModalityLUT() {
-        return modalityLUT;
-    }
-
-    /**
-     * Gets the voi lut.
-     *
-     * @return the voi lut.
-     */
-    public VoiLutModule getVoiLUT() {
-        return voiLUT;
-    }
-
-    /**
-     * Determines whether float pixel data.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isFloatPixelData() {
-        return (bitsAllocated == 32 && !"RTDOSE".equals(modality)) || bitsAllocated == 64;
-    }
-
-    /**
-     * Gets the high bit.
-     *
-     * @return the high bit.
-     */
-    public int getHighBit() {
-        return highBit;
-    }
-
-    /**
-     * Gets the overlay data.
-     *
-     * @return the overlay data.
-     */
-    public List<OverlayData> getOverlayData() {
-        return overlayData;
+    public int getSamples() {
+        return samples;
     }
 
     /**
@@ -596,35 +473,48 @@ public class ImageDescriptor {
     }
 
     /**
-     * Gets the min max pixel value.
+     * Returns the stored pixel range reported for the series.
      *
-     * @param frame the frame.
-     * @return the min max pixel value.
+     * @return the range, or {@code null} when unavailable
      */
-    public Core.MinMaxLocResult getMinMaxPixelValue(int frame) {
-        if (frame < 0 || frame >= minMaxPixelValues.size()) {
-            Logger.error(false, "Image", "Invalid frame index: frameIndex={}", frame);
-            return null;
-        }
-        return minMaxPixelValues.get(frame);
+    public MinMaxLocResult getSeriesPixelRange() {
+        return seriesPixelRange;
     }
 
     /**
-     * Sets the min max pixel value.
+     * Gets the sop class uid.
      *
-     * @param frame            the frame.
-     * @param minMaxPixelValue the min max pixel value.
+     * @return the sop class uid.
      */
-    public void setMinMaxPixelValue(int frame, Core.MinMaxLocResult minMaxPixelValue) {
-        if (frame < 0 || frame >= minMaxPixelValues.size()) {
-            Logger.error(
-                    false,
-                    "Image",
-                    "Unable to set MinMaxPixelValue for invalid frame index: frameIndex={}",
-                    frame);
-            return;
-        }
-        minMaxPixelValues.set(frame, minMaxPixelValue);
+    public String getSopClassUID() {
+        return sopClassUID;
+    }
+
+    /**
+     * Returns the SOP Instance UID.
+     *
+     * @return the SOP Instance UID
+     */
+    public String getSopInstanceUID() {
+        return sopInstanceUID;
+    }
+
+    /**
+     * Gets the station name.
+     *
+     * @return the station name.
+     */
+    public String getStationName() {
+        return stationName;
+    }
+
+    /**
+     * Gets the voi lut.
+     *
+     * @return the voi lut.
+     */
+    public VoiLutModule getVoiLUT() {
+        return voiLUT;
     }
 
     /**
@@ -638,45 +528,67 @@ public class ImageDescriptor {
     }
 
     /**
-     * Sets the voi lut for frame.
+     * Determines whether palette color lookup table.
      *
-     * @param frame  the frame.
-     * @param voiLut the voi lut.
+     * @return true if the condition is met; otherwise false.
      */
-    public void setVoiLutForFrame(int frame, VoiLutModule voiLut) {
-        if (frame < 0 || frame >= voiLutPerFrame.size()) {
-            Logger.error(false, "Image", "Unable to set VoiLutModule for invalid frame index: frameIndex={}", frame);
-            return;
-        }
-        voiLutPerFrame.set(frame, voiLut);
+    public boolean hasPaletteColorLookupTable() {
+        return photometric == Photometric.PALETTE_COLOR || hasSupplementalPaletteColorLookupTable();
     }
 
     /**
-     * Gets the modality lut for frame.
+     * Tests whether a monochrome image carries a supplemental color palette.
      *
-     * @param frame the frame.
-     * @return the modality lut for frame.
+     * @return whether supplemental color is declared
      */
-    public ModalityLutModule getModalityLutForFrame(int frame) {
-        return getLutModule(modalityLutPerFrame, modalityLUT, frame);
+    public boolean hasSupplementalPaletteColorLookupTable() {
+        return photometric.isMonochrome()
+                && ("MIXED".equalsIgnoreCase(pixelPresentation) || "COLOR".equalsIgnoreCase(pixelPresentation));
     }
 
     /**
-     * Sets the modality lut for frame.
+     * Determines whether banded.
      *
-     * @param frame       the frame.
-     * @param modalityLut the modality lut.
+     * @return true if the condition is met; otherwise false.
      */
-    public void setModalityLutForFrame(int frame, ModalityLutModule modalityLut) {
-        if (frame < 0 || frame >= modalityLutPerFrame.size()) {
-            Logger.error(
-                    false,
-                    "Image",
-                    "Unable to set ModalityLutModule for invalid frame index: frameIndex={}",
-                    frame);
-            return;
-        }
-        modalityLutPerFrame.set(frame, modalityLut);
+    public boolean isBanded() {
+        return planarConfiguration != 0;
+    }
+
+    /**
+     * Determines whether float pixel data.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isFloatPixelData() {
+        return (bitsAllocated == 32 && !"RTDOSE".equals(modality)) || bitsAllocated == 64;
+    }
+
+    /**
+     * Determines whether multiframe.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isMultiframe() {
+        return frames > 1;
+    }
+
+    /**
+     * Determines whether multiframe with embedded overlays.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isMultiframeWithEmbeddedOverlays() {
+        return !embeddedOverlay.isEmpty() && frames > 1;
+    }
+
+    /**
+     * Determines whether signed.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isSigned() {
+        return pixelRepresentation != 0;
     }
 
     /**
@@ -700,6 +612,94 @@ public class ImageDescriptor {
         modalityLutPerFrame.set(
                 frame,
                 ModalityLutModule.getResetInstance(slope, intercept, current.getRescaleType().orElse(null)));
+    }
+
+    /**
+     * Sets the min max pixel value.
+     *
+     * @param frame            the frame.
+     * @param minMaxPixelValue the min max pixel value.
+     */
+    public void setMinMaxPixelValue(int frame, Core.MinMaxLocResult minMaxPixelValue) {
+        if (frame < 0 || frame >= minMaxPixelValues.size()) {
+            Logger.error(
+                    false,
+                    "Image",
+                    "Unable to set MinMaxPixelValue for invalid frame index: frameIndex={}",
+                    frame);
+            return;
+        }
+        minMaxPixelValues.set(frame, minMaxPixelValue);
+    }
+
+    /**
+     * Sets the modality lut for frame.
+     *
+     * @param frame       the frame.
+     * @param modalityLut the modality lut.
+     */
+    public void setModalityLutForFrame(int frame, ModalityLutModule modalityLut) {
+        if (frame < 0 || frame >= modalityLutPerFrame.size()) {
+            Logger.error(
+                    false,
+                    "Image",
+                    "Unable to set ModalityLutModule for invalid frame index: frameIndex={}",
+                    frame);
+            return;
+        }
+        modalityLutPerFrame.set(frame, modalityLut);
+    }
+
+    /**
+     * Sets the voi lut for frame.
+     *
+     * @param frame  the frame.
+     * @param voiLut the voi lut.
+     */
+    public void setVoiLutForFrame(int frame, VoiLutModule voiLut) {
+        if (frame < 0 || frame >= voiLutPerFrame.size()) {
+            Logger.error(false, "Image", "Unable to set VoiLutModule for invalid frame index: frameIndex={}", frame);
+            return;
+        }
+        voiLutPerFrame.set(frame, voiLut);
+    }
+
+    /**
+     * Gets the lut module.
+     *
+     * @param list    the list.
+     * @param baseLut the base lut.
+     * @param frame   the frame.
+     * @return the lut module.
+     * @param <T> the modality or VOI module type stored for each frame
+     */
+    private static <T> T getLutModule(List<T> list, T baseLut, int frame) {
+        if (frame < 0 || frame >= list.size()) {
+            if (frame != 0) {
+                Logger.error(false, "Image", "Invalid frame index for LUT: frameIndex={}", frame);
+            }
+            return baseLut;
+        }
+        return list.get(frame) != null ? list.get(frame) : baseLut;
+    }
+
+    /**
+     * Reads the series range, resolving ambiguous US/SS values using Pixel Representation.
+     *
+     * @param dcm            the image attributes
+     * @param representation zero for unsigned pixels or one for signed pixels
+     * @return the ordered range, or {@code null} when absent or invalid
+     */
+    private static MinMaxLocResult readSeriesPixelRange(Attributes dcm, int representation) {
+        Integer min = Builder.getIntegerFromDicomElement(dcm, Tag.SmallestPixelValueInSeries, null);
+        Integer max = Builder.getIntegerFromDicomElement(dcm, Tag.LargestPixelValueInSeries, null);
+        if (min == null || max == null) {
+            return null;
+        }
+        MinMaxLocResult range = new MinMaxLocResult();
+        range.minVal = representation == 1 ? (short) min.intValue() : min;
+        range.maxVal = representation == 1 ? (short) max.intValue() : max;
+        return range.minVal <= range.maxVal ? range : null;
     }
 
 }

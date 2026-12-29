@@ -109,41 +109,12 @@ public class Rect {
     }
 
     /**
-     * Updates this object from the supplied values.
+     * Returns the area represented by this size or rectangle.
      *
-     * @param vals coordinates and dimensions in the order x, y, width, height; null or missing entries are interpreted
-     *             as zero
+     * @return width multiplied by height
      */
-    public void set(double[] vals) {
-        if (vals != null) {
-            x = vals.length > 0 ? (int) vals[0] : 0;
-            y = vals.length > 1 ? (int) vals[1] : 0;
-            width = vals.length > 2 ? (int) vals[2] : 0;
-            height = vals.length > 3 ? (int) vals[3] : 0;
-        } else {
-            x = 0;
-            y = 0;
-            width = 0;
-            height = 0;
-        }
-    }
-
-    /**
-     * Returns an independent value copy of this object.
-     *
-     * @return an independent {@code Rect} value with copies of this object's components
-     */
-    public Rect clone() {
-        return new Rect(x, y, width, height);
-    }
-
-    /**
-     * Returns the top-left corner of the rectangle.
-     *
-     * @return the inclusive top-left corner
-     */
-    public Point tl() {
-        return new Point(x, y);
+    public double area() {
+        return width * height;
     }
 
     /**
@@ -156,21 +127,23 @@ public class Rect {
     }
 
     /**
-     * Returns the width and height of the rectangle.
+     * Returns an independent value copy of this object.
      *
-     * @return a new size with this rectangle's width and height
+     * @return an independent {@code Rect} value with copies of this object's components
      */
-    public Size size() {
-        return new Size(width, height);
+    public Rect clone() {
+        return new Rect(x, y, width, height);
     }
 
     /**
-     * Returns the area represented by this size or rectangle.
+     * Tests whether the supplied point lies within this region.
      *
-     * @return width multiplied by height
+     * @param p point to test against this rectangle's half-open boundaries
+     * @return true if the point lies within the inclusive top/left and exclusive bottom/right rectangle bounds
+     * @throws NullPointerException if p is null
      */
-    public double area() {
-        return width * height;
+    public boolean contains(Point p) {
+        return x <= p.x && p.x < x + width && y <= p.y && p.y < y + height;
     }
 
     /**
@@ -183,14 +156,19 @@ public class Rect {
     }
 
     /**
-     * Tests whether the supplied point lies within this region.
+     * Compares this value with another object for value equality.
      *
-     * @param p point to test against this rectangle's half-open boundaries
-     * @return true if the point lies within the inclusive top/left and exclusive bottom/right rectangle bounds
-     * @throws NullPointerException if p is null
+     * @param obj object to compare, including null or a different Java type
+     * @return true if the objects have equal values; false otherwise
      */
-    public boolean contains(Point p) {
-        return x <= p.x && p.x < x + width && y <= p.y && p.y < y + height;
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj)
+            return true;
+        if (!(obj instanceof Rect))
+            return false;
+        Rect it = (Rect) obj;
+        return x == it.x && y == it.y && width == it.width && height == it.height;
     }
 
     /**
@@ -215,19 +193,41 @@ public class Rect {
     }
 
     /**
-     * Compares this value with another object for value equality.
+     * Updates this object from the supplied values.
      *
-     * @param obj object to compare, including null or a different Java type
-     * @return true if the objects have equal values; false otherwise
+     * @param vals coordinates and dimensions in the order x, y, width, height; null or missing entries are interpreted
+     *             as zero
      */
-    @Override
-    public boolean equals(Object obj) {
-        if (this == obj)
-            return true;
-        if (!(obj instanceof Rect))
-            return false;
-        Rect it = (Rect) obj;
-        return x == it.x && y == it.y && width == it.width && height == it.height;
+    public void set(double[] vals) {
+        if (vals != null) {
+            x = vals.length > 0 ? (int) vals[0] : 0;
+            y = vals.length > 1 ? (int) vals[1] : 0;
+            width = vals.length > 2 ? (int) vals[2] : 0;
+            height = vals.length > 3 ? (int) vals[3] : 0;
+        } else {
+            x = 0;
+            y = 0;
+            width = 0;
+            height = 0;
+        }
+    }
+
+    /**
+     * Returns the width and height of the rectangle.
+     *
+     * @return a new size with this rectangle's width and height
+     */
+    public Size size() {
+        return new Size(width, height);
+    }
+
+    /**
+     * Returns the top-left corner of the rectangle.
+     *
+     * @return the inclusive top-left corner
+     */
+    public Point tl() {
+        return new Point(x, y);
     }
 
     /**

@@ -39,22 +39,22 @@ public interface AuthorizeProvider {
     };
 
     /**
-     * Verifies a bearer credential.
-     *
-     * @param request selected operation and credential
-     * @return issuer outcome, rejected by default
-     */
-    default CompletionStage<Outcome<AccessGrant>> token(AccessRequest request) {
-        return CompletableFuture.completedFuture(AccessGrant.unauthenticated());
-    }
-
-    /**
      * Performs the existing API key exchange and verification once.
      *
      * @param request selected operation and credential
      * @return issuer outcome, rejected by default
      */
     default CompletionStage<Outcome<AccessGrant>> apiKey(AccessRequest request) {
+        return CompletableFuture.completedFuture(AccessGrant.unauthenticated());
+    }
+
+    /**
+     * Verifies a bearer credential.
+     *
+     * @param request selected operation and credential
+     * @return issuer outcome, rejected by default
+     */
+    default CompletionStage<Outcome<AccessGrant>> token(AccessRequest request) {
         return CompletableFuture.completedFuture(AccessGrant.unauthenticated());
     }
 

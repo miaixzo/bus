@@ -63,14 +63,6 @@ public interface Cups extends Library {
     int CUPS_PRINTER_REMOTE = 0x0002;
 
     /**
-     * Gets all available destinations (printers and classes).
-     *
-     * @param dests Pointer to receive destination array
-     * @return Number of destinations
-     */
-    int cupsGetDests(PointerByReference dests);
-
-    /**
      * Frees the memory used by a destination array.
      *
      * @param num_dests Number of destinations
@@ -84,6 +76,14 @@ public interface Cups extends Library {
      * @return Default printer name or null if none
      */
     String cupsGetDefault();
+
+    /**
+     * Gets all available destinations (printers and classes).
+     *
+     * @param dests Pointer to receive destination array
+     * @return Number of destinations
+     */
+    int cupsGetDests(PointerByReference dests);
 
     /**
      * Gets an option value from a destination.

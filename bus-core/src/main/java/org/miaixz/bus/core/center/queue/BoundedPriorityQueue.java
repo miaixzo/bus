@@ -88,6 +88,16 @@ public class BoundedPriorityQueue<E> extends PriorityQueue<E> implements Bounded
     }
 
     /**
+     * Returns an iterator over elements of type T.
+     *
+     * @return an Iterator
+     */
+    @Override
+    public Iterator<E> iterator() {
+        return toList().iterator();
+    }
+
+    /**
      * Maxsize method.
      *
      * @return the int value
@@ -135,16 +145,6 @@ public class BoundedPriorityQueue<E> extends PriorityQueue<E> implements Bounded
         final ArrayList<E> list = new ArrayList<>(this);
         list.sort(comparator);
         return list;
-    }
-
-    /**
-     * Returns an iterator over elements of type T.
-     *
-     * @return an Iterator
-     */
-    @Override
-    public Iterator<E> iterator() {
-        return toList().iterator();
     }
 
 }

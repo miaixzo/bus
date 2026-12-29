@@ -57,6 +57,17 @@ public class JobAttribute implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the key.
      *
      * @return the result
@@ -64,16 +75,6 @@ public class JobAttribute implements Serializable {
 
     public String getKey() {
         return key;
-    }
-
-    /**
-     * Sets the key.
-     *
-     * @param key the key value
-     */
-
-    public void setKey(String key) {
-        this.key = key;
     }
 
     /**
@@ -87,6 +88,16 @@ public class JobAttribute implements Serializable {
     }
 
     /**
+     * Sets the key.
+     *
+     * @param key the key value
+     */
+
+    public void setKey(String key) {
+        this.key = key;
+    }
+
+    /**
      * Sets the value.
      *
      * @param value the value value
@@ -94,17 +105,6 @@ public class JobAttribute implements Serializable {
 
     public void setValue(String value) {
         this.value = value;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

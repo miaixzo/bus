@@ -31,6 +31,16 @@ import org.springframework.core.Ordered;
 public interface DataSourceListener extends Ordered {
 
     /**
+     * Returns the listener order.
+     *
+     * @return lowest precedence unless an implementation declares otherwise
+     */
+    @Override
+    default int getOrder() {
+        return Ordered.LOWEST_PRECEDENCE;
+    }
+
+    /**
      * Handles a datasource route after it has been registered successfully.
      *
      * @param key        routing key
@@ -48,16 +58,6 @@ public interface DataSourceListener extends Ordered {
      */
     default void onRemoved(String key, DataSource dataSource) {
         // No action required.
-    }
-
-    /**
-     * Returns the listener order.
-     *
-     * @return lowest precedence unless an implementation declares otherwise
-     */
-    @Override
-    default int getOrder() {
-        return Ordered.LOWEST_PRECEDENCE;
     }
 
 }

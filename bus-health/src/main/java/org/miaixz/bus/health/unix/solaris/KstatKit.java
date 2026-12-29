@@ -85,24 +85,50 @@ public class KstatKit {
     }
 
     /**
-     * Lock the Kstat chain for use by this object until it's closed.
+     * Convenience method for {@link LibKstat#kstat_data_lookup} with numeric return values. Searches the kstat's data
+     * section for the record with the specified name. This operation is valid only for kstat types which have named
+     * data records. Currently, only the KSTAT_TYPE_NAMED and KSTAT_TYPE_TIMER kstats have named data records.
      *
-     * @return A locked copy of the chain. It should be unlocked/released when you are done with it with
-     *         {@link KstatChain#close()}.
-     * @throws IllegalStateException if {@link SolarisLibKstat#kstat_open} fails, in which case the lock is released
-     *                               first
+     * @param ksp  The kstat to search
+     * @param name The key for the name-value pair, or name of the timer as applicable
+     * @return The value as a long. If the data type is a character or string type, returns 0 and logs an error.
      */
-    public static synchronized KstatChain openChain() {
-        CHAIN.lock();
-        if (kstatCtl == null) {
-            Pointer ctl = SolarisLibKstat.INSTANCE.kstat_open();
-            if (ctl == null) {
-                CHAIN.unlock();
-                throw new IllegalStateException("kstat_open returned NULL");
-            }
-            kstatCtl = ctl;
+    public static long dataLookupLong(Kstat ksp, String name) {
+        if (ksp.ks_type != LibKstat.KSTAT_TYPE_NAMED && ksp.ks_type != LibKstat.KSTAT_TYPE_TIMER) {
+            throw new IllegalArgumentException("Not a kstat_named or kstat_timer kstat.");
         }
-        return new KstatChain(kstatCtl);
+        Pointer p = SolarisLibKstat.INSTANCE.kstat_data_lookup(ksp, name);
+        if (p == null) {
+            if (Logger.isDebugEnabled()) {
+                Logger.debug(
+                        false,
+                        "Health",
+                        "Failed lo lookup kstat value on {}:{}:{} for key {}",
+                        Native.toString(ksp.ks_module, Charset.US_ASCII),
+                        ksp.ks_instance,
+                        Native.toString(ksp.ks_name, Charset.US_ASCII),
+                        name);
+            }
+            return 0L;
+        }
+        KstatNamed data = new KstatNamed(p);
+        switch (data.data_type) {
+            case LibKstat.KSTAT_DATA_INT32:
+                return data.value.i32;
+
+            case LibKstat.KSTAT_DATA_UINT32:
+                return Formats.getUnsignedInt(data.value.ui32);
+
+            case LibKstat.KSTAT_DATA_INT64:
+                return data.value.i64;
+
+            case LibKstat.KSTAT_DATA_UINT64:
+                return data.value.ui64;
+
+            default:
+                Logger.error(false, "Health", "Unimplemented or non-numeric kstat data type {}", data.data_type);
+                return 0L;
+        }
     }
 
     /**
@@ -150,50 +176,65 @@ public class KstatKit {
     }
 
     /**
-     * Convenience method for {@link LibKstat#kstat_data_lookup} with numeric return values. Searches the kstat's data
-     * section for the record with the specified name. This operation is valid only for kstat types which have named
-     * data records. Currently, only the KSTAT_TYPE_NAMED and KSTAT_TYPE_TIMER kstats have named data records.
+     * Lock the Kstat chain for use by this object until it's closed.
      *
-     * @param ksp  The kstat to search
-     * @param name The key for the name-value pair, or name of the timer as applicable
-     * @return The value as a long. If the data type is a character or string type, returns 0 and logs an error.
+     * @return A locked copy of the chain. It should be unlocked/released when you are done with it with
+     *         {@link KstatChain#close()}.
+     * @throws IllegalStateException if {@link SolarisLibKstat#kstat_open} fails, in which case the lock is released
+     *                               first
      */
-    public static long dataLookupLong(Kstat ksp, String name) {
-        if (ksp.ks_type != LibKstat.KSTAT_TYPE_NAMED && ksp.ks_type != LibKstat.KSTAT_TYPE_TIMER) {
-            throw new IllegalArgumentException("Not a kstat_named or kstat_timer kstat.");
-        }
-        Pointer p = SolarisLibKstat.INSTANCE.kstat_data_lookup(ksp, name);
-        if (p == null) {
-            if (Logger.isDebugEnabled()) {
-                Logger.debug(
-                        false,
-                        "Health",
-                        "Failed lo lookup kstat value on {}:{}:{} for key {}",
-                        Native.toString(ksp.ks_module, Charset.US_ASCII),
-                        ksp.ks_instance,
-                        Native.toString(ksp.ks_name, Charset.US_ASCII),
-                        name);
+    public static synchronized KstatChain openChain() {
+        CHAIN.lock();
+        if (kstatCtl == null) {
+            Pointer ctl = SolarisLibKstat.INSTANCE.kstat_open();
+            if (ctl == null) {
+                CHAIN.unlock();
+                throw new IllegalStateException("kstat_open returned NULL");
             }
-            return 0L;
+            kstatCtl = ctl;
         }
-        KstatNamed data = new KstatNamed(p);
-        switch (data.data_type) {
-            case LibKstat.KSTAT_DATA_INT32:
-                return data.value.i32;
+        return new KstatChain(kstatCtl);
+    }
 
-            case LibKstat.KSTAT_DATA_UINT32:
-                return Formats.getUnsignedInt(data.value.ui32);
-
-            case LibKstat.KSTAT_DATA_INT64:
-                return data.value.i64;
-
-            case LibKstat.KSTAT_DATA_UINT64:
-                return data.value.ui64;
-
-            default:
-                Logger.error(false, "Health", "Unimplemented or non-numeric kstat data type {}", data.data_type);
-                return 0L;
+    /**
+     * Query Kstat2 with a single map
+     *
+     * @param mapStr The map to query
+     * @param names  Names of data to query
+     * @return An object array with the data corresponding to the names
+     */
+    public static Object[] queryKstat2(String mapStr, String... names) {
+        if (!SolarisOperatingSystem.HAS_KSTAT2) {
+            throw new UnsupportedOperationException(
+                    "Kstat2 requires Solaris 11.4+. Use SolarisOperatingSystem#HAS_KSTAT2 to test this.");
         }
+        Object[] result = new Object[names.length];
+        Kstat2MatcherList matchers = new Kstat2MatcherList();
+        KstatKit.CHAIN.lock();
+        try {
+            matchers.addMatcher(Kstat2.KSTAT2_M_STRING, mapStr);
+            Kstat2Handle handle = new Kstat2Handle(matchers);
+            try {
+                Kstat2Map map = handle.lookupMap(mapStr);
+                for (int i = 0; i < names.length; i++) {
+                    result[i] = map.getValue(names[i]);
+                }
+            } finally {
+                handle.close();
+            }
+        } catch (Kstat2StatusException e) {
+            Logger.debug(
+                    false,
+                    "Health",
+                    "Failed to get stats on {} for names {}: {}",
+                    mapStr,
+                    Arrays.toString(names),
+                    e.getClass().getSimpleName());
+        } finally {
+            KstatKit.CHAIN.unlock();
+            matchers.free();
+        }
+        return result;
     }
 
     /**
@@ -297,47 +338,6 @@ public class KstatKit {
     }
 
     /**
-     * Query Kstat2 with a single map
-     *
-     * @param mapStr The map to query
-     * @param names  Names of data to query
-     * @return An object array with the data corresponding to the names
-     */
-    public static Object[] queryKstat2(String mapStr, String... names) {
-        if (!SolarisOperatingSystem.HAS_KSTAT2) {
-            throw new UnsupportedOperationException(
-                    "Kstat2 requires Solaris 11.4+. Use SolarisOperatingSystem#HAS_KSTAT2 to test this.");
-        }
-        Object[] result = new Object[names.length];
-        Kstat2MatcherList matchers = new Kstat2MatcherList();
-        KstatKit.CHAIN.lock();
-        try {
-            matchers.addMatcher(Kstat2.KSTAT2_M_STRING, mapStr);
-            Kstat2Handle handle = new Kstat2Handle(matchers);
-            try {
-                Kstat2Map map = handle.lookupMap(mapStr);
-                for (int i = 0; i < names.length; i++) {
-                    result[i] = map.getValue(names[i]);
-                }
-            } finally {
-                handle.close();
-            }
-        } catch (Kstat2StatusException e) {
-            Logger.debug(
-                    false,
-                    "Health",
-                    "Failed to get stats on {} for names {}: {}",
-                    mapStr,
-                    Arrays.toString(names),
-                    e.getClass().getSimpleName());
-        } finally {
-            KstatKit.CHAIN.unlock();
-            matchers.free();
-        }
-        return result;
-    }
-
-    /**
      * A copy of the Kstat chain, encapsulating a {@code kstat_ctl_t} object. Only one thread may actively use this
      * object at any time. The chain is created once calling {@link LibKstat#kstat_open} and then this object is
      * instantiated using the {@link KstatKit#openChain} method. Instantiating this object updates the chain using
@@ -367,44 +367,11 @@ public class KstatKit {
         }
 
         /**
-         * Reads the kernel chain generation without refreshing the chain a second time.
-         *
-         * @return the chain generation or {@code -1} if the initial refresh failed
+         * Release the lock on the chain.
          */
-        @GuardedBy("CHAIN")
-        private int chainId() {
-            return initialUpdate < Normal._0 ? Normal.__1 : localCtlRef.getInt(Normal._0);
-        }
-
-        /**
-         * Convenience method for {@link LibKstat#kstat_read} which gets data from the kernel for the kstat pointed to
-         * by {@code ksp}. {@code ksp.ks_data} is automatically allocated (or reallocated) to be large enough to hold
-         * all of the data. {@code ksp.ks_ndata} is set to the number of data fields, {@code ksp.ks_data_size} is set to
-         * the total size of the data, and ksp.ks_snaptime is set to the high-resolution time at which the data snapshot
-         * was taken.
-         *
-         * @param ksp The kstat from which to retrieve data
-         * @return {@code true} if successful; {@code false} otherwise
-         */
-        @GuardedBy("CHAIN")
-        public boolean read(Kstat ksp) {
-            int retry = 0;
-            while (0 > SolarisLibKstat.INSTANCE.kstat_read(localCtlRef, ksp, null)) {
-                if (LibKstat.EAGAIN != Native.getLastError() || 5 <= ++retry) {
-                    if (Logger.isDebugEnabled()) {
-                        Logger.debug(
-                                false,
-                                "Health",
-                                "Failed to read kstat {}:{}:{}",
-                                Native.toString(ksp.ks_module, Charset.US_ASCII),
-                                ksp.ks_instance,
-                                Native.toString(ksp.ks_name, Charset.US_ASCII));
-                    }
-                    return false;
-                }
-                ThreadKit.sleep(8 << retry);
-            }
-            return true;
+        @Override
+        public void close() {
+            CHAIN.unlock();
         }
 
         /**
@@ -455,6 +422,37 @@ public class KstatKit {
         }
 
         /**
+         * Convenience method for {@link LibKstat#kstat_read} which gets data from the kernel for the kstat pointed to
+         * by {@code ksp}. {@code ksp.ks_data} is automatically allocated (or reallocated) to be large enough to hold
+         * all of the data. {@code ksp.ks_ndata} is set to the number of data fields, {@code ksp.ks_data_size} is set to
+         * the total size of the data, and ksp.ks_snaptime is set to the high-resolution time at which the data snapshot
+         * was taken.
+         *
+         * @param ksp The kstat from which to retrieve data
+         * @return {@code true} if successful; {@code false} otherwise
+         */
+        @GuardedBy("CHAIN")
+        public boolean read(Kstat ksp) {
+            int retry = 0;
+            while (0 > SolarisLibKstat.INSTANCE.kstat_read(localCtlRef, ksp, null)) {
+                if (LibKstat.EAGAIN != Native.getLastError() || 5 <= ++retry) {
+                    if (Logger.isDebugEnabled()) {
+                        Logger.debug(
+                                false,
+                                "Health",
+                                "Failed to read kstat {}:{}:{}",
+                                Native.toString(ksp.ks_module, Charset.US_ASCII),
+                                ksp.ks_instance,
+                                Native.toString(ksp.ks_name, Charset.US_ASCII));
+                    }
+                    return false;
+                }
+                ThreadKit.sleep(8 << retry);
+            }
+            return true;
+        }
+
+        /**
          * Convenience method for {@link LibKstat#kstat_chain_update}. Brings this kstat header chain in sync with that
          * of the kernel. This function compares the kernel's current kstat chain ID(KCID), which is incremented every
          * time the kstat chain changes, to this object's KCID.
@@ -467,11 +465,13 @@ public class KstatKit {
         }
 
         /**
-         * Release the lock on the chain.
+         * Reads the kernel chain generation without refreshing the chain a second time.
+         *
+         * @return the chain generation or {@code -1} if the initial refresh failed
          */
-        @Override
-        public void close() {
-            CHAIN.unlock();
+        @GuardedBy("CHAIN")
+        private int chainId() {
+            return initialUpdate < Normal._0 ? Normal.__1 : localCtlRef.getInt(Normal._0);
         }
 
     }

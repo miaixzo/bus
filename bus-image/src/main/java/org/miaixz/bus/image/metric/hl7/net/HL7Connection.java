@@ -60,20 +60,13 @@ public class HL7Connection implements Closeable {
     }
 
     /**
-     * Writes the message.
+     * Executes the close operation.
      *
-     * @param msg the msg.
      * @throws IOException if the operation cannot be completed.
      */
-    public void writeMessage(UnparsedHL7Message msg) throws IOException {
-        try {
-            mllpConnection.writeMessage(msg.data());
-            if (monitor != null)
-                monitor.onMessageSent(hl7Application, mllpConnection.getSocket(), msg, null);
-        } catch (IOException e) {
-            monitor.onMessageSent(hl7Application, mllpConnection.getSocket(), msg, e);
-            throw e;
-        }
+    @Override
+    public void close() throws IOException {
+        mllpConnection.close();
     }
 
     /**
@@ -96,13 +89,20 @@ public class HL7Connection implements Closeable {
     }
 
     /**
-     * Executes the close operation.
+     * Writes the message.
      *
+     * @param msg the msg.
      * @throws IOException if the operation cannot be completed.
      */
-    @Override
-    public void close() throws IOException {
-        mllpConnection.close();
+    public void writeMessage(UnparsedHL7Message msg) throws IOException {
+        try {
+            mllpConnection.writeMessage(msg.data());
+            if (monitor != null)
+                monitor.onMessageSent(hl7Application, mllpConnection.getSocket(), msg, null);
+        } catch (IOException e) {
+            monitor.onMessageSent(hl7Application, mllpConnection.getSocket(), msg, e);
+            throw e;
+        }
     }
 
 }

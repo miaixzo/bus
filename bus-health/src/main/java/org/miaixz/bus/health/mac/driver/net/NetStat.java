@@ -48,29 +48,6 @@ public class NetStat {
     private static final int IFMIBDATA_SIZE = 180;
 
     /**
-     * Queries the link media status, where the interface supports it.
-     *
-     * @param name the interface name
-     * @return the media status flags, or {@code -1} when unknown
-     */
-    public static int queryMediaStatus(String name) {
-        int fd = SystemB.INSTANCE.socket(Normal._2, Normal._2, Normal._0);
-        if (fd < Normal._0) {
-            return -1;
-        }
-        try (Memory request = new Memory(Normal._44)) {
-            request.clear();
-            byte[] asciiName = name.getBytes(Charset.US_ASCII);
-            request.write(Normal._0, asciiName, Normal._0, Math.min(asciiName.length, Normal._15));
-            // SIOCGIFMEDIA uses a packed ifmediareq whose status field starts at byte 24.
-            return SystemB.INSTANCE.ioctl(fd, new NativeLong(0xc02c6938L), request) < Normal._0 ? -1
-                    : request.getInt(Normal._24);
-        } finally {
-            SystemB.INSTANCE.close(fd);
-        }
-    }
-
-    /**
      * Constructs a new {@code NetStat} instance.
      */
     public NetStat() {
@@ -103,6 +80,29 @@ public class NetStat {
             }
         }
         return data;
+    }
+
+    /**
+     * Queries the link media status, where the interface supports it.
+     *
+     * @param name the interface name
+     * @return the media status flags, or {@code -1} when unknown
+     */
+    public static int queryMediaStatus(String name) {
+        int fd = SystemB.INSTANCE.socket(Normal._2, Normal._2, Normal._0);
+        if (fd < Normal._0) {
+            return -1;
+        }
+        try (Memory request = new Memory(Normal._44)) {
+            request.clear();
+            byte[] asciiName = name.getBytes(Charset.US_ASCII);
+            request.write(Normal._0, asciiName, Normal._0, Math.min(asciiName.length, Normal._15));
+            // SIOCGIFMEDIA uses a packed ifmediareq whose status field starts at byte 24.
+            return SystemB.INSTANCE.ioctl(fd, new NativeLong(0xc02c6938L), request) < Normal._0 ? -1
+                    : request.getInt(Normal._24);
+        } finally {
+            SystemB.INSTANCE.close(fd);
+        }
     }
 
     /**
@@ -249,12 +249,12 @@ public class NetStat {
         }
 
         /**
-         * Gets the interface type.
+         * Gets the number of collisions.
          *
-         * @return The interface type.
+         * @return The number of collisions.
          */
-        public int getIfType() {
-            return ifType;
+        public long getCollisions() {
+            return collisions;
         }
 
         /**
@@ -267,12 +267,39 @@ public class NetStat {
         }
 
         /**
-         * Gets the number of outgoing packets.
+         * Gets the number of incoming bytes.
          *
-         * @return The number of outgoing packets.
+         * @return The number of incoming bytes.
          */
-        public long getOPackets() {
-            return oPackets;
+        public long getIBytes() {
+            return iBytes;
+        }
+
+        /**
+         * Gets the number of incoming packet drops.
+         *
+         * @return The number of incoming packet drops.
+         */
+        public long getIDrops() {
+            return iDrops;
+        }
+
+        /**
+         * Gets the number of incoming errors.
+         *
+         * @return The number of incoming errors.
+         */
+        public long getIErrors() {
+            return iErrors;
+        }
+
+        /**
+         * Gets the interface type.
+         *
+         * @return The interface type.
+         */
+        public int getIfType() {
+            return ifType;
         }
 
         /**
@@ -294,15 +321,6 @@ public class NetStat {
         }
 
         /**
-         * Gets the number of incoming bytes.
-         *
-         * @return The number of incoming bytes.
-         */
-        public long getIBytes() {
-            return iBytes;
-        }
-
-        /**
          * Gets the number of outgoing errors.
          *
          * @return The number of outgoing errors.
@@ -312,30 +330,12 @@ public class NetStat {
         }
 
         /**
-         * Gets the number of incoming errors.
+         * Gets the number of outgoing packets.
          *
-         * @return The number of incoming errors.
+         * @return The number of outgoing packets.
          */
-        public long getIErrors() {
-            return iErrors;
-        }
-
-        /**
-         * Gets the number of collisions.
-         *
-         * @return The number of collisions.
-         */
-        public long getCollisions() {
-            return collisions;
-        }
-
-        /**
-         * Gets the number of incoming packet drops.
-         *
-         * @return The number of incoming packet drops.
-         */
-        public long getIDrops() {
-            return iDrops;
+        public long getOPackets() {
+            return oPackets;
         }
 
         /**

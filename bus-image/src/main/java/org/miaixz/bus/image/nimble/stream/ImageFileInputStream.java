@@ -67,12 +67,18 @@ public class ImageFileInputStream extends ImageInputStream implements ImageReade
     }
 
     /**
-     * Gets the path.
+     * Gets the image descriptor.
      *
-     * @return the path.
+     * @return the image descriptor.
      */
-    public Path getPath() {
-        return path;
+    @Override
+    public ImageDescriptor getImageDescriptor() {
+        try {
+            getMetadata();
+        } catch (IOException e) {
+            return null;
+        }
+        return metadata.getImageDescriptor();
     }
 
     /**
@@ -89,18 +95,12 @@ public class ImageFileInputStream extends ImageInputStream implements ImageReade
     }
 
     /**
-     * Gets the image descriptor.
+     * Gets the path.
      *
-     * @return the image descriptor.
+     * @return the path.
      */
-    @Override
-    public ImageDescriptor getImageDescriptor() {
-        try {
-            getMetadata();
-        } catch (IOException e) {
-            return null;
-        }
-        return metadata.getImageDescriptor();
+    public Path getPath() {
+        return path;
     }
 
 }

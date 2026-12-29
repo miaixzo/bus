@@ -68,6 +68,43 @@ public class JarClassLoader extends URLClassLoader {
     }
 
     /**
+     * Adds a URL to the classpath.
+     *
+     * @param url the URL to be added to the classpath.
+     */
+    @Override
+    public void addURL(final URL url) {
+        super.addURL(url);
+    }
+
+    /**
+     * Adds a JAR file or a directory of JAR files to this classloader's classpath.
+     *
+     * @param jarFileOrDir The JAR file or the directory containing JAR files.
+     * @return this {@code JarClassLoader} instance.
+     */
+    public JarClassLoader addJar(final File jarFileOrDir) {
+        // The loopJar method returns the file itself if it's a single JAR file.
+        final List<File> jars = loopJar(jarFileOrDir);
+        for (final File jar : jars) {
+            addURL(jar);
+        }
+        return this;
+    }
+
+    /**
+     * Adds a directory or a JAR file to the classpath. If it's a directory, it will be searched for class files. If
+     * it's a file, it must be a JAR.
+     *
+     * @param dir The directory or JAR file to add.
+     * @return this {@code JarClassLoader} instance.
+     */
+    public JarClassLoader addURL(final File dir) {
+        super.addURL(UrlKit.getURL(dir));
+        return this;
+    }
+
+    /**
      * Creates a {@link JarClassLoader} and loads all JAR files and classes from the specified directory.
      *
      * @param dir The directory containing JAR files or class files.
@@ -126,16 +163,6 @@ public class JarClassLoader extends URLClassLoader {
     }
 
     /**
-     * Recursively finds all JAR files in a given file or directory.
-     *
-     * @param file The file or directory to search.
-     * @return A list of JAR files.
-     */
-    private static List<File> loopJar(final File file) {
-        return FileKit.loopFiles(file, JarClassLoader::isJarFile);
-    }
-
-    /**
      * Checks if a file is a JAR file based on its extension.
      *
      * @param file The file to check.
@@ -146,40 +173,13 @@ public class JarClassLoader extends URLClassLoader {
     }
 
     /**
-     * Adds a JAR file or a directory of JAR files to this classloader's classpath.
+     * Recursively finds all JAR files in a given file or directory.
      *
-     * @param jarFileOrDir The JAR file or the directory containing JAR files.
-     * @return this {@code JarClassLoader} instance.
+     * @param file The file or directory to search.
+     * @return A list of JAR files.
      */
-    public JarClassLoader addJar(final File jarFileOrDir) {
-        // The loopJar method returns the file itself if it's a single JAR file.
-        final List<File> jars = loopJar(jarFileOrDir);
-        for (final File jar : jars) {
-            addURL(jar);
-        }
-        return this;
-    }
-
-    /**
-     * Adds a URL to the classpath.
-     *
-     * @param url the URL to be added to the classpath.
-     */
-    @Override
-    public void addURL(final URL url) {
-        super.addURL(url);
-    }
-
-    /**
-     * Adds a directory or a JAR file to the classpath. If it's a directory, it will be searched for class files. If
-     * it's a file, it must be a JAR.
-     *
-     * @param dir The directory or JAR file to add.
-     * @return this {@code JarClassLoader} instance.
-     */
-    public JarClassLoader addURL(final File dir) {
-        super.addURL(UrlKit.getURL(dir));
-        return this;
+    private static List<File> loopJar(final File file) {
+        return FileKit.loopFiles(file, JarClassLoader::isJarFile);
     }
 
 }

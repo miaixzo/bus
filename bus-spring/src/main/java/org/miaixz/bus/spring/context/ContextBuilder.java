@@ -55,12 +55,12 @@ public final class ContextBuilder {
     }
 
     /**
-     * Tests whether an execution context is currently installed.
+     * Captures the current immutable state for explicit propagation.
      *
-     * @return {@code true} when a lexical context scope is active
+     * @return current state
      */
-    public static boolean isPresent() {
-        return ContextCarrier.isPresent();
+    public static ContextState capture() {
+        return current();
     }
 
     /**
@@ -73,22 +73,28 @@ public final class ContextBuilder {
     }
 
     /**
-     * Captures the current immutable state for explicit propagation.
+     * Returns the normalized API-key value for the current execution.
+     * <p>
+     * The returned value is sensitive and must not be written to application logs.
      *
-     * @return current state
+     * @return API-key value, or {@code null} when unavailable
      */
-    public static ContextState capture() {
-        return current();
+    @Nullable
+    public static String getApiKey() {
+        return value(current().getApiKeyCredential());
     }
 
     /**
-     * Returns the correlation identifier associated with the current execution.
+     * Typed server attribute, never a client parameter.
      *
-     * @return current request identifier, or {@code null} when no identifier is available
+     * @param name value name
+     * @param type expected attribute type
+     * @param <T>  attribute type
+     * @return typed server attribute, never a client parameter
      */
-    @Nullable
-    public static String getRequestId() {
-        return current().getRequestId();
+    public static <T> T getAttribute(String name, Class<T> type) {
+        Object value = name == null ? null : request().attribute().apply(name);
+        return type.isInstance(value) ? type.cast(value) : null;
     }
 
     /**
@@ -102,28 +108,22 @@ public final class ContextBuilder {
     }
 
     /**
-     * Returns the authenticated subject in the current context.
+     * Named cookie or null if absent.
      *
-     * @return detached authenticated subject
-     * @throws AuthorizedException when the current execution has no authenticated subject
+     * @param name value name
+     * @return named cookie or null if absent
      */
-    public static Authorize requireAuthorize() {
-        Authorize authorize = getAuthorize();
-        if (authorize == null) {
-            throw new AuthorizedException("No authenticated subject is available in the current context");
-        }
-        return authorize;
+    public static String getCookie(String name) {
+        return name == null ? null : getCookies().get(name);
     }
 
     /**
-     * Returns the normalized tenant identifier of the authenticated subject.
+     * Immutable cookie values.
      *
-     * @return tenant identifier, or {@code null} when no authenticated tenant is available
+     * @return immutable cookie values
      */
-    @Nullable
-    public static String getTenantId() {
-        Authorize authorize = getAuthorize();
-        return authorize == null ? null : normalize(authorize.getX_tenant_id());
+    public static Map<String, String> getCookies() {
+        return businessFields(request().cookies());
     }
 
     /**
@@ -141,83 +141,23 @@ public final class ContextBuilder {
     }
 
     /**
-     * Returns the normalized Bearer-token value for the current execution.
-     * <p>
-     * The returned value is sensitive and must not be written to application logs.
+     * Mapped controller type or null before handler selection.
      *
-     * @return Bearer-token value, or {@code null} when unavailable
+     * @return mapped controller type or null before handler selection
      */
-    @Nullable
-    public static String getToken() {
-        return value(current().getTokenCredential());
+    public static Class<?> getHandlerType() {
+        return request().handler().get();
     }
 
     /**
-     * Returns the normalized Bearer-token value for the current execution.
+     * First header value or null if absent.
      *
-     * @return non-blank Bearer-token value
-     * @throws TokenException when no Bearer token is available
+     * @param name value name
+     * @return first header value or null if absent
      */
-    public static String requireToken() {
-        String token = getToken();
-        if (token == null) {
-            throw new TokenException("No Bearer token is available in the current context");
-        }
-        return token;
-    }
-
-    /**
-     * Returns the normalized API-key value for the current execution.
-     * <p>
-     * The returned value is sensitive and must not be written to application logs.
-     *
-     * @return API-key value, or {@code null} when unavailable
-     */
-    @Nullable
-    public static String getApiKey() {
-        return value(current().getApiKeyCredential());
-    }
-
-    /**
-     * Returns the normalized API-key value for the current execution.
-     *
-     * @return non-blank API-key value
-     * @throws AuthorizedException when no API key is available
-     */
-    public static String requireApiKey() {
-        String apiKey = getApiKey();
-        if (apiKey == null) {
-            throw new AuthorizedException("No API key is available in the current context");
-        }
-        return apiKey;
-    }
-
-    /**
-     * Reads the current HTTP view without attaching it to transferable execution state.
-     *
-     * @return request values or the empty view
-     */
-    private static Request request() {
-        var lookup = ContextCarrier.request();
-        return lookup == null ? Request.EMPTY : lookup.get();
-    }
-
-    /**
-     * HTTP request method or null outside a request.
-     *
-     * @return HTTP request method or null outside a request
-     */
-    public static String getMethod() {
-        return request().method();
-    }
-
-    /**
-     * Application-relative request path or null outside a request.
-     *
-     * @return application-relative request path or null outside a request
-     */
-    public static String getPath() {
-        return request().path();
+    public static String getHeader(String name) {
+        var values = getHeaderValues(name);
+        return values.isEmpty() ? null : values.getFirst();
     }
 
     /**
@@ -239,92 +179,6 @@ public final class ContextBuilder {
     public static List<String> getHeaderValues(String name) {
         var values = name == null ? null : request().headers().get(name);
         return values == null ? List.of() : values;
-    }
-
-    /**
-     * First header value or null if absent.
-     *
-     * @param name value name
-     * @return first header value or null if absent
-     */
-    public static String getHeader(String name) {
-        var values = getHeaderValues(name);
-        return values.isEmpty() ? null : values.getFirst();
-    }
-
-    /**
-     * First value of each request parameter.
-     *
-     * @return first value of each request parameter
-     */
-    public static Map<String, String> getParameters() {
-        var request = request();
-        var result = new LinkedHashMap<>(businessFields(request.first(request.parameters())));
-        result.putAll(AccessClaims.project(getAuthorize()));
-        return Collections.unmodifiableMap(result);
-    }
-
-    /**
-     * All parameter values in received order or an empty list.
-     *
-     * @param name value name
-     * @return all parameter values in received order or an empty list
-     */
-    public static List<String> getParameterValues(String name) {
-        if (AccessClaims.canonical(name) != null) {
-            String value = claim(name);
-            return value == null ? List.of() : List.of(value);
-        }
-        return name == null ? List.of() : request().parameters().getOrDefault(name, List.of());
-    }
-
-    /**
-     * First parameter value or null if absent.
-     *
-     * @param name value name
-     * @return first parameter value or null if absent
-     */
-    public static String getParameter(String name) {
-        var values = getParameterValues(name);
-        return values.isEmpty() ? null : values.getFirst();
-    }
-
-    /**
-     * Immutable cookie values.
-     *
-     * @return immutable cookie values
-     */
-    public static Map<String, String> getCookies() {
-        return businessFields(request().cookies());
-    }
-
-    /**
-     * Named cookie or null if absent.
-     *
-     * @param name value name
-     * @return named cookie or null if absent
-     */
-    public static String getCookie(String name) {
-        return name == null ? null : getCookies().get(name);
-    }
-
-    /**
-     * Immutable path variable values.
-     *
-     * @return immutable path variable values
-     */
-    public static Map<String, String> getPathVariables() {
-        return businessFields(request().variables().get());
-    }
-
-    /**
-     * Named path variable or null if absent.
-     *
-     * @param name value name
-     * @return named path variable or null if absent
-     */
-    public static String getPathVariable(String name) {
-        return name == null ? null : getPathVariables().get(name);
     }
 
     /**
@@ -362,6 +216,27 @@ public final class ContextBuilder {
     }
 
     /**
+     * Converted JSON member or null for an invalid value.
+     *
+     * @param name value name
+     * @param type target type
+     * @param <T>  result type
+     * @return converted JSON member or null for an invalid value
+     */
+    public static <T> T getJsonValue(String name, Class<T> type) {
+        return convert(getJsonValue(name), type);
+    }
+
+    /**
+     * HTTP request method or null outside a request.
+     *
+     * @return HTTP request method or null outside a request
+     */
+    public static String getMethod() {
+        return request().method();
+    }
+
+    /**
      * Text part or null for a file or missing part.
      *
      * @param name value name
@@ -375,25 +250,101 @@ public final class ContextBuilder {
     }
 
     /**
-     * Mapped controller type or null before handler selection.
+     * First parameter value or null if absent.
      *
-     * @return mapped controller type or null before handler selection
+     * @param name value name
+     * @return first parameter value or null if absent
      */
-    public static Class<?> getHandlerType() {
-        return request().handler().get();
+    public static String getParameter(String name) {
+        var values = getParameterValues(name);
+        return values.isEmpty() ? null : values.getFirst();
     }
 
     /**
-     * Typed server attribute, never a client parameter.
+     * First value of each request parameter.
+     *
+     * @return first value of each request parameter
+     */
+    public static Map<String, String> getParameters() {
+        var request = request();
+        var result = new LinkedHashMap<>(businessFields(request.first(request.parameters())));
+        result.putAll(AccessClaims.project(getAuthorize()));
+        return Collections.unmodifiableMap(result);
+    }
+
+    /**
+     * All parameter values in received order or an empty list.
      *
      * @param name value name
-     * @param type expected attribute type
-     * @param <T>  attribute type
-     * @return typed server attribute, never a client parameter
+     * @return all parameter values in received order or an empty list
      */
-    public static <T> T getAttribute(String name, Class<T> type) {
-        Object value = name == null ? null : request().attribute().apply(name);
-        return type.isInstance(value) ? type.cast(value) : null;
+    public static List<String> getParameterValues(String name) {
+        if (AccessClaims.canonical(name) != null) {
+            String value = claim(name);
+            return value == null ? List.of() : List.of(value);
+        }
+        return name == null ? List.of() : request().parameters().getOrDefault(name, List.of());
+    }
+
+    /**
+     * Application-relative request path or null outside a request.
+     *
+     * @return application-relative request path or null outside a request
+     */
+    public static String getPath() {
+        return request().path();
+    }
+
+    /**
+     * Named path variable or null if absent.
+     *
+     * @param name value name
+     * @return named path variable or null if absent
+     */
+    public static String getPathVariable(String name) {
+        return name == null ? null : getPathVariables().get(name);
+    }
+
+    /**
+     * Immutable path variable values.
+     *
+     * @return immutable path variable values
+     */
+    public static Map<String, String> getPathVariables() {
+        return businessFields(request().variables().get());
+    }
+
+    /**
+     * Returns the correlation identifier associated with the current execution.
+     *
+     * @return current request identifier, or {@code null} when no identifier is available
+     */
+    @Nullable
+    public static String getRequestId() {
+        return current().getRequestId();
+    }
+
+    /**
+     * Returns the normalized tenant identifier of the authenticated subject.
+     *
+     * @return tenant identifier, or {@code null} when no authenticated tenant is available
+     */
+    @Nullable
+    public static String getTenantId() {
+        Authorize authorize = getAuthorize();
+        return authorize == null ? null : normalize(authorize.getX_tenant_id());
+    }
+
+    /**
+     * Returns the normalized Bearer-token value for the current execution.
+     * <p>
+     * The returned value is sensitive and must not be written to application logs.
+     *
+     * @return Bearer-token value, or {@code null} when unavailable
+     */
+    @Nullable
+    public static String getToken() {
+        return value(current().getTokenCredential());
     }
 
     /**
@@ -436,18 +387,6 @@ public final class ContextBuilder {
     }
 
     /**
-     * Converted JSON member or null for an invalid value.
-     *
-     * @param name value name
-     * @param type target type
-     * @param <T>  result type
-     * @return converted JSON member or null for an invalid value
-     */
-    public static <T> T getJsonValue(String name, Class<T> type) {
-        return convert(getJsonValue(name), type);
-    }
-
-    /**
      * Converted request value or null for an invalid value.
      *
      * @param name value name
@@ -460,45 +399,54 @@ public final class ContextBuilder {
     }
 
     /**
-     * Converts scalar and structured text with the shared Bus converters.
+     * Tests whether an execution context is currently installed.
      *
-     * @param text input text
-     * @param type target type
-     * @param <T>  result type
-     * @return converted value or null
+     * @return {@code true} when a lexical context scope is active
      */
-    private static <T> T convert(String text, Class<T> type) {
-        if (StringKit.isEmpty(text)) {
-            return null;
-        }
-        try {
-            if (type == String.class) {
-                return type.cast(text);
-            }
-            return JsonKit.isJson(text) ? JsonKit.toPojo(text, type) : Convert.convert(type, text);
-        } catch (RuntimeException invalid) {
-            return null;
-        }
+    public static boolean isPresent() {
+        return ContextCarrier.isPresent();
     }
 
     /**
-     * Extracts and normalizes the secret value from a credential.
+     * Returns the normalized API-key value for the current execution.
      *
-     * @param credential credential to inspect
-     * @return normalized credential value, or {@code null} when absent or blank
+     * @return non-blank API-key value
+     * @throws AuthorizedException when no API key is available
      */
-    private static String value(Http.Auth.Credential credential) {
-        return credential == null ? null : normalize(credential.value());
+    public static String requireApiKey() {
+        String apiKey = getApiKey();
+        if (apiKey == null) {
+            throw new AuthorizedException("No API key is available in the current context");
+        }
+        return apiKey;
     }
 
     /**
-     * Trims a text value and converts blank text to {@code null}.
+     * Returns the authenticated subject in the current context.
      *
-     * @param value value to normalize
-     * @return normalized value, or {@code null} when absent or blank
+     * @return detached authenticated subject
+     * @throws AuthorizedException when the current execution has no authenticated subject
      */
-    private static String normalize(String value) {
-        return StringKit.isBlank(value) ? null : value.trim();
+    public static Authorize requireAuthorize() {
+        Authorize authorize = getAuthorize();
+        if (authorize == null) {
+            throw new AuthorizedException("No authenticated subject is available in the current context");
+        }
+        return authorize;
+    }
+
+    /**
+     * Returns the normalized Bearer-token value for the current execution.
+     *
+     * @return non-blank Bearer-token value
+     * @throws TokenException when no Bearer token is available
+     */
+    public static String requireToken() {
+        String token = getToken();
+        if (token == null) {
+            throw new TokenException("No Bearer token is available in the current context");
+        }
+        return token;
     }
 
     /**
@@ -525,6 +473,58 @@ public final class ContextBuilder {
      */
     private static String claim(String name) {
         return AccessClaims.project(getAuthorize()).get(AccessClaims.canonical(name));
+    }
+
+    /**
+     * Converts scalar and structured text with the shared Bus converters.
+     *
+     * @param text input text
+     * @param type target type
+     * @param <T>  result type
+     * @return converted value or null
+     */
+    private static <T> T convert(String text, Class<T> type) {
+        if (StringKit.isEmpty(text)) {
+            return null;
+        }
+        try {
+            if (type == String.class) {
+                return type.cast(text);
+            }
+            return JsonKit.isJson(text) ? JsonKit.toPojo(text, type) : Convert.convert(type, text);
+        } catch (RuntimeException invalid) {
+            return null;
+        }
+    }
+
+    /**
+     * Trims a text value and converts blank text to {@code null}.
+     *
+     * @param value value to normalize
+     * @return normalized value, or {@code null} when absent or blank
+     */
+    private static String normalize(String value) {
+        return StringKit.isBlank(value) ? null : value.trim();
+    }
+
+    /**
+     * Reads the current HTTP view without attaching it to transferable execution state.
+     *
+     * @return request values or the empty view
+     */
+    private static Request request() {
+        var lookup = ContextCarrier.request();
+        return lookup == null ? Request.EMPTY : lookup.get();
+    }
+
+    /**
+     * Extracts and normalizes the secret value from a credential.
+     *
+     * @param credential credential to inspect
+     * @return normalized credential value, or {@code null} when absent or blank
+     */
+    private static String value(Http.Auth.Credential credential) {
+        return credential == null ? null : normalize(credential.value());
     }
 
 }

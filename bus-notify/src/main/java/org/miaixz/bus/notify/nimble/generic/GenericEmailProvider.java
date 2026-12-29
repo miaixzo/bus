@@ -147,48 +147,6 @@ public class GenericEmailProvider extends AbstractProvider<GenericNotice, Contex
     }
 
     /**
-     * Converts an array of string email addresses into a list of {@link InternetAddress} objects. Each string address
-     * can be a single address or multiple addresses merged into one string.
-     *
-     * @param address An array of address strings.
-     * @param charset The character set for encoding (mainly for Chinese usernames).
-     * @return An array of {@link InternetAddress} objects.
-     */
-    private InternetAddress[] getAddress(String[] address, Charset charset) {
-        final List<InternetAddress> resultList = new ArrayList<>(address.length);
-        InternetAddress[] addrs;
-        for (int i = 0; i < address.length; i++) {
-            addrs = getAddress(address[i], charset);
-            if (ArrayKit.isNotEmpty(addrs)) {
-                for (int j = 0; j < addrs.length; j++) {
-                    resultList.add(addrs[j]);
-                }
-            }
-        }
-        return resultList.toArray(new InternetAddress[resultList.size()]);
-    }
-
-    /**
-     * Parses the first address from an address string.
-     *
-     * @param address The address string.
-     * @param charset The character set for encoding.
-     * @return The first {@link InternetAddress} object.
-     * @throws InternalException if there is an error parsing the address.
-     */
-    private InternetAddress getFirstAddress(String address, Charset charset) {
-        final InternetAddress[] internetAddresses = getAddress(address, charset);
-        if (ArrayKit.isEmpty(internetAddresses)) {
-            try {
-                return new InternetAddress(address);
-            } catch (AddressException e) {
-                throw new InternalException(e);
-            }
-        }
-        return internetAddresses[0];
-    }
-
-    /**
      * Builds a {@link MimeMessage} from the given {@link GenericNotice}.
      *
      * @param entity The {@link GenericNotice} containing email details.
@@ -267,6 +225,48 @@ public class GenericEmailProvider extends AbstractProvider<GenericNotice, Contex
                     getAddress(StringKit.splitToArray(entity.getBccs(), Symbol.COMMA), charset));
         }
         return msg;
+    }
+
+    /**
+     * Converts an array of string email addresses into a list of {@link InternetAddress} objects. Each string address
+     * can be a single address or multiple addresses merged into one string.
+     *
+     * @param address An array of address strings.
+     * @param charset The character set for encoding (mainly for Chinese usernames).
+     * @return An array of {@link InternetAddress} objects.
+     */
+    private InternetAddress[] getAddress(String[] address, Charset charset) {
+        final List<InternetAddress> resultList = new ArrayList<>(address.length);
+        InternetAddress[] addrs;
+        for (int i = 0; i < address.length; i++) {
+            addrs = getAddress(address[i], charset);
+            if (ArrayKit.isNotEmpty(addrs)) {
+                for (int j = 0; j < addrs.length; j++) {
+                    resultList.add(addrs[j]);
+                }
+            }
+        }
+        return resultList.toArray(new InternetAddress[resultList.size()]);
+    }
+
+    /**
+     * Parses the first address from an address string.
+     *
+     * @param address The address string.
+     * @param charset The character set for encoding.
+     * @return The first {@link InternetAddress} object.
+     * @throws InternalException if there is an error parsing the address.
+     */
+    private InternetAddress getFirstAddress(String address, Charset charset) {
+        final InternetAddress[] internetAddresses = getAddress(address, charset);
+        if (ArrayKit.isEmpty(internetAddresses)) {
+            try {
+                return new InternetAddress(address);
+            } catch (AddressException e) {
+                throw new InternalException(e);
+            }
+        }
+        return internetAddresses[0];
     }
 
     /**

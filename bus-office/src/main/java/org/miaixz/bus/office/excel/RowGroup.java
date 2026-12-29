@@ -64,76 +64,6 @@ public class RowGroup implements Serializable {
     }
 
     /**
-     * Creates a group.
-     *
-     * @param name The group name.
-     * @return RowGroup
-     */
-    public static RowGroup of(final String name) {
-        return new RowGroup(name);
-    }
-
-    /**
-     * Gets the group name.
-     *
-     * @return The group name.
-     */
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the group name.
-     *
-     * @param name The group name.
-     * @return this
-     */
-    public RowGroup setName(final String name) {
-        this.name = name;
-        return this;
-    }
-
-    /**
-     * Gets the style.
-     *
-     * @return The style.
-     */
-    public CellStyle getStyle() {
-        return style;
-    }
-
-    /**
-     * Sets the style.
-     *
-     * @param style The style.
-     * @return this
-     */
-    public RowGroup setStyle(final CellStyle style) {
-        this.style = style;
-        return this;
-    }
-
-    /**
-     * Gets the child groups.
-     *
-     * @return The child groups.
-     */
-    public List<RowGroup> getChildren() {
-        return children;
-    }
-
-    /**
-     * Sets the child groups.
-     *
-     * @param children The child groups.
-     * @return this
-     */
-    public RowGroup setChildren(final List<RowGroup> children) {
-        this.children = children;
-        return this;
-    }
-
-    /**
      * Adds a child group with the specified name, which is a leaf group.
      *
      * @param name The name of the child group.
@@ -156,6 +86,46 @@ public class RowGroup implements Serializable {
         }
         this.children.add(child);
         return this;
+    }
+
+    /**
+     * Gets the maximum number of rows occupied by child groups.
+     *
+     * @return The maximum number of rows occupied by child groups.
+     */
+    public int childrenMaxRowCount() {
+        int maxRowCount = 0;
+        if (null != this.children) {
+            maxRowCount = this.children.stream().mapToInt(RowGroup::maxRowCount).max().orElse(0);
+        }
+        return maxRowCount;
+    }
+
+    /**
+     * Gets the child groups.
+     *
+     * @return The child groups.
+     */
+    public List<RowGroup> getChildren() {
+        return children;
+    }
+
+    /**
+     * Gets the group name.
+     *
+     * @return The group name.
+     */
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Gets the style.
+     *
+     * @return The style.
+     */
+    public CellStyle getStyle() {
+        return style;
     }
 
     /**
@@ -191,16 +161,46 @@ public class RowGroup implements Serializable {
     }
 
     /**
-     * Gets the maximum number of rows occupied by child groups.
+     * Creates a group.
      *
-     * @return The maximum number of rows occupied by child groups.
+     * @param name The group name.
+     * @return RowGroup
      */
-    public int childrenMaxRowCount() {
-        int maxRowCount = 0;
-        if (null != this.children) {
-            maxRowCount = this.children.stream().mapToInt(RowGroup::maxRowCount).max().orElse(0);
-        }
-        return maxRowCount;
+    public static RowGroup of(final String name) {
+        return new RowGroup(name);
+    }
+
+    /**
+     * Sets the child groups.
+     *
+     * @param children The child groups.
+     * @return this
+     */
+    public RowGroup setChildren(final List<RowGroup> children) {
+        this.children = children;
+        return this;
+    }
+
+    /**
+     * Sets the group name.
+     *
+     * @param name The group name.
+     * @return this
+     */
+    public RowGroup setName(final String name) {
+        this.name = name;
+        return this;
+    }
+
+    /**
+     * Sets the style.
+     *
+     * @param style The style.
+     * @return this
+     */
+    public RowGroup setStyle(final CellStyle style) {
+        this.style = style;
+        return this;
     }
 
 }

@@ -64,12 +64,15 @@ public class IdGroup {
     }
 
     /**
-     * Checks if the current process has elevated privileges, such as sudo or Administrator.
+     * Retrieves the group name associated with the given group ID.
      *
-     * @return {@code true} if the current process has elevated privileges, {@code false} otherwise.
+     * @param groupId The group ID.
+     * @return The group name corresponding to the group ID, or {@link Normal#UNKNOWN} if not found.
      */
-    public static boolean isElevated() {
-        return ELEVATED;
+    public static String getGroupName(String groupId) {
+        // If the value is in the cached /etc/group, return it; otherwise, execute getent group gid.
+        String name = GROUPS_ID_MAP.get().get(groupId);
+        return name == null ? getentGroup(groupId) : name;
     }
 
     /**
@@ -85,73 +88,12 @@ public class IdGroup {
     }
 
     /**
-     * Retrieves the group name associated with the given group ID.
+     * Checks if the current process has elevated privileges, such as sudo or Administrator.
      *
-     * @param groupId The group ID.
-     * @return The group name corresponding to the group ID, or {@link Normal#UNKNOWN} if not found.
+     * @return {@code true} if the current process has elevated privileges, {@code false} otherwise.
      */
-    public static String getGroupName(String groupId) {
-        // If the value is in the cached /etc/group, return it; otherwise, execute getent group gid.
-        String name = GROUPS_ID_MAP.get().get(groupId);
-        return name == null ? getentGroup(groupId) : name;
-    }
-
-    /**
-     * Retrieves a map of user IDs to usernames.
-     *
-     * @return A map of user IDs to usernames parsed from the {@code /etc/passwd} file.
-     */
-    private static Map<String, String> getUserMap() {
-        return parsePasswd(Builder.readFile("/etc/passwd"));
-    }
-
-    /**
-     * Retrieves the username for a given user ID using the {@code getent passwd} command.
-     *
-     * @param userId The user ID.
-     * @return The username, or {@link Normal#UNKNOWN} if it cannot be retrieved.
-     */
-    private static String getentPasswd(String userId) {
-        if (Platform.isAIX()) {
-            return Normal.UNKNOWN;
-        }
-        Map<String, String> newUsers = parsePasswd(Executor.runNative("getent passwd " + userId));
-        // Add new users to the user map for subsequent queries
-        Map<String, String> users = USERS_ID_MAP.get();
-        users.putAll(newUsers);
-        String name = newUsers.getOrDefault(userId, Normal.UNKNOWN);
-        String cached = users.putIfAbsent(userId, name);
-        return cached == null ? name : cached;
-    }
-
-    /**
-     * Parses the content of a passwd file to generate a map of user IDs to usernames.
-     *
-     * @param passwd A list of lines from the passwd file content.
-     * @return A map of user IDs to usernames.
-     */
-    private static Map<String, String> parsePasswd(List<String> passwd) {
-        Map<String, String> userMap = new ConcurrentHashMap<>();
-        // See man 5 passwd for field information
-        for (String entry : passwd) {
-            String[] split = entry.split(Symbol.COLON);
-            if (split.length > 2) {
-                String userName = split[0];
-                String uid = split[2];
-                // Allow multiple entries for the same user ID, use the first one
-                userMap.putIfAbsent(uid, userName);
-            }
-        }
-        return userMap;
-    }
-
-    /**
-     * Retrieves a map of group IDs to group names.
-     *
-     * @return A map of group IDs to group names parsed from the {@code /etc/group} file.
-     */
-    private static Map<String, String> getGroupMap() {
-        return parseGroup(Builder.readFile("/etc/group"));
+    public static boolean isElevated() {
+        return ELEVATED;
     }
 
     /**
@@ -174,6 +116,43 @@ public class IdGroup {
     }
 
     /**
+     * Retrieves the username for a given user ID using the {@code getent passwd} command.
+     *
+     * @param userId The user ID.
+     * @return The username, or {@link Normal#UNKNOWN} if it cannot be retrieved.
+     */
+    private static String getentPasswd(String userId) {
+        if (Platform.isAIX()) {
+            return Normal.UNKNOWN;
+        }
+        Map<String, String> newUsers = parsePasswd(Executor.runNative("getent passwd " + userId));
+        // Add new users to the user map for subsequent queries
+        Map<String, String> users = USERS_ID_MAP.get();
+        users.putAll(newUsers);
+        String name = newUsers.getOrDefault(userId, Normal.UNKNOWN);
+        String cached = users.putIfAbsent(userId, name);
+        return cached == null ? name : cached;
+    }
+
+    /**
+     * Retrieves a map of group IDs to group names.
+     *
+     * @return A map of group IDs to group names parsed from the {@code /etc/group} file.
+     */
+    private static Map<String, String> getGroupMap() {
+        return parseGroup(Builder.readFile("/etc/group"));
+    }
+
+    /**
+     * Retrieves a map of user IDs to usernames.
+     *
+     * @return A map of user IDs to usernames parsed from the {@code /etc/passwd} file.
+     */
+    private static Map<String, String> getUserMap() {
+        return parsePasswd(Builder.readFile("/etc/passwd"));
+    }
+
+    /**
      * Parses the content of a group file to generate a map of group IDs to group names.
      *
      * @param group A list of lines from the group file content.
@@ -191,6 +170,27 @@ public class IdGroup {
             }
         }
         return groupMap;
+    }
+
+    /**
+     * Parses the content of a passwd file to generate a map of user IDs to usernames.
+     *
+     * @param passwd A list of lines from the passwd file content.
+     * @return A map of user IDs to usernames.
+     */
+    private static Map<String, String> parsePasswd(List<String> passwd) {
+        Map<String, String> userMap = new ConcurrentHashMap<>();
+        // See man 5 passwd for field information
+        for (String entry : passwd) {
+            String[] split = entry.split(Symbol.COLON);
+            if (split.length > 2) {
+                String userName = split[0];
+                String uid = split[2];
+                // Allow multiple entries for the same user ID, use the first one
+                userMap.putIfAbsent(uid, userName);
+            }
+        }
+        return userMap;
     }
 
 }

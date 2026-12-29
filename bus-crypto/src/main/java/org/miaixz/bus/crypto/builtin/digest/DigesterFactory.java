@@ -56,60 +56,6 @@ public class DigesterFactory {
     }
 
     /**
-     * Creates a {@code DigesterFactory} that uses only JDK-provided algorithms.
-     *
-     * @param algorithm The algorithm name (e.g., "MD5", "SHA-256").
-     * @return A new {@code DigesterFactory} instance.
-     */
-    public static DigesterFactory ofJdk(final String algorithm) {
-        return of(Builder.createJdkMessageDigest(algorithm));
-    }
-
-    /**
-     * Creates a {@code DigesterFactory} that uses a provider found by {@link Holder}.
-     *
-     * @param algorithm The algorithm name (e.g., "MD5", "SHA-256").
-     * @return A new {@code DigesterFactory} instance.
-     */
-    public static DigesterFactory of(final String algorithm) {
-        return of(Builder.createMessageDigest(algorithm, null));
-    }
-
-    /**
-     * Creates a {@code DigesterFactory} with the given {@link MessageDigest} instance.
-     *
-     * @param messageDigest The {@link MessageDigest} instance, which can be created using
-     *                      {@link Builder#createMessageDigest(String, Provider)}.
-     * @return A new {@code DigesterFactory} instance.
-     */
-    public static DigesterFactory of(final MessageDigest messageDigest) {
-        return new DigesterFactory(messageDigest);
-    }
-
-    /**
-     * Checks if the given {@link MessageDigest} object supports cloning.
-     *
-     * @param messageDigest The {@link MessageDigest} to check.
-     * @return {@code true} if cloning is supported, {@code false} otherwise.
-     */
-    private static boolean checkCloneSupport(final MessageDigest messageDigest) {
-        try {
-            messageDigest.clone();
-            return true;
-        } catch (final CloneNotSupportedException e) {
-            Logger.warn(
-                    false,
-                    "Crypto",
-                    e,
-                    "Crypto operation failed: provider={}, recoverable={}, exception={}",
-                    "DigesterFactory",
-                    false,
-                    e.getClass().getSimpleName());
-            return false;
-        }
-    }
-
-    /**
      * Creates a new {@link Digester} instance. This method attempts to clone the prototype {@link MessageDigest} for
      * better performance.
      *
@@ -141,6 +87,60 @@ public class DigesterFactory {
             }
         }
         return Builder.createJdkMessageDigest(prototype.getAlgorithm());
+    }
+
+    /**
+     * Creates a {@code DigesterFactory} that uses a provider found by {@link Holder}.
+     *
+     * @param algorithm The algorithm name (e.g., "MD5", "SHA-256").
+     * @return A new {@code DigesterFactory} instance.
+     */
+    public static DigesterFactory of(final String algorithm) {
+        return of(Builder.createMessageDigest(algorithm, null));
+    }
+
+    /**
+     * Creates a {@code DigesterFactory} with the given {@link MessageDigest} instance.
+     *
+     * @param messageDigest The {@link MessageDigest} instance, which can be created using
+     *                      {@link Builder#createMessageDigest(String, Provider)}.
+     * @return A new {@code DigesterFactory} instance.
+     */
+    public static DigesterFactory of(final MessageDigest messageDigest) {
+        return new DigesterFactory(messageDigest);
+    }
+
+    /**
+     * Creates a {@code DigesterFactory} that uses only JDK-provided algorithms.
+     *
+     * @param algorithm The algorithm name (e.g., "MD5", "SHA-256").
+     * @return A new {@code DigesterFactory} instance.
+     */
+    public static DigesterFactory ofJdk(final String algorithm) {
+        return of(Builder.createJdkMessageDigest(algorithm));
+    }
+
+    /**
+     * Checks if the given {@link MessageDigest} object supports cloning.
+     *
+     * @param messageDigest The {@link MessageDigest} to check.
+     * @return {@code true} if cloning is supported, {@code false} otherwise.
+     */
+    private static boolean checkCloneSupport(final MessageDigest messageDigest) {
+        try {
+            messageDigest.clone();
+            return true;
+        } catch (final CloneNotSupportedException e) {
+            Logger.warn(
+                    false,
+                    "Crypto",
+                    e,
+                    "Crypto operation failed: provider={}, recoverable={}, exception={}",
+                    "DigesterFactory",
+                    false,
+                    e.getClass().getSimpleName());
+            return false;
+        }
     }
 
 }

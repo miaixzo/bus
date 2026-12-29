@@ -209,289 +209,38 @@ public class StoreSCU implements AutoCloseable {
     }
 
     /**
-     * Creates the default response handler for a C-STORE operation.
+     * Closes the DICOM association.
      *
-     * @param file the file being sent.
-     * @return the response handler.
+     * @throws IOException          if an I/O error occurs.
+     * @throws InterruptedException if the operation is interrupted.
      */
-    private DimseRSPHandler createDefaultRspHandler(File file) {
-        return new DimseRSPHandler(as.nextMessageID()) {
-
-            /**
-             * Handles a DIMSE response received from the peer.
-             *
-             * @param as   the association
-             * @param cmd  the attributes
-             * @param data the data set
-             */
-            @Override
-            public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
-                super.onDimseRSP(as, cmd, data);
-                onCStoreRSP(cmd, file);
-
-                ImageProgress progress = state.getProgress();
-                if (progress != null) {
-                    progress.setProcessedFile(file);
-                    progress.setAttributes(cmd);
+    @Override
+    public void close() throws IOException, InterruptedException {
+        try {
+            if (as != null) {
+                Logger.debug(
+                        true,
+                        "Image",
+                        "DICOM store association close started: associationReady={}",
+                        as.isReadyForDataTransfer());
+                if (as.isReadyForDataTransfer()) {
+                    as.release();
                 }
+                as.waitForSocketClose();
+                Logger.info(
+                        false,
+                        "Image",
+                        "DICOM store association closed: filesScanned={}, totalBytes={}",
+                        filesScanned,
+                        totalSize);
             }
-
-        };
-    }
-
-    /**
-     * Sets a custom factory for creating DIMSE response handlers.
-     *
-     * @param rspHandlerFactory The response handler factory.
-     */
-    public void setRspHandlerFactory(RSPHandlerFactory rspHandlerFactory) {
-        this.rspHandlerFactory = rspHandlerFactory == null ? this::createDefaultRspHandler : rspHandlerFactory;
-    }
-
-    /**
-     * Gets the A-ASSOCIATE-RQ message.
-     *
-     * @return The A-ASSOCIATE-RQ.
-     */
-    public AAssociateRQ getAAssociateRQ() {
-        return rq;
-    }
-
-    /**
-     * Gets the remote connection configuration.
-     *
-     * @return The remote connection.
-     */
-    public Connection getRemoteConnection() {
-        return remote;
-    }
-
-    /**
-     * Gets the attributes that will be merged with each object before sending.
-     *
-     * @return The attributes to merge.
-     */
-    public Attributes getAttributes() {
-        return attrs;
-    }
-
-    /**
-     * Sets the attributes to be merged with each object before sending.
-     *
-     * @param attrs The attributes to merge.
-     */
-    public void setAttributes(Attributes attrs) {
-        this.attrs = attrs;
-    }
-
-    /**
-     * Sets the temporary file used to store the list of files to send.
-     *
-     * @param tmpFile The temporary file.
-     */
-    public void setTmpFile(File tmpFile) {
-        this.tmpFile = tmpFile;
-        this.ownsTmpFile = false;
-    }
-
-    /**
-     * Sets the priority for the C-STORE operation.
-     *
-     * @param priority The priority value (0=Medium, 1=High, 2=Low).
-     */
-    public void setPriority(int priority) {
-        this.priority = priority;
-    }
-
-    /**
-     * Sets a suffix to be appended to SOP Instance UIDs when they are modified.
-     *
-     * @param uidSuffix The UID suffix.
-     */
-    public void setUIDSuffix(String uidSuffix) {
-        this.uidSuffix = uidSuffix;
-    }
-
-    /**
-     * Sets the prefix for the temporary file name.
-     *
-     * @param prefix The file prefix.
-     */
-    public void setTmpFilePrefix(String prefix) {
-        this.tmpPrefix = prefix == null ? DEFAULT_TMP_PREFIX : prefix;
-    }
-
-    /**
-     * Sets the suffix for the temporary file name.
-     *
-     * @param suffix The file suffix.
-     */
-    public void setTmpFileSuffix(String suffix) {
-        this.tmpSuffix = suffix;
-    }
-
-    /**
-     * Sets the directory for the temporary file.
-     *
-     * @param tmpDir The temporary directory.
-     */
-    public void setTmpFileDirectory(File tmpDir) {
-        if (tmpDir != null && !tmpDir.isDirectory()) {
-            throw new IllegalArgumentException("Not a directory: " + tmpDir);
-        }
-        this.tmpDir = tmpDir;
-    }
-
-    /**
-     * Enables or disables the SOP Class Relationship extended negotiation.
-     *
-     * @param enable {@code true} to enable, {@code false} to disable.
-     */
-    public void enableSOPClassRelationshipExtNeg(boolean enable) {
-        relExtNeg = enable;
-    }
-
-    /**
-     * Scans a list of file paths and prepares them for sending.
-     *
-     * @param fnames A list of file or directory paths.
-     * @throws IOException if an I/O error occurs creating the temporary file.
-     */
-    public void scanFiles(List<String> fnames) throws IOException {
-        this.scanFiles(fnames, true);
-    }
-
-    /**
-     * Scans a list of file paths and prepares them for sending.
-     *
-     * @param fnames   A list of file or directory paths.
-     * @param printout {@code true} to print progress to the console.
-     * @throws IOException if an I/O error occurs creating the temporary file.
-     */
-    public void scanFiles(List<String> fnames, boolean printout) throws IOException {
-        tmpFile = File.createTempFile(tmpPrefix, tmpSuffix, tmpDir);
-        ownsTmpFile = true;
-        try (BufferedWriter fileInfos = new BufferedWriter(
-                new OutputStreamWriter(new FileOutputStream(tmpFile), Charset.UTF_8))) {
-            for (String fname : fnames) {
-                scan(new File(fname), fileInfos, printout);
+        } finally {
+            if (ownsTmpFile && tmpFile != null) {
+                FileKit.remove(tmpFile);
             }
-        }
-    }
-
-    /**
-     * Recursively scans a file or directory, adding valid DICOM files to the list for sending.
-     *
-     * @param f         The file or directory to scan.
-     * @param fileInfos The writer for the temporary file list.
-     * @param printout  {@code true} to print progress to the console.
-     */
-    private void scan(File f, BufferedWriter fileInfos, boolean printout) {
-        if (f.isDirectory() && f.canRead()) {
-            String[] fileList = f.list();
-            if (fileList != null) {
-                for (String s : fileList) {
-                    scan(new File(f, s), fileInfos, printout);
-                }
+            if (ownedTmpDir != null) {
+                FileKit.remove(ownedTmpDir);
             }
-            return;
-        }
-
-        try (ImageInputStream in = new ImageInputStream(f)) {
-            in.setIncludeBulkData(ImageInputStream.IncludeBulkData.NO);
-            Attributes fmi = in.readFileMetaInformation();
-            long dsPos = in.getPosition();
-            if (fmi == null || !fmi.containsValue(Tag.TransferSyntaxUID)
-                    || !fmi.containsValue(Tag.MediaStorageSOPClassUID)
-                    || !fmi.containsValue(Tag.MediaStorageSOPInstanceUID)) {
-                Attributes ds = in.readDataset(Tag.SOPInstanceUID + 1);
-                fmi = ds.createFileMetaInformation(in.getTransferSyntax());
-            }
-            boolean b = addFile(fileInfos, f, dsPos, fmi);
-            Logger.debug(
-                    false,
-                    "Image",
-                    "DICOM send file scan finished: fileName={}, datasetPosition={}, accepted={}",
-                    f.getName(),
-                    dsPos,
-                    b);
-            if (b)
-                filesScanned++;
-            if (printout) {
-                System.out.print(b ? Symbol.C_DOT : 'I');
-            }
-        } catch (Exception e) {
-            Logger.error(
-                    false,
-                    "Image",
-                    e,
-                    "DICOM send file scan failed: fileName={}, exception={}",
-                    f == null ? null : f.getName(),
-                    e.getClass().getSimpleName());
-        }
-    }
-
-    /**
-     * Reads the list of files from the temporary file and sends them one by one over the active association.
-     *
-     * @throws IOException if an I/O error occurs.
-     */
-    public void sendFiles() throws IOException {
-        try (BufferedReader fileInfos = new BufferedReader(
-                new InputStreamReader(new FileInputStream(tmpFile), Charset.UTF_8))) {
-            Logger.info(
-                    true,
-                    "Image",
-                    "DICOM file send loop started: tempFile={}, filesScanned={}",
-                    tmpFile.getName(),
-                    filesScanned);
-            String line;
-            int sentCount = 0;
-            while (as.isReadyForDataTransfer() && (line = fileInfos.readLine()) != null) {
-                ImageProgress progress = state.getProgress();
-                if (progress != null && progress.isCancelled()) {
-                    Logger.info(false, "Image", "Aborting C-STORE: cancel by progress");
-                    as.abort();
-                    break;
-                }
-                String[] ss = StringKit.splitToArray(line, Symbol.HT);
-                try {
-                    send(new File(ss[4]), Long.parseLong(ss[3]), ss[1], ss[0], ss[2]);
-                    sentCount++;
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    Logger.warn(
-                            false,
-                            "Image",
-                            e,
-                            "DICOM send interrupted: fileName={}, sopInstanceUid={}",
-                            ss.length > 4 ? new File(ss[4]).getName() : null,
-                            ss.length > 0 ? ss[0] : null);
-                } catch (Exception e) {
-                    Logger.warn(
-                            false,
-                            "Image",
-                            e,
-                            "DICOM send failed: fileName={}, sopInstanceUid={}, exception={}",
-                            ss.length > 4 ? new File(ss[4]).getName() : null,
-                            ss.length > 0 ? ss[0] : null,
-                            e.getClass().getSimpleName());
-                }
-            }
-            try {
-                as.waitForOutstandingRSP();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                Logger.error(false, "Image", "Wait for outstanding RSP interrupted", e);
-            }
-            Logger.info(
-                    false,
-                    "Image",
-                    "DICOM file send loop finished: tempFile={}, sentCount={}, filesScanned={}, totalBytes={}",
-                    tmpFile.getName(),
-                    sentCount,
-                    filesScanned,
-                    totalSize);
         }
     }
 
@@ -561,6 +310,120 @@ public class StoreSCU implements AutoCloseable {
     }
 
     /**
+     * Enables or disables the SOP Class Relationship extended negotiation.
+     *
+     * @param enable {@code true} to enable, {@code false} to disable.
+     */
+    public void enableSOPClassRelationshipExtNeg(boolean enable) {
+        relExtNeg = enable;
+    }
+
+    /**
+     * Gets the A-ASSOCIATE-RQ message.
+     *
+     * @return The A-ASSOCIATE-RQ.
+     */
+    public AAssociateRQ getAAssociateRQ() {
+        return rq;
+    }
+
+    /**
+     * Gets the attributes that will be merged with each object before sending.
+     *
+     * @return The attributes to merge.
+     */
+    public Attributes getAttributes() {
+        return attrs;
+    }
+
+    /**
+     * Gets the total number of files scanned.
+     *
+     * @return The number of files scanned.
+     */
+    public int getFilesScanned() {
+        return filesScanned;
+    }
+
+    /**
+     * Gets the remote connection configuration.
+     *
+     * @return The remote connection.
+     */
+    public Connection getRemoteConnection() {
+        return remote;
+    }
+
+    /**
+     * Gets the current status of the C-STORE operation.
+     *
+     * @return The status.
+     */
+    public Status getState() {
+        return state;
+    }
+
+    /**
+     * Gets the total size in bytes of all successfully sent files.
+     *
+     * @return The total size.
+     */
+    public long getTotalSize() {
+        return totalSize;
+    }
+
+    /**
+     * Establishes a DICOM association with the remote AE.
+     *
+     * @throws IOException              if an I/O error occurs.
+     * @throws InterruptedException     if the connection is interrupted.
+     * @throws InternalException        if a configuration error occurs.
+     * @throws GeneralSecurityException if a security error occurs.
+     */
+    public void open() throws IOException, InterruptedException, InternalException, GeneralSecurityException {
+        Logger.info(
+                true,
+                "Image",
+                "DICOM store association open started: presentationContextCount={}",
+                rq.getNumberOfPresentationContexts());
+        as = ae.connect(remote, rq);
+        Logger.info(
+                false,
+                "Image",
+                "DICOM store association opened: associationReady={}, presentationContextCount={}",
+                as.isReadyForDataTransfer(),
+                rq.getNumberOfPresentationContexts());
+    }
+
+    /**
+     * Scans a list of file paths and prepares them for sending.
+     *
+     * @param fnames A list of file or directory paths.
+     * @throws IOException if an I/O error occurs creating the temporary file.
+     */
+    public void scanFiles(List<String> fnames) throws IOException {
+        this.scanFiles(fnames, true);
+    }
+
+    /**
+     * Scans a list of file paths and prepares them for sending.
+     *
+     * @param fnames   A list of file or directory paths.
+     * @param printout {@code true} to print progress to the console.
+     * @throws IOException if an I/O error occurs creating the temporary file.
+     */
+    public void scanFiles(List<String> fnames, boolean printout) throws IOException {
+        tmpFile = File.createTempFile(tmpPrefix, tmpSuffix, tmpDir);
+        ownsTmpFile = true;
+        try (BufferedWriter fileInfos = new BufferedWriter(
+                new OutputStreamWriter(new FileOutputStream(tmpFile), Charset.UTF_8))) {
+            for (String fname : fnames) {
+                scan(new File(fname), fileInfos, printout);
+            }
+        }
+    }
+
+    /**
      * Sends a single DICOM object. Unmodified binary datasets are streamed after skipping the complete configured File
      * Meta Information offset, including any additional skips required by the input stream.
      *
@@ -610,96 +473,174 @@ public class StoreSCU implements AutoCloseable {
     }
 
     /**
-     * Processes the and send.
+     * Reads the list of files from the temporary file and sends them one by one over the active association.
      *
-     * @param data   the data.
-     * @param cuid   the cuid.
-     * @param iuid   the iuid.
-     * @param syntax the syntax.
-     * @param f      the f.
-     * @throws IOException          if the operation cannot be completed.
-     * @throws InterruptedException if the operation cannot be completed.
+     * @throws IOException if an I/O error occurs.
      */
-    private void processAndSend(
-            Attributes data,
-            String cuid,
-            String iuid,
-            ImageAdapter.AdaptTransferSyntax syntax,
-            File f) throws IOException, InterruptedException {
-        EditorContext context = new EditorContext(syntax.getOriginal(), Node.buildLocalDicomNode(as),
-                Node.buildRemoteDicomNode(as));
-        if (dicomEditors != null && !dicomEditors.isEmpty()) {
-            dicomEditors.forEach(e -> e.apply(data, context));
-            iuid = data.getString(Tag.SOPInstanceUID);
-            cuid = data.getString(Tag.SOPClassUID);
-        }
-        if (attrs != null && Builder.updateAttributes(data, attrs, uidSuffix)) {
-            cuid = data.getString(Tag.SOPClassUID);
-            iuid = data.getString(Tag.SOPInstanceUID);
-        }
-
-        BytesWithImageDescriptor desc = ImageAdapter.imageTranscode(data, syntax, context);
-        DataWriter dataWriter = ImageAdapter.buildDataWriter(data, syntax, context.getEditable(), desc);
-        as.cstore(cuid, iuid, priority, dataWriter, syntax.getSuitable(), rspHandlerFactory.createDimseRSPHandler(f));
-    }
-
-    /**
-     * Closes the DICOM association.
-     *
-     * @throws IOException          if an I/O error occurs.
-     * @throws InterruptedException if the operation is interrupted.
-     */
-    @Override
-    public void close() throws IOException, InterruptedException {
-        try {
-            if (as != null) {
-                Logger.debug(
-                        true,
-                        "Image",
-                        "DICOM store association close started: associationReady={}",
-                        as.isReadyForDataTransfer());
-                if (as.isReadyForDataTransfer()) {
-                    as.release();
+    public void sendFiles() throws IOException {
+        try (BufferedReader fileInfos = new BufferedReader(
+                new InputStreamReader(new FileInputStream(tmpFile), Charset.UTF_8))) {
+            Logger.info(
+                    true,
+                    "Image",
+                    "DICOM file send loop started: tempFile={}, filesScanned={}",
+                    tmpFile.getName(),
+                    filesScanned);
+            String line;
+            int sentCount = 0;
+            while (as.isReadyForDataTransfer() && (line = fileInfos.readLine()) != null) {
+                ImageProgress progress = state.getProgress();
+                if (progress != null && progress.isCancelled()) {
+                    Logger.info(false, "Image", "Aborting C-STORE: cancel by progress");
+                    as.abort();
+                    break;
                 }
-                as.waitForSocketClose();
-                Logger.info(
-                        false,
-                        "Image",
-                        "DICOM store association closed: filesScanned={}, totalBytes={}",
-                        filesScanned,
-                        totalSize);
+                String[] ss = StringKit.splitToArray(line, Symbol.HT);
+                try {
+                    send(new File(ss[4]), Long.parseLong(ss[3]), ss[1], ss[0], ss[2]);
+                    sentCount++;
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    Logger.warn(
+                            false,
+                            "Image",
+                            e,
+                            "DICOM send interrupted: fileName={}, sopInstanceUid={}",
+                            ss.length > 4 ? new File(ss[4]).getName() : null,
+                            ss.length > 0 ? ss[0] : null);
+                } catch (Exception e) {
+                    Logger.warn(
+                            false,
+                            "Image",
+                            e,
+                            "DICOM send failed: fileName={}, sopInstanceUid={}, exception={}",
+                            ss.length > 4 ? new File(ss[4]).getName() : null,
+                            ss.length > 0 ? ss[0] : null,
+                            e.getClass().getSimpleName());
+                }
             }
-        } finally {
-            if (ownsTmpFile && tmpFile != null) {
-                FileKit.remove(tmpFile);
+            try {
+                as.waitForOutstandingRSP();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                Logger.error(false, "Image", "Wait for outstanding RSP interrupted", e);
             }
-            if (ownedTmpDir != null) {
-                FileKit.remove(ownedTmpDir);
-            }
+            Logger.info(
+                    false,
+                    "Image",
+                    "DICOM file send loop finished: tempFile={}, sentCount={}, filesScanned={}, totalBytes={}",
+                    tmpFile.getName(),
+                    sentCount,
+                    filesScanned,
+                    totalSize);
         }
     }
 
     /**
-     * Establishes a DICOM association with the remote AE.
+     * Sets the attributes to be merged with each object before sending.
      *
-     * @throws IOException              if an I/O error occurs.
-     * @throws InterruptedException     if the connection is interrupted.
-     * @throws InternalException        if a configuration error occurs.
-     * @throws GeneralSecurityException if a security error occurs.
+     * @param attrs The attributes to merge.
      */
-    public void open() throws IOException, InterruptedException, InternalException, GeneralSecurityException {
-        Logger.info(
-                true,
-                "Image",
-                "DICOM store association open started: presentationContextCount={}",
-                rq.getNumberOfPresentationContexts());
-        as = ae.connect(remote, rq);
-        Logger.info(
-                false,
-                "Image",
-                "DICOM store association opened: associationReady={}, presentationContextCount={}",
-                as.isReadyForDataTransfer(),
-                rq.getNumberOfPresentationContexts());
+    public void setAttributes(Attributes attrs) {
+        this.attrs = attrs;
+    }
+
+    /**
+     * Sets the priority for the C-STORE operation.
+     *
+     * @param priority The priority value (0=Medium, 1=High, 2=Low).
+     */
+    public void setPriority(int priority) {
+        this.priority = priority;
+    }
+
+    /**
+     * Sets a custom factory for creating DIMSE response handlers.
+     *
+     * @param rspHandlerFactory The response handler factory.
+     */
+    public void setRspHandlerFactory(RSPHandlerFactory rspHandlerFactory) {
+        this.rspHandlerFactory = rspHandlerFactory == null ? this::createDefaultRspHandler : rspHandlerFactory;
+    }
+
+    /**
+     * Sets the temporary file used to store the list of files to send.
+     *
+     * @param tmpFile The temporary file.
+     */
+    public void setTmpFile(File tmpFile) {
+        this.tmpFile = tmpFile;
+        this.ownsTmpFile = false;
+    }
+
+    /**
+     * Sets the directory for the temporary file.
+     *
+     * @param tmpDir The temporary directory.
+     */
+    public void setTmpFileDirectory(File tmpDir) {
+        if (tmpDir != null && !tmpDir.isDirectory()) {
+            throw new IllegalArgumentException("Not a directory: " + tmpDir);
+        }
+        this.tmpDir = tmpDir;
+    }
+
+    /**
+     * Sets the prefix for the temporary file name.
+     *
+     * @param prefix The file prefix.
+     */
+    public void setTmpFilePrefix(String prefix) {
+        this.tmpPrefix = prefix == null ? DEFAULT_TMP_PREFIX : prefix;
+    }
+
+    /**
+     * Sets the suffix for the temporary file name.
+     *
+     * @param suffix The file suffix.
+     */
+    public void setTmpFileSuffix(String suffix) {
+        this.tmpSuffix = suffix;
+    }
+
+    /**
+     * Sets a suffix to be appended to SOP Instance UIDs when they are modified.
+     *
+     * @param uidSuffix The UID suffix.
+     */
+    public void setUIDSuffix(String uidSuffix) {
+        this.uidSuffix = uidSuffix;
+    }
+
+    /**
+     * Creates the default response handler for a C-STORE operation.
+     *
+     * @param file the file being sent.
+     * @return the response handler.
+     */
+    private DimseRSPHandler createDefaultRspHandler(File file) {
+        return new DimseRSPHandler(as.nextMessageID()) {
+
+            /**
+             * Handles a DIMSE response received from the peer.
+             *
+             * @param as   the association
+             * @param cmd  the attributes
+             * @param data the data set
+             */
+            @Override
+            public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
+                super.onDimseRSP(as, cmd, data);
+                onCStoreRSP(cmd, file);
+
+                ImageProgress progress = state.getProgress();
+                if (progress != null) {
+                    progress.setProcessedFile(file);
+                    progress.setAttributes(cmd);
+                }
+            }
+
+        };
     }
 
     /**
@@ -747,30 +688,89 @@ public class StoreSCU implements AutoCloseable {
     }
 
     /**
-     * Gets the total number of files scanned.
+     * Processes the and send.
      *
-     * @return The number of files scanned.
+     * @param data   the data.
+     * @param cuid   the cuid.
+     * @param iuid   the iuid.
+     * @param syntax the syntax.
+     * @param f      the f.
+     * @throws IOException          if the operation cannot be completed.
+     * @throws InterruptedException if the operation cannot be completed.
      */
-    public int getFilesScanned() {
-        return filesScanned;
+    private void processAndSend(
+            Attributes data,
+            String cuid,
+            String iuid,
+            ImageAdapter.AdaptTransferSyntax syntax,
+            File f) throws IOException, InterruptedException {
+        EditorContext context = new EditorContext(syntax.getOriginal(), Node.buildLocalDicomNode(as),
+                Node.buildRemoteDicomNode(as));
+        if (dicomEditors != null && !dicomEditors.isEmpty()) {
+            dicomEditors.forEach(e -> e.apply(data, context));
+            iuid = data.getString(Tag.SOPInstanceUID);
+            cuid = data.getString(Tag.SOPClassUID);
+        }
+        if (attrs != null && Builder.updateAttributes(data, attrs, uidSuffix)) {
+            cuid = data.getString(Tag.SOPClassUID);
+            iuid = data.getString(Tag.SOPInstanceUID);
+        }
+
+        BytesWithImageDescriptor desc = ImageAdapter.imageTranscode(data, syntax, context);
+        DataWriter dataWriter = ImageAdapter.buildDataWriter(data, syntax, context.getEditable(), desc);
+        as.cstore(cuid, iuid, priority, dataWriter, syntax.getSuitable(), rspHandlerFactory.createDimseRSPHandler(f));
     }
 
     /**
-     * Gets the total size in bytes of all successfully sent files.
+     * Recursively scans a file or directory, adding valid DICOM files to the list for sending.
      *
-     * @return The total size.
+     * @param f         The file or directory to scan.
+     * @param fileInfos The writer for the temporary file list.
+     * @param printout  {@code true} to print progress to the console.
      */
-    public long getTotalSize() {
-        return totalSize;
-    }
+    private void scan(File f, BufferedWriter fileInfos, boolean printout) {
+        if (f.isDirectory() && f.canRead()) {
+            String[] fileList = f.list();
+            if (fileList != null) {
+                for (String s : fileList) {
+                    scan(new File(f, s), fileInfos, printout);
+                }
+            }
+            return;
+        }
 
-    /**
-     * Gets the current status of the C-STORE operation.
-     *
-     * @return The status.
-     */
-    public Status getState() {
-        return state;
+        try (ImageInputStream in = new ImageInputStream(f)) {
+            in.setIncludeBulkData(ImageInputStream.IncludeBulkData.NO);
+            Attributes fmi = in.readFileMetaInformation();
+            long dsPos = in.getPosition();
+            if (fmi == null || !fmi.containsValue(Tag.TransferSyntaxUID)
+                    || !fmi.containsValue(Tag.MediaStorageSOPClassUID)
+                    || !fmi.containsValue(Tag.MediaStorageSOPInstanceUID)) {
+                Attributes ds = in.readDataset(Tag.SOPInstanceUID + 1);
+                fmi = ds.createFileMetaInformation(in.getTransferSyntax());
+            }
+            boolean b = addFile(fileInfos, f, dsPos, fmi);
+            Logger.debug(
+                    false,
+                    "Image",
+                    "DICOM send file scan finished: fileName={}, datasetPosition={}, accepted={}",
+                    f.getName(),
+                    dsPos,
+                    b);
+            if (b)
+                filesScanned++;
+            if (printout) {
+                System.out.print(b ? Symbol.C_DOT : 'I');
+            }
+        } catch (Exception e) {
+            Logger.error(
+                    false,
+                    "Image",
+                    e,
+                    "DICOM send file scan failed: fileName={}, exception={}",
+                    f == null ? null : f.getName(),
+                    e.getClass().getSimpleName());
+        }
     }
 
     /**

@@ -152,235 +152,6 @@ public class PinterestSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Validates and returns the exact historical 60-by-60 image object.
-     *
-     * @param value raw profile image member
-     * @return immutable implementation-neutral image object
-     * @throws ValidateException if the expected variant or URL is absent or mistyped
-     */
-    private static JsonValue avatar(final JsonValue value) {
-        if (!(value instanceof JsonValue.ObjectValue images)
-                || !(images.values().get(AVATAR_VARIANT) instanceof JsonValue.ObjectValue avatar)
-                || avatar.values().size() != 1 || !avatar.values().containsKey("url")) {
-            throw new ValidateException("Pinterest profile image variant is invalid");
-        }
-        requiredString(avatar, "url");
-        return new JsonValue.ObjectValue(Map.of(AVATAR_VARIANT, avatar));
-    }
-
-    /**
-     * Verifies that a token envelope contains only Pinterest's documented success and failure members.
-     *
-     * @param object decoded token envelope
-     * @return whether every member has registered token semantics
-     */
-    private static boolean tokenMembers(final JsonValue.ObjectValue object) {
-        for (String name : object.values().keySet()) {
-            if (!switch (name) {
-                case "status", "message", OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.TOKEN_TYPE -> true;
-                default -> false;
-            }) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Verifies that a profile envelope contains only Pinterest's documented status wrapper members.
-     *
-     * @param object decoded profile envelope
-     * @return whether every member has registered envelope semantics
-     */
-    private static boolean profileEnvelopeMembers(final JsonValue.ObjectValue object) {
-        for (String name : object.values().keySet()) {
-            if (!switch (name) {
-                case "status", "message", "data" -> true;
-                default -> false;
-            }) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Verifies that a profile payload contains only the members requested by the preserved projection.
-     *
-     * @param object decoded profile payload
-     * @return whether every member belongs to the projection
-     */
-    private static boolean profileMembers(final JsonValue.ObjectValue object) {
-        for (String name : object.values().keySet()) {
-            if (!switch (name) {
-                case "id", "username", "first_name", "last_name", "bio", "image" -> true;
-                default -> false;
-            }) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Materializes an operation-scoped client secret and clears the intermediate character buffer.
-     *
-     * @param lease open secret lease owned by the caller
-     * @return transient string required by the HTTP query builder
-     */
-    private static String secret(final SecretLease lease) {
-        final char[] material = lease.material();
-        try {
-            return new String(material);
-        } finally {
-            Arrays.fill(material, Symbol.C_NUL);
-        }
-    }
-
-    /**
-     * Classifies one historical Pinterest failure envelope without retaining its message.
-     *
-     * @param status      original HTTP status
-     * @param object      decoded status envelope
-     * @param description safe operation description
-     * @param <T>         expected success type
-     * @return rejected request or failed upstream outcome
-     */
-    private static <T> Outcome<T> platformFailure(
-            final int status,
-            final JsonValue.ObjectValue object,
-            final String description) {
-        if (!"failure".equals(requiredString(object, "status"))) {
-            return failed(ErrorCode._502, "Pinterest response contains an unknown status");
-        }
-        requiredString(object, "message");
-        if (status == Http.Status.TOO_MANY_REQUESTS) {
-            return failed(ErrorCode._429, description);
-        }
-        if (status >= Http.Status.INTERNAL_SERVER_ERROR) {
-            return failed(ErrorCode._502, description);
-        }
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
-    }
-
-    /**
-     * Maps a standard authorization error to a safe rejection.
-     *
-     * @param response decoded standard OAuth error response
-     * @return rejected identity outcome
-     */
-    private static Outcome<Identity> authorizationError(final AuthorizationErrorResponse response) {
-        return Outcome.rejected(
-                new Outcome.Failure(ErrorCode._400, "Pinterest authorization endpoint returned a standard error",
-                        new JsonValue.ObjectValue(
-                                Map.of(Builder.OAUTH_ERROR, new JsonValue.StringValue(response.error().value())))));
-    }
-
-    /**
-     * Reads one required JSON object member.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return required object value
-     * @throws ValidateException if the member is absent or another JSON type
-     */
-    private static JsonValue.ObjectValue requiredObject(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.ObjectValue nested)) {
-            throw new ValidateException("Pinterest response requires an object member: " + name);
-        }
-        return nested;
-    }
-
-    /**
-     * Reads one required non-blank JSON string member.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return required non-blank string
-     * @throws ValidateException if the member is absent, blank, or mistyped
-     */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final String value = optionalString(object, name);
-        if (value == null || value.isBlank()) {
-            throw new ValidateException("Pinterest response requires a non-blank string member: " + name);
-        }
-        return value;
-    }
-
-    /**
-     * Reads one optional JSON string member.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return string value or {@code null} when absent
-     * @throws ValidateException if a present member is not a string
-     */
-    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.StringValue string)) {
-            throw new ValidateException("Pinterest response member must be a JSON string: " + name);
-        }
-        return string.value();
-    }
-
-    /**
-     * Creates an immutable empty JSON extension object.
-     *
-     * @return implementation-neutral empty object
-     */
-    private static JsonValue.ObjectValue emptyObject() {
-        return new JsonValue.ObjectValue(Map.of());
-    }
-
-    /**
-     * Creates an already completed asynchronous outcome.
-     *
-     * @param outcome completed outcome
-     * @param <T>     successful value type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe expected request or protocol rejection.
-     *
-     * @param description non-sensitive rejection description
-     * @param <T>         expected successful value type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
-    }
-
-    /**
-     * Creates a safe operational failure using a shared Bus error code.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive failure description
-     * @param <T>         expected successful value type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final Errors code, final String description) {
-        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
-    }
-
-    /**
-     * Returns the exact frozen Pinterest capability manifest.
-     *
-     * @return immutable Source authentication and OAuth capability set
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
      * Routes Source authentication and standard OAuth authorization and token operations.
      *
      * @param capability exact runtime-selected capability
@@ -422,36 +193,13 @@ public class PinterestSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Builds the Pinterest redirect around generated one-time state.
+     * Returns the exact frozen Pinterest capability manifest.
      *
-     * @param initiation generated browser correlation material
-     * @param context    immutable invocation context retained for the uniform signature
-     * @param timeout    shared end-to-end timeout
-     * @return prepared authorization redirect
+     * @return immutable Source authentication and OAuth capability set
      */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
-            final Timeout timeout) {
-        Assert.notNull(context, "Pinterest authorization context must not be null");
-        if (timeout.expired() || initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
-            return completed(failed(ErrorCode._500, "Pinterest browser material violates the frozen manifest"));
-        }
-        try {
-            final AuthorizationRequest request = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
-                    options.redirectUri(), scope(), Optional.of(initiation.state()), Optional.empty(), Optional.empty(),
-                    emptyObject());
-            return standardAdapter.invoke(OAuth2ClientScheme.AUTHORIZATION, request, context, timeout)
-                    .thenApply(outcome -> switch (outcome) {
-                        case Outcome.Succeeded<Url> success -> Outcome.succeeded(
-                                new RedirectManager.Prepared(success.value().toString(), initiation.state()));
-                        case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
-                        case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
-                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                    });
-        } catch (RuntimeException cause) {
-            return completed(rejected("Pinterest authorization request is invalid"));
-        }
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
     }
 
     /**
@@ -479,35 +227,89 @@ public class PinterestSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Validates one public standard authorization request against the Pinterest registration.
+     * Maps a standard authorization error to a safe rejection.
      *
-     * @param request standard OAuth authorization request
-     * @return whether every standard field matches the configured Source
+     * @param response decoded standard OAuth error response
+     * @return rejected identity outcome
      */
-    private boolean valid(final AuthorizationRequest request) {
-        final Scope requested = request.scope().getOrNull();
-        return ResponseType.CODE.equals(request.responseType()) && options.clientId().equals(request.clientId())
-                && options.redirectUri().equals(request.redirectUri()) && requested != null
-                && effectiveScopes().equals(requested.values()) && request.state().isPresent()
-                && request.codeChallenge().isEmpty() && request.codeChallengeMethod().isEmpty()
-                && request.extensions().values().isEmpty();
+    private static Outcome<Identity> authorizationError(final AuthorizationErrorResponse response) {
+        return Outcome.rejected(
+                new Outcome.Failure(ErrorCode._400, "Pinterest authorization endpoint returned a standard error",
+                        new JsonValue.ObjectValue(
+                                Map.of(Builder.OAUTH_ERROR, new JsonValue.StringValue(response.error().value())))));
     }
 
     /**
-     * Extracts the unique state from a strict standard callback branch.
+     * Validates and returns the exact historical 60-by-60 image object.
      *
-     * @param callback raw inbound callback captured by the external Web project
-     * @return required correlation state
-     * @throws ValidateException if callback ownership, branch, or state is invalid
+     * @param value raw profile image member
+     * @return immutable implementation-neutral image object
+     * @throws ValidateException if the expected variant or URL is absent or mistyped
      */
-    private String state(final Callback.Inbound callback) {
-        return switch (decode(callback)) {
-            case AuthorizationResponseDecoder.Success success -> success.response().state()
-                    .orElseThrow(() -> new ValidateException("Pinterest authorization success requires state"));
-            case AuthorizationResponseDecoder.Error error -> error.response().state()
-                    .orElseThrow(() -> new ValidateException("Pinterest authorization error requires state"));
-            default -> throw new IllegalStateException("Unsupported protocol model implementation");
-        };
+    private static JsonValue avatar(final JsonValue value) {
+        if (!(value instanceof JsonValue.ObjectValue images)
+                || !(images.values().get(AVATAR_VARIANT) instanceof JsonValue.ObjectValue avatar)
+                || avatar.values().size() != 1 || !avatar.values().containsKey("url")) {
+            throw new ValidateException("Pinterest profile image variant is invalid");
+        }
+        requiredString(avatar, "url");
+        return new JsonValue.ObjectValue(Map.of(AVATAR_VARIANT, avatar));
+    }
+
+    /**
+     * Creates an already completed asynchronous outcome.
+     *
+     * @param outcome completed outcome
+     * @param <T>     successful value type
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Validates callback ownership before strict standard response decoding.
+     *
+     * @param callback raw inbound callback
+     * @return discriminated standard authorization response
+     * @throws ValidateException if callback URI or method differs from the registered target
+     */
+    private AuthorizationResponseDecoder.Decoded decode(final Callback.Inbound callback) {
+        final Callback.Inbound inbound = Assert.notNull(callback, "Pinterest callback must not be null");
+        if (inbound.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(inbound.requestUri())) {
+            throw new ValidateException("Pinterest callback URI or method is invalid");
+        }
+        return callbackDecoder.decode(inbound);
+    }
+
+    /**
+     * Returns explicit scopes or the immutable manifest default.
+     *
+     * @return ordered effective Pinterest scopes
+     */
+    private List<String> effectiveScopes() {
+        return options.scopes().isEmpty() ? variant.defaultScopes() : options.scopes();
+    }
+
+    /**
+     * Creates an immutable empty JSON extension object.
+     *
+     * @return implementation-neutral empty object
+     */
+    private static JsonValue.ObjectValue emptyObject() {
+        return new JsonValue.ObjectValue(Map.of());
+    }
+
+    /**
+     * Creates a safe operational failure using a shared Bus error code.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive failure description
+     * @param <T>         expected successful value type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final Errors code, final String description) {
+        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
     }
 
     /**
@@ -547,117 +349,98 @@ public class PinterestSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Executes one supported standard authorization-code token request.
+     * Strictly reads one bounded Pinterest JSON response object.
      *
-     * @param request standard token request
-     * @param context immutable invocation context used for secret resolution
-     * @param timeout shared end-to-end timeout
-     * @return standard token response or safely classified failure
+     * @param response response whose body remains owned by the caller
+     * @return immutable implementation-neutral JSON object
+     * @throws ValidateException if media type, size, JSON syntax, duplicate names, or root shape is invalid
      */
-    private CompletionStage<Outcome<TokenResponse>> token(
-            final TokenRequest request,
+    private JsonValue.ObjectValue object(final Response response) {
+        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
+            throw new ValidateException("Pinterest response must use application/json");
+        }
+        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._32, true);
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("Pinterest response root must be a JSON object");
+        }
+        return object;
+    }
+
+    /**
+     * Reads one optional JSON string member.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return string value or {@code null} when absent
+     * @throws ValidateException if a present member is not a string
+     */
+    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value == null) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.StringValue string)) {
+            throw new ValidateException("Pinterest response member must be a JSON string: " + name);
+        }
+        return string.value();
+    }
+
+    /**
+     * Classifies one historical Pinterest failure envelope without retaining its message.
+     *
+     * @param status      original HTTP status
+     * @param object      decoded status envelope
+     * @param description safe operation description
+     * @param <T>         expected success type
+     * @return rejected request or failed upstream outcome
+     */
+    private static <T> Outcome<T> platformFailure(
+            final int status,
+            final JsonValue.ObjectValue object,
+            final String description) {
+        if (!"failure".equals(requiredString(object, "status"))) {
+            return failed(ErrorCode._502, "Pinterest response contains an unknown status");
+        }
+        requiredString(object, "message");
+        if (status == Http.Status.TOO_MANY_REQUESTS) {
+            return failed(ErrorCode._429, description);
+        }
+        if (status >= Http.Status.INTERNAL_SERVER_ERROR) {
+            return failed(ErrorCode._502, description);
+        }
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
+    }
+
+    /**
+     * Builds the Pinterest redirect around generated one-time state.
+     *
+     * @param initiation generated browser correlation material
+     * @param context    immutable invocation context retained for the uniform signature
+     * @param timeout    shared end-to-end timeout
+     * @return prepared authorization redirect
+     */
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
             final Context context,
             final Timeout timeout) {
-        if (!valid(request)) {
-            return completed(rejected("Pinterest token request differs from the registered grant contract"));
-        }
-        return Outcome.mapStage(
-                () -> services.secretLoader()
-                        .load(new SecretLoader.Request(services.entry(), options.credential()), context, timeout),
-                loaded -> services.secretParser().parse(services.entry(), options.credential(), loaded))
-                .thenCompose(outcome -> switch (outcome) {
-                    case Outcome.Succeeded<SecretLease> success -> CompletableFuture.supplyAsync(() -> {
-                        try (SecretLease secret = success.value()) {
-                            return sendToken(request, secret, timeout);
-                        } catch (RuntimeException cause) {
-                            return failed(ErrorCode._502, "Pinterest token operation failed");
-                        }
-                    }, services.executor());
-                    case Outcome.Rejected<SecretLease> rejected -> completed(Outcome.rejected(rejected.failure()));
-                    case Outcome.Failed<SecretLease> failed -> completed(Outcome.failed(failed.failure()));
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                });
-    }
-
-    /**
-     * Validates the only standard grant shape registered by Pinterest.
-     *
-     * @param request standard token request
-     * @return whether the request is an exact authorization-code grant without PKCE or extensions
-     */
-    private boolean valid(final TokenRequest request) {
-        if (request == null || !request.extensions().values().isEmpty()
-                || !(request.grant() instanceof AuthorizationCodeGrant grant)) {
-            return false;
-        }
-        final String clientId = grant.clientId().getOrNull();
-        return options.redirectUri().equals(grant.redirectUri())
-                && (clientId == null || options.clientId().equals(clientId)) && grant.codeVerifier().isEmpty();
-    }
-
-    /**
-     * Sends Pinterest's historical query-authenticated empty-form token request.
-     *
-     * @param request validated standard token request
-     * @param secret  open client-secret lease
-     * @param timeout shared end-to-end timeout
-     * @return standard token response or safely classified failure
-     */
-    private Outcome<TokenResponse> sendToken(
-            final TokenRequest request,
-            final SecretLease secret,
-            final Timeout timeout) {
-        if (timeout.expired()) {
-            return failed(ErrorCode._408, "Pinterest token request has no remaining timeout");
+        Assert.notNull(context, "Pinterest authorization context must not be null");
+        if (timeout.expired() || initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
+            return completed(failed(ErrorCode._500, "Pinterest browser material violates the frozen manifest"));
         }
         try {
-            final AuthorizationCodeGrant grant = (AuthorizationCodeGrant) request.grant();
-            final var endpoint = variant.targets().resolve(options).token().getOrNull();
-            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
-                    .url(endpoint.url().toString()).method(Http.Method.POST).query(OAuth2.Parameters.CODE, grant.code())
-                    .query(OAuth2.Parameters.CLIENT_ID, options.clientId())
-                    .query(OAuth2.Parameters.CLIENT_SECRET, secret(secret))
-                    .query(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value())
-                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
-                    .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
-                    .body(Normal.EMPTY_BYTE_ARRAY, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute()) {
-                return token(response);
-            }
+            final AuthorizationRequest request = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
+                    options.redirectUri(), scope(), Optional.of(initiation.state()), Optional.empty(), Optional.empty(),
+                    emptyObject());
+            return standardAdapter.invoke(OAuth2ClientScheme.AUTHORIZATION, request, context, timeout)
+                    .thenApply(outcome -> switch (outcome) {
+                        case Outcome.Succeeded<Url> success -> Outcome.succeeded(
+                                new RedirectManager.Prepared(success.value().toString(), initiation.state()));
+                        case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
+                        case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
+                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                    });
         } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Pinterest token endpoint request failed");
-        }
-    }
-
-    /**
-     * Strictly maps one historical Pinterest token envelope to a standard token response.
-     *
-     * @param response owned token endpoint response
-     * @return standard token response or safely classified platform failure
-     */
-    private Outcome<TokenResponse> token(final Response response) {
-        try {
-            final JsonValue.ObjectValue object = object(response);
-            if (!tokenMembers(object)) {
-                throw new ValidateException("Pinterest token response members are invalid");
-            }
-            final String status = requiredString(object, "status");
-            if (!"success".equals(status)) {
-                return platformFailure(response.code(), object, "Pinterest token endpoint rejected the request");
-            }
-            if (response.code() != Http.Status.OK || !object.values().containsKey("status")
-                    || !object.values().containsKey(OAuth2.Parameters.ACCESS_TOKEN)
-                    || !object.values().containsKey(OAuth2.Parameters.TOKEN_TYPE)) {
-                throw new ValidateException("Pinterest token success branch is invalid");
-            }
-            final TokenType type = new TokenType(requiredString(object, OAuth2.Parameters.TOKEN_TYPE));
-            if (!TokenType.BEARER.equals(type)) {
-                throw new ValidateException("Pinterest access token must use the Bearer token type");
-            }
-            return Outcome.succeeded(
-                    new TokenResponse(requiredString(object, OAuth2.Parameters.ACCESS_TOKEN), type, Optional.empty(),
-                            Optional.empty(), Optional.empty(), emptyObject()));
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Pinterest token endpoint returned an invalid response");
+            return completed(rejected("Pinterest authorization request is invalid"));
         }
     }
 
@@ -670,30 +453,6 @@ public class PinterestSourceAdapter implements VendorAdapter {
      */
     private CompletionStage<Outcome<Identity>> profile(final TokenResponse token, final Timeout timeout) {
         return CompletableFuture.supplyAsync(() -> sendProfile(token, timeout), services.executor());
-    }
-
-    /**
-     * Sends one private Pinterest profile request and maps its status envelope.
-     *
-     * @param token   standard token response
-     * @param timeout shared end-to-end timeout
-     * @return verified external identity or safely classified failure
-     */
-    private Outcome<Identity> sendProfile(final TokenResponse token, final Timeout timeout) {
-        if (timeout.expired()) {
-            return failed(ErrorCode._408, "Pinterest profile request has no remaining timeout");
-        }
-        try {
-            final var endpoint = variant.targets().resolve(options).userInfo().getOrNull();
-            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
-                    .url(endpoint.url().toString()).method(Http.Method.GET)
-                    .query(OAuth2.Parameters.ACCESS_TOKEN, token.accessToken()).query("fields", PROFILE_FIELDS)
-                    .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON).execute()) {
-                return profile(response, timeout);
-            }
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Pinterest profile endpoint request failed");
-        }
     }
 
     /**
@@ -734,27 +493,82 @@ public class PinterestSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Validates callback ownership before strict standard response decoding.
+     * Verifies that a profile envelope contains only Pinterest's documented status wrapper members.
      *
-     * @param callback raw inbound callback
-     * @return discriminated standard authorization response
-     * @throws ValidateException if callback URI or method differs from the registered target
+     * @param object decoded profile envelope
+     * @return whether every member has registered envelope semantics
      */
-    private AuthorizationResponseDecoder.Decoded decode(final Callback.Inbound callback) {
-        final Callback.Inbound inbound = Assert.notNull(callback, "Pinterest callback must not be null");
-        if (inbound.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(inbound.requestUri())) {
-            throw new ValidateException("Pinterest callback URI or method is invalid");
+    private static boolean profileEnvelopeMembers(final JsonValue.ObjectValue object) {
+        for (String name : object.values().keySet()) {
+            if (!switch (name) {
+                case "status", "message", "data" -> true;
+                default -> false;
+            }) {
+                return false;
+            }
         }
-        return callbackDecoder.decode(inbound);
+        return true;
     }
 
     /**
-     * Returns explicit scopes or the immutable manifest default.
+     * Verifies that a profile payload contains only the members requested by the preserved projection.
      *
-     * @return ordered effective Pinterest scopes
+     * @param object decoded profile payload
+     * @return whether every member belongs to the projection
      */
-    private List<String> effectiveScopes() {
-        return options.scopes().isEmpty() ? variant.defaultScopes() : options.scopes();
+    private static boolean profileMembers(final JsonValue.ObjectValue object) {
+        for (String name : object.values().keySet()) {
+            if (!switch (name) {
+                case "id", "username", "first_name", "last_name", "bio", "image" -> true;
+                default -> false;
+            }) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Creates a safe expected request or protocol rejection.
+     *
+     * @param description non-sensitive rejection description
+     * @param <T>         expected successful value type
+     * @return rejected outcome
+     */
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
+    }
+
+    /**
+     * Reads one required JSON object member.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return required object value
+     * @throws ValidateException if the member is absent or another JSON type
+     */
+    private static JsonValue.ObjectValue requiredObject(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.ObjectValue nested)) {
+            throw new ValidateException("Pinterest response requires an object member: " + name);
+        }
+        return nested;
+    }
+
+    /**
+     * Reads one required non-blank JSON string member.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return required non-blank string
+     * @throws ValidateException if the member is absent, blank, or mistyped
+     */
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final String value = optionalString(object, name);
+        if (value == null || value.isBlank()) {
+            throw new ValidateException("Pinterest response requires a non-blank string member: " + name);
+        }
+        return value;
     }
 
     /**
@@ -767,21 +581,207 @@ public class PinterestSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Strictly reads one bounded Pinterest JSON response object.
+     * Materializes an operation-scoped client secret and clears the intermediate character buffer.
      *
-     * @param response response whose body remains owned by the caller
-     * @return immutable implementation-neutral JSON object
-     * @throws ValidateException if media type, size, JSON syntax, duplicate names, or root shape is invalid
+     * @param lease open secret lease owned by the caller
+     * @return transient string required by the HTTP query builder
      */
-    private JsonValue.ObjectValue object(final Response response) {
-        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
-            throw new ValidateException("Pinterest response must use application/json");
+    private static String secret(final SecretLease lease) {
+        final char[] material = lease.material();
+        try {
+            return new String(material);
+        } finally {
+            Arrays.fill(material, Symbol.C_NUL);
         }
-        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._32, true);
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("Pinterest response root must be a JSON object");
+    }
+
+    /**
+     * Sends one private Pinterest profile request and maps its status envelope.
+     *
+     * @param token   standard token response
+     * @param timeout shared end-to-end timeout
+     * @return verified external identity or safely classified failure
+     */
+    private Outcome<Identity> sendProfile(final TokenResponse token, final Timeout timeout) {
+        if (timeout.expired()) {
+            return failed(ErrorCode._408, "Pinterest profile request has no remaining timeout");
         }
-        return object;
+        try {
+            final var endpoint = variant.targets().resolve(options).userInfo().getOrNull();
+            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
+                    .url(endpoint.url().toString()).method(Http.Method.GET)
+                    .query(OAuth2.Parameters.ACCESS_TOKEN, token.accessToken()).query("fields", PROFILE_FIELDS)
+                    .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON).execute()) {
+                return profile(response, timeout);
+            }
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Pinterest profile endpoint request failed");
+        }
+    }
+
+    /**
+     * Sends Pinterest's historical query-authenticated empty-form token request.
+     *
+     * @param request validated standard token request
+     * @param secret  open client-secret lease
+     * @param timeout shared end-to-end timeout
+     * @return standard token response or safely classified failure
+     */
+    private Outcome<TokenResponse> sendToken(
+            final TokenRequest request,
+            final SecretLease secret,
+            final Timeout timeout) {
+        if (timeout.expired()) {
+            return failed(ErrorCode._408, "Pinterest token request has no remaining timeout");
+        }
+        try {
+            final AuthorizationCodeGrant grant = (AuthorizationCodeGrant) request.grant();
+            final var endpoint = variant.targets().resolve(options).token().getOrNull();
+            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
+                    .url(endpoint.url().toString()).method(Http.Method.POST).query(OAuth2.Parameters.CODE, grant.code())
+                    .query(OAuth2.Parameters.CLIENT_ID, options.clientId())
+                    .query(OAuth2.Parameters.CLIENT_SECRET, secret(secret))
+                    .query(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value())
+                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
+                    .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
+                    .body(Normal.EMPTY_BYTE_ARRAY, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute()) {
+                return token(response);
+            }
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Pinterest token endpoint request failed");
+        }
+    }
+
+    /**
+     * Extracts the unique state from a strict standard callback branch.
+     *
+     * @param callback raw inbound callback captured by the external Web project
+     * @return required correlation state
+     * @throws ValidateException if callback ownership, branch, or state is invalid
+     */
+    private String state(final Callback.Inbound callback) {
+        return switch (decode(callback)) {
+            case AuthorizationResponseDecoder.Success success -> success.response().state()
+                    .orElseThrow(() -> new ValidateException("Pinterest authorization success requires state"));
+            case AuthorizationResponseDecoder.Error error -> error.response().state()
+                    .orElseThrow(() -> new ValidateException("Pinterest authorization error requires state"));
+            default -> throw new IllegalStateException("Unsupported protocol model implementation");
+        };
+    }
+
+    /**
+     * Executes one supported standard authorization-code token request.
+     *
+     * @param request standard token request
+     * @param context immutable invocation context used for secret resolution
+     * @param timeout shared end-to-end timeout
+     * @return standard token response or safely classified failure
+     */
+    private CompletionStage<Outcome<TokenResponse>> token(
+            final TokenRequest request,
+            final Context context,
+            final Timeout timeout) {
+        if (!valid(request)) {
+            return completed(rejected("Pinterest token request differs from the registered grant contract"));
+        }
+        return Outcome.mapStage(
+                () -> services.secretLoader()
+                        .load(new SecretLoader.Request(services.entry(), options.credential()), context, timeout),
+                loaded -> services.secretParser().parse(services.entry(), options.credential(), loaded))
+                .thenCompose(outcome -> switch (outcome) {
+                    case Outcome.Succeeded<SecretLease> success -> CompletableFuture.supplyAsync(() -> {
+                        try (SecretLease secret = success.value()) {
+                            return sendToken(request, secret, timeout);
+                        } catch (RuntimeException cause) {
+                            return failed(ErrorCode._502, "Pinterest token operation failed");
+                        }
+                    }, services.executor());
+                    case Outcome.Rejected<SecretLease> rejected -> completed(Outcome.rejected(rejected.failure()));
+                    case Outcome.Failed<SecretLease> failed -> completed(Outcome.failed(failed.failure()));
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                });
+    }
+
+    /**
+     * Strictly maps one historical Pinterest token envelope to a standard token response.
+     *
+     * @param response owned token endpoint response
+     * @return standard token response or safely classified platform failure
+     */
+    private Outcome<TokenResponse> token(final Response response) {
+        try {
+            final JsonValue.ObjectValue object = object(response);
+            if (!tokenMembers(object)) {
+                throw new ValidateException("Pinterest token response members are invalid");
+            }
+            final String status = requiredString(object, "status");
+            if (!"success".equals(status)) {
+                return platformFailure(response.code(), object, "Pinterest token endpoint rejected the request");
+            }
+            if (response.code() != Http.Status.OK || !object.values().containsKey("status")
+                    || !object.values().containsKey(OAuth2.Parameters.ACCESS_TOKEN)
+                    || !object.values().containsKey(OAuth2.Parameters.TOKEN_TYPE)) {
+                throw new ValidateException("Pinterest token success branch is invalid");
+            }
+            final TokenType type = new TokenType(requiredString(object, OAuth2.Parameters.TOKEN_TYPE));
+            if (!TokenType.BEARER.equals(type)) {
+                throw new ValidateException("Pinterest access token must use the Bearer token type");
+            }
+            return Outcome.succeeded(
+                    new TokenResponse(requiredString(object, OAuth2.Parameters.ACCESS_TOKEN), type, Optional.empty(),
+                            Optional.empty(), Optional.empty(), emptyObject()));
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Pinterest token endpoint returned an invalid response");
+        }
+    }
+
+    /**
+     * Verifies that a token envelope contains only Pinterest's documented success and failure members.
+     *
+     * @param object decoded token envelope
+     * @return whether every member has registered token semantics
+     */
+    private static boolean tokenMembers(final JsonValue.ObjectValue object) {
+        for (String name : object.values().keySet()) {
+            if (!switch (name) {
+                case "status", "message", OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.TOKEN_TYPE -> true;
+                default -> false;
+            }) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Validates one public standard authorization request against the Pinterest registration.
+     *
+     * @param request standard OAuth authorization request
+     * @return whether every standard field matches the configured Source
+     */
+    private boolean valid(final AuthorizationRequest request) {
+        final Scope requested = request.scope().getOrNull();
+        return ResponseType.CODE.equals(request.responseType()) && options.clientId().equals(request.clientId())
+                && options.redirectUri().equals(request.redirectUri()) && requested != null
+                && effectiveScopes().equals(requested.values()) && request.state().isPresent()
+                && request.codeChallenge().isEmpty() && request.codeChallengeMethod().isEmpty()
+                && request.extensions().values().isEmpty();
+    }
+
+    /**
+     * Validates the only standard grant shape registered by Pinterest.
+     *
+     * @param request standard token request
+     * @return whether the request is an exact authorization-code grant without PKCE or extensions
+     */
+    private boolean valid(final TokenRequest request) {
+        if (request == null || !request.extensions().values().isEmpty()
+                || !(request.grant() instanceof AuthorizationCodeGrant grant)) {
+            return false;
+        }
+        final String clientId = grant.clientId().getOrNull();
+        return options.redirectUri().equals(grant.redirectUri())
+                && (clientId == null || options.clientId().equals(clientId)) && grant.codeVerifier().isEmpty();
     }
 
     /**
@@ -796,6 +796,21 @@ public class PinterestSourceAdapter implements VendorAdapter {
      */
     private record ProfileWire(String id, String username, String firstName, String lastName, String bio,
             JsonValue image) {
+
+        /**
+         * Copies present non-identifier profile attributes using their exact Pinterest wire names.
+         *
+         * @param attributes mutable destination owned by the identity mapper
+         */
+        private void copyAttributes(final Map<String, JsonValue> attributes) {
+            put(attributes, "username", username);
+            put(attributes, "first_name", firstName);
+            put(attributes, "last_name", lastName);
+            put(attributes, "bio", bio);
+            if (image != null) {
+                attributes.put("image", image);
+            }
+        }
 
         /**
          * Decodes one already member-validated Pinterest profile object.
@@ -820,21 +835,6 @@ public class PinterestSourceAdapter implements VendorAdapter {
         private static void put(final Map<String, JsonValue> attributes, final String name, final String value) {
             if (value != null) {
                 attributes.put(name, new JsonValue.StringValue(value));
-            }
-        }
-
-        /**
-         * Copies present non-identifier profile attributes using their exact Pinterest wire names.
-         *
-         * @param attributes mutable destination owned by the identity mapper
-         */
-        private void copyAttributes(final Map<String, JsonValue> attributes) {
-            put(attributes, "username", username);
-            put(attributes, "first_name", firstName);
-            put(attributes, "last_name", lastName);
-            put(attributes, "bio", bio);
-            if (image != null) {
-                attributes.put("image", image);
             }
         }
 

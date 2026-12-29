@@ -51,15 +51,6 @@ public class ImageReaderExtension extends DeviceExtension {
     }
 
     /**
-     * Gets the image reader factory.
-     *
-     * @return the image reader factory.
-     */
-    public ImageReaderFactory getImageReaderFactory() {
-        return factory;
-    }
-
-    /**
      * Creates a distinct device extension using the same codec factory as reconfiguration.
      *
      * @return a detached extension retaining the source factory
@@ -77,6 +68,15 @@ public class ImageReaderExtension extends DeviceExtension {
     @Override
     public void reconfigure(DeviceExtension from) {
         reconfigureImageReader((ImageReaderExtension) from);
+    }
+
+    /**
+     * Gets the image reader factory.
+     *
+     * @return the image reader factory.
+     */
+    public ImageReaderFactory getImageReaderFactory() {
+        return factory;
     }
 
     /**

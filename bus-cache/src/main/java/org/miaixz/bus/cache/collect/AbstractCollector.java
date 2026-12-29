@@ -144,58 +144,50 @@ public abstract class AbstractCollector implements Collector, AutoCloseable {
     }
 
     /**
-     * A method to create a HashMap from a series of key-value pairs.
-     *
-     * @param keyValues An array of alternating keys and values.
-     * @return A new {@link HashMap} instance.
+     * Gracefully shuts down the collector service, flushing all pending statistics to the database.
+     * <p>
+     * Implements {@link AutoCloseable} so this collector can be used in try-with-resources blocks. Also annotated with
+     * {@link PreDestroy} so Spring invokes it automatically on bean destruction. Sets the shutdown flag first so the
+     * background thread exits its loop, then waits up to 5 seconds for the final drain to complete before forcing a
+     * halt.
+     * </p>
      */
-    private static Map<String, Object> newHashMap(Object... keyValues) {
-        Map<String, Object> map = new HashMap<>(keyValues.length / 2);
-        for (int i = 0; i < keyValues.length; i += 2) {
-            String key = (String) keyValues[i];
-            Object value = keyValues[i + 1];
-            map.put(key, value);
+    @Override
+    @PreDestroy
+    public void close() {
+        isShutdown = true;
+        executor.shutdown();
+        try {
+            if (!executor.awaitTermination(5, TimeUnit.SECONDS)) {
+                executor.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            executor.shutdownNow();
+            Thread.currentThread().interrupt();
         }
-        return map;
     }
 
     /**
-     * Creates a {@link JdbcRunner} instance and initializes the database.
-     * <p>
-     * Subclasses must implement this method to provide a configured {@code JdbcRunner} and to perform any necessary
-     * database initialization (e.g., creating tables).
-     * </p>
+     * Retrieves the current cache hit rate statistics from the database.
      *
-     * @param context A map of configuration parameters.
-     * @return A supplier that provides the initialized {@link JdbcRunner} object.
+     * @return A map where keys are pattern names and values are {@link Snapshot} objects.
      */
-    protected abstract SupplierX<JdbcRunner> jdbcRunnerSupplier(Map<String, Object> context);
+    @Override
+    public Map<String, Snapshot> getHitting() {
+        List<Tally> tally = queryAll();
+        AtomicLong statisticsHit = new AtomicLong(0);
+        AtomicLong statisticsRequired = new AtomicLong(0);
 
-    /**
-     * Transforms a list of database query results into a stream of {@link Tally} objects.
-     *
-     * @param map A list of maps, where each map represents a row from the database.
-     * @return A stream of {@link Tally} objects.
-     */
-    protected abstract Stream<Tally> transferResults(List<Map<String, Object>> map);
+        // Collect hit rates for each pattern.
+        Map<String, Snapshot> result = tally.stream().collect(Collectors.toMap(Tally::getPattern, (dataDO) -> {
+            statisticsHit.addAndGet(dataDO.getHitCount());
+            statisticsRequired.addAndGet(dataDO.getRequireCount());
+            return Snapshot.newInstance(dataDO.getHitCount(), dataDO.getRequireCount());
+        }, Snapshot::merge, LinkedHashMap::new));
 
-    /**
-     * Drains the statistics queue and writes the aggregated counts to the database.
-     *
-     * @param queue  The queue to drain (either hit or request queue).
-     * @param column The name of the database column to update (e.g., "hit_count").
-     */
-    private void dumpToDB(BlockingQueue<CachePair<String, Integer>> queue, String column) {
-        long times = 0;
-        CachePair<String, Integer> head;
-        // Collect up to 100 items from the queue into an aggregated map.
-        Map<String, AtomicLong> holdMap = new HashMap<>();
-        while (null != (head = queue.poll()) && times < 100) {
-            holdMap.computeIfAbsent(head.getLeft(), (key) -> new AtomicLong(0L)).addAndGet(head.getRight());
-            ++times;
-        }
-        // Write the aggregated counts to the database.
-        holdMap.forEach((pattern, count) -> countAddCas(column, pattern, count.get()));
+        // Add a summary for all patterns.
+        result.put(summaryName(), Snapshot.newInstance(statisticsHit.get(), statisticsRequired.get()));
+        return result;
     }
 
     /**
@@ -225,29 +217,6 @@ public abstract class AbstractCollector implements Collector, AutoCloseable {
     }
 
     /**
-     * Retrieves the current cache hit rate statistics from the database.
-     *
-     * @return A map where keys are pattern names and values are {@link Snapshot} objects.
-     */
-    @Override
-    public Map<String, Snapshot> getHitting() {
-        List<Tally> tally = queryAll();
-        AtomicLong statisticsHit = new AtomicLong(0);
-        AtomicLong statisticsRequired = new AtomicLong(0);
-
-        // Collect hit rates for each pattern.
-        Map<String, Snapshot> result = tally.stream().collect(Collectors.toMap(Tally::getPattern, (dataDO) -> {
-            statisticsHit.addAndGet(dataDO.getHitCount());
-            statisticsRequired.addAndGet(dataDO.getRequireCount());
-            return Snapshot.newInstance(dataDO.getHitCount(), dataDO.getRequireCount());
-        }, Snapshot::merge, LinkedHashMap::new));
-
-        // Add a summary for all patterns.
-        result.put(summaryName(), Snapshot.newInstance(statisticsHit.get(), statisticsRequired.get()));
-        return result;
-    }
-
-    /**
      * Resets the statistics for a specific cache pattern by deleting its record from the database.
      *
      * @param pattern The cache pattern name.
@@ -264,6 +233,26 @@ public abstract class AbstractCollector implements Collector, AutoCloseable {
     public void resetAll() {
         jdbcRunner.update(sqls.getProperty("truncate"));
     }
+
+    /**
+     * Creates a {@link JdbcRunner} instance and initializes the database.
+     * <p>
+     * Subclasses must implement this method to provide a configured {@code JdbcRunner} and to perform any necessary
+     * database initialization (e.g., creating tables).
+     * </p>
+     *
+     * @param context A map of configuration parameters.
+     * @return A supplier that provides the initialized {@link JdbcRunner} object.
+     */
+    protected abstract SupplierX<JdbcRunner> jdbcRunnerSupplier(Map<String, Object> context);
+
+    /**
+     * Transforms a list of database query results into a stream of {@link Tally} objects.
+     *
+     * @param map A list of maps, where each map represents a row from the database.
+     * @return A stream of {@link Tally} objects.
+     */
+    protected abstract Stream<Tally> transferResults(List<Map<String, Object>> map);
 
     /**
      * Atomically increments a counter in the database using a Compare-And-Swap (CAS) approach.
@@ -312,53 +301,22 @@ public abstract class AbstractCollector implements Collector, AutoCloseable {
     }
 
     /**
-     * Queries the database for a single statistics record.
+     * Drains the statistics queue and writes the aggregated counts to the database.
      *
-     * @param pattern The cache pattern name.
-     * @return An {@link Optional} containing the {@link Tally} if found.
+     * @param queue  The queue to drain (either hit or request queue).
+     * @param column The name of the database column to update (e.g., "hit_count").
      */
-    private Optional<Tally> queryObject(String pattern) {
-        String selectSql = sqls.getProperty("select");
-        List<Map<String, Object>> mapResults = jdbcRunner.queryForList(selectSql, pattern);
-        return transferResults(mapResults).findFirst();
-    }
-
-    /**
-     * Queries the database for all statistics records.
-     *
-     * @return A list of all {@link Tally} records.
-     */
-    private List<Tally> queryAll() {
-        String selectAllQuery = sqls.getProperty("select_all");
-        List<Map<String, Object>> mapResults = jdbcRunner.queryForList(selectAllQuery);
-        return transferResults(mapResults).collect(Collectors.toList());
-    }
-
-    /**
-     * Inserts a new statistics record into the database.
-     *
-     * @param column  The name of the column to set the initial count for.
-     * @param pattern The cache pattern name.
-     * @param count   The initial count.
-     * @return The number of affected rows.
-     */
-    private int insert(String column, String pattern, long count) {
-        String insertSql = String.format(sqls.getProperty("insert"), column);
-        return jdbcRunner.update(insertSql, pattern, count);
-    }
-
-    /**
-     * Updates an existing statistics record in the database.
-     *
-     * @param column  The name of the column to update.
-     * @param pattern The cache pattern name.
-     * @param count   The new total count.
-     * @param version The expected version for optimistic locking.
-     * @return The number of affected rows.
-     */
-    private int update(String column, String pattern, long count, long version) {
-        String updateSql = String.format(sqls.getProperty("update"), column);
-        return jdbcRunner.update(updateSql, count, pattern, version);
+    private void dumpToDB(BlockingQueue<CachePair<String, Integer>> queue, String column) {
+        long times = 0;
+        CachePair<String, Integer> head;
+        // Collect up to 100 items from the queue into an aggregated map.
+        Map<String, AtomicLong> holdMap = new HashMap<>();
+        while (null != (head = queue.poll()) && times < 100) {
+            holdMap.computeIfAbsent(head.getLeft(), (key) -> new AtomicLong(0L)).addAndGet(head.getRight());
+            ++times;
+        }
+        // Write the aggregated counts to the database.
+        holdMap.forEach((pattern, count) -> countAddCas(column, pattern, count.get()));
     }
 
     /**
@@ -375,27 +333,69 @@ public abstract class AbstractCollector implements Collector, AutoCloseable {
     }
 
     /**
-     * Gracefully shuts down the collector service, flushing all pending statistics to the database.
-     * <p>
-     * Implements {@link AutoCloseable} so this collector can be used in try-with-resources blocks. Also annotated with
-     * {@link PreDestroy} so Spring invokes it automatically on bean destruction. Sets the shutdown flag first so the
-     * background thread exits its loop, then waits up to 5 seconds for the final drain to complete before forcing a
-     * halt.
-     * </p>
+     * Inserts a new statistics record into the database.
+     *
+     * @param column  The name of the column to set the initial count for.
+     * @param pattern The cache pattern name.
+     * @param count   The initial count.
+     * @return The number of affected rows.
      */
-    @Override
-    @PreDestroy
-    public void close() {
-        isShutdown = true;
-        executor.shutdown();
-        try {
-            if (!executor.awaitTermination(5, TimeUnit.SECONDS)) {
-                executor.shutdownNow();
-            }
-        } catch (InterruptedException e) {
-            executor.shutdownNow();
-            Thread.currentThread().interrupt();
+    private int insert(String column, String pattern, long count) {
+        String insertSql = String.format(sqls.getProperty("insert"), column);
+        return jdbcRunner.update(insertSql, pattern, count);
+    }
+
+    /**
+     * A method to create a HashMap from a series of key-value pairs.
+     *
+     * @param keyValues An array of alternating keys and values.
+     * @return A new {@link HashMap} instance.
+     */
+    private static Map<String, Object> newHashMap(Object... keyValues) {
+        Map<String, Object> map = new HashMap<>(keyValues.length / 2);
+        for (int i = 0; i < keyValues.length; i += 2) {
+            String key = (String) keyValues[i];
+            Object value = keyValues[i + 1];
+            map.put(key, value);
         }
+        return map;
+    }
+
+    /**
+     * Queries the database for all statistics records.
+     *
+     * @return A list of all {@link Tally} records.
+     */
+    private List<Tally> queryAll() {
+        String selectAllQuery = sqls.getProperty("select_all");
+        List<Map<String, Object>> mapResults = jdbcRunner.queryForList(selectAllQuery);
+        return transferResults(mapResults).collect(Collectors.toList());
+    }
+
+    /**
+     * Queries the database for a single statistics record.
+     *
+     * @param pattern The cache pattern name.
+     * @return An {@link Optional} containing the {@link Tally} if found.
+     */
+    private Optional<Tally> queryObject(String pattern) {
+        String selectSql = sqls.getProperty("select");
+        List<Map<String, Object>> mapResults = jdbcRunner.queryForList(selectSql, pattern);
+        return transferResults(mapResults).findFirst();
+    }
+
+    /**
+     * Updates an existing statistics record in the database.
+     *
+     * @param column  The name of the column to update.
+     * @param pattern The cache pattern name.
+     * @param count   The new total count.
+     * @param version The expected version for optimistic locking.
+     * @return The number of affected rows.
+     */
+    private int update(String column, String pattern, long count, long version) {
+        String updateSql = String.format(sqls.getProperty("update"), column);
+        return jdbcRunner.update(updateSql, count, pattern, version);
     }
 
     /**
@@ -435,24 +435,6 @@ public abstract class AbstractCollector implements Collector, AutoCloseable {
         }
 
         /**
-         * Returns the cache pattern name.
-         *
-         * @return the pattern name
-         */
-        public String getPattern() {
-            return pattern;
-        }
-
-        /**
-         * Sets the cache pattern name.
-         *
-         * @param pattern the pattern name to set
-         */
-        public void setPattern(String pattern) {
-            this.pattern = pattern;
-        }
-
-        /**
          * Returns the number of cache hits.
          *
          * @return the hit count
@@ -462,12 +444,12 @@ public abstract class AbstractCollector implements Collector, AutoCloseable {
         }
 
         /**
-         * Sets the number of cache hits.
+         * Returns the cache pattern name.
          *
-         * @param hitCount the hit count to set
+         * @return the pattern name
          */
-        public void setHitCount(long hitCount) {
-            this.hitCount = hitCount;
+        public String getPattern() {
+            return pattern;
         }
 
         /**
@@ -480,21 +462,39 @@ public abstract class AbstractCollector implements Collector, AutoCloseable {
         }
 
         /**
-         * Sets the number of cache requests.
-         *
-         * @param requireCount the request count to set
-         */
-        public void setRequireCount(long requireCount) {
-            this.requireCount = requireCount;
-        }
-
-        /**
          * Returns the version number used for optimistic locking.
          *
          * @return the version value
          */
         public long getVersion() {
             return version;
+        }
+
+        /**
+         * Sets the number of cache hits.
+         *
+         * @param hitCount the hit count to set
+         */
+        public void setHitCount(long hitCount) {
+            this.hitCount = hitCount;
+        }
+
+        /**
+         * Sets the cache pattern name.
+         *
+         * @param pattern the pattern name to set
+         */
+        public void setPattern(String pattern) {
+            this.pattern = pattern;
+        }
+
+        /**
+         * Sets the number of cache requests.
+         *
+         * @param requireCount the request count to set
+         */
+        public void setRequireCount(long requireCount) {
+            this.requireCount = requireCount;
         }
 
         /**

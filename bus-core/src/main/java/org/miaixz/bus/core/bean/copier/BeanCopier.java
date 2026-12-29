@@ -89,6 +89,16 @@ public class BeanCopier<T> implements Copier<T>, Serializable {
     }
 
     /**
+     * Performs the property copying operation.
+     *
+     * @return The target object with copied properties.
+     */
+    @Override
+    public T copy() {
+        return copier.copy();
+    }
+
+    /**
      * Creates a {@code BeanCopier} instance with the target class's type as the generic type.
      *
      * @param <T>         The type of the target Bean.
@@ -117,16 +127,6 @@ public class BeanCopier<T> implements Copier<T>, Serializable {
             final Type destType,
             final CopyOptions copyOptions) {
         return new BeanCopier<>(source, target, destType, copyOptions);
-    }
-
-    /**
-     * Performs the property copying operation.
-     *
-     * @return The target object with copied properties.
-     */
-    @Override
-    public T copy() {
-        return copier.copy();
     }
 
 }

@@ -110,12 +110,178 @@ public class BulkData implements Value, Serializable {
     }
 
     /**
-     * Returns the UUID identifier of the bulk data.
+     * Executes the calc length operation.
      *
-     * @return The UUID identifier.
+     * @param encOpts    the enc opts.
+     * @param explicitVR the explicit vr.
+     * @param vr         the vr.
+     * @return the operation result.
      */
-    public String getUUID() {
-        return uuid;
+    @Override
+    public int calcLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
+        if (length == -1)
+            throw new UnsupportedOperationException();
+        return (int) (length + 1) & ~1;
+    }
+
+    /**
+     * Compares this instance with another object for equality.
+     *
+     * @param object the object.
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public boolean equals(Object object) {
+        if (this == object)
+            return true;
+        if (object == null)
+            return false;
+        if (getClass() != object.getClass())
+            return false;
+        BulkData other = (BulkData) object;
+        if (bigEndian != other.bigEndian)
+            return false;
+        if (uri == null) {
+            if (other.uri != null)
+                return false;
+        } else if (!uri.equals(other.uri))
+            return false;
+        if (uuid == null) {
+            return other.uuid == null;
+        } else
+            return uuid.equals(other.uuid);
+    }
+
+    /**
+     * Gets the encoded length.
+     *
+     * @param encOpts    the enc opts.
+     * @param explicitVR the explicit vr.
+     * @param vr         the vr.
+     * @return the encoded length.
+     */
+    @Override
+    public int getEncodedLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
+        return (int) ((length == -1) ? -1 : ((length + 1) & ~1));
+    }
+
+    /**
+     * Returns the hash code.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public int hashCode() {
+        final int prime = 31;
+        int result = 1;
+        result = prime * result + (bigEndian ? 1231 : 1237);
+        result = prime * result + ((uri == null) ? 0 : uri.hashCode());
+        result = prime * result + ((uuid == null) ? 0 : uuid.hashCode());
+        return result;
+    }
+
+    /**
+     * Determines whether empty.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public boolean isEmpty() {
+        return length == 0;
+    }
+
+    /**
+     * Converts this value to bytes.
+     *
+     * @param vr        the vr.
+     * @param bigEndian the big endian.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public byte[] toBytes(VR vr, boolean bigEndian) throws IOException {
+        int intLength = (int) length;
+        if (intLength < 0)
+            throw new UnsupportedOperationException();
+        if (intLength == 0)
+            return new byte[] {};
+        InputStream in = openStream();
+        try {
+            byte[] b = new byte[intLength];
+            StreamKit.readFully(in, b, 0, b.length);
+            if (this.bigEndian != bigEndian) {
+                vr.toggleEndian(b, false);
+            }
+            return b;
+        } finally {
+            in.close();
+        }
+    }
+
+    /**
+     * Returns the string representation.
+     *
+     * @return the string representation.
+     */
+    @Override
+    public String toString() {
+        return "BulkData[uuid=" + uuid + ", uri=" + uri + ", bigEndian=" + bigEndian + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Writes the to.
+     *
+     * @param out the out.
+     * @param vr  the vr.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public void writeTo(ImageOutputStream out, VR vr) throws IOException {
+        InputStream in = openStream();
+        try {
+            if (this.bigEndian != out.isBigEndian())
+                IoKit.copy(in, out, length, vr.numEndianBytes());
+            else
+                IoKit.copy(in, out, length);
+            if ((length & 1) != 0)
+                out.write(vr.paddingByte());
+        } finally {
+            in.close();
+        }
+    }
+
+    /**
+     * Checks if the bulk data is big-endian.
+     *
+     * @return {@code true} if big-endian, {@code false} otherwise.
+     */
+    public boolean bigEndian() {
+        return bigEndian;
+    }
+
+    /**
+     * Returns the {@link File} object referenced by the URI, if it's a file URI.
+     *
+     * @return The {@link File} object.
+     * @throws IllegalStateException if the URI is invalid or not a file URI.
+     */
+    public File getFile() {
+        try {
+            return new File(new URI(uriWithoutQuery()));
+        } catch (URISyntaxException | IllegalArgumentException e) {
+            throw new IllegalStateException("uri: " + uri);
+        }
+    }
+
+    /**
+     * Returns the end position of the data segment, calculated as offset + length.
+     *
+     * @return The end position of the segment, or -1 if length is -1.
+     */
+    public long getSegmentEnd() {
+        if (length == -1)
+            return -1;
+        return offset() + (length & 0xFFFFFFFFL);
     }
 
     /**
@@ -125,6 +291,85 @@ public class BulkData implements Value, Serializable {
      */
     public String getURI() {
         return uri;
+    }
+
+    /**
+     * Returns the UUID identifier of the bulk data.
+     *
+     * @return The UUID identifier.
+     */
+    public String getUUID() {
+        return uuid;
+    }
+
+    /**
+     * Returns the length of the bulk data as an integer. Note that this may truncate if the length exceeds
+     * {@code Integer.MAX_VALUE}.
+     *
+     * @return The length of the data.
+     */
+    public int length() {
+        return (int) length;
+    }
+
+    /**
+     * Returns the actual length of the bulk data as a long, which can represent lengths beyond
+     * {@code Integer.MAX_VALUE}.
+     *
+     * @return The length of the data.
+     */
+    public long longLength() {
+        return length;
+    }
+
+    /**
+     * Returns the offset of the bulk data within its resource.
+     *
+     * @return The offset.
+     */
+    public long offset() {
+        return offset;
+    }
+
+    /**
+     * Opens an {@link InputStream} to the bulk data. Handles both file and URL URIs.
+     *
+     * @return An {@link InputStream} for reading the bulk data.
+     * @throws IOException           if an I/O error occurs.
+     * @throws IllegalStateException if the URI is {@code null}.
+     */
+    public InputStream openStream() throws IOException {
+        if (uri == null)
+            throw new IllegalStateException("uri: null");
+        if (!uri.startsWith("file:"))
+            return UrlKit.parseURL(uri).openStream();
+        InputStream in = new FileInputStream(getFile());
+        StreamKit.skipFully(in, offset);
+        return in;
+    }
+
+    /**
+     * Sets the length of the bulk data. This also updates the URI string.
+     *
+     * @param length The new length. Must be between -1 and 2^32-2 (inclusive).
+     * @throws IllegalArgumentException if the length is out of the valid range.
+     */
+    public void setLength(long length) {
+        if (length < -1 || length > 0xFFFFFFFEL) {
+            throw new IllegalArgumentException("BulkData length limited to -1..2^32-2 but was " + length);
+        }
+        this.length = length;
+        this.uri = this.uri.substring(0, this.uriPathEnd) + "?offset=" + this.offset + "&length=" + length;
+    }
+
+    /**
+     * Sets the offset of the bulk data within its resource. This also updates the URI string.
+     *
+     * @param offset The new offset.
+     */
+    public void setOffset(long offset) {
+        this.offset = offset;
+        this.uri = this.uri.substring(0, this.uriPathEnd) + "?offset=" + offset + "&length=" + length;
     }
 
     /**
@@ -159,65 +404,13 @@ public class BulkData implements Value, Serializable {
     }
 
     /**
-     * Checks if the bulk data is big-endian.
+     * Returns the URI without offset and length query parameters.
      *
-     * @return {@code true} if big-endian, {@code false} otherwise.
+     * @return The URI string without offset and length query parameters.
+     * @throws IllegalStateException if the URI is {@code null}.
      */
-    public boolean bigEndian() {
-        return bigEndian;
-    }
-
-    /**
-     * Returns the length of the bulk data as an integer. Note that this may truncate if the length exceeds
-     * {@code Integer.MAX_VALUE}.
-     *
-     * @return The length of the data.
-     */
-    public int length() {
-        return (int) length;
-    }
-
-    /**
-     * Returns the offset of the bulk data within its resource.
-     *
-     * @return The offset.
-     */
-    public long offset() {
-        return offset;
-    }
-
-    /**
-     * Determines whether empty.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean isEmpty() {
-        return length == 0;
-    }
-
-    /**
-     * Returns the string representation.
-     *
-     * @return the string representation.
-     */
-    @Override
-    public String toString() {
-        return "BulkData[uuid=" + uuid + ", uri=" + uri + ", bigEndian=" + bigEndian + Symbol.BRACKET_RIGHT;
-    }
-
-    /**
-     * Returns the {@link File} object referenced by the URI, if it's a file URI.
-     *
-     * @return The {@link File} object.
-     * @throws IllegalStateException if the URI is invalid or not a file URI.
-     */
-    public File getFile() {
-        try {
-            return new File(new URI(uriWithoutQuery()));
-        } catch (URISyntaxException | IllegalArgumentException e) {
-            throw new IllegalStateException("uri: " + uri);
-        }
+    public String uriWithoutOffsetAndLength() {
+        return uriWithoutQuery();
     }
 
     /**
@@ -230,124 +423,6 @@ public class BulkData implements Value, Serializable {
         if (uri == null)
             throw new IllegalStateException("uri: null");
         return uri.substring(0, uriPathEnd);
-    }
-
-    /**
-     * Returns the URI without offset and length query parameters.
-     *
-     * @return The URI string without offset and length query parameters.
-     * @throws IllegalStateException if the URI is {@code null}.
-     */
-    public String uriWithoutOffsetAndLength() {
-        return uriWithoutQuery();
-    }
-
-    /**
-     * Opens an {@link InputStream} to the bulk data. Handles both file and URL URIs.
-     *
-     * @return An {@link InputStream} for reading the bulk data.
-     * @throws IOException           if an I/O error occurs.
-     * @throws IllegalStateException if the URI is {@code null}.
-     */
-    public InputStream openStream() throws IOException {
-        if (uri == null)
-            throw new IllegalStateException("uri: null");
-        if (!uri.startsWith("file:"))
-            return UrlKit.parseURL(uri).openStream();
-        InputStream in = new FileInputStream(getFile());
-        StreamKit.skipFully(in, offset);
-        return in;
-    }
-
-    /**
-     * Executes the calc length operation.
-     *
-     * @param encOpts    the enc opts.
-     * @param explicitVR the explicit vr.
-     * @param vr         the vr.
-     * @return the operation result.
-     */
-    @Override
-    public int calcLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
-        if (length == -1)
-            throw new UnsupportedOperationException();
-        return (int) (length + 1) & ~1;
-    }
-
-    /**
-     * Gets the encoded length.
-     *
-     * @param encOpts    the enc opts.
-     * @param explicitVR the explicit vr.
-     * @param vr         the vr.
-     * @return the encoded length.
-     */
-    @Override
-    public int getEncodedLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
-        return (int) ((length == -1) ? -1 : ((length + 1) & ~1));
-    }
-
-    /**
-     * Converts this value to bytes.
-     *
-     * @param vr        the vr.
-     * @param bigEndian the big endian.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public byte[] toBytes(VR vr, boolean bigEndian) throws IOException {
-        int intLength = (int) length;
-        if (intLength < 0)
-            throw new UnsupportedOperationException();
-        if (intLength == 0)
-            return new byte[] {};
-        InputStream in = openStream();
-        try {
-            byte[] b = new byte[intLength];
-            StreamKit.readFully(in, b, 0, b.length);
-            if (this.bigEndian != bigEndian) {
-                vr.toggleEndian(b, false);
-            }
-            return b;
-        } finally {
-            in.close();
-        }
-    }
-
-    /**
-     * Writes the to.
-     *
-     * @param out the out.
-     * @param vr  the vr.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public void writeTo(ImageOutputStream out, VR vr) throws IOException {
-        InputStream in = openStream();
-        try {
-            if (this.bigEndian != out.isBigEndian())
-                IoKit.copy(in, out, length, vr.numEndianBytes());
-            else
-                IoKit.copy(in, out, length);
-            if ((length & 1) != 0)
-                out.write(vr.paddingByte());
-        } finally {
-            in.close();
-        }
-    }
-
-    /**
-     * Custom serialization method to write the object's state.
-     *
-     * @param oos The {@link ObjectOutputStream} to write to.
-     * @throws IOException if an I/O error occurs during serialization.
-     */
-    private void writeObject(ObjectOutputStream oos) throws IOException {
-        oos.defaultWriteObject();
-        oos.writeUTF(Builder.maskNull(uuid, Normal.EMPTY));
-        oos.writeUTF(Builder.maskNull(uri, Normal.EMPTY));
-        oos.writeBoolean(bigEndian);
     }
 
     /**
@@ -365,91 +440,16 @@ public class BulkData implements Value, Serializable {
     }
 
     /**
-     * Compares this instance with another object for equality.
+     * Custom serialization method to write the object's state.
      *
-     * @param object the object.
-     * @return true if the condition is met; otherwise false.
+     * @param oos The {@link ObjectOutputStream} to write to.
+     * @throws IOException if an I/O error occurs during serialization.
      */
-    @Override
-    public boolean equals(Object object) {
-        if (this == object)
-            return true;
-        if (object == null)
-            return false;
-        if (getClass() != object.getClass())
-            return false;
-        BulkData other = (BulkData) object;
-        if (bigEndian != other.bigEndian)
-            return false;
-        if (uri == null) {
-            if (other.uri != null)
-                return false;
-        } else if (!uri.equals(other.uri))
-            return false;
-        if (uuid == null) {
-            return other.uuid == null;
-        } else
-            return uuid.equals(other.uuid);
-    }
-
-    /**
-     * Returns the hash code.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public int hashCode() {
-        final int prime = 31;
-        int result = 1;
-        result = prime * result + (bigEndian ? 1231 : 1237);
-        result = prime * result + ((uri == null) ? 0 : uri.hashCode());
-        result = prime * result + ((uuid == null) ? 0 : uuid.hashCode());
-        return result;
-    }
-
-    /**
-     * Returns the end position of the data segment, calculated as offset + length.
-     *
-     * @return The end position of the segment, or -1 if length is -1.
-     */
-    public long getSegmentEnd() {
-        if (length == -1)
-            return -1;
-        return offset() + (length & 0xFFFFFFFFL);
-    }
-
-    /**
-     * Returns the actual length of the bulk data as a long, which can represent lengths beyond
-     * {@code Integer.MAX_VALUE}.
-     *
-     * @return The length of the data.
-     */
-    public long longLength() {
-        return length;
-    }
-
-    /**
-     * Sets the offset of the bulk data within its resource. This also updates the URI string.
-     *
-     * @param offset The new offset.
-     */
-    public void setOffset(long offset) {
-        this.offset = offset;
-        this.uri = this.uri.substring(0, this.uriPathEnd) + "?offset=" + offset + "&length=" + length;
-    }
-
-    /**
-     * Sets the length of the bulk data. This also updates the URI string.
-     *
-     * @param length The new length. Must be between -1 and 2^32-2 (inclusive).
-     * @throws IllegalArgumentException if the length is out of the valid range.
-     */
-    public void setLength(long length) {
-        if (length < -1 || length > 0xFFFFFFFEL) {
-            throw new IllegalArgumentException("BulkData length limited to -1..2^32-2 but was " + length);
-        }
-        this.length = length;
-        this.uri = this.uri.substring(0, this.uriPathEnd) + "?offset=" + this.offset + "&length=" + length;
+    private void writeObject(ObjectOutputStream oos) throws IOException {
+        oos.defaultWriteObject();
+        oos.writeUTF(Builder.maskNull(uuid, Normal.EMPTY));
+        oos.writeUTF(Builder.maskNull(uri, Normal.EMPTY));
+        oos.writeBoolean(bigEndian);
     }
 
     /**

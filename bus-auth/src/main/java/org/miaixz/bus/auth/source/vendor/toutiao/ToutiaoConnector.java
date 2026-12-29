@@ -41,16 +41,6 @@ public class ToutiaoConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Toutiao platform key.
-     *
-     * @return stable Toutiao platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return ToutiaoManifest.ID;
-    }
-
-    /**
      * Binds the Toutiao manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -63,6 +53,16 @@ public class ToutiaoConnector implements VendorConnector {
                 List.of(
                         VendorRegistry
                                 .adapter(ToutiaoManifest.class, ToutiaoSourceAdapter::new, ToutiaoManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable Toutiao platform key.
+     *
+     * @return stable Toutiao platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return ToutiaoManifest.ID;
     }
 
 }

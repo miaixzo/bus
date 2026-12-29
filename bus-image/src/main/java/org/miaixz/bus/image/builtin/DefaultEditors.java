@@ -93,6 +93,38 @@ public class DefaultEditors implements Editors {
     }
 
     /**
+     * Executes the apply operation.
+     *
+     * @param attributes the attributes.
+     * @param context    the context.
+     */
+    @Override
+    public void apply(Attributes attributes, EditorContext context) {
+        if (attributes == null) {
+            return;
+        }
+        if (generateUIDs) {
+            generateNewUIDs(attributes);
+        }
+        if (tagToOverride != null && !tagToOverride.isEmpty()) {
+            attributes.update(UpdatePolicy.OVERWRITE, tagToOverride, null);
+        }
+    }
+
+    /**
+     * Executes the byte hash operation.
+     *
+     * @param value the value.
+     * @return the operation result.
+     */
+    private byte[] byteHash(String value) {
+        Objects.requireNonNull(value, "Value cannot be null");
+        synchronized (hmac) {
+            return hmac.digest(value);
+        }
+    }
+
+    /**
      * Creates the hmac.
      *
      * @param globalKey the global key.
@@ -124,38 +156,6 @@ public class DefaultEditors implements Editors {
     }
 
     /**
-     * Determines whether supported uid tag.
-     *
-     * @param tag the tag.
-     * @return true if the condition is met; otherwise false.
-     */
-    private static boolean isSupportedUidTag(int tag) {
-        return switch (tag) {
-            case Tag.StudyInstanceUID, Tag.SeriesInstanceUID, Tag.SOPInstanceUID, Tag.AffectedSOPInstanceUID, Tag.FailedSOPInstanceUIDList, Tag.MediaStorageSOPInstanceUID, Tag.ReferencedSOPInstanceUID, Tag.ReferencedSOPInstanceUIDInFile, Tag.RequestedSOPInstanceUID, Tag.MultiFrameSourceSOPInstanceUID -> true;
-            default -> false;
-        };
-    }
-
-    /**
-     * Executes the apply operation.
-     *
-     * @param attributes the attributes.
-     * @param context    the context.
-     */
-    @Override
-    public void apply(Attributes attributes, EditorContext context) {
-        if (attributes == null) {
-            return;
-        }
-        if (generateUIDs) {
-            generateNewUIDs(attributes);
-        }
-        if (tagToOverride != null && !tagToOverride.isEmpty()) {
-            attributes.update(UpdatePolicy.OVERWRITE, tagToOverride, null);
-        }
-    }
-
-    /**
      * Executes the generate new ui ds operation.
      *
      * @param attributes the attributes.
@@ -174,19 +174,29 @@ public class DefaultEditors implements Editors {
     }
 
     /**
-     * Processes the uid value.
+     * Determines whether supported uid tag.
+     *
+     * @param tag the tag.
+     * @return true if the condition is met; otherwise false.
+     */
+    private static boolean isSupportedUidTag(int tag) {
+        return switch (tag) {
+            case Tag.StudyInstanceUID, Tag.SeriesInstanceUID, Tag.SOPInstanceUID, Tag.AffectedSOPInstanceUID, Tag.FailedSOPInstanceUIDList, Tag.MediaStorageSOPInstanceUID, Tag.ReferencedSOPInstanceUID, Tag.ReferencedSOPInstanceUIDInFile, Tag.RequestedSOPInstanceUID, Tag.MultiFrameSourceSOPInstanceUID -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Processes the single value.
      *
      * @param attrs the attrs.
      * @param tag   the tag.
      * @param value the value.
      */
-    private void processUidValue(Attributes attrs, int tag, Object value) {
-        if (value instanceof byte[]) {
-            processStringValues(attrs, tag, attrs.getStrings(tag));
-        } else if (value instanceof String[] strings) {
-            processStringValues(attrs, tag, strings);
-        } else {
-            processSingleValue(attrs, tag, value.toString());
+    private void processSingleValue(Attributes attrs, int tag, String value) {
+        String hashedUid = uidHash(value);
+        if (hashedUid != null) {
+            attrs.setString(tag, VR.UI, hashedUid);
         }
     }
 
@@ -212,16 +222,19 @@ public class DefaultEditors implements Editors {
     }
 
     /**
-     * Processes the single value.
+     * Processes the uid value.
      *
      * @param attrs the attrs.
      * @param tag   the tag.
      * @param value the value.
      */
-    private void processSingleValue(Attributes attrs, int tag, String value) {
-        String hashedUid = uidHash(value);
-        if (hashedUid != null) {
-            attrs.setString(tag, VR.UI, hashedUid);
+    private void processUidValue(Attributes attrs, int tag, Object value) {
+        if (value instanceof byte[]) {
+            processStringValues(attrs, tag, attrs.getStrings(tag));
+        } else if (value instanceof String[] strings) {
+            processStringValues(attrs, tag, strings);
+        } else {
+            processSingleValue(attrs, tag, value.toString());
         }
     }
 
@@ -241,19 +254,6 @@ public class DefaultEditors implements Editors {
         uuid[6] = (byte) ((uuid[6] & 0x0F) | 0x40);
         uuid[8] = (byte) ((uuid[8] & 0x3F) | 0x80);
         return "2.25." + new BigInteger(1, uuid);
-    }
-
-    /**
-     * Executes the byte hash operation.
-     *
-     * @param value the value.
-     * @return the operation result.
-     */
-    private byte[] byteHash(String value) {
-        Objects.requireNonNull(value, "Value cannot be null");
-        synchronized (hmac) {
-            return hmac.digest(value);
-        }
     }
 
 }

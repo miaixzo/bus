@@ -41,22 +41,6 @@ import org.miaixz.bus.validate.nimble.IntRangeMatcher;
 public @interface IntRange {
 
     /**
-     * The minimum value (inclusive).
-     *
-     * @return the minimum value.
-     */
-    @Filler("min")
-    int min() default Integer.MIN_VALUE;
-
-    /**
-     * The maximum value (inclusive).
-     *
-     * @return the maximum value.
-     */
-    @Filler("max")
-    int max() default Integer.MAX_VALUE;
-
-    /**
      * The error code to be used when validation fails.
      *
      * @return the error code.
@@ -71,6 +55,13 @@ public @interface IntRange {
     String desc() default ErrorCode._INT_RANGE_VALUE;
 
     /**
+     * The name of the field being validated.
+     *
+     * @return the field name.
+     */
+    String field() default Builder.DEFAULT_FIELD;
+
+    /**
      * The validation groups this constraint belongs to.
      *
      * @return an array of group names.
@@ -78,10 +69,19 @@ public @interface IntRange {
     String[] group() default {};
 
     /**
-     * The name of the field being validated.
+     * The maximum value (inclusive).
      *
-     * @return the field name.
+     * @return the maximum value.
      */
-    String field() default Builder.DEFAULT_FIELD;
+    @Filler("max")
+    int max() default Integer.MAX_VALUE;
+
+    /**
+     * The minimum value (inclusive).
+     *
+     * @return the minimum value.
+     */
+    @Filler("min")
+    int min() default Integer.MIN_VALUE;
 
 }

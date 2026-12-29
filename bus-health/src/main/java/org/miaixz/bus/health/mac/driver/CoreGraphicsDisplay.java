@@ -85,6 +85,15 @@ public final class CoreGraphicsDisplay {
     }
 
     /**
+     * Gets the current display mode.
+     *
+     * @return the current mode, or an empty optional
+     */
+    public Optional<DisplayMode> getMode() {
+        return Optional.ofNullable(this.mode);
+    }
+
+    /**
      * Reports whether the display is built in.
      *
      * @return {@code true} for a built-in display
@@ -103,42 +112,22 @@ public final class CoreGraphicsDisplay {
     }
 
     /**
-     * Gets the current display mode.
+     * Finds the unique built-in CoreGraphics display.
      *
-     * @return the current mode, or an empty optional
+     * @param displays active CoreGraphics displays
+     * @return the unique built-in display, or an empty optional
      */
-    public Optional<DisplayMode> getMode() {
-        return Optional.ofNullable(this.mode);
-    }
-
-    /**
-     * Builds a display mode from CoreGraphics values.
-     *
-     * @param x           the desktop x origin in points
-     * @param y           the desktop y origin in points
-     * @param width       the logical width in the current orientation
-     * @param height      the logical height in the current orientation
-     * @param pixelWidth  the unrotated native pixel width
-     * @param pixelHeight the unrotated native pixel height
-     * @param refreshRate the refresh rate in hertz
-     * @param rotation    the clockwise rotation in degrees
-     * @return the normalized display mode
-     */
-    public static DisplayMode toMode(
-            double x,
-            double y,
-            double width,
-            double height,
-            long pixelWidth,
-            long pixelHeight,
-            double refreshRate,
-            double rotation) {
-        int degrees = (int) Math.round(rotation);
-        boolean quarterTurn = Math.abs(degrees) % (Normal._90 * Normal._2) == Normal._90;
-        int currentPixelWidth = (int) (quarterTurn ? pixelHeight : pixelWidth);
-        int currentPixelHeight = (int) (quarterTurn ? pixelWidth : pixelHeight);
-        return new DisplayModeImpl((int) Math.round(x), (int) Math.round(y), (int) Math.round(width),
-                (int) Math.round(height), currentPixelWidth, currentPixelHeight, refreshRate, degrees);
+    public static Optional<CoreGraphicsDisplay> matchBuiltIn(List<CoreGraphicsDisplay> displays) {
+        CoreGraphicsDisplay match = null;
+        for (CoreGraphicsDisplay display : displays) {
+            if (display.builtIn) {
+                if (match != null) {
+                    return Optional.empty();
+                }
+                match = display;
+            }
+        }
+        return Optional.ofNullable(match);
     }
 
     /**
@@ -170,22 +159,33 @@ public final class CoreGraphicsDisplay {
     }
 
     /**
-     * Finds the unique built-in CoreGraphics display.
+     * Builds a display mode from CoreGraphics values.
      *
-     * @param displays active CoreGraphics displays
-     * @return the unique built-in display, or an empty optional
+     * @param x           the desktop x origin in points
+     * @param y           the desktop y origin in points
+     * @param width       the logical width in the current orientation
+     * @param height      the logical height in the current orientation
+     * @param pixelWidth  the unrotated native pixel width
+     * @param pixelHeight the unrotated native pixel height
+     * @param refreshRate the refresh rate in hertz
+     * @param rotation    the clockwise rotation in degrees
+     * @return the normalized display mode
      */
-    public static Optional<CoreGraphicsDisplay> matchBuiltIn(List<CoreGraphicsDisplay> displays) {
-        CoreGraphicsDisplay match = null;
-        for (CoreGraphicsDisplay display : displays) {
-            if (display.builtIn) {
-                if (match != null) {
-                    return Optional.empty();
-                }
-                match = display;
-            }
-        }
-        return Optional.ofNullable(match);
+    public static DisplayMode toMode(
+            double x,
+            double y,
+            double width,
+            double height,
+            long pixelWidth,
+            long pixelHeight,
+            double refreshRate,
+            double rotation) {
+        int degrees = (int) Math.round(rotation);
+        boolean quarterTurn = Math.abs(degrees) % (Normal._90 * Normal._2) == Normal._90;
+        int currentPixelWidth = (int) (quarterTurn ? pixelHeight : pixelWidth);
+        int currentPixelHeight = (int) (quarterTurn ? pixelWidth : pixelHeight);
+        return new DisplayModeImpl((int) Math.round(x), (int) Math.round(y), (int) Math.round(width),
+                (int) Math.round(height), currentPixelWidth, currentPixelHeight, refreshRate, degrees);
     }
 
 }

@@ -76,43 +76,14 @@ public class IssueEvent implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the user.
-     *
-     * @return the result
-     */
-
-    public User getUser() {
-        return user;
-    }
-
-    /**
-     * Sets the user.
-     *
-     * @param user the user value
-     */
-
-    public void setUser(User user) {
-        this.user = user;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -126,33 +97,13 @@ public class IssueEvent implements Serializable {
     }
 
     /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(String createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns the resource type.
+     * Returns the id.
      *
      * @return the result
      */
 
-    public ResourceType getResourceType() {
-        return resourceType;
-    }
-
-    /**
-     * Sets the resource type.
-     *
-     * @param resourceType the resource type value
-     */
-
-    public void setResourceType(ResourceType resourceType) {
-        this.resourceType = resourceType;
+    public Long getId() {
+        return id;
     }
 
     /**
@@ -166,13 +117,13 @@ public class IssueEvent implements Serializable {
     }
 
     /**
-     * Sets the resource id.
+     * Returns the resource type.
      *
-     * @param resourceId the resource id value
+     * @return the result
      */
 
-    public void setResourceId(Long resourceId) {
-        this.resourceId = resourceId;
+    public ResourceType getResourceType() {
+        return resourceType;
     }
 
     /**
@@ -186,6 +137,56 @@ public class IssueEvent implements Serializable {
     }
 
     /**
+     * Returns the user.
+     *
+     * @return the result
+     */
+
+    public User getUser() {
+        return user;
+    }
+
+    /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(String createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the resource id.
+     *
+     * @param resourceId the resource id value
+     */
+
+    public void setResourceId(Long resourceId) {
+        this.resourceId = resourceId;
+    }
+
+    /**
+     * Sets the resource type.
+     *
+     * @param resourceType the resource type value
+     */
+
+    public void setResourceType(ResourceType resourceType) {
+        this.resourceType = resourceType;
+    }
+
+    /**
      * Sets the state.
      *
      * @param state the state value
@@ -196,14 +197,13 @@ public class IssueEvent implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the user.
      *
-     * @return the result
+     * @param user the user value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setUser(User user) {
+        this.user = user;
     }
 
     /**
@@ -221,6 +221,17 @@ public class IssueEvent implements Serializable {
          */
         private static JacksonJsonEnumCodec<ResourceType> enumCodec = new JacksonJsonEnumCodec<>(ResourceType.class,
                 true, true);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -242,17 +253,6 @@ public class IssueEvent implements Serializable {
 
         @JsonValue
         public String toValue() {
-            return (enumCodec.toString(this));
-        }
-
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
             return (enumCodec.toString(this));
         }
 

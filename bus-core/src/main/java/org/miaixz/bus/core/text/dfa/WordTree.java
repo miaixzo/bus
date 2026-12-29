@@ -67,27 +67,42 @@ public class WordTree extends HashMap<Character, WordTree> {
     }
 
     /**
-     * Creates a {@code WordTree} from a predefined set of keywords.
-     *
-     * @param words The initial keywords.
-     * @return A new {@code WordTree} instance.
+     * Clears all words from the tree.
      */
-    public static WordTree of(final String... words) {
-        final WordTree wordTree = new WordTree(words.length);
-        for (final String word : words) {
-            wordTree.addWord(word);
+    @Override
+    public void clear() {
+        super.clear();
+        if (null != endCharacterSet) {
+            this.endCharacterSet.clear();
         }
-        return wordTree;
     }
 
     /**
-     * Sets a character filter to ignore certain characters during matching.
+     * Adds a single word to the tree.
      *
-     * @param charFilter The filter function.
+     * @param word The word to add.
      * @return this instance for chaining.
      */
-    public WordTree setCharFilter(final PredicateX<Character> charFilter) {
-        this.charFilter = charFilter;
+    public WordTree addWord(final String word) {
+        if (null == word) {
+            return this;
+        }
+        final PredicateX<Character> charFilter = this.charFilter;
+        WordTree parent = null;
+        WordTree current = this;
+        WordTree child;
+        Character lastAcceptedChar = null;
+        for (final char c : word.toCharArray()) {
+            if (charFilter.test(c)) {
+                child = current.computeIfAbsent(c, character -> new WordTree(1));
+                parent = current;
+                current = child;
+                lastAcceptedChar = c;
+            }
+        }
+        if (null != parent) {
+            parent.setEnd(lastAcceptedChar);
+        }
         return this;
     }
 
@@ -121,32 +136,12 @@ public class WordTree extends HashMap<Character, WordTree> {
     }
 
     /**
-     * Adds a single word to the tree.
+     * Flattens the WordTree into a list of all contained keywords.
      *
-     * @param word The word to add.
-     * @return this instance for chaining.
+     * @return A list of keywords.
      */
-    public WordTree addWord(final String word) {
-        if (null == word) {
-            return this;
-        }
-        final PredicateX<Character> charFilter = this.charFilter;
-        WordTree parent = null;
-        WordTree current = this;
-        WordTree child;
-        Character lastAcceptedChar = null;
-        for (final char c : word.toCharArray()) {
-            if (charFilter.test(c)) {
-                child = current.computeIfAbsent(c, character -> new WordTree(1));
-                parent = current;
-                current = child;
-                lastAcceptedChar = c;
-            }
-        }
-        if (null != parent) {
-            parent.setEnd(lastAcceptedChar);
-        }
-        return this;
+    public List<String> flatten() {
+        return EasyStream.of(this.entrySet()).flat(this::innerFlatten).toList();
     }
 
     /**
@@ -171,21 +166,6 @@ public class WordTree extends HashMap<Character, WordTree> {
     }
 
     /**
-     * Finds the first occurrence of a keyword and returns it as a {@link FoundWord} object, which includes the start
-     * and end indices.
-     *
-     * @param text The text to be checked.
-     * @return The {@link FoundWord} object, or null if no match is found.
-     */
-    public FoundWord matchWord(final String text) {
-        if (null == text) {
-            return null;
-        }
-        final List<FoundWord> matchAll = matchAllWords(text, 1);
-        return CollKit.get(matchAll, 0);
-    }
-
-    /**
      * Finds all occurrences of keywords in the text.
      *
      * @param text The text to be checked.
@@ -193,16 +173,6 @@ public class WordTree extends HashMap<Character, WordTree> {
      */
     public List<String> matchAll(final String text) {
         return matchAll(text, -1);
-    }
-
-    /**
-     * Finds all occurrences of keywords in the text.
-     *
-     * @param text The text to be checked.
-     * @return A list of {@link FoundWord} objects.
-     */
-    public List<FoundWord> matchAllWords(final String text) {
-        return matchAllWords(text, -1);
     }
 
     /**
@@ -214,17 +184,6 @@ public class WordTree extends HashMap<Character, WordTree> {
      */
     public List<String> matchAll(final String text, final int limit) {
         return matchAll(text, limit, false, false);
-    }
-
-    /**
-     * Finds all occurrences of keywords in the text, up to a specified limit.
-     *
-     * @param text  The text to be checked.
-     * @param limit The maximum number of matches to find.
-     * @return A list of {@link FoundWord} objects.
-     */
-    public List<FoundWord> matchAllWords(final String text, final int limit) {
-        return matchAllWords(text, limit, false, false);
     }
 
     /**
@@ -245,6 +204,27 @@ public class WordTree extends HashMap<Character, WordTree> {
             final boolean isGreedMatch) {
         final List<FoundWord> matchAllWords = matchAllWords(text, limit, isDensityMatch, isGreedMatch);
         return CollKit.map(matchAllWords, FoundWord::toString);
+    }
+
+    /**
+     * Finds all occurrences of keywords in the text.
+     *
+     * @param text The text to be checked.
+     * @return A list of {@link FoundWord} objects.
+     */
+    public List<FoundWord> matchAllWords(final String text) {
+        return matchAllWords(text, -1);
+    }
+
+    /**
+     * Finds all occurrences of keywords in the text, up to a specified limit.
+     *
+     * @param text  The text to be checked.
+     * @param limit The maximum number of matches to find.
+     * @return A list of {@link FoundWord} objects.
+     */
+    public List<FoundWord> matchAllWords(final String text, final int limit) {
+        return matchAllWords(text, limit, false, false);
     }
 
     /**
@@ -315,12 +295,43 @@ public class WordTree extends HashMap<Character, WordTree> {
     }
 
     /**
-     * Flattens the WordTree into a list of all contained keywords.
+     * Finds the first occurrence of a keyword and returns it as a {@link FoundWord} object, which includes the start
+     * and end indices.
      *
-     * @return A list of keywords.
+     * @param text The text to be checked.
+     * @return The {@link FoundWord} object, or null if no match is found.
      */
-    public List<String> flatten() {
-        return EasyStream.of(this.entrySet()).flat(this::innerFlatten).toList();
+    public FoundWord matchWord(final String text) {
+        if (null == text) {
+            return null;
+        }
+        final List<FoundWord> matchAll = matchAllWords(text, 1);
+        return CollKit.get(matchAll, 0);
+    }
+
+    /**
+     * Creates a {@code WordTree} from a predefined set of keywords.
+     *
+     * @param words The initial keywords.
+     * @return A new {@code WordTree} instance.
+     */
+    public static WordTree of(final String... words) {
+        final WordTree wordTree = new WordTree(words.length);
+        for (final String word : words) {
+            wordTree.addWord(word);
+        }
+        return wordTree;
+    }
+
+    /**
+     * Sets a character filter to ignore certain characters during matching.
+     *
+     * @param charFilter The filter function.
+     * @return this instance for chaining.
+     */
+    public WordTree setCharFilter(final PredicateX<Character> charFilter) {
+        this.charFilter = charFilter;
+        return this;
     }
 
     /**
@@ -358,17 +369,6 @@ public class WordTree extends HashMap<Character, WordTree> {
             endCharacterSet = new HashSet<>(2);
         }
         this.endCharacterSet.add(c);
-    }
-
-    /**
-     * Clears all words from the tree.
-     */
-    @Override
-    public void clear() {
-        super.clear();
-        if (null != endCharacterSet) {
-            this.endCharacterSet.clear();
-        }
     }
 
 }

@@ -73,92 +73,6 @@ public class StorageOptions implements Serializable {
     }
 
     /**
-     * Executes the value of operation.
-     *
-     * @param extNeg the ext neg.
-     * @return the operation result.
-     */
-    public static StorageOptions valueOf(ExtendedNegotiation extNeg) {
-        return new StorageOptions(LevelOfSupport.valueOf(extNeg.getField(0, (byte) 3)),
-                DigitalSignatureSupport.valueOf(extNeg.getField(2, (byte) 0)),
-                ElementCoercion.valueOf(extNeg.getField(4, (byte) 2)));
-    }
-
-    /**
-     * Gets the level of support.
-     *
-     * @return the level of support.
-     */
-    public LevelOfSupport getLevelOfSupport() {
-        return levelOfSupport;
-    }
-
-    /**
-     * Sets the level of support.
-     *
-     * @param levelOfSupport the level of support.
-     */
-    public void setLevelOfSupport(LevelOfSupport levelOfSupport) {
-        this.levelOfSupport = levelOfSupport;
-    }
-
-    /**
-     * Gets the digital signature support.
-     *
-     * @return the digital signature support.
-     */
-    public DigitalSignatureSupport getDigitalSignatureSupport() {
-        return digitalSignatureSupport;
-    }
-
-    /**
-     * Sets the digital signature support.
-     *
-     * @param digitalSignatureSupport the digital signature support.
-     */
-    public void setDigitalSignatureSupport(DigitalSignatureSupport digitalSignatureSupport) {
-        this.digitalSignatureSupport = digitalSignatureSupport;
-    }
-
-    /**
-     * Gets the element coercion.
-     *
-     * @return the element coercion.
-     */
-    public ElementCoercion getElementCoercion() {
-        return elementCoercion;
-    }
-
-    /**
-     * Sets the element coercion.
-     *
-     * @param elementCoercion the element coercion.
-     */
-    public void setElementCoercion(ElementCoercion elementCoercion) {
-        this.elementCoercion = elementCoercion;
-    }
-
-    /**
-     * Converts this value to extended negotiation information.
-     *
-     * @return the operation result.
-     */
-    public byte[] toExtendedNegotiationInformation() {
-        return new byte[] { (byte) levelOfSupport.ordinal(), 0, (byte) digitalSignatureSupport.ordinal(), 0,
-                (byte) elementCoercion.ordinal(), 0 };
-    }
-
-    /**
-     * Returns the hash code.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public int hashCode() {
-        return levelOfSupport.hashCode() + digitalSignatureSupport.hashCode() + elementCoercion.hashCode();
-    }
-
-    /**
      * Compares this instance with another object for equality.
      *
      * @param o the o.
@@ -177,6 +91,16 @@ public class StorageOptions implements Serializable {
     }
 
     /**
+     * Returns the hash code.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public int hashCode() {
+        return levelOfSupport.hashCode() + digitalSignatureSupport.hashCode() + elementCoercion.hashCode();
+    }
+
+    /**
      * Returns the string representation.
      *
      * @return the string representation.
@@ -186,6 +110,82 @@ public class StorageOptions implements Serializable {
         return "StorageOptions[levelOfSupport=" + levelOfSupport.ordinal() + ", digitalSignatureSupport="
                 + digitalSignatureSupport.ordinal() + ", elementCoercion=" + elementCoercion.ordinal()
                 + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Gets the digital signature support.
+     *
+     * @return the digital signature support.
+     */
+    public DigitalSignatureSupport getDigitalSignatureSupport() {
+        return digitalSignatureSupport;
+    }
+
+    /**
+     * Gets the element coercion.
+     *
+     * @return the element coercion.
+     */
+    public ElementCoercion getElementCoercion() {
+        return elementCoercion;
+    }
+
+    /**
+     * Gets the level of support.
+     *
+     * @return the level of support.
+     */
+    public LevelOfSupport getLevelOfSupport() {
+        return levelOfSupport;
+    }
+
+    /**
+     * Sets the digital signature support.
+     *
+     * @param digitalSignatureSupport the digital signature support.
+     */
+    public void setDigitalSignatureSupport(DigitalSignatureSupport digitalSignatureSupport) {
+        this.digitalSignatureSupport = digitalSignatureSupport;
+    }
+
+    /**
+     * Sets the element coercion.
+     *
+     * @param elementCoercion the element coercion.
+     */
+    public void setElementCoercion(ElementCoercion elementCoercion) {
+        this.elementCoercion = elementCoercion;
+    }
+
+    /**
+     * Sets the level of support.
+     *
+     * @param levelOfSupport the level of support.
+     */
+    public void setLevelOfSupport(LevelOfSupport levelOfSupport) {
+        this.levelOfSupport = levelOfSupport;
+    }
+
+    /**
+     * Converts this value to extended negotiation information.
+     *
+     * @return the operation result.
+     */
+    public byte[] toExtendedNegotiationInformation() {
+        return new byte[] { (byte) levelOfSupport.ordinal(), 0, (byte) digitalSignatureSupport.ordinal(), 0,
+                (byte) elementCoercion.ordinal(), 0 };
+    }
+
+    /**
+     * Executes the value of operation.
+     *
+     * @param extNeg the ext neg.
+     * @return the operation result.
+     */
+    public static StorageOptions valueOf(ExtendedNegotiation extNeg) {
+        return new StorageOptions(LevelOfSupport.valueOf(extNeg.getField(0, (byte) 3)),
+                DigitalSignatureSupport.valueOf(extNeg.getField(2, (byte) 0)),
+                ElementCoercion.valueOf(extNeg.getField(4, (byte) 2)));
     }
 
     /**

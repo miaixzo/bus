@@ -311,6 +311,76 @@ public final class ExifToDicom {
     }
 
     /**
+     * Decodes UserComment: an 8-byte character code ("ASCII", "UNICODE", "JIS" or undefined) followed by the text.
+     *
+     * @param value the encoded EXIF comment value
+     * @return the decoded comment text, or null for an unsupported character code
+     */
+    static String decodeUserComment(ExifValue value) {
+        byte[] data = value.bytes();
+        if (data.length <= USER_COMMENT_CODE_LENGTH) {
+            return Normal.EMPTY;
+        }
+        String code = new String(data, 0, USER_COMMENT_CODE_LENGTH, Charset.US_ASCII).replace("\0", Normal.EMPTY)
+                .trim();
+        byte[] text = Arrays.copyOfRange(data, USER_COMMENT_CODE_LENGTH, data.length);
+        String comment;
+        if ("UNICODE".equals(code)) {
+            // UCS-2, in practice in the byte order of the TIFF block. Guess it from the zero bytes.
+            boolean littleEndian = text.length > 1 && text[0] != 0 && text[1] == 0;
+            comment = new String(text, littleEndian ? Charset.UTF_16_LE : Charset.UTF_16_BE);
+        } else if ("JIS".equals(code)) {
+            return Normal.EMPTY; // Not supported
+        } else {
+            comment = new String(text, Charset.UTF_8);
+        }
+        return comment.replace("\0", Normal.EMPTY).trim();
+    }
+
+    /**
+     * Converts an EXIF date and time ({@code YYYY:MM:DD HH:MM:SS}) to a DICOM DT value
+     * ({@code YYYYMMDDHHMMSS.FFFFFF&ZZXX}).
+     *
+     * @return the DT value, null when the date is missing or unknown (blank or zero-filled)
+     * @param dateTime the EXIF date and time in yyyy:MM:dd HH:mm:ss form
+     * @param subSec   the optional decimal fractional-second digits
+     * @param offset   the number of results to skip
+     */
+    static String toDicomDateTime(String dateTime, String subSec, String offset) {
+        Matcher m = EXIF_DATE_TIME.matcher(dateTime == null ? Normal.EMPTY : dateTime.trim());
+        if (!m.matches() || "0000".equals(m.group(1)) || "00".equals(m.group(2))) {
+            return null;
+        }
+        StringBuilder dt = new StringBuilder(26);
+        for (int i = 1; i <= 6; i++) {
+            dt.append(m.group(i));
+        }
+        String fraction = subSec == null ? Normal.EMPTY : subSec.trim();
+        if (DIGITS.matcher(fraction).matches()) {
+            dt.append(Symbol.C_DOT).append(fraction, 0, Math.min(fraction.length(), MAX_FRACTION_DIGITS));
+        }
+        Matcher o = EXIF_OFFSET.matcher(offset == null ? Normal.EMPTY : offset.trim());
+        if (o.matches()) {
+            dt.append(o.group(1)).append(o.group(2)).append(o.group(3));
+        }
+        return dt.toString();
+    }
+
+    /**
+     * Checks whether an integer fits the numeric range of the target DICOM VR.
+     *
+     * @param vr    the target DICOM value representation
+     * @param value the integer to validate against the target VR
+     * @return whether the integer can be represented by the target VR
+     */
+    private static boolean fits(VR vr, long value) {
+        if (vr == VR.US) {
+            return value >= 0 && value <= 0xFFFF;
+        }
+        return value >= Integer.MIN_VALUE && value <= Integer.MAX_VALUE;
+    }
+
+    /**
      * Copies a compatible EXIF numeric value into a DICOM attribute without overwriting existing values.
      *
      * @param attrs the mutable DICOM dataset
@@ -343,121 +413,6 @@ public final class ExifToDicom {
     }
 
     /**
-     * Checks whether an integer fits the numeric range of the target DICOM VR.
-     *
-     * @param vr    the target DICOM value representation
-     * @param value the integer to validate against the target VR
-     * @return whether the integer can be represented by the target VR
-     */
-    private static boolean fits(VR vr, long value) {
-        if (vr == VR.US) {
-            return value >= 0 && value <= 0xFFFF;
-        }
-        return value >= Integer.MIN_VALUE && value <= Integer.MAX_VALUE;
-    }
-
-    /**
-     * Writes nonblank mapped text only when the DICOM attribute has no value.
-     *
-     * @param attrs the mutable DICOM dataset
-     * @param tag   the DICOM attribute tag or EXIF tag identifier
-     * @param vr    the target DICOM value representation
-     * @param value the optional text to write
-     */
-    private static void putString(Attributes attrs, int tag, VR vr, String value) {
-        if (value == null || value.isBlank() || attrs.containsValue(tag)) {
-            return;
-        }
-        String text = value;
-        if (vr == VR.CS || vr == VR.LO || vr == VR.SH) {
-            // Single-valued: the backslash is the DICOM value delimiter
-            text = text.replace(Symbol.C_BACKSLASH, Symbol.C_SLASH);
-            int max = vr == VR.LO ? 64 : 16;
-            if (text.length() > max) {
-                text = text.substring(0, max).trim();
-            }
-            if (vr == VR.CS) {
-                text = StringKit.toUpperCase(text);
-            }
-        }
-        attrs.setString(tag, vr, text);
-    }
-
-    /**
-     * ImageDescription, or UserComment when there is no description, to Image Comments.
-     *
-     * @param exif  the decoded standard and GPS EXIF tags
-     * @param attrs the mutable DICOM dataset
-     */
-    private static void putImageComments(ExifData exif, Attributes attrs) {
-        String comment = exif.get(IMAGE_DESCRIPTION).map(ExifValue::asString).orElse(Normal.EMPTY);
-        if (comment.isEmpty()) {
-            comment = exif.get(USER_COMMENT).map(ExifToDicom::decodeUserComment).orElse(Normal.EMPTY);
-        }
-        putString(attrs, Tag.ImageComments, VR.LT, comment);
-    }
-
-    /**
-     * Decodes UserComment: an 8-byte character code ("ASCII", "UNICODE", "JIS" or undefined) followed by the text.
-     *
-     * @param value the encoded EXIF comment value
-     * @return the decoded comment text, or null for an unsupported character code
-     */
-    static String decodeUserComment(ExifValue value) {
-        byte[] data = value.bytes();
-        if (data.length <= USER_COMMENT_CODE_LENGTH) {
-            return Normal.EMPTY;
-        }
-        String code = new String(data, 0, USER_COMMENT_CODE_LENGTH, Charset.US_ASCII).replace("\0", Normal.EMPTY)
-                .trim();
-        byte[] text = Arrays.copyOfRange(data, USER_COMMENT_CODE_LENGTH, data.length);
-        String comment;
-        if ("UNICODE".equals(code)) {
-            // UCS-2, in practice in the byte order of the TIFF block. Guess it from the zero bytes.
-            boolean littleEndian = text.length > 1 && text[0] != 0 && text[1] == 0;
-            comment = new String(text, littleEndian ? Charset.UTF_16_LE : Charset.UTF_16_BE);
-        } else if ("JIS".equals(code)) {
-            return Normal.EMPTY; // Not supported
-        } else {
-            comment = new String(text, Charset.UTF_8);
-        }
-        return comment.replace("\0", Normal.EMPTY).trim();
-    }
-
-    /**
-     * Splits the EXIF Flash bit field into the five attributes of the acquisition module.
-     *
-     * @param exif  the decoded standard and GPS EXIF tags
-     * @param attrs the mutable DICOM dataset
-     */
-    private static void putFlash(ExifData exif, Attributes attrs) {
-        Optional<ExifValue> flash = exif.get(FLASH);
-        long[] values = flash.map(ExifValue::asLongs).orElse(new long[0]);
-        if (values.length == 0) {
-            return;
-        }
-        int bits = (int) values[0];
-        putUS(attrs, Tag.FlashFiringStatus, bits & 0x01);
-        putUS(attrs, Tag.FlashReturnStatus, (bits >> 1) & 0x03);
-        putUS(attrs, Tag.FlashMode, (bits >> 3) & 0x03);
-        putUS(attrs, Tag.FlashFunctionPresent, (bits >> 5) & 0x01);
-        putUS(attrs, Tag.FlashRedEyeMode, (bits >> 6) & 0x01);
-    }
-
-    /**
-     * Writes an unsigned-short EXIF-derived acquisition value without replacing existing data.
-     *
-     * @param attrs the mutable DICOM dataset
-     * @param tag   the DICOM attribute tag or EXIF tag identifier
-     * @param value the unsigned-short acquisition value
-     */
-    private static void putUS(Attributes attrs, int tag, int value) {
-        if (!attrs.containsValue(tag)) {
-            attrs.setInt(tag, VR.US, value);
-        }
-    }
-
-    /**
      * DateTimeOriginal to Acquisition DateTime, DateTimeDigitized to Content Date and Time. The offset from UTC is kept
      * in the DT value itself rather than in Timezone Offset From UTC, which would apply to every date and time of the
      * instance.
@@ -482,6 +437,26 @@ public final class ExifToDicom {
                 attrs.setString(Tag.ContentTime, VR.TM, digitized.substring(8));
             }
         }
+    }
+
+    /**
+     * Splits the EXIF Flash bit field into the five attributes of the acquisition module.
+     *
+     * @param exif  the decoded standard and GPS EXIF tags
+     * @param attrs the mutable DICOM dataset
+     */
+    private static void putFlash(ExifData exif, Attributes attrs) {
+        Optional<ExifValue> flash = exif.get(FLASH);
+        long[] values = flash.map(ExifValue::asLongs).orElse(new long[0]);
+        if (values.length == 0) {
+            return;
+        }
+        int bits = (int) values[0];
+        putUS(attrs, Tag.FlashFiringStatus, bits & 0x01);
+        putUS(attrs, Tag.FlashReturnStatus, (bits >> 1) & 0x03);
+        putUS(attrs, Tag.FlashMode, (bits >> 3) & 0x03);
+        putUS(attrs, Tag.FlashFunctionPresent, (bits >> 5) & 0x01);
+        putUS(attrs, Tag.FlashRedEyeMode, (bits >> 6) & 0x01);
     }
 
     /**
@@ -514,6 +489,60 @@ public final class ExifToDicom {
     }
 
     /**
+     * ImageDescription, or UserComment when there is no description, to Image Comments.
+     *
+     * @param exif  the decoded standard and GPS EXIF tags
+     * @param attrs the mutable DICOM dataset
+     */
+    private static void putImageComments(ExifData exif, Attributes attrs) {
+        String comment = exif.get(IMAGE_DESCRIPTION).map(ExifValue::asString).orElse(Normal.EMPTY);
+        if (comment.isEmpty()) {
+            comment = exif.get(USER_COMMENT).map(ExifToDicom::decodeUserComment).orElse(Normal.EMPTY);
+        }
+        putString(attrs, Tag.ImageComments, VR.LT, comment);
+    }
+
+    /**
+     * Writes nonblank mapped text only when the DICOM attribute has no value.
+     *
+     * @param attrs the mutable DICOM dataset
+     * @param tag   the DICOM attribute tag or EXIF tag identifier
+     * @param vr    the target DICOM value representation
+     * @param value the optional text to write
+     */
+    private static void putString(Attributes attrs, int tag, VR vr, String value) {
+        if (value == null || value.isBlank() || attrs.containsValue(tag)) {
+            return;
+        }
+        String text = value;
+        if (vr == VR.CS || vr == VR.LO || vr == VR.SH) {
+            // Single-valued: the backslash is the DICOM value delimiter
+            text = text.replace(Symbol.C_BACKSLASH, Symbol.C_SLASH);
+            int max = vr == VR.LO ? 64 : 16;
+            if (text.length() > max) {
+                text = text.substring(0, max).trim();
+            }
+            if (vr == VR.CS) {
+                text = StringKit.toUpperCase(text);
+            }
+        }
+        attrs.setString(tag, vr, text);
+    }
+
+    /**
+     * Writes an unsigned-short EXIF-derived acquisition value without replacing existing data.
+     *
+     * @param attrs the mutable DICOM dataset
+     * @param tag   the DICOM attribute tag or EXIF tag identifier
+     * @param value the unsigned-short acquisition value
+     */
+    private static void putUS(Attributes attrs, int tag, int value) {
+        if (!attrs.containsValue(tag)) {
+            attrs.setInt(tag, VR.US, value);
+        }
+    }
+
+    /**
      * Extracts a standard EXIF tag as text, or returns null when absent.
      *
      * @param exif the decoded standard and GPS EXIF tags
@@ -522,35 +551,6 @@ public final class ExifToDicom {
      */
     private static String text(ExifData exif, int tag) {
         return exif.get(tag).map(ExifValue::asString).orElse(Normal.EMPTY);
-    }
-
-    /**
-     * Converts an EXIF date and time ({@code YYYY:MM:DD HH:MM:SS}) to a DICOM DT value
-     * ({@code YYYYMMDDHHMMSS.FFFFFF&ZZXX}).
-     *
-     * @return the DT value, null when the date is missing or unknown (blank or zero-filled)
-     * @param dateTime the EXIF date and time in yyyy:MM:dd HH:mm:ss form
-     * @param subSec   the optional decimal fractional-second digits
-     * @param offset   the number of results to skip
-     */
-    static String toDicomDateTime(String dateTime, String subSec, String offset) {
-        Matcher m = EXIF_DATE_TIME.matcher(dateTime == null ? Normal.EMPTY : dateTime.trim());
-        if (!m.matches() || "0000".equals(m.group(1)) || "00".equals(m.group(2))) {
-            return null;
-        }
-        StringBuilder dt = new StringBuilder(26);
-        for (int i = 1; i <= 6; i++) {
-            dt.append(m.group(i));
-        }
-        String fraction = subSec == null ? Normal.EMPTY : subSec.trim();
-        if (DIGITS.matcher(fraction).matches()) {
-            dt.append(Symbol.C_DOT).append(fraction, 0, Math.min(fraction.length(), MAX_FRACTION_DIGITS));
-        }
-        Matcher o = EXIF_OFFSET.matcher(offset == null ? Normal.EMPTY : offset.trim());
-        if (o.matches()) {
-            dt.append(o.group(1)).append(o.group(2)).append(o.group(3));
-        }
-        return dt.toString();
     }
 
 }

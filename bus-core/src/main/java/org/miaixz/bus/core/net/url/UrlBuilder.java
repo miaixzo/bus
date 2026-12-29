@@ -115,6 +115,193 @@ public class UrlBuilder implements Builder<String> {
     }
 
     /**
+     * Builds the URL string.
+     *
+     * @return The URL string.
+     */
+    @Override
+    public String build() {
+        return toURL().toString();
+    }
+
+    /**
+     * Returns the string representation of this object.
+     *
+     * @return the string representation
+     */
+    @Override
+    public String toString() {
+        return build();
+    }
+
+    /**
+     * Appends a path to the existing path.
+     *
+     * @param path The path to append (e.g., "aaa/bbb/ccc").
+     * @return This {@link UrlBuilder} for method chaining.
+     */
+    public UrlBuilder addPath(final CharSequence path) {
+        UrlPath.of(path, this.charset).getSegments().forEach(this::addPathSegment);
+        return this;
+    }
+
+    /**
+     * Adds a path segment. Slashes ("/") in the segment will be encoded as "%2F".
+     *
+     * @param segment The path segment.
+     * @return This {@link UrlBuilder} for method chaining.
+     */
+    public UrlBuilder addPathSegment(final CharSequence segment) {
+        if (StringKit.isEmpty(segment)) {
+            return this;
+        }
+        if (null == this.path) {
+            this.path = new UrlPath();
+        }
+        this.path.add(segment);
+        return this;
+    }
+
+    /**
+     * Adds a query parameter. Duplicate keys are allowed.
+     *
+     * @param key   The parameter key.
+     * @param value The parameter value.
+     * @return This {@link UrlBuilder} for method chaining.
+     */
+    public UrlBuilder addQuery(final String key, final Object value) {
+        if (StringKit.isEmpty(key)) {
+            return this;
+        }
+        if (this.query == null) {
+            this.query = UrlQuery.of();
+        }
+        this.query.add(key, value);
+        return this;
+    }
+
+    /**
+     * Returns the authority part of the URL (host:port).
+     *
+     * @return The authority string.
+     */
+    public String getAuthority() {
+        return (port < 0) ? host : host + Symbol.COLON + port;
+    }
+
+    /**
+     * Returns the character set for URL encoding and decoding.
+     *
+     * @return The character set.
+     */
+    public java.nio.charset.Charset getCharset() {
+        return charset;
+    }
+
+    /**
+     * Returns the fragment identifier (the part after "#").
+     *
+     * @return The fragment identifier.
+     */
+    public String getFragment() {
+        return fragment;
+    }
+
+    /**
+     * Returns the encoded fragment identifier.
+     *
+     * @return The encoded fragment identifier.
+     */
+    public String getFragmentEncoded() {
+        return RFC3986.FRAGMENT.encode(this.fragment, this.charset);
+    }
+
+    /**
+     * Returns the host (e.g., "127.0.0.1").
+     *
+     * @return The host.
+     */
+    public String getHost() {
+        return host;
+    }
+
+    /**
+     * Returns the {@link UrlPath} object.
+     *
+     * @return The {@link UrlPath}.
+     */
+    public UrlPath getPath() {
+        return path;
+    }
+
+    /**
+     * Returns the path string.
+     *
+     * @return The path string (e.g., "/aa/bb/cc").
+     */
+    public String getPaths() {
+        return null == this.path ? Symbol.SLASH : this.path.build(charset);
+    }
+
+    /**
+     * Returns the port number.
+     *
+     * @return The port number, or -1 if not set.
+     */
+    public int getPort() {
+        return port;
+    }
+
+    /**
+     * Returns the port number, or the default port for the protocol if not set.
+     *
+     * @return The port number.
+     */
+    public int getPortWithDefault() {
+        int port = getPort();
+        if (port <= 0) {
+            port = toURL().getDefaultPort();
+        }
+        return port;
+    }
+
+    /**
+     * Returns the {@link UrlQuery} object.
+     *
+     * @return The {@link UrlQuery}, which may be {@code null}.
+     */
+    public UrlQuery getQuery() {
+        return query;
+    }
+
+    /**
+     * Returns the query string.
+     *
+     * @return The query string (e.g., "a=1&amp;b=2").
+     */
+    public String getQuerys() {
+        return null == this.query ? null : this.query.build(this.charset);
+    }
+
+    /**
+     * Returns the URL scheme (e.g., "http").
+     *
+     * @return The URL scheme.
+     */
+    public String getScheme() {
+        return scheme;
+    }
+
+    /**
+     * Returns the URL scheme, defaulting to "http" if not specified.
+     *
+     * @return The URL scheme.
+     */
+    public String getSchemeWithDefault() {
+        return StringKit.defaultIfEmpty(this.scheme, Protocol.HTTP.name);
+    }
+
+    /**
      * Creates a new {@link UrlBuilder} from an existing {@link UrlBuilder}.
      *
      * @param builder The {@link UrlBuilder} to copy.
@@ -147,53 +334,6 @@ public class UrlBuilder implements Builder<String> {
                 uri.getRawQuery(),
                 uri.getFragment(),
                 charset);
-    }
-
-    /**
-     * Creates a new {@link UrlBuilder} from a URL string, assuming the HTTP protocol if no protocol is specified. This
-     * method does not perform any URL encoding.
-     *
-     * @param httpUrl The URL string.
-     * @return A new {@link UrlBuilder} instance.
-     */
-    public static UrlBuilder ofHttpWithoutEncode(final String httpUrl) {
-        return ofHttp(httpUrl, null);
-    }
-
-    /**
-     * Creates a new {@link UrlBuilder} from a URL string, assuming the HTTP protocol if no protocol is specified. The
-     * default encoding is UTF-8.
-     *
-     * @param httpUrl The URL string.
-     * @return A new {@link UrlBuilder} instance.
-     */
-    public static UrlBuilder ofHttp(final String httpUrl) {
-        return ofHttp(httpUrl, Charset.UTF_8);
-    }
-
-    /**
-     * Creates a new {@link UrlBuilder} from a URL string, assuming the HTTP protocol if no protocol is specified.
-     * <ul>
-     * <li>If the URL is not encoded, set {@code charset} to {@code null} to prevent decoding and encoding.</li>
-     * <li>If the URL is already encoded (or partially encoded), set {@code charset} to decode and re-encode during the
-     * build.</li>
-     * <li>If the URL is not encoded and contains ambiguous characters, set {@code charset} to {@code null} and then
-     * call {@link #setCharset(java.nio.charset.Charset)} to encode the URL during the build.</li>
-     * </ul>
-     *
-     * @param httpUrl The URL string.
-     * @param charset The character set for encoding and decoding; if {@code null}, no decoding is performed.
-     * @return A new {@link UrlBuilder} instance.
-     */
-    public static UrlBuilder ofHttp(String httpUrl, final java.nio.charset.Charset charset) {
-        Assert.notBlank(httpUrl, "Url must be not blank!");
-
-        httpUrl = StringKit.trimPrefix(httpUrl);
-        if (!StringKit.startWithAnyIgnoreCase(httpUrl, Protocol.HTTP_PREFIX, Protocol.HTTPS_PREFIX)) {
-            httpUrl = Protocol.HTTP_PREFIX + httpUrl;
-        }
-
-        return of(UrlKit.toUrlForHttp(httpUrl), charset);
     }
 
     /**
@@ -300,41 +440,75 @@ public class UrlBuilder implements Builder<String> {
     }
 
     /**
-     * Returns the URL scheme (e.g., "http").
+     * Creates a new {@link UrlBuilder} from a URL string, assuming the HTTP protocol if no protocol is specified. The
+     * default encoding is UTF-8.
      *
-     * @return The URL scheme.
+     * @param httpUrl The URL string.
+     * @return A new {@link UrlBuilder} instance.
      */
-    public String getScheme() {
-        return scheme;
+    public static UrlBuilder ofHttp(final String httpUrl) {
+        return ofHttp(httpUrl, Charset.UTF_8);
     }
 
     /**
-     * Sets the URL scheme (e.g., "http").
+     * Creates a new {@link UrlBuilder} from a URL string, assuming the HTTP protocol if no protocol is specified.
+     * <ul>
+     * <li>If the URL is not encoded, set {@code charset} to {@code null} to prevent decoding and encoding.</li>
+     * <li>If the URL is already encoded (or partially encoded), set {@code charset} to decode and re-encode during the
+     * build.</li>
+     * <li>If the URL is not encoded and contains ambiguous characters, set {@code charset} to {@code null} and then
+     * call {@link #setCharset(java.nio.charset.Charset)} to encode the URL during the build.</li>
+     * </ul>
      *
-     * @param scheme The URL scheme.
+     * @param httpUrl The URL string.
+     * @param charset The character set for encoding and decoding; if {@code null}, no decoding is performed.
+     * @return A new {@link UrlBuilder} instance.
+     */
+    public static UrlBuilder ofHttp(String httpUrl, final java.nio.charset.Charset charset) {
+        Assert.notBlank(httpUrl, "Url must be not blank!");
+
+        httpUrl = StringKit.trimPrefix(httpUrl);
+        if (!StringKit.startWithAnyIgnoreCase(httpUrl, Protocol.HTTP_PREFIX, Protocol.HTTPS_PREFIX)) {
+            httpUrl = Protocol.HTTP_PREFIX + httpUrl;
+        }
+
+        return of(UrlKit.toUrlForHttp(httpUrl), charset);
+    }
+
+    /**
+     * Creates a new {@link UrlBuilder} from a URL string, assuming the HTTP protocol if no protocol is specified. This
+     * method does not perform any URL encoding.
+     *
+     * @param httpUrl The URL string.
+     * @return A new {@link UrlBuilder} instance.
+     */
+    public static UrlBuilder ofHttpWithoutEncode(final String httpUrl) {
+        return ofHttp(httpUrl, null);
+    }
+
+    /**
+     * Sets the character set for URL encoding and decoding.
+     *
+     * @param charset The character set.
      * @return This {@link UrlBuilder} for method chaining.
      */
-    public UrlBuilder setScheme(final String scheme) {
-        this.scheme = scheme;
+    public UrlBuilder setCharset(final java.nio.charset.Charset charset) {
+        this.charset = charset;
         return this;
     }
 
     /**
-     * Returns the URL scheme, defaulting to "http" if not specified.
+     * Sets the fragment identifier (the part after "#").
      *
-     * @return The URL scheme.
+     * @param fragment The fragment identifier.
+     * @return This {@link UrlBuilder} for method chaining.
      */
-    public String getSchemeWithDefault() {
-        return StringKit.defaultIfEmpty(this.scheme, Protocol.HTTP.name);
-    }
-
-    /**
-     * Returns the host (e.g., "127.0.0.1").
-     *
-     * @return The host.
-     */
-    public String getHost() {
-        return host;
+    public UrlBuilder setFragment(final String fragment) {
+        if (StringKit.isEmpty(fragment)) {
+            this.fragment = null;
+        }
+        this.fragment = StringKit.removePrefix(fragment, Symbol.HASH);
+        return this;
     }
 
     /**
@@ -349,12 +523,14 @@ public class UrlBuilder implements Builder<String> {
     }
 
     /**
-     * Returns the port number.
+     * Sets the URL path, replacing any existing path.
      *
-     * @return The port number, or -1 if not set.
+     * @param path The {@link UrlPath}.
+     * @return This {@link UrlBuilder} for method chaining.
      */
-    public int getPort() {
-        return port;
+    public UrlBuilder setPath(final UrlPath path) {
+        this.path = path;
+        return this;
     }
 
     /**
@@ -369,64 +545,24 @@ public class UrlBuilder implements Builder<String> {
     }
 
     /**
-     * Returns the port number, or the default port for the protocol if not set.
+     * Sets the URL query, replacing any existing query.
      *
-     * @return The port number.
-     */
-    public int getPortWithDefault() {
-        int port = getPort();
-        if (port <= 0) {
-            port = toURL().getDefaultPort();
-        }
-        return port;
-    }
-
-    /**
-     * Returns the authority part of the URL (host:port).
-     *
-     * @return The authority string.
-     */
-    public String getAuthority() {
-        return (port < 0) ? host : host + Symbol.COLON + port;
-    }
-
-    /**
-     * Returns the {@link UrlPath} object.
-     *
-     * @return The {@link UrlPath}.
-     */
-    public UrlPath getPath() {
-        return path;
-    }
-
-    /**
-     * Sets the URL path, replacing any existing path.
-     *
-     * @param path The {@link UrlPath}.
+     * @param query The {@link UrlQuery}.
      * @return This {@link UrlBuilder} for method chaining.
      */
-    public UrlBuilder setPath(final UrlPath path) {
-        this.path = path;
+    public UrlBuilder setQuery(final UrlQuery query) {
+        this.query = query;
         return this;
     }
 
     /**
-     * Returns the path string.
+     * Sets the URL scheme (e.g., "http").
      *
-     * @return The path string (e.g., "/aa/bb/cc").
-     */
-    public String getPaths() {
-        return null == this.path ? Symbol.SLASH : this.path.build(charset);
-    }
-
-    /**
-     * Appends a path to the existing path.
-     *
-     * @param path The path to append (e.g., "aaa/bbb/ccc").
+     * @param scheme The URL scheme.
      * @return This {@link UrlBuilder} for method chaining.
      */
-    public UrlBuilder addPath(final CharSequence path) {
-        UrlPath.of(path, this.charset).getSegments().forEach(this::addPathSegment);
+    public UrlBuilder setScheme(final String scheme) {
+        this.scheme = scheme;
         return this;
     }
 
@@ -445,129 +581,16 @@ public class UrlBuilder implements Builder<String> {
     }
 
     /**
-     * Adds a path segment. Slashes ("/") in the segment will be encoded as "%2F".
+     * Converts this builder to a {@link URI} object.
      *
-     * @param segment The path segment.
-     * @return This {@link UrlBuilder} for method chaining.
+     * @return The {@link URI}.
      */
-    public UrlBuilder addPathSegment(final CharSequence segment) {
-        if (StringKit.isEmpty(segment)) {
-            return this;
+    public URI toURI() {
+        try {
+            return toURL().toURI();
+        } catch (final URISyntaxException e) {
+            throw new InternalException(e);
         }
-        if (null == this.path) {
-            this.path = new UrlPath();
-        }
-        this.path.add(segment);
-        return this;
-    }
-
-    /**
-     * Returns the {@link UrlQuery} object.
-     *
-     * @return The {@link UrlQuery}, which may be {@code null}.
-     */
-    public UrlQuery getQuery() {
-        return query;
-    }
-
-    /**
-     * Sets the URL query, replacing any existing query.
-     *
-     * @param query The {@link UrlQuery}.
-     * @return This {@link UrlBuilder} for method chaining.
-     */
-    public UrlBuilder setQuery(final UrlQuery query) {
-        this.query = query;
-        return this;
-    }
-
-    /**
-     * Returns the query string.
-     *
-     * @return The query string (e.g., "a=1&amp;b=2").
-     */
-    public String getQuerys() {
-        return null == this.query ? null : this.query.build(this.charset);
-    }
-
-    /**
-     * Adds a query parameter. Duplicate keys are allowed.
-     *
-     * @param key   The parameter key.
-     * @param value The parameter value.
-     * @return This {@link UrlBuilder} for method chaining.
-     */
-    public UrlBuilder addQuery(final String key, final Object value) {
-        if (StringKit.isEmpty(key)) {
-            return this;
-        }
-        if (this.query == null) {
-            this.query = UrlQuery.of();
-        }
-        this.query.add(key, value);
-        return this;
-    }
-
-    /**
-     * Returns the fragment identifier (the part after "#").
-     *
-     * @return The fragment identifier.
-     */
-    public String getFragment() {
-        return fragment;
-    }
-
-    /**
-     * Sets the fragment identifier (the part after "#").
-     *
-     * @param fragment The fragment identifier.
-     * @return This {@link UrlBuilder} for method chaining.
-     */
-    public UrlBuilder setFragment(final String fragment) {
-        if (StringKit.isEmpty(fragment)) {
-            this.fragment = null;
-        }
-        this.fragment = StringKit.removePrefix(fragment, Symbol.HASH);
-        return this;
-    }
-
-    /**
-     * Returns the encoded fragment identifier.
-     *
-     * @return The encoded fragment identifier.
-     */
-    public String getFragmentEncoded() {
-        return RFC3986.FRAGMENT.encode(this.fragment, this.charset);
-    }
-
-    /**
-     * Returns the character set for URL encoding and decoding.
-     *
-     * @return The character set.
-     */
-    public java.nio.charset.Charset getCharset() {
-        return charset;
-    }
-
-    /**
-     * Sets the character set for URL encoding and decoding.
-     *
-     * @param charset The character set.
-     * @return This {@link UrlBuilder} for method chaining.
-     */
-    public UrlBuilder setCharset(final java.nio.charset.Charset charset) {
-        this.charset = charset;
-        return this;
-    }
-
-    /**
-     * Builds the URL string.
-     *
-     * @return The URL string.
-     */
-    @Override
-    public String build() {
-        return toURL().toString();
     }
 
     /**
@@ -633,29 +656,6 @@ public class UrlBuilder implements Builder<String> {
             return portNum == Port._21.getPort();
         }
         return "sftp".equals(lowerScheme) && portNum == Port._22.getPort();
-    }
-
-    /**
-     * Converts this builder to a {@link URI} object.
-     *
-     * @return The {@link URI}.
-     */
-    public URI toURI() {
-        try {
-            return toURL().toURI();
-        } catch (final URISyntaxException e) {
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Returns the string representation of this object.
-     *
-     * @return the string representation
-     */
-    @Override
-    public String toString() {
-        return build();
     }
 
 }

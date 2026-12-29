@@ -48,6 +48,149 @@ public class SnippetsApi extends AbstractApi {
     }
 
     /**
+     * Create a new Snippet.
+     *
+     * @param title    the title of the snippet
+     * @param fileName the file name of the snippet
+     * @param content  the content of the snippet
+     * @return the created Snippet
+     * @throws RelevantException if any exception occurs
+     */
+    public Snippet createSnippet(String title, String fileName, String content) throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam("title", title, true)
+                .withParam("file_name", fileName, true).withParam("content", content, true);
+        Response response = post(Response.Status.CREATED, formData, "snippets");
+        return (response.readEntity(Snippet.class));
+    }
+
+    /**
+     * Create a new Snippet.
+     *
+     * @param title       the title of the snippet
+     * @param fileName    the file name of the snippet
+     * @param content     the content of the snippet
+     * @param visibility  the visibility (Public, Internal, Private) of the snippet
+     * @param description the description of the snippet
+     * @return the created Snippet
+     * @throws RelevantException if any exception occurs
+     */
+    public Snippet createSnippet(
+            String title,
+            String fileName,
+            String content,
+            Visibility visibility,
+            String description) throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam("title", title, true)
+                .withParam("file_name", fileName, true).withParam("content", content, true)
+                .withParam("visibility", visibility).withParam("description", description);
+        Response response = post(Response.Status.CREATED, formData, "snippets");
+        return (response.readEntity(Snippet.class));
+    }
+
+    /**
+     * Removes Snippet.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /snippets/:id</code>
+     * </pre>
+     *
+     * @param snippetId the snippet ID to remove
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteSnippet(Long snippetId) throws RelevantException {
+
+        if (snippetId == null) {
+            throw new RuntimeException("snippetId can't be null");
+        }
+
+        delete(Response.Status.NO_CONTENT, null, "snippets", snippetId);
+    }
+
+    /**
+     * Get a specific snippet as an Optional instance.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /snippets/:snippet_id</code>
+     * </pre>
+     *
+     * @param snippetId the ID of the snippet to get the Optional instance for
+     * @return the specified Snippet as an Optional instance
+     */
+    public Optional<Snippet> getOptionalSnippet(Long snippetId) {
+        return (getOptionalSnippet(snippetId, false));
+    }
+
+    /**
+     * Get a specific snippet as an Optional instance.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /snippets/:snippet_id</code>
+     * </pre>
+     *
+     * @param snippetId       the ID of the snippet to get the Optional instance for
+     * @param downloadContent indicating whether to download the snippet content
+     * @return the specified Snippet as an Optional instance
+     */
+    public Optional<Snippet> getOptionalSnippet(Long snippetId, boolean downloadContent) {
+        try {
+            return (Optional.ofNullable(getSnippet(snippetId, downloadContent)));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
+        }
+    }
+
+    /**
+     * Get a specific Snippet.
+     *
+     * @param snippetId       the snippet ID to get
+     * @param downloadContent indicating whether to download the snippet content
+     * @return the snippet with the given id
+     * @throws RelevantException if any exception occurs
+     */
+    public Snippet getSnippet(Long snippetId, boolean downloadContent) throws RelevantException {
+
+        if (snippetId == null) {
+            throw new RuntimeException("snippetId can't be null");
+        }
+
+        Response response = get(Response.Status.OK, null, "snippets", snippetId);
+        Snippet snippet = response.readEntity(Snippet.class);
+
+        if (downloadContent) {
+            snippet.setContent(getSnippetContent(snippet.getId()));
+        }
+
+        return snippet;
+    }
+
+    /**
+     * Get a specific Snippet.
+     *
+     * @param snippetId the snippet ID to get
+     * @return the snippet with the given id
+     * @throws RelevantException if any exception occurs
+     */
+    public Snippet getSnippet(Long snippetId) throws RelevantException {
+        return getSnippet(snippetId, false);
+    }
+
+    /**
+     * Get the content of a Snippet.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /snippets/:id/raw</code>
+     * </pre>
+     *
+     * @param snippetId the snippet ID to remove
+     * @return the content of snippet
+     * @throws RelevantException if any exception occurs
+     */
+    public String getSnippetContent(Long snippetId) throws RelevantException {
+        Response response = get(Response.Status.OK, null, "snippets", snippetId, "raw");
+        return (response.readEntity(String.class));
+    }
+
+    /**
      * Get a list of the authenticated user's snippets.
      *
      * <pre>
@@ -114,149 +257,6 @@ public class SnippetsApi extends AbstractApi {
      */
     public Stream<Snippet> getSnippetsStream() throws RelevantException {
         return (getSnippets(getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get the content of a Snippet.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /snippets/:id/raw</code>
-     * </pre>
-     *
-     * @param snippetId the snippet ID to remove
-     * @return the content of snippet
-     * @throws RelevantException if any exception occurs
-     */
-    public String getSnippetContent(Long snippetId) throws RelevantException {
-        Response response = get(Response.Status.OK, null, "snippets", snippetId, "raw");
-        return (response.readEntity(String.class));
-    }
-
-    /**
-     * Get a specific Snippet.
-     *
-     * @param snippetId       the snippet ID to get
-     * @param downloadContent indicating whether to download the snippet content
-     * @return the snippet with the given id
-     * @throws RelevantException if any exception occurs
-     */
-    public Snippet getSnippet(Long snippetId, boolean downloadContent) throws RelevantException {
-
-        if (snippetId == null) {
-            throw new RuntimeException("snippetId can't be null");
-        }
-
-        Response response = get(Response.Status.OK, null, "snippets", snippetId);
-        Snippet snippet = response.readEntity(Snippet.class);
-
-        if (downloadContent) {
-            snippet.setContent(getSnippetContent(snippet.getId()));
-        }
-
-        return snippet;
-    }
-
-    /**
-     * Get a specific Snippet.
-     *
-     * @param snippetId the snippet ID to get
-     * @return the snippet with the given id
-     * @throws RelevantException if any exception occurs
-     */
-    public Snippet getSnippet(Long snippetId) throws RelevantException {
-        return getSnippet(snippetId, false);
-    }
-
-    /**
-     * Get a specific snippet as an Optional instance.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /snippets/:snippet_id</code>
-     * </pre>
-     *
-     * @param snippetId the ID of the snippet to get the Optional instance for
-     * @return the specified Snippet as an Optional instance
-     */
-    public Optional<Snippet> getOptionalSnippet(Long snippetId) {
-        return (getOptionalSnippet(snippetId, false));
-    }
-
-    /**
-     * Get a specific snippet as an Optional instance.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /snippets/:snippet_id</code>
-     * </pre>
-     *
-     * @param snippetId       the ID of the snippet to get the Optional instance for
-     * @param downloadContent indicating whether to download the snippet content
-     * @return the specified Snippet as an Optional instance
-     */
-    public Optional<Snippet> getOptionalSnippet(Long snippetId, boolean downloadContent) {
-        try {
-            return (Optional.ofNullable(getSnippet(snippetId, downloadContent)));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
-        }
-    }
-
-    /**
-     * Create a new Snippet.
-     *
-     * @param title    the title of the snippet
-     * @param fileName the file name of the snippet
-     * @param content  the content of the snippet
-     * @return the created Snippet
-     * @throws RelevantException if any exception occurs
-     */
-    public Snippet createSnippet(String title, String fileName, String content) throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("title", title, true)
-                .withParam("file_name", fileName, true).withParam("content", content, true);
-        Response response = post(Response.Status.CREATED, formData, "snippets");
-        return (response.readEntity(Snippet.class));
-    }
-
-    /**
-     * Create a new Snippet.
-     *
-     * @param title       the title of the snippet
-     * @param fileName    the file name of the snippet
-     * @param content     the content of the snippet
-     * @param visibility  the visibility (Public, Internal, Private) of the snippet
-     * @param description the description of the snippet
-     * @return the created Snippet
-     * @throws RelevantException if any exception occurs
-     */
-    public Snippet createSnippet(
-            String title,
-            String fileName,
-            String content,
-            Visibility visibility,
-            String description) throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("title", title, true)
-                .withParam("file_name", fileName, true).withParam("content", content, true)
-                .withParam("visibility", visibility).withParam("description", description);
-        Response response = post(Response.Status.CREATED, formData, "snippets");
-        return (response.readEntity(Snippet.class));
-    }
-
-    /**
-     * Removes Snippet.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /snippets/:id</code>
-     * </pre>
-     *
-     * @param snippetId the snippet ID to remove
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteSnippet(Long snippetId) throws RelevantException {
-
-        if (snippetId == null) {
-            throw new RuntimeException("snippetId can't be null");
-        }
-
-        delete(Response.Status.NO_CONTENT, null, "snippets", snippetId);
     }
 
 }

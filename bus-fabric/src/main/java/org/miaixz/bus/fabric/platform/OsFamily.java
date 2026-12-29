@@ -123,6 +123,77 @@ public class OsFamily {
     }
 
     /**
+     * Adds a custom operating-system family.
+     *
+     * @param name         non-blank classifier name
+     * @param rule         case-insensitive match regular expression, or {@code null} to disable matching
+     * @param versionRegex case-insensitive version expression whose first group is returned
+     * @throws ValidateException      if {@code name} is blank
+     * @throws PatternSyntaxException if either non-null expression is invalid
+     */
+    public static void addCustomFamily(final String name, final String rule, final String versionRegex) {
+        FAMILIES.add(new OsFamily(name, rule, versionRegex));
+    }
+
+    /**
+     * Compares operating-system families by name.
+     *
+     * @param object object compared with this classifier
+     * @return {@code true} when the object is a {@code OsFamily} with the same name
+     */
+    @Override
+    public boolean equals(final Object object) {
+        return object instanceof OsFamily other && Objects.equals(name, other.name);
+    }
+
+    /**
+     * Returns known operating-system families.
+     *
+     * @return immutable snapshot of built-in classifiers followed by custom classifiers in registration order
+     */
+    public static List<OsFamily> families() {
+        return List.copyOf(FAMILIES);
+    }
+
+    /**
+     * Returns a hash code based on the operating-system family name.
+     *
+     * @return hash code
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(name);
+    }
+
+    /**
+     * Returns whether this is macOS.
+     *
+     * @return {@code true} when the classifier name is exactly {@code OSX}
+     */
+    public boolean macOS() {
+        return "OSX".equals(name);
+    }
+
+    /**
+     * Returns whether this operating-system family matches the text.
+     *
+     * @param text User-Agent text to search, or {@code null}
+     * @return {@code true} when the configured rule finds a substring match
+     */
+    public boolean matches(final String text) {
+        return PlatformMatcher.contains(rule, text);
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return validated classifier name
+     */
+    public String name() {
+        return name;
+    }
+
+    /**
      * Returns the first registered classifier whose match rule occurs in the User-Agent text.
      *
      * @param text User-Agent text to classify, or {@code null}
@@ -138,65 +209,13 @@ public class OsFamily {
     }
 
     /**
-     * Adds a custom operating-system family.
+     * Returns the operating-system family name.
      *
-     * @param name         non-blank classifier name
-     * @param rule         case-insensitive match regular expression, or {@code null} to disable matching
-     * @param versionRegex case-insensitive version expression whose first group is returned
-     * @throws ValidateException      if {@code name} is blank
-     * @throws PatternSyntaxException if either non-null expression is invalid
+     * @return operating-system family name
      */
-    public static void addCustomFamily(final String name, final String rule, final String versionRegex) {
-        FAMILIES.add(new OsFamily(name, rule, versionRegex));
-    }
-
-    /**
-     * Returns known operating-system families.
-     *
-     * @return immutable snapshot of built-in classifiers followed by custom classifiers in registration order
-     */
-    public static List<OsFamily> families() {
-        return List.copyOf(FAMILIES);
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return validated classifier name
-     */
-    public String name() {
+    @Override
+    public String toString() {
         return name;
-    }
-
-    /**
-     * Returns whether this operating-system family matches the text.
-     *
-     * @param text User-Agent text to search, or {@code null}
-     * @return {@code true} when the configured rule finds a substring match
-     */
-    public boolean matches(final String text) {
-        return PlatformMatcher.contains(rule, text);
-    }
-
-    /**
-     * Returns the parsed operating-system version.
-     *
-     * @param text User-Agent text to search, or {@code null}
-     * @return first capture from the version rule, or {@code null} for an unknown classifier, absent rule or text, or
-     *         no match
-     * @throws IndexOutOfBoundsException if a matching version rule has no first capture group
-     */
-    public String version(final String text) {
-        return unknown() ? null : PlatformMatcher.group1(versionRule, text);
-    }
-
-    /**
-     * Returns whether this is macOS.
-     *
-     * @return {@code true} when the classifier name is exactly {@code OSX}
-     */
-    public boolean macOS() {
-        return "OSX".equals(name);
     }
 
     /**
@@ -209,34 +228,15 @@ public class OsFamily {
     }
 
     /**
-     * Compares operating-system families by name.
+     * Returns the parsed operating-system version.
      *
-     * @param object object compared with this classifier
-     * @return {@code true} when the object is a {@code OsFamily} with the same name
+     * @param text User-Agent text to search, or {@code null}
+     * @return first capture from the version rule, or {@code null} for an unknown classifier, absent rule or text, or
+     *         no match
+     * @throws IndexOutOfBoundsException if a matching version rule has no first capture group
      */
-    @Override
-    public boolean equals(final Object object) {
-        return object instanceof OsFamily other && Objects.equals(name, other.name);
-    }
-
-    /**
-     * Returns a hash code based on the operating-system family name.
-     *
-     * @return hash code
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(name);
-    }
-
-    /**
-     * Returns the operating-system family name.
-     *
-     * @return operating-system family name
-     */
-    @Override
-    public String toString() {
-        return name;
+    public String version(final String text) {
+        return unknown() ? null : PlatformMatcher.group1(versionRule, text);
     }
 
 }

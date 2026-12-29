@@ -98,6 +98,15 @@ public class DnsView {
     }
 
     /**
+     * Returns client CIDR blocks matched by this view.
+     *
+     * @return immutable client CIDR blocks
+     */
+    public List<CidrBlock> clientCidrs() {
+        return clientCidrs;
+    }
+
+    /**
      * Creates the default view.
      *
      * @param zones visible zones
@@ -105,6 +114,49 @@ public class DnsView {
      */
     public static DnsView defaults(final List<DnsZone> zones) {
         return new DnsView(DEFAULT, zones);
+    }
+
+    /**
+     * Returns the longest matching CIDR prefix length for a client address.
+     *
+     * @param address client address
+     * @return matching prefix length, or {@code -1}
+     */
+    public int matchPrefixLength(final InetAddress address) {
+        int best = -1;
+        for (final CidrBlock cidr : clientCidrs) {
+            if (cidr.contains(address) && cidr.prefixLength() > best) {
+                best = cidr.prefixLength();
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Returns the view name.
+     *
+     * @return non-blank view name
+     */
+    public String name() {
+        return name;
+    }
+
+    /**
+     * Returns policy rules scoped to this view.
+     *
+     * @return immutable policy rules
+     */
+    public List<DnsPolicyRule> policies() {
+        return policies;
+    }
+
+    /**
+     * Returns zones visible in this view.
+     *
+     * @return immutable zones
+     */
+    public List<DnsZone> zones() {
+        return zones;
     }
 
     /**
@@ -135,24 +187,6 @@ public class DnsView {
     }
 
     /**
-     * Validates and copies zones.
-     *
-     * @param zones source zones
-     * @return immutable zones
-     */
-    private static List<DnsZone> immutableZones(final List<DnsZone> zones) {
-        if (zones == null) {
-            throw new ValidateException("DNS view zones must not be null");
-        }
-        for (final DnsZone zone : zones) {
-            if (zone == null) {
-                throw new ValidateException("DNS view zones must not contain null");
-            }
-        }
-        return List.copyOf(zones);
-    }
-
-    /**
      * Validates and copies policy rules.
      *
      * @param policies source policy rules
@@ -171,55 +205,21 @@ public class DnsView {
     }
 
     /**
-     * Returns the view name.
+     * Validates and copies zones.
      *
-     * @return non-blank view name
-     */
-    public String name() {
-        return name;
-    }
-
-    /**
-     * Returns client CIDR blocks matched by this view.
-     *
-     * @return immutable client CIDR blocks
-     */
-    public List<CidrBlock> clientCidrs() {
-        return clientCidrs;
-    }
-
-    /**
-     * Returns zones visible in this view.
-     *
+     * @param zones source zones
      * @return immutable zones
      */
-    public List<DnsZone> zones() {
-        return zones;
-    }
-
-    /**
-     * Returns policy rules scoped to this view.
-     *
-     * @return immutable policy rules
-     */
-    public List<DnsPolicyRule> policies() {
-        return policies;
-    }
-
-    /**
-     * Returns the longest matching CIDR prefix length for a client address.
-     *
-     * @param address client address
-     * @return matching prefix length, or {@code -1}
-     */
-    public int matchPrefixLength(final InetAddress address) {
-        int best = -1;
-        for (final CidrBlock cidr : clientCidrs) {
-            if (cidr.contains(address) && cidr.prefixLength() > best) {
-                best = cidr.prefixLength();
+    private static List<DnsZone> immutableZones(final List<DnsZone> zones) {
+        if (zones == null) {
+            throw new ValidateException("DNS view zones must not be null");
+        }
+        for (final DnsZone zone : zones) {
+            if (zone == null) {
+                throw new ValidateException("DNS view zones must not contain null");
             }
         }
-        return best;
+        return List.copyOf(zones);
     }
 
 }

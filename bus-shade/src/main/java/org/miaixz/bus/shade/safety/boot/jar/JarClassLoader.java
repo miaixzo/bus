@@ -90,30 +90,6 @@ public class JarClassLoader extends URLClassLoader {
     }
 
     /**
-     * Wraps a located resource for index-based decryption, retaining the original URL on failure.
-     *
-     * @param url located resource or {@code null} for a miss
-     * @return the resource URL or {@code null} for a miss
-     */
-    private URL wrap(URL url) {
-        if (null == url) {
-            return null;
-        }
-        try {
-            return UrlKit.parseURL(url.toExternalForm(), jarURLHandler);
-        } catch (MalformedURLException e) {
-            Logger.warn(
-                    false,
-                    "Shade",
-                    e,
-                    "Jar resource URL wrap failed: protocol={}, exception={}",
-                    url.getProtocol(),
-                    e.getClass().getSimpleName());
-            return url;
-        }
-    }
-
-    /**
      * Returns an enumeration of all the resources with the given name. Each URL in the enumeration is wrapped with a
      * custom handler to enable on-the-fly decryption.
      *
@@ -183,6 +159,30 @@ public class JarClassLoader extends URLClassLoader {
                         t.getClass().getSimpleName());
                 throw new ClassNotFoundException(name, t);
             }
+        }
+    }
+
+    /**
+     * Wraps a located resource for index-based decryption, retaining the original URL on failure.
+     *
+     * @param url located resource or {@code null} for a miss
+     * @return the resource URL or {@code null} for a miss
+     */
+    private URL wrap(URL url) {
+        if (null == url) {
+            return null;
+        }
+        try {
+            return UrlKit.parseURL(url.toExternalForm(), jarURLHandler);
+        } catch (MalformedURLException e) {
+            Logger.warn(
+                    false,
+                    "Shade",
+                    e,
+                    "Jar resource URL wrap failed: protocol={}, exception={}",
+                    url.getProtocol(),
+                    e.getClass().getSimpleName());
+            return url;
         }
     }
 

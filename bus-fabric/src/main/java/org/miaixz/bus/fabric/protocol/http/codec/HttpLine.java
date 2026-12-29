@@ -49,6 +49,19 @@ public class HttpLine {
     }
 
     /**
+     * Formats a header line without the trailing CRLF.
+     *
+     * @param name  header name
+     * @param value header value
+     * @return validated {@code name: value} line without its CRLF terminator
+     * @throws ValidateException if the name or value is invalid
+     * @throws ProtocolException if the name contains a non-token character
+     */
+    public static String header(final String name, final String value) {
+        return token(name, "HTTP header name") + Symbol.COLON + Symbol.SPACE + headerValue(value);
+    }
+
+    /**
      * Formats a request line without the trailing CRLF.
      *
      * @param request request supplying the method and precomputed request target
@@ -97,16 +110,26 @@ public class HttpLine {
     }
 
     /**
-     * Formats a header line without the trailing CRLF.
+     * Writes a header line directly to a target buffer without an intermediate encoded byte array.
      *
-     * @param name  header name
-     * @param value header value
-     * @return validated {@code name: value} line without its CRLF terminator
-     * @throws ValidateException if the name or value is invalid
-     * @throws ProtocolException if the name contains a non-token character
+     * @param name   header name
+     * @param value  header value
+     * @param target destination buffer positioned for writing
+     * @return number of ASCII bytes appended, excluding CRLF
+     * @throws BufferOverflowException if the complete line does not fit
+     * @throws ProtocolException       if the name contains a non-token or non-ASCII character
+     * @throws ValidateException       if the name, value, or target buffer is invalid
      */
-    public static String header(final String name, final String value) {
-        return token(name, "HTTP header name") + Symbol.COLON + Symbol.SPACE + headerValue(value);
+    public static int writeHeader(final String name, final String value, final ByteBuffer target) {
+        final String checkedName = token(name, "HTTP header name");
+        final String checkedValue = headerValue(value);
+        final int required = checkedName.length() + checkedValue.length() + Normal._2;
+        requireRemaining(target, required);
+        writeAscii(checkedName, target);
+        target.put((byte) Symbol.C_COLON);
+        target.put((byte) Symbol.C_SPACE);
+        writeAscii(checkedValue, target);
+        return required;
     }
 
     /**
@@ -136,26 +159,47 @@ public class HttpLine {
     }
 
     /**
-     * Writes a header line directly to a target buffer without an intermediate encoded byte array.
+     * Validates a header value.
      *
-     * @param name   header name
-     * @param value  header value
-     * @param target destination buffer positioned for writing
-     * @return number of ASCII bytes appended, excluding CRLF
-     * @throws BufferOverflowException if the complete line does not fit
-     * @throws ProtocolException       if the name contains a non-token or non-ASCII character
-     * @throws ValidateException       if the name, value, or target buffer is invalid
+     * @param value header field content to validate
+     * @return unchanged non-null, single-line header content
+     * @throws ValidateException if the content is {@code null} or contains a line break
      */
-    public static int writeHeader(final String name, final String value, final ByteBuffer target) {
-        final String checkedName = token(name, "HTTP header name");
-        final String checkedValue = headerValue(value);
-        final int required = checkedName.length() + checkedValue.length() + Normal._2;
-        requireRemaining(target, required);
-        writeAscii(checkedName, target);
-        target.put((byte) Symbol.C_COLON);
-        target.put((byte) Symbol.C_SPACE);
-        writeAscii(checkedValue, target);
-        return required;
+    private static String headerValue(final String value) {
+        Assert.isFalse(
+                value == null || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF),
+                () -> new ValidateException("HTTP header value must be non-null and single-line"));
+        return value;
+    }
+
+    /**
+     * Ensures the complete planned direct write fits before any bytes are appended.
+     *
+     * @param target   destination byte buffer
+     * @param required bytes required by the atomic write
+     * @throws ValidateException       if {@code target} is {@code null}
+     * @throws BufferOverflowException if fewer than {@code required} bytes remain
+     */
+    private static void requireRemaining(final ByteBuffer target, final int required) {
+        Assert.notNull(target, () -> new ValidateException("HTTP line target must not be null"));
+        if (target.remaining() < required) {
+            throw new BufferOverflowException();
+        }
+    }
+
+    /**
+     * Validates a non-blank single-line value.
+     *
+     * @param value text to validate
+     * @param name  logical value name included in the validation error
+     * @return unchanged non-blank, single-line text
+     * @throws ValidateException if the text is blank or contains a line break
+     */
+    private static String singleLine(final String value, final String name) {
+        Assert.isFalse(
+                StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF),
+                () -> new ValidateException(name + " must be non-blank and single-line"));
+        return value;
     }
 
     /**
@@ -175,6 +219,20 @@ public class HttpLine {
             throw new ProtocolException("Invalid HTTP request target");
         }
         return StringKit.isBlank(query) ? path : path + Symbol.QUESTION_MARK + query;
+    }
+
+    /**
+     * Returns whether a character is an RFC token character.
+     *
+     * @param c character
+     * @return {@code true} when the character belongs to the RFC HTTP token alphabet
+     */
+    private static boolean tchar(final char c) {
+        return c >= Symbol.C_ZERO && c <= Symbol.C_NINE || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
+                || c == Symbol.C_NOT || c == Symbol.C_HASH || c == Symbol.C_DOLLAR || c == Symbol.C_PERCENT
+                || c == Symbol.C_AND || c == Symbol.C_SINGLE_QUOTE || c == Symbol.C_STAR || c == Symbol.C_PLUS
+                || c == Symbol.C_MINUS || c == Symbol.C_DOT || c == Symbol.C_CARET || c == Symbol.C_UNDERLINE
+                || c == Symbol.C_BACKTICK || c == Symbol.C_OR || c == Symbol.C_TILDE;
     }
 
     /**
@@ -198,49 +256,6 @@ public class HttpLine {
     }
 
     /**
-     * Validates a header value.
-     *
-     * @param value header field content to validate
-     * @return unchanged non-null, single-line header content
-     * @throws ValidateException if the content is {@code null} or contains a line break
-     */
-    private static String headerValue(final String value) {
-        Assert.isFalse(
-                value == null || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF),
-                () -> new ValidateException("HTTP header value must be non-null and single-line"));
-        return value;
-    }
-
-    /**
-     * Validates a non-blank single-line value.
-     *
-     * @param value text to validate
-     * @param name  logical value name included in the validation error
-     * @return unchanged non-blank, single-line text
-     * @throws ValidateException if the text is blank or contains a line break
-     */
-    private static String singleLine(final String value, final String name) {
-        Assert.isFalse(
-                StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF),
-                () -> new ValidateException(name + " must be non-blank and single-line"));
-        return value;
-    }
-
-    /**
-     * Returns whether a character is an RFC token character.
-     *
-     * @param c character
-     * @return {@code true} when the character belongs to the RFC HTTP token alphabet
-     */
-    private static boolean tchar(final char c) {
-        return c >= Symbol.C_ZERO && c <= Symbol.C_NINE || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
-                || c == Symbol.C_NOT || c == Symbol.C_HASH || c == Symbol.C_DOLLAR || c == Symbol.C_PERCENT
-                || c == Symbol.C_AND || c == Symbol.C_SINGLE_QUOTE || c == Symbol.C_STAR || c == Symbol.C_PLUS
-                || c == Symbol.C_MINUS || c == Symbol.C_DOT || c == Symbol.C_CARET || c == Symbol.C_UNDERLINE
-                || c == Symbol.C_BACKTICK || c == Symbol.C_OR || c == Symbol.C_TILDE;
-    }
-
-    /**
      * Writes validated ASCII characters directly to the destination.
      *
      * @param value  validated line text to encode
@@ -253,21 +268,6 @@ public class HttpLine {
                 throw new ProtocolException("HTTP line contains non-ASCII characters");
             }
             target.put((byte) c);
-        }
-    }
-
-    /**
-     * Ensures the complete planned direct write fits before any bytes are appended.
-     *
-     * @param target   destination byte buffer
-     * @param required bytes required by the atomic write
-     * @throws ValidateException       if {@code target} is {@code null}
-     * @throws BufferOverflowException if fewer than {@code required} bytes remain
-     */
-    private static void requireRemaining(final ByteBuffer target, final int required) {
-        Assert.notNull(target, () -> new ValidateException("HTTP line target must not be null"));
-        if (target.remaining() < required) {
-            throw new BufferOverflowException();
         }
     }
 

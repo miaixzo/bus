@@ -99,6 +99,93 @@ public class AccessToken implements Serializable, Callback {
     }
 
     /**
+     * Gets the original JSON response.
+     *
+     * @return The JSON string.
+     */
+    public String getJson() {
+        return json;
+    }
+
+    /**
+     * Checks if the response is a match, which is equivalent to checking if the token is available.
+     *
+     * @return {@code true} if the token is available, {@code false} otherwise.
+     */
+    @Override
+    public boolean matching() {
+        return isAvailable();
+    }
+
+    /**
+     * Gets the access token.
+     *
+     * @return The access token.
+     */
+    public String getAccessToken() {
+        return access_token;
+    }
+
+    /**
+     * Gets the application ID.
+     *
+     * @return The application ID.
+     */
+    public String getAppId() {
+        return app_id;
+    }
+
+    /**
+     * Generates a JSON string suitable for caching.
+     *
+     * @return A JSON string for caching.
+     */
+    public String getCacheJson() {
+        Map<String, Object> temp = JsonKit.toMap(json);
+        temp.put("expiredTime", expiredTime);
+        temp.remove("expires_in");
+        temp.remove("scope");
+        temp.remove("nonce");
+        return JsonKit.toJsonString(temp);
+    }
+
+    /**
+     * Gets the expiration time in milliseconds.
+     *
+     * @return The expiration time in milliseconds.
+     */
+    public Long getExpiredTime() {
+        return expiredTime;
+    }
+
+    /**
+     * Gets the expiration time in seconds.
+     *
+     * @return The expiration time in seconds.
+     */
+    public Integer getExpiresIn() {
+        return expires_in;
+    }
+
+    /**
+     * Gets the HTTP status code.
+     *
+     * @return The HTTP status code.
+     */
+    public Integer getStatus() {
+        return status;
+    }
+
+    /**
+     * Gets the token type.
+     *
+     * @return The token type.
+     */
+    public String getTokenType() {
+        return token_type;
+    }
+
+    /**
      * Checks if the access token is still valid and not expired.
      *
      * @return {@code true} if the token is available, {@code false} otherwise.
@@ -117,62 +204,12 @@ public class AccessToken implements Serializable, Callback {
     }
 
     /**
-     * Generates a JSON string suitable for caching.
-     *
-     * @return A JSON string for caching.
-     */
-    public String getCacheJson() {
-        Map<String, Object> temp = JsonKit.toMap(json);
-        temp.put("expiredTime", expiredTime);
-        temp.remove("expires_in");
-        temp.remove("scope");
-        temp.remove("nonce");
-        return JsonKit.toJsonString(temp);
-    }
-
-    /**
-     * Gets the access token.
-     *
-     * @return The access token.
-     */
-    public String getAccessToken() {
-        return access_token;
-    }
-
-    /**
      * Sets the access token.
      *
      * @param accessToken The access token.
      */
     public void setAccessToken(String accessToken) {
         this.access_token = accessToken;
-    }
-
-    /**
-     * Gets the token type.
-     *
-     * @return The token type.
-     */
-    public String getTokenType() {
-        return token_type;
-    }
-
-    /**
-     * Sets the token type.
-     *
-     * @param tokenType The token type.
-     */
-    public void setTokenType(String tokenType) {
-        this.token_type = tokenType;
-    }
-
-    /**
-     * Gets the application ID.
-     *
-     * @return The application ID.
-     */
-    public String getAppId() {
-        return app_id;
     }
 
     /**
@@ -185,12 +222,12 @@ public class AccessToken implements Serializable, Callback {
     }
 
     /**
-     * Gets the expiration time in seconds.
+     * Sets the expiration time in milliseconds.
      *
-     * @return The expiration time in seconds.
+     * @param expiredTime The expiration time in milliseconds.
      */
-    public Integer getExpiresIn() {
-        return expires_in;
+    public void setExpiredTime(Long expiredTime) {
+        this.expiredTime = expiredTime;
     }
 
     /**
@@ -203,43 +240,6 @@ public class AccessToken implements Serializable, Callback {
     }
 
     /**
-     * Gets the expiration time in milliseconds.
-     *
-     * @return The expiration time in milliseconds.
-     */
-    public Long getExpiredTime() {
-        return expiredTime;
-    }
-
-    /**
-     * Sets the expiration time in milliseconds.
-     *
-     * @param expiredTime The expiration time in milliseconds.
-     */
-    public void setExpiredTime(Long expiredTime) {
-        this.expiredTime = expiredTime;
-    }
-
-    /**
-     * Checks if the response is a match, which is equivalent to checking if the token is available.
-     *
-     * @return {@code true} if the token is available, {@code false} otherwise.
-     */
-    @Override
-    public boolean matching() {
-        return isAvailable();
-    }
-
-    /**
-     * Gets the original JSON response.
-     *
-     * @return The JSON string.
-     */
-    public String getJson() {
-        return json;
-    }
-
-    /**
      * Sets the original JSON response.
      *
      * @param json The JSON string.
@@ -249,21 +249,21 @@ public class AccessToken implements Serializable, Callback {
     }
 
     /**
-     * Gets the HTTP status code.
-     *
-     * @return The HTTP status code.
-     */
-    public Integer getStatus() {
-        return status;
-    }
-
-    /**
      * Sets the HTTP status code.
      *
      * @param status The HTTP status code.
      */
     public void setStatus(Integer status) {
         this.status = status;
+    }
+
+    /**
+     * Sets the token type.
+     *
+     * @param tokenType The token type.
+     */
+    public void setTokenType(String tokenType) {
+        this.token_type = tokenType;
     }
 
 }

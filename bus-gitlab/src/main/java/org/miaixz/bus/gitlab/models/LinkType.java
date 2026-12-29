@@ -50,6 +50,17 @@ public enum LinkType {
     private static JacksonJsonEnumCodec<LinkType> enumCodec = new JacksonJsonEnumCodec<>(LinkType.class);
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (enumCodec.toString(this));
+    }
+
+    /**
      * Returns the value.
      *
      * @param value the value value
@@ -69,17 +80,6 @@ public enum LinkType {
 
     @JsonValue
     public String toValue() {
-        return (enumCodec.toString(this));
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
         return (enumCodec.toString(this));
     }
 

@@ -59,19 +59,13 @@ public record ErrorResponse(List<String> schemas, String status, Optional<String
     }
 
     /**
-     * Requires a three-digit decimal HTTP error status from 300 through 599.
+     * Returns a redacted representation that omits the potentially sensitive error detail.
      *
-     * @param value status lexical value
+     * @return redacted error representation
      */
-    private static void validateStatus(final String value) {
-        if (value.length() != 3 || !Character.isDigit(value.charAt(0)) || !Character.isDigit(value.charAt(1))
-                || !Character.isDigit(value.charAt(2))) {
-            throw new ValidateException("SCIM Error status must be a three-digit decimal string");
-        }
-        final int statusCode = Integer.parseInt(value);
-        if (statusCode < 300 || statusCode > 599) {
-            throw new ValidateException("SCIM Error status must be between 300 and 599");
-        }
+    @Override
+    public String toString() {
+        return "ErrorResponse[status=" + status + ", scimType=" + scimType + ", detail=<redacted>]";
     }
 
     /**
@@ -90,13 +84,19 @@ public record ErrorResponse(List<String> schemas, String status, Optional<String
     }
 
     /**
-     * Returns a redacted representation that omits the potentially sensitive error detail.
+     * Requires a three-digit decimal HTTP error status from 300 through 599.
      *
-     * @return redacted error representation
+     * @param value status lexical value
      */
-    @Override
-    public String toString() {
-        return "ErrorResponse[status=" + status + ", scimType=" + scimType + ", detail=<redacted>]";
+    private static void validateStatus(final String value) {
+        if (value.length() != 3 || !Character.isDigit(value.charAt(0)) || !Character.isDigit(value.charAt(1))
+                || !Character.isDigit(value.charAt(2))) {
+            throw new ValidateException("SCIM Error status must be a three-digit decimal string");
+        }
+        final int statusCode = Integer.parseInt(value);
+        if (statusCode < 300 || statusCode > 599) {
+            throw new ValidateException("SCIM Error status must be between 300 and 599");
+        }
     }
 
 }

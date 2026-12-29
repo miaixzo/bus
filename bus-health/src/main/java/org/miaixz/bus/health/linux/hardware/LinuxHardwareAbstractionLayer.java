@@ -85,13 +85,13 @@ public class LinuxHardwareAbstractionLayer extends AbstractHardwareAbstractionLa
     }
 
     /**
-     * Returns the power sources.
+     * Returns the bluetooth devices.
      *
-     * @return the get power sources result
+     * @return the get bluetooth devices result
      */
     @Override
-    public List<PowerSource> getPowerSources() {
-        return LinuxPowerSource.getPowerSources();
+    public List<BluetoothDevice> getBluetoothDevices() {
+        return LinuxBluetoothDevice.getBluetoothDevices();
     }
 
     /**
@@ -115,17 +115,6 @@ public class LinuxHardwareAbstractionLayer extends AbstractHardwareAbstractionLa
     }
 
     /**
-     * Returns the displays.
-     *
-     * @return the get displays result
-     */
-    @Override
-    protected List<Display> createDisplays() {
-        List<Triplet<String, Integer, byte[]>> drmData = DrmEdid.getDisplayData();
-        return drmData.isEmpty() ? UnixDisplay.getDisplays() : UnixDisplay.getDisplays(drmData);
-    }
-
-    /**
      * Returns the network i fs.
      *
      * @param includeLocalInterfaces the include local interfaces
@@ -137,33 +126,34 @@ public class LinuxHardwareAbstractionLayer extends AbstractHardwareAbstractionLa
     }
 
     /**
-     * Returns the usb devices.
+     * Returns the power sources.
      *
-     * @return the get usb devices result
+     * @return the get power sources result
      */
     @Override
-    protected List<UsbDevice> createUsbDevices() {
-        return LinuxUsbDevice.getUsbDevices(true);
+    public List<PowerSource> getPowerSources() {
+        return LinuxPowerSource.getPowerSources();
     }
 
     /**
-     * Returns the sound cards.
+     * Returns the printers.
      *
-     * @return the get sound cards result
+     * @return the get printers result
      */
     @Override
-    protected List<SoundCard> createSoundCards() {
-        return LinuxSoundCard.getSoundCards();
+    public List<Printer> getPrinters() {
+        return CupsPrinter.getPrinters();
     }
 
     /**
-     * Returns the bluetooth devices.
+     * Returns the displays.
      *
-     * @return the get bluetooth devices result
+     * @return the get displays result
      */
     @Override
-    public List<BluetoothDevice> getBluetoothDevices() {
-        return LinuxBluetoothDevice.getBluetoothDevices();
+    protected List<Display> createDisplays() {
+        List<Triplet<String, Integer, byte[]>> drmData = DrmEdid.getDisplayData();
+        return drmData.isEmpty() ? UnixDisplay.getDisplays() : UnixDisplay.getDisplays(drmData);
     }
 
     /**
@@ -177,13 +167,23 @@ public class LinuxHardwareAbstractionLayer extends AbstractHardwareAbstractionLa
     }
 
     /**
-     * Returns the printers.
+     * Returns the sound cards.
      *
-     * @return the get printers result
+     * @return the get sound cards result
      */
     @Override
-    public List<Printer> getPrinters() {
-        return CupsPrinter.getPrinters();
+    protected List<SoundCard> createSoundCards() {
+        return LinuxSoundCard.getSoundCards();
+    }
+
+    /**
+     * Returns the usb devices.
+     *
+     * @return the get usb devices result
+     */
+    @Override
+    protected List<UsbDevice> createUsbDevices() {
+        return LinuxUsbDevice.getUsbDevices(true);
     }
 
 }

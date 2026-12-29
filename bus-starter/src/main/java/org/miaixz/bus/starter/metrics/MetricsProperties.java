@@ -133,18 +133,6 @@ public class MetricsProperties {
     }
 
     /**
-     * Requires a positive duration.
-     *
-     * @param value duration to validate
-     * @param name  configuration key suffix
-     */
-    private static void requirePositive(Duration value, String name) {
-        if (value == null || value.isZero() || value.isNegative()) {
-            throw new IllegalArgumentException("bus.metrics." + name + " must be greater than zero");
-        }
-    }
-
-    /**
      * Validates the bounded host snapshot cache interval.
      *
      * @param value cache interval
@@ -157,6 +145,18 @@ public class MetricsProperties {
             throw new IllegalArgumentException("bus.metrics." + name + " must be between 100ms and 60s");
         }
         return value;
+    }
+
+    /**
+     * Requires a positive duration.
+     *
+     * @param value duration to validate
+     * @param name  configuration key suffix
+     */
+    private static void requirePositive(Duration value, String name) {
+        if (value == null || value.isZero() || value.isNegative()) {
+            throw new IllegalArgumentException("bus.metrics." + name + " must be greater than zero");
+        }
     }
 
     /**
@@ -324,12 +324,12 @@ public class MetricsProperties {
         }
 
         /**
-         * Returns the guarded attribute key.
+         * Returns the maximum distinct values.
          *
-         * @return tag key
+         * @return maximum
          */
-        public String getTag() {
-            return tag;
+        public int getMax() {
+            return max;
         }
 
         /**
@@ -342,12 +342,12 @@ public class MetricsProperties {
         }
 
         /**
-         * Returns the maximum distinct values.
+         * Returns the guarded attribute key.
          *
-         * @return maximum
+         * @return tag key
          */
-        public int getMax() {
-            return max;
+        public String getTag() {
+            return tag;
         }
 
     }

@@ -52,6 +52,53 @@ import org.miaixz.bus.extra.json.JsonValue;
 public interface Outcome<T> {
 
     /**
+     * Creates an operational authentication failure.
+     *
+     * @param failure safe structured operational failure detail
+     * @param <T>     success value type that would have been returned
+     * @return failed internal outcome
+     * @throws IllegalArgumentException if the failure is {@code null}
+     */
+    static <T> Outcome<T> failed(final Failure failure) {
+        return new Failed<>(failure);
+    }
+
+    /**
+     * Maps a successful value to another Outcome while preserving rejection and operational failure outcomes.
+     *
+     * @param mapper successful-value outcome mapper
+     * @param <R>    mapped success type
+     * @return mapped outcome
+     */
+    default <R> Outcome<R> flatMap(final FunctionX<? super T, ? extends Outcome<R>> mapper) {
+        Assert.notNull(mapper, "Outcome mapper must not be null");
+        return switch (this) {
+            case Succeeded<T> success -> Assert
+                    .notNull(FunctionKit.applyUnwrapped(mapper, success.value()), "Outcome mapper returned no outcome");
+            case Rejected<T> rejected -> new Rejected<>(rejected.failure());
+            case Failed<T> failed -> Outcome.failed(failed.failure());
+            default -> operationFailed("Unsupported outcome implementation", null);
+        };
+    }
+
+    /**
+     * Maps a successful value while preserving rejection and operational failure outcomes.
+     *
+     * @param mapper successful-value mapper
+     * @param <R>    mapped success type
+     * @return mapped outcome
+     */
+    default <R> Outcome<R> map(final FunctionX<? super T, ? extends R> mapper) {
+        Assert.notNull(mapper, "Outcome mapper must not be null");
+        return switch (this) {
+            case Succeeded<T> success -> Outcome.succeeded(FunctionKit.applyUnwrapped(mapper, success.value()));
+            case Rejected<T> rejected -> new Rejected<>(rejected.failure());
+            case Failed<T> failed -> Outcome.failed(failed.failure());
+            default -> operationFailed("Unsupported outcome implementation", null);
+        };
+    }
+
+    /**
      * Invokes one asynchronous Outcome operation and maps its successful value while closing ordinary invocation,
      * stage, null-value, and mapper failures into a failed Outcome.
      *
@@ -96,27 +143,22 @@ public interface Outcome<T> {
     }
 
     /**
-     * Creates a safe operational failure when outcome transformation itself fails.
+     * Narrows a delegated outcome through the declared capability response type.
      *
-     * @param <R>         expected transformed value type
-     * @param description safe transformation failure description
-     * @param cause       diagnostic cause, or null when the operation returned no result
-     * @return failed transformed outcome
+     * @param stage        delegated outcome stage
+     * @param responseType declared response class
+     * @param <S>          expected successful response type
+     * @return type-safe delegated outcome
      */
-    private static <R> Outcome<R> operationFailed(final String description, final Throwable cause) {
-        new ComponentFailure(Consts.BUS_AUTH, "outcome").failed(Errors.Type.EXECUTION_FAILURE, cause);
-        return Outcome.failed(new Outcome.Failure(ErrorCode._500, description, new JsonValue.ObjectValue(Map.of())));
-    }
-
-    /**
-     * Creates a successful outcome.
-     *
-     * @param value success value; {@code null} is permitted for {@link Void} operations
-     * @param <T>   success value type
-     * @return successful internal outcome
-     */
-    static <T> Outcome<T> succeeded(final T value) {
-        return new Succeeded<>(value);
+    static <S> CompletionStage<Outcome<S>> narrow(
+            final CompletionStage<? extends Outcome<?>> stage,
+            final Class<S> responseType) {
+        return stage.thenApply(outcome -> switch (outcome) {
+            case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
+            case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
+            case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
+            default -> throw new IllegalStateException("Unsupported Outcome implementation");
+        });
     }
 
     /**
@@ -137,50 +179,27 @@ public interface Outcome<T> {
     }
 
     /**
-     * Creates an operational authentication failure.
+     * Creates a successful outcome.
      *
-     * @param failure safe structured operational failure detail
-     * @param <T>     success value type that would have been returned
-     * @return failed internal outcome
-     * @throws IllegalArgumentException if the failure is {@code null}
+     * @param value success value; {@code null} is permitted for {@link Void} operations
+     * @param <T>   success value type
+     * @return successful internal outcome
      */
-    static <T> Outcome<T> failed(final Failure failure) {
-        return new Failed<>(failure);
+    static <T> Outcome<T> succeeded(final T value) {
+        return new Succeeded<>(value);
     }
 
     /**
-     * Maps a successful value while preserving rejection and operational failure outcomes.
+     * Creates a safe operational failure when outcome transformation itself fails.
      *
-     * @param mapper successful-value mapper
-     * @param <R>    mapped success type
-     * @return mapped outcome
+     * @param <R>         expected transformed value type
+     * @param description safe transformation failure description
+     * @param cause       diagnostic cause, or null when the operation returned no result
+     * @return failed transformed outcome
      */
-    default <R> Outcome<R> map(final FunctionX<? super T, ? extends R> mapper) {
-        Assert.notNull(mapper, "Outcome mapper must not be null");
-        return switch (this) {
-            case Succeeded<T> success -> Outcome.succeeded(FunctionKit.applyUnwrapped(mapper, success.value()));
-            case Rejected<T> rejected -> new Rejected<>(rejected.failure());
-            case Failed<T> failed -> Outcome.failed(failed.failure());
-            default -> operationFailed("Unsupported outcome implementation", null);
-        };
-    }
-
-    /**
-     * Maps a successful value to another Outcome while preserving rejection and operational failure outcomes.
-     *
-     * @param mapper successful-value outcome mapper
-     * @param <R>    mapped success type
-     * @return mapped outcome
-     */
-    default <R> Outcome<R> flatMap(final FunctionX<? super T, ? extends Outcome<R>> mapper) {
-        Assert.notNull(mapper, "Outcome mapper must not be null");
-        return switch (this) {
-            case Succeeded<T> success -> Assert
-                    .notNull(FunctionKit.applyUnwrapped(mapper, success.value()), "Outcome mapper returned no outcome");
-            case Rejected<T> rejected -> new Rejected<>(rejected.failure());
-            case Failed<T> failed -> Outcome.failed(failed.failure());
-            default -> operationFailed("Unsupported outcome implementation", null);
-        };
+    private static <R> Outcome<R> operationFailed(final String description, final Throwable cause) {
+        new ComponentFailure(Consts.BUS_AUTH, "outcome").failed(Errors.Type.EXECUTION_FAILURE, cause);
+        return Outcome.failed(new Outcome.Failure(ErrorCode._500, description, new JsonValue.ObjectValue(Map.of())));
     }
 
     /**
@@ -257,25 +276,6 @@ public interface Outcome<T> {
             details = new JsonValue.ObjectValue(details.values());
         }
 
-    }
-
-    /**
-     * Narrows a delegated outcome through the declared capability response type.
-     *
-     * @param stage        delegated outcome stage
-     * @param responseType declared response class
-     * @param <S>          expected successful response type
-     * @return type-safe delegated outcome
-     */
-    static <S> CompletionStage<Outcome<S>> narrow(
-            final CompletionStage<? extends Outcome<?>> stage,
-            final Class<S> responseType) {
-        return stage.thenApply(outcome -> switch (outcome) {
-            case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-            case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
     }
 
 }

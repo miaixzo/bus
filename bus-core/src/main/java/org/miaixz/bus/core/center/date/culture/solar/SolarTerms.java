@@ -87,6 +87,18 @@ public class SolarTerms extends Samsara {
     }
 
     /**
+     * Gets the next or previous solar term.
+     *
+     * @param n the number of solar terms to move (positive for forward, negative for backward)
+     * @return the SolarTerm n terms from this one
+     */
+    public SolarTerms next(int n) {
+        int size = getSize();
+        int i = index + n;
+        return fromIndex((year * size + i) / size, indexOf(i));
+    }
+
+    /**
      * Creates a SolarTerm from year and index.
      *
      * @param year  the year
@@ -109,51 +121,12 @@ public class SolarTerms extends Samsara {
     }
 
     /**
-     * Gets the next or previous solar term.
+     * Gets the cursory Julian Day (for calendar purposes, accurate only to noon).
      *
-     * @param n the number of solar terms to move (positive for forward, negative for backward)
-     * @return the SolarTerm n terms from this one
+     * @return the cursory Julian Day number
      */
-    public SolarTerms next(int n) {
-        int size = getSize();
-        int i = index + n;
-        return fromIndex((year * size + i) / size, indexOf(i));
-    }
-
-    /**
-     * Initializes this solar term for a given year and offset. Uses astronomical calculations to determine the precise
-     * time of the solar term.
-     *
-     * @param year   the year
-     * @param offset the offset (0-23) representing which solar term
-     */
-    protected void initByYear(int year, int offset) {
-        double jd = Math.floor((year - 2000) * 365.2422 + 180);
-        // 355 is the Winter Solstice of 2000, used to get an estimated value close to jd
-        double w = Math.floor((jd - 355 + 183) / 365.2422) * 365.2422 + 355;
-        if (Galaxy.calcQi(w) > jd) {
-            w -= 365.2422;
-        }
-        this.year = year;
-        cursoryJulianDay = Galaxy.calcQi(w + 15.2184 * offset);
-    }
-
-    /**
-     * Checks if this is a Jie (节) term. Jie terms have odd indices and mark the beginning of zodiac months.
-     *
-     * @return true if this is a Jie term
-     */
-    public boolean isJie() {
-        return index % 2 == 1;
-    }
-
-    /**
-     * Checks if this is a Qi (气) term. Qi terms have even indices and mark the middle of zodiac months.
-     *
-     * @return true if this is a Qi term
-     */
-    public boolean isQi() {
-        return index % 2 == 0;
+    public double getCursoryJulianDay() {
+        return cursoryJulianDay;
     }
 
     /**
@@ -184,12 +157,39 @@ public class SolarTerms extends Samsara {
     }
 
     /**
-     * Gets the cursory Julian Day (for calendar purposes, accurate only to noon).
+     * Checks if this is a Jie (节) term. Jie terms have odd indices and mark the beginning of zodiac months.
      *
-     * @return the cursory Julian Day number
+     * @return true if this is a Jie term
      */
-    public double getCursoryJulianDay() {
-        return cursoryJulianDay;
+    public boolean isJie() {
+        return index % 2 == 1;
+    }
+
+    /**
+     * Checks if this is a Qi (气) term. Qi terms have even indices and mark the middle of zodiac months.
+     *
+     * @return true if this is a Qi term
+     */
+    public boolean isQi() {
+        return index % 2 == 0;
+    }
+
+    /**
+     * Initializes this solar term for a given year and offset. Uses astronomical calculations to determine the precise
+     * time of the solar term.
+     *
+     * @param year   the year
+     * @param offset the offset (0-23) representing which solar term
+     */
+    protected void initByYear(int year, int offset) {
+        double jd = Math.floor((year - 2000) * 365.2422 + 180);
+        // 355 is the Winter Solstice of 2000, used to get an estimated value close to jd
+        double w = Math.floor((jd - 355 + 183) / 365.2422) * 365.2422 + 355;
+        if (Galaxy.calcQi(w) > jd) {
+            w -= 365.2422;
+        }
+        this.year = year;
+        cursoryJulianDay = Galaxy.calcQi(w + 15.2184 * offset);
     }
 
 }

@@ -36,6 +36,14 @@ import org.miaixz.bus.storage.magic.ErrorCode;
 public interface Provider extends AutoCloseable {
 
     /**
+     * Releases provider-level resources.
+     */
+    @Override
+    default void close() {
+        // Default providers do not hold closeable resources.
+    }
+
+    /**
      * Downloads a file as a stream.
      *
      * @param fileName The name of the file to download.
@@ -91,6 +99,72 @@ public interface Provider extends AutoCloseable {
         return Message.<List<Blob>>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
                 .build();
     }
+
+    /**
+     * Removes a file.
+     *
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    Message<Void> remove(String fileName);
+
+    /**
+     * Removes a file from a specified path.
+     *
+     * @param path     The storage path where the file is located.
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    Message<Void> remove(String path, String fileName);
+
+    /**
+     * Removes a file from a specified bucket and path.
+     *
+     * @param bucket   The name of the storage bucket.
+     * @param path     The storage path where the file is located.
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    Message<Void> remove(String bucket, String path, String fileName);
+
+    /**
+     * Removes a file from a specified bucket and target path.
+     *
+     * @param bucket The name of the storage bucket.
+     * @param path   The target path of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    Message<Void> remove(String bucket, Path path);
+
+    /**
+     * Renames a file.
+     *
+     * @param oldName The current name of the file.
+     * @param newName The new name for the file.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    Message<Void> rename(String oldName, String newName);
+
+    /**
+     * Renames a file within a specified path.
+     *
+     * @param path    The path where the file is located.
+     * @param oldName The current name of the file.
+     * @param newName The new name for the file.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    Message<Void> rename(String path, String oldName, String newName);
+
+    /**
+     * Renames a file within a specified bucket and path.
+     *
+     * @param bucket  The name of the storage bucket.
+     * @param path    The path where the file is located.
+     * @param oldName The current name of the file.
+     * @param newName The new name for the file.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    Message<Void> rename(String bucket, String path, String oldName, String newName);
 
     /**
      * Reads metadata for a file in the default bucket using the provider's normal key-building rules.
@@ -157,36 +231,6 @@ public interface Provider extends AutoCloseable {
     }
 
     /**
-     * Renames a file.
-     *
-     * @param oldName The current name of the file.
-     * @param newName The new name for the file.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    Message<Void> rename(String oldName, String newName);
-
-    /**
-     * Renames a file within a specified path.
-     *
-     * @param path    The path where the file is located.
-     * @param oldName The current name of the file.
-     * @param newName The new name for the file.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    Message<Void> rename(String path, String oldName, String newName);
-
-    /**
-     * Renames a file within a specified bucket and path.
-     *
-     * @param bucket  The name of the storage bucket.
-     * @param path    The path where the file is located.
-     * @param oldName The current name of the file.
-     * @param newName The new name for the file.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    Message<Void> rename(String bucket, String path, String oldName, String newName);
-
-    /**
      * Uploads a file using a byte array.
      *
      * @param fileName The name of the file to upload.
@@ -245,49 +289,5 @@ public interface Provider extends AutoCloseable {
      * @return A {@link Message} containing the result of the operation.
      */
     Message<Blob> upload(String bucket, String path, String fileName, InputStream content);
-
-    /**
-     * Removes a file.
-     *
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    Message<Void> remove(String fileName);
-
-    /**
-     * Removes a file from a specified path.
-     *
-     * @param path     The storage path where the file is located.
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    Message<Void> remove(String path, String fileName);
-
-    /**
-     * Removes a file from a specified bucket and path.
-     *
-     * @param bucket   The name of the storage bucket.
-     * @param path     The storage path where the file is located.
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    Message<Void> remove(String bucket, String path, String fileName);
-
-    /**
-     * Removes a file from a specified bucket and target path.
-     *
-     * @param bucket The name of the storage bucket.
-     * @param path   The target path of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    Message<Void> remove(String bucket, Path path);
-
-    /**
-     * Releases provider-level resources.
-     */
-    @Override
-    default void close() {
-        // Default providers do not hold closeable resources.
-    }
 
 }

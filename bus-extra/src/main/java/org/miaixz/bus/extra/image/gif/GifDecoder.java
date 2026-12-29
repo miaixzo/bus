@@ -270,12 +270,35 @@ public class GifDecoder {
     }
 
     /**
+     * Gets the image contents of frame n.
+     *
+     * @param n the frame index.
+     * @return BufferedImage representation of frame, or null if n is invalid.
+     */
+    public BufferedImage getFrame(int n) {
+        BufferedImage im = null;
+        if ((n >= 0) && (n < frameCount)) {
+            im = frames.get(n).image;
+        }
+        return im;
+    }
+
+    /**
      * Gets the number of frames read from file.
      *
      * @return frame count
      */
     public int getFrameCount() {
         return frameCount;
+    }
+
+    /**
+     * Gets image size.
+     *
+     * @return GIF image dimensions
+     */
+    public Dimension getFrameSize() {
+        return new Dimension(width, height);
     }
 
     /**
@@ -294,119 +317,6 @@ public class GifDecoder {
      */
     public int getLoopCount() {
         return loopCount;
-    }
-
-    /**
-     * Creates new frame image from current data (and previous frames as specified by their disposition codes).
-     */
-    protected void setPixels() {
-        // expose destination image's pixels as int array
-        int[] dest = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
-
-        // fill in starting image contents based on last image's dispose code
-        if (lastDispose > 0) {
-            if (lastDispose == 3) {
-                // use image before last
-                int n = frameCount - 2;
-                if (n > 0) {
-                    lastImage = getFrame(n - 1);
-                } else {
-                    lastImage = null;
-                }
-            }
-
-            if (lastImage != null) {
-                int[] prev = ((DataBufferInt) lastImage.getRaster().getDataBuffer()).getData();
-                System.arraycopy(prev, 0, dest, 0, width * height);
-                // copy pixels
-
-                if (lastDispose == 2) {
-                    // fill last image rect area with background color
-                    Graphics2D g = image.createGraphics();
-                    Color c = null;
-                    if (transparency) {
-                        c = new Color(0, 0, 0, 0); // assume background is transparent
-                    } else {
-                        c = new Color(lastBgColor); // use given background color
-                    }
-                    g.setColor(c);
-                    g.setComposite(AlphaComposite.Src); // replace area
-                    g.fill(lastRect);
-                    g.dispose();
-                }
-            }
-        }
-
-        // copy each source line to the appropriate place in the destination
-        int pass = 1;
-        int inc = 8;
-        int iline = 0;
-        for (int i = 0; i < ih; i++) {
-            int line = i;
-            if (interlace) {
-                if (iline >= ih) {
-                    pass++;
-                    switch (pass) {
-                        case 2:
-                            iline = 4;
-                            break;
-
-                        case 3:
-                            iline = 2;
-                            inc = 4;
-                            break;
-
-                        case 4:
-                            iline = 1;
-                            inc = 2;
-                    }
-                }
-                line = iline;
-                iline += inc;
-            }
-            line += iy;
-            if (line < height) {
-                int k = line * width;
-                int dx = k + ix; // start of line in dest
-                int dlim = dx + iw; // end of dest line
-                if ((k + width) < dlim) {
-                    dlim = k + width; // past dest edge
-                }
-                int sx = i * iw; // start of line in source
-                while (dx < dlim) {
-                    // map color and insert in destination
-                    int index = ((int) pixels[sx++]) & 0xff;
-                    int c = act[index];
-                    if (c != 0) {
-                        dest[dx] = c;
-                    }
-                    dx++;
-                }
-            }
-        }
-    }
-
-    /**
-     * Gets the image contents of frame n.
-     *
-     * @param n the frame index.
-     * @return BufferedImage representation of frame, or null if n is invalid.
-     */
-    public BufferedImage getFrame(int n) {
-        BufferedImage im = null;
-        if ((n >= 0) && (n < frameCount)) {
-            im = frames.get(n).image;
-        }
-        return im;
-    }
-
-    /**
-     * Gets image size.
-     *
-     * @return GIF image dimensions
-     */
-    public Dimension getFrameSize() {
-        return new Dimension(width, height);
     }
 
     /**
@@ -905,6 +815,96 @@ public class GifDecoder {
         transparency = false;
         delay = 0;
         lct = null;
+    }
+
+    /**
+     * Creates new frame image from current data (and previous frames as specified by their disposition codes).
+     */
+    protected void setPixels() {
+        // expose destination image's pixels as int array
+        int[] dest = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
+
+        // fill in starting image contents based on last image's dispose code
+        if (lastDispose > 0) {
+            if (lastDispose == 3) {
+                // use image before last
+                int n = frameCount - 2;
+                if (n > 0) {
+                    lastImage = getFrame(n - 1);
+                } else {
+                    lastImage = null;
+                }
+            }
+
+            if (lastImage != null) {
+                int[] prev = ((DataBufferInt) lastImage.getRaster().getDataBuffer()).getData();
+                System.arraycopy(prev, 0, dest, 0, width * height);
+                // copy pixels
+
+                if (lastDispose == 2) {
+                    // fill last image rect area with background color
+                    Graphics2D g = image.createGraphics();
+                    Color c = null;
+                    if (transparency) {
+                        c = new Color(0, 0, 0, 0); // assume background is transparent
+                    } else {
+                        c = new Color(lastBgColor); // use given background color
+                    }
+                    g.setColor(c);
+                    g.setComposite(AlphaComposite.Src); // replace area
+                    g.fill(lastRect);
+                    g.dispose();
+                }
+            }
+        }
+
+        // copy each source line to the appropriate place in the destination
+        int pass = 1;
+        int inc = 8;
+        int iline = 0;
+        for (int i = 0; i < ih; i++) {
+            int line = i;
+            if (interlace) {
+                if (iline >= ih) {
+                    pass++;
+                    switch (pass) {
+                        case 2:
+                            iline = 4;
+                            break;
+
+                        case 3:
+                            iline = 2;
+                            inc = 4;
+                            break;
+
+                        case 4:
+                            iline = 1;
+                            inc = 2;
+                    }
+                }
+                line = iline;
+                iline += inc;
+            }
+            line += iy;
+            if (line < height) {
+                int k = line * width;
+                int dx = k + ix; // start of line in dest
+                int dlim = dx + iw; // end of dest line
+                if ((k + width) < dlim) {
+                    dlim = k + width; // past dest edge
+                }
+                int sx = i * iw; // start of line in source
+                while (dx < dlim) {
+                    // map color and insert in destination
+                    int index = ((int) pixels[sx++]) & 0xff;
+                    int c = act[index];
+                    if (c != 0) {
+                        dest[dx] = c;
+                    }
+                    dx++;
+                }
+            }
+        }
     }
 
     /**

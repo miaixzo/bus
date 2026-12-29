@@ -66,90 +66,6 @@ public final class T261WaveformWriter implements AutoCloseable {
     }
 
     /**
-     * Returns the immutable settings used to open the encoder.
-     *
-     * @return validated encoder parameters
-     */
-    public T261Parameters parameters() {
-        return parameters;
-    }
-
-    /**
-     * Returns the number of sample rows in a frame sequence.
-     *
-     * @return sample rows in the frame sequence
-     */
-    public int frameSequenceLength() {
-        return writer.frameSequenceLength();
-    }
-
-    /**
-     * Returns the total number of sample rows accepted by the encoder.
-     *
-     * @return sample rows accepted per channel
-     */
-    public long samplesWritten() {
-        return writer.samplesWritten();
-    }
-
-    /**
-     * Returns the number of sample rows still buffered by the encoder.
-     *
-     * @return buffered sample rows per channel
-     */
-    public long samplesPending() {
-        return writer.samplesPending();
-    }
-
-    /**
-     * Supplies interleaved signed sample rows to the waveform encoder.
-     *
-     * @param samples interleaved signed sample rows to encode
-     * @throws IllegalStateException if the codec state cannot perform the requested operation
-     */
-    public void write(Mat samples) {
-        checkNotFinished();
-        if (!writer.write(samples)) {
-            throw new IllegalStateException("The T.261 encoder refused the samples");
-        }
-    }
-
-    /**
-     * Retrieves the next complete encoded item, if one is available.
-     *
-     * @return encoded item bytes, or null until another item is ready
-     */
-    public byte[] nextItem() {
-        checkNotFinished();
-        Mat packets = new Mat();
-        try {
-            return writer.nextItem(packets) ? toBytes(packets) : null;
-        } finally {
-            packets.release();
-        }
-    }
-
-    /**
-     * Finalizes the waveform stream and retrieves its trailing encoded bytes.
-     *
-     * @return final encoded item bytes
-     * @throws IllegalStateException if the codec state cannot perform the requested operation
-     */
-    public byte[] finish() {
-        checkNotFinished();
-        finished = true;
-        Mat packets = new Mat();
-        try {
-            if (!writer.finish(packets)) {
-                throw new IllegalStateException("Nothing to finish: no sample was written");
-            }
-            return toBytes(packets);
-        } finally {
-            packets.release();
-        }
-    }
-
-    /**
      * Closes the waveform codec or transcoder and releases resources according to its ownership policy.
      */
     @Override
@@ -193,6 +109,90 @@ public final class T261WaveformWriter implements AutoCloseable {
             items++;
         }
         return items;
+    }
+
+    /**
+     * Finalizes the waveform stream and retrieves its trailing encoded bytes.
+     *
+     * @return final encoded item bytes
+     * @throws IllegalStateException if the codec state cannot perform the requested operation
+     */
+    public byte[] finish() {
+        checkNotFinished();
+        finished = true;
+        Mat packets = new Mat();
+        try {
+            if (!writer.finish(packets)) {
+                throw new IllegalStateException("Nothing to finish: no sample was written");
+            }
+            return toBytes(packets);
+        } finally {
+            packets.release();
+        }
+    }
+
+    /**
+     * Returns the number of sample rows in a frame sequence.
+     *
+     * @return sample rows in the frame sequence
+     */
+    public int frameSequenceLength() {
+        return writer.frameSequenceLength();
+    }
+
+    /**
+     * Retrieves the next complete encoded item, if one is available.
+     *
+     * @return encoded item bytes, or null until another item is ready
+     */
+    public byte[] nextItem() {
+        checkNotFinished();
+        Mat packets = new Mat();
+        try {
+            return writer.nextItem(packets) ? toBytes(packets) : null;
+        } finally {
+            packets.release();
+        }
+    }
+
+    /**
+     * Returns the immutable settings used to open the encoder.
+     *
+     * @return validated encoder parameters
+     */
+    public T261Parameters parameters() {
+        return parameters;
+    }
+
+    /**
+     * Returns the number of sample rows still buffered by the encoder.
+     *
+     * @return buffered sample rows per channel
+     */
+    public long samplesPending() {
+        return writer.samplesPending();
+    }
+
+    /**
+     * Returns the total number of sample rows accepted by the encoder.
+     *
+     * @return sample rows accepted per channel
+     */
+    public long samplesWritten() {
+        return writer.samplesWritten();
+    }
+
+    /**
+     * Supplies interleaved signed sample rows to the waveform encoder.
+     *
+     * @param samples interleaved signed sample rows to encode
+     * @throws IllegalStateException if the codec state cannot perform the requested operation
+     */
+    public void write(Mat samples) {
+        checkNotFinished();
+        if (!writer.write(samples)) {
+            throw new IllegalStateException("The T.261 encoder refused the samples");
+        }
     }
 
     /**

@@ -41,13 +41,25 @@ import org.miaixz.bus.sensitive.Builder;
 public @interface Sensitive {
 
     /**
-     * The data processing mode. Options are: 1. {@link Builder#ALL}: Enable both desensitization and
-     * encryption/decryption. 2. {@link Builder#SENS}: Enable only desensitization. 3. {@link Builder#SAFE}: Enable only
-     * encryption/decryption.
+     * An array of specific field names to which the rules should be applied. Example: {@code {"id", "name"}}
      *
-     * @return The processing mode string.
+     * @return The array of field names to include.
      */
-    String value() default Builder.ALL;
+    String[] field() default {};
+
+    /**
+     * Whether to process nested objects recursively.
+     *
+     * @return {@code true} to enable processing of nested objects, {@code false} otherwise. Defaults to {@code true}.
+     */
+    boolean inside() default true;
+
+    /**
+     * An array of specific field names to skip or ignore. Example: {@code {"created", "creator"}}
+     *
+     * @return The array of field names to skip.
+     */
+    String[] skip() default {};
 
     /**
      * The data flow direction. Options are: 1. {@link Builder#ALL}: Apply rules in both directions (in and out). 2.
@@ -59,24 +71,12 @@ public @interface Sensitive {
     String stage() default Builder.ALL;
 
     /**
-     * An array of specific field names to which the rules should be applied. Example: {@code {"id", "name"}}
+     * The data processing mode. Options are: 1. {@link Builder#ALL}: Enable both desensitization and
+     * encryption/decryption. 2. {@link Builder#SENS}: Enable only desensitization. 3. {@link Builder#SAFE}: Enable only
+     * encryption/decryption.
      *
-     * @return The array of field names to include.
+     * @return The processing mode string.
      */
-    String[] field() default {};
-
-    /**
-     * An array of specific field names to skip or ignore. Example: {@code {"created", "creator"}}
-     *
-     * @return The array of field names to skip.
-     */
-    String[] skip() default {};
-
-    /**
-     * Whether to process nested objects recursively.
-     *
-     * @return {@code true} to enable processing of nested objects, {@code false} otherwise. Defaults to {@code true}.
-     */
-    boolean inside() default true;
+    String value() default Builder.ALL;
 
 }

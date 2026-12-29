@@ -75,20 +75,14 @@ public class OpcZipOutputStream extends ZipOutputStream {
     }
 
     /**
-     * Putnextentry method.
+     * Close method.
      *
-     * @param e node to unlink from the deque
      * @throws IOException if an underlying input or output operation fails
      */
     @Override
-    public void putNextEntry(final ZipEntry e) throws IOException {
-        if (current != null) {
-            closeEntry();
-        }
-        current = new Zip64.Entry(e.getName());
-        current.offset = written;
-        written += spec.writeLFH(current);
-        entries.add(current);
+    public void close() throws IOException {
+        finish();
+        out.close();
     }
 
     /**
@@ -139,6 +133,23 @@ public class OpcZipOutputStream extends ZipOutputStream {
     }
 
     /**
+     * Putnextentry method.
+     *
+     * @param e node to unlink from the deque
+     * @throws IOException if an underlying input or output operation fails
+     */
+    @Override
+    public void putNextEntry(final ZipEntry e) throws IOException {
+        if (current != null) {
+            closeEntry();
+        }
+        current = new Zip64.Entry(e.getName());
+        current.offset = written;
+        written += spec.writeLFH(current);
+        entries.add(current);
+    }
+
+    /**
      * Writes an array of bytes to the current ZIP entry.
      *
      * @param b   The data to be written.
@@ -157,17 +168,6 @@ public class OpcZipOutputStream extends ZipOutputStream {
         }
         super.write(b, off, len);
         crc.update(b, off, len);
-    }
-
-    /**
-     * Close method.
-     *
-     * @throws IOException if an underlying input or output operation fails
-     */
-    @Override
-    public void close() throws IOException {
-        finish();
-        out.close();
     }
 
 }

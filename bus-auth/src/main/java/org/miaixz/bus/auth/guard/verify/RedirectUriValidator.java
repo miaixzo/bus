@@ -51,6 +51,16 @@ public class RedirectUriValidator {
     }
 
     /**
+     * Tests the IPv4 or IPv6 loopback literal accepted by RFC 8252.
+     *
+     * @param host parsed URI host
+     * @return {@code true} for {@code 127.0.0.1} or {@code ::1}
+     */
+    public static boolean loopback(final String host) {
+        return IPv4.LOOPBACK_ADDRESS.equals(host) || IPv6.LOOPBACK_ADDRESS.equals(UrlKit.stripIpv6HostBrackets(host));
+    }
+
+    /**
      * Parses one URI without applying normalization or repair.
      *
      * @param value URI lexical value
@@ -63,6 +73,31 @@ public class RedirectUriValidator {
         } catch (URISyntaxException cause) {
             throw new ValidateException("Redirect URI syntax is invalid", cause);
         }
+    }
+
+    /**
+     * Validates one requested redirect URI against registered lexical values.
+     *
+     * @param requested    requested redirect URI exactly as received from the protocol request
+     * @param registered   registered redirect URI lexical values
+     * @param nativeClient whether the requesting OAuth client is a native application
+     * @throws ValidateException        if syntax is invalid or no permitted exact match exists
+     * @throws IllegalArgumentException if a required value or list entry is {@code null}
+     */
+    public void validate(final String requested, final List<String> registered, final boolean nativeClient) {
+        Assert.notBlank(requested, "Requested redirect URI must not be blank");
+        Assert.notNull(registered, "Registered redirect URI list must not be null");
+        final URI requestedUri = parse(requested);
+        validateShape(requestedUri);
+        for (String candidate : registered) {
+            Assert.notBlank(candidate, "Registered redirect URI must not be blank");
+            final URI registeredUri = parse(candidate);
+            validateShape(registeredUri);
+            if (requested.equals(candidate) || nativeClient && loopbackPortEquivalent(requestedUri, registeredUri)) {
+                return;
+            }
+        }
+        throw new ValidateException("Requested redirect URI does not exactly match a registered value");
     }
 
     /**
@@ -90,41 +125,6 @@ public class RedirectUriValidator {
                 && loopback(requested.getHost()) && Objects.equals(requested.getHost(), registered.getHost())
                 && Objects.equals(requested.getRawPath(), registered.getRawPath())
                 && Objects.equals(requested.getRawQuery(), registered.getRawQuery());
-    }
-
-    /**
-     * Tests the IPv4 or IPv6 loopback literal accepted by RFC 8252.
-     *
-     * @param host parsed URI host
-     * @return {@code true} for {@code 127.0.0.1} or {@code ::1}
-     */
-    public static boolean loopback(final String host) {
-        return IPv4.LOOPBACK_ADDRESS.equals(host) || IPv6.LOOPBACK_ADDRESS.equals(UrlKit.stripIpv6HostBrackets(host));
-    }
-
-    /**
-     * Validates one requested redirect URI against registered lexical values.
-     *
-     * @param requested    requested redirect URI exactly as received from the protocol request
-     * @param registered   registered redirect URI lexical values
-     * @param nativeClient whether the requesting OAuth client is a native application
-     * @throws ValidateException        if syntax is invalid or no permitted exact match exists
-     * @throws IllegalArgumentException if a required value or list entry is {@code null}
-     */
-    public void validate(final String requested, final List<String> registered, final boolean nativeClient) {
-        Assert.notBlank(requested, "Requested redirect URI must not be blank");
-        Assert.notNull(registered, "Registered redirect URI list must not be null");
-        final URI requestedUri = parse(requested);
-        validateShape(requestedUri);
-        for (String candidate : registered) {
-            Assert.notBlank(candidate, "Registered redirect URI must not be blank");
-            final URI registeredUri = parse(candidate);
-            validateShape(registeredUri);
-            if (requested.equals(candidate) || nativeClient && loopbackPortEquivalent(requestedUri, registeredUri)) {
-                return;
-            }
-        }
-        throw new ValidateException("Requested redirect URI does not exactly match a registered value");
     }
 
 }

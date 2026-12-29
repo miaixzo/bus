@@ -100,18 +100,6 @@ public abstract class ScopedProviderHandler<T, C, P> extends ConditionHandler<T,
     }
 
     /**
-     * Applies database-specific activation rules without replacing an explicit default configuration.
-     * <p>
-     * This is used when a provider supplies the highest-priority configuration object while external properties still
-     * need to disable or re-enable the handler for individual data source keys.
-     *
-     * @param properties flattened mapper properties containing enabled flags
-     */
-    public void setActivationProperties(Properties properties) {
-        this.activationProperties = properties;
-    }
-
-    /**
      * Resolves the current configuration while enforcing activation rules attached to an explicit default.
      *
      * @return current handler configuration, or {@code null} when disabled for the effective data source key
@@ -174,6 +162,27 @@ public abstract class ScopedProviderHandler<T, C, P> extends ConditionHandler<T,
     }
 
     /**
+     * Returns the configured default configuration.
+     *
+     * @return default configuration, or {@code null}
+     */
+    public C getConfig() {
+        return config;
+    }
+
+    /**
+     * Applies database-specific activation rules without replacing an explicit default configuration.
+     * <p>
+     * This is used when a provider supplies the highest-priority configuration object while external properties still
+     * need to disable or re-enable the handler for individual data source keys.
+     *
+     * @param properties flattened mapper properties containing enabled flags
+     */
+    public void setActivationProperties(Properties properties) {
+        this.activationProperties = properties;
+    }
+
+    /**
      * Returns whether any flattened property belongs to this handler scope.
      *
      * @param properties flattened mapper configuration
@@ -185,41 +194,6 @@ public abstract class ScopedProviderHandler<T, C, P> extends ConditionHandler<T,
         }
         String marker = Symbol.DOT + scope() + Symbol.DOT;
         return properties.stringPropertyNames().stream().anyMatch(key -> key.contains(marker));
-    }
-
-    /**
-     * Returns the configured default configuration.
-     *
-     * @return default configuration, or {@code null}
-     */
-    public C getConfig() {
-        return config;
-    }
-
-    /**
-     * Returns the provider contract used by this plugin.
-     *
-     * @return provider contract type
-     */
-    protected abstract Class<P> type();
-
-    /**
-     * Resolves the effective plugin configuration.
-     *
-     * @param datasourceKey effective JDBC data source key
-     * @param properties    mapper configuration properties
-     * @param provider      provider instance, or {@code null} when optional
-     * @return resolved configuration, or {@code null} when unavailable
-     */
-    protected abstract C resolve(String datasourceKey, Properties properties, P provider);
-
-    /**
-     * Returns whether this plugin requires a provider to be configured.
-     *
-     * @return {@code true} when a missing provider disables the plugin
-     */
-    protected boolean requiresProvider() {
-        return false;
     }
 
     /**
@@ -235,5 +209,31 @@ public abstract class ScopedProviderHandler<T, C, P> extends ConditionHandler<T,
                 type().getName(),
                 datasourceKey);
     }
+
+    /**
+     * Returns whether this plugin requires a provider to be configured.
+     *
+     * @return {@code true} when a missing provider disables the plugin
+     */
+    protected boolean requiresProvider() {
+        return false;
+    }
+
+    /**
+     * Resolves the effective plugin configuration.
+     *
+     * @param datasourceKey effective JDBC data source key
+     * @param properties    mapper configuration properties
+     * @param provider      provider instance, or {@code null} when optional
+     * @return resolved configuration, or {@code null} when unavailable
+     */
+    protected abstract C resolve(String datasourceKey, Properties properties, P provider);
+
+    /**
+     * Returns the provider contract used by this plugin.
+     *
+     * @return provider contract type
+     */
+    protected abstract Class<P> type();
 
 }

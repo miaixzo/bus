@@ -274,12 +274,116 @@ public class DingTalkManifest implements VendorManifest<DingTalkOptions> {
     }
 
     /**
+     * Returns the one-time DingTalk form for optional organization selectors.
+     *
+     * @param variant exact DingTalk variant whose form is requested
+     * @return immutable DingTalk client configuration form
+     */
+    @Override
+    public Scheme.Form form(final Vendor.Variant variant) {
+        final VendorManifest.Variant selected = variant(variant);
+        if (OAUTH2.equals(variant)) {
+            return VendorManifest.Forms.extended(
+                    selected,
+                    true,
+                    List.of(
+                            VendorManifest.Forms.field("orgType", "Organization type", Scheme.Form.Type.TEXT, false),
+                            VendorManifest.Forms.field(
+                                    "exclusiveLogin",
+                                    "Exclusive organization login",
+                                    Scheme.Form.Type.BOOLEAN,
+                                    false),
+                            VendorManifest.Forms.field(
+                                    "exclusiveCorpId",
+                                    "Exclusive organization identifier",
+                                    Scheme.Form.Type.TEXT,
+                                    false)));
+        }
+        return VendorManifest.Forms.extended(selected, ACCOUNT.equals(variant), List.of());
+    }
+
+    /**
+     * Returns non-sensitive DingTalk presentation metadata.
+     *
+     * @return immutable DingTalk management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("DingTalk", "DingTalk login and enterprise directory access", "dingtalk");
+    }
+
+    /**
+     * Returns the exact manifest for one supported DingTalk variant.
+     *
+     * @param variant requested variant
+     * @return exact immutable variant manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (OAUTH2.equals(variant)) {
+            return OAUTH2_VARIANT;
+        }
+        if (ACCOUNT.equals(variant)) {
+            return ACCOUNT_VARIANT;
+        }
+        if (ENTERPRISE.equals(variant)) {
+            return REALM_VARIANT;
+        }
+        throw new ValidateException("DingTalk Vendor variant is not supported");
+    }
+
+    /**
+     * Returns all DingTalk variants in stable management order.
+     *
+     * @return delegated OAuth 2.0, account-login, then enterprise manifests
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(OAUTH2_VARIANT, ACCOUNT_VARIANT, REALM_VARIANT);
+    }
+
+    /**
+     * Returns the stable DingTalk platform identifier.
+     *
+     * @return stable DingTalk routing identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Returns the frozen DingTalk Realm coverage description.
      *
      * @return immutable Realm description
      */
     static Realm.Description realmDescription() {
         return REALM_DESCRIPTION;
+    }
+
+    /**
+     * Creates one immutable registered DingTalk wire deviation.
+     *
+     * @param operation    affected operation
+     * @param location     exact wire location
+     * @param vendorName   exact DingTalk field name
+     * @param standardName corresponding standard field, or {@code null}
+     * @param mediaType    exact representation when applicable
+     * @param method       exact HTTP method
+     * @param enveloped    whether DingTalk wraps the result
+     * @return immutable deviation declaration
+     */
+    private static VendorDeviation deviation(
+            final String operation,
+            final VendorDeviation.Location location,
+            final String vendorName,
+            final String standardName,
+            final Optional<MediaType> mediaType,
+            final Http.Method method,
+            final boolean enveloped) {
+        return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
+                method, enveloped);
     }
 
     /**
@@ -337,110 +441,6 @@ public class DingTalkManifest implements VendorManifest<DingTalkOptions> {
         return new VendorTargets(Optional.of(authorization), Optional.ofNullable(token), Optional.of(userInfo),
                 Optional.ofNullable(refresh), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                 Optional.empty(), Optional.empty());
-    }
-
-    /**
-     * Creates one immutable registered DingTalk wire deviation.
-     *
-     * @param operation    affected operation
-     * @param location     exact wire location
-     * @param vendorName   exact DingTalk field name
-     * @param standardName corresponding standard field, or {@code null}
-     * @param mediaType    exact representation when applicable
-     * @param method       exact HTTP method
-     * @param enveloped    whether DingTalk wraps the result
-     * @return immutable deviation declaration
-     */
-    private static VendorDeviation deviation(
-            final String operation,
-            final VendorDeviation.Location location,
-            final String vendorName,
-            final String standardName,
-            final Optional<MediaType> mediaType,
-            final Http.Method method,
-            final boolean enveloped) {
-        return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
-                method, enveloped);
-    }
-
-    /**
-     * Returns the one-time DingTalk form for optional organization selectors.
-     *
-     * @param variant exact DingTalk variant whose form is requested
-     * @return immutable DingTalk client configuration form
-     */
-    @Override
-    public Scheme.Form form(final Vendor.Variant variant) {
-        final VendorManifest.Variant selected = variant(variant);
-        if (OAUTH2.equals(variant)) {
-            return VendorManifest.Forms.extended(
-                    selected,
-                    true,
-                    List.of(
-                            VendorManifest.Forms.field("orgType", "Organization type", Scheme.Form.Type.TEXT, false),
-                            VendorManifest.Forms.field(
-                                    "exclusiveLogin",
-                                    "Exclusive organization login",
-                                    Scheme.Form.Type.BOOLEAN,
-                                    false),
-                            VendorManifest.Forms.field(
-                                    "exclusiveCorpId",
-                                    "Exclusive organization identifier",
-                                    Scheme.Form.Type.TEXT,
-                                    false)));
-        }
-        return VendorManifest.Forms.extended(selected, ACCOUNT.equals(variant), List.of());
-    }
-
-    /**
-     * Returns the stable DingTalk platform identifier.
-     *
-     * @return stable DingTalk routing identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive DingTalk presentation metadata.
-     *
-     * @return immutable DingTalk management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("DingTalk", "DingTalk login and enterprise directory access", "dingtalk");
-    }
-
-    /**
-     * Returns all DingTalk variants in stable management order.
-     *
-     * @return delegated OAuth 2.0, account-login, then enterprise manifests
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(OAUTH2_VARIANT, ACCOUNT_VARIANT, REALM_VARIANT);
-    }
-
-    /**
-     * Returns the exact manifest for one supported DingTalk variant.
-     *
-     * @param variant requested variant
-     * @return exact immutable variant manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (OAUTH2.equals(variant)) {
-            return OAUTH2_VARIANT;
-        }
-        if (ACCOUNT.equals(variant)) {
-            return ACCOUNT_VARIANT;
-        }
-        if (ENTERPRISE.equals(variant)) {
-            return REALM_VARIANT;
-        }
-        throw new ValidateException("DingTalk Vendor variant is not supported");
     }
 
 }

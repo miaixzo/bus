@@ -57,6 +57,27 @@ public abstract class LookupTable {
     }
 
     /**
+     * Executes the adjust out bits operation.
+     *
+     * @param outBits the out bits.
+     * @return the operation result.
+     */
+    public abstract LookupTable adjustOutBits(int outBits);
+
+    /**
+     * Executes the combine operation.
+     *
+     * @param lut the lut.
+     * @return the operation result.
+     */
+    public abstract LookupTable combine(LookupTable lut);
+
+    /**
+     * Executes the inverse operation.
+     */
+    public abstract void inverse();
+
+    /**
      * Executes the length operation.
      *
      * @return the operation result.
@@ -114,6 +135,50 @@ public abstract class LookupTable {
         throw new UnsupportedOperationException(
                 "Lookup " + src.getClass() + " -> " + dest.getClass() + " not supported");
     }
+
+    /**
+     * Executes the lookup operation.
+     *
+     * @param src     the src.
+     * @param srcPost the src post.
+     * @param dest    the dest.
+     * @param destPos the dest pos.
+     * @param length  the length.
+     */
+    public abstract void lookup(byte[] src, int srcPost, byte[] dest, int destPos, int length);
+
+    /**
+     * Executes the lookup operation.
+     *
+     * @param src     the src.
+     * @param srcPost the src post.
+     * @param dest    the dest.
+     * @param destPos the dest pos.
+     * @param length  the length.
+     */
+    public abstract void lookup(short[] src, int srcPost, byte[] dest, int destPos, int length);
+
+    /**
+     * Executes the lookup operation.
+     *
+     * @param src     the src.
+     * @param srcPost the src post.
+     * @param dest    the dest.
+     * @param destPos the dest pos.
+     * @param length  the length.
+     */
+    public abstract void lookup(byte[] src, int srcPost, short[] dest, int destPos, int length);
+
+    /**
+     * Executes the lookup operation.
+     *
+     * @param src     the src.
+     * @param srcPost the src post.
+     * @param dest    the dest.
+     * @param destPos the dest pos.
+     * @param length  the length.
+     */
+    public abstract void lookup(short[] src, int srcPost, short[] dest, int destPos, int length);
 
     /**
      * Executes the lookup operation.
@@ -182,70 +247,5 @@ public abstract class LookupTable {
         for (int y = 0; y < h; y++)
             lookup(src, y * stride, dest, y * destStride, w);
     }
-
-    /**
-     * Executes the lookup operation.
-     *
-     * @param src     the src.
-     * @param srcPost the src post.
-     * @param dest    the dest.
-     * @param destPos the dest pos.
-     * @param length  the length.
-     */
-    public abstract void lookup(byte[] src, int srcPost, byte[] dest, int destPos, int length);
-
-    /**
-     * Executes the lookup operation.
-     *
-     * @param src     the src.
-     * @param srcPost the src post.
-     * @param dest    the dest.
-     * @param destPos the dest pos.
-     * @param length  the length.
-     */
-    public abstract void lookup(short[] src, int srcPost, byte[] dest, int destPos, int length);
-
-    /**
-     * Executes the lookup operation.
-     *
-     * @param src     the src.
-     * @param srcPost the src post.
-     * @param dest    the dest.
-     * @param destPos the dest pos.
-     * @param length  the length.
-     */
-    public abstract void lookup(byte[] src, int srcPost, short[] dest, int destPos, int length);
-
-    /**
-     * Executes the lookup operation.
-     *
-     * @param src     the src.
-     * @param srcPost the src post.
-     * @param dest    the dest.
-     * @param destPos the dest pos.
-     * @param length  the length.
-     */
-    public abstract void lookup(short[] src, int srcPost, short[] dest, int destPos, int length);
-
-    /**
-     * Executes the adjust out bits operation.
-     *
-     * @param outBits the out bits.
-     * @return the operation result.
-     */
-    public abstract LookupTable adjustOutBits(int outBits);
-
-    /**
-     * Executes the inverse operation.
-     */
-    public abstract void inverse();
-
-    /**
-     * Executes the combine operation.
-     *
-     * @param lut the lut.
-     * @return the operation result.
-     */
-    public abstract LookupTable combine(LookupTable lut);
 
 }

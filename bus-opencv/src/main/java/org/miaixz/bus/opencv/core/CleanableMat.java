@@ -37,6 +37,11 @@ public abstract class CleanableMat {
     public static Cleaner cleaner = Cleaner.create();
 
     /**
+     * Opaque native handle retained by this wrapper and passed to JNI operations.
+     */
+    public final long nativeObj;
+
+    /**
      * Takes ownership of a nonzero native matrix header and registers its deletion with the shared cleaner. The cleanup
      * action captures a copy of the handle rather than this wrapper, so it cannot keep the wrapper reachable.
      *
@@ -59,10 +64,5 @@ public abstract class CleanableMat {
      * @param nativeObj native binding handle of this {@code CleanableMat} instance
      */
     private static native void n_delete(long nativeObj);
-
-    /**
-     * Opaque native handle retained by this wrapper and passed to JNI operations.
-     */
-    public final long nativeObj;
 
 }

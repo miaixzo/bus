@@ -86,24 +86,6 @@ public class Iostat {
     }
 
     /**
-     * Query iostat to map partitions to mount points
-     *
-     * @return A map with partitions as the key and mount points as the value
-     */
-    public static Map<String, String> queryPartitionToMountMap() {
-        return queryPartitionToMountMap(queryDiskList());
-    }
-
-    /**
-     * Lists disk names with iostat.
-     *
-     * @return the raw disk list
-     */
-    public static List<String> queryDiskList() {
-        return Executor.runNative(IOSTAT_ER);
-    }
-
-    /**
      * Extracts names from an iostat disk list for use as a cache key.
      *
      * @param lines the disk list
@@ -118,37 +100,6 @@ public class Iostat {
             }
         }
         return names;
-    }
-
-    /**
-     * Correlates a previously read disk list with its block-device paths.
-     *
-     * @param mountNames the previously read disk list
-     * @return the paths keyed by disk name
-     */
-    public static Map<String, String> queryPartitionToMountMap(List<String> mountNames) {
-        // Create map to correlate disk name with block device mount point for
-        // later use in partition info
-        Map<String, String> deviceMap = new HashMap<>();
-
-        // First, run iostat -er to enumerate disks by name.
-        // Also run iostat -ern to get the same list by mount point.
-        List<String> mountPoints = Executor.runNative(IOSTAT_ERN);
-
-        String disk;
-        for (int i = 0; i < mountNames.size() && i < mountPoints.size(); i++) {
-            // Map disk
-            disk = mountNames.get(i);
-            String[] diskSplit = disk.split(Symbol.COMMA);
-            if (diskSplit.length >= 5 && !DEVICE_HEADER.equals(diskSplit[0])) {
-                String mount = mountPoints.get(i);
-                String[] mountSplit = mount.split(Symbol.COMMA);
-                if (mountSplit.length >= 5 && !DEVICE_HEADER.equals(mountSplit[4])) {
-                    deviceMap.put(diskSplit[0], mountSplit[4]);
-                }
-            }
-        }
-        return deviceMap;
     }
 
     /**
@@ -216,6 +167,55 @@ public class Iostat {
             }
         }
         return deviceParamMap;
+    }
+
+    /**
+     * Lists disk names with iostat.
+     *
+     * @return the raw disk list
+     */
+    public static List<String> queryDiskList() {
+        return Executor.runNative(IOSTAT_ER);
+    }
+
+    /**
+     * Query iostat to map partitions to mount points
+     *
+     * @return A map with partitions as the key and mount points as the value
+     */
+    public static Map<String, String> queryPartitionToMountMap() {
+        return queryPartitionToMountMap(queryDiskList());
+    }
+
+    /**
+     * Correlates a previously read disk list with its block-device paths.
+     *
+     * @param mountNames the previously read disk list
+     * @return the paths keyed by disk name
+     */
+    public static Map<String, String> queryPartitionToMountMap(List<String> mountNames) {
+        // Create map to correlate disk name with block device mount point for
+        // later use in partition info
+        Map<String, String> deviceMap = new HashMap<>();
+
+        // First, run iostat -er to enumerate disks by name.
+        // Also run iostat -ern to get the same list by mount point.
+        List<String> mountPoints = Executor.runNative(IOSTAT_ERN);
+
+        String disk;
+        for (int i = 0; i < mountNames.size() && i < mountPoints.size(); i++) {
+            // Map disk
+            disk = mountNames.get(i);
+            String[] diskSplit = disk.split(Symbol.COMMA);
+            if (diskSplit.length >= 5 && !DEVICE_HEADER.equals(diskSplit[0])) {
+                String mount = mountPoints.get(i);
+                String[] mountSplit = mount.split(Symbol.COMMA);
+                if (mountSplit.length >= 5 && !DEVICE_HEADER.equals(mountSplit[4])) {
+                    deviceMap.put(diskSplit[0], mountSplit[4]);
+                }
+            }
+        }
+        return deviceMap;
     }
 
 }

@@ -150,6 +150,15 @@ public final class ServiceTokenIssuer {
     }
 
     /**
+     * Signs a fresh token for callers that manage their own signing cache.
+     *
+     * @return compact signed service token
+     */
+    public String sign() {
+        return issue().compact();
+    }
+
+    /**
      * Returns a token that remains valid for at least one fifth of its lifetime.
      *
      * @return compact service token
@@ -168,15 +177,6 @@ public final class ServiceTokenIssuer {
             refreshAt = System.currentTimeMillis() + lifetime.toMillis() * 4 / 5;
             return issued.compact();
         }
-    }
-
-    /**
-     * Signs a fresh token for callers that manage their own signing cache.
-     *
-     * @return compact signed service token
-     */
-    public String sign() {
-        return issue().compact();
     }
 
     /**

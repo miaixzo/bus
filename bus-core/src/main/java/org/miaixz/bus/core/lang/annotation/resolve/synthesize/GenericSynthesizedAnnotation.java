@@ -87,26 +87,92 @@ public class GenericSynthesizedAnnotation<R, T extends Annotation> implements Sy
     }
 
     /**
-     * Loads and returns the annotation attribute methods for the wrapped annotation type.
+     * Returns the type of the annotation being synthesized.
      *
-     * @return a map from attribute name to {@link AnnotationAttribute}
+     * @return the annotation type
      */
-    protected Map<String, AnnotationAttribute> loadAttributeMethods() {
-        return Stream.of(MethodKit.getDeclaredMethods(annotation.annotationType())).filter(MethodKit::isAttributeMethod)
-                .collect(
-                        Collectors.toMap(
-                                Method::getName,
-                                method -> new CacheableAnnotationAttribute(annotation, method)));
+    @Override
+    public Class<? extends Annotation> annotationType() {
+        return annotation.annotationType();
     }
 
     /**
-     * Returns whether this synthesized annotation has an attribute with the given name.
+     * Returns the original annotation being synthesized.
+     *
+     * @return the original annotation object
+     */
+    @Override
+    public T getAnnotation() {
+        return annotation;
+    }
+
+    /**
+     * Returns all attributes of this synthesized annotation.
+     *
+     * @return a map from attribute name to {@link AnnotationAttribute}
+     */
+    @Override
+    public Map<String, AnnotationAttribute> getAttributes() {
+        return this.attributeMethodCaches;
+    }
+
+    /**
+     * Returns the value of the attribute with the given name.
      *
      * @param attributeName the attribute name
-     * @return {@code true} if the attribute exists
+     * @return the attribute value, or {@code null} if not found
      */
-    public boolean hasAttribute(final String attributeName) {
-        return attributeMethodCaches.containsKey(attributeName);
+    @Override
+    public Object getAttributeValue(final String attributeName) {
+        return Optional.ofNullable(attributeMethodCaches.get(attributeName)).map(AnnotationAttribute::getValue)
+                .getOrNull();
+    }
+
+    /**
+     * Returns the value of the attribute with the given name and type. Returns {@code null} if the attribute does not
+     * exist or its type is not assignable to {@code attributeType}.
+     *
+     * @param attributeName the attribute name
+     * @param attributeType the attribute type
+     * @return the attribute value, or {@code null} if not found or type mismatch
+     */
+    @Override
+    public Object getAttributeValue(final String attributeName, final Class<?> attributeType) {
+        return Optional.ofNullable(attributeMethodCaches.get(attributeName))
+                .filter(method -> ClassKit.isAssignable(attributeType, method.getAttributeType()))
+                .map(AnnotationAttribute::getValue).getOrNull();
+    }
+
+    /**
+     * Returns the horizontal distance from the root object to this synthesized annotation. By default, this is the
+     * number of annotations already scanned at the same level.
+     *
+     * @return the horizontal distance from the root object
+     */
+    @Override
+    public int getHorizontalDistance() {
+        return horizontalDistance;
+    }
+
+    /**
+     * Returns the root object associated with this synthesized annotation.
+     *
+     * @return the root object
+     */
+    @Override
+    public R getRoot() {
+        return root;
+    }
+
+    /**
+     * Returns the vertical distance from the root object to this synthesized annotation. By default, this is the number
+     * of hierarchy levels between this annotation and the root object.
+     *
+     * @return the vertical distance from the root object
+     */
+    @Override
+    public int getVerticalDistance() {
+        return verticalDistance;
     }
 
     /**
@@ -124,27 +190,6 @@ public class GenericSynthesizedAnnotation<R, T extends Annotation> implements Sy
     }
 
     /**
-     * Returns all attributes of this synthesized annotation.
-     *
-     * @return a map from attribute name to {@link AnnotationAttribute}
-     */
-    @Override
-    public Map<String, AnnotationAttribute> getAttributes() {
-        return this.attributeMethodCaches;
-    }
-
-    /**
-     * Sets the annotation attribute for the given attribute name.
-     *
-     * @param attributeName the attribute name
-     * @param attribute     the annotation attribute to set
-     */
-    @Override
-    public void setAttribute(final String attributeName, final AnnotationAttribute attribute) {
-        attributeMethodCaches.put(attributeName, attribute);
-    }
-
-    /**
      * Replaces the annotation attribute for the given attribute name using the given operator.
      *
      * @param attributeName the attribute name
@@ -159,82 +204,37 @@ public class GenericSynthesizedAnnotation<R, T extends Annotation> implements Sy
     }
 
     /**
-     * Returns the value of the attribute with the given name.
+     * Sets the annotation attribute for the given attribute name.
      *
      * @param attributeName the attribute name
-     * @return the attribute value, or {@code null} if not found
+     * @param attribute     the annotation attribute to set
      */
     @Override
-    public Object getAttributeValue(final String attributeName) {
-        return Optional.ofNullable(attributeMethodCaches.get(attributeName)).map(AnnotationAttribute::getValue)
-                .getOrNull();
+    public void setAttribute(final String attributeName, final AnnotationAttribute attribute) {
+        attributeMethodCaches.put(attributeName, attribute);
     }
 
     /**
-     * Returns the root object associated with this synthesized annotation.
-     *
-     * @return the root object
-     */
-    @Override
-    public R getRoot() {
-        return root;
-    }
-
-    /**
-     * Returns the original annotation being synthesized.
-     *
-     * @return the original annotation object
-     */
-    @Override
-    public T getAnnotation() {
-        return annotation;
-    }
-
-    /**
-     * Returns the vertical distance from the root object to this synthesized annotation. By default, this is the number
-     * of hierarchy levels between this annotation and the root object.
-     *
-     * @return the vertical distance from the root object
-     */
-    @Override
-    public int getVerticalDistance() {
-        return verticalDistance;
-    }
-
-    /**
-     * Returns the horizontal distance from the root object to this synthesized annotation. By default, this is the
-     * number of annotations already scanned at the same level.
-     *
-     * @return the horizontal distance from the root object
-     */
-    @Override
-    public int getHorizontalDistance() {
-        return horizontalDistance;
-    }
-
-    /**
-     * Returns the type of the annotation being synthesized.
-     *
-     * @return the annotation type
-     */
-    @Override
-    public Class<? extends Annotation> annotationType() {
-        return annotation.annotationType();
-    }
-
-    /**
-     * Returns the value of the attribute with the given name and type. Returns {@code null} if the attribute does not
-     * exist or its type is not assignable to {@code attributeType}.
+     * Returns whether this synthesized annotation has an attribute with the given name.
      *
      * @param attributeName the attribute name
-     * @param attributeType the attribute type
-     * @return the attribute value, or {@code null} if not found or type mismatch
+     * @return {@code true} if the attribute exists
      */
-    @Override
-    public Object getAttributeValue(final String attributeName, final Class<?> attributeType) {
-        return Optional.ofNullable(attributeMethodCaches.get(attributeName))
-                .filter(method -> ClassKit.isAssignable(attributeType, method.getAttributeType()))
-                .map(AnnotationAttribute::getValue).getOrNull();
+    public boolean hasAttribute(final String attributeName) {
+        return attributeMethodCaches.containsKey(attributeName);
+    }
+
+    /**
+     * Loads and returns the annotation attribute methods for the wrapped annotation type.
+     *
+     * @return a map from attribute name to {@link AnnotationAttribute}
+     */
+    protected Map<String, AnnotationAttribute> loadAttributeMethods() {
+        return Stream.of(MethodKit.getDeclaredMethods(annotation.annotationType())).filter(MethodKit::isAttributeMethod)
+                .collect(
+                        Collectors.toMap(
+                                Method::getName,
+                                method -> new CacheableAnnotationAttribute(annotation, method)));
     }
 
 }

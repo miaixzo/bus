@@ -62,31 +62,6 @@ public abstract class CRC16Checksum implements Checksum, Serializable {
     }
 
     /**
-     * Retrieves the CRC16 value as a hexadecimal string.
-     *
-     * @return The CRC16 value in hexadecimal format.
-     */
-    public String getHexValue() {
-        return getHexValue(false);
-    }
-
-    /**
-     * Retrieves the CRC16 value as a hexadecimal string, with optional zero-padding.
-     *
-     * @param isPadding If {@code true}, the hexadecimal string will be padded with leading zeros to ensure a length of
-     *                  4 characters.
-     * @return The CRC16 value in hexadecimal format.
-     */
-    public String getHexValue(final boolean isPadding) {
-        String hex = HexKit.toHex(getValue());
-        if (isPadding) {
-            hex = StringKit.padPre(hex, 4, Symbol.C_ZERO);
-        }
-
-        return hex;
-    }
-
-    /**
      * Resets the CRC16 checksum to its initial value (0x0000).
      */
     @Override
@@ -116,6 +91,31 @@ public abstract class CRC16Checksum implements Checksum, Serializable {
         for (int i = off; i < off + len; i++) {
             update(b[i]);
         }
+    }
+
+    /**
+     * Retrieves the CRC16 value as a hexadecimal string.
+     *
+     * @return The CRC16 value in hexadecimal format.
+     */
+    public String getHexValue() {
+        return getHexValue(false);
+    }
+
+    /**
+     * Retrieves the CRC16 value as a hexadecimal string, with optional zero-padding.
+     *
+     * @param isPadding If {@code true}, the hexadecimal string will be padded with leading zeros to ensure a length of
+     *                  4 characters.
+     * @return The CRC16 value in hexadecimal format.
+     */
+    public String getHexValue(final boolean isPadding) {
+        String hex = HexKit.toHex(getValue());
+        if (isPadding) {
+            hex = StringKit.padPre(hex, 4, Symbol.C_ZERO);
+        }
+
+        return hex;
     }
 
 }

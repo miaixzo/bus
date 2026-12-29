@@ -294,42 +294,6 @@ public abstract class FabricX {
     }
 
     /**
-     * Executes a certificate-backed POST request.
-     *
-     * @param url      URL
-     * @param data     body
-     * @param certPath certificate path
-     * @param certFile certificate stream
-     * @param certPass certificate password
-     * @param protocol TLS protocol
-     * @return response body
-     */
-    private static String post(
-            final String url,
-            final String data,
-            final String certPath,
-            final InputStream certFile,
-            final String certPass,
-            final String protocol) {
-        try (Context context = certificateContext(certPath, certFile, certPass, protocol)) {
-            final var builder = Fabric.http(context).post(url).body(data == null ? Normal.EMPTY : data, FORM);
-            return execute(builder::execute).body();
-        }
-    }
-
-    /**
-     * Executes a request and snapshots the closeable response.
-     *
-     * @param executor response executor
-     * @return response snapshot
-     */
-    private static Response execute(final SupplierX<HttpResponse> executor) {
-        try (HttpResponse response = executor.get()) {
-            return new Response(response.code(), response.headers().asMap(), response.text());
-        }
-    }
-
-    /**
      * Builds a current context carrying certificate TLS settings.
      *
      * @param certPath certificate path
@@ -352,22 +316,15 @@ public abstract class FabricX {
     }
 
     /**
-     * Creates an SSL context from a PKCS12 client certificate.
+     * Executes a request and snapshots the closeable response.
      *
-     * @param certPath certificate path
-     * @param certFile certificate stream
-     * @param certPass certificate password
-     * @param protocol TLS protocol
-     * @return SSL context
-     * @throws Exception when the context cannot be built
+     * @param executor response executor
+     * @return response snapshot
      */
-    private static SSLContext sslContext(
-            final String certPath,
-            final InputStream certFile,
-            final String certPass,
-            final String protocol) throws Exception {
-        return Holder
-                .getSSLContext(protocol, keyManagers(certPass, certPath, certFile), null, Holder.getSecureRandom());
+    private static Response execute(final SupplierX<HttpResponse> executor) {
+        try (HttpResponse response = executor.get()) {
+            return new Response(response.code(), response.headers().asMap(), response.text());
+        }
     }
 
     /**
@@ -396,6 +353,49 @@ public abstract class FabricX {
     }
 
     /**
+     * Executes a certificate-backed POST request.
+     *
+     * @param url      URL
+     * @param data     body
+     * @param certPath certificate path
+     * @param certFile certificate stream
+     * @param certPass certificate password
+     * @param protocol TLS protocol
+     * @return response body
+     */
+    private static String post(
+            final String url,
+            final String data,
+            final String certPath,
+            final InputStream certFile,
+            final String certPass,
+            final String protocol) {
+        try (Context context = certificateContext(certPath, certFile, certPass, protocol)) {
+            final var builder = Fabric.http(context).post(url).body(data == null ? Normal.EMPTY : data, FORM);
+            return execute(builder::execute).body();
+        }
+    }
+
+    /**
+     * Creates an SSL context from a PKCS12 client certificate.
+     *
+     * @param certPath certificate path
+     * @param certFile certificate stream
+     * @param certPass certificate password
+     * @param protocol TLS protocol
+     * @return SSL context
+     * @throws Exception when the context cannot be built
+     */
+    private static SSLContext sslContext(
+            final String certPath,
+            final InputStream certFile,
+            final String certPass,
+            final String protocol) throws Exception {
+        return Holder
+                .getSSLContext(protocol, keyManagers(certPass, certPath, certFile), null, Holder.getSecureRandom());
+    }
+
+    /**
      * Immutable response snapshot.
      *
      * @param code    status code
@@ -417,6 +417,15 @@ public abstract class FabricX {
         }
 
         /**
+         * Returns the total header value count.
+         *
+         * @return header value count
+         */
+        public int headerCount() {
+            return headers.values().stream().mapToInt(List::size).sum();
+        }
+
+        /**
          * Copies headers defensively.
          *
          * @param headers headers
@@ -432,15 +441,6 @@ public abstract class FabricX {
                             name,
                             values == null ? List.of() : Collections.unmodifiableList(new ArrayList<>(values))));
             return Collections.unmodifiableMap(copy);
-        }
-
-        /**
-         * Returns the total header value count.
-         *
-         * @return header value count
-         */
-        public int headerCount() {
-            return headers.values().stream().mapToInt(List::size).sum();
         }
 
     }

@@ -1405,16 +1405,16 @@ public class Normal {
     }
 
     /**
-     * Checks if the provided URL represents a VFS (Virtual File System) resource. VFS protocols include "vfsfile" or
-     * "vfs".
+     * Checks if the provided URL represents a JAR file URL. The criteria are a "file" protocol and a ".jar" file
+     * extension.
      *
-     * @param url The {@link URL} to check.
-     * @return {@code true} if the URL is a VFS URL, {@code false} otherwise.
+     * @param url The URL to check.
+     * @return {@code true} if the URL has been identified as a JAR file URL, {@code false} otherwise.
      */
-    public static boolean isVfsURL(final URL url) {
+    public static boolean isJarFileURL(final URL url) {
         Assert.notNull(url, "URL must be not null");
-        final String protocol = url.getProtocol();
-        return (URL_PROTOCOL_VFSFILE.equals(protocol) || URL_PROTOCOL_VFS.equals(protocol));
+        return (URL_PROTOCOL_FILE.equals(url.getProtocol())
+                && StringKit.toLowerCase(url.getPath()).endsWith(FileType.JAR));
     }
 
     /**
@@ -1431,16 +1431,16 @@ public class Normal {
     }
 
     /**
-     * Checks if the provided URL represents a JAR file URL. The criteria are a "file" protocol and a ".jar" file
-     * extension.
+     * Checks if the provided URL represents a VFS (Virtual File System) resource. VFS protocols include "vfsfile" or
+     * "vfs".
      *
-     * @param url The URL to check.
-     * @return {@code true} if the URL has been identified as a JAR file URL, {@code false} otherwise.
+     * @param url The {@link URL} to check.
+     * @return {@code true} if the URL is a VFS URL, {@code false} otherwise.
      */
-    public static boolean isJarFileURL(final URL url) {
+    public static boolean isVfsURL(final URL url) {
         Assert.notNull(url, "URL must be not null");
-        return (URL_PROTOCOL_FILE.equals(url.getProtocol())
-                && StringKit.toLowerCase(url.getPath()).endsWith(FileType.JAR));
+        final String protocol = url.getProtocol();
+        return (URL_PROTOCOL_VFSFILE.equals(protocol) || URL_PROTOCOL_VFS.equals(protocol));
     }
 
 }

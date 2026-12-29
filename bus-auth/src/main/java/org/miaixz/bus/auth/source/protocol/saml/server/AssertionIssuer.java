@@ -95,26 +95,6 @@ public class AssertionIssuer {
     }
 
     /**
-     * Generates an unpredictable XML NCName-compatible SAML identifier using bus-core UUID support.
-     *
-     * @return underscore-prefixed identifier
-     */
-    private static String identifier() {
-        return Symbol.C_UNDERLINE + UUID.randomUUID().toString(true);
-    }
-
-    /**
-     * Creates a non-sensitive framework failure.
-     *
-     * @param code        shared Bus error code
-     * @param description safe diagnostic description
-     * @return immutable failure value
-     */
-    private static Outcome.Failure failure(final Errors code, final String description) {
-        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
      * Resolves current subject attributes and issues one successful standard Response.
      *
      * @param request validated Authentication Request
@@ -153,6 +133,60 @@ public class AssertionIssuer {
                     case Outcome.Failed<JsonValue.ObjectValue> failed -> Outcome.failed(failed.failure());
                     default -> throw new IllegalStateException("Unsupported Outcome implementation");
                 });
+    }
+
+    /**
+     * Converts the implementation-neutral attribute snapshot into ordered standard SAML Attributes.
+     *
+     * @param object resolved implementation-neutral attributes
+     * @return immutable ordered plain Attribute entries
+     */
+    private List<AttributeStatement.AttributeContent> attributes(final JsonValue.ObjectValue object) {
+        final List<AttributeStatement.AttributeContent> result = new ArrayList<>(object.values().size());
+        object.values().forEach((name, value) -> {
+            final List<byte[]> values = new ArrayList<>();
+            if (value instanceof JsonValue.ArrayValue array) {
+                for (JsonValue item : array.values()) {
+                    values.add(messageCodec.attributeValue(item));
+                }
+            } else {
+                values.add(messageCodec.attributeValue(value));
+            }
+            result.add(
+                    new AttributeStatement.PlainAttribute(new Attribute(name, Optional.of(UNSPECIFIED_ATTRIBUTE),
+                            Optional.empty(), Map.of(), values)));
+        });
+        return List.copyOf(result);
+    }
+
+    /**
+     * Creates a non-sensitive framework failure.
+     *
+     * @param code        shared Bus error code
+     * @param description safe diagnostic description
+     * @return immutable failure value
+     */
+    private static Outcome.Failure failure(final Errors code, final String description) {
+        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
+    }
+
+    /**
+     * Generates an unpredictable XML NCName-compatible SAML identifier using bus-core UUID support.
+     *
+     * @return underscore-prefixed identifier
+     */
+    private static String identifier() {
+        return Symbol.C_UNDERLINE + UUID.randomUUID().toString(true);
+    }
+
+    /**
+     * Creates the standard identity-provider Issuer value.
+     *
+     * @return entity-format SAML Issuer
+     */
+    private Issuer issuer() {
+        return new Issuer(new NameID(options.entityId(), Optional.empty(), Optional.empty(),
+                Optional.of(Saml.NameIdFormats.ENTITY), Optional.empty()));
     }
 
     /**
@@ -213,40 +247,6 @@ public class AssertionIssuer {
                 Optional.empty(), Optional.of(issuer), Optional.empty(), List.of(),
                 new Status(new StatusCode(Saml.Statuses.SUCCESS, Optional.empty()), Optional.empty(), Optional.empty()),
                 List.of(new Response.PlainAssertion(assertion)));
-    }
-
-    /**
-     * Converts the implementation-neutral attribute snapshot into ordered standard SAML Attributes.
-     *
-     * @param object resolved implementation-neutral attributes
-     * @return immutable ordered plain Attribute entries
-     */
-    private List<AttributeStatement.AttributeContent> attributes(final JsonValue.ObjectValue object) {
-        final List<AttributeStatement.AttributeContent> result = new ArrayList<>(object.values().size());
-        object.values().forEach((name, value) -> {
-            final List<byte[]> values = new ArrayList<>();
-            if (value instanceof JsonValue.ArrayValue array) {
-                for (JsonValue item : array.values()) {
-                    values.add(messageCodec.attributeValue(item));
-                }
-            } else {
-                values.add(messageCodec.attributeValue(value));
-            }
-            result.add(
-                    new AttributeStatement.PlainAttribute(new Attribute(name, Optional.of(UNSPECIFIED_ATTRIBUTE),
-                            Optional.empty(), Map.of(), values)));
-        });
-        return List.copyOf(result);
-    }
-
-    /**
-     * Creates the standard identity-provider Issuer value.
-     *
-     * @return entity-format SAML Issuer
-     */
-    private Issuer issuer() {
-        return new Issuer(new NameID(options.entityId(), Optional.empty(), Optional.empty(),
-                Optional.of(Saml.NameIdFormats.ENTITY), Optional.empty()));
     }
 
 }

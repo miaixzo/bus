@@ -70,19 +70,19 @@ public interface SettingProvider {
         }
 
         /**
-         * Requires an explicit request coordinate for an idempotent mutation without authenticating its origin.
-         */
-        public void requireRequest() {
-            if (request == null || request.isBlank())
-                throw new IllegalArgumentException("Setting request required");
-        }
-
-        /**
          * Requires an actor identifier for auditing a flow stage decision. The caller verifies the actor's identity.
          */
         public void requireActor() {
             if (actor == null || actor.isBlank())
                 throw new IllegalArgumentException("Setting actor required");
+        }
+
+        /**
+         * Requires an explicit request coordinate for an idempotent mutation without authenticating its origin.
+         */
+        public void requireRequest() {
+            if (request == null || request.isBlank())
+                throw new IllegalArgumentException("Setting request required");
         }
 
     }

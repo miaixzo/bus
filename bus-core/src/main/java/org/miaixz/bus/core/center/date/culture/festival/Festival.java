@@ -62,18 +62,27 @@ public class Festival extends Loops {
     }
 
     /**
-     * Validates the encoded festival data.
+     * Gets the festival name.
      *
-     * @param data encoded data string (must be exactly 9 characters)
-     * @throws IllegalArgumentException if data is null or not 9 characters long
+     * @return festival name
      */
-    public static void validate(String data) {
-        if (null == data) {
-            throw new IllegalArgumentException("illegal event data: null");
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Gets all registered festivals.
+     *
+     * @return list of all festivals
+     */
+    public static List<Festival> all() {
+        List<Festival> l = new ArrayList<>();
+        Matcher matcher = Pattern.compile(String.format(FestivalRegistry.REGEX, "[^@]+"))
+                .matcher(FestivalRegistry.DATA);
+        while (matcher.find()) {
+            l.add(new Festival(matcher.group(2), matcher.group(1)));
         }
-        if (data.length() != 9) {
-            throw new IllegalArgumentException("illegal event data: " + data);
-        }
+        return l;
     }
 
     /**
@@ -114,38 +123,12 @@ public class Festival extends Loops {
     }
 
     /**
-     * Gets all registered festivals.
+     * Gets the encoded festival data.
      *
-     * @return list of all festivals
+     * @return encoded data string
      */
-    public static List<Festival> all() {
-        List<Festival> l = new ArrayList<>();
-        Matcher matcher = Pattern.compile(String.format(FestivalRegistry.REGEX, "[^@]+"))
-                .matcher(FestivalRegistry.DATA);
-        while (matcher.find()) {
-            l.add(new Festival(matcher.group(2), matcher.group(1)));
-        }
-        return l;
-    }
-
-    /**
-     * Gets the registry character index stored at the specified payload position.
-     *
-     * @param index payload position
-     * @return registry character index
-     */
-    protected int getCharIndex(int index) {
-        return FestivalRegistry.CHARS.indexOf(data.charAt(index));
-    }
-
-    /**
-     * Decodes the signed numeric value stored at the specified payload position.
-     *
-     * @param index payload position
-     * @return decoded numeric value
-     */
-    public int getValue(int index) {
-        return getCharIndex(index) - 31;
+    public String getData() {
+        return data;
     }
 
     /**
@@ -163,47 +146,6 @@ public class Festival extends Loops {
         }
         return new MonthParts(y, m) {
         };
-    }
-
-    /**
-     * Gets the festival rule type.
-     *
-     * @return festival rule type
-     */
-    public FestivalRule getType() {
-        return FestivalRule.fromCode(getCharIndex(1));
-    }
-
-    /**
-     * Gets the festival name.
-     *
-     * @return festival name
-     */
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Gets the encoded festival data.
-     *
-     * @return encoded data string
-     */
-    public String getData() {
-        return data;
-    }
-
-    /**
-     * Gets the start year of the festival.
-     *
-     * @return start year
-     */
-    public int getStartYear() {
-        int n = 0;
-        int size = FestivalRegistry.CHARS.length();
-        for (int i = 0; i < 3; i++) {
-            n = n * size + getCharIndex(6 + i);
-        }
-        return n;
     }
 
     /**
@@ -254,34 +196,71 @@ public class Festival extends Loops {
     }
 
     /**
-     * Resolves the solar day for a solar-day-based festival rule.
+     * Gets the start year of the festival.
      *
-     * @param year  year
-     * @param lunar lunar date used to resolve the solar occurrence
+     * @return start year
+     */
+    public int getStartYear() {
+        int n = 0;
+        int size = FestivalRegistry.CHARS.length();
+        for (int i = 0; i < 3; i++) {
+            n = n * size + getCharIndex(6 + i);
+        }
+        return n;
+    }
+
+    /**
+     * Gets the festival rule type.
+     *
+     * @return festival rule type
+     */
+    public FestivalRule getType() {
+        return FestivalRule.fromCode(getCharIndex(1));
+    }
+
+    /**
+     * Decodes the signed numeric value stored at the specified payload position.
+     *
+     * @param index payload position
+     * @return decoded numeric value
+     */
+    public int getValue(int index) {
+        return getCharIndex(index) - 31;
+    }
+
+    /**
+     * Validates the encoded festival data.
+     *
+     * @param data encoded data string (must be exactly 9 characters)
+     * @throws IllegalArgumentException if data is null or not 9 characters long
+     */
+    public static void validate(String data) {
+        if (null == data) {
+            throw new IllegalArgumentException("illegal event data: null");
+        }
+        if (data.length() != 9) {
+            throw new IllegalArgumentException("illegal event data: " + data);
+        }
+    }
+
+    /**
+     * Gets the registry character index stored at the specified payload position.
+     *
+     * @param index payload position
+     * @return registry character index
+     */
+    protected int getCharIndex(int index) {
+        return FestivalRegistry.CHARS.indexOf(data.charAt(index));
+    }
+
+    /**
+     * Resolves the solar day for a lunar-day-based festival rule.
+     *
+     * @param year year
      * @return solar day, or {@code null} if not applicable
      */
-    private SolarDay getSolarDayByDay(int year, boolean lunar) {
-        MonthParts month = getMonth(year);
-        int y = month.getYear();
-        int m = month.getMonth();
-        int d = getValue(3);
-        int delay = getValue(4);
-        int lastDay = lunar ? new LunarMonth(y, m).getDayCount() : SolarMonth.getDayCount(y, m);
-        if (d > lastDay) {
-            if (0 == delay) {
-                return null;
-            }
-            if (delay < 0) {
-                int day = d + delay;
-                if (day > 0 && day <= lastDay) {
-                    return lunar ? LunarDay.fromYmd(y, m, day).getSolarDay() : SolarDay.fromYmd(y, m, day);
-                }
-                return null;
-            }
-            return lunar ? LunarDay.fromYmd(y, m, lastDay).getSolarDay().next(delay)
-                    : SolarDay.fromYmd(y, m, lastDay).next(delay);
-        }
-        return lunar ? LunarDay.fromYmd(y, m, d).getSolarDay() : SolarDay.fromYmd(y, m, d);
+    protected SolarDay getSolarDayByLunarDay(int year) {
+        return getSolarDayByDay(year, true);
     }
 
     /**
@@ -295,13 +274,37 @@ public class Festival extends Loops {
     }
 
     /**
-     * Resolves the solar day for a lunar-day-based festival rule.
+     * Resolves the solar day for a solar-term-based festival rule.
      *
      * @param year year
-     * @return solar day, or {@code null} if not applicable
+     * @return solar day
      */
-    protected SolarDay getSolarDayByLunarDay(int year) {
-        return getSolarDayByDay(year, true);
+    protected SolarDay getSolarDayByTerm(int year) {
+        SolarDay d = SolarTerms.fromIndex(year, getValue(2)).getSolarDay();
+        int offset = getValue(4);
+        return 0 == offset ? d : d.next(offset);
+    }
+
+    /**
+     * Resolves the solar day for a solar-term earth-branch-based festival rule.
+     *
+     * @param year year
+     * @return solar day
+     */
+    protected SolarDay getSolarDayByTermEarthBranch(int year) {
+        SolarDay d = getSolarDayByTerm(year);
+        return d.next(d.getLunarDay().getSixtyCycle().getEarthBranch().stepsTo(getValue(3)));
+    }
+
+    /**
+     * Resolves the solar day for a solar-term heaven-stem-based festival rule.
+     *
+     * @param year year
+     * @return solar day
+     */
+    protected SolarDay getSolarDayByTermHeavenStem(int year) {
+        SolarDay d = getSolarDayByTerm(year);
+        return d.next(d.getLunarDay().getSixtyCycle().getHeavenStem().stepsTo(getValue(3)));
     }
 
     /**
@@ -332,37 +335,34 @@ public class Festival extends Loops {
     }
 
     /**
-     * Resolves the solar day for a solar-term-based festival rule.
+     * Resolves the solar day for a solar-day-based festival rule.
      *
-     * @param year year
-     * @return solar day
+     * @param year  year
+     * @param lunar lunar date used to resolve the solar occurrence
+     * @return solar day, or {@code null} if not applicable
      */
-    protected SolarDay getSolarDayByTerm(int year) {
-        SolarDay d = SolarTerms.fromIndex(year, getValue(2)).getSolarDay();
-        int offset = getValue(4);
-        return 0 == offset ? d : d.next(offset);
-    }
-
-    /**
-     * Resolves the solar day for a solar-term heaven-stem-based festival rule.
-     *
-     * @param year year
-     * @return solar day
-     */
-    protected SolarDay getSolarDayByTermHeavenStem(int year) {
-        SolarDay d = getSolarDayByTerm(year);
-        return d.next(d.getLunarDay().getSixtyCycle().getHeavenStem().stepsTo(getValue(3)));
-    }
-
-    /**
-     * Resolves the solar day for a solar-term earth-branch-based festival rule.
-     *
-     * @param year year
-     * @return solar day
-     */
-    protected SolarDay getSolarDayByTermEarthBranch(int year) {
-        SolarDay d = getSolarDayByTerm(year);
-        return d.next(d.getLunarDay().getSixtyCycle().getEarthBranch().stepsTo(getValue(3)));
+    private SolarDay getSolarDayByDay(int year, boolean lunar) {
+        MonthParts month = getMonth(year);
+        int y = month.getYear();
+        int m = month.getMonth();
+        int d = getValue(3);
+        int delay = getValue(4);
+        int lastDay = lunar ? new LunarMonth(y, m).getDayCount() : SolarMonth.getDayCount(y, m);
+        if (d > lastDay) {
+            if (0 == delay) {
+                return null;
+            }
+            if (delay < 0) {
+                int day = d + delay;
+                if (day > 0 && day <= lastDay) {
+                    return lunar ? LunarDay.fromYmd(y, m, day).getSolarDay() : SolarDay.fromYmd(y, m, day);
+                }
+                return null;
+            }
+            return lunar ? LunarDay.fromYmd(y, m, lastDay).getSolarDay().next(delay)
+                    : SolarDay.fromYmd(y, m, lastDay).next(delay);
+        }
+        return lunar ? LunarDay.fromYmd(y, m, d).getSolarDay() : SolarDay.fromYmd(y, m, d);
     }
 
 }

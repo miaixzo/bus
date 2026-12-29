@@ -55,6 +55,14 @@ public class PerfCounterQueryHandler implements AutoCloseable {
     }
 
     /**
+     * Closes this resource.
+     */
+    @Override
+    public void close() {
+        removeAllCounters();
+    }
+
+    /**
      * Begin monitoring a Performance Data counter.
      *
      * @param counter A PerfCounter object.
@@ -80,60 +88,6 @@ public class PerfCounterQueryHandler implements AutoCloseable {
         }
         counterHandleMap.put(counter, p);
         return true;
-    }
-
-    /**
-     * Stop monitoring a Performance Data counter.
-     *
-     * @param counter A PerfCounter object
-     * @return True if the counter was successfully removed.
-     */
-    public boolean removeCounterFromQuery(PerfCounter counter) {
-        boolean success = false;
-        try (ByRef.CloseableHANDLEByReference href = counterHandleMap.remove(counter)) {
-            // null if handle wasn't present
-            if (href != null) {
-                success = PerfDataKit.removeCounter(href);
-            }
-        }
-        if (counterHandleMap.isEmpty() && this.queryHandle != null) {
-            PerfDataKit.closeQuery(this.queryHandle);
-            this.queryHandle.close();
-            this.queryHandle = null;
-        }
-        return success;
-    }
-
-    /**
-     * Stop monitoring all Performance Data counters and release their resources
-     */
-    public void removeAllCounters() {
-        // Remove all counters from counterHandle map
-        for (ByRef.CloseableHANDLEByReference href : counterHandleMap.values()) {
-            PerfDataKit.removeCounter(href);
-            href.close();
-        }
-        counterHandleMap.clear();
-        // Remove query
-        if (this.queryHandle != null) {
-            PerfDataKit.closeQuery(this.queryHandle);
-            this.queryHandle.close();
-            this.queryHandle = null;
-        }
-    }
-
-    /**
-     * Update all counters on this query.
-     *
-     * @return The timestamp for the update of all the counters, in milliseconds since the epoch, or 0 if the update
-     *         failed
-     */
-    public long updateQuery() {
-        if (this.queryHandle == null) {
-            Logger.warn(false, "Health", "Query does not exist to update.");
-            return 0L;
-        }
-        return PerfDataKit.updateQueryTimestamp(queryHandle);
     }
 
     /**
@@ -167,11 +121,68 @@ public class PerfCounterQueryHandler implements AutoCloseable {
     }
 
     /**
-     * Closes this resource.
+     * Reads a valid sample from a collected single-instance counter.
+     *
+     * @param counter the counter to read
+     * @return the value, or {@code null} if it was unavailable or invalid
      */
-    @Override
-    public void close() {
-        removeAllCounters();
+    public Long queryValidCounter(PerfCounter counter) {
+        var handle = counterHandleMap.get(counter);
+        return handle == null ? null : PerfDataKit.queryValidCounter(handle, counter.isBaseCounter());
+    }
+
+    /**
+     * Stop monitoring all Performance Data counters and release their resources
+     */
+    public void removeAllCounters() {
+        // Remove all counters from counterHandle map
+        for (ByRef.CloseableHANDLEByReference href : counterHandleMap.values()) {
+            PerfDataKit.removeCounter(href);
+            href.close();
+        }
+        counterHandleMap.clear();
+        // Remove query
+        if (this.queryHandle != null) {
+            PerfDataKit.closeQuery(this.queryHandle);
+            this.queryHandle.close();
+            this.queryHandle = null;
+        }
+    }
+
+    /**
+     * Stop monitoring a Performance Data counter.
+     *
+     * @param counter A PerfCounter object
+     * @return True if the counter was successfully removed.
+     */
+    public boolean removeCounterFromQuery(PerfCounter counter) {
+        boolean success = false;
+        try (ByRef.CloseableHANDLEByReference href = counterHandleMap.remove(counter)) {
+            // null if handle wasn't present
+            if (href != null) {
+                success = PerfDataKit.removeCounter(href);
+            }
+        }
+        if (counterHandleMap.isEmpty() && this.queryHandle != null) {
+            PerfDataKit.closeQuery(this.queryHandle);
+            this.queryHandle.close();
+            this.queryHandle = null;
+        }
+        return success;
+    }
+
+    /**
+     * Update all counters on this query.
+     *
+     * @return The timestamp for the update of all the counters, in milliseconds since the epoch, or 0 if the update
+     *         failed
+     */
+    public long updateQuery() {
+        if (this.queryHandle == null) {
+            Logger.warn(false, "Health", "Query does not exist to update.");
+            return 0L;
+        }
+        return PerfDataKit.updateQueryTimestamp(queryHandle);
     }
 
     /**
@@ -183,17 +194,6 @@ public class PerfCounterQueryHandler implements AutoCloseable {
     java.util.List<PerfDataKit.CounterSample> queryCounterArray(PerfCounter counter) {
         var handle = counterHandleMap.get(counter);
         return handle == null ? null : PerfDataKit.queryCounterArray(handle, counter.isBaseCounter());
-    }
-
-    /**
-     * Reads a valid sample from a collected single-instance counter.
-     *
-     * @param counter the counter to read
-     * @return the value, or {@code null} if it was unavailable or invalid
-     */
-    public Long queryValidCounter(PerfCounter counter) {
-        var handle = counterHandleMap.get(counter);
-        return handle == null ? null : PerfDataKit.queryValidCounter(handle, counter.isBaseCounter());
     }
 
 }

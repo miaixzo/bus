@@ -45,6 +45,52 @@ public class SheetKit {
     }
 
     /**
+     * Sets ignored errors for a specified cell range in the sheet. This is used to suppress green warning indicators in
+     * Excel. This method only supports {@link XSSFSheet} and {@link SXSSFSheet}. See: <a href=
+     * "https://stackoverflow.com/questions/23488221/how-to-remove-warning-in-excel-using-apache-poi-in-java">How to
+     * remove warning in Excel using Apache POI in Java</a>
+     *
+     * @param sheet             The {@link Sheet}.
+     * @param cellRangeAddress  The specified cell range.
+     * @param ignoredErrorTypes A list of {@link IgnoredErrorType}s to ignore.
+     * @throws UnsupportedOperationException if the sheet is not an instance of {@link XSSFSheet} or {@link SXSSFSheet}.
+     */
+    public static void addIgnoredErrors(
+            final Sheet sheet,
+            final CellRangeAddress cellRangeAddress,
+            final IgnoredErrorType... ignoredErrorTypes) throws UnsupportedOperationException {
+        if (sheet instanceof XSSFSheet) {
+            ((XSSFSheet) sheet).addIgnoredErrors(cellRangeAddress, ignoredErrorTypes);
+        } else if (sheet instanceof SXSSFSheet) {
+            // SXSSFSheet does not provide a direct method to ignore errors. Access its internal _sh field.
+            final XSSFSheet xssfSheet = (XSSFSheet) FieldKit.getFieldValue(sheet, "_sh");
+            if (null != xssfSheet) {
+                xssfSheet.addIgnoredErrors(cellRangeAddress, ignoredErrorTypes);
+            }
+        } else {
+            throw new UnsupportedOperationException("Only XSSFSheet supports addIgnoredErrors");
+        }
+    }
+
+    /**
+     * Gets the merged cell region corresponding to the specified coordinates. If no merged region is found, returns
+     * {@code null}.
+     *
+     * @param sheet The {@link Sheet}.
+     * @param x     The x-coordinate (column index).
+     * @param y     The y-coordinate (row index).
+     * @return The {@link CellRangeAddress} of the merged region, or {@code null} if not found.
+     */
+    public static CellRangeAddress getMergedRegion(final Sheet sheet, final int x, final int y) {
+        for (final CellRangeAddress ca : sheet.getMergedRegions()) {
+            if (ca.isInRange(y, x)) {
+                return ca;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Gets an existing sheet or creates a new one. If the sheet already exists in the workbook, it is retrieved;
      * otherwise, it is created.
      *
@@ -120,52 +166,6 @@ public class SheetKit {
     public static void walk(final Sheet sheet, final CellRangeAddress range, final CellHandler cellHandler) {
         final CellWalk cellWalk = new CellWalk(sheet, range);
         cellWalk.traverse(cellHandler);
-    }
-
-    /**
-     * Sets ignored errors for a specified cell range in the sheet. This is used to suppress green warning indicators in
-     * Excel. This method only supports {@link XSSFSheet} and {@link SXSSFSheet}. See: <a href=
-     * "https://stackoverflow.com/questions/23488221/how-to-remove-warning-in-excel-using-apache-poi-in-java">How to
-     * remove warning in Excel using Apache POI in Java</a>
-     *
-     * @param sheet             The {@link Sheet}.
-     * @param cellRangeAddress  The specified cell range.
-     * @param ignoredErrorTypes A list of {@link IgnoredErrorType}s to ignore.
-     * @throws UnsupportedOperationException if the sheet is not an instance of {@link XSSFSheet} or {@link SXSSFSheet}.
-     */
-    public static void addIgnoredErrors(
-            final Sheet sheet,
-            final CellRangeAddress cellRangeAddress,
-            final IgnoredErrorType... ignoredErrorTypes) throws UnsupportedOperationException {
-        if (sheet instanceof XSSFSheet) {
-            ((XSSFSheet) sheet).addIgnoredErrors(cellRangeAddress, ignoredErrorTypes);
-        } else if (sheet instanceof SXSSFSheet) {
-            // SXSSFSheet does not provide a direct method to ignore errors. Access its internal _sh field.
-            final XSSFSheet xssfSheet = (XSSFSheet) FieldKit.getFieldValue(sheet, "_sh");
-            if (null != xssfSheet) {
-                xssfSheet.addIgnoredErrors(cellRangeAddress, ignoredErrorTypes);
-            }
-        } else {
-            throw new UnsupportedOperationException("Only XSSFSheet supports addIgnoredErrors");
-        }
-    }
-
-    /**
-     * Gets the merged cell region corresponding to the specified coordinates. If no merged region is found, returns
-     * {@code null}.
-     *
-     * @param sheet The {@link Sheet}.
-     * @param x     The x-coordinate (column index).
-     * @param y     The y-coordinate (row index).
-     * @return The {@link CellRangeAddress} of the merged region, or {@code null} if not found.
-     */
-    public static CellRangeAddress getMergedRegion(final Sheet sheet, final int x, final int y) {
-        for (final CellRangeAddress ca : sheet.getMergedRegions()) {
-            if (ca.isInRange(y, x)) {
-                return ca;
-            }
-        }
-        return null;
     }
 
 }

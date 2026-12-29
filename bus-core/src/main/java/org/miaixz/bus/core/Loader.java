@@ -41,15 +41,6 @@ public interface Loader<T> extends Serializable {
     T get();
 
     /**
-     * Checks whether the object has been initialized.
-     *
-     * @return {@code true} if the object has been initialized, {@code false} otherwise.
-     */
-    default boolean isInitialized() {
-        return true;
-    }
-
-    /**
      * Executes the given consumer if the object has been initialized.
      *
      * @param consumer The consumer to execute. If {@code null}, no action is performed.
@@ -58,6 +49,15 @@ public interface Loader<T> extends Serializable {
         if (null != consumer && this.isInitialized()) {
             consumer.accept(get());
         }
+    }
+
+    /**
+     * Checks whether the object has been initialized.
+     *
+     * @return {@code true} if the object has been initialized, {@code false} otherwise.
+     */
+    default boolean isInitialized() {
+        return true;
     }
 
 }

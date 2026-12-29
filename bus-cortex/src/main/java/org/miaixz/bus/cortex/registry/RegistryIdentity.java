@@ -42,6 +42,49 @@ public class RegistryIdentity {
     }
 
     /**
+     * Returns the canonical application identifier.
+     *
+     * @param app_id raw application identifier
+     * @return canonical application identifier or {@code null} when blank
+     */
+    public static String applicationId(String app_id) {
+        return CortexIdentity.applicationId(app_id);
+    }
+
+    /**
+     * Normalizes API to global identity while retaining explicit MCP and Prompt storage tenants.
+     *
+     * @param asset        asset to normalize
+     * @param <T>          concrete asset type
+     * @param fallbackType type used when the asset does not define one
+     * @return the same asset instance after normalization
+     */
+    public static <T extends Assets> T normalize(T asset, Type fallbackType) {
+        if (asset == null) {
+            return null;
+        }
+        Integer rawType = asset.getType() == null ? fallbackType == null ? null : fallbackType.key() : asset.getType();
+        Type effective = type(rawType);
+        asset.setTenant_id(tenantId(effective, asset.getTenant_id()));
+        asset.setApp_id(applicationId(asset.getApp_id()));
+        asset.setType(effective.key());
+        return asset;
+    }
+
+    /**
+     * Rejects a stored registry value outside its selected non-API tenant.
+     *
+     * @param type     existing registry type
+     * @param expected requested tenant
+     * @param actual   stored tenant
+     */
+    public static void requireTenant(Type type, String expected, String actual) {
+        if (Type.requireRegistry(type) != Type.API) {
+            CortexIdentity.requireTenant(expected, actual);
+        }
+    }
+
+    /**
      * Validates the existing explicit-tenant compatibility contract.
      *
      * @param tenantId explicit tenant identifier
@@ -64,29 +107,6 @@ public class RegistryIdentity {
     }
 
     /**
-     * Rejects a stored registry value outside its selected non-API tenant.
-     *
-     * @param type     existing registry type
-     * @param expected requested tenant
-     * @param actual   stored tenant
-     */
-    public static void requireTenant(Type type, String expected, String actual) {
-        if (Type.requireRegistry(type) != Type.API) {
-            CortexIdentity.requireTenant(expected, actual);
-        }
-    }
-
-    /**
-     * Returns the canonical application identifier.
-     *
-     * @param app_id raw application identifier
-     * @return canonical application identifier or {@code null} when blank
-     */
-    public static String applicationId(String app_id) {
-        return CortexIdentity.applicationId(app_id);
-    }
-
-    /**
      * Returns the effective registry type, explicitly defaulting null values to {@link Type#API}.
      *
      * @param type raw type key
@@ -104,26 +124,6 @@ public class RegistryIdentity {
      */
     public static Type type(Assets asset) {
         return asset == null ? Type.API : type(asset.getType());
-    }
-
-    /**
-     * Normalizes API to global identity while retaining explicit MCP and Prompt storage tenants.
-     *
-     * @param asset        asset to normalize
-     * @param <T>          concrete asset type
-     * @param fallbackType type used when the asset does not define one
-     * @return the same asset instance after normalization
-     */
-    public static <T extends Assets> T normalize(T asset, Type fallbackType) {
-        if (asset == null) {
-            return null;
-        }
-        Integer rawType = asset.getType() == null ? fallbackType == null ? null : fallbackType.key() : asset.getType();
-        Type effective = type(rawType);
-        asset.setTenant_id(tenantId(effective, asset.getTenant_id()));
-        asset.setApp_id(applicationId(asset.getApp_id()));
-        asset.setType(effective.key());
-        return asset;
     }
 
 }

@@ -136,18 +136,62 @@ public class CodingManifest implements VendorManifest<CodingOptions> {
     }
 
     /**
-     * Creates one constrained team-host endpoint template.
+     * Returns the one-time CODING client form including its constrained team label.
      *
-     * @param value          official HTTPS endpoint template
-     * @param method         HTTP method used by the operation
-     * @param authentication endpoint authentication method
-     * @return immutable constrained endpoint target
+     * @param variant exact CODING variant whose form is requested
+     * @return immutable CODING client configuration form
      */
-    private static VendorTargets.Template template(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Template(value, method, Set.of(authentication), Optional.empty(), TlsClientAuth.NONE);
+    @Override
+    public Scheme.Form form(final Vendor.Variant variant) {
+        final VendorManifest.Variant selected = variant(variant);
+        return VendorManifest.Forms.extended(
+                selected,
+                List.of(VendorManifest.Forms.field("team", "CODING team", Scheme.Form.Type.TEXT, true)));
+    }
+
+    /**
+     * Returns non-sensitive CODING presentation metadata.
+     *
+     * @return immutable CODING management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("CODING", "CODING team account authorization", "coding");
+    }
+
+    /**
+     * Returns the exact default CODING manifest.
+     *
+     * @param variant requested variant
+     * @return exact CODING manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (!DEFAULT.equals(variant)) {
+            throw new ValidateException("CODING Vendor variant is not supported");
+        }
+        return VARIANT;
+    }
+
+    /**
+     * Returns the sole supported CODING variant.
+     *
+     * @return immutable single-element manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable platform identifier used to select this manifest.
+     *
+     * @return stable CODING routing identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
     }
 
     /**
@@ -175,62 +219,18 @@ public class CodingManifest implements VendorManifest<CodingOptions> {
     }
 
     /**
-     * Returns the one-time CODING client form including its constrained team label.
+     * Creates one constrained team-host endpoint template.
      *
-     * @param variant exact CODING variant whose form is requested
-     * @return immutable CODING client configuration form
+     * @param value          official HTTPS endpoint template
+     * @param method         HTTP method used by the operation
+     * @param authentication endpoint authentication method
+     * @return immutable constrained endpoint target
      */
-    @Override
-    public Scheme.Form form(final Vendor.Variant variant) {
-        final VendorManifest.Variant selected = variant(variant);
-        return VendorManifest.Forms.extended(
-                selected,
-                List.of(VendorManifest.Forms.field("team", "CODING team", Scheme.Form.Type.TEXT, true)));
-    }
-
-    /**
-     * Returns the stable platform identifier used to select this manifest.
-     *
-     * @return stable CODING routing identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive CODING presentation metadata.
-     *
-     * @return immutable CODING management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("CODING", "CODING team account authorization", "coding");
-    }
-
-    /**
-     * Returns the sole supported CODING variant.
-     *
-     * @return immutable single-element manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Returns the exact default CODING manifest.
-     *
-     * @param variant requested variant
-     * @return exact CODING manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (!DEFAULT.equals(variant)) {
-            throw new ValidateException("CODING Vendor variant is not supported");
-        }
-        return VARIANT;
+    private static VendorTargets.Template template(
+            final String value,
+            final Http.Method method,
+            final Endpoint.Authentication authentication) {
+        return new VendorTargets.Template(value, method, Set.of(authentication), Optional.empty(), TlsClientAuth.NONE);
     }
 
 }

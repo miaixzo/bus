@@ -64,24 +64,23 @@ public class SensitiveRequestBodyAdvice extends BaseAdvice implements RequestBod
     }
 
     /**
-     * Determines if this advice should be applied to the given method parameter.
+     * Invoked after the request body has been converted to an object.
      *
+     * @param body          The converted object.
+     * @param inputMessage  The HTTP input message.
      * @param parameter     The method parameter.
-     * @param targetType    The target type, not necessarily the same as the method parameter type.
+     * @param targetType    The target type for the conversion.
      * @param converterType The selected converter type.
-     * @return {@code true} if this advice should be applied, {@code false} otherwise.
+     * @return The same body instance or a new one.
      */
     @Override
-    public boolean supports(
+    public Object afterBodyRead(
+            Object body,
+            HttpInputMessage inputMessage,
             MethodParameter parameter,
             Type targetType,
             Class<? extends HttpMessageConverter<?>> converterType) {
-        // Check for @Sensitive annotation on the class
-        if (parameter.getDeclaringClass().isAnnotationPresent(Sensitive.class)) {
-            return true;
-        }
-        // Check for @Sensitive annotation on the method
-        return parameter.getMethod().isAnnotationPresent(Sensitive.class);
+        return body;
     }
 
     /**
@@ -143,26 +142,6 @@ public class SensitiveRequestBodyAdvice extends BaseAdvice implements RequestBod
     }
 
     /**
-     * Invoked after the request body has been converted to an object.
-     *
-     * @param body          The converted object.
-     * @param inputMessage  The HTTP input message.
-     * @param parameter     The method parameter.
-     * @param targetType    The target type for the conversion.
-     * @param converterType The selected converter type.
-     * @return The same body instance or a new one.
-     */
-    @Override
-    public Object afterBodyRead(
-            Object body,
-            HttpInputMessage inputMessage,
-            MethodParameter parameter,
-            Type targetType,
-            Class<? extends HttpMessageConverter<?>> converterType) {
-        return body;
-    }
-
-    /**
      * Invoked when the request body is empty.
      *
      * @param body          Usually {@code null} before this call.
@@ -180,6 +159,27 @@ public class SensitiveRequestBodyAdvice extends BaseAdvice implements RequestBod
             Type targetType,
             Class<? extends HttpMessageConverter<?>> converterType) {
         return body;
+    }
+
+    /**
+     * Determines if this advice should be applied to the given method parameter.
+     *
+     * @param parameter     The method parameter.
+     * @param targetType    The target type, not necessarily the same as the method parameter type.
+     * @param converterType The selected converter type.
+     * @return {@code true} if this advice should be applied, {@code false} otherwise.
+     */
+    @Override
+    public boolean supports(
+            MethodParameter parameter,
+            Type targetType,
+            Class<? extends HttpMessageConverter<?>> converterType) {
+        // Check for @Sensitive annotation on the class
+        if (parameter.getDeclaringClass().isAnnotationPresent(Sensitive.class)) {
+            return true;
+        }
+        // Check for @Sensitive annotation on the method
+        return parameter.getMethod().isAnnotationPresent(Sensitive.class);
     }
 
     /**

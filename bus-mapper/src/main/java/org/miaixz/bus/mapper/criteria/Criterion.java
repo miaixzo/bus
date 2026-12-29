@@ -184,6 +184,56 @@ public class Criterion {
     }
 
     /**
+     * Returns the predicate with its column rendered for the active datasource.
+     *
+     * @return the SQL condition expression
+     */
+    public String getCondition() {
+        return ColumnMeta.renderLeadingColumn(condition);
+    }
+
+    /**
+     * Combines IN groups as a union and NOT IN groups as an intersection.
+     *
+     * @return the SQL boolean separator
+     */
+    public String getGroupSeparator() {
+        return condition.endsWith(" NOT IN") ? " AND " : " OR ";
+    }
+
+    /**
+     * Provides bound groups without dropping NULLs or duplicate values.
+     *
+     * @return groups with at most the portable expression count
+     */
+    public List<? extends List<?>> getValueGroups() {
+        return CollKit.partition((Collection<?>) value, IN_GROUP_SIZE);
+    }
+
+    /**
+     * Checks whether an IN predicate exceeds the portable expression count.
+     *
+     * @return whether bounded groups are required
+     */
+    public boolean isGroupedList() {
+        return listValue && condition != null && condition.endsWith(" IN") && value instanceof Collection<?> values
+                && values.size() > IN_GROUP_SIZE;
+    }
+
+    /**
+     * Checks if this is an OR condition.
+     *
+     * @return {@code true} if it is an OR condition, {@code false} otherwise.
+     */
+    public boolean isOrValue() {
+        if (orValue && this.value instanceof Collection) {
+            return ((Collection<?>) this.value).stream().filter(item -> item instanceof OrCriteria)
+                    .map(OrCriteria.class::cast).anyMatch(Criteria::isValid);
+        }
+        return false;
+    }
+
+    /**
      * Generates a MyBatis parameter placeholder string.
      *
      * @param field The parameter field name.
@@ -199,56 +249,6 @@ public class Criterion {
             variables.append(",typeHandler=").append(typeHandler);
         }
         return variables.append(Symbol.BRACE_RIGHT).toString();
-    }
-
-    /**
-     * Returns the predicate with its column rendered for the active datasource.
-     *
-     * @return the SQL condition expression
-     */
-    public String getCondition() {
-        return ColumnMeta.renderLeadingColumn(condition);
-    }
-
-    /**
-     * Checks whether an IN predicate exceeds the portable expression count.
-     *
-     * @return whether bounded groups are required
-     */
-    public boolean isGroupedList() {
-        return listValue && condition != null && condition.endsWith(" IN") && value instanceof Collection<?> values
-                && values.size() > IN_GROUP_SIZE;
-    }
-
-    /**
-     * Provides bound groups without dropping NULLs or duplicate values.
-     *
-     * @return groups with at most the portable expression count
-     */
-    public List<? extends List<?>> getValueGroups() {
-        return CollKit.partition((Collection<?>) value, IN_GROUP_SIZE);
-    }
-
-    /**
-     * Combines IN groups as a union and NOT IN groups as an intersection.
-     *
-     * @return the SQL boolean separator
-     */
-    public String getGroupSeparator() {
-        return condition.endsWith(" NOT IN") ? " AND " : " OR ";
-    }
-
-    /**
-     * Checks if this is an OR condition.
-     *
-     * @return {@code true} if it is an OR condition, {@code false} otherwise.
-     */
-    public boolean isOrValue() {
-        if (orValue && this.value instanceof Collection) {
-            return ((Collection<?>) this.value).stream().filter(item -> item instanceof OrCriteria)
-                    .map(OrCriteria.class::cast).anyMatch(Criteria::isValid);
-        }
-        return false;
     }
 
 }

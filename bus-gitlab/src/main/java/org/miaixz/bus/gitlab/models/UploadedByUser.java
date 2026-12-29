@@ -57,6 +57,17 @@ public class UploadedByUser implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the id.
      *
      * @return the result
@@ -64,36 +75,6 @@ public class UploadedByUser implements Serializable {
 
     public Long getId() {
         return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the username.
-     *
-     * @return the result
-     */
-
-    public String getUsername() {
-        return username;
-    }
-
-    /**
-     * Sets the username.
-     *
-     * @param username the username value
-     */
-
-    public void setUsername(String username) {
-        this.username = username;
     }
 
     /**
@@ -107,6 +88,26 @@ public class UploadedByUser implements Serializable {
     }
 
     /**
+     * Returns the username.
+     *
+     * @return the result
+     */
+
+    public String getUsername() {
+        return username;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
      * Sets the name.
      *
      * @param name the name value
@@ -117,14 +118,13 @@ public class UploadedByUser implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the username.
      *
-     * @return the result
+     * @param username the username value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setUsername(String username) {
+        this.username = username;
     }
 
 }

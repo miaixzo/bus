@@ -196,12 +196,12 @@ public enum ZoneId {
     }
 
     /**
-     * Returns the system time zone identifier.
+     * Returns the Chinese name of the time zone.
      *
-     * @return The time zone identifier.
+     * @return The Chinese name.
      */
-    public String getZoneId() {
-        return zoneId;
+    public String getCnName() {
+        return cnName;
     }
 
     /**
@@ -214,12 +214,12 @@ public enum ZoneId {
     }
 
     /**
-     * Returns the Chinese name of the time zone.
+     * Returns the system time zone identifier.
      *
-     * @return The Chinese name.
+     * @return The time zone identifier.
      */
-    public String getCnName() {
-        return cnName;
+    public String getZoneId() {
+        return zoneId;
     }
 
 }

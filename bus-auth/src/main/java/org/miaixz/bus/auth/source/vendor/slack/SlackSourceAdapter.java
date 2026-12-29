@@ -138,18 +138,237 @@ public class SlackSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Materializes an operation-scoped client secret and clears the intermediate character buffer.
+     * Routes Source authentication and standard authorization, token, and revocation requests.
      *
-     * @param lease open secret lease owned by the caller
-     * @return transient string required by the HTTP query builder
+     * @param capability exact runtime-selected capability
+     * @param request    capability-specific standard or Source request
+     * @param context    immutable invocation context
+     * @param timeout    shared end-to-end timeout
+     * @param <Q>        request type
+     * @param <S>        successful response type
+     * @return typed outcome without exposing private Slack models
      */
-    private static String secret(final SecretLease lease) {
-        final char[] material = lease.material();
-        try {
-            return new String(material);
-        } finally {
-            Arrays.fill(material, Symbol.C_NUL);
+    @Override
+    public <Q, S> CompletionStage<Outcome<S>> invoke(
+            final Capability<Q, S> capability,
+            final Q request,
+            final Context context,
+            final Timeout timeout) {
+        Assert.notNull(capability, "Slack capability must not be null");
+        Assert.notNull(context, "Slack invocation context must not be null");
+        Assert.notNull(timeout, "Slack invocation timeout must not be null");
+        if (!manifest().capabilities().contains(capability)) {
+            return completed(rejected("Slack capability is not declared"));
         }
+        if (capability.key().equals(SourceWorkflow.INITIATE.key())
+                && request instanceof SourceWorkflow.Request.BrowserStart start) {
+            return Outcome.narrow(
+                    redirectManager.initiate(start, this::prepare, context, timeout),
+                    capability.responseType());
+        }
+        if (capability.key().equals(SourceWorkflow.COMPLETE.key())
+                && request instanceof SourceWorkflow.Request.BrowserCallback callback) {
+            return Outcome.narrow(
+                    redirectManager.complete(callback, this::state, this::identity, context, timeout),
+                    capability.responseType());
+        }
+        if (standardAdapter.manifest().capabilities().contains(capability)) {
+            return standardAdapter.invoke(capability, request, context, timeout);
+        }
+        return completed(rejected("Slack capability request is invalid"));
+    }
+
+    /**
+     * Returns the exact frozen Slack capability manifest.
+     *
+     * @return immutable Source authentication and OAuth capability set
+     */
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
+    }
+
+    /**
+     * Determines whether Slack reports a token that RFC 7009 already treats as successfully invalidated.
+     *
+     * @param error exact Slack error identifier
+     * @return whether revocation is idempotently complete
+     */
+    private static boolean alreadyInvalid(final String error) {
+        return switch (error) {
+            case "token_revoked", "invalid_auth", "not_authed", "account_inactive" -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Encodes one validated standard request using Slack's comma-delimited scope.
+     *
+     * @param request standard authorization request
+     * @return asynchronous exact Slack authorization URL outcome
+     */
+    private CompletionStage<Outcome<Url>> authorization(final AuthorizationRequest request) {
+        if (!valid(request)) {
+            return completed(rejected("Slack authorization request differs from the configured Source"));
+        }
+        try {
+            final var endpoint = variant.targets().resolve(options).authorization().getOrNull();
+            final Url location = endpoint.url().newBuilder().query(OAuth2.Parameters.CLIENT_ID, request.clientId())
+                    .query(OAuth2.Parameters.STATE, request.state().getOrNull())
+                    .query(OAuth2.Parameters.REDIRECT_URI, request.redirectUri().getOrNull())
+                    .query(OAuth2.Parameters.SCOPE, String.join(Symbol.COMMA, effectiveScopes())).build();
+            return completed(Outcome.succeeded(location));
+        } catch (RuntimeException cause) {
+            return completed(rejected("Slack authorization request is invalid"));
+        }
+    }
+
+    /**
+     * Creates an already completed asynchronous outcome.
+     *
+     * @param outcome completed outcome
+     * @param <T>     successful value type
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Copies one optional non-blank string attribute.
+     *
+     * @param source decoded Slack object
+     * @param target verified identity attribute destination
+     * @param name   exact member name
+     */
+    private static void copyString(
+            final JsonValue.ObjectValue source,
+            final Map<String, JsonValue> target,
+            final String name) {
+        final String value = optionalString(source, name);
+        if (value != null) {
+            if (value.isBlank()) {
+                throw new ValidateException("Slack optional identity string must not be blank: " + name);
+            }
+            target.put(name, new JsonValue.StringValue(value));
+        }
+    }
+
+    /**
+     * Copies one present non-null JSON member without changing its Slack wire name or value.
+     *
+     * @param source      decoded Slack object
+     * @param destination mutable extension destination
+     * @param name        exact Slack member name
+     */
+    private static void copyValue(
+            final JsonValue.ObjectValue source,
+            final Map<String, JsonValue> destination,
+            final String name) {
+        final JsonValue value = source.values().get(name);
+        if (value != null && !(value instanceof JsonValue.NullValue)) {
+            destination.put(name, value);
+        }
+    }
+
+    /**
+     * Validates callback ownership before strict standard response decoding.
+     *
+     * @param callback raw inbound callback
+     * @return discriminated standard authorization response
+     */
+    private AuthorizationResponseDecoder.Decoded decode(final Callback.Inbound callback) {
+        final Callback.Inbound inbound = Assert.notNull(callback, "Slack callback must not be null");
+        if (inbound.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(inbound.requestUri())) {
+            throw new ValidateException("Slack callback URI or method is invalid");
+        }
+        return callbackDecoder.decode(inbound);
+    }
+
+    /**
+     * Returns explicit scopes or the immutable manifest default.
+     *
+     * @return ordered effective Slack scopes
+     */
+    private List<String> effectiveScopes() {
+        return options.scopes().isEmpty() ? variant.defaultScopes() : options.scopes();
+    }
+
+    /**
+     * Creates an immutable empty JSON object.
+     *
+     * @return implementation-neutral empty object
+     */
+    private static JsonValue.ObjectValue emptyObject() {
+        return new JsonValue.ObjectValue(Map.of());
+    }
+
+    /**
+     * Creates a safe operational failure using the shared Bus error taxonomy.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive failure description
+     * @param <T>         expected successful value type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final Errors code, final String description) {
+        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
+    }
+
+    /**
+     * Creates a safe operational failure with non-sensitive Slack error details.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive failure description
+     * @param details     validated Slack error identifier only
+     * @param <T>         expected successful value type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(
+            final Errors code,
+            final String description,
+            final Map<String, JsonValue> details) {
+        return Outcome.failed(new Outcome.Failure(code, description, new JsonValue.ObjectValue(details)));
+    }
+
+    /**
+     * Completes the correlated token and user-profile chain.
+     *
+     * @param completion consumed browser correlation
+     * @param context    immutable invocation context
+     * @param timeout    shared end-to-end timeout
+     * @return verified Slack identity
+     */
+    private CompletionStage<Outcome<Identity>> identity(
+            final RedirectManager.Completion completion,
+            final Context context,
+            final Timeout timeout) {
+        final AuthorizationResponseDecoder.Decoded decoded;
+        try {
+            decoded = decode(completion.callback());
+        } catch (RuntimeException cause) {
+            return completed(rejected("Slack authorization callback is invalid"));
+        }
+        if (decoded instanceof AuthorizationResponseDecoder.Error error) {
+            return completed(oauthError(error));
+        }
+        if (completion.codeVerifier().isPresent() || completion.correlation().nonce().isPresent()) {
+            return completed(failed(ErrorCode._500, "Slack callback contains unexpected browser material"));
+        }
+        final AuthorizationCodeResponse response = ((AuthorizationResponseDecoder.Success) decoded).response();
+        final TokenRequest request = new TokenRequest(
+                new AuthorizationCodeGrant(response.code(), options.redirectUri(), Optional.empty(), Optional.empty()),
+                emptyObject());
+        return standardAdapter.invoke(OAuth2ClientScheme.TOKEN, request, context, timeout)
+                .thenCompose(outcome -> switch (outcome) {
+                    case Outcome.Succeeded<TokenEndpointResponse> success -> success
+                            .value() instanceof TokenResponse token ? profile(token, timeout)
+                                    : completed(rejected("Slack token endpoint returned a non-OAuth token response"));
+                    case Outcome.Rejected<TokenEndpointResponse> rejected -> completed(
+                            Outcome.rejected(rejected.failure()));
+                    case Outcome.Failed<TokenEndpointResponse> failed -> completed(Outcome.failed(failed.failure()));
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                });
     }
 
     /**
@@ -201,154 +420,35 @@ public class SlackSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Determines whether Slack reports a token that RFC 7009 already treats as successfully invalidated.
+     * Maps one standard authorization error to a safe rejected outcome.
      *
-     * @param error exact Slack error identifier
-     * @return whether revocation is idempotently complete
+     * @param error decoded standard authorization error branch
+     * @param <T>   expected success type
+     * @return rejected outcome retaining only the standard error identifier
      */
-    private static boolean alreadyInvalid(final String error) {
-        return switch (error) {
-            case "token_revoked", "invalid_auth", "not_authed", "account_inactive" -> true;
-            default -> false;
-        };
+    private static <T> Outcome<T> oauthError(final AuthorizationResponseDecoder.Error error) {
+        return Outcome.rejected(
+                new Outcome.Failure(ErrorCode._400, "Slack authorization endpoint returned a standard error",
+                        new JsonValue.ObjectValue(Map.of(
+                                Builder.OAUTH_ERROR,
+                                new JsonValue.StringValue(error.response().error().value())))));
     }
 
     /**
-     * Copies Slack's non-standard token success members into the standard extension object.
+     * Strictly reads one bounded Slack JSON object.
      *
-     * @param object decoded token response object
-     * @return immutable extension object retaining only documented non-null members
+     * @param response response whose body remains owned by the caller
+     * @return immutable implementation-neutral JSON object
      */
-    private static JsonValue.ObjectValue tokenExtensions(final JsonValue.ObjectValue object) {
-        final Map<String, JsonValue> values = new LinkedHashMap<>();
-        copyValue(object, values, "authed_user");
-        copyValue(object, values, "app_id");
-        copyValue(object, values, "team");
-        copyValue(object, values, "enterprise");
-        copyValue(object, values, "is_enterprise_install");
-        copyValue(object, values, "bot_user_id");
-        return new JsonValue.ObjectValue(values);
-    }
-
-    /**
-     * Copies one present non-null JSON member without changing its Slack wire name or value.
-     *
-     * @param source      decoded Slack object
-     * @param destination mutable extension destination
-     * @param name        exact Slack member name
-     */
-    private static void copyValue(
-            final JsonValue.ObjectValue source,
-            final Map<String, JsonValue> destination,
-            final String name) {
-        final JsonValue value = source.values().get(name);
-        if (value != null && !(value instanceof JsonValue.NullValue)) {
-            destination.put(name, value);
+    private JsonValue.ObjectValue object(final Response response) {
+        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
+            throw new ValidateException("Slack response must use application/json");
         }
-    }
-
-    /**
-     * Classifies one strict Slack Web API error envelope without retaining diagnostic messages.
-     *
-     * @param status      original HTTP status
-     * @param object      decoded Slack envelope
-     * @param description safe operation description
-     * @param <T>         expected success type
-     * @return rejected request or failed upstream outcome
-     */
-    private static <T> Outcome<T> slackFailure(
-            final int status,
-            final JsonValue.ObjectValue object,
-            final String description) {
-        final String error = requiredString(object, OAuth2.Parameters.ERROR);
-        final Map<String, JsonValue> details = Map.of("slack_error", new JsonValue.StringValue(error));
-        if (status == Http.Status.TOO_MANY_REQUESTS || "ratelimited".equals(error)) {
-            return failed(ErrorCode._429, description, details);
+        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("Slack response root must be a JSON object");
         }
-        if (status >= Http.Status.INTERNAL_SERVER_ERROR || "internal_error".equals(error) || "fatal_error".equals(error)
-                || "request_timeout".equals(error)) {
-            return failed(ErrorCode._502, description, details);
-        }
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(details)));
-    }
-
-    /**
-     * Extracts the authorized user identifier retained in token response extensions.
-     *
-     * @param token standard token response carrying the Slack extension object
-     * @return required authorized user identifier
-     */
-    private static String userId(final TokenResponse token) {
-        final JsonValue value = token.extensions().values().get("authed_user");
-        if (!(value instanceof JsonValue.ObjectValue user)) {
-            throw new ValidateException("Slack token extensions require authed_user");
-        }
-        return requiredString(user, "id");
-    }
-
-    /**
-     * Decodes Slack's comma-delimited effective scope into the standard scope model.
-     *
-     * @param value comma-delimited Slack scope text
-     * @return ordered standard scope model
-     */
-    private static Scope slackScope(final String value) {
-        final String[] entries = value.split(Symbol.COMMA, -1);
-        final ArrayList<String> scopes = new ArrayList<>(entries.length);
-        for (String entry : entries) {
-            final String scope = Assert.notBlank(entry, "Slack token scope member must not contain an empty value");
-            Scope.parse(scope);
-            if (scopes.contains(scope)) {
-                throw new ValidateException("Slack token scope member must not contain duplicates");
-            }
-            scopes.add(scope);
-        }
-        return new Scope(scopes);
-    }
-
-    /**
-     * Reads one required JSON object member.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return required object value
-     */
-    private static JsonValue.ObjectValue requiredObject(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.ObjectValue nested)) {
-            throw new ValidateException("Slack response requires an object member: " + name);
-        }
-        return nested;
-    }
-
-    /**
-     * Reads one required JSON boolean member.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return required boolean value
-     */
-    private static boolean requiredBoolean(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.BooleanValue bool)) {
-            throw new ValidateException("Slack response requires a boolean member: " + name);
-        }
-        return bool.value();
-    }
-
-    /**
-     * Reads one required non-blank JSON string member.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return required non-blank string
-     */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final String value = optionalString(object, name);
-        if (value == null || value.isBlank()) {
-            throw new ValidateException("Slack response requires a non-blank string member: " + name);
-        }
-        return value;
+        return object;
     }
 
     /**
@@ -367,151 +467,6 @@ public class SlackSourceAdapter implements VendorAdapter {
             throw new ValidateException("Slack response member must be a JSON string: " + name);
         }
         return string.value();
-    }
-
-    /**
-     * Copies one optional non-blank string attribute.
-     *
-     * @param source decoded Slack object
-     * @param target verified identity attribute destination
-     * @param name   exact member name
-     */
-    private static void copyString(
-            final JsonValue.ObjectValue source,
-            final Map<String, JsonValue> target,
-            final String name) {
-        final String value = optionalString(source, name);
-        if (value != null) {
-            if (value.isBlank()) {
-                throw new ValidateException("Slack optional identity string must not be blank: " + name);
-            }
-            target.put(name, new JsonValue.StringValue(value));
-        }
-    }
-
-    /**
-     * Maps one standard authorization error to a safe rejected outcome.
-     *
-     * @param error decoded standard authorization error branch
-     * @param <T>   expected success type
-     * @return rejected outcome retaining only the standard error identifier
-     */
-    private static <T> Outcome<T> oauthError(final AuthorizationResponseDecoder.Error error) {
-        return Outcome.rejected(
-                new Outcome.Failure(ErrorCode._400, "Slack authorization endpoint returned a standard error",
-                        new JsonValue.ObjectValue(Map.of(
-                                Builder.OAUTH_ERROR,
-                                new JsonValue.StringValue(error.response().error().value())))));
-    }
-
-    /**
-     * Creates an immutable empty JSON object.
-     *
-     * @return implementation-neutral empty object
-     */
-    private static JsonValue.ObjectValue emptyObject() {
-        return new JsonValue.ObjectValue(Map.of());
-    }
-
-    /**
-     * Creates an already completed asynchronous outcome.
-     *
-     * @param outcome completed outcome
-     * @param <T>     successful value type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe expected request or platform rejection.
-     *
-     * @param description non-sensitive rejection description
-     * @param <T>         expected successful value type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
-    }
-
-    /**
-     * Creates a safe operational failure using the shared Bus error taxonomy.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive failure description
-     * @param <T>         expected successful value type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final Errors code, final String description) {
-        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
-    }
-
-    /**
-     * Creates a safe operational failure with non-sensitive Slack error details.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive failure description
-     * @param details     validated Slack error identifier only
-     * @param <T>         expected successful value type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(
-            final Errors code,
-            final String description,
-            final Map<String, JsonValue> details) {
-        return Outcome.failed(new Outcome.Failure(code, description, new JsonValue.ObjectValue(details)));
-    }
-
-    /**
-     * Returns the exact frozen Slack capability manifest.
-     *
-     * @return immutable Source authentication and OAuth capability set
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
-     * Routes Source authentication and standard authorization, token, and revocation requests.
-     *
-     * @param capability exact runtime-selected capability
-     * @param request    capability-specific standard or Source request
-     * @param context    immutable invocation context
-     * @param timeout    shared end-to-end timeout
-     * @param <Q>        request type
-     * @param <S>        successful response type
-     * @return typed outcome without exposing private Slack models
-     */
-    @Override
-    public <Q, S> CompletionStage<Outcome<S>> invoke(
-            final Capability<Q, S> capability,
-            final Q request,
-            final Context context,
-            final Timeout timeout) {
-        Assert.notNull(capability, "Slack capability must not be null");
-        Assert.notNull(context, "Slack invocation context must not be null");
-        Assert.notNull(timeout, "Slack invocation timeout must not be null");
-        if (!manifest().capabilities().contains(capability)) {
-            return completed(rejected("Slack capability is not declared"));
-        }
-        if (capability.key().equals(SourceWorkflow.INITIATE.key())
-                && request instanceof SourceWorkflow.Request.BrowserStart start) {
-            return Outcome.narrow(
-                    redirectManager.initiate(start, this::prepare, context, timeout),
-                    capability.responseType());
-        }
-        if (capability.key().equals(SourceWorkflow.COMPLETE.key())
-                && request instanceof SourceWorkflow.Request.BrowserCallback callback) {
-            return Outcome.narrow(
-                    redirectManager.complete(callback, this::state, this::identity, context, timeout),
-                    capability.responseType());
-        }
-        if (standardAdapter.manifest().capabilities().contains(capability)) {
-            return standardAdapter.invoke(capability, request, context, timeout);
-        }
-        return completed(rejected("Slack capability request is invalid"));
     }
 
     /**
@@ -544,226 +499,6 @@ public class SlackSourceAdapter implements VendorAdapter {
                     });
         } catch (RuntimeException cause) {
             return completed(rejected("Slack authorization request is invalid"));
-        }
-    }
-
-    /**
-     * Encodes one validated standard request using Slack's comma-delimited scope.
-     *
-     * @param request standard authorization request
-     * @return asynchronous exact Slack authorization URL outcome
-     */
-    private CompletionStage<Outcome<Url>> authorization(final AuthorizationRequest request) {
-        if (!valid(request)) {
-            return completed(rejected("Slack authorization request differs from the configured Source"));
-        }
-        try {
-            final var endpoint = variant.targets().resolve(options).authorization().getOrNull();
-            final Url location = endpoint.url().newBuilder().query(OAuth2.Parameters.CLIENT_ID, request.clientId())
-                    .query(OAuth2.Parameters.STATE, request.state().getOrNull())
-                    .query(OAuth2.Parameters.REDIRECT_URI, request.redirectUri().getOrNull())
-                    .query(OAuth2.Parameters.SCOPE, String.join(Symbol.COMMA, effectiveScopes())).build();
-            return completed(Outcome.succeeded(location));
-        } catch (RuntimeException cause) {
-            return completed(rejected("Slack authorization request is invalid"));
-        }
-    }
-
-    /**
-     * Validates one public standard authorization request against the Slack registration.
-     *
-     * @param request standard OAuth authorization request
-     * @return whether every public field matches the selected Source
-     */
-    private boolean valid(final AuthorizationRequest request) {
-        final Scope scope = request.scope().getOrNull();
-        return ResponseType.CODE.equals(request.responseType()) && options.clientId().equals(request.clientId())
-                && options.redirectUri().equals(request.redirectUri()) && scope != null
-                && effectiveScopes().equals(scope.values()) && request.state().isPresent()
-                && request.codeChallenge().isEmpty() && request.codeChallengeMethod().isEmpty()
-                && request.extensions().values().isEmpty();
-    }
-
-    /**
-     * Extracts the required state from one strict standard callback branch.
-     *
-     * @param callback raw inbound callback
-     * @return unique correlation state
-     */
-    private String state(final Callback.Inbound callback) {
-        return switch (decode(callback)) {
-            case AuthorizationResponseDecoder.Success success -> success.response().state()
-                    .orElseThrow(() -> new ValidateException("Slack authorization success requires state"));
-            case AuthorizationResponseDecoder.Error error -> error.response().state()
-                    .orElseThrow(() -> new ValidateException("Slack authorization error requires state"));
-            default -> throw new IllegalStateException("Unsupported protocol model implementation");
-        };
-    }
-
-    /**
-     * Completes the correlated token and user-profile chain.
-     *
-     * @param completion consumed browser correlation
-     * @param context    immutable invocation context
-     * @param timeout    shared end-to-end timeout
-     * @return verified Slack identity
-     */
-    private CompletionStage<Outcome<Identity>> identity(
-            final RedirectManager.Completion completion,
-            final Context context,
-            final Timeout timeout) {
-        final AuthorizationResponseDecoder.Decoded decoded;
-        try {
-            decoded = decode(completion.callback());
-        } catch (RuntimeException cause) {
-            return completed(rejected("Slack authorization callback is invalid"));
-        }
-        if (decoded instanceof AuthorizationResponseDecoder.Error error) {
-            return completed(oauthError(error));
-        }
-        if (completion.codeVerifier().isPresent() || completion.correlation().nonce().isPresent()) {
-            return completed(failed(ErrorCode._500, "Slack callback contains unexpected browser material"));
-        }
-        final AuthorizationCodeResponse response = ((AuthorizationResponseDecoder.Success) decoded).response();
-        final TokenRequest request = new TokenRequest(
-                new AuthorizationCodeGrant(response.code(), options.redirectUri(), Optional.empty(), Optional.empty()),
-                emptyObject());
-        return standardAdapter.invoke(OAuth2ClientScheme.TOKEN, request, context, timeout)
-                .thenCompose(outcome -> switch (outcome) {
-                    case Outcome.Succeeded<TokenEndpointResponse> success -> success
-                            .value() instanceof TokenResponse token ? profile(token, timeout)
-                                    : completed(rejected("Slack token endpoint returned a non-OAuth token response"));
-                    case Outcome.Rejected<TokenEndpointResponse> rejected -> completed(
-                            Outcome.rejected(rejected.failure()));
-                    case Outcome.Failed<TokenEndpointResponse> failed -> completed(Outcome.failed(failed.failure()));
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                });
-    }
-
-    /**
-     * Executes one supported standard authorization-code token request.
-     *
-     * @param request standard token request
-     * @param context immutable invocation context used for secret resolution
-     * @param timeout shared end-to-end timeout
-     * @return standard token response or safely classified failure
-     */
-    private CompletionStage<Outcome<TokenResponse>> token(
-            final TokenRequest request,
-            final Context context,
-            final Timeout timeout) {
-        if (!valid(request)) {
-            return completed(rejected("Slack token request differs from the registered grant contract"));
-        }
-        try {
-            final CompletionStage<Outcome<SecretLease>> stage = Outcome.mapStage(
-                    () -> services.secretLoader()
-                            .load(new SecretLoader.Request(services.entry(), options.credential()), context, timeout),
-                    loaded -> services.secretParser().parse(services.entry(), options.credential(), loaded));
-            if (stage == null) {
-                return completed(failed(ErrorCode._502, "Slack secret loader returned no stage"));
-            }
-            return stage
-                    .handle(
-                            (outcome, cause) -> cause == null && outcome != null ? outcome
-                                    : SlackSourceAdapter
-                                            .<SecretLease>failed(ErrorCode._502, "Slack secret resolution failed"))
-                    .thenCompose(outcome -> switch (outcome) {
-                        case Outcome.Succeeded<SecretLease> success -> CompletableFuture.supplyAsync(() -> {
-                            try (SecretLease secret = success.value()) {
-                                return sendToken(request, secret, timeout);
-                            } catch (RuntimeException cause) {
-                                return failed(ErrorCode._502, "Slack token operation failed");
-                            }
-                        }, services.executor());
-                        case Outcome.Rejected<SecretLease> rejected -> completed(Outcome.rejected(rejected.failure()));
-                        case Outcome.Failed<SecretLease> failed -> completed(Outcome.failed(failed.failure()));
-                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                    });
-        } catch (RuntimeException cause) {
-            return completed(failed(ErrorCode._502, "Slack secret resolution failed"));
-        }
-    }
-
-    /**
-     * Validates Slack's only public standard token request shape.
-     *
-     * @param request standard token request
-     * @return whether the request is an exact authorization-code grant without PKCE or extensions
-     */
-    private boolean valid(final TokenRequest request) {
-        if (request == null || !request.extensions().values().isEmpty()
-                || !(request.grant() instanceof AuthorizationCodeGrant grant)) {
-            return false;
-        }
-        final String clientId = grant.clientId().getOrNull();
-        return options.redirectUri().equals(grant.redirectUri())
-                && (clientId == null || options.clientId().equals(clientId)) && grant.codeVerifier().isEmpty();
-    }
-
-    /**
-     * Sends Slack's historical credential-bearing GET token request.
-     *
-     * @param request validated standard token request
-     * @param secret  open client-secret lease
-     * @param timeout shared end-to-end timeout
-     * @return standard token response with Slack extensions
-     */
-    private Outcome<TokenResponse> sendToken(
-            final TokenRequest request,
-            final SecretLease secret,
-            final Timeout timeout) {
-        if (timeout.expired()) {
-            return failed(ErrorCode._408, "Slack token request has no remaining timeout");
-        }
-        try {
-            final AuthorizationCodeGrant grant = (AuthorizationCodeGrant) request.grant();
-            final String endpoint = variant.targets().resolve(options).token().getOrNull().url().toString();
-            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies()).url(endpoint)
-                    .method(Http.Method.GET).query(OAuth2.Parameters.CODE, grant.code())
-                    .query(OAuth2.Parameters.CLIENT_ID, options.clientId())
-                    .query(OAuth2.Parameters.CLIENT_SECRET, secret(secret))
-                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
-                    .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON).execute()) {
-                return token(response);
-            }
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Slack token request failed");
-        }
-    }
-
-    /**
-     * Strictly maps one Slack token envelope to a standard token response.
-     *
-     * @param response owned token endpoint response
-     * @return standard token response or safely classified Slack failure
-     */
-    private Outcome<TokenResponse> token(final Response response) {
-        try {
-            final JsonValue.ObjectValue object = object(response);
-            if (!members(WireKind.TOKEN, object)) {
-                throw new ValidateException("Slack token response members are invalid");
-            }
-            if (!requiredBoolean(object, "ok")) {
-                return slackFailure(response.code(), object, "Slack token endpoint rejected the request");
-            }
-            if (response.code() != Http.Status.OK) {
-                throw new ValidateException("Slack token success has a non-success HTTP status");
-            }
-            final TokenType tokenType = new TokenType(requiredString(object, OAuth2.Parameters.TOKEN_TYPE));
-            if (!TokenType.BEARER.equals(tokenType)) {
-                throw new ValidateException("Slack access token must use the Bearer token type");
-            }
-            final JsonValue.ObjectValue authedUser = requiredObject(object, "authed_user");
-            requiredString(authedUser, "id");
-            final String scope = optionalString(object, OAuth2.Parameters.SCOPE);
-            return Outcome.succeeded(
-                    new TokenResponse(requiredString(object, OAuth2.Parameters.ACCESS_TOKEN), tokenType,
-                            Optional.empty(), Optional.empty(),
-                            scope == null ? Optional.empty() : Optional.of(slackScope(scope)),
-                            tokenExtensions(object)));
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Slack token endpoint returned an invalid response");
         }
     }
 
@@ -854,6 +589,62 @@ public class SlackSourceAdapter implements VendorAdapter {
     }
 
     /**
+     * Creates a safe expected request or platform rejection.
+     *
+     * @param description non-sensitive rejection description
+     * @param <T>         expected successful value type
+     * @return rejected outcome
+     */
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
+    }
+
+    /**
+     * Reads one required JSON boolean member.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return required boolean value
+     */
+    private static boolean requiredBoolean(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.BooleanValue bool)) {
+            throw new ValidateException("Slack response requires a boolean member: " + name);
+        }
+        return bool.value();
+    }
+
+    /**
+     * Reads one required JSON object member.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return required object value
+     */
+    private static JsonValue.ObjectValue requiredObject(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.ObjectValue nested)) {
+            throw new ValidateException("Slack response requires an object member: " + name);
+        }
+        return nested;
+    }
+
+    /**
+     * Reads one required non-blank JSON string member.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return required non-blank string
+     */
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final String value = optionalString(object, name);
+        if (value == null || value.isBlank()) {
+            throw new ValidateException("Slack response requires a non-blank string member: " + name);
+        }
+        return value;
+    }
+
+    /**
      * Executes Slack's Bearer GET revocation adaptation for one standard request.
      *
      * @param request standard RFC 7009 revocation request
@@ -910,43 +701,252 @@ public class SlackSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Validates callback ownership before strict standard response decoding.
+     * Materializes an operation-scoped client secret and clears the intermediate character buffer.
+     *
+     * @param lease open secret lease owned by the caller
+     * @return transient string required by the HTTP query builder
+     */
+    private static String secret(final SecretLease lease) {
+        final char[] material = lease.material();
+        try {
+            return new String(material);
+        } finally {
+            Arrays.fill(material, Symbol.C_NUL);
+        }
+    }
+
+    /**
+     * Sends Slack's historical credential-bearing GET token request.
+     *
+     * @param request validated standard token request
+     * @param secret  open client-secret lease
+     * @param timeout shared end-to-end timeout
+     * @return standard token response with Slack extensions
+     */
+    private Outcome<TokenResponse> sendToken(
+            final TokenRequest request,
+            final SecretLease secret,
+            final Timeout timeout) {
+        if (timeout.expired()) {
+            return failed(ErrorCode._408, "Slack token request has no remaining timeout");
+        }
+        try {
+            final AuthorizationCodeGrant grant = (AuthorizationCodeGrant) request.grant();
+            final String endpoint = variant.targets().resolve(options).token().getOrNull().url().toString();
+            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies()).url(endpoint)
+                    .method(Http.Method.GET).query(OAuth2.Parameters.CODE, grant.code())
+                    .query(OAuth2.Parameters.CLIENT_ID, options.clientId())
+                    .query(OAuth2.Parameters.CLIENT_SECRET, secret(secret))
+                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
+                    .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON).execute()) {
+                return token(response);
+            }
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Slack token request failed");
+        }
+    }
+
+    /**
+     * Classifies one strict Slack Web API error envelope without retaining diagnostic messages.
+     *
+     * @param status      original HTTP status
+     * @param object      decoded Slack envelope
+     * @param description safe operation description
+     * @param <T>         expected success type
+     * @return rejected request or failed upstream outcome
+     */
+    private static <T> Outcome<T> slackFailure(
+            final int status,
+            final JsonValue.ObjectValue object,
+            final String description) {
+        final String error = requiredString(object, OAuth2.Parameters.ERROR);
+        final Map<String, JsonValue> details = Map.of("slack_error", new JsonValue.StringValue(error));
+        if (status == Http.Status.TOO_MANY_REQUESTS || "ratelimited".equals(error)) {
+            return failed(ErrorCode._429, description, details);
+        }
+        if (status >= Http.Status.INTERNAL_SERVER_ERROR || "internal_error".equals(error) || "fatal_error".equals(error)
+                || "request_timeout".equals(error)) {
+            return failed(ErrorCode._502, description, details);
+        }
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(details)));
+    }
+
+    /**
+     * Decodes Slack's comma-delimited effective scope into the standard scope model.
+     *
+     * @param value comma-delimited Slack scope text
+     * @return ordered standard scope model
+     */
+    private static Scope slackScope(final String value) {
+        final String[] entries = value.split(Symbol.COMMA, -1);
+        final ArrayList<String> scopes = new ArrayList<>(entries.length);
+        for (String entry : entries) {
+            final String scope = Assert.notBlank(entry, "Slack token scope member must not contain an empty value");
+            Scope.parse(scope);
+            if (scopes.contains(scope)) {
+                throw new ValidateException("Slack token scope member must not contain duplicates");
+            }
+            scopes.add(scope);
+        }
+        return new Scope(scopes);
+    }
+
+    /**
+     * Extracts the required state from one strict standard callback branch.
      *
      * @param callback raw inbound callback
-     * @return discriminated standard authorization response
+     * @return unique correlation state
      */
-    private AuthorizationResponseDecoder.Decoded decode(final Callback.Inbound callback) {
-        final Callback.Inbound inbound = Assert.notNull(callback, "Slack callback must not be null");
-        if (inbound.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(inbound.requestUri())) {
-            throw new ValidateException("Slack callback URI or method is invalid");
-        }
-        return callbackDecoder.decode(inbound);
+    private String state(final Callback.Inbound callback) {
+        return switch (decode(callback)) {
+            case AuthorizationResponseDecoder.Success success -> success.response().state()
+                    .orElseThrow(() -> new ValidateException("Slack authorization success requires state"));
+            case AuthorizationResponseDecoder.Error error -> error.response().state()
+                    .orElseThrow(() -> new ValidateException("Slack authorization error requires state"));
+            default -> throw new IllegalStateException("Unsupported protocol model implementation");
+        };
     }
 
     /**
-     * Strictly reads one bounded Slack JSON object.
+     * Executes one supported standard authorization-code token request.
      *
-     * @param response response whose body remains owned by the caller
-     * @return immutable implementation-neutral JSON object
+     * @param request standard token request
+     * @param context immutable invocation context used for secret resolution
+     * @param timeout shared end-to-end timeout
+     * @return standard token response or safely classified failure
      */
-    private JsonValue.ObjectValue object(final Response response) {
-        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
-            throw new ValidateException("Slack response must use application/json");
+    private CompletionStage<Outcome<TokenResponse>> token(
+            final TokenRequest request,
+            final Context context,
+            final Timeout timeout) {
+        if (!valid(request)) {
+            return completed(rejected("Slack token request differs from the registered grant contract"));
         }
-        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("Slack response root must be a JSON object");
+        try {
+            final CompletionStage<Outcome<SecretLease>> stage = Outcome.mapStage(
+                    () -> services.secretLoader()
+                            .load(new SecretLoader.Request(services.entry(), options.credential()), context, timeout),
+                    loaded -> services.secretParser().parse(services.entry(), options.credential(), loaded));
+            if (stage == null) {
+                return completed(failed(ErrorCode._502, "Slack secret loader returned no stage"));
+            }
+            return stage
+                    .handle(
+                            (outcome, cause) -> cause == null && outcome != null ? outcome
+                                    : SlackSourceAdapter
+                                            .<SecretLease>failed(ErrorCode._502, "Slack secret resolution failed"))
+                    .thenCompose(outcome -> switch (outcome) {
+                        case Outcome.Succeeded<SecretLease> success -> CompletableFuture.supplyAsync(() -> {
+                            try (SecretLease secret = success.value()) {
+                                return sendToken(request, secret, timeout);
+                            } catch (RuntimeException cause) {
+                                return failed(ErrorCode._502, "Slack token operation failed");
+                            }
+                        }, services.executor());
+                        case Outcome.Rejected<SecretLease> rejected -> completed(Outcome.rejected(rejected.failure()));
+                        case Outcome.Failed<SecretLease> failed -> completed(Outcome.failed(failed.failure()));
+                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                    });
+        } catch (RuntimeException cause) {
+            return completed(failed(ErrorCode._502, "Slack secret resolution failed"));
         }
-        return object;
     }
 
     /**
-     * Returns explicit scopes or the immutable manifest default.
+     * Strictly maps one Slack token envelope to a standard token response.
      *
-     * @return ordered effective Slack scopes
+     * @param response owned token endpoint response
+     * @return standard token response or safely classified Slack failure
      */
-    private List<String> effectiveScopes() {
-        return options.scopes().isEmpty() ? variant.defaultScopes() : options.scopes();
+    private Outcome<TokenResponse> token(final Response response) {
+        try {
+            final JsonValue.ObjectValue object = object(response);
+            if (!members(WireKind.TOKEN, object)) {
+                throw new ValidateException("Slack token response members are invalid");
+            }
+            if (!requiredBoolean(object, "ok")) {
+                return slackFailure(response.code(), object, "Slack token endpoint rejected the request");
+            }
+            if (response.code() != Http.Status.OK) {
+                throw new ValidateException("Slack token success has a non-success HTTP status");
+            }
+            final TokenType tokenType = new TokenType(requiredString(object, OAuth2.Parameters.TOKEN_TYPE));
+            if (!TokenType.BEARER.equals(tokenType)) {
+                throw new ValidateException("Slack access token must use the Bearer token type");
+            }
+            final JsonValue.ObjectValue authedUser = requiredObject(object, "authed_user");
+            requiredString(authedUser, "id");
+            final String scope = optionalString(object, OAuth2.Parameters.SCOPE);
+            return Outcome.succeeded(
+                    new TokenResponse(requiredString(object, OAuth2.Parameters.ACCESS_TOKEN), tokenType,
+                            Optional.empty(), Optional.empty(),
+                            scope == null ? Optional.empty() : Optional.of(slackScope(scope)),
+                            tokenExtensions(object)));
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Slack token endpoint returned an invalid response");
+        }
+    }
+
+    /**
+     * Copies Slack's non-standard token success members into the standard extension object.
+     *
+     * @param object decoded token response object
+     * @return immutable extension object retaining only documented non-null members
+     */
+    private static JsonValue.ObjectValue tokenExtensions(final JsonValue.ObjectValue object) {
+        final Map<String, JsonValue> values = new LinkedHashMap<>();
+        copyValue(object, values, "authed_user");
+        copyValue(object, values, "app_id");
+        copyValue(object, values, "team");
+        copyValue(object, values, "enterprise");
+        copyValue(object, values, "is_enterprise_install");
+        copyValue(object, values, "bot_user_id");
+        return new JsonValue.ObjectValue(values);
+    }
+
+    /**
+     * Extracts the authorized user identifier retained in token response extensions.
+     *
+     * @param token standard token response carrying the Slack extension object
+     * @return required authorized user identifier
+     */
+    private static String userId(final TokenResponse token) {
+        final JsonValue value = token.extensions().values().get("authed_user");
+        if (!(value instanceof JsonValue.ObjectValue user)) {
+            throw new ValidateException("Slack token extensions require authed_user");
+        }
+        return requiredString(user, "id");
+    }
+
+    /**
+     * Validates one public standard authorization request against the Slack registration.
+     *
+     * @param request standard OAuth authorization request
+     * @return whether every public field matches the selected Source
+     */
+    private boolean valid(final AuthorizationRequest request) {
+        final Scope scope = request.scope().getOrNull();
+        return ResponseType.CODE.equals(request.responseType()) && options.clientId().equals(request.clientId())
+                && options.redirectUri().equals(request.redirectUri()) && scope != null
+                && effectiveScopes().equals(scope.values()) && request.state().isPresent()
+                && request.codeChallenge().isEmpty() && request.codeChallengeMethod().isEmpty()
+                && request.extensions().values().isEmpty();
+    }
+
+    /**
+     * Validates Slack's only public standard token request shape.
+     *
+     * @param request standard token request
+     * @return whether the request is an exact authorization-code grant without PKCE or extensions
+     */
+    private boolean valid(final TokenRequest request) {
+        if (request == null || !request.extensions().values().isEmpty()
+                || !(request.grant() instanceof AuthorizationCodeGrant grant)) {
+            return false;
+        }
+        final String clientId = grant.clientId().getOrNull();
+        return options.redirectUri().equals(grant.redirectUri())
+                && (clientId == null || options.clientId().equals(clientId)) && grant.codeVerifier().isEmpty();
     }
 
     /**

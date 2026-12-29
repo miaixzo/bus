@@ -110,6 +110,48 @@ public class StandardAdapter implements VendorAdapter {
     }
 
     /**
+     * Invokes the exact typed standard protocol operation associated with a declared capability.
+     *
+     * @param capability declared standard capability
+     * @param request    exact standard request
+     * @param context    invocation context
+     * @param timeout    end-to-end timeout
+     * @param <Q>        request type
+     * @param <S>        success type
+     * @return standard protocol outcome or safe rejection
+     */
+    @Override
+    public <Q, S> CompletionStage<Outcome<S>> invoke(
+            final Capability<Q, S> capability,
+            final Q request,
+            final Context context,
+            final Timeout timeout) {
+        final Capability<Q, S> selected = Assert.notNull(capability, "Standard Vendor capability must not be null");
+        Assert.notNull(context, "Standard Vendor context must not be null");
+        Assert.notNull(timeout, "Standard Vendor timeout must not be null");
+        for (Binding<?, ?> binding : bindings) {
+            if (binding.capability().equals(selected)) {
+                return invoke(binding, selected, request, context, timeout);
+            }
+        }
+        return CompletableFuture.completedFuture(
+                Outcome.rejected(
+                        new Outcome.Failure(ErrorCode._400,
+                                "Vendor adapter does not implement the requested standard capability",
+                                new JsonValue.ObjectValue(Map.of()))));
+    }
+
+    /**
+     * Returns the exact immutable capability manifest.
+     *
+     * @return capabilities implemented by the configured standard bindings
+     */
+    @Override
+    public Capability.Manifest manifest() {
+        return capabilities;
+    }
+
+    /**
      * Safely narrows one heterogeneous stored binding to the caller's declared capability types.
      *
      * @param binding    stored typed binding
@@ -164,45 +206,26 @@ public class StandardAdapter implements VendorAdapter {
     }
 
     /**
-     * Returns the exact immutable capability manifest.
+     * Associates one exact standard capability with its protocol-client operation.
      *
-     * @return capabilities implemented by the configured standard bindings
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return capabilities;
-    }
-
-    /**
-     * Invokes the exact typed standard protocol operation associated with a declared capability.
-     *
-     * @param capability declared standard capability
-     * @param request    exact standard request
-     * @param context    invocation context
-     * @param timeout    end-to-end timeout
+     * @param capability standard protocol capability
+     * @param operation  operation implemented by a protocol client and codec
      * @param <Q>        request type
      * @param <S>        success type
-     * @return standard protocol outcome or safe rejection
      */
-    @Override
-    public <Q, S> CompletionStage<Outcome<S>> invoke(
-            final Capability<Q, S> capability,
-            final Q request,
-            final Context context,
-            final Timeout timeout) {
-        final Capability<Q, S> selected = Assert.notNull(capability, "Standard Vendor capability must not be null");
-        Assert.notNull(context, "Standard Vendor context must not be null");
-        Assert.notNull(timeout, "Standard Vendor timeout must not be null");
-        for (Binding<?, ?> binding : bindings) {
-            if (binding.capability().equals(selected)) {
-                return invoke(binding, selected, request, context, timeout);
-            }
+    public record Binding<Q, S>(Capability<Q, S> capability, Operation<Q, ? extends S> operation) {
+
+        /**
+         * Validates one typed operation association.
+         *
+         * @param capability standard protocol capability
+         * @param operation  operation implemented by a protocol client and codec
+         */
+        public Binding {
+            capability = Assert.notNull(capability, "Standard Vendor binding capability must not be null");
+            operation = Assert.notNull(operation, "Standard Vendor binding operation must not be null");
         }
-        return CompletableFuture.completedFuture(
-                Outcome.rejected(
-                        new Outcome.Failure(ErrorCode._400,
-                                "Vendor adapter does not implement the requested standard capability",
-                                new JsonValue.ObjectValue(Map.of()))));
+
     }
 
     /**
@@ -223,29 +246,6 @@ public class StandardAdapter implements VendorAdapter {
          * @return asynchronous standard outcome
          */
         CompletionStage<? extends Outcome<? extends S>> invoke(Q request, Context context, Timeout timeout);
-
-    }
-
-    /**
-     * Associates one exact standard capability with its protocol-client operation.
-     *
-     * @param capability standard protocol capability
-     * @param operation  operation implemented by a protocol client and codec
-     * @param <Q>        request type
-     * @param <S>        success type
-     */
-    public record Binding<Q, S>(Capability<Q, S> capability, Operation<Q, ? extends S> operation) {
-
-        /**
-         * Validates one typed operation association.
-         *
-         * @param capability standard protocol capability
-         * @param operation  operation implemented by a protocol client and codec
-         */
-        public Binding {
-            capability = Assert.notNull(capability, "Standard Vendor binding capability must not be null");
-            operation = Assert.notNull(operation, "Standard Vendor binding operation must not be null");
-        }
 
     }
 

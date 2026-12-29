@@ -113,50 +113,6 @@ public class DeviceAuthorizationService {
     }
 
     /**
-     * Generates a grouped, unambiguous user verification code using the shared secure random source.
-     *
-     * @return eight-character code formatted as two four-character groups
-     */
-    private static String userCode() {
-        final StringBuilder value = new StringBuilder(Normal._8 + 1);
-        final SecureRandom random = Holder.getSecureRandom();
-        for (int index = 0; index < Normal._8; index++) {
-            if (index == Normal._4) {
-                value.append(Symbol.C_MINUS);
-            }
-            value.append(USER_CODE_ALPHABET[random.nextInt(USER_CODE_ALPHABET.length)]);
-        }
-        return value.toString();
-    }
-
-    /**
-     * Creates a safe framework failure carrying one registered OAuth error identifier.
-     *
-     * @param error       existing Bus error definition
-     * @param oauthError  registered OAuth error code
-     * @param description non-sensitive diagnostic description
-     * @return immutable safe failure
-     */
-    private static Outcome.Failure failure(
-            final Errors error,
-            final OAuth2ErrorCode oauthError,
-            final String description) {
-        return new Outcome.Failure(error, description, new JsonValue.ObjectValue(
-                Map.of(org.miaixz.bus.auth.Builder.OAUTH_ERROR, new JsonValue.StringValue(oauthError.value()))));
-    }
-
-    /**
-     * Creates an already-completed device authorization outcome stage.
-     *
-     * @param outcome device authorization outcome
-     * @return completed stage
-     */
-    private static CompletionStage<Outcome<DeviceAuthorizationResponse>> completed(
-            final Outcome<DeviceAuthorizationResponse> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Validates one standard request and issues its device and user verification codes.
      *
      * @param request standard device authorization request
@@ -219,6 +175,17 @@ public class DeviceAuthorizationService {
                                     "OAuth 2.x device authorization scope is not allowed")));
         }
         return create(clientId, scope, timeout, 1);
+    }
+
+    /**
+     * Creates an already-completed device authorization outcome stage.
+     *
+     * @param outcome device authorization outcome
+     * @return completed stage
+     */
+    private static CompletionStage<Outcome<DeviceAuthorizationResponse>> completed(
+            final Outcome<DeviceAuthorizationResponse> outcome) {
+        return CompletableFuture.completedFuture(outcome);
     }
 
     /**
@@ -292,23 +259,6 @@ public class DeviceAuthorizationService {
     }
 
     /**
-     * Validates the requested scope against the client and server-role Source options.
-     *
-     * @param scope  requested scope-token list
-     * @param client resolved client registration
-     * @return whether every scope is allowed
-     */
-    private boolean validScope(final List<String> scope, final ConsumerMetadata client) {
-        try {
-            scopeValidator.validateRequested(scope, client.scopes());
-            scopeValidator.validateRequested(scope, options.scopesSupported());
-            return true;
-        } catch (RuntimeException exception) {
-            return false;
-        }
-    }
-
-    /**
      * Generates an opaque Base64URL device code and clears its temporary random bytes.
      *
      * @return high-entropy device code
@@ -323,6 +273,22 @@ public class DeviceAuthorizationService {
     }
 
     /**
+     * Creates a safe framework failure carrying one registered OAuth error identifier.
+     *
+     * @param error       existing Bus error definition
+     * @param oauthError  registered OAuth error code
+     * @param description non-sensitive diagnostic description
+     * @return immutable safe failure
+     */
+    private static Outcome.Failure failure(
+            final Errors error,
+            final OAuth2ErrorCode oauthError,
+            final String description) {
+        return new Outcome.Failure(error, description, new JsonValue.ObjectValue(
+                Map.of(org.miaixz.bus.auth.Builder.OAUTH_ERROR, new JsonValue.StringValue(oauthError.value()))));
+    }
+
+    /**
      * Produces a Source-isolated irreversible key for an opaque device code.
      *
      * @param deviceCode generated opaque device code
@@ -330,6 +296,40 @@ public class DeviceAuthorizationService {
      */
     private String key(final String deviceCode) {
         return Builder.sha256Hex(sourceId + Symbol.C_NUL + deviceCode);
+    }
+
+    /**
+     * Generates a grouped, unambiguous user verification code using the shared secure random source.
+     *
+     * @return eight-character code formatted as two four-character groups
+     */
+    private static String userCode() {
+        final StringBuilder value = new StringBuilder(Normal._8 + 1);
+        final SecureRandom random = Holder.getSecureRandom();
+        for (int index = 0; index < Normal._8; index++) {
+            if (index == Normal._4) {
+                value.append(Symbol.C_MINUS);
+            }
+            value.append(USER_CODE_ALPHABET[random.nextInt(USER_CODE_ALPHABET.length)]);
+        }
+        return value.toString();
+    }
+
+    /**
+     * Validates the requested scope against the client and server-role Source options.
+     *
+     * @param scope  requested scope-token list
+     * @param client resolved client registration
+     * @return whether every scope is allowed
+     */
+    private boolean validScope(final List<String> scope, final ConsumerMetadata client) {
+        try {
+            scopeValidator.validateRequested(scope, client.scopes());
+            scopeValidator.validateRequested(scope, options.scopesSupported());
+            return true;
+        } catch (RuntimeException exception) {
+            return false;
+        }
     }
 
     /**

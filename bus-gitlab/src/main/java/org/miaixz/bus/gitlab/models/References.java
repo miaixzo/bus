@@ -60,43 +60,14 @@ public class References implements Serializable {
     }
 
     /**
-     * Returns the short.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public String getShort() {
-        return _short;
-    }
-
-    /**
-     * Sets the short.
-     *
-     * @param _short the short value
-     */
-
-    public void setShort(String _short) {
-        this._short = _short;
-    }
-
-    /**
-     * Returns the relative.
-     *
-     * @return the result
-     */
-
-    public String getRelative() {
-        return relative;
-    }
-
-    /**
-     * Sets the relative.
-     *
-     * @param relative the relative value
-     */
-
-    public void setRelative(String relative) {
-        this.relative = relative;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -110,6 +81,26 @@ public class References implements Serializable {
     }
 
     /**
+     * Returns the relative.
+     *
+     * @return the result
+     */
+
+    public String getRelative() {
+        return relative;
+    }
+
+    /**
+     * Returns the short.
+     *
+     * @return the result
+     */
+
+    public String getShort() {
+        return _short;
+    }
+
+    /**
      * Sets the full.
      *
      * @param full the full value
@@ -120,14 +111,23 @@ public class References implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the relative.
      *
-     * @return the result
+     * @param relative the relative value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setRelative(String relative) {
+        this.relative = relative;
+    }
+
+    /**
+     * Sets the short.
+     *
+     * @param _short the short value
+     */
+
+    public void setShort(String _short) {
+        this._short = _short;
     }
 
 }

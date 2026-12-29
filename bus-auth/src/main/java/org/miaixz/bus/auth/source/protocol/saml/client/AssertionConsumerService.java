@@ -86,28 +86,6 @@ public class AssertionConsumerService {
     }
 
     /**
-     * Creates a non-sensitive closed framework failure.
-     *
-     * @param code        shared Bus error code
-     * @param description safe diagnostic description
-     * @return immutable failure value
-     */
-    private static Outcome.Failure failure(final Errors code, final String description) {
-        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates a type-inferred completed stage.
-     *
-     * @param outcome completed outcome
-     * @param <T>     success value type
-     * @return completed asynchronous stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Validates one solicited SAML Response through the fixed security pipeline.
      *
      * @param response             decoded standard SAML Response
@@ -143,6 +121,28 @@ public class AssertionConsumerService {
                     case Outcome.Failed<Response> failed -> completed(Outcome.failed(failed.failure()));
                     default -> throw new IllegalStateException("Unsupported Outcome implementation");
                 });
+    }
+
+    /**
+     * Creates a type-inferred completed stage.
+     *
+     * @param outcome completed outcome
+     * @param <T>     success value type
+     * @return completed asynchronous stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Creates a non-sensitive closed framework failure.
+     *
+     * @param code        shared Bus error code
+     * @param description safe diagnostic description
+     * @return immutable failure value
+     */
+    private static Outcome.Failure failure(final Errors code, final String description) {
+        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
     }
 
     /**

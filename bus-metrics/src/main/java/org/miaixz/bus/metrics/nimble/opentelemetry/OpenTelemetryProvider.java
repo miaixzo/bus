@@ -262,120 +262,37 @@ public class OpenTelemetryProvider implements Provider {
     }
 
     /**
-     * Creates an API adapter from a late-bound optional instance without exposing OpenTelemetry in the caller's
-     * signature.
+     * Returns the capabilities supported by this {@code OpenTelemetryProvider}.
      *
-     * @param openTelemetry    caller-owned OpenTelemetry API instance
-     * @param cardinalityGuard provider-local cardinality scope
-     * @return OpenTelemetry-backed provider
-     * @throws NullPointerException if the API instance is {@code null}
-     * @throws ClassCastException   if the object does not implement the OpenTelemetry API
+     * @return the supported capabilities
      */
-    public static Provider fromOpenTelemetry(Object openTelemetry, CardinalityGuard.Scope cardinalityGuard) {
-        Object checked = Objects.requireNonNull(openTelemetry, "OpenTelemetry must not be null");
-        return new OpenTelemetryProvider(OpenTelemetry.class.cast(checked), cardinalityGuard);
+    @Override
+    public ProviderCapabilities capabilities() {
+        return capabilities;
     }
 
     /**
-     * Builds the canonical key for one typed active series.
-     *
-     * @param descriptor family descriptor
-     * @param attributes series attributes
-     * @return canonical series key
+     * Closes this {@code OpenTelemetryProvider} and releases any resources it holds.
      */
-    private static String activeKey(
-            MetricDescriptor descriptor,
-            org.miaixz.bus.metrics.observe.tag.Attributes attributes) {
-        return MetricFamilyKey.identity(descriptor).logical() + attributes.toString();
-    }
-
-    /**
-     * Validates that a descriptor matches an active instrument API.
-     *
-     * @param descriptor descriptor to validate
-     * @param kind       expected instrument kind
-     * @param numberKind expected numeric kind
-     */
-    private static void validate(MetricDescriptor descriptor, InstrumentKind kind, NumberKind numberKind) {
-        Objects.requireNonNull(descriptor, "Metric descriptor must not be null");
-        if (descriptor.kind() != kind || descriptor.numberKind() != numberKind) {
-            throw new IllegalArgumentException("Metric descriptor is incompatible with active " + kind + " API");
+    @Override
+    public void close() {
+        if (!closed.compareAndSet(false, true)) {
+            return;
         }
-    }
-
-    /**
-     * Closes an OpenTelemetry callback handle and normalizes checked failures.
-     *
-     * @param callback callback handle to close
-     */
-    private static void closeCallback(AutoCloseable callback) {
-        try {
-            callback.close();
-        } catch (Exception exception) {
-            throw new IllegalStateException("Unable to close OpenTelemetry metric callback", exception);
-        }
-    }
-
-    /**
-     * Converts a bus-metrics tag array to OTel {@link Attributes}.
-     *
-     * @param tags bus-metrics tag array, may be null or empty
-     * @return equivalent OTel Attributes
-     */
-    private Attributes toAttributes(Tag[] tags) {
-        if (tags == null || tags.length == 0)
-            return Attributes.empty();
-        AttributesBuilder b = Attributes.builder();
-        for (Tag tag : tags) {
-            b.put(tag.key(), tag.value());
-        }
-        return b.build();
-    }
-
-    /**
-     * Converts typed Bus attributes to OpenTelemetry attributes.
-     *
-     * @param attributes Bus attributes
-     * @return OpenTelemetry attributes
-     */
-    private Attributes toAttributes(org.miaixz.bus.metrics.observe.tag.Attributes attributes) {
-        AttributesBuilder builder = Attributes.builder();
-        for (org.miaixz.bus.metrics.observe.tag.Attributes.Value<?> entry : attributes.values()) {
-            String key = entry.descriptor().key();
-            switch (entry.descriptor().type()) {
-                case STRING -> builder.put(key, (String) entry.value());
-                case LONG -> builder.put(key, (Long) entry.value());
-                case DOUBLE -> builder.put(key, (Double) entry.value());
-                case BOOLEAN -> builder.put(key, (Boolean) entry.value());
-            }
-        }
-        return builder.build();
-    }
-
-    /**
-     * Validates and cardinality-guards a series attribute set.
-     *
-     * @param descriptor family descriptor
-     * @param attributes proposed attributes
-     * @return guarded attributes
-     */
-    private org.miaixz.bus.metrics.observe.tag.Attributes guard(
-            MetricDescriptor descriptor,
-            org.miaixz.bus.metrics.observe.tag.Attributes attributes) {
-        descriptor.validateAttributes(attributes);
-        org.miaixz.bus.metrics.observe.tag.Attributes guarded = cardinalityGuard.enforce(descriptor.name(), attributes);
-        descriptor.validateAttributes(guarded);
-        return guarded;
-    }
-
-    /**
-     * Acquires one family lease for an active series when it is first created.
-     *
-     * @param key        canonical series key
-     * @param descriptor family descriptor
-     */
-    private void acquireActive(String key, MetricDescriptor descriptor) {
-        activeLeases.computeIfAbsent(key, ignored -> familyRegistry.acquire(descriptor));
+        cardinalityGuard.removeViolationListener(cardinalityListener);
+        scheduler.shutdownNow();
+        new ArrayList<>(observableRegistrations).forEach(MetricRegistration::close);
+        new ArrayList<>(callbacks).forEach(OpenTelemetryProvider::closeCallback);
+        callbacks.clear();
+        activeLeases.values().forEach(MetricFamilyRegistry.Lease::close);
+        activeLeases.clear();
+        activeCounters.clear();
+        activeGauges.clear();
+        activeTimers.clear();
+        activeHistograms.clear();
+        meters.clear();
+        ratePairs.clear();
+        llmTimers.clear();
     }
 
     /**
@@ -417,6 +334,16 @@ public class OpenTelemetryProvider implements Provider {
                 private long total;
 
                 /**
+                 * Returns the number of recorded events.
+                 *
+                 * @return the number of recorded events
+                 */
+                @Override
+                public synchronized long count() {
+                    return total;
+                }
+
+                /**
                  * Increments this counter by one.
                  */
                 @Override
@@ -438,50 +365,28 @@ public class OpenTelemetryProvider implements Provider {
                     total += amount;
                 }
 
-                /**
-                 * Returns the number of recorded events.
-                 *
-                 * @return the number of recorded events
-                 */
-                @Override
-                public synchronized long count() {
-                    return total;
-                }
-
             };
         });
     }
 
     /**
-     * Creates an OTel-backed meter (LongCounter + local EWMA rates).
+     * Returns a snapshot of the provider-owned counters.
      *
-     * @param name metric name
-     * @param tags optional tags
-     * @return a Meter backed by an OTel LongCounter with local EWMA rate tracking
+     * @return snapshot of the provider-owned counters
      */
     @Override
-    public org.miaixz.bus.metrics.nimble.Meter meter(String name, Tag... tags) {
-        ensureOpen();
-        Tag[] guarded = cardinalityGuard.enforce(name, tags);
-        String key = name + org.miaixz.bus.metrics.observe.tag.Attributes.fromTags(guarded);
-        return meters.computeIfAbsent(
-                key,
-                ignored -> new MeterAdapter(otelMeter.counterBuilder(name).build(), toAttributes(guarded)));
+    public Iterable<Counter> counters() {
+        return List.copyOf(activeCounters.values());
     }
 
     /**
-     * Creates a RatePair backed by three OTel counters (total, errors, successes).
+     * Returns the diagnostics sink of this {@code OpenTelemetryProvider}.
      *
-     * @param name metric name prefix
-     * @param tags optional tags
-     * @return a RatePair tracking success/error rates
+     * @return the diagnostics sink
      */
     @Override
-    public RatePair ratePair(String name, Tag... tags) {
-        ensureOpen();
-        Tag[] guarded = cardinalityGuard.enforce(name, tags);
-        String key = name + org.miaixz.bus.metrics.observe.tag.Attributes.fromTags(guarded);
-        return ratePairs.computeIfAbsent(key, ignored -> RatePair.create(this, name, guarded));
+    public MetricDiagnostics diagnostics() {
+        return diagnostics;
     }
 
     /**
@@ -541,160 +446,13 @@ public class OpenTelemetryProvider implements Provider {
     }
 
     /**
-     * Creates an OTel-backed timer using a {@link DoubleHistogram} with unit {@code "s"}.
+     * Returns a snapshot of the provider-owned gauges.
      *
-     * @param name metric name
-     * @param tags optional tags
-     * @return a Timer backed by an OTel DoubleHistogram
+     * @return snapshot of the provider-owned gauges
      */
     @Override
-    public Timer timer(String name, Tag... tags) {
-        tags = cardinalityGuard.enforce(name, tags);
-        org.miaixz.bus.metrics.observe.tag.Attributes attributes = org.miaixz.bus.metrics.observe.tag.Attributes
-                .fromTags(tags);
-        return timer(MetricDescriptor.timer(name, attributes), attributes);
-    }
-
-    /**
-     * Returns the timer with the given name and tags, creating it when absent.
-     *
-     * @param descriptor the metric descriptor
-     * @param attributes the attributes
-     * @return the timer
-     */
-    @Override
-    public Timer timer(MetricDescriptor descriptor, org.miaixz.bus.metrics.observe.tag.Attributes attributes) {
-        validate(descriptor, InstrumentKind.TIMER, NumberKind.DOUBLE);
-        org.miaixz.bus.metrics.observe.tag.Attributes guarded = guard(descriptor, attributes);
-        String key = activeKey(descriptor, guarded);
-        return activeTimers.computeIfAbsent(key, ignored -> {
-            acquireActive(key, descriptor);
-            DoubleHistogram h = otelMeter.histogramBuilder(descriptor.name()).setDescription(descriptor.description())
-                    .setUnit(descriptor.unit()).build();
-            NativeTimer mirror = new NativeTimer(descriptor.name(), guarded.toTags());
-            return new Timer() {
-
-                /**
-                 * Starts a new timing sample.
-                 *
-                 * @return the started sample
-                 */
-                @Override
-                public Sample start() {
-                    long t0 = System.nanoTime();
-                    return () -> {
-                        long nanos = System.nanoTime() - t0;
-                        record(nanos, TimeUnit.NANOSECONDS);
-                        return nanos;
-                    };
-                }
-
-                /**
-                 * Records the given amount.
-                 *
-                 * @param amount the recorded amount
-                 * @param unit   the time unit
-                 */
-                @Override
-                public void record(long amount, TimeUnit unit) {
-                    if (amount < 0) {
-                        throw new IllegalArgumentException("Timer amount must be non-negative");
-                    }
-                    Objects.requireNonNull(unit, "Timer unit must not be null");
-                    h.record(unit.toNanos(amount) / 1e9, toAttributes(guarded));
-                    mirror.record(amount, unit);
-                }
-
-                /**
-                 * Returns the number of recorded events.
-                 *
-                 * @return the number of recorded events
-                 */
-                @Override
-                public long count() {
-                    return mirror.count();
-                }
-
-                /**
-                 * Returns the total recorded time in the given time unit.
-                 *
-                 * @param unit the time unit
-                 * @return the total recorded time
-                 */
-                @Override
-                public double totalTime(TimeUnit unit) {
-                    return mirror.totalTime(unit);
-                }
-
-                /**
-                 * Returns the maximum recorded amount in the given time unit.
-                 *
-                 * @param unit the time unit
-                 * @return the maximum recorded amount
-                 */
-                @Override
-                public double max(TimeUnit unit) {
-                    return mirror.max(unit);
-                }
-
-                /**
-                 * Returns the requested percentile of the recorded amounts in the given time unit.
-                 *
-                 * @param p    the percentile to compute
-                 * @param unit the time unit
-                 * @return the requested percentile
-                 */
-                @Override
-                public double percentile(double p, TimeUnit unit) {
-                    return mirror.percentile(p, unit);
-                }
-
-                /**
-                 * Returns the requested percentile of the recorded amounts in the given time unit.
-                 *
-                 * @param p      the percentile to compute
-                 * @param unit   the time unit
-                 * @param window the time window
-                 * @return the requested percentile
-                 */
-                @Override
-                public double percentile(double p, TimeUnit unit, Window window) {
-                    return mirror.percentile(p, unit, window);
-                }
-
-                /**
-                 * Configures a percentile violation check for this timer.
-                 *
-                 * @param percentile the percentile to compute
-                 * @param threshold  the threshold value
-                 * @param unit       the time unit
-                 * @param checkEvery the number of samples between checks
-                 * @param callback   the consumer notified when a violation is detected
-                 * @return this timer for chaining
-                 */
-                @Override
-                public Timer onViolation(
-                        double percentile,
-                        long threshold,
-                        TimeUnit unit,
-                        int checkEvery,
-                        ConsumerX<ViolationEvent> callback) {
-                    mirror.onViolation(percentile, threshold, unit, checkEvery, callback);
-                    return this;
-                }
-
-                /**
-                 * Returns a point-in-time snapshot of this timer.
-                 *
-                 * @return the snapshot
-                 */
-                @Override
-                public TimerSnapshot snapshot() {
-                    return mirror.snapshot();
-                }
-
-            };
-        });
+    public Iterable<Gauge> gauges() {
+        return List.copyOf(activeGauges.values());
     }
 
     /**
@@ -732,20 +490,6 @@ public class OpenTelemetryProvider implements Provider {
             return new Histogram() {
 
                 /**
-                 * Records the given amount.
-                 *
-                 * @param value the value
-                 */
-                @Override
-                public void record(double value) {
-                    if (!Double.isFinite(value)) {
-                        throw new IllegalArgumentException("Histogram value must be finite");
-                    }
-                    h.record(value, toAttributes(guarded));
-                    mirror.record(value);
-                }
-
-                /**
                  * Returns the number of recorded events.
                  *
                  * @return the number of recorded events
@@ -753,16 +497,6 @@ public class OpenTelemetryProvider implements Provider {
                 @Override
                 public long count() {
                     return mirror.count();
-                }
-
-                /**
-                 * Returns the total of all recorded amounts.
-                 *
-                 * @return the total of all recorded amounts
-                 */
-                @Override
-                public double totalAmount() {
-                    return mirror.totalAmount();
                 }
 
                 /**
@@ -787,6 +521,20 @@ public class OpenTelemetryProvider implements Provider {
                 }
 
                 /**
+                 * Records the given amount.
+                 *
+                 * @param value the value
+                 */
+                @Override
+                public void record(double value) {
+                    if (!Double.isFinite(value)) {
+                        throw new IllegalArgumentException("Histogram value must be finite");
+                    }
+                    h.record(value, toAttributes(guarded));
+                    mirror.record(value);
+                }
+
+                /**
                  * Returns a point-in-time snapshot of this timer.
                  *
                  * @return the snapshot
@@ -796,8 +544,28 @@ public class OpenTelemetryProvider implements Provider {
                     return mirror.snapshot();
                 }
 
+                /**
+                 * Returns the total of all recorded amounts.
+                 *
+                 * @return the total of all recorded amounts
+                 */
+                @Override
+                public double totalAmount() {
+                    return mirror.totalAmount();
+                }
+
             };
         });
+    }
+
+    /**
+     * Returns a snapshot of the provider-owned histograms.
+     *
+     * @return snapshot of the provider-owned histograms
+     */
+    @Override
+    public Iterable<Histogram> histograms() {
+        return List.copyOf(activeHistograms.values());
     }
 
     /**
@@ -813,6 +581,58 @@ public class OpenTelemetryProvider implements Provider {
         Tag[] guarded = cardinalityGuard.enforce(name, tags);
         String key = name + org.miaixz.bus.metrics.observe.tag.Attributes.fromTags(guarded);
         return llmTimers.computeIfAbsent(key, ignored -> new NativeLlmTimer(name, guarded, this));
+    }
+
+    /**
+     * Returns a snapshot of the provider-owned LLM timers.
+     *
+     * @return snapshot of the provider-owned LLM timers
+     */
+    @Override
+    public Iterable<LlmTimer> llmTimers() {
+        return List.copyOf(llmTimers.values());
+    }
+
+    /**
+     * Creates an OTel-backed meter (LongCounter + local EWMA rates).
+     *
+     * @param name metric name
+     * @param tags optional tags
+     * @return a Meter backed by an OTel LongCounter with local EWMA rate tracking
+     */
+    @Override
+    public org.miaixz.bus.metrics.nimble.Meter meter(String name, Tag... tags) {
+        ensureOpen();
+        Tag[] guarded = cardinalityGuard.enforce(name, tags);
+        String key = name + org.miaixz.bus.metrics.observe.tag.Attributes.fromTags(guarded);
+        return meters.computeIfAbsent(
+                key,
+                ignored -> new MeterAdapter(otelMeter.counterBuilder(name).build(), toAttributes(guarded)));
+    }
+
+    /**
+     * Returns a snapshot of the provider-owned legacy rate meters.
+     *
+     * @return snapshot of the provider-owned rate meters
+     */
+    @Override
+    public Iterable<org.miaixz.bus.metrics.nimble.Meter> meters() {
+        return List.copyOf(meters.values());
+    }
+
+    /**
+     * Creates a RatePair backed by three OTel counters (total, errors, successes).
+     *
+     * @param name metric name prefix
+     * @param tags optional tags
+     * @return a RatePair tracking success/error rates
+     */
+    @Override
+    public RatePair ratePair(String name, Tag... tags) {
+        ensureOpen();
+        Tag[] guarded = cardinalityGuard.enforce(name, tags);
+        String key = name + org.miaixz.bus.metrics.observe.tag.Attributes.fromTags(guarded);
+        return ratePairs.computeIfAbsent(key, ignored -> RatePair.create(this, name, guarded));
     }
 
     /**
@@ -843,59 +663,6 @@ public class OpenTelemetryProvider implements Provider {
     }
 
     /**
-     * Returns the diagnostics sink of this {@code OpenTelemetryProvider}.
-     *
-     * @return the diagnostics sink
-     */
-    @Override
-    public MetricDiagnostics diagnostics() {
-        return diagnostics;
-    }
-
-    /**
-     * Returns the capabilities supported by this {@code OpenTelemetryProvider}.
-     *
-     * @return the supported capabilities
-     */
-    @Override
-    public ProviderCapabilities capabilities() {
-        return capabilities;
-    }
-
-    /**
-     * Closes this {@code OpenTelemetryProvider} and releases any resources it holds.
-     */
-    @Override
-    public void close() {
-        if (!closed.compareAndSet(false, true)) {
-            return;
-        }
-        cardinalityGuard.removeViolationListener(cardinalityListener);
-        scheduler.shutdownNow();
-        new ArrayList<>(observableRegistrations).forEach(MetricRegistration::close);
-        new ArrayList<>(callbacks).forEach(OpenTelemetryProvider::closeCallback);
-        callbacks.clear();
-        activeLeases.values().forEach(MetricFamilyRegistry.Lease::close);
-        activeLeases.clear();
-        activeCounters.clear();
-        activeGauges.clear();
-        activeTimers.clear();
-        activeHistograms.clear();
-        meters.clear();
-        ratePairs.clear();
-        llmTimers.clear();
-    }
-
-    /**
-     * Ensures that the provider still accepts operations.
-     */
-    private void ensureOpen() {
-        if (closed.get()) {
-            throw new IllegalStateException("OpenTelemetry metrics provider is closed");
-        }
-    }
-
-    /**
      * Returns the stable provider-local SLO tracker.
      *
      * @return provider-local SLO tracker
@@ -906,33 +673,160 @@ public class OpenTelemetryProvider implements Provider {
     }
 
     /**
-     * Returns a snapshot of the provider-owned counters.
+     * Creates an OTel-backed timer using a {@link DoubleHistogram} with unit {@code "s"}.
      *
-     * @return snapshot of the provider-owned counters
+     * @param name metric name
+     * @param tags optional tags
+     * @return a Timer backed by an OTel DoubleHistogram
      */
     @Override
-    public Iterable<Counter> counters() {
-        return List.copyOf(activeCounters.values());
+    public Timer timer(String name, Tag... tags) {
+        tags = cardinalityGuard.enforce(name, tags);
+        org.miaixz.bus.metrics.observe.tag.Attributes attributes = org.miaixz.bus.metrics.observe.tag.Attributes
+                .fromTags(tags);
+        return timer(MetricDescriptor.timer(name, attributes), attributes);
     }
 
     /**
-     * Returns a snapshot of the provider-owned legacy rate meters.
+     * Returns the timer with the given name and tags, creating it when absent.
      *
-     * @return snapshot of the provider-owned rate meters
+     * @param descriptor the metric descriptor
+     * @param attributes the attributes
+     * @return the timer
      */
     @Override
-    public Iterable<org.miaixz.bus.metrics.nimble.Meter> meters() {
-        return List.copyOf(meters.values());
-    }
+    public Timer timer(MetricDescriptor descriptor, org.miaixz.bus.metrics.observe.tag.Attributes attributes) {
+        validate(descriptor, InstrumentKind.TIMER, NumberKind.DOUBLE);
+        org.miaixz.bus.metrics.observe.tag.Attributes guarded = guard(descriptor, attributes);
+        String key = activeKey(descriptor, guarded);
+        return activeTimers.computeIfAbsent(key, ignored -> {
+            acquireActive(key, descriptor);
+            DoubleHistogram h = otelMeter.histogramBuilder(descriptor.name()).setDescription(descriptor.description())
+                    .setUnit(descriptor.unit()).build();
+            NativeTimer mirror = new NativeTimer(descriptor.name(), guarded.toTags());
+            return new Timer() {
 
-    /**
-     * Returns a snapshot of the provider-owned gauges.
-     *
-     * @return snapshot of the provider-owned gauges
-     */
-    @Override
-    public Iterable<Gauge> gauges() {
-        return List.copyOf(activeGauges.values());
+                /**
+                 * Returns the number of recorded events.
+                 *
+                 * @return the number of recorded events
+                 */
+                @Override
+                public long count() {
+                    return mirror.count();
+                }
+
+                /**
+                 * Returns the maximum recorded amount in the given time unit.
+                 *
+                 * @param unit the time unit
+                 * @return the maximum recorded amount
+                 */
+                @Override
+                public double max(TimeUnit unit) {
+                    return mirror.max(unit);
+                }
+
+                /**
+                 * Configures a percentile violation check for this timer.
+                 *
+                 * @param percentile the percentile to compute
+                 * @param threshold  the threshold value
+                 * @param unit       the time unit
+                 * @param checkEvery the number of samples between checks
+                 * @param callback   the consumer notified when a violation is detected
+                 * @return this timer for chaining
+                 */
+                @Override
+                public Timer onViolation(
+                        double percentile,
+                        long threshold,
+                        TimeUnit unit,
+                        int checkEvery,
+                        ConsumerX<ViolationEvent> callback) {
+                    mirror.onViolation(percentile, threshold, unit, checkEvery, callback);
+                    return this;
+                }
+
+                /**
+                 * Returns the requested percentile of the recorded amounts in the given time unit.
+                 *
+                 * @param p    the percentile to compute
+                 * @param unit the time unit
+                 * @return the requested percentile
+                 */
+                @Override
+                public double percentile(double p, TimeUnit unit) {
+                    return mirror.percentile(p, unit);
+                }
+
+                /**
+                 * Returns the requested percentile of the recorded amounts in the given time unit.
+                 *
+                 * @param p      the percentile to compute
+                 * @param unit   the time unit
+                 * @param window the time window
+                 * @return the requested percentile
+                 */
+                @Override
+                public double percentile(double p, TimeUnit unit, Window window) {
+                    return mirror.percentile(p, unit, window);
+                }
+
+                /**
+                 * Records the given amount.
+                 *
+                 * @param amount the recorded amount
+                 * @param unit   the time unit
+                 */
+                @Override
+                public void record(long amount, TimeUnit unit) {
+                    if (amount < 0) {
+                        throw new IllegalArgumentException("Timer amount must be non-negative");
+                    }
+                    Objects.requireNonNull(unit, "Timer unit must not be null");
+                    h.record(unit.toNanos(amount) / 1e9, toAttributes(guarded));
+                    mirror.record(amount, unit);
+                }
+
+                /**
+                 * Returns a point-in-time snapshot of this timer.
+                 *
+                 * @return the snapshot
+                 */
+                @Override
+                public TimerSnapshot snapshot() {
+                    return mirror.snapshot();
+                }
+
+                /**
+                 * Starts a new timing sample.
+                 *
+                 * @return the started sample
+                 */
+                @Override
+                public Sample start() {
+                    long t0 = System.nanoTime();
+                    return () -> {
+                        long nanos = System.nanoTime() - t0;
+                        record(nanos, TimeUnit.NANOSECONDS);
+                        return nanos;
+                    };
+                }
+
+                /**
+                 * Returns the total recorded time in the given time unit.
+                 *
+                 * @param unit the time unit
+                 * @return the total recorded time
+                 */
+                @Override
+                public double totalTime(TimeUnit unit) {
+                    return mirror.totalTime(unit);
+                }
+
+            };
+        });
     }
 
     /**
@@ -946,23 +840,79 @@ public class OpenTelemetryProvider implements Provider {
     }
 
     /**
-     * Returns a snapshot of the provider-owned histograms.
+     * Creates an API adapter from a late-bound optional instance without exposing OpenTelemetry in the caller's
+     * signature.
      *
-     * @return snapshot of the provider-owned histograms
+     * @param openTelemetry    caller-owned OpenTelemetry API instance
+     * @param cardinalityGuard provider-local cardinality scope
+     * @return OpenTelemetry-backed provider
+     * @throws NullPointerException if the API instance is {@code null}
+     * @throws ClassCastException   if the object does not implement the OpenTelemetry API
      */
-    @Override
-    public Iterable<Histogram> histograms() {
-        return List.copyOf(activeHistograms.values());
+    public static Provider fromOpenTelemetry(Object openTelemetry, CardinalityGuard.Scope cardinalityGuard) {
+        Object checked = Objects.requireNonNull(openTelemetry, "OpenTelemetry must not be null");
+        return new OpenTelemetryProvider(OpenTelemetry.class.cast(checked), cardinalityGuard);
     }
 
     /**
-     * Returns a snapshot of the provider-owned LLM timers.
+     * Acquires one family lease for an active series when it is first created.
      *
-     * @return snapshot of the provider-owned LLM timers
+     * @param key        canonical series key
+     * @param descriptor family descriptor
      */
-    @Override
-    public Iterable<LlmTimer> llmTimers() {
-        return List.copyOf(llmTimers.values());
+    private void acquireActive(String key, MetricDescriptor descriptor) {
+        activeLeases.computeIfAbsent(key, ignored -> familyRegistry.acquire(descriptor));
+    }
+
+    /**
+     * Builds the canonical key for one typed active series.
+     *
+     * @param descriptor family descriptor
+     * @param attributes series attributes
+     * @return canonical series key
+     */
+    private static String activeKey(
+            MetricDescriptor descriptor,
+            org.miaixz.bus.metrics.observe.tag.Attributes attributes) {
+        return MetricFamilyKey.identity(descriptor).logical() + attributes.toString();
+    }
+
+    /**
+     * Closes an OpenTelemetry callback handle and normalizes checked failures.
+     *
+     * @param callback callback handle to close
+     */
+    private static void closeCallback(AutoCloseable callback) {
+        try {
+            callback.close();
+        } catch (Exception exception) {
+            throw new IllegalStateException("Unable to close OpenTelemetry metric callback", exception);
+        }
+    }
+
+    /**
+     * Ensures that the provider still accepts operations.
+     */
+    private void ensureOpen() {
+        if (closed.get()) {
+            throw new IllegalStateException("OpenTelemetry metrics provider is closed");
+        }
+    }
+
+    /**
+     * Validates and cardinality-guards a series attribute set.
+     *
+     * @param descriptor family descriptor
+     * @param attributes proposed attributes
+     * @return guarded attributes
+     */
+    private org.miaixz.bus.metrics.observe.tag.Attributes guard(
+            MetricDescriptor descriptor,
+            org.miaixz.bus.metrics.observe.tag.Attributes attributes) {
+        descriptor.validateAttributes(attributes);
+        org.miaixz.bus.metrics.observe.tag.Attributes guarded = cardinalityGuard.enforce(descriptor.name(), attributes);
+        descriptor.validateAttributes(guarded);
+        return guarded;
     }
 
     /**
@@ -971,6 +921,56 @@ public class OpenTelemetryProvider implements Provider {
     private void tickMeters() {
         if (!closed.get()) {
             meters.values().forEach(MeterAdapter::tick);
+        }
+    }
+
+    /**
+     * Converts a bus-metrics tag array to OTel {@link Attributes}.
+     *
+     * @param tags bus-metrics tag array, may be null or empty
+     * @return equivalent OTel Attributes
+     */
+    private Attributes toAttributes(Tag[] tags) {
+        if (tags == null || tags.length == 0)
+            return Attributes.empty();
+        AttributesBuilder b = Attributes.builder();
+        for (Tag tag : tags) {
+            b.put(tag.key(), tag.value());
+        }
+        return b.build();
+    }
+
+    /**
+     * Converts typed Bus attributes to OpenTelemetry attributes.
+     *
+     * @param attributes Bus attributes
+     * @return OpenTelemetry attributes
+     */
+    private Attributes toAttributes(org.miaixz.bus.metrics.observe.tag.Attributes attributes) {
+        AttributesBuilder builder = Attributes.builder();
+        for (org.miaixz.bus.metrics.observe.tag.Attributes.Value<?> entry : attributes.values()) {
+            String key = entry.descriptor().key();
+            switch (entry.descriptor().type()) {
+                case STRING -> builder.put(key, (String) entry.value());
+                case LONG -> builder.put(key, (Long) entry.value());
+                case DOUBLE -> builder.put(key, (Double) entry.value());
+                case BOOLEAN -> builder.put(key, (Boolean) entry.value());
+            }
+        }
+        return builder.build();
+    }
+
+    /**
+     * Validates that a descriptor matches an active instrument API.
+     *
+     * @param descriptor descriptor to validate
+     * @param kind       expected instrument kind
+     * @param numberKind expected numeric kind
+     */
+    private static void validate(MetricDescriptor descriptor, InstrumentKind kind, NumberKind numberKind) {
+        Objects.requireNonNull(descriptor, "Metric descriptor must not be null");
+        if (descriptor.kind() != kind || descriptor.numberKind() != numberKind) {
+            throw new IllegalArgumentException("Metric descriptor is incompatible with active " + kind + " API");
         }
     }
 
@@ -1006,6 +1006,36 @@ public class OpenTelemetryProvider implements Provider {
         }
 
         /**
+         * Returns the number of recorded events.
+         *
+         * @return the number of recorded events
+         */
+        @Override
+        public long count() {
+            return rates.count();
+        }
+
+        /**
+         * Returns the fifteen-minute exponentially weighted moving average rate.
+         *
+         * @return the fifteen-minute rate
+         */
+        @Override
+        public double fifteenMinuteRate() {
+            return rates.fifteenMinuteRate();
+        }
+
+        /**
+         * Returns the five-minute exponentially weighted moving average rate.
+         *
+         * @return the five-minute rate
+         */
+        @Override
+        public double fiveMinuteRate() {
+            return rates.fiveMinuteRate();
+        }
+
+        /**
          * Increments this {@code MeterAdapter} by one.
          */
         @Override
@@ -1028,13 +1058,13 @@ public class OpenTelemetryProvider implements Provider {
         }
 
         /**
-         * Returns the number of recorded events.
+         * Returns the mean rate since this meter was created.
          *
-         * @return the number of recorded events
+         * @return the mean rate
          */
         @Override
-        public long count() {
-            return rates.count();
+        public double meanRate() {
+            return rates.meanRate();
         }
 
         /**
@@ -1045,36 +1075,6 @@ public class OpenTelemetryProvider implements Provider {
         @Override
         public double oneMinuteRate() {
             return rates.oneMinuteRate();
-        }
-
-        /**
-         * Returns the five-minute exponentially weighted moving average rate.
-         *
-         * @return the five-minute rate
-         */
-        @Override
-        public double fiveMinuteRate() {
-            return rates.fiveMinuteRate();
-        }
-
-        /**
-         * Returns the fifteen-minute exponentially weighted moving average rate.
-         *
-         * @return the fifteen-minute rate
-         */
-        @Override
-        public double fifteenMinuteRate() {
-            return rates.fifteenMinuteRate();
-        }
-
-        /**
-         * Returns the mean rate since this meter was created.
-         *
-         * @return the mean rate
-         */
-        @Override
-        public double meanRate() {
-            return rates.meanRate();
         }
 
         /**
@@ -1136,14 +1136,18 @@ public class OpenTelemetryProvider implements Provider {
         }
 
         /**
-         * Seeds resource identities and builds the asynchronous instrument.
+         * Closes this {@code OtelRegistration} and releases any resources it holds.
          */
-        private void initialize() {
-            BusMeasurement seed = new BusMeasurement(descriptor, null, null, null);
-            callback.observe(seed);
-            seeded = Set.copyOf(seed.values.keySet());
-            handle = buildObservable();
-            callbacks.add(handle);
+        @Override
+        public void close() {
+            if (registrationClosed.compareAndSet(false, true)) {
+                observableRegistrations.remove(this);
+                if (handle != null) {
+                    callbacks.remove(handle);
+                    closeCallback(handle);
+                }
+                lease.close();
+            }
         }
 
         /**
@@ -1175,19 +1179,6 @@ public class OpenTelemetryProvider implements Provider {
         }
 
         /**
-         * Collects long-valued observations into OpenTelemetry.
-         *
-         * @param measurement OpenTelemetry long measurement
-         */
-        private void collectLong(ObservableLongMeasurement measurement) {
-            try {
-                callback.observe(new BusMeasurement(descriptor, seeded, measurement, null));
-            } catch (RuntimeException exception) {
-                diagnostics.collectionError("opentelemetry", "callback");
-            }
-        }
-
-        /**
          * Collects double-valued observations into OpenTelemetry.
          *
          * @param measurement OpenTelemetry double measurement
@@ -1201,18 +1192,27 @@ public class OpenTelemetryProvider implements Provider {
         }
 
         /**
-         * Closes this {@code OtelRegistration} and releases any resources it holds.
+         * Collects long-valued observations into OpenTelemetry.
+         *
+         * @param measurement OpenTelemetry long measurement
          */
-        @Override
-        public void close() {
-            if (registrationClosed.compareAndSet(false, true)) {
-                observableRegistrations.remove(this);
-                if (handle != null) {
-                    callbacks.remove(handle);
-                    closeCallback(handle);
-                }
-                lease.close();
+        private void collectLong(ObservableLongMeasurement measurement) {
+            try {
+                callback.observe(new BusMeasurement(descriptor, seeded, measurement, null));
+            } catch (RuntimeException exception) {
+                diagnostics.collectionError("opentelemetry", "callback");
             }
+        }
+
+        /**
+         * Seeds resource identities and builds the asynchronous instrument.
+         */
+        private void initialize() {
+            BusMeasurement seed = new BusMeasurement(descriptor, null, null, null);
+            callback.observe(seed);
+            seeded = Set.copyOf(seed.values.keySet());
+            handle = buildObservable();
+            callbacks.add(handle);
         }
 
     }
@@ -1264,23 +1264,6 @@ public class OpenTelemetryProvider implements Provider {
         }
 
         /**
-         * Records the given long value.
-         *
-         * @param value      the value
-         * @param attributes the attributes
-         */
-        @Override
-        public void recordLong(long value, org.miaixz.bus.metrics.observe.tag.Attributes attributes) {
-            if (descriptor.numberKind() != NumberKind.LONG) {
-                diagnostics.collectionError("opentelemetry", "number_kind");
-                return;
-            }
-            if (accept(attributes, value) && longMeasurement != null) {
-                longMeasurement.record(value, toAttributes(attributes));
-            }
-        }
-
-        /**
          * Records the given double value.
          *
          * @param value      the value
@@ -1294,6 +1277,23 @@ public class OpenTelemetryProvider implements Provider {
             }
             if (accept(attributes, value) && doubleMeasurement != null) {
                 doubleMeasurement.record(value, toAttributes(attributes));
+            }
+        }
+
+        /**
+         * Records the given long value.
+         *
+         * @param value      the value
+         * @param attributes the attributes
+         */
+        @Override
+        public void recordLong(long value, org.miaixz.bus.metrics.observe.tag.Attributes attributes) {
+            if (descriptor.numberKind() != NumberKind.LONG) {
+                diagnostics.collectionError("opentelemetry", "number_kind");
+                return;
+            }
+            if (accept(attributes, value) && longMeasurement != null) {
+                longMeasurement.record(value, toAttributes(attributes));
             }
         }
 

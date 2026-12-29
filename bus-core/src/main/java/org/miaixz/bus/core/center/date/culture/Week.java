@@ -58,6 +58,16 @@ public class Week extends Samsara {
     }
 
     /**
+     * Gets the next {@code Week} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code Week} instance.
+     */
+    public Week next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
      * Creates a {@code Week} instance from its index.
      *
      * @param index The index of the day of the week.
@@ -75,16 +85,6 @@ public class Week extends Samsara {
      */
     public static Week fromName(String name) {
         return new Week(name);
-    }
-
-    /**
-     * Gets the next {@code Week} in the cycle.
-     *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code Week} instance.
-     */
-    public Week next(int n) {
-        return fromIndex(nextIndex(n));
     }
 
     /**

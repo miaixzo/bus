@@ -73,87 +73,65 @@ public abstract class JmsProvider implements MQProvider, Closeable {
     }
 
     /**
-     * Initializes the JMS connection and session using the provided {@link MQConfig}.
+     * Closes the JMS connection and session, releasing resources.
      *
-     * @param config The JMS configuration object, containing necessary connection information.
-     * @return This {@code JmsProvider} instance, supporting chained calls.
-     * @throws MQueueException if a JMS error occurs during initialization.
+     * @throws IOException if an I/O error occurs during closing.
      */
     @Override
-    public MQProvider init(final MQConfig config) {
+    public void close() throws IOException {
         final long startedAt = System.nanoTime();
+        Logger.info(true, "Extra", "JMS provider close requested: provider={}", getClass().getSimpleName());
+        IoKit.closeQuietly(this.session);
+        IoKit.closeQuietly(this.connection);
         Logger.info(
+                false,
+                "Extra",
+                "JMS provider closed: provider={}, elapsedMs={}",
+                getClass().getSimpleName(),
+                (System.nanoTime() - startedAt) / 1_000_000L);
+    }
+
+    /**
+     * Retrieves a JMS consumer instance.
+     *
+     * @return A JMS consumer instance.
+     * @throws MQueueException if a JMS error occurs while creating the consumer.
+     */
+    @Override
+    public Consumer getConsumer() {
+        final MessageConsumer messageConsumer;
+        final long startedAt = System.nanoTime();
+        Logger.debug(
                 true,
                 "Extra",
-                "JMS provider initialization started: provider={}, brokerPresent={}, mode={}",
+                "JMS consumer creation started: provider={}, group={}, mode={}",
                 getClass().getSimpleName(),
-                config != null && config.getBrokerUrl() != null,
+                consumerGroup,
                 isTopic ? "topic" : "queue");
         try {
-            this.connection = createConnectionFactory(config).createConnection();
-            this.session = this.connection.createSession();
-            Logger.info(
-                    false,
-                    "Extra",
-                    "JMS provider initialized: provider={}, mode={}, elapsedMs={}",
-                    getClass().getSimpleName(),
-                    isTopic ? "topic" : "queue",
-                    (System.nanoTime() - startedAt) / 1_000_000L);
+            messageConsumer = this.session.createConsumer(createDestination(consumerGroup));
         } catch (final JMSException e) {
             Logger.warn(
                     false,
                     "Extra",
                     e,
-                    "JMS provider initialization failed: provider={}, mode={}, exception={}, elapsedMs={}",
+                    "JMS consumer creation failed: provider={}, group={}, mode={}, exception={}, elapsedMs={}",
                     getClass().getSimpleName(),
+                    consumerGroup,
                     isTopic ? "topic" : "queue",
                     e.getClass().getSimpleName(),
                     (System.nanoTime() - startedAt) / 1_000_000L);
             throw new MQueueException(e);
         }
-        return this;
-    }
-
-    /**
-     * Creates a JMS connection factory. Subclasses must implement this method to provide a concrete connection factory
-     * implementation.
-     *
-     * @param config The JMS configuration object, containing necessary connection information.
-     * @return The JMS connection factory.
-     */
-    protected abstract ConnectionFactory createConnectionFactory(final MQConfig config);
-
-    /**
-     * Sets whether to use Topic mode.
-     *
-     * @param isTopic {@code true} to use Topic mode, {@code false} to use Queue mode.
-     * @return This {@code JmsProvider} instance, supporting chained calls.
-     */
-    public JmsProvider setTopic(final boolean isTopic) {
-        this.isTopic = isTopic;
-        return this;
-    }
-
-    /**
-     * Sets the name of the producer group.
-     *
-     * @param producerGroup The name of the producer group.
-     * @return This {@code JmsProvider} instance, supporting chained calls.
-     */
-    public JmsProvider setProducerGroup(final String producerGroup) {
-        this.producerGroup = producerGroup;
-        return this;
-    }
-
-    /**
-     * Sets the name of the consumer group.
-     *
-     * @param consumerGroup The name of the consumer group.
-     * @return This {@code JmsProvider} instance, supporting chained calls.
-     */
-    public JmsProvider setConsumerGroup(final String consumerGroup) {
-        this.consumerGroup = consumerGroup;
-        return this;
+        Logger.debug(
+                false,
+                "Extra",
+                "JMS consumer created: provider={}, group={}, mode={}, elapsedMs={}",
+                getClass().getSimpleName(),
+                consumerGroup,
+                isTopic ? "topic" : "queue",
+                (System.nanoTime() - startedAt) / 1_000_000L);
+        return new JmsConsumer(this.consumerGroup, messageConsumer);
     }
 
     /**
@@ -212,66 +190,88 @@ public abstract class JmsProvider implements MQProvider, Closeable {
     }
 
     /**
-     * Retrieves a JMS consumer instance.
+     * Initializes the JMS connection and session using the provided {@link MQConfig}.
      *
-     * @return A JMS consumer instance.
-     * @throws MQueueException if a JMS error occurs while creating the consumer.
+     * @param config The JMS configuration object, containing necessary connection information.
+     * @return This {@code JmsProvider} instance, supporting chained calls.
+     * @throws MQueueException if a JMS error occurs during initialization.
      */
     @Override
-    public Consumer getConsumer() {
-        final MessageConsumer messageConsumer;
+    public MQProvider init(final MQConfig config) {
         final long startedAt = System.nanoTime();
-        Logger.debug(
+        Logger.info(
                 true,
                 "Extra",
-                "JMS consumer creation started: provider={}, group={}, mode={}",
+                "JMS provider initialization started: provider={}, brokerPresent={}, mode={}",
                 getClass().getSimpleName(),
-                consumerGroup,
+                config != null && config.getBrokerUrl() != null,
                 isTopic ? "topic" : "queue");
         try {
-            messageConsumer = this.session.createConsumer(createDestination(consumerGroup));
+            this.connection = createConnectionFactory(config).createConnection();
+            this.session = this.connection.createSession();
+            Logger.info(
+                    false,
+                    "Extra",
+                    "JMS provider initialized: provider={}, mode={}, elapsedMs={}",
+                    getClass().getSimpleName(),
+                    isTopic ? "topic" : "queue",
+                    (System.nanoTime() - startedAt) / 1_000_000L);
         } catch (final JMSException e) {
             Logger.warn(
                     false,
                     "Extra",
                     e,
-                    "JMS consumer creation failed: provider={}, group={}, mode={}, exception={}, elapsedMs={}",
+                    "JMS provider initialization failed: provider={}, mode={}, exception={}, elapsedMs={}",
                     getClass().getSimpleName(),
-                    consumerGroup,
                     isTopic ? "topic" : "queue",
                     e.getClass().getSimpleName(),
                     (System.nanoTime() - startedAt) / 1_000_000L);
             throw new MQueueException(e);
         }
-        Logger.debug(
-                false,
-                "Extra",
-                "JMS consumer created: provider={}, group={}, mode={}, elapsedMs={}",
-                getClass().getSimpleName(),
-                consumerGroup,
-                isTopic ? "topic" : "queue",
-                (System.nanoTime() - startedAt) / 1_000_000L);
-        return new JmsConsumer(this.consumerGroup, messageConsumer);
+        return this;
     }
 
     /**
-     * Closes the JMS connection and session, releasing resources.
+     * Sets the name of the consumer group.
      *
-     * @throws IOException if an I/O error occurs during closing.
+     * @param consumerGroup The name of the consumer group.
+     * @return This {@code JmsProvider} instance, supporting chained calls.
      */
-    @Override
-    public void close() throws IOException {
-        final long startedAt = System.nanoTime();
-        Logger.info(true, "Extra", "JMS provider close requested: provider={}", getClass().getSimpleName());
-        IoKit.closeQuietly(this.session);
-        IoKit.closeQuietly(this.connection);
-        Logger.info(
-                false,
-                "Extra",
-                "JMS provider closed: provider={}, elapsedMs={}",
-                getClass().getSimpleName(),
-                (System.nanoTime() - startedAt) / 1_000_000L);
+    public JmsProvider setConsumerGroup(final String consumerGroup) {
+        this.consumerGroup = consumerGroup;
+        return this;
     }
+
+    /**
+     * Sets the name of the producer group.
+     *
+     * @param producerGroup The name of the producer group.
+     * @return This {@code JmsProvider} instance, supporting chained calls.
+     */
+    public JmsProvider setProducerGroup(final String producerGroup) {
+        this.producerGroup = producerGroup;
+        return this;
+    }
+
+    /**
+     * Sets whether to use Topic mode.
+     *
+     * @param isTopic {@code true} to use Topic mode, {@code false} to use Queue mode.
+     * @return This {@code JmsProvider} instance, supporting chained calls.
+     */
+    public JmsProvider setTopic(final boolean isTopic) {
+        this.isTopic = isTopic;
+        return this;
+    }
+
+    /**
+     * Creates a JMS connection factory. Subclasses must implement this method to provide a concrete connection factory
+     * implementation.
+     *
+     * @param config The JMS configuration object, containing necessary connection information.
+     * @return The JMS connection factory.
+     */
+    protected abstract ConnectionFactory createConnectionFactory(final MQConfig config);
 
     /**
      * Creates a destination object (Queue or Topic).

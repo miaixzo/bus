@@ -48,17 +48,6 @@ final class PrivateElementDictionary extends ElementDictionary {
     }
 
     /**
-     * Resolves the representation after applying the dictionary's private-tag rule.
-     *
-     * @param tag encoded DICOM tag
-     * @return the stored VR, or {@link VR#UN} when unknown
-     */
-    @Override
-    public VR vrOf(int tag) {
-        return data.vrOf(tag);
-    }
-
-    /**
      * Resolves the keyword after applying the dictionary's private-tag rule.
      *
      * @param tag encoded DICOM tag
@@ -78,6 +67,17 @@ final class PrivateElementDictionary extends ElementDictionary {
     @Override
     public int tagForKeyword(String keyword) {
         return data.tagForKeyword(keyword);
+    }
+
+    /**
+     * Resolves the representation after applying the dictionary's private-tag rule.
+     *
+     * @param tag encoded DICOM tag
+     * @return the stored VR, or {@link VR#UN} when unknown
+     */
+    @Override
+    public VR vrOf(int tag) {
+        return data.vrOf(tag);
     }
 
 }

@@ -67,68 +67,6 @@ final class WindowsVirtualMemory extends AbstractVirtualMemory {
     }
 
     /**
-     * Queries the swap used.
-     *
-     * @return the query swap used result
-     */
-    private static long querySwapUsed() {
-        return PagingFile.querySwapUsed().getOrDefault(PagingPercentProperty.PERCENTUSAGE, 0L);
-    }
-
-    /**
-     * Queries the page swaps.
-     *
-     * @return the query page swaps result
-     */
-    private static Pair<Long, Long> queryPageSwaps() {
-        Map<PageSwapProperty, Long> valueMap = MemoryInformation.queryPageSwaps();
-        return Pair.of(
-                valueMap.getOrDefault(PageSwapProperty.PAGESINPUTPERSEC, 0L),
-                valueMap.getOrDefault(PageSwapProperty.PAGESOUTPUTPERSEC, 0L));
-    }
-
-    /**
-     * Returns the swap used.
-     *
-     * @return the get swap used result
-     */
-    @Override
-    public long getSwapUsed() {
-        return getSwapTotal() * used.get() / Normal._100;
-    }
-
-    /**
-     * Returns the swap total.
-     *
-     * @return the get swap total result
-     */
-    @Override
-    public long getSwapTotal() {
-        WindowsGlobalMemory.MemorySnapshot snapshot = global.memorySnapshot();
-        return Math.max(0L, snapshot.commitLimit() - snapshot.total());
-    }
-
-    /**
-     * Returns the virtual max.
-     *
-     * @return the get virtual max result
-     */
-    @Override
-    public long getVirtualMax() {
-        return global.memorySnapshot().commitLimit();
-    }
-
-    /**
-     * Returns the virtual in use.
-     *
-     * @return the get virtual in use result
-     */
-    @Override
-    public long getVirtualInUse() {
-        return global.memorySnapshot().commitTotal();
-    }
-
-    /**
      * Returns the swap pages in.
      *
      * @return the get swap pages in result
@@ -146,6 +84,68 @@ final class WindowsVirtualMemory extends AbstractVirtualMemory {
     @Override
     public long getSwapPagesOut() {
         return swapInOut.get().getRight();
+    }
+
+    /**
+     * Returns the swap total.
+     *
+     * @return the get swap total result
+     */
+    @Override
+    public long getSwapTotal() {
+        WindowsGlobalMemory.MemorySnapshot snapshot = global.memorySnapshot();
+        return Math.max(0L, snapshot.commitLimit() - snapshot.total());
+    }
+
+    /**
+     * Returns the swap used.
+     *
+     * @return the get swap used result
+     */
+    @Override
+    public long getSwapUsed() {
+        return getSwapTotal() * used.get() / Normal._100;
+    }
+
+    /**
+     * Returns the virtual in use.
+     *
+     * @return the get virtual in use result
+     */
+    @Override
+    public long getVirtualInUse() {
+        return global.memorySnapshot().commitTotal();
+    }
+
+    /**
+     * Returns the virtual max.
+     *
+     * @return the get virtual max result
+     */
+    @Override
+    public long getVirtualMax() {
+        return global.memorySnapshot().commitLimit();
+    }
+
+    /**
+     * Queries the page swaps.
+     *
+     * @return the query page swaps result
+     */
+    private static Pair<Long, Long> queryPageSwaps() {
+        Map<PageSwapProperty, Long> valueMap = MemoryInformation.queryPageSwaps();
+        return Pair.of(
+                valueMap.getOrDefault(PageSwapProperty.PAGESINPUTPERSEC, 0L),
+                valueMap.getOrDefault(PageSwapProperty.PAGESOUTPUTPERSEC, 0L));
+    }
+
+    /**
+     * Queries the swap used.
+     *
+     * @return the query swap used result
+     */
+    private static long querySwapUsed() {
+        return PagingFile.querySwapUsed().getOrDefault(PagingPercentProperty.PERCENTUSAGE, 0L);
     }
 
 }

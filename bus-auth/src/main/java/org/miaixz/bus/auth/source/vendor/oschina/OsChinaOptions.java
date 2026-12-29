@@ -95,6 +95,27 @@ public record OsChinaOptions(Vendor.Id vendor, Vendor.Variant variant, String cl
     }
 
     /**
+     * Returns a diagnostic representation without client, credential-reference, or callback values.
+     *
+     * @return redacted immutable options summary
+     */
+    @Override
+    public String toString() {
+        return "OsChinaOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
+                + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<OsChinaOptions> type() {
+        return OsChinaOptions.class;
+    }
+
+    /**
      * Validates one absolute credential-free fragmentless application callback.
      *
      * @param value callback URI registered with OSChina
@@ -115,27 +136,6 @@ public record OsChinaOptions(Vendor.Id vendor, Vendor.Variant variant, String cl
         } catch (URISyntaxException cause) {
             throw new ValidateException("OSChina redirect URI is invalid", cause);
         }
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<OsChinaOptions> type() {
-        return OsChinaOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic representation without client, credential-reference, or callback values.
-     *
-     * @return redacted immutable options summary
-     */
-    @Override
-    public String toString() {
-        return "OsChinaOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
-                + Symbol.C_BRACKET_RIGHT;
     }
 
 }

@@ -53,13 +53,15 @@ public class WordWord implements NLPWord {
     }
 
     /**
-     * Retrieves the text of the word from the wrapped Word library's {@link org.apdplat.word.segmentation.Word}.
+     * Retrieves the ending character offset of this word within the original text. Note: The Word library's
+     * {@link org.apdplat.word.segmentation.Word} does not directly provide offset information, so this method returns
+     * -1.
      *
-     * @return The text of the word as a {@link String}.
+     * @return The ending position (exclusive) of the word, or -1 if not available.
      */
     @Override
-    public String getText() {
-        return word.getText();
+    public int getEndOffset() {
+        return -1;
     }
 
     /**
@@ -75,15 +77,13 @@ public class WordWord implements NLPWord {
     }
 
     /**
-     * Retrieves the ending character offset of this word within the original text. Note: The Word library's
-     * {@link org.apdplat.word.segmentation.Word} does not directly provide offset information, so this method returns
-     * -1.
+     * Retrieves the text of the word from the wrapped Word library's {@link org.apdplat.word.segmentation.Word}.
      *
-     * @return The ending position (exclusive) of the word, or -1 if not available.
+     * @return The text of the word as a {@link String}.
      */
     @Override
-    public int getEndOffset() {
-        return -1;
+    public String getText() {
+        return word.getText();
     }
 
     /**

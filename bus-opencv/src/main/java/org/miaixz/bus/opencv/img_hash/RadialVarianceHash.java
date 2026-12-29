@@ -141,6 +141,14 @@ public class RadialVarianceHash extends ImgHashBase {
     private static native long create_2();
 
     /**
+     * Deletes the native {@code RadialVarianceHash} binding handle. This compatibility declaration is retained in
+     * addition to cleanup inherited from Algorithm.
+     *
+     * @param nativeObj native binding handle of the matching algorithm type
+     */
+    private static native void delete(long nativeObj);
+
+    /**
      * Native implementation of {@link org.miaixz.bus.opencv.img_hash.RadialVarianceHash#getNumOfAngleLine()}.
      *
      * @param nativeObj native binding handle of this {@code RadialVarianceHash} instance
@@ -171,13 +179,5 @@ public class RadialVarianceHash extends ImgHashBase {
      * @param value     Gaussian smoothing standard deviation used by radial-variance hashing
      */
     private static native void setSigma_0(long nativeObj, double value);
-
-    /**
-     * Deletes the native {@code RadialVarianceHash} binding handle. This compatibility declaration is retained in
-     * addition to cleanup inherited from Algorithm.
-     *
-     * @param nativeObj native binding handle of the matching algorithm type
-     */
-    private static native void delete(long nativeObj);
 
 }

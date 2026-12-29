@@ -55,6 +55,88 @@ public class FileName {
     }
 
     /**
+     * Adds a temporary suffix to a file name. If the provided suffix is blank, ".temp" is used. The suffix will be
+     * prefixed with a dot if it's not already.
+     *
+     * @param fileName The original file name string.
+     * @param suffix   The temporary suffix to add. If blank, ".temp" is used.
+     * @return The new file name with the temporary suffix appended.
+     */
+    public static String addTempSuffix(final String fileName, String suffix) {
+        if (StringKit.isBlank(suffix)) {
+            suffix = ".temp";
+        } else {
+            suffix = StringKit.addPrefixIfNot(suffix, Symbol.DOT);
+        }
+        return fileName + suffix;
+    }
+
+    /**
+     * Removes invalid characters for a file name on Windows systems. Invalid characters include:
+     * {@code \ / : * ? " < > |}.
+     *
+     * @param fileName The file name string (should not include the path).
+     * @return The cleaned file name string, or the original file name if it's blank.
+     */
+    public static String cleanInvalid(final String fileName) {
+        return StringKit.isBlank(fileName) ? fileName
+                : PatternKit.delAll(Pattern.FILE_NAME_INVALID_PATTERN_WIN, fileName);
+    }
+
+    /**
+     * Checks if a file name contains invalid characters for Windows systems. Invalid characters include:
+     * {@code \ / : * ? " < > |}.
+     *
+     * @param fileName The file name string to check.
+     * @return {@code true} if the file name contains invalid characters, {@code false} otherwise.
+     */
+    public static boolean containsInvalid(final String fileName) {
+        return !StringKit.isBlank(fileName) && PatternKit.contains(Pattern.FILE_NAME_INVALID_PATTERN_WIN, fileName);
+    }
+
+    /**
+     * Gets the file extension (suffix), without the leading dot. If the file is a directory, {@code null} is returned.
+     *
+     * @param file The file object.
+     * @return The extension string, or {@code null} if it's a directory or the file is {@code null}.
+     */
+    public static String extName(final File file) {
+        if (null == file) {
+            return null;
+        }
+        if (file.isDirectory()) {
+            return null;
+        }
+        return extName(file.getName());
+    }
+
+    /**
+     * Gets the file extension from a file name, without the leading dot. This method handles special double extensions
+     * and returns an empty string if no extension is found.
+     *
+     * @param fileName The file name string.
+     * @return The extension string, or an empty string if there is no extension, or {@code null} if the file name is
+     *         {@code null}.
+     */
+    public static String extName(final String fileName) {
+        if (fileName == null) {
+            return null;
+        }
+        final int index = fileName.lastIndexOf(Symbol.DOT);
+        if (index == -1) {
+            return Normal.EMPTY;
+        }
+        final int secondToLastIndex = fileName.substring(0, index).lastIndexOf(Symbol.DOT);
+        final String substr = fileName.substring(secondToLastIndex == -1 ? index : secondToLastIndex + 1);
+        if (StringKit.equalsAny(substr, SPECIAL_SUFFIX)) {
+            return substr;
+        }
+
+        final String ext = fileName.substring(index + 1);
+        return StringKit.containsAny(ext, Symbol.C_SLASH, Symbol.C_BACKSLASH) ? Normal.EMPTY : ext;
+    }
+
+    /**
      * Returns the name of the file.
      *
      * @param file The file object.
@@ -97,6 +179,59 @@ public class FileName {
             }
         }
         return filePath.substring(begin, len);
+    }
+
+    /**
+     * Gets the main part of the file name (prefix before the extension). This is an alias for {@link #mainName(File)}.
+     *
+     * @param file The file object.
+     * @return The main name (prefix) of the file.
+     */
+    public static String getPrefix(final File file) {
+        return mainName(file);
+    }
+
+    /**
+     * Gets the main part of the file name (prefix before the extension). This is an alias for
+     * {@link #mainName(String)}.
+     *
+     * @param fileName The full file name string.
+     * @return The main name (prefix) of the file.
+     */
+    public static String getPrefix(final String fileName) {
+        return mainName(fileName);
+    }
+
+    /**
+     * Gets the file suffix (extension). This is an alias for {@link #extName(File)}.
+     *
+     * @param file The file object.
+     * @return The extension string.
+     */
+    public static String getSuffix(final File file) {
+        return extName(file);
+    }
+
+    /**
+     * Gets the file suffix (extension). This is an alias for {@link #extName(String)}.
+     *
+     * @param fileName The file name string.
+     * @return The extension string.
+     */
+    public static String getSuffix(final String fileName) {
+        return extName(fileName);
+    }
+
+    /**
+     * Checks if a file has one of the specified extensions (case-insensitive).
+     *
+     * @param fileName The file name string.
+     * @param extNames The extensions to check against (without the leading dot). Can be multiple.
+     * @return {@code true} if the file's extension matches one of the given extensions (case-insensitive),
+     *         {@code false} otherwise.
+     */
+    public static boolean isType(final String fileName, final String... extNames) {
+        return StringKit.equalsAnyIgnoreCase(extName(fileName), extNames);
     }
 
     /**
@@ -152,141 +287,6 @@ public class FileName {
             }
         }
         return fileName.substring(begin, end);
-    }
-
-    /**
-     * Gets the file extension (suffix), without the leading dot. If the file is a directory, {@code null} is returned.
-     *
-     * @param file The file object.
-     * @return The extension string, or {@code null} if it's a directory or the file is {@code null}.
-     */
-    public static String extName(final File file) {
-        if (null == file) {
-            return null;
-        }
-        if (file.isDirectory()) {
-            return null;
-        }
-        return extName(file.getName());
-    }
-
-    /**
-     * Gets the file extension from a file name, without the leading dot. This method handles special double extensions
-     * and returns an empty string if no extension is found.
-     *
-     * @param fileName The file name string.
-     * @return The extension string, or an empty string if there is no extension, or {@code null} if the file name is
-     *         {@code null}.
-     */
-    public static String extName(final String fileName) {
-        if (fileName == null) {
-            return null;
-        }
-        final int index = fileName.lastIndexOf(Symbol.DOT);
-        if (index == -1) {
-            return Normal.EMPTY;
-        }
-        final int secondToLastIndex = fileName.substring(0, index).lastIndexOf(Symbol.DOT);
-        final String substr = fileName.substring(secondToLastIndex == -1 ? index : secondToLastIndex + 1);
-        if (StringKit.equalsAny(substr, SPECIAL_SUFFIX)) {
-            return substr;
-        }
-
-        final String ext = fileName.substring(index + 1);
-        return StringKit.containsAny(ext, Symbol.C_SLASH, Symbol.C_BACKSLASH) ? Normal.EMPTY : ext;
-    }
-
-    /**
-     * Gets the file suffix (extension). This is an alias for {@link #extName(File)}.
-     *
-     * @param file The file object.
-     * @return The extension string.
-     */
-    public static String getSuffix(final File file) {
-        return extName(file);
-    }
-
-    /**
-     * Gets the file suffix (extension). This is an alias for {@link #extName(String)}.
-     *
-     * @param fileName The file name string.
-     * @return The extension string.
-     */
-    public static String getSuffix(final String fileName) {
-        return extName(fileName);
-    }
-
-    /**
-     * Gets the main part of the file name (prefix before the extension). This is an alias for {@link #mainName(File)}.
-     *
-     * @param file The file object.
-     * @return The main name (prefix) of the file.
-     */
-    public static String getPrefix(final File file) {
-        return mainName(file);
-    }
-
-    /**
-     * Gets the main part of the file name (prefix before the extension). This is an alias for
-     * {@link #mainName(String)}.
-     *
-     * @param fileName The full file name string.
-     * @return The main name (prefix) of the file.
-     */
-    public static String getPrefix(final String fileName) {
-        return mainName(fileName);
-    }
-
-    /**
-     * Adds a temporary suffix to a file name. If the provided suffix is blank, ".temp" is used. The suffix will be
-     * prefixed with a dot if it's not already.
-     *
-     * @param fileName The original file name string.
-     * @param suffix   The temporary suffix to add. If blank, ".temp" is used.
-     * @return The new file name with the temporary suffix appended.
-     */
-    public static String addTempSuffix(final String fileName, String suffix) {
-        if (StringKit.isBlank(suffix)) {
-            suffix = ".temp";
-        } else {
-            suffix = StringKit.addPrefixIfNot(suffix, Symbol.DOT);
-        }
-        return fileName + suffix;
-    }
-
-    /**
-     * Removes invalid characters for a file name on Windows systems. Invalid characters include:
-     * {@code \ / : * ? " < > |}.
-     *
-     * @param fileName The file name string (should not include the path).
-     * @return The cleaned file name string, or the original file name if it's blank.
-     */
-    public static String cleanInvalid(final String fileName) {
-        return StringKit.isBlank(fileName) ? fileName
-                : PatternKit.delAll(Pattern.FILE_NAME_INVALID_PATTERN_WIN, fileName);
-    }
-
-    /**
-     * Checks if a file name contains invalid characters for Windows systems. Invalid characters include:
-     * {@code \ / : * ? " < > |}.
-     *
-     * @param fileName The file name string to check.
-     * @return {@code true} if the file name contains invalid characters, {@code false} otherwise.
-     */
-    public static boolean containsInvalid(final String fileName) {
-        return !StringKit.isBlank(fileName) && PatternKit.contains(Pattern.FILE_NAME_INVALID_PATTERN_WIN, fileName);
-    }
-
-    /**
-     * Checks if a file has one of the specified extensions (case-insensitive).
-     *
-     * @param fileName The file name string.
-     * @param extNames The extensions to check against (without the leading dot). Can be multiple.
-     * @return {@code true} if the file's extension matches one of the given extensions (case-insensitive),
-     *         {@code false} otherwise.
-     */
-    public static boolean isType(final String fileName, final String... extNames) {
-        return StringKit.equalsAnyIgnoreCase(extName(fileName), extNames);
     }
 
     /**

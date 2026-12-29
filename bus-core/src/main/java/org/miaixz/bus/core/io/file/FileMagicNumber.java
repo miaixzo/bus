@@ -1928,6 +1928,15 @@ public enum FileMagicNumber {
     }
 
     /**
+     * Gets the extension.
+     *
+     * @return the extension
+     */
+    public String getExtension() {
+        return extension;
+    }
+
+    /**
      * Gets the corresponding FileMagicNumber based on the given bytes.
      *
      * @param bytes the magic number bytes
@@ -1947,6 +1956,40 @@ public enum FileMagicNumber {
             return fn == UNKNOWN ? ZIP : fn;
         }
         return number;
+    }
+
+    /**
+     * Gets the MIME type.
+     *
+     * @return the MIME type
+     */
+    public String getMimeType() {
+        return mimeType;
+    }
+
+    /**
+     * Checks if matches the bytes.
+     *
+     * @param bytes the bytes
+     * @return true if matches
+     */
+    public abstract boolean match(byte[] bytes);
+
+    /**
+     * Compares a slice of bytes from the buffer with the given slice starting at the offset.
+     *
+     * @param buf         the buffer
+     * @param slice       the slice to compare
+     * @param startOffset the starting offset in the buffer
+     * @return true if matches, false otherwise
+     */
+    private static boolean compareBytes(final byte[] buf, final byte[] slice, final int startOffset) {
+        final int sl = slice.length;
+        if (startOffset + sl > buf.length) {
+            return false;
+        }
+        final byte[] sub = Arrays.copyOfRange(buf, startOffset, startOffset + sl);
+        return Arrays.equals(sub, slice);
     }
 
     /**
@@ -1973,46 +2016,6 @@ public enum FileMagicNumber {
             }
             return -1;
         }
-    }
-
-    /**
-     * Compares a slice of bytes from the buffer with the given slice starting at the offset.
-     *
-     * @param buf         the buffer
-     * @param slice       the slice to compare
-     * @param startOffset the starting offset in the buffer
-     * @return true if matches, false otherwise
-     */
-    private static boolean compareBytes(final byte[] buf, final byte[] slice, final int startOffset) {
-        final int sl = slice.length;
-        if (startOffset + sl > buf.length) {
-            return false;
-        }
-        final byte[] sub = Arrays.copyOfRange(buf, startOffset, startOffset + sl);
-        return Arrays.equals(sub, slice);
-    }
-
-    /**
-     * Matches the Open XML mime type.
-     *
-     * @param bytes  the bytes
-     * @param offset the offset
-     * @return the FileMagicNumber
-     */
-    private static FileMagicNumber matchOpenXmlMime(final byte[] bytes, final int offset) {
-        final byte[] word = new byte[] { 'w', 'o', 'r', 'd', Symbol.C_SLASH };
-        final byte[] ppt = new byte[] { 'p', 'p', 't', Symbol.C_SLASH };
-        final byte[] xl = new byte[] { 'x', 'l', Symbol.C_SLASH };
-        if (FileMagicNumber.compareBytes(bytes, word, offset)) {
-            return FileMagicNumber.DOCX;
-        }
-        if (FileMagicNumber.compareBytes(bytes, ppt, offset)) {
-            return FileMagicNumber.PPTX;
-        }
-        if (FileMagicNumber.compareBytes(bytes, xl, offset)) {
-            return FileMagicNumber.XLSX;
-        }
-        return FileMagicNumber.UNKNOWN;
     }
 
     /**
@@ -2051,6 +2054,29 @@ public enum FileMagicNumber {
     }
 
     /**
+     * Matches the Open XML mime type.
+     *
+     * @param bytes  the bytes
+     * @param offset the offset
+     * @return the FileMagicNumber
+     */
+    private static FileMagicNumber matchOpenXmlMime(final byte[] bytes, final int offset) {
+        final byte[] word = new byte[] { 'w', 'o', 'r', 'd', Symbol.C_SLASH };
+        final byte[] ppt = new byte[] { 'p', 'p', 't', Symbol.C_SLASH };
+        final byte[] xl = new byte[] { 'x', 'l', Symbol.C_SLASH };
+        if (FileMagicNumber.compareBytes(bytes, word, offset)) {
+            return FileMagicNumber.DOCX;
+        }
+        if (FileMagicNumber.compareBytes(bytes, ppt, offset)) {
+            return FileMagicNumber.PPTX;
+        }
+        if (FileMagicNumber.compareBytes(bytes, xl, offset)) {
+            return FileMagicNumber.XLSX;
+        }
+        return FileMagicNumber.UNKNOWN;
+    }
+
+    /**
      * Searches for the document signature.
      *
      * @param bytes    the bytes
@@ -2068,31 +2094,5 @@ public enum FileMagicNumber {
         final int index = FileMagicNumber.indexOf(Arrays.copyOfRange(bytes, start, end), signature);
         return (index == -1) ? -1 : (start + index);
     }
-
-    /**
-     * Gets the MIME type.
-     *
-     * @return the MIME type
-     */
-    public String getMimeType() {
-        return mimeType;
-    }
-
-    /**
-     * Gets the extension.
-     *
-     * @return the extension
-     */
-    public String getExtension() {
-        return extension;
-    }
-
-    /**
-     * Checks if matches the bytes.
-     *
-     * @param bytes the bytes
-     * @return true if matches
-     */
-    public abstract boolean match(byte[] bytes);
 
 }

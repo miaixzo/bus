@@ -95,19 +95,6 @@ public class EnvironmentResolver {
     }
 
     /**
-     * Validates the key.
-     *
-     * @param key lookup key
-     * @return the trimmed, non-empty property key
-     */
-    private static String requireKey(String key) {
-        if (key == null || key.isBlank()) {
-            throw new IllegalArgumentException("Property key must not be blank");
-        }
-        return key;
-    }
-
-    /**
      * Returns the typed binder using this application's property sources and placeholder rules.
      *
      * @return binder for configuration roots selected at runtime
@@ -117,13 +104,31 @@ public class EnvironmentResolver {
     }
 
     /**
-     * Selects the first startup snapshot owning any of the requested configuration roots.
+     * Returns the first active profile, or null when no profile is active.
      *
-     * @param roots configuration prefixes in lookup order
-     * @return binder that preserves literal snapshot values, or {@code null} when no snapshot owns the roots
+     * @return the active profile
      */
-    public Binder isolatedBinder(List<String> roots) {
-        return EnvironmentSnapshotPropertySource.isolatedBinder(sources, roots);
+    public String getActiveProfile() {
+        String[] profiles = getActiveProfiles();
+        return profiles.length == 0 ? null : profiles[0];
+    }
+
+    /**
+     * Returns an isolated copy of the active profiles.
+     *
+     * @return the active profiles
+     */
+    public String[] getActiveProfiles() {
+        return this.profiles.get().clone();
+    }
+
+    /**
+     * Returns the configured Spring application name.
+     *
+     * @return the application name
+     */
+    public String getApplicationName() {
+        return getProperty(APPLICATION_NAME);
     }
 
     /**
@@ -160,31 +165,12 @@ public class EnvironmentResolver {
     }
 
     /**
-     * Returns an isolated copy of the active profiles.
+     * Returns whether a non-production demonstration profile is active.
      *
-     * @return the active profiles
+     * @return whether demo mode
      */
-    public String[] getActiveProfiles() {
-        return this.profiles.get().clone();
-    }
-
-    /**
-     * Returns the first active profile, or null when no profile is active.
-     *
-     * @return the active profile
-     */
-    public String getActiveProfile() {
-        String[] profiles = getActiveProfiles();
-        return profiles.length == 0 ? null : profiles[0];
-    }
-
-    /**
-     * Returns the configured Spring application name.
-     *
-     * @return the application name
-     */
-    public String getApplicationName() {
-        return getProperty(APPLICATION_NAME);
+    public boolean isDemoMode() {
+        return isDevMode() || isTestMode();
     }
 
     /**
@@ -197,12 +183,13 @@ public class EnvironmentResolver {
     }
 
     /**
-     * Returns whether the test profile is active.
+     * Selects the first startup snapshot owning any of the requested configuration roots.
      *
-     * @return whether test mode
+     * @param roots configuration prefixes in lookup order
+     * @return binder that preserves literal snapshot values, or {@code null} when no snapshot owns the roots
      */
-    public boolean isTestMode() {
-        return hasProfile(TEST_PROFILE);
+    public Binder isolatedBinder(List<String> roots) {
+        return EnvironmentSnapshotPropertySource.isolatedBinder(sources, roots);
     }
 
     /**
@@ -215,12 +202,12 @@ public class EnvironmentResolver {
     }
 
     /**
-     * Returns whether a non-production demonstration profile is active.
+     * Returns whether the test profile is active.
      *
-     * @return whether demo mode
+     * @return whether test mode
      */
-    public boolean isDemoMode() {
-        return isDevMode() || isTestMode();
+    public boolean isTestMode() {
+        return hasProfile(TEST_PROFILE);
     }
 
     /**
@@ -245,6 +232,19 @@ public class EnvironmentResolver {
             Objects.requireNonNull(profile, "Active profile name must not be null");
             return expected.equals(StringKit.toLowerCase(profile));
         });
+    }
+
+    /**
+     * Validates the key.
+     *
+     * @param key lookup key
+     * @return the trimmed, non-empty property key
+     */
+    private static String requireKey(String key) {
+        if (key == null || key.isBlank()) {
+            throw new IllegalArgumentException("Property key must not be blank");
+        }
+        return key;
     }
 
 }

@@ -76,6 +76,19 @@ public class InstanceLocator implements Serializable {
     }
 
     /**
+     * Gets the file.
+     *
+     * @return the file.
+     */
+    public File getFile() {
+        try {
+            return new File(new URI(uri));
+        } catch (URISyntaxException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
      * Gets the object.
      *
      * @return the object.
@@ -93,19 +106,6 @@ public class InstanceLocator implements Serializable {
     public InstanceLocator setObject(Object object) {
         this.object = object;
         return this;
-    }
-
-    /**
-     * Gets the file.
-     *
-     * @return the file.
-     */
-    public File getFile() {
-        try {
-            return new File(new URI(uri));
-        } catch (URISyntaxException e) {
-            throw new IllegalStateException(e);
-        }
     }
 
 }

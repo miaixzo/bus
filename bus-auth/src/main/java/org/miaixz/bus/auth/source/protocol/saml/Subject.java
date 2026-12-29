@@ -71,13 +71,6 @@ public record Subject(Optional<Identifier> identifier, List<SubjectConfirmation>
     }
 
     /**
-     * Seals the assertion-schema subject identifier choice.
-     */
-    public interface Identifier {
-
-    }
-
-    /**
      * Wraps a typed {@code NameID} identifier.
      *
      * @param value NameID value
@@ -148,6 +141,13 @@ public record Subject(Optional<Identifier> identifier, List<SubjectConfirmation>
         public byte[] xml() {
             return xml.clone();
         }
+
+    }
+
+    /**
+     * Seals the assertion-schema subject identifier choice.
+     */
+    public interface Identifier {
 
     }
 

@@ -375,20 +375,6 @@ public interface Dispatcher {
     boolean available(Roster.Reference reference);
 
     /**
-     * Returns the capabilities exposed by a Source in the current runtime container.
-     * <p>
-     * The manifest allows management or route-assembly code to determine whether the selected Source exposes token,
-     * discovery, UserInfo, logout, Realm snapshot, or another operation. It contains capability declarations, not
-     * public URLs or mutable route state. Request-time routing should still use a fixed project allow-list rather than
-     * accepting a capability key directly from an untrusted request.
-     * </p>
-     *
-     * @param reference Source reference
-     * @return immutable manifest, or empty when the Source is unavailable
-     */
-    Optional<Capability.Manifest> manifest(Roster.Reference reference);
-
-    /**
      * Executes one capability declared by the referenced Source.
      * <p>
      * Request and success types are defined by the selected capability. OAuth and OIDC server endpoints use Fabric
@@ -420,5 +406,19 @@ public interface Dispatcher {
             Q request,
             Context context,
             Timeout timeout);
+
+    /**
+     * Returns the capabilities exposed by a Source in the current runtime container.
+     * <p>
+     * The manifest allows management or route-assembly code to determine whether the selected Source exposes token,
+     * discovery, UserInfo, logout, Realm snapshot, or another operation. It contains capability declarations, not
+     * public URLs or mutable route state. Request-time routing should still use a fixed project allow-list rather than
+     * accepting a capability key directly from an untrusted request.
+     * </p>
+     *
+     * @param reference Source reference
+     * @return immutable manifest, or empty when the Source is unavailable
+     */
+    Optional<Capability.Manifest> manifest(Roster.Reference reference);
 
 }

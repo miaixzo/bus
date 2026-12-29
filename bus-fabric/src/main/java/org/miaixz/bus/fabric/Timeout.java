@@ -78,6 +78,54 @@ public record Timeout(Duration connect, Duration read, Duration write, Duration 
     }
 
     /**
+     * Creates a time policy builder initialized to {@link #defaults()} values.
+     *
+     * @return time policy builder
+     */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /**
+     * Returns the logical operation timeout.
+     * <p>
+     * Covers a complete logical protocol Call rather than one read or write stage. Zero means no Call deadline is
+     * installed.
+     *
+     * @return logical operation timeout
+     */
+    @Override
+    public Duration call() {
+        return call;
+    }
+
+    /**
+     * Returns the graceful-close deadline.
+     * <p>
+     * Used by TLS close_notify, the WebSocket Close handshake, and bounded Socket/WebSocket server or session shutdown.
+     * Unlike the other components, close is always positive.
+     *
+     * @return positive close deadline
+     */
+    @Override
+    public Duration close() {
+        return close;
+    }
+
+    /**
+     * Returns the connection establishment timeout.
+     * <p>
+     * Used by TCP establishment, TLS handshake, and HTTP-family connection or upgrade establishment for HTTP,
+     * WebSocket, SSE, and STOMP. Zero means no connection deadline is installed.
+     *
+     * @return connection establishment timeout
+     */
+    @Override
+    public Duration connect() {
+        return connect;
+    }
+
+    /**
      * Returns the default time policy.
      *
      * @return default time policy
@@ -116,12 +164,39 @@ public record Timeout(Duration connect, Duration read, Duration write, Duration 
     }
 
     /**
-     * Creates a time policy builder initialized to {@link #defaults()} values.
+     * Returns the WebSocket and Socket keep-alive interval.
+     * <p>
+     * Zero disables protocol keep-alive scheduling. It is separate from SSE retry and STOMP heartbeat negotiation.
      *
-     * @return time policy builder
+     * @return WebSocket ping interval
      */
-    public static Builder builder() {
-        return new Builder();
+    @Override
+    public Duration ping() {
+        return ping;
+    }
+
+    /**
+     * Returns the protocol read timeout.
+     * <p>
+     * Used by HTTP, Socket, WebSocket, SSE, STOMP, and TLS reads. Zero means no read deadline is installed.
+     *
+     * @return read timeout
+     */
+    @Override
+    public Duration read() {
+        return read;
+    }
+
+    /**
+     * Returns the protocol write timeout.
+     * <p>
+     * Used by HTTP, Socket, WebSocket, SSE, STOMP, and TLS writes. Zero means no write deadline is installed.
+     *
+     * @return write timeout
+     */
+    @Override
+    public Duration write() {
+        return write;
     }
 
     /**
@@ -150,81 +225,6 @@ public record Timeout(Duration connect, Duration read, Duration write, Duration 
             throw new ValidateException("Close timeout must be positive");
         }
         return checked;
-    }
-
-    /**
-     * Returns the connection establishment timeout.
-     * <p>
-     * Used by TCP establishment, TLS handshake, and HTTP-family connection or upgrade establishment for HTTP,
-     * WebSocket, SSE, and STOMP. Zero means no connection deadline is installed.
-     *
-     * @return connection establishment timeout
-     */
-    @Override
-    public Duration connect() {
-        return connect;
-    }
-
-    /**
-     * Returns the protocol read timeout.
-     * <p>
-     * Used by HTTP, Socket, WebSocket, SSE, STOMP, and TLS reads. Zero means no read deadline is installed.
-     *
-     * @return read timeout
-     */
-    @Override
-    public Duration read() {
-        return read;
-    }
-
-    /**
-     * Returns the protocol write timeout.
-     * <p>
-     * Used by HTTP, Socket, WebSocket, SSE, STOMP, and TLS writes. Zero means no write deadline is installed.
-     *
-     * @return write timeout
-     */
-    @Override
-    public Duration write() {
-        return write;
-    }
-
-    /**
-     * Returns the logical operation timeout.
-     * <p>
-     * Covers a complete logical protocol Call rather than one read or write stage. Zero means no Call deadline is
-     * installed.
-     *
-     * @return logical operation timeout
-     */
-    @Override
-    public Duration call() {
-        return call;
-    }
-
-    /**
-     * Returns the WebSocket and Socket keep-alive interval.
-     * <p>
-     * Zero disables protocol keep-alive scheduling. It is separate from SSE retry and STOMP heartbeat negotiation.
-     *
-     * @return WebSocket ping interval
-     */
-    @Override
-    public Duration ping() {
-        return ping;
-    }
-
-    /**
-     * Returns the graceful-close deadline.
-     * <p>
-     * Used by TLS close_notify, the WebSocket Close handshake, and bounded Socket/WebSocket server or session shutdown.
-     * Unlike the other components, close is always positive.
-     *
-     * @return positive close deadline
-     */
-    @Override
-    public Duration close() {
-        return close;
     }
 
     /**
@@ -270,6 +270,44 @@ public record Timeout(Duration connect, Duration read, Duration write, Duration 
         }
 
         /**
+         * Builds an immutable time policy.
+         *
+         * @return time policy
+         */
+        public Timeout build() {
+            return new Timeout(connect, read, write, call, ping, close);
+        }
+
+        /**
+         * Sets the logical operation timeout.
+         * <p>
+         * Covers a complete protocol Call rather than an individual read or write. Zero disables the deadline.
+         *
+         * @param timeout logical operation timeout
+         * @return this builder
+         */
+        public Builder call(final Duration timeout) {
+            final Duration validated = validate(timeout, "Call timeout");
+            call = validated;
+            return this;
+        }
+
+        /**
+         * Sets the mandatory graceful-close deadline.
+         * <p>
+         * Applies to TLS close_notify, the WebSocket Close handshake, and bounded Socket/WebSocket server or session
+         * shutdown. Zero is rejected.
+         *
+         * @param timeout positive close deadline
+         * @return this builder
+         */
+        public Builder close(final Duration timeout) {
+            final Duration validated = validateClose(timeout);
+            close = validated;
+            return this;
+        }
+
+        /**
          * Sets the connection establishment timeout.
          * <p>
          * Applies to TCP establishment, TLS handshake, and HTTP-family establishment for HTTP, WebSocket, SSE, and
@@ -281,6 +319,20 @@ public record Timeout(Duration connect, Duration read, Duration write, Duration 
         public Builder connect(final Duration timeout) {
             final Duration validated = validate(timeout, "Connect timeout");
             connect = validated;
+            return this;
+        }
+
+        /**
+         * Sets the WebSocket and Socket keep-alive interval.
+         * <p>
+         * Zero disables keep-alive scheduling. This does not configure SSE retry or STOMP heartbeat negotiation.
+         *
+         * @param interval WebSocket ping interval
+         * @return this builder
+         */
+        public Builder ping(final Duration interval) {
+            final Duration validated = validate(interval, "Ping interval");
+            ping = validated;
             return this;
         }
 
@@ -310,58 +362,6 @@ public record Timeout(Duration connect, Duration read, Duration write, Duration 
             final Duration validated = validate(timeout, "Write timeout");
             write = validated;
             return this;
-        }
-
-        /**
-         * Sets the logical operation timeout.
-         * <p>
-         * Covers a complete protocol Call rather than an individual read or write. Zero disables the deadline.
-         *
-         * @param timeout logical operation timeout
-         * @return this builder
-         */
-        public Builder call(final Duration timeout) {
-            final Duration validated = validate(timeout, "Call timeout");
-            call = validated;
-            return this;
-        }
-
-        /**
-         * Sets the WebSocket and Socket keep-alive interval.
-         * <p>
-         * Zero disables keep-alive scheduling. This does not configure SSE retry or STOMP heartbeat negotiation.
-         *
-         * @param interval WebSocket ping interval
-         * @return this builder
-         */
-        public Builder ping(final Duration interval) {
-            final Duration validated = validate(interval, "Ping interval");
-            ping = validated;
-            return this;
-        }
-
-        /**
-         * Sets the mandatory graceful-close deadline.
-         * <p>
-         * Applies to TLS close_notify, the WebSocket Close handshake, and bounded Socket/WebSocket server or session
-         * shutdown. Zero is rejected.
-         *
-         * @param timeout positive close deadline
-         * @return this builder
-         */
-        public Builder close(final Duration timeout) {
-            final Duration validated = validateClose(timeout);
-            close = validated;
-            return this;
-        }
-
-        /**
-         * Builds an immutable time policy.
-         *
-         * @return time policy
-         */
-        public Timeout build() {
-            return new Timeout(connect, read, write, call, ping, close);
         }
 
     }

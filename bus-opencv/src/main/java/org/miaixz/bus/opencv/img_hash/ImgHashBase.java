@@ -53,17 +53,6 @@ public class ImgHashBase extends Algorithm {
     }
 
     /**
-     * Computes the input image hash into the supplied output matrix.
-     *
-     * @param inputArr  input image whose hash is computed
-     * @param outputArr hash of the image
-     * @throws NullPointerException if inputArr, outputArr is null
-     */
-    public void compute(Mat inputArr, Mat outputArr) {
-        compute_0(nativeObj, inputArr.nativeObj, outputArr.nativeObj);
-    }
-
-    /**
      * Compares two hashes using the concrete algorithm's metric.
      *
      * @param hashOne first encoded image hash
@@ -76,14 +65,15 @@ public class ImgHashBase extends Algorithm {
     }
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.img_hash.ImgHashBase#compute(Mat,Mat)}.
+     * Computes the input image hash into the supplied output matrix.
      *
-     * @param nativeObj           native binding handle of this {@code ImgHashBase} instance
-     * @param inputArr_nativeObj  native matrix or object handle for {@code inputArr}; input image want to compute hash
-     *                            value
-     * @param outputArr_nativeObj native matrix or object handle for {@code outputArr}; hash of the image
+     * @param inputArr  input image whose hash is computed
+     * @param outputArr hash of the image
+     * @throws NullPointerException if inputArr, outputArr is null
      */
-    private static native void compute_0(long nativeObj, long inputArr_nativeObj, long outputArr_nativeObj);
+    public void compute(Mat inputArr, Mat outputArr) {
+        compute_0(nativeObj, inputArr.nativeObj, outputArr.nativeObj);
+    }
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.img_hash.ImgHashBase#compare(Mat,Mat)}.
@@ -94,6 +84,16 @@ public class ImgHashBase extends Algorithm {
      * @return algorithm-specific comparison score; its interpretation depends on the concrete hash algorithm
      */
     private static native double compare_0(long nativeObj, long hashOne_nativeObj, long hashTwo_nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.img_hash.ImgHashBase#compute(Mat,Mat)}.
+     *
+     * @param nativeObj           native binding handle of this {@code ImgHashBase} instance
+     * @param inputArr_nativeObj  native matrix or object handle for {@code inputArr}; input image want to compute hash
+     *                            value
+     * @param outputArr_nativeObj native matrix or object handle for {@code outputArr}; hash of the image
+     */
+    private static native void compute_0(long nativeObj, long inputArr_nativeObj, long outputArr_nativeObj);
 
     /**
      * Deletes the native {@code ImgHashBase} binding handle. This compatibility declaration is retained in addition to

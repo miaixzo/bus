@@ -158,21 +158,6 @@ public class FileTailer implements Serializable {
     }
 
     /**
-     * Checks the validity of the provided file.
-     *
-     * @param file The file to check. Must not be {@code null}.
-     * @throws InternalException if the file does not exist or is not a regular file.
-     */
-    private static void checkFile(final File file) {
-        if (!file.exists()) {
-            throw new InternalException("File [{}] not exist !", file.getAbsolutePath());
-        }
-        if (!file.isFile()) {
-            throw new InternalException("Path [{}] is not a file !", file.getAbsolutePath());
-        }
-    }
-
-    /**
      * Sets whether the tailer should stop and throw an exception if the monitored file is removed.
      *
      * @param stopOnRemove {@code true} to stop and throw an exception on file removal; {@code false} otherwise.
@@ -261,6 +246,21 @@ public class FileTailer implements Serializable {
         } finally {
             IoKit.closeQuietly(this.randomAccessFile);
             IoKit.closeQuietly(this.fileWatchMonitor);
+        }
+    }
+
+    /**
+     * Checks the validity of the provided file.
+     *
+     * @param file The file to check. Must not be {@code null}.
+     * @throws InternalException if the file does not exist or is not a regular file.
+     */
+    private static void checkFile(final File file) {
+        if (!file.exists()) {
+            throw new InternalException("File [{}] not exist !", file.getAbsolutePath());
+        }
+        if (!file.isFile()) {
+            throw new InternalException("Path [{}] is not a file !", file.getAbsolutePath());
         }
     }
 

@@ -110,6 +110,133 @@ public class ComparatorChain<E> implements Chain<Comparator<E>, ComparatorChain<
     }
 
     /**
+     * Addchain method.
+     *
+     * @param element comparator or replacer to append to the chain
+     * @return the ComparatorChain&lt;E&gt; value
+     */
+    @Override
+    public ComparatorChain<E> addChain(final Comparator<E> element) {
+        return this.addComparator(element);
+    }
+
+    /**
+     * Performs the comparison by iterating through the chain. If a comparison results in equality, the chain proceeds
+     * to the next comparator; otherwise, the result is returned immediately.
+     *
+     * @param o1 the first object to be compared.
+     * @param o2 the second object to be compared.
+     * @return a negative integer, zero, or a positive integer as the first argument is less than, equal to, or greater
+     *         than the second.
+     * @throws UnsupportedOperationException if the comparator chain is empty.
+     */
+    @Override
+    public int compare(final E o1, final E o2) throws UnsupportedOperationException {
+        if (!lock) {
+            checkChainIntegrity();
+            lock = true;
+        }
+
+        final Iterator<Comparator<E>> comparators = chain.iterator();
+        for (int comparatorIndex = 0; comparators.hasNext(); ++comparatorIndex) {
+            final Comparator<? super E> comparator = comparators.next();
+            int retval = comparator.compare(o1, o2);
+            if (retval != 0) {
+                if (orderingBits.get(comparatorIndex)) {
+                    retval = (retval > 0) ? -1 : 1;
+                }
+                return retval;
+            }
+        }
+
+        return 0;
+    }
+
+    /**
+     * Checks if this object equals another object.
+     *
+     * @param object the object to compare with
+     * @return true if the objects are equal, false otherwise
+     */
+    @Override
+    public boolean equals(final Object object) {
+        if (this == object) {
+            return true;
+        }
+        if (null == object) {
+            return false;
+        }
+        if (object.getClass().equals(this.getClass())) {
+            final ComparatorChain<?> otherChain = (ComparatorChain<?>) object;
+            return Objects.equals(this.orderingBits, otherChain.orderingBits) && this.chain.equals(otherChain.chain);
+        }
+        return false;
+    }
+
+    /**
+     * Returns the hash code value for this object.
+     *
+     * @return the hash code value
+     */
+    @Override
+    public int hashCode() {
+        int hash = 0;
+        if (null != chain) {
+            hash ^= chain.hashCode();
+        }
+        if (null != orderingBits) {
+            hash ^= orderingBits.hashCode();
+        }
+        return hash;
+    }
+
+    /**
+     * Returns an iterator over elements of type T.
+     *
+     * @return an Iterator
+     */
+    @Override
+    public Iterator<Comparator<E>> iterator() {
+        return this.chain.iterator();
+    }
+
+    /**
+     * Adds a comparator to the end of the chain in forward order.
+     *
+     * @param comparator the {@link Comparator} to add.
+     * @return this {@code ComparatorChain}.
+     */
+    public ComparatorChain<E> addComparator(final Comparator<E> comparator) {
+        return addComparator(comparator, false);
+    }
+
+    /**
+     * Adds a comparator to the end of the chain with a specified order.
+     *
+     * @param comparator the {@link Comparator} to add.
+     * @param reverse    if {@code true}, the comparator is reversed.
+     * @return this {@code ComparatorChain}.
+     */
+    public ComparatorChain<E> addComparator(final Comparator<E> comparator, final boolean reverse) {
+        checkLocked();
+
+        chain.add(comparator);
+        if (reverse) {
+            orderingBits.set(chain.size() - 1);
+        }
+        return this;
+    }
+
+    /**
+     * Checks if the chain is locked. The chain becomes locked after the first comparison.
+     *
+     * @return {@code true} if the chain is locked and cannot be modified; {@code false} otherwise.
+     */
+    public boolean isLocked() {
+        return lock;
+    }
+
+    /**
      * Creates a new {@code ComparatorChain} with a single comparator.
      *
      * @param <E>        the type of objects to be compared.
@@ -165,33 +292,6 @@ public class ComparatorChain<E> implements Chain<Comparator<E>, ComparatorChain<
      */
     public static <E> ComparatorChain<E> of(final List<Comparator<E>> comparators, final BitSet bits) {
         return new ComparatorChain<>(comparators, bits);
-    }
-
-    /**
-     * Adds a comparator to the end of the chain in forward order.
-     *
-     * @param comparator the {@link Comparator} to add.
-     * @return this {@code ComparatorChain}.
-     */
-    public ComparatorChain<E> addComparator(final Comparator<E> comparator) {
-        return addComparator(comparator, false);
-    }
-
-    /**
-     * Adds a comparator to the end of the chain with a specified order.
-     *
-     * @param comparator the {@link Comparator} to add.
-     * @param reverse    if {@code true}, the comparator is reversed.
-     * @return this {@code ComparatorChain}.
-     */
-    public ComparatorChain<E> addComparator(final Comparator<E> comparator, final boolean reverse) {
-        checkLocked();
-
-        chain.add(comparator);
-        if (reverse) {
-            orderingBits.set(chain.size() - 1);
-        }
-        return this;
     }
 
     /**
@@ -263,103 +363,14 @@ public class ComparatorChain<E> implements Chain<Comparator<E>, ComparatorChain<
     }
 
     /**
-     * Checks if the chain is locked. The chain becomes locked after the first comparison.
+     * Throws an exception if the chain is empty.
      *
-     * @return {@code true} if the chain is locked and cannot be modified; {@code false} otherwise.
+     * @throws UnsupportedOperationException if the chain is empty.
      */
-    public boolean isLocked() {
-        return lock;
-    }
-
-    /**
-     * Returns an iterator over elements of type T.
-     *
-     * @return an Iterator
-     */
-    @Override
-    public Iterator<Comparator<E>> iterator() {
-        return this.chain.iterator();
-    }
-
-    /**
-     * Addchain method.
-     *
-     * @param element comparator or replacer to append to the chain
-     * @return the ComparatorChain&lt;E&gt; value
-     */
-    @Override
-    public ComparatorChain<E> addChain(final Comparator<E> element) {
-        return this.addComparator(element);
-    }
-
-    /**
-     * Performs the comparison by iterating through the chain. If a comparison results in equality, the chain proceeds
-     * to the next comparator; otherwise, the result is returned immediately.
-     *
-     * @param o1 the first object to be compared.
-     * @param o2 the second object to be compared.
-     * @return a negative integer, zero, or a positive integer as the first argument is less than, equal to, or greater
-     *         than the second.
-     * @throws UnsupportedOperationException if the comparator chain is empty.
-     */
-    @Override
-    public int compare(final E o1, final E o2) throws UnsupportedOperationException {
-        if (!lock) {
-            checkChainIntegrity();
-            lock = true;
+    private void checkChainIntegrity() {
+        if (chain.isEmpty()) {
+            throw new UnsupportedOperationException("ComparatorChains must contain at least one Comparator");
         }
-
-        final Iterator<Comparator<E>> comparators = chain.iterator();
-        for (int comparatorIndex = 0; comparators.hasNext(); ++comparatorIndex) {
-            final Comparator<? super E> comparator = comparators.next();
-            int retval = comparator.compare(o1, o2);
-            if (retval != 0) {
-                if (orderingBits.get(comparatorIndex)) {
-                    retval = (retval > 0) ? -1 : 1;
-                }
-                return retval;
-            }
-        }
-
-        return 0;
-    }
-
-    /**
-     * Returns the hash code value for this object.
-     *
-     * @return the hash code value
-     */
-    @Override
-    public int hashCode() {
-        int hash = 0;
-        if (null != chain) {
-            hash ^= chain.hashCode();
-        }
-        if (null != orderingBits) {
-            hash ^= orderingBits.hashCode();
-        }
-        return hash;
-    }
-
-    /**
-     * Checks if this object equals another object.
-     *
-     * @param object the object to compare with
-     * @return true if the objects are equal, false otherwise
-     */
-    @Override
-    public boolean equals(final Object object) {
-        if (this == object) {
-            return true;
-        }
-        if (null == object) {
-            return false;
-        }
-        if (object.getClass().equals(this.getClass())) {
-            final ComparatorChain<?> otherChain = (ComparatorChain<?>) object;
-            return Objects.equals(this.orderingBits, otherChain.orderingBits) && this.chain.equals(otherChain.chain);
-        }
-        return false;
     }
 
     /**
@@ -371,17 +382,6 @@ public class ComparatorChain<E> implements Chain<Comparator<E>, ComparatorChain<
         if (lock) {
             throw new UnsupportedOperationException(
                     "Comparator ordering cannot be changed after the first comparison is performed");
-        }
-    }
-
-    /**
-     * Throws an exception if the chain is empty.
-     *
-     * @throws UnsupportedOperationException if the chain is empty.
-     */
-    private void checkChainIntegrity() {
-        if (chain.isEmpty()) {
-            throw new UnsupportedOperationException("ComparatorChains must contain at least one Comparator");
         }
     }
 

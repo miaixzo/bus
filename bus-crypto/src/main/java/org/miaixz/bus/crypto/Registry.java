@@ -58,6 +58,16 @@ public class Registry {
     }
 
     /**
+     * Checks if a cryptographic service provider with the specified name is registered.
+     *
+     * @param name The name of the algorithm or component to check.
+     * @return {@code true} if a provider with the given name is registered, {@code false} otherwise.
+     */
+    public static boolean contains(String name) {
+        return name != null && !name.isBlank() && ALGORITHM_CACHE.containsKey(name);
+    }
+
+    /**
      * Registers a cryptographic service provider under the stable algorithm name returned by {@link Provider#type()}.
      *
      * @param provider The {@link Provider} instance to register.
@@ -116,16 +126,6 @@ public class Registry {
                 name,
                 provider.getClass().getSimpleName());
         return provider;
-    }
-
-    /**
-     * Checks if a cryptographic service provider with the specified name is registered.
-     *
-     * @param name The name of the algorithm or component to check.
-     * @return {@code true} if a provider with the given name is registered, {@code false} otherwise.
-     */
-    public static boolean contains(String name) {
-        return name != null && !name.isBlank() && ALGORITHM_CACHE.containsKey(name);
     }
 
 }

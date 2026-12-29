@@ -106,11 +106,22 @@ public interface GpuStats extends AutoCloseable {
     void close();
 
     /**
-     * Returns {@code true} if {@link #close()} has been called on this session. Does not throw.
+     * Returns the current GPU core clock speed.
      *
-     * @return true if this session is closed
+     * @return core clock in MHz, or -1 if unavailable
+     * @throws IllegalStateException if the session has been closed; obtain a new session via
+     *                               {@link GraphicsCard#createStatsSession()}
      */
-    boolean isClosed();
+    long getCoreClockMhz();
+
+    /**
+     * Returns the GPU fan speed as a percentage of maximum.
+     *
+     * @return fan speed in the range 0.0 to 100.0, or -1 if unavailable
+     * @throws IllegalStateException if the session has been closed; obtain a new session via
+     *                               {@link GraphicsCard#createStatsSession()}
+     */
+    double getFanSpeedPercent();
 
     /**
      * Returns a snapshot of cumulative GPU active and idle ticks in opaque, platform-native units. The counters are
@@ -160,31 +171,13 @@ public interface GpuStats extends AutoCloseable {
     double getGpuUsage();
 
     /**
-     * Returns the amount of dedicated VRAM currently in use.
+     * Returns the current GPU memory clock speed.
      *
-     * @return bytes of VRAM in use, or -1 if unavailable
+     * @return memory clock in MHz, or -1 if unavailable
      * @throws IllegalStateException if the session has been closed; obtain a new session via
      *                               {@link GraphicsCard#createStatsSession()}
      */
-    long getVramUsed();
-
-    /**
-     * Returns the amount of shared system memory currently used by this GPU.
-     *
-     * @return bytes of shared memory in use, or -1 if unavailable
-     * @throws IllegalStateException if the session has been closed; obtain a new session via
-     *                               {@link GraphicsCard#createStatsSession()}
-     */
-    long getSharedMemoryUsed();
-
-    /**
-     * Returns the GPU temperature.
-     *
-     * @return temperature in degrees Celsius, or -1 if unavailable
-     * @throws IllegalStateException if the session has been closed; obtain a new session via
-     *                               {@link GraphicsCard#createStatsSession()}
-     */
-    double getTemperature();
+    long getMemoryClockMhz();
 
     /**
      * Returns the GPU power consumption. On backends that derive power from an energy counter (e.g. macOS Apple Silicon
@@ -209,30 +202,37 @@ public interface GpuStats extends AutoCloseable {
     double getPowerDraw();
 
     /**
-     * Returns the current GPU core clock speed.
+     * Returns the amount of shared system memory currently used by this GPU.
      *
-     * @return core clock in MHz, or -1 if unavailable
+     * @return bytes of shared memory in use, or -1 if unavailable
      * @throws IllegalStateException if the session has been closed; obtain a new session via
      *                               {@link GraphicsCard#createStatsSession()}
      */
-    long getCoreClockMhz();
+    long getSharedMemoryUsed();
 
     /**
-     * Returns the current GPU memory clock speed.
+     * Returns the GPU temperature.
      *
-     * @return memory clock in MHz, or -1 if unavailable
+     * @return temperature in degrees Celsius, or -1 if unavailable
      * @throws IllegalStateException if the session has been closed; obtain a new session via
      *                               {@link GraphicsCard#createStatsSession()}
      */
-    long getMemoryClockMhz();
+    double getTemperature();
 
     /**
-     * Returns the GPU fan speed as a percentage of maximum.
+     * Returns the amount of dedicated VRAM currently in use.
      *
-     * @return fan speed in the range 0.0 to 100.0, or -1 if unavailable
+     * @return bytes of VRAM in use, or -1 if unavailable
      * @throws IllegalStateException if the session has been closed; obtain a new session via
      *                               {@link GraphicsCard#createStatsSession()}
      */
-    double getFanSpeedPercent();
+    long getVramUsed();
+
+    /**
+     * Returns {@code true} if {@link #close()} has been called on this session. Does not throw.
+     *
+     * @return true if this session is closed
+     */
+    boolean isClosed();
 
 }

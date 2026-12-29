@@ -91,15 +91,6 @@ public class IniSetting extends ArrayList<IniElement> {
     }
 
     /**
-     * Gets the system-dependent newline character sequence.
-     *
-     * @return The newline string.
-     */
-    private String getNewLineSplit() {
-        return System.getProperty(Keys.LINE_SEPARATOR, Symbol.LF);
-    }
-
-    /**
      * Converts the INI data into a {@link Props} object. The keys in the resulting properties will be a combination of
      * the section name and the property key, joined by the specified delimiter.
      * <p>
@@ -270,6 +261,15 @@ public class IniSetting extends ArrayList<IniElement> {
      */
     public void write(Path path, boolean withComment) throws IOException {
         write(path, Charset.UTF_8, withComment);
+    }
+
+    /**
+     * Gets the system-dependent newline character sequence.
+     *
+     * @return The newline string.
+     */
+    private String getNewLineSplit() {
+        return System.getProperty(Keys.LINE_SEPARATOR, Symbol.LF);
     }
 
 }

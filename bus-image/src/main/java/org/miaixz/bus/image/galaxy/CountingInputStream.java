@@ -51,12 +51,14 @@ public class CountingInputStream extends FilterInputStream {
     }
 
     /**
-     * Gets the count.
+     * Executes the mark operation.
      *
-     * @return the count.
+     * @param readlimit the readlimit.
      */
-    public long getCount() {
-        return count;
+    @Override
+    public synchronized void mark(int readlimit) {
+        in.mark(readlimit);
+        mark = count;
     }
 
     /**
@@ -85,6 +87,17 @@ public class CountingInputStream extends FilterInputStream {
     }
 
     /**
+     * Executes the reset operation.
+     *
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public synchronized void reset() throws IOException {
+        in.reset();
+        count = mark;
+    }
+
+    /**
      * Executes the skip operation.
      *
      * @param n the n.
@@ -97,37 +110,12 @@ public class CountingInputStream extends FilterInputStream {
     }
 
     /**
-     * Executes the mark operation.
+     * Gets the count.
      *
-     * @param readlimit the readlimit.
+     * @return the count.
      */
-    @Override
-    public synchronized void mark(int readlimit) {
-        in.mark(readlimit);
-        mark = count;
-    }
-
-    /**
-     * Executes the reset operation.
-     *
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public synchronized void reset() throws IOException {
-        in.reset();
-        count = mark;
-    }
-
-    /**
-     * Executes the inc count operation.
-     *
-     * @param read the read.
-     * @return the operation result.
-     */
-    private int incCount(int read) {
-        if (read >= 0)
-            count++;
-        return read;
+    public long getCount() {
+        return count;
     }
 
     /**
@@ -152,6 +140,18 @@ public class CountingInputStream extends FilterInputStream {
         if (skip > 0)
             count += skip;
         return skip;
+    }
+
+    /**
+     * Executes the inc count operation.
+     *
+     * @param read the read.
+     * @return the operation result.
+     */
+    private int incCount(int read) {
+        if (read >= 0)
+            count++;
+        return read;
     }
 
 }

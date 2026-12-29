@@ -68,6 +68,23 @@ public class ElasticConfiguration {
     }
 
     /**
+     * Creates the modern {@link ElasticsearchClient} bean on top of the configured transport.
+     *
+     * @param transport the Elasticsearch transport
+     * @return a new {@link ElasticsearchClient} instance
+     */
+    @Bean
+    @ConditionalOnMissingBean(ElasticsearchClient.class)
+    public ElasticsearchClient elasticsearchClient(ElasticsearchTransport transport) {
+        try {
+            return new ElasticsearchClient(transport);
+        } catch (RuntimeException | Error exception) {
+            closeQuietly(transport);
+            throw exception;
+        }
+    }
+
+    /**
      * Creates the Elasticsearch transport backed by Fabric.
      * <p>
      * The transport owns the Fabric context, the connection pool and the asynchronous executor. It is closed by the
@@ -91,23 +108,6 @@ public class ElasticConfiguration {
         }
         return new FabricTransport(new FabricHttpTransportClient(this.properties, tlsPolicies.getIfAvailable()), null,
                 new Jackson3JsonpMapper());
-    }
-
-    /**
-     * Creates the modern {@link ElasticsearchClient} bean on top of the configured transport.
-     *
-     * @param transport the Elasticsearch transport
-     * @return a new {@link ElasticsearchClient} instance
-     */
-    @Bean
-    @ConditionalOnMissingBean(ElasticsearchClient.class)
-    public ElasticsearchClient elasticsearchClient(ElasticsearchTransport transport) {
-        try {
-            return new ElasticsearchClient(transport);
-        } catch (RuntimeException | Error exception) {
-            closeQuietly(transport);
-            throw exception;
-        }
     }
 
     /**

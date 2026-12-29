@@ -224,6 +224,16 @@ public class Decompressor {
     }
 
     /**
+     * Creates the image input stream.
+     *
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    public FileImageInputStream createImageInputStream() throws IOException {
+        return new FileImageInputStream(file);
+    }
+
+    /**
      * Executes the decompress operation.
      *
      * @param dataset the dataset.
@@ -232,6 +242,200 @@ public class Decompressor {
      */
     public static boolean decompress(Attributes dataset, String tsuid) {
         return new Decompressor(dataset, tsuid).decompress();
+    }
+
+    /**
+     * Executes the decompress operation.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean decompress() {
+        if (decompressor == null)
+            return false;
+
+        if (tstype == TransferSyntaxType.RLE)
+            bi = createBufferedImage(bitsStored, true, signed);
+
+        dataset.setValue(Tag.PixelData, VR.OW, new Value() {
+
+            /**
+             * Calculates the number of bytes required to encode this value.
+             *
+             * @param encOpts    the encoding options
+             * @param explicitVR whether the value representation is explicit
+             * @param vr         the value representation
+             * @return the calculated length in bytes
+             */
+            @Override
+            public int calcLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
+                return getEncodedLength(encOpts, explicitVR, vr);
+            }
+
+            /**
+             * Returns the number of bytes required to encode this value.
+             *
+             * @param encOpts    the encoding options
+             * @param explicitVR whether the value representation is explicit
+             * @param vr         the value representation
+             * @return the encoded length in bytes
+             */
+            @Override
+            public int getEncodedLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
+                return (length + 1) & ~1;
+            }
+
+            /**
+             * Returns whether this value has no content.
+             *
+             * @return {@code true} if the value has no content
+             */
+            @Override
+            public boolean isEmpty() {
+                return false;
+            }
+
+            /**
+             * Returns the encoded form of this value.
+             *
+             * @param vr        the value representation
+             * @param bigEndian whether the bytes are big-endian
+             * @return the encoded bytes
+             * @throws IOException if an I/O error occurs
+             */
+            @Override
+            public byte[] toBytes(VR vr, boolean bigEndian) throws IOException {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                Decompressor.this.writeTo(out);
+                return out.toByteArray();
+            }
+
+            /**
+             * Writes this value to the output stream.
+             *
+             * @param out the output stream
+             * @param vr  the value representation
+             * @throws IOException if an I/O error occurs
+             */
+            @Override
+            public void writeTo(ImageOutputStream out, VR vr) throws IOException {
+                Decompressor.this.writeTo(out);
+            }
+
+        });
+        if (samples > 1) {
+            dataset.setString(Tag.PhotometricInterpretation, VR.CS, pmiAfterDecompression.toString());
+
+            dataset.setInt(Tag.PlanarConfiguration, VR.US, tstype.getPlanarConfiguration());
+        }
+        return true;
+    }
+
+    /**
+     * Executes the dispose operation.
+     */
+    public void dispose() {
+        if (decompressor != null)
+            decompressor.dispose();
+
+        decompressor = null;
+    }
+
+    /**
+     * Writes the frame to.
+     *
+     * @param iis        the iis.
+     * @param frameIndex the frame index.
+     * @param out        the out.
+     * @throws IOException if the operation cannot be completed.
+     */
+    public void writeFrameTo(ImageInputStream iis, int frameIndex, OutputStream out) throws IOException {
+        writeTo(decompressFrame(iis, frameIndex).getRaster(), out);
+    }
+
+    /**
+     * Writes the to.
+     *
+     * @param out the out.
+     * @throws IOException if the operation cannot be completed.
+     */
+    public void writeTo(OutputStream out) throws IOException {
+        ImageInputStream iis = createImageInputStream();
+        try {
+            for (int i = 0; i < frames; ++i)
+                writeFrameTo(iis, i, out);
+            if ((length & 1) != 0)
+                out.write(0);
+        } finally {
+            try {
+                iis.close();
+            } catch (IOException ignore) {
+            }
+            decompressor.dispose();
+        }
+    }
+
+    /**
+     * Creates the buffered image.
+     *
+     * @param bitsStored the bits stored.
+     * @param banded     the banded.
+     * @param signed     the signed.
+     * @return the operation result.
+     */
+    protected BufferedImage createBufferedImage(int bitsStored, boolean banded, boolean signed) {
+        int dataType = bitsAllocated > 8 ? (signed ? DataBuffer.TYPE_SHORT : DataBuffer.TYPE_USHORT)
+                : DataBuffer.TYPE_BYTE;
+        ComponentColorModel cm = samples == 1
+                ? new ComponentColorModel(ColorSpace.getInstance(ColorSpace.CS_GRAY), new int[] { bitsStored }, false, // hasAlpha
+                        false, // isAlphaPremultiplied,
+                        Transparency.OPAQUE, dataType)
+                : new ComponentColorModel(ColorSpace.getInstance(ColorSpace.CS_sRGB),
+                        new int[] { bitsStored, bitsStored, bitsStored }, false, // hasAlpha
+                        false, // isAlphaPremultiplied,
+                        Transparency.OPAQUE, dataType);
+
+        SampleModel sm = banded ? new BandedSampleModel(dataType, cols, rows, samples)
+                : new PixelInterleavedSampleModel(dataType, cols, rows, samples, cols * samples, bandOffsets());
+        WritableRaster raster = Raster.createWritableRaster(sm, null);
+        return new BufferedImage(cm, raster, false, null);
+    }
+
+    /**
+     * Executes the decompress frame operation.
+     *
+     * @param iis   the iis.
+     * @param index the index.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    protected BufferedImage decompressFrame(ImageInputStream iis, int index) throws IOException {
+        SegmentedInputImageStream siis;
+        if (pixeldataFragments.size() - 1 == frames) {
+            siis = new SegmentedInputImageStream(iis, pixeldataFragments, index);
+        } else {
+            if (frameStartFragments == null) {
+                frameStartFragments = SegmentedInputImageStream.frameStartFragments(pixeldataFragments, frames, iis);
+            }
+            int first = frameStartFragments[index];
+            int last = index + 1 < frames ? frameStartFragments[index + 1] : pixeldataFragments.size();
+            siis = new SegmentedInputImageStream(iis, pixeldataFragments, first, last);
+        }
+        siis.setImageDescriptor(imageDescriptor);
+        siis.setFile(file);
+        decompressor.setInput(patchJpegLS != null ? new PatchJPEGLSInputStream(siis, patchJpegLS) : siis);
+        readParam.setDestination(bi);
+        long start = System.currentTimeMillis();
+        bi = decompressor.read(0, readParam);
+        long end = System.currentTimeMillis();
+        if (Logger.isDebugEnabled())
+            Logger.debug(
+                    false,
+                    "Image",
+                    "Decompressed frame #{} 1:{} in {} ms",
+                    index + 1,
+                    (float) sizeOf(bi) / siis.getStreamPosition(),
+                    end - start);
+        return bi;
     }
 
     /**
@@ -246,6 +450,18 @@ public class Decompressor {
     }
 
     /**
+     * Executes the band offsets operation.
+     *
+     * @return the operation result.
+     */
+    private int[] bandOffsets() {
+        int[] offsets = new int[samples];
+        for (int i = 0; i < samples; i++)
+            offsets[i] = i;
+        return offsets;
+    }
+
+    /**
      * Executes the bgr2rgb operation.
      *
      * @param bs the bs.
@@ -256,6 +472,23 @@ public class Decompressor {
             bs[i] = bs[j];
             bs[j] = b;
         }
+    }
+
+    /**
+     * Converts this value to 16 bits allocated.
+     *
+     * @param b   the b.
+     * @param off the off.
+     * @param len the len.
+     * @param buf the buf.
+     * @param j0  the j0.
+     * @return the operation result.
+     */
+    private byte[] to16BitsAllocated(byte[] b, int off, int len, byte[] buf, int j0) {
+        for (int i = 0, j = j0; i < len; i++, j++, j++) {
+            buf[j] = b[off + i];
+        }
+        return buf;
     }
 
     /**
@@ -303,222 +536,6 @@ public class Decompressor {
             }
             out.write(b);
         }
-    }
-
-    /**
-     * Executes the dispose operation.
-     */
-    public void dispose() {
-        if (decompressor != null)
-            decompressor.dispose();
-
-        decompressor = null;
-    }
-
-    /**
-     * Executes the decompress operation.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean decompress() {
-        if (decompressor == null)
-            return false;
-
-        if (tstype == TransferSyntaxType.RLE)
-            bi = createBufferedImage(bitsStored, true, signed);
-
-        dataset.setValue(Tag.PixelData, VR.OW, new Value() {
-
-            /**
-             * Returns whether this value has no content.
-             *
-             * @return {@code true} if the value has no content
-             */
-            @Override
-            public boolean isEmpty() {
-                return false;
-            }
-
-            /**
-             * Returns the encoded form of this value.
-             *
-             * @param vr        the value representation
-             * @param bigEndian whether the bytes are big-endian
-             * @return the encoded bytes
-             * @throws IOException if an I/O error occurs
-             */
-            @Override
-            public byte[] toBytes(VR vr, boolean bigEndian) throws IOException {
-                ByteArrayOutputStream out = new ByteArrayOutputStream();
-                Decompressor.this.writeTo(out);
-                return out.toByteArray();
-            }
-
-            /**
-             * Writes this value to the output stream.
-             *
-             * @param out the output stream
-             * @param vr  the value representation
-             * @throws IOException if an I/O error occurs
-             */
-            @Override
-            public void writeTo(ImageOutputStream out, VR vr) throws IOException {
-                Decompressor.this.writeTo(out);
-            }
-
-            /**
-             * Calculates the number of bytes required to encode this value.
-             *
-             * @param encOpts    the encoding options
-             * @param explicitVR whether the value representation is explicit
-             * @param vr         the value representation
-             * @return the calculated length in bytes
-             */
-            @Override
-            public int calcLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
-                return getEncodedLength(encOpts, explicitVR, vr);
-            }
-
-            /**
-             * Returns the number of bytes required to encode this value.
-             *
-             * @param encOpts    the encoding options
-             * @param explicitVR whether the value representation is explicit
-             * @param vr         the value representation
-             * @return the encoded length in bytes
-             */
-            @Override
-            public int getEncodedLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
-                return (length + 1) & ~1;
-            }
-
-        });
-        if (samples > 1) {
-            dataset.setString(Tag.PhotometricInterpretation, VR.CS, pmiAfterDecompression.toString());
-
-            dataset.setInt(Tag.PlanarConfiguration, VR.US, tstype.getPlanarConfiguration());
-        }
-        return true;
-    }
-
-    /**
-     * Creates the buffered image.
-     *
-     * @param bitsStored the bits stored.
-     * @param banded     the banded.
-     * @param signed     the signed.
-     * @return the operation result.
-     */
-    protected BufferedImage createBufferedImage(int bitsStored, boolean banded, boolean signed) {
-        int dataType = bitsAllocated > 8 ? (signed ? DataBuffer.TYPE_SHORT : DataBuffer.TYPE_USHORT)
-                : DataBuffer.TYPE_BYTE;
-        ComponentColorModel cm = samples == 1
-                ? new ComponentColorModel(ColorSpace.getInstance(ColorSpace.CS_GRAY), new int[] { bitsStored }, false, // hasAlpha
-                        false, // isAlphaPremultiplied,
-                        Transparency.OPAQUE, dataType)
-                : new ComponentColorModel(ColorSpace.getInstance(ColorSpace.CS_sRGB),
-                        new int[] { bitsStored, bitsStored, bitsStored }, false, // hasAlpha
-                        false, // isAlphaPremultiplied,
-                        Transparency.OPAQUE, dataType);
-
-        SampleModel sm = banded ? new BandedSampleModel(dataType, cols, rows, samples)
-                : new PixelInterleavedSampleModel(dataType, cols, rows, samples, cols * samples, bandOffsets());
-        WritableRaster raster = Raster.createWritableRaster(sm, null);
-        return new BufferedImage(cm, raster, false, null);
-    }
-
-    /**
-     * Executes the band offsets operation.
-     *
-     * @return the operation result.
-     */
-    private int[] bandOffsets() {
-        int[] offsets = new int[samples];
-        for (int i = 0; i < samples; i++)
-            offsets[i] = i;
-        return offsets;
-    }
-
-    /**
-     * Writes the to.
-     *
-     * @param out the out.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public void writeTo(OutputStream out) throws IOException {
-        ImageInputStream iis = createImageInputStream();
-        try {
-            for (int i = 0; i < frames; ++i)
-                writeFrameTo(iis, i, out);
-            if ((length & 1) != 0)
-                out.write(0);
-        } finally {
-            try {
-                iis.close();
-            } catch (IOException ignore) {
-            }
-            decompressor.dispose();
-        }
-    }
-
-    /**
-     * Creates the image input stream.
-     *
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public FileImageInputStream createImageInputStream() throws IOException {
-        return new FileImageInputStream(file);
-    }
-
-    /**
-     * Writes the frame to.
-     *
-     * @param iis        the iis.
-     * @param frameIndex the frame index.
-     * @param out        the out.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public void writeFrameTo(ImageInputStream iis, int frameIndex, OutputStream out) throws IOException {
-        writeTo(decompressFrame(iis, frameIndex).getRaster(), out);
-    }
-
-    /**
-     * Executes the decompress frame operation.
-     *
-     * @param iis   the iis.
-     * @param index the index.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    protected BufferedImage decompressFrame(ImageInputStream iis, int index) throws IOException {
-        SegmentedInputImageStream siis;
-        if (pixeldataFragments.size() - 1 == frames) {
-            siis = new SegmentedInputImageStream(iis, pixeldataFragments, index);
-        } else {
-            if (frameStartFragments == null) {
-                frameStartFragments = SegmentedInputImageStream.frameStartFragments(pixeldataFragments, frames, iis);
-            }
-            int first = frameStartFragments[index];
-            int last = index + 1 < frames ? frameStartFragments[index + 1] : pixeldataFragments.size();
-            siis = new SegmentedInputImageStream(iis, pixeldataFragments, first, last);
-        }
-        siis.setImageDescriptor(imageDescriptor);
-        siis.setFile(file);
-        decompressor.setInput(patchJpegLS != null ? new PatchJPEGLSInputStream(siis, patchJpegLS) : siis);
-        readParam.setDestination(bi);
-        long start = System.currentTimeMillis();
-        bi = decompressor.read(0, readParam);
-        long end = System.currentTimeMillis();
-        if (Logger.isDebugEnabled())
-            Logger.debug(
-                    false,
-                    "Image",
-                    "Decompressed frame #{} 1:{} in {} ms",
-                    index + 1,
-                    (float) sizeOf(bi) / siis.getStreamPosition(),
-                    end - start);
-        return bi;
     }
 
     /**
@@ -584,23 +601,6 @@ public class Decompressor {
                 for (int y = 0, off = 0; y < h; ++y, off += stride)
                     out.write(b, off, len);
         }
-    }
-
-    /**
-     * Converts this value to 16 bits allocated.
-     *
-     * @param b   the b.
-     * @param off the off.
-     * @param len the len.
-     * @param buf the buf.
-     * @param j0  the j0.
-     * @return the operation result.
-     */
-    private byte[] to16BitsAllocated(byte[] b, int off, int len, byte[] buf, int j0) {
-        for (int i = 0, j = j0; i < len; i++, j++, j++) {
-            buf[j] = b[off + i];
-        }
-        return buf;
     }
 
 }

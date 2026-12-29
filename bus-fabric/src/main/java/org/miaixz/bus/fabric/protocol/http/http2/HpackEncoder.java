@@ -61,39 +61,167 @@ final class HpackEncoder {
     }
 
     /**
-     * Writes an HPACK integer.
+     * Encodes an already ordered compatibility header sequence directly into a target.
      *
-     * @param target     destination
-     * @param value      non-negative value
-     * @param firstBits  representation bits
-     * @param prefixBits integer prefix width
+     * @param headers ordered fields
+     * @param target  destination buffer
      */
-    private static void writeInteger(final Buffer target, final int value, final int firstBits, final int prefixBits) {
-        final int maximum = (1 << prefixBits) - 1;
-        if (value < maximum) {
-            target.writeByte(firstBits | value);
-            return;
+    void encode(final List<Http2Header> headers, final Buffer target) {
+        require(headers, "HPACK headers");
+        require(target, "HPACK output");
+        int bytes = 0;
+        boolean regularSeen = false;
+        for (final Http2Header header : headers) {
+            require(header, "HPACK header");
+            if (header.pseudo() && regularSeen) {
+                throw new ProtocolException("HTTP/2 pseudo-header follows a regular header");
+            }
+            regularSeen |= !header.pseudo();
+            bytes = encodeField(header.name(), header.value(), header.sensitive(), target, bytes);
         }
-        target.writeByte(firstBits | maximum);
-        int remaining = value - maximum;
-        while (remaining >= 128) {
-            target.writeByte((remaining & 0x7f) | 0x80);
-            remaining >>>= 7;
-        }
-        target.writeByte(remaining);
     }
 
     /**
-     * Writes an un-Huffman-coded UTF-8 string directly. Huffman is optional in HPACK and is deliberately skipped when
-     * no proven size reduction is available.
+     * Encodes a request without first constructing a complete {@link Http2Header} list.
      *
-     * @param target destination
-     * @param value  field text
+     * @param method    request method
+     * @param scheme    request scheme
+     * @param authority request authority
+     * @param path      request path
+     * @param headers   regular request headers
+     * @param target    frame-batch destination
      */
-    private static void writeString(final Buffer target, final String value) {
-        final int length = utf8Length(value);
-        writeInteger(target, length, 0, 7);
-        target.writeUtf8(value);
+    void encodeRequest(
+            final String method,
+            final String scheme,
+            final String authority,
+            final String path,
+            final Headers headers,
+            final Buffer target) {
+        require(target, "HPACK output");
+        int bytes = 0;
+        bytes = encodeField(Http.Header.PSEUDO_METHOD, method, false, target, bytes);
+        bytes = encodeField(Http.Header.PSEUDO_SCHEME, scheme, false, target, bytes);
+        bytes = encodeField(Http.Header.PSEUDO_AUTHORITY, authority, false, target, bytes);
+        bytes = encodeField(Http.Header.PSEUDO_PATH, path, false, target, bytes);
+        if (headers != null) {
+            for (int index = 0; index < headers.size(); index++) {
+                final String name = headers.name(index);
+                if (!hopByHop(name) && !name.startsWith(Symbol.COLON)) {
+                    bytes = encodeField(name, headers.value(index), sensitive(name), target, bytes);
+                }
+            }
+        }
+    }
+
+    /**
+     * Sets the decompressed header-list budget.
+     *
+     * @param bytes positive budget
+     */
+    void maxHeaderListBytes(final int bytes) {
+        if (bytes <= 0) {
+            throw new ValidateException("HPACK header-list limit must be positive");
+        }
+        maxHeaderListBytes = bytes;
+    }
+
+    /**
+     * Sets the effective dynamic-table capacity.
+     *
+     * @param bytes capacity bytes
+     */
+    void tableSize(final int bytes) {
+        dynamicTable.capacityBytes(bytes);
+    }
+
+    /**
+     * Encodes one header and returns the updated list-size total.
+     *
+     * @param name      field name
+     * @param value     field value
+     * @param sensitive whether indexing is prohibited
+     * @param target    destination
+     * @param total     preceding list bytes
+     * @return updated list bytes
+     */
+    private int encodeField(
+            final String name,
+            final String value,
+            final boolean sensitive,
+            final Buffer target,
+            final int total) {
+        if (name == null || value == null) {
+            throw new ValidateException("HPACK field name and value must not be null");
+        }
+        final long next = (long) total + 32L + utf8Length(name) + utf8Length(value);
+        if (next > maxHeaderListBytes) {
+            throw new ProtocolException("HPACK header list exceeds maximum");
+        }
+        final int staticExact = staticExactIndex(name, value);
+        if (!sensitive && staticExact != 0) {
+            writeInteger(target, staticExact, 0x80, 7);
+            return (int) next;
+        }
+        final int dynamicExact = dynamicTable.findExact(name, value);
+        if (!sensitive && dynamicExact != 0) {
+            writeInteger(target, Normal._61 + dynamicExact, 0x80, 7);
+            return (int) next;
+        }
+        int nameIndex = staticNameIndex(name);
+        if (nameIndex == 0) {
+            final int dynamicName = dynamicTable.findName(name);
+            nameIndex = dynamicName == 0 ? 0 : Normal._61 + dynamicName;
+        }
+        final int prefix = sensitive ? 0x10 : 0x40;
+        final int prefixBits = sensitive ? 4 : 6;
+        writeInteger(target, nameIndex, prefix, prefixBits);
+        if (nameIndex == 0) {
+            writeString(target, name);
+        }
+        writeString(target, value);
+        if (!sensitive) {
+            dynamicTable.insert(Http2Header.of(name, value));
+        }
+        return (int) next;
+    }
+
+    /**
+     * Returns whether an HTTP/1 connection-specific field must be omitted from an HTTP/2 request.
+     *
+     * @param name field name to classify without regard to ASCII case
+     * @return true for connection, keep-alive, proxy-connection, transfer-encoding, or upgrade
+     */
+    private static boolean hopByHop(final String name) {
+        return "connection".equalsIgnoreCase(name) || "keep-alive".equalsIgnoreCase(name)
+                || "proxy-connection".equalsIgnoreCase(name) || "transfer-encoding".equalsIgnoreCase(name)
+                || "upgrade".equalsIgnoreCase(name);
+    }
+
+    /**
+     * Returns a validated non-null reference.
+     *
+     * @param value reference to validate
+     * @param label reference label included in the validation error
+     * @param <T>   reference type
+     * @return validated non-null reference
+     */
+    private static <T> T require(final T value, final String label) {
+        if (value == null) {
+            throw new ValidateException(label + " must not be null");
+        }
+        return value;
+    }
+
+    /**
+     * Returns whether a credential- or cookie-bearing field must use the never-indexed representation.
+     *
+     * @param name lowercase field name to classify
+     * @return true for authorization, proxy authorization, cookie, or set-cookie
+     */
+    private static boolean sensitive(final String name) {
+        return "authorization".equals(name) || "proxy-authorization".equals(name) || "cookie".equals(name)
+                || "set-cookie".equals(name);
     }
 
     /**
@@ -156,29 +284,6 @@ final class HpackEncoder {
     }
 
     /**
-     * Returns whether a credential- or cookie-bearing field must use the never-indexed representation.
-     *
-     * @param name lowercase field name to classify
-     * @return true for authorization, proxy authorization, cookie, or set-cookie
-     */
-    private static boolean sensitive(final String name) {
-        return "authorization".equals(name) || "proxy-authorization".equals(name) || "cookie".equals(name)
-                || "set-cookie".equals(name);
-    }
-
-    /**
-     * Returns whether an HTTP/1 connection-specific field must be omitted from an HTTP/2 request.
-     *
-     * @param name field name to classify without regard to ASCII case
-     * @return true for connection, keep-alive, proxy-connection, transfer-encoding, or upgrade
-     */
-    private static boolean hopByHop(final String name) {
-        return "connection".equalsIgnoreCase(name) || "keep-alive".equalsIgnoreCase(name)
-                || "proxy-connection".equalsIgnoreCase(name) || "transfer-encoding".equalsIgnoreCase(name)
-                || "upgrade".equalsIgnoreCase(name);
-    }
-
-    /**
      * Counts UTF-8 bytes without allocating an encoded array.
      *
      * @param value text whose encoded length is required
@@ -204,144 +309,39 @@ final class HpackEncoder {
     }
 
     /**
-     * Returns a validated non-null reference.
+     * Writes an HPACK integer.
      *
-     * @param value reference to validate
-     * @param label reference label included in the validation error
-     * @param <T>   reference type
-     * @return validated non-null reference
+     * @param target     destination
+     * @param value      non-negative value
+     * @param firstBits  representation bits
+     * @param prefixBits integer prefix width
      */
-    private static <T> T require(final T value, final String label) {
-        if (value == null) {
-            throw new ValidateException(label + " must not be null");
+    private static void writeInteger(final Buffer target, final int value, final int firstBits, final int prefixBits) {
+        final int maximum = (1 << prefixBits) - 1;
+        if (value < maximum) {
+            target.writeByte(firstBits | value);
+            return;
         }
-        return value;
+        target.writeByte(firstBits | maximum);
+        int remaining = value - maximum;
+        while (remaining >= 128) {
+            target.writeByte((remaining & 0x7f) | 0x80);
+            remaining >>>= 7;
+        }
+        target.writeByte(remaining);
     }
 
     /**
-     * Encodes a request without first constructing a complete {@link Http2Header} list.
+     * Writes an un-Huffman-coded UTF-8 string directly. Huffman is optional in HPACK and is deliberately skipped when
+     * no proven size reduction is available.
      *
-     * @param method    request method
-     * @param scheme    request scheme
-     * @param authority request authority
-     * @param path      request path
-     * @param headers   regular request headers
-     * @param target    frame-batch destination
+     * @param target destination
+     * @param value  field text
      */
-    void encodeRequest(
-            final String method,
-            final String scheme,
-            final String authority,
-            final String path,
-            final Headers headers,
-            final Buffer target) {
-        require(target, "HPACK output");
-        int bytes = 0;
-        bytes = encodeField(Http.Header.PSEUDO_METHOD, method, false, target, bytes);
-        bytes = encodeField(Http.Header.PSEUDO_SCHEME, scheme, false, target, bytes);
-        bytes = encodeField(Http.Header.PSEUDO_AUTHORITY, authority, false, target, bytes);
-        bytes = encodeField(Http.Header.PSEUDO_PATH, path, false, target, bytes);
-        if (headers != null) {
-            for (int index = 0; index < headers.size(); index++) {
-                final String name = headers.name(index);
-                if (!hopByHop(name) && !name.startsWith(Symbol.COLON)) {
-                    bytes = encodeField(name, headers.value(index), sensitive(name), target, bytes);
-                }
-            }
-        }
-    }
-
-    /**
-     * Encodes an already ordered compatibility header sequence directly into a target.
-     *
-     * @param headers ordered fields
-     * @param target  destination buffer
-     */
-    void encode(final List<Http2Header> headers, final Buffer target) {
-        require(headers, "HPACK headers");
-        require(target, "HPACK output");
-        int bytes = 0;
-        boolean regularSeen = false;
-        for (final Http2Header header : headers) {
-            require(header, "HPACK header");
-            if (header.pseudo() && regularSeen) {
-                throw new ProtocolException("HTTP/2 pseudo-header follows a regular header");
-            }
-            regularSeen |= !header.pseudo();
-            bytes = encodeField(header.name(), header.value(), header.sensitive(), target, bytes);
-        }
-    }
-
-    /**
-     * Sets the effective dynamic-table capacity.
-     *
-     * @param bytes capacity bytes
-     */
-    void tableSize(final int bytes) {
-        dynamicTable.capacityBytes(bytes);
-    }
-
-    /**
-     * Sets the decompressed header-list budget.
-     *
-     * @param bytes positive budget
-     */
-    void maxHeaderListBytes(final int bytes) {
-        if (bytes <= 0) {
-            throw new ValidateException("HPACK header-list limit must be positive");
-        }
-        maxHeaderListBytes = bytes;
-    }
-
-    /**
-     * Encodes one header and returns the updated list-size total.
-     *
-     * @param name      field name
-     * @param value     field value
-     * @param sensitive whether indexing is prohibited
-     * @param target    destination
-     * @param total     preceding list bytes
-     * @return updated list bytes
-     */
-    private int encodeField(
-            final String name,
-            final String value,
-            final boolean sensitive,
-            final Buffer target,
-            final int total) {
-        if (name == null || value == null) {
-            throw new ValidateException("HPACK field name and value must not be null");
-        }
-        final long next = (long) total + 32L + utf8Length(name) + utf8Length(value);
-        if (next > maxHeaderListBytes) {
-            throw new ProtocolException("HPACK header list exceeds maximum");
-        }
-        final int staticExact = staticExactIndex(name, value);
-        if (!sensitive && staticExact != 0) {
-            writeInteger(target, staticExact, 0x80, 7);
-            return (int) next;
-        }
-        final int dynamicExact = dynamicTable.findExact(name, value);
-        if (!sensitive && dynamicExact != 0) {
-            writeInteger(target, Normal._61 + dynamicExact, 0x80, 7);
-            return (int) next;
-        }
-        int nameIndex = staticNameIndex(name);
-        if (nameIndex == 0) {
-            final int dynamicName = dynamicTable.findName(name);
-            nameIndex = dynamicName == 0 ? 0 : Normal._61 + dynamicName;
-        }
-        final int prefix = sensitive ? 0x10 : 0x40;
-        final int prefixBits = sensitive ? 4 : 6;
-        writeInteger(target, nameIndex, prefix, prefixBits);
-        if (nameIndex == 0) {
-            writeString(target, name);
-        }
-        writeString(target, value);
-        if (!sensitive) {
-            dynamicTable.insert(Http2Header.of(name, value));
-        }
-        return (int) next;
+    private static void writeString(final Buffer target, final String value) {
+        final int length = utf8Length(value);
+        writeInteger(target, length, 0, 7);
+        target.writeUtf8(value);
     }
 
 }

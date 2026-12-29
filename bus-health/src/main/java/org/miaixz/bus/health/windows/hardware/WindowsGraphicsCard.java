@@ -142,6 +142,16 @@ public class WindowsGraphicsCard extends AbstractGraphicsCard {
     }
 
     /**
+     * Creates the stats session.
+     *
+     * @return the create stats session result
+     */
+    @Override
+    public GpuStats createStatsSession() {
+        return new WindowsGpuStats(luidPrefix, lhmParent, pciBusNumber, pciBusId, getName());
+    }
+
+    /**
      * public method used by {@link AbstractHardwareAbstractionLayer} to access the graphics cards.
      *
      * <p>
@@ -268,6 +278,88 @@ public class WindowsGraphicsCard extends AbstractGraphicsCard {
     }
 
     /**
+     * Builds a PCI bus ID string in {@code "0000:BB:DD.F"} format from a Windows registry {@code LocationInformation}
+     * string. Returns an empty string if any component cannot be parsed.
+     *
+     * @param locationInfo the LocationInformation registry value
+     * @return PCI bus ID string, or empty string if not parseable
+     */
+    static String buildPciBusId(String locationInfo) {
+        int bus = parsePciBusNumber(locationInfo);
+        int device = parsePciDevice(locationInfo);
+        int function = parsePciFunction(locationInfo);
+        if (bus < 0 || device < 0 || function < 0) {
+            return Normal.EMPTY;
+        }
+        return String.format(Locale.ROOT, "0000:%02x:%02x.%x", bus, device, function);
+    }
+
+    /**
+     * Parses the PCI bus number from a Windows registry {@code LocationInformation} string of the form
+     * {@code "PCI bus N, device N, function N"}.
+     *
+     * @param locationInfo the LocationInformation registry value
+     * @return PCI bus number, or -1 if not parseable
+     */
+    static int parsePciBusNumber(String locationInfo) {
+        if (locationInfo == null || locationInfo.isEmpty()) {
+            return -1;
+        }
+        // Format: "PCI bus N, device N, function N" (case-insensitive)
+        String lower = StringKit.toLowerCase(locationInfo);
+        int busIdx = lower.indexOf("pci bus ");
+        if (busIdx < 0) {
+            return -1;
+        }
+        int start = busIdx + 8;
+        int end = lower.indexOf(Symbol.C_COMMA, start);
+        String numStr = end > start ? locationInfo.substring(start, end).trim() : locationInfo.substring(start).trim();
+        return Parsing.parseIntOrDefault(numStr, -1);
+    }
+
+    /**
+     * Parses the PCI device number from a Windows registry {@code LocationInformation} string.
+     *
+     * @param locationInfo the LocationInformation registry value
+     * @return PCI device number, or -1 if not parseable
+     */
+    static int parsePciDevice(String locationInfo) {
+        if (locationInfo == null || locationInfo.isEmpty()) {
+            return -1;
+        }
+        String lower = StringKit.toLowerCase(locationInfo);
+        int devIdx = lower.indexOf("device ");
+        if (devIdx < 0) {
+            return -1;
+        }
+        int start = devIdx + 7;
+        int end = lower.indexOf(Symbol.C_COMMA, start);
+        String numStr = end > start ? locationInfo.substring(start, end).trim() : locationInfo.substring(start).trim();
+        return Parsing.parseIntOrDefault(numStr, -1);
+    }
+
+    /**
+     * Parses the PCI function number from a Windows registry {@code LocationInformation} string.
+     *
+     * @param locationInfo the LocationInformation registry value
+     * @return PCI function number, or -1 if not parseable
+     */
+    static int parsePciFunction(String locationInfo) {
+        if (locationInfo == null || locationInfo.isEmpty()) {
+            return -1;
+        }
+        String lower = StringKit.toLowerCase(locationInfo);
+        int fnIdx = lower.indexOf("function ");
+        if (fnIdx < 0) {
+            return -1;
+        }
+        int start = fnIdx + 9;
+        int end = lower.indexOf(Symbol.C_COMMA, start);
+        String numStr = end > start ? locationInfo.substring(start, end).trim() : locationInfo.substring(start).trim();
+        return Parsing.parseIntOrDefault(numStr, -1);
+    }
+
+    /**
      * Converts a registry value (REG_QWORD as Long, REG_DWORD as Integer, or REG_BINARY as byte[]) to a VRAM size in
      * bytes. REG_BINARY is interpreted as little-endian.
      *
@@ -276,6 +368,99 @@ public class WindowsGraphicsCard extends AbstractGraphicsCard {
      */
     static long registryValueToVram(Object value) {
         return WindowsDxgi.registryValueToVram(value);
+    }
+
+    /**
+     * Queries LHM WMI for GPU hardware entries and returns a map from normalized GPU name to LHM parent identifier.
+     * Returns an empty map if LHM is not running. If two GPU entries normalize to the same name the key is mapped to an
+     * empty string so callers skip LHM for that ambiguous name rather than returning the wrong adapter's metrics.
+     *
+     * @return map of normalized GPU name to LHM hardware identifier
+     */
+    private static Map<String, String> buildLhmParentMap() {
+        Map<String, String> map = new HashMap<>();
+        try {
+            WmiResult<LhmSensor.LhmHardwareProperty> hw = LhmSensor.queryGpuHardware();
+            for (int i = 0; i < hw.getResultCount(); i++) {
+                String identifier = WmiKit.getString(hw, LhmSensor.LhmHardwareProperty.IDENTIFIER, i);
+                String hwName = WmiKit.getString(hw, LhmSensor.LhmHardwareProperty.NAME, i);
+                if (!identifier.isEmpty() && !hwName.isEmpty()) {
+                    String norm = WindowsDxgi.normalizeName(hwName);
+                    if (map.containsKey(norm)) {
+                        // Two adapters with the same normalized name: mark ambiguous so neither
+                        // is used (empty string is the "skip LHM" sentinel for callers).
+                        map.put(norm, Normal.EMPTY);
+                    } else {
+                        map.put(norm, identifier);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            Logger.debug(
+                    false,
+                    "Health",
+                    "LHM GPU hardware query failed (LHM may not be running): {}",
+                    e.getClass().getSimpleName());
+        }
+        return map;
+    }
+
+    /**
+     * Builds the PDH LUID instance prefix for the given DXGI adapter. The prefix has the form
+     * {@code luid_0xHHHHHHHH_0xLLLLLLLL_phys_0} matching the Windows PDH GPU Engine and GPU Adapter Memory counter
+     * instance names.
+     *
+     * <p>
+     * The LUID is read directly from {@code DXGI_ADAPTER_DESC.AdapterLuid}, so this method works correctly on multi-GPU
+     * systems. A zero LUID (both parts zero) indicates the adapter did not supply a valid LUID; in that case an empty
+     * string is returned and PDH metrics will report {@code -1}.
+     *
+     * @param adapter the DXGI adapter info containing the LUID
+     * @return PDH LUID instance prefix string, or empty string if the LUID is zero
+     */
+    private static String buildLuidPrefix(DxgiAdapterInfo adapter) {
+        int low = adapter.getLuidLowPart();
+        int high = adapter.getLuidHighPart();
+        if (low == 0 && high == 0) {
+            // Zero LUID is invalid; fall back to PDH enumeration for single-GPU case.
+            return buildLuidPrefixFromPdh();
+        }
+        return String.format(Locale.ROOT, "luid_0x%08x_0x%08x_phys_0", high, low);
+    }
+
+    /**
+     * Fallback LUID prefix discovery by enumerating PDH GPU Adapter Memory instances. Used when the DXGI adapter
+     * reports a zero LUID.
+     *
+     * <p>
+     * Only reliable on single-GPU systems: when multiple GPU Adapter Memory instances are present, the correct
+     * per-adapter mapping cannot be determined without a valid LUID, so an empty string is returned and PDH metrics
+     * will report {@code -1}.
+     *
+     * @return PDH LUID instance prefix string, or empty string if not determinable
+     */
+    private static String buildLuidPrefixFromPdh() {
+        Pair<List<String>, Map<GpuInformation.GpuAdapterMemoryProperty, List<Long>>> adapterData = GpuInformation
+                .queryGpuAdapterMemoryCounters();
+        List<String> instances = adapterData.getLeft();
+        if (instances.isEmpty()) {
+            return Normal.EMPTY;
+        }
+        // GPU Adapter Memory instance names have the form: luid_0xHHHH_0xLLLL_phys_0
+        // There is one instance per physical adapter. We return the full instance name as the prefix.
+        // If there is only one adapter, use it directly.
+        if (instances.size() == 1) {
+            return instances.get(0);
+        }
+        // Multiple adapters: we cannot reliably match by name here since GPU Adapter Memory
+        // instances do not carry a name. Return empty; callers will get -1 for PDH metrics.
+        // A future improvement could correlate via DXGI LUID enumeration.
+        Logger.debug(
+                false,
+                "Health",
+                "Multiple GPU Adapter Memory instances found ({}); LUID matching not yet implemented for multi-GPU",
+                instances.size());
+        return Normal.EMPTY;
     }
 
     /**
@@ -365,191 +550,6 @@ public class WindowsGraphicsCard extends AbstractGraphicsCard {
             return result;
         }
         return cardList;
-    }
-
-    /**
-     * Queries LHM WMI for GPU hardware entries and returns a map from normalized GPU name to LHM parent identifier.
-     * Returns an empty map if LHM is not running. If two GPU entries normalize to the same name the key is mapped to an
-     * empty string so callers skip LHM for that ambiguous name rather than returning the wrong adapter's metrics.
-     *
-     * @return map of normalized GPU name to LHM hardware identifier
-     */
-    private static Map<String, String> buildLhmParentMap() {
-        Map<String, String> map = new HashMap<>();
-        try {
-            WmiResult<LhmSensor.LhmHardwareProperty> hw = LhmSensor.queryGpuHardware();
-            for (int i = 0; i < hw.getResultCount(); i++) {
-                String identifier = WmiKit.getString(hw, LhmSensor.LhmHardwareProperty.IDENTIFIER, i);
-                String hwName = WmiKit.getString(hw, LhmSensor.LhmHardwareProperty.NAME, i);
-                if (!identifier.isEmpty() && !hwName.isEmpty()) {
-                    String norm = WindowsDxgi.normalizeName(hwName);
-                    if (map.containsKey(norm)) {
-                        // Two adapters with the same normalized name: mark ambiguous so neither
-                        // is used (empty string is the "skip LHM" sentinel for callers).
-                        map.put(norm, Normal.EMPTY);
-                    } else {
-                        map.put(norm, identifier);
-                    }
-                }
-            }
-        } catch (Exception e) {
-            Logger.debug(
-                    false,
-                    "Health",
-                    "LHM GPU hardware query failed (LHM may not be running): {}",
-                    e.getClass().getSimpleName());
-        }
-        return map;
-    }
-
-    /**
-     * Parses the PCI bus number from a Windows registry {@code LocationInformation} string of the form
-     * {@code "PCI bus N, device N, function N"}.
-     *
-     * @param locationInfo the LocationInformation registry value
-     * @return PCI bus number, or -1 if not parseable
-     */
-    static int parsePciBusNumber(String locationInfo) {
-        if (locationInfo == null || locationInfo.isEmpty()) {
-            return -1;
-        }
-        // Format: "PCI bus N, device N, function N" (case-insensitive)
-        String lower = StringKit.toLowerCase(locationInfo);
-        int busIdx = lower.indexOf("pci bus ");
-        if (busIdx < 0) {
-            return -1;
-        }
-        int start = busIdx + 8;
-        int end = lower.indexOf(Symbol.C_COMMA, start);
-        String numStr = end > start ? locationInfo.substring(start, end).trim() : locationInfo.substring(start).trim();
-        return Parsing.parseIntOrDefault(numStr, -1);
-    }
-
-    /**
-     * Parses the PCI device number from a Windows registry {@code LocationInformation} string.
-     *
-     * @param locationInfo the LocationInformation registry value
-     * @return PCI device number, or -1 if not parseable
-     */
-    static int parsePciDevice(String locationInfo) {
-        if (locationInfo == null || locationInfo.isEmpty()) {
-            return -1;
-        }
-        String lower = StringKit.toLowerCase(locationInfo);
-        int devIdx = lower.indexOf("device ");
-        if (devIdx < 0) {
-            return -1;
-        }
-        int start = devIdx + 7;
-        int end = lower.indexOf(Symbol.C_COMMA, start);
-        String numStr = end > start ? locationInfo.substring(start, end).trim() : locationInfo.substring(start).trim();
-        return Parsing.parseIntOrDefault(numStr, -1);
-    }
-
-    /**
-     * Parses the PCI function number from a Windows registry {@code LocationInformation} string.
-     *
-     * @param locationInfo the LocationInformation registry value
-     * @return PCI function number, or -1 if not parseable
-     */
-    static int parsePciFunction(String locationInfo) {
-        if (locationInfo == null || locationInfo.isEmpty()) {
-            return -1;
-        }
-        String lower = StringKit.toLowerCase(locationInfo);
-        int fnIdx = lower.indexOf("function ");
-        if (fnIdx < 0) {
-            return -1;
-        }
-        int start = fnIdx + 9;
-        int end = lower.indexOf(Symbol.C_COMMA, start);
-        String numStr = end > start ? locationInfo.substring(start, end).trim() : locationInfo.substring(start).trim();
-        return Parsing.parseIntOrDefault(numStr, -1);
-    }
-
-    /**
-     * Builds a PCI bus ID string in {@code "0000:BB:DD.F"} format from a Windows registry {@code LocationInformation}
-     * string. Returns an empty string if any component cannot be parsed.
-     *
-     * @param locationInfo the LocationInformation registry value
-     * @return PCI bus ID string, or empty string if not parseable
-     */
-    static String buildPciBusId(String locationInfo) {
-        int bus = parsePciBusNumber(locationInfo);
-        int device = parsePciDevice(locationInfo);
-        int function = parsePciFunction(locationInfo);
-        if (bus < 0 || device < 0 || function < 0) {
-            return Normal.EMPTY;
-        }
-        return String.format(Locale.ROOT, "0000:%02x:%02x.%x", bus, device, function);
-    }
-
-    /**
-     * Builds the PDH LUID instance prefix for the given DXGI adapter. The prefix has the form
-     * {@code luid_0xHHHHHHHH_0xLLLLLLLL_phys_0} matching the Windows PDH GPU Engine and GPU Adapter Memory counter
-     * instance names.
-     *
-     * <p>
-     * The LUID is read directly from {@code DXGI_ADAPTER_DESC.AdapterLuid}, so this method works correctly on multi-GPU
-     * systems. A zero LUID (both parts zero) indicates the adapter did not supply a valid LUID; in that case an empty
-     * string is returned and PDH metrics will report {@code -1}.
-     *
-     * @param adapter the DXGI adapter info containing the LUID
-     * @return PDH LUID instance prefix string, or empty string if the LUID is zero
-     */
-    private static String buildLuidPrefix(DxgiAdapterInfo adapter) {
-        int low = adapter.getLuidLowPart();
-        int high = adapter.getLuidHighPart();
-        if (low == 0 && high == 0) {
-            // Zero LUID is invalid; fall back to PDH enumeration for single-GPU case.
-            return buildLuidPrefixFromPdh();
-        }
-        return String.format(Locale.ROOT, "luid_0x%08x_0x%08x_phys_0", high, low);
-    }
-
-    /**
-     * Fallback LUID prefix discovery by enumerating PDH GPU Adapter Memory instances. Used when the DXGI adapter
-     * reports a zero LUID.
-     *
-     * <p>
-     * Only reliable on single-GPU systems: when multiple GPU Adapter Memory instances are present, the correct
-     * per-adapter mapping cannot be determined without a valid LUID, so an empty string is returned and PDH metrics
-     * will report {@code -1}.
-     *
-     * @return PDH LUID instance prefix string, or empty string if not determinable
-     */
-    private static String buildLuidPrefixFromPdh() {
-        Pair<List<String>, Map<GpuInformation.GpuAdapterMemoryProperty, List<Long>>> adapterData = GpuInformation
-                .queryGpuAdapterMemoryCounters();
-        List<String> instances = adapterData.getLeft();
-        if (instances.isEmpty()) {
-            return Normal.EMPTY;
-        }
-        // GPU Adapter Memory instance names have the form: luid_0xHHHH_0xLLLL_phys_0
-        // There is one instance per physical adapter. We return the full instance name as the prefix.
-        // If there is only one adapter, use it directly.
-        if (instances.size() == 1) {
-            return instances.get(0);
-        }
-        // Multiple adapters: we cannot reliably match by name here since GPU Adapter Memory
-        // instances do not carry a name. Return empty; callers will get -1 for PDH metrics.
-        // A future improvement could correlate via DXGI LUID enumeration.
-        Logger.debug(
-                false,
-                "Health",
-                "Multiple GPU Adapter Memory instances found ({}); LUID matching not yet implemented for multi-GPU",
-                instances.size());
-        return Normal.EMPTY;
-    }
-
-    /**
-     * Creates the stats session.
-     *
-     * @return the create stats session result
-     */
-    @Override
-    public GpuStats createStatsSession() {
-        return new WindowsGpuStats(luidPrefix, lhmParent, pciBusNumber, pciBusId, getName());
     }
 
 }

@@ -65,21 +65,6 @@ public class BoolArrayMatcher implements PartMatcher {
     }
 
     /**
-     * Tests whether the given value is accepted by this matcher.
-     *
-     * @param value the value
-     * @return {@code true} if the value is accepted
-     */
-    @Override
-    public boolean testing(final Integer value) {
-        final boolean[] bValues = this.bValues;
-        if (null == value || value >= bValues.length) {
-            return false;
-        }
-        return bValues[value];
-    }
-
-    /**
      * Returns the smallest accepted value that is greater than the given value.
      *
      * @param value the value
@@ -106,12 +91,18 @@ public class BoolArrayMatcher implements PartMatcher {
     }
 
     /**
-     * Gets the minimum value defined in the expression.
+     * Tests whether the given value is accepted by this matcher.
      *
-     * @return The minimum value.
+     * @param value the value
+     * @return {@code true} if the value is accepted
      */
-    public int getMinValue() {
-        return this.minValue;
+    @Override
+    public boolean testing(final Integer value) {
+        final boolean[] bValues = this.bValues;
+        if (null == value || value >= bValues.length) {
+            return false;
+        }
+        return bValues[value];
     }
 
     /**
@@ -122,6 +113,15 @@ public class BoolArrayMatcher implements PartMatcher {
     @Override
     public String toString() {
         return StringKit.format("Matcher:{}", new Object[] { this.bValues });
+    }
+
+    /**
+     * Gets the minimum value defined in the expression.
+     *
+     * @return The minimum value.
+     */
+    public int getMinValue() {
+        return this.minValue;
     }
 
 }

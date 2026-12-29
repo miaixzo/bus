@@ -62,6 +62,120 @@ public class HttpCacheControl {
     }
 
     /**
+     * Returns whether a directive exists.
+     *
+     * @param name directive name normalized before lookup
+     * @return {@code true} when the normalized name is a key in this snapshot
+     * @throws ValidateException if {@code name} is blank or multi-line
+     */
+    public boolean contains(final String name) {
+        return directives.containsKey(normalizeName(name));
+    }
+
+    /**
+     * Returns an immutable directive snapshot.
+     *
+     * @return immutable insertion-ordered directive map retained by this snapshot
+     */
+    public Map<String, String> directives() {
+        return directives;
+    }
+
+    /**
+     * Returns whether the immutable directive exists.
+     *
+     * @return {@code true} when {@code immutable} is present
+     */
+    public boolean immutable() {
+        return contains(Http.Cache.IMMUTABLE);
+    }
+
+    /**
+     * Returns whether the private directive exists.
+     *
+     * @return {@code true} when {@code private} is present
+     */
+    public boolean isPrivate() {
+        return contains(Http.Cache.PRIVATE);
+    }
+
+    /**
+     * Returns whether the public directive exists.
+     *
+     * @return {@code true} when {@code public} is present
+     */
+    public boolean isPublic() {
+        return contains(Http.Cache.PUBLIC);
+    }
+
+    /**
+     * Returns max-age seconds.
+     *
+     * @return non-negative seconds clamped to {@link Integer#MAX_VALUE}, or {@code -1} when absent or valueless
+     * @throws ProtocolException if the present value is negative or not an integer
+     */
+    public int maxAgeSeconds() {
+        return seconds(Http.Cache.MAX_AGE, -1);
+    }
+
+    /**
+     * Returns max-stale seconds.
+     *
+     * @return non-negative seconds clamped to {@link Integer#MAX_VALUE}, {@link Integer#MAX_VALUE} when valueless, or
+     *         {@code -1} when absent
+     * @throws ProtocolException if the present value is negative or not an integer
+     */
+    public int maxStaleSeconds() {
+        return seconds(Http.Cache.MAX_STALE, Integer.MAX_VALUE);
+    }
+
+    /**
+     * Returns min-fresh seconds.
+     *
+     * @return non-negative seconds clamped to {@link Integer#MAX_VALUE}, or {@code -1} when absent or valueless
+     * @throws ProtocolException if the present value is negative or not an integer
+     */
+    public int minFreshSeconds() {
+        return seconds(Http.Cache.MIN_FRESH, -1);
+    }
+
+    /**
+     * Returns whether the must-revalidate directive exists.
+     *
+     * @return {@code true} when {@code must-revalidate} is present
+     */
+    public boolean mustRevalidate() {
+        return contains(Http.Cache.MUST_REVALIDATE);
+    }
+
+    /**
+     * Returns whether the no-cache directive exists.
+     *
+     * @return {@code true} when {@code no-cache} is present
+     */
+    public boolean noCache() {
+        return contains(Http.Cache.NO_CACHE);
+    }
+
+    /**
+     * Returns whether the no-store directive exists.
+     *
+     * @return {@code true} when {@code no-store} is present
+     */
+    public boolean noStore() {
+        return contains(Http.Cache.NO_STORE);
+    }
+
+    /**
+     * Returns whether the no-transform directive exists.
+     *
+     * @return {@code true} when {@code no-transform} is present
+     */
+    public boolean noTransform() {
+        return contains(Http.Cache.NO_TRANSFORM);
+    }
+
+    /**
      * Creates a cache-control snapshot by copying directive entries exactly as supplied.
      *
      * @param directives directive names and values to snapshot
@@ -71,6 +185,15 @@ public class HttpCacheControl {
     public static HttpCacheControl of(final Map<String, String> directives) {
         return new HttpCacheControl(Assert
                 .notNull(directives, () -> new ValidateException("HTTP cache control directives must not be null")));
+    }
+
+    /**
+     * Returns whether the only-if-cached directive exists.
+     *
+     * @return {@code true} when {@code only-if-cached} is present
+     */
+    public boolean onlyIfCached() {
+        return contains(Http.Cache.ONLY_IF_CACHED);
     }
 
     /**
@@ -99,34 +222,25 @@ public class HttpCacheControl {
     }
 
     /**
-     * Parses one directive token.
+     * Returns shared max-age seconds.
      *
-     * @param token      individual directive token, or {@code null} to ignore
-     * @param directives insertion-ordered target map in which the first normalized name wins
+     * @return non-negative seconds clamped to {@link Integer#MAX_VALUE}, or {@code -1} when absent or valueless
+     * @throws ProtocolException if the present value is negative or not an integer
      */
-    private static void parseDirective(final String token, final Map<String, String> directives) {
-        final String trimmed = token == null ? Normal.EMPTY : token.trim();
-        if (trimmed.isEmpty()) {
-            return;
-        }
-        final int equals = trimmed.indexOf(Symbol.C_EQUAL);
-        final String name = equals < 0 ? trimmed : trimmed.substring(0, equals).trim();
-        final String value = equals < 0 ? Normal.EMPTY : unquote(trimmed.substring(equals + 1).trim());
-        directives.putIfAbsent(normalizeName(name), value);
+    public int sMaxAgeSeconds() {
+        return seconds(Http.Cache.S_MAXAGE, -1);
     }
 
     /**
-     * Removes optional surrounding quotes.
+     * Returns a directive value.
      *
-     * @param value directive value to inspect
-     * @return value without one matching pair of surrounding double quotes, or the unchanged value
+     * @param name directive name normalized before lookup
+     * @return non-empty directive value, or {@code null} when absent, null, or valueless
+     * @throws ValidateException if {@code name} is blank or multi-line
      */
-    private static String unquote(final String value) {
-        if (value.length() >= 2 && value.charAt(0) == Symbol.C_DOUBLE_QUOTES
-                && value.charAt(value.length() - 1) == Symbol.C_DOUBLE_QUOTES) {
-            return value.substring(1, value.length() - 1);
-        }
-        return value;
+    public String value(final String name) {
+        final String value = directives.get(normalizeName(name));
+        return value == null || value.isEmpty() ? null : value;
     }
 
     /**
@@ -144,6 +258,23 @@ public class HttpCacheControl {
     }
 
     /**
+     * Parses one directive token.
+     *
+     * @param token      individual directive token, or {@code null} to ignore
+     * @param directives insertion-ordered target map in which the first normalized name wins
+     */
+    private static void parseDirective(final String token, final Map<String, String> directives) {
+        final String trimmed = token == null ? Normal.EMPTY : token.trim();
+        if (trimmed.isEmpty()) {
+            return;
+        }
+        final int equals = trimmed.indexOf(Symbol.C_EQUAL);
+        final String name = equals < 0 ? trimmed : trimmed.substring(0, equals).trim();
+        final String value = equals < 0 ? Normal.EMPTY : unquote(trimmed.substring(equals + 1).trim());
+        directives.putIfAbsent(normalizeName(name), value);
+    }
+
+    /**
      * Validates and returns a required reference.
      *
      * @param value reference to validate
@@ -153,151 +284,6 @@ public class HttpCacheControl {
      */
     private static <T> T require(final T value, final String name) {
         return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
-     * Returns whether the no-cache directive exists.
-     *
-     * @return {@code true} when {@code no-cache} is present
-     */
-    public boolean noCache() {
-        return contains(Http.Cache.NO_CACHE);
-    }
-
-    /**
-     * Returns whether the no-store directive exists.
-     *
-     * @return {@code true} when {@code no-store} is present
-     */
-    public boolean noStore() {
-        return contains(Http.Cache.NO_STORE);
-    }
-
-    /**
-     * Returns whether the only-if-cached directive exists.
-     *
-     * @return {@code true} when {@code only-if-cached} is present
-     */
-    public boolean onlyIfCached() {
-        return contains(Http.Cache.ONLY_IF_CACHED);
-    }
-
-    /**
-     * Returns whether the no-transform directive exists.
-     *
-     * @return {@code true} when {@code no-transform} is present
-     */
-    public boolean noTransform() {
-        return contains(Http.Cache.NO_TRANSFORM);
-    }
-
-    /**
-     * Returns whether the immutable directive exists.
-     *
-     * @return {@code true} when {@code immutable} is present
-     */
-    public boolean immutable() {
-        return contains(Http.Cache.IMMUTABLE);
-    }
-
-    /**
-     * Returns whether the public directive exists.
-     *
-     * @return {@code true} when {@code public} is present
-     */
-    public boolean isPublic() {
-        return contains(Http.Cache.PUBLIC);
-    }
-
-    /**
-     * Returns whether the private directive exists.
-     *
-     * @return {@code true} when {@code private} is present
-     */
-    public boolean isPrivate() {
-        return contains(Http.Cache.PRIVATE);
-    }
-
-    /**
-     * Returns whether the must-revalidate directive exists.
-     *
-     * @return {@code true} when {@code must-revalidate} is present
-     */
-    public boolean mustRevalidate() {
-        return contains(Http.Cache.MUST_REVALIDATE);
-    }
-
-    /**
-     * Returns max-age seconds.
-     *
-     * @return non-negative seconds clamped to {@link Integer#MAX_VALUE}, or {@code -1} when absent or valueless
-     * @throws ProtocolException if the present value is negative or not an integer
-     */
-    public int maxAgeSeconds() {
-        return seconds(Http.Cache.MAX_AGE, -1);
-    }
-
-    /**
-     * Returns shared max-age seconds.
-     *
-     * @return non-negative seconds clamped to {@link Integer#MAX_VALUE}, or {@code -1} when absent or valueless
-     * @throws ProtocolException if the present value is negative or not an integer
-     */
-    public int sMaxAgeSeconds() {
-        return seconds(Http.Cache.S_MAXAGE, -1);
-    }
-
-    /**
-     * Returns max-stale seconds.
-     *
-     * @return non-negative seconds clamped to {@link Integer#MAX_VALUE}, {@link Integer#MAX_VALUE} when valueless, or
-     *         {@code -1} when absent
-     * @throws ProtocolException if the present value is negative or not an integer
-     */
-    public int maxStaleSeconds() {
-        return seconds(Http.Cache.MAX_STALE, Integer.MAX_VALUE);
-    }
-
-    /**
-     * Returns min-fresh seconds.
-     *
-     * @return non-negative seconds clamped to {@link Integer#MAX_VALUE}, or {@code -1} when absent or valueless
-     * @throws ProtocolException if the present value is negative or not an integer
-     */
-    public int minFreshSeconds() {
-        return seconds(Http.Cache.MIN_FRESH, -1);
-    }
-
-    /**
-     * Returns an immutable directive snapshot.
-     *
-     * @return immutable insertion-ordered directive map retained by this snapshot
-     */
-    public Map<String, String> directives() {
-        return directives;
-    }
-
-    /**
-     * Returns whether a directive exists.
-     *
-     * @param name directive name normalized before lookup
-     * @return {@code true} when the normalized name is a key in this snapshot
-     * @throws ValidateException if {@code name} is blank or multi-line
-     */
-    public boolean contains(final String name) {
-        return directives.containsKey(normalizeName(name));
-    }
-
-    /**
-     * Returns a directive value.
-     *
-     * @param name directive name normalized before lookup
-     * @return non-empty directive value, or {@code null} when absent, null, or valueless
-     * @throws ValidateException if {@code name} is blank or multi-line
-     */
-    public String value(final String name) {
-        final String value = directives.get(normalizeName(name));
-        return value == null || value.isEmpty() ? null : value;
     }
 
     /**
@@ -323,6 +309,20 @@ public class HttpCacheControl {
         } catch (final NumberFormatException e) {
             throw new ProtocolException("Invalid Cache-Control seconds", e);
         }
+    }
+
+    /**
+     * Removes optional surrounding quotes.
+     *
+     * @param value directive value to inspect
+     * @return value without one matching pair of surrounding double quotes, or the unchanged value
+     */
+    private static String unquote(final String value) {
+        if (value.length() >= 2 && value.charAt(0) == Symbol.C_DOUBLE_QUOTES
+                && value.charAt(value.length() - 1) == Symbol.C_DOUBLE_QUOTES) {
+            return value.substring(1, value.length() - 1);
+        }
+        return value;
     }
 
 }

@@ -37,16 +37,6 @@ import org.miaixz.bus.core.xyz.ExceptionKit;
 public interface Consumer3X<P1, P2, P3> extends Serializable {
 
     /**
-     * Performs this operation on the given arguments, allowing for checked exceptions.
-     *
-     * @param p1 The first input argument.
-     * @param p2 The second input argument.
-     * @param p3 The third input argument.
-     * @throws Throwable if an error occurs.
-     */
-    void accepting(P1 p1, P2 p2, P3 p3) throws Throwable;
-
-    /**
      * Performs this operation on the given arguments, wrapping any checked exceptions in a runtime exception.
      *
      * @param p1 The first input argument.
@@ -60,6 +50,16 @@ public interface Consumer3X<P1, P2, P3> extends Serializable {
             throw ExceptionKit.wrapRuntime(e);
         }
     }
+
+    /**
+     * Performs this operation on the given arguments, allowing for checked exceptions.
+     *
+     * @param p1 The first input argument.
+     * @param p2 The second input argument.
+     * @param p3 The third input argument.
+     * @throws Throwable if an error occurs.
+     */
+    void accepting(P1 p1, P2 p2, P3 p3) throws Throwable;
 
     /**
      * Returns a composed {@code Consumer3X} that performs, in sequence, this operation followed by the {@code after}

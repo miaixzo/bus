@@ -161,77 +161,6 @@ public class AnimatedGifEncoder {
     }
 
     /**
-     * Sets the delay time between each frame, or changes it for subsequent frames (applies to last frame added).
-     *
-     * @param ms int delay time in milliseconds
-     */
-    public void setDelay(int ms) {
-        delay = Math.round(ms / 10.0f);
-    }
-
-    /**
-     * Sets the GIF frame disposal code for the last added frame and any subsequent frames. Default is 0 if no
-     * transparent color has been set, otherwise 2.
-     *
-     * @param code int disposal code.
-     */
-    public void setDispose(int code) {
-        if (code >= 0) {
-            dispose = code;
-        }
-    }
-
-    /**
-     * Sets the number of times the set of GIF frames should be played. Default is 1; 0 means play indefinitely. Must be
-     * invoked before the first image is added.
-     *
-     * @param iter int number of iterations.
-     */
-    public void setRepeat(int iter) {
-        if (iter >= 0) {
-            repeat = iter;
-        }
-    }
-
-    /**
-     * Sets the transparent color for the last added frame and any subsequent frames. Since all colors are subject to
-     * modification in the quantization process, the color in the final palette for each frame closest to the given
-     * color becomes the transparent color for that frame. May be set to null to indicate no transparent color.
-     *
-     * @param c Color to be treated as transparent on display.
-     */
-    public void setTransparent(Color c) {
-        setTransparent(c, false);
-    }
-
-    /**
-     * Sets the transparent color for the last added frame and any subsequent frames. Since all colors are subject to
-     * modification in the quantization process, the color in the final palette for each frame closest to the given
-     * color becomes the transparent color for that frame. If exactMatch is set to true, transparent color index is
-     * search with exact match, and not looking for the closest one. May be set to null to indicate no transparent
-     * color.
-     *
-     * @param c          Color to be treated as transparent on display.
-     * @param exactMatch whether to look for an exact match or the closest color.
-     */
-    public void setTransparent(Color c, boolean exactMatch) {
-        transparent = c;
-        transparentExactMatch = exactMatch;
-    }
-
-    /**
-     * Sets the background color for the last added frame and any subsequent frames. Since all colors are subject to
-     * modification in the quantization process, the color in the final palette for each frame closest to the given
-     * color becomes the background color for that frame. May be set to null to indicate no background color which will
-     * default to black.
-     *
-     * @param c Color to be treated as background on display.
-     */
-    public void setBackground(Color c) {
-        background = c;
-    }
-
-    /**
      * Adds next GIF frame. The frame is not written immediately, but is actually deferred until the next frame is
      * received so that timing data can be inserted. Invoking <code>finish()</code> flushes all frames. If
      * <code>setSize</code> was not invoked, the size of the first image is used for all subsequent frames.
@@ -308,6 +237,48 @@ public class AnimatedGifEncoder {
     }
 
     /**
+     * Returns whether the encoding process has started.
+     *
+     * @return true if the encoding has started, false otherwise.
+     */
+    public boolean isStarted() {
+        return started;
+    }
+
+    /**
+     * Sets the background color for the last added frame and any subsequent frames. Since all colors are subject to
+     * modification in the quantization process, the color in the final palette for each frame closest to the given
+     * color becomes the background color for that frame. May be set to null to indicate no background color which will
+     * default to black.
+     *
+     * @param c Color to be treated as background on display.
+     */
+    public void setBackground(Color c) {
+        background = c;
+    }
+
+    /**
+     * Sets the delay time between each frame, or changes it for subsequent frames (applies to last frame added).
+     *
+     * @param ms int delay time in milliseconds
+     */
+    public void setDelay(int ms) {
+        delay = Math.round(ms / 10.0f);
+    }
+
+    /**
+     * Sets the GIF frame disposal code for the last added frame and any subsequent frames. Default is 0 if no
+     * transparent color has been set, otherwise 2.
+     *
+     * @param code int disposal code.
+     */
+    public void setDispose(int code) {
+        if (code >= 0) {
+            dispose = code;
+        }
+    }
+
+    /**
      * Sets frame rate in frames per second. Equivalent to <code>setDelay(1000/fps)</code>.
      *
      * @param fps float frame rate (frames per second)
@@ -333,6 +304,18 @@ public class AnimatedGifEncoder {
     }
 
     /**
+     * Sets the number of times the set of GIF frames should be played. Default is 1; 0 means play indefinitely. Must be
+     * invoked before the first image is added.
+     *
+     * @param iter int number of iterations.
+     */
+    public void setRepeat(int iter) {
+        if (iter >= 0) {
+            repeat = iter;
+        }
+    }
+
+    /**
      * Sets the GIF frame size. The default size is the size of the first frame added if this method is not invoked.
      *
      * @param w int frame width.
@@ -348,6 +331,32 @@ public class AnimatedGifEncoder {
         if (height < 1)
             height = 240;
         sizeSet = true;
+    }
+
+    /**
+     * Sets the transparent color for the last added frame and any subsequent frames. Since all colors are subject to
+     * modification in the quantization process, the color in the final palette for each frame closest to the given
+     * color becomes the transparent color for that frame. May be set to null to indicate no transparent color.
+     *
+     * @param c Color to be treated as transparent on display.
+     */
+    public void setTransparent(Color c) {
+        setTransparent(c, false);
+    }
+
+    /**
+     * Sets the transparent color for the last added frame and any subsequent frames. Since all colors are subject to
+     * modification in the quantization process, the color in the final palette for each frame closest to the given
+     * color becomes the transparent color for that frame. If exactMatch is set to true, transparent color index is
+     * search with exact match, and not looking for the closest one. May be set to null to indicate no transparent
+     * color.
+     *
+     * @param c          Color to be treated as transparent on display.
+     * @param exactMatch whether to look for an exact match or the closest color.
+     */
+    public void setTransparent(Color c, boolean exactMatch) {
+        transparent = c;
+        transparentExactMatch = exactMatch;
     }
 
     /**
@@ -386,15 +395,6 @@ public class AnimatedGifEncoder {
             ok = false;
         }
         return started = ok;
-    }
-
-    /**
-     * Returns whether the encoding process has started.
-     *
-     * @return true if the encoding has started, false otherwise.
-     */
-    public boolean isStarted() {
-        return started;
     }
 
     /**
@@ -458,18 +458,6 @@ public class AnimatedGifEncoder {
             i++;
         }
         return minpos;
-    }
-
-    /**
-     * Returns true if the exact matching color is existing, and used in the color palette, otherwise, return false.
-     * This method has to be called before finishing the image, because after finished the palette is destroyed and it
-     * will always return false.
-     *
-     * @param c The color to check.
-     * @return true if the color is used in the palette.
-     */
-    boolean isColorUsed(Color c) {
-        return findExact(c) != -1;
     }
 
     /**
@@ -654,6 +642,18 @@ public class AnimatedGifEncoder {
         for (int i = 0; i < s.length(); i++) {
             out.write((byte) s.charAt(i));
         }
+    }
+
+    /**
+     * Returns true if the exact matching color is existing, and used in the color palette, otherwise, return false.
+     * This method has to be called before finishing the image, because after finished the palette is destroyed and it
+     * will always return false.
+     *
+     * @param c The color to check.
+     * @return true if the color is used in the palette.
+     */
+    boolean isColorUsed(Color c) {
+        return findExact(c) != -1;
     }
 
 }

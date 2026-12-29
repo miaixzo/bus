@@ -91,6 +91,78 @@ public class Hybrid implements CacheX<String, Object> {
     }
 
     /**
+     * Clears both the primary backend and the mirror when present.
+     */
+    @Override
+    public void clear() {
+        synchronized (cache) {
+            cache.clear();
+            if (mirror != null) {
+                mirror.clear();
+            }
+        }
+    }
+
+    /**
+     * Returns whether the primary backend has a live value for the key.
+     *
+     * @param key cache key
+     * @return {@code true} when the key exists
+     */
+    @Override
+    public boolean containsKey(String key) {
+        return cache.read(key) != null;
+    }
+
+    /**
+     * Increments a counter on the primary backend when supported, otherwise on the mirror.
+     *
+     * @param key counter key
+     * @return incremented counter value
+     */
+    @Override
+    public long increment(String key) {
+        long value = primaryCounter ? cache.increment(key)
+                : mirror == null ? cache.increment(key) : mirror.increment(key);
+        Logger.debug(
+                false,
+                "Cache",
+                "Hybrid cache counter incremented: primaryCounter={}, mirrorPresent={}, keyPresent={}, counterValue={}",
+                primaryCounter,
+                mirror != null,
+                key != null,
+                value);
+        return value;
+    }
+
+    /**
+     * Returns current primary keys, using the mirror only to enumerate candidates when primary scanning is absent.
+     *
+     * @param prefix cache key prefix
+     * @return matching keys
+     */
+    @Override
+    public List<String> keys(String prefix) {
+        Logger.debug(
+                true,
+                "Cache",
+                "Hybrid cache key scan started: primaryScan={}, mirrorPresent={}, prefixPresent={}",
+                primaryScan,
+                mirror != null,
+                prefix != null);
+        List<String> result = primaryScan ? cache.keys(prefix) : List.copyOf(scan(prefix).keySet());
+        Logger.debug(
+                false,
+                "Cache",
+                "Hybrid cache key scan completed: primaryScan={}, mirrorPresent={}, prefixPresent={}, resultCount={}",
+                primaryScan,
+                mirror != null,
+                prefix != null,
+                result.size());
+        return result;
+    }
+
+    /**
      * Reads the authoritative primary value; mirror entries never resurrect missing primary values.
      *
      * @param key cache key
@@ -113,30 +185,43 @@ public class Hybrid implements CacheX<String, Object> {
     }
 
     /**
-     * Returns whether the primary backend has a live value for the key.
+     * Removes keys from both the primary backend and the mirror when present.
      *
-     * @param key cache key
-     * @return {@code true} when the key exists
+     * @param keys cache keys
      */
     @Override
-    public boolean containsKey(String key) {
-        return cache.read(key) != null;
+    public void remove(String... keys) {
+        synchronized (cache) {
+            cache.remove(keys);
+            if (mirror != null) {
+                mirror.remove(keys);
+            }
+        }
     }
 
     /**
-     * Writes one entry to the primary backend and mirrors it when a mirror is configured.
+     * Refreshes TTL on the primary backend and mirror, succeeding when either side is refreshed.
      *
      * @param key    cache key
-     * @param value  cache value
      * @param expire expiration in milliseconds
+     * @return {@code true} when at least one backend refreshed the key
      */
     @Override
-    public void write(String key, Object value, long expire) {
+    public boolean renew(String key, long expire) {
         synchronized (cache) {
-            cache.write(key, value, expire);
-            if (mirror != null) {
-                mirror.write(key, value, expire);
-            }
+            boolean renewed = cache.renew(key, expire);
+            boolean mirrorRenewed = mirror != null && mirror.renew(key, expire);
+            boolean result = mirrorRenewed || renewed;
+            Logger.debug(
+                    false,
+                    "Cache",
+                    "Hybrid cache ttl renewed: keyPresent={}, expireMs={}, primaryRenewed={}, mirrorRenewed={}, renewed={}",
+                    key != null,
+                    expire,
+                    renewed,
+                    mirrorRenewed,
+                    result);
+            return result;
         }
     }
 
@@ -197,50 +282,6 @@ public class Hybrid implements CacheX<String, Object> {
     }
 
     /**
-     * Writes multiple entries to the primary backend and mirrors them when a mirror is configured.
-     *
-     * @param map    cache entries
-     * @param expire expiration in milliseconds
-     */
-    @Override
-    public void write(Map<String, Object> map, long expire) {
-        synchronized (cache) {
-            cache.write(map, expire);
-            if (mirror != null) {
-                mirror.write(map, expire);
-            }
-        }
-    }
-
-    /**
-     * Removes keys from both the primary backend and the mirror when present.
-     *
-     * @param keys cache keys
-     */
-    @Override
-    public void remove(String... keys) {
-        synchronized (cache) {
-            cache.remove(keys);
-            if (mirror != null) {
-                mirror.remove(keys);
-            }
-        }
-    }
-
-    /**
-     * Clears both the primary backend and the mirror when present.
-     */
-    @Override
-    public void clear() {
-        synchronized (cache) {
-            cache.clear();
-            if (mirror != null) {
-                mirror.clear();
-            }
-        }
-    }
-
-    /**
      * Scans the primary backend when supported; otherwise uses mirror keys to read current primary values.
      *
      * @param prefix cache key prefix
@@ -271,76 +312,35 @@ public class Hybrid implements CacheX<String, Object> {
     }
 
     /**
-     * Returns current primary keys, using the mirror only to enumerate candidates when primary scanning is absent.
-     *
-     * @param prefix cache key prefix
-     * @return matching keys
-     */
-    @Override
-    public List<String> keys(String prefix) {
-        Logger.debug(
-                true,
-                "Cache",
-                "Hybrid cache key scan started: primaryScan={}, mirrorPresent={}, prefixPresent={}",
-                primaryScan,
-                mirror != null,
-                prefix != null);
-        List<String> result = primaryScan ? cache.keys(prefix) : List.copyOf(scan(prefix).keySet());
-        Logger.debug(
-                false,
-                "Cache",
-                "Hybrid cache key scan completed: primaryScan={}, mirrorPresent={}, prefixPresent={}, resultCount={}",
-                primaryScan,
-                mirror != null,
-                prefix != null,
-                result.size());
-        return result;
-    }
-
-    /**
-     * Increments a counter on the primary backend when supported, otherwise on the mirror.
-     *
-     * @param key counter key
-     * @return incremented counter value
-     */
-    @Override
-    public long increment(String key) {
-        long value = primaryCounter ? cache.increment(key)
-                : mirror == null ? cache.increment(key) : mirror.increment(key);
-        Logger.debug(
-                false,
-                "Cache",
-                "Hybrid cache counter incremented: primaryCounter={}, mirrorPresent={}, keyPresent={}, counterValue={}",
-                primaryCounter,
-                mirror != null,
-                key != null,
-                value);
-        return value;
-    }
-
-    /**
-     * Refreshes TTL on the primary backend and mirror, succeeding when either side is refreshed.
+     * Writes one entry to the primary backend and mirrors it when a mirror is configured.
      *
      * @param key    cache key
+     * @param value  cache value
      * @param expire expiration in milliseconds
-     * @return {@code true} when at least one backend refreshed the key
      */
     @Override
-    public boolean renew(String key, long expire) {
+    public void write(String key, Object value, long expire) {
         synchronized (cache) {
-            boolean renewed = cache.renew(key, expire);
-            boolean mirrorRenewed = mirror != null && mirror.renew(key, expire);
-            boolean result = mirrorRenewed || renewed;
-            Logger.debug(
-                    false,
-                    "Cache",
-                    "Hybrid cache ttl renewed: keyPresent={}, expireMs={}, primaryRenewed={}, mirrorRenewed={}, renewed={}",
-                    key != null,
-                    expire,
-                    renewed,
-                    mirrorRenewed,
-                    result);
-            return result;
+            cache.write(key, value, expire);
+            if (mirror != null) {
+                mirror.write(key, value, expire);
+            }
+        }
+    }
+
+    /**
+     * Writes multiple entries to the primary backend and mirrors them when a mirror is configured.
+     *
+     * @param map    cache entries
+     * @param expire expiration in milliseconds
+     */
+    @Override
+    public void write(Map<String, Object> map, long expire) {
+        synchronized (cache) {
+            cache.write(map, expire);
+            if (mirror != null) {
+                mirror.write(map, expire);
+            }
         }
     }
 

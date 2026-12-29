@@ -73,40 +73,71 @@ public final class ItemEditor {
     }
 
     /**
-     * Tests strict path ancestry.
+     * Recognizes the complete server-owned overlay protection envelope without decrypting it.
      *
-     * @param parent canonical ancestor
-     * @param child  canonical descendant
-     * @return ancestry result
+     * @param overlay relationship-local storage value
+     * @return whether exactly one nonblank protected value is present and a protecting codec is available
      */
-    private static boolean ancestor(String parent, String child) {
-        return parent.isEmpty() || parent.equals(child) || child.startsWith(parent + Symbol.SLASH);
+    public boolean isProtectedOverlay(JsonValue.ObjectValue overlay) {
+        return overlay != null && overlay.values().size() == 1
+                && overlay.values().get("$protected") instanceof JsonValue.StringValue text && !text.value().isBlank()
+                && !(secrets instanceof NoOpSecretCodec);
     }
 
     /**
-     * Rejects view placeholders in replacement data.
+     * Evaluates overlay storage against the selected definition's current or frozen sensitivity rules.
      *
-     * @param value replacement
-     * @return whether a placeholder occurs
+     * @param source  already verified selected definition
+     * @param overlay relationship-local storage value
+     * @return whether a nonempty sensitive overlay is missing a valid protection envelope
      */
-    private static boolean containsMask(JsonValue value) {
-        if (value instanceof JsonValue.StringValue text)
-            return SecretMasker.MASK.equals(text.value());
-        if (value instanceof JsonValue.ObjectValue object)
-            return object.values().values().stream().anyMatch(ItemEditor::containsMask);
-        if (value instanceof JsonValue.ArrayValue array)
-            return array.values().stream().anyMatch(ItemEditor::containsMask);
-        return false;
+    public boolean needsOverlayProtection(ItemCodec.Document source, JsonValue.ObjectValue overlay) {
+        return overlay != null && !overlay.values().isEmpty()
+                && (source.protection() != ItemCodec.Protection.NONE
+                        || source.rules().values().stream().anyMatch(ItemCodec.Rule::sensitive))
+                && !isProtectedOverlay(overlay);
     }
 
     /**
-     * Detaches an entity without ORM state.
+     * Reveals a verified protected definition for the requested operation.
      *
-     * @param item source entity
-     * @return defensive copy
+     * @param stored protected item
+     * @return invocation-local plaintext definition
      */
-    private static Item copy(Item item) {
-        return JsonKit.toPojo(JsonKit.toJsonString(item), Item.class);
+    public ItemCodec.Document open(Item stored) {
+        if (stored.getChecksum() == null || !stored.getChecksum().equals(codec.checksum(stored)))
+            throw new IllegalStateException("Definition checksum mismatch");
+        if (!Integer.valueOf(1).equals(stored.getEncrypted()))
+            return codec.decode(stored.getContent(), stored.getFormat(), stored.getSchema(), stored.getExtension());
+        if (secrets instanceof NoOpSecretCodec)
+            throw new IllegalStateException("Protecting codec required");
+        boolean keys = keyMode(stored);
+        ItemCodec.Document parsed = codec.decode(
+                keys ? stored.getContent() : secrets.decrypt(stored.getContent()),
+                stored.getFormat(),
+                stored.getSchema() == null ? null
+                        : protection(stored) == ItemCodec.Protection.VALUES ? stored.getSchema()
+                                : secrets.decrypt(stored.getSchema()),
+                keys ? stored.getExtension() : secrets.decrypt(stored.getExtension()));
+        return keys ? crypt(parsed, false, null, null) : parsed;
+    }
+
+    /**
+     * Opens an authorized frozen relationship overlay.
+     *
+     * @param overlay frozen protected object
+     * @return exact plaintext overlay
+     */
+    public JsonValue.ObjectValue openOverlay(JsonValue.ObjectValue overlay) {
+        if (overlay == null || !overlay.values().containsKey("$protected"))
+            return overlay;
+        if (overlay.values().size() != 1 || !(overlay.values().get("$protected") instanceof JsonValue.StringValue text)
+                || secrets instanceof NoOpSecretCodec)
+            throw new IllegalStateException("Invalid protected overlay");
+        JsonValue value = ItemCodec.tree(secrets.decrypt(text.value()));
+        if (!(value instanceof JsonValue.ObjectValue object))
+            throw new IllegalStateException("Overlay object required");
+        return object;
     }
 
     /**
@@ -273,203 +304,123 @@ public final class ItemEditor {
     }
 
     /**
-     * Verifies that every affected old member was explicitly deleted before retiring its sensitive rule. Present
-     * replacement data, including JSON null, still requires the protection rule.
+     * Reads the explicit storage marker without opening any protected value.
      *
-     * @param path     previous sensitive rule coordinate
-     * @param before   previous plaintext definition
-     * @param after    processed current definition
-     * @param commands explicit member intents
-     * @param used     verified consumed intent coordinates
-     * @return whether the rule protects no remaining data after explicit deletion
+     * @param item stored definition
+     * @return storage layout; legacy opaque definitions retain WHOLE
      */
-    private boolean removed(
-            String path,
-            ItemCodec.Document before,
-            ItemCodec.Document after,
-            Map<String, SecretAction> commands,
-            Set<String> used) {
-        if (ItemCodec.at(after.values(), path) != null || ItemCodec.at(after.defaults(), path) != null)
-            return false;
-        Set<String> selected = new TreeSet<>();
-        before.properties().keySet().forEach(name -> {
-            String pointer = ItemCodec.coordinate(name);
-            if (ancestor(path, pointer))
-                selected.add(pointer);
-            else if (ancestor(pointer, path))
+    public ItemCodec.Protection protection(Item item) {
+        if (!Integer.valueOf(1).equals(item.getEncrypted()))
+            return ItemCodec.Protection.NONE;
+        if (item.getExtension() == null || !item.getExtension().stripLeading().startsWith(Symbol.BRACE_LEFT))
+            return ItemCodec.Protection.WHOLE;
+        JsonValue raw = ItemCodec.tree(item.getExtension());
+        if (raw instanceof JsonValue.ObjectValue root
+                && root.values().get("services") instanceof JsonValue.ObjectValue services
+                && services.values().get("protection") instanceof JsonValue.StringValue mode
+                && Set.of("KEYS", "VALUES").contains(mode.value()))
+            return ItemCodec.Protection.valueOf(mode.value());
+        return ItemCodec.Protection.WHOLE;
+    }
+
+    /**
+     * Protects sensitive relationship-local values as one opaque object.
+     *
+     * @param source  parsed source sensitivity
+     * @param overlay explicit application values
+     * @return protected overlay
+     */
+    public JsonValue.ObjectValue protectOverlay(ItemCodec.Document source, JsonValue.ObjectValue overlay) {
+        if (overlay == null || overlay.values().isEmpty())
+            return overlay;
+        if (overlay.values().containsKey("$protected"))
+            throw new IllegalArgumentException("Overlay protection is server-owned");
+        if (needsOverlayProtection(source, overlay))
+            return new JsonValue.ObjectValue(
+                    Map.of("$protected", new JsonValue.StringValue(secrets.protect(ItemCodec.encode(overlay)))));
+        return overlay;
+    }
+
+    /**
+     * Restores authorized immutable content as current input, without version behavior.
+     *
+     * @param current   current definition
+     * @param published exact protected content
+     * @return explicit restore candidate and sensitive edit intent
+     */
+    public Restoration restore(Item current, Item published) {
+        ItemCodec.Document doc = open(published);
+        Item candidate = copy(published);
+        candidate.setId(current.getId());
+        candidate.setEdition(current.getEdition());
+        ItemCodec.Document plain = new ItemCodec.Document(doc.properties(), doc.rules(), doc.schema(), doc.management(),
+                ItemCodec.Protection.NONE);
+        candidate.setContent(codec.content(plain));
+        candidate.setSchema(ItemCodec.encode(plain.schema()));
+        candidate.setExtension(codec.extension(plain));
+        Map<String, SecretAction> actions = new TreeMap<>();
+        doc.properties().forEach((key, p) -> {
+            String path = key.isEmpty() || key.startsWith(Symbol.SLASH) ? key : JsonSchema.pointer(Normal.EMPTY, key);
+            if (doc.protection() == ItemCodec.Protection.WHOLE) {
+                if (p.value() != null)
+                    actions.put(path + "/value", SecretAction.REPLACE);
+                if (p.defaultValue() != null)
+                    actions.put(path + "/default", SecretAction.REPLACE);
+            } else
+                for (var rule : doc.rules().entrySet())
+                    if (rule.getValue().sensitive()) {
+                        String selected = ancestor(rule.getKey(), path) ? path
+                                : ancestor(path, rule.getKey()) ? rule.getKey() : null;
+                        if (selected == null)
+                            continue;
+                        String relative = selected.substring(path.length());
+                        if (ItemCodec.at(p.value(), relative) != null)
+                            actions.put(selected + "/value", SecretAction.REPLACE);
+                        if (ItemCodec.at(p.defaultValue(), relative) != null)
+                            actions.put(selected + "/default", SecretAction.REPLACE);
+                    }
+        });
+        ItemCodec.Document currentDocument = open(current);
+        Set<String> oldPaths = new TreeSet<>();
+        currentDocument.rules().forEach((path, rule) -> {
+            if (rule.sensitive())
+                oldPaths.add(path);
+        });
+        Set<String> names = new TreeSet<>(currentDocument.properties().keySet());
+        names.addAll(doc.properties().keySet());
+        for (String name : names) {
+            String path = name.isEmpty() || name.startsWith(Symbol.SLASH) ? name
+                    : JsonSchema.pointer(Normal.EMPTY, name);
+            Set<String> selected = new TreeSet<>();
+            if (currentDocument.protection() == ItemCodec.Protection.WHOLE)
                 selected.add(path);
-        });
-        return !selected.isEmpty() && selected.stream().allMatch(
-                pointer -> commands.get(pointer + "/value") == SecretAction.DELETE
-                        && commands.get(pointer + "/default") == SecretAction.DELETE
-                        && used.contains(pointer + "/value") && used.contains(pointer + "/default"));
-    }
-
-    /**
-     * Applies atomic dynamic-attribute edits without interpreting metadata as business paths.
-     *
-     * @param name                exact definition key
-     * @param before              previous plaintext property
-     * @param incoming            submitted property
-     * @param changed             already processed business members
-     * @param protectedAttributes whether metadata requires protection
-     * @param commands            exact edit intents
-     * @param used                consumed command coordinates
-     * @return complete property with untouched attributes retained
-     */
-    private Property editAttributes(
-            String name,
-            Property before,
-            Property incoming,
-            Property changed,
-            boolean protectedAttributes,
-            Map<String, SecretAction> commands,
-            Set<String> used) {
-        Set<String> attributes = new TreeSet<>(changed.attributes().keySet());
-        if (before != null)
-            attributes.addAll(before.attributes().keySet());
-        attributes.addAll(commands.keySet());
-        for (String attribute : attributes) {
-            if (!ItemCodec.isAttribute(attribute))
-                continue;
-            String coordinate = ItemCodec.attributePath(name, attribute);
-            SecretAction action = commands.get(attribute);
-            JsonValue previous = before == null ? null : before.get(attribute),
-                    candidate = incoming == null ? null : incoming.get(attribute);
-            if (action != null)
-                used.add(coordinate);
-            if (action == SecretAction.DELETE)
-                candidate = null;
-            else if (action == SecretAction.REPLACE) {
-                if (candidate == null || protectedAttributes && containsMask(candidate))
-                    throw new IllegalArgumentException("Explicit attribute replacement required");
-            } else if (protectedAttributes || action == SecretAction.KEEP) {
-                if (previous == null && candidate != null)
-                    throw new IllegalArgumentException("New sensitive attribute requires REPLACE");
-                candidate = previous;
-            }
-            changed = changed.with(attribute, candidate);
+            for (String protectedPath : oldPaths)
+                if (ancestor(protectedPath, path))
+                    selected.add(path);
+                else if (ancestor(path, protectedPath))
+                    selected.add(protectedPath);
+            Property target = doc.properties().get(name);
+            Set<String> attributes = new TreeSet<>();
+            if (target != null)
+                attributes.addAll(target.attributes().keySet());
+            if (currentDocument.properties().get(name) != null)
+                attributes.addAll(currentDocument.properties().get(name).attributes().keySet());
+            for (String attribute : attributes)
+                if (ItemCodec.isAttribute(attribute))
+                    actions.put(
+                            ItemCodec.attributePath(name, attribute),
+                            target != null && target.contains(attribute) ? SecretAction.REPLACE : SecretAction.DELETE);
+            for (String protectedPath : selected)
+                for (String member : List.of("value", "default")) {
+                    JsonValue node = target == null ? null
+                            : member.equals("value") ? target.value() : target.defaultValue();
+                    node = ItemCodec.at(node, protectedPath.substring(path.length()));
+                    actions.put(
+                            protectedPath + Symbol.SLASH + member,
+                            node == null ? SecretAction.DELETE : SecretAction.REPLACE);
+                }
         }
-        return changed;
-    }
-
-    /**
-     * Applies one member's protected edit intent.
-     *
-     * @param path     property path
-     * @param member   value/default
-     * @param old      old plaintext member
-     * @param fresh    incoming member
-     * @param before   previous rules
-     * @param incoming next rules
-     * @param whole    whole protection
-     * @param commands explicit intents
-     * @param used     consumed commands
-     * @return edited member
-     */
-    private JsonValue edit(
-            String path,
-            String member,
-            JsonValue old,
-            JsonValue fresh,
-            ItemCodec.Document before,
-            ItemCodec.Document incoming,
-            boolean whole,
-            Map<String, SecretAction> commands,
-            Set<String> used) {
-        Set<String> sensitive = new TreeSet<>();
-        if (whole || before != null && before.protection() == ItemCodec.Protection.WHOLE)
-            sensitive.add(path);
-        if (before != null)
-            before.rules().forEach((p, r) -> {
-                if (r.sensitive())
-                    sensitive.add(p);
-            });
-        incoming.rules().forEach((p, r) -> {
-            if (r.sensitive())
-                sensitive.add(p);
-        });
-        JsonValue result = fresh;
-        for (String pointer : sensitive) {
-            if (!(ancestor(pointer, path) || ancestor(path, pointer)))
-                continue;
-            if (sensitive.stream().anyMatch(p -> !p.equals(pointer) && ancestor(p, pointer) && ancestor(path, p)))
-                continue;
-            String selected = ancestor(pointer, path) ? path : pointer, relative = selected.substring(path.length());
-            String command = selected + Symbol.SLASH + member;
-            SecretAction action = commands.get(command);
-            JsonValue previous = relative.isEmpty() ? old : ItemCodec.at(old, relative),
-                    candidate = relative.isEmpty() ? result : ItemCodec.at(result, relative);
-            if (action != null)
-                used.add(command);
-            if (action == SecretAction.REPLACE) {
-                if (candidate == null || containsMask(candidate))
-                    throw new IllegalArgumentException("Explicit secret replacement required");
-            } else if (action == SecretAction.DELETE) {
-                if (relative.isEmpty())
-                    result = null;
-                else if (result != null)
-                    result = ItemCodec.write(result, relative, null, true);
-            } else {
-                if (previous == null && candidate != null)
-                    throw new IllegalArgumentException("New sensitive member requires REPLACE");
-                if (relative.isEmpty())
-                    result = previous;
-                else if (previous != null)
-                    result = ItemCodec.write(
-                            result == null ? new JsonValue.ObjectValue(Map.of()) : result,
-                            relative,
-                            previous,
-                            false);
-                else if (result != null)
-                    result = ItemCodec.write(result, relative, null, true);
-            }
-        }
-        return result;
-    }
-
-    /**
-     * Reveals a verified protected definition for the requested operation.
-     *
-     * @param stored protected item
-     * @return invocation-local plaintext definition
-     */
-    public ItemCodec.Document open(Item stored) {
-        if (stored.getChecksum() == null || !stored.getChecksum().equals(codec.checksum(stored)))
-            throw new IllegalStateException("Definition checksum mismatch");
-        if (!Integer.valueOf(1).equals(stored.getEncrypted()))
-            return codec.decode(stored.getContent(), stored.getFormat(), stored.getSchema(), stored.getExtension());
-        if (secrets instanceof NoOpSecretCodec)
-            throw new IllegalStateException("Protecting codec required");
-        boolean keys = keyMode(stored);
-        ItemCodec.Document parsed = codec.decode(
-                keys ? stored.getContent() : secrets.decrypt(stored.getContent()),
-                stored.getFormat(),
-                stored.getSchema() == null ? null
-                        : protection(stored) == ItemCodec.Protection.VALUES ? stored.getSchema()
-                                : secrets.decrypt(stored.getSchema()),
-                keys ? stored.getExtension() : secrets.decrypt(stored.getExtension()));
-        return keys ? crypt(parsed, false, null, null) : parsed;
-    }
-
-    /**
-     * Returns a detached safe view after storage verification.
-     *
-     * @param stored protected item
-     * @return masked definition
-     */
-    public ItemCodec.Document view(Item stored) {
-        if (Integer.valueOf(1).equals(stored.getEncrypted()) && keyMode(stored)) {
-            if (stored.getChecksum() == null || !stored.getChecksum().equals(codec.checksum(stored)))
-                throw new IllegalStateException("Definition checksum mismatch");
-            return masker.mask(
-                    codec.decode(
-                            stored.getContent(),
-                            stored.getFormat(),
-                            protection(stored) == ItemCodec.Protection.VALUES ? stored.getSchema() : null,
-                            stored.getExtension()));
-        }
-        return masker.mask(open(stored));
+        return new Restoration(candidate, actions);
     }
 
     /**
@@ -529,6 +480,63 @@ public final class ItemEditor {
             opened.add(path);
         }
         return selected;
+    }
+
+    /**
+     * Returns a detached safe view after storage verification.
+     *
+     * @param stored protected item
+     * @return masked definition
+     */
+    public ItemCodec.Document view(Item stored) {
+        if (Integer.valueOf(1).equals(stored.getEncrypted()) && keyMode(stored)) {
+            if (stored.getChecksum() == null || !stored.getChecksum().equals(codec.checksum(stored)))
+                throw new IllegalStateException("Definition checksum mismatch");
+            return masker.mask(
+                    codec.decode(
+                            stored.getContent(),
+                            stored.getFormat(),
+                            protection(stored) == ItemCodec.Protection.VALUES ? stored.getSchema() : null,
+                            stored.getExtension()));
+        }
+        return masker.mask(open(stored));
+    }
+
+    /**
+     * Tests strict path ancestry.
+     *
+     * @param parent canonical ancestor
+     * @param child  canonical descendant
+     * @return ancestry result
+     */
+    private static boolean ancestor(String parent, String child) {
+        return parent.isEmpty() || parent.equals(child) || child.startsWith(parent + Symbol.SLASH);
+    }
+
+    /**
+     * Rejects view placeholders in replacement data.
+     *
+     * @param value replacement
+     * @return whether a placeholder occurs
+     */
+    private static boolean containsMask(JsonValue value) {
+        if (value instanceof JsonValue.StringValue text)
+            return SecretMasker.MASK.equals(text.value());
+        if (value instanceof JsonValue.ObjectValue object)
+            return object.values().values().stream().anyMatch(ItemEditor::containsMask);
+        if (value instanceof JsonValue.ArrayValue array)
+            return array.values().stream().anyMatch(ItemEditor::containsMask);
+        return false;
+    }
+
+    /**
+     * Detaches an entity without ORM state.
+     *
+     * @param item source entity
+     * @return defensive copy
+     */
+    private static Item copy(Item item) {
+        return JsonKit.toPojo(JsonKit.toJsonString(item), Item.class);
     }
 
     /**
@@ -634,21 +642,6 @@ public final class ItemEditor {
     }
 
     /**
-     * Reuses unchanged protected members instead of assigning a new random ciphertext.
-     *
-     * @param value    plaintext to protect or ciphertext to reveal
-     * @param encrypt  true to protect, false to reveal the node
-     * @param previous old plaintext
-     * @param stored   old ciphertext
-     * @return protected or revealed node
-     */
-    private JsonValue protectedValue(JsonValue value, boolean encrypt, JsonValue previous, JsonValue stored) {
-        if (encrypt && stored != null && Objects.equals(ItemCodec.encode(value), ItemCodec.encode(previous)))
-            return stored;
-        return cryptValue(value, encrypt);
-    }
-
-    /**
      * Protects one typed node.
      *
      * @param value   node
@@ -664,6 +657,129 @@ public final class ItemEditor {
     }
 
     /**
+     * Applies one member's protected edit intent.
+     *
+     * @param path     property path
+     * @param member   value/default
+     * @param old      old plaintext member
+     * @param fresh    incoming member
+     * @param before   previous rules
+     * @param incoming next rules
+     * @param whole    whole protection
+     * @param commands explicit intents
+     * @param used     consumed commands
+     * @return edited member
+     */
+    private JsonValue edit(
+            String path,
+            String member,
+            JsonValue old,
+            JsonValue fresh,
+            ItemCodec.Document before,
+            ItemCodec.Document incoming,
+            boolean whole,
+            Map<String, SecretAction> commands,
+            Set<String> used) {
+        Set<String> sensitive = new TreeSet<>();
+        if (whole || before != null && before.protection() == ItemCodec.Protection.WHOLE)
+            sensitive.add(path);
+        if (before != null)
+            before.rules().forEach((p, r) -> {
+                if (r.sensitive())
+                    sensitive.add(p);
+            });
+        incoming.rules().forEach((p, r) -> {
+            if (r.sensitive())
+                sensitive.add(p);
+        });
+        JsonValue result = fresh;
+        for (String pointer : sensitive) {
+            if (!(ancestor(pointer, path) || ancestor(path, pointer)))
+                continue;
+            if (sensitive.stream().anyMatch(p -> !p.equals(pointer) && ancestor(p, pointer) && ancestor(path, p)))
+                continue;
+            String selected = ancestor(pointer, path) ? path : pointer, relative = selected.substring(path.length());
+            String command = selected + Symbol.SLASH + member;
+            SecretAction action = commands.get(command);
+            JsonValue previous = relative.isEmpty() ? old : ItemCodec.at(old, relative),
+                    candidate = relative.isEmpty() ? result : ItemCodec.at(result, relative);
+            if (action != null)
+                used.add(command);
+            if (action == SecretAction.REPLACE) {
+                if (candidate == null || containsMask(candidate))
+                    throw new IllegalArgumentException("Explicit secret replacement required");
+            } else if (action == SecretAction.DELETE) {
+                if (relative.isEmpty())
+                    result = null;
+                else if (result != null)
+                    result = ItemCodec.write(result, relative, null, true);
+            } else {
+                if (previous == null && candidate != null)
+                    throw new IllegalArgumentException("New sensitive member requires REPLACE");
+                if (relative.isEmpty())
+                    result = previous;
+                else if (previous != null)
+                    result = ItemCodec.write(
+                            result == null ? new JsonValue.ObjectValue(Map.of()) : result,
+                            relative,
+                            previous,
+                            false);
+                else if (result != null)
+                    result = ItemCodec.write(result, relative, null, true);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Applies atomic dynamic-attribute edits without interpreting metadata as business paths.
+     *
+     * @param name                exact definition key
+     * @param before              previous plaintext property
+     * @param incoming            submitted property
+     * @param changed             already processed business members
+     * @param protectedAttributes whether metadata requires protection
+     * @param commands            exact edit intents
+     * @param used                consumed command coordinates
+     * @return complete property with untouched attributes retained
+     */
+    private Property editAttributes(
+            String name,
+            Property before,
+            Property incoming,
+            Property changed,
+            boolean protectedAttributes,
+            Map<String, SecretAction> commands,
+            Set<String> used) {
+        Set<String> attributes = new TreeSet<>(changed.attributes().keySet());
+        if (before != null)
+            attributes.addAll(before.attributes().keySet());
+        attributes.addAll(commands.keySet());
+        for (String attribute : attributes) {
+            if (!ItemCodec.isAttribute(attribute))
+                continue;
+            String coordinate = ItemCodec.attributePath(name, attribute);
+            SecretAction action = commands.get(attribute);
+            JsonValue previous = before == null ? null : before.get(attribute),
+                    candidate = incoming == null ? null : incoming.get(attribute);
+            if (action != null)
+                used.add(coordinate);
+            if (action == SecretAction.DELETE)
+                candidate = null;
+            else if (action == SecretAction.REPLACE) {
+                if (candidate == null || protectedAttributes && containsMask(candidate))
+                    throw new IllegalArgumentException("Explicit attribute replacement required");
+            } else if (protectedAttributes || action == SecretAction.KEEP) {
+                if (previous == null && candidate != null)
+                    throw new IllegalArgumentException("New sensitive attribute requires REPLACE");
+                candidate = previous;
+            }
+            changed = changed.with(attribute, candidate);
+        }
+        return changed;
+    }
+
+    /**
      * Detects explicit per-key storage metadata.
      *
      * @param item stored definition
@@ -674,186 +790,51 @@ public final class ItemEditor {
     }
 
     /**
-     * Reads the explicit storage marker without opening any protected value.
+     * Reuses unchanged protected members instead of assigning a new random ciphertext.
      *
-     * @param item stored definition
-     * @return storage layout; legacy opaque definitions retain WHOLE
+     * @param value    plaintext to protect or ciphertext to reveal
+     * @param encrypt  true to protect, false to reveal the node
+     * @param previous old plaintext
+     * @param stored   old ciphertext
+     * @return protected or revealed node
      */
-    public ItemCodec.Protection protection(Item item) {
-        if (!Integer.valueOf(1).equals(item.getEncrypted()))
-            return ItemCodec.Protection.NONE;
-        if (item.getExtension() == null || !item.getExtension().stripLeading().startsWith(Symbol.BRACE_LEFT))
-            return ItemCodec.Protection.WHOLE;
-        JsonValue raw = ItemCodec.tree(item.getExtension());
-        if (raw instanceof JsonValue.ObjectValue root
-                && root.values().get("services") instanceof JsonValue.ObjectValue services
-                && services.values().get("protection") instanceof JsonValue.StringValue mode
-                && Set.of("KEYS", "VALUES").contains(mode.value()))
-            return ItemCodec.Protection.valueOf(mode.value());
-        return ItemCodec.Protection.WHOLE;
+    private JsonValue protectedValue(JsonValue value, boolean encrypt, JsonValue previous, JsonValue stored) {
+        if (encrypt && stored != null && Objects.equals(ItemCodec.encode(value), ItemCodec.encode(previous)))
+            return stored;
+        return cryptValue(value, encrypt);
     }
 
     /**
-     * Restores authorized immutable content as current input, without version behavior.
+     * Verifies that every affected old member was explicitly deleted before retiring its sensitive rule. Present
+     * replacement data, including JSON null, still requires the protection rule.
      *
-     * @param current   current definition
-     * @param published exact protected content
-     * @return explicit restore candidate and sensitive edit intent
+     * @param path     previous sensitive rule coordinate
+     * @param before   previous plaintext definition
+     * @param after    processed current definition
+     * @param commands explicit member intents
+     * @param used     verified consumed intent coordinates
+     * @return whether the rule protects no remaining data after explicit deletion
      */
-    public Restoration restore(Item current, Item published) {
-        ItemCodec.Document doc = open(published);
-        Item candidate = copy(published);
-        candidate.setId(current.getId());
-        candidate.setEdition(current.getEdition());
-        ItemCodec.Document plain = new ItemCodec.Document(doc.properties(), doc.rules(), doc.schema(), doc.management(),
-                ItemCodec.Protection.NONE);
-        candidate.setContent(codec.content(plain));
-        candidate.setSchema(ItemCodec.encode(plain.schema()));
-        candidate.setExtension(codec.extension(plain));
-        Map<String, SecretAction> actions = new TreeMap<>();
-        doc.properties().forEach((key, p) -> {
-            String path = key.isEmpty() || key.startsWith(Symbol.SLASH) ? key : JsonSchema.pointer(Normal.EMPTY, key);
-            if (doc.protection() == ItemCodec.Protection.WHOLE) {
-                if (p.value() != null)
-                    actions.put(path + "/value", SecretAction.REPLACE);
-                if (p.defaultValue() != null)
-                    actions.put(path + "/default", SecretAction.REPLACE);
-            } else
-                for (var rule : doc.rules().entrySet())
-                    if (rule.getValue().sensitive()) {
-                        String selected = ancestor(rule.getKey(), path) ? path
-                                : ancestor(path, rule.getKey()) ? rule.getKey() : null;
-                        if (selected == null)
-                            continue;
-                        String relative = selected.substring(path.length());
-                        if (ItemCodec.at(p.value(), relative) != null)
-                            actions.put(selected + "/value", SecretAction.REPLACE);
-                        if (ItemCodec.at(p.defaultValue(), relative) != null)
-                            actions.put(selected + "/default", SecretAction.REPLACE);
-                    }
-        });
-        ItemCodec.Document currentDocument = open(current);
-        Set<String> oldPaths = new TreeSet<>();
-        currentDocument.rules().forEach((path, rule) -> {
-            if (rule.sensitive())
-                oldPaths.add(path);
-        });
-        Set<String> names = new TreeSet<>(currentDocument.properties().keySet());
-        names.addAll(doc.properties().keySet());
-        for (String name : names) {
-            String path = name.isEmpty() || name.startsWith(Symbol.SLASH) ? name
-                    : JsonSchema.pointer(Normal.EMPTY, name);
-            Set<String> selected = new TreeSet<>();
-            if (currentDocument.protection() == ItemCodec.Protection.WHOLE)
+    private boolean removed(
+            String path,
+            ItemCodec.Document before,
+            ItemCodec.Document after,
+            Map<String, SecretAction> commands,
+            Set<String> used) {
+        if (ItemCodec.at(after.values(), path) != null || ItemCodec.at(after.defaults(), path) != null)
+            return false;
+        Set<String> selected = new TreeSet<>();
+        before.properties().keySet().forEach(name -> {
+            String pointer = ItemCodec.coordinate(name);
+            if (ancestor(path, pointer))
+                selected.add(pointer);
+            else if (ancestor(pointer, path))
                 selected.add(path);
-            for (String protectedPath : oldPaths)
-                if (ancestor(protectedPath, path))
-                    selected.add(path);
-                else if (ancestor(path, protectedPath))
-                    selected.add(protectedPath);
-            Property target = doc.properties().get(name);
-            Set<String> attributes = new TreeSet<>();
-            if (target != null)
-                attributes.addAll(target.attributes().keySet());
-            if (currentDocument.properties().get(name) != null)
-                attributes.addAll(currentDocument.properties().get(name).attributes().keySet());
-            for (String attribute : attributes)
-                if (ItemCodec.isAttribute(attribute))
-                    actions.put(
-                            ItemCodec.attributePath(name, attribute),
-                            target != null && target.contains(attribute) ? SecretAction.REPLACE : SecretAction.DELETE);
-            for (String protectedPath : selected)
-                for (String member : List.of("value", "default")) {
-                    JsonValue node = target == null ? null
-                            : member.equals("value") ? target.value() : target.defaultValue();
-                    node = ItemCodec.at(node, protectedPath.substring(path.length()));
-                    actions.put(
-                            protectedPath + Symbol.SLASH + member,
-                            node == null ? SecretAction.DELETE : SecretAction.REPLACE);
-                }
-        }
-        return new Restoration(candidate, actions);
-    }
-
-    /**
-     * Protects sensitive relationship-local values as one opaque object.
-     *
-     * @param source  parsed source sensitivity
-     * @param overlay explicit application values
-     * @return protected overlay
-     */
-    public JsonValue.ObjectValue protectOverlay(ItemCodec.Document source, JsonValue.ObjectValue overlay) {
-        if (overlay == null || overlay.values().isEmpty())
-            return overlay;
-        if (overlay.values().containsKey("$protected"))
-            throw new IllegalArgumentException("Overlay protection is server-owned");
-        if (needsOverlayProtection(source, overlay))
-            return new JsonValue.ObjectValue(
-                    Map.of("$protected", new JsonValue.StringValue(secrets.protect(ItemCodec.encode(overlay)))));
-        return overlay;
-    }
-
-    /**
-     * Recognizes the complete server-owned overlay protection envelope without decrypting it.
-     *
-     * @param overlay relationship-local storage value
-     * @return whether exactly one nonblank protected value is present and a protecting codec is available
-     */
-    public boolean isProtectedOverlay(JsonValue.ObjectValue overlay) {
-        return overlay != null && overlay.values().size() == 1
-                && overlay.values().get("$protected") instanceof JsonValue.StringValue text && !text.value().isBlank()
-                && !(secrets instanceof NoOpSecretCodec);
-    }
-
-    /**
-     * Evaluates overlay storage against the selected definition's current or frozen sensitivity rules.
-     *
-     * @param source  already verified selected definition
-     * @param overlay relationship-local storage value
-     * @return whether a nonempty sensitive overlay is missing a valid protection envelope
-     */
-    public boolean needsOverlayProtection(ItemCodec.Document source, JsonValue.ObjectValue overlay) {
-        return overlay != null && !overlay.values().isEmpty()
-                && (source.protection() != ItemCodec.Protection.NONE
-                        || source.rules().values().stream().anyMatch(ItemCodec.Rule::sensitive))
-                && !isProtectedOverlay(overlay);
-    }
-
-    /**
-     * Opens an authorized frozen relationship overlay.
-     *
-     * @param overlay frozen protected object
-     * @return exact plaintext overlay
-     */
-    public JsonValue.ObjectValue openOverlay(JsonValue.ObjectValue overlay) {
-        if (overlay == null || !overlay.values().containsKey("$protected"))
-            return overlay;
-        if (overlay.values().size() != 1 || !(overlay.values().get("$protected") instanceof JsonValue.StringValue text)
-                || secrets instanceof NoOpSecretCodec)
-            throw new IllegalStateException("Invalid protected overlay");
-        JsonValue value = ItemCodec.tree(secrets.decrypt(text.value()));
-        if (!(value instanceof JsonValue.ObjectValue object))
-            throw new IllegalStateException("Overlay object required");
-        return object;
-    }
-
-    /**
-     * Explicit protected-member intent.
-     */
-    public enum SecretAction {
-        /**
-         * Retain existing protected member.
-         */
-        KEEP,
-        /**
-         * Replace the explicitly supplied member.
-         */
-        REPLACE,
-        /**
-         * Remove the explicitly selected member.
-         */
-        DELETE
-
+        });
+        return !selected.isEmpty() && selected.stream().allMatch(
+                pointer -> commands.get(pointer + "/value") == SecretAction.DELETE
+                        && commands.get(pointer + "/default") == SecretAction.DELETE
+                        && used.contains(pointer + "/value") && used.contains(pointer + "/default"));
     }
 
     /**
@@ -874,6 +855,25 @@ public final class ItemEditor {
             Objects.requireNonNull(candidate);
             actions = Map.copyOf(actions);
         }
+
+    }
+
+    /**
+     * Explicit protected-member intent.
+     */
+    public enum SecretAction {
+        /**
+         * Retain existing protected member.
+         */
+        KEEP,
+        /**
+         * Replace the explicitly supplied member.
+         */
+        REPLACE,
+        /**
+         * Remove the explicitly selected member.
+         */
+        DELETE
 
     }
 

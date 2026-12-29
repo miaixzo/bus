@@ -96,63 +96,6 @@ public class RevocationClient {
     }
 
     /**
-     * Reads one mandatory non-empty string member without JSON type coercion.
-     *
-     * @param object parsed OAuth error object
-     * @param name   exact registered member name
-     * @return required non-empty member value
-     * @throws ValidateException if the member is absent, empty, or not a string
-     */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final String value = optionalString(object, name);
-        if (value == null || value.isEmpty()) {
-            throw new ValidateException("OAuth 2.x revocation error requires non-empty " + name);
-        }
-        return value;
-    }
-
-    /**
-     * Reads one optional registered string member without JSON type coercion.
-     *
-     * @param object parsed OAuth error object
-     * @param name   exact registered member name
-     * @return exact string value, or {@code null} when absent
-     * @throws ValidateException if a present member is not a string
-     */
-    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.StringValue string)) {
-            throw new ValidateException("OAuth 2.x revocation error member must be a string: " + name);
-        }
-        return string.value();
-    }
-
-    /**
-     * Creates a non-sensitive framework failure.
-     *
-     * @param code        shared Bus error code
-     * @param description safe diagnostic text
-     * @return closed failure value
-     */
-    private static Outcome.Failure failure(final Errors code, final String description) {
-        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates a completed stage with inferred success type.
-     *
-     * @param <T>     outcome success type
-     * @param outcome completed outcome
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Revokes one opaque access or refresh token without exposing it in diagnostics.
      *
      * @param request standard revocation request
@@ -187,6 +130,64 @@ public class RevocationClient {
                     case Outcome.Failed<SecretLease> failed -> completed(Outcome.failed(failed.failure()));
                     default -> throw new IllegalStateException("Unsupported Outcome implementation");
                 });
+    }
+
+    /**
+     * Adds exactly the configured OAuth client authentication form parameters.
+     *
+     * @param encoded standard revocation parameters
+     * @param secret  optional client-secret lease
+     * @return immutable ordered form parameters
+     */
+    private List<NameValue> authenticated(final List<NameValue> encoded, final SecretLease secret) {
+        final List<NameValue> parameters = new ArrayList<>(
+                Assert.notNull(encoded, "OAuth 2.x encoded revocation parameters must not be null"));
+        if (Endpoint.Authentication.NONE.equals(options.clientAuthenticationMethod())) {
+            parameters.add(new NameValue(OAuth2.Parameters.CLIENT_ID, options.clientId()));
+        } else if (Endpoint.Authentication.CLIENT_SECRET_POST.equals(options.clientAuthenticationMethod())) {
+            parameters.add(new NameValue(OAuth2.Parameters.CLIENT_ID, options.clientId()));
+            parameters.add(new NameValue(OAuth2.Parameters.CLIENT_SECRET, new String(secret.material())));
+        }
+        return List.copyOf(parameters);
+    }
+
+    /**
+     * Creates a completed stage with inferred success type.
+     *
+     * @param <T>     outcome success type
+     * @param outcome completed outcome
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Strictly decodes the standard JSON OAuth error members allowed by RFC 7009.
+     *
+     * @param response owned response while its body remains available
+     * @return validated standard OAuth error response
+     * @throws ValidateException if media metadata, size, JSON shape, or a registered member is invalid
+     */
+    private OAuth2ErrorResponse error(final Response response) {
+        if (response.body().length() > Builder.MAXIMUM_DOCUMENT_BYTES) {
+            throw new ValidateException("OAuth 2.x revocation error response exceeds one MiB");
+        }
+        final MediaType media = response.body().media();
+        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(media)) {
+            throw new ValidateException("OAuth 2.x revocation error response must use application/json");
+        }
+        final String charset = media.parameter(MediaType.CHARSET_PARAMETER);
+        if (charset != null && !Charset.UTF_8.equals(media.charset())) {
+            throw new ValidateException("OAuth 2.x revocation error response charset must be UTF-8");
+        }
+        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("OAuth 2.x revocation error JSON root must be an object");
+        }
+        return new OAuth2ErrorResponse(new OAuth2ErrorCode(requiredString(object, OAuth2.Parameters.ERROR)),
+                Optional.ofNullable(optionalString(object, OAuth2.Parameters.ERROR_DESCRIPTION)),
+                Optional.ofNullable(optionalString(object, OAuth2.Parameters.ERROR_URI)), Optional.empty());
     }
 
     /**
@@ -235,6 +236,51 @@ public class RevocationClient {
     }
 
     /**
+     * Creates a non-sensitive framework failure.
+     *
+     * @param code        shared Bus error code
+     * @param description safe diagnostic text
+     * @return closed failure value
+     */
+    private static Outcome.Failure failure(final Errors code, final String description) {
+        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
+    }
+
+    /**
+     * Applies RFC 6749 Appendix B encoding before Basic credential construction.
+     *
+     * @param value decoded credential component
+     * @return form-encoded credential component
+     */
+    private String formComponent(final String value) {
+        final byte[] encoded = formCodec.encode(List.of(new NameValue(Normal.EMPTY, value)));
+        try {
+            return new String(encoded, 1, encoded.length - 1, Charset.UTF_8);
+        } finally {
+            Arrays.fill(encoded, (byte) 0);
+        }
+    }
+
+    /**
+     * Reads one optional registered string member without JSON type coercion.
+     *
+     * @param object parsed OAuth error object
+     * @param name   exact registered member name
+     * @return exact string value, or {@code null} when absent
+     * @throws ValidateException if a present member is not a string
+     */
+    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value == null) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.StringValue string)) {
+            throw new ValidateException("OAuth 2.x revocation error member must be a string: " + name);
+        }
+        return string.value();
+    }
+
+    /**
      * Closes and maps one RFC 7009 response without interpreting a successful response entity.
      *
      * @param response owned revocation endpoint response
@@ -256,65 +302,19 @@ public class RevocationClient {
     }
 
     /**
-     * Strictly decodes the standard JSON OAuth error members allowed by RFC 7009.
+     * Reads one mandatory non-empty string member without JSON type coercion.
      *
-     * @param response owned response while its body remains available
-     * @return validated standard OAuth error response
-     * @throws ValidateException if media metadata, size, JSON shape, or a registered member is invalid
+     * @param object parsed OAuth error object
+     * @param name   exact registered member name
+     * @return required non-empty member value
+     * @throws ValidateException if the member is absent, empty, or not a string
      */
-    private OAuth2ErrorResponse error(final Response response) {
-        if (response.body().length() > Builder.MAXIMUM_DOCUMENT_BYTES) {
-            throw new ValidateException("OAuth 2.x revocation error response exceeds one MiB");
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final String value = optionalString(object, name);
+        if (value == null || value.isEmpty()) {
+            throw new ValidateException("OAuth 2.x revocation error requires non-empty " + name);
         }
-        final MediaType media = response.body().media();
-        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(media)) {
-            throw new ValidateException("OAuth 2.x revocation error response must use application/json");
-        }
-        final String charset = media.parameter(MediaType.CHARSET_PARAMETER);
-        if (charset != null && !Charset.UTF_8.equals(media.charset())) {
-            throw new ValidateException("OAuth 2.x revocation error response charset must be UTF-8");
-        }
-        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("OAuth 2.x revocation error JSON root must be an object");
-        }
-        return new OAuth2ErrorResponse(new OAuth2ErrorCode(requiredString(object, OAuth2.Parameters.ERROR)),
-                Optional.ofNullable(optionalString(object, OAuth2.Parameters.ERROR_DESCRIPTION)),
-                Optional.ofNullable(optionalString(object, OAuth2.Parameters.ERROR_URI)), Optional.empty());
-    }
-
-    /**
-     * Adds exactly the configured OAuth client authentication form parameters.
-     *
-     * @param encoded standard revocation parameters
-     * @param secret  optional client-secret lease
-     * @return immutable ordered form parameters
-     */
-    private List<NameValue> authenticated(final List<NameValue> encoded, final SecretLease secret) {
-        final List<NameValue> parameters = new ArrayList<>(
-                Assert.notNull(encoded, "OAuth 2.x encoded revocation parameters must not be null"));
-        if (Endpoint.Authentication.NONE.equals(options.clientAuthenticationMethod())) {
-            parameters.add(new NameValue(OAuth2.Parameters.CLIENT_ID, options.clientId()));
-        } else if (Endpoint.Authentication.CLIENT_SECRET_POST.equals(options.clientAuthenticationMethod())) {
-            parameters.add(new NameValue(OAuth2.Parameters.CLIENT_ID, options.clientId()));
-            parameters.add(new NameValue(OAuth2.Parameters.CLIENT_SECRET, new String(secret.material())));
-        }
-        return List.copyOf(parameters);
-    }
-
-    /**
-     * Applies RFC 6749 Appendix B encoding before Basic credential construction.
-     *
-     * @param value decoded credential component
-     * @return form-encoded credential component
-     */
-    private String formComponent(final String value) {
-        final byte[] encoded = formCodec.encode(List.of(new NameValue(Normal.EMPTY, value)));
-        try {
-            return new String(encoded, 1, encoded.length - 1, Charset.UTF_8);
-        } finally {
-            Arrays.fill(encoded, (byte) 0);
-        }
+        return value;
     }
 
 }

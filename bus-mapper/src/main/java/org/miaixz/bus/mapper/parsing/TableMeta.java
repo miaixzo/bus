@@ -160,179 +160,6 @@ public class TableMeta extends PropertyMeta<TableMeta> {
     }
 
     /**
-     * Creates a new TableMeta instance.
-     *
-     * @param entityClass The entity class.
-     * @return A new TableMeta instance.
-     */
-    public static TableMeta of(Class<?> entityClass) {
-        return new TableMeta(entityClass);
-    }
-
-    /**
-     * Gets the table name used in SQL statements.
-     *
-     * @return The table name, formatted as {@code catalog.schema.tableName}.
-     */
-    public String tableName() {
-        return Stream.of(catalog(), schema(), table()).filter(s -> s != null && !s.isEmpty())
-                .collect(Collectors.joining(Symbol.DOT));
-    }
-
-    /**
-     * Gets all column metadata.
-     *
-     * @return A list of all column metadata.
-     */
-    public List<ColumnMeta> columns() {
-        if (this.columns == null) {
-            this.columns = new ArrayList<>();
-        }
-        return columns;
-    }
-
-    /**
-     * Gets all schema indexes.
-     *
-     * @return a list of indexes
-     */
-    public List<IndexMeta> indexes() {
-        if (this.indexes == null) {
-            this.indexes = new ArrayList<>();
-        }
-        return indexes;
-    }
-
-    /**
-     * Adds a schema index.
-     *
-     * @param index the index metadata
-     */
-    public void addIndex(IndexMeta index) {
-        if (index != null) {
-            indexes().add(index);
-        }
-    }
-
-    /**
-     * Gets the expected primary key metadata.
-     *
-     * @return the primary key metadata, or {@code null} when no explicit ID column exists
-     */
-    public PrimaryKeyMeta primaryKey() {
-        List<String> keys = primaryKeyColumns().stream().map(ColumnMeta::column).collect(Collectors.toList());
-        if (keys.isEmpty()) {
-            return null;
-        }
-        if (this.primaryKey == null) {
-            this.primaryKey = PrimaryKeyMeta.of(table() + "_pk", keys);
-        } else {
-            this.primaryKey.columns(keys);
-        }
-        return this.primaryKey;
-    }
-
-    /**
-     * Gets primary key columns in entity declaration order for stable composite primary key DDL.
-     *
-     * @return primary key columns ordered by declaring field position
-     */
-    public List<ColumnMeta> primaryKeyColumns() {
-        List<ColumnMeta> keys = columns().stream().filter(ColumnMeta::id)
-                .collect(Collectors.toCollection(ArrayList::new));
-        keys.sort(Comparator.comparingInt(this::declarationOrder));
-        return keys;
-    }
-
-    /**
-     * Resolves the declaration order for a mapped column field.
-     *
-     * @param column the column metadata
-     * @return the declaration order, or {@link Integer#MAX_VALUE} when unavailable
-     */
-    private int declarationOrder(ColumnMeta column) {
-        if (column == null || column.fieldMeta() == null || column.fieldMeta().getField() == null) {
-            return Integer.MAX_VALUE;
-        }
-        int order = 0;
-        Class<?> declaringClass = column.fieldMeta().getDeclaringClass();
-        String fieldName = column.fieldMeta().getName();
-        Class<?> current = entityClass();
-        while (current != null && current != Object.class) {
-            Field[] fields = current.getDeclaredFields();
-            for (int i = 0; i < fields.length; i++) {
-                if (fields[i].getDeclaringClass() == declaringClass && fields[i].getName().equals(fieldName)) {
-                    return order + i;
-                }
-            }
-            order += fields.length;
-            current = current.getSuperclass();
-        }
-        return Integer.MAX_VALUE;
-    }
-
-    /**
-     * Configures the expected primary key metadata.
-     *
-     * @param primaryKey the primary key metadata
-     * @return this table metadata
-     */
-    public TableMeta primaryKey(PrimaryKeyMeta primaryKey) {
-        this.primaryKey = primaryKey;
-        return this;
-    }
-
-    /**
-     * Gets all expected schema foreign keys.
-     *
-     * @return a list of foreign keys
-     */
-    public List<ForeignKeyMeta> foreignKeys() {
-        if (this.foreignKeys == null) {
-            this.foreignKeys = new ArrayList<>();
-        }
-        return foreignKeys;
-    }
-
-    /**
-     * Adds an expected schema foreign key.
-     *
-     * @param foreignKey the foreign key metadata
-     */
-    public void addForeignKey(ForeignKeyMeta foreignKey) {
-        if (foreignKey != null) {
-            foreignKeys().add(foreignKey);
-        }
-    }
-
-    /**
-     * Gets all field metadata.
-     *
-     * @return A list of all field metadata.
-     */
-    public List<FieldMeta> fieldMetas() {
-        return columns().stream().map(ColumnMeta::fieldMeta).collect(Collectors.toList());
-    }
-
-    /**
-     * Gets all column names.
-     *
-     * @return A list of all column names.
-     */
-    public List<String> columnNames() {
-        return columns().stream().map(ColumnMeta::column).collect(Collectors.toList());
-    }
-
-    /**
-     * Gets all property names.
-     *
-     * @return A list of all property names.
-     */
-    public List<String> fieldNames() {
-        return columns().stream().map(ColumnMeta::property).collect(Collectors.toList());
-    }
-
-    /**
      * Adds a column to the table metadata. When an inherited field and a child field resolve to the same column name,
      * the child field wins and the inherited definition is ignored.
      *
@@ -360,96 +187,255 @@ public class TableMeta extends PropertyMeta<TableMeta> {
     }
 
     /**
-     * Inserts a new column while keeping inherited fields before entity-local fields.
+     * Adds an expected schema foreign key.
      *
-     * @param columnList the mutable column list
-     * @param column     the column metadata to insert
+     * @param foreignKey the foreign key metadata
      */
-    private void insertColumn(List<ColumnMeta> columnList, ColumnMeta column) {
-        if (column.fieldMeta().getDeclaringClass() != entityClass()) {
-            columnList.add(0, column);
-        } else {
-            columnList.add(column);
+    public void addForeignKey(ForeignKeyMeta foreignKey) {
+        if (foreignKey != null) {
+            foreignKeys().add(foreignKey);
         }
-        column.tableMeta(this);
     }
 
     /**
-     * Determines whether a candidate column is declared closer to the entity class than the existing column.
+     * Adds a schema index.
      *
-     * @param candidate the incoming column metadata
-     * @param existing  the existing column metadata
-     * @return {@code true} when the candidate should replace the existing mapping
+     * @param index the index metadata
      */
-    private boolean isCloserColumn(ColumnMeta candidate, ColumnMeta existing) {
-        return inheritanceDistance(candidate) < inheritanceDistance(existing);
+    public void addIndex(IndexMeta index) {
+        if (index != null) {
+            indexes().add(index);
+        }
     }
 
     /**
-     * Computes the inheritance distance from this entity class to a column's declaring class.
+     * Gets all selectable columns in the format "column1 AS property1, column2 AS property2, ...". If
+     * {@link #useResultMaps()} is true, it returns {@link #baseColumnList()}.
      *
-     * @param column the column metadata
-     * @return the distance where {@code 0} means the entity class itself
+     * @return The comma-separated string of selectable columns with aliases.
      */
-    private int inheritanceDistance(ColumnMeta column) {
-        if (column == null || column.fieldMeta() == null) {
-            return Integer.MAX_VALUE;
+    public String baseColumnAsPropertyList() {
+        if (useResultMaps()) {
+            return baseColumnList();
         }
-        Class<?> declaringClass = column.fieldMeta().getDeclaringClass();
-        Class<?> current = entityClass();
-        int distance = 0;
-        while (current != null && current != Object.class) {
-            if (current == declaringClass) {
-                return distance;
+        return selectColumns().stream().map(ColumnMeta::columnAsProperty).collect(Collectors.joining(Symbol.COMMA));
+    }
+
+    /**
+     * Gets all selectable columns in the format "column1, column2, ...".
+     *
+     * @return The comma-separated string of selectable columns.
+     */
+    public String baseColumnList() {
+        return selectColumns().stream().map(ColumnMeta::column).collect(Collectors.joining(Symbol.COMMA));
+    }
+
+    /**
+     * Gets all column names.
+     *
+     * @return A list of all column names.
+     */
+    public List<String> columnNames() {
+        return columns().stream().map(ColumnMeta::column).collect(Collectors.toList());
+    }
+
+    /**
+     * Gets all column metadata.
+     *
+     * @return A list of all column metadata.
+     */
+    public List<ColumnMeta> columns() {
+        if (this.columns == null) {
+            this.columns = new ArrayList<>();
+        }
+        return columns;
+    }
+
+    /**
+     * Compares this TableMeta with another object for equality.
+     *
+     * @param o The object to compare with.
+     * @return {@code true} if the objects are equal, {@code false} otherwise.
+     */
+    @Override
+    public boolean equals(Object o) {
+        if (this == o)
+            return true;
+        if (!(o instanceof TableMeta entity))
+            return false;
+        return tableName().equals(entity.tableName());
+    }
+
+    /**
+     * Gets all field metadata.
+     *
+     * @return A list of all field metadata.
+     */
+    public List<FieldMeta> fieldMetas() {
+        return columns().stream().map(ColumnMeta::fieldMeta).collect(Collectors.toList());
+    }
+
+    /**
+     * Gets all property names.
+     *
+     * @return A list of all property names.
+     */
+    public List<String> fieldNames() {
+        return columns().stream().map(ColumnMeta::property).collect(Collectors.toList());
+    }
+
+    /**
+     * Gets all expected schema foreign keys.
+     *
+     * @return a list of foreign keys
+     */
+    public List<ForeignKeyMeta> foreignKeys() {
+        if (this.foreignKeys == null) {
+            this.foreignKeys = new ArrayList<>();
+        }
+        return foreignKeys;
+    }
+
+    /**
+     * Instantiates a {@link TypeHandler}.
+     *
+     * @param javaTypeClass    The Java type.
+     * @param typeHandlerClass The {@link TypeHandler} type.
+     * @return A {@link TypeHandler} instance.
+     */
+    public TypeHandler getTypeHandlerInstance(Class<?> javaTypeClass, Class<?> typeHandlerClass) {
+        if (javaTypeClass != null) {
+            try {
+                Constructor<?> c = typeHandlerClass.getConstructor(Class.class);
+                return (TypeHandler) c.newInstance(javaTypeClass);
+            } catch (NoSuchMethodException ignored) {
+                Logger.debug(
+                        false,
+                        "Mapper",
+                        "Mapper operation skipped: provider={}, exception={}",
+                        "TableMeta",
+                        ignored.getClass().getSimpleName());
+            } catch (Exception e) {
+                Logger.warn(
+                        false,
+                        "Mapper",
+                        e,
+                        "Mapper operation failed: provider={}, exception={}",
+                        "TableMeta",
+                        e.getClass().getSimpleName());
+                throw new TypeException("Failed invoking constructor for handler " + typeHandlerClass, e);
             }
-            current = current.getSuperclass();
-            distance++;
         }
-        return Integer.MAX_VALUE;
+        try {
+            Constructor<?> c = typeHandlerClass.getConstructor();
+            return (TypeHandler) c.newInstance();
+        } catch (Exception e) {
+            Logger.warn(
+                    false,
+                    "Mapper",
+                    e,
+                    "Mapper operation failed: provider={}, exception={}",
+                    "TableMeta",
+                    e.getClass().getSimpleName());
+            throw new TypeException("Unable to find a usable constructor for " + typeHandlerClass, e);
+        }
     }
 
     /**
-     * Determines if {@link ResultMap}s can be used.
+     * Gets the GROUP BY column string with the " GROUP BY " prefix.
      *
-     * @param context  The current method information.
-     * @param cacheKey The cache key, unique for each method (defaults to msId).
-     * @return {@code true} if {@link ResultMap}s can be used, {@code false} otherwise.
+     * @return An {@link Optional} containing the prefixed GROUP BY column string.
      */
-    protected boolean canUseResultMaps(ProviderContext context, String cacheKey) {
-        if (resultMaps != null && !resultMaps.isEmpty()
-                && context.getMapperMethod().isAnnotationPresent(SelectProvider.class)) {
-            Class<?> resultType = resultMaps.get(0).getType();
-            if (resultType == context.getMapperMethod().getReturnType()) {
-                return true;
-            }
-            Class<?> returnType = GenericTypeResolver.getReturnType(context.getMapperMethod(), context.getMapperType());
-            return resultType == returnType;
-        }
-        return false;
+    public Optional<String> groupByColumn() {
+        Optional<String> groupByColumnList = groupByColumnList();
+        return groupByColumnList.map(s -> " GROUP BY " + s);
     }
 
     /**
-     * Determines if the current entity class uses a {@link ResultMap}.
+     * Gets the GROUP BY column list in the format "column1, column2, ...".
      *
-     * @return {@code true} if a {@link ResultMap} is used, {@code false} otherwise.
+     * @return An {@link Optional} containing the comma-separated string of GROUP BY columns.
      */
-    public boolean useResultMaps() {
-        return resultMaps != null || autoResultMap || StringKit.isNotEmpty(resultMap);
+    public Optional<String> groupByColumnList() {
+        Optional<List<ColumnMeta>> groupByColumns = groupByColumns();
+        return groupByColumns.map(
+                entityColumns -> entityColumns.stream().map(ColumnMeta::column)
+                        .collect(Collectors.joining(Symbol.COMMA)));
     }
 
     /**
-     * Checks if the {@link ResultMap} has already been replaced.
+     * Gets GROUP BY columns. Returns empty by default.
      *
-     * @param configuration The MyBatis configuration.
-     * @param cacheKey      The cache key, unique for each method.
-     * @return {@code true} if replaced, {@code false} otherwise.
+     * @return An {@link Optional} containing a list of GROUP BY columns.
      */
-    protected boolean hasBeenReplaced(Configuration configuration, String cacheKey) {
-        MappedStatement mappedStatement = configuration.getMappedStatement(cacheKey);
-        if (mappedStatement.getResultMaps() != null && mappedStatement.getResultMaps().size() > 0) {
-            return mappedStatement.getResultMaps().get(0) == resultMaps.get(0);
+    public Optional<List<ColumnMeta>> groupByColumns() {
+        return Optional.empty();
+    }
+
+    /**
+     * Computes the hash code for this object.
+     *
+     * @return The hash code.
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(tableName());
+    }
+
+    /**
+     * Gets the HAVING column string with the " HAVING " prefix.
+     *
+     * @return An {@link Optional} containing the prefixed HAVING column string.
+     */
+    public Optional<String> havingColumn() {
+        Optional<String> havingColumnList = havingColumnList();
+        return havingColumnList.map(s -> " HAVING " + s);
+    }
+
+    /**
+     * Gets the HAVING column list in the format "column1, column2, ...".
+     *
+     * @return An {@link Optional} containing the comma-separated string of HAVING columns.
+     */
+    public Optional<String> havingColumnList() {
+        Optional<List<ColumnMeta>> havingColumns = havingColumns();
+        return havingColumns.map(
+                entityColumns -> entityColumns.stream().map(ColumnMeta::column)
+                        .collect(Collectors.joining(Symbol.COMMA)));
+    }
+
+    /**
+     * Gets HAVING columns. Returns empty by default.
+     *
+     * @return An {@link Optional} containing a list of HAVING columns.
+     */
+    public Optional<List<ColumnMeta>> havingColumns() {
+        return Optional.empty();
+    }
+
+    /**
+     * Gets primary key columns. If no primary keys are defined, all columns are returned.
+     *
+     * @return A list of primary key columns.
+     */
+    public List<ColumnMeta> idColumns() {
+        List<ColumnMeta> idColumns = columns().stream().filter(ColumnMeta::id).collect(Collectors.toList());
+        if (idColumns.isEmpty()) {
+            return columns();
         }
-        return false;
+        return idColumns;
+    }
+
+    /**
+     * Gets all schema indexes.
+     *
+     * @return a list of indexes
+     */
+    public List<IndexMeta> indexes() {
+        if (this.indexes == null) {
+            this.indexes = new ArrayList<>();
+        }
+        return indexes;
     }
 
     /**
@@ -475,42 +461,236 @@ public class TableMeta extends PropertyMeta<TableMeta> {
     }
 
     /**
-     * Initializes the {@link ResultMap}.
+     * Gets all insertable columns in the format "column1, column2, ...".
      *
-     * @param configuration The MyBatis configuration.
-     * @param context       The current method information.
-     * @param cacheKey      The cache key.
+     * @return The comma-separated string of insertable columns.
      */
-    protected void initResultMap(Configuration configuration, ProviderContext context, String cacheKey) {
-        if (StringKit.isNotEmpty(resultMap)) {
-            synchronized (this) {
-                if (resultMaps == null) {
-                    resultMaps = new ArrayList<>();
-                    String resultMapId = generateResultMapId(context, resultMap);
-                    if (configuration.hasResultMap(resultMapId)) {
-                        resultMaps.add(configuration.getResultMap(resultMapId));
-                    } else if (configuration.hasResultMap(resultMap)) {
-                        resultMaps.add(configuration.getResultMap(resultMap));
-                    } else {
-                        throw new RuntimeException(
-                                entityClass().getName() + " configured resultMap: " + resultMap + " not found");
-                    }
-                }
-            }
-        } else if (autoResultMap) {
-            synchronized (this) {
-                if (resultMaps == null) {
-                    resultMaps = new ArrayList<>();
-                    ResultMap resultMap = genResultMap(configuration, context, cacheKey);
-                    if (configuration.hasResultMap(resultMap.getId())) {
-                        resultMaps.add(configuration.getResultMap(resultMap.getId()));
-                    } else {
-                        resultMaps.add(resultMap);
-                        configuration.addResultMap(resultMap);
-                    }
+    public String insertColumnList() {
+        return insertColumns().stream().map(ColumnMeta::column).collect(Collectors.joining(Symbol.COMMA));
+    }
+
+    /**
+     * Gets insertable columns.
+     *
+     * @return A list of insertable columns.
+     */
+    public List<ColumnMeta> insertColumns() {
+        return columns().stream().filter(ColumnMeta::insertable).collect(Collectors.toList());
+    }
+
+    /**
+     * Determines if a specific field should be excluded.
+     *
+     * @param field The field to check.
+     * @return {@code true} if the field should be excluded, {@code false} otherwise.
+     */
+    public boolean isExcludeField(FieldMeta field) {
+        if (excludeFieldTypes != null) {
+            Class<?> fieldType = field.getType();
+            for (Class<?> clazz : excludeFieldTypes) {
+                if (clazz == fieldType) {
+                    return true;
                 }
             }
         }
+        if (excludeFields != null) {
+            String fieldName = field.getName();
+            for (String excludeField : excludeFields) {
+                if (excludeField.equals(fieldName)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Determines if a superclass should be excluded.
+     *
+     * @param superClass The superclass to check.
+     * @return {@code true} if the superclass should be excluded, {@code false} otherwise.
+     */
+    public boolean isExcludeSuperClass(Class<?> superClass) {
+        if (excludeSuperClasses != null) {
+            for (Class<?> clazz : excludeSuperClasses) {
+                if (clazz == superClass) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Gets normal columns, excluding primary key fields.
+     *
+     * @return A list of normal columns.
+     */
+    public List<ColumnMeta> normalColumns() {
+        return columns().stream().filter(column -> !column.id()).collect(Collectors.toList());
+    }
+
+    /**
+     * Creates a new TableMeta instance.
+     *
+     * @param entityClass The entity class.
+     * @return A new TableMeta instance.
+     */
+    public static TableMeta of(Class<?> entityClass) {
+        return new TableMeta(entityClass);
+    }
+
+    /**
+     * Gets the Order BY column string with the " Order BY " prefix.
+     *
+     * @return An {@link Optional} containing the prefixed Order BY column string.
+     */
+    public Optional<String> orderByColumn() {
+        Optional<String> orderColumnList = orderByColumnList();
+        return orderColumnList.map(s -> " Order BY " + s);
+    }
+
+    /**
+     * Gets the Order BY column list in the format "column1 ASC, column2 DESC, ...".
+     *
+     * @return An {@link Optional} containing the comma-separated string of Order BY columns.
+     */
+    public Optional<String> orderByColumnList() {
+        Optional<List<ColumnMeta>> orderByColumns = orderByColumns();
+        return orderByColumns.map(
+                entityColumns -> entityColumns.stream().map(column -> column.column() + Symbol.SPACE + column.orderBy())
+                        .collect(Collectors.joining(Symbol.COMMA)));
+    }
+
+    /**
+     * Gets Order BY columns.
+     *
+     * @return An {@link Optional} containing a list of Order BY columns.
+     */
+    public Optional<List<ColumnMeta>> orderByColumns() {
+        List<ColumnMeta> orderByColumns = columns().stream().filter(c -> StringKit.isNotEmpty(c.orderBy))
+                .sorted(Comparator.comparing(ColumnMeta::orderByPriority)).collect(Collectors.toList());
+        if (orderByColumns.size() > 0) {
+            return Optional.of(orderByColumns);
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Gets the expected primary key metadata.
+     *
+     * @return the primary key metadata, or {@code null} when no explicit ID column exists
+     */
+    public PrimaryKeyMeta primaryKey() {
+        List<String> keys = primaryKeyColumns().stream().map(ColumnMeta::column).collect(Collectors.toList());
+        if (keys.isEmpty()) {
+            return null;
+        }
+        if (this.primaryKey == null) {
+            this.primaryKey = PrimaryKeyMeta.of(table() + "_pk", keys);
+        } else {
+            this.primaryKey.columns(keys);
+        }
+        return this.primaryKey;
+    }
+
+    /**
+     * Configures the expected primary key metadata.
+     *
+     * @param primaryKey the primary key metadata
+     * @return this table metadata
+     */
+    public TableMeta primaryKey(PrimaryKeyMeta primaryKey) {
+        this.primaryKey = primaryKey;
+        return this;
+    }
+
+    /**
+     * Gets primary key columns in entity declaration order for stable composite primary key DDL.
+     *
+     * @return primary key columns ordered by declaring field position
+     */
+    public List<ColumnMeta> primaryKeyColumns() {
+        List<ColumnMeta> keys = columns().stream().filter(ColumnMeta::id)
+                .collect(Collectors.toCollection(ArrayList::new));
+        keys.sort(Comparator.comparingInt(this::declarationOrder));
+        return keys;
+    }
+
+    /**
+     * Gets selectable columns.
+     *
+     * @return A list of selectable columns.
+     */
+    public List<ColumnMeta> selectColumns() {
+        return columns().stream().filter(ColumnMeta::selectable).collect(Collectors.toList());
+    }
+
+    /**
+     * Gets the table name used in SQL statements.
+     *
+     * @return The table name, formatted as {@code catalog.schema.tableName}.
+     */
+    public String tableName() {
+        return Stream.of(catalog(), schema(), table()).filter(s -> s != null && !s.isEmpty())
+                .collect(Collectors.joining(Symbol.DOT));
+    }
+
+    /**
+     * Returns a string representation of the object.
+     *
+     * @return The table name.
+     */
+    @Override
+    public String toString() {
+        return tableName();
+    }
+
+    /**
+     * Gets updatable columns.
+     *
+     * @return A list of updatable columns.
+     */
+    public List<ColumnMeta> updateColumns() {
+        return columns().stream().filter(ColumnMeta::updatable).collect(Collectors.toList());
+    }
+
+    /**
+     * Determines if the current entity class uses a {@link ResultMap}.
+     *
+     * @return {@code true} if a {@link ResultMap} is used, {@code false} otherwise.
+     */
+    public boolean useResultMaps() {
+        return resultMaps != null || autoResultMap || StringKit.isNotEmpty(resultMap);
+    }
+
+    /**
+     * Gets query condition columns. By default, all columns are considered.
+     *
+     * @return A list of query condition columns.
+     */
+    public List<ColumnMeta> whereColumns() {
+        return columns();
+    }
+
+    /**
+     * Determines if {@link ResultMap}s can be used.
+     *
+     * @param context  The current method information.
+     * @param cacheKey The cache key, unique for each method (defaults to msId).
+     * @return {@code true} if {@link ResultMap}s can be used, {@code false} otherwise.
+     */
+    protected boolean canUseResultMaps(ProviderContext context, String cacheKey) {
+        if (resultMaps != null && !resultMaps.isEmpty()
+                && context.getMapperMethod().isAnnotationPresent(SelectProvider.class)) {
+            Class<?> resultType = resultMaps.get(0).getType();
+            if (resultType == context.getMapperMethod().getReturnType()) {
+                return true;
+            }
+            Class<?> returnType = GenericTypeResolver.getReturnType(context.getMapperMethod(), context.getMapperType());
+            return resultType == returnType;
+        }
+        return false;
     }
 
     /**
@@ -576,313 +756,133 @@ public class TableMeta extends PropertyMeta<TableMeta> {
     }
 
     /**
-     * Instantiates a {@link TypeHandler}.
+     * Checks if the {@link ResultMap} has already been replaced.
      *
-     * @param javaTypeClass    The Java type.
-     * @param typeHandlerClass The {@link TypeHandler} type.
-     * @return A {@link TypeHandler} instance.
+     * @param configuration The MyBatis configuration.
+     * @param cacheKey      The cache key, unique for each method.
+     * @return {@code true} if replaced, {@code false} otherwise.
      */
-    public TypeHandler getTypeHandlerInstance(Class<?> javaTypeClass, Class<?> typeHandlerClass) {
-        if (javaTypeClass != null) {
-            try {
-                Constructor<?> c = typeHandlerClass.getConstructor(Class.class);
-                return (TypeHandler) c.newInstance(javaTypeClass);
-            } catch (NoSuchMethodException ignored) {
-                Logger.debug(
-                        false,
-                        "Mapper",
-                        "Mapper operation skipped: provider={}, exception={}",
-                        "TableMeta",
-                        ignored.getClass().getSimpleName());
-            } catch (Exception e) {
-                Logger.warn(
-                        false,
-                        "Mapper",
-                        e,
-                        "Mapper operation failed: provider={}, exception={}",
-                        "TableMeta",
-                        e.getClass().getSimpleName());
-                throw new TypeException("Failed invoking constructor for handler " + typeHandlerClass, e);
-            }
-        }
-        try {
-            Constructor<?> c = typeHandlerClass.getConstructor();
-            return (TypeHandler) c.newInstance();
-        } catch (Exception e) {
-            Logger.warn(
-                    false,
-                    "Mapper",
-                    e,
-                    "Mapper operation failed: provider={}, exception={}",
-                    "TableMeta",
-                    e.getClass().getSimpleName());
-            throw new TypeException("Unable to find a usable constructor for " + typeHandlerClass, e);
-        }
-    }
-
-    /**
-     * Gets primary key columns. If no primary keys are defined, all columns are returned.
-     *
-     * @return A list of primary key columns.
-     */
-    public List<ColumnMeta> idColumns() {
-        List<ColumnMeta> idColumns = columns().stream().filter(ColumnMeta::id).collect(Collectors.toList());
-        if (idColumns.isEmpty()) {
-            return columns();
-        }
-        return idColumns;
-    }
-
-    /**
-     * Gets normal columns, excluding primary key fields.
-     *
-     * @return A list of normal columns.
-     */
-    public List<ColumnMeta> normalColumns() {
-        return columns().stream().filter(column -> !column.id()).collect(Collectors.toList());
-    }
-
-    /**
-     * Gets selectable columns.
-     *
-     * @return A list of selectable columns.
-     */
-    public List<ColumnMeta> selectColumns() {
-        return columns().stream().filter(ColumnMeta::selectable).collect(Collectors.toList());
-    }
-
-    /**
-     * Gets query condition columns. By default, all columns are considered.
-     *
-     * @return A list of query condition columns.
-     */
-    public List<ColumnMeta> whereColumns() {
-        return columns();
-    }
-
-    /**
-     * Gets insertable columns.
-     *
-     * @return A list of insertable columns.
-     */
-    public List<ColumnMeta> insertColumns() {
-        return columns().stream().filter(ColumnMeta::insertable).collect(Collectors.toList());
-    }
-
-    /**
-     * Gets updatable columns.
-     *
-     * @return A list of updatable columns.
-     */
-    public List<ColumnMeta> updateColumns() {
-        return columns().stream().filter(ColumnMeta::updatable).collect(Collectors.toList());
-    }
-
-    /**
-     * Gets GROUP BY columns. Returns empty by default.
-     *
-     * @return An {@link Optional} containing a list of GROUP BY columns.
-     */
-    public Optional<List<ColumnMeta>> groupByColumns() {
-        return Optional.empty();
-    }
-
-    /**
-     * Gets HAVING columns. Returns empty by default.
-     *
-     * @return An {@link Optional} containing a list of HAVING columns.
-     */
-    public Optional<List<ColumnMeta>> havingColumns() {
-        return Optional.empty();
-    }
-
-    /**
-     * Gets Order BY columns.
-     *
-     * @return An {@link Optional} containing a list of Order BY columns.
-     */
-    public Optional<List<ColumnMeta>> orderByColumns() {
-        List<ColumnMeta> orderByColumns = columns().stream().filter(c -> StringKit.isNotEmpty(c.orderBy))
-                .sorted(Comparator.comparing(ColumnMeta::orderByPriority)).collect(Collectors.toList());
-        if (orderByColumns.size() > 0) {
-            return Optional.of(orderByColumns);
-        }
-        return Optional.empty();
-    }
-
-    /**
-     * Gets all selectable columns in the format "column1, column2, ...".
-     *
-     * @return The comma-separated string of selectable columns.
-     */
-    public String baseColumnList() {
-        return selectColumns().stream().map(ColumnMeta::column).collect(Collectors.joining(Symbol.COMMA));
-    }
-
-    /**
-     * Gets all selectable columns in the format "column1 AS property1, column2 AS property2, ...". If
-     * {@link #useResultMaps()} is true, it returns {@link #baseColumnList()}.
-     *
-     * @return The comma-separated string of selectable columns with aliases.
-     */
-    public String baseColumnAsPropertyList() {
-        if (useResultMaps()) {
-            return baseColumnList();
-        }
-        return selectColumns().stream().map(ColumnMeta::columnAsProperty).collect(Collectors.joining(Symbol.COMMA));
-    }
-
-    /**
-     * Gets all insertable columns in the format "column1, column2, ...".
-     *
-     * @return The comma-separated string of insertable columns.
-     */
-    public String insertColumnList() {
-        return insertColumns().stream().map(ColumnMeta::column).collect(Collectors.joining(Symbol.COMMA));
-    }
-
-    /**
-     * Gets the GROUP BY column list in the format "column1, column2, ...".
-     *
-     * @return An {@link Optional} containing the comma-separated string of GROUP BY columns.
-     */
-    public Optional<String> groupByColumnList() {
-        Optional<List<ColumnMeta>> groupByColumns = groupByColumns();
-        return groupByColumns.map(
-                entityColumns -> entityColumns.stream().map(ColumnMeta::column)
-                        .collect(Collectors.joining(Symbol.COMMA)));
-    }
-
-    /**
-     * Gets the GROUP BY column string with the " GROUP BY " prefix.
-     *
-     * @return An {@link Optional} containing the prefixed GROUP BY column string.
-     */
-    public Optional<String> groupByColumn() {
-        Optional<String> groupByColumnList = groupByColumnList();
-        return groupByColumnList.map(s -> " GROUP BY " + s);
-    }
-
-    /**
-     * Gets the HAVING column list in the format "column1, column2, ...".
-     *
-     * @return An {@link Optional} containing the comma-separated string of HAVING columns.
-     */
-    public Optional<String> havingColumnList() {
-        Optional<List<ColumnMeta>> havingColumns = havingColumns();
-        return havingColumns.map(
-                entityColumns -> entityColumns.stream().map(ColumnMeta::column)
-                        .collect(Collectors.joining(Symbol.COMMA)));
-    }
-
-    /**
-     * Gets the HAVING column string with the " HAVING " prefix.
-     *
-     * @return An {@link Optional} containing the prefixed HAVING column string.
-     */
-    public Optional<String> havingColumn() {
-        Optional<String> havingColumnList = havingColumnList();
-        return havingColumnList.map(s -> " HAVING " + s);
-    }
-
-    /**
-     * Gets the Order BY column list in the format "column1 ASC, column2 DESC, ...".
-     *
-     * @return An {@link Optional} containing the comma-separated string of Order BY columns.
-     */
-    public Optional<String> orderByColumnList() {
-        Optional<List<ColumnMeta>> orderByColumns = orderByColumns();
-        return orderByColumns.map(
-                entityColumns -> entityColumns.stream().map(column -> column.column() + Symbol.SPACE + column.orderBy())
-                        .collect(Collectors.joining(Symbol.COMMA)));
-    }
-
-    /**
-     * Gets the Order BY column string with the " Order BY " prefix.
-     *
-     * @return An {@link Optional} containing the prefixed Order BY column string.
-     */
-    public Optional<String> orderByColumn() {
-        Optional<String> orderColumnList = orderByColumnList();
-        return orderColumnList.map(s -> " Order BY " + s);
-    }
-
-    /**
-     * Determines if a superclass should be excluded.
-     *
-     * @param superClass The superclass to check.
-     * @return {@code true} if the superclass should be excluded, {@code false} otherwise.
-     */
-    public boolean isExcludeSuperClass(Class<?> superClass) {
-        if (excludeSuperClasses != null) {
-            for (Class<?> clazz : excludeSuperClasses) {
-                if (clazz == superClass) {
-                    return true;
-                }
-            }
+    protected boolean hasBeenReplaced(Configuration configuration, String cacheKey) {
+        MappedStatement mappedStatement = configuration.getMappedStatement(cacheKey);
+        if (mappedStatement.getResultMaps() != null && mappedStatement.getResultMaps().size() > 0) {
+            return mappedStatement.getResultMaps().get(0) == resultMaps.get(0);
         }
         return false;
     }
 
     /**
-     * Determines if a specific field should be excluded.
+     * Initializes the {@link ResultMap}.
      *
-     * @param field The field to check.
-     * @return {@code true} if the field should be excluded, {@code false} otherwise.
+     * @param configuration The MyBatis configuration.
+     * @param context       The current method information.
+     * @param cacheKey      The cache key.
      */
-    public boolean isExcludeField(FieldMeta field) {
-        if (excludeFieldTypes != null) {
-            Class<?> fieldType = field.getType();
-            for (Class<?> clazz : excludeFieldTypes) {
-                if (clazz == fieldType) {
-                    return true;
+    protected void initResultMap(Configuration configuration, ProviderContext context, String cacheKey) {
+        if (StringKit.isNotEmpty(resultMap)) {
+            synchronized (this) {
+                if (resultMaps == null) {
+                    resultMaps = new ArrayList<>();
+                    String resultMapId = generateResultMapId(context, resultMap);
+                    if (configuration.hasResultMap(resultMapId)) {
+                        resultMaps.add(configuration.getResultMap(resultMapId));
+                    } else if (configuration.hasResultMap(resultMap)) {
+                        resultMaps.add(configuration.getResultMap(resultMap));
+                    } else {
+                        throw new RuntimeException(
+                                entityClass().getName() + " configured resultMap: " + resultMap + " not found");
+                    }
+                }
+            }
+        } else if (autoResultMap) {
+            synchronized (this) {
+                if (resultMaps == null) {
+                    resultMaps = new ArrayList<>();
+                    ResultMap resultMap = genResultMap(configuration, context, cacheKey);
+                    if (configuration.hasResultMap(resultMap.getId())) {
+                        resultMaps.add(configuration.getResultMap(resultMap.getId()));
+                    } else {
+                        resultMaps.add(resultMap);
+                        configuration.addResultMap(resultMap);
+                    }
                 }
             }
         }
-        if (excludeFields != null) {
-            String fieldName = field.getName();
-            for (String excludeField : excludeFields) {
-                if (excludeField.equals(fieldName)) {
-                    return true;
+    }
+
+    /**
+     * Resolves the declaration order for a mapped column field.
+     *
+     * @param column the column metadata
+     * @return the declaration order, or {@link Integer#MAX_VALUE} when unavailable
+     */
+    private int declarationOrder(ColumnMeta column) {
+        if (column == null || column.fieldMeta() == null || column.fieldMeta().getField() == null) {
+            return Integer.MAX_VALUE;
+        }
+        int order = 0;
+        Class<?> declaringClass = column.fieldMeta().getDeclaringClass();
+        String fieldName = column.fieldMeta().getName();
+        Class<?> current = entityClass();
+        while (current != null && current != Object.class) {
+            Field[] fields = current.getDeclaredFields();
+            for (int i = 0; i < fields.length; i++) {
+                if (fields[i].getDeclaringClass() == declaringClass && fields[i].getName().equals(fieldName)) {
+                    return order + i;
                 }
             }
+            order += fields.length;
+            current = current.getSuperclass();
         }
-        return false;
+        return Integer.MAX_VALUE;
     }
 
     /**
-     * Compares this TableMeta with another object for equality.
+     * Computes the inheritance distance from this entity class to a column's declaring class.
      *
-     * @param o The object to compare with.
-     * @return {@code true} if the objects are equal, {@code false} otherwise.
+     * @param column the column metadata
+     * @return the distance where {@code 0} means the entity class itself
      */
-    @Override
-    public boolean equals(Object o) {
-        if (this == o)
-            return true;
-        if (!(o instanceof TableMeta entity))
-            return false;
-        return tableName().equals(entity.tableName());
+    private int inheritanceDistance(ColumnMeta column) {
+        if (column == null || column.fieldMeta() == null) {
+            return Integer.MAX_VALUE;
+        }
+        Class<?> declaringClass = column.fieldMeta().getDeclaringClass();
+        Class<?> current = entityClass();
+        int distance = 0;
+        while (current != null && current != Object.class) {
+            if (current == declaringClass) {
+                return distance;
+            }
+            current = current.getSuperclass();
+            distance++;
+        }
+        return Integer.MAX_VALUE;
     }
 
     /**
-     * Computes the hash code for this object.
+     * Inserts a new column while keeping inherited fields before entity-local fields.
      *
-     * @return The hash code.
+     * @param columnList the mutable column list
+     * @param column     the column metadata to insert
      */
-    @Override
-    public int hashCode() {
-        return Objects.hash(tableName());
+    private void insertColumn(List<ColumnMeta> columnList, ColumnMeta column) {
+        if (column.fieldMeta().getDeclaringClass() != entityClass()) {
+            columnList.add(0, column);
+        } else {
+            columnList.add(column);
+        }
+        column.tableMeta(this);
     }
 
     /**
-     * Returns a string representation of the object.
+     * Determines whether a candidate column is declared closer to the entity class than the existing column.
      *
-     * @return The table name.
+     * @param candidate the incoming column metadata
+     * @param existing  the existing column metadata
+     * @return {@code true} when the candidate should replace the existing mapping
      */
-    @Override
-    public String toString() {
-        return tableName();
+    private boolean isCloserColumn(ColumnMeta candidate, ColumnMeta existing) {
+        return inheritanceDistance(candidate) < inheritanceDistance(existing);
     }
 
 }

@@ -48,15 +48,6 @@ public class CountingOutputStream extends FilterOutputStream {
     }
 
     /**
-     * Returns the total number of bytes written to this output stream.
-     *
-     * @return The total count of bytes written.
-     */
-    public long getCount() {
-        return count;
-    }
-
-    /**
      * Executes the write operation.
      *
      * @param b the b.
@@ -80,6 +71,15 @@ public class CountingOutputStream extends FilterOutputStream {
     public void write(byte[] b, int off, int len) throws IOException {
         out.write(b, off, len);
         count += len;
+    }
+
+    /**
+     * Returns the total number of bytes written to this output stream.
+     *
+     * @return The total count of bytes written.
+     */
+    public long getCount() {
+        return count;
     }
 
 }

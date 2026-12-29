@@ -69,16 +69,6 @@ public interface ServiceKeyProvider {
         }
 
         /**
-         * Returns a defensive copy for the cryptographic provider.
-         *
-         * @return isolated key material
-         */
-        @Override
-        public byte[] secret() {
-            return secret.clone();
-        }
-
-        /**
          * Tests whether the key is eligible at the current time.
          *
          * @param now time supplied by the framework
@@ -86,6 +76,16 @@ public interface ServiceKeyProvider {
          */
         public boolean active(Instant now) {
             return !now.isBefore(from) && now.isBefore(until);
+        }
+
+        /**
+         * Returns a defensive copy for the cryptographic provider.
+         *
+         * @return isolated key material
+         */
+        @Override
+        public byte[] secret() {
+            return secret.clone();
         }
 
         /**

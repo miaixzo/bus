@@ -88,15 +88,6 @@ public class Seven7EntryInputStream extends InputStream {
     }
 
     /**
-     * Gets the number of bytes read.
-     *
-     * @return The number of bytes read.
-     */
-    public long getReadSize() {
-        return this.readSize;
-    }
-
-    /**
      * Reads the next byte of data.
      * <p>
      * This implementation reads a single byte from the underlying 7Z archive entry and increments the read size
@@ -110,6 +101,15 @@ public class Seven7EntryInputStream extends InputStream {
     public int read() throws IOException {
         this.readSize++;
         return this.sevenZFile.read();
+    }
+
+    /**
+     * Gets the number of bytes read.
+     *
+     * @return The number of bytes read.
+     */
+    public long getReadSize() {
+        return this.readSize;
     }
 
 }

@@ -61,19 +61,6 @@ public class MapConverter extends ConverterWithRoot implements MatcherConverter,
     }
 
     /**
-     * Match method.
-     *
-     * @param targetType The target type.
-     * @param rawType    The raw class of the target type.
-     * @param value      The value to be converted.
-     * @return the boolean value
-     */
-    @Override
-    public boolean match(final Type targetType, final Class<?> rawType, final Object value) {
-        return Map.class.isAssignableFrom(rawType);
-    }
-
-    /**
      * Convert method.
      *
      * @param targetType The target type to convert to.
@@ -90,6 +77,19 @@ public class MapConverter extends ConverterWithRoot implements MatcherConverter,
         final Type valueType = TypeKit.getTypeArgument(targetType, 1);
 
         return convert(targetType, keyType, valueType, value);
+    }
+
+    /**
+     * Match method.
+     *
+     * @param targetType The target type.
+     * @param rawType    The raw class of the target type.
+     * @param value      The value to be converted.
+     * @return the boolean value
+     */
+    @Override
+    public boolean match(final Type targetType, final Class<?> rawType, final Object value) {
+        return Map.class.isAssignableFrom(rawType);
     }
 
     /**

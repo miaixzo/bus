@@ -156,6 +156,78 @@ public final class ItemMerger {
         }
 
         /**
+         * Checks actual destructive changes against source-local override rights.
+         *
+         * @param before shared source values
+         * @param after  incoming layer
+         * @param path   path
+         * @param policy source usage rights
+         * @param depth  recursion depth
+         */
+        private void authorize(
+                JsonValue before,
+                JsonValue after,
+                String path,
+                ReferenceCodec.Options policy,
+                int depth) {
+            tick(depth);
+            if (before == null || same(before, after))
+                return;
+            if (before instanceof JsonValue.ObjectValue left && after instanceof JsonValue.ObjectValue right) {
+                for (var e : right.values().entrySet())
+                    authorize(
+                            left.values().get(e.getKey()),
+                            e.getValue(),
+                            JsonSchema.pointer(path, e.getKey()),
+                            policy,
+                            depth + 1);
+                return;
+            }
+            String prefix = policy.prefix().isEmpty() ? Normal.EMPTY
+                    : JsonSchema.pointer(Normal.EMPTY, policy.prefix());
+            String local = path.startsWith(prefix) ? path.substring(prefix.length()) : Normal.EMPTY;
+            if (policy.override() != ReferenceCodec.Override.ALL
+                    && !(policy.override() == ReferenceCodec.Override.KEYS && policy.keys().contains(local)))
+                throw new IllegalArgumentException("Override denied");
+        }
+
+        /**
+         * Combines objects recursively and replaces atomic values.
+         *
+         * @param before   prior tree
+         * @param after    incoming tree
+         * @param path     exact path
+         * @param source   origin
+         * @param defaults same-priority defaults
+         * @param depth    recursion depth
+         * @return combined tree
+         */
+        private JsonValue layer(
+                JsonValue before,
+                JsonValue after,
+                String path,
+                String source,
+                boolean defaults,
+                int depth) {
+            tick(depth);
+            if (before instanceof JsonValue.ObjectValue left && after instanceof JsonValue.ObjectValue right) {
+                Map<String, JsonValue> result = new TreeMap<>(left.values());
+                for (var e : right.values().entrySet()) {
+                    String child = JsonSchema.pointer(path, e.getKey());
+                    result.put(
+                            e.getKey(),
+                            layer(result.get(e.getKey()), e.getValue(), child, source, defaults, depth + 1));
+                }
+                return new JsonValue.ObjectValue(result);
+            }
+            if (before != null && defaults && !same(before, after))
+                throw new IllegalArgumentException("Conflicting defaults");
+            origins.keySet().removeIf(p -> p.equals(path) || p.startsWith(path + Symbol.SLASH));
+            origin(after, path, source, depth);
+            return after;
+        }
+
+        /**
          * Materializes in deterministic domain order.
          *
          * @return merged values
@@ -230,78 +302,6 @@ public final class ItemMerger {
         }
 
         /**
-         * Combines objects recursively and replaces atomic values.
-         *
-         * @param before   prior tree
-         * @param after    incoming tree
-         * @param path     exact path
-         * @param source   origin
-         * @param defaults same-priority defaults
-         * @param depth    recursion depth
-         * @return combined tree
-         */
-        private JsonValue layer(
-                JsonValue before,
-                JsonValue after,
-                String path,
-                String source,
-                boolean defaults,
-                int depth) {
-            tick(depth);
-            if (before instanceof JsonValue.ObjectValue left && after instanceof JsonValue.ObjectValue right) {
-                Map<String, JsonValue> result = new TreeMap<>(left.values());
-                for (var e : right.values().entrySet()) {
-                    String child = JsonSchema.pointer(path, e.getKey());
-                    result.put(
-                            e.getKey(),
-                            layer(result.get(e.getKey()), e.getValue(), child, source, defaults, depth + 1));
-                }
-                return new JsonValue.ObjectValue(result);
-            }
-            if (before != null && defaults && !same(before, after))
-                throw new IllegalArgumentException("Conflicting defaults");
-            origins.keySet().removeIf(p -> p.equals(path) || p.startsWith(path + Symbol.SLASH));
-            origin(after, path, source, depth);
-            return after;
-        }
-
-        /**
-         * Checks actual destructive changes against source-local override rights.
-         *
-         * @param before shared source values
-         * @param after  incoming layer
-         * @param path   path
-         * @param policy source usage rights
-         * @param depth  recursion depth
-         */
-        private void authorize(
-                JsonValue before,
-                JsonValue after,
-                String path,
-                ReferenceCodec.Options policy,
-                int depth) {
-            tick(depth);
-            if (before == null || same(before, after))
-                return;
-            if (before instanceof JsonValue.ObjectValue left && after instanceof JsonValue.ObjectValue right) {
-                for (var e : right.values().entrySet())
-                    authorize(
-                            left.values().get(e.getKey()),
-                            e.getValue(),
-                            JsonSchema.pointer(path, e.getKey()),
-                            policy,
-                            depth + 1);
-                return;
-            }
-            String prefix = policy.prefix().isEmpty() ? Normal.EMPTY
-                    : JsonSchema.pointer(Normal.EMPTY, policy.prefix());
-            String local = path.startsWith(prefix) ? path.substring(prefix.length()) : Normal.EMPTY;
-            if (policy.override() != ReferenceCodec.Override.ALL
-                    && !(policy.override() == ReferenceCodec.Override.KEYS && policy.keys().contains(local)))
-                throw new IllegalArgumentException("Override denied");
-        }
-
-        /**
          * Records leaf/container origins.
          *
          * @param value  tree
@@ -319,17 +319,6 @@ public final class ItemMerger {
         }
 
         /**
-         * Applies a literal root prefix.
-         *
-         * @param value  source tree
-         * @param prefix literal root key
-         * @return wrapped tree
-         */
-        private JsonValue wrap(JsonValue value, String prefix) {
-            return prefix.isEmpty() ? value : new JsonValue.ObjectValue(Map.of(prefix, value));
-        }
-
-        /**
          * Compares semantic exact values.
          *
          * @param left  first tree
@@ -338,16 +327,6 @@ public final class ItemMerger {
          */
         private boolean same(JsonValue left, JsonValue right) {
             return Objects.equals(ItemCodec.encode(left), ItemCodec.encode(right));
-        }
-
-        /**
-         * Charges shared work.
-         *
-         * @param depth recursion depth
-         */
-        private void tick(int depth) {
-            if (depth > maximumDepth || ++steps >= maximumSteps)
-                throw new IllegalArgumentException("Merge budget exceeded");
         }
 
         /**
@@ -386,6 +365,27 @@ public final class ItemMerger {
                 }
             }
             return new JsonValue.ObjectValue(result);
+        }
+
+        /**
+         * Charges shared work.
+         *
+         * @param depth recursion depth
+         */
+        private void tick(int depth) {
+            if (depth > maximumDepth || ++steps >= maximumSteps)
+                throw new IllegalArgumentException("Merge budget exceeded");
+        }
+
+        /**
+         * Applies a literal root prefix.
+         *
+         * @param value  source tree
+         * @param prefix literal root key
+         * @return wrapped tree
+         */
+        private JsonValue wrap(JsonValue value, String prefix) {
+            return prefix.isEmpty() ? value : new JsonValue.ObjectValue(Map.of(prefix, value));
         }
 
     }

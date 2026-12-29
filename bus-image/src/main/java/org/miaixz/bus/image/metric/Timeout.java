@@ -67,6 +67,17 @@ public class Timeout implements Runnable {
     }
 
     /**
+     * Executes the run operation.
+     */
+    @Override
+    public void run() {
+        synchronized (as) {
+            Logger.info(false, "Image", expiredMsg, as);
+            as.abort();
+        }
+    }
+
+    /**
      * Executes the start operation.
      *
      * @param as         the as.
@@ -87,17 +98,6 @@ public class Timeout implements Runnable {
     public void stop() {
         Logger.debug(false, "Image", cancelMsg, as);
         future.cancel(false);
-    }
-
-    /**
-     * Executes the run operation.
-     */
-    @Override
-    public void run() {
-        synchronized (as) {
-            Logger.info(false, "Image", expiredMsg, as);
-            as.abort();
-        }
     }
 
 }

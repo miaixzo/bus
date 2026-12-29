@@ -74,6 +74,30 @@ public class AuthorizationRequestEncoder implements Encoder<AuthorizationRequest
     }
 
     /**
+     * Appends one typed authorization request to the configured endpoint URL. The PKCE challenge and method come from
+     * the typed request so that extensions cannot replace them.
+     *
+     * @param data validated standard authorization request
+     * @return immutable absolute authorization request URL
+     * @throws IllegalArgumentException if data are {@code null}
+     * @throws ValidateException        if an extension cannot be represented by the standard query contract
+     */
+    @Override
+    public Url encode(final AuthorizationRequest data) {
+        Assert.notNull(data, "OAuth 2.x authorization request must not be null");
+        final UrlBuilder url = endpoint.url().newBuilder()
+                .query(OAuth2.Parameters.RESPONSE_TYPE, data.responseType().value())
+                .query(OAuth2.Parameters.CLIENT_ID, data.clientId());
+        data.redirectUri().ifPresent(value -> url.query(OAuth2.Parameters.REDIRECT_URI, value));
+        data.scope().ifPresent(value -> url.query(OAuth2.Parameters.SCOPE, value.format()));
+        data.state().ifPresent(value -> url.query(OAuth2.Parameters.STATE, value));
+        data.codeChallenge().ifPresent(value -> url.query(OAuth2.Parameters.CODE_CHALLENGE, value));
+        data.codeChallengeMethod().ifPresent(value -> url.query(OAuth2.Parameters.CODE_CHALLENGE_METHOD, value));
+        data.extensions().values().forEach((name, value) -> extension(url, name, value));
+        return url.build();
+    }
+
+    /**
      * Appends one implementation-neutral extension using its permitted query representation.
      *
      * @param url   destination URL builder
@@ -96,30 +120,6 @@ public class AuthorizationRequestEncoder implements Encoder<AuthorizationRequest
         } else {
             throw new ValidateException("OAuth 2.x authorization query extensions must be JSON scalars");
         }
-    }
-
-    /**
-     * Appends one typed authorization request to the configured endpoint URL. The PKCE challenge and method come from
-     * the typed request so that extensions cannot replace them.
-     *
-     * @param data validated standard authorization request
-     * @return immutable absolute authorization request URL
-     * @throws IllegalArgumentException if data are {@code null}
-     * @throws ValidateException        if an extension cannot be represented by the standard query contract
-     */
-    @Override
-    public Url encode(final AuthorizationRequest data) {
-        Assert.notNull(data, "OAuth 2.x authorization request must not be null");
-        final UrlBuilder url = endpoint.url().newBuilder()
-                .query(OAuth2.Parameters.RESPONSE_TYPE, data.responseType().value())
-                .query(OAuth2.Parameters.CLIENT_ID, data.clientId());
-        data.redirectUri().ifPresent(value -> url.query(OAuth2.Parameters.REDIRECT_URI, value));
-        data.scope().ifPresent(value -> url.query(OAuth2.Parameters.SCOPE, value.format()));
-        data.state().ifPresent(value -> url.query(OAuth2.Parameters.STATE, value));
-        data.codeChallenge().ifPresent(value -> url.query(OAuth2.Parameters.CODE_CHALLENGE, value));
-        data.codeChallengeMethod().ifPresent(value -> url.query(OAuth2.Parameters.CODE_CHALLENGE_METHOD, value));
-        data.extensions().values().forEach((name, value) -> extension(url, name, value));
-        return url.build();
     }
 
 }

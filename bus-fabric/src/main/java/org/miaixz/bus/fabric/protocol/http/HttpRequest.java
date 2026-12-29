@@ -153,6 +153,38 @@ public class HttpRequest {
     }
 
     /**
+     * Returns the stable authority including the effective port.
+     *
+     * @return host and effective port in authority form
+     */
+    public String authority() {
+        String current = authority;
+        if (current == null) {
+            current = url.authority();
+            authority = current;
+        }
+        return current;
+    }
+
+    /**
+     * Returns body.
+     *
+     * @return payload-backed request body
+     */
+    public PayloadBody body() {
+        return body;
+    }
+
+    /**
+     * Returns the stable body length metadata.
+     *
+     * @return body length, or a negative value when unknown
+     */
+    public long bodyLength() {
+        return bodyLength;
+    }
+
+    /**
      * Creates an HTTP request builder.
      *
      * @return new HTTP request builder with default snapshots
@@ -162,15 +194,151 @@ public class HttpRequest {
     }
 
     /**
-     * Validates method and body constraints.
+     * Returns the parsed Cache-Control request snapshot.
      *
-     * @param method HTTP method whose body capability is checked
-     * @param body   request body whose stable length is inspected
+     * @return cache control snapshot
      */
-    private static void validateBodyPolicy(final Http.Method method, final PayloadBody body) {
-        Assert.isFalse(
-                !method.permitsBody() && body.length() > 0,
-                () -> new ValidateException("HTTP method does not support a body"));
+    public HttpCacheControl cacheControl() {
+        HttpCacheControl parsed = cacheControl;
+        if (parsed == null) {
+            parsed = HttpCacheControl.parse(headers);
+            cacheControl = parsed;
+        }
+        return parsed;
+    }
+
+    /**
+     * Returns headers.
+     *
+     * @return immutable request headers
+     */
+    public Headers headers() {
+        return headers;
+    }
+
+    /**
+     * Returns whether the request uses HTTPS.
+     *
+     * @return true when URL scheme is https
+     */
+    public boolean isHttps() {
+        return Protocol.HTTPS.name.equals(url.scheme());
+    }
+
+    /**
+     * Returns the HTTP method.
+     *
+     * @return HTTP method
+     */
+    public Http.Method method() {
+        return method;
+    }
+
+    /**
+     * Returns the stable method text consumed by HTTP codecs.
+     *
+     * @return canonical request-method text
+     */
+    public String methodText() {
+        return method.value();
+    }
+
+    /**
+     * Returns a builder initialized with this request snapshot.
+     *
+     * @return builder initialized from this immutable request snapshot
+     */
+    public Builder newBuilder() {
+        return new Builder(this);
+    }
+
+    /**
+     * Returns the proxy plan.
+     *
+     * @return proxy routing plan selected for this request
+     */
+    public ProxyPlan proxy() {
+        return proxy;
+    }
+
+    /**
+     * Returns whether the body may be replayed by a retry or follow-up.
+     *
+     * @return true when another transmission can consume the body safely
+     */
+    public boolean replayable() {
+        return replayable;
+    }
+
+    /**
+     * Returns the encoded origin-form path and query consumed by HTTP/1.1 and HTTP/2.
+     *
+     * @return encoded path followed by the query when present
+     */
+    public String requestTarget() {
+        String current = requestTarget;
+        if (current == null) {
+            current = url.requestTarget();
+            requestTarget = current;
+        }
+        return current;
+    }
+
+    /**
+     * Returns the tag.
+     *
+     * @return untyped tag stored under {@link Object}, or {@code null} when absent
+     */
+    public Object tag() {
+        return tag(Object.class);
+    }
+
+    /**
+     * Returns the tag associated with a type.
+     *
+     * @param type tag type
+     * @param <T>  tag type
+     * @return tag, or null when absent
+     */
+    public <T> T tag(final Class<T> type) {
+        final Object value = tags.get(require(type, "Tag type"));
+        return value == null ? null : type.cast(value);
+    }
+
+    /**
+     * Returns request timeout.
+     *
+     * @return timeout policy captured by this request
+     */
+    public Timeout timeout() {
+        return timeout;
+    }
+
+    /**
+     * Returns a builder initialized with this request snapshot.
+     *
+     * @return builder initialized from this immutable request snapshot
+     */
+    public Builder toBuilder() {
+        return newBuilder();
+    }
+
+    /**
+     * Returns the request URL.
+     *
+     * @return normalized immutable request URL
+     */
+    public UnoUrl url() {
+        return url;
+    }
+
+    /**
+     * Returns the parsed User-Agent header.
+     *
+     * @return parsed User-Agent, or null when absent or blank
+     */
+    public UserAgent userAgent() {
+        return HttpHeaders.userAgent(headers);
     }
 
     /**
@@ -209,183 +377,15 @@ public class HttpRequest {
     }
 
     /**
-     * Returns a builder initialized with this request snapshot.
+     * Validates method and body constraints.
      *
-     * @return builder initialized from this immutable request snapshot
+     * @param method HTTP method whose body capability is checked
+     * @param body   request body whose stable length is inspected
      */
-    public Builder toBuilder() {
-        return newBuilder();
-    }
-
-    /**
-     * Returns a builder initialized with this request snapshot.
-     *
-     * @return builder initialized from this immutable request snapshot
-     */
-    public Builder newBuilder() {
-        return new Builder(this);
-    }
-
-    /**
-     * Returns the HTTP method.
-     *
-     * @return HTTP method
-     */
-    public Http.Method method() {
-        return method;
-    }
-
-    /**
-     * Returns the request URL.
-     *
-     * @return normalized immutable request URL
-     */
-    public UnoUrl url() {
-        return url;
-    }
-
-    /**
-     * Returns headers.
-     *
-     * @return immutable request headers
-     */
-    public Headers headers() {
-        return headers;
-    }
-
-    /**
-     * Returns the parsed User-Agent header.
-     *
-     * @return parsed User-Agent, or null when absent or blank
-     */
-    public UserAgent userAgent() {
-        return HttpHeaders.userAgent(headers);
-    }
-
-    /**
-     * Returns body.
-     *
-     * @return payload-backed request body
-     */
-    public PayloadBody body() {
-        return body;
-    }
-
-    /**
-     * Returns the stable method text consumed by HTTP codecs.
-     *
-     * @return canonical request-method text
-     */
-    public String methodText() {
-        return method.value();
-    }
-
-    /**
-     * Returns the stable authority including the effective port.
-     *
-     * @return host and effective port in authority form
-     */
-    public String authority() {
-        String current = authority;
-        if (current == null) {
-            current = url.authority();
-            authority = current;
-        }
-        return current;
-    }
-
-    /**
-     * Returns the encoded origin-form path and query consumed by HTTP/1.1 and HTTP/2.
-     *
-     * @return encoded path followed by the query when present
-     */
-    public String requestTarget() {
-        String current = requestTarget;
-        if (current == null) {
-            current = url.requestTarget();
-            requestTarget = current;
-        }
-        return current;
-    }
-
-    /**
-     * Returns the stable body length metadata.
-     *
-     * @return body length, or a negative value when unknown
-     */
-    public long bodyLength() {
-        return bodyLength;
-    }
-
-    /**
-     * Returns whether the body may be replayed by a retry or follow-up.
-     *
-     * @return true when another transmission can consume the body safely
-     */
-    public boolean replayable() {
-        return replayable;
-    }
-
-    /**
-     * Returns the tag.
-     *
-     * @return untyped tag stored under {@link Object}, or {@code null} when absent
-     */
-    public Object tag() {
-        return tag(Object.class);
-    }
-
-    /**
-     * Returns the tag associated with a type.
-     *
-     * @param type tag type
-     * @param <T>  tag type
-     * @return tag, or null when absent
-     */
-    public <T> T tag(final Class<T> type) {
-        final Object value = tags.get(require(type, "Tag type"));
-        return value == null ? null : type.cast(value);
-    }
-
-    /**
-     * Returns the parsed Cache-Control request snapshot.
-     *
-     * @return cache control snapshot
-     */
-    public HttpCacheControl cacheControl() {
-        HttpCacheControl parsed = cacheControl;
-        if (parsed == null) {
-            parsed = HttpCacheControl.parse(headers);
-            cacheControl = parsed;
-        }
-        return parsed;
-    }
-
-    /**
-     * Returns whether the request uses HTTPS.
-     *
-     * @return true when URL scheme is https
-     */
-    public boolean isHttps() {
-        return Protocol.HTTPS.name.equals(url.scheme());
-    }
-
-    /**
-     * Returns the proxy plan.
-     *
-     * @return proxy routing plan selected for this request
-     */
-    public ProxyPlan proxy() {
-        return proxy;
-    }
-
-    /**
-     * Returns request timeout.
-     *
-     * @return timeout policy captured by this request
-     */
-    public Timeout timeout() {
-        return timeout;
+    private static void validateBodyPolicy(final Http.Method method, final PayloadBody body) {
+        Assert.isFalse(
+                !method.permitsBody() && body.length() > 0,
+                () -> new ValidateException("HTTP method does not support a body"));
     }
 
     /**
@@ -457,63 +457,6 @@ public class HttpRequest {
         }
 
         /**
-         * Validates a User-Agent value.
-         *
-         * @param value User-Agent value
-         * @return validated value
-         */
-        private static String validateUserAgent(final String value) {
-            Assert.isFalse(
-                    StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF),
-                    () -> new ValidateException("User-Agent must be non-blank and single-line"));
-            return StringKit.trim(value);
-        }
-
-        /**
-         * Sets the method.
-         *
-         * @param method HTTP request method
-         * @return this builder
-         */
-        public Builder method(final Http.Method method) {
-            this.method = require(method, "HTTP method");
-            return this;
-        }
-
-        /**
-         * Sets the URL.
-         *
-         * @param url normalized request URL
-         * @return this builder
-         */
-        public Builder url(final UnoUrl url) {
-            this.url = require(url, "URL");
-            return this;
-        }
-
-        /**
-         * Sets headers.
-         *
-         * @param headers immutable request headers
-         * @return this builder
-         */
-        public Builder headers(final Headers headers) {
-            this.headers = require(headers, "Headers");
-            return this;
-        }
-
-        /**
-         * Sets the User-Agent header.
-         *
-         * @param value User-Agent value
-         * @return this builder
-         */
-        public Builder userAgent(final String value) {
-            headers = headers.with(Http.Header.USER_AGENT, validateUserAgent(value));
-            return this;
-        }
-
-        /**
          * Sets body.
          *
          * @param body payload-backed request body
@@ -533,27 +476,6 @@ public class HttpRequest {
         public Builder body(final RequestBody body) {
             final RequestBody current = require(body, "Request body");
             return body(PayloadBody.of(current.payload(), current.media()));
-        }
-
-        /**
-         * Sets a UTF-8 text body.
-         *
-         * @param value body text
-         * @return this builder
-         */
-        public Builder text(final String value) {
-            return body(TextBody.of(value));
-        }
-
-        /**
-         * Sets a text body with explicit media.
-         *
-         * @param value body text
-         * @param media media type assigned to the encoded text
-         * @return this builder
-         */
-        public Builder text(final String value, final MediaType media) {
-            return body(TextBody.of(value, media));
         }
 
         /**
@@ -599,6 +521,48 @@ public class HttpRequest {
         }
 
         /**
+         * Builds an immutable request.
+         *
+         * @return immutable HTTP request built from the current candidates
+         */
+        public HttpRequest build() {
+            return new HttpRequest(method, url, headers, body, tags, tagsSnapshot, proxy, timeout);
+        }
+
+        /**
+         * Sets headers.
+         *
+         * @param headers immutable request headers
+         * @return this builder
+         */
+        public Builder headers(final Headers headers) {
+            this.headers = require(headers, "Headers");
+            return this;
+        }
+
+        /**
+         * Sets the method.
+         *
+         * @param method HTTP request method
+         * @return this builder
+         */
+        public Builder method(final Http.Method method) {
+            this.method = require(method, "HTTP method");
+            return this;
+        }
+
+        /**
+         * Sets proxy plan.
+         *
+         * @param proxy proxy plan
+         * @return this builder
+         */
+        public Builder proxy(final ProxyPlan proxy) {
+            this.proxy = require(proxy, "Proxy plan");
+            return this;
+        }
+
+        /**
          * Sets tag.
          *
          * @param tag untyped value stored under {@link Object}, or {@code null} to remove it
@@ -629,14 +593,24 @@ public class HttpRequest {
         }
 
         /**
-         * Sets proxy plan.
+         * Sets a UTF-8 text body.
          *
-         * @param proxy proxy plan
+         * @param value body text
          * @return this builder
          */
-        public Builder proxy(final ProxyPlan proxy) {
-            this.proxy = require(proxy, "Proxy plan");
-            return this;
+        public Builder text(final String value) {
+            return body(TextBody.of(value));
+        }
+
+        /**
+         * Sets a text body with explicit media.
+         *
+         * @param value body text
+         * @param media media type assigned to the encoded text
+         * @return this builder
+         */
+        public Builder text(final String value, final MediaType media) {
+            return body(TextBody.of(value, media));
         }
 
         /**
@@ -651,12 +625,25 @@ public class HttpRequest {
         }
 
         /**
-         * Builds an immutable request.
+         * Sets the URL.
          *
-         * @return immutable HTTP request built from the current candidates
+         * @param url normalized request URL
+         * @return this builder
          */
-        public HttpRequest build() {
-            return new HttpRequest(method, url, headers, body, tags, tagsSnapshot, proxy, timeout);
+        public Builder url(final UnoUrl url) {
+            this.url = require(url, "URL");
+            return this;
+        }
+
+        /**
+         * Sets the User-Agent header.
+         *
+         * @param value User-Agent value
+         * @return this builder
+         */
+        public Builder userAgent(final String value) {
+            headers = headers.with(Http.Header.USER_AGENT, validateUserAgent(value));
+            return this;
         }
 
         /**
@@ -670,6 +657,19 @@ public class HttpRequest {
                 tagsSnapshot = false;
             }
             return tags;
+        }
+
+        /**
+         * Validates a User-Agent value.
+         *
+         * @param value User-Agent value
+         * @return validated value
+         */
+        private static String validateUserAgent(final String value) {
+            Assert.isFalse(
+                    StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF),
+                    () -> new ValidateException("User-Agent must be non-blank and single-line"));
+            return StringKit.trim(value);
         }
 
     }

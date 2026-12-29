@@ -43,27 +43,6 @@ import java.util.Collection;
 public interface WrappedAnnotationAttribute extends AnnotationAttribute {
 
     /**
-     * Returns the wrapped {@link AnnotationAttribute} object, which may itself be a {@link WrappedAnnotationAttribute}.
-     *
-     * @return The wrapped annotation attribute
-     */
-    AnnotationAttribute getOriginal();
-
-    /**
-     * Returns the innermost (non-wrapped) original {@link AnnotationAttribute}.
-     *
-     * @return The innermost original annotation attribute
-     */
-    AnnotationAttribute getNonWrappedOriginal();
-
-    /**
-     * Returns the linked {@link AnnotationAttribute} object that wraps {@link #getOriginal()}.
-     *
-     * @return The linked annotation attribute
-     */
-    AnnotationAttribute getLinked();
-
-    /**
      * Traverses the tree structure rooted at this instance and collects all non-wrapped leaf attributes.
      *
      * @return All non-wrapped leaf attributes
@@ -81,6 +60,18 @@ public interface WrappedAnnotationAttribute extends AnnotationAttribute {
     }
 
     /**
+     * Returns the annotation of the specified type on the attribute.
+     *
+     * @param annotationType The annotation type
+     * @param <T>            annotation type to retrieve
+     * @return The annotation object, or {@code null} if not present
+     */
+    @Override
+    default <T extends Annotation> T getAnnotation(Class<T> annotationType) {
+        return getOriginal().getAnnotation(annotationType);
+    }
+
+    /**
      * Returns the method corresponding to the annotation attribute.
      *
      * @return The method corresponding to the annotation attribute
@@ -89,15 +80,6 @@ public interface WrappedAnnotationAttribute extends AnnotationAttribute {
     default Method getAttribute() {
         return getOriginal().getAttribute();
     }
-
-    /**
-     * Returns whether the attribute value equals its default value. By default, returns {@code true} only when both
-     * {@link #getOriginal()} and {@link #getLinked()} have default values.
-     *
-     * @return {@code true} if the attribute value equals its default value
-     */
-    @Override
-    boolean isValueEquivalentToDefaultValue();
 
     /**
      * Returns the attribute type.
@@ -110,16 +92,34 @@ public interface WrappedAnnotationAttribute extends AnnotationAttribute {
     }
 
     /**
-     * Returns the annotation of the specified type on the attribute.
+     * Returns the linked {@link AnnotationAttribute} object that wraps {@link #getOriginal()}.
      *
-     * @param annotationType The annotation type
-     * @param <T>            annotation type to retrieve
-     * @return The annotation object, or {@code null} if not present
+     * @return The linked annotation attribute
+     */
+    AnnotationAttribute getLinked();
+
+    /**
+     * Returns the innermost (non-wrapped) original {@link AnnotationAttribute}.
+     *
+     * @return The innermost original annotation attribute
+     */
+    AnnotationAttribute getNonWrappedOriginal();
+
+    /**
+     * Returns the wrapped {@link AnnotationAttribute} object, which may itself be a {@link WrappedAnnotationAttribute}.
+     *
+     * @return The wrapped annotation attribute
+     */
+    AnnotationAttribute getOriginal();
+
+    /**
+     * Returns whether the attribute value equals its default value. By default, returns {@code true} only when both
+     * {@link #getOriginal()} and {@link #getLinked()} have default values.
+     *
+     * @return {@code true} if the attribute value equals its default value
      */
     @Override
-    default <T extends Annotation> T getAnnotation(Class<T> annotationType) {
-        return getOriginal().getAnnotation(annotationType);
-    }
+    boolean isValueEquivalentToDefaultValue();
 
     /**
      * Returns whether this annotation attribute is wrapped by a {@link WrappedAnnotationAttribute}.

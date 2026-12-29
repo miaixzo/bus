@@ -49,55 +49,6 @@ public class Logger {
     }
 
     /**
-     * Logs a message at the TRACE level.
-     *
-     * @param format the format string
-     * @param args   the arguments to be substituted into the format string
-     */
-    public static void trace(final String format, final Object... args) {
-        trace(Registry.get(CallerKit.getCallers()), format, args);
-    }
-
-    /**
-     * Logs a message at the TRACE level. (Provider-specific)
-     *
-     * @param provider the logger provider
-     * @param format   the format string
-     * @param args     the arguments to be substituted into the format string
-     */
-    public static void trace(final Provider provider, final String format, final Object... args) {
-        write(provider, Level.TRACE, null, format, args);
-    }
-
-    /**
-     * Logs an aligned message at the TRACE level using the default prefix width.
-     *
-     * @param isEntry The direction: true (==&gt;) for entry/inbound, false (&lt;==) for exit/outbound.
-     * @param tag     The log tag (e.g., "Vetting").
-     * @param message The log message with SLF4J placeholders ({}).
-     * @param args    The arguments for the placeholders.
-     */
-    public static void trace(boolean isEntry, String tag, String message, Object... args) {
-        // Must NOT call the other overload to avoid breaking the stack trace
-        String formattedMessage = build(WIDTH, tag, isEntry) + Symbol.SPACE + message;
-        trace(Registry.get(CallerKit.getCallers()), formattedMessage, args);
-    }
-
-    /**
-     * Logs an aligned message at the TRACE level.
-     *
-     * @param isEntry The direction: true (==&gt;) for entry/inbound, false (&lt;==) for exit/outbound.
-     * @param tag     The log tag (e.g., "Vetting").
-     * @param width   The desired total width of the prefix.
-     * @param message The log message with SLF4J placeholders ({}).
-     * @param args    The arguments for the placeholders.
-     */
-    public static void trace(boolean isEntry, String tag, int width, String message, Object... args) {
-        String formattedMessage = build(width, tag, isEntry) + Symbol.SPACE + message;
-        trace(Registry.get(CallerKit.getCallers()), formattedMessage, args);
-    }
-
-    /**
      * Logs a message at the DEBUG level.
      *
      * @param format the format string
@@ -144,156 +95,6 @@ public class Logger {
     public static void debug(boolean isEntry, String tag, int width, String message, Object... args) {
         String formattedMessage = build(width, tag, isEntry) + Symbol.SPACE + message;
         debug(Registry.get(CallerKit.getCallers()), formattedMessage, args);
-    }
-
-    /**
-     * Logs a message at the INFO level.
-     *
-     * @param format the format string
-     * @param args   the arguments to be substituted into the format string
-     */
-    public static void info(final String format, final Object... args) {
-        info(Registry.get(CallerKit.getCallers()), format, args);
-    }
-
-    /**
-     * Logs a message at the INFO level. (Provider-specific)
-     *
-     * @param provider the logger provider
-     * @param format   the format string
-     * @param args     the arguments to be substituted into the format string
-     */
-    public static void info(final Provider provider, final String format, final Object... args) {
-        write(provider, Level.INFO, null, format, args);
-    }
-
-    /**
-     * Logs an aligned message at the INFO level using the default prefix width.
-     *
-     * @param isEntry The direction: true (==&gt;) for entry/inbound, false (&lt;==) for exit/outbound.
-     * @param tag     The log tag (e.g., "Vetting").
-     * @param message The log message with SLF4J placeholders ({}).
-     * @param args    The arguments for the placeholders.
-     */
-    public static void info(boolean isEntry, String tag, String message, Object... args) {
-        // Must NOT call the other overload to avoid breaking the stack trace
-        String formattedMessage = build(WIDTH, tag, isEntry) + Symbol.SPACE + message;
-        info(Registry.get(CallerKit.getCallers()), formattedMessage, args);
-    }
-
-    /**
-     * Logs an aligned message at the INFO level.
-     *
-     * @param isEntry The direction: true (==&gt;) for entry/inbound, false (&lt;==) for exit/outbound.
-     * @param tag     The log tag (e.g., "Vetting").
-     * @param width   The desired total width of the prefix.
-     * @param message The log message with SLF4J placeholders ({}).
-     * @param args    The arguments for the placeholders.
-     */
-    public static void info(boolean isEntry, String tag, int width, String message, Object... args) {
-        String formattedMessage = build(width, tag, isEntry) + Symbol.SPACE + message;
-        info(Registry.get(CallerKit.getCallers()), formattedMessage, args);
-    }
-
-    /**
-     * Logs a message at the WARN level.
-     *
-     * @param format the format string
-     * @param args   the arguments to be substituted into the format string
-     */
-    public static void warn(final String format, final Object... args) {
-        warn(Registry.get(CallerKit.getCallers()), format, args);
-    }
-
-    /**
-     * Logs a message at the WARN level.
-     *
-     * @param e      the exception to log
-     * @param format the format string
-     * @param args   the arguments to be substituted into the format string
-     */
-    public static void warn(final Throwable e, final String format, final Object... args) {
-        warn(Registry.get(CallerKit.getCallers()), e, format, args);
-    }
-
-    /**
-     * Logs a message at the WARN level. (Provider-specific)
-     *
-     * @param provider the logger provider
-     * @param format   the format string
-     * @param args     the arguments to be substituted into the format string
-     */
-    public static void warn(final Provider provider, final String format, final Object... args) {
-        warn(provider, null, format, args);
-    }
-
-    /**
-     * Logs a message at the WARN level. (Provider-specific)
-     *
-     * @param provider the logger provider
-     * @param e        the exception to log
-     * @param format   the format string
-     * @param args     the arguments to be substituted into the format string
-     */
-    public static void warn(final Provider provider, final Throwable e, final String format, final Object... args) {
-        write(provider, Level.WARN, e, format, args);
-    }
-
-    /**
-     * Logs an aligned message at the WARN level using the default prefix width.
-     *
-     * @param isEntry The direction: true (==&gt;) for entry/inbound, false (&lt;==) for exit/outbound.
-     * @param tag     The log tag (e.g., "Vetting").
-     * @param message The log message with SLF4J placeholders ({}).
-     * @param args    The arguments for the placeholders.
-     */
-    public static void warn(boolean isEntry, String tag, String message, Object... args) {
-        // Must NOT call the other overload to avoid breaking the stack trace
-        String formattedMessage = build(WIDTH, tag, isEntry) + Symbol.SPACE + message;
-        warn(Registry.get(CallerKit.getCallers()), formattedMessage, args);
-    }
-
-    /**
-     * Logs an aligned message at the WARN level with an exception using the default prefix width.
-     *
-     * @param isEntry The direction: true (==&gt;) for entry/inbound, false (&lt;==) for exit/outbound.
-     * @param tag     The log tag (e.g., "Vetting").
-     * @param e       The exception to log.
-     * @param message The log message with SLF4J placeholders ({}).
-     * @param args    The arguments for the placeholders.
-     */
-    public static void warn(boolean isEntry, String tag, Throwable e, String message, Object... args) {
-        String formattedMessage = build(WIDTH, tag, isEntry) + Symbol.SPACE + message;
-        warn(Registry.get(CallerKit.getCallers()), e, formattedMessage, args);
-    }
-
-    /**
-     * Logs an aligned message at the WARN level.
-     *
-     * @param isEntry The direction: true (==&gt;) for entry/inbound, false (&lt;==) for exit/outbound.
-     * @param tag     The log tag (e.g., "Vetting").
-     * @param width   The desired total width of the prefix.
-     * @param message The log message with SLF4J placeholders ({}).
-     * @param args    The arguments for the placeholders.
-     */
-    public static void warn(boolean isEntry, String tag, int width, String message, Object... args) {
-        String formattedMessage = build(width, tag, isEntry) + Symbol.SPACE + message;
-        warn(Registry.get(CallerKit.getCallers()), formattedMessage, args);
-    }
-
-    /**
-     * Logs an aligned message at the WARN level with an exception.
-     *
-     * @param isEntry The direction: true (==&gt;) for entry/inbound, false (&lt;==) for exit/outbound.
-     * @param tag     The log tag (e.g., "Vetting").
-     * @param width   The desired total width of the prefix.
-     * @param e       The exception to log.
-     * @param message The log message with SLF4J placeholders ({}).
-     * @param args    The arguments for the placeholders.
-     */
-    public static void warn(boolean isEntry, String tag, int width, Throwable e, String message, Object... args) {
-        String formattedMessage = build(width, tag, isEntry) + Symbol.SPACE + message;
-        warn(Registry.get(CallerKit.getCallers()), e, formattedMessage, args);
     }
 
     /**
@@ -417,55 +218,6 @@ public class Logger {
     }
 
     /**
-     * Logs a message with the given level.
-     *
-     * @param level  the logging level
-     * @param t      the throwable to log
-     * @param format the format string
-     * @param args   the arguments to be substituted into the format string
-     */
-    public static void log(final Level level, final Throwable t, final String format, final Object... args) {
-        write(Registry.get(CallerKit.getCallers()), level, t, format, args);
-    }
-
-    /**
-     * Processes and delegates one event to the selected logging provider.
-     *
-     * @param provider  selected logging provider
-     * @param level     logging level
-     * @param throwable associated failure, or {@code null}
-     * @param format    provider-compatible message format
-     * @param arguments message arguments
-     */
-    private static void write(Provider provider, Level level, Throwable throwable, String format, Object... arguments) {
-        Loggable loggable = Executor.process(new Loggable(level, throwable, format, arguments));
-        provider.log(FQCN, loggable.level(), loggable.throwable(), loggable.format(), loggable.arguments());
-    }
-
-    /**
-     * Gets the current logging level.
-     *
-     * @return the current logging level, or {@link Level#OFF} if it cannot be determined
-     */
-    public static Level getLevel() {
-        Provider provider = Registry.get(CallerKit.getCallers());
-        return provider != null ? provider.getLevel() : Level.OFF;
-    }
-
-    /**
-     * Sets the logging level.
-     *
-     * @param level the logging level to set
-     * @throws UnsupportedOperationException if the underlying logging framework does not support dynamic level setting
-     */
-    public static void setLevel(Level level) {
-        Provider provider = Registry.get(CallerKit.getCallers());
-        if (provider != null) {
-            provider.setLevel(level);
-        }
-    }
-
-    /**
      * Gets the underlying logger factory class.
      *
      * @return the logger factory class, e.g., {@code org.jboss.logging.Logger}, or {@code null} if it cannot be
@@ -521,12 +273,80 @@ public class Logger {
     }
 
     /**
+     * Gets the current logging level.
+     *
+     * @return the current logging level, or {@link Level#OFF} if it cannot be determined
+     */
+    public static Level getLevel() {
+        Provider provider = Registry.get(CallerKit.getCallers());
+        return provider != null ? provider.getLevel() : Level.OFF;
+    }
+
+    /**
      * Gets the current logger provider.
      *
      * @return the current logger provider, or {@code null} if none is available
      */
     public static Provider getProvider() {
         return Registry.get(CallerKit.getCallers());
+    }
+
+    /**
+     * Logs a message at the INFO level.
+     *
+     * @param format the format string
+     * @param args   the arguments to be substituted into the format string
+     */
+    public static void info(final String format, final Object... args) {
+        info(Registry.get(CallerKit.getCallers()), format, args);
+    }
+
+    /**
+     * Logs a message at the INFO level. (Provider-specific)
+     *
+     * @param provider the logger provider
+     * @param format   the format string
+     * @param args     the arguments to be substituted into the format string
+     */
+    public static void info(final Provider provider, final String format, final Object... args) {
+        write(provider, Level.INFO, null, format, args);
+    }
+
+    /**
+     * Logs an aligned message at the INFO level using the default prefix width.
+     *
+     * @param isEntry The direction: true (==&gt;) for entry/inbound, false (&lt;==) for exit/outbound.
+     * @param tag     The log tag (e.g., "Vetting").
+     * @param message The log message with SLF4J placeholders ({}).
+     * @param args    The arguments for the placeholders.
+     */
+    public static void info(boolean isEntry, String tag, String message, Object... args) {
+        // Must NOT call the other overload to avoid breaking the stack trace
+        String formattedMessage = build(WIDTH, tag, isEntry) + Symbol.SPACE + message;
+        info(Registry.get(CallerKit.getCallers()), formattedMessage, args);
+    }
+
+    /**
+     * Logs an aligned message at the INFO level.
+     *
+     * @param isEntry The direction: true (==&gt;) for entry/inbound, false (&lt;==) for exit/outbound.
+     * @param tag     The log tag (e.g., "Vetting").
+     * @param width   The desired total width of the prefix.
+     * @param message The log message with SLF4J placeholders ({}).
+     * @param args    The arguments for the placeholders.
+     */
+    public static void info(boolean isEntry, String tag, int width, String message, Object... args) {
+        String formattedMessage = build(width, tag, isEntry) + Symbol.SPACE + message;
+        info(Registry.get(CallerKit.getCallers()), formattedMessage, args);
+    }
+
+    /**
+     * Checks if the DEBUG level is enabled.
+     *
+     * @return {@code true} if DEBUG is enabled, {@code false} otherwise
+     */
+    public static boolean isDebugEnabled() {
+        return getProvider().isDebugEnabled();
     }
 
     /**
@@ -540,21 +360,12 @@ public class Logger {
     }
 
     /**
-     * Checks if the TRACE level is enabled.
+     * Checks if the ERROR level is enabled.
      *
-     * @return {@code true} if TRACE is enabled, {@code false} otherwise
+     * @return {@code true} if ERROR is enabled, {@code false} otherwise
      */
-    public static boolean isTraceEnabled() {
-        return getProvider().isTraceEnabled();
-    }
-
-    /**
-     * Checks if the DEBUG level is enabled.
-     *
-     * @return {@code true} if DEBUG is enabled, {@code false} otherwise
-     */
-    public static boolean isDebugEnabled() {
-        return getProvider().isDebugEnabled();
+    public static boolean isErrorEnabled() {
+        return getProvider().isErrorEnabled();
     }
 
     /**
@@ -567,6 +378,15 @@ public class Logger {
     }
 
     /**
+     * Checks if the TRACE level is enabled.
+     *
+     * @return {@code true} if TRACE is enabled, {@code false} otherwise
+     */
+    public static boolean isTraceEnabled() {
+        return getProvider().isTraceEnabled();
+    }
+
+    /**
      * Checks if the WARN level is enabled.
      *
      * @return {@code true} if WARN is enabled, {@code false} otherwise
@@ -576,12 +396,178 @@ public class Logger {
     }
 
     /**
-     * Checks if the ERROR level is enabled.
+     * Logs a message with the given level.
      *
-     * @return {@code true} if ERROR is enabled, {@code false} otherwise
+     * @param level  the logging level
+     * @param t      the throwable to log
+     * @param format the format string
+     * @param args   the arguments to be substituted into the format string
      */
-    public static boolean isErrorEnabled() {
-        return getProvider().isErrorEnabled();
+    public static void log(final Level level, final Throwable t, final String format, final Object... args) {
+        write(Registry.get(CallerKit.getCallers()), level, t, format, args);
+    }
+
+    /**
+     * Sets the logging level.
+     *
+     * @param level the logging level to set
+     * @throws UnsupportedOperationException if the underlying logging framework does not support dynamic level setting
+     */
+    public static void setLevel(Level level) {
+        Provider provider = Registry.get(CallerKit.getCallers());
+        if (provider != null) {
+            provider.setLevel(level);
+        }
+    }
+
+    /**
+     * Logs a message at the TRACE level.
+     *
+     * @param format the format string
+     * @param args   the arguments to be substituted into the format string
+     */
+    public static void trace(final String format, final Object... args) {
+        trace(Registry.get(CallerKit.getCallers()), format, args);
+    }
+
+    /**
+     * Logs a message at the TRACE level. (Provider-specific)
+     *
+     * @param provider the logger provider
+     * @param format   the format string
+     * @param args     the arguments to be substituted into the format string
+     */
+    public static void trace(final Provider provider, final String format, final Object... args) {
+        write(provider, Level.TRACE, null, format, args);
+    }
+
+    /**
+     * Logs an aligned message at the TRACE level using the default prefix width.
+     *
+     * @param isEntry The direction: true (==&gt;) for entry/inbound, false (&lt;==) for exit/outbound.
+     * @param tag     The log tag (e.g., "Vetting").
+     * @param message The log message with SLF4J placeholders ({}).
+     * @param args    The arguments for the placeholders.
+     */
+    public static void trace(boolean isEntry, String tag, String message, Object... args) {
+        // Must NOT call the other overload to avoid breaking the stack trace
+        String formattedMessage = build(WIDTH, tag, isEntry) + Symbol.SPACE + message;
+        trace(Registry.get(CallerKit.getCallers()), formattedMessage, args);
+    }
+
+    /**
+     * Logs an aligned message at the TRACE level.
+     *
+     * @param isEntry The direction: true (==&gt;) for entry/inbound, false (&lt;==) for exit/outbound.
+     * @param tag     The log tag (e.g., "Vetting").
+     * @param width   The desired total width of the prefix.
+     * @param message The log message with SLF4J placeholders ({}).
+     * @param args    The arguments for the placeholders.
+     */
+    public static void trace(boolean isEntry, String tag, int width, String message, Object... args) {
+        String formattedMessage = build(width, tag, isEntry) + Symbol.SPACE + message;
+        trace(Registry.get(CallerKit.getCallers()), formattedMessage, args);
+    }
+
+    /**
+     * Logs a message at the WARN level.
+     *
+     * @param format the format string
+     * @param args   the arguments to be substituted into the format string
+     */
+    public static void warn(final String format, final Object... args) {
+        warn(Registry.get(CallerKit.getCallers()), format, args);
+    }
+
+    /**
+     * Logs a message at the WARN level.
+     *
+     * @param e      the exception to log
+     * @param format the format string
+     * @param args   the arguments to be substituted into the format string
+     */
+    public static void warn(final Throwable e, final String format, final Object... args) {
+        warn(Registry.get(CallerKit.getCallers()), e, format, args);
+    }
+
+    /**
+     * Logs a message at the WARN level. (Provider-specific)
+     *
+     * @param provider the logger provider
+     * @param format   the format string
+     * @param args     the arguments to be substituted into the format string
+     */
+    public static void warn(final Provider provider, final String format, final Object... args) {
+        warn(provider, null, format, args);
+    }
+
+    /**
+     * Logs a message at the WARN level. (Provider-specific)
+     *
+     * @param provider the logger provider
+     * @param e        the exception to log
+     * @param format   the format string
+     * @param args     the arguments to be substituted into the format string
+     */
+    public static void warn(final Provider provider, final Throwable e, final String format, final Object... args) {
+        write(provider, Level.WARN, e, format, args);
+    }
+
+    /**
+     * Logs an aligned message at the WARN level using the default prefix width.
+     *
+     * @param isEntry The direction: true (==&gt;) for entry/inbound, false (&lt;==) for exit/outbound.
+     * @param tag     The log tag (e.g., "Vetting").
+     * @param message The log message with SLF4J placeholders ({}).
+     * @param args    The arguments for the placeholders.
+     */
+    public static void warn(boolean isEntry, String tag, String message, Object... args) {
+        // Must NOT call the other overload to avoid breaking the stack trace
+        String formattedMessage = build(WIDTH, tag, isEntry) + Symbol.SPACE + message;
+        warn(Registry.get(CallerKit.getCallers()), formattedMessage, args);
+    }
+
+    /**
+     * Logs an aligned message at the WARN level with an exception using the default prefix width.
+     *
+     * @param isEntry The direction: true (==&gt;) for entry/inbound, false (&lt;==) for exit/outbound.
+     * @param tag     The log tag (e.g., "Vetting").
+     * @param e       The exception to log.
+     * @param message The log message with SLF4J placeholders ({}).
+     * @param args    The arguments for the placeholders.
+     */
+    public static void warn(boolean isEntry, String tag, Throwable e, String message, Object... args) {
+        String formattedMessage = build(WIDTH, tag, isEntry) + Symbol.SPACE + message;
+        warn(Registry.get(CallerKit.getCallers()), e, formattedMessage, args);
+    }
+
+    /**
+     * Logs an aligned message at the WARN level.
+     *
+     * @param isEntry The direction: true (==&gt;) for entry/inbound, false (&lt;==) for exit/outbound.
+     * @param tag     The log tag (e.g., "Vetting").
+     * @param width   The desired total width of the prefix.
+     * @param message The log message with SLF4J placeholders ({}).
+     * @param args    The arguments for the placeholders.
+     */
+    public static void warn(boolean isEntry, String tag, int width, String message, Object... args) {
+        String formattedMessage = build(width, tag, isEntry) + Symbol.SPACE + message;
+        warn(Registry.get(CallerKit.getCallers()), formattedMessage, args);
+    }
+
+    /**
+     * Logs an aligned message at the WARN level with an exception.
+     *
+     * @param isEntry The direction: true (==&gt;) for entry/inbound, false (&lt;==) for exit/outbound.
+     * @param tag     The log tag (e.g., "Vetting").
+     * @param width   The desired total width of the prefix.
+     * @param e       The exception to log.
+     * @param message The log message with SLF4J placeholders ({}).
+     * @param args    The arguments for the placeholders.
+     */
+    public static void warn(boolean isEntry, String tag, int width, Throwable e, String message, Object... args) {
+        String formattedMessage = build(width, tag, isEntry) + Symbol.SPACE + message;
+        warn(Registry.get(CallerKit.getCallers()), e, formattedMessage, args);
     }
 
     /**
@@ -615,6 +601,20 @@ public class Logger {
         //
         // *** FIX: Use {} placeholders for StringKit.format ***
         return StringKit.format("{}{} {}:", arrow, padding, tag);
+    }
+
+    /**
+     * Processes and delegates one event to the selected logging provider.
+     *
+     * @param provider  selected logging provider
+     * @param level     logging level
+     * @param throwable associated failure, or {@code null}
+     * @param format    provider-compatible message format
+     * @param arguments message arguments
+     */
+    private static void write(Provider provider, Level level, Throwable throwable, String format, Object... arguments) {
+        Loggable loggable = Executor.process(new Loggable(level, throwable, format, arguments));
+        provider.log(FQCN, loggable.level(), loggable.throwable(), loggable.format(), loggable.arguments());
     }
 
 }

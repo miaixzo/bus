@@ -154,17 +154,133 @@ public final class SecretManager implements AutoCloseable {
     }
 
     /**
-     * Builds a collision-free identity/resource cache prefix using encoded components. It includes no secret payload
-     * and isolates tenant, application and principal.
+     * Marks the manager closed, drains admitted resource operations, and closes its exclusively owned Bus memory cache.
+     * Cache removal callbacks erase retained materials. Repeated calls are safe.
+     */
+    @Override
+    public void close() {
+        synchronized (bindings) {
+            closed = true;
+        }
+        for (ReentrantLock lock : guards) {
+            lock.lock();
+        }
+        try {
+            if (cache != null) {
+                cache.close();
+            }
+        } finally {
+            for (int index = guards.length - 1; index >= 0; index--) {
+                guards[index].unlock();
+            }
+        }
+    }
+
+    /**
+     * Authorizes metadata inspection and returns only advertised capabilities, without contacting the backend or
+     * exposing resource paths.
      *
      * @param ref     backend reference within the authenticated caller scope
      * @param context authenticated caller identity and absolute request deadline; never populated from an untrusted
      *                reference
-     * @return resource-scope cache prefix
+     * @return immutable copy of the backend read capabilities
+     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
+     *                                                               representation is not permitted
+     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
+     *                                                               checks fail; inspect the exception type;
+     *                                                               diagnostics are deliberately sanitized
      */
-    private static String scope(SecretReference ref, SecretContext context) {
-        return Stream.of(context.tenantId(), context.appId(), context.principal(), ref.connectionId(), ref.resource())
-                .map(UrlEncoder::encodeAll).collect(Collectors.joining(Symbol.SLASH, Normal.EMPTY, Symbol.SLASH));
+    public Set<SecretProvider.Capability> describe(SecretReference ref, SecretContext context) {
+        var binding = binding("describe", ref, context);
+        var capabilities = capabilities(binding);
+        context.checkDeadline();
+        ensureOpen();
+        return capabilities;
+    }
+
+    /**
+     * Authorizes invalidation and discards all cached versions of this resource for the current tenant, application and
+     * principal.
+     *
+     * @param ref     backend reference within the authenticated caller scope
+     * @param context authenticated caller identity and absolute request deadline; never populated from an untrusted
+     *                reference
+     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
+     *                                                               representation is not permitted
+     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
+     *                                                               checks fail; inspect the exception type;
+     *                                                               diagnostics are deliberately sanitized
+     */
+    public void invalidate(SecretReference ref, SecretContext context) {
+        binding("invalidate", ref, context);
+        if (cache != null) {
+            invalidateCached(ref, context);
+        }
+    }
+
+    /**
+     * Authorizes refresh, invalidates this identity/resource scope, and resolves a fresh value through the same
+     * authorization and version checks as an ordinary read.
+     *
+     * @param ref     backend reference within the authenticated caller scope
+     * @param context authenticated caller identity and absolute request deadline; never populated from an untrusted
+     *                reference
+     * @return fresh caller-owned material, which must be closed
+     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
+     *                                                               representation is not permitted
+     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
+     *                                                               checks fail; inspect the exception type;
+     *                                                               diagnostics are deliberately sanitized
+     */
+    public SecretMaterial refresh(SecretReference ref, SecretContext context) {
+        binding("refresh", ref, context);
+        if (cache != null) {
+            invalidateCached(ref, context);
+        }
+        return resolve(ref, context);
+    }
+
+    /**
+     * Registers one tenant/connection binding atomically. A duplicate is rejected; replacing a connection requires a
+     * new manager lifecycle. Publication is serialized with the close transition, so a closing manager cannot accept a
+     * late binding after validation.
+     *
+     * @param connection immutable routing and resource-prefix restrictions
+     * @param provider   provider instance whose type must match the connection
+     * @throws CryptoException if connection registration conflicts with existing configuration or lifecycle
+     */
+    public void register(SecretConnection connection, SecretProvider provider) {
+        Binding binding = new Binding(connection, provider);
+        synchronized (bindings) {
+            ensureOpen();
+            if (bindings.putIfAbsent(new ConnectionKey(connection.tenantId(), connection.id()), binding) != null) {
+                throw new CryptoException("Conflicting secret configuration or lifecycle");
+            }
+        }
+    }
+
+    /**
+     * Resolves an authorized backend value and, when requested, extracts one top-level JSON string field. Authorization
+     * is performed on every call. The returned material is independent and must be closed by the caller.
+     *
+     * @param ref     backend reference within the authenticated caller scope
+     * @param context authenticated caller identity and absolute request deadline; never populated from an untrusted
+     *                reference
+     * @return caller-owned material containing the requested value
+     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
+     *                                                               representation is not permitted
+     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
+     *                                                               checks fail; inspect the exception type;
+     *                                                               diagnostics are deliberately sanitized
+     */
+    public SecretMaterial resolve(SecretReference ref, SecretContext context) {
+        var binding = binding("read", ref, context);
+        ReentrantLock lock = guard(scope(ref, context), context);
+        try {
+            return resolveValue(binding, ref, context);
+        } finally {
+            lock.unlock();
+        }
     }
 
     /**
@@ -199,270 +315,6 @@ public final class SecretManager implements AutoCloseable {
             throw new ForbiddenException("Secret access denied");
         }
         return binding;
-    }
-
-    /**
-     * Authorizes metadata inspection and returns only advertised capabilities, without contacting the backend or
-     * exposing resource paths.
-     *
-     * @param ref     backend reference within the authenticated caller scope
-     * @param context authenticated caller identity and absolute request deadline; never populated from an untrusted
-     *                reference
-     * @return immutable copy of the backend read capabilities
-     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
-     *                                                               representation is not permitted
-     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
-     *                                                               checks fail; inspect the exception type;
-     *                                                               diagnostics are deliberately sanitized
-     */
-    public Set<SecretProvider.Capability> describe(SecretReference ref, SecretContext context) {
-        var binding = binding("describe", ref, context);
-        var capabilities = capabilities(binding);
-        context.checkDeadline();
-        ensureOpen();
-        return capabilities;
-    }
-
-    /**
-     * Resolves an authorized backend value and, when requested, extracts one top-level JSON string field. Authorization
-     * is performed on every call. The returned material is independent and must be closed by the caller.
-     *
-     * @param ref     backend reference within the authenticated caller scope
-     * @param context authenticated caller identity and absolute request deadline; never populated from an untrusted
-     *                reference
-     * @return caller-owned material containing the requested value
-     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
-     *                                                               representation is not permitted
-     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
-     *                                                               checks fail; inspect the exception type;
-     *                                                               diagnostics are deliberately sanitized
-     */
-    public SecretMaterial resolve(SecretReference ref, SecretContext context) {
-        var binding = binding("read", ref, context);
-        ReentrantLock lock = guard(scope(ref, context), context);
-        try {
-            return resolveValue(binding, ref, context);
-        } finally {
-            lock.unlock();
-        }
-    }
-
-    /**
-     * Resolves and projects one authorized value while the caller holds its resource guard. Keeping the guard through
-     * extraction makes close wait for admitted reads even when caching is disabled.
-     *
-     * @param binding authorized immutable connection/provider binding
-     * @param ref     requested backend value or JSON field
-     * @param context trusted identity and absolute deadline
-     * @return independent caller-owned material
-     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if the backend denies access
-     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if a deadline, lifecycle or payload check fails
-     */
-    private SecretMaterial resolveValue(Binding binding, SecretReference ref, SecretContext context) {
-        var needed = ref.version() != null ? SecretProvider.Capability.READ_VERSION
-                : SecretProvider.Capability.READ_CURRENT;
-        if (!capabilities(binding).contains(needed)) {
-            throw new CryptoException("Secret operation or payload is not supported");
-        }
-        SecretReference whole = new SecretReference(ref.connectionId(), ref.resource(), ref.version(), null,
-                ref.expectedType());
-        try (SecretMaterial value = cache == null ? read(binding, whole, context) : cached(binding, whole, context)) {
-            context.checkDeadline();
-            char[] copy = value.copy();
-            try {
-                if (ref.field() == null) {
-                    context.checkDeadline();
-                    ensureOpen();
-                    return new SecretMaterial(copy, value.resolvedVersion(), value.fetchedAt(), value.expiresAt(),
-                            value.connectionGeneration());
-                }
-                byte[] json = new String(copy).getBytes(Charset.UTF_8);
-                Object parsed;
-                try {
-                    parsed = JsonKit.toJavaValue(JsonKit.readValue(json, 32, true));
-                } finally {
-                    Arrays.fill(json, (byte) 0);
-                }
-                if (!(parsed instanceof Map<?, ?> fields)) {
-                    throw new CryptoException("Invalid secret reference");
-                }
-                Object selected = fields.get(ref.field());
-                if (!(selected instanceof String text)) {
-                    throw new CryptoException("Invalid secret reference");
-                }
-                char[] extracted = text.toCharArray();
-                try {
-                    context.checkDeadline();
-                    ensureOpen();
-                    return new SecretMaterial(extracted, value.resolvedVersion(), value.fetchedAt(), value.expiresAt(),
-                            value.connectionGeneration());
-                } finally {
-                    Arrays.fill(extracted, Symbol.C_NUL);
-                }
-            } finally {
-                Arrays.fill(copy, Symbol.C_NUL);
-            }
-        } catch (UncheckedException failure) {
-            discardAfterFailure(ref, context);
-            throw (ExceptionKit.getThrowableList(failure).stream().anyMatch(ForbiddenException.class::isInstance)
-                    ? new ForbiddenException("Secret access denied")
-                    : new CryptoException("Secret operation failed"));
-        } catch (RuntimeException failure) {
-            discardAfterFailure(ref, context);
-            throw (ExceptionKit.getThrowableList(failure).stream().anyMatch(ForbiddenException.class::isInstance)
-                    ? new ForbiddenException("Secret access denied")
-                    : new CryptoException("Secret operation failed"));
-        }
-    }
-
-    /**
-     * Copies advertised capabilities through the same sanitized boundary as other provider calls. A malformed custom
-     * provider must not expose arbitrary diagnostics through describe or pre-read capability checks.
-     *
-     * @param binding authorized connection/provider binding
-     * @return immutable non-null capability set
-     * @throws org.miaixz.bus.core.lang.exception.UncheckedException carrying only only a fixed, non-sensitive message
-     */
-    private Set<SecretProvider.Capability> capabilities(Binding binding) {
-        try {
-            return Set.copyOf(binding.provider().capabilities());
-        } catch (RuntimeException failure) {
-            throw (ExceptionKit.getThrowableList(failure).stream().anyMatch(ForbiddenException.class::isInstance)
-                    ? new ForbiddenException("Secret access denied")
-                    : new CryptoException("Secret operation failed"));
-        }
-    }
-
-    /**
-     * Reads the complete backend payload using fresh credentials per HTTP attempt. Validates the actual version and
-     * lifetime before returning; field extraction belongs to the manager.
-     *
-     * @param binding authorized connection and provider with matching configuration generation
-     * @param ref     backend reference within the authenticated caller scope
-     * @param context authenticated caller identity and absolute request deadline; never populated from an untrusted
-     *                reference
-     * @return caller-owned material with the actual backend version
-     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
-     *                                                               representation is not permitted
-     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
-     *                                                               checks fail; inspect the exception type;
-     *                                                               diagnostics are deliberately sanitized
-     */
-    private SecretMaterial read(Binding binding, SecretReference ref, SecretContext context) {
-        context.checkDeadline();
-        ensureOpen();
-        try (SecretMaterial value = binding.provider().read(ref, context)) {
-            context.checkDeadline();
-            if (value.connectionGeneration() != binding.connection().generation()) {
-                throw new CryptoException("Conflicting secret configuration or lifecycle");
-            }
-            if (ref.version() != null && !ref.version().equals(value.resolvedVersion())) {
-                throw new CryptoException("Requested secret version was not returned");
-            }
-            char[] chars = value.copy();
-            try {
-                return new SecretMaterial(chars, value.resolvedVersion(), value.fetchedAt(), value.expiresAt(),
-                        value.connectionGeneration());
-            } finally {
-                Arrays.fill(chars, Symbol.C_NUL);
-            }
-        } catch (UncheckedException failure) {
-            throw (ExceptionKit.getThrowableList(failure).stream().anyMatch(ForbiddenException.class::isInstance)
-                    ? new ForbiddenException("Secret access denied")
-                    : new CryptoException("Secret operation failed"));
-        } catch (RuntimeException failure) {
-            throw (ExceptionKit.getThrowableList(failure).stream().anyMatch(ForbiddenException.class::isInstance)
-                    ? new ForbiddenException("Secret access denied")
-                    : new CryptoException("Secret operation failed"));
-        }
-    }
-
-    /**
-     * Authorizes refresh, invalidates this identity/resource scope, and resolves a fresh value through the same
-     * authorization and version checks as an ordinary read.
-     *
-     * @param ref     backend reference within the authenticated caller scope
-     * @param context authenticated caller identity and absolute request deadline; never populated from an untrusted
-     *                reference
-     * @return fresh caller-owned material, which must be closed
-     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
-     *                                                               representation is not permitted
-     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
-     *                                                               checks fail; inspect the exception type;
-     *                                                               diagnostics are deliberately sanitized
-     */
-    public SecretMaterial refresh(SecretReference ref, SecretContext context) {
-        binding("refresh", ref, context);
-        if (cache != null) {
-            invalidateCached(ref, context);
-        }
-        return resolve(ref, context);
-    }
-
-    /**
-     * Authorizes invalidation and discards all cached versions of this resource for the current tenant, application and
-     * principal.
-     *
-     * @param ref     backend reference within the authenticated caller scope
-     * @param context authenticated caller identity and absolute request deadline; never populated from an untrusted
-     *                reference
-     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
-     *                                                               representation is not permitted
-     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
-     *                                                               checks fail; inspect the exception type;
-     *                                                               diagnostics are deliberately sanitized
-     */
-    public void invalidate(SecretReference ref, SecretContext context) {
-        binding("invalidate", ref, context);
-        if (cache != null) {
-            invalidateCached(ref, context);
-        }
-    }
-
-    /**
-     * Rejects new operations after the manager lifecycle has been closed.
-     *
-     * @throws org.miaixz.bus.core.lang.exception.CryptoException if the manager has been closed
-     */
-    private void ensureOpen() {
-        if (closed) {
-            throw new CryptoException("Secret resource is closed");
-        }
-    }
-
-    /**
-     * Acquires the fixed stripe for one identity/resource scope within the caller deadline. The caller must unlock the
-     * returned guard; interruption restores the thread flag.
-     *
-     * @param scope   encoded tenant/application/principal/resource prefix selecting the fixed guard stripe
-     * @param context authenticated caller identity and absolute request deadline; never populated from an untrusted
-     *                reference
-     * @return locked resource coordination guard
-     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
-     *                                                               representation is not permitted
-     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
-     *                                                               checks fail; inspect the exception type;
-     *                                                               diagnostics are deliberately sanitized
-     */
-    private ReentrantLock guard(String scope, SecretContext context) {
-        context.checkDeadline();
-        ReentrantLock lock = guards[Math.floorMod(scope.hashCode(), guards.length)];
-        try {
-            long remaining = Duration.between(Instant.now(), context.deadline()).toNanos();
-            if (remaining <= 0 || !lock.tryLock(remaining, TimeUnit.NANOSECONDS)) {
-                throw new CryptoException("Secret operation timed out");
-            }
-            ensureOpen();
-            return lock;
-        } catch (InterruptedException failure) {
-            Thread.currentThread().interrupt();
-            throw new CryptoException("Secret operation timed out");
-        } catch (RuntimeException failure) {
-            if (lock.isHeldByCurrentThread()) {
-                lock.unlock();
-            }
-            throw failure;
-        }
     }
 
     /**
@@ -549,6 +401,24 @@ public final class SecretManager implements AutoCloseable {
     }
 
     /**
+     * Copies advertised capabilities through the same sanitized boundary as other provider calls. A malformed custom
+     * provider must not expose arbitrary diagnostics through describe or pre-read capability checks.
+     *
+     * @param binding authorized connection/provider binding
+     * @return immutable non-null capability set
+     * @throws org.miaixz.bus.core.lang.exception.UncheckedException carrying only only a fixed, non-sensitive message
+     */
+    private Set<SecretProvider.Capability> capabilities(Binding binding) {
+        try {
+            return Set.copyOf(binding.provider().capabilities());
+        } catch (RuntimeException failure) {
+            throw (ExceptionKit.getThrowableList(failure).stream().anyMatch(ForbiddenException.class::isInstance)
+                    ? new ForbiddenException("Secret access denied")
+                    : new CryptoException("Secret operation failed"));
+        }
+    }
+
+    /**
      * Attempts scoped cache cleanup without replacing the original failure. A denied request must remain denied even if
      * its deadline expires while another reader holds the resource guard. Every future read still reauthorizes.
      *
@@ -574,6 +444,52 @@ public final class SecretManager implements AutoCloseable {
     }
 
     /**
+     * Rejects new operations after the manager lifecycle has been closed.
+     *
+     * @throws org.miaixz.bus.core.lang.exception.CryptoException if the manager has been closed
+     */
+    private void ensureOpen() {
+        if (closed) {
+            throw new CryptoException("Secret resource is closed");
+        }
+    }
+
+    /**
+     * Acquires the fixed stripe for one identity/resource scope within the caller deadline. The caller must unlock the
+     * returned guard; interruption restores the thread flag.
+     *
+     * @param scope   encoded tenant/application/principal/resource prefix selecting the fixed guard stripe
+     * @param context authenticated caller identity and absolute request deadline; never populated from an untrusted
+     *                reference
+     * @return locked resource coordination guard
+     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
+     *                                                               representation is not permitted
+     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
+     *                                                               checks fail; inspect the exception type;
+     *                                                               diagnostics are deliberately sanitized
+     */
+    private ReentrantLock guard(String scope, SecretContext context) {
+        context.checkDeadline();
+        ReentrantLock lock = guards[Math.floorMod(scope.hashCode(), guards.length)];
+        try {
+            long remaining = Duration.between(Instant.now(), context.deadline()).toNanos();
+            if (remaining <= 0 || !lock.tryLock(remaining, TimeUnit.NANOSECONDS)) {
+                throw new CryptoException("Secret operation timed out");
+            }
+            ensureOpen();
+            return lock;
+        } catch (InterruptedException failure) {
+            Thread.currentThread().interrupt();
+            throw new CryptoException("Secret operation timed out");
+        } catch (RuntimeException failure) {
+            if (lock.isHeldByCurrentThread()) {
+                lock.unlock();
+            }
+            throw failure;
+        }
+    }
+
+    /**
      * Removes all cached selectors and generations in one identity/resource scope under its guard. In-flight reads
      * finish before invalidation returns, preventing later publication of their old value.
      *
@@ -592,6 +508,50 @@ public final class SecretManager implements AutoCloseable {
     }
 
     /**
+     * Reads the complete backend payload using fresh credentials per HTTP attempt. Validates the actual version and
+     * lifetime before returning; field extraction belongs to the manager.
+     *
+     * @param binding authorized connection and provider with matching configuration generation
+     * @param ref     backend reference within the authenticated caller scope
+     * @param context authenticated caller identity and absolute request deadline; never populated from an untrusted
+     *                reference
+     * @return caller-owned material with the actual backend version
+     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
+     *                                                               representation is not permitted
+     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
+     *                                                               checks fail; inspect the exception type;
+     *                                                               diagnostics are deliberately sanitized
+     */
+    private SecretMaterial read(Binding binding, SecretReference ref, SecretContext context) {
+        context.checkDeadline();
+        ensureOpen();
+        try (SecretMaterial value = binding.provider().read(ref, context)) {
+            context.checkDeadline();
+            if (value.connectionGeneration() != binding.connection().generation()) {
+                throw new CryptoException("Conflicting secret configuration or lifecycle");
+            }
+            if (ref.version() != null && !ref.version().equals(value.resolvedVersion())) {
+                throw new CryptoException("Requested secret version was not returned");
+            }
+            char[] chars = value.copy();
+            try {
+                return new SecretMaterial(chars, value.resolvedVersion(), value.fetchedAt(), value.expiresAt(),
+                        value.connectionGeneration());
+            } finally {
+                Arrays.fill(chars, Symbol.C_NUL);
+            }
+        } catch (UncheckedException failure) {
+            throw (ExceptionKit.getThrowableList(failure).stream().anyMatch(ForbiddenException.class::isInstance)
+                    ? new ForbiddenException("Secret access denied")
+                    : new CryptoException("Secret operation failed"));
+        } catch (RuntimeException failure) {
+            throw (ExceptionKit.getThrowableList(failure).stream().anyMatch(ForbiddenException.class::isInstance)
+                    ? new ForbiddenException("Secret access denied")
+                    : new CryptoException("Secret operation failed"));
+        }
+    }
+
+    /**
      * Removes one scope from the native Bus cache after its caller has acquired the matching resource guard. Removal
      * callbacks erase each owned value; the trailing separator in the prefix prevents matching adjacent resources.
      *
@@ -601,48 +561,6 @@ public final class SecretManager implements AutoCloseable {
         for (String key : cache.getNativeCache().keySet()) {
             if (key.startsWith(prefix)) {
                 cache.remove(key);
-            }
-        }
-    }
-
-    /**
-     * Marks the manager closed, drains admitted resource operations, and closes its exclusively owned Bus memory cache.
-     * Cache removal callbacks erase retained materials. Repeated calls are safe.
-     */
-    @Override
-    public void close() {
-        synchronized (bindings) {
-            closed = true;
-        }
-        for (ReentrantLock lock : guards) {
-            lock.lock();
-        }
-        try {
-            if (cache != null) {
-                cache.close();
-            }
-        } finally {
-            for (int index = guards.length - 1; index >= 0; index--) {
-                guards[index].unlock();
-            }
-        }
-    }
-
-    /**
-     * Registers one tenant/connection binding atomically. A duplicate is rejected; replacing a connection requires a
-     * new manager lifecycle. Publication is serialized with the close transition, so a closing manager cannot accept a
-     * late binding after validation.
-     *
-     * @param connection immutable routing and resource-prefix restrictions
-     * @param provider   provider instance whose type must match the connection
-     * @throws CryptoException if connection registration conflicts with existing configuration or lifecycle
-     */
-    public void register(SecretConnection connection, SecretProvider provider) {
-        Binding binding = new Binding(connection, provider);
-        synchronized (bindings) {
-            ensureOpen();
-            if (bindings.putIfAbsent(new ConnectionKey(connection.tenantId(), connection.id()), binding) != null) {
-                throw new CryptoException("Conflicting secret configuration or lifecycle");
             }
         }
     }
@@ -665,28 +583,85 @@ public final class SecretManager implements AutoCloseable {
     }
 
     /**
-     * Mandatory authorization boundary for Secret operations. The trusted identity context is independent of persisted
-     * references. Policy evaluation precedes connection lookup and occurs even when a backend value is already cached.
+     * Resolves and projects one authorized value while the caller holds its resource guard. Keeping the guard through
+     * extraction makes close wait for admitted reads even when caching is disabled.
+     *
+     * @param binding authorized immutable connection/provider binding
+     * @param ref     requested backend value or JSON field
+     * @param context trusted identity and absolute deadline
+     * @return independent caller-owned material
+     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if the backend denies access
+     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if a deadline, lifecycle or payload check fails
      */
-    @FunctionalInterface
-    public interface AccessPolicy {
+    private SecretMaterial resolveValue(Binding binding, SecretReference ref, SecretContext context) {
+        var needed = ref.version() != null ? SecretProvider.Capability.READ_VERSION
+                : SecretProvider.Capability.READ_CURRENT;
+        if (!capabilities(binding).contains(needed)) {
+            throw new CryptoException("Secret operation or payload is not supported");
+        }
+        SecretReference whole = new SecretReference(ref.connectionId(), ref.resource(), ref.version(), null,
+                ref.expectedType());
+        try (SecretMaterial value = cache == null ? read(binding, whole, context) : cached(binding, whole, context)) {
+            context.checkDeadline();
+            char[] copy = value.copy();
+            try {
+                if (ref.field() == null) {
+                    context.checkDeadline();
+                    ensureOpen();
+                    return new SecretMaterial(copy, value.resolvedVersion(), value.fetchedAt(), value.expiresAt(),
+                            value.connectionGeneration());
+                }
+                byte[] json = new String(copy).getBytes(Charset.UTF_8);
+                Object parsed;
+                try {
+                    parsed = JsonKit.toJavaValue(JsonKit.readValue(json, 32, true));
+                } finally {
+                    Arrays.fill(json, (byte) 0);
+                }
+                if (!(parsed instanceof Map<?, ?> fields)) {
+                    throw new CryptoException("Invalid secret reference");
+                }
+                Object selected = fields.get(ref.field());
+                if (!(selected instanceof String text)) {
+                    throw new CryptoException("Invalid secret reference");
+                }
+                char[] extracted = text.toCharArray();
+                try {
+                    context.checkDeadline();
+                    ensureOpen();
+                    return new SecretMaterial(extracted, value.resolvedVersion(), value.fetchedAt(), value.expiresAt(),
+                            value.connectionGeneration());
+                } finally {
+                    Arrays.fill(extracted, Symbol.C_NUL);
+                }
+            } finally {
+                Arrays.fill(copy, Symbol.C_NUL);
+            }
+        } catch (UncheckedException failure) {
+            discardAfterFailure(ref, context);
+            throw (ExceptionKit.getThrowableList(failure).stream().anyMatch(ForbiddenException.class::isInstance)
+                    ? new ForbiddenException("Secret access denied")
+                    : new CryptoException("Secret operation failed"));
+        } catch (RuntimeException failure) {
+            discardAfterFailure(ref, context);
+            throw (ExceptionKit.getThrowableList(failure).stream().anyMatch(ForbiddenException.class::isInstance)
+                    ? new ForbiddenException("Secret access denied")
+                    : new CryptoException("Secret operation failed"));
+        }
+    }
 
-        /**
-         * Authorizes the requested operation before connection lookup or a cached value is returned. Implementations
-         * must throw ForbiddenException when access is denied; returning normally grants access.
-         *
-         * @param action    operation to authorize, such as read, describe, refresh, or invalidate
-         * @param reference backend reference; field extraction is performed by the manager
-         * @param context   authenticated caller identity and absolute request deadline; never populated from an
-         *                  untrusted reference
-         * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
-         *                                                               representation is not permitted
-         * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
-         *                                                               checks fail; inspect the exception type;
-         *                                                               diagnostics are deliberately sanitized
-         */
-        void requireAllowed(String action, SecretReference reference, SecretContext context);
-
+    /**
+     * Builds a collision-free identity/resource cache prefix using encoded components. It includes no secret payload
+     * and isolates tenant, application and principal.
+     *
+     * @param ref     backend reference within the authenticated caller scope
+     * @param context authenticated caller identity and absolute request deadline; never populated from an untrusted
+     *                reference
+     * @return resource-scope cache prefix
+     */
+    private static String scope(SecretReference ref, SecretContext context) {
+        return Stream.of(context.tenantId(), context.appId(), context.principal(), ref.connectionId(), ref.resource())
+                .map(UrlEncoder::encodeAll).collect(Collectors.joining(Symbol.SLASH, Normal.EMPTY, Symbol.SLASH));
     }
 
     /**
@@ -722,6 +697,31 @@ public final class SecretManager implements AutoCloseable {
                 throw new IllegalArgumentException("Secret provider type mismatch");
             }
         }
+
+    }
+
+    /**
+     * Mandatory authorization boundary for Secret operations. The trusted identity context is independent of persisted
+     * references. Policy evaluation precedes connection lookup and occurs even when a backend value is already cached.
+     */
+    @FunctionalInterface
+    public interface AccessPolicy {
+
+        /**
+         * Authorizes the requested operation before connection lookup or a cached value is returned. Implementations
+         * must throw ForbiddenException when access is denied; returning normally grants access.
+         *
+         * @param action    operation to authorize, such as read, describe, refresh, or invalidate
+         * @param reference backend reference; field extraction is performed by the manager
+         * @param context   authenticated caller identity and absolute request deadline; never populated from an
+         *                  untrusted reference
+         * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
+         *                                                               representation is not permitted
+         * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
+         *                                                               checks fail; inspect the exception type;
+         *                                                               diagnostics are deliberately sanitized
+         */
+        void requireAllowed(String action, SecretReference reference, SecretContext context);
 
     }
 

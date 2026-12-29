@@ -101,23 +101,15 @@ public class Device {
     }
 
     /**
-     * Returns the first matching mobile classifier, then the first matching desktop classifier.
+     * Appends a desktop device classifier after existing desktop rules.
      *
-     * @param text User-Agent text to classify, or {@code null}
-     * @return first matching classifier, or the unknown-device classifier when no rule matches
+     * @param name non-blank classifier name
+     * @param rule case-insensitive match regular expression, or {@code null} to disable matching
+     * @throws ValidateException      if {@code name} is blank
+     * @throws PatternSyntaxException if {@code rule} is not a valid regular expression
      */
-    public static Device parse(final String text) {
-        for (final Device device : Registry.MOBILE) {
-            if (device.matches(text)) {
-                return device;
-            }
-        }
-        for (final Device device : Registry.DESKTOP) {
-            if (device.matches(text)) {
-                return device;
-            }
-        }
-        return UNKNOWN;
+    public static void addDesktopDevice(final String name, final String rule) {
+        Registry.DESKTOP.add(new Device(name, rule));
     }
 
     /**
@@ -133,15 +125,12 @@ public class Device {
     }
 
     /**
-     * Appends a desktop device classifier after existing desktop rules.
+     * Returns whether this is an Android device.
      *
-     * @param name non-blank classifier name
-     * @param rule case-insensitive match regular expression, or {@code null} to disable matching
-     * @throws ValidateException      if {@code name} is blank
-     * @throws PatternSyntaxException if {@code rule} is not a valid regular expression
+     * @return {@code true} when the classifier name equals the registered Android or Google TV name
      */
-    public static void addDesktopDevice(final String name, final String rule) {
-        Registry.DESKTOP.add(new Device(name, rule));
+    public boolean android() {
+        return equals(ANDROID) || equals(GOOGLE_TV);
     }
 
     /**
@@ -156,12 +145,60 @@ public class Device {
     }
 
     /**
-     * Returns the name.
+     * Compares device classifiers by name.
      *
-     * @return validated classifier name
+     * @param object object compared with this classifier
+     * @return {@code true} when the object is a {@code Device} with the same name
      */
-    public String name() {
-        return name;
+    @Override
+    public boolean equals(final Object object) {
+        return object instanceof Device other && Objects.equals(name, other.name);
+    }
+
+    /**
+     * Returns whether this is HarmonyOS.
+     *
+     * @return {@code true} when the classifier name equals the registered HarmonyOS name
+     */
+    public boolean harmony() {
+        return equals(HARMONY);
+    }
+
+    /**
+     * Returns a hash code based on the device name.
+     *
+     * @return hash code
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(name);
+    }
+
+    /**
+     * Returns whether this is an iOS device.
+     *
+     * @return {@code true} for an iPhone, iPod, or iPad classifier name
+     */
+    public boolean ios() {
+        return iPhoneOrIPod() || iPad();
+    }
+
+    /**
+     * Returns whether this is iPad.
+     *
+     * @return {@code true} when the classifier name equals the registered iPad name
+     */
+    public boolean iPad() {
+        return equals(IPAD);
+    }
+
+    /**
+     * Returns whether this is iPhone or iPod.
+     *
+     * @return {@code true} when the classifier name equals the registered iPhone or iPod name
+     */
+    public boolean iPhoneOrIPod() {
+        return equals(IPHONE) || equals(IPOD);
     }
 
     /**
@@ -184,78 +221,32 @@ public class Device {
     }
 
     /**
-     * Returns whether this is iPhone or iPod.
+     * Returns the name.
      *
-     * @return {@code true} when the classifier name equals the registered iPhone or iPod name
+     * @return validated classifier name
      */
-    public boolean iPhoneOrIPod() {
-        return equals(IPHONE) || equals(IPOD);
+    public String name() {
+        return name;
     }
 
     /**
-     * Returns whether this is iPad.
+     * Returns the first matching mobile classifier, then the first matching desktop classifier.
      *
-     * @return {@code true} when the classifier name equals the registered iPad name
+     * @param text User-Agent text to classify, or {@code null}
+     * @return first matching classifier, or the unknown-device classifier when no rule matches
      */
-    public boolean iPad() {
-        return equals(IPAD);
-    }
-
-    /**
-     * Returns whether this is an iOS device.
-     *
-     * @return {@code true} for an iPhone, iPod, or iPad classifier name
-     */
-    public boolean ios() {
-        return iPhoneOrIPod() || iPad();
-    }
-
-    /**
-     * Returns whether this is an Android device.
-     *
-     * @return {@code true} when the classifier name equals the registered Android or Google TV name
-     */
-    public boolean android() {
-        return equals(ANDROID) || equals(GOOGLE_TV);
-    }
-
-    /**
-     * Returns whether this is HarmonyOS.
-     *
-     * @return {@code true} when the classifier name equals the registered HarmonyOS name
-     */
-    public boolean harmony() {
-        return equals(HARMONY);
-    }
-
-    /**
-     * Returns whether this classifier is unknown.
-     *
-     * @return {@code true} when the classifier name equals the shared unknown marker
-     */
-    public boolean unknown() {
-        return Normal.UNKNOWN.equals(name);
-    }
-
-    /**
-     * Compares device classifiers by name.
-     *
-     * @param object object compared with this classifier
-     * @return {@code true} when the object is a {@code Device} with the same name
-     */
-    @Override
-    public boolean equals(final Object object) {
-        return object instanceof Device other && Objects.equals(name, other.name);
-    }
-
-    /**
-     * Returns a hash code based on the device name.
-     *
-     * @return hash code
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(name);
+    public static Device parse(final String text) {
+        for (final Device device : Registry.MOBILE) {
+            if (device.matches(text)) {
+                return device;
+            }
+        }
+        for (final Device device : Registry.DESKTOP) {
+            if (device.matches(text)) {
+                return device;
+            }
+        }
+        return UNKNOWN;
     }
 
     /**
@@ -266,6 +257,15 @@ public class Device {
     @Override
     public String toString() {
         return name;
+    }
+
+    /**
+     * Returns whether this classifier is unknown.
+     *
+     * @return {@code true} when the classifier name equals the shared unknown marker
+     */
+    public boolean unknown() {
+        return Normal.UNKNOWN.equals(name);
     }
 
     /**

@@ -82,37 +82,6 @@ public class IntrospectionService {
     }
 
     /**
-     * Creates the only valid inactive RFC 7662 response shape.
-     *
-     * @return response containing only {@code active=false}
-     */
-    private static IntrospectionResponse inactive() {
-        return new IntrospectionResponse(false, Optional.empty(), new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates a non-sensitive closed failure.
-     *
-     * @param code        shared Bus error code
-     * @param description safe diagnostic text
-     * @return framework failure value
-     */
-    private static Outcome.Failure failure(final Errors code, final String description) {
-        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates a completed stage with inferred success type.
-     *
-     * @param <T>     outcome success type
-     * @param outcome completed outcome
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Returns active token metadata or the mandatory indistinguishable inactive response.
      *
      * @param request standard opaque-token introspection request
@@ -198,6 +167,37 @@ public class IntrospectionService {
                                 : entry.openIdBinding().getOrNull().subject().getOrNull()),
                 entry.audience(), Optional.of(options.issuer()), Optional.empty());
         return new IntrospectionResponse(true, Optional.of(metadata), new JsonValue.ObjectValue(extensions));
+    }
+
+    /**
+     * Creates a completed stage with inferred success type.
+     *
+     * @param <T>     outcome success type
+     * @param outcome completed outcome
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Creates a non-sensitive closed failure.
+     *
+     * @param code        shared Bus error code
+     * @param description safe diagnostic text
+     * @return framework failure value
+     */
+    private static Outcome.Failure failure(final Errors code, final String description) {
+        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
+    }
+
+    /**
+     * Creates the only valid inactive RFC 7662 response shape.
+     *
+     * @return response containing only {@code active=false}
+     */
+    private static IntrospectionResponse inactive() {
+        return new IntrospectionResponse(false, Optional.empty(), new JsonValue.ObjectValue(Map.of()));
     }
 
     /**

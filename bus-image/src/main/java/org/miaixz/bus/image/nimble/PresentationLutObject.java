@@ -159,46 +159,6 @@ public class PresentationLutObject implements PresentationStateLut {
     }
 
     /**
-     * Reads the initial presentation-state VOI module, falling back to dataset-level VOI attributes.
-     *
-     * @param dcmPR the presentation-state dataset
-     * @return the initial VOI module
-     */
-    private static VoiLutModule buildVoiLut(Attributes dcmPR) {
-        Attributes seqDcm = dcmPR.getNestedDataset(Tag.SoftcopyVOILUTSequence);
-        return seqDcm == null ? null : new VoiLutModule(seqDcm);
-    }
-
-    /**
-     * Creates a presentation state object by reading DICOM file from the specified path.
-     *
-     * @param prPath file path to the DICOM presentation state file
-     * @return presentation state object
-     * @throws IOException if file cannot be read or parsed
-     */
-    public static PresentationLutObject getPresentationState(String prPath) throws IOException {
-        return getPresentationState(Path.of(prPath));
-    }
-
-    /**
-     * Gets the dicom object.
-     *
-     * @return the dicom object.
-     */
-    public Attributes getDicomObject() {
-        return dcmPR;
-    }
-
-    /**
-     * Gets the presentation creation date time.
-     *
-     * @return the presentation creation date time.
-     */
-    public LocalDateTime getPresentationCreationDateTime() {
-        return Builder.dateTime(dcmPR, Tag.PresentationCreationDate, Tag.PresentationCreationTime);
-    }
-
-    /**
      * Gets the pr lut.
      *
      * @return the pr lut.
@@ -229,74 +189,21 @@ public class PresentationLutObject implements PresentationStateLut {
     }
 
     /**
-     * Gets the modality lut module.
+     * The two layers of a Blending Softcopy presentation state; empty for the other types.
      *
-     * @return the modality lut module.
+     * @return ordered input layers of a blending presentation state
      */
-    public ModalityLutModule getModalityLutModule() {
-        return modalityLUT;
+    public List<BlendingLayer> getBlendingLayers() {
+        return blendingLayers;
     }
 
     /**
-     * The VOI LUT of the first item of the Softcopy VOI LUT Sequence, whatever image it references, or the one of the
-     * underlying layer of a blending state.
+     * Gets the dicom object.
      *
-     * @see #getVoiLUT(String, int)
-     * @return vOI module used by the first softcopy item or the presentation-state dataset
+     * @return the dicom object.
      */
-    public Optional<VoiLutModule> getVoiLUT() {
-        return Optional.ofNullable(voiLUT);
-    }
-
-    /**
-     * Gets the overlays.
-     *
-     * @return the overlays.
-     */
-    public List<OverlayData> getOverlays() {
-        return overlays;
-    }
-
-    /**
-     * Gets the shutter overlays.
-     *
-     * @return the shutter overlays.
-     */
-    public List<OverlayData> getShutterOverlays() {
-        return shutterOverlays;
-    }
-
-    /**
-     * Gets the pr content label.
-     *
-     * @return the pr content label.
-     */
-    public String getPrContentLabel() {
-        return dcmPR.getString(Tag.ContentLabel, "PR " + dcmPR.getInt(Tag.InstanceNumber, 0));
-    }
-
-    /**
-     * Determines whether overlay.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean hasOverlay() {
-        return !overlays.isEmpty();
-    }
-
-    /**
-     * The referenced series: the top-level sequence, or for a Blending Softcopy state the series of the underlying
-     * layer, whose window is the state's VOI.
-     *
-     * @return The referenced series: the top-level sequence, or for a Blending Softcopy state the series of the
-     *         underlying layer, whose window is the state's VOI
-     */
-    public List<Attributes> getReferencedSeriesSequence() {
-        List<Attributes> topLevel = Builder.getSequence(dcmPR, Tag.ReferencedSeriesSequence);
-        if (topLevel.isEmpty()) {
-            return getUnderlyingLayer().map(BlendingLayer::referencedSeries).orElse(topLevel);
-        }
-        return topLevel;
+    public Attributes getDicomObject() {
+        return dcmPR;
     }
 
     /**
@@ -318,12 +225,126 @@ public class PresentationLutObject implements PresentationStateLut {
     }
 
     /**
-     * Gets the shutter shape.
+     * Gets the modality lut module.
      *
-     * @return the shutter shape.
+     * @return the modality lut module.
      */
-    public Area getShutterShape() {
-        return Builder.getShutterShape(dcmPR);
+    public ModalityLutModule getModalityLutModule() {
+        return modalityLUT;
+    }
+
+    /**
+     * Gets the overlays.
+     *
+     * @return the overlays.
+     */
+    public List<OverlayData> getOverlays() {
+        return overlays;
+    }
+
+    /**
+     * The Palette Color LUT of a Pseudo-Color presentation state, applied to the P-Values after the VOI stage; empty
+     * for the other presentation state types.
+     *
+     * @return palette applied after VOI for pseudo-color or blending presentation states
+     */
+    public Optional<LookupTableCV> getPaletteColorLut() {
+        return Optional.ofNullable(paletteColorLut);
+    }
+
+    /**
+     * UID of a (well-known) palette the presentation state refers to instead of, or besides, data.
+     *
+     * @return UID of a (well-known) palette the presentation state refers to instead of, or besides, data
+     */
+    public Optional<String> getPaletteColorLutUid() {
+        return Optional.ofNullable(dcmPR.getString(Tag.PaletteColorLookupTableUID));
+    }
+
+    /**
+     * Gets the pr content label.
+     *
+     * @return the pr content label.
+     */
+    public String getPrContentLabel() {
+        return dcmPR.getString(Tag.ContentLabel, "PR " + dcmPR.getInt(Tag.InstanceNumber, 0));
+    }
+
+    /**
+     * Gets the presentation creation date time.
+     *
+     * @return the presentation creation date time.
+     */
+    public LocalDateTime getPresentationCreationDateTime() {
+        return Builder.dateTime(dcmPR, Tag.PresentationCreationDate, Tag.PresentationCreationTime);
+    }
+
+    /**
+     * Returns the rendering category of this presentation-state SOP Class.
+     *
+     * @return the rendering category of this presentation-state SOP Class
+     */
+    public PresentationGroup getPresentationGroup() {
+        return presentationStateType.getGroup();
+    }
+
+    /**
+     * Creates a presentation state object by reading DICOM file from the specified path.
+     *
+     * @param prPath file path to the DICOM presentation state file
+     * @return presentation state object
+     * @throws IOException if file cannot be read or parsed
+     */
+    public static PresentationLutObject getPresentationState(String prPath) throws IOException {
+        return getPresentationState(Path.of(prPath));
+    }
+
+    /**
+     * Creates a presentation state object by reading DICOM file from the specified path.
+     *
+     * @param prPath file path to the DICOM presentation state file
+     * @return presentation state object
+     * @throws IOException if file cannot be read or parsed
+     */
+    public static PresentationLutObject getPresentationState(Path prPath) throws IOException {
+        try (var inputStream = new BufferedInputStream(Files.newInputStream(prPath), Builder.FILE_BUFFER_SIZE);
+                var dis = new ImageInputStream(inputStream)) {
+            return new PresentationLutObject(dis.readDataset());
+        }
+    }
+
+    /**
+     * Returns presentation-state SOP Class resolved from the dataset.
+     *
+     * @return presentation-state SOP Class resolved from the dataset
+     */
+    public PresentationStateType getPresentationStateType() {
+        return presentationStateType;
+    }
+
+    /**
+     * The referenced series: the top-level sequence, or for a Blending Softcopy state the series of the underlying
+     * layer, whose window is the state's VOI.
+     *
+     * @return The referenced series: the top-level sequence, or for a Blending Softcopy state the series of the
+     *         underlying layer, whose window is the state's VOI
+     */
+    public List<Attributes> getReferencedSeriesSequence() {
+        List<Attributes> topLevel = Builder.getSequence(dcmPR, Tag.ReferencedSeriesSequence);
+        if (topLevel.isEmpty()) {
+            return getUnderlyingLayer().map(BlendingLayer::referencedSeries).orElse(topLevel);
+        }
+        return topLevel;
+    }
+
+    /**
+     * Opacity of the superimposed set, 0 to 1; present on a Blending Softcopy presentation state.
+     *
+     * @return Opacity of the superimposed set, 0 to 1; present on a Blending Softcopy presentation state
+     */
+    public OptionalDouble getRelativeOpacity() {
+        Double value = dcmPR.getDouble(Tag.RelativeOpacity, Double.NaN);
+        return Double.isNaN(value) ? OptionalDouble.empty() : OptionalDouble.of(value);
     }
 
     /**
@@ -333,6 +354,88 @@ public class PresentationLutObject implements PresentationStateLut {
      */
     public Color getShutterColor() {
         return Builder.getShutterColor(dcmPR);
+    }
+
+    /**
+     * Gets the shutter overlays.
+     *
+     * @return the shutter overlays.
+     */
+    public List<OverlayData> getShutterOverlays() {
+        return shutterOverlays;
+    }
+
+    /**
+     * Gets the shutter shape.
+     *
+     * @return the shutter shape.
+     */
+    public Area getShutterShape() {
+        return Builder.getShutterShape(dcmPR);
+    }
+
+    /**
+     * Returns the display description of this presentation-state SOP Class.
+     *
+     * @return the display description of this presentation-state SOP Class
+     */
+    public String getSopClassDescription() {
+        return presentationStateType.getDescription();
+    }
+
+    /**
+     * Returns the superimposed input layer, if present.
+     *
+     * @return the superimposed input layer, if present
+     */
+    public Optional<BlendingLayer> getSuperimposedLayer() {
+        return layer(blendingLayers, true);
+    }
+
+    /**
+     * Returns the underlying input layer, if present.
+     *
+     * @return the underlying input layer, if present
+     */
+    public Optional<BlendingLayer> getUnderlyingLayer() {
+        return layer(blendingLayers, false);
+    }
+
+    /**
+     * The VOI LUT of the first item of the Softcopy VOI LUT Sequence, whatever image it references, or the one of the
+     * underlying layer of a blending state.
+     *
+     * @see #getVoiLUT(String, int)
+     * @return vOI module used by the first softcopy item or the presentation-state dataset
+     */
+    public Optional<VoiLutModule> getVoiLUT() {
+        return Optional.ofNullable(voiLUT);
+    }
+
+    /**
+     * The VOI LUT this presentation state applies to a frame: the first item of the Softcopy VOI LUT Sequence that
+     * references the frame or has no Referenced Image Sequence (PS3.3 C.11.8). It is empty when no item applies, as
+     * when the state has none: the VOI of the state then leaves the image alone.
+     *
+     * @param sopInstanceUID the SOP Instance UID of the image, null when unknown (the first item then applies, see
+     *                       {@link #getVoiLUT()})
+     * @param frame          the frame number, from 1
+     * @return vOI module used by the first softcopy item or the presentation-state dataset
+     */
+    public Optional<VoiLutModule> getVoiLUT(String sopInstanceUID, int frame) {
+        if (presentationStateType == PresentationStateType.BLENDING_SOFTCOPY || !StringKit.hasText(sopInstanceUID)) {
+            return getVoiLUT();
+        }
+        return voiItems.stream().filter(item -> item.appliesTo(sopInstanceUID, frame)).map(VoiItem::voiLut).findFirst();
+    }
+
+    /**
+     * Determines whether overlay.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean hasOverlay() {
+        return !overlays.isEmpty();
     }
 
     /**
@@ -360,6 +463,147 @@ public class PresentationLutObject implements PresentationStateLut {
     }
 
     /**
+     * Tests whether this state represents advanced blending.
+     *
+     * @return whether the state is an advanced blending presentation
+     */
+    public boolean supportsAdvancedBlending() {
+        return presentationStateType.getGroup() == PresentationGroup.ADVANCED_BLENDING;
+    }
+
+    /**
+     * Tests whether the presentation-state type belongs to the volumetric rendering group.
+     *
+     * @return whether this state represents volumetric rendering
+     */
+    public boolean supportsVolumetricRendering() {
+        return presentationStateType.getGroup() == PresentationGroup.VOLUMETRIC;
+    }
+
+    /**
+     * Reads the input layers, their references and layer-specific VOI modules.
+     *
+     * @param dcmPR the presentation-state dataset
+     * @return the ordered blending inputs
+     */
+    private static List<BlendingLayer> buildBlendingLayers(Attributes dcmPR) {
+        return Builder.getSequence(dcmPR, Tag.BlendingSequence).stream().map(item -> {
+            Attributes voi = item.getNestedDataset(Tag.SoftcopyVOILUTSequence);
+            return new BlendingLayer(item.getString(Tag.BlendingPosition), item.getString(Tag.StudyInstanceUID),
+                    Builder.getSequence(item, Tag.ReferencedSeriesSequence),
+                    voi == null ? null : new VoiLutModule(voi));
+        }).toList();
+    }
+
+    /**
+     * Builds the palette supplied by a pseudo-color or blending presentation state.
+     *
+     * @param dcmPR  the presentation-state dataset
+     * @param type   the resolved presentation-state SOP Class type
+     * @param layers the blending input layers
+     * @return the decoded palette, or null when no palette is supplied
+     */
+    private static LookupTableCV buildPaletteColorLut(
+            Attributes dcmPR,
+            PresentationStateType type,
+            List<BlendingLayer> layers) {
+        if (type == PresentationStateType.PSEUDO_COLOR_SOFTCOPY) {
+            return RGBImageVoiLut.getPaletteColorLookupTable(dcmPR);
+        }
+        if (type != PresentationStateType.BLENDING_SOFTCOPY) {
+            return null;
+        }
+        LookupTableCV lut = RGBImageVoiLut.getPaletteColorLookupTable(dcmPR);
+        if (lut != null) {
+            return lut;
+        }
+        return Builder.getSequence(dcmPR, Tag.BlendingSequence).stream()
+                .filter(item -> BlendingLayer.SUPERIMPOSED.equals(item.getString(Tag.BlendingPosition))).findFirst()
+                .map(RGBImageVoiLut::getPaletteColorLookupTable).orElse(null);
+    }
+
+    /**
+     * Reads softcopy VOI items together with their image and frame restrictions.
+     *
+     * @param dcmPR the presentation-state dataset
+     * @return the ordered softcopy VOI items
+     */
+    private static List<VoiItem> buildVoiItems(Attributes dcmPR) {
+        return Builder.getSequence(dcmPR, Tag.SoftcopyVOILUTSequence).stream().map(
+                item -> new VoiItem(Builder.getSequence(item, Tag.ReferencedImageSequence), new VoiLutModule(item)))
+                .toList();
+    }
+
+    /**
+     * Reads the initial presentation-state VOI module, falling back to dataset-level VOI attributes.
+     *
+     * @param dcmPR the presentation-state dataset
+     * @return the initial VOI module
+     */
+    private static VoiLutModule buildVoiLut(Attributes dcmPR) {
+        Attributes seqDcm = dcmPR.getNestedDataset(Tag.SoftcopyVOILUTSequence);
+        return seqDcm == null ? null : new VoiLutModule(seqDcm);
+    }
+
+    /**
+     * Decodes a presentation LUT sequence item and its explanation.
+     *
+     * @param dcmLut the presentation LUT sequence item
+     * @return the decoded presentation LUT data
+     */
+    private PresentationLutData createPresentationLutFromSequence(Attributes dcmLut) {
+        return new PresentationLutData(RGBImageVoiLut.createLut(dcmLut),
+                Optional.ofNullable(dcmPR.getString(Tag.LUTExplanation)), Optional.of(IDENTITY_LUT_SHAPE));
+    }
+
+    /**
+     * Creates presentation LUT metadata from a supported shape defined term.
+     *
+     * @return the presentation LUT shape data
+     */
+    private PresentationLutData createPresentationLutFromShape() {
+        return new PresentationLutData(Optional.empty(), Optional.empty(),
+                Optional.ofNullable(dcmPR.getString(Tag.PresentationLUTShape)));
+    }
+
+    /**
+     * Reads the presentation LUT sequence or its identity/inverse shape fallback.
+     *
+     * @return the presentation LUT values and explanatory attributes
+     */
+    private PresentationLutData initializePresentationLut() {
+        Attributes dcmLut = dcmPR.getNestedDataset(Tag.PresentationLUTSequence);
+        return dcmLut != null ? createPresentationLutFromSequence(dcmLut) : createPresentationLutFromShape();
+    }
+
+    /**
+     * Checks presentation-state series, image and frame references for applicability.
+     *
+     * @param childTag          the image or frame reference sequence tag
+     * @param seriesInstanceUID the referenced Series Instance UID
+     * @param sopInstanceUID    the referenced SOP Instance UID
+     * @param referenceNumber   the one-based frame number or reference index
+     * @return whether the requested reference is applicable
+     */
+    private boolean isApplicableByReference(
+            int childTag,
+            String seriesInstanceUID,
+            String sopInstanceUID,
+            int referenceNumber) {
+        if (!StringKit.hasText(seriesInstanceUID)) {
+            return false;
+        }
+        return getReferencedSeriesSequence().stream()
+                .filter(refSeriesSeq -> seriesInstanceUID.equals(refSeriesSeq.getString(Tag.SeriesInstanceUID)))
+                .anyMatch(
+                        refSeriesSeq -> isImageFrameApplicable(
+                                refSeriesSeq,
+                                childTag,
+                                sopInstanceUID,
+                                referenceNumber));
+    }
+
+    /**
      * Determines whether image frame applicable.
      *
      * @param childTag          the child tag.
@@ -384,6 +628,151 @@ public class PresentationLutObject implements PresentationStateLut {
             }
         }
         return false;
+    }
+
+    /**
+     * Checks image or frame references within a referenced-series item.
+     *
+     * @param refSeriesSeq    the referenced-series item
+     * @param childTag        the image or frame reference sequence tag
+     * @param sopInstanceUID  the referenced SOP Instance UID
+     * @param referenceNumber the one-based frame number or reference index
+     * @return whether the requested image or frame is referenced
+     */
+    private boolean isImageFrameApplicable(
+            Attributes refSeriesSeq,
+            int childTag,
+            String sopInstanceUID,
+            int referenceNumber) {
+        List<Attributes> refImgSeq = Builder.getSequence(refSeriesSeq, Tag.ReferencedImageSequence);
+        return Builder.isImageFrameApplicableToReferencedImageSequence(
+                refImgSeq,
+                childTag,
+                sopInstanceUID,
+                referenceNumber,
+                true);
+    }
+
+    /**
+     * Finds the underlying or superimposed input from the blending layer list.
+     *
+     * @param layers       the blending input layers
+     * @param superimposed whether to select the superimposed rather than underlying layer
+     * @return the requested layer, or an empty result when absent
+     */
+    private static Optional<BlendingLayer> layer(List<BlendingLayer> layers, boolean superimposed) {
+        return layers.stream().filter(l -> l.isSuperimposed() == superimposed).findFirst();
+    }
+
+    /**
+     * Resolves the SOP Class UID and rejects unsupported presentation-state types.
+     *
+     * @return the supported presentation-state type
+     */
+    private PresentationStateType validateAndGetPresentationStateType() {
+        String sopClassUid = dcmPR.getString(Tag.SOPClassUID, Normal.EMPTY);
+        Optional<PresentationStateType> type = PresentationStateType.fromUid(sopClassUid);
+        if (type.isEmpty()) {
+            throw new IllegalStateException(
+                    "SOPClassUID '" + sopClassUid + "' does not match any supported DICOM Presentation State");
+        }
+
+        PresentationGroup group = type.get().group;
+        if (group != PresentationGroup.BASIC_GRAYSCALE && group != PresentationGroup.COLOR_BASED) {
+            Logger.warn("Presentation State '{}' is not fully supported", type.get().name());
+        }
+        return type.get();
+    }
+
+    /**
+     * One item of the Softcopy VOI LUT Sequence and the images it applies to.
+     *
+     * @param referencedImages Referenced images and optional one-based frame numbers limiting this VOI item.
+     * @param voiLut           the VOI module associated with this image or blending input
+     */
+    private record VoiItem(List<Attributes> referencedImages, VoiLutModule voiLut) {
+
+        /**
+         * Tests whether this VOI item references the requested image and one-based frame.
+         *
+         * @param sopInstanceUID the referenced SOP Instance UID
+         * @param frame          the one-based frame number used by DICOM references
+         * @return whether this item applies to the requested frame
+         */
+        boolean appliesTo(String sopInstanceUID, int frame) {
+            return referencedImages.isEmpty() || Builder.isImageFrameApplicableToReferencedImageSequence(
+                    referencedImages,
+                    Tag.ReferencedFrameNumber,
+                    sopInstanceUID,
+                    frame,
+                    true);
+        }
+
+    }
+
+    /**
+     * One item of the Blending Sequence of a Blending Softcopy presentation state: the image set it addresses and the
+     * grayscale transformation to apply to it before blending.
+     *
+     * @param position         {@code UNDERLYING} or {@code SUPERIMPOSED}
+     * @param voiLut           the layer's VOI LUT, or null when none is given
+     * @param studyInstanceUid Study UID containing the referenced blending inputs.
+     * @param referencedSeries Series reference items identifying the blending inputs.
+     */
+    public record BlendingLayer(String position, String studyInstanceUid, List<Attributes> referencedSeries,
+            VoiLutModule voiLut) {
+
+        /**
+         * Defined term identifying the superimposed blending input.
+         */
+        public static final String SUPERIMPOSED = "SUPERIMPOSED"; // NON-NLS
+
+        /**
+         * Defined term identifying the underlying blending input.
+         */
+        public static final String UNDERLYING = "UNDERLYING"; // NON-NLS
+
+        /**
+         * Tests whether this blending input is the superimposed layer.
+         *
+         * @return whether this layer is superimposed
+         */
+        public boolean isSuperimposed() {
+            return SUPERIMPOSED.equals(position);
+        }
+
+        /**
+         * Checks whether this blending layer references a series UID.
+         *
+         * @param seriesInstanceUid the Series Instance UID to match
+         * @return whether the series belongs to this layer
+         */
+        public boolean references(String seriesInstanceUid) {
+            return seriesInstanceUid != null && seriesInstanceUids().contains(seriesInstanceUid);
+        }
+
+        /**
+         * Collects the series UIDs referenced by this blending input.
+         *
+         * @return the referenced series UIDs
+         */
+        public List<String> seriesInstanceUids() {
+            return referencedSeries.stream().map(ref -> ref.getString(Tag.SeriesInstanceUID)).filter(StringKit::hasText)
+                    .toList();
+        }
+
+    }
+
+    /**
+     * Collects the presentation lookup table, explanation and output shape.
+     *
+     * @param lut         Optional native presentation lookup table.
+     * @param explanation Optional presentation LUT explanation.
+     * @param shapeMode   Optional presentation LUT shape defined term.
+     */
+    private record PresentationLutData(Optional<LookupTableCV> lut, Optional<String> explanation,
+            Optional<String> shapeMode) {
+
     }
 
     /**
@@ -493,33 +882,6 @@ public class PresentationLutObject implements PresentationStateLut {
         }
 
         /**
-         * Returns dICOM SOP Class UID identifying this presentation-state type.
-         *
-         * @return the DICOM SOP Class UID identifying this presentation-state type
-         */
-        public String getUid() {
-            return uid;
-        }
-
-        /**
-         * Returns human-readable description of this presentation-state category.
-         *
-         * @return human-readable description of this presentation-state category
-         */
-        public String getDescription() {
-            return description;
-        }
-
-        /**
-         * Returns imaging region matched by this selector.
-         *
-         * @return imaging region matched by this selector
-         */
-        public PresentationGroup getGroup() {
-            return group;
-        }
-
-        /**
          * Finds a presentation-state type by its SOP Class UID.
          *
          * @param uid the presentation-state SOP Class UID
@@ -542,6 +904,33 @@ public class PresentationLutObject implements PresentationStateLut {
          */
         public static Set<PresentationStateType> getByGroup(PresentationGroup group) {
             return Set.of(values()).stream().filter(type -> type.group == group).collect(Collectors.toSet());
+        }
+
+        /**
+         * Returns human-readable description of this presentation-state category.
+         *
+         * @return human-readable description of this presentation-state category
+         */
+        public String getDescription() {
+            return description;
+        }
+
+        /**
+         * Returns imaging region matched by this selector.
+         *
+         * @return imaging region matched by this selector
+         */
+        public PresentationGroup getGroup() {
+            return group;
+        }
+
+        /**
+         * Returns dICOM SOP Class UID identifying this presentation-state type.
+         *
+         * @return the DICOM SOP Class UID identifying this presentation-state type
+         */
+        public String getUid() {
+            return uid;
         }
 
     }
@@ -598,395 +987,6 @@ public class PresentationLutObject implements PresentationStateLut {
         public String getDescription() {
             return description;
         }
-
-    }
-
-    /**
-     * Builds the palette supplied by a pseudo-color or blending presentation state.
-     *
-     * @param dcmPR  the presentation-state dataset
-     * @param type   the resolved presentation-state SOP Class type
-     * @param layers the blending input layers
-     * @return the decoded palette, or null when no palette is supplied
-     */
-    private static LookupTableCV buildPaletteColorLut(
-            Attributes dcmPR,
-            PresentationStateType type,
-            List<BlendingLayer> layers) {
-        if (type == PresentationStateType.PSEUDO_COLOR_SOFTCOPY) {
-            return RGBImageVoiLut.getPaletteColorLookupTable(dcmPR);
-        }
-        if (type != PresentationStateType.BLENDING_SOFTCOPY) {
-            return null;
-        }
-        LookupTableCV lut = RGBImageVoiLut.getPaletteColorLookupTable(dcmPR);
-        if (lut != null) {
-            return lut;
-        }
-        return Builder.getSequence(dcmPR, Tag.BlendingSequence).stream()
-                .filter(item -> BlendingLayer.SUPERIMPOSED.equals(item.getString(Tag.BlendingPosition))).findFirst()
-                .map(RGBImageVoiLut::getPaletteColorLookupTable).orElse(null);
-    }
-
-    /**
-     * The Palette Color LUT of a Pseudo-Color presentation state, applied to the P-Values after the VOI stage; empty
-     * for the other presentation state types.
-     *
-     * @return palette applied after VOI for pseudo-color or blending presentation states
-     */
-    public Optional<LookupTableCV> getPaletteColorLut() {
-        return Optional.ofNullable(paletteColorLut);
-    }
-
-    /**
-     * Resolves the SOP Class UID and rejects unsupported presentation-state types.
-     *
-     * @return the supported presentation-state type
-     */
-    private PresentationStateType validateAndGetPresentationStateType() {
-        String sopClassUid = dcmPR.getString(Tag.SOPClassUID, Normal.EMPTY);
-        Optional<PresentationStateType> type = PresentationStateType.fromUid(sopClassUid);
-        if (type.isEmpty()) {
-            throw new IllegalStateException(
-                    "SOPClassUID '" + sopClassUid + "' does not match any supported DICOM Presentation State");
-        }
-
-        PresentationGroup group = type.get().group;
-        if (group != PresentationGroup.BASIC_GRAYSCALE && group != PresentationGroup.COLOR_BASED) {
-            Logger.warn("Presentation State '{}' is not fully supported", type.get().name());
-        }
-        return type.get();
-    }
-
-    /**
-     * Reads the presentation LUT sequence or its identity/inverse shape fallback.
-     *
-     * @return the presentation LUT values and explanatory attributes
-     */
-    private PresentationLutData initializePresentationLut() {
-        Attributes dcmLut = dcmPR.getNestedDataset(Tag.PresentationLUTSequence);
-        return dcmLut != null ? createPresentationLutFromSequence(dcmLut) : createPresentationLutFromShape();
-    }
-
-    /**
-     * Decodes a presentation LUT sequence item and its explanation.
-     *
-     * @param dcmLut the presentation LUT sequence item
-     * @return the decoded presentation LUT data
-     */
-    private PresentationLutData createPresentationLutFromSequence(Attributes dcmLut) {
-        return new PresentationLutData(RGBImageVoiLut.createLut(dcmLut),
-                Optional.ofNullable(dcmPR.getString(Tag.LUTExplanation)), Optional.of(IDENTITY_LUT_SHAPE));
-    }
-
-    /**
-     * Creates presentation LUT metadata from a supported shape defined term.
-     *
-     * @return the presentation LUT shape data
-     */
-    private PresentationLutData createPresentationLutFromShape() {
-        return new PresentationLutData(Optional.empty(), Optional.empty(),
-                Optional.ofNullable(dcmPR.getString(Tag.PresentationLUTShape)));
-    }
-
-    /**
-     * One item of the Softcopy VOI LUT Sequence and the images it applies to.
-     *
-     * @param referencedImages Referenced images and optional one-based frame numbers limiting this VOI item.
-     * @param voiLut           the VOI module associated with this image or blending input
-     */
-    private record VoiItem(List<Attributes> referencedImages, VoiLutModule voiLut) {
-
-        /**
-         * Tests whether this VOI item references the requested image and one-based frame.
-         *
-         * @param sopInstanceUID the referenced SOP Instance UID
-         * @param frame          the one-based frame number used by DICOM references
-         * @return whether this item applies to the requested frame
-         */
-        boolean appliesTo(String sopInstanceUID, int frame) {
-            return referencedImages.isEmpty() || Builder.isImageFrameApplicableToReferencedImageSequence(
-                    referencedImages,
-                    Tag.ReferencedFrameNumber,
-                    sopInstanceUID,
-                    frame,
-                    true);
-        }
-
-    }
-
-    /**
-     * Reads softcopy VOI items together with their image and frame restrictions.
-     *
-     * @param dcmPR the presentation-state dataset
-     * @return the ordered softcopy VOI items
-     */
-    private static List<VoiItem> buildVoiItems(Attributes dcmPR) {
-        return Builder.getSequence(dcmPR, Tag.SoftcopyVOILUTSequence).stream().map(
-                item -> new VoiItem(Builder.getSequence(item, Tag.ReferencedImageSequence), new VoiLutModule(item)))
-                .toList();
-    }
-
-    /**
-     * Checks presentation-state series, image and frame references for applicability.
-     *
-     * @param childTag          the image or frame reference sequence tag
-     * @param seriesInstanceUID the referenced Series Instance UID
-     * @param sopInstanceUID    the referenced SOP Instance UID
-     * @param referenceNumber   the one-based frame number or reference index
-     * @return whether the requested reference is applicable
-     */
-    private boolean isApplicableByReference(
-            int childTag,
-            String seriesInstanceUID,
-            String sopInstanceUID,
-            int referenceNumber) {
-        if (!StringKit.hasText(seriesInstanceUID)) {
-            return false;
-        }
-        return getReferencedSeriesSequence().stream()
-                .filter(refSeriesSeq -> seriesInstanceUID.equals(refSeriesSeq.getString(Tag.SeriesInstanceUID)))
-                .anyMatch(
-                        refSeriesSeq -> isImageFrameApplicable(
-                                refSeriesSeq,
-                                childTag,
-                                sopInstanceUID,
-                                referenceNumber));
-    }
-
-    /**
-     * Checks image or frame references within a referenced-series item.
-     *
-     * @param refSeriesSeq    the referenced-series item
-     * @param childTag        the image or frame reference sequence tag
-     * @param sopInstanceUID  the referenced SOP Instance UID
-     * @param referenceNumber the one-based frame number or reference index
-     * @return whether the requested image or frame is referenced
-     */
-    private boolean isImageFrameApplicable(
-            Attributes refSeriesSeq,
-            int childTag,
-            String sopInstanceUID,
-            int referenceNumber) {
-        List<Attributes> refImgSeq = Builder.getSequence(refSeriesSeq, Tag.ReferencedImageSequence);
-        return Builder.isImageFrameApplicableToReferencedImageSequence(
-                refImgSeq,
-                childTag,
-                sopInstanceUID,
-                referenceNumber,
-                true);
-    }
-
-    /**
-     * One item of the Blending Sequence of a Blending Softcopy presentation state: the image set it addresses and the
-     * grayscale transformation to apply to it before blending.
-     *
-     * @param position         {@code UNDERLYING} or {@code SUPERIMPOSED}
-     * @param voiLut           the layer's VOI LUT, or null when none is given
-     * @param studyInstanceUid Study UID containing the referenced blending inputs.
-     * @param referencedSeries Series reference items identifying the blending inputs.
-     */
-    public record BlendingLayer(String position, String studyInstanceUid, List<Attributes> referencedSeries,
-            VoiLutModule voiLut) {
-
-        /**
-         * Defined term identifying the superimposed blending input.
-         */
-        public static final String SUPERIMPOSED = "SUPERIMPOSED"; // NON-NLS
-
-        /**
-         * Defined term identifying the underlying blending input.
-         */
-        public static final String UNDERLYING = "UNDERLYING"; // NON-NLS
-
-        /**
-         * Tests whether this blending input is the superimposed layer.
-         *
-         * @return whether this layer is superimposed
-         */
-        public boolean isSuperimposed() {
-            return SUPERIMPOSED.equals(position);
-        }
-
-        /**
-         * Collects the series UIDs referenced by this blending input.
-         *
-         * @return the referenced series UIDs
-         */
-        public List<String> seriesInstanceUids() {
-            return referencedSeries.stream().map(ref -> ref.getString(Tag.SeriesInstanceUID)).filter(StringKit::hasText)
-                    .toList();
-        }
-
-        /**
-         * Checks whether this blending layer references a series UID.
-         *
-         * @param seriesInstanceUid the Series Instance UID to match
-         * @return whether the series belongs to this layer
-         */
-        public boolean references(String seriesInstanceUid) {
-            return seriesInstanceUid != null && seriesInstanceUids().contains(seriesInstanceUid);
-        }
-
-    }
-
-    /**
-     * Reads the input layers, their references and layer-specific VOI modules.
-     *
-     * @param dcmPR the presentation-state dataset
-     * @return the ordered blending inputs
-     */
-    private static List<BlendingLayer> buildBlendingLayers(Attributes dcmPR) {
-        return Builder.getSequence(dcmPR, Tag.BlendingSequence).stream().map(item -> {
-            Attributes voi = item.getNestedDataset(Tag.SoftcopyVOILUTSequence);
-            return new BlendingLayer(item.getString(Tag.BlendingPosition), item.getString(Tag.StudyInstanceUID),
-                    Builder.getSequence(item, Tag.ReferencedSeriesSequence),
-                    voi == null ? null : new VoiLutModule(voi));
-        }).toList();
-    }
-
-    /**
-     * Finds the underlying or superimposed input from the blending layer list.
-     *
-     * @param layers       the blending input layers
-     * @param superimposed whether to select the superimposed rather than underlying layer
-     * @return the requested layer, or an empty result when absent
-     */
-    private static Optional<BlendingLayer> layer(List<BlendingLayer> layers, boolean superimposed) {
-        return layers.stream().filter(l -> l.isSuperimposed() == superimposed).findFirst();
-    }
-
-    /**
-     * The two layers of a Blending Softcopy presentation state; empty for the other types.
-     *
-     * @return ordered input layers of a blending presentation state
-     */
-    public List<BlendingLayer> getBlendingLayers() {
-        return blendingLayers;
-    }
-
-    /**
-     * Returns the underlying input layer, if present.
-     *
-     * @return the underlying input layer, if present
-     */
-    public Optional<BlendingLayer> getUnderlyingLayer() {
-        return layer(blendingLayers, false);
-    }
-
-    /**
-     * Returns the superimposed input layer, if present.
-     *
-     * @return the superimposed input layer, if present
-     */
-    public Optional<BlendingLayer> getSuperimposedLayer() {
-        return layer(blendingLayers, true);
-    }
-
-    /**
-     * Opacity of the superimposed set, 0 to 1; present on a Blending Softcopy presentation state.
-     *
-     * @return Opacity of the superimposed set, 0 to 1; present on a Blending Softcopy presentation state
-     */
-    public OptionalDouble getRelativeOpacity() {
-        Double value = dcmPR.getDouble(Tag.RelativeOpacity, Double.NaN);
-        return Double.isNaN(value) ? OptionalDouble.empty() : OptionalDouble.of(value);
-    }
-
-    /**
-     * UID of a (well-known) palette the presentation state refers to instead of, or besides, data.
-     *
-     * @return UID of a (well-known) palette the presentation state refers to instead of, or besides, data
-     */
-    public Optional<String> getPaletteColorLutUid() {
-        return Optional.ofNullable(dcmPR.getString(Tag.PaletteColorLookupTableUID));
-    }
-
-    /**
-     * Returns presentation-state SOP Class resolved from the dataset.
-     *
-     * @return presentation-state SOP Class resolved from the dataset
-     */
-    public PresentationStateType getPresentationStateType() {
-        return presentationStateType;
-    }
-
-    /**
-     * Returns the rendering category of this presentation-state SOP Class.
-     *
-     * @return the rendering category of this presentation-state SOP Class
-     */
-    public PresentationGroup getPresentationGroup() {
-        return presentationStateType.getGroup();
-    }
-
-    /**
-     * Returns the display description of this presentation-state SOP Class.
-     *
-     * @return the display description of this presentation-state SOP Class
-     */
-    public String getSopClassDescription() {
-        return presentationStateType.getDescription();
-    }
-
-    /**
-     * The VOI LUT this presentation state applies to a frame: the first item of the Softcopy VOI LUT Sequence that
-     * references the frame or has no Referenced Image Sequence (PS3.3 C.11.8). It is empty when no item applies, as
-     * when the state has none: the VOI of the state then leaves the image alone.
-     *
-     * @param sopInstanceUID the SOP Instance UID of the image, null when unknown (the first item then applies, see
-     *                       {@link #getVoiLUT()})
-     * @param frame          the frame number, from 1
-     * @return vOI module used by the first softcopy item or the presentation-state dataset
-     */
-    public Optional<VoiLutModule> getVoiLUT(String sopInstanceUID, int frame) {
-        if (presentationStateType == PresentationStateType.BLENDING_SOFTCOPY || !StringKit.hasText(sopInstanceUID)) {
-            return getVoiLUT();
-        }
-        return voiItems.stream().filter(item -> item.appliesTo(sopInstanceUID, frame)).map(VoiItem::voiLut).findFirst();
-    }
-
-    /**
-     * Tests whether the presentation-state type belongs to the volumetric rendering group.
-     *
-     * @return whether this state represents volumetric rendering
-     */
-    public boolean supportsVolumetricRendering() {
-        return presentationStateType.getGroup() == PresentationGroup.VOLUMETRIC;
-    }
-
-    /**
-     * Tests whether this state represents advanced blending.
-     *
-     * @return whether the state is an advanced blending presentation
-     */
-    public boolean supportsAdvancedBlending() {
-        return presentationStateType.getGroup() == PresentationGroup.ADVANCED_BLENDING;
-    }
-
-    /**
-     * Creates a presentation state object by reading DICOM file from the specified path.
-     *
-     * @param prPath file path to the DICOM presentation state file
-     * @return presentation state object
-     * @throws IOException if file cannot be read or parsed
-     */
-    public static PresentationLutObject getPresentationState(Path prPath) throws IOException {
-        try (var inputStream = new BufferedInputStream(Files.newInputStream(prPath), Builder.FILE_BUFFER_SIZE);
-                var dis = new ImageInputStream(inputStream)) {
-            return new PresentationLutObject(dis.readDataset());
-        }
-    }
-
-    /**
-     * Collects the presentation lookup table, explanation and output shape.
-     *
-     * @param lut         Optional native presentation lookup table.
-     * @param explanation Optional presentation LUT explanation.
-     * @param shapeMode   Optional presentation LUT shape defined term.
-     */
-    private record PresentationLutData(Optional<LookupTableCV> lut, Optional<String> explanation,
-            Optional<String> shapeMode) {
 
     }
 

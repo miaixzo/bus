@@ -45,17 +45,6 @@ public final class ServiceTokenResolver implements CredentialResolver<List<Strin
     }
 
     /**
-     * Checks whether this resolver recognizes the supplied header name.
-     *
-     * @param name header name, possibly null
-     * @return whether the name belongs to this channel
-     */
-    @Override
-    public boolean supports(String name) {
-        return Http.Auth.SERVICE_TOKEN_HEADER.equalsIgnoreCase(name);
-    }
-
-    /**
      * Extracts this channel from the original multi-value request.
      *
      * @param headers original headers
@@ -71,6 +60,17 @@ public final class ServiceTokenResolver implements CredentialResolver<List<Strin
             }
         });
         return List.copyOf(result);
+    }
+
+    /**
+     * Checks whether this resolver recognizes the supplied header name.
+     *
+     * @param name header name, possibly null
+     * @return whether the name belongs to this channel
+     */
+    @Override
+    public boolean supports(String name) {
+        return Http.Auth.SERVICE_TOKEN_HEADER.equalsIgnoreCase(name);
     }
 
 }

@@ -66,17 +66,6 @@ public class NativeJXLImageWriterSpi extends ImageWriterSpi {
     }
 
     /**
-     * Gets the description.
-     *
-     * @param locale the locale.
-     * @return the description.
-     */
-    @Override
-    public String getDescription(Locale locale) {
-        return "Natively-accelerated JPEG XL Image Writer";
-    }
-
-    /**
      * Creates the writer instance.
      *
      * @param extension the extension.
@@ -85,6 +74,17 @@ public class NativeJXLImageWriterSpi extends ImageWriterSpi {
     @Override
     public ImageWriter createWriterInstance(Object extension) {
         return new NativeJXLImageWriter(this);
+    }
+
+    /**
+     * Gets the description.
+     *
+     * @param locale the locale.
+     * @return the description.
+     */
+    @Override
+    public String getDescription(Locale locale) {
+        return "Natively-accelerated JPEG XL Image Writer";
     }
 
 }

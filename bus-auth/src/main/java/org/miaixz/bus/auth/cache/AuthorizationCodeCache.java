@@ -93,6 +93,16 @@ public class AuthorizationCodeCache extends AuthCache<AuthorizationCodeCache.Ent
     }
 
     /**
+     * Atomically consumes an authorization-code binding for one-time redemption.
+     *
+     * @param key purpose-local irreversible code digest
+     * @return stage containing the consumed binding or {@code null}
+     */
+    public CompletionStage<ExpiringValue<Entry>> consume(final String key) {
+        return super.doConsume(key);
+    }
+
+    /**
      * Stores an authorization-code binding when the digest key is absent.
      *
      * @param key   purpose-local irreversible code digest
@@ -101,16 +111,6 @@ public class AuthorizationCodeCache extends AuthCache<AuthorizationCodeCache.Ent
      */
     public CompletionStage<Boolean> issue(final String key, final ExpiringValue<Entry> value) {
         return super.doIssue(key, value);
-    }
-
-    /**
-     * Atomically consumes an authorization-code binding for one-time redemption.
-     *
-     * @param key purpose-local irreversible code digest
-     * @return stage containing the consumed binding or {@code null}
-     */
-    public CompletionStage<ExpiringValue<Entry>> consume(final String key) {
-        return super.doConsume(key);
     }
 
     /**
@@ -321,6 +321,17 @@ public class AuthorizationCodeCache extends AuthCache<AuthorizationCodeCache.Ent
         }
 
         /**
+         * Returns a binding completed with its final public or pairwise wire subject.
+         *
+         * @param value validated final wire subject
+         * @return immutable binding containing the final subject
+         */
+        public OpenIdBinding withSubject(final String value) {
+            return new OpenIdBinding(nonce, authenticatedAt, authenticationContextClass, authenticationMethods,
+                    sessionKey, requestedClaims, Optional.of(Assert.notBlank(value, "Wire subject must not be blank")));
+        }
+
+        /**
          * Validates a non-blank JWT StringOrURI without rewriting its lexical value.
          *
          * @param value candidate value
@@ -337,17 +348,6 @@ public class AuthorizationCodeCache extends AuthCache<AuthorizationCodeCache.Ent
             } catch (URISyntaxException exception) {
                 throw new IllegalArgumentException(label + " must satisfy JWT StringOrURI syntax", exception);
             }
-        }
-
-        /**
-         * Returns a binding completed with its final public or pairwise wire subject.
-         *
-         * @param value validated final wire subject
-         * @return immutable binding containing the final subject
-         */
-        public OpenIdBinding withSubject(final String value) {
-            return new OpenIdBinding(nonce, authenticatedAt, authenticationContextClass, authenticationMethods,
-                    sessionKey, requestedClaims, Optional.of(Assert.notBlank(value, "Wire subject must not be blank")));
         }
 
     }

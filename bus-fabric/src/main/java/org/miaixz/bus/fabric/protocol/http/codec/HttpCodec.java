@@ -30,21 +30,6 @@ import org.miaixz.bus.fabric.protocol.http.HttpResponse;
 public interface HttpCodec {
 
     /**
-     * Writes a request to the bound transport.
-     *
-     * @param request HTTP request whose start line, headers, and optional body are written
-     */
-    void writeRequest(HttpRequest request);
-
-    /**
-     * Reads a response from the bound transport.
-     *
-     * @param request originating request to associate with the decoded response
-     * @return response decoded from the bound transport
-     */
-    HttpResponse readResponse(HttpRequest request);
-
-    /**
      * Returns whether the current exchange is still before an observed response.
      *
      * @return {@code true} until authoritative response metadata has been received
@@ -59,10 +44,25 @@ public interface HttpCodec {
     void cancel();
 
     /**
+     * Reads a response from the bound transport.
+     *
+     * @param request originating request to associate with the decoded response
+     * @return response decoded from the bound transport
+     */
+    HttpResponse readResponse(HttpRequest request);
+
+    /**
      * Returns whether the bound connection can be reused.
      *
      * @return true when the bound connection remains eligible for another exchange
      */
     boolean reusable();
+
+    /**
+     * Writes a request to the bound transport.
+     *
+     * @param request HTTP request whose start line, headers, and optional body are written
+     */
+    void writeRequest(HttpRequest request);
 
 }

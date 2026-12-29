@@ -119,6 +119,105 @@ public class FreeBsdHWDiskStore extends AbstractHWDiskStore {
     }
 
     /**
+     * Returns the current queue length.
+     *
+     * @return the get current queue length result
+     */
+    @Override
+    public long getCurrentQueueLength() {
+        return currentQueueLength;
+    }
+
+    /**
+     * Returns the partitions.
+     *
+     * @return the get partitions result
+     */
+    @Override
+    public List<HWPartition> getPartitions() {
+        return this.partitionList;
+    }
+
+    /**
+     * Returns the read bytes.
+     *
+     * @return the get read bytes result
+     */
+    @Override
+    public long getReadBytes() {
+        return readBytes;
+    }
+
+    /**
+     * Returns the reads.
+     *
+     * @return the get reads result
+     */
+    @Override
+    public long getReads() {
+        return reads;
+    }
+
+    /**
+     * Returns the time stamp.
+     *
+     * @return the get time stamp result
+     */
+    @Override
+    public long getTimeStamp() {
+        return timeStamp;
+    }
+
+    /**
+     * Returns the transfer time.
+     *
+     * @return the get transfer time result
+     */
+    @Override
+    public long getTransferTime() {
+        return transferTime;
+    }
+
+    /**
+     * Returns the write bytes.
+     *
+     * @return the get write bytes result
+     */
+    @Override
+    public long getWriteBytes() {
+        return writeBytes;
+    }
+
+    /**
+     * Returns the writes.
+     *
+     * @return the get writes result
+     */
+    @Override
+    public long getWrites() {
+        return writes;
+    }
+
+    /**
+     * Updates the attributes.
+     *
+     * @return the update attributes result
+     */
+    @Override
+    public synchronized boolean updateAttributes() {
+        Pair<Long, List<String>> snapshot = iostat.get();
+        for (String line : snapshot.getRight()) {
+            String[] split = Pattern.SPACES_PATTERN.split(line);
+            if (split.length < 7 || !split[0].equals(getName())) {
+                continue;
+            }
+            applyIostat(split, snapshot.getLeft());
+            return true;
+        }
+        return false;
+    }
+
+    /**
      * Gets the disks on this machine
      *
      * @return a list of {@link HWDiskStore} objects representing the disks
@@ -160,116 +259,6 @@ public class FreeBsdHWDiskStore extends AbstractHWDiskStore {
     }
 
     /**
-     * Returns the reads.
-     *
-     * @return the get reads result
-     */
-    @Override
-    public long getReads() {
-        return reads;
-    }
-
-    /**
-     * Returns the read bytes.
-     *
-     * @return the get read bytes result
-     */
-    @Override
-    public long getReadBytes() {
-        return readBytes;
-    }
-
-    /**
-     * Returns the writes.
-     *
-     * @return the get writes result
-     */
-    @Override
-    public long getWrites() {
-        return writes;
-    }
-
-    /**
-     * Returns the write bytes.
-     *
-     * @return the get write bytes result
-     */
-    @Override
-    public long getWriteBytes() {
-        return writeBytes;
-    }
-
-    /**
-     * Returns the current queue length.
-     *
-     * @return the get current queue length result
-     */
-    @Override
-    public long getCurrentQueueLength() {
-        return currentQueueLength;
-    }
-
-    /**
-     * Returns the transfer time.
-     *
-     * @return the get transfer time result
-     */
-    @Override
-    public long getTransferTime() {
-        return transferTime;
-    }
-
-    /**
-     * Returns the time stamp.
-     *
-     * @return the get time stamp result
-     */
-    @Override
-    public long getTimeStamp() {
-        return timeStamp;
-    }
-
-    /**
-     * Returns the partitions.
-     *
-     * @return the get partitions result
-     */
-    @Override
-    public List<HWPartition> getPartitions() {
-        return this.partitionList;
-    }
-
-    /**
-     * Updates the attributes.
-     *
-     * @return the update attributes result
-     */
-    @Override
-    public synchronized boolean updateAttributes() {
-        Pair<Long, List<String>> snapshot = iostat.get();
-        for (String line : snapshot.getRight()) {
-            String[] split = Pattern.SPACES_PATTERN.split(line);
-            if (split.length < 7 || !split[0].equals(getName())) {
-                continue;
-            }
-            applyIostat(split, snapshot.getLeft());
-            return true;
-        }
-        return false;
-    }
-
-    /**
-     * Runs iostat and records when the returned counters were captured.
-     *
-     * @param command the iostat command
-     * @return the capture time and command output
-     */
-    private static Pair<Long, List<String>> queryIostat(String command) {
-        List<String> lines = Executor.runNative(command);
-        return Pair.of(System.currentTimeMillis(), lines);
-    }
-
-    /**
      * Updates the counters using a single iostat row.
      *
      * @param split     the columns of the iostat row
@@ -286,6 +275,17 @@ public class FreeBsdHWDiskStore extends AbstractHWDiskStore {
         // In seconds, multiply for ms
         this.transferTime = (long) (Parsing.parseDoubleOrDefault(split[Normal._6], 0d) * Normal._1000);
         this.timeStamp = sampledAt;
+    }
+
+    /**
+     * Runs iostat and records when the returned counters were captured.
+     *
+     * @param command the iostat command
+     * @return the capture time and command output
+     */
+    private static Pair<Long, List<String>> queryIostat(String command) {
+        List<String> lines = Executor.runNative(command);
+        return Pair.of(System.currentTimeMillis(), lines);
     }
 
 }

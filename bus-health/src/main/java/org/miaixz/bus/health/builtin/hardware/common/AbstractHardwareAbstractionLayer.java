@@ -103,74 +103,6 @@ public abstract class AbstractHardwareAbstractionLayer implements HardwareAbstra
     }
 
     /**
-     * Returns the detected virtualization platform.
-     *
-     * @return the detected virtualization platform
-     */
-    @Override
-    public Optional<String> getVirtualization() {
-        return virtualization.get();
-    }
-
-    /**
-     * Instantiates the platform-specific {@link ComputerSystem} object
-     *
-     * @return platform-specific {@link ComputerSystem} object
-     */
-    protected abstract ComputerSystem createComputerSystem();
-
-    /**
-     * Returns the processor.
-     *
-     * @return the get processor result
-     */
-    @Override
-    public CentralProcessor getProcessor() {
-        return processor.get();
-    }
-
-    /**
-     * Instantiates the platform-specific {@link CentralProcessor} object
-     *
-     * @return platform-specific {@link CentralProcessor} object
-     */
-    protected abstract CentralProcessor createProcessor();
-
-    /**
-     * Returns the memory.
-     *
-     * @return the get memory result
-     */
-    @Override
-    public GlobalMemory getMemory() {
-        return memory.get();
-    }
-
-    /**
-     * Instantiates the platform-specific {@link GlobalMemory} object
-     *
-     * @return platform-specific {@link GlobalMemory} object
-     */
-    protected abstract GlobalMemory createMemory();
-
-    /**
-     * Returns the sensors.
-     *
-     * @return the get sensors result
-     */
-    @Override
-    public Sensors getSensors() {
-        return sensors.get();
-    }
-
-    /**
-     * Instantiates the platform-specific {@link Sensors} object
-     *
-     * @return platform-specific {@link Sensors} object
-     */
-    protected abstract Sensors createSensors();
-
-    /**
      * Returns the displays.
      *
      * @return the display list
@@ -179,30 +111,6 @@ public abstract class AbstractHardwareAbstractionLayer implements HardwareAbstra
     public List<Display> getDisplays() {
         return displays.get();
     }
-
-    /**
-     * Instantiates the platform-specific display list.
-     *
-     * @return platform-specific display list
-     */
-    protected abstract List<Display> createDisplays();
-
-    /**
-     * Returns the sound cards.
-     *
-     * @return the sound card list
-     */
-    @Override
-    public List<SoundCard> getSoundCards() {
-        return soundCards.get();
-    }
-
-    /**
-     * Instantiates the platform-specific sound card list.
-     *
-     * @return platform-specific sound card list
-     */
-    protected abstract List<SoundCard> createSoundCards();
 
     /**
      * Returns the graphics cards.
@@ -215,11 +123,54 @@ public abstract class AbstractHardwareAbstractionLayer implements HardwareAbstra
     }
 
     /**
-     * Instantiates the platform-specific graphics card list.
+     * Returns the memory.
      *
-     * @return platform-specific graphics card list
+     * @return the get memory result
      */
-    protected abstract List<GraphicsCard> createGraphicsCards();
+    @Override
+    public GlobalMemory getMemory() {
+        return memory.get();
+    }
+
+    /**
+     * Returns the network i fs.
+     *
+     * @return the get network i fs result
+     */
+    @Override
+    public List<NetworkIF> getNetworkIFs() {
+        return getNetworkIFs(false);
+    }
+
+    /**
+     * Returns the processor.
+     *
+     * @return the get processor result
+     */
+    @Override
+    public CentralProcessor getProcessor() {
+        return processor.get();
+    }
+
+    /**
+     * Returns the sensors.
+     *
+     * @return the get sensors result
+     */
+    @Override
+    public Sensors getSensors() {
+        return sensors.get();
+    }
+
+    /**
+     * Returns the sound cards.
+     *
+     * @return the sound card list
+     */
+    @Override
+    public List<SoundCard> getSoundCards() {
+        return soundCards.get();
+    }
 
     /**
      * Returns the USB devices.
@@ -241,20 +192,69 @@ public abstract class AbstractHardwareAbstractionLayer implements HardwareAbstra
     }
 
     /**
+     * Returns the detected virtualization platform.
+     *
+     * @return the detected virtualization platform
+     */
+    @Override
+    public Optional<String> getVirtualization() {
+        return virtualization.get();
+    }
+
+    /**
+     * Instantiates the platform-specific {@link ComputerSystem} object
+     *
+     * @return platform-specific {@link ComputerSystem} object
+     */
+    protected abstract ComputerSystem createComputerSystem();
+
+    /**
+     * Instantiates the platform-specific display list.
+     *
+     * @return platform-specific display list
+     */
+    protected abstract List<Display> createDisplays();
+
+    /**
+     * Instantiates the platform-specific graphics card list.
+     *
+     * @return platform-specific graphics card list
+     */
+    protected abstract List<GraphicsCard> createGraphicsCards();
+
+    /**
+     * Instantiates the platform-specific {@link GlobalMemory} object
+     *
+     * @return platform-specific {@link GlobalMemory} object
+     */
+    protected abstract GlobalMemory createMemory();
+
+    /**
+     * Instantiates the platform-specific {@link CentralProcessor} object
+     *
+     * @return platform-specific {@link CentralProcessor} object
+     */
+    protected abstract CentralProcessor createProcessor();
+
+    /**
+     * Instantiates the platform-specific {@link Sensors} object
+     *
+     * @return platform-specific {@link Sensors} object
+     */
+    protected abstract Sensors createSensors();
+
+    /**
+     * Instantiates the platform-specific sound card list.
+     *
+     * @return platform-specific sound card list
+     */
+    protected abstract List<SoundCard> createSoundCards();
+
+    /**
      * Instantiates the platform-specific USB device tree.
      *
      * @return platform-specific USB device tree
      */
     protected abstract List<UsbDevice> createUsbDevices();
-
-    /**
-     * Returns the network i fs.
-     *
-     * @return the get network i fs result
-     */
-    @Override
-    public List<NetworkIF> getNetworkIFs() {
-        return getNetworkIFs(false);
-    }
 
 }

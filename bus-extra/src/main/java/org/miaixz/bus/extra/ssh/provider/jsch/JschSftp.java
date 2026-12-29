@@ -129,19 +129,6 @@ public class JschSftp extends AbstractFtp {
     }
 
     /**
-     * Creates a client that borrows a caller-managed session. Closing the client only disconnects its channel; the
-     * session remains available for other clients and may be reused when this wrapper is initialized again.
-     *
-     * @param session caller-managed session
-     * @param charset filename character set
-     * @param timeOut connection timeout in milliseconds
-     * @return a client that does not own the session
-     */
-    public static JschSftp borrowed(final Session session, final Charset charset, final long timeOut) {
-        return new JschSftp(session, charset, timeOut, false);
-    }
-
-    /**
      * Constructs a {@code JschSftp} instance with an existing JSch {@link ChannelSftp}, character set, and timeout. The
      * wrapper closes the channel but does not own its session.
      *
@@ -154,399 +141,6 @@ public class JschSftp extends AbstractFtp {
         this.channel = Assert.notNull(channel, "Channel must not be null");
         this.closeSessionOnClose = false;
         init();
-    }
-
-    /**
-     * Creates a {@code JschSftp} instance with the specified SSH connection details.
-     *
-     * @param sshHost The remote host address.
-     * @param sshPort The remote host port.
-     * @param sshUser The username for authentication.
-     * @param sshPass The password for authentication.
-     * @return A new {@code JschSftp} instance.
-     */
-    public static JschSftp of(final String sshHost, final int sshPort, final String sshUser, final String sshPass) {
-        return of(sshHost, sshPort, sshUser, sshPass, DEFAULT_CHARSET);
-    }
-
-    /**
-     * Creates a {@code JschSftp} instance with the specified SSH connection details and character set.
-     *
-     * @param sshHost The remote host address.
-     * @param sshPort The remote host port.
-     * @param sshUser The username for authentication.
-     * @param sshPass The password for authentication.
-     * @param charset The character set for file names.
-     * @return A new {@code JschSftp} instance.
-     */
-    public static JschSftp of(
-            final String sshHost,
-            final int sshPort,
-            final String sshUser,
-            final String sshPass,
-            final Charset charset) {
-        return new JschSftp(new FtpConfig(Connector.of(sshHost, sshPort, sshUser, sshPass), charset));
-    }
-
-    /**
-     * Initializes the SFTP connection. If the session or channel is not yet established, it will be created and
-     * connected. The filename encoding will be set based on the FTP configuration.
-     *
-     * @throws InternalException if a JSch exception occurs during initialization.
-     */
-    public void init() {
-        try {
-            if (null == this.channel) {
-                if (null == this.session) {
-                    this.session = createSession();
-                }
-                if (!session.isConnected()) {
-                    session.connect((int) Math.max(this.ftpConfig.getConnector().getTimeout(), 0));
-                }
-                this.channel = (ChannelSftp) this.session.openChannel(ChannelType.SFTP.getValue());
-            } else if (this.session == null) {
-                this.session = this.channel.getSession();
-            }
-            if (!channel.isConnected()) {
-                channel.connect((int) Math.max(this.ftpConfig.getConnector().getTimeout(), 0));
-            }
-            channel.setFilenameEncoding(this.ftpConfig.getCharset());
-        } catch (final JSchException | RuntimeException e) {
-            try {
-                close();
-            } catch (final RuntimeException cleanupFailure) {
-                e.addSuppressed(cleanupFailure);
-            }
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "SSH operation failed: provider={}, exception={}",
-                    "JschSftp",
-                    e.getClass().getSimpleName());
-            if (e instanceof RuntimeException) {
-                throw (RuntimeException) e;
-            }
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Creates a dedicated, initially disconnected session for configuration-based clients.
-     *
-     * @return a new session owned by this wrapper
-     */
-    protected Session createSession() {
-        return JschKit.openSession(this.ftpConfig.getConnector());
-    }
-
-    /**
-     * Reconnects to the SFTP server if the connection has timed out. This method is designed to be overridden by
-     * subclasses for custom reconnection logic. When overriding, ensure proper exception handling and connection state
-     * validation.
-     * <p>
-     * to change to the root directory. If that fails, it closes and reinitializes the connection. Subclasses should
-     * call {@code super.reconnectIfTimeout()} or implement equivalent reconnection logic.
-     *
-     * @return this {@code JschSftp} instance for method chaining
-     */
-    @Override
-    public JschSftp reconnectIfTimeout() {
-        if (this.session == null && StringKit.isBlank(this.ftpConfig.getConnector().getHost())) {
-            throw new InternalException("Host is blank!");
-        }
-        try {
-            this.cd(Symbol.SLASH);
-        } catch (final InternalException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "SSH operation failed: provider={}, exception={}",
-                    "JschSftp",
-                    e.getClass().getSimpleName());
-            close();
-            init();
-        }
-        return this;
-    }
-
-    /**
-     * Retrieves the underlying SFTP channel client.
-     *
-     * @return The {@link ChannelSftp} client.
-     * @throws InternalException if an error occurs during initialization or connection.
-     */
-    public ChannelSftp getClient() {
-        if (this.channel == null || !this.channel.isConnected()) {
-            init();
-        }
-        return this.channel;
-    }
-
-    /**
-     * Returns the current working directory on the SFTP server. This method is designed to be overridden by subclasses
-     * for custom directory handling. When overriding, ensure proper exception handling and path normalization.
-     * <p>
-     * Subclasses may override to add caching, custom path resolution, or enhanced error handling.
-     *
-     * @return The current working directory path
-     * @throws InternalException if an SFTP error occurs
-     */
-    @Override
-    public String pwd() {
-        try {
-            return getClient().pwd();
-        } catch (final SftpException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "SSH operation failed: provider={}, exception={}",
-                    "JschSftp",
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Retrieves the HOME directory on the SFTP server.
-     *
-     * @return The HOME directory path.
-     * @throws InternalException if an SftpException occurs.
-     */
-    public String home() {
-        try {
-            return getClient().getHome();
-        } catch (final SftpException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "SSH operation failed: provider={}, exception={}",
-                    "JschSftp",
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Lists all files and directories in a given path, without recursion. This method is designed to be overridden by
-     * subclasses for custom listing logic. When overriding, ensure proper filtering of "." and ".." entries.
-     * <p>
-     * Subclasses may override to add custom filtering, sorting, or enhanced error handling.
-     *
-     * @param path The path to list files and directories from.
-     * @return A list of file and directory names.
-     */
-    @Override
-    public List<String> ls(final String path) {
-        return ls(path, null);
-    }
-
-    /**
-     * Lists all directories in a given path, without recursion.
-     *
-     * @param path The path to list directories from.
-     * @return A list of directory names.
-     */
-    public List<String> lsDirs(final String path) {
-        return ls(path, t -> t.getAttrs().isDir());
-    }
-
-    /**
-     * Lists all files in a given path, without recursion.
-     *
-     * @param path The path to list files from.
-     * @return A list of file names.
-     */
-    public List<String> lsFiles(final String path) {
-        return ls(path, t -> !t.getAttrs().isDir());
-    }
-
-    /**
-     * Lists all files or directories in a given path, without recursion, applying a filter. This method automatically
-     * filters out "." and ".." directories.
-     *
-     * @param path      The path to list files or directories from.
-     * @param predicate A file or directory filter. {@link PredicateX#test(Object)} returning {@code true} keeps the
-     *                  entry.
-     * @return A list of directory or file names.
-     * @throws InternalException if an SftpException occurs other than "No such file".
-     */
-    public List<String> ls(final String path, final PredicateX<LsEntry> predicate) {
-        final List<LsEntry> entries = lsEntries(path, predicate);
-        if (CollKit.isEmpty(entries)) {
-            return ListKit.empty();
-        }
-        return CollKit.map(entries, LsEntry::getFilename);
-    }
-
-    /**
-     * Lists all files or directories in a given path, generating a list of {@link LsEntry} objects, without recursion.
-     * This method automatically filters out "." and ".." directories.
-     *
-     * @param path The path to list files or directories from.
-     * @return A list of {@link LsEntry} objects.
-     */
-    public List<LsEntry> lsEntries(final String path) {
-        return lsEntries(path, null);
-    }
-
-    /**
-     * Lists all files or directories in a given path, generating a list of {@link LsEntry} objects, without recursion,
-     * applying a filter. This method automatically filters out "." and ".." directories.
-     *
-     * @param path      The path to list files or directories from.
-     * @param predicate A file or directory filter. {@link PredicateX#test(Object)} returning {@code true} keeps the
-     *                  entry.
-     * @return A list of {@link LsEntry} objects.
-     * @throws InternalException if an SftpException occurs other than "No such file".
-     */
-    public List<LsEntry> lsEntries(final String path, final PredicateX<LsEntry> predicate) {
-        final List<LsEntry> entryList = new ArrayList<>();
-        try {
-            getClient().ls(path, entry -> {
-                final String fileName = entry.getFilename();
-                if (!StringKit.equals(Symbol.DOT, fileName) && !StringKit.equals(Symbol.DOUBLE_DOT, fileName)) {
-                    if (null == predicate || predicate.test(entry)) {
-                        entryList.add(entry);
-                    }
-                }
-                return LsEntrySelector.CONTINUE;
-            });
-        } catch (final SftpException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "SSH operation failed: provider={}, exception={}",
-                    "JschSftp",
-                    e.getClass().getSimpleName());
-            if (!StringKit.startWithIgnoreCase(e.getMessage(), "No such file")) {
-                throw new InternalException(e);
-            }
-        }
-        return entryList;
-    }
-
-    /**
-     * Reads metadata for a remote file or directory. JSch-specific attributes are converted to {@link FtpEntry} so
-     * callers do not need to depend on JSch types.
-     *
-     * @param path The remote path to inspect.
-     * @return The neutral remote entry metadata.
-     * @throws InternalException if an SFTP error occurs.
-     */
-    @Override
-    public FtpEntry entry(final String path) {
-        try {
-            final SftpATTRS attributes = getClient().stat(path);
-            return FtpEntry.of(path).setName(FileName.getName(path)).setSize(attributes.getSize())
-                    .setUid(attributes.getUId()).setGid(attributes.getGId()).setPermissions(attributes.getPermissions())
-                    .setPermissionsText(attributes.getPermissionsString()).setAccessTime(attributes.getATime())
-                    .setModifiedTime(attributes.getMTime()).setDirectory(attributes.isDir())
-                    .setRegularFile(attributes.isReg()).setLink(attributes.isLink());
-        } catch (final SftpException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "SSH operation failed: provider={}, exception={}",
-                    "JschSftp",
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Renames a file or directory on the SFTP server. This method is designed to be overridden by subclasses for custom
-     * rename logic. When overriding, ensure proper validation of paths and handling of atomic operations.
-     * <p>
-     * Subclasses may override to add validation, logging, or transaction support.
-     *
-     * @param oldPath The current path of the file or directory.
-     * @param newPath The new path for the file or directory.
-     * @return {@code true} if the rename operation was successful.
-     * @throws InternalException if an SFTP error occurs during the rename operation.
-     */
-    @Override
-    public boolean rename(final String oldPath, final String newPath) {
-        try {
-            getClient().rename(oldPath, newPath);
-        } catch (final SftpException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "SSH operation failed: provider={}, exception={}",
-                    "JschSftp",
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-        return true;
-    }
-
-    /**
-     * Creates a directory on the SFTP server. This method is designed to be overridden by subclasses for custom
-     * directory creation logic. When overriding, ensure proper path validation and handling of existing directories.
-     * <p>
-     * Subclasses may override to add recursive creation, permission setting, or enhanced error handling.
-     *
-     * @param dir The directory path to create.
-     * @return {@code true} if the directory was created successfully or already exists.
-     * @throws InternalException if an SFTP error occurs during directory creation.
-     */
-    @Override
-    public boolean mkdir(final String dir) {
-        if (isDir(dir)) {
-            return true;
-        }
-        try {
-            getClient().mkdir(dir);
-            return true;
-        } catch (final SftpException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "SSH operation failed: provider={}, exception={}",
-                    "JschSftp",
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Checks if the specified path is a directory. This method is designed to be overridden by subclasses for custom
-     * directory checking.
-     * <p>
-     * Subclasses may override to add caching or custom validation.
-     *
-     * @param dir The path to check.
-     * @return {@code true} if the path is a directory, {@code false} otherwise.
-     * @throws InternalException if an SFTP error occurs (except for "No such file" errors).
-     */
-    @Override
-    public boolean isDir(final String dir) {
-        final SftpATTRS sftpATTRS;
-        try {
-            sftpATTRS = getClient().stat(dir);
-        } catch (final SftpException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "SSH operation failed: provider={}, exception={}",
-                    "JschSftp",
-                    e.getClass().getSimpleName());
-            final String msg = e.getMessage();
-            if (StringKit.containsAnyIgnoreCase(msg, "No such file", "does not exist")) {
-                return false;
-            }
-            throw new InternalException(e);
-        }
-        return sftpATTRS.isDir();
     }
 
     /**
@@ -580,30 +174,29 @@ public class JschSftp extends AbstractFtp {
     }
 
     /**
-     * Deletes a file on the SFTP server. This method is designed to be overridden by subclasses for custom file
-     * deletion logic. When overriding, ensure proper validation of file paths and handling of permissions.
+     * Closes the SFTP channel and, only when owned, its session. Borrowed sessions remain available to their owner.
+     * This method is designed to be overridden by subclasses for custom cleanup logic. When overriding, ensure the
+     * method is idempotent and all resources are properly released.
      * <p>
-     * Subclasses may override to add validation, logging, or undo/redo support.
-     *
-     * @param filePath The path of the file to delete.
-     * @return {@code true} if the file was deleted successfully.
-     * @throws InternalException if an SFTP error occurs during file deletion.
+     * Subclasses should call {@code super.close()} to ensure proper cleanup of inherited resources.
      */
     @Override
-    public boolean delFile(final String filePath) {
+    public void close() {
+        final ChannelSftp currentChannel = this.channel;
+        this.channel = null;
         try {
-            getClient().rm(filePath);
-        } catch (final SftpException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "SSH operation failed: provider={}, exception={}",
-                    "JschSftp",
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
+            if (currentChannel != null) {
+                currentChannel.disconnect();
+            }
+        } finally {
+            if (this.closeSessionOnClose) {
+                final Session currentSession = this.session;
+                this.session = null;
+                if (currentSession != null) {
+                    currentSession.disconnect();
+                }
+            }
         }
-        return true;
     }
 
     /**
@@ -671,31 +264,305 @@ public class JschSftp extends AbstractFtp {
     }
 
     /**
-     * Recursively uploads a local file or folder to a remote path, overwriting existing files.
+     * Deletes a file on the SFTP server. This method is designed to be overridden by subclasses for custom file
+     * deletion logic. When overriding, ensure proper validation of file paths and handling of permissions.
+     * <p>
+     * Subclasses may override to add validation, logging, or undo/redo support.
      *
-     * @param remotePath The remote path.
-     * @param file       The local file or folder to upload.
+     * @param filePath The path of the file to delete.
+     * @return {@code true} if the file was deleted successfully.
+     * @throws InternalException if an SFTP error occurs during file deletion.
      */
-    public void upload(final String remotePath, final File file) {
-        if (!FileKit.exists(file)) {
-            return;
+    @Override
+    public boolean delFile(final String filePath) {
+        try {
+            getClient().rm(filePath);
+        } catch (final SftpException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "SSH operation failed: provider={}, exception={}",
+                    "JschSftp",
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
         }
-        if (file.isDirectory()) {
-            final File[] files = file.listFiles();
-            if (files == null) {
-                return;
+        return true;
+    }
+
+    /**
+     * Downloads a file from the SFTP server. This method is designed to be overridden by subclasses for custom download
+     * logic.
+     * <p>
+     * Subclasses may override to add progress monitoring or resumption support.
+     *
+     * @param remotePath The path of the remote file to download.
+     * @param destFile   The local file to save the downloaded content to.
+     */
+    @Override
+    public void download(final String remotePath, final File destFile) {
+        get(remotePath, FileKit.getAbsolutePath(destFile));
+    }
+
+    /**
+     * Reads metadata for a remote file or directory. JSch-specific attributes are converted to {@link FtpEntry} so
+     * callers do not need to depend on JSch types.
+     *
+     * @param path The remote path to inspect.
+     * @return The neutral remote entry metadata.
+     * @throws InternalException if an SFTP error occurs.
+     */
+    @Override
+    public FtpEntry entry(final String path) {
+        try {
+            final SftpATTRS attributes = getClient().stat(path);
+            return FtpEntry.of(path).setName(FileName.getName(path)).setSize(attributes.getSize())
+                    .setUid(attributes.getUId()).setGid(attributes.getGId()).setPermissions(attributes.getPermissions())
+                    .setPermissionsText(attributes.getPermissionsString()).setAccessTime(attributes.getATime())
+                    .setModifiedTime(attributes.getMTime()).setDirectory(attributes.isDir())
+                    .setRegularFile(attributes.isReg()).setLink(attributes.isLink());
+        } catch (final SftpException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "SSH operation failed: provider={}, exception={}",
+                    "JschSftp",
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Gets an input stream for reading a remote file. This method is designed to be overridden by subclasses for custom
+     * stream handling. When overriding, ensure proper stream management and resource cleanup.
+     * <p>
+     * Subclasses may override to add buffering, progress monitoring, or enhanced error handling.
+     *
+     * @param path The path of the remote file to read.
+     * @return An input stream for reading the remote file.
+     * @throws InternalException if an SFTP error occurs.
+     */
+    @Override
+    public InputStream getFileStream(final String path) {
+        try {
+            return getClient().get(path);
+        } catch (final SftpException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "SSH operation failed: provider={}, exception={}",
+                    "JschSftp",
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Checks if the specified path is a directory. This method is designed to be overridden by subclasses for custom
+     * directory checking.
+     * <p>
+     * Subclasses may override to add caching or custom validation.
+     *
+     * @param dir The path to check.
+     * @return {@code true} if the path is a directory, {@code false} otherwise.
+     * @throws InternalException if an SFTP error occurs (except for "No such file" errors).
+     */
+    @Override
+    public boolean isDir(final String dir) {
+        final SftpATTRS sftpATTRS;
+        try {
+            sftpATTRS = getClient().stat(dir);
+        } catch (final SftpException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "SSH operation failed: provider={}, exception={}",
+                    "JschSftp",
+                    e.getClass().getSimpleName());
+            final String msg = e.getMessage();
+            if (StringKit.containsAnyIgnoreCase(msg, "No such file", "does not exist")) {
+                return false;
             }
-            for (final File fileItem : files) {
-                if (fileItem.isDirectory()) {
-                    final String mkdir = FileKit.normalize(remotePath + Symbol.SLASH + fileItem.getName());
-                    this.upload(mkdir, fileItem);
-                } else {
-                    this.uploadFile(remotePath, fileItem);
+            throw new InternalException(e);
+        }
+        return sftpATTRS.isDir();
+    }
+
+    /**
+     * Lists all files and directories in a given path, without recursion. This method is designed to be overridden by
+     * subclasses for custom listing logic. When overriding, ensure proper filtering of "." and ".." entries.
+     * <p>
+     * Subclasses may override to add custom filtering, sorting, or enhanced error handling.
+     *
+     * @param path The path to list files and directories from.
+     * @return A list of file and directory names.
+     */
+    @Override
+    public List<String> ls(final String path) {
+        return ls(path, null);
+    }
+
+    /**
+     * Creates a directory on the SFTP server. This method is designed to be overridden by subclasses for custom
+     * directory creation logic. When overriding, ensure proper path validation and handling of existing directories.
+     * <p>
+     * Subclasses may override to add recursive creation, permission setting, or enhanced error handling.
+     *
+     * @param dir The directory path to create.
+     * @return {@code true} if the directory was created successfully or already exists.
+     * @throws InternalException if an SFTP error occurs during directory creation.
+     */
+    @Override
+    public boolean mkdir(final String dir) {
+        if (isDir(dir)) {
+            return true;
+        }
+        try {
+            getClient().mkdir(dir);
+            return true;
+        } catch (final SftpException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "SSH operation failed: provider={}, exception={}",
+                    "JschSftp",
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Returns the current working directory on the SFTP server. This method is designed to be overridden by subclasses
+     * for custom directory handling. When overriding, ensure proper exception handling and path normalization.
+     * <p>
+     * Subclasses may override to add caching, custom path resolution, or enhanced error handling.
+     *
+     * @return The current working directory path
+     * @throws InternalException if an SFTP error occurs
+     */
+    @Override
+    public String pwd() {
+        try {
+            return getClient().pwd();
+        } catch (final SftpException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "SSH operation failed: provider={}, exception={}",
+                    "JschSftp",
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Reconnects to the SFTP server if the connection has timed out. This method is designed to be overridden by
+     * subclasses for custom reconnection logic. When overriding, ensure proper exception handling and connection state
+     * validation.
+     * <p>
+     * to change to the root directory. If that fails, it closes and reinitializes the connection. Subclasses should
+     * call {@code super.reconnectIfTimeout()} or implement equivalent reconnection logic.
+     *
+     * @return this {@code JschSftp} instance for method chaining
+     */
+    @Override
+    public JschSftp reconnectIfTimeout() {
+        if (this.session == null && StringKit.isBlank(this.ftpConfig.getConnector().getHost())) {
+            throw new InternalException("Host is blank!");
+        }
+        try {
+            this.cd(Symbol.SLASH);
+        } catch (final InternalException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "SSH operation failed: provider={}, exception={}",
+                    "JschSftp",
+                    e.getClass().getSimpleName());
+            close();
+            init();
+        }
+        return this;
+    }
+
+    /**
+     * Recursively downloads a folder from the SFTP server. This method is designed to be overridden by subclasses for
+     * custom recursive download logic.
+     * <p>
+     * comparing timestamps to avoid re-downloading unchanged files. Subclasses may override to add filtering or
+     * parallel download.
+     *
+     * @param remotePath The remote directory path to download.
+     * @param targetDir  The local directory to save files to.
+     */
+    @Override
+    public void recursiveDownloadFolder(final String remotePath, final File targetDir) {
+        String fileName;
+        String srcFile;
+        File destFile;
+        for (final LsEntry item : lsEntries(remotePath)) {
+            fileName = item.getFilename();
+            srcFile = StringKit.format("{}/{}", remotePath, fileName);
+            destFile = FileKit.file(targetDir, fileName);
+
+            if (!item.getAttrs().isDir()) {
+                if (!FileKit.exists(destFile) || (item.getAttrs().getMTime() > (destFile.lastModified() / 1000))) {
+                    download(srcFile, destFile);
                 }
+            } else {
+                FileKit.mkdir(destFile);
+                recursiveDownloadFolder(srcFile, destFile);
             }
-        } else {
-            this.uploadFile(remotePath, file);
         }
+    }
+
+    /**
+     * Renames a file or directory on the SFTP server. This method is designed to be overridden by subclasses for custom
+     * rename logic. When overriding, ensure proper validation of paths and handling of atomic operations.
+     * <p>
+     * Subclasses may override to add validation, logging, or transaction support.
+     *
+     * @param oldPath The current path of the file or directory.
+     * @param newPath The new path for the file or directory.
+     * @return {@code true} if the rename operation was successful.
+     * @throws InternalException if an SFTP error occurs during the rename operation.
+     */
+    @Override
+    public boolean rename(final String oldPath, final String newPath) {
+        try {
+            getClient().rename(oldPath, newPath);
+        } catch (final SftpException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "SSH operation failed: provider={}, exception={}",
+                    "JschSftp",
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+        return true;
+    }
+
+    /**
+     * Returns a string representation of this SFTP client. This method is designed to be overridden by subclasses for
+     * custom string representation.
+     * <p>
+     * Subclasses may override to add additional connection details.
+     *
+     * @return A string representation of this SFTP client.
+     */
+    @Override
+    public String toString() {
+        final Connector connector = this.ftpConfig.getConnector();
+        return "JschSftp{" + "host='" + connector.getHost() + Symbol.C_SINGLE_QUOTE + ", port=" + connector.getPort()
+                + ", user='" + connector.getUser() + Symbol.C_SINGLE_QUOTE + Symbol.C_BRACE_RIGHT;
     }
 
     /**
@@ -720,16 +587,269 @@ public class JschSftp extends AbstractFtp {
     }
 
     /**
-     * Uploads a file from an InputStream to the specified remote directory.
+     * Creates a client that borrows a caller-managed session. Closing the client only disconnects its channel; the
+     * session remains available for other clients and may be reused when this wrapper is initialized again.
      *
-     * @param destPath   The destination path on the server.
-     * @param fileName   The filename.
-     * @param fileStream The file input stream.
+     * @param session caller-managed session
+     * @param charset filename character set
+     * @param timeOut connection timeout in milliseconds
+     * @return a client that does not own the session
+     */
+    public static JschSftp borrowed(final Session session, final Charset charset, final long timeOut) {
+        return new JschSftp(session, charset, timeOut, false);
+    }
+
+    /**
+     * Downloads a file to an {@link OutputStream}.
+     *
+     * @param src The source file path on the remote server.
+     * @param out The target output stream.
+     */
+    public void download(final String src, final OutputStream out) {
+        get(src, out);
+    }
+
+    /**
+     * Retrieves a remote file and saves it to a local path.
+     *
+     * @param src  The remote file path.
+     * @param dest The target file path.
+     * @return This {@code JschSftp} instance.
      * @throws InternalException if an SftpException occurs.
      */
-    public void uploadFile(String destPath, final String fileName, final InputStream fileStream) {
-        destPath = StringKit.addSuffixIfNot(destPath, Symbol.SLASH) + StringKit.removePrefix(fileName, Symbol.SLASH);
-        put(fileStream, destPath, null, Mode.OVERWRITE);
+    public JschSftp get(final String src, final String dest) {
+        try {
+            getClient().get(src, dest);
+        } catch (final SftpException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "SSH operation failed: provider={}, exception={}",
+                    "JschSftp",
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+        return this;
+    }
+
+    /**
+     * Retrieves a remote file and writes it to an output stream.
+     *
+     * @param src The remote file path.
+     * @param out The target output stream.
+     * @return This {@code JschSftp} instance.
+     * @throws InternalException if an SftpException occurs.
+     */
+    public JschSftp get(final String src, final OutputStream out) {
+        try {
+            getClient().get(src, out);
+        } catch (final SftpException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "SSH operation failed: provider={}, exception={}",
+                    "JschSftp",
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+        return this;
+    }
+
+    /**
+     * Retrieves the underlying SFTP channel client.
+     *
+     * @return The {@link ChannelSftp} client.
+     * @throws InternalException if an error occurs during initialization or connection.
+     */
+    public ChannelSftp getClient() {
+        if (this.channel == null || !this.channel.isConnected()) {
+            init();
+        }
+        return this.channel;
+    }
+
+    /**
+     * Retrieves the HOME directory on the SFTP server.
+     *
+     * @return The HOME directory path.
+     * @throws InternalException if an SftpException occurs.
+     */
+    public String home() {
+        try {
+            return getClient().getHome();
+        } catch (final SftpException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "SSH operation failed: provider={}, exception={}",
+                    "JschSftp",
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Initializes the SFTP connection. If the session or channel is not yet established, it will be created and
+     * connected. The filename encoding will be set based on the FTP configuration.
+     *
+     * @throws InternalException if a JSch exception occurs during initialization.
+     */
+    public void init() {
+        try {
+            if (null == this.channel) {
+                if (null == this.session) {
+                    this.session = createSession();
+                }
+                if (!session.isConnected()) {
+                    session.connect((int) Math.max(this.ftpConfig.getConnector().getTimeout(), 0));
+                }
+                this.channel = (ChannelSftp) this.session.openChannel(ChannelType.SFTP.getValue());
+            } else if (this.session == null) {
+                this.session = this.channel.getSession();
+            }
+            if (!channel.isConnected()) {
+                channel.connect((int) Math.max(this.ftpConfig.getConnector().getTimeout(), 0));
+            }
+            channel.setFilenameEncoding(this.ftpConfig.getCharset());
+        } catch (final JSchException | RuntimeException e) {
+            try {
+                close();
+            } catch (final RuntimeException cleanupFailure) {
+                e.addSuppressed(cleanupFailure);
+            }
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "SSH operation failed: provider={}, exception={}",
+                    "JschSftp",
+                    e.getClass().getSimpleName());
+            if (e instanceof RuntimeException) {
+                throw (RuntimeException) e;
+            }
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Lists all files or directories in a given path, without recursion, applying a filter. This method automatically
+     * filters out "." and ".." directories.
+     *
+     * @param path      The path to list files or directories from.
+     * @param predicate A file or directory filter. {@link PredicateX#test(Object)} returning {@code true} keeps the
+     *                  entry.
+     * @return A list of directory or file names.
+     * @throws InternalException if an SftpException occurs other than "No such file".
+     */
+    public List<String> ls(final String path, final PredicateX<LsEntry> predicate) {
+        final List<LsEntry> entries = lsEntries(path, predicate);
+        if (CollKit.isEmpty(entries)) {
+            return ListKit.empty();
+        }
+        return CollKit.map(entries, LsEntry::getFilename);
+    }
+
+    /**
+     * Lists all directories in a given path, without recursion.
+     *
+     * @param path The path to list directories from.
+     * @return A list of directory names.
+     */
+    public List<String> lsDirs(final String path) {
+        return ls(path, t -> t.getAttrs().isDir());
+    }
+
+    /**
+     * Lists all files or directories in a given path, generating a list of {@link LsEntry} objects, without recursion.
+     * This method automatically filters out "." and ".." directories.
+     *
+     * @param path The path to list files or directories from.
+     * @return A list of {@link LsEntry} objects.
+     */
+    public List<LsEntry> lsEntries(final String path) {
+        return lsEntries(path, null);
+    }
+
+    /**
+     * Lists all files or directories in a given path, generating a list of {@link LsEntry} objects, without recursion,
+     * applying a filter. This method automatically filters out "." and ".." directories.
+     *
+     * @param path      The path to list files or directories from.
+     * @param predicate A file or directory filter. {@link PredicateX#test(Object)} returning {@code true} keeps the
+     *                  entry.
+     * @return A list of {@link LsEntry} objects.
+     * @throws InternalException if an SftpException occurs other than "No such file".
+     */
+    public List<LsEntry> lsEntries(final String path, final PredicateX<LsEntry> predicate) {
+        final List<LsEntry> entryList = new ArrayList<>();
+        try {
+            getClient().ls(path, entry -> {
+                final String fileName = entry.getFilename();
+                if (!StringKit.equals(Symbol.DOT, fileName) && !StringKit.equals(Symbol.DOUBLE_DOT, fileName)) {
+                    if (null == predicate || predicate.test(entry)) {
+                        entryList.add(entry);
+                    }
+                }
+                return LsEntrySelector.CONTINUE;
+            });
+        } catch (final SftpException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "SSH operation failed: provider={}, exception={}",
+                    "JschSftp",
+                    e.getClass().getSimpleName());
+            if (!StringKit.startWithIgnoreCase(e.getMessage(), "No such file")) {
+                throw new InternalException(e);
+            }
+        }
+        return entryList;
+    }
+
+    /**
+     * Lists all files in a given path, without recursion.
+     *
+     * @param path The path to list files from.
+     * @return A list of file names.
+     */
+    public List<String> lsFiles(final String path) {
+        return ls(path, t -> !t.getAttrs().isDir());
+    }
+
+    /**
+     * Creates a {@code JschSftp} instance with the specified SSH connection details.
+     *
+     * @param sshHost The remote host address.
+     * @param sshPort The remote host port.
+     * @param sshUser The username for authentication.
+     * @param sshPass The password for authentication.
+     * @return A new {@code JschSftp} instance.
+     */
+    public static JschSftp of(final String sshHost, final int sshPort, final String sshUser, final String sshPass) {
+        return of(sshHost, sshPort, sshUser, sshPass, DEFAULT_CHARSET);
+    }
+
+    /**
+     * Creates a {@code JschSftp} instance with the specified SSH connection details and character set.
+     *
+     * @param sshHost The remote host address.
+     * @param sshPort The remote host port.
+     * @param sshUser The username for authentication.
+     * @param sshPass The password for authentication.
+     * @param charset The character set for file names.
+     * @return A new {@code JschSftp} instance.
+     */
+    public static JschSftp of(
+            final String sshHost,
+            final int sshPort,
+            final String sshUser,
+            final String sshPass,
+            final Charset charset) {
+        return new JschSftp(new FtpConfig(Connector.of(sshHost, sshPort, sshUser, sshPass), charset));
     }
 
     /**
@@ -833,173 +953,53 @@ public class JschSftp extends AbstractFtp {
     }
 
     /**
-     * Downloads a file from the SFTP server. This method is designed to be overridden by subclasses for custom download
-     * logic.
-     * <p>
-     * Subclasses may override to add progress monitoring or resumption support.
+     * Recursively uploads a local file or folder to a remote path, overwriting existing files.
      *
-     * @param remotePath The path of the remote file to download.
-     * @param destFile   The local file to save the downloaded content to.
+     * @param remotePath The remote path.
+     * @param file       The local file or folder to upload.
      */
-    @Override
-    public void download(final String remotePath, final File destFile) {
-        get(remotePath, FileKit.getAbsolutePath(destFile));
-    }
-
-    /**
-     * Downloads a file to an {@link OutputStream}.
-     *
-     * @param src The source file path on the remote server.
-     * @param out The target output stream.
-     */
-    public void download(final String src, final OutputStream out) {
-        get(src, out);
-    }
-
-    /**
-     * Recursively downloads a folder from the SFTP server. This method is designed to be overridden by subclasses for
-     * custom recursive download logic.
-     * <p>
-     * comparing timestamps to avoid re-downloading unchanged files. Subclasses may override to add filtering or
-     * parallel download.
-     *
-     * @param remotePath The remote directory path to download.
-     * @param targetDir  The local directory to save files to.
-     */
-    @Override
-    public void recursiveDownloadFolder(final String remotePath, final File targetDir) {
-        String fileName;
-        String srcFile;
-        File destFile;
-        for (final LsEntry item : lsEntries(remotePath)) {
-            fileName = item.getFilename();
-            srcFile = StringKit.format("{}/{}", remotePath, fileName);
-            destFile = FileKit.file(targetDir, fileName);
-
-            if (!item.getAttrs().isDir()) {
-                if (!FileKit.exists(destFile) || (item.getAttrs().getMTime() > (destFile.lastModified() / 1000))) {
-                    download(srcFile, destFile);
-                }
-            } else {
-                FileKit.mkdir(destFile);
-                recursiveDownloadFolder(srcFile, destFile);
+    public void upload(final String remotePath, final File file) {
+        if (!FileKit.exists(file)) {
+            return;
+        }
+        if (file.isDirectory()) {
+            final File[] files = file.listFiles();
+            if (files == null) {
+                return;
             }
-        }
-    }
-
-    /**
-     * Retrieves a remote file and saves it to a local path.
-     *
-     * @param src  The remote file path.
-     * @param dest The target file path.
-     * @return This {@code JschSftp} instance.
-     * @throws InternalException if an SftpException occurs.
-     */
-    public JschSftp get(final String src, final String dest) {
-        try {
-            getClient().get(src, dest);
-        } catch (final SftpException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "SSH operation failed: provider={}, exception={}",
-                    "JschSftp",
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-        return this;
-    }
-
-    /**
-     * Retrieves a remote file and writes it to an output stream.
-     *
-     * @param src The remote file path.
-     * @param out The target output stream.
-     * @return This {@code JschSftp} instance.
-     * @throws InternalException if an SftpException occurs.
-     */
-    public JschSftp get(final String src, final OutputStream out) {
-        try {
-            getClient().get(src, out);
-        } catch (final SftpException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "SSH operation failed: provider={}, exception={}",
-                    "JschSftp",
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-        return this;
-    }
-
-    /**
-     * Gets an input stream for reading a remote file. This method is designed to be overridden by subclasses for custom
-     * stream handling. When overriding, ensure proper stream management and resource cleanup.
-     * <p>
-     * Subclasses may override to add buffering, progress monitoring, or enhanced error handling.
-     *
-     * @param path The path of the remote file to read.
-     * @return An input stream for reading the remote file.
-     * @throws InternalException if an SFTP error occurs.
-     */
-    @Override
-    public InputStream getFileStream(final String path) {
-        try {
-            return getClient().get(path);
-        } catch (final SftpException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "SSH operation failed: provider={}, exception={}",
-                    "JschSftp",
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Closes the SFTP channel and, only when owned, its session. Borrowed sessions remain available to their owner.
-     * This method is designed to be overridden by subclasses for custom cleanup logic. When overriding, ensure the
-     * method is idempotent and all resources are properly released.
-     * <p>
-     * Subclasses should call {@code super.close()} to ensure proper cleanup of inherited resources.
-     */
-    @Override
-    public void close() {
-        final ChannelSftp currentChannel = this.channel;
-        this.channel = null;
-        try {
-            if (currentChannel != null) {
-                currentChannel.disconnect();
-            }
-        } finally {
-            if (this.closeSessionOnClose) {
-                final Session currentSession = this.session;
-                this.session = null;
-                if (currentSession != null) {
-                    currentSession.disconnect();
+            for (final File fileItem : files) {
+                if (fileItem.isDirectory()) {
+                    final String mkdir = FileKit.normalize(remotePath + Symbol.SLASH + fileItem.getName());
+                    this.upload(mkdir, fileItem);
+                } else {
+                    this.uploadFile(remotePath, fileItem);
                 }
             }
+        } else {
+            this.uploadFile(remotePath, file);
         }
     }
 
     /**
-     * Returns a string representation of this SFTP client. This method is designed to be overridden by subclasses for
-     * custom string representation.
-     * <p>
-     * Subclasses may override to add additional connection details.
+     * Uploads a file from an InputStream to the specified remote directory.
      *
-     * @return A string representation of this SFTP client.
+     * @param destPath   The destination path on the server.
+     * @param fileName   The filename.
+     * @param fileStream The file input stream.
+     * @throws InternalException if an SftpException occurs.
      */
-    @Override
-    public String toString() {
-        final Connector connector = this.ftpConfig.getConnector();
-        return "JschSftp{" + "host='" + connector.getHost() + Symbol.C_SINGLE_QUOTE + ", port=" + connector.getPort()
-                + ", user='" + connector.getUser() + Symbol.C_SINGLE_QUOTE + Symbol.C_BRACE_RIGHT;
+    public void uploadFile(String destPath, final String fileName, final InputStream fileStream) {
+        destPath = StringKit.addSuffixIfNot(destPath, Symbol.SLASH) + StringKit.removePrefix(fileName, Symbol.SLASH);
+        put(fileStream, destPath, null, Mode.OVERWRITE);
+    }
+
+    /**
+     * Creates a dedicated, initially disconnected session for configuration-based clients.
+     *
+     * @return a new session owned by this wrapper
+     */
+    protected Session createSession() {
+        return JschKit.openSession(this.ftpConfig.getConnector());
     }
 
     /**

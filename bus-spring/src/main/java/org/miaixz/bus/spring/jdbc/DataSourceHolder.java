@@ -69,16 +69,20 @@ public class DataSourceHolder {
     }
 
     /**
-     * Selects an explicit JDBC routing key.
-     *
-     * @param key routing key; {@code null} removes the explicit selection
+     * Removes the explicit JDBC routing key from the current thread.
      */
-    public void setKey(String key) {
-        if (key == null) {
-            remove();
-        } else {
-            this.currentKey.set(key);
-        }
+    public void remove() {
+        this.currentKey.remove();
+    }
+
+    /**
+     * Opens a lexical routing scope that restores the exact previous thread state when closed.
+     *
+     * @param key explicit key for this scope
+     * @return scope that restores the exact parent state
+     */
+    public Scope scope(String key) {
+        return new Scope(key);
     }
 
     /**
@@ -95,20 +99,16 @@ public class DataSourceHolder {
     }
 
     /**
-     * Removes the explicit JDBC routing key from the current thread.
-     */
-    public void remove() {
-        this.currentKey.remove();
-    }
-
-    /**
-     * Opens a lexical routing scope that restores the exact previous thread state when closed.
+     * Selects an explicit JDBC routing key.
      *
-     * @param key explicit key for this scope
-     * @return scope that restores the exact parent state
+     * @param key routing key; {@code null} removes the explicit selection
      */
-    public Scope scope(String key) {
-        return new Scope(key);
+    public void setKey(String key) {
+        if (key == null) {
+            remove();
+        } else {
+            this.currentKey.set(key);
+        }
     }
 
     /**

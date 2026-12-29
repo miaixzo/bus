@@ -113,46 +113,6 @@ public class McpAssets extends Assets {
     }
 
     /**
-     * Returns the public tool name exposed by the MCP entry.
-     *
-     * @return tool name
-     */
-    public String toolName() {
-        return meta().getToolName();
-    }
-
-    /**
-     * Stores the public tool name into MCP metadata.
-     *
-     * @param toolName tool name
-     */
-    public void toolName(String toolName) {
-        Meta meta = meta();
-        meta.setToolName(toolName);
-        meta(meta);
-    }
-
-    /**
-     * Returns the transport protocol used to reach the MCP server.
-     *
-     * @return transport name
-     */
-    public String transport() {
-        return meta().getTransport();
-    }
-
-    /**
-     * Stores the transport protocol into MCP metadata.
-     *
-     * @param transport transport name
-     */
-    public void transport(String transport) {
-        Meta meta = meta();
-        meta.setTransport(transport);
-        meta(meta);
-    }
-
-    /**
      * Returns the input or capability schema advertised by the MCP entry.
      *
      * @return schema payload
@@ -189,6 +149,46 @@ public class McpAssets extends Assets {
     public void tags(List<String> tags) {
         Meta meta = meta();
         meta.setTags(tags == null ? null : new ArrayList<>(tags));
+        meta(meta);
+    }
+
+    /**
+     * Returns the public tool name exposed by the MCP entry.
+     *
+     * @return tool name
+     */
+    public String toolName() {
+        return meta().getToolName();
+    }
+
+    /**
+     * Stores the public tool name into MCP metadata.
+     *
+     * @param toolName tool name
+     */
+    public void toolName(String toolName) {
+        Meta meta = meta();
+        meta.setToolName(toolName);
+        meta(meta);
+    }
+
+    /**
+     * Returns the transport protocol used to reach the MCP server.
+     *
+     * @return transport name
+     */
+    public String transport() {
+        return meta().getTransport();
+    }
+
+    /**
+     * Stores the transport protocol into MCP metadata.
+     *
+     * @param transport transport name
+     */
+    public void transport(String transport) {
+        Meta meta = meta();
+        meta.setTransport(transport);
         meta(meta);
     }
 

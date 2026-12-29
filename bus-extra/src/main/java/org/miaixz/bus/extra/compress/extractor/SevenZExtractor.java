@@ -114,6 +114,17 @@ public class SevenZExtractor implements Extractor, RandomAccess {
     }
 
     /**
+     * Closes this extractor and releases any system resources.
+     * <p>
+     * This implementation closes the underlying SevenZFile quietly.
+     * </p>
+     */
+    @Override
+    public void close() {
+        IoKit.closeQuietly(this.sevenZFile);
+    }
+
+    /**
      * Extracts (decompresses) archive entries to the specified directory.
      * <p>
      * This implementation extracts all entries matching the predicate to the target directory and closes the archive
@@ -198,17 +209,6 @@ public class SevenZExtractor implements Extractor, RandomAccess {
                 FileKit.touch(outItemFile);
             }
         }
-    }
-
-    /**
-     * Closes this extractor and releases any system resources.
-     * <p>
-     * This implementation closes the underlying SevenZFile quietly.
-     * </p>
-     */
-    @Override
-    public void close() {
-        IoKit.closeQuietly(this.sevenZFile);
     }
 
 }

@@ -133,222 +133,6 @@ public class CodingSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Splits and validates one exact non-empty platform scope sequence.
-     *
-     * @param value     encoded scope value
-     * @param separator literal delimiter
-     * @return immutable ordered scope list
-     */
-    private static List<String> separated(final String value, final String separator) {
-        final String[] parts = Assert.notBlank(value, "CODING scope value must not be blank").split(separator, -1);
-        final List<String> values = new ArrayList<>(parts.length);
-        for (String part : parts) {
-            if (part.isBlank() || values.contains(part)) {
-                throw new ValidateException("CODING scope sequence is invalid");
-            }
-            values.add(part);
-        }
-        return List.copyOf(values);
-    }
-
-    /**
-     * Reads one required non-blank JSON string.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return non-blank string value
-     */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
-            throw new ValidateException("CODING response requires a non-blank string field");
-        }
-        return string.value();
-    }
-
-    /**
-     * Reads one exact integral JSON number.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return exact long value
-     */
-    private static long exactLong(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.NumberValue number)) {
-            throw new ValidateException("CODING response requires an integral number field");
-        }
-        try {
-            return number.value().longValueExact();
-        } catch (ArithmeticException cause) {
-            throw new ValidateException("CODING response number must be an exact long", cause);
-        }
-    }
-
-    /**
-     * Tests whether an object has exactly the private CODING token success shape.
-     *
-     * @param object decoded token object
-     * @return whether every and only success member is present
-     */
-    private static boolean tokenSuccess(final JsonValue.ObjectValue object) {
-        if (object.values().size() != 6) {
-            return false;
-        }
-        for (String member : object.values().keySet()) {
-            switch (member) {
-                case OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.REFRESH_TOKEN, OAuth2.Parameters.SCOPE, "team", OAuth2.Parameters.TOKEN_TYPE, OAuth2.Parameters.EXPIRES_IN -> {
-                    // Registered success member.
-                }
-                default -> {
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Tests whether an object has exactly the private CODING token error shape.
-     *
-     * @param object decoded token object
-     * @return whether every and only error member is present
-     */
-    private static boolean tokenError(final JsonValue.ObjectValue object) {
-        if (object.values().size() != 3) {
-            return false;
-        }
-        for (String member : object.values().keySet()) {
-            switch (member) {
-                case "code", "msg", "data" -> {
-                    // Registered error member.
-                }
-                default -> {
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Tests one member against CODING's private current-user vocabulary.
-     *
-     * @param member current-user member name
-     * @return whether the profile decoder recognizes the member
-     */
-    private static boolean userMember(final String member) {
-        return switch (member) {
-            case "Id", "Status", "Email", "GlobalKey", "Avatar", "Gravatar", "Name", "NamePinYin", "Phone", "PhoneValidation", "EmailValidation", "PhoneRegionCode", "Region", "TeamId", "WeComId" -> true;
-            default -> false;
-        };
-    }
-
-    /**
-     * Parses CODING's documented positive decimal string lifetime.
-     *
-     * @param object decoded token response
-     * @param name   exact member name
-     * @return positive lifetime in seconds
-     */
-    private static long positiveDecimalString(final JsonValue.ObjectValue object, final String name) {
-        final String value = requiredString(object, name);
-        if (!value.chars().allMatch(Character::isDigit)) {
-            throw new ValidateException("CODING token lifetime must contain decimal digits only");
-        }
-        try {
-            final long parsed = Long.parseLong(value);
-            if (parsed <= 0L) {
-                throw new ValidateException("CODING token lifetime must be positive");
-            }
-            return parsed;
-        } catch (NumberFormatException cause) {
-            throw new ValidateException("CODING token lifetime exceeds the supported range", cause);
-        }
-    }
-
-    /**
-     * Creates an already completed asynchronous outcome.
-     *
-     * @param outcome completed outcome value
-     * @param <T>     successful value type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe expected rejection without platform-sensitive details.
-     *
-     * @param description non-sensitive rejection description
-     * @param <T>         expected successful value type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
-    }
-
-    /**
-     * Creates a safe platform rejection retaining only CODING's numeric error code.
-     *
-     * @param code        documented nonzero platform error code
-     * @param description non-sensitive rejection description
-     * @param <T>         expected successful value type
-     * @return rejected outcome with bounded safe details
-     */
-    private static <T> Outcome<T> rejected(final long code, final String description) {
-        return Outcome.rejected(
-                new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(
-                        Map.of("code", new JsonValue.NumberValue(BigDecimal.valueOf(code))))));
-    }
-
-    /**
-     * Creates a safe operational failure.
-     *
-     * @param description non-sensitive failure description
-     * @param <T>         expected successful value type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final String description) {
-        return Outcome.failed(new Outcome.Failure(ErrorCode._502, description, emptyObject()));
-    }
-
-    /**
-     * Creates an immutable empty JSON details object.
-     *
-     * @return empty JSON object
-     */
-    private static JsonValue.ObjectValue emptyObject() {
-        return new JsonValue.ObjectValue(Map.of());
-    }
-
-    /**
-     * Accepts one callback value only once.
-     *
-     * @param current previously decoded value or {@code null}
-     * @param value   next non-blank value
-     * @return next value
-     * @throws ValidateException if the callback member is duplicated
-     */
-    private static String unique(final String current, final String value) {
-        if (current != null) {
-            throw new ValidateException("CODING callback parameter names must be unique");
-        }
-        return value;
-    }
-
-    /**
-     * Returns the exact Source-authentication-only capability manifest.
-     *
-     * @return immutable CODING capability manifest
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
      * Routes the two CODING Source authentication operations.
      *
      * @param capability exact runtime-selected capability
@@ -387,130 +171,104 @@ public class CodingSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Builds CODING's exact ordered authorization query using generated one-time state.
+     * Returns the exact Source-authentication-only capability manifest.
      *
-     * @param initiation generated browser correlation
-     * @param context    immutable invocation context retained by the uniform operation signature
-     * @param timeout    shared end-to-end timeout
-     * @return prepared CODING authorization redirect
+     * @return immutable CODING capability manifest
      */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
-            final Timeout timeout) {
-        Assert.notNull(context, "CODING authorization context must not be null");
-        if (timeout.expired() || initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
-            return completed(failed("CODING authorization security material violates the frozen manifest"));
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
+    }
+
+    /**
+     * Validates and indexes CODING's exact registered GET callback.
+     *
+     * @param callback raw inbound callback
+     * @return typed private callback value
+     */
+    private CallbackWire callback(final Callback.Inbound callback) {
+        Assert.notNull(callback, "CODING callback must not be null");
+        if (callback.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(callback.requestUri())) {
+            throw new ValidateException("CODING callback transport or target is invalid");
         }
-        final List<NameValue> parameters = List.of(
-                new NameValue(OAuth2.Parameters.CLIENT_ID, options.clientId()),
-                new NameValue(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull()),
-                new NameValue(OAuth2.Parameters.RESPONSE_TYPE, ResponseType.CODE.value()),
-                new NameValue(OAuth2.Parameters.STATE, initiation.state()),
-                new NameValue(OAuth2.Parameters.SCOPE, String.join(Symbol.COMMA, requestedScopes())));
-        final String endpoint = variant.targets().resolve(options).authorization().getOrNull().url().toString();
-        final String redirect = endpoint + Symbol.C_QUESTION_MARK + queryCodec.encode(parameters);
-        return completed(Outcome.succeeded(new RedirectManager.Prepared(redirect, initiation.state())));
+        String code = null;
+        String state = null;
+        String team = null;
+        String scope = null;
+        String error = null;
+        for (Callback.Parameter parameter : callback.parameters()) {
+            final String value = Assert.notBlank(parameter.value(), "CODING callback value must not be blank");
+            switch (parameter.name()) {
+                case OAuth2.Parameters.CODE -> code = unique(code, value);
+                case OAuth2.Parameters.STATE -> state = unique(state, value);
+                case "team" -> team = unique(team, value);
+                case OAuth2.Parameters.SCOPE -> scope = unique(scope, value);
+                case OAuth2.Parameters.ERROR -> error = unique(error, value);
+                default -> throw new ValidateException("CODING callback contains an unregistered parameter");
+            }
+        }
+        final boolean success = code != null && state != null && team != null && scope != null && error == null;
+        final boolean rejected = code == null && state != null && team == null && scope == null && error != null;
+        if (!success && !rejected) {
+            throw new ValidateException("CODING callback branch is invalid");
+        }
+        if (success && (!options.team().equals(team) || !separated(scope, Symbol.COMMA).equals(requestedScopes()))) {
+            throw new ValidateException("CODING callback team or scope binding is invalid");
+        }
+        return new CallbackWire(code, state, team, scope, error);
     }
 
     /**
-     * Extracts state after validating CODING's exact success or OAuth error callback.
+     * Creates an already completed asynchronous outcome.
      *
-     * @param callback raw inbound callback captured by the external Web project
-     * @return unique non-blank state value
+     * @param outcome completed outcome value
+     * @param <T>     successful value type
+     * @return completed stage
      */
-    private String state(final Callback.Inbound callback) {
-        return callback(callback).state();
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
     }
 
     /**
-     * Resolves the client secret and completes the private token and current-user chain.
+     * Maps CODING's exact OpenAPI envelope using only the positive integral user identifier as subject.
      *
-     * @param completion consumed browser correlation
-     * @param context    immutable invocation context
-     * @param timeout    shared end-to-end timeout
-     * @return verified CODING external identity
+     * @param response owned CODING OpenAPI response
+     * @param timeout  shared clock used for identity evidence
+     * @return verified external identity or safely classified failure
      */
-    private CompletionStage<Outcome<Identity>> identity(
-            final RedirectManager.Completion completion,
-            final Context context,
-            final Timeout timeout) {
-        final CallbackWire values;
+    private Outcome<Identity> decodeProfile(final Response response, final Timeout timeout) {
+        if (response.code() == Http.Status.TOO_MANY_REQUESTS || response.code() >= Http.Status.INTERNAL_SERVER_ERROR) {
+            return failed("CODING profile endpoint is unavailable");
+        }
+        if (response.code() >= Http.Status.BAD_REQUEST) {
+            return rejected("CODING profile endpoint rejected the access token");
+        }
         try {
-            values = callback(completion.callback());
-        } catch (RuntimeException cause) {
-            return completed(rejected("CODING authorization callback is invalid"));
-        }
-        if (values.error() != null) {
-            return completed(rejected("CODING authorization endpoint returned an OAuth error"));
-        }
-        final CompletionStage<Outcome<SecretLease>> resolution;
-        try {
-            resolution = Outcome.mapStage(
-                    () -> services.secretLoader()
-                            .load(new SecretLoader.Request(services.entry(), options.credential()), context, timeout),
-                    loaded -> services.secretParser().parse(services.entry(), options.credential(), loaded));
-        } catch (RuntimeException cause) {
-            return completed(failed("CODING client-secret resolution failed"));
-        }
-        if (resolution == null) {
-            return completed(failed("CODING client-secret loader returned no stage"));
-        }
-        return resolution
-                .handle(
-                        (outcome, cause) -> cause == null && outcome != null ? outcome
-                                : CodingSourceAdapter.<SecretLease>failed("CODING client-secret resolution failed"))
-                .thenCompose(outcome -> switch (outcome) {
-                    case Outcome.Succeeded<SecretLease> success -> token(values.code(), success.value(), timeout);
-                    case Outcome.Rejected<SecretLease> rejected -> completed(Outcome.rejected(rejected.failure()));
-                    case Outcome.Failed<SecretLease> failed -> completed(Outcome.failed(failed.failure()));
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                });
-    }
-
-    /**
-     * Sends CODING's exact authorization-code form and closes the client-secret lease.
-     *
-     * @param code    consumed authorization code
-     * @param secret  owned client-secret lease
-     * @param timeout shared end-to-end timeout
-     * @return verified identity after token and OpenAPI processing
-     */
-    private CompletionStage<Outcome<Identity>> token(
-            final String code,
-            final SecretLease secret,
-            final Timeout timeout) {
-        return CompletableFuture.supplyAsync(() -> {
-            byte[] body = null;
-            try (secret) {
-                if (timeout.expired()) {
-                    return CodingSourceAdapter.<Access>failed("CODING token request has no remaining timeout");
-                }
-                body = formCodec.encode(
-                        List.of(
-                                new NameValue(OAuth2.Parameters.CLIENT_ID, options.clientId()),
-                                new NameValue(OAuth2.Parameters.CLIENT_SECRET, new String(secret.material())),
-                                new NameValue(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value()),
-                                new NameValue(OAuth2.Parameters.CODE, code)));
-                final String endpoint = variant.targets().resolve(options).token().getOrNull().url().toString();
-                try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies()).url(endpoint)
-                        .method(Http.Method.POST).header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
-                        .body(body, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute()) {
-                    return decodeToken(response);
-                }
-            } catch (RuntimeException cause) {
-                return CodingSourceAdapter.<Access>failed("CODING token request failed");
-            } finally {
-                if (body != null) {
-                    Arrays.fill(body, (byte) 0);
+            final JsonValue.ObjectValue root = object(response, "profile");
+            if (root.values().size() != 1 || !root.values().containsKey("Response")
+                    || !(root.values().get("Response") instanceof JsonValue.ObjectValue envelope)
+                    || envelope.values().size() != 2 || !envelope.values().containsKey("RequestId")
+                    || !envelope.values().containsKey("User")) {
+                throw new ValidateException("CODING profile envelope is invalid");
+            }
+            requiredString(envelope, "RequestId");
+            if (!(envelope.values().get("User") instanceof JsonValue.ObjectValue user)) {
+                throw new ValidateException("CODING profile User members are invalid");
+            }
+            for (String member : user.values().keySet()) {
+                if (!userMember(member)) {
+                    throw new ValidateException("CODING profile User members are invalid");
                 }
             }
-        }, services.executor()).thenCompose(outcome -> switch (outcome) {
-            case Outcome.Succeeded<Access> success -> profile(success.value(), timeout);
-            case Outcome.Rejected<Access> rejected -> completed(Outcome.rejected(rejected.failure()));
-            case Outcome.Failed<Access> failed -> completed(Outcome.failed(failed.failure()));
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
+            final Profile profile = Profile.decode(user);
+            final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
+                    new Evidence.Claim("Id", new JsonValue.StringValue(profile.subject()), AUTHORITY,
+                            timeout.clock().now()));
+            return Outcome
+                    .succeeded(new Identity(sourceId, profile.subject(), profile.attributes(), List.of(evidence)));
+        } catch (RuntimeException cause) {
+            return rejected("CODING profile response is invalid");
+        }
     }
 
     /**
@@ -565,6 +323,159 @@ public class CodingSourceAdapter implements VendorAdapter {
     }
 
     /**
+     * Creates an immutable empty JSON details object.
+     *
+     * @return empty JSON object
+     */
+    private static JsonValue.ObjectValue emptyObject() {
+        return new JsonValue.ObjectValue(Map.of());
+    }
+
+    /**
+     * Reads one exact integral JSON number.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return exact long value
+     */
+    private static long exactLong(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.NumberValue number)) {
+            throw new ValidateException("CODING response requires an integral number field");
+        }
+        try {
+            return number.value().longValueExact();
+        } catch (ArithmeticException cause) {
+            throw new ValidateException("CODING response number must be an exact long", cause);
+        }
+    }
+
+    /**
+     * Creates a safe operational failure.
+     *
+     * @param description non-sensitive failure description
+     * @param <T>         expected successful value type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final String description) {
+        return Outcome.failed(new Outcome.Failure(ErrorCode._502, description, emptyObject()));
+    }
+
+    /**
+     * Resolves the client secret and completes the private token and current-user chain.
+     *
+     * @param completion consumed browser correlation
+     * @param context    immutable invocation context
+     * @param timeout    shared end-to-end timeout
+     * @return verified CODING external identity
+     */
+    private CompletionStage<Outcome<Identity>> identity(
+            final RedirectManager.Completion completion,
+            final Context context,
+            final Timeout timeout) {
+        final CallbackWire values;
+        try {
+            values = callback(completion.callback());
+        } catch (RuntimeException cause) {
+            return completed(rejected("CODING authorization callback is invalid"));
+        }
+        if (values.error() != null) {
+            return completed(rejected("CODING authorization endpoint returned an OAuth error"));
+        }
+        final CompletionStage<Outcome<SecretLease>> resolution;
+        try {
+            resolution = Outcome.mapStage(
+                    () -> services.secretLoader()
+                            .load(new SecretLoader.Request(services.entry(), options.credential()), context, timeout),
+                    loaded -> services.secretParser().parse(services.entry(), options.credential(), loaded));
+        } catch (RuntimeException cause) {
+            return completed(failed("CODING client-secret resolution failed"));
+        }
+        if (resolution == null) {
+            return completed(failed("CODING client-secret loader returned no stage"));
+        }
+        return resolution
+                .handle(
+                        (outcome, cause) -> cause == null && outcome != null ? outcome
+                                : CodingSourceAdapter.<SecretLease>failed("CODING client-secret resolution failed"))
+                .thenCompose(outcome -> switch (outcome) {
+                    case Outcome.Succeeded<SecretLease> success -> token(values.code(), success.value(), timeout);
+                    case Outcome.Rejected<SecretLease> rejected -> completed(Outcome.rejected(rejected.failure()));
+                    case Outcome.Failed<SecretLease> failed -> completed(Outcome.failed(failed.failure()));
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                });
+    }
+
+    /**
+     * Strictly decodes one bounded HTTP 200 JSON object.
+     *
+     * @param response  response whose body remains open
+     * @param operation non-sensitive operation label used in validation messages
+     * @return decoded object
+     */
+    private JsonValue.ObjectValue object(final Response response, final String operation) {
+        if (response.code() != Http.Status.OK
+                || !MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
+            throw new ValidateException("CODING " + operation + " response must use HTTP 200 application/json");
+        }
+        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("CODING JSON response root must be an object");
+        }
+        return object;
+    }
+
+    /**
+     * Parses CODING's documented positive decimal string lifetime.
+     *
+     * @param object decoded token response
+     * @param name   exact member name
+     * @return positive lifetime in seconds
+     */
+    private static long positiveDecimalString(final JsonValue.ObjectValue object, final String name) {
+        final String value = requiredString(object, name);
+        if (!value.chars().allMatch(Character::isDigit)) {
+            throw new ValidateException("CODING token lifetime must contain decimal digits only");
+        }
+        try {
+            final long parsed = Long.parseLong(value);
+            if (parsed <= 0L) {
+                throw new ValidateException("CODING token lifetime must be positive");
+            }
+            return parsed;
+        } catch (NumberFormatException cause) {
+            throw new ValidateException("CODING token lifetime exceeds the supported range", cause);
+        }
+    }
+
+    /**
+     * Builds CODING's exact ordered authorization query using generated one-time state.
+     *
+     * @param initiation generated browser correlation
+     * @param context    immutable invocation context retained by the uniform operation signature
+     * @param timeout    shared end-to-end timeout
+     * @return prepared CODING authorization redirect
+     */
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
+            final Context context,
+            final Timeout timeout) {
+        Assert.notNull(context, "CODING authorization context must not be null");
+        if (timeout.expired() || initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
+            return completed(failed("CODING authorization security material violates the frozen manifest"));
+        }
+        final List<NameValue> parameters = List.of(
+                new NameValue(OAuth2.Parameters.CLIENT_ID, options.clientId()),
+                new NameValue(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull()),
+                new NameValue(OAuth2.Parameters.RESPONSE_TYPE, ResponseType.CODE.value()),
+                new NameValue(OAuth2.Parameters.STATE, initiation.state()),
+                new NameValue(OAuth2.Parameters.SCOPE, String.join(Symbol.COMMA, requestedScopes())));
+        final String endpoint = variant.targets().resolve(options).authorization().getOrNull().url().toString();
+        final String redirect = endpoint + Symbol.C_QUESTION_MARK + queryCodec.encode(parameters);
+        return completed(Outcome.succeeded(new RedirectManager.Prepared(redirect, initiation.state())));
+    }
+
+    /**
      * Calls CODING OpenAPI with the private bearer token and exact current-user action.
      *
      * @param access  private access-token result
@@ -599,102 +510,28 @@ public class CodingSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Maps CODING's exact OpenAPI envelope using only the positive integral user identifier as subject.
+     * Creates a safe expected rejection without platform-sensitive details.
      *
-     * @param response owned CODING OpenAPI response
-     * @param timeout  shared clock used for identity evidence
-     * @return verified external identity or safely classified failure
+     * @param description non-sensitive rejection description
+     * @param <T>         expected successful value type
+     * @return rejected outcome
      */
-    private Outcome<Identity> decodeProfile(final Response response, final Timeout timeout) {
-        if (response.code() == Http.Status.TOO_MANY_REQUESTS || response.code() >= Http.Status.INTERNAL_SERVER_ERROR) {
-            return failed("CODING profile endpoint is unavailable");
-        }
-        if (response.code() >= Http.Status.BAD_REQUEST) {
-            return rejected("CODING profile endpoint rejected the access token");
-        }
-        try {
-            final JsonValue.ObjectValue root = object(response, "profile");
-            if (root.values().size() != 1 || !root.values().containsKey("Response")
-                    || !(root.values().get("Response") instanceof JsonValue.ObjectValue envelope)
-                    || envelope.values().size() != 2 || !envelope.values().containsKey("RequestId")
-                    || !envelope.values().containsKey("User")) {
-                throw new ValidateException("CODING profile envelope is invalid");
-            }
-            requiredString(envelope, "RequestId");
-            if (!(envelope.values().get("User") instanceof JsonValue.ObjectValue user)) {
-                throw new ValidateException("CODING profile User members are invalid");
-            }
-            for (String member : user.values().keySet()) {
-                if (!userMember(member)) {
-                    throw new ValidateException("CODING profile User members are invalid");
-                }
-            }
-            final Profile profile = Profile.decode(user);
-            final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
-                    new Evidence.Claim("Id", new JsonValue.StringValue(profile.subject()), AUTHORITY,
-                            timeout.clock().now()));
-            return Outcome
-                    .succeeded(new Identity(sourceId, profile.subject(), profile.attributes(), List.of(evidence)));
-        } catch (RuntimeException cause) {
-            return rejected("CODING profile response is invalid");
-        }
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
     }
 
     /**
-     * Strictly decodes one bounded HTTP 200 JSON object.
+     * Creates a safe platform rejection retaining only CODING's numeric error code.
      *
-     * @param response  response whose body remains open
-     * @param operation non-sensitive operation label used in validation messages
-     * @return decoded object
+     * @param code        documented nonzero platform error code
+     * @param description non-sensitive rejection description
+     * @param <T>         expected successful value type
+     * @return rejected outcome with bounded safe details
      */
-    private JsonValue.ObjectValue object(final Response response, final String operation) {
-        if (response.code() != Http.Status.OK
-                || !MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
-            throw new ValidateException("CODING " + operation + " response must use HTTP 200 application/json");
-        }
-        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("CODING JSON response root must be an object");
-        }
-        return object;
-    }
-
-    /**
-     * Validates and indexes CODING's exact registered GET callback.
-     *
-     * @param callback raw inbound callback
-     * @return typed private callback value
-     */
-    private CallbackWire callback(final Callback.Inbound callback) {
-        Assert.notNull(callback, "CODING callback must not be null");
-        if (callback.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(callback.requestUri())) {
-            throw new ValidateException("CODING callback transport or target is invalid");
-        }
-        String code = null;
-        String state = null;
-        String team = null;
-        String scope = null;
-        String error = null;
-        for (Callback.Parameter parameter : callback.parameters()) {
-            final String value = Assert.notBlank(parameter.value(), "CODING callback value must not be blank");
-            switch (parameter.name()) {
-                case OAuth2.Parameters.CODE -> code = unique(code, value);
-                case OAuth2.Parameters.STATE -> state = unique(state, value);
-                case "team" -> team = unique(team, value);
-                case OAuth2.Parameters.SCOPE -> scope = unique(scope, value);
-                case OAuth2.Parameters.ERROR -> error = unique(error, value);
-                default -> throw new ValidateException("CODING callback contains an unregistered parameter");
-            }
-        }
-        final boolean success = code != null && state != null && team != null && scope != null && error == null;
-        final boolean rejected = code == null && state != null && team == null && scope == null && error != null;
-        if (!success && !rejected) {
-            throw new ValidateException("CODING callback branch is invalid");
-        }
-        if (success && (!options.team().equals(team) || !separated(scope, Symbol.COMMA).equals(requestedScopes()))) {
-            throw new ValidateException("CODING callback team or scope binding is invalid");
-        }
-        return new CallbackWire(code, state, team, scope, error);
+    private static <T> Outcome<T> rejected(final long code, final String description) {
+        return Outcome.rejected(
+                new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(
+                        Map.of("code", new JsonValue.NumberValue(BigDecimal.valueOf(code))))));
     }
 
     /**
@@ -704,6 +541,169 @@ public class CodingSourceAdapter implements VendorAdapter {
      */
     private List<String> requestedScopes() {
         return options.scopes().isEmpty() ? variant.defaultScopes() : options.scopes();
+    }
+
+    /**
+     * Reads one required non-blank JSON string.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return non-blank string value
+     */
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
+            throw new ValidateException("CODING response requires a non-blank string field");
+        }
+        return string.value();
+    }
+
+    /**
+     * Splits and validates one exact non-empty platform scope sequence.
+     *
+     * @param value     encoded scope value
+     * @param separator literal delimiter
+     * @return immutable ordered scope list
+     */
+    private static List<String> separated(final String value, final String separator) {
+        final String[] parts = Assert.notBlank(value, "CODING scope value must not be blank").split(separator, -1);
+        final List<String> values = new ArrayList<>(parts.length);
+        for (String part : parts) {
+            if (part.isBlank() || values.contains(part)) {
+                throw new ValidateException("CODING scope sequence is invalid");
+            }
+            values.add(part);
+        }
+        return List.copyOf(values);
+    }
+
+    /**
+     * Extracts state after validating CODING's exact success or OAuth error callback.
+     *
+     * @param callback raw inbound callback captured by the external Web project
+     * @return unique non-blank state value
+     */
+    private String state(final Callback.Inbound callback) {
+        return callback(callback).state();
+    }
+
+    /**
+     * Sends CODING's exact authorization-code form and closes the client-secret lease.
+     *
+     * @param code    consumed authorization code
+     * @param secret  owned client-secret lease
+     * @param timeout shared end-to-end timeout
+     * @return verified identity after token and OpenAPI processing
+     */
+    private CompletionStage<Outcome<Identity>> token(
+            final String code,
+            final SecretLease secret,
+            final Timeout timeout) {
+        return CompletableFuture.supplyAsync(() -> {
+            byte[] body = null;
+            try (secret) {
+                if (timeout.expired()) {
+                    return CodingSourceAdapter.<Access>failed("CODING token request has no remaining timeout");
+                }
+                body = formCodec.encode(
+                        List.of(
+                                new NameValue(OAuth2.Parameters.CLIENT_ID, options.clientId()),
+                                new NameValue(OAuth2.Parameters.CLIENT_SECRET, new String(secret.material())),
+                                new NameValue(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value()),
+                                new NameValue(OAuth2.Parameters.CODE, code)));
+                final String endpoint = variant.targets().resolve(options).token().getOrNull().url().toString();
+                try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies()).url(endpoint)
+                        .method(Http.Method.POST).header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
+                        .body(body, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute()) {
+                    return decodeToken(response);
+                }
+            } catch (RuntimeException cause) {
+                return CodingSourceAdapter.<Access>failed("CODING token request failed");
+            } finally {
+                if (body != null) {
+                    Arrays.fill(body, (byte) 0);
+                }
+            }
+        }, services.executor()).thenCompose(outcome -> switch (outcome) {
+            case Outcome.Succeeded<Access> success -> profile(success.value(), timeout);
+            case Outcome.Rejected<Access> rejected -> completed(Outcome.rejected(rejected.failure()));
+            case Outcome.Failed<Access> failed -> completed(Outcome.failed(failed.failure()));
+            default -> throw new IllegalStateException("Unsupported Outcome implementation");
+        });
+    }
+
+    /**
+     * Tests whether an object has exactly the private CODING token error shape.
+     *
+     * @param object decoded token object
+     * @return whether every and only error member is present
+     */
+    private static boolean tokenError(final JsonValue.ObjectValue object) {
+        if (object.values().size() != 3) {
+            return false;
+        }
+        for (String member : object.values().keySet()) {
+            switch (member) {
+                case "code", "msg", "data" -> {
+                    // Registered error member.
+                }
+                default -> {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Tests whether an object has exactly the private CODING token success shape.
+     *
+     * @param object decoded token object
+     * @return whether every and only success member is present
+     */
+    private static boolean tokenSuccess(final JsonValue.ObjectValue object) {
+        if (object.values().size() != 6) {
+            return false;
+        }
+        for (String member : object.values().keySet()) {
+            switch (member) {
+                case OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.REFRESH_TOKEN, OAuth2.Parameters.SCOPE, "team", OAuth2.Parameters.TOKEN_TYPE, OAuth2.Parameters.EXPIRES_IN -> {
+                    // Registered success member.
+                }
+                default -> {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Accepts one callback value only once.
+     *
+     * @param current previously decoded value or {@code null}
+     * @param value   next non-blank value
+     * @return next value
+     * @throws ValidateException if the callback member is duplicated
+     */
+    private static String unique(final String current, final String value) {
+        if (current != null) {
+            throw new ValidateException("CODING callback parameter names must be unique");
+        }
+        return value;
+    }
+
+    /**
+     * Tests one member against CODING's private current-user vocabulary.
+     *
+     * @param member current-user member name
+     * @return whether the profile decoder recognizes the member
+     */
+    private static boolean userMember(final String member) {
+        return switch (member) {
+            case "Id", "Status", "Email", "GlobalKey", "Avatar", "Gravatar", "Name", "NamePinYin", "Phone", "PhoneValidation", "EmailValidation", "PhoneRegionCode", "Region", "TeamId", "WeComId" -> true;
+            default -> false;
+        };
     }
 
     /**
@@ -760,6 +760,24 @@ public class CodingSourceAdapter implements VendorAdapter {
         }
 
         /**
+         * Adds one present scalar profile attribute.
+         *
+         * @param attributes mutable map confined to profile decoding
+         * @param member     exact CODING member name
+         * @param value      decoded JSON value
+         * @throws ValidateException if the value is structured rather than scalar
+         */
+        private static void add(final Map<String, JsonValue> attributes, final String member, final JsonValue value) {
+            if (value == null || value instanceof JsonValue.NullValue) {
+                return;
+            }
+            if (value instanceof JsonValue.ArrayValue || value instanceof JsonValue.ObjectValue) {
+                throw new ValidateException("CODING profile attribute must be a JSON scalar");
+            }
+            attributes.put(member, value);
+        }
+
+        /**
          * Decodes the current-user object without maintaining a parallel field-name collection.
          *
          * @param user validated private current-user object
@@ -785,24 +803,6 @@ public class CodingSourceAdapter implements VendorAdapter {
                 }
             }
             return new Profile(Long.toString(identifier), new JsonValue.ObjectValue(attributes));
-        }
-
-        /**
-         * Adds one present scalar profile attribute.
-         *
-         * @param attributes mutable map confined to profile decoding
-         * @param member     exact CODING member name
-         * @param value      decoded JSON value
-         * @throws ValidateException if the value is structured rather than scalar
-         */
-        private static void add(final Map<String, JsonValue> attributes, final String member, final JsonValue value) {
-            if (value == null || value instanceof JsonValue.NullValue) {
-                return;
-            }
-            if (value instanceof JsonValue.ArrayValue || value instanceof JsonValue.ObjectValue) {
-                throw new ValidateException("CODING profile attribute must be a JSON scalar");
-            }
-            attributes.put(member, value);
         }
 
     }

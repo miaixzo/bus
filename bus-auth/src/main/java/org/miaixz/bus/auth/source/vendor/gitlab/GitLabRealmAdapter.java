@@ -158,624 +158,10 @@ public class GitLabRealmAdapter implements VendorAdapter {
     }
 
     /**
-     * Creates one exact GitLab page query.
-     *
-     * @param page  one-based page
-     * @param limit outward page limit
-     * @return immutable query map
-     */
-    private static Map<String, String> query(final int page, final int limit) {
-        return Map.of("per_page", Integer.toString(Math.min(limit, Normal._100)), "page", Integer.toString(page));
-    }
-
-    /**
-     * Extracts and validates the official X-Next-Page value.
-     *
-     * @param headers response headers
-     * @param current current requested page
-     * @return next one-based page or zero at natural exhaustion
-     */
-    private static int nextPage(final FabricX.Headers headers, final int current) {
-        Integer selected = null;
-        for (String header : headers.values(NEXT_PAGE_HEADER)) {
-            final String normalized = StringKit.trim(header);
-            if (normalized.isEmpty()) {
-                continue;
-            }
-            final int candidate = positiveDecimal(normalized, "next page");
-            if (selected != null && selected != candidate) {
-                throw new ValidateException("GitLab response contains conflicting next page values");
-            }
-            selected = candidate;
-        }
-        if (selected != null && selected <= current) {
-            throw new ValidateException("GitLab response next page does not advance pagination");
-        }
-        return selected == null ? 0 : selected;
-    }
-
-    /**
-     * Parses one minimal GitLab user.
-     *
-     * @param value decoded object
-     * @return validated user projection
-     */
-    private static User user(final JsonValue.ObjectValue value) {
-        return new User(requiredIdentifier(value, "id"), requiredString(value, "username"),
-                requiredString(value, "name"), userState(requiredString(value, "state")));
-    }
-
-    /**
-     * Parses one minimal GitLab group-backed organization.
-     *
-     * @param value decoded object
-     * @return validated group projection
-     */
-    private static Group group(final JsonValue.ObjectValue value) {
-        return new Group(requiredIdentifier(value, "id"), requiredString(value, "full_path"),
-                fallback(value, "full_name", () -> requiredString(value, "name")),
-                optionalIdentifier(value, "parent_id"));
-    }
-
-    /**
-     * Parses one minimal GitLab group-member projection.
-     *
-     * @param value decoded object
-     * @return validated member projection
-     */
-    private static Member member(final JsonValue.ObjectValue value) {
-        return new Member(user(value), nonNegativeInt(value, "access_level"));
-    }
-
-    /**
-     * Converts one user projection to a normalized resource.
-     *
-     * @param user       user projection
-     * @param observedAt observation instant
-     * @return immutable user resource
-     */
-    private static Realm.Resource userResource(final User user, final Instant observedAt) {
-        return new Realm.Resource(new Realm.Key(Realm.Kind.USER, user.id()),
-                orderedIdentifier("username", user.username()), user.name(), user.state(), EMPTY_ATTRIBUTES,
-                observedAt);
-    }
-
-    /**
-     * Converts one GitLab group projection to a normalized organization resource.
-     *
-     * @param group      group projection
-     * @param observedAt observation instant
-     * @return immutable organization resource
-     */
-    private static Realm.Resource organizationResource(final Group group, final Instant observedAt) {
-        return new Realm.Resource(new Realm.Key(Realm.Kind.ORGANIZATION, group.id()),
-                orderedIdentifier("full_path", group.fullPath()), group.name(), Realm.State.UNKNOWN, EMPTY_ATTRIBUTES,
-                observedAt);
-    }
-
-    /**
-     * Creates one child-to-parent organization relation.
-     *
-     * @param group      child group projection
-     * @param observedAt observation instant
-     * @return immutable hierarchy relation
-     */
-    private static Realm.Relation parentRelation(final Group group, final Instant observedAt) {
-        return new Realm.Relation(
-                new Realm.RelationKey(Realm.RelationKind.PARENT, new Realm.Key(Realm.Kind.ORGANIZATION, group.id()),
-                        new Realm.Key(Realm.Kind.ORGANIZATION, group.parentId().getOrNull())),
-                EMPTY_ATTRIBUTES, observedAt);
-    }
-
-    /**
-     * Creates one normalized user-to-organization membership relation.
-     *
-     * @param member     validated member projection
-     * @param groupId    stable group identifier
-     * @param inherited  whether membership is inherited
-     * @param observedAt observation instant
-     * @return immutable membership relation
-     */
-    private static Realm.Relation memberRelation(
-            final Member member,
-            final String groupId,
-            final boolean inherited,
-            final Instant observedAt) {
-        final Map<String, JsonValue> attributes = new LinkedHashMap<>();
-        attributes.put("access_level", number(member.accessLevel()));
-        attributes.put("inherited", new JsonValue.BooleanValue(inherited));
-        return new Realm.Relation(
-                new Realm.RelationKey(Realm.RelationKind.MEMBER, new Realm.Key(Realm.Kind.USER, member.user().id()),
-                        new Realm.Key(Realm.Kind.ORGANIZATION, groupId)),
-                new JsonValue.ObjectValue(attributes), observedAt);
-    }
-
-    /**
-     * Maps one exact GitLab user state to the normalized state closure.
-     *
-     * @param value exact upstream state
-     * @return normalized state
-     */
-    private static Realm.State userState(final String value) {
-        return switch (value) {
-            case "active" -> Realm.State.ACTIVE;
-            case "blocked", "banned", "deactivated", "ldap_blocked", "blocked_pending_approval" -> Realm.State.INACTIVE;
-            default -> Realm.State.UNKNOWN;
-        };
-    }
-
-    /**
-     * Creates one immutable single identifier map.
-     *
-     * @param name  identifier name
-     * @param value identifier value
-     * @return immutable ordered map
-     */
-    private static Map<String, String> orderedIdentifier(final String name, final String value) {
-        final Map<String, String> result = new LinkedHashMap<>();
-        result.put(name, value);
-        return Collections.unmodifiableMap(result);
-    }
-
-    /**
-     * Adds one resource with page-local conflict detection.
-     *
-     * @param values   resource map
-     * @param resource candidate resource
-     * @param label    projection label
-     */
-    private static void putResource(
-            final Map<Realm.Key, Realm.Resource> values,
-            final Realm.Resource resource,
-            final String label) {
-        final Realm.Resource previous = values.putIfAbsent(resource.key(), resource);
-        if (previous != null && !previous.equals(resource)) {
-            throw new ValidateException(label + " contains a conflicting resource key");
-        }
-    }
-
-    /**
-     * Adds one relation with page-local conflict detection.
-     *
-     * @param values   relation map
-     * @param relation candidate relation
-     * @param label    projection label
-     */
-    private static void putRelation(
-            final Map<Realm.RelationKey, Realm.Relation> values,
-            final Realm.Relation relation,
-            final String label) {
-        final Realm.Relation previous = values.putIfAbsent(relation.key(), relation);
-        if (previous != null && !previous.equals(relation)) {
-            throw new ValidateException(label + " contains a conflicting relation key");
-        }
-    }
-
-    /**
-     * Reads a required object member.
-     *
-     * @param object parent object
-     * @param name   member name
-     * @return object member
-     */
-    private static JsonValue.ObjectValue requiredObject(final JsonValue.ObjectValue object, final String name) {
-        return requiredObject(object.values().get(name), name);
-    }
-
-    /**
-     * Narrows one value to an object.
-     *
-     * @param value decoded value
-     * @param label value label
-     * @return object value
-     */
-    private static JsonValue.ObjectValue requiredObject(final JsonValue value, final String label) {
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException(label + " must be a JSON object");
-        }
-        return object;
-    }
-
-    /**
-     * Reads a required array member.
-     *
-     * @param object parent object
-     * @param name   member name
-     * @return array values
-     */
-    private static List<JsonValue> requiredArray(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.ArrayValue array)) {
-            throw new ValidateException(name + " must be a JSON array");
-        }
-        return array.values();
-    }
-
-    /**
-     * Reads a required non-blank string member.
-     *
-     * @param object parent object
-     * @param name   member name
-     * @return validated string
-     */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.StringValue text)) {
-            throw new ValidateException(name + " must be a JSON string");
-        }
-        return requireText(text.value(), name);
-    }
-
-    /**
-     * Reads one positive stable GitLab numeric identifier without precision loss.
-     *
-     * @param object parent object
-     * @param name   member name
-     * @return canonical decimal identifier
-     */
-    private static String requiredIdentifier(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        final BigInteger identifier;
-        try {
-            if (value instanceof JsonValue.NumberValue number) {
-                identifier = number.value().toBigIntegerExact();
-            } else if (value instanceof JsonValue.StringValue text) {
-                identifier = new BigInteger(text.value());
-                if (!identifier.toString().equals(text.value())) {
-                    throw new ValidateException(name + " must be a canonical decimal identifier");
-                }
-            } else {
-                throw new ValidateException(name + " must be a numeric identifier");
-            }
-        } catch (ArithmeticException | NumberFormatException cause) {
-            throw new ValidateException(name + " must be an exact decimal identifier", cause);
-        }
-        if (identifier.signum() <= 0) {
-            throw new ValidateException(name + " must be a positive identifier");
-        }
-        return identifier.toString();
-    }
-
-    /**
-     * Reads an optional stable GitLab numeric identifier.
-     *
-     * @param object parent object
-     * @param name   member name
-     * @return canonical identifier when present
-     */
-    private static Optional<String> optionalIdentifier(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null || value instanceof JsonValue.NullValue) {
-            return Optional.empty();
-        }
-        return Optional.of(requiredIdentifier(object, name));
-    }
-
-    /**
-     * Reads a required integer member.
-     *
-     * @param object parent object
-     * @param name   member name
-     * @return exact integer
-     */
-    private static int requiredInt(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value instanceof JsonValue.NumberValue number) {
-            try {
-                return number.value().intValueExact();
-            } catch (ArithmeticException cause) {
-                throw new ValidateException(name + " must be an exact integer", cause);
-            }
-        }
-        if (value instanceof JsonValue.StringValue text) {
-            try {
-                return Integer.parseInt(text.value());
-            } catch (NumberFormatException cause) {
-                throw new ValidateException(name + " must be an exact integer", cause);
-            }
-        }
-        throw new ValidateException(name + " must be an integer");
-    }
-
-    /**
-     * Reads a non-negative integer member.
-     *
-     * @param object parent object
-     * @param name   member name
-     * @return non-negative integer
-     */
-    private static int nonNegativeInt(final JsonValue.ObjectValue object, final String name) {
-        final int value = requiredInt(object, name);
-        if (value < 0) {
-            throw new ValidateException(name + " must not be negative");
-        }
-        return value;
-    }
-
-    /**
-     * Parses one canonical positive decimal cursor value.
-     *
-     * @param value lexical decimal
-     * @return positive integer
-     */
-    private static int positiveDecimal(final String value) {
-        return positiveDecimal(value, "cursor index");
-    }
-
-    /**
-     * Parses one canonical positive decimal value with a safe semantic label.
-     *
-     * @param value lexical decimal
-     * @param label semantic label
-     * @return positive integer
-     */
-    private static int positiveDecimal(final String value, final String label) {
-        try {
-            final int result = Integer.parseInt(value);
-            if (result <= 0 || !Integer.toString(result).equals(value)) {
-                throw new ValidateException("GitLab " + label + " must be canonical and positive");
-            }
-            return result;
-        } catch (NumberFormatException cause) {
-            throw new ValidateException("GitLab " + label + " is invalid", cause);
-        }
-    }
-
-    /**
-     * Reads an explicit nullable cursor string.
-     *
-     * @param object parent object
-     * @param name   member name
-     * @return optional string
-     */
-    private static Optional<String> nullableString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value instanceof JsonValue.NullValue) {
-            return Optional.empty();
-        }
-        if (!(value instanceof JsonValue.StringValue text)) {
-            throw new ValidateException(name + " must be a string or null");
-        }
-        return Optional.of(requireText(text.value(), name));
-    }
-
-    /**
-     * Resolves a primary display string or invokes its declared fallback.
-     *
-     * @param object   parent object
-     * @param name     primary member name
-     * @param fallback fallback supplier
-     * @return validated primary or fallback string
-     */
-    private static String fallback(
-            final JsonValue.ObjectValue object,
-            final String name,
-            final SupplierX<String> fallback) {
-        final JsonValue value = object.values().get(name);
-        if (value == null || value instanceof JsonValue.NullValue) {
-            return FunctionKit.getUnwrapped(fallback);
-        }
-        if (!(value instanceof JsonValue.StringValue text)) {
-            throw new ValidateException(name + " must be a string or null");
-        }
-        return StringKit.hasText(text.value()) ? requireText(text.value(), name) : FunctionKit.getUnwrapped(fallback);
-    }
-
-    /**
-     * Validates an exact object member closure.
-     *
-     * @param object   decoded object
-     * @param expected expected names
-     */
-    private static void exact(final JsonValue.ObjectValue object, final Set<String> expected) {
-        if (!object.values().keySet().equals(expected)) {
-            throw new ValidateException("GitLab cursor contains an invalid member set");
-        }
-    }
-
-    /**
-     * Decodes canonical requested kinds.
-     *
-     * @param values kind code values
-     * @return stable ordered kinds
-     */
-    private static List<Realm.Kind> kinds(final List<JsonValue> values) {
-        final LinkedHashSet<Realm.Kind> result = new LinkedHashSet<>();
-        int previous = 0;
-        for (JsonValue value : values) {
-            if (!(value instanceof JsonValue.NumberValue number)) {
-                throw new ValidateException("GitLab cursor kind must be numeric");
-            }
-            final int code;
-            try {
-                code = number.value().intValueExact();
-            } catch (ArithmeticException cause) {
-                throw new ValidateException("GitLab cursor kind is invalid", cause);
-            }
-            final Realm.Kind kind = kind(code);
-            if (code <= previous || !result.add(kind)) {
-                throw new ValidateException("GitLab cursor kinds are not canonical");
-            }
-            previous = code;
-        }
-        return List.copyOf(result);
-    }
-
-    /**
-     * Resolves one supported kind code.
-     *
-     * @param code stable code
-     * @return supported kind
-     */
-    private static Realm.Kind kind(final int code) {
-        for (Realm.Kind kind : SUPPORTED_KINDS) {
-            if (kind.code() == code) {
-                return kind;
-            }
-        }
-        throw new ValidateException("GitLab cursor contains an unsupported kind");
-    }
-
-    /**
-     * Validates the requested kind closure.
-     *
-     * @param kinds requested kinds
-     */
-    private static void requireKinds(final Set<Realm.Kind> kinds) {
-        if (kinds.isEmpty() || !SUPPORTED_KINDS.containsAll(kinds)) {
-            throw new ValidateException("GitLab snapshot contains an unsupported kind");
-        }
-    }
-
-    /**
-     * Validates text without trimming it.
-     *
-     * @param value text value
-     * @param label semantic label
-     * @return original text
-     */
-    private static String requireText(final String value, final String label) {
-        final String result;
-        try {
-            result = Assert.notBlank(value, label + " must not be blank");
-        } catch (IllegalArgumentException cause) {
-            throw new ValidateException(label + " must not be blank", cause);
-        }
-        if (!result.equals(StringKit.trim(result))) {
-            throw new ValidateException(label + " must not contain surrounding whitespace");
-        }
-        return result;
-    }
-
-    /**
-     * Converts an optional string to JSON null or string.
-     *
-     * @param value optional string
-     * @return JSON value
-     */
-    private static JsonValue nullable(final Optional<String> value) {
-        return value.isPresent() ? new JsonValue.StringValue(value.getOrNull()) : JsonValue.NullValue.instance();
-    }
-
-    /**
-     * Creates one JSON integer.
-     *
-     * @param value integer value
-     * @return JSON number
-     */
-    private static JsonValue.NumberValue number(final long value) {
-        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
-    }
-
-    /**
-     * Narrows one outcome stage through the declared response class.
-     *
-     * @param stage        source stage
-     * @param responseType response class
-     * @param <S>          response type
-     * @return narrowed stage
-     */
-    private static <S> CompletionStage<Outcome<S>> narrow(
-            final CompletionStage<? extends Outcome<?>> stage,
-            final Class<S> responseType) {
-        return stage.thenApply(outcome -> switch (outcome) {
-            case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-            case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-            default -> failed(ErrorCode._500, "GitLab delegated outcome is unsupported");
-        });
-    }
-
-    /**
-     * Propagates a non-success outcome.
-     *
-     * @param outcome source outcome
-     * @param <T>     target type
-     * @return propagated outcome
-     */
-    private static <T> Outcome<T> propagate(final Outcome<?> outcome) {
-        return switch (outcome) {
-            case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-            default -> failed(ErrorCode._500, "GitLab internal outcome cannot be propagated");
-        };
-    }
-
-    /**
-     * Creates a completed stage.
-     *
-     * @param outcome completed Realm outcome to expose asynchronously
-     * @param <T>     value type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates one rejection.
-     *
-     * @param code        error code
-     * @param description safe diagnostic description
-     * @param <T>         value type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final Errors code, final String description) {
-        return rejected(code, description, Map.of());
-    }
-
-    /**
-     * Creates one detailed rejection.
-     *
-     * @param code        error code
-     * @param description safe diagnostic description
-     * @param details     safe details
-     * @param <T>         value type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(
-            final Errors code,
-            final String description,
-            final Map<String, JsonValue> details) {
-        return Outcome.rejected(new Outcome.Failure(code, description, new JsonValue.ObjectValue(details)));
-    }
-
-    /**
-     * Creates one failure.
-     *
-     * @param code        error code
-     * @param description safe diagnostic description
-     * @param <T>         value type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final Errors code, final String description) {
-        return failed(code, description, Map.of());
-    }
-
-    /**
-     * Creates one detailed failure.
-     *
-     * @param code        error code
-     * @param description safe diagnostic description
-     * @param details     safe details
-     * @param <T>         value type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(
-            final Errors code,
-            final String description,
-            final Map<String, JsonValue> details) {
-        return Outcome.failed(new Outcome.Failure(code, description, new JsonValue.ObjectValue(details)));
-    }
-
-    /**
-     * Returns the selected Realm capability manifest.
-     *
-     * @return immutable describe, snapshot, and retrieve manifest
+     * Performs no action because this adapter owns no cache or shared service.
      */
     @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
+    public void close() {
     }
 
     /**
@@ -814,63 +200,179 @@ public class GitLabRealmAdapter implements VendorAdapter {
     }
 
     /**
-     * Performs no action because this adapter owns no cache or shared service.
+     * Returns the selected Realm capability manifest.
+     *
+     * @return immutable describe, snapshot, and retrieve manifest
      */
     @Override
-    public void close() {
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
     }
 
     /**
-     * Validates and executes one snapshot under a fresh Secret lease.
+     * Advances a membership phase to the following group or descendant page.
      *
-     * @param request snapshot request
-     * @param context invocation context
-     * @param timeout shared timeout
-     * @return asynchronous snapshot outcome
+     * @param resources normalized resources produced for the current Team
+     * @param relations normalized relations produced for the current Team
+     * @param state     current dependent phase state
+     * @param parent    replayed parent page
+     * @return continued or completed normalized page
      */
-    private CompletionStage<Outcome<Realm.Page>> snapshot(
-            final Realm.Snapshot request,
-            final Context context,
-            final Timeout timeout) {
-        final CursorState state;
-        try {
-            requireKinds(request.kinds());
-            state = request.cursor().isPresent() ? decode(request.cursor().getOrNull(), request.kinds())
-                    : CursorState.initial(request.kinds());
-        } catch (RuntimeException ignored) {
-            return completed(rejected(ErrorCode._400, "GitLab Enterprise snapshot request is invalid"));
+    private Outcome<Realm.Page> advanceParent(
+            final Map<Realm.Key, Realm.Resource> resources,
+            final Map<Realm.RelationKey, Realm.Relation> relations,
+            final CursorState state,
+            final ParentPage parent) {
+        final int following = parent.index() + 1;
+        if (following < parent.items().size()) {
+            return output(
+                    List.copyOf(resources.values()),
+                    List.copyOf(relations.values()),
+                    state,
+                    Position.group(state.position().start(), parent.items().get(following).id(), Normal._1));
         }
-        if (timeout.expired()) {
-            return completed(failed(ErrorCode._408, "GitLab Enterprise snapshot has no remaining timeout"));
+        if (parent.next() > 0) {
+            return output(
+                    List.copyOf(resources.values()),
+                    List.copyOf(relations.values()),
+                    state,
+                    Position.page(parent.next()));
         }
-        final Instant observedAt = FabricX.clock().now();
-        return withSecret(context, timeout, secret -> switch (state.phase()) {
-            case ROOT -> root(secret, state, observedAt, timeout);
-            case DESCENDANTS -> descendants(secret, request, state, observedAt, timeout);
-            case DIRECT_MEMBERS -> members(secret, request, state, observedAt, timeout, false);
-            case ALL_MEMBERS -> members(secret, request, state, observedAt, timeout, true);
+        return complete(List.copyOf(resources.values()), List.copyOf(relations.values()), state);
+    }
+
+    /**
+     * Decodes one bounded response array.
+     *
+     * @param response successful response
+     * @return decoded array members
+     */
+    private List<JsonValue> array(final Response response) {
+        final JsonValue value = value(response);
+        if (!(value instanceof JsonValue.ArrayValue array)) {
+            throw new ValidateException("GitLab Enterprise response must be a JSON array");
+        }
+        return array.values();
+    }
+
+    /**
+     * Reads one JSON-array collection and validates its X-Next-Page continuation.
+     *
+     * @param url       exact collection URL
+     * @param page      current one-based page
+     * @param secret    open administrator-token lease
+     * @param timeout   shared timeout
+     * @param operation safe operation label
+     * @param parser    minimal item parser
+     * @param <T>       minimal item type
+     * @return validated collection page
+     */
+    private <T> Outcome<WirePage<T>> collection(
+            final Url url,
+            final int page,
+            final SecretLease secret,
+            final Timeout timeout,
+            final String operation,
+            final FunctionX<JsonValue.ObjectValue, T> parser) {
+        return request(url, secret, timeout, operation, response -> {
+            final List<T> items = new ArrayList<>();
+            for (JsonValue value : array(response)) {
+                items.add(FunctionKit.applyUnwrapped(parser, requiredObject(value, "GitLab collection item")));
+            }
+            return new WirePage<>(items, nextPage(response.headers(), page));
         });
     }
 
     /**
-     * Reads the configured top-level group as the snapshot root organization.
+     * Completes one phase and advances to the next requested phase.
      *
-     * @param secret     open administrator-token lease
-     * @param state      root cursor state
-     * @param observedAt shared observation instant
-     * @param timeout    shared timeout
-     * @return normalized root organization page
+     * @param resources resource projections accumulated for the current page
+     * @param relations relation projections accumulated for the current page
+     * @param state     completed state
+     * @return successful completed or continued page
      */
-    private Outcome<Realm.Page> root(
-            final SecretLease secret,
-            final CursorState state,
-            final Instant observedAt,
-            final Timeout timeout) {
-        final Outcome<Group> fetched = root(secret, timeout, "snapshot");
-        if (!(fetched instanceof Outcome.Succeeded<Group> success)) {
-            return propagate(fetched);
+    private Outcome<Realm.Page> complete(
+            final List<Realm.Resource> resources,
+            final List<Realm.Relation> relations,
+            final CursorState state) {
+        Phase next = state.phase().next();
+        while (next != null && !state.kinds().contains(next.kind)) {
+            next = next.next();
         }
-        return complete(List.of(organizationResource(success.value(), observedAt)), List.of(), state);
+        return Outcome.succeeded(
+                new Realm.Page(resources, relations, next == null ? Optional.empty()
+                        : Optional.of(encode(new CursorState(next, state.kinds(), Position.initial())))));
+    }
+
+    /**
+     * Creates a completed stage.
+     *
+     * @param outcome completed Realm outcome to expose asynchronously
+     * @param <T>     value type
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Decodes and canonicalizes one cursor.
+     *
+     * @param cursor supplied cursor
+     * @param kinds  current requested kinds
+     * @return validated state
+     */
+    private CursorState decode(final Realm.Cursor cursor, final Set<Realm.Kind> kinds) {
+        try {
+            final JsonValue.ObjectValue envelope = requiredObject(
+                    JsonKit.readValue(Base64.decode(cursor.value()), Builder.MAXIMUM_REALM_JSON_DEPTH, true),
+                    "GitLab cursor");
+            exact(
+                    envelope,
+                    Set.of(
+                            Builder.VENDOR_FIELD,
+                            Builder.VARIANT_FIELD,
+                            Builder.OPERATION_FIELD,
+                            Builder.CURSOR_PHASE_FIELD,
+                            Builder.CURSOR_KIND_FIELD,
+                            Builder.CURSOR_POSITION_FIELD));
+            if (!GitLabManifest.ID.value().equals(requiredString(envelope, Builder.VENDOR_FIELD))
+                    || !GitLabManifest.ENTERPRISE.value().equals(requiredString(envelope, Builder.VARIANT_FIELD))
+                    || requiredInt(envelope, Builder.OPERATION_FIELD) != Realm.Operation.SNAPSHOT.code()) {
+                throw new ValidateException("GitLab cursor context is invalid");
+            }
+            final Phase phase = Phase.from(requiredInt(envelope, Builder.CURSOR_PHASE_FIELD));
+            final List<Realm.Kind> decodedKinds = kinds(requiredArray(envelope, Builder.CURSOR_KIND_FIELD));
+            if (!decodedKinds.equals(List.copyOf(kinds))) {
+                throw new ValidateException("GitLab cursor kinds do not match the request");
+            }
+            final JsonValue.ObjectValue raw = requiredObject(envelope, Builder.CURSOR_POSITION_FIELD);
+            final Position position;
+            if (phase == Phase.ROOT || phase == Phase.DESCENDANTS) {
+                exact(raw, Set.of(Builder.CURSOR_NEXT_FIELD));
+                position = Position.page(positiveDecimal(requiredString(raw, Builder.CURSOR_NEXT_FIELD)));
+            } else {
+                exact(
+                        raw,
+                        Set.of(
+                                Builder.CURSOR_NEXT_FIELD,
+                                Builder.CURSOR_PARENT_ID_FIELD,
+                                Builder.CURSOR_RELATION_OFFSET_FIELD));
+                position = Position.group(
+                        positiveDecimal(requiredString(raw, Builder.CURSOR_NEXT_FIELD)),
+                        nullableString(raw, Builder.CURSOR_PARENT_ID_FIELD).getOrNull(),
+                        nonNegativeInt(raw, Builder.CURSOR_RELATION_OFFSET_FIELD));
+            }
+            final CursorState state = new CursorState(phase, decodedKinds, position);
+            if (!encode(state).value().equals(cursor.value())) {
+                throw new ValidateException("GitLab cursor is not canonical");
+            }
+            return state;
+        } catch (ValidateException cause) {
+            throw cause;
+        } catch (RuntimeException cause) {
+            throw new ValidateException("GitLab cursor is invalid", cause);
+        }
     }
 
     /**
@@ -919,6 +421,401 @@ public class GitLabRealmAdapter implements VendorAdapter {
                     Position.page(success.value().next()));
         }
         return complete(List.copyOf(resources.values()), List.copyOf(relations.values()), state);
+    }
+
+    /**
+     * Reads one official descendant-group page.
+     *
+     * @param rootId    stable root group identifier
+     * @param page      one-based page
+     * @param limit     outward page limit
+     * @param secret    open administrator-token lease
+     * @param timeout   shared timeout
+     * @param operation safe operation label
+     * @return validated descendant page
+     */
+    private Outcome<WirePage<Group>> descendants(
+            final String rootId,
+            final int page,
+            final int limit,
+            final SecretLease secret,
+            final Timeout timeout,
+            final String operation) {
+        final Url request = url(Builder.REALM_ORGANIZATION, List.of(rootId, "descendant_groups"), query(page, limit));
+        return collection(request, page, secret, timeout, operation, GitLabRealmAdapter::group);
+    }
+
+    /**
+     * Builds safe failure details.
+     *
+     * @param operation operation label
+     * @param status    HTTP status
+     * @param headers   response headers
+     * @return mutable allow-listed details for optional error code insertion
+     */
+    private Map<String, JsonValue> details(final String operation, final int status, final FabricX.Headers headers) {
+        final Map<String, JsonValue> values = new LinkedHashMap<>();
+        values.put(Builder.VENDOR_FIELD, new JsonValue.StringValue(GitLabManifest.ID.value()));
+        values.put(Builder.VARIANT_FIELD, new JsonValue.StringValue(variant.variant().value()));
+        values.put(Builder.OPERATION_FIELD, new JsonValue.StringValue(operation));
+        values.put(Builder.HTTP_STATUS_FIELD, number(status));
+        final String retry = headers.get(Http.Header.RETRY_AFTER);
+        if (retry != null) {
+            try {
+                final long seconds = Long.parseLong(retry);
+                if (seconds >= 0L) {
+                    values.put(Builder.RETRY_AFTER_SECONDS_FIELD, number(seconds));
+                }
+            } catch (NumberFormatException ignored) {
+                values.remove(Builder.RETRY_AFTER_SECONDS_FIELD);
+            }
+        }
+        return values;
+    }
+
+    /**
+     * Reads all direct member identifiers required to classify an all-members page.
+     *
+     * @param groupId   stable group identifier
+     * @param secret    open administrator-token lease
+     * @param timeout   shared timeout
+     * @param operation safe operation label
+     * @return immutable direct member identifier set
+     */
+    private Outcome<Set<String>> directIdentifiers(
+            final String groupId,
+            final SecretLease secret,
+            final Timeout timeout,
+            final String operation) {
+        final Set<String> identifiers = new LinkedHashSet<>();
+        int page = Normal._1;
+        while (true) {
+            final Outcome<WirePage<Member>> fetched = memberPage(
+                    groupId,
+                    false,
+                    page,
+                    Normal._100,
+                    secret,
+                    timeout,
+                    operation);
+            if (!(fetched instanceof Outcome.Succeeded<WirePage<Member>> success)) {
+                return propagate(fetched);
+            }
+            for (Member member : success.value().items()) {
+                identifiers.add(member.user().id());
+            }
+            if (success.value().next() == 0) {
+                return Outcome.succeeded(Set.copyOf(identifiers));
+            }
+            page = success.value().next();
+        }
+    }
+
+    /**
+     * Encodes one canonical six-field cursor.
+     *
+     * @param state cursor state
+     * @return opaque cursor
+     */
+    private Realm.Cursor encode(final CursorState state) {
+        final Map<String, JsonValue> envelope = new LinkedHashMap<>();
+        envelope.put(Builder.VENDOR_FIELD, new JsonValue.StringValue(GitLabManifest.ID.value()));
+        envelope.put(Builder.VARIANT_FIELD, new JsonValue.StringValue(GitLabManifest.ENTERPRISE.value()));
+        envelope.put(Builder.OPERATION_FIELD, number(Realm.Operation.SNAPSHOT.code()));
+        envelope.put(Builder.CURSOR_PHASE_FIELD, number(state.phase().code));
+        final List<JsonValue> kinds = new ArrayList<>();
+        for (Realm.Kind kind : state.kinds()) {
+            kinds.add(number(kind.code()));
+        }
+        envelope.put(Builder.CURSOR_KIND_FIELD, new JsonValue.ArrayValue(kinds));
+        final Map<String, JsonValue> position = new LinkedHashMap<>();
+        position.put(Builder.CURSOR_NEXT_FIELD, new JsonValue.StringValue(Integer.toString(state.position().start())));
+        if (state.phase() == Phase.DIRECT_MEMBERS || state.phase() == Phase.ALL_MEMBERS) {
+            position.put(Builder.CURSOR_PARENT_ID_FIELD, nullable(state.position().parentId()));
+            position.put(Builder.CURSOR_RELATION_OFFSET_FIELD, number(state.position().relationOffset()));
+        }
+        envelope.put(Builder.CURSOR_POSITION_FIELD, new JsonValue.ObjectValue(position));
+        return new Realm.Cursor(Base64.encodeUrlSafe(JsonKit.writeValue(new JsonValue.ObjectValue(envelope))));
+    }
+
+    /**
+     * Validates an exact object member closure.
+     *
+     * @param object   decoded object
+     * @param expected expected names
+     */
+    private static void exact(final JsonValue.ObjectValue object, final Set<String> expected) {
+        if (!object.values().keySet().equals(expected)) {
+            throw new ValidateException("GitLab cursor contains an invalid member set");
+        }
+    }
+
+    /**
+     * Parses one loaded record and binds its lease to one terminal asynchronous close point.
+     *
+     * @param loaded    loaded Secret record
+     * @param timeout   shared timeout
+     * @param operation synchronous operation using the lease
+     * @param <T>       successful value type
+     * @return asynchronous closed operation outcome
+     */
+    private <T> CompletionStage<Outcome<T>> execute(
+            final SecretLoader.Record loaded,
+            final Timeout timeout,
+            final FunctionX<SecretLease, Outcome<T>> operation) {
+        final SecretLease raw = loaded == null ? null : loaded.lease();
+        final SecretLease secret;
+        try {
+            secret = services.secretParser().parse(services.entry(), options.credential(), loaded);
+        } catch (RuntimeException ignored) {
+            if (raw != null) {
+                raw.close();
+            }
+            return completed(failed(ErrorCode._500, "GitLab Enterprise loaded Secret could not be validated"));
+        }
+        try {
+            return CompletableFuture.<Outcome<T>>supplyAsync(() -> {
+                if (timeout.expired()) {
+                    return failed(ErrorCode._408, "GitLab Enterprise operation has no remaining timeout");
+                }
+                try {
+                    return Assert.notNull(
+                            FunctionKit.applyUnwrapped(operation, secret),
+                            "GitLab Enterprise operation returned no outcome");
+                } catch (TimeoutException ignored) {
+                    return failed(ErrorCode._408, "GitLab Enterprise operation timed out");
+                } catch (ValidateException ignored) {
+                    return failed(ErrorCode._502, "GitLab Enterprise returned an invalid projection");
+                } catch (RuntimeException ignored) {
+                    return failed(ErrorCode._503, "GitLab Enterprise transport is unavailable");
+                }
+            }, services.executor()).whenComplete((ignored, cause) -> secret.close());
+        } catch (RuntimeException ignored) {
+            secret.close();
+            return completed(failed(ErrorCode._500, "GitLab Enterprise operation could not be scheduled"));
+        }
+    }
+
+    /**
+     * Creates one failure.
+     *
+     * @param code        error code
+     * @param description safe diagnostic description
+     * @param <T>         value type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final Errors code, final String description) {
+        return failed(code, description, Map.of());
+    }
+
+    /**
+     * Creates one detailed failure.
+     *
+     * @param code        error code
+     * @param description safe diagnostic description
+     * @param details     safe details
+     * @param <T>         value type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(
+            final Errors code,
+            final String description,
+            final Map<String, JsonValue> details) {
+        return Outcome.failed(new Outcome.Failure(code, description, new JsonValue.ObjectValue(details)));
+    }
+
+    /**
+     * Resolves a primary display string or invokes its declared fallback.
+     *
+     * @param object   parent object
+     * @param name     primary member name
+     * @param fallback fallback supplier
+     * @return validated primary or fallback string
+     */
+    private static String fallback(
+            final JsonValue.ObjectValue object,
+            final String name,
+            final SupplierX<String> fallback) {
+        final JsonValue value = object.values().get(name);
+        if (value == null || value instanceof JsonValue.NullValue) {
+            return FunctionKit.getUnwrapped(fallback);
+        }
+        if (!(value instanceof JsonValue.StringValue text)) {
+            throw new ValidateException(name + " must be a string or null");
+        }
+        return StringKit.hasText(text.value()) ? requireText(text.value(), name) : FunctionKit.getUnwrapped(fallback);
+    }
+
+    /**
+     * Executes one GitLab management GET and decodes a successful object.
+     *
+     * @param url       manifest-derived URL
+     * @param secret    open administrator-token lease
+     * @param timeout   shared timeout
+     * @param operation safe operation label
+     * @return decoded object or classified failure
+     */
+    private Outcome<JsonValue.ObjectValue> get(
+            final Url url,
+            final SecretLease secret,
+            final Timeout timeout,
+            final String operation) {
+        return request(url, secret, timeout, operation, this::object);
+    }
+
+    /**
+     * Parses one minimal GitLab group-backed organization.
+     *
+     * @param value decoded object
+     * @return validated group projection
+     */
+    private static Group group(final JsonValue.ObjectValue value) {
+        return new Group(requiredIdentifier(value, "id"), requiredString(value, "full_path"),
+                fallback(value, "full_name", () -> requiredString(value, "name")),
+                optionalIdentifier(value, "parent_id"));
+    }
+
+    /**
+     * Validates and classifies one official GitLab error response.
+     *
+     * @param response  owned unsuccessful response
+     * @param operation safe operation label
+     * @param <T>       expected success type
+     * @return classified failure or rejection
+     */
+    private <T> Outcome<T> httpFailure(final Response response, final String operation) {
+        final int status = response.code();
+        try {
+            final JsonValue.ObjectValue error = object(response);
+            final JsonValue message = error.values().get("message");
+            if (message == null || message instanceof JsonValue.NullValue) {
+                throw new ValidateException("GitLab error response omits message");
+            }
+        } catch (RuntimeException ignored) {
+            return failed(ErrorCode._502, "GitLab Enterprise returned an invalid error envelope");
+        }
+        final Map<String, JsonValue> details = details(operation, status, response.headers());
+        details.put(Builder.ERROR_CODE_FIELD, number(status));
+        if (status == Http.Status.BAD_REQUEST || status == Http.Status.CONFLICT
+                || status == Http.Status.UNPROCESSABLE_CONTENT) {
+            return rejected(ErrorCode._400, "GitLab Enterprise rejected the request", details);
+        }
+        if (status == Http.Status.UNAUTHORIZED) {
+            return rejected(ErrorCode._401, "GitLab Enterprise rejected the administrator token", details);
+        }
+        if (status == Http.Status.FORBIDDEN || status == Http.Status.NOT_FOUND) {
+            return rejected(ErrorCode._403, "GitLab Enterprise visibility or permission is insufficient", details);
+        }
+        if (status == Http.Status.TOO_MANY_REQUESTS) {
+            return failed(ErrorCode._429, "GitLab Enterprise is rate limited", details);
+        }
+        return failed(ErrorCode._502, "GitLab Enterprise returned an upstream error", details);
+    }
+
+    /**
+     * Resolves one supported kind code.
+     *
+     * @param code stable code
+     * @return supported kind
+     */
+    private static Realm.Kind kind(final int code) {
+        for (Realm.Kind kind : SUPPORTED_KINDS) {
+            if (kind.code() == code) {
+                return kind;
+            }
+        }
+        throw new ValidateException("GitLab cursor contains an unsupported kind");
+    }
+
+    /**
+     * Decodes canonical requested kinds.
+     *
+     * @param values kind code values
+     * @return stable ordered kinds
+     */
+    private static List<Realm.Kind> kinds(final List<JsonValue> values) {
+        final LinkedHashSet<Realm.Kind> result = new LinkedHashSet<>();
+        int previous = 0;
+        for (JsonValue value : values) {
+            if (!(value instanceof JsonValue.NumberValue number)) {
+                throw new ValidateException("GitLab cursor kind must be numeric");
+            }
+            final int code;
+            try {
+                code = number.value().intValueExact();
+            } catch (ArithmeticException cause) {
+                throw new ValidateException("GitLab cursor kind is invalid", cause);
+            }
+            final Realm.Kind kind = kind(code);
+            if (code <= previous || !result.add(kind)) {
+                throw new ValidateException("GitLab cursor kinds are not canonical");
+            }
+            previous = code;
+        }
+        return List.copyOf(result);
+    }
+
+    /**
+     * Parses one minimal GitLab group-member projection.
+     *
+     * @param value decoded object
+     * @return validated member projection
+     */
+    private static Member member(final JsonValue.ObjectValue value) {
+        return new Member(user(value), nonNegativeInt(value, "access_level"));
+    }
+
+    /**
+     * Reads one direct or all-members page for a stable group.
+     *
+     * @param groupId   stable group identifier
+     * @param all       whether to use the inherited-inclusive members endpoint
+     * @param page      one-based page
+     * @param limit     outward page limit
+     * @param secret    open administrator-token lease
+     * @param timeout   shared timeout
+     * @param operation safe operation label
+     * @return validated membership page
+     */
+    private Outcome<WirePage<Member>> memberPage(
+            final String groupId,
+            final boolean all,
+            final int page,
+            final int limit,
+            final SecretLease secret,
+            final Timeout timeout,
+            final String operation) {
+        final List<String> segments = all ? List.of(groupId, "members", "all") : List.of(groupId, "members");
+        return collection(
+                url(Builder.REALM_ORGANIZATION_USERS, segments, query(page, limit)),
+                page,
+                secret,
+                timeout,
+                operation,
+                GitLabRealmAdapter::member);
+    }
+
+    /**
+     * Creates one normalized user-to-organization membership relation.
+     *
+     * @param member     validated member projection
+     * @param groupId    stable group identifier
+     * @param inherited  whether membership is inherited
+     * @param observedAt observation instant
+     * @return immutable membership relation
+     */
+    private static Realm.Relation memberRelation(
+            final Member member,
+            final String groupId,
+            final boolean inherited,
+            final Instant observedAt) {
+        final Map<String, JsonValue> attributes = new LinkedHashMap<>();
+        attributes.put("access_level", number(member.accessLevel()));
+        attributes.put("inherited", new JsonValue.BooleanValue(inherited));
+        return new Realm.Relation(
+                new Realm.RelationKey(Realm.RelationKind.MEMBER, new Realm.Key(Realm.Kind.USER, member.user().id()),
+                        new Realm.Key(Realm.Kind.ORGANIZATION, groupId)),
+                new JsonValue.ObjectValue(attributes), observedAt);
     }
 
     /**
@@ -984,56 +881,171 @@ public class GitLabRealmAdapter implements VendorAdapter {
     }
 
     /**
-     * Validates and executes one stable-key retrieval under a fresh Secret lease.
+     * Narrows one outcome stage through the declared response class.
      *
-     * @param request retrieval request
-     * @param context invocation context
-     * @param timeout shared timeout
-     * @return asynchronous retrieval outcome
+     * @param stage        source stage
+     * @param responseType response class
+     * @param <S>          response type
+     * @return narrowed stage
      */
-    private CompletionStage<Outcome<Realm.Retrieved>> retrieve(
-            final Realm.Retrieve request,
-            final Context context,
-            final Timeout timeout) {
-        if (!SUPPORTED_KINDS.contains(request.key().kind())) {
-            return completed(rejected(ErrorCode._400, "GitLab Enterprise retrieve kind is unsupported"));
-        }
-        if (timeout.expired()) {
-            return completed(failed(ErrorCode._408, "GitLab Enterprise retrieve has no remaining timeout"));
-        }
-        final Instant observedAt = FabricX.clock().now();
-        return withSecret(context, timeout, secret -> retrieve(secret, request.key(), observedAt, timeout));
+    private static <S> CompletionStage<Outcome<S>> narrow(
+            final CompletionStage<? extends Outcome<?>> stage,
+            final Class<S> responseType) {
+        return stage.thenApply(outcome -> switch (outcome) {
+            case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
+            case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
+            case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
+            default -> failed(ErrorCode._500, "GitLab delegated outcome is unsupported");
+        });
     }
 
     /**
-     * Retrieves one official User or group-backed Organization resource.
+     * Extracts and validates the official X-Next-Page value.
      *
-     * @param secret     open administrator-token lease
-     * @param key        stable resource key
-     * @param observedAt shared observation instant
-     * @param timeout    shared timeout
-     * @return retrieved resource or explicit absence
+     * @param headers response headers
+     * @param current current requested page
+     * @return next one-based page or zero at natural exhaustion
      */
-    private Outcome<Realm.Retrieved> retrieve(
-            final SecretLease secret,
-            final Realm.Key key,
-            final Instant observedAt,
-            final Timeout timeout) {
-        final String targetName = key.kind() == Realm.Kind.USER ? Builder.REALM_USER : Builder.REALM_ORGANIZATION;
-        final Outcome<JsonValue.ObjectValue> fetched = get(
-                url(targetName, List.of(key.externalId()), Map.of()),
-                secret,
-                timeout,
-                "retrieve");
-        if (!(fetched instanceof Outcome.Succeeded<JsonValue.ObjectValue> success)) {
-            return propagate(fetched);
+    private static int nextPage(final FabricX.Headers headers, final int current) {
+        Integer selected = null;
+        for (String header : headers.values(NEXT_PAGE_HEADER)) {
+            final String normalized = StringKit.trim(header);
+            if (normalized.isEmpty()) {
+                continue;
+            }
+            final int candidate = positiveDecimal(normalized, "next page");
+            if (selected != null && selected != candidate) {
+                throw new ValidateException("GitLab response contains conflicting next page values");
+            }
+            selected = candidate;
         }
-        final Realm.Resource resource = key.kind() == Realm.Kind.USER ? userResource(user(success.value()), observedAt)
-                : organizationResource(group(success.value()), observedAt);
-        if (!key.equals(resource.key())) {
-            return failed(ErrorCode._502, "GitLab Enterprise retrieval returned a different stable identifier");
+        if (selected != null && selected <= current) {
+            throw new ValidateException("GitLab response next page does not advance pagination");
         }
-        return Outcome.succeeded(new Realm.Retrieved(Optional.of(resource)));
+        return selected == null ? 0 : selected;
+    }
+
+    /**
+     * Reads a non-negative integer member.
+     *
+     * @param object parent object
+     * @param name   member name
+     * @return non-negative integer
+     */
+    private static int nonNegativeInt(final JsonValue.ObjectValue object, final String name) {
+        final int value = requiredInt(object, name);
+        if (value < 0) {
+            throw new ValidateException(name + " must not be negative");
+        }
+        return value;
+    }
+
+    /**
+     * Converts an optional string to JSON null or string.
+     *
+     * @param value optional string
+     * @return JSON value
+     */
+    private static JsonValue nullable(final Optional<String> value) {
+        return value.isPresent() ? new JsonValue.StringValue(value.getOrNull()) : JsonValue.NullValue.instance();
+    }
+
+    /**
+     * Reads an explicit nullable cursor string.
+     *
+     * @param object parent object
+     * @param name   member name
+     * @return optional string
+     */
+    private static Optional<String> nullableString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value instanceof JsonValue.NullValue) {
+            return Optional.empty();
+        }
+        if (!(value instanceof JsonValue.StringValue text)) {
+            throw new ValidateException(name + " must be a string or null");
+        }
+        return Optional.of(requireText(text.value(), name));
+    }
+
+    /**
+     * Creates one JSON integer.
+     *
+     * @param value integer value
+     * @return JSON number
+     */
+    private static JsonValue.NumberValue number(final long value) {
+        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
+    }
+
+    /**
+     * Decodes one bounded response object.
+     *
+     * @param response successful response
+     * @return decoded object
+     */
+    private JsonValue.ObjectValue object(final Response response) {
+        return requiredObject(value(response), "GitLab Enterprise response");
+    }
+
+    /**
+     * Reads an optional stable GitLab numeric identifier.
+     *
+     * @param object parent object
+     * @param name   member name
+     * @return canonical identifier when present
+     */
+    private static Optional<String> optionalIdentifier(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value == null || value instanceof JsonValue.NullValue) {
+            return Optional.empty();
+        }
+        return Optional.of(requiredIdentifier(object, name));
+    }
+
+    /**
+     * Creates one immutable single identifier map.
+     *
+     * @param name  identifier name
+     * @param value identifier value
+     * @return immutable ordered map
+     */
+    private static Map<String, String> orderedIdentifier(final String name, final String value) {
+        final Map<String, String> result = new LinkedHashMap<>();
+        result.put(name, value);
+        return Collections.unmodifiableMap(result);
+    }
+
+    /**
+     * Converts one GitLab group projection to a normalized organization resource.
+     *
+     * @param group      group projection
+     * @param observedAt observation instant
+     * @return immutable organization resource
+     */
+    private static Realm.Resource organizationResource(final Group group, final Instant observedAt) {
+        return new Realm.Resource(new Realm.Key(Realm.Kind.ORGANIZATION, group.id()),
+                orderedIdentifier("full_path", group.fullPath()), group.name(), Realm.State.UNKNOWN, EMPTY_ATTRIBUTES,
+                observedAt);
+    }
+
+    /**
+     * Emits a page with one canonical continuation cursor.
+     *
+     * @param resources resource projections accumulated for the current page
+     * @param relations relation projections accumulated for the current page
+     * @param state     current state
+     * @param position  next position
+     * @return successful page
+     */
+    private Outcome<Realm.Page> output(
+            final List<Realm.Resource> resources,
+            final List<Realm.Relation> relations,
+            final CursorState state,
+            final Position position) {
+        return Outcome.succeeded(
+                new Realm.Page(resources, relations,
+                        Optional.of(encode(new CursorState(state.phase(), state.kinds(), position)))));
     }
 
     /**
@@ -1092,276 +1104,134 @@ public class GitLabRealmAdapter implements VendorAdapter {
     }
 
     /**
-     * Advances a membership phase to the following group or descendant page.
+     * Creates one child-to-parent organization relation.
      *
-     * @param resources normalized resources produced for the current Team
-     * @param relations normalized relations produced for the current Team
-     * @param state     current dependent phase state
-     * @param parent    replayed parent page
-     * @return continued or completed normalized page
+     * @param group      child group projection
+     * @param observedAt observation instant
+     * @return immutable hierarchy relation
      */
-    private Outcome<Realm.Page> advanceParent(
-            final Map<Realm.Key, Realm.Resource> resources,
-            final Map<Realm.RelationKey, Realm.Relation> relations,
-            final CursorState state,
-            final ParentPage parent) {
-        final int following = parent.index() + 1;
-        if (following < parent.items().size()) {
-            return output(
-                    List.copyOf(resources.values()),
-                    List.copyOf(relations.values()),
-                    state,
-                    Position.group(state.position().start(), parent.items().get(following).id(), Normal._1));
-        }
-        if (parent.next() > 0) {
-            return output(
-                    List.copyOf(resources.values()),
-                    List.copyOf(relations.values()),
-                    state,
-                    Position.page(parent.next()));
-        }
-        return complete(List.copyOf(resources.values()), List.copyOf(relations.values()), state);
+    private static Realm.Relation parentRelation(final Group group, final Instant observedAt) {
+        return new Realm.Relation(
+                new Realm.RelationKey(Realm.RelationKind.PARENT, new Realm.Key(Realm.Kind.ORGANIZATION, group.id()),
+                        new Realm.Key(Realm.Kind.ORGANIZATION, group.parentId().getOrNull())),
+                EMPTY_ATTRIBUTES, observedAt);
     }
 
     /**
-     * Loads, validates, executes with, and closes one administrator-token lease.
+     * Parses one canonical positive decimal cursor value.
      *
-     * @param context   invocation context
-     * @param timeout   shared timeout
-     * @param operation synchronous operation using the open lease
-     * @param <T>       successful value type
-     * @return asynchronous operation outcome
+     * @param value lexical decimal
+     * @return positive integer
      */
-    private <T> CompletionStage<Outcome<T>> withSecret(
-            final Context context,
-            final Timeout timeout,
-            final FunctionX<SecretLease, Outcome<T>> operation) {
-        final CompletionStage<Outcome<SecretLoader.Record>> loaded;
+    private static int positiveDecimal(final String value) {
+        return positiveDecimal(value, "cursor index");
+    }
+
+    /**
+     * Parses one canonical positive decimal value with a safe semantic label.
+     *
+     * @param value lexical decimal
+     * @param label semantic label
+     * @return positive integer
+     */
+    private static int positiveDecimal(final String value, final String label) {
         try {
-            loaded = services.secretLoader()
-                    .load(new SecretLoader.Request(services.entry(), options.credential()), context, timeout);
-        } catch (RuntimeException ignored) {
-            return completed(failed(ErrorCode._500, "GitLab Enterprise Secret Loader failed before returning a stage"));
-        }
-        if (loaded == null) {
-            return completed(failed(ErrorCode._500, "GitLab Enterprise Secret Loader returned no stage"));
-        }
-        return loaded.<Outcome<SecretLoader.Record>>handle(
-                (outcome, cause) -> cause == null && outcome != null ? outcome
-                        : failed(ErrorCode._500, "GitLab Enterprise Secret Loader stage failed"))
-                .thenCompose(outcome -> switch (outcome) {
-                    case Outcome.Succeeded<SecretLoader.Record> success -> execute(success.value(), timeout, operation);
-                    case Outcome.Rejected<SecretLoader.Record> rejected -> completed(
-                            Outcome.rejected(rejected.failure()));
-                    case Outcome.Failed<SecretLoader.Record> failed -> completed(Outcome.failed(failed.failure()));
-                    default -> completed(
-                            failed(ErrorCode._500, "GitLab Enterprise Secret Loader returned an unsupported outcome"));
-                });
-    }
-
-    /**
-     * Parses one loaded record and binds its lease to one terminal asynchronous close point.
-     *
-     * @param loaded    loaded Secret record
-     * @param timeout   shared timeout
-     * @param operation synchronous operation using the lease
-     * @param <T>       successful value type
-     * @return asynchronous closed operation outcome
-     */
-    private <T> CompletionStage<Outcome<T>> execute(
-            final SecretLoader.Record loaded,
-            final Timeout timeout,
-            final FunctionX<SecretLease, Outcome<T>> operation) {
-        final SecretLease raw = loaded == null ? null : loaded.lease();
-        final SecretLease secret;
-        try {
-            secret = services.secretParser().parse(services.entry(), options.credential(), loaded);
-        } catch (RuntimeException ignored) {
-            if (raw != null) {
-                raw.close();
+            final int result = Integer.parseInt(value);
+            if (result <= 0 || !Integer.toString(result).equals(value)) {
+                throw new ValidateException("GitLab " + label + " must be canonical and positive");
             }
-            return completed(failed(ErrorCode._500, "GitLab Enterprise loaded Secret could not be validated"));
-        }
-        try {
-            return CompletableFuture.<Outcome<T>>supplyAsync(() -> {
-                if (timeout.expired()) {
-                    return failed(ErrorCode._408, "GitLab Enterprise operation has no remaining timeout");
-                }
-                try {
-                    return Assert.notNull(
-                            FunctionKit.applyUnwrapped(operation, secret),
-                            "GitLab Enterprise operation returned no outcome");
-                } catch (TimeoutException ignored) {
-                    return failed(ErrorCode._408, "GitLab Enterprise operation timed out");
-                } catch (ValidateException ignored) {
-                    return failed(ErrorCode._502, "GitLab Enterprise returned an invalid projection");
-                } catch (RuntimeException ignored) {
-                    return failed(ErrorCode._503, "GitLab Enterprise transport is unavailable");
-                }
-            }, services.executor()).whenComplete((ignored, cause) -> secret.close());
-        } catch (RuntimeException ignored) {
-            secret.close();
-            return completed(failed(ErrorCode._500, "GitLab Enterprise operation could not be scheduled"));
+            return result;
+        } catch (NumberFormatException cause) {
+            throw new ValidateException("GitLab " + label + " is invalid", cause);
         }
     }
 
     /**
-     * Reads the configured top-level GitLab group.
+     * Propagates a non-success outcome.
      *
-     * @param secret    open administrator-token lease
-     * @param timeout   shared timeout
-     * @param operation safe operation label
-     * @return validated root group
+     * @param outcome source outcome
+     * @param <T>     target type
+     * @return propagated outcome
      */
-    private Outcome<Group> root(final SecretLease secret, final Timeout timeout, final String operation) {
-        final Outcome<JsonValue.ObjectValue> fetched = get(
-                target(Builder.REALM_ORGANIZATIONS).url(),
-                secret,
-                timeout,
-                operation);
-        if (!(fetched instanceof Outcome.Succeeded<JsonValue.ObjectValue> success)) {
-            return propagate(fetched);
-        }
-        try {
-            return Outcome.succeeded(group(success.value()));
-        } catch (RuntimeException ignored) {
-            return failed(ErrorCode._502, "GitLab returned an invalid root group");
-        }
+    private static <T> Outcome<T> propagate(final Outcome<?> outcome) {
+        return switch (outcome) {
+            case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
+            case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
+            default -> failed(ErrorCode._500, "GitLab internal outcome cannot be propagated");
+        };
     }
 
     /**
-     * Reads one official descendant-group page.
+     * Adds one relation with page-local conflict detection.
      *
-     * @param rootId    stable root group identifier
-     * @param page      one-based page
-     * @param limit     outward page limit
-     * @param secret    open administrator-token lease
-     * @param timeout   shared timeout
-     * @param operation safe operation label
-     * @return validated descendant page
+     * @param values   relation map
+     * @param relation candidate relation
+     * @param label    projection label
      */
-    private Outcome<WirePage<Group>> descendants(
-            final String rootId,
-            final int page,
-            final int limit,
-            final SecretLease secret,
-            final Timeout timeout,
-            final String operation) {
-        final Url request = url(Builder.REALM_ORGANIZATION, List.of(rootId, "descendant_groups"), query(page, limit));
-        return collection(request, page, secret, timeout, operation, GitLabRealmAdapter::group);
-    }
-
-    /**
-     * Reads one direct or all-members page for a stable group.
-     *
-     * @param groupId   stable group identifier
-     * @param all       whether to use the inherited-inclusive members endpoint
-     * @param page      one-based page
-     * @param limit     outward page limit
-     * @param secret    open administrator-token lease
-     * @param timeout   shared timeout
-     * @param operation safe operation label
-     * @return validated membership page
-     */
-    private Outcome<WirePage<Member>> memberPage(
-            final String groupId,
-            final boolean all,
-            final int page,
-            final int limit,
-            final SecretLease secret,
-            final Timeout timeout,
-            final String operation) {
-        final List<String> segments = all ? List.of(groupId, "members", "all") : List.of(groupId, "members");
-        return collection(
-                url(Builder.REALM_ORGANIZATION_USERS, segments, query(page, limit)),
-                page,
-                secret,
-                timeout,
-                operation,
-                GitLabRealmAdapter::member);
-    }
-
-    /**
-     * Reads all direct member identifiers required to classify an all-members page.
-     *
-     * @param groupId   stable group identifier
-     * @param secret    open administrator-token lease
-     * @param timeout   shared timeout
-     * @param operation safe operation label
-     * @return immutable direct member identifier set
-     */
-    private Outcome<Set<String>> directIdentifiers(
-            final String groupId,
-            final SecretLease secret,
-            final Timeout timeout,
-            final String operation) {
-        final Set<String> identifiers = new LinkedHashSet<>();
-        int page = Normal._1;
-        while (true) {
-            final Outcome<WirePage<Member>> fetched = memberPage(
-                    groupId,
-                    false,
-                    page,
-                    Normal._100,
-                    secret,
-                    timeout,
-                    operation);
-            if (!(fetched instanceof Outcome.Succeeded<WirePage<Member>> success)) {
-                return propagate(fetched);
-            }
-            for (Member member : success.value().items()) {
-                identifiers.add(member.user().id());
-            }
-            if (success.value().next() == 0) {
-                return Outcome.succeeded(Set.copyOf(identifiers));
-            }
-            page = success.value().next();
+    private static void putRelation(
+            final Map<Realm.RelationKey, Realm.Relation> values,
+            final Realm.Relation relation,
+            final String label) {
+        final Realm.Relation previous = values.putIfAbsent(relation.key(), relation);
+        if (previous != null && !previous.equals(relation)) {
+            throw new ValidateException(label + " contains a conflicting relation key");
         }
     }
 
     /**
-     * Reads one JSON-array collection and validates its X-Next-Page continuation.
+     * Adds one resource with page-local conflict detection.
      *
-     * @param url       exact collection URL
-     * @param page      current one-based page
-     * @param secret    open administrator-token lease
-     * @param timeout   shared timeout
-     * @param operation safe operation label
-     * @param parser    minimal item parser
-     * @param <T>       minimal item type
-     * @return validated collection page
+     * @param values   resource map
+     * @param resource candidate resource
+     * @param label    projection label
      */
-    private <T> Outcome<WirePage<T>> collection(
-            final Url url,
-            final int page,
-            final SecretLease secret,
-            final Timeout timeout,
-            final String operation,
-            final FunctionX<JsonValue.ObjectValue, T> parser) {
-        return request(url, secret, timeout, operation, response -> {
-            final List<T> items = new ArrayList<>();
-            for (JsonValue value : array(response)) {
-                items.add(FunctionKit.applyUnwrapped(parser, requiredObject(value, "GitLab collection item")));
-            }
-            return new WirePage<>(items, nextPage(response.headers(), page));
-        });
+    private static void putResource(
+            final Map<Realm.Key, Realm.Resource> values,
+            final Realm.Resource resource,
+            final String label) {
+        final Realm.Resource previous = values.putIfAbsent(resource.key(), resource);
+        if (previous != null && !previous.equals(resource)) {
+            throw new ValidateException(label + " contains a conflicting resource key");
+        }
     }
 
     /**
-     * Executes one GitLab management GET and decodes a successful object.
+     * Creates one exact GitLab page query.
      *
-     * @param url       manifest-derived URL
-     * @param secret    open administrator-token lease
-     * @param timeout   shared timeout
-     * @param operation safe operation label
-     * @return decoded object or classified failure
+     * @param page  one-based page
+     * @param limit outward page limit
+     * @return immutable query map
      */
-    private Outcome<JsonValue.ObjectValue> get(
-            final Url url,
-            final SecretLease secret,
-            final Timeout timeout,
-            final String operation) {
-        return request(url, secret, timeout, operation, this::object);
+    private static Map<String, String> query(final int page, final int limit) {
+        return Map.of("per_page", Integer.toString(Math.min(limit, Normal._100)), "page", Integer.toString(page));
+    }
+
+    /**
+     * Creates one rejection.
+     *
+     * @param code        error code
+     * @param description safe diagnostic description
+     * @param <T>         value type
+     * @return rejected outcome
+     */
+    private static <T> Outcome<T> rejected(final Errors code, final String description) {
+        return rejected(code, description, Map.of());
+    }
+
+    /**
+     * Creates one detailed rejection.
+     *
+     * @param code        error code
+     * @param description safe diagnostic description
+     * @param details     safe details
+     * @param <T>         value type
+     * @return rejected outcome
+     */
+    private static <T> Outcome<T> rejected(
+            final Errors code,
+            final String description,
+            final Map<String, JsonValue> details) {
+        return Outcome.rejected(new Outcome.Failure(code, description, new JsonValue.ObjectValue(details)));
     }
 
     /**
@@ -1405,40 +1275,289 @@ public class GitLabRealmAdapter implements VendorAdapter {
     }
 
     /**
-     * Validates and classifies one official GitLab error response.
+     * Reads a required array member.
      *
-     * @param response  owned unsuccessful response
-     * @param operation safe operation label
-     * @param <T>       expected success type
-     * @return classified failure or rejection
+     * @param object parent object
+     * @param name   member name
+     * @return array values
      */
-    private <T> Outcome<T> httpFailure(final Response response, final String operation) {
-        final int status = response.code();
+    private static List<JsonValue> requiredArray(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.ArrayValue array)) {
+            throw new ValidateException(name + " must be a JSON array");
+        }
+        return array.values();
+    }
+
+    /**
+     * Reads one positive stable GitLab numeric identifier without precision loss.
+     *
+     * @param object parent object
+     * @param name   member name
+     * @return canonical decimal identifier
+     */
+    private static String requiredIdentifier(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        final BigInteger identifier;
         try {
-            final JsonValue.ObjectValue error = object(response);
-            final JsonValue message = error.values().get("message");
-            if (message == null || message instanceof JsonValue.NullValue) {
-                throw new ValidateException("GitLab error response omits message");
+            if (value instanceof JsonValue.NumberValue number) {
+                identifier = number.value().toBigIntegerExact();
+            } else if (value instanceof JsonValue.StringValue text) {
+                identifier = new BigInteger(text.value());
+                if (!identifier.toString().equals(text.value())) {
+                    throw new ValidateException(name + " must be a canonical decimal identifier");
+                }
+            } else {
+                throw new ValidateException(name + " must be a numeric identifier");
             }
+        } catch (ArithmeticException | NumberFormatException cause) {
+            throw new ValidateException(name + " must be an exact decimal identifier", cause);
+        }
+        if (identifier.signum() <= 0) {
+            throw new ValidateException(name + " must be a positive identifier");
+        }
+        return identifier.toString();
+    }
+
+    /**
+     * Reads a required integer member.
+     *
+     * @param object parent object
+     * @param name   member name
+     * @return exact integer
+     */
+    private static int requiredInt(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value instanceof JsonValue.NumberValue number) {
+            try {
+                return number.value().intValueExact();
+            } catch (ArithmeticException cause) {
+                throw new ValidateException(name + " must be an exact integer", cause);
+            }
+        }
+        if (value instanceof JsonValue.StringValue text) {
+            try {
+                return Integer.parseInt(text.value());
+            } catch (NumberFormatException cause) {
+                throw new ValidateException(name + " must be an exact integer", cause);
+            }
+        }
+        throw new ValidateException(name + " must be an integer");
+    }
+
+    /**
+     * Reads a required object member.
+     *
+     * @param object parent object
+     * @param name   member name
+     * @return object member
+     */
+    private static JsonValue.ObjectValue requiredObject(final JsonValue.ObjectValue object, final String name) {
+        return requiredObject(object.values().get(name), name);
+    }
+
+    /**
+     * Narrows one value to an object.
+     *
+     * @param value decoded value
+     * @param label value label
+     * @return object value
+     */
+    private static JsonValue.ObjectValue requiredObject(final JsonValue value, final String label) {
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException(label + " must be a JSON object");
+        }
+        return object;
+    }
+
+    /**
+     * Reads a required non-blank string member.
+     *
+     * @param object parent object
+     * @param name   member name
+     * @return validated string
+     */
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.StringValue text)) {
+            throw new ValidateException(name + " must be a JSON string");
+        }
+        return requireText(text.value(), name);
+    }
+
+    /**
+     * Validates the requested kind closure.
+     *
+     * @param kinds requested kinds
+     */
+    private static void requireKinds(final Set<Realm.Kind> kinds) {
+        if (kinds.isEmpty() || !SUPPORTED_KINDS.containsAll(kinds)) {
+            throw new ValidateException("GitLab snapshot contains an unsupported kind");
+        }
+    }
+
+    /**
+     * Validates text without trimming it.
+     *
+     * @param value text value
+     * @param label semantic label
+     * @return original text
+     */
+    private static String requireText(final String value, final String label) {
+        final String result;
+        try {
+            result = Assert.notBlank(value, label + " must not be blank");
+        } catch (IllegalArgumentException cause) {
+            throw new ValidateException(label + " must not be blank", cause);
+        }
+        if (!result.equals(StringKit.trim(result))) {
+            throw new ValidateException(label + " must not contain surrounding whitespace");
+        }
+        return result;
+    }
+
+    /**
+     * Validates and executes one stable-key retrieval under a fresh Secret lease.
+     *
+     * @param request retrieval request
+     * @param context invocation context
+     * @param timeout shared timeout
+     * @return asynchronous retrieval outcome
+     */
+    private CompletionStage<Outcome<Realm.Retrieved>> retrieve(
+            final Realm.Retrieve request,
+            final Context context,
+            final Timeout timeout) {
+        if (!SUPPORTED_KINDS.contains(request.key().kind())) {
+            return completed(rejected(ErrorCode._400, "GitLab Enterprise retrieve kind is unsupported"));
+        }
+        if (timeout.expired()) {
+            return completed(failed(ErrorCode._408, "GitLab Enterprise retrieve has no remaining timeout"));
+        }
+        final Instant observedAt = FabricX.clock().now();
+        return withSecret(context, timeout, secret -> retrieve(secret, request.key(), observedAt, timeout));
+    }
+
+    /**
+     * Retrieves one official User or group-backed Organization resource.
+     *
+     * @param secret     open administrator-token lease
+     * @param key        stable resource key
+     * @param observedAt shared observation instant
+     * @param timeout    shared timeout
+     * @return retrieved resource or explicit absence
+     */
+    private Outcome<Realm.Retrieved> retrieve(
+            final SecretLease secret,
+            final Realm.Key key,
+            final Instant observedAt,
+            final Timeout timeout) {
+        final String targetName = key.kind() == Realm.Kind.USER ? Builder.REALM_USER : Builder.REALM_ORGANIZATION;
+        final Outcome<JsonValue.ObjectValue> fetched = get(
+                url(targetName, List.of(key.externalId()), Map.of()),
+                secret,
+                timeout,
+                "retrieve");
+        if (!(fetched instanceof Outcome.Succeeded<JsonValue.ObjectValue> success)) {
+            return propagate(fetched);
+        }
+        final Realm.Resource resource = key.kind() == Realm.Kind.USER ? userResource(user(success.value()), observedAt)
+                : organizationResource(group(success.value()), observedAt);
+        if (!key.equals(resource.key())) {
+            return failed(ErrorCode._502, "GitLab Enterprise retrieval returned a different stable identifier");
+        }
+        return Outcome.succeeded(new Realm.Retrieved(Optional.of(resource)));
+    }
+
+    /**
+     * Reads the configured top-level group as the snapshot root organization.
+     *
+     * @param secret     open administrator-token lease
+     * @param state      root cursor state
+     * @param observedAt shared observation instant
+     * @param timeout    shared timeout
+     * @return normalized root organization page
+     */
+    private Outcome<Realm.Page> root(
+            final SecretLease secret,
+            final CursorState state,
+            final Instant observedAt,
+            final Timeout timeout) {
+        final Outcome<Group> fetched = root(secret, timeout, "snapshot");
+        if (!(fetched instanceof Outcome.Succeeded<Group> success)) {
+            return propagate(fetched);
+        }
+        return complete(List.of(organizationResource(success.value(), observedAt)), List.of(), state);
+    }
+
+    /**
+     * Reads the configured top-level GitLab group.
+     *
+     * @param secret    open administrator-token lease
+     * @param timeout   shared timeout
+     * @param operation safe operation label
+     * @return validated root group
+     */
+    private Outcome<Group> root(final SecretLease secret, final Timeout timeout, final String operation) {
+        final Outcome<JsonValue.ObjectValue> fetched = get(
+                target(Builder.REALM_ORGANIZATIONS).url(),
+                secret,
+                timeout,
+                operation);
+        if (!(fetched instanceof Outcome.Succeeded<JsonValue.ObjectValue> success)) {
+            return propagate(fetched);
+        }
+        try {
+            return Outcome.succeeded(group(success.value()));
         } catch (RuntimeException ignored) {
-            return failed(ErrorCode._502, "GitLab Enterprise returned an invalid error envelope");
+            return failed(ErrorCode._502, "GitLab returned an invalid root group");
         }
-        final Map<String, JsonValue> details = details(operation, status, response.headers());
-        details.put(Builder.ERROR_CODE_FIELD, number(status));
-        if (status == Http.Status.BAD_REQUEST || status == Http.Status.CONFLICT
-                || status == Http.Status.UNPROCESSABLE_CONTENT) {
-            return rejected(ErrorCode._400, "GitLab Enterprise rejected the request", details);
+    }
+
+    /**
+     * Validates and executes one snapshot under a fresh Secret lease.
+     *
+     * @param request snapshot request
+     * @param context invocation context
+     * @param timeout shared timeout
+     * @return asynchronous snapshot outcome
+     */
+    private CompletionStage<Outcome<Realm.Page>> snapshot(
+            final Realm.Snapshot request,
+            final Context context,
+            final Timeout timeout) {
+        final CursorState state;
+        try {
+            requireKinds(request.kinds());
+            state = request.cursor().isPresent() ? decode(request.cursor().getOrNull(), request.kinds())
+                    : CursorState.initial(request.kinds());
+        } catch (RuntimeException ignored) {
+            return completed(rejected(ErrorCode._400, "GitLab Enterprise snapshot request is invalid"));
         }
-        if (status == Http.Status.UNAUTHORIZED) {
-            return rejected(ErrorCode._401, "GitLab Enterprise rejected the administrator token", details);
+        if (timeout.expired()) {
+            return completed(failed(ErrorCode._408, "GitLab Enterprise snapshot has no remaining timeout"));
         }
-        if (status == Http.Status.FORBIDDEN || status == Http.Status.NOT_FOUND) {
-            return rejected(ErrorCode._403, "GitLab Enterprise visibility or permission is insufficient", details);
+        final Instant observedAt = FabricX.clock().now();
+        return withSecret(context, timeout, secret -> switch (state.phase()) {
+            case ROOT -> root(secret, state, observedAt, timeout);
+            case DESCENDANTS -> descendants(secret, request, state, observedAt, timeout);
+            case DIRECT_MEMBERS -> members(secret, request, state, observedAt, timeout, false);
+            case ALL_MEMBERS -> members(secret, request, state, observedAt, timeout, true);
+        });
+    }
+
+    /**
+     * Resolves one required management endpoint.
+     *
+     * @param name target key
+     * @return resolved endpoint
+     */
+    private Endpoint target(final String name) {
+        final Endpoint endpoint = targets.management().get(name);
+        if (endpoint == null) {
+            throw new ValidateException("GitLab Enterprise manifest omits a required management target");
         }
-        if (status == Http.Status.TOO_MANY_REQUESTS) {
-            return failed(ErrorCode._429, "GitLab Enterprise is rate limited", details);
-        }
-        return failed(ErrorCode._502, "GitLab Enterprise returned an upstream error", details);
+        return endpoint;
     }
 
     /**
@@ -1462,168 +1581,41 @@ public class GitLabRealmAdapter implements VendorAdapter {
     }
 
     /**
-     * Resolves one required management endpoint.
+     * Parses one minimal GitLab user.
      *
-     * @param name target key
-     * @return resolved endpoint
+     * @param value decoded object
+     * @return validated user projection
      */
-    private Endpoint target(final String name) {
-        final Endpoint endpoint = targets.management().get(name);
-        if (endpoint == null) {
-            throw new ValidateException("GitLab Enterprise manifest omits a required management target");
-        }
-        return endpoint;
+    private static User user(final JsonValue.ObjectValue value) {
+        return new User(requiredIdentifier(value, "id"), requiredString(value, "username"),
+                requiredString(value, "name"), userState(requiredString(value, "state")));
     }
 
     /**
-     * Emits a page with one canonical continuation cursor.
+     * Converts one user projection to a normalized resource.
      *
-     * @param resources resource projections accumulated for the current page
-     * @param relations relation projections accumulated for the current page
-     * @param state     current state
-     * @param position  next position
-     * @return successful page
+     * @param user       user projection
+     * @param observedAt observation instant
+     * @return immutable user resource
      */
-    private Outcome<Realm.Page> output(
-            final List<Realm.Resource> resources,
-            final List<Realm.Relation> relations,
-            final CursorState state,
-            final Position position) {
-        return Outcome.succeeded(
-                new Realm.Page(resources, relations,
-                        Optional.of(encode(new CursorState(state.phase(), state.kinds(), position)))));
+    private static Realm.Resource userResource(final User user, final Instant observedAt) {
+        return new Realm.Resource(new Realm.Key(Realm.Kind.USER, user.id()),
+                orderedIdentifier("username", user.username()), user.name(), user.state(), EMPTY_ATTRIBUTES,
+                observedAt);
     }
 
     /**
-     * Completes one phase and advances to the next requested phase.
+     * Maps one exact GitLab user state to the normalized state closure.
      *
-     * @param resources resource projections accumulated for the current page
-     * @param relations relation projections accumulated for the current page
-     * @param state     completed state
-     * @return successful completed or continued page
+     * @param value exact upstream state
+     * @return normalized state
      */
-    private Outcome<Realm.Page> complete(
-            final List<Realm.Resource> resources,
-            final List<Realm.Relation> relations,
-            final CursorState state) {
-        Phase next = state.phase().next();
-        while (next != null && !state.kinds().contains(next.kind)) {
-            next = next.next();
-        }
-        return Outcome.succeeded(
-                new Realm.Page(resources, relations, next == null ? Optional.empty()
-                        : Optional.of(encode(new CursorState(next, state.kinds(), Position.initial())))));
-    }
-
-    /**
-     * Encodes one canonical six-field cursor.
-     *
-     * @param state cursor state
-     * @return opaque cursor
-     */
-    private Realm.Cursor encode(final CursorState state) {
-        final Map<String, JsonValue> envelope = new LinkedHashMap<>();
-        envelope.put(Builder.VENDOR_FIELD, new JsonValue.StringValue(GitLabManifest.ID.value()));
-        envelope.put(Builder.VARIANT_FIELD, new JsonValue.StringValue(GitLabManifest.ENTERPRISE.value()));
-        envelope.put(Builder.OPERATION_FIELD, number(Realm.Operation.SNAPSHOT.code()));
-        envelope.put(Builder.CURSOR_PHASE_FIELD, number(state.phase().code));
-        final List<JsonValue> kinds = new ArrayList<>();
-        for (Realm.Kind kind : state.kinds()) {
-            kinds.add(number(kind.code()));
-        }
-        envelope.put(Builder.CURSOR_KIND_FIELD, new JsonValue.ArrayValue(kinds));
-        final Map<String, JsonValue> position = new LinkedHashMap<>();
-        position.put(Builder.CURSOR_NEXT_FIELD, new JsonValue.StringValue(Integer.toString(state.position().start())));
-        if (state.phase() == Phase.DIRECT_MEMBERS || state.phase() == Phase.ALL_MEMBERS) {
-            position.put(Builder.CURSOR_PARENT_ID_FIELD, nullable(state.position().parentId()));
-            position.put(Builder.CURSOR_RELATION_OFFSET_FIELD, number(state.position().relationOffset()));
-        }
-        envelope.put(Builder.CURSOR_POSITION_FIELD, new JsonValue.ObjectValue(position));
-        return new Realm.Cursor(Base64.encodeUrlSafe(JsonKit.writeValue(new JsonValue.ObjectValue(envelope))));
-    }
-
-    /**
-     * Decodes and canonicalizes one cursor.
-     *
-     * @param cursor supplied cursor
-     * @param kinds  current requested kinds
-     * @return validated state
-     */
-    private CursorState decode(final Realm.Cursor cursor, final Set<Realm.Kind> kinds) {
-        try {
-            final JsonValue.ObjectValue envelope = requiredObject(
-                    JsonKit.readValue(Base64.decode(cursor.value()), Builder.MAXIMUM_REALM_JSON_DEPTH, true),
-                    "GitLab cursor");
-            exact(
-                    envelope,
-                    Set.of(
-                            Builder.VENDOR_FIELD,
-                            Builder.VARIANT_FIELD,
-                            Builder.OPERATION_FIELD,
-                            Builder.CURSOR_PHASE_FIELD,
-                            Builder.CURSOR_KIND_FIELD,
-                            Builder.CURSOR_POSITION_FIELD));
-            if (!GitLabManifest.ID.value().equals(requiredString(envelope, Builder.VENDOR_FIELD))
-                    || !GitLabManifest.ENTERPRISE.value().equals(requiredString(envelope, Builder.VARIANT_FIELD))
-                    || requiredInt(envelope, Builder.OPERATION_FIELD) != Realm.Operation.SNAPSHOT.code()) {
-                throw new ValidateException("GitLab cursor context is invalid");
-            }
-            final Phase phase = Phase.from(requiredInt(envelope, Builder.CURSOR_PHASE_FIELD));
-            final List<Realm.Kind> decodedKinds = kinds(requiredArray(envelope, Builder.CURSOR_KIND_FIELD));
-            if (!decodedKinds.equals(List.copyOf(kinds))) {
-                throw new ValidateException("GitLab cursor kinds do not match the request");
-            }
-            final JsonValue.ObjectValue raw = requiredObject(envelope, Builder.CURSOR_POSITION_FIELD);
-            final Position position;
-            if (phase == Phase.ROOT || phase == Phase.DESCENDANTS) {
-                exact(raw, Set.of(Builder.CURSOR_NEXT_FIELD));
-                position = Position.page(positiveDecimal(requiredString(raw, Builder.CURSOR_NEXT_FIELD)));
-            } else {
-                exact(
-                        raw,
-                        Set.of(
-                                Builder.CURSOR_NEXT_FIELD,
-                                Builder.CURSOR_PARENT_ID_FIELD,
-                                Builder.CURSOR_RELATION_OFFSET_FIELD));
-                position = Position.group(
-                        positiveDecimal(requiredString(raw, Builder.CURSOR_NEXT_FIELD)),
-                        nullableString(raw, Builder.CURSOR_PARENT_ID_FIELD).getOrNull(),
-                        nonNegativeInt(raw, Builder.CURSOR_RELATION_OFFSET_FIELD));
-            }
-            final CursorState state = new CursorState(phase, decodedKinds, position);
-            if (!encode(state).value().equals(cursor.value())) {
-                throw new ValidateException("GitLab cursor is not canonical");
-            }
-            return state;
-        } catch (ValidateException cause) {
-            throw cause;
-        } catch (RuntimeException cause) {
-            throw new ValidateException("GitLab cursor is invalid", cause);
-        }
-    }
-
-    /**
-     * Decodes one bounded response object.
-     *
-     * @param response successful response
-     * @return decoded object
-     */
-    private JsonValue.ObjectValue object(final Response response) {
-        return requiredObject(value(response), "GitLab Enterprise response");
-    }
-
-    /**
-     * Decodes one bounded response array.
-     *
-     * @param response successful response
-     * @return decoded array members
-     */
-    private List<JsonValue> array(final Response response) {
-        final JsonValue value = value(response);
-        if (!(value instanceof JsonValue.ArrayValue array)) {
-            throw new ValidateException("GitLab Enterprise response must be a JSON array");
-        }
-        return array.values();
+    private static Realm.State userState(final String value) {
+        return switch (value) {
+            case "active" -> Realm.State.ACTIVE;
+            case "blocked", "banned", "deactivated", "ldap_blocked", "blocked_pending_approval" -> Realm.State.INACTIVE;
+            default -> Realm.State.UNKNOWN;
+        };
     }
 
     /**
@@ -1638,108 +1630,39 @@ public class GitLabRealmAdapter implements VendorAdapter {
     }
 
     /**
-     * Builds safe failure details.
+     * Loads, validates, executes with, and closes one administrator-token lease.
      *
-     * @param operation operation label
-     * @param status    HTTP status
-     * @param headers   response headers
-     * @return mutable allow-listed details for optional error code insertion
+     * @param context   invocation context
+     * @param timeout   shared timeout
+     * @param operation synchronous operation using the open lease
+     * @param <T>       successful value type
+     * @return asynchronous operation outcome
      */
-    private Map<String, JsonValue> details(final String operation, final int status, final FabricX.Headers headers) {
-        final Map<String, JsonValue> values = new LinkedHashMap<>();
-        values.put(Builder.VENDOR_FIELD, new JsonValue.StringValue(GitLabManifest.ID.value()));
-        values.put(Builder.VARIANT_FIELD, new JsonValue.StringValue(variant.variant().value()));
-        values.put(Builder.OPERATION_FIELD, new JsonValue.StringValue(operation));
-        values.put(Builder.HTTP_STATUS_FIELD, number(status));
-        final String retry = headers.get(Http.Header.RETRY_AFTER);
-        if (retry != null) {
-            try {
-                final long seconds = Long.parseLong(retry);
-                if (seconds >= 0L) {
-                    values.put(Builder.RETRY_AFTER_SECONDS_FIELD, number(seconds));
-                }
-            } catch (NumberFormatException ignored) {
-                values.remove(Builder.RETRY_AFTER_SECONDS_FIELD);
-            }
+    private <T> CompletionStage<Outcome<T>> withSecret(
+            final Context context,
+            final Timeout timeout,
+            final FunctionX<SecretLease, Outcome<T>> operation) {
+        final CompletionStage<Outcome<SecretLoader.Record>> loaded;
+        try {
+            loaded = services.secretLoader()
+                    .load(new SecretLoader.Request(services.entry(), options.credential()), context, timeout);
+        } catch (RuntimeException ignored) {
+            return completed(failed(ErrorCode._500, "GitLab Enterprise Secret Loader failed before returning a stage"));
         }
-        return values;
-    }
-
-    /**
-     * Defines the finite GitLab snapshot phase order.
-     */
-    private enum Phase {
-
-        /**
-         * Reads the configured top-level group.
-         */
-        ROOT(1, Realm.Kind.ORGANIZATION),
-
-        /**
-         * Reads descendant groups.
-         */
-        DESCENDANTS(2, Realm.Kind.ORGANIZATION),
-
-        /**
-         * Reads direct group members.
-         */
-        DIRECT_MEMBERS(3, Realm.Kind.USER),
-
-        /**
-         * Reads inherited-inclusive group members and emits only inherited entries.
-         */
-        ALL_MEMBERS(4, Realm.Kind.USER);
-
-        /**
-         * Stable phase code.
-         */
-        private final int code;
-
-        /**
-         * Resource kind enabling the phase.
-         */
-        private final Realm.Kind kind;
-
-        /**
-         * Creates one phase.
-         *
-         * @param code stable code
-         * @param kind enabling kind
-         */
-        Phase(final int code, final Realm.Kind kind) {
-            this.code = code;
-            this.kind = kind;
+        if (loaded == null) {
+            return completed(failed(ErrorCode._500, "GitLab Enterprise Secret Loader returned no stage"));
         }
-
-        /**
-         * Resolves one stable phase code.
-         *
-         * @param code stable code
-         * @return phase
-         */
-        private static Phase from(final int code) {
-            for (Phase phase : values()) {
-                if (phase.code == code) {
-                    return phase;
-                }
-            }
-            throw new ValidateException("GitLab cursor phase is unknown");
-        }
-
-        /**
-         * Returns the following frozen phase.
-         *
-         * @return following phase or {@code null}
-         */
-        private Phase next() {
-            return switch (this) {
-                case ROOT -> DESCENDANTS;
-                case DESCENDANTS -> DIRECT_MEMBERS;
-                case DIRECT_MEMBERS -> ALL_MEMBERS;
-                case ALL_MEMBERS -> null;
-            };
-        }
-
+        return loaded.<Outcome<SecretLoader.Record>>handle(
+                (outcome, cause) -> cause == null && outcome != null ? outcome
+                        : failed(ErrorCode._500, "GitLab Enterprise Secret Loader stage failed"))
+                .thenCompose(outcome -> switch (outcome) {
+                    case Outcome.Succeeded<SecretLoader.Record> success -> execute(success.value(), timeout, operation);
+                    case Outcome.Rejected<SecretLoader.Record> rejected -> completed(
+                            Outcome.rejected(rejected.failure()));
+                    case Outcome.Failed<SecretLoader.Record> failed -> completed(Outcome.failed(failed.failure()));
+                    default -> completed(
+                            failed(ErrorCode._500, "GitLab Enterprise Secret Loader returned an unsupported outcome"));
+                });
     }
 
     /**
@@ -1809,6 +1732,18 @@ public class GitLabRealmAdapter implements VendorAdapter {
         }
 
         /**
+         * Creates a dependent group-member position.
+         *
+         * @param start          official descendant page
+         * @param parentId       replay group identifier
+         * @param relationOffset member collection page
+         * @return dependent position
+         */
+        private static Position group(final int start, final String parentId, final int relationOffset) {
+            return new Position(start, Optional.ofNullable(parentId), relationOffset);
+        }
+
+        /**
          * Creates the initial position.
          *
          * @return initial position
@@ -1825,18 +1760,6 @@ public class GitLabRealmAdapter implements VendorAdapter {
          */
         private static Position page(final int start) {
             return new Position(start, Optional.empty(), 0);
-        }
-
-        /**
-         * Creates a dependent group-member position.
-         *
-         * @param start          official descendant page
-         * @param parentId       replay group identifier
-         * @param relationOffset member collection page
-         * @return dependent position
-         */
-        private static Position group(final int start, final String parentId, final int relationOffset) {
-            return new Position(start, Optional.ofNullable(parentId), relationOffset);
         }
 
         /**
@@ -1980,6 +1903,83 @@ public class GitLabRealmAdapter implements VendorAdapter {
             if (accessLevel < 0) {
                 throw new ValidateException("GitLab member access level must not be negative");
             }
+        }
+
+    }
+
+    /**
+     * Defines the finite GitLab snapshot phase order.
+     */
+    private enum Phase {
+
+        /**
+         * Reads the configured top-level group.
+         */
+        ROOT(1, Realm.Kind.ORGANIZATION),
+
+        /**
+         * Reads descendant groups.
+         */
+        DESCENDANTS(2, Realm.Kind.ORGANIZATION),
+
+        /**
+         * Reads direct group members.
+         */
+        DIRECT_MEMBERS(3, Realm.Kind.USER),
+
+        /**
+         * Reads inherited-inclusive group members and emits only inherited entries.
+         */
+        ALL_MEMBERS(4, Realm.Kind.USER);
+
+        /**
+         * Stable phase code.
+         */
+        private final int code;
+
+        /**
+         * Resource kind enabling the phase.
+         */
+        private final Realm.Kind kind;
+
+        /**
+         * Creates one phase.
+         *
+         * @param code stable code
+         * @param kind enabling kind
+         */
+        Phase(final int code, final Realm.Kind kind) {
+            this.code = code;
+            this.kind = kind;
+        }
+
+        /**
+         * Resolves one stable phase code.
+         *
+         * @param code stable code
+         * @return phase
+         */
+        private static Phase from(final int code) {
+            for (Phase phase : values()) {
+                if (phase.code == code) {
+                    return phase;
+                }
+            }
+            throw new ValidateException("GitLab cursor phase is unknown");
+        }
+
+        /**
+         * Returns the following frozen phase.
+         *
+         * @return following phase or {@code null}
+         */
+        private Phase next() {
+            return switch (this) {
+                case ROOT -> DESCENDANTS;
+                case DESCENDANTS -> DIRECT_MEMBERS;
+                case DIRECT_MEMBERS -> ALL_MEMBERS;
+                case ALL_MEMBERS -> null;
+            };
         }
 
     }

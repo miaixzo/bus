@@ -84,6 +84,22 @@ public class ScimPatchCodec {
     }
 
     /**
+     * Decodes one bounded PatchOp body without interpreting route or header state.
+     *
+     * @param body owned request body closed by this method
+     * @return typed PatchOp owning all decoded password leases
+     * @throws IllegalArgumentException if {@code body} is {@code null}
+     * @throws ValidateException        if the media type, JSON, schema, or operation is invalid
+     */
+    public PatchOp decode(final Body body) {
+        final Body encoded = Assert.notNull(body, "SCIM PatchOp body must not be null");
+        try (encoded) {
+            final JsonValue.ObjectValue object = ScimResourceCodec.object(encoded, maximumBytes, maximumDepth);
+            return decode(object);
+        }
+    }
+
+    /**
      * Decodes one already bounded PatchOp JSON object for the SCIM Bulk request codec.
      * <p>
      * This package-private entry preserves a single implementation of PatchOp member, operation, and secret-lifetime
@@ -118,6 +134,17 @@ public class ScimPatchCodec {
         } catch (RuntimeException exception) {
             close(operations);
             throw exception;
+        }
+    }
+
+    /**
+     * Erases secret values owned by operations accumulated before a decode failure.
+     *
+     * @param operations partially decoded operation sequence
+     */
+    private static void close(final List<PatchOperation> operations) {
+        for (PatchOperation operation : operations) {
+            operation.close();
         }
     }
 
@@ -161,21 +188,6 @@ public class ScimPatchCodec {
     }
 
     /**
-     * Parses the filter embedded in a PATCH valuePath before constructing the protocol value.
-     *
-     * @param path candidate PATCH path
-     */
-    private static void validatePatchPathFilter(final String path) {
-        final int open = path.indexOf(Symbol.C_BRACKET_LEFT);
-        if (open >= 0) {
-            final int close = path.lastIndexOf(Symbol.C_BRACKET_RIGHT);
-            if (close > open) {
-                new ScimFilterParser(path.substring(open + 1, close), path.length(), 32).parse();
-            }
-        }
-    }
-
-    /**
      * Converts a case-insensitive standard operation token to its canonical model constant.
      *
      * @param value decoded operation name
@@ -202,29 +214,17 @@ public class ScimPatchCodec {
     }
 
     /**
-     * Erases secret values owned by operations accumulated before a decode failure.
+     * Parses the filter embedded in a PATCH valuePath before constructing the protocol value.
      *
-     * @param operations partially decoded operation sequence
+     * @param path candidate PATCH path
      */
-    private static void close(final List<PatchOperation> operations) {
-        for (PatchOperation operation : operations) {
-            operation.close();
-        }
-    }
-
-    /**
-     * Decodes one bounded PatchOp body without interpreting route or header state.
-     *
-     * @param body owned request body closed by this method
-     * @return typed PatchOp owning all decoded password leases
-     * @throws IllegalArgumentException if {@code body} is {@code null}
-     * @throws ValidateException        if the media type, JSON, schema, or operation is invalid
-     */
-    public PatchOp decode(final Body body) {
-        final Body encoded = Assert.notNull(body, "SCIM PatchOp body must not be null");
-        try (encoded) {
-            final JsonValue.ObjectValue object = ScimResourceCodec.object(encoded, maximumBytes, maximumDepth);
-            return decode(object);
+    private static void validatePatchPathFilter(final String path) {
+        final int open = path.indexOf(Symbol.C_BRACKET_LEFT);
+        if (open >= 0) {
+            final int close = path.lastIndexOf(Symbol.C_BRACKET_RIGHT);
+            if (close > open) {
+                new ScimFilterParser(path.substring(open + 1, close), path.length(), 32).parse();
+            }
         }
     }
 

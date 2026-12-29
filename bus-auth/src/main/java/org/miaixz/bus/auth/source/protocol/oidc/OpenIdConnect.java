@@ -65,21 +65,21 @@ public class OpenIdConnect {
     }
 
     /**
-     * Creates the server-side OpenID Connect driver.
-     *
-     * @return new OpenID Server driver
-     */
-    public static SourceDriver<OpenIdServerOptions> server() {
-        return new OpenIdServerDriver();
-    }
-
-    /**
      * Creates the client-side OpenID Connect driver.
      *
      * @return new OpenID Client driver
      */
     public static SourceDriver<OpenIdClientOptions> client() {
         return new OpenIdClientDriver();
+    }
+
+    /**
+     * Creates the server-side OpenID Connect driver.
+     *
+     * @return new OpenID Server driver
+     */
+    public static SourceDriver<OpenIdServerOptions> server() {
+        return new OpenIdServerDriver();
     }
 
     /**

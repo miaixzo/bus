@@ -41,16 +41,6 @@ public class RecordKit {
     }
 
     /**
-     * Checks if the given class is a Record.
-     *
-     * @param clazz The class.
-     * @return `true` if it is a Record class.
-     */
-    public static boolean isRecord(final Class<?> clazz) {
-        return null != clazz && clazz.isRecord();
-    }
-
-    /**
      * Gets all record components (name and type) of a Record class.
      *
      * @param recordClass The Record class.
@@ -66,6 +56,16 @@ public class RecordKit {
             entries[i] = new AbstractMap.SimpleEntry<>(components[i].getName(), components[i].getGenericType());
         }
         return entries;
+    }
+
+    /**
+     * Checks if the given class is a Record.
+     *
+     * @param clazz The class.
+     * @return `true` if it is a Record class.
+     */
+    public static boolean isRecord(final Class<?> clazz) {
+        return null != clazz && clazz.isRecord();
     }
 
     /**

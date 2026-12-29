@@ -88,6 +88,17 @@ public class SystemHookManager implements HookManager {
     }
 
     /**
+     * Parses and verifies an SystemHookEvent instance from the HTTP request and fires it off to the registered
+     * listeners.
+     *
+     * @param request the HttpServletRequest to read the Event instance from
+     * @throws RelevantException if the parsed event is not supported
+     */
+    public void handleEvent(HttpServletRequest request) throws RelevantException {
+        handleRequest(request);
+    }
+
+    /**
      * Set the secret token that received hook events should be validated against.
      *
      * @param secretToken the secret token to verify against
@@ -97,14 +108,84 @@ public class SystemHookManager implements HookManager {
     }
 
     /**
-     * Parses and verifies an SystemHookEvent instance from the HTTP request and fires it off to the registered
-     * listeners.
+     * Adds a System Hook event listener.
      *
-     * @param request the HttpServletRequest to read the Event instance from
-     * @throws RelevantException if the parsed event is not supported
+     * @param listener the SystemHookListener to add
      */
-    public void handleEvent(HttpServletRequest request) throws RelevantException {
-        handleRequest(request);
+    public void addListener(SystemHookListener listener) {
+
+        if (!systemHookListeners.contains(listener)) {
+            systemHookListeners.add(listener);
+        }
+    }
+
+    /**
+     * Fire the event to the registered listeners.
+     *
+     * @param event the SystemHookEvent instance to fire to the registered event listeners
+     * @throws RelevantException if the event is not supported
+     */
+    public void fireEvent(SystemHookEvent event) throws RelevantException {
+
+        if (event instanceof ProjectSystemHookEvent) {
+            fireProjectEvent((ProjectSystemHookEvent) event);
+        } else if (event instanceof TeamMemberSystemHookEvent) {
+            fireTeamMemberEvent((TeamMemberSystemHookEvent) event);
+        } else if (event instanceof UserSystemHookEvent) {
+            fireUserEvent((UserSystemHookEvent) event);
+        } else if (event instanceof KeySystemHookEvent) {
+            fireKeyEvent((KeySystemHookEvent) event);
+        } else if (event instanceof GroupSystemHookEvent) {
+            fireGroupEvent((GroupSystemHookEvent) event);
+        } else if (event instanceof GroupMemberSystemHookEvent) {
+            fireGroupMemberEvent((GroupMemberSystemHookEvent) event);
+        } else if (event instanceof PushSystemHookEvent) {
+            firePushEvent((PushSystemHookEvent) event);
+        } else if (event instanceof TagPushSystemHookEvent) {
+            fireTagPushEvent((TagPushSystemHookEvent) event);
+        } else if (event instanceof RepositorySystemHookEvent) {
+            fireRepositoryEvent((RepositorySystemHookEvent) event);
+        } else if (event instanceof MergeRequestSystemHookEvent) {
+            fireMergeRequestEvent((MergeRequestSystemHookEvent) event);
+        } else {
+            String message = "Unsupported event, event_named=" + event.getEventName();
+            Logger.warn(
+                    false,
+                    "GitLab",
+                    "System hook event rejected: eventName={}, eventType={}, reason={}",
+                    event.getEventName(),
+                    event.getClass().getSimpleName(),
+                    "unsupportedEventType");
+            throw GitLabFailure.exception(message);
+        }
+    }
+
+    /**
+     * Verifies the provided Event and fires it off to the registered listeners.
+     *
+     * @param event the Event instance to handle
+     * @throws RelevantException if the event is not supported
+     */
+    public void handleEvent(SystemHookEvent event) throws RelevantException {
+        if (event != null) {
+            Logger.info(
+                    true,
+                    "GitLab",
+                    "System hook event dispatch requested: eventName={}, eventType={}, listeners={}",
+                    event.getEventName(),
+                    event.getClass().getSimpleName(),
+                    systemHookListeners.size());
+            fireEvent(event);
+            Logger.info(
+                    false,
+                    "GitLab",
+                    "System hook event dispatch completed: eventName={}, eventType={}, listeners={}",
+                    event.getEventName(),
+                    event.getClass().getSimpleName(),
+                    systemHookListeners.size());
+        } else {
+            Logger.warn(false, "GitLab", "System hook event rejected: reason={}", "nullEvent");
+        }
     }
 
     /**
@@ -285,141 +366,12 @@ public class SystemHookManager implements HookManager {
     }
 
     /**
-     * Verifies the provided Event and fires it off to the registered listeners.
-     *
-     * @param event the Event instance to handle
-     * @throws RelevantException if the event is not supported
-     */
-    public void handleEvent(SystemHookEvent event) throws RelevantException {
-        if (event != null) {
-            Logger.info(
-                    true,
-                    "GitLab",
-                    "System hook event dispatch requested: eventName={}, eventType={}, listeners={}",
-                    event.getEventName(),
-                    event.getClass().getSimpleName(),
-                    systemHookListeners.size());
-            fireEvent(event);
-            Logger.info(
-                    false,
-                    "GitLab",
-                    "System hook event dispatch completed: eventName={}, eventType={}, listeners={}",
-                    event.getEventName(),
-                    event.getClass().getSimpleName(),
-                    systemHookListeners.size());
-        } else {
-            Logger.warn(false, "GitLab", "System hook event rejected: reason={}", "nullEvent");
-        }
-    }
-
-    /**
-     * Adds a System Hook event listener.
-     *
-     * @param listener the SystemHookListener to add
-     */
-    public void addListener(SystemHookListener listener) {
-
-        if (!systemHookListeners.contains(listener)) {
-            systemHookListeners.add(listener);
-        }
-    }
-
-    /**
      * Removes a System Hook event listener.
      *
      * @param listener the SystemHookListener to remove
      */
     public void removeListener(SystemHookListener listener) {
         systemHookListeners.remove(listener);
-    }
-
-    /**
-     * Fire the event to the registered listeners.
-     *
-     * @param event the SystemHookEvent instance to fire to the registered event listeners
-     * @throws RelevantException if the event is not supported
-     */
-    public void fireEvent(SystemHookEvent event) throws RelevantException {
-
-        if (event instanceof ProjectSystemHookEvent) {
-            fireProjectEvent((ProjectSystemHookEvent) event);
-        } else if (event instanceof TeamMemberSystemHookEvent) {
-            fireTeamMemberEvent((TeamMemberSystemHookEvent) event);
-        } else if (event instanceof UserSystemHookEvent) {
-            fireUserEvent((UserSystemHookEvent) event);
-        } else if (event instanceof KeySystemHookEvent) {
-            fireKeyEvent((KeySystemHookEvent) event);
-        } else if (event instanceof GroupSystemHookEvent) {
-            fireGroupEvent((GroupSystemHookEvent) event);
-        } else if (event instanceof GroupMemberSystemHookEvent) {
-            fireGroupMemberEvent((GroupMemberSystemHookEvent) event);
-        } else if (event instanceof PushSystemHookEvent) {
-            firePushEvent((PushSystemHookEvent) event);
-        } else if (event instanceof TagPushSystemHookEvent) {
-            fireTagPushEvent((TagPushSystemHookEvent) event);
-        } else if (event instanceof RepositorySystemHookEvent) {
-            fireRepositoryEvent((RepositorySystemHookEvent) event);
-        } else if (event instanceof MergeRequestSystemHookEvent) {
-            fireMergeRequestEvent((MergeRequestSystemHookEvent) event);
-        } else {
-            String message = "Unsupported event, event_named=" + event.getEventName();
-            Logger.warn(
-                    false,
-                    "GitLab",
-                    "System hook event rejected: eventName={}, eventType={}, reason={}",
-                    event.getEventName(),
-                    event.getClass().getSimpleName(),
-                    "unsupportedEventType");
-            throw GitLabFailure.exception(message);
-        }
-    }
-
-    /**
-     * Executes the fire project event operation.
-     *
-     * @param event the event value
-     */
-
-    protected void fireProjectEvent(ProjectSystemHookEvent event) {
-        for (SystemHookListener listener : systemHookListeners) {
-            listener.onProjectEvent(event);
-        }
-    }
-
-    /**
-     * Executes the fire team member event operation.
-     *
-     * @param event the event value
-     */
-
-    protected void fireTeamMemberEvent(TeamMemberSystemHookEvent event) {
-        for (SystemHookListener listener : systemHookListeners) {
-            listener.onTeamMemberEvent(event);
-        }
-    }
-
-    /**
-     * Executes the fire user event operation.
-     *
-     * @param event the event value
-     */
-
-    protected void fireUserEvent(UserSystemHookEvent event) {
-        for (SystemHookListener listener : systemHookListeners) {
-            listener.onUserEvent(event);
-        }
-    }
-
-    /**
-     * Executes the fire key event operation.
-     *
-     * @param event the event value
-     */
-
-    protected void fireKeyEvent(KeySystemHookEvent event) {
-        for (SystemHookListener listener : systemHookListeners) {
-            listener.onKeyEvent(event);
-        }
     }
 
     /**
@@ -447,6 +399,42 @@ public class SystemHookManager implements HookManager {
     }
 
     /**
+     * Executes the fire key event operation.
+     *
+     * @param event the event value
+     */
+
+    protected void fireKeyEvent(KeySystemHookEvent event) {
+        for (SystemHookListener listener : systemHookListeners) {
+            listener.onKeyEvent(event);
+        }
+    }
+
+    /**
+     * Executes the fire merge request event operation.
+     *
+     * @param event the event value
+     */
+
+    protected void fireMergeRequestEvent(MergeRequestSystemHookEvent event) {
+        for (SystemHookListener listener : systemHookListeners) {
+            listener.onMergeRequestEvent(event);
+        }
+    }
+
+    /**
+     * Executes the fire project event operation.
+     *
+     * @param event the event value
+     */
+
+    protected void fireProjectEvent(ProjectSystemHookEvent event) {
+        for (SystemHookListener listener : systemHookListeners) {
+            listener.onProjectEvent(event);
+        }
+    }
+
+    /**
      * Executes the fire push event operation.
      *
      * @param event the event value
@@ -455,18 +443,6 @@ public class SystemHookManager implements HookManager {
     protected void firePushEvent(PushSystemHookEvent event) {
         for (SystemHookListener listener : systemHookListeners) {
             listener.onPushEvent(event);
-        }
-    }
-
-    /**
-     * Executes the fire tag push event operation.
-     *
-     * @param event the event value
-     */
-
-    protected void fireTagPushEvent(TagPushSystemHookEvent event) {
-        for (SystemHookListener listener : systemHookListeners) {
-            listener.onTagPushEvent(event);
         }
     }
 
@@ -483,14 +459,38 @@ public class SystemHookManager implements HookManager {
     }
 
     /**
-     * Executes the fire merge request event operation.
+     * Executes the fire tag push event operation.
      *
      * @param event the event value
      */
 
-    protected void fireMergeRequestEvent(MergeRequestSystemHookEvent event) {
+    protected void fireTagPushEvent(TagPushSystemHookEvent event) {
         for (SystemHookListener listener : systemHookListeners) {
-            listener.onMergeRequestEvent(event);
+            listener.onTagPushEvent(event);
+        }
+    }
+
+    /**
+     * Executes the fire team member event operation.
+     *
+     * @param event the event value
+     */
+
+    protected void fireTeamMemberEvent(TeamMemberSystemHookEvent event) {
+        for (SystemHookListener listener : systemHookListeners) {
+            listener.onTeamMemberEvent(event);
+        }
+    }
+
+    /**
+     * Executes the fire user event operation.
+     *
+     * @param event the event value
+     */
+
+    protected void fireUserEvent(UserSystemHookEvent event) {
+        for (SystemHookListener listener : systemHookListeners) {
+            listener.onUserEvent(event);
         }
     }
 

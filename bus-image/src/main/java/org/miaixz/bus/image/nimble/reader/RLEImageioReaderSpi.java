@@ -85,17 +85,6 @@ public class RLEImageioReaderSpi extends ImageReaderSpi {
     }
 
     /**
-     * Gets the description.
-     *
-     * @param locale the locale.
-     * @return the description.
-     */
-    @Override
-    public String getDescription(Locale locale) {
-        return "RLE Image Reader";
-    }
-
-    /**
      * Determines whether decode input.
      *
      * @param source the source.
@@ -115,6 +104,17 @@ public class RLEImageioReaderSpi extends ImageReaderSpi {
     @Override
     public ImageReader createReaderInstance(Object extension) {
         return new RLEImageioReader(this);
+    }
+
+    /**
+     * Gets the description.
+     *
+     * @param locale the locale.
+     * @return the description.
+     */
+    @Override
+    public String getDescription(Locale locale) {
+        return "RLE Image Reader";
     }
 
 }

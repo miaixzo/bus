@@ -54,21 +54,6 @@ public class TlsParameters {
     }
 
     /**
-     * Validates a TLS protocol, application protocol or cipher name before trimming it.
-     *
-     * @param value supplied token
-     * @param name  diagnostic name of the parameter
-     * @return trimmed token
-     * @throws ValidateException if the token is blank or contains a line break
-     */
-    public static String validateToken(final String value, final String name) {
-        if (StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF)) {
-            throw new ValidateException(name + " must be non-blank and single-line");
-        }
-        return value.trim();
-    }
-
-    /**
      * Applies client-side TLS parameters to an engine.
      *
      * @param engine               SSL engine
@@ -122,6 +107,21 @@ public class TlsParameters {
         } catch (final IllegalArgumentException e) {
             return Optional.empty();
         }
+    }
+
+    /**
+     * Validates a TLS protocol, application protocol or cipher name before trimming it.
+     *
+     * @param value supplied token
+     * @param name  diagnostic name of the parameter
+     * @return trimmed token
+     * @throws ValidateException if the token is blank or contains a line break
+     */
+    public static String validateToken(final String value, final String name) {
+        if (StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF)) {
+            throw new ValidateException(name + " must be non-blank and single-line");
+        }
+        return value.trim();
     }
 
 }

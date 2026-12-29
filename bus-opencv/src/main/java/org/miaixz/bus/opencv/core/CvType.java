@@ -31,13 +31,6 @@ import org.miaixz.bus.core.lang.Symbol;
 public final class CvType {
 
     /**
-     * Creates a wrapper with no per-instance state.
-     */
-    public CvType() {
-        // No initialization required.
-    }
-
-    /**
      * Depth code for unsigned 8-bit integer matrix channels.
      */
     public static final int CV_8U = 0;
@@ -378,42 +371,50 @@ public final class CvType {
     private static final int CV_DEPTH_MAX = (1 << CV_CN_SHIFT);
 
     /**
-     * Combines an element-depth code and channel count into a matrix type code.
-     *
-     * @param depth    single-channel element depth code
-     * @param channels number of channels per matrix element
-     * @return the packed depth-and-channel type code
-     * @throws UnsupportedOperationException if channels is outside 1 through CV_CN_MAX - 1; or if depth is negative or
-     *                                       is at least CV_DEPTH_MAX
+     * Creates a wrapper with no per-instance state.
      */
-    public static final int makeType(int depth, int channels) {
-        if (channels <= 0 || channels >= CV_CN_MAX) {
-            throw new UnsupportedOperationException("Channels count should be 1.." + (CV_CN_MAX - 1));
-        }
-        if (depth < 0 || depth >= CV_DEPTH_MAX) {
-            throw new UnsupportedOperationException("Data type depth should be 0.." + (CV_DEPTH_MAX - 1));
-        }
-        return (depth & (CV_DEPTH_MAX - 1)) + ((channels - 1) << CV_CN_SHIFT);
+    public CvType() {
+        // No initialization required.
     }
 
     /**
-     * Creates a matrix type code for unsigned 8-bit integer values and the requested channel count.
+     * Extracts the channel count from a packed matrix type code.
      *
-     * @param ch channel or vector component index
-     * @return the packed type code combining {@code 8U} depth with the requested channel count
+     * @param type packed matrix channel-depth and channel-count code
+     * @return the number of channels encoded in type
      */
-    public static final int CV_8UC(int ch) {
-        return makeType(CV_8U, ch);
+    public static final int channels(int type) {
+        return (type >> CV_CN_SHIFT) + 1;
     }
 
     /**
-     * Creates a matrix type code for signed 8-bit integer values and the requested channel count.
+     * Creates a matrix type code for 16-bit bfloat16 floating-point values and the requested channel count.
      *
      * @param ch channel or vector component index
-     * @return the packed type code combining {@code 8S} depth with the requested channel count
+     * @return the packed type code combining {@code 16BF} depth with the requested channel count
      */
-    public static final int CV_8SC(int ch) {
-        return makeType(CV_8S, ch);
+    public static final int CV_16BFC(int ch) {
+        return makeType(CV_16BF, ch);
+    }
+
+    /**
+     * Creates a matrix type code for 16-bit floating-point values and the requested channel count.
+     *
+     * @param ch channel or vector component index
+     * @return the packed type code combining {@code 16F} depth with the requested channel count
+     */
+    public static final int CV_16FC(int ch) {
+        return makeType(CV_16F, ch);
+    }
+
+    /**
+     * Creates a matrix type code for signed 16-bit integer values and the requested channel count.
+     *
+     * @param ch channel or vector component index
+     * @return the packed type code combining {@code 16S} depth with the requested channel count
+     */
+    public static final int CV_16SC(int ch) {
+        return makeType(CV_16S, ch);
     }
 
     /**
@@ -427,13 +428,13 @@ public final class CvType {
     }
 
     /**
-     * Creates a matrix type code for signed 16-bit integer values and the requested channel count.
+     * Creates a matrix type code for 32-bit floating-point values and the requested channel count.
      *
      * @param ch channel or vector component index
-     * @return the packed type code combining {@code 16S} depth with the requested channel count
+     * @return the packed type code combining {@code 32F} depth with the requested channel count
      */
-    public static final int CV_16SC(int ch) {
-        return makeType(CV_16S, ch);
+    public static final int CV_32FC(int ch) {
+        return makeType(CV_32F, ch);
     }
 
     /**
@@ -457,6 +458,16 @@ public final class CvType {
     }
 
     /**
+     * Creates a matrix type code for 64-bit floating-point values and the requested channel count.
+     *
+     * @param ch channel or vector component index
+     * @return the packed type code combining {@code 64F} depth with the requested channel count
+     */
+    public static final int CV_64FC(int ch) {
+        return makeType(CV_64F, ch);
+    }
+
+    /**
      * Creates a matrix type code for signed 64-bit integer values and the requested channel count.
      *
      * @param ch channel or vector component index
@@ -477,43 +488,23 @@ public final class CvType {
     }
 
     /**
-     * Creates a matrix type code for 32-bit floating-point values and the requested channel count.
+     * Creates a matrix type code for signed 8-bit integer values and the requested channel count.
      *
      * @param ch channel or vector component index
-     * @return the packed type code combining {@code 32F} depth with the requested channel count
+     * @return the packed type code combining {@code 8S} depth with the requested channel count
      */
-    public static final int CV_32FC(int ch) {
-        return makeType(CV_32F, ch);
+    public static final int CV_8SC(int ch) {
+        return makeType(CV_8S, ch);
     }
 
     /**
-     * Creates a matrix type code for 64-bit floating-point values and the requested channel count.
+     * Creates a matrix type code for unsigned 8-bit integer values and the requested channel count.
      *
      * @param ch channel or vector component index
-     * @return the packed type code combining {@code 64F} depth with the requested channel count
+     * @return the packed type code combining {@code 8U} depth with the requested channel count
      */
-    public static final int CV_64FC(int ch) {
-        return makeType(CV_64F, ch);
-    }
-
-    /**
-     * Creates a matrix type code for 16-bit floating-point values and the requested channel count.
-     *
-     * @param ch channel or vector component index
-     * @return the packed type code combining {@code 16F} depth with the requested channel count
-     */
-    public static final int CV_16FC(int ch) {
-        return makeType(CV_16F, ch);
-    }
-
-    /**
-     * Creates a matrix type code for 16-bit bfloat16 floating-point values and the requested channel count.
-     *
-     * @param ch channel or vector component index
-     * @return the packed type code combining {@code 16BF} depth with the requested channel count
-     */
-    public static final int CV_16BFC(int ch) {
-        return makeType(CV_16BF, ch);
+    public static final int CV_8UC(int ch) {
+        return makeType(CV_8U, ch);
     }
 
     /**
@@ -527,16 +518,6 @@ public final class CvType {
     }
 
     /**
-     * Extracts the channel count from a packed matrix type code.
-     *
-     * @param type packed matrix channel-depth and channel-count code
-     * @return the number of channels encoded in type
-     */
-    public static final int channels(int type) {
-        return (type >> CV_CN_SHIFT) + 1;
-    }
-
-    /**
      * Extracts the element depth from a packed matrix type code.
      *
      * @param type packed matrix channel-depth and channel-count code
@@ -544,16 +525,6 @@ public final class CvType {
      */
     public static final int depth(int type) {
         return type & (CV_DEPTH_MAX - 1);
-    }
-
-    /**
-     * Reports whether a matrix type has an integer element depth.
-     *
-     * @param type packed matrix channel-depth and channel-count code
-     * @return true for the integer depth codes recognized by this implementation
-     */
-    public static final boolean isInteger(int type) {
-        return depth(type) < CV_32F;
     }
 
     /**
@@ -589,6 +560,35 @@ public final class CvType {
             default:
                 throw new UnsupportedOperationException("Unsupported CvType value: " + type);
         }
+    }
+
+    /**
+     * Reports whether a matrix type has an integer element depth.
+     *
+     * @param type packed matrix channel-depth and channel-count code
+     * @return true for the integer depth codes recognized by this implementation
+     */
+    public static final boolean isInteger(int type) {
+        return depth(type) < CV_32F;
+    }
+
+    /**
+     * Combines an element-depth code and channel count into a matrix type code.
+     *
+     * @param depth    single-channel element depth code
+     * @param channels number of channels per matrix element
+     * @return the packed depth-and-channel type code
+     * @throws UnsupportedOperationException if channels is outside 1 through CV_CN_MAX - 1; or if depth is negative or
+     *                                       is at least CV_DEPTH_MAX
+     */
+    public static final int makeType(int depth, int channels) {
+        if (channels <= 0 || channels >= CV_CN_MAX) {
+            throw new UnsupportedOperationException("Channels count should be 1.." + (CV_CN_MAX - 1));
+        }
+        if (depth < 0 || depth >= CV_DEPTH_MAX) {
+            throw new UnsupportedOperationException("Data type depth should be 0.." + (CV_DEPTH_MAX - 1));
+        }
+        return (depth & (CV_DEPTH_MAX - 1)) + ((channels - 1) << CV_CN_SHIFT);
     }
 
     /**

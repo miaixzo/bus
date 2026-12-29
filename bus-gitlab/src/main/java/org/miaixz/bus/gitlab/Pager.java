@@ -288,104 +288,6 @@ public class Pager<T> implements Iterator<List<T>>, Constants {
     }
 
     /**
-     * Get the specified header value from the Response instance.
-     *
-     * @param response the Response instance to get the value from
-     * @param key      the HTTP header key to get the value for
-     * @return the specified header value from the Response instance, or null if the header is not present
-     * @throws RelevantException if any error occurs
-     */
-    private String getHeaderValue(Response response, String key) throws RelevantException {
-
-        String value = response.getHeaderString(key);
-        value = (value != null ? value.trim() : null);
-        if (value == null || value.length() == 0) {
-            return (null);
-        }
-
-        return (value);
-    }
-
-    /**
-     * Get the specified integer header value from the Response instance.
-     *
-     * @param response the Response instance to get the value from
-     * @param key      the HTTP header key to get the value for
-     * @return the specified integer header value from the Response instance, or -1 if the header is not present
-     * @throws RelevantException if any error occurs
-     */
-    private int getIntHeaderValue(Response response, String key) throws RelevantException {
-
-        String value = getHeaderValue(response, key);
-        if (value == null) {
-            Logger.debug(false, "GitLab", "GitLab pager header missing: header={}", key);
-            return -1;
-        }
-
-        try {
-            return (Integer.parseInt(value));
-        } catch (NumberFormatException nfe) {
-            Logger.warn(
-                    false,
-                    "GitLab",
-                    nfe,
-                    "GitLab pager header parsing failed: header={}, valueLength={}, exception={}",
-                    key,
-                    value.length(),
-                    nfe.getClass().getSimpleName());
-            throw GitLabFailure.exception("Invalid '" + key + "' header value (" + value + ") from server");
-        }
-    }
-
-    /**
-     * Sets the "page" query parameter.
-     *
-     * @param page the value for the "page" query parameter
-     */
-    private void setPageParam(int page) {
-        pageParam.set(0, Integer.toString(page));
-        queryParams.put(PAGE_PARAM, pageParam);
-    }
-
-    /**
-     * Get the items per page value.
-     *
-     * @return the items per page value
-     */
-    public int getItemsPerPage() {
-        return (itemsPerPage);
-    }
-
-    /**
-     * Get the total number of pages returned by the GitLab API.
-     *
-     * @return the total number of pages returned by the GitLab API, or -1 if the Kaminari limit of 10,000 has been
-     *         exceeded
-     */
-    public int getTotalPages() {
-        return (totalPages);
-    }
-
-    /**
-     * Get the total number of items (T instances) returned by the GitLab API.
-     *
-     * @return the total number of items (T instances) returned by the GitLab API, or -1 if the Kaminari limit of 10,000
-     *         has been exceeded
-     */
-    public int getTotalItems() {
-        return (totalItems);
-    }
-
-    /**
-     * Get the current page of the iteration.
-     *
-     * @return the current page of the iteration
-     */
-    public int getCurrentPage() {
-        return (currentPage);
-    }
-
-    /**
      * Returns the true if there are additional pages to iterate over, otherwise returns false.
      *
      * @return true if there are additional pages to iterate over, otherwise returns false
@@ -434,6 +336,52 @@ public class Pager<T> implements Iterator<List<T>>, Constants {
     }
 
     /**
+     * Gets all the items from each page as a single List instance.
+     *
+     * @return all the items from each page as a single List instance
+     * @throws RelevantException if any error occurs
+     */
+    public List<T> all() throws RelevantException {
+
+        Logger.info(
+                true,
+                "GitLab",
+                "GitLab pager all-items fetch started: currentPage={}, totalPages={}, totalItems={}, kaminariNextPage={}",
+                currentPage,
+                totalPages,
+                totalItems,
+                kaminariNextPage);
+        // Make sure that current page is 0, this will ensure the whole list is fetched
+        // regardless of what page the instance is currently on.
+        currentPage = 0;
+        List<T> allItems = new ArrayList<>(Math.max(totalItems, 0));
+
+        // Iterate through the pages and append each page of items to the list
+        while (hasNext()) {
+            allItems.addAll(next());
+        }
+
+        Logger.info(
+                false,
+                "GitLab",
+                "GitLab pager all-items fetch completed: itemCount={}, totalPages={}, totalItems={}",
+                allItems.size(),
+                totalPages,
+                totalItems);
+        return (allItems);
+    }
+
+    /**
+     * Returns the current page of List.
+     *
+     * @return the current page of List
+     */
+    public List<T> current() {
+        Logger.debug(true, "GitLab", "GitLab pager current page requested: currentPage={}", currentPage);
+        return (page(currentPage));
+    }
+
+    /**
      * Returns the first page of List. Will rewind the iterator.
      *
      * @return the first page of List
@@ -441,6 +389,44 @@ public class Pager<T> implements Iterator<List<T>>, Constants {
     public List<T> first() {
         Logger.debug(true, "GitLab", "GitLab pager first page requested: currentPage={}", currentPage);
         return (page(1));
+    }
+
+    /**
+     * Get the current page of the iteration.
+     *
+     * @return the current page of the iteration
+     */
+    public int getCurrentPage() {
+        return (currentPage);
+    }
+
+    /**
+     * Get the items per page value.
+     *
+     * @return the items per page value
+     */
+    public int getItemsPerPage() {
+        return (itemsPerPage);
+    }
+
+    /**
+     * Get the total number of items (T instances) returned by the GitLab API.
+     *
+     * @return the total number of items (T instances) returned by the GitLab API, or -1 if the Kaminari limit of 10,000
+     *         has been exceeded
+     */
+    public int getTotalItems() {
+        return (totalItems);
+    }
+
+    /**
+     * Get the total number of pages returned by the GitLab API.
+     *
+     * @return the total number of pages returned by the GitLab API, or -1 if the Kaminari limit of 10,000 has been
+     *         exceeded
+     */
+    public int getTotalPages() {
+        return (totalPages);
     }
 
     /**
@@ -467,28 +453,43 @@ public class Pager<T> implements Iterator<List<T>>, Constants {
     }
 
     /**
-     * Returns the previous page of List. Will set the iterator to the previous page.
+     * Creates a Stream instance for lazily streaming items from the GitLab server.
      *
-     * @return the previous page of List
+     * @return a Stream instance for lazily streaming items from the GitLab server
+     * @throws IllegalStateException if Stream has already been issued
      */
-    public List<T> previous() {
-        Logger.debug(
-                true,
-                "GitLab",
-                "GitLab pager previous page requested: currentPage={}, previousPage={}",
-                currentPage,
-                currentPage - 1);
-        return (page(currentPage - 1));
-    }
+    public Stream<T> lazyStream() throws IllegalStateException {
 
-    /**
-     * Returns the current page of List.
-     *
-     * @return the current page of List
-     */
-    public List<T> current() {
-        Logger.debug(true, "GitLab", "GitLab pager current page requested: currentPage={}", currentPage);
-        return (page(currentPage));
+        if (pagerStream == null) {
+            synchronized (this) {
+                if (pagerStream == null) {
+                    Logger.info(
+                            true,
+                            "GitLab",
+                            "GitLab pager lazy stream creation started: currentPage={}, totalPages={}, totalItems={}",
+                            currentPage,
+                            totalPages,
+                            totalItems);
+
+                    // Make sure that current page is 0, this will ensure the whole list is streamed
+                    // regardless of what page the instance is currently on.
+                    currentPage = 0;
+
+                    pagerStream = StreamSupport.stream(new PagerSpliterator<T>(this), false);
+                    Logger.info(
+                            false,
+                            "GitLab",
+                            "GitLab pager lazy stream created: totalPages={}, totalItems={}, kaminariNextPage={}",
+                            totalPages,
+                            totalItems,
+                            kaminariNextPage);
+                    return (pagerStream);
+                }
+            }
+        }
+
+        Logger.warn(false, "GitLab", "GitLab pager lazy stream rejected: reason={}", "streamAlreadyIssued");
+        throw new IllegalStateException("Stream already issued");
     }
 
     /**
@@ -596,39 +597,18 @@ public class Pager<T> implements Iterator<List<T>>, Constants {
     }
 
     /**
-     * Gets all the items from each page as a single List instance.
+     * Returns the previous page of List. Will set the iterator to the previous page.
      *
-     * @return all the items from each page as a single List instance
-     * @throws RelevantException if any error occurs
+     * @return the previous page of List
      */
-    public List<T> all() throws RelevantException {
-
-        Logger.info(
+    public List<T> previous() {
+        Logger.debug(
                 true,
                 "GitLab",
-                "GitLab pager all-items fetch started: currentPage={}, totalPages={}, totalItems={}, kaminariNextPage={}",
+                "GitLab pager previous page requested: currentPage={}, previousPage={}",
                 currentPage,
-                totalPages,
-                totalItems,
-                kaminariNextPage);
-        // Make sure that current page is 0, this will ensure the whole list is fetched
-        // regardless of what page the instance is currently on.
-        currentPage = 0;
-        List<T> allItems = new ArrayList<>(Math.max(totalItems, 0));
-
-        // Iterate through the pages and append each page of items to the list
-        while (hasNext()) {
-            allItems.addAll(next());
-        }
-
-        Logger.info(
-                false,
-                "GitLab",
-                "GitLab pager all-items fetch completed: itemCount={}, totalPages={}, totalItems={}",
-                allItems.size(),
-                totalPages,
-                totalItems);
-        return (allItems);
+                currentPage - 1);
+        return (page(currentPage - 1));
     }
 
     /**
@@ -681,43 +661,63 @@ public class Pager<T> implements Iterator<List<T>>, Constants {
     }
 
     /**
-     * Creates a Stream instance for lazily streaming items from the GitLab server.
+     * Get the specified header value from the Response instance.
      *
-     * @return a Stream instance for lazily streaming items from the GitLab server
-     * @throws IllegalStateException if Stream has already been issued
+     * @param response the Response instance to get the value from
+     * @param key      the HTTP header key to get the value for
+     * @return the specified header value from the Response instance, or null if the header is not present
+     * @throws RelevantException if any error occurs
      */
-    public Stream<T> lazyStream() throws IllegalStateException {
+    private String getHeaderValue(Response response, String key) throws RelevantException {
 
-        if (pagerStream == null) {
-            synchronized (this) {
-                if (pagerStream == null) {
-                    Logger.info(
-                            true,
-                            "GitLab",
-                            "GitLab pager lazy stream creation started: currentPage={}, totalPages={}, totalItems={}",
-                            currentPage,
-                            totalPages,
-                            totalItems);
-
-                    // Make sure that current page is 0, this will ensure the whole list is streamed
-                    // regardless of what page the instance is currently on.
-                    currentPage = 0;
-
-                    pagerStream = StreamSupport.stream(new PagerSpliterator<T>(this), false);
-                    Logger.info(
-                            false,
-                            "GitLab",
-                            "GitLab pager lazy stream created: totalPages={}, totalItems={}, kaminariNextPage={}",
-                            totalPages,
-                            totalItems,
-                            kaminariNextPage);
-                    return (pagerStream);
-                }
-            }
+        String value = response.getHeaderString(key);
+        value = (value != null ? value.trim() : null);
+        if (value == null || value.length() == 0) {
+            return (null);
         }
 
-        Logger.warn(false, "GitLab", "GitLab pager lazy stream rejected: reason={}", "streamAlreadyIssued");
-        throw new IllegalStateException("Stream already issued");
+        return (value);
+    }
+
+    /**
+     * Get the specified integer header value from the Response instance.
+     *
+     * @param response the Response instance to get the value from
+     * @param key      the HTTP header key to get the value for
+     * @return the specified integer header value from the Response instance, or -1 if the header is not present
+     * @throws RelevantException if any error occurs
+     */
+    private int getIntHeaderValue(Response response, String key) throws RelevantException {
+
+        String value = getHeaderValue(response, key);
+        if (value == null) {
+            Logger.debug(false, "GitLab", "GitLab pager header missing: header={}", key);
+            return -1;
+        }
+
+        try {
+            return (Integer.parseInt(value));
+        } catch (NumberFormatException nfe) {
+            Logger.warn(
+                    false,
+                    "GitLab",
+                    nfe,
+                    "GitLab pager header parsing failed: header={}, valueLength={}, exception={}",
+                    key,
+                    value.length(),
+                    nfe.getClass().getSimpleName());
+            throw GitLabFailure.exception("Invalid '" + key + "' header value (" + value + ") from server");
+        }
+    }
+
+    /**
+     * Sets the "page" query parameter.
+     *
+     * @param page the value for the "page" query parameter
+     */
+    private void setPageParam(int page) {
+        pageParam.set(0, Integer.toString(page));
+        queryParams.put(PAGE_PARAM, pageParam);
     }
 
 }

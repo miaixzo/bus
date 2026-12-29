@@ -83,22 +83,6 @@ public final class HkdfJwtKeyDeriver implements JwtKeyDeriver {
     }
 
     /**
-     * Computes one HMAC-SHA-256 step using the configured Bus provider policy.
-     *
-     * @param key  HMAC key bytes
-     * @param data input bytes
-     * @return newly allocated MAC result
-     */
-    private static byte[] hmac(final byte[] key, final byte[] data) {
-        try {
-            final String algorithm = Algorithm.HMACSHA256.getValue();
-            return Holder.mac(algorithm, new SecretKeySpec(key, algorithm), data);
-        } catch (GeneralSecurityException cause) {
-            throw new CryptoException("JWT HKDF-SHA-256 key derivation is unavailable", cause);
-        }
-    }
-
-    /**
      * Derives one 256-bit HS256 key from exact UTF-8 String material.
      *
      * @param algorithm exact trusted JWT algorithm; this profile accepts HS256 only
@@ -138,6 +122,22 @@ public final class HkdfJwtKeyDeriver implements JwtKeyDeriver {
     @Override
     public String version() {
         return VERSION;
+    }
+
+    /**
+     * Computes one HMAC-SHA-256 step using the configured Bus provider policy.
+     *
+     * @param key  HMAC key bytes
+     * @param data input bytes
+     * @return newly allocated MAC result
+     */
+    private static byte[] hmac(final byte[] key, final byte[] data) {
+        try {
+            final String algorithm = Algorithm.HMACSHA256.getValue();
+            return Holder.mac(algorithm, new SecretKeySpec(key, algorithm), data);
+        } catch (GeneralSecurityException cause) {
+            throw new CryptoException("JWT HKDF-SHA-256 key derivation is unavailable", cause);
+        }
     }
 
 }

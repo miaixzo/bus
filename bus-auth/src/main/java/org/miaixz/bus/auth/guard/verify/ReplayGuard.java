@@ -65,42 +65,6 @@ public class ReplayGuard {
     }
 
     /**
-     * Encodes a tuple as concatenated UTF-16 lengths and values without delimiter ambiguity.
-     *
-     * @param values tuple values
-     * @return unambiguous digest input
-     */
-    private static String tuple(final String... values) {
-        final StringBuilder builder = new StringBuilder();
-        for (String value : values) {
-            builder.append(value.length()).append(Symbol.C_COLON).append(value);
-        }
-        return builder.toString();
-    }
-
-    /**
-     * Creates an already completed outcome stage.
-     *
-     * @param outcome completed internal outcome
-     * @param <T>     outcome success type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates safe internal failure detail without exposing replay material.
-     *
-     * @param error       shared Bus error definition
-     * @param description non-sensitive diagnostic description
-     * @return immutable failure value
-     */
-    private static Outcome.Failure failure(final Errors error, final String description) {
-        return new Outcome.Failure(error, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
      * Atomically registers one authentication artifact until its effective expiration.
      *
      * @param tenantId  owning tenant identifier
@@ -156,6 +120,42 @@ public class ReplayGuard {
         } catch (RuntimeException ignored) {
             return completed(Outcome.failed(failure(ErrorCode._500, "Replay cache creation failed")));
         }
+    }
+
+    /**
+     * Creates an already completed outcome stage.
+     *
+     * @param outcome completed internal outcome
+     * @param <T>     outcome success type
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Creates safe internal failure detail without exposing replay material.
+     *
+     * @param error       shared Bus error definition
+     * @param description non-sensitive diagnostic description
+     * @return immutable failure value
+     */
+    private static Outcome.Failure failure(final Errors error, final String description) {
+        return new Outcome.Failure(error, description, new JsonValue.ObjectValue(Map.of()));
+    }
+
+    /**
+     * Encodes a tuple as concatenated UTF-16 lengths and values without delimiter ambiguity.
+     *
+     * @param values tuple values
+     * @return unambiguous digest input
+     */
+    private static String tuple(final String... values) {
+        final StringBuilder builder = new StringBuilder();
+        for (String value : values) {
+            builder.append(value.length()).append(Symbol.C_COLON).append(value);
+        }
+        return builder.toString();
     }
 
 }

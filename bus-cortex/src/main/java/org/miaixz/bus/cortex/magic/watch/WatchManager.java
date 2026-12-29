@@ -208,6 +208,61 @@ public class WatchManager implements AutoCloseable, CortexLifecycle, CortexDiagn
     }
 
     /**
+     * Stops asynchronous dispatching and clears all live subscriptions. The manager monitor serializes shutdown with
+     * subscription and global-listener registration.
+     */
+    @Override
+    public synchronized void close() {
+        closed = true;
+        entries.clear();
+        tenantIdCounts.clear();
+        globalListeners.clear();
+        dispatcher.shutdownNow();
+    }
+
+    /**
+     * Returns current watch-manager diagnostics.
+     *
+     * @return diagnostics snapshot
+     */
+    @Override
+    public DiagnosticsSnapshot diagnostics() {
+        DiagnosticsSnapshot snapshot = new DiagnosticsSnapshot();
+        snapshot.setComponent("watch");
+        snapshot.setStatus(closed ? "stopped" : "running");
+        snapshot.setMetrics(
+                Map.of(
+                        "entries",
+                        entries.size(),
+                        "tenants",
+                        tenantIdCounts.size(),
+                        "dropped",
+                        entries.values().stream().mapToLong(WatchSubscription::getDroppedCount).sum(),
+                        "failed",
+                        entries.values().stream().mapToLong(WatchSubscription::getFailureCount).sum()));
+        snapshot.setUpdatedAt(DateKit.current());
+        return snapshot;
+    }
+
+    /**
+     * Returns whether this watch manager accepts and dispatches watch events.
+     *
+     * @return {@code true} while the manager is open
+     */
+    @Override
+    public boolean isRunning() {
+        return !closed;
+    }
+
+    /**
+     * Stops asynchronous dispatching and clears all live subscriptions.
+     */
+    @Override
+    public void stop() {
+        close();
+    }
+
+    /**
      * Adds a watch subscription and returns its unique ID. Registration and manager shutdown are serialized on this
      * manager so a closed dispatcher never retains a newly accepted subscription.
      *
@@ -241,18 +296,6 @@ public class WatchManager implements AutoCloseable, CortexLifecycle, CortexDiagn
     }
 
     /**
-     * Removes a watch subscription by ID.
-     *
-     * @param watchId watch identifier to remove
-     */
-    public void remove(String watchId) {
-        WatchSubscription<?> removed = entries.remove(watchId);
-        if (removed != null) {
-            decrementTenantCount(removed.getTenant_id());
-        }
-    }
-
-    /**
      * Adds one global listener that observes every emitted watch event. Registration shares the manager shutdown
      * boundary so no listener can be retained after closure.
      *
@@ -269,14 +312,26 @@ public class WatchManager implements AutoCloseable, CortexLifecycle, CortexDiagn
     }
 
     /**
-     * Removes one global listener.
-     *
-     * @param listener global watch listener
+     * Removes stale watch entries that have not been accessed recently. Only the successful remover releases a
+     * subscription's quota, including when explicit removal or another cleanup runs concurrently.
      */
-    public void removeGlobalListener(Listener<Watch<Object>> listener) {
-        if (listener != null) {
-            globalListeners.remove(listener);
-        }
+    public void cleanExpired() {
+        long now = DateKit.current();
+        entries.forEach((id, subscription) -> {
+            if (subscription.getExpiresAt() > 0L && now > subscription.getExpiresAt()
+                    && entries.remove(id, subscription)) {
+                decrementTenantCount(subscription.getTenant_id());
+            }
+        });
+    }
+
+    /**
+     * Returns an unmodifiable view of all watch entries.
+     *
+     * @return unmodifiable entry map
+     */
+    public Map<String, WatchSubscription<?>> entries() {
+        return Collections.unmodifiableMap(entries);
     }
 
     /**
@@ -291,52 +346,70 @@ public class WatchManager implements AutoCloseable, CortexLifecycle, CortexDiagn
     }
 
     /**
-     * Notifies matching generic watch listeners with explicit event metadata.
+     * Notifies registry watch listeners about a committed registry mutation.
      *
-     * @param key       changed logical key
-     * @param <T>       payload type
-     * @param newValue  new payload value
-     * @param eventType logical event type
-     * @param source    event source component
-     * @param summary   event summary
-     * @throws IllegalArgumentException if the notification does not carry a tenant identifier
+     * @param action           registry mutation action
+     * @param <T>              asset type
+     * @param asset            current asset snapshot
+     * @param previousAsset    previous asset snapshot
+     * @param instance         current service relationship
+     * @param previousInstance previous service relationship
      */
-    public <T> void notifyTyped(String key, T newValue, String eventType, String source, String summary) {
-        if (closed) {
+    public <T extends Assets> void notifyRegistry(
+            RegistryChange.Action action,
+            T asset,
+            T previousAsset,
+            Instance instance,
+            Instance previousInstance) {
+        notifyRegistry(null, action, asset, previousAsset, instance, previousInstance);
+    }
+
+    /**
+     * Notifies registry watch listeners with an explicit logical event type.
+     *
+     * @param eventType        logical event type override
+     * @param <T>              asset type
+     * @param action           registry mutation action
+     * @param asset            current asset snapshot
+     * @param previousAsset    previous asset snapshot
+     * @param instance         current service relationship
+     * @param previousInstance previous service relationship
+     */
+    public <T extends Assets> void notifyRegistry(
+            String eventType,
+            RegistryChange.Action action,
+            T asset,
+            T previousAsset,
+            Instance instance,
+            Instance previousInstance) {
+        if (closed || action == null || asset == null) {
             return;
         }
-        String tenantId;
-        if (newValue instanceof Assets value) {
-            RegistryIdentity.normalize(value, RegistryIdentity.type(value));
-            tenantId = value.getTenant_id();
-        } else if (newValue instanceof Tenant value) {
-            tenantId = CortexIdentity.tenantId(value.getTenant_id());
-        } else {
-            throw new IllegalArgumentException("Watch payload must carry tenant_id");
+        RegistryIdentity.normalize(asset, RegistryIdentity.type(asset));
+        if (previousAsset != null) {
+            RegistryIdentity
+                    .requireTenant(RegistryIdentity.type(asset), asset.getTenant_id(), previousAsset.getTenant_id());
+            RegistryIdentity.normalize(previousAsset, RegistryIdentity.type(previousAsset));
         }
+        String effectiveEventType = eventType == null || eventType.isBlank()
+                ? registryEventType(action, instance, previousInstance)
+                : eventType;
+        Type assetType = Type.tryFromKey(asset.getType()).orElse(null);
+        String matchKey = registryWatchKey(asset, instance, previousInstance);
         for (Map.Entry<String, WatchSubscription<?>> item : entries.entrySet()) {
-            if (!Objects.equals(tenantId, item.getValue().getTenant_id())) {
-                continue;
-            }
             Vector vector = item.getValue().getVector();
-            if (!matches(vector, key, newValue)) {
+            if (!Objects.equals(item.getValue().getTenant_id(), asset.getTenant_id())
+                    || !matchesRegistry(vector, matchKey, asset, previousAsset, instance, previousInstance)) {
                 continue;
             }
             long now = DateKit.current();
             item.getValue().touch(now, watchExpireMs);
             WatchSubscription<T> typed = (WatchSubscription<T>) item.getValue();
-            Watch<T> event = createEvent(
-                    item.getKey(),
-                    typed,
-                    eventType == null || eventType.isBlank() ? "update" : eventType,
-                    source == null || source.isBlank() ? "WatchManager" : source,
-                    now);
-            if (newValue instanceof Assets asset) {
-                event.setTenant_id(asset.getTenant_id());
-                event.setType(Type.tryFromKey(asset.getType()).orElse(event.getType()));
-            }
-            event.setUpdated(newValue != null ? List.of(newValue) : List.of());
-            event.setSummary(summary == null || summary.isBlank() ? "Generic watch update" : summary);
+            Watch<T> event = createEvent(item.getKey(), typed, effectiveEventType, REGISTRY_SOURCE, now);
+            event.setTenant_id(asset.getTenant_id());
+            event.setType(assetType);
+            fillRegistryPayload(event, action, effectiveEventType, asset, previousAsset);
+            event.setSummary(registrySummary(effectiveEventType));
             dispatch(item.getKey(), typed, event);
         }
     }
@@ -412,95 +485,77 @@ public class WatchManager implements AutoCloseable, CortexLifecycle, CortexDiagn
     }
 
     /**
-     * Notifies registry watch listeners about a committed registry mutation.
+     * Notifies matching generic watch listeners with explicit event metadata.
      *
-     * @param action           registry mutation action
-     * @param <T>              asset type
-     * @param asset            current asset snapshot
-     * @param previousAsset    previous asset snapshot
-     * @param instance         current service relationship
-     * @param previousInstance previous service relationship
+     * @param key       changed logical key
+     * @param <T>       payload type
+     * @param newValue  new payload value
+     * @param eventType logical event type
+     * @param source    event source component
+     * @param summary   event summary
+     * @throws IllegalArgumentException if the notification does not carry a tenant identifier
      */
-    public <T extends Assets> void notifyRegistry(
-            RegistryChange.Action action,
-            T asset,
-            T previousAsset,
-            Instance instance,
-            Instance previousInstance) {
-        notifyRegistry(null, action, asset, previousAsset, instance, previousInstance);
-    }
-
-    /**
-     * Notifies registry watch listeners with an explicit logical event type.
-     *
-     * @param eventType        logical event type override
-     * @param <T>              asset type
-     * @param action           registry mutation action
-     * @param asset            current asset snapshot
-     * @param previousAsset    previous asset snapshot
-     * @param instance         current service relationship
-     * @param previousInstance previous service relationship
-     */
-    public <T extends Assets> void notifyRegistry(
-            String eventType,
-            RegistryChange.Action action,
-            T asset,
-            T previousAsset,
-            Instance instance,
-            Instance previousInstance) {
-        if (closed || action == null || asset == null) {
+    public <T> void notifyTyped(String key, T newValue, String eventType, String source, String summary) {
+        if (closed) {
             return;
         }
-        RegistryIdentity.normalize(asset, RegistryIdentity.type(asset));
-        if (previousAsset != null) {
-            RegistryIdentity
-                    .requireTenant(RegistryIdentity.type(asset), asset.getTenant_id(), previousAsset.getTenant_id());
-            RegistryIdentity.normalize(previousAsset, RegistryIdentity.type(previousAsset));
+        String tenantId;
+        if (newValue instanceof Assets value) {
+            RegistryIdentity.normalize(value, RegistryIdentity.type(value));
+            tenantId = value.getTenant_id();
+        } else if (newValue instanceof Tenant value) {
+            tenantId = CortexIdentity.tenantId(value.getTenant_id());
+        } else {
+            throw new IllegalArgumentException("Watch payload must carry tenant_id");
         }
-        String effectiveEventType = eventType == null || eventType.isBlank()
-                ? registryEventType(action, instance, previousInstance)
-                : eventType;
-        Type assetType = Type.tryFromKey(asset.getType()).orElse(null);
-        String matchKey = registryWatchKey(asset, instance, previousInstance);
         for (Map.Entry<String, WatchSubscription<?>> item : entries.entrySet()) {
+            if (!Objects.equals(tenantId, item.getValue().getTenant_id())) {
+                continue;
+            }
             Vector vector = item.getValue().getVector();
-            if (!Objects.equals(item.getValue().getTenant_id(), asset.getTenant_id())
-                    || !matchesRegistry(vector, matchKey, asset, previousAsset, instance, previousInstance)) {
+            if (!matches(vector, key, newValue)) {
                 continue;
             }
             long now = DateKit.current();
             item.getValue().touch(now, watchExpireMs);
             WatchSubscription<T> typed = (WatchSubscription<T>) item.getValue();
-            Watch<T> event = createEvent(item.getKey(), typed, effectiveEventType, REGISTRY_SOURCE, now);
-            event.setTenant_id(asset.getTenant_id());
-            event.setType(assetType);
-            fillRegistryPayload(event, action, effectiveEventType, asset, previousAsset);
-            event.setSummary(registrySummary(effectiveEventType));
+            Watch<T> event = createEvent(
+                    item.getKey(),
+                    typed,
+                    eventType == null || eventType.isBlank() ? "update" : eventType,
+                    source == null || source.isBlank() ? "WatchManager" : source,
+                    now);
+            if (newValue instanceof Assets asset) {
+                event.setTenant_id(asset.getTenant_id());
+                event.setType(Type.tryFromKey(asset.getType()).orElse(event.getType()));
+            }
+            event.setUpdated(newValue != null ? List.of(newValue) : List.of());
+            event.setSummary(summary == null || summary.isBlank() ? "Generic watch update" : summary);
             dispatch(item.getKey(), typed, event);
         }
     }
 
     /**
-     * Removes stale watch entries that have not been accessed recently. Only the successful remover releases a
-     * subscription's quota, including when explicit removal or another cleanup runs concurrently.
+     * Removes a watch subscription by ID.
+     *
+     * @param watchId watch identifier to remove
      */
-    public void cleanExpired() {
-        long now = DateKit.current();
-        entries.forEach((id, subscription) -> {
-            if (subscription.getExpiresAt() > 0L && now > subscription.getExpiresAt()
-                    && entries.remove(id, subscription)) {
-                decrementTenantCount(subscription.getTenant_id());
-            }
-        });
+    public void remove(String watchId) {
+        WatchSubscription<?> removed = entries.remove(watchId);
+        if (removed != null) {
+            decrementTenantCount(removed.getTenant_id());
+        }
     }
 
     /**
-     * Returns an unmodifiable view of all watch entries.
+     * Removes one global listener.
      *
-     * @return unmodifiable entry map
+     * @param listener global watch listener
      */
-    public Map<String, WatchSubscription<?>> entries() {
-        return Collections.unmodifiableMap(entries);
+    public void removeGlobalListener(Listener<Watch<Object>> listener) {
+        if (listener != null) {
+            globalListeners.remove(listener);
+        }
     }
 
     /**
@@ -508,150 +563,6 @@ public class WatchManager implements AutoCloseable, CortexLifecycle, CortexDiagn
      */
     public void shutdown() {
         close();
-    }
-
-    /**
-     * Stops asynchronous dispatching and clears all live subscriptions.
-     */
-    @Override
-    public void stop() {
-        close();
-    }
-
-    /**
-     * Returns whether this watch manager accepts and dispatches watch events.
-     *
-     * @return {@code true} while the manager is open
-     */
-    @Override
-    public boolean isRunning() {
-        return !closed;
-    }
-
-    /**
-     * Returns current watch-manager diagnostics.
-     *
-     * @return diagnostics snapshot
-     */
-    @Override
-    public DiagnosticsSnapshot diagnostics() {
-        DiagnosticsSnapshot snapshot = new DiagnosticsSnapshot();
-        snapshot.setComponent("watch");
-        snapshot.setStatus(closed ? "stopped" : "running");
-        snapshot.setMetrics(
-                Map.of(
-                        "entries",
-                        entries.size(),
-                        "tenants",
-                        tenantIdCounts.size(),
-                        "dropped",
-                        entries.values().stream().mapToLong(WatchSubscription::getDroppedCount).sum(),
-                        "failed",
-                        entries.values().stream().mapToLong(WatchSubscription::getFailureCount).sum()));
-        snapshot.setUpdatedAt(DateKit.current());
-        return snapshot;
-    }
-
-    /**
-     * Stops asynchronous dispatching and clears all live subscriptions. The manager monitor serializes shutdown with
-     * subscription and global-listener registration.
-     */
-    @Override
-    public synchronized void close() {
-        closed = true;
-        entries.clear();
-        tenantIdCounts.clear();
-        globalListeners.clear();
-        dispatcher.shutdownNow();
-    }
-
-    /**
-     * Returns whether one emitted setting key matches the watch selector key.
-     *
-     * @param key      emitted setting key
-     * @param watchKey watch selector key
-     * @return {@code true} when the emitted key matches
-     */
-    private boolean matchesSettingKey(String key, String watchKey) {
-        if (watchKey == null || watchKey.isBlank()) {
-            return true;
-        }
-        if (key == null || key.isBlank()) {
-            return false;
-        }
-        if (watchKey.equals(key)) {
-            return true;
-        }
-        if (key.startsWith(watchKey + Symbol.COLON)) {
-            return true;
-        }
-        return false;
-    }
-
-    /**
-     * Returns whether one emitted value matches the vector selector attached to a subscription.
-     *
-     * @param vector watch selector
-     * @param key    emitted key
-     * @param value  emitted value
-     * @return {@code true} when the value should be delivered
-     */
-    private boolean matches(Vector vector, String key, Object value) {
-        if (vector == null) {
-            return !(WatchProjection.runtime(value));
-        }
-        if (value instanceof Assets asset) {
-            if (vector.getTenant_id() != null && !Objects.equals(vector.getTenant_id(), asset.getTenant_id())) {
-                return false;
-            }
-            if (vector.getApp_id() != null && !Objects.equals(vector.getApp_id(), asset.getApp_id())) {
-                return false;
-            }
-            if (vector.getType() != null && !Objects.equals(vector.getType(), asset.getType())) {
-                return false;
-            }
-            if (vector.getId() != null && !Objects.equals(vector.getId(), asset.getId())) {
-                return false;
-            }
-            if (vector.getMethod() != null && !Objects.equals(vector.getMethod(), asset.getMethod())) {
-                return false;
-            }
-            if (vector.getVersion() != null && !Objects.equals(vector.getVersion(), asset.getVersion())) {
-                return false;
-            }
-            if (!MetadataMatcher.matches(asset, vector.getLabels(), vector.getSelectors())) {
-                return false;
-            }
-            return true;
-        }
-        if (value instanceof Instance instance) {
-            return (vector.getType() == null || vector.getType() == Type.INSTANCE.key())
-                    && (vector.getTenant_id() == null || Objects.equals(vector.getTenant_id(), instance.getTenant_id()))
-                    && (vector.getApp_id() == null || Objects.equals(vector.getApp_id(), instance.getApp_id()))
-                    && (vector.getId() == null || Objects.equals(vector.getId(), instance.getId())
-                            || Objects.equals(vector.getId(), instance.getChecksum()))
-                    && vector.getMethod() == null && vector.getVersion() == null
-                    && (vector.getStatus() == null || Objects.equals(vector.getStatus(), instance.getStatus()))
-                    && MetadataMatcher.matches(instance.labelView(), vector.getLabels(), vector.getSelectors());
-        }
-        if (WatchProjection.runtime(value)) {
-            return WatchProjection.permits(vector, value)
-                    && (vector.getId() == null || matchesSettingKey(key, vector.getId()));
-        }
-        if (vector.getId() == null) {
-            return true;
-        }
-        return matchesSettingKey(key, vector.getId());
-    }
-
-    /**
-     * Allocates the next monotonic watch sequence for the supplied logical stream key.
-     *
-     * @param key logical sequence stream
-     * @return next sequence number
-     */
-    private long nextSequence(String key) {
-        return sequence.next(key);
     }
 
     /**
@@ -689,21 +600,15 @@ public class WatchManager implements AutoCloseable, CortexLifecycle, CortexDiagn
     }
 
     /**
-     * Dispatches one emitted event to global diagnostic listeners.
+     * Atomically decrements the tenantId watch counter and removes it only while still empty, so concurrent
+     * registration cannot retain a detached counter.
      *
-     * @param event emitted watch event
-     * @param <T>   watched payload type
+     * @param tenantId tenantId key
      */
-    private <T> void dispatchGlobal(Watch<T> event) {
-        for (Listener<Watch<Object>> listener : globalListeners) {
-            try {
-                listener.onEvent((Watch<Object>) event);
-            } catch (Exception e) {
-                FAILURES.failed(Errors.Type.CALLBACK_FAILURE, e);
-                listener.onError((Watch<Object>) event, e);
-                Logger.warn(false, "Cortex", "Global watch listener execution failed: {}", e.getMessage());
-            }
-        }
+    private void decrementTenantCount(String tenantId) {
+        tenantIdCounts.computeIfPresent(
+                partitionKey(tenantId),
+                (key, counter) -> counter.decrementAndGet() <= 0 ? null : counter);
     }
 
     /**
@@ -768,6 +673,52 @@ public class WatchManager implements AutoCloseable, CortexLifecycle, CortexDiagn
     }
 
     /**
+     * Dispatches one emitted event to global diagnostic listeners.
+     *
+     * @param event emitted watch event
+     * @param <T>   watched payload type
+     */
+    private <T> void dispatchGlobal(Watch<T> event) {
+        for (Listener<Watch<Object>> listener : globalListeners) {
+            try {
+                listener.onEvent((Watch<Object>) event);
+            } catch (Exception e) {
+                FAILURES.failed(Errors.Type.CALLBACK_FAILURE, e);
+                listener.onError((Watch<Object>) event, e);
+                Logger.warn(false, "Cortex", "Global watch listener execution failed: {}", e.getMessage());
+            }
+        }
+    }
+
+    /**
+     * Attaches registry-domain payload lists using asset snapshots.
+     *
+     * @param event         watch event to fill
+     * @param <T>           asset type
+     * @param action        registry action
+     * @param eventType     resolved event type
+     * @param asset         current asset
+     * @param previousAsset previous asset
+     */
+    private <T extends Assets> void fillRegistryPayload(
+            Watch<T> event,
+            RegistryChange.Action action,
+            String eventType,
+            T asset,
+            T previousAsset) {
+        if (REGISTRY_INSTANCE_UP_EVENT.equals(eventType) || REGISTRY_INSTANCE_DOWN_EVENT.equals(eventType)
+                || REGISTRY_INSTANCE_HEALTH_CHANGE_EVENT.equals(eventType)) {
+            event.setUpdated(List.of(asset));
+            return;
+        }
+        switch (action) {
+            case REGISTER -> event.setAdded(List.of(asset));
+            case UPDATE -> event.setUpdated(List.of(asset));
+            case DEREGISTER -> event.setRemoved(List.of(previousAsset != null ? previousAsset : asset));
+        }
+    }
+
+    /**
      * Records one dropped event caused by subscription backlog overflow.
      *
      * @param watchId      watch identifier
@@ -786,51 +737,59 @@ public class WatchManager implements AutoCloseable, CortexLifecycle, CortexDiagn
     }
 
     /**
-     * Copies and normalizes the selector vector used by one subscription.
+     * Returns whether one emitted value matches the vector selector attached to a subscription.
      *
-     * @param vector incoming watch vector
-     * @return copied vector with a strict non-API tenant or global API scope
+     * @param vector watch selector
+     * @param key    emitted key
+     * @param value  emitted value
+     * @return {@code true} when the value should be delivered
      */
-    private Vector normalizeVector(Vector vector) {
-        Vector copy = new Vector();
+    private boolean matches(Vector vector, String key, Object value) {
         if (vector == null) {
-            copy.setTenant_id(RegistryIdentity.tenantId(Type.API, null));
-            return copy;
+            return !(WatchProjection.runtime(value));
         }
-        copy.setId(vector.getId());
-        copy.setTenant_id(tenantIdOf(vector));
-        copy.setType(vector.getType());
-        copy.setApp_id(vector.getApp_id());
-        copy.setMethod(vector.getMethod());
-        copy.setVersion(vector.getVersion());
-        copy.setLabels(vector.getLabels() == null ? null : new LinkedHashMap<>(vector.getLabels()));
-        copy.setSelectors(vector.getSelectors() == null ? null : new ArrayList<>(vector.getSelectors()));
-        copy.setStatus(vector.getStatus());
-        copy.setPurpose(vector.getPurpose());
-        copy.setWatch(vector.isWatch());
-        copy.setRefresh(vector.isRefresh());
-        copy.setRequestId(vector.getRequestId());
-        copy.setIncludeDisabled(vector.isIncludeDisabled());
-        copy.setLimit(vector.getLimit());
-        copy.setOffset(vector.getOffset());
-        return copy;
-    }
-
-    /**
-     * Resolves a strict non-API tenant or the global API scope of one vector.
-     *
-     * @param vector watch vector
-     * @return explicit MCP, Prompt or setting tenant, or null for global API
-     */
-    private String tenantIdOf(Vector vector) {
-        Type type = vector == null || vector.getType() == null ? null : Type.tryFromKey(vector.getType()).orElse(null);
-        if (type != null && type.isRegistry()) {
-            return RegistryIdentity.tenantId(type, vector.getTenant_id());
+        if (value instanceof Assets asset) {
+            if (vector.getTenant_id() != null && !Objects.equals(vector.getTenant_id(), asset.getTenant_id())) {
+                return false;
+            }
+            if (vector.getApp_id() != null && !Objects.equals(vector.getApp_id(), asset.getApp_id())) {
+                return false;
+            }
+            if (vector.getType() != null && !Objects.equals(vector.getType(), asset.getType())) {
+                return false;
+            }
+            if (vector.getId() != null && !Objects.equals(vector.getId(), asset.getId())) {
+                return false;
+            }
+            if (vector.getMethod() != null && !Objects.equals(vector.getMethod(), asset.getMethod())) {
+                return false;
+            }
+            if (vector.getVersion() != null && !Objects.equals(vector.getVersion(), asset.getVersion())) {
+                return false;
+            }
+            if (!MetadataMatcher.matches(asset, vector.getLabels(), vector.getSelectors())) {
+                return false;
+            }
+            return true;
         }
-        if (vector == null || type == null && vector.getTenant_id() == null) {
-            return RegistryIdentity.tenantId(Type.API, null);
+        if (value instanceof Instance instance) {
+            return (vector.getType() == null || vector.getType() == Type.INSTANCE.key())
+                    && (vector.getTenant_id() == null || Objects.equals(vector.getTenant_id(), instance.getTenant_id()))
+                    && (vector.getApp_id() == null || Objects.equals(vector.getApp_id(), instance.getApp_id()))
+                    && (vector.getId() == null || Objects.equals(vector.getId(), instance.getId())
+                            || Objects.equals(vector.getId(), instance.getChecksum()))
+                    && vector.getMethod() == null && vector.getVersion() == null
+                    && (vector.getStatus() == null || Objects.equals(vector.getStatus(), instance.getStatus()))
+                    && MetadataMatcher.matches(instance.labelView(), vector.getLabels(), vector.getSelectors());
         }
-        return CortexIdentity.tenantId(vector.getTenant_id());
+        if (WatchProjection.runtime(value)) {
+            return WatchProjection.permits(vector, value)
+                    && (vector.getId() == null || matchesSettingKey(key, vector.getId()));
+        }
+        if (vector.getId() == null) {
+            return true;
+        }
+        return matchesSettingKey(key, vector.getId());
     }
 
     /**
@@ -884,6 +843,80 @@ public class WatchManager implements AutoCloseable, CortexLifecycle, CortexDiagn
     }
 
     /**
+     * Returns whether one emitted setting key matches the watch selector key.
+     *
+     * @param key      emitted setting key
+     * @param watchKey watch selector key
+     * @return {@code true} when the emitted key matches
+     */
+    private boolean matchesSettingKey(String key, String watchKey) {
+        if (watchKey == null || watchKey.isBlank()) {
+            return true;
+        }
+        if (key == null || key.isBlank()) {
+            return false;
+        }
+        if (watchKey.equals(key)) {
+            return true;
+        }
+        if (key.startsWith(watchKey + Symbol.COLON)) {
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Allocates the next monotonic watch sequence for the supplied logical stream key.
+     *
+     * @param key logical sequence stream
+     * @return next sequence number
+     */
+    private long nextSequence(String key) {
+        return sequence.next(key);
+    }
+
+    /**
+     * Copies and normalizes the selector vector used by one subscription.
+     *
+     * @param vector incoming watch vector
+     * @return copied vector with a strict non-API tenant or global API scope
+     */
+    private Vector normalizeVector(Vector vector) {
+        Vector copy = new Vector();
+        if (vector == null) {
+            copy.setTenant_id(RegistryIdentity.tenantId(Type.API, null));
+            return copy;
+        }
+        copy.setId(vector.getId());
+        copy.setTenant_id(tenantIdOf(vector));
+        copy.setType(vector.getType());
+        copy.setApp_id(vector.getApp_id());
+        copy.setMethod(vector.getMethod());
+        copy.setVersion(vector.getVersion());
+        copy.setLabels(vector.getLabels() == null ? null : new LinkedHashMap<>(vector.getLabels()));
+        copy.setSelectors(vector.getSelectors() == null ? null : new ArrayList<>(vector.getSelectors()));
+        copy.setStatus(vector.getStatus());
+        copy.setPurpose(vector.getPurpose());
+        copy.setWatch(vector.isWatch());
+        copy.setRefresh(vector.isRefresh());
+        copy.setRequestId(vector.getRequestId());
+        copy.setIncludeDisabled(vector.isIncludeDisabled());
+        copy.setLimit(vector.getLimit());
+        copy.setOffset(vector.getOffset());
+        return copy;
+    }
+
+    /**
+     * Separates global registry counters and sequences from setting-domain tenant partitions.
+     *
+     * @param tenantId null for global registry subscriptions, otherwise an explicit setting tenant
+     * @return an internal cache/counter partition key, never a business tenant identifier
+     */
+    private String partitionKey(String tenantId) {
+        return tenantId == null ? "registry" : CortexIdentity.tenantKey(tenantId);
+    }
+
+    /**
      * Resolves a logical registry watch event type from registry action and instance state.
      *
      * @param action           registry action
@@ -906,31 +939,21 @@ public class WatchManager implements AutoCloseable, CortexLifecycle, CortexDiagn
     }
 
     /**
-     * Attaches registry-domain payload lists using asset snapshots.
+     * Returns a short human-readable summary for registry watch events.
      *
-     * @param event         watch event to fill
-     * @param <T>           asset type
-     * @param action        registry action
-     * @param eventType     resolved event type
-     * @param asset         current asset
-     * @param previousAsset previous asset
+     * @param eventType event type
+     * @return event summary
      */
-    private <T extends Assets> void fillRegistryPayload(
-            Watch<T> event,
-            RegistryChange.Action action,
-            String eventType,
-            T asset,
-            T previousAsset) {
-        if (REGISTRY_INSTANCE_UP_EVENT.equals(eventType) || REGISTRY_INSTANCE_DOWN_EVENT.equals(eventType)
-                || REGISTRY_INSTANCE_HEALTH_CHANGE_EVENT.equals(eventType)) {
-            event.setUpdated(List.of(asset));
-            return;
-        }
-        switch (action) {
-            case REGISTER -> event.setAdded(List.of(asset));
-            case UPDATE -> event.setUpdated(List.of(asset));
-            case DEREGISTER -> event.setRemoved(List.of(previousAsset != null ? previousAsset : asset));
-        }
+    private String registrySummary(String eventType) {
+        return switch (eventType) {
+            case REGISTRY_REGISTER_EVENT -> "Registry asset registered";
+            case REGISTRY_UPDATE_EVENT -> "Registry asset updated";
+            case REGISTRY_DEREGISTER_EVENT -> "Registry asset deregistered";
+            case REGISTRY_INSTANCE_UP_EVENT -> "Registry instance available";
+            case REGISTRY_INSTANCE_DOWN_EVENT -> "Registry instance removed";
+            case REGISTRY_INSTANCE_HEALTH_CHANGE_EVENT -> "Registry instance health changed";
+            default -> "Registry changed";
+        };
     }
 
     /**
@@ -953,43 +976,20 @@ public class WatchManager implements AutoCloseable, CortexLifecycle, CortexDiagn
     }
 
     /**
-     * Returns a short human-readable summary for registry watch events.
+     * Resolves a strict non-API tenant or the global API scope of one vector.
      *
-     * @param eventType event type
-     * @return event summary
+     * @param vector watch vector
+     * @return explicit MCP, Prompt or setting tenant, or null for global API
      */
-    private String registrySummary(String eventType) {
-        return switch (eventType) {
-            case REGISTRY_REGISTER_EVENT -> "Registry asset registered";
-            case REGISTRY_UPDATE_EVENT -> "Registry asset updated";
-            case REGISTRY_DEREGISTER_EVENT -> "Registry asset deregistered";
-            case REGISTRY_INSTANCE_UP_EVENT -> "Registry instance available";
-            case REGISTRY_INSTANCE_DOWN_EVENT -> "Registry instance removed";
-            case REGISTRY_INSTANCE_HEALTH_CHANGE_EVENT -> "Registry instance health changed";
-            default -> "Registry changed";
-        };
-    }
-
-    /**
-     * Separates global registry counters and sequences from setting-domain tenant partitions.
-     *
-     * @param tenantId null for global registry subscriptions, otherwise an explicit setting tenant
-     * @return an internal cache/counter partition key, never a business tenant identifier
-     */
-    private String partitionKey(String tenantId) {
-        return tenantId == null ? "registry" : CortexIdentity.tenantKey(tenantId);
-    }
-
-    /**
-     * Atomically decrements the tenantId watch counter and removes it only while still empty, so concurrent
-     * registration cannot retain a detached counter.
-     *
-     * @param tenantId tenantId key
-     */
-    private void decrementTenantCount(String tenantId) {
-        tenantIdCounts.computeIfPresent(
-                partitionKey(tenantId),
-                (key, counter) -> counter.decrementAndGet() <= 0 ? null : counter);
+    private String tenantIdOf(Vector vector) {
+        Type type = vector == null || vector.getType() == null ? null : Type.tryFromKey(vector.getType()).orElse(null);
+        if (type != null && type.isRegistry()) {
+            return RegistryIdentity.tenantId(type, vector.getTenant_id());
+        }
+        if (vector == null || type == null && vector.getTenant_id() == null) {
+            return RegistryIdentity.tenantId(Type.API, null);
+        }
+        return CortexIdentity.tenantId(vector.getTenant_id());
     }
 
     /**

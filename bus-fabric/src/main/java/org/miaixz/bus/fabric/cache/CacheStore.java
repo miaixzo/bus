@@ -29,6 +29,12 @@ import java.util.Iterator;
 public interface CacheStore extends AutoCloseable {
 
     /**
+     * Closes this store.
+     */
+    @Override
+    void close();
+
+    /**
      * Looks up the entry associated with a cache key.
      *
      * @param key cache key to look up
@@ -37,12 +43,26 @@ public interface CacheStore extends AutoCloseable {
     CacheEntry get(String key);
 
     /**
+     * Returns an iterator over a snapshot of the stored cache keys.
+     *
+     * @return iterator over cache keys present when the snapshot was created
+     */
+    Iterator<String> keys();
+
+    /**
      * Stores or replaces the entry associated with a cache key.
      *
      * @param key   cache key under which the entry is stored
      * @param entry cache metadata and body reference to store
      */
     void put(String key, CacheEntry entry);
+
+    /**
+     * Removes a cached entry.
+     *
+     * @param key cache key to remove
+     */
+    void remove(String key);
 
     /**
      * Opens a streaming cache writer when the store supports cache-writing bodies.
@@ -54,25 +74,5 @@ public interface CacheStore extends AutoCloseable {
     default CacheWriter writer(final String key, final CacheEntry entry) {
         return null;
     }
-
-    /**
-     * Removes a cached entry.
-     *
-     * @param key cache key to remove
-     */
-    void remove(String key);
-
-    /**
-     * Returns an iterator over a snapshot of the stored cache keys.
-     *
-     * @return iterator over cache keys present when the snapshot was created
-     */
-    Iterator<String> keys();
-
-    /**
-     * Closes this store.
-     */
-    @Override
-    void close();
 
 }

@@ -47,6 +47,46 @@ final class WindowsBaseboard extends AbstractBaseboard {
     private final SupplierX<Tuple> manufModelVersSerial = Memoizer.memoize(WindowsBaseboard::queryManufModelVersSerial);
 
     /**
+     * Returns the manufacturer.
+     *
+     * @return the get manufacturer result
+     */
+    @Override
+    public String getManufacturer() {
+        return manufModelVersSerial.get().get(0);
+    }
+
+    /**
+     * Returns the model.
+     *
+     * @return the get model result
+     */
+    @Override
+    public String getModel() {
+        return manufModelVersSerial.get().get(1);
+    }
+
+    /**
+     * Returns the serial number.
+     *
+     * @return the get serial number result
+     */
+    @Override
+    public String getSerialNumber() {
+        return manufModelVersSerial.get().get(3);
+    }
+
+    /**
+     * Returns the version.
+     *
+     * @return the get version result
+     */
+    @Override
+    public String getVersion() {
+        return manufModelVersSerial.get().get(2);
+    }
+
+    /**
      * Queries the manuf model vers serial.
      *
      * @return the query manuf model vers serial result
@@ -71,46 +111,6 @@ final class WindowsBaseboard extends AbstractBaseboard {
                 StringKit.isBlank(model) ? Normal.UNKNOWN : model,
                 StringKit.isBlank(version) ? Normal.UNKNOWN : version,
                 StringKit.isBlank(serialNumber) ? Normal.UNKNOWN : serialNumber);
-    }
-
-    /**
-     * Returns the manufacturer.
-     *
-     * @return the get manufacturer result
-     */
-    @Override
-    public String getManufacturer() {
-        return manufModelVersSerial.get().get(0);
-    }
-
-    /**
-     * Returns the model.
-     *
-     * @return the get model result
-     */
-    @Override
-    public String getModel() {
-        return manufModelVersSerial.get().get(1);
-    }
-
-    /**
-     * Returns the version.
-     *
-     * @return the get version result
-     */
-    @Override
-    public String getVersion() {
-        return manufModelVersSerial.get().get(2);
-    }
-
-    /**
-     * Returns the serial number.
-     *
-     * @return the get serial number result
-     */
-    @Override
-    public String getSerialNumber() {
-        return manufModelVersSerial.get().get(3);
     }
 
 }

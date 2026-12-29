@@ -362,1005 +362,34 @@ public class Device implements Serializable {
     }
 
     /**
-     * Converts a collection of certificate arrays into a single flat array of certificates.
+     * Returns a string representation of the device and its main components.
      *
-     * @param c The collection of certificate arrays.
-     * @return A single array containing all certificates.
+     * @return A string representation of the object.
      */
-    private static X509Certificate[] toArray(Collection<X509Certificate[]> c) {
-        int size = 0;
-        for (X509Certificate[] certs : c)
-            size += certs.length;
-        X509Certificate[] dest = new X509Certificate[size];
-        int destPos = 0;
-        for (X509Certificate[] certs : c) {
-            System.arraycopy(certs, 0, dest, destPos, certs.length);
-            destPos += certs.length;
+    @Override
+    public String toString() {
+        return promptTo(new StringBuilder(Normal._512), Normal.EMPTY).toString();
+    }
+
+    /**
+     * Adds an Application Entity to this device.
+     *
+     * @param ae The Application Entity to add.
+     */
+    public void addApplicationEntity(ApplicationEntity ae) {
+        ae.setDevice(this);
+        aes.put(ae.getAETitle(), ae);
+    }
+
+    /**
+     * Adds a newly established association to the list of active associations.
+     *
+     * @param as The association to add.
+     */
+    public void addAssociation(Association as) {
+        synchronized (associations) {
+            associations.add(as);
         }
-        return dest;
-    }
-
-    /**
-     * Checks if a given string value is not null and not empty.
-     *
-     * @param name The name of the parameter being checked.
-     * @param val  The string value.
-     * @throws IllegalArgumentException if the value is an empty string.
-     */
-    private void checkNotEmpty(String name, String val) {
-        if (val != null && val.isEmpty())
-            throw new IllegalArgumentException(name + " cannot be empty");
-    }
-
-    /**
-     * Gets the name of this device.
-     *
-     * @return A string containing the device name.
-     */
-    public String getDeviceName() {
-        return deviceName;
-    }
-
-    /**
-     * Sets the name of this device.
-     *
-     * @param name A string containing the device name.
-     */
-    public void setDeviceName(String name) {
-        checkNotEmpty("Device Name", name);
-        this.deviceName = name;
-    }
-
-    /**
-     * Gets the description of this device.
-     *
-     * @return A string containing the device description.
-     */
-    public String getDescription() {
-        return description;
-    }
-
-    /**
-     * Sets the description of this device.
-     *
-     * @param description A string containing the device description.
-     */
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    /**
-     * Gets the Device UID.
-     *
-     * @return The Device UID.
-     */
-    public String getDeviceUID() {
-        return deviceUID;
-    }
-
-    /**
-     * Sets the Device UID.
-     *
-     * @param deviceUID The Device UID.
-     */
-    public void setDeviceUID(String deviceUID) {
-        this.deviceUID = deviceUID;
-    }
-
-    /**
-     * Gets the manufacturer of this device.
-     *
-     * @return A string containing the device manufacturer.
-     */
-    public String getManufacturer() {
-        return manufacturer;
-    }
-
-    /**
-     * Sets the manufacturer of this device. This should be the same as the value of Manufacturer (0008,0070) in SOP
-     * Instances created by this device.
-     *
-     * @param manufacturer A string containing the device manufacturer.
-     */
-    public void setManufacturer(String manufacturer) {
-        this.manufacturer = manufacturer;
-    }
-
-    /**
-     * Gets the manufacturer's model name of this device.
-     *
-     * @return A string containing the manufacturer's model name.
-     */
-    public String getManufacturerModelName() {
-        return manufacturerModelName;
-    }
-
-    /**
-     * Sets the manufacturer's model name of this device. This should be the same as the value of Manufacturer's Model
-     * Name (0008,1090) in SOP Instances created by this device.
-     *
-     * @param manufacturerModelName A string containing the manufacturer's model name.
-     */
-    public void setManufacturerModelName(String manufacturerModelName) {
-        this.manufacturerModelName = manufacturerModelName;
-    }
-
-    /**
-     * Gets the software versions running on (or implemented by) this device.
-     *
-     * @return An array of strings containing the software versions.
-     */
-    public String[] getSoftwareVersions() {
-        return softwareVersions;
-    }
-
-    /**
-     * Sets the software versions running on (or implemented by) this device. This should be the same as the value of
-     * Software Versions (0018,1020) in SOP Instances created by this device.
-     *
-     * @param softwareVersions An array of strings containing the software versions.
-     */
-    public void setSoftwareVersions(String... softwareVersions) {
-        this.softwareVersions = softwareVersions;
-    }
-
-    /**
-     * Gets the station name associated with this device.
-     *
-     * @return A string containing the station name.
-     */
-    public String getStationName() {
-        return stationName;
-    }
-
-    /**
-     * Sets the station name associated with this device. This should be the same as the value of Station Name
-     * (0008,1010) in SOP Instances created by this device.
-     *
-     * @param stationName A string containing the station name.
-     */
-    public void setStationName(String stationName) {
-        this.stationName = stationName;
-    }
-
-    /**
-     * Gets the serial number of this device.
-     *
-     * @return A string containing the serial number.
-     */
-    public String getDeviceSerialNumber() {
-        return deviceSerialNumber;
-    }
-
-    /**
-     * Sets the serial number of this device. This should be the same as the value of Device Serial Number (0018,1000)
-     * in SOP Instances created by this device.
-     *
-     * @param deviceSerialNumber A string containing the serial number.
-     */
-    public void setDeviceSerialNumber(String deviceSerialNumber) {
-        this.deviceSerialNumber = deviceSerialNumber;
-    }
-
-    /**
-     * Gets the primary device types associated with this device.
-     *
-     * @return An array of strings containing the primary device types.
-     */
-    public String[] getPrimaryDeviceTypes() {
-        return primaryDeviceTypes;
-    }
-
-    /**
-     * Sets the primary device types for this device. These signify a kind of device, most applicable for an acquisition
-     * modality. If applicable, types should be chosen from the list of UIDs for SOP Classes (0008,0100) in Context ID
-     * 30 of PS3.16.
-     *
-     * @param primaryDeviceTypes The primary device types.
-     */
-    public void setPrimaryDeviceTypes(String... primaryDeviceTypes) {
-        this.primaryDeviceTypes = primaryDeviceTypes;
-    }
-
-    /**
-     * Gets the institution names associated with this device.
-     *
-     * @return An array of strings containing institution names.
-     */
-    public String[] getInstitutionNames() {
-        return institutionNames;
-    }
-
-    /**
-     * Sets the institution names associated with this device. This should be the same as Institution Name (0008,0080)
-     * in SOP Instances created by this device.
-     *
-     * @param names An array of strings containing institution names.
-     */
-    public void setInstitutionNames(String... names) {
-        institutionNames = names;
-    }
-
-    /**
-     * Gets the institution codes.
-     *
-     * @return An array of institution codes.
-     */
-    public Code[] getInstitutionCodes() {
-        return institutionCodes;
-    }
-
-    /**
-     * Sets the institution codes.
-     *
-     * @param codes An array of institution codes.
-     */
-    public void setInstitutionCodes(Code... codes) {
-        institutionCodes = codes;
-    }
-
-    /**
-     * Gets the addresses of the institution operating this device.
-     *
-     * @return An array of strings containing institution addresses.
-     */
-    public String[] getInstitutionAddresses() {
-        return institutionAddresses;
-    }
-
-    /**
-     * Sets the addresses of the institution operating this device. This should be the same as the value of Institution
-     * Address (0008,0081) in SOP Instances created by this device.
-     *
-     * @param addresses An array of strings containing institution addresses.
-     */
-    public void setInstitutionAddresses(String... addresses) {
-        institutionAddresses = addresses;
-    }
-
-    /**
-     * Gets the department names associated with this device.
-     *
-     * @return An array of strings containing department names.
-     */
-    public String[] getInstitutionalDepartmentNames() {
-        return institutionalDepartmentNames;
-    }
-
-    /**
-     * Sets the department names associated with this device. This should be the same as Institutional Department Name
-     * (0008,1040) in SOP Instances created by this device.
-     *
-     * @param names An array of strings containing department names.
-     */
-    public void setInstitutionalDepartmentNames(String... names) {
-        institutionalDepartmentNames = names;
-    }
-
-    /**
-     * Gets the issuer of Patient IDs.
-     *
-     * @return The issuer of Patient IDs.
-     */
-    public Issuer getIssuerOfPatientID() {
-        return issuerOfPatientID;
-    }
-
-    /**
-     * Sets the issuer of Patient IDs.
-     *
-     * @param issuerOfPatientID The issuer of Patient IDs.
-     */
-    public void setIssuerOfPatientID(Issuer issuerOfPatientID) {
-        this.issuerOfPatientID = issuerOfPatientID;
-    }
-
-    /**
-     * Gets the issuer of Accession Numbers.
-     *
-     * @return The issuer of Accession Numbers.
-     */
-    public Issuer getIssuerOfAccessionNumber() {
-        return issuerOfAccessionNumber;
-    }
-
-    /**
-     * Sets the issuer of Accession Numbers.
-     *
-     * @param issuerOfAccessionNumber The issuer of Accession Numbers.
-     */
-    public void setIssuerOfAccessionNumber(Issuer issuerOfAccessionNumber) {
-        this.issuerOfAccessionNumber = issuerOfAccessionNumber;
-    }
-
-    /**
-     * Gets the Order Placer Identifier.
-     *
-     * @return The Order Placer Identifier.
-     */
-    public Issuer getOrderPlacerIdentifier() {
-        return orderPlacerIdentifier;
-    }
-
-    /**
-     * Sets the Order Placer Identifier.
-     *
-     * @param orderPlacerIdentifier The Order Placer Identifier.
-     */
-    public void setOrderPlacerIdentifier(Issuer orderPlacerIdentifier) {
-        this.orderPlacerIdentifier = orderPlacerIdentifier;
-    }
-
-    /**
-     * Gets the Order Filler Identifier.
-     *
-     * @return The Order Filler Identifier.
-     */
-    public Issuer getOrderFillerIdentifier() {
-        return orderFillerIdentifier;
-    }
-
-    /**
-     * Sets the Order Filler Identifier.
-     *
-     * @param orderFillerIdentifier The Order Filler Identifier.
-     */
-    public void setOrderFillerIdentifier(Issuer orderFillerIdentifier) {
-        this.orderFillerIdentifier = orderFillerIdentifier;
-    }
-
-    /**
-     * Gets the issuer of Admission IDs.
-     *
-     * @return The issuer of Admission IDs.
-     */
-    public Issuer getIssuerOfAdmissionID() {
-        return issuerOfAdmissionID;
-    }
-
-    /**
-     * Sets the issuer of Admission IDs.
-     *
-     * @param issuerOfAdmissionID The issuer of Admission IDs.
-     */
-    public void setIssuerOfAdmissionID(Issuer issuerOfAdmissionID) {
-        this.issuerOfAdmissionID = issuerOfAdmissionID;
-    }
-
-    /**
-     * Gets the issuer of Service Episode IDs.
-     *
-     * @return The issuer of Service Episode IDs.
-     */
-    public Issuer getIssuerOfServiceEpisodeID() {
-        return issuerOfServiceEpisodeID;
-    }
-
-    /**
-     * Sets the issuer of Service Episode IDs.
-     *
-     * @param issuerOfServiceEpisodeID The issuer of Service Episode IDs.
-     */
-    public void setIssuerOfServiceEpisodeID(Issuer issuerOfServiceEpisodeID) {
-        this.issuerOfServiceEpisodeID = issuerOfServiceEpisodeID;
-    }
-
-    /**
-     * Gets the issuer of Container Identifiers.
-     *
-     * @return The issuer of Container Identifiers.
-     */
-    public Issuer getIssuerOfContainerIdentifier() {
-        return issuerOfContainerIdentifier;
-    }
-
-    /**
-     * Sets the issuer of Container Identifiers.
-     *
-     * @param issuerOfContainerIdentifier The issuer of Container Identifiers.
-     */
-    public void setIssuerOfContainerIdentifier(Issuer issuerOfContainerIdentifier) {
-        this.issuerOfContainerIdentifier = issuerOfContainerIdentifier;
-    }
-
-    /**
-     * Gets the issuer of Specimen Identifiers.
-     *
-     * @return The issuer of Specimen Identifiers.
-     */
-    public Issuer getIssuerOfSpecimenIdentifier() {
-        return issuerOfSpecimenIdentifier;
-    }
-
-    /**
-     * Sets the issuer of Specimen Identifiers.
-     *
-     * @param issuerOfSpecimenIdentifier The issuer of Specimen Identifiers.
-     */
-    public void setIssuerOfSpecimenIdentifier(Issuer issuerOfSpecimenIdentifier) {
-        this.issuerOfSpecimenIdentifier = issuerOfSpecimenIdentifier;
-    }
-
-    /**
-     * Gets the authorized node certificates for a given reference.
-     *
-     * @param ref The reference key.
-     * @return An array of authorized certificates.
-     */
-    public X509Certificate[] getAuthorizedNodeCertificates(String ref) {
-        return authorizedNodeCertificates.get(ref);
-    }
-
-    /**
-     * Sets the authorized node certificates for a given reference.
-     *
-     * @param ref   The reference key.
-     * @param certs The certificates to set.
-     */
-    public void setAuthorizedNodeCertificates(String ref, X509Certificate... certs) {
-        authorizedNodeCertificates.put(ref, certs);
-        setTrustManager(null);
-    }
-
-    /**
-     * Removes the authorized node certificates for a given reference.
-     *
-     * @param ref The reference key.
-     * @return The removed certificates.
-     */
-    public X509Certificate[] removeAuthorizedNodeCertificates(String ref) {
-        X509Certificate[] certs = authorizedNodeCertificates.remove(ref);
-        setTrustManager(null);
-        return certs;
-    }
-
-    /**
-     * Removes all authorized node certificates.
-     */
-    public void removeAllAuthorizedNodeCertificates() {
-        authorizedNodeCertificates.clear();
-        setTrustManager(null);
-    }
-
-    /**
-     * Gets all authorized node certificates from all references.
-     *
-     * @return A flat array of all authorized certificates.
-     */
-    public X509Certificate[] getAllAuthorizedNodeCertificates() {
-        return toArray(authorizedNodeCertificates.values());
-    }
-
-    /**
-     * Gets all reference keys for authorized node certificates.
-     *
-     * @return An array of reference strings.
-     */
-    public String[] getAuthorizedNodeCertificateRefs() {
-        return authorizedNodeCertificates.keySet().toArray(Normal.EMPTY_STRING_ARRAY);
-    }
-
-    /**
-     * Gets the Trust Store URL.
-     *
-     * @return The Trust Store URL.
-     */
-    public String getTrustStoreURL() {
-        return trustStoreURL;
-    }
-
-    /**
-     * Sets the Trust Store URL.
-     *
-     * @param trustStoreURL The Trust Store URL.
-     */
-    public void setTrustStoreURL(String trustStoreURL) {
-        checkNotEmpty("trustStoreURL", trustStoreURL);
-        if (Objects.equals(trustStoreURL, this.trustStoreURL))
-            return;
-        this.trustStoreURL = trustStoreURL;
-        setTrustManager(null);
-    }
-
-    /**
-     * Gets the Trust Store type.
-     *
-     * @return The Trust Store type.
-     */
-    public String getTrustStoreType() {
-        return trustStoreType;
-    }
-
-    /**
-     * Sets the Trust Store type.
-     *
-     * @param trustStoreType The Trust Store type.
-     */
-    public void setTrustStoreType(String trustStoreType) {
-        checkNotEmpty("trustStoreType", trustStoreType);
-        this.trustStoreType = trustStoreType;
-    }
-
-    /**
-     * Gets the Trust Store PIN.
-     *
-     * @return The Trust Store PIN.
-     */
-    public String getTrustStorePin() {
-        return trustStorePin;
-    }
-
-    /**
-     * Sets the Trust Store PIN.
-     *
-     * @param trustStorePin The Trust Store PIN.
-     */
-    public void setTrustStorePin(String trustStorePin) {
-        checkNotEmpty("trustStorePin", trustStorePin);
-        this.trustStorePin = trustStorePin;
-    }
-
-    /**
-     * Gets the system property name for the Trust Store PIN.
-     *
-     * @return The property name.
-     */
-    public String getTrustStorePinProperty() {
-        return trustStorePinProperty;
-    }
-
-    /**
-     * Sets the system property name for the Trust Store PIN.
-     *
-     * @param trustStorePinProperty The property name.
-     */
-    public void setTrustStorePinProperty(String trustStorePinProperty) {
-        checkNotEmpty("trustStorePinProperty", trustStorePinProperty);
-        this.trustStorePinProperty = trustStorePinProperty;
-    }
-
-    /**
-     * Gets this node's certificates for a given reference.
-     *
-     * @param ref The reference key.
-     * @return An array of certificates.
-     */
-    public X509Certificate[] getThisNodeCertificates(String ref) {
-        return thisNodeCertificates.get(ref);
-    }
-
-    /**
-     * Sets this node's certificates for a given reference.
-     *
-     * @param ref   The reference key.
-     * @param certs The certificates to set.
-     */
-    public void setThisNodeCertificates(String ref, X509Certificate... certs) {
-        thisNodeCertificates.put(ref, certs);
-    }
-
-    /**
-     * Removes this node's certificates for a given reference.
-     *
-     * @param ref The reference key.
-     * @return The removed certificates.
-     */
-    public X509Certificate[] removeThisNodeCertificates(String ref) {
-        return thisNodeCertificates.remove(ref);
-    }
-
-    /**
-     * Gets the Key Store URL.
-     *
-     * @return The Key Store URL.
-     */
-    public String getKeyStoreURL() {
-        return keyStoreURL;
-    }
-
-    /**
-     * Sets the Key Store URL.
-     *
-     * @param keyStoreURL The Key Store URL.
-     */
-    public void setKeyStoreURL(String keyStoreURL) {
-        checkNotEmpty("keyStoreURL", keyStoreURL);
-        if (Objects.equals(keyStoreURL, this.keyStoreURL))
-            return;
-        this.keyStoreURL = keyStoreURL;
-        setKeyManager(null);
-    }
-
-    /**
-     * Gets the Key Store type.
-     *
-     * @return The Key Store type.
-     */
-    public String getKeyStoreType() {
-        return keyStoreType;
-    }
-
-    /**
-     * Sets the Key Store type.
-     *
-     * @param keyStoreType The Key Store type.
-     */
-    public void setKeyStoreType(String keyStoreType) {
-        checkNotEmpty("keyStoreType", keyStoreType);
-        this.keyStoreType = keyStoreType;
-    }
-
-    /**
-     * Gets the Key Store PIN.
-     *
-     * @return The Key Store PIN.
-     */
-    public String getKeyStorePin() {
-        return keyStorePin;
-    }
-
-    /**
-     * Sets the Key Store PIN.
-     *
-     * @param keyStorePin The Key Store PIN.
-     */
-    public void setKeyStorePin(String keyStorePin) {
-        checkNotEmpty("keyStorePin", keyStorePin);
-        this.keyStorePin = keyStorePin;
-    }
-
-    /**
-     * Gets the system property name for the Key Store PIN.
-     *
-     * @return The property name.
-     */
-    public String getKeyStorePinProperty() {
-        return keyStorePinProperty;
-    }
-
-    /**
-     * Sets the system property name for the Key Store PIN.
-     *
-     * @param keyStorePinProperty The property name.
-     */
-    public void setKeyStorePinProperty(String keyStorePinProperty) {
-        checkNotEmpty("keyStorePinProperty", keyStorePinProperty);
-        this.keyStorePinProperty = keyStorePinProperty;
-    }
-
-    /**
-     * Gets the PIN for the private key within the Key Store.
-     *
-     * @return The key PIN.
-     */
-    public String getKeyStoreKeyPin() {
-        return keyStoreKeyPin;
-    }
-
-    /**
-     * Sets the PIN for the private key within the Key Store.
-     *
-     * @param keyStoreKeyPin The key PIN.
-     */
-    public void setKeyStoreKeyPin(String keyStoreKeyPin) {
-        checkNotEmpty("keyStoreKeyPin", keyStoreKeyPin);
-        this.keyStoreKeyPin = keyStoreKeyPin;
-    }
-
-    /**
-     * Gets the system property name for the Key Store's key PIN.
-     *
-     * @return The property name.
-     */
-    public String getKeyStoreKeyPinProperty() {
-        return keyStoreKeyPinProperty;
-    }
-
-    /**
-     * Sets the system property name for the Key Store's key PIN.
-     *
-     * @param keyStoreKeyPinProperty The property name.
-     */
-    public void setKeyStoreKeyPinProperty(String keyStoreKeyPinProperty) {
-        checkNotEmpty("keyStoreKeyPinProperty", keyStoreKeyPinProperty);
-        this.keyStoreKeyPinProperty = keyStoreKeyPinProperty;
-    }
-
-    /**
-     * Removes all of this node's certificates.
-     */
-    public void removeAllThisNodeCertificates() {
-        thisNodeCertificates.clear();
-    }
-
-    /**
-     * Gets all of this node's certificates from all references.
-     *
-     * @return A flat array of all certificates for this node.
-     */
-    public X509Certificate[] getAllThisNodeCertificates() {
-        return toArray(thisNodeCertificates.values());
-    }
-
-    /**
-     * Gets all reference keys for this node's certificates.
-     *
-     * @return An array of reference strings.
-     */
-    public String[] getThisNodeCertificateRefs() {
-        return thisNodeCertificates.keySet().toArray(Normal.EMPTY_STRING_ARRAY);
-    }
-
-    /**
-     * Gets the references to related devices.
-     *
-     * @return An array of related device references.
-     */
-    public String[] getRelatedDeviceRefs() {
-        return relatedDeviceRefs;
-    }
-
-    /**
-     * Sets the references to related devices.
-     *
-     * @param refs An array of related device references.
-     */
-    public void setRelatedDeviceRefs(String... refs) {
-        relatedDeviceRefs = refs;
-    }
-
-    /**
-     * Gets the device-specific vendor configuration data.
-     *
-     * @return An array of byte arrays containing vendor data.
-     */
-    public byte[][] getVendorData() {
-        return vendorData;
-    }
-
-    /**
-     * Sets the device-specific vendor configuration data.
-     *
-     * @param vendorData An array of byte arrays containing vendor data.
-     */
-    public void setVendorData(byte[]... vendorData) {
-        this.vendorData = vendorData;
-    }
-
-    /**
-     * Gets a boolean indicating if this device is currently installed on the network. This is useful for
-     * pre-configurations, mobile vans, and similar scenarios.
-     *
-     * @return {@code true} if this device is installed.
-     */
-    public boolean isInstalled() {
-        return installed;
-    }
-
-    /**
-     * Sets a boolean indicating if this device is currently installed on the network.
-     *
-     * @param installed {@code true} if this device is installed.
-     */
-    public void setInstalled(boolean installed) {
-        if (this.installed == installed)
-            return;
-        this.installed = installed;
-        needRebindConnections();
-    }
-
-    /**
-     * Checks if role selection negotiation is lenient.
-     *
-     * @return {@code true} if role selection negotiation is lenient.
-     */
-    public boolean isRoleSelectionNegotiationLenient() {
-        return roleSelectionNegotiationLenient;
-    }
-
-    /**
-     * Sets whether role selection negotiation should be lenient.
-     *
-     * @param roleSelectionNegotiationLenient {@code true} for lenient negotiation.
-     */
-    public void setRoleSelectionNegotiationLenient(boolean roleSelectionNegotiationLenient) {
-        this.roleSelectionNegotiationLenient = roleSelectionNegotiationLenient;
-    }
-
-    /**
-     * Gets the timezone of the device.
-     *
-     * @return The device's timezone.
-     */
-    public TimeZone getTimeZoneOfDevice() {
-        return timeZoneOfDevice;
-    }
-
-    /**
-     * Sets the timezone of the device.
-     *
-     * @param timeZoneOfDevice The device's timezone.
-     */
-    public void setTimeZoneOfDevice(TimeZone timeZoneOfDevice) {
-        this.timeZoneOfDevice = timeZoneOfDevice;
-    }
-
-    /**
-     * Gets the DIMSE-RQ handler for this device.
-     *
-     * @return The DIMSE-RQ handler.
-     */
-    public DimseRQHandler getDimseRQHandler() {
-        return dimseRQHandler;
-    }
-
-    /**
-     * Sets the DIMSE-RQ handler for this device.
-     *
-     * @param dimseRQHandler The DIMSE-RQ handler.
-     */
-    public void setDimseRQHandler(DimseRQHandler dimseRQHandler) {
-        this.dimseRQHandler = dimseRQHandler;
-    }
-
-    /**
-     * Gets the archive device extension flag.
-     *
-     * @return The archive device extension flag.
-     */
-    public Boolean getArcDevExt() {
-        return arcDevExt;
-    }
-
-    /**
-     * Sets the archive device extension flag.
-     *
-     * @param arcDevExt The archive device extension flag.
-     */
-    public void setArcDevExt(Boolean arcDevExt) {
-        this.arcDevExt = arcDevExt;
-    }
-
-    /**
-     * Gets the association handler for this device.
-     *
-     * @return The association handler.
-     */
-    public AssociationHandler getAssociationHandler() {
-        return associationHandler;
-    }
-
-    /**
-     * Sets the association handler for this device.
-     *
-     * @param associationHandler The association handler.
-     * @throws NullPointerException if the handler is null.
-     */
-    public void setAssociationHandler(AssociationHandler associationHandler) {
-        if (associationHandler == null)
-            throw new NullPointerException();
-        this.associationHandler = associationHandler;
-    }
-
-    /**
-     * Gets the connection monitor.
-     *
-     * @return The connection monitor.
-     */
-    public ConnectionMonitor getConnectionMonitor() {
-        return connectionMonitor;
-    }
-
-    /**
-     * Sets the connection monitor.
-     *
-     * @param connectionMonitor The connection monitor.
-     */
-    public void setConnectionMonitor(ConnectionMonitor connectionMonitor) {
-        this.connectionMonitor = connectionMonitor;
-    }
-
-    /**
-     * Gets the association monitor.
-     *
-     * @return The association monitor.
-     */
-    public AssociationMonitor getAssociationMonitor() {
-        return associationMonitor;
-    }
-
-    /**
-     * Sets the association monitor.
-     *
-     * @param associationMonitor The association monitor.
-     */
-    public void setAssociationMonitor(AssociationMonitor associationMonitor) {
-        this.associationMonitor = associationMonitor;
-    }
-
-    /**
-     * Binds all configured connections, making them active and ready to listen for incoming associations.
-     *
-     * @throws IOException              if an I/O error occurs.
-     * @throws GeneralSecurityException if a security error occurs (e.g., with TLS configuration).
-     */
-    public void bindConnections() throws IOException, GeneralSecurityException {
-        for (Connection con : conns)
-            con.bind();
-    }
-
-    /**
-     * Rebinds all connections that have been marked as needing a rebind.
-     *
-     * @throws IOException              if an I/O error occurs.
-     * @throws GeneralSecurityException if a security error occurs.
-     */
-    public void rebindConnections() throws IOException, GeneralSecurityException {
-        for (Connection con : conns)
-            if (con.isRebindNeeded())
-                con.rebind();
-    }
-
-    /**
-     * Marks all connections as needing to be rebound.
-     */
-    private void needRebindConnections() {
-        for (Connection con : conns)
-            con.needRebind();
-    }
-
-    /**
-     * Triggers a TLS reconfiguration by marking TLS connections for rebinding and clearing the cached SSL context.
-     */
-    private void needReconfigureTLS() {
-        for (Connection con : conns)
-            if (con.isTls())
-                con.needRebind();
-        sslContext = null;
-    }
-
-    /**
-     * Unbinds all configured connections, closing any open server sockets.
-     */
-    public void unbindConnections() {
-        for (Connection con : conns)
-            con.unbind();
-    }
-
-    /**
-     * Gets the executor for asynchronous tasks.
-     *
-     * @return The executor.
-     */
-    public Executor getExecutor() {
-        return executor;
-    }
-
-    /**
-     * Sets the executor for asynchronous tasks.
-     *
-     * @param executor The executor.
-     */
-    public void setExecutor(Executor executor) {
-        this.executor = executor;
-    }
-
-    /**
-     * Gets the scheduled executor for delayed or periodic tasks.
-     *
-     * @return The scheduled executor service.
-     */
-    public ScheduledExecutorService getScheduledExecutor() {
-        return scheduledExecutor;
-    }
-
-    /**
-     * Sets the scheduled executor for delayed or periodic tasks.
-     *
-     * @param executor The scheduled executor service.
-     */
-    public void setScheduledExecutor(ScheduledExecutorService executor) {
-        this.scheduledExecutor = executor;
     }
 
     /**
@@ -1375,32 +404,48 @@ public class Device implements Serializable {
     }
 
     /**
-     * Removes a network connection from this device.
+     * Adds a device extension to this device.
      *
-     * @param conn The connection to remove.
-     * @return {@code true} if the connection was successfully removed.
-     * @throws IllegalStateException if the connection is still in use by an Application Entity.
+     * @param ext The device extension to add.
+     * @throws IllegalStateException if an extension of the same class already exists.
      */
-    public boolean removeConnection(Connection conn) {
-        for (ApplicationEntity ae : aes.values())
-            if (ae.getConnections().contains(conn))
-                throw new IllegalStateException(conn + " used by AE: " + ae.getAETitle());
-        for (DeviceExtension ext : extensions.values())
-            ext.verifyNotUsed(conn);
-        if (!conns.remove(conn))
-            return false;
-        conn.setDevice(null);
-        conn.unbind();
-        return true;
+    public void addDeviceExtension(DeviceExtension ext) {
+        Class<? extends DeviceExtension> clazz = ext.getClass();
+        if (extensions.containsKey(clazz))
+            throw new IllegalStateException("already contains Device Extension:" + clazz);
+        ext.setDevice(this);
+        extensions.put(clazz, ext);
     }
 
     /**
-     * Returns an unmodifiable list of the connections configured for this device.
+     * Adds a Keycloak client to this device.
      *
-     * @return A list of connections.
+     * @param client The Keycloak client to add.
      */
-    public List<Connection> listConnections() {
-        return Collections.unmodifiableList(conns);
+    public void addKeycloakClient(KeycloakClient client) {
+        client.setDevice(this);
+        keycloakClients.put(client.getKeycloakClientID(), client);
+    }
+
+    /**
+     * Adds a web application to this device.
+     *
+     * @param webapp The web application to add.
+     */
+    public void addWebApplication(WebApplication webapp) {
+        webapp.setDevice(this);
+        webapps.put(webapp.getApplicationName(), webapp);
+    }
+
+    /**
+     * Binds all configured connections, making them active and ready to listen for incoming associations.
+     *
+     * @throws IOException              if an I/O error occurs.
+     * @throws GeneralSecurityException if a security error occurs (e.g., with TLS configuration).
+     */
+    public void bindConnections() throws IOException, GeneralSecurityException {
+        for (Connection con : conns)
+            con.bind();
     }
 
     /**
@@ -1417,112 +462,314 @@ public class Device implements Serializable {
     }
 
     /**
-     * Adds an Application Entity to this device.
+     * Executes a command using the device's configured executor.
      *
-     * @param ae The Application Entity to add.
+     * @param command The command to execute.
+     * @throws IllegalStateException if the executor has not been initialized.
      */
-    public void addApplicationEntity(ApplicationEntity ae) {
-        ae.setDevice(this);
-        aes.put(ae.getAETitle(), ae);
+    public void execute(Runnable command) {
+        if (executor == null)
+            throw new IllegalStateException("executor not initialized");
+        executor.execute(command);
     }
 
     /**
-     * Removes an Application Entity from this device.
+     * Gets all authorized node certificates from all references.
      *
-     * @param ae The Application Entity to remove.
-     * @return The removed Application Entity, or null if it was not found.
+     * @return A flat array of all authorized certificates.
      */
-    public ApplicationEntity removeApplicationEntity(ApplicationEntity ae) {
-        return removeApplicationEntity(ae.getAETitle());
+    public X509Certificate[] getAllAuthorizedNodeCertificates() {
+        return toArray(authorizedNodeCertificates.values());
     }
 
     /**
-     * Removes an Application Entity from this device by its AE title.
+     * Gets all of this node's certificates from all references.
      *
-     * @param aet The AE title of the Application Entity to remove.
-     * @return The removed Application Entity, or null if it was not found.
+     * @return A flat array of all certificates for this node.
      */
-    public ApplicationEntity removeApplicationEntity(String aet) {
-        ApplicationEntity ae = aes.remove(aet);
-        if (ae != null)
-            ae.setDevice(null);
+    public X509Certificate[] getAllThisNodeCertificates() {
+        return toArray(thisNodeCertificates.values());
+    }
+
+    /**
+     * Gets the AE titles of all configured Application Entities.
+     *
+     * @return A collection of AE titles.
+     */
+    public Collection<String> getApplicationAETitles() {
+        return aes.keySet();
+    }
+
+    /**
+     * Gets all configured Application Entities.
+     *
+     * @return A collection of Application Entities.
+     */
+    public Collection<ApplicationEntity> getApplicationEntities() {
+        return aes.values();
+    }
+
+    /**
+     * Gets an Application Entity by its AE title.
+     *
+     * @param aet The AE title.
+     * @return The Application Entity, or null if not found.
+     */
+    public ApplicationEntity getApplicationEntity(String aet) {
+        return aes.get(aet);
+    }
+
+    /**
+     * Gets an Application Entity by its AE title, with support for wildcards and alternative AE titles.
+     *
+     * @param aet            The AE title to match.
+     * @param matchOtherAETs If true, also checks alternative AE titles defined in the AE configurations.
+     * @return The matching Application Entity, or null if not found.
+     */
+    public ApplicationEntity getApplicationEntity(String aet, boolean matchOtherAETs) {
+        ApplicationEntity ae = aes.get(aet);
+        if (ae == null)
+            ae = aes.get(Symbol.STAR);
+        if (ae == null && matchOtherAETs)
+            for (ApplicationEntity ae1 : getApplicationEntities())
+                if (ae1.isOtherAETitle(aet))
+                    return ae1;
         return ae;
     }
 
     /**
-     * Gets the names of all configured web applications.
+     * Gets the archive device extension flag.
      *
-     * @return A collection of web application names.
+     * @return The archive device extension flag.
      */
-    public Collection<String> getWebApplicationNames() {
-        return webapps.keySet();
+    public Boolean getArcDevExt() {
+        return arcDevExt;
     }
 
     /**
-     * Gets all configured web applications.
+     * Gets the association handler for this device.
      *
-     * @return A collection of web applications.
+     * @return The association handler.
      */
-    public Collection<WebApplication> getWebApplications() {
-        return webapps.values();
+    public AssociationHandler getAssociationHandler() {
+        return associationHandler;
     }
 
     /**
-     * Gets all web applications that provide a specific service class.
+     * Gets the association monitor.
      *
-     * @param serviceClass The service class to look for.
-     * @return A collection of matching web applications.
+     * @return The association monitor.
      */
-    public Collection<WebApplication> getWebApplicationsWithServiceClass(WebApplication.ServiceClass serviceClass) {
-        Collection<WebApplication> result = new ArrayList<>(webapps.size());
-        for (WebApplication webapp : webapps.values()) {
-            if (webapp.containsServiceClass(serviceClass))
-                result.add(webapp);
-        }
-        return result;
+    public AssociationMonitor getAssociationMonitor() {
+        return associationMonitor;
     }
 
     /**
-     * Gets a web application by its name.
+     * Gets all reference keys for authorized node certificates.
      *
-     * @param name The name of the web application.
-     * @return The web application, or null if not found.
+     * @return An array of reference strings.
      */
-    public WebApplication getWebApplication(String name) {
-        return webapps.get(name);
+    public String[] getAuthorizedNodeCertificateRefs() {
+        return authorizedNodeCertificates.keySet().toArray(Normal.EMPTY_STRING_ARRAY);
     }
 
     /**
-     * Adds a web application to this device.
+     * Gets the authorized node certificates for a given reference.
      *
-     * @param webapp The web application to add.
+     * @param ref The reference key.
+     * @return An array of authorized certificates.
      */
-    public void addWebApplication(WebApplication webapp) {
-        webapp.setDevice(this);
-        webapps.put(webapp.getApplicationName(), webapp);
+    public X509Certificate[] getAuthorizedNodeCertificates(String ref) {
+        return authorizedNodeCertificates.get(ref);
     }
 
     /**
-     * Removes a web application from this device.
+     * Gets the connection monitor.
      *
-     * @param webapp The web application to remove.
-     * @return The removed web application, or null if not found.
+     * @return The connection monitor.
      */
-    public WebApplication removeWebApplication(WebApplication webapp) {
-        return removeWebApplication(webapp.getApplicationName());
+    public ConnectionMonitor getConnectionMonitor() {
+        return connectionMonitor;
     }
 
     /**
-     * Removes a web application by its name.
+     * Gets the description of this device.
      *
-     * @param name The name of the web application to remove.
-     * @return The removed web application, or null if not found.
+     * @return A string containing the device description.
      */
-    public WebApplication removeWebApplication(String name) {
-        WebApplication webapp = webapps.remove(name);
-        if (webapp != null)
-            webapp.setDevice(null);
-        return webapp;
+    public String getDescription() {
+        return description;
+    }
+
+    /**
+     * Gets the device extension of a specific class.
+     *
+     * @param <T>   The type of the device extension.
+     * @param clazz The class of the device extension.
+     * @return The device extension instance, or null if not found.
+     */
+    public <T extends DeviceExtension> T getDeviceExtension(Class<T> clazz) {
+        return clazz.cast(extensions.get(clazz));
+    }
+
+    /**
+     * Gets the device extension of a specific class, throwing an exception if it is not found.
+     *
+     * @param <T>   The type of the device extension.
+     * @param clazz The class of the device extension.
+     * @return The device extension instance.
+     * @throws IllegalStateException if the specified extension is not configured for this device.
+     */
+    public <T extends DeviceExtension> T getDeviceExtensionNotNull(Class<T> clazz) {
+        T devExt = getDeviceExtension(clazz);
+        if (devExt == null)
+            throw new IllegalStateException("No " + clazz.getName() + " configured for Device: " + deviceName);
+        return devExt;
+    }
+
+    /**
+     * Gets the name of this device.
+     *
+     * @return A string containing the device name.
+     */
+    public String getDeviceName() {
+        return deviceName;
+    }
+
+    /**
+     * Gets the serial number of this device.
+     *
+     * @return A string containing the serial number.
+     */
+    public String getDeviceSerialNumber() {
+        return deviceSerialNumber;
+    }
+
+    /**
+     * Gets the Device UID.
+     *
+     * @return The Device UID.
+     */
+    public String getDeviceUID() {
+        return deviceUID;
+    }
+
+    /**
+     * Gets the DIMSE-RQ handler for this device.
+     *
+     * @return The DIMSE-RQ handler.
+     */
+    public DimseRQHandler getDimseRQHandler() {
+        return dimseRQHandler;
+    }
+
+    /**
+     * Gets the executor for asynchronous tasks.
+     *
+     * @return The executor.
+     */
+    public Executor getExecutor() {
+        return executor;
+    }
+
+    /**
+     * Gets the addresses of the institution operating this device.
+     *
+     * @return An array of strings containing institution addresses.
+     */
+    public String[] getInstitutionAddresses() {
+        return institutionAddresses;
+    }
+
+    /**
+     * Gets the department names associated with this device.
+     *
+     * @return An array of strings containing department names.
+     */
+    public String[] getInstitutionalDepartmentNames() {
+        return institutionalDepartmentNames;
+    }
+
+    /**
+     * Gets the institution codes.
+     *
+     * @return An array of institution codes.
+     */
+    public Code[] getInstitutionCodes() {
+        return institutionCodes;
+    }
+
+    /**
+     * Gets the institution names associated with this device.
+     *
+     * @return An array of strings containing institution names.
+     */
+    public String[] getInstitutionNames() {
+        return institutionNames;
+    }
+
+    /**
+     * Gets the issuer of Accession Numbers.
+     *
+     * @return The issuer of Accession Numbers.
+     */
+    public Issuer getIssuerOfAccessionNumber() {
+        return issuerOfAccessionNumber;
+    }
+
+    /**
+     * Gets the issuer of Admission IDs.
+     *
+     * @return The issuer of Admission IDs.
+     */
+    public Issuer getIssuerOfAdmissionID() {
+        return issuerOfAdmissionID;
+    }
+
+    /**
+     * Gets the issuer of Container Identifiers.
+     *
+     * @return The issuer of Container Identifiers.
+     */
+    public Issuer getIssuerOfContainerIdentifier() {
+        return issuerOfContainerIdentifier;
+    }
+
+    /**
+     * Gets the issuer of Patient IDs.
+     *
+     * @return The issuer of Patient IDs.
+     */
+    public Issuer getIssuerOfPatientID() {
+        return issuerOfPatientID;
+    }
+
+    /**
+     * Gets the issuer of Service Episode IDs.
+     *
+     * @return The issuer of Service Episode IDs.
+     */
+    public Issuer getIssuerOfServiceEpisodeID() {
+        return issuerOfServiceEpisodeID;
+    }
+
+    /**
+     * Gets the issuer of Specimen Identifiers.
+     *
+     * @return The issuer of Specimen Identifiers.
+     */
+    public Issuer getIssuerOfSpecimenIdentifier() {
+        return issuerOfSpecimenIdentifier;
+    }
+
+    /**
+     * Gets a Keycloak client by its client ID.
+     *
+     * @param clientID The client ID.
+     * @return The Keycloak client, or null if not found.
+     */
+    public KeycloakClient getKeycloakClient(String clientID) {
+        return keycloakClients.get(clientID);
     }
 
     /**
@@ -1544,93 +791,66 @@ public class Device implements Serializable {
     }
 
     /**
-     * Gets a Keycloak client by its client ID.
+     * Gets the configured KeyManager for TLS.
      *
-     * @param clientID The client ID.
-     * @return The Keycloak client, or null if not found.
+     * @return The KeyManager.
      */
-    public KeycloakClient getKeycloakClient(String clientID) {
-        return keycloakClients.get(clientID);
+    public KeyManager getKeyManager() {
+        return km;
     }
 
     /**
-     * Adds a Keycloak client to this device.
+     * Gets the PIN for the private key within the Key Store.
      *
-     * @param client The Keycloak client to add.
+     * @return The key PIN.
      */
-    public void addKeycloakClient(KeycloakClient client) {
-        client.setDevice(this);
-        keycloakClients.put(client.getKeycloakClientID(), client);
+    public String getKeyStoreKeyPin() {
+        return keyStoreKeyPin;
     }
 
     /**
-     * Removes a Keycloak client from this device.
+     * Gets the system property name for the Key Store's key PIN.
      *
-     * @param client The Keycloak client to remove.
-     * @return The removed client, or null if not found.
+     * @return The property name.
      */
-    public KeycloakClient removeKeycloakClient(KeycloakClient client) {
-        return removeKeycloakClient(client.getKeycloakClientID());
+    public String getKeyStoreKeyPinProperty() {
+        return keyStoreKeyPinProperty;
     }
 
     /**
-     * Removes a Keycloak client by its client ID.
+     * Gets the Key Store PIN.
      *
-     * @param name The client ID.
-     * @return The removed client, or null if not found.
+     * @return The Key Store PIN.
      */
-    public KeycloakClient removeKeycloakClient(String name) {
-        KeycloakClient client = keycloakClients.remove(name);
-        if (client != null)
-            client.setDevice(null);
-        return client;
+    public String getKeyStorePin() {
+        return keyStorePin;
     }
 
     /**
-     * Adds a device extension to this device.
+     * Gets the system property name for the Key Store PIN.
      *
-     * @param ext The device extension to add.
-     * @throws IllegalStateException if an extension of the same class already exists.
+     * @return The property name.
      */
-    public void addDeviceExtension(DeviceExtension ext) {
-        Class<? extends DeviceExtension> clazz = ext.getClass();
-        if (extensions.containsKey(clazz))
-            throw new IllegalStateException("already contains Device Extension:" + clazz);
-        ext.setDevice(this);
-        extensions.put(clazz, ext);
+    public String getKeyStorePinProperty() {
+        return keyStorePinProperty;
     }
 
     /**
-     * Removes a device extension from this device.
+     * Gets the Key Store type.
      *
-     * @param ext The device extension to remove.
-     * @return {@code true} if the extension was successfully removed.
+     * @return The Key Store type.
      */
-    public boolean removeDeviceExtension(DeviceExtension ext) {
-        if (extensions.remove(ext.getClass()) == null)
-            return false;
-        ext.setDevice(null);
-        return true;
+    public String getKeyStoreType() {
+        return keyStoreType;
     }
 
     /**
-     * Gets the limit on the total number of open associations this device will accept.
+     * Gets the Key Store URL.
      *
-     * @return The maximum number of open associations, or 0 for unlimited.
+     * @return The Key Store URL.
      */
-    public int getLimitOpenAssociations() {
-        return limitOpenAssociations;
-    }
-
-    /**
-     * Sets the limit on the total number of open associations this device will accept.
-     *
-     * @param limit The maximum number of open associations, or 0 for unlimited.
-     */
-    public void setLimitOpenAssociations(int limit) {
-        if (limit < 0)
-            throw new IllegalArgumentException("limit: " + limit);
-        this.limitOpenAssociations = limit;
+    public String getKeyStoreURL() {
+        return keyStoreURL;
     }
 
     /**
@@ -1643,22 +863,6 @@ public class Device implements Serializable {
     public int getLimitAssociationsInitiatedBy(String callingAET) {
         Integer value = limitAssociationsInitiatedBy.get(Objects.requireNonNull(callingAET));
         return value != null ? value : 0;
-    }
-
-    /**
-     * Sets the maximum number of open associations that can be initiated by the specified remote AE.
-     *
-     * @param callingAET The AE title of the remote AE.
-     * @param limit      The maximum number of open associations, or 0 for unlimited.
-     */
-    public void setLimitAssociationsInitiatedBy(String callingAET, int limit) {
-        Objects.requireNonNull(callingAET);
-        if (limit < 0)
-            throw new IllegalArgumentException("limit: " + limit);
-        if (limit > 0)
-            limitAssociationsInitiatedBy.put(callingAET, limit);
-        else
-            limitAssociationsInitiatedBy.remove(callingAET);
     }
 
     /**
@@ -1676,76 +880,30 @@ public class Device implements Serializable {
     }
 
     /**
-     * Sets the association limits for remote AEs from an array of strings. Each array element must be formatted as
-     * "AETitle=limit".
+     * Gets the limit on the total number of open associations this device will accept.
      *
-     * @param values An array of strings with AE titles and their limits.
-     * @throws IllegalArgumentException if any string in the array is incorrectly formatted.
+     * @return The maximum number of open associations, or 0 for unlimited.
      */
-    public void setLimitAssociationsInitiatedBy(String[] values) {
-        Map<String, Integer> tmp = new HashMap<>();
-        for (String value : values) {
-            int endIndex = value.lastIndexOf(Symbol.C_EQUAL);
-            try {
-                tmp.put(value.substring(0, endIndex), Integer.valueOf(value.substring(endIndex + 1)));
-            } catch (IllegalArgumentException e) {
-                throw new IllegalArgumentException(value);
-            }
-        }
-        setLimitAssociationsInitiatedBy(tmp);
+    public int getLimitOpenAssociations() {
+        return limitOpenAssociations;
     }
 
     /**
-     * Sets the association limits from a map, clearing any previous limits.
+     * Gets the manufacturer of this device.
      *
-     * @param tmp A map containing AE titles and their association limits.
+     * @return A string containing the device manufacturer.
      */
-    private void setLimitAssociationsInitiatedBy(Map<String, Integer> tmp) {
-        limitAssociationsInitiatedBy.clear();
-        limitAssociationsInitiatedBy.putAll(tmp);
+    public String getManufacturer() {
+        return manufacturer;
     }
 
     /**
-     * Adds a newly established association to the list of active associations.
+     * Gets the manufacturer's model name of this device.
      *
-     * @param as The association to add.
+     * @return A string containing the manufacturer's model name.
      */
-    public void addAssociation(Association as) {
-        synchronized (associations) {
-            associations.add(as);
-        }
-    }
-
-    /**
-     * Removes an association from the list of active associations.
-     *
-     * @param as The association to remove.
-     */
-    public void removeAssociation(Association as) {
-        synchronized (associations) {
-            associations.remove(as);
-            associations.notifyAll();
-        }
-    }
-
-    /**
-     * Returns an array of all currently open associations.
-     *
-     * @return An array of active associations.
-     */
-    public Association[] listOpenAssociations() {
-        synchronized (associations) {
-            return associations.toArray(new Association[0]);
-        }
-    }
-
-    /**
-     * Gets the current number of open associations.
-     *
-     * @return The number of open associations.
-     */
-    public int getNumberOfOpenAssociations() {
-        return associations.size();
+    public String getManufacturerModelName() {
+        return manufacturerModelName;
     }
 
     /**
@@ -1783,15 +941,210 @@ public class Device implements Serializable {
     }
 
     /**
-     * Waits until there are no open associations. This method blocks until all active connections are closed.
+     * Gets the current number of open associations.
      *
-     * @throws InterruptedException if the thread is interrupted while waiting.
+     * @return The number of open associations.
      */
-    public void waitForNoOpenConnections() throws InterruptedException {
-        synchronized (associations) {
-            while (!associations.isEmpty())
-                associations.wait();
+    public int getNumberOfOpenAssociations() {
+        return associations.size();
+    }
+
+    /**
+     * Gets the Order Filler Identifier.
+     *
+     * @return The Order Filler Identifier.
+     */
+    public Issuer getOrderFillerIdentifier() {
+        return orderFillerIdentifier;
+    }
+
+    /**
+     * Gets the Order Placer Identifier.
+     *
+     * @return The Order Placer Identifier.
+     */
+    public Issuer getOrderPlacerIdentifier() {
+        return orderPlacerIdentifier;
+    }
+
+    /**
+     * Gets the primary device types associated with this device.
+     *
+     * @return An array of strings containing the primary device types.
+     */
+    public String[] getPrimaryDeviceTypes() {
+        return primaryDeviceTypes;
+    }
+
+    /**
+     * Gets the references to related devices.
+     *
+     * @return An array of related device references.
+     */
+    public String[] getRelatedDeviceRefs() {
+        return relatedDeviceRefs;
+    }
+
+    /**
+     * Gets the scheduled executor for delayed or periodic tasks.
+     *
+     * @return The scheduled executor service.
+     */
+    public ScheduledExecutorService getScheduledExecutor() {
+        return scheduledExecutor;
+    }
+
+    /**
+     * Gets the software versions running on (or implemented by) this device.
+     *
+     * @return An array of strings containing the software versions.
+     */
+    public String[] getSoftwareVersions() {
+        return softwareVersions;
+    }
+
+    /**
+     * Gets the station name associated with this device.
+     *
+     * @return A string containing the station name.
+     */
+    public String getStationName() {
+        return stationName;
+    }
+
+    /**
+     * Gets all reference keys for this node's certificates.
+     *
+     * @return An array of reference strings.
+     */
+    public String[] getThisNodeCertificateRefs() {
+        return thisNodeCertificates.keySet().toArray(Normal.EMPTY_STRING_ARRAY);
+    }
+
+    /**
+     * Gets this node's certificates for a given reference.
+     *
+     * @param ref The reference key.
+     * @return An array of certificates.
+     */
+    public X509Certificate[] getThisNodeCertificates(String ref) {
+        return thisNodeCertificates.get(ref);
+    }
+
+    /**
+     * Gets the timezone of the device.
+     *
+     * @return The device's timezone.
+     */
+    public TimeZone getTimeZoneOfDevice() {
+        return timeZoneOfDevice;
+    }
+
+    /**
+     * Gets the configured TrustManager for TLS.
+     *
+     * @return The TrustManager.
+     */
+    public TrustManager getTrustManager() {
+        return tm;
+    }
+
+    /**
+     * Gets the Trust Store PIN.
+     *
+     * @return The Trust Store PIN.
+     */
+    public String getTrustStorePin() {
+        return trustStorePin;
+    }
+
+    /**
+     * Gets the system property name for the Trust Store PIN.
+     *
+     * @return The property name.
+     */
+    public String getTrustStorePinProperty() {
+        return trustStorePinProperty;
+    }
+
+    /**
+     * Gets the Trust Store type.
+     *
+     * @return The Trust Store type.
+     */
+    public String getTrustStoreType() {
+        return trustStoreType;
+    }
+
+    /**
+     * Gets the Trust Store URL.
+     *
+     * @return The Trust Store URL.
+     */
+    public String getTrustStoreURL() {
+        return trustStoreURL;
+    }
+
+    /**
+     * Gets the device-specific vendor configuration data.
+     *
+     * @return An array of byte arrays containing vendor data.
+     */
+    public byte[][] getVendorData() {
+        return vendorData;
+    }
+
+    /**
+     * Gets a web application by its name.
+     *
+     * @param name The name of the web application.
+     * @return The web application, or null if not found.
+     */
+    public WebApplication getWebApplication(String name) {
+        return webapps.get(name);
+    }
+
+    /**
+     * Gets the names of all configured web applications.
+     *
+     * @return A collection of web application names.
+     */
+    public Collection<String> getWebApplicationNames() {
+        return webapps.keySet();
+    }
+
+    /**
+     * Gets all configured web applications.
+     *
+     * @return A collection of web applications.
+     */
+    public Collection<WebApplication> getWebApplications() {
+        return webapps.values();
+    }
+
+    /**
+     * Gets all web applications that provide a specific service class.
+     *
+     * @param serviceClass The service class to look for.
+     * @return A collection of matching web applications.
+     */
+    public Collection<WebApplication> getWebApplicationsWithServiceClass(WebApplication.ServiceClass serviceClass) {
+        Collection<WebApplication> result = new ArrayList<>(webapps.size());
+        for (WebApplication webapp : webapps.values()) {
+            if (webapp.containsServiceClass(serviceClass))
+                result.add(webapp);
         }
+        return result;
+    }
+
+    /**
+     * Gets a boolean indicating if this device is currently installed on the network. This is useful for
+     * pre-configurations, mobile vans, and similar scenarios.
+     *
+     * @return {@code true} if this device is installed.
+     */
+    public boolean isInstalled() {
+        return installed;
     }
 
     /**
@@ -1808,214 +1161,12 @@ public class Device implements Serializable {
     }
 
     /**
-     * Gets an Application Entity by its AE title.
+     * Checks if role selection negotiation is lenient.
      *
-     * @param aet The AE title.
-     * @return The Application Entity, or null if not found.
+     * @return {@code true} if role selection negotiation is lenient.
      */
-    public ApplicationEntity getApplicationEntity(String aet) {
-        return aes.get(aet);
-    }
-
-    /**
-     * Gets an Application Entity by its AE title, with support for wildcards and alternative AE titles.
-     *
-     * @param aet            The AE title to match.
-     * @param matchOtherAETs If true, also checks alternative AE titles defined in the AE configurations.
-     * @return The matching Application Entity, or null if not found.
-     */
-    public ApplicationEntity getApplicationEntity(String aet, boolean matchOtherAETs) {
-        ApplicationEntity ae = aes.get(aet);
-        if (ae == null)
-            ae = aes.get(Symbol.STAR);
-        if (ae == null && matchOtherAETs)
-            for (ApplicationEntity ae1 : getApplicationEntities())
-                if (ae1.isOtherAETitle(aet))
-                    return ae1;
-        return ae;
-    }
-
-    /**
-     * Gets the AE titles of all configured Application Entities.
-     *
-     * @return A collection of AE titles.
-     */
-    public Collection<String> getApplicationAETitles() {
-        return aes.keySet();
-    }
-
-    /**
-     * Gets all configured Application Entities.
-     *
-     * @return A collection of Application Entities.
-     */
-    public Collection<ApplicationEntity> getApplicationEntities() {
-        return aes.values();
-    }
-
-    /**
-     * Gets the configured KeyManager for TLS.
-     *
-     * @return The KeyManager.
-     */
-    public KeyManager getKeyManager() {
-        return km;
-    }
-
-    /**
-     * Sets a custom KeyManager for TLS.
-     *
-     * @param km The KeyManager to set.
-     */
-    public void setKeyManager(KeyManager km) {
-        this.km = km;
-        needReconfigureTLS();
-    }
-
-    /**
-     * Lazily initializes and returns the KeyManager based on the device's key store configuration.
-     *
-     * @return The initialized KeyManager.
-     * @throws GeneralSecurityException if there is a security-related error.
-     * @throws IOException              if the key store cannot be read.
-     */
-    private KeyManager km() throws GeneralSecurityException, IOException {
-        KeyManager ret = km;
-        if (ret != null || keyStoreURL == null)
-            return ret;
-        String keyStorePin = keyStorePin();
-        km = ret = AnyTrustManager.createKeyManager(
-                Builder.replaceSystemProperties(keyStoreType()),
-                Builder.replaceSystemProperties(keyStoreURL),
-                Builder.replaceSystemProperties(keyStorePin()),
-                Builder.replaceSystemProperties(keyPin(keyStorePin)));
-        return ret;
-    }
-
-    /**
-     * Gets the Key Store type, throwing an exception if not configured.
-     *
-     * @return The Key Store type.
-     */
-    private String keyStoreType() {
-        if (keyStoreType == null)
-            throw new IllegalStateException("keyStoreURL requires keyStoreType");
-        return keyStoreType;
-    }
-
-    /**
-     * Gets the Key Store PIN, resolving from system properties if necessary.
-     *
-     * @return The Key Store PIN.
-     */
-    private String keyStorePin() {
-        if (keyStorePin != null)
-            return keyStorePin;
-        if (keyStorePinProperty == null)
-            throw new IllegalStateException("keyStoreURL requires keyStorePin or keyStorePinProperty");
-        String pin = System.getProperty(keyStorePinProperty);
-        if (pin == null)
-            throw new IllegalStateException("No such keyStorePinProperty: " + keyStorePinProperty);
-        return pin;
-    }
-
-    /**
-     * Gets the key PIN, falling back to the key store PIN if not specified.
-     *
-     * @param keyStorePin The key store PIN to use as a fallback.
-     * @return The key PIN.
-     */
-    private String keyPin(String keyStorePin) {
-        if (keyStoreKeyPin != null)
-            return keyStoreKeyPin;
-        if (keyStoreKeyPinProperty == null)
-            return keyStorePin;
-        String pin = System.getProperty(keyStoreKeyPinProperty);
-        if (pin == null)
-            throw new IllegalStateException("No such keyPinProperty: " + keyStoreKeyPinProperty);
-        return pin;
-    }
-
-    /**
-     * Gets the configured TrustManager for TLS.
-     *
-     * @return The TrustManager.
-     */
-    public TrustManager getTrustManager() {
-        return tm;
-    }
-
-    /**
-     * Sets a custom TrustManager for TLS.
-     *
-     * @param tm The TrustManager to set.
-     */
-    public void setTrustManager(TrustManager tm) {
-        this.tm = tm;
-        needReconfigureTLS();
-    }
-
-    /**
-     * Lazily initializes and returns the TrustManager based on the device's trust store configuration.
-     *
-     * @return The initialized TrustManager.
-     * @throws GeneralSecurityException if there is a security-related error.
-     * @throws IOException              if the trust store cannot be read.
-     */
-    private TrustManager tm() throws GeneralSecurityException, IOException {
-        TrustManager ret = tm;
-        if (ret != null || trustStoreURL == null && authorizedNodeCertificates.isEmpty())
-            return ret;
-        tm = ret = trustStoreURL != null
-                ? AnyTrustManager.createTrustManager(
-                        Builder.replaceSystemProperties(trustStoreType()),
-                        Builder.replaceSystemProperties(trustStoreURL),
-                        Builder.replaceSystemProperties(trustStorePin()))
-                : AnyTrustManager.createTrustManager(getAllAuthorizedNodeCertificates());
-        return ret;
-    }
-
-    /**
-     * Gets the Trust Store type, throwing an exception if not configured.
-     *
-     * @return The Trust Store type.
-     */
-    private String trustStoreType() {
-        if (trustStoreType == null)
-            throw new IllegalStateException("trustStoreURL requires trustStoreType");
-        return trustStoreType;
-    }
-
-    /**
-     * Gets the Trust Store PIN, resolving from system properties if necessary.
-     *
-     * @return The Trust Store PIN.
-     */
-    private String trustStorePin() {
-        if (trustStorePin != null)
-            return trustStorePin;
-        if (trustStorePinProperty == null)
-            throw new IllegalStateException("trustStoreURL requires trustStorePin or trustStorePinProperty");
-        String pin = System.getProperty(trustStorePinProperty);
-        if (pin == null)
-            throw new IllegalStateException("No such trustStorePinProperty: " + trustStorePinProperty);
-        return pin;
-    }
-
-    /**
-     * Lazily initializes and returns the SSLContext for TLS connections.
-     *
-     * @return The initialized SSLContext.
-     * @throws GeneralSecurityException if there is a security-related error.
-     * @throws IOException              if the key/trust stores cannot be read.
-     */
-    public SSLContext sslContext() throws GeneralSecurityException, IOException {
-        SSLContext ctx = sslContext;
-        if (ctx != null)
-            return ctx;
-        ctx = Holder.getSSLContext("TLS", keyManagers(), trustManagers(), null);
-        sslContext = ctx;
-        return ctx;
+    public boolean isRoleSelectionNegotiationLenient() {
+        return roleSelectionNegotiationLenient;
     }
 
     /**
@@ -2031,27 +1182,242 @@ public class Device implements Serializable {
     }
 
     /**
-     * Returns the configured TrustManagers as an array.
+     * Returns an unmodifiable list of the connections configured for this device.
      *
-     * @return An array containing the TrustManager, or null.
-     * @throws GeneralSecurityException if there is a security-related error.
-     * @throws IOException              if the trust store cannot be read.
+     * @return A list of connections.
      */
-    public TrustManager[] trustManagers() throws GeneralSecurityException, IOException {
-        TrustManager tmp = tm();
-        return tmp != null ? new TrustManager[] { tmp } : null;
+    public List<Connection> listConnections() {
+        return Collections.unmodifiableList(conns);
     }
 
     /**
-     * Executes a command using the device's configured executor.
+     * Lists all device extensions installed on this device.
      *
-     * @param command The command to execute.
-     * @throws IllegalStateException if the executor has not been initialized.
+     * @return A collection of device extensions.
      */
-    public void execute(Runnable command) {
-        if (executor == null)
-            throw new IllegalStateException("executor not initialized");
-        executor.execute(command);
+    public Collection<DeviceExtension> listDeviceExtensions() {
+        return extensions.values();
+    }
+
+    /**
+     * Returns an array of all currently open associations.
+     *
+     * @return An array of active associations.
+     */
+    public Association[] listOpenAssociations() {
+        synchronized (associations) {
+            return associations.toArray(new Association[0]);
+        }
+    }
+
+    /**
+     * Appends a formatted string representation of the device to a StringBuilder.
+     *
+     * @param sb     The StringBuilder to append to.
+     * @param indent The indentation string to use for formatting.
+     * @return The StringBuilder with the appended information.
+     */
+    public StringBuilder promptTo(StringBuilder sb, String indent) {
+        String indent2 = indent + Symbol.SPACE;
+        Builder.appendLine(sb, indent, "Device[name: ", deviceName);
+        Builder.appendLine(sb, indent2, "desc: ", description);
+        Builder.appendLine(sb, indent2, "installed: ", installed);
+        for (Connection conn : conns)
+            conn.promptTo(sb, indent2).append(Builder.LINE_SEPARATOR);
+        for (ApplicationEntity ae : aes.values())
+            ae.promptTo(sb, indent2).append(Builder.LINE_SEPARATOR);
+        return sb.append(indent).append(Symbol.C_BRACKET_RIGHT);
+    }
+
+    /**
+     * Rebinds all connections that have been marked as needing a rebind.
+     *
+     * @throws IOException              if an I/O error occurs.
+     * @throws GeneralSecurityException if a security error occurs.
+     */
+    public void rebindConnections() throws IOException, GeneralSecurityException {
+        for (Connection con : conns)
+            if (con.isRebindNeeded())
+                con.rebind();
+    }
+
+    /**
+     * Reconfigures this device with the settings from another device instance.
+     *
+     * @param from The source device from which to copy the configuration.
+     * @throws IOException              if a connection rebinding error occurs.
+     * @throws GeneralSecurityException if a TLS configuration error occurs.
+     */
+    public void reconfigure(Device from) throws IOException, GeneralSecurityException {
+        setDeviceAttributes(from);
+        reconfigureConnections(from);
+        reconfigureApplicationEntities(from);
+        reconfigureWebApplications(from);
+        reconfigureKeycloakClients(from);
+        reconfigureDeviceExtensions(from);
+    }
+
+    /**
+     * Reconfigures a list of connections to match a source list, based on RDN equality.
+     *
+     * @param conns The target list of connections to reconfigure.
+     * @param src   The source list of connections.
+     */
+    public void reconfigureConnections(List<Connection> conns, List<Connection> src) {
+        conns.clear();
+        for (Connection conn : src)
+            conns.add(connectionWithEqualsRDN(conn));
+    }
+
+    /**
+     * Removes all authorized node certificates.
+     */
+    public void removeAllAuthorizedNodeCertificates() {
+        authorizedNodeCertificates.clear();
+        setTrustManager(null);
+    }
+
+    /**
+     * Removes all of this node's certificates.
+     */
+    public void removeAllThisNodeCertificates() {
+        thisNodeCertificates.clear();
+    }
+
+    /**
+     * Removes an Application Entity from this device.
+     *
+     * @param ae The Application Entity to remove.
+     * @return The removed Application Entity, or null if it was not found.
+     */
+    public ApplicationEntity removeApplicationEntity(ApplicationEntity ae) {
+        return removeApplicationEntity(ae.getAETitle());
+    }
+
+    /**
+     * Removes an Application Entity from this device by its AE title.
+     *
+     * @param aet The AE title of the Application Entity to remove.
+     * @return The removed Application Entity, or null if it was not found.
+     */
+    public ApplicationEntity removeApplicationEntity(String aet) {
+        ApplicationEntity ae = aes.remove(aet);
+        if (ae != null)
+            ae.setDevice(null);
+        return ae;
+    }
+
+    /**
+     * Removes an association from the list of active associations.
+     *
+     * @param as The association to remove.
+     */
+    public void removeAssociation(Association as) {
+        synchronized (associations) {
+            associations.remove(as);
+            associations.notifyAll();
+        }
+    }
+
+    /**
+     * Removes the authorized node certificates for a given reference.
+     *
+     * @param ref The reference key.
+     * @return The removed certificates.
+     */
+    public X509Certificate[] removeAuthorizedNodeCertificates(String ref) {
+        X509Certificate[] certs = authorizedNodeCertificates.remove(ref);
+        setTrustManager(null);
+        return certs;
+    }
+
+    /**
+     * Removes a network connection from this device.
+     *
+     * @param conn The connection to remove.
+     * @return {@code true} if the connection was successfully removed.
+     * @throws IllegalStateException if the connection is still in use by an Application Entity.
+     */
+    public boolean removeConnection(Connection conn) {
+        for (ApplicationEntity ae : aes.values())
+            if (ae.getConnections().contains(conn))
+                throw new IllegalStateException(conn + " used by AE: " + ae.getAETitle());
+        for (DeviceExtension ext : extensions.values())
+            ext.verifyNotUsed(conn);
+        if (!conns.remove(conn))
+            return false;
+        conn.setDevice(null);
+        conn.unbind();
+        return true;
+    }
+
+    /**
+     * Removes a device extension from this device.
+     *
+     * @param ext The device extension to remove.
+     * @return {@code true} if the extension was successfully removed.
+     */
+    public boolean removeDeviceExtension(DeviceExtension ext) {
+        if (extensions.remove(ext.getClass()) == null)
+            return false;
+        ext.setDevice(null);
+        return true;
+    }
+
+    /**
+     * Removes a Keycloak client from this device.
+     *
+     * @param client The Keycloak client to remove.
+     * @return The removed client, or null if not found.
+     */
+    public KeycloakClient removeKeycloakClient(KeycloakClient client) {
+        return removeKeycloakClient(client.getKeycloakClientID());
+    }
+
+    /**
+     * Removes a Keycloak client by its client ID.
+     *
+     * @param name The client ID.
+     * @return The removed client, or null if not found.
+     */
+    public KeycloakClient removeKeycloakClient(String name) {
+        KeycloakClient client = keycloakClients.remove(name);
+        if (client != null)
+            client.setDevice(null);
+        return client;
+    }
+
+    /**
+     * Removes this node's certificates for a given reference.
+     *
+     * @param ref The reference key.
+     * @return The removed certificates.
+     */
+    public X509Certificate[] removeThisNodeCertificates(String ref) {
+        return thisNodeCertificates.remove(ref);
+    }
+
+    /**
+     * Removes a web application from this device.
+     *
+     * @param webapp The web application to remove.
+     * @return The removed web application, or null if not found.
+     */
+    public WebApplication removeWebApplication(WebApplication webapp) {
+        return removeWebApplication(webapp.getApplicationName());
+    }
+
+    /**
+     * Removes a web application by its name.
+     *
+     * @param name The name of the web application to remove.
+     * @return The removed web application, or null if not found.
+     */
+    public WebApplication removeWebApplication(String name) {
+        WebApplication webapp = webapps.remove(name);
+        if (webapp != null)
+            webapp.setDevice(null);
+        return webapp;
     }
 
     /**
@@ -2103,48 +1469,559 @@ public class Device implements Serializable {
     }
 
     /**
-     * Returns a string representation of the device and its main components.
+     * Sets the archive device extension flag.
      *
-     * @return A string representation of the object.
+     * @param arcDevExt The archive device extension flag.
      */
-    @Override
-    public String toString() {
-        return promptTo(new StringBuilder(Normal._512), Normal.EMPTY).toString();
+    public void setArcDevExt(Boolean arcDevExt) {
+        this.arcDevExt = arcDevExt;
     }
 
     /**
-     * Appends a formatted string representation of the device to a StringBuilder.
+     * Sets the association handler for this device.
      *
-     * @param sb     The StringBuilder to append to.
-     * @param indent The indentation string to use for formatting.
-     * @return The StringBuilder with the appended information.
+     * @param associationHandler The association handler.
+     * @throws NullPointerException if the handler is null.
      */
-    public StringBuilder promptTo(StringBuilder sb, String indent) {
-        String indent2 = indent + Symbol.SPACE;
-        Builder.appendLine(sb, indent, "Device[name: ", deviceName);
-        Builder.appendLine(sb, indent2, "desc: ", description);
-        Builder.appendLine(sb, indent2, "installed: ", installed);
-        for (Connection conn : conns)
-            conn.promptTo(sb, indent2).append(Builder.LINE_SEPARATOR);
-        for (ApplicationEntity ae : aes.values())
-            ae.promptTo(sb, indent2).append(Builder.LINE_SEPARATOR);
-        return sb.append(indent).append(Symbol.C_BRACKET_RIGHT);
+    public void setAssociationHandler(AssociationHandler associationHandler) {
+        if (associationHandler == null)
+            throw new NullPointerException();
+        this.associationHandler = associationHandler;
     }
 
     /**
-     * Reconfigures this device with the settings from another device instance.
+     * Sets the association monitor.
      *
-     * @param from The source device from which to copy the configuration.
-     * @throws IOException              if a connection rebinding error occurs.
-     * @throws GeneralSecurityException if a TLS configuration error occurs.
+     * @param associationMonitor The association monitor.
      */
-    public void reconfigure(Device from) throws IOException, GeneralSecurityException {
-        setDeviceAttributes(from);
-        reconfigureConnections(from);
-        reconfigureApplicationEntities(from);
-        reconfigureWebApplications(from);
-        reconfigureKeycloakClients(from);
-        reconfigureDeviceExtensions(from);
+    public void setAssociationMonitor(AssociationMonitor associationMonitor) {
+        this.associationMonitor = associationMonitor;
+    }
+
+    /**
+     * Sets the authorized node certificates for a given reference.
+     *
+     * @param ref   The reference key.
+     * @param certs The certificates to set.
+     */
+    public void setAuthorizedNodeCertificates(String ref, X509Certificate... certs) {
+        authorizedNodeCertificates.put(ref, certs);
+        setTrustManager(null);
+    }
+
+    /**
+     * Sets the connection monitor.
+     *
+     * @param connectionMonitor The connection monitor.
+     */
+    public void setConnectionMonitor(ConnectionMonitor connectionMonitor) {
+        this.connectionMonitor = connectionMonitor;
+    }
+
+    /**
+     * Sets the description of this device.
+     *
+     * @param description A string containing the device description.
+     */
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    /**
+     * Sets the name of this device.
+     *
+     * @param name A string containing the device name.
+     */
+    public void setDeviceName(String name) {
+        checkNotEmpty("Device Name", name);
+        this.deviceName = name;
+    }
+
+    /**
+     * Sets the serial number of this device. This should be the same as the value of Device Serial Number (0018,1000)
+     * in SOP Instances created by this device.
+     *
+     * @param deviceSerialNumber A string containing the serial number.
+     */
+    public void setDeviceSerialNumber(String deviceSerialNumber) {
+        this.deviceSerialNumber = deviceSerialNumber;
+    }
+
+    /**
+     * Sets the Device UID.
+     *
+     * @param deviceUID The Device UID.
+     */
+    public void setDeviceUID(String deviceUID) {
+        this.deviceUID = deviceUID;
+    }
+
+    /**
+     * Sets the DIMSE-RQ handler for this device.
+     *
+     * @param dimseRQHandler The DIMSE-RQ handler.
+     */
+    public void setDimseRQHandler(DimseRQHandler dimseRQHandler) {
+        this.dimseRQHandler = dimseRQHandler;
+    }
+
+    /**
+     * Sets the executor for asynchronous tasks.
+     *
+     * @param executor The executor.
+     */
+    public void setExecutor(Executor executor) {
+        this.executor = executor;
+    }
+
+    /**
+     * Sets a boolean indicating if this device is currently installed on the network.
+     *
+     * @param installed {@code true} if this device is installed.
+     */
+    public void setInstalled(boolean installed) {
+        if (this.installed == installed)
+            return;
+        this.installed = installed;
+        needRebindConnections();
+    }
+
+    /**
+     * Sets the addresses of the institution operating this device. This should be the same as the value of Institution
+     * Address (0008,0081) in SOP Instances created by this device.
+     *
+     * @param addresses An array of strings containing institution addresses.
+     */
+    public void setInstitutionAddresses(String... addresses) {
+        institutionAddresses = addresses;
+    }
+
+    /**
+     * Sets the department names associated with this device. This should be the same as Institutional Department Name
+     * (0008,1040) in SOP Instances created by this device.
+     *
+     * @param names An array of strings containing department names.
+     */
+    public void setInstitutionalDepartmentNames(String... names) {
+        institutionalDepartmentNames = names;
+    }
+
+    /**
+     * Sets the institution codes.
+     *
+     * @param codes An array of institution codes.
+     */
+    public void setInstitutionCodes(Code... codes) {
+        institutionCodes = codes;
+    }
+
+    /**
+     * Sets the institution names associated with this device. This should be the same as Institution Name (0008,0080)
+     * in SOP Instances created by this device.
+     *
+     * @param names An array of strings containing institution names.
+     */
+    public void setInstitutionNames(String... names) {
+        institutionNames = names;
+    }
+
+    /**
+     * Sets the issuer of Accession Numbers.
+     *
+     * @param issuerOfAccessionNumber The issuer of Accession Numbers.
+     */
+    public void setIssuerOfAccessionNumber(Issuer issuerOfAccessionNumber) {
+        this.issuerOfAccessionNumber = issuerOfAccessionNumber;
+    }
+
+    /**
+     * Sets the issuer of Admission IDs.
+     *
+     * @param issuerOfAdmissionID The issuer of Admission IDs.
+     */
+    public void setIssuerOfAdmissionID(Issuer issuerOfAdmissionID) {
+        this.issuerOfAdmissionID = issuerOfAdmissionID;
+    }
+
+    /**
+     * Sets the issuer of Container Identifiers.
+     *
+     * @param issuerOfContainerIdentifier The issuer of Container Identifiers.
+     */
+    public void setIssuerOfContainerIdentifier(Issuer issuerOfContainerIdentifier) {
+        this.issuerOfContainerIdentifier = issuerOfContainerIdentifier;
+    }
+
+    /**
+     * Sets the issuer of Patient IDs.
+     *
+     * @param issuerOfPatientID The issuer of Patient IDs.
+     */
+    public void setIssuerOfPatientID(Issuer issuerOfPatientID) {
+        this.issuerOfPatientID = issuerOfPatientID;
+    }
+
+    /**
+     * Sets the issuer of Service Episode IDs.
+     *
+     * @param issuerOfServiceEpisodeID The issuer of Service Episode IDs.
+     */
+    public void setIssuerOfServiceEpisodeID(Issuer issuerOfServiceEpisodeID) {
+        this.issuerOfServiceEpisodeID = issuerOfServiceEpisodeID;
+    }
+
+    /**
+     * Sets the issuer of Specimen Identifiers.
+     *
+     * @param issuerOfSpecimenIdentifier The issuer of Specimen Identifiers.
+     */
+    public void setIssuerOfSpecimenIdentifier(Issuer issuerOfSpecimenIdentifier) {
+        this.issuerOfSpecimenIdentifier = issuerOfSpecimenIdentifier;
+    }
+
+    /**
+     * Sets a custom KeyManager for TLS.
+     *
+     * @param km The KeyManager to set.
+     */
+    public void setKeyManager(KeyManager km) {
+        this.km = km;
+        needReconfigureTLS();
+    }
+
+    /**
+     * Sets the PIN for the private key within the Key Store.
+     *
+     * @param keyStoreKeyPin The key PIN.
+     */
+    public void setKeyStoreKeyPin(String keyStoreKeyPin) {
+        checkNotEmpty("keyStoreKeyPin", keyStoreKeyPin);
+        this.keyStoreKeyPin = keyStoreKeyPin;
+    }
+
+    /**
+     * Sets the system property name for the Key Store's key PIN.
+     *
+     * @param keyStoreKeyPinProperty The property name.
+     */
+    public void setKeyStoreKeyPinProperty(String keyStoreKeyPinProperty) {
+        checkNotEmpty("keyStoreKeyPinProperty", keyStoreKeyPinProperty);
+        this.keyStoreKeyPinProperty = keyStoreKeyPinProperty;
+    }
+
+    /**
+     * Sets the Key Store PIN.
+     *
+     * @param keyStorePin The Key Store PIN.
+     */
+    public void setKeyStorePin(String keyStorePin) {
+        checkNotEmpty("keyStorePin", keyStorePin);
+        this.keyStorePin = keyStorePin;
+    }
+
+    /**
+     * Sets the system property name for the Key Store PIN.
+     *
+     * @param keyStorePinProperty The property name.
+     */
+    public void setKeyStorePinProperty(String keyStorePinProperty) {
+        checkNotEmpty("keyStorePinProperty", keyStorePinProperty);
+        this.keyStorePinProperty = keyStorePinProperty;
+    }
+
+    /**
+     * Sets the Key Store type.
+     *
+     * @param keyStoreType The Key Store type.
+     */
+    public void setKeyStoreType(String keyStoreType) {
+        checkNotEmpty("keyStoreType", keyStoreType);
+        this.keyStoreType = keyStoreType;
+    }
+
+    /**
+     * Sets the Key Store URL.
+     *
+     * @param keyStoreURL The Key Store URL.
+     */
+    public void setKeyStoreURL(String keyStoreURL) {
+        checkNotEmpty("keyStoreURL", keyStoreURL);
+        if (Objects.equals(keyStoreURL, this.keyStoreURL))
+            return;
+        this.keyStoreURL = keyStoreURL;
+        setKeyManager(null);
+    }
+
+    /**
+     * Sets the maximum number of open associations that can be initiated by the specified remote AE.
+     *
+     * @param callingAET The AE title of the remote AE.
+     * @param limit      The maximum number of open associations, or 0 for unlimited.
+     */
+    public void setLimitAssociationsInitiatedBy(String callingAET, int limit) {
+        Objects.requireNonNull(callingAET);
+        if (limit < 0)
+            throw new IllegalArgumentException("limit: " + limit);
+        if (limit > 0)
+            limitAssociationsInitiatedBy.put(callingAET, limit);
+        else
+            limitAssociationsInitiatedBy.remove(callingAET);
+    }
+
+    /**
+     * Sets the association limits for remote AEs from an array of strings. Each array element must be formatted as
+     * "AETitle=limit".
+     *
+     * @param values An array of strings with AE titles and their limits.
+     * @throws IllegalArgumentException if any string in the array is incorrectly formatted.
+     */
+    public void setLimitAssociationsInitiatedBy(String[] values) {
+        Map<String, Integer> tmp = new HashMap<>();
+        for (String value : values) {
+            int endIndex = value.lastIndexOf(Symbol.C_EQUAL);
+            try {
+                tmp.put(value.substring(0, endIndex), Integer.valueOf(value.substring(endIndex + 1)));
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException(value);
+            }
+        }
+        setLimitAssociationsInitiatedBy(tmp);
+    }
+
+    /**
+     * Sets the limit on the total number of open associations this device will accept.
+     *
+     * @param limit The maximum number of open associations, or 0 for unlimited.
+     */
+    public void setLimitOpenAssociations(int limit) {
+        if (limit < 0)
+            throw new IllegalArgumentException("limit: " + limit);
+        this.limitOpenAssociations = limit;
+    }
+
+    /**
+     * Sets the manufacturer of this device. This should be the same as the value of Manufacturer (0008,0070) in SOP
+     * Instances created by this device.
+     *
+     * @param manufacturer A string containing the device manufacturer.
+     */
+    public void setManufacturer(String manufacturer) {
+        this.manufacturer = manufacturer;
+    }
+
+    /**
+     * Sets the manufacturer's model name of this device. This should be the same as the value of Manufacturer's Model
+     * Name (0008,1090) in SOP Instances created by this device.
+     *
+     * @param manufacturerModelName A string containing the manufacturer's model name.
+     */
+    public void setManufacturerModelName(String manufacturerModelName) {
+        this.manufacturerModelName = manufacturerModelName;
+    }
+
+    /**
+     * Sets the Order Filler Identifier.
+     *
+     * @param orderFillerIdentifier The Order Filler Identifier.
+     */
+    public void setOrderFillerIdentifier(Issuer orderFillerIdentifier) {
+        this.orderFillerIdentifier = orderFillerIdentifier;
+    }
+
+    /**
+     * Sets the Order Placer Identifier.
+     *
+     * @param orderPlacerIdentifier The Order Placer Identifier.
+     */
+    public void setOrderPlacerIdentifier(Issuer orderPlacerIdentifier) {
+        this.orderPlacerIdentifier = orderPlacerIdentifier;
+    }
+
+    /**
+     * Sets the primary device types for this device. These signify a kind of device, most applicable for an acquisition
+     * modality. If applicable, types should be chosen from the list of UIDs for SOP Classes (0008,0100) in Context ID
+     * 30 of PS3.16.
+     *
+     * @param primaryDeviceTypes The primary device types.
+     */
+    public void setPrimaryDeviceTypes(String... primaryDeviceTypes) {
+        this.primaryDeviceTypes = primaryDeviceTypes;
+    }
+
+    /**
+     * Sets the references to related devices.
+     *
+     * @param refs An array of related device references.
+     */
+    public void setRelatedDeviceRefs(String... refs) {
+        relatedDeviceRefs = refs;
+    }
+
+    /**
+     * Sets whether role selection negotiation should be lenient.
+     *
+     * @param roleSelectionNegotiationLenient {@code true} for lenient negotiation.
+     */
+    public void setRoleSelectionNegotiationLenient(boolean roleSelectionNegotiationLenient) {
+        this.roleSelectionNegotiationLenient = roleSelectionNegotiationLenient;
+    }
+
+    /**
+     * Sets the scheduled executor for delayed or periodic tasks.
+     *
+     * @param executor The scheduled executor service.
+     */
+    public void setScheduledExecutor(ScheduledExecutorService executor) {
+        this.scheduledExecutor = executor;
+    }
+
+    /**
+     * Sets the software versions running on (or implemented by) this device. This should be the same as the value of
+     * Software Versions (0018,1020) in SOP Instances created by this device.
+     *
+     * @param softwareVersions An array of strings containing the software versions.
+     */
+    public void setSoftwareVersions(String... softwareVersions) {
+        this.softwareVersions = softwareVersions;
+    }
+
+    /**
+     * Sets the station name associated with this device. This should be the same as the value of Station Name
+     * (0008,1010) in SOP Instances created by this device.
+     *
+     * @param stationName A string containing the station name.
+     */
+    public void setStationName(String stationName) {
+        this.stationName = stationName;
+    }
+
+    /**
+     * Sets this node's certificates for a given reference.
+     *
+     * @param ref   The reference key.
+     * @param certs The certificates to set.
+     */
+    public void setThisNodeCertificates(String ref, X509Certificate... certs) {
+        thisNodeCertificates.put(ref, certs);
+    }
+
+    /**
+     * Sets the timezone of the device.
+     *
+     * @param timeZoneOfDevice The device's timezone.
+     */
+    public void setTimeZoneOfDevice(TimeZone timeZoneOfDevice) {
+        this.timeZoneOfDevice = timeZoneOfDevice;
+    }
+
+    /**
+     * Sets a custom TrustManager for TLS.
+     *
+     * @param tm The TrustManager to set.
+     */
+    public void setTrustManager(TrustManager tm) {
+        this.tm = tm;
+        needReconfigureTLS();
+    }
+
+    /**
+     * Sets the Trust Store PIN.
+     *
+     * @param trustStorePin The Trust Store PIN.
+     */
+    public void setTrustStorePin(String trustStorePin) {
+        checkNotEmpty("trustStorePin", trustStorePin);
+        this.trustStorePin = trustStorePin;
+    }
+
+    /**
+     * Sets the system property name for the Trust Store PIN.
+     *
+     * @param trustStorePinProperty The property name.
+     */
+    public void setTrustStorePinProperty(String trustStorePinProperty) {
+        checkNotEmpty("trustStorePinProperty", trustStorePinProperty);
+        this.trustStorePinProperty = trustStorePinProperty;
+    }
+
+    /**
+     * Sets the Trust Store type.
+     *
+     * @param trustStoreType The Trust Store type.
+     */
+    public void setTrustStoreType(String trustStoreType) {
+        checkNotEmpty("trustStoreType", trustStoreType);
+        this.trustStoreType = trustStoreType;
+    }
+
+    /**
+     * Sets the Trust Store URL.
+     *
+     * @param trustStoreURL The Trust Store URL.
+     */
+    public void setTrustStoreURL(String trustStoreURL) {
+        checkNotEmpty("trustStoreURL", trustStoreURL);
+        if (Objects.equals(trustStoreURL, this.trustStoreURL))
+            return;
+        this.trustStoreURL = trustStoreURL;
+        setTrustManager(null);
+    }
+
+    /**
+     * Sets the device-specific vendor configuration data.
+     *
+     * @param vendorData An array of byte arrays containing vendor data.
+     */
+    public void setVendorData(byte[]... vendorData) {
+        this.vendorData = vendorData;
+    }
+
+    /**
+     * Lazily initializes and returns the SSLContext for TLS connections.
+     *
+     * @return The initialized SSLContext.
+     * @throws GeneralSecurityException if there is a security-related error.
+     * @throws IOException              if the key/trust stores cannot be read.
+     */
+    public SSLContext sslContext() throws GeneralSecurityException, IOException {
+        SSLContext ctx = sslContext;
+        if (ctx != null)
+            return ctx;
+        ctx = Holder.getSSLContext("TLS", keyManagers(), trustManagers(), null);
+        sslContext = ctx;
+        return ctx;
+    }
+
+    /**
+     * Returns the configured TrustManagers as an array.
+     *
+     * @return An array containing the TrustManager, or null.
+     * @throws GeneralSecurityException if there is a security-related error.
+     * @throws IOException              if the trust store cannot be read.
+     */
+    public TrustManager[] trustManagers() throws GeneralSecurityException, IOException {
+        TrustManager tmp = tm();
+        return tmp != null ? new TrustManager[] { tmp } : null;
+    }
+
+    /**
+     * Unbinds all configured connections, closing any open server sockets.
+     */
+    public void unbindConnections() {
+        for (Connection con : conns)
+            con.unbind();
+    }
+
+    /**
+     * Waits until there are no open associations. This method blocks until all active connections are closed.
+     *
+     * @throws InterruptedException if the thread is interrupted while waiting.
+     */
+    public void waitForNoOpenConnections() throws InterruptedException {
+        synchronized (associations) {
+            while (!associations.isEmpty())
+                associations.wait();
+        }
     }
 
     /**
@@ -2192,43 +2069,112 @@ public class Device implements Serializable {
     }
 
     /**
-     * Sets the authorized node certificates from a source map.
+     * Checks if a given string value is not null and not empty.
      *
-     * @param from The source map of certificates.
+     * @param name The name of the parameter being checked.
+     * @param val  The string value.
+     * @throws IllegalArgumentException if the value is an empty string.
      */
-    private void setAuthorizedNodeCertificates(Map<String, X509Certificate[]> from) {
-        if (update(authorizedNodeCertificates, from))
-            setTrustManager(null);
+    private void checkNotEmpty(String name, String val) {
+        if (val != null && val.isEmpty())
+            throw new IllegalArgumentException(name + " cannot be empty");
     }
 
     /**
-     * Sets this node's certificates from a source map.
+     * Gets the key PIN, falling back to the key store PIN if not specified.
      *
-     * @param from The source map of certificates.
+     * @param keyStorePin The key store PIN to use as a fallback.
+     * @return The key PIN.
      */
-    private void setThisNodeCertificates(Map<String, X509Certificate[]> from) {
-        update(thisNodeCertificates, from);
+    private String keyPin(String keyStorePin) {
+        if (keyStoreKeyPin != null)
+            return keyStoreKeyPin;
+        if (keyStoreKeyPinProperty == null)
+            return keyStorePin;
+        String pin = System.getProperty(keyStoreKeyPinProperty);
+        if (pin == null)
+            throw new IllegalStateException("No such keyPinProperty: " + keyStoreKeyPinProperty);
+        return pin;
     }
 
     /**
-     * Updates a target map of certificates from a source map.
+     * Gets the Key Store PIN, resolving from system properties if necessary.
      *
-     * @param target The target map to update.
-     * @param from   The source map.
-     * @return {@code true} if the target map was modified.
+     * @return The Key Store PIN.
      */
-    private boolean update(Map<String, X509Certificate[]> target, Map<String, X509Certificate[]> from) {
-        boolean updated = target.keySet().retainAll(from.keySet());
-        for (Entry<String, X509Certificate[]> e : from.entrySet()) {
-            String key = e.getKey();
-            X509Certificate[] value = e.getValue();
-            X509Certificate[] certs = target.get(key);
-            if (certs == null || !Arrays.equals(value, certs)) {
-                target.put(key, value);
-                updated = true;
-            }
+    private String keyStorePin() {
+        if (keyStorePin != null)
+            return keyStorePin;
+        if (keyStorePinProperty == null)
+            throw new IllegalStateException("keyStoreURL requires keyStorePin or keyStorePinProperty");
+        String pin = System.getProperty(keyStorePinProperty);
+        if (pin == null)
+            throw new IllegalStateException("No such keyStorePinProperty: " + keyStorePinProperty);
+        return pin;
+    }
+
+    /**
+     * Gets the Key Store type, throwing an exception if not configured.
+     *
+     * @return The Key Store type.
+     */
+    private String keyStoreType() {
+        if (keyStoreType == null)
+            throw new IllegalStateException("keyStoreURL requires keyStoreType");
+        return keyStoreType;
+    }
+
+    /**
+     * Lazily initializes and returns the KeyManager based on the device's key store configuration.
+     *
+     * @return The initialized KeyManager.
+     * @throws GeneralSecurityException if there is a security-related error.
+     * @throws IOException              if the key store cannot be read.
+     */
+    private KeyManager km() throws GeneralSecurityException, IOException {
+        KeyManager ret = km;
+        if (ret != null || keyStoreURL == null)
+            return ret;
+        String keyStorePin = keyStorePin();
+        km = ret = AnyTrustManager.createKeyManager(
+                Builder.replaceSystemProperties(keyStoreType()),
+                Builder.replaceSystemProperties(keyStoreURL),
+                Builder.replaceSystemProperties(keyStorePin()),
+                Builder.replaceSystemProperties(keyPin(keyStorePin)));
+        return ret;
+    }
+
+    /**
+     * Marks all connections as needing to be rebound.
+     */
+    private void needRebindConnections() {
+        for (Connection con : conns)
+            con.needRebind();
+    }
+
+    /**
+     * Triggers a TLS reconfiguration by marking TLS connections for rebinding and clearing the cached SSL context.
+     */
+    private void needReconfigureTLS() {
+        for (Connection con : conns)
+            if (con.isTls())
+                con.needRebind();
+        sslContext = null;
+    }
+
+    /**
+     * Reconfigures the Application Entities of this device based on a source device's configuration.
+     *
+     * @param from The source device.
+     */
+    private void reconfigureApplicationEntities(Device from) {
+        aes.keySet().retainAll(from.aes.keySet());
+        for (ApplicationEntity src : from.aes.values()) {
+            ApplicationEntity ae = aes.get(src.getAETitle());
+            if (ae == null)
+                addApplicationEntity(ae = new ApplicationEntity(src.getAETitle()));
+            ae.reconfigure(src);
         }
-        return updated;
     }
 
     /**
@@ -2255,32 +2201,20 @@ public class Device implements Serializable {
     }
 
     /**
-     * Reconfigures the Application Entities of this device based on a source device's configuration.
+     * Reconfigures the device extensions of this device based on a source device's configuration.
      *
      * @param from The source device.
      */
-    private void reconfigureApplicationEntities(Device from) {
-        aes.keySet().retainAll(from.aes.keySet());
-        for (ApplicationEntity src : from.aes.values()) {
-            ApplicationEntity ae = aes.get(src.getAETitle());
-            if (ae == null)
-                addApplicationEntity(ae = new ApplicationEntity(src.getAETitle()));
-            ae.reconfigure(src);
-        }
-    }
-
-    /**
-     * Reconfigures the Web Applications of this device based on a source device's configuration.
-     *
-     * @param from The source device.
-     */
-    private void reconfigureWebApplications(Device from) {
-        webapps.keySet().retainAll(from.webapps.keySet());
-        for (WebApplication src : from.webapps.values()) {
-            WebApplication webapp = webapps.get(src.getApplicationName());
-            if (webapp == null)
-                addWebApplication(webapp = new WebApplication(src.getApplicationName()));
-            webapp.reconfigure(src);
+    private void reconfigureDeviceExtensions(Device from) {
+        extensions.keySet().removeIf(aClass -> !from.extensions.containsKey(aClass));
+        for (DeviceExtension src : from.extensions.values()) {
+            Class<? extends DeviceExtension> clazz = src.getClass();
+            DeviceExtension ext = extensions.get(clazz);
+            if (ext == null) {
+                ext = src.newExtension();
+                addDeviceExtension(ext);
+            }
+            ext.reconfigure(src);
         }
     }
 
@@ -2300,68 +2234,134 @@ public class Device implements Serializable {
     }
 
     /**
-     * Reconfigures a list of connections to match a source list, based on RDN equality.
-     *
-     * @param conns The target list of connections to reconfigure.
-     * @param src   The source list of connections.
-     */
-    public void reconfigureConnections(List<Connection> conns, List<Connection> src) {
-        conns.clear();
-        for (Connection conn : src)
-            conns.add(connectionWithEqualsRDN(conn));
-    }
-
-    /**
-     * Reconfigures the device extensions of this device based on a source device's configuration.
+     * Reconfigures the Web Applications of this device based on a source device's configuration.
      *
      * @param from The source device.
      */
-    private void reconfigureDeviceExtensions(Device from) {
-        extensions.keySet().removeIf(aClass -> !from.extensions.containsKey(aClass));
-        for (DeviceExtension src : from.extensions.values()) {
-            Class<? extends DeviceExtension> clazz = src.getClass();
-            DeviceExtension ext = extensions.get(clazz);
-            if (ext == null) {
-                ext = src.newExtension();
-                addDeviceExtension(ext);
-            }
-            ext.reconfigure(src);
+    private void reconfigureWebApplications(Device from) {
+        webapps.keySet().retainAll(from.webapps.keySet());
+        for (WebApplication src : from.webapps.values()) {
+            WebApplication webapp = webapps.get(src.getApplicationName());
+            if (webapp == null)
+                addWebApplication(webapp = new WebApplication(src.getApplicationName()));
+            webapp.reconfigure(src);
         }
     }
 
     /**
-     * Lists all device extensions installed on this device.
+     * Sets the authorized node certificates from a source map.
      *
-     * @return A collection of device extensions.
+     * @param from The source map of certificates.
      */
-    public Collection<DeviceExtension> listDeviceExtensions() {
-        return extensions.values();
+    private void setAuthorizedNodeCertificates(Map<String, X509Certificate[]> from) {
+        if (update(authorizedNodeCertificates, from))
+            setTrustManager(null);
     }
 
     /**
-     * Gets the device extension of a specific class.
+     * Sets the association limits from a map, clearing any previous limits.
      *
-     * @param <T>   The type of the device extension.
-     * @param clazz The class of the device extension.
-     * @return The device extension instance, or null if not found.
+     * @param tmp A map containing AE titles and their association limits.
      */
-    public <T extends DeviceExtension> T getDeviceExtension(Class<T> clazz) {
-        return clazz.cast(extensions.get(clazz));
+    private void setLimitAssociationsInitiatedBy(Map<String, Integer> tmp) {
+        limitAssociationsInitiatedBy.clear();
+        limitAssociationsInitiatedBy.putAll(tmp);
     }
 
     /**
-     * Gets the device extension of a specific class, throwing an exception if it is not found.
+     * Sets this node's certificates from a source map.
      *
-     * @param <T>   The type of the device extension.
-     * @param clazz The class of the device extension.
-     * @return The device extension instance.
-     * @throws IllegalStateException if the specified extension is not configured for this device.
+     * @param from The source map of certificates.
      */
-    public <T extends DeviceExtension> T getDeviceExtensionNotNull(Class<T> clazz) {
-        T devExt = getDeviceExtension(clazz);
-        if (devExt == null)
-            throw new IllegalStateException("No " + clazz.getName() + " configured for Device: " + deviceName);
-        return devExt;
+    private void setThisNodeCertificates(Map<String, X509Certificate[]> from) {
+        update(thisNodeCertificates, from);
+    }
+
+    /**
+     * Lazily initializes and returns the TrustManager based on the device's trust store configuration.
+     *
+     * @return The initialized TrustManager.
+     * @throws GeneralSecurityException if there is a security-related error.
+     * @throws IOException              if the trust store cannot be read.
+     */
+    private TrustManager tm() throws GeneralSecurityException, IOException {
+        TrustManager ret = tm;
+        if (ret != null || trustStoreURL == null && authorizedNodeCertificates.isEmpty())
+            return ret;
+        tm = ret = trustStoreURL != null
+                ? AnyTrustManager.createTrustManager(
+                        Builder.replaceSystemProperties(trustStoreType()),
+                        Builder.replaceSystemProperties(trustStoreURL),
+                        Builder.replaceSystemProperties(trustStorePin()))
+                : AnyTrustManager.createTrustManager(getAllAuthorizedNodeCertificates());
+        return ret;
+    }
+
+    /**
+     * Converts a collection of certificate arrays into a single flat array of certificates.
+     *
+     * @param c The collection of certificate arrays.
+     * @return A single array containing all certificates.
+     */
+    private static X509Certificate[] toArray(Collection<X509Certificate[]> c) {
+        int size = 0;
+        for (X509Certificate[] certs : c)
+            size += certs.length;
+        X509Certificate[] dest = new X509Certificate[size];
+        int destPos = 0;
+        for (X509Certificate[] certs : c) {
+            System.arraycopy(certs, 0, dest, destPos, certs.length);
+            destPos += certs.length;
+        }
+        return dest;
+    }
+
+    /**
+     * Gets the Trust Store PIN, resolving from system properties if necessary.
+     *
+     * @return The Trust Store PIN.
+     */
+    private String trustStorePin() {
+        if (trustStorePin != null)
+            return trustStorePin;
+        if (trustStorePinProperty == null)
+            throw new IllegalStateException("trustStoreURL requires trustStorePin or trustStorePinProperty");
+        String pin = System.getProperty(trustStorePinProperty);
+        if (pin == null)
+            throw new IllegalStateException("No such trustStorePinProperty: " + trustStorePinProperty);
+        return pin;
+    }
+
+    /**
+     * Gets the Trust Store type, throwing an exception if not configured.
+     *
+     * @return The Trust Store type.
+     */
+    private String trustStoreType() {
+        if (trustStoreType == null)
+            throw new IllegalStateException("trustStoreURL requires trustStoreType");
+        return trustStoreType;
+    }
+
+    /**
+     * Updates a target map of certificates from a source map.
+     *
+     * @param target The target map to update.
+     * @param from   The source map.
+     * @return {@code true} if the target map was modified.
+     */
+    private boolean update(Map<String, X509Certificate[]> target, Map<String, X509Certificate[]> from) {
+        boolean updated = target.keySet().retainAll(from.keySet());
+        for (Entry<String, X509Certificate[]> e : from.entrySet()) {
+            String key = e.getKey();
+            X509Certificate[] value = e.getValue();
+            X509Certificate[] certs = target.get(key);
+            if (certs == null || !Arrays.equals(value, certs)) {
+                target.put(key, value);
+                updated = true;
+            }
+        }
+        return updated;
     }
 
 }

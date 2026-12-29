@@ -95,6 +95,36 @@ public class CachedBodyResponseWrapper extends HttpServletResponseWrapper {
     }
 
     /**
+     * Adds a response header and reevaluates streaming disposition.
+     *
+     * @param name  header name
+     * @param value header value
+     */
+    @Override
+    public void addHeader(String name, String value) {
+        super.addHeader(name, value);
+        refreshPassthroughState();
+    }
+
+    /**
+     * Returns the response byte stream while mirroring bounded diagnostic content.
+     *
+     * @return pass-through response stream
+     * @throws IOException when the underlying response cannot provide a stream
+     */
+    @Override
+    public ServletOutputStream getOutputStream() throws IOException {
+        if (this.writerAccessed) {
+            throw new IllegalStateException("getWriter() has already been called for this response");
+        }
+        this.outputStreamAccessed = true;
+        if (this.outputStream == null) {
+            this.outputStream = new CachingServletOutputStream(super.getOutputStream());
+        }
+        return this.outputStream;
+    }
+
+    /**
      * Returns the response character writer while mirroring bounded diagnostic content.
      *
      * @return pass-through response writer
@@ -114,21 +144,26 @@ public class CachedBodyResponseWrapper extends HttpServletResponseWrapper {
     }
 
     /**
-     * Returns the response byte stream while mirroring bounded diagnostic content.
-     *
-     * @return pass-through response stream
-     * @throws IOException when the underlying response cannot provide a stream
+     * Resets response metadata, output state, and retained diagnostic bytes.
      */
     @Override
-    public ServletOutputStream getOutputStream() throws IOException {
-        if (this.writerAccessed) {
-            throw new IllegalStateException("getWriter() has already been called for this response");
-        }
-        this.outputStreamAccessed = true;
-        if (this.outputStream == null) {
-            this.outputStream = new CachingServletOutputStream(super.getOutputStream());
-        }
-        return this.outputStream;
+    public void reset() {
+        flushCachedWriter();
+        super.reset();
+        this.cachedBody.reset();
+        this.passthrough = false;
+    }
+
+    /**
+     * Clears both the underlying response buffer and retained diagnostic bytes.
+     */
+    @Override
+    public void resetBuffer() {
+        flushCachedWriter();
+        super.resetBuffer();
+        this.cachedBody.reset();
+        this.passthrough = false;
+        refreshPassthroughState();
     }
 
     /**
@@ -155,41 +190,6 @@ public class CachedBodyResponseWrapper extends HttpServletResponseWrapper {
     }
 
     /**
-     * Adds a response header and reevaluates streaming disposition.
-     *
-     * @param name  header name
-     * @param value header value
-     */
-    @Override
-    public void addHeader(String name, String value) {
-        super.addHeader(name, value);
-        refreshPassthroughState();
-    }
-
-    /**
-     * Clears both the underlying response buffer and retained diagnostic bytes.
-     */
-    @Override
-    public void resetBuffer() {
-        flushCachedWriter();
-        super.resetBuffer();
-        this.cachedBody.reset();
-        this.passthrough = false;
-        refreshPassthroughState();
-    }
-
-    /**
-     * Resets response metadata, output state, and retained diagnostic bytes.
-     */
-    @Override
-    public void reset() {
-        flushCachedWriter();
-        super.reset();
-        this.cachedBody.reset();
-        this.passthrough = false;
-    }
-
-    /**
      * Returns the complete cached body, or empty when streaming or over limit.
      *
      * @return detached complete cached body, or an empty array in pass-through mode
@@ -209,56 +209,6 @@ public class CachedBodyResponseWrapper extends HttpServletResponseWrapper {
     public boolean isStreaming() {
         refreshPassthroughState();
         return this.passthrough;
-    }
-
-    /**
-     * Resolves the response charset with UTF-8 as the safe fallback.
-     *
-     * @return response charset
-     */
-    private java.nio.charset.Charset responseCharset() {
-        String encoding = getCharacterEncoding();
-        try {
-            return encoding == null || encoding.isBlank() ? Charset.UTF_8 : java.nio.charset.Charset.forName(encoding);
-        } catch (RuntimeException ignored) {
-            return Charset.UTF_8;
-        }
-    }
-
-    /**
-     * Updates pass-through mode from content type and disposition headers.
-     */
-    private void refreshPassthroughState() {
-        String contentType = getContentType();
-        String disposition = getHeader(Http.Header.CONTENT_DISPOSITION);
-        String normalized = contentType == null ? Normal.EMPTY : StringKit.toLowerCase(contentType);
-        if (normalized.contains(MediaType.SERVER_SENT_EVENTS)
-                || normalized.startsWith(MediaType.APPLICATION_OCTET_STREAM)
-                || disposition != null && StringKit.toLowerCase(disposition).contains("attachment")) {
-            switchToPassthrough();
-        }
-    }
-
-    /**
-     * Flushes pending encoded characters into the bounded cache.
-     */
-    private void flushCachedWriter() {
-        if (this.cachedWriter != null && !this.passthrough) {
-            try {
-                this.cachedWriter.flush();
-            } catch (IOException ignored) {
-                switchToPassthrough();
-            }
-        }
-    }
-
-    /**
-     * Switches to pass-through mode when cached bytes exceed the limit.
-     */
-    private void enforceLimit() {
-        if (this.cachedBody.size() > this.limit) {
-            switchToPassthrough();
-        }
     }
 
     /**
@@ -296,6 +246,56 @@ public class CachedBodyResponseWrapper extends HttpServletResponseWrapper {
     }
 
     /**
+     * Switches to pass-through mode when cached bytes exceed the limit.
+     */
+    private void enforceLimit() {
+        if (this.cachedBody.size() > this.limit) {
+            switchToPassthrough();
+        }
+    }
+
+    /**
+     * Flushes pending encoded characters into the bounded cache.
+     */
+    private void flushCachedWriter() {
+        if (this.cachedWriter != null && !this.passthrough) {
+            try {
+                this.cachedWriter.flush();
+            } catch (IOException ignored) {
+                switchToPassthrough();
+            }
+        }
+    }
+
+    /**
+     * Updates pass-through mode from content type and disposition headers.
+     */
+    private void refreshPassthroughState() {
+        String contentType = getContentType();
+        String disposition = getHeader(Http.Header.CONTENT_DISPOSITION);
+        String normalized = contentType == null ? Normal.EMPTY : StringKit.toLowerCase(contentType);
+        if (normalized.contains(MediaType.SERVER_SENT_EVENTS)
+                || normalized.startsWith(MediaType.APPLICATION_OCTET_STREAM)
+                || disposition != null && StringKit.toLowerCase(disposition).contains("attachment")) {
+            switchToPassthrough();
+        }
+    }
+
+    /**
+     * Resolves the response charset with UTF-8 as the safe fallback.
+     *
+     * @return response charset
+     */
+    private java.nio.charset.Charset responseCharset() {
+        String encoding = getCharacterEncoding();
+        try {
+            return encoding == null || encoding.isBlank() ? Charset.UTF_8 : java.nio.charset.Charset.forName(encoding);
+        } catch (RuntimeException ignored) {
+            return Charset.UTF_8;
+        }
+    }
+
+    /**
      * Permanently disables caching and releases retained diagnostic bytes.
      */
     private void switchToPassthrough() {
@@ -320,6 +320,26 @@ public class CachedBodyResponseWrapper extends HttpServletResponseWrapper {
          */
         private CachingServletOutputStream(ServletOutputStream delegate) {
             this.delegate = delegate;
+        }
+
+        /**
+         * Closes the target response stream.
+         *
+         * @throws IOException when target output fails
+         */
+        @Override
+        public void close() throws IOException {
+            this.delegate.close();
+        }
+
+        /**
+         * Flushes the target response stream.
+         *
+         * @throws IOException when target output fails
+         */
+        @Override
+        public void flush() throws IOException {
+            this.delegate.flush();
         }
 
         /**
@@ -366,26 +386,6 @@ public class CachedBodyResponseWrapper extends HttpServletResponseWrapper {
         public void write(byte[] bytes, int offset, int length) throws IOException {
             this.delegate.write(bytes, offset, length);
             cache(bytes, offset, length);
-        }
-
-        /**
-         * Flushes the target response stream.
-         *
-         * @throws IOException when target output fails
-         */
-        @Override
-        public void flush() throws IOException {
-            this.delegate.flush();
-        }
-
-        /**
-         * Closes the target response stream.
-         *
-         * @throws IOException when target output fails
-         */
-        @Override
-        public void close() throws IOException {
-            this.delegate.close();
         }
 
     }
@@ -453,21 +453,15 @@ public class CachedBodyResponseWrapper extends HttpServletResponseWrapper {
         }
 
         /**
-         * Writes characters to the response and bounded diagnostic encoder.
+         * Closes the target writer and active diagnostic encoder.
          *
-         * @param characters source characters
-         * @param offset     source offset
-         * @param length     character count
-         * @throws IOException when target or cache output fails
+         * @throws IOException when either writer fails
          */
         @Override
-        public void write(char[] characters, int offset, int length) throws IOException {
-            this.delegate.write(characters, offset, length);
-            if (!passthrough) {
-                this.cache.write(characters, offset, length);
-                this.cache.flush();
-                enforceLimit();
-            }
+        public void close() throws IOException {
+            this.delegate.close();
+            if (!passthrough)
+                this.cache.close();
         }
 
         /**
@@ -483,15 +477,21 @@ public class CachedBodyResponseWrapper extends HttpServletResponseWrapper {
         }
 
         /**
-         * Closes the target writer and active diagnostic encoder.
+         * Writes characters to the response and bounded diagnostic encoder.
          *
-         * @throws IOException when either writer fails
+         * @param characters source characters
+         * @param offset     source offset
+         * @param length     character count
+         * @throws IOException when target or cache output fails
          */
         @Override
-        public void close() throws IOException {
-            this.delegate.close();
-            if (!passthrough)
-                this.cache.close();
+        public void write(char[] characters, int offset, int length) throws IOException {
+            this.delegate.write(characters, offset, length);
+            if (!passthrough) {
+                this.cache.write(characters, offset, length);
+                this.cache.flush();
+                enforceLimit();
+            }
         }
 
     }

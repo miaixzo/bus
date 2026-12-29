@@ -73,83 +73,14 @@ public class RelatedEpicLink implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the source epic.
-     *
-     * @return the result
-     */
-
-    public EpicInLink getSourceEpic() {
-        return sourceEpic;
-    }
-
-    /**
-     * Sets the source epic.
-     *
-     * @param sourceEpic the source epic value
-     */
-
-    public void setSourceEpic(EpicInLink sourceEpic) {
-        this.sourceEpic = sourceEpic;
-    }
-
-    /**
-     * Returns the target epic.
-     *
-     * @return the result
-     */
-
-    public EpicInLink getTargetEpic() {
-        return targetEpic;
-    }
-
-    /**
-     * Sets the target epic.
-     *
-     * @param targetEpic the target epic value
-     */
-
-    public void setTargetEpic(EpicInLink targetEpic) {
-        this.targetEpic = targetEpic;
-    }
-
-    /**
-     * Returns the link type.
-     *
-     * @return the result
-     */
-
-    public LinkType getLinkType() {
-        return linkType;
-    }
-
-    /**
-     * Sets the link type.
-     *
-     * @param linkType the link type value
-     */
-
-    public void setLinkType(LinkType linkType) {
-        this.linkType = linkType;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -163,13 +94,43 @@ public class RelatedEpicLink implements Serializable {
     }
 
     /**
-     * Sets the created at.
+     * Returns the id.
      *
-     * @param createdAt the created at value
+     * @return the result
      */
 
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * Returns the link type.
+     *
+     * @return the result
+     */
+
+    public LinkType getLinkType() {
+        return linkType;
+    }
+
+    /**
+     * Returns the source epic.
+     *
+     * @return the result
+     */
+
+    public EpicInLink getSourceEpic() {
+        return sourceEpic;
+    }
+
+    /**
+     * Returns the target epic.
+     *
+     * @return the result
+     */
+
+    public EpicInLink getTargetEpic() {
+        return targetEpic;
     }
 
     /**
@@ -183,6 +144,56 @@ public class RelatedEpicLink implements Serializable {
     }
 
     /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the link type.
+     *
+     * @param linkType the link type value
+     */
+
+    public void setLinkType(LinkType linkType) {
+        this.linkType = linkType;
+    }
+
+    /**
+     * Sets the source epic.
+     *
+     * @param sourceEpic the source epic value
+     */
+
+    public void setSourceEpic(EpicInLink sourceEpic) {
+        this.sourceEpic = sourceEpic;
+    }
+
+    /**
+     * Sets the target epic.
+     *
+     * @param targetEpic the target epic value
+     */
+
+    public void setTargetEpic(EpicInLink targetEpic) {
+        this.targetEpic = targetEpic;
+    }
+
+    /**
      * Sets the updated at.
      *
      * @param updatedAt the updated at value
@@ -190,17 +201,6 @@ public class RelatedEpicLink implements Serializable {
 
     public void setUpdatedAt(Date updatedAt) {
         this.updatedAt = updatedAt;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

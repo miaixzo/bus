@@ -40,15 +40,6 @@ public class PlumRainDay extends Replenish {
     }
 
     /**
-     * Gets the {@link PlumRain} instance associated with this Plum Rain Day.
-     *
-     * @return The {@link PlumRain} instance.
-     */
-    public PlumRain getPlumRain() {
-        return (PlumRain) tradition;
-    }
-
-    /**
      * Returns a string representation of this Plum Rain Day. If it's the "Entering Plum Rain" period (index 0), it
      * returns the superclass's string representation. Otherwise, it returns the name of the Plum Rain period.
      *
@@ -57,6 +48,15 @@ public class PlumRainDay extends Replenish {
     @Override
     public String toString() {
         return getPlumRain().getIndex() == 0 ? super.toString() : tradition.getName();
+    }
+
+    /**
+     * Gets the {@link PlumRain} instance associated with this Plum Rain Day.
+     *
+     * @return The {@link PlumRain} instance.
+     */
+    public PlumRain getPlumRain() {
+        return (PlumRain) tradition;
     }
 
 }

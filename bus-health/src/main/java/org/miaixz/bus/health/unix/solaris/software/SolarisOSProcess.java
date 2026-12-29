@@ -221,6 +221,12 @@ public class SolarisOSProcess extends AbstractOSProcess {
     private volatile long involuntaryContextSwitches = 0;
 
     /**
+     * Shared recent plimit output for both process descriptor ceilings.
+     */
+    private final SupplierX<List<String>> plimit = Memoizer
+            .memoize(() -> Executor.runNative("plimit " + getProcessID()), Memoizer.defaultExpiration());
+
+    /**
      * Creates a new SolarisOSProcess instance.
      *
      * @param pid the pid
@@ -230,543 +236,6 @@ public class SolarisOSProcess extends AbstractOSProcess {
         super(pid);
         this.os = os;
         updateAttributes();
-    }
-
-    /**
-     * Returns Enum STATE for the state value obtained from status string of thread/process.
-     *
-     * @param stateValue state value from the status string
-     * @return The state
-     */
-    static OSProcess.State getStateFromOutput(char stateValue) {
-        OSProcess.State state;
-        switch (stateValue) {
-            case 'O':
-                state = OSProcess.State.RUNNING;
-                break;
-
-            case 'S':
-                state = OSProcess.State.SLEEPING;
-                break;
-
-            case 'R':
-            case 'W':
-                state = OSProcess.State.WAITING;
-                break;
-
-            case 'Z':
-                state = OSProcess.State.ZOMBIE;
-                break;
-
-            case 'T':
-                state = OSProcess.State.STOPPED;
-                break;
-
-            default:
-                state = OSProcess.State.OTHER;
-                break;
-        }
-        return state;
-    }
-
-    /**
-     * Queries the ps info.
-     *
-     * @return the query ps info result
-     */
-    private SolarisLibc.SolarisPsInfo queryPsInfo() {
-        return PsInfo.queryPsInfo(this.getProcessID());
-    }
-
-    /**
-     * Queries the pr usage.
-     *
-     * @return the query pr usage result
-     */
-    private SolarisLibc.SolarisPrUsage queryPrUsage() {
-        return PsInfo.queryPrUsage(this.getProcessID());
-    }
-
-    /**
-     * Gets the name of the process, often the executable program.
-     *
-     * @return the process name
-     */
-    @Override
-    public String getName() {
-        return this.name;
-    }
-
-    /**
-     * Gets the full filesystem path of the executing process.
-     *
-     * @return the full path of the process executable
-     */
-    @Override
-    public String getPath() {
-        return this.path;
-    }
-
-    /**
-     * Gets the process command line used to start the process, including arguments if available to be determined. This
-     * method generally returns the same information as {@link #getArguments()} in a more user-readable format, and is
-     * more robust to non-elevated access.
-     * <p>
-     * The format of this string is platform-dependent, may be truncated, and may require the end user to parse the
-     * result. Users should generally prefer {@link #getArguments()} which already parses the results, and use this
-     * method as a backup.
-     * </p>
-     * <p>
-     * On AIX and Solaris, the string may be truncated to 80 characters if there was insufficient permission to read the
-     * process memory.
-     * </p>
-     * <p>
-     * On Windows, attempts to retrieve the value from process memory, which requires that the process be owned by the
-     * same user as the executing process, or elevated permissions, and additionally requires the target process to have
-     * the same bitness (e.g., this will fail on a 32-bit process if queried by 64-bit and vice versa). If reading
-     * process memory fails, by default, performs a single WMI query for this process, with some latency. If this method
-     * will be frequently called for multiple processes, see the configuration file to enable a batch query mode
-     * leveraging {@link org.miaixz.bus.health.windows.driver.wmi.Win32ProcessCached#getCommandLine} to improve
-     * performance, or setting that parameter via {@link org.miaixz.bus.health.Builder#set(String, Object)} before
-     * instantiating any {@link org.miaixz.bus.health.builtin.software.OSProcess} object.
-     * </p>
-     *
-     * @return the command line used to start the process
-     */
-    @Override
-    public String getCommandLine() {
-        return this.commandLine.get();
-    }
-
-    /**
-     * Queries the command line.
-     *
-     * @return the query command line result
-     */
-    private String queryCommandLine() {
-        String cl = String.join(Symbol.SPACE, getArguments());
-        return cl.isEmpty() ? this.commandLineBackup : cl;
-    }
-
-    /**
-     * Makes a best effort attempt to get a list of the the command-line arguments of the process. Returns the same
-     * information as {@link #getCommandLine()} but parsed to a list. May require elevated permissions or same-user
-     * ownership.
-     *
-     * @return the list of arguments passed to the process
-     */
-    @Override
-    public List<String> getArguments() {
-        return cmdEnv.get().getLeft();
-    }
-
-    /**
-     * Makes a best effort attempt to obtain the environment variables of the process. May require elevated permissions
-     * or same-user ownership.
-     *
-     * @return a map of environment variables for the process
-     */
-    @Override
-    public Map<String, String> getEnvironmentVariables() {
-        return cmdEnv.get().getRight();
-    }
-
-    /**
-     * Queries the commandline environment.
-     *
-     * @return the query commandline environment result
-     */
-    private Pair<List<String>, Map<String, String>> queryCommandlineEnvironment() {
-        int pid = getProcessID();
-        SolarisLibc.SolarisPsInfo before = PsInfo.queryPsInfo(pid);
-        Pair<List<String>, Map<String, String>> result = PsInfo.queryArgsEnv(pid, before);
-        SolarisLibc.SolarisPsInfo after = PsInfo.queryPsInfo(pid);
-        if (after != null && (before == null || before.pr_argc != after.pr_argc
-                || !Objects.equals(before.pr_argv, after.pr_argv) || !Objects.equals(before.pr_envp, after.pr_envp)
-                || before.pr_dmodel != after.pr_dmodel || !Arrays.equals(before.pr_psargs, after.pr_psargs))) {
-            return PsInfo.queryArgsEnv(pid, after);
-        }
-        return result;
-    }
-
-    /**
-     * Gets the user name of the process owner.
-     *
-     * @return the user name who owns the process
-     */
-    @Override
-    public String getUser() {
-        return this.user;
-    }
-
-    /**
-     * Gets the user id of the process owner.
-     *
-     * @return the user ID of the process owner
-     */
-    @Override
-    public String getUserID() {
-        return this.userID;
-    }
-
-    /**
-     * Gets the group under which the process is executing.
-     * <p>
-     * On Windows systems, populating this value for processes other than the current user requires administrative
-     * privileges (and still may fail for some system processes) and can incur significant latency. When successful,
-     * returns a the default primary group with access to this process, corresponding to the SID in
-     * {@link #getGroupID()}.
-     *
-     * @return the group name that owns the process
-     */
-    @Override
-    public String getGroup() {
-        return this.group;
-    }
-
-    /**
-     * Gets the group id under which the process is executing.
-     * <p>
-     * On Windows systems, populating this value for processes other than the current user requires administrative
-     * privileges (and still may fail for some system processes) and can incur significant latency. When successful,
-     * returns the default primary group SID with access to this process, corresponding to the name in
-     * {@link #getGroup()}.
-     *
-     * @return the group ID of the process owner
-     */
-    @Override
-    public String getGroupID() {
-        return this.groupID;
-    }
-
-    /**
-     * Makes a best effort attempt to obtain the current working directory for the process.
-     *
-     * @return the current working directory of the process
-     */
-    @Override
-    public String getCurrentWorkingDirectory() {
-        return readWorkingDirectoryLink("/proc/" + getProcessID() + "/path/cwd");
-    }
-
-    /**
-     * Gets the process ID of this process's parent.
-     *
-     * @return the parent process ID
-     */
-    @Override
-    public int getParentProcessID() {
-        return this.parentProcessID;
-    }
-
-    /**
-     * Gets the number of threads being executed by this process. More information is available using
-     * {@link #getThreadDetails()}.
-     *
-     * @return the number of threads in the process
-     */
-    @Override
-    public int getThreadCount() {
-        return this.threadCount;
-    }
-
-    /**
-     * Gets the priority of this process.
-     * <p>
-     * For Linux and Unix, priority is a value in the range -20 to 19 (20 on some systems). The default priority is 0;
-     * lower priorities cause more favorable scheduling.
-     * <p>
-     * For Windows, priority values can range from 0 (lowest priority) to 31 (highest priority).
-     * <p>
-     * macOS has 128 priority levels, ranging from 0 (lowest priority) to 127 (highest priority). They are divided into
-     * several major bands: 0 through 51 are the normal levels; the default priority is 31. 52 through 79 are the
-     * highest priority regular threads; 80 through 95 are for kernel mode threads; and 96 through 127 correspond to
-     * real-time threads, which are treated differently than other threads by the scheduler.
-     *
-     * @return the process scheduling priority
-     */
-    @Override
-    public int getPriority() {
-        return this.priority;
-    }
-
-    /**
-     * Gets the Virtual Memory Size (VSZ). Includes all memory that the process can access, including memory that is
-     * swapped out and memory that is from shared libraries.
-     *
-     * @return the virtual memory size in bytes
-     */
-    @Override
-    public long getVirtualSize() {
-        return this.virtualSize;
-    }
-
-    /**
-     * Returns the total amount of physical memory (RAM) currently mapped to the process's address space. This value
-     * represents the Resident Set Size (RSS) and includes both private memory and memory shared with other processes
-     * (such as shared libraries). This follows the reporting behavior of standard command-line programs like {@code ps}
-     * and {@code top}.
-     * <p>
-     * On Linux, returns the RSS value from {@code /proc/[pid]/stat}, which may be inaccurate because of a
-     * kernel-internal scalability optimization. If accurate values are required, read {@code /proc/[pid]/smaps} using
-     * {@link org.miaixz.bus.health.Builder#getKeyValueMapFromFile(String, String)}.
-     *
-     * @return the resident set size (RSS) in bytes
-     */
-    @Override
-    public long getResidentMemory() {
-        return this.residentSetSize;
-    }
-
-    /**
-     * Returns the private resident memory.
-     *
-     * @return the get private resident memory result
-     */
-    @Override
-    public long getPrivateResidentMemory() {
-        return this.residentSetSizePrivate;
-    }
-
-    /**
-     * Gets kernel/system (privileged) time used by the process.
-     *
-     * @return the kernel time in milliseconds
-     */
-    @Override
-    public long getKernelTime() {
-        return this.kernelTime;
-    }
-
-    /**
-     * Gets user time used by the process.
-     *
-     * @return the user time in milliseconds
-     */
-    @Override
-    public long getUserTime() {
-        return this.userTime;
-    }
-
-    /**
-     * Gets up time / elapsed time since the process started.
-     *
-     * @return the process uptime in milliseconds
-     */
-    @Override
-    public long getUpTime() {
-        return this.upTime;
-    }
-
-    /**
-     * Gets the process start time.
-     *
-     * @return the process start time in milliseconds
-     */
-    @Override
-    public long getStartTime() {
-        return this.startTime;
-    }
-
-    /**
-     * Gets the bytes read by the process. This includes all I/O activity generated by the process to include file,
-     * network, and device I/Os.
-     * <p>
-     * On Solaris, includes both bytes read and written.
-     *
-     * @return the number of bytes read from disk
-     */
-    @Override
-    public long getBytesRead() {
-        return this.bytesRead;
-    }
-
-    /**
-     * Gets the bytes written by the process. This includes all I/O activity generated by the process to include file,
-     * network, and device I/Os.
-     * <p>
-     * On Solaris, all IO bytes are included read bytes so this value is 0.
-     *
-     * @return the number of bytes written to disk
-     */
-    @Override
-    public long getBytesWritten() {
-        return this.bytesWritten;
-    }
-
-    /**
-     * Gets the number of minor (soft) faults the process has made which have not required loading a memory page from
-     * disk. Sometimes called reclaims.
-     * <p>
-     * On Windows, this includes the total of major and minor faults.
-     * <p>
-     * Not available on AIX.
-     *
-     * @return the number of minor page faults
-     */
-    @Override
-    public long getMinorFaults() {
-        return this.minorFaults;
-    }
-
-    /**
-     * Gets the number of major (hard) faults the process has made which have required loading a memory page from disk.
-     * <p>
-     * Windows does not distinguish major and minor faults at the process level, so this value returns 0 and major
-     * faults are included in {@link #getMinorFaults()}.
-     * <p>
-     * Not available on AIX.
-     *
-     * @return the number of major page faults
-     */
-    @Override
-    public long getMajorFaults() {
-        return this.majorFaults;
-    }
-
-    /**
-     * A snapshot of the context switches the process has done, equal to the sum of
-     * {@link #getVoluntaryContextSwitches()} and {@link #getInvoluntaryContextSwitches()} on platforms that provide the
-     * split.
-     * <p>
-     * On Windows, this may return a total from available counters while the split remains unavailable. On macOS for
-     * non-current processes, this may return the combined total from the kernel while the split remains unavailable.
-     * <p>
-     * Not available on AIX.
-     *
-     * @return the number of context switches
-     */
-    @Override
-    public long getContextSwitches() {
-        return this.contextSwitches;
-    }
-
-    /**
-     * The number of voluntary context switches the process has made. A voluntary context switch occurs when a process
-     * gives up the CPU before its time slice expires.
-     *
-     * @return the number of voluntary context switches
-     */
-    @Override
-    public long getVoluntaryContextSwitches() {
-        return this.voluntaryContextSwitches;
-    }
-
-    /**
-     * The number of involuntary context switches the process has made. An involuntary context switch occurs when the
-     * scheduler preempts the process.
-     *
-     * @return the number of involuntary context switches
-     */
-    @Override
-    public long getInvoluntaryContextSwitches() {
-        return this.involuntaryContextSwitches;
-    }
-
-    /**
-     * Gets the number of open file handles (or network connections) that belongs to the process.
-     * <p>
-     * On FreeBSD and Solaris, this value is only populated if information for a single process id is requested.
-     *
-     * @return the number of open file descriptors
-     */
-    @Override
-    public long getOpenFiles() {
-        try (Stream<Path> fd = Files.list(Paths.get("/proc/" + getProcessID() + "/fd"))) {
-            return fd.count();
-        } catch (IOException e) {
-            return 0L;
-        }
-    }
-
-    /**
-     * Gets the soft limit for open file handles (or network connections) of the given process.
-     * <p>
-     * Retrieving the soft limit for processes other than the calling process is only supported on Linux, FreeBsd and
-     * Solaris.
-     *
-     * @return the soft limit of open files for the current process
-     */
-    @Override
-    public long getSoftOpenFileLimit() {
-        if (getProcessID() == this.os.getProcessId()) {
-            final Resource.Rlimit rlimit = new Resource.Rlimit();
-            if (SolarisLibc.INSTANCE.getrlimit(SolarisLibc.RLIMIT_NOFILE, rlimit) == 0) {
-                return rlimit.rlim_cur;
-            }
-            return -1L;
-        } else {
-            return getProcessOpenFileLimit(Normal._1);
-        }
-    }
-
-    /**
-     * Gets the hard limit for open file handles (or network connections) that belong to the given process.
-     * <p>
-     * Retrieving the hard limit for processes other than the calling process is only supported on Linux, FreeBsd and
-     * Solaris.
-     *
-     * @return the hard limit of open files for the current process
-     */
-    @Override
-    public long getHardOpenFileLimit() {
-        if (getProcessID() == this.os.getProcessId()) {
-            final Resource.Rlimit rlimit = new Resource.Rlimit();
-            if (SolarisLibc.INSTANCE.getrlimit(SolarisLibc.RLIMIT_NOFILE, rlimit) == 0) {
-                return rlimit.rlim_max;
-            }
-            return -1L;
-        } else {
-            return getProcessOpenFileLimit(Normal._2);
-        }
-    }
-
-    /**
-     * Attempts to get the bitness (32 or 64) of the process.
-     *
-     * @return the process bitness (32 or 64)
-     */
-    @Override
-    public int getBitness() {
-        SolarisLibc.SolarisPsInfo info = psinfo.get();
-        if (info != null) {
-            if (info.pr_dmodel == Normal._1) {
-                return Normal._32;
-            }
-            if (info.pr_dmodel == Normal._2) {
-                return Normal._64;
-            }
-        }
-        return this.bitness.get();
-    }
-
-    /**
-     * Queries the bitness.
-     *
-     * @return the query bitness result
-     */
-    private int queryBitness() {
-        List<String> pflags = Executor.runNative("pflags " + getProcessID());
-        for (String line : pflags) {
-            if (line.contains("data model")) {
-                if (line.contains("LP32")) {
-                    return 32;
-                } else if (line.contains("LP64")) {
-                    return 64;
-                }
-            }
-        }
-        return 0;
-    }
-
-    /**
-     * Gets the process state.
-     *
-     * @return the state of the process
-     */
-    @Override
-    public OSProcess.State getState() {
-        return this.state;
     }
 
     /**
@@ -809,21 +278,376 @@ public class SolarisOSProcess extends AbstractOSProcess {
     }
 
     /**
-     * Converts Solaris processor IDs to a mask of all online processors.
+     * Makes a best effort attempt to get a list of the the command-line arguments of the process. Returns the same
+     * information as {@link #getCommandLine()} but parsed to a list. May require elevated permissions or same-user
+     * ownership.
      *
-     * @param processors the psrinfo lines
-     * @return the mask of CPU IDs representable by a long
+     * @return the list of arguments passed to the process
      */
-    private static long parsePsrinfo(List<String> processors) {
-        long mask = Normal._0;
-        for (String proc : processors) {
-            String[] split = Pattern.SPACES_PATTERN.split(proc.trim());
-            int cpu = Parsing.parseIntOrDefault(split[Normal._0], Normal.__1);
-            if (cpu >= Normal._0 && cpu < Long.SIZE) {
-                mask |= 1L << cpu;
+    @Override
+    public List<String> getArguments() {
+        return cmdEnv.get().getLeft();
+    }
+
+    /**
+     * Attempts to get the bitness (32 or 64) of the process.
+     *
+     * @return the process bitness (32 or 64)
+     */
+    @Override
+    public int getBitness() {
+        SolarisLibc.SolarisPsInfo info = psinfo.get();
+        if (info != null) {
+            if (info.pr_dmodel == Normal._1) {
+                return Normal._32;
+            }
+            if (info.pr_dmodel == Normal._2) {
+                return Normal._64;
             }
         }
-        return mask;
+        return this.bitness.get();
+    }
+
+    /**
+     * Gets the bytes read by the process. This includes all I/O activity generated by the process to include file,
+     * network, and device I/Os.
+     * <p>
+     * On Solaris, includes both bytes read and written.
+     *
+     * @return the number of bytes read from disk
+     */
+    @Override
+    public long getBytesRead() {
+        return this.bytesRead;
+    }
+
+    /**
+     * Gets the bytes written by the process. This includes all I/O activity generated by the process to include file,
+     * network, and device I/Os.
+     * <p>
+     * On Solaris, all IO bytes are included read bytes so this value is 0.
+     *
+     * @return the number of bytes written to disk
+     */
+    @Override
+    public long getBytesWritten() {
+        return this.bytesWritten;
+    }
+
+    /**
+     * Gets the process command line used to start the process, including arguments if available to be determined. This
+     * method generally returns the same information as {@link #getArguments()} in a more user-readable format, and is
+     * more robust to non-elevated access.
+     * <p>
+     * The format of this string is platform-dependent, may be truncated, and may require the end user to parse the
+     * result. Users should generally prefer {@link #getArguments()} which already parses the results, and use this
+     * method as a backup.
+     * </p>
+     * <p>
+     * On AIX and Solaris, the string may be truncated to 80 characters if there was insufficient permission to read the
+     * process memory.
+     * </p>
+     * <p>
+     * On Windows, attempts to retrieve the value from process memory, which requires that the process be owned by the
+     * same user as the executing process, or elevated permissions, and additionally requires the target process to have
+     * the same bitness (e.g., this will fail on a 32-bit process if queried by 64-bit and vice versa). If reading
+     * process memory fails, by default, performs a single WMI query for this process, with some latency. If this method
+     * will be frequently called for multiple processes, see the configuration file to enable a batch query mode
+     * leveraging {@link org.miaixz.bus.health.windows.driver.wmi.Win32ProcessCached#getCommandLine} to improve
+     * performance, or setting that parameter via {@link org.miaixz.bus.health.Builder#set(String, Object)} before
+     * instantiating any {@link org.miaixz.bus.health.builtin.software.OSProcess} object.
+     * </p>
+     *
+     * @return the command line used to start the process
+     */
+    @Override
+    public String getCommandLine() {
+        return this.commandLine.get();
+    }
+
+    /**
+     * A snapshot of the context switches the process has done, equal to the sum of
+     * {@link #getVoluntaryContextSwitches()} and {@link #getInvoluntaryContextSwitches()} on platforms that provide the
+     * split.
+     * <p>
+     * On Windows, this may return a total from available counters while the split remains unavailable. On macOS for
+     * non-current processes, this may return the combined total from the kernel while the split remains unavailable.
+     * <p>
+     * Not available on AIX.
+     *
+     * @return the number of context switches
+     */
+    @Override
+    public long getContextSwitches() {
+        return this.contextSwitches;
+    }
+
+    /**
+     * Makes a best effort attempt to obtain the current working directory for the process.
+     *
+     * @return the current working directory of the process
+     */
+    @Override
+    public String getCurrentWorkingDirectory() {
+        return readWorkingDirectoryLink("/proc/" + getProcessID() + "/path/cwd");
+    }
+
+    /**
+     * Makes a best effort attempt to obtain the environment variables of the process. May require elevated permissions
+     * or same-user ownership.
+     *
+     * @return a map of environment variables for the process
+     */
+    @Override
+    public Map<String, String> getEnvironmentVariables() {
+        return cmdEnv.get().getRight();
+    }
+
+    /**
+     * Gets the group under which the process is executing.
+     * <p>
+     * On Windows systems, populating this value for processes other than the current user requires administrative
+     * privileges (and still may fail for some system processes) and can incur significant latency. When successful,
+     * returns a the default primary group with access to this process, corresponding to the SID in
+     * {@link #getGroupID()}.
+     *
+     * @return the group name that owns the process
+     */
+    @Override
+    public String getGroup() {
+        return this.group;
+    }
+
+    /**
+     * Gets the group id under which the process is executing.
+     * <p>
+     * On Windows systems, populating this value for processes other than the current user requires administrative
+     * privileges (and still may fail for some system processes) and can incur significant latency. When successful,
+     * returns the default primary group SID with access to this process, corresponding to the name in
+     * {@link #getGroup()}.
+     *
+     * @return the group ID of the process owner
+     */
+    @Override
+    public String getGroupID() {
+        return this.groupID;
+    }
+
+    /**
+     * Gets the hard limit for open file handles (or network connections) that belong to the given process.
+     * <p>
+     * Retrieving the hard limit for processes other than the calling process is only supported on Linux, FreeBsd and
+     * Solaris.
+     *
+     * @return the hard limit of open files for the current process
+     */
+    @Override
+    public long getHardOpenFileLimit() {
+        if (getProcessID() == this.os.getProcessId()) {
+            final Resource.Rlimit rlimit = new Resource.Rlimit();
+            if (SolarisLibc.INSTANCE.getrlimit(SolarisLibc.RLIMIT_NOFILE, rlimit) == 0) {
+                return rlimit.rlim_max;
+            }
+            return -1L;
+        } else {
+            return getProcessOpenFileLimit(Normal._2);
+        }
+    }
+
+    /**
+     * The number of involuntary context switches the process has made. An involuntary context switch occurs when the
+     * scheduler preempts the process.
+     *
+     * @return the number of involuntary context switches
+     */
+    @Override
+    public long getInvoluntaryContextSwitches() {
+        return this.involuntaryContextSwitches;
+    }
+
+    /**
+     * Gets kernel/system (privileged) time used by the process.
+     *
+     * @return the kernel time in milliseconds
+     */
+    @Override
+    public long getKernelTime() {
+        return this.kernelTime;
+    }
+
+    /**
+     * Gets the number of major (hard) faults the process has made which have required loading a memory page from disk.
+     * <p>
+     * Windows does not distinguish major and minor faults at the process level, so this value returns 0 and major
+     * faults are included in {@link #getMinorFaults()}.
+     * <p>
+     * Not available on AIX.
+     *
+     * @return the number of major page faults
+     */
+    @Override
+    public long getMajorFaults() {
+        return this.majorFaults;
+    }
+
+    /**
+     * Gets the number of minor (soft) faults the process has made which have not required loading a memory page from
+     * disk. Sometimes called reclaims.
+     * <p>
+     * On Windows, this includes the total of major and minor faults.
+     * <p>
+     * Not available on AIX.
+     *
+     * @return the number of minor page faults
+     */
+    @Override
+    public long getMinorFaults() {
+        return this.minorFaults;
+    }
+
+    /**
+     * Gets the name of the process, often the executable program.
+     *
+     * @return the process name
+     */
+    @Override
+    public String getName() {
+        return this.name;
+    }
+
+    /**
+     * Gets the number of open file handles (or network connections) that belongs to the process.
+     * <p>
+     * On FreeBSD and Solaris, this value is only populated if information for a single process id is requested.
+     *
+     * @return the number of open file descriptors
+     */
+    @Override
+    public long getOpenFiles() {
+        try (Stream<Path> fd = Files.list(Paths.get("/proc/" + getProcessID() + "/fd"))) {
+            return fd.count();
+        } catch (IOException e) {
+            return 0L;
+        }
+    }
+
+    /**
+     * Gets the process ID of this process's parent.
+     *
+     * @return the parent process ID
+     */
+    @Override
+    public int getParentProcessID() {
+        return this.parentProcessID;
+    }
+
+    /**
+     * Gets the full filesystem path of the executing process.
+     *
+     * @return the full path of the process executable
+     */
+    @Override
+    public String getPath() {
+        return this.path;
+    }
+
+    /**
+     * Gets the priority of this process.
+     * <p>
+     * For Linux and Unix, priority is a value in the range -20 to 19 (20 on some systems). The default priority is 0;
+     * lower priorities cause more favorable scheduling.
+     * <p>
+     * For Windows, priority values can range from 0 (lowest priority) to 31 (highest priority).
+     * <p>
+     * macOS has 128 priority levels, ranging from 0 (lowest priority) to 127 (highest priority). They are divided into
+     * several major bands: 0 through 51 are the normal levels; the default priority is 31. 52 through 79 are the
+     * highest priority regular threads; 80 through 95 are for kernel mode threads; and 96 through 127 correspond to
+     * real-time threads, which are treated differently than other threads by the scheduler.
+     *
+     * @return the process scheduling priority
+     */
+    @Override
+    public int getPriority() {
+        return this.priority;
+    }
+
+    /**
+     * Returns the private resident memory.
+     *
+     * @return the get private resident memory result
+     */
+    @Override
+    public long getPrivateResidentMemory() {
+        return this.residentSetSizePrivate;
+    }
+
+    /**
+     * Returns the total amount of physical memory (RAM) currently mapped to the process's address space. This value
+     * represents the Resident Set Size (RSS) and includes both private memory and memory shared with other processes
+     * (such as shared libraries). This follows the reporting behavior of standard command-line programs like {@code ps}
+     * and {@code top}.
+     * <p>
+     * On Linux, returns the RSS value from {@code /proc/[pid]/stat}, which may be inaccurate because of a
+     * kernel-internal scalability optimization. If accurate values are required, read {@code /proc/[pid]/smaps} using
+     * {@link org.miaixz.bus.health.Builder#getKeyValueMapFromFile(String, String)}.
+     *
+     * @return the resident set size (RSS) in bytes
+     */
+    @Override
+    public long getResidentMemory() {
+        return this.residentSetSize;
+    }
+
+    /**
+     * Gets the soft limit for open file handles (or network connections) of the given process.
+     * <p>
+     * Retrieving the soft limit for processes other than the calling process is only supported on Linux, FreeBsd and
+     * Solaris.
+     *
+     * @return the soft limit of open files for the current process
+     */
+    @Override
+    public long getSoftOpenFileLimit() {
+        if (getProcessID() == this.os.getProcessId()) {
+            final Resource.Rlimit rlimit = new Resource.Rlimit();
+            if (SolarisLibc.INSTANCE.getrlimit(SolarisLibc.RLIMIT_NOFILE, rlimit) == 0) {
+                return rlimit.rlim_cur;
+            }
+            return -1L;
+        } else {
+            return getProcessOpenFileLimit(Normal._1);
+        }
+    }
+
+    /**
+     * Gets the process start time.
+     *
+     * @return the process start time in milliseconds
+     */
+    @Override
+    public long getStartTime() {
+        return this.startTime;
+    }
+
+    /**
+     * Gets the process state.
+     *
+     * @return the state of the process
+     */
+    @Override
+    public OSProcess.State getState() {
+        return this.state;
+    }
+
+    /**
+     * Gets the number of threads being executed by this process. More information is available using
+     * {@link #getThreadDetails()}.
+     *
+     * @return the number of threads in the process
+     */
+    @Override
+    public int getThreadCount() {
+        return this.threadCount;
     }
 
     /**
@@ -845,6 +669,68 @@ public class SolarisOSProcess extends AbstractOSProcess {
         return Arrays.stream(numericFiles).parallel().map(
                 lwpidFile -> new SolarisOSThread(getProcessID(), Parsing.parseIntOrDefault(lwpidFile.getName(), 0)))
                 .filter(OSThread.ThreadFiltering.VALID_THREAD).collect(Collectors.toList());
+    }
+
+    /**
+     * Gets up time / elapsed time since the process started.
+     *
+     * @return the process uptime in milliseconds
+     */
+    @Override
+    public long getUpTime() {
+        return this.upTime;
+    }
+
+    /**
+     * Gets the user name of the process owner.
+     *
+     * @return the user name who owns the process
+     */
+    @Override
+    public String getUser() {
+        return this.user;
+    }
+
+    /**
+     * Gets the user id of the process owner.
+     *
+     * @return the user ID of the process owner
+     */
+    @Override
+    public String getUserID() {
+        return this.userID;
+    }
+
+    /**
+     * Gets user time used by the process.
+     *
+     * @return the user time in milliseconds
+     */
+    @Override
+    public long getUserTime() {
+        return this.userTime;
+    }
+
+    /**
+     * Gets the Virtual Memory Size (VSZ). Includes all memory that the process can access, including memory that is
+     * swapped out and memory that is from shared libraries.
+     *
+     * @return the virtual memory size in bytes
+     */
+    @Override
+    public long getVirtualSize() {
+        return this.virtualSize;
+    }
+
+    /**
+     * The number of voluntary context switches the process has made. A voluntary context switch occurs when a process
+     * gives up the CPU before its time slice expires.
+     *
+     * @return the number of voluntary context switches
+     */
+    @Override
+    public long getVoluntaryContextSwitches() {
+        return this.voluntaryContextSwitches;
     }
 
     /**
@@ -899,6 +785,43 @@ public class SolarisOSProcess extends AbstractOSProcess {
     }
 
     /**
+     * Returns Enum STATE for the state value obtained from status string of thread/process.
+     *
+     * @param stateValue state value from the status string
+     * @return The state
+     */
+    static OSProcess.State getStateFromOutput(char stateValue) {
+        OSProcess.State state;
+        switch (stateValue) {
+            case 'O':
+                state = OSProcess.State.RUNNING;
+                break;
+
+            case 'S':
+                state = OSProcess.State.SLEEPING;
+                break;
+
+            case 'R':
+            case 'W':
+                state = OSProcess.State.WAITING;
+                break;
+
+            case 'Z':
+                state = OSProcess.State.ZOMBIE;
+                break;
+
+            case 'T':
+                state = OSProcess.State.STOPPED;
+                break;
+
+            default:
+                state = OSProcess.State.OTHER;
+                break;
+        }
+        return state;
+    }
+
+    /**
      * Returns the process open file limit.
      *
      * @param index the index
@@ -925,9 +848,86 @@ public class SolarisOSProcess extends AbstractOSProcess {
     }
 
     /**
-     * Shared recent plimit output for both process descriptor ceilings.
+     * Converts Solaris processor IDs to a mask of all online processors.
+     *
+     * @param processors the psrinfo lines
+     * @return the mask of CPU IDs representable by a long
      */
-    private final SupplierX<List<String>> plimit = Memoizer
-            .memoize(() -> Executor.runNative("plimit " + getProcessID()), Memoizer.defaultExpiration());
+    private static long parsePsrinfo(List<String> processors) {
+        long mask = Normal._0;
+        for (String proc : processors) {
+            String[] split = Pattern.SPACES_PATTERN.split(proc.trim());
+            int cpu = Parsing.parseIntOrDefault(split[Normal._0], Normal.__1);
+            if (cpu >= Normal._0 && cpu < Long.SIZE) {
+                mask |= 1L << cpu;
+            }
+        }
+        return mask;
+    }
+
+    /**
+     * Queries the bitness.
+     *
+     * @return the query bitness result
+     */
+    private int queryBitness() {
+        List<String> pflags = Executor.runNative("pflags " + getProcessID());
+        for (String line : pflags) {
+            if (line.contains("data model")) {
+                if (line.contains("LP32")) {
+                    return 32;
+                } else if (line.contains("LP64")) {
+                    return 64;
+                }
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * Queries the command line.
+     *
+     * @return the query command line result
+     */
+    private String queryCommandLine() {
+        String cl = String.join(Symbol.SPACE, getArguments());
+        return cl.isEmpty() ? this.commandLineBackup : cl;
+    }
+
+    /**
+     * Queries the commandline environment.
+     *
+     * @return the query commandline environment result
+     */
+    private Pair<List<String>, Map<String, String>> queryCommandlineEnvironment() {
+        int pid = getProcessID();
+        SolarisLibc.SolarisPsInfo before = PsInfo.queryPsInfo(pid);
+        Pair<List<String>, Map<String, String>> result = PsInfo.queryArgsEnv(pid, before);
+        SolarisLibc.SolarisPsInfo after = PsInfo.queryPsInfo(pid);
+        if (after != null && (before == null || before.pr_argc != after.pr_argc
+                || !Objects.equals(before.pr_argv, after.pr_argv) || !Objects.equals(before.pr_envp, after.pr_envp)
+                || before.pr_dmodel != after.pr_dmodel || !Arrays.equals(before.pr_psargs, after.pr_psargs))) {
+            return PsInfo.queryArgsEnv(pid, after);
+        }
+        return result;
+    }
+
+    /**
+     * Queries the pr usage.
+     *
+     * @return the query pr usage result
+     */
+    private SolarisLibc.SolarisPrUsage queryPrUsage() {
+        return PsInfo.queryPrUsage(this.getProcessID());
+    }
+
+    /**
+     * Queries the ps info.
+     *
+     * @return the query ps info result
+     */
+    private SolarisLibc.SolarisPsInfo queryPsInfo() {
+        return PsInfo.queryPsInfo(this.getProcessID());
+    }
 
 }

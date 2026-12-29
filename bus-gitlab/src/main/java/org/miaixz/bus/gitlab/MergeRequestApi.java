@@ -52,878 +52,6 @@ public class MergeRequestApi extends AbstractApi {
     }
 
     /**
-     * Get all merge requests matching the filter.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /merge_requests</code>
-     * </pre>
-     *
-     * @param filter a MergeRequestFilter instance with the filter settings
-     * @return all merge requests for the specified project matching the filter
-     * @throws RelevantException if any exception occursput
-     */
-    public List<MergeRequest> getMergeRequests(MergeRequestFilter filter) throws RelevantException {
-        return (getMergeRequests(filter, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get all merge requests matching the filter.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /merge_requests</code>
-     * </pre>
-     *
-     * @param filter  a MergeRequestFilter instance with the filter settings
-     * @param page    the page to get
-     * @param perPage the number of MergeRequest instances per page
-     * @return all merge requests for the specified project matching the filter
-     * @throws RelevantException if any exception occurs
-     */
-    public List<MergeRequest> getMergeRequests(MergeRequestFilter filter, int page, int perPage)
-            throws RelevantException {
-
-        MultivaluedMap<String, String> queryParams = (filter != null
-                ? new GitLabApiForm(filter.getQueryParams(page, perPage)).asMap()
-                : getPageQueryParams(page, perPage));
-        Response response;
-        if (filter != null && (filter.getProjectId() != null && filter.getProjectId().intValue() > 0)
-                || (filter.getIids() != null && filter.getIids().size() > 0)) {
-
-            if (filter.getProjectId() == null || filter.getProjectId().intValue() == 0) {
-                throw new RuntimeException("project ID cannot be null or 0");
-            }
-
-            response = get(Response.Status.OK, queryParams, "projects", filter.getProjectId(), "merge_requests");
-        } else {
-            response = get(Response.Status.OK, queryParams, "merge_requests");
-        }
-
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Get all merge requests matching the filter.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /merge_requests</code>
-     * </pre>
-     *
-     * @param filter       a MergeRequestFilter instance with the filter settings
-     * @param itemsPerPage the number of MergeRequest instances that will be fetched per page
-     * @return all merge requests for the specified project/group matching the filter
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<MergeRequest> getMergeRequests(MergeRequestFilter filter, int itemsPerPage) throws RelevantException {
-
-        MultivaluedMap<String, String> queryParams = (filter != null
-                ? new GitLabApiForm(filter.getQueryParams()).asMap()
-                : null);
-        if (filter != null && ((filter.getProjectId() != null && filter.getProjectId().intValue() > 0)
-                || (filter.getIids() != null && filter.getIids().size() > 0))) {
-
-            if (filter.getProjectId() == null || filter.getProjectId().intValue() == 0) {
-                throw new RuntimeException("project ID cannot be null or 0");
-            }
-
-            return (new Pager<MergeRequest>(this, MergeRequest.class, itemsPerPage, queryParams, "projects",
-                    filter.getProjectId(), "merge_requests"));
-        } else if (filter != null && filter.getGroupId() != null && filter.getGroupId().intValue() > 0) {
-            return (new Pager<MergeRequest>(this, MergeRequest.class, itemsPerPage, queryParams, "groups",
-                    filter.getGroupId(), "merge_requests"));
-        } else {
-            return (new Pager<MergeRequest>(this, MergeRequest.class, itemsPerPage, queryParams, "merge_requests"));
-        }
-    }
-
-    /**
-     * Get all merge requests matching the filter as a Stream.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /merge_requests</code>
-     * </pre>
-     *
-     * @param filter a MergeRequestFilter instance with the filter settings
-     * @return a Stream containing all the merge requests for the specified project matching the filter
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<MergeRequest> getMergeRequestsStream(MergeRequestFilter filter) throws RelevantException {
-        return (getMergeRequests(filter, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get all merge requests for the specified project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @return all merge requests for the specified project
-     * @throws RelevantException if any exception occurs
-     */
-    public List<MergeRequest> getMergeRequests(Object projectIdOrPath) throws RelevantException {
-        return (getMergeRequests(projectIdOrPath, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get all merge requests for the specified project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param page            the page to get
-     * @param perPage         the number of MergeRequest instances per page
-     * @return all merge requests for the specified project
-     * @throws RelevantException if any exception occurs
-     */
-    public List<MergeRequest> getMergeRequests(Object projectIdOrPath, int page, int perPage) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                getPageQueryParams(page, perPage),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "merge_requests");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Get all merge requests for the specified project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param itemsPerPage    the number of MergeRequest instances that will be fetched per page
-     * @return all merge requests for the specified project
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<MergeRequest> getMergeRequests(Object projectIdOrPath, int itemsPerPage) throws RelevantException {
-        return (new Pager<MergeRequest>(this, MergeRequest.class, itemsPerPage, null, "projects",
-                getProjectIdOrPath(projectIdOrPath), "merge_requests"));
-    }
-
-    /**
-     * Get all merge requests for the specified project as a Stream
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @return a Stream with all merge requests for the specified project
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<MergeRequest> getMergeRequestsStream(Object projectIdOrPath) throws RelevantException {
-        return (getMergeRequests(projectIdOrPath, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get all merge requests with a specific state for the specified project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests?state=:state</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param state           the state parameter can be used to get only merge requests with a given state (opened,
-     *                        closed, or merged) or all of them (all).
-     * @return all merge requests for the specified project
-     * @throws RelevantException if any exception occurs
-     */
-    public List<MergeRequest> getMergeRequests(Object projectIdOrPath, MergeRequestState state)
-            throws RelevantException {
-        return (getMergeRequests(projectIdOrPath, state, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get all merge requests for the specified project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param state           the state parameter can be used to get only merge requests with a given state (opened,
-     *                        closed, or merged) or all of them (all).
-     * @param page            the page to get
-     * @param perPage         the number of MergeRequest instances per page
-     * @return all merge requests for the specified project
-     * @throws RelevantException if any exception occurs
-     */
-    public List<MergeRequest> getMergeRequests(Object projectIdOrPath, MergeRequestState state, int page, int perPage)
-            throws RelevantException {
-        Form formData = new GitLabApiForm().withParam("state", state).withParam(PAGE_PARAM, page)
-                .withParam(PER_PAGE_PARAM, perPage);
-        Response response = get(
-                Response.Status.OK,
-                formData.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "merge_requests");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Get all merge requests for the specified project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param state           the state parameter can be used to get only merge requests with a given state (opened,
-     *                        closed, or merged) or all of them (all).
-     * @param itemsPerPage    the number of MergeRequest instances that will be fetched per page
-     * @return all merge requests for the specified project
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<MergeRequest> getMergeRequests(Object projectIdOrPath, MergeRequestState state, int itemsPerPage)
-            throws RelevantException {
-        Form formData = new GitLabApiForm().withParam("state", state);
-        return (new Pager<MergeRequest>(this, MergeRequest.class, itemsPerPage, formData.asMap(), "projects",
-                getProjectIdOrPath(projectIdOrPath), "merge_requests"));
-    }
-
-    /**
-     * Get all merge requests with a specific state for the specified project as a Stream.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests?state=:state</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param state           the state parameter can be used to get only merge requests with a given state (opened,
-     *                        closed, or merged) or all of them (all).
-     * @return a Stream with all the merge requests for the specified project
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<MergeRequest> getMergeRequestsStream(Object projectIdOrPath, MergeRequestState state)
-            throws RelevantException {
-        return (getMergeRequests(projectIdOrPath, state, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get information about a single merge request.
-     *
-     * <p>
-     * NOTE: GitLab API V4 uses IID (internal ID), V3 uses ID to identify the merge request.
-     * </p>
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the internal ID of the merge request
-     * @return the specified MergeRequest instance
-     * @throws RelevantException if any exception occurs
-     */
-    public MergeRequest getMergeRequest(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
-        return getMergeRequest(projectIdOrPath, mergeRequestIid, null, null, null);
-    }
-
-    /**
-     * Get information about a single merge request.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid</code>
-     * </pre>
-     *
-     * @param projectIdOrPath            the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid            the internal ID of the merge request
-     * @param renderHtml                 if true response includes rendered HTML for title and description, can be null
-     * @param includeDivergedCommitCount if true response includes the commits behind the target branch, can be null
-     * @param includeRebaseInProgress    if true response includes whether a rebase operation is in progress, can be
-     *                                   null
-     * @return a MergeRequest instance as specified by the parameters
-     * @throws RelevantException if any exception occurs
-     */
-    public MergeRequest getMergeRequest(
-            Object projectIdOrPath,
-            Long mergeRequestIid,
-            Boolean renderHtml,
-            Boolean includeDivergedCommitCount,
-            Boolean includeRebaseInProgress) throws RelevantException {
-
-        GitLabApiForm queryParams = new GitLabApiForm().withParam("render_html", renderHtml)
-                .withParam("include_diverged_commits_count", includeDivergedCommitCount)
-                .withParam("include_rebase_in_progress", includeRebaseInProgress);
-
-        Response response = get(
-                Response.Status.OK,
-                queryParams.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "merge_requests",
-                mergeRequestIid);
-        return (response.readEntity(MergeRequest.class));
-    }
-
-    /**
-     * Get information about a single merge request as an Optional instance.
-     *
-     * <p>
-     * NOTE: GitLab API V4 uses IID (internal ID), V3 uses ID to identify the merge request.
-     * </p>
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the internal ID of the merge request
-     * @return the specified MergeRequest as an Optional instance instance
-     */
-    public Optional<MergeRequest> getOptionalMergeRequest(Object projectIdOrPath, Long mergeRequestIid) {
-        return getOptionalMergeRequest(projectIdOrPath, mergeRequestIid, null, null, null);
-    }
-
-    /**
-     * Get information about a single merge request as an Optional instance.
-     *
-     * <p>
-     * NOTE: GitLab API V4 uses IID (internal ID), V3 uses ID to identify the merge request.
-     * </p>
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath            the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid            the internal ID of the merge request
-     * @param renderHtml                 if true response includes rendered HTML for title and description, can be null
-     * @param includeDivergedCommitCount if true response includes the commits behind the target branch, can be null
-     * @param includeRebaseInProgress    if true response includes whether a rebase operation is in progress, can be
-     *                                   null
-     * @return the specified MergeRequest as an Optional instance instance
-     */
-    public Optional<MergeRequest> getOptionalMergeRequest(
-            Object projectIdOrPath,
-            Long mergeRequestIid,
-            Boolean renderHtml,
-            Boolean includeDivergedCommitCount,
-            Boolean includeRebaseInProgress) {
-        try {
-            return (Optional.ofNullable(
-                    getMergeRequest(
-                            projectIdOrPath,
-                            mergeRequestIid,
-                            renderHtml,
-                            includeDivergedCommitCount,
-                            includeRebaseInProgress)));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
-        }
-    }
-
-    /**
-     * Get a list of merge request commits.
-     *
-     * <p>
-     * NOTE: GitLab API V4 uses IID (internal ID), V3 uses ID to identify the merge request.
-     * </p>
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/commits</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the internal ID of the merge request
-     * @return a list containing the commits for the specified merge request
-     * @throws RelevantException RelevantException if any exception occurs during execution
-     */
-    public List<Commit> getCommits(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
-        return (getCommits(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a list of merge request commits.
-     *
-     * <p>
-     * NOTE: GitLab API V4 uses IID (internal ID), V3 uses ID to identify the merge request.
-     * </p>
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/commits</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the internal ID of the merge request
-     * @param page            the page to get
-     * @param perPage         the number of commits per page
-     * @return a list containing the commits for the specified merge request
-     * @throws RelevantException RelevantException if any exception occurs during execution
-     */
-    public List<Commit> getCommits(Object projectIdOrPath, Long mergeRequestIid, int page, int perPage)
-            throws RelevantException {
-        Form formData = new GitLabApiForm().withParam("owned", true).withParam(PAGE_PARAM, page)
-                .withParam(PER_PAGE_PARAM, perPage);
-        Response response = get(
-                Response.Status.OK,
-                formData.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "merge_requests",
-                mergeRequestIid,
-                "commits");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Get a Pager of merge request commits.
-     *
-     * <p>
-     * NOTE: GitLab API V4 uses IID (internal ID), V3 uses ID to identify the merge request.
-     * </p>
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/commits</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the internal ID of the merge request
-     * @param itemsPerPage    the number of Commit instances that will be fetched per page
-     * @return a Pager containing the commits for the specified merge request
-     * @throws RelevantException RelevantException if any exception occurs during execution
-     */
-    public Pager<Commit> getCommits(Object projectIdOrPath, Long mergeRequestIid, int itemsPerPage)
-            throws RelevantException {
-        return (new Pager<Commit>(this, Commit.class, itemsPerPage, null, "projects",
-                getProjectIdOrPath(projectIdOrPath), "merge_requests", mergeRequestIid, "commits"));
-    }
-
-    /**
-     * Get a Stream of merge request commits.
-     *
-     * <p>
-     * NOTE: GitLab API V4 uses IID (internal ID), V3 uses ID to identify the merge request.
-     * </p>
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/commits</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the internal ID of the merge request
-     * @return a Stream containing the commits for the specified merge request
-     * @throws RelevantException RelevantException if any exception occurs during execution
-     */
-    public Stream<Commit> getCommitsStream(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
-        return (getCommits(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a list of merge request diff versions.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/versions</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the internal ID of the merge request
-     * @return a List of merge request diff versions for the specified merge request
-     * @throws RelevantException if any exception occurs
-     */
-    public List<MergeRequestVersion> getDiffVersions(Object projectIdOrPath, Long mergeRequestIid)
-            throws RelevantException {
-        return (getDiffVersions(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a Pager of merge request diff versions.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/versions</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the internal ID of the merge request
-     * @param itemsPerPage    the number of MergeRequest instances that will be fetched per page
-     * @return a Pager of merge request diff versions for the specified merge request
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<MergeRequestVersion> getDiffVersions(Object projectIdOrPath, Long mergeRequestIid, int itemsPerPage)
-            throws RelevantException {
-        return (new Pager<MergeRequestVersion>(this, MergeRequestVersion.class, itemsPerPage, null, "projects",
-                getProjectIdOrPath(projectIdOrPath), "merge_requests", mergeRequestIid, "versions"));
-    }
-
-    /**
-     * Get a Stream of merge request diff versions.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/versions</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the internal ID of the merge request
-     * @return a Stream of merge request diff versions for the specified merge request
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<MergeRequestVersion> getDiffVersionsStream(Object projectIdOrPath, Long mergeRequestIid)
-            throws RelevantException {
-        return (getDiffVersions(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a single merge request diff version.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/versions/:version_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the internal ID of the merge request
-     * @param versionId       the ID of the merge request diff version
-     * @return a MergeRequestVersion instance for the specified MR diff version
-     * @throws RelevantException if any exception occurs
-     */
-    public MergeRequestDiff getDiffVersion(Object projectIdOrPath, Long mergeRequestIid, Long versionId)
-            throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "merge_requests",
-                mergeRequestIid,
-                "versions",
-                versionId);
-        return (response.readEntity(MergeRequestDiff.class));
-    }
-
-    /**
-     * Get a single merge request diff version as an Optional instance.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/versions/:version_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the internal ID of the merge request
-     * @param versionId       the ID of the merge request diff version
-     * @return the specified MergeRequestVersion as an Optional instance instance
-     */
-    public Optional<MergeRequestDiff> getOptionalDiffVersion(
-            Object projectIdOrPath,
-            Long mergeRequestIid,
-            Long versionId) {
-        try {
-            return (Optional.ofNullable(getDiffVersion(projectIdOrPath, mergeRequestIid, versionId)));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
-        }
-    }
-
-    /**
-     * Get a list of merge request diffs.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/diffs</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the internal ID of the merge request
-     * @return a List of merge request diffs for the specified merge request
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Diff> getDiffs(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
-        return (getDiffs(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a Pager of merge request diffs.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/diffs</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the internal ID of the merge request
-     * @param itemsPerPage    the number of Diff instances that will be fetched per page
-     * @return a Pager of merge request diffs for the specified merge request
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<Diff> getDiffs(Object projectIdOrPath, Long mergeRequestIid, int itemsPerPage)
-            throws RelevantException {
-        return (new Pager<>(this, Diff.class, itemsPerPage, null, "projects", getProjectIdOrPath(projectIdOrPath),
-                "merge_requests", mergeRequestIid, "diffs"));
-    }
-
-    /**
-     * Get a Stream of merge request diffs.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/diffs</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the internal ID of the merge request
-     * @return a Stream of merge request diffs for the specified merge request
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Diff> getDiffsStream(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
-        return (getDiffs(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Creates a merge request.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/merge_requests</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param params          a MergeRequestParams instance holding the info to create the merge request
-     * @return the created MergeRequest instance
-     * @throws RelevantException if any exception occurs
-     */
-    public MergeRequest createMergeRequest(Object projectIdOrPath, MergeRequestParams params) throws RelevantException {
-        GitLabApiForm form = new GitLabApiForm(params.getForm(true));
-        Response response = post(
-                Response.Status.CREATED,
-                form,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "merge_requests");
-        return (response.readEntity(MergeRequest.class));
-    }
-
-    /**
-     * Creates a merge request.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/merge_requests</code>
-     * </pre>
-     *
-     * @param projectIdOrPath    the project in the form of an Long(ID), String(path), or Project instance
-     * @param sourceBranch       the source branch, required
-     * @param targetBranch       the target branch, required
-     * @param title              the title for the merge request, required
-     * @param description        the description of the merge request
-     * @param assigneeId         the Assignee user ID, optional
-     * @param targetProjectId    the ID of a target project, optional
-     * @param labels             labels for MR, optional
-     * @param milestoneId        the ID of a milestone, optional
-     * @param removeSourceBranch Flag indicating if a merge request should remove the source branch when merging,
-     *                           optional
-     * @param squash             Squash commits into a single commit when merging, optional
-     * @return the created MergeRequest instance
-     * @throws RelevantException if any exception occurs
-     */
-    public MergeRequest createMergeRequest(
-            Object projectIdOrPath,
-            String sourceBranch,
-            String targetBranch,
-            String title,
-            String description,
-            Long assigneeId,
-            Long targetProjectId,
-            String[] labels,
-            Long milestoneId,
-            Boolean removeSourceBranch,
-            Boolean squash) throws RelevantException {
-
-        MergeRequestParams params = new MergeRequestParams().withSourceBranch(sourceBranch)
-                .withTargetBranch(targetBranch).withTitle(title).withDescription(description).withAssigneeId(assigneeId)
-                .withTargetProjectId(targetProjectId).withLabels(labels).withMilestoneId(milestoneId)
-                .withRemoveSourceBranch(removeSourceBranch).withSquash(squash);
-
-        return (createMergeRequest(projectIdOrPath, params));
-    }
-
-    /**
-     * Creates a merge request.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/merge_requests</code>
-     * </pre>
-     *
-     * @param projectIdOrPath    the project in the form of an Long(ID), String(path), or Project instance
-     * @param sourceBranch       the source branch, required
-     * @param targetBranch       the target branch, required
-     * @param title              the title for the merge request, required
-     * @param description        the description of the merge request
-     * @param assigneeId         the Assignee user ID, optional
-     * @param targetProjectId    the ID of a target project, optional
-     * @param labels             labels for MR, optional
-     * @param milestoneId        the ID of a milestone, optional
-     * @param removeSourceBranch Flag indicating if a merge request should remove the source branch when merging,
-     *                           optional
-     * @return the created MergeRequest instance
-     * @throws RelevantException if any exception occurs
-     */
-    public MergeRequest createMergeRequest(
-            Object projectIdOrPath,
-            String sourceBranch,
-            String targetBranch,
-            String title,
-            String description,
-            Long assigneeId,
-            Long targetProjectId,
-            String[] labels,
-            Long milestoneId,
-            Boolean removeSourceBranch) throws RelevantException {
-
-        MergeRequestParams params = new MergeRequestParams().withSourceBranch(sourceBranch)
-                .withTargetBranch(targetBranch).withTitle(title).withDescription(description).withAssigneeId(assigneeId)
-                .withTargetProjectId(targetProjectId).withLabels(labels).withMilestoneId(milestoneId)
-                .withRemoveSourceBranch(removeSourceBranch);
-
-        return (createMergeRequest(projectIdOrPath, params));
-    }
-
-    /**
-     * Creates a merge request and optionally assigns a reviewer to it.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/merge_requests</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param sourceBranch    the source branch, required
-     * @param targetBranch    the target branch, required
-     * @param title           the title for the merge request, required
-     * @param description     the description of the merge request
-     * @param assigneeId      the Assignee user ID, optional
-     * @return the created MergeRequest instance
-     * @throws RelevantException if any exception occurs
-     */
-    public MergeRequest createMergeRequest(
-            Object projectIdOrPath,
-            String sourceBranch,
-            String targetBranch,
-            String title,
-            String description,
-            Long assigneeId) throws RelevantException {
-
-        MergeRequestParams params = new MergeRequestParams().withSourceBranch(sourceBranch)
-                .withTargetBranch(targetBranch).withTitle(title).withDescription(description)
-                .withAssigneeId(assigneeId);
-
-        return (createMergeRequest(projectIdOrPath, params));
-    }
-
-    /**
-     * Updates an existing merge request. You can change branches, title, or even close the merge request.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: PUT /projects/:id/merge_requests/:merge_request_iid</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the internal ID of the merge request to update
-     * @param params          a MergeRequestParams instance holding the info to update the merge request
-     * @return the updated merge request
-     * @throws RelevantException if any exception occurs
-     */
-    public MergeRequest updateMergeRequest(Object projectIdOrPath, Long mergeRequestIid, MergeRequestParams params)
-            throws RelevantException {
-        GitLabApiForm form = new GitLabApiForm(params.getForm(false));
-        Response response = put(
-                Response.Status.OK,
-                form.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "merge_requests",
-                mergeRequestIid);
-        return (response.readEntity(MergeRequest.class));
-    }
-
-    /**
-     * Updates an existing merge request. You can change branches, title, or even close the MR.
-     *
-     * <p>
-     * NOTE: GitLab API V4 uses IID (internal ID), V3 uses ID to identify the merge request.
-     * </p>
-     *
-     * <pre>
-     * <code>GitLab Endpoint: PUT /projects/:id/merge_requests/:merge_request_iid</code>
-     * </pre>
-     *
-     * @param projectIdOrPath    the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid    the internal ID of the merge request to update
-     * @param targetBranch       the target branch, optional
-     * @param title              the title for the merge request
-     * @param assigneeId         the Assignee user ID, optional
-     * @param description        the description of the merge request, optional
-     * @param stateEvent         new state for the merge request, optional
-     * @param labels             comma separated list of labels, optional
-     * @param milestoneId        the ID of a milestone, optional
-     * @param removeSourceBranch Flag indicating if a merge request should remove the source branch when merging,
-     *                           optional
-     * @param squash             Squash commits into a single commit when merging, optional
-     * @param discussionLocked   Flag indicating if the merge request's discussion is locked, optional
-     * @param allowCollaboration Allow commits from members who can merge to the target branch, optional
-     * @return the updated merge request
-     * @throws RelevantException if any exception occurs
-     */
-    public MergeRequest updateMergeRequest(
-            Object projectIdOrPath,
-            Long mergeRequestIid,
-            String targetBranch,
-            String title,
-            Long assigneeId,
-            String description,
-            StateEvent stateEvent,
-            String labels,
-            Long milestoneId,
-            Boolean removeSourceBranch,
-            Boolean squash,
-            Boolean discussionLocked,
-            Boolean allowCollaboration) throws RelevantException {
-
-        String[] labelsArray = null;
-        if (labels != null) {
-            labelsArray = labels.split(Symbol.COMMA, -1);
-        }
-
-        MergeRequestParams params = new MergeRequestParams().withTargetBranch(targetBranch).withTitle(title)
-                .withAssigneeId(assigneeId).withDescription(description).withStateEvent(stateEvent)
-                .withLabels(labelsArray).withMilestoneId(milestoneId).withRemoveSourceBranch(removeSourceBranch)
-                .withDiscussionLocked(discussionLocked).withAllowCollaboration(allowCollaboration).withSquash(squash);
-
-        return (updateMergeRequest(projectIdOrPath, mergeRequestIid, params));
-    }
-
-    /**
-     * Only for admins and project owners. Soft deletes the specified merge.
-     *
-     * <p>
-     * NOTE: GitLab API V4 uses IID (internal ID), V3 uses ID to identify the merge request.
-     * </p>
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /projects/:id/merge_requests/:merge_request_iid</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the internal ID of the merge request
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteMergeRequest(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
-
-        if (mergeRequestIid == null) {
-            throw new RuntimeException("mergeRequestIid cannot be null");
-        }
-
-        delete(
-                Response.Status.NO_CONTENT,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "merge_requests",
-                mergeRequestIid);
-    }
-
-    /**
      * Merge changes to the merge request. If the MR has any conflicts and can not be merged, you'll get a 405 and the
      * error message 'Branch cannot be merged'. If merge request is already merged or closed, you'll get a 406 and the
      * error message 'Method Not Allowed'. If the sha parameter is passed and does not match the HEAD of the source,
@@ -1076,6 +204,40 @@ public class MergeRequestApi extends AbstractApi {
     }
 
     /**
+     * Approve a merge request.
+     * <p>
+     * Note: This API endpoint is only available on 8.9 EE and above.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/merge_requests/:merge_request_iid/approve</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the internal ID of the merge request
+     * @param sha             the HEAD of the merge request, optional
+     * @return a MergeRequest instance with approval information included
+     * @throws RelevantException if any exception occurs
+     */
+    public MergeRequest approveMergeRequest(Object projectIdOrPath, Long mergeRequestIid, String sha)
+            throws RelevantException {
+
+        if (mergeRequestIid == null) {
+            throw new RuntimeException("mergeRequestIid cannot be null");
+        }
+
+        Form formData = new GitLabApiForm().withParam("sha", sha);
+        Response response = post(
+                Response.Status.OK,
+                formData,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "merge_requests",
+                mergeRequestIid,
+                "approve");
+        return (response.readEntity(MergeRequest.class));
+    }
+
+    /**
      * Cancel merge when pipeline succeeds. If you don't have permissions to accept this merge request, you'll get a
      * 401. If the merge request is already merged or closed, you get 405 and error message 'Method Not Allowed'. In
      * case the merge request is not set to be merged when the pipeline succeeds, you'll also get a 406 error.
@@ -1111,82 +273,273 @@ public class MergeRequestApi extends AbstractApi {
     }
 
     /**
-     * Get the merge request with approval information.
-     * <p>
-     * Note: This API endpoint is only available on 8.9 Starter and above.
+     * Create a merge request level approval rule. Note: This API endpoint is only available on 12.3 Starter and above.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/approvals</code>
+     * <code>GitLab Endpoint: POST /projects/:id/merge_requests/:merge_request_iid/approval_rules</code>
      * </pre>
      *
      * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
      * @param mergeRequestIid the internal ID of the merge request
-     * @return a MergeRequest instance with approval information included
+     * @param projectRuleId   the ID of a project-level approval rule
+     * @param params          the ApprovalRuleParams instance holding the parameters for the approval rule
+     * @return a ApprovalRule instance with approval configuration
      * @throws RelevantException if any exception occurs
      */
-    public MergeRequest getMergeRequestApprovals(Object projectIdOrPath, Long mergeRequestIid)
-            throws RelevantException {
-        return (getApprovals(projectIdOrPath, mergeRequestIid));
-    }
-
-    /**
-     * Get the merge request with approval information.
-     * <p>
-     * Note: This API endpoint is only available on 8.9 Starter and above.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/approvals</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the internal ID of the merge request
-     * @return a MergeRequest instance with approval information included
-     * @throws RelevantException if any exception occurs
-     */
-    public MergeRequest getApprovals(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
+    public ApprovalRule createApprovalRule(
+            Object projectIdOrPath,
+            Long mergeRequestIid,
+            Long projectRuleId,
+            ApprovalRuleParams params) throws RelevantException {
 
         if (mergeRequestIid == null) {
             throw new RuntimeException("mergeRequestIid cannot be null");
         }
 
-        Response response = get(
+        GitLabApiForm formData = new GitLabApiForm(params.getForm());
+        formData.withParam("approval_project_rule_id", projectRuleId);
+        Response response = post(
                 Response.Status.OK,
-                null,
+                formData,
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
                 "merge_requests",
                 mergeRequestIid,
-                "approvals");
+                "approval_rules");
+        return (response.readEntity(ApprovalRule.class));
+    }
+
+    /**
+     * Creates a merge request.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/merge_requests</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param params          a MergeRequestParams instance holding the info to create the merge request
+     * @return the created MergeRequest instance
+     * @throws RelevantException if any exception occurs
+     */
+    public MergeRequest createMergeRequest(Object projectIdOrPath, MergeRequestParams params) throws RelevantException {
+        GitLabApiForm form = new GitLabApiForm(params.getForm(true));
+        Response response = post(
+                Response.Status.CREATED,
+                form,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "merge_requests");
         return (response.readEntity(MergeRequest.class));
     }
 
     /**
-     * Get the approval state of a merge request. Note: This API endpoint is only available on 12.3 Starter and above.
+     * Creates a merge request.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/approval_state</code>
+     * <code>GitLab Endpoint: POST /projects/:id/merge_requests</code>
+     * </pre>
+     *
+     * @param projectIdOrPath    the project in the form of an Long(ID), String(path), or Project instance
+     * @param sourceBranch       the source branch, required
+     * @param targetBranch       the target branch, required
+     * @param title              the title for the merge request, required
+     * @param description        the description of the merge request
+     * @param assigneeId         the Assignee user ID, optional
+     * @param targetProjectId    the ID of a target project, optional
+     * @param labels             labels for MR, optional
+     * @param milestoneId        the ID of a milestone, optional
+     * @param removeSourceBranch Flag indicating if a merge request should remove the source branch when merging,
+     *                           optional
+     * @param squash             Squash commits into a single commit when merging, optional
+     * @return the created MergeRequest instance
+     * @throws RelevantException if any exception occurs
+     */
+    public MergeRequest createMergeRequest(
+            Object projectIdOrPath,
+            String sourceBranch,
+            String targetBranch,
+            String title,
+            String description,
+            Long assigneeId,
+            Long targetProjectId,
+            String[] labels,
+            Long milestoneId,
+            Boolean removeSourceBranch,
+            Boolean squash) throws RelevantException {
+
+        MergeRequestParams params = new MergeRequestParams().withSourceBranch(sourceBranch)
+                .withTargetBranch(targetBranch).withTitle(title).withDescription(description).withAssigneeId(assigneeId)
+                .withTargetProjectId(targetProjectId).withLabels(labels).withMilestoneId(milestoneId)
+                .withRemoveSourceBranch(removeSourceBranch).withSquash(squash);
+
+        return (createMergeRequest(projectIdOrPath, params));
+    }
+
+    /**
+     * Creates a merge request.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/merge_requests</code>
+     * </pre>
+     *
+     * @param projectIdOrPath    the project in the form of an Long(ID), String(path), or Project instance
+     * @param sourceBranch       the source branch, required
+     * @param targetBranch       the target branch, required
+     * @param title              the title for the merge request, required
+     * @param description        the description of the merge request
+     * @param assigneeId         the Assignee user ID, optional
+     * @param targetProjectId    the ID of a target project, optional
+     * @param labels             labels for MR, optional
+     * @param milestoneId        the ID of a milestone, optional
+     * @param removeSourceBranch Flag indicating if a merge request should remove the source branch when merging,
+     *                           optional
+     * @return the created MergeRequest instance
+     * @throws RelevantException if any exception occurs
+     */
+    public MergeRequest createMergeRequest(
+            Object projectIdOrPath,
+            String sourceBranch,
+            String targetBranch,
+            String title,
+            String description,
+            Long assigneeId,
+            Long targetProjectId,
+            String[] labels,
+            Long milestoneId,
+            Boolean removeSourceBranch) throws RelevantException {
+
+        MergeRequestParams params = new MergeRequestParams().withSourceBranch(sourceBranch)
+                .withTargetBranch(targetBranch).withTitle(title).withDescription(description).withAssigneeId(assigneeId)
+                .withTargetProjectId(targetProjectId).withLabels(labels).withMilestoneId(milestoneId)
+                .withRemoveSourceBranch(removeSourceBranch);
+
+        return (createMergeRequest(projectIdOrPath, params));
+    }
+
+    /**
+     * Creates a merge request and optionally assigns a reviewer to it.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/merge_requests</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param sourceBranch    the source branch, required
+     * @param targetBranch    the target branch, required
+     * @param title           the title for the merge request, required
+     * @param description     the description of the merge request
+     * @param assigneeId      the Assignee user ID, optional
+     * @return the created MergeRequest instance
+     * @throws RelevantException if any exception occurs
+     */
+    public MergeRequest createMergeRequest(
+            Object projectIdOrPath,
+            String sourceBranch,
+            String targetBranch,
+            String title,
+            String description,
+            Long assigneeId) throws RelevantException {
+
+        MergeRequestParams params = new MergeRequestParams().withSourceBranch(sourceBranch)
+                .withTargetBranch(targetBranch).withTitle(title).withDescription(description)
+                .withAssigneeId(assigneeId);
+
+        return (createMergeRequest(projectIdOrPath, params));
+    }
+
+    /**
+     * <p>
+     * Create a new pipeline for a merge request. A pipeline created via this endpoint will not run a regular branch/tag
+     * pipeline, it requires .gitlab-ci.yml to be configured with only: [merge_requests] to create jobs.
+     * </p>
+     * <p>
+     * The new pipeline can be: A detached merge request pipeline. A pipeline for merged results if the project setting
+     * is enabled.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/merge_requests/:merge_request_iid/pipelines</code>
      * </pre>
      *
      * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
      * @param mergeRequestIid the internal ID of the merge request
-     * @return a ApprovalState instance with approval state
+     * @return a Pipeline instance with the newly created pipeline info
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Pipeline createMergeRequestPipeline(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
+        Response response = post(
+                Response.Status.CREATED,
+                (Form) null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "merge_requests",
+                mergeRequestIid,
+                "pipelines");
+        return (response.readEntity(Pipeline.class));
+    }
+
+    /**
+     * Delete the specified the merge request level approval rule. Note: This API endpoint is only available on 12.3
+     * Starter and above.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /projects/:id/merge_requests/:merge_request_iid/approval_rules/:approval_rule_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the internal ID of the merge request
+     * @param approvalRuleId  the ID of the approval rule
      * @throws RelevantException if any exception occurs
      */
-    public ApprovalState getApprovalState(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
+    public void deleteApprovalRule(Object projectIdOrPath, Long mergeRequestIid, Long approvalRuleId)
+            throws RelevantException {
 
         if (mergeRequestIid == null) {
             throw new RuntimeException("mergeRequestIid cannot be null");
         }
 
-        Response response = get(
+        if (approvalRuleId == null) {
+            throw new RuntimeException("approvalRuleId cannot be null");
+        }
+
+        delete(
                 Response.Status.OK,
                 null,
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
                 "merge_requests",
                 mergeRequestIid,
-                "approval_state");
-        return (response.readEntity(ApprovalState.class));
+                "approval_rules",
+                approvalRuleId);
+    }
+
+    /**
+     * Only for admins and project owners. Soft deletes the specified merge.
+     *
+     * <p>
+     * NOTE: GitLab API V4 uses IID (internal ID), V3 uses ID to identify the merge request.
+     * </p>
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /projects/:id/merge_requests/:merge_request_iid</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the internal ID of the merge request
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteMergeRequest(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
+
+        if (mergeRequestIid == null) {
+            throw new RuntimeException("mergeRequestIid cannot be null");
+        }
+
+        delete(
+                Response.Status.NO_CONTENT,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "merge_requests",
+                mergeRequestIid);
     }
 
     /**
@@ -1250,160 +603,452 @@ public class MergeRequestApi extends AbstractApi {
     }
 
     /**
-     * Create a merge request level approval rule. Note: This API endpoint is only available on 12.3 Starter and above.
+     * Get the merge request with approval information.
+     * <p>
+     * Note: This API endpoint is only available on 8.9 Starter and above.
      *
      * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/merge_requests/:merge_request_iid/approval_rules</code>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/approvals</code>
      * </pre>
      *
      * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
      * @param mergeRequestIid the internal ID of the merge request
-     * @param projectRuleId   the ID of a project-level approval rule
-     * @param params          the ApprovalRuleParams instance holding the parameters for the approval rule
-     * @return a ApprovalRule instance with approval configuration
+     * @return a MergeRequest instance with approval information included
      * @throws RelevantException if any exception occurs
      */
-    public ApprovalRule createApprovalRule(
-            Object projectIdOrPath,
-            Long mergeRequestIid,
-            Long projectRuleId,
-            ApprovalRuleParams params) throws RelevantException {
+    public MergeRequest getApprovals(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
 
         if (mergeRequestIid == null) {
             throw new RuntimeException("mergeRequestIid cannot be null");
         }
 
-        GitLabApiForm formData = new GitLabApiForm(params.getForm());
-        formData.withParam("approval_project_rule_id", projectRuleId);
-        Response response = post(
-                Response.Status.OK,
-                formData,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "merge_requests",
-                mergeRequestIid,
-                "approval_rules");
-        return (response.readEntity(ApprovalRule.class));
-    }
-
-    /**
-     * Update the specified the merge request level approval rule. Note: This API endpoint is only available on 12.3
-     * Starter and above.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: PUT /projects/:id/merge_requests/:merge_request_iid/approval_rules/:approval_rule_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the internal ID of the merge request
-     * @param approvalRuleId  the ID of the approval rule
-     * @param params          the ApprovalRuleParams instance holding the parameters for the approval rule update
-     * @return a ApprovalRule instance with approval configuration
-     * @throws RelevantException if any exception occurs
-     */
-    public ApprovalRule updateApprovalRule(
-            Object projectIdOrPath,
-            Long mergeRequestIid,
-            Long approvalRuleId,
-            ApprovalRuleParams params) throws RelevantException {
-
-        if (mergeRequestIid == null) {
-            throw new RuntimeException("mergeRequestIid cannot be null");
-        }
-
-        if (approvalRuleId == null) {
-            throw new RuntimeException("approvalRuleId cannot be null");
-        }
-
-        GitLabApiForm formData = new GitLabApiForm(params.getForm());
-        Response response = putWithFormData(
-                Response.Status.OK,
-                formData,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "merge_requests",
-                mergeRequestIid,
-                "approval_rules",
-                approvalRuleId);
-        return (response.readEntity(ApprovalRule.class));
-    }
-
-    /**
-     * Delete the specified the merge request level approval rule. Note: This API endpoint is only available on 12.3
-     * Starter and above.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /projects/:id/merge_requests/:merge_request_iid/approval_rules/:approval_rule_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the internal ID of the merge request
-     * @param approvalRuleId  the ID of the approval rule
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteApprovalRule(Object projectIdOrPath, Long mergeRequestIid, Long approvalRuleId)
-            throws RelevantException {
-
-        if (mergeRequestIid == null) {
-            throw new RuntimeException("mergeRequestIid cannot be null");
-        }
-
-        if (approvalRuleId == null) {
-            throw new RuntimeException("approvalRuleId cannot be null");
-        }
-
-        delete(
+        Response response = get(
                 Response.Status.OK,
                 null,
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
                 "merge_requests",
                 mergeRequestIid,
-                "approval_rules",
-                approvalRuleId);
+                "approvals");
+        return (response.readEntity(MergeRequest.class));
     }
 
     /**
-     * Approve a merge request.
-     * <p>
-     * Note: This API endpoint is only available on 8.9 EE and above.
+     * Get the approval state of a merge request. Note: This API endpoint is only available on 12.3 Starter and above.
      *
      * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/merge_requests/:merge_request_iid/approve</code>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/approval_state</code>
      * </pre>
      *
      * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
      * @param mergeRequestIid the internal ID of the merge request
-     * @param sha             the HEAD of the merge request, optional
-     * @return a MergeRequest instance with approval information included
+     * @return a ApprovalState instance with approval state
      * @throws RelevantException if any exception occurs
      */
-    public MergeRequest approveMergeRequest(Object projectIdOrPath, Long mergeRequestIid, String sha)
+    public ApprovalState getApprovalState(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
+
+        if (mergeRequestIid == null) {
+            throw new RuntimeException("mergeRequestIid cannot be null");
+        }
+
+        Response response = get(
+                Response.Status.OK,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "merge_requests",
+                mergeRequestIid,
+                "approval_state");
+        return (response.readEntity(ApprovalState.class));
+    }
+
+    /**
+     * Get list containing all the issues that would be closed by merging the provided merge request.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/closes_issues</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param mergeRequestIid the IID of the merge request to get the closes issues for
+     * @return a List containing all the issues that would be closed by merging the provided merge request
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Issue> getApprovalStatus(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
+        return (getClosesIssues(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get list containing all the issues that would be closed by merging the provided merge request.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/closes_issues</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param mergeRequestIid the IID of the merge request to get the closes issues for
+     * @return a List containing all the issues that would be closed by merging the provided merge request
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Issue> getClosesIssues(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
+        return (getClosesIssues(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get list containing all the issues that would be closed by merging the provided merge request.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/closes_issues</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param mergeRequestIid the IID of the merge request to get the closes issues for
+     * @param page            the page to get
+     * @param perPage         the number of issues per page
+     * @return a List containing all the issues that would be closed by merging the provided merge request
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Issue> getClosesIssues(Object projectIdOrPath, Long mergeRequestIid, int page, int perPage)
             throws RelevantException {
-
-        if (mergeRequestIid == null) {
-            throw new RuntimeException("mergeRequestIid cannot be null");
-        }
-
-        Form formData = new GitLabApiForm().withParam("sha", sha);
-        Response response = post(
+        Response response = get(
                 Response.Status.OK,
-                formData,
+                getPageQueryParams(page, perPage),
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
                 "merge_requests",
                 mergeRequestIid,
-                "approve");
+                "closes_issues");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Get a Pager containing all the issues that would be closed by merging the provided merge request.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/closes_issues</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param mergeRequestIid the IID of the merge request to get the closes issues for
+     * @param itemsPerPage    the number of Issue instances that will be fetched per page
+     * @return a Pager containing all the issues that would be closed by merging the provided merge request
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Issue> getClosesIssues(Object projectIdOrPath, Long mergeRequestIid, int itemsPerPage)
+            throws RelevantException {
+        return new Pager<Issue>(this, Issue.class, itemsPerPage, null, "projects", getProjectIdOrPath(projectIdOrPath),
+                "merge_requests", mergeRequestIid, "closes_issues");
+    }
+
+    /**
+     * Get Stream containing all the issues that would be closed by merging the provided merge request.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/closes_issues</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param mergeRequestIid the IID of the merge request to get the closes issues for
+     * @return a Stream containing all the issues that would be closed by merging the provided merge request
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Issue> getClosesIssuesStream(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
+        return (getClosesIssues(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get a list of merge request commits.
+     *
+     * <p>
+     * NOTE: GitLab API V4 uses IID (internal ID), V3 uses ID to identify the merge request.
+     * </p>
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/commits</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the internal ID of the merge request
+     * @return a list containing the commits for the specified merge request
+     * @throws RelevantException RelevantException if any exception occurs during execution
+     */
+    public List<Commit> getCommits(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
+        return (getCommits(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a list of merge request commits.
+     *
+     * <p>
+     * NOTE: GitLab API V4 uses IID (internal ID), V3 uses ID to identify the merge request.
+     * </p>
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/commits</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the internal ID of the merge request
+     * @param page            the page to get
+     * @param perPage         the number of commits per page
+     * @return a list containing the commits for the specified merge request
+     * @throws RelevantException RelevantException if any exception occurs during execution
+     */
+    public List<Commit> getCommits(Object projectIdOrPath, Long mergeRequestIid, int page, int perPage)
+            throws RelevantException {
+        Form formData = new GitLabApiForm().withParam("owned", true).withParam(PAGE_PARAM, page)
+                .withParam(PER_PAGE_PARAM, perPage);
+        Response response = get(
+                Response.Status.OK,
+                formData.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "merge_requests",
+                mergeRequestIid,
+                "commits");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Get a Pager of merge request commits.
+     *
+     * <p>
+     * NOTE: GitLab API V4 uses IID (internal ID), V3 uses ID to identify the merge request.
+     * </p>
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/commits</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the internal ID of the merge request
+     * @param itemsPerPage    the number of Commit instances that will be fetched per page
+     * @return a Pager containing the commits for the specified merge request
+     * @throws RelevantException RelevantException if any exception occurs during execution
+     */
+    public Pager<Commit> getCommits(Object projectIdOrPath, Long mergeRequestIid, int itemsPerPage)
+            throws RelevantException {
+        return (new Pager<Commit>(this, Commit.class, itemsPerPage, null, "projects",
+                getProjectIdOrPath(projectIdOrPath), "merge_requests", mergeRequestIid, "commits"));
+    }
+
+    /**
+     * Get a Stream of merge request commits.
+     *
+     * <p>
+     * NOTE: GitLab API V4 uses IID (internal ID), V3 uses ID to identify the merge request.
+     * </p>
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/commits</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the internal ID of the merge request
+     * @return a Stream containing the commits for the specified merge request
+     * @throws RelevantException RelevantException if any exception occurs during execution
+     */
+    public Stream<Commit> getCommitsStream(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
+        return (getCommits(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get a list of merge request diffs.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/diffs</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the internal ID of the merge request
+     * @return a List of merge request diffs for the specified merge request
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Diff> getDiffs(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
+        return (getDiffs(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a Pager of merge request diffs.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/diffs</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the internal ID of the merge request
+     * @param itemsPerPage    the number of Diff instances that will be fetched per page
+     * @return a Pager of merge request diffs for the specified merge request
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Diff> getDiffs(Object projectIdOrPath, Long mergeRequestIid, int itemsPerPage)
+            throws RelevantException {
+        return (new Pager<>(this, Diff.class, itemsPerPage, null, "projects", getProjectIdOrPath(projectIdOrPath),
+                "merge_requests", mergeRequestIid, "diffs"));
+    }
+
+    /**
+     * Get a Stream of merge request diffs.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/diffs</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the internal ID of the merge request
+     * @return a Stream of merge request diffs for the specified merge request
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Diff> getDiffsStream(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
+        return (getDiffs(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get a single merge request diff version.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/versions/:version_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the internal ID of the merge request
+     * @param versionId       the ID of the merge request diff version
+     * @return a MergeRequestVersion instance for the specified MR diff version
+     * @throws RelevantException if any exception occurs
+     */
+    public MergeRequestDiff getDiffVersion(Object projectIdOrPath, Long mergeRequestIid, Long versionId)
+            throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "merge_requests",
+                mergeRequestIid,
+                "versions",
+                versionId);
+        return (response.readEntity(MergeRequestDiff.class));
+    }
+
+    /**
+     * Get a list of merge request diff versions.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/versions</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the internal ID of the merge request
+     * @return a List of merge request diff versions for the specified merge request
+     * @throws RelevantException if any exception occurs
+     */
+    public List<MergeRequestVersion> getDiffVersions(Object projectIdOrPath, Long mergeRequestIid)
+            throws RelevantException {
+        return (getDiffVersions(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a Pager of merge request diff versions.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/versions</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the internal ID of the merge request
+     * @param itemsPerPage    the number of MergeRequest instances that will be fetched per page
+     * @return a Pager of merge request diff versions for the specified merge request
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<MergeRequestVersion> getDiffVersions(Object projectIdOrPath, Long mergeRequestIid, int itemsPerPage)
+            throws RelevantException {
+        return (new Pager<MergeRequestVersion>(this, MergeRequestVersion.class, itemsPerPage, null, "projects",
+                getProjectIdOrPath(projectIdOrPath), "merge_requests", mergeRequestIid, "versions"));
+    }
+
+    /**
+     * Get a Stream of merge request diff versions.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/versions</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the internal ID of the merge request
+     * @return a Stream of merge request diff versions for the specified merge request
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<MergeRequestVersion> getDiffVersionsStream(Object projectIdOrPath, Long mergeRequestIid)
+            throws RelevantException {
+        return (getDiffVersions(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get information about a single merge request.
+     *
+     * <p>
+     * NOTE: GitLab API V4 uses IID (internal ID), V3 uses ID to identify the merge request.
+     * </p>
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the internal ID of the merge request
+     * @return the specified MergeRequest instance
+     * @throws RelevantException if any exception occurs
+     */
+    public MergeRequest getMergeRequest(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
+        return getMergeRequest(projectIdOrPath, mergeRequestIid, null, null, null);
+    }
+
+    /**
+     * Get information about a single merge request.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid</code>
+     * </pre>
+     *
+     * @param projectIdOrPath            the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid            the internal ID of the merge request
+     * @param renderHtml                 if true response includes rendered HTML for title and description, can be null
+     * @param includeDivergedCommitCount if true response includes the commits behind the target branch, can be null
+     * @param includeRebaseInProgress    if true response includes whether a rebase operation is in progress, can be
+     *                                   null
+     * @return a MergeRequest instance as specified by the parameters
+     * @throws RelevantException if any exception occurs
+     */
+    public MergeRequest getMergeRequest(
+            Object projectIdOrPath,
+            Long mergeRequestIid,
+            Boolean renderHtml,
+            Boolean includeDivergedCommitCount,
+            Boolean includeRebaseInProgress) throws RelevantException {
+
+        GitLabApiForm queryParams = new GitLabApiForm().withParam("render_html", renderHtml)
+                .withParam("include_diverged_commits_count", includeDivergedCommitCount)
+                .withParam("include_rebase_in_progress", includeRebaseInProgress);
+
+        Response response = get(
+                Response.Status.OK,
+                queryParams.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "merge_requests",
+                mergeRequestIid);
         return (response.readEntity(MergeRequest.class));
     }
 
     /**
-     * Unapprove a merge request.
+     * Get the merge request with approval information.
      * <p>
-     * Note: This API endpoint is only available on 8.9 EE and above.
+     * Note: This API endpoint is only available on 8.9 Starter and above.
      *
      * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/merge_requests/:merge_request_iid/unapprove</code>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/approvals</code>
      * </pre>
      *
      * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
@@ -1411,21 +1056,9 @@ public class MergeRequestApi extends AbstractApi {
      * @return a MergeRequest instance with approval information included
      * @throws RelevantException if any exception occurs
      */
-    public MergeRequest unapproveMergeRequest(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
-
-        if (mergeRequestIid == null) {
-            throw new RuntimeException("mergeRequestIid cannot be null");
-        }
-
-        Response response = post(
-                Response.Status.OK,
-                (Form) null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "merge_requests",
-                mergeRequestIid,
-                "unapprove");
-        return (response.readEntity(MergeRequest.class));
+    public MergeRequest getMergeRequestApprovals(Object projectIdOrPath, Long mergeRequestIid)
+            throws RelevantException {
+        return (getApprovals(projectIdOrPath, mergeRequestIid));
     }
 
     /**
@@ -1450,6 +1083,396 @@ public class MergeRequestApi extends AbstractApi {
                 mergeRequestIid,
                 "changes");
         return (response.readEntity(MergeRequest.class));
+    }
+
+    /**
+     * Get a list of pipelines for a merge request.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/pipelines</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the internal ID of the merge request
+     * @return a list containing the pipelines for the specified merge request
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public List<Pipeline> getMergeRequestPipelines(Object projectIdOrPath, Long mergeRequestIid)
+            throws RelevantException {
+        return (getMergeRequestPipelines(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a Pager of pipelines for a merge request.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/pipelines</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the internal ID of the merge request
+     * @param itemsPerPage    the number of Pipeline instances that will be fetched per page
+     * @return a Pager containing the pipelines for the specified merge request
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Pager<Pipeline> getMergeRequestPipelines(Object projectIdOrPath, Long mergeRequestIid, int itemsPerPage)
+            throws RelevantException {
+        return (new Pager<Pipeline>(this, Pipeline.class, itemsPerPage, null, "projects",
+                getProjectIdOrPath(projectIdOrPath), "merge_requests", mergeRequestIid, "pipelines"));
+    }
+
+    /**
+     * Get a Stream of pipelines for a merge request.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/pipelines</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the internal ID of the merge request
+     * @return a Stream containing the pipelines for the specified merge request
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Stream<Pipeline> getMergeRequestPipelinesStream(Object projectIdOrPath, Long mergeRequestIid)
+            throws RelevantException {
+        return (getMergeRequestPipelines(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get all merge requests matching the filter.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /merge_requests</code>
+     * </pre>
+     *
+     * @param filter a MergeRequestFilter instance with the filter settings
+     * @return all merge requests for the specified project matching the filter
+     * @throws RelevantException if any exception occursput
+     */
+    public List<MergeRequest> getMergeRequests(MergeRequestFilter filter) throws RelevantException {
+        return (getMergeRequests(filter, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get all merge requests matching the filter.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /merge_requests</code>
+     * </pre>
+     *
+     * @param filter  a MergeRequestFilter instance with the filter settings
+     * @param page    the page to get
+     * @param perPage the number of MergeRequest instances per page
+     * @return all merge requests for the specified project matching the filter
+     * @throws RelevantException if any exception occurs
+     */
+    public List<MergeRequest> getMergeRequests(MergeRequestFilter filter, int page, int perPage)
+            throws RelevantException {
+
+        MultivaluedMap<String, String> queryParams = (filter != null
+                ? new GitLabApiForm(filter.getQueryParams(page, perPage)).asMap()
+                : getPageQueryParams(page, perPage));
+        Response response;
+        if (filter != null && (filter.getProjectId() != null && filter.getProjectId().intValue() > 0)
+                || (filter.getIids() != null && filter.getIids().size() > 0)) {
+
+            if (filter.getProjectId() == null || filter.getProjectId().intValue() == 0) {
+                throw new RuntimeException("project ID cannot be null or 0");
+            }
+
+            response = get(Response.Status.OK, queryParams, "projects", filter.getProjectId(), "merge_requests");
+        } else {
+            response = get(Response.Status.OK, queryParams, "merge_requests");
+        }
+
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Get all merge requests matching the filter.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /merge_requests</code>
+     * </pre>
+     *
+     * @param filter       a MergeRequestFilter instance with the filter settings
+     * @param itemsPerPage the number of MergeRequest instances that will be fetched per page
+     * @return all merge requests for the specified project/group matching the filter
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<MergeRequest> getMergeRequests(MergeRequestFilter filter, int itemsPerPage) throws RelevantException {
+
+        MultivaluedMap<String, String> queryParams = (filter != null
+                ? new GitLabApiForm(filter.getQueryParams()).asMap()
+                : null);
+        if (filter != null && ((filter.getProjectId() != null && filter.getProjectId().intValue() > 0)
+                || (filter.getIids() != null && filter.getIids().size() > 0))) {
+
+            if (filter.getProjectId() == null || filter.getProjectId().intValue() == 0) {
+                throw new RuntimeException("project ID cannot be null or 0");
+            }
+
+            return (new Pager<MergeRequest>(this, MergeRequest.class, itemsPerPage, queryParams, "projects",
+                    filter.getProjectId(), "merge_requests"));
+        } else if (filter != null && filter.getGroupId() != null && filter.getGroupId().intValue() > 0) {
+            return (new Pager<MergeRequest>(this, MergeRequest.class, itemsPerPage, queryParams, "groups",
+                    filter.getGroupId(), "merge_requests"));
+        } else {
+            return (new Pager<MergeRequest>(this, MergeRequest.class, itemsPerPage, queryParams, "merge_requests"));
+        }
+    }
+
+    /**
+     * Get all merge requests for the specified project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @return all merge requests for the specified project
+     * @throws RelevantException if any exception occurs
+     */
+    public List<MergeRequest> getMergeRequests(Object projectIdOrPath) throws RelevantException {
+        return (getMergeRequests(projectIdOrPath, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get all merge requests for the specified project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param page            the page to get
+     * @param perPage         the number of MergeRequest instances per page
+     * @return all merge requests for the specified project
+     * @throws RelevantException if any exception occurs
+     */
+    public List<MergeRequest> getMergeRequests(Object projectIdOrPath, int page, int perPage) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                getPageQueryParams(page, perPage),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "merge_requests");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Get all merge requests for the specified project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param itemsPerPage    the number of MergeRequest instances that will be fetched per page
+     * @return all merge requests for the specified project
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<MergeRequest> getMergeRequests(Object projectIdOrPath, int itemsPerPage) throws RelevantException {
+        return (new Pager<MergeRequest>(this, MergeRequest.class, itemsPerPage, null, "projects",
+                getProjectIdOrPath(projectIdOrPath), "merge_requests"));
+    }
+
+    /**
+     * Get all merge requests with a specific state for the specified project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests?state=:state</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param state           the state parameter can be used to get only merge requests with a given state (opened,
+     *                        closed, or merged) or all of them (all).
+     * @return all merge requests for the specified project
+     * @throws RelevantException if any exception occurs
+     */
+    public List<MergeRequest> getMergeRequests(Object projectIdOrPath, MergeRequestState state)
+            throws RelevantException {
+        return (getMergeRequests(projectIdOrPath, state, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get all merge requests for the specified project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param state           the state parameter can be used to get only merge requests with a given state (opened,
+     *                        closed, or merged) or all of them (all).
+     * @param page            the page to get
+     * @param perPage         the number of MergeRequest instances per page
+     * @return all merge requests for the specified project
+     * @throws RelevantException if any exception occurs
+     */
+    public List<MergeRequest> getMergeRequests(Object projectIdOrPath, MergeRequestState state, int page, int perPage)
+            throws RelevantException {
+        Form formData = new GitLabApiForm().withParam("state", state).withParam(PAGE_PARAM, page)
+                .withParam(PER_PAGE_PARAM, perPage);
+        Response response = get(
+                Response.Status.OK,
+                formData.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "merge_requests");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Get all merge requests for the specified project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param state           the state parameter can be used to get only merge requests with a given state (opened,
+     *                        closed, or merged) or all of them (all).
+     * @param itemsPerPage    the number of MergeRequest instances that will be fetched per page
+     * @return all merge requests for the specified project
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<MergeRequest> getMergeRequests(Object projectIdOrPath, MergeRequestState state, int itemsPerPage)
+            throws RelevantException {
+        Form formData = new GitLabApiForm().withParam("state", state);
+        return (new Pager<MergeRequest>(this, MergeRequest.class, itemsPerPage, formData.asMap(), "projects",
+                getProjectIdOrPath(projectIdOrPath), "merge_requests"));
+    }
+
+    /**
+     * Get all merge requests matching the filter as a Stream.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /merge_requests</code>
+     * </pre>
+     *
+     * @param filter a MergeRequestFilter instance with the filter settings
+     * @return a Stream containing all the merge requests for the specified project matching the filter
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<MergeRequest> getMergeRequestsStream(MergeRequestFilter filter) throws RelevantException {
+        return (getMergeRequests(filter, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get all merge requests for the specified project as a Stream
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @return a Stream with all merge requests for the specified project
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<MergeRequest> getMergeRequestsStream(Object projectIdOrPath) throws RelevantException {
+        return (getMergeRequests(projectIdOrPath, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get all merge requests with a specific state for the specified project as a Stream.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests?state=:state</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param state           the state parameter can be used to get only merge requests with a given state (opened,
+     *                        closed, or merged) or all of them (all).
+     * @return a Stream with all the merge requests for the specified project
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<MergeRequest> getMergeRequestsStream(Object projectIdOrPath, MergeRequestState state)
+            throws RelevantException {
+        return (getMergeRequests(projectIdOrPath, state, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get a single merge request diff version as an Optional instance.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/versions/:version_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the internal ID of the merge request
+     * @param versionId       the ID of the merge request diff version
+     * @return the specified MergeRequestVersion as an Optional instance instance
+     */
+    public Optional<MergeRequestDiff> getOptionalDiffVersion(
+            Object projectIdOrPath,
+            Long mergeRequestIid,
+            Long versionId) {
+        try {
+            return (Optional.ofNullable(getDiffVersion(projectIdOrPath, mergeRequestIid, versionId)));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
+        }
+    }
+
+    /**
+     * Get information about a single merge request as an Optional instance.
+     *
+     * <p>
+     * NOTE: GitLab API V4 uses IID (internal ID), V3 uses ID to identify the merge request.
+     * </p>
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the internal ID of the merge request
+     * @return the specified MergeRequest as an Optional instance instance
+     */
+    public Optional<MergeRequest> getOptionalMergeRequest(Object projectIdOrPath, Long mergeRequestIid) {
+        return getOptionalMergeRequest(projectIdOrPath, mergeRequestIid, null, null, null);
+    }
+
+    /**
+     * Get information about a single merge request as an Optional instance.
+     *
+     * <p>
+     * NOTE: GitLab API V4 uses IID (internal ID), V3 uses ID to identify the merge request.
+     * </p>
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath            the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid            the internal ID of the merge request
+     * @param renderHtml                 if true response includes rendered HTML for title and description, can be null
+     * @param includeDivergedCommitCount if true response includes the commits behind the target branch, can be null
+     * @param includeRebaseInProgress    if true response includes whether a rebase operation is in progress, can be
+     *                                   null
+     * @return the specified MergeRequest as an Optional instance instance
+     */
+    public Optional<MergeRequest> getOptionalMergeRequest(
+            Object projectIdOrPath,
+            Long mergeRequestIid,
+            Boolean renderHtml,
+            Boolean includeDivergedCommitCount,
+            Boolean includeRebaseInProgress) {
+        try {
+            return (Optional.ofNullable(
+                    getMergeRequest(
+                            projectIdOrPath,
+                            mergeRequestIid,
+                            renderHtml,
+                            includeDivergedCommitCount,
+                            includeRebaseInProgress)));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
+        }
     }
 
     /**
@@ -1533,98 +1556,19 @@ public class MergeRequestApi extends AbstractApi {
     }
 
     /**
-     * Get list containing all the issues that would be closed by merging the provided merge request.
+     * Get the merge request info containing the status of a merge request rebase.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/closes_issues</code>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid</code>
      * </pre>
      *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param mergeRequestIid the IID of the merge request to get the closes issues for
-     * @return a List containing all the issues that would be closed by merging the provided merge request
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the internal ID of the merge request being rebased
+     * @return the merge request info containing the status of a merge request rebase
      * @throws RelevantException if any exception occurs
      */
-    public List<Issue> getClosesIssues(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
-        return (getClosesIssues(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get list containing all the issues that would be closed by merging the provided merge request.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/closes_issues</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param mergeRequestIid the IID of the merge request to get the closes issues for
-     * @param page            the page to get
-     * @param perPage         the number of issues per page
-     * @return a List containing all the issues that would be closed by merging the provided merge request
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Issue> getClosesIssues(Object projectIdOrPath, Long mergeRequestIid, int page, int perPage)
-            throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                getPageQueryParams(page, perPage),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "merge_requests",
-                mergeRequestIid,
-                "closes_issues");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Get a Pager containing all the issues that would be closed by merging the provided merge request.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/closes_issues</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param mergeRequestIid the IID of the merge request to get the closes issues for
-     * @param itemsPerPage    the number of Issue instances that will be fetched per page
-     * @return a Pager containing all the issues that would be closed by merging the provided merge request
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<Issue> getClosesIssues(Object projectIdOrPath, Long mergeRequestIid, int itemsPerPage)
-            throws RelevantException {
-        return new Pager<Issue>(this, Issue.class, itemsPerPage, null, "projects", getProjectIdOrPath(projectIdOrPath),
-                "merge_requests", mergeRequestIid, "closes_issues");
-    }
-
-    /**
-     * Get Stream containing all the issues that would be closed by merging the provided merge request.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/closes_issues</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param mergeRequestIid the IID of the merge request to get the closes issues for
-     * @return a Stream containing all the issues that would be closed by merging the provided merge request
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Issue> getClosesIssuesStream(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
-        return (getClosesIssues(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get list containing all the issues that would be closed by merging the provided merge request.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/closes_issues</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param mergeRequestIid the IID of the merge request to get the closes issues for
-     * @return a List containing all the issues that would be closed by merging the provided merge request
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Issue> getApprovalStatus(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
-        return (getClosesIssues(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).all());
+    public MergeRequest getRebaseStatus(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
+        return getMergeRequest(projectIdOrPath, mergeRequestIid, null, null, true);
     }
 
     /**
@@ -1655,102 +1599,158 @@ public class MergeRequestApi extends AbstractApi {
     }
 
     /**
-     * Get the merge request info containing the status of a merge request rebase.
+     * Unapprove a merge request.
+     * <p>
+     * Note: This API endpoint is only available on 8.9 EE and above.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid</code>
+     * <code>GitLab Endpoint: POST /projects/:id/merge_requests/:merge_request_iid/unapprove</code>
      * </pre>
      *
      * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the internal ID of the merge request being rebased
-     * @return the merge request info containing the status of a merge request rebase
+     * @param mergeRequestIid the internal ID of the merge request
+     * @return a MergeRequest instance with approval information included
      * @throws RelevantException if any exception occurs
      */
-    public MergeRequest getRebaseStatus(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
-        return getMergeRequest(projectIdOrPath, mergeRequestIid, null, null, true);
-    }
+    public MergeRequest unapproveMergeRequest(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
 
-    /**
-     * Get a list of pipelines for a merge request.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/pipelines</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the internal ID of the merge request
-     * @return a list containing the pipelines for the specified merge request
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public List<Pipeline> getMergeRequestPipelines(Object projectIdOrPath, Long mergeRequestIid)
-            throws RelevantException {
-        return (getMergeRequestPipelines(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).all());
-    }
+        if (mergeRequestIid == null) {
+            throw new RuntimeException("mergeRequestIid cannot be null");
+        }
 
-    /**
-     * Get a Pager of pipelines for a merge request.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/pipelines</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the internal ID of the merge request
-     * @param itemsPerPage    the number of Pipeline instances that will be fetched per page
-     * @return a Pager containing the pipelines for the specified merge request
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Pager<Pipeline> getMergeRequestPipelines(Object projectIdOrPath, Long mergeRequestIid, int itemsPerPage)
-            throws RelevantException {
-        return (new Pager<Pipeline>(this, Pipeline.class, itemsPerPage, null, "projects",
-                getProjectIdOrPath(projectIdOrPath), "merge_requests", mergeRequestIid, "pipelines"));
-    }
-
-    /**
-     * Get a Stream of pipelines for a merge request.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/pipelines</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the internal ID of the merge request
-     * @return a Stream containing the pipelines for the specified merge request
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Stream<Pipeline> getMergeRequestPipelinesStream(Object projectIdOrPath, Long mergeRequestIid)
-            throws RelevantException {
-        return (getMergeRequestPipelines(projectIdOrPath, mergeRequestIid, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * <p>
-     * Create a new pipeline for a merge request. A pipeline created via this endpoint will not run a regular branch/tag
-     * pipeline, it requires .gitlab-ci.yml to be configured with only: [merge_requests] to create jobs.
-     * </p>
-     * <p>
-     * The new pipeline can be: A detached merge request pipeline. A pipeline for merged results if the project setting
-     * is enabled.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/merge_requests/:merge_request_iid/pipelines</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the internal ID of the merge request
-     * @return a Pipeline instance with the newly created pipeline info
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Pipeline createMergeRequestPipeline(Object projectIdOrPath, Long mergeRequestIid) throws RelevantException {
         Response response = post(
-                Response.Status.CREATED,
+                Response.Status.OK,
                 (Form) null,
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
                 "merge_requests",
                 mergeRequestIid,
-                "pipelines");
-        return (response.readEntity(Pipeline.class));
+                "unapprove");
+        return (response.readEntity(MergeRequest.class));
+    }
+
+    /**
+     * Update the specified the merge request level approval rule. Note: This API endpoint is only available on 12.3
+     * Starter and above.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: PUT /projects/:id/merge_requests/:merge_request_iid/approval_rules/:approval_rule_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the internal ID of the merge request
+     * @param approvalRuleId  the ID of the approval rule
+     * @param params          the ApprovalRuleParams instance holding the parameters for the approval rule update
+     * @return a ApprovalRule instance with approval configuration
+     * @throws RelevantException if any exception occurs
+     */
+    public ApprovalRule updateApprovalRule(
+            Object projectIdOrPath,
+            Long mergeRequestIid,
+            Long approvalRuleId,
+            ApprovalRuleParams params) throws RelevantException {
+
+        if (mergeRequestIid == null) {
+            throw new RuntimeException("mergeRequestIid cannot be null");
+        }
+
+        if (approvalRuleId == null) {
+            throw new RuntimeException("approvalRuleId cannot be null");
+        }
+
+        GitLabApiForm formData = new GitLabApiForm(params.getForm());
+        Response response = putWithFormData(
+                Response.Status.OK,
+                formData,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "merge_requests",
+                mergeRequestIid,
+                "approval_rules",
+                approvalRuleId);
+        return (response.readEntity(ApprovalRule.class));
+    }
+
+    /**
+     * Updates an existing merge request. You can change branches, title, or even close the merge request.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: PUT /projects/:id/merge_requests/:merge_request_iid</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the internal ID of the merge request to update
+     * @param params          a MergeRequestParams instance holding the info to update the merge request
+     * @return the updated merge request
+     * @throws RelevantException if any exception occurs
+     */
+    public MergeRequest updateMergeRequest(Object projectIdOrPath, Long mergeRequestIid, MergeRequestParams params)
+            throws RelevantException {
+        GitLabApiForm form = new GitLabApiForm(params.getForm(false));
+        Response response = put(
+                Response.Status.OK,
+                form.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "merge_requests",
+                mergeRequestIid);
+        return (response.readEntity(MergeRequest.class));
+    }
+
+    /**
+     * Updates an existing merge request. You can change branches, title, or even close the MR.
+     *
+     * <p>
+     * NOTE: GitLab API V4 uses IID (internal ID), V3 uses ID to identify the merge request.
+     * </p>
+     *
+     * <pre>
+     * <code>GitLab Endpoint: PUT /projects/:id/merge_requests/:merge_request_iid</code>
+     * </pre>
+     *
+     * @param projectIdOrPath    the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid    the internal ID of the merge request to update
+     * @param targetBranch       the target branch, optional
+     * @param title              the title for the merge request
+     * @param assigneeId         the Assignee user ID, optional
+     * @param description        the description of the merge request, optional
+     * @param stateEvent         new state for the merge request, optional
+     * @param labels             comma separated list of labels, optional
+     * @param milestoneId        the ID of a milestone, optional
+     * @param removeSourceBranch Flag indicating if a merge request should remove the source branch when merging,
+     *                           optional
+     * @param squash             Squash commits into a single commit when merging, optional
+     * @param discussionLocked   Flag indicating if the merge request's discussion is locked, optional
+     * @param allowCollaboration Allow commits from members who can merge to the target branch, optional
+     * @return the updated merge request
+     * @throws RelevantException if any exception occurs
+     */
+    public MergeRequest updateMergeRequest(
+            Object projectIdOrPath,
+            Long mergeRequestIid,
+            String targetBranch,
+            String title,
+            Long assigneeId,
+            String description,
+            StateEvent stateEvent,
+            String labels,
+            Long milestoneId,
+            Boolean removeSourceBranch,
+            Boolean squash,
+            Boolean discussionLocked,
+            Boolean allowCollaboration) throws RelevantException {
+
+        String[] labelsArray = null;
+        if (labels != null) {
+            labelsArray = labels.split(Symbol.COMMA, -1);
+        }
+
+        MergeRequestParams params = new MergeRequestParams().withTargetBranch(targetBranch).withTitle(title)
+                .withAssigneeId(assigneeId).withDescription(description).withStateEvent(stateEvent)
+                .withLabels(labelsArray).withMilestoneId(milestoneId).withRemoveSourceBranch(removeSourceBranch)
+                .withDiscussionLocked(discussionLocked).withAllowCollaboration(allowCollaboration).withSquash(squash);
+
+        return (updateMergeRequest(projectIdOrPath, mergeRequestIid, params));
     }
 
 }

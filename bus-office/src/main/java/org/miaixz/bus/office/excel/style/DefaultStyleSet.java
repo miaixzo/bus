@@ -140,30 +140,12 @@ public class DefaultStyleSet implements StyleSet, Serializable {
     }
 
     /**
-     * Gets the header style. After obtaining, the overall header style can be defined.
-     *
-     * @return The header {@link CellStyle}.
-     */
-    public CellStyle getHeadCellStyle() {
-        return this.headCellStyle;
-    }
-
-    /**
      * Gets the general cell style. After obtaining, the overall general cell style can be defined.
      *
      * @return The general cell {@link CellStyle}.
      */
     public CellStyle getCellStyle() {
         return this.cellStyle;
-    }
-
-    /**
-     * Gets the numeric cell style (with decimal points). After obtaining, the overall numeric style can be defined.
-     *
-     * @return The numeric (with decimal points) cell {@link CellStyle}.
-     */
-    public CellStyle getCellStyleForNumber() {
-        return this.cellStyleForNumber;
     }
 
     /**
@@ -185,19 +167,21 @@ public class DefaultStyleSet implements StyleSet, Serializable {
     }
 
     /**
-     * Defines the border type for all cells.
+     * Gets the numeric cell style (with decimal points). After obtaining, the overall numeric style can be defined.
      *
-     * @param borderSize The border thickness, represented by {@link BorderStyle} enum.
-     * @param colorIndex The short value of the color, see {@link IndexedColors} enum.
-     * @return This {@code DefaultStyleSet} instance, for chaining.
+     * @return The numeric (with decimal points) cell {@link CellStyle}.
      */
-    public DefaultStyleSet setBorder(final BorderStyle borderSize, final IndexedColors colorIndex) {
-        StyleKit.setBorder(this.headCellStyle, borderSize, colorIndex);
-        StyleKit.setBorder(this.cellStyle, borderSize, colorIndex);
-        StyleKit.setBorder(this.cellStyleForNumber, borderSize, colorIndex);
-        StyleKit.setBorder(this.cellStyleForDate, borderSize, colorIndex);
-        StyleKit.setBorder(this.cellStyleForHyperlink, borderSize, colorIndex);
-        return this;
+    public CellStyle getCellStyleForNumber() {
+        return this.cellStyleForNumber;
+    }
+
+    /**
+     * Gets the header style. After obtaining, the overall header style can be defined.
+     *
+     * @return The header {@link CellStyle}.
+     */
+    public CellStyle getHeadCellStyle() {
+        return this.headCellStyle;
     }
 
     /**
@@ -231,6 +215,22 @@ public class DefaultStyleSet implements StyleSet, Serializable {
         StyleKit.setColor(this.cellStyleForNumber, backgroundColor, FillPatternType.SOLID_FOREGROUND);
         StyleKit.setColor(this.cellStyleForDate, backgroundColor, FillPatternType.SOLID_FOREGROUND);
         StyleKit.setColor(this.cellStyleForHyperlink, backgroundColor, FillPatternType.SOLID_FOREGROUND);
+        return this;
+    }
+
+    /**
+     * Defines the border type for all cells.
+     *
+     * @param borderSize The border thickness, represented by {@link BorderStyle} enum.
+     * @param colorIndex The short value of the color, see {@link IndexedColors} enum.
+     * @return This {@code DefaultStyleSet} instance, for chaining.
+     */
+    public DefaultStyleSet setBorder(final BorderStyle borderSize, final IndexedColors colorIndex) {
+        StyleKit.setBorder(this.headCellStyle, borderSize, colorIndex);
+        StyleKit.setBorder(this.cellStyle, borderSize, colorIndex);
+        StyleKit.setBorder(this.cellStyleForNumber, borderSize, colorIndex);
+        StyleKit.setBorder(this.cellStyleForDate, borderSize, colorIndex);
+        StyleKit.setBorder(this.cellStyleForHyperlink, borderSize, colorIndex);
         return this;
     }
 

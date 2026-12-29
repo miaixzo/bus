@@ -94,27 +94,6 @@ public class OSDesktopWindow {
     }
 
     /**
-     * Gets the operating system's handle, window ID, or other unique identifier for this window.
-     * <p>
-     * On Windows, this can be converted to a {@link HWND} using {@code new HWND(new Pointer(windowId))}. On macOS, this
-     * is the Core Graphics Window ID. On Unix-like systems, this is the X11 Window ID.
-     *
-     * @return the windowId
-     */
-    public long getWindowId() {
-        return windowId;
-    }
-
-    /**
-     * Gets the Window title, if any.
-     *
-     * @return the title, which may be an empty string if the window has no title.
-     */
-    public String getTitle() {
-        return title;
-    }
-
-    /**
      * Gets the command name (possibly the full file path) of the window's executable program, if known.
      *
      * @return the command
@@ -133,15 +112,6 @@ public class OSDesktopWindow {
     }
 
     /**
-     * Gets the process ID of the process which owns this window, if known.
-     *
-     * @return the owningProcessId
-     */
-    public long getOwningProcessId() {
-        return owningProcessId;
-    }
-
-    /**
      * Makes a best effort to get the order in which this window appears on the desktop. Higher values are more in the
      * foreground.
      * <p>
@@ -156,6 +126,36 @@ public class OSDesktopWindow {
      */
     public int getOrder() {
         return order;
+    }
+
+    /**
+     * Gets the process ID of the process which owns this window, if known.
+     *
+     * @return the owningProcessId
+     */
+    public long getOwningProcessId() {
+        return owningProcessId;
+    }
+
+    /**
+     * Gets the Window title, if any.
+     *
+     * @return the title, which may be an empty string if the window has no title.
+     */
+    public String getTitle() {
+        return title;
+    }
+
+    /**
+     * Gets the operating system's handle, window ID, or other unique identifier for this window.
+     * <p>
+     * On Windows, this can be converted to a {@link HWND} using {@code new HWND(new Pointer(windowId))}. On macOS, this
+     * is the Core Graphics Window ID. On Unix-like systems, this is the X11 Window ID.
+     *
+     * @return the windowId
+     */
+    public long getWindowId() {
+        return windowId;
     }
 
     /**

@@ -130,28 +130,62 @@ public record OktaOptions(Vendor.Id vendor, Vendor.Variant variant, String clien
     }
 
     /**
-     * Validates one exact registered callback URI for a confidential browser client.
+     * Returns the identifier consumed only by the login authorization-server path templates.
      *
-     * @param value Sign-in redirect URI registered in Okta
-     * @throws IllegalArgumentException if callback text is blank
-     * @throws ValidateException        if the callback is not credential-free, absolute, fragmentless HTTPS or loopback
-     *                                  HTTP
+     * @return present validated login identifier or empty for management
      */
-    private static void redirect(final String value) {
-        final String checked = Assert.notBlank(value, "Okta redirect URI must not be blank");
-        try {
-            final URI uri = new URI(checked);
-            final String host = uri.getHost();
-            final boolean secure = Protocol.HTTPS.name.equalsIgnoreCase(uri.getScheme());
-            final boolean loopback = Protocol.HTTP.name.equalsIgnoreCase(uri.getScheme()) && loopback(host);
-            if (!uri.isAbsolute() || host == null || !secure && !loopback || uri.getRawUserInfo() != null
-                    || uri.getRawFragment() != null) {
-                throw new ValidateException(
-                        "Okta redirect URI must be credential-free HTTPS or loopback HTTP without fragment");
-            }
-        } catch (URISyntaxException cause) {
-            throw new ValidateException("Okta redirect URI is invalid", cause);
+    @Override
+    public Optional<String> templateAuthorizationServerId() {
+        return OktaManifest.DEFAULT.equals(variant) ? Optional.of(authorizationServerId) : Optional.empty();
+    }
+
+    /**
+     * Returns the organization label consumed by manifest-owned host templates.
+     *
+     * @return present validated Okta organization label
+     */
+    @Override
+    public Optional<String> templateInstance() {
+        return Optional.of(instance);
+    }
+
+    /**
+     * Returns a diagnostic representation without client, credential, callback, scope, or selector values.
+     *
+     * @return redacted immutable options summary
+     */
+    @Override
+    public String toString() {
+        return "OktaOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS
+                + Builder.REDACTED_VALUE + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<OktaOptions> type() {
+        return OktaOptions.class;
+    }
+
+    /**
+     * Validates one opaque Okta authorization-server path identifier without accepting a path or URL.
+     *
+     * @param value externally loaded authorization-server identifier
+     * @return unchanged validated identifier
+     * @throws IllegalArgumentException if the value is blank
+     * @throws ValidateException        if the value is too long or contains unsupported identifier characters
+     */
+    private static String authorizationServer(final String value) {
+        final String checked = Assert.notBlank(value, "Okta authorization server identifier must not be blank");
+        if (checked.length() > Normal._128 || !checked.chars().allMatch(
+                character -> Character.isLetterOrDigit(character) || character == Symbol.C_MINUS
+                        || character == Symbol.C_UNDERLINE)) {
+            throw new ValidateException("Okta authorization server identifier contains unsupported characters");
         }
+        return checked;
     }
 
     /**
@@ -189,62 +223,28 @@ public record OktaOptions(Vendor.Id vendor, Vendor.Variant variant, String clien
     }
 
     /**
-     * Validates one opaque Okta authorization-server path identifier without accepting a path or URL.
+     * Validates one exact registered callback URI for a confidential browser client.
      *
-     * @param value externally loaded authorization-server identifier
-     * @return unchanged validated identifier
-     * @throws IllegalArgumentException if the value is blank
-     * @throws ValidateException        if the value is too long or contains unsupported identifier characters
+     * @param value Sign-in redirect URI registered in Okta
+     * @throws IllegalArgumentException if callback text is blank
+     * @throws ValidateException        if the callback is not credential-free, absolute, fragmentless HTTPS or loopback
+     *                                  HTTP
      */
-    private static String authorizationServer(final String value) {
-        final String checked = Assert.notBlank(value, "Okta authorization server identifier must not be blank");
-        if (checked.length() > Normal._128 || !checked.chars().allMatch(
-                character -> Character.isLetterOrDigit(character) || character == Symbol.C_MINUS
-                        || character == Symbol.C_UNDERLINE)) {
-            throw new ValidateException("Okta authorization server identifier contains unsupported characters");
+    private static void redirect(final String value) {
+        final String checked = Assert.notBlank(value, "Okta redirect URI must not be blank");
+        try {
+            final URI uri = new URI(checked);
+            final String host = uri.getHost();
+            final boolean secure = Protocol.HTTPS.name.equalsIgnoreCase(uri.getScheme());
+            final boolean loopback = Protocol.HTTP.name.equalsIgnoreCase(uri.getScheme()) && loopback(host);
+            if (!uri.isAbsolute() || host == null || !secure && !loopback || uri.getRawUserInfo() != null
+                    || uri.getRawFragment() != null) {
+                throw new ValidateException(
+                        "Okta redirect URI must be credential-free HTTPS or loopback HTTP without fragment");
+            }
+        } catch (URISyntaxException cause) {
+            throw new ValidateException("Okta redirect URI is invalid", cause);
         }
-        return checked;
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<OktaOptions> type() {
-        return OktaOptions.class;
-    }
-
-    /**
-     * Returns the organization label consumed by manifest-owned host templates.
-     *
-     * @return present validated Okta organization label
-     */
-    @Override
-    public Optional<String> templateInstance() {
-        return Optional.of(instance);
-    }
-
-    /**
-     * Returns the identifier consumed only by the login authorization-server path templates.
-     *
-     * @return present validated login identifier or empty for management
-     */
-    @Override
-    public Optional<String> templateAuthorizationServerId() {
-        return OktaManifest.DEFAULT.equals(variant) ? Optional.of(authorizationServerId) : Optional.empty();
-    }
-
-    /**
-     * Returns a diagnostic representation without client, credential, callback, scope, or selector values.
-     *
-     * @return redacted immutable options summary
-     */
-    @Override
-    public String toString() {
-        return "OktaOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS
-                + Builder.REDACTED_VALUE + Symbol.C_BRACKET_RIGHT;
     }
 
 }

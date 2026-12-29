@@ -59,15 +59,6 @@ public class SymmetricSecureKey extends SecureKey implements SymmetricKey {
     }
 
     /**
-     * Retrieves the key used for encryption, which is the secret key in symmetric cryptography.
-     *
-     * @return The secret key as a byte array.
-     */
-    public byte[] getEncryptKey() {
-        return secretKey;
-    }
-
-    /**
      * Retrieves the key used for decryption, which is the secret key in symmetric cryptography.
      *
      * @return The secret key as a byte array.
@@ -77,11 +68,11 @@ public class SymmetricSecureKey extends SecureKey implements SymmetricKey {
     }
 
     /**
-     * Retrieves the secret key component of this symmetric key.
+     * Retrieves the key used for encryption, which is the secret key in symmetric cryptography.
      *
      * @return The secret key as a byte array.
      */
-    public byte[] getSecretKey() {
+    public byte[] getEncryptKey() {
         return secretKey;
     }
 
@@ -92,6 +83,15 @@ public class SymmetricSecureKey extends SecureKey implements SymmetricKey {
      */
     public byte[] getIvParameter() {
         return iv;
+    }
+
+    /**
+     * Retrieves the secret key component of this symmetric key.
+     *
+     * @return The secret key as a byte array.
+     */
+    public byte[] getSecretKey() {
+        return secretKey;
     }
 
 }

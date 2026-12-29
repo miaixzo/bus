@@ -84,124 +84,6 @@ public class AuthenticationService {
     }
 
     /**
-     * Tests the standard maximum authentication age without changing the shared clock.
-     *
-     * @param maximumAge      optional maximum age in seconds
-     * @param authenticatedAt authentication event instant
-     * @param now             current shared-clock instant
-     * @return whether the authentication event is too old or the calculation overflows
-     */
-    private static boolean maximumAgeExceeded(final Long maximumAge, final Instant authenticatedAt, final Instant now) {
-        if (maximumAge == null) {
-            return false;
-        }
-        try {
-            return authenticatedAt.plusSeconds(maximumAge).isBefore(now);
-        } catch (ArithmeticException exception) {
-            return true;
-        }
-    }
-
-    /**
-     * Evaluates essential authentication claims from the standard claims request object.
-     *
-     * @param requestedClaims optional complete claims request
-     * @param authentication  actual authentication facts
-     * @return whether every essential auth_time, acr, and amr request can be satisfied
-     */
-    private static boolean essentialClaimsSatisfied(
-            final Optional<JsonValue.ObjectValue> requestedClaims,
-            final Context.Authentication authentication) {
-        final JsonValue.ObjectValue root = requestedClaims.getOrNull();
-        if (root == null) {
-            return true;
-        }
-        final JsonValue target = root.values().get(OpenIdConnect.Parameters.ID_TOKEN);
-        if (target == null) {
-            return true;
-        }
-        if (!(target instanceof JsonValue.ObjectValue claims)) {
-            return false;
-        }
-        if (essential(claims.values().get(OpenIdConnect.Claims.AUTH_TIME)) && authentication.session() == null) {
-            return false;
-        }
-        if (essential(claims.values().get(OpenIdConnect.Claims.ACR))) {
-            final String actual = authentication.authenticationContextClass().getOrNull();
-            if (actual == null || !requestedValue(claims.values().get(OpenIdConnect.Claims.ACR), actual)) {
-                return false;
-            }
-        }
-        return !essential(claims.values().get(OpenIdConnect.Claims.AMR))
-                || !authentication.authenticationMethods().isEmpty();
-    }
-
-    /**
-     * Reports whether one individual claim request marks the claim as essential.
-     *
-     * @param request claim request value, JSON null, or {@code null}
-     * @return whether the value is an object containing boolean {@code essential=true}
-     */
-    private static boolean essential(final JsonValue request) {
-        return request instanceof JsonValue.ObjectValue object
-                && object.values().get(OpenIdConnect.Claims.ESSENTIAL) instanceof JsonValue.BooleanValue flag
-                && flag.value();
-    }
-
-    /**
-     * Checks an optional standard claim {@code value} or {@code values} restriction against the actual value.
-     *
-     * @param request individual claim request object
-     * @param actual  actual authentication claim value
-     * @return whether no restriction exists or one exact requested value matches
-     */
-    private static boolean requestedValue(final JsonValue request, final String actual) {
-        if (!(request instanceof JsonValue.ObjectValue object)) {
-            return true;
-        }
-        final JsonValue value = object.values().get(OpenIdConnect.Claims.VALUE);
-        if (value != null) {
-            return value instanceof JsonValue.StringValue string && actual.equals(string.value());
-        }
-        final JsonValue values = object.values().get(OpenIdConnect.Claims.VALUES);
-        if (values == null) {
-            return true;
-        }
-        if (!(values instanceof JsonValue.ArrayValue array)) {
-            return false;
-        }
-        return array.values().stream()
-                .anyMatch(item -> item instanceof JsonValue.StringValue string && actual.equals(string.value()));
-    }
-
-    /**
-     * Creates a closed failure carrying only the registered authorization error identifier.
-     *
-     * @param error         shared Bus error definition
-     * @param protocolError registered OAuth or OpenID Connect error
-     * @param description   non-sensitive diagnostic description
-     * @return immutable safe failure
-     */
-    private static Outcome.Failure failure(
-            final Errors error,
-            final OAuth2ErrorCode protocolError,
-            final String description) {
-        return new Outcome.Failure(error, description, new JsonValue.ObjectValue(
-                Map.of(Builder.OAUTH_ERROR, new JsonValue.StringValue(protocolError.value()))));
-    }
-
-    /**
-     * Creates an already completed asynchronous outcome.
-     *
-     * @param outcome completed authentication outcome
-     * @return completed stage
-     */
-    private static CompletionStage<Outcome<AuthorizationResponse>> completed(
-            final Outcome<AuthorizationResponse> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Authorizes one code-flow Authentication Request for the externally authenticated subject.
      *
      * @param request standard OpenID Connect Authentication Request
@@ -273,6 +155,124 @@ public class AuthenticationService {
             case Outcome.Failed<Void> failed -> completed(Outcome.failed(failed.failure()));
             default -> throw new IllegalStateException("Unsupported Outcome implementation");
         });
+    }
+
+    /**
+     * Creates an already completed asynchronous outcome.
+     *
+     * @param outcome completed authentication outcome
+     * @return completed stage
+     */
+    private static CompletionStage<Outcome<AuthorizationResponse>> completed(
+            final Outcome<AuthorizationResponse> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Reports whether one individual claim request marks the claim as essential.
+     *
+     * @param request claim request value, JSON null, or {@code null}
+     * @return whether the value is an object containing boolean {@code essential=true}
+     */
+    private static boolean essential(final JsonValue request) {
+        return request instanceof JsonValue.ObjectValue object
+                && object.values().get(OpenIdConnect.Claims.ESSENTIAL) instanceof JsonValue.BooleanValue flag
+                && flag.value();
+    }
+
+    /**
+     * Evaluates essential authentication claims from the standard claims request object.
+     *
+     * @param requestedClaims optional complete claims request
+     * @param authentication  actual authentication facts
+     * @return whether every essential auth_time, acr, and amr request can be satisfied
+     */
+    private static boolean essentialClaimsSatisfied(
+            final Optional<JsonValue.ObjectValue> requestedClaims,
+            final Context.Authentication authentication) {
+        final JsonValue.ObjectValue root = requestedClaims.getOrNull();
+        if (root == null) {
+            return true;
+        }
+        final JsonValue target = root.values().get(OpenIdConnect.Parameters.ID_TOKEN);
+        if (target == null) {
+            return true;
+        }
+        if (!(target instanceof JsonValue.ObjectValue claims)) {
+            return false;
+        }
+        if (essential(claims.values().get(OpenIdConnect.Claims.AUTH_TIME)) && authentication.session() == null) {
+            return false;
+        }
+        if (essential(claims.values().get(OpenIdConnect.Claims.ACR))) {
+            final String actual = authentication.authenticationContextClass().getOrNull();
+            if (actual == null || !requestedValue(claims.values().get(OpenIdConnect.Claims.ACR), actual)) {
+                return false;
+            }
+        }
+        return !essential(claims.values().get(OpenIdConnect.Claims.AMR))
+                || !authentication.authenticationMethods().isEmpty();
+    }
+
+    /**
+     * Creates a closed failure carrying only the registered authorization error identifier.
+     *
+     * @param error         shared Bus error definition
+     * @param protocolError registered OAuth or OpenID Connect error
+     * @param description   non-sensitive diagnostic description
+     * @return immutable safe failure
+     */
+    private static Outcome.Failure failure(
+            final Errors error,
+            final OAuth2ErrorCode protocolError,
+            final String description) {
+        return new Outcome.Failure(error, description, new JsonValue.ObjectValue(
+                Map.of(Builder.OAUTH_ERROR, new JsonValue.StringValue(protocolError.value()))));
+    }
+
+    /**
+     * Tests the standard maximum authentication age without changing the shared clock.
+     *
+     * @param maximumAge      optional maximum age in seconds
+     * @param authenticatedAt authentication event instant
+     * @param now             current shared-clock instant
+     * @return whether the authentication event is too old or the calculation overflows
+     */
+    private static boolean maximumAgeExceeded(final Long maximumAge, final Instant authenticatedAt, final Instant now) {
+        if (maximumAge == null) {
+            return false;
+        }
+        try {
+            return authenticatedAt.plusSeconds(maximumAge).isBefore(now);
+        } catch (ArithmeticException exception) {
+            return true;
+        }
+    }
+
+    /**
+     * Checks an optional standard claim {@code value} or {@code values} restriction against the actual value.
+     *
+     * @param request individual claim request object
+     * @param actual  actual authentication claim value
+     * @return whether no restriction exists or one exact requested value matches
+     */
+    private static boolean requestedValue(final JsonValue request, final String actual) {
+        if (!(request instanceof JsonValue.ObjectValue object)) {
+            return true;
+        }
+        final JsonValue value = object.values().get(OpenIdConnect.Claims.VALUE);
+        if (value != null) {
+            return value instanceof JsonValue.StringValue string && actual.equals(string.value());
+        }
+        final JsonValue values = object.values().get(OpenIdConnect.Claims.VALUES);
+        if (values == null) {
+            return true;
+        }
+        if (!(values instanceof JsonValue.ArrayValue array)) {
+            return false;
+        }
+        return array.values().stream()
+                .anyMatch(item -> item instanceof JsonValue.StringValue string && actual.equals(string.value()));
     }
 
 }

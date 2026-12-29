@@ -70,6 +70,44 @@ public class Calculator {
     }
 
     /**
+     * Calculates the result of the given expression.
+     * <p>
+     * Example: {@code 5+12*(3+5)/7}
+     *
+     * @param expression The expression to calculate.
+     * @return The result of the calculation.
+     */
+    public double calculate(final String expression) {
+        prepare(transform(expression));
+
+        final Stack<String> resultStack = new Stack<>();
+        Collections.reverse(postfixStack); // Reverse the list view to process from start to end (Shunting Yard output)
+        String firstValue, secondValue, currentOp;
+        while (!postfixStack.isEmpty()) {
+            currentOp = postfixStack.pop();
+            if (!isOperator(currentOp.charAt(0))) {
+                // If it's not an operator, push it onto the operand stack
+                currentOp = currentOp.replace(Symbol.TILDE, Symbol.MINUS);
+                resultStack.push(currentOp);
+            } else {
+                // If it's an operator, pop two values from the operand stack for calculation
+                secondValue = resultStack.pop();
+                firstValue = resultStack.pop();
+
+                // Change the temporary negative sign marker back to a standard minus sign
+                firstValue = firstValue.replace(Symbol.TILDE, Symbol.MINUS);
+                secondValue = secondValue.replace(Symbol.TILDE, Symbol.MINUS);
+
+                final BigDecimal tempResult = calculate(firstValue, secondValue, currentOp.charAt(0));
+                resultStack.push(tempResult.toString());
+            }
+        }
+
+        // If multiple numbers remain, it may be due to omitted multiplication, e.g., (1+2)3 -> 3 * 3
+        return MathKit.mul(resultStack.toArray(Normal.EMPTY_STRING_ARRAY)).doubleValue();
+    }
+
+    /**
      * Calculates the value of a given mathematical expression.
      *
      * @param expression The expression to evaluate (e.g., "3 + 4 * 2").
@@ -77,6 +115,129 @@ public class Calculator {
      */
     public static double conversion(final String expression) {
         return (new Calculator()).calculate(expression);
+    }
+
+    /**
+     * Performs a calculation on two values based on the given arithmetic operator.
+     *
+     * @param firstValue  The first operand.
+     * @param secondValue The second operand.
+     * @param currentOp   The arithmetic operator (+, -, *, /, %).
+     * @return The result of the calculation as a {@link BigDecimal}.
+     * @throws IllegalStateException If an unsupported operator is encountered.
+     */
+    private BigDecimal calculate(final String firstValue, final String secondValue, final char currentOp) {
+        final BigDecimal first = MathKit.toBigDecimal(firstValue);
+        final BigDecimal second = MathKit.toBigDecimal(secondValue);
+
+        if ((currentOp == Symbol.C_SLASH || currentOp == Symbol.C_PERCENT) && second.compareTo(BigDecimal.ZERO) == 0) {
+            throw new ArithmeticException("Division by zero: cannot divide " + firstValue + " by zero");
+        }
+
+        return switch (currentOp) {
+            case Symbol.C_PLUS -> MathKit.add(first, second);
+            case Symbol.C_MINUS -> MathKit.sub(first, second);
+            case Symbol.C_STAR -> MathKit.mul(first, second);
+            case Symbol.C_SLASH -> MathKit.div(first, second);
+            case Symbol.C_PERCENT -> first.remainder(second);
+            default -> throw new IllegalStateException("Unexpected value: " + currentOp);
+        };
+    }
+
+    /**
+     * Compares the priority of two operators.
+     *
+     * @param cur  The current operator.
+     * @param peek The operator at the top of the stack.
+     * @return {@code true} if {@code peek} has higher or equal priority than {@code cur}, {@code false} otherwise.
+     */
+    private boolean compare(char cur, char peek) {
+        final int offset = 40;
+        if (cur == Symbol.C_PERCENT) {
+            // Map '%' to the same priority index as '/' (47)
+            cur = 47;
+        }
+        if (peek == Symbol.C_PERCENT) {
+            // The '%' operator has the highest priority.
+            peek = 47;
+        }
+
+        return operatPriority[peek - offset] >= operatPriority[cur - offset];
+    }
+
+    /**
+     * Checks if a character is a supported arithmetic operator.
+     *
+     * @param c The character to check.
+     * @return {@code true} if it is an arithmetic operator, {@code false} otherwise.
+     */
+    private boolean isOperator(final char c) {
+        return c == Symbol.C_PLUS || c == Symbol.C_MINUS || c == Symbol.C_STAR || c == Symbol.C_SLASH
+                || c == Symbol.C_PARENTHESE_LEFT || c == Symbol.C_PARENTHESE_RIGHT || c == Symbol.C_PERCENT;
+    }
+
+    /**
+     * Checks if the character preceding the current position is an operator or a left parenthesis. This is used to
+     * determine if a subsequent '+' or '-' is a unary operator.
+     *
+     * @param c The character to check.
+     * @return {@code true} if the character indicates a unary context.
+     */
+    private static boolean isPrevCharOperatorOrLeftParen(final char c) {
+        return c == Symbol.C_PERCENT || c == Symbol.C_PLUS || c == Symbol.C_MINUS || c == Symbol.C_STAR
+                || c == Symbol.C_SLASH || c == Symbol.C_PARENTHESE_LEFT;
+    }
+
+    /**
+     * Prepares the data by converting the infix expression to a postfix stack (Shunting Yard Algorithm).
+     *
+     * @param expression The expression to prepare.
+     */
+    private void prepare(final String expression) {
+        final Stack<Character> opStack = new Stack<>();
+        opStack.push(Symbol.C_COMMA); // Push a comma sentinel to the stack bottom (lowest priority)
+        final char[] arr = expression.toCharArray();
+        int currentIndex = 0; // Start index of the current number substring
+        int count = 0; // Length of the current number substring
+        char currentOp, peekOp;
+        for (int i = 0; i < arr.length; i++) {
+            currentOp = arr[i];
+            if (isOperator(currentOp)) { // If current char is an operator
+                if (count > 0) {
+                    // Push the number preceding the operator to the output stack
+                    postfixStack.push(new String(arr, currentIndex, count));
+                }
+                peekOp = opStack.peek();
+                if (currentOp == Symbol.C_PARENTHESE_RIGHT) {
+                    // Pop operators to output until a left parenthesis is found
+                    while (opStack.peek() != Symbol.C_PARENTHESE_LEFT) {
+                        postfixStack.push(String.valueOf(opStack.pop()));
+                    }
+                    opStack.pop(); // Discard the left parenthesis
+                } else {
+                    // Push operators with higher or equal precedence from opStack to output
+                    while (currentOp != Symbol.C_PARENTHESE_LEFT && peekOp != Symbol.C_COMMA
+                            && compare(currentOp, peekOp)) {
+                        postfixStack.push(String.valueOf(opStack.pop()));
+                        peekOp = opStack.peek();
+                    }
+                    opStack.push(currentOp);
+                }
+                count = 0;
+                currentIndex = i + 1;
+            } else {
+                count++;
+            }
+        }
+        // Push the last number if exists
+        if (count > 1 || (count == 1 && currentIndex < arr.length && !isOperator(arr[currentIndex]))) {// 最后一个字符不是括号或者其他运算符的则加入后缀式栈中
+            postfixStack.push(new String(arr, currentIndex, count));
+        }
+
+        // Pop remaining operators
+        while (opStack.peek() != Symbol.C_COMMA) {
+            postfixStack.push(String.valueOf(opStack.pop()));
+        }
     }
 
     /**
@@ -162,167 +323,6 @@ public class Calculator {
         } else {
             return result;
         }
-    }
-
-    /**
-     * Checks if the character preceding the current position is an operator or a left parenthesis. This is used to
-     * determine if a subsequent '+' or '-' is a unary operator.
-     *
-     * @param c The character to check.
-     * @return {@code true} if the character indicates a unary context.
-     */
-    private static boolean isPrevCharOperatorOrLeftParen(final char c) {
-        return c == Symbol.C_PERCENT || c == Symbol.C_PLUS || c == Symbol.C_MINUS || c == Symbol.C_STAR
-                || c == Symbol.C_SLASH || c == Symbol.C_PARENTHESE_LEFT;
-    }
-
-    /**
-     * Calculates the result of the given expression.
-     * <p>
-     * Example: {@code 5+12*(3+5)/7}
-     *
-     * @param expression The expression to calculate.
-     * @return The result of the calculation.
-     */
-    public double calculate(final String expression) {
-        prepare(transform(expression));
-
-        final Stack<String> resultStack = new Stack<>();
-        Collections.reverse(postfixStack); // Reverse the list view to process from start to end (Shunting Yard output)
-        String firstValue, secondValue, currentOp;
-        while (!postfixStack.isEmpty()) {
-            currentOp = postfixStack.pop();
-            if (!isOperator(currentOp.charAt(0))) {
-                // If it's not an operator, push it onto the operand stack
-                currentOp = currentOp.replace(Symbol.TILDE, Symbol.MINUS);
-                resultStack.push(currentOp);
-            } else {
-                // If it's an operator, pop two values from the operand stack for calculation
-                secondValue = resultStack.pop();
-                firstValue = resultStack.pop();
-
-                // Change the temporary negative sign marker back to a standard minus sign
-                firstValue = firstValue.replace(Symbol.TILDE, Symbol.MINUS);
-                secondValue = secondValue.replace(Symbol.TILDE, Symbol.MINUS);
-
-                final BigDecimal tempResult = calculate(firstValue, secondValue, currentOp.charAt(0));
-                resultStack.push(tempResult.toString());
-            }
-        }
-
-        // If multiple numbers remain, it may be due to omitted multiplication, e.g., (1+2)3 -> 3 * 3
-        return MathKit.mul(resultStack.toArray(Normal.EMPTY_STRING_ARRAY)).doubleValue();
-    }
-
-    /**
-     * Prepares the data by converting the infix expression to a postfix stack (Shunting Yard Algorithm).
-     *
-     * @param expression The expression to prepare.
-     */
-    private void prepare(final String expression) {
-        final Stack<Character> opStack = new Stack<>();
-        opStack.push(Symbol.C_COMMA); // Push a comma sentinel to the stack bottom (lowest priority)
-        final char[] arr = expression.toCharArray();
-        int currentIndex = 0; // Start index of the current number substring
-        int count = 0; // Length of the current number substring
-        char currentOp, peekOp;
-        for (int i = 0; i < arr.length; i++) {
-            currentOp = arr[i];
-            if (isOperator(currentOp)) { // If current char is an operator
-                if (count > 0) {
-                    // Push the number preceding the operator to the output stack
-                    postfixStack.push(new String(arr, currentIndex, count));
-                }
-                peekOp = opStack.peek();
-                if (currentOp == Symbol.C_PARENTHESE_RIGHT) {
-                    // Pop operators to output until a left parenthesis is found
-                    while (opStack.peek() != Symbol.C_PARENTHESE_LEFT) {
-                        postfixStack.push(String.valueOf(opStack.pop()));
-                    }
-                    opStack.pop(); // Discard the left parenthesis
-                } else {
-                    // Push operators with higher or equal precedence from opStack to output
-                    while (currentOp != Symbol.C_PARENTHESE_LEFT && peekOp != Symbol.C_COMMA
-                            && compare(currentOp, peekOp)) {
-                        postfixStack.push(String.valueOf(opStack.pop()));
-                        peekOp = opStack.peek();
-                    }
-                    opStack.push(currentOp);
-                }
-                count = 0;
-                currentIndex = i + 1;
-            } else {
-                count++;
-            }
-        }
-        // Push the last number if exists
-        if (count > 1 || (count == 1 && currentIndex < arr.length && !isOperator(arr[currentIndex]))) {// 最后一个字符不是括号或者其他运算符的则加入后缀式栈中
-            postfixStack.push(new String(arr, currentIndex, count));
-        }
-
-        // Pop remaining operators
-        while (opStack.peek() != Symbol.C_COMMA) {
-            postfixStack.push(String.valueOf(opStack.pop()));
-        }
-    }
-
-    /**
-     * Checks if a character is a supported arithmetic operator.
-     *
-     * @param c The character to check.
-     * @return {@code true} if it is an arithmetic operator, {@code false} otherwise.
-     */
-    private boolean isOperator(final char c) {
-        return c == Symbol.C_PLUS || c == Symbol.C_MINUS || c == Symbol.C_STAR || c == Symbol.C_SLASH
-                || c == Symbol.C_PARENTHESE_LEFT || c == Symbol.C_PARENTHESE_RIGHT || c == Symbol.C_PERCENT;
-    }
-
-    /**
-     * Compares the priority of two operators.
-     *
-     * @param cur  The current operator.
-     * @param peek The operator at the top of the stack.
-     * @return {@code true} if {@code peek} has higher or equal priority than {@code cur}, {@code false} otherwise.
-     */
-    private boolean compare(char cur, char peek) {
-        final int offset = 40;
-        if (cur == Symbol.C_PERCENT) {
-            // Map '%' to the same priority index as '/' (47)
-            cur = 47;
-        }
-        if (peek == Symbol.C_PERCENT) {
-            // The '%' operator has the highest priority.
-            peek = 47;
-        }
-
-        return operatPriority[peek - offset] >= operatPriority[cur - offset];
-    }
-
-    /**
-     * Performs a calculation on two values based on the given arithmetic operator.
-     *
-     * @param firstValue  The first operand.
-     * @param secondValue The second operand.
-     * @param currentOp   The arithmetic operator (+, -, *, /, %).
-     * @return The result of the calculation as a {@link BigDecimal}.
-     * @throws IllegalStateException If an unsupported operator is encountered.
-     */
-    private BigDecimal calculate(final String firstValue, final String secondValue, final char currentOp) {
-        final BigDecimal first = MathKit.toBigDecimal(firstValue);
-        final BigDecimal second = MathKit.toBigDecimal(secondValue);
-
-        if ((currentOp == Symbol.C_SLASH || currentOp == Symbol.C_PERCENT) && second.compareTo(BigDecimal.ZERO) == 0) {
-            throw new ArithmeticException("Division by zero: cannot divide " + firstValue + " by zero");
-        }
-
-        return switch (currentOp) {
-            case Symbol.C_PLUS -> MathKit.add(first, second);
-            case Symbol.C_MINUS -> MathKit.sub(first, second);
-            case Symbol.C_STAR -> MathKit.mul(first, second);
-            case Symbol.C_SLASH -> MathKit.div(first, second);
-            case Symbol.C_PERCENT -> first.remainder(second);
-            default -> throw new IllegalStateException("Unexpected value: " + currentOp);
-        };
     }
 
 }

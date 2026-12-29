@@ -51,51 +51,16 @@ public class ProcessorInformation {
     }
 
     /**
-     * Returns processor performance counters.
+     * Returns processor frequency counters.
      *
-     * @return Performance Counters for processors.
+     * @return Processor frequency counter for each processor.
      */
-    public static Pair<List<String>, Map<ProcessorTickCountProperty, List<Long>>> queryProcessorCounters() {
-        if (PerfmonDisabled.PERF_OS_DISABLED) {
-            return Pair.of(Collections.emptyList(), Collections.emptyMap());
-        }
-        return IS_WIN7_OR_GREATER
-                ? PerfCounterWildcardQuery.queryInstancesAndValues(
-                        ProcessorTickCountProperty.class,
-                        PerfmonConsts.PROCESSOR_INFORMATION,
-                        PerfmonConsts.WIN32_PERF_RAW_DATA_COUNTERS_PROCESSOR_INFORMATION_WHERE_NOT_NAME_LIKE_TOTAL)
-                : PerfCounterWildcardQuery.queryInstancesAndValues(
-                        ProcessorTickCountProperty.class,
-                        PerfmonConsts.PROCESSOR,
-                        PerfmonConsts.WIN32_PERF_RAW_DATA_PERF_OS_PROCESSOR_WHERE_NAME_NOT_TOTAL);
-    }
-
-    /**
-     * Returns system performance counters.
-     *
-     * @return Performance Counters for the total of all processors.
-     */
-    public static Map<SystemTickCountProperty, Long> querySystemCounters() {
-        if (PerfmonDisabled.PERF_OS_DISABLED) {
-            return Collections.emptyMap();
-        }
-        return PerfCounterQuery.queryValues(
-                SystemTickCountProperty.class,
-                PerfmonConsts.PROCESSOR,
-                PerfmonConsts.WIN32_PERF_RAW_DATA_PERF_OS_PROCESSOR_WHERE_NAME_TOTAL);
-    }
-
-    /**
-     * Returns processor capacity performance counters.
-     *
-     * @return Performance Counters for processor capacity.
-     */
-    public static Pair<List<String>, Map<ProcessorUsageTickCountProperty, List<Long>>> queryProcessorCapacityCounters() {
+    public static Pair<List<String>, Map<ProcessorFrequencyProperty, List<Long>>> queryFrequencyCounters() {
         if (PerfmonDisabled.PERF_OS_DISABLED) {
             return Pair.of(Collections.emptyList(), Collections.emptyMap());
         }
         return PerfCounterWildcardQuery.queryInstancesAndValues(
-                ProcessorUsageTickCountProperty.class,
+                ProcessorFrequencyProperty.class,
                 PerfmonConsts.PROCESSOR_INFORMATION,
                 PerfmonConsts.WIN32_PERF_RAW_DATA_COUNTERS_PROCESSOR_INFORMATION_WHERE_NOT_NAME_LIKE_TOTAL);
     }
@@ -116,18 +81,38 @@ public class ProcessorInformation {
     }
 
     /**
-     * Returns processor frequency counters.
+     * Returns processor capacity performance counters.
      *
-     * @return Processor frequency counter for each processor.
+     * @return Performance Counters for processor capacity.
      */
-    public static Pair<List<String>, Map<ProcessorFrequencyProperty, List<Long>>> queryFrequencyCounters() {
+    public static Pair<List<String>, Map<ProcessorUsageTickCountProperty, List<Long>>> queryProcessorCapacityCounters() {
         if (PerfmonDisabled.PERF_OS_DISABLED) {
             return Pair.of(Collections.emptyList(), Collections.emptyMap());
         }
         return PerfCounterWildcardQuery.queryInstancesAndValues(
-                ProcessorFrequencyProperty.class,
+                ProcessorUsageTickCountProperty.class,
                 PerfmonConsts.PROCESSOR_INFORMATION,
                 PerfmonConsts.WIN32_PERF_RAW_DATA_COUNTERS_PROCESSOR_INFORMATION_WHERE_NOT_NAME_LIKE_TOTAL);
+    }
+
+    /**
+     * Returns processor performance counters.
+     *
+     * @return Performance Counters for processors.
+     */
+    public static Pair<List<String>, Map<ProcessorTickCountProperty, List<Long>>> queryProcessorCounters() {
+        if (PerfmonDisabled.PERF_OS_DISABLED) {
+            return Pair.of(Collections.emptyList(), Collections.emptyMap());
+        }
+        return IS_WIN7_OR_GREATER
+                ? PerfCounterWildcardQuery.queryInstancesAndValues(
+                        ProcessorTickCountProperty.class,
+                        PerfmonConsts.PROCESSOR_INFORMATION,
+                        PerfmonConsts.WIN32_PERF_RAW_DATA_COUNTERS_PROCESSOR_INFORMATION_WHERE_NOT_NAME_LIKE_TOTAL)
+                : PerfCounterWildcardQuery.queryInstancesAndValues(
+                        ProcessorTickCountProperty.class,
+                        PerfmonConsts.PROCESSOR,
+                        PerfmonConsts.WIN32_PERF_RAW_DATA_PERF_OS_PROCESSOR_WHERE_NAME_NOT_TOTAL);
     }
 
     /**
@@ -143,6 +128,21 @@ public class ProcessorInformation {
                 ProcessorPerformanceProperty.class,
                 PerfmonConsts.PROCESSOR_INFORMATION,
                 PerfmonConsts.WIN32_PERF_RAW_DATA_COUNTERS_PROCESSOR_INFORMATION_WHERE_NOT_NAME_LIKE_TOTAL);
+    }
+
+    /**
+     * Returns system performance counters.
+     *
+     * @return Performance Counters for the total of all processors.
+     */
+    public static Map<SystemTickCountProperty, Long> querySystemCounters() {
+        if (PerfmonDisabled.PERF_OS_DISABLED) {
+            return Collections.emptyMap();
+        }
+        return PerfCounterQuery.queryValues(
+                SystemTickCountProperty.class,
+                PerfmonConsts.PROCESSOR,
+                PerfmonConsts.WIN32_PERF_RAW_DATA_PERF_OS_PROCESSOR_WHERE_NAME_TOTAL);
     }
 
     /**
@@ -177,16 +177,6 @@ public class ProcessorInformation {
         }
 
         /**
-         * Returns the instance.
-         *
-         * @return the get instance result
-         */
-        @Override
-        public String getInstance() {
-            return instance;
-        }
-
-        /**
          * Returns the counter.
          *
          * @return the get counter result
@@ -194,6 +184,16 @@ public class ProcessorInformation {
         @Override
         public String getCounter() {
             return counter;
+        }
+
+        /**
+         * Returns the instance.
+         *
+         * @return the get instance result
+         */
+        @Override
+        public String getInstance() {
+            return instance;
         }
 
     }
@@ -452,16 +452,6 @@ public class ProcessorInformation {
         }
 
         /**
-         * Returns the instance.
-         *
-         * @return the get instance result
-         */
-        @Override
-        public String getInstance() {
-            return instance;
-        }
-
-        /**
          * Returns the counter.
          *
          * @return the get counter result
@@ -469,6 +459,16 @@ public class ProcessorInformation {
         @Override
         public String getCounter() {
             return counter;
+        }
+
+        /**
+         * Returns the instance.
+         *
+         * @return the get instance result
+         */
+        @Override
+        public String getInstance() {
+            return instance;
         }
 
     }

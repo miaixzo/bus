@@ -43,68 +43,14 @@ import org.miaixz.bus.extra.json.JsonKit;
 public interface SourceDriver<O extends Options<?>> {
 
     /**
-     * Returns the management and capability scheme owned by this driver.
+     * Compiles one prepared Source Blueprint entry with its exact retained requirements.
      *
-     * @return exact Source scheme
+     * @param prepared immutable preparation produced by this driver
+     * @param services capability-limited Source services
+     * @return compiled executable Source worker
+     * @throws IllegalArgumentException if an argument does not match this driver
      */
-    Scheme<O> scheme();
-
-    /**
-     * Reports whether this driver supports the actual protocol declared by a Source.
-     *
-     * @param protocol persisted protocol identifier
-     * @return {@code true} when this driver accepts the protocol
-     */
-    default boolean supports(final String protocol) {
-        if (protocol == null) {
-            return false;
-        }
-        for (Protocol accepted : scheme().protocols()) {
-            if (accepted.name().equalsIgnoreCase(protocol)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Requires and narrows the exact immutable options value accepted by this driver.
-     *
-     * @param options candidate options value
-     * @return options narrowed to this driver's exact type
-     * @throws ValidateException if the options type does not match this driver
-     */
-    O require(Options<?> options);
-
-    /**
-     * Validates Source-specific options and routing and returns the exact value accepted by this driver.
-     * <p>
-     * Roster validation may ignore the returned value, while {@link #prepare} retains it. Combining validation and
-     * narrowing prevents one preparation from independently narrowing the same mutable boundary twice.
-     * </p>
-     *
-     * @param source complete Source entity
-     * @return exact validated options value
-     */
-    default O validate(final Source source) {
-        return require(Assert.notNull(source, "Source entity must not be null").getOptions());
-    }
-
-    /**
-     * Returns the project integration slots required by one already narrowed Source options value.
-     * <p>
-     * Runtime calls this method only from {@link #prepare(Blueprint.SourceEntry, Provider, Library)} and retains the
-     * result with the exact options instance. Compilation therefore cannot independently select another requirement set
-     * for the same Source entry.
-     * </p>
-     *
-     * @param source  validated Source entity
-     * @param options exact narrowed immutable options retained in the preparation
-     * @return immutable Worker slots
-     */
-    default WorkerSlots slots(final Source source, final O options) {
-        return WorkerSlots.none();
-    }
+    SourceWorker compile(Prepared<O> prepared, SourceServices services);
 
     /**
      * Returns the framework infrastructure and protocol-state services required by the prepared Source.
@@ -142,14 +88,68 @@ public interface SourceDriver<O extends Options<?>> {
     }
 
     /**
-     * Compiles one prepared Source Blueprint entry with its exact retained requirements.
+     * Requires and narrows the exact immutable options value accepted by this driver.
      *
-     * @param prepared immutable preparation produced by this driver
-     * @param services capability-limited Source services
-     * @return compiled executable Source worker
-     * @throws IllegalArgumentException if an argument does not match this driver
+     * @param options candidate options value
+     * @return options narrowed to this driver's exact type
+     * @throws ValidateException if the options type does not match this driver
      */
-    SourceWorker compile(Prepared<O> prepared, SourceServices services);
+    O require(Options<?> options);
+
+    /**
+     * Returns the management and capability scheme owned by this driver.
+     *
+     * @return exact Source scheme
+     */
+    Scheme<O> scheme();
+
+    /**
+     * Returns the project integration slots required by one already narrowed Source options value.
+     * <p>
+     * Runtime calls this method only from {@link #prepare(Blueprint.SourceEntry, Provider, Library)} and retains the
+     * result with the exact options instance. Compilation therefore cannot independently select another requirement set
+     * for the same Source entry.
+     * </p>
+     *
+     * @param source  validated Source entity
+     * @param options exact narrowed immutable options retained in the preparation
+     * @return immutable Worker slots
+     */
+    default WorkerSlots slots(final Source source, final O options) {
+        return WorkerSlots.none();
+    }
+
+    /**
+     * Reports whether this driver supports the actual protocol declared by a Source.
+     *
+     * @param protocol persisted protocol identifier
+     * @return {@code true} when this driver accepts the protocol
+     */
+    default boolean supports(final String protocol) {
+        if (protocol == null) {
+            return false;
+        }
+        for (Protocol accepted : scheme().protocols()) {
+            if (accepted.name().equalsIgnoreCase(protocol)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Validates Source-specific options and routing and returns the exact value accepted by this driver.
+     * <p>
+     * Roster validation may ignore the returned value, while {@link #prepare} retains it. Combining validation and
+     * narrowing prevents one preparation from independently narrowing the same mutable boundary twice.
+     * </p>
+     *
+     * @param source complete Source entity
+     * @return exact validated options value
+     */
+    default O validate(final Source source) {
+        return require(Assert.notNull(source, "Source entity must not be null").getOptions());
+    }
 
     /**
      * Freezes one driver's exact Blueprint graph, narrowed options, and project integration requirements.
@@ -204,6 +204,16 @@ public interface SourceDriver<O extends Options<?>> {
         }
 
         /**
+         * Returns whether one framework service was declared.
+         *
+         * @param service framework service
+         * @return whether declared
+         */
+        public boolean contains(final Service service) {
+            return values.contains(Assert.notNull(service, "Source framework service must not be null"));
+        }
+
+        /**
          * Returns an empty dependency set.
          *
          * @return empty dependency set
@@ -221,16 +231,6 @@ public interface SourceDriver<O extends Options<?>> {
         public static Dependencies of(final Service... services) {
             Assert.notNull(services, "Source framework services must not be null");
             return new Dependencies(Set.of(services));
-        }
-
-        /**
-         * Returns whether one framework service was declared.
-         *
-         * @param service framework service
-         * @return whether declared
-         */
-        public boolean contains(final Service service) {
-            return values.contains(Assert.notNull(service, "Source framework service must not be null"));
         }
 
         /**

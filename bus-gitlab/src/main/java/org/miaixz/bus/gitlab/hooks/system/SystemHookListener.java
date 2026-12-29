@@ -30,38 +30,6 @@ import java.util.EventListener;
 public interface SystemHookListener extends EventListener {
 
     /**
-     * This method is called when a System Hook prject event has been received.
-     *
-     * @param event the ProjectSystemHookEvent instance
-     */
-    default void onProjectEvent(ProjectSystemHookEvent event) {
-    }
-
-    /**
-     * This method is called when a System Hook team member event has been received.
-     *
-     * @param event the TeamMemberSystemHookEvent instance containing info on the team member event
-     */
-    default void onTeamMemberEvent(TeamMemberSystemHookEvent event) {
-    }
-
-    /**
-     * This method is called when a System Hook user event has been received.
-     *
-     * @param event the UserSystemHookEvent instance containing info on the user event
-     */
-    default void onUserEvent(UserSystemHookEvent event) {
-    }
-
-    /**
-     * This method is called when a System Hook key event has been received.
-     *
-     * @param event the KeySystemHookEvent instance containing info on the key event
-     */
-    default void onKeyEvent(KeySystemHookEvent event) {
-    }
-
-    /**
      * This method is called when a System Hook group event has been received.
      *
      * @param event the GroupSystemHookEvent instance containing info on the key event
@@ -78,19 +46,35 @@ public interface SystemHookListener extends EventListener {
     }
 
     /**
+     * This method is called when a System Hook key event has been received.
+     *
+     * @param event the KeySystemHookEvent instance containing info on the key event
+     */
+    default void onKeyEvent(KeySystemHookEvent event) {
+    }
+
+    /**
+     * This method is called when a System Hook merge_request event has been received.
+     *
+     * @param event the MergeRequestSystemHookEvent instance containing info on the key event
+     */
+    default void onMergeRequestEvent(MergeRequestSystemHookEvent event) {
+    }
+
+    /**
+     * This method is called when a System Hook prject event has been received.
+     *
+     * @param event the ProjectSystemHookEvent instance
+     */
+    default void onProjectEvent(ProjectSystemHookEvent event) {
+    }
+
+    /**
      * This method is called when a System Hook push event has been received.
      *
      * @param event the PushSystemHookEvent instance containing info on the key event
      */
     default void onPushEvent(PushSystemHookEvent event) {
-    }
-
-    /**
-     * This method is called when a System Hook tag push event has been received.
-     *
-     * @param event the TagPushSystemHookEvent instance containing info on the key event
-     */
-    default void onTagPushEvent(TagPushSystemHookEvent event) {
     }
 
     /**
@@ -102,11 +86,27 @@ public interface SystemHookListener extends EventListener {
     }
 
     /**
-     * This method is called when a System Hook merge_request event has been received.
+     * This method is called when a System Hook tag push event has been received.
      *
-     * @param event the MergeRequestSystemHookEvent instance containing info on the key event
+     * @param event the TagPushSystemHookEvent instance containing info on the key event
      */
-    default void onMergeRequestEvent(MergeRequestSystemHookEvent event) {
+    default void onTagPushEvent(TagPushSystemHookEvent event) {
+    }
+
+    /**
+     * This method is called when a System Hook team member event has been received.
+     *
+     * @param event the TeamMemberSystemHookEvent instance containing info on the team member event
+     */
+    default void onTeamMemberEvent(TeamMemberSystemHookEvent event) {
+    }
+
+    /**
+     * This method is called when a System Hook user event has been received.
+     *
+     * @param event the UserSystemHookEvent instance containing info on the user event
+     */
+    default void onUserEvent(UserSystemHookEvent event) {
     }
 
 }

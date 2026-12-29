@@ -57,6 +57,39 @@ public class HealthEndpointHandler extends Controller {
     }
 
     /**
+     * Marks application readiness as accepting traffic.
+     *
+     * @return success message containing the new readiness state and change timestamp
+     */
+    @RequestMapping(path = "/accept", method = { RequestMethod.GET, RequestMethod.POST })
+    public Message<?> accept() {
+        Logger.debug(true, "Starter", "Readiness state change requested: state=ACCEPTING_TRAFFIC");
+        return write(this.service.accept());
+    }
+
+    /**
+     * Marks application liveness as broken.
+     *
+     * @return success message containing the new liveness state and change timestamp
+     */
+    @RequestMapping(path = "/broken", method = { RequestMethod.GET, RequestMethod.POST })
+    public Message<?> broken() {
+        Logger.debug(true, "Starter", "Liveness state change requested: state=BROKEN");
+        return write(this.service.broken());
+    }
+
+    /**
+     * Marks application liveness as correct.
+     *
+     * @return success message containing the new liveness state and change timestamp
+     */
+    @RequestMapping(path = "/correct", method = { RequestMethod.GET, RequestMethod.POST })
+    public Message<?> correct() {
+        Logger.debug(true, "Starter", "Liveness state change requested: state=CORRECT");
+        return write(this.service.correct());
+    }
+
+    /**
      * Returns current application availability and any explicitly requested system details using the standard message
      * contract.
      *
@@ -93,39 +126,6 @@ public class HealthEndpointHandler extends Controller {
             var error = e.getError();
             return write(error.getKey(), error.getValue());
         }
-    }
-
-    /**
-     * Marks application liveness as broken.
-     *
-     * @return success message containing the new liveness state and change timestamp
-     */
-    @RequestMapping(path = "/broken", method = { RequestMethod.GET, RequestMethod.POST })
-    public Message<?> broken() {
-        Logger.debug(true, "Starter", "Liveness state change requested: state=BROKEN");
-        return write(this.service.broken());
-    }
-
-    /**
-     * Marks application liveness as correct.
-     *
-     * @return success message containing the new liveness state and change timestamp
-     */
-    @RequestMapping(path = "/correct", method = { RequestMethod.GET, RequestMethod.POST })
-    public Message<?> correct() {
-        Logger.debug(true, "Starter", "Liveness state change requested: state=CORRECT");
-        return write(this.service.correct());
-    }
-
-    /**
-     * Marks application readiness as accepting traffic.
-     *
-     * @return success message containing the new readiness state and change timestamp
-     */
-    @RequestMapping(path = "/accept", method = { RequestMethod.GET, RequestMethod.POST })
-    public Message<?> accept() {
-        Logger.debug(true, "Starter", "Readiness state change requested: state=ACCEPTING_TRAFFIC");
-        return write(this.service.accept());
     }
 
     /**

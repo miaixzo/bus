@@ -52,26 +52,6 @@ import org.miaixz.bus.logger.Logger;
 public class FreeBsdOperatingSystem extends AbstractOperatingSystem {
 
     /**
-     * Queries the packages installed on this operating system.
-     *
-     * @return the installed applications
-     */
-    @Override
-    protected List<ApplicationInfo> queryInstalledApps() {
-        return FreeBsdInstalledApps.queryInstalledApps();
-    }
-
-    /**
-     * Queries updates from the existing FreeBSD {@code pkg} repository catalog.
-     *
-     * @return the available package updates, or {@code AvailableUpdates.NONE} if {@code pkg} cannot be queried
-     */
-    @Override
-    protected org.miaixz.bus.health.builtin.software.AvailableUpdates queryAvailableUpdates() {
-        return FreeBsdAvailableUpdates.queryAvailableUpdates(this::getInstalledApplications);
-    }
-
-    /**
      * The PS_COMMAND_ARGS constant.
      */
     static final String PS_COMMAND_ARGS = Arrays.stream(PsKeywords.values()).map(Enum::name)
@@ -90,64 +70,16 @@ public class FreeBsdOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Queries the system boot time.
+     * Returns the current thread.
      *
-     * @return the query system boot time result
-     */
-    private static long querySystemBootTime() {
-        FreeBsdLibc.Timeval tv = new FreeBsdLibc.Timeval();
-        if (!BsdSysctlKit.sysctl("kern.boottime", tv) || tv.tv_sec == 0) {
-            // Usually this works. If it doesn't, fall back to text parsing.
-            // Boot time will be the first consecutive string of digits.
-            return Parsing.parseLongOrDefault(
-                    Executor.getFirstAnswer("sysctl -n kern.boottime").split(Symbol.COMMA)[0]
-                            .replaceAll("\\D", Normal.EMPTY),
-                    System.currentTimeMillis() / 1000);
-        }
-        // tv now points to a 128-bit timeval structure for boot time.
-        // First 8 bytes are seconds, second 8 bytes are microseconds (we ignore)
-        return tv.tv_sec;
-    }
-
-    /**
-     * Queries the manufacturer.
-     *
-     * @return the query manufacturer result
+     * @return the get current thread result
      */
     @Override
-    public String queryManufacturer() {
-        return "Unix/BSD";
-    }
-
-    /**
-     * Queries the family version info.
-     *
-     * @return the query family version info result
-     */
-    @Override
-    public Pair<String, OperatingSystem.OSVersionInfo> queryFamilyVersionInfo() {
-        String family = BsdSysctlKit.sysctl("kern.ostype", "FreeBSD");
-
-        String version = BsdSysctlKit.sysctl("kern.osrelease", Normal.EMPTY);
-        String versionInfo = BsdSysctlKit.sysctl("kern.version", Normal.EMPTY);
-        String buildNumber = versionInfo.split(Symbol.COLON)[0].replace(family, Normal.EMPTY)
-                .replace(version, Normal.EMPTY).trim();
-
-        return Pair.of(family, new OperatingSystem.OSVersionInfo(version, null, buildNumber));
-    }
-
-    /**
-     * Queries the bitness.
-     *
-     * @param jvmBitness the jvm bitness
-     * @return the query bitness result
-     */
-    @Override
-    protected int queryBitness(int jvmBitness) {
-        if (jvmBitness < 64 && Executor.getFirstAnswer("uname -m").indexOf("64") == -1) {
-            return jvmBitness;
-        }
-        return 64;
+    public OSThread getCurrentThread() {
+        OSProcess proc = getCurrentProcess();
+        final int tid = getThreadId();
+        return proc.getThreadDetails().stream().filter(t -> t.getThreadId() == tid).findFirst()
+                .orElseGet(() -> new FreeBsdOSThread(proc.getProcessID(), tid));
     }
 
     /**
@@ -171,49 +103,13 @@ public class FreeBsdOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Returns the sessions.
+     * Returns the network params.
      *
-     * @return the get sessions result
+     * @return the get network params result
      */
     @Override
-    public List<OSSession> getSessions() {
-        return USE_WHO_COMMAND ? super.getSessions() : Who.queryUtxent();
-    }
-
-    /**
-     * Queries the all processes.
-     *
-     * @return the query all processes result
-     */
-    @Override
-    public List<OSProcess> queryAllProcesses() {
-        return getProcessListFromPS(-1);
-    }
-
-    /**
-     * Queries the child processes.
-     *
-     * @param parentPid the parent pid
-     * @return the query child processes result
-     */
-    @Override
-    public List<OSProcess> queryChildProcesses(int parentPid) {
-        List<OSProcess> allProcs = queryAllProcesses();
-        Set<Integer> descendantPids = getChildrenOrDescendants(allProcs, parentPid, false);
-        return allProcs.stream().filter(p -> descendantPids.contains(p.getProcessID())).collect(Collectors.toList());
-    }
-
-    /**
-     * Queries the descendant processes.
-     *
-     * @param parentPid the parent pid
-     * @return the query descendant processes result
-     */
-    @Override
-    public List<OSProcess> queryDescendantProcesses(int parentPid) {
-        List<OSProcess> allProcs = queryAllProcesses();
-        Set<Integer> descendantPids = getChildrenOrDescendants(allProcs, parentPid, true);
-        return allProcs.stream().filter(p -> descendantPids.contains(p.getProcessID())).collect(Collectors.toList());
+    public NetworkParams getNetworkParams() {
+        return new FreeBsdNetworkParams();
     }
 
     /**
@@ -235,36 +131,6 @@ public class FreeBsdOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Returns the process list from ps.
-     *
-     * @param pid the pid
-     * @return the get process list from ps result
-     */
-    private List<OSProcess> getProcessListFromPS(int pid) {
-        String psCommand = pid < Normal._0 ? "ps -awwxo " + PS_COMMAND_ARGS
-                : "ps -wwxo " + PS_COMMAND_ARGS + " -p " + pid;
-
-        PredicateX<Map<PsKeywords, String>> hasKeywordArgs = psMap -> psMap.containsKey(PsKeywords.ARGS);
-        return Executor.runNative(psCommand).stream().skip(1).parallel()
-                .map(proc -> Parsing.stringToEnumMap(PsKeywords.class, proc.trim(), Symbol.C_SPACE))
-                .filter(hasKeywordArgs)
-                .map(
-                        psMap -> new FreeBsdOSProcess(
-                                pid < 0 ? Parsing.parseIntOrDefault(psMap.get(PsKeywords.PID), 0) : pid, psMap, this))
-                .filter(OperatingSystem.ProcessFiltering.VALID_PROCESS).collect(Collectors.toList());
-    }
-
-    /**
-     * Returns the process id.
-     *
-     * @return the get process id result
-     */
-    @Override
-    public int getProcessId() {
-        return FreeBsdLibc.INSTANCE.getpid();
-    }
-
-    /**
      * Returns the process count.
      *
      * @return the get process count result
@@ -280,64 +146,13 @@ public class FreeBsdOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Returns the thread id.
+     * Returns the process id.
      *
-     * @return the get thread id result
+     * @return the get process id result
      */
     @Override
-    public int getThreadId() {
-        NativeLongByReference pTid = new NativeLongByReference();
-        if (FreeBsdLibc.INSTANCE.thr_self(pTid) < 0) {
-            return 0;
-        }
-        return pTid.getValue().intValue();
-    }
-
-    /**
-     * Returns the current thread.
-     *
-     * @return the get current thread result
-     */
-    @Override
-    public OSThread getCurrentThread() {
-        OSProcess proc = getCurrentProcess();
-        final int tid = getThreadId();
-        return proc.getThreadDetails().stream().filter(t -> t.getThreadId() == tid).findFirst()
-                .orElseGet(() -> new FreeBsdOSThread(proc.getProcessID(), tid));
-    }
-
-    /**
-     * Returns the thread count.
-     *
-     * @return the get thread count result
-     */
-    @Override
-    public int getThreadCount() {
-        int threads = 0;
-        for (String proc : Executor.runNative("ps -axo nlwp")) {
-            threads += Parsing.parseIntOrDefault(proc.trim(), 0);
-        }
-        return threads;
-    }
-
-    /**
-     * Returns the system uptime.
-     *
-     * @return the get system uptime result
-     */
-    @Override
-    public long getSystemUptime() {
-        return System.currentTimeMillis() / 1000 - BOOTTIME;
-    }
-
-    /**
-     * Returns the system boot time.
-     *
-     * @return the get system boot time result
-     */
-    @Override
-    public long getSystemBootTime() {
-        return BOOTTIME;
+    public int getProcessId() {
+        return FreeBsdLibc.INSTANCE.getpid();
     }
 
     /**
@@ -377,13 +192,198 @@ public class FreeBsdOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Returns the network params.
+     * Returns the sessions.
      *
-     * @return the get network params result
+     * @return the get sessions result
      */
     @Override
-    public NetworkParams getNetworkParams() {
-        return new FreeBsdNetworkParams();
+    public List<OSSession> getSessions() {
+        return USE_WHO_COMMAND ? super.getSessions() : Who.queryUtxent();
+    }
+
+    /**
+     * Returns the system boot time.
+     *
+     * @return the get system boot time result
+     */
+    @Override
+    public long getSystemBootTime() {
+        return BOOTTIME;
+    }
+
+    /**
+     * Returns the system uptime.
+     *
+     * @return the get system uptime result
+     */
+    @Override
+    public long getSystemUptime() {
+        return System.currentTimeMillis() / 1000 - BOOTTIME;
+    }
+
+    /**
+     * Returns the thread count.
+     *
+     * @return the get thread count result
+     */
+    @Override
+    public int getThreadCount() {
+        int threads = 0;
+        for (String proc : Executor.runNative("ps -axo nlwp")) {
+            threads += Parsing.parseIntOrDefault(proc.trim(), 0);
+        }
+        return threads;
+    }
+
+    /**
+     * Returns the thread id.
+     *
+     * @return the get thread id result
+     */
+    @Override
+    public int getThreadId() {
+        NativeLongByReference pTid = new NativeLongByReference();
+        if (FreeBsdLibc.INSTANCE.thr_self(pTid) < 0) {
+            return 0;
+        }
+        return pTid.getValue().intValue();
+    }
+
+    /**
+     * Queries the all processes.
+     *
+     * @return the query all processes result
+     */
+    @Override
+    public List<OSProcess> queryAllProcesses() {
+        return getProcessListFromPS(-1);
+    }
+
+    /**
+     * Queries the child processes.
+     *
+     * @param parentPid the parent pid
+     * @return the query child processes result
+     */
+    @Override
+    public List<OSProcess> queryChildProcesses(int parentPid) {
+        List<OSProcess> allProcs = queryAllProcesses();
+        Set<Integer> descendantPids = getChildrenOrDescendants(allProcs, parentPid, false);
+        return allProcs.stream().filter(p -> descendantPids.contains(p.getProcessID())).collect(Collectors.toList());
+    }
+
+    /**
+     * Queries the descendant processes.
+     *
+     * @param parentPid the parent pid
+     * @return the query descendant processes result
+     */
+    @Override
+    public List<OSProcess> queryDescendantProcesses(int parentPid) {
+        List<OSProcess> allProcs = queryAllProcesses();
+        Set<Integer> descendantPids = getChildrenOrDescendants(allProcs, parentPid, true);
+        return allProcs.stream().filter(p -> descendantPids.contains(p.getProcessID())).collect(Collectors.toList());
+    }
+
+    /**
+     * Queries the family version info.
+     *
+     * @return the query family version info result
+     */
+    @Override
+    public Pair<String, OperatingSystem.OSVersionInfo> queryFamilyVersionInfo() {
+        String family = BsdSysctlKit.sysctl("kern.ostype", "FreeBSD");
+
+        String version = BsdSysctlKit.sysctl("kern.osrelease", Normal.EMPTY);
+        String versionInfo = BsdSysctlKit.sysctl("kern.version", Normal.EMPTY);
+        String buildNumber = versionInfo.split(Symbol.COLON)[0].replace(family, Normal.EMPTY)
+                .replace(version, Normal.EMPTY).trim();
+
+        return Pair.of(family, new OperatingSystem.OSVersionInfo(version, null, buildNumber));
+    }
+
+    /**
+     * Queries the manufacturer.
+     *
+     * @return the query manufacturer result
+     */
+    @Override
+    public String queryManufacturer() {
+        return "Unix/BSD";
+    }
+
+    /**
+     * Queries updates from the existing FreeBSD {@code pkg} repository catalog.
+     *
+     * @return the available package updates, or {@code AvailableUpdates.NONE} if {@code pkg} cannot be queried
+     */
+    @Override
+    protected org.miaixz.bus.health.builtin.software.AvailableUpdates queryAvailableUpdates() {
+        return FreeBsdAvailableUpdates.queryAvailableUpdates(this::getInstalledApplications);
+    }
+
+    /**
+     * Queries the bitness.
+     *
+     * @param jvmBitness the jvm bitness
+     * @return the query bitness result
+     */
+    @Override
+    protected int queryBitness(int jvmBitness) {
+        if (jvmBitness < 64 && Executor.getFirstAnswer("uname -m").indexOf("64") == -1) {
+            return jvmBitness;
+        }
+        return 64;
+    }
+
+    /**
+     * Queries the packages installed on this operating system.
+     *
+     * @return the installed applications
+     */
+    @Override
+    protected List<ApplicationInfo> queryInstalledApps() {
+        return FreeBsdInstalledApps.queryInstalledApps();
+    }
+
+    /**
+     * Returns the process list from ps.
+     *
+     * @param pid the pid
+     * @return the get process list from ps result
+     */
+    private List<OSProcess> getProcessListFromPS(int pid) {
+        String psCommand = pid < Normal._0 ? "ps -awwxo " + PS_COMMAND_ARGS
+                : "ps -wwxo " + PS_COMMAND_ARGS + " -p " + pid;
+
+        PredicateX<Map<PsKeywords, String>> hasKeywordArgs = psMap -> psMap.containsKey(PsKeywords.ARGS);
+        return Executor.runNative(psCommand).stream().skip(1).parallel()
+                .map(proc -> Parsing.stringToEnumMap(PsKeywords.class, proc.trim(), Symbol.C_SPACE))
+                .filter(hasKeywordArgs)
+                .map(
+                        psMap -> new FreeBsdOSProcess(
+                                pid < 0 ? Parsing.parseIntOrDefault(psMap.get(PsKeywords.PID), 0) : pid, psMap, this))
+                .filter(OperatingSystem.ProcessFiltering.VALID_PROCESS).collect(Collectors.toList());
+    }
+
+    /**
+     * Queries the system boot time.
+     *
+     * @return the query system boot time result
+     */
+    private static long querySystemBootTime() {
+        FreeBsdLibc.Timeval tv = new FreeBsdLibc.Timeval();
+        if (!BsdSysctlKit.sysctl("kern.boottime", tv) || tv.tv_sec == 0) {
+            // Usually this works. If it doesn't, fall back to text parsing.
+            // Boot time will be the first consecutive string of digits.
+            return Parsing.parseLongOrDefault(
+                    Executor.getFirstAnswer("sysctl -n kern.boottime").split(Symbol.COMMA)[0]
+                            .replaceAll("\\D", Normal.EMPTY),
+                    System.currentTimeMillis() / 1000);
+        }
+        // tv now points to a 128-bit timeval structure for boot time.
+        // First 8 bytes are seconds, second 8 bytes are microseconds (we ignore)
+        return tv.tv_sec;
     }
 
     /**

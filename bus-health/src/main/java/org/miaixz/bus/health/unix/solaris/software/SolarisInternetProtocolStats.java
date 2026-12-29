@@ -65,6 +65,36 @@ public class SolarisInternetProtocolStats extends AbstractInternetProtocolStats 
     }
 
     /**
+     * Returns the tc pv4 stats.
+     *
+     * @return the get tc pv4 stats result
+     */
+    @Override
+    public InternetProtocolStats.TcpStats getTCPv4Stats() {
+        return getTcpStats();
+    }
+
+    /**
+     * Returns the ud pv4 stats.
+     *
+     * @return the get ud pv4 stats result
+     */
+    @Override
+    public InternetProtocolStats.UdpStats getUDPv4Stats() {
+        return getUdpStats();
+    }
+
+    /**
+     * Reads the numeric value before any adjacent statistic on the same line.
+     *
+     * @param value the text following the equals sign
+     * @return the value, or zero if malformed
+     */
+    private static long firstLong(String value) {
+        return Parsing.parseLongOrDefault(Pattern.SPACES_PATTERN.split(value.trim(), 2)[0], 0L);
+    }
+
+    /**
      * Returns the tcp stats.
      *
      * @return the get tcp stats result
@@ -188,16 +218,6 @@ public class SolarisInternetProtocolStats extends AbstractInternetProtocolStats 
     }
 
     /**
-     * Reads the numeric value before any adjacent statistic on the same line.
-     *
-     * @param value the text following the equals sign
-     * @return the value, or zero if malformed
-     */
-    private static long firstLong(String value) {
-        return Parsing.parseLongOrDefault(Pattern.SPACES_PATTERN.split(value.trim(), 2)[0], 0L);
-    }
-
-    /**
      * Returns the split on prefix result.
      *
      * @param s      the s
@@ -217,26 +237,6 @@ public class SolarisInternetProtocolStats extends AbstractInternetProtocolStats 
             }
         }
         return stats;
-    }
-
-    /**
-     * Returns the tc pv4 stats.
-     *
-     * @return the get tc pv4 stats result
-     */
-    @Override
-    public InternetProtocolStats.TcpStats getTCPv4Stats() {
-        return getTcpStats();
-    }
-
-    /**
-     * Returns the ud pv4 stats.
-     *
-     * @return the get ud pv4 stats result
-     */
-    @Override
-    public InternetProtocolStats.UdpStats getUDPv4Stats() {
-        return getUdpStats();
     }
 
 }

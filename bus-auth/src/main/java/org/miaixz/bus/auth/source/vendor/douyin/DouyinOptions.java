@@ -94,16 +94,24 @@ public record DouyinOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
     }
 
     /**
-     * Tests one value against the historical Douyin open-platform scope vocabulary.
+     * Returns a diagnostic description without client, credential, or callback values.
      *
-     * @param value scope value
-     * @return whether Douyin accepts the scope
+     * @return redacted options description
      */
-    private static boolean scope(final String value) {
-        return switch (value) {
-            case "user_info", "aweme.share", "im.share", "renew_refresh_token", "following.list", "fans.list", "video.create", "video.delete", "video.data", "video.list", "share_with_source", "mobile", "mobile_alert", "video.search", "poi.search", "login_id", "data.external.user", "data.external.item", "fans.data", "hotsearch", "star_top_score_display", "star_tops", "star_author_score_display", "data.external.sdk_share", "discovery.ent" -> true;
-            default -> false;
-        };
+    @Override
+    public String toString() {
+        return "DouyinOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
+                + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<DouyinOptions> type() {
+        return DouyinOptions.class;
     }
 
     /**
@@ -133,24 +141,16 @@ public record DouyinOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
     }
 
     /**
-     * Returns this immutable configuration implementation type.
+     * Tests one value against the historical Douyin open-platform scope vocabulary.
      *
-     * @return exact Options implementation class
+     * @param value scope value
+     * @return whether Douyin accepts the scope
      */
-    @Override
-    public Class<DouyinOptions> type() {
-        return DouyinOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic description without client, credential, or callback values.
-     *
-     * @return redacted options description
-     */
-    @Override
-    public String toString() {
-        return "DouyinOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
-                + Symbol.C_BRACKET_RIGHT;
+    private static boolean scope(final String value) {
+        return switch (value) {
+            case "user_info", "aweme.share", "im.share", "renew_refresh_token", "following.list", "fans.list", "video.create", "video.delete", "video.data", "video.list", "share_with_source", "mobile", "mobile_alert", "video.search", "poi.search", "login_id", "data.external.user", "data.external.item", "fans.data", "hotsearch", "star_top_score_display", "star_tops", "star_author_score_display", "data.external.sdk_share", "discovery.ent" -> true;
+            default -> false;
+        };
     }
 
 }

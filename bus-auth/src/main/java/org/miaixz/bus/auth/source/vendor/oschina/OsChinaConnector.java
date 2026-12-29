@@ -41,16 +41,6 @@ public class OsChinaConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable OsChina platform key.
-     *
-     * @return stable OsChina platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return OsChinaManifest.ID;
-    }
-
-    /**
      * Binds the OsChina manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -63,6 +53,16 @@ public class OsChinaConnector implements VendorConnector {
                 List.of(
                         VendorRegistry
                                 .adapter(OsChinaManifest.class, OsChinaSourceAdapter::new, OsChinaManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable OsChina platform key.
+     *
+     * @return stable OsChina platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return OsChinaManifest.ID;
     }
 
 }

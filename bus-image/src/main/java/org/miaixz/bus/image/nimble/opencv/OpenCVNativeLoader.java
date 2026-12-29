@@ -49,15 +49,6 @@ public class OpenCVNativeLoader extends org.miaixz.bus.opencv.osgi.OpenCVNativeL
     }
 
     /**
-     * Ensures that the shared native OpenCV binding is initialized for this class loader.
-     *
-     * @throws UnsatisfiedLinkError if no usable native binding can be loaded
-     */
-    public static void loader() {
-        new OpenCVNativeLoader().init();
-    }
-
-    /**
      * Accepts an already loaded binding or loads it from the library path, falling back to a packaged platform
      * resource. Successful initialization is cached; repeated calls return without loading the library again.
      *
@@ -104,6 +95,15 @@ public class OpenCVNativeLoader extends org.miaixz.bus.opencv.osgi.OpenCVNativeL
             loaded = true;
             Logger.info(false, "Image", "Successfully loaded OpenCV native library.");
         }
+    }
+
+    /**
+     * Ensures that the shared native OpenCV binding is initialized for this class loader.
+     *
+     * @throws UnsatisfiedLinkError if no usable native binding can be loaded
+     */
+    public static void loader() {
+        new OpenCVNativeLoader().init();
     }
 
     /**

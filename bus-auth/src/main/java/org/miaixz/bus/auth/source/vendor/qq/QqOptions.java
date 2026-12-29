@@ -96,16 +96,24 @@ public record QqOptions(Vendor.Id vendor, Vendor.Variant variant, String clientI
     }
 
     /**
-     * Determines whether one requested value belongs to QQ Open Platform's preserved scope vocabulary.
+     * Returns a diagnostic representation without client, credential-reference, or callback values.
      *
-     * @param value validated non-blank scope value
-     * @return {@code true} when QQ Open Platform registers the scope
+     * @return redacted immutable options summary
      */
-    private static boolean openScope(final String value) {
-        return switch (value) {
-            case "get_user_info", "get_vip_info", "get_vip_rich_info", "list_album", "upload_pic", "add_album", "list_photo" -> true;
-            default -> false;
-        };
+    @Override
+    public String toString() {
+        return "QqOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
+                + ", preferUnionId=" + preferUnionId + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<QqOptions> type() {
+        return QqOptions.class;
     }
 
     /**
@@ -138,24 +146,16 @@ public record QqOptions(Vendor.Id vendor, Vendor.Variant variant, String clientI
     }
 
     /**
-     * Returns this immutable configuration implementation type.
+     * Determines whether one requested value belongs to QQ Open Platform's preserved scope vocabulary.
      *
-     * @return exact Options implementation class
+     * @param value validated non-blank scope value
+     * @return {@code true} when QQ Open Platform registers the scope
      */
-    @Override
-    public Class<QqOptions> type() {
-        return QqOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic representation without client, credential-reference, or callback values.
-     *
-     * @return redacted immutable options summary
-     */
-    @Override
-    public String toString() {
-        return "QqOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
-                + ", preferUnionId=" + preferUnionId + Symbol.C_BRACKET_RIGHT;
+    private static boolean openScope(final String value) {
+        return switch (value) {
+            case "get_user_info", "get_vip_info", "get_vip_rich_info", "list_album", "upload_pic", "add_album", "list_photo" -> true;
+            default -> false;
+        };
     }
 
 }

@@ -83,137 +83,6 @@ public class ChineseNumberFormatter {
     }
 
     /**
-     * Converts an Arabic numeral (integer, positive or negative) to a concise Chinese representation with section units
-     * after rounding. For example, -55,555 becomes -5.56万.
-     *
-     * @param amount The number to format.
-     * @return The formatted Chinese string.
-     */
-    public static String formatSimple(final long amount) {
-        if (amount < 1_0000 && amount > -1_0000) {
-            return String.valueOf(amount);
-        }
-        final String res;
-        if (amount < 1_0000_0000 && amount > -1_0000_0000) {
-            res = MathKit.div(amount, 1_0000, 2) + Symbol.L_TEN_THOUSAND;
-        } else if (amount < 1_0000_0000_0000L && amount > -1_0000_0000_0000L) {
-            res = MathKit.div(amount, 1_0000_0000, 2) + Symbol.L_ONE_HUNDRED_MILLION;
-        } else {
-            res = MathKit.div(amount, 1_0000_0000_0000L, 2) + Symbol.L_TEN_THOUSAND + Symbol.L_ONE_HUNDRED_MILLION;
-        }
-        return res;
-    }
-
-    /**
-     * Converts a numeric character to its Chinese numeral equivalent. Non-numeric characters are returned as is.
-     *
-     * @param c                The numeric character ('0'-'9').
-     * @param isUseTraditional Whether to use traditional characters.
-     * @return The Chinese numeral character.
-     */
-    public static char formatChar(final char c, final boolean isUseTraditional) {
-        if (c < Symbol.C_ZERO || c > Symbol.C_NINE) {
-            return c;
-        }
-        return singleNumberToChinese(c - Symbol.C_ZERO, isUseTraditional);
-    }
-
-    /**
-     * Gets the default instance of {@link ChineseNumberFormatter}.
-     *
-     * @return A new {@link ChineseNumberFormatter} instance.
-     */
-    public static ChineseNumberFormatter of() {
-        return new ChineseNumberFormatter();
-    }
-
-    /**
-     * Converts a single digit to its Chinese character representation.
-     *
-     * @param number           The digit (0-9).
-     * @param isUseTraditional Whether to use traditional characters.
-     * @return The Chinese character.
-     */
-    private static char singleNumberToChinese(final int number, final boolean isUseTraditional) {
-        if (0 == number) {
-            return DIGITS[0];
-        }
-        // Simplified characters are at odd indices, traditional at even (except for zero).
-        return DIGITS[number * 2 - (isUseTraditional ? 0 : 1)];
-    }
-
-    /**
-     * Adds a '零' (zero) character to the beginning of the string if it's needed to bridge gaps between different place
-     * value sections (e.g., between thousands and tens in 1010).
-     *
-     * @param chineseStr The string builder to modify.
-     */
-    private static void addPreZero(final StringBuilder chineseStr) {
-        if (StringKit.isEmpty(chineseStr)) {
-            return;
-        }
-        if (Symbol.C_UL_ZERO != chineseStr.charAt(0)) {
-            chineseStr.insert(0, Symbol.C_UL_ZERO);
-        }
-    }
-
-    /**
-     * Sets whether to use traditional characters (financial format), e.g., 壹拾贰圆叁角贰分.
-     *
-     * @param useTraditional {@code true} to use traditional characters.
-     * @return this instance for chaining.
-     */
-    public ChineseNumberFormatter setUseTraditional(final boolean useTraditional) {
-        this.useTraditional = useTraditional;
-        return this;
-    }
-
-    /**
-     * Sets whether to use money mode, which adds currency units like 元(Yuan), 角(Jiao), 分(Fen).
-     *
-     * @param moneyMode {@code true} to use money mode.
-     * @return this instance for chaining.
-     */
-    public ChineseNumberFormatter setMoneyMode(final boolean moneyMode) {
-        this.moneyMode = moneyMode;
-        return this;
-    }
-
-    /**
-     * Sets whether to use colloquial mode, which simplifies numbers. For example, "一十一" (yī shí yī) becomes "十一" (shí
-     * yī) for 11.
-     *
-     * @param colloquialMode {@code true} to use colloquial mode.
-     * @return this instance for chaining.
-     */
-    public ChineseNumberFormatter setColloquialMode(final boolean colloquialMode) {
-        this.colloquialMode = colloquialMode;
-        return this;
-    }
-
-    /**
-     * Sets the name for representing negative numbers (default is "负").
-     *
-     * @param negativeName The name for negative numbers (must not be null).
-     * @return this instance for chaining.
-     */
-    public ChineseNumberFormatter setNegativeName(final String negativeName) {
-        this.negativeName = Assert.notNull(negativeName);
-        return this;
-    }
-
-    /**
-     * Sets the currency unit name (default is "元"). Can be set to "圆" for formal contexts.
-     *
-     * @param unitName The currency unit name.
-     * @return this instance for chaining.
-     */
-    public ChineseNumberFormatter setUnitName(final String unitName) {
-        this.unitName = Assert.notNull(unitName);
-        return this;
-    }
-
-    /**
      * Converts a {@link BigDecimal} to its Chinese representation. Supports integers and decimals.
      *
      * @param amount The number to format.
@@ -305,6 +174,122 @@ public class ChineseNumberFormatter {
     }
 
     /**
+     * Converts a numeric character to its Chinese numeral equivalent. Non-numeric characters are returned as is.
+     *
+     * @param c                The numeric character ('0'-'9').
+     * @param isUseTraditional Whether to use traditional characters.
+     * @return The Chinese numeral character.
+     */
+    public static char formatChar(final char c, final boolean isUseTraditional) {
+        if (c < Symbol.C_ZERO || c > Symbol.C_NINE) {
+            return c;
+        }
+        return singleNumberToChinese(c - Symbol.C_ZERO, isUseTraditional);
+    }
+
+    /**
+     * Converts an Arabic numeral (integer, positive or negative) to a concise Chinese representation with section units
+     * after rounding. For example, -55,555 becomes -5.56万.
+     *
+     * @param amount The number to format.
+     * @return The formatted Chinese string.
+     */
+    public static String formatSimple(final long amount) {
+        if (amount < 1_0000 && amount > -1_0000) {
+            return String.valueOf(amount);
+        }
+        final String res;
+        if (amount < 1_0000_0000 && amount > -1_0000_0000) {
+            res = MathKit.div(amount, 1_0000, 2) + Symbol.L_TEN_THOUSAND;
+        } else if (amount < 1_0000_0000_0000L && amount > -1_0000_0000_0000L) {
+            res = MathKit.div(amount, 1_0000_0000, 2) + Symbol.L_ONE_HUNDRED_MILLION;
+        } else {
+            res = MathKit.div(amount, 1_0000_0000_0000L, 2) + Symbol.L_TEN_THOUSAND + Symbol.L_ONE_HUNDRED_MILLION;
+        }
+        return res;
+    }
+
+    /**
+     * Gets the default instance of {@link ChineseNumberFormatter}.
+     *
+     * @return A new {@link ChineseNumberFormatter} instance.
+     */
+    public static ChineseNumberFormatter of() {
+        return new ChineseNumberFormatter();
+    }
+
+    /**
+     * Sets whether to use colloquial mode, which simplifies numbers. For example, "一十一" (yī shí yī) becomes "十一" (shí
+     * yī) for 11.
+     *
+     * @param colloquialMode {@code true} to use colloquial mode.
+     * @return this instance for chaining.
+     */
+    public ChineseNumberFormatter setColloquialMode(final boolean colloquialMode) {
+        this.colloquialMode = colloquialMode;
+        return this;
+    }
+
+    /**
+     * Sets whether to use money mode, which adds currency units like 元(Yuan), 角(Jiao), 分(Fen).
+     *
+     * @param moneyMode {@code true} to use money mode.
+     * @return this instance for chaining.
+     */
+    public ChineseNumberFormatter setMoneyMode(final boolean moneyMode) {
+        this.moneyMode = moneyMode;
+        return this;
+    }
+
+    /**
+     * Sets the name for representing negative numbers (default is "负").
+     *
+     * @param negativeName The name for negative numbers (must not be null).
+     * @return this instance for chaining.
+     */
+    public ChineseNumberFormatter setNegativeName(final String negativeName) {
+        this.negativeName = Assert.notNull(negativeName);
+        return this;
+    }
+
+    /**
+     * Sets the currency unit name (default is "元"). Can be set to "圆" for formal contexts.
+     *
+     * @param unitName The currency unit name.
+     * @return this instance for chaining.
+     */
+    public ChineseNumberFormatter setUnitName(final String unitName) {
+        this.unitName = Assert.notNull(unitName);
+        return this;
+    }
+
+    /**
+     * Sets whether to use traditional characters (financial format), e.g., 壹拾贰圆叁角贰分.
+     *
+     * @param useTraditional {@code true} to use traditional characters.
+     * @return this instance for chaining.
+     */
+    public ChineseNumberFormatter setUseTraditional(final boolean useTraditional) {
+        this.useTraditional = useTraditional;
+        return this;
+    }
+
+    /**
+     * Adds a '零' (zero) character to the beginning of the string if it's needed to bridge gaps between different place
+     * value sections (e.g., between thousands and tens in 1010).
+     *
+     * @param chineseStr The string builder to modify.
+     */
+    private static void addPreZero(final StringBuilder chineseStr) {
+        if (StringKit.isEmpty(chineseStr)) {
+            return;
+        }
+        if (Symbol.C_UL_ZERO != chineseStr.charAt(0)) {
+            chineseStr.insert(0, Symbol.C_UL_ZERO);
+        }
+    }
+
+    /**
      * Converts the integer part of a positive number to its Chinese numeral string.
      *
      * @param amount The number to convert.
@@ -379,6 +364,21 @@ public class ChineseNumberFormatter {
             return chineseStr.substring(1);
         }
         return chineseStr.toString();
+    }
+
+    /**
+     * Converts a single digit to its Chinese character representation.
+     *
+     * @param number           The digit (0-9).
+     * @param isUseTraditional Whether to use traditional characters.
+     * @return The Chinese character.
+     */
+    private static char singleNumberToChinese(final int number, final boolean isUseTraditional) {
+        if (0 == number) {
+            return DIGITS[0];
+        }
+        // Simplified characters are at odd indices, traditional at even (except for zero).
+        return DIGITS[number * 2 - (isUseTraditional ? 0 : 1)];
     }
 
     /**

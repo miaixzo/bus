@@ -46,6 +46,304 @@ public class AwardEmojiApi extends AbstractApi {
     }
 
     /**
+     * Add an award emoji for the specified issue.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/award_emoji</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param issueIid        the issue IID to add the award emoji to
+     * @param name            the name of the award emoji to add
+     * @return an AwardEmoji instance for the added award emoji
+     * @throws RelevantException if any exception occurs
+     */
+    public AwardEmoji addIssueAwardEmoji(Object projectIdOrPath, Long issueIid, String name) throws RelevantException {
+        GitLabApiForm form = new GitLabApiForm().withParam("name", name, true);
+        Response response = post(
+                Response.Status.CREATED,
+                form.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "issues",
+                issueIid,
+                "award_emoji");
+        return (response.readEntity(AwardEmoji.class));
+    }
+
+    /**
+     * Add an award emoji for the specified issue note.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/notes/:noteId/award_emoji</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param issueIid        the issue IID of the issue that owns the note
+     * @param noteId          the note ID to add the award emoji to
+     * @param name            the name of the award emoji to add
+     * @return an AwardEmoji instance for the added award emoji
+     * @throws RelevantException if any exception occurs
+     */
+    public AwardEmoji addIssueNoteAwardEmoji(Object projectIdOrPath, Long issueIid, Long noteId, String name)
+            throws RelevantException {
+        GitLabApiForm form = new GitLabApiForm().withParam("name", name, true);
+        Response response = post(
+                Response.Status.CREATED,
+                form.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "issues",
+                issueIid,
+                "notes",
+                noteId,
+                "award_emoji");
+        return (response.readEntity(AwardEmoji.class));
+    }
+
+    /**
+     * Add an award emoji to the specified merge request.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/merge_requests/:merge_request_iid/award_emoji</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param mergeRequestIid the merge request IID to add the award emoji to
+     * @param name            the name of the award emoji to add
+     * @return an AwardEmoji instance for the added award emoji
+     * @throws RelevantException if any exception occurs
+     */
+    public AwardEmoji addMergeRequestAwardEmoji(Object projectIdOrPath, Long mergeRequestIid, String name)
+            throws RelevantException {
+        GitLabApiForm form = new GitLabApiForm().withParam("name", name, true);
+        Response response = post(
+                Response.Status.CREATED,
+                form.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "merge_requests",
+                mergeRequestIid,
+                "award_emoji");
+        return (response.readEntity(AwardEmoji.class));
+    }
+
+    /**
+     * Add an award emoji for the specified merge request note.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/merge_requests/:merge_request_iid/notes/:noteId/award_emoji</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param mergeRequestIid the merge request IID of the merge request that owns the note
+     * @param noteId          the note ID to add the award emoji to
+     * @param name            the name of the award emoji to add
+     * @return an AwardEmoji instance for the added award emoji
+     * @throws RelevantException if any exception occurs
+     */
+    public AwardEmoji addMergeRequestAwardEmoji(Object projectIdOrPath, Long mergeRequestIid, Long noteId, String name)
+            throws RelevantException {
+        GitLabApiForm form = new GitLabApiForm().withParam("name", name, true);
+        Response response = post(
+                Response.Status.CREATED,
+                form.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "merge_requests",
+                mergeRequestIid,
+                "notes",
+                noteId,
+                "award_emoji");
+        return (response.readEntity(AwardEmoji.class));
+    }
+
+    /**
+     * Add an award emoji to the specified snippet.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/snippets/:snippet_id/award_emoji</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param snippetId       the snippet ID to add the award emoji to
+     * @param name            the name of the award emoji to add
+     * @return an AwardEmoji instance for the added award emoji
+     * @throws RelevantException if any exception occurs
+     */
+    public AwardEmoji addSnippetAwardEmoji(Object projectIdOrPath, Long snippetId, String name)
+            throws RelevantException {
+        GitLabApiForm form = new GitLabApiForm().withParam("name", name, true);
+        Response response = post(
+                Response.Status.CREATED,
+                form.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "snippets",
+                snippetId,
+                "award_emoji");
+        return (response.readEntity(AwardEmoji.class));
+    }
+
+    /**
+     * Delete an award emoji from the specified issue.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /projects/:id/issues/:issue_iid/award_emoji/:award_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param issueIid        the issue IID to delete the award emoji from
+     * @param awardId         the ID of the award emoji to delete
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteIssueAwardEmoji(Object projectIdOrPath, Long issueIid, Long awardId) throws RelevantException {
+        delete(
+                Response.Status.NO_CONTENT,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "issues",
+                issueIid,
+                "award_emoji",
+                awardId);
+    }
+
+    /**
+     * Delete an award emoji from the specified issue note.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /projects/:id/issues/:issue_iid/notes/:note_id/award_emoji/:award_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param issueIid        the issue IID that owns the note
+     * @param noteId          the note ID of the note to delete the award emoji from
+     * @param awardId         the ID of the award emoji to delete
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteIssueNoteAwardEmoji(Object projectIdOrPath, Long issueIid, Long noteId, Long awardId)
+            throws RelevantException {
+        delete(
+                Response.Status.NO_CONTENT,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "issues",
+                issueIid,
+                "notes",
+                noteId,
+                "award_emoji",
+                awardId);
+    }
+
+    /**
+     * Delete an award emoji from the specified merge request.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /projects/:id/merge_requests/:merge_request_iid/award_emoji/:award_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param mergeRequestIid the merge request IID to delete the award emoji from
+     * @param awardId         the ID of the award emoji to delete
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteMergeRequestAwardEmoji(Object projectIdOrPath, Long mergeRequestIid, Long awardId)
+            throws RelevantException {
+        delete(
+                Response.Status.NO_CONTENT,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "merge_requests",
+                mergeRequestIid,
+                "award_emoji",
+                awardId);
+    }
+
+    /**
+     * Delete an award emoji from the specified merge request note.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /projects/:id/merge_requests/:merge_request_iid/notes/:note_id/award_emoji/:award_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param mergeRequestIid the merge request IID of the merge request that owns the note
+     * @param noteId          the note ID of the note to delete the award emoji from
+     * @param awardId         the ID of the award emoji to delete
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteMergeRequestNoteAwardEmoji(
+            Object projectIdOrPath,
+            Long mergeRequestIid,
+            Long noteId,
+            Long awardId) throws RelevantException {
+        delete(
+                Response.Status.NO_CONTENT,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "merge_requests",
+                mergeRequestIid,
+                "notes",
+                noteId,
+                "award_emoji",
+                awardId);
+    }
+
+    /**
+     * Delete an award emoji from the specified snippet.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /projects/:id/snippets/:snippet_id/award_emoji/:award_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param snippetId       the snippet ID to delete the award emoji from
+     * @param awardId         the ID of the award emoji to delete
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteSnippetAwardEmoji(Object projectIdOrPath, Long snippetId, Long awardId) throws RelevantException {
+        delete(
+                Response.Status.NO_CONTENT,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "snippets",
+                snippetId,
+                "award_emoji",
+                awardId);
+    }
+
+    /**
+     * Get the specified award emoji for the specified issue.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/issues/:issue_iid/award_emoji/:award_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param issueIid        the issue IID to get the award emoji for
+     * @param awardId         the ID of the award emoji to get
+     * @return an AwardEmoji instance for the specified award emoji
+     * @throws RelevantException if any exception occurs
+     */
+    public AwardEmoji getIssueAwardEmoji(Object projectIdOrPath, Long issueIid, Long awardId) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                getPageQueryParams(1, getDefaultPerPage()),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "issues",
+                issueIid,
+                "award_emoji",
+                awardId);
+        return (response.readEntity(AwardEmoji.class));
+    }
+
+    /**
      * Get a list of award emoji for the specified issue.
      *
      * <pre>
@@ -71,54 +369,33 @@ public class AwardEmojiApi extends AbstractApi {
     }
 
     /**
-     * Get a list of award emoji for the specified merge request.
+     * Get the specified award emoji for the specified issue note.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/award_emoji</code>
+     * <code>GitLab Endpoint: GET /projects/:id/issues/:issue_iid/notes/:note_id/award_emoji/:award_id</code>
      * </pre>
      *
      * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param mergeRequestIid the merge request IID to get the award emojis for
-     * @return a list of AwardEmoji for the specified merge request
+     * @param issueIid        the issue IID of the issue that owns the note
+     * @param noteId          the note ID to get the award emoji from
+     * @param awardId         the ID of the award emoji to get
+     * @return an AwardEmoji instance for the specified award emoji
      * @throws RelevantException if any exception occurs
      */
-    public List<AwardEmoji> getMergeRequestAwardEmojis(Object projectIdOrPath, Long mergeRequestIid)
+    public AwardEmoji getIssueNoteAwardEmoji(Object projectIdOrPath, Long issueIid, Long noteId, Long awardId)
             throws RelevantException {
         Response response = get(
                 Response.Status.OK,
                 getPageQueryParams(1, getDefaultPerPage()),
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
-                "merge_requests",
-                mergeRequestIid,
-                "award_emoji");
-        return response.readEntity(new GenericType<>() {
-        });
-    }
-
-    /**
-     * Get a list of award emoji for the specified snippet.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/snippets/:snippet_id/award_emoji</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param snippetId       the snippet ID to get the award emojis for
-     * @return a list of AwardEmoji for the specified snippet
-     * @throws RelevantException if any exception occurs
-     */
-    public List<AwardEmoji> getSnippetAwardEmojis(Object projectIdOrPath, Long snippetId) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                getPageQueryParams(1, getDefaultPerPage()),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "snippets",
-                snippetId,
-                "award_emoji");
-        return response.readEntity(new GenericType<>() {
-        });
+                "issues",
+                issueIid,
+                "notes",
+                noteId,
+                "award_emoji",
+                awardId);
+        return (response.readEntity(AwardEmoji.class));
     }
 
     /**
@@ -151,79 +428,6 @@ public class AwardEmojiApi extends AbstractApi {
     }
 
     /**
-     * Get a list of award emoji for the specified issue note.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/issues/:issue_iid/notes/:note_id/award_emoji</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param issueIid        the issue IID of the issue that owns the note
-     * @param noteId          the note ID to get the award emojis for
-     * @return a list of AwardEmoji for the specified note
-     * @throws RelevantException if any exception occurs
-     */
-    public List<AwardEmoji> getNoteAwardEmojis(Object projectIdOrPath, Long issueIid, Long noteId)
-            throws RelevantException {
-        return getIssueNoteAwardEmojis(projectIdOrPath, issueIid, noteId);
-    }
-
-    /**
-     * Get a list of award emoji for the specified merge request note.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/notes/:note_id/award_emoji</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param mergeRequestIid the merge request IID of the merge request that owns the note
-     * @param noteId          the note ID to get the award emojis for
-     * @return a list of AwardEmoji for the specified note
-     * @throws RelevantException if any exception occurs
-     */
-    public List<AwardEmoji> getMergeRequestNoteAwardEmojis(Object projectIdOrPath, Long mergeRequestIid, Long noteId)
-            throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                getPageQueryParams(1, getDefaultPerPage()),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "merge_requests",
-                mergeRequestIid,
-                "notes",
-                noteId,
-                "award_emoji");
-        return response.readEntity(new GenericType<>() {
-        });
-    }
-
-    /**
-     * Get the specified award emoji for the specified issue.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/issues/:issue_iid/award_emoji/:award_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param issueIid        the issue IID to get the award emoji for
-     * @param awardId         the ID of the award emoji to get
-     * @return an AwardEmoji instance for the specified award emoji
-     * @throws RelevantException if any exception occurs
-     */
-    public AwardEmoji getIssueAwardEmoji(Object projectIdOrPath, Long issueIid, Long awardId) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                getPageQueryParams(1, getDefaultPerPage()),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "issues",
-                issueIid,
-                "award_emoji",
-                awardId);
-        return (response.readEntity(AwardEmoji.class));
-    }
-
-    /**
      * Get the specified award emoji for the specified merge request.
      *
      * <pre>
@@ -251,60 +455,29 @@ public class AwardEmojiApi extends AbstractApi {
     }
 
     /**
-     * Get the specified award emoji for the specified snippet.
+     * Get a list of award emoji for the specified merge request.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/snippets/:snippet_id/award_emoji/:award_id</code>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/award_emoji</code>
      * </pre>
      *
      * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param snippetId       the snippet ID to get the award emoji for
-     * @param awardId         the ID of the award emoji to get
-     * @return an AwardEmoji instance for the specified award emoji
+     * @param mergeRequestIid the merge request IID to get the award emojis for
+     * @return a list of AwardEmoji for the specified merge request
      * @throws RelevantException if any exception occurs
      */
-    public AwardEmoji getSnippetAwardEmoji(Object projectIdOrPath, Long snippetId, Long awardId)
+    public List<AwardEmoji> getMergeRequestAwardEmojis(Object projectIdOrPath, Long mergeRequestIid)
             throws RelevantException {
         Response response = get(
                 Response.Status.OK,
                 getPageQueryParams(1, getDefaultPerPage()),
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
-                "snippets",
-                snippetId,
-                "award_emoji",
-                awardId);
-        return (response.readEntity(AwardEmoji.class));
-    }
-
-    /**
-     * Get the specified award emoji for the specified issue note.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/issues/:issue_iid/notes/:note_id/award_emoji/:award_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param issueIid        the issue IID of the issue that owns the note
-     * @param noteId          the note ID to get the award emoji from
-     * @param awardId         the ID of the award emoji to get
-     * @return an AwardEmoji instance for the specified award emoji
-     * @throws RelevantException if any exception occurs
-     */
-    public AwardEmoji getIssueNoteAwardEmoji(Object projectIdOrPath, Long issueIid, Long noteId, Long awardId)
-            throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                getPageQueryParams(1, getDefaultPerPage()),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "issues",
-                issueIid,
-                "notes",
-                noteId,
-                "award_emoji",
-                awardId);
-        return (response.readEntity(AwardEmoji.class));
+                "merge_requests",
+                mergeRequestIid,
+                "award_emoji");
+        return response.readEntity(new GenericType<>() {
+        });
     }
 
     /**
@@ -341,275 +514,102 @@ public class AwardEmojiApi extends AbstractApi {
     }
 
     /**
-     * Add an award emoji for the specified issue.
+     * Get a list of award emoji for the specified merge request note.
      *
      * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/award_emoji</code>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/notes/:note_id/award_emoji</code>
      * </pre>
      *
      * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param issueIid        the issue IID to add the award emoji to
-     * @param name            the name of the award emoji to add
-     * @return an AwardEmoji instance for the added award emoji
+     * @param mergeRequestIid the merge request IID of the merge request that owns the note
+     * @param noteId          the note ID to get the award emojis for
+     * @return a list of AwardEmoji for the specified note
      * @throws RelevantException if any exception occurs
      */
-    public AwardEmoji addIssueAwardEmoji(Object projectIdOrPath, Long issueIid, String name) throws RelevantException {
-        GitLabApiForm form = new GitLabApiForm().withParam("name", name, true);
-        Response response = post(
-                Response.Status.CREATED,
-                form.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "issues",
-                issueIid,
-                "award_emoji");
-        return (response.readEntity(AwardEmoji.class));
-    }
-
-    /**
-     * Add an award emoji to the specified merge request.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/merge_requests/:merge_request_iid/award_emoji</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param mergeRequestIid the merge request IID to add the award emoji to
-     * @param name            the name of the award emoji to add
-     * @return an AwardEmoji instance for the added award emoji
-     * @throws RelevantException if any exception occurs
-     */
-    public AwardEmoji addMergeRequestAwardEmoji(Object projectIdOrPath, Long mergeRequestIid, String name)
+    public List<AwardEmoji> getMergeRequestNoteAwardEmojis(Object projectIdOrPath, Long mergeRequestIid, Long noteId)
             throws RelevantException {
-        GitLabApiForm form = new GitLabApiForm().withParam("name", name, true);
-        Response response = post(
-                Response.Status.CREATED,
-                form.asMap(),
+        Response response = get(
+                Response.Status.OK,
+                getPageQueryParams(1, getDefaultPerPage()),
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
                 "merge_requests",
                 mergeRequestIid,
+                "notes",
+                noteId,
                 "award_emoji");
-        return (response.readEntity(AwardEmoji.class));
+        return response.readEntity(new GenericType<>() {
+        });
     }
 
     /**
-     * Add an award emoji to the specified snippet.
+     * Get a list of award emoji for the specified issue note.
      *
      * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/snippets/:snippet_id/award_emoji</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param snippetId       the snippet ID to add the award emoji to
-     * @param name            the name of the award emoji to add
-     * @return an AwardEmoji instance for the added award emoji
-     * @throws RelevantException if any exception occurs
-     */
-    public AwardEmoji addSnippetAwardEmoji(Object projectIdOrPath, Long snippetId, String name)
-            throws RelevantException {
-        GitLabApiForm form = new GitLabApiForm().withParam("name", name, true);
-        Response response = post(
-                Response.Status.CREATED,
-                form.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "snippets",
-                snippetId,
-                "award_emoji");
-        return (response.readEntity(AwardEmoji.class));
-    }
-
-    /**
-     * Add an award emoji for the specified issue note.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/notes/:noteId/award_emoji</code>
+     * <code>GitLab Endpoint: GET /projects/:id/issues/:issue_iid/notes/:note_id/award_emoji</code>
      * </pre>
      *
      * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
      * @param issueIid        the issue IID of the issue that owns the note
-     * @param noteId          the note ID to add the award emoji to
-     * @param name            the name of the award emoji to add
-     * @return an AwardEmoji instance for the added award emoji
+     * @param noteId          the note ID to get the award emojis for
+     * @return a list of AwardEmoji for the specified note
      * @throws RelevantException if any exception occurs
      */
-    public AwardEmoji addIssueNoteAwardEmoji(Object projectIdOrPath, Long issueIid, Long noteId, String name)
+    public List<AwardEmoji> getNoteAwardEmojis(Object projectIdOrPath, Long issueIid, Long noteId)
             throws RelevantException {
-        GitLabApiForm form = new GitLabApiForm().withParam("name", name, true);
-        Response response = post(
-                Response.Status.CREATED,
-                form.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "issues",
-                issueIid,
-                "notes",
-                noteId,
-                "award_emoji");
-        return (response.readEntity(AwardEmoji.class));
+        return getIssueNoteAwardEmojis(projectIdOrPath, issueIid, noteId);
     }
 
     /**
-     * Add an award emoji for the specified merge request note.
+     * Get the specified award emoji for the specified snippet.
      *
      * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/merge_requests/:merge_request_iid/notes/:noteId/award_emoji</code>
+     * <code>GitLab Endpoint: GET /projects/:id/snippets/:snippet_id/award_emoji/:award_id</code>
      * </pre>
      *
      * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param mergeRequestIid the merge request IID of the merge request that owns the note
-     * @param noteId          the note ID to add the award emoji to
-     * @param name            the name of the award emoji to add
-     * @return an AwardEmoji instance for the added award emoji
+     * @param snippetId       the snippet ID to get the award emoji for
+     * @param awardId         the ID of the award emoji to get
+     * @return an AwardEmoji instance for the specified award emoji
      * @throws RelevantException if any exception occurs
      */
-    public AwardEmoji addMergeRequestAwardEmoji(Object projectIdOrPath, Long mergeRequestIid, Long noteId, String name)
+    public AwardEmoji getSnippetAwardEmoji(Object projectIdOrPath, Long snippetId, Long awardId)
             throws RelevantException {
-        GitLabApiForm form = new GitLabApiForm().withParam("name", name, true);
-        Response response = post(
-                Response.Status.CREATED,
-                form.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "merge_requests",
-                mergeRequestIid,
-                "notes",
-                noteId,
-                "award_emoji");
-        return (response.readEntity(AwardEmoji.class));
-    }
-
-    /**
-     * Delete an award emoji from the specified issue.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /projects/:id/issues/:issue_iid/award_emoji/:award_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param issueIid        the issue IID to delete the award emoji from
-     * @param awardId         the ID of the award emoji to delete
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteIssueAwardEmoji(Object projectIdOrPath, Long issueIid, Long awardId) throws RelevantException {
-        delete(
-                Response.Status.NO_CONTENT,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "issues",
-                issueIid,
-                "award_emoji",
-                awardId);
-    }
-
-    /**
-     * Delete an award emoji from the specified merge request.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /projects/:id/merge_requests/:merge_request_iid/award_emoji/:award_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param mergeRequestIid the merge request IID to delete the award emoji from
-     * @param awardId         the ID of the award emoji to delete
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteMergeRequestAwardEmoji(Object projectIdOrPath, Long mergeRequestIid, Long awardId)
-            throws RelevantException {
-        delete(
-                Response.Status.NO_CONTENT,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "merge_requests",
-                mergeRequestIid,
-                "award_emoji",
-                awardId);
-    }
-
-    /**
-     * Delete an award emoji from the specified snippet.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /projects/:id/snippets/:snippet_id/award_emoji/:award_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param snippetId       the snippet ID to delete the award emoji from
-     * @param awardId         the ID of the award emoji to delete
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteSnippetAwardEmoji(Object projectIdOrPath, Long snippetId, Long awardId) throws RelevantException {
-        delete(
-                Response.Status.NO_CONTENT,
-                null,
+        Response response = get(
+                Response.Status.OK,
+                getPageQueryParams(1, getDefaultPerPage()),
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
                 "snippets",
                 snippetId,
                 "award_emoji",
                 awardId);
+        return (response.readEntity(AwardEmoji.class));
     }
 
     /**
-     * Delete an award emoji from the specified issue note.
+     * Get a list of award emoji for the specified snippet.
      *
      * <pre>
-     * <code>GitLab Endpoint: DELETE /projects/:id/issues/:issue_iid/notes/:note_id/award_emoji/:award_id</code>
+     * <code>GitLab Endpoint: GET /projects/:id/snippets/:snippet_id/award_emoji</code>
      * </pre>
      *
      * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param issueIid        the issue IID that owns the note
-     * @param noteId          the note ID of the note to delete the award emoji from
-     * @param awardId         the ID of the award emoji to delete
+     * @param snippetId       the snippet ID to get the award emojis for
+     * @return a list of AwardEmoji for the specified snippet
      * @throws RelevantException if any exception occurs
      */
-    public void deleteIssueNoteAwardEmoji(Object projectIdOrPath, Long issueIid, Long noteId, Long awardId)
-            throws RelevantException {
-        delete(
-                Response.Status.NO_CONTENT,
-                null,
+    public List<AwardEmoji> getSnippetAwardEmojis(Object projectIdOrPath, Long snippetId) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                getPageQueryParams(1, getDefaultPerPage()),
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
-                "issues",
-                issueIid,
-                "notes",
-                noteId,
-                "award_emoji",
-                awardId);
-    }
-
-    /**
-     * Delete an award emoji from the specified merge request note.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /projects/:id/merge_requests/:merge_request_iid/notes/:note_id/award_emoji/:award_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param mergeRequestIid the merge request IID of the merge request that owns the note
-     * @param noteId          the note ID of the note to delete the award emoji from
-     * @param awardId         the ID of the award emoji to delete
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteMergeRequestNoteAwardEmoji(
-            Object projectIdOrPath,
-            Long mergeRequestIid,
-            Long noteId,
-            Long awardId) throws RelevantException {
-        delete(
-                Response.Status.NO_CONTENT,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "merge_requests",
-                mergeRequestIid,
-                "notes",
-                noteId,
-                "award_emoji",
-                awardId);
+                "snippets",
+                snippetId,
+                "award_emoji");
+        return response.readEntity(new GenericType<>() {
+        });
     }
 
 }

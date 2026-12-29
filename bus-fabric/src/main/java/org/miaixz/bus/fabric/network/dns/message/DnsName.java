@@ -78,6 +78,62 @@ public class DnsName {
     }
 
     /**
+     * Returns whether a candidate name is below an origin, excluding the origin itself.
+     *
+     * @param name   candidate DNS name
+     * @param origin origin DNS name
+     * @return true when the normalized candidate is a descendant of the normalized origin
+     */
+    public static boolean descendantOf(final String name, final String origin) {
+        final String normalizedName = normalize(name);
+        final String normalizedOrigin = normalize(origin);
+        return !normalizedName.equals(normalizedOrigin) && normalizedName.endsWith(ROOT + normalizedOrigin);
+    }
+
+    /**
+     * Creates a canonical absolute DNS name from a label slice.
+     *
+     * @param labels        source labels without the root label
+     * @param fromInclusive first label index
+     * @param toExclusive   end label index
+     * @return canonical DNS name ending with the root dot
+     */
+    public static String fromLabels(final String[] labels, final int fromInclusive, final int toExclusive) {
+        final String[] slice = labelSlice(labels, fromInclusive, toExclusive);
+        if (slice.length == Normal._0) {
+            return ROOT;
+        }
+        return normalize(String.join(ROOT, slice) + ROOT);
+    }
+
+    /**
+     * Returns whether a candidate name lies at or below an origin.
+     *
+     * @param name   candidate DNS name
+     * @param origin origin DNS name
+     * @return true when the normalized candidate equals the origin or ends below it
+     */
+    public static boolean inZone(final String name, final String origin) {
+        final String normalizedName = normalize(name);
+        final String normalizedOrigin = normalize(origin);
+        return normalizedName.equals(normalizedOrigin) || normalizedName.endsWith(ROOT + normalizedOrigin);
+    }
+
+    /**
+     * Splits a canonical DNS name into labels without the root label.
+     *
+     * @param name textual DNS name
+     * @return labels excluding the root label
+     */
+    public static String[] labels(final String name) {
+        final String normalized = normalize(name);
+        if (ROOT.equals(normalized)) {
+            return Normal.EMPTY_STRING_ARRAY;
+        }
+        return normalized.substring(Normal._0, normalized.length() - Normal._1).split(LABEL_SEPARATOR_REGEX);
+    }
+
+    /**
      * Normalizes a textual DNS name into lowercase absolute form.
      *
      * @param name textual DNS name
@@ -115,131 +171,6 @@ public class DnsName {
             throw new ValidateException("DNS name length exceeds 255 bytes");
         }
         return String.join(ROOT, normalized) + ROOT;
-    }
-
-    /**
-     * Returns whether a candidate name lies at or below an origin.
-     *
-     * @param name   candidate DNS name
-     * @param origin origin DNS name
-     * @return true when the normalized candidate equals the origin or ends below it
-     */
-    public static boolean inZone(final String name, final String origin) {
-        final String normalizedName = normalize(name);
-        final String normalizedOrigin = normalize(origin);
-        return normalizedName.equals(normalizedOrigin) || normalizedName.endsWith(ROOT + normalizedOrigin);
-    }
-
-    /**
-     * Returns whether a candidate name is below an origin, excluding the origin itself.
-     *
-     * @param name   candidate DNS name
-     * @param origin origin DNS name
-     * @return true when the normalized candidate is a descendant of the normalized origin
-     */
-    public static boolean descendantOf(final String name, final String origin) {
-        final String normalizedName = normalize(name);
-        final String normalizedOrigin = normalize(origin);
-        return !normalizedName.equals(normalizedOrigin) && normalizedName.endsWith(ROOT + normalizedOrigin);
-    }
-
-    /**
-     * Creates a canonical absolute DNS name from a label slice.
-     *
-     * @param labels        source labels without the root label
-     * @param fromInclusive first label index
-     * @param toExclusive   end label index
-     * @return canonical DNS name ending with the root dot
-     */
-    public static String fromLabels(final String[] labels, final int fromInclusive, final int toExclusive) {
-        final String[] slice = labelSlice(labels, fromInclusive, toExclusive);
-        if (slice.length == Normal._0) {
-            return ROOT;
-        }
-        return normalize(String.join(ROOT, slice) + ROOT);
-    }
-
-    /**
-     * Creates a canonical wildcard DNS owner from a label slice.
-     *
-     * @param labels        source labels without the root label
-     * @param fromInclusive first suffix label index
-     * @param toExclusive   end label index
-     * @return canonical wildcard DNS owner
-     */
-    public static String wildcardFromLabels(final String[] labels, final int fromInclusive, final int toExclusive) {
-        final String suffix = fromLabels(labels, fromInclusive, toExclusive);
-        return ROOT.equals(suffix) ? WILDCARD : normalize(Symbol.STAR + ROOT + suffix);
-    }
-
-    /**
-     * Splits a canonical DNS name into labels without the root label.
-     *
-     * @param name textual DNS name
-     * @return labels excluding the root label
-     */
-    public static String[] labels(final String name) {
-        final String normalized = normalize(name);
-        if (ROOT.equals(normalized)) {
-            return Normal.EMPTY_STRING_ARRAY;
-        }
-        return normalized.substring(Normal._0, normalized.length() - Normal._1).split(LABEL_SEPARATOR_REGEX);
-    }
-
-    /**
-     * Copies and validates a label slice.
-     *
-     * @param labels        source labels
-     * @param fromInclusive first label index
-     * @param toExclusive   end label index
-     * @return copied label slice
-     */
-    private static String[] labelSlice(final String[] labels, final int fromInclusive, final int toExclusive) {
-        if (labels == null) {
-            throw new ValidateException("DNS labels must not be null");
-        }
-        if (fromInclusive < Normal._0 || toExclusive < fromInclusive || toExclusive > labels.length) {
-            throw new ValidateException("DNS label slice is out of range");
-        }
-        return Arrays.copyOfRange(labels, fromInclusive, toExclusive);
-    }
-
-    /**
-     * Encodes a textual DNS name without compression.
-     *
-     * @param output target output stream
-     * @param name   textual DNS name
-     * @throws ProtocolException if the output stream rejects the encoded name
-     */
-    public static void write(final OutputStream output, final String name) {
-        final String normalized = normalize(name);
-        try {
-            if (ROOT.equals(normalized)) {
-                output.write(0);
-                return;
-            }
-            final String[] labels = labels(normalized);
-            for (final String label : labels) {
-                final byte[] bytes = label.getBytes(Charset.US_ASCII);
-                output.write(bytes.length);
-                output.write(bytes);
-            }
-            output.write(0);
-        } catch (final IOException e) {
-            throw new ProtocolException("Unable to encode DNS name", e);
-        }
-    }
-
-    /**
-     * Encodes a textual DNS name into a byte array.
-     *
-     * @param name textual DNS name
-     * @return DNS wire-format name bytes
-     */
-    public static byte[] wire(final String name) {
-        final ByteArrayOutputStream output = new ByteArrayOutputStream();
-        write(output, name);
-        return output.toByteArray();
     }
 
     /**
@@ -304,6 +235,75 @@ public class DnsName {
             }
             cursor += lengthOctet;
         }
+    }
+
+    /**
+     * Creates a canonical wildcard DNS owner from a label slice.
+     *
+     * @param labels        source labels without the root label
+     * @param fromInclusive first suffix label index
+     * @param toExclusive   end label index
+     * @return canonical wildcard DNS owner
+     */
+    public static String wildcardFromLabels(final String[] labels, final int fromInclusive, final int toExclusive) {
+        final String suffix = fromLabels(labels, fromInclusive, toExclusive);
+        return ROOT.equals(suffix) ? WILDCARD : normalize(Symbol.STAR + ROOT + suffix);
+    }
+
+    /**
+     * Encodes a textual DNS name into a byte array.
+     *
+     * @param name textual DNS name
+     * @return DNS wire-format name bytes
+     */
+    public static byte[] wire(final String name) {
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+        write(output, name);
+        return output.toByteArray();
+    }
+
+    /**
+     * Encodes a textual DNS name without compression.
+     *
+     * @param output target output stream
+     * @param name   textual DNS name
+     * @throws ProtocolException if the output stream rejects the encoded name
+     */
+    public static void write(final OutputStream output, final String name) {
+        final String normalized = normalize(name);
+        try {
+            if (ROOT.equals(normalized)) {
+                output.write(0);
+                return;
+            }
+            final String[] labels = labels(normalized);
+            for (final String label : labels) {
+                final byte[] bytes = label.getBytes(Charset.US_ASCII);
+                output.write(bytes.length);
+                output.write(bytes);
+            }
+            output.write(0);
+        } catch (final IOException e) {
+            throw new ProtocolException("Unable to encode DNS name", e);
+        }
+    }
+
+    /**
+     * Copies and validates a label slice.
+     *
+     * @param labels        source labels
+     * @param fromInclusive first label index
+     * @param toExclusive   end label index
+     * @return copied label slice
+     */
+    private static String[] labelSlice(final String[] labels, final int fromInclusive, final int toExclusive) {
+        if (labels == null) {
+            throw new ValidateException("DNS labels must not be null");
+        }
+        if (fromInclusive < Normal._0 || toExclusive < fromInclusive || toExclusive > labels.length) {
+            throw new ValidateException("DNS label slice is out of range");
+        }
+        return Arrays.copyOfRange(labels, fromInclusive, toExclusive);
     }
 
     /**

@@ -57,28 +57,6 @@ public class MapJoiner {
     }
 
     /**
-     * Creates a new {@code MapJoiner} with specified separators.
-     *
-     * @param separator         The separator to place between each map entry (e.g., "&amp;").
-     * @param keyValueSeparator The separator to place between a key and its value (e.g., "=").
-     * @return A new {@code MapJoiner} instance.
-     */
-    public static MapJoiner of(final String separator, final String keyValueSeparator) {
-        return of(StringJoiner.of(separator), keyValueSeparator);
-    }
-
-    /**
-     * Creates a new {@code MapJoiner} with a custom {@link StringJoiner}.
-     *
-     * @param joiner            The {@link StringJoiner} to use for concatenating entries.
-     * @param keyValueSeparator The separator to place between a key and its value.
-     * @return A new {@code MapJoiner} instance.
-     */
-    public static MapJoiner of(final StringJoiner joiner, final String keyValueSeparator) {
-        return new MapJoiner(joiner, keyValueSeparator);
-    }
-
-    /**
      * Appends all entries from the given {@link Map}, optionally filtering them.
      *
      * @param <K>       The type of keys in the map.
@@ -133,6 +111,28 @@ public class MapJoiner {
             joiner.append(StringKit.concat(false, params));
         }
         return this;
+    }
+
+    /**
+     * Creates a new {@code MapJoiner} with specified separators.
+     *
+     * @param separator         The separator to place between each map entry (e.g., "&amp;").
+     * @param keyValueSeparator The separator to place between a key and its value (e.g., "=").
+     * @return A new {@code MapJoiner} instance.
+     */
+    public static MapJoiner of(final String separator, final String keyValueSeparator) {
+        return of(StringJoiner.of(separator), keyValueSeparator);
+    }
+
+    /**
+     * Creates a new {@code MapJoiner} with a custom {@link StringJoiner}.
+     *
+     * @param joiner            The {@link StringJoiner} to use for concatenating entries.
+     * @param keyValueSeparator The separator to place between a key and its value.
+     * @return A new {@code MapJoiner} instance.
+     */
+    public static MapJoiner of(final StringJoiner joiner, final String keyValueSeparator) {
+        return new MapJoiner(joiner, keyValueSeparator);
     }
 
     /**

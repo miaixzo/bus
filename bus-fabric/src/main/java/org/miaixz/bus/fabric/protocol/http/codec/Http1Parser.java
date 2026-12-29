@@ -42,28 +42,6 @@ final class Http1Parser {
     }
 
     /**
-     * Parses and validates an HTTP status code.
-     *
-     * @param line complete HTTP status line
-     * @return numeric status code
-     */
-    static int status(final String line) {
-        return HttpLine.status(line);
-    }
-
-    /**
-     * Extracts the optional reason phrase from a validated status line.
-     *
-     * @param line complete HTTP status line
-     * @return reason phrase, or the empty string
-     */
-    static String reason(final String line) {
-        final int first = line.indexOf(Symbol.SPACE);
-        final int second = first < Normal._0 ? Normal.__1 : line.indexOf(Symbol.SPACE, first + Normal._1);
-        return second < Normal._0 ? Normal.EMPTY : line.substring(second + Normal._1);
-    }
-
-    /**
      * Adds one materialized header line after validating the parsed spans.
      *
      * @param builder    destination header builder
@@ -96,6 +74,28 @@ final class Http1Parser {
      */
     static Headers headers(final Headers headers) {
         return Http1Framing.normalize(headers);
+    }
+
+    /**
+     * Extracts the optional reason phrase from a validated status line.
+     *
+     * @param line complete HTTP status line
+     * @return reason phrase, or the empty string
+     */
+    static String reason(final String line) {
+        final int first = line.indexOf(Symbol.SPACE);
+        final int second = first < Normal._0 ? Normal.__1 : line.indexOf(Symbol.SPACE, first + Normal._1);
+        return second < Normal._0 ? Normal.EMPTY : line.substring(second + Normal._1);
+    }
+
+    /**
+     * Parses and validates an HTTP status code.
+     *
+     * @param line complete HTTP status line
+     * @return numeric status code
+     */
+    static int status(final String line) {
+        return HttpLine.status(line);
     }
 
 }

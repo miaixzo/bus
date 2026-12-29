@@ -89,96 +89,14 @@ public class ChangelogPayload implements Serializable {
     }
 
     /**
-     * Returns the form data.
+     * Returns the string.
      *
      * @return the result
      */
 
-    @JsonIgnore
-    public GitLabForm getFormData() {
-        return new GitLabForm().withParam("version", version, true).withParam("from", from).withParam("to", to)
-                .withParam("date", ISO8601.dateOnly(date)).withParam("branch", branch).withParam("trailer", trailer)
-                .withParam("file", file).withParam("message", message);
-    }
-
-    /**
-     * Returns the version.
-     *
-     * @return the result
-     */
-
-    public String getVersion() {
-        return version;
-    }
-
-    /**
-     * Sets the version.
-     *
-     * @param version the version value
-     */
-
-    public void setVersion(String version) {
-        this.version = version;
-    }
-
-    /**
-     * Returns the from.
-     *
-     * @return the result
-     */
-
-    public String getFrom() {
-        return from;
-    }
-
-    /**
-     * Sets the from.
-     *
-     * @param from the from value
-     */
-
-    public void setFrom(String from) {
-        this.from = from;
-    }
-
-    /**
-     * Returns the to.
-     *
-     * @return the result
-     */
-
-    public String getTo() {
-        return to;
-    }
-
-    /**
-     * Sets the to.
-     *
-     * @param to the to value
-     */
-
-    public void setTo(String to) {
-        this.to = to;
-    }
-
-    /**
-     * Returns the date.
-     *
-     * @return the result
-     */
-
-    public Date getDate() {
-        return date;
-    }
-
-    /**
-     * Sets the date.
-     *
-     * @param date the date value
-     */
-
-    public void setDate(Date date) {
-        this.date = date;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -192,33 +110,13 @@ public class ChangelogPayload implements Serializable {
     }
 
     /**
-     * Sets the branch.
-     *
-     * @param branch the branch value
-     */
-
-    public void setBranch(String branch) {
-        this.branch = branch;
-    }
-
-    /**
-     * Returns the trailer.
+     * Returns the date.
      *
      * @return the result
      */
 
-    public String getTrailer() {
-        return trailer;
-    }
-
-    /**
-     * Sets the trailer.
-     *
-     * @param trailer the trailer value
-     */
-
-    public void setTrailer(String trailer) {
-        this.trailer = trailer;
+    public Date getDate() {
+        return date;
     }
 
     /**
@@ -232,13 +130,26 @@ public class ChangelogPayload implements Serializable {
     }
 
     /**
-     * Sets the file.
+     * Returns the form data.
      *
-     * @param file the file value
+     * @return the result
      */
 
-    public void setFile(String file) {
-        this.file = file;
+    @JsonIgnore
+    public GitLabForm getFormData() {
+        return new GitLabForm().withParam("version", version, true).withParam("from", from).withParam("to", to)
+                .withParam("date", ISO8601.dateOnly(date)).withParam("branch", branch).withParam("trailer", trailer)
+                .withParam("file", file).withParam("message", message);
+    }
+
+    /**
+     * Returns the from.
+     *
+     * @return the result
+     */
+
+    public String getFrom() {
+        return from;
     }
 
     /**
@@ -252,6 +163,76 @@ public class ChangelogPayload implements Serializable {
     }
 
     /**
+     * Returns the to.
+     *
+     * @return the result
+     */
+
+    public String getTo() {
+        return to;
+    }
+
+    /**
+     * Returns the trailer.
+     *
+     * @return the result
+     */
+
+    public String getTrailer() {
+        return trailer;
+    }
+
+    /**
+     * Returns the version.
+     *
+     * @return the result
+     */
+
+    public String getVersion() {
+        return version;
+    }
+
+    /**
+     * Sets the branch.
+     *
+     * @param branch the branch value
+     */
+
+    public void setBranch(String branch) {
+        this.branch = branch;
+    }
+
+    /**
+     * Sets the date.
+     *
+     * @param date the date value
+     */
+
+    public void setDate(Date date) {
+        this.date = date;
+    }
+
+    /**
+     * Sets the file.
+     *
+     * @param file the file value
+     */
+
+    public void setFile(String file) {
+        this.file = file;
+    }
+
+    /**
+     * Sets the from.
+     *
+     * @param from the from value
+     */
+
+    public void setFrom(String from) {
+        this.from = from;
+    }
+
+    /**
      * Sets the message.
      *
      * @param message the message value
@@ -262,14 +243,33 @@ public class ChangelogPayload implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the to.
      *
-     * @return the result
+     * @param to the to value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setTo(String to) {
+        this.to = to;
+    }
+
+    /**
+     * Sets the trailer.
+     *
+     * @param trailer the trailer value
+     */
+
+    public void setTrailer(String trailer) {
+        this.trailer = trailer;
+    }
+
+    /**
+     * Sets the version.
+     *
+     * @param version the version value
+     */
+
+    public void setVersion(String version) {
+        this.version = version;
     }
 
 }

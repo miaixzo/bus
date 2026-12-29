@@ -82,147 +82,6 @@ public abstract class SegmentLock<L> {
     }
 
     /**
-     * Creates a segment lock with strong references, where all segments are initialized upon creation.
-     *
-     * @param stripes  The number of segments.
-     * @param supplier A {@link SupplierX} that provides new instances of the lock type {@code L}.
-     * @param <L>      The type of the lock or synchronization primitive.
-     * @return A {@link SegmentLock} instance with strong references.
-     */
-    public static <L> SegmentLock<L> custom(final int stripes, final SupplierX<L> supplier) {
-        return new CompactSegmentLock<>(stripes, supplier);
-    }
-
-    /**
-     * Creates a segment of reentrant locks with strong references.
-     *
-     * @param stripes The number of segments.
-     * @return A {@link SegmentLock} instance managing {@link Lock}s.
-     */
-    public static SegmentLock<Lock> lock(final int stripes) {
-        return custom(stripes, PaddedLock::new);
-    }
-
-    /**
-     * Creates a segment of reentrant locks with weak references, using lazy loading. Locks are created only when
-     * accessed and can be garbage collected if not strongly referenced elsewhere.
-     *
-     * @param stripes The number of segments.
-     * @return A {@link SegmentLock} instance managing weakly-referenced {@link Lock}s.
-     */
-    public static SegmentLock<Lock> lazyWeakLock(final int stripes) {
-        return lazyWeakCustom(stripes, () -> new ReentrantLock(false));
-    }
-
-    /**
-     * Creates a segment lock with weak references and lazy loading, using a custom supplier for the lock type.
-     *
-     * @param stripes  The number of segments.
-     * @param supplier A {@link SupplierX} that provides new instances of the lock type {@code L}.
-     * @param <L>      The type of the lock or synchronization primitive.
-     * @return A {@link SegmentLock} instance with weak references and lazy loading.
-     */
-    private static <L> SegmentLock<L> lazyWeakCustom(final int stripes, final SupplierX<L> supplier) {
-        return stripes < LARGE_LAZY_CUTOFF ? new SmallLazySegmentLock<>(stripes, supplier)
-                : new LargeLazySegmentLock<>(stripes, supplier);
-    }
-
-    /**
-     * Creates a segment of semaphores with strong references.
-     *
-     * @param stripes The number of segments.
-     * @param permits The number of permits available for each semaphore segment.
-     * @return A {@link SegmentLock} instance managing {@link Semaphore}s.
-     */
-    public static SegmentLock<Semaphore> semaphore(final int stripes, final int permits) {
-        return custom(stripes, () -> new PaddedSemaphore(permits));
-    }
-
-    /**
-     * Creates a segment of semaphores with weak references and lazy loading.
-     *
-     * @param stripes The number of segments.
-     * @param permits The number of permits available for each semaphore segment.
-     * @return A {@link SegmentLock} instance managing weakly-referenced {@link Semaphore}s.
-     */
-    public static SegmentLock<Semaphore> lazyWeakSemaphore(final int stripes, final int permits) {
-        return lazyWeakCustom(stripes, () -> new Semaphore(permits, false));
-    }
-
-    /**
-     * Creates a segment of read-write locks with strong references.
-     *
-     * @param stripes The number of segments.
-     * @return A {@link SegmentLock} instance managing {@link ReadWriteLock}s.
-     */
-    public static SegmentLock<ReadWriteLock> readWriteLock(final int stripes) {
-        return custom(stripes, ReentrantReadWriteLock::new);
-    }
-
-    /**
-     * Creates a segment of read-write locks with weak references and lazy loading.
-     *
-     * @param stripes The number of segments.
-     * @return A {@link SegmentLock} instance managing weakly-referenced {@link ReadWriteLock}s.
-     */
-    public static SegmentLock<ReadWriteLock> lazyWeakReadWriteLock(final int stripes) {
-        return lazyWeakCustom(stripes, WeakSafeReadWriteLock::new);
-    }
-
-    /**
-     * Calculates the smallest power of two that is greater than or equal to the given integer.
-     *
-     * @param x The integer value.
-     * @return The smallest power of two greater than or equal to {@code x}.
-     */
-    private static int ceilToPowerOfTwo(final int x) {
-        return 1 << (Integer.SIZE - Integer.numberOfLeadingZeros(x - 1));
-    }
-
-    /**
-     * Spreads the bits of an integer hash code to improve distribution, reducing hash collisions.
-     *
-     * @param hashCode The original hash code.
-     * @return The smeared hash code.
-     */
-    private static int smear(int hashCode) {
-        hashCode ^= (hashCode >>> 20) ^ (hashCode >>> 12);
-        return hashCode ^ (hashCode >>> 7) ^ (hashCode >>> 4);
-    }
-
-    /**
-     * Retrieves the lock segment corresponding to the given key. Ensures that identical keys return the same lock
-     * object.
-     *
-     * @param key The non-null key used to map to a segment.
-     * @return The corresponding lock segment.
-     */
-    public abstract L get(Object key);
-
-    /**
-     * Retrieves the lock segment at the specified index. The index must be within the range [0, size()).
-     *
-     * @param index The index of the lock segment.
-     * @return The lock segment at the specified index.
-     */
-    public abstract L getAt(int index);
-
-    /**
-     * Calculates the segment index for a given key.
-     *
-     * @param key The non-null key.
-     * @return The segment index.
-     */
-    abstract int indexFor(Object key);
-
-    /**
-     * Returns the total number of segments in this lock.
-     *
-     * @return The number of segments.
-     */
-    public abstract int size();
-
-    /**
      * Retrieves a list of lock segments corresponding to a batch of keys. The returned list is sorted by index to
      * prevent deadlocks when acquiring multiple locks.
      *
@@ -252,6 +111,147 @@ public abstract class SegmentLock<L> {
         }
         final List<L> asStripes = (List<L>) result;
         return Collections.unmodifiableList(asStripes);
+    }
+
+    /**
+     * Creates a segment lock with strong references, where all segments are initialized upon creation.
+     *
+     * @param stripes  The number of segments.
+     * @param supplier A {@link SupplierX} that provides new instances of the lock type {@code L}.
+     * @param <L>      The type of the lock or synchronization primitive.
+     * @return A {@link SegmentLock} instance with strong references.
+     */
+    public static <L> SegmentLock<L> custom(final int stripes, final SupplierX<L> supplier) {
+        return new CompactSegmentLock<>(stripes, supplier);
+    }
+
+    /**
+     * Retrieves the lock segment corresponding to the given key. Ensures that identical keys return the same lock
+     * object.
+     *
+     * @param key The non-null key used to map to a segment.
+     * @return The corresponding lock segment.
+     */
+    public abstract L get(Object key);
+
+    /**
+     * Retrieves the lock segment at the specified index. The index must be within the range [0, size()).
+     *
+     * @param index The index of the lock segment.
+     * @return The lock segment at the specified index.
+     */
+    public abstract L getAt(int index);
+
+    /**
+     * Creates a segment of reentrant locks with weak references, using lazy loading. Locks are created only when
+     * accessed and can be garbage collected if not strongly referenced elsewhere.
+     *
+     * @param stripes The number of segments.
+     * @return A {@link SegmentLock} instance managing weakly-referenced {@link Lock}s.
+     */
+    public static SegmentLock<Lock> lazyWeakLock(final int stripes) {
+        return lazyWeakCustom(stripes, () -> new ReentrantLock(false));
+    }
+
+    /**
+     * Creates a segment of read-write locks with weak references and lazy loading.
+     *
+     * @param stripes The number of segments.
+     * @return A {@link SegmentLock} instance managing weakly-referenced {@link ReadWriteLock}s.
+     */
+    public static SegmentLock<ReadWriteLock> lazyWeakReadWriteLock(final int stripes) {
+        return lazyWeakCustom(stripes, WeakSafeReadWriteLock::new);
+    }
+
+    /**
+     * Creates a segment of semaphores with weak references and lazy loading.
+     *
+     * @param stripes The number of segments.
+     * @param permits The number of permits available for each semaphore segment.
+     * @return A {@link SegmentLock} instance managing weakly-referenced {@link Semaphore}s.
+     */
+    public static SegmentLock<Semaphore> lazyWeakSemaphore(final int stripes, final int permits) {
+        return lazyWeakCustom(stripes, () -> new Semaphore(permits, false));
+    }
+
+    /**
+     * Creates a segment of reentrant locks with strong references.
+     *
+     * @param stripes The number of segments.
+     * @return A {@link SegmentLock} instance managing {@link Lock}s.
+     */
+    public static SegmentLock<Lock> lock(final int stripes) {
+        return custom(stripes, PaddedLock::new);
+    }
+
+    /**
+     * Creates a segment of read-write locks with strong references.
+     *
+     * @param stripes The number of segments.
+     * @return A {@link SegmentLock} instance managing {@link ReadWriteLock}s.
+     */
+    public static SegmentLock<ReadWriteLock> readWriteLock(final int stripes) {
+        return custom(stripes, ReentrantReadWriteLock::new);
+    }
+
+    /**
+     * Creates a segment of semaphores with strong references.
+     *
+     * @param stripes The number of segments.
+     * @param permits The number of permits available for each semaphore segment.
+     * @return A {@link SegmentLock} instance managing {@link Semaphore}s.
+     */
+    public static SegmentLock<Semaphore> semaphore(final int stripes, final int permits) {
+        return custom(stripes, () -> new PaddedSemaphore(permits));
+    }
+
+    /**
+     * Returns the total number of segments in this lock.
+     *
+     * @return The number of segments.
+     */
+    public abstract int size();
+
+    /**
+     * Calculates the segment index for a given key.
+     *
+     * @param key The non-null key.
+     * @return The segment index.
+     */
+    abstract int indexFor(Object key);
+
+    /**
+     * Calculates the smallest power of two that is greater than or equal to the given integer.
+     *
+     * @param x The integer value.
+     * @return The smallest power of two greater than or equal to {@code x}.
+     */
+    private static int ceilToPowerOfTwo(final int x) {
+        return 1 << (Integer.SIZE - Integer.numberOfLeadingZeros(x - 1));
+    }
+
+    /**
+     * Creates a segment lock with weak references and lazy loading, using a custom supplier for the lock type.
+     *
+     * @param stripes  The number of segments.
+     * @param supplier A {@link SupplierX} that provides new instances of the lock type {@code L}.
+     * @param <L>      The type of the lock or synchronization primitive.
+     * @return A {@link SegmentLock} instance with weak references and lazy loading.
+     */
+    private static <L> SegmentLock<L> lazyWeakCustom(final int stripes, final SupplierX<L> supplier) {
+        return stripes < LARGE_LAZY_CUTOFF ? new SmallLazySegmentLock<>(stripes, supplier)
+                : new LargeLazySegmentLock<>(stripes, supplier);
+    }
+
+    /**
+     * Spreads the bits of an integer hash code to improve distribution, reducing hash collisions.
+     *
+     * @param hashCode The original hash code.
+     * @return The smeared hash code.
+     */
+    private static int smear(int hashCode) {
+        hashCode ^= (hashCode >>> 20) ^ (hashCode >>> 12);
+        return hashCode ^ (hashCode >>> 7) ^ (hashCode >>> 4);
     }
 
     /**
@@ -340,6 +340,16 @@ public abstract class SegmentLock<L> {
         }
 
         /**
+         * Returns a new {@link Condition} instance that is bound to this {@code Lock} instance.
+         *
+         * @return A new {@link Condition} instance.
+         */
+        @Override
+        public Condition newCondition() {
+            return new WeakSafeCondition(delegate.newCondition(), strongReference);
+        }
+
+        /**
          * Acquires the lock only if it is free at the time of invocation.
          *
          * @return {@code true} if the lock was acquired and {@code false} otherwise.
@@ -370,16 +380,6 @@ public abstract class SegmentLock<L> {
         @Override
         public void unlock() {
             delegate.unlock();
-        }
-
-        /**
-         * Returns a new {@link Condition} instance that is bound to this {@code Lock} instance.
-         *
-         * @return A new {@link Condition} instance.
-         */
-        @Override
-        public Condition newCondition() {
-            return new WeakSafeCondition(delegate.newCondition(), strongReference);
         }
 
     }
@@ -422,14 +422,17 @@ public abstract class SegmentLock<L> {
         }
 
         /**
-         * Causes the current thread to wait until it is signalled. The lock associated with this {@code Condition} is
-         * atomically released and the current thread becomes disabled for thread scheduling purposes and lies dormant
-         * until one of two things happens: The lock is reacquired by the current thread, and the current thread is
-         * interrupted.
+         * Causes the current thread to wait until it is signalled or interrupted, or the specified waiting time
+         * elapses.
+         *
+         * @param time The maximum time to wait.
+         * @param unit The time unit of the {@code time} argument.
+         * @return {@code false} if the waiting time elapsed before the condition was signalled, else {@code true}.
+         * @throws InterruptedException if the current thread is interrupted.
          */
         @Override
-        public void awaitUninterruptibly() {
-            delegate.awaitUninterruptibly();
+        public boolean await(final long time, final TimeUnit unit) throws InterruptedException {
+            return delegate.await(time, unit);
         }
 
         /**
@@ -447,17 +450,14 @@ public abstract class SegmentLock<L> {
         }
 
         /**
-         * Causes the current thread to wait until it is signalled or interrupted, or the specified waiting time
-         * elapses.
-         *
-         * @param time The maximum time to wait.
-         * @param unit The time unit of the {@code time} argument.
-         * @return {@code false} if the waiting time elapsed before the condition was signalled, else {@code true}.
-         * @throws InterruptedException if the current thread is interrupted.
+         * Causes the current thread to wait until it is signalled. The lock associated with this {@code Condition} is
+         * atomically released and the current thread becomes disabled for thread scheduling purposes and lies dormant
+         * until one of two things happens: The lock is reacquired by the current thread, and the current thread is
+         * interrupted.
          */
         @Override
-        public boolean await(final long time, final TimeUnit unit) throws InterruptedException {
-            return delegate.await(time, unit);
+        public void awaitUninterruptibly() {
+            delegate.awaitUninterruptibly();
         }
 
         /**
@@ -514,6 +514,17 @@ public abstract class SegmentLock<L> {
         }
 
         /**
+         * Retrieves the lock segment corresponding to the given key.
+         *
+         * @param key The non-null key.
+         * @return The corresponding lock segment.
+         */
+        @Override
+        public L get(final Object key) {
+            return getAt(indexFor(key));
+        }
+
+        /**
          * Calculates the segment index for a given key by smearing its hash code and applying the mask.
          *
          * @param key The non-null key.
@@ -523,17 +534,6 @@ public abstract class SegmentLock<L> {
         final int indexFor(final Object key) {
             final int hash = smear(key.hashCode());
             return hash & mask;
-        }
-
-        /**
-         * Retrieves the lock segment corresponding to the given key.
-         *
-         * @param key The non-null key.
-         * @return The corresponding lock segment.
-         */
-        @Override
-        public L get(final Object key) {
-            return getAt(indexFor(key));
         }
 
     }
@@ -666,6 +666,16 @@ public abstract class SegmentLock<L> {
         }
 
         /**
+         * Returns the total number of segments.
+         *
+         * @return The number of segments.
+         */
+        @Override
+        public int size() {
+            return size;
+        }
+
+        /**
          * Drains the {@link ReferenceQueue}, removing any garbage-collected weak references from the {@code locks}
          * array.
          */
@@ -675,16 +685,6 @@ public abstract class SegmentLock<L> {
                 final ArrayReference<? extends L> arrayRef = (ArrayReference<? extends L>) ref;
                 locks.compareAndSet(arrayRef.index, arrayRef, null);
             }
-        }
-
-        /**
-         * Returns the total number of segments.
-         *
-         * @return The number of segments.
-         */
-        @Override
-        public int size() {
-            return size;
         }
 
         /**

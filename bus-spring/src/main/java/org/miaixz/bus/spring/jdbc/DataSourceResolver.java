@@ -77,6 +77,71 @@ public class DataSourceResolver {
     }
 
     /**
+     * Resolves the first configured complete datasource mapping.
+     * <p>
+     * If a startup snapshot supplies a datasource prefix, the mapping is bound from that snapshot alone.
+     *
+     * @return validated datasource mapping
+     * @throws IllegalStateException if no datasource URL is present or a datasource name is repeated
+     */
+    public DataSourceMapping resolve() {
+        Binder snapshot = bindings.isolatedBinder(prefixes);
+        return snapshot == null ? resolve(bindings.binder(), false) : resolve(snapshot, true);
+    }
+
+    /**
+     * Binds and trims one optional string property.
+     *
+     * @param binder       Spring Boot property binder
+     * @param propertyName complete property name
+     * @return trimmed property value, or {@code null} when absent
+     */
+    private static String bindString(Binder binder, String propertyName) {
+        return StringKit.trim(binder.bind(propertyName, String.class).orElse(null));
+    }
+
+    /**
+     * Binds credentials while preserving whitespace for literal and programmatic values.
+     * <p>
+     * Installation sources can use a non-{@link String} value to bypass placeholder expansion.
+     *
+     * @param binder   binder for the selected source or environment
+     * @param property complete credential property name
+     * @param literal  whether to preserve whitespace in string values
+     * @return bound credential, or {@code null} when absent
+     */
+    private static String credential(Binder binder, String property, boolean literal) {
+        CharSequence value = binder.bind(property, CharSequence.class).orElse(null);
+        if (value == null) {
+            return null;
+        }
+        return literal || !(value instanceof String) ? value.toString() : StringKit.trim(value.toString());
+    }
+
+    /**
+     * Returns whether a datasource namespace declares a root JDBC URL.
+     *
+     * @param binder property binder for the current environment
+     * @param prefix datasource configuration prefix
+     * @return {@code true} when a standard or Hikari-specific URL is present
+     */
+    private static boolean hasUrl(Binder binder, String prefix) {
+        return StringKit.isNotEmpty(bindString(binder, property(prefix, "url")))
+                || StringKit.isNotEmpty(bindString(binder, property(prefix, "hikari.jdbc-url")));
+    }
+
+    /**
+     * Builds one complete property name.
+     *
+     * @param prefix selected datasource prefix
+     * @param name   relative property name
+     * @return complete property name
+     */
+    private static String property(String prefix, String name) {
+        return prefix + Symbol.DOT + name;
+    }
+
+    /**
      * Resolves the root and additional entries under one selected prefix.
      *
      * @param binder             binder for the selected property source or environment
@@ -118,71 +183,6 @@ public class DataSourceResolver {
                 mapping.getPrimary(),
                 mapping.getSources().size());
         return mapping;
-    }
-
-    /**
-     * Returns whether a datasource namespace declares a root JDBC URL.
-     *
-     * @param binder property binder for the current environment
-     * @param prefix datasource configuration prefix
-     * @return {@code true} when a standard or Hikari-specific URL is present
-     */
-    private static boolean hasUrl(Binder binder, String prefix) {
-        return StringKit.isNotEmpty(bindString(binder, property(prefix, "url")))
-                || StringKit.isNotEmpty(bindString(binder, property(prefix, "hikari.jdbc-url")));
-    }
-
-    /**
-     * Binds and trims one optional string property.
-     *
-     * @param binder       Spring Boot property binder
-     * @param propertyName complete property name
-     * @return trimmed property value, or {@code null} when absent
-     */
-    private static String bindString(Binder binder, String propertyName) {
-        return StringKit.trim(binder.bind(propertyName, String.class).orElse(null));
-    }
-
-    /**
-     * Binds credentials while preserving whitespace for literal and programmatic values.
-     * <p>
-     * Installation sources can use a non-{@link String} value to bypass placeholder expansion.
-     *
-     * @param binder   binder for the selected source or environment
-     * @param property complete credential property name
-     * @param literal  whether to preserve whitespace in string values
-     * @return bound credential, or {@code null} when absent
-     */
-    private static String credential(Binder binder, String property, boolean literal) {
-        CharSequence value = binder.bind(property, CharSequence.class).orElse(null);
-        if (value == null) {
-            return null;
-        }
-        return literal || !(value instanceof String) ? value.toString() : StringKit.trim(value.toString());
-    }
-
-    /**
-     * Builds one complete property name.
-     *
-     * @param prefix selected datasource prefix
-     * @param name   relative property name
-     * @return complete property name
-     */
-    private static String property(String prefix, String name) {
-        return prefix + Symbol.DOT + name;
-    }
-
-    /**
-     * Resolves the first configured complete datasource mapping.
-     * <p>
-     * If a startup snapshot supplies a datasource prefix, the mapping is bound from that snapshot alone.
-     *
-     * @return validated datasource mapping
-     * @throws IllegalStateException if no datasource URL is present or a datasource name is repeated
-     */
-    public DataSourceMapping resolve() {
-        Binder snapshot = bindings.isolatedBinder(prefixes);
-        return snapshot == null ? resolve(bindings.binder(), false) : resolve(snapshot, true);
     }
 
     /**

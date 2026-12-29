@@ -30,6 +30,29 @@ import org.miaixz.bus.image.metric.hl7.net.HL7Application;
 public interface IHL7ApplicationCache {
 
     /**
+     * Executes the clear operation.
+     */
+    void clear();
+
+    /**
+     * Finds the hl7 application.
+     *
+     * @param name the name.
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    HL7Application findHL7Application(String name) throws InternalException;
+
+    /**
+     * Executes the get operation.
+     *
+     * @param name the name.
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    HL7Application get(String name) throws InternalException;
+
+    /**
      * Gets the stale timeout.
      *
      * @return the stale timeout.
@@ -42,28 +65,5 @@ public interface IHL7ApplicationCache {
      * @param staleTimeout the stale timeout.
      */
     void setStaleTimeout(int staleTimeout);
-
-    /**
-     * Executes the clear operation.
-     */
-    void clear();
-
-    /**
-     * Executes the get operation.
-     *
-     * @param name the name.
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    HL7Application get(String name) throws InternalException;
-
-    /**
-     * Finds the hl7 application.
-     *
-     * @param name the name.
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    HL7Application findHL7Application(String name) throws InternalException;
 
 }

@@ -52,6 +52,16 @@ public class Sixty extends Samsara {
     }
 
     /**
+     * Gets the next {@code Sixty} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code Sixty} instance.
+     */
+    public Sixty next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
      * Creates a {@code Sixty} instance from its index.
      *
      * @param index The index of the Sixty-year Cycle.
@@ -69,16 +79,6 @@ public class Sixty extends Samsara {
      */
     public static Sixty fromName(String name) {
         return new Sixty(name);
-    }
-
-    /**
-     * Gets the next {@code Sixty} in the cycle.
-     *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code Sixty} instance.
-     */
-    public Sixty next(int n) {
-        return fromIndex(nextIndex(n));
     }
 
 }

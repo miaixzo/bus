@@ -40,6 +40,29 @@ final class ExternalIdentityVerifier {
     }
 
     /**
+     * Validates and returns the exact completed external identity.
+     *
+     * @param expectedSourceId Source selected for the completed invocation
+     * @param identity         completed external identity
+     * @return verified external identity
+     * @throws IllegalArgumentException if an input is {@code null} or the expected identifier is blank
+     * @throws ValidateException        if Source binding, evidence, or attribute bounds are invalid
+     */
+    Identity verify(final String expectedSourceId, final Identity identity) {
+        final String expected = Assert.notBlank(expectedSourceId, "Expected Source id must not be blank");
+        final Identity verified = Assert.notNull(identity, "Source authentication identity must not be null");
+        if (!expected.equals(verified.sourceId())) {
+            throw new ValidateException("Completed external identity does not belong to the selected Source");
+        }
+        if (verified.evidence().isEmpty() || verified.evidence().size() > Normal._32) {
+            throw new ValidateException("Completed external identity evidence count is invalid");
+        }
+        final int[] nodes = { 0 };
+        structure(verified.attributes(), 0, nodes);
+        return verified;
+    }
+
+    /**
      * Validates one bounded implementation-neutral JSON value tree.
      *
      * @param value current non-null JSON value
@@ -68,29 +91,6 @@ final class ExternalIdentityVerifier {
         } else if (value instanceof JsonValue.StringValue text && text.value().length() > Normal._65536) {
             throw new ValidateException("External identity attribute string is too long");
         }
-    }
-
-    /**
-     * Validates and returns the exact completed external identity.
-     *
-     * @param expectedSourceId Source selected for the completed invocation
-     * @param identity         completed external identity
-     * @return verified external identity
-     * @throws IllegalArgumentException if an input is {@code null} or the expected identifier is blank
-     * @throws ValidateException        if Source binding, evidence, or attribute bounds are invalid
-     */
-    Identity verify(final String expectedSourceId, final Identity identity) {
-        final String expected = Assert.notBlank(expectedSourceId, "Expected Source id must not be blank");
-        final Identity verified = Assert.notNull(identity, "Source authentication identity must not be null");
-        if (!expected.equals(verified.sourceId())) {
-            throw new ValidateException("Completed external identity does not belong to the selected Source");
-        }
-        if (verified.evidence().isEmpty() || verified.evidence().size() > Normal._32) {
-            throw new ValidateException("Completed external identity evidence count is invalid");
-        }
-        final int[] nodes = { 0 };
-        structure(verified.attributes(), 0, nodes);
-        return verified;
     }
 
 }

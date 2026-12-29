@@ -30,14 +30,6 @@ import java.util.Map;
 public interface CredentialResolver<T> {
 
     /**
-     * Tests the header name without normalizing separators.
-     *
-     * @param name original header name
-     * @return whether this channel handles the name
-     */
-    boolean supports(String name);
-
-    /**
      * Resolves the original values for this channel.
      *
      * @param headers original multi-value headers
@@ -45,5 +37,13 @@ public interface CredentialResolver<T> {
      * @throws IllegalArgumentException for a null map or ambiguous client credentials
      */
     T resolve(Map<String, ? extends List<String>> headers);
+
+    /**
+     * Tests the header name without normalizing separators.
+     *
+     * @param name original header name
+     * @return whether this channel handles the name
+     */
+    boolean supports(String name);
 
 }

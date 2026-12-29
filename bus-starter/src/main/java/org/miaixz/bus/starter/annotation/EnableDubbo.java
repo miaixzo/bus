@@ -41,18 +41,18 @@ import org.miaixz.bus.starter.dubbo.DubboConfiguration;
 public @interface EnableDubbo {
 
     /**
-     * Base packages to scan for annotated {@code @DubboService} classes.
-     *
-     * @return The base packages to scan.
-     */
-    String[] basePackages() default {};
-
-    /**
      * Type-safe alternative to {@link #basePackages()} for specifying the packages to scan. The package of each class
      * specified will be scanned.
      *
      * @return Classes from the base packages to scan.
      */
     Class<?>[] basePackageClasses() default {};
+
+    /**
+     * Base packages to scan for annotated {@code @DubboService} classes.
+     *
+     * @return The base packages to scan.
+     */
+    String[] basePackages() default {};
 
 }

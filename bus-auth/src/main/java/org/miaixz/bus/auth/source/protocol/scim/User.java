@@ -119,6 +119,47 @@ public record User(Resource.Common common, String userName, Optional<Name> name,
     }
 
     /**
+     * Erases the owned inbound write-only password lease when present.
+     */
+    @Override
+    public void close() {
+        final SecretLease lease = password.getOrNull();
+        if (lease != null) {
+            lease.close();
+        }
+    }
+
+    /**
+     * Returns service-provider-maintained metadata when assigned.
+     *
+     * @return optional resource metadata
+     */
+    @Override
+    public Optional<Resource.Meta> meta() {
+        return common.meta();
+    }
+
+    /**
+     * Returns the declared User and extension schemas.
+     *
+     * @return immutable schema list
+     */
+    @Override
+    public List<String> schemas() {
+        return common.schemas();
+    }
+
+    /**
+     * Returns a diagnostic representation without personal or credential values.
+     *
+     * @return fixed redacted User representation
+     */
+    @Override
+    public String toString() {
+        return "User[redacted]";
+    }
+
+    /**
      * Normalizes one required Bus optional container.
      *
      * @param <T>   value type
@@ -158,87 +199,6 @@ public record User(Resource.Common common, String userName, Optional<Name> name,
         Assert.notNull(items, label + " list must not be null");
         items.forEach(value -> Assert.notNull(value, label + " must not be null"));
         return List.copyOf(items);
-    }
-
-    /**
-     * Returns the declared User and extension schemas.
-     *
-     * @return immutable schema list
-     */
-    @Override
-    public List<String> schemas() {
-        return common.schemas();
-    }
-
-    /**
-     * Returns service-provider-maintained metadata when assigned.
-     *
-     * @return optional resource metadata
-     */
-    @Override
-    public Optional<Resource.Meta> meta() {
-        return common.meta();
-    }
-
-    /**
-     * Erases the owned inbound write-only password lease when present.
-     */
-    @Override
-    public void close() {
-        final SecretLease lease = password.getOrNull();
-        if (lease != null) {
-            lease.close();
-        }
-    }
-
-    /**
-     * Returns a diagnostic representation without personal or credential values.
-     *
-     * @return fixed redacted User representation
-     */
-    @Override
-    public String toString() {
-        return "User[redacted]";
-    }
-
-    /**
-     * Defines standard User group membership types.
-     */
-    public enum MembershipType {
-
-        /**
-         * Direct group membership.
-         */
-        DIRECT("direct"),
-
-        /**
-         * Membership inherited through another group.
-         */
-        INDIRECT("indirect");
-
-        /**
-         * Exact lowercase wire value.
-         */
-        private final String value;
-
-        /**
-         * Creates one constrained membership type.
-         *
-         * @param value canonical wire value
-         */
-        MembershipType(final String value) {
-            this.value = value;
-        }
-
-        /**
-         * Returns the canonical wire value.
-         *
-         * @return direct or indirect
-         */
-        public String value() {
-            return value;
-        }
-
     }
 
     /**
@@ -370,6 +330,46 @@ public record User(Resource.Common common, String userName, Optional<Name> name,
             }
             display = text(display, "SCIM User group display");
             type = optional(type, "SCIM User group type");
+        }
+
+    }
+
+    /**
+     * Defines standard User group membership types.
+     */
+    public enum MembershipType {
+
+        /**
+         * Direct group membership.
+         */
+        DIRECT("direct"),
+
+        /**
+         * Membership inherited through another group.
+         */
+        INDIRECT("indirect");
+
+        /**
+         * Exact lowercase wire value.
+         */
+        private final String value;
+
+        /**
+         * Creates one constrained membership type.
+         *
+         * @param value canonical wire value
+         */
+        MembershipType(final String value) {
+            this.value = value;
+        }
+
+        /**
+         * Returns the canonical wire value.
+         *
+         * @return direct or indirect
+         */
+        public String value() {
+            return value;
         }
 
     }

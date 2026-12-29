@@ -243,25 +243,6 @@ public class AES extends Crypto {
     }
 
     /**
-     * Encrypts plaintext with AES-GCM using a fresh 96-bit initialization vector and a 128-bit authentication tag.
-     *
-     * @param key       raw AES key of 16, 24, or 32 bytes
-     * @param aad       additional authenticated data, which may be empty
-     * @param plaintext plaintext to encrypt
-     * @return initialization vector followed by ciphertext and authentication tag
-     * @throws IllegalArgumentException if the key is null or empty
-     * @throws GeneralSecurityException if the cipher cannot encrypt the plaintext
-     */
-    public static byte[] sealGcm(final byte[] key, final byte[] aad, final byte[] plaintext)
-            throws GeneralSecurityException {
-        byte[] iv = RandomKit.randomBytes(GCM_IV_BYTES, Holder.getSecureRandom());
-        byte[] ciphertext = processGcm(Algorithm.Type.ENCRYPT, key, iv, aad, plaintext, 0);
-        byte[] payload = Arrays.copyOf(iv, iv.length + ciphertext.length);
-        System.arraycopy(ciphertext, 0, payload, iv.length, ciphertext.length);
-        return payload;
-    }
-
-    /**
      * Decrypts and authenticates a payload produced by {@link #sealGcm(byte[], byte[], byte[])}.
      *
      * @param key     raw AES key of 16, 24, or 32 bytes
@@ -283,6 +264,25 @@ public class AES extends Crypto {
                 aad,
                 payload,
                 GCM_IV_BYTES);
+    }
+
+    /**
+     * Encrypts plaintext with AES-GCM using a fresh 96-bit initialization vector and a 128-bit authentication tag.
+     *
+     * @param key       raw AES key of 16, 24, or 32 bytes
+     * @param aad       additional authenticated data, which may be empty
+     * @param plaintext plaintext to encrypt
+     * @return initialization vector followed by ciphertext and authentication tag
+     * @throws IllegalArgumentException if the key is null or empty
+     * @throws GeneralSecurityException if the cipher cannot encrypt the plaintext
+     */
+    public static byte[] sealGcm(final byte[] key, final byte[] aad, final byte[] plaintext)
+            throws GeneralSecurityException {
+        byte[] iv = RandomKit.randomBytes(GCM_IV_BYTES, Holder.getSecureRandom());
+        byte[] ciphertext = processGcm(Algorithm.Type.ENCRYPT, key, iv, aad, plaintext, 0);
+        byte[] payload = Arrays.copyOf(iv, iv.length + ciphertext.length);
+        System.arraycopy(ciphertext, 0, payload, iv.length, ciphertext.length);
+        return payload;
     }
 
     /**

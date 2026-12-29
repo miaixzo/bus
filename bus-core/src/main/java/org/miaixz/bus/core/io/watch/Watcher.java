@@ -41,6 +41,16 @@ public interface Watcher {
     void onCreate(WatchEvent<?> event, WatchKey key);
 
     /**
+     * Called when a file or directory is deleted.
+     *
+     * @param event The {@link WatchEvent} that occurred. The deleted file or directory name can be obtained via
+     *              {@link WatchEvent#context()}.
+     * @param key   The {@link WatchKey} on which the event occurred. The monitored path can be obtained via
+     *              {@link WatchKey#watchable()}.
+     */
+    void onDelete(WatchEvent<?> event, WatchKey key);
+
+    /**
      * Called when a file or directory is modified. Note that file modification events may be triggered multiple times
      * for a single change.
      *
@@ -50,16 +60,6 @@ public interface Watcher {
      *              {@link WatchKey#watchable()}.
      */
     void onModify(WatchEvent<?> event, WatchKey key);
-
-    /**
-     * Called when a file or directory is deleted.
-     *
-     * @param event The {@link WatchEvent} that occurred. The deleted file or directory name can be obtained via
-     *              {@link WatchEvent#context()}.
-     * @param key   The {@link WatchKey} on which the event occurred. The monitored path can be obtained via
-     *              {@link WatchKey#watchable()}.
-     */
-    void onDelete(WatchEvent<?> event, WatchKey key);
 
     /**
      * Called when events are lost or an error occurs (e.g., the event queue overflows).

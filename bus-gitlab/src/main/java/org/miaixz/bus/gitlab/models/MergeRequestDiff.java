@@ -52,6 +52,17 @@ public class MergeRequestDiff extends MergeRequestVersion {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the commits.
      *
      * @return the result
@@ -59,16 +70,6 @@ public class MergeRequestDiff extends MergeRequestVersion {
 
     public List<Commit> getCommits() {
         return commits;
-    }
-
-    /**
-     * Sets the commits.
-     *
-     * @param commits the commits value
-     */
-
-    public void setCommits(List<Commit> commits) {
-        this.commits = commits;
     }
 
     /**
@@ -82,6 +83,16 @@ public class MergeRequestDiff extends MergeRequestVersion {
     }
 
     /**
+     * Sets the commits.
+     *
+     * @param commits the commits value
+     */
+
+    public void setCommits(List<Commit> commits) {
+        this.commits = commits;
+    }
+
+    /**
      * Sets the diffs.
      *
      * @param diffs the diffs value
@@ -89,17 +100,6 @@ public class MergeRequestDiff extends MergeRequestVersion {
 
     public void setDiffs(List<Diff> diffs) {
         this.diffs = diffs;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

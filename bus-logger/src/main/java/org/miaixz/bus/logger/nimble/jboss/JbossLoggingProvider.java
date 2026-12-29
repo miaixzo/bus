@@ -71,51 +71,6 @@ public class JbossLoggingProvider extends AbstractProvider {
     }
 
     /**
-     * Gets the name of this logger.
-     *
-     * @return the name of this logger
-     */
-    @Override
-    public String getName() {
-        return logger.getName();
-    }
-
-    /**
-     * Checks whether TRACE level logging is enabled.
-     *
-     * @return {@code true} if TRACE level logging is enabled
-     */
-    @Override
-    public boolean isTraceEnabled() {
-        return logger.isTraceEnabled();
-    }
-
-    /**
-     * Logs a message at TRACE level with full context.
-     *
-     * @param fqcn   the fully qualified class name of the caller
-     * @param t      the throwable to log
-     * @param format the message format string
-     * @param args   the arguments to format into the message string
-     */
-    @Override
-    public void trace(final String fqcn, final Throwable t, final String format, final Object... args) {
-        if (isTraceEnabled()) {
-            logger.trace(fqcn, StringKit.format(format, args), t);
-        }
-    }
-
-    /**
-     * Checks whether DEBUG level logging is enabled.
-     *
-     * @return {@code true} if DEBUG level logging is enabled
-     */
-    @Override
-    public boolean isDebugEnabled() {
-        return logger.isDebugEnabled();
-    }
-
-    /**
      * Logs a message at DEBUG level with full context.
      *
      * @param fqcn   the fully qualified class name of the caller
@@ -131,13 +86,51 @@ public class JbossLoggingProvider extends AbstractProvider {
     }
 
     /**
-     * Checks whether INFO level logging is enabled.
+     * Logs a message at ERROR level with full context.
      *
-     * @return {@code true} if INFO level logging is enabled
+     * @param fqcn   the fully qualified class name of the caller
+     * @param t      the throwable to log
+     * @param format the message format string
+     * @param args   the arguments to format into the message string
      */
     @Override
-    public boolean isInfoEnabled() {
-        return logger.isInfoEnabled();
+    public void error(final String fqcn, final Throwable t, final String format, final Object... args) {
+        if (isErrorEnabled()) {
+            logger.error(fqcn, StringKit.format(format, args), t);
+        }
+    }
+
+    /**
+     * Gets the current logging level.
+     *
+     * @return the current logging level, or {@link Level#OFF} if it cannot be determined
+     */
+    @Override
+    public Level getLevel() {
+        // JBoss Logging does not directly provide a getLevel() method, try checking the underlying implementation
+        if (logger.isTraceEnabled()) {
+            return Level.TRACE;
+        } else if (logger.isDebugEnabled()) {
+            return Level.DEBUG;
+        } else if (logger.isInfoEnabled()) {
+            return Level.INFO;
+        } else if (logger.isEnabled(Logger.Level.WARN)) {
+            return Level.WARN;
+        } else if (logger.isEnabled(Logger.Level.ERROR)) {
+            return Level.ERROR;
+        }
+        // Fallback to the default implementation
+        return super.getLevel();
+    }
+
+    /**
+     * Gets the name of this logger.
+     *
+     * @return the name of this logger
+     */
+    @Override
+    public String getName() {
+        return logger.getName();
     }
 
     /**
@@ -156,28 +149,13 @@ public class JbossLoggingProvider extends AbstractProvider {
     }
 
     /**
-     * Checks whether WARN level logging is enabled.
+     * Checks whether DEBUG level logging is enabled.
      *
-     * @return {@code true} if WARN level logging is enabled
+     * @return {@code true} if DEBUG level logging is enabled
      */
     @Override
-    public boolean isWarnEnabled() {
-        return logger.isEnabled(Logger.Level.WARN);
-    }
-
-    /**
-     * Logs a message at WARN level with full context.
-     *
-     * @param fqcn   the fully qualified class name of the caller
-     * @param t      the throwable to log
-     * @param format the message format string
-     * @param args   the arguments to format into the message string
-     */
-    @Override
-    public void warn(final String fqcn, final Throwable t, final String format, final Object... args) {
-        if (isWarnEnabled()) {
-            logger.warn(fqcn, StringKit.format(format, args), t);
-        }
+    public boolean isDebugEnabled() {
+        return logger.isDebugEnabled();
     }
 
     /**
@@ -191,18 +169,33 @@ public class JbossLoggingProvider extends AbstractProvider {
     }
 
     /**
-     * Logs a message at ERROR level with full context.
+     * Checks whether INFO level logging is enabled.
      *
-     * @param fqcn   the fully qualified class name of the caller
-     * @param t      the throwable to log
-     * @param format the message format string
-     * @param args   the arguments to format into the message string
+     * @return {@code true} if INFO level logging is enabled
      */
     @Override
-    public void error(final String fqcn, final Throwable t, final String format, final Object... args) {
-        if (isErrorEnabled()) {
-            logger.error(fqcn, StringKit.format(format, args), t);
-        }
+    public boolean isInfoEnabled() {
+        return logger.isInfoEnabled();
+    }
+
+    /**
+     * Checks whether TRACE level logging is enabled.
+     *
+     * @return {@code true} if TRACE level logging is enabled
+     */
+    @Override
+    public boolean isTraceEnabled() {
+        return logger.isTraceEnabled();
+    }
+
+    /**
+     * Checks whether WARN level logging is enabled.
+     *
+     * @return {@code true} if WARN level logging is enabled
+     */
+    @Override
+    public boolean isWarnEnabled() {
+        return logger.isEnabled(Logger.Level.WARN);
     }
 
     /**
@@ -248,26 +241,33 @@ public class JbossLoggingProvider extends AbstractProvider {
     }
 
     /**
-     * Gets the current logging level.
+     * Logs a message at TRACE level with full context.
      *
-     * @return the current logging level, or {@link Level#OFF} if it cannot be determined
+     * @param fqcn   the fully qualified class name of the caller
+     * @param t      the throwable to log
+     * @param format the message format string
+     * @param args   the arguments to format into the message string
      */
     @Override
-    public Level getLevel() {
-        // JBoss Logging does not directly provide a getLevel() method, try checking the underlying implementation
-        if (logger.isTraceEnabled()) {
-            return Level.TRACE;
-        } else if (logger.isDebugEnabled()) {
-            return Level.DEBUG;
-        } else if (logger.isInfoEnabled()) {
-            return Level.INFO;
-        } else if (logger.isEnabled(Logger.Level.WARN)) {
-            return Level.WARN;
-        } else if (logger.isEnabled(Logger.Level.ERROR)) {
-            return Level.ERROR;
+    public void trace(final String fqcn, final Throwable t, final String format, final Object... args) {
+        if (isTraceEnabled()) {
+            logger.trace(fqcn, StringKit.format(format, args), t);
         }
-        // Fallback to the default implementation
-        return super.getLevel();
+    }
+
+    /**
+     * Logs a message at WARN level with full context.
+     *
+     * @param fqcn   the fully qualified class name of the caller
+     * @param t      the throwable to log
+     * @param format the message format string
+     * @param args   the arguments to format into the message string
+     */
+    @Override
+    public void warn(final String fqcn, final Throwable t, final String format, final Object... args) {
+        if (isWarnEnabled()) {
+            logger.warn(fqcn, StringKit.format(format, args), t);
+        }
     }
 
 }

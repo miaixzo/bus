@@ -118,26 +118,6 @@ public class MybatisInterceptor extends AbstractSqlHandler implements Intercepto
     }
 
     /**
-     * Formats a single parameter value for display in SQL logs.
-     * <p>
-     * Handles Strings (adds quotes), Dates (formats to string), and others (toString).
-     * </p>
-     *
-     * @param object The parameter object.
-     * @return The formatted string representation.
-     */
-    private static String getParameterValue(Object object) {
-        if (object instanceof String) {
-            return Symbol.SINGLE_QUOTE + object + Symbol.SINGLE_QUOTE;
-        } else if (object instanceof Date) {
-            DateFormat formatter = DateFormat.getDateTimeInstance(DateFormat.DEFAULT, DateFormat.DEFAULT, Locale.CHINA);
-            return Symbol.SINGLE_QUOTE + formatter.format(object) + Symbol.SINGLE_QUOTE;
-        } else {
-            return object != null ? object.toString() : Normal.EMPTY;
-        }
-    }
-
-    /**
      * The main interception entry point.
      * <p>
      * Dispatches control to specific handling logic based on the target object type (Executor or StatementHandler) and
@@ -175,236 +155,89 @@ public class MybatisInterceptor extends AbstractSqlHandler implements Intercepto
     }
 
     /**
-     * Handles interception logic for Executor operations (QUERY, UPDATE/INSERT/DELETE).
+     * The plugin method, which determines whether to wrap the target object in a proxy.
      *
-     * @param executor   The Executor instance.
-     * @param args       The arguments array from the invocation.
-     * @param invocation The original invocation object.
-     * @param boundSql   The BoundSql (pre-computed to avoid redundant getBoundSql() calls).
-     * @return The result of the operation.
-     * @throws Throwable if an error occurs during processing.
+     * @param target The target object (Executor, StatementHandler, etc.).
+     * @return The proxy object containing this interceptor, or the original object if not intercepted.
      */
-    private Object handleExecutor(Executor executor, Object[] args, Invocation invocation, BoundSql boundSql)
-            throws Throwable {
-        MappedStatement ms = (MappedStatement) args[0];
-        Object parameter = args[1];
-        SqlCommandType commandType = ms.getSqlCommandType();
-
-        if (commandType == SqlCommandType.SELECT || commandType == SqlCommandType.INSERT
-                || commandType == SqlCommandType.UPDATE || commandType == SqlCommandType.DELETE) {
-            SqlRewriteContext.open();
-            try {
-                if (commandType == SqlCommandType.SELECT) {
-                    return processQuery(executor, ms, parameter, args, invocation, boundSql);
-                }
-                return processUpdate(executor, ms, parameter, invocation, boundSql);
-            } finally {
-                SqlRewriteContext.close();
-            }
-        }
-
-        return invocation.proceed();
+    @Override
+    public Object plugin(Object target) {
+        return (target instanceof Executor || target instanceof StatementHandler || target instanceof ResultSetHandler)
+                ? Plugin.wrap(target, this)
+                : target;
     }
 
     /**
-     * Handles interception logic for StatementHandler operations (getBoundSql, prepare).
-     *
-     * @param statementHandler The StatementHandler instance.
-     * @param args             The arguments array.
-     * @param invocation       The invocation details.
-     * @return The result of the operation.
-     * @throws Throwable if an error occurs during processing.
-     */
-    private Object handleStatementHandler(StatementHandler statementHandler, Object[] args, Invocation invocation)
-            throws Throwable {
-        var statement = mapperStatementHandler(statementHandler);
-        MappedStatement ms = statement.mappedStatement();
-        BoundSql boundSql = statement.boundSql();
-        if (ms != null && boundSql != null) {
-            String sql = SqlRewriteContext.get(ms.getId());
-            if (sql != null) {
-                SqlRewriteContext.bind(boundSql);
-                mapperBoundSql(boundSql).sql(sql);
-            }
-        }
-        if (args == null) {
-            List<MapperHandler> handlers = handlerRegistry.getHandlers(Handler.GET_BOUND_SQL);
-            handlers.forEach(handler -> handler.getBoundSql(statementHandler));
-        } else {
-            List<MapperHandler> handlers = handlerRegistry.getHandlers(Handler.PREPARE);
-            handlers.forEach(handler -> handler.prepare(statementHandler));
-        }
-
-        return invocation.proceed();
-    }
-
-    /**
-     * Processes a query operation by iterating through registered QUERY handlers.
-     *
-     * @param executor   The Executor instance.
-     * @param ms         The MappedStatement instance.
-     * @param parameter  The parameter object.
-     * @param args       The arguments array.
-     * @param invocation The invocation details.
-     * @param boundSql   The BoundSql (pre-computed to avoid redundant getBoundSql() calls).
-     * @return The query result, or an empty list if blocked by an interceptor.
-     * @throws Throwable if an error occurs during processing.
-     */
-    private Object processQuery(
-            Executor executor,
-            MappedStatement ms,
-            Object parameter,
-            Object[] args,
-            Invocation invocation,
-            BoundSql boundSql) throws Throwable {
-        RowBounds rowBounds = (RowBounds) args[2];
-        ResultHandler<?> resultHandler = (ResultHandler<?>) args[3];
-
-        // O(1) lookup: only get handlers that actually override query methods
-        List<MapperHandler> queryHandlers = handlerRegistry.getHandlers(Handler.QUERY);
-        Logger.trace(
-                true,
-                "Mapper",
-                "MyBatis query interception started: method={}, command={}, queryHandlers={}, rowOffset={}, rowLimit={}",
-                ms.getId(),
-                ms.getSqlCommandType(),
-                queryHandlers.size(),
-                rowBounds.getOffset(),
-                rowBounds.getLimit());
-
-        Object[] handlerResult = new Object[1];
-        for (MapperHandler handler : queryHandlers) {
-            // Allow handler to block execution
-            if (!handler.isQuery(executor, ms, parameter, rowBounds, resultHandler, boundSql)) {
-                Logger.warn(
-                        false,
-                        "Mapper",
-                        "MyBatis query blocked by handler: method={}, handler={}",
-                        ms.getId(),
-                        handler.getClass().getName());
-                return Collections.emptyList();
-            }
-            // Allow handler to execute custom query logic
-            handler.query(handlerResult, executor, ms, parameter, rowBounds, resultHandler, boundSql);
-            if (handlerResult[0] != null) {
-                Logger.trace(
-                        false,
-                        "Mapper",
-                        "MyBatis query result supplied by handler: method={}, handler={}",
-                        ms.getId(),
-                        handler.getClass().getName());
-            }
-        }
-        if (handlerResult[0] != null) {
-            return handlerResult[0];
-        }
-        CacheKey finalCacheKey = executor.createCacheKey(ms, parameter, rowBounds, boundSql);
-        if (args.length > 5) {
-            args[4] = finalCacheKey;
-            args[5] = boundSql;
-        }
-        Object result = executor.query(ms, parameter, rowBounds, resultHandler, finalCacheKey, boundSql);
-        Logger.trace(
-                false,
-                "Mapper",
-                "MyBatis query completed: method={}, resultType={}",
-                ms.getId(),
-                result == null ? Normal.NULL : result.getClass().getName());
-        return result;
-    }
-
-    /**
-     * Resolves the initial bound SQL for the intercepted executor invocation.
-     *
-     * @param ms        the mapped statement
-     * @param parameter the invocation parameter
-     * @param args      the invocation arguments
-     * @return the initial bound SQL
-     */
-    private BoundSql initialBoundSql(MappedStatement ms, Object parameter, Object[] args) {
-        if (args.length > 5 && args[5] instanceof BoundSql boundSql) {
-            return boundSql;
-        }
-        return ms.getBoundSql(parameter);
-    }
-
-    /**
-     * Processes an update operation by iterating through registered UPDATE handlers.
-     *
-     * @param executor   The Executor instance.
-     * @param ms         The MappedStatement instance.
-     * @param parameter  The parameter object.
-     * @param invocation The invocation details.
-     * @param boundSql   The BoundSql (pre-computed to avoid redundant getBoundSql() calls).
-     * @return The update result, or -1 if blocked by an interceptor.
-     * @throws Throwable if an error occurs during processing.
-     */
-    private Object processUpdate(
-            Executor executor,
-            MappedStatement ms,
-            Object parameter,
-            Invocation invocation,
-            BoundSql boundSql) throws Throwable {
-        // O(1) lookup: only get handlers that actually override update methods
-        List<MapperHandler> updateHandlers = handlerRegistry.getHandlers(Handler.UPDATE);
-        Logger.trace(
-                true,
-                "Mapper",
-                "MyBatis update interception started: method={}, command={}, updateHandlers={}",
-                ms.getId(),
-                ms.getSqlCommandType(),
-                updateHandlers.size());
-
-        for (MapperHandler handler : updateHandlers) {
-            if (!handler.isUpdate(executor, ms, parameter)) {
-                Logger.warn(
-                        false,
-                        "Mapper",
-                        "MyBatis update blocked by handler: method={}, handler={}",
-                        ms.getId(),
-                        handler.getClass().getName());
-                return -1;
-            }
-            handler.update(executor, ms, parameter);
-        }
-        Object result = invocation.proceed();
-        Logger.trace(false, "Mapper", "MyBatis update completed: method={}, affectedRows={}", ms.getId(), result);
-        return result;
-    }
-
-    /**
-     * Logs the SQL execution information, including method ID, execution time, and the formatted SQL.
+     * Dynamically creates and registers handlers based on configuration properties.
      * <p>
-     * <strong>Performance Optimization:</strong> SQL formatting is only performed when DEBUG logging is enabled,
-     * avoiding unnecessary string operations in production environments.
+     * Parses properties to instantiate handler classes defined in the configuration.
      * </p>
      *
-     * @param ms       The MappedStatement instance.
-     * @param boundSql The BoundSql instance.
-     * @param start    The start timestamp (ms).
+     * @param properties The configuration properties.
      */
-    private void logging(MappedStatement ms, BoundSql boundSql, long start) {
-        long duration = DateKit.current() - start;
+    @Override
+    public void setProperties(Properties properties) {
+        Context context = (Context) Context.newInstance(properties);
+        Map<String, Properties> groups = context.group(Symbol.AT);
+        Logger.debug(
+                true,
+                "Mapper",
+                "MyBatis interceptor property registration started: handlerGroupCount={}",
+                groups.size());
+        groups.forEach((key, value) -> addHandler(ReflectKit.newInstance(key)));
+        Logger.info(
+                false,
+                "Mapper",
+                "MyBatis interceptor property registration completed: handlerGroupCount={}, activeHandlers={}",
+                groups.size(),
+                handlerRegistry.size());
+    }
+
+    /**
+     * Adds a custom handler to the registry.
+     *
+     * @param handler The custom handler instance.
+     */
+    public void addHandler(MapperHandler handler) {
+        handlerRegistry.addHandler(handler);
+        if (handler != null) {
+            Logger.debug(
+                    false,
+                    "Mapper",
+                    "MyBatis interceptor handler added: handler={}, totalHandlers={}",
+                    handler.getClass().getName(),
+                    handlerRegistry.size());
+        }
+    }
+
+    /**
+     * Gets a snapshot of all registered handlers.
+     *
+     * @return A mutable copy of the handler list.
+     */
+    public List<MapperHandler> getHandlers() {
+        return ListKit.of(handlerRegistry.getHandlers());
+    }
+
+    /**
+     * Replaces all handlers with the provided list.
+     * <p>
+     * Note: This clears existing handlers. Primarily used for configuration initialization.
+     * </p>
+     *
+     * @param handlers The new list of handlers.
+     */
+    public void setHandlers(List<MapperHandler> handlers) {
+        handlerRegistry.clear();
+        if (handlers != null) {
+            handlerRegistry.addHandlers(handlers);
+        }
         Logger.debug(
                 false,
                 "Mapper",
-                "MyBatis statement executed: method={}, command={}, elapsedMillis={}, parameterMappings={}, sqlChars={}",
-                ms.getId(),
-                ms.getSqlCommandType(),
-                duration,
-                boundSql.getParameterMappings().size(),
-                boundSql.getSql() == null ? 0 : boundSql.getSql().length());
-
-        if (Logger.isTraceEnabled()) {
-            Logger.trace(
-                    false,
-                    "Mapper",
-                    "MyBatis SQL prepared: method={}, sqlCommandType={}, parameterMappingCount={}, sqlChars={}",
-                    ms.getId(),
-                    ms.getSqlCommandType(),
-                    boundSql.getParameterMappings().size(),
-                    boundSql.getSql() == null ? 0 : boundSql.getSql().length());
-        }
+                "MyBatis interceptor handlers replaced: requestedCount={}, activeHandlers={}",
+                handlers == null ? 0 : handlers.size(),
+                handlerRegistry.size());
     }
 
     /**
@@ -484,89 +317,256 @@ public class MybatisInterceptor extends AbstractSqlHandler implements Intercepto
     }
 
     /**
-     * The plugin method, which determines whether to wrap the target object in a proxy.
+     * Formats a single parameter value for display in SQL logs.
+     * <p>
+     * Handles Strings (adds quotes), Dates (formats to string), and others (toString).
+     * </p>
      *
-     * @param target The target object (Executor, StatementHandler, etc.).
-     * @return The proxy object containing this interceptor, or the original object if not intercepted.
+     * @param object The parameter object.
+     * @return The formatted string representation.
      */
-    @Override
-    public Object plugin(Object target) {
-        return (target instanceof Executor || target instanceof StatementHandler || target instanceof ResultSetHandler)
-                ? Plugin.wrap(target, this)
-                : target;
+    private static String getParameterValue(Object object) {
+        if (object instanceof String) {
+            return Symbol.SINGLE_QUOTE + object + Symbol.SINGLE_QUOTE;
+        } else if (object instanceof Date) {
+            DateFormat formatter = DateFormat.getDateTimeInstance(DateFormat.DEFAULT, DateFormat.DEFAULT, Locale.CHINA);
+            return Symbol.SINGLE_QUOTE + formatter.format(object) + Symbol.SINGLE_QUOTE;
+        } else {
+            return object != null ? object.toString() : Normal.EMPTY;
+        }
     }
 
     /**
-     * Adds a custom handler to the registry.
+     * Handles interception logic for Executor operations (QUERY, UPDATE/INSERT/DELETE).
      *
-     * @param handler The custom handler instance.
+     * @param executor   The Executor instance.
+     * @param args       The arguments array from the invocation.
+     * @param invocation The original invocation object.
+     * @param boundSql   The BoundSql (pre-computed to avoid redundant getBoundSql() calls).
+     * @return The result of the operation.
+     * @throws Throwable if an error occurs during processing.
      */
-    public void addHandler(MapperHandler handler) {
-        handlerRegistry.addHandler(handler);
-        if (handler != null) {
-            Logger.debug(
+    private Object handleExecutor(Executor executor, Object[] args, Invocation invocation, BoundSql boundSql)
+            throws Throwable {
+        MappedStatement ms = (MappedStatement) args[0];
+        Object parameter = args[1];
+        SqlCommandType commandType = ms.getSqlCommandType();
+
+        if (commandType == SqlCommandType.SELECT || commandType == SqlCommandType.INSERT
+                || commandType == SqlCommandType.UPDATE || commandType == SqlCommandType.DELETE) {
+            SqlRewriteContext.open();
+            try {
+                if (commandType == SqlCommandType.SELECT) {
+                    return processQuery(executor, ms, parameter, args, invocation, boundSql);
+                }
+                return processUpdate(executor, ms, parameter, invocation, boundSql);
+            } finally {
+                SqlRewriteContext.close();
+            }
+        }
+
+        return invocation.proceed();
+    }
+
+    /**
+     * Handles interception logic for StatementHandler operations (getBoundSql, prepare).
+     *
+     * @param statementHandler The StatementHandler instance.
+     * @param args             The arguments array.
+     * @param invocation       The invocation details.
+     * @return The result of the operation.
+     * @throws Throwable if an error occurs during processing.
+     */
+    private Object handleStatementHandler(StatementHandler statementHandler, Object[] args, Invocation invocation)
+            throws Throwable {
+        var statement = mapperStatementHandler(statementHandler);
+        MappedStatement ms = statement.mappedStatement();
+        BoundSql boundSql = statement.boundSql();
+        if (ms != null && boundSql != null) {
+            String sql = SqlRewriteContext.get(ms.getId());
+            if (sql != null) {
+                SqlRewriteContext.bind(boundSql);
+                mapperBoundSql(boundSql).sql(sql);
+            }
+        }
+        if (args == null) {
+            List<MapperHandler> handlers = handlerRegistry.getHandlers(Handler.GET_BOUND_SQL);
+            handlers.forEach(handler -> handler.getBoundSql(statementHandler));
+        } else {
+            List<MapperHandler> handlers = handlerRegistry.getHandlers(Handler.PREPARE);
+            handlers.forEach(handler -> handler.prepare(statementHandler));
+        }
+
+        return invocation.proceed();
+    }
+
+    /**
+     * Resolves the initial bound SQL for the intercepted executor invocation.
+     *
+     * @param ms        the mapped statement
+     * @param parameter the invocation parameter
+     * @param args      the invocation arguments
+     * @return the initial bound SQL
+     */
+    private BoundSql initialBoundSql(MappedStatement ms, Object parameter, Object[] args) {
+        if (args.length > 5 && args[5] instanceof BoundSql boundSql) {
+            return boundSql;
+        }
+        return ms.getBoundSql(parameter);
+    }
+
+    /**
+     * Logs the SQL execution information, including method ID, execution time, and the formatted SQL.
+     * <p>
+     * <strong>Performance Optimization:</strong> SQL formatting is only performed when DEBUG logging is enabled,
+     * avoiding unnecessary string operations in production environments.
+     * </p>
+     *
+     * @param ms       The MappedStatement instance.
+     * @param boundSql The BoundSql instance.
+     * @param start    The start timestamp (ms).
+     */
+    private void logging(MappedStatement ms, BoundSql boundSql, long start) {
+        long duration = DateKit.current() - start;
+        Logger.debug(
+                false,
+                "Mapper",
+                "MyBatis statement executed: method={}, command={}, elapsedMillis={}, parameterMappings={}, sqlChars={}",
+                ms.getId(),
+                ms.getSqlCommandType(),
+                duration,
+                boundSql.getParameterMappings().size(),
+                boundSql.getSql() == null ? 0 : boundSql.getSql().length());
+
+        if (Logger.isTraceEnabled()) {
+            Logger.trace(
                     false,
                     "Mapper",
-                    "MyBatis interceptor handler added: handler={}, totalHandlers={}",
-                    handler.getClass().getName(),
-                    handlerRegistry.size());
+                    "MyBatis SQL prepared: method={}, sqlCommandType={}, parameterMappingCount={}, sqlChars={}",
+                    ms.getId(),
+                    ms.getSqlCommandType(),
+                    boundSql.getParameterMappings().size(),
+                    boundSql.getSql() == null ? 0 : boundSql.getSql().length());
         }
     }
 
     /**
-     * Gets a snapshot of all registered handlers.
+     * Processes a query operation by iterating through registered QUERY handlers.
      *
-     * @return A mutable copy of the handler list.
+     * @param executor   The Executor instance.
+     * @param ms         The MappedStatement instance.
+     * @param parameter  The parameter object.
+     * @param args       The arguments array.
+     * @param invocation The invocation details.
+     * @param boundSql   The BoundSql (pre-computed to avoid redundant getBoundSql() calls).
+     * @return The query result, or an empty list if blocked by an interceptor.
+     * @throws Throwable if an error occurs during processing.
      */
-    public List<MapperHandler> getHandlers() {
-        return ListKit.of(handlerRegistry.getHandlers());
-    }
+    private Object processQuery(
+            Executor executor,
+            MappedStatement ms,
+            Object parameter,
+            Object[] args,
+            Invocation invocation,
+            BoundSql boundSql) throws Throwable {
+        RowBounds rowBounds = (RowBounds) args[2];
+        ResultHandler<?> resultHandler = (ResultHandler<?>) args[3];
 
-    /**
-     * Replaces all handlers with the provided list.
-     * <p>
-     * Note: This clears existing handlers. Primarily used for configuration initialization.
-     * </p>
-     *
-     * @param handlers The new list of handlers.
-     */
-    public void setHandlers(List<MapperHandler> handlers) {
-        handlerRegistry.clear();
-        if (handlers != null) {
-            handlerRegistry.addHandlers(handlers);
-        }
-        Logger.debug(
-                false,
-                "Mapper",
-                "MyBatis interceptor handlers replaced: requestedCount={}, activeHandlers={}",
-                handlers == null ? 0 : handlers.size(),
-                handlerRegistry.size());
-    }
-
-    /**
-     * Dynamically creates and registers handlers based on configuration properties.
-     * <p>
-     * Parses properties to instantiate handler classes defined in the configuration.
-     * </p>
-     *
-     * @param properties The configuration properties.
-     */
-    @Override
-    public void setProperties(Properties properties) {
-        Context context = (Context) Context.newInstance(properties);
-        Map<String, Properties> groups = context.group(Symbol.AT);
-        Logger.debug(
+        // O(1) lookup: only get handlers that actually override query methods
+        List<MapperHandler> queryHandlers = handlerRegistry.getHandlers(Handler.QUERY);
+        Logger.trace(
                 true,
                 "Mapper",
-                "MyBatis interceptor property registration started: handlerGroupCount={}",
-                groups.size());
-        groups.forEach((key, value) -> addHandler(ReflectKit.newInstance(key)));
-        Logger.info(
+                "MyBatis query interception started: method={}, command={}, queryHandlers={}, rowOffset={}, rowLimit={}",
+                ms.getId(),
+                ms.getSqlCommandType(),
+                queryHandlers.size(),
+                rowBounds.getOffset(),
+                rowBounds.getLimit());
+
+        Object[] handlerResult = new Object[1];
+        for (MapperHandler handler : queryHandlers) {
+            // Allow handler to block execution
+            if (!handler.isQuery(executor, ms, parameter, rowBounds, resultHandler, boundSql)) {
+                Logger.warn(
+                        false,
+                        "Mapper",
+                        "MyBatis query blocked by handler: method={}, handler={}",
+                        ms.getId(),
+                        handler.getClass().getName());
+                return Collections.emptyList();
+            }
+            // Allow handler to execute custom query logic
+            handler.query(handlerResult, executor, ms, parameter, rowBounds, resultHandler, boundSql);
+            if (handlerResult[0] != null) {
+                Logger.trace(
+                        false,
+                        "Mapper",
+                        "MyBatis query result supplied by handler: method={}, handler={}",
+                        ms.getId(),
+                        handler.getClass().getName());
+            }
+        }
+        if (handlerResult[0] != null) {
+            return handlerResult[0];
+        }
+        CacheKey finalCacheKey = executor.createCacheKey(ms, parameter, rowBounds, boundSql);
+        if (args.length > 5) {
+            args[4] = finalCacheKey;
+            args[5] = boundSql;
+        }
+        Object result = executor.query(ms, parameter, rowBounds, resultHandler, finalCacheKey, boundSql);
+        Logger.trace(
                 false,
                 "Mapper",
-                "MyBatis interceptor property registration completed: handlerGroupCount={}, activeHandlers={}",
-                groups.size(),
-                handlerRegistry.size());
+                "MyBatis query completed: method={}, resultType={}",
+                ms.getId(),
+                result == null ? Normal.NULL : result.getClass().getName());
+        return result;
+    }
+
+    /**
+     * Processes an update operation by iterating through registered UPDATE handlers.
+     *
+     * @param executor   The Executor instance.
+     * @param ms         The MappedStatement instance.
+     * @param parameter  The parameter object.
+     * @param invocation The invocation details.
+     * @param boundSql   The BoundSql (pre-computed to avoid redundant getBoundSql() calls).
+     * @return The update result, or -1 if blocked by an interceptor.
+     * @throws Throwable if an error occurs during processing.
+     */
+    private Object processUpdate(
+            Executor executor,
+            MappedStatement ms,
+            Object parameter,
+            Invocation invocation,
+            BoundSql boundSql) throws Throwable {
+        // O(1) lookup: only get handlers that actually override update methods
+        List<MapperHandler> updateHandlers = handlerRegistry.getHandlers(Handler.UPDATE);
+        Logger.trace(
+                true,
+                "Mapper",
+                "MyBatis update interception started: method={}, command={}, updateHandlers={}",
+                ms.getId(),
+                ms.getSqlCommandType(),
+                updateHandlers.size());
+
+        for (MapperHandler handler : updateHandlers) {
+            if (!handler.isUpdate(executor, ms, parameter)) {
+                Logger.warn(
+                        false,
+                        "Mapper",
+                        "MyBatis update blocked by handler: method={}, handler={}",
+                        ms.getId(),
+                        handler.getClass().getName());
+                return -1;
+            }
+            handler.update(executor, ms, parameter);
+        }
+        Object result = invocation.proceed();
+        Logger.trace(false, "Mapper", "MyBatis update completed: method={}, affectedRows={}", ms.getId(), result);
+        return result;
     }
 
 }

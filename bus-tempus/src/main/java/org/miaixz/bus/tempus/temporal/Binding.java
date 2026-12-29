@@ -36,11 +36,13 @@ public interface Binding {
     String getEndpoint();
 
     /**
-     * Returns the task queue name.
+     * Returns the client identity used for Temporal connections.
      *
-     * @return the task queue name
+     * @return the identity, or {@code null} to use Temporal defaults
      */
-    String getTaskQueue();
+    default String getIdentity() {
+        return null;
+    }
 
     /**
      * Returns the Temporal namespace.
@@ -52,13 +54,11 @@ public interface Binding {
     }
 
     /**
-     * Returns the client identity used for Temporal connections.
+     * Returns the task queue name.
      *
-     * @return the identity, or {@code null} to use Temporal defaults
+     * @return the task queue name
      */
-    default String getIdentity() {
-        return null;
-    }
+    String getTaskQueue();
 
     /**
      * Returns whether the Temporal channel may use the JVM network proxy.

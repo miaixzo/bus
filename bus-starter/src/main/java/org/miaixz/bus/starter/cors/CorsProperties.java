@@ -143,30 +143,12 @@ public class CorsProperties {
     }
 
     /**
-     * Indicates whether the validated CORS policy should be registered.
+     * Indicates whether browser clients may attach credentials to cross-origin requests.
      *
-     * @return whether CORS support is enabled
+     * @return whether credentialed requests are permitted
      */
-    public boolean isEnabled() {
-        return enabled;
-    }
-
-    /**
-     * Exposes the Servlet path pattern covered by this CORS policy.
-     *
-     * @return mapped request path
-     */
-    public String getPath() {
-        return path;
-    }
-
-    /**
-     * Returns a defensive copy of the permitted origin patterns.
-     *
-     * @return a copy of permitted origins
-     */
-    public String[] getAllowedOrigins() {
-        return allowedOrigins.clone();
+    public Boolean getAllowCredentials() {
+        return allowCredentials;
     }
 
     /**
@@ -188,6 +170,15 @@ public class CorsProperties {
     }
 
     /**
+     * Returns a defensive copy of the permitted origin patterns.
+     *
+     * @return a copy of permitted origins
+     */
+    public String[] getAllowedOrigins() {
+        return allowedOrigins.clone();
+    }
+
+    /**
      * Returns a defensive copy of response headers visible to browser clients.
      *
      * @return a copy of exposed response headers
@@ -197,21 +188,30 @@ public class CorsProperties {
     }
 
     /**
-     * Indicates whether browser clients may attach credentials to cross-origin requests.
-     *
-     * @return whether credentialed requests are permitted
-     */
-    public Boolean getAllowCredentials() {
-        return allowCredentials;
-    }
-
-    /**
      * Exposes the validated preflight response cache duration.
      *
      * @return preflight cache duration in seconds
      */
     public Long getMaxAge() {
         return maxAge.toSeconds();
+    }
+
+    /**
+     * Exposes the Servlet path pattern covered by this CORS policy.
+     *
+     * @return mapped request path
+     */
+    public String getPath() {
+        return path;
+    }
+
+    /**
+     * Indicates whether the validated CORS policy should be registered.
+     *
+     * @return whether CORS support is enabled
+     */
+    public boolean isEnabled() {
+        return enabled;
     }
 
     /**

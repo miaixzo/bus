@@ -41,13 +41,14 @@ public class Holder {
     }
 
     /**
-     * Sets the global {@link Context} instance. This method should typically be called once during application
-     * initialization.
+     * Clears the global context only when it is still owned by the closing caller.
      *
-     * @param context The {@link Context} object to be set as the global instance.
+     * @param expected context owned by the closing caller
      */
-    public static void set(Context context) {
-        Holder.context = context;
+    public static void clear(Context expected) {
+        if (context == expected) {
+            context = null;
+        }
     }
 
     /**
@@ -60,14 +61,13 @@ public class Holder {
     }
 
     /**
-     * Clears the global context only when it is still owned by the closing caller.
+     * Sets the global {@link Context} instance. This method should typically be called once during application
+     * initialization.
      *
-     * @param expected context owned by the closing caller
+     * @param context The {@link Context} object to be set as the global instance.
      */
-    public static void clear(Context expected) {
-        if (context == expected) {
-            context = null;
-        }
+    public static void set(Context context) {
+        Holder.context = context;
     }
 
 }

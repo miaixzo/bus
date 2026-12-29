@@ -65,125 +65,6 @@ public class IdTokenCodec {
     }
 
     /**
-     * Extracts an optional registered string claim without coercion.
-     *
-     * @param claims verified JWT Claims Set
-     * @param name   exact claim name
-     * @return optional exact string value
-     * @throws ValidateException if a present value is not a non-blank JSON string
-     */
-    private static Optional<String> optionalString(final JwtClaims claims, final String name) {
-        final JsonValue value = claims.values().values().get(name);
-        if (value == null) {
-            return Optional.empty();
-        }
-        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
-            throw new ValidateException("OpenID Connect ID Token string claim has an invalid JSON type: " + name);
-        }
-        return Optional.of(string.value());
-    }
-
-    /**
-     * Extracts an optional NumericDate by reusing the shared JWT NumericDate conversion.
-     *
-     * @param claims verified JWT Claims Set
-     * @param name   exact OIDC NumericDate claim name
-     * @return optional converted instant
-     * @throws ValidateException if a present value is not a valid JWT NumericDate
-     */
-    private static Optional<Instant> optionalNumericDate(final JwtClaims claims, final String name) {
-        final JsonValue value = claims.values().values().get(name);
-        if (value == null) {
-            return Optional.empty();
-        }
-        final JwtClaims conversion = new JwtClaims(new JsonValue.ObjectValue(Map.of(JwtClaims.ISSUED_AT, value)));
-        return Optional.of(
-                conversion.issuedAt().orElseThrow(
-                        () -> new ValidateException("OpenID Connect NumericDate conversion produced no value")));
-    }
-
-    /**
-     * Extracts an optional array of non-blank strings without scalar coercion.
-     *
-     * @param claims verified JWT Claims Set
-     * @param name   exact claim name
-     * @return immutable string list, empty when absent
-     * @throws ValidateException if a present value is not an array of non-blank strings
-     */
-    private static List<String> stringArray(final JwtClaims claims, final String name) {
-        final JsonValue value = claims.values().values().get(name);
-        if (value == null) {
-            return List.of();
-        }
-        if (!(value instanceof JsonValue.ArrayValue array)) {
-            throw new ValidateException("OpenID Connect ID Token array claim has an invalid JSON type: " + name);
-        }
-        final List<String> result = new ArrayList<>(array.values().size());
-        for (JsonValue element : array.values()) {
-            if (!(element instanceof JsonValue.StringValue string) || string.value().isBlank()) {
-                throw new ValidateException(
-                        "OpenID Connect ID Token array claim must contain non-blank strings: " + name);
-            }
-            result.add(string.value());
-        }
-        return List.copyOf(result);
-    }
-
-    /**
-     * Identifies claims represented by typed ID Token components.
-     *
-     * @param name exact claim name
-     * @return {@code true} for a registered JWT or OpenID Connect ID Token claim
-     */
-    private static boolean typed(final String name) {
-        return switch (name) {
-            case JwtClaims.ISSUER, JwtClaims.SUBJECT, JwtClaims.AUDIENCE, JwtClaims.EXPIRATION, JwtClaims.ISSUED_AT, OpenIdConnect.Claims.AUTH_TIME, OpenIdConnect.Claims.NONCE, OpenIdConnect.Claims.ACR, OpenIdConnect.Claims.AMR, OpenIdConnect.Claims.AUTHORIZED_PARTY, OpenIdConnect.Claims.ACCESS_TOKEN_HASH, OpenIdConnect.Claims.CODE_HASH, OpenIdConnect.Claims.STATE_HASH, OpenIdConnect.Claims.SESSION_ID -> true;
-            default -> false;
-        };
-    }
-
-    /**
-     * Encodes the caller-owned portion of a typed ID Token Claims Set for the shared JWT issuer.
-     * <p>
-     * The shared issuer owns {@code iss}, {@code aud}, {@code exp}, and {@code iat}; this boundary therefore emits the
-     * subject, OpenID Connect claims, and extension claims only. Keeping the wire mapping in the codec prevents token
-     * issuers from rebuilding registered claim names with ad hoc maps or string literals.
-     * </p>
-     *
-     * @param claims validated typed ID Token Claims Set
-     * @return immutable caller-owned JWT claim object
-     * @throws IllegalArgumentException if {@code claims} is {@code null}
-     */
-    public JsonValue.ObjectValue encodeClaims(final IdTokenClaims claims) {
-        Assert.notNull(claims, "OpenID Connect ID Token claims must not be null");
-        final Map<String, JsonValue> values = new LinkedHashMap<>(claims.extensions().values());
-        values.put(JwtClaims.SUBJECT, new JsonValue.StringValue(claims.subject()));
-        claims.authenticatedAt().ifPresent(
-                value -> values.put(
-                        OpenIdConnect.Claims.AUTH_TIME,
-                        new JsonValue.NumberValue(BigDecimal.valueOf(value.getEpochSecond()))));
-        claims.nonce().ifPresent(value -> values.put(OpenIdConnect.Claims.NONCE, new JsonValue.StringValue(value)));
-        claims.authenticationContextClass()
-                .ifPresent(value -> values.put(OpenIdConnect.Claims.ACR, new JsonValue.StringValue(value)));
-        if (!claims.authenticationMethods().isEmpty()) {
-            final List<JsonValue> methods = claims.authenticationMethods().stream().map(JsonValue.StringValue::new)
-                    .map(JsonValue.class::cast).toList();
-            values.put(OpenIdConnect.Claims.AMR, new JsonValue.ArrayValue(methods));
-        }
-        claims.authorizedParty().ifPresent(
-                value -> values.put(OpenIdConnect.Claims.AUTHORIZED_PARTY, new JsonValue.StringValue(value)));
-        claims.accessTokenHash().ifPresent(
-                value -> values.put(OpenIdConnect.Claims.ACCESS_TOKEN_HASH, new JsonValue.StringValue(value)));
-        claims.codeHash()
-                .ifPresent(value -> values.put(OpenIdConnect.Claims.CODE_HASH, new JsonValue.StringValue(value)));
-        claims.stateHash()
-                .ifPresent(value -> values.put(OpenIdConnect.Claims.STATE_HASH, new JsonValue.StringValue(value)));
-        claims.sessionId()
-                .ifPresent(value -> values.put(OpenIdConnect.Claims.SESSION_ID, new JsonValue.StringValue(value)));
-        return new JsonValue.ObjectValue(values);
-    }
-
-    /**
      * Verifies and decodes a compact ID Token into exact typed claims.
      *
      * @param token        sensitive compact ID Token
@@ -242,6 +123,125 @@ public class IdTokenCodec {
                     "OpenID Connect ID Token codec supports signed tokens but not encrypted tokens");
         }
         return new IdToken(jwt.compact());
+    }
+
+    /**
+     * Encodes the caller-owned portion of a typed ID Token Claims Set for the shared JWT issuer.
+     * <p>
+     * The shared issuer owns {@code iss}, {@code aud}, {@code exp}, and {@code iat}; this boundary therefore emits the
+     * subject, OpenID Connect claims, and extension claims only. Keeping the wire mapping in the codec prevents token
+     * issuers from rebuilding registered claim names with ad hoc maps or string literals.
+     * </p>
+     *
+     * @param claims validated typed ID Token Claims Set
+     * @return immutable caller-owned JWT claim object
+     * @throws IllegalArgumentException if {@code claims} is {@code null}
+     */
+    public JsonValue.ObjectValue encodeClaims(final IdTokenClaims claims) {
+        Assert.notNull(claims, "OpenID Connect ID Token claims must not be null");
+        final Map<String, JsonValue> values = new LinkedHashMap<>(claims.extensions().values());
+        values.put(JwtClaims.SUBJECT, new JsonValue.StringValue(claims.subject()));
+        claims.authenticatedAt().ifPresent(
+                value -> values.put(
+                        OpenIdConnect.Claims.AUTH_TIME,
+                        new JsonValue.NumberValue(BigDecimal.valueOf(value.getEpochSecond()))));
+        claims.nonce().ifPresent(value -> values.put(OpenIdConnect.Claims.NONCE, new JsonValue.StringValue(value)));
+        claims.authenticationContextClass()
+                .ifPresent(value -> values.put(OpenIdConnect.Claims.ACR, new JsonValue.StringValue(value)));
+        if (!claims.authenticationMethods().isEmpty()) {
+            final List<JsonValue> methods = claims.authenticationMethods().stream().map(JsonValue.StringValue::new)
+                    .map(JsonValue.class::cast).toList();
+            values.put(OpenIdConnect.Claims.AMR, new JsonValue.ArrayValue(methods));
+        }
+        claims.authorizedParty().ifPresent(
+                value -> values.put(OpenIdConnect.Claims.AUTHORIZED_PARTY, new JsonValue.StringValue(value)));
+        claims.accessTokenHash().ifPresent(
+                value -> values.put(OpenIdConnect.Claims.ACCESS_TOKEN_HASH, new JsonValue.StringValue(value)));
+        claims.codeHash()
+                .ifPresent(value -> values.put(OpenIdConnect.Claims.CODE_HASH, new JsonValue.StringValue(value)));
+        claims.stateHash()
+                .ifPresent(value -> values.put(OpenIdConnect.Claims.STATE_HASH, new JsonValue.StringValue(value)));
+        claims.sessionId()
+                .ifPresent(value -> values.put(OpenIdConnect.Claims.SESSION_ID, new JsonValue.StringValue(value)));
+        return new JsonValue.ObjectValue(values);
+    }
+
+    /**
+     * Extracts an optional NumericDate by reusing the shared JWT NumericDate conversion.
+     *
+     * @param claims verified JWT Claims Set
+     * @param name   exact OIDC NumericDate claim name
+     * @return optional converted instant
+     * @throws ValidateException if a present value is not a valid JWT NumericDate
+     */
+    private static Optional<Instant> optionalNumericDate(final JwtClaims claims, final String name) {
+        final JsonValue value = claims.values().values().get(name);
+        if (value == null) {
+            return Optional.empty();
+        }
+        final JwtClaims conversion = new JwtClaims(new JsonValue.ObjectValue(Map.of(JwtClaims.ISSUED_AT, value)));
+        return Optional.of(
+                conversion.issuedAt().orElseThrow(
+                        () -> new ValidateException("OpenID Connect NumericDate conversion produced no value")));
+    }
+
+    /**
+     * Extracts an optional registered string claim without coercion.
+     *
+     * @param claims verified JWT Claims Set
+     * @param name   exact claim name
+     * @return optional exact string value
+     * @throws ValidateException if a present value is not a non-blank JSON string
+     */
+    private static Optional<String> optionalString(final JwtClaims claims, final String name) {
+        final JsonValue value = claims.values().values().get(name);
+        if (value == null) {
+            return Optional.empty();
+        }
+        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
+            throw new ValidateException("OpenID Connect ID Token string claim has an invalid JSON type: " + name);
+        }
+        return Optional.of(string.value());
+    }
+
+    /**
+     * Extracts an optional array of non-blank strings without scalar coercion.
+     *
+     * @param claims verified JWT Claims Set
+     * @param name   exact claim name
+     * @return immutable string list, empty when absent
+     * @throws ValidateException if a present value is not an array of non-blank strings
+     */
+    private static List<String> stringArray(final JwtClaims claims, final String name) {
+        final JsonValue value = claims.values().values().get(name);
+        if (value == null) {
+            return List.of();
+        }
+        if (!(value instanceof JsonValue.ArrayValue array)) {
+            throw new ValidateException("OpenID Connect ID Token array claim has an invalid JSON type: " + name);
+        }
+        final List<String> result = new ArrayList<>(array.values().size());
+        for (JsonValue element : array.values()) {
+            if (!(element instanceof JsonValue.StringValue string) || string.value().isBlank()) {
+                throw new ValidateException(
+                        "OpenID Connect ID Token array claim must contain non-blank strings: " + name);
+            }
+            result.add(string.value());
+        }
+        return List.copyOf(result);
+    }
+
+    /**
+     * Identifies claims represented by typed ID Token components.
+     *
+     * @param name exact claim name
+     * @return {@code true} for a registered JWT or OpenID Connect ID Token claim
+     */
+    private static boolean typed(final String name) {
+        return switch (name) {
+            case JwtClaims.ISSUER, JwtClaims.SUBJECT, JwtClaims.AUDIENCE, JwtClaims.EXPIRATION, JwtClaims.ISSUED_AT, OpenIdConnect.Claims.AUTH_TIME, OpenIdConnect.Claims.NONCE, OpenIdConnect.Claims.ACR, OpenIdConnect.Claims.AMR, OpenIdConnect.Claims.AUTHORIZED_PARTY, OpenIdConnect.Claims.ACCESS_TOKEN_HASH, OpenIdConnect.Claims.CODE_HASH, OpenIdConnect.Claims.STATE_HASH, OpenIdConnect.Claims.SESSION_ID -> true;
+            default -> false;
+        };
     }
 
     /**

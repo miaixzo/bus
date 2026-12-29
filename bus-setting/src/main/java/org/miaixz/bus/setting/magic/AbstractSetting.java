@@ -164,6 +164,17 @@ public abstract class AbstractSetting
         return BeanKit.fillBean(bean, new ValueProvider<>() {
 
             /**
+             * Returns whether this setting contains the given key.
+             *
+             * @param key the key
+             * @return {@code true} if the key is present
+             */
+            @Override
+            public boolean containsKey(final String key) {
+                return null != getObjectByGroup(key, group);
+            }
+
+            /**
              * Returns the value of the given key converted to the given type.
              *
              * @param key       the key
@@ -173,17 +184,6 @@ public abstract class AbstractSetting
             @Override
             public Object value(final String key, final Type valueType) {
                 return getObjectByGroup(key, group);
-            }
-
-            /**
-             * Returns whether this setting contains the given key.
-             *
-             * @param key the key
-             * @return {@code true} if the key is present
-             */
-            @Override
-            public boolean containsKey(final String key) {
-                return null != getObjectByGroup(key, group);
             }
 
         }, CopyOptions.of());

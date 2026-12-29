@@ -52,6 +52,15 @@ public class GeomDiskList {
     }
 
     /**
+     * Queries disk identities and media types from GEOM.
+     *
+     * @return disk details keyed by device name
+     */
+    public static Map<String, DiskDetails> queryDiskDetails() {
+        return parseDiskDetails(Executor.runNative(GEOM_DISK_LIST));
+    }
+
+    /**
      * Queries disk data using geom
      *
      * @return A map with disk name as the key and a Triplet of model, serial, and size as the value
@@ -61,15 +70,6 @@ public class GeomDiskList {
         queryDiskDetails().forEach(
                 (name, details) -> metadata.put(name, Triplet.of(details.model(), details.serial(), details.size())));
         return metadata;
-    }
-
-    /**
-     * Queries disk identities and media types from GEOM.
-     *
-     * @return disk details keyed by device name
-     */
-    public static Map<String, DiskDetails> queryDiskDetails() {
-        return parseDiskDetails(Executor.runNative(GEOM_DISK_LIST));
     }
 
     /**

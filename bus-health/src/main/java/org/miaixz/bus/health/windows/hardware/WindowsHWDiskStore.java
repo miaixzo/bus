@@ -216,6 +216,139 @@ public class WindowsHWDiskStore extends AbstractHWDiskStore {
     }
 
     /**
+     * Returns the stores this disk is built on.
+     *
+     * @return The backing stores, or an empty optional when unavailable.
+     */
+    @Override
+    public Optional<List<String>> getBackingStores() {
+        return Optional.ofNullable(backingStores.get().get(getName()));
+    }
+
+    /**
+     * Returns the current queue length.
+     *
+     * @return the get current queue length result
+     */
+    @Override
+    public long getCurrentQueueLength() {
+        return currentQueueLength;
+    }
+
+    /**
+     * Returns the partitions.
+     *
+     * @return the get partitions result
+     */
+    @Override
+    public List<HWPartition> getPartitions() {
+        return this.partitionList;
+    }
+
+    /**
+     * Returns the read bytes.
+     *
+     * @return the get read bytes result
+     */
+    @Override
+    public long getReadBytes() {
+        return readBytes;
+    }
+
+    /**
+     * Returns the reads.
+     *
+     * @return the get reads result
+     */
+    @Override
+    public long getReads() {
+        return reads;
+    }
+
+    /**
+     * Returns the time stamp.
+     *
+     * @return the get time stamp result
+     */
+    @Override
+    public long getTimeStamp() {
+        return timeStamp;
+    }
+
+    /**
+     * Returns the transfer time.
+     *
+     * @return the get transfer time result
+     */
+    @Override
+    public long getTransferTime() {
+        return transferTime;
+    }
+
+    /**
+     * Returns the write bytes.
+     *
+     * @return the get write bytes result
+     */
+    @Override
+    public long getWriteBytes() {
+        return writeBytes;
+    }
+
+    /**
+     * Returns the writes.
+     *
+     * @return the get writes result
+     */
+    @Override
+    public long getWrites() {
+        return writes;
+    }
+
+    /**
+     * Updates the attributes.
+     *
+     * @return the update attributes result
+     */
+    @Override
+    public synchronized boolean updateAttributes() {
+        String index;
+        List<HWPartition> partitions = getPartitions();
+        if (!partitions.isEmpty()) {
+            // If a partition exists on this drive, the major property
+            // corresponds to the disk index, so use it.
+            index = Integer.toString(partitions.get(0).getMajor());
+        } else if (getName().startsWith(PHYSICALDRIVE_PREFIX)) {
+            // If no partition exists, Windows reliably uses a name to match the
+            // disk index. That said, the skeptical person might wonder why a
+            // disk has read/write statistics without a partition, and wonder
+            // why this branch is even relevant as an option. The author of this
+            // comment does not have an answer for this valid question.
+            index = getName().substring(PHYSICALDRIVE_PREFIX.length());
+        } else {
+            // The author of this comment cannot fathom a circumstance in which
+            // the code reaches this point, but just in case it does, here's the
+            // correct response. If you get this log warning, the circumstances
+            // would be of great interest to the project's maintainers.
+            Logger.warn(false, "Health", "Couldn't match index for {}", getName());
+            return false;
+        }
+        DiskStats stats = DISK_STATS.get();
+        if (stats.readMap.containsKey(index)) {
+            this.reads = stats.readMap.getOrDefault(index, 0L);
+            this.readBytes = stats.readByteMap.getOrDefault(index, 0L);
+            this.writes = stats.writeMap.getOrDefault(index, 0L);
+            this.writeBytes = stats.writeByteMap.getOrDefault(index, 0L);
+            this.currentQueueLength = stats.queueLengthMap.getOrDefault(index, 0L);
+            this.transferTime = stats.diskTimeMap.getOrDefault(index, 0L);
+            this.timeStamp = stats.timeStamp;
+            return true;
+        } else {
+            return false;
+        }
+    }
+
+    /**
      * Gets the disks on this machine
      *
      * @return a list of {@link HWDiskStore} objects representing the disks
@@ -295,45 +428,18 @@ public class WindowsHWDiskStore extends AbstractHWDiskStore {
     }
 
     /**
-     * Queries backing stores in an independent COM session because the memoized supplier may run on any thread.
+     * Tests whether any disk type is still unknown.
      *
-     * @return Backing stores keyed by physical drive name.
+     * @param diskTypes The disk types.
+     * @return {@code true} if at least one type is unknown.
      */
-    private static Map<String, List<String>> queryBackingStores() {
-        WmiQueryHandler h = Objects.requireNonNull(WmiQueryHandler.createInstance());
-        boolean comInit = false;
-        int savedTimeout = h.getWmiTimeout();
-        try {
-            comInit = h.initCOM();
-            if (savedTimeout < Normal._0) {
-                h.setWmiTimeout(MSFT_PHYSICAL_DISK_TIMEOUT_MS);
-            }
-            return queryBackingStores(h, WindowsHWDiskStore::queryVolumePathName);
-        } catch (COMException e) {
-            Logger.debug(false, "Health", "Unable to query Storage backing stores: {}", e.getClass().getSimpleName());
-            return Collections.emptyMap();
-        } finally {
-            h.setWmiTimeout(savedTimeout);
-            if (comInit) {
-                h.unInitCOM();
+    private static boolean anyDiskTypeUnknown(String[] diskTypes) {
+        for (String diskType : diskTypes) {
+            if (DISK_TYPE_UNKNOWN.equals(diskType)) {
+                return true;
             }
         }
-    }
-
-    /**
-     * Queries the Storage namespace and correlates each disk with its backing stores.
-     *
-     * @param h       The initialized WMI handler.
-     * @param mountOf Resolves a path to its volume mount point.
-     * @return Backing stores keyed by physical drive name.
-     */
-    private static Map<String, List<String>> queryBackingStores(WmiQueryHandler h, UnaryOperatorX<String> mountOf) {
-        return buildBackingStores(
-                MSFTStorage.queryDisks(h),
-                MSFTStorage.queryVirtualDiskIds(h),
-                MSFTStorage.queryVirtualDiskToPhysicalDisks(h),
-                MSFTStorage.queryPhysicalDiskIds(h),
-                mountOf);
+        return false;
     }
 
     /**
@@ -413,6 +519,120 @@ public class WindowsHWDiskStore extends AbstractHWDiskStore {
     }
 
     /**
+     * Builds a physical drive number to disk type map.
+     *
+     * @param disks The Storage namespace physical disk results.
+     * @return The known disk types by drive number.
+     */
+    private static Map<String, String> buildMsftDiskTypeMap(WmiResult<PhysicalDiskMediaTypeProperty> disks) {
+        Map<String, String> diskTypes = new HashMap<>();
+        for (int i = Normal._0; i < disks.getResultCount(); i++) {
+            String deviceId = WmiKit.getString(disks, PhysicalDiskMediaTypeProperty.DEVICEID, i);
+            String diskType = diskTypeFromMsftMediaType(
+                    WmiKit.getUint16(disks, PhysicalDiskMediaTypeProperty.MEDIATYPE, i),
+                    WmiKit.getUint32asLong(disks, PhysicalDiskMediaTypeProperty.SPINDLESPEED, i));
+            if (!deviceId.isEmpty() && !DISK_TYPE_UNKNOWN.equals(diskType)) {
+                diskTypes.put(deviceId, diskType);
+            }
+        }
+        return diskTypes;
+    }
+
+    /**
+     * Classifies a disk from storage driver properties with a WMI removability fallback.
+     *
+     * @param properties The storage properties, or {@code null} when unavailable.
+     * @param mediaType  The Win32 media type.
+     * @return The disk type.
+     */
+    private static String classifyDiskType(StorageProperties properties, String mediaType) {
+        if (properties == null) {
+            return parseWindowsMediaType(mediaType);
+        }
+        if (properties.isRemovableMedia()) {
+            return DISK_TYPE_REMOVABLE;
+        }
+        if (properties.getBusType() == Normal._15 || properties.getBusType() == Normal._16) {
+            return DISK_TYPE_VIRTUAL;
+        }
+        Boolean seekPenalty = properties.getIncursSeekPenalty();
+        if (seekPenalty != null) {
+            return seekPenalty ? DISK_TYPE_HDD : DISK_TYPE_SSD;
+        }
+        return DISK_TYPE_UNKNOWN;
+    }
+
+    /**
+     * Classifies every Win32 disk through the storage driver.
+     *
+     * @param disks    The Win32 disk query result.
+     * @param resolver The native storage property resolver.
+     * @return A disk type for each query result.
+     */
+    private static String[] classifyDiskTypes(
+            WmiResult<DiskDriveProperty> disks,
+            FunctionX<String, StorageProperties> resolver) {
+        String[] diskTypes = new String[disks.getResultCount()];
+        for (int i = Normal._0; i < diskTypes.length; i++) {
+            diskTypes[i] = classifyDiskType(
+                    FunctionKit.applyUnwrapped(resolver, WmiKit.getString(disks, DiskDriveProperty.NAME, i)),
+                    WmiKit.getString(disks, DiskDriveProperty.MEDIATYPE, i));
+        }
+        return diskTypes;
+    }
+
+    /**
+     * Converts Storage namespace media values to a disk type.
+     *
+     * @param mediaType    The Storage namespace media type.
+     * @param spindleSpeed The spindle speed as an unsigned value.
+     * @return The disk type.
+     */
+    private static String diskTypeFromMsftMediaType(int mediaType, long spindleSpeed) {
+        switch (mediaType) {
+            case Normal._3:
+                return DISK_TYPE_HDD;
+
+            case Normal._4:
+            case Normal._5:
+                return DISK_TYPE_SSD;
+
+            default:
+                return spindleSpeed > 0L ? DISK_TYPE_HDD : DISK_TYPE_UNKNOWN;
+        }
+    }
+
+    /**
+     * Fills disk types that the storage driver could not determine.
+     *
+     * @param diskTypes The disk types to update.
+     * @param disks     The Win32 disk query result.
+     * @param media     The Storage namespace media query result.
+     */
+    private static void fillUnknownDiskTypes(
+            String[] diskTypes,
+            WmiResult<DiskDriveProperty> disks,
+            WmiResult<PhysicalDiskMediaTypeProperty> media) {
+        Map<String, String> diskTypeMap = buildMsftDiskTypeMap(media);
+        for (int i = Normal._0; i < diskTypes.length; i++) {
+            if (DISK_TYPE_UNKNOWN.equals(diskTypes[i])) {
+                String deviceId = Integer.toString(WmiKit.getUint32(disks, DiskDriveProperty.INDEX, i));
+                diskTypes[i] = diskTypeMap.getOrDefault(deviceId, DISK_TYPE_UNKNOWN);
+            }
+        }
+    }
+
+    /**
+     * Parse a drive name like "0 C:" to just the index "0"
+     *
+     * @param s A drive name to parse
+     * @return The first space-delimited value
+     */
+    private static String getIndexFromName(String s) {
+        return s.split("\\s", 2)[0];
+    }
+
+    /**
      * Extracts the GUIDs from a Storage namespace object ID or reference.
      *
      * @param pattern  The object ID pattern.
@@ -432,113 +652,58 @@ public class WindowsHWDiskStore extends AbstractHWDiskStore {
     }
 
     /**
-     * Resolves the volume mount point holding a path.
+     * Parses the Win32 disk media type, which can identify removability but not SSD versus HDD.
      *
-     * @param path The path.
-     * @return The mount point, or an empty string when unavailable.
+     * @param mediaType The WMI media type.
+     * @return {@code Removable} for removable media, otherwise {@code Unknown}.
      */
-    private static String queryVolumePathName(String path) {
-        char[] buffer = new char[WinDef.MAX_PATH + Normal._1];
-        return Kernel32.INSTANCE.GetVolumePathName(path, buffer, buffer.length) ? Native.toString(buffer)
-                : Normal.EMPTY;
+    private static String parseWindowsMediaType(String mediaType) {
+        if (mediaType != null && StringKit.toLowerCase(mediaType).contains("removable")) {
+            return DISK_TYPE_REMOVABLE;
+        }
+        return DISK_TYPE_UNKNOWN;
     }
 
     /**
-     * Reads storage properties directly from a physical drive.
+     * Queries backing stores in an independent COM session because the memoized supplier may run on any thread.
      *
-     * @param name The physical drive path.
-     * @return The storage properties, or {@code null} when unavailable.
+     * @return Backing stores keyed by physical drive name.
      */
-    private static StorageProperties queryStorageProperties(String name) {
-        if (!name.startsWith(PHYSICALDRIVE_PREFIX)) {
-            return null;
-        }
-        HANDLE handle = Kernel32.INSTANCE.CreateFile(
-                name,
-                Normal._0,
-                WinNT.FILE_SHARE_READ | WinNT.FILE_SHARE_WRITE | WinNT.FILE_SHARE_DELETE,
-                null,
-                WinNT.OPEN_EXISTING,
-                Normal._0,
-                null);
-        if (handle == null || WinBase.INVALID_HANDLE_VALUE.equals(handle)) {
-            Logger.debug(false, "Health", "Unable to open {} for storage properties.", name);
-            return null;
-        }
-        try (Memory query = new Memory(Normal._12);
-                Memory deviceDescriptor = new Memory(Normal._1024);
-                Memory seekPenaltyDescriptor = new Memory(Normal._12);
-                ByRef.CloseableIntByReference bytesReturned = new ByRef.CloseableIntByReference()) {
-            query.clear();
-            query.setInt(Normal._0, Normal._0);
-            query.setInt(Integer.BYTES, Normal._0);
-            deviceDescriptor.clear();
-            if (!Kernel32.INSTANCE.DeviceIoControl(
-                    handle,
-                    IOCTL_STORAGE_QUERY_PROPERTY,
-                    query,
-                    Normal._12,
-                    deviceDescriptor,
-                    Normal._1024,
-                    bytesReturned,
-                    null)) {
-                return null;
+    private static Map<String, List<String>> queryBackingStores() {
+        WmiQueryHandler h = Objects.requireNonNull(WmiQueryHandler.createInstance());
+        boolean comInit = false;
+        int savedTimeout = h.getWmiTimeout();
+        try {
+            comInit = h.initCOM();
+            if (savedTimeout < Normal._0) {
+                h.setWmiTimeout(MSFT_PHYSICAL_DISK_TIMEOUT_MS);
             }
-            boolean removableMedia = deviceDescriptor.getByte(Normal._10) != Normal._0;
-            int busType = deviceDescriptor.getInt(Normal._28);
-            Boolean incursSeekPenalty = null;
-            query.setInt(Normal._0, Normal._7);
-            seekPenaltyDescriptor.clear();
-            if (Kernel32.INSTANCE.DeviceIoControl(
-                    handle,
-                    IOCTL_STORAGE_QUERY_PROPERTY,
-                    query,
-                    Normal._12,
-                    seekPenaltyDescriptor,
-                    Normal._12,
-                    bytesReturned,
-                    null)) {
-                incursSeekPenalty = seekPenaltyDescriptor.getByte(Normal._8) != Normal._0;
-            }
-            return new StorageProperties(busType, removableMedia, incursSeekPenalty);
+            return queryBackingStores(h, WindowsHWDiskStore::queryVolumePathName);
+        } catch (COMException e) {
+            Logger.debug(false, "Health", "Unable to query Storage backing stores: {}", e.getClass().getSimpleName());
+            return Collections.emptyMap();
         } finally {
-            Kernel32.INSTANCE.CloseHandle(handle);
+            h.setWmiTimeout(savedTimeout);
+            if (comInit) {
+                h.unInitCOM();
+            }
         }
     }
 
     /**
-     * Reads one snapshot of counters for all disks.
+     * Queries the Storage namespace and correlates each disk with its backing stores.
      *
-     * @return An object encapsulating maps with the stats
+     * @param h       The initialized WMI handler.
+     * @param mountOf Resolves a path to its volume mount point.
+     * @return Backing stores keyed by physical drive name.
      */
-    private static DiskStats queryReadWriteStats() {
-        // Create object to hold and return results
-        DiskStats stats = new DiskStats();
-        Pair<List<String>, Map<PhysicalDiskProperty, List<Long>>> instanceValuePair = PhysicalDisk.queryDiskCounters();
-        List<String> instances = instanceValuePair.getLeft();
-        Map<PhysicalDiskProperty, List<Long>> valueMap = instanceValuePair.getRight();
-        stats.timeStamp = System.currentTimeMillis();
-        List<Long> readList = valueMap.get(PhysicalDiskProperty.DISKREADSPERSEC);
-        List<Long> readByteList = valueMap.get(PhysicalDiskProperty.DISKREADBYTESPERSEC);
-        List<Long> writeList = valueMap.get(PhysicalDiskProperty.DISKWRITESPERSEC);
-        List<Long> writeByteList = valueMap.get(PhysicalDiskProperty.DISKWRITEBYTESPERSEC);
-        List<Long> queueLengthList = valueMap.get(PhysicalDiskProperty.CURRENTDISKQUEUELENGTH);
-        List<Long> diskTimeList = valueMap.get(PhysicalDiskProperty.PERCENTDISKTIME);
-
-        if (instances.isEmpty() || readList == null || readByteList == null || writeList == null
-                || writeByteList == null || queueLengthList == null || diskTimeList == null) {
-            return stats;
-        }
-        for (int i = 0; i < instances.size(); i++) {
-            String name = getIndexFromName(instances.get(i));
-            stats.readMap.put(name, readList.get(i));
-            stats.readByteMap.put(name, readByteList.get(i));
-            stats.writeMap.put(name, writeList.get(i));
-            stats.writeByteMap.put(name, writeByteList.get(i));
-            stats.queueLengthMap.put(name, queueLengthList.get(i));
-            stats.diskTimeMap.put(name, diskTimeList.get(i) / 10_000L);
-        }
-        return stats;
+    private static Map<String, List<String>> queryBackingStores(WmiQueryHandler h, UnaryOperatorX<String> mountOf) {
+        return buildBackingStores(
+                MSFTStorage.queryDisks(h),
+                MSFTStorage.queryVirtualDiskIds(h),
+                MSFTStorage.queryVirtualDiskToPhysicalDisks(h),
+                MSFTStorage.queryPhysicalDiskIds(h),
+                mountOf);
     }
 
     /**
@@ -651,145 +816,113 @@ public class WindowsHWDiskStore extends AbstractHWDiskStore {
     }
 
     /**
-     * Parse a drive name like "0 C:" to just the index "0"
+     * Reads one snapshot of counters for all disks.
      *
-     * @param s A drive name to parse
-     * @return The first space-delimited value
+     * @return An object encapsulating maps with the stats
      */
-    private static String getIndexFromName(String s) {
-        return s.split("\\s", 2)[0];
+    private static DiskStats queryReadWriteStats() {
+        // Create object to hold and return results
+        DiskStats stats = new DiskStats();
+        Pair<List<String>, Map<PhysicalDiskProperty, List<Long>>> instanceValuePair = PhysicalDisk.queryDiskCounters();
+        List<String> instances = instanceValuePair.getLeft();
+        Map<PhysicalDiskProperty, List<Long>> valueMap = instanceValuePair.getRight();
+        stats.timeStamp = System.currentTimeMillis();
+        List<Long> readList = valueMap.get(PhysicalDiskProperty.DISKREADSPERSEC);
+        List<Long> readByteList = valueMap.get(PhysicalDiskProperty.DISKREADBYTESPERSEC);
+        List<Long> writeList = valueMap.get(PhysicalDiskProperty.DISKWRITESPERSEC);
+        List<Long> writeByteList = valueMap.get(PhysicalDiskProperty.DISKWRITEBYTESPERSEC);
+        List<Long> queueLengthList = valueMap.get(PhysicalDiskProperty.CURRENTDISKQUEUELENGTH);
+        List<Long> diskTimeList = valueMap.get(PhysicalDiskProperty.PERCENTDISKTIME);
+
+        if (instances.isEmpty() || readList == null || readByteList == null || writeList == null
+                || writeByteList == null || queueLengthList == null || diskTimeList == null) {
+            return stats;
+        }
+        for (int i = 0; i < instances.size(); i++) {
+            String name = getIndexFromName(instances.get(i));
+            stats.readMap.put(name, readList.get(i));
+            stats.readByteMap.put(name, readByteList.get(i));
+            stats.writeMap.put(name, writeList.get(i));
+            stats.writeByteMap.put(name, writeByteList.get(i));
+            stats.queueLengthMap.put(name, queueLengthList.get(i));
+            stats.diskTimeMap.put(name, diskTimeList.get(i) / 10_000L);
+        }
+        return stats;
     }
 
     /**
-     * Parses the Win32 disk media type, which can identify removability but not SSD versus HDD.
+     * Reads storage properties directly from a physical drive.
      *
-     * @param mediaType The WMI media type.
-     * @return {@code Removable} for removable media, otherwise {@code Unknown}.
+     * @param name The physical drive path.
+     * @return The storage properties, or {@code null} when unavailable.
      */
-    private static String parseWindowsMediaType(String mediaType) {
-        if (mediaType != null && StringKit.toLowerCase(mediaType).contains("removable")) {
-            return DISK_TYPE_REMOVABLE;
+    private static StorageProperties queryStorageProperties(String name) {
+        if (!name.startsWith(PHYSICALDRIVE_PREFIX)) {
+            return null;
         }
-        return DISK_TYPE_UNKNOWN;
-    }
-
-    /**
-     * Classifies a disk from storage driver properties with a WMI removability fallback.
-     *
-     * @param properties The storage properties, or {@code null} when unavailable.
-     * @param mediaType  The Win32 media type.
-     * @return The disk type.
-     */
-    private static String classifyDiskType(StorageProperties properties, String mediaType) {
-        if (properties == null) {
-            return parseWindowsMediaType(mediaType);
+        HANDLE handle = Kernel32.INSTANCE.CreateFile(
+                name,
+                Normal._0,
+                WinNT.FILE_SHARE_READ | WinNT.FILE_SHARE_WRITE | WinNT.FILE_SHARE_DELETE,
+                null,
+                WinNT.OPEN_EXISTING,
+                Normal._0,
+                null);
+        if (handle == null || WinBase.INVALID_HANDLE_VALUE.equals(handle)) {
+            Logger.debug(false, "Health", "Unable to open {} for storage properties.", name);
+            return null;
         }
-        if (properties.isRemovableMedia()) {
-            return DISK_TYPE_REMOVABLE;
-        }
-        if (properties.getBusType() == Normal._15 || properties.getBusType() == Normal._16) {
-            return DISK_TYPE_VIRTUAL;
-        }
-        Boolean seekPenalty = properties.getIncursSeekPenalty();
-        if (seekPenalty != null) {
-            return seekPenalty ? DISK_TYPE_HDD : DISK_TYPE_SSD;
-        }
-        return DISK_TYPE_UNKNOWN;
-    }
-
-    /**
-     * Converts Storage namespace media values to a disk type.
-     *
-     * @param mediaType    The Storage namespace media type.
-     * @param spindleSpeed The spindle speed as an unsigned value.
-     * @return The disk type.
-     */
-    private static String diskTypeFromMsftMediaType(int mediaType, long spindleSpeed) {
-        switch (mediaType) {
-            case Normal._3:
-                return DISK_TYPE_HDD;
-
-            case Normal._4:
-            case Normal._5:
-                return DISK_TYPE_SSD;
-
-            default:
-                return spindleSpeed > 0L ? DISK_TYPE_HDD : DISK_TYPE_UNKNOWN;
-        }
-    }
-
-    /**
-     * Builds a physical drive number to disk type map.
-     *
-     * @param disks The Storage namespace physical disk results.
-     * @return The known disk types by drive number.
-     */
-    private static Map<String, String> buildMsftDiskTypeMap(WmiResult<PhysicalDiskMediaTypeProperty> disks) {
-        Map<String, String> diskTypes = new HashMap<>();
-        for (int i = Normal._0; i < disks.getResultCount(); i++) {
-            String deviceId = WmiKit.getString(disks, PhysicalDiskMediaTypeProperty.DEVICEID, i);
-            String diskType = diskTypeFromMsftMediaType(
-                    WmiKit.getUint16(disks, PhysicalDiskMediaTypeProperty.MEDIATYPE, i),
-                    WmiKit.getUint32asLong(disks, PhysicalDiskMediaTypeProperty.SPINDLESPEED, i));
-            if (!deviceId.isEmpty() && !DISK_TYPE_UNKNOWN.equals(diskType)) {
-                diskTypes.put(deviceId, diskType);
+        try (Memory query = new Memory(Normal._12);
+                Memory deviceDescriptor = new Memory(Normal._1024);
+                Memory seekPenaltyDescriptor = new Memory(Normal._12);
+                ByRef.CloseableIntByReference bytesReturned = new ByRef.CloseableIntByReference()) {
+            query.clear();
+            query.setInt(Normal._0, Normal._0);
+            query.setInt(Integer.BYTES, Normal._0);
+            deviceDescriptor.clear();
+            if (!Kernel32.INSTANCE.DeviceIoControl(
+                    handle,
+                    IOCTL_STORAGE_QUERY_PROPERTY,
+                    query,
+                    Normal._12,
+                    deviceDescriptor,
+                    Normal._1024,
+                    bytesReturned,
+                    null)) {
+                return null;
             }
-        }
-        return diskTypes;
-    }
-
-    /**
-     * Classifies every Win32 disk through the storage driver.
-     *
-     * @param disks    The Win32 disk query result.
-     * @param resolver The native storage property resolver.
-     * @return A disk type for each query result.
-     */
-    private static String[] classifyDiskTypes(
-            WmiResult<DiskDriveProperty> disks,
-            FunctionX<String, StorageProperties> resolver) {
-        String[] diskTypes = new String[disks.getResultCount()];
-        for (int i = Normal._0; i < diskTypes.length; i++) {
-            diskTypes[i] = classifyDiskType(
-                    FunctionKit.applyUnwrapped(resolver, WmiKit.getString(disks, DiskDriveProperty.NAME, i)),
-                    WmiKit.getString(disks, DiskDriveProperty.MEDIATYPE, i));
-        }
-        return diskTypes;
-    }
-
-    /**
-     * Tests whether any disk type is still unknown.
-     *
-     * @param diskTypes The disk types.
-     * @return {@code true} if at least one type is unknown.
-     */
-    private static boolean anyDiskTypeUnknown(String[] diskTypes) {
-        for (String diskType : diskTypes) {
-            if (DISK_TYPE_UNKNOWN.equals(diskType)) {
-                return true;
+            boolean removableMedia = deviceDescriptor.getByte(Normal._10) != Normal._0;
+            int busType = deviceDescriptor.getInt(Normal._28);
+            Boolean incursSeekPenalty = null;
+            query.setInt(Normal._0, Normal._7);
+            seekPenaltyDescriptor.clear();
+            if (Kernel32.INSTANCE.DeviceIoControl(
+                    handle,
+                    IOCTL_STORAGE_QUERY_PROPERTY,
+                    query,
+                    Normal._12,
+                    seekPenaltyDescriptor,
+                    Normal._12,
+                    bytesReturned,
+                    null)) {
+                incursSeekPenalty = seekPenaltyDescriptor.getByte(Normal._8) != Normal._0;
             }
+            return new StorageProperties(busType, removableMedia, incursSeekPenalty);
+        } finally {
+            Kernel32.INSTANCE.CloseHandle(handle);
         }
-        return false;
     }
 
     /**
-     * Fills disk types that the storage driver could not determine.
+     * Resolves the volume mount point holding a path.
      *
-     * @param diskTypes The disk types to update.
-     * @param disks     The Win32 disk query result.
-     * @param media     The Storage namespace media query result.
+     * @param path The path.
+     * @return The mount point, or an empty string when unavailable.
      */
-    private static void fillUnknownDiskTypes(
-            String[] diskTypes,
-            WmiResult<DiskDriveProperty> disks,
-            WmiResult<PhysicalDiskMediaTypeProperty> media) {
-        Map<String, String> diskTypeMap = buildMsftDiskTypeMap(media);
-        for (int i = Normal._0; i < diskTypes.length; i++) {
-            if (DISK_TYPE_UNKNOWN.equals(diskTypes[i])) {
-                String deviceId = Integer.toString(WmiKit.getUint32(disks, DiskDriveProperty.INDEX, i));
-                diskTypes[i] = diskTypeMap.getOrDefault(deviceId, DISK_TYPE_UNKNOWN);
-            }
-        }
+    private static String queryVolumePathName(String path) {
+        char[] buffer = new char[WinDef.MAX_PATH + Normal._1];
+        return Kernel32.INSTANCE.GetVolumePathName(path, buffer, buffer.length) ? Native.toString(buffer)
+                : Normal.EMPTY;
     }
 
     /**
@@ -835,15 +968,6 @@ public class WindowsHWDiskStore extends AbstractHWDiskStore {
         }
 
         /**
-         * Returns whether the media is removable.
-         *
-         * @return {@code true} for removable media.
-         */
-        private boolean isRemovableMedia() {
-            return removableMedia;
-        }
-
-        /**
          * Returns whether the device incurs a seek penalty.
          *
          * @return {@code true} for rotating media, {@code false} for solid state, or {@code null} if unsupported.
@@ -852,139 +976,15 @@ public class WindowsHWDiskStore extends AbstractHWDiskStore {
             return incursSeekPenalty;
         }
 
-    }
-
-    /**
-     * Returns the reads.
-     *
-     * @return the get reads result
-     */
-    @Override
-    public long getReads() {
-        return reads;
-    }
-
-    /**
-     * Returns the read bytes.
-     *
-     * @return the get read bytes result
-     */
-    @Override
-    public long getReadBytes() {
-        return readBytes;
-    }
-
-    /**
-     * Returns the writes.
-     *
-     * @return the get writes result
-     */
-    @Override
-    public long getWrites() {
-        return writes;
-    }
-
-    /**
-     * Returns the write bytes.
-     *
-     * @return the get write bytes result
-     */
-    @Override
-    public long getWriteBytes() {
-        return writeBytes;
-    }
-
-    /**
-     * Returns the current queue length.
-     *
-     * @return the get current queue length result
-     */
-    @Override
-    public long getCurrentQueueLength() {
-        return currentQueueLength;
-    }
-
-    /**
-     * Returns the transfer time.
-     *
-     * @return the get transfer time result
-     */
-    @Override
-    public long getTransferTime() {
-        return transferTime;
-    }
-
-    /**
-     * Returns the time stamp.
-     *
-     * @return the get time stamp result
-     */
-    @Override
-    public long getTimeStamp() {
-        return timeStamp;
-    }
-
-    /**
-     * Returns the partitions.
-     *
-     * @return the get partitions result
-     */
-    @Override
-    public List<HWPartition> getPartitions() {
-        return this.partitionList;
-    }
-
-    /**
-     * Returns the stores this disk is built on.
-     *
-     * @return The backing stores, or an empty optional when unavailable.
-     */
-    @Override
-    public Optional<List<String>> getBackingStores() {
-        return Optional.ofNullable(backingStores.get().get(getName()));
-    }
-
-    /**
-     * Updates the attributes.
-     *
-     * @return the update attributes result
-     */
-    @Override
-    public synchronized boolean updateAttributes() {
-        String index;
-        List<HWPartition> partitions = getPartitions();
-        if (!partitions.isEmpty()) {
-            // If a partition exists on this drive, the major property
-            // corresponds to the disk index, so use it.
-            index = Integer.toString(partitions.get(0).getMajor());
-        } else if (getName().startsWith(PHYSICALDRIVE_PREFIX)) {
-            // If no partition exists, Windows reliably uses a name to match the
-            // disk index. That said, the skeptical person might wonder why a
-            // disk has read/write statistics without a partition, and wonder
-            // why this branch is even relevant as an option. The author of this
-            // comment does not have an answer for this valid question.
-            index = getName().substring(PHYSICALDRIVE_PREFIX.length());
-        } else {
-            // The author of this comment cannot fathom a circumstance in which
-            // the code reaches this point, but just in case it does, here's the
-            // correct response. If you get this log warning, the circumstances
-            // would be of great interest to the project's maintainers.
-            Logger.warn(false, "Health", "Couldn't match index for {}", getName());
-            return false;
+        /**
+         * Returns whether the media is removable.
+         *
+         * @return {@code true} for removable media.
+         */
+        private boolean isRemovableMedia() {
+            return removableMedia;
         }
-        DiskStats stats = DISK_STATS.get();
-        if (stats.readMap.containsKey(index)) {
-            this.reads = stats.readMap.getOrDefault(index, 0L);
-            this.readBytes = stats.readByteMap.getOrDefault(index, 0L);
-            this.writes = stats.writeMap.getOrDefault(index, 0L);
-            this.writeBytes = stats.writeByteMap.getOrDefault(index, 0L);
-            this.currentQueueLength = stats.queueLengthMap.getOrDefault(index, 0L);
-            this.transferTime = stats.diskTimeMap.getOrDefault(index, 0L);
-            this.timeStamp = stats.timeStamp;
-            return true;
-        } else {
-            return false;
-        }
+
     }
 
     /**

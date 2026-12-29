@@ -36,14 +36,6 @@ import org.miaixz.bus.limiter.magic.FlowGrade;
 public @interface Hotspot {
 
     /**
-     * Specifies the flow grade for the hotspot rule. This determines the type of metric used for limiting, e.g., QPS or
-     * thread count.
-     *
-     * @return The {@link FlowGrade} for the hotspot rule.
-     */
-    FlowGrade grade();
-
-    /**
      * Specifies the threshold count for the hotspot rule. When the resource usage exceeds this count, the hotspot
      * protection mechanism is triggered.
      *
@@ -57,5 +49,13 @@ public @interface Hotspot {
      * @return The duration in seconds for the hotspot rule.
      */
     int duration();
+
+    /**
+     * Specifies the flow grade for the hotspot rule. This determines the type of metric used for limiting, e.g., QPS or
+     * thread count.
+     *
+     * @return The {@link FlowGrade} for the hotspot rule.
+     */
+    FlowGrade grade();
 
 }

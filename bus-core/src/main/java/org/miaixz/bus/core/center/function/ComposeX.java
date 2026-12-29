@@ -60,21 +60,6 @@ public class ComposeX<A, B, C> implements FunctionX<A, C> {
     }
 
     /**
-     * Creates a composite function that combines two functions. Composes {@code f: A->B} and {@code g: B->C}, such that
-     * the effect is equivalent to: {@code h(a) == g(f(a))}.
-     *
-     * @param g   The second function.
-     * @param f   The first function.
-     * @param <A> The input parameter type of the first function.
-     * @param <B> The return type of the first function (and the input parameter type of the second function).
-     * @param <C> The final result type.
-     * @return A new {@code ComposeX} instance representing the composite function.
-     */
-    public static <A, B, C> ComposeX<A, B, C> of(final Function<B, C> g, final Function<A, ? extends B> f) {
-        return new ComposeX<>(g, f);
-    }
-
-    /**
      * Applies this composite function to the given argument.
      *
      * @param a The input argument of type A.
@@ -94,6 +79,21 @@ public class ComposeX<A, B, C> implements FunctionX<A, C> {
     @Override
     public C applying(final A a) {
         return apply(a);
+    }
+
+    /**
+     * Creates a composite function that combines two functions. Composes {@code f: A->B} and {@code g: B->C}, such that
+     * the effect is equivalent to: {@code h(a) == g(f(a))}.
+     *
+     * @param g   The second function.
+     * @param f   The first function.
+     * @param <A> The input parameter type of the first function.
+     * @param <B> The return type of the first function (and the input parameter type of the second function).
+     * @param <C> The final result type.
+     * @return A new {@code ComposeX} instance representing the composite function.
+     */
+    public static <A, B, C> ComposeX<A, B, C> of(final Function<B, C> g, final Function<A, ? extends B> f) {
+        return new ComposeX<>(g, f);
     }
 
 }

@@ -51,13 +51,14 @@ public class MmsegWord implements NLPWord {
     }
 
     /**
-     * Retrieves the text of the word from the wrapped mmseg4j {@link com.chenlb.mmseg4j.Word}.
+     * Retrieves the ending character offset of this word within the original text. This delegates to the
+     * {@code getEndOffset()} method of the mmseg4j {@link com.chenlb.mmseg4j.Word}.
      *
-     * @return The text of the word as a {@link String}.
+     * @return The ending position (exclusive) of the word.
      */
     @Override
-    public String getText() {
-        return word.getString();
+    public int getEndOffset() {
+        return this.word.getEndOffset();
     }
 
     /**
@@ -72,14 +73,13 @@ public class MmsegWord implements NLPWord {
     }
 
     /**
-     * Retrieves the ending character offset of this word within the original text. This delegates to the
-     * {@code getEndOffset()} method of the mmseg4j {@link com.chenlb.mmseg4j.Word}.
+     * Retrieves the text of the word from the wrapped mmseg4j {@link com.chenlb.mmseg4j.Word}.
      *
-     * @return The ending position (exclusive) of the word.
+     * @return The text of the word as a {@link String}.
      */
     @Override
-    public int getEndOffset() {
-        return this.word.getEndOffset();
+    public String getText() {
+        return word.getString();
     }
 
     /**

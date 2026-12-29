@@ -87,131 +87,6 @@ public class ImageProgress implements CancelListener {
     }
 
     /**
-     * Retrieves the attributes associated with the image operation.
-     *
-     * @return The {@link Attributes} object.
-     */
-    public Attributes getAttributes() {
-        return attributes.get();
-    }
-
-    /**
-     * Sets the attributes for the image operation and fires a progress update. This method also updates the
-     * {@code lastFailed} flag based on the number of failed sub-operations.
-     *
-     * @param attributes The {@link Attributes} to set.
-     */
-    public void setAttributes(Attributes attributes) {
-        int previousFailed = getNumberOfFailedSuboperations();
-        this.attributes.set(attributes);
-        lastFailed = previousFailed >= 0 && previousFailed < getNumberOfFailedSuboperations();
-
-        fireProgress();
-    }
-
-    /**
-     * Checks if the last sub-operation failed.
-     *
-     * @return {@code true} if the last sub-operation failed, {@code false} otherwise.
-     */
-    public boolean isLastFailed() {
-        return lastFailed;
-    }
-
-    /**
-     * Retrieves the file currently being processed.
-     *
-     * @return The {@link File} being processed.
-     */
-    public File getProcessedFile() {
-        return processedFile.get();
-    }
-
-    /**
-     * Sets the file being processed.
-     *
-     * @param processedFile The {@link File} to set as the processed file.
-     */
-    public void setProcessedFile(File processedFile) {
-        this.processedFile.set(processedFile);
-    }
-
-    /**
-     * Retrieves the path of the file currently being processed.
-     *
-     * @return The processed file path, or {@code null} when no file is set.
-     */
-    public Path getProcessedPath() {
-        File file = processedFile.get();
-        return file == null ? null : file.toPath();
-    }
-
-    /**
-     * Sets the path being processed while preserving the existing file-based bus-image API.
-     *
-     * @param processedPath The processed file path.
-     */
-    public void setProcessedPath(Path processedPath) {
-        this.processedFile.set(processedPath == null ? null : processedPath.toFile());
-    }
-
-    /**
-     * Adds a {@link ProgressListener} to the list of listeners.
-     *
-     * @param listener The {@link ProgressListener} to add. Will not be added if null or already present.
-     */
-    public void addProgressListener(ProgressListener listener) {
-        if (listener != null && !listenerList.contains(listener)) {
-            listenerList.add(listener);
-        }
-    }
-
-    /**
-     * Removes a {@link ProgressListener} from the list of listeners.
-     *
-     * @param listener The {@link ProgressListener} to remove. Will do nothing if null.
-     */
-    public void removeProgressListener(ProgressListener listener) {
-        if (listener != null) {
-            listenerList.remove(listener);
-        }
-    }
-
-    /**
-     * Adds a cancel listener.
-     *
-     * @param listener the cancel listener.
-     */
-    public void addCancelListener(CancelListener listener) {
-        if (listener != null && !cancelListenerList.contains(listener)) {
-            cancelListenerList.add(listener);
-            if (cancel.get()) {
-                listener.cancel();
-            }
-        }
-    }
-
-    /**
-     * Removes a cancel listener.
-     *
-     * @param listener the cancel listener.
-     */
-    public void removeCancelListener(CancelListener listener) {
-        if (listener != null) {
-            cancelListenerList.remove(listener);
-        }
-    }
-
-    /**
-     * Notifies all registered {@link ProgressListener}s about a progress update.
-     */
-    private void fireProgress() {
-        for (ProgressListener progressListener : listenerList) {
-            progressListener.handle(this);
-        }
-    }
-
-    /**
      * Cancels the current image operation and notifies cancel listeners.
      */
     @Override
@@ -232,96 +107,37 @@ public class ImageProgress implements CancelListener {
     }
 
     /**
-     * Resets the cancellation flag, allowing the same progress holder to be reused.
-     */
-    public void resetCancel() {
-        cancel.set(false);
-        abort.set(false);
-    }
-
-    /**
-     * Checks if the image operation has been cancelled.
+     * Adds a cancel listener.
      *
-     * @return {@code true} if the operation is cancelled, {@code false} otherwise.
+     * @param listener the cancel listener.
      */
-    public boolean isCancel() {
-        return cancel.get();
-    }
-
-    /**
-     * Alias aligned with the Weasis progress API naming.
-     *
-     * @return {@code true} if the operation is cancelled.
-     */
-    public boolean isCancelled() {
-        return isCancel();
-    }
-
-    /**
-     * Checks if the image operation has been aborted.
-     *
-     * @return {@code true} if the operation is aborted.
-     */
-    public boolean isAborted() {
-        return abort.get();
-    }
-
-    /**
-     * Checks if the current status is pending.
-     *
-     * @return {@code true} if current status is pending.
-     */
-    public boolean isPending() {
-        return Status.isPending(getStatus());
-    }
-
-    /**
-     * Checks if the current status is success.
-     *
-     * @return {@code true} if current status is success.
-     */
-    public boolean isCompleted() {
-        return getStatus() == Status.Success;
-    }
-
-    /**
-     * Checks if the current status is a final failure.
-     *
-     * @return {@code true} if current status is a final failure.
-     */
-    public boolean isFailed() {
-        return Status.isFailure(getStatus());
-    }
-
-    /**
-     * Retrieves the integer value of a specified tag from the associated attributes.
-     *
-     * @param tag The tag to retrieve.
-     * @return The integer value of the tag, or -1 if attributes are null or the tag is not found.
-     */
-    private int getIntTag(int tag) {
-        Attributes dcm = attributes.get();
-        if (dcm == null) {
-            return -1;
+    public void addCancelListener(CancelListener listener) {
+        if (listener != null && !cancelListenerList.contains(listener)) {
+            cancelListenerList.add(listener);
+            if (cancel.get()) {
+                listener.cancel();
+            }
         }
-        return dcm.getInt(tag, -1);
     }
 
     /**
-     * Retrieves the current status of the image operation. If the operation is cancelled, {@link Status#Cancel} is
-     * returned. If attributes are null, {@link Status#Pending} is returned.
+     * Adds a {@link ProgressListener} to the list of listeners.
      *
-     * @return The status code of the image operation.
+     * @param listener The {@link ProgressListener} to add. Will not be added if null or already present.
      */
-    public int getStatus() {
-        if (isCancel()) {
-            return Status.Cancel;
+    public void addProgressListener(ProgressListener listener) {
+        if (listener != null && !listenerList.contains(listener)) {
+            listenerList.add(listener);
         }
-        Attributes dcm = attributes.get();
-        if (dcm == null) {
-            return Status.Pending;
-        }
-        return dcm.getInt(Tag.Status, Status.Pending);
+    }
+
+    /**
+     * Retrieves the attributes associated with the image operation.
+     *
+     * @return The {@link Attributes} object.
+     */
+    public Attributes getAttributes() {
+        return attributes.get();
     }
 
     /**
@@ -335,15 +151,6 @@ public class ImageProgress implements CancelListener {
             return null;
         }
         return dcm.getString(Tag.ErrorComment);
-    }
-
-    /**
-     * Retrieves the number of remaining sub-operations from the associated attributes.
-     *
-     * @return The number of remaining sub-operations, or -1 if attributes are null or the tag is not found.
-     */
-    public int getNumberOfRemainingSuboperations() {
-        return getIntTag(Tag.NumberOfRemainingSuboperations);
     }
 
     /**
@@ -365,12 +172,205 @@ public class ImageProgress implements CancelListener {
     }
 
     /**
+     * Retrieves the number of remaining sub-operations from the associated attributes.
+     *
+     * @return The number of remaining sub-operations, or -1 if attributes are null or the tag is not found.
+     */
+    public int getNumberOfRemainingSuboperations() {
+        return getIntTag(Tag.NumberOfRemainingSuboperations);
+    }
+
+    /**
      * Retrieves the number of warning sub-operations from the associated attributes.
      *
      * @return The number of warning sub-operations, or -1 if attributes are null or the tag is not found.
      */
     public int getNumberOfWarningSuboperations() {
         return getIntTag(Tag.NumberOfWarningSuboperations);
+    }
+
+    /**
+     * Retrieves the file currently being processed.
+     *
+     * @return The {@link File} being processed.
+     */
+    public File getProcessedFile() {
+        return processedFile.get();
+    }
+
+    /**
+     * Retrieves the path of the file currently being processed.
+     *
+     * @return The processed file path, or {@code null} when no file is set.
+     */
+    public Path getProcessedPath() {
+        File file = processedFile.get();
+        return file == null ? null : file.toPath();
+    }
+
+    /**
+     * Retrieves the current status of the image operation. If the operation is cancelled, {@link Status#Cancel} is
+     * returned. If attributes are null, {@link Status#Pending} is returned.
+     *
+     * @return The status code of the image operation.
+     */
+    public int getStatus() {
+        if (isCancel()) {
+            return Status.Cancel;
+        }
+        Attributes dcm = attributes.get();
+        if (dcm == null) {
+            return Status.Pending;
+        }
+        return dcm.getInt(Tag.Status, Status.Pending);
+    }
+
+    /**
+     * Checks if the image operation has been aborted.
+     *
+     * @return {@code true} if the operation is aborted.
+     */
+    public boolean isAborted() {
+        return abort.get();
+    }
+
+    /**
+     * Checks if the image operation has been cancelled.
+     *
+     * @return {@code true} if the operation is cancelled, {@code false} otherwise.
+     */
+    public boolean isCancel() {
+        return cancel.get();
+    }
+
+    /**
+     * Alias aligned with the Weasis progress API naming.
+     *
+     * @return {@code true} if the operation is cancelled.
+     */
+    public boolean isCancelled() {
+        return isCancel();
+    }
+
+    /**
+     * Checks if the current status is success.
+     *
+     * @return {@code true} if current status is success.
+     */
+    public boolean isCompleted() {
+        return getStatus() == Status.Success;
+    }
+
+    /**
+     * Checks if the current status is a final failure.
+     *
+     * @return {@code true} if current status is a final failure.
+     */
+    public boolean isFailed() {
+        return Status.isFailure(getStatus());
+    }
+
+    /**
+     * Checks if the last sub-operation failed.
+     *
+     * @return {@code true} if the last sub-operation failed, {@code false} otherwise.
+     */
+    public boolean isLastFailed() {
+        return lastFailed;
+    }
+
+    /**
+     * Checks if the current status is pending.
+     *
+     * @return {@code true} if current status is pending.
+     */
+    public boolean isPending() {
+        return Status.isPending(getStatus());
+    }
+
+    /**
+     * Removes a cancel listener.
+     *
+     * @param listener the cancel listener.
+     */
+    public void removeCancelListener(CancelListener listener) {
+        if (listener != null) {
+            cancelListenerList.remove(listener);
+        }
+    }
+
+    /**
+     * Removes a {@link ProgressListener} from the list of listeners.
+     *
+     * @param listener The {@link ProgressListener} to remove. Will do nothing if null.
+     */
+    public void removeProgressListener(ProgressListener listener) {
+        if (listener != null) {
+            listenerList.remove(listener);
+        }
+    }
+
+    /**
+     * Resets the cancellation flag, allowing the same progress holder to be reused.
+     */
+    public void resetCancel() {
+        cancel.set(false);
+        abort.set(false);
+    }
+
+    /**
+     * Sets the attributes for the image operation and fires a progress update. This method also updates the
+     * {@code lastFailed} flag based on the number of failed sub-operations.
+     *
+     * @param attributes The {@link Attributes} to set.
+     */
+    public void setAttributes(Attributes attributes) {
+        int previousFailed = getNumberOfFailedSuboperations();
+        this.attributes.set(attributes);
+        lastFailed = previousFailed >= 0 && previousFailed < getNumberOfFailedSuboperations();
+
+        fireProgress();
+    }
+
+    /**
+     * Sets the file being processed.
+     *
+     * @param processedFile The {@link File} to set as the processed file.
+     */
+    public void setProcessedFile(File processedFile) {
+        this.processedFile.set(processedFile);
+    }
+
+    /**
+     * Sets the path being processed while preserving the existing file-based bus-image API.
+     *
+     * @param processedPath The processed file path.
+     */
+    public void setProcessedPath(Path processedPath) {
+        this.processedFile.set(processedPath == null ? null : processedPath.toFile());
+    }
+
+    /**
+     * Notifies all registered {@link ProgressListener}s about a progress update.
+     */
+    private void fireProgress() {
+        for (ProgressListener progressListener : listenerList) {
+            progressListener.handle(this);
+        }
+    }
+
+    /**
+     * Retrieves the integer value of a specified tag from the associated attributes.
+     *
+     * @param tag The tag to retrieve.
+     * @return The integer value of the tag, or -1 if attributes are null or the tag is not found.
+     */
+    private int getIntTag(int tag) {
+        Attributes dcm = attributes.get();
+        if (dcm == null) {
+            return -1;
+        }
+        return dcm.getInt(tag, -1);
     }
 
 }

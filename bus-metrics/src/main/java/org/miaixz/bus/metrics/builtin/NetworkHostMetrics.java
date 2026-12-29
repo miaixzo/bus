@@ -95,40 +95,6 @@ public final class NetworkHostMetrics implements MetricBinder {
     }
 
     /**
-     * Creates an observable counter descriptor.
-     *
-     * @param name       metric name
-     * @param unit       metric unit
-     * @param attributes ordered attribute schema
-     * @return metric descriptor
-     */
-    private static MetricDescriptor descriptor(String name, String unit, List<AttributeDescriptor<?>> attributes) {
-        return MetricDescriptor.of(name, InstrumentKind.COUNTER, NumberKind.LONG, unit, Normal.EMPTY, attributes);
-    }
-
-    /**
-     * Creates semantic network-interface attributes.
-     *
-     * @param name      interface name
-     * @param direction traffic direction
-     * @return immutable attributes
-     */
-    private static Attributes interfaceAttributes(String name, String direction) {
-        return Attributes.builder().put(INTERFACE, name).put(DIRECTION, direction).build();
-    }
-
-    /**
-     * Creates system device attributes for error and drop counters.
-     *
-     * @param name      device name
-     * @param direction traffic direction
-     * @return immutable attributes
-     */
-    private static Attributes deviceAttributes(String name, String direction) {
-        return Attributes.builder().put(DEVICE, name).put(DIRECTION, direction).build();
-    }
-
-    /**
      * Binds this {@code NetworkHostMetrics} to the given provider.
      *
      * @param provider the provider
@@ -218,6 +184,40 @@ public final class NetworkHostMetrics implements MetricBinder {
             registrations.close();
             registrations = null;
         }
+    }
+
+    /**
+     * Creates an observable counter descriptor.
+     *
+     * @param name       metric name
+     * @param unit       metric unit
+     * @param attributes ordered attribute schema
+     * @return metric descriptor
+     */
+    private static MetricDescriptor descriptor(String name, String unit, List<AttributeDescriptor<?>> attributes) {
+        return MetricDescriptor.of(name, InstrumentKind.COUNTER, NumberKind.LONG, unit, Normal.EMPTY, attributes);
+    }
+
+    /**
+     * Creates system device attributes for error and drop counters.
+     *
+     * @param name      device name
+     * @param direction traffic direction
+     * @return immutable attributes
+     */
+    private static Attributes deviceAttributes(String name, String direction) {
+        return Attributes.builder().put(DEVICE, name).put(DIRECTION, direction).build();
+    }
+
+    /**
+     * Creates semantic network-interface attributes.
+     *
+     * @param name      interface name
+     * @param direction traffic direction
+     * @return immutable attributes
+     */
+    private static Attributes interfaceAttributes(String name, String direction) {
+        return Attributes.builder().put(INTERFACE, name).put(DIRECTION, direction).build();
     }
 
 }

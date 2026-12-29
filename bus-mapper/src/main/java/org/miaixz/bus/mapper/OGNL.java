@@ -191,6 +191,364 @@ public class OGNL {
     }
 
     /**
+     * Clears all internal caches.
+     *
+     * <p>
+     * Primarily used for testing or specific memory management scenarios.
+     * </p>
+     */
+    public static void clearCache() {
+        int lambdaCount = LAMBDA_CACHE.size();
+        int classCount = CLASS_CACHE.size();
+        int methodCount = WRITE_REPLACE_METHOD_CACHE.size();
+
+        LAMBDA_CACHE.clear();
+        CLASS_CACHE.clear();
+        WRITE_REPLACE_METHOD_CACHE.clear();
+
+        Logger.info(
+                false,
+                "Mapper",
+                "Cache cleared: lambda={}, class={}, method={}",
+                lambdaCount,
+                classCount,
+                methodCount);
+    }
+
+    /**
+     * Creates a MyBatis {@code <choose><when><otherwise>} block.
+     *
+     * @param whenTest      The OGNL test condition for the {@code <when>} tag.
+     * @param whenSqlScript The SQL script for the {@code <when>} block.
+     * @param otherwise     The content for the {@code <otherwise>} block.
+     * @return A string representing the {@code <choose>} block.
+     */
+    public static String convertChoose(final String whenTest, final String whenSqlScript, final String otherwise) {
+        return "<choose>" + Symbol.LF + "<when test=\"" + whenTest + Symbol.SINGLE_QUOTE + Symbol.GT + Symbol.LF
+                + whenSqlScript + Symbol.LF + "</when>" + Symbol.LF + "<otherwise>" + otherwise + "</otherwise>"
+                + Symbol.LF + "</choose>";
+    }
+
+    /**
+     * Wraps a SQL script fragment in a MyBatis {@code <foreach>} tag.
+     *
+     * @param sqlScript  The SQL script fragment inside the loop.
+     * @param collection The collection to iterate over (e.g., "list" or "array").
+     * @param index      The name for the index variable (optional).
+     * @param item       The name for the item variable (e.g., "id").
+     * @param separator  The separator to place between elements (e.g., ",").
+     * @return The SQL script wrapped in a {@code <foreach>} tag.
+     */
+    public static String convertForeach(
+            final String sqlScript,
+            final String collection,
+            final String index,
+            final String item,
+            final String separator) {
+        StringBuilder sb = StringBuilderPool.acquireRaw(150 + sqlScript.length());
+        try {
+            sb.append("<foreach");
+            if (StringKit.isNotBlank(collection)) {
+                sb.append(" collection=\"").append(collection).append(Symbol.SINGLE_QUOTE);
+            }
+            if (StringKit.isNotBlank(index)) {
+                sb.append(" index=\"").append(index).append(Symbol.SINGLE_QUOTE);
+            }
+            if (StringKit.isNotBlank(item)) {
+                sb.append(" item=\"").append(item).append(Symbol.SINGLE_QUOTE);
+            }
+            if (StringKit.isNotBlank(separator)) {
+                sb.append(" separator=\"").append(separator).append(Symbol.SINGLE_QUOTE);
+            }
+            return sb.append(Symbol.GT).append(Symbol.LF).append(sqlScript).append(Symbol.LF).append("</foreach>")
+                    .toString();
+        } finally {
+            StringBuilderPool.release(sb);
+        }
+    }
+
+    /**
+     * Wraps a SQL script fragment in a MyBatis {@code <if>} tag.
+     *
+     * @param sqlScript The SQL script fragment.
+     * @param ifTest    The OGNL test condition for the {@code <if>} tag.
+     * @param newLine   Whether to wrap the script with new line characters before and after.
+     * @return The SQL script wrapped in an {@code <if>} tag.
+     */
+    public static String convertIf(final String sqlScript, final String ifTest, boolean newLine) {
+        String newSqlScript = sqlScript;
+        if (newLine) {
+            newSqlScript = Symbol.LF + newSqlScript + Symbol.LF;
+        }
+        return String.format("<if test=\"%s\">%s</if>", ifTest, newSqlScript);
+    }
+
+    /**
+     * Combines mapping configurations for {@link TypeHandler}, {@link JdbcType}, and numeric scale into a single
+     * string, separated by commas.
+     *
+     * @param typeHandler  The TypeHandler class.
+     * @param jdbcType     The JdbcType enum.
+     * @param numericScale The numeric scale.
+     * @return The combined mapping configuration string (e.g., "jdbcType=VARCHAR,numericScale=2"), or null if all
+     *         parameters are null.
+     */
+    public static String convertParamMapping(
+            Class<? extends TypeHandler<?>> typeHandler,
+            JdbcType jdbcType,
+            Integer numericScale) {
+        if (typeHandler == null && jdbcType == null && numericScale == null) {
+            return null;
+        }
+        String mapping = null;
+        if (typeHandler != null) {
+            mapping = mappingTypeHandler(typeHandler);
+        }
+        if (jdbcType != null) {
+            mapping = appendMapping(mapping, mappingJdbcType(jdbcType));
+        }
+        if (numericScale != null) {
+            mapping = appendMapping(mapping, mappingNumericScale(numericScale));
+        }
+        return mapping;
+    }
+
+    /**
+     * Wraps a SQL script fragment in a MyBatis {@code <set>} tag. This tag automatically handles the removal of leading
+     * commas and inserts the "SET" keyword when needed.
+     *
+     * @param sqlScript The SQL script to be placed inside the tag.
+     * @return The SQL script wrapped in a {@code <set>} tag.
+     */
+    public static String convertSet(final String sqlScript) {
+        return "<set>" + Symbol.LF + sqlScript + Symbol.LF + "</set>";
+    }
+
+    /**
+     * Wraps a SQL script fragment in a MyBatis {@code <trim>} tag.
+     *
+     * @param sqlScript       The SQL script fragment.
+     * @param prefix          The prefix to add to the result (e.g., "WHERE").
+     * @param suffix          The suffix to add to the result (e.g., "Order BY id").
+     * @param prefixOverrides A comma-separated list of prefixes to remove (e.g., "AND |OR ").
+     * @param suffixOverrides A comma-separated list of suffixes to remove.
+     * @return The SQL script wrapped in a {@code <trim>} tag.
+     */
+    public static String convertTrim(
+            final String sqlScript,
+            final String prefix,
+            final String suffix,
+            final String prefixOverrides,
+            final String suffixOverrides) {
+        StringBuilder sb = StringBuilderPool.acquireRaw(200 + sqlScript.length());
+        try {
+            sb.append("<trim");
+            if (StringKit.isNotBlank(prefix)) {
+                sb.append(" prefix=\"").append(prefix).append(Symbol.SINGLE_QUOTE);
+            }
+            if (StringKit.isNotBlank(suffix)) {
+                sb.append(" suffix=\"").append(suffix).append(Symbol.SINGLE_QUOTE);
+            }
+            if (StringKit.isNotBlank(prefixOverrides)) {
+                sb.append(" prefixOverrides=\"").append(prefixOverrides).append(Symbol.SINGLE_QUOTE);
+            }
+            if (StringKit.isNotBlank(suffixOverrides)) {
+                sb.append(" suffixOverrides=\"").append(suffixOverrides).append(Symbol.SINGLE_QUOTE);
+            }
+            return sb.append(Symbol.GT).append(Symbol.LF).append(sqlScript).append(Symbol.LF).append("</trim>")
+                    .toString();
+        } finally {
+            StringBuilderPool.release(sb);
+        }
+    }
+
+    /**
+     * Wraps a SQL script fragment in a MyBatis {@code <where>} tag. This tag automatically handles the removal of
+     * leading "AND" or "OR" keywords and inserts the "WHERE" keyword when needed.
+     *
+     * @param sqlScript The SQL script to be placed inside the tag.
+     * @return The SQL script wrapped in a {@code <where>} tag.
+     */
+    public static String convertWhere(final String sqlScript) {
+        return "<where>" + Symbol.LF + sqlScript + Symbol.LF + "</where>";
+    }
+
+    /**
+     * Converts a functional interface {@link Fn} (a serializable lambda) to its corresponding field or column name.
+     *
+     * <p>
+     * An optimized version uses a cache mechanism, providing a 5-10 fold performance improvement. It avoids repeated,
+     * expensive reflection operations by caching Lambda serialization results and class loading results.
+     * </p>
+     *
+     * @param fn The functional interface instance (e.g., {@code User::getName}).
+     * @return A {@link ClassField} or {@link ClassColumn} object containing the entity class and field/column name.
+     * @throws RuntimeException if the reflection operation fails.
+     */
+    public static ClassField fnToFieldName(Fn<?, ?> fn) {
+        Assert.notNull(fn, "Function cannot be null");
+
+        // Use cache to avoid repeated Lambda serialization operations
+        return LAMBDA_CACHE.computeIfAbsent(fn, f -> {
+            try {
+                Logger.debug(true, "Mapper", "OGNL lambda field cache miss: lambdaType={}", f.getClass().getName());
+                return extractFieldInfo(f);
+            } catch (Exception e) {
+                Logger.warn(
+                        false,
+                        "Mapper",
+                        e,
+                        "Mapper operation failed: provider={}, exception={}",
+                        "OGNL",
+                        e.getClass().getSimpleName());
+                throw new MapperException("Failed to convert Fn to field name", e);
+            }
+        });
+    }
+
+    /**
+     * Format SQL for better readability in logs and error messages.
+     *
+     * <p>
+     * This method removes extra whitespace and blank lines to make SQL more compact and readable.
+     * </p>
+     *
+     * <p>
+     * Example:
+     * </p>
+     *
+     * <pre>{@code
+     * // Before formatting:
+     * SELECT id, name
+     * FROM users
+     * WHERE status = ?
+     *
+     * AND active = ?
+     *
+     * // After formatting:
+     * SELECT id, name FROM users WHERE status = ? AND active = ?
+     * }</pre>
+     *
+     * @param sql the SQL to format
+     * @return the formatted SQL (single line, compact format), or null if input is null
+     */
+    public static String formatSql(String sql) {
+        if (sql == null || sql.isEmpty()) {
+            return sql;
+        }
+
+        // Remove leading/trailing whitespace from each line
+        String[] lines = sql.split("\\r?\\n");
+        StringBuilder formatted = new StringBuilder();
+
+        for (String line : lines) {
+            String trimmed = line.trim();
+            // Skip empty lines
+            if (!trimmed.isEmpty()) {
+                if (formatted.length() > 0) {
+                    formatted.append(Symbol.SPACE);
+                }
+                formatted.append(trimmed);
+            }
+        }
+
+        // Replace multiple spaces with single space
+        return formatted.toString().replaceAll("\\s+", Symbol.SPACE);
+    }
+
+    /**
+     * Gets the current cache statistics.
+     *
+     * @return A {@link CacheStats} object containing the current cache sizes.
+     */
+    public static CacheStats getCacheStats() {
+        return new CacheStats(LAMBDA_CACHE.size(), CLASS_CACHE.size(), WRITE_REPLACE_METHOD_CACHE.size());
+    }
+
+    /**
+     * Gets all SPI (Service Provider Interface) implementation instances for a given interface or class, sorted by the
+     * {@link Order} interface if applicable.
+     *
+     * @param clazz The interface or class.
+     * @param <T>   The type parameter.
+     * @return A sorted list of implementation instances.
+     */
+    public static <T> List<T> getInstances(Class<T> clazz) {
+        List<T> list = NormalSpiLoader.loadList(false, clazz);
+        // Assuming Order is a custom interface defined elsewhere for sorting SPI implementations.
+        if (list.size() > 1 && Order.class.isAssignableFrom(clazz)) {
+            list.sort(Comparator.comparing(f -> ((Order) f).order()).reversed());
+        }
+        return list;
+    }
+
+    /**
+     * Sanitizes a string to prevent SQL injection. If a potential injection is detected via
+     * {@link #validateSql(String)}, it filters out SQL blacklist characters and whitespace using
+     * {@link #replaceAllBlank(String)}.
+     *
+     * @param value The string to sanitize.
+     * @return The sanitized string.
+     */
+    public static String injection(String value) {
+        if (validateSql(value)) {
+            // Filter SQL blacklist characters and remove whitespace if injection is suspected
+            value = replaceAllBlank(value);
+        }
+        return value;
+    }
+
+    /**
+     * Checks if the specified class is a registered simple type.
+     *
+     * @param clazz The class to check.
+     * @return {@code true} if the class is a simple type, {@code false} otherwise.
+     */
+    public static boolean isSimpleType(Class<?> clazz) {
+        return SIMPLE_TYPE_SET.contains(clazz);
+    }
+
+    /**
+     * Generates a mapping configuration string for a {@link JdbcType}.
+     *
+     * @param jdbcType The JdbcType enum.
+     * @return The JdbcType mapping string (e.g., "jdbcType=VARCHAR"), or null if the type is null.
+     */
+    public static String mappingJdbcType(JdbcType jdbcType) {
+        if (jdbcType != null) {
+            return "jdbcType=" + jdbcType.name();
+        }
+        return null;
+    }
+
+    /**
+     * Generates a mapping configuration string for a numeric scale.
+     *
+     * @param numericScale The numeric scale (precision after the decimal point).
+     * @return The numeric scale mapping string (e.g., "numericScale=2"), or null if the scale is null.
+     */
+    public static String mappingNumericScale(Integer numericScale) {
+        if (numericScale != null) {
+            return "numericScale=" + numericScale;
+        }
+        return null;
+    }
+
+    /**
+     * Generates a mapping configuration string for a {@link TypeHandler}.
+     *
+     * @param typeHandler The TypeHandler class.
+     * @return The TypeHandler mapping string (e.g., "typeHandler=com.example.MyTypeHandler"), or null if the handler is
+     *         null.
+     */
+    public static String mappingTypeHandler(Class<? extends TypeHandler<?>> typeHandler) {
+        if (typeHandler != null) {
+            return "typeHandler=" + typeHandler.getName();
+        }
+        return null;
+    }
+
+    /**
      * Registers a new class as a "simple type" for the mapper.
      *
      * @param clazz The class to register.
@@ -244,63 +602,124 @@ public class OGNL {
     }
 
     /**
-     * Checks if the specified class is a registered simple type.
+     * Removes escape characters (single quote {@code '} and double quote {@code "}) from a string.
      *
-     * @param clazz The class to check.
-     * @return {@code true} if the class is a simple type, {@code false} otherwise.
+     * @param text The string to process.
+     * @return The string with escape characters removed.
+     * @throws NullPointerException if text is null.
      */
-    public static boolean isSimpleType(Class<?> clazz) {
-        return SIMPLE_TYPE_SET.contains(clazz);
+    public static String removeEscapeCharacter(String text) {
+        Assert.notNull(text, "Text cannot be null");
+        return text.replaceAll(Symbol.DOUBLE_QUOTES, Normal.EMPTY).replaceAll(Symbol.SINGLE_QUOTE, Normal.EMPTY);
     }
 
     /**
-     * Gets all SPI (Service Provider Interface) implementation instances for a given interface or class, sorted by the
-     * {@link Order} interface if applicable.
+     * Removes various whitespace and blacklist characters from a string, including newlines, tabs, and spaces, as
+     * defined by {@link #REPLACE_BLANK}.
      *
-     * @param clazz The interface or class.
-     * @param <T>   The type parameter.
-     * @return A sorted list of implementation instances.
+     * @param value The string to process.
+     * @return The string with whitespace and blacklist characters removed.
      */
-    public static <T> List<T> getInstances(Class<T> clazz) {
-        List<T> list = NormalSpiLoader.loadList(false, clazz);
-        // Assuming Order is a custom interface defined elsewhere for sorting SPI implementations.
-        if (list.size() > 1 && Order.class.isAssignableFrom(clazz)) {
-            list.sort(Comparator.comparing(f -> ((Order) f).order()).reversed());
+    public static String replaceAllBlank(String value) {
+        Matcher matcher = REPLACE_BLANK.matcher(value);
+        return matcher.replaceAll(Normal.EMPTY);
+    }
+
+    /**
+     * Generates a safe MyBatis parameter placeholder with additional mapping attributes (e.g.,
+     * {@code #{param,jdbcType=VARCHAR}}).
+     *
+     * @param param   The parameter name.
+     * @param mapping The parameter mapping configuration (e.g., "jdbcType=VARCHAR,typeHandler=...").
+     * @return The safe parameter placeholder script.
+     */
+    public static String safeParam(final String param, final String mapping) {
+        String target = Symbol.HASH_LEFT_BRACE + param;
+        if (StringKit.isBlank(mapping)) {
+            return target + Symbol.C_BRACE_RIGHT;
         }
-        return list;
+        return target + Symbol.COMMA + mapping + Symbol.C_BRACE_RIGHT;
     }
 
     /**
-     * Converts a functional interface {@link Fn} (a serializable lambda) to its corresponding field or column name.
+     * Generates a safe MyBatis parameter placeholder (e.g., {@code #{param}}).
+     *
+     * @param param The parameter name.
+     * @return The safe parameter placeholder script.
+     */
+    public static String safeParam(final String param) {
+        return safeParam(param, null);
+    }
+
+    /**
+     * Generates an unsafe (raw) MyBatis parameter placeholder (e.g., {@code ${param}}).
      *
      * <p>
-     * An optimized version uses a cache mechanism, providing a 5-10 fold performance improvement. It avoids repeated,
-     * expensive reflection operations by caching Lambda serialization results and class loading results.
+     * **Warning:** Use with caution, as this method directly inserts the parameter value into the SQL string, which can
+     * lead to SQL injection vulnerabilities if the parameter is not sanitized.
      * </p>
      *
-     * @param fn The functional interface instance (e.g., {@code User::getName}).
-     * @return A {@link ClassField} or {@link ClassColumn} object containing the entity class and field/column name.
-     * @throws RuntimeException if the reflection operation fails.
+     * @param param The parameter name.
+     * @return The unsafe parameter placeholder script.
      */
-    public static ClassField fnToFieldName(Fn<?, ?> fn) {
-        Assert.notNull(fn, "Function cannot be null");
+    public static String unSafeParam(final String param) {
+        return Symbol.DOLLAR_LEFT_BRACE + param + Symbol.C_BRACE_RIGHT;
+    }
 
-        // Use cache to avoid repeated Lambda serialization operations
-        return LAMBDA_CACHE.computeIfAbsent(fn, f -> {
-            try {
-                Logger.debug(true, "Mapper", "OGNL lambda field cache miss: lambdaType={}", f.getClass().getName());
-                return extractFieldInfo(f);
-            } catch (Exception e) {
+    /**
+     * Checks if the given parameter value poses a risk of SQL injection based on a predefined set of patterns and
+     * keywords.
+     *
+     * @param value The parameter value to check.
+     * @return {@code true} if a SQL injection risk is detected, {@code false} otherwise.
+     */
+    public static boolean validateSql(String value) {
+        if (StringKit.isBlank(value)) {
+            return false;
+        }
+        // Check for SQL comment characters or sensitive SQL injection characters
+        if (SQL_COMMENT_PATTERN.matcher(value).find() || SQL_SYNTAX_PATTERN.matcher(value).find()) {
+            Logger.warn(
+                    false,
+                    "Mapper",
+                    "SQL injection risk detected: reason=commentOrSyntax, valueLength={}",
+                    value.length());
+            return true;
+        }
+        // Convert to lower case for comparison
+        value = StringKit.toLowerCase(value).trim();
+        // Check for SQL syntax keywords
+        if (keywords(value, SQL_SYNTAX_KEYWORD.split("\\|"))) {
+            return true;
+        }
+
+        // Check for sensitive SQL function patterns
+        for (Pattern pattern : SQL_FUNCTION_PATTERN) {
+            if (pattern.matcher(value).matches()) {
                 Logger.warn(
                         false,
                         "Mapper",
-                        e,
-                        "Mapper operation failed: provider={}, exception={}",
-                        "OGNL",
-                        e.getClass().getSimpleName());
-                throw new MapperException("Failed to convert Fn to field name", e);
+                        "SQL injection risk detected: reason=functionPattern, keyword={}, valueLength={}",
+                        pattern.pattern(),
+                        value.length());
+                return true;
             }
-        });
+        }
+        return false;
+    }
+
+    /**
+     * Appends a new mapping configuration item to an existing mapping string, using a comma as a separator.
+     *
+     * @param mapping The current mapping configuration (can be null).
+     * @param other   The mapping configuration to append (must be non-null).
+     * @return The concatenated mapping string.
+     */
+    private static String appendMapping(String mapping, String other) {
+        if (mapping != null) {
+            return mapping + Symbol.COMMA + other;
+        }
+        return other;
     }
 
     /**
@@ -418,98 +837,6 @@ public class OGNL {
     }
 
     /**
-     * Clears all internal caches.
-     *
-     * <p>
-     * Primarily used for testing or specific memory management scenarios.
-     * </p>
-     */
-    public static void clearCache() {
-        int lambdaCount = LAMBDA_CACHE.size();
-        int classCount = CLASS_CACHE.size();
-        int methodCount = WRITE_REPLACE_METHOD_CACHE.size();
-
-        LAMBDA_CACHE.clear();
-        CLASS_CACHE.clear();
-        WRITE_REPLACE_METHOD_CACHE.clear();
-
-        Logger.info(
-                false,
-                "Mapper",
-                "Cache cleared: lambda={}, class={}, method={}",
-                lambdaCount,
-                classCount,
-                methodCount);
-    }
-
-    /**
-     * Gets the current cache statistics.
-     *
-     * @return A {@link CacheStats} object containing the current cache sizes.
-     */
-    public static CacheStats getCacheStats() {
-        return new CacheStats(LAMBDA_CACHE.size(), CLASS_CACHE.size(), WRITE_REPLACE_METHOD_CACHE.size());
-    }
-
-    /**
-     * Checks if the given parameter value poses a risk of SQL injection based on a predefined set of patterns and
-     * keywords.
-     *
-     * @param value The parameter value to check.
-     * @return {@code true} if a SQL injection risk is detected, {@code false} otherwise.
-     */
-    public static boolean validateSql(String value) {
-        if (StringKit.isBlank(value)) {
-            return false;
-        }
-        // Check for SQL comment characters or sensitive SQL injection characters
-        if (SQL_COMMENT_PATTERN.matcher(value).find() || SQL_SYNTAX_PATTERN.matcher(value).find()) {
-            Logger.warn(
-                    false,
-                    "Mapper",
-                    "SQL injection risk detected: reason=commentOrSyntax, valueLength={}",
-                    value.length());
-            return true;
-        }
-        // Convert to lower case for comparison
-        value = StringKit.toLowerCase(value).trim();
-        // Check for SQL syntax keywords
-        if (keywords(value, SQL_SYNTAX_KEYWORD.split("\\|"))) {
-            return true;
-        }
-
-        // Check for sensitive SQL function patterns
-        for (Pattern pattern : SQL_FUNCTION_PATTERN) {
-            if (pattern.matcher(value).matches()) {
-                Logger.warn(
-                        false,
-                        "Mapper",
-                        "SQL injection risk detected: reason=functionPattern, keyword={}, valueLength={}",
-                        pattern.pattern(),
-                        value.length());
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Sanitizes a string to prevent SQL injection. If a potential injection is detected via
-     * {@link #validateSql(String)}, it filters out SQL blacklist characters and whitespace using
-     * {@link #replaceAllBlank(String)}.
-     *
-     * @param value The string to sanitize.
-     * @return The sanitized string.
-     */
-    public static String injection(String value) {
-        if (validateSql(value)) {
-            // Filter SQL blacklist characters and remove whitespace if injection is suspected
-            value = replaceAllBlank(value);
-        }
-        return value;
-    }
-
-    /**
      * Checks if the given value contains any of the specified keywords.
      *
      * @param value    The value to check.
@@ -529,333 +856,6 @@ public class OGNL {
             }
         }
         return false;
-    }
-
-    /**
-     * Removes various whitespace and blacklist characters from a string, including newlines, tabs, and spaces, as
-     * defined by {@link #REPLACE_BLANK}.
-     *
-     * @param value The string to process.
-     * @return The string with whitespace and blacklist characters removed.
-     */
-    public static String replaceAllBlank(String value) {
-        Matcher matcher = REPLACE_BLANK.matcher(value);
-        return matcher.replaceAll(Normal.EMPTY);
-    }
-
-    /**
-     * Removes escape characters (single quote {@code '} and double quote {@code "}) from a string.
-     *
-     * @param text The string to process.
-     * @return The string with escape characters removed.
-     * @throws NullPointerException if text is null.
-     */
-    public static String removeEscapeCharacter(String text) {
-        Assert.notNull(text, "Text cannot be null");
-        return text.replaceAll(Symbol.DOUBLE_QUOTES, Normal.EMPTY).replaceAll(Symbol.SINGLE_QUOTE, Normal.EMPTY);
-    }
-
-    /**
-     * Wraps a SQL script fragment in a MyBatis {@code <if>} tag.
-     *
-     * @param sqlScript The SQL script fragment.
-     * @param ifTest    The OGNL test condition for the {@code <if>} tag.
-     * @param newLine   Whether to wrap the script with new line characters before and after.
-     * @return The SQL script wrapped in an {@code <if>} tag.
-     */
-    public static String convertIf(final String sqlScript, final String ifTest, boolean newLine) {
-        String newSqlScript = sqlScript;
-        if (newLine) {
-            newSqlScript = Symbol.LF + newSqlScript + Symbol.LF;
-        }
-        return String.format("<if test=\"%s\">%s</if>", ifTest, newSqlScript);
-    }
-
-    /**
-     * Wraps a SQL script fragment in a MyBatis {@code <trim>} tag.
-     *
-     * @param sqlScript       The SQL script fragment.
-     * @param prefix          The prefix to add to the result (e.g., "WHERE").
-     * @param suffix          The suffix to add to the result (e.g., "Order BY id").
-     * @param prefixOverrides A comma-separated list of prefixes to remove (e.g., "AND |OR ").
-     * @param suffixOverrides A comma-separated list of suffixes to remove.
-     * @return The SQL script wrapped in a {@code <trim>} tag.
-     */
-    public static String convertTrim(
-            final String sqlScript,
-            final String prefix,
-            final String suffix,
-            final String prefixOverrides,
-            final String suffixOverrides) {
-        StringBuilder sb = StringBuilderPool.acquireRaw(200 + sqlScript.length());
-        try {
-            sb.append("<trim");
-            if (StringKit.isNotBlank(prefix)) {
-                sb.append(" prefix=\"").append(prefix).append(Symbol.SINGLE_QUOTE);
-            }
-            if (StringKit.isNotBlank(suffix)) {
-                sb.append(" suffix=\"").append(suffix).append(Symbol.SINGLE_QUOTE);
-            }
-            if (StringKit.isNotBlank(prefixOverrides)) {
-                sb.append(" prefixOverrides=\"").append(prefixOverrides).append(Symbol.SINGLE_QUOTE);
-            }
-            if (StringKit.isNotBlank(suffixOverrides)) {
-                sb.append(" suffixOverrides=\"").append(suffixOverrides).append(Symbol.SINGLE_QUOTE);
-            }
-            return sb.append(Symbol.GT).append(Symbol.LF).append(sqlScript).append(Symbol.LF).append("</trim>")
-                    .toString();
-        } finally {
-            StringBuilderPool.release(sb);
-        }
-    }
-
-    /**
-     * Creates a MyBatis {@code <choose><when><otherwise>} block.
-     *
-     * @param whenTest      The OGNL test condition for the {@code <when>} tag.
-     * @param whenSqlScript The SQL script for the {@code <when>} block.
-     * @param otherwise     The content for the {@code <otherwise>} block.
-     * @return A string representing the {@code <choose>} block.
-     */
-    public static String convertChoose(final String whenTest, final String whenSqlScript, final String otherwise) {
-        return "<choose>" + Symbol.LF + "<when test=\"" + whenTest + Symbol.SINGLE_QUOTE + Symbol.GT + Symbol.LF
-                + whenSqlScript + Symbol.LF + "</when>" + Symbol.LF + "<otherwise>" + otherwise + "</otherwise>"
-                + Symbol.LF + "</choose>";
-    }
-
-    /**
-     * Wraps a SQL script fragment in a MyBatis {@code <foreach>} tag.
-     *
-     * @param sqlScript  The SQL script fragment inside the loop.
-     * @param collection The collection to iterate over (e.g., "list" or "array").
-     * @param index      The name for the index variable (optional).
-     * @param item       The name for the item variable (e.g., "id").
-     * @param separator  The separator to place between elements (e.g., ",").
-     * @return The SQL script wrapped in a {@code <foreach>} tag.
-     */
-    public static String convertForeach(
-            final String sqlScript,
-            final String collection,
-            final String index,
-            final String item,
-            final String separator) {
-        StringBuilder sb = StringBuilderPool.acquireRaw(150 + sqlScript.length());
-        try {
-            sb.append("<foreach");
-            if (StringKit.isNotBlank(collection)) {
-                sb.append(" collection=\"").append(collection).append(Symbol.SINGLE_QUOTE);
-            }
-            if (StringKit.isNotBlank(index)) {
-                sb.append(" index=\"").append(index).append(Symbol.SINGLE_QUOTE);
-            }
-            if (StringKit.isNotBlank(item)) {
-                sb.append(" item=\"").append(item).append(Symbol.SINGLE_QUOTE);
-            }
-            if (StringKit.isNotBlank(separator)) {
-                sb.append(" separator=\"").append(separator).append(Symbol.SINGLE_QUOTE);
-            }
-            return sb.append(Symbol.GT).append(Symbol.LF).append(sqlScript).append(Symbol.LF).append("</foreach>")
-                    .toString();
-        } finally {
-            StringBuilderPool.release(sb);
-        }
-    }
-
-    /**
-     * Wraps a SQL script fragment in a MyBatis {@code <where>} tag. This tag automatically handles the removal of
-     * leading "AND" or "OR" keywords and inserts the "WHERE" keyword when needed.
-     *
-     * @param sqlScript The SQL script to be placed inside the tag.
-     * @return The SQL script wrapped in a {@code <where>} tag.
-     */
-    public static String convertWhere(final String sqlScript) {
-        return "<where>" + Symbol.LF + sqlScript + Symbol.LF + "</where>";
-    }
-
-    /**
-     * Wraps a SQL script fragment in a MyBatis {@code <set>} tag. This tag automatically handles the removal of leading
-     * commas and inserts the "SET" keyword when needed.
-     *
-     * @param sqlScript The SQL script to be placed inside the tag.
-     * @return The SQL script wrapped in a {@code <set>} tag.
-     */
-    public static String convertSet(final String sqlScript) {
-        return "<set>" + Symbol.LF + sqlScript + Symbol.LF + "</set>";
-    }
-
-    /**
-     * Generates a safe MyBatis parameter placeholder with additional mapping attributes (e.g.,
-     * {@code #{param,jdbcType=VARCHAR}}).
-     *
-     * @param param   The parameter name.
-     * @param mapping The parameter mapping configuration (e.g., "jdbcType=VARCHAR,typeHandler=...").
-     * @return The safe parameter placeholder script.
-     */
-    public static String safeParam(final String param, final String mapping) {
-        String target = Symbol.HASH_LEFT_BRACE + param;
-        if (StringKit.isBlank(mapping)) {
-            return target + Symbol.C_BRACE_RIGHT;
-        }
-        return target + Symbol.COMMA + mapping + Symbol.C_BRACE_RIGHT;
-    }
-
-    /**
-     * Generates a safe MyBatis parameter placeholder (e.g., {@code #{param}}).
-     *
-     * @param param The parameter name.
-     * @return The safe parameter placeholder script.
-     */
-    public static String safeParam(final String param) {
-        return safeParam(param, null);
-    }
-
-    /**
-     * Generates an unsafe (raw) MyBatis parameter placeholder (e.g., {@code ${param}}).
-     *
-     * <p>
-     * **Warning:** Use with caution, as this method directly inserts the parameter value into the SQL string, which can
-     * lead to SQL injection vulnerabilities if the parameter is not sanitized.
-     * </p>
-     *
-     * @param param The parameter name.
-     * @return The unsafe parameter placeholder script.
-     */
-    public static String unSafeParam(final String param) {
-        return Symbol.DOLLAR_LEFT_BRACE + param + Symbol.C_BRACE_RIGHT;
-    }
-
-    /**
-     * Generates a mapping configuration string for a numeric scale.
-     *
-     * @param numericScale The numeric scale (precision after the decimal point).
-     * @return The numeric scale mapping string (e.g., "numericScale=2"), or null if the scale is null.
-     */
-    public static String mappingNumericScale(Integer numericScale) {
-        if (numericScale != null) {
-            return "numericScale=" + numericScale;
-        }
-        return null;
-    }
-
-    /**
-     * Generates a mapping configuration string for a {@link TypeHandler}.
-     *
-     * @param typeHandler The TypeHandler class.
-     * @return The TypeHandler mapping string (e.g., "typeHandler=com.example.MyTypeHandler"), or null if the handler is
-     *         null.
-     */
-    public static String mappingTypeHandler(Class<? extends TypeHandler<?>> typeHandler) {
-        if (typeHandler != null) {
-            return "typeHandler=" + typeHandler.getName();
-        }
-        return null;
-    }
-
-    /**
-     * Generates a mapping configuration string for a {@link JdbcType}.
-     *
-     * @param jdbcType The JdbcType enum.
-     * @return The JdbcType mapping string (e.g., "jdbcType=VARCHAR"), or null if the type is null.
-     */
-    public static String mappingJdbcType(JdbcType jdbcType) {
-        if (jdbcType != null) {
-            return "jdbcType=" + jdbcType.name();
-        }
-        return null;
-    }
-
-    /**
-     * Combines mapping configurations for {@link TypeHandler}, {@link JdbcType}, and numeric scale into a single
-     * string, separated by commas.
-     *
-     * @param typeHandler  The TypeHandler class.
-     * @param jdbcType     The JdbcType enum.
-     * @param numericScale The numeric scale.
-     * @return The combined mapping configuration string (e.g., "jdbcType=VARCHAR,numericScale=2"), or null if all
-     *         parameters are null.
-     */
-    public static String convertParamMapping(
-            Class<? extends TypeHandler<?>> typeHandler,
-            JdbcType jdbcType,
-            Integer numericScale) {
-        if (typeHandler == null && jdbcType == null && numericScale == null) {
-            return null;
-        }
-        String mapping = null;
-        if (typeHandler != null) {
-            mapping = mappingTypeHandler(typeHandler);
-        }
-        if (jdbcType != null) {
-            mapping = appendMapping(mapping, mappingJdbcType(jdbcType));
-        }
-        if (numericScale != null) {
-            mapping = appendMapping(mapping, mappingNumericScale(numericScale));
-        }
-        return mapping;
-    }
-
-    /**
-     * Appends a new mapping configuration item to an existing mapping string, using a comma as a separator.
-     *
-     * @param mapping The current mapping configuration (can be null).
-     * @param other   The mapping configuration to append (must be non-null).
-     * @return The concatenated mapping string.
-     */
-    private static String appendMapping(String mapping, String other) {
-        if (mapping != null) {
-            return mapping + Symbol.COMMA + other;
-        }
-        return other;
-    }
-
-    /**
-     * Format SQL for better readability in logs and error messages.
-     *
-     * <p>
-     * This method removes extra whitespace and blank lines to make SQL more compact and readable.
-     * </p>
-     *
-     * <p>
-     * Example:
-     * </p>
-     *
-     * <pre>{@code
-     * // Before formatting:
-     * SELECT id, name
-     * FROM users
-     * WHERE status = ?
-     *
-     * AND active = ?
-     *
-     * // After formatting:
-     * SELECT id, name FROM users WHERE status = ? AND active = ?
-     * }</pre>
-     *
-     * @param sql the SQL to format
-     * @return the formatted SQL (single line, compact format), or null if input is null
-     */
-    public static String formatSql(String sql) {
-        if (sql == null || sql.isEmpty()) {
-            return sql;
-        }
-
-        // Remove leading/trailing whitespace from each line
-        String[] lines = sql.split("\\r?\\n");
-        StringBuilder formatted = new StringBuilder();
-
-        for (String line : lines) {
-            String trimmed = line.trim();
-            // Skip empty lines
-            if (!trimmed.isEmpty()) {
-                if (formatted.length() > 0) {
-                    formatted.append(Symbol.SPACE);
-                }
-                formatted.append(trimmed);
-            }
-        }
-
-        // Replace multiple spaces with single space
-        return formatted.toString().replaceAll("\\s+", Symbol.SPACE);
     }
 
     /**

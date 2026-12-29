@@ -35,6 +35,17 @@ import org.miaixz.bus.mapper.Caching;
 public interface SqlScript {
 
     /**
+     * Generates an XML structure wrapped in a {@code <bind>} tag.
+     *
+     * @param name  The variable name.
+     * @param value The variable value.
+     * @return The XML structure wrapped in a {@code <bind>} tag.
+     */
+    default String bind(String name, String value) {
+        return String.format("\n<bind name=\"%s\" value=\"%s\"/>", name, value);
+    }
+
+    /**
      * Creates and caches an SQL script.
      *
      * @param context   The execution method context.
@@ -93,24 +104,6 @@ public interface SqlScript {
     }
 
     /**
-     * Generates an XML structure wrapped in a {@code <where>} tag.
-     *
-     * @param content The content within the tag.
-     * @return The XML structure wrapped in a {@code <where>} tag.
-     */
-    default String where(LRSupplier content) {
-        return String.format("\n<where>%s\n</where> ", content.getWithLR());
-    }
-
-    /**
-     * Generates the corresponding SQL, supporting dynamic tags.
-     *
-     * @param entity The entity class information.
-     * @return The XML SQL script.
-     */
-    String getSql(TableMeta entity);
-
-    /**
      * Generates an XML structure wrapped in a {@code <choose>} tag.
      *
      * @param content The content within the tag.
@@ -118,177 +111,6 @@ public interface SqlScript {
      */
     default String choose(LRSupplier content) {
         return String.format("\n<choose>%s\n</choose> ", content.getWithLR());
-    }
-
-    /**
-     * Generates an XML structure wrapped in an {@code <otherwise>} tag.
-     *
-     * @param content The content within the tag.
-     * @return The XML structure wrapped in an {@code <otherwise>} tag.
-     */
-    default String otherwise(LRSupplier content) {
-        return String.format("\n<otherwise>%s\n</otherwise> ", content.getWithLR());
-    }
-
-    /**
-     * Generates an XML structure wrapped in a {@code <set>} tag.
-     *
-     * @param content The content within the tag.
-     * @return The XML structure wrapped in a {@code <set>} tag.
-     */
-    default String set(LRSupplier content) {
-        return String.format("\n<set>%s\n</set> ", content.getWithLR());
-    }
-
-    /**
-     * Generates an XML structure wrapped in an {@code <if>} tag.
-     *
-     * @param test    The test condition for the {@code <if>} tag.
-     * @param content The content within the tag.
-     * @return The XML structure wrapped in an {@code <if>} tag.
-     */
-    default String ifTest(String test, LRSupplier content) {
-        return String.format("<if test=\"%s\">%s\n</if> ", test, content.getWithLR());
-    }
-
-    /**
-     * Generates an XML structure wrapped in a tag, allowing for null parameters.
-     *
-     * @param content The content within the tag.
-     * @return The XML structure wrapped in a tag.
-     */
-    default String ifParameterNotNull(LRSupplier content) {
-        return String.format("<if test=\"_parameter != null\">%s\n</if> ", content.getWithLR());
-    }
-
-    /**
-     * Adds a non-null validation for a parameter.
-     *
-     * @param message The prompt message.
-     * @return The validation code snippet.
-     */
-    default String parameterNotNull(String message) {
-        return variableNotNull("_parameter", message);
-    }
-
-    /**
-     * Adds a validation that a boolean parameter is true.
-     *
-     * @param variable The parameter (a boolean value or expression).
-     * @param message  The prompt message.
-     * @return The validation code snippet.
-     */
-    default String variableIsTrue(String variable, String message) {
-        return "\n<if test=\"!" + variable + "\">\n" + "${@org.miaixz.bus.core.lang.Assert@isTrue(false, '" + message
-                + "')}\n" + "</if>\n";
-    }
-
-    /**
-     * Adds a validation that a boolean parameter is false.
-     *
-     * @param variable The parameter (a boolean value or expression).
-     * @param message  The prompt message.
-     * @return The validation code snippet.
-     */
-    default String variableIsFalse(String variable, String message) {
-        return "\n<if test=\"" + variable + "\">\n" + "${@org.miaixz.bus.core.lang.Assert@isFalse(true, '" + message
-                + "')}\n" + "</if>\n";
-    }
-
-    /**
-     * Adds a non-null validation for a parameter.
-     *
-     * @param variable The parameter.
-     * @param message  The prompt message.
-     * @return The validation code snippet.
-     */
-    default String variableNotNull(String variable, String message) {
-        return "\n<if test=\"" + variable + " == null\">\n" + "${@org.miaixz.bus.core.lang.Assert@notNull(null, '"
-                + message + "')}\n" + "</if>\n";
-    }
-
-    /**
-     * Adds a non-empty validation for a parameter.
-     *
-     * @param variable The parameter.
-     * @param message  The prompt message.
-     * @return The validation code snippet.
-     */
-    default String variableNotEmpty(String variable, String message) {
-        return "\n<if test=\"" + variable + " == null or " + variable + ".isEmpty()\">\n"
-                + "${@org.miaixz.bus.core.lang.Assert@notEmpty(null, '" + message + "')}\n" + "</if>\n";
-    }
-
-    /**
-     * Generates an XML structure wrapped in a {@code <when>} tag.
-     *
-     * @param test    The test condition for the {@code <when>} tag.
-     * @param content The content within the tag.
-     * @return The XML structure wrapped in a {@code <when>} tag.
-     */
-    default String whenTest(String test, LRSupplier content) {
-        return String.format("\n<when test=\"%s\">%s\n</when> ", test, content.getWithLR());
-    }
-
-    /**
-     * Generates an XML structure wrapped in a {@code <trim>} tag.
-     *
-     * @param prefix          The prefix.
-     * @param suffix          The suffix.
-     * @param prefixOverrides The content to override prefixes.
-     * @param suffixOverrides The content to override suffixes.
-     * @param content         The content within the tag.
-     * @return The XML structure wrapped in a {@code <trim>} tag.
-     */
-    default String trim(
-            String prefix,
-            String suffix,
-            String prefixOverrides,
-            String suffixOverrides,
-            LRSupplier content) {
-        return String.format(
-                "\n<trim prefix=\"%s\" prefixOverrides=\"%s\" suffixOverrides=\"%s\" suffix=\"%s\">%s\n</trim> ",
-                prefix,
-                prefixOverrides,
-                suffixOverrides,
-                suffix,
-                content.getWithLR());
-    }
-
-    /**
-     * Generates an XML structure wrapped in a {@code <trim>} tag (with prefix overrides only).
-     *
-     * @param prefix          The prefix.
-     * @param suffix          The suffix.
-     * @param prefixOverrides The content to override prefixes.
-     * @param content         The content within the tag.
-     * @return The XML structure wrapped in a {@code <trim>} tag.
-     */
-    default String trimPrefixOverrides(String prefix, String suffix, String prefixOverrides, LRSupplier content) {
-        return String.format(
-                "\n<trim prefix=\"%s\" prefixOverrides=\"%s\" suffix=\"%s\">%s\n</trim> ",
-                prefix,
-                prefixOverrides,
-                suffix,
-                content.getWithLR());
-    }
-
-    /**
-     * Generates an XML structure wrapped in a {@code <trim>} tag (with suffix overrides only).
-     *
-     * @param prefix          The prefix.
-     * @param suffix          The suffix.
-     * @param suffixOverrides The content to override suffixes.
-     * @param content         The content within the tag.
-     * @return The XML structure wrapped in a {@code <trim>} tag.
-     */
-    default String trimSuffixOverrides(String prefix, String suffix, String suffixOverrides, LRSupplier content) {
-        return String.format(
-                "\n<trim prefix=\"%s\" suffixOverrides=\"%s\" suffix=\"%s\">%s\n</trim> ",
-                prefix,
-                suffixOverrides,
-                suffix,
-                content.getWithLR());
     }
 
     /**
@@ -385,14 +207,192 @@ public interface SqlScript {
     }
 
     /**
-     * Generates an XML structure wrapped in a {@code <bind>} tag.
+     * Generates the corresponding SQL, supporting dynamic tags.
      *
-     * @param name  The variable name.
-     * @param value The variable value.
-     * @return The XML structure wrapped in a {@code <bind>} tag.
+     * @param entity The entity class information.
+     * @return The XML SQL script.
      */
-    default String bind(String name, String value) {
-        return String.format("\n<bind name=\"%s\" value=\"%s\"/>", name, value);
+    String getSql(TableMeta entity);
+
+    /**
+     * Generates an XML structure wrapped in a tag, allowing for null parameters.
+     *
+     * @param content The content within the tag.
+     * @return The XML structure wrapped in a tag.
+     */
+    default String ifParameterNotNull(LRSupplier content) {
+        return String.format("<if test=\"_parameter != null\">%s\n</if> ", content.getWithLR());
+    }
+
+    /**
+     * Generates an XML structure wrapped in an {@code <if>} tag.
+     *
+     * @param test    The test condition for the {@code <if>} tag.
+     * @param content The content within the tag.
+     * @return The XML structure wrapped in an {@code <if>} tag.
+     */
+    default String ifTest(String test, LRSupplier content) {
+        return String.format("<if test=\"%s\">%s\n</if> ", test, content.getWithLR());
+    }
+
+    /**
+     * Generates an XML structure wrapped in an {@code <otherwise>} tag.
+     *
+     * @param content The content within the tag.
+     * @return The XML structure wrapped in an {@code <otherwise>} tag.
+     */
+    default String otherwise(LRSupplier content) {
+        return String.format("\n<otherwise>%s\n</otherwise> ", content.getWithLR());
+    }
+
+    /**
+     * Adds a non-null validation for a parameter.
+     *
+     * @param message The prompt message.
+     * @return The validation code snippet.
+     */
+    default String parameterNotNull(String message) {
+        return variableNotNull("_parameter", message);
+    }
+
+    /**
+     * Generates an XML structure wrapped in a {@code <set>} tag.
+     *
+     * @param content The content within the tag.
+     * @return The XML structure wrapped in a {@code <set>} tag.
+     */
+    default String set(LRSupplier content) {
+        return String.format("\n<set>%s\n</set> ", content.getWithLR());
+    }
+
+    /**
+     * Generates an XML structure wrapped in a {@code <trim>} tag.
+     *
+     * @param prefix          The prefix.
+     * @param suffix          The suffix.
+     * @param prefixOverrides The content to override prefixes.
+     * @param suffixOverrides The content to override suffixes.
+     * @param content         The content within the tag.
+     * @return The XML structure wrapped in a {@code <trim>} tag.
+     */
+    default String trim(
+            String prefix,
+            String suffix,
+            String prefixOverrides,
+            String suffixOverrides,
+            LRSupplier content) {
+        return String.format(
+                "\n<trim prefix=\"%s\" prefixOverrides=\"%s\" suffixOverrides=\"%s\" suffix=\"%s\">%s\n</trim> ",
+                prefix,
+                prefixOverrides,
+                suffixOverrides,
+                suffix,
+                content.getWithLR());
+    }
+
+    /**
+     * Generates an XML structure wrapped in a {@code <trim>} tag (with prefix overrides only).
+     *
+     * @param prefix          The prefix.
+     * @param suffix          The suffix.
+     * @param prefixOverrides The content to override prefixes.
+     * @param content         The content within the tag.
+     * @return The XML structure wrapped in a {@code <trim>} tag.
+     */
+    default String trimPrefixOverrides(String prefix, String suffix, String prefixOverrides, LRSupplier content) {
+        return String.format(
+                "\n<trim prefix=\"%s\" prefixOverrides=\"%s\" suffix=\"%s\">%s\n</trim> ",
+                prefix,
+                prefixOverrides,
+                suffix,
+                content.getWithLR());
+    }
+
+    /**
+     * Generates an XML structure wrapped in a {@code <trim>} tag (with suffix overrides only).
+     *
+     * @param prefix          The prefix.
+     * @param suffix          The suffix.
+     * @param suffixOverrides The content to override suffixes.
+     * @param content         The content within the tag.
+     * @return The XML structure wrapped in a {@code <trim>} tag.
+     */
+    default String trimSuffixOverrides(String prefix, String suffix, String suffixOverrides, LRSupplier content) {
+        return String.format(
+                "\n<trim prefix=\"%s\" suffixOverrides=\"%s\" suffix=\"%s\">%s\n</trim> ",
+                prefix,
+                suffixOverrides,
+                suffix,
+                content.getWithLR());
+    }
+
+    /**
+     * Adds a validation that a boolean parameter is false.
+     *
+     * @param variable The parameter (a boolean value or expression).
+     * @param message  The prompt message.
+     * @return The validation code snippet.
+     */
+    default String variableIsFalse(String variable, String message) {
+        return "\n<if test=\"" + variable + "\">\n" + "${@org.miaixz.bus.core.lang.Assert@isFalse(true, '" + message
+                + "')}\n" + "</if>\n";
+    }
+
+    /**
+     * Adds a validation that a boolean parameter is true.
+     *
+     * @param variable The parameter (a boolean value or expression).
+     * @param message  The prompt message.
+     * @return The validation code snippet.
+     */
+    default String variableIsTrue(String variable, String message) {
+        return "\n<if test=\"!" + variable + "\">\n" + "${@org.miaixz.bus.core.lang.Assert@isTrue(false, '" + message
+                + "')}\n" + "</if>\n";
+    }
+
+    /**
+     * Adds a non-empty validation for a parameter.
+     *
+     * @param variable The parameter.
+     * @param message  The prompt message.
+     * @return The validation code snippet.
+     */
+    default String variableNotEmpty(String variable, String message) {
+        return "\n<if test=\"" + variable + " == null or " + variable + ".isEmpty()\">\n"
+                + "${@org.miaixz.bus.core.lang.Assert@notEmpty(null, '" + message + "')}\n" + "</if>\n";
+    }
+
+    /**
+     * Adds a non-null validation for a parameter.
+     *
+     * @param variable The parameter.
+     * @param message  The prompt message.
+     * @return The validation code snippet.
+     */
+    default String variableNotNull(String variable, String message) {
+        return "\n<if test=\"" + variable + " == null\">\n" + "${@org.miaixz.bus.core.lang.Assert@notNull(null, '"
+                + message + "')}\n" + "</if>\n";
+    }
+
+    /**
+     * Generates an XML structure wrapped in a {@code <when>} tag.
+     *
+     * @param test    The test condition for the {@code <when>} tag.
+     * @param content The content within the tag.
+     * @return The XML structure wrapped in a {@code <when>} tag.
+     */
+    default String whenTest(String test, LRSupplier content) {
+        return String.format("\n<when test=\"%s\">%s\n</when> ", test, content.getWithLR());
+    }
+
+    /**
+     * Generates an XML structure wrapped in a {@code <where>} tag.
+     *
+     * @param content The content within the tag.
+     * @return The XML structure wrapped in a {@code <where>} tag.
+     */
+    default String where(LRSupplier content) {
+        return String.format("\n<where>%s\n</where> ", content.getWithLR());
     }
 
     /**

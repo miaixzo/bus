@@ -58,6 +58,28 @@ public class TypeAnnotationScanner extends AbstractTypeAnnotationScanner<TypeAnn
     }
 
     /**
+     * Sets whether to include interface scanning.
+     *
+     * @param includeInterfaces {@code true} to include interfaces
+     * @return This scanner instance
+     */
+    @Override
+    public TypeAnnotationScanner setIncludeInterfaces(final boolean includeInterfaces) {
+        return super.setIncludeInterfaces(includeInterfaces);
+    }
+
+    /**
+     * Sets whether to include superclass scanning.
+     *
+     * @param includeSuperClass {@code true} to include superclass
+     * @return This scanner instance
+     */
+    @Override
+    public TypeAnnotationScanner setIncludeSuperClass(final boolean includeSuperClass) {
+        return super.setIncludeSuperClass(includeSuperClass);
+    }
+
+    /**
      * Returns {@code true} only when the element is a {@link Class}.
      *
      * @param annotatedEle {@link AnnotatedElement}, e.g. Class, Method, Field, Constructor
@@ -66,17 +88,6 @@ public class TypeAnnotationScanner extends AbstractTypeAnnotationScanner<TypeAnn
     @Override
     public boolean support(final AnnotatedElement annotatedEle) {
         return annotatedEle instanceof Class;
-    }
-
-    /**
-     * Converts the annotated element to {@link Class}.
-     *
-     * @param annotatedEle {@link AnnotatedElement}, e.g. Class, Method, Field, Constructor
-     * @return The class to recursively scan
-     */
-    @Override
-    protected Class<?> getClassFormAnnotatedElement(final AnnotatedElement annotatedEle) {
-        return (Class<?>) annotatedEle;
     }
 
     /**
@@ -96,25 +107,14 @@ public class TypeAnnotationScanner extends AbstractTypeAnnotationScanner<TypeAnn
     }
 
     /**
-     * Sets whether to include superclass scanning.
+     * Converts the annotated element to {@link Class}.
      *
-     * @param includeSuperClass {@code true} to include superclass
-     * @return This scanner instance
+     * @param annotatedEle {@link AnnotatedElement}, e.g. Class, Method, Field, Constructor
+     * @return The class to recursively scan
      */
     @Override
-    public TypeAnnotationScanner setIncludeSuperClass(final boolean includeSuperClass) {
-        return super.setIncludeSuperClass(includeSuperClass);
-    }
-
-    /**
-     * Sets whether to include interface scanning.
-     *
-     * @param includeInterfaces {@code true} to include interfaces
-     * @return This scanner instance
-     */
-    @Override
-    public TypeAnnotationScanner setIncludeInterfaces(final boolean includeInterfaces) {
-        return super.setIncludeInterfaces(includeInterfaces);
+    protected Class<?> getClassFormAnnotatedElement(final AnnotatedElement annotatedEle) {
+        return (Class<?>) annotatedEle;
     }
 
     /**

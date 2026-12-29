@@ -119,11 +119,295 @@ public class VirtualCell extends CellBase {
     /**
      * Implements the behavior defined by the supertype.
      *
-     * @param cellType the cell type to set
+     * @return null (virtual cells are not part of array formulas)
      */
     @Override
-    protected void setCellTypeImpl(final CellType cellType) {
-        this.cellType = cellType;
+    public CellRangeAddress getArrayFormulaRange() {
+        return null;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @return the boolean value
+     */
+    @Override
+    public boolean getBooleanCellValue() {
+        return (boolean) this.value;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @return the cached formula result type, or null if not a formula
+     */
+    @Override
+    public CellType getCachedFormulaResultType() {
+        if (this.value instanceof FormulaCellValue) {
+            return ((FormulaCellValue) this.value).getResultType();
+        }
+        return null;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @return the cell comment
+     */
+    @Override
+    public Comment getCellComment() {
+        return this.comment;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @return the formula string, or null if not a formula
+     */
+    @Override
+    public String getCellFormula() {
+        if (this.value instanceof FormulaCellValue) {
+            return ((FormulaCellValue) this.value).getValue();
+        }
+        return null;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @return the cell style
+     */
+    @Override
+    public CellStyle getCellStyle() {
+        return this.style;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @return the cell type
+     */
+    @Override
+    public CellType getCellType() {
+        return this.cellType;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @return the column index of this cell
+     */
+    @Override
+    public int getColumnIndex() {
+        return this.columnIndex;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @return the date value
+     */
+    @Override
+    public Date getDateCellValue() {
+        return (Date) this.value;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @return the error value
+     */
+    @Override
+    public byte getErrorCellValue() {
+        return (byte) this.value;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @return the hyperlink associated with this cell
+     */
+    @Override
+    public Hyperlink getHyperlink() {
+        return (Hyperlink) this.value;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @return the local date time value
+     */
+    @Override
+    public LocalDateTime getLocalDateTimeCellValue() {
+        return (LocalDateTime) this.value;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @return the numeric value
+     */
+    @Override
+    public double getNumericCellValue() {
+        return (double) this.value;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @return the rich text string value
+     */
+    @Override
+    public RichTextString getRichStringCellValue() {
+        return (RichTextString) this.value;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @return the row that this cell belongs to
+     */
+    @Override
+    public Row getRow() {
+        return this.row;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @return the row index of this cell
+     */
+    @Override
+    public int getRowIndex() {
+        return this.rowIndex;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @return the sheet that this cell belongs to
+     */
+    @Override
+    public Sheet getSheet() {
+        return this.row.getSheet();
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @return the string value
+     */
+    @Override
+    public String getStringCellValue() {
+        return (String) this.value;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @return false (virtual cells are not part of array formula groups)
+     */
+    @Override
+    public boolean isPartOfArrayFormulaGroup() {
+        return false;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     */
+    @Override
+    public void removeCellComment() {
+        this.comment = null;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     */
+    @Override
+    public void removeHyperlink() {
+        if (this.value instanceof Hyperlink) {
+            this.value = null;
+        }
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     */
+    @Override
+    public void setAsActiveCell() {
+        throw new UnsupportedOperationException("Virtual cell cannot be set as active cell");
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @param comment the cell comment to set
+     */
+    @Override
+    public void setCellComment(final Comment comment) {
+        this.comment = comment;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @param value the error value to set
+     */
+    @Override
+    public void setCellErrorValue(final byte value) {
+        this.cellType = CellType.ERROR;
+        this.value = value;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @param style the cell style to set
+     */
+    @Override
+    public void setCellStyle(final CellStyle style) {
+        this.style = style;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @param value the boolean value to set
+     */
+    @Override
+    public void setCellValue(final boolean value) {
+        this.cellType = CellType.BOOLEAN;
+        this.value = value;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @param link the hyperlink to set
+     */
+    @Override
+    public void setHyperlink(final Hyperlink link) {
+        this.value = link;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @return the spreadsheet version (always Excel2007 for virtual cells)
+     */
+    @Override
+    protected SpreadsheetVersion getSpreadsheetVersion() {
+        return SpreadsheetVersion.EXCEL2007;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     */
+    @Override
+    protected void removeFormulaImpl() {
+        if (this.value instanceof FormulaCellValue) {
+            this.value = null;
+        }
     }
 
     /**
@@ -138,12 +422,12 @@ public class VirtualCell extends CellBase {
 
     /**
      * Implements the behavior defined by the supertype.
+     *
+     * @param cellType the cell type to set
      */
     @Override
-    protected void removeFormulaImpl() {
-        if (this.value instanceof FormulaCellValue) {
-            this.value = null;
-        }
+    protected void setCellTypeImpl(final CellType cellType) {
+        this.cellType = cellType;
     }
 
     /**
@@ -210,290 +494,6 @@ public class VirtualCell extends CellBase {
     protected void setCellValueImpl(final RichTextString value) {
         this.cellType = CellType.STRING;
         this.value = value;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return the spreadsheet version (always Excel2007 for virtual cells)
-     */
-    @Override
-    protected SpreadsheetVersion getSpreadsheetVersion() {
-        return SpreadsheetVersion.EXCEL2007;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return the column index of this cell
-     */
-    @Override
-    public int getColumnIndex() {
-        return this.columnIndex;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return the row index of this cell
-     */
-    @Override
-    public int getRowIndex() {
-        return this.rowIndex;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return the sheet that this cell belongs to
-     */
-    @Override
-    public Sheet getSheet() {
-        return this.row.getSheet();
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return the row that this cell belongs to
-     */
-    @Override
-    public Row getRow() {
-        return this.row;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return the cell type
-     */
-    @Override
-    public CellType getCellType() {
-        return this.cellType;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return the cached formula result type, or null if not a formula
-     */
-    @Override
-    public CellType getCachedFormulaResultType() {
-        if (this.value instanceof FormulaCellValue) {
-            return ((FormulaCellValue) this.value).getResultType();
-        }
-        return null;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return the formula string, or null if not a formula
-     */
-    @Override
-    public String getCellFormula() {
-        if (this.value instanceof FormulaCellValue) {
-            return ((FormulaCellValue) this.value).getValue();
-        }
-        return null;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return the numeric value
-     */
-    @Override
-    public double getNumericCellValue() {
-        return (double) this.value;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return the date value
-     */
-    @Override
-    public Date getDateCellValue() {
-        return (Date) this.value;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return the local date time value
-     */
-    @Override
-    public LocalDateTime getLocalDateTimeCellValue() {
-        return (LocalDateTime) this.value;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return the rich text string value
-     */
-    @Override
-    public RichTextString getRichStringCellValue() {
-        return (RichTextString) this.value;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return the string value
-     */
-    @Override
-    public String getStringCellValue() {
-        return (String) this.value;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @param value the boolean value to set
-     */
-    @Override
-    public void setCellValue(final boolean value) {
-        this.cellType = CellType.BOOLEAN;
-        this.value = value;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @param value the error value to set
-     */
-    @Override
-    public void setCellErrorValue(final byte value) {
-        this.cellType = CellType.ERROR;
-        this.value = value;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return the boolean value
-     */
-    @Override
-    public boolean getBooleanCellValue() {
-        return (boolean) this.value;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return the error value
-     */
-    @Override
-    public byte getErrorCellValue() {
-        return (byte) this.value;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return the cell style
-     */
-    @Override
-    public CellStyle getCellStyle() {
-        return this.style;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @param style the cell style to set
-     */
-    @Override
-    public void setCellStyle(final CellStyle style) {
-        this.style = style;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     */
-    @Override
-    public void setAsActiveCell() {
-        throw new UnsupportedOperationException("Virtual cell cannot be set as active cell");
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return the cell comment
-     */
-    @Override
-    public Comment getCellComment() {
-        return this.comment;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @param comment the cell comment to set
-     */
-    @Override
-    public void setCellComment(final Comment comment) {
-        this.comment = comment;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     */
-    @Override
-    public void removeCellComment() {
-        this.comment = null;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return the hyperlink associated with this cell
-     */
-    @Override
-    public Hyperlink getHyperlink() {
-        return (Hyperlink) this.value;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @param link the hyperlink to set
-     */
-    @Override
-    public void setHyperlink(final Hyperlink link) {
-        this.value = link;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     */
-    @Override
-    public void removeHyperlink() {
-        if (this.value instanceof Hyperlink) {
-            this.value = null;
-        }
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return null (virtual cells are not part of array formulas)
-     */
-    @Override
-    public CellRangeAddress getArrayFormulaRange() {
-        return null;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return false (virtual cells are not part of array formula groups)
-     */
-    @Override
-    public boolean isPartOfArrayFormulaGroup() {
-        return false;
     }
 
 }

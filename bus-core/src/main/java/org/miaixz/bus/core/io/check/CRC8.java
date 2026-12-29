@@ -71,6 +71,24 @@ public class CRC8 implements Checksum, Serializable {
     }
 
     /**
+     * Returns the current CRC value.
+     *
+     * @return The current CRC value.
+     */
+    @Override
+    public long getValue() {
+        return value & 0xff;
+    }
+
+    /**
+     * Resets the CRC to its initial value.
+     */
+    @Override
+    public void reset() {
+        value = init;
+    }
+
+    /**
      * Updates the current CRC with the specified array of bytes.
      *
      * @param buffer The byte array to update the CRC with.
@@ -103,24 +121,6 @@ public class CRC8 implements Checksum, Serializable {
     @Override
     public void update(final int b) {
         update(new byte[] { (byte) b }, 0, 1);
-    }
-
-    /**
-     * Returns the current CRC value.
-     *
-     * @return The current CRC value.
-     */
-    @Override
-    public long getValue() {
-        return value & 0xff;
-    }
-
-    /**
-     * Resets the CRC to its initial value.
-     */
-    @Override
-    public void reset() {
-        value = init;
     }
 
 }

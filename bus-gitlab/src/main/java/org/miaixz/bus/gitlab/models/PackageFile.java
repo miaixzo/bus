@@ -83,43 +83,14 @@ public class PackageFile implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the package id.
-     *
-     * @return the result
-     */
-
-    public Long getPackageId() {
-        return packageId;
-    }
-
-    /**
-     * Sets the package id.
-     *
-     * @param packageId the package id value
-     */
-
-    public void setPackageId(Long packageId) {
-        this.packageId = packageId;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -133,13 +104,13 @@ public class PackageFile implements Serializable {
     }
 
     /**
-     * Sets the created at.
+     * Returns the file md5.
      *
-     * @param createdAt the created at value
+     * @return the result
      */
 
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
+    public String getFileMd5() {
+        return fileMd5;
     }
 
     /**
@@ -153,56 +124,6 @@ public class PackageFile implements Serializable {
     }
 
     /**
-     * Sets the file name.
-     *
-     * @param fileName the file name value
-     */
-
-    public void setFileName(String fileName) {
-        this.fileName = fileName;
-    }
-
-    /**
-     * Returns the size.
-     *
-     * @return the result
-     */
-
-    public Long getSize() {
-        return size;
-    }
-
-    /**
-     * Sets the size.
-     *
-     * @param size the size value
-     */
-
-    public void setSize(Long size) {
-        this.size = size;
-    }
-
-    /**
-     * Returns the file md5.
-     *
-     * @return the result
-     */
-
-    public String getFileMd5() {
-        return fileMd5;
-    }
-
-    /**
-     * Sets the file md5.
-     *
-     * @param fileMd5 the file md5 value
-     */
-
-    public void setFileMd5(String fileMd5) {
-        this.fileMd5 = fileMd5;
-    }
-
-    /**
      * Returns the file sha1.
      *
      * @return the result
@@ -210,16 +131,6 @@ public class PackageFile implements Serializable {
 
     public String getFileSha1() {
         return fileSha1;
-    }
-
-    /**
-     * Sets the file sha1.
-     *
-     * @param fileSha1 the file sha1 value
-     */
-
-    public void setFileSha1(String fileSha1) {
-        this.fileSha1 = fileSha1;
     }
 
     /**
@@ -233,6 +144,76 @@ public class PackageFile implements Serializable {
     }
 
     /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * Returns the package id.
+     *
+     * @return the result
+     */
+
+    public Long getPackageId() {
+        return packageId;
+    }
+
+    /**
+     * Returns the size.
+     *
+     * @return the result
+     */
+
+    public Long getSize() {
+        return size;
+    }
+
+    /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the file md5.
+     *
+     * @param fileMd5 the file md5 value
+     */
+
+    public void setFileMd5(String fileMd5) {
+        this.fileMd5 = fileMd5;
+    }
+
+    /**
+     * Sets the file name.
+     *
+     * @param fileName the file name value
+     */
+
+    public void setFileName(String fileName) {
+        this.fileName = fileName;
+    }
+
+    /**
+     * Sets the file sha1.
+     *
+     * @param fileSha1 the file sha1 value
+     */
+
+    public void setFileSha1(String fileSha1) {
+        this.fileSha1 = fileSha1;
+    }
+
+    /**
      * Sets the file sha256.
      *
      * @param fileSha256 the file sha256 value
@@ -243,14 +224,33 @@ public class PackageFile implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the id.
      *
-     * @return the result
+     * @param id the id value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the package id.
+     *
+     * @param packageId the package id value
+     */
+
+    public void setPackageId(Long packageId) {
+        this.packageId = packageId;
+    }
+
+    /**
+     * Sets the size.
+     *
+     * @param size the size value
+     */
+
+    public void setSize(Long size) {
+        this.size = size;
     }
 
 }

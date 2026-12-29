@@ -43,29 +43,6 @@ public class PhoneProvider extends AbstractProvider {
     }
 
     /**
-     * Masks the given phone number, keeping the first 3 and last 4 digits visible.
-     *
-     * @param phone  The phone number to mask.
-     * @param shadow The character to use for masking.
-     * @return The masked phone number.
-     */
-    private static String phone(final String phone, final String shadow) {
-        final int prefixLength = 3;
-        final String middle = StringKit.fill(4, shadow);
-        return StringKit.build(phone, middle, prefixLength);
-    }
-
-    /**
-     * Returns the masking strategy used to register this phone-number provider.
-     *
-     * @return {@link EnumValue.Masking#PHONE}
-     */
-    @Override
-    public EnumValue.Masking type() {
-        return EnumValue.Masking.PHONE;
-    }
-
-    /**
      * Applies phone number-specific desensitization logic to the provided value.
      *
      * @param object  The object containing the phone number string to be desensitized.
@@ -79,6 +56,29 @@ public class PhoneProvider extends AbstractProvider {
         }
         final Shield shield = context.getShield();
         return phone(ObjectKit.isNull(object) ? Normal.EMPTY : object.toString(), shield.shadow());
+    }
+
+    /**
+     * Returns the masking strategy used to register this phone-number provider.
+     *
+     * @return {@link EnumValue.Masking#PHONE}
+     */
+    @Override
+    public EnumValue.Masking type() {
+        return EnumValue.Masking.PHONE;
+    }
+
+    /**
+     * Masks the given phone number, keeping the first 3 and last 4 digits visible.
+     *
+     * @param phone  The phone number to mask.
+     * @param shadow The character to use for masking.
+     * @return The masked phone number.
+     */
+    private static String phone(final String phone, final String shadow) {
+        final int prefixLength = 3;
+        final String middle = StringKit.fill(4, shadow);
+        return StringKit.build(phone, middle, prefixLength);
     }
 
 }

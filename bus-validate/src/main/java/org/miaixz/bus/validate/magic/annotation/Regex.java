@@ -42,6 +42,34 @@ import org.miaixz.bus.validate.nimble.RegexMatcher;
 public @interface Regex {
 
     /**
+     * The error code to be used when validation fails.
+     *
+     * @return the error code.
+     */
+    String code() default ErrorCode._REGEX;
+
+    /**
+     * The error message to be used when validation fails. The message can be a template with placeholders.
+     *
+     * @return the error message.
+     */
+    String desc() default ErrorCode._REGEX_VALUE;
+
+    /**
+     * The name of the field being validated.
+     *
+     * @return the field name.
+     */
+    String field() default Builder.DEFAULT_FIELD;
+
+    /**
+     * The validation groups this constraint belongs to.
+     *
+     * @return an array of group names.
+     */
+    String[] group() default {};
+
+    /**
      * The regular expression pattern to match against.
      *
      * @return the regular expression pattern.
@@ -57,33 +85,5 @@ public @interface Regex {
      * @return {@code true} if a zero-length string is allowed, {@code false} otherwise.
      */
     boolean zeroAble() default false;
-
-    /**
-     * The error code to be used when validation fails.
-     *
-     * @return the error code.
-     */
-    String code() default ErrorCode._REGEX;
-
-    /**
-     * The error message to be used when validation fails. The message can be a template with placeholders.
-     *
-     * @return the error message.
-     */
-    String desc() default ErrorCode._REGEX_VALUE;
-
-    /**
-     * The validation groups this constraint belongs to.
-     *
-     * @return an array of group names.
-     */
-    String[] group() default {};
-
-    /**
-     * The name of the field being validated.
-     *
-     * @return the field name.
-     */
-    String field() default Builder.DEFAULT_FIELD;
 
 }

@@ -96,54 +96,142 @@ public class Http2Codec implements HttpCodec {
     }
 
     /**
-     * Builds HTTP/2 pseudo headers.
-     *
-     * @param request request whose URL, method, and headers are converted
-     * @return ordered HTTP/2 pseudo and regular header fields
+     * Cancels this codec.
      */
-    private static List<Http2Header> requestHeaders(final HttpRequest request) {
-        final UnoUrl url = request.url();
-        final Headers requestHeaders = request.headers();
-        final ArrayList<Http2Header> headers = new ArrayList<>(Normal._4 + requestHeaders.size());
-        headers.add(
-                request.method() == Http.Method.GET ? GET_METHOD
-                        : Http2Header.of(Http.Header.PSEUDO_METHOD, request.method().value()));
-        final TargetHeaders target = targetHeaders(url);
-        headers.add(target.scheme());
-        headers.add(target.authority());
-        headers.add(target.path());
-        final String nominated = requestHeaders.get(Http.Header.CONNECTION);
-        for (int index = Normal._0; index < requestHeaders.size(); index++) {
-            final String name = lowerCase(requestHeaders.name(index));
-            final String value = requestHeaders.value(index);
-            if (forbidden(name, nominated) || Builder.HOST.equals(name)) {
-                continue;
-            }
-            if (Http.Header.TE.equalsIgnoreCase(name) && !Http.Header.TE_TRAILERS.equalsIgnoreCase(value.trim())) {
-                throw new ProtocolException("HTTP/2 TE header must be trailers");
-            }
-            headers.add(Http2Header.of(name, value));
+    @Override
+    public void cancel() {
+        final CodecState previous;
+        synchronized (this) {
+            previous = state;
+            state = CodecState.CANCELLED;
         }
-        return headers;
+        if (previous == CodecState.CANCELLED) {
+            return;
+        }
+        final Http2Stream stream = active;
+        active = null;
+        activeRequest = null;
+        if (stream != null) {
+            stream.close();
+        }
     }
 
     /**
-     * Returns reusable pseudo fields derived solely from one immutable URL.
+     * Reads response headers and data frames for a request stream.
      *
-     * @param url request target
-     * @return cached scheme, authority and path fields
+     * @param request same request instance previously passed to {@link #writeRequest(HttpRequest)}
+     * @return response
      */
-    private static TargetHeaders targetHeaders(final UnoUrl url) {
-        final TargetHeaders cached = lastTargetHeaders;
-        if (cached != null && cached.url() == url) {
-            return cached;
+    @Override
+    public HttpResponse readResponse(final HttpRequest request) {
+        final HttpRequest current = require(request, "HTTP request");
+        final Http2Stream stream = active;
+        if (stream == null || activeRequest != current) {
+            throw new StatefulException("HTTP/2 stream is missing for request");
         }
-        final TargetHeaders created = new TargetHeaders(url,
-                Http2Header.of(Http.Header.PSEUDO_SCHEME, url.address().scheme()),
-                Http2Header.of(Http.Header.PSEUDO_AUTHORITY, url.authority()),
-                Http2Header.of(Http.Header.PSEUDO_PATH, url.requestTarget()));
-        lastTargetHeaders = created;
-        return created;
+        state = CodecState.BUSY;
+        try {
+            stream.readTimeout(current.timeout().read());
+            final Headers headers = validateResponseHeaders(
+                    stream.awaitResponseHeaders(current.timeout().read()),
+                    stream.responseStatus());
+            final String status = stream.responseStatus();
+            final int code = parseStatus(status);
+            final Payload payload = new LengthCheckedPayload(stream.payload(), contentLength(headers));
+            return HttpResponse.builder().request(current).code(code).message(Normal.EMPTY).headers(headers)
+                    .body(PayloadBody.of(payload, media(headers))).protocol(Protocol.HTTP_2)
+                    .trailers(() -> validateTrailers(stream.trailers())).build();
+        } finally {
+            state = CodecState.IDLE;
+        }
+    }
+
+    /**
+     * Returns whether the connection can be reused.
+     *
+     * @return true when reusable
+     */
+    @Override
+    public boolean reusable() {
+        return state == CodecState.IDLE;
+    }
+
+    /**
+     * Writes request headers and data frames.
+     *
+     * @param request request whose headers and body are written to a new stream
+     */
+    @Override
+    public void writeRequest(final HttpRequest request) {
+        final HttpRequest current = require(request, "HTTP request");
+        state = CodecState.BUSY;
+        try {
+            final Http2Stream stream = newStream(current);
+            if (current.body().length() != Normal._0) {
+                writeBody(stream, current);
+            }
+        } finally {
+            if (state == CodecState.BUSY) {
+                state = CodecState.IDLE;
+            }
+        }
+    }
+
+    /**
+     * Creates a stream and writes request headers.
+     *
+     * @param request immutable request whose pseudo and regular headers are written
+     * @return newly registered HTTP/2 stream for the request
+     */
+    public Http2Stream newStream(final HttpRequest request) {
+        final HttpRequest current = require(request, "HTTP request");
+        final List<Http2Header> headers = requestHeaders(current);
+        final Http2Stream stream = connection
+                .openStream(Headers.empty(), headers, current.body().length() == Normal._0);
+        synchronized (this) {
+            if (active != null) {
+                stream.close();
+                throw new StatefulException("HTTP/2 codec already has an active stream");
+            }
+            active = stream;
+        }
+        activeRequest = current;
+        try {
+            return stream;
+        } catch (final RuntimeException e) {
+            if (active == stream) {
+                active = null;
+            }
+            activeRequest = null;
+            stream.close();
+            throw e;
+        }
+    }
+
+    /**
+     * Parses consistent non-negative Content-Length values, or -1 when absent.
+     *
+     * @param headers HTTP/2 headers containing zero or more Content-Length fields
+     * @return normalized content length, or {@code -1} when absent
+     */
+    private static long contentLength(final Headers headers) {
+        long length = Normal.__1;
+        for (int index = Normal._0; index < headers.size(); index++) {
+            if (!Http.Header.CONTENT_LENGTH.equalsIgnoreCase(headers.name(index))) {
+                continue;
+            }
+            final long current;
+            try {
+                current = Long.parseLong(headers.value(index));
+            } catch (final NumberFormatException e) {
+                throw new ProtocolException("Invalid HTTP/2 Content-Length", e);
+            }
+            if (current < Normal.LONG_ZERO || (length >= Normal.LONG_ZERO && length != current)) {
+                throw new ProtocolException("Conflicting HTTP/2 Content-Length");
+            }
+            length = current;
+        }
+        return length;
     }
 
     /**
@@ -158,6 +246,35 @@ public class Http2Codec implements HttpCodec {
             case "connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade" -> true;
             default -> false;
         };
+    }
+
+    /**
+     * Returns the original already-lowercase field name, allocating only for mixed-case input.
+     *
+     * @param name HTTP field name to normalize
+     * @return lower-case field name
+     */
+    private static String lowerCase(final String name) {
+        for (int index = Normal._0; index < name.length(); index++) {
+            final char value = name.charAt(index);
+            if (value >= 'A' && value <= 'Z') {
+                return StringKit.toLowerCase(name);
+            }
+        }
+        return name;
+    }
+
+    /**
+     * Parses response media.
+     *
+     * @param headers response headers containing an optional Content-Type field
+     * @return parsed response media type or application/octet-stream fallback
+     */
+    private static MediaType media(final Headers headers) {
+        final String contentType = headers.get(Http.Header.CONTENT_TYPE);
+        return contentType == null || MediaType.APPLICATION_OCTET_STREAM.equals(contentType)
+                ? MediaType.APPLICATION_OCTET_STREAM_TYPE
+                : MediaType.parse(contentType);
     }
 
     /**
@@ -194,19 +311,87 @@ public class Http2Codec implements HttpCodec {
     }
 
     /**
-     * Returns the original already-lowercase field name, allocating only for mixed-case input.
+     * Parses status code.
      *
-     * @param name HTTP field name to normalize
-     * @return lower-case field name
+     * @param value three-digit {@code :status} pseudo-header value
+     * @return validated HTTP status code
      */
-    private static String lowerCase(final String name) {
-        for (int index = Normal._0; index < name.length(); index++) {
-            final char value = name.charAt(index);
-            if (value >= 'A' && value <= 'Z') {
-                return StringKit.toLowerCase(name);
-            }
+    private static int parseStatus(final String value) {
+        if (value == null || value.length() != Normal._3) {
+            throw new ProtocolException("Invalid HTTP/2 status");
         }
-        return name;
+        try {
+            final int code = Integer.parseInt(value);
+            if (code < Http.Status.CONTINUE || code >= Normal._600) {
+                throw new ProtocolException("Invalid HTTP/2 status");
+            }
+            return code;
+        } catch (final NumberFormatException e) {
+            throw new ProtocolException("Invalid HTTP/2 status", e);
+        }
+    }
+
+    /**
+     * Builds HTTP/2 pseudo headers.
+     *
+     * @param request request whose URL, method, and headers are converted
+     * @return ordered HTTP/2 pseudo and regular header fields
+     */
+    private static List<Http2Header> requestHeaders(final HttpRequest request) {
+        final UnoUrl url = request.url();
+        final Headers requestHeaders = request.headers();
+        final ArrayList<Http2Header> headers = new ArrayList<>(Normal._4 + requestHeaders.size());
+        headers.add(
+                request.method() == Http.Method.GET ? GET_METHOD
+                        : Http2Header.of(Http.Header.PSEUDO_METHOD, request.method().value()));
+        final TargetHeaders target = targetHeaders(url);
+        headers.add(target.scheme());
+        headers.add(target.authority());
+        headers.add(target.path());
+        final String nominated = requestHeaders.get(Http.Header.CONNECTION);
+        for (int index = Normal._0; index < requestHeaders.size(); index++) {
+            final String name = lowerCase(requestHeaders.name(index));
+            final String value = requestHeaders.value(index);
+            if (forbidden(name, nominated) || Builder.HOST.equals(name)) {
+                continue;
+            }
+            if (Http.Header.TE.equalsIgnoreCase(name) && !Http.Header.TE_TRAILERS.equalsIgnoreCase(value.trim())) {
+                throw new ProtocolException("HTTP/2 TE header must be trailers");
+            }
+            headers.add(Http2Header.of(name, value));
+        }
+        return headers;
+    }
+
+    /**
+     * Validates required value.
+     *
+     * @param value reference to validate
+     * @param name  field name included in the validation failure
+     * @param <T>   reference type
+     * @return validated non-null reference
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    }
+
+    /**
+     * Returns reusable pseudo fields derived solely from one immutable URL.
+     *
+     * @param url request target
+     * @return cached scheme, authority and path fields
+     */
+    private static TargetHeaders targetHeaders(final UnoUrl url) {
+        final TargetHeaders cached = lastTargetHeaders;
+        if (cached != null && cached.url() == url) {
+            return cached;
+        }
+        final TargetHeaders created = new TargetHeaders(url,
+                Http2Header.of(Http.Header.PSEUDO_SCHEME, url.address().scheme()),
+                Http2Header.of(Http.Header.PSEUDO_AUTHORITY, url.authority()),
+                Http2Header.of(Http.Header.PSEUDO_PATH, url.requestTarget()));
+        lastTargetHeaders = created;
+        return created;
     }
 
     /**
@@ -246,191 +431,6 @@ public class Http2Codec implements HttpCodec {
             }
         }
         return trailers;
-    }
-
-    /**
-     * Parses consistent non-negative Content-Length values, or -1 when absent.
-     *
-     * @param headers HTTP/2 headers containing zero or more Content-Length fields
-     * @return normalized content length, or {@code -1} when absent
-     */
-    private static long contentLength(final Headers headers) {
-        long length = Normal.__1;
-        for (int index = Normal._0; index < headers.size(); index++) {
-            if (!Http.Header.CONTENT_LENGTH.equalsIgnoreCase(headers.name(index))) {
-                continue;
-            }
-            final long current;
-            try {
-                current = Long.parseLong(headers.value(index));
-            } catch (final NumberFormatException e) {
-                throw new ProtocolException("Invalid HTTP/2 Content-Length", e);
-            }
-            if (current < Normal.LONG_ZERO || (length >= Normal.LONG_ZERO && length != current)) {
-                throw new ProtocolException("Conflicting HTTP/2 Content-Length");
-            }
-            length = current;
-        }
-        return length;
-    }
-
-    /**
-     * Parses status code.
-     *
-     * @param value three-digit {@code :status} pseudo-header value
-     * @return validated HTTP status code
-     */
-    private static int parseStatus(final String value) {
-        if (value == null || value.length() != Normal._3) {
-            throw new ProtocolException("Invalid HTTP/2 status");
-        }
-        try {
-            final int code = Integer.parseInt(value);
-            if (code < Http.Status.CONTINUE || code >= Normal._600) {
-                throw new ProtocolException("Invalid HTTP/2 status");
-            }
-            return code;
-        } catch (final NumberFormatException e) {
-            throw new ProtocolException("Invalid HTTP/2 status", e);
-        }
-    }
-
-    /**
-     * Parses response media.
-     *
-     * @param headers response headers containing an optional Content-Type field
-     * @return parsed response media type or application/octet-stream fallback
-     */
-    private static MediaType media(final Headers headers) {
-        final String contentType = headers.get(Http.Header.CONTENT_TYPE);
-        return contentType == null || MediaType.APPLICATION_OCTET_STREAM.equals(contentType)
-                ? MediaType.APPLICATION_OCTET_STREAM_TYPE
-                : MediaType.parse(contentType);
-    }
-
-    /**
-     * Validates required value.
-     *
-     * @param value reference to validate
-     * @param name  field name included in the validation failure
-     * @param <T>   reference type
-     * @return validated non-null reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
-     * Creates a stream and writes request headers.
-     *
-     * @param request immutable request whose pseudo and regular headers are written
-     * @return newly registered HTTP/2 stream for the request
-     */
-    public Http2Stream newStream(final HttpRequest request) {
-        final HttpRequest current = require(request, "HTTP request");
-        final List<Http2Header> headers = requestHeaders(current);
-        final Http2Stream stream = connection
-                .openStream(Headers.empty(), headers, current.body().length() == Normal._0);
-        synchronized (this) {
-            if (active != null) {
-                stream.close();
-                throw new StatefulException("HTTP/2 codec already has an active stream");
-            }
-            active = stream;
-        }
-        activeRequest = current;
-        try {
-            return stream;
-        } catch (final RuntimeException e) {
-            if (active == stream) {
-                active = null;
-            }
-            activeRequest = null;
-            stream.close();
-            throw e;
-        }
-    }
-
-    /**
-     * Writes request headers and data frames.
-     *
-     * @param request request whose headers and body are written to a new stream
-     */
-    @Override
-    public void writeRequest(final HttpRequest request) {
-        final HttpRequest current = require(request, "HTTP request");
-        state = CodecState.BUSY;
-        try {
-            final Http2Stream stream = newStream(current);
-            if (current.body().length() != Normal._0) {
-                writeBody(stream, current);
-            }
-        } finally {
-            if (state == CodecState.BUSY) {
-                state = CodecState.IDLE;
-            }
-        }
-    }
-
-    /**
-     * Reads response headers and data frames for a request stream.
-     *
-     * @param request same request instance previously passed to {@link #writeRequest(HttpRequest)}
-     * @return response
-     */
-    @Override
-    public HttpResponse readResponse(final HttpRequest request) {
-        final HttpRequest current = require(request, "HTTP request");
-        final Http2Stream stream = active;
-        if (stream == null || activeRequest != current) {
-            throw new StatefulException("HTTP/2 stream is missing for request");
-        }
-        state = CodecState.BUSY;
-        try {
-            stream.readTimeout(current.timeout().read());
-            final Headers headers = validateResponseHeaders(
-                    stream.awaitResponseHeaders(current.timeout().read()),
-                    stream.responseStatus());
-            final String status = stream.responseStatus();
-            final int code = parseStatus(status);
-            final Payload payload = new LengthCheckedPayload(stream.payload(), contentLength(headers));
-            return HttpResponse.builder().request(current).code(code).message(Normal.EMPTY).headers(headers)
-                    .body(PayloadBody.of(payload, media(headers))).protocol(Protocol.HTTP_2)
-                    .trailers(() -> validateTrailers(stream.trailers())).build();
-        } finally {
-            state = CodecState.IDLE;
-        }
-    }
-
-    /**
-     * Cancels this codec.
-     */
-    @Override
-    public void cancel() {
-        final CodecState previous;
-        synchronized (this) {
-            previous = state;
-            state = CodecState.CANCELLED;
-        }
-        if (previous == CodecState.CANCELLED) {
-            return;
-        }
-        final Http2Stream stream = active;
-        active = null;
-        activeRequest = null;
-        if (stream != null) {
-            stream.close();
-        }
-    }
-
-    /**
-     * Returns whether the connection can be reused.
-     *
-     * @return true when reusable
-     */
-    @Override
-    public boolean reusable() {
-        return state == CodecState.IDLE;
     }
 
     /**
@@ -481,6 +481,17 @@ public class Http2Codec implements HttpCodec {
     }
 
     /**
+     * Immutable pseudo fields owned by one cached URL identity.
+     *
+     * @param url       URL identity represented by the cached fields
+     * @param scheme    cached {@code :scheme} field
+     * @param authority cached {@code :authority} field
+     * @param path      cached {@code :path} field
+     */
+    private record TargetHeaders(UnoUrl url, Http2Header scheme, Http2Header authority, Http2Header path) {
+    }
+
+    /**
      * Per-call codec activity independent from the HTTP/2 connection lifecycle.
      */
     private enum CodecState {
@@ -500,17 +511,6 @@ public class Http2Codec implements HttpCodec {
          */
         CANCELLED
 
-    }
-
-    /**
-     * Immutable pseudo fields owned by one cached URL identity.
-     *
-     * @param url       URL identity represented by the cached fields
-     * @param scheme    cached {@code :scheme} field
-     * @param authority cached {@code :authority} field
-     * @param path      cached {@code :path} field
-     */
-    private record TargetHeaders(UnoUrl url, Http2Header scheme, Http2Header authority, Http2Header path) {
     }
 
     /**
@@ -550,16 +550,6 @@ public class Http2Codec implements HttpCodec {
         }
 
         /**
-         * Creates the one-shot source that performs cumulative length checks.
-         *
-         * @return length-checking response source
-         */
-        @Override
-        public Source source() {
-            return new LengthCheckedSource(delegate.source(), expected);
-        }
-
-        /**
          * Reports that the connection-backed payload cannot be replayed.
          *
          * @return always {@code false}
@@ -567,6 +557,16 @@ public class Http2Codec implements HttpCodec {
         @Override
         public boolean repeatable() {
             return false;
+        }
+
+        /**
+         * Creates the one-shot source that performs cumulative length checks.
+         *
+         * @return length-checking response source
+         */
+        @Override
+        public Source source() {
+            return new LengthCheckedSource(delegate.source(), expected);
         }
 
     }
@@ -603,6 +603,16 @@ public class Http2Codec implements HttpCodec {
         }
 
         /**
+         * Closes the underlying stream source.
+         *
+         * @throws IOException if the delegate close fails
+         */
+        @Override
+        public void close() throws IOException {
+            delegate.close();
+        }
+
+        /**
          * Reads bytes and validates that the cumulative total never exceeds, and at EOF equals, Content-Length.
          *
          * @param target    destination buffer
@@ -634,16 +644,6 @@ public class Http2Codec implements HttpCodec {
         @Override
         public Timeout timeout() {
             return delegate.timeout();
-        }
-
-        /**
-         * Closes the underlying stream source.
-         *
-         * @throws IOException if the delegate close fails
-         */
-        @Override
-        public void close() throws IOException {
-            delegate.close();
         }
 
     }

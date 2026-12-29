@@ -52,20 +52,9 @@ public abstract class AbstractCpuStats implements CpuStats {
     }
 
     @Override
-    public final synchronized boolean isClosed() {
-        return closed;
-    }
-
-    @Override
-    public final synchronized long[] getSystemCpuLoadTicks() {
+    public final synchronized long getContextSwitches() {
         checkOpen();
-        return querySystemCpuLoadTicks();
-    }
-
-    @Override
-    public final synchronized long[][] getProcessorCpuLoadTicks() {
-        checkOpen();
-        return queryProcessorCpuLoadTicks();
+        return queryContextSwitches();
     }
 
     @Override
@@ -75,46 +64,27 @@ public abstract class AbstractCpuStats implements CpuStats {
     }
 
     @Override
-    public final synchronized long getContextSwitches() {
-        checkOpen();
-        return queryContextSwitches();
-    }
-
-    @Override
     public final synchronized long getInterrupts() {
         checkOpen();
         return queryInterrupts();
     }
 
-    /**
-     * Rejects reads after the session has been closed.
-     */
-    private void checkOpen() {
-        if (closed) {
-            throw new IllegalStateException("CpuStats session is closed; open a new one with createStatsSession()");
-        }
+    @Override
+    public final synchronized long[][] getProcessorCpuLoadTicks() {
+        checkOpen();
+        return queryProcessorCpuLoadTicks();
     }
 
-    /**
-     * Reads the system-wide CPU load ticks.
-     *
-     * @return the ticks
-     */
-    protected abstract long[] querySystemCpuLoadTicks();
+    @Override
+    public final synchronized long[] getSystemCpuLoadTicks() {
+        checkOpen();
+        return querySystemCpuLoadTicks();
+    }
 
-    /**
-     * Reads each logical processor's CPU load ticks.
-     *
-     * @return the ticks
-     */
-    protected abstract long[][] queryProcessorCpuLoadTicks();
-
-    /**
-     * Reads each logical processor's current frequency.
-     *
-     * @return the frequencies
-     */
-    protected abstract long[] queryCurrentFreq();
+    @Override
+    public final synchronized boolean isClosed() {
+        return closed;
+    }
 
     /**
      * Reads the number of context switches.
@@ -124,6 +94,13 @@ public abstract class AbstractCpuStats implements CpuStats {
     protected abstract long queryContextSwitches();
 
     /**
+     * Reads each logical processor's current frequency.
+     *
+     * @return the frequencies
+     */
+    protected abstract long[] queryCurrentFreq();
+
+    /**
      * Reads the number of interrupts.
      *
      * @return the count
@@ -131,10 +108,33 @@ public abstract class AbstractCpuStats implements CpuStats {
     protected abstract long queryInterrupts();
 
     /**
+     * Reads each logical processor's CPU load ticks.
+     *
+     * @return the ticks
+     */
+    protected abstract long[][] queryProcessorCpuLoadTicks();
+
+    /**
+     * Reads the system-wide CPU load ticks.
+     *
+     * @return the ticks
+     */
+    protected abstract long[] querySystemCpuLoadTicks();
+
+    /**
      * Releases the session's resources. Called once, by the first {@link #close()}; does nothing unless overridden.
      */
     protected void release() {
         // Nothing to release
+    }
+
+    /**
+     * Rejects reads after the session has been closed.
+     */
+    private void checkOpen() {
+        if (closed) {
+            throw new IllegalStateException("CpuStats session is closed; open a new one with createStatsSession()");
+        }
     }
 
 }

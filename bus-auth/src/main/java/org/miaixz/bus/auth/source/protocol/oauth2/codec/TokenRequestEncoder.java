@@ -48,6 +48,31 @@ public class TokenRequestEncoder implements Encoder<TokenRequest, List<NameValue
     }
 
     /**
+     * Encodes one concrete grant followed by its scalar extension parameters.
+     *
+     * @param data validated standard token request
+     * @return immutable ordered form parameter list
+     * @throws IllegalArgumentException if data are {@code null}
+     * @throws ValidateException        if an extension is registered or is not a JSON scalar
+     */
+    @Override
+    public List<NameValue> encode(final TokenRequest data) {
+        Assert.notNull(data, "OAuth 2.x token request must not be null");
+        final List<NameValue> parameters = new ArrayList<>();
+        parameters.add(new NameValue(OAuth2.Parameters.GRANT_TYPE, data.grant().type().value()));
+        switch (data.grant()) {
+            case AuthorizationCodeGrant grant -> authorizationCode(parameters, grant);
+            case RefreshTokenGrant grant -> refreshToken(parameters, grant);
+            case ClientCredentialsGrant grant -> clientCredentials(parameters, grant);
+            case TokenExchangeGrant grant -> exchange(parameters, grant);
+            case DeviceCodeGrant grant -> deviceCode(parameters, grant);
+            default -> throw new IllegalStateException("Unsupported protocol model implementation");
+        }
+        data.extensions().values().forEach((name, value) -> extension(parameters, name, value));
+        return List.copyOf(parameters);
+    }
+
+    /**
      * Adds standard authorization-code grant fields.
      *
      * @param parameters destination parameter list
@@ -61,17 +86,6 @@ public class TokenRequestEncoder implements Encoder<TokenRequest, List<NameValue
     }
 
     /**
-     * Adds standard refresh-token grant fields.
-     *
-     * @param parameters destination parameter list
-     * @param grant      refresh-token grant
-     */
-    private static void refreshToken(final List<NameValue> parameters, final RefreshTokenGrant grant) {
-        parameters.add(new NameValue(OAuth2.Parameters.REFRESH_TOKEN, grant.refreshToken()));
-        grant.scope().ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.SCOPE, value.format())));
-    }
-
-    /**
      * Adds standard client-credentials grant fields.
      *
      * @param parameters destination parameter list
@@ -79,6 +93,17 @@ public class TokenRequestEncoder implements Encoder<TokenRequest, List<NameValue
      */
     private static void clientCredentials(final List<NameValue> parameters, final ClientCredentialsGrant grant) {
         grant.scope().ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.SCOPE, value.format())));
+    }
+
+    /**
+     * Adds RFC 8628 device-code grant fields.
+     *
+     * @param parameters destination parameter list
+     * @param grant      device-code grant
+     */
+    private static void deviceCode(final List<NameValue> parameters, final DeviceCodeGrant grant) {
+        parameters.add(new NameValue(OAuth2.Parameters.DEVICE_CODE, grant.deviceCode()));
+        grant.clientId().ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.CLIENT_ID, value)));
     }
 
     /**
@@ -98,17 +123,6 @@ public class TokenRequestEncoder implements Encoder<TokenRequest, List<NameValue
         grant.actorTokenType()
                 .ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.ACTOR_TOKEN_TYPE, value)));
         grant.scope().ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.SCOPE, value.format())));
-    }
-
-    /**
-     * Adds RFC 8628 device-code grant fields.
-     *
-     * @param parameters destination parameter list
-     * @param grant      device-code grant
-     */
-    private static void deviceCode(final List<NameValue> parameters, final DeviceCodeGrant grant) {
-        parameters.add(new NameValue(OAuth2.Parameters.DEVICE_CODE, grant.deviceCode()));
-        grant.clientId().ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.CLIENT_ID, value)));
     }
 
     /**
@@ -135,28 +149,14 @@ public class TokenRequestEncoder implements Encoder<TokenRequest, List<NameValue
     }
 
     /**
-     * Encodes one concrete grant followed by its scalar extension parameters.
+     * Adds standard refresh-token grant fields.
      *
-     * @param data validated standard token request
-     * @return immutable ordered form parameter list
-     * @throws IllegalArgumentException if data are {@code null}
-     * @throws ValidateException        if an extension is registered or is not a JSON scalar
+     * @param parameters destination parameter list
+     * @param grant      refresh-token grant
      */
-    @Override
-    public List<NameValue> encode(final TokenRequest data) {
-        Assert.notNull(data, "OAuth 2.x token request must not be null");
-        final List<NameValue> parameters = new ArrayList<>();
-        parameters.add(new NameValue(OAuth2.Parameters.GRANT_TYPE, data.grant().type().value()));
-        switch (data.grant()) {
-            case AuthorizationCodeGrant grant -> authorizationCode(parameters, grant);
-            case RefreshTokenGrant grant -> refreshToken(parameters, grant);
-            case ClientCredentialsGrant grant -> clientCredentials(parameters, grant);
-            case TokenExchangeGrant grant -> exchange(parameters, grant);
-            case DeviceCodeGrant grant -> deviceCode(parameters, grant);
-            default -> throw new IllegalStateException("Unsupported protocol model implementation");
-        }
-        data.extensions().values().forEach((name, value) -> extension(parameters, name, value));
-        return List.copyOf(parameters);
+    private static void refreshToken(final List<NameValue> parameters, final RefreshTokenGrant grant) {
+        parameters.add(new NameValue(OAuth2.Parameters.REFRESH_TOKEN, grant.refreshToken()));
+        grant.scope().ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.SCOPE, value.format())));
     }
 
 }

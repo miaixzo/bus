@@ -88,6 +88,16 @@ public class LoggingEnvironmentPostProcessor implements EnvironmentContributor {
     }
 
     /**
+     * Applies the namespace bridge after application configuration selection.
+     *
+     * @return environment post-processor order
+     */
+    @Override
+    public int getOrder() {
+        return LOGGING_ORDER;
+    }
+
+    /**
      * Maps {@code bus.logging.*} properties to {@code logging.*} properties.
      *
      * @param environment configurable application environment
@@ -115,14 +125,24 @@ public class LoggingEnvironmentPostProcessor implements EnvironmentContributor {
     }
 
     /**
-     * Returns whether the supplied property belongs to the Bus logging namespace.
+     * Adds one bridged logging property while preserving the highest-priority Bus source value.
      *
-     * @param name property name
-     * @return {@code true} when the property is a descendant of {@code bus.logging}
+     * @param source  property source
+     * @param name    source property name
+     * @param bridges mutable bridge property map
      */
-    private boolean isBusLoggingProperty(ConfigurationPropertyName name) {
-        return name != null && name.getNumberOfElements() > SOURCE_NAMESPACE_ELEMENTS
-                && SOURCE_NAMESPACE.isAncestorOf(name) && !PATTERN_DEFAULTS.equals(name);
+    private void addBridgeProperty(
+            ConfigurationPropertySource source,
+            ConfigurationPropertyName name,
+            Map<String, Object> bridges) {
+        String targetName = getTargetName(name);
+        if (bridges.containsKey(targetName)) {
+            return;
+        }
+        ConfigurationProperty property = source.getConfigurationProperty(name);
+        if (property != null && property.getValue() != null) {
+            bridges.put(targetName, property.getValue());
+        }
     }
 
     /**
@@ -148,27 +168,6 @@ public class LoggingEnvironmentPostProcessor implements EnvironmentContributor {
     }
 
     /**
-     * Adds one bridged logging property while preserving the highest-priority Bus source value.
-     *
-     * @param source  property source
-     * @param name    source property name
-     * @param bridges mutable bridge property map
-     */
-    private void addBridgeProperty(
-            ConfigurationPropertySource source,
-            ConfigurationPropertyName name,
-            Map<String, Object> bridges) {
-        String targetName = getTargetName(name);
-        if (bridges.containsKey(targetName)) {
-            return;
-        }
-        ConfigurationProperty property = source.getConfigurationProperty(name);
-        if (property != null && property.getValue() != null) {
-            bridges.put(targetName, property.getValue());
-        }
-    }
-
-    /**
      * Builds the matching Spring Boot logging property name.
      *
      * @param name source Bus logging property name
@@ -186,13 +185,14 @@ public class LoggingEnvironmentPostProcessor implements EnvironmentContributor {
     }
 
     /**
-     * Applies the namespace bridge after application configuration selection.
+     * Returns whether the supplied property belongs to the Bus logging namespace.
      *
-     * @return environment post-processor order
+     * @param name property name
+     * @return {@code true} when the property is a descendant of {@code bus.logging}
      */
-    @Override
-    public int getOrder() {
-        return LOGGING_ORDER;
+    private boolean isBusLoggingProperty(ConfigurationPropertyName name) {
+        return name != null && name.getNumberOfElements() > SOURCE_NAMESPACE_ELEMENTS
+                && SOURCE_NAMESPACE.isAncestorOf(name) && !PATTERN_DEFAULTS.equals(name);
     }
 
 }

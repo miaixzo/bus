@@ -66,6 +66,15 @@ final class OptionsBindings {
     }
 
     /**
+     * Returns all exact platform-variant keys.
+     *
+     * @return immutable exact binding keys
+     */
+    Set<Key> keys() {
+        return values.keySet();
+    }
+
+    /**
      * Resolves one exact platform-variant Options factory binding.
      *
      * @param vendor  exact platform identifier
@@ -86,15 +95,6 @@ final class OptionsBindings {
                 variant.value(),
                 binding.manifest().getClass().getName());
         return binding;
-    }
-
-    /**
-     * Returns all exact platform-variant keys.
-     *
-     * @return immutable exact binding keys
-     */
-    Set<Key> keys() {
-        return values.keySet();
     }
 
     /**

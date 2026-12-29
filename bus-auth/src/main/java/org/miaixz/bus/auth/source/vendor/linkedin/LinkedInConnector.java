@@ -41,16 +41,6 @@ public class LinkedInConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable LinkedIn platform key.
-     *
-     * @return stable LinkedIn platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return LinkedInManifest.ID;
-    }
-
-    /**
      * Binds the LinkedIn manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -65,6 +55,16 @@ public class LinkedInConnector implements VendorConnector {
                                 LinkedInManifest.class,
                                 LinkedInSourceAdapter::new,
                                 LinkedInManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable LinkedIn platform key.
+     *
+     * @return stable LinkedIn platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return LinkedInManifest.ID;
     }
 
 }

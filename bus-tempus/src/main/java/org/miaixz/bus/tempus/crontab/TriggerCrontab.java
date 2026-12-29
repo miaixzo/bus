@@ -98,6 +98,26 @@ public class TriggerCrontab extends Repertoire {
     }
 
     /**
+     * Executes all tasks scheduled to run at or before the given timestamp.
+     * <p>
+     * This implementation uses a priority queue to efficiently retrieve tasks in order of their trigger times.
+     * </p>
+     *
+     * @param scheduler the scheduler that will execute the tasks.
+     * @param millis    the current timestamp in milliseconds.
+     */
+    @Override
+    public void execute(final Scheduler scheduler, final long millis) {
+        final Lock readLock = lock.readLock();
+        readLock.lock();
+        try {
+            executeTaskBeforeInternal(scheduler, millis);
+        } finally {
+            readLock.unlock();
+        }
+    }
+
+    /**
      * Removes a task from the schedule and the trigger queue.
      *
      * @param id the unique identifier for the task to remove.
@@ -158,26 +178,6 @@ public class TriggerCrontab extends Repertoire {
                 nextTrigger,
                 this.triggerQueue.size());
         return updated;
-    }
-
-    /**
-     * Executes all tasks scheduled to run at or before the given timestamp.
-     * <p>
-     * This implementation uses a priority queue to efficiently retrieve tasks in order of their trigger times.
-     * </p>
-     *
-     * @param scheduler the scheduler that will execute the tasks.
-     * @param millis    the current timestamp in milliseconds.
-     */
-    @Override
-    public void execute(final Scheduler scheduler, final long millis) {
-        final Lock readLock = lock.readLock();
-        readLock.lock();
-        try {
-            executeTaskBeforeInternal(scheduler, millis);
-        } finally {
-            readLock.unlock();
-        }
     }
 
     /**

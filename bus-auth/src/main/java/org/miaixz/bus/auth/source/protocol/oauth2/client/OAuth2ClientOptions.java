@@ -160,6 +160,43 @@ public record OAuth2ClientOptions(Optional<Endpoint> authorizationEndpoint, Opti
     }
 
     /**
+     * Returns this already immutable OAuth 2.x client configuration snapshot.
+     *
+     * @return this immutable options value
+     */
+    @Override
+    public OAuth2ClientOptions snapshot() {
+        return this;
+    }
+
+    /**
+     * Returns a diagnostic summary without client, credential, or redirect URI values.
+     *
+     * @return redacted options text
+     */
+    @Override
+    public String toString() {
+        return "OAuth2ClientOptions[authorizationEndpoint=" + endpoint(authorizationEndpoint) + ", tokenEndpoint="
+                + endpoint(tokenEndpoint) + ", introspectionEndpoint=" + endpoint(introspectionEndpoint)
+                + ", revocationEndpoint=" + endpoint(revocationEndpoint) + ", deviceAuthorizationEndpoint="
+                + endpoint(deviceAuthorizationEndpoint) + ", authorizationServerMetadataEndpoint="
+                + endpoint(authorizationServerMetadataEndpoint) + ", expectedIssuer=" + expectedIssuer
+                + ", clientId=[REDACTED], redirectUris=[REDACTED]" + ", clientAuthenticationMethod="
+                + clientAuthenticationMethod.value() + ", clientCredential=[REDACTED], pkceRequired=" + pkceRequired
+                + ", dpopRequired=" + dpopRequired + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<OAuth2ClientOptions> type() {
+        return OAuth2ClientOptions.class;
+    }
+
+    /**
      * Creates a one-shot Builder for a standards-based OAuth 2.x client.
      *
      * @param clientId public authorization-server-issued client identifier
@@ -167,6 +204,17 @@ public record OAuth2ClientOptions(Optional<Endpoint> authorizationEndpoint, Opti
      */
     public static Builder builder(final String clientId) {
         return new Builder(clientId);
+    }
+
+    /**
+     * Returns a redacted endpoint URL or an empty marker.
+     *
+     * @param value optional endpoint
+     * @return safe endpoint text
+     */
+    private static String endpoint(final Optional<Endpoint> value) {
+        final Endpoint endpoint = value.getOrNull();
+        return endpoint == null ? "empty" : endpoint.url().redact();
     }
 
     /**
@@ -179,62 +227,6 @@ public record OAuth2ClientOptions(Optional<Endpoint> authorizationEndpoint, Opti
     private static Optional<Endpoint> normalize(final Optional<Endpoint> value, final String label) {
         Assert.notNull(value, "OAuth 2.x " + label + " container must not be null");
         return Optional.ofNullable(value.getOrNull());
-    }
-
-    /**
-     * Requires a present protocol endpoint to use fragment-free HTTPS and the exact method.
-     *
-     * @param endpoint optional endpoint value
-     * @param method   required HTTP method
-     * @param label    safe endpoint label
-     */
-    private static void requireEndpoint(final Endpoint endpoint, final Http.Method method, final String label) {
-        if (endpoint == null) {
-            return;
-        }
-        if (endpoint.transport() != Endpoint.Transport.HTTPS || endpoint.method().isEmpty()
-                || endpoint.method().getOrNull() != method) {
-            throw new ValidateException(label + " must use HTTPS " + method.name());
-        }
-        if (endpoint.url().toUri().getRawFragment() != null) {
-            throw new ValidateException(label + " must not contain a fragment");
-        }
-    }
-
-    /**
-     * Ensures the selected client authentication method is declared by a present authenticated endpoint.
-     *
-     * @param endpoint optional endpoint value
-     * @param method   selected client authentication method
-     * @param label    safe endpoint label
-     */
-    private static void requireAuthentication(
-            final Endpoint endpoint,
-            final Endpoint.Authentication method,
-            final String label) {
-        if (endpoint != null && !endpoint.authentication().contains(method)) {
-            throw new ValidateException(label + " does not declare the selected client authentication method");
-        }
-    }
-
-    /**
-     * Validates and copies exact registered redirect URI strings.
-     *
-     * @param values redirect URI set
-     * @return immutable insertion-ordered URI set
-     */
-    private static Set<String> redirectUris(final Set<String> values) {
-        Assert.notNull(values, "OAuth 2.x redirect URI set must not be null");
-        final Set<String> result = new LinkedHashSet<>();
-        for (String value : values) {
-            Assert.notBlank(value, "OAuth 2.x redirect URI must not be blank");
-            final URI uri = uri(value, "OAuth 2.x redirect URI");
-            if (!uri.isAbsolute() || uri.getRawFragment() != null) {
-                throw new ValidateException("OAuth 2.x redirect URI must be absolute and fragment-free");
-            }
-            result.add(value);
-        }
-        return Collections.unmodifiableSet(result);
     }
 
     /**
@@ -261,17 +253,58 @@ public record OAuth2ClientOptions(Optional<Endpoint> authorizationEndpoint, Opti
     }
 
     /**
-     * Parses a URI without introducing a framework-specific URI type.
+     * Validates and copies exact registered redirect URI strings.
      *
-     * @param value URI lexical value
-     * @param label safe value label
-     * @return parsed URI
+     * @param values redirect URI set
+     * @return immutable insertion-ordered URI set
      */
-    private static URI uri(final String value, final String label) {
-        try {
-            return new URI(value);
-        } catch (URISyntaxException exception) {
-            throw new ValidateException(label + " is not a valid URI", exception);
+    private static Set<String> redirectUris(final Set<String> values) {
+        Assert.notNull(values, "OAuth 2.x redirect URI set must not be null");
+        final Set<String> result = new LinkedHashSet<>();
+        for (String value : values) {
+            Assert.notBlank(value, "OAuth 2.x redirect URI must not be blank");
+            final URI uri = uri(value, "OAuth 2.x redirect URI");
+            if (!uri.isAbsolute() || uri.getRawFragment() != null) {
+                throw new ValidateException("OAuth 2.x redirect URI must be absolute and fragment-free");
+            }
+            result.add(value);
+        }
+        return Collections.unmodifiableSet(result);
+    }
+
+    /**
+     * Ensures the selected client authentication method is declared by a present authenticated endpoint.
+     *
+     * @param endpoint optional endpoint value
+     * @param method   selected client authentication method
+     * @param label    safe endpoint label
+     */
+    private static void requireAuthentication(
+            final Endpoint endpoint,
+            final Endpoint.Authentication method,
+            final String label) {
+        if (endpoint != null && !endpoint.authentication().contains(method)) {
+            throw new ValidateException(label + " does not declare the selected client authentication method");
+        }
+    }
+
+    /**
+     * Requires a present protocol endpoint to use fragment-free HTTPS and the exact method.
+     *
+     * @param endpoint optional endpoint value
+     * @param method   required HTTP method
+     * @param label    safe endpoint label
+     */
+    private static void requireEndpoint(final Endpoint endpoint, final Http.Method method, final String label) {
+        if (endpoint == null) {
+            return;
+        }
+        if (endpoint.transport() != Endpoint.Transport.HTTPS || endpoint.method().isEmpty()
+                || endpoint.method().getOrNull() != method) {
+            throw new ValidateException(label + " must use HTTPS " + method.name());
+        }
+        if (endpoint.url().toUri().getRawFragment() != null) {
+            throw new ValidateException(label + " must not contain a fragment");
         }
     }
 
@@ -294,51 +327,18 @@ public record OAuth2ClientOptions(Optional<Endpoint> authorizationEndpoint, Opti
     }
 
     /**
-     * Returns a redacted endpoint URL or an empty marker.
+     * Parses a URI without introducing a framework-specific URI type.
      *
-     * @param value optional endpoint
-     * @return safe endpoint text
+     * @param value URI lexical value
+     * @param label safe value label
+     * @return parsed URI
      */
-    private static String endpoint(final Optional<Endpoint> value) {
-        final Endpoint endpoint = value.getOrNull();
-        return endpoint == null ? "empty" : endpoint.url().redact();
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<OAuth2ClientOptions> type() {
-        return OAuth2ClientOptions.class;
-    }
-
-    /**
-     * Returns this already immutable OAuth 2.x client configuration snapshot.
-     *
-     * @return this immutable options value
-     */
-    @Override
-    public OAuth2ClientOptions snapshot() {
-        return this;
-    }
-
-    /**
-     * Returns a diagnostic summary without client, credential, or redirect URI values.
-     *
-     * @return redacted options text
-     */
-    @Override
-    public String toString() {
-        return "OAuth2ClientOptions[authorizationEndpoint=" + endpoint(authorizationEndpoint) + ", tokenEndpoint="
-                + endpoint(tokenEndpoint) + ", introspectionEndpoint=" + endpoint(introspectionEndpoint)
-                + ", revocationEndpoint=" + endpoint(revocationEndpoint) + ", deviceAuthorizationEndpoint="
-                + endpoint(deviceAuthorizationEndpoint) + ", authorizationServerMetadataEndpoint="
-                + endpoint(authorizationServerMetadataEndpoint) + ", expectedIssuer=" + expectedIssuer
-                + ", clientId=[REDACTED], redirectUris=[REDACTED]" + ", clientAuthenticationMethod="
-                + clientAuthenticationMethod.value() + ", clientCredential=[REDACTED], pkceRequired=" + pkceRequired
-                + ", dpopRequired=" + dpopRequired + Symbol.BRACKET_RIGHT;
+    private static URI uri(final String value, final String label) {
+        try {
+            return new URI(value);
+        } catch (URISyntaxException exception) {
+            throw new ValidateException(label + " is not a valid URI", exception);
+        }
     }
 
     /**
@@ -432,35 +432,26 @@ public record OAuth2ClientOptions(Optional<Endpoint> authorizationEndpoint, Opti
         }
 
         /**
-         * Selects the token endpoint.
+         * Builds and canonically validates one immutable OAuth 2.x client Options value.
          *
-         * @param value immutable token endpoint
-         * @return this builder
+         * @return immutable OAuth 2.x client Options
          */
-        public Builder tokenEndpoint(final Endpoint value) {
-            tokenEndpoint = Optional.of(Assert.notNull(value, "Token endpoint must not be null"));
-            return this;
+        public OAuth2ClientOptions build() {
+            return new OAuth2ClientOptions(authorizationEndpoint, tokenEndpoint, introspectionEndpoint,
+                    revocationEndpoint, deviceAuthorizationEndpoint, metadataEndpoint, expectedIssuer, clientId,
+                    redirectUris, authentication, credential, pkceRequired, dpopRequired);
         }
 
         /**
-         * Selects the token introspection endpoint.
+         * Selects one confidential-client authentication method and external credential reference.
          *
-         * @param value immutable introspection endpoint
+         * @param method    registered endpoint authentication method
+         * @param reference external recoverable credential reference
          * @return this builder
          */
-        public Builder introspectionEndpoint(final Endpoint value) {
-            introspectionEndpoint = Optional.of(Assert.notNull(value, "Introspection endpoint must not be null"));
-            return this;
-        }
-
-        /**
-         * Selects the token revocation endpoint.
-         *
-         * @param value immutable revocation endpoint
-         * @return this builder
-         */
-        public Builder revocationEndpoint(final Endpoint value) {
-            revocationEndpoint = Optional.of(Assert.notNull(value, "Revocation endpoint must not be null"));
+        public Builder clientSecret(final Endpoint.Authentication method, final Credential.Reference reference) {
+            authentication = Assert.notNull(method, "Client authentication method must not be null");
+            credential = Optional.of(Assert.notNull(reference, "Client credential reference must not be null"));
             return this;
         }
 
@@ -477,13 +468,13 @@ public record OAuth2ClientOptions(Optional<Endpoint> authorizationEndpoint, Opti
         }
 
         /**
-         * Selects the authorization-server metadata endpoint.
+         * Selects whether protected requests must use DPoP.
          *
-         * @param value immutable metadata endpoint
+         * @param value required-state selection
          * @return this builder
          */
-        public Builder metadataEndpoint(final Endpoint value) {
-            metadataEndpoint = Optional.of(Assert.notNull(value, "Metadata endpoint must not be null"));
+        public Builder dpopRequired(final boolean value) {
+            dpopRequired = value;
             return this;
         }
 
@@ -495,6 +486,50 @@ public record OAuth2ClientOptions(Optional<Endpoint> authorizationEndpoint, Opti
          */
         public Builder expectedIssuer(final String value) {
             expectedIssuer = Optional.of(Assert.notBlank(value, "Expected issuer must not be blank"));
+            return this;
+        }
+
+        /**
+         * Selects the token introspection endpoint.
+         *
+         * @param value immutable introspection endpoint
+         * @return this builder
+         */
+        public Builder introspectionEndpoint(final Endpoint value) {
+            introspectionEndpoint = Optional.of(Assert.notNull(value, "Introspection endpoint must not be null"));
+            return this;
+        }
+
+        /**
+         * Selects the authorization-server metadata endpoint.
+         *
+         * @param value immutable metadata endpoint
+         * @return this builder
+         */
+        public Builder metadataEndpoint(final Endpoint value) {
+            metadataEndpoint = Optional.of(Assert.notNull(value, "Metadata endpoint must not be null"));
+            return this;
+        }
+
+        /**
+         * Selects whether authorization requests must use PKCE.
+         *
+         * @param value required-state selection
+         * @return this builder
+         */
+        public Builder pkceRequired(final boolean value) {
+            pkceRequired = value;
+            return this;
+        }
+
+        /**
+         * Selects a public client without a recoverable client credential.
+         *
+         * @return this builder
+         */
+        public Builder publicClient() {
+            authentication = Endpoint.Authentication.NONE;
+            credential = Optional.empty();
             return this;
         }
 
@@ -522,60 +557,25 @@ public record OAuth2ClientOptions(Optional<Endpoint> authorizationEndpoint, Opti
         }
 
         /**
-         * Selects a public client without a recoverable client credential.
+         * Selects the token revocation endpoint.
          *
+         * @param value immutable revocation endpoint
          * @return this builder
          */
-        public Builder publicClient() {
-            authentication = Endpoint.Authentication.NONE;
-            credential = Optional.empty();
+        public Builder revocationEndpoint(final Endpoint value) {
+            revocationEndpoint = Optional.of(Assert.notNull(value, "Revocation endpoint must not be null"));
             return this;
         }
 
         /**
-         * Selects one confidential-client authentication method and external credential reference.
+         * Selects the token endpoint.
          *
-         * @param method    registered endpoint authentication method
-         * @param reference external recoverable credential reference
+         * @param value immutable token endpoint
          * @return this builder
          */
-        public Builder clientSecret(final Endpoint.Authentication method, final Credential.Reference reference) {
-            authentication = Assert.notNull(method, "Client authentication method must not be null");
-            credential = Optional.of(Assert.notNull(reference, "Client credential reference must not be null"));
+        public Builder tokenEndpoint(final Endpoint value) {
+            tokenEndpoint = Optional.of(Assert.notNull(value, "Token endpoint must not be null"));
             return this;
-        }
-
-        /**
-         * Selects whether authorization requests must use PKCE.
-         *
-         * @param value required-state selection
-         * @return this builder
-         */
-        public Builder pkceRequired(final boolean value) {
-            pkceRequired = value;
-            return this;
-        }
-
-        /**
-         * Selects whether protected requests must use DPoP.
-         *
-         * @param value required-state selection
-         * @return this builder
-         */
-        public Builder dpopRequired(final boolean value) {
-            dpopRequired = value;
-            return this;
-        }
-
-        /**
-         * Builds and canonically validates one immutable OAuth 2.x client Options value.
-         *
-         * @return immutable OAuth 2.x client Options
-         */
-        public OAuth2ClientOptions build() {
-            return new OAuth2ClientOptions(authorizationEndpoint, tokenEndpoint, introspectionEndpoint,
-                    revocationEndpoint, deviceAuthorizationEndpoint, metadataEndpoint, expectedIssuer, clientId,
-                    redirectUris, authentication, credential, pkceRequired, dpopRequired);
         }
 
     }

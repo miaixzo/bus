@@ -94,16 +94,6 @@ public class AvgPartition<T> extends Partition<T> {
     }
 
     /**
-     * Returns the number of partitions.
-     *
-     * @return The number of partitions.
-     */
-    @Override
-    public int size() {
-        return limit;
-    }
-
-    /**
      * Reports whether this view contains no partitions, independently of whether its partitions contain elements.
      *
      * @return Always false because the requested partition count is positive.
@@ -111,6 +101,16 @@ public class AvgPartition<T> extends Partition<T> {
     @Override
     public boolean isEmpty() {
         return false;
+    }
+
+    /**
+     * Returns the number of partitions.
+     *
+     * @return The number of partitions.
+     */
+    @Override
+    public int size() {
+        return limit;
     }
 
 }

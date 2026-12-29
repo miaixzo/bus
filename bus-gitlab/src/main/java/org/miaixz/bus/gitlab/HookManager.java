@@ -38,11 +38,12 @@ public interface HookManager {
     String getSecretToken();
 
     /**
-     * Set the secret token that received hook events should be validated against.
+     * Parses and verifies an Event instance from the HTTP request and fires it off to the registered listeners.
      *
-     * @param secretToken the secret token to verify against
+     * @param request the HttpServletRequest to read the Event instance from
+     * @throws RelevantException if the parsed event is not supported
      */
-    void setSecretToken(String secretToken);
+    public void handleEvent(HttpServletRequest request) throws RelevantException;
 
     /**
      * Validate the provided secret token against the reference secret token. Returns true if the secret token is valid
@@ -75,11 +76,10 @@ public interface HookManager {
     }
 
     /**
-     * Parses and verifies an Event instance from the HTTP request and fires it off to the registered listeners.
+     * Set the secret token that received hook events should be validated against.
      *
-     * @param request the HttpServletRequest to read the Event instance from
-     * @throws RelevantException if the parsed event is not supported
+     * @param secretToken the secret token to verify against
      */
-    public void handleEvent(HttpServletRequest request) throws RelevantException;
+    void setSecretToken(String secretToken);
 
 }

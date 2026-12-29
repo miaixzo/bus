@@ -99,40 +99,6 @@ public final class FileSystemHostMetrics implements MetricBinder {
     }
 
     /**
-     * Produces a stable non-reversible mountpoint identifier.
-     *
-     * @param mountpoint source mountpoint
-     * @return lowercase SHA-256 digest
-     */
-    private static String hashMountpoint(String mountpoint) {
-        try {
-            byte[] digest = Holder.getMessageDigest("SHA-256").digest(mountpoint.getBytes(Charset.UTF_8));
-            return HexFormat.of().formatHex(digest, 0, 12);
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("SHA-256 is not available", exception);
-        }
-    }
-
-    /**
-     * Creates a descriptor in the Bus instrumentation scope.
-     *
-     * @param name       metric name
-     * @param kind       instrument kind
-     * @param number     numeric representation
-     * @param unit       metric unit
-     * @param attributes ordered attribute schema
-     * @return metric descriptor
-     */
-    private static MetricDescriptor descriptor(
-            String name,
-            InstrumentKind kind,
-            NumberKind number,
-            String unit,
-            List<AttributeDescriptor<?>> attributes) {
-        return MetricDescriptor.of(name, kind, number, unit, Normal.EMPTY, attributes);
-    }
-
-    /**
      * Binds this {@code FileSystemHostMetrics} to the given provider.
      *
      * @param provider the provider
@@ -217,15 +183,6 @@ public final class FileSystemHostMetrics implements MetricBinder {
     }
 
     /**
-     * Builds the attribute schema selected by the mountpoint policy.
-     *
-     * @return ordered filesystem attribute schema
-     */
-    private List<AttributeDescriptor<?>> baseSchema() {
-        return "DROP".equals(mountpointMode) ? List.of(DEVICE, TYPE, MODE) : List.of(DEVICE, MOUNTPOINT, TYPE, MODE);
-    }
-
-    /**
      * Builds filesystem attributes including a capacity state.
      *
      * @param snapshot filesystem snapshot
@@ -262,6 +219,49 @@ public final class FileSystemHostMetrics implements MetricBinder {
                     "HASH".equals(mountpointMode) ? hashMountpoint(snapshot.mountpoint()) : snapshot.mountpoint());
         }
         return builder;
+    }
+
+    /**
+     * Builds the attribute schema selected by the mountpoint policy.
+     *
+     * @return ordered filesystem attribute schema
+     */
+    private List<AttributeDescriptor<?>> baseSchema() {
+        return "DROP".equals(mountpointMode) ? List.of(DEVICE, TYPE, MODE) : List.of(DEVICE, MOUNTPOINT, TYPE, MODE);
+    }
+
+    /**
+     * Creates a descriptor in the Bus instrumentation scope.
+     *
+     * @param name       metric name
+     * @param kind       instrument kind
+     * @param number     numeric representation
+     * @param unit       metric unit
+     * @param attributes ordered attribute schema
+     * @return metric descriptor
+     */
+    private static MetricDescriptor descriptor(
+            String name,
+            InstrumentKind kind,
+            NumberKind number,
+            String unit,
+            List<AttributeDescriptor<?>> attributes) {
+        return MetricDescriptor.of(name, kind, number, unit, Normal.EMPTY, attributes);
+    }
+
+    /**
+     * Produces a stable non-reversible mountpoint identifier.
+     *
+     * @param mountpoint source mountpoint
+     * @return lowercase SHA-256 digest
+     */
+    private static String hashMountpoint(String mountpoint) {
+        try {
+            byte[] digest = Holder.getMessageDigest("SHA-256").digest(mountpoint.getBytes(Charset.UTF_8));
+            return HexFormat.of().formatHex(digest, 0, 12);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is not available", exception);
+        }
     }
 
 }

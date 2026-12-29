@@ -78,6 +78,17 @@ public class ProjectStatistics implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the commit count.
      *
      * @return the result
@@ -85,96 +96,6 @@ public class ProjectStatistics implements Serializable {
 
     public long getCommitCount() {
         return commitCount;
-    }
-
-    /**
-     * Sets the commit count.
-     *
-     * @param commitCount the commit count value
-     */
-
-    public void setCommitCount(long commitCount) {
-        this.commitCount = commitCount;
-    }
-
-    /**
-     * Returns the storage size.
-     *
-     * @return the result
-     */
-
-    public long getStorageSize() {
-        return storageSize;
-    }
-
-    /**
-     * Sets the storage size.
-     *
-     * @param storageSize the storage size value
-     */
-
-    public void setStorageSize(long storageSize) {
-        this.storageSize = storageSize;
-    }
-
-    /**
-     * Returns the repository size.
-     *
-     * @return the result
-     */
-
-    public long getRepositorySize() {
-        return repositorySize;
-    }
-
-    /**
-     * Sets the repository size.
-     *
-     * @param repositorySize the repository size value
-     */
-
-    public void setRepositorySize(long repositorySize) {
-        this.repositorySize = repositorySize;
-    }
-
-    /**
-     * Returns the wiki size.
-     *
-     * @return the result
-     */
-
-    public long getWikiSize() {
-        return wikiSize;
-    }
-
-    /**
-     * Sets the wiki size.
-     *
-     * @param wikiSize the wiki size value
-     */
-
-    public void setWikiSize(long wikiSize) {
-        this.wikiSize = wikiSize;
-    }
-
-    /**
-     * Returns the lfs objects size.
-     *
-     * @return the result
-     */
-
-    public long getLfsObjectsSize() {
-        return lfsObjectsSize;
-    }
-
-    /**
-     * Sets the lfs objects size.
-     *
-     * @param lfsObjectsSize the lfs objects size value
-     */
-
-    public void setLfsObjectsSize(long lfsObjectsSize) {
-        this.lfsObjectsSize = lfsObjectsSize;
     }
 
     /**
@@ -188,13 +109,13 @@ public class ProjectStatistics implements Serializable {
     }
 
     /**
-     * Sets the job artifacts size.
+     * Returns the lfs objects size.
      *
-     * @param jobArtifactsSize the job artifacts size value
+     * @return the result
      */
 
-    public void setJobArtifactsSize(long jobArtifactsSize) {
-        this.jobArtifactsSize = jobArtifactsSize;
+    public long getLfsObjectsSize() {
+        return lfsObjectsSize;
     }
 
     /**
@@ -208,6 +129,66 @@ public class ProjectStatistics implements Serializable {
     }
 
     /**
+     * Returns the repository size.
+     *
+     * @return the result
+     */
+
+    public long getRepositorySize() {
+        return repositorySize;
+    }
+
+    /**
+     * Returns the storage size.
+     *
+     * @return the result
+     */
+
+    public long getStorageSize() {
+        return storageSize;
+    }
+
+    /**
+     * Returns the wiki size.
+     *
+     * @return the result
+     */
+
+    public long getWikiSize() {
+        return wikiSize;
+    }
+
+    /**
+     * Sets the commit count.
+     *
+     * @param commitCount the commit count value
+     */
+
+    public void setCommitCount(long commitCount) {
+        this.commitCount = commitCount;
+    }
+
+    /**
+     * Sets the job artifacts size.
+     *
+     * @param jobArtifactsSize the job artifacts size value
+     */
+
+    public void setJobArtifactsSize(long jobArtifactsSize) {
+        this.jobArtifactsSize = jobArtifactsSize;
+    }
+
+    /**
+     * Sets the lfs objects size.
+     *
+     * @param lfsObjectsSize the lfs objects size value
+     */
+
+    public void setLfsObjectsSize(long lfsObjectsSize) {
+        this.lfsObjectsSize = lfsObjectsSize;
+    }
+
+    /**
      * Sets the packages size.
      *
      * @param packagesSize the packages size value
@@ -218,14 +199,33 @@ public class ProjectStatistics implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the repository size.
      *
-     * @return the result
+     * @param repositorySize the repository size value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setRepositorySize(long repositorySize) {
+        this.repositorySize = repositorySize;
+    }
+
+    /**
+     * Sets the storage size.
+     *
+     * @param storageSize the storage size value
+     */
+
+    public void setStorageSize(long storageSize) {
+        this.storageSize = storageSize;
+    }
+
+    /**
+     * Sets the wiki size.
+     *
+     * @param wikiSize the wiki size value
+     */
+
+    public void setWikiSize(long wikiSize) {
+        this.wikiSize = wikiSize;
     }
 
 }

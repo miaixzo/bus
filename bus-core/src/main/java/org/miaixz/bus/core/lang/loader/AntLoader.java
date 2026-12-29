@@ -78,6 +78,17 @@ public class AntLoader extends PatternLoader implements Loader {
     }
 
     /**
+     * Creates an {@link AntFilter} based on the provided ANT-style path expression.
+     *
+     * @param ant The ANT-style path expression.
+     * @return A new {@link AntFilter} instance.
+     */
+    @Override
+    protected Filter filter(String ant) {
+        return new AntFilter(ant);
+    }
+
+    /**
      * Extracts the base path from an ANT-style path expression.
      *
      * @param ant The ANT-style path expression.
@@ -103,17 +114,6 @@ public class AntLoader extends PatternLoader implements Loader {
     @Override
     protected boolean recursively(String ant) {
         return true;
-    }
-
-    /**
-     * Creates an {@link AntFilter} based on the provided ANT-style path expression.
-     *
-     * @param ant The ANT-style path expression.
-     * @return A new {@link AntFilter} instance.
-     */
-    @Override
-    protected Filter filter(String ant) {
-        return new AntFilter(ant);
     }
 
 }

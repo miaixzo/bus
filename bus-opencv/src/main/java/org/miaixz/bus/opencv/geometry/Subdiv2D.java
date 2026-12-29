@@ -46,37 +46,6 @@ public class Subdiv2D {
     protected final long nativeObj;
 
     /**
-     * Wraps an existing native Subdiv2D handle and registers it for cleanup.
-     *
-     * @param addr native binding handle to retain; the caller must supply a handle of the exact native wrapper type
-     */
-    protected Subdiv2D(long addr) {
-        nativeObj = addr;
-        long nativeObjCopy = nativeObj;
-        org.miaixz.bus.opencv.core.Mat.cleaner.register(this, () -> delete(nativeObjCopy));
-    }
-
-    /**
-     * Returns the opaque native handle associated with this Java wrapper.
-     *
-     * @return the opaque native handle
-     */
-    public long getNativeObjAddr() {
-        return nativeObj;
-    }
-
-    /**
-     * Creates a Java wrapper for an existing native handle. This bridge is intended for binding and subclass
-     * integration; the address must identify the native handle expected by this wrapper.
-     *
-     * @param addr native binding handle to retain; the caller must supply a handle of the exact native wrapper type
-     * @return a new Java wrapper that retains the supplied native binding handle for cleanup
-     */
-    public static Subdiv2D __fromPtr__(long addr) {
-        return new Subdiv2D(addr);
-    }
-
-    /**
      * Point-location result indicating that the subdivision lookup failed.
      */
     public static final int PTLOC_ERROR = -2;
@@ -142,6 +111,17 @@ public class Subdiv2D {
     public static final int PREV_AROUND_RIGHT = 2;
 
     /**
+     * Wraps an existing native Subdiv2D handle and registers it for cleanup.
+     *
+     * @param addr native binding handle to retain; the caller must supply a handle of the exact native wrapper type
+     */
+    protected Subdiv2D(long addr) {
+        nativeObj = addr;
+        long nativeObjCopy = nativeObj;
+        org.miaixz.bus.opencv.core.Mat.cleaner.register(this, () -> delete(nativeObjCopy));
+    }
+
+    /**
      * Creates an empty Subdiv2D value.
      */
     public Subdiv2D() {
@@ -162,6 +142,204 @@ public class Subdiv2D {
         nativeObj = Subdiv2D_1(rect.x, rect.y, rect.width, rect.height);
         long nativeObjCopy = nativeObj;
         org.miaixz.bus.opencv.core.Mat.cleaner.register(this, () -> delete(nativeObjCopy));
+    }
+
+    /**
+     * Creates a Java wrapper for an existing native handle. This bridge is intended for binding and subclass
+     * integration; the address must identify the native handle expected by this wrapper.
+     *
+     * @param addr native binding handle to retain; the caller must supply a handle of the exact native wrapper type
+     * @return a new Java wrapper that retains the supplied native binding handle for cleanup
+     */
+    public static Subdiv2D __fromPtr__(long addr) {
+        return new Subdiv2D(addr);
+    }
+
+    /**
+     * Returns the edge destination.
+     *
+     * @param edge  encoded directed subdivision edge identifier
+     * @param dstpt Output vertex location
+     * @return vertex ID
+     */
+    public int edgeDst(int edge, Point dstpt) {
+        double[] dstpt_out = new double[2];
+        int retVal = edgeDst_0(nativeObj, edge, dstpt_out);
+        if (dstpt != null) {
+            dstpt.x = dstpt_out[0];
+            dstpt.y = dstpt_out[1];
+        }
+        return retVal;
+    }
+
+    /**
+     * Returns the edge destination.
+     *
+     * @param edge encoded directed subdivision edge identifier
+     * @return vertex ID
+     */
+    public int edgeDst(int edge) {
+        return edgeDst_1(nativeObj, edge);
+    }
+
+    /**
+     * Returns the edge origin.
+     *
+     * @param edge  encoded directed subdivision edge identifier
+     * @param orgpt Output vertex location
+     * @return vertex ID
+     */
+    public int edgeOrg(int edge, Point orgpt) {
+        double[] orgpt_out = new double[2];
+        int retVal = edgeOrg_0(nativeObj, edge, orgpt_out);
+        if (orgpt != null) {
+            orgpt.x = orgpt_out[0];
+            orgpt.y = orgpt_out[1];
+        }
+        return retVal;
+    }
+
+    /**
+     * Returns the edge origin.
+     *
+     * @param edge encoded directed subdivision edge identifier
+     * @return vertex ID
+     */
+    public int edgeOrg(int edge) {
+        return edgeOrg_1(nativeObj, edge);
+    }
+
+    /**
+     * Finds the subdivision vertex closest to the given point.
+     *
+     * @param pt        Input point
+     * @param nearestPt Output subdivision vertex point. The function is another function that locates the input point
+     *                  within the subdivision. It finds the subdivision vertex that is the closest to the input point.
+     *                  It is not necessarily one of vertices of the facet containing the input point, though the facet
+     *                  (located using locate() ) is used as a starting point
+     * @return vertex ID
+     * @throws NullPointerException if pt is null
+     */
+    public int findNearest(Point pt, Point nearestPt) {
+        double[] nearestPt_out = new double[2];
+        int retVal = findNearest_0(nativeObj, pt.x, pt.y, nearestPt_out);
+        if (nearestPt != null) {
+            nearestPt.x = nearestPt_out[0];
+            nearestPt.y = nearestPt_out[1];
+        }
+        return retVal;
+    }
+
+    /**
+     * Finds the subdivision vertex closest to the given point.
+     *
+     * @param pt Input point
+     * @return vertex ID
+     * @throws NullPointerException if pt is null
+     */
+    public int findNearest(Point pt) {
+        return findNearest_1(nativeObj, pt.x, pt.y);
+    }
+
+    /**
+     * Returns one of the edges related to the given edge.
+     *
+     * @param edge         encoded directed subdivision edge identifier
+     * @param nextEdgeType Parameter specifying which of the related edges to return. The following values are possible:
+     *                     - NEXT_AROUND_ORG next around the edge origin ( eOnext on the picture below if e is the input
+     *                     edge) - NEXT_AROUND_DST next around the edge vertex ( eDnext ) - PREV_AROUND_ORG previous
+     *                     around the edge origin (reversed eRnext ) - PREV_AROUND_DST previous around the edge
+     *                     destination (reversed eLnext ) - NEXT_AROUND_LEFT next around the left facet ( eLnext ) -
+     *                     NEXT_AROUND_RIGHT next around the right facet ( eRnext ) - PREV_AROUND_LEFT previous around
+     *                     the left facet (reversed eOnext ) - PREV_AROUND_RIGHT previous around the right facet
+     *                     (reversed eDnext )
+     * @return edge ID related to the input edge
+     */
+    public int getEdge(int edge, int nextEdgeType) {
+        return getEdge_0(nativeObj, edge, nextEdgeType);
+    }
+
+    /**
+     * Returns a list of all edges.
+     *
+     * @param edgeList Output vector. The function gives each edge as a 4 numbers vector, where each two are one of the
+     *                 edge vertices. i.e. org_x = v[0], org_y = v[1], dst_x = v[2], dst_y = v[3]
+     */
+    public void getEdgeList(MatOfFloat4 edgeList) {
+        Mat edgeList_mat = edgeList;
+        getEdgeList_0(nativeObj, edgeList_mat.nativeObj);
+    }
+
+    /**
+     * Returns a list of the leading edge ID connected to each triangle.
+     *
+     * @param leadingEdgeList Output vector. The function gives one edge ID for each triangle
+     */
+    public void getLeadingEdgeList(MatOfInt leadingEdgeList) {
+        Mat leadingEdgeList_mat = leadingEdgeList;
+        getLeadingEdgeList_0(nativeObj, leadingEdgeList_mat.nativeObj);
+    }
+
+    /**
+     * Returns the opaque native handle associated with this Java wrapper.
+     *
+     * @return the opaque native handle
+     */
+    public long getNativeObjAddr() {
+        return nativeObj;
+    }
+
+    /**
+     * Returns a list of all triangles.
+     *
+     * @param triangleList Output vector. The function gives each triangle as a 6 numbers vector, where each two are one
+     *                     of the triangle vertices. i.e. p1_x = v[0], p1_y = v[1], p2_x = v[2], p2_y = v[3], p3_x =
+     *                     v[4], p3_y = v[5]
+     */
+    public void getTriangleList(MatOfFloat6 triangleList) {
+        Mat triangleList_mat = triangleList;
+        getTriangleList_0(nativeObj, triangleList_mat.nativeObj);
+    }
+
+    /**
+     * Returns vertex location from vertex ID.
+     *
+     * @param vertex    vertex ID
+     * @param firstEdge Optional. The first edge ID which is connected to the vertex
+     * @return vertex (x,y)
+     */
+    public Point getVertex(int vertex, int[] firstEdge) {
+        double[] firstEdge_out = new double[1];
+        Point retVal = new Point(getVertex_0(nativeObj, vertex, firstEdge_out));
+        if (firstEdge != null)
+            firstEdge[0] = (int) firstEdge_out[0];
+        return retVal;
+    }
+
+    /**
+     * Returns vertex location from vertex ID.
+     *
+     * @param vertex vertex ID
+     * @return vertex (x,y)
+     */
+    public Point getVertex(int vertex) {
+        return new Point(getVertex_1(nativeObj, vertex));
+    }
+
+    /**
+     * Returns a list of all Voronoi facets.
+     *
+     * @param idx          Vector of vertices IDs to consider. For all vertices you can pass empty vector
+     * @param facetList    Output vector of the Voronoi facets
+     * @param facetCenters Output vector of the Voronoi facets center points
+     */
+    public void getVoronoiFacetList(MatOfInt idx, List<MatOfPoint2f> facetList, MatOfPoint2f facetCenters) {
+        Mat idx_mat = idx;
+        Mat facetList_mat = new Mat();
+        Mat facetCenters_mat = facetCenters;
+        getVoronoiFacetList_0(nativeObj, idx_mat.nativeObj, facetList_mat.nativeObj, facetCenters_mat.nativeObj);
+        Converters.Mat_to_vector_vector_Point2f(facetList_mat, facetList);
+        facetList_mat.release();
     }
 
     /**
@@ -226,130 +404,6 @@ public class Subdiv2D {
     }
 
     /**
-     * Finds the subdivision vertex closest to the given point.
-     *
-     * @param pt        Input point
-     * @param nearestPt Output subdivision vertex point. The function is another function that locates the input point
-     *                  within the subdivision. It finds the subdivision vertex that is the closest to the input point.
-     *                  It is not necessarily one of vertices of the facet containing the input point, though the facet
-     *                  (located using locate() ) is used as a starting point
-     * @return vertex ID
-     * @throws NullPointerException if pt is null
-     */
-    public int findNearest(Point pt, Point nearestPt) {
-        double[] nearestPt_out = new double[2];
-        int retVal = findNearest_0(nativeObj, pt.x, pt.y, nearestPt_out);
-        if (nearestPt != null) {
-            nearestPt.x = nearestPt_out[0];
-            nearestPt.y = nearestPt_out[1];
-        }
-        return retVal;
-    }
-
-    /**
-     * Finds the subdivision vertex closest to the given point.
-     *
-     * @param pt Input point
-     * @return vertex ID
-     * @throws NullPointerException if pt is null
-     */
-    public int findNearest(Point pt) {
-        return findNearest_1(nativeObj, pt.x, pt.y);
-    }
-
-    /**
-     * Returns a list of all edges.
-     *
-     * @param edgeList Output vector. The function gives each edge as a 4 numbers vector, where each two are one of the
-     *                 edge vertices. i.e. org_x = v[0], org_y = v[1], dst_x = v[2], dst_y = v[3]
-     */
-    public void getEdgeList(MatOfFloat4 edgeList) {
-        Mat edgeList_mat = edgeList;
-        getEdgeList_0(nativeObj, edgeList_mat.nativeObj);
-    }
-
-    /**
-     * Returns a list of the leading edge ID connected to each triangle.
-     *
-     * @param leadingEdgeList Output vector. The function gives one edge ID for each triangle
-     */
-    public void getLeadingEdgeList(MatOfInt leadingEdgeList) {
-        Mat leadingEdgeList_mat = leadingEdgeList;
-        getLeadingEdgeList_0(nativeObj, leadingEdgeList_mat.nativeObj);
-    }
-
-    /**
-     * Returns a list of all triangles.
-     *
-     * @param triangleList Output vector. The function gives each triangle as a 6 numbers vector, where each two are one
-     *                     of the triangle vertices. i.e. p1_x = v[0], p1_y = v[1], p2_x = v[2], p2_y = v[3], p3_x =
-     *                     v[4], p3_y = v[5]
-     */
-    public void getTriangleList(MatOfFloat6 triangleList) {
-        Mat triangleList_mat = triangleList;
-        getTriangleList_0(nativeObj, triangleList_mat.nativeObj);
-    }
-
-    /**
-     * Returns a list of all Voronoi facets.
-     *
-     * @param idx          Vector of vertices IDs to consider. For all vertices you can pass empty vector
-     * @param facetList    Output vector of the Voronoi facets
-     * @param facetCenters Output vector of the Voronoi facets center points
-     */
-    public void getVoronoiFacetList(MatOfInt idx, List<MatOfPoint2f> facetList, MatOfPoint2f facetCenters) {
-        Mat idx_mat = idx;
-        Mat facetList_mat = new Mat();
-        Mat facetCenters_mat = facetCenters;
-        getVoronoiFacetList_0(nativeObj, idx_mat.nativeObj, facetList_mat.nativeObj, facetCenters_mat.nativeObj);
-        Converters.Mat_to_vector_vector_Point2f(facetList_mat, facetList);
-        facetList_mat.release();
-    }
-
-    /**
-     * Returns vertex location from vertex ID.
-     *
-     * @param vertex    vertex ID
-     * @param firstEdge Optional. The first edge ID which is connected to the vertex
-     * @return vertex (x,y)
-     */
-    public Point getVertex(int vertex, int[] firstEdge) {
-        double[] firstEdge_out = new double[1];
-        Point retVal = new Point(getVertex_0(nativeObj, vertex, firstEdge_out));
-        if (firstEdge != null)
-            firstEdge[0] = (int) firstEdge_out[0];
-        return retVal;
-    }
-
-    /**
-     * Returns vertex location from vertex ID.
-     *
-     * @param vertex vertex ID
-     * @return vertex (x,y)
-     */
-    public Point getVertex(int vertex) {
-        return new Point(getVertex_1(nativeObj, vertex));
-    }
-
-    /**
-     * Returns one of the edges related to the given edge.
-     *
-     * @param edge         encoded directed subdivision edge identifier
-     * @param nextEdgeType Parameter specifying which of the related edges to return. The following values are possible:
-     *                     - NEXT_AROUND_ORG next around the edge origin ( eOnext on the picture below if e is the input
-     *                     edge) - NEXT_AROUND_DST next around the edge vertex ( eDnext ) - PREV_AROUND_ORG previous
-     *                     around the edge origin (reversed eRnext ) - PREV_AROUND_DST previous around the edge
-     *                     destination (reversed eLnext ) - NEXT_AROUND_LEFT next around the left facet ( eLnext ) -
-     *                     NEXT_AROUND_RIGHT next around the right facet ( eRnext ) - PREV_AROUND_LEFT previous around
-     *                     the left facet (reversed eOnext ) - PREV_AROUND_RIGHT previous around the right facet
-     *                     (reversed eDnext )
-     * @return edge ID related to the input edge
-     */
-    public int getEdge(int edge, int nextEdgeType) {
-        return getEdge_0(nativeObj, edge, nextEdgeType);
-    }
-
-    /**
      * Returns next edge around the edge origin.
      *
      * @param edge encoded directed subdivision edge identifier
@@ -385,88 +439,154 @@ public class Subdiv2D {
     }
 
     /**
-     * Returns the edge origin.
+     * Deletes the native binding handle after the owning Java wrapper becomes unreachable.
      *
-     * @param edge  encoded directed subdivision edge identifier
-     * @param orgpt Output vertex location
+     * @param nativeObj native binding handle of this {@code Subdiv2D} instance
+     */
+    private static native void delete(long nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#edgeDst(int,Point)}.
+     *
+     * @param nativeObj native binding handle of this {@code Subdiv2D} instance
+     * @param edge      encoded directed subdivision edge identifier
+     * @param dstpt_out output array receiving {@code dstpt} from the native call
      * @return vertex ID
      */
-    public int edgeOrg(int edge, Point orgpt) {
-        double[] orgpt_out = new double[2];
-        int retVal = edgeOrg_0(nativeObj, edge, orgpt_out);
-        if (orgpt != null) {
-            orgpt.x = orgpt_out[0];
-            orgpt.y = orgpt_out[1];
-        }
-        return retVal;
-    }
+    private static native int edgeDst_0(long nativeObj, int edge, double[] dstpt_out);
 
     /**
-     * Returns the edge origin.
+     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#edgeDst(int)}.
      *
-     * @param edge encoded directed subdivision edge identifier
+     * @param nativeObj native binding handle of this {@code Subdiv2D} instance
+     * @param edge      encoded directed subdivision edge identifier
      * @return vertex ID
      */
-    public int edgeOrg(int edge) {
-        return edgeOrg_1(nativeObj, edge);
-    }
+    private static native int edgeDst_1(long nativeObj, int edge);
 
     /**
-     * Returns the edge destination.
+     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#edgeOrg(int,Point)}.
      *
-     * @param edge  encoded directed subdivision edge identifier
-     * @param dstpt Output vertex location
+     * @param nativeObj native binding handle of this {@code Subdiv2D} instance
+     * @param edge      encoded directed subdivision edge identifier
+     * @param orgpt_out output array receiving {@code orgpt} from the native call
      * @return vertex ID
      */
-    public int edgeDst(int edge, Point dstpt) {
-        double[] dstpt_out = new double[2];
-        int retVal = edgeDst_0(nativeObj, edge, dstpt_out);
-        if (dstpt != null) {
-            dstpt.x = dstpt_out[0];
-            dstpt.y = dstpt_out[1];
-        }
-        return retVal;
-    }
+    private static native int edgeOrg_0(long nativeObj, int edge, double[] orgpt_out);
 
     /**
-     * Returns the edge destination.
+     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#edgeOrg(int)}.
      *
-     * @param edge encoded directed subdivision edge identifier
+     * @param nativeObj native binding handle of this {@code Subdiv2D} instance
+     * @param edge      encoded directed subdivision edge identifier
      * @return vertex ID
      */
-    public int edgeDst(int edge) {
-        return edgeDst_1(nativeObj, edge);
-    }
+    private static native int edgeOrg_1(long nativeObj, int edge);
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#Subdiv2D()}.
+     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#findNearest(Point,Point)}.
      *
-     * @return a newly allocated native {@code Subdiv2D} binding handle
+     * @param nativeObj     native binding handle of this {@code Subdiv2D} instance
+     * @param pt_x          {@code pt.x} component of Input point
+     * @param pt_y          {@code pt.y} component of Input point
+     * @param nearestPt_out output array receiving {@code nearestPt} from the native call
+     * @return vertex ID
      */
-    private static native long Subdiv2D_0();
+    private static native int findNearest_0(long nativeObj, double pt_x, double pt_y, double[] nearestPt_out);
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#Subdiv2D(Rect)}.
+     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#findNearest(Point)}.
      *
-     * @param rect_x      {@code rect.x} component of Rectangle that includes all of the 2D points that are to be added
-     *                    to the subdivision. The function creates an empty Delaunay subdivision where 2D points can be
-     *                    added using the function insert() . All of the points to be added must be within the specified
-     *                    rectangle, otherwise a runtime error is raised
-     * @param rect_y      {@code rect.y} component of Rectangle that includes all of the 2D points that are to be added
-     *                    to the subdivision. The function creates an empty Delaunay subdivision where 2D points can be
-     *                    added using the function insert() . All of the points to be added must be within the specified
-     *                    rectangle, otherwise a runtime error is raised
-     * @param rect_width  {@code rect.width} component of Rectangle that includes all of the 2D points that are to be
-     *                    added to the subdivision. The function creates an empty Delaunay subdivision where 2D points
-     *                    can be added using the function insert() . All of the points to be added must be within the
-     *                    specified rectangle, otherwise a runtime error is raised
-     * @param rect_height {@code rect.height} component of Rectangle that includes all of the 2D points that are to be
-     *                    added to the subdivision. The function creates an empty Delaunay subdivision where 2D points
-     *                    can be added using the function insert() . All of the points to be added must be within the
-     *                    specified rectangle, otherwise a runtime error is raised
-     * @return a newly allocated native {@code Subdiv2D} binding handle
+     * @param nativeObj native binding handle of this {@code Subdiv2D} instance
+     * @param pt_x      {@code pt.x} component of Input point
+     * @param pt_y      {@code pt.y} component of Input point
+     * @return vertex ID
      */
-    private static native long Subdiv2D_1(int rect_x, int rect_y, int rect_width, int rect_height);
+    private static native int findNearest_1(long nativeObj, double pt_x, double pt_y);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#getEdge(int,int)}.
+     *
+     * @param nativeObj    native binding handle of this {@code Subdiv2D} instance
+     * @param edge         encoded directed subdivision edge identifier
+     * @param nextEdgeType Parameter specifying which of the related edges to return. The following values are possible:
+     *                     - NEXT_AROUND_ORG next around the edge origin ( eOnext on the picture below if e is the input
+     *                     edge) - NEXT_AROUND_DST next around the edge vertex ( eDnext ) - PREV_AROUND_ORG previous
+     *                     around the edge origin (reversed eRnext ) - PREV_AROUND_DST previous around the edge
+     *                     destination (reversed eLnext ) - NEXT_AROUND_LEFT next around the left facet ( eLnext ) -
+     *                     NEXT_AROUND_RIGHT next around the right facet ( eRnext ) - PREV_AROUND_LEFT previous around
+     *                     the left facet (reversed eOnext ) - PREV_AROUND_RIGHT previous around the right facet
+     *                     (reversed eDnext )
+     * @return edge ID related to the input edge
+     */
+    private static native int getEdge_0(long nativeObj, int edge, int nextEdgeType);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#getEdgeList(MatOfFloat4)}.
+     *
+     * @param nativeObj              native binding handle of this {@code Subdiv2D} instance
+     * @param edgeList_mat_nativeObj native matrix or object handle for {@code edgeList_mat}; Output vector. The
+     *                               function gives each edge as a 4 numbers vector, where each two are one of the edge
+     *                               vertices. i.e. org_x = v[0], org_y = v[1], dst_x = v[2], dst_y = v[3]
+     */
+    private static native void getEdgeList_0(long nativeObj, long edgeList_mat_nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#getLeadingEdgeList(MatOfInt)}.
+     *
+     * @param nativeObj                     native binding handle of this {@code Subdiv2D} instance
+     * @param leadingEdgeList_mat_nativeObj native matrix or object handle for {@code leadingEdgeList_mat}; Output
+     *                                      vector. The function gives one edge ID for each triangle
+     */
+    private static native void getLeadingEdgeList_0(long nativeObj, long leadingEdgeList_mat_nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#getTriangleList(MatOfFloat6)}.
+     *
+     * @param nativeObj                  native binding handle of this {@code Subdiv2D} instance
+     * @param triangleList_mat_nativeObj native matrix or object handle for {@code triangleList_mat}; Output vector. The
+     *                                   function gives each triangle as a 6 numbers vector, where each two are one of
+     *                                   the triangle vertices. i.e. p1_x = v[0], p1_y = v[1], p2_x = v[2], p2_y = v[3],
+     *                                   p3_x = v[4], p3_y = v[5]
+     */
+    private static native void getTriangleList_0(long nativeObj, long triangleList_mat_nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#getVertex(int,int[])}.
+     *
+     * @param nativeObj     native binding handle of this {@code Subdiv2D} instance
+     * @param vertex        vertex ID
+     * @param firstEdge_out output array receiving {@code firstEdge} from the native call
+     * @return packed numeric fields used by the Java wrapper to construct {@code Point}
+     */
+    private static native double[] getVertex_0(long nativeObj, int vertex, double[] firstEdge_out);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#getVertex(int)}.
+     *
+     * @param nativeObj native binding handle of this {@code Subdiv2D} instance
+     * @param vertex    vertex ID
+     * @return packed numeric fields used by the Java wrapper to construct {@code Point}
+     */
+    private static native double[] getVertex_1(long nativeObj, int vertex);
+
+    /**
+     * Native implementation of
+     * {@link org.miaixz.bus.opencv.geometry.Subdiv2D#getVoronoiFacetList(MatOfInt,List<MatOfPoint2f>,MatOfPoint2f)}.
+     *
+     * @param nativeObj                  native binding handle of this {@code Subdiv2D} instance
+     * @param idx_mat_nativeObj          native matrix or object handle for {@code idx_mat}; Vector of vertices IDs to
+     *                                   consider. For all vertices you can pass empty vector
+     * @param facetList_mat_nativeObj    native matrix or object handle for {@code facetList_mat}; Output vector of the
+     *                                   Voronoi facets
+     * @param facetCenters_mat_nativeObj native matrix or object handle for {@code facetCenters_mat}; Output vector of
+     *                                   the Voronoi facets center points
+     */
+    private static native void getVoronoiFacetList_0(
+            long nativeObj,
+            long idx_mat_nativeObj,
+            long facetList_mat_nativeObj,
+            long facetCenters_mat_nativeObj);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#initDelaunay(Rect)}.
@@ -532,111 +652,6 @@ public class Subdiv2D {
             double[] vertex_out);
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#findNearest(Point,Point)}.
-     *
-     * @param nativeObj     native binding handle of this {@code Subdiv2D} instance
-     * @param pt_x          {@code pt.x} component of Input point
-     * @param pt_y          {@code pt.y} component of Input point
-     * @param nearestPt_out output array receiving {@code nearestPt} from the native call
-     * @return vertex ID
-     */
-    private static native int findNearest_0(long nativeObj, double pt_x, double pt_y, double[] nearestPt_out);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#findNearest(Point)}.
-     *
-     * @param nativeObj native binding handle of this {@code Subdiv2D} instance
-     * @param pt_x      {@code pt.x} component of Input point
-     * @param pt_y      {@code pt.y} component of Input point
-     * @return vertex ID
-     */
-    private static native int findNearest_1(long nativeObj, double pt_x, double pt_y);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#getEdgeList(MatOfFloat4)}.
-     *
-     * @param nativeObj              native binding handle of this {@code Subdiv2D} instance
-     * @param edgeList_mat_nativeObj native matrix or object handle for {@code edgeList_mat}; Output vector. The
-     *                               function gives each edge as a 4 numbers vector, where each two are one of the edge
-     *                               vertices. i.e. org_x = v[0], org_y = v[1], dst_x = v[2], dst_y = v[3]
-     */
-    private static native void getEdgeList_0(long nativeObj, long edgeList_mat_nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#getLeadingEdgeList(MatOfInt)}.
-     *
-     * @param nativeObj                     native binding handle of this {@code Subdiv2D} instance
-     * @param leadingEdgeList_mat_nativeObj native matrix or object handle for {@code leadingEdgeList_mat}; Output
-     *                                      vector. The function gives one edge ID for each triangle
-     */
-    private static native void getLeadingEdgeList_0(long nativeObj, long leadingEdgeList_mat_nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#getTriangleList(MatOfFloat6)}.
-     *
-     * @param nativeObj                  native binding handle of this {@code Subdiv2D} instance
-     * @param triangleList_mat_nativeObj native matrix or object handle for {@code triangleList_mat}; Output vector. The
-     *                                   function gives each triangle as a 6 numbers vector, where each two are one of
-     *                                   the triangle vertices. i.e. p1_x = v[0], p1_y = v[1], p2_x = v[2], p2_y = v[3],
-     *                                   p3_x = v[4], p3_y = v[5]
-     */
-    private static native void getTriangleList_0(long nativeObj, long triangleList_mat_nativeObj);
-
-    /**
-     * Native implementation of
-     * {@link org.miaixz.bus.opencv.geometry.Subdiv2D#getVoronoiFacetList(MatOfInt,List<MatOfPoint2f>,MatOfPoint2f)}.
-     *
-     * @param nativeObj                  native binding handle of this {@code Subdiv2D} instance
-     * @param idx_mat_nativeObj          native matrix or object handle for {@code idx_mat}; Vector of vertices IDs to
-     *                                   consider. For all vertices you can pass empty vector
-     * @param facetList_mat_nativeObj    native matrix or object handle for {@code facetList_mat}; Output vector of the
-     *                                   Voronoi facets
-     * @param facetCenters_mat_nativeObj native matrix or object handle for {@code facetCenters_mat}; Output vector of
-     *                                   the Voronoi facets center points
-     */
-    private static native void getVoronoiFacetList_0(
-            long nativeObj,
-            long idx_mat_nativeObj,
-            long facetList_mat_nativeObj,
-            long facetCenters_mat_nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#getVertex(int,int[])}.
-     *
-     * @param nativeObj     native binding handle of this {@code Subdiv2D} instance
-     * @param vertex        vertex ID
-     * @param firstEdge_out output array receiving {@code firstEdge} from the native call
-     * @return packed numeric fields used by the Java wrapper to construct {@code Point}
-     */
-    private static native double[] getVertex_0(long nativeObj, int vertex, double[] firstEdge_out);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#getVertex(int)}.
-     *
-     * @param nativeObj native binding handle of this {@code Subdiv2D} instance
-     * @param vertex    vertex ID
-     * @return packed numeric fields used by the Java wrapper to construct {@code Point}
-     */
-    private static native double[] getVertex_1(long nativeObj, int vertex);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#getEdge(int,int)}.
-     *
-     * @param nativeObj    native binding handle of this {@code Subdiv2D} instance
-     * @param edge         encoded directed subdivision edge identifier
-     * @param nextEdgeType Parameter specifying which of the related edges to return. The following values are possible:
-     *                     - NEXT_AROUND_ORG next around the edge origin ( eOnext on the picture below if e is the input
-     *                     edge) - NEXT_AROUND_DST next around the edge vertex ( eDnext ) - PREV_AROUND_ORG previous
-     *                     around the edge origin (reversed eRnext ) - PREV_AROUND_DST previous around the edge
-     *                     destination (reversed eLnext ) - NEXT_AROUND_LEFT next around the left facet ( eLnext ) -
-     *                     NEXT_AROUND_RIGHT next around the right facet ( eRnext ) - PREV_AROUND_LEFT previous around
-     *                     the left facet (reversed eOnext ) - PREV_AROUND_RIGHT previous around the right facet
-     *                     (reversed eDnext )
-     * @return edge ID related to the input edge
-     */
-    private static native int getEdge_0(long nativeObj, int edge, int nextEdgeType);
-
-    /**
      * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#nextEdge(int)}.
      *
      * @param nativeObj native binding handle of this {@code Subdiv2D} instance
@@ -660,6 +675,36 @@ public class Subdiv2D {
     private static native int rotateEdge_0(long nativeObj, int edge, int rotate);
 
     /**
+     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#Subdiv2D()}.
+     *
+     * @return a newly allocated native {@code Subdiv2D} binding handle
+     */
+    private static native long Subdiv2D_0();
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#Subdiv2D(Rect)}.
+     *
+     * @param rect_x      {@code rect.x} component of Rectangle that includes all of the 2D points that are to be added
+     *                    to the subdivision. The function creates an empty Delaunay subdivision where 2D points can be
+     *                    added using the function insert() . All of the points to be added must be within the specified
+     *                    rectangle, otherwise a runtime error is raised
+     * @param rect_y      {@code rect.y} component of Rectangle that includes all of the 2D points that are to be added
+     *                    to the subdivision. The function creates an empty Delaunay subdivision where 2D points can be
+     *                    added using the function insert() . All of the points to be added must be within the specified
+     *                    rectangle, otherwise a runtime error is raised
+     * @param rect_width  {@code rect.width} component of Rectangle that includes all of the 2D points that are to be
+     *                    added to the subdivision. The function creates an empty Delaunay subdivision where 2D points
+     *                    can be added using the function insert() . All of the points to be added must be within the
+     *                    specified rectangle, otherwise a runtime error is raised
+     * @param rect_height {@code rect.height} component of Rectangle that includes all of the 2D points that are to be
+     *                    added to the subdivision. The function creates an empty Delaunay subdivision where 2D points
+     *                    can be added using the function insert() . All of the points to be added must be within the
+     *                    specified rectangle, otherwise a runtime error is raised
+     * @return a newly allocated native {@code Subdiv2D} binding handle
+     */
+    private static native long Subdiv2D_1(int rect_x, int rect_y, int rect_width, int rect_height);
+
+    /**
      * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#symEdge(int)}.
      *
      * @param nativeObj native binding handle of this {@code Subdiv2D} instance
@@ -667,50 +712,5 @@ public class Subdiv2D {
      * @return the same geometric edge with the opposite direction
      */
     private static native int symEdge_0(long nativeObj, int edge);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#edgeOrg(int,Point)}.
-     *
-     * @param nativeObj native binding handle of this {@code Subdiv2D} instance
-     * @param edge      encoded directed subdivision edge identifier
-     * @param orgpt_out output array receiving {@code orgpt} from the native call
-     * @return vertex ID
-     */
-    private static native int edgeOrg_0(long nativeObj, int edge, double[] orgpt_out);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#edgeOrg(int)}.
-     *
-     * @param nativeObj native binding handle of this {@code Subdiv2D} instance
-     * @param edge      encoded directed subdivision edge identifier
-     * @return vertex ID
-     */
-    private static native int edgeOrg_1(long nativeObj, int edge);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#edgeDst(int,Point)}.
-     *
-     * @param nativeObj native binding handle of this {@code Subdiv2D} instance
-     * @param edge      encoded directed subdivision edge identifier
-     * @param dstpt_out output array receiving {@code dstpt} from the native call
-     * @return vertex ID
-     */
-    private static native int edgeDst_0(long nativeObj, int edge, double[] dstpt_out);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.geometry.Subdiv2D#edgeDst(int)}.
-     *
-     * @param nativeObj native binding handle of this {@code Subdiv2D} instance
-     * @param edge      encoded directed subdivision edge identifier
-     * @return vertex ID
-     */
-    private static native int edgeDst_1(long nativeObj, int edge);
-
-    /**
-     * Deletes the native binding handle after the owning Java wrapper becomes unreachable.
-     *
-     * @param nativeObj native binding handle of this {@code Subdiv2D} instance
-     */
-    private static native void delete(long nativeObj);
 
 }

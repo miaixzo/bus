@@ -56,15 +56,6 @@ public class LinuxGlobalMemory extends AbstractGlobalMemory {
     }, Memoizer.defaultExpiration());
 
     /**
-     * Returns the swap and commit figures from the shared snapshot.
-     *
-     * @return swap used, swap total and commit limit in bytes
-     */
-    Triplet<Long, Long, Long> swapUsedTotalCommitLimit() {
-        return memory.get().getRight();
-    }
-
-    /**
      * The vm value.
      */
     private final SupplierX<VirtualMemory> vm = Memoizer.memoize(this::createVirtualMemory);
@@ -74,6 +65,46 @@ public class LinuxGlobalMemory extends AbstractGlobalMemory {
      */
     public LinuxGlobalMemory() {
         // No initialization required.
+    }
+
+    /**
+     * Returns the available.
+     *
+     * @return the get available result
+     */
+    @Override
+    public long getAvailable() {
+        return memory.get().getLeft().getLeft();
+    }
+
+    /**
+     * Returns the page size.
+     *
+     * @return the get page size result
+     */
+    @Override
+    public long getPageSize() {
+        return PAGE_SIZE;
+    }
+
+    /**
+     * Returns the total.
+     *
+     * @return the get total result
+     */
+    @Override
+    public long getTotal() {
+        return memory.get().getLeft().getRight();
+    }
+
+    /**
+     * Returns the virtual memory.
+     *
+     * @return the get virtual memory result
+     */
+    @Override
+    public VirtualMemory getVirtualMemory() {
+        return vm.get();
     }
 
     /**
@@ -138,43 +169,12 @@ public class LinuxGlobalMemory extends AbstractGlobalMemory {
     }
 
     /**
-     * Returns the available.
+     * Returns the swap and commit figures from the shared snapshot.
      *
-     * @return the get available result
+     * @return swap used, swap total and commit limit in bytes
      */
-    @Override
-    public long getAvailable() {
-        return memory.get().getLeft().getLeft();
-    }
-
-    /**
-     * Returns the total.
-     *
-     * @return the get total result
-     */
-    @Override
-    public long getTotal() {
-        return memory.get().getLeft().getRight();
-    }
-
-    /**
-     * Returns the page size.
-     *
-     * @return the get page size result
-     */
-    @Override
-    public long getPageSize() {
-        return PAGE_SIZE;
-    }
-
-    /**
-     * Returns the virtual memory.
-     *
-     * @return the get virtual memory result
-     */
-    @Override
-    public VirtualMemory getVirtualMemory() {
-        return vm.get();
+    Triplet<Long, Long, Long> swapUsedTotalCommitLimit() {
+        return memory.get().getRight();
     }
 
     /**

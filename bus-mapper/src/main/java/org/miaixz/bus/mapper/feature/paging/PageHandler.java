@@ -157,72 +157,6 @@ public class PageHandler<T> extends AbstractSqlHandler implements MapperHandler<
     }
 
     /**
-     * Returns the execution order for the pagination handler in the mapper interceptor chain.
-     *
-     * @return the handler order value
-     */
-    @Override
-    public int getOrder() {
-        return MIN_VALUE + 6;
-    }
-
-    /**
-     * Sets the pagination-related configuration properties. This method is typically called during plugin
-     * initialization to configure default behaviors.
-     *
-     * @param properties the configuration properties
-     * @return true if properties were successfully set, false if properties is null
-     */
-    @Override
-    public boolean setProperties(Properties properties) {
-        if (properties == null) {
-            return false;
-        }
-
-        this.properties = properties;
-        String reasonableStr = find(Args.PAGE_REASONABLE, properties.getProperty(Args.PAGE_REASONABLE));
-        if (StringKit.isNotEmpty(reasonableStr)) {
-            this.reasonable = Boolean.parseBoolean(reasonableStr);
-        }
-
-        String supportMethodsArgumentsStr = find(
-                Args.PAGE_SUPPORT_METHOD_ARGUMENTS,
-                properties.getProperty(Args.PAGE_SUPPORT_METHOD_ARGUMENTS));
-        if (StringKit.isNotEmpty(supportMethodsArgumentsStr)) {
-            this.supportMethodsArguments = Boolean.parseBoolean(supportMethodsArgumentsStr);
-        }
-
-        String params = find(Args.PAGE_PARAMS, properties.getProperty(Args.PAGE_PARAMS));
-        paramsMap.clear();
-        if (StringKit.isNotEmpty(params)) {
-            parseParams(params);
-        }
-        Logger.info(
-                false,
-                "Mapper",
-                "Pagination handler configured: reasonable={}, supportMethodsArguments={}, paramsMapped={}",
-                reasonable,
-                supportMethodsArguments,
-                paramsMap.size());
-        return true;
-    }
-
-    /**
-     * Parses the params string and populates the paramsMap.
-     *
-     * @param params the params string (e.g., "count=countSql;pageSize=limit")
-     */
-    private void parseParams(String params) {
-        String[] ps = params.split("[;|,|&]");
-        for (String s : ps) {
-            String[] ss = s.split("[=|:]");
-            if (ss.length == 2) {
-                paramsMap.put(ss[0].trim(), ss[1].trim());
-            }
-        }
-    }
-
-    /**
      * Applies pagination sorting while MyBatis exposes the bound SQL.
      *
      * @param statementHandler the MyBatis statement handler
@@ -263,6 +197,16 @@ public class PageHandler<T> extends AbstractSqlHandler implements MapperHandler<
         }
 
         Logger.trace(true, "Mapper", "Pagination getBoundSql observed without SQL mutation: method={}", ms.getId());
+    }
+
+    /**
+     * Returns the execution order for the pagination handler in the mapper interceptor chain.
+     *
+     * @return the handler order value
+     */
+    @Override
+    public int getOrder() {
+        return MIN_VALUE + 6;
     }
 
     /**
@@ -474,6 +418,47 @@ public class PageHandler<T> extends AbstractSqlHandler implements MapperHandler<
     }
 
     /**
+     * Sets the pagination-related configuration properties. This method is typically called during plugin
+     * initialization to configure default behaviors.
+     *
+     * @param properties the configuration properties
+     * @return true if properties were successfully set, false if properties is null
+     */
+    @Override
+    public boolean setProperties(Properties properties) {
+        if (properties == null) {
+            return false;
+        }
+
+        this.properties = properties;
+        String reasonableStr = find(Args.PAGE_REASONABLE, properties.getProperty(Args.PAGE_REASONABLE));
+        if (StringKit.isNotEmpty(reasonableStr)) {
+            this.reasonable = Boolean.parseBoolean(reasonableStr);
+        }
+
+        String supportMethodsArgumentsStr = find(
+                Args.PAGE_SUPPORT_METHOD_ARGUMENTS,
+                properties.getProperty(Args.PAGE_SUPPORT_METHOD_ARGUMENTS));
+        if (StringKit.isNotEmpty(supportMethodsArgumentsStr)) {
+            this.supportMethodsArguments = Boolean.parseBoolean(supportMethodsArgumentsStr);
+        }
+
+        String params = find(Args.PAGE_PARAMS, properties.getProperty(Args.PAGE_PARAMS));
+        paramsMap.clear();
+        if (StringKit.isNotEmpty(params)) {
+            parseParams(params);
+        }
+        Logger.info(
+                false,
+                "Mapper",
+                "Pagination handler configured: reasonable={}, supportMethodsArguments={}, paramsMapped={}",
+                reasonable,
+                supportMethodsArguments,
+                paramsMap.size());
+        return true;
+    }
+
+    /**
      * Applies reasonable logic to adjust page number if out of bounds.
      *
      * @param pageable      the original pageable
@@ -499,160 +484,56 @@ public class PageHandler<T> extends AbstractSqlHandler implements MapperHandler<
     }
 
     /**
-     * Gets the database dialect for the given executor.
+     * Builds a count mapped statement on cache miss.
      *
-     * @param connection MyBatis-managed connection
-     * @return the database dialect
-     * @throws SQLException if unable to determine the dialect
+     * @param ms          the original mapped statement
+     * @param statementId the count statement ID
+     * @return the count mapped statement
      */
-    private Dialect getDialect(Connection connection) throws SQLException {
-        String url = connection.getMetaData().getURL();
-        return dialectCache.computeIfAbsent(url, DialectRegistry::getDialectByUrl);
+    private MappedStatement buildCountMappedStatement(MappedStatement ms, String statementId) {
+        MappedStatement.Builder builder = new MappedStatement.Builder(ms.getConfiguration(), statementId,
+                new CountSqlSource(ms), ms.getSqlCommandType());
+
+        builder.resource(ms.getResource());
+        builder.fetchSize(ms.getFetchSize());
+        builder.statementType(ms.getStatementType());
+        builder.keyGenerator(ms.getKeyGenerator());
+
+        String[] keyProperties = ms.getKeyProperties();
+        if (keyProperties != null) {
+            builder.keyProperty(String.join(Symbol.COMMA, keyProperties));
+        }
+
+        builder.timeout(ms.getTimeout());
+        builder.parameterMap(ms.getParameterMap());
+
+        // Use Long result map for count
+        List<ResultMap> resultMaps = new ArrayList<>();
+        ResultMap resultMap = new ResultMap.Builder(ms.getConfiguration(), ms.getId(), Long.class,
+                Collections.emptyList()).build();
+        resultMaps.add(resultMap);
+        builder.resultMaps(resultMaps);
+
+        builder.resultSetType(ms.getResultSetType());
+        builder.cache(ms.getCache());
+        builder.flushCacheRequired(ms.isFlushCacheRequired());
+        builder.useCache(ms.isUseCache());
+
+        return builder.build();
     }
 
     /**
-     * Extracts pagination parameters from the method parameter object when supportMethodsArguments is enabled.
+     * Builds a MappedStatement for count queries.
      *
-     * @param parameter the method parameter object
-     * @return a Pageable object with extracted parameters, or null if no pagination parameters are found
+     * @param ms               the original mapped statement
+     * @param countStatementId the count statement ID
+     * @return the count mapped statement
      */
-    private Pageable extractPageableFromParameter(Object parameter) {
-        if (parameter == null) {
-            return null;
-        }
-
-        // Use reflection to extract pagination parameters from the parameter object
-        MetaObject metaObject = SystemMetaObject.forObject(parameter);
-
-        // Default parameter names - can be configured via paramsMap
-        Map<String, String> currentParams = settings().params();
-        String pageNoParam = currentParams.getOrDefault("pageNo", "pageNo");
-        String pageSizeParam = currentParams.getOrDefault("pageSize", "pageSize");
-        String countParam = currentParams.getOrDefault("count", "count");
-        String orderByParam = currentParams.getOrDefault("orderBy", "orderBy");
-
-        // Extract page number and page size
-        Object pageNoValue = getParamValue(metaObject, pageNoParam);
-        Object pageSizeValue = getParamValue(metaObject, pageSizeParam);
-
-        if (pageNoValue == null || pageSizeValue == null) {
-            // Try alternative parameter names
-            pageNoValue = getParamValue(metaObject, "pageNum");
-            pageSizeValue = getParamValue(metaObject, "limit");
-
-            if (pageNoValue == null || pageSizeValue == null) {
-                return null; // No valid pagination parameters found
-            }
-        }
-
-        try {
-            int pageNo = Integer.parseInt(String.valueOf(pageNoValue));
-            int pageSize = Integer.parseInt(String.valueOf(pageSizeValue));
-
-            if (pageNo < 1 || pageSize < 0) {
-                return null; // Invalid pagination parameters
-            }
-
-            // Create Sort if orderBy parameter exists
-            Sort sort = null;
-            Object orderByValue = getParamValue(metaObject, orderByParam);
-            if (orderByValue != null && StringKit.isNotEmpty(orderByValue.toString())) {
-                sort = parseOrderBy(orderByValue.toString());
-            }
-
-            // Create Pageable
-            Pageable pageable = Pageable.of(pageNo, pageSize, sort);
-
-            // Extract optional parameters
-            Object countValue = getParamValue(metaObject, countParam);
-            if (countValue != null) {
-                boolean performCount = Boolean.parseBoolean(String.valueOf(countValue));
-                PageContext.setLocalCount(performCount);
-            }
-
-            // Note: reasonable and pageSizeZero parameters are not yet implemented
-            // They can be added in future versions as needed
-
-            return pageable;
-
-        } catch (NumberFormatException e) {
-            Logger.debug(true, "Mapper", "Invalid pagination parameter format: exception={}", e.getMessage());
-            return null;
-        }
-    }
-
-    /**
-     * Gets parameter value from MetaObject with null check.
-     *
-     * @param metaObject the MetaObject
-     * @param paramName  the parameter name
-     * @return the parameter value or null
-     */
-    private Object getParamValue(MetaObject metaObject, String paramName) {
-        if (!metaObject.hasGetter(paramName)) {
-            return null;
-        }
-
-        Object value = metaObject.getValue(paramName);
-        if (value != null && value.getClass().isArray()) {
-            Object[] values = (Object[]) value;
-            if (values.length > 0) {
-                value = values[0];
-            } else {
-                value = null;
-            }
-        }
-
-        return value;
-    }
-
-    /**
-     * Parses orderBy string into Sort object.
-     *
-     * @param orderBy the orderBy string
-     * @return the Sort object, or null if invalid
-     */
-    private Sort parseOrderBy(String orderBy) {
-        if (StringKit.isBlank(orderBy)) {
-            return null;
-        }
-
-        try {
-            // Simple parsing for comma-separated field:direction pairs
-            // Example: "name ASC, age DESC, email"
-            Sort sort = Sort.unsorted();
-            String[] parts = orderBy.split(Symbol.COMMA);
-
-            for (String part : parts) {
-                part = part.trim();
-                if (StringKit.isBlank(part)) {
-                    continue;
-                }
-
-                String[] fieldAndDirection = part.split("\\s+");
-                String field = fieldAndDirection[0].trim();
-
-                if (StringKit.isBlank(field)) {
-                    continue;
-                }
-
-                if (fieldAndDirection.length > 1) {
-                    String direction = StringKit.toUpperCase(fieldAndDirection[1].trim());
-                    if (Order.DESC.equals(direction)) {
-                        sort = sort.and(Sort.by(field).descending());
-                    } else {
-                        sort = sort.and(Sort.by(field).ascending());
-                    }
-                } else {
-                    sort = sort.and(Sort.by(field).ascending());
-                }
-            }
-
-            return sort.isSorted() ? sort : null;
-        } catch (Exception e) {
-            Logger.debug(true, "Mapper", "Pagination orderBy parsing failed: exception={}", e.getMessage());
-            return null;
-        }
+    private MappedStatement countMappedStatement(MappedStatement ms, String countStatementId) {
+        CountStatementKey key = new CountStatementKey(ms.getConfiguration(), ms.getId(), countStatementId,
+                Long.class.getName());
+        return countMappedStatementCache
+                .computeIfAbsent(key, ignored -> buildCountMappedStatement(ms, countStatementId));
     }
 
     /**
@@ -743,56 +624,131 @@ public class PageHandler<T> extends AbstractSqlHandler implements MapperHandler<
     }
 
     /**
-     * Builds a MappedStatement for count queries.
+     * Extracts pagination parameters from the method parameter object when supportMethodsArguments is enabled.
      *
-     * @param ms               the original mapped statement
-     * @param countStatementId the count statement ID
-     * @return the count mapped statement
+     * @param parameter the method parameter object
+     * @return a Pageable object with extracted parameters, or null if no pagination parameters are found
      */
-    private MappedStatement countMappedStatement(MappedStatement ms, String countStatementId) {
-        CountStatementKey key = new CountStatementKey(ms.getConfiguration(), ms.getId(), countStatementId,
-                Long.class.getName());
-        return countMappedStatementCache
-                .computeIfAbsent(key, ignored -> buildCountMappedStatement(ms, countStatementId));
+    private Pageable extractPageableFromParameter(Object parameter) {
+        if (parameter == null) {
+            return null;
+        }
+
+        // Use reflection to extract pagination parameters from the parameter object
+        MetaObject metaObject = SystemMetaObject.forObject(parameter);
+
+        // Default parameter names - can be configured via paramsMap
+        Map<String, String> currentParams = settings().params();
+        String pageNoParam = currentParams.getOrDefault("pageNo", "pageNo");
+        String pageSizeParam = currentParams.getOrDefault("pageSize", "pageSize");
+        String countParam = currentParams.getOrDefault("count", "count");
+        String orderByParam = currentParams.getOrDefault("orderBy", "orderBy");
+
+        // Extract page number and page size
+        Object pageNoValue = getParamValue(metaObject, pageNoParam);
+        Object pageSizeValue = getParamValue(metaObject, pageSizeParam);
+
+        if (pageNoValue == null || pageSizeValue == null) {
+            // Try alternative parameter names
+            pageNoValue = getParamValue(metaObject, "pageNum");
+            pageSizeValue = getParamValue(metaObject, "limit");
+
+            if (pageNoValue == null || pageSizeValue == null) {
+                return null; // No valid pagination parameters found
+            }
+        }
+
+        try {
+            int pageNo = Integer.parseInt(String.valueOf(pageNoValue));
+            int pageSize = Integer.parseInt(String.valueOf(pageSizeValue));
+
+            if (pageNo < 1 || pageSize < 0) {
+                return null; // Invalid pagination parameters
+            }
+
+            // Create Sort if orderBy parameter exists
+            Sort sort = null;
+            Object orderByValue = getParamValue(metaObject, orderByParam);
+            if (orderByValue != null && StringKit.isNotEmpty(orderByValue.toString())) {
+                sort = parseOrderBy(orderByValue.toString());
+            }
+
+            // Create Pageable
+            Pageable pageable = Pageable.of(pageNo, pageSize, sort);
+
+            // Extract optional parameters
+            Object countValue = getParamValue(metaObject, countParam);
+            if (countValue != null) {
+                boolean performCount = Boolean.parseBoolean(String.valueOf(countValue));
+                PageContext.setLocalCount(performCount);
+            }
+
+            // Note: reasonable and pageSizeZero parameters are not yet implemented
+            // They can be added in future versions as needed
+
+            return pageable;
+
+        } catch (NumberFormatException e) {
+            Logger.debug(true, "Mapper", "Invalid pagination parameter format: exception={}", e.getMessage());
+            return null;
+        }
     }
 
     /**
-     * Builds a count mapped statement on cache miss.
+     * Finds a pagination setting using database-specific, shared, then legacy-default precedence.
      *
-     * @param ms          the original mapped statement
-     * @param statementId the count statement ID
-     * @return the count mapped statement
+     * @param name     setting name
+     * @param fallback fallback value when no configured value exists
+     * @return resolved setting value
      */
-    private MappedStatement buildCountMappedStatement(MappedStatement ms, String statementId) {
-        MappedStatement.Builder builder = new MappedStatement.Builder(ms.getConfiguration(), statementId,
-                new CountSqlSource(ms), ms.getSqlCommandType());
+    private String find(String name, String fallback) {
+        String suffix = Symbol.DOT + Args.PAGE_KEY + Symbol.DOT + name;
+        String key = getDatasourceKey();
+        String value = properties.getProperty(key + suffix);
+        if (value == null) {
+            value = properties.getProperty(Args.SHARED_KEY + suffix);
+        }
+        if (value == null) {
+            value = properties.getProperty(Normal.DEFAULT + suffix, fallback);
+        }
+        return value;
+    }
 
-        builder.resource(ms.getResource());
-        builder.fetchSize(ms.getFetchSize());
-        builder.statementType(ms.getStatementType());
-        builder.keyGenerator(ms.getKeyGenerator());
+    /**
+     * Gets the database dialect for the given executor.
+     *
+     * @param connection MyBatis-managed connection
+     * @return the database dialect
+     * @throws SQLException if unable to determine the dialect
+     */
+    private Dialect getDialect(Connection connection) throws SQLException {
+        String url = connection.getMetaData().getURL();
+        return dialectCache.computeIfAbsent(url, DialectRegistry::getDialectByUrl);
+    }
 
-        String[] keyProperties = ms.getKeyProperties();
-        if (keyProperties != null) {
-            builder.keyProperty(String.join(Symbol.COMMA, keyProperties));
+    /**
+     * Gets parameter value from MetaObject with null check.
+     *
+     * @param metaObject the MetaObject
+     * @param paramName  the parameter name
+     * @return the parameter value or null
+     */
+    private Object getParamValue(MetaObject metaObject, String paramName) {
+        if (!metaObject.hasGetter(paramName)) {
+            return null;
         }
 
-        builder.timeout(ms.getTimeout());
-        builder.parameterMap(ms.getParameterMap());
+        Object value = metaObject.getValue(paramName);
+        if (value != null && value.getClass().isArray()) {
+            Object[] values = (Object[]) value;
+            if (values.length > 0) {
+                value = values[0];
+            } else {
+                value = null;
+            }
+        }
 
-        // Use Long result map for count
-        List<ResultMap> resultMaps = new ArrayList<>();
-        ResultMap resultMap = new ResultMap.Builder(ms.getConfiguration(), ms.getId(), Long.class,
-                Collections.emptyList()).build();
-        resultMaps.add(resultMap);
-        builder.resultMaps(resultMaps);
-
-        builder.resultSetType(ms.getResultSetType());
-        builder.cache(ms.getCache());
-        builder.flushCacheRequired(ms.isFlushCacheRequired());
-        builder.useCache(ms.isUseCache());
-
-        return builder.build();
+        return value;
     }
 
     /**
@@ -850,18 +806,66 @@ public class PageHandler<T> extends AbstractSqlHandler implements MapperHandler<
     }
 
     /**
-     * Validates pagination sorting before executing any internal database query.
+     * Parses orderBy string into Sort object.
      *
-     * @param connection MyBatis-managed connection used for database identifier rules
-     * @param pageable   pagination request containing optional sorting
+     * @param orderBy the orderBy string
+     * @return the Sort object, or null if invalid
      */
-    private void validateSorting(Connection connection, Pageable pageable) {
-        Sort sort = pageable.getSort();
-        if (sort == null || !sort.isSorted()) {
-            return;
+    private Sort parseOrderBy(String orderBy) {
+        if (StringKit.isBlank(orderBy)) {
+            return null;
         }
-        if (identifierValidator != null) {
-            identifierValidator.validateSort(connection, getDatasourceKey(), sort);
+
+        try {
+            // Simple parsing for comma-separated field:direction pairs
+            // Example: "name ASC, age DESC, email"
+            Sort sort = Sort.unsorted();
+            String[] parts = orderBy.split(Symbol.COMMA);
+
+            for (String part : parts) {
+                part = part.trim();
+                if (StringKit.isBlank(part)) {
+                    continue;
+                }
+
+                String[] fieldAndDirection = part.split("\\s+");
+                String field = fieldAndDirection[0].trim();
+
+                if (StringKit.isBlank(field)) {
+                    continue;
+                }
+
+                if (fieldAndDirection.length > 1) {
+                    String direction = StringKit.toUpperCase(fieldAndDirection[1].trim());
+                    if (Order.DESC.equals(direction)) {
+                        sort = sort.and(Sort.by(field).descending());
+                    } else {
+                        sort = sort.and(Sort.by(field).ascending());
+                    }
+                } else {
+                    sort = sort.and(Sort.by(field).ascending());
+                }
+            }
+
+            return sort.isSorted() ? sort : null;
+        } catch (Exception e) {
+            Logger.debug(true, "Mapper", "Pagination orderBy parsing failed: exception={}", e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Parses the params string and populates the paramsMap.
+     *
+     * @param params the params string (e.g., "count=countSql;pageSize=limit")
+     */
+    private void parseParams(String params) {
+        String[] ps = params.split("[;|,|&]");
+        for (String s : ps) {
+            String[] ss = s.split("[=|:]");
+            if (ss.length == 2) {
+                paramsMap.put(ss[0].trim(), ss[1].trim());
+            }
         }
     }
 
@@ -894,23 +898,19 @@ public class PageHandler<T> extends AbstractSqlHandler implements MapperHandler<
     }
 
     /**
-     * Finds a pagination setting using database-specific, shared, then legacy-default precedence.
+     * Validates pagination sorting before executing any internal database query.
      *
-     * @param name     setting name
-     * @param fallback fallback value when no configured value exists
-     * @return resolved setting value
+     * @param connection MyBatis-managed connection used for database identifier rules
+     * @param pageable   pagination request containing optional sorting
      */
-    private String find(String name, String fallback) {
-        String suffix = Symbol.DOT + Args.PAGE_KEY + Symbol.DOT + name;
-        String key = getDatasourceKey();
-        String value = properties.getProperty(key + suffix);
-        if (value == null) {
-            value = properties.getProperty(Args.SHARED_KEY + suffix);
+    private void validateSorting(Connection connection, Pageable pageable) {
+        Sort sort = pageable.getSort();
+        if (sort == null || !sort.isSorted()) {
+            return;
         }
-        if (value == null) {
-            value = properties.getProperty(Normal.DEFAULT + suffix, fallback);
+        if (identifierValidator != null) {
+            identifierValidator.validateSort(connection, getDatasourceKey(), sort);
         }
-        return value;
     }
 
     /**

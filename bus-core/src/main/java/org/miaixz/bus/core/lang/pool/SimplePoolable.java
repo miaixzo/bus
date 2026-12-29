@@ -50,16 +50,6 @@ public class SimplePoolable<T> implements Poolable<T> {
     }
 
     /**
-     * Retrieves the raw object wrapped by this poolable instance.
-     *
-     * @return the raw object
-     */
-    @Override
-    public T getRaw() {
-        return this.raw;
-    }
-
-    /**
      * Retrieves the timestamp of when this object was last returned to the pool.
      *
      * @return the timestamp in milliseconds when the object was last returned
@@ -67,6 +57,16 @@ public class SimplePoolable<T> implements Poolable<T> {
     @Override
     public long getLastReturn() {
         return lastReturn;
+    }
+
+    /**
+     * Retrieves the raw object wrapped by this poolable instance.
+     *
+     * @return the raw object
+     */
+    @Override
+    public T getRaw() {
+        return this.raw;
     }
 
     /**

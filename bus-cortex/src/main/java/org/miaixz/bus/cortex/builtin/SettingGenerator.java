@@ -44,17 +44,6 @@ public class SettingGenerator implements Keying<SettingSpec> {
     }
 
     /**
-     * Rejects a missing required identity component.
-     *
-     * @param value identity coordinate
-     */
-    private static void require(String value) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("Key coordinate is required");
-        }
-    }
-
-    /**
      * Builds or returns the exact identity component for the current domain purpose.
      *
      * @param spec purpose-specific identity coordinates
@@ -114,6 +103,17 @@ public class SettingGenerator implements Keying<SettingSpec> {
         }
         require(spec.item_id());
         return segment(spec.tenant_id()) + segment(spec.item_id());
+    }
+
+    /**
+     * Rejects a missing required identity component.
+     *
+     * @param value identity coordinate
+     */
+    private static void require(String value) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("Key coordinate is required");
+        }
     }
 
     /**

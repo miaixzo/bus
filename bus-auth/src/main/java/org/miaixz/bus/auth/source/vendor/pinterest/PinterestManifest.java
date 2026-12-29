@@ -173,6 +173,51 @@ public class PinterestManifest implements VendorManifest<PinterestOptions> {
     }
 
     /**
+     * Returns non-sensitive Pinterest presentation metadata.
+     *
+     * @return immutable Pinterest management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Pinterest", "Pinterest account authorization", "pinterest");
+    }
+
+    /**
+     * Resolves the exact default Pinterest manifest.
+     *
+     * @param variant requested Pinterest variant
+     * @return immutable default manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (!DEFAULT.equals(variant)) {
+            throw new ValidateException("Pinterest Vendor variant is not supported");
+        }
+        return VARIANT;
+    }
+
+    /**
+     * Returns the sole preserved Pinterest variant.
+     *
+     * @return immutable single-element manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable Pinterest routing identifier.
+     *
+     * @return Pinterest platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Creates one immutable Pinterest wire deviation.
      *
      * @param operation    exact affected operation
@@ -194,51 +239,6 @@ public class PinterestManifest implements VendorManifest<PinterestOptions> {
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
                 method, enveloped);
-    }
-
-    /**
-     * Returns the stable Pinterest routing identifier.
-     *
-     * @return Pinterest platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Pinterest presentation metadata.
-     *
-     * @return immutable Pinterest management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Pinterest", "Pinterest account authorization", "pinterest");
-    }
-
-    /**
-     * Returns the sole preserved Pinterest variant.
-     *
-     * @return immutable single-element manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Resolves the exact default Pinterest manifest.
-     *
-     * @param variant requested Pinterest variant
-     * @return immutable default manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (!DEFAULT.equals(variant)) {
-            throw new ValidateException("Pinterest Vendor variant is not supported");
-        }
-        return VARIANT;
     }
 
 }

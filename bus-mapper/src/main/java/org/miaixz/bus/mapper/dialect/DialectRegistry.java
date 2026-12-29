@@ -154,18 +154,39 @@ public class DialectRegistry {
     }
 
     /**
-     * Registers a custom dialect.
+     * Clears all caches.
      *
      * <p>
-     * Custom dialects are checked before built-in dialects.
+     * This method is primarily for testing purposes.
      * </p>
-     *
-     * @param dialect the dialect to register
      */
-    public static void registerDialect(Dialect dialect) {
-        Assert.notNull(dialect, "Dialect cannot be null");
-        // Add at the beginning for priority
-        DIALECTS.add(0, dialect);
+    public static void clearCache() {
+        DATASOURCE_CACHE.clear();
+        URL_CACHE.clear();
+        CONFIGURATION_PROVIDERS.clear();
+    }
+
+    /**
+     * Resolves the active route or the datasource of a standalone MyBatis configuration.
+     *
+     * @param configuration the MyBatis configuration for the operation
+     * @return the active database dialect
+     */
+    public static Dialect currentDialect(Configuration configuration) {
+        Dialect dialect = getDialect(configuration);
+        if (dialect != UNKNOWN || configuration == null || configuration.getEnvironment() == null) {
+            return dialect;
+        }
+        return getDialect(configuration.getEnvironment().getDataSource());
+    }
+
+    /**
+     * Gets all registered dialects.
+     *
+     * @return an immutable snapshot of all registered dialects
+     */
+    public static List<Dialect> getAllDialects() {
+        return getDialects();
     }
 
     /**
@@ -234,6 +255,45 @@ public class DialectRegistry {
     }
 
     /**
+     * Returns the dialect supplied for one MyBatis configuration.
+     *
+     * @param configuration MyBatis configuration that owns the SQL source
+     * @return the registered dialect, or {@link #UNKNOWN} when no provider or dialect is available
+     */
+    public static Dialect getDialect(Configuration configuration) {
+        SupplierX<Dialect> provider = configuration == null ? null : CONFIGURATION_PROVIDERS.get(configuration);
+        Dialect dialect = provider == null ? null : provider.get();
+        return dialect == null ? UNKNOWN : dialect;
+    }
+
+    /**
+     * Gets the dialect for the specified dialect name.
+     *
+     * <p>
+     * Supported dialect names include registered database names such as mysql, postgresql, polardb, oracle, sqlserver,
+     * sqlite, h2, db2, and informix.
+     * </p>
+     *
+     * @param dialectName the dialect name (case-insensitive)
+     * @return the detected dialect, or UnknownDialect if no match found
+     */
+    public static Dialect getDialectByName(String dialectName) {
+        if (dialectName == null || dialectName.isEmpty()) {
+            return UNKNOWN;
+        }
+
+        String lowerName = StringKit.toLowerCase(dialectName);
+        for (Dialect dialect : DIALECTS) {
+            if (StringKit.toLowerCase(dialect.getDatabase()).equals(lowerName) || StringKit
+                    .toLowerCase(dialect.getDatabase()).replace(Symbol.SPACE, Normal.EMPTY).equals(lowerName)) {
+                return dialect;
+            }
+        }
+
+        return UNKNOWN;
+    }
+
+    /**
      * Gets the dialect for the specified JDBC URL.
      *
      * <p>
@@ -267,79 +327,27 @@ public class DialectRegistry {
     }
 
     /**
-     * Gets the dialect for the specified dialect name.
+     * Gets all registered dialects.
+     *
+     * @return a list of all registered dialects
+     */
+    public static List<Dialect> getDialects() {
+        return List.copyOf(DIALECTS);
+    }
+
+    /**
+     * Registers a custom dialect.
      *
      * <p>
-     * Supported dialect names include registered database names such as mysql, postgresql, polardb, oracle, sqlserver,
-     * sqlite, h2, db2, and informix.
+     * Custom dialects are checked before built-in dialects.
      * </p>
      *
-     * @param dialectName the dialect name (case-insensitive)
-     * @return the detected dialect, or UnknownDialect if no match found
+     * @param dialect the dialect to register
      */
-    public static Dialect getDialectByName(String dialectName) {
-        if (dialectName == null || dialectName.isEmpty()) {
-            return UNKNOWN;
-        }
-
-        String lowerName = StringKit.toLowerCase(dialectName);
-        for (Dialect dialect : DIALECTS) {
-            if (StringKit.toLowerCase(dialect.getDatabase()).equals(lowerName) || StringKit
-                    .toLowerCase(dialect.getDatabase()).replace(Symbol.SPACE, Normal.EMPTY).equals(lowerName)) {
-                return dialect;
-            }
-        }
-
-        return UNKNOWN;
-    }
-
-    /**
-     * Returns the dialect supplied for one MyBatis configuration.
-     *
-     * @param configuration MyBatis configuration that owns the SQL source
-     * @return the registered dialect, or {@link #UNKNOWN} when no provider or dialect is available
-     */
-    public static Dialect getDialect(Configuration configuration) {
-        SupplierX<Dialect> provider = configuration == null ? null : CONFIGURATION_PROVIDERS.get(configuration);
-        Dialect dialect = provider == null ? null : provider.get();
-        return dialect == null ? UNKNOWN : dialect;
-    }
-
-    /**
-     * Resolves the active route or the datasource of a standalone MyBatis configuration.
-     *
-     * @param configuration the MyBatis configuration for the operation
-     * @return the active database dialect
-     */
-    public static Dialect currentDialect(Configuration configuration) {
-        Dialect dialect = getDialect(configuration);
-        if (dialect != UNKNOWN || configuration == null || configuration.getEnvironment() == null) {
-            return dialect;
-        }
-        return getDialect(configuration.getEnvironment().getDataSource());
-    }
-
-    /**
-     * Associates a read-only dialect provider with one MyBatis configuration.
-     *
-     * @param configuration MyBatis configuration that owns the provider
-     * @param provider      context-local dialect provider
-     */
-    public static void setDialectProvider(Configuration configuration, SupplierX<Dialect> provider) {
-        Assert.notNull(configuration, "MyBatis configuration cannot be null");
-        Assert.notNull(provider, "Dialect provider cannot be null");
-        CONFIGURATION_PROVIDERS.put(configuration, provider);
-    }
-
-    /**
-     * Removes the dialect provider owned by one MyBatis configuration.
-     *
-     * @param configuration MyBatis configuration being released
-     */
-    public static void removeDialectProvider(Configuration configuration) {
-        if (configuration != null) {
-            CONFIGURATION_PROVIDERS.remove(configuration);
-        }
+    public static void registerDialect(Dialect dialect) {
+        Assert.notNull(dialect, "Dialect cannot be null");
+        // Add at the beginning for priority
+        DIALECTS.add(0, dialect);
     }
 
     /**
@@ -354,34 +362,26 @@ public class DialectRegistry {
     }
 
     /**
-     * Clears all caches.
+     * Removes the dialect provider owned by one MyBatis configuration.
      *
-     * <p>
-     * This method is primarily for testing purposes.
-     * </p>
+     * @param configuration MyBatis configuration being released
      */
-    public static void clearCache() {
-        DATASOURCE_CACHE.clear();
-        URL_CACHE.clear();
-        CONFIGURATION_PROVIDERS.clear();
+    public static void removeDialectProvider(Configuration configuration) {
+        if (configuration != null) {
+            CONFIGURATION_PROVIDERS.remove(configuration);
+        }
     }
 
     /**
-     * Gets all registered dialects.
+     * Associates a read-only dialect provider with one MyBatis configuration.
      *
-     * @return a list of all registered dialects
+     * @param configuration MyBatis configuration that owns the provider
+     * @param provider      context-local dialect provider
      */
-    public static List<Dialect> getDialects() {
-        return List.copyOf(DIALECTS);
-    }
-
-    /**
-     * Gets all registered dialects.
-     *
-     * @return an immutable snapshot of all registered dialects
-     */
-    public static List<Dialect> getAllDialects() {
-        return getDialects();
+    public static void setDialectProvider(Configuration configuration, SupplierX<Dialect> provider) {
+        Assert.notNull(configuration, "MyBatis configuration cannot be null");
+        Assert.notNull(provider, "Dialect provider cannot be null");
+        CONFIGURATION_PROVIDERS.put(configuration, provider);
     }
 
 }

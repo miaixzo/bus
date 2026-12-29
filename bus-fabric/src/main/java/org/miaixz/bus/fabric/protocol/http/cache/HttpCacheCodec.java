@@ -51,6 +51,93 @@ final class HttpCacheCodec {
     }
 
     /**
+     * Returns the response body without materializing or cloning its payload.
+     *
+     * @param response response whose body reference is requested
+     * @return same body instance held by the response
+     */
+    static PayloadBody copyBody(final HttpResponse response) {
+        return response.body();
+    }
+
+    /**
+     * Copies a response for another request.
+     *
+     * @param request  request to associate with the copied response
+     * @param response response whose remaining fields and body reference are retained
+     * @return response copy associated with the supplied request
+     */
+    static HttpResponse copyResponse(final HttpRequest request, final HttpResponse response) {
+        return copyResponse(request, response, copyBody(response));
+    }
+
+    /**
+     * Copies a response for another request with a supplied body.
+     *
+     * @param request  request to associate with the copied response
+     * @param response response whose remaining fields are retained
+     * @param body     body to install in the copy
+     * @return response copy containing the supplied request and body
+     */
+    static HttpResponse copyResponse(final HttpRequest request, final HttpResponse response, final PayloadBody body) {
+        return response.toBuilder().request(request).body(body).build();
+    }
+
+    /**
+     * Decodes a protocol-neutral cache entry into an HTTP response.
+     *
+     * @param entry protocol-neutral entry containing HTTP cache metadata
+     * @return reconstructed response and its associated request
+     * @throws ProtocolException if required HTTP metadata is absent or malformed
+     */
+    static HttpResponse fromEntry(final CacheEntry entry) {
+        final Headers metadata = entry.metadata();
+        if (!Protocol.HTTP.name.equals(metadata.get(Builder.HTTP_CACHE_CODEC_META_PROTOCOL))) {
+            throw new ProtocolException("Cache entry is not an HTTP entry");
+        }
+        final HttpRequest request = HttpRequest.builder()
+                .method(Http.Method.of(requiredMetadata(metadata, Builder.HTTP_CACHE_CODEC_META_METHOD)))
+                .url(UnoUrl.parse(requiredMetadata(metadata, Builder.HTTP_CACHE_CODEC_META_URL)))
+                .headers(
+                        readHeaders(
+                                metadata,
+                                Builder.HTTP_CACHE_CODEC_META_REQUEST_HEADER_NAME,
+                                Builder.HTTP_CACHE_CODEC_META_REQUEST_HEADER_VALUE))
+                .build();
+        return HttpResponse.builder().request(request).code(readCode(metadata))
+                .message(requiredMetadata(metadata, Builder.HTTP_CACHE_CODEC_META_MESSAGE))
+                .headers(
+                        readHeaders(
+                                metadata,
+                                Builder.HTTP_CACHE_CODEC_META_RESPONSE_HEADER_NAME,
+                                Builder.HTTP_CACHE_CODEC_META_RESPONSE_HEADER_VALUE))
+                .body(
+                        PayloadBody.of(
+                                entry.payload(),
+                                MediaType.parse(requiredMetadata(metadata, Builder.HTTP_CACHE_CODEC_META_MEDIA))))
+                .protocol(readProtocol(metadata))
+                .sentRequestAtMillis(readLong(metadata, Builder.HTTP_CACHE_CODEC_META_SENT_AT))
+                .receivedResponseAtMillis(readLong(metadata, Builder.HTTP_CACHE_CODEC_META_RECEIVED_AT)).build();
+    }
+
+    /**
+     * Merges cached and network headers for a 304 response.
+     *
+     * @param cached  cached headers used as the merge base
+     * @param network network headers that replace cached fields of the same name
+     * @return immutable header collection containing cached fields plus network replacements
+     */
+    static Headers mergeHeaders(final Headers cached, final Headers network) {
+        final Headers.Builder merged = cached.newBuilder();
+        for (final Map.Entry<String, List<String>> entry : network.asMap().entrySet()) {
+            for (final String value : entry.getValue()) {
+                merged.set(entry.getKey(), value);
+            }
+        }
+        return merged.build();
+    }
+
+    /**
      * Encodes an HTTP response into a protocol-neutral cache entry.
      *
      * @param request  request metadata associated with the response
@@ -94,93 +181,6 @@ final class HttpCacheCodec {
     }
 
     /**
-     * Decodes a protocol-neutral cache entry into an HTTP response.
-     *
-     * @param entry protocol-neutral entry containing HTTP cache metadata
-     * @return reconstructed response and its associated request
-     * @throws ProtocolException if required HTTP metadata is absent or malformed
-     */
-    static HttpResponse fromEntry(final CacheEntry entry) {
-        final Headers metadata = entry.metadata();
-        if (!Protocol.HTTP.name.equals(metadata.get(Builder.HTTP_CACHE_CODEC_META_PROTOCOL))) {
-            throw new ProtocolException("Cache entry is not an HTTP entry");
-        }
-        final HttpRequest request = HttpRequest.builder()
-                .method(Http.Method.of(requiredMetadata(metadata, Builder.HTTP_CACHE_CODEC_META_METHOD)))
-                .url(UnoUrl.parse(requiredMetadata(metadata, Builder.HTTP_CACHE_CODEC_META_URL)))
-                .headers(
-                        readHeaders(
-                                metadata,
-                                Builder.HTTP_CACHE_CODEC_META_REQUEST_HEADER_NAME,
-                                Builder.HTTP_CACHE_CODEC_META_REQUEST_HEADER_VALUE))
-                .build();
-        return HttpResponse.builder().request(request).code(readCode(metadata))
-                .message(requiredMetadata(metadata, Builder.HTTP_CACHE_CODEC_META_MESSAGE))
-                .headers(
-                        readHeaders(
-                                metadata,
-                                Builder.HTTP_CACHE_CODEC_META_RESPONSE_HEADER_NAME,
-                                Builder.HTTP_CACHE_CODEC_META_RESPONSE_HEADER_VALUE))
-                .body(
-                        PayloadBody.of(
-                                entry.payload(),
-                                MediaType.parse(requiredMetadata(metadata, Builder.HTTP_CACHE_CODEC_META_MEDIA))))
-                .protocol(readProtocol(metadata))
-                .sentRequestAtMillis(readLong(metadata, Builder.HTTP_CACHE_CODEC_META_SENT_AT))
-                .receivedResponseAtMillis(readLong(metadata, Builder.HTTP_CACHE_CODEC_META_RECEIVED_AT)).build();
-    }
-
-    /**
-     * Copies a response for another request.
-     *
-     * @param request  request to associate with the copied response
-     * @param response response whose remaining fields and body reference are retained
-     * @return response copy associated with the supplied request
-     */
-    static HttpResponse copyResponse(final HttpRequest request, final HttpResponse response) {
-        return copyResponse(request, response, copyBody(response));
-    }
-
-    /**
-     * Copies a response for another request with a supplied body.
-     *
-     * @param request  request to associate with the copied response
-     * @param response response whose remaining fields are retained
-     * @param body     body to install in the copy
-     * @return response copy containing the supplied request and body
-     */
-    static HttpResponse copyResponse(final HttpRequest request, final HttpResponse response, final PayloadBody body) {
-        return response.toBuilder().request(request).body(body).build();
-    }
-
-    /**
-     * Returns the response body without materializing or cloning its payload.
-     *
-     * @param response response whose body reference is requested
-     * @return same body instance held by the response
-     */
-    static PayloadBody copyBody(final HttpResponse response) {
-        return response.body();
-    }
-
-    /**
-     * Merges cached and network headers for a 304 response.
-     *
-     * @param cached  cached headers used as the merge base
-     * @param network network headers that replace cached fields of the same name
-     * @return immutable header collection containing cached fields plus network replacements
-     */
-    static Headers mergeHeaders(final Headers cached, final Headers network) {
-        final Headers.Builder merged = cached.newBuilder();
-        for (final Map.Entry<String, List<String>> entry : network.asMap().entrySet()) {
-            for (final String value : entry.getValue()) {
-                merged.set(entry.getKey(), value);
-            }
-        }
-        return merged.build();
-    }
-
-    /**
      * Stores ordered HTTP headers as paired name/value metadata fields.
      *
      * @param target     metadata target
@@ -196,6 +196,21 @@ final class HttpCacheCodec {
         for (int i = 0; i < headers.size(); i++) {
             target.add(nameField, headers.name(i));
             target.add(valueField, headers.value(i));
+        }
+    }
+
+    /**
+     * Reads the stored HTTP status code from cache metadata.
+     *
+     * @param metadata cache entry metadata
+     * @return parsed HTTP status code
+     * @throws ProtocolException if the field is absent or is not a decimal integer
+     */
+    private static int readCode(final Headers metadata) {
+        try {
+            return Integer.parseInt(requiredMetadata(metadata, Builder.HTTP_CACHE_CODEC_META_CODE));
+        } catch (final NumberFormatException e) {
+            throw new ProtocolException("Invalid cached HTTP status code", e);
         }
     }
 
@@ -223,30 +238,24 @@ final class HttpCacheCodec {
     }
 
     /**
-     * Reads a required metadata value and fails fast when a cache entry is not decodable as HTTP.
+     * Reads a non-negative millisecond timestamp from cache metadata.
      *
      * @param metadata cache entry metadata
      * @param name     metadata field name
-     * @return required metadata field content
-     * @throws ProtocolException if the field is absent
+     * @return timestamp value, or {@code 0} when absent
+     * @throws ProtocolException if the stored timestamp is negative or not a decimal integer
      */
-    private static String requiredMetadata(final Headers metadata, final String name) {
+    private static long readLong(final Headers metadata, final String name) {
         final String value = metadata.get(name);
-        return Assert.notNull(value, () -> new ProtocolException("Cache entry missing metadata " + name));
-    }
-
-    /**
-     * Reads the stored HTTP status code from cache metadata.
-     *
-     * @param metadata cache entry metadata
-     * @return parsed HTTP status code
-     * @throws ProtocolException if the field is absent or is not a decimal integer
-     */
-    private static int readCode(final Headers metadata) {
+        if (value == null) {
+            return 0L;
+        }
         try {
-            return Integer.parseInt(requiredMetadata(metadata, Builder.HTTP_CACHE_CODEC_META_CODE));
+            final long parsed = Long.parseLong(value);
+            Assert.isFalse(parsed < 0, () -> new ProtocolException("Cached HTTP timestamp must be non-negative"));
+            return parsed;
         } catch (final NumberFormatException e) {
-            throw new ProtocolException("Invalid cached HTTP status code", e);
+            throw new ProtocolException("Invalid cached HTTP timestamp", e);
         }
     }
 
@@ -270,25 +279,16 @@ final class HttpCacheCodec {
     }
 
     /**
-     * Reads a non-negative millisecond timestamp from cache metadata.
+     * Reads a required metadata value and fails fast when a cache entry is not decodable as HTTP.
      *
      * @param metadata cache entry metadata
      * @param name     metadata field name
-     * @return timestamp value, or {@code 0} when absent
-     * @throws ProtocolException if the stored timestamp is negative or not a decimal integer
+     * @return required metadata field content
+     * @throws ProtocolException if the field is absent
      */
-    private static long readLong(final Headers metadata, final String name) {
+    private static String requiredMetadata(final Headers metadata, final String name) {
         final String value = metadata.get(name);
-        if (value == null) {
-            return 0L;
-        }
-        try {
-            final long parsed = Long.parseLong(value);
-            Assert.isFalse(parsed < 0, () -> new ProtocolException("Cached HTTP timestamp must be non-negative"));
-            return parsed;
-        } catch (final NumberFormatException e) {
-            throw new ProtocolException("Invalid cached HTTP timestamp", e);
-        }
+        return Assert.notNull(value, () -> new ProtocolException("Cache entry missing metadata " + name));
     }
 
 }

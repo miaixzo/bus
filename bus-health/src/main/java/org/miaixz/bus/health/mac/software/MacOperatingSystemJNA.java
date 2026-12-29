@@ -85,13 +85,14 @@ public class MacOperatingSystemJNA extends MacOperatingSystem {
     }
 
     /**
-     * Returns the system boot time.
+     * Returns the desktop windows.
      *
-     * @return the get system boot time result
+     * @param visibleOnly the visible only
+     * @return the get desktop windows result
      */
     @Override
-    public long getSystemBootTime() {
-        return BOOTTIME;
+    public List<OSDesktopWindow> getDesktopWindows(boolean visibleOnly) {
+        return WindowInfo.queryDesktopWindows(visibleOnly);
     }
 
     /**
@@ -115,17 +116,45 @@ public class MacOperatingSystemJNA extends MacOperatingSystem {
     }
 
     /**
-     * Queries the family version info.
+     * Returns the network params.
      *
-     * @return the query family version info result
+     * @return the get network params result
      */
     @Override
-    public Pair<String, OSVersionInfo> queryFamilyVersionInfo() {
-        String family = this.major > 10 || (this.major == 10 && this.minor >= 12) ? "macOS"
-                : System.getProperty("os.name");
-        String codeName = parseCodeName();
-        String buildNumber = SysctlKit.sysctl("kern.osversion", Normal.EMPTY);
-        return new Pair<>(family, new OSVersionInfo(this.osXVersion, codeName, buildNumber));
+    public NetworkParams getNetworkParams() {
+        return new MacNetworkParams();
+    }
+
+    /**
+     * Returns the process.
+     *
+     * @param pid the pid
+     * @return the get process result
+     */
+    @Override
+    public OSProcess getProcess(int pid) {
+        OSProcess proc = new MacOSProcess(pid, this.major, this.minor, this);
+        return proc.getState().equals(OSProcess.State.INVALID) ? null : proc;
+    }
+
+    /**
+     * Returns the process count.
+     *
+     * @return the get process count result
+     */
+    @Override
+    public int getProcessCount() {
+        return queryPids(SystemB.PROC_ALL_PIDS, Normal._0).length;
+    }
+
+    /**
+     * Returns the process id.
+     *
+     * @return the get process id result
+     */
+    @Override
+    public int getProcessId() {
+        return SystemB.INSTANCE.getpid();
     }
 
     /**
@@ -139,6 +168,27 @@ public class MacOperatingSystemJNA extends MacOperatingSystem {
     }
 
     /**
+     * Returns the system boot time.
+     *
+     * @return the get system boot time result
+     */
+    @Override
+    public long getSystemBootTime() {
+        return BOOTTIME;
+    }
+
+    /**
+     * Returns the thread count.
+     *
+     * @return the get thread count result
+     */
+    @Override
+    public int getThreadCount() {
+        int count = queryProcessorSetThreadCount();
+        return count >= Normal._0 ? count : sumProcessThreadCounts();
+    }
+
+    /**
      * Queries the all processes.
      *
      * @return the query all processes result
@@ -146,6 +196,20 @@ public class MacOperatingSystemJNA extends MacOperatingSystem {
     @Override
     public List<OSProcess> queryAllProcesses() {
         return queryProcesses(Arrays.stream(queryPids(SystemB.PROC_ALL_PIDS, Normal._0)));
+    }
+
+    /**
+     * Queries the family version info.
+     *
+     * @return the query family version info result
+     */
+    @Override
+    public Pair<String, OSVersionInfo> queryFamilyVersionInfo() {
+        String family = this.major > 10 || (this.major == 10 && this.minor >= 12) ? "macOS"
+                : System.getProperty("os.name");
+        String codeName = parseCodeName();
+        String buildNumber = SysctlKit.sysctl("kern.osversion", Normal.EMPTY);
+        return new Pair<>(family, new OSVersionInfo(this.osXVersion, codeName, buildNumber));
     }
 
     /**
@@ -172,49 +236,6 @@ public class MacOperatingSystemJNA extends MacOperatingSystem {
         int count = SystemB.INSTANCE.proc_listpids(type, typeInfo, pids, pids.length * SystemB.INT_SIZE)
                 / SystemB.INT_SIZE;
         return Arrays.copyOf(pids, Math.max(Normal._0, Math.min(count, pids.length)));
-    }
-
-    /**
-     * Returns the process.
-     *
-     * @param pid the pid
-     * @return the get process result
-     */
-    @Override
-    public OSProcess getProcess(int pid) {
-        OSProcess proc = new MacOSProcess(pid, this.major, this.minor, this);
-        return proc.getState().equals(OSProcess.State.INVALID) ? null : proc;
-    }
-
-    /**
-     * Returns the process id.
-     *
-     * @return the get process id result
-     */
-    @Override
-    public int getProcessId() {
-        return SystemB.INSTANCE.getpid();
-    }
-
-    /**
-     * Returns the process count.
-     *
-     * @return the get process count result
-     */
-    @Override
-    public int getProcessCount() {
-        return queryPids(SystemB.PROC_ALL_PIDS, Normal._0).length;
-    }
-
-    /**
-     * Returns the thread count.
-     *
-     * @return the get thread count result
-     */
-    @Override
-    public int getThreadCount() {
-        int count = queryProcessorSetThreadCount();
-        return count >= Normal._0 ? count : sumProcessThreadCounts();
     }
 
     /**
@@ -262,27 +283,6 @@ public class MacOperatingSystemJNA extends MacOperatingSystem {
             }
         }
         return numberOfThreads;
-    }
-
-    /**
-     * Returns the network params.
-     *
-     * @return the get network params result
-     */
-    @Override
-    public NetworkParams getNetworkParams() {
-        return new MacNetworkParams();
-    }
-
-    /**
-     * Returns the desktop windows.
-     *
-     * @param visibleOnly the visible only
-     * @return the get desktop windows result
-     */
-    @Override
-    public List<OSDesktopWindow> getDesktopWindows(boolean visibleOnly) {
-        return WindowInfo.queryDesktopWindows(visibleOnly);
     }
 
 }

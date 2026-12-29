@@ -51,6 +51,24 @@ public class CronPatternBuilder implements Builder<String> {
     }
 
     /**
+     * Builds the cron expression string.
+     *
+     * @return The cron expression string.
+     */
+    @Override
+    public String build() {
+        for (int i = Part.MINUTE.ordinal(); i < Part.YEAR.ordinal(); i++) {
+            // For fields from MINUTE to DAY_OF_WEEK, use the default value ('*') if not set by the user.
+            // The SECOND and YEAR fields are ignored if not set.
+            if (StringKit.isBlank(parts[i])) {
+                parts[i] = Symbol.STAR;
+            }
+        }
+
+        return StringJoiner.of(Symbol.SPACE).setNullMode(StringJoiner.NullMode.IGNORE).append(this.parts).toString();
+    }
+
+    /**
      * Creates a new CronPatternBuilder.
      *
      * @return A new {@link CronPatternBuilder} instance.
@@ -60,17 +78,15 @@ public class CronPatternBuilder implements Builder<String> {
     }
 
     /**
-     * Sets a list of values for a specific part of the cron expression.
+     * Sets the raw string value for a specific part of the cron expression.
      *
-     * @param part   The cron expression part (e.g., SECOND, MINUTE, HOUR).
-     * @param values The list of time values.
+     * @param part  The cron expression part (e.g., SECOND, MINUTE, HOUR).
+     * @param value The expression value for the part (e.g., "*", "1,2", "5-12").
      * @return this builder instance for chaining.
      */
-    public CronPatternBuilder setValues(final Part part, final int... values) {
-        for (final int value : values) {
-            part.checkValue(value);
-        }
-        return set(part, ArrayKit.join(values, Symbol.COMMA));
+    public CronPatternBuilder set(final Part part, final String value) {
+        parts[part.ordinal()] = value;
+        return this;
     }
 
     /**
@@ -89,33 +105,17 @@ public class CronPatternBuilder implements Builder<String> {
     }
 
     /**
-     * Sets the raw string value for a specific part of the cron expression.
+     * Sets a list of values for a specific part of the cron expression.
      *
-     * @param part  The cron expression part (e.g., SECOND, MINUTE, HOUR).
-     * @param value The expression value for the part (e.g., "*", "1,2", "5-12").
+     * @param part   The cron expression part (e.g., SECOND, MINUTE, HOUR).
+     * @param values The list of time values.
      * @return this builder instance for chaining.
      */
-    public CronPatternBuilder set(final Part part, final String value) {
-        parts[part.ordinal()] = value;
-        return this;
-    }
-
-    /**
-     * Builds the cron expression string.
-     *
-     * @return The cron expression string.
-     */
-    @Override
-    public String build() {
-        for (int i = Part.MINUTE.ordinal(); i < Part.YEAR.ordinal(); i++) {
-            // For fields from MINUTE to DAY_OF_WEEK, use the default value ('*') if not set by the user.
-            // The SECOND and YEAR fields are ignored if not set.
-            if (StringKit.isBlank(parts[i])) {
-                parts[i] = Symbol.STAR;
-            }
+    public CronPatternBuilder setValues(final Part part, final int... values) {
+        for (final int value : values) {
+            part.checkValue(value);
         }
-
-        return StringJoiner.of(Symbol.SPACE).setNullMode(StringJoiner.NullMode.IGNORE).append(this.parts).toString();
+        return set(part, ArrayKit.join(values, Symbol.COMMA));
     }
 
 }

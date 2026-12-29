@@ -38,13 +38,16 @@ public interface Value {
     Value NULL = new Value() {
 
         /**
-         * Returns whether this value has no content.
+         * Calculates the number of bytes required to encode this value.
          *
-         * @return {@code true} if the value has no content
+         * @param encOpts    the encoding options
+         * @param explicitVR whether the value representation is explicit
+         * @param vr         the value representation
+         * @return the calculated length in bytes
          */
         @Override
-        public boolean isEmpty() {
-            return true;
+        public int calcLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
+            return vr == VR.SQ && encOpts.undefEmptySequenceLength ? 8 : 0;
         }
 
         /**
@@ -61,36 +64,13 @@ public interface Value {
         }
 
         /**
-         * Writes this value to the output stream.
+         * Returns whether this value has no content.
          *
-         * @param dos the output stream
-         * @param vr  the value representation
+         * @return {@code true} if the value has no content
          */
         @Override
-        public void writeTo(ImageOutputStream dos, VR vr) {
-        }
-
-        /**
-         * Calculates the number of bytes required to encode this value.
-         *
-         * @param encOpts    the encoding options
-         * @param explicitVR whether the value representation is explicit
-         * @param vr         the value representation
-         * @return the calculated length in bytes
-         */
-        @Override
-        public int calcLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
-            return vr == VR.SQ && encOpts.undefEmptySequenceLength ? 8 : 0;
-        }
-
-        /**
-         * Returns a string representation of this value.
-         *
-         * @return a string representation of this value
-         */
-        @Override
-        public String toString() {
-            return Normal.EMPTY;
+        public boolean isEmpty() {
+            return true;
         }
 
         /**
@@ -105,7 +85,47 @@ public interface Value {
             return new byte[] {};
         }
 
+        /**
+         * Returns a string representation of this value.
+         *
+         * @return a string representation of this value
+         */
+        @Override
+        public String toString() {
+            return Normal.EMPTY;
+        }
+
+        /**
+         * Writes this value to the output stream.
+         *
+         * @param dos the output stream
+         * @param vr  the value representation
+         */
+        @Override
+        public void writeTo(ImageOutputStream dos, VR vr) {
+        }
+
     };
+
+    /**
+     * Executes the calc length operation.
+     *
+     * @param encOpts    the enc opts.
+     * @param explicitVR the explicit vr.
+     * @param vr         the vr.
+     * @return the operation result.
+     */
+    int calcLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr);
+
+    /**
+     * Gets the encoded length.
+     *
+     * @param encOpts    the enc opts.
+     * @param explicitVR the explicit vr.
+     * @param vr         the vr.
+     * @return the encoded length.
+     */
+    int getEncodedLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr);
 
     /**
      * Determines whether empty.
@@ -132,25 +152,5 @@ public interface Value {
      * @throws IOException if the operation cannot be completed.
      */
     void writeTo(ImageOutputStream out, VR vr) throws IOException;
-
-    /**
-     * Executes the calc length operation.
-     *
-     * @param encOpts    the enc opts.
-     * @param explicitVR the explicit vr.
-     * @param vr         the vr.
-     * @return the operation result.
-     */
-    int calcLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr);
-
-    /**
-     * Gets the encoded length.
-     *
-     * @param encOpts    the enc opts.
-     * @param explicitVR the explicit vr.
-     * @param vr         the vr.
-     * @return the encoded length.
-     */
-    int getEncodedLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr);
 
 }

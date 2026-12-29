@@ -51,6 +51,16 @@ public class Terrain extends Samsara {
     }
 
     /**
+     * Gets the next {@code Terrain} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code Terrain} instance.
+     */
+    public Terrain next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
      * Creates a {@code Terrain} instance from its index.
      *
      * @param index The index of the stage.
@@ -68,16 +78,6 @@ public class Terrain extends Samsara {
      */
     public static Terrain fromName(String name) {
         return new Terrain(name);
-    }
-
-    /**
-     * Gets the next {@code Terrain} in the cycle.
-     *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code Terrain} instance.
-     */
-    public Terrain next(int n) {
-        return fromIndex(nextIndex(n));
     }
 
 }

@@ -81,6 +81,27 @@ public record ToutiaoOptions(Vendor.Id vendor, Vendor.Variant variant, String cl
     }
 
     /**
+     * Returns a diagnostic representation without client, credential-reference, or callback values.
+     *
+     * @return redacted immutable options summary
+     */
+    @Override
+    public String toString() {
+        return "ToutiaoOptions[vendor=" + vendor + Builder.VARIANT + variant
+                + ", clientId=[REDACTED], credential=[REDACTED], redirectUri=[REDACTED], scopes=[]]";
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<ToutiaoOptions> type() {
+        return ToutiaoOptions.class;
+    }
+
+    /**
      * Validates one absolute credential-free fragmentless application callback.
      *
      * @param value callback URI registered with Toutiao
@@ -101,27 +122,6 @@ public record ToutiaoOptions(Vendor.Id vendor, Vendor.Variant variant, String cl
         } catch (URISyntaxException cause) {
             throw new ValidateException("Toutiao redirect URI is invalid", cause);
         }
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<ToutiaoOptions> type() {
-        return ToutiaoOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic representation without client, credential-reference, or callback values.
-     *
-     * @return redacted immutable options summary
-     */
-    @Override
-    public String toString() {
-        return "ToutiaoOptions[vendor=" + vendor + Builder.VARIANT + variant
-                + ", clientId=[REDACTED], credential=[REDACTED], redirectUri=[REDACTED], scopes=[]]";
     }
 
 }

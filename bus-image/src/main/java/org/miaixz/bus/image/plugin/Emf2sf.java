@@ -66,69 +66,6 @@ public class Emf2sf {
     }
 
     /**
-     * Sets the output directory for the extracted single-frame files. If the directory does not exist, it will be
-     * created.
-     *
-     * @param outDir The destination directory.
-     */
-    public void setOutputDirectory(File outDir) {
-        outDir.mkdirs();
-        this.outDir = outDir;
-    }
-
-    /**
-     * Sets the format for the output filenames using a {@link DecimalFormat} pattern.
-     *
-     * @param outFileFormat The pattern for formatting the frame number in the filename.
-     */
-    public void setOutputFileFormat(String outFileFormat) {
-        this.outFileFormat = new DecimalFormat(outFileFormat);
-    }
-
-    /**
-     * Sets the specific frames to be extracted. The frame numbers are 1-based.
-     *
-     * @param frames An array of frame numbers to extract.
-     */
-    public void setFrames(int[] frames) {
-        this.frames = frames;
-    }
-
-    /**
-     * Sets whether to preserve the original Series Instance UID in the extracted frames.
-     *
-     * @param PreserveSeriesInstanceUID {@code true} to preserve the Series Instance UID, {@code false} to generate a
-     *                                  new one.
-     */
-    public void setPreserveSeriesInstanceUID(boolean PreserveSeriesInstanceUID) {
-        extractor.setPreserveSeriesInstanceUID(PreserveSeriesInstanceUID);
-    }
-
-    /**
-     * Sets the format for the Instance Number in the extracted single-frame objects.
-     *
-     * @param instanceNumberFormat A {@link java.util.Formatter} pattern string.
-     */
-    public void setInstanceNumberFormat(String instanceNumberFormat) {
-        extractor.setInstanceNumberFormat(instanceNumberFormat);
-    }
-
-    /**
-     * Generates a filename for an extracted frame.
-     *
-     * @param srcFile The source multi-frame file.
-     * @param frame   The 1-based frame number.
-     * @return The generated filename string.
-     */
-    private String fname(File srcFile, int frame) {
-        if (outFileFormat != null)
-            synchronized (outFileFormat) {
-                return outFileFormat.format(frame);
-            }
-        return String.format(srcFile.getName() + "-%04d", frame);
-    }
-
-    /**
      * Extracts frames from a given multi-frame DICOM file. If specific frames are set via {@link #setFrames(int[])},
      * only those are extracted. Otherwise, all frames are extracted.
      *
@@ -159,6 +96,54 @@ public class Emf2sf {
     }
 
     /**
+     * Sets the specific frames to be extracted. The frame numbers are 1-based.
+     *
+     * @param frames An array of frame numbers to extract.
+     */
+    public void setFrames(int[] frames) {
+        this.frames = frames;
+    }
+
+    /**
+     * Sets the format for the Instance Number in the extracted single-frame objects.
+     *
+     * @param instanceNumberFormat A {@link java.util.Formatter} pattern string.
+     */
+    public void setInstanceNumberFormat(String instanceNumberFormat) {
+        extractor.setInstanceNumberFormat(instanceNumberFormat);
+    }
+
+    /**
+     * Sets the output directory for the extracted single-frame files. If the directory does not exist, it will be
+     * created.
+     *
+     * @param outDir The destination directory.
+     */
+    public void setOutputDirectory(File outDir) {
+        outDir.mkdirs();
+        this.outDir = outDir;
+    }
+
+    /**
+     * Sets the format for the output filenames using a {@link DecimalFormat} pattern.
+     *
+     * @param outFileFormat The pattern for formatting the frame number in the filename.
+     */
+    public void setOutputFileFormat(String outFileFormat) {
+        this.outFileFormat = new DecimalFormat(outFileFormat);
+    }
+
+    /**
+     * Sets whether to preserve the original Series Instance UID in the extracted frames.
+     *
+     * @param PreserveSeriesInstanceUID {@code true} to preserve the Series Instance UID, {@code false} to generate a
+     *                                  new one.
+     */
+    public void setPreserveSeriesInstanceUID(boolean PreserveSeriesInstanceUID) {
+        extractor.setPreserveSeriesInstanceUID(PreserveSeriesInstanceUID);
+    }
+
+    /**
      * Extracts a single frame from the source dataset and writes it to a new file.
      *
      * @param file  The original source file, used for naming the output.
@@ -175,6 +160,21 @@ public class Emf2sf {
                     fmi != null ? sf.createFileMetaInformation(fmi.getString(Tag.TransferSyntaxUID)) : null,
                     sf);
         }
+    }
+
+    /**
+     * Generates a filename for an extracted frame.
+     *
+     * @param srcFile The source multi-frame file.
+     * @param frame   The 1-based frame number.
+     * @return The generated filename string.
+     */
+    private String fname(File srcFile, int frame) {
+        if (outFileFormat != null)
+            synchronized (outFileFormat) {
+                return outFileFormat.format(frame);
+            }
+        return String.format(srcFile.getName() + "-%04d", frame);
     }
 
 }

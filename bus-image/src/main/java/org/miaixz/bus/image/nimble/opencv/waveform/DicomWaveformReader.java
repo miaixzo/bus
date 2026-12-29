@@ -51,12 +51,10 @@ public class DicomWaveformReader {
     }
 
     /**
-     * Returns the native codec handle without transferring ownership.
-     *
-     * @return the wrapped native codec handle
+     * Allocates a native T.261 waveform decoder.
      */
-    public long getNativeObjAddr() {
-        return nativeObj;
+    public DicomWaveformReader() {
+        this(DicomWaveformReader_0());
     }
 
     /**
@@ -70,10 +68,84 @@ public class DicomWaveformReader {
     }
 
     /**
-     * Allocates a native T.261 waveform decoder.
+     * Returns the significant width of decoded waveform samples.
+     *
+     * @return stored sample width in bits
      */
-    public DicomWaveformReader() {
-        this(DicomWaveformReader_0());
+    public int bitDepth() {
+        return bitDepth_0(nativeObj);
+    }
+
+    /**
+     * Returns the number of interleaved channels in each sample row.
+     *
+     * @return channel count
+     */
+    public int channels() {
+        return channels_0(nativeObj);
+    }
+
+    /**
+     * Closes the waveform codec or transcoder and releases resources according to its ownership policy.
+     */
+    public void close() {
+        close_0(nativeObj);
+    }
+
+    /**
+     * Returns the number of sample rows in a frame sequence.
+     *
+     * @param index zero-based frame sequence index
+     * @return sample rows in the frame sequence
+     */
+    public int frameSequenceLength(int index) {
+        return frameSequenceLength_0(nativeObj, index);
+    }
+
+    /**
+     * Returns the first sample row of an indexed frame sequence.
+     *
+     * @param index zero-based frame sequence index
+     * @return zero-based first sample row
+     */
+    public long frameSequenceStart(int index) {
+        return frameSequenceStart_0(nativeObj, index);
+    }
+
+    /**
+     * Returns the native codec handle without transferring ownership.
+     *
+     * @return the wrapped native codec handle
+     */
+    public long getNativeObjAddr() {
+        return nativeObj;
+    }
+
+    /**
+     * Reports whether the native waveform codec is open.
+     *
+     * @return true when the native codec has an open stream
+     */
+    public boolean isOpened() {
+        return isOpened_0(nativeObj);
+    }
+
+    /**
+     * Returns the number of independently indexed frame sequences.
+     *
+     * @return frame sequence count
+     */
+    public int numFrameSequences() {
+        return numFrameSequences_0(nativeObj);
+    }
+
+    /**
+     * Returns the number of sample rows in the encoded recording.
+     *
+     * @return sample rows per channel
+     */
+    public long numSamples() {
+        return numSamples_0(nativeObj);
     }
 
     /**
@@ -105,87 +177,6 @@ public class DicomWaveformReader {
     }
 
     /**
-     * Reports whether the native waveform codec is open.
-     *
-     * @return true when the native codec has an open stream
-     */
-    public boolean isOpened() {
-        return isOpened_0(nativeObj);
-    }
-
-    /**
-     * Closes the waveform codec or transcoder and releases resources according to its ownership policy.
-     */
-    public void close() {
-        close_0(nativeObj);
-    }
-
-    /**
-     * Returns the number of interleaved channels in each sample row.
-     *
-     * @return channel count
-     */
-    public int channels() {
-        return channels_0(nativeObj);
-    }
-
-    /**
-     * Returns the significant width of decoded waveform samples.
-     *
-     * @return stored sample width in bits
-     */
-    public int bitDepth() {
-        return bitDepth_0(nativeObj);
-    }
-
-    /**
-     * Returns the waveform sampling frequency in hertz.
-     *
-     * @return samples per second, or zero when unavailable
-     */
-    public double samplingFrequency() {
-        return samplingFrequency_0(nativeObj);
-    }
-
-    /**
-     * Returns the number of sample rows in the encoded recording.
-     *
-     * @return sample rows per channel
-     */
-    public long numSamples() {
-        return numSamples_0(nativeObj);
-    }
-
-    /**
-     * Returns the number of independently indexed frame sequences.
-     *
-     * @return frame sequence count
-     */
-    public int numFrameSequences() {
-        return numFrameSequences_0(nativeObj);
-    }
-
-    /**
-     * Returns the first sample row of an indexed frame sequence.
-     *
-     * @param index zero-based frame sequence index
-     * @return zero-based first sample row
-     */
-    public long frameSequenceStart(int index) {
-        return frameSequenceStart_0(nativeObj, index);
-    }
-
-    /**
-     * Returns the number of sample rows in a frame sequence.
-     *
-     * @param index zero-based frame sequence index
-     * @return sample rows in the frame sequence
-     */
-    public int frameSequenceLength(int index) {
-        return frameSequenceLength_0(nativeObj, index);
-    }
-
-    /**
      * Decodes sample rows into a caller-owned output matrix.
      *
      * @param startSample zero-based first sample row to decode
@@ -198,11 +189,92 @@ public class DicomWaveformReader {
     }
 
     /**
+     * Returns the waveform sampling frequency in hertz.
+     *
+     * @return samples per second, or zero when unavailable
+     */
+    public double samplingFrequency() {
+        return samplingFrequency_0(nativeObj);
+    }
+
+    /**
+     * Returns the significant width of decoded waveform samples.
+     *
+     * @param nativeObj native codec instance handle
+     * @return stored sample width in bits
+     */
+    private static native int bitDepth_0(long nativeObj);
+
+    /**
+     * Returns the number of interleaved channels in each sample row.
+     *
+     * @param nativeObj native codec instance handle
+     * @return channel count
+     */
+    private static native int channels_0(long nativeObj);
+
+    /**
+     * Closes the waveform codec or transcoder and releases resources according to its ownership policy.
+     *
+     * @param nativeObj native codec instance handle
+     */
+    private static native void close_0(long nativeObj);
+
+    /**
+     * Deletes the native waveform codec instance retained by the cleanup action.
+     *
+     * @param nativeObj native codec instance handle
+     */
+    private static native void delete(long nativeObj);
+
+    /**
      * Allocates a native waveform codec instance.
      *
      * @return nonzero native codec handle
      */
     private static native long DicomWaveformReader_0();
+
+    /**
+     * Returns the number of sample rows in a frame sequence.
+     *
+     * @param nativeObj native codec instance handle
+     * @param index     zero-based frame sequence index
+     * @return sample rows in the frame sequence
+     */
+    private static native int frameSequenceLength_0(long nativeObj, int index);
+
+    /**
+     * Returns the first sample row of an indexed frame sequence.
+     *
+     * @param nativeObj native codec instance handle
+     * @param index     zero-based frame sequence index
+     * @return zero-based first sample row
+     */
+    private static native long frameSequenceStart_0(long nativeObj, int index);
+
+    /**
+     * Reports whether the native waveform codec is open.
+     *
+     * @param nativeObj native codec instance handle
+     * @return true when the native codec has an open stream
+     */
+    private static native boolean isOpened_0(long nativeObj);
+
+    /**
+     * Returns the number of independently indexed frame sequences.
+     *
+     * @param nativeObj native codec instance handle
+     * @return frame sequence count
+     */
+    private static native int numFrameSequences_0(long nativeObj);
+
+    /**
+     * Returns the number of sample rows in the encoded recording.
+     *
+     * @param nativeObj native codec instance handle
+     * @return sample rows per channel
+     */
+    private static native long numSamples_0(long nativeObj);
 
     /**
      * Opens a T.261 waveform stream stored in a native byte matrix.
@@ -229,79 +301,6 @@ public class DicomWaveformReader {
             long seglength_mat_nativeObj);
 
     /**
-     * Reports whether the native waveform codec is open.
-     *
-     * @param nativeObj native codec instance handle
-     * @return true when the native codec has an open stream
-     */
-    private static native boolean isOpened_0(long nativeObj);
-
-    /**
-     * Closes the waveform codec or transcoder and releases resources according to its ownership policy.
-     *
-     * @param nativeObj native codec instance handle
-     */
-    private static native void close_0(long nativeObj);
-
-    /**
-     * Returns the number of interleaved channels in each sample row.
-     *
-     * @param nativeObj native codec instance handle
-     * @return channel count
-     */
-    private static native int channels_0(long nativeObj);
-
-    /**
-     * Returns the significant width of decoded waveform samples.
-     *
-     * @param nativeObj native codec instance handle
-     * @return stored sample width in bits
-     */
-    private static native int bitDepth_0(long nativeObj);
-
-    /**
-     * Returns the waveform sampling frequency in hertz.
-     *
-     * @param nativeObj native codec instance handle
-     * @return samples per second, or zero when unavailable
-     */
-    private static native double samplingFrequency_0(long nativeObj);
-
-    /**
-     * Returns the number of sample rows in the encoded recording.
-     *
-     * @param nativeObj native codec instance handle
-     * @return sample rows per channel
-     */
-    private static native long numSamples_0(long nativeObj);
-
-    /**
-     * Returns the number of independently indexed frame sequences.
-     *
-     * @param nativeObj native codec instance handle
-     * @return frame sequence count
-     */
-    private static native int numFrameSequences_0(long nativeObj);
-
-    /**
-     * Returns the first sample row of an indexed frame sequence.
-     *
-     * @param nativeObj native codec instance handle
-     * @param index     zero-based frame sequence index
-     * @return zero-based first sample row
-     */
-    private static native long frameSequenceStart_0(long nativeObj, int index);
-
-    /**
-     * Returns the number of sample rows in a frame sequence.
-     *
-     * @param nativeObj native codec instance handle
-     * @param index     zero-based frame sequence index
-     * @return sample rows in the frame sequence
-     */
-    private static native int frameSequenceLength_0(long nativeObj, int index);
-
-    /**
      * Decodes sample rows into a caller-owned output matrix.
      *
      * @param nativeObj         native codec instance handle
@@ -313,10 +312,11 @@ public class DicomWaveformReader {
     private static native boolean read_0(long nativeObj, long startSample, int count, long samples_nativeObj);
 
     /**
-     * Deletes the native waveform codec instance retained by the cleanup action.
+     * Returns the waveform sampling frequency in hertz.
      *
      * @param nativeObj native codec instance handle
+     * @return samples per second, or zero when unavailable
      */
-    private static native void delete(long nativeObj);
+    private static native double samplingFrequency_0(long nativeObj);
 
 }

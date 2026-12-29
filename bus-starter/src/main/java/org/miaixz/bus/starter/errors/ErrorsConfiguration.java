@@ -70,15 +70,18 @@ public class ErrorsConfiguration {
     }
 
     /**
-     * Installs standard Bus error logging and releases this context's subscription on shutdown.
+     * Compiles the shared native HTTP rules once for a selected listener.
      *
-     * @return subscription owned by the application context
+     * @param properties bound Bus error settings
+     * @param target     listener requesting its policy
+     * @return compiled policy, or null when this listener uses its protocol or legacy error format
      */
-    @Bean(destroyMethod = "close")
-    @ConditionalOnProperty(prefix = GeniusBuilder.ERRORS_LOGGING, name = "enabled", matchIfMissing = true)
-    @ConditionalOnMissingBean(name = "busErrorLogging")
-    ErrorBoundary.Subscription busErrorLogging() {
-        return ErrorObserver.install();
+    @Nullable
+    public static HttpErrorPolicy policy(ErrorsProperties properties, ErrorsProperties.Target target) {
+        var routing = properties.routing();
+        return routing.enabled() && routing.targets().contains(target)
+                ? HttpErrorPolicy.forStatuses(routing.pathPrefixes(), routing.statuses(), routing.cacheControl())
+                : null;
     }
 
     /**
@@ -101,18 +104,15 @@ public class ErrorsConfiguration {
     }
 
     /**
-     * Compiles the shared native HTTP rules once for a selected listener.
+     * Installs standard Bus error logging and releases this context's subscription on shutdown.
      *
-     * @param properties bound Bus error settings
-     * @param target     listener requesting its policy
-     * @return compiled policy, or null when this listener uses its protocol or legacy error format
+     * @return subscription owned by the application context
      */
-    @Nullable
-    public static HttpErrorPolicy policy(ErrorsProperties properties, ErrorsProperties.Target target) {
-        var routing = properties.routing();
-        return routing.enabled() && routing.targets().contains(target)
-                ? HttpErrorPolicy.forStatuses(routing.pathPrefixes(), routing.statuses(), routing.cacheControl())
-                : null;
+    @Bean(destroyMethod = "close")
+    @ConditionalOnProperty(prefix = GeniusBuilder.ERRORS_LOGGING, name = "enabled", matchIfMissing = true)
+    @ConditionalOnMissingBean(name = "busErrorLogging")
+    ErrorBoundary.Subscription busErrorLogging() {
+        return ErrorObserver.install();
     }
 
     /**
@@ -131,32 +131,6 @@ public class ErrorsConfiguration {
         }
 
         /**
-         * Installs the Servlet guard before application filters and across container error dispatch.
-         *
-         * @return dispatch-aware filter registration
-         * @param boundary configured error boundary for the listener
-         */
-        @Bean
-        FilterRegistrationBean<ServletErrorFilter> busServletErrors(ErrorBoundary boundary) {
-            var registration = new FilterRegistrationBean<>(new ServletErrorFilter(boundary));
-            registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
-            registration.setAsyncSupported(true);
-            registration
-                    .setDispatcherTypes(EnumSet.of(DispatcherType.REQUEST, DispatcherType.ASYNC, DispatcherType.ERROR));
-            return registration;
-        }
-
-        /**
-         * Installs public validation for the existing MVC business envelope.
-         *
-         * @return advice for legacy Message errors
-         */
-        @Bean
-        MvcPublicMessageAdvice busPublicMessageAdvice() {
-            return new MvcPublicMessageAdvice();
-        }
-
-        /**
          * Installs the safe fallback after specific controller and advice handlers and before Spring default writers.
          *
          * @param resolvers MVC's ordered exception resolvers
@@ -170,6 +144,32 @@ public class ErrorsConfiguration {
                 }
             }
             resolvers.add(MvcErrorAdvice::resolveFallback);
+        }
+
+        /**
+         * Installs public validation for the existing MVC business envelope.
+         *
+         * @return advice for legacy Message errors
+         */
+        @Bean
+        MvcPublicMessageAdvice busPublicMessageAdvice() {
+            return new MvcPublicMessageAdvice();
+        }
+
+        /**
+         * Installs the Servlet guard before application filters and across container error dispatch.
+         *
+         * @return dispatch-aware filter registration
+         * @param boundary configured error boundary for the listener
+         */
+        @Bean
+        FilterRegistrationBean<ServletErrorFilter> busServletErrors(ErrorBoundary boundary) {
+            var registration = new FilterRegistrationBean<>(new ServletErrorFilter(boundary));
+            registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+            registration.setAsyncSupported(true);
+            registration
+                    .setDispatcherTypes(EnumSet.of(DispatcherType.REQUEST, DispatcherType.ASYNC, DispatcherType.ERROR));
+            return registration;
         }
 
         /**

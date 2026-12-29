@@ -184,102 +184,6 @@ public class AuthorizationCodeIssuer {
     }
 
     /**
-     * Determines whether a stored consent exactly belongs to the request and covers every requested value.
-     *
-     * @param consent optional stored consent
-     * @param request current validated consent request
-     * @param now     current shared-clock instant
-     * @return whether the stored consent may be reused
-     */
-    private static boolean covering(
-            final ConsentService.Snapshot consent,
-            final ConsentService.Request request,
-            final Instant now) {
-        return consent != null && consent.activeAt(now) && consent.sourceId().equals(request.sourceId())
-                && consent.providerId().equals(request.providerId()) && consent.subject().equals(request.subject())
-                && consent.clientId().equals(request.clientId()) && consent.scopes().containsAll(request.scopes())
-                && consent.resources().containsAll(request.resources());
-    }
-
-    /**
-     * Verifies that an external consent record result represents the approved decision just submitted.
-     *
-     * @param consent  returned persisted snapshot
-     * @param decision approved consent decision
-     * @param now      record operation instant
-     * @return whether the returned snapshot is coherent and active
-     */
-    private static boolean recorded(
-            final ConsentService.Snapshot consent,
-            final ConsentService.Decision decision,
-            final Instant now) {
-        return consent != null && consent.activeAt(now) && consent.sourceId().equals(decision.request().sourceId())
-                && consent.providerId().equals(decision.request().providerId())
-                && consent.subject().equals(decision.request().subject())
-                && consent.clientId().equals(decision.request().clientId())
-                && consent.scopes().equals(decision.grantedScopes())
-                && consent.resources().equals(decision.request().resources());
-    }
-
-    /**
-     * Reads the non-sensitive registered client display name with the identifier as a deterministic fallback.
-     *
-     * @param client resolved client registration
-     * @return non-blank consent display name
-     */
-    private static String clientName(final ConsumerMetadata client) {
-        final JsonValue value = client.metadata().values().get(CLIENT_NAME);
-        if (value instanceof JsonValue.StringValue text && !text.value().isBlank()) {
-            return text.value();
-        }
-        return client.id();
-    }
-
-    /**
-     * Creates a consent operational failure carrying only safe OAuth routing detail.
-     *
-     * @param description non-sensitive operational description
-     * @param redirectUri registration-validated redirect target
-     * @return failed authorization outcome
-     */
-    private static Outcome<Result> consentFailure(final String description, final String redirectUri) {
-        return Outcome.failed(failure(ErrorCode._500, OAuth2ErrorCode.SERVER_ERROR, description, redirectUri));
-    }
-
-    /**
-     * Creates a safe framework failure and includes redirect routing only after exact registration validation.
-     *
-     * @param error       existing Bus error definition
-     * @param oauthError  registered OAuth error code
-     * @param description non-sensitive diagnostic description
-     * @param redirectUri validated redirect target, or {@code null} before redirect validation
-     * @return immutable safe failure
-     */
-    private static Outcome.Failure failure(
-            final Errors error,
-            final OAuth2ErrorCode oauthError,
-            final String description,
-            final String redirectUri) {
-        final Map<String, JsonValue> details = new LinkedHashMap<>();
-        details.put(org.miaixz.bus.auth.Builder.OAUTH_ERROR, new JsonValue.StringValue(oauthError.value()));
-        if (redirectUri != null) {
-            details.put(OAuth2.Parameters.REDIRECT_URI, new JsonValue.StringValue(redirectUri));
-            details.put(org.miaixz.bus.auth.Builder.REDIRECT_VALIDATED, new JsonValue.BooleanValue(true));
-        }
-        return new Outcome.Failure(error, description, new JsonValue.ObjectValue(details));
-    }
-
-    /**
-     * Creates an already-completed stage for synchronous validation outcomes.
-     *
-     * @param outcome completed authorization outcome
-     * @return completed stage
-     */
-    private static CompletionStage<Outcome<Result>> completed(final Outcome<Result> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Authorizes one standard request and returns its response with the validated HTTP redirect target.
      *
      * @param request internal authorization request with an optional protocol binding
@@ -563,57 +467,27 @@ public class AuthorizationCodeIssuer {
     }
 
     /**
-     * Selects and validates the exact redirect target for a resolved client registration.
+     * Reads the non-sensitive registered client display name with the identifier as a deterministic fallback.
      *
-     * @param requested original redirect value or null when omitted
-     * @param client    resolved client registration
-     * @return exact registration-validated redirect URI
-     * @throws ValidateException if no unambiguous registered target exists
+     * @param client resolved client registration
+     * @return non-blank consent display name
      */
-    private String selectRedirectUri(final String requested, final ConsumerMetadata client) {
-        if (requested == null && client.redirectUris().size() != 1) {
-            throw new ValidateException(
-                    "OAuth 2.x redirect URI may be omitted only when the client has one registered redirect URI");
+    private static String clientName(final ConsumerMetadata client) {
+        final JsonValue value = client.metadata().values().get(CLIENT_NAME);
+        if (value instanceof JsonValue.StringValue text && !text.value().isBlank()) {
+            return text.value();
         }
-        final String selected = requested == null ? client.redirectUris().get(0) : requested;
-        AuthorizationRequest.validateRedirectUri(selected, client, redirectUriValidator, strict);
-        return selected;
+        return client.id();
     }
 
     /**
-     * Validates the response type, scope bounds, and mandatory S256 PKCE binding after redirect safety is established.
+     * Creates an already-completed stage for synchronous validation outcomes.
      *
-     * @param request decoded authorization request
-     * @param client  resolved client registration
-     * @return closed validation result used to select the registered OAuth error code
+     * @param outcome completed authorization outcome
+     * @return completed stage
      */
-    private Validation validateAuthorizedRequest(final AuthorizationRequest request, final ConsumerMetadata client) {
-        if (!ResponseType.CODE.equals(request.responseType())) {
-            return Validation.UNSUPPORTED_RESPONSE_TYPE;
-        }
-        if (strict && request.scope().isEmpty()) {
-            return Validation.INVALID_SCOPE;
-        }
-        if (!request.scope().isEmpty()) {
-            final List<String> requested = request.scope().getOrNull().values();
-            try {
-                scopeValidator.validateRequested(requested, client.scopes());
-                scopeValidator.validateRequested(requested, options.scopesSupported());
-            } catch (RuntimeException exception) {
-                return Validation.INVALID_SCOPE;
-            }
-        }
-        if (strict) {
-            try {
-                request.requireS256();
-            } catch (RuntimeException invalid) {
-                return Validation.INVALID_REQUEST;
-            }
-        } else if (options.pkceRequired() && (request.codeChallenge().isEmpty()
-                || !PkceMethod.S256.value().equals(request.codeChallengeMethod().getOrNull()))) {
-            return Validation.INVALID_REQUEST;
-        }
-        return Validation.VALID;
+    private static CompletionStage<Outcome<Result>> completed(final Outcome<Result> outcome) {
+        return CompletableFuture.completedFuture(outcome);
     }
 
     /**
@@ -703,6 +577,35 @@ public class AuthorizationCodeIssuer {
     }
 
     /**
+     * Creates a consent operational failure carrying only safe OAuth routing detail.
+     *
+     * @param description non-sensitive operational description
+     * @param redirectUri registration-validated redirect target
+     * @return failed authorization outcome
+     */
+    private static Outcome<Result> consentFailure(final String description, final String redirectUri) {
+        return Outcome.failed(failure(ErrorCode._500, OAuth2ErrorCode.SERVER_ERROR, description, redirectUri));
+    }
+
+    /**
+     * Determines whether a stored consent exactly belongs to the request and covers every requested value.
+     *
+     * @param consent optional stored consent
+     * @param request current validated consent request
+     * @param now     current shared-clock instant
+     * @return whether the stored consent may be reused
+     */
+    private static boolean covering(
+            final ConsentService.Snapshot consent,
+            final ConsentService.Request request,
+            final Instant now) {
+        return consent != null && consent.activeAt(now) && consent.sourceId().equals(request.sourceId())
+                && consent.providerId().equals(request.providerId()) && consent.subject().equals(request.subject())
+                && consent.clientId().equals(request.clientId()) && consent.scopes().containsAll(request.scopes())
+                && consent.resources().containsAll(request.resources());
+    }
+
+    /**
      * Obtains an explicit consent decision and persists every approval before issuing a code.
      *
      * @param request        standard authorization request
@@ -784,79 +687,26 @@ public class AuthorizationCodeIssuer {
     }
 
     /**
-     * Persists one approved consent and issues only after the external store confirms the coherent snapshot.
+     * Creates a safe framework failure and includes redirect routing only after exact registration validation.
      *
-     * @param request       standard authorization request
-     * @param openIdBinding optional OpenID Connect authorization context
-     * @param subject       authenticated resource owner, or {@code null} before interactive authentication
-     * @param client        resolved client registration
-     * @param redirectUri   registration-validated redirect target
-     * @param decision      approved consent decision
-     * @param context       immutable invocation context
-     * @param timeout       shared operation timeout
-     * @return asynchronous authorization outcome
+     * @param error       existing Bus error definition
+     * @param oauthError  registered OAuth error code
+     * @param description non-sensitive diagnostic description
+     * @param redirectUri validated redirect target, or {@code null} before redirect validation
+     * @return immutable safe failure
      */
-    private CompletionStage<Outcome<Result>> record(
-            final AuthorizationRequest request,
-            final Optional<AuthorizationCodeCache.OpenIdBinding> openIdBinding,
-            final Subject subject,
-            final ConsumerMetadata client,
-            final String redirectUri,
-            final ConsentService.Decision decision,
-            final Context context,
-            final Timeout timeout) {
-        final Instant now = timeout.clock().now();
-        final CompletionStage<Outcome<ConsentService.Snapshot>> recording;
-        try {
-            recording = services.consentService()
-                    .record(new ConsentService.Save(decision, now, Optional.empty()), context, timeout);
-        } catch (RuntimeException exception) {
-            return completed(consentFailure("OAuth 2.x consent recording failed", redirectUri));
+    private static Outcome.Failure failure(
+            final Errors error,
+            final OAuth2ErrorCode oauthError,
+            final String description,
+            final String redirectUri) {
+        final Map<String, JsonValue> details = new LinkedHashMap<>();
+        details.put(org.miaixz.bus.auth.Builder.OAUTH_ERROR, new JsonValue.StringValue(oauthError.value()));
+        if (redirectUri != null) {
+            details.put(OAuth2.Parameters.REDIRECT_URI, new JsonValue.StringValue(redirectUri));
+            details.put(org.miaixz.bus.auth.Builder.REDIRECT_VALIDATED, new JsonValue.BooleanValue(true));
         }
-        return recording.handle(
-                (outcome, thrown) -> thrown == null && outcome != null ? outcome
-                        : Outcome.<ConsentService.Snapshot>failed(
-                                failure(
-                                        ErrorCode._500,
-                                        OAuth2ErrorCode.SERVER_ERROR,
-                                        "OAuth 2.x consent recording failed",
-                                        redirectUri)))
-                .thenCompose(outcome -> switch (outcome) {
-                    case Outcome.Succeeded<ConsentService.Snapshot> success -> {
-                        if (!recorded(success.value(), decision, now)) {
-                            yield completed(
-                                    consentFailure(
-                                            "OAuth 2.x consent recording returned an inconsistent snapshot",
-                                            redirectUri));
-                        }
-                        yield issue(
-                                request,
-                                openIdBinding,
-                                subject,
-                                client,
-                                redirectUri,
-                                List.copyOf(decision.grantedScopes()),
-                                decision.request().resources(),
-                                context,
-                                timeout,
-                                1);
-                    }
-                    case Outcome.Rejected<ConsentService.Snapshot> rejected -> completed(
-                            Outcome.rejected(
-                                    failure(
-                                            rejected.failure().error(),
-                                            OAuth2ErrorCode.ACCESS_DENIED,
-                                            "OAuth 2.x consent recording was rejected",
-                                            redirectUri)));
-                    case Outcome.Failed<ConsentService.Snapshot> failed -> completed(
-                            Outcome.failed(
-                                    failure(
-                                            failed.failure().error(),
-                                            OAuth2ErrorCode.SERVER_ERROR,
-                                            "OAuth 2.x consent recording failed",
-                                            redirectUri)));
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                });
+        return new Outcome.Failure(error, description, new JsonValue.ObjectValue(details));
     }
 
     /**
@@ -1008,51 +858,153 @@ public class AuthorizationCodeIssuer {
     }
 
     /**
-     * Enumerates the closed synchronous validation result without introducing protocol-specific exceptions.
+     * Persists one approved consent and issues only after the external store confirms the coherent snapshot.
+     *
+     * @param request       standard authorization request
+     * @param openIdBinding optional OpenID Connect authorization context
+     * @param subject       authenticated resource owner, or {@code null} before interactive authentication
+     * @param client        resolved client registration
+     * @param redirectUri   registration-validated redirect target
+     * @param decision      approved consent decision
+     * @param context       immutable invocation context
+     * @param timeout       shared operation timeout
+     * @return asynchronous authorization outcome
      */
-    private enum Validation {
-        /**
-         * Every response type, scope, and PKCE condition is valid.
-         */
-        VALID,
-        /**
-         * The requested response type is not the implemented authorization-code response.
-         */
-        UNSUPPORTED_RESPONSE_TYPE,
-        /**
-         * At least one requested scope lies outside the client or server-role Source options.
-         */
-        INVALID_SCOPE,
-        /**
-         * A remaining authorization request security condition is invalid.
-         */
-        INVALID_REQUEST
-
+    private CompletionStage<Outcome<Result>> record(
+            final AuthorizationRequest request,
+            final Optional<AuthorizationCodeCache.OpenIdBinding> openIdBinding,
+            final Subject subject,
+            final ConsumerMetadata client,
+            final String redirectUri,
+            final ConsentService.Decision decision,
+            final Context context,
+            final Timeout timeout) {
+        final Instant now = timeout.clock().now();
+        final CompletionStage<Outcome<ConsentService.Snapshot>> recording;
+        try {
+            recording = services.consentService()
+                    .record(new ConsentService.Save(decision, now, Optional.empty()), context, timeout);
+        } catch (RuntimeException exception) {
+            return completed(consentFailure("OAuth 2.x consent recording failed", redirectUri));
+        }
+        return recording.handle(
+                (outcome, thrown) -> thrown == null && outcome != null ? outcome
+                        : Outcome.<ConsentService.Snapshot>failed(
+                                failure(
+                                        ErrorCode._500,
+                                        OAuth2ErrorCode.SERVER_ERROR,
+                                        "OAuth 2.x consent recording failed",
+                                        redirectUri)))
+                .thenCompose(outcome -> switch (outcome) {
+                    case Outcome.Succeeded<ConsentService.Snapshot> success -> {
+                        if (!recorded(success.value(), decision, now)) {
+                            yield completed(
+                                    consentFailure(
+                                            "OAuth 2.x consent recording returned an inconsistent snapshot",
+                                            redirectUri));
+                        }
+                        yield issue(
+                                request,
+                                openIdBinding,
+                                subject,
+                                client,
+                                redirectUri,
+                                List.copyOf(decision.grantedScopes()),
+                                decision.request().resources(),
+                                context,
+                                timeout,
+                                1);
+                    }
+                    case Outcome.Rejected<ConsentService.Snapshot> rejected -> completed(
+                            Outcome.rejected(
+                                    failure(
+                                            rejected.failure().error(),
+                                            OAuth2ErrorCode.ACCESS_DENIED,
+                                            "OAuth 2.x consent recording was rejected",
+                                            redirectUri)));
+                    case Outcome.Failed<ConsentService.Snapshot> failed -> completed(
+                            Outcome.failed(
+                                    failure(
+                                            failed.failure().error(),
+                                            OAuth2ErrorCode.SERVER_ERROR,
+                                            "OAuth 2.x consent recording failed",
+                                            redirectUri)));
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                });
     }
 
     /**
-     * Completes an OpenID authorization binding with its final wire subject.
+     * Verifies that an external consent record result represents the approved decision just submitted.
+     *
+     * @param consent  returned persisted snapshot
+     * @param decision approved consent decision
+     * @param now      record operation instant
+     * @return whether the returned snapshot is coherent and active
      */
-    @FunctionalInterface
-    public interface OpenIdBinder {
+    private static boolean recorded(
+            final ConsentService.Snapshot consent,
+            final ConsentService.Decision decision,
+            final Instant now) {
+        return consent != null && consent.activeAt(now) && consent.sourceId().equals(decision.request().sourceId())
+                && consent.providerId().equals(decision.request().providerId())
+                && consent.subject().equals(decision.request().subject())
+                && consent.clientId().equals(decision.request().clientId())
+                && consent.scopes().equals(decision.grantedScopes())
+                && consent.resources().equals(decision.request().resources());
+    }
 
-        /**
-         * Binds one internal subject and Consumer to an immutable OpenID authorization context.
-         *
-         * @param subject  authenticated project Subject key
-         * @param consumer resolved immutable Consumer metadata
-         * @param binding  OpenID authentication context awaiting its final wire subject
-         * @param context  immutable invocation context
-         * @param timeout  shared end-to-end operation timeout
-         * @return asynchronous bound OpenID authorization context outcome
-         */
-        CompletionStage<Outcome<AuthorizationCodeCache.OpenIdBinding>> bind(
-                Subject.Key subject,
-                ConsumerMetadata consumer,
-                AuthorizationCodeCache.OpenIdBinding binding,
-                Context context,
-                Timeout timeout);
+    /**
+     * Selects and validates the exact redirect target for a resolved client registration.
+     *
+     * @param requested original redirect value or null when omitted
+     * @param client    resolved client registration
+     * @return exact registration-validated redirect URI
+     * @throws ValidateException if no unambiguous registered target exists
+     */
+    private String selectRedirectUri(final String requested, final ConsumerMetadata client) {
+        if (requested == null && client.redirectUris().size() != 1) {
+            throw new ValidateException(
+                    "OAuth 2.x redirect URI may be omitted only when the client has one registered redirect URI");
+        }
+        final String selected = requested == null ? client.redirectUris().get(0) : requested;
+        AuthorizationRequest.validateRedirectUri(selected, client, redirectUriValidator, strict);
+        return selected;
+    }
 
+    /**
+     * Validates the response type, scope bounds, and mandatory S256 PKCE binding after redirect safety is established.
+     *
+     * @param request decoded authorization request
+     * @param client  resolved client registration
+     * @return closed validation result used to select the registered OAuth error code
+     */
+    private Validation validateAuthorizedRequest(final AuthorizationRequest request, final ConsumerMetadata client) {
+        if (!ResponseType.CODE.equals(request.responseType())) {
+            return Validation.UNSUPPORTED_RESPONSE_TYPE;
+        }
+        if (strict && request.scope().isEmpty()) {
+            return Validation.INVALID_SCOPE;
+        }
+        if (!request.scope().isEmpty()) {
+            final List<String> requested = request.scope().getOrNull().values();
+            try {
+                scopeValidator.validateRequested(requested, client.scopes());
+                scopeValidator.validateRequested(requested, options.scopesSupported());
+            } catch (RuntimeException exception) {
+                return Validation.INVALID_SCOPE;
+            }
+        }
+        if (strict) {
+            try {
+                request.requireS256();
+            } catch (RuntimeException invalid) {
+                return Validation.INVALID_REQUEST;
+            }
+        } else if (options.pkceRequired() && (request.codeChallenge().isEmpty()
+                || !PkceMethod.S256.value().equals(request.codeChallengeMethod().getOrNull()))) {
+            return Validation.INVALID_REQUEST;
+        }
+        return Validation.VALID;
     }
 
     /**
@@ -1147,6 +1099,54 @@ public class AuthorizationCodeIssuer {
      * @param failure backend completion failure, or {@code null}
      */
     private record CreateResult(boolean created, Throwable failure) {
+
+    }
+
+    /**
+     * Enumerates the closed synchronous validation result without introducing protocol-specific exceptions.
+     */
+    private enum Validation {
+        /**
+         * Every response type, scope, and PKCE condition is valid.
+         */
+        VALID,
+        /**
+         * The requested response type is not the implemented authorization-code response.
+         */
+        UNSUPPORTED_RESPONSE_TYPE,
+        /**
+         * At least one requested scope lies outside the client or server-role Source options.
+         */
+        INVALID_SCOPE,
+        /**
+         * A remaining authorization request security condition is invalid.
+         */
+        INVALID_REQUEST
+
+    }
+
+    /**
+     * Completes an OpenID authorization binding with its final wire subject.
+     */
+    @FunctionalInterface
+    public interface OpenIdBinder {
+
+        /**
+         * Binds one internal subject and Consumer to an immutable OpenID authorization context.
+         *
+         * @param subject  authenticated project Subject key
+         * @param consumer resolved immutable Consumer metadata
+         * @param binding  OpenID authentication context awaiting its final wire subject
+         * @param context  immutable invocation context
+         * @param timeout  shared end-to-end operation timeout
+         * @return asynchronous bound OpenID authorization context outcome
+         */
+        CompletionStage<Outcome<AuthorizationCodeCache.OpenIdBinding>> bind(
+                Subject.Key subject,
+                ConsumerMetadata consumer,
+                AuthorizationCodeCache.OpenIdBinding binding,
+                Context context,
+                Timeout timeout);
 
     }
 

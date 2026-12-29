@@ -73,22 +73,6 @@ public class Sanitizer implements Operator {
     }
 
     /**
-     * Normalizes common field-name styles into one policy lookup key.
-     *
-     * @param key field name
-     * @return normalized field name
-     */
-    private static String normalize(String key) {
-        if (key == null || key.isBlank()) {
-            return Normal.EMPTY;
-        }
-        String lowerCase = StringKit.toLowerCase(key.trim());
-        StringBuilder normalized = new StringBuilder(lowerCase.length());
-        lowerCase.chars().filter(Character::isLetterOrDigit).forEach(normalized::appendCodePoint);
-        return normalized.toString();
-    }
-
-    /**
      * Redacts placeholder arguments identified by their adjacent field names and sanitizes nested maps.
      *
      * @param loggable current loggable data
@@ -111,6 +95,18 @@ public class Sanitizer implements Operator {
     }
 
     /**
+     * Redacts one named value supplied by a structured diagnostic producer.
+     *
+     * @param key   diagnostic field name
+     * @param value diagnostic field value
+     * @return sanitized diagnostic value
+     */
+    @Override
+    public Object applyValue(String key, Object value) {
+        return sanitize(key, value);
+    }
+
+    /**
      * Returns whether the supplied field name is covered by the sensitive-key policy.
      *
      * @param key field name
@@ -129,39 +125,6 @@ public class Sanitizer implements Operator {
      */
     public Object sanitize(String key, Object value) {
         return sanitize(key, value, 0);
-    }
-
-    /**
-     * Redacts one named value supplied by a structured diagnostic producer.
-     *
-     * @param key   diagnostic field name
-     * @param value diagnostic field value
-     * @return sanitized diagnostic value
-     */
-    @Override
-    public Object applyValue(String key, Object value) {
-        return sanitize(key, value);
-    }
-
-    /**
-     * Finds the next unescaped provider placeholder.
-     *
-     * @param format      message format
-     * @param searchIndex starting offset
-     * @return placeholder offset, or {@code -1}
-     */
-    private int findPlaceholder(String format, int searchIndex) {
-        if (format == null) {
-            return -1;
-        }
-        int index = Math.max(0, searchIndex);
-        while ((index = format.indexOf(Symbol.BRACE_LEFT + Symbol.BRACE_RIGHT, index)) >= 0) {
-            if (index == 0 || format.charAt(index - 1) != Symbol.C_BACKSLASH) {
-                return index;
-            }
-            index += 2;
-        }
-        return -1;
     }
 
     /**
@@ -191,6 +154,27 @@ public class Sanitizer implements Operator {
     }
 
     /**
+     * Finds the next unescaped provider placeholder.
+     *
+     * @param format      message format
+     * @param searchIndex starting offset
+     * @return placeholder offset, or {@code -1}
+     */
+    private int findPlaceholder(String format, int searchIndex) {
+        if (format == null) {
+            return -1;
+        }
+        int index = Math.max(0, searchIndex);
+        while ((index = format.indexOf(Symbol.BRACE_LEFT + Symbol.BRACE_RIGHT, index)) >= 0) {
+            if (index == 0 || format.charAt(index - 1) != Symbol.C_BACKSLASH) {
+                return index;
+            }
+            index += 2;
+        }
+        return -1;
+    }
+
+    /**
      * Returns whether a character may form part of a structured field name.
      *
      * @param character candidate character
@@ -199,6 +183,22 @@ public class Sanitizer implements Operator {
     private boolean isKeyCharacter(char character) {
         return Character.isLetterOrDigit(character) || character == Symbol.C_UNDERLINE || character == Symbol.C_MINUS
                 || character == Symbol.C_DOT;
+    }
+
+    /**
+     * Normalizes common field-name styles into one policy lookup key.
+     *
+     * @param key field name
+     * @return normalized field name
+     */
+    private static String normalize(String key) {
+        if (key == null || key.isBlank()) {
+            return Normal.EMPTY;
+        }
+        String lowerCase = StringKit.toLowerCase(key.trim());
+        StringBuilder normalized = new StringBuilder(lowerCase.length());
+        lowerCase.chars().filter(Character::isLetterOrDigit).forEach(normalized::appendCodePoint);
+        return normalized.toString();
     }
 
     /**

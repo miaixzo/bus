@@ -37,6 +37,14 @@ import java.util.Collection;
 public interface Registry<K, C extends Registry.Connector<K, ?>> {
 
     /**
+     * Reports whether a registration is registered under one stable key.
+     *
+     * @param key registration key to inspect
+     * @return {@code true} when the key is registered
+     */
+    boolean contains(K key);
+
+    /**
      * Registers one complete registration.
      *
      * @param connector connector whose complete registration set is registered
@@ -69,14 +77,6 @@ public interface Registry<K, C extends Registry.Connector<K, ?>> {
     Registry<K, C> unregisterAll(Collection<? extends K> keys);
 
     /**
-     * Reports whether a registration is registered under one stable key.
-     *
-     * @param key registration key to inspect
-     * @return {@code true} when the key is registered
-     */
-    boolean contains(K key);
-
-    /**
      * Declares one complete, independently removable registration set for a build-scoped {@link Registry}.
      * <p>
      * A connector owns one stable key and declares every registration associated with that key through the supplied
@@ -91,13 +91,6 @@ public interface Registry<K, C extends Registry.Connector<K, ?>> {
     interface Connector<K, R extends Registry<K, ?>> {
 
         /**
-         * Returns the stable key that owns every registration emitted by this connector.
-         *
-         * @return stable registration key
-         */
-        K key();
-
-        /**
          * Connects the complete registration set owned by this connector to the supplied build-scoped registry.
          * <p>
          * Implementations may invoke only the binding operations exposed by the registry. They must not retain the
@@ -108,6 +101,13 @@ public interface Registry<K, C extends Registry.Connector<K, ?>> {
          * @param registry mutable build-scoped registry
          */
         void connect(R registry);
+
+        /**
+         * Returns the stable key that owns every registration emitted by this connector.
+         *
+         * @return stable registration key
+         */
+        K key();
 
     }
 

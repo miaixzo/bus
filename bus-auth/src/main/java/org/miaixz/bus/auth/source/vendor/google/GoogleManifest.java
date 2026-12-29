@@ -185,6 +185,73 @@ public class GoogleManifest implements VendorManifest<GoogleOptions> {
     }
 
     /**
+     * Returns the Google registration form including Workspace delegation selectors.
+     *
+     * @param variant exact Google variant whose form is requested
+     * @return immutable Google registration form
+     */
+    @Override
+    public Scheme.Form form(final Vendor.Variant variant) {
+        final VendorManifest.Variant selected = variant(variant);
+        return WORKSPACE.equals(variant) ? VendorManifest.Forms.extended(
+                selected,
+                List.of(
+                        VendorManifest.Forms
+                                .field("customer", "Google Workspace customer", Scheme.Form.Type.TEXT, true),
+                        VendorManifest.Forms
+                                .field("delegatedAdmin", "Delegated administrator", Scheme.Form.Type.TEXT, true)))
+                : VendorManifest.Forms.common(selected);
+    }
+
+    /**
+     * Returns non-sensitive Google presentation metadata for external management catalogs.
+     *
+     * @return immutable Google presentation metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Google", "Google OpenID Connect sign-in", "google");
+    }
+
+    /**
+     * Returns the exact Google login or Workspace Realm manifest.
+     *
+     * @param variant requested variant
+     * @return exact matching Google manifest
+     * @throws ValidateException if the requested variant is not supported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (DEFAULT.equals(variant)) {
+            return VARIANT;
+        }
+        if (WORKSPACE.equals(variant)) {
+            return WORKSPACE_VARIANT;
+        }
+        throw new ValidateException("Google Vendor variant is not supported");
+    }
+
+    /**
+     * Returns the Google login Variant followed by the Workspace Realm Variant.
+     *
+     * @return immutable two-Variant manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT, WORKSPACE_VARIANT);
+    }
+
+    /**
+     * Returns the stable platform identifier used to select this manifest.
+     *
+     * @return stable Google routing identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Returns the frozen Google Workspace Realm coverage description.
      *
      * @return immutable Workspace Realm description
@@ -261,73 +328,6 @@ public class GoogleManifest implements VendorManifest<GoogleOptions> {
                         Http.Method.GET,
                         Endpoint.Authentication.BEARER));
         return targets;
-    }
-
-    /**
-     * Returns the Google registration form including Workspace delegation selectors.
-     *
-     * @param variant exact Google variant whose form is requested
-     * @return immutable Google registration form
-     */
-    @Override
-    public Scheme.Form form(final Vendor.Variant variant) {
-        final VendorManifest.Variant selected = variant(variant);
-        return WORKSPACE.equals(variant) ? VendorManifest.Forms.extended(
-                selected,
-                List.of(
-                        VendorManifest.Forms
-                                .field("customer", "Google Workspace customer", Scheme.Form.Type.TEXT, true),
-                        VendorManifest.Forms
-                                .field("delegatedAdmin", "Delegated administrator", Scheme.Form.Type.TEXT, true)))
-                : VendorManifest.Forms.common(selected);
-    }
-
-    /**
-     * Returns the stable platform identifier used to select this manifest.
-     *
-     * @return stable Google routing identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Google presentation metadata for external management catalogs.
-     *
-     * @return immutable Google presentation metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Google", "Google OpenID Connect sign-in", "google");
-    }
-
-    /**
-     * Returns the Google login Variant followed by the Workspace Realm Variant.
-     *
-     * @return immutable two-Variant manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT, WORKSPACE_VARIANT);
-    }
-
-    /**
-     * Returns the exact Google login or Workspace Realm manifest.
-     *
-     * @param variant requested variant
-     * @return exact matching Google manifest
-     * @throws ValidateException if the requested variant is not supported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (DEFAULT.equals(variant)) {
-            return VARIANT;
-        }
-        if (WORKSPACE.equals(variant)) {
-            return WORKSPACE_VARIANT;
-        }
-        throw new ValidateException("Google Vendor variant is not supported");
     }
 
 }

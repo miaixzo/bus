@@ -64,70 +64,12 @@ public class LunarHour extends SecondParts {
     }
 
     /**
-     * Validates lunar year, month, day, hour, minute, and second.
-     *
-     * @param year   the lunar year
-     * @param month  the lunar month
-     * @param day    the lunar day
-     * @param hour   the hour (0-23)
-     * @param minute the minute (0-59)
-     * @param second the second (0-59)
-     */
-    public static void validate(int year, int month, int day, int hour, int minute, int second) {
-        SecondParts.validate(hour, minute, second);
-        LunarDay.validate(year, month, day);
-    }
-
-    /**
-     * Creates a LunarHour from year, month, day, hour, minute, and second components.
-     *
-     * @param year   the lunar year
-     * @param month  the lunar month (negative value indicates a leap month)
-     * @param day    the lunar day
-     * @param hour   the hour (0-23)
-     * @param minute the minute (0-59)
-     * @param second the second (0-59)
-     * @return a new LunarHour instance
-     */
-    public static LunarHour fromYmdHms(int year, int month, int day, int hour, int minute, int second) {
-        return new LunarHour(year, month, day, hour, minute, second);
-    }
-
-    /**
-     * Gets the lunar day for this hour.
-     *
-     * @return the lunar day
-     */
-    public LunarDay getLunarDay() {
-        return LunarDay.fromYmd(year, month, day);
-    }
-
-    /**
      * Gets the Chinese name of this two-hour period (shichen).
      *
      * @return the name (e.g., "子时", "丑时")
      */
     public String getName() {
         return EarthBranch.fromIndex(getIndexInDay()).getName() + "时";
-    }
-
-    /**
-     * Returns the string representation of this object.
-     *
-     * @return the string representation
-     */
-    @Override
-    public String toString() {
-        return getLunarDay() + getSixtyCycle().getName() + "时";
-    }
-
-    /**
-     * Gets the index of this hour within the day (0-11).
-     *
-     * @return the index (0 for Zi hour, 1 for Chou hour, etc.)
-     */
-    public int getIndexInDay() {
-        return (hour + 1) / 2;
     }
 
     /**
@@ -146,47 +88,73 @@ public class LunarHour extends SecondParts {
     }
 
     /**
-     * Checks if this lunar hour is before the target lunar hour.
+     * Returns the string representation of this object.
      *
-     * @param target the lunar hour to compare with
-     * @return true if this hour is before the target, false otherwise
+     * @return the string representation
      */
-    public boolean isBefore(LunarHour target) {
-        return super.isBefore(target);
+    @Override
+    public String toString() {
+        return getLunarDay() + getSixtyCycle().getName() + "时";
     }
 
     /**
-     * Checks if this lunar hour is after the target lunar hour.
+     * Creates a LunarHour from year, month, day, hour, minute, and second components.
      *
-     * @param target the lunar hour to compare with
-     * @return true if this hour is after the target, false otherwise
+     * @param year   the lunar year
+     * @param month  the lunar month (negative value indicates a leap month)
+     * @param day    the lunar day
+     * @param hour   the hour (0-23)
+     * @param minute the minute (0-59)
+     * @param second the second (0-59)
+     * @return a new LunarHour instance
      */
-    public boolean isAfter(LunarHour target) {
-        return super.isAfter(target);
+    public static LunarHour fromYmdHms(int year, int month, int day, int hour, int minute, int second) {
+        return new LunarHour(year, month, day, hour, minute, second);
     }
 
     /**
-     * Gets the Sixty Cycle (Gan-Zhi) for this hour.
+     * Gets the list of activities to avoid for this hour.
      *
-     * @return the Sixty Cycle
+     * @return the list of taboos representing activities to avoid
      */
-    public SixtyCycle getSixtyCycle() {
-        int e = getIndexInDay();
-        HeavenStem h = getLunarDay().getSixtyCycle().getHeavenStem();
-        if (hour >= 23) {
-            h = h.next(1);
-            e = 0;
-        }
-        return SixtyCycle.fromIndex(h.getIndex() * 12 + e);
+    public List<Taboo> getAvoids() {
+        return Taboo.getHourAvoids(getSixtyCycleHour().getDay(), getSixtyCycle());
     }
 
     /**
-     * Gets the twelve stars (Huangdao-Heidao twelve gods) for this hour.
+     * Gets the Eight Characters (Ba Zi) for this hour.
      *
-     * @return the twelve star spirit
+     * @return the eight characters
      */
-    public TwelveStar getTwelveStar() {
-        return TwelveStar.fromHour(getSixtyCycleHour().getDay(), getSixtyCycle());
+    public EightChar getEightChar() {
+        return provider.getEightChar(this);
+    }
+
+    /**
+     * Gets the index of this hour within the day (0-11).
+     *
+     * @return the index (0 for Zi hour, 1 for Chou hour, etc.)
+     */
+    public int getIndexInDay() {
+        return (hour + 1) / 2;
+    }
+
+    /**
+     * Gets the lunar day for this hour.
+     *
+     * @return the lunar day
+     */
+    public LunarDay getLunarDay() {
+        return LunarDay.fromYmd(year, month, day);
+    }
+
+    /**
+     * Gets the Minor Six Ren divination for this hour.
+     *
+     * @return the Minor Six Ren
+     */
+    public MinorRen getMinorRen() {
+        return getLunarDay().getMinorRen().next(getIndexInDay());
     }
 
     /**
@@ -207,22 +175,27 @@ public class LunarHour extends SecondParts {
     }
 
     /**
-     * Gets the solar time corresponding to this lunar hour.
+     * Gets the list of recommended activities for this hour.
      *
-     * @return the solar time
+     * @return the list of taboos representing recommended activities
      */
-    public SolarTime getSolarTime() {
-        SolarDay d = getLunarDay().getSolarDay();
-        return SolarTime.fromYmdHms(d.getYear(), d.getMonth(), d.getDay(), hour, minute, second);
+    public List<Taboo> getRecommends() {
+        return Taboo.getHourRecommends(getSixtyCycleHour().getDay(), getSixtyCycle());
     }
 
     /**
-     * Gets the Eight Characters (Ba Zi) for this hour.
+     * Gets the Sixty Cycle (Gan-Zhi) for this hour.
      *
-     * @return the eight characters
+     * @return the Sixty Cycle
      */
-    public EightChar getEightChar() {
-        return provider.getEightChar(this);
+    public SixtyCycle getSixtyCycle() {
+        int e = getIndexInDay();
+        HeavenStem h = getLunarDay().getSixtyCycle().getHeavenStem();
+        if (hour >= 23) {
+            h = h.next(1);
+            e = 0;
+        }
+        return SixtyCycle.fromIndex(h.getIndex() * 12 + e);
     }
 
     /**
@@ -235,30 +208,57 @@ public class LunarHour extends SecondParts {
     }
 
     /**
-     * Gets the list of recommended activities for this hour.
+     * Gets the solar time corresponding to this lunar hour.
      *
-     * @return the list of taboos representing recommended activities
+     * @return the solar time
      */
-    public List<Taboo> getRecommends() {
-        return Taboo.getHourRecommends(getSixtyCycleHour().getDay(), getSixtyCycle());
+    public SolarTime getSolarTime() {
+        SolarDay d = getLunarDay().getSolarDay();
+        return SolarTime.fromYmdHms(d.getYear(), d.getMonth(), d.getDay(), hour, minute, second);
     }
 
     /**
-     * Gets the list of activities to avoid for this hour.
+     * Gets the twelve stars (Huangdao-Heidao twelve gods) for this hour.
      *
-     * @return the list of taboos representing activities to avoid
+     * @return the twelve star spirit
      */
-    public List<Taboo> getAvoids() {
-        return Taboo.getHourAvoids(getSixtyCycleHour().getDay(), getSixtyCycle());
+    public TwelveStar getTwelveStar() {
+        return TwelveStar.fromHour(getSixtyCycleHour().getDay(), getSixtyCycle());
     }
 
     /**
-     * Gets the Minor Six Ren divination for this hour.
+     * Checks if this lunar hour is after the target lunar hour.
      *
-     * @return the Minor Six Ren
+     * @param target the lunar hour to compare with
+     * @return true if this hour is after the target, false otherwise
      */
-    public MinorRen getMinorRen() {
-        return getLunarDay().getMinorRen().next(getIndexInDay());
+    public boolean isAfter(LunarHour target) {
+        return super.isAfter(target);
+    }
+
+    /**
+     * Checks if this lunar hour is before the target lunar hour.
+     *
+     * @param target the lunar hour to compare with
+     * @return true if this hour is before the target, false otherwise
+     */
+    public boolean isBefore(LunarHour target) {
+        return super.isBefore(target);
+    }
+
+    /**
+     * Validates lunar year, month, day, hour, minute, and second.
+     *
+     * @param year   the lunar year
+     * @param month  the lunar month
+     * @param day    the lunar day
+     * @param hour   the hour (0-23)
+     * @param minute the minute (0-59)
+     * @param second the second (0-59)
+     */
+    public static void validate(int year, int month, int day, int hour, int minute, int second) {
+        SecondParts.validate(hour, minute, second);
+        LunarDay.validate(year, month, day);
     }
 
 }

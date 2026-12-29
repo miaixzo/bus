@@ -56,6 +56,39 @@ public final class RegistrationGroup implements MetricRegistration {
     }
 
     /**
+     * Rolls back or releases the group in reverse registration order.
+     */
+    @Override
+    public synchronized void close() {
+        if (closed) {
+            return;
+        }
+        closed = true;
+        int failures = 0;
+        RuntimeException first = null;
+        while (!registrations.isEmpty()) {
+            try {
+                registrations.pop().close();
+            } catch (RuntimeException exception) {
+                failures++;
+                if (first == null) {
+                    first = exception;
+                } else {
+                    first.addSuppressed(exception);
+                }
+            }
+        }
+        if (failures > 0) {
+            Logger.warn(
+                    false,
+                    "Metrics",
+                    "Metric registration group close completed with failures: failureCount={}, firstError={}",
+                    failures,
+                    first == null ? null : first.getMessage());
+        }
+    }
+
+    /**
      * Adds a registration to this transaction.
      *
      * @param registration registration to own
@@ -96,39 +129,6 @@ public final class RegistrationGroup implements MetricRegistration {
      */
     public synchronized boolean isCommitted() {
         return committed;
-    }
-
-    /**
-     * Rolls back or releases the group in reverse registration order.
-     */
-    @Override
-    public synchronized void close() {
-        if (closed) {
-            return;
-        }
-        closed = true;
-        int failures = 0;
-        RuntimeException first = null;
-        while (!registrations.isEmpty()) {
-            try {
-                registrations.pop().close();
-            } catch (RuntimeException exception) {
-                failures++;
-                if (first == null) {
-                    first = exception;
-                } else {
-                    first.addSuppressed(exception);
-                }
-            }
-        }
-        if (failures > 0) {
-            Logger.warn(
-                    false,
-                    "Metrics",
-                    "Metric registration group close completed with failures: failureCount={}, firstError={}",
-                    failures,
-                    first == null ? null : first.getMessage());
-        }
     }
 
 }

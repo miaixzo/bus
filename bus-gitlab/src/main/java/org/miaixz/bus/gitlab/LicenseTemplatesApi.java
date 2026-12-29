@@ -47,6 +47,22 @@ public class LicenseTemplatesApi extends AbstractApi {
     }
 
     /**
+     * Get a single license template.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /templates/licenses/:key</code>
+     * </pre>
+     *
+     * @param key The key of the license template
+     * @return a LicenseTemplate instance
+     * @throws RelevantException if any exception occurs
+     */
+    public LicenseTemplate getLicenseTemplate(String key) throws RelevantException {
+        Response response = get(Response.Status.OK, null, "licenses", key);
+        return (response.readEntity(LicenseTemplate.class));
+    }
+
+    /**
      * Get a List of all license templates.
      *
      * <pre>
@@ -58,6 +74,39 @@ public class LicenseTemplatesApi extends AbstractApi {
      */
     public List<LicenseTemplate> getLicenseTemplates() throws RelevantException {
         return (getLicenseTemplates(false, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a Pager of all license templates.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /templates/licenses</code>
+     * </pre>
+     *
+     * @param itemsPerPage the number of LicenseTemplate instances that will be fetched per page
+     * @return a Pager of LicenseTemplate instances
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<LicenseTemplate> getLicenseTemplates(int itemsPerPage) throws RelevantException {
+        return (getLicenseTemplates(false, itemsPerPage));
+    }
+
+    /**
+     * Get a Pager of license templates.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /templates/licenses</code>
+     * </pre>
+     *
+     * @param popular      if true, returns only popular licenses.
+     * @param itemsPerPage the number of LicenseTemplate instances that will be fetched per page
+     * @return a Pager of LicenseTemplate instances
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<LicenseTemplate> getLicenseTemplates(Boolean popular, int itemsPerPage) throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam("popular", popular);
+        return (new Pager<LicenseTemplate>(this, LicenseTemplate.class, itemsPerPage, formData.asMap(), "templates",
+                "licenses"));
     }
 
     /**
@@ -75,18 +124,21 @@ public class LicenseTemplatesApi extends AbstractApi {
     }
 
     /**
-     * Get a Pager of all license templates.
+     * Get a single license template as the value of an Optional.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /templates/licenses</code>
+     * <code>GitLab Endpoint: GET /templates/licenses/:key</code>
      * </pre>
      *
-     * @param itemsPerPage the number of LicenseTemplate instances that will be fetched per page
-     * @return a Pager of LicenseTemplate instances
-     * @throws RelevantException if any exception occurs
+     * @param key The key of the license template
+     * @return a single license template as the value of an Optional.
      */
-    public Pager<LicenseTemplate> getLicenseTemplates(int itemsPerPage) throws RelevantException {
-        return (getLicenseTemplates(false, itemsPerPage));
+    public Optional<LicenseTemplate> getOptionalLicenseTemplate(String key) {
+        try {
+            return (Optional.ofNullable(getLicenseTemplate(key)));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
+        }
     }
 
     /**
@@ -115,58 +167,6 @@ public class LicenseTemplatesApi extends AbstractApi {
      */
     public Stream<LicenseTemplate> getPopularLicenseTemplatesStream() throws RelevantException {
         return (getLicenseTemplates(true, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a Pager of license templates.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /templates/licenses</code>
-     * </pre>
-     *
-     * @param popular      if true, returns only popular licenses.
-     * @param itemsPerPage the number of LicenseTemplate instances that will be fetched per page
-     * @return a Pager of LicenseTemplate instances
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<LicenseTemplate> getLicenseTemplates(Boolean popular, int itemsPerPage) throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("popular", popular);
-        return (new Pager<LicenseTemplate>(this, LicenseTemplate.class, itemsPerPage, formData.asMap(), "templates",
-                "licenses"));
-    }
-
-    /**
-     * Get a single license template.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /templates/licenses/:key</code>
-     * </pre>
-     *
-     * @param key The key of the license template
-     * @return a LicenseTemplate instance
-     * @throws RelevantException if any exception occurs
-     */
-    public LicenseTemplate getLicenseTemplate(String key) throws RelevantException {
-        Response response = get(Response.Status.OK, null, "licenses", key);
-        return (response.readEntity(LicenseTemplate.class));
-    }
-
-    /**
-     * Get a single license template as the value of an Optional.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /templates/licenses/:key</code>
-     * </pre>
-     *
-     * @param key The key of the license template
-     * @return a single license template as the value of an Optional.
-     */
-    public Optional<LicenseTemplate> getOptionalLicenseTemplate(String key) {
-        try {
-            return (Optional.ofNullable(getLicenseTemplate(key)));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
-        }
     }
 
 }

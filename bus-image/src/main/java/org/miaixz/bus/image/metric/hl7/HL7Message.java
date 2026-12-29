@@ -54,36 +54,51 @@ public class HL7Message extends ArrayList<HL7Segment> {
     }
 
     /**
-     * Executes the parse operation.
+     * Returns the string representation.
      *
-     * @param b          the b.
-     * @param defCharset the def charset.
-     * @return the operation result.
+     * @return the string representation.
      */
-    public static HL7Message parse(byte[] b, String defCharset) {
-        return parse(b, b.length, defCharset);
+    @Override
+    public String toString() {
+        return toString(Symbol.C_CR);
     }
 
     /**
-     * Executes the parse operation.
+     * Executes the event type operation.
      *
-     * @param b          the b.
-     * @param size       the size.
-     * @param defCharset the def charset.
+     * @param msh the msh.
      * @return the operation result.
      */
-    public static HL7Message parse(byte[] b, int size, String defCharset) {
-        ParsePosition pos = new ParsePosition(0);
-        HL7Message msg = new HL7Message();
-        HL7Segment seg = HL7Segment.parseMSH(b, size, pos);
-        char fieldSeparator = seg.getFieldSeparator();
-        String encodingCharacters = seg.getEncodingCharacters();
-        String charsetName = HL7Charset.toCharsetName(seg.getField(17, defCharset));
-        msg.add(seg);
-        while ((seg = HL7Segment.parse(b, size, pos, fieldSeparator, encodingCharacters, charsetName)) != null)
-            msg.add(seg);
-        msg.trimToSize();
-        return msg;
+    public static String eventType(HL7Segment msh) {
+        String messageType = msh.getMessageType();
+        return messageType == null || messageType.equals(Normal.EMPTY) ? messageType : messageType.substring(4, 7);
+    }
+
+    /**
+     * Gets the bytes.
+     *
+     * @param defCharset the def charset.
+     * @return the bytes.
+     */
+    public byte[] getBytes(String defCharset) {
+        try {
+            return toString().getBytes(HL7Charset.toCharsetName(get(0).getField(17, defCharset)));
+        } catch (UnsupportedEncodingException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * Gets the segment.
+     *
+     * @param name the name.
+     * @return the segment.
+     */
+    public HL7Segment getSegment(String name) {
+        for (HL7Segment seg : this)
+            if (name.equals(seg.getField(0, null)))
+                return seg;
+        return null;
     }
 
     /**
@@ -116,40 +131,18 @@ public class HL7Message extends ArrayList<HL7Segment> {
     }
 
     /**
-     * Executes the event type operation.
+     * Executes the make ack operation.
      *
      * @param msh the msh.
+     * @param e   the e.
      * @return the operation result.
      */
-    public static String eventType(HL7Segment msh) {
-        String messageType = msh.getMessageType();
-        return messageType == null || messageType.equals(Normal.EMPTY) ? messageType : messageType.substring(4, 7);
-    }
-
-    /**
-     * Executes the make pix query operation.
-     *
-     * @param pid     the pid.
-     * @param domains the domains.
-     * @return the operation result.
-     */
-    public static HL7Message makePixQuery(String pid, String... domains) {
-        HL7Segment msh = HL7Segment.makeMSH();
-        msh.setField(8, "QBP^Q23^QBP_Q21");
-        HL7Segment qpd = new HL7Segment(5);
-        qpd.setField(0, "QPD");
-        qpd.setField(1, "IHE PIX Query");
-        qpd.setField(2, "QRY" + msh.getField(9, Normal.EMPTY));
-        qpd.setField(3, pid);
-        qpd.setField(4, HL7Segment.concat(domains, Symbol.C_TILDE));
-        HL7Segment rcp = new HL7Segment(8);
-        rcp.setField(0, "RCP");
-        rcp.setField(1, "I");
-        HL7Message qbp = new HL7Message(3);
-        qbp.add(msh);
-        qbp.add(qpd);
-        qbp.add(rcp);
-        return qbp;
+    public static HL7Message makeACK(HL7Segment msh, HL7Exception e) {
+        HL7Message ack = makeACK(msh, e.getAcknowledgmentCode(), e.getErrorMessage());
+        HL7Segment err = e.getErrorSegment();
+        if (err != null)
+            ack.add(err);
+        return ack;
     }
 
     /**
@@ -179,41 +172,62 @@ public class HL7Message extends ArrayList<HL7Segment> {
     }
 
     /**
-     * Executes the make ack operation.
+     * Executes the make pix query operation.
      *
-     * @param msh the msh.
-     * @param e   the e.
+     * @param pid     the pid.
+     * @param domains the domains.
      * @return the operation result.
      */
-    public static HL7Message makeACK(HL7Segment msh, HL7Exception e) {
-        HL7Message ack = makeACK(msh, e.getAcknowledgmentCode(), e.getErrorMessage());
-        HL7Segment err = e.getErrorSegment();
-        if (err != null)
-            ack.add(err);
-        return ack;
+    public static HL7Message makePixQuery(String pid, String... domains) {
+        HL7Segment msh = HL7Segment.makeMSH();
+        msh.setField(8, "QBP^Q23^QBP_Q21");
+        HL7Segment qpd = new HL7Segment(5);
+        qpd.setField(0, "QPD");
+        qpd.setField(1, "IHE PIX Query");
+        qpd.setField(2, "QRY" + msh.getField(9, Normal.EMPTY));
+        qpd.setField(3, pid);
+        qpd.setField(4, HL7Segment.concat(domains, Symbol.C_TILDE));
+        HL7Segment rcp = new HL7Segment(8);
+        rcp.setField(0, "RCP");
+        rcp.setField(1, "I");
+        HL7Message qbp = new HL7Message(3);
+        qbp.add(msh);
+        qbp.add(qpd);
+        qbp.add(rcp);
+        return qbp;
     }
 
     /**
-     * Gets the segment.
+     * Executes the parse operation.
      *
-     * @param name the name.
-     * @return the segment.
+     * @param b          the b.
+     * @param defCharset the def charset.
+     * @return the operation result.
      */
-    public HL7Segment getSegment(String name) {
-        for (HL7Segment seg : this)
-            if (name.equals(seg.getField(0, null)))
-                return seg;
-        return null;
+    public static HL7Message parse(byte[] b, String defCharset) {
+        return parse(b, b.length, defCharset);
     }
 
     /**
-     * Returns the string representation.
+     * Executes the parse operation.
      *
-     * @return the string representation.
+     * @param b          the b.
+     * @param size       the size.
+     * @param defCharset the def charset.
+     * @return the operation result.
      */
-    @Override
-    public String toString() {
-        return toString(Symbol.C_CR);
+    public static HL7Message parse(byte[] b, int size, String defCharset) {
+        ParsePosition pos = new ParsePosition(0);
+        HL7Message msg = new HL7Message();
+        HL7Segment seg = HL7Segment.parseMSH(b, size, pos);
+        char fieldSeparator = seg.getFieldSeparator();
+        String encodingCharacters = seg.getEncodingCharacters();
+        String charsetName = HL7Charset.toCharsetName(seg.getField(17, defCharset));
+        msg.add(seg);
+        while ((seg = HL7Segment.parse(b, size, pos, fieldSeparator, encodingCharacters, charsetName)) != null)
+            msg.add(seg);
+        msg.trimToSize();
+        return msg;
     }
 
     /**
@@ -250,20 +264,6 @@ public class HL7Message extends ArrayList<HL7Segment> {
             cs[off - 1] = segdelim;
         }
         return new String(cs);
-    }
-
-    /**
-     * Gets the bytes.
-     *
-     * @param defCharset the def charset.
-     * @return the bytes.
-     */
-    public byte[] getBytes(String defCharset) {
-        try {
-            return toString().getBytes(HL7Charset.toCharsetName(get(0).getField(17, defCharset)));
-        } catch (UnsupportedEncodingException e) {
-            throw new RuntimeException(e);
-        }
     }
 
 }

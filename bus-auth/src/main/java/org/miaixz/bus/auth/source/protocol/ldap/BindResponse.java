@@ -50,26 +50,6 @@ public record BindResponse(LdapResult result, Optional<byte[]> serverSaslCredent
     }
 
     /**
-     * Clones optional server SASL credentials.
-     *
-     * @param source source optional credentials
-     * @return independent optional credentials
-     */
-    private static Optional<byte[]> copy(final Optional<byte[]> source) {
-        return source.isEmpty() ? Optional.empty() : Optional.of(source.getOrThrow().clone());
-    }
-
-    /**
-     * Returns separately owned server SASL credentials.
-     *
-     * @return empty option or a new copy of the credential octets
-     */
-    @Override
-    public Optional<byte[]> serverSaslCredentials() {
-        return copy(serverSaslCredentials);
-    }
-
-    /**
      * Compares bind responses using server credential content.
      *
      * @param other candidate object
@@ -100,6 +80,16 @@ public record BindResponse(LdapResult result, Optional<byte[]> serverSaslCredent
     }
 
     /**
+     * Returns separately owned server SASL credentials.
+     *
+     * @return empty option or a new copy of the credential octets
+     */
+    @Override
+    public Optional<byte[]> serverSaslCredentials() {
+        return copy(serverSaslCredentials);
+    }
+
+    /**
      * Returns a redacted bind-response description.
      *
      * @return result and credential-presence description
@@ -108,6 +98,16 @@ public record BindResponse(LdapResult result, Optional<byte[]> serverSaslCredent
     public String toString() {
         return "BindResponse[result=" + result + ", serverSaslCredentialsPresent=" + !serverSaslCredentials.isEmpty()
                 + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Clones optional server SASL credentials.
+     *
+     * @param source source optional credentials
+     * @return independent optional credentials
+     */
+    private static Optional<byte[]> copy(final Optional<byte[]> source) {
+        return source.isEmpty() ? Optional.empty() : Optional.of(source.getOrThrow().clone());
     }
 
 }

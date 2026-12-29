@@ -78,25 +78,6 @@ public class HuaweiSmsProvider extends AbstractProvider<HuaweiNotice, Context> {
     }
 
     /**
-     * Converts a byte array to its hexadecimal string representation.
-     *
-     * @param bytes The byte array to convert.
-     * @return The hexadecimal string representation.
-     */
-    private static String byte2Hex(byte[] bytes) {
-        StringBuilder sb = new StringBuilder();
-        String temp;
-        for (byte aByte : bytes) {
-            temp = Integer.toHexString(aByte & 0xFF);
-            if (temp.length() == 1) {
-                sb.append(Symbol.ZERO);
-            }
-            sb.append(temp);
-        }
-        return sb.toString();
-    }
-
-    /**
      * Sends an SMS notification using Huawei Cloud SMS service.
      *
      * @param entity The {@link HuaweiNotice} containing SMS details like sender, recipient, template ID, template
@@ -172,6 +153,25 @@ public class HuaweiSmsProvider extends AbstractProvider<HuaweiNotice, Context> {
                     e.getClass().getSimpleName());
             throw new InternalException(e.getLocalizedMessage(), e);
         }
+    }
+
+    /**
+     * Converts a byte array to its hexadecimal string representation.
+     *
+     * @param bytes The byte array to convert.
+     * @return The hexadecimal string representation.
+     */
+    private static String byte2Hex(byte[] bytes) {
+        StringBuilder sb = new StringBuilder();
+        String temp;
+        for (byte aByte : bytes) {
+            temp = Integer.toHexString(aByte & 0xFF);
+            if (temp.length() == 1) {
+                sb.append(Symbol.ZERO);
+            }
+            sb.append(temp);
+        }
+        return sb.toString();
     }
 
 }

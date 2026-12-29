@@ -56,13 +56,13 @@ public class PengZuEarthBranch extends Samsara {
     }
 
     /**
-     * Creates a {@code PengZuEarthBranch} instance from its name.
+     * Gets the next {@code PengZuEarthBranch} in the cycle.
      *
-     * @param name The name of the taboo.
-     * @return A new {@code PengZuEarthBranch} instance.
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code PengZuEarthBranch} instance.
      */
-    public static PengZuEarthBranch fromName(String name) {
-        return new PengZuEarthBranch(name);
+    public PengZuEarthBranch next(int n) {
+        return new PengZuEarthBranch(nextIndex(n));
     }
 
     /**
@@ -76,13 +76,13 @@ public class PengZuEarthBranch extends Samsara {
     }
 
     /**
-     * Gets the next {@code PengZuEarthBranch} in the cycle.
+     * Creates a {@code PengZuEarthBranch} instance from its name.
      *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code PengZuEarthBranch} instance.
+     * @param name The name of the taboo.
+     * @return A new {@code PengZuEarthBranch} instance.
      */
-    public PengZuEarthBranch next(int n) {
-        return new PengZuEarthBranch(nextIndex(n));
+    public static PengZuEarthBranch fromName(String name) {
+        return new PengZuEarthBranch(name);
     }
 
 }

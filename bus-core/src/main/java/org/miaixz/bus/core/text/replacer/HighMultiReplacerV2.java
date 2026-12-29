@@ -59,14 +59,17 @@ public class HighMultiReplacerV2 extends StringReplacer {
     }
 
     /**
-     * Creates a new {@code HighMultiReplacer} instance.
+     * Applies the replacement rules to the given character sequence and returns the replaced string. This method
+     * processes the entire input text using the Aho-Corasick automaton.
      *
-     * @param map A map where keys are the strings to be searched for, and values are their corresponding replacement
-     *            values.
-     * @return A new {@code HighMultiReplacer} instance.
+     * @param text The character sequence to be processed.
+     * @return The character sequence after all replacements have been applied.
      */
-    public static HighMultiReplacer of(final Map<String, Object> map) {
-        return new HighMultiReplacer(map);
+    @Override
+    public CharSequence apply(final CharSequence text) {
+        final StringBuilder builder = new StringBuilder();
+        replace(text, 0, builder);
+        return builder;
     }
 
     /**
@@ -86,17 +89,14 @@ public class HighMultiReplacerV2 extends StringReplacer {
     }
 
     /**
-     * Applies the replacement rules to the given character sequence and returns the replaced string. This method
-     * processes the entire input text using the Aho-Corasick automaton.
+     * Creates a new {@code HighMultiReplacer} instance.
      *
-     * @param text The character sequence to be processed.
-     * @return The character sequence after all replacements have been applied.
+     * @param map A map where keys are the strings to be searched for, and values are their corresponding replacement
+     *            values.
+     * @return A new {@code HighMultiReplacer} instance.
      */
-    @Override
-    public CharSequence apply(final CharSequence text) {
-        final StringBuilder builder = new StringBuilder();
-        replace(text, 0, builder);
-        return builder;
+    public static HighMultiReplacer of(final Map<String, Object> map) {
+        return new HighMultiReplacer(map);
     }
 
     /**

@@ -51,34 +51,35 @@ final class MacComputerSystem extends AbstractComputerSystem {
     private final SupplierX<Tuple> manufacturerModelSerialUUID = Memoizer.memoize(MacComputerSystem::platformExpert);
 
     /**
-     * Queries the I/O Registry for platform expert device information.
+     * Instantiates the platform-specific {@link Baseboard} object
      *
-     * @return A {@link Tuple} containing the manufacturer, model, serial number, and UUID of the computer system.
-     *         Returns {@link Normal#UNKNOWN} for any field that cannot be determined.
+     * @return platform-specific {@link Baseboard} object
      */
-    private static Tuple platformExpert() {
-        String manufacturer = null;
-        String model = null;
-        String serialNumber = null;
-        String uuid = null;
-        IORegistryEntry platformExpert = IOKitUtil.getMatchingService("IOPlatformExpertDevice");
-        if (platformExpert != null) {
-            byte[] data = platformExpert.getByteArrayProperty("manufacturer");
-            if (data != null) {
-                manufacturer = Parsing.decodeNulTerminated(data, Charset.UTF_8);
-            }
-            data = platformExpert.getByteArrayProperty("model");
-            if (data != null) {
-                model = Parsing.decodeNulTerminated(data, Charset.UTF_8);
-            }
-            serialNumber = platformExpert.getStringProperty("IOPlatformSerialNumber");
-            uuid = platformExpert.getStringProperty("IOPlatformUUID");
-            platformExpert.release();
-        }
-        return new Tuple(StringKit.isBlank(manufacturer) ? "Apple Inc." : manufacturer,
-                StringKit.isBlank(model) ? Normal.UNKNOWN : model,
-                StringKit.isBlank(serialNumber) ? Normal.UNKNOWN : serialNumber,
-                StringKit.isBlank(uuid) ? Normal.UNKNOWN : uuid);
+    @Override
+    public Baseboard createBaseboard() {
+        return new MacBaseboard();
+    }
+
+    /**
+     * Instantiates the platform-specific {@link Firmware} object
+     *
+     * @return platform-specific {@link Firmware} object
+     */
+    @Override
+    public Firmware createFirmware() {
+        return new MacFirmware();
+    }
+
+    /**
+     * Get the computer system hardware UUID, if available.
+     * <p>
+     * Performs a best-effort attempt to retrieve the hardware UUID.
+     *
+     * @return the Hardware UUID, if available, otherwise returns "unknown"
+     */
+    @Override
+    public String getHardwareUUID() {
+        return manufacturerModelSerialUUID.get().get(3);
     }
 
     /**
@@ -121,35 +122,34 @@ final class MacComputerSystem extends AbstractComputerSystem {
     }
 
     /**
-     * Get the computer system hardware UUID, if available.
-     * <p>
-     * Performs a best-effort attempt to retrieve the hardware UUID.
+     * Queries the I/O Registry for platform expert device information.
      *
-     * @return the Hardware UUID, if available, otherwise returns "unknown"
+     * @return A {@link Tuple} containing the manufacturer, model, serial number, and UUID of the computer system.
+     *         Returns {@link Normal#UNKNOWN} for any field that cannot be determined.
      */
-    @Override
-    public String getHardwareUUID() {
-        return manufacturerModelSerialUUID.get().get(3);
-    }
-
-    /**
-     * Instantiates the platform-specific {@link Firmware} object
-     *
-     * @return platform-specific {@link Firmware} object
-     */
-    @Override
-    public Firmware createFirmware() {
-        return new MacFirmware();
-    }
-
-    /**
-     * Instantiates the platform-specific {@link Baseboard} object
-     *
-     * @return platform-specific {@link Baseboard} object
-     */
-    @Override
-    public Baseboard createBaseboard() {
-        return new MacBaseboard();
+    private static Tuple platformExpert() {
+        String manufacturer = null;
+        String model = null;
+        String serialNumber = null;
+        String uuid = null;
+        IORegistryEntry platformExpert = IOKitUtil.getMatchingService("IOPlatformExpertDevice");
+        if (platformExpert != null) {
+            byte[] data = platformExpert.getByteArrayProperty("manufacturer");
+            if (data != null) {
+                manufacturer = Parsing.decodeNulTerminated(data, Charset.UTF_8);
+            }
+            data = platformExpert.getByteArrayProperty("model");
+            if (data != null) {
+                model = Parsing.decodeNulTerminated(data, Charset.UTF_8);
+            }
+            serialNumber = platformExpert.getStringProperty("IOPlatformSerialNumber");
+            uuid = platformExpert.getStringProperty("IOPlatformUUID");
+            platformExpert.release();
+        }
+        return new Tuple(StringKit.isBlank(manufacturer) ? "Apple Inc." : manufacturer,
+                StringKit.isBlank(model) ? Normal.UNKNOWN : model,
+                StringKit.isBlank(serialNumber) ? Normal.UNKNOWN : serialNumber,
+                StringKit.isBlank(uuid) ? Normal.UNKNOWN : uuid);
     }
 
 }

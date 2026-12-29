@@ -131,6 +131,28 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
     }
 
     /**
+     * Handles one reactive HTTP failure while retaining legacy negotiation and wire types.
+     *
+     * @param exchange active server exchange
+     * @param failure  original failure
+     * @return completion of the selected response or propagation of the failure
+     */
+    @Override
+    public Mono<Void> handle(ServerWebExchange exchange, Throwable failure) {
+        return Mono.defer(() -> handleFailure(exchange, failure));
+    }
+
+    /**
+     * Binds the listener's error boundary to the exchange.
+     *
+     * @param exchange active exchange
+     * @param boundary classifier and observer used to open the request operation
+     */
+    public static void bindBoundary(ServerWebExchange exchange, ErrorBoundary boundary) {
+        exchange.getAttributes().put(ErrorBoundary.class.getName(), boundary);
+    }
+
+    /**
      * Associates the listener's compiled policy with the active exchange before routing.
      *
      * @param exchange active server exchange
@@ -141,33 +163,28 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
     }
 
     /**
-     * Checks whether a route owner should collect additional facts for an explicitly selected type.
+     * Applies the public error policy to an untrusted business message returned by a controller.
      *
-     * @param exchange active server exchange
-     * @param type     semantic failure being considered
-     * @return whether the gateway selected the native HTTP contract
+     * @param exchange current request
+     * @param error    application error to classify
+     * @return completion of the sanitized response
      */
-    public static boolean usesNativeRule(ServerWebExchange exchange, Errors.Type type) {
-        HttpErrorPolicy policy = exchange.getAttribute(POLICY);
-        return policy != null && policy
-                .semanticMode(exchange.getRequest().getPath().pathWithinApplication(), type) == Mode.NATIVE_HTTP;
-    }
-
-    /**
-     * Checks the policy before a protocol adapter validates facts for a prospective HTTP error.
-     *
-     * @param exchange active server exchange
-     * @param status   status the adapter is able to verify
-     * @return whether the current path selects the native contract for this status
-     */
-    public static boolean usesNativeStatus(ServerWebExchange exchange, HttpStatus status) {
-        HttpErrorPolicy policy = exchange.getAttribute(POLICY);
-        if (policy == null) {
-            return false;
+    public Mono<Void> handleBusiness(ServerWebExchange exchange, Errors.Entry error) {
+        var status = exchange.getResponse().getStatusCode();
+        int code = status != null && status.isError() ? status.value() : Http.Status.OK;
+        var context = context(exchange, policy, listener);
+        var operation = operation(exchange, boundary);
+        var decision = operation.decide(context, new FailureFacts(FailureFacts.Source.LOCAL, error, code, false), null);
+        if (writer == null || decision.action() != ErrorDecision.Action.RENDER || !operation.claimTermination()) {
+            return exchange.getResponse().setComplete();
         }
-        return policy.isStatusOnly()
-                ? policy.matches(exchange.getRequest().getPath().pathWithinApplication(), status.value())
-                : usesNativeRule(exchange, ErrorEngine.typeForStatus(status.value()));
+        return writeResponse(
+                exchange,
+                operation,
+                context,
+                decision,
+                null,
+                () -> writer.write(exchange, decision.publicError().getKey(), decision.publicError().getValue()));
     }
 
     /**
@@ -185,27 +202,14 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
     }
 
     /**
-     * Rejects an explicitly incompatible request media type at an endpoint that consumes JSON. Requests without
-     * Content-Type retain the endpoint's existing behavior.
+     * Sends an ingress rejection through the same error boundary as a handler failure.
      *
-     * @param exchange active server exchange
-     * @throws RouteFailure if the enabled rule rejects the declared media type
+     * @param exchange active exchange
+     * @param status   verified HTTP error status
+     * @return completion of the error response
      */
-    public static void verifyJsonContentType(ServerWebExchange exchange) {
-        if (!usesNativeStatus(exchange, HttpStatus.UNSUPPORTED_MEDIA_TYPE)) {
-            return;
-        }
-        try {
-            var contentType = exchange.getRequest().getHeaders().getContentType();
-            if (contentType == null || MediaType.isJson(contentType.toString())) {
-                return;
-            }
-        } catch (InvalidMediaTypeException ignored) {
-            // A malformed Content-Type is also incompatible with this JSON consumer.
-        }
-        HttpHeaders headers = new HttpHeaders();
-        headers.set(Http.Header.ACCEPT, MediaType.APPLICATION_JSON);
-        throw new RouteFailure(ErrorCode._100803, HttpStatus.UNSUPPORTED_MEDIA_TYPE, headers);
+    public Mono<Void> reject(ServerWebExchange exchange, int status) {
+        return handle(exchange, new ResponseStatusException(HttpStatusCode.valueOf(status), null));
     }
 
     /**
@@ -234,83 +238,6 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
                 return response.setComplete();
             });
         });
-    }
-
-    /**
-     * Maps an upstream HTTP error to its status and approved protocol hints. WebClient discards the unconsumed body.
-     *
-     * @param response upstream HTTP error response
-     * @return a failure carrying the verified status and allowed hints
-     */
-    public static Mono<? extends Throwable> upstreamFailure(ClientResponse response) {
-        return Mono.just(new UpstreamStatus(response.statusCode(), response.headers().asHttpHeaders()));
-    }
-
-    /**
-     * Stores only verified status facts from an upstream error.
-     */
-    private static final class UpstreamStatus extends ResponseStatusException {
-
-        @Serial
-        private static final long serialVersionUID = 2536912255565L;
-
-        /**
-         * Common media types that can be advertised without reflecting an upstream token.
-         */
-        private static final Set<String> PUBLIC_MEDIA = Set.of(
-                MediaType.APPLICATION_JSON,
-                MediaType.APPLICATION_XML,
-                MediaType.TEXT_PLAIN,
-                MediaType.APPLICATION_FORM_URLENCODED,
-                MediaType.MULTIPART_FORM_DATA,
-                MediaType.SERVER_SENT_EVENTS,
-                MediaType.WILDCARD);
-
-        /**
-         * Detached protocol hints with catalogued or numeric values.
-         */
-        private final transient HttpHeaders headers;
-
-        /**
-         * Creates an upstream failure without retaining arbitrary remote fields.
-         *
-         * @param status verified response status
-         * @param remote remote response headers
-         */
-        private UpstreamStatus(HttpStatusCode status, HttpHeaders remote) {
-            super(status);
-            var safe = new HttpHeaders();
-            if (status.value() == Http.Status.METHOD_NOT_ALLOWED) {
-                for (String value : remote.getOrEmpty(Http.Header.ALLOW)) {
-                    Arrays.stream(value.split(Symbol.COMMA)).map(String::trim).filter(
-                            method -> Arrays.stream(HttpMethod.values()).anyMatch(known -> known.matches(method)))
-                            .forEach(method -> safe.add(Http.Header.ALLOW, method));
-                }
-            }
-            if (status.value() == Http.Status.UNSUPPORTED_MEDIA_TYPE || status.value() == Http.Status.NOT_ACCEPTABLE) {
-                for (String value : remote.getOrEmpty(Http.Header.ACCEPT)) {
-                    Arrays.stream(value.split(Symbol.COMMA)).map(String::trim).filter(PUBLIC_MEDIA::contains)
-                            .forEach(media -> safe.add(Http.Header.ACCEPT, media));
-                }
-            }
-            String retry = remote.getFirst(Http.Header.RETRY_AFTER);
-            if ((status.value() == Http.Status.TOO_MANY_REQUESTS || status.value() == Http.Status.SERVICE_UNAVAILABLE)
-                    && retry != null && retry.matches("[0-9]{1,10}")) {
-                safe.set(Http.Header.RETRY_AFTER, retry);
-            }
-            this.headers = HttpHeaders.readOnlyHttpHeaders(safe);
-        }
-
-        /**
-         * Returns only the approved upstream protocol hints.
-         *
-         * @return approved upstream HTTP protocol hints
-         */
-        @Override
-        public HttpHeaders getHeaders() {
-            return this.headers == null ? HttpHeaders.EMPTY : this.headers;
-        }
-
     }
 
     /**
@@ -388,109 +315,67 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
     }
 
     /**
-     * Attaches the protocol classification while preserving the entry metadata.
+     * Maps an upstream HTTP error to its status and approved protocol hints. WebClient discards the unconsumed body.
      *
-     * @param type  semantic error classification
-     * @param error error information supplied by the caller
-     * @return the entry carrying the protocol classification
+     * @param response upstream HTTP error response
+     * @return a failure carrying the verified status and allowed hints
      */
-    private static Errors.Entry protocolEntry(Errors.Type type, Errors.Entry error) {
-        return error.withType(type);
+    public static Mono<? extends Throwable> upstreamFailure(ClientResponse response) {
+        return Mono.just(new UpstreamStatus(response.statusCode(), response.headers().asHttpHeaders()));
     }
 
     /**
-     * Captures the gateway transmission phase and selected policy version.
+     * Checks whether a route owner should collect additional facts for an explicitly selected type.
      *
-     * @param exchange active exchange
-     * @param policy   compiled listener policy, or null
-     * @param listener component receiving the request
-     * @return phase-aware error context
+     * @param exchange active server exchange
+     * @param type     semantic failure being considered
+     * @return whether the gateway selected the native HTTP contract
      */
-    private static ErrorContext context(ServerWebExchange exchange, HttpErrorPolicy policy, String listener) {
-        return new ErrorContext(listener, Protocol.HTTP.name,
-                exchange.getResponse().isCommitted() ? ErrorContext.Phase.COMMITTED : ErrorContext.Phase.OPEN,
-                policy == null ? 0 : policy.version());
+    public static boolean usesNativeRule(ServerWebExchange exchange, Errors.Type type) {
+        HttpErrorPolicy policy = exchange.getAttribute(POLICY);
+        return policy != null && policy
+                .semanticMode(exchange.getRequest().getPath().pathWithinApplication(), type) == Mode.NATIVE_HTTP;
     }
 
     /**
-     * Binds the listener's error boundary to the exchange.
+     * Checks the policy before a protocol adapter validates facts for a prospective HTTP error.
      *
-     * @param exchange active exchange
-     * @param boundary classifier and observer used to open the request operation
+     * @param exchange active server exchange
+     * @param status   status the adapter is able to verify
+     * @return whether the current path selects the native contract for this status
      */
-    public static void bindBoundary(ServerWebExchange exchange, ErrorBoundary boundary) {
-        exchange.getAttributes().put(ErrorBoundary.class.getName(), boundary);
-    }
-
-    /**
-     * Looks up or creates the request-level error operation.
-     *
-     * @param exchange active reactive server exchange
-     * @param boundary configured error boundary for the listener
-     * @return the operation shared by handlers on the exchange
-     */
-    private static ErrorBoundary.Operation operation(ServerWebExchange exchange, ErrorBoundary boundary) {
-        return (ErrorBoundary.Operation) exchange.getAttributes().computeIfAbsent(
-                OPERATION,
-                key -> ((ErrorBoundary) exchange.getAttributes().getOrDefault(ErrorBoundary.class.getName(), boundary))
-                        .open());
-    }
-
-    /**
-     * Reports a reactive response write error separately while preserving the original signal and disposition.
-     *
-     * @param exchange  active server exchange
-     * @param operation operation that owns the response
-     * @param context   context of the original failure
-     * @param decision  selected original error decision
-     * @param failure   original error, or null for a structured rejection
-     * @param writer    response preparation and write
-     * @return original write completion or failure
-     */
-    private static Mono<Void> writeResponse(
-            ServerWebExchange exchange,
-            ErrorBoundary.Operation operation,
-            ErrorContext context,
-            ErrorDecision decision,
-            Throwable failure,
-            SupplierX<Mono<Void>> writer) {
-        String requestId = exchange.getRequest().getId();
-        return Mono.defer(() -> {
-            var response = exchange.getResponse();
-            response.getHeaders().clear();
-            response.getCookies().clear();
-            ReactiveResponseGuard.approve(response);
-            return FunctionKit.getUnwrapped(writer);
-        }).onErrorResume(secondary -> {
-            ErrorBoundary.diagnose(context, "error-response", secondary, requestId);
-            return exchange.getResponse().isCommitted() ? Mono.error(secondary)
-                    : ReactiveResponseGuard.completeSafely(exchange.getResponse(), HttpStatus.INTERNAL_SERVER_ERROR);
-        }).doFinally(signal -> operation.observe(context, decision, true, failure, requestId, signal.name()));
-    }
-
-    /**
-     * Applies the public error policy to an untrusted business message returned by a controller.
-     *
-     * @param exchange current request
-     * @param error    application error to classify
-     * @return completion of the sanitized response
-     */
-    public Mono<Void> handleBusiness(ServerWebExchange exchange, Errors.Entry error) {
-        var status = exchange.getResponse().getStatusCode();
-        int code = status != null && status.isError() ? status.value() : Http.Status.OK;
-        var context = context(exchange, policy, listener);
-        var operation = operation(exchange, boundary);
-        var decision = operation.decide(context, new FailureFacts(FailureFacts.Source.LOCAL, error, code, false), null);
-        if (writer == null || decision.action() != ErrorDecision.Action.RENDER || !operation.claimTermination()) {
-            return exchange.getResponse().setComplete();
+    public static boolean usesNativeStatus(ServerWebExchange exchange, HttpStatus status) {
+        HttpErrorPolicy policy = exchange.getAttribute(POLICY);
+        if (policy == null) {
+            return false;
         }
-        return writeResponse(
-                exchange,
-                operation,
-                context,
-                decision,
-                null,
-                () -> writer.write(exchange, decision.publicError().getKey(), decision.publicError().getValue()));
+        return policy.isStatusOnly()
+                ? policy.matches(exchange.getRequest().getPath().pathWithinApplication(), status.value())
+                : usesNativeRule(exchange, ErrorEngine.typeForStatus(status.value()));
+    }
+
+    /**
+     * Rejects an explicitly incompatible request media type at an endpoint that consumes JSON. Requests without
+     * Content-Type retain the endpoint's existing behavior.
+     *
+     * @param exchange active server exchange
+     * @throws RouteFailure if the enabled rule rejects the declared media type
+     */
+    public static void verifyJsonContentType(ServerWebExchange exchange) {
+        if (!usesNativeStatus(exchange, HttpStatus.UNSUPPORTED_MEDIA_TYPE)) {
+            return;
+        }
+        try {
+            var contentType = exchange.getRequest().getHeaders().getContentType();
+            if (contentType == null || MediaType.isJson(contentType.toString())) {
+                return;
+            }
+        } catch (InvalidMediaTypeException ignored) {
+            // A malformed Content-Type is also incompatible with this JSON consumer.
+        }
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(Http.Header.ACCEPT, MediaType.APPLICATION_JSON);
+        throw new RouteFailure(ErrorCode._100803, HttpStatus.UNSUPPORTED_MEDIA_TYPE, headers);
     }
 
     /**
@@ -525,26 +410,17 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
     }
 
     /**
-     * Sends an ingress rejection through the same error boundary as a handler failure.
+     * Captures the gateway transmission phase and selected policy version.
      *
      * @param exchange active exchange
-     * @param status   verified HTTP error status
-     * @return completion of the error response
+     * @param policy   compiled listener policy, or null
+     * @param listener component receiving the request
+     * @return phase-aware error context
      */
-    public Mono<Void> reject(ServerWebExchange exchange, int status) {
-        return handle(exchange, new ResponseStatusException(HttpStatusCode.valueOf(status), null));
-    }
-
-    /**
-     * Handles one reactive HTTP failure while retaining legacy negotiation and wire types.
-     *
-     * @param exchange active server exchange
-     * @param failure  original failure
-     * @return completion of the selected response or propagation of the failure
-     */
-    @Override
-    public Mono<Void> handle(ServerWebExchange exchange, Throwable failure) {
-        return Mono.defer(() -> handleFailure(exchange, failure));
+    private static ErrorContext context(ServerWebExchange exchange, HttpErrorPolicy policy, String listener) {
+        return new ErrorContext(listener, Protocol.HTTP.name,
+                exchange.getResponse().isCommitted() ? ErrorContext.Phase.COMMITTED : ErrorContext.Phase.OPEN,
+                policy == null ? 0 : policy.version());
     }
 
     /**
@@ -623,6 +499,130 @@ public final class ReactiveErrorHandler implements WebExceptionHandler {
                     .forEach((name, values) -> response.getHeaders().put(name, values));
             return this.writer.write(exchange, decision.publicError().getKey(), decision.publicError().getValue());
         });
+    }
+
+    /**
+     * Looks up or creates the request-level error operation.
+     *
+     * @param exchange active reactive server exchange
+     * @param boundary configured error boundary for the listener
+     * @return the operation shared by handlers on the exchange
+     */
+    private static ErrorBoundary.Operation operation(ServerWebExchange exchange, ErrorBoundary boundary) {
+        return (ErrorBoundary.Operation) exchange.getAttributes().computeIfAbsent(
+                OPERATION,
+                key -> ((ErrorBoundary) exchange.getAttributes().getOrDefault(ErrorBoundary.class.getName(), boundary))
+                        .open());
+    }
+
+    /**
+     * Attaches the protocol classification while preserving the entry metadata.
+     *
+     * @param type  semantic error classification
+     * @param error error information supplied by the caller
+     * @return the entry carrying the protocol classification
+     */
+    private static Errors.Entry protocolEntry(Errors.Type type, Errors.Entry error) {
+        return error.withType(type);
+    }
+
+    /**
+     * Reports a reactive response write error separately while preserving the original signal and disposition.
+     *
+     * @param exchange  active server exchange
+     * @param operation operation that owns the response
+     * @param context   context of the original failure
+     * @param decision  selected original error decision
+     * @param failure   original error, or null for a structured rejection
+     * @param writer    response preparation and write
+     * @return original write completion or failure
+     */
+    private static Mono<Void> writeResponse(
+            ServerWebExchange exchange,
+            ErrorBoundary.Operation operation,
+            ErrorContext context,
+            ErrorDecision decision,
+            Throwable failure,
+            SupplierX<Mono<Void>> writer) {
+        String requestId = exchange.getRequest().getId();
+        return Mono.defer(() -> {
+            var response = exchange.getResponse();
+            response.getHeaders().clear();
+            response.getCookies().clear();
+            ReactiveResponseGuard.approve(response);
+            return FunctionKit.getUnwrapped(writer);
+        }).onErrorResume(secondary -> {
+            ErrorBoundary.diagnose(context, "error-response", secondary, requestId);
+            return exchange.getResponse().isCommitted() ? Mono.error(secondary)
+                    : ReactiveResponseGuard.completeSafely(exchange.getResponse(), HttpStatus.INTERNAL_SERVER_ERROR);
+        }).doFinally(signal -> operation.observe(context, decision, true, failure, requestId, signal.name()));
+    }
+
+    /**
+     * Stores only verified status facts from an upstream error.
+     */
+    private static final class UpstreamStatus extends ResponseStatusException {
+
+        @Serial
+        private static final long serialVersionUID = 2536912255565L;
+
+        /**
+         * Common media types that can be advertised without reflecting an upstream token.
+         */
+        private static final Set<String> PUBLIC_MEDIA = Set.of(
+                MediaType.APPLICATION_JSON,
+                MediaType.APPLICATION_XML,
+                MediaType.TEXT_PLAIN,
+                MediaType.APPLICATION_FORM_URLENCODED,
+                MediaType.MULTIPART_FORM_DATA,
+                MediaType.SERVER_SENT_EVENTS,
+                MediaType.WILDCARD);
+
+        /**
+         * Detached protocol hints with catalogued or numeric values.
+         */
+        private final transient HttpHeaders headers;
+
+        /**
+         * Creates an upstream failure without retaining arbitrary remote fields.
+         *
+         * @param status verified response status
+         * @param remote remote response headers
+         */
+        private UpstreamStatus(HttpStatusCode status, HttpHeaders remote) {
+            super(status);
+            var safe = new HttpHeaders();
+            if (status.value() == Http.Status.METHOD_NOT_ALLOWED) {
+                for (String value : remote.getOrEmpty(Http.Header.ALLOW)) {
+                    Arrays.stream(value.split(Symbol.COMMA)).map(String::trim).filter(
+                            method -> Arrays.stream(HttpMethod.values()).anyMatch(known -> known.matches(method)))
+                            .forEach(method -> safe.add(Http.Header.ALLOW, method));
+                }
+            }
+            if (status.value() == Http.Status.UNSUPPORTED_MEDIA_TYPE || status.value() == Http.Status.NOT_ACCEPTABLE) {
+                for (String value : remote.getOrEmpty(Http.Header.ACCEPT)) {
+                    Arrays.stream(value.split(Symbol.COMMA)).map(String::trim).filter(PUBLIC_MEDIA::contains)
+                            .forEach(media -> safe.add(Http.Header.ACCEPT, media));
+                }
+            }
+            String retry = remote.getFirst(Http.Header.RETRY_AFTER);
+            if ((status.value() == Http.Status.TOO_MANY_REQUESTS || status.value() == Http.Status.SERVICE_UNAVAILABLE)
+                    && retry != null && retry.matches("[0-9]{1,10}")) {
+                safe.set(Http.Header.RETRY_AFTER, retry);
+            }
+            this.headers = HttpHeaders.readOnlyHttpHeaders(safe);
+        }
+
+        /**
+         * Returns only the approved upstream protocol hints.
+         *
+         * @return approved upstream HTTP protocol hints
+         */
+        @Override
+        public HttpHeaders getHeaders() {
+            return this.headers == null ? HttpHeaders.EMPTY : this.headers;
+        }
+
     }
 
     /**

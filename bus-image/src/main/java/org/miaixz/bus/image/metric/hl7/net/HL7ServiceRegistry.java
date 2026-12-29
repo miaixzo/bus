@@ -54,6 +54,28 @@ public class HL7ServiceRegistry extends DefaultHL7MessageListener {
     }
 
     /**
+     * Executes the on message operation.
+     *
+     * @param hl7App the hl7 app.
+     * @param conn   the conn.
+     * @param s      the s.
+     * @param msg    the msg.
+     * @return the operation result.
+     * @throws HL7Exception if the operation cannot be completed.
+     */
+    @Override
+    public UnparsedHL7Message onMessage(HL7Application hl7App, Connection conn, Socket s, UnparsedHL7Message msg)
+            throws HL7Exception {
+        HL7MessageListener listener = listeners.get(msg.msh().getMessageType());
+        if (listener == null) {
+            listener = listeners.get(Symbol.STAR);
+            if (listener == null)
+                return super.onMessage(hl7App, conn, s, msg);
+        }
+        return listener.onMessage(hl7App, conn, s, msg);
+    }
+
+    /**
      * Adds the hl7 service.
      *
      * @param service the service.
@@ -78,28 +100,6 @@ public class HL7ServiceRegistry extends DefaultHL7MessageListener {
             listeners.remove(messageType);
 
         return true;
-    }
-
-    /**
-     * Executes the on message operation.
-     *
-     * @param hl7App the hl7 app.
-     * @param conn   the conn.
-     * @param s      the s.
-     * @param msg    the msg.
-     * @return the operation result.
-     * @throws HL7Exception if the operation cannot be completed.
-     */
-    @Override
-    public UnparsedHL7Message onMessage(HL7Application hl7App, Connection conn, Socket s, UnparsedHL7Message msg)
-            throws HL7Exception {
-        HL7MessageListener listener = listeners.get(msg.msh().getMessageType());
-        if (listener == null) {
-            listener = listeners.get(Symbol.STAR);
-            if (listener == null)
-                return super.onMessage(hl7App, conn, s, msg);
-        }
-        return listener.onMessage(hl7App, conn, s, msg);
     }
 
 }

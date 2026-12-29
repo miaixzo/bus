@@ -35,13 +35,14 @@ public class NLPKit {
     }
 
     /**
-     * Performs word segmentation on the given text using the default NLP engine.
+     * Creates a word segmentation engine object with the specified engine name. This allows for explicit selection of
+     * an NLP provider when multiple are available.
      *
-     * @param text The input text {@link String} to be segmented.
-     * @return An {@link NLPResult} object containing the segmented words and other NLP analysis results.
+     * @param engineName The name of the NLP engine to create (e.g., "Ansj", "HanLP").
+     * @return An {@link NLPProvider} instance corresponding to the given engine name.
      */
-    public static NLPResult parse(final String text) {
-        return getEngine().parse(text);
+    public static NLPProvider createEngine(final String engineName) {
+        return NLPFactory.createEngine(engineName);
     }
 
     /**
@@ -55,14 +56,13 @@ public class NLPKit {
     }
 
     /**
-     * Creates a word segmentation engine object with the specified engine name. This allows for explicit selection of
-     * an NLP provider when multiple are available.
+     * Performs word segmentation on the given text using the default NLP engine.
      *
-     * @param engineName The name of the NLP engine to create (e.g., "Ansj", "HanLP").
-     * @return An {@link NLPProvider} instance corresponding to the given engine name.
+     * @param text The input text {@link String} to be segmented.
+     * @return An {@link NLPResult} object containing the segmented words and other NLP analysis results.
      */
-    public static NLPProvider createEngine(final String engineName) {
-        return NLPFactory.createEngine(engineName);
+    public static NLPResult parse(final String text) {
+        return getEngine().parse(text);
     }
 
 }

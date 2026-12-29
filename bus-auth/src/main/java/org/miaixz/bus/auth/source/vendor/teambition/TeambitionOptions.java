@@ -82,6 +82,27 @@ public record TeambitionOptions(Vendor.Id vendor, Vendor.Variant variant, String
     }
 
     /**
+     * Returns a diagnostic representation without client, credential-reference, or callback values.
+     *
+     * @return redacted immutable options summary
+     */
+    @Override
+    public String toString() {
+        return "TeambitionOptions[vendor=" + vendor + Builder.VARIANT + variant
+                + ", clientId=[REDACTED], credential=[REDACTED], redirectUri=[REDACTED], scopes=[]]";
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<TeambitionOptions> type() {
+        return TeambitionOptions.class;
+    }
+
+    /**
      * Validates one absolute credential-free fragmentless application callback.
      *
      * @param value callback URI registered with Teambition
@@ -102,27 +123,6 @@ public record TeambitionOptions(Vendor.Id vendor, Vendor.Variant variant, String
         } catch (URISyntaxException cause) {
             throw new ValidateException("Teambition redirect URI is invalid", cause);
         }
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<TeambitionOptions> type() {
-        return TeambitionOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic representation without client, credential-reference, or callback values.
-     *
-     * @return redacted immutable options summary
-     */
-    @Override
-    public String toString() {
-        return "TeambitionOptions[vendor=" + vendor + Builder.VARIANT + variant
-                + ", clientId=[REDACTED], credential=[REDACTED], redirectUri=[REDACTED], scopes=[]]";
     }
 
 }

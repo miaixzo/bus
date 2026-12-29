@@ -92,25 +92,21 @@ public interface ManifestXml {
     }
 
     /**
-     * Executes the keyword of operation.
+     * Executes the name operation.
      *
-     * @param tag the tag.
-     * @return the operation result.
+     * @return XML charset name
      */
-    private static String keywordOf(int tag) {
-        String keyword = ElementDictionary.getStandardElementDictionary().keywordOf(tag);
-        return hasText(keyword) ? keyword : Tag.toString(tag);
+    default String getCharsetEncoding() {
+        return Charset.UTF_8.name();
     }
 
     /**
-     * Determines whether text.
+     * Write this object as XML.
      *
-     * @param value the value.
-     * @return true if the condition is met; otherwise false.
+     * @param writer output writer
+     * @throws IOException when writing fails
      */
-    private static boolean hasText(String value) {
-        return value != null && !value.trim().isEmpty();
-    }
+    void toXml(Writer writer) throws IOException;
 
     /**
      * Executes the escape operation.
@@ -135,20 +131,24 @@ public interface ManifestXml {
     }
 
     /**
-     * Write this object as XML.
+     * Determines whether text.
      *
-     * @param writer output writer
-     * @throws IOException when writing fails
+     * @param value the value.
+     * @return true if the condition is met; otherwise false.
      */
-    void toXml(Writer writer) throws IOException;
+    private static boolean hasText(String value) {
+        return value != null && !value.trim().isEmpty();
+    }
 
     /**
-     * Executes the name operation.
+     * Executes the keyword of operation.
      *
-     * @return XML charset name
+     * @param tag the tag.
+     * @return the operation result.
      */
-    default String getCharsetEncoding() {
-        return Charset.UTF_8.name();
+    private static String keywordOf(int tag) {
+        String keyword = ElementDictionary.getStandardElementDictionary().keywordOf(tag);
+        return hasText(keyword) ? keyword : Tag.toString(tag);
     }
 
     /**
@@ -192,21 +192,21 @@ public interface ManifestXml {
         }
 
         /**
-         * Gets the tag name.
-         *
-         * @return the tag name.
-         */
-        public String getTagName() {
-            return tagName;
-        }
-
-        /**
          * Returns the string representation.
          *
          * @return the string representation.
          */
         @Override
         public String toString() {
+            return tagName;
+        }
+
+        /**
+         * Gets the tag name.
+         *
+         * @return the tag name.
+         */
+        public String getTagName() {
             return tagName;
         }
 

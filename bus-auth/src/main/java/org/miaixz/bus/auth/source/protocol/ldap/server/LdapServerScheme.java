@@ -140,62 +140,33 @@ public class LdapServerScheme implements ProtocolScheme<LdapServerOptions> {
     }
 
     /**
-     * Creates one complete-message request and complete-message response capability.
+     * Returns the formal LDAPv3 conformance declaration.
      *
-     * @param key standard LDAP operation key
-     * @return immutable direct public server-role capability
+     * @return present LDAP conformance
      */
-    private static Capability<LdapMessage, LdapMessage> message(final Capability.Key key) {
-        return new Capability<>(key, LdapMessage.class, LdapMessage.class, Capability.Direction.SERVER,
-                Set.of(Capability.Interaction.DIRECT), Capability.Security.PUBLIC);
+    @Override
+    public Optional<Conformance> conformance() {
+        return Optional.of(CONFORMANCE);
     }
 
     /**
-     * Creates one complete-message request capability whose operation has no protocol response.
+     * Returns no defaults because authentication methods and resource limits are deployment decisions.
      *
-     * @param key standard LDAP operation key
-     * @return immutable direct public server-role capability
+     * @return empty options defaults
      */
-    private static Capability<LdapMessage, Void> empty(final Capability.Key key) {
-        return new Capability<>(key, LdapMessage.class, Void.class, Capability.Direction.SERVER,
-                Set.of(Capability.Interaction.DIRECT), Capability.Security.PUBLIC);
+    @Override
+    public Optional<LdapServerOptions> defaults() {
+        return Optional.empty();
     }
 
     /**
-     * Produces the generic Class token required for an ordered LDAP message list response.
+     * Returns the external management form for LDAP server options.
      *
-     * @return type-erased List token narrowed at the single declaration boundary
+     * @return immutable LDAP server form
      */
-    private static Class<List<LdapMessage>> messageListType() {
-        return (Class<List<LdapMessage>>) (Class<?>) List.class;
-    }
-
-    /**
-     * Creates one formal LDAP standards citation.
-     *
-     * @param url     official RFC URL
-     * @param section implemented subject description
-     * @return immutable citation
-     */
-    private static Conformance.Citation citation(final String url, final String section) {
-        return new Conformance.Citation(url, section);
-    }
-
-    /**
-     * Creates one management field without a deployment default or generic constraint.
-     *
-     * @param key      stable options key
-     * @param label    human-readable field label
-     * @param type     management presentation type
-     * @param required whether deployment input is mandatory
-     * @return immutable field declaration
-     */
-    private static Form.Field field(
-            final String key,
-            final String label,
-            final Form.Type type,
-            final boolean required) {
-        return new Form.Field(key, label, type, required, Optional.empty(), List.of());
+    @Override
+    public Form form() {
+        return FORM;
     }
 
     /**
@@ -206,6 +177,16 @@ public class LdapServerScheme implements ProtocolScheme<LdapServerOptions> {
     @Override
     public String id() {
         return ID;
+    }
+
+    /**
+     * Returns all ten standard LDAPv3 server capabilities.
+     *
+     * @return immutable LDAP server manifest
+     */
+    @Override
+    public Capability.Manifest manifest() {
+        return MANIFEST;
     }
 
     /**
@@ -229,43 +210,62 @@ public class LdapServerScheme implements ProtocolScheme<LdapServerOptions> {
     }
 
     /**
-     * Returns all ten standard LDAPv3 server capabilities.
+     * Creates one formal LDAP standards citation.
      *
-     * @return immutable LDAP server manifest
+     * @param url     official RFC URL
+     * @param section implemented subject description
+     * @return immutable citation
      */
-    @Override
-    public Capability.Manifest manifest() {
-        return MANIFEST;
+    private static Conformance.Citation citation(final String url, final String section) {
+        return new Conformance.Citation(url, section);
     }
 
     /**
-     * Returns the formal LDAPv3 conformance declaration.
+     * Creates one complete-message request capability whose operation has no protocol response.
      *
-     * @return present LDAP conformance
+     * @param key standard LDAP operation key
+     * @return immutable direct public server-role capability
      */
-    @Override
-    public Optional<Conformance> conformance() {
-        return Optional.of(CONFORMANCE);
+    private static Capability<LdapMessage, Void> empty(final Capability.Key key) {
+        return new Capability<>(key, LdapMessage.class, Void.class, Capability.Direction.SERVER,
+                Set.of(Capability.Interaction.DIRECT), Capability.Security.PUBLIC);
     }
 
     /**
-     * Returns the external management form for LDAP server options.
+     * Creates one management field without a deployment default or generic constraint.
      *
-     * @return immutable LDAP server form
+     * @param key      stable options key
+     * @param label    human-readable field label
+     * @param type     management presentation type
+     * @param required whether deployment input is mandatory
+     * @return immutable field declaration
      */
-    @Override
-    public Form form() {
-        return FORM;
+    private static Form.Field field(
+            final String key,
+            final String label,
+            final Form.Type type,
+            final boolean required) {
+        return new Form.Field(key, label, type, required, Optional.empty(), List.of());
     }
 
     /**
-     * Returns no defaults because authentication methods and resource limits are deployment decisions.
+     * Creates one complete-message request and complete-message response capability.
      *
-     * @return empty options defaults
+     * @param key standard LDAP operation key
+     * @return immutable direct public server-role capability
      */
-    @Override
-    public Optional<LdapServerOptions> defaults() {
-        return Optional.empty();
+    private static Capability<LdapMessage, LdapMessage> message(final Capability.Key key) {
+        return new Capability<>(key, LdapMessage.class, LdapMessage.class, Capability.Direction.SERVER,
+                Set.of(Capability.Interaction.DIRECT), Capability.Security.PUBLIC);
+    }
+
+    /**
+     * Produces the generic Class token required for an ordered LDAP message list response.
+     *
+     * @return type-erased List token narrowed at the single declaration boundary
+     */
+    private static Class<List<LdapMessage>> messageListType() {
+        return (Class<List<LdapMessage>>) (Class<?>) List.class;
     }
 
 }

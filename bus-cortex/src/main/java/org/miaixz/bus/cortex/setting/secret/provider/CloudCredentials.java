@@ -104,6 +104,29 @@ public final class CloudCredentials implements AutoCloseable {
     }
 
     /**
+     * Releases owned sensitive state. Repeated calls are safe; input arrays and temporary JVM or HTTP string copies are
+     * not owned by this object.
+     */
+    @Override
+    public synchronized void close() {
+        if (secret != null) {
+            Arrays.fill(secret, Symbol.C_NUL);
+            secret = null;
+        }
+        token = null;
+    }
+
+    /**
+     * Returns a fixed redacted representation without including secret contents or identity details.
+     *
+     * @return fixed redacted diagnostic string
+     */
+    @Override
+    public String toString() {
+        return "CloudCredentials[REDACTED]";
+    }
+
+    /**
      * Creates standalone Azure/Vault token credentials, copying the input and rejecting whitespace, controls and
      * non-ASCII characters before header construction.
      *
@@ -117,36 +140,18 @@ public final class CloudCredentials implements AutoCloseable {
     }
 
     /**
-     * Checks that the credential is live and matches the requested signing or standalone-token representation.
+     * Reads the access-key identifier after checking signing representation, lifetime and open state.
      *
-     * @param signing true requires AK/SK credentials; false requires a standalone access token
+     * @return signing identity access-key identifier
      * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
      *                                                               representation is not permitted
      * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
      *                                                               checks fail; inspect the exception type;
      *                                                               diagnostics are deliberately sanitized
      */
-    private void requireKind(boolean signing) {
-        check();
-        if ((accessKeyId != null) != signing) {
-            throw new ForbiddenException("Secret access denied");
-        }
-    }
-
-    /**
-     * Reads a live standalone access token for a request header. The returned JVM string cannot be erased; it must not
-     * be logged or persisted.
-     *
-     * @return standalone token header value
-     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
-     *                                                               representation is not permitted
-     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
-     *                                                               checks fail; inspect the exception type;
-     *                                                               diagnostics are deliberately sanitized
-     */
-    synchronized String header() {
-        requireKind(false);
-        return new String(secret);
+    synchronized String accessKeyId() {
+        requireKind(true);
+        return accessKeyId;
     }
 
     /**
@@ -168,34 +173,19 @@ public final class CloudCredentials implements AutoCloseable {
     }
 
     /**
-     * Reads the access-key identifier after checking signing representation, lifetime and open state.
+     * Reads a live standalone access token for a request header. The returned JVM string cannot be erased; it must not
+     * be logged or persisted.
      *
-     * @return signing identity access-key identifier
+     * @return standalone token header value
      * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
      *                                                               representation is not permitted
      * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
      *                                                               checks fail; inspect the exception type;
      *                                                               diagnostics are deliberately sanitized
      */
-    synchronized String accessKeyId() {
-        requireKind(true);
-        return accessKeyId;
-    }
-
-    /**
-     * Reads the optional signing session token after checking representation and lifetime. This is not the standalone
-     * Azure/Vault token.
-     *
-     * @return session token, or null when not supplied
-     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
-     *                                                               representation is not permitted
-     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
-     *                                                               checks fail; inspect the exception type;
-     *                                                               diagnostics are deliberately sanitized
-     */
-    synchronized String token() {
-        requireKind(true);
-        return token;
+    synchronized String header() {
+        requireKind(false);
+        return new String(secret);
     }
 
     /**
@@ -217,26 +207,36 @@ public final class CloudCredentials implements AutoCloseable {
     }
 
     /**
-     * Releases owned sensitive state. Repeated calls are safe; input arrays and temporary JVM or HTTP string copies are
-     * not owned by this object.
+     * Reads the optional signing session token after checking representation and lifetime. This is not the standalone
+     * Azure/Vault token.
+     *
+     * @return session token, or null when not supplied
+     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
+     *                                                               representation is not permitted
+     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
+     *                                                               checks fail; inspect the exception type;
+     *                                                               diagnostics are deliberately sanitized
      */
-    @Override
-    public synchronized void close() {
-        if (secret != null) {
-            Arrays.fill(secret, Symbol.C_NUL);
-            secret = null;
-        }
-        token = null;
+    synchronized String token() {
+        requireKind(true);
+        return token;
     }
 
     /**
-     * Returns a fixed redacted representation without including secret contents or identity details.
+     * Checks that the credential is live and matches the requested signing or standalone-token representation.
      *
-     * @return fixed redacted diagnostic string
+     * @param signing true requires AK/SK credentials; false requires a standalone access token
+     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
+     *                                                               representation is not permitted
+     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
+     *                                                               checks fail; inspect the exception type;
+     *                                                               diagnostics are deliberately sanitized
      */
-    @Override
-    public String toString() {
-        return "CloudCredentials[REDACTED]";
+    private void requireKind(boolean signing) {
+        check();
+        if ((accessKeyId != null) != signing) {
+            throw new ForbiddenException("Secret access denied");
+        }
     }
 
     /**

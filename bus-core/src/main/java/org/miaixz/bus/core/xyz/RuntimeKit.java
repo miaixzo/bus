@@ -47,51 +47,23 @@ public class RuntimeKit {
     }
 
     /**
-     * Executes a system command using the default system character set.
+     * Adds a shutdown hook to be executed when the JVM is shutting down.
      *
-     * @param cmds The commands to execute.
-     * @return The execution result as a string.
-     * @throws InternalException for IO errors.
+     * @param hook The hook as a `Runnable`.
      */
-    public static String execForString(final String... cmds) throws InternalException {
-        return execForString(Charset.systemCharset(), cmds);
+    public static void addShutdownHook(final Runnable hook) {
+        Runtime.getRuntime().addShutdownHook((hook instanceof Thread) ? (Thread) hook : new Thread(hook));
     }
 
     /**
-     * Executes a system command using the specified character set.
+     * Destroys a process if it is not null.
      *
-     * @param charset The character set for the output.
-     * @param cmds    The commands to execute.
-     * @return The execution result as a string.
-     * @throws InternalException for IO errors.
+     * @param process The process.
      */
-    public static String execForString(final java.nio.charset.Charset charset, final String... cmds)
-            throws InternalException {
-        return getResult(exec(cmds), charset);
-    }
-
-    /**
-     * Executes a system command and returns the output as a list of lines, using the default system character set.
-     *
-     * @param cmds The commands to execute.
-     * @return The execution result as a list of lines.
-     * @throws InternalException for IO errors.
-     */
-    public static List<String> execForLines(final String... cmds) throws InternalException {
-        return execForLines(Charset.systemCharset(), cmds);
-    }
-
-    /**
-     * Executes a system command and returns the output as a list of lines, using the specified character set.
-     *
-     * @param charset The character set for the output.
-     * @param cmds    The commands to execute.
-     * @return The execution result as a list of lines.
-     * @throws InternalException for IO errors.
-     */
-    public static List<String> execForLines(final java.nio.charset.Charset charset, final String... cmds)
-            throws InternalException {
-        return getResultLines(exec(cmds), charset);
+    public static void destroy(final Process process) {
+        if (null != process) {
+            process.destroy();
+        }
     }
 
     /**
@@ -138,59 +110,51 @@ public class RuntimeKit {
     }
 
     /**
-     * Gets the result of a command execution as a list of lines and destroys the process.
+     * Executes a system command and returns the output as a list of lines, using the default system character set.
      *
-     * @param process The {@link Process}.
-     * @return The command output as a list of lines.
+     * @param cmds The commands to execute.
+     * @return The execution result as a list of lines.
+     * @throws InternalException for IO errors.
      */
-    public static List<String> getResultLines(final Process process) {
-        return getResultLines(process, Charset.systemCharset());
+    public static List<String> execForLines(final String... cmds) throws InternalException {
+        return execForLines(Charset.systemCharset(), cmds);
     }
 
     /**
-     * Gets the result of a command execution as a list of lines with a specified charset and destroys the process.
+     * Executes a system command and returns the output as a list of lines, using the specified character set.
      *
-     * @param process The {@link Process}.
-     * @param charset The character set.
-     * @return The command output as a list of lines.
+     * @param charset The character set for the output.
+     * @param cmds    The commands to execute.
+     * @return The execution result as a list of lines.
+     * @throws InternalException for IO errors.
      */
-    public static List<String> getResultLines(final Process process, final java.nio.charset.Charset charset) {
-        InputStream in = null;
-        try {
-            in = process.getInputStream();
-            return IoKit.readLines(in, charset, new ArrayList<>());
-        } finally {
-            IoKit.closeQuietly(in);
-            destroy(process);
-        }
+    public static List<String> execForLines(final java.nio.charset.Charset charset, final String... cmds)
+            throws InternalException {
+        return getResultLines(exec(cmds), charset);
     }
 
     /**
-     * Gets the result of a command execution as a single string and destroys the process.
+     * Executes a system command using the default system character set.
      *
-     * @param process The {@link Process}.
-     * @return The command output as a string.
+     * @param cmds The commands to execute.
+     * @return The execution result as a string.
+     * @throws InternalException for IO errors.
      */
-    public static String getResult(final Process process) {
-        return getResult(process, Charset.systemCharset());
+    public static String execForString(final String... cmds) throws InternalException {
+        return execForString(Charset.systemCharset(), cmds);
     }
 
     /**
-     * Gets the result of a command execution as a single string with a specified charset and destroys the process.
+     * Executes a system command using the specified character set.
      *
-     * @param process The {@link Process}.
-     * @param charset The character set.
-     * @return The command output as a string.
+     * @param charset The character set for the output.
+     * @param cmds    The commands to execute.
+     * @return The execution result as a string.
+     * @throws InternalException for IO errors.
      */
-    public static String getResult(final Process process, final java.nio.charset.Charset charset) {
-        InputStream in = null;
-        try {
-            in = process.getInputStream();
-            return IoKit.read(in, charset);
-        } finally {
-            IoKit.closeQuietly(in);
-            destroy(process);
-        }
+    public static String execForString(final java.nio.charset.Charset charset, final String... cmds)
+            throws InternalException {
+        return getResult(exec(cmds), charset);
     }
 
     /**
@@ -222,23 +186,31 @@ public class RuntimeKit {
     }
 
     /**
-     * Destroys a process if it is not null.
+     * Gets the amount of free memory in the JVM in bytes.
      *
-     * @param process The process.
+     * @return The amount of free memory.
      */
-    public static void destroy(final Process process) {
-        if (null != process) {
-            process.destroy();
-        }
+    public static long getFreeMemory() {
+        return Runtime.getRuntime().freeMemory();
     }
 
     /**
-     * Adds a shutdown hook to be executed when the JVM is shutting down.
+     * Gets the maximum amount of memory that the JVM will attempt to use in bytes.
      *
-     * @param hook The hook as a `Runnable`.
+     * @return The maximum amount of memory.
      */
-    public static void addShutdownHook(final Runnable hook) {
-        Runtime.getRuntime().addShutdownHook((hook instanceof Thread) ? (Thread) hook : new Thread(hook));
+    public static long getMaxMemory() {
+        return Runtime.getRuntime().maxMemory();
+    }
+
+    /**
+     * Gets the current process ID (PID).
+     *
+     * @return The process ID.
+     * @throws InternalException if the process name is empty.
+     */
+    public static int getPid() throws InternalException {
+        return Pid.INSTANCE.get();
     }
 
     /**
@@ -256,12 +228,59 @@ public class RuntimeKit {
     }
 
     /**
-     * Gets the amount of free memory in the JVM in bytes.
+     * Gets the result of a command execution as a single string and destroys the process.
      *
-     * @return The amount of free memory.
+     * @param process The {@link Process}.
+     * @return The command output as a string.
      */
-    public static long getFreeMemory() {
-        return Runtime.getRuntime().freeMemory();
+    public static String getResult(final Process process) {
+        return getResult(process, Charset.systemCharset());
+    }
+
+    /**
+     * Gets the result of a command execution as a single string with a specified charset and destroys the process.
+     *
+     * @param process The {@link Process}.
+     * @param charset The character set.
+     * @return The command output as a string.
+     */
+    public static String getResult(final Process process, final java.nio.charset.Charset charset) {
+        InputStream in = null;
+        try {
+            in = process.getInputStream();
+            return IoKit.read(in, charset);
+        } finally {
+            IoKit.closeQuietly(in);
+            destroy(process);
+        }
+    }
+
+    /**
+     * Gets the result of a command execution as a list of lines and destroys the process.
+     *
+     * @param process The {@link Process}.
+     * @return The command output as a list of lines.
+     */
+    public static List<String> getResultLines(final Process process) {
+        return getResultLines(process, Charset.systemCharset());
+    }
+
+    /**
+     * Gets the result of a command execution as a list of lines with a specified charset and destroys the process.
+     *
+     * @param process The {@link Process}.
+     * @param charset The character set.
+     * @return The command output as a list of lines.
+     */
+    public static List<String> getResultLines(final Process process, final java.nio.charset.Charset charset) {
+        InputStream in = null;
+        try {
+            in = process.getInputStream();
+            return IoKit.readLines(in, charset, new ArrayList<>());
+        } finally {
+            IoKit.closeQuietly(in);
+            destroy(process);
+        }
     }
 
     /**
@@ -274,52 +293,12 @@ public class RuntimeKit {
     }
 
     /**
-     * Gets the maximum amount of memory that the JVM will attempt to use in bytes.
-     *
-     * @return The maximum amount of memory.
-     */
-    public static long getMaxMemory() {
-        return Runtime.getRuntime().maxMemory();
-    }
-
-    /**
      * Gets the amount of usable memory for the JVM.
      *
      * @return The usable memory.
      */
     public static long getUsableMemory() {
         return getMaxMemory() - getTotalMemory() + getFreeMemory();
-    }
-
-    /**
-     * Gets the current process ID (PID).
-     *
-     * @return The process ID.
-     * @throws InternalException if the process name is empty.
-     */
-    public static int getPid() throws InternalException {
-        return Pid.INSTANCE.get();
-    }
-
-    /**
-     * Handles command strings, splitting a single command line into an array if necessary.
-     *
-     * @param cmds The commands.
-     * @return The processed command array.
-     */
-    private static String[] handleCmds(String... cmds) {
-        if (ArrayKit.isEmpty(cmds)) {
-            throw new NullPointerException("Command is empty !");
-        }
-
-        if (1 == cmds.length) {
-            final String cmd = cmds[0];
-            if (StringKit.isBlank(cmd)) {
-                throw new NullPointerException("Command is blank !");
-            }
-            cmds = cmdSplit(cmd);
-        }
-        return cmds;
     }
 
     /**
@@ -372,6 +351,27 @@ public class RuntimeKit {
             cmds.add(cache.toString());
         }
         return cmds.toArray(Normal.EMPTY_STRING_ARRAY);
+    }
+
+    /**
+     * Handles command strings, splitting a single command line into an array if necessary.
+     *
+     * @param cmds The commands.
+     * @return The processed command array.
+     */
+    private static String[] handleCmds(String... cmds) {
+        if (ArrayKit.isEmpty(cmds)) {
+            throw new NullPointerException("Command is empty !");
+        }
+
+        if (1 == cmds.length) {
+            final String cmd = cmds[0];
+            if (StringKit.isBlank(cmd)) {
+                throw new NullPointerException("Command is blank !");
+            }
+            cmds = cmdSplit(cmd);
+        }
+        return cmds;
     }
 
 }

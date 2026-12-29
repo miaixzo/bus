@@ -41,18 +41,6 @@ public class Phonem implements FuzzyString {
     }
 
     /**
-     * Main method for testing the Phonem algorithm. It takes command-line arguments and prints their phonetic
-     * representation.
-     *
-     * @param args Command-line arguments (strings to be phonetically encoded).
-     */
-    public static void main(String[] args) {
-        Phonem inst = new Phonem();
-        for (String arg : args)
-            System.out.println(inst.toFuzzy(arg));
-    }
-
-    /**
      * Converts the input string into its Phonem phonetic representation. The algorithm processes the string by applying
      * a series of rules to transform character combinations into a simplified phonetic code. It handles various
      * German-specific phonetic rules.
@@ -234,6 +222,18 @@ public class Phonem implements FuzzyString {
                 in[k++] = prev = ch;
         }
         return new String(in, 0, k);
+    }
+
+    /**
+     * Main method for testing the Phonem algorithm. It takes command-line arguments and prints their phonetic
+     * representation.
+     *
+     * @param args Command-line arguments (strings to be phonetically encoded).
+     */
+    public static void main(String[] args) {
+        Phonem inst = new Phonem();
+        for (String arg : args)
+            System.out.println(inst.toFuzzy(arg));
     }
 
 }

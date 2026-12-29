@@ -122,69 +122,6 @@ public class AfdianSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Creates a typed rejection for a capability absent from the compiled Afdian manifest.
-     *
-     * @param <S> expected success type of the attempted invocation
-     * @return completed undeclared-capability rejection
-     */
-    private static <S> CompletionStage<Outcome<S>> missing() {
-        return completed(rejected("Afdian capability is not declared"));
-    }
-
-    /**
-     * Creates a typed rejection when the request value does not match the declared Afdian capability contract.
-     *
-     * @param <S> expected success type of the attempted invocation
-     * @return completed request mismatch rejection
-     */
-    private static <S> CompletionStage<Outcome<S>> mismatch() {
-        return completed(rejected("Afdian capability request is invalid"));
-    }
-
-    /**
-     * Wraps an already classified Afdian outcome in a completed asynchronous stage.
-     *
-     * @param <T>     success value type
-     * @param outcome classified outcome to expose asynchronously
-     * @return completed outcome stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates an expected client-side Afdian rejection without retaining platform response material.
-     *
-     * @param <T>         expected success value type
-     * @param description sanitized rejection description
-     * @return safe expected rejection
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
-    }
-
-    /**
-     * Creates a sanitized upstream Afdian failure without retaining credentials or raw platform payloads.
-     *
-     * @param <T>         expected success value type
-     * @param description sanitized upstream failure description
-     * @return safe upstream failure
-     */
-    private static <T> Outcome<T> failed(final String description) {
-        return Outcome.failed(new Outcome.Failure(ErrorCode._502, description, new JsonValue.ObjectValue(Map.of())));
-    }
-
-    /**
-     * Returns the exact runtime capability manifest for the selected Afdian variant.
-     *
-     * @return exact Afdian runtime manifest
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
      * Routes the two Source authentication capabilities.
      *
      * @param capability runtime-owned capability
@@ -222,73 +159,80 @@ public class AfdianSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Builds the exact ordered Afdian authorization redirect.
+     * Returns the exact runtime capability manifest for the selected Afdian variant.
      *
-     * @param initiation generated state
-     * @param context    unchanged invocation context
-     * @param timeout    shared timeout
-     * @return prepared redirect
+     * @return exact Afdian runtime manifest
      */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
-            final Timeout timeout) {
-        if (timeout.expired())
-            return completed(failed("Afdian authorization timeout is exhausted"));
-        final List<String> scopes = options.scopes().isEmpty() ? variant.defaultScopes() : options.scopes();
-        final List<NameValue> parameters = List.of(
-                new NameValue(OAuth2.Parameters.RESPONSE_TYPE, ResponseType.CODE.value()),
-                new NameValue(OAuth2.Parameters.SCOPE, String.join(Symbol.SPACE, scopes)),
-                new NameValue(OAuth2.Parameters.CLIENT_ID, options.clientId()),
-                new NameValue(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull()),
-                new NameValue(OAuth2.Parameters.STATE, initiation.state()));
-        final String base = variant.targets().resolve(options).authorization().getOrNull().url().toString();
-        return completed(
-                Outcome.succeeded(
-                        new RedirectManager.Prepared(
-                                base + (base.contains(Symbol.QUESTION_MARK) ? Symbol.C_AND : Symbol.C_QUESTION_MARK)
-                                        + queryCodec.encode(parameters),
-                                initiation.state())));
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
     }
 
     /**
-     * Returns the unique callback state after exact callback validation.
+     * Decodes one standard OAuth authorization response after validating the registered callback URI.
      *
-     * @param callback raw callback
-     * @return state value
+     * @param callback raw callback captured by the external project
+     * @return standard authorization-code response
      */
-    private String state(final Callback.Inbound callback) {
-        return authorizationResponse(callback).state().getOrNull();
-    }
-
-    /**
-     * Resolves the client secret and starts the private Afdian identity exchange.
-     *
-     * @param completion consumed callback material
-     * @param context    invocation context
-     * @param timeout    shared timeout
-     * @return verified external identity
-     */
-    private CompletionStage<Outcome<Identity>> identity(
-            final RedirectManager.Completion completion,
-            final Context context,
-            final Timeout timeout) {
-        final String code;
-        try {
-            code = authorizationResponse(completion.callback()).code();
-        } catch (RuntimeException cause) {
-            return completed(rejected("Afdian callback is invalid"));
+    private AuthorizationCodeResponse authorizationResponse(final Callback.Inbound callback) {
+        if (!options.redirectUri().getOrNull().equals(callback.requestUri())) {
+            throw new IllegalArgumentException("Afdian callback transport is invalid");
         }
-        return Outcome.mapStage(
-                () -> services.secretLoader()
-                        .load(new SecretLoader.Request(services.entry(), options.credential()), context, timeout),
-                loaded -> services.secretParser().parse(services.entry(), options.credential(), loaded))
-                .thenCompose(outcome -> switch (outcome) {
-                    case Outcome.Succeeded<SecretLease> success -> exchange(code, success.value(), timeout);
-                    case Outcome.Rejected<SecretLease> rejected -> completed(Outcome.rejected(rejected.failure()));
-                    case Outcome.Failed<SecretLease> failed -> completed(Outcome.failed(failed.failure()));
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                });
+        return switch (authorizationResponseDecoder.decode(callback)) {
+            case AuthorizationResponseDecoder.Success success -> success.response();
+            case AuthorizationResponseDecoder.Error error -> throw new IllegalArgumentException(
+                    "Afdian returned an OAuth authorization error");
+            default -> throw new IllegalStateException("Unsupported protocol model implementation");
+        };
+    }
+
+    /**
+     * Wraps an already classified Afdian outcome in a completed asynchronous stage.
+     *
+     * @param <T>     success value type
+     * @param outcome classified outcome to expose asynchronously
+     * @return completed outcome stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Decodes exact ec/data.user_id semantics without creating an OAuth token model.
+     *
+     * @param body    bounded JSON body
+     * @param timeout shared clock
+     * @return verified identity or closed failure
+     */
+    private Outcome<Identity> decode(final byte[] body, final Timeout timeout) {
+        final JsonValue parsed = JsonKit.readValue(body);
+        if (!(parsed instanceof JsonValue.ObjectValue root)
+                || !(root.values().get("ec") instanceof JsonValue.NumberValue ec)) {
+            return failed("Afdian response requires integral ec");
+        }
+        final long status;
+        try {
+            status = ec.value().longValueExact();
+        } catch (ArithmeticException cause) {
+            return failed("Afdian response ec is not integral");
+        }
+        if (status != 200L)
+            return rejected("Afdian rejected the identity exchange");
+        if (!(root.values().get("data") instanceof JsonValue.ObjectValue data)
+                || !(data.values().get("user_id") instanceof JsonValue.StringValue user) || user.value().isBlank()) {
+            return failed("Afdian response requires data.user_id");
+        }
+        final JsonValue privateId = data.values().get("user_private_id");
+        if (privateId != null && !(privateId instanceof JsonValue.StringValue)) {
+            return failed("Afdian response user_private_id must be a string");
+        }
+        final Map<String, JsonValue> attributes = new LinkedHashMap<>(data.values());
+        attributes.remove("user_id");
+        final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
+                new Evidence.Claim("afdian_user_id", new JsonValue.StringValue(user.value()), "https://afdian.net",
+                        timeout.clock().now()));
+        return Outcome.succeeded(
+                new Identity(sourceId, user.value(), new JsonValue.ObjectValue(attributes), List.of(evidence)));
     }
 
     /**
@@ -339,59 +283,115 @@ public class AfdianSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Decodes exact ec/data.user_id semantics without creating an OAuth token model.
+     * Creates a sanitized upstream Afdian failure without retaining credentials or raw platform payloads.
      *
-     * @param body    bounded JSON body
-     * @param timeout shared clock
-     * @return verified identity or closed failure
+     * @param <T>         expected success value type
+     * @param description sanitized upstream failure description
+     * @return safe upstream failure
      */
-    private Outcome<Identity> decode(final byte[] body, final Timeout timeout) {
-        final JsonValue parsed = JsonKit.readValue(body);
-        if (!(parsed instanceof JsonValue.ObjectValue root)
-                || !(root.values().get("ec") instanceof JsonValue.NumberValue ec)) {
-            return failed("Afdian response requires integral ec");
-        }
-        final long status;
-        try {
-            status = ec.value().longValueExact();
-        } catch (ArithmeticException cause) {
-            return failed("Afdian response ec is not integral");
-        }
-        if (status != 200L)
-            return rejected("Afdian rejected the identity exchange");
-        if (!(root.values().get("data") instanceof JsonValue.ObjectValue data)
-                || !(data.values().get("user_id") instanceof JsonValue.StringValue user) || user.value().isBlank()) {
-            return failed("Afdian response requires data.user_id");
-        }
-        final JsonValue privateId = data.values().get("user_private_id");
-        if (privateId != null && !(privateId instanceof JsonValue.StringValue)) {
-            return failed("Afdian response user_private_id must be a string");
-        }
-        final Map<String, JsonValue> attributes = new LinkedHashMap<>(data.values());
-        attributes.remove("user_id");
-        final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
-                new Evidence.Claim("afdian_user_id", new JsonValue.StringValue(user.value()), "https://afdian.net",
-                        timeout.clock().now()));
-        return Outcome.succeeded(
-                new Identity(sourceId, user.value(), new JsonValue.ObjectValue(attributes), List.of(evidence)));
+    private static <T> Outcome<T> failed(final String description) {
+        return Outcome.failed(new Outcome.Failure(ErrorCode._502, description, new JsonValue.ObjectValue(Map.of())));
     }
 
     /**
-     * Decodes one standard OAuth authorization response after validating the registered callback URI.
+     * Resolves the client secret and starts the private Afdian identity exchange.
      *
-     * @param callback raw callback captured by the external project
-     * @return standard authorization-code response
+     * @param completion consumed callback material
+     * @param context    invocation context
+     * @param timeout    shared timeout
+     * @return verified external identity
      */
-    private AuthorizationCodeResponse authorizationResponse(final Callback.Inbound callback) {
-        if (!options.redirectUri().getOrNull().equals(callback.requestUri())) {
-            throw new IllegalArgumentException("Afdian callback transport is invalid");
+    private CompletionStage<Outcome<Identity>> identity(
+            final RedirectManager.Completion completion,
+            final Context context,
+            final Timeout timeout) {
+        final String code;
+        try {
+            code = authorizationResponse(completion.callback()).code();
+        } catch (RuntimeException cause) {
+            return completed(rejected("Afdian callback is invalid"));
         }
-        return switch (authorizationResponseDecoder.decode(callback)) {
-            case AuthorizationResponseDecoder.Success success -> success.response();
-            case AuthorizationResponseDecoder.Error error -> throw new IllegalArgumentException(
-                    "Afdian returned an OAuth authorization error");
-            default -> throw new IllegalStateException("Unsupported protocol model implementation");
-        };
+        return Outcome.mapStage(
+                () -> services.secretLoader()
+                        .load(new SecretLoader.Request(services.entry(), options.credential()), context, timeout),
+                loaded -> services.secretParser().parse(services.entry(), options.credential(), loaded))
+                .thenCompose(outcome -> switch (outcome) {
+                    case Outcome.Succeeded<SecretLease> success -> exchange(code, success.value(), timeout);
+                    case Outcome.Rejected<SecretLease> rejected -> completed(Outcome.rejected(rejected.failure()));
+                    case Outcome.Failed<SecretLease> failed -> completed(Outcome.failed(failed.failure()));
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                });
+    }
+
+    /**
+     * Creates a typed rejection when the request value does not match the declared Afdian capability contract.
+     *
+     * @param <S> expected success type of the attempted invocation
+     * @return completed request mismatch rejection
+     */
+    private static <S> CompletionStage<Outcome<S>> mismatch() {
+        return completed(rejected("Afdian capability request is invalid"));
+    }
+
+    /**
+     * Creates a typed rejection for a capability absent from the compiled Afdian manifest.
+     *
+     * @param <S> expected success type of the attempted invocation
+     * @return completed undeclared-capability rejection
+     */
+    private static <S> CompletionStage<Outcome<S>> missing() {
+        return completed(rejected("Afdian capability is not declared"));
+    }
+
+    /**
+     * Builds the exact ordered Afdian authorization redirect.
+     *
+     * @param initiation generated state
+     * @param context    unchanged invocation context
+     * @param timeout    shared timeout
+     * @return prepared redirect
+     */
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
+            final Context context,
+            final Timeout timeout) {
+        if (timeout.expired())
+            return completed(failed("Afdian authorization timeout is exhausted"));
+        final List<String> scopes = options.scopes().isEmpty() ? variant.defaultScopes() : options.scopes();
+        final List<NameValue> parameters = List.of(
+                new NameValue(OAuth2.Parameters.RESPONSE_TYPE, ResponseType.CODE.value()),
+                new NameValue(OAuth2.Parameters.SCOPE, String.join(Symbol.SPACE, scopes)),
+                new NameValue(OAuth2.Parameters.CLIENT_ID, options.clientId()),
+                new NameValue(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull()),
+                new NameValue(OAuth2.Parameters.STATE, initiation.state()));
+        final String base = variant.targets().resolve(options).authorization().getOrNull().url().toString();
+        return completed(
+                Outcome.succeeded(
+                        new RedirectManager.Prepared(
+                                base + (base.contains(Symbol.QUESTION_MARK) ? Symbol.C_AND : Symbol.C_QUESTION_MARK)
+                                        + queryCodec.encode(parameters),
+                                initiation.state())));
+    }
+
+    /**
+     * Creates an expected client-side Afdian rejection without retaining platform response material.
+     *
+     * @param <T>         expected success value type
+     * @param description sanitized rejection description
+     * @return safe expected rejection
+     */
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
+    }
+
+    /**
+     * Returns the unique callback state after exact callback validation.
+     *
+     * @param callback raw callback
+     * @return state value
+     */
+    private String state(final Callback.Inbound callback) {
+        return authorizationResponse(callback).state().getOrNull();
     }
 
 }

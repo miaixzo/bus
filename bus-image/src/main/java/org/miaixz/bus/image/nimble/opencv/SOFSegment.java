@@ -76,12 +76,21 @@ class SOFSegment {
     }
 
     /**
-     * Determines whether jfif.
+     * Gets the components.
      *
-     * @return true if the condition is met; otherwise false.
+     * @return the components.
      */
-    public boolean isJFIF() {
-        return jfif;
+    public int getComponents() {
+        return components;
+    }
+
+    /**
+     * Gets the lines.
+     *
+     * @return the lines.
+     */
+    public int getLines() {
+        return lines;
     }
 
     /**
@@ -103,15 +112,6 @@ class SOFSegment {
     }
 
     /**
-     * Gets the lines.
-     *
-     * @return the lines.
-     */
-    public int getLines() {
-        return lines;
-    }
-
-    /**
      * Gets the samples per line.
      *
      * @return the samples per line.
@@ -121,12 +121,12 @@ class SOFSegment {
     }
 
     /**
-     * Gets the components.
+     * Determines whether jfif.
      *
-     * @return the components.
+     * @return true if the condition is met; otherwise false.
      */
-    public int getComponents() {
-        return components;
+    public boolean isJFIF() {
+        return jfif;
     }
 
     /**

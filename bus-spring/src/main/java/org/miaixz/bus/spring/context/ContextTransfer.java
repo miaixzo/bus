@@ -60,6 +60,25 @@ public final class ContextTransfer {
     }
 
     /**
+     * Carries the current dispatch to a framework-managed web worker. Background tasks use {@link #wrap(Runnable)}.
+     *
+     * @param task request continuation
+     * @return scoped work, or the original task outside a web request
+     */
+    public static Runnable dispatch(Runnable task) {
+        var request = ContextCarrier.request();
+        if (request == null) {
+            return task;
+        }
+        ContextState state = capture();
+        return () -> {
+            try (var ignored = install(request.get() == Request.EMPTY ? ContextState.empty() : state, request)) {
+                task.run();
+            }
+        };
+    }
+
+    /**
      * Installs an immutable state on the current thread.
      *
      * @param state state to install; {@code null} installs the shared empty state
@@ -78,25 +97,6 @@ public final class ContextTransfer {
      */
     public static ContextScope install(ContextState state, SupplierX<Request> request) {
         return ContextCarrier.install(state, request);
-    }
-
-    /**
-     * Carries the current dispatch to a framework-managed web worker. Background tasks use {@link #wrap(Runnable)}.
-     *
-     * @param task request continuation
-     * @return scoped work, or the original task outside a web request
-     */
-    public static Runnable dispatch(Runnable task) {
-        var request = ContextCarrier.request();
-        if (request == null) {
-            return task;
-        }
-        ContextState state = capture();
-        return () -> {
-            try (var ignored = install(request.get() == Request.EMPTY ? ContextState.empty() : state, request)) {
-                task.run();
-            }
-        };
     }
 
     /**

@@ -42,23 +42,6 @@ public interface CortexChangeLogStore {
     CortexChangeRecord append(CortexChangeRecord record);
 
     /**
-     * Marks a change-log record as delivered only while the supplied claim still owns the record.
-     *
-     * @param claim unmodified snapshot returned by {@code claimPending}
-     * @return updated record, or {@code null} when the record is absent or the claim no longer matches
-     */
-    CortexChangeRecord markDelivered(CortexChangeRecord claim);
-
-    /**
-     * Marks a change-log record as failed only while the supplied claim still owns the record.
-     *
-     * @param claim unmodified snapshot returned by {@code claimPending}
-     * @param error failure message
-     * @return updated record, or {@code null} when the record is absent or the claim no longer matches
-     */
-    CortexChangeRecord markFailed(CortexChangeRecord claim, String error);
-
-    /**
      * Claims pending records with the default owner and lease.
      *
      * @param limit maximum records to claim
@@ -106,5 +89,22 @@ public interface CortexChangeLogStore {
      * @return updated record, or {@code null} when the record is absent or the claim no longer matches
      */
     CortexChangeRecord deadLetter(CortexChangeRecord claim, String error);
+
+    /**
+     * Marks a change-log record as delivered only while the supplied claim still owns the record.
+     *
+     * @param claim unmodified snapshot returned by {@code claimPending}
+     * @return updated record, or {@code null} when the record is absent or the claim no longer matches
+     */
+    CortexChangeRecord markDelivered(CortexChangeRecord claim);
+
+    /**
+     * Marks a change-log record as failed only while the supplied claim still owns the record.
+     *
+     * @param claim unmodified snapshot returned by {@code claimPending}
+     * @param error failure message
+     * @return updated record, or {@code null} when the record is absent or the claim no longer matches
+     */
+    CortexChangeRecord markFailed(CortexChangeRecord claim, String error);
 
 }

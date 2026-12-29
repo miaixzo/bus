@@ -54,6 +54,118 @@ public class PackagesApi extends AbstractApi {
     }
 
     /**
+     * Deletes a project package.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /projects/:id/packages/:package_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param packageId       the ID of the package to delete
+     * @throws RelevantException if any exception occurs
+     */
+    public void deletePackage(Object projectIdOrPath, Long packageId) throws RelevantException {
+
+        if (packageId == null) {
+            throw new RuntimeException("packageId cannot be null");
+        }
+
+        delete(
+                Response.Status.NO_CONTENT,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "packages",
+                packageId);
+    }
+
+    /**
+     * Get a single project package.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/packages/:package_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param packageId       the ID of the package to get
+     * @return a Package instance for the specified package ID
+     * @throws RelevantException if any exception occurs
+     */
+    public Package getPackage(Object projectIdOrPath, Long packageId) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "packages",
+                packageId);
+        return (response.readEntity(Package.class));
+    }
+
+    /**
+     * Get a list of package files of a single package.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/packages/:package_id/package_files</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param packageId       the ID of the package to get the package files for
+     * @return a list of PackageFile instances for the specified package ID
+     * @throws RelevantException if any exception occurs
+     */
+    public List<PackageFile> getPackageFiles(Object projectIdOrPath, Long packageId) throws RelevantException {
+        return (getPackageFiles(projectIdOrPath, packageId, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a list of package files of a single package for the specified page.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/packages/:package_id/package_files</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param packageId       the ID of the package to get the package files for
+     * @param page            the page to get
+     * @param perPage         the number of PackageFile instances per page
+     * @return a list of PackageFile instances for the specified package ID
+     * @throws RelevantException if any exception occurs
+     */
+    public List<PackageFile> getPackageFiles(Object projectIdOrPath, Long packageId, int page, int perPage)
+            throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                getPageQueryParams(page, perPage),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "packages",
+                packageId,
+                "package_files");
+        return response.readEntity(new GenericType<>() {
+        });
+    }
+
+    /**
+     * Get a Pager of project package files.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/packages/:package_id/package_files</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param packageId       the ID of the package to get the package files for
+     * @param itemsPerPage    the number of PackageFile instances per page
+     * @return a Pager of PackageFile instances for the specified package ID
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<PackageFile> getPackageFiles(Object projectIdOrPath, Long packageId, int itemsPerPage)
+            throws RelevantException {
+        return (new Pager<PackageFile>(this, PackageFile.class, itemsPerPage, null, "projects",
+                getProjectIdOrPath(projectIdOrPath), "packages", packageId, "package_files"));
+    }
+
+    /**
      * Get a list of project packages. Both Maven and NPM packages are included in results. When accessed without
      * authentication, only packages of public projects are returned.
      *
@@ -167,92 +279,6 @@ public class PackagesApi extends AbstractApi {
     }
 
     /**
-     * Get a single project package.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/packages/:package_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param packageId       the ID of the package to get
-     * @return a Package instance for the specified package ID
-     * @throws RelevantException if any exception occurs
-     */
-    public Package getPackage(Object projectIdOrPath, Long packageId) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "packages",
-                packageId);
-        return (response.readEntity(Package.class));
-    }
-
-    /**
-     * Get a list of package files of a single package.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/packages/:package_id/package_files</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param packageId       the ID of the package to get the package files for
-     * @return a list of PackageFile instances for the specified package ID
-     * @throws RelevantException if any exception occurs
-     */
-    public List<PackageFile> getPackageFiles(Object projectIdOrPath, Long packageId) throws RelevantException {
-        return (getPackageFiles(projectIdOrPath, packageId, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a list of package files of a single package for the specified page.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/packages/:package_id/package_files</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param packageId       the ID of the package to get the package files for
-     * @param page            the page to get
-     * @param perPage         the number of PackageFile instances per page
-     * @return a list of PackageFile instances for the specified package ID
-     * @throws RelevantException if any exception occurs
-     */
-    public List<PackageFile> getPackageFiles(Object projectIdOrPath, Long packageId, int page, int perPage)
-            throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                getPageQueryParams(page, perPage),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "packages",
-                packageId,
-                "package_files");
-        return response.readEntity(new GenericType<>() {
-        });
-    }
-
-    /**
-     * Get a Pager of project package files.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/packages/:package_id/package_files</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param packageId       the ID of the package to get the package files for
-     * @param itemsPerPage    the number of PackageFile instances per page
-     * @return a Pager of PackageFile instances for the specified package ID
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<PackageFile> getPackageFiles(Object projectIdOrPath, Long packageId, int itemsPerPage)
-            throws RelevantException {
-        return (new Pager<PackageFile>(this, PackageFile.class, itemsPerPage, null, "projects",
-                getProjectIdOrPath(projectIdOrPath), "packages", packageId, "package_files"));
-    }
-
-    /**
      * Get a Stream of project package files.
      *
      * <pre>
@@ -266,32 +292,6 @@ public class PackagesApi extends AbstractApi {
      */
     public Stream<PackageFile> getPackagesStream(Object projectIdOrPath, Long packageId) throws RelevantException {
         return (getPackageFiles(projectIdOrPath, packageId, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Deletes a project package.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /projects/:id/packages/:package_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param packageId       the ID of the package to delete
-     * @throws RelevantException if any exception occurs
-     */
-    public void deletePackage(Object projectIdOrPath, Long packageId) throws RelevantException {
-
-        if (packageId == null) {
-            throw new RuntimeException("packageId cannot be null");
-        }
-
-        delete(
-                Response.Status.NO_CONTENT,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "packages",
-                packageId);
     }
 
 }

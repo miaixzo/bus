@@ -59,27 +59,6 @@ public class LinuxInstalledApps {
     }
 
     /**
-     * Returns the initialize package manager commands result.
-     *
-     * @return the initialize package manager commands result
-     */
-    private static Map<String, String> initializePackageManagerCommands() {
-        Map<String, String> commands = new HashMap<>();
-
-        if (isPackageManagerAvailable("dpkg")) {
-            commands.put(
-                    "dpkg",
-                    "dpkg-query -W -f=${Package}|${Version}|${Architecture}|${Installed-Size}|${db-fsys:Last-Modified}|${Maintainer}|${Source}|${Homepage}\\n");
-        } else if (isPackageManagerAvailable("rpm")) {
-            commands.put(
-                    "rpm",
-                    "rpm -qa --queryformat %{NAME}|%{VERSION}-%{RELEASE}|%{ARCH}|%{SIZE}|%{INSTALLTIME}|%{PACKAGER}|%{SOURCERPM}|%{URL}\\n");
-        }
-
-        return commands;
-    }
-
-    /**
      * Retrieves the list of installed applications on a Linux system. This method determines the appropriate package
      * manager and parses the installed application details.
      *
@@ -108,6 +87,57 @@ public class LinuxInstalledApps {
     }
 
     /**
+     * Parses Alpine's installed-package database records.
+     *
+     * @param lines the database lines
+     * @return the installed applications
+     */
+    static List<ApplicationInfo> parseApkInstalled(List<String> lines) {
+        List<ApplicationInfo> apps = new ArrayList<>();
+        Map<Character, String> record = new HashMap<>();
+        for (String line : lines) {
+            if (line.isEmpty()) {
+                addApkRecord(apps, record);
+            } else if (line.length() > Normal._2 && line.charAt(Normal._1) == Symbol.C_COLON) {
+                record.put(line.charAt(Normal._0), line.substring(Normal._2));
+            }
+        }
+        addApkRecord(apps, record);
+        return apps;
+    }
+
+    /**
+     * Parses one Arch Linux package description file.
+     *
+     * @param lines the description file lines
+     * @return the installed application, or {@code null} when no package name is present
+     */
+    static ApplicationInfo parsePacmanDesc(List<String> lines) {
+        Map<String, String> fields = new HashMap<>();
+        String key = null;
+        for (String line : lines) {
+            if (line.length() > Normal._2 && line.startsWith(Symbol.PERCENT) && line.endsWith(Symbol.PERCENT)) {
+                key = line.substring(Normal._1, line.length() - Normal._1);
+            } else if (key != null && !line.isEmpty()) {
+                fields.putIfAbsent(key, line);
+            }
+        }
+        String name = fields.get("NAME");
+        if (name == null) {
+            return null;
+        }
+        return toAppInfo(
+                name,
+                fields.get("VERSION"),
+                fields.get("ARCH"),
+                fields.get("SIZE"),
+                Parsing.parseLongOrDefault(fields.get("INSTALLDATE"), 0L) * Normal._1000,
+                fields.get("PACKAGER"),
+                fields.get("BASE"),
+                fields.get("URL"));
+    }
+
+    /**
      * Reads installed packages directly from Alpine or Arch package databases.
      *
      * @param apkInstalled the Alpine installed-package database path
@@ -133,6 +163,29 @@ public class LinuxInstalledApps {
     }
 
     /**
+     * Adds one parsed Alpine package record to the application list.
+     *
+     * @param apps   the destination application list
+     * @param record the package fields keyed by Alpine field code
+     */
+    private static void addApkRecord(List<ApplicationInfo> apps, Map<Character, String> record) {
+        String name = record.get('P');
+        if (name != null) {
+            apps.add(
+                    toAppInfo(
+                            name,
+                            record.get('V'),
+                            record.get('A'),
+                            record.get('I'),
+                            0L,
+                            record.get('m'),
+                            record.get('o'),
+                            record.get('U')));
+        }
+        record.clear();
+    }
+
+    /**
      * Fetches the list of installed applications by executing the appropriate package manager command. The package
      * manager is determined during class initialization and stored in {@code PACKAGE_MANAGER_COMMANDS}. If no supported
      * package manager is found, an empty list is returned.
@@ -148,6 +201,27 @@ public class LinuxInstalledApps {
         // Get the first available package manager's command
         String command = PACKAGE_MANAGER_COMMANDS.values().iterator().next();
         return Executor.runNative(command);
+    }
+
+    /**
+     * Returns the initialize package manager commands result.
+     *
+     * @return the initialize package manager commands result
+     */
+    private static Map<String, String> initializePackageManagerCommands() {
+        Map<String, String> commands = new HashMap<>();
+
+        if (isPackageManagerAvailable("dpkg")) {
+            commands.put(
+                    "dpkg",
+                    "dpkg-query -W -f=${Package}|${Version}|${Architecture}|${Installed-Size}|${db-fsys:Last-Modified}|${Maintainer}|${Source}|${Homepage}\\n");
+        } else if (isPackageManagerAvailable("rpm")) {
+            commands.put(
+                    "rpm",
+                    "rpm -qa --queryformat %{NAME}|%{VERSION}-%{RELEASE}|%{ARCH}|%{SIZE}|%{INSTALLTIME}|%{PACKAGER}|%{SOURCERPM}|%{URL}\\n");
+        }
+
+        return commands;
     }
 
     /**
@@ -192,80 +266,6 @@ public class LinuxInstalledApps {
         }
 
         return new ArrayList<>(appInfoSet);
-    }
-
-    /**
-     * Parses Alpine's installed-package database records.
-     *
-     * @param lines the database lines
-     * @return the installed applications
-     */
-    static List<ApplicationInfo> parseApkInstalled(List<String> lines) {
-        List<ApplicationInfo> apps = new ArrayList<>();
-        Map<Character, String> record = new HashMap<>();
-        for (String line : lines) {
-            if (line.isEmpty()) {
-                addApkRecord(apps, record);
-            } else if (line.length() > Normal._2 && line.charAt(Normal._1) == Symbol.C_COLON) {
-                record.put(line.charAt(Normal._0), line.substring(Normal._2));
-            }
-        }
-        addApkRecord(apps, record);
-        return apps;
-    }
-
-    /**
-     * Adds one parsed Alpine package record to the application list.
-     *
-     * @param apps   the destination application list
-     * @param record the package fields keyed by Alpine field code
-     */
-    private static void addApkRecord(List<ApplicationInfo> apps, Map<Character, String> record) {
-        String name = record.get('P');
-        if (name != null) {
-            apps.add(
-                    toAppInfo(
-                            name,
-                            record.get('V'),
-                            record.get('A'),
-                            record.get('I'),
-                            0L,
-                            record.get('m'),
-                            record.get('o'),
-                            record.get('U')));
-        }
-        record.clear();
-    }
-
-    /**
-     * Parses one Arch Linux package description file.
-     *
-     * @param lines the description file lines
-     * @return the installed application, or {@code null} when no package name is present
-     */
-    static ApplicationInfo parsePacmanDesc(List<String> lines) {
-        Map<String, String> fields = new HashMap<>();
-        String key = null;
-        for (String line : lines) {
-            if (line.length() > Normal._2 && line.startsWith(Symbol.PERCENT) && line.endsWith(Symbol.PERCENT)) {
-                key = line.substring(Normal._1, line.length() - Normal._1);
-            } else if (key != null && !line.isEmpty()) {
-                fields.putIfAbsent(key, line);
-            }
-        }
-        String name = fields.get("NAME");
-        if (name == null) {
-            return null;
-        }
-        return toAppInfo(
-                name,
-                fields.get("VERSION"),
-                fields.get("ARCH"),
-                fields.get("SIZE"),
-                Parsing.parseLongOrDefault(fields.get("INSTALLDATE"), 0L) * Normal._1000,
-                fields.get("PACKAGER"),
-                fields.get("BASE"),
-                fields.get("URL"));
     }
 
     /**

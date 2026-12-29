@@ -96,85 +96,6 @@ public abstract class AbstractTypeAnnotationScanner<T extends AbstractTypeAnnota
     }
 
     /**
-     * Returns whether superclass scanning is enabled.
-     *
-     * @return {@code true} if superclass scanning is enabled
-     */
-    public boolean isIncludeSuperClass() {
-        return includeSuperClass;
-    }
-
-    /**
-     * Sets whether to include superclass scanning.
-     *
-     * @param includeSuperClass {@code true} to scan superclasses
-     * @return This scanner instance
-     */
-    protected T setIncludeSuperClass(final boolean includeSuperClass) {
-        this.includeSuperClass = includeSuperClass;
-        return typedThis;
-    }
-
-    /**
-     * Returns whether interface scanning is enabled.
-     *
-     * @return {@code true} if interface scanning is enabled
-     */
-    public boolean isIncludeInterfaces() {
-        return includeInterfaces;
-    }
-
-    /**
-     * Sets whether to include interface scanning.
-     *
-     * @param includeInterfaces {@code true} to scan interfaces
-     * @return This scanner instance
-     */
-    protected T setIncludeInterfaces(final boolean includeInterfaces) {
-        this.includeInterfaces = includeInterfaces;
-        return typedThis;
-    }
-
-    /**
-     * Sets the filter predicate. Types that fail this filter are not scanned.
-     *
-     * @param filter The filter predicate
-     * @return This scanner instance
-     */
-    public T setFilter(final PredicateX<Class<?>> filter) {
-        Assert.notNull(filter, "filter must not null");
-        this.filter = filter;
-        return typedThis;
-    }
-
-    /**
-     * Adds types to exclude from scanning.
-     *
-     * @param excludeTypes The types to exclude
-     * @return This scanner instance
-     */
-    public T addExcludeTypes(final Class<?>... excludeTypes) {
-        CollKit.addAll(this.excludeTypes, excludeTypes);
-        return typedThis;
-    }
-
-    /**
-     * Adds a type converter.
-     *
-     * @param converter The converter to apply to each type
-     * @return This scanner instance
-     * @see JdkProxyClassConverter
-     */
-    public T addConverters(final UnaryOperatorX<Class<?>> converter) {
-        Assert.notNull(converter, "converter must not null");
-        this.converters.add(converter);
-        if (!this.hasConverters) {
-            this.hasConverters = CollKit.isNotEmpty(this.converters);
-        }
-        return typedThis;
-    }
-
-    /**
      * Scans the class hierarchy using breadth-first traversal and processes each class/interface's annotations along
      * with their hierarchy index.
      *
@@ -222,12 +143,76 @@ public abstract class AbstractTypeAnnotationScanner<T extends AbstractTypeAnnota
     }
 
     /**
-     * Extracts the class type to recursively scan from the annotated element.
+     * Adds a type converter.
      *
-     * @param annotatedElement The annotated element
-     * @return The class type to recursively scan
+     * @param converter The converter to apply to each type
+     * @return This scanner instance
+     * @see JdkProxyClassConverter
      */
-    protected abstract Class<?> getClassFormAnnotatedElement(AnnotatedElement annotatedElement);
+    public T addConverters(final UnaryOperatorX<Class<?>> converter) {
+        Assert.notNull(converter, "converter must not null");
+        this.converters.add(converter);
+        if (!this.hasConverters) {
+            this.hasConverters = CollKit.isNotEmpty(this.converters);
+        }
+        return typedThis;
+    }
+
+    /**
+     * Adds types to exclude from scanning.
+     *
+     * @param excludeTypes The types to exclude
+     * @return This scanner instance
+     */
+    public T addExcludeTypes(final Class<?>... excludeTypes) {
+        CollKit.addAll(this.excludeTypes, excludeTypes);
+        return typedThis;
+    }
+
+    /**
+     * Returns whether interface scanning is enabled.
+     *
+     * @return {@code true} if interface scanning is enabled
+     */
+    public boolean isIncludeInterfaces() {
+        return includeInterfaces;
+    }
+
+    /**
+     * Returns whether superclass scanning is enabled.
+     *
+     * @return {@code true} if superclass scanning is enabled
+     */
+    public boolean isIncludeSuperClass() {
+        return includeSuperClass;
+    }
+
+    /**
+     * Sets the filter predicate. Types that fail this filter are not scanned.
+     *
+     * @param filter The filter predicate
+     * @return This scanner instance
+     */
+    public T setFilter(final PredicateX<Class<?>> filter) {
+        Assert.notNull(filter, "filter must not null");
+        this.filter = filter;
+        return typedThis;
+    }
+
+    /**
+     * Applies registered converters to the target class, if any.
+     *
+     * @param target The target class
+     * @return The converted class
+     */
+    protected Class<?> convert(Class<?> target) {
+        if (hasConverters) {
+            for (final UnaryOperatorX<Class<?>> converter : converters) {
+                target = converter.apply(target);
+            }
+        }
+        return target;
+    }
 
     /**
      * Returns the target annotations from the given class.
@@ -241,6 +226,14 @@ public abstract class AbstractTypeAnnotationScanner<T extends AbstractTypeAnnota
             AnnotatedElement source,
             int index,
             Class<?> targetClass);
+
+    /**
+     * Extracts the class type to recursively scan from the annotated element.
+     *
+     * @param annotatedElement The annotated element
+     * @return The class type to recursively scan
+     */
+    protected abstract Class<?> getClassFormAnnotatedElement(AnnotatedElement annotatedElement);
 
     /**
      * Returns whether the given class should be skipped during scanning.
@@ -285,18 +278,25 @@ public abstract class AbstractTypeAnnotationScanner<T extends AbstractTypeAnnota
     }
 
     /**
-     * Applies registered converters to the target class, if any.
+     * Sets whether to include interface scanning.
      *
-     * @param target The target class
-     * @return The converted class
+     * @param includeInterfaces {@code true} to scan interfaces
+     * @return This scanner instance
      */
-    protected Class<?> convert(Class<?> target) {
-        if (hasConverters) {
-            for (final UnaryOperatorX<Class<?>> converter : converters) {
-                target = converter.apply(target);
-            }
-        }
-        return target;
+    protected T setIncludeInterfaces(final boolean includeInterfaces) {
+        this.includeInterfaces = includeInterfaces;
+        return typedThis;
+    }
+
+    /**
+     * Sets whether to include superclass scanning.
+     *
+     * @param includeSuperClass {@code true} to scan superclasses
+     * @return This scanner instance
+     */
+    protected T setIncludeSuperClass(final boolean includeSuperClass) {
+        this.includeSuperClass = includeSuperClass;
+        return typedThis;
     }
 
     /**

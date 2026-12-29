@@ -66,73 +66,6 @@ public class PsInfo {
     }
 
     /**
-     * Reads /proc/pid/psinfo and returns data in a structure.
-     *
-     * @param pid The process ID
-     * @return A structure containing information for the requested process, or {@code null} if unavailable
-     */
-    public static AixLibc.AixPsInfo queryPsInfo(int pid) {
-        String path = String.format(Locale.ROOT, "/proc/%d/psinfo", pid);
-        ByteBuffer buff = Builder.readAllBytesAsBuffer(path);
-        if (buff.remaining() == 0) {
-            Logger.debug(false, "Health", "psinfo file empty or unreadable for pid {} ({})", pid, path);
-            return null;
-        }
-        int size = buff.remaining();
-        try {
-            return new AixLibc.AixPsInfo(buff);
-        } catch (RuntimeException e) {
-            Logger.warn(false, "Health", e, "Failed to parse psinfo for pid {} (file size {} bytes)", pid, size);
-            return null;
-        }
-    }
-
-    /**
-     * Reads /proc/pid/lwp/tid/lwpsinfo and returns data in a structure.
-     *
-     * @param pid The process ID
-     * @param tid The thread ID (lwpid)
-     * @return A structure containing information for the requested thread, or {@code null} if unavailable
-     */
-    public static AixLibc.AixLwpsInfo queryLwpsInfo(int pid, int tid) {
-        String path = String.format(Locale.ROOT, "/proc/%d/lwp/%d/lwpsinfo", pid, tid);
-        ByteBuffer buff = Builder.readAllBytesAsBuffer(path);
-        if (buff.remaining() == 0) {
-            Logger.debug(false, "Health", "lwpsinfo file empty or unreadable for pid {} tid {} ({})", pid, tid, path);
-            return null;
-        }
-        try {
-            return new AixLibc.AixLwpsInfo(buff);
-        } catch (RuntimeException e) {
-            Logger.debug(false, "Health", "Failed to parse lwpsinfo for pid {} tid {}: {}", pid, tid, e.toString());
-            return null;
-        }
-    }
-
-    /**
-     * Reads the pr_argc, pr_argv, and pr_envp fields from /proc/pid/psinfo
-     *
-     * @param pid    The process ID
-     * @param psinfo A populated {@link AixLibc.AixPsInfo} structure containing the offset pointers for these fields, or
-     *               {@code null} if unavailable
-     * @return A triplet containing the argc, argv, and envp values, or null if unable to read
-     */
-    public static Triplet<Integer, Long, Long> queryArgsEnvAddrs(int pid, AixLibc.AixPsInfo psinfo) {
-        if (psinfo != null) {
-            int argc = psinfo.pr_argc;
-            if (argc >= Normal._0 && argc <= MAX_ARG_BYTES) {
-                long argv = psinfo.pr_argv;
-                long envp = psinfo.pr_envp;
-                return Triplet.of(argc, argv, envp);
-            }
-            Logger.trace(false, "Health", "Failed argc sanity check: argc={}", argc);
-            return null;
-        }
-        Logger.trace(false, "Health", "Failed to read psinfo file for pid: {} ", pid);
-        return null;
-    }
-
-    /**
      * Read the argument and environment strings from process address space
      *
      * @param pid    the process id
@@ -165,6 +98,73 @@ public class PsInfo {
             }
         }
         return Pair.of(List.of(), Map.of());
+    }
+
+    /**
+     * Reads the pr_argc, pr_argv, and pr_envp fields from /proc/pid/psinfo
+     *
+     * @param pid    The process ID
+     * @param psinfo A populated {@link AixLibc.AixPsInfo} structure containing the offset pointers for these fields, or
+     *               {@code null} if unavailable
+     * @return A triplet containing the argc, argv, and envp values, or null if unable to read
+     */
+    public static Triplet<Integer, Long, Long> queryArgsEnvAddrs(int pid, AixLibc.AixPsInfo psinfo) {
+        if (psinfo != null) {
+            int argc = psinfo.pr_argc;
+            if (argc >= Normal._0 && argc <= MAX_ARG_BYTES) {
+                long argv = psinfo.pr_argv;
+                long envp = psinfo.pr_envp;
+                return Triplet.of(argc, argv, envp);
+            }
+            Logger.trace(false, "Health", "Failed argc sanity check: argc={}", argc);
+            return null;
+        }
+        Logger.trace(false, "Health", "Failed to read psinfo file for pid: {} ", pid);
+        return null;
+    }
+
+    /**
+     * Reads /proc/pid/lwp/tid/lwpsinfo and returns data in a structure.
+     *
+     * @param pid The process ID
+     * @param tid The thread ID (lwpid)
+     * @return A structure containing information for the requested thread, or {@code null} if unavailable
+     */
+    public static AixLibc.AixLwpsInfo queryLwpsInfo(int pid, int tid) {
+        String path = String.format(Locale.ROOT, "/proc/%d/lwp/%d/lwpsinfo", pid, tid);
+        ByteBuffer buff = Builder.readAllBytesAsBuffer(path);
+        if (buff.remaining() == 0) {
+            Logger.debug(false, "Health", "lwpsinfo file empty or unreadable for pid {} tid {} ({})", pid, tid, path);
+            return null;
+        }
+        try {
+            return new AixLibc.AixLwpsInfo(buff);
+        } catch (RuntimeException e) {
+            Logger.debug(false, "Health", "Failed to parse lwpsinfo for pid {} tid {}: {}", pid, tid, e.toString());
+            return null;
+        }
+    }
+
+    /**
+     * Reads /proc/pid/psinfo and returns data in a structure.
+     *
+     * @param pid The process ID
+     * @return A structure containing information for the requested process, or {@code null} if unavailable
+     */
+    public static AixLibc.AixPsInfo queryPsInfo(int pid) {
+        String path = String.format(Locale.ROOT, "/proc/%d/psinfo", pid);
+        ByteBuffer buff = Builder.readAllBytesAsBuffer(path);
+        if (buff.remaining() == 0) {
+            Logger.debug(false, "Health", "psinfo file empty or unreadable for pid {} ({})", pid, path);
+            return null;
+        }
+        int size = buff.remaining();
+        try {
+            return new AixLibc.AixPsInfo(buff);
+        } catch (RuntimeException e) {
+            Logger.warn(false, "Health", e, "Failed to parse psinfo for pid {} (file size {} bytes)", pid, size);
+            return null;
+        }
     }
 
 }

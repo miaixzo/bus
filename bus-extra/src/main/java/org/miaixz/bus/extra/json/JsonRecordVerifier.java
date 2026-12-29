@@ -109,6 +109,38 @@ public class JsonRecordVerifier<T extends Record> {
     }
 
     /**
+     * Requires the supplied JSON object to match the names, presence rules, and value types declared by the associated
+     * record.
+     *
+     * @param value JSON object to validate
+     * @return unchanged validated object
+     * @throws IllegalArgumentException if {@code value} is {@code null}
+     * @throws ValidateException        if the object contains an unknown member, omits a required member, or supplies a
+     *                                  value whose JSON shape conflicts with the declared component type
+     */
+    public JsonValue.ObjectValue validate(final JsonValue.ObjectValue value) {
+        final JsonValue.ObjectValue object = Assert.notNull(value, "JSON record verifier value must not be null");
+        for (String member : object.values().keySet()) {
+            if (!members.containsKey(member)) {
+                throw new ValidateException(
+                        "JSON object contains a member not declared by " + type.getName() + ": " + member);
+            }
+        }
+        members.forEach((member, component) -> {
+            final JsonValue memberValue = object.values().get(member);
+            if (memberValue == null) {
+                if (!isOptional(component.getGenericType())) {
+                    throw new ValidateException(
+                            "JSON object omits required member declared by " + type.getName() + ": " + member);
+                }
+                return;
+            }
+            validateValue(type.getName() + Symbol.DOT + member, memberValue, component.getGenericType());
+        });
+        return object;
+    }
+
+    /**
      * Instantiates a public record using the verified members in canonical constructor order.
      *
      * @param object   source JSON object
@@ -142,21 +174,6 @@ public class JsonRecordVerifier<T extends Record> {
     }
 
     /**
-     * Provides the Java default for an excluded input without reading the supplied wire value.
-     *
-     * @param component excluded component
-     * @param provider  provider for an optional target
-     * @return primitive zero value, an empty optional, or null
-     */
-    private static Object excludedInputValue(RecordComponent component, JsonProvider provider) {
-        Class<?> target = component.getType();
-        if (target.isPrimitive()) {
-            return Array.get(Array.newInstance(target, 1), 0);
-        }
-        return isOptional(target) ? decodeValue(null, component.getGenericType(), provider) : null;
-    }
-
-    /**
      * Reads public components under their exact wire names and validates the resulting object.
      *
      * @param record   source record
@@ -184,15 +201,57 @@ public class JsonRecordVerifier<T extends Record> {
     }
 
     /**
-     * Checks the public reflection boundary before invoking any component or constructor.
+     * Creates a verified container using its public constructor or a compatible default implementation.
+     *
+     * @param raw      raw container class
+     * @param fallback default container implementation
+     * @param <C>      container supertype
+     * @return mutable Java container
      */
-    private void requirePublic() {
-        Assert.isTrue(Modifier.isPublic(type.getModifiers()), "JSON record type must be public: {}", type.getName());
-        Module owner = type.getModule();
-        Assert.isTrue(
-                !owner.isNamed() || owner.isExported(type.getPackageName(), JsonRecordVerifier.class.getModule()),
-                "JSON record package must be exported to the provider module: {}",
-                type.getName());
+    private static <C> C container(Class<?> raw, C fallback) {
+        if (raw.isInstance(fallback)) {
+            return fallback;
+        }
+        try {
+            return (C) raw.getConstructor().newInstance();
+        } catch (ReflectiveOperationException failure) {
+            throw new ValidateException("No public JSON record container constructor for " + raw.getName());
+        }
+    }
+
+    /**
+     * Converts a validated decimal to a standard Java numeric type without engine coercion.
+     *
+     * @param number numeric value
+     * @param type   target class
+     * @return converted number, or null for a provider-specific numeric class
+     */
+    private static Number decodeNumber(BigDecimal number, Class<?> type) {
+        if (type == BigDecimal.class || type == Number.class) {
+            return number;
+        }
+        if (type == BigInteger.class) {
+            return number.toBigIntegerExact();
+        }
+        if (type == byte.class || type == Byte.class) {
+            return number.byteValueExact();
+        }
+        if (type == short.class || type == Short.class) {
+            return number.shortValueExact();
+        }
+        if (type == int.class || type == Integer.class) {
+            return number.intValueExact();
+        }
+        if (type == long.class || type == Long.class) {
+            return number.longValueExact();
+        }
+        if (type == float.class || type == Float.class) {
+            return number.floatValue();
+        }
+        if (type == double.class || type == Double.class) {
+            return number.doubleValue();
+        }
+        return null;
     }
 
     /**
@@ -273,22 +332,6 @@ public class JsonRecordVerifier<T extends Record> {
     }
 
     /**
-     * Chooses a default container matching the declared map contract.
-     *
-     * @param type declared raw map type
-     * @return a mutable candidate map
-     */
-    private static Map<String, Object> defaultMap(Class<?> type) {
-        if (ConcurrentNavigableMap.class.isAssignableFrom(type)) {
-            return new ConcurrentSkipListMap<>();
-        }
-        if (ConcurrentMap.class.isAssignableFrom(type)) {
-            return new ConcurrentHashMap<>();
-        }
-        return SortedMap.class.isAssignableFrom(type) ? new TreeMap<>() : new LinkedHashMap<>();
-    }
-
-    /**
      * Chooses an ordered default for a declared collection interface.
      *
      * @param type declared raw collection type
@@ -305,38 +348,19 @@ public class JsonRecordVerifier<T extends Record> {
     }
 
     /**
-     * Converts a validated decimal to a standard Java numeric type without engine coercion.
+     * Chooses a default container matching the declared map contract.
      *
-     * @param number numeric value
-     * @param type   target class
-     * @return converted number, or null for a provider-specific numeric class
+     * @param type declared raw map type
+     * @return a mutable candidate map
      */
-    private static Number decodeNumber(BigDecimal number, Class<?> type) {
-        if (type == BigDecimal.class || type == Number.class) {
-            return number;
+    private static Map<String, Object> defaultMap(Class<?> type) {
+        if (ConcurrentNavigableMap.class.isAssignableFrom(type)) {
+            return new ConcurrentSkipListMap<>();
         }
-        if (type == BigInteger.class) {
-            return number.toBigIntegerExact();
+        if (ConcurrentMap.class.isAssignableFrom(type)) {
+            return new ConcurrentHashMap<>();
         }
-        if (type == byte.class || type == Byte.class) {
-            return number.byteValueExact();
-        }
-        if (type == short.class || type == Short.class) {
-            return number.shortValueExact();
-        }
-        if (type == int.class || type == Integer.class) {
-            return number.intValueExact();
-        }
-        if (type == long.class || type == Long.class) {
-            return number.longValueExact();
-        }
-        if (type == float.class || type == Float.class) {
-            return number.floatValue();
-        }
-        if (type == double.class || type == Double.class) {
-            return number.doubleValue();
-        }
-        return null;
+        return SortedMap.class.isAssignableFrom(type) ? new TreeMap<>() : new LinkedHashMap<>();
     }
 
     /**
@@ -383,6 +407,46 @@ public class JsonRecordVerifier<T extends Record> {
     }
 
     /**
+     * Provides the Java default for an excluded input without reading the supplied wire value.
+     *
+     * @param component excluded component
+     * @param provider  provider for an optional target
+     * @return primitive zero value, an empty optional, or null
+     */
+    private static Object excludedInputValue(RecordComponent component, JsonProvider provider) {
+        Class<?> target = component.getType();
+        if (target.isPrimitive()) {
+            return Array.get(Array.newInstance(target, 1), 0);
+        }
+        return isOptional(target) ? decodeValue(null, component.getGenericType(), provider) : null;
+    }
+
+    /**
+     * Determines whether a Java class consumes an RFC 8259 number.
+     *
+     * @param type declared Java class
+     * @return {@code true} for primitive and boxed numeric classes
+     */
+    private static boolean isNumber(final Class<?> type) {
+        return type == byte.class || type == short.class || type == int.class || type == long.class
+                || type == float.class || type == double.class || Number.class.isAssignableFrom(type)
+                || type == BigInteger.class || type == BigDecimal.class;
+    }
+
+    /**
+     * Determines whether a declared Java type is either the Bus or JDK Optional container.
+     *
+     * @param type declared Java type
+     * @return {@code true} when the type is a supported Optional container
+     */
+    private static boolean isOptional(final Type type) {
+        if (type instanceof ParameterizedType parameterizedType) {
+            return isOptional(parameterizedType.getRawType());
+        }
+        return type == Optional.class || type == java.util.Optional.class;
+    }
+
+    /**
      * Resolves a verified member declaration to its raw class.
      *
      * @param declared member declaration
@@ -399,97 +463,48 @@ public class JsonRecordVerifier<T extends Record> {
     }
 
     /**
-     * Creates a verified container using its public constructor or a compatible default implementation.
+     * Requires one provider-neutral JSON value implementation at a member path.
      *
-     * @param raw      raw container class
-     * @param fallback default container implementation
-     * @param <C>      container supertype
-     * @return mutable Java container
+     * @param path         member path used in validation failures
+     * @param value        provider-neutral JSON value
+     * @param expectedType required JSON value implementation
+     * @throws ValidateException if the value is not an instance of the required implementation
      */
-    private static <C> C container(Class<?> raw, C fallback) {
-        if (raw.isInstance(fallback)) {
-            return fallback;
-        }
-        try {
-            return (C) raw.getConstructor().newInstance();
-        } catch (ReflectiveOperationException failure) {
-            throw new ValidateException("No public JSON record container constructor for " + raw.getName());
+    private static void require(final String path, final JsonValue value, final Class<?> expectedType) {
+        if (!expectedType.isInstance(value)) {
+            throw new ValidateException("JSON member " + path + " requires " + expectedType.getSimpleName()
+                    + " but received " + value.getClass().getSimpleName());
         }
     }
 
     /**
-     * Validates one JSON value against a Java type without performing provider-specific coercion.
+     * Returns one mandatory generic type argument from a parameterized declaration.
      *
      * @param path  member path used in validation failures
-     * @param value provider-neutral JSON value
-     * @param type  declared record component or generic element type
-     * @throws ValidateException if the JSON value does not have the shape required by the declared Java type
+     * @param type  parameterized declaration
+     * @param index zero-based argument index
+     * @return declared generic type argument
+     * @throws ValidateException if the declaration is raw or does not contain the requested argument
      */
-    private static void validateValue(final String path, final JsonValue value, final Type type) {
-        if (isOptional(type)) {
-            if (value instanceof JsonValue.NullValue) {
-                return;
-            }
-            validateValue(path, value, requiredTypeArgument(path, type, 0));
-            return;
-        }
-        if (type instanceof ParameterizedType parameterizedType) {
-            validateParameterized(path, value, parameterizedType);
-            return;
-        }
-        if (type instanceof GenericArrayType arrayType) {
-            validateArray(path, value, arrayType.getGenericComponentType());
-            return;
-        }
-        if (type instanceof WildcardType wildcardType) {
-            final Type[] upperBounds = wildcardType.getUpperBounds();
-            Assert.isTrue(
-                    upperBounds.length == 1,
-                    "JSON record verifier wildcard must declare one upper bound: {}",
-                    path);
-            validateValue(path, value, upperBounds[0]);
-            return;
-        }
-        if (!(type instanceof Class<?> declaredType)) {
+    private static Type requiredTypeArgument(final String path, final Type type, final int index) {
+        if (!(type instanceof ParameterizedType parameterizedType)
+                || parameterizedType.getActualTypeArguments().length <= index) {
             throw new ValidateException(
-                    "JSON record verifier contains an unsupported generic type at " + path + ": " + type);
+                    "JSON record verifier type must declare generic argument " + index + " at " + path);
         }
-        validateClass(path, value, declaredType);
+        return parameterizedType.getActualTypeArguments()[index];
     }
 
     /**
-     * Validates a JSON value against a parameterized collection, map, or declared raw type.
-     *
-     * @param path              member path used in validation failures
-     * @param value             provider-neutral JSON value
-     * @param parameterizedType declared parameterized type
-     * @throws ValidateException if the parameterized declaration or JSON value is unsupported
+     * Checks the public reflection boundary before invoking any component or constructor.
      */
-    private static void validateParameterized(
-            final String path,
-            final JsonValue value,
-            final ParameterizedType parameterizedType) {
-        final Type rawType = parameterizedType.getRawType();
-        if (!(rawType instanceof Class<?> rawClass)) {
-            throw new ValidateException(
-                    "JSON record verifier contains an unsupported raw type at " + path + ": " + rawType);
-        }
-        if (Collection.class.isAssignableFrom(rawClass)) {
-            validateArray(path, value, requiredTypeArgument(path, parameterizedType, 0));
-            return;
-        }
-        if (Map.class.isAssignableFrom(rawClass)) {
-            final Type keyType = requiredTypeArgument(path, parameterizedType, 0);
-            if (keyType != String.class) {
-                throw new ValidateException("JSON object map key must be java.lang.String at " + path);
-            }
-            require(path, value, JsonValue.ObjectValue.class);
-            final Type elementType = requiredTypeArgument(path, parameterizedType, 1);
-            ((JsonValue.ObjectValue) value).values()
-                    .forEach((member, element) -> validateValue(path + Symbol.DOT + member, element, elementType));
-            return;
-        }
-        validateClass(path, value, rawClass);
+    private void requirePublic() {
+        Assert.isTrue(Modifier.isPublic(type.getModifiers()), "JSON record type must be public: {}", type.getName());
+        Module owner = type.getModule();
+        Assert.isTrue(
+                !owner.isNamed() || owner.isExported(type.getPackageName(), JsonRecordVerifier.class.getModule()),
+                "JSON record package must be exported to the provider module: {}",
+                type.getName());
     }
 
     /**
@@ -597,93 +612,78 @@ public class JsonRecordVerifier<T extends Record> {
     }
 
     /**
-     * Determines whether a declared Java type is either the Bus or JDK Optional container.
+     * Validates a JSON value against a parameterized collection, map, or declared raw type.
      *
-     * @param type declared Java type
-     * @return {@code true} when the type is a supported Optional container
+     * @param path              member path used in validation failures
+     * @param value             provider-neutral JSON value
+     * @param parameterizedType declared parameterized type
+     * @throws ValidateException if the parameterized declaration or JSON value is unsupported
      */
-    private static boolean isOptional(final Type type) {
-        if (type instanceof ParameterizedType parameterizedType) {
-            return isOptional(parameterizedType.getRawType());
+    private static void validateParameterized(
+            final String path,
+            final JsonValue value,
+            final ParameterizedType parameterizedType) {
+        final Type rawType = parameterizedType.getRawType();
+        if (!(rawType instanceof Class<?> rawClass)) {
+            throw new ValidateException(
+                    "JSON record verifier contains an unsupported raw type at " + path + ": " + rawType);
         }
-        return type == Optional.class || type == java.util.Optional.class;
+        if (Collection.class.isAssignableFrom(rawClass)) {
+            validateArray(path, value, requiredTypeArgument(path, parameterizedType, 0));
+            return;
+        }
+        if (Map.class.isAssignableFrom(rawClass)) {
+            final Type keyType = requiredTypeArgument(path, parameterizedType, 0);
+            if (keyType != String.class) {
+                throw new ValidateException("JSON object map key must be java.lang.String at " + path);
+            }
+            require(path, value, JsonValue.ObjectValue.class);
+            final Type elementType = requiredTypeArgument(path, parameterizedType, 1);
+            ((JsonValue.ObjectValue) value).values()
+                    .forEach((member, element) -> validateValue(path + Symbol.DOT + member, element, elementType));
+            return;
+        }
+        validateClass(path, value, rawClass);
     }
 
     /**
-     * Returns one mandatory generic type argument from a parameterized declaration.
+     * Validates one JSON value against a Java type without performing provider-specific coercion.
      *
      * @param path  member path used in validation failures
-     * @param type  parameterized declaration
-     * @param index zero-based argument index
-     * @return declared generic type argument
-     * @throws ValidateException if the declaration is raw or does not contain the requested argument
+     * @param value provider-neutral JSON value
+     * @param type  declared record component or generic element type
+     * @throws ValidateException if the JSON value does not have the shape required by the declared Java type
      */
-    private static Type requiredTypeArgument(final String path, final Type type, final int index) {
-        if (!(type instanceof ParameterizedType parameterizedType)
-                || parameterizedType.getActualTypeArguments().length <= index) {
-            throw new ValidateException(
-                    "JSON record verifier type must declare generic argument " + index + " at " + path);
-        }
-        return parameterizedType.getActualTypeArguments()[index];
-    }
-
-    /**
-     * Determines whether a Java class consumes an RFC 8259 number.
-     *
-     * @param type declared Java class
-     * @return {@code true} for primitive and boxed numeric classes
-     */
-    private static boolean isNumber(final Class<?> type) {
-        return type == byte.class || type == short.class || type == int.class || type == long.class
-                || type == float.class || type == double.class || Number.class.isAssignableFrom(type)
-                || type == BigInteger.class || type == BigDecimal.class;
-    }
-
-    /**
-     * Requires one provider-neutral JSON value implementation at a member path.
-     *
-     * @param path         member path used in validation failures
-     * @param value        provider-neutral JSON value
-     * @param expectedType required JSON value implementation
-     * @throws ValidateException if the value is not an instance of the required implementation
-     */
-    private static void require(final String path, final JsonValue value, final Class<?> expectedType) {
-        if (!expectedType.isInstance(value)) {
-            throw new ValidateException("JSON member " + path + " requires " + expectedType.getSimpleName()
-                    + " but received " + value.getClass().getSimpleName());
-        }
-    }
-
-    /**
-     * Requires the supplied JSON object to match the names, presence rules, and value types declared by the associated
-     * record.
-     *
-     * @param value JSON object to validate
-     * @return unchanged validated object
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @throws ValidateException        if the object contains an unknown member, omits a required member, or supplies a
-     *                                  value whose JSON shape conflicts with the declared component type
-     */
-    public JsonValue.ObjectValue validate(final JsonValue.ObjectValue value) {
-        final JsonValue.ObjectValue object = Assert.notNull(value, "JSON record verifier value must not be null");
-        for (String member : object.values().keySet()) {
-            if (!members.containsKey(member)) {
-                throw new ValidateException(
-                        "JSON object contains a member not declared by " + type.getName() + ": " + member);
-            }
-        }
-        members.forEach((member, component) -> {
-            final JsonValue memberValue = object.values().get(member);
-            if (memberValue == null) {
-                if (!isOptional(component.getGenericType())) {
-                    throw new ValidateException(
-                            "JSON object omits required member declared by " + type.getName() + ": " + member);
-                }
+    private static void validateValue(final String path, final JsonValue value, final Type type) {
+        if (isOptional(type)) {
+            if (value instanceof JsonValue.NullValue) {
                 return;
             }
-            validateValue(type.getName() + Symbol.DOT + member, memberValue, component.getGenericType());
-        });
-        return object;
+            validateValue(path, value, requiredTypeArgument(path, type, 0));
+            return;
+        }
+        if (type instanceof ParameterizedType parameterizedType) {
+            validateParameterized(path, value, parameterizedType);
+            return;
+        }
+        if (type instanceof GenericArrayType arrayType) {
+            validateArray(path, value, arrayType.getGenericComponentType());
+            return;
+        }
+        if (type instanceof WildcardType wildcardType) {
+            final Type[] upperBounds = wildcardType.getUpperBounds();
+            Assert.isTrue(
+                    upperBounds.length == 1,
+                    "JSON record verifier wildcard must declare one upper bound: {}",
+                    path);
+            validateValue(path, value, upperBounds[0]);
+            return;
+        }
+        if (!(type instanceof Class<?> declaredType)) {
+            throw new ValidateException(
+                    "JSON record verifier contains an unsupported generic type at " + path + ": " + type);
+        }
+        validateClass(path, value, declaredType);
     }
 
     /**

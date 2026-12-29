@@ -49,19 +49,6 @@ public class Win32LogicalDisk {
     }
 
     /**
-     * Queries logical disk information
-     *
-     * @param nameToMatch an optional string to filter match, null otherwise
-     * @param localOnly   Whether to only search local drives
-     * @return Logical Disk Information
-     */
-    public static WmiResult<LogicalDiskProperty> queryLogicalDisk(String nameToMatch, boolean localOnly) {
-        String wmiClassName = buildWmiClassNameWithWhere(nameToMatch, localOnly);
-        WmiQuery<LogicalDiskProperty> logicalDiskQuery = new WmiQuery<>(wmiClassName, LogicalDiskProperty.class);
-        return Objects.requireNonNull(WmiQueryHandler.createInstance()).queryWMI(logicalDiskQuery);
-    }
-
-    /**
      * Builds the WMI class name with optional WHERE clause for logical disk queries.
      *
      * @param nameToMatch an optional string to filter match, null otherwise
@@ -80,6 +67,19 @@ public class Win32LogicalDisk {
                     .append(nameToMatch.replace(Symbol.DOUBLE_QUOTES, "\\\"")).append(Symbol.C_DOUBLE_QUOTES);
         }
         return wmiClassName.toString();
+    }
+
+    /**
+     * Queries logical disk information
+     *
+     * @param nameToMatch an optional string to filter match, null otherwise
+     * @param localOnly   Whether to only search local drives
+     * @return Logical Disk Information
+     */
+    public static WmiResult<LogicalDiskProperty> queryLogicalDisk(String nameToMatch, boolean localOnly) {
+        String wmiClassName = buildWmiClassNameWithWhere(nameToMatch, localOnly);
+        WmiQuery<LogicalDiskProperty> logicalDiskQuery = new WmiQuery<>(wmiClassName, LogicalDiskProperty.class);
+        return Objects.requireNonNull(WmiQueryHandler.createInstance()).queryWMI(logicalDiskQuery);
     }
 
     /**

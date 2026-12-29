@@ -64,19 +64,6 @@ public record ClientAuthentication(ConsumerMetadata consumer, Kind kind, Optiona
     }
 
     /**
-     * Creates a standard registered-client authentication result.
-     *
-     * @param consumer immutable consumer snapshot used throughout the request
-     * @param method   verified registered authentication method
-     * @return immutable standard authentication result
-     */
-    public static ClientAuthentication standard(
-            final ConsumerMetadata consumer,
-            final ClientAuthenticationMethod method) {
-        return new ClientAuthentication(consumer, Kind.STANDARD, Optional.of(method), Optional.empty());
-    }
-
-    /**
      * Creates a verified federated JWT authentication result.
      *
      * @param consumer        immutable consumer snapshot used throughout the request
@@ -97,6 +84,19 @@ public record ClientAuthentication(ConsumerMetadata consumer, Kind kind, Optiona
     }
 
     /**
+     * Creates a standard registered-client authentication result.
+     *
+     * @param consumer immutable consumer snapshot used throughout the request
+     * @param method   verified registered authentication method
+     * @return immutable standard authentication result
+     */
+    public static ClientAuthentication standard(
+            final ConsumerMetadata consumer,
+            final ClientAuthenticationMethod method) {
+        return new ClientAuthentication(consumer, Kind.STANDARD, Optional.of(method), Optional.empty());
+    }
+
+    /**
      * Prevents verified claims from being rendered in logs.
      *
      * @return redacted client-authentication diagnostic representation
@@ -107,23 +107,6 @@ public record ClientAuthentication(ConsumerMetadata consumer, Kind kind, Optiona
         return "ClientAuthentication[consumer=" + consumer.id() + ", kind=" + kind + ", method="
                 + method.map(ClientAuthenticationMethod::value).orElse(null) + ", issuer="
                 + (facts == null ? null : facts.issuer()) + Symbol.C_BRACKET_RIGHT;
-    }
-
-    /**
-     * Authentication result profile.
-     */
-    public enum Kind {
-
-        /**
-         * Registered Consumer authentication using a standard OAuth client method.
-         */
-        STANDARD,
-
-        /**
-         * Federated JWT authentication mapped to a project Subject.
-         */
-        FEDERATED_JWT
-
     }
 
     /**
@@ -151,6 +134,23 @@ public record ClientAuthentication(ConsumerMetadata consumer, Kind kind, Optiona
             Assert.notNull(claims, "Federation claims must not be null");
             claims = new JsonValue.ObjectValue(claims.values());
         }
+
+    }
+
+    /**
+     * Authentication result profile.
+     */
+    public enum Kind {
+
+        /**
+         * Registered Consumer authentication using a standard OAuth client method.
+         */
+        STANDARD,
+
+        /**
+         * Federated JWT authentication mapped to a project Subject.
+         */
+        FEDERATED_JWT
 
     }
 

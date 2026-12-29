@@ -86,33 +86,6 @@ public class CombinationAnnotatedElement implements AnnotatedElement, Serializab
     }
 
     /**
-     * Creates a new {@code CombinationAnnotatedElement} instance.
-     *
-     * @param element   The element to parse annotations from. This can be a {@link Class},
-     *                  {@link java.lang.reflect.Method}, {@link java.lang.reflect.Field},
-     *                  {@link java.lang.reflect.Constructor}.
-     * @param predicate The predicate to filter annotations. Annotations for which {@link PredicateX#test(Object)}
-     *                  returns {@code true} are retained.
-     * @return A new {@code CombinationAnnotatedElement} instance.
-     */
-    public static CombinationAnnotatedElement of(
-            final AnnotatedElement element,
-            final PredicateX<Annotation> predicate) {
-        return new CombinationAnnotatedElement(element, predicate);
-    }
-
-    /**
-     * Checks if an annotation of the specified type is present on this element or any of its meta-annotations.
-     *
-     * @param annotationClass The type of the annotation to check for.
-     * @return {@code true} if an annotation of the specified type is present, {@code false} otherwise.
-     */
-    @Override
-    public boolean isAnnotationPresent(final Class<? extends Annotation> annotationClass) {
-        return annotationMap.containsKey(annotationClass);
-    }
-
-    /**
      * Returns this element's annotation for the specified type if such an annotation is present, else null.
      *
      * @param annotationClass The Class object corresponding to the annotation type.
@@ -148,6 +121,33 @@ public class CombinationAnnotatedElement implements AnnotatedElement, Serializab
     }
 
     /**
+     * Checks if an annotation of the specified type is present on this element or any of its meta-annotations.
+     *
+     * @param annotationClass The type of the annotation to check for.
+     * @return {@code true} if an annotation of the specified type is present, {@code false} otherwise.
+     */
+    @Override
+    public boolean isAnnotationPresent(final Class<? extends Annotation> annotationClass) {
+        return annotationMap.containsKey(annotationClass);
+    }
+
+    /**
+     * Creates a new {@code CombinationAnnotatedElement} instance.
+     *
+     * @param element   The element to parse annotations from. This can be a {@link Class},
+     *                  {@link java.lang.reflect.Method}, {@link java.lang.reflect.Field},
+     *                  {@link java.lang.reflect.Constructor}.
+     * @param predicate The predicate to filter annotations. Annotations for which {@link PredicateX#test(Object)}
+     *                  returns {@code true} are retained.
+     * @return A new {@code CombinationAnnotatedElement} instance.
+     */
+    public static CombinationAnnotatedElement of(
+            final AnnotatedElement element,
+            final PredicateX<Annotation> predicate) {
+        return new CombinationAnnotatedElement(element, predicate);
+    }
+
+    /**
      * Initializes the annotation maps by parsing declared and inherited annotations.
      *
      * @param element The annotated element to initialize from.
@@ -166,6 +166,27 @@ public class CombinationAnnotatedElement implements AnnotatedElement, Serializab
         } else {
             this.annotationMap = new TableMap<>();
             parse(annotations);
+        }
+    }
+
+    /**
+     * Recursively parses all annotations (including inherited ones) and their meta-annotations.
+     *
+     * @param annotations An array of annotations present on an element (Class, Method, Field, etc.).
+     */
+    private void parse(final Annotation[] annotations) {
+        Class<? extends Annotation> annotationType;
+        for (final Annotation annotation : annotations) {
+            annotationType = annotation.annotationType();
+            if (!Normal.META_ANNOTATIONS.contains(annotationType)
+                    // Skip meta-annotations and already processed annotations to prevent infinite recursion.
+                    && !annotationMap.containsKey(annotationType)) {
+                if (test(annotation)) {
+                    annotationMap.put(annotationType, annotation);
+                }
+                // Even if the annotation doesn't pass the test, continue to recurse its meta-annotations.
+                parse(annotationType.getAnnotations());
+            }
         }
     }
 
@@ -189,27 +210,6 @@ public class CombinationAnnotatedElement implements AnnotatedElement, Serializab
                 }
                 // Even if the annotation doesn't pass the test, continue to recurse its meta-annotations.
                 parseDeclared(AnnoKit.getDeclaredAnnotations(annotationType));
-            }
-        }
-    }
-
-    /**
-     * Recursively parses all annotations (including inherited ones) and their meta-annotations.
-     *
-     * @param annotations An array of annotations present on an element (Class, Method, Field, etc.).
-     */
-    private void parse(final Annotation[] annotations) {
-        Class<? extends Annotation> annotationType;
-        for (final Annotation annotation : annotations) {
-            annotationType = annotation.annotationType();
-            if (!Normal.META_ANNOTATIONS.contains(annotationType)
-                    // Skip meta-annotations and already processed annotations to prevent infinite recursion.
-                    && !annotationMap.containsKey(annotationType)) {
-                if (test(annotation)) {
-                    annotationMap.put(annotationType, annotation);
-                }
-                // Even if the annotation doesn't pass the test, continue to recurse its meta-annotations.
-                parse(annotationType.getAnnotations());
             }
         }
     }

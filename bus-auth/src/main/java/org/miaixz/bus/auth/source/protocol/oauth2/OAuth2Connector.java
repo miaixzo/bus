@@ -41,16 +41,6 @@ public class OAuth2Connector implements ProtocolConnector {
     }
 
     /**
-     * Returns the OAuth 2.x protocol key that owns both registered drivers.
-     *
-     * @return OAuth 2.x protocol key
-     */
-    @Override
-    public Protocol key() {
-        return Protocol.OAUTH2;
-    }
-
-    /**
      * Binds the OAuth 2.x client and server drivers as one removable registration.
      *
      * @param registry active Source registry
@@ -59,6 +49,16 @@ public class OAuth2Connector implements ProtocolConnector {
     public void connect(final ProtocolRegistry registry) {
         Assert.notNull(registry, "Source registry must not be null")
                 .bindAll(List.of(new OAuth2ClientDriver(), new OAuth2ServerDriver()));
+    }
+
+    /**
+     * Returns the OAuth 2.x protocol key that owns both registered drivers.
+     *
+     * @return OAuth 2.x protocol key
+     */
+    @Override
+    public Protocol key() {
+        return Protocol.OAUTH2;
     }
 
 }

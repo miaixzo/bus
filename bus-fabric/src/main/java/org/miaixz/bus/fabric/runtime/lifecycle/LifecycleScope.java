@@ -191,6 +191,207 @@ public class LifecycleScope {
     }
 
     /**
+     * Cancels this lifecycle with a newly created {@link CancellationException}.
+     *
+     * @return {@code true} when the state changed to cancelled
+     */
+    public boolean cancel() {
+        return cancel(new CancellationException("Lifecycle cancelled"));
+    }
+
+    /**
+     * Cancels this lifecycle.
+     *
+     * @param cause non-null cancellation cause recorded by the cancellation scope and event
+     * @return {@code true} when the state changed to cancelled
+     * @throws ValidateException if {@code cause} is {@code null}
+     */
+    public boolean cancel(final Throwable cause) {
+        final Throwable current = Assert
+                .notNull(cause, () -> new ValidateException("Cancellation cause must not be null"));
+        final boolean changed = transit(State.CANCELLED);
+        if (changed) {
+            terminal(cancelMarker, current, true, false, source);
+        }
+        return changed;
+    }
+
+    /**
+     * Returns the cancellation scope.
+     *
+     * @return cancellation scope owned by this lifecycle
+     */
+    public Cancellation cancellation() {
+        return cancellation;
+    }
+
+    /**
+     * Closes this lifecycle using the configured source.
+     *
+     * @return {@code true} when the state changed to closed
+     */
+    public boolean close() {
+        return close(source);
+    }
+
+    /**
+     * Closes this lifecycle.
+     *
+     * @param closedSource source passed to the close listener, or {@code null} to use the configured source
+     * @return {@code true} when the state changed to closed
+     */
+    public boolean close(final Object closedSource) {
+        closing();
+        final boolean changed = transit(State.CLOSED);
+        if (changed) {
+            terminal(closeMarker, null, false, false, select(closedSource));
+        }
+        return changed;
+    }
+
+    /**
+     * Moves this lifecycle to closing.
+     *
+     * @return {@code true} when the state changed to closing
+     */
+    public boolean closing() {
+        return transit(State.CLOSING);
+    }
+
+    /**
+     * Moves a call-style lifecycle to done and runs successful terminal cleanup and close notification once.
+     *
+     * @return {@code true} when the state changed to done
+     */
+    public boolean complete() {
+        final boolean changed = transit(State.COMPLETED);
+        if (changed) {
+            terminal(closeMarker, null, false, false, source);
+        }
+        return changed;
+    }
+
+    /**
+     * Emits an observation marker.
+     *
+     * @param marker marker to emit, or {@code null} for no operation
+     */
+    public void emit(final ObservationMarker marker) {
+        emit(marker, null);
+    }
+
+    /**
+     * Emits an observation marker.
+     *
+     * @param marker marker to emit, or {@code null} for no operation
+     * @param cause  optional cause attached to the event
+     */
+    public void emit(final ObservationMarker marker, final Throwable cause) {
+        if (marker == null || !observationEnabled) {
+            return;
+        }
+        observer.emit(
+                FabricEvent.builder(marker, clock).tag(Builder.TAG_OPERATION_ID, operationId)
+                        .tag(Builder.LIFECYCLE_SCOPE_NAME, name).tag(Builder.TAG_SOURCE, sourceName(source))
+                        .cause(cause).build());
+    }
+
+    /**
+     * Fails this lifecycle.
+     *
+     * @param cause non-null failure reported to observation and the listener
+     * @return {@code true} when the state changed to failed
+     * @throws ValidateException if {@code cause} is {@code null}
+     */
+    public boolean fail(final Throwable cause) {
+        final Throwable current = Assert.notNull(cause, () -> new ValidateException("Failure cause must not be null"));
+        final boolean changed = transit(State.FAILED);
+        if (changed) {
+            terminal(failureMarker, current, true, true, source);
+        }
+        return changed;
+    }
+
+    /**
+     * Moves the lifecycle to running and available using the configured source.
+     *
+     * @return {@code true} when the state changed to running
+     */
+    public boolean open() {
+        return open(source);
+    }
+
+    /**
+     * Moves the lifecycle to running and available.
+     *
+     * @param openedSource source passed to the open listener, or {@code null} to use the configured source
+     * @return {@code true} when the state changed to running
+     */
+    public boolean open(final Object openedSource) {
+        final boolean changed = transit(State.RUNNING);
+        if (changed) {
+            emit(openMarker, null);
+            notifyOpen(select(openedSource));
+        }
+        return changed;
+    }
+
+    /**
+     * Registers a resource for reverse-order terminal cleanup.
+     *
+     * @param resource non-null closeable resource to own by identity
+     * @param <T>      closeable resource type
+     * @return the same resource reference
+     * @throws ValidateException if {@code resource} is {@code null}
+     * @throws InternalException if the scope is closed and the rejected resource cannot be closed
+     * @throws StatefulException if terminal cleanup already closed the resource scope
+     */
+    public <T extends AutoCloseable> T own(final T resource) {
+        return resources.add(Assert.notNull(resource, () -> new ValidateException("Resource must not be null")));
+    }
+
+    /**
+     * Creates a resource lifecycle scope.
+     *
+     * @param source   default resource callback source, which may be {@code null}
+     * @param name     non-blank resource lifecycle name
+     * @param listener resource listener, or {@code null} to disable callbacks
+     * @param observer event observer, or {@code null} to disable observation
+     * @param <T>      callback source type
+     * @return queued marker-free resource scope using the system clock
+     * @throws ValidateException if {@code name} is blank
+     */
+    public static <T> LifecycleScope resource(
+            final T source,
+            final String name,
+            final Listener<? super T> listener,
+            final EventObserver observer) {
+        return resource(source, name, listener, observer, Clock.system());
+    }
+
+    /**
+     * Creates a resource lifecycle scope with an explicit clock.
+     *
+     * @param source   default resource callback source, which may be {@code null}
+     * @param name     non-blank resource lifecycle name
+     * @param listener resource listener, or {@code null} to disable callbacks
+     * @param observer event observer, or {@code null} to disable observation
+     * @param clock    clock used to timestamp explicitly emitted markers
+     * @param <T>      callback source type
+     * @return queued marker-free resource scope
+     * @throws ValidateException if {@code name} is blank or {@code clock} is {@code null}
+     */
+    public static <T> LifecycleScope resource(
+            final T source,
+            final String name,
+            final Listener<? super T> listener,
+            final EventObserver observer,
+            final Clock clock) {
+        return new LifecycleScope(State.NEW, source, name, cast(listener), observer, clock, null, null, null, null,
+                null);
+    }
+
+    /**
      * Creates a session lifecycle scope.
      *
      * @param source        default session callback source, which may be {@code null}
@@ -244,70 +445,25 @@ public class LifecycleScope {
     }
 
     /**
-     * Creates a resource lifecycle scope.
+     * Moves the lifecycle to running and emits the configured start marker when the transition succeeds.
      *
-     * @param source   default resource callback source, which may be {@code null}
-     * @param name     non-blank resource lifecycle name
-     * @param listener resource listener, or {@code null} to disable callbacks
-     * @param observer event observer, or {@code null} to disable observation
-     * @param <T>      callback source type
-     * @return queued marker-free resource scope using the system clock
-     * @throws ValidateException if {@code name} is blank
+     * @return {@code true} when the state changed to running
      */
-    public static <T> LifecycleScope resource(
-            final T source,
-            final String name,
-            final Listener<? super T> listener,
-            final EventObserver observer) {
-        return resource(source, name, listener, observer, Clock.system());
-    }
-
-    /**
-     * Creates a resource lifecycle scope with an explicit clock.
-     *
-     * @param source   default resource callback source, which may be {@code null}
-     * @param name     non-blank resource lifecycle name
-     * @param listener resource listener, or {@code null} to disable callbacks
-     * @param observer event observer, or {@code null} to disable observation
-     * @param clock    clock used to timestamp explicitly emitted markers
-     * @param <T>      callback source type
-     * @return queued marker-free resource scope
-     * @throws ValidateException if {@code name} is blank or {@code clock} is {@code null}
-     */
-    public static <T> LifecycleScope resource(
-            final T source,
-            final String name,
-            final Listener<? super T> listener,
-            final EventObserver observer,
-            final Clock clock) {
-        return new LifecycleScope(State.NEW, source, name, cast(listener), observer, clock, null, null, null, null,
-                null);
-    }
-
-    /**
-     * Returns whether one public lifecycle state may move to another.
-     *
-     * @param current current state
-     * @param next    requested state
-     * @return {@code true} when the generic work or resource lifecycle permits the transition
-     */
-    private static boolean canTransit(final State current, final State next) {
-        if (current.terminal()) {
-            return false;
+    public boolean start() {
+        final boolean changed = transit(State.RUNNING);
+        if (changed) {
+            emit(startMarker, null);
         }
-        return switch (current) {
-            case NEW -> next == State.QUEUED || next == State.STARTING || next == State.RUNNING || next == State.CLOSING
-                    || next == State.CLOSED || next == State.CANCELLED || next == State.FAILED;
-            case QUEUED -> next == State.STARTING || next == State.RUNNING || next == State.COMPLETED
-                    || next == State.CLOSING || next == State.CLOSED || next == State.CANCELLED || next == State.FAILED;
-            case STARTING -> next == State.RUNNING || next == State.CLOSING || next == State.CLOSED
-                    || next == State.CANCELLED || next == State.FAILED;
-            case RUNNING -> next == State.CLOSING || next == State.COMPLETED || next == State.CLOSED
-                    || next == State.CANCELLED || next == State.FAILED;
-            case CLOSING -> next == State.CLOSED || next == State.CANCELLED || next == State.FAILED;
-            case UNKNOWN -> false;
-            default -> false;
-        };
+        return changed;
+    }
+
+    /**
+     * Returns the current lifecycle state.
+     *
+     * @return current authoritative lifecycle status
+     */
+    public State state() {
+        return state.get();
     }
 
     /**
@@ -339,22 +495,29 @@ public class LifecycleScope {
     }
 
     /**
-     * Returns a safe source name.
+     * Returns whether one public lifecycle state may move to another.
      *
-     * @param value source object to describe, or {@code null}
-     * @return fully qualified source class name, or {@code unknown} for a null source
+     * @param current current state
+     * @param next    requested state
+     * @return {@code true} when the generic work or resource lifecycle permits the transition
      */
-    private static String sourceName(final Object value) {
-        return value == null ? "unknown" : value.getClass().getName();
-    }
-
-    /**
-     * Returns the no-op listener.
-     *
-     * @return singleton no-operation listener
-     */
-    private static Listener<Object> noopListener() {
-        return NoopListener.INSTANCE;
+    private static boolean canTransit(final State current, final State next) {
+        if (current.terminal()) {
+            return false;
+        }
+        return switch (current) {
+            case NEW -> next == State.QUEUED || next == State.STARTING || next == State.RUNNING || next == State.CLOSING
+                    || next == State.CLOSED || next == State.CANCELLED || next == State.FAILED;
+            case QUEUED -> next == State.STARTING || next == State.RUNNING || next == State.COMPLETED
+                    || next == State.CLOSING || next == State.CLOSED || next == State.CANCELLED || next == State.FAILED;
+            case STARTING -> next == State.RUNNING || next == State.CLOSING || next == State.CLOSED
+                    || next == State.CANCELLED || next == State.FAILED;
+            case RUNNING -> next == State.CLOSING || next == State.COMPLETED || next == State.CLOSED
+                    || next == State.CANCELLED || next == State.FAILED;
+            case CLOSING -> next == State.CLOSED || next == State.CANCELLED || next == State.FAILED;
+            case UNKNOWN -> false;
+            default -> false;
+        };
     }
 
     /**
@@ -369,204 +532,88 @@ public class LifecycleScope {
     }
 
     /**
-     * Returns the current lifecycle state.
+     * Emits a listener failure event.
      *
-     * @return current authoritative lifecycle status
+     * @param action listener callback name attached to the event
+     * @param cause  runtime failure thrown by the listener
      */
-    public State state() {
-        return state.get();
-    }
-
-    /**
-     * Returns the cancellation scope.
-     *
-     * @return cancellation scope owned by this lifecycle
-     */
-    public Cancellation cancellation() {
-        return cancellation;
-    }
-
-    /**
-     * Registers a resource for reverse-order terminal cleanup.
-     *
-     * @param resource non-null closeable resource to own by identity
-     * @param <T>      closeable resource type
-     * @return the same resource reference
-     * @throws ValidateException if {@code resource} is {@code null}
-     * @throws InternalException if the scope is closed and the rejected resource cannot be closed
-     * @throws StatefulException if terminal cleanup already closed the resource scope
-     */
-    public <T extends AutoCloseable> T own(final T resource) {
-        return resources.add(Assert.notNull(resource, () -> new ValidateException("Resource must not be null")));
-    }
-
-    /**
-     * Moves the lifecycle to running and emits the configured start marker when the transition succeeds.
-     *
-     * @return {@code true} when the state changed to running
-     */
-    public boolean start() {
-        final boolean changed = transit(State.RUNNING);
-        if (changed) {
-            emit(startMarker, null);
-        }
-        return changed;
-    }
-
-    /**
-     * Moves the lifecycle to running and available using the configured source.
-     *
-     * @return {@code true} when the state changed to running
-     */
-    public boolean open() {
-        return open(source);
-    }
-
-    /**
-     * Moves the lifecycle to running and available.
-     *
-     * @param openedSource source passed to the open listener, or {@code null} to use the configured source
-     * @return {@code true} when the state changed to running
-     */
-    public boolean open(final Object openedSource) {
-        final boolean changed = transit(State.RUNNING);
-        if (changed) {
-            emit(openMarker, null);
-            notifyOpen(select(openedSource));
-        }
-        return changed;
-    }
-
-    /**
-     * Moves a call-style lifecycle to done and runs successful terminal cleanup and close notification once.
-     *
-     * @return {@code true} when the state changed to done
-     */
-    public boolean complete() {
-        final boolean changed = transit(State.COMPLETED);
-        if (changed) {
-            terminal(closeMarker, null, false, false, source);
-        }
-        return changed;
-    }
-
-    /**
-     * Moves this lifecycle to closing.
-     *
-     * @return {@code true} when the state changed to closing
-     */
-    public boolean closing() {
-        return transit(State.CLOSING);
-    }
-
-    /**
-     * Closes this lifecycle using the configured source.
-     *
-     * @return {@code true} when the state changed to closed
-     */
-    public boolean close() {
-        return close(source);
-    }
-
-    /**
-     * Closes this lifecycle.
-     *
-     * @param closedSource source passed to the close listener, or {@code null} to use the configured source
-     * @return {@code true} when the state changed to closed
-     */
-    public boolean close(final Object closedSource) {
-        closing();
-        final boolean changed = transit(State.CLOSED);
-        if (changed) {
-            terminal(closeMarker, null, false, false, select(closedSource));
-        }
-        return changed;
-    }
-
-    /**
-     * Cancels this lifecycle with a newly created {@link CancellationException}.
-     *
-     * @return {@code true} when the state changed to cancelled
-     */
-    public boolean cancel() {
-        return cancel(new CancellationException("Lifecycle cancelled"));
-    }
-
-    /**
-     * Cancels this lifecycle.
-     *
-     * @param cause non-null cancellation cause recorded by the cancellation scope and event
-     * @return {@code true} when the state changed to cancelled
-     * @throws ValidateException if {@code cause} is {@code null}
-     */
-    public boolean cancel(final Throwable cause) {
-        final Throwable current = Assert
-                .notNull(cause, () -> new ValidateException("Cancellation cause must not be null"));
-        final boolean changed = transit(State.CANCELLED);
-        if (changed) {
-            terminal(cancelMarker, current, true, false, source);
-        }
-        return changed;
-    }
-
-    /**
-     * Fails this lifecycle.
-     *
-     * @param cause non-null failure reported to observation and the listener
-     * @return {@code true} when the state changed to failed
-     * @throws ValidateException if {@code cause} is {@code null}
-     */
-    public boolean fail(final Throwable cause) {
-        final Throwable current = Assert.notNull(cause, () -> new ValidateException("Failure cause must not be null"));
-        final boolean changed = transit(State.FAILED);
-        if (changed) {
-            terminal(failureMarker, current, true, true, source);
-        }
-        return changed;
-    }
-
-    /**
-     * Emits an observation marker.
-     *
-     * @param marker marker to emit, or {@code null} for no operation
-     */
-    public void emit(final ObservationMarker marker) {
-        emit(marker, null);
-    }
-
-    /**
-     * Emits an observation marker.
-     *
-     * @param marker marker to emit, or {@code null} for no operation
-     * @param cause  optional cause attached to the event
-     */
-    public void emit(final ObservationMarker marker, final Throwable cause) {
-        if (marker == null || !observationEnabled) {
+    private void listenerFailed(final String action, final RuntimeException cause) {
+        if (!observationEnabled) {
             return;
         }
         observer.emit(
-                FabricEvent.builder(marker, clock).tag(Builder.TAG_OPERATION_ID, operationId)
-                        .tag(Builder.LIFECYCLE_SCOPE_NAME, name).tag(Builder.TAG_SOURCE, sourceName(source))
-                        .cause(cause).build());
+                FabricEvent.builder(ObservationMarker.LISTENER_FAILED, clock).tag(Builder.TAG_OPERATION_ID, operationId)
+                        .tag(Builder.LIFECYCLE_SCOPE_NAME, name).tag(Builder.TAG_ACTION, action)
+                        .tag(Builder.TAG_SOURCE, sourceName(source)).cause(cause).build());
     }
 
     /**
-     * Moves the state with validation.
+     * Returns the no-op listener.
      *
-     * @param next target status to compare against the current status rules
-     * @return {@code true} when the atomic state changed; {@code false} for identical or disallowed transitions
-     * @throws ValidateException if {@code next} is {@code null}
+     * @return singleton no-operation listener
      */
-    private boolean transit(final State next) {
-        while (true) {
-            final State current = state.get();
-            if (current == next || !canTransit(current, next)) {
-                return false;
-            }
-            if (state.compareAndSet(current, next)) {
-                return true;
-            }
+    private static Listener<Object> noopListener() {
+        return NoopListener.INSTANCE;
+    }
+
+    /**
+     * Invokes the close listener and converts a runtime callback failure into a listener-failed event.
+     *
+     * @param eventSource source passed to the listener
+     */
+    private void notifyClose(final Object eventSource) {
+        try {
+            listener.close(eventSource);
+        } catch (final RuntimeException e) {
+            listenerFailed("close", e);
         }
+    }
+
+    /**
+     * Invokes the failure listener and converts a runtime callback failure into a listener-failed event.
+     *
+     * @param eventSource source passed to the listener
+     * @param cause       lifecycle failure passed to the listener
+     */
+    private void notifyFailure(final Object eventSource, final Throwable cause) {
+        try {
+            listener.failure(eventSource, cause);
+        } catch (final RuntimeException e) {
+            listenerFailed("failure", e);
+        }
+    }
+
+    /**
+     * Invokes the open listener and converts a runtime callback failure into a listener-failed event.
+     *
+     * @param eventSource source passed to the listener
+     */
+    private void notifyOpen(final Object eventSource) {
+        try {
+            listener.open(eventSource);
+        } catch (final RuntimeException e) {
+            listenerFailed("open", e);
+        }
+    }
+
+    /**
+     * Selects an event source.
+     *
+     * @param candidate callback source supplied by the transition, or {@code null}
+     * @return candidate when non-null; otherwise the configured lifecycle source
+     */
+    private Object select(final Object candidate) {
+        return candidate == null ? source : candidate;
+    }
+
+    /**
+     * Returns a safe source name.
+     *
+     * @param value source object to describe, or {@code null}
+     * @return fully qualified source class name, or {@code unknown} for a null source
+     */
+    private static String sourceName(final Object value) {
+        return value == null ? "unknown" : value.getClass().getName();
     }
 
     /**
@@ -605,69 +652,22 @@ public class LifecycleScope {
     }
 
     /**
-     * Invokes the open listener and converts a runtime callback failure into a listener-failed event.
+     * Moves the state with validation.
      *
-     * @param eventSource source passed to the listener
+     * @param next target status to compare against the current status rules
+     * @return {@code true} when the atomic state changed; {@code false} for identical or disallowed transitions
+     * @throws ValidateException if {@code next} is {@code null}
      */
-    private void notifyOpen(final Object eventSource) {
-        try {
-            listener.open(eventSource);
-        } catch (final RuntimeException e) {
-            listenerFailed("open", e);
+    private boolean transit(final State next) {
+        while (true) {
+            final State current = state.get();
+            if (current == next || !canTransit(current, next)) {
+                return false;
+            }
+            if (state.compareAndSet(current, next)) {
+                return true;
+            }
         }
-    }
-
-    /**
-     * Invokes the close listener and converts a runtime callback failure into a listener-failed event.
-     *
-     * @param eventSource source passed to the listener
-     */
-    private void notifyClose(final Object eventSource) {
-        try {
-            listener.close(eventSource);
-        } catch (final RuntimeException e) {
-            listenerFailed("close", e);
-        }
-    }
-
-    /**
-     * Invokes the failure listener and converts a runtime callback failure into a listener-failed event.
-     *
-     * @param eventSource source passed to the listener
-     * @param cause       lifecycle failure passed to the listener
-     */
-    private void notifyFailure(final Object eventSource, final Throwable cause) {
-        try {
-            listener.failure(eventSource, cause);
-        } catch (final RuntimeException e) {
-            listenerFailed("failure", e);
-        }
-    }
-
-    /**
-     * Emits a listener failure event.
-     *
-     * @param action listener callback name attached to the event
-     * @param cause  runtime failure thrown by the listener
-     */
-    private void listenerFailed(final String action, final RuntimeException cause) {
-        if (!observationEnabled) {
-            return;
-        }
-        observer.emit(
-                FabricEvent.builder(ObservationMarker.LISTENER_FAILED, clock).tag(Builder.TAG_OPERATION_ID, operationId)
-                        .tag(Builder.LIFECYCLE_SCOPE_NAME, name).tag(Builder.TAG_ACTION, action)
-                        .tag(Builder.TAG_SOURCE, sourceName(source)).cause(cause).build());
-    }
-
-    /**
-     * Selects an event source.
-     *
-     * @param candidate callback source supplied by the transition, or {@code null}
-     * @return candidate when non-null; otherwise the configured lifecycle source
-     */
-    private Object select(final Object candidate) {
-        return candidate == null ? source : candidate;
     }
 
     /**

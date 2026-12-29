@@ -88,6 +88,32 @@ public class ApiAssets extends Assets {
     }
 
     /**
+     * Returns registry key from API metadata.
+     * <p>
+     * The built-in format uses {@code method:version:verbCode}, for example {@code dp.license.get:1.0:1}.
+     * </p>
+     *
+     * @return registry key
+     */
+    public String key() {
+        return meta().getKey();
+    }
+
+    /**
+     * Stores registry key into API metadata.
+     * <p>
+     * The built-in default key format uses the numeric registry verb code rather than the HTTP token string.
+     * </p>
+     *
+     * @param key registry key
+     */
+    public void key(String key) {
+        Meta meta = meta();
+        meta.setKey(key);
+        meta(meta);
+    }
+
+    /**
      * Returns API-specific metadata parsed from the raw asset metadata JSON payload.
      *
      * @return API metadata
@@ -130,32 +156,6 @@ public class ApiAssets extends Assets {
         meta.setKey(defaultKey(effective));
         meta(meta);
         return this;
-    }
-
-    /**
-     * Returns registry key from API metadata.
-     * <p>
-     * The built-in format uses {@code method:version:verbCode}, for example {@code dp.license.get:1.0:1}.
-     * </p>
-     *
-     * @return registry key
-     */
-    public String key() {
-        return meta().getKey();
-    }
-
-    /**
-     * Stores registry key into API metadata.
-     * <p>
-     * The built-in default key format uses the numeric registry verb code rather than the HTTP token string.
-     * </p>
-     *
-     * @param key registry key
-     */
-    public void key(String key) {
-        Meta meta = meta();
-        meta.setKey(key);
-        meta(meta);
     }
 
     /**

@@ -153,6 +153,51 @@ public class OsChinaManifest implements VendorManifest<OsChinaOptions> {
     }
 
     /**
+     * Returns non-sensitive OSChina presentation metadata.
+     *
+     * @return immutable OSChina management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("OSChina", "OSChina account authorization", "oschina");
+    }
+
+    /**
+     * Resolves the exact default OSChina manifest.
+     *
+     * @param variant requested OSChina variant
+     * @return immutable default manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (!DEFAULT.equals(variant)) {
+            throw new ValidateException("OSChina Vendor variant is not supported");
+        }
+        return VARIANT;
+    }
+
+    /**
+     * Returns the sole supported OSChina variant.
+     *
+     * @return immutable single-element manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable OSChina routing identifier.
+     *
+     * @return OSChina platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Creates one immutable OSChina wire deviation.
      *
      * @param operation    exact affected operation
@@ -174,51 +219,6 @@ public class OsChinaManifest implements VendorManifest<OsChinaOptions> {
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
                 method, enveloped);
-    }
-
-    /**
-     * Returns the stable OSChina routing identifier.
-     *
-     * @return OSChina platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive OSChina presentation metadata.
-     *
-     * @return immutable OSChina management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("OSChina", "OSChina account authorization", "oschina");
-    }
-
-    /**
-     * Returns the sole supported OSChina variant.
-     *
-     * @return immutable single-element manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Resolves the exact default OSChina manifest.
-     *
-     * @param variant requested OSChina variant
-     * @return immutable default manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (!DEFAULT.equals(variant)) {
-            throw new ValidateException("OSChina Vendor variant is not supported");
-        }
-        return VARIANT;
     }
 
 }

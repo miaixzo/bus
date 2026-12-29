@@ -76,6 +76,88 @@ public class SocketBody implements MessageBody, ProgressBody {
     }
 
     /**
+     * Returns the socket body media type.
+     *
+     * @return media type
+     */
+    @Override
+    public MediaType media() {
+        return media;
+    }
+
+    /**
+     * Returns the current payload, wrapped with progress tracking when enabled.
+     *
+     * @return current payload
+     */
+    @Override
+    public Payload payload() {
+        return progress == null ? payload : progress.payload();
+    }
+
+    /**
+     * Advances progress notification by a byte step.
+     *
+     * @param bytes step bytes
+     * @return this body
+     */
+    @Override
+    public SocketBody stepBytes(final long bytes) {
+        if (progress == null) {
+            ProgressBody.super.stepBytes(bytes);
+        } else {
+            progress.stepBytes(bytes);
+        }
+        return this;
+    }
+
+    /**
+     * Advances progress notification by a total-size rate.
+     *
+     * @param rate progress rate
+     * @return this body
+     */
+    @Override
+    public SocketBody stepRate(final double rate) {
+        if (progress == null) {
+            ProgressBody.super.stepRate(rate);
+        } else {
+            progress.stepRate(rate);
+        }
+        return this;
+    }
+
+    /**
+     * Returns the declared payload length.
+     *
+     * @return total bytes, or -1 when unknown
+     */
+    @Override
+    public long total() {
+        return payload.length();
+    }
+
+    /**
+     * Returns transferred byte count reported by the progress tracker.
+     *
+     * @return transferred bytes
+     */
+    @Override
+    public long transferred() {
+        return progress == null ? Normal.LONG_ZERO : progress.transferred();
+    }
+
+    /**
+     * Creates a binary body.
+     *
+     * @param bytes binary message bytes copied into a repeatable payload
+     * @return socket body
+     */
+    public static SocketBody bytes(final byte[] bytes) {
+        return of(Payload.of(bytes), MediaType.APPLICATION_OCTET_STREAM_TYPE);
+    }
+
+    /**
      * Creates a binary body.
      *
      * @param payload binary socket message content source
@@ -97,13 +179,13 @@ public class SocketBody implements MessageBody, ProgressBody {
     }
 
     /**
-     * Creates a binary body.
+     * Returns a progress-aware copy of this socket body.
      *
-     * @param bytes binary message bytes copied into a repeatable payload
-     * @return socket body
+     * @param listener callback receiving transferred and total byte counts
+     * @return progress-aware socket body
      */
-    public static SocketBody bytes(final byte[] bytes) {
-        return of(Payload.of(bytes), MediaType.APPLICATION_OCTET_STREAM_TYPE);
+    public SocketBody progress(final BiConsumerX<Long, Long> listener) {
+        return new SocketBody(payload, media, ProgressBody.Tracker.of(payload, listener));
     }
 
     /**
@@ -148,88 +230,6 @@ public class SocketBody implements MessageBody, ProgressBody {
      */
     private static MediaType textMedia(final Charset charset) {
         return MediaType.TEXT_PLAIN_TYPE.withCharset(charset);
-    }
-
-    /**
-     * Returns a progress-aware copy of this socket body.
-     *
-     * @param listener callback receiving transferred and total byte counts
-     * @return progress-aware socket body
-     */
-    public SocketBody progress(final BiConsumerX<Long, Long> listener) {
-        return new SocketBody(payload, media, ProgressBody.Tracker.of(payload, listener));
-    }
-
-    /**
-     * Returns the current payload, wrapped with progress tracking when enabled.
-     *
-     * @return current payload
-     */
-    @Override
-    public Payload payload() {
-        return progress == null ? payload : progress.payload();
-    }
-
-    /**
-     * Returns the socket body media type.
-     *
-     * @return media type
-     */
-    @Override
-    public MediaType media() {
-        return media;
-    }
-
-    /**
-     * Returns transferred byte count reported by the progress tracker.
-     *
-     * @return transferred bytes
-     */
-    @Override
-    public long transferred() {
-        return progress == null ? Normal.LONG_ZERO : progress.transferred();
-    }
-
-    /**
-     * Returns the declared payload length.
-     *
-     * @return total bytes, or -1 when unknown
-     */
-    @Override
-    public long total() {
-        return payload.length();
-    }
-
-    /**
-     * Advances progress notification by a byte step.
-     *
-     * @param bytes step bytes
-     * @return this body
-     */
-    @Override
-    public SocketBody stepBytes(final long bytes) {
-        if (progress == null) {
-            ProgressBody.super.stepBytes(bytes);
-        } else {
-            progress.stepBytes(bytes);
-        }
-        return this;
-    }
-
-    /**
-     * Advances progress notification by a total-size rate.
-     *
-     * @param rate progress rate
-     * @return this body
-     */
-    @Override
-    public SocketBody stepRate(final double rate) {
-        if (progress == null) {
-            ProgressBody.super.stepRate(rate);
-        } else {
-            progress.stepRate(rate);
-        }
-        return this;
     }
 
 }

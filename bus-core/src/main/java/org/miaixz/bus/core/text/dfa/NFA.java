@@ -72,6 +72,63 @@ public class NFA {
     }
 
     /**
+     * Finds all occurrences of the keywords in the given text. This method performs a dense match, finding all possible
+     * matches.
+     *
+     * @param text The text to search within.
+     * @return A list of {@link FoundWord} objects representing the found keywords.
+     */
+    public List<FoundWord> find(final String text) {
+        return this.find(text, true);
+    }
+
+    /**
+     * Finds all occurrences of the keywords in the given text.
+     *
+     * @param text           The text to search within.
+     * @param isDensityMatch If true, performs a dense match (finding all overlapping matches). If false, performs a
+     *                       sparse match (resets search after a match is found).
+     * @return A list of {@link FoundWord} objects representing the found keywords.
+     */
+    public List<FoundWord> find(final String text, final boolean isDensityMatch) {
+        // Double-checked locking to prevent unnecessary builds.
+        if (needBuildAc) {
+            synchronized (buildAcLock) {
+                if (needBuildAc) {
+                    this.buildAc();
+                }
+            }
+        }
+        final List<FoundWord> ans = new ArrayList<>();
+        Node p = root, k;
+        for (int i = 0, len = text.length(); i < len; i++) {
+            final int ind = text.charAt(i);
+            // State transition (following failure links, which distinguishes this from a DFA).
+            while (p != null && p.next.get(ind) == null) {
+                p = p.fail;
+            }
+            if (p == null) {
+                p = root;
+            } else {
+                p = p.next.get(ind);
+            }
+            // Extract results (following failure links to find all matching patterns ending at this position).
+            k = p;
+            while (k != null) {
+                if (k.flag) {
+                    ans.add(new FoundWord(k.text, k.text, i - k.text.length() + 1, i));
+                    if (!isDensityMatch) {
+                        p = root;
+                        break;
+                    }
+                }
+                k = k.fail;
+            }
+        }
+        return ans;
+    }
+
+    /**
      * Inserts a new word into the dictionary (Trie).
      *
      * @param word The word to add.
@@ -130,63 +187,6 @@ public class NFA {
             }
         }
         needBuildAc = false;
-    }
-
-    /**
-     * Finds all occurrences of the keywords in the given text. This method performs a dense match, finding all possible
-     * matches.
-     *
-     * @param text The text to search within.
-     * @return A list of {@link FoundWord} objects representing the found keywords.
-     */
-    public List<FoundWord> find(final String text) {
-        return this.find(text, true);
-    }
-
-    /**
-     * Finds all occurrences of the keywords in the given text.
-     *
-     * @param text           The text to search within.
-     * @param isDensityMatch If true, performs a dense match (finding all overlapping matches). If false, performs a
-     *                       sparse match (resets search after a match is found).
-     * @return A list of {@link FoundWord} objects representing the found keywords.
-     */
-    public List<FoundWord> find(final String text, final boolean isDensityMatch) {
-        // Double-checked locking to prevent unnecessary builds.
-        if (needBuildAc) {
-            synchronized (buildAcLock) {
-                if (needBuildAc) {
-                    this.buildAc();
-                }
-            }
-        }
-        final List<FoundWord> ans = new ArrayList<>();
-        Node p = root, k;
-        for (int i = 0, len = text.length(); i < len; i++) {
-            final int ind = text.charAt(i);
-            // State transition (following failure links, which distinguishes this from a DFA).
-            while (p != null && p.next.get(ind) == null) {
-                p = p.fail;
-            }
-            if (p == null) {
-                p = root;
-            } else {
-                p = p.next.get(ind);
-            }
-            // Extract results (following failure links to find all matching patterns ending at this position).
-            k = p;
-            while (k != null) {
-                if (k.flag) {
-                    ans.add(new FoundWord(k.text, k.text, i - k.text.length() + 1, i));
-                    if (!isDensityMatch) {
-                        p = root;
-                        break;
-                    }
-                }
-                k = k.fail;
-            }
-        }
-        return ans;
     }
 
     /**

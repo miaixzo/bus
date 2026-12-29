@@ -60,6 +60,18 @@ public class Hsqldb extends AbstractDialect {
     }
 
     /**
+     * Builds paginated SQL using standard {@code LIMIT/OFFSET} syntax.
+     *
+     * @param originalSql the original SQL statement
+     * @param pageable    the requested pagination information
+     * @return the paginated SQL statement
+     */
+    @Override
+    public String buildPaginationSql(String originalSql, Pageable pageable) {
+        return buildPaginatedSql(originalSql, pageable);
+    }
+
+    /**
      * Returns the UPSERT family used by HSQLDB in this framework.
      *
      * @return {@link Behavior#MERGE_USING_VALUES}
@@ -67,6 +79,42 @@ public class Hsqldb extends AbstractDialect {
     @Override
     public Behavior getUpsertType() {
         return Behavior.MERGE_USING_VALUES;
+    }
+
+    /**
+     * Recognizes HSQLDB's duplicate schema-object error for index creation.
+     *
+     * @param failure index DDL failure
+     * @return whether the name may have been concurrently occupied
+     */
+    @Override
+    public boolean isDuplicateIndexName(SQLException failure) {
+        return "42504".equals(failure.getSQLState()) && failure.getErrorCode() == -5504
+                || super.isDuplicateIndexName(failure);
+    }
+
+    /**
+     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
+     *
+     * @param column the mapper column metadata
+     * @return the SQL type descriptor for the column
+     */
+    @Override
+    public SqlTypeDescriptor resolveType(ColumnMeta column) {
+        return commonType(column, "INTEGER", "TIMESTAMP", "TIMESTAMP WITH TIME ZONE", "BLOB", "CLOB", "DECIMAL");
+    }
+
+    /**
+     * Restores a named check constraint from a single catalogue definition in this dialect.
+     *
+     * @param table      physical table receiving the check
+     * @param name       actual constraint name
+     * @param definition complete CHECK clause from the database catalogue
+     * @return native DDL for the named constraint
+     */
+    @Override
+    public String restoreCheck(TableMeta table, String name, String definition) {
+        return standardRestoreCheck(table, name, definition);
     }
 
     /**
@@ -93,52 +141,6 @@ public class Hsqldb extends AbstractDialect {
     }
 
     /**
-     * Recognizes HSQLDB's duplicate schema-object error for index creation.
-     *
-     * @param failure index DDL failure
-     * @return whether the name may have been concurrently occupied
-     */
-    @Override
-    public boolean isDuplicateIndexName(SQLException failure) {
-        return "42504".equals(failure.getSQLState()) && failure.getErrorCode() == -5504
-                || super.isDuplicateIndexName(failure);
-    }
-
-    /**
-     * Reports the native column default removal supported by this dialect.
-     *
-     * @return true when an ALTER COLUMN DROP DEFAULT statement can be generated
-     */
-    @Override
-    protected boolean supportsStandardColumnDefault() {
-        return true;
-    }
-
-    /**
-     * Restores a named check constraint from a single catalogue definition in this dialect.
-     *
-     * @param table      physical table receiving the check
-     * @param name       actual constraint name
-     * @param definition complete CHECK clause from the database catalogue
-     * @return native DDL for the named constraint
-     */
-    @Override
-    public String restoreCheck(TableMeta table, String name, String definition) {
-        return standardRestoreCheck(table, name, definition);
-    }
-
-    /**
-     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
-     *
-     * @param column the mapper column metadata
-     * @return the SQL type descriptor for the column
-     */
-    @Override
-    public SqlTypeDescriptor resolveType(ColumnMeta column) {
-        return commonType(column, "INTEGER", "TIMESTAMP", "TIMESTAMP WITH TIME ZONE", "BLOB", "CLOB", "DECIMAL");
-    }
-
-    /**
      * Builds the dialect-specific DDL used to replace or modify a column definition.
      *
      * @param table  the mapper table metadata
@@ -151,15 +153,13 @@ public class Hsqldb extends AbstractDialect {
     }
 
     /**
-     * Builds paginated SQL using standard {@code LIMIT/OFFSET} syntax.
+     * Reports the native column default removal supported by this dialect.
      *
-     * @param originalSql the original SQL statement
-     * @param pageable    the requested pagination information
-     * @return the paginated SQL statement
+     * @return true when an ALTER COLUMN DROP DEFAULT statement can be generated
      */
     @Override
-    public String buildPaginationSql(String originalSql, Pageable pageable) {
-        return buildPaginatedSql(originalSql, pageable);
+    protected boolean supportsStandardColumnDefault() {
+        return true;
     }
 
 }

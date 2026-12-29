@@ -44,16 +44,6 @@ public class BasicMPPSSCP extends AbstractImageService {
     }
 
     /**
-     * Executes the may no longer be updated operation.
-     *
-     * @throws ImageServiceException if the operation cannot be completed.
-     */
-    public static void mayNoLongerBeUpdated() throws ImageServiceException {
-        throw new ImageServiceException(Status.ProcessingFailure,
-                "Performed Procedure Step Object may no longer be updated").setErrorID(0xA710);
-    }
-
-    /**
      * Executes the on dimse rq operation.
      *
      * @param as      the as.
@@ -81,19 +71,13 @@ public class BasicMPPSSCP extends AbstractImageService {
     }
 
     /**
-     * Executes the on n create rq operation.
+     * Executes the may no longer be updated operation.
      *
-     * @param as      the as.
-     * @param pc      the pc.
-     * @param rq      the rq.
-     * @param rqAttrs the rq attrs.
-     * @throws IOException if the operation cannot be completed.
+     * @throws ImageServiceException if the operation cannot be completed.
      */
-    protected void onNCreateRQ(Association as, PresentationContext pc, Attributes rq, Attributes rqAttrs)
-            throws IOException {
-        Attributes rsp = Commands.mkNCreateRSP(rq, Status.Success);
-        Attributes rspAttrs = create(as, rq, rqAttrs, rsp);
-        as.tryWriteDimseRSP(pc, rsp, rspAttrs);
+    public static void mayNoLongerBeUpdated() throws ImageServiceException {
+        throw new ImageServiceException(Status.ProcessingFailure,
+                "Performed Procedure Step Object may no longer be updated").setErrorID(0xA710);
     }
 
     /**
@@ -109,6 +93,22 @@ public class BasicMPPSSCP extends AbstractImageService {
     protected Attributes create(Association as, Attributes rq, Attributes rqAttrs, Attributes rsp)
             throws ImageServiceException {
         return null;
+    }
+
+    /**
+     * Executes the on n create rq operation.
+     *
+     * @param as      the as.
+     * @param pc      the pc.
+     * @param rq      the rq.
+     * @param rqAttrs the rq attrs.
+     * @throws IOException if the operation cannot be completed.
+     */
+    protected void onNCreateRQ(Association as, PresentationContext pc, Attributes rq, Attributes rqAttrs)
+            throws IOException {
+        Attributes rsp = Commands.mkNCreateRSP(rq, Status.Success);
+        Attributes rspAttrs = create(as, rq, rqAttrs, rsp);
+        as.tryWriteDimseRSP(pc, rsp, rspAttrs);
     }
 
     /**

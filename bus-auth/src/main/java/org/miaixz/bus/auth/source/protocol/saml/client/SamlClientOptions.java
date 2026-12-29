@@ -150,25 +150,43 @@ public record SamlClientOptions(String entityId, String identityProviderEntityId
     }
 
     /**
-     * Validates a remote SAML endpoint against the SAML Source transport policy.
+     * Returns this already immutable SAML client configuration snapshot.
      *
-     * @param endpoint endpoint to validate
-     * @param method   exact HTTP method required by its Binding
-     * @param label    safe endpoint label
-     * @throws IllegalArgumentException if the endpoint is {@code null}
-     * @throws ValidateException        if transport, method, URL fragment, or authentication declaration is invalid
+     * @return this immutable options value
      */
-    private static void requireEndpoint(final Endpoint endpoint, final Http.Method method, final String label) {
-        Assert.notNull(endpoint, label + " must not be null");
-        if (endpoint.transport() != Endpoint.Transport.HTTPS || endpoint.method().isEmpty()
-                || endpoint.method().getOrNull() != method || endpoint.url().toUri().getRawQuery() != null
-                || endpoint.url().toUri().getRawFragment() != null) {
-            throw new ValidateException(
-                    label + " must be a query-free, fragment-free HTTPS " + method.name() + " endpoint");
-        }
-        if (!endpoint.authentication().contains(Endpoint.Authentication.NONE)) {
-            throw new ValidateException(label + " must declare unauthenticated browser access");
-        }
+    @Override
+    public SamlClientOptions snapshot() {
+        return this;
+    }
+
+    /**
+     * Returns a diagnostic summary without endpoint query values or cryptographic key identifiers.
+     *
+     * @return redacted SAML Source options summary
+     */
+    @Override
+    public String toString() {
+        return "SamlClientOptions[entityId=" + entityId + ", identityProviderEntityId=" + identityProviderEntityId
+                + ", identityProviderMetadataEndpoint=[CONFIGURED]" + ", singleSignOnServiceEndpoint=[CONFIGURED]"
+                + ", singleLogoutServiceEndpoint=" + present(singleLogoutServiceEndpoint)
+                + ", assertionConsumerServiceUrl=" + assertionConsumerServiceUrl
+                + ", serviceProviderSingleLogoutServiceUrl="
+                + (serviceProviderSingleLogoutServiceUrl.isPresent() ? Builder.CONFIGURED_VALUE : Builder.ABSENT_VALUE)
+                + ", requestBinding=" + requestBinding.value() + ", signingKeyId=[REDACTED], signatureAlgorithm="
+                + signatureAlgorithm + ", signAuthnRequests=" + signAuthnRequests + ", signLogoutRequests="
+                + signLogoutRequests + ", wantAssertionsSigned=" + wantAssertionsSigned + ", wantResponsesSigned="
+                + wantResponsesSigned + ", clockSkew=" + clockSkew + ", maximumAssertionAge=" + maximumAssertionAge
+                + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<SamlClientOptions> type() {
+        return SamlClientOptions.class;
     }
 
     /**
@@ -192,29 +210,6 @@ public record SamlClientOptions(String entityId, String identityProviderEntityId
             return value;
         } catch (URISyntaxException exception) {
             throw new ValidateException(label + " is not a valid URI", exception);
-        }
-    }
-
-    /**
-     * Validates an XML Signature algorithm identifier as an absolute URI.
-     * <p>
-     * Unlike deployment endpoints and SAML entity identifiers, registered XML Signature algorithm identifiers may
-     * legitimately use a fragment, such as the standard RSA-SHA256 URI ending in {@code #rsa-sha256}.
-     * </p>
-     *
-     * @param value XML Signature algorithm identifier
-     * @return unchanged absolute algorithm URI
-     * @throws ValidateException if the value is not a syntactically valid absolute URI
-     */
-    private static String signatureUri(final String value) {
-        Assert.notBlank(value, "SAML signature algorithm must not be blank");
-        try {
-            if (!new URI(value).isAbsolute()) {
-                throw new ValidateException("SAML signature algorithm must be an absolute URI");
-            }
-            return value;
-        } catch (URISyntaxException exception) {
-            throw new ValidateException("SAML signature algorithm is not a valid URI", exception);
         }
     }
 
@@ -254,43 +249,48 @@ public record SamlClientOptions(String entityId, String identityProviderEntityId
     }
 
     /**
-     * Returns this immutable configuration implementation type.
+     * Validates a remote SAML endpoint against the SAML Source transport policy.
      *
-     * @return exact Options implementation class
+     * @param endpoint endpoint to validate
+     * @param method   exact HTTP method required by its Binding
+     * @param label    safe endpoint label
+     * @throws IllegalArgumentException if the endpoint is {@code null}
+     * @throws ValidateException        if transport, method, URL fragment, or authentication declaration is invalid
      */
-    @Override
-    public Class<SamlClientOptions> type() {
-        return SamlClientOptions.class;
+    private static void requireEndpoint(final Endpoint endpoint, final Http.Method method, final String label) {
+        Assert.notNull(endpoint, label + " must not be null");
+        if (endpoint.transport() != Endpoint.Transport.HTTPS || endpoint.method().isEmpty()
+                || endpoint.method().getOrNull() != method || endpoint.url().toUri().getRawQuery() != null
+                || endpoint.url().toUri().getRawFragment() != null) {
+            throw new ValidateException(
+                    label + " must be a query-free, fragment-free HTTPS " + method.name() + " endpoint");
+        }
+        if (!endpoint.authentication().contains(Endpoint.Authentication.NONE)) {
+            throw new ValidateException(label + " must declare unauthenticated browser access");
+        }
     }
 
     /**
-     * Returns this already immutable SAML client configuration snapshot.
+     * Validates an XML Signature algorithm identifier as an absolute URI.
+     * <p>
+     * Unlike deployment endpoints and SAML entity identifiers, registered XML Signature algorithm identifiers may
+     * legitimately use a fragment, such as the standard RSA-SHA256 URI ending in {@code #rsa-sha256}.
+     * </p>
      *
-     * @return this immutable options value
+     * @param value XML Signature algorithm identifier
+     * @return unchanged absolute algorithm URI
+     * @throws ValidateException if the value is not a syntactically valid absolute URI
      */
-    @Override
-    public SamlClientOptions snapshot() {
-        return this;
-    }
-
-    /**
-     * Returns a diagnostic summary without endpoint query values or cryptographic key identifiers.
-     *
-     * @return redacted SAML Source options summary
-     */
-    @Override
-    public String toString() {
-        return "SamlClientOptions[entityId=" + entityId + ", identityProviderEntityId=" + identityProviderEntityId
-                + ", identityProviderMetadataEndpoint=[CONFIGURED]" + ", singleSignOnServiceEndpoint=[CONFIGURED]"
-                + ", singleLogoutServiceEndpoint=" + present(singleLogoutServiceEndpoint)
-                + ", assertionConsumerServiceUrl=" + assertionConsumerServiceUrl
-                + ", serviceProviderSingleLogoutServiceUrl="
-                + (serviceProviderSingleLogoutServiceUrl.isPresent() ? Builder.CONFIGURED_VALUE : Builder.ABSENT_VALUE)
-                + ", requestBinding=" + requestBinding.value() + ", signingKeyId=[REDACTED], signatureAlgorithm="
-                + signatureAlgorithm + ", signAuthnRequests=" + signAuthnRequests + ", signLogoutRequests="
-                + signLogoutRequests + ", wantAssertionsSigned=" + wantAssertionsSigned + ", wantResponsesSigned="
-                + wantResponsesSigned + ", clockSkew=" + clockSkew + ", maximumAssertionAge=" + maximumAssertionAge
-                + Symbol.BRACKET_RIGHT;
+    private static String signatureUri(final String value) {
+        Assert.notBlank(value, "SAML signature algorithm must not be blank");
+        try {
+            if (!new URI(value).isAbsolute()) {
+                throw new ValidateException("SAML signature algorithm must be an absolute URI");
+            }
+            return value;
+        } catch (URISyntaxException exception) {
+            throw new ValidateException("SAML signature algorithm is not a valid URI", exception);
+        }
     }
 
 }

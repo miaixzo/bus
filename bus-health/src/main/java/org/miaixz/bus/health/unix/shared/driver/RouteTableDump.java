@@ -116,6 +116,23 @@ public final class RouteTableDump {
     }
 
     /**
+     * Clears an embedded interface scope from scoped IPv6 addresses.
+     *
+     * @param address The address bytes.
+     */
+    private static void clearEmbeddedScope(byte[] address) {
+        if (address.length != Normal._16) {
+            return;
+        }
+        boolean linkLocalUnicast = (address[Normal._0] & 0xFF) == 0xFE && (address[Normal._1] & 0xC0) == 0x80;
+        boolean scopedMulticast = (address[Normal._0] & 0xFF) == 0xFF && (address[Normal._1] & 0x0F) <= Normal._2;
+        if (linkLocalUnicast || scopedMulticast) {
+            address[Normal._2] = Normal._0;
+            address[Normal._3] = Normal._0;
+        }
+    }
+
+    /**
      * Parses one routing message.
      *
      * @param bb          The byte buffer.
@@ -180,45 +197,6 @@ public final class RouteTableDump {
     }
 
     /**
-     * Reads an IP address from a sockaddr.
-     *
-     * @param buffer   The raw buffer.
-     * @param sa       The sockaddr offset.
-     * @param saLen    The sockaddr length.
-     * @param saFamily The address family.
-     * @param layout   The platform layout.
-     * @return The address bytes, or an empty array.
-     */
-    private static byte[] readAddress(byte[] buffer, int sa, int saLen, int saFamily, Layout layout) {
-        if (saFamily == Normal._2 && saLen >= Normal._8) {
-            return Arrays.copyOfRange(buffer, sa + Normal._4, sa + Normal._8);
-        }
-        if (saFamily == layout.afInet6 && saLen >= Normal._24) {
-            byte[] address = Arrays.copyOfRange(buffer, sa + Normal._8, sa + Normal._24);
-            clearEmbeddedScope(address);
-            return address;
-        }
-        return Normal.EMPTY_BYTE_ARRAY;
-    }
-
-    /**
-     * Clears an embedded interface scope from scoped IPv6 addresses.
-     *
-     * @param address The address bytes.
-     */
-    private static void clearEmbeddedScope(byte[] address) {
-        if (address.length != Normal._16) {
-            return;
-        }
-        boolean linkLocalUnicast = (address[Normal._0] & 0xFF) == 0xFE && (address[Normal._1] & 0xC0) == 0x80;
-        boolean scopedMulticast = (address[Normal._0] & 0xFF) == 0xFF && (address[Normal._1] & 0x0F) <= Normal._2;
-        if (linkLocalUnicast || scopedMulticast) {
-            address[Normal._2] = Normal._0;
-            address[Normal._3] = Normal._0;
-        }
-    }
-
-    /**
      * Derives a prefix length from a truncated netmask sockaddr.
      *
      * @param buffer       The raw buffer.
@@ -238,6 +216,28 @@ public final class RouteTableDump {
             mask[i] = buffer[maskStart + addrOffset + i];
         }
         return Parsing.netmaskToPrefixLength(mask);
+    }
+
+    /**
+     * Reads an IP address from a sockaddr.
+     *
+     * @param buffer   The raw buffer.
+     * @param sa       The sockaddr offset.
+     * @param saLen    The sockaddr length.
+     * @param saFamily The address family.
+     * @param layout   The platform layout.
+     * @return The address bytes, or an empty array.
+     */
+    private static byte[] readAddress(byte[] buffer, int sa, int saLen, int saFamily, Layout layout) {
+        if (saFamily == Normal._2 && saLen >= Normal._8) {
+            return Arrays.copyOfRange(buffer, sa + Normal._4, sa + Normal._8);
+        }
+        if (saFamily == layout.afInet6 && saLen >= Normal._24) {
+            byte[] address = Arrays.copyOfRange(buffer, sa + Normal._8, sa + Normal._24);
+            clearEmbeddedScope(address);
+            return address;
+        }
+        return Normal.EMPTY_BYTE_ARRAY;
     }
 
     /**

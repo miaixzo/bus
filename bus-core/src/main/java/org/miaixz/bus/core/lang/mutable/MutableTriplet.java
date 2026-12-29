@@ -48,21 +48,6 @@ public class MutableTriplet<L, M, R> extends Triplet<L, M, R> implements Mutable
     }
 
     /**
-     * Creates a new {@code MutableTriplet}.
-     *
-     * @param <L>    The type of the left value.
-     * @param <M>    The type of the middle value.
-     * @param <R>    The type of the right value.
-     * @param left   The initial left value.
-     * @param middle The initial middle value.
-     * @param right  The initial right value.
-     * @return A new {@code MutableTriplet} instance.
-     */
-    public static <L, M, R> MutableTriplet<L, M, R> of(final L left, final M middle, final R right) {
-        return new MutableTriplet<>(left, middle, right);
-    }
-
-    /**
      * Gets the value.
      *
      * @return the value
@@ -82,6 +67,21 @@ public class MutableTriplet<L, M, R> extends Triplet<L, M, R> implements Mutable
         this.left = value.left;
         this.middle = value.middle;
         this.right = value.right;
+    }
+
+    /**
+     * Creates a new {@code MutableTriplet}.
+     *
+     * @param <L>    The type of the left value.
+     * @param <M>    The type of the middle value.
+     * @param <R>    The type of the right value.
+     * @param left   The initial left value.
+     * @param middle The initial middle value.
+     * @param right  The initial right value.
+     * @return A new {@code MutableTriplet} instance.
+     */
+    public static <L, M, R> MutableTriplet<L, M, R> of(final L left, final M middle, final R right) {
+        return new MutableTriplet<>(left, middle, right);
     }
 
     /**

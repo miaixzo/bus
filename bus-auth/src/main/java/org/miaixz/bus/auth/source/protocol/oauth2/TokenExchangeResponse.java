@@ -82,16 +82,15 @@ public record TokenExchangeResponse(String accessToken, String issuedTokenType, 
     }
 
     /**
-     * Identifies response members represented by explicit components.
+     * Returns a redacted token exchange summary.
      *
-     * @param name exact response member name
-     * @return {@code true} for an RFC 8693 or inherited OAuth token component
+     * @return non-sensitive response summary
      */
-    private static boolean standard(final String name) {
-        return switch (name) {
-            case OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.ISSUED_TOKEN_TYPE, OAuth2.Parameters.TOKEN_TYPE, OAuth2.Parameters.EXPIRES_IN, OAuth2.Parameters.SCOPE, OAuth2.Parameters.REFRESH_TOKEN -> true;
-            default -> false;
-        };
+    @Override
+    public String toString() {
+        return "TokenExchangeResponse[accessToken=[REDACTED],issuedTokenType=" + issuedTokenType + ",tokenType="
+                + tokenType + ",expiresIn=" + expiresIn + ",scope=" + scope
+                + ",refreshToken=[REDACTED],extensions=[REDACTED]]";
     }
 
     /**
@@ -126,15 +125,16 @@ public record TokenExchangeResponse(String accessToken, String issuedTokenType, 
     }
 
     /**
-     * Returns a redacted token exchange summary.
+     * Identifies response members represented by explicit components.
      *
-     * @return non-sensitive response summary
+     * @param name exact response member name
+     * @return {@code true} for an RFC 8693 or inherited OAuth token component
      */
-    @Override
-    public String toString() {
-        return "TokenExchangeResponse[accessToken=[REDACTED],issuedTokenType=" + issuedTokenType + ",tokenType="
-                + tokenType + ",expiresIn=" + expiresIn + ",scope=" + scope
-                + ",refreshToken=[REDACTED],extensions=[REDACTED]]";
+    private static boolean standard(final String name) {
+        return switch (name) {
+            case OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.ISSUED_TOKEN_TYPE, OAuth2.Parameters.TOKEN_TYPE, OAuth2.Parameters.EXPIRES_IN, OAuth2.Parameters.SCOPE, OAuth2.Parameters.REFRESH_TOKEN -> true;
+            default -> false;
+        };
     }
 
 }

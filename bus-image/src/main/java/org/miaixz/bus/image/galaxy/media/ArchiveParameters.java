@@ -143,64 +143,6 @@ public class ArchiveParameters {
     }
 
     /**
-     * Parses the override tags.
-     *
-     * @param overrideDicomTagsList the override dicom tags list.
-     * @return the operation result.
-     */
-    private static int[] parseOverrideTags(String overrideDicomTagsList) {
-        String[] tagStrings = overrideDicomTagsList == null ? Normal.EMPTY_STRING_ARRAY
-                : Arrays.stream(overrideDicomTagsList.split(TAG_DELIMITER)).map(String::trim)
-                        .filter(ArchiveParameters::hasText).toArray(String[]::new);
-        if (tagStrings.length == 0) {
-            return null;
-        }
-        return Arrays.stream(tagStrings).mapToInt(ArchiveParameters::parseTagId).filter(tagId -> tagId != -1).toArray();
-    }
-
-    /**
-     * Parses the tag id.
-     *
-     * @param tagString the tag string.
-     * @return the operation result.
-     */
-    private static int parseTagId(String tagString) {
-        try {
-            return Integer.decode(tagString);
-        } catch (NumberFormatException exception) {
-            return -1;
-        }
-    }
-
-    /**
-     * Determines whether text.
-     *
-     * @param value the value.
-     * @return true if the condition is met; otherwise false.
-     */
-    private static boolean hasText(String value) {
-        return value != null && !value.trim().isEmpty();
-    }
-
-    /**
-     * Gets the http tags.
-     *
-     * @return the http tags.
-     */
-    public List<HttpTag> getHttpTags() {
-        return Collections.unmodifiableList(httpTags);
-    }
-
-    /**
-     * Gets the http taglist.
-     *
-     * @return the http taglist.
-     */
-    public List<HttpTag> getHttpTaglist() {
-        return getHttpTags();
-    }
-
-    /**
      * Adds the http tag.
      *
      * @param key   the key.
@@ -210,6 +152,30 @@ public class ArchiveParameters {
         if (key != null && value != null) {
             httpTags.add(new HttpTag(key, value));
         }
+    }
+
+    /**
+     * Compares this instance with another object for equality.
+     *
+     * @param object the object.
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public boolean equals(Object object) {
+        return this == object || (object instanceof ArchiveParameters other && Objects.equals(baseURL, other.baseURL)
+                && Objects.equals(archiveID, other.archiveID)
+                && Objects.equals(additionalParameters, other.additionalParameters)
+                && Arrays.equals(overrideDicomTagIDList, other.overrideDicomTagIDList)
+                && Objects.equals(webLogin, other.webLogin) && Objects.equals(httpTags, other.httpTags));
+    }
+
+    /**
+     * Gets the additional parameters.
+     *
+     * @return the additional parameters.
+     */
+    public String getAdditionalParameters() {
+        return additionalParameters;
     }
 
     /**
@@ -231,21 +197,21 @@ public class ArchiveParameters {
     }
 
     /**
-     * Gets the web login.
+     * Gets the http taglist.
      *
-     * @return the web login.
+     * @return the http taglist.
      */
-    public String getWebLogin() {
-        return webLogin;
+    public List<HttpTag> getHttpTaglist() {
+        return getHttpTags();
     }
 
     /**
-     * Gets the additional parameters.
+     * Gets the http tags.
      *
-     * @return the additional parameters.
+     * @return the http tags.
      */
-    public String getAdditionalParameters() {
-        return additionalParameters;
+    public List<HttpTag> getHttpTags() {
+        return Collections.unmodifiableList(httpTags);
     }
 
     /**
@@ -269,18 +235,12 @@ public class ArchiveParameters {
     }
 
     /**
-     * Compares this instance with another object for equality.
+     * Gets the web login.
      *
-     * @param object the object.
-     * @return true if the condition is met; otherwise false.
+     * @return the web login.
      */
-    @Override
-    public boolean equals(Object object) {
-        return this == object || (object instanceof ArchiveParameters other && Objects.equals(baseURL, other.baseURL)
-                && Objects.equals(archiveID, other.archiveID)
-                && Objects.equals(additionalParameters, other.additionalParameters)
-                && Arrays.equals(overrideDicomTagIDList, other.overrideDicomTagIDList)
-                && Objects.equals(webLogin, other.webLogin) && Objects.equals(httpTags, other.httpTags));
+    public String getWebLogin() {
+        return webLogin;
     }
 
     /**
@@ -310,6 +270,46 @@ public class ArchiveParameters {
                 + Symbol.C_SINGLE_QUOTE + ", webLogin='" + webLogin + Symbol.C_SINGLE_QUOTE + ", additionalParameters='"
                 + additionalParameters + Symbol.C_SINGLE_QUOTE + ", overrideTags="
                 + Arrays.toString(overrideDicomTagIDList) + ", httpTagCount=" + httpTags.size() + Symbol.C_BRACE_RIGHT;
+    }
+
+    /**
+     * Determines whether text.
+     *
+     * @param value the value.
+     * @return true if the condition is met; otherwise false.
+     */
+    private static boolean hasText(String value) {
+        return value != null && !value.trim().isEmpty();
+    }
+
+    /**
+     * Parses the override tags.
+     *
+     * @param overrideDicomTagsList the override dicom tags list.
+     * @return the operation result.
+     */
+    private static int[] parseOverrideTags(String overrideDicomTagsList) {
+        String[] tagStrings = overrideDicomTagsList == null ? Normal.EMPTY_STRING_ARRAY
+                : Arrays.stream(overrideDicomTagsList.split(TAG_DELIMITER)).map(String::trim)
+                        .filter(ArchiveParameters::hasText).toArray(String[]::new);
+        if (tagStrings.length == 0) {
+            return null;
+        }
+        return Arrays.stream(tagStrings).mapToInt(ArchiveParameters::parseTagId).filter(tagId -> tagId != -1).toArray();
+    }
+
+    /**
+     * Parses the tag id.
+     *
+     * @param tagString the tag string.
+     * @return the operation result.
+     */
+    private static int parseTagId(String tagString) {
+        try {
+            return Integer.decode(tagString);
+        } catch (NumberFormatException exception) {
+            return -1;
+        }
     }
 
 }

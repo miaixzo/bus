@@ -98,6 +98,27 @@ public record LineOptions(Vendor.Id vendor, Vendor.Variant variant, String clien
     }
 
     /**
+     * Returns a diagnostic summary without channel, secret-reference, or callback values.
+     *
+     * @return redacted immutable options summary
+     */
+    @Override
+    public String toString() {
+        return "LineOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
+                + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<LineOptions> type() {
+        return LineOptions.class;
+    }
+
+    /**
      * Identifies a scope supported by LINE Login's web authorization contract.
      *
      * @param value parsed scope value
@@ -127,27 +148,6 @@ public record LineOptions(Vendor.Id vendor, Vendor.Variant variant, String clien
         } catch (URISyntaxException cause) {
             throw new ValidateException("LINE redirect URI is invalid", cause);
         }
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<LineOptions> type() {
-        return LineOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic summary without channel, secret-reference, or callback values.
-     *
-     * @return redacted immutable options summary
-     */
-    @Override
-    public String toString() {
-        return "LineOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
-                + Symbol.C_BRACKET_RIGHT;
     }
 
 }

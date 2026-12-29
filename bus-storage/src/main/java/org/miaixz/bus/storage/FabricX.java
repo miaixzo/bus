@@ -62,65 +62,14 @@ public abstract class FabricX {
     }
 
     /**
-     * Applies headers to a Fabric HTTP builder.
+     * Sends a DELETE request.
      *
+     * @param url     URL
      * @param headers headers
-     * @param builder builder
+     * @return storage response
      */
-    private static void apply(final Header[] headers, final HttpX.Builder builder) {
-        if (headers == null || headers.length == 0) {
-            return;
-        }
-        for (final Header header : headers) {
-            if (header != null && header.name != null && header.value != null) {
-                builder.header(header.name, header.value);
-            }
-        }
-    }
-
-    /**
-     * Parses a duration in seconds.
-     *
-     * @param value        configured value
-     * @param defaultValue default value
-     * @return duration
-     */
-    private static Duration seconds(final long value, final long defaultValue) {
-        return Duration.ofSeconds(value <= 0 ? defaultValue : value);
-    }
-
-    /**
-     * Returns the last response header value.
-     *
-     * @param response storage response
-     * @param name     header name
-     * @return header value
-     */
-    protected static String header(final Response response, final String name) {
-        return response.header(name);
-    }
-
-    /**
-     * Returns the last response header value or the default value when absent.
-     *
-     * @param response     storage response
-     * @param name         header name
-     * @param defaultValue default value
-     * @return header value
-     */
-    protected static String header(final Response response, final String name, final String defaultValue) {
-        final String value = header(response, name);
-        return value == null ? defaultValue : value;
-    }
-
-    /**
-     * Opens the response body as an input stream and closes the response when the stream is closed.
-     *
-     * @param response storage response
-     * @return response body stream
-     */
-    protected static InputStream stream(final Response response) {
-        return response.stream();
+    protected Response delete(final String url, final Header... headers) {
+        return execute(Http.Method.DELETE.value(), url, null, null, headers);
     }
 
     /**
@@ -154,6 +103,59 @@ public abstract class FabricX {
      */
     protected Response head(final String url, final Header... headers) {
         return execute(Http.Method.HEAD.value(), url, null, null, headers);
+    }
+
+    /**
+     * Returns the last response header value.
+     *
+     * @param response storage response
+     * @param name     header name
+     * @return header value
+     */
+    protected static String header(final Response response, final String name) {
+        return response.header(name);
+    }
+
+    /**
+     * Returns the last response header value or the default value when absent.
+     *
+     * @param response     storage response
+     * @param name         header name
+     * @param defaultValue default value
+     * @return header value
+     */
+    protected static String header(final Response response, final String name, final String defaultValue) {
+        final String value = header(response, name);
+        return value == null ? defaultValue : value;
+    }
+
+    /**
+     * Creates a header pair.
+     *
+     * @param name  header name
+     * @param value header value
+     * @return header pair
+     */
+    protected Header header(final String name, final Object value) {
+        return new Header(name, value);
+    }
+
+    /**
+     * Sends a PATCH request with a string body.
+     *
+     * @param url         URL
+     * @param data        body
+     * @param contentType content type
+     * @param headers     headers
+     * @return storage response
+     */
+    protected Response patch(final String url, final String data, final String contentType, final Header... headers) {
+        return execute(
+                Http.Method.PATCH.value(),
+                url,
+                Payload.of(data == null ? Normal.EMPTY : data, Charset.UTF_8),
+                HttpX.contentType(contentType),
+                headers);
     }
 
     /**
@@ -245,43 +247,30 @@ public abstract class FabricX {
     }
 
     /**
-     * Sends a PATCH request with a string body.
+     * Opens the response body as an input stream and closes the response when the stream is closed.
      *
-     * @param url         URL
-     * @param data        body
-     * @param contentType content type
-     * @param headers     headers
-     * @return storage response
+     * @param response storage response
+     * @return response body stream
      */
-    protected Response patch(final String url, final String data, final String contentType, final Header... headers) {
-        return execute(
-                Http.Method.PATCH.value(),
-                url,
-                Payload.of(data == null ? Normal.EMPTY : data, Charset.UTF_8),
-                HttpX.contentType(contentType),
-                headers);
+    protected static InputStream stream(final Response response) {
+        return response.stream();
     }
 
     /**
-     * Sends a DELETE request.
+     * Applies headers to a Fabric HTTP builder.
      *
-     * @param url     URL
      * @param headers headers
-     * @return storage response
+     * @param builder builder
      */
-    protected Response delete(final String url, final Header... headers) {
-        return execute(Http.Method.DELETE.value(), url, null, null, headers);
-    }
-
-    /**
-     * Creates a header pair.
-     *
-     * @param name  header name
-     * @param value header value
-     * @return header pair
-     */
-    protected Header header(final String name, final Object value) {
-        return new Header(name, value);
+    private static void apply(final Header[] headers, final HttpX.Builder builder) {
+        if (headers == null || headers.length == 0) {
+            return;
+        }
+        for (final Header header : headers) {
+            if (header != null && header.name != null && header.value != null) {
+                builder.header(header.name, header.value);
+            }
+        }
     }
 
     /**
@@ -353,6 +342,17 @@ public abstract class FabricX {
     }
 
     /**
+     * Parses a duration in seconds.
+     *
+     * @param value        configured value
+     * @param defaultValue default value
+     * @return duration
+     */
+    private static Duration seconds(final long value, final long defaultValue) {
+        return Duration.ofSeconds(value <= 0 ? defaultValue : value);
+    }
+
+    /**
      * Header pair.
      *
      * @param name  header name
@@ -381,30 +381,11 @@ public abstract class FabricX {
         }
 
         /**
-         * Returns the HTTP status code.
-         *
-         * @return status code
+         * Closes the underlying response.
          */
-        public int code() {
-            return response.code();
-        }
-
-        /**
-         * Returns whether the response status code is in the 2xx range.
-         *
-         * @return {@code true} when the response is successful
-         */
-        public boolean successful() {
-            return response.successful();
-        }
-
-        /**
-         * Reads the response body as UTF-8 text and closes the response.
-         *
-         * @return response body text
-         */
-        public String text() {
-            return response.text();
+        @Override
+        public void close() {
+            response.close();
         }
 
         /**
@@ -418,6 +399,15 @@ public abstract class FabricX {
             } finally {
                 close();
             }
+        }
+
+        /**
+         * Returns the HTTP status code.
+         *
+         * @return status code
+         */
+        public int code() {
+            return response.code();
         }
 
         /**
@@ -461,11 +451,21 @@ public abstract class FabricX {
         }
 
         /**
-         * Closes the underlying response.
+         * Returns whether the response status code is in the 2xx range.
+         *
+         * @return {@code true} when the response is successful
          */
-        @Override
-        public void close() {
-            response.close();
+        public boolean successful() {
+            return response.successful();
+        }
+
+        /**
+         * Reads the response body as UTF-8 text and closes the response.
+         *
+         * @return response body text
+         */
+        public String text() {
+            return response.text();
         }
 
     }

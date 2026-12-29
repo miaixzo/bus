@@ -94,163 +94,14 @@ public class CommitPayload implements Serializable {
     }
 
     /**
-     * Returns the branch.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public String getBranch() {
-        return branch;
-    }
-
-    /**
-     * Sets the branch.
-     *
-     * @param branch the branch value
-     */
-
-    public void setBranch(String branch) {
-        this.branch = branch;
-    }
-
-    /**
-     * Sets the branch and returns this instance.
-     *
-     * @param branch the branch value
-     * @return the result
-     */
-
-    public CommitPayload withBranch(String branch) {
-        this.branch = branch;
-        return (this);
-    }
-
-    /**
-     * Returns the commit message.
-     *
-     * @return the result
-     */
-
-    public String getCommitMessage() {
-        return commitMessage;
-    }
-
-    /**
-     * Sets the commit message.
-     *
-     * @param commitMessage the commit message value
-     */
-
-    public void setCommitMessage(String commitMessage) {
-        this.commitMessage = commitMessage;
-    }
-
-    /**
-     * Sets the commit message and returns this instance.
-     *
-     * @param commitMessage the commit message value
-     * @return the result
-     */
-
-    public CommitPayload withCommitMessage(String commitMessage) {
-        this.commitMessage = commitMessage;
-        return (this);
-    }
-
-    /**
-     * Returns the start branch.
-     *
-     * @return the result
-     */
-
-    public String getStartBranch() {
-        return startBranch;
-    }
-
-    /**
-     * Sets the start branch.
-     *
-     * @param startBranch the start branch value
-     */
-
-    public void setStartBranch(String startBranch) {
-        this.startBranch = startBranch;
-    }
-
-    /**
-     * Sets the start branch and returns this instance.
-     *
-     * @param startBranch the start branch value
-     * @return the result
-     */
-
-    public CommitPayload withStartBranch(String startBranch) {
-        this.startBranch = startBranch;
-        return (this);
-    }
-
-    /**
-     * Returns the start sha.
-     *
-     * @return the result
-     */
-
-    public String getStartSha() {
-        return startSha;
-    }
-
-    /**
-     * Sets the start sha.
-     *
-     * @param startSha the start sha value
-     */
-
-    public void setStartSha(String startSha) {
-        this.startSha = startSha;
-    }
-
-    /**
-     * Sets the start sha and returns this instance.
-     *
-     * @param startSha the start sha value
-     * @return the result
-     */
-
-    public CommitPayload withStartSha(String startSha) {
-        this.startSha = startSha;
-        return (this);
-    }
-
-    /**
-     * Returns the start project.
-     *
-     * @return the result
-     */
-
-    public Object getStartProject() {
-        return startProject;
-    }
-
-    /**
-     * Sets the start project.
-     *
-     * @param startProject the start project value
-     */
-
-    public void setStartProject(Object startProject) {
-        this.startProject = startProject;
-    }
-
-    /**
-     * Sets the start project and returns this instance.
-     *
-     * @param startProject the start project value
-     * @return the result
-     */
-
-    public CommitPayload withStartProject(Object startProject) {
-        this.startProject = startProject;
-        return (this);
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -264,6 +115,96 @@ public class CommitPayload implements Serializable {
     }
 
     /**
+     * Returns the author email.
+     *
+     * @return the result
+     */
+
+    public String getAuthorEmail() {
+        return authorEmail;
+    }
+
+    /**
+     * Returns the author name.
+     *
+     * @return the result
+     */
+
+    public String getAuthorName() {
+        return authorName;
+    }
+
+    /**
+     * Returns the branch.
+     *
+     * @return the result
+     */
+
+    public String getBranch() {
+        return branch;
+    }
+
+    /**
+     * Returns the commit message.
+     *
+     * @return the result
+     */
+
+    public String getCommitMessage() {
+        return commitMessage;
+    }
+
+    /**
+     * Returns the force.
+     *
+     * @return the result
+     */
+
+    public Boolean getForce() {
+        return force;
+    }
+
+    /**
+     * Returns the start branch.
+     *
+     * @return the result
+     */
+
+    public String getStartBranch() {
+        return startBranch;
+    }
+
+    /**
+     * Returns the start project.
+     *
+     * @return the result
+     */
+
+    public Object getStartProject() {
+        return startProject;
+    }
+
+    /**
+     * Returns the start sha.
+     *
+     * @return the result
+     */
+
+    public String getStartSha() {
+        return startSha;
+    }
+
+    /**
+     * Returns the stats.
+     *
+     * @return the result
+     */
+
+    public Boolean getStats() {
+        return stats;
+    }
+
+    /**
      * Sets the actions.
      *
      * @param actions the actions value
@@ -274,15 +215,93 @@ public class CommitPayload implements Serializable {
     }
 
     /**
-     * Sets the actions and returns this instance.
+     * Sets the author email.
      *
-     * @param actions the actions value
-     * @return the result
+     * @param authorEmail the author email value
      */
 
-    public CommitPayload withActions(List<CommitAction> actions) {
-        this.actions = actions;
-        return (this);
+    public void setAuthorEmail(String authorEmail) {
+        this.authorEmail = authorEmail;
+    }
+
+    /**
+     * Sets the author name.
+     *
+     * @param authorName the author name value
+     */
+
+    public void setAuthorName(String authorName) {
+        this.authorName = authorName;
+    }
+
+    /**
+     * Sets the branch.
+     *
+     * @param branch the branch value
+     */
+
+    public void setBranch(String branch) {
+        this.branch = branch;
+    }
+
+    /**
+     * Sets the commit message.
+     *
+     * @param commitMessage the commit message value
+     */
+
+    public void setCommitMessage(String commitMessage) {
+        this.commitMessage = commitMessage;
+    }
+
+    /**
+     * Sets the force.
+     *
+     * @param force the force value
+     */
+
+    public void setForce(Boolean force) {
+        this.force = force;
+    }
+
+    /**
+     * Sets the start branch.
+     *
+     * @param startBranch the start branch value
+     */
+
+    public void setStartBranch(String startBranch) {
+        this.startBranch = startBranch;
+    }
+
+    /**
+     * Sets the start project.
+     *
+     * @param startProject the start project value
+     */
+
+    public void setStartProject(Object startProject) {
+        this.startProject = startProject;
+    }
+
+    /**
+     * Sets the start sha.
+     *
+     * @param startSha the start sha value
+     */
+
+    public void setStartSha(String startSha) {
+        this.startSha = startSha;
+    }
+
+    /**
+     * Sets the stats.
+     *
+     * @param stats the stats value
+     */
+
+    public void setStats(Boolean stats) {
+        this.stats = stats;
     }
 
     /**
@@ -330,23 +349,15 @@ public class CommitPayload implements Serializable {
     }
 
     /**
-     * Returns the author email.
+     * Sets the actions and returns this instance.
      *
+     * @param actions the actions value
      * @return the result
      */
 
-    public String getAuthorEmail() {
-        return authorEmail;
-    }
-
-    /**
-     * Sets the author email.
-     *
-     * @param authorEmail the author email value
-     */
-
-    public void setAuthorEmail(String authorEmail) {
-        this.authorEmail = authorEmail;
+    public CommitPayload withActions(List<CommitAction> actions) {
+        this.actions = actions;
+        return (this);
     }
 
     /**
@@ -362,26 +373,6 @@ public class CommitPayload implements Serializable {
     }
 
     /**
-     * Returns the author name.
-     *
-     * @return the result
-     */
-
-    public String getAuthorName() {
-        return authorName;
-    }
-
-    /**
-     * Sets the author name.
-     *
-     * @param authorName the author name value
-     */
-
-    public void setAuthorName(String authorName) {
-        this.authorName = authorName;
-    }
-
-    /**
      * Sets the author name and returns this instance.
      *
      * @param authorName the author name value
@@ -394,55 +385,27 @@ public class CommitPayload implements Serializable {
     }
 
     /**
-     * Returns the stats.
+     * Sets the branch and returns this instance.
      *
+     * @param branch the branch value
      * @return the result
      */
 
-    public Boolean getStats() {
-        return stats;
-    }
-
-    /**
-     * Sets the stats.
-     *
-     * @param stats the stats value
-     */
-
-    public void setStats(Boolean stats) {
-        this.stats = stats;
-    }
-
-    /**
-     * Sets the stats and returns this instance.
-     *
-     * @param stats the stats value
-     * @return the result
-     */
-
-    public CommitPayload withStats(Boolean stats) {
-        this.stats = stats;
+    public CommitPayload withBranch(String branch) {
+        this.branch = branch;
         return (this);
     }
 
     /**
-     * Returns the force.
+     * Sets the commit message and returns this instance.
      *
+     * @param commitMessage the commit message value
      * @return the result
      */
 
-    public Boolean getForce() {
-        return force;
-    }
-
-    /**
-     * Sets the force.
-     *
-     * @param force the force value
-     */
-
-    public void setForce(Boolean force) {
-        this.force = force;
+    public CommitPayload withCommitMessage(String commitMessage) {
+        this.commitMessage = commitMessage;
+        return (this);
     }
 
     /**
@@ -458,14 +421,51 @@ public class CommitPayload implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the start branch and returns this instance.
      *
+     * @param startBranch the start branch value
      * @return the result
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public CommitPayload withStartBranch(String startBranch) {
+        this.startBranch = startBranch;
+        return (this);
+    }
+
+    /**
+     * Sets the start project and returns this instance.
+     *
+     * @param startProject the start project value
+     * @return the result
+     */
+
+    public CommitPayload withStartProject(Object startProject) {
+        this.startProject = startProject;
+        return (this);
+    }
+
+    /**
+     * Sets the start sha and returns this instance.
+     *
+     * @param startSha the start sha value
+     * @return the result
+     */
+
+    public CommitPayload withStartSha(String startSha) {
+        this.startSha = startSha;
+        return (this);
+    }
+
+    /**
+     * Sets the stats and returns this instance.
+     *
+     * @param stats the stats value
+     * @return the result
+     */
+
+    public CommitPayload withStats(Boolean stats) {
+        this.stats = stats;
+        return (this);
     }
 
 }

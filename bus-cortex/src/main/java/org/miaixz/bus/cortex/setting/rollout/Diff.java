@@ -124,25 +124,6 @@ public final class Diff {
     }
 
     /**
-     * Configuration graph change.
-     */
-    public enum Kind {
-        /**
-         * Newly included configuration.
-         */
-        ADDED,
-        /**
-         * Changed content or usage.
-         */
-        MODIFIED,
-        /**
-         * Removed configuration.
-         */
-        DELETED
-
-    }
-
-    /**
      * Safe application-local change coordinates.
      *
      * @param app    application
@@ -176,6 +157,25 @@ public final class Diff {
         public Result {
             changes = List.copyOf(changes);
         }
+
+    }
+
+    /**
+     * Configuration graph change.
+     */
+    public enum Kind {
+        /**
+         * Newly included configuration.
+         */
+        ADDED,
+        /**
+         * Changed content or usage.
+         */
+        MODIFIED,
+        /**
+         * Removed configuration.
+         */
+        DELETED
 
     }
 

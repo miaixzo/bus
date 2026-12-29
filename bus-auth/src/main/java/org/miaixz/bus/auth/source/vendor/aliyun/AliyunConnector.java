@@ -41,16 +41,6 @@ public class AliyunConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Aliyun platform key.
-     *
-     * @return stable Aliyun platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return AliyunManifest.ID;
-    }
-
-    /**
      * Binds the Aliyun manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -63,6 +53,16 @@ public class AliyunConnector implements VendorConnector {
                 List.of(
                         VendorRegistry.adapter(AliyunManifest.class, AliyunSourceAdapter::new, AliyunManifest.DEFAULT),
                         VendorRegistry.adapter(AliyunManifest.class, AliyunRealmAdapter::new, AliyunManifest.RAM)));
+    }
+
+    /**
+     * Returns the stable Aliyun platform key.
+     *
+     * @return stable Aliyun platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return AliyunManifest.ID;
     }
 
 }

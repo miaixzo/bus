@@ -56,16 +56,68 @@ public class SamlErrorMapper {
     }
 
     /**
-     * Creates the standard nested error status without framework-specific detail.
+     * Creates an error LogoutResponse correlated to a Logout Request.
      *
-     * @param secondLevelStatus standard second-level status URI
-     * @param safeMessage       safe status text
-     * @return standard SAML Status
+     * @param request           original validated Logout Request
+     * @param destination       registered service-provider SingleLogoutService destination
+     * @param secondLevelStatus standard second-level SAML status URI
+     * @param safeMessage       non-sensitive human-readable status message
+     * @param now               response issue instant from the shared clock
+     * @return unsigned semantic SAML error LogoutResponse
      */
-    private static Status status(final String secondLevelStatus, final String safeMessage) {
-        final String topLevel = requester(secondLevelStatus) ? Saml.Statuses.REQUESTER : Saml.Statuses.RESPONDER;
-        return new Status(new StatusCode(topLevel, Optional.of(new StatusCode(secondLevelStatus, Optional.empty()))),
-                Optional.of(new StatusMessage(safeMessage)), Optional.empty());
+    public LogoutResponse logoutResponse(
+            final LogoutRequest request,
+            final String destination,
+            final String secondLevelStatus,
+            final String safeMessage,
+            final Instant now) {
+        Assert.notNull(request, "SAML Logout Request must not be null");
+        validate(destination, secondLevelStatus, safeMessage, now);
+        return new LogoutResponse(identifier(), Optional.of(request.id()), Saml.VERSION_2_0, now,
+                Optional.of(destination), Optional.empty(), Optional.of(issuer()), Optional.empty(), List.of(),
+                status(secondLevelStatus, safeMessage));
+    }
+
+    /**
+     * Creates an error Response correlated to an Authentication Request.
+     *
+     * @param request           original validated Authentication Request
+     * @param destination       registered Assertion Consumer Service destination
+     * @param secondLevelStatus standard second-level SAML status URI
+     * @param safeMessage       non-sensitive human-readable status message
+     * @param now               response issue instant from the shared clock
+     * @return unsigned semantic SAML error Response
+     */
+    public Response response(
+            final AuthnRequest request,
+            final String destination,
+            final String secondLevelStatus,
+            final String safeMessage,
+            final Instant now) {
+        Assert.notNull(request, "SAML Authentication Request must not be null");
+        validate(destination, secondLevelStatus, safeMessage, now);
+        return new Response(identifier(), Optional.of(request.id()), Saml.VERSION_2_0, now, Optional.of(destination),
+                Optional.empty(), Optional.of(issuer()), Optional.empty(), List.of(),
+                status(secondLevelStatus, safeMessage), List.of());
+    }
+
+    /**
+     * Generates an unpredictable XML NCName-compatible response identifier with bus-core UUID support.
+     *
+     * @return underscore-prefixed identifier
+     */
+    private static String identifier() {
+        return Symbol.C_UNDERLINE + UUID.randomUUID().toString(true);
+    }
+
+    /**
+     * Creates the standard identity-provider Issuer value.
+     *
+     * @return entity-format SAML Issuer
+     */
+    private Issuer issuer() {
+        return new Issuer(new NameID(options.entityId(), Optional.empty(), Optional.empty(),
+                Optional.of(Saml.NameIdFormats.ENTITY), Optional.empty()));
     }
 
     /**
@@ -79,6 +131,19 @@ public class SamlErrorMapper {
             case Saml.Statuses.INVALID_ATTRIBUTE, Saml.Statuses.INVALID_NAME_ID_POLICY, Saml.Statuses.NO_AUTHN_CONTEXT, Saml.Statuses.REQUEST_UNSUPPORTED, Saml.Statuses.UNKNOWN_PRINCIPAL -> true;
             default -> false;
         };
+    }
+
+    /**
+     * Creates the standard nested error status without framework-specific detail.
+     *
+     * @param secondLevelStatus standard second-level status URI
+     * @param safeMessage       safe status text
+     * @return standard SAML Status
+     */
+    private static Status status(final String secondLevelStatus, final String safeMessage) {
+        final String topLevel = requester(secondLevelStatus) ? Saml.Statuses.REQUESTER : Saml.Statuses.RESPONDER;
+        return new Status(new StatusCode(topLevel, Optional.of(new StatusCode(secondLevelStatus, Optional.empty()))),
+                Optional.of(new StatusMessage(safeMessage)), Optional.empty());
     }
 
     /**
@@ -112,71 +177,6 @@ public class SamlErrorMapper {
         }
         Assert.notBlank(safeMessage, "SAML safe StatusMessage must not be blank");
         Assert.notNull(now, "SAML error response issue instant must not be null");
-    }
-
-    /**
-     * Generates an unpredictable XML NCName-compatible response identifier with bus-core UUID support.
-     *
-     * @return underscore-prefixed identifier
-     */
-    private static String identifier() {
-        return Symbol.C_UNDERLINE + UUID.randomUUID().toString(true);
-    }
-
-    /**
-     * Creates an error Response correlated to an Authentication Request.
-     *
-     * @param request           original validated Authentication Request
-     * @param destination       registered Assertion Consumer Service destination
-     * @param secondLevelStatus standard second-level SAML status URI
-     * @param safeMessage       non-sensitive human-readable status message
-     * @param now               response issue instant from the shared clock
-     * @return unsigned semantic SAML error Response
-     */
-    public Response response(
-            final AuthnRequest request,
-            final String destination,
-            final String secondLevelStatus,
-            final String safeMessage,
-            final Instant now) {
-        Assert.notNull(request, "SAML Authentication Request must not be null");
-        validate(destination, secondLevelStatus, safeMessage, now);
-        return new Response(identifier(), Optional.of(request.id()), Saml.VERSION_2_0, now, Optional.of(destination),
-                Optional.empty(), Optional.of(issuer()), Optional.empty(), List.of(),
-                status(secondLevelStatus, safeMessage), List.of());
-    }
-
-    /**
-     * Creates an error LogoutResponse correlated to a Logout Request.
-     *
-     * @param request           original validated Logout Request
-     * @param destination       registered service-provider SingleLogoutService destination
-     * @param secondLevelStatus standard second-level SAML status URI
-     * @param safeMessage       non-sensitive human-readable status message
-     * @param now               response issue instant from the shared clock
-     * @return unsigned semantic SAML error LogoutResponse
-     */
-    public LogoutResponse logoutResponse(
-            final LogoutRequest request,
-            final String destination,
-            final String secondLevelStatus,
-            final String safeMessage,
-            final Instant now) {
-        Assert.notNull(request, "SAML Logout Request must not be null");
-        validate(destination, secondLevelStatus, safeMessage, now);
-        return new LogoutResponse(identifier(), Optional.of(request.id()), Saml.VERSION_2_0, now,
-                Optional.of(destination), Optional.empty(), Optional.of(issuer()), Optional.empty(), List.of(),
-                status(secondLevelStatus, safeMessage));
-    }
-
-    /**
-     * Creates the standard identity-provider Issuer value.
-     *
-     * @return entity-format SAML Issuer
-     */
-    private Issuer issuer() {
-        return new Issuer(new NameID(options.entityId(), Optional.empty(), Optional.empty(),
-                Optional.of(Saml.NameIdFormats.ENTITY), Optional.empty()));
     }
 
 }

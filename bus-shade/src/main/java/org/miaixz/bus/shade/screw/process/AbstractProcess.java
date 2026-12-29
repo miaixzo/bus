@@ -83,6 +83,44 @@ public abstract class AbstractProcess implements Process {
     }
 
     /**
+     * Optimizes the data model, such as trimming string fields.
+     *
+     * @param dataModel {@link DataSchema}
+     */
+    public void optimizeData(DataSchema dataModel) {
+        // Trim string fields in the main data model
+        BeanKit.trimStringField(dataModel);
+        // tables
+        List<TableSchema> tables = dataModel.getTables();
+        // columns
+        tables.forEach(i -> {
+            // Trim string fields in the table object
+            BeanKit.trimStringField(i);
+            List<ColumnSchema> columns = i.getColumns();
+            // Trim string fields in column objects
+            columns.forEach(BeanKit::trimStringField);
+        });
+        // Special handling if file type is Word
+        if (config.getEngineConfig().getFileType().equals(EngineFileType.WORD)) {
+            BeanKit.trimStringField(dataModel);
+            tables.forEach(i -> {
+                BeanKit.trimStringField(i);
+                List<ColumnSchema> columns = i.getColumns();
+                columns.forEach(BeanKit::trimStringField);
+            });
+        }
+        // Special handling if file type is Markdown
+        if (config.getEngineConfig().getFileType().equals(EngineFileType.MD)) {
+            BeanKit.trimStringField(dataModel);
+            tables.forEach(i -> {
+                BeanKit.trimStringField(i);
+                List<ColumnSchema> columns = i.getColumns();
+                columns.forEach(BeanKit::trimStringField);
+            });
+        }
+    }
+
+    /**
      * Filters tables based on the configuration. If 'designated' rules are present, only specified tables are included.
      * Otherwise, 'ignore' rules are applied.
      *
@@ -222,44 +260,6 @@ public abstract class AbstractProcess implements Process {
             return tables;
         }
         return tables;
-    }
-
-    /**
-     * Optimizes the data model, such as trimming string fields.
-     *
-     * @param dataModel {@link DataSchema}
-     */
-    public void optimizeData(DataSchema dataModel) {
-        // Trim string fields in the main data model
-        BeanKit.trimStringField(dataModel);
-        // tables
-        List<TableSchema> tables = dataModel.getTables();
-        // columns
-        tables.forEach(i -> {
-            // Trim string fields in the table object
-            BeanKit.trimStringField(i);
-            List<ColumnSchema> columns = i.getColumns();
-            // Trim string fields in column objects
-            columns.forEach(BeanKit::trimStringField);
-        });
-        // Special handling if file type is Word
-        if (config.getEngineConfig().getFileType().equals(EngineFileType.WORD)) {
-            BeanKit.trimStringField(dataModel);
-            tables.forEach(i -> {
-                BeanKit.trimStringField(i);
-                List<ColumnSchema> columns = i.getColumns();
-                columns.forEach(BeanKit::trimStringField);
-            });
-        }
-        // Special handling if file type is Markdown
-        if (config.getEngineConfig().getFileType().equals(EngineFileType.MD)) {
-            BeanKit.trimStringField(dataModel);
-            tables.forEach(i -> {
-                BeanKit.trimStringField(i);
-                List<ColumnSchema> columns = i.getColumns();
-                columns.forEach(BeanKit::trimStringField);
-            });
-        }
     }
 
 }

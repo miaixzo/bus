@@ -62,17 +62,6 @@ public class AliasLinkAnnotationPostProcessor extends AbstractLinkAnnotationPost
     }
 
     /**
-     * Returns the relation types handled by this processor: {@link RelationType#ALIAS_FOR} and
-     * {@link RelationType#FORCE_ALIAS_FOR}.
-     *
-     * @return an array containing {@link RelationType#ALIAS_FOR} and {@link RelationType#FORCE_ALIAS_FOR}
-     */
-    @Override
-    protected RelationType[] processTypes() {
-        return PROCESSED_RELATION_TYPES;
-    }
-
-    /**
      * Retrieves the target annotation attribute pointed to by {@link Link}, and wraps it as
      * {@link AliasedAnnotationAttribute} or {@link ForceAliasedAnnotationAttribute} depending on whether
      * {@link Link#type()} is {@link RelationType#ALIAS_FOR} or {@link RelationType#FORCE_ALIAS_FOR}. The wrapped
@@ -106,45 +95,14 @@ public class AliasLinkAnnotationPostProcessor extends AbstractLinkAnnotationPost
     }
 
     /**
-     * Wraps the specified annotation attribute. If the attribute is already wrapped, recursively traverses the tree
-     * structure rooted at it and wraps all leaf nodes.
+     * Returns the relation types handled by this processor: {@link RelationType#ALIAS_FOR} and
+     * {@link RelationType#FORCE_ALIAS_FOR}.
      *
-     * @param synthesizer       the annotation synthesizer
-     * @param originalAttribute the original source attribute
-     * @param aliasAttribute    the alias attribute to wrap
-     * @param wrapping          the wrapping function to apply
+     * @return an array containing {@link RelationType#ALIAS_FOR} and {@link RelationType#FORCE_ALIAS_FOR}
      */
-    private void wrappingLinkedAttribute(
-            final AnnotationSynthesizer synthesizer,
-            final AnnotationAttribute originalAttribute,
-            final AnnotationAttribute aliasAttribute,
-            final BinaryOperatorX<AnnotationAttribute> wrapping) {
-        // Not a wrapped attribute: wrap directly
-        if (!aliasAttribute.isWrapped()) {
-            processAttribute(synthesizer, originalAttribute, aliasAttribute, wrapping);
-            return;
-        }
-        // Already wrapped: wrap all leaf nodes of the tree
-        final AbstractWrappedAnnotationAttribute wrapper = (AbstractWrappedAnnotationAttribute) aliasAttribute;
-        wrapper.getAllLinkedNonWrappedAttributes()
-                .forEach(t -> processAttribute(synthesizer, originalAttribute, t, wrapping));
-    }
-
-    /**
-     * Retrieves the specified annotation attribute and wraps it with an additional layer.
-     *
-     * @param synthesizer       the annotation synthesizer
-     * @param originalAttribute the original source attribute
-     * @param target            the target attribute to wrap
-     * @param wrapping          the wrapping function to apply
-     */
-    private void processAttribute(
-            final AnnotationSynthesizer synthesizer,
-            final AnnotationAttribute originalAttribute,
-            final AnnotationAttribute target,
-            final BinaryOperatorX<AnnotationAttribute> wrapping) {
-        Optional.ofNullable(target.getAnnotationType()).map(synthesizer::getSynthesizedAnnotation).ifPresent(
-                t -> t.replaceAttribute(target.getAttributeName(), old -> wrapping.apply(old, originalAttribute)));
+    @Override
+    protected RelationType[] processTypes() {
+        return PROCESSED_RELATION_TYPES;
     }
 
     /**
@@ -185,6 +143,48 @@ public class AliasLinkAnnotationPostProcessor extends AbstractLinkAnnotationPost
                 "circular reference between the alias attribute [{}] and the original attribute [{}]",
                 alias.getAttribute(),
                 original.getAttribute());
+    }
+
+    /**
+     * Retrieves the specified annotation attribute and wraps it with an additional layer.
+     *
+     * @param synthesizer       the annotation synthesizer
+     * @param originalAttribute the original source attribute
+     * @param target            the target attribute to wrap
+     * @param wrapping          the wrapping function to apply
+     */
+    private void processAttribute(
+            final AnnotationSynthesizer synthesizer,
+            final AnnotationAttribute originalAttribute,
+            final AnnotationAttribute target,
+            final BinaryOperatorX<AnnotationAttribute> wrapping) {
+        Optional.ofNullable(target.getAnnotationType()).map(synthesizer::getSynthesizedAnnotation).ifPresent(
+                t -> t.replaceAttribute(target.getAttributeName(), old -> wrapping.apply(old, originalAttribute)));
+    }
+
+    /**
+     * Wraps the specified annotation attribute. If the attribute is already wrapped, recursively traverses the tree
+     * structure rooted at it and wraps all leaf nodes.
+     *
+     * @param synthesizer       the annotation synthesizer
+     * @param originalAttribute the original source attribute
+     * @param aliasAttribute    the alias attribute to wrap
+     * @param wrapping          the wrapping function to apply
+     */
+    private void wrappingLinkedAttribute(
+            final AnnotationSynthesizer synthesizer,
+            final AnnotationAttribute originalAttribute,
+            final AnnotationAttribute aliasAttribute,
+            final BinaryOperatorX<AnnotationAttribute> wrapping) {
+        // Not a wrapped attribute: wrap directly
+        if (!aliasAttribute.isWrapped()) {
+            processAttribute(synthesizer, originalAttribute, aliasAttribute, wrapping);
+            return;
+        }
+        // Already wrapped: wrap all leaf nodes of the tree
+        final AbstractWrappedAnnotationAttribute wrapper = (AbstractWrappedAnnotationAttribute) aliasAttribute;
+        wrapper.getAllLinkedNonWrappedAttributes()
+                .forEach(t -> processAttribute(synthesizer, originalAttribute, t, wrapping));
     }
 
 }

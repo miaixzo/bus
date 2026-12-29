@@ -32,14 +32,6 @@ import org.miaixz.bus.core.codec.Encoder;
 public interface Hash32<T> extends Encoder<T, Number> {
 
     /**
-     * Computes the 32-bit hash value for the given object.
-     *
-     * @param t The object for which to compute the hash.
-     * @return The 32-bit hash value.
-     */
-    int hash32(T t);
-
-    /**
      * Encodes the given object by computing its 32-bit hash value. This is a default method that delegates to
      * {@link #hash32(Object)}.
      *
@@ -50,5 +42,13 @@ public interface Hash32<T> extends Encoder<T, Number> {
     default Number encode(final T t) {
         return hash32(t);
     }
+
+    /**
+     * Computes the 32-bit hash value for the given object.
+     *
+     * @param t The object for which to compute the hash.
+     * @return The 32-bit hash value.
+     */
+    int hash32(T t);
 
 }

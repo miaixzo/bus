@@ -57,6 +57,36 @@ public interface ObjectPool<T> extends Closeable, Serializable {
     T borrowObject();
 
     /**
+     * Frees (destroys) an object. This method should be called if an object is found to be corrupted or unusable during
+     * its active use.
+     *
+     * @param object the object to be freed/destroyed
+     * @return this object pool instance
+     */
+    ObjectPool<T> free(final T object);
+
+    /**
+     * Retrieves the number of objects currently borrowed and in active use.
+     *
+     * @return the count of actively used objects, or -1 if this information is not available
+     */
+    int getActiveCount();
+
+    /**
+     * Retrieves the number of idle objects currently in the pool.
+     *
+     * @return the count of idle objects, or -1 if this information is not available
+     */
+    int getIdleCount();
+
+    /**
+     * Retrieves the total number of objects held by the pool, including both idle and actively used objects.
+     *
+     * @return the total count of objects in the pool
+     */
+    int getTotal();
+
+    /**
      * Returns an object to the pool. The process involves:
      * <ol>
      * <li>Checking the object's validity.</li>
@@ -68,35 +98,5 @@ public interface ObjectPool<T> extends Closeable, Serializable {
      * @return this object pool instance
      */
     ObjectPool<T> returnObject(final T object);
-
-    /**
-     * Frees (destroys) an object. This method should be called if an object is found to be corrupted or unusable during
-     * its active use.
-     *
-     * @param object the object to be freed/destroyed
-     * @return this object pool instance
-     */
-    ObjectPool<T> free(final T object);
-
-    /**
-     * Retrieves the total number of objects held by the pool, including both idle and actively used objects.
-     *
-     * @return the total count of objects in the pool
-     */
-    int getTotal();
-
-    /**
-     * Retrieves the number of idle objects currently in the pool.
-     *
-     * @return the count of idle objects, or -1 if this information is not available
-     */
-    int getIdleCount();
-
-    /**
-     * Retrieves the number of objects currently borrowed and in active use.
-     *
-     * @return the count of actively used objects, or -1 if this information is not available
-     */
-    int getActiveCount();
 
 }

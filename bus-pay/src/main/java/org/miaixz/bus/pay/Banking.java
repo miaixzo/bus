@@ -228,21 +228,21 @@ public enum Banking {
     }
 
     /**
-     * Gets the code of the financial institution.
-     *
-     * @return The code.
-     */
-    public String getCode() {
-        return code;
-    }
-
-    /**
      * Returns the code of the financial institution.
      *
      * @return The code.
      */
     @Override
     public String toString() {
+        return code;
+    }
+
+    /**
+     * Gets the code of the financial institution.
+     *
+     * @return The code.
+     */
+    public String getCode() {
         return code;
     }
 

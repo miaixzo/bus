@@ -57,24 +57,6 @@ public class HierarchicalSopInstanceReference extends DicomModule {
     }
 
     /**
-     * Gets the study instance uid.
-     *
-     * @return the study instance uid.
-     */
-    public String getStudyInstanceUID() {
-        return dcmItems.getString(Tag.StudyInstanceUID);
-    }
-
-    /**
-     * Sets the study instance uid.
-     *
-     * @param uid the uid.
-     */
-    public void setStudyInstanceUID(String uid) {
-        dcmItems.setString(Tag.StudyInstanceUID, VR.UI, uid);
-    }
-
-    /**
      * Gets the referenced series.
      *
      * @return the referenced series.
@@ -84,12 +66,30 @@ public class HierarchicalSopInstanceReference extends DicomModule {
     }
 
     /**
+     * Gets the study instance uid.
+     *
+     * @return the study instance uid.
+     */
+    public String getStudyInstanceUID() {
+        return dcmItems.getString(Tag.StudyInstanceUID);
+    }
+
+    /**
      * Sets the referenced series.
      *
      * @param referencedSeries the referenced series.
      */
     public void setReferencedSeries(Collection<SeriesInstanceReference> referencedSeries) {
         updateSequence(Tag.ReferencedSeriesSequence, referencedSeries);
+    }
+
+    /**
+     * Sets the study instance uid.
+     *
+     * @param uid the uid.
+     */
+    public void setStudyInstanceUID(String uid) {
+        dcmItems.setString(Tag.StudyInstanceUID, VR.UI, uid);
     }
 
 }

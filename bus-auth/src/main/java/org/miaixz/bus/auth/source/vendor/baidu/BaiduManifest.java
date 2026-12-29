@@ -140,6 +140,51 @@ public class BaiduManifest implements VendorManifest<BaiduOptions> {
     }
 
     /**
+     * Returns non-sensitive Baidu presentation metadata.
+     *
+     * @return immutable Baidu management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Baidu", "Baidu account OAuth authorization", "baidu");
+    }
+
+    /**
+     * Returns the exact default Baidu manifest.
+     *
+     * @param variant requested variant
+     * @return exact Baidu manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (!DEFAULT.equals(variant)) {
+            throw new ValidateException("Baidu Vendor variant is not supported");
+        }
+        return VARIANT;
+    }
+
+    /**
+     * Returns the sole supported Baidu variant.
+     *
+     * @return immutable single-element manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable platform identifier used to select this manifest.
+     *
+     * @return stable Baidu routing identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Creates one immutable Baidu wire deviation.
      *
      * @param operation    exact affected operation
@@ -161,51 +206,6 @@ public class BaiduManifest implements VendorManifest<BaiduOptions> {
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
                 method, enveloped);
-    }
-
-    /**
-     * Returns the stable platform identifier used to select this manifest.
-     *
-     * @return stable Baidu routing identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Baidu presentation metadata.
-     *
-     * @return immutable Baidu management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Baidu", "Baidu account OAuth authorization", "baidu");
-    }
-
-    /**
-     * Returns the sole supported Baidu variant.
-     *
-     * @return immutable single-element manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Returns the exact default Baidu manifest.
-     *
-     * @param variant requested variant
-     * @return exact Baidu manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (!DEFAULT.equals(variant)) {
-            throw new ValidateException("Baidu Vendor variant is not supported");
-        }
-        return VARIANT;
     }
 
 }

@@ -55,26 +55,6 @@ public class Animation {
     }
 
     /**
-     * Returns the opaque native handle associated with this Java wrapper.
-     *
-     * @return the opaque native handle
-     */
-    public long getNativeObjAddr() {
-        return nativeObj;
-    }
-
-    /**
-     * Creates a Java wrapper for an existing native handle. This bridge is intended for binding and subclass
-     * integration; the address must identify the native handle expected by this wrapper.
-     *
-     * @param addr native binding handle to retain; the caller must supply a handle of the exact native wrapper type
-     * @return a new Java wrapper that retains the supplied native binding handle for cleanup
-     */
-    public static Animation __fromPtr__(long addr) {
-        return new Animation(addr);
-    }
-
-    /**
      * Creates a configured Animation value using the supplied values.
      *
      * @param loopCount An integer representing the number of times the animation should loop: 0 (default) indicates
@@ -118,21 +98,14 @@ public class Animation {
     }
 
     /**
-     * Returns animation repeat count as interpreted by the container codec.
+     * Creates a Java wrapper for an existing native handle. This bridge is intended for binding and subclass
+     * integration; the address must identify the native handle expected by this wrapper.
      *
-     * @return animation repeat count as interpreted by the container codec
+     * @param addr native binding handle to retain; the caller must supply a handle of the exact native wrapper type
+     * @return a new Java wrapper that retains the supplied native binding handle for cleanup
      */
-    public int get_loop_count() {
-        return get_loop_count_0(nativeObj);
-    }
-
-    /**
-     * Sets animation repeat count as interpreted by the container codec.
-     *
-     * @param loop_count animation repeat count; the container codec determines how it is stored
-     */
-    public void set_loop_count(int loop_count) {
-        set_loop_count_0(nativeObj, loop_count);
+    public static Animation __fromPtr__(long addr) {
+        return new Animation(addr);
     }
 
     /**
@@ -145,32 +118,12 @@ public class Animation {
     }
 
     /**
-     * Sets animation background color in BGRA component order.
-     *
-     * @param bgcolor bgcolor channel values
-     * @throws NullPointerException if bgcolor is null
-     */
-    public void set_bgcolor(Scalar bgcolor) {
-        set_bgcolor_0(nativeObj, bgcolor.val[0], bgcolor.val[1], bgcolor.val[2], bgcolor.val[3]);
-    }
-
-    /**
      * Returns frame display durations in milliseconds.
      *
      * @return frame display durations in milliseconds
      */
     public MatOfInt get_durations() {
         return MatOfInt.fromNativeAddr(get_durations_0(nativeObj));
-    }
-
-    /**
-     * Sets frame display durations in milliseconds.
-     *
-     * @param durations frame display durations in milliseconds, in frame order
-     */
-    public void set_durations(MatOfInt durations) {
-        Mat durations_mat = durations;
-        set_durations_0(nativeObj, durations_mat.nativeObj);
     }
 
     /**
@@ -186,6 +139,53 @@ public class Animation {
     }
 
     /**
+     * Returns animation repeat count as interpreted by the container codec.
+     *
+     * @return animation repeat count as interpreted by the container codec
+     */
+    public int get_loop_count() {
+        return get_loop_count_0(nativeObj);
+    }
+
+    /**
+     * Returns standalone still-image representation associated with the animation.
+     *
+     * @return standalone still-image representation associated with the animation
+     */
+    public Mat get_still_image() {
+        return new Mat(get_still_image_0(nativeObj));
+    }
+
+    /**
+     * Returns the opaque native handle associated with this Java wrapper.
+     *
+     * @return the opaque native handle
+     */
+    public long getNativeObjAddr() {
+        return nativeObj;
+    }
+
+    /**
+     * Sets animation background color in BGRA component order.
+     *
+     * @param bgcolor bgcolor channel values
+     * @throws NullPointerException if bgcolor is null
+     */
+    public void set_bgcolor(Scalar bgcolor) {
+        set_bgcolor_0(nativeObj, bgcolor.val[0], bgcolor.val[1], bgcolor.val[2], bgcolor.val[3]);
+    }
+
+    /**
+     * Sets frame display durations in milliseconds.
+     *
+     * @param durations frame display durations in milliseconds, in frame order
+     */
+    public void set_durations(MatOfInt durations) {
+        Mat durations_mat = durations;
+        set_durations_0(nativeObj, durations_mat.nativeObj);
+    }
+
+    /**
      * Sets frame matrices in display order.
      *
      * @param frames animation frame matrices in display order
@@ -196,12 +196,12 @@ public class Animation {
     }
 
     /**
-     * Returns standalone still-image representation associated with the animation.
+     * Sets animation repeat count as interpreted by the container codec.
      *
-     * @return standalone still-image representation associated with the animation
+     * @param loop_count animation repeat count; the container codec determines how it is stored
      */
-    public Mat get_still_image() {
-        return new Mat(get_still_image_0(nativeObj));
+    public void set_loop_count(int loop_count) {
+        set_loop_count_0(nativeObj, loop_count);
     }
 
     /**
@@ -267,20 +267,11 @@ public class Animation {
     private static native long Animation_2();
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Animation#get_loop_count()}.
+     * Deletes the native binding handle after the owning Java wrapper becomes unreachable.
      *
      * @param nativeObj native binding handle of this {@code Animation} instance
-     * @return animation repeat count as interpreted by the container codec
      */
-    private static native int get_loop_count_0(long nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Animation#set_loop_count(int)}.
-     *
-     * @param nativeObj  native binding handle of this {@code Animation} instance
-     * @param loop_count animation repeat count; the container codec determines how it is stored
-     */
-    private static native void set_loop_count_0(long nativeObj, int loop_count);
+    private static native void delete(long nativeObj);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Animation#get_bgcolor()}.
@@ -289,6 +280,38 @@ public class Animation {
      * @return packed numeric fields used by the Java wrapper to construct {@code Scalar}
      */
     private static native double[] get_bgcolor_0(long nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Animation#get_durations()}.
+     *
+     * @param nativeObj native binding handle of this {@code Animation} instance
+     * @return native binding handle for frame display durations in milliseconds
+     */
+    private static native long get_durations_0(long nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Animation#get_frames()}.
+     *
+     * @param nativeObj native binding handle of this {@code Animation} instance
+     * @return native binding handle for frame matrices in display order
+     */
+    private static native long get_frames_0(long nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Animation#get_loop_count()}.
+     *
+     * @param nativeObj native binding handle of this {@code Animation} instance
+     * @return animation repeat count as interpreted by the container codec
+     */
+    private static native int get_loop_count_0(long nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Animation#get_still_image()}.
+     *
+     * @param nativeObj native binding handle of this {@code Animation} instance
+     * @return native binding handle for standalone still-image representation associated with the animation
+     */
+    private static native long get_still_image_0(long nativeObj);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Animation#set_bgcolor(Scalar)}.
@@ -307,14 +330,6 @@ public class Animation {
             double bgcolor_val3);
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Animation#get_durations()}.
-     *
-     * @param nativeObj native binding handle of this {@code Animation} instance
-     * @return native binding handle for frame display durations in milliseconds
-     */
-    private static native long get_durations_0(long nativeObj);
-
-    /**
      * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Animation#set_durations(MatOfInt)}.
      *
      * @param nativeObj               native binding handle of this {@code Animation} instance
@@ -322,14 +337,6 @@ public class Animation {
      *                                in milliseconds, in frame order
      */
     private static native void set_durations_0(long nativeObj, long durations_mat_nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Animation#get_frames()}.
-     *
-     * @param nativeObj native binding handle of this {@code Animation} instance
-     * @return native binding handle for frame matrices in display order
-     */
-    private static native long get_frames_0(long nativeObj);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Animation#set_frames(List<Mat>)}.
@@ -341,12 +348,12 @@ public class Animation {
     private static native void set_frames_0(long nativeObj, long frames_mat_nativeObj);
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Animation#get_still_image()}.
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Animation#set_loop_count(int)}.
      *
-     * @param nativeObj native binding handle of this {@code Animation} instance
-     * @return native binding handle for standalone still-image representation associated with the animation
+     * @param nativeObj  native binding handle of this {@code Animation} instance
+     * @param loop_count animation repeat count; the container codec determines how it is stored
      */
-    private static native long get_still_image_0(long nativeObj);
+    private static native void set_loop_count_0(long nativeObj, int loop_count);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Animation#set_still_image(Mat)}.
@@ -356,12 +363,5 @@ public class Animation {
      *                              representation associated with the animation
      */
     private static native void set_still_image_0(long nativeObj, long still_image_nativeObj);
-
-    /**
-     * Deletes the native binding handle after the owning Java wrapper becomes unreachable.
-     *
-     * @param nativeObj native binding handle of this {@code Animation} instance
-     */
-    private static native void delete(long nativeObj);
 
 }

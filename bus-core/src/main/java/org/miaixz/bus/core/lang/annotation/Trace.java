@@ -36,11 +36,18 @@ import org.miaixz.bus.core.lang.Normal;
 public @interface Trace {
 
     /**
-     * The main title or a brief description of the business operation.
+     * The specific business function or feature being executed.
      *
-     * @return The business title.
+     * @return The business function name.
      */
-    String value() default Normal.EMPTY;
+    String business() default Normal.EMPTY;
+
+    /**
+     * A field for any additional or custom information that should be included in the trace log.
+     *
+     * @return The extended information.
+     */
+    String extend() default Normal.EMPTY;
 
     /**
      * A unique identifier for the business transaction or operation.
@@ -50,6 +57,13 @@ public @interface Trace {
     String id() default Normal.EMPTY;
 
     /**
+     * A flag indicating whether to save the request parameters of the annotated method in the log.
+     *
+     * @return {@code true} to save request parameters, {@code false} otherwise.
+     */
+    boolean isSaveRequest() default true;
+
+    /**
      * The business module or component to which this operation belongs.
      *
      * @return The business module name.
@@ -57,11 +71,11 @@ public @interface Trace {
     String module() default Normal.EMPTY;
 
     /**
-     * The specific business function or feature being executed.
+     * The category or type of the operator performing the action (e.g., "USER", "SYSTEM").
      *
-     * @return The business function name.
+     * @return The operator type.
      */
-    String business() default Normal.EMPTY;
+    String operator() default Normal.EMPTY;
 
     /**
      * A description of the parameters involved in the operation. This can be used to provide additional context about
@@ -72,24 +86,10 @@ public @interface Trace {
     String params() default Normal.EMPTY;
 
     /**
-     * The category or type of the operator performing the action (e.g., "USER", "SYSTEM").
+     * The main title or a brief description of the business operation.
      *
-     * @return The operator type.
+     * @return The business title.
      */
-    String operator() default Normal.EMPTY;
-
-    /**
-     * A field for any additional or custom information that should be included in the trace log.
-     *
-     * @return The extended information.
-     */
-    String extend() default Normal.EMPTY;
-
-    /**
-     * A flag indicating whether to save the request parameters of the annotated method in the log.
-     *
-     * @return {@code true} to save request parameters, {@code false} otherwise.
-     */
-    boolean isSaveRequest() default true;
+    String value() default Normal.EMPTY;
 
 }

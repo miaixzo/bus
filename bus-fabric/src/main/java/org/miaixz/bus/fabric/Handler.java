@@ -27,12 +27,13 @@ package org.miaixz.bus.fabric;
 public interface Handler {
 
     /**
-     * Handles a message delivered by an open session.
+     * Handles notification that a session has closed.
      *
-     * @param session session that received the message
-     * @param message protocol message delivered to the application
+     * @param session session whose close lifecycle completed
      */
-    void message(Session session, Message message);
+    default void closed(final Session session) {
+        // Default close handler intentionally performs no action.
+    }
 
     /**
      * Handles a terminal or operation failure reported by a session.
@@ -45,12 +46,11 @@ public interface Handler {
     }
 
     /**
-     * Handles notification that a session has closed.
+     * Handles a message delivered by an open session.
      *
-     * @param session session whose close lifecycle completed
+     * @param session session that received the message
+     * @param message protocol message delivered to the application
      */
-    default void closed(final Session session) {
-        // Default close handler intentionally performs no action.
-    }
+    void message(Session session, Message message);
 
 }

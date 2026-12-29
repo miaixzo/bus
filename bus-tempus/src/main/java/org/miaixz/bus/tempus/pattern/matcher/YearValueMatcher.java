@@ -61,21 +61,6 @@ public class YearValueMatcher implements PartMatcher {
     }
 
     /**
-     * Tests if the given year is matched by this matcher.
-     *
-     * @param t The year value to test.
-     * @return {@code true} if the given year is in the matcher's value list, {@code false} otherwise.
-     * @throws NullPointerException if the argument t is null.
-     */
-    @Override
-    public boolean testing(final Integer t) {
-        if (t == null) {
-            throw new NullPointerException("Year value to test cannot be null");
-        }
-        return valueList.contains(t);
-    }
-
-    /**
      * Gets the smallest matching year greater than or equal to the given value, regardless of input order.
      *
      * @param value The current year value to start the search from.
@@ -93,6 +78,21 @@ public class YearValueMatcher implements PartMatcher {
             }
         }
         return nextYear == null ? -1 : nextYear;
+    }
+
+    /**
+     * Tests if the given year is matched by this matcher.
+     *
+     * @param t The year value to test.
+     * @return {@code true} if the given year is in the matcher's value list, {@code false} otherwise.
+     * @throws NullPointerException if the argument t is null.
+     */
+    @Override
+    public boolean testing(final Integer t) {
+        if (t == null) {
+            throw new NullPointerException("Year value to test cannot be null");
+        }
+        return valueList.contains(t);
     }
 
     /**

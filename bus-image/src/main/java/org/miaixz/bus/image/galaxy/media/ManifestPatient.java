@@ -84,208 +84,6 @@ public class ManifestPatient implements ManifestXml, Comparable<ManifestPatient>
     }
 
     /**
-     * Executes the normalize patient sex operation.
-     *
-     * @param sex the sex.
-     * @return the operation result.
-     */
-    private static String normalizePatientSex(String sex) {
-        if (sex == null) {
-            return null;
-        }
-        String upperSex = StringKit.toUpperCase(sex);
-        if (upperSex.startsWith("M")) {
-            return "M";
-        }
-        if (upperSex.startsWith("F")) {
-            return "F";
-        }
-        return "O";
-    }
-
-    /**
-     * Gets the patient id.
-     *
-     * @return the patient id.
-     */
-    public String getPatientID() {
-        return patientID;
-    }
-
-    /**
-     * Gets the issuer of patient id.
-     *
-     * @return the issuer of patient id.
-     */
-    public String getIssuerOfPatientID() {
-        return issuerOfPatientID;
-    }
-
-    /**
-     * Gets the pseudo patient uid.
-     *
-     * @return the pseudo patient uid.
-     */
-    public String getPseudoPatientUID() {
-        return issuerOfPatientID != null ? patientID + issuerOfPatientID : patientID;
-    }
-
-    /**
-     * Gets the patient name.
-     *
-     * @return the patient name.
-     */
-    public String getPatientName() {
-        return patientName;
-    }
-
-    /**
-     * Sets the patient name.
-     *
-     * @param patientName the patient name.
-     */
-    public void setPatientName(String patientName) {
-        this.patientName = patientName == null ? Normal.EMPTY : patientName;
-    }
-
-    /**
-     * Gets the patient birth date.
-     *
-     * @return the patient birth date.
-     */
-    public String getPatientBirthDate() {
-        return patientBirthDate;
-    }
-
-    /**
-     * Sets the patient birth date.
-     *
-     * @param patientBirthDate the patient birth date.
-     */
-    public void setPatientBirthDate(String patientBirthDate) {
-        this.patientBirthDate = patientBirthDate;
-    }
-
-    /**
-     * Gets the patient birth time.
-     *
-     * @return the patient birth time.
-     */
-    public String getPatientBirthTime() {
-        return patientBirthTime;
-    }
-
-    /**
-     * Sets the patient birth time.
-     *
-     * @param patientBirthTime the patient birth time.
-     */
-    public void setPatientBirthTime(String patientBirthTime) {
-        this.patientBirthTime = patientBirthTime;
-    }
-
-    /**
-     * Gets the patient sex.
-     *
-     * @return the patient sex.
-     */
-    public String getPatientSex() {
-        return patientSex;
-    }
-
-    /**
-     * Sets the patient sex.
-     *
-     * @param patientSex the patient sex.
-     */
-    public void setPatientSex(String patientSex) {
-        this.patientSex = normalizePatientSex(patientSex);
-    }
-
-    /**
-     * Adds the study.
-     *
-     * @param study the study.
-     */
-    public void addStudy(ManifestStudy study) {
-        if (study != null) {
-            studies.put(study.getStudyInstanceUID(), study);
-        }
-    }
-
-    /**
-     * Removes the study.
-     *
-     * @param studyUID the study uid.
-     * @return the operation result.
-     */
-    public ManifestStudy removeStudy(String studyUID) {
-        return studies.remove(studyUID);
-    }
-
-    /**
-     * Gets the study.
-     *
-     * @param studyUID the study uid.
-     * @return the study.
-     */
-    public ManifestStudy getStudy(String studyUID) {
-        return studies.get(studyUID);
-    }
-
-    /**
-     * Gets the studies.
-     *
-     * @return the studies.
-     */
-    public Collection<ManifestStudy> getStudies() {
-        return Collections.unmodifiableCollection(studies.values());
-    }
-
-    /**
-     * Gets the entry set.
-     *
-     * @return the entry set.
-     */
-    public Set<Entry<String, ManifestStudy>> getEntrySet() {
-        return studies.entrySet();
-    }
-
-    /**
-     * Determines whether empty.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isEmpty() {
-        return studies.values().stream().allMatch(ManifestStudy::isEmpty);
-    }
-
-    /**
-     * Executes the to xml operation.
-     *
-     * @param writer the writer.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public void toXml(Writer writer) throws IOException {
-        writer.append(Symbol.LF).append(Symbol.LT).append(ManifestXml.Level.PATIENT.getTagName()).append(Symbol.SPACE);
-        ManifestXml.addXmlAttribute(Tag.PatientID, patientID, writer);
-        ManifestXml.addXmlAttribute(Tag.IssuerOfPatientID, issuerOfPatientID, writer);
-        ManifestXml.addXmlAttribute(Tag.PatientName, patientName, writer);
-        ManifestXml.addXmlAttribute(Tag.PatientBirthDate, patientBirthDate, writer);
-        ManifestXml.addXmlAttribute(Tag.PatientBirthTime, patientBirthTime, writer);
-        ManifestXml.addXmlAttribute(Tag.PatientSex, patientSex, writer);
-        writer.append(Symbol.GT);
-
-        ArrayList<ManifestStudy> sortedStudies = new ArrayList<>(studies.values());
-        Collections.sort(sortedStudies);
-        for (ManifestStudy study : sortedStudies) {
-            study.toXml(writer);
-        }
-        writer.append("\n</").append(ManifestXml.Level.PATIENT.getTagName()).append(Symbol.GT);
-    }
-
-    /**
      * Executes the compare to operation.
      *
      * @param other the other.
@@ -321,6 +119,208 @@ public class ManifestPatient implements ManifestXml, Comparable<ManifestPatient>
     @Override
     public int hashCode() {
         return Objects.hash(patientID, issuerOfPatientID);
+    }
+
+    /**
+     * Executes the to xml operation.
+     *
+     * @param writer the writer.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public void toXml(Writer writer) throws IOException {
+        writer.append(Symbol.LF).append(Symbol.LT).append(ManifestXml.Level.PATIENT.getTagName()).append(Symbol.SPACE);
+        ManifestXml.addXmlAttribute(Tag.PatientID, patientID, writer);
+        ManifestXml.addXmlAttribute(Tag.IssuerOfPatientID, issuerOfPatientID, writer);
+        ManifestXml.addXmlAttribute(Tag.PatientName, patientName, writer);
+        ManifestXml.addXmlAttribute(Tag.PatientBirthDate, patientBirthDate, writer);
+        ManifestXml.addXmlAttribute(Tag.PatientBirthTime, patientBirthTime, writer);
+        ManifestXml.addXmlAttribute(Tag.PatientSex, patientSex, writer);
+        writer.append(Symbol.GT);
+
+        ArrayList<ManifestStudy> sortedStudies = new ArrayList<>(studies.values());
+        Collections.sort(sortedStudies);
+        for (ManifestStudy study : sortedStudies) {
+            study.toXml(writer);
+        }
+        writer.append("\n</").append(ManifestXml.Level.PATIENT.getTagName()).append(Symbol.GT);
+    }
+
+    /**
+     * Adds the study.
+     *
+     * @param study the study.
+     */
+    public void addStudy(ManifestStudy study) {
+        if (study != null) {
+            studies.put(study.getStudyInstanceUID(), study);
+        }
+    }
+
+    /**
+     * Gets the entry set.
+     *
+     * @return the entry set.
+     */
+    public Set<Entry<String, ManifestStudy>> getEntrySet() {
+        return studies.entrySet();
+    }
+
+    /**
+     * Gets the issuer of patient id.
+     *
+     * @return the issuer of patient id.
+     */
+    public String getIssuerOfPatientID() {
+        return issuerOfPatientID;
+    }
+
+    /**
+     * Gets the patient birth date.
+     *
+     * @return the patient birth date.
+     */
+    public String getPatientBirthDate() {
+        return patientBirthDate;
+    }
+
+    /**
+     * Gets the patient birth time.
+     *
+     * @return the patient birth time.
+     */
+    public String getPatientBirthTime() {
+        return patientBirthTime;
+    }
+
+    /**
+     * Gets the patient id.
+     *
+     * @return the patient id.
+     */
+    public String getPatientID() {
+        return patientID;
+    }
+
+    /**
+     * Gets the patient name.
+     *
+     * @return the patient name.
+     */
+    public String getPatientName() {
+        return patientName;
+    }
+
+    /**
+     * Gets the patient sex.
+     *
+     * @return the patient sex.
+     */
+    public String getPatientSex() {
+        return patientSex;
+    }
+
+    /**
+     * Gets the pseudo patient uid.
+     *
+     * @return the pseudo patient uid.
+     */
+    public String getPseudoPatientUID() {
+        return issuerOfPatientID != null ? patientID + issuerOfPatientID : patientID;
+    }
+
+    /**
+     * Gets the studies.
+     *
+     * @return the studies.
+     */
+    public Collection<ManifestStudy> getStudies() {
+        return Collections.unmodifiableCollection(studies.values());
+    }
+
+    /**
+     * Gets the study.
+     *
+     * @param studyUID the study uid.
+     * @return the study.
+     */
+    public ManifestStudy getStudy(String studyUID) {
+        return studies.get(studyUID);
+    }
+
+    /**
+     * Determines whether empty.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isEmpty() {
+        return studies.values().stream().allMatch(ManifestStudy::isEmpty);
+    }
+
+    /**
+     * Removes the study.
+     *
+     * @param studyUID the study uid.
+     * @return the operation result.
+     */
+    public ManifestStudy removeStudy(String studyUID) {
+        return studies.remove(studyUID);
+    }
+
+    /**
+     * Sets the patient birth date.
+     *
+     * @param patientBirthDate the patient birth date.
+     */
+    public void setPatientBirthDate(String patientBirthDate) {
+        this.patientBirthDate = patientBirthDate;
+    }
+
+    /**
+     * Sets the patient birth time.
+     *
+     * @param patientBirthTime the patient birth time.
+     */
+    public void setPatientBirthTime(String patientBirthTime) {
+        this.patientBirthTime = patientBirthTime;
+    }
+
+    /**
+     * Sets the patient name.
+     *
+     * @param patientName the patient name.
+     */
+    public void setPatientName(String patientName) {
+        this.patientName = patientName == null ? Normal.EMPTY : patientName;
+    }
+
+    /**
+     * Sets the patient sex.
+     *
+     * @param patientSex the patient sex.
+     */
+    public void setPatientSex(String patientSex) {
+        this.patientSex = normalizePatientSex(patientSex);
+    }
+
+    /**
+     * Executes the normalize patient sex operation.
+     *
+     * @param sex the sex.
+     * @return the operation result.
+     */
+    private static String normalizePatientSex(String sex) {
+        if (sex == null) {
+            return null;
+        }
+        String upperSex = StringKit.toUpperCase(sex);
+        if (upperSex.startsWith("M")) {
+            return "M";
+        }
+        if (upperSex.startsWith("F")) {
+            return "F";
+        }
+        return "O";
     }
 
 }

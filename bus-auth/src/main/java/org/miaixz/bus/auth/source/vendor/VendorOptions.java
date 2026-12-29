@@ -43,36 +43,6 @@ import org.miaixz.bus.extra.json.JsonValue;
 public interface VendorOptions<O extends VendorOptions<O>> extends Options<O> {
 
     /**
-     * Retains built-in record options as their immutable runtime value.
-     * <p>
-     * A project-defined non-record implementation must override this method and return a detached immutable value.
-     * </p>
-     *
-     * @return immutable typed Vendor options
-     */
-    @Override
-    default O snapshot() {
-        if (!getClass().isRecord()) {
-            throw new ValidateException("Mutable Vendor options must provide an immutable snapshot");
-        }
-        return type().cast(this);
-    }
-
-    /**
-     * Returns the stable platform routing identifier.
-     *
-     * @return platform identifier used to select one {@link VendorManifest}
-     */
-    Vendor.Id vendor();
-
-    /**
-     * Returns the exact platform product or flow variant.
-     *
-     * @return variant identifier used to select one {@link VendorManifest.Variant}
-     */
-    Vendor.Variant variant();
-
-    /**
      * Returns the public client identifier registered with the platform.
      *
      * @return platform client identifier
@@ -85,6 +55,19 @@ public interface VendorOptions<O extends VendorOptions<O>> extends Options<O> {
      * @return non-secret credential reference
      */
     Credential.Reference credential();
+
+    /**
+     * Returns whether this deployment selects S256 when the manifest declares PKCE optional.
+     * <p>
+     * The selected {@link VendorManifest.Variant} remains the only authority for whether PKCE is disabled, optional, or
+     * required. This value cannot enable a disabled variant or disable a required variant.
+     * </p>
+     *
+     * @return {@code false} unless an optional-PKCE options value explicitly selects it
+     */
+    default boolean pkce() {
+        return false;
+    }
 
     /**
      * Returns the exact registered redirect URI lexical value for a browser variant.
@@ -101,24 +84,27 @@ public interface VendorOptions<O extends VendorOptions<O>> extends Options<O> {
     List<String> scopes();
 
     /**
-     * Returns whether this deployment selects S256 when the manifest declares PKCE optional.
+     * Retains built-in record options as their immutable runtime value.
      * <p>
-     * The selected {@link VendorManifest.Variant} remains the only authority for whether PKCE is disabled, optional, or
-     * required. This value cannot enable a disabled variant or disable a required variant.
+     * A project-defined non-record implementation must override this method and return a detached immutable value.
      * </p>
      *
-     * @return {@code false} unless an optional-PKCE options value explicitly selects it
+     * @return immutable typed Vendor options
      */
-    default boolean pkce() {
-        return false;
+    @Override
+    default O snapshot() {
+        if (!getClass().isRecord()) {
+            throw new ValidateException("Mutable Vendor options must provide an immutable snapshot");
+        }
+        return type().cast(this);
     }
 
     /**
-     * Returns the tenant path-segment value consumed only by a manifest-owned target template.
+     * Returns the authorization-server path-segment value consumed only by a manifest-owned target template.
      *
-     * @return tenant value or empty when the manifest has no tenant template
+     * @return authorization server identifier or empty when the manifest has no such template
      */
-    default Optional<String> templateTenant() {
+    default Optional<String> templateAuthorizationServerId() {
         return Optional.empty();
     }
 
@@ -132,13 +118,27 @@ public interface VendorOptions<O extends VendorOptions<O>> extends Options<O> {
     }
 
     /**
-     * Returns the authorization-server path-segment value consumed only by a manifest-owned target template.
+     * Returns the tenant path-segment value consumed only by a manifest-owned target template.
      *
-     * @return authorization server identifier or empty when the manifest has no such template
+     * @return tenant value or empty when the manifest has no tenant template
      */
-    default Optional<String> templateAuthorizationServerId() {
+    default Optional<String> templateTenant() {
         return Optional.empty();
     }
+
+    /**
+     * Returns the exact platform product or flow variant.
+     *
+     * @return variant identifier used to select one {@link VendorManifest.Variant}
+     */
+    Vendor.Variant variant();
+
+    /**
+     * Returns the stable platform routing identifier.
+     *
+     * @return platform identifier used to select one {@link VendorManifest}
+     */
+    Vendor.Id vendor();
 
     /**
      * Constructs one exact immutable Vendor Options value from validated configuration inputs.

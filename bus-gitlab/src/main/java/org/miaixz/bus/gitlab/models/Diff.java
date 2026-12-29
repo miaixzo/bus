@@ -89,6 +89,17 @@ public class Diff implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the amode.
      *
      * @return the result
@@ -98,16 +109,6 @@ public class Diff implements Serializable {
     @JsonProperty("a_mode")
     public String getAMode() {
         return this.a_mode;
-    }
-
-    /**
-     * Sets the amode.
-     *
-     * @param aMode the a mode value
-     */
-
-    public void setAMode(String aMode) {
-        this.a_mode = aMode;
     }
 
     /**
@@ -123,16 +124,6 @@ public class Diff implements Serializable {
     }
 
     /**
-     * Sets the bmode.
-     *
-     * @param bMode the b mode value
-     */
-
-    public void setBMode(String bMode) {
-        this.b_mode = bMode;
-    }
-
-    /**
      * Returns the deleted file.
      *
      * @return the result
@@ -140,16 +131,6 @@ public class Diff implements Serializable {
 
     public Boolean getDeletedFile() {
         return this.deletedFile;
-    }
-
-    /**
-     * Sets the deleted file.
-     *
-     * @param deletedFile the deleted file value
-     */
-
-    public void setDeletedFile(Boolean deletedFile) {
-        this.deletedFile = deletedFile;
     }
 
     /**
@@ -163,16 +144,6 @@ public class Diff implements Serializable {
     }
 
     /**
-     * Sets the diff.
-     *
-     * @param diff the diff value
-     */
-
-    public void setDiff(String diff) {
-        this.diff = diff;
-    }
-
-    /**
      * Returns the new file.
      *
      * @return the result
@@ -180,16 +151,6 @@ public class Diff implements Serializable {
 
     public Boolean getNewFile() {
         return this.newFile;
-    }
-
-    /**
-     * Sets the new file.
-     *
-     * @param newFile the new file value
-     */
-
-    public void setNewFile(Boolean newFile) {
-        this.newFile = newFile;
     }
 
     /**
@@ -203,16 +164,6 @@ public class Diff implements Serializable {
     }
 
     /**
-     * Sets the new path.
-     *
-     * @param newPath the new path value
-     */
-
-    public void setNewPath(String newPath) {
-        this.newPath = newPath;
-    }
-
-    /**
      * Returns the old path.
      *
      * @return the result
@@ -220,16 +171,6 @@ public class Diff implements Serializable {
 
     public String getOldPath() {
         return this.oldPath;
-    }
-
-    /**
-     * Sets the old path.
-     *
-     * @param oldPath the old path value
-     */
-
-    public void setOldPath(String oldPath) {
-        this.oldPath = oldPath;
     }
 
     /**
@@ -243,6 +184,76 @@ public class Diff implements Serializable {
     }
 
     /**
+     * Sets the amode.
+     *
+     * @param aMode the a mode value
+     */
+
+    public void setAMode(String aMode) {
+        this.a_mode = aMode;
+    }
+
+    /**
+     * Sets the bmode.
+     *
+     * @param bMode the b mode value
+     */
+
+    public void setBMode(String bMode) {
+        this.b_mode = bMode;
+    }
+
+    /**
+     * Sets the deleted file.
+     *
+     * @param deletedFile the deleted file value
+     */
+
+    public void setDeletedFile(Boolean deletedFile) {
+        this.deletedFile = deletedFile;
+    }
+
+    /**
+     * Sets the diff.
+     *
+     * @param diff the diff value
+     */
+
+    public void setDiff(String diff) {
+        this.diff = diff;
+    }
+
+    /**
+     * Sets the new file.
+     *
+     * @param newFile the new file value
+     */
+
+    public void setNewFile(Boolean newFile) {
+        this.newFile = newFile;
+    }
+
+    /**
+     * Sets the new path.
+     *
+     * @param newPath the new path value
+     */
+
+    public void setNewPath(String newPath) {
+        this.newPath = newPath;
+    }
+
+    /**
+     * Sets the old path.
+     *
+     * @param oldPath the old path value
+     */
+
+    public void setOldPath(String oldPath) {
+        this.oldPath = oldPath;
+    }
+
+    /**
      * Sets the renamed file.
      *
      * @param renamedFile the renamed file value
@@ -250,17 +261,6 @@ public class Diff implements Serializable {
 
     public void setRenamedFile(Boolean renamedFile) {
         this.renamedFile = renamedFile;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

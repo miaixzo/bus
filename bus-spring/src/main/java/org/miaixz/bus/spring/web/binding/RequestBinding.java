@@ -56,70 +56,38 @@ public class RequestBinding {
     }
 
     /**
-     * Determines whether the JSON codec should handle a value. Raw strings and byte arrays belong to the transport's
-     * text and binary codecs even when the media type is JSON.
+     * Replaces request identity fields with the current context snapshot before controller validation.
+     * <p>
+     * Only fields declared by {@link Authorize} participate; inherited query fields and application data remain
+     * unchanged. Null identity fields are also copied so submitted roles or other claims cannot survive an absent
+     * context value. Missing and anonymous contexts clear identity claims without requiring authentication. Arrays and
+     * collections share one detached snapshot, and their direct elements are processed independently.
      *
-     * @param type resolved value type, or {@code null} for an unresolved generic type
-     * @return whether the value requires JSON conversion
+     * @param target    request object, array, or collection to bind; unrelated values are ignored
+     * @param authorize identity resolved by the server, or null for an anonymous request
      */
-    public static boolean jsonValue(Class<?> type) {
-        return type != String.class && type != byte[].class;
-    }
-
-    /**
-     * Determines whether the resolved argument requires Bean Validation.
-     *
-     * @param parameter controller method parameter to inspect
-     * @return {@code true} when validation annotations are present
-     */
-    public static boolean requiresValidation(MethodParameter parameter) {
-        return validationHints(parameter) != null;
-    }
-
-    /**
-     * Resolves Spring validation groups and composed annotations. The Bus validation aspect interprets its own field
-     * selectors separately.
-     *
-     * @param parameter controller parameter to inspect
-     * @return validation hints, an empty array for the default group, or {@code null} to skip validation
-     */
-    private static Object[] validationHints(MethodParameter parameter) {
-        for (Annotation annotation : parameter.getParameterAnnotations()) {
-            if ("org.miaixz.bus.validate.magic.annotation.Valid".equals(annotation.annotationType().getName())) {
-                continue;
+    public static void bindAuthorize(Object target, Authorize authorize) {
+        if (authorize == null) {
+            authorize = new Authorize();
+        }
+        CopyOptions copyOptions = CopyOptions.of().setEditable(Authorize.class).setTransientSupport(false)
+                .setIgnoreNullValue(false)
+                .setPropertiesFilter((field, value) -> field.getDeclaringClass() == Authorize.class);
+        if (target instanceof Authorize) {
+            BeanKit.copyProperties(authorize, target, copyOptions);
+        } else if (target instanceof Object[] elements) {
+            for (Object element : elements) {
+                if (element instanceof Authorize) {
+                    BeanKit.copyProperties(authorize, element, copyOptions);
+                }
             }
-            Object[] hints = ValidationAnnotationUtils.determineValidationHints(annotation);
-            if (hints != null) {
-                return hints;
+        } else if (target instanceof Collection<?> elements) {
+            for (Object element : elements) {
+                if (element instanceof Authorize) {
+                    BeanKit.copyProperties(authorize, element, copyOptions);
+                }
             }
         }
-        return null;
-    }
-
-    /**
-     * Validates the bound argument after its identity fields have been populated.
-     *
-     * @param parameter controller parameter declaring the validation hints
-     * @param binder    binder configured for the final argument
-     */
-    public static void validate(MethodParameter parameter, WebDataBinder binder) {
-        Object[] hints = validationHints(parameter);
-        if (hints != null) {
-            binder.validate(hints);
-        }
-    }
-
-    /**
-     * Determines whether the implicit argument is decoded from the request body.
-     *
-     * @param method      HTTP request method
-     * @param contentType request content type, including optional parameters
-     * @return {@code true} for JSON POST, PUT, PATCH and DELETE requests
-     */
-    public static boolean jsonBody(String method, String contentType) {
-        return (Http.Method.POST.value().equals(method) || Http.Method.PUT.value().equals(method)
-                || Http.Method.PATCH.value().equals(method) || Http.Method.DELETE.value().equals(method))
-                && MediaType.isJson(contentType);
     }
 
     /**
@@ -175,38 +143,70 @@ public class RequestBinding {
     }
 
     /**
-     * Replaces request identity fields with the current context snapshot before controller validation.
-     * <p>
-     * Only fields declared by {@link Authorize} participate; inherited query fields and application data remain
-     * unchanged. Null identity fields are also copied so submitted roles or other claims cannot survive an absent
-     * context value. Missing and anonymous contexts clear identity claims without requiring authentication. Arrays and
-     * collections share one detached snapshot, and their direct elements are processed independently.
+     * Determines whether the implicit argument is decoded from the request body.
      *
-     * @param target    request object, array, or collection to bind; unrelated values are ignored
-     * @param authorize identity resolved by the server, or null for an anonymous request
+     * @param method      HTTP request method
+     * @param contentType request content type, including optional parameters
+     * @return {@code true} for JSON POST, PUT, PATCH and DELETE requests
      */
-    public static void bindAuthorize(Object target, Authorize authorize) {
-        if (authorize == null) {
-            authorize = new Authorize();
+    public static boolean jsonBody(String method, String contentType) {
+        return (Http.Method.POST.value().equals(method) || Http.Method.PUT.value().equals(method)
+                || Http.Method.PATCH.value().equals(method) || Http.Method.DELETE.value().equals(method))
+                && MediaType.isJson(contentType);
+    }
+
+    /**
+     * Determines whether the JSON codec should handle a value. Raw strings and byte arrays belong to the transport's
+     * text and binary codecs even when the media type is JSON.
+     *
+     * @param type resolved value type, or {@code null} for an unresolved generic type
+     * @return whether the value requires JSON conversion
+     */
+    public static boolean jsonValue(Class<?> type) {
+        return type != String.class && type != byte[].class;
+    }
+
+    /**
+     * Determines whether the resolved argument requires Bean Validation.
+     *
+     * @param parameter controller method parameter to inspect
+     * @return {@code true} when validation annotations are present
+     */
+    public static boolean requiresValidation(MethodParameter parameter) {
+        return validationHints(parameter) != null;
+    }
+
+    /**
+     * Validates the bound argument after its identity fields have been populated.
+     *
+     * @param parameter controller parameter declaring the validation hints
+     * @param binder    binder configured for the final argument
+     */
+    public static void validate(MethodParameter parameter, WebDataBinder binder) {
+        Object[] hints = validationHints(parameter);
+        if (hints != null) {
+            binder.validate(hints);
         }
-        CopyOptions copyOptions = CopyOptions.of().setEditable(Authorize.class).setTransientSupport(false)
-                .setIgnoreNullValue(false)
-                .setPropertiesFilter((field, value) -> field.getDeclaringClass() == Authorize.class);
-        if (target instanceof Authorize) {
-            BeanKit.copyProperties(authorize, target, copyOptions);
-        } else if (target instanceof Object[] elements) {
-            for (Object element : elements) {
-                if (element instanceof Authorize) {
-                    BeanKit.copyProperties(authorize, element, copyOptions);
-                }
+    }
+
+    /**
+     * Resolves Spring validation groups and composed annotations. The Bus validation aspect interprets its own field
+     * selectors separately.
+     *
+     * @param parameter controller parameter to inspect
+     * @return validation hints, an empty array for the default group, or {@code null} to skip validation
+     */
+    private static Object[] validationHints(MethodParameter parameter) {
+        for (Annotation annotation : parameter.getParameterAnnotations()) {
+            if ("org.miaixz.bus.validate.magic.annotation.Valid".equals(annotation.annotationType().getName())) {
+                continue;
             }
-        } else if (target instanceof Collection<?> elements) {
-            for (Object element : elements) {
-                if (element instanceof Authorize) {
-                    BeanKit.copyProperties(authorize, element, copyOptions);
-                }
+            Object[] hints = ValidationAnnotationUtils.determineValidationHints(annotation);
+            if (hints != null) {
+                return hints;
             }
         }
+        return null;
     }
 
 }

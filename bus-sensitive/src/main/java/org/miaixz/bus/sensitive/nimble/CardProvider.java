@@ -42,16 +42,6 @@ public class CardProvider extends AbstractProvider {
     }
 
     /**
-     * Returns the masking strategy used to register this contract-number provider.
-     *
-     * @return {@link EnumValue.Masking#PAY_SIGN_NO}
-     */
-    @Override
-    public EnumValue.Masking type() {
-        return EnumValue.Masking.PAY_SIGN_NO;
-    }
-
-    /**
      * Applies desensitization logic for contract numbers to the provided value.
      *
      * @param object  The object containing the contract number string to be desensitized.
@@ -72,6 +62,16 @@ public class CardProvider extends AbstractProvider {
                                 StringKit.length(agreementNo),
                                 shield.shadow()),
                         StringKit.fill(3, shield.shadow())));
+    }
+
+    /**
+     * Returns the masking strategy used to register this contract-number provider.
+     *
+     * @return {@link EnumValue.Masking#PAY_SIGN_NO}
+     */
+    @Override
+    public EnumValue.Masking type() {
+        return EnumValue.Masking.PAY_SIGN_NO;
     }
 
 }

@@ -83,46 +83,6 @@ public class KeySystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Returns the created at.
-     *
-     * @return the result
-     */
-
-    public Date getCreatedAt() {
-        return createdAt;
-    }
-
-    /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns the updated at.
-     *
-     * @return the result
-     */
-
-    public Date getUpdatedAt() {
-        return updatedAt;
-    }
-
-    /**
-     * Sets the updated at.
-     *
-     * @param updatedAt the updated at value
-     */
-
-    public void setUpdatedAt(Date updatedAt) {
-        this.updatedAt = updatedAt;
-    }
-
-    /**
      * Returns the event name.
      *
      * @return the result
@@ -133,53 +93,24 @@ public class KeySystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the event name.
-     *
-     * @param eventName the event name value
-     */
-
-    public void setEventName(String eventName) {
-        this.eventName = eventName;
-    }
-
-    /**
-     * Returns the username.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public String getUsername() {
-        return username;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
-     * Sets the username.
-     *
-     * @param username the username value
-     */
-
-    public void setUsername(String username) {
-        this.username = username;
-    }
-
-    /**
-     * Returns the key.
+     * Returns the created at.
      *
      * @return the result
      */
 
-    public String getKey() {
-        return key;
-    }
-
-    /**
-     * Sets the key.
-     *
-     * @param key the key value
-     */
-
-    public void setKey(String key) {
-        this.key = key;
+    public Date getCreatedAt() {
+        return createdAt;
     }
 
     /**
@@ -193,6 +124,56 @@ public class KeySystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
+     * Returns the key.
+     *
+     * @return the result
+     */
+
+    public String getKey() {
+        return key;
+    }
+
+    /**
+     * Returns the updated at.
+     *
+     * @return the result
+     */
+
+    public Date getUpdatedAt() {
+        return updatedAt;
+    }
+
+    /**
+     * Returns the username.
+     *
+     * @return the result
+     */
+
+    public String getUsername() {
+        return username;
+    }
+
+    /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the event name.
+     *
+     * @param eventName the event name value
+     */
+
+    public void setEventName(String eventName) {
+        this.eventName = eventName;
+    }
+
+    /**
      * Sets the id.
      *
      * @param id the id value
@@ -203,14 +184,33 @@ public class KeySystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Returns the string.
+     * Sets the key.
      *
-     * @return the result
+     * @param key the key value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setKey(String key) {
+        this.key = key;
+    }
+
+    /**
+     * Sets the updated at.
+     *
+     * @param updatedAt the updated at value
+     */
+
+    public void setUpdatedAt(Date updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+
+    /**
+     * Sets the username.
+     *
+     * @param username the username value
+     */
+
+    public void setUsername(String username) {
+        this.username = username;
     }
 
 }

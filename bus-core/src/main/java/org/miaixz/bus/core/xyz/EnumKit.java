@@ -55,52 +55,41 @@ public class EnumKit {
     }
 
     /**
-     * Checks if the specified type is an {@code Enum}.
-     *
-     * @param type The type to check.
-     * @return `true` if the type is an {@code Enum}.
-     */
-    public static boolean isEnum(final Type type) {
-        return Assert.notNull(TypeKit.getClass(type)).isEnum();
-    }
-
-    /**
-     * Checks if the specified object is an {@code Enum}.
-     *
-     * @param object The object to check.
-     * @return `true` if the object is an {@code Enum}.
-     */
-    public static boolean isEnum(final Object object) {
-        return Assert.notNull(object).getClass().isEnum();
-    }
-
-    /**
-     * Converts an {@code Enum} to a {@code String} by calling its `name()` method.
-     *
-     * @param e The enum.
-     * @return The name of the enum, or `null` if the enum is `null`.
-     */
-    public static String toString(final Enum<?> e) {
-        return null != e ? e.name() : null;
-    }
-
-    /**
-     * Gets the enum constant at the specified index.
+     * Checks if an enum constant with the specified name exists in the enum class.
      *
      * @param <E>       The enum type.
      * @param enumClass The enum class.
-     * @param index     The index of the enum constant.
-     * @return The enum constant, or `null` if the index is out of bounds.
+     * @param name      The name to find.
+     * @return `true` if the constant exists.
      */
-    public static <E extends Enum<E>> E getEnumAt(final Class<E> enumClass, int index) {
-        if (null == enumClass) {
-            return null;
+    public static <E extends Enum<E>> boolean contains(final Class<E> enumClass, final String name) {
+        final LinkedHashMap<String, E> enumMap = getEnumMap(enumClass);
+        if (CollKit.isEmpty(enumMap)) {
+            return false;
         }
-        final E[] enumConstants = getEnums(enumClass);
-        if (index < 0) {
-            index = enumConstants.length + index;
-        }
-        return index >= 0 && index < enumConstants.length ? enumConstants[index] : null;
+        return enumMap.containsKey(name);
+    }
+
+    /**
+     * Checks if an enum's name matches a string.
+     *
+     * @param e   The enum constant.
+     * @param val The string to compare.
+     * @return `true` if they match.
+     */
+    public static boolean equals(final Enum<?> e, final String val) {
+        return StringKit.equals(toString(e), val);
+    }
+
+    /**
+     * Checks if an enum's name matches a string, ignoring case.
+     *
+     * @param e   The enum constant.
+     * @param val The string to compare.
+     * @return `true` if they match, ignoring case.
+     */
+    public static boolean equalsIgnoreCase(final Enum<?> e, final String val) {
+        return StringKit.equalsIgnoreCase(toString(e), val);
     }
 
     /**
@@ -148,111 +137,6 @@ public class EnumKit {
         } catch (final IllegalArgumentException e) {
             return null;
         }
-    }
-
-    /**
-     * Finds an enum constant by flexibly matching a value against any of its fields (including `name()`).
-     *
-     * @param <E>       The enum type.
-     * @param enumClass The enum class.
-     * @param value     The value to match.
-     * @return The matching enum constant, or `null` if not found.
-     */
-    public static <E extends Enum<E>> E likeValueOf(final Class<E> enumClass, Object value) {
-        if (null == enumClass || null == value) {
-            return null;
-        }
-        if (value instanceof CharSequence) {
-            value = value.toString().trim();
-        }
-
-        final Field[] fields = FieldKit.getFields(enumClass);
-        final E[] enums = getEnums(enumClass);
-        String fieldName;
-        for (final Field field : fields) {
-            fieldName = field.getName();
-            if (field.getType().isEnum() || fieldName.contains("$VALUES")
-                    || (field.getDeclaringClass().equals(Enum.class)
-                            && StringKit.equalsAny(fieldName, "name", "hash", "ordinal"))) {
-                continue;
-            }
-            for (final E enumObj : enums) {
-                if (ObjectKit.equals(value, FieldKit.getFieldValue(enumObj, field))) {
-                    return enumObj;
-                }
-            }
-        }
-        return fromStringQuietly(enumClass, value.toString());
-    }
-
-    /**
-     * Gets a list of the names of all constants in an enum class.
-     *
-     * @param <E>   the enum type
-     * @param clazz The enum class.
-     * @return A list of names.
-     */
-    public static <E extends Enum<E>> List<String> getNames(final Class<E> clazz) {
-        if (null == clazz) {
-            return null;
-        }
-        final E[] enums = getEnums(clazz);
-        if (null == enums) {
-            return null;
-        }
-        final List<String> list = new ArrayList<>(enums.length);
-        for (final E e : enums) {
-            list.add(e.name());
-        }
-        return list;
-    }
-
-    /**
-     * Gets a list of values for a specified field from all constants in an enum class.
-     *
-     * @param <E>       the enum type
-     * @param clazz     The enum class.
-     * @param fieldName The name of the field.
-     * @return A list of field values.
-     */
-    public static <E extends Enum<E>> List<Object> getFieldValues(final Class<E> clazz, final String fieldName) {
-        if (null == clazz || StringKit.isBlank(fieldName)) {
-            return null;
-        }
-        final E[] enums = getEnums(clazz);
-        if (null == enums) {
-            return null;
-        }
-        final List<Object> list = new ArrayList<>(enums.length);
-        for (final E e : enums) {
-            list.add(FieldKit.getFieldValue(e, fieldName));
-        }
-        return list;
-    }
-
-    /**
-     * Gets a list of all field names for an enum class, excluding internal fields.
-     *
-     * @param clazz The enum class.
-     * @return A list of field names.
-     */
-    public static List<String> getFieldNames(final Class<? extends Enum<?>> clazz) {
-        if (null == clazz) {
-            return null;
-        }
-        final List<String> names = new ArrayList<>();
-        final Field[] fields = FieldKit.getFields(clazz);
-        String name;
-        for (final Field field : fields) {
-            name = field.getName();
-            if (field.getType().isEnum() || name.contains("$VALUES") || "ordinal".equals(name)) {
-                continue;
-            }
-            if (!names.contains(name)) {
-                names.add(name);
-            }
-        }
-        return names;
     }
 
     /**
@@ -340,6 +224,65 @@ public class EnumKit {
     }
 
     /**
+     * Gets the enum constant at the specified index.
+     *
+     * @param <E>       The enum type.
+     * @param enumClass The enum class.
+     * @param index     The index of the enum constant.
+     * @return The enum constant, or `null` if the index is out of bounds.
+     */
+    public static <E extends Enum<E>> E getEnumAt(final Class<E> enumClass, int index) {
+        if (null == enumClass) {
+            return null;
+        }
+        final E[] enumConstants = getEnums(enumClass);
+        if (index < 0) {
+            index = enumConstants.length + index;
+        }
+        return index >= 0 && index < enumConstants.length ? enumConstants[index] : null;
+    }
+
+    /**
+     * Creates a `LinkedHashMap` mapping the names of enum constants to the constants themselves, preserving declaration
+     * order.
+     *
+     * @param <E>       The enum type.
+     * @param enumClass The enum class.
+     * @return A map from enum name to enum constant.
+     */
+    public static <E extends Enum<E>> LinkedHashMap<String, E> getEnumMap(final Class<E> enumClass) {
+        if (null == enumClass) {
+            return null;
+        }
+        final LinkedHashMap<String, E> map = new LinkedHashMap<>();
+        for (final E e : getEnums(enumClass)) {
+            map.put(e.name(), e);
+        }
+        return map;
+    }
+
+    /**
+     * Gets all enum constants for a given enum class. Results are cached for performance.
+     *
+     * @param <E>       The enum type.
+     * @param enumClass The enum class.
+     * @return An array of the enum constants.
+     */
+    public static <E extends Enum<E>> E[] getEnums(final Class<E> enumClass) {
+        if (null == enumClass) {
+            return null;
+        }
+        Enum<?>[] enums = CACHE.get(enumClass);
+        if (null == enums) {
+            enums = enumClass.getEnumConstants();
+            if (null != enums) {
+                CACHE.putIfAbsent(enumClass, enums);
+            }
+        }
+        return (E[]) enums;
+    }
+
+    /**
      * Gets the value of a specific field from an enum constant that is found by a condition on another field.
      *
      * @param field     The function to extract the desired field value.
@@ -366,22 +309,51 @@ public class EnumKit {
     }
 
     /**
-     * Creates a `LinkedHashMap` mapping the names of enum constants to the constants themselves, preserving declaration
-     * order.
+     * Gets a list of all field names for an enum class, excluding internal fields.
      *
-     * @param <E>       The enum type.
-     * @param enumClass The enum class.
-     * @return A map from enum name to enum constant.
+     * @param clazz The enum class.
+     * @return A list of field names.
      */
-    public static <E extends Enum<E>> LinkedHashMap<String, E> getEnumMap(final Class<E> enumClass) {
-        if (null == enumClass) {
+    public static List<String> getFieldNames(final Class<? extends Enum<?>> clazz) {
+        if (null == clazz) {
             return null;
         }
-        final LinkedHashMap<String, E> map = new LinkedHashMap<>();
-        for (final E e : getEnums(enumClass)) {
-            map.put(e.name(), e);
+        final List<String> names = new ArrayList<>();
+        final Field[] fields = FieldKit.getFields(clazz);
+        String name;
+        for (final Field field : fields) {
+            name = field.getName();
+            if (field.getType().isEnum() || name.contains("$VALUES") || "ordinal".equals(name)) {
+                continue;
+            }
+            if (!names.contains(name)) {
+                names.add(name);
+            }
         }
-        return map;
+        return names;
+    }
+
+    /**
+     * Gets a list of values for a specified field from all constants in an enum class.
+     *
+     * @param <E>       the enum type
+     * @param clazz     The enum class.
+     * @param fieldName The name of the field.
+     * @return A list of field values.
+     */
+    public static <E extends Enum<E>> List<Object> getFieldValues(final Class<E> clazz, final String fieldName) {
+        if (null == clazz || StringKit.isBlank(fieldName)) {
+            return null;
+        }
+        final E[] enums = getEnums(clazz);
+        if (null == enums) {
+            return null;
+        }
+        final List<Object> list = new ArrayList<>(enums.length);
+        for (final E e : enums) {
+            list.add(FieldKit.getFieldValue(e, fieldName));
+        }
+        return list;
     }
 
     /**
@@ -409,19 +381,80 @@ public class EnumKit {
     }
 
     /**
-     * Checks if an enum constant with the specified name exists in the enum class.
+     * Gets a list of the names of all constants in an enum class.
+     *
+     * @param <E>   the enum type
+     * @param clazz The enum class.
+     * @return A list of names.
+     */
+    public static <E extends Enum<E>> List<String> getNames(final Class<E> clazz) {
+        if (null == clazz) {
+            return null;
+        }
+        final E[] enums = getEnums(clazz);
+        if (null == enums) {
+            return null;
+        }
+        final List<String> list = new ArrayList<>(enums.length);
+        for (final E e : enums) {
+            list.add(e.name());
+        }
+        return list;
+    }
+
+    /**
+     * Checks if the specified type is an {@code Enum}.
+     *
+     * @param type The type to check.
+     * @return `true` if the type is an {@code Enum}.
+     */
+    public static boolean isEnum(final Type type) {
+        return Assert.notNull(TypeKit.getClass(type)).isEnum();
+    }
+
+    /**
+     * Checks if the specified object is an {@code Enum}.
+     *
+     * @param object The object to check.
+     * @return `true` if the object is an {@code Enum}.
+     */
+    public static boolean isEnum(final Object object) {
+        return Assert.notNull(object).getClass().isEnum();
+    }
+
+    /**
+     * Finds an enum constant by flexibly matching a value against any of its fields (including `name()`).
      *
      * @param <E>       The enum type.
      * @param enumClass The enum class.
-     * @param name      The name to find.
-     * @return `true` if the constant exists.
+     * @param value     The value to match.
+     * @return The matching enum constant, or `null` if not found.
      */
-    public static <E extends Enum<E>> boolean contains(final Class<E> enumClass, final String name) {
-        final LinkedHashMap<String, E> enumMap = getEnumMap(enumClass);
-        if (CollKit.isEmpty(enumMap)) {
-            return false;
+    public static <E extends Enum<E>> E likeValueOf(final Class<E> enumClass, Object value) {
+        if (null == enumClass || null == value) {
+            return null;
         }
-        return enumMap.containsKey(name);
+        if (value instanceof CharSequence) {
+            value = value.toString().trim();
+        }
+
+        final Field[] fields = FieldKit.getFields(enumClass);
+        final E[] enums = getEnums(enumClass);
+        String fieldName;
+        for (final Field field : fields) {
+            fieldName = field.getName();
+            if (field.getType().isEnum() || fieldName.contains("$VALUES")
+                    || (field.getDeclaringClass().equals(Enum.class)
+                            && StringKit.equalsAny(fieldName, "name", "hash", "ordinal"))) {
+                continue;
+            }
+            for (final E enumObj : enums) {
+                if (ObjectKit.equals(value, FieldKit.getFieldValue(enumObj, field))) {
+                    return enumObj;
+                }
+            }
+        }
+        return fromStringQuietly(enumClass, value.toString());
     }
 
     /**
@@ -437,46 +470,13 @@ public class EnumKit {
     }
 
     /**
-     * Checks if an enum's name matches a string, ignoring case.
+     * Converts an {@code Enum} to a {@code String} by calling its `name()` method.
      *
-     * @param e   The enum constant.
-     * @param val The string to compare.
-     * @return `true` if they match, ignoring case.
+     * @param e The enum.
+     * @return The name of the enum, or `null` if the enum is `null`.
      */
-    public static boolean equalsIgnoreCase(final Enum<?> e, final String val) {
-        return StringKit.equalsIgnoreCase(toString(e), val);
-    }
-
-    /**
-     * Checks if an enum's name matches a string.
-     *
-     * @param e   The enum constant.
-     * @param val The string to compare.
-     * @return `true` if they match.
-     */
-    public static boolean equals(final Enum<?> e, final String val) {
-        return StringKit.equals(toString(e), val);
-    }
-
-    /**
-     * Gets all enum constants for a given enum class. Results are cached for performance.
-     *
-     * @param <E>       The enum type.
-     * @param enumClass The enum class.
-     * @return An array of the enum constants.
-     */
-    public static <E extends Enum<E>> E[] getEnums(final Class<E> enumClass) {
-        if (null == enumClass) {
-            return null;
-        }
-        Enum<?>[] enums = CACHE.get(enumClass);
-        if (null == enums) {
-            enums = enumClass.getEnumConstants();
-            if (null != enums) {
-                CACHE.putIfAbsent(enumClass, enums);
-            }
-        }
-        return (E[]) enums;
+    public static String toString(final Enum<?> e) {
+        return null != e ? e.name() : null;
     }
 
 }

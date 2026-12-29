@@ -36,6 +36,26 @@ public final class T261TransferSyntax {
     }
 
     /**
+     * Tests whether a transfer syntax identifies lossy T.261 waveform coding.
+     *
+     * @param tsuid source or destination DICOM transfer syntax UID
+     * @return true only for the lossy waveform transfer syntax
+     */
+    public static boolean isLossy(String tsuid) {
+        return UID.T261Lossy.uid.equals(tsuid);
+    }
+
+    /**
+     * Tests whether a transfer syntax is one of the supported T.261 waveform syntaxes.
+     *
+     * @param tsuid source or destination DICOM transfer syntax UID
+     * @return true for a supported lossless or lossy waveform syntax
+     */
+    public static boolean isT261(String tsuid) {
+        return UID.T261Lossless.uid.equals(tsuid) || UID.T261Lossy.uid.equals(tsuid);
+    }
+
+    /**
      * Returns the UID used for lossless T.261 waveform compression.
      *
      * @return lossless waveform transfer syntax UID
@@ -51,26 +71,6 @@ public final class T261TransferSyntax {
      */
     public static String lossy() {
         return UID.T261Lossy.uid;
-    }
-
-    /**
-     * Tests whether a transfer syntax is one of the supported T.261 waveform syntaxes.
-     *
-     * @param tsuid source or destination DICOM transfer syntax UID
-     * @return true for a supported lossless or lossy waveform syntax
-     */
-    public static boolean isT261(String tsuid) {
-        return UID.T261Lossless.uid.equals(tsuid) || UID.T261Lossy.uid.equals(tsuid);
-    }
-
-    /**
-     * Tests whether a transfer syntax identifies lossy T.261 waveform coding.
-     *
-     * @param tsuid source or destination DICOM transfer syntax UID
-     * @return true only for the lossy waveform transfer syntax
-     */
-    public static boolean isLossy(String tsuid) {
-        return UID.T261Lossy.uid.equals(tsuid);
     }
 
 }

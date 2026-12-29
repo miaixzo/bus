@@ -33,13 +33,22 @@ import org.miaixz.bus.cortex.Trait;
 public interface WatchStore {
 
     /**
-     * Saves a tenant-qualified runtime watch. Target transitions and acknowledgements use their dedicated
-     * compare-and-set operations.
+     * Compares the current session, target and generation; rejects stale acknowledgements.
      *
-     * @param watch runtime watch to save
-     * @return saved runtime watch
+     * @param acknowledgement runtime application evidence for the expected target
+     * @param expected        complete expected state for compare-and-set
+     * @return committed runtime acknowledgement
      */
-    Watch save(Watch watch);
+    Watch acknowledge(Watch acknowledgement, Watch expected);
+
+    /**
+     * Deletes the runtime watch identified by tenant and watch identifier.
+     *
+     * @param tenant_id required tenant identity
+     * @param watch_id  exact subscription identifier
+     * @return deleted runtime watch, or null when absent
+     */
+    Watch delete(String tenant_id, String watch_id);
 
     /**
      * Finds a runtime watch by its exact tenant-qualified identity.
@@ -70,31 +79,13 @@ public interface WatchStore {
     List<Watch> query(String tenant_id, String instance_id);
 
     /**
-     * Deletes the runtime watch identified by tenant and watch identifier.
+     * Saves a tenant-qualified runtime watch. Target transitions and acknowledgements use their dedicated
+     * compare-and-set operations.
      *
-     * @param tenant_id required tenant identity
-     * @param watch_id  exact subscription identifier
-     * @return deleted runtime watch, or null when absent
+     * @param watch runtime watch to save
+     * @return saved runtime watch
      */
-    Watch delete(String tenant_id, String watch_id);
-
-    /**
-     * Atomically compares session, target and generation; advances the generation only when the target changes.
-     *
-     * @param next     desired target state
-     * @param expected complete expected state for compare-and-set
-     * @return committed target state
-     */
-    Watch target(Watch next, Watch expected);
-
-    /**
-     * Compares the current session, target and generation; rejects stale acknowledgements.
-     *
-     * @param acknowledgement runtime application evidence for the expected target
-     * @param expected        complete expected state for compare-and-set
-     * @return committed runtime acknowledgement
-     */
-    Watch acknowledge(Watch acknowledgement, Watch expected);
+    Watch save(Watch watch);
 
     /**
      * Saves runtime watch records through the existing single-record contract.
@@ -123,5 +114,14 @@ public interface WatchStore {
     default Suite storeCapabilities() {
         return Suite.of(Trait.BATCH, Trait.QUERY, Trait.DURABLE, Trait.DELETE);
     }
+
+    /**
+     * Atomically compares session, target and generation; advances the generation only when the target changes.
+     *
+     * @param next     desired target state
+     * @param expected complete expected state for compare-and-set
+     * @return committed target state
+     */
+    Watch target(Watch next, Watch expected);
 
 }

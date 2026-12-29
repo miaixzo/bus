@@ -49,18 +49,18 @@ public interface Sensors {
     double getCpuTemperature();
 
     /**
+     * CPU Voltage
+     *
+     * @return CPU Voltage in Volts if available, 0 otherwise.
+     */
+    double getCpuVoltage();
+
+    /**
      * Fan speeds
      *
      * @return Speed in rpm for all fans. May return empty array if no fans detected or 0 fan speed if unable to measure
      *         fan speed.
      */
     int[] getFanSpeeds();
-
-    /**
-     * CPU Voltage
-     *
-     * @return CPU Voltage in Volts if available, 0 otherwise.
-     */
-    double getCpuVoltage();
 
 }

@@ -51,6 +51,15 @@ public class PengZu extends Tradition {
     }
 
     /**
+     * Gets the combined name of the Peng Zu Bai Ji from Heavenly Stem and Earthly Branch.
+     *
+     * @return The combined name as a formatted string.
+     */
+    public String getName() {
+        return String.format("%s %s", pengZuHeavenStem, pengZuEarthBranch);
+    }
+
+    /**
      * Creates a {@code PengZu} instance from a {@link SixtyCycle}.
      *
      * @param sixtyCycle The SixtyCycle (GanZhi).
@@ -61,12 +70,12 @@ public class PengZu extends Tradition {
     }
 
     /**
-     * Gets the combined name of the Peng Zu Bai Ji from Heavenly Stem and Earthly Branch.
+     * Gets the Peng Zu Bai Ji associated with Earthly Branches.
      *
-     * @return The combined name as a formatted string.
+     * @return The {@link PengZuEarthBranch} instance.
      */
-    public String getName() {
-        return String.format("%s %s", pengZuHeavenStem, pengZuEarthBranch);
+    public PengZuEarthBranch getPengZuEarthBranch() {
+        return pengZuEarthBranch;
     }
 
     /**
@@ -76,15 +85,6 @@ public class PengZu extends Tradition {
      */
     public PengZuHeavenStem getPengZuHeavenStem() {
         return pengZuHeavenStem;
-    }
-
-    /**
-     * Gets the Peng Zu Bai Ji associated with Earthly Branches.
-     *
-     * @return The {@link PengZuEarthBranch} instance.
-     */
-    public PengZuEarthBranch getPengZuEarthBranch() {
-        return pengZuEarthBranch;
     }
 
 }

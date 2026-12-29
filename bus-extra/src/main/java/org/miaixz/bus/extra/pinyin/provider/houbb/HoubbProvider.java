@@ -60,16 +60,6 @@ public class HoubbProvider implements PinyinProvider {
     }
 
     /**
-     * Returns the stable Houbb provider name used for named Pinyin provider selection.
-     *
-     * @return {@code houbb}
-     */
-    @Override
-    public String type() {
-        return "houbb";
-    }
-
-    /**
      * Gets the pinyin of a single character. This method is designed to be overridden by subclasses for custom pinyin
      * conversion.
      * <p>
@@ -101,6 +91,16 @@ public class HoubbProvider implements PinyinProvider {
         final String result;
         result = PinyinHelper.toPinyin(str, tone ? PinyinStyleEnum.DEFAULT : PinyinStyleEnum.NORMAL, separator);
         return result;
+    }
+
+    /**
+     * Returns the stable Houbb provider name used for named Pinyin provider selection.
+     *
+     * @return {@code houbb}
+     */
+    @Override
+    public String type() {
+        return "houbb";
     }
 
 }

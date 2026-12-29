@@ -36,14 +36,30 @@ import org.miaixz.bus.core.xyz.ExceptionKit;
 public interface UnaryOperatorX<T> extends UnaryOperator<T>, Serializable {
 
     /**
-     * Returns an identity {@code UnaryOperator} that always returns its input argument.
+     * Applies this operation to the given argument, automatically handling checked exceptions by wrapping them in a
+     * {@link RuntimeException}.
      *
-     * @param <T> The type of the input and output.
-     * @return An identity {@code UnaryOperator}.
+     * @param t The input argument.
+     * @return The result of the operation.
+     * @throws RuntimeException A wrapped runtime exception if a checked exception occurs.
      */
-    static <T> UnaryOperatorX<T> identity() {
-        return t -> t;
+    @Override
+    default T apply(final T t) {
+        try {
+            return applying(t);
+        } catch (final Throwable e) {
+            throw ExceptionKit.wrapRuntime(e);
+        }
     }
+
+    /**
+     * Applies this operation to the given argument, potentially throwing an exception.
+     *
+     * @param t The input argument.
+     * @return The result of the operation.
+     * @throws Throwable Any throwable exception that might occur during the operation.
+     */
+    T applying(T t) throws Throwable;
 
     /**
      * Returns a {@code UnaryOperator} that supports type casting.
@@ -59,29 +75,13 @@ public interface UnaryOperatorX<T> extends UnaryOperator<T>, Serializable {
     }
 
     /**
-     * Applies this operation to the given argument, potentially throwing an exception.
+     * Returns an identity {@code UnaryOperator} that always returns its input argument.
      *
-     * @param t The input argument.
-     * @return The result of the operation.
-     * @throws Throwable Any throwable exception that might occur during the operation.
+     * @param <T> The type of the input and output.
+     * @return An identity {@code UnaryOperator}.
      */
-    T applying(T t) throws Throwable;
-
-    /**
-     * Applies this operation to the given argument, automatically handling checked exceptions by wrapping them in a
-     * {@link RuntimeException}.
-     *
-     * @param t The input argument.
-     * @return The result of the operation.
-     * @throws RuntimeException A wrapped runtime exception if a checked exception occurs.
-     */
-    @Override
-    default T apply(final T t) {
-        try {
-            return applying(t);
-        } catch (final Throwable e) {
-            throw ExceptionKit.wrapRuntime(e);
-        }
+    static <T> UnaryOperatorX<T> identity() {
+        return t -> t;
     }
 
 }

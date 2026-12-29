@@ -37,50 +37,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 public interface FrameCodec extends Decoder<Buffer, List<Frame>> {
 
     /**
-     * Creates the default line codec.
-     *
-     * @return new stateful line-delimited frame codec with default delimiter and limits
-     */
-    static FrameCodec line() {
-        try {
-            return LineCodec.create();
-        } catch (final RuntimeException e) {
-            if (e instanceof ValidateException || e instanceof InternalException) {
-                throw e;
-            }
-            throw new InternalException("Unable to create line frame codec", e);
-        }
-    }
-
-    /**
-     * Creates a fixed-length codec.
-     *
-     * @param length required payload size for every frame
-     * @return new stateful fixed-length codec
-     */
-    static FrameCodec length(final int length) {
-        return FixedCodec.of(length);
-    }
-
-    /**
-     * Creates the default length-field codec.
-     *
-     * @return new stateful codec using the default length-field configuration
-     */
-    static FrameCodec lengthField() {
-        return LengthCodec.create();
-    }
-
-    /**
-     * Creates a raw byte codec.
-     *
-     * @return new raw codec that treats each non-empty input buffer as one frame
-     */
-    static FrameCodec raw() {
-        return RawCodec.create();
-    }
-
-    /**
      * Decodes frames from input.
      *
      * @param input buffer containing newly available encoded bytes
@@ -150,6 +106,50 @@ public interface FrameCodec extends Decoder<Buffer, List<Frame>> {
      */
     default FrameCodec fork() {
         return this;
+    }
+
+    /**
+     * Creates a fixed-length codec.
+     *
+     * @param length required payload size for every frame
+     * @return new stateful fixed-length codec
+     */
+    static FrameCodec length(final int length) {
+        return FixedCodec.of(length);
+    }
+
+    /**
+     * Creates the default length-field codec.
+     *
+     * @return new stateful codec using the default length-field configuration
+     */
+    static FrameCodec lengthField() {
+        return LengthCodec.create();
+    }
+
+    /**
+     * Creates the default line codec.
+     *
+     * @return new stateful line-delimited frame codec with default delimiter and limits
+     */
+    static FrameCodec line() {
+        try {
+            return LineCodec.create();
+        } catch (final RuntimeException e) {
+            if (e instanceof ValidateException || e instanceof InternalException) {
+                throw e;
+            }
+            throw new InternalException("Unable to create line frame codec", e);
+        }
+    }
+
+    /**
+     * Creates a raw byte codec.
+     *
+     * @return new raw codec that treats each non-empty input buffer as one frame
+     */
+    static FrameCodec raw() {
+        return RawCodec.create();
     }
 
     /**

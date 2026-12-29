@@ -65,29 +65,6 @@ public record WebSocketFrame(int opcode, boolean fin, ByteString payload, boolea
     }
 
     /**
-     * Creates a text frame.
-     *
-     * @param value text whose UTF-8 encoding becomes the frame payload
-     * @return final text frame with an immutable encoded payload
-     * @throws ValidateException if the text is {@code null} or contains a prohibited control character
-     */
-    public static WebSocketFrame text(final String value) {
-        return of(Normal._1, true, validateText(value));
-    }
-
-    /**
-     * Creates a text frame.
-     *
-     * @param value UTF-8 bytes to validate and copy
-     * @return final text frame with an immutable payload snapshot
-     * @throws ValidateException if the bytes are {@code null}, malformed UTF-8, or contain prohibited text controls
-     */
-    public static WebSocketFrame text(final ByteString value) {
-        validateText(value);
-        return of(Normal._1, true, value);
-    }
-
-    /**
      * Creates a binary frame.
      *
      * @param payload payload bytes
@@ -118,6 +95,45 @@ public record WebSocketFrame(int opcode, boolean fin, ByteString payload, boolea
     }
 
     /**
+     * Creates a text frame.
+     *
+     * @param value text whose UTF-8 encoding becomes the frame payload
+     * @return final text frame with an immutable encoded payload
+     * @throws ValidateException if the text is {@code null} or contains a prohibited control character
+     */
+    public static WebSocketFrame text(final String value) {
+        return of(Normal._1, true, validateText(value));
+    }
+
+    /**
+     * Creates a text frame.
+     *
+     * @param value UTF-8 bytes to validate and copy
+     * @return final text frame with an immutable payload snapshot
+     * @throws ValidateException if the bytes are {@code null}, malformed UTF-8, or contain prohibited text controls
+     */
+    public static WebSocketFrame text(final ByteString value) {
+        validateText(value);
+        return of(Normal._1, true, value);
+    }
+
+    /**
+     * Decodes text bytes as strict UTF-8.
+     *
+     * @param value bytes to decode without replacement
+     * @return strictly decoded UTF-8 text
+     * @throws ValidateException if the byte sequence is malformed or unmappable
+     */
+    private static String decodeUtf8(final ByteString value) {
+        try {
+            return Charset.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(value.asByteBuffer()).toString();
+        } catch (final CharacterCodingException e) {
+            throw new ValidateException("WebSocket text must be valid UTF-8", e);
+        }
+    }
+
+    /**
      * Creates an internal frame.
      *
      * @param opcode  supported frame opcode
@@ -130,17 +146,16 @@ public record WebSocketFrame(int opcode, boolean fin, ByteString payload, boolea
     }
 
     /**
-     * Validates an opcode.
+     * Validates required references.
      *
-     * @param opcode candidate four-bit frame opcode
-     * @return unchanged supported opcode
-     * @throws ProtocolException if the opcode is reserved or unsupported
+     * @param value reference to validate
+     * @param name  logical reference name included in the validation error
+     * @param <T>   reference type
+     * @return validated non-null reference
+     * @throws ValidateException if {@code value} is {@code null}
      */
-    private static int validateOpcode(final int opcode) {
-        return switch (opcode) {
-            case Normal._0, Normal._1, Builder.WEBSOCKET_OPCODE_BINARY, Normal._8, Builder.WEBSOCKET_OPCODE_PING, Builder.WEBSOCKET_OPCODE_PONG -> opcode;
-            default -> throw new ProtocolException("Invalid WebSocket opcode");
-        };
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
     /**
@@ -157,6 +172,20 @@ public record WebSocketFrame(int opcode, boolean fin, ByteString payload, boolea
             throw new ProtocolException("WebSocket payload is too large");
         }
         return ByteString.of(checked.toByteArray());
+    }
+
+    /**
+     * Validates an opcode.
+     *
+     * @param opcode candidate four-bit frame opcode
+     * @return unchanged supported opcode
+     * @throws ProtocolException if the opcode is reserved or unsupported
+     */
+    private static int validateOpcode(final int opcode) {
+        return switch (opcode) {
+            case Normal._0, Normal._1, Builder.WEBSOCKET_OPCODE_BINARY, Normal._8, Builder.WEBSOCKET_OPCODE_PING, Builder.WEBSOCKET_OPCODE_PONG -> opcode;
+            default -> throw new ProtocolException("Invalid WebSocket opcode");
+        };
     }
 
     /**
@@ -185,35 +214,6 @@ public record WebSocketFrame(int opcode, boolean fin, ByteString payload, boolea
      */
     private static void validateText(final ByteString value) {
         validateText(decodeUtf8(require(value, "WebSocket text")));
-    }
-
-    /**
-     * Decodes text bytes as strict UTF-8.
-     *
-     * @param value bytes to decode without replacement
-     * @return strictly decoded UTF-8 text
-     * @throws ValidateException if the byte sequence is malformed or unmappable
-     */
-    private static String decodeUtf8(final ByteString value) {
-        try {
-            return Charset.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(value.asByteBuffer()).toString();
-        } catch (final CharacterCodingException e) {
-            throw new ValidateException("WebSocket text must be valid UTF-8", e);
-        }
-    }
-
-    /**
-     * Validates required references.
-     *
-     * @param value reference to validate
-     * @param name  logical reference name included in the validation error
-     * @param <T>   reference type
-     * @return validated non-null reference
-     * @throws ValidateException if {@code value} is {@code null}
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
 }

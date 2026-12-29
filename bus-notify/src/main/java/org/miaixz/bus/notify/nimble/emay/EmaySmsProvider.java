@@ -57,28 +57,6 @@ public class EmaySmsProvider extends AbstractProvider<EmayNotice, Context> {
     }
 
     /**
-     * Prepares the parameters map for the Emay SMS API request.
-     *
-     * @param appId     The application ID.
-     * @param secretKey The secret key for signing.
-     * @param phone     The recipient's phone number.
-     * @param message   The content of the SMS message.
-     * @return A map of parameters for the request.
-     */
-    private static Map<String, String> getParamsMap(String appId, String secretKey, String phone, String message) {
-        Map<String, String> params = new HashMap<>();
-        // Timestamp (required), format: yyyyMMddHHmmss
-        String timestamp = DateKit.format(new Date(), DateTimeFormatter.ofPattern(Fields.PURE_DATETIME));
-        String sign = Builder.md5(appId + secretKey + timestamp);
-        params.put("appId", appId);
-        params.put("timestamp", timestamp);
-        params.put("sign", sign);
-        params.put("mobiles", phone);
-        params.put("content", UrlEncoder.encodeAll(message, Charset.UTF_8));
-        return params;
-    }
-
-    /**
      * Sends an SMS notification using the Emay SMS service.
      *
      * @param entity The {@link EmayNotice} containing the SMS details like recipient and content.
@@ -99,6 +77,28 @@ public class EmaySmsProvider extends AbstractProvider<EmayNotice, Context> {
         return Message.<Void>builder()
                 .code(String.valueOf(Http.Status.OK).equals(code) ? ErrorCode._SUCCESS.getKey() : code)
                 .desc(JsonKit.getValue(response, "errmsg")).build();
+    }
+
+    /**
+     * Prepares the parameters map for the Emay SMS API request.
+     *
+     * @param appId     The application ID.
+     * @param secretKey The secret key for signing.
+     * @param phone     The recipient's phone number.
+     * @param message   The content of the SMS message.
+     * @return A map of parameters for the request.
+     */
+    private static Map<String, String> getParamsMap(String appId, String secretKey, String phone, String message) {
+        Map<String, String> params = new HashMap<>();
+        // Timestamp (required), format: yyyyMMddHHmmss
+        String timestamp = DateKit.format(new Date(), DateTimeFormatter.ofPattern(Fields.PURE_DATETIME));
+        String sign = Builder.md5(appId + secretKey + timestamp);
+        params.put("appId", appId);
+        params.put("timestamp", timestamp);
+        params.put("sign", sign);
+        params.put("mobiles", phone);
+        params.put("content", UrlEncoder.encodeAll(message, Charset.UTF_8));
+        return params;
     }
 
 }

@@ -94,10 +94,29 @@ public class MySql extends AbstractDialect {
     private static final String TO = "TO";
 
     /**
+     * Matches only the functional index expression generated for an integer-equality predicate.
+     */
+    private static final Pattern CONDITIONAL_KEY = Pattern.compile(
+            "\\(case when \\(`([a-z_][a-z_0-9]*)` = (-?[0-9]+)\\) then `([a-z_][a-z_0-9]*)` else null end\\)",
+            Pattern.CASE_INSENSITIVE);
+
+    /**
      * Creates the MySQL dialect.
      */
     public MySql() {
         super("MySQL", "jdbc:mysql:");
+    }
+
+    /**
+     * Builds paginated SQL using MySQL {@code LIMIT/OFFSET} syntax.
+     *
+     * @param originalSql the original SQL statement
+     * @param pageable    the requested pagination information
+     * @return the paginated SQL statement
+     */
+    @Override
+    public String buildPaginationSql(String originalSql, Pageable pageable) {
+        return buildPaginatedSql(originalSql, pageable);
     }
 
     /**
@@ -114,24 +133,73 @@ public class MySql extends AbstractDialect {
     }
 
     /**
-     * Enables keyword delimiters when the framework generates mapper SQL.
+     * Creates an explicitly selected MySQL database namespace if it is missing.
      *
-     * @return true for MySQL
+     * @param schema destination MySQL catalog
+     * @return the generated create-database statement
      */
     @Override
-    public boolean rendersColumns() {
-        return true;
+    public String createSchema(String schema) {
+        return CREATE_DATABASE_IF_ABSENT + Symbol.SPACE + quotePhysicalIdentifier(schema, schemaQuote());
     }
 
     /**
-     * Applies the same identifier delimiters to generated schema statements.
+     * Creates a normal unique index or a conditional MySQL functional index.
      *
-     * @param identifier physical identifier
-     * @return the rendered identifier
+     * @param table table receiving the index
+     * @param index mapped unique index definition
+     * @return generated index definition
      */
     @Override
-    protected String identifier(String identifier) {
-        return column(identifier);
+    public String createUnique(TableMeta table, IndexMeta index) {
+        if (index.predicate() == null) {
+            return super.createUnique(table, index);
+        }
+        String predicate = IndexMeta.integerEquality(index.predicate());
+        if (predicate == null || index.columns().size() != 1) {
+            throw unsupportedSchema("CREATE_CONDITIONAL_UNIQUE", table);
+        }
+        String[] condition = predicate.split(" = ", 2);
+        String column = quotePhysicalIdentifier(unquote(index.columns().getFirst()), schemaQuote());
+        return "CREATE UNIQUE INDEX " + quotePhysicalIdentifier(unquote(index.name()), schemaQuote()) + " ON "
+                + tableName(table) + " ((CASE WHEN " + quotePhysicalIdentifier(condition[0], schemaQuote()) + " = "
+                + condition[1] + " THEN " + column + " ELSE NULL END))";
+    }
+
+    /**
+     * Builds the DDL used to drop a MySQL foreign key.
+     *
+     * @param table      the mapper table metadata
+     * @param foreignKey the mapper foreign key metadata
+     * @return the generated drop-foreign-key SQL
+     */
+    @Override
+    public String dropForeignKey(TableMeta table, ForeignKeyMeta foreignKey) {
+        return "ALTER TABLE " + tableName(table) + " DROP FOREIGN KEY " + identifier(foreignKey.name());
+    }
+
+    /**
+     * Builds the DDL used to drop an index from a table.
+     *
+     * @param table the mapper table metadata
+     * @param index the mapper index metadata
+     * @return the generated drop-index SQL
+     */
+    @Override
+    public String dropIndex(TableMeta table, IndexMeta index) {
+        return mysqlDropIndex(table, index);
+    }
+
+    /**
+     * Builds the DDL used to drop a MySQL primary key.
+     *
+     * @param table      the mapper table metadata
+     * @param primaryKey the mapper primary key metadata
+     * @return the generated drop-primary-key SQL
+     */
+    @Override
+    public String dropPrimaryKey(TableMeta table, PrimaryKeyMeta primaryKey) {
+        return "ALTER TABLE " + tableName(table) + " DROP PRIMARY KEY";
     }
 
     /**
@@ -145,35 +213,51 @@ public class MySql extends AbstractDialect {
     }
 
     /**
-     * Returns the database behavior set advertised by this dialect.
+     * Identifies MySQL's duplicate index name error.
      *
-     * @return the supported behavior set
+     * @param failure the index creation error
+     * @return whether MySQL reported a duplicate key name
      */
     @Override
-    public EnumSet<Behavior> types() {
-        var types = schemaTypes(getUpsertType());
-        types.add(Behavior.REORDER_COLUMNS);
-        return types;
+    public boolean isDuplicateIndexName(SQLException failure) {
+        return failure.getErrorCode() == 1061 || super.isDuplicateIndexName(failure);
     }
 
     /**
-     * Reports support for single-column conditional unique functional indexes on MySQL 8+.
+     * Builds the DDL used to set a MySQL column comment.
      *
-     * @return whether the dialect can represent a conditional uniqueness rule
+     * @param table  the mapper table metadata
+     * @param column the mapper column metadata
+     * @return the generated column-comment SQL
      */
     @Override
-    public boolean supportsConditionalUniqueIndexes() {
-        return true;
+    public String modifyColumnComment(TableMeta table, ColumnMeta column) {
+        return mysqlModifyColumnComment(table, column);
     }
 
     /**
-     * Reports MySQL's table-local index naming.
+     * Builds the DDL used to set a MySQL table comment.
      *
-     * @return true for MySQL
+     * @param table the mapper table metadata
+     * @return the generated table-comment SQL
      */
     @Override
-    protected boolean tableLocalIndexNames() {
-        return true;
+    public String modifyTableComment(TableMeta table) {
+        return mysqlModifyTableComment(table);
+    }
+
+    /**
+     * Transfers a table to another MySQL catalog using the native rename operation.
+     *
+     * @param table  mapped source table
+     * @param schema destination MySQL catalog
+     * @return the generated rename statement
+     */
+    @Override
+    public String moveTable(TableMeta table, String schema) {
+        return RENAME_TABLE + Symbol.SPACE + tableName(table) + Symbol.SPACE + TO + Symbol.SPACE
+                + quotePhysicalIdentifier(schema, schemaQuote()) + Symbol.DOT
+                + quotePhysicalIdentifier(unquote(table.table()), schemaQuote());
     }
 
     /**
@@ -220,101 +304,13 @@ public class MySql extends AbstractDialect {
     }
 
     /**
-     * Identifies MySQL's duplicate index name error.
+     * Enables keyword delimiters when the framework generates mapper SQL.
      *
-     * @param failure the index creation error
-     * @return whether MySQL reported a duplicate key name
+     * @return true for MySQL
      */
     @Override
-    public boolean isDuplicateIndexName(SQLException failure) {
-        return failure.getErrorCode() == 1061 || super.isDuplicateIndexName(failure);
-    }
-
-    /**
-     * Creates a normal unique index or a conditional MySQL functional index.
-     *
-     * @param table table receiving the index
-     * @param index mapped unique index definition
-     * @return generated index definition
-     */
-    @Override
-    public String createUnique(TableMeta table, IndexMeta index) {
-        if (index.predicate() == null) {
-            return super.createUnique(table, index);
-        }
-        String predicate = IndexMeta.integerEquality(index.predicate());
-        if (predicate == null || index.columns().size() != 1) {
-            throw unsupportedSchema("CREATE_CONDITIONAL_UNIQUE", table);
-        }
-        String[] condition = predicate.split(" = ", 2);
-        String column = quotePhysicalIdentifier(unquote(index.columns().getFirst()), schemaQuote());
-        return "CREATE UNIQUE INDEX " + quotePhysicalIdentifier(unquote(index.name()), schemaQuote()) + " ON "
-                + tableName(table) + " ((CASE WHEN " + quotePhysicalIdentifier(condition[0], schemaQuote()) + " = "
-                + condition[1] + " THEN " + column + " ELSE NULL END))";
-    }
-
-    /**
-     * Builds the DDL used to drop an index from a table.
-     *
-     * @param table the mapper table metadata
-     * @param index the mapper index metadata
-     * @return the generated drop-index SQL
-     */
-    @Override
-    public String dropIndex(TableMeta table, IndexMeta index) {
-        return mysqlDropIndex(table, index);
-    }
-
-    /**
-     * Reports the native column default removal supported by this dialect.
-     *
-     * @return true when an ALTER COLUMN DROP DEFAULT statement can be generated
-     */
-    @Override
-    protected boolean supportsStandardColumnDefault() {
+    public boolean rendersColumns() {
         return true;
-    }
-
-    /**
-     * Supplies the MySQL identifier delimiter for physical maintenance operations.
-     *
-     * @return MySQL backtick delimiter
-     */
-    @Override
-    protected String schemaQuote() {
-        return Symbol.BACKTICK;
-    }
-
-    /**
-     * Matches only the functional index expression generated for an integer-equality predicate.
-     */
-    private static final Pattern CONDITIONAL_KEY = Pattern.compile(
-            "\\(case when \\(`([a-z_][a-z_0-9]*)` = (-?[0-9]+)\\) then `([a-z_][a-z_0-9]*)` else null end\\)",
-            Pattern.CASE_INSENSITIVE);
-
-    /**
-     * Creates an explicitly selected MySQL database namespace if it is missing.
-     *
-     * @param schema destination MySQL catalog
-     * @return the generated create-database statement
-     */
-    @Override
-    public String createSchema(String schema) {
-        return CREATE_DATABASE_IF_ABSENT + Symbol.SPACE + quotePhysicalIdentifier(schema, schemaQuote());
-    }
-
-    /**
-     * Transfers a table to another MySQL catalog using the native rename operation.
-     *
-     * @param table  mapped source table
-     * @param schema destination MySQL catalog
-     * @return the generated rename statement
-     */
-    @Override
-    public String moveTable(TableMeta table, String schema) {
-        return RENAME_TABLE + Symbol.SPACE + tableName(table) + Symbol.SPACE + TO + Symbol.SPACE
-                + quotePhysicalIdentifier(schema, schemaQuote()) + Symbol.DOT
-                + quotePhysicalIdentifier(unquote(table.table()), schemaQuote());
     }
 
     /**
@@ -379,6 +375,17 @@ public class MySql extends AbstractDialect {
     }
 
     /**
+     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
+     *
+     * @param column the mapper column metadata
+     * @return the SQL type descriptor for the column
+     */
+    @Override
+    public SqlTypeDescriptor resolveType(ColumnMeta column) {
+        return mysqlType(column);
+    }
+
+    /**
      * Restores a named check constraint from a single catalogue definition in this dialect.
      *
      * @param table      physical table receiving the check
@@ -392,14 +399,36 @@ public class MySql extends AbstractDialect {
     }
 
     /**
-     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
+     * Reports support for single-column conditional unique functional indexes on MySQL 8+.
      *
-     * @param column the mapper column metadata
-     * @return the SQL type descriptor for the column
+     * @return whether the dialect can represent a conditional uniqueness rule
      */
     @Override
-    public SqlTypeDescriptor resolveType(ColumnMeta column) {
-        return mysqlType(column);
+    public boolean supportsConditionalUniqueIndexes() {
+        return true;
+    }
+
+    /**
+     * Returns the database behavior set advertised by this dialect.
+     *
+     * @return the supported behavior set
+     */
+    @Override
+    public EnumSet<Behavior> types() {
+        var types = schemaTypes(getUpsertType());
+        types.add(Behavior.REORDER_COLUMNS);
+        return types;
+    }
+
+    /**
+     * Applies the same identifier delimiters to generated schema statements.
+     *
+     * @param identifier physical identifier
+     * @return the rendered identifier
+     */
+    @Override
+    protected String identifier(String identifier) {
+        return column(identifier);
     }
 
     /**
@@ -415,62 +444,56 @@ public class MySql extends AbstractDialect {
     }
 
     /**
-     * Builds the DDL used to set a MySQL table comment.
+     * Supplies the MySQL identifier delimiter for physical maintenance operations.
      *
-     * @param table the mapper table metadata
-     * @return the generated table-comment SQL
+     * @return MySQL backtick delimiter
      */
     @Override
-    public String modifyTableComment(TableMeta table) {
-        return mysqlModifyTableComment(table);
+    protected String schemaQuote() {
+        return Symbol.BACKTICK;
     }
 
     /**
-     * Builds the DDL used to set a MySQL column comment.
+     * Reports the native column default removal supported by this dialect.
      *
-     * @param table  the mapper table metadata
-     * @param column the mapper column metadata
-     * @return the generated column-comment SQL
+     * @return true when an ALTER COLUMN DROP DEFAULT statement can be generated
      */
     @Override
-    public String modifyColumnComment(TableMeta table, ColumnMeta column) {
-        return mysqlModifyColumnComment(table, column);
+    protected boolean supportsStandardColumnDefault() {
+        return true;
     }
 
     /**
-     * Builds the DDL used to drop a MySQL primary key.
+     * Reports MySQL's table-local index naming.
      *
-     * @param table      the mapper table metadata
-     * @param primaryKey the mapper primary key metadata
-     * @return the generated drop-primary-key SQL
+     * @return true for MySQL
      */
     @Override
-    public String dropPrimaryKey(TableMeta table, PrimaryKeyMeta primaryKey) {
-        return "ALTER TABLE " + tableName(table) + " DROP PRIMARY KEY";
+    protected boolean tableLocalIndexNames() {
+        return true;
     }
 
     /**
-     * Builds the DDL used to drop a MySQL foreign key.
+     * Extracts an actual column name from the start of a MySQL catalogue definition.
      *
-     * @param table      the mapper table metadata
-     * @param foreignKey the mapper foreign key metadata
-     * @return the generated drop-foreign-key SQL
+     * @param definition intact column definition beginning with a quoted identifier
+     * @return unescaped physical column name
+     * @throws SQLException when the column identifier is incomplete
      */
-    @Override
-    public String dropForeignKey(TableMeta table, ForeignKeyMeta foreignKey) {
-        return "ALTER TABLE " + tableName(table) + " DROP FOREIGN KEY " + identifier(foreignKey.name());
-    }
-
-    /**
-     * Builds paginated SQL using MySQL {@code LIMIT/OFFSET} syntax.
-     *
-     * @param originalSql the original SQL statement
-     * @param pageable    the requested pagination information
-     * @return the paginated SQL statement
-     */
-    @Override
-    public String buildPaginationSql(String originalSql, Pageable pageable) {
-        return buildPaginatedSql(originalSql, pageable);
+    private String columnName(String definition) throws SQLException {
+        StringBuilder result = new StringBuilder();
+        for (int i = 1; i < definition.length(); i++) {
+            char ch = definition.charAt(i);
+            if (ch == Symbol.C_BACKTICK
+                    && (i + 1 == definition.length() || definition.charAt(i + 1) != Symbol.C_BACKTICK)) {
+                return result.toString();
+            }
+            if (ch == Symbol.C_BACKTICK) {
+                i++;
+            }
+            result.append(ch);
+        }
+        throw new SQLException("Incomplete physical column identifier");
     }
 
     /**
@@ -516,29 +539,6 @@ public class MySql extends AbstractDialect {
         }
         result.add(body.substring(start).strip());
         return result;
-    }
-
-    /**
-     * Extracts an actual column name from the start of a MySQL catalogue definition.
-     *
-     * @param definition intact column definition beginning with a quoted identifier
-     * @return unescaped physical column name
-     * @throws SQLException when the column identifier is incomplete
-     */
-    private String columnName(String definition) throws SQLException {
-        StringBuilder result = new StringBuilder();
-        for (int i = 1; i < definition.length(); i++) {
-            char ch = definition.charAt(i);
-            if (ch == Symbol.C_BACKTICK
-                    && (i + 1 == definition.length() || definition.charAt(i + 1) != Symbol.C_BACKTICK)) {
-                return result.toString();
-            }
-            if (ch == Symbol.C_BACKTICK) {
-                i++;
-            }
-            result.append(ch);
-        }
-        throw new SQLException("Incomplete physical column identifier");
     }
 
 }

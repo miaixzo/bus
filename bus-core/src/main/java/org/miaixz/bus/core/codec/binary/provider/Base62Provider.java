@@ -54,26 +54,25 @@ public class Base62Provider implements Encoder<byte[], byte[]>, Decoder<byte[], 
     }
 
     /**
-     * Validates and translates indices using the supplied dictionary. Negative dictionary entries indicate invalid
-     * input bytes.
+     * Decodes a Base62 byte array using the GMP-style alphabet.
      *
-     * @param indices    The byte array of indices.
-     * @param dictionary The dictionary to use for translation.
-     * @return The translated byte array.
-     * @throws IllegalArgumentException If an index is outside the dictionary or maps to an invalid entry.
+     * @param encoded The Base62 byte array to decode.
+     * @return The decoded byte array.
      */
-    public static byte[] translate(final byte[] indices, final byte[] dictionary) {
-        final byte[] translation = new byte[indices.length];
+    @Override
+    public byte[] decode(final byte[] encoded) {
+        return decode(encoded, false);
+    }
 
-        for (int i = 0; i < indices.length; i++) {
-            if (indices[i] < 0 || indices[i] >= dictionary.length || dictionary[indices[i]] < 0) {
-                throw new IllegalArgumentException(
-                        "Invalid char '" + (char) (indices[i] & 0xff) + "' at [" + i + Symbol.BRACKET_RIGHT);
-            }
-            translation[i] = dictionary[indices[i]];
-        }
-
-        return translation;
+    /**
+     * Encodes a byte array into a Base62 byte array using the GMP-style alphabet.
+     *
+     * @param data The byte array to encode.
+     * @return The Base62 encoded byte array.
+     */
+    @Override
+    public byte[] encode(final byte[] data) {
+        return encode(data, false);
     }
 
     /**
@@ -118,26 +117,16 @@ public class Base62Provider implements Encoder<byte[], byte[]>, Decoder<byte[], 
     }
 
     /**
-     * Estimates the length of the output when converting between bases.
+     * Decodes a Base62 byte array.
      *
-     * @param inputLength The length of the input array.
-     * @param sourceBase  The source base.
-     * @param targetBase  The target base.
-     * @return The estimated output length.
+     * @param encoded     The Base62 byte array to decode.
+     * @param useInverted If {@code true}, the inverted alphabet is used for decoding; otherwise, the GMP-style alphabet
+     *                    is used.
+     * @return The decoded byte array.
      */
-    private static int estimateOutputLength(final int inputLength, final int sourceBase, final int targetBase) {
-        return (int) Math.ceil((Math.log(sourceBase) / Math.log(targetBase)) * inputLength);
-    }
-
-    /**
-     * Encodes a byte array into a Base62 byte array using the GMP-style alphabet.
-     *
-     * @param data The byte array to encode.
-     * @return The Base62 encoded byte array.
-     */
-    @Override
-    public byte[] encode(final byte[] data) {
-        return encode(data, false);
+    public byte[] decode(final byte[] encoded, final boolean useInverted) {
+        final Base62Decoder decoder = useInverted ? Base62Decoder.INVERTED_DECODER : Base62Decoder.GMP_DECODER;
+        return decoder.decode(encoded);
     }
 
     /**
@@ -153,27 +142,38 @@ public class Base62Provider implements Encoder<byte[], byte[]>, Decoder<byte[], 
     }
 
     /**
-     * Decodes a Base62 byte array using the GMP-style alphabet.
+     * Validates and translates indices using the supplied dictionary. Negative dictionary entries indicate invalid
+     * input bytes.
      *
-     * @param encoded The Base62 byte array to decode.
-     * @return The decoded byte array.
+     * @param indices    The byte array of indices.
+     * @param dictionary The dictionary to use for translation.
+     * @return The translated byte array.
+     * @throws IllegalArgumentException If an index is outside the dictionary or maps to an invalid entry.
      */
-    @Override
-    public byte[] decode(final byte[] encoded) {
-        return decode(encoded, false);
+    public static byte[] translate(final byte[] indices, final byte[] dictionary) {
+        final byte[] translation = new byte[indices.length];
+
+        for (int i = 0; i < indices.length; i++) {
+            if (indices[i] < 0 || indices[i] >= dictionary.length || dictionary[indices[i]] < 0) {
+                throw new IllegalArgumentException(
+                        "Invalid char '" + (char) (indices[i] & 0xff) + "' at [" + i + Symbol.BRACKET_RIGHT);
+            }
+            translation[i] = dictionary[indices[i]];
+        }
+
+        return translation;
     }
 
     /**
-     * Decodes a Base62 byte array.
+     * Estimates the length of the output when converting between bases.
      *
-     * @param encoded     The Base62 byte array to decode.
-     * @param useInverted If {@code true}, the inverted alphabet is used for decoding; otherwise, the GMP-style alphabet
-     *                    is used.
-     * @return The decoded byte array.
+     * @param inputLength The length of the input array.
+     * @param sourceBase  The source base.
+     * @param targetBase  The target base.
+     * @return The estimated output length.
      */
-    public byte[] decode(final byte[] encoded, final boolean useInverted) {
-        final Base62Decoder decoder = useInverted ? Base62Decoder.INVERTED_DECODER : Base62Decoder.GMP_DECODER;
-        return decoder.decode(encoded);
+    private static int estimateOutputLength(final int inputLength, final int sourceBase, final int targetBase) {
+        return (int) Math.ceil((Math.log(sourceBase) / Math.log(targetBase)) * inputLength);
     }
 
 }

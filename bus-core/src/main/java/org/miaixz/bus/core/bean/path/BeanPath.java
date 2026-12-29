@@ -131,46 +131,6 @@ public class BeanPath<T> implements Iterator<BeanPath<T>> {
     }
 
     /**
-     * Creates a new {@code BeanPath} instance with a default bean factory.
-     *
-     * @param expression The path expression.
-     * @return a new {@code BeanPath} instance.
-     */
-    public static BeanPath<Object> of(final String expression) {
-        return new BeanPath<>(expression, DefaultNodeBeanFactory.INSTANCE);
-    }
-
-    /**
-     * Creates a new {@code BeanPath} instance with a custom bean factory.
-     *
-     * @param expression  The path expression.
-     * @param beanFactory The factory for creating, getting, and setting bean values.
-     * @param <T>         The type of the bean.
-     * @return a new {@code BeanPath} instance.
-     */
-    public static <T> BeanPath<T> of(final String expression, final NodeBeanFactory<T> beanFactory) {
-        return new BeanPath<>(expression, beanFactory);
-    }
-
-    /**
-     * Gets the current node of the expression.
-     *
-     * @return The current {@link Node}.
-     */
-    public Node getNode() {
-        return this.node;
-    }
-
-    /**
-     * Gets the remaining (child) part of the expression.
-     *
-     * @return The child expression string, or null if this is the last node.
-     */
-    public String getChild() {
-        return this.child;
-    }
-
-    /**
      * Returns true if the iteration has more elements.
      *
      * @return true if the iteration has more elements
@@ -199,6 +159,34 @@ public class BeanPath<T> implements Iterator<BeanPath<T>> {
     }
 
     /**
+     * Returns the string representation of this object.
+     *
+     * @return the string representation
+     */
+    @Override
+    public String toString() {
+        return "BeanPath{" + "node=" + node + ", child='" + child + Symbol.C_SINGLE_QUOTE + Symbol.C_BRACE_RIGHT;
+    }
+
+    /**
+     * Gets the remaining (child) part of the expression.
+     *
+     * @return The child expression string, or null if this is the last node.
+     */
+    public String getChild() {
+        return this.child;
+    }
+
+    /**
+     * Gets the current node of the expression.
+     *
+     * @return The current {@link Node}.
+     */
+    public Node getNode() {
+        return this.node;
+    }
+
+    /**
      * Recursively gets the value corresponding to this path from the given bean.
      *
      * @param bean The root bean object.
@@ -213,6 +201,28 @@ public class BeanPath<T> implements Iterator<BeanPath<T>> {
             return value;
         }
         return next().getValue((T) value);
+    }
+
+    /**
+     * Creates a new {@code BeanPath} instance with a default bean factory.
+     *
+     * @param expression The path expression.
+     * @return a new {@code BeanPath} instance.
+     */
+    public static BeanPath<Object> of(final String expression) {
+        return new BeanPath<>(expression, DefaultNodeBeanFactory.INSTANCE);
+    }
+
+    /**
+     * Creates a new {@code BeanPath} instance with a custom bean factory.
+     *
+     * @param expression  The path expression.
+     * @param beanFactory The factory for creating, getting, and setting bean values.
+     * @param <T>         The type of the bean.
+     * @return a new {@code BeanPath} instance.
+     */
+    public static <T> BeanPath<T> of(final String expression, final NodeBeanFactory<T> beanFactory) {
+        return new BeanPath<>(expression, beanFactory);
     }
 
     /**
@@ -246,16 +256,6 @@ public class BeanPath<T> implements Iterator<BeanPath<T>> {
             return beanFactory.setValue(bean, newSubBean, this);
         }
         return bean;
-    }
-
-    /**
-     * Returns the string representation of this object.
-     *
-     * @return the string representation
-     */
-    @Override
-    public String toString() {
-        return "BeanPath{" + "node=" + node + ", child='" + child + Symbol.C_SINGLE_QUOTE + Symbol.C_BRACE_RIGHT;
     }
 
 }

@@ -67,20 +67,43 @@ public class MariaDbDataBaseQuery extends AbstractDatabaseQuery {
     }
 
     /**
-     * Retrieves information for all tables in the database.
+     * Retrieves primary key information for a specific table.
      *
-     * @return A list of {@link MariadbTable} objects, each representing a table.
+     * @param table The name of the table.
+     * @return A list of {@link PrimaryKey} objects for the specified table.
      * @throws InternalException if an error occurs during the query.
      */
     @Override
-    public List<MariadbTable> getTables() throws InternalException {
+    public List<? extends PrimaryKey> getPrimaryKeys(String table) throws InternalException {
         ResultSet resultSet = null;
         try {
-            // Query for tables
-            resultSet = getMetaData()
-                    .getTables(getCatalog(), getSchema(), Builder.PERCENT_SIGN, new String[] { "TABLE" });
-            // Map the result set to a list of MariadbTable objects
-            return Mapping.convertList(resultSet, MariadbTable.class);
+            // Query for primary keys
+            resultSet = getMetaData().getPrimaryKeys(getCatalog(), getSchema(), table);
+            // Map the result set to a list of MariadbPrimaryKey objects
+            return Mapping.convertList(resultSet, MariadbPrimaryKey.class);
+        } catch (SQLException e) {
+            throw new InternalException(e);
+        } finally {
+            close(resultSet, this.connection);
+        }
+    }
+
+    /**
+     * Retrieves primary key information for all tables.
+     *
+     * @return A list of {@link PrimaryKey} objects for all tables.
+     * @throws InternalException if an error occurs during the query.
+     */
+    @Override
+    public List<? extends PrimaryKey> getPrimaryKeys() throws InternalException {
+        ResultSet resultSet = null;
+        try {
+            // Custom SQL for better performance when querying all primary keys
+            String sql = "SELECT A.TABLE_SCHEMA TABLE_CAT, NULL TABLE_SCHEM, A.TABLE_NAME, A.COLUMN_NAME, B.SEQ_IN_INDEX KEY_SEQ, B.INDEX_NAME PK_NAME FROM INFORMATION_SCHEMA.COLUMNS A, INFORMATION_SCHEMA.STATISTICS B WHERE A.COLUMN_KEY in('PRI', 'pri') AND B.INDEX_NAME = 'PRIMARY' AND (A.TABLE_SCHEMA = '%s') AND (B.TABLE_SCHEMA = '%s') AND A.TABLE_SCHEMA = B.TABLE_SCHEMA AND A.TABLE_NAME = B.TABLE_NAME AND A.COLUMN_NAME = B.COLUMN_NAME ORDER BY A.COLUMN_NAME";
+            // Format SQL with the database name
+            String database = getDataBase().getDatabase();
+            resultSet = prepareStatement(String.format(sql, database, database)).executeQuery();
+            return Mapping.convertList(resultSet, MariadbPrimaryKey.class);
         } catch (SQLException e) {
             throw new InternalException(e);
         } finally {
@@ -161,43 +184,20 @@ public class MariaDbDataBaseQuery extends AbstractDatabaseQuery {
     }
 
     /**
-     * Retrieves primary key information for a specific table.
+     * Retrieves information for all tables in the database.
      *
-     * @param table The name of the table.
-     * @return A list of {@link PrimaryKey} objects for the specified table.
+     * @return A list of {@link MariadbTable} objects, each representing a table.
      * @throws InternalException if an error occurs during the query.
      */
     @Override
-    public List<? extends PrimaryKey> getPrimaryKeys(String table) throws InternalException {
+    public List<MariadbTable> getTables() throws InternalException {
         ResultSet resultSet = null;
         try {
-            // Query for primary keys
-            resultSet = getMetaData().getPrimaryKeys(getCatalog(), getSchema(), table);
-            // Map the result set to a list of MariadbPrimaryKey objects
-            return Mapping.convertList(resultSet, MariadbPrimaryKey.class);
-        } catch (SQLException e) {
-            throw new InternalException(e);
-        } finally {
-            close(resultSet, this.connection);
-        }
-    }
-
-    /**
-     * Retrieves primary key information for all tables.
-     *
-     * @return A list of {@link PrimaryKey} objects for all tables.
-     * @throws InternalException if an error occurs during the query.
-     */
-    @Override
-    public List<? extends PrimaryKey> getPrimaryKeys() throws InternalException {
-        ResultSet resultSet = null;
-        try {
-            // Custom SQL for better performance when querying all primary keys
-            String sql = "SELECT A.TABLE_SCHEMA TABLE_CAT, NULL TABLE_SCHEM, A.TABLE_NAME, A.COLUMN_NAME, B.SEQ_IN_INDEX KEY_SEQ, B.INDEX_NAME PK_NAME FROM INFORMATION_SCHEMA.COLUMNS A, INFORMATION_SCHEMA.STATISTICS B WHERE A.COLUMN_KEY in('PRI', 'pri') AND B.INDEX_NAME = 'PRIMARY' AND (A.TABLE_SCHEMA = '%s') AND (B.TABLE_SCHEMA = '%s') AND A.TABLE_SCHEMA = B.TABLE_SCHEMA AND A.TABLE_NAME = B.TABLE_NAME AND A.COLUMN_NAME = B.COLUMN_NAME ORDER BY A.COLUMN_NAME";
-            // Format SQL with the database name
-            String database = getDataBase().getDatabase();
-            resultSet = prepareStatement(String.format(sql, database, database)).executeQuery();
-            return Mapping.convertList(resultSet, MariadbPrimaryKey.class);
+            // Query for tables
+            resultSet = getMetaData()
+                    .getTables(getCatalog(), getSchema(), Builder.PERCENT_SIGN, new String[] { "TABLE" });
+            // Map the result set to a list of MariadbTable objects
+            return Mapping.convertList(resultSet, MariadbTable.class);
         } catch (SQLException e) {
             throw new InternalException(e);
         } finally {

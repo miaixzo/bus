@@ -57,92 +57,48 @@ import org.miaixz.bus.logger.Logger;
 final class WindowsNetworkParams extends AbstractNetworkParams {
 
     /**
-     * Parses the ipv4 route.
+     * Returns the dns servers.
      *
-     * @return the parse ipv4 route result
+     * @return the get dns servers result
      */
-    private static String parseIpv4Route() {
-        List<String> lines = Executor.runNative("route print -4 0.0.0.0");
-        for (String line : lines) {
-            String[] fields = Pattern.SPACES_PATTERN.split(line.trim());
-            if (fields.length > 2 && "0.0.0.0".equals(fields[0])) {
-                return fields[2];
+    @Override
+    public String[] getDnsServers() {
+        int size = 15 * Normal._1000;
+        for (int attempt = Normal._0; attempt < Normal._3; attempt++) {
+            try (Memory buffer = new Memory(size);
+                    ByRef.CloseableIntByReference sizeRef = new ByRef.CloseableIntByReference(size)) {
+                // Skip unicast, anycast, multicast, and friendly names; none are needed for DNS.
+                int flags = Normal._1 | Normal._2 | Normal._4 | Normal._32;
+                int result = org.miaixz.bus.health.windows.jna.IPHlpAPI.INSTANCE
+                        .GetAdaptersAddresses(IPHlpAPI.AF_UNSPEC, flags, null, buffer, sizeRef);
+                if (result == WinError.NO_ERROR) {
+                    Set<String> servers = new LinkedHashSet<>();
+                    for (Pointer p = buffer; p != null;) {
+                        IP_ADAPTER_ADDRESSES adapter = new IP_ADAPTER_ADDRESSES(p);
+                        if (adapter.OperStatus == Normal._1) {
+                            addDnsServers(servers, adapter.FirstDnsServerAddress);
+                        }
+                        p = adapter.Next;
+                    }
+                    return servers.toArray(Normal.EMPTY_STRING_ARRAY);
+                }
+                if (result != WinError.ERROR_BUFFER_OVERFLOW || sizeRef.getValue() <= size) {
+                    break;
+                }
+                size = sizeRef.getValue();
             }
         }
-        return Normal.EMPTY;
+        return getLegacyDnsServers();
     }
 
     /**
-     * Parses the ipv6 route.
+     * Returns the domain name.
      *
-     * @return the parse ipv6 route result
+     * @return the get domain name result
      */
-    private static String parseIpv6Route() {
-        List<String> lines = Executor.runNative("route print -6 ::/0");
-        for (String line : lines) {
-            String[] fields = Pattern.SPACES_PATTERN.split(line.trim());
-            if (fields.length > 3 && "::/0".equals(fields[2])) {
-                return fields[3];
-            }
-        }
-        return Normal.EMPTY;
-    }
-
-    /**
-     * Tests whether an address is unspecified.
-     *
-     * @param address The address bytes.
-     * @return {@code true} if all bytes are zero.
-     */
-    private static boolean isUnspecified(byte[] address) {
-        for (byte b : address) {
-            if (b != 0) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Reads route rows from a native routing table.
-     *
-     * @param table The native routing table pointer.
-     * @return The route rows.
-     */
-    private static List<RouteRow> readRows(Pointer table) {
-        int numEntries = table.getInt(0);
-        if (numEntries <= 0) {
-            return new ArrayList<>();
-        }
-        // NET_LUID requires eight-byte alignment for the rows.
-        MIB_IPFORWARD_ROW2 first = new MIB_IPFORWARD_ROW2(table.share(Normal._8));
-        first.read();
-        List<RouteRow> rows = new ArrayList<>(numEntries);
-        for (MIB_IPFORWARD_ROW2 row : (MIB_IPFORWARD_ROW2[]) first.toArray(numEntries)) {
-            RouteRow out = new RouteRow();
-            out.destination = addressBytes(row.DestinationPrefix.Prefix);
-            out.prefixLength = row.DestinationPrefix.PrefixLength & 0xff;
-            out.nextHop = addressBytes(row.NextHop);
-            out.interfaceIndex = row.InterfaceIndex;
-            out.metric = Parsing.unsignedIntToLong(row.Metric);
-            rows.add(out);
-        }
-        return rows;
-    }
-
-    /**
-     * Reads address bytes from a socket address.
-     *
-     * @param address The socket address.
-     * @return The address bytes.
-     */
-    private static byte[] addressBytes(SOCKADDR_INET address) {
-        if (address.si_family == IPHlpAPI.AF_INET) {
-            return Parsing.parseIntToIP(address.ipv4AddrOrFlowInfo);
-        } else if (address.si_family == IPHlpAPI.AF_INET6) {
-            return Arrays.copyOf(address.ipv6Addr, 16);
-        }
-        return Normal.EMPTY_BYTE_ARRAY;
+    @Override
+    public String getDomainName() {
+        return queryComputerName(Normal._3);
     }
 
     /**
@@ -228,73 +184,6 @@ final class WindowsNetworkParams extends AbstractNetworkParams {
     }
 
     /**
-     * Returns the domain name.
-     *
-     * @return the get domain name result
-     */
-    @Override
-    public String getDomainName() {
-        return queryComputerName(Normal._3);
-    }
-
-    /**
-     * Queries a DNS computer-name format without the NetBIOS length limit.
-     *
-     * @param format the Windows computer-name format
-     * @return the DNS name, or an empty string if unavailable
-     */
-    private static String queryComputerName(int format) {
-        char[] buffer = new char[256];
-        try (ByRef.CloseableIntByReference bufferSize = new ByRef.CloseableIntByReference(buffer.length)) {
-            if (!Kernel32.INSTANCE.GetComputerNameEx(format, buffer, bufferSize)) {
-                Logger.error(
-                        false,
-                        "Health",
-                        "Failed to get DNS computer name (format {}). Error code: {}",
-                        format,
-                        Kernel32.INSTANCE.GetLastError());
-                return Normal.EMPTY;
-            }
-        }
-        return Native.toString(buffer);
-    }
-
-    /**
-     * Returns the dns servers.
-     *
-     * @return the get dns servers result
-     */
-    @Override
-    public String[] getDnsServers() {
-        int size = 15 * Normal._1000;
-        for (int attempt = Normal._0; attempt < Normal._3; attempt++) {
-            try (Memory buffer = new Memory(size);
-                    ByRef.CloseableIntByReference sizeRef = new ByRef.CloseableIntByReference(size)) {
-                // Skip unicast, anycast, multicast, and friendly names; none are needed for DNS.
-                int flags = Normal._1 | Normal._2 | Normal._4 | Normal._32;
-                int result = org.miaixz.bus.health.windows.jna.IPHlpAPI.INSTANCE
-                        .GetAdaptersAddresses(IPHlpAPI.AF_UNSPEC, flags, null, buffer, sizeRef);
-                if (result == WinError.NO_ERROR) {
-                    Set<String> servers = new LinkedHashSet<>();
-                    for (Pointer p = buffer; p != null;) {
-                        IP_ADAPTER_ADDRESSES adapter = new IP_ADAPTER_ADDRESSES(p);
-                        if (adapter.OperStatus == Normal._1) {
-                            addDnsServers(servers, adapter.FirstDnsServerAddress);
-                        }
-                        p = adapter.Next;
-                    }
-                    return servers.toArray(Normal.EMPTY_STRING_ARRAY);
-                }
-                if (result != WinError.ERROR_BUFFER_OVERFLOW || sizeRef.getValue() <= size) {
-                    break;
-                }
-                size = sizeRef.getValue();
-            }
-        }
-        return getLegacyDnsServers();
-    }
-
-    /**
      * Adds IPv4 and IPv6 DNS addresses from an adapter's native address list.
      *
      * @param servers the destination set
@@ -320,6 +209,21 @@ final class WindowsNetworkParams extends AbstractNetworkParams {
             }
             p = entry.Next;
         }
+    }
+
+    /**
+     * Reads address bytes from a socket address.
+     *
+     * @param address The socket address.
+     * @return The address bytes.
+     */
+    private static byte[] addressBytes(SOCKADDR_INET address) {
+        if (address.si_family == IPHlpAPI.AF_INET) {
+            return Parsing.parseIntToIP(address.ipv4AddrOrFlowInfo);
+        } else if (address.si_family == IPHlpAPI.AF_INET6) {
+            return Arrays.copyOf(address.ipv6Addr, 16);
+        }
+        return Normal.EMPTY_BYTE_ARRAY;
     }
 
     /**
@@ -359,6 +263,102 @@ final class WindowsNetworkParams extends AbstractNetworkParams {
                 return list.toArray(Normal.EMPTY_STRING_ARRAY);
             }
         }
+    }
+
+    /**
+     * Tests whether an address is unspecified.
+     *
+     * @param address The address bytes.
+     * @return {@code true} if all bytes are zero.
+     */
+    private static boolean isUnspecified(byte[] address) {
+        for (byte b : address) {
+            if (b != 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Parses the ipv4 route.
+     *
+     * @return the parse ipv4 route result
+     */
+    private static String parseIpv4Route() {
+        List<String> lines = Executor.runNative("route print -4 0.0.0.0");
+        for (String line : lines) {
+            String[] fields = Pattern.SPACES_PATTERN.split(line.trim());
+            if (fields.length > 2 && "0.0.0.0".equals(fields[0])) {
+                return fields[2];
+            }
+        }
+        return Normal.EMPTY;
+    }
+
+    /**
+     * Parses the ipv6 route.
+     *
+     * @return the parse ipv6 route result
+     */
+    private static String parseIpv6Route() {
+        List<String> lines = Executor.runNative("route print -6 ::/0");
+        for (String line : lines) {
+            String[] fields = Pattern.SPACES_PATTERN.split(line.trim());
+            if (fields.length > 3 && "::/0".equals(fields[2])) {
+                return fields[3];
+            }
+        }
+        return Normal.EMPTY;
+    }
+
+    /**
+     * Queries a DNS computer-name format without the NetBIOS length limit.
+     *
+     * @param format the Windows computer-name format
+     * @return the DNS name, or an empty string if unavailable
+     */
+    private static String queryComputerName(int format) {
+        char[] buffer = new char[256];
+        try (ByRef.CloseableIntByReference bufferSize = new ByRef.CloseableIntByReference(buffer.length)) {
+            if (!Kernel32.INSTANCE.GetComputerNameEx(format, buffer, bufferSize)) {
+                Logger.error(
+                        false,
+                        "Health",
+                        "Failed to get DNS computer name (format {}). Error code: {}",
+                        format,
+                        Kernel32.INSTANCE.GetLastError());
+                return Normal.EMPTY;
+            }
+        }
+        return Native.toString(buffer);
+    }
+
+    /**
+     * Reads route rows from a native routing table.
+     *
+     * @param table The native routing table pointer.
+     * @return The route rows.
+     */
+    private static List<RouteRow> readRows(Pointer table) {
+        int numEntries = table.getInt(0);
+        if (numEntries <= 0) {
+            return new ArrayList<>();
+        }
+        // NET_LUID requires eight-byte alignment for the rows.
+        MIB_IPFORWARD_ROW2 first = new MIB_IPFORWARD_ROW2(table.share(Normal._8));
+        first.read();
+        List<RouteRow> rows = new ArrayList<>(numEntries);
+        for (MIB_IPFORWARD_ROW2 row : (MIB_IPFORWARD_ROW2[]) first.toArray(numEntries)) {
+            RouteRow out = new RouteRow();
+            out.destination = addressBytes(row.DestinationPrefix.Prefix);
+            out.prefixLength = row.DestinationPrefix.PrefixLength & 0xff;
+            out.nextHop = addressBytes(row.NextHop);
+            out.interfaceIndex = row.InterfaceIndex;
+            out.metric = Parsing.unsignedIntToLong(row.Metric);
+            rows.add(out);
+        }
+        return rows;
     }
 
     /**

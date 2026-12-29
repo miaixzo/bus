@@ -69,102 +69,114 @@ public class OpenIdClientDriver implements ProtocolDriver<OpenIdClientOptions> {
     }
 
     /**
-     * Ensures every configured ID Token algorithm is permitted by the OIDC security rules.
+     * Consumes typed options and assembles only operations backed by declared endpoints.
      *
-     * @param options  validated Source options
+     * @param prepared one-time validated Source graph, Options and dependency declaration
      * @param services capability-limited Source services
-     * @throws ValidateException if the local Source configuration enables an algorithm prohibited by its security rule
+     * @return immutable executable Source runtime
+     * @throws IllegalArgumentException if an argument is {@code null}
+     * @throws ValidateException        if routing, options, or signing policy is invalid
      */
-    private static void validateAlgorithms(final OpenIdClientOptions options, final SourceServices services) {
-        final var allowed = services.policies().require(Protocol.OIDC).algorithms();
-        for (var algorithm : options.idTokenSigningAlgorithms()) {
-            if (!allowed.contains(algorithm.name())) {
-                throw new ValidateException("OpenID Connect ID Token algorithm is not permitted by the security rules");
-            }
+    @Override
+    public SourceWorker compile(final Prepared<OpenIdClientOptions> prepared, final SourceServices services) {
+        Assert.notNull(prepared, "OpenID Connect Source preparation must not be null");
+        Assert.notNull(services, "OpenID Connect Source execution services must not be null");
+        final Blueprint.SourceEntry entry = prepared.entry();
+        final Provider provider = prepared.provider();
+        final Library library = prepared.library();
+        final Source source = entry.resource();
+        if (!scheme().id().equals(source.getType()) || !supports(source.getProtocol())
+                || !provider.getId().equals(source.getProvider_id())
+                || !library.getId().equals(provider.getLibrary_id())) {
+            throw new ValidateException("OpenID Connect Source driver requires a matching Source configuration");
         }
+        return client(prepared.options(), services, new JwkSetCodec());
     }
 
     /**
-     * Creates the optional token introspection client.
+     * Declares JSON, execution, and security-policy services used by the OpenID client.
      *
-     * @param options  composed OAuth client options
-     * @param services capability-limited Source services
-     * @return normalized optional client
+     * @param source  Source configuration
+     * @param options validated OpenID Connect client options
+     * @return exact framework dependencies
      */
-    private static Optional<IntrospectionClient> optionalIntrospection(
-            final OAuth2ClientOptions options,
-            final SourceServices services) {
-        return options.introspectionEndpoint().isEmpty() ? Optional.empty()
-                : Optional.of(new IntrospectionClient(options, services, new IntrospectionCodec()));
+    @Override
+    public Dependencies dependencies(final Source source, final OpenIdClientOptions options) {
+        return Dependencies.of(Dependencies.Service.EXECUTOR, Dependencies.Service.POLICIES);
     }
 
     /**
-     * Creates the optional token revocation client.
+     * Narrows generic Source options to OpenID Connect client options.
      *
-     * @param options  composed OAuth client options
-     * @param services capability-limited Source services
-     * @return normalized optional client
+     * @param options generic Source options
+     * @return validated OpenID Connect client options
      */
-    private static Optional<RevocationClient> optionalRevocation(
-            final OAuth2ClientOptions options,
-            final SourceServices services) {
-        return options.revocationEndpoint().isEmpty() ? Optional.empty()
-                : Optional.of(new RevocationClient(options, services, new RevocationRequestEncoder()));
+    @Override
+    public OpenIdClientOptions require(final Options<?> options) {
+        if (options instanceof OpenIdClientOptions value) {
+            return value;
+        }
+        throw new ValidateException("OpenID Connect client driver requires OpenIdClientOptions");
     }
 
     /**
-     * Creates the optional device authorization client.
+     * Returns the OpenID relying-party scheme bound to this driver.
      *
-     * @param options  composed OAuth client options
-     * @param services capability-limited Source services
-     * @return normalized optional client
+     * @return immutable OpenID Source scheme
      */
-    private static Optional<DeviceAuthorizationClient> optionalDeviceAuthorization(
-            final OAuth2ClientOptions options,
-            final SourceServices services) {
-        return options.deviceAuthorizationEndpoint().isEmpty() ? Optional.empty()
-                : Optional.of(new DeviceAuthorizationClient(options, services, new DeviceAuthorizationCodec()));
+    @Override
+    public OpenIdClientScheme scheme() {
+        return new OpenIdClientScheme();
     }
 
     /**
-     * Creates the optional Authorization Server Metadata client.
+     * Declares the secret slot only when the selected OpenID client authentication requires it.
      *
-     * @param options  composed OAuth client options
-     * @param services capability-limited Source services
-     * @return normalized optional client
+     * @param source  Source configuration
+     * @param options validated OpenID Connect client options
+     * @return exact project integration slots
      */
-    private static Optional<AuthorizationServerMetadataClient> optionalMetadata(
-            final OAuth2ClientOptions options,
-            final SourceServices services) {
-        return options.authorizationServerMetadataEndpoint().isEmpty() ? Optional.empty()
-                : Optional.of(
-                        new AuthorizationServerMetadataClient(options, services,
-                                new AuthorizationServerMetadataCodec()));
+    @Override
+    public WorkerSlots slots(final Source source, final OpenIdClientOptions options) {
+        return usesClientSecret(options) ? WorkerSlots.of(WorkerSlots.Slot.SECRET) : WorkerSlots.none();
     }
 
     /**
-     * Creates the optional UserInfo client.
+     * Assembles the standard OIDC operations for a client or vendor driver with verified endpoints.
      *
-     * @param options  OpenID Connect Source options
-     * @param services capability-limited Source services
-     * @return normalized optional client
+     * @param options     verified OpenID client configuration
+     * @param services    execution dependencies for the selected Source
+     * @param jwkSetCodec decoder for the configured provider's JWK Set media types
+     * @return operations backed by the registered client endpoints
      */
-    private static Optional<UserInfoClient> optionalUserInfo(
+    public static SourceWorker client(
             final OpenIdClientOptions options,
-            final SourceServices services) {
-        return options.userInfoEndpoint().isEmpty() ? Optional.empty()
-                : Optional.of(new UserInfoClient(options, services, new UserInfoCodec()));
+            final SourceServices services,
+            final JwkSetCodec jwkSetCodec) {
+        validateAlgorithms(options, services);
+
+        final OAuth2ClientOptions oauth = options.oauth2Options();
+        final Endpoint authorizationEndpoint = oauth.authorizationEndpoint().getOrNull();
+        final OAuth2Client oauthClient = new OAuth2Client(
+                new AuthorizationClient(oauth, new AuthorizationRequestEncoder(authorizationEndpoint)),
+                new TokenClient(oauth, services, new TokenRequestEncoder(), new TokenResponseDecoder()),
+                optionalIntrospection(oauth, services), optionalRevocation(oauth, services),
+                optionalDeviceAuthorization(oauth, services), optionalMetadata(oauth, services));
+        final OpenIdClient client = new OpenIdClient(oauthClient, new AuthenticationRequestEncoder(),
+                new DiscoveryClient(options, services, new OpenIdProviderMetadataCodec()),
+                optionalUserInfo(options, services), optionalEndSession(options));
+        return new CompiledClient(manifest(options), client, new JwkSetOperation(options, services, jwkSetCodec));
     }
 
     /**
-     * Creates the optional RP-Initiated Logout client.
+     * Creates a non-sensitive framework failure shared by private driver operations.
      *
-     * @param options OpenID Connect Source options
-     * @return normalized optional client
+     * @param code        shared Bus error code
+     * @param description safe diagnostic text
+     * @return closed failure value
      */
-    private static Optional<EndSessionClient> optionalEndSession(final OpenIdClientOptions options) {
-        return options.endSessionEndpoint().isEmpty() ? Optional.empty()
-                : Optional.of(new EndSessionClient(options, new EndSessionRequestCodec()));
+    private static Outcome.Failure failure(final Errors code, final String description) {
+        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
     }
 
     /**
@@ -201,6 +213,89 @@ public class OpenIdClientDriver implements ProtocolDriver<OpenIdClientOptions> {
     }
 
     /**
+     * Creates the optional device authorization client.
+     *
+     * @param options  composed OAuth client options
+     * @param services capability-limited Source services
+     * @return normalized optional client
+     */
+    private static Optional<DeviceAuthorizationClient> optionalDeviceAuthorization(
+            final OAuth2ClientOptions options,
+            final SourceServices services) {
+        return options.deviceAuthorizationEndpoint().isEmpty() ? Optional.empty()
+                : Optional.of(new DeviceAuthorizationClient(options, services, new DeviceAuthorizationCodec()));
+    }
+
+    /**
+     * Creates the optional RP-Initiated Logout client.
+     *
+     * @param options OpenID Connect Source options
+     * @return normalized optional client
+     */
+    private static Optional<EndSessionClient> optionalEndSession(final OpenIdClientOptions options) {
+        return options.endSessionEndpoint().isEmpty() ? Optional.empty()
+                : Optional.of(new EndSessionClient(options, new EndSessionRequestCodec()));
+    }
+
+    /**
+     * Creates the optional token introspection client.
+     *
+     * @param options  composed OAuth client options
+     * @param services capability-limited Source services
+     * @return normalized optional client
+     */
+    private static Optional<IntrospectionClient> optionalIntrospection(
+            final OAuth2ClientOptions options,
+            final SourceServices services) {
+        return options.introspectionEndpoint().isEmpty() ? Optional.empty()
+                : Optional.of(new IntrospectionClient(options, services, new IntrospectionCodec()));
+    }
+
+    /**
+     * Creates the optional Authorization Server Metadata client.
+     *
+     * @param options  composed OAuth client options
+     * @param services capability-limited Source services
+     * @return normalized optional client
+     */
+    private static Optional<AuthorizationServerMetadataClient> optionalMetadata(
+            final OAuth2ClientOptions options,
+            final SourceServices services) {
+        return options.authorizationServerMetadataEndpoint().isEmpty() ? Optional.empty()
+                : Optional.of(
+                        new AuthorizationServerMetadataClient(options, services,
+                                new AuthorizationServerMetadataCodec()));
+    }
+
+    /**
+     * Creates the optional token revocation client.
+     *
+     * @param options  composed OAuth client options
+     * @param services capability-limited Source services
+     * @return normalized optional client
+     */
+    private static Optional<RevocationClient> optionalRevocation(
+            final OAuth2ClientOptions options,
+            final SourceServices services) {
+        return options.revocationEndpoint().isEmpty() ? Optional.empty()
+                : Optional.of(new RevocationClient(options, services, new RevocationRequestEncoder()));
+    }
+
+    /**
+     * Creates the optional UserInfo client.
+     *
+     * @param options  OpenID Connect Source options
+     * @param services capability-limited Source services
+     * @return normalized optional client
+     */
+    private static Optional<UserInfoClient> optionalUserInfo(
+            final OpenIdClientOptions options,
+            final SourceServices services) {
+        return options.userInfoEndpoint().isEmpty() ? Optional.empty()
+                : Optional.of(new UserInfoClient(options, services, new UserInfoCodec()));
+    }
+
+    /**
      * Tests whether any enabled inherited OAuth endpoint requires client-secret material.
      *
      * @param options validated OpenID client options
@@ -216,114 +311,19 @@ public class OpenIdClientDriver implements ProtocolDriver<OpenIdClientOptions> {
     }
 
     /**
-     * Creates a non-sensitive framework failure shared by private driver operations.
+     * Ensures every configured ID Token algorithm is permitted by the OIDC security rules.
      *
-     * @param code        shared Bus error code
-     * @param description safe diagnostic text
-     * @return closed failure value
-     */
-    private static Outcome.Failure failure(final Errors code, final String description) {
-        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Returns the OpenID relying-party scheme bound to this driver.
-     *
-     * @return immutable OpenID Source scheme
-     */
-    @Override
-    public OpenIdClientScheme scheme() {
-        return new OpenIdClientScheme();
-    }
-
-    /**
-     * Narrows generic Source options to OpenID Connect client options.
-     *
-     * @param options generic Source options
-     * @return validated OpenID Connect client options
-     */
-    @Override
-    public OpenIdClientOptions require(final Options<?> options) {
-        if (options instanceof OpenIdClientOptions value) {
-            return value;
-        }
-        throw new ValidateException("OpenID Connect client driver requires OpenIdClientOptions");
-    }
-
-    /**
-     * Declares the secret slot only when the selected OpenID client authentication requires it.
-     *
-     * @param source  Source configuration
-     * @param options validated OpenID Connect client options
-     * @return exact project integration slots
-     */
-    @Override
-    public WorkerSlots slots(final Source source, final OpenIdClientOptions options) {
-        return usesClientSecret(options) ? WorkerSlots.of(WorkerSlots.Slot.SECRET) : WorkerSlots.none();
-    }
-
-    /**
-     * Declares JSON, execution, and security-policy services used by the OpenID client.
-     *
-     * @param source  Source configuration
-     * @param options validated OpenID Connect client options
-     * @return exact framework dependencies
-     */
-    @Override
-    public Dependencies dependencies(final Source source, final OpenIdClientOptions options) {
-        return Dependencies.of(Dependencies.Service.EXECUTOR, Dependencies.Service.POLICIES);
-    }
-
-    /**
-     * Consumes typed options and assembles only operations backed by declared endpoints.
-     *
-     * @param prepared one-time validated Source graph, Options and dependency declaration
+     * @param options  validated Source options
      * @param services capability-limited Source services
-     * @return immutable executable Source runtime
-     * @throws IllegalArgumentException if an argument is {@code null}
-     * @throws ValidateException        if routing, options, or signing policy is invalid
+     * @throws ValidateException if the local Source configuration enables an algorithm prohibited by its security rule
      */
-    @Override
-    public SourceWorker compile(final Prepared<OpenIdClientOptions> prepared, final SourceServices services) {
-        Assert.notNull(prepared, "OpenID Connect Source preparation must not be null");
-        Assert.notNull(services, "OpenID Connect Source execution services must not be null");
-        final Blueprint.SourceEntry entry = prepared.entry();
-        final Provider provider = prepared.provider();
-        final Library library = prepared.library();
-        final Source source = entry.resource();
-        if (!scheme().id().equals(source.getType()) || !supports(source.getProtocol())
-                || !provider.getId().equals(source.getProvider_id())
-                || !library.getId().equals(provider.getLibrary_id())) {
-            throw new ValidateException("OpenID Connect Source driver requires a matching Source configuration");
+    private static void validateAlgorithms(final OpenIdClientOptions options, final SourceServices services) {
+        final var allowed = services.policies().require(Protocol.OIDC).algorithms();
+        for (var algorithm : options.idTokenSigningAlgorithms()) {
+            if (!allowed.contains(algorithm.name())) {
+                throw new ValidateException("OpenID Connect ID Token algorithm is not permitted by the security rules");
+            }
         }
-        return client(prepared.options(), services, new JwkSetCodec());
-    }
-
-    /**
-     * Assembles the standard OIDC operations for a client or vendor driver with verified endpoints.
-     *
-     * @param options     verified OpenID client configuration
-     * @param services    execution dependencies for the selected Source
-     * @param jwkSetCodec decoder for the configured provider's JWK Set media types
-     * @return operations backed by the registered client endpoints
-     */
-    public static SourceWorker client(
-            final OpenIdClientOptions options,
-            final SourceServices services,
-            final JwkSetCodec jwkSetCodec) {
-        validateAlgorithms(options, services);
-
-        final OAuth2ClientOptions oauth = options.oauth2Options();
-        final Endpoint authorizationEndpoint = oauth.authorizationEndpoint().getOrNull();
-        final OAuth2Client oauthClient = new OAuth2Client(
-                new AuthorizationClient(oauth, new AuthorizationRequestEncoder(authorizationEndpoint)),
-                new TokenClient(oauth, services, new TokenRequestEncoder(), new TokenResponseDecoder()),
-                optionalIntrospection(oauth, services), optionalRevocation(oauth, services),
-                optionalDeviceAuthorization(oauth, services), optionalMetadata(oauth, services));
-        final OpenIdClient client = new OpenIdClient(oauthClient, new AuthenticationRequestEncoder(),
-                new DiscoveryClient(options, services, new OpenIdProviderMetadataCodec()),
-                optionalUserInfo(options, services), optionalEndSession(options));
-        return new CompiledClient(manifest(options), client, new JwkSetOperation(options, services, jwkSetCodec));
     }
 
     /**
@@ -363,23 +363,6 @@ public class OpenIdClientDriver implements ProtocolDriver<OpenIdClientOptions> {
         }
 
         /**
-         * Retrieves the configured issuer's public JWK Set.
-         *
-         * @param context immutable invocation context
-         * @param timeout shared end-to-end timeout
-         * @return stage containing a standard public JWK Set or closed framework failure
-         */
-        private CompletionStage<Outcome<JwkSet>> jwks(final Context context, final Timeout timeout) {
-            Assert.notNull(context, "OpenID Connect JWK Set context must not be null");
-            Assert.notNull(timeout, "OpenID Connect JWK Set timeout must not be null");
-            if (timeout.expired()) {
-                return CompletableFuture.completedFuture(
-                        Outcome.failed(failure(ErrorCode._408, "OpenID Connect JWK Set request has no timeout")));
-            }
-            return CompletableFuture.supplyAsync(() -> execute(timeout), services.executor());
-        }
-
-        /**
          * Executes and decodes one public-key resource request.
          *
          * @param timeout decreasing operation timeout
@@ -397,6 +380,23 @@ public class OpenIdClientDriver implements ProtocolDriver<OpenIdClientOptions> {
             } catch (RuntimeException exception) {
                 return Outcome.failed(failure(ErrorCode._502, "OpenID Connect JWK Set endpoint request failed"));
             }
+        }
+
+        /**
+         * Retrieves the configured issuer's public JWK Set.
+         *
+         * @param context immutable invocation context
+         * @param timeout shared end-to-end timeout
+         * @return stage containing a standard public JWK Set or closed framework failure
+         */
+        private CompletionStage<Outcome<JwkSet>> jwks(final Context context, final Timeout timeout) {
+            Assert.notNull(context, "OpenID Connect JWK Set context must not be null");
+            Assert.notNull(timeout, "OpenID Connect JWK Set timeout must not be null");
+            if (timeout.expired()) {
+                return CompletableFuture.completedFuture(
+                        Outcome.failed(failure(ErrorCode._408, "OpenID Connect JWK Set request has no timeout")));
+            }
+            return CompletableFuture.supplyAsync(() -> execute(timeout), services.executor());
         }
 
     }
@@ -433,30 +433,6 @@ public class OpenIdClientDriver implements ProtocolDriver<OpenIdClientOptions> {
             this.manifest = Assert.notNull(manifest, "OpenID Connect Source manifest must not be null");
             this.client = Assert.notNull(client, "OpenID Connect client must not be null");
             this.jwkSet = Assert.notNull(jwkSet, "OpenID Connect JWK Set operation must not be null");
-        }
-
-        /**
-         * Creates a completed rejection for undeclared or request-shape-mismatched capabilities.
-         *
-         * @param <S> expected success type
-         * @return completed rejected outcome
-         */
-        private static <S> CompletionStage<Outcome<S>> rejected() {
-            return CompletableFuture.completedFuture(
-                    Outcome.rejected(
-                            failure(
-                                    ErrorCode._400,
-                                    "OpenID Connect Source does not implement the requested capability")));
-        }
-
-        /**
-         * Returns the exact endpoint-backed capability manifest.
-         *
-         * @return immutable capability manifest
-         */
-        @Override
-        public Capability.Manifest manifest() {
-            return manifest;
         }
 
         /**
@@ -527,6 +503,30 @@ public class OpenIdClientDriver implements ProtocolDriver<OpenIdClientOptions> {
                         capability.responseType());
             }
             return rejected();
+        }
+
+        /**
+         * Returns the exact endpoint-backed capability manifest.
+         *
+         * @return immutable capability manifest
+         */
+        @Override
+        public Capability.Manifest manifest() {
+            return manifest;
+        }
+
+        /**
+         * Creates a completed rejection for undeclared or request-shape-mismatched capabilities.
+         *
+         * @param <S> expected success type
+         * @return completed rejected outcome
+         */
+        private static <S> CompletionStage<Outcome<S>> rejected() {
+            return CompletableFuture.completedFuture(
+                    Outcome.rejected(
+                            failure(
+                                    ErrorCode._400,
+                                    "OpenID Connect Source does not implement the requested capability")));
         }
 
     }

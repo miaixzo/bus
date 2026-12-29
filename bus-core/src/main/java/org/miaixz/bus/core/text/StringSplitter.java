@@ -98,6 +98,17 @@ public class StringSplitter extends ComputeIterator<String> implements Serializa
     }
 
     /**
+     * Resets the splitter to its initial state, allowing re-iteration from the beginning.
+     */
+    @Override
+    public void reset() {
+        super.reset();
+        this.finder.reset();
+        this.offset = 0;
+        this.count = 0;
+    }
+
+    /**
      * Computes the next element in the split sequence.
      *
      * @return The next split string, or {@code null} if no more parts are available.
@@ -147,17 +158,6 @@ public class StringSplitter extends ComputeIterator<String> implements Serializa
 
         count++;
         return result;
-    }
-
-    /**
-     * Resets the splitter to its initial state, allowing re-iteration from the beginning.
-     */
-    @Override
-    public void reset() {
-        super.reset();
-        this.finder.reset();
-        this.offset = 0;
-        this.count = 0;
     }
 
     /**

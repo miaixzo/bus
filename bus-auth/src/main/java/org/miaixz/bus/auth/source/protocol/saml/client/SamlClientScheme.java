@@ -129,6 +129,76 @@ public class SamlClientScheme implements ProtocolScheme<SamlClientOptions> {
     }
 
     /**
+     * Returns the formal SAML conformance declaration.
+     *
+     * @return present conformance declaration
+     */
+    @Override
+    public Optional<Conformance> conformance() {
+        return Optional.of(CONFORMANCE);
+    }
+
+    /**
+     * Returns no deployment defaults because entity identifiers, endpoints, and keys are external data.
+     *
+     * @return empty options defaults
+     */
+    @Override
+    public Optional<SamlClientOptions> defaults() {
+        return Optional.empty();
+    }
+
+    /**
+     * Returns the external management form for SAML service-provider options.
+     *
+     * @return immutable SAML Source form
+     */
+    @Override
+    public Form form() {
+        return FORM;
+    }
+
+    /**
+     * Returns the stable generic SAML client scheme identifier.
+     *
+     * @return {@value #ID}
+     */
+    @Override
+    public String id() {
+        return ID;
+    }
+
+    /**
+     * Returns the immutable potential capability manifest.
+     *
+     * @return SAML Source capabilities
+     */
+    @Override
+    public Capability.Manifest manifest() {
+        return MANIFEST;
+    }
+
+    /**
+     * Returns management presentation metadata for a SAML service-provider Source.
+     *
+     * @return immutable SAML client metadata
+     */
+    @Override
+    public Metadata metadata() {
+        return new Metadata("SAML Service Provider", "Connects to a standards-based SAML identity provider.", "saml");
+    }
+
+    /**
+     * Returns the SAML service-provider Source category.
+     *
+     * @return SAML Source type
+     */
+    @Override
+    public Protocol protocol() {
+        return Protocol.SAML;
+    }
+
+    /**
      * Creates one Source-direction SAML capability.
      *
      * @param key          direction-neutral SAML operation key
@@ -174,76 +244,6 @@ public class SamlClientScheme implements ProtocolScheme<SamlClientOptions> {
             final Form.Type type,
             final boolean required) {
         return new Form.Field(key, label, type, required, Optional.empty(), List.of());
-    }
-
-    /**
-     * Returns the stable generic SAML client scheme identifier.
-     *
-     * @return {@value #ID}
-     */
-    @Override
-    public String id() {
-        return ID;
-    }
-
-    /**
-     * Returns management presentation metadata for a SAML service-provider Source.
-     *
-     * @return immutable SAML client metadata
-     */
-    @Override
-    public Metadata metadata() {
-        return new Metadata("SAML Service Provider", "Connects to a standards-based SAML identity provider.", "saml");
-    }
-
-    /**
-     * Returns the SAML service-provider Source category.
-     *
-     * @return SAML Source type
-     */
-    @Override
-    public Protocol protocol() {
-        return Protocol.SAML;
-    }
-
-    /**
-     * Returns the immutable potential capability manifest.
-     *
-     * @return SAML Source capabilities
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return MANIFEST;
-    }
-
-    /**
-     * Returns the formal SAML conformance declaration.
-     *
-     * @return present conformance declaration
-     */
-    @Override
-    public Optional<Conformance> conformance() {
-        return Optional.of(CONFORMANCE);
-    }
-
-    /**
-     * Returns the external management form for SAML service-provider options.
-     *
-     * @return immutable SAML Source form
-     */
-    @Override
-    public Form form() {
-        return FORM;
-    }
-
-    /**
-     * Returns no deployment defaults because entity identifiers, endpoints, and keys are external data.
-     *
-     * @return empty options defaults
-     */
-    @Override
-    public Optional<SamlClientOptions> defaults() {
-        return Optional.empty();
     }
 
 }

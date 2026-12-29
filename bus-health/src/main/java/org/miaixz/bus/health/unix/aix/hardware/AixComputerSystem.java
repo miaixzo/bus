@@ -62,6 +62,67 @@ final class AixComputerSystem extends AbstractComputerSystem {
     }
 
     /**
+     * Creates the baseboard.
+     *
+     * @return the create baseboard result
+     */
+    @Override
+    public Baseboard createBaseboard() {
+        return new AixBaseboard(lscfg);
+    }
+
+    /**
+     * Creates the firmware.
+     *
+     * @return the create firmware result
+     */
+    @Override
+    public Firmware createFirmware() {
+        return new AixFirmware(lsattrStrings.get().biosVendor, lsattrStrings.get().biosPlatformVersion,
+                lsattrStrings.get().biosVersion);
+    }
+
+    /**
+     * Returns the hardware uuid.
+     *
+     * @return the get hardware uuid result
+     */
+    @Override
+    public String getHardwareUUID() {
+        return lsattrStrings.get().uuid;
+    }
+
+    /**
+     * Returns the manufacturer.
+     *
+     * @return the get manufacturer result
+     */
+    @Override
+    public String getManufacturer() {
+        return lsattrStrings.get().manufacturer;
+    }
+
+    /**
+     * Returns the model.
+     *
+     * @return the get model result
+     */
+    @Override
+    public String getModel() {
+        return lsattrStrings.get().model;
+    }
+
+    /**
+     * Returns the serial number.
+     *
+     * @return the get serial number result
+     */
+    @Override
+    public String getSerialNumber() {
+        return lsattrStrings.get().serialNumber;
+    }
+
+    /**
      * Reads the lsattr.
      *
      * @return the read lsattr result
@@ -124,67 +185,6 @@ final class AixComputerSystem extends AbstractComputerSystem {
             }
         }
         return new LsattrStrings(fwVendor, fwPlatformVersion, fwVersion, manufacturer, model, serialNumber, uuid);
-    }
-
-    /**
-     * Returns the manufacturer.
-     *
-     * @return the get manufacturer result
-     */
-    @Override
-    public String getManufacturer() {
-        return lsattrStrings.get().manufacturer;
-    }
-
-    /**
-     * Returns the model.
-     *
-     * @return the get model result
-     */
-    @Override
-    public String getModel() {
-        return lsattrStrings.get().model;
-    }
-
-    /**
-     * Returns the serial number.
-     *
-     * @return the get serial number result
-     */
-    @Override
-    public String getSerialNumber() {
-        return lsattrStrings.get().serialNumber;
-    }
-
-    /**
-     * Returns the hardware uuid.
-     *
-     * @return the get hardware uuid result
-     */
-    @Override
-    public String getHardwareUUID() {
-        return lsattrStrings.get().uuid;
-    }
-
-    /**
-     * Creates the firmware.
-     *
-     * @return the create firmware result
-     */
-    @Override
-    public Firmware createFirmware() {
-        return new AixFirmware(lsattrStrings.get().biosVendor, lsattrStrings.get().biosPlatformVersion,
-                lsattrStrings.get().biosVersion);
-    }
-
-    /**
-     * Creates the baseboard.
-     *
-     * @return the create baseboard result
-     */
-    @Override
-    public Baseboard createBaseboard() {
-        return new AixBaseboard(lscfg);
     }
 
     /**

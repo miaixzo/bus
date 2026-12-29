@@ -39,24 +39,6 @@ import org.miaixz.bus.health.Parsing;
 @Immutable
 public class SoftwareUpdate {
 
-    /**
-     * Whether an update fixes a security problem, as far as the package manager says.
-     */
-    public enum Classification {
-        /**
-         * The package manager marks the update as fixing a security problem.
-         */
-        SECURITY,
-        /**
-         * The package manager marks the update as not being a security update.
-         */
-        OTHER,
-        /**
-         * The package manager does not say whether the update is a security update.
-         */
-        UNKNOWN
-    }
-
     private final String name;
     private final String installedVersion;
     private final String availableVersion;
@@ -83,23 +65,29 @@ public class SoftwareUpdate {
                 : Collections.emptyMap();
     }
 
-    /**
-     * Gets the name of the package to be updated, which matches {@link ApplicationInfo#getName()} for the installed
-     * application.
-     *
-     * @return The package name, or an empty string if not available.
-     */
-    public String getName() {
-        return name;
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof SoftwareUpdate)) {
+            return false;
+        }
+        SoftwareUpdate that = (SoftwareUpdate) o;
+        return classification == that.classification && Objects.equals(name, that.name)
+                && Objects.equals(installedVersion, that.installedVersion)
+                && Objects.equals(availableVersion, that.availableVersion)
+                && Objects.equals(additionalInfo, that.additionalInfo);
     }
 
     /**
-     * Gets the version currently installed.
+     * Gets additional details that are platform-specific, such as the {@code architecture} of the package and the
+     * {@code repository} offering the update.
      *
-     * @return The installed version, or an empty string if not available.
+     * @return An unmodifiable map containing optional key-value pairs of update details.
      */
-    public String getInstalledVersion() {
-        return installedVersion;
+    public Map<String, String> getAdditionalInfo() {
+        return additionalInfo;
     }
 
     /**
@@ -121,13 +109,27 @@ public class SoftwareUpdate {
     }
 
     /**
-     * Gets additional details that are platform-specific, such as the {@code architecture} of the package and the
-     * {@code repository} offering the update.
+     * Gets the version currently installed.
      *
-     * @return An unmodifiable map containing optional key-value pairs of update details.
+     * @return The installed version, or an empty string if not available.
      */
-    public Map<String, String> getAdditionalInfo() {
-        return additionalInfo;
+    public String getInstalledVersion() {
+        return installedVersion;
+    }
+
+    /**
+     * Gets the name of the package to be updated, which matches {@link ApplicationInfo#getName()} for the installed
+     * application.
+     *
+     * @return The package name, or an empty string if not available.
+     */
+    public String getName() {
+        return name;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(name, installedVersion, availableVersion, classification, additionalInfo);
     }
 
     @Override
@@ -136,24 +138,22 @@ public class SoftwareUpdate {
                 + availableVersion + ", classification=" + classification + ", additionalInfo=" + additionalInfo + '}';
     }
 
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) {
-            return true;
-        }
-        if (!(o instanceof SoftwareUpdate)) {
-            return false;
-        }
-        SoftwareUpdate that = (SoftwareUpdate) o;
-        return classification == that.classification && Objects.equals(name, that.name)
-                && Objects.equals(installedVersion, that.installedVersion)
-                && Objects.equals(availableVersion, that.availableVersion)
-                && Objects.equals(additionalInfo, that.additionalInfo);
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(name, installedVersion, availableVersion, classification, additionalInfo);
+    /**
+     * Whether an update fixes a security problem, as far as the package manager says.
+     */
+    public enum Classification {
+        /**
+         * The package manager marks the update as fixing a security problem.
+         */
+        SECURITY,
+        /**
+         * The package manager marks the update as not being a security update.
+         */
+        OTHER,
+        /**
+         * The package manager does not say whether the update is a security update.
+         */
+        UNKNOWN
     }
 
 }

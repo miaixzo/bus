@@ -71,14 +71,21 @@ public class JmsConsumer implements Consumer {
     }
 
     /**
-     * Sets the name of the consumer group for this {@code JmsConsumer}.
+     * Closes the underlying JMS {@link MessageConsumer} and releases any associated resources.
      *
-     * @param consumerGroup The new name of the consumer group.
-     * @return This {@code JmsConsumer} instance, allowing for method chaining.
+     * @throws IOException if an I/O error occurs during the closing process.
      */
-    public JmsConsumer setConsumerGroup(final String consumerGroup) {
-        this.consumerGroup = consumerGroup;
-        return this;
+    @Override
+    public void close() throws IOException {
+        final long startedAt = System.nanoTime();
+        Logger.debug(true, "Extra", "JMS consumer close requested: group={}", consumerGroup);
+        IoKit.closeQuietly(this.consumer);
+        Logger.debug(
+                false,
+                "Extra",
+                "JMS consumer closed: group={}, elapsedMs={}",
+                consumerGroup,
+                (System.nanoTime() - startedAt) / 1_000_000L);
     }
 
     /**
@@ -141,21 +148,14 @@ public class JmsConsumer implements Consumer {
     }
 
     /**
-     * Closes the underlying JMS {@link MessageConsumer} and releases any associated resources.
+     * Sets the name of the consumer group for this {@code JmsConsumer}.
      *
-     * @throws IOException if an I/O error occurs during the closing process.
+     * @param consumerGroup The new name of the consumer group.
+     * @return This {@code JmsConsumer} instance, allowing for method chaining.
      */
-    @Override
-    public void close() throws IOException {
-        final long startedAt = System.nanoTime();
-        Logger.debug(true, "Extra", "JMS consumer close requested: group={}", consumerGroup);
-        IoKit.closeQuietly(this.consumer);
-        Logger.debug(
-                false,
-                "Extra",
-                "JMS consumer closed: group={}, elapsedMs={}",
-                consumerGroup,
-                (System.nanoTime() - startedAt) / 1_000_000L);
+    public JmsConsumer setConsumerGroup(final String consumerGroup) {
+        this.consumerGroup = consumerGroup;
+        return this;
     }
 
     /**
@@ -166,28 +166,6 @@ public class JmsConsumer implements Consumer {
      * @param jmsMessage The raw Jakarta JMS message instance.
      */
     private record JmsMessage(String topic, jakarta.jms.Message jmsMessage) implements Message {
-
-        /**
-         * Reads the string properties exposed as message headers by JMS.
-         *
-         * @return immutable native message properties
-         */
-        @Override
-        public Map<String, String> headers() {
-            Map<String, String> headers = new LinkedHashMap<>();
-            try {
-                var names = jmsMessage.getPropertyNames();
-                while (names.hasMoreElements()) {
-                    String name = (String) names.nextElement();
-                    if (jmsMessage.getObjectProperty(name) instanceof String value) {
-                        headers.put(name, value);
-                    }
-                }
-                return Map.copyOf(headers);
-            } catch (JMSException error) {
-                throw new MQueueException(error);
-            }
-        }
 
         /**
          * Retrieves the content of the message as a byte array. Supports {@link TextMessage} and {@link BytesMessage}.
@@ -221,6 +199,28 @@ public class JmsConsumer implements Consumer {
                         jmsMessage == null ? null : jmsMessage.getClass().getSimpleName(),
                         e.getClass().getSimpleName());
                 throw new MQueueException(e);
+            }
+        }
+
+        /**
+         * Reads the string properties exposed as message headers by JMS.
+         *
+         * @return immutable native message properties
+         */
+        @Override
+        public Map<String, String> headers() {
+            Map<String, String> headers = new LinkedHashMap<>();
+            try {
+                var names = jmsMessage.getPropertyNames();
+                while (names.hasMoreElements()) {
+                    String name = (String) names.nextElement();
+                    if (jmsMessage.getObjectProperty(name) instanceof String value) {
+                        headers.put(name, value);
+                    }
+                }
+                return Map.copyOf(headers);
+            } catch (JMSException error) {
+                throw new MQueueException(error);
             }
         }
 

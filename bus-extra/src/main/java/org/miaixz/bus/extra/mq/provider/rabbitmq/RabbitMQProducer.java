@@ -63,15 +63,74 @@ public class RabbitMQProducer implements Producer {
     }
 
     /**
-     * Sets the name of the exchange to which messages will be published. If not set, the default exchange (direct
-     * exchange) will be used.
-     *
-     * @param exchange The name of the exchange.
-     * @return This {@code RabbitMQProducer} instance, allowing for method chaining.
+     * Closes the underlying RabbitMQ {@link Channel} and releases any associated resources. This method ensures that
+     * the channel is properly shut down.
      */
-    public RabbitMQProducer setExchange(final String exchange) {
-        this.exchange = exchange;
-        return this;
+    @Override
+    public void close() {
+        final long startedAt = System.nanoTime();
+        Logger.debug(true, "Extra", "RabbitMQ producer close requested");
+        IoKit.closeQuietly(this.channel);
+        Logger.debug(
+                false,
+                "Extra",
+                "RabbitMQ producer closed: elapsedMs={}",
+                (System.nanoTime() - startedAt) / 1_000_000L);
+    }
+
+    /**
+     * Reports support for native message headers.
+     *
+     * @return true because this adapter maps headers to broker metadata
+     */
+    @Override
+    public boolean headers() {
+        return true;
+    }
+
+    /**
+     * Sends a {@link Message} to the configured RabbitMQ exchange with the message's topic as the routing key. The
+     * message content is published as a byte array.
+     *
+     * @param message The {@link Message} object to send, containing the topic (routing key) and content.
+     * @throws MQueueException if an I/O error occurs during message publishing.
+     */
+    @Override
+    public void send(final Message message) {
+        final long startedAt = System.nanoTime();
+        final byte[] content = message.content();
+        Logger.debug(
+                true,
+                "Extra",
+                "RabbitMQ send started: exchange={}, routingKey={}, messageBytes={}",
+                exchange,
+                message.topic(),
+                content == null ? 0 : content.length);
+        try {
+            AMQP.BasicProperties properties = message.headers().isEmpty() ? null
+                    : new AMQP.BasicProperties.Builder().headers(new LinkedHashMap<>(message.headers())).build();
+            this.channel.basicPublish(exchange, message.topic(), properties, content);
+            Logger.debug(
+                    false,
+                    "Extra",
+                    "RabbitMQ send completed: exchange={}, routingKey={}, messageBytes={}, elapsedMs={}",
+                    exchange,
+                    message.topic(),
+                    content == null ? 0 : content.length,
+                    (System.nanoTime() - startedAt) / 1_000_000L);
+        } catch (final IOException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "RabbitMQ send failed: exchange={}, routingKey={}, messageBytes={}, exception={}, elapsedMs={}",
+                    exchange,
+                    message.topic(),
+                    content == null ? 0 : content.length,
+                    e.getClass().getSimpleName(),
+                    (System.nanoTime() - startedAt) / 1_000_000L);
+            throw new MQueueException(e);
+        }
     }
 
     /**
@@ -126,74 +185,15 @@ public class RabbitMQProducer implements Producer {
     }
 
     /**
-     * Sends a {@link Message} to the configured RabbitMQ exchange with the message's topic as the routing key. The
-     * message content is published as a byte array.
+     * Sets the name of the exchange to which messages will be published. If not set, the default exchange (direct
+     * exchange) will be used.
      *
-     * @param message The {@link Message} object to send, containing the topic (routing key) and content.
-     * @throws MQueueException if an I/O error occurs during message publishing.
+     * @param exchange The name of the exchange.
+     * @return This {@code RabbitMQProducer} instance, allowing for method chaining.
      */
-    @Override
-    public void send(final Message message) {
-        final long startedAt = System.nanoTime();
-        final byte[] content = message.content();
-        Logger.debug(
-                true,
-                "Extra",
-                "RabbitMQ send started: exchange={}, routingKey={}, messageBytes={}",
-                exchange,
-                message.topic(),
-                content == null ? 0 : content.length);
-        try {
-            AMQP.BasicProperties properties = message.headers().isEmpty() ? null
-                    : new AMQP.BasicProperties.Builder().headers(new LinkedHashMap<>(message.headers())).build();
-            this.channel.basicPublish(exchange, message.topic(), properties, content);
-            Logger.debug(
-                    false,
-                    "Extra",
-                    "RabbitMQ send completed: exchange={}, routingKey={}, messageBytes={}, elapsedMs={}",
-                    exchange,
-                    message.topic(),
-                    content == null ? 0 : content.length,
-                    (System.nanoTime() - startedAt) / 1_000_000L);
-        } catch (final IOException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "RabbitMQ send failed: exchange={}, routingKey={}, messageBytes={}, exception={}, elapsedMs={}",
-                    exchange,
-                    message.topic(),
-                    content == null ? 0 : content.length,
-                    e.getClass().getSimpleName(),
-                    (System.nanoTime() - startedAt) / 1_000_000L);
-            throw new MQueueException(e);
-        }
-    }
-
-    /**
-     * Reports support for native message headers.
-     *
-     * @return true because this adapter maps headers to broker metadata
-     */
-    @Override
-    public boolean headers() {
-        return true;
-    }
-
-    /**
-     * Closes the underlying RabbitMQ {@link Channel} and releases any associated resources. This method ensures that
-     * the channel is properly shut down.
-     */
-    @Override
-    public void close() {
-        final long startedAt = System.nanoTime();
-        Logger.debug(true, "Extra", "RabbitMQ producer close requested");
-        IoKit.closeQuietly(this.channel);
-        Logger.debug(
-                false,
-                "Extra",
-                "RabbitMQ producer closed: elapsedMs={}",
-                (System.nanoTime() - startedAt) / 1_000_000L);
+    public RabbitMQProducer setExchange(final String exchange) {
+        this.exchange = exchange;
+        return this;
     }
 
 }

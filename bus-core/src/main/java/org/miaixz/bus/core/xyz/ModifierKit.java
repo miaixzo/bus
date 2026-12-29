@@ -43,48 +43,6 @@ public class ModifierKit {
     }
 
     /**
-     * Checks if a class has any of the specified modifiers.
-     *
-     * @param clazz         The class.
-     * @param modifierTypes The modifiers to check for.
-     * @return `true` if the class has at least one of the specified modifiers.
-     */
-    public static boolean hasAny(final Class<?> clazz, final EnumValue.Modifier... modifierTypes) {
-        if (null == clazz || ArrayKit.isEmpty(modifierTypes)) {
-            return false;
-        }
-        return hasAny(ClassMember.of(clazz), modifierTypes);
-    }
-
-    /**
-     * Checks if a member (constructor, field, or method) has any of the specified modifiers.
-     *
-     * @param member        The member.
-     * @param modifierTypes The modifiers to check for.
-     * @return `true` if the member has at least one of the specified modifiers.
-     */
-    public static boolean hasAny(final Member member, final EnumValue.Modifier... modifierTypes) {
-        if (null == member || ArrayKit.isEmpty(modifierTypes)) {
-            return false;
-        }
-        return 0 != (member.getModifiers() & EnumValue.Modifier.orToInt(modifierTypes));
-    }
-
-    /**
-     * Checks if a set of modifiers contains any of the specified modifiers.
-     *
-     * @param modifiers        The modifier flags.
-     * @param checkedModifiers The modifiers to check for.
-     * @return `true` if at least one modifier matches.
-     */
-    public static boolean hasAny(final int modifiers, final int... checkedModifiers) {
-        if (ArrayKit.isEmpty(checkedModifiers)) {
-            return false;
-        }
-        return 0 != (modifiers & EnumValue.Modifier.orToInt(checkedModifiers));
-    }
-
-    /**
      * Checks if a class has all of the specified modifiers.
      *
      * @param clazz         The class.
@@ -129,6 +87,68 @@ public class ModifierKit {
     }
 
     /**
+     * Checks if a class has any of the specified modifiers.
+     *
+     * @param clazz         The class.
+     * @param modifierTypes The modifiers to check for.
+     * @return `true` if the class has at least one of the specified modifiers.
+     */
+    public static boolean hasAny(final Class<?> clazz, final EnumValue.Modifier... modifierTypes) {
+        if (null == clazz || ArrayKit.isEmpty(modifierTypes)) {
+            return false;
+        }
+        return hasAny(ClassMember.of(clazz), modifierTypes);
+    }
+
+    /**
+     * Checks if a member (constructor, field, or method) has any of the specified modifiers.
+     *
+     * @param member        The member.
+     * @param modifierTypes The modifiers to check for.
+     * @return `true` if the member has at least one of the specified modifiers.
+     */
+    public static boolean hasAny(final Member member, final EnumValue.Modifier... modifierTypes) {
+        if (null == member || ArrayKit.isEmpty(modifierTypes)) {
+            return false;
+        }
+        return 0 != (member.getModifiers() & EnumValue.Modifier.orToInt(modifierTypes));
+    }
+
+    /**
+     * Checks if a set of modifiers contains any of the specified modifiers.
+     *
+     * @param modifiers        The modifier flags.
+     * @param checkedModifiers The modifiers to check for.
+     * @return `true` if at least one modifier matches.
+     */
+    public static boolean hasAny(final int modifiers, final int... checkedModifiers) {
+        if (ArrayKit.isEmpty(checkedModifiers)) {
+            return false;
+        }
+        return 0 != (modifiers & EnumValue.Modifier.orToInt(checkedModifiers));
+    }
+
+    /**
+     * Checks if a member is abstract.
+     *
+     * @param member The member.
+     * @return `true` if abstract.
+     */
+    public static boolean isAbstract(final Member member) {
+        return null != member && Modifier.isAbstract(member.getModifiers());
+    }
+
+    /**
+     * Checks if a class is abstract.
+     *
+     * @param clazz The class.
+     * @return `true` if abstract.
+     */
+    public static boolean isAbstract(final Class<?> clazz) {
+        return null != clazz && Modifier.isAbstract(clazz.getModifiers());
+    }
+
+    /**
      * Checks if a method is a `default` method.
      *
      * @param method The method.
@@ -139,23 +159,13 @@ public class ModifierKit {
     }
 
     /**
-     * Checks if a member is public.
-     *
-     * @param member The member.
-     * @return `true` if public.
-     */
-    public static boolean isPublic(final Member member) {
-        return null != member && Modifier.isPublic(member.getModifiers());
-    }
-
-    /**
-     * Checks if a class is public.
+     * Checks if a class is an interface.
      *
      * @param clazz The class.
-     * @return `true` if public.
+     * @return `true` if it is an interface.
      */
-    public static boolean isPublic(final Class<?> clazz) {
-        return null != clazz && Modifier.isPublic(clazz.getModifiers());
+    public static boolean isInterface(final Class<?> clazz) {
+        return null != clazz && clazz.isInterface();
     }
 
     /**
@@ -176,6 +186,26 @@ public class ModifierKit {
      */
     public static boolean isPrivate(final Class<?> clazz) {
         return null != clazz && Modifier.isPrivate(clazz.getModifiers());
+    }
+
+    /**
+     * Checks if a member is public.
+     *
+     * @param member The member.
+     * @return `true` if public.
+     */
+    public static boolean isPublic(final Member member) {
+        return null != member && Modifier.isPublic(member.getModifiers());
+    }
+
+    /**
+     * Checks if a class is public.
+     *
+     * @param clazz The class.
+     * @return `true` if public.
+     */
+    public static boolean isPublic(final Class<?> clazz) {
+        return null != clazz && Modifier.isPublic(clazz.getModifiers());
     }
 
     /**
@@ -216,36 +246,6 @@ public class ModifierKit {
      */
     public static boolean isSynthetic(final Class<?> clazz) {
         return null != clazz && clazz.isSynthetic();
-    }
-
-    /**
-     * Checks if a member is abstract.
-     *
-     * @param member The member.
-     * @return `true` if abstract.
-     */
-    public static boolean isAbstract(final Member member) {
-        return null != member && Modifier.isAbstract(member.getModifiers());
-    }
-
-    /**
-     * Checks if a class is abstract.
-     *
-     * @param clazz The class.
-     * @return `true` if abstract.
-     */
-    public static boolean isAbstract(final Class<?> clazz) {
-        return null != clazz && Modifier.isAbstract(clazz.getModifiers());
-    }
-
-    /**
-     * Checks if a class is an interface.
-     *
-     * @param clazz The class.
-     * @return `true` if it is an interface.
-     */
-    public static boolean isInterface(final Class<?> clazz) {
-        return null != clazz && clazz.isInterface();
     }
 
     /**

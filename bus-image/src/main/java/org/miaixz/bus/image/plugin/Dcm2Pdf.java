@@ -195,21 +195,21 @@ public class Dcm2Pdf {
         }
 
         /**
-         * Gets the SOP Class UID of this file type.
-         *
-         * @return The SOP Class UID.
-         */
-        private String getSOPClass() {
-            return sopClass;
-        }
-
-        /**
          * Gets the file extension of this file type.
          *
          * @return The file extension.
          */
         private String getFileExt() {
             return fileExt;
+        }
+
+        /**
+         * Gets the SOP Class UID of this file type.
+         *
+         * @return The SOP Class UID.
+         */
+        private String getSOPClass() {
+            return sopClass;
         }
 
     }

@@ -521,6 +521,1304 @@ public class GitLabApi implements AutoCloseable {
     }
 
     /**
+     * Close the underlying {@link jakarta.ws.rs.client.Client} and its associated resources.
+     */
+    @Override
+    public void close() {
+        if (apiClient != null) {
+            Logger.info(
+                    true,
+                    "GitLab",
+                    "GitLab API client close requested: apiVersion={}, serverUrl={}",
+                    apiVersion,
+                    gitLabServerUrl);
+            apiClient.close();
+            Logger.info(
+                    false,
+                    "GitLab",
+                    "GitLab API client closed: apiVersion={}, serverUrl={}",
+                    apiVersion,
+                    gitLabServerUrl);
+        }
+    }
+
+    /**
+     * Create a new GitLabApi instance that is logically a duplicate of this instance, with the exception of sudo state.
+     *
+     * @return a new GitLabApi instance that is logically a duplicate of this instance, with the exception of sudo
+     *         state.
+     */
+    public GitLabApi duplicate() {
+
+        Long sudoUserId = this.getSudoAsId();
+        GitLabApi gitLabApi = new GitLabApi(apiVersion, gitLabServerUrl, getTokenType(), getAuthToken(),
+                getSecretToken(), clientConfigProperties);
+        if (sudoUserId != null) {
+            gitLabApi.apiClient.setSudoAsId(sudoUserId);
+        }
+
+        if (getIgnoreCertificateErrors()) {
+            gitLabApi.setIgnoreCertificateErrors(true);
+        }
+
+        gitLabApi.defaultPerPage = this.defaultPerPage;
+        return (gitLabApi);
+    }
+
+    /**
+     * Enable the logging of the requests to and the responses from the GitLab server API using the GitLab4J shared
+     * Logger instance and Level.FINE as the level.
+     */
+    public void enableRequestResponseLogging() {
+        enableRequestResponseLogging(LOGGER, Level.FINE);
+    }
+
+    /**
+     * Enable the logging of the requests to and the responses from the GitLab server API using the GitLab4J shared
+     * Logger instance. Logging will NOT include entity logging and will mask PRIVATE-TOKEN and Authorization headers.
+     *
+     * @param level the logging level (SEVERE, WARNING, INFO, CONFIG, FINE, FINER, FINEST)
+     */
+    public void enableRequestResponseLogging(Level level) {
+        enableRequestResponseLogging(LOGGER, level, 0);
+    }
+
+    /**
+     * Enable the logging of the requests to and the responses from the GitLab server API using the specified logger.
+     * Logging will NOT include entity logging and will mask PRIVATE-TOKEN and Authorization headers..
+     *
+     * @param logger the Logger instance to log to
+     * @param level  the logging level (SEVERE, WARNING, INFO, CONFIG, FINE, FINER, FINEST)
+     */
+    public void enableRequestResponseLogging(java.util.logging.Logger logger, Level level) {
+        enableRequestResponseLogging(logger, level, 0);
+    }
+
+    /**
+     * Enable the logging of the requests to and the responses from the GitLab server API using the GitLab4J shared
+     * Logger instance. Logging will mask PRIVATE-TOKEN and Authorization headers.
+     *
+     * @param level         the logging level (SEVERE, WARNING, INFO, CONFIG, FINE, FINER, FINEST)
+     * @param maxEntitySize maximum number of entity bytes to be logged. When logging if the maxEntitySize is reached,
+     *                      the entity logging will be truncated at maxEntitySize and "...more..." will be added at the
+     *                      end of the log entry. If maxEntitySize is &lt;= 0, entity logging will be disabled
+     */
+    public void enableRequestResponseLogging(Level level, int maxEntitySize) {
+        enableRequestResponseLogging(LOGGER, level, maxEntitySize);
+    }
+
+    /**
+     * Enable the logging of the requests to and the responses from the GitLab server API using the specified logger.
+     * Logging will mask PRIVATE-TOKEN and Authorization headers.
+     *
+     * @param logger        the Logger instance to log to
+     * @param level         the logging level (SEVERE, WARNING, INFO, CONFIG, FINE, FINER, FINEST)
+     * @param maxEntitySize maximum number of entity bytes to be logged. When logging if the maxEntitySize is reached,
+     *                      the entity logging will be truncated at maxEntitySize and "...more..." will be added at the
+     *                      end of the log entry. If maxEntitySize is &lt;= 0, entity logging will be disabled
+     */
+    public void enableRequestResponseLogging(java.util.logging.Logger logger, Level level, int maxEntitySize) {
+        enableRequestResponseLogging(logger, level, maxEntitySize, MaskingLoggingFilter.DEFAULT_MASKED_HEADER_NAMES);
+    }
+
+    /**
+     * Enable the logging of the requests to and the responses from the GitLab server API using the GitLab4J shared
+     * Logger instance.
+     *
+     * @param level             the logging level (SEVERE, WARNING, INFO, CONFIG, FINE, FINER, FINEST)
+     * @param maskedHeaderNames a list of header names that should have the values masked
+     */
+    public void enableRequestResponseLogging(Level level, List<String> maskedHeaderNames) {
+        apiClient.enableRequestResponseLogging(LOGGER, level, 0, maskedHeaderNames);
+    }
+
+    /**
+     * Enable the logging of the requests to and the responses from the GitLab server API using the specified logger.
+     *
+     * @param logger            the Logger instance to log to
+     * @param level             the logging level (SEVERE, WARNING, INFO, CONFIG, FINE, FINER, FINEST)
+     * @param maskedHeaderNames a list of header names that should have the values masked
+     */
+    public void enableRequestResponseLogging(
+            java.util.logging.Logger logger,
+            Level level,
+            List<String> maskedHeaderNames) {
+        apiClient.enableRequestResponseLogging(logger, level, 0, maskedHeaderNames);
+    }
+
+    /**
+     * Enable the logging of the requests to and the responses from the GitLab server API using the GitLab4J shared
+     * Logger instance.
+     *
+     * @param level             the logging level (SEVERE, WARNING, INFO, CONFIG, FINE, FINER, FINEST)
+     * @param maxEntitySize     maximum number of entity bytes to be logged. When logging if the maxEntitySize is
+     *                          reached, the entity logging will be truncated at maxEntitySize and "...more..." will be
+     *                          added at the end of the log entry. If maxEntitySize is &lt;= 0, entity logging will be
+     *                          disabled
+     * @param maskedHeaderNames a list of header names that should have the values masked
+     */
+    public void enableRequestResponseLogging(Level level, int maxEntitySize, List<String> maskedHeaderNames) {
+        apiClient.enableRequestResponseLogging(LOGGER, level, maxEntitySize, maskedHeaderNames);
+    }
+
+    /**
+     * Enable the logging of the requests to and the responses from the GitLab server API using the specified logger.
+     *
+     * @param logger            the Logger instance to log to
+     * @param level             the logging level (SEVERE, WARNING, INFO, CONFIG, FINE, FINER, FINEST)
+     * @param maxEntitySize     maximum number of entity bytes to be logged. When logging if the maxEntitySize is
+     *                          reached, the entity logging will be truncated at maxEntitySize and "...more..." will be
+     *                          added at the end of the log entry. If maxEntitySize is &lt;= 0, entity logging will be
+     *                          disabled
+     * @param maskedHeaderNames a list of header names that should have the values masked
+     */
+    public void enableRequestResponseLogging(
+            java.util.logging.Logger logger,
+            Level level,
+            int maxEntitySize,
+            List<String> maskedHeaderNames) {
+        apiClient.enableRequestResponseLogging(logger, level, maxEntitySize, maskedHeaderNames);
+    }
+
+    /**
+     * Return the GitLab API version that this instance is using.
+     *
+     * @return the GitLab API version that this instance is using
+     */
+    public ApiVersion getApiVersion() {
+        return (apiVersion);
+    }
+
+    /**
+     * Gets the ApplicationsApi instance owned by this GitLabApi instance. The ApplicationsApi is used to perform all
+     * OAUTH application related API calls.
+     *
+     * @return the ApplicationsApi instance owned by this GitLabApi instance
+     */
+    public ApplicationsApi getApplicationsApi() {
+
+        if (applicationsApi == null) {
+            synchronized (this) {
+                if (applicationsApi == null) {
+                    applicationsApi = new ApplicationsApi(this);
+                }
+            }
+        }
+
+        return (applicationsApi);
+    }
+
+    /**
+     * Gets the ApplicationSettingsApi instance owned by this GitLabApi instance. The ApplicationSettingsApi is used to
+     * perform all application settingsrelated API calls.
+     *
+     * @return the ApplicationsApi instance owned by this GitLabApi instance
+     */
+    public ApplicationSettingsApi getApplicationSettingsApi() {
+
+        if (applicationSettingsApi == null) {
+            synchronized (this) {
+                if (applicationSettingsApi == null) {
+                    applicationSettingsApi = new ApplicationSettingsApi(this);
+                }
+            }
+        }
+
+        return (applicationSettingsApi);
+    }
+
+    /**
+     * Gets the AuditEventApi instance owned by this GitLabApi instance. The AuditEventApi is used to perform all
+     * instance audit event API calls.
+     *
+     * @return the AuditEventApi instance owned by this GitLabApi instance
+     */
+    public AuditEventApi getAuditEventApi() {
+
+        if (auditEventApi == null) {
+            synchronized (this) {
+                if (auditEventApi == null) {
+                    auditEventApi = new AuditEventApi(this);
+                }
+            }
+        }
+
+        return (auditEventApi);
+    }
+
+    /**
+     * Get the auth token being used by this client.
+     *
+     * @return the auth token being used by this client
+     */
+    public String getAuthToken() {
+        return (apiClient.getAuthToken());
+    }
+
+    /**
+     * Gets the AwardEmojiApi instance owned by this GitLabApi instance. The AwardEmojiApi is used to perform all award
+     * emoji related API calls.
+     *
+     * @return the AwardEmojiApi instance owned by this GitLabApi instance
+     */
+    public AwardEmojiApi getAwardEmojiApi() {
+
+        if (awardEmojiApi == null) {
+            synchronized (this) {
+                if (awardEmojiApi == null) {
+                    awardEmojiApi = new AwardEmojiApi(this);
+                }
+            }
+        }
+
+        return (awardEmojiApi);
+    }
+
+    /**
+     * Gets the BoardsApi instance owned by this GitLabApi instance. The BoardsApi is used to perform all Issue Boards
+     * related API calls.
+     *
+     * @return the BoardsApi instance owned by this GitLabApi instance
+     */
+    public BoardsApi getBoardsApi() {
+
+        if (boardsApi == null) {
+            synchronized (this) {
+                if (boardsApi == null) {
+                    boardsApi = new BoardsApi(this);
+                }
+            }
+        }
+
+        return (boardsApi);
+    }
+
+    /**
+     * Gets the CommitsApi instance owned by this GitLabApi instance. The CommitsApi is used to perform all commit
+     * related API calls.
+     *
+     * @return the CommitsApi instance owned by this GitLabApi instance
+     */
+    public CommitsApi getCommitsApi() {
+
+        if (commitsApi == null) {
+            synchronized (this) {
+                if (commitsApi == null) {
+                    commitsApi = new CommitsApi(this);
+                }
+            }
+        }
+
+        return (commitsApi);
+    }
+
+    /**
+     * Gets the ContainerRegistryApi instance owned by this GitLabApi instance. The ContainerRegistryApi is used to
+     * perform all Docker Registry related API calls.
+     *
+     * @return the ContainerRegistryApi instance owned by this GitLabApi instance
+     */
+    public ContainerRegistryApi getContainerRegistryApi() {
+
+        if (containerRegistryApi == null) {
+            synchronized (this) {
+                if (containerRegistryApi == null) {
+                    containerRegistryApi = new ContainerRegistryApi(this);
+                }
+            }
+        }
+
+        return (containerRegistryApi);
+    }
+
+    /**
+     * Get the default number per page for calls that return multiple items.
+     *
+     * @return the default number per page for calls that return multiple item
+     */
+    public int getDefaultPerPage() {
+        return (defaultPerPage);
+    }
+
+    /**
+     * Gets the DeployKeysApi instance owned by this GitLabApi instance. The DeployKeysApi is used to perform all deploy
+     * key related API calls.
+     *
+     * @return the DeployKeysApi instance owned by this GitLabApi instance
+     */
+    public DeployKeysApi getDeployKeysApi() {
+
+        if (deployKeysApi == null) {
+            synchronized (this) {
+                if (deployKeysApi == null) {
+                    deployKeysApi = new DeployKeysApi(this);
+                }
+            }
+        }
+
+        return (deployKeysApi);
+    }
+
+    /**
+     * Gets the DeployKeysApi instance owned by this GitLabApi instance. The DeploymentsApi is used to perform all
+     * deployment related API calls.
+     *
+     * @return the DeploymentsApi instance owned by this GitLabApi instance
+     */
+    public DeploymentsApi getDeploymentsApi() {
+
+        if (deploymentsApi == null) {
+            synchronized (this) {
+                if (deploymentsApi == null) {
+                    deploymentsApi = new DeploymentsApi(this);
+                }
+            }
+        }
+
+        return (deploymentsApi);
+    }
+
+    /**
+     * Gets the DeployTokensApi instance owned by this GitLabApi instance. The DeployTokensApi is used to perform all
+     * deploy token related API calls.
+     *
+     * @return the DeployTokensApi instance owned by this GitLabApi instance
+     */
+    public DeployTokensApi getDeployTokensApi() {
+
+        if (deployTokensApi == null) {
+            synchronized (this) {
+                if (deployTokensApi == null) {
+                    deployTokensApi = new DeployTokensApi(this);
+                }
+            }
+        }
+
+        return (deployTokensApi);
+    }
+
+    /**
+     * Gets the DiscussionsApi instance owned by this GitLabApi instance. The DiscussionsApi is used to perform all
+     * discussion related API calls.
+     *
+     * @return the DiscussionsApi instance owned by this GitLabApi instance
+     */
+    public DiscussionsApi getDiscussionsApi() {
+
+        if (discussionsApi == null) {
+            synchronized (this) {
+                if (discussionsApi == null) {
+                    discussionsApi = new DiscussionsApi(this);
+                }
+            }
+        }
+
+        return (discussionsApi);
+    }
+
+    /**
+     * Gets the EnvironmentsApi instance owned by this GitLabApi instance. The EnvironmentsApi is used to perform all
+     * environment related API calls.
+     *
+     * @return the EnvironmentsApi instance owned by this GitLabApi instance
+     */
+    public EnvironmentsApi getEnvironmentsApi() {
+
+        if (environmentsApi == null) {
+            synchronized (this) {
+                if (environmentsApi == null) {
+                    environmentsApi = new EnvironmentsApi(this);
+                }
+            }
+        }
+
+        return (environmentsApi);
+    }
+
+    /**
+     * Gets the EpicsApi instance owned by this GitLabApi instance. The EpicsApi is used to perform all Epics and Epic
+     * Issues related API calls.
+     *
+     * @return the EpicsApi instance owned by this GitLabApi instance
+     */
+    public EpicsApi getEpicsApi() {
+
+        if (epicsApi == null) {
+            synchronized (this) {
+                if (epicsApi == null) {
+                    epicsApi = new EpicsApi(this);
+                }
+            }
+        }
+
+        return (epicsApi);
+    }
+
+    /**
+     * Gets the ErrorTrackingApi instance owned by this GitLabApi instance.
+     *
+     * @return the ErrorTrackingApi instance owned by this GitLabApi instance
+     */
+    public ErrorTrackingApi getErrorTrackingApi() {
+        if (errorTrackingApi == null) {
+            synchronized (this) {
+                if (errorTrackingApi == null) {
+                    errorTrackingApi = new ErrorTrackingApi(this);
+                }
+            }
+        }
+
+        return errorTrackingApi;
+    }
+
+    /**
+     * Gets the EventsApi instance owned by this GitLabApi instance. The EventsApi is used to perform all events related
+     * API calls.
+     *
+     * @return the EventsApi instance owned by this GitLabApi instance
+     */
+    public EventsApi getEventsApi() {
+
+        if (eventsApi == null) {
+            synchronized (this) {
+                if (eventsApi == null) {
+                    eventsApi = new EventsApi(this);
+                }
+            }
+        }
+
+        return (eventsApi);
+    }
+
+    /**
+     * Gets the ExternalStatusCheckApi instance owned by this GitLabApi instance. The ExternalStatusCheckApi is used to
+     * perform all the external status checks related API calls.
+     *
+     * @return the ExternalStatusCheckApi instance owned by this GitLabApi instance
+     */
+    public ExternalStatusCheckApi getExternalStatusCheckApi() {
+
+        if (externalStatusCheckApi == null) {
+            synchronized (this) {
+                if (externalStatusCheckApi == null) {
+                    externalStatusCheckApi = new ExternalStatusCheckApi(this);
+                }
+            }
+        }
+
+        return (externalStatusCheckApi);
+    }
+
+    /**
+     * Gets the GitLabCiYamlApi instance owned by this GitLabApi instance. The GitLabCiYamlApi is used to get Gitlab CI
+     * YAML templates.
+     *
+     * @return the GitLabCiYamlApi instance owned by this GitLabApi instance
+     */
+    public GitLabCiYamlApi getGitLabCiYamlApi() {
+        synchronized (this) {
+            if (gitLabCiYaml == null) {
+                gitLabCiYaml = new GitLabCiYamlApi(this);
+            }
+        }
+        return gitLabCiYaml;
+    }
+
+    /**
+     * Get the URL to the GitLab server.
+     *
+     * @return the URL to the GitLab server
+     */
+    public String getGitLabServerUrl() {
+        return (gitLabServerUrl);
+    }
+
+    /**
+     * Gets the GroupApi instance owned by this GitLabApi instance. The GroupApi is used to perform all group related
+     * API calls.
+     *
+     * @return the GroupApi instance owned by this GitLabApi instance
+     */
+    public GroupApi getGroupApi() {
+
+        if (groupApi == null) {
+            synchronized (this) {
+                if (groupApi == null) {
+                    groupApi = new GroupApi(this);
+                }
+            }
+        }
+
+        return (groupApi);
+    }
+
+    /**
+     * Gets the HealthCheckApi instance owned by this GitLabApi instance. The HealthCheckApi is used to perform all
+     * admin level gitlab health monitoring.
+     *
+     * @return the HealthCheckApi instance owned by this GitLabApi instance
+     */
+    public HealthCheckApi getHealthCheckApi() {
+
+        if (healthCheckApi == null) {
+            synchronized (this) {
+                if (healthCheckApi == null) {
+                    healthCheckApi = new HealthCheckApi(this);
+                }
+            }
+        }
+
+        return (healthCheckApi);
+    }
+
+    /**
+     * Returns true if the API is setup to ignore SSL certificate errors, otherwise returns false.
+     *
+     * @return true if the API is setup to ignore SSL certificate errors, otherwise returns false
+     */
+    public boolean getIgnoreCertificateErrors() {
+        return (apiClient.getIgnoreCertificateErrors());
+    }
+
+    /**
+     * Gets the ImportExportApi instance owned by this GitLabApi instance. The ImportExportApi is used to perform all
+     * project import/export related API calls.
+     *
+     * @return the ImportExportApi instance owned by this GitLabApi instance
+     */
+    public ImportExportApi getImportExportApi() {
+
+        if (importExportApi == null) {
+            synchronized (this) {
+                if (importExportApi == null) {
+                    importExportApi = new ImportExportApi(this);
+                }
+            }
+        }
+
+        return (importExportApi);
+    }
+
+    /**
+     * Gets the IssuesApi instance owned by this GitLabApi instance. The IssuesApi is used to perform all issue related
+     * API calls.
+     *
+     * @return the IssuesApi instance owned by this GitLabApi instance
+     */
+    public IssuesApi getIssuesApi() {
+
+        if (issuesApi == null) {
+            synchronized (this) {
+                if (issuesApi == null) {
+                    issuesApi = new IssuesApi(this);
+                }
+            }
+        }
+
+        return (issuesApi);
+    }
+
+    /**
+     * Gets the JobApi instance owned by this GitLabApi instance. The JobApi is used to perform all jobs related API
+     * calls.
+     *
+     * @return the JobsApi instance owned by this GitLabApi instance
+     */
+    public JobApi getJobApi() {
+
+        if (jobApi == null) {
+            synchronized (this) {
+                if (jobApi == null) {
+                    jobApi = new JobApi(this);
+                }
+            }
+        }
+
+        return (jobApi);
+    }
+
+    /**
+     * Gets the KeysApi instance owned by this GitLabApi instance. The KeysApi is used to look up users by their ssh key
+     * signatures
+     *
+     * @return the KeysApi instance owned by this GitLabApi instance
+     */
+    public KeysApi getKeysAPI() {
+        synchronized (this) {
+            if (keysApi == null) {
+                keysApi = new KeysApi(this);
+            }
+        }
+        return keysApi;
+    }
+
+    /**
+     * Returns the labels api.
+     *
+     * @return the result
+     */
+
+    public LabelsApi getLabelsApi() {
+
+        if (labelsApi == null) {
+            synchronized (this) {
+                if (labelsApi == null) {
+                    labelsApi = new LabelsApi(this);
+                }
+            }
+        }
+
+        return (labelsApi);
+    }
+
+    /**
+     * Gets the LicenseApi instance owned by this GitLabApi instance. The LicenseApi is used to perform all license
+     * related API calls.
+     *
+     * @return the LicenseApi instance owned by this GitLabApi instance
+     */
+    public LicenseApi getLicenseApi() {
+
+        if (licenseApi == null) {
+            synchronized (this) {
+                if (licenseApi == null) {
+                    licenseApi = new LicenseApi(this);
+                }
+            }
+        }
+
+        return (licenseApi);
+    }
+
+    /**
+     * Gets the LicenseTemplatesApi instance owned by this GitLabApi instance. The LicenseTemplatesApi is used to
+     * perform all license template related API calls.
+     *
+     * @return the LicenseTemplatesApi instance owned by this GitLabApi instance
+     */
+    public LicenseTemplatesApi getLicenseTemplatesApi() {
+
+        if (licenseTemplatesApi == null) {
+            synchronized (this) {
+                if (licenseTemplatesApi == null) {
+                    licenseTemplatesApi = new LicenseTemplatesApi(this);
+                }
+            }
+        }
+
+        return (licenseTemplatesApi);
+    }
+
+    /**
+     * Get the GitLab4J shared Logger instance.
+     *
+     * @return the GitLab4J shared Logger instance
+     */
+    public static java.util.logging.Logger getLogger() {
+        return (LOGGER);
+    }
+
+    /**
+     * Gets the MarkdownApi instance owned by this GitLabApi instance. The MarkdownApi is used to perform all markdown
+     * related API calls.
+     *
+     * @return the MarkdownApi instance owned by this GitLabApi instance
+     */
+    public MarkdownApi getMarkdownApi() {
+
+        if (markdownApi == null) {
+            synchronized (this) {
+                if (markdownApi == null) {
+                    markdownApi = new MarkdownApi(this);
+                }
+            }
+        }
+
+        return (markdownApi);
+    }
+
+    /**
+     * Gets the MergeRequestApi instance owned by this GitLabApi instance. The MergeRequestApi is used to perform all
+     * merge request related API calls.
+     *
+     * @return the MergeRequestApi instance owned by this GitLabApi instance
+     */
+    public MergeRequestApi getMergeRequestApi() {
+
+        if (mergeRequestApi == null) {
+            synchronized (this) {
+                if (mergeRequestApi == null) {
+                    mergeRequestApi = new MergeRequestApi(this);
+                }
+            }
+        }
+
+        return (mergeRequestApi);
+    }
+
+    /**
+     * Gets the MetadataApi instance owned by this GitlabApi instance. The MetadataApi is used to retrieve metadata
+     * information for this GitLab instance
+     *
+     * @return the MetadataApi instance owned by this GitlabApi instance
+     */
+    public MetadataApi getMetadataApi() {
+        synchronized (this) {
+            if (metadataApi == null) {
+                metadataApi = new MetadataApi(this);
+            }
+        }
+        return metadataApi;
+    }
+
+    /**
+     * Gets the MilsestonesApi instance owned by this GitLabApi instance.
+     *
+     * @return the MilsestonesApi instance owned by this GitLabApi instance
+     */
+    public MilestonesApi getMilestonesApi() {
+
+        if (milestonesApi == null) {
+            synchronized (this) {
+                if (milestonesApi == null) {
+                    milestonesApi = new MilestonesApi(this);
+                }
+            }
+        }
+
+        return (milestonesApi);
+    }
+
+    /**
+     * Gets the NamespaceApi instance owned by this GitLabApi instance. The NamespaceApi is used to perform all
+     * namespace related API calls.
+     *
+     * @return the NamespaceApi instance owned by this GitLabApi instance
+     */
+    public NamespaceApi getNamespaceApi() {
+
+        if (namespaceApi == null) {
+            synchronized (this) {
+                if (namespaceApi == null) {
+                    namespaceApi = new NamespaceApi(this);
+                }
+            }
+        }
+
+        return (namespaceApi);
+    }
+
+    /**
+     * Gets the NotesApi instance owned by this GitLabApi instance. The NotesApi is used to perform all notes related
+     * API calls.
+     *
+     * @return the NotesApi instance owned by this GitLabApi instance
+     */
+    public NotesApi getNotesApi() {
+
+        if (notesApi == null) {
+            synchronized (this) {
+                if (notesApi == null) {
+                    notesApi = new NotesApi(this);
+                }
+            }
+        }
+
+        return (notesApi);
+    }
+
+    /**
+     * Gets the NotesApi instance owned by this GitLabApi instance. The NotesApi is used to perform all notes related
+     * API calls.
+     *
+     * @return the NotesApi instance owned by this GitLabApi instance
+     */
+    public NotificationSettingsApi getNotificationSettingsApi() {
+
+        if (notificationSettingsApi == null) {
+            synchronized (this) {
+                if (notificationSettingsApi == null) {
+                    notificationSettingsApi = new NotificationSettingsApi(this);
+                }
+            }
+        }
+
+        return (notificationSettingsApi);
+    }
+
+    /**
+     * Get the exception associated with the provided Optional instance, or null if no exception is associated with the
+     * Optional instance.
+     *
+     * @param optional the Optional instance to get the exception for
+     * @return the exception associated with the provided Optional instance, or null if no exception is associated with
+     *         the Optional instance
+     */
+    public static RelevantException getOptionalException(Optional<?> optional) {
+        return (optionalExceptionMap.get(System.identityHashCode(optional)));
+    }
+
+    /**
+     * Gets the PackagesApi instance owned by this GitLabApi instance. The PackagesApi is used to perform all Package
+     * related API calls.
+     *
+     * @return the PackagesApi instance owned by this GitLabApi instance
+     */
+    public PackagesApi getPackagesApi() {
+
+        if (packagesApi == null) {
+            synchronized (this) {
+                if (packagesApi == null) {
+                    packagesApi = new PackagesApi(this);
+                }
+            }
+        }
+
+        return (packagesApi);
+    }
+
+    /**
+     * Gets the PersonalAccessTokenApi instance owned by this GitLabApi instance. The PersonalAccessTokenApi is used to
+     * perform all personalAccessToken related API calls.
+     *
+     * @return the PersonalAccessTokenApi instance owned by this GitLabApi instance
+     */
+    public PersonalAccessTokenApi getPersonalAccessTokenApi() {
+
+        if (personalAccessTokenApi == null) {
+            synchronized (this) {
+                if (personalAccessTokenApi == null) {
+                    personalAccessTokenApi = new PersonalAccessTokenApi(this);
+                }
+            }
+        }
+
+        return (personalAccessTokenApi);
+    }
+
+    /**
+     * Gets the PipelineApi instance owned by this GitLabApi instance. The PipelineApi is used to perform all pipeline
+     * related API calls.
+     *
+     * @return the PipelineApi instance owned by this GitLabApi instance
+     */
+    public PipelineApi getPipelineApi() {
+
+        if (pipelineApi == null) {
+            synchronized (this) {
+                if (pipelineApi == null) {
+                    pipelineApi = new PipelineApi(this);
+                }
+            }
+        }
+
+        return (pipelineApi);
+    }
+
+    /**
+     * Gets the ProjectApi instance owned by this GitLabApi instance. The ProjectApi is used to perform all project
+     * related API calls.
+     *
+     * @return the ProjectApi instance owned by this GitLabApi instance
+     */
+    public ProjectApi getProjectApi() {
+
+        if (projectApi == null) {
+            synchronized (this) {
+                if (projectApi == null) {
+                    projectApi = new ProjectApi(this);
+                }
+            }
+        }
+
+        return (projectApi);
+    }
+
+    /**
+     * Gets the ProtectedBranchesApi instance owned by this GitLabApi instance. The ProtectedBranchesApi is used to
+     * perform all protection related actions on a branch of a project.
+     *
+     * @return the ProtectedBranchesApi instance owned by this GitLabApi instance
+     */
+    public ProtectedBranchesApi getProtectedBranchesApi() {
+
+        if (this.protectedBranchesApi == null) {
+            synchronized (this) {
+                if (this.protectedBranchesApi == null) {
+                    this.protectedBranchesApi = new ProtectedBranchesApi(this);
+                }
+            }
+        }
+
+        return (this.protectedBranchesApi);
+    }
+
+    /**
+     * Gets the ReleaseLinksApi instance owned by this GitLabApi instance. The ReleaseLinksApi is used to perform all
+     * Release Links related API calls.
+     *
+     * @return the ReleaseLinksApi instance owned by this GitLabApi instance
+     */
+    public ReleaseLinksApi getReleaseLinksApi() {
+
+        if (releaseLinksApi == null) {
+            synchronized (this) {
+                if (releaseLinksApi == null) {
+                    releaseLinksApi = new ReleaseLinksApi(this);
+                }
+            }
+        }
+
+        return releaseLinksApi;
+    }
+
+    /**
+     * Gets the ReleasesApi instance owned by this GitLabApi instance. The ReleasesApi is used to perform all release
+     * related API calls.
+     *
+     * @return the ReleasesApi instance owned by this GitLabApi instance
+     */
+    public ReleasesApi getReleasesApi() {
+
+        if (releasesApi == null) {
+            synchronized (this) {
+                if (releasesApi == null) {
+                    releasesApi = new ReleasesApi(this);
+                }
+            }
+        }
+
+        return (releasesApi);
+    }
+
+    /**
+     * Gets the RepositoryApi instance owned by this GitLabApi instance. The RepositoryApi is used to perform all
+     * repository related API calls.
+     *
+     * @return the RepositoryApi instance owned by this GitLabApi instance
+     */
+    public RepositoryApi getRepositoryApi() {
+
+        if (repositoryApi == null) {
+            synchronized (this) {
+                if (repositoryApi == null) {
+                    repositoryApi = new RepositoryApi(this);
+                }
+            }
+        }
+
+        return (repositoryApi);
+    }
+
+    /**
+     * Gets the RepositoryFileApi instance owned by this GitLabApi instance. The RepositoryFileApi is used to perform
+     * all repository files related API calls.
+     *
+     * @return the RepositoryFileApi instance owned by this GitLabApi instance
+     */
+    public RepositoryFileApi getRepositoryFileApi() {
+
+        if (repositoryFileApi == null) {
+            synchronized (this) {
+                if (repositoryFileApi == null) {
+                    repositoryFileApi = new RepositoryFileApi(this);
+                }
+            }
+        }
+
+        return (repositoryFileApi);
+    }
+
+    /**
+     * Gets the ResourceLabelEventsApi instance owned by this GitLabApi instance. The ResourceLabelEventsApi is used to
+     * perform all Resource Label Events related API calls.
+     *
+     * @return the ResourceLabelEventsApi instance owned by this GitLabApi instance
+     */
+    public ResourceLabelEventsApi getResourceLabelEventsApi() {
+
+        if (resourceLabelEventsApi == null) {
+            synchronized (this) {
+                if (resourceLabelEventsApi == null) {
+                    resourceLabelEventsApi = new ResourceLabelEventsApi(this);
+                }
+            }
+        }
+
+        return (resourceLabelEventsApi);
+    }
+
+    /**
+     * Gets the ResourceStateEventsApi instance owned by this GitLabApi instance. The ResourceStateEventsApi is used to
+     * perform all Resource State Events related API calls.
+     *
+     * @return the ResourceStateEventsApi instance owned by this GitLabApi instance
+     */
+    public ResourceStateEventsApi getResourceStateEventsApi() {
+
+        if (resourceStateEventsApi == null) {
+            synchronized (this) {
+                if (resourceStateEventsApi == null) {
+                    resourceStateEventsApi = new ResourceStateEventsApi(this);
+                }
+            }
+        }
+
+        return (resourceStateEventsApi);
+    }
+
+    /**
+     * Gets the RunnersApi instance owned by this GitLabApi instance. The RunnersApi is used to perform all Runner
+     * related API calls.
+     *
+     * @return the RunnerApi instance owned by this GitLabApi instance
+     */
+    public RunnersApi getRunnersApi() {
+
+        if (runnersApi == null) {
+            synchronized (this) {
+                if (runnersApi == null) {
+                    runnersApi = new RunnersApi(this);
+                }
+            }
+        }
+
+        return (runnersApi);
+    }
+
+    /**
+     * Gets the SearchApi instance owned by this GitLabApi instance. The SearchApi is used to perform search related API
+     * calls.
+     *
+     * @return the SearchApi instance owned by this GitLabApi instance
+     */
+    public SearchApi getSearchApi() {
+
+        if (searchApi == null) {
+            synchronized (this) {
+                if (searchApi == null) {
+                    searchApi = new SearchApi(this);
+                }
+            }
+        }
+
+        return (searchApi);
+    }
+
+    /**
+     * Get the secret token.
+     *
+     * @return the secret token
+     */
+    public String getSecretToken() {
+        return (apiClient.getSecretToken());
+    }
+
+    /**
+     * Gets the ServicesApi instance owned by this GitLabApi instance. The ServicesApi is used to perform all services
+     * related API calls.
+     *
+     * @return the ServicesApi instance owned by this GitLabApi instance
+     */
+    public ServicesApi getServicesApi() {
+
+        if (servicesApi == null) {
+            synchronized (this) {
+                if (servicesApi == null) {
+                    servicesApi = new ServicesApi(this);
+                }
+            }
+        }
+
+        return (servicesApi);
+    }
+
+    /**
+     * Gets the SnippetsApi instance owned by this GitLabApi instance. The SnippetsApi is used to perform all snippet
+     * related API calls.
+     *
+     * @return the SnippetsApi instance owned by this GitLabApi instance
+     */
+    public SnippetsApi getSnippetApi() {
+        if (snippetsApi == null) {
+            synchronized (this) {
+                if (snippetsApi == null) {
+                    snippetsApi = new SnippetsApi(this);
+                }
+            }
+        }
+
+        return snippetsApi;
+    }
+
+    /**
+     * Get the current sudo as ID, will return null if not in sudo mode.
+     *
+     * @return the current sudo as ID, will return null if not in sudo mode
+     */
+    public Long getSudoAsId() {
+        return (apiClient.getSudoAsId());
+    }
+
+    /**
+     * Gets the SystemHooksApi instance owned by this GitLabApi instance. All methods require administrator
+     * authorization.
+     *
+     * @return the SystemHooksApi instance owned by this GitLabApi instance
+     */
+    public SystemHooksApi getSystemHooksApi() {
+
+        if (systemHooksApi == null) {
+            synchronized (this) {
+                if (systemHooksApi == null) {
+                    systemHooksApi = new SystemHooksApi(this);
+                }
+            }
+        }
+
+        return (systemHooksApi);
+    }
+
+    /**
+     * Gets the TagsApi instance owned by this GitLabApi instance. The TagsApi is used to perform all tag and release
+     * related API calls.
+     *
+     * @return the TagsApi instance owned by this GitLabApi instance
+     */
+    public TagsApi getTagsApi() {
+
+        if (tagsApi == null) {
+            synchronized (this) {
+                if (tagsApi == null) {
+                    tagsApi = new TagsApi(this);
+                }
+            }
+        }
+
+        return (tagsApi);
+    }
+
+    /**
+     * Gets the TodosApi instance owned by this GitLabApi instance. The TodosApi is used to perform all Todo related API
+     * calls.
+     *
+     * @return the TodosApi instance owned by this GitLabApi instance
+     */
+    public TodosApi getTodosApi() {
+        if (todosApi == null) {
+            synchronized (this) {
+                if (todosApi == null) {
+                    todosApi = new TodosApi(this);
+                }
+            }
+        }
+
+        return todosApi;
+    }
+
+    /**
+     * Get the TokenType this client is using.
+     *
+     * @return the TokenType this client is using
+     */
+    public TokenType getTokenType() {
+        return (apiClient.getTokenType());
+    }
+
+    /**
+     * Gets the TagsApi instance owned by this GitLabApi instance. The TagsApi is used to perform all tag and release
+     * related API calls.
+     *
+     * @return the TagsApi instance owned by this GitLabApi instance
+     */
+    public TopicsApi getTopicsApi() {
+
+        if (topicsApi == null) {
+            synchronized (this) {
+                if (topicsApi == null) {
+                    topicsApi = new TopicsApi(this);
+                }
+            }
+        }
+
+        return (topicsApi);
+    }
+
+    /**
+     * Returns the configured custom 'User-Agent' header value
+     *
+     * @return User-Agent header value
+     */
+    public String getUserAgentHeader() {
+        return apiClient.getUserAgentHeader();
+    }
+
+    /**
+     * Gets the UserApi instance owned by this GitLabApi instance. The UserApi is used to perform all user related API
+     * calls.
+     *
+     * @return the UserApi instance owned by this GitLabApi instance
+     */
+    public UserApi getUserApi() {
+
+        if (userApi == null) {
+            synchronized (this) {
+                if (userApi == null) {
+                    userApi = new UserApi(this);
+                }
+            }
+        }
+
+        return (userApi);
+    }
+
+    /**
+     * Get the version info for the GitLab server using the GitLab Version API.
+     *
+     * @return the version info for the GitLab server
+     * @throws RelevantException if any exception occurs
+     */
+    public Version getVersion() throws RelevantException {
+
+        /**
+         * The version API class.
+         */
+        class VersionApi extends AbstractApi {
+
+            /**
+             * Creates an API wrapper for the server version endpoint.
+             *
+             * @param gitlabApi owning GitLab API client
+             */
+            VersionApi(GitLabApi gitlabApi) {
+                super(gitlabApi);
+            }
+
+        }
+
+        Response response = new VersionApi(this).get(Response.Status.OK, null, "version");
+        return (response.readEntity(Version.class));
+    }
+
+    /**
+     * Gets the WikisApi instance owned by this GitLabApi instance. The WikisApi is used to perform all wiki related API
+     * calls.
+     *
+     * @return the WikisApi instance owned by this GitLabApi instance
+     */
+    public WikisApi getWikisApi() {
+        if (wikisApi == null) {
+            synchronized (this) {
+                if (wikisApi == null) {
+                    wikisApi = new WikisApi(this);
+                }
+            }
+        }
+
+        return wikisApi;
+    }
+
+    /**
      * <p>
      * Logs into GitLab using OAuth2 with the provided {@code username} and {@code password}, and creates a new
      * {@code GitLabApi} instance using returned access token.
@@ -796,40 +2094,6 @@ public class GitLabApi implements AutoCloseable {
     }
 
     /**
-     * Get the GitLab4J shared Logger instance.
-     *
-     * @return the GitLab4J shared Logger instance
-     */
-    public static java.util.logging.Logger getLogger() {
-        return (LOGGER);
-    }
-
-    /**
-     * Create and return an Optional instance associated with a RelevantException.
-     *
-     * @param <T>  the type of the Optional instance
-     * @param glae the RelevantException that was the result of a call to the GitLab API
-     * @return the created Optional instance
-     */
-    protected static <T> Optional<T> createOptionalFromException(RelevantException glae) {
-        Optional<T> optional = Optional.empty();
-        optionalExceptionMap.put(System.identityHashCode(optional), glae);
-        return (optional);
-    }
-
-    /**
-     * Get the exception associated with the provided Optional instance, or null if no exception is associated with the
-     * Optional instance.
-     *
-     * @param optional the Optional instance to get the exception for
-     * @return the exception associated with the provided Optional instance, or null if no exception is associated with
-     *         the Optional instance
-     */
-    public static RelevantException getOptionalException(Optional<?> optional) {
-        return (optionalExceptionMap.get(System.identityHashCode(optional)));
-    }
-
-    /**
      * Return the Optional instances contained value, if present, otherwise throw the exception that is associated with
      * the Optional instance.
      *
@@ -849,48 +2113,30 @@ public class GitLabApi implements AutoCloseable {
     }
 
     /**
-     * Create a new GitLabApi instance that is logically a duplicate of this instance, with the exception of sudo state.
+     * Set auth token supplier for gitlab api client.
      *
-     * @return a new GitLabApi instance that is logically a duplicate of this instance, with the exception of sudo
-     *         state.
+     * @param authTokenSupplier - supplier which provide actual auth token
      */
-    public GitLabApi duplicate() {
-
-        Long sudoUserId = this.getSudoAsId();
-        GitLabApi gitLabApi = new GitLabApi(apiVersion, gitLabServerUrl, getTokenType(), getAuthToken(),
-                getSecretToken(), clientConfigProperties);
-        if (sudoUserId != null) {
-            gitLabApi.apiClient.setSudoAsId(sudoUserId);
-        }
-
-        if (getIgnoreCertificateErrors()) {
-            gitLabApi.setIgnoreCertificateErrors(true);
-        }
-
-        gitLabApi.defaultPerPage = this.defaultPerPage;
-        return (gitLabApi);
+    public void setAuthTokenSupplier(SupplierX<String> authTokenSupplier) {
+        apiClient.setAuthTokenSupplier(authTokenSupplier);
     }
 
     /**
-     * Close the underlying {@link jakarta.ws.rs.client.Client} and its associated resources.
+     * Set the default number per page for calls that return multiple items.
+     *
+     * @param defaultPerPage the new default number per page for calls that return multiple item
      */
-    @Override
-    public void close() {
-        if (apiClient != null) {
-            Logger.info(
-                    true,
-                    "GitLab",
-                    "GitLab API client close requested: apiVersion={}, serverUrl={}",
-                    apiVersion,
-                    gitLabServerUrl);
-            apiClient.close();
-            Logger.info(
-                    false,
-                    "GitLab",
-                    "GitLab API client closed: apiVersion={}, serverUrl={}",
-                    apiVersion,
-                    gitLabServerUrl);
-        }
+    public void setDefaultPerPage(int defaultPerPage) {
+        this.defaultPerPage = defaultPerPage;
+    }
+
+    /**
+     * Sets up the Jersey system ignore SSL certificate errors or not.
+     *
+     * @param ignoreCertificateErrors if true will set up the Jersey system ignore SSL certificate errors
+     */
+    public void setIgnoreCertificateErrors(boolean ignoreCertificateErrors) {
+        apiClient.setIgnoreCertificateErrors(ignoreCertificateErrors);
     }
 
     /**
@@ -904,15 +2150,66 @@ public class GitLabApi implements AutoCloseable {
     }
 
     /**
-     * Fluent method that sets the per request connect and read timeout.
+     * Sets up all future calls to the GitLab API to be done as another user specified by provided user ID. To revert
+     * back to normal non-sudo operation you must call unsudo(), or pass null as the sudoAsId.
      *
-     * @param connectTimeout the per request connect timeout in milliseconds, can be null to use default
-     * @param readTimeout    the per request read timeout in milliseconds, can be null to use default
-     * @return this GitLabApi instance
+     * @param sudoAsId the ID of the user to sudo as, null will turn off sudo
+     * @throws RelevantException if any exception occurs
      */
-    public GitLabApi withRequestTimeout(Integer connectTimeout, Integer readTimeout) {
-        apiClient.setRequestTimeout(connectTimeout, readTimeout);
-        return (this);
+    public void setSudoAsId(Long sudoAsId) throws RelevantException {
+
+        if (sudoAsId == null) {
+            apiClient.setSudoAsId(null);
+            return;
+        }
+
+        // Get the User specified by the sudoAsId, if you are not an admin or the username is not found, this will fail
+        User user = getUserApi().getUser(sudoAsId);
+        if (user == null || !user.getId().equals(sudoAsId)) {
+            throw GitLabFailure.exception("the specified user ID was not found");
+        }
+
+        apiClient.setSudoAsId(sudoAsId);
+    }
+
+    /**
+     * Configures a custom value for the 'User-Agent' header
+     *
+     * @param userAgentHeader User-Agent header value
+     */
+    public void setUserAgentHeader(String userAgentHeader) {
+        apiClient.setUserAgentHeader(userAgentHeader);
+    }
+
+    /**
+     * Sets up all future calls to the GitLab API to be done as another user specified by sudoAsUsername. To revert back
+     * to normal non-sudo operation you must call unsudo(), or pass null as the username.
+     *
+     * @param sudoAsUsername the username to sudo as, null will turn off sudo
+     * @throws RelevantException if any exception occurs
+     */
+    public void sudo(String sudoAsUsername) throws RelevantException {
+
+        if (sudoAsUsername == null || sudoAsUsername.trim().length() == 0) {
+            apiClient.setSudoAsId(null);
+            return;
+        }
+
+        // Get the User specified by username, if you are not an admin or the username is not found, this will fail
+        User user = getUserApi().getUser(sudoAsUsername);
+        if (user == null || user.getId() == null) {
+            throw GitLabFailure.exception("the specified username was not found");
+        }
+
+        Long sudoAsId = user.getId();
+        apiClient.setSudoAsId(sudoAsId);
+    }
+
+    /**
+     * Turns off the currently configured sudo as ID.
+     */
+    public void unsudo() {
+        apiClient.setSudoAsId(null);
     }
 
     /**
@@ -951,212 +2248,28 @@ public class GitLabApi implements AutoCloseable {
     }
 
     /**
-     * Enable the logging of the requests to and the responses from the GitLab server API using the GitLab4J shared
-     * Logger instance and Level.FINE as the level.
-     */
-    public void enableRequestResponseLogging() {
-        enableRequestResponseLogging(LOGGER, Level.FINE);
-    }
-
-    /**
-     * Enable the logging of the requests to and the responses from the GitLab server API using the GitLab4J shared
-     * Logger instance. Logging will NOT include entity logging and will mask PRIVATE-TOKEN and Authorization headers.
+     * Fluent method that sets the per request connect and read timeout.
      *
-     * @param level the logging level (SEVERE, WARNING, INFO, CONFIG, FINE, FINER, FINEST)
+     * @param connectTimeout the per request connect timeout in milliseconds, can be null to use default
+     * @param readTimeout    the per request read timeout in milliseconds, can be null to use default
+     * @return this GitLabApi instance
      */
-    public void enableRequestResponseLogging(Level level) {
-        enableRequestResponseLogging(LOGGER, level, 0);
+    public GitLabApi withRequestTimeout(Integer connectTimeout, Integer readTimeout) {
+        apiClient.setRequestTimeout(connectTimeout, readTimeout);
+        return (this);
     }
 
     /**
-     * Enable the logging of the requests to and the responses from the GitLab server API using the specified logger.
-     * Logging will NOT include entity logging and will mask PRIVATE-TOKEN and Authorization headers..
+     * Create and return an Optional instance associated with a RelevantException.
      *
-     * @param logger the Logger instance to log to
-     * @param level  the logging level (SEVERE, WARNING, INFO, CONFIG, FINE, FINER, FINEST)
+     * @param <T>  the type of the Optional instance
+     * @param glae the RelevantException that was the result of a call to the GitLab API
+     * @return the created Optional instance
      */
-    public void enableRequestResponseLogging(java.util.logging.Logger logger, Level level) {
-        enableRequestResponseLogging(logger, level, 0);
-    }
-
-    /**
-     * Enable the logging of the requests to and the responses from the GitLab server API using the GitLab4J shared
-     * Logger instance. Logging will mask PRIVATE-TOKEN and Authorization headers.
-     *
-     * @param level         the logging level (SEVERE, WARNING, INFO, CONFIG, FINE, FINER, FINEST)
-     * @param maxEntitySize maximum number of entity bytes to be logged. When logging if the maxEntitySize is reached,
-     *                      the entity logging will be truncated at maxEntitySize and "...more..." will be added at the
-     *                      end of the log entry. If maxEntitySize is &lt;= 0, entity logging will be disabled
-     */
-    public void enableRequestResponseLogging(Level level, int maxEntitySize) {
-        enableRequestResponseLogging(LOGGER, level, maxEntitySize);
-    }
-
-    /**
-     * Enable the logging of the requests to and the responses from the GitLab server API using the specified logger.
-     * Logging will mask PRIVATE-TOKEN and Authorization headers.
-     *
-     * @param logger        the Logger instance to log to
-     * @param level         the logging level (SEVERE, WARNING, INFO, CONFIG, FINE, FINER, FINEST)
-     * @param maxEntitySize maximum number of entity bytes to be logged. When logging if the maxEntitySize is reached,
-     *                      the entity logging will be truncated at maxEntitySize and "...more..." will be added at the
-     *                      end of the log entry. If maxEntitySize is &lt;= 0, entity logging will be disabled
-     */
-    public void enableRequestResponseLogging(java.util.logging.Logger logger, Level level, int maxEntitySize) {
-        enableRequestResponseLogging(logger, level, maxEntitySize, MaskingLoggingFilter.DEFAULT_MASKED_HEADER_NAMES);
-    }
-
-    /**
-     * Enable the logging of the requests to and the responses from the GitLab server API using the GitLab4J shared
-     * Logger instance.
-     *
-     * @param level             the logging level (SEVERE, WARNING, INFO, CONFIG, FINE, FINER, FINEST)
-     * @param maskedHeaderNames a list of header names that should have the values masked
-     */
-    public void enableRequestResponseLogging(Level level, List<String> maskedHeaderNames) {
-        apiClient.enableRequestResponseLogging(LOGGER, level, 0, maskedHeaderNames);
-    }
-
-    /**
-     * Enable the logging of the requests to and the responses from the GitLab server API using the specified logger.
-     *
-     * @param logger            the Logger instance to log to
-     * @param level             the logging level (SEVERE, WARNING, INFO, CONFIG, FINE, FINER, FINEST)
-     * @param maskedHeaderNames a list of header names that should have the values masked
-     */
-    public void enableRequestResponseLogging(
-            java.util.logging.Logger logger,
-            Level level,
-            List<String> maskedHeaderNames) {
-        apiClient.enableRequestResponseLogging(logger, level, 0, maskedHeaderNames);
-    }
-
-    /**
-     * Enable the logging of the requests to and the responses from the GitLab server API using the GitLab4J shared
-     * Logger instance.
-     *
-     * @param level             the logging level (SEVERE, WARNING, INFO, CONFIG, FINE, FINER, FINEST)
-     * @param maxEntitySize     maximum number of entity bytes to be logged. When logging if the maxEntitySize is
-     *                          reached, the entity logging will be truncated at maxEntitySize and "...more..." will be
-     *                          added at the end of the log entry. If maxEntitySize is &lt;= 0, entity logging will be
-     *                          disabled
-     * @param maskedHeaderNames a list of header names that should have the values masked
-     */
-    public void enableRequestResponseLogging(Level level, int maxEntitySize, List<String> maskedHeaderNames) {
-        apiClient.enableRequestResponseLogging(LOGGER, level, maxEntitySize, maskedHeaderNames);
-    }
-
-    /**
-     * Enable the logging of the requests to and the responses from the GitLab server API using the specified logger.
-     *
-     * @param logger            the Logger instance to log to
-     * @param level             the logging level (SEVERE, WARNING, INFO, CONFIG, FINE, FINER, FINEST)
-     * @param maxEntitySize     maximum number of entity bytes to be logged. When logging if the maxEntitySize is
-     *                          reached, the entity logging will be truncated at maxEntitySize and "...more..." will be
-     *                          added at the end of the log entry. If maxEntitySize is &lt;= 0, entity logging will be
-     *                          disabled
-     * @param maskedHeaderNames a list of header names that should have the values masked
-     */
-    public void enableRequestResponseLogging(
-            java.util.logging.Logger logger,
-            Level level,
-            int maxEntitySize,
-            List<String> maskedHeaderNames) {
-        apiClient.enableRequestResponseLogging(logger, level, maxEntitySize, maskedHeaderNames);
-    }
-
-    /**
-     * Sets up all future calls to the GitLab API to be done as another user specified by sudoAsUsername. To revert back
-     * to normal non-sudo operation you must call unsudo(), or pass null as the username.
-     *
-     * @param sudoAsUsername the username to sudo as, null will turn off sudo
-     * @throws RelevantException if any exception occurs
-     */
-    public void sudo(String sudoAsUsername) throws RelevantException {
-
-        if (sudoAsUsername == null || sudoAsUsername.trim().length() == 0) {
-            apiClient.setSudoAsId(null);
-            return;
-        }
-
-        // Get the User specified by username, if you are not an admin or the username is not found, this will fail
-        User user = getUserApi().getUser(sudoAsUsername);
-        if (user == null || user.getId() == null) {
-            throw GitLabFailure.exception("the specified username was not found");
-        }
-
-        Long sudoAsId = user.getId();
-        apiClient.setSudoAsId(sudoAsId);
-    }
-
-    /**
-     * Turns off the currently configured sudo as ID.
-     */
-    public void unsudo() {
-        apiClient.setSudoAsId(null);
-    }
-
-    /**
-     * Get the auth token being used by this client.
-     *
-     * @return the auth token being used by this client
-     */
-    public String getAuthToken() {
-        return (apiClient.getAuthToken());
-    }
-
-    /**
-     * Get the secret token.
-     *
-     * @return the secret token
-     */
-    public String getSecretToken() {
-        return (apiClient.getSecretToken());
-    }
-
-    /**
-     * Get the TokenType this client is using.
-     *
-     * @return the TokenType this client is using
-     */
-    public TokenType getTokenType() {
-        return (apiClient.getTokenType());
-    }
-
-    /**
-     * Return the GitLab API version that this instance is using.
-     *
-     * @return the GitLab API version that this instance is using
-     */
-    public ApiVersion getApiVersion() {
-        return (apiVersion);
-    }
-
-    /**
-     * Get the URL to the GitLab server.
-     *
-     * @return the URL to the GitLab server
-     */
-    public String getGitLabServerUrl() {
-        return (gitLabServerUrl);
-    }
-
-    /**
-     * Get the default number per page for calls that return multiple items.
-     *
-     * @return the default number per page for calls that return multiple item
-     */
-    public int getDefaultPerPage() {
-        return (defaultPerPage);
-    }
-
-    /**
-     * Set the default number per page for calls that return multiple items.
-     *
-     * @param defaultPerPage the new default number per page for calls that return multiple item
-     */
-    public void setDefaultPerPage(int defaultPerPage) {
-        this.defaultPerPage = defaultPerPage;
+    protected static <T> Optional<T> createOptionalFromException(RelevantException glae) {
+        Optional<T> optional = Optional.empty();
+        optionalExceptionMap.put(System.identityHashCode(optional), glae);
+        return (optional);
     }
 
     /**
@@ -1167,1119 +2280,6 @@ public class GitLabApi implements AutoCloseable {
      */
     GitLabApiClient getApiClient() {
         return (apiClient);
-    }
-
-    /**
-     * Returns true if the API is setup to ignore SSL certificate errors, otherwise returns false.
-     *
-     * @return true if the API is setup to ignore SSL certificate errors, otherwise returns false
-     */
-    public boolean getIgnoreCertificateErrors() {
-        return (apiClient.getIgnoreCertificateErrors());
-    }
-
-    /**
-     * Sets up the Jersey system ignore SSL certificate errors or not.
-     *
-     * @param ignoreCertificateErrors if true will set up the Jersey system ignore SSL certificate errors
-     */
-    public void setIgnoreCertificateErrors(boolean ignoreCertificateErrors) {
-        apiClient.setIgnoreCertificateErrors(ignoreCertificateErrors);
-    }
-
-    /**
-     * Returns the configured custom 'User-Agent' header value
-     *
-     * @return User-Agent header value
-     */
-    public String getUserAgentHeader() {
-        return apiClient.getUserAgentHeader();
-    }
-
-    /**
-     * Configures a custom value for the 'User-Agent' header
-     *
-     * @param userAgentHeader User-Agent header value
-     */
-    public void setUserAgentHeader(String userAgentHeader) {
-        apiClient.setUserAgentHeader(userAgentHeader);
-    }
-
-    /**
-     * Get the version info for the GitLab server using the GitLab Version API.
-     *
-     * @return the version info for the GitLab server
-     * @throws RelevantException if any exception occurs
-     */
-    public Version getVersion() throws RelevantException {
-
-        /**
-         * The version API class.
-         */
-        class VersionApi extends AbstractApi {
-
-            /**
-             * Creates an API wrapper for the server version endpoint.
-             *
-             * @param gitlabApi owning GitLab API client
-             */
-            VersionApi(GitLabApi gitlabApi) {
-                super(gitlabApi);
-            }
-
-        }
-
-        Response response = new VersionApi(this).get(Response.Status.OK, null, "version");
-        return (response.readEntity(Version.class));
-    }
-
-    /**
-     * Gets the ApplicationsApi instance owned by this GitLabApi instance. The ApplicationsApi is used to perform all
-     * OAUTH application related API calls.
-     *
-     * @return the ApplicationsApi instance owned by this GitLabApi instance
-     */
-    public ApplicationsApi getApplicationsApi() {
-
-        if (applicationsApi == null) {
-            synchronized (this) {
-                if (applicationsApi == null) {
-                    applicationsApi = new ApplicationsApi(this);
-                }
-            }
-        }
-
-        return (applicationsApi);
-    }
-
-    /**
-     * Gets the ApplicationSettingsApi instance owned by this GitLabApi instance. The ApplicationSettingsApi is used to
-     * perform all application settingsrelated API calls.
-     *
-     * @return the ApplicationsApi instance owned by this GitLabApi instance
-     */
-    public ApplicationSettingsApi getApplicationSettingsApi() {
-
-        if (applicationSettingsApi == null) {
-            synchronized (this) {
-                if (applicationSettingsApi == null) {
-                    applicationSettingsApi = new ApplicationSettingsApi(this);
-                }
-            }
-        }
-
-        return (applicationSettingsApi);
-    }
-
-    /**
-     * Gets the AuditEventApi instance owned by this GitLabApi instance. The AuditEventApi is used to perform all
-     * instance audit event API calls.
-     *
-     * @return the AuditEventApi instance owned by this GitLabApi instance
-     */
-    public AuditEventApi getAuditEventApi() {
-
-        if (auditEventApi == null) {
-            synchronized (this) {
-                if (auditEventApi == null) {
-                    auditEventApi = new AuditEventApi(this);
-                }
-            }
-        }
-
-        return (auditEventApi);
-    }
-
-    /**
-     * Gets the AwardEmojiApi instance owned by this GitLabApi instance. The AwardEmojiApi is used to perform all award
-     * emoji related API calls.
-     *
-     * @return the AwardEmojiApi instance owned by this GitLabApi instance
-     */
-    public AwardEmojiApi getAwardEmojiApi() {
-
-        if (awardEmojiApi == null) {
-            synchronized (this) {
-                if (awardEmojiApi == null) {
-                    awardEmojiApi = new AwardEmojiApi(this);
-                }
-            }
-        }
-
-        return (awardEmojiApi);
-    }
-
-    /**
-     * Gets the BoardsApi instance owned by this GitLabApi instance. The BoardsApi is used to perform all Issue Boards
-     * related API calls.
-     *
-     * @return the BoardsApi instance owned by this GitLabApi instance
-     */
-    public BoardsApi getBoardsApi() {
-
-        if (boardsApi == null) {
-            synchronized (this) {
-                if (boardsApi == null) {
-                    boardsApi = new BoardsApi(this);
-                }
-            }
-        }
-
-        return (boardsApi);
-    }
-
-    /**
-     * Gets the CommitsApi instance owned by this GitLabApi instance. The CommitsApi is used to perform all commit
-     * related API calls.
-     *
-     * @return the CommitsApi instance owned by this GitLabApi instance
-     */
-    public CommitsApi getCommitsApi() {
-
-        if (commitsApi == null) {
-            synchronized (this) {
-                if (commitsApi == null) {
-                    commitsApi = new CommitsApi(this);
-                }
-            }
-        }
-
-        return (commitsApi);
-    }
-
-    /**
-     * Gets the ContainerRegistryApi instance owned by this GitLabApi instance. The ContainerRegistryApi is used to
-     * perform all Docker Registry related API calls.
-     *
-     * @return the ContainerRegistryApi instance owned by this GitLabApi instance
-     */
-    public ContainerRegistryApi getContainerRegistryApi() {
-
-        if (containerRegistryApi == null) {
-            synchronized (this) {
-                if (containerRegistryApi == null) {
-                    containerRegistryApi = new ContainerRegistryApi(this);
-                }
-            }
-        }
-
-        return (containerRegistryApi);
-    }
-
-    /**
-     * Gets the DeployKeysApi instance owned by this GitLabApi instance. The DeployKeysApi is used to perform all deploy
-     * key related API calls.
-     *
-     * @return the DeployKeysApi instance owned by this GitLabApi instance
-     */
-    public DeployKeysApi getDeployKeysApi() {
-
-        if (deployKeysApi == null) {
-            synchronized (this) {
-                if (deployKeysApi == null) {
-                    deployKeysApi = new DeployKeysApi(this);
-                }
-            }
-        }
-
-        return (deployKeysApi);
-    }
-
-    /**
-     * Gets the DeployKeysApi instance owned by this GitLabApi instance. The DeploymentsApi is used to perform all
-     * deployment related API calls.
-     *
-     * @return the DeploymentsApi instance owned by this GitLabApi instance
-     */
-    public DeploymentsApi getDeploymentsApi() {
-
-        if (deploymentsApi == null) {
-            synchronized (this) {
-                if (deploymentsApi == null) {
-                    deploymentsApi = new DeploymentsApi(this);
-                }
-            }
-        }
-
-        return (deploymentsApi);
-    }
-
-    /**
-     * Gets the DeployTokensApi instance owned by this GitLabApi instance. The DeployTokensApi is used to perform all
-     * deploy token related API calls.
-     *
-     * @return the DeployTokensApi instance owned by this GitLabApi instance
-     */
-    public DeployTokensApi getDeployTokensApi() {
-
-        if (deployTokensApi == null) {
-            synchronized (this) {
-                if (deployTokensApi == null) {
-                    deployTokensApi = new DeployTokensApi(this);
-                }
-            }
-        }
-
-        return (deployTokensApi);
-    }
-
-    /**
-     * Gets the DiscussionsApi instance owned by this GitLabApi instance. The DiscussionsApi is used to perform all
-     * discussion related API calls.
-     *
-     * @return the DiscussionsApi instance owned by this GitLabApi instance
-     */
-    public DiscussionsApi getDiscussionsApi() {
-
-        if (discussionsApi == null) {
-            synchronized (this) {
-                if (discussionsApi == null) {
-                    discussionsApi = new DiscussionsApi(this);
-                }
-            }
-        }
-
-        return (discussionsApi);
-    }
-
-    /**
-     * Gets the EnvironmentsApi instance owned by this GitLabApi instance. The EnvironmentsApi is used to perform all
-     * environment related API calls.
-     *
-     * @return the EnvironmentsApi instance owned by this GitLabApi instance
-     */
-    public EnvironmentsApi getEnvironmentsApi() {
-
-        if (environmentsApi == null) {
-            synchronized (this) {
-                if (environmentsApi == null) {
-                    environmentsApi = new EnvironmentsApi(this);
-                }
-            }
-        }
-
-        return (environmentsApi);
-    }
-
-    /**
-     * Gets the EpicsApi instance owned by this GitLabApi instance. The EpicsApi is used to perform all Epics and Epic
-     * Issues related API calls.
-     *
-     * @return the EpicsApi instance owned by this GitLabApi instance
-     */
-    public EpicsApi getEpicsApi() {
-
-        if (epicsApi == null) {
-            synchronized (this) {
-                if (epicsApi == null) {
-                    epicsApi = new EpicsApi(this);
-                }
-            }
-        }
-
-        return (epicsApi);
-    }
-
-    /**
-     * Gets the EventsApi instance owned by this GitLabApi instance. The EventsApi is used to perform all events related
-     * API calls.
-     *
-     * @return the EventsApi instance owned by this GitLabApi instance
-     */
-    public EventsApi getEventsApi() {
-
-        if (eventsApi == null) {
-            synchronized (this) {
-                if (eventsApi == null) {
-                    eventsApi = new EventsApi(this);
-                }
-            }
-        }
-
-        return (eventsApi);
-    }
-
-    /**
-     * Gets the ExternalStatusCheckApi instance owned by this GitLabApi instance. The ExternalStatusCheckApi is used to
-     * perform all the external status checks related API calls.
-     *
-     * @return the ExternalStatusCheckApi instance owned by this GitLabApi instance
-     */
-    public ExternalStatusCheckApi getExternalStatusCheckApi() {
-
-        if (externalStatusCheckApi == null) {
-            synchronized (this) {
-                if (externalStatusCheckApi == null) {
-                    externalStatusCheckApi = new ExternalStatusCheckApi(this);
-                }
-            }
-        }
-
-        return (externalStatusCheckApi);
-    }
-
-    /**
-     * Gets the GitLabCiYamlApi instance owned by this GitLabApi instance. The GitLabCiYamlApi is used to get Gitlab CI
-     * YAML templates.
-     *
-     * @return the GitLabCiYamlApi instance owned by this GitLabApi instance
-     */
-    public GitLabCiYamlApi getGitLabCiYamlApi() {
-        synchronized (this) {
-            if (gitLabCiYaml == null) {
-                gitLabCiYaml = new GitLabCiYamlApi(this);
-            }
-        }
-        return gitLabCiYaml;
-    }
-
-    /**
-     * Gets the GroupApi instance owned by this GitLabApi instance. The GroupApi is used to perform all group related
-     * API calls.
-     *
-     * @return the GroupApi instance owned by this GitLabApi instance
-     */
-    public GroupApi getGroupApi() {
-
-        if (groupApi == null) {
-            synchronized (this) {
-                if (groupApi == null) {
-                    groupApi = new GroupApi(this);
-                }
-            }
-        }
-
-        return (groupApi);
-    }
-
-    /**
-     * Gets the HealthCheckApi instance owned by this GitLabApi instance. The HealthCheckApi is used to perform all
-     * admin level gitlab health monitoring.
-     *
-     * @return the HealthCheckApi instance owned by this GitLabApi instance
-     */
-    public HealthCheckApi getHealthCheckApi() {
-
-        if (healthCheckApi == null) {
-            synchronized (this) {
-                if (healthCheckApi == null) {
-                    healthCheckApi = new HealthCheckApi(this);
-                }
-            }
-        }
-
-        return (healthCheckApi);
-    }
-
-    /**
-     * Gets the ImportExportApi instance owned by this GitLabApi instance. The ImportExportApi is used to perform all
-     * project import/export related API calls.
-     *
-     * @return the ImportExportApi instance owned by this GitLabApi instance
-     */
-    public ImportExportApi getImportExportApi() {
-
-        if (importExportApi == null) {
-            synchronized (this) {
-                if (importExportApi == null) {
-                    importExportApi = new ImportExportApi(this);
-                }
-            }
-        }
-
-        return (importExportApi);
-    }
-
-    /**
-     * Gets the IssuesApi instance owned by this GitLabApi instance. The IssuesApi is used to perform all issue related
-     * API calls.
-     *
-     * @return the IssuesApi instance owned by this GitLabApi instance
-     */
-    public IssuesApi getIssuesApi() {
-
-        if (issuesApi == null) {
-            synchronized (this) {
-                if (issuesApi == null) {
-                    issuesApi = new IssuesApi(this);
-                }
-            }
-        }
-
-        return (issuesApi);
-    }
-
-    /**
-     * Gets the JobApi instance owned by this GitLabApi instance. The JobApi is used to perform all jobs related API
-     * calls.
-     *
-     * @return the JobsApi instance owned by this GitLabApi instance
-     */
-    public JobApi getJobApi() {
-
-        if (jobApi == null) {
-            synchronized (this) {
-                if (jobApi == null) {
-                    jobApi = new JobApi(this);
-                }
-            }
-        }
-
-        return (jobApi);
-    }
-
-    /**
-     * Returns the labels api.
-     *
-     * @return the result
-     */
-
-    public LabelsApi getLabelsApi() {
-
-        if (labelsApi == null) {
-            synchronized (this) {
-                if (labelsApi == null) {
-                    labelsApi = new LabelsApi(this);
-                }
-            }
-        }
-
-        return (labelsApi);
-    }
-
-    /**
-     * Gets the LicenseApi instance owned by this GitLabApi instance. The LicenseApi is used to perform all license
-     * related API calls.
-     *
-     * @return the LicenseApi instance owned by this GitLabApi instance
-     */
-    public LicenseApi getLicenseApi() {
-
-        if (licenseApi == null) {
-            synchronized (this) {
-                if (licenseApi == null) {
-                    licenseApi = new LicenseApi(this);
-                }
-            }
-        }
-
-        return (licenseApi);
-    }
-
-    /**
-     * Gets the LicenseTemplatesApi instance owned by this GitLabApi instance. The LicenseTemplatesApi is used to
-     * perform all license template related API calls.
-     *
-     * @return the LicenseTemplatesApi instance owned by this GitLabApi instance
-     */
-    public LicenseTemplatesApi getLicenseTemplatesApi() {
-
-        if (licenseTemplatesApi == null) {
-            synchronized (this) {
-                if (licenseTemplatesApi == null) {
-                    licenseTemplatesApi = new LicenseTemplatesApi(this);
-                }
-            }
-        }
-
-        return (licenseTemplatesApi);
-    }
-
-    /**
-     * Gets the MarkdownApi instance owned by this GitLabApi instance. The MarkdownApi is used to perform all markdown
-     * related API calls.
-     *
-     * @return the MarkdownApi instance owned by this GitLabApi instance
-     */
-    public MarkdownApi getMarkdownApi() {
-
-        if (markdownApi == null) {
-            synchronized (this) {
-                if (markdownApi == null) {
-                    markdownApi = new MarkdownApi(this);
-                }
-            }
-        }
-
-        return (markdownApi);
-    }
-
-    /**
-     * Gets the MergeRequestApi instance owned by this GitLabApi instance. The MergeRequestApi is used to perform all
-     * merge request related API calls.
-     *
-     * @return the MergeRequestApi instance owned by this GitLabApi instance
-     */
-    public MergeRequestApi getMergeRequestApi() {
-
-        if (mergeRequestApi == null) {
-            synchronized (this) {
-                if (mergeRequestApi == null) {
-                    mergeRequestApi = new MergeRequestApi(this);
-                }
-            }
-        }
-
-        return (mergeRequestApi);
-    }
-
-    /**
-     * Gets the MilsestonesApi instance owned by this GitLabApi instance.
-     *
-     * @return the MilsestonesApi instance owned by this GitLabApi instance
-     */
-    public MilestonesApi getMilestonesApi() {
-
-        if (milestonesApi == null) {
-            synchronized (this) {
-                if (milestonesApi == null) {
-                    milestonesApi = new MilestonesApi(this);
-                }
-            }
-        }
-
-        return (milestonesApi);
-    }
-
-    /**
-     * Gets the NamespaceApi instance owned by this GitLabApi instance. The NamespaceApi is used to perform all
-     * namespace related API calls.
-     *
-     * @return the NamespaceApi instance owned by this GitLabApi instance
-     */
-    public NamespaceApi getNamespaceApi() {
-
-        if (namespaceApi == null) {
-            synchronized (this) {
-                if (namespaceApi == null) {
-                    namespaceApi = new NamespaceApi(this);
-                }
-            }
-        }
-
-        return (namespaceApi);
-    }
-
-    /**
-     * Gets the NotesApi instance owned by this GitLabApi instance. The NotesApi is used to perform all notes related
-     * API calls.
-     *
-     * @return the NotesApi instance owned by this GitLabApi instance
-     */
-    public NotesApi getNotesApi() {
-
-        if (notesApi == null) {
-            synchronized (this) {
-                if (notesApi == null) {
-                    notesApi = new NotesApi(this);
-                }
-            }
-        }
-
-        return (notesApi);
-    }
-
-    /**
-     * Gets the NotesApi instance owned by this GitLabApi instance. The NotesApi is used to perform all notes related
-     * API calls.
-     *
-     * @return the NotesApi instance owned by this GitLabApi instance
-     */
-    public NotificationSettingsApi getNotificationSettingsApi() {
-
-        if (notificationSettingsApi == null) {
-            synchronized (this) {
-                if (notificationSettingsApi == null) {
-                    notificationSettingsApi = new NotificationSettingsApi(this);
-                }
-            }
-        }
-
-        return (notificationSettingsApi);
-    }
-
-    /**
-     * Gets the PackagesApi instance owned by this GitLabApi instance. The PackagesApi is used to perform all Package
-     * related API calls.
-     *
-     * @return the PackagesApi instance owned by this GitLabApi instance
-     */
-    public PackagesApi getPackagesApi() {
-
-        if (packagesApi == null) {
-            synchronized (this) {
-                if (packagesApi == null) {
-                    packagesApi = new PackagesApi(this);
-                }
-            }
-        }
-
-        return (packagesApi);
-    }
-
-    /**
-     * Get the current sudo as ID, will return null if not in sudo mode.
-     *
-     * @return the current sudo as ID, will return null if not in sudo mode
-     */
-    public Long getSudoAsId() {
-        return (apiClient.getSudoAsId());
-    }
-
-    /**
-     * Sets up all future calls to the GitLab API to be done as another user specified by provided user ID. To revert
-     * back to normal non-sudo operation you must call unsudo(), or pass null as the sudoAsId.
-     *
-     * @param sudoAsId the ID of the user to sudo as, null will turn off sudo
-     * @throws RelevantException if any exception occurs
-     */
-    public void setSudoAsId(Long sudoAsId) throws RelevantException {
-
-        if (sudoAsId == null) {
-            apiClient.setSudoAsId(null);
-            return;
-        }
-
-        // Get the User specified by the sudoAsId, if you are not an admin or the username is not found, this will fail
-        User user = getUserApi().getUser(sudoAsId);
-        if (user == null || !user.getId().equals(sudoAsId)) {
-            throw GitLabFailure.exception("the specified user ID was not found");
-        }
-
-        apiClient.setSudoAsId(sudoAsId);
-    }
-
-    /**
-     * Gets the PipelineApi instance owned by this GitLabApi instance. The PipelineApi is used to perform all pipeline
-     * related API calls.
-     *
-     * @return the PipelineApi instance owned by this GitLabApi instance
-     */
-    public PipelineApi getPipelineApi() {
-
-        if (pipelineApi == null) {
-            synchronized (this) {
-                if (pipelineApi == null) {
-                    pipelineApi = new PipelineApi(this);
-                }
-            }
-        }
-
-        return (pipelineApi);
-    }
-
-    /**
-     * Gets the ProjectApi instance owned by this GitLabApi instance. The ProjectApi is used to perform all project
-     * related API calls.
-     *
-     * @return the ProjectApi instance owned by this GitLabApi instance
-     */
-    public ProjectApi getProjectApi() {
-
-        if (projectApi == null) {
-            synchronized (this) {
-                if (projectApi == null) {
-                    projectApi = new ProjectApi(this);
-                }
-            }
-        }
-
-        return (projectApi);
-    }
-
-    /**
-     * Gets the ProtectedBranchesApi instance owned by this GitLabApi instance. The ProtectedBranchesApi is used to
-     * perform all protection related actions on a branch of a project.
-     *
-     * @return the ProtectedBranchesApi instance owned by this GitLabApi instance
-     */
-    public ProtectedBranchesApi getProtectedBranchesApi() {
-
-        if (this.protectedBranchesApi == null) {
-            synchronized (this) {
-                if (this.protectedBranchesApi == null) {
-                    this.protectedBranchesApi = new ProtectedBranchesApi(this);
-                }
-            }
-        }
-
-        return (this.protectedBranchesApi);
-    }
-
-    /**
-     * Gets the ReleaseLinksApi instance owned by this GitLabApi instance. The ReleaseLinksApi is used to perform all
-     * Release Links related API calls.
-     *
-     * @return the ReleaseLinksApi instance owned by this GitLabApi instance
-     */
-    public ReleaseLinksApi getReleaseLinksApi() {
-
-        if (releaseLinksApi == null) {
-            synchronized (this) {
-                if (releaseLinksApi == null) {
-                    releaseLinksApi = new ReleaseLinksApi(this);
-                }
-            }
-        }
-
-        return releaseLinksApi;
-    }
-
-    /**
-     * Gets the ReleasesApi instance owned by this GitLabApi instance. The ReleasesApi is used to perform all release
-     * related API calls.
-     *
-     * @return the ReleasesApi instance owned by this GitLabApi instance
-     */
-    public ReleasesApi getReleasesApi() {
-
-        if (releasesApi == null) {
-            synchronized (this) {
-                if (releasesApi == null) {
-                    releasesApi = new ReleasesApi(this);
-                }
-            }
-        }
-
-        return (releasesApi);
-    }
-
-    /**
-     * Gets the RepositoryApi instance owned by this GitLabApi instance. The RepositoryApi is used to perform all
-     * repository related API calls.
-     *
-     * @return the RepositoryApi instance owned by this GitLabApi instance
-     */
-    public RepositoryApi getRepositoryApi() {
-
-        if (repositoryApi == null) {
-            synchronized (this) {
-                if (repositoryApi == null) {
-                    repositoryApi = new RepositoryApi(this);
-                }
-            }
-        }
-
-        return (repositoryApi);
-    }
-
-    /**
-     * Gets the RepositoryFileApi instance owned by this GitLabApi instance. The RepositoryFileApi is used to perform
-     * all repository files related API calls.
-     *
-     * @return the RepositoryFileApi instance owned by this GitLabApi instance
-     */
-    public RepositoryFileApi getRepositoryFileApi() {
-
-        if (repositoryFileApi == null) {
-            synchronized (this) {
-                if (repositoryFileApi == null) {
-                    repositoryFileApi = new RepositoryFileApi(this);
-                }
-            }
-        }
-
-        return (repositoryFileApi);
-    }
-
-    /**
-     * Gets the ResourceLabelEventsApi instance owned by this GitLabApi instance. The ResourceLabelEventsApi is used to
-     * perform all Resource Label Events related API calls.
-     *
-     * @return the ResourceLabelEventsApi instance owned by this GitLabApi instance
-     */
-    public ResourceLabelEventsApi getResourceLabelEventsApi() {
-
-        if (resourceLabelEventsApi == null) {
-            synchronized (this) {
-                if (resourceLabelEventsApi == null) {
-                    resourceLabelEventsApi = new ResourceLabelEventsApi(this);
-                }
-            }
-        }
-
-        return (resourceLabelEventsApi);
-    }
-
-    /**
-     * Gets the ResourceStateEventsApi instance owned by this GitLabApi instance. The ResourceStateEventsApi is used to
-     * perform all Resource State Events related API calls.
-     *
-     * @return the ResourceStateEventsApi instance owned by this GitLabApi instance
-     */
-    public ResourceStateEventsApi getResourceStateEventsApi() {
-
-        if (resourceStateEventsApi == null) {
-            synchronized (this) {
-                if (resourceStateEventsApi == null) {
-                    resourceStateEventsApi = new ResourceStateEventsApi(this);
-                }
-            }
-        }
-
-        return (resourceStateEventsApi);
-    }
-
-    /**
-     * Gets the RunnersApi instance owned by this GitLabApi instance. The RunnersApi is used to perform all Runner
-     * related API calls.
-     *
-     * @return the RunnerApi instance owned by this GitLabApi instance
-     */
-    public RunnersApi getRunnersApi() {
-
-        if (runnersApi == null) {
-            synchronized (this) {
-                if (runnersApi == null) {
-                    runnersApi = new RunnersApi(this);
-                }
-            }
-        }
-
-        return (runnersApi);
-    }
-
-    /**
-     * Gets the SearchApi instance owned by this GitLabApi instance. The SearchApi is used to perform search related API
-     * calls.
-     *
-     * @return the SearchApi instance owned by this GitLabApi instance
-     */
-    public SearchApi getSearchApi() {
-
-        if (searchApi == null) {
-            synchronized (this) {
-                if (searchApi == null) {
-                    searchApi = new SearchApi(this);
-                }
-            }
-        }
-
-        return (searchApi);
-    }
-
-    /**
-     * Gets the ServicesApi instance owned by this GitLabApi instance. The ServicesApi is used to perform all services
-     * related API calls.
-     *
-     * @return the ServicesApi instance owned by this GitLabApi instance
-     */
-    public ServicesApi getServicesApi() {
-
-        if (servicesApi == null) {
-            synchronized (this) {
-                if (servicesApi == null) {
-                    servicesApi = new ServicesApi(this);
-                }
-            }
-        }
-
-        return (servicesApi);
-    }
-
-    /**
-     * Gets the SystemHooksApi instance owned by this GitLabApi instance. All methods require administrator
-     * authorization.
-     *
-     * @return the SystemHooksApi instance owned by this GitLabApi instance
-     */
-    public SystemHooksApi getSystemHooksApi() {
-
-        if (systemHooksApi == null) {
-            synchronized (this) {
-                if (systemHooksApi == null) {
-                    systemHooksApi = new SystemHooksApi(this);
-                }
-            }
-        }
-
-        return (systemHooksApi);
-    }
-
-    /**
-     * Gets the TagsApi instance owned by this GitLabApi instance. The TagsApi is used to perform all tag and release
-     * related API calls.
-     *
-     * @return the TagsApi instance owned by this GitLabApi instance
-     */
-    public TagsApi getTagsApi() {
-
-        if (tagsApi == null) {
-            synchronized (this) {
-                if (tagsApi == null) {
-                    tagsApi = new TagsApi(this);
-                }
-            }
-        }
-
-        return (tagsApi);
-    }
-
-    /**
-     * Gets the TagsApi instance owned by this GitLabApi instance. The TagsApi is used to perform all tag and release
-     * related API calls.
-     *
-     * @return the TagsApi instance owned by this GitLabApi instance
-     */
-    public TopicsApi getTopicsApi() {
-
-        if (topicsApi == null) {
-            synchronized (this) {
-                if (topicsApi == null) {
-                    topicsApi = new TopicsApi(this);
-                }
-            }
-        }
-
-        return (topicsApi);
-    }
-
-    /**
-     * Gets the SnippetsApi instance owned by this GitLabApi instance. The SnippetsApi is used to perform all snippet
-     * related API calls.
-     *
-     * @return the SnippetsApi instance owned by this GitLabApi instance
-     */
-    public SnippetsApi getSnippetApi() {
-        if (snippetsApi == null) {
-            synchronized (this) {
-                if (snippetsApi == null) {
-                    snippetsApi = new SnippetsApi(this);
-                }
-            }
-        }
-
-        return snippetsApi;
-    }
-
-    /**
-     * Gets the TodosApi instance owned by this GitLabApi instance. The TodosApi is used to perform all Todo related API
-     * calls.
-     *
-     * @return the TodosApi instance owned by this GitLabApi instance
-     */
-    public TodosApi getTodosApi() {
-        if (todosApi == null) {
-            synchronized (this) {
-                if (todosApi == null) {
-                    todosApi = new TodosApi(this);
-                }
-            }
-        }
-
-        return todosApi;
-    }
-
-    /**
-     * Gets the UserApi instance owned by this GitLabApi instance. The UserApi is used to perform all user related API
-     * calls.
-     *
-     * @return the UserApi instance owned by this GitLabApi instance
-     */
-    public UserApi getUserApi() {
-
-        if (userApi == null) {
-            synchronized (this) {
-                if (userApi == null) {
-                    userApi = new UserApi(this);
-                }
-            }
-        }
-
-        return (userApi);
-    }
-
-    /**
-     * Gets the WikisApi instance owned by this GitLabApi instance. The WikisApi is used to perform all wiki related API
-     * calls.
-     *
-     * @return the WikisApi instance owned by this GitLabApi instance
-     */
-    public WikisApi getWikisApi() {
-        if (wikisApi == null) {
-            synchronized (this) {
-                if (wikisApi == null) {
-                    wikisApi = new WikisApi(this);
-                }
-            }
-        }
-
-        return wikisApi;
-    }
-
-    /**
-     * Gets the KeysApi instance owned by this GitLabApi instance. The KeysApi is used to look up users by their ssh key
-     * signatures
-     *
-     * @return the KeysApi instance owned by this GitLabApi instance
-     */
-    public KeysApi getKeysAPI() {
-        synchronized (this) {
-            if (keysApi == null) {
-                keysApi = new KeysApi(this);
-            }
-        }
-        return keysApi;
-    }
-
-    /**
-     * Gets the MetadataApi instance owned by this GitlabApi instance. The MetadataApi is used to retrieve metadata
-     * information for this GitLab instance
-     *
-     * @return the MetadataApi instance owned by this GitlabApi instance
-     */
-    public MetadataApi getMetadataApi() {
-        synchronized (this) {
-            if (metadataApi == null) {
-                metadataApi = new MetadataApi(this);
-            }
-        }
-        return metadataApi;
-    }
-
-    /**
-     * Gets the ErrorTrackingApi instance owned by this GitLabApi instance.
-     *
-     * @return the ErrorTrackingApi instance owned by this GitLabApi instance
-     */
-    public ErrorTrackingApi getErrorTrackingApi() {
-        if (errorTrackingApi == null) {
-            synchronized (this) {
-                if (errorTrackingApi == null) {
-                    errorTrackingApi = new ErrorTrackingApi(this);
-                }
-            }
-        }
-
-        return errorTrackingApi;
-    }
-
-    /**
-     * Set auth token supplier for gitlab api client.
-     *
-     * @param authTokenSupplier - supplier which provide actual auth token
-     */
-    public void setAuthTokenSupplier(SupplierX<String> authTokenSupplier) {
-        apiClient.setAuthTokenSupplier(authTokenSupplier);
-    }
-
-    /**
-     * Gets the PersonalAccessTokenApi instance owned by this GitLabApi instance. The PersonalAccessTokenApi is used to
-     * perform all personalAccessToken related API calls.
-     *
-     * @return the PersonalAccessTokenApi instance owned by this GitLabApi instance
-     */
-    public PersonalAccessTokenApi getPersonalAccessTokenApi() {
-
-        if (personalAccessTokenApi == null) {
-            synchronized (this) {
-                if (personalAccessTokenApi == null) {
-                    personalAccessTokenApi = new PersonalAccessTokenApi(this);
-                }
-            }
-        }
-
-        return (personalAccessTokenApi);
     }
 
     /**

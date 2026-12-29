@@ -54,6 +54,40 @@ public class LineSegmentDetector extends Algorithm {
     }
 
     /**
+     * Draws two groups of lines in blue and red, counting the non overlapping (mismatching) pixels.
+     *
+     * @param size   The size of the image, where lines1 and lines2 were found
+     * @param lines1 The first group of lines that needs to be drawn. It is visualized in blue color
+     * @param lines2 The second group of lines. They visualized in red color
+     * @param image  Optional image, where the lines will be drawn. The image should be color(3-channel) in order for
+     *               lines1 and lines2 to be drawn in the above mentioned colors
+     * @return the number of pixels that do not match between the two line renderings
+     * @throws NullPointerException if size, lines1, lines2, image is null
+     */
+    public int compareSegments(Size size, Mat lines1, Mat lines2, Mat image) {
+        return compareSegments_0(
+                nativeObj,
+                size.width,
+                size.height,
+                lines1.nativeObj,
+                lines2.nativeObj,
+                image.nativeObj);
+    }
+
+    /**
+     * Draws two groups of lines in blue and red, counting the non overlapping (mismatching) pixels.
+     *
+     * @param size   The size of the image, where lines1 and lines2 were found
+     * @param lines1 The first group of lines that needs to be drawn. It is visualized in blue color
+     * @param lines2 The second group of lines. They visualized in red color
+     * @return the number of pixels that do not match between the two line renderings
+     * @throws NullPointerException if size, lines1, lines2 is null
+     */
+    public int compareSegments(Size size, Mat lines1, Mat lines2) {
+        return compareSegments_1(nativeObj, size.width, size.height, lines1.nativeObj, lines2.nativeObj);
+    }
+
+    /**
      * Finds oriented line segments in a single-channel image and optionally returns line-width, angular-precision, and
      * false-alarm estimates.
      *
@@ -125,38 +159,57 @@ public class LineSegmentDetector extends Algorithm {
     }
 
     /**
-     * Draws two groups of lines in blue and red, counting the non overlapping (mismatching) pixels.
+     * Native implementation of
+     * {@link org.miaixz.bus.opencv.imgproc.LineSegmentDetector#compareSegments(Size,Mat,Mat,Mat)}.
      *
-     * @param size   The size of the image, where lines1 and lines2 were found
-     * @param lines1 The first group of lines that needs to be drawn. It is visualized in blue color
-     * @param lines2 The second group of lines. They visualized in red color
-     * @param image  Optional image, where the lines will be drawn. The image should be color(3-channel) in order for
-     *               lines1 and lines2 to be drawn in the above mentioned colors
+     * @param nativeObj        native binding handle of this {@code LineSegmentDetector} instance
+     * @param size_width       {@code size.width} component of The size of the image, where lines1 and lines2 were found
+     * @param size_height      {@code size.height} component of The size of the image, where lines1 and lines2 were
+     *                         found
+     * @param lines1_nativeObj native matrix or object handle for {@code lines1}; The first group of lines that needs to
+     *                         be drawn. It is visualized in blue color
+     * @param lines2_nativeObj native matrix or object handle for {@code lines2}; The second group of lines. They
+     *                         visualized in red color
+     * @param image_nativeObj  native matrix or object handle for {@code image}; Optional image, where the lines will be
+     *                         drawn. The image should be color(3-channel) in order for lines1 and lines2 to be drawn in
+     *                         the above mentioned colors
      * @return the number of pixels that do not match between the two line renderings
-     * @throws NullPointerException if size, lines1, lines2, image is null
      */
-    public int compareSegments(Size size, Mat lines1, Mat lines2, Mat image) {
-        return compareSegments_0(
-                nativeObj,
-                size.width,
-                size.height,
-                lines1.nativeObj,
-                lines2.nativeObj,
-                image.nativeObj);
-    }
+    private static native int compareSegments_0(
+            long nativeObj,
+            double size_width,
+            double size_height,
+            long lines1_nativeObj,
+            long lines2_nativeObj,
+            long image_nativeObj);
 
     /**
-     * Draws two groups of lines in blue and red, counting the non overlapping (mismatching) pixels.
+     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.LineSegmentDetector#compareSegments(Size,Mat,Mat)}.
      *
-     * @param size   The size of the image, where lines1 and lines2 were found
-     * @param lines1 The first group of lines that needs to be drawn. It is visualized in blue color
-     * @param lines2 The second group of lines. They visualized in red color
+     * @param nativeObj        native binding handle of this {@code LineSegmentDetector} instance
+     * @param size_width       {@code size.width} component of The size of the image, where lines1 and lines2 were found
+     * @param size_height      {@code size.height} component of The size of the image, where lines1 and lines2 were
+     *                         found
+     * @param lines1_nativeObj native matrix or object handle for {@code lines1}; The first group of lines that needs to
+     *                         be drawn. It is visualized in blue color
+     * @param lines2_nativeObj native matrix or object handle for {@code lines2}; The second group of lines. They
+     *                         visualized in red color
      * @return the number of pixels that do not match between the two line renderings
-     * @throws NullPointerException if size, lines1, lines2 is null
      */
-    public int compareSegments(Size size, Mat lines1, Mat lines2) {
-        return compareSegments_1(nativeObj, size.width, size.height, lines1.nativeObj, lines2.nativeObj);
-    }
+    private static native int compareSegments_1(
+            long nativeObj,
+            double size_width,
+            double size_height,
+            long lines1_nativeObj,
+            long lines2_nativeObj);
+
+    /**
+     * Deletes the native {@code LineSegmentDetector} binding handle. This compatibility declaration is retained in
+     * addition to cleanup inherited from Algorithm.
+     *
+     * @param nativeObj native binding handle of the matching algorithm type
+     */
+    private static native void delete(long nativeObj);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.imgproc.LineSegmentDetector#detect(Mat,Mat,Mat,Mat,Mat)}.
@@ -239,58 +292,5 @@ public class LineSegmentDetector extends Algorithm {
      *                        drawn
      */
     private static native void drawSegments_0(long nativeObj, long image_nativeObj, long lines_nativeObj);
-
-    /**
-     * Native implementation of
-     * {@link org.miaixz.bus.opencv.imgproc.LineSegmentDetector#compareSegments(Size,Mat,Mat,Mat)}.
-     *
-     * @param nativeObj        native binding handle of this {@code LineSegmentDetector} instance
-     * @param size_width       {@code size.width} component of The size of the image, where lines1 and lines2 were found
-     * @param size_height      {@code size.height} component of The size of the image, where lines1 and lines2 were
-     *                         found
-     * @param lines1_nativeObj native matrix or object handle for {@code lines1}; The first group of lines that needs to
-     *                         be drawn. It is visualized in blue color
-     * @param lines2_nativeObj native matrix or object handle for {@code lines2}; The second group of lines. They
-     *                         visualized in red color
-     * @param image_nativeObj  native matrix or object handle for {@code image}; Optional image, where the lines will be
-     *                         drawn. The image should be color(3-channel) in order for lines1 and lines2 to be drawn in
-     *                         the above mentioned colors
-     * @return the number of pixels that do not match between the two line renderings
-     */
-    private static native int compareSegments_0(
-            long nativeObj,
-            double size_width,
-            double size_height,
-            long lines1_nativeObj,
-            long lines2_nativeObj,
-            long image_nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.LineSegmentDetector#compareSegments(Size,Mat,Mat)}.
-     *
-     * @param nativeObj        native binding handle of this {@code LineSegmentDetector} instance
-     * @param size_width       {@code size.width} component of The size of the image, where lines1 and lines2 were found
-     * @param size_height      {@code size.height} component of The size of the image, where lines1 and lines2 were
-     *                         found
-     * @param lines1_nativeObj native matrix or object handle for {@code lines1}; The first group of lines that needs to
-     *                         be drawn. It is visualized in blue color
-     * @param lines2_nativeObj native matrix or object handle for {@code lines2}; The second group of lines. They
-     *                         visualized in red color
-     * @return the number of pixels that do not match between the two line renderings
-     */
-    private static native int compareSegments_1(
-            long nativeObj,
-            double size_width,
-            double size_height,
-            long lines1_nativeObj,
-            long lines2_nativeObj);
-
-    /**
-     * Deletes the native {@code LineSegmentDetector} binding handle. This compatibility declaration is retained in
-     * addition to cleanup inherited from Algorithm.
-     *
-     * @param nativeObj native binding handle of the matching algorithm type
-     */
-    private static native void delete(long nativeObj);
 
 }

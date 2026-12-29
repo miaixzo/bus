@@ -52,6 +52,52 @@ public interface Fn<T, R> extends FunctionX<T, R>, Serializable {
     Map<Fn<?, ?>, ClassField> FN_CLASS_FIELD_MAP = new ConcurrentHashMap<>();
 
     /**
+     * Specifies a column within an entity class by its name.
+     *
+     * @param entityClass The entity class type.
+     * @param column      The name of the column.
+     * @param <T>         The entity type.
+     * @return A method reference object.
+     */
+    static <T> Fn<T, Object> column(Class<T> entityClass, String column) {
+        return new FnName<>(entityClass, column, true);
+    }
+
+    /**
+     * Specifies a field within an entity class using a method reference.
+     *
+     * @param entityClass The entity class type.
+     * @param field       The method reference.
+     * @param <T>         The entity type.
+     * @return A method reference object.
+     */
+    static <T> Fn<T, Object> field(Class<T> entityClass, Fn<T, Object> field) {
+        return field.in(entityClass);
+    }
+
+    /**
+     * Specifies a field within an entity class by its name.
+     *
+     * @param entityClass The entity class type.
+     * @param field       The name of the field.
+     * @param <T>         The entity type.
+     * @return A method reference object.
+     */
+    static <T> Fn<T, Object> field(Class<T> entityClass, String field) {
+        return new FnName<>(entityClass, field);
+    }
+
+    /**
+     * Specifies the entity class to which this method reference belongs, useful in inheritance scenarios.
+     *
+     * @param entityClass The entity class type.
+     * @return An {@code Fn} object associated with the specified entity class.
+     */
+    default Fn<T, R> in(Class<?> entityClass) {
+        return new FnType<>(this, entityClass);
+    }
+
+    /**
      * Creates a virtual table containing the specified fields, suitable for base classes or generic base classes.
      *
      * @param entityClass The entity class type.
@@ -93,58 +139,12 @@ public interface Fn<T, R> extends FunctionX<T, R>, Serializable {
     }
 
     /**
-     * Specifies a field within an entity class using a method reference.
+     * Gets the field information (name and owning class) corresponding to this method reference.
      *
-     * @param entityClass The entity class type.
-     * @param field       The method reference.
-     * @param <T>         The entity type.
-     * @return A method reference object.
+     * @return The field information as a {@link ClassField} object.
      */
-    static <T> Fn<T, Object> field(Class<T> entityClass, Fn<T, Object> field) {
-        return field.in(entityClass);
-    }
-
-    /**
-     * Specifies a field within an entity class by its name.
-     *
-     * @param entityClass The entity class type.
-     * @param field       The name of the field.
-     * @param <T>         The entity type.
-     * @return A method reference object.
-     */
-    static <T> Fn<T, Object> field(Class<T> entityClass, String field) {
-        return new FnName<>(entityClass, field);
-    }
-
-    /**
-     * Specifies a column within an entity class by its name.
-     *
-     * @param entityClass The entity class type.
-     * @param column      The name of the column.
-     * @param <T>         The entity type.
-     * @return A method reference object.
-     */
-    static <T> Fn<T, Object> column(Class<T> entityClass, String column) {
-        return new FnName<>(entityClass, column, true);
-    }
-
-    /**
-     * Specifies the entity class to which this method reference belongs, useful in inheritance scenarios.
-     *
-     * @param entityClass The entity class type.
-     * @return An {@code Fn} object associated with the specified entity class.
-     */
-    default Fn<T, R> in(Class<?> entityClass) {
-        return new FnType<>(this, entityClass);
-    }
-
-    /**
-     * Gets the field name corresponding to this method reference.
-     *
-     * @return The field name.
-     */
-    default String toField() {
-        return toClassField().getField();
+    default ClassField toClassField() {
+        return FN_CLASS_FIELD_MAP.computeIfAbsent(this, key -> OGNL.fnToFieldName(key));
     }
 
     /**
@@ -154,15 +154,6 @@ public interface Fn<T, R> extends FunctionX<T, R>, Serializable {
      */
     default String toColumn() {
         return toEntityColumn().column();
-    }
-
-    /**
-     * Gets the field information (name and owning class) corresponding to this method reference.
-     *
-     * @return The field information as a {@link ClassField} object.
-     */
-    default ClassField toClassField() {
-        return FN_CLASS_FIELD_MAP.computeIfAbsent(this, key -> OGNL.fnToFieldName(key));
     }
 
     /**
@@ -180,6 +171,15 @@ public interface Fn<T, R> extends FunctionX<T, R>, Serializable {
                                     () -> new RuntimeException(classField.getField()
                                             + " does not mark database column field annotations, unable to obtain column information")));
         });
+    }
+
+    /**
+     * Gets the field name corresponding to this method reference.
+     *
+     * @return The field name.
+     */
+    default String toField() {
+        return toClassField().getField();
     }
 
     /**
@@ -303,17 +303,6 @@ public interface Fn<T, R> extends FunctionX<T, R>, Serializable {
         }
 
         /**
-         * Specifies the entity class to which this method reference belongs.
-         *
-         * @param entityClass The entity class type.
-         * @return A new {@code FnName} object.
-         */
-        @Override
-        public Fn<T, R> in(Class<?> entityClass) {
-            return new FnName<>(entityClass, this.name, this.column);
-        }
-
-        /**
          * Applies the method reference to the given object (placeholder implementation, returns null).
          *
          * @param o The input object.
@@ -349,6 +338,17 @@ public interface Fn<T, R> extends FunctionX<T, R>, Serializable {
         @Override
         public int hashCode() {
             return Objects.hash(entityClass, name, column);
+        }
+
+        /**
+         * Specifies the entity class to which this method reference belongs.
+         *
+         * @param entityClass The entity class type.
+         * @return A new {@code FnName} object.
+         */
+        @Override
+        public Fn<T, R> in(Class<?> entityClass) {
+            return new FnName<>(entityClass, this.name, this.column);
         }
 
     }

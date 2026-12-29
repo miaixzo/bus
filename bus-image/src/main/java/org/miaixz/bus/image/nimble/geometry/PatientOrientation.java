@@ -59,6 +59,24 @@ public class PatientOrientation {
     }
 
     /**
+     * Returns the axis orientation.
+     *
+     * @param vector    the vector.
+     * @param axis      the axis.
+     * @param quadruped the quadruped.
+     * @return the axis orientation.
+     */
+    public static Orientation getAxisOrientation(Vector3 vector, Axis axis, boolean quadruped) {
+        Objects.requireNonNull(vector, VECTOR_CANNOT_BE_NULL);
+        Objects.requireNonNull(axis, "Axis cannot be null");
+        return switch (axis) {
+            case X -> quadruped ? getQuadrupedXOrientation(vector) : getBipedXOrientation(vector);
+            case Y -> quadruped ? getQuadrupedYOrientation(vector) : getBipedYOrientation(vector);
+            case Z -> quadruped ? getQuadrupedZOrientation(vector) : getBipedZOrientation(vector);
+        };
+    }
+
+    /**
      * Returns the biped x orientation.
      *
      * @param vector the vector.
@@ -89,57 +107,6 @@ public class PatientOrientation {
     public static Biped getBipedZOrientation(Vector3 vector) {
         Objects.requireNonNull(vector, VECTOR_CANNOT_BE_NULL);
         return vector.z() < 0 ? Biped.F : Biped.H;
-    }
-
-    /**
-     * Returns the quadruped x orientation.
-     *
-     * @param vector the vector.
-     * @return the quadruped x orientation.
-     */
-    public static Quadruped getQuadrupedXOrientation(Vector3 vector) {
-        Objects.requireNonNull(vector, VECTOR_CANNOT_BE_NULL);
-        return vector.x() < 0 ? Quadruped.RT : Quadruped.LE;
-    }
-
-    /**
-     * Returns the quadruped y orientation.
-     *
-     * @param vector the vector.
-     * @return the quadruped y orientation.
-     */
-    public static Quadruped getQuadrupedYOrientation(Vector3 vector) {
-        Objects.requireNonNull(vector, VECTOR_CANNOT_BE_NULL);
-        return vector.y() < 0 ? Quadruped.V : Quadruped.D;
-    }
-
-    /**
-     * Returns the quadruped z orientation.
-     *
-     * @param vector the vector.
-     * @return the quadruped z orientation.
-     */
-    public static Quadruped getQuadrupedZOrientation(Vector3 vector) {
-        Objects.requireNonNull(vector, VECTOR_CANNOT_BE_NULL);
-        return vector.z() < 0 ? Quadruped.CD : Quadruped.CR;
-    }
-
-    /**
-     * Returns the axis orientation.
-     *
-     * @param vector    the vector.
-     * @param axis      the axis.
-     * @param quadruped the quadruped.
-     * @return the axis orientation.
-     */
-    public static Orientation getAxisOrientation(Vector3 vector, Axis axis, boolean quadruped) {
-        Objects.requireNonNull(vector, VECTOR_CANNOT_BE_NULL);
-        Objects.requireNonNull(axis, "Axis cannot be null");
-        return switch (axis) {
-            case X -> quadruped ? getQuadrupedXOrientation(vector) : getBipedXOrientation(vector);
-            case Y -> quadruped ? getQuadrupedYOrientation(vector) : getBipedYOrientation(vector);
-            case Z -> quadruped ? getQuadrupedZOrientation(vector) : getBipedZOrientation(vector);
-        };
     }
 
     /**
@@ -176,6 +143,39 @@ public class PatientOrientation {
             case CD -> Quadruped.CR;
             case CR -> Quadruped.CD;
         };
+    }
+
+    /**
+     * Returns the quadruped x orientation.
+     *
+     * @param vector the vector.
+     * @return the quadruped x orientation.
+     */
+    public static Quadruped getQuadrupedXOrientation(Vector3 vector) {
+        Objects.requireNonNull(vector, VECTOR_CANNOT_BE_NULL);
+        return vector.x() < 0 ? Quadruped.RT : Quadruped.LE;
+    }
+
+    /**
+     * Returns the quadruped y orientation.
+     *
+     * @param vector the vector.
+     * @return the quadruped y orientation.
+     */
+    public static Quadruped getQuadrupedYOrientation(Vector3 vector) {
+        Objects.requireNonNull(vector, VECTOR_CANNOT_BE_NULL);
+        return vector.y() < 0 ? Quadruped.V : Quadruped.D;
+    }
+
+    /**
+     * Returns the quadruped z orientation.
+     *
+     * @param vector the vector.
+     * @return the quadruped z orientation.
+     */
+    public static Quadruped getQuadrupedZOrientation(Vector3 vector) {
+        Objects.requireNonNull(vector, VECTOR_CANNOT_BE_NULL);
+        return vector.z() < 0 ? Quadruped.CD : Quadruped.CR;
     }
 
     /**
@@ -240,6 +240,36 @@ public class PatientOrientation {
         }
 
         /**
+         * Returns the color.
+         *
+         * @return the color.
+         */
+        @Override
+        public Color getColor() {
+            return color;
+        }
+
+        /**
+         * Returns the full name.
+         *
+         * @return the full name.
+         */
+        @Override
+        public String getFullName() {
+            return fullName;
+        }
+
+        /**
+         * Returns the string representation.
+         *
+         * @return the string representation.
+         */
+        @Override
+        public String toString() {
+            return fullName;
+        }
+
+        /**
          * Executes the from string operation.
          *
          * @param value the value.
@@ -254,36 +284,6 @@ public class PatientOrientation {
             } catch (IllegalArgumentException exception) {
                 return null;
             }
-        }
-
-        /**
-         * Returns the full name.
-         *
-         * @return the full name.
-         */
-        @Override
-        public String getFullName() {
-            return fullName;
-        }
-
-        /**
-         * Returns the color.
-         *
-         * @return the color.
-         */
-        @Override
-        public Color getColor() {
-            return color;
-        }
-
-        /**
-         * Returns the string representation.
-         *
-         * @return the string representation.
-         */
-        @Override
-        public String toString() {
-            return fullName;
         }
 
     }
@@ -340,6 +340,36 @@ public class PatientOrientation {
         }
 
         /**
+         * Returns the color.
+         *
+         * @return the color.
+         */
+        @Override
+        public Color getColor() {
+            return color;
+        }
+
+        /**
+         * Returns the full name.
+         *
+         * @return the full name.
+         */
+        @Override
+        public String getFullName() {
+            return fullName;
+        }
+
+        /**
+         * Returns the string representation.
+         *
+         * @return the string representation.
+         */
+        @Override
+        public String toString() {
+            return fullName;
+        }
+
+        /**
          * Executes the from string operation.
          *
          * @param value the value.
@@ -354,36 +384,6 @@ public class PatientOrientation {
             } catch (IllegalArgumentException exception) {
                 return null;
             }
-        }
-
-        /**
-         * Returns the full name.
-         *
-         * @return the full name.
-         */
-        @Override
-        public String getFullName() {
-            return fullName;
-        }
-
-        /**
-         * Returns the color.
-         *
-         * @return the color.
-         */
-        @Override
-        public Color getColor() {
-            return color;
-        }
-
-        /**
-         * Returns the string representation.
-         *
-         * @return the string representation.
-         */
-        @Override
-        public String toString() {
-            return fullName;
         }
 
     }

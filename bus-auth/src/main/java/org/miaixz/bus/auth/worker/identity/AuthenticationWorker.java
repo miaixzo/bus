@@ -90,95 +90,6 @@ public class AuthenticationWorker {
     }
 
     /**
-     * Invokes one project port without allowing null stages or dependency exceptions to escape as normal flow.
-     *
-     * @param <T>      successful project-port value type
-     * @param supplier deferred project-port invocation
-     * @param timeout  shared end-to-end operation timeout
-     * @param failure  safe description used for dependency failures
-     * @return normalized asynchronous outcome
-     */
-    private static <T> CompletionStage<Outcome<T>> invoke(
-            final SupplierX<CompletionStage<Outcome<T>>> supplier,
-            final Timeout timeout,
-            final String failure) {
-        if (timeout.expired()) {
-            return completed(expired());
-        }
-        try {
-            final CompletionStage<Outcome<T>> stage = FunctionKit.getUnwrapped(supplier);
-            if (stage == null) {
-                return completed(failed(failure));
-            }
-            return stage.handle((outcome, cause) -> cause == null && outcome != null ? outcome : failed(failure));
-        } catch (RuntimeException cause) {
-            return completed(failed(failure));
-        }
-    }
-
-    /**
-     * Composes a successful value while preserving rejection and operational failure outcomes.
-     *
-     * @param <A>   current successful value type
-     * @param <B>   following successful value type
-     * @param stage current asynchronous outcome
-     * @param next  function invoked only for a successful current value
-     * @return stage preserving rejection or failure and containing the following successful value
-     */
-    private static <A, B> CompletionStage<Outcome<B>> flatMap(
-            final CompletionStage<Outcome<A>> stage,
-            final FunctionX<? super A, ? extends CompletionStage<Outcome<B>>> next) {
-        return stage.thenCompose(outcome -> switch (outcome) {
-            case Outcome.Succeeded<A> success -> {
-                try {
-                    final CompletionStage<Outcome<B>> following = FunctionKit.applyUnwrapped(next, success.value());
-                    yield following == null ? completed(failed("Authentication worker step returned no stage"))
-                            : following;
-                } catch (RuntimeException cause) {
-                    yield completed(failed("Authentication worker step failed"));
-                }
-            }
-            case Outcome.Rejected<A> rejected -> completed(Outcome.rejected(rejected.failure()));
-            case Outcome.Failed<A> failed -> completed(Outcome.failed(failed.failure()));
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
-    }
-
-    /**
-     * Creates one already completed outcome stage.
-     *
-     * @param <T>     successful outcome value type
-     * @param outcome outcome to expose through a completed stage
-     * @return already completed asynchronous outcome
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates one safe operation-timeout failure.
-     *
-     * @param <T> expected operation value type
-     * @return typed timeout failure outcome
-     */
-    private static <T> Outcome<T> expired() {
-        return Outcome.failed(
-                new Outcome.Failure(ErrorCode._408, "Authentication worker timeout has expired",
-                        new JsonValue.ObjectValue(Map.of())));
-    }
-
-    /**
-     * Creates one safe dependency or framework failure.
-     *
-     * @param <T>         expected operation value type
-     * @param description safe failure description
-     * @return typed operational failure outcome
-     */
-    private static <T> Outcome<T> failed(final String description) {
-        return Outcome.failed(new Outcome.Failure(ErrorCode._500, description, new JsonValue.ObjectValue(Map.of())));
-    }
-
-    /**
      * Completes one Source result through identity loading, claim loading, parsing, and immutable result construction.
      *
      * @param sourceId selected Source identifier
@@ -222,6 +133,17 @@ public class AuthenticationWorker {
     }
 
     /**
+     * Creates one already completed outcome stage.
+     *
+     * @param <T>     successful outcome value type
+     * @param outcome outcome to expose through a completed stage
+     * @return already completed asynchronous outcome
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
      * Completes framework-owned authentication result construction.
      *
      * @param subject  parsed stable subject
@@ -244,6 +166,84 @@ public class AuthenticationWorker {
             return completed(Outcome.succeeded(new AuthenticationResult(checked, identity, verified)));
         } catch (RuntimeException cause) {
             return completed(failed("Authentication result construction failed"));
+        }
+    }
+
+    /**
+     * Creates one safe operation-timeout failure.
+     *
+     * @param <T> expected operation value type
+     * @return typed timeout failure outcome
+     */
+    private static <T> Outcome<T> expired() {
+        return Outcome.failed(
+                new Outcome.Failure(ErrorCode._408, "Authentication worker timeout has expired",
+                        new JsonValue.ObjectValue(Map.of())));
+    }
+
+    /**
+     * Creates one safe dependency or framework failure.
+     *
+     * @param <T>         expected operation value type
+     * @param description safe failure description
+     * @return typed operational failure outcome
+     */
+    private static <T> Outcome<T> failed(final String description) {
+        return Outcome.failed(new Outcome.Failure(ErrorCode._500, description, new JsonValue.ObjectValue(Map.of())));
+    }
+
+    /**
+     * Composes a successful value while preserving rejection and operational failure outcomes.
+     *
+     * @param <A>   current successful value type
+     * @param <B>   following successful value type
+     * @param stage current asynchronous outcome
+     * @param next  function invoked only for a successful current value
+     * @return stage preserving rejection or failure and containing the following successful value
+     */
+    private static <A, B> CompletionStage<Outcome<B>> flatMap(
+            final CompletionStage<Outcome<A>> stage,
+            final FunctionX<? super A, ? extends CompletionStage<Outcome<B>>> next) {
+        return stage.thenCompose(outcome -> switch (outcome) {
+            case Outcome.Succeeded<A> success -> {
+                try {
+                    final CompletionStage<Outcome<B>> following = FunctionKit.applyUnwrapped(next, success.value());
+                    yield following == null ? completed(failed("Authentication worker step returned no stage"))
+                            : following;
+                } catch (RuntimeException cause) {
+                    yield completed(failed("Authentication worker step failed"));
+                }
+            }
+            case Outcome.Rejected<A> rejected -> completed(Outcome.rejected(rejected.failure()));
+            case Outcome.Failed<A> failed -> completed(Outcome.failed(failed.failure()));
+            default -> throw new IllegalStateException("Unsupported Outcome implementation");
+        });
+    }
+
+    /**
+     * Invokes one project port without allowing null stages or dependency exceptions to escape as normal flow.
+     *
+     * @param <T>      successful project-port value type
+     * @param supplier deferred project-port invocation
+     * @param timeout  shared end-to-end operation timeout
+     * @param failure  safe description used for dependency failures
+     * @return normalized asynchronous outcome
+     */
+    private static <T> CompletionStage<Outcome<T>> invoke(
+            final SupplierX<CompletionStage<Outcome<T>>> supplier,
+            final Timeout timeout,
+            final String failure) {
+        if (timeout.expired()) {
+            return completed(expired());
+        }
+        try {
+            final CompletionStage<Outcome<T>> stage = FunctionKit.getUnwrapped(supplier);
+            if (stage == null) {
+                return completed(failed(failure));
+            }
+            return stage.handle((outcome, cause) -> cause == null && outcome != null ? outcome : failed(failure));
+        } catch (RuntimeException cause) {
+            return completed(failed(failure));
         }
     }
 

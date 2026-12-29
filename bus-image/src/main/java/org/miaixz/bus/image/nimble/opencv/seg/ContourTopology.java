@@ -86,6 +86,24 @@ public class ContourTopology {
     }
 
     /**
+     * Returns the parent.
+     *
+     * @return the parent.
+     */
+    public int getParent() {
+        return parent;
+    }
+
+    /**
+     * Returns the segment.
+     *
+     * @return the segment.
+     */
+    public Segment getSegment() {
+        return segment;
+    }
+
+    /**
      * Converts the contour to a segment.
      *
      * @param contour the contour.
@@ -140,20 +158,6 @@ public class ContourTopology {
     }
 
     /**
-     * Converts points to a segment.
-     *
-     * @param points the points.
-     * @return the segment.
-     */
-    private static Segment toSegment(Point[] points) {
-        var segment = newSegment(points.length);
-        for (Point point : points) {
-            segment.add(new Point2D.Double(point.x, point.y));
-        }
-        return segment;
-    }
-
-    /**
      * Creates a segment with the expected capacity.
      *
      * @param capacity the expected capacity.
@@ -166,20 +170,16 @@ public class ContourTopology {
     }
 
     /**
-     * Returns the parent.
+     * Converts points to a segment.
      *
-     * @return the parent.
-     */
-    public int getParent() {
-        return parent;
-    }
-
-    /**
-     * Returns the segment.
-     *
+     * @param points the points.
      * @return the segment.
      */
-    public Segment getSegment() {
+    private static Segment toSegment(Point[] points) {
+        var segment = newSegment(points.length);
+        for (Point point : points) {
+            segment.add(new Point2D.Double(point.x, point.y));
+        }
         return segment;
     }
 

@@ -35,57 +35,27 @@ import org.miaixz.bus.fabric.runtime.Activity;
 public interface Dispatcher extends AutoCloseable {
 
     /**
-     * Creates a dispatcher with a no-operation observer.
-     *
-     * @return dispatcher
-     */
-    static Dispatcher create() {
-        return create(EventObserver.noop());
-    }
-
-    /**
-     * Creates a dispatcher with an event observer.
-     *
-     * @param observer event observer
-     * @return dispatcher
-     */
-    static Dispatcher create(final EventObserver observer) {
-        return DefaultDispatcher.create(EventObserver.safe(observer));
-    }
-
-    /**
-     * Runs a runnable asynchronously as a short task.
+     * Starts a tagged long-running activity outside the short-task queue.
      *
      * @param key      dispatch key
-     * @param runnable runnable task
-     * @return completion future
+     * @param tag      cancellation tag
+     * @param activity long-running activity to start
+     * @return dispatch handle
      */
-    default CompletableFuture<Void> run(final String key, final Runnable runnable) {
-        return submit(key, Activity.of(key, runnable)).future();
+    default DispatchHandle background(final String key, final Object tag, final Activity activity) {
+        return enqueue(key, tag, activity);
     }
 
     /**
-     * Supplies a value asynchronously as a short task.
+     * Starts a tagged long-running activity on a platform thread when the implementation supports it.
      *
      * @param key      dispatch key
-     * @param supplier supplier task
-     * @param <T>      result type
-     * @return result future
+     * @param tag      cancellation tag
+     * @param activity long-running activity
+     * @return handle
      */
-    default <T> CompletableFuture<T> supply(final String key, final SupplierX<T> supplier) {
-        final CompletableFuture<T> result = new CompletableFuture<>();
-        final DispatchHandle handle = submit(key, Activity.of(key, () -> result.complete(supplier.get())));
-        handle.future().whenComplete((ignored, cause) -> {
-            if (cause != null && !result.isDone()) {
-                result.completeExceptionally(cause);
-            }
-        });
-        result.whenComplete((ignored, cause) -> {
-            if (result.isCancelled()) {
-                handle.cancel();
-            }
-        });
-        return result;
+    default DispatchHandle backgroundPlatform(final String key, final Object tag, final Activity activity) {
+        return background(key, tag, activity);
     }
 
     /**
@@ -114,76 +84,6 @@ public interface Dispatcher extends AutoCloseable {
     }
 
     /**
-     * Enqueues a short activity using its name as cancellation tag.
-     *
-     * @param key      dispatch key
-     * @param activity short activity to enqueue
-     * @return dispatch handle
-     */
-    default DispatchHandle enqueue(final String key, final Activity activity) {
-        return submit(key, activity);
-    }
-
-    /**
-     * Submits a short activity using its name as the cancellation tag.
-     *
-     * @param key      dispatch key
-     * @param activity activity to submit
-     * @return handle used to observe or cancel the submitted activity
-     */
-    default DispatchHandle submit(final String key, final Activity activity) {
-        return enqueue(key, activity);
-    }
-
-    /**
-     * Enqueues a tagged short activity.
-     *
-     * @param key      dispatch key
-     * @param tag      cancellation tag
-     * @param activity short activity to enqueue
-     * @return dispatch handle
-     */
-    default DispatchHandle enqueue(final String key, final Object tag, final Activity activity) {
-        return submit(key, activity);
-    }
-
-    /**
-     * Starts a tagged long-running activity outside the short-task queue.
-     *
-     * @param key      dispatch key
-     * @param tag      cancellation tag
-     * @param activity long-running activity to start
-     * @return dispatch handle
-     */
-    default DispatchHandle background(final String key, final Object tag, final Activity activity) {
-        return enqueue(key, tag, activity);
-    }
-
-    /**
-     * Starts a tagged long-running activity on a platform thread when the implementation supports it.
-     *
-     * @param key      dispatch key
-     * @param tag      cancellation tag
-     * @param activity long-running activity
-     * @return handle
-     */
-    default DispatchHandle backgroundPlatform(final String key, final Object tag, final Activity activity) {
-        return background(key, tag, activity);
-    }
-
-    /**
-     * Schedules a short activity after a delay.
-     *
-     * @param key      dispatch key
-     * @param delay    duration to wait before enqueueing
-     * @param activity short activity to schedule
-     * @return dispatch handle
-     */
-    default DispatchHandle schedule(final String key, final Duration delay, final Activity activity) {
-        return enqueue(key, activity);
-    }
-
-    /**
      * Cancels one known handle.
      *
      * @param handle dispatch handle to cancel
@@ -200,18 +100,52 @@ public interface Dispatcher extends AutoCloseable {
     boolean cancel(Object tag);
 
     /**
-     * Returns queued short, delayed, and not-yet-started background activities.
-     *
-     * @return queued activities
+     * Closes all dispatcher channels.
      */
-    List<Activity> queued();
+    @Override
+    void close();
 
     /**
-     * Returns running short and background activities.
+     * Creates a dispatcher with a no-operation observer.
      *
-     * @return running activities
+     * @return dispatcher
      */
-    List<Activity> running();
+    static Dispatcher create() {
+        return create(EventObserver.noop());
+    }
+
+    /**
+     * Creates a dispatcher with an event observer.
+     *
+     * @param observer event observer
+     * @return dispatcher
+     */
+    static Dispatcher create(final EventObserver observer) {
+        return DefaultDispatcher.create(EventObserver.safe(observer));
+    }
+
+    /**
+     * Enqueues a short activity using its name as cancellation tag.
+     *
+     * @param key      dispatch key
+     * @param activity short activity to enqueue
+     * @return dispatch handle
+     */
+    default DispatchHandle enqueue(final String key, final Activity activity) {
+        return submit(key, activity);
+    }
+
+    /**
+     * Enqueues a tagged short activity.
+     *
+     * @param key      dispatch key
+     * @param tag      cancellation tag
+     * @param activity short activity to enqueue
+     * @return dispatch handle
+     */
+    default DispatchHandle enqueue(final String key, final Object tag, final Activity activity) {
+        return submit(key, activity);
+    }
 
     /**
      * Registers a callback to run once all dispatcher channels become idle.
@@ -221,9 +155,75 @@ public interface Dispatcher extends AutoCloseable {
     void idle(Runnable callback);
 
     /**
-     * Closes all dispatcher channels.
+     * Returns queued short, delayed, and not-yet-started background activities.
+     *
+     * @return queued activities
      */
-    @Override
-    void close();
+    List<Activity> queued();
+
+    /**
+     * Runs a runnable asynchronously as a short task.
+     *
+     * @param key      dispatch key
+     * @param runnable runnable task
+     * @return completion future
+     */
+    default CompletableFuture<Void> run(final String key, final Runnable runnable) {
+        return submit(key, Activity.of(key, runnable)).future();
+    }
+
+    /**
+     * Returns running short and background activities.
+     *
+     * @return running activities
+     */
+    List<Activity> running();
+
+    /**
+     * Schedules a short activity after a delay.
+     *
+     * @param key      dispatch key
+     * @param delay    duration to wait before enqueueing
+     * @param activity short activity to schedule
+     * @return dispatch handle
+     */
+    default DispatchHandle schedule(final String key, final Duration delay, final Activity activity) {
+        return enqueue(key, activity);
+    }
+
+    /**
+     * Submits a short activity using its name as the cancellation tag.
+     *
+     * @param key      dispatch key
+     * @param activity activity to submit
+     * @return handle used to observe or cancel the submitted activity
+     */
+    default DispatchHandle submit(final String key, final Activity activity) {
+        return enqueue(key, activity);
+    }
+
+    /**
+     * Supplies a value asynchronously as a short task.
+     *
+     * @param key      dispatch key
+     * @param supplier supplier task
+     * @param <T>      result type
+     * @return result future
+     */
+    default <T> CompletableFuture<T> supply(final String key, final SupplierX<T> supplier) {
+        final CompletableFuture<T> result = new CompletableFuture<>();
+        final DispatchHandle handle = submit(key, Activity.of(key, () -> result.complete(supplier.get())));
+        handle.future().whenComplete((ignored, cause) -> {
+            if (cause != null && !result.isDone()) {
+                result.completeExceptionally(cause);
+            }
+        });
+        result.whenComplete((ignored, cause) -> {
+            if (result.isCancelled()) {
+                handle.cancel();
+            }
+        });
+        return result;
+    }
 
 }

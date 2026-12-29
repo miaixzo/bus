@@ -148,6 +148,67 @@ public class StackOverflowManifest implements VendorManifest<StackOverflowOption
     }
 
     /**
+     * Returns the one-time Stack Overflow client form including public API selectors.
+     *
+     * @param variant exact Stack Overflow variant whose form is requested
+     * @return immutable Stack Overflow client configuration form
+     */
+    @Override
+    public Scheme.Form form(final Vendor.Variant variant) {
+        final VendorManifest.Variant selected = variant(variant);
+        return VendorManifest.Forms.extended(
+                selected,
+                List.of(
+                        VendorManifest.Forms.field("key", "Stack Apps API key", Scheme.Form.Type.TEXT, true),
+                        VendorManifest.Forms.field("siteId", "Stack Exchange site", Scheme.Form.Type.TEXT, true)));
+    }
+
+    /**
+     * Returns non-sensitive Stack Overflow presentation metadata.
+     *
+     * @return immutable Stack Overflow management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Stack Overflow", "Stack Overflow account authorization", "stackoverflow");
+    }
+
+    /**
+     * Resolves the exact default Stack Overflow manifest.
+     *
+     * @param variant requested Stack Overflow variant
+     * @return immutable default manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (!DEFAULT.equals(variant)) {
+            throw new ValidateException("Stack Overflow Vendor variant is not supported");
+        }
+        return VARIANT;
+    }
+
+    /**
+     * Returns the sole supported Stack Overflow variant.
+     *
+     * @return immutable single-element manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable Stack Overflow routing identifier.
+     *
+     * @return Stack Overflow platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Creates one exact Stack Overflow deviation declaration.
      *
      * @param operation    affected public or Source operation
@@ -169,67 +230,6 @@ public class StackOverflowManifest implements VendorManifest<StackOverflowOption
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
                 method, enveloped);
-    }
-
-    /**
-     * Returns the one-time Stack Overflow client form including public API selectors.
-     *
-     * @param variant exact Stack Overflow variant whose form is requested
-     * @return immutable Stack Overflow client configuration form
-     */
-    @Override
-    public Scheme.Form form(final Vendor.Variant variant) {
-        final VendorManifest.Variant selected = variant(variant);
-        return VendorManifest.Forms.extended(
-                selected,
-                List.of(
-                        VendorManifest.Forms.field("key", "Stack Apps API key", Scheme.Form.Type.TEXT, true),
-                        VendorManifest.Forms.field("siteId", "Stack Exchange site", Scheme.Form.Type.TEXT, true)));
-    }
-
-    /**
-     * Returns the stable Stack Overflow routing identifier.
-     *
-     * @return Stack Overflow platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Stack Overflow presentation metadata.
-     *
-     * @return immutable Stack Overflow management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Stack Overflow", "Stack Overflow account authorization", "stackoverflow");
-    }
-
-    /**
-     * Returns the sole supported Stack Overflow variant.
-     *
-     * @return immutable single-element manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Resolves the exact default Stack Overflow manifest.
-     *
-     * @param variant requested Stack Overflow variant
-     * @return immutable default manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (!DEFAULT.equals(variant)) {
-            throw new ValidateException("Stack Overflow Vendor variant is not supported");
-        }
-        return VARIANT;
     }
 
 }

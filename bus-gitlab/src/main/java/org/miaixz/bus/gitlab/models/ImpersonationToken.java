@@ -111,23 +111,14 @@ public class ImpersonationToken implements Serializable {
     }
 
     /**
-     * Returns the description.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public String getDescription() {
-        return description;
-    }
-
-    /**
-     * Sets the description.
-     *
-     * @param description the description value
-     */
-
-    public void setDescription(String description) {
-        this.description = description;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -141,136 +132,6 @@ public class ImpersonationToken implements Serializable {
     }
 
     /**
-     * Sets the active.
-     *
-     * @param active the active value
-     */
-
-    public void setActive(Boolean active) {
-        this.active = active;
-    }
-
-    /**
-     * Returns the token.
-     *
-     * @return the result
-     */
-
-    public String getToken() {
-        return token;
-    }
-
-    /**
-     * Sets the token.
-     *
-     * @param token the token value
-     */
-
-    public void setToken(String token) {
-        this.token = token;
-    }
-
-    /**
-     * Returns the scopes.
-     *
-     * @return the result
-     */
-
-    public List<Scope> getScopes() {
-        return scopes;
-    }
-
-    /**
-     * Sets the scopes.
-     *
-     * @param scopes the scopes value
-     */
-
-    public void setScopes(List<Scope> scopes) {
-        this.scopes = scopes;
-    }
-
-    /**
-     * Returns the user id.
-     *
-     * @return the result
-     */
-
-    public Long getUserId() {
-        return userId;
-    }
-
-    /**
-     * Sets the user id.
-     *
-     * @param userId the user id value
-     */
-
-    public void setUserId(Long userId) {
-        this.userId = userId;
-    }
-
-    /**
-     * Returns the revoked.
-     *
-     * @return the result
-     */
-
-    public Boolean getRevoked() {
-        return revoked;
-    }
-
-    /**
-     * Sets the revoked.
-     *
-     * @param revoked the revoked value
-     */
-
-    public void setRevoked(Boolean revoked) {
-        this.revoked = revoked;
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the result
-     */
-
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Returns the id.
-     *
-     * @return the result
-     */
-
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
      * Returns the created at.
      *
      * @return the result
@@ -281,53 +142,13 @@ public class ImpersonationToken implements Serializable {
     }
 
     /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns the last used at.
+     * Returns the description.
      *
      * @return the result
      */
 
-    public Date getLastUsedAt() {
-        return lastUsedAt;
-    }
-
-    /**
-     * Sets the last used at.
-     *
-     * @param lastUsedAt the last used at value
-     */
-
-    public void setLastUsedAt(Date lastUsedAt) {
-        this.lastUsedAt = lastUsedAt;
-    }
-
-    /**
-     * Returns the impersonation.
-     *
-     * @return the result
-     */
-
-    public Boolean getImpersonation() {
-        return impersonation;
-    }
-
-    /**
-     * Sets the impersonation.
-     *
-     * @param impersonation the impersonation value
-     */
-
-    public void setImpersonation(Boolean impersonation) {
-        this.impersonation = impersonation;
+    public String getDescription() {
+        return description;
     }
 
     /**
@@ -341,6 +162,116 @@ public class ImpersonationToken implements Serializable {
     }
 
     /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * Returns the impersonation.
+     *
+     * @return the result
+     */
+
+    public Boolean getImpersonation() {
+        return impersonation;
+    }
+
+    /**
+     * Returns the last used at.
+     *
+     * @return the result
+     */
+
+    public Date getLastUsedAt() {
+        return lastUsedAt;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the result
+     */
+
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Returns the revoked.
+     *
+     * @return the result
+     */
+
+    public Boolean getRevoked() {
+        return revoked;
+    }
+
+    /**
+     * Returns the scopes.
+     *
+     * @return the result
+     */
+
+    public List<Scope> getScopes() {
+        return scopes;
+    }
+
+    /**
+     * Returns the token.
+     *
+     * @return the result
+     */
+
+    public String getToken() {
+        return token;
+    }
+
+    /**
+     * Returns the user id.
+     *
+     * @return the result
+     */
+
+    public Long getUserId() {
+        return userId;
+    }
+
+    /**
+     * Sets the active.
+     *
+     * @param active the active value
+     */
+
+    public void setActive(Boolean active) {
+        this.active = active;
+    }
+
+    /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the description.
+     *
+     * @param description the description value
+     */
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    /**
      * Sets the expires at.
      *
      * @param expiresAt the expires at value
@@ -351,14 +282,83 @@ public class ImpersonationToken implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the id.
      *
-     * @return the result
+     * @param id the id value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the impersonation.
+     *
+     * @param impersonation the impersonation value
+     */
+
+    public void setImpersonation(Boolean impersonation) {
+        this.impersonation = impersonation;
+    }
+
+    /**
+     * Sets the last used at.
+     *
+     * @param lastUsedAt the last used at value
+     */
+
+    public void setLastUsedAt(Date lastUsedAt) {
+        this.lastUsedAt = lastUsedAt;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Sets the revoked.
+     *
+     * @param revoked the revoked value
+     */
+
+    public void setRevoked(Boolean revoked) {
+        this.revoked = revoked;
+    }
+
+    /**
+     * Sets the scopes.
+     *
+     * @param scopes the scopes value
+     */
+
+    public void setScopes(List<Scope> scopes) {
+        this.scopes = scopes;
+    }
+
+    /**
+     * Sets the token.
+     *
+     * @param token the token value
+     */
+
+    public void setToken(String token) {
+        this.token = token;
+    }
+
+    /**
+     * Sets the user id.
+     *
+     * @param userId the user id value
+     */
+
+    public void setUserId(Long userId) {
+        this.userId = userId;
     }
 
     /**
@@ -433,6 +433,16 @@ public class ImpersonationToken implements Serializable {
         private static JacksonJsonEnumCodec<Scope> enumCodec = new JacksonJsonEnumCodec<>(Scope.class);
 
         /**
+         * Converts this impersonation token scope to the GitLab API value.
+         *
+         * @return the GitLab API value
+         */
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Converts a GitLab API value into an impersonation token scope.
          *
          * @param value the GitLab API value
@@ -450,16 +460,6 @@ public class ImpersonationToken implements Serializable {
          */
         @JsonValue
         public String toValue() {
-            return (enumCodec.toString(this));
-        }
-
-        /**
-         * Converts this impersonation token scope to the GitLab API value.
-         *
-         * @return the GitLab API value
-         */
-        @Override
-        public String toString() {
             return (enumCodec.toString(this));
         }
 

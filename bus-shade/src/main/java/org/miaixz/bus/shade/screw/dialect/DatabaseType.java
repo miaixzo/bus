@@ -114,21 +114,6 @@ public enum DatabaseType implements Serializable {
     }
 
     /**
-     * Retrieves a {@code DatabaseType} by its name.
-     *
-     * @param dbType The name of the database type (case-insensitive).
-     * @return The corresponding {@link DatabaseType}, or {@link #OTHER} if not found.
-     */
-    public static DatabaseType getType(String dbType) {
-        for (DatabaseType dt : DatabaseType.values()) {
-            if (dt.getName().equalsIgnoreCase(dbType)) {
-                return dt;
-            }
-        }
-        return OTHER;
-    }
-
-    /**
      * Determines the database type from a JDBC connection URL.
      *
      * @param jdbcUrl The JDBC connection URL.
@@ -156,6 +141,21 @@ public enum DatabaseType implements Serializable {
         } else {
             return OTHER;
         }
+    }
+
+    /**
+     * Retrieves a {@code DatabaseType} by its name.
+     *
+     * @param dbType The name of the database type (case-insensitive).
+     * @return The corresponding {@link DatabaseType}, or {@link #OTHER} if not found.
+     */
+    public static DatabaseType getType(String dbType) {
+        for (DatabaseType dt : DatabaseType.values()) {
+            if (dt.getName().equalsIgnoreCase(dbType)) {
+                return dt;
+            }
+        }
+        return OTHER;
     }
 
 }

@@ -123,6 +123,16 @@ public class TOTP extends HOTP {
     }
 
     /**
+     * Generates a one-time password using the given timestamp.
+     *
+     * @param timestamp The timestamp used to generate the password.
+     * @return The one-time password as an int.
+     */
+    public int generate(final Instant timestamp) {
+        return this.generate(timestamp.toEpochMilli() / this.timeStep.toMillis());
+    }
+
+    /**
      * Generates a Google Authenticator compatible key URI (for QR codes). Time-based, not suitable for counters.
      *
      * @param account  The account name.
@@ -134,13 +144,12 @@ public class TOTP extends HOTP {
     }
 
     /**
-     * Generates a one-time password using the given timestamp.
+     * Gets the time step.
      *
-     * @param timestamp The timestamp used to generate the password.
-     * @return The one-time password as an int.
+     * @return The time step.
      */
-    public int generate(final Instant timestamp) {
-        return this.generate(timestamp.toEpochMilli() / this.timeStep.toMillis());
+    public Duration getTimeStep() {
+        return this.timeStep;
     }
 
     /**
@@ -161,15 +170,6 @@ public class TOTP extends HOTP {
             }
         }
         return false;
-    }
-
-    /**
-     * Gets the time step.
-     *
-     * @return The time step.
-     */
-    public Duration getTimeStep() {
-        return this.timeStep;
     }
 
 }

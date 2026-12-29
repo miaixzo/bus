@@ -43,6 +43,20 @@ public abstract class StoredValue {
     }
 
     /**
+     * Returns the largest sample representable by this stored bit depth.
+     *
+     * @return the maximum stored sample value
+     */
+    public abstract int maxValue();
+
+    /**
+     * Returns the smallest sample representable by this stored bit depth.
+     *
+     * @return the minimum stored sample value
+     */
+    public abstract int minValue();
+
+    /**
      * Selects signed or unsigned interpretation from the dataset's pixel representation and stored bit depth.
      *
      * @param attrs the dataset supplying Bits Stored, Bits Allocated and Pixel Representation
@@ -63,20 +77,6 @@ public abstract class StoredValue {
      * @return the interpreted sample value
      */
     public abstract int valueOf(int pixel);
-
-    /**
-     * Returns the smallest sample representable by this stored bit depth.
-     *
-     * @return the minimum stored sample value
-     */
-    public abstract int minValue();
-
-    /**
-     * Returns the largest sample representable by this stored bit depth.
-     *
-     * @return the maximum stored sample value
-     */
-    public abstract int maxValue();
 
     /**
      * Returns a shared one-row ramp for a single-channel 8-bit or 16-bit integer OpenCV type. Values follow unsigned
@@ -158,14 +158,13 @@ public abstract class StoredValue {
         }
 
         /**
-         * Executes the value of operation.
+         * Executes the max value operation.
          *
-         * @param pixel the pixel.
          * @return the operation result.
          */
         @Override
-        public int valueOf(int pixel) {
-            return pixel & mask;
+        public int maxValue() {
+            return mask;
         }
 
         /**
@@ -179,13 +178,14 @@ public abstract class StoredValue {
         }
 
         /**
-         * Executes the max value operation.
+         * Executes the value of operation.
          *
+         * @param pixel the pixel.
          * @return the operation result.
          */
         @Override
-        public int maxValue() {
-            return mask;
+        public int valueOf(int pixel) {
+            return pixel & mask;
         }
 
     }
@@ -216,14 +216,13 @@ public abstract class StoredValue {
         }
 
         /**
-         * Executes the value of operation.
+         * Executes the max value operation.
          *
-         * @param pixel the pixel.
          * @return the operation result.
          */
         @Override
-        public int valueOf(int pixel) {
-            return pixel << shift >> shift;
+        public int maxValue() {
+            return (1 << (bitsStored - 1)) - 1;
         }
 
         /**
@@ -237,13 +236,14 @@ public abstract class StoredValue {
         }
 
         /**
-         * Executes the max value operation.
+         * Executes the value of operation.
          *
+         * @param pixel the pixel.
          * @return the operation result.
          */
         @Override
-        public int maxValue() {
-            return (1 << (bitsStored - 1)) - 1;
+        public int valueOf(int pixel) {
+            return pixel << shift >> shift;
         }
 
     }

@@ -102,6 +102,15 @@ public class CacheMetrics {
         }
 
         /**
+         * Clears all entries from the cache and records a clear counter.
+         */
+        @Override
+        public void clear() {
+            delegate.clear();
+            Metrics.counter("cache.clears", Builder.TAG_CACHE, cacheName).increment();
+        }
+
+        /**
          * Reads a single value and records a hit or miss counter.
          *
          * @param key the cache key
@@ -135,6 +144,18 @@ public class CacheMetrics {
         }
 
         /**
+         * Removes one or more keys and records a remove counter.
+         *
+         * @param keys the keys to remove
+         */
+        @Override
+        @SafeVarargs
+        public final void remove(K... keys) {
+            delegate.remove(keys);
+            Metrics.counter("cache.removes", Builder.TAG_CACHE, cacheName).increment(keys.length);
+        }
+
+        /**
          * Writes a single key-value pair and records a write counter.
          *
          * @param key    the cache key
@@ -157,27 +178,6 @@ public class CacheMetrics {
         public void write(Map<K, V> map, long expire) {
             delegate.write(map, expire);
             Metrics.counter("cache.writes", Builder.TAG_CACHE, cacheName).increment(map.size());
-        }
-
-        /**
-         * Removes one or more keys and records a remove counter.
-         *
-         * @param keys the keys to remove
-         */
-        @Override
-        @SafeVarargs
-        public final void remove(K... keys) {
-            delegate.remove(keys);
-            Metrics.counter("cache.removes", Builder.TAG_CACHE, cacheName).increment(keys.length);
-        }
-
-        /**
-         * Clears all entries from the cache and records a clear counter.
-         */
-        @Override
-        public void clear() {
-            delegate.clear();
-            Metrics.counter("cache.clears", Builder.TAG_CACHE, cacheName).increment();
         }
 
     }

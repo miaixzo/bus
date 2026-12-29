@@ -68,186 +68,6 @@ public class UpyunOssProvider extends AbstractProvider {
     }
 
     /**
-     * Generates the Upyun REST API signature for authentication.
-     *
-     * @param method        The HTTP method (e.g., GET, PUT, DELETE).
-     * @param path          The request path (e.g., {@code /<bucket>/<path>}).
-     * @param date          The GMT formatted date string.
-     * @param contentLength The length of the request body. Use 0 for GET and DELETE requests.
-     * @return The generated signature string.
-     */
-    private String generateSignature(String method, String path, String date, long contentLength) {
-        String signStr = String.format(
-                "%s&%s&%s&%d&%s",
-                method,
-                path,
-                date,
-                contentLength,
-                org.miaixz.bus.crypto.Builder.md5(this.context.getSecretKey()));
-        return org.miaixz.bus.crypto.Builder.md5(signStr);
-    }
-
-    /**
-     * Reads metadata for a file in the default Upyun bucket.
-     *
-     * @param fileName The file name to read.
-     * @return A {@link Message} containing storage metadata.
-     */
-    @Override
-    public Message<Blob> stat(String fileName) {
-        return stat(this.context.getBucket(), fileName);
-    }
-
-    /**
-     * Reads metadata for a file using the provider's normal Upyun path-building rules.
-     *
-     * @param bucket   The bucket name.
-     * @param fileName The file name to read.
-     * @return A {@link Message} containing storage metadata.
-     */
-    @Override
-    public Message<Blob> stat(String bucket, String fileName) {
-        String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
-        return statKey(bucket, Builder.buildObjectKey(prefix, Normal.EMPTY, fileName));
-    }
-
-    /**
-     * Reads metadata for an exact Upyun object key.
-     *
-     * @param bucket    The bucket name.
-     * @param objectKey The exact object key.
-     * @return A {@link Message} containing storage metadata.
-     */
-    @Override
-    public Message<Blob> statKey(String bucket, String objectKey) {
-        try {
-            if (StringKit.isBlank(objectKey)) {
-                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
-                        .build();
-            }
-
-            String path = Symbol.SLASH + bucket + Symbol.SLASH + objectKey;
-            String date = Formatter.HTTP_DATETIME_FORMAT_GMT.format(ZonedDateTime.now());
-            String signature = generateSignature(Http.Method.HEAD.value(), path, date, 0);
-
-            try (Response response = head(
-                    this.context.getEndpoint() + path,
-                    header(Http.Header.AUTHORIZATION, "UPYUN " + context.getAccessKey() + Symbol.COLON + signature),
-                    header(Http.Header.DATE, date))) {
-                if (!response.successful()) {
-                    return Message.<Blob>builder().code(toError(response.code()).getKey())
-                            .desc(toError(response.code()).getValue()).build();
-                }
-
-                String name = nameOf(objectKey);
-                Map<String, Object> extend = new HashMap<>();
-                extend.put("date", header(response, Http.Header.DATE));
-                extend.put("lastModified", header(response, Http.Header.LAST_MODIFIED));
-
-                return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                        .data(
-                                Blob.builder().bucket(bucket).key(objectKey).name(name).path(objectKey)
-                                        .size(header(response, Http.Header.CONTENT_LENGTH, Symbol.ZERO))
-                                        .type(header(response, Http.Header.CONTENT_TYPE))
-                                        .hash(header(response, Http.Header.ETAG)).extend(extend).build())
-                        .build();
-            }
-        } catch (Exception e) {
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage stat failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    objectKey,
-                    ErrorCode._113010.getKey(),
-                    e.getMessage(),
-                    e);
-            return Message.<Blob>builder().code(ErrorCode._113010.getKey()).desc(ErrorCode._113010.getValue()).build();
-        }
-    }
-
-    /**
-     * Opens a stream for a file in the default Upyun bucket.
-     *
-     * @param fileName The file name to read.
-     * @return A {@link Message} containing a storage resource.
-     */
-    @Override
-    public Message<Blob> stream(String fileName) {
-        return stream(this.context.getBucket(), fileName);
-    }
-
-    /**
-     * Opens a stream for a file using the provider's normal Upyun path-building rules.
-     *
-     * @param bucket   The bucket name.
-     * @param fileName The file name to read.
-     * @return A {@link Message} containing a storage resource.
-     */
-    @Override
-    public Message<Blob> stream(String bucket, String fileName) {
-        String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
-        return streamKey(bucket, Builder.buildObjectKey(prefix, Normal.EMPTY, fileName));
-    }
-
-    /**
-     * Opens a stream for an exact Upyun object key.
-     *
-     * @param bucket    The bucket name.
-     * @param objectKey The exact object key.
-     * @return A {@link Message} containing a storage resource.
-     */
-    @Override
-    public Message<Blob> streamKey(String bucket, String objectKey) {
-        try {
-            if (StringKit.isBlank(objectKey)) {
-                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
-                        .build();
-            }
-
-            String path = Symbol.SLASH + bucket + Symbol.SLASH + objectKey;
-            String date = Formatter.HTTP_DATETIME_FORMAT_GMT.format(ZonedDateTime.now());
-            String signature = generateSignature(Http.Method.GET.value(), path, date, 0);
-
-            Response response = get(
-                    this.context.getEndpoint() + path,
-                    header(Http.Header.AUTHORIZATION, "UPYUN " + context.getAccessKey() + Symbol.COLON + signature),
-                    header(Http.Header.DATE, date));
-            if (!response.successful()) {
-                Errors error = toError(response.code());
-                response.close();
-                return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
-            }
-
-            String name = nameOf(objectKey);
-            Map<String, Object> extend = new HashMap<>();
-            extend.put("date", header(response, Http.Header.DATE));
-            extend.put("lastModified", header(response, Http.Header.LAST_MODIFIED));
-
-            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                    .data(
-                            Blob.builder().inputStream(stream(response)).bucket(bucket).key(objectKey).name(name)
-                                    .path(objectKey).size(header(response, Http.Header.CONTENT_LENGTH, Symbol.ZERO))
-                                    .type(header(response, Http.Header.CONTENT_TYPE))
-                                    .hash(header(response, Http.Header.ETAG)).extend(extend).build())
-                    .build();
-        } catch (Exception e) {
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage stream failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    objectKey,
-                    ErrorCode._113010.getKey(),
-                    e.getMessage(),
-                    e);
-            return Message.<Blob>builder().code(ErrorCode._113010.getKey()).desc(ErrorCode._113010.getValue()).build();
-        }
-    }
-
-    /**
      * Downloads a file from the default storage bucket and returns its content as a byte array.
      *
      * @param fileName The name of the file to download.
@@ -440,6 +260,84 @@ public class UpyunOssProvider extends AbstractProvider {
     }
 
     /**
+     * Removes a file from the default storage bucket.
+     *
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String fileName) {
+        return remove(this.context.getBucket(), Normal.EMPTY, fileName);
+    }
+
+    /**
+     * Removes a file from the specified storage bucket.
+     *
+     * @param bucket   The name of the storage bucket.
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String bucket, String fileName) {
+        return remove(bucket, Normal.EMPTY, fileName);
+    }
+
+    /**
+     * Removes a file from the specified storage bucket and path.
+     *
+     * @param bucket   The name of the storage bucket.
+     * @param path     The storage path where the file is located.
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String bucket, String path, String fileName) {
+        try {
+            String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
+            String objectKey = Builder.buildObjectKey(prefix, path, fileName);
+            String requestPath = Symbol.SLASH + bucket + Symbol.SLASH + objectKey;
+            String date = Formatter.HTTP_DATETIME_FORMAT_GMT.format(ZonedDateTime.now());
+            String signature = generateSignature(Http.Method.DELETE.value(), requestPath, date, 0);
+
+            try (Response response = delete(
+                    this.context.getEndpoint() + requestPath,
+                    header(Http.Header.AUTHORIZATION, "UPYUN " + context.getAccessKey() + Symbol.COLON + signature),
+                    header(Http.Header.DATE, date))) {
+                if (!response.successful()) {
+                    throw new IOException("Unexpected code " + response);
+                }
+                return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                        .build();
+            }
+        } catch (Exception e) {
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage remove failed; provider={}, bucket={}, path={}, object={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    path,
+                    fileName,
+                    e.getMessage(),
+                    e);
+            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
+                    .build();
+        }
+    }
+
+    /**
+     * Removes a file from the specified storage bucket based on its path.
+     *
+     * @param bucket The name of the storage bucket.
+     * @param path   The target path of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String bucket, Path path) {
+        return remove(bucket, path.toString(), Normal.EMPTY);
+    }
+
+    /**
      * Renames a file in the default storage bucket.
      *
      * @param oldName The current name of the file.
@@ -544,6 +442,166 @@ public class UpyunOssProvider extends AbstractProvider {
                     e);
             return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
                     .build();
+        }
+    }
+
+    /**
+     * Reads metadata for a file in the default Upyun bucket.
+     *
+     * @param fileName The file name to read.
+     * @return A {@link Message} containing storage metadata.
+     */
+    @Override
+    public Message<Blob> stat(String fileName) {
+        return stat(this.context.getBucket(), fileName);
+    }
+
+    /**
+     * Reads metadata for a file using the provider's normal Upyun path-building rules.
+     *
+     * @param bucket   The bucket name.
+     * @param fileName The file name to read.
+     * @return A {@link Message} containing storage metadata.
+     */
+    @Override
+    public Message<Blob> stat(String bucket, String fileName) {
+        String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
+        return statKey(bucket, Builder.buildObjectKey(prefix, Normal.EMPTY, fileName));
+    }
+
+    /**
+     * Reads metadata for an exact Upyun object key.
+     *
+     * @param bucket    The bucket name.
+     * @param objectKey The exact object key.
+     * @return A {@link Message} containing storage metadata.
+     */
+    @Override
+    public Message<Blob> statKey(String bucket, String objectKey) {
+        try {
+            if (StringKit.isBlank(objectKey)) {
+                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
+                        .build();
+            }
+
+            String path = Symbol.SLASH + bucket + Symbol.SLASH + objectKey;
+            String date = Formatter.HTTP_DATETIME_FORMAT_GMT.format(ZonedDateTime.now());
+            String signature = generateSignature(Http.Method.HEAD.value(), path, date, 0);
+
+            try (Response response = head(
+                    this.context.getEndpoint() + path,
+                    header(Http.Header.AUTHORIZATION, "UPYUN " + context.getAccessKey() + Symbol.COLON + signature),
+                    header(Http.Header.DATE, date))) {
+                if (!response.successful()) {
+                    return Message.<Blob>builder().code(toError(response.code()).getKey())
+                            .desc(toError(response.code()).getValue()).build();
+                }
+
+                String name = nameOf(objectKey);
+                Map<String, Object> extend = new HashMap<>();
+                extend.put("date", header(response, Http.Header.DATE));
+                extend.put("lastModified", header(response, Http.Header.LAST_MODIFIED));
+
+                return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                        .data(
+                                Blob.builder().bucket(bucket).key(objectKey).name(name).path(objectKey)
+                                        .size(header(response, Http.Header.CONTENT_LENGTH, Symbol.ZERO))
+                                        .type(header(response, Http.Header.CONTENT_TYPE))
+                                        .hash(header(response, Http.Header.ETAG)).extend(extend).build())
+                        .build();
+            }
+        } catch (Exception e) {
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage stat failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    objectKey,
+                    ErrorCode._113010.getKey(),
+                    e.getMessage(),
+                    e);
+            return Message.<Blob>builder().code(ErrorCode._113010.getKey()).desc(ErrorCode._113010.getValue()).build();
+        }
+    }
+
+    /**
+     * Opens a stream for a file in the default Upyun bucket.
+     *
+     * @param fileName The file name to read.
+     * @return A {@link Message} containing a storage resource.
+     */
+    @Override
+    public Message<Blob> stream(String fileName) {
+        return stream(this.context.getBucket(), fileName);
+    }
+
+    /**
+     * Opens a stream for a file using the provider's normal Upyun path-building rules.
+     *
+     * @param bucket   The bucket name.
+     * @param fileName The file name to read.
+     * @return A {@link Message} containing a storage resource.
+     */
+    @Override
+    public Message<Blob> stream(String bucket, String fileName) {
+        String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
+        return streamKey(bucket, Builder.buildObjectKey(prefix, Normal.EMPTY, fileName));
+    }
+
+    /**
+     * Opens a stream for an exact Upyun object key.
+     *
+     * @param bucket    The bucket name.
+     * @param objectKey The exact object key.
+     * @return A {@link Message} containing a storage resource.
+     */
+    @Override
+    public Message<Blob> streamKey(String bucket, String objectKey) {
+        try {
+            if (StringKit.isBlank(objectKey)) {
+                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
+                        .build();
+            }
+
+            String path = Symbol.SLASH + bucket + Symbol.SLASH + objectKey;
+            String date = Formatter.HTTP_DATETIME_FORMAT_GMT.format(ZonedDateTime.now());
+            String signature = generateSignature(Http.Method.GET.value(), path, date, 0);
+
+            Response response = get(
+                    this.context.getEndpoint() + path,
+                    header(Http.Header.AUTHORIZATION, "UPYUN " + context.getAccessKey() + Symbol.COLON + signature),
+                    header(Http.Header.DATE, date));
+            if (!response.successful()) {
+                Errors error = toError(response.code());
+                response.close();
+                return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
+            }
+
+            String name = nameOf(objectKey);
+            Map<String, Object> extend = new HashMap<>();
+            extend.put("date", header(response, Http.Header.DATE));
+            extend.put("lastModified", header(response, Http.Header.LAST_MODIFIED));
+
+            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                    .data(
+                            Blob.builder().inputStream(stream(response)).bucket(bucket).key(objectKey).name(name)
+                                    .path(objectKey).size(header(response, Http.Header.CONTENT_LENGTH, Symbol.ZERO))
+                                    .type(header(response, Http.Header.CONTENT_TYPE))
+                                    .hash(header(response, Http.Header.ETAG)).extend(extend).build())
+                    .build();
+        } catch (Exception e) {
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage stream failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    objectKey,
+                    ErrorCode._113010.getKey(),
+                    e.getMessage(),
+                    e);
+            return Message.<Blob>builder().code(ErrorCode._113010.getKey()).desc(ErrorCode._113010.getValue()).build();
         }
     }
 
@@ -677,81 +735,34 @@ public class UpyunOssProvider extends AbstractProvider {
     }
 
     /**
-     * Removes a file from the default storage bucket.
+     * Generates the Upyun REST API signature for authentication.
      *
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
+     * @param method        The HTTP method (e.g., GET, PUT, DELETE).
+     * @param path          The request path (e.g., {@code /<bucket>/<path>}).
+     * @param date          The GMT formatted date string.
+     * @param contentLength The length of the request body. Use 0 for GET and DELETE requests.
+     * @return The generated signature string.
      */
-    @Override
-    public Message<Void> remove(String fileName) {
-        return remove(this.context.getBucket(), Normal.EMPTY, fileName);
+    private String generateSignature(String method, String path, String date, long contentLength) {
+        String signStr = String.format(
+                "%s&%s&%s&%d&%s",
+                method,
+                path,
+                date,
+                contentLength,
+                org.miaixz.bus.crypto.Builder.md5(this.context.getSecretKey()));
+        return org.miaixz.bus.crypto.Builder.md5(signStr);
     }
 
     /**
-     * Removes a file from the specified storage bucket.
+     * Extracts the object name from an object key.
      *
-     * @param bucket   The name of the storage bucket.
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
+     * @param objectKey The object key.
+     * @return The object name.
      */
-    @Override
-    public Message<Void> remove(String bucket, String fileName) {
-        return remove(bucket, Normal.EMPTY, fileName);
-    }
-
-    /**
-     * Removes a file from the specified storage bucket and path.
-     *
-     * @param bucket   The name of the storage bucket.
-     * @param path     The storage path where the file is located.
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String bucket, String path, String fileName) {
-        try {
-            String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
-            String objectKey = Builder.buildObjectKey(prefix, path, fileName);
-            String requestPath = Symbol.SLASH + bucket + Symbol.SLASH + objectKey;
-            String date = Formatter.HTTP_DATETIME_FORMAT_GMT.format(ZonedDateTime.now());
-            String signature = generateSignature(Http.Method.DELETE.value(), requestPath, date, 0);
-
-            try (Response response = delete(
-                    this.context.getEndpoint() + requestPath,
-                    header(Http.Header.AUTHORIZATION, "UPYUN " + context.getAccessKey() + Symbol.COLON + signature),
-                    header(Http.Header.DATE, date))) {
-                if (!response.successful()) {
-                    throw new IOException("Unexpected code " + response);
-                }
-                return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                        .build();
-            }
-        } catch (Exception e) {
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage remove failed; provider={}, bucket={}, path={}, object={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    path,
-                    fileName,
-                    e.getMessage(),
-                    e);
-            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
-                    .build();
-        }
-    }
-
-    /**
-     * Removes a file from the specified storage bucket based on its path.
-     *
-     * @param bucket The name of the storage bucket.
-     * @param path   The target path of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String bucket, Path path) {
-        return remove(bucket, path.toString(), Normal.EMPTY);
+    private String nameOf(String objectKey) {
+        int index = objectKey.lastIndexOf(Symbol.SLASH);
+        return index < 0 ? objectKey : objectKey.substring(index + 1);
     }
 
     /**
@@ -768,17 +779,6 @@ public class UpyunOssProvider extends AbstractProvider {
             return ErrorCode._113008;
         }
         return ErrorCode._113010;
-    }
-
-    /**
-     * Extracts the object name from an object key.
-     *
-     * @param objectKey The object key.
-     * @return The object name.
-     */
-    private String nameOf(String objectKey) {
-        int index = objectKey.lastIndexOf(Symbol.SLASH);
-        return index < 0 ? objectKey : objectKey.substring(index + 1);
     }
 
 }

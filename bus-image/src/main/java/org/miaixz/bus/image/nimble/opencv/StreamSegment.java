@@ -71,6 +71,33 @@ public abstract class StreamSegment {
     }
 
     /**
+     * Gets the image descriptor.
+     *
+     * @return the image descriptor.
+     */
+    public ImageDescriptor getImageDescriptor() {
+        return imageDescriptor;
+    }
+
+    /**
+     * Gets the seg length.
+     *
+     * @return the seg length.
+     */
+    public long[] getSegLength() {
+        return segLength;
+    }
+
+    /**
+     * Gets the seg position.
+     *
+     * @return the seg position.
+     */
+    public long[] getSegPosition() {
+        return segPosition;
+    }
+
+    /**
      * Gets the stream segment.
      *
      * @param iis   the iis.
@@ -133,33 +160,6 @@ public abstract class StreamSegment {
     }
 
     /**
-     * Reads the encoded frame from the segmented stream into memory.
-     *
-     * @param iis       the segmented input stream
-     * @param segLength the segment lengths
-     * @return the frame buffer
-     * @throws IOException if the operation cannot be completed
-     */
-    private static ByteBuffer readFrame(SegmentedInputImageStream iis, long[] segLength) throws IOException {
-        long total = 0;
-        for (long len : segLength) {
-            total += len & 0xFFFFFFFFL;
-        }
-        if (total <= 0 || total > Integer.MAX_VALUE) {
-            return null;
-        }
-        byte[] data = new byte[(int) total];
-        long pos = iis.getStreamPosition();
-        try {
-            iis.seek(0);
-            iis.readFully(data);
-        } finally {
-            iis.seek(pos);
-        }
-        return ByteBuffer.wrap(data);
-    }
-
-    /**
      * Gets the segments.
      *
      * @param iis the iis.
@@ -203,30 +203,30 @@ public abstract class StreamSegment {
     }
 
     /**
-     * Gets the image descriptor.
+     * Reads the encoded frame from the segmented stream into memory.
      *
-     * @return the image descriptor.
+     * @param iis       the segmented input stream
+     * @param segLength the segment lengths
+     * @return the frame buffer
+     * @throws IOException if the operation cannot be completed
      */
-    public ImageDescriptor getImageDescriptor() {
-        return imageDescriptor;
-    }
-
-    /**
-     * Gets the seg position.
-     *
-     * @return the seg position.
-     */
-    public long[] getSegPosition() {
-        return segPosition;
-    }
-
-    /**
-     * Gets the seg length.
-     *
-     * @return the seg length.
-     */
-    public long[] getSegLength() {
-        return segLength;
+    private static ByteBuffer readFrame(SegmentedInputImageStream iis, long[] segLength) throws IOException {
+        long total = 0;
+        for (long len : segLength) {
+            total += len & 0xFFFFFFFFL;
+        }
+        if (total <= 0 || total > Integer.MAX_VALUE) {
+            return null;
+        }
+        byte[] data = new byte[(int) total];
+        long pos = iis.getStreamPosition();
+        try {
+            iis.seek(0);
+            iis.readFully(data);
+        } finally {
+            iis.seek(pos);
+        }
+        return ByteBuffer.wrap(data);
     }
 
 }

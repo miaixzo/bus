@@ -40,19 +40,6 @@ public class DeviceCache extends ConfigurationCache<DicomConfiguration, Device> 
     }
 
     /**
-     * Executes the find operation.
-     *
-     * @param conf the conf.
-     * @param key  the key.
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    @Override
-    protected Device find(DicomConfiguration conf, String key) throws InternalException {
-        return conf.findDevice(key);
-    }
-
-    /**
      * Finds the device.
      *
      * @param deviceName the device name.
@@ -67,6 +54,19 @@ public class DeviceCache extends ConfigurationCache<DicomConfiguration, Device> 
         if (!device.isInstalled())
             throw new NotFoundException("Device: " + deviceName + " not installed");
         return device;
+    }
+
+    /**
+     * Executes the find operation.
+     *
+     * @param conf the conf.
+     * @param key  the key.
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    @Override
+    protected Device find(DicomConfiguration conf, String key) throws InternalException {
+        return conf.findDevice(key);
     }
 
 }

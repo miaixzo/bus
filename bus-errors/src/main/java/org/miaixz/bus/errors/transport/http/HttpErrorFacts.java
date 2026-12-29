@@ -87,17 +87,6 @@ public record HttpErrorFacts(HttpStatusCode status, HttpHeaders headers) {
                     Stream.of(Pattern.quote(Http.Cache.MAX_AGE + Symbol.EQUAL) + "[0-9]{1," + Normal._10 + "}")));
 
     /**
-     * Compiles a list containing at least one item from a fixed set of alternatives.
-     *
-     * @param alternatives regular expressions matching an individual list item
-     * @return the pattern for a comma-separated header list
-     */
-    private static Pattern commaSeparated(Stream<String> alternatives) {
-        String item = alternatives.collect(Collectors.joining(Symbol.OR, "(?:", Symbol.PARENTHESE_RIGHT));
-        return Pattern.compile(item + "(?:" + Symbol.COMMA + Symbol.SPACE + Symbol.STAR + item + ")*");
-    }
-
-    /**
      * Copies legal repeated header values without retaining writable aliases.
      *
      * @param status  verified HTTP status
@@ -111,38 +100,6 @@ public record HttpErrorFacts(HttpStatusCode status, HttpHeaders headers) {
             }
         }));
         headers = HttpHeaders.readOnlyHttpHeaders(detached);
-    }
-
-    /**
-     * Extracts only protocol facts established by a handler or a request decoder. Arbitrary I/O failures, application
-     * codes and IllegalArgumentException do not establish a client error.
-     *
-     * @param failure request failure to inspect
-     * @return verified HTTP status, or zero for the error engine to classify
-     */
-    public static int statusOf(Throwable failure) {
-        if (failure instanceof RouteFailure route) {
-            return route.status().value();
-        }
-        if (failure instanceof ErrorResponse error && error.getStatusCode().isError()) {
-            return error.getStatusCode().value();
-        }
-        return failure instanceof HttpMessageNotReadableException || failure instanceof BindException
-                || failure instanceof MethodArgumentTypeMismatchException ? Http.Status.BAD_REQUEST : 0;
-    }
-
-    /**
-     * Extracts headers supplied by the protocol adapter for subsequent public-header filtering.
-     *
-     * @param failure request failure to inspect
-     * @return the protocol headers, or an empty collection for an unclassified failure
-     */
-    public static HttpHeaders headersOf(Throwable failure) {
-        if (failure instanceof RouteFailure route) {
-            return route.headers();
-        }
-        return failure instanceof ErrorResponse error && error.getStatusCode().isError() ? error.getHeaders()
-                : HttpHeaders.EMPTY;
     }
 
     /**
@@ -170,6 +127,59 @@ public record HttpErrorFacts(HttpStatusCode status, HttpHeaders headers) {
             resolved.setCacheControl(cacheControl);
         }
         return new HttpErrorFacts(status, resolved);
+    }
+
+    /**
+     * Extracts headers supplied by the protocol adapter for subsequent public-header filtering.
+     *
+     * @param failure request failure to inspect
+     * @return the protocol headers, or an empty collection for an unclassified failure
+     */
+    public static HttpHeaders headersOf(Throwable failure) {
+        if (failure instanceof RouteFailure route) {
+            return route.headers();
+        }
+        return failure instanceof ErrorResponse error && error.getStatusCode().isError() ? error.getHeaders()
+                : HttpHeaders.EMPTY;
+    }
+
+    /**
+     * Extracts only protocol facts established by a handler or a request decoder. Arbitrary I/O failures, application
+     * codes and IllegalArgumentException do not establish a client error.
+     *
+     * @param failure request failure to inspect
+     * @return verified HTTP status, or zero for the error engine to classify
+     */
+    public static int statusOf(Throwable failure) {
+        if (failure instanceof RouteFailure route) {
+            return route.status().value();
+        }
+        if (failure instanceof ErrorResponse error && error.getStatusCode().isError()) {
+            return error.getStatusCode().value();
+        }
+        return failure instanceof HttpMessageNotReadableException || failure instanceof BindException
+                || failure instanceof MethodArgumentTypeMismatchException ? Http.Status.BAD_REQUEST : 0;
+    }
+
+    /**
+     * Compiles a list containing at least one item from a fixed set of alternatives.
+     *
+     * @param alternatives regular expressions matching an individual list item
+     * @return the pattern for a comma-separated header list
+     */
+    private static Pattern commaSeparated(Stream<String> alternatives) {
+        String item = alternatives.collect(Collectors.joining(Symbol.OR, "(?:", Symbol.PARENTHESE_RIGHT));
+        return Pattern.compile(item + "(?:" + Symbol.COMMA + Symbol.SPACE + Symbol.STAR + item + ")*");
+    }
+
+    /**
+     * Checks whether a header name or value occupies one HTTP header line.
+     *
+     * @param value candidate header text
+     * @return whether the value is nonnull and contains no line breaks
+     */
+    private static boolean lineSafe(String value) {
+        return value != null && value.indexOf(Symbol.C_CR) < 0 && value.indexOf(Symbol.C_LF) < 0;
     }
 
     /**
@@ -226,16 +236,6 @@ public record HttpErrorFacts(HttpStatusCode status, HttpHeaders headers) {
         } catch (IllegalArgumentException invalid) {
             return false;
         }
-    }
-
-    /**
-     * Checks whether a header name or value occupies one HTTP header line.
-     *
-     * @param value candidate header text
-     * @return whether the value is nonnull and contains no line breaks
-     */
-    private static boolean lineSafe(String value) {
-        return value != null && value.indexOf(Symbol.C_CR) < 0 && value.indexOf(Symbol.C_LF) < 0;
     }
 
 }

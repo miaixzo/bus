@@ -151,24 +151,6 @@ public class MppsSCP {
     }
 
     /**
-     * Sets the IOD for validating MPPS N-CREATE request attributes.
-     *
-     * @param mppsNCreateIOD The IOD for N-CREATE.
-     */
-    private void setMppsNCreateIOD(IOD mppsNCreateIOD) {
-        this.mppsNCreateIOD = mppsNCreateIOD;
-    }
-
-    /**
-     * Sets the IOD for validating MPPS N-SET request attributes.
-     *
-     * @param mppsNSetIOD The IOD for N-SET.
-     */
-    private void setMppsNSetIOD(IOD mppsNSetIOD) {
-        this.mppsNSetIOD = mppsNSetIOD;
-    }
-
-    /**
      * Handles an N-CREATE request. It validates the attributes against the configured IOD and stores the new MPPS
      * object to a file if a storage directory is set.
      *
@@ -246,6 +228,24 @@ public class MppsSCP {
             throw new ImageServiceException(Status.ProcessingFailure, e);
         }
         return null;
+    }
+
+    /**
+     * Sets the IOD for validating MPPS N-CREATE request attributes.
+     *
+     * @param mppsNCreateIOD The IOD for N-CREATE.
+     */
+    private void setMppsNCreateIOD(IOD mppsNCreateIOD) {
+        this.mppsNCreateIOD = mppsNCreateIOD;
+    }
+
+    /**
+     * Sets the IOD for validating MPPS N-SET request attributes.
+     *
+     * @param mppsNSetIOD The IOD for N-SET.
+     */
+    private void setMppsNSetIOD(IOD mppsNSetIOD) {
+        this.mppsNSetIOD = mppsNSetIOD;
     }
 
 }

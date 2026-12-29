@@ -42,6 +42,20 @@ public interface BytesWithImageDescriptor extends ImageReaderDescriptor {
     ByteBuffer getBytes(int frame) throws IOException;
 
     /**
+     * Gets the palette color lookup table.
+     *
+     * @return the palette color lookup table.
+     */
+    Attributes getPaletteColorLookupTable();
+
+    /**
+     * Gets the pixel data vr.
+     *
+     * @return the pixel data vr.
+     */
+    VR getPixelDataVR();
+
+    /**
      * Gets the transfer syntax.
      *
      * @return the transfer syntax.
@@ -65,19 +79,5 @@ public interface BytesWithImageDescriptor extends ImageReaderDescriptor {
     default boolean isFloatPixelData() {
         return false;
     }
-
-    /**
-     * Gets the pixel data vr.
-     *
-     * @return the pixel data vr.
-     */
-    VR getPixelDataVR();
-
-    /**
-     * Gets the palette color lookup table.
-     *
-     * @return the palette color lookup table.
-     */
-    Attributes getPaletteColorLookupTable();
 
 }

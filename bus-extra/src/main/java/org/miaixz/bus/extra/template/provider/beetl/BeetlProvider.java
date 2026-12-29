@@ -74,6 +74,131 @@ public class BeetlProvider implements TemplateProvider {
     }
 
     /**
+     * Provides a hook to access the raw Beetl {@link GroupTemplate} engine. This can be used for custom configurations
+     * or accessing specific Beetl functionalities, such as plugins.
+     *
+     * @return The raw {@link GroupTemplate} instance.
+     */
+    @Override
+    public GroupTemplate getRaw() {
+        return this.engine;
+    }
+
+    /**
+     * Gets a template by name. This method is designed to be overridden by subclasses for custom template retrieval.
+     * <p>
+     * Subclasses may override to add caching, custom loading, or error handling.
+     *
+     * @param resource The name of the template resource.
+     * @return The template object.
+     */
+    @Override
+    public Template getTemplate(final String resource) {
+        if (null == this.engine) {
+            Logger.debug(true, "Extra", "Beetl provider lazy initialization requested");
+            init(TemplateConfig.DEFAULT);
+        }
+        Logger.debug(
+                true,
+                "Extra",
+                "Beetl template loading started: resourcePresent={}, resourceLength={}",
+                resource != null,
+                resource == null ? 0 : resource.length());
+        final Template template = BeetlTemplate.wrap(engine.getTemplate(resource));
+        Logger.debug(
+                false,
+                "Extra",
+                "Beetl template loaded: resourcePresent={}, resourceLength={}, templatePresent={}",
+                resource != null,
+                resource == null ? 0 : resource.length(),
+                template != null);
+        return template;
+    }
+
+    /**
+     * Initializes the template provider with the given configuration. This method is designed to be overridden by
+     * subclasses for custom initialization.
+     * <p>
+     * from the TemplateConfig and initializes the provider. Subclasses may override to add custom configuration
+     * settings or validation.
+     *
+     * @param config The template configuration, or null to use defaults.
+     * @return This provider instance for method chaining.
+     */
+    @Override
+    public TemplateProvider init(final TemplateConfig config) {
+        Logger.info(
+                true,
+                "Extra",
+                "Beetl provider initialization started: configPresent={}, resourceMode={}, charset={}, pathPresent={}",
+                config != null,
+                config == null ? null : config.getResourceMode(),
+                config == null ? null : config.getCharsetString(),
+                config != null && config.getPath() != null);
+        init(of(config));
+        Logger.info(false, "Extra", "Beetl provider initialized: rawPresent={}", this.engine != null);
+        return this;
+    }
+
+    /**
+     * Returns the stable Beetl engine name used to identify this template provider.
+     *
+     * @return {@code beetl}
+     */
+    @Override
+    public String type() {
+        return "beetl";
+    }
+
+    /**
+     * Creates a custom {@link GroupTemplate} with the given {@link ResourceLoader} and default configuration. Custom
+     * Beetl configuration can be provided via a `beetl.properties` file in the ClassPath.
+     *
+     * @param loader The {@link ResourceLoader} to use for loading template resources.
+     * @return A new {@link GroupTemplate} instance.
+     * @throws InternalException if an {@link IOException} occurs during configuration.
+     */
+    private static GroupTemplate createGroupTemplate(final ResourceLoader<?> loader) {
+        try {
+            Logger.debug(
+                    true,
+                    "Extra",
+                    "Beetl group template default configuration loading started: loader={}",
+                    loader == null ? "null" : loader.getClass().getSimpleName());
+            return createGroupTemplate(loader, Configuration.defaultConfiguration());
+        } catch (final IOException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "Beetl group template default configuration loading failed: loader={}, exception={}",
+                    loader == null ? "null" : loader.getClass().getSimpleName(),
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Creates a custom {@link GroupTemplate} with the given {@link ResourceLoader} and {@link Configuration}.
+     *
+     * @param loader The {@link ResourceLoader} to use for loading template resources.
+     * @param conf   The {@link Configuration} for the Beetl engine.
+     * @return A new {@link GroupTemplate} instance.
+     */
+    private static GroupTemplate createGroupTemplate(final ResourceLoader<?> loader, final Configuration conf) {
+        return new GroupTemplate(loader, conf);
+    }
+
+    /**
+     * Initializes the Beetl engine with a pre-configured {@link GroupTemplate}.
+     *
+     * @param engine The {@link GroupTemplate} instance to use.
+     */
+    private void init(final GroupTemplate engine) {
+        this.engine = engine;
+    }
+
+    /**
      * Creates a new {@link GroupTemplate} instance based on the provided {@link TemplateConfig}. This method determines
      * the appropriate {@link ResourceLoader} based on the resource mode in the config.
      *
@@ -131,131 +256,6 @@ public class BeetlProvider implements TemplateProvider {
                 config.getPath() != null,
                 groupTemplate != null);
         return groupTemplate;
-    }
-
-    /**
-     * Creates a custom {@link GroupTemplate} with the given {@link ResourceLoader} and default configuration. Custom
-     * Beetl configuration can be provided via a `beetl.properties` file in the ClassPath.
-     *
-     * @param loader The {@link ResourceLoader} to use for loading template resources.
-     * @return A new {@link GroupTemplate} instance.
-     * @throws InternalException if an {@link IOException} occurs during configuration.
-     */
-    private static GroupTemplate createGroupTemplate(final ResourceLoader<?> loader) {
-        try {
-            Logger.debug(
-                    true,
-                    "Extra",
-                    "Beetl group template default configuration loading started: loader={}",
-                    loader == null ? "null" : loader.getClass().getSimpleName());
-            return createGroupTemplate(loader, Configuration.defaultConfiguration());
-        } catch (final IOException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "Beetl group template default configuration loading failed: loader={}, exception={}",
-                    loader == null ? "null" : loader.getClass().getSimpleName(),
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Creates a custom {@link GroupTemplate} with the given {@link ResourceLoader} and {@link Configuration}.
-     *
-     * @param loader The {@link ResourceLoader} to use for loading template resources.
-     * @param conf   The {@link Configuration} for the Beetl engine.
-     * @return A new {@link GroupTemplate} instance.
-     */
-    private static GroupTemplate createGroupTemplate(final ResourceLoader<?> loader, final Configuration conf) {
-        return new GroupTemplate(loader, conf);
-    }
-
-    /**
-     * Returns the stable Beetl engine name used to identify this template provider.
-     *
-     * @return {@code beetl}
-     */
-    @Override
-    public String type() {
-        return "beetl";
-    }
-
-    /**
-     * Initializes the template provider with the given configuration. This method is designed to be overridden by
-     * subclasses for custom initialization.
-     * <p>
-     * from the TemplateConfig and initializes the provider. Subclasses may override to add custom configuration
-     * settings or validation.
-     *
-     * @param config The template configuration, or null to use defaults.
-     * @return This provider instance for method chaining.
-     */
-    @Override
-    public TemplateProvider init(final TemplateConfig config) {
-        Logger.info(
-                true,
-                "Extra",
-                "Beetl provider initialization started: configPresent={}, resourceMode={}, charset={}, pathPresent={}",
-                config != null,
-                config == null ? null : config.getResourceMode(),
-                config == null ? null : config.getCharsetString(),
-                config != null && config.getPath() != null);
-        init(of(config));
-        Logger.info(false, "Extra", "Beetl provider initialized: rawPresent={}", this.engine != null);
-        return this;
-    }
-
-    /**
-     * Initializes the Beetl engine with a pre-configured {@link GroupTemplate}.
-     *
-     * @param engine The {@link GroupTemplate} instance to use.
-     */
-    private void init(final GroupTemplate engine) {
-        this.engine = engine;
-    }
-
-    /**
-     * Gets a template by name. This method is designed to be overridden by subclasses for custom template retrieval.
-     * <p>
-     * Subclasses may override to add caching, custom loading, or error handling.
-     *
-     * @param resource The name of the template resource.
-     * @return The template object.
-     */
-    @Override
-    public Template getTemplate(final String resource) {
-        if (null == this.engine) {
-            Logger.debug(true, "Extra", "Beetl provider lazy initialization requested");
-            init(TemplateConfig.DEFAULT);
-        }
-        Logger.debug(
-                true,
-                "Extra",
-                "Beetl template loading started: resourcePresent={}, resourceLength={}",
-                resource != null,
-                resource == null ? 0 : resource.length());
-        final Template template = BeetlTemplate.wrap(engine.getTemplate(resource));
-        Logger.debug(
-                false,
-                "Extra",
-                "Beetl template loaded: resourcePresent={}, resourceLength={}, templatePresent={}",
-                resource != null,
-                resource == null ? 0 : resource.length(),
-                template != null);
-        return template;
-    }
-
-    /**
-     * Provides a hook to access the raw Beetl {@link GroupTemplate} engine. This can be used for custom configurations
-     * or accessing specific Beetl functionalities, such as plugins.
-     *
-     * @return The raw {@link GroupTemplate} instance.
-     */
-    @Override
-    public GroupTemplate getRaw() {
-        return this.engine;
     }
 
 }

@@ -77,6 +77,17 @@ public class ContainerExpirationPolicy implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the cadence.
      *
      * @return the result
@@ -87,6 +98,66 @@ public class ContainerExpirationPolicy implements Serializable {
     }
 
     /**
+     * Returns the enabled.
+     *
+     * @return the result
+     */
+
+    public Boolean getEnabled() {
+        return enabled;
+    }
+
+    /**
+     * Returns the keep n.
+     *
+     * @return the result
+     */
+
+    public Integer getKeepN() {
+        return keepN;
+    }
+
+    /**
+     * Returns the name regex.
+     *
+     * @return the result
+     */
+
+    public String getNameRegex() {
+        return nameRegex;
+    }
+
+    /**
+     * Returns the name regex keep.
+     *
+     * @return the result
+     */
+
+    public String getNameRegexKeep() {
+        return nameRegexKeep;
+    }
+
+    /**
+     * Returns the next run at.
+     *
+     * @return the result
+     */
+
+    public String getNextRunAt() {
+        return nextRunAt;
+    }
+
+    /**
+     * Returns the older than.
+     *
+     * @return the result
+     */
+
+    public String getOlderThan() {
+        return olderThan;
+    }
+
+    /**
      * Sets the cadence.
      *
      * @param cadence the cadence value
@@ -94,6 +165,66 @@ public class ContainerExpirationPolicy implements Serializable {
 
     public void setCadence(String cadence) {
         this.cadence = cadence;
+    }
+
+    /**
+     * Sets the enabled.
+     *
+     * @param enabled the enabled value
+     */
+
+    public void setEnabled(Boolean enabled) {
+        this.enabled = enabled;
+    }
+
+    /**
+     * Sets the keep n.
+     *
+     * @param keepN the keep n value
+     */
+
+    public void setKeepN(Integer keepN) {
+        this.keepN = keepN;
+    }
+
+    /**
+     * Sets the name regex.
+     *
+     * @param nameRegex the name regex value
+     */
+
+    public void setNameRegex(String nameRegex) {
+        this.nameRegex = nameRegex;
+    }
+
+    /**
+     * Sets the name regex keep.
+     *
+     * @param nameRegexKeep the name regex keep value
+     */
+
+    public void setNameRegexKeep(String nameRegexKeep) {
+        this.nameRegexKeep = nameRegexKeep;
+    }
+
+    /**
+     * Sets the next run at.
+     *
+     * @param nextRunAt the next run at value
+     */
+
+    public void setNextRunAt(String nextRunAt) {
+        this.nextRunAt = nextRunAt;
+    }
+
+    /**
+     * Sets the older than.
+     *
+     * @param olderThan the older than value
+     */
+
+    public void setOlderThan(String olderThan) {
+        this.olderThan = olderThan;
     }
 
     /**
@@ -109,26 +240,6 @@ public class ContainerExpirationPolicy implements Serializable {
     }
 
     /**
-     * Returns the enabled.
-     *
-     * @return the result
-     */
-
-    public Boolean getEnabled() {
-        return enabled;
-    }
-
-    /**
-     * Sets the enabled.
-     *
-     * @param enabled the enabled value
-     */
-
-    public void setEnabled(Boolean enabled) {
-        this.enabled = enabled;
-    }
-
-    /**
      * Sets the enabled and returns this instance.
      *
      * @param enabled the enabled value
@@ -138,26 +249,6 @@ public class ContainerExpirationPolicy implements Serializable {
     public ContainerExpirationPolicy withEnabled(Boolean enabled) {
         this.enabled = enabled;
         return this;
-    }
-
-    /**
-     * Returns the keep n.
-     *
-     * @return the result
-     */
-
-    public Integer getKeepN() {
-        return keepN;
-    }
-
-    /**
-     * Sets the keep n.
-     *
-     * @param keepN the keep n value
-     */
-
-    public void setKeepN(Integer keepN) {
-        this.keepN = keepN;
     }
 
     /**
@@ -173,58 +264,6 @@ public class ContainerExpirationPolicy implements Serializable {
     }
 
     /**
-     * Returns the older than.
-     *
-     * @return the result
-     */
-
-    public String getOlderThan() {
-        return olderThan;
-    }
-
-    /**
-     * Sets the older than.
-     *
-     * @param olderThan the older than value
-     */
-
-    public void setOlderThan(String olderThan) {
-        this.olderThan = olderThan;
-    }
-
-    /**
-     * Sets the older than and returns this instance.
-     *
-     * @param olderThan the older than value
-     * @return the result
-     */
-
-    public ContainerExpirationPolicy withOlderThan(String olderThan) {
-        this.olderThan = olderThan;
-        return this;
-    }
-
-    /**
-     * Returns the name regex.
-     *
-     * @return the result
-     */
-
-    public String getNameRegex() {
-        return nameRegex;
-    }
-
-    /**
-     * Sets the name regex.
-     *
-     * @param nameRegex the name regex value
-     */
-
-    public void setNameRegex(String nameRegex) {
-        this.nameRegex = nameRegex;
-    }
-
-    /**
      * Sets the name regex and returns this instance.
      *
      * @param nameRegex the name regex value
@@ -234,26 +273,6 @@ public class ContainerExpirationPolicy implements Serializable {
     public ContainerExpirationPolicy withNameRegex(String nameRegex) {
         this.nameRegex = nameRegex;
         return this;
-    }
-
-    /**
-     * Returns the name regex keep.
-     *
-     * @return the result
-     */
-
-    public String getNameRegexKeep() {
-        return nameRegexKeep;
-    }
-
-    /**
-     * Sets the name regex keep.
-     *
-     * @param nameRegexKeep the name regex keep value
-     */
-
-    public void setNameRegexKeep(String nameRegexKeep) {
-        this.nameRegexKeep = nameRegexKeep;
     }
 
     /**
@@ -269,34 +288,15 @@ public class ContainerExpirationPolicy implements Serializable {
     }
 
     /**
-     * Returns the next run at.
+     * Sets the older than and returns this instance.
      *
+     * @param olderThan the older than value
      * @return the result
      */
 
-    public String getNextRunAt() {
-        return nextRunAt;
-    }
-
-    /**
-     * Sets the next run at.
-     *
-     * @param nextRunAt the next run at value
-     */
-
-    public void setNextRunAt(String nextRunAt) {
-        this.nextRunAt = nextRunAt;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public ContainerExpirationPolicy withOlderThan(String olderThan) {
+        this.olderThan = olderThan;
+        return this;
     }
 
 }

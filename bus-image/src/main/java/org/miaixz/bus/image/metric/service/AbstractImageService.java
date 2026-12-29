@@ -86,6 +86,23 @@ public abstract class AbstractImageService implements ImageService {
     }
 
     /**
+     * Executes the on dimse rq operation.
+     *
+     * @param as    the as.
+     * @param pc    the pc.
+     * @param dimse the dimse.
+     * @param cmd   the cmd.
+     * @param data  the data.
+     * @throws IOException if the operation cannot be completed.
+     */
+    protected abstract void onDimseRQ(
+            Association as,
+            PresentationContext pc,
+            Dimse dimse,
+            Attributes cmd,
+            Attributes data) throws IOException;
+
+    /**
      * Reads the dataset.
      *
      * @param pc   the pc.
@@ -106,22 +123,5 @@ public abstract class AbstractImageService implements ImageService {
                 dataset == null ? 0 : dataset.size());
         return dataset;
     }
-
-    /**
-     * Executes the on dimse rq operation.
-     *
-     * @param as    the as.
-     * @param pc    the pc.
-     * @param dimse the dimse.
-     * @param cmd   the cmd.
-     * @param data  the data.
-     * @throws IOException if the operation cannot be completed.
-     */
-    protected abstract void onDimseRQ(
-            Association as,
-            PresentationContext pc,
-            Dimse dimse,
-            Attributes cmd,
-            Attributes data) throws IOException;
 
 }

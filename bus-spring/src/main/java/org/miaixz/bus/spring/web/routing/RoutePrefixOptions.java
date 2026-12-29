@@ -76,21 +76,21 @@ public class RoutePrefixOptions {
     }
 
     /**
-     * Returns the normalized route prefix.
-     *
-     * @return route prefix
-     */
-    public String getPrefix() {
-        return prefix;
-    }
-
-    /**
      * Returns the ordered unique base packages.
      *
      * @return base packages
      */
     public List<String> getBasePackages() {
         return basePackages;
+    }
+
+    /**
+     * Returns the normalized route prefix.
+     *
+     * @return route prefix
+     */
+    public String getPrefix() {
+        return prefix;
     }
 
     /**

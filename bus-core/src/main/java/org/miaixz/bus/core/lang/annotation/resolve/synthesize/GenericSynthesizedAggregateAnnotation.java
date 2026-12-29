@@ -175,6 +175,64 @@ public class GenericSynthesizedAggregateAnnotation extends AbstractAnnotationSyn
     }
 
     /**
+     * Returns the annotation of the specified type from this aggregate, or {@code null} if not present.
+     *
+     * @param annotationType the annotation type to retrieve
+     * @param <T>            the annotation type
+     * @return the annotation object, or {@code null} if not found
+     */
+    @Override
+    public <T extends Annotation> T getAnnotation(final Class<T> annotationType) {
+        return Optional.ofNullable(annotationType).map(synthesizedAnnotationMap::get)
+                .map(SynthesizedAnnotation::getAnnotation).map(annotationType::cast).orElse(null);
+    }
+
+    /**
+     * Returns the annotation attribute processor used to retrieve attribute values from synthesized annotations.
+     *
+     * @return the annotation attribute processor
+     */
+    @Override
+    public SynthesizedAnnotationAttributeProcessor getAnnotationAttributeProcessor() {
+        return this.attributeProcessor;
+    }
+
+    /**
+     * Returns all annotations contained in this aggregate.
+     *
+     * @return an array of all annotation objects in this aggregate
+     */
+    @Override
+    public Annotation[] getAnnotations() {
+        return synthesizedAnnotationMap.values().stream().map(SynthesizedAnnotation::getAnnotation)
+                .toArray(Annotation[]::new);
+    }
+
+    /**
+     * Retrieves the attribute value of the specified name and type from this aggregate. If an {@link Alias} is present,
+     * the value of the aliased attribute is returned instead. When multiple annotations at different levels share an
+     * attribute with the same name and type, the attribute from the annotation closest to the root takes precedence.
+     *
+     * @param attributeName the attribute name
+     * @param attributeType the attribute type
+     * @return the attribute value
+     */
+    @Override
+    public Object getAttributeValue(final String attributeName, final Class<?> attributeType) {
+        return attributeProcessor.getAttributeValue(attributeName, attributeType, synthesizedAnnotationMap.values());
+    }
+
+    /**
+     * Returns the horizontal distance from the root object.
+     *
+     * @return the horizontal distance from the root object
+     */
+    @Override
+    public int getHorizontalDistance() {
+        return horizontalDistance;
+    }
+
+    /**
      * Returns the root object of this aggregate annotation.
      *
      * @return the root object
@@ -195,13 +253,29 @@ public class GenericSynthesizedAggregateAnnotation extends AbstractAnnotationSyn
     }
 
     /**
-     * Returns the horizontal distance from the root object.
+     * Returns whether the specified annotation type is present in this aggregate.
      *
-     * @return the horizontal distance from the root object
+     * @param annotationType the annotation type to check
+     * @return {@code true} if the annotation type is present
      */
     @Override
-    public int getHorizontalDistance() {
-        return horizontalDistance;
+    public boolean isAnnotationPresent(final Class<? extends Annotation> annotationType) {
+        return synthesizedAnnotationMap.containsKey(annotationType);
+    }
+
+    /**
+     * If the specified annotation type is present in this aggregate, creates and returns a dynamic proxy instance of
+     * that annotation type; otherwise returns {@code null}.
+     *
+     * @param annotationType the annotation type to synthesize
+     * @param annotation     the synthesized annotation to wrap
+     * @param <T>            the annotation type
+     * @return the proxy annotation object, or {@code null} if not found
+     * @see SynthesizedAnnotationProxy#create(Class, AnnotationAttributeValueProvider, SynthesizedAnnotation)
+     */
+    @Override
+    public <T extends Annotation> T synthesize(final Class<T> annotationType, final SynthesizedAnnotation annotation) {
+        return SynthesizedAnnotationProxy.create(annotationType, this, annotation);
     }
 
     /**
@@ -239,80 +313,6 @@ public class GenericSynthesizedAggregateAnnotation extends AbstractAnnotationSyn
             }, sourceAnnotation.annotationType(), null);
         }
         return annotationMap;
-    }
-
-    /**
-     * Returns the annotation attribute processor used to retrieve attribute values from synthesized annotations.
-     *
-     * @return the annotation attribute processor
-     */
-    @Override
-    public SynthesizedAnnotationAttributeProcessor getAnnotationAttributeProcessor() {
-        return this.attributeProcessor;
-    }
-
-    /**
-     * Retrieves the attribute value of the specified name and type from this aggregate. If an {@link Alias} is present,
-     * the value of the aliased attribute is returned instead. When multiple annotations at different levels share an
-     * attribute with the same name and type, the attribute from the annotation closest to the root takes precedence.
-     *
-     * @param attributeName the attribute name
-     * @param attributeType the attribute type
-     * @return the attribute value
-     */
-    @Override
-    public Object getAttributeValue(final String attributeName, final Class<?> attributeType) {
-        return attributeProcessor.getAttributeValue(attributeName, attributeType, synthesizedAnnotationMap.values());
-    }
-
-    /**
-     * Returns the annotation of the specified type from this aggregate, or {@code null} if not present.
-     *
-     * @param annotationType the annotation type to retrieve
-     * @param <T>            the annotation type
-     * @return the annotation object, or {@code null} if not found
-     */
-    @Override
-    public <T extends Annotation> T getAnnotation(final Class<T> annotationType) {
-        return Optional.ofNullable(annotationType).map(synthesizedAnnotationMap::get)
-                .map(SynthesizedAnnotation::getAnnotation).map(annotationType::cast).orElse(null);
-    }
-
-    /**
-     * Returns whether the specified annotation type is present in this aggregate.
-     *
-     * @param annotationType the annotation type to check
-     * @return {@code true} if the annotation type is present
-     */
-    @Override
-    public boolean isAnnotationPresent(final Class<? extends Annotation> annotationType) {
-        return synthesizedAnnotationMap.containsKey(annotationType);
-    }
-
-    /**
-     * Returns all annotations contained in this aggregate.
-     *
-     * @return an array of all annotation objects in this aggregate
-     */
-    @Override
-    public Annotation[] getAnnotations() {
-        return synthesizedAnnotationMap.values().stream().map(SynthesizedAnnotation::getAnnotation)
-                .toArray(Annotation[]::new);
-    }
-
-    /**
-     * If the specified annotation type is present in this aggregate, creates and returns a dynamic proxy instance of
-     * that annotation type; otherwise returns {@code null}.
-     *
-     * @param annotationType the annotation type to synthesize
-     * @param annotation     the synthesized annotation to wrap
-     * @param <T>            the annotation type
-     * @return the proxy annotation object, or {@code null} if not found
-     * @see SynthesizedAnnotationProxy#create(Class, AnnotationAttributeValueProvider, SynthesizedAnnotation)
-     */
-    @Override
-    public <T extends Annotation> T synthesize(final Class<T> annotationType, final SynthesizedAnnotation annotation) {
-        return SynthesizedAnnotationProxy.create(annotationType, this, annotation);
     }
 
     /**

@@ -92,779 +92,6 @@ public class MetadataCodec {
     }
 
     /**
-     * Reads and validates an implemented SAML binding URI.
-     *
-     * @param root metadata endpoint element
-     * @return HTTP-Redirect or HTTP-POST binding
-     */
-    private static SamlBinding binding(final Element root) {
-        final SamlBinding binding = new SamlBinding(required(root, "Binding"));
-        if (!binding.supported()) {
-            throw new ValidateException("SAML Metadata endpoint uses an unsupported binding: " + binding.value());
-        }
-        return binding;
-    }
-
-    /**
-     * Retains wildcard endpoint children while rejecting Metadata namespace services.
-     *
-     * @param root endpoint element
-     * @return ordered foreign child XML elements
-     */
-    private static List<byte[]> endpointChildren(final Element root) {
-        final List<byte[]> result = new ArrayList<>();
-        for (Element child : children(root)) {
-            if (Saml.Namespaces.METADATA.equals(child.getNamespaceURI())) {
-                throw unsupported(child, root.getLocalName());
-            }
-            result.add(fragment(child));
-        }
-        return result;
-    }
-
-    /**
-     * Writes an IdP role in SAML Metadata schema order.
-     *
-     * @param document owner DOM document
-     * @param value    typed IdP role
-     * @return role element
-     */
-    private static Element writeIdentityProvider(final Document document, final IdpSsoDescriptor value) {
-        final Element root = metadata(document, "IDPSSODescriptor");
-        roleAttributes(
-                root,
-                value.id(),
-                value.validUntil(),
-                value.cacheDuration(),
-                value.protocolSupportEnumeration(),
-                value.errorUrl());
-        optional(root, "WantAuthnRequestsSigned", lexical(value.wantAuthnRequestsSigned()));
-        appendOptional(root, value.signature(), Saml.Namespaces.SIGNATURE, "Signature");
-        extensions(root, value.extensions());
-        for (KeyDescriptor key : value.keys())
-            root.appendChild(writeKey(document, key));
-        appendOptional(root, value.organization(), Saml.Namespaces.METADATA, "Organization");
-        appendAll(root, value.contacts(), Saml.Namespaces.METADATA, "ContactPerson", false);
-        for (SingleLogoutServiceEndpoint endpoint : value.singleLogoutServices()) {
-            root.appendChild(
-                    writeEndpoint(
-                            document,
-                            "SingleLogoutService",
-                            endpoint.binding(),
-                            endpoint.location(),
-                            endpoint.responseLocation(),
-                            endpoint.extensions(),
-                            endpoint.attributes(),
-                            null,
-                            Optional.empty()));
-        }
-        textElements(root, "NameIDFormat", value.nameIdFormats());
-        for (SingleSignOnServiceEndpoint endpoint : value.singleSignOnServices()) {
-            root.appendChild(
-                    writeEndpoint(
-                            document,
-                            "SingleSignOnService",
-                            endpoint.binding(),
-                            endpoint.location(),
-                            endpoint.responseLocation(),
-                            endpoint.extensions(),
-                            endpoint.attributes(),
-                            null,
-                            Optional.empty()));
-        }
-        return root;
-    }
-
-    /**
-     * Writes an SP role in SAML Metadata schema order.
-     *
-     * @param document owner DOM document
-     * @param value    typed SP role
-     * @return role element
-     */
-    private static Element writeServiceProvider(final Document document, final SpSsoDescriptor value) {
-        final Element root = metadata(document, "SPSSODescriptor");
-        roleAttributes(
-                root,
-                value.id(),
-                value.validUntil(),
-                value.cacheDuration(),
-                value.protocolSupportEnumeration(),
-                value.errorUrl());
-        optional(root, "AuthnRequestsSigned", lexical(value.authnRequestsSigned()));
-        optional(root, "WantAssertionsSigned", lexical(value.wantAssertionsSigned()));
-        appendOptional(root, value.signature(), Saml.Namespaces.SIGNATURE, "Signature");
-        extensions(root, value.extensions());
-        for (KeyDescriptor key : value.keys())
-            root.appendChild(writeKey(document, key));
-        appendOptional(root, value.organization(), Saml.Namespaces.METADATA, "Organization");
-        appendAll(root, value.contacts(), Saml.Namespaces.METADATA, "ContactPerson", false);
-        for (SingleLogoutServiceEndpoint endpoint : value.singleLogoutServices()) {
-            root.appendChild(
-                    writeEndpoint(
-                            document,
-                            "SingleLogoutService",
-                            endpoint.binding(),
-                            endpoint.location(),
-                            endpoint.responseLocation(),
-                            endpoint.extensions(),
-                            endpoint.attributes(),
-                            null,
-                            Optional.empty()));
-        }
-        textElements(root, "NameIDFormat", value.nameIdFormats());
-        for (AssertionConsumerServiceEndpoint endpoint : value.assertionConsumerServices()) {
-            root.appendChild(
-                    writeEndpoint(
-                            document,
-                            "AssertionConsumerService",
-                            endpoint.binding(),
-                            endpoint.location(),
-                            endpoint.responseLocation(),
-                            endpoint.extensions(),
-                            endpoint.attributes(),
-                            endpoint.index(),
-                            endpoint.defaultEndpoint()));
-        }
-        appendAll(
-                root,
-                value.attributeConsumingServices(),
-                Saml.Namespaces.METADATA,
-                "AttributeConsumingService",
-                false);
-        return root;
-    }
-
-    /**
-     * Writes common role descriptor attributes.
-     *
-     * @param root          target role element
-     * @param id            optional XML ID
-     * @param validUntil    optional expiration instant
-     * @param cacheDuration optional XML duration
-     * @param protocols     supported protocol namespace URIs
-     * @param errorUrl      optional error URL
-     */
-    private static void roleAttributes(
-            final Element root,
-            final Optional<String> id,
-            final Optional<Instant> validUntil,
-            final Optional<String> cacheDuration,
-            final List<String> protocols,
-            final Optional<String> errorUrl) {
-        optional(root, "ID", id.getOrNull());
-        optional(root, "validUntil", validUntil.isPresent() ? validUntil.getOrNull().toString() : null);
-        optional(root, "cacheDuration", cacheDuration.getOrNull());
-        attribute(root, "protocolSupportEnumeration", String.join(Symbol.SPACE, protocols));
-        optional(root, "errorURL", errorUrl.getOrNull());
-    }
-
-    /**
-     * Writes one metadata key descriptor.
-     *
-     * @param document owner DOM document
-     * @param value    typed key descriptor
-     * @return KeyDescriptor element
-     */
-    private static Element writeKey(final Document document, final KeyDescriptor value) {
-        final Element root = metadata(document, "KeyDescriptor");
-        optional(root, "use", value.use().isPresent() ? value.use().getOrNull().value() : null);
-        append(root, value.keyInfo().xml(), Saml.Namespaces.SIGNATURE, "KeyInfo", false);
-        appendAll(
-                root,
-                value.encryptionMethods().stream().map(KeyDescriptor.EncryptionMethod::xml).toList(),
-                Saml.Namespaces.METADATA,
-                "EncryptionMethod",
-                false);
-        return root;
-    }
-
-    /**
-     * Writes a common or indexed Metadata endpoint.
-     *
-     * @param document         owner DOM document
-     * @param localName        endpoint element local name
-     * @param binding          binding URI
-     * @param location         endpoint location URI
-     * @param responseLocation optional response location URI
-     * @param extensions       ordered foreign child elements
-     * @param attributes       ordered foreign attributes
-     * @param index            optional required index for indexed endpoints
-     * @param defaultEndpoint  optional default marker
-     * @return endpoint element
-     */
-    private static Element writeEndpoint(
-            final Document document,
-            final String localName,
-            final SamlBinding binding,
-            final String location,
-            final Optional<String> responseLocation,
-            final List<byte[]> extensions,
-            final Map<QName, String> attributes,
-            final Integer index,
-            final Optional<Boolean> defaultEndpoint) {
-        final Element root = metadata(document, localName);
-        attribute(root, "Binding", binding.value());
-        attribute(root, "Location", location);
-        optional(root, "ResponseLocation", responseLocation.getOrNull());
-        if (index != null)
-            attribute(root, "index", Integer.toString(index));
-        optional(root, "isDefault", lexical(defaultEndpoint));
-        foreignAttributes(root, attributes);
-        appendAll(root, extensions, null, null, true);
-        return root;
-    }
-
-    /**
-     * Adds a Metadata Extensions wrapper around ordered complete child elements.
-     *
-     * @param parent parent metadata element
-     * @param values ordered extension elements
-     */
-    private static void extensions(final Element parent, final List<byte[]> values) {
-        if (values.isEmpty())
-            return;
-        final Element wrapper = metadata(parent.getOwnerDocument(), "Extensions");
-        appendAll(wrapper, values, null, null, false);
-        parent.appendChild(wrapper);
-    }
-
-    /**
-     * Adds repeated text-only metadata children.
-     *
-     * @param parent    parent metadata element
-     * @param localName child local name
-     * @param values    ordered text values
-     */
-    private static void textElements(final Element parent, final String localName, final List<String> values) {
-        for (String value : values) {
-            final Element child = metadata(parent.getOwnerDocument(), localName);
-            child.setTextContent(value);
-            parent.appendChild(child);
-        }
-    }
-
-    /**
-     * Adds one required non-empty attribute.
-     *
-     * @param element target element
-     * @param name    unqualified attribute name
-     * @param value   required attribute value
-     */
-    private static void attribute(final Element element, final String name, final String value) {
-        element.setAttribute(name, Assert.notBlank(value, "SAML Metadata " + name + " must not be blank"));
-    }
-
-    /**
-     * Adds one optional attribute when its value is present.
-     *
-     * @param element target element
-     * @param name    unqualified attribute name
-     * @param value   nullable attribute value
-     */
-    private static void optional(final Element element, final String name, final Object value) {
-        if (value != null)
-            element.setAttribute(name, value.toString());
-    }
-
-    /**
-     * Returns the lexical representation of an optional XML boolean.
-     *
-     * @param value optional boolean
-     * @return nullable canonical lexical value
-     */
-    private static String lexical(final Optional<Boolean> value) {
-        return value.isPresent() ? Boolean.toString(value.getOrNull()) : null;
-    }
-
-    /**
-     * Writes foreign qualified attributes without replacing core Metadata attributes.
-     *
-     * @param element    target element
-     * @param attributes expanded-name attribute map
-     */
-    private static void foreignAttributes(final Element element, final Map<QName, String> attributes) {
-        int sequence = 0;
-        for (Map.Entry<QName, String> entry : attributes.entrySet()) {
-            final QName name = entry.getKey();
-            final String prefix = name.getPrefix().isEmpty() ? "ext" + sequence++ : name.getPrefix();
-            element.setAttributeNS(XMLConstants.XMLNS_ATTRIBUTE_NS_URI, "xmlns:" + prefix, name.getNamespaceURI());
-            element.setAttributeNS(
-                    name.getNamespaceURI(),
-                    prefix + Symbol.C_COLON + name.getLocalPart(),
-                    entry.getValue());
-        }
-    }
-
-    /**
-     * Appends one optional validated XML fragment.
-     *
-     * @param parent    destination parent
-     * @param value     optional complete XML element
-     * @param namespace required namespace
-     * @param localName required local name
-     */
-    private static void appendOptional(
-            final Element parent,
-            final Optional<byte[]> value,
-            final String namespace,
-            final String localName) {
-        if (value.isPresent())
-            append(parent, value.getOrNull(), namespace, localName, false);
-    }
-
-    /**
-     * Appends ordered validated XML fragments.
-     *
-     * @param parent    destination parent
-     * @param values    complete XML elements
-     * @param namespace required namespace, or {@code null} for any namespace
-     * @param localName required local name, or {@code null} for any local name
-     * @param foreign   whether the fragment must be outside the Metadata namespace
-     */
-    private static void appendAll(
-            final Element parent,
-            final List<byte[]> values,
-            final String namespace,
-            final String localName,
-            final boolean foreign) {
-        for (byte[] value : values)
-            append(parent, value, namespace, localName, foreign);
-    }
-
-    /**
-     * Securely parses and imports one retained complete XML element.
-     *
-     * @param parent    destination parent
-     * @param value     complete XML element bytes
-     * @param namespace required namespace, or {@code null}
-     * @param localName required local name, or {@code null}
-     * @param foreign   whether Metadata namespace content is prohibited
-     */
-    private static void append(
-            final Element parent,
-            final byte[] value,
-            final String namespace,
-            final String localName,
-            final boolean foreign) {
-        final Element source = parseStatic(value).getDocumentElement();
-        if (namespace != null && !is(source, namespace, localName)) {
-            throw new ValidateException("SAML Metadata retained XML has an unexpected root QName");
-        }
-        if (foreign && Saml.Namespaces.METADATA.equals(source.getNamespaceURI())) {
-            throw new ValidateException("SAML Metadata endpoint extension must use a foreign namespace");
-        }
-        parent.appendChild(parent.getOwnerDocument().importNode(source, true));
-    }
-
-    /**
-     * Returns children retained inside one Metadata Extensions wrapper.
-     *
-     * @param wrapper Extensions element
-     * @return ordered complete child XML elements
-     */
-    private static List<byte[]> extensionChildren(final Element wrapper) {
-        rejectUnknownAttributes(wrapper, Set.of());
-        final List<byte[]> result = new ArrayList<>();
-        for (Element child : children(wrapper))
-            result.add(fragment(child));
-        if (result.isEmpty())
-            throw new ValidateException("SAML Metadata Extensions must not be empty");
-        return result;
-    }
-
-    /**
-     * Creates a namespace-aware metadata element.
-     *
-     * @param document  owner DOM document
-     * @param localName local element name
-     * @return Metadata namespace element
-     */
-    private static Element metadata(final Document document, final String localName) {
-        return document.createElementNS(Saml.Namespaces.METADATA, "md:" + localName);
-    }
-
-    /**
-     * Creates a namespace-aware XML Signature element.
-     *
-     * @param document  owner DOM document
-     * @param localName local element name
-     * @return XML Signature namespace element
-     */
-    private static Element signature(final Document document, final String localName) {
-        return document.createElementNS(Saml.Namespaces.SIGNATURE, "ds:" + localName);
-    }
-
-    /**
-     * Creates a hardened namespace-aware DOM document builder.
-     *
-     * @return empty DOM document
-     */
-    private static Document document() {
-        try {
-            final DocumentBuilderFactory factory = factory();
-            return factory.newDocumentBuilder().newDocument();
-        } catch (Exception exception) {
-            throw new ValidateException("Cannot create a secure SAML Metadata XML document", exception);
-        }
-    }
-
-    /**
-     * Parses one complete XML document with DTD and external resolution disabled.
-     *
-     * @param xml complete XML bytes
-     * @return namespace-aware DOM document
-     */
-    private static Document parseStatic(final byte[] xml) {
-        try {
-            return factory().newDocumentBuilder().parse(new ByteArrayInputStream(xml));
-        } catch (Exception exception) {
-            throw new ValidateException("SAML Metadata XML cannot be parsed securely", exception);
-        }
-    }
-
-    /**
-     * Configures the shared secure DOM parser baseline.
-     *
-     * @return hardened namespace-aware document builder factory
-     */
-    private static DocumentBuilderFactory factory() {
-        final DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-        XXE.disableXXE(factory);
-        factory.setNamespaceAware(true);
-        factory.setXIncludeAware(false);
-        factory.setExpandEntityReferences(false);
-        try {
-            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
-            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, Normal.EMPTY);
-            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, Normal.EMPTY);
-        } catch (Exception exception) {
-            throw new ValidateException("Cannot configure secure SAML Metadata XML parsing", exception);
-        }
-        return factory;
-    }
-
-    /**
-     * Serializes a complete DOM tree without changing its semantic namespace content.
-     *
-     * @param source document or element to serialize
-     * @return UTF-8 XML bytes without an XML declaration
-     */
-    private static byte[] serialize(final Node source) {
-        try {
-            final TransformerFactory factory = TransformerFactory.newInstance();
-            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
-            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, Normal.EMPTY);
-            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET, Normal.EMPTY);
-            final Transformer transformer = factory.newTransformer();
-            transformer.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "yes");
-            transformer.setOutputProperty(OutputKeys.ENCODING, Charset.UTF_8.name());
-            final ByteArrayOutputStream output = new ByteArrayOutputStream();
-            transformer.transform(new DOMSource(source), new StreamResult(output));
-            return output.toByteArray();
-        } catch (Exception exception) {
-            throw new ValidateException("SAML Metadata XML cannot be serialized securely", exception);
-        }
-    }
-
-    /**
-     * Serializes one complete element for immutable wildcard retention.
-     *
-     * @param element source element
-     * @return complete UTF-8 XML element bytes
-     */
-    private static byte[] fragment(final Element element) {
-        return serialize(element);
-    }
-
-    /**
-     * Returns element children while rejecting non-whitespace mixed text.
-     *
-     * @param parent parent element
-     * @return ordered child elements
-     */
-    private static List<Element> children(final Element parent) {
-        final List<Element> result = new ArrayList<>();
-        final NodeList nodes = parent.getChildNodes();
-        for (int index = 0; index < nodes.getLength(); index++) {
-            final Node node = nodes.item(index);
-            if (node instanceof Element element) {
-                result.add(element);
-            } else if ((node.getNodeType() == Node.TEXT_NODE || node.getNodeType() == Node.CDATA_SECTION_NODE)
-                    && !node.getTextContent().isBlank()) {
-                throw new ValidateException("SAML Metadata structural element contains unexpected text");
-            }
-        }
-        return result;
-    }
-
-    /**
-     * Returns element children without interpreting legal character content in wildcard or leaf elements.
-     *
-     * @param parent parent element
-     * @return ordered child elements
-     */
-    private static List<Element> elementChildren(final Element parent) {
-        final List<Element> result = new ArrayList<>();
-        final NodeList nodes = parent.getChildNodes();
-        for (int index = 0; index < nodes.getLength(); index++) {
-            if (nodes.item(index) instanceof Element element)
-                result.add(element);
-        }
-        return result;
-    }
-
-    /**
-     * Requires an exact expanded element name.
-     *
-     * @param element   element to verify
-     * @param namespace required namespace URI
-     * @param localName required local name
-     */
-    private static void require(final Element element, final String namespace, final String localName) {
-        if (!is(element, namespace, localName)) {
-            throw new ValidateException("SAML Metadata root must be md:" + localName);
-        }
-    }
-
-    /**
-     * Compares an element by expanded name.
-     *
-     * @param element   candidate element
-     * @param namespace namespace URI
-     * @param localName local name
-     * @return whether the expanded names are identical
-     */
-    private static boolean is(final Element element, final String namespace, final String localName) {
-        return namespace.equals(element.getNamespaceURI()) && localName.equals(element.getLocalName());
-    }
-
-    /**
-     * Requires one non-blank unqualified attribute.
-     *
-     * @param element source element
-     * @param name    attribute name
-     * @return required lexical value
-     */
-    private static String required(final Element element, final String name) {
-        if (!element.hasAttribute(name)) {
-            throw new ValidateException("SAML Metadata " + element.getLocalName() + " requires " + name);
-        }
-        return Assert.notBlank(
-                element.getAttribute(name),
-                "SAML Metadata " + element.getLocalName() + Symbol.C_SPACE + name + " must not be blank");
-    }
-
-    /**
-     * Reads one optional unqualified attribute without trimming its lexical value.
-     *
-     * @param element source element
-     * @param name    attribute name
-     * @return optional exact lexical value
-     */
-    private static Optional<String> text(final Element element, final String name) {
-        return element.hasAttribute(name) ? Optional.of(element.getAttribute(name)) : Optional.empty();
-    }
-
-    /**
-     * Reads and validates one optional XML Schema dateTime attribute.
-     *
-     * @param element source element
-     * @param name    attribute name
-     * @return optional instant
-     */
-    private static Optional<Instant> instant(final Element element, final String name) {
-        if (!element.hasAttribute(name))
-            return Optional.empty();
-        try {
-            return Optional.of(OffsetDateTime.parse(element.getAttribute(name)).toInstant());
-        } catch (RuntimeException exception) {
-            throw new ValidateException("SAML Metadata " + name + " is not an XML Schema dateTime", exception);
-        }
-    }
-
-    /**
-     * Reads and validates one optional XML Schema duration attribute.
-     *
-     * @param element source element
-     * @param name    attribute name
-     * @return optional exact duration lexical value
-     */
-    private static Optional<String> duration(final Element element, final String name) {
-        final Optional<String> value = text(element, name);
-        if (value.isPresent()) {
-            try {
-                DatatypeFactory.newInstance().newDuration(value.getOrNull());
-            } catch (Exception exception) {
-                throw new ValidateException("SAML Metadata " + name + " is not an XML Schema duration", exception);
-            }
-        }
-        return value;
-    }
-
-    /**
-     * Reads one optional XML Schema boolean attribute.
-     *
-     * @param element source element
-     * @param name    attribute name
-     * @return optional boolean value
-     */
-    private static Optional<Boolean> bool(final Element element, final String name) {
-        if (!element.hasAttribute(name))
-            return Optional.empty();
-        return switch (element.getAttribute(name)) {
-            case Normal.TRUE, Symbol.ONE -> Optional.of(true);
-            case Normal.FALSE, Symbol.ZERO -> Optional.of(false);
-            default -> throw new ValidateException("SAML Metadata " + name + " is not an XML Schema boolean");
-        };
-    }
-
-    /**
-     * Reads one required non-negative integer attribute.
-     *
-     * @param element source element
-     * @param name    attribute name
-     * @return parsed integer value
-     */
-    private static int integer(final Element element, final String name) {
-        try {
-            return Integer.parseInt(required(element, name));
-        } catch (NumberFormatException exception) {
-            throw new ValidateException("SAML Metadata " + name + " is not an integer", exception);
-        }
-    }
-
-    /**
-     * Splits an XML whitespace-separated URI list.
-     *
-     * @param value required lexical list
-     * @return immutable non-empty token list
-     */
-    private static List<String> tokens(final String value) {
-        return List.of(value.trim().split("\\s+"));
-    }
-
-    /**
-     * Reads required element text while prohibiting nested elements.
-     *
-     * @param element text-only element
-     * @param label   diagnostic label
-     * @return non-blank text content
-     */
-    private static String requiredContent(final Element element, final String label) {
-        if (!elementChildren(element).isEmpty()) {
-            throw new ValidateException("SAML Metadata " + label + " must be text-only");
-        }
-        return Assert.notBlank(element.getTextContent(), "SAML Metadata " + label + " must not be blank");
-    }
-
-    /**
-     * Preserves attributes whose expanded names belong to foreign namespaces.
-     *
-     * @param element source element
-     * @param known   unqualified attributes represented by typed fields
-     * @return immutable foreign attribute map
-     */
-    private static Map<QName, String> foreignAttributes(final Element element, final Set<String> known) {
-        final Map<QName, String> result = new LinkedHashMap<>();
-        final NamedNodeMap attributes = element.getAttributes();
-        for (int index = 0; index < attributes.getLength(); index++) {
-            final Attr attribute = (Attr) attributes.item(index);
-            if (XMLConstants.XMLNS_ATTRIBUTE_NS_URI.equals(attribute.getNamespaceURI()))
-                continue;
-            if ((attribute.getNamespaceURI() == null || attribute.getNamespaceURI().isEmpty())
-                    && known.contains(attribute.getName()))
-                continue;
-            if (attribute.getNamespaceURI() == null || attribute.getNamespaceURI().isEmpty()) {
-                throw new ValidateException("Unsupported SAML Metadata attribute: " + attribute.getName());
-            }
-            result.put(
-                    new QName(attribute.getNamespaceURI(), attribute.getLocalName(),
-                            attribute.getPrefix() == null ? Normal.EMPTY : attribute.getPrefix()),
-                    attribute.getValue());
-        }
-        return Collections.unmodifiableMap(result);
-    }
-
-    /**
-     * Rejects unknown unqualified attributes while permitting schema wildcard foreign attributes.
-     *
-     * @param element source element
-     * @param known   supported unqualified attribute names
-     */
-    private static void rejectUnknownAttributes(final Element element, final Set<String> known) {
-        foreignAttributes(element, known);
-    }
-
-    /**
-     * Enforces non-decreasing SAML schema child order.
-     *
-     * @param previous preceding child rank
-     * @param current  current child rank
-     * @param parent   parent element label
-     * @return current rank
-     */
-    private static int ordered(final int previous, final int current, final String parent) {
-        if (current < previous)
-            throw new ValidateException("SAML Metadata " + parent + " child order is invalid");
-        return current;
-    }
-
-    /**
-     * Creates an unsupported-core-element validation failure.
-     *
-     * @param element unsupported child
-     * @param parent  parent label
-     * @return validation failure ready to throw
-     */
-    private static ValidateException unsupported(final Element element, final String parent) {
-        return new ValidateException("Unsupported SAML Metadata " + parent + " child: {" + element.getNamespaceURI()
-                + Symbol.C_BRACE_RIGHT + element.getLocalName());
-
-    }
-
-    /**
-     * Throws a duplicate singleton-element validation failure.
-     *
-     * @param label duplicated element label
-     */
-    private static void duplicate(final String label) {
-        throw new ValidateException("Duplicate SAML Metadata " + label);
-    }
-
-    /**
-     * Determines whether a Fabric media type represents XML.
-     *
-     * @param media response media type
-     * @return whether the type is application/xml, text/xml, or a structured +xml type
-     */
-    private static boolean xml(final MediaType media) {
-        if (media == null)
-            return false;
-        final String type = media.type();
-        final String subtype = media.subtype();
-        return subtype != null && (("application".equalsIgnoreCase(type) && "xml".equalsIgnoreCase(subtype))
-                || ("text".equalsIgnoreCase(type) && "xml".equalsIgnoreCase(subtype))
-                || StringKit.toLowerCase(subtype).endsWith("+xml"));
-    }
-
-    /**
-     * Parses the constrained SAML Metadata key-use lexical value.
-     *
-     * @param value exact {@code signing} or {@code encryption} value
-     * @return matching typed key use
-     * @throws ValidateException if the value is outside the SAML Metadata enumeration
-     */
-    private static KeyDescriptor.Use parseKeyUse(final String value) {
-        for (KeyDescriptor.Use use : KeyDescriptor.Use.values()) {
-            if (use.value().equals(value)) {
-                return use;
-            }
-        }
-        throw new ValidateException("SAML KeyDescriptor use must be signing or encryption");
-    }
-
-    /**
      * Decodes a successful XML HTTP response and closes the owned response body.
      *
      * @param response Fabric HTTP response owned by this invocation
@@ -971,6 +198,237 @@ public class MetadataCodec {
     }
 
     /**
+     * Securely parses and imports one retained complete XML element.
+     *
+     * @param parent    destination parent
+     * @param value     complete XML element bytes
+     * @param namespace required namespace, or {@code null}
+     * @param localName required local name, or {@code null}
+     * @param foreign   whether Metadata namespace content is prohibited
+     */
+    private static void append(
+            final Element parent,
+            final byte[] value,
+            final String namespace,
+            final String localName,
+            final boolean foreign) {
+        final Element source = parseStatic(value).getDocumentElement();
+        if (namespace != null && !is(source, namespace, localName)) {
+            throw new ValidateException("SAML Metadata retained XML has an unexpected root QName");
+        }
+        if (foreign && Saml.Namespaces.METADATA.equals(source.getNamespaceURI())) {
+            throw new ValidateException("SAML Metadata endpoint extension must use a foreign namespace");
+        }
+        parent.appendChild(parent.getOwnerDocument().importNode(source, true));
+    }
+
+    /**
+     * Appends ordered validated XML fragments.
+     *
+     * @param parent    destination parent
+     * @param values    complete XML elements
+     * @param namespace required namespace, or {@code null} for any namespace
+     * @param localName required local name, or {@code null} for any local name
+     * @param foreign   whether the fragment must be outside the Metadata namespace
+     */
+    private static void appendAll(
+            final Element parent,
+            final List<byte[]> values,
+            final String namespace,
+            final String localName,
+            final boolean foreign) {
+        for (byte[] value : values)
+            append(parent, value, namespace, localName, foreign);
+    }
+
+    /**
+     * Appends one optional validated XML fragment.
+     *
+     * @param parent    destination parent
+     * @param value     optional complete XML element
+     * @param namespace required namespace
+     * @param localName required local name
+     */
+    private static void appendOptional(
+            final Element parent,
+            final Optional<byte[]> value,
+            final String namespace,
+            final String localName) {
+        if (value.isPresent())
+            append(parent, value.getOrNull(), namespace, localName, false);
+    }
+
+    /**
+     * Adds one required non-empty attribute.
+     *
+     * @param element target element
+     * @param name    unqualified attribute name
+     * @param value   required attribute value
+     */
+    private static void attribute(final Element element, final String name, final String value) {
+        element.setAttribute(name, Assert.notBlank(value, "SAML Metadata " + name + " must not be blank"));
+    }
+
+    /**
+     * Reads and validates an implemented SAML binding URI.
+     *
+     * @param root metadata endpoint element
+     * @return HTTP-Redirect or HTTP-POST binding
+     */
+    private static SamlBinding binding(final Element root) {
+        final SamlBinding binding = new SamlBinding(required(root, "Binding"));
+        if (!binding.supported()) {
+            throw new ValidateException("SAML Metadata endpoint uses an unsupported binding: " + binding.value());
+        }
+        return binding;
+    }
+
+    /**
+     * Reads one optional XML Schema boolean attribute.
+     *
+     * @param element source element
+     * @param name    attribute name
+     * @return optional boolean value
+     */
+    private static Optional<Boolean> bool(final Element element, final String name) {
+        if (!element.hasAttribute(name))
+            return Optional.empty();
+        return switch (element.getAttribute(name)) {
+            case Normal.TRUE, Symbol.ONE -> Optional.of(true);
+            case Normal.FALSE, Symbol.ZERO -> Optional.of(false);
+            default -> throw new ValidateException("SAML Metadata " + name + " is not an XML Schema boolean");
+        };
+    }
+
+    /**
+     * Enforces the configured metadata byte ceiling and takes a defensive copy.
+     *
+     * @param value source bytes
+     * @param label diagnostic label
+     * @return bounded copied bytes
+     */
+    private byte[] bounded(final byte[] value, final String label) {
+        final byte[] source = Assert.notNull(value, label + " must not be null");
+        if (source.length == 0 || source.length > maximumBytes) {
+            throw new ValidateException(label + " must contain between 1 and " + maximumBytes + " bytes");
+        }
+        return source.clone();
+    }
+
+    /**
+     * Returns element children while rejecting non-whitespace mixed text.
+     *
+     * @param parent parent element
+     * @return ordered child elements
+     */
+    private static List<Element> children(final Element parent) {
+        final List<Element> result = new ArrayList<>();
+        final NodeList nodes = parent.getChildNodes();
+        for (int index = 0; index < nodes.getLength(); index++) {
+            final Node node = nodes.item(index);
+            if (node instanceof Element element) {
+                result.add(element);
+            } else if ((node.getNodeType() == Node.TEXT_NODE || node.getNodeType() == Node.CDATA_SECTION_NODE)
+                    && !node.getTextContent().isBlank()) {
+                throw new ValidateException("SAML Metadata structural element contains unexpected text");
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Reads one indexed AssertionConsumerService endpoint.
+     *
+     * @param root endpoint element
+     * @return typed indexed endpoint restricted to HTTP-POST
+     */
+    private AssertionConsumerServiceEndpoint consumerEndpoint(final Element root) {
+        final SamlBinding binding = binding(root);
+        if (!SamlBinding.HTTP_POST.equals(binding)) {
+            throw new ValidateException("SAML runtime requires AssertionConsumerService to use HTTP-POST");
+        }
+        return new AssertionConsumerServiceEndpoint(binding, required(root, "Location"), text(root, "ResponseLocation"),
+                endpointChildren(root),
+                foreignAttributes(root, Set.of("Binding", "Location", "ResponseLocation", "index", "isDefault")),
+                integer(root, "index"), bool(root, "isDefault"));
+    }
+
+    /**
+     * Creates a hardened namespace-aware DOM document builder.
+     *
+     * @return empty DOM document
+     */
+    private static Document document() {
+        try {
+            final DocumentBuilderFactory factory = factory();
+            return factory.newDocumentBuilder().newDocument();
+        } catch (Exception exception) {
+            throw new ValidateException("Cannot create a secure SAML Metadata XML document", exception);
+        }
+    }
+
+    /**
+     * Throws a duplicate singleton-element validation failure.
+     *
+     * @param label duplicated element label
+     */
+    private static void duplicate(final String label) {
+        throw new ValidateException("Duplicate SAML Metadata " + label);
+    }
+
+    /**
+     * Reads and validates one optional XML Schema duration attribute.
+     *
+     * @param element source element
+     * @param name    attribute name
+     * @return optional exact duration lexical value
+     */
+    private static Optional<String> duration(final Element element, final String name) {
+        final Optional<String> value = text(element, name);
+        if (value.isPresent()) {
+            try {
+                DatatypeFactory.newInstance().newDuration(value.getOrNull());
+            } catch (Exception exception) {
+                throw new ValidateException("SAML Metadata " + name + " is not an XML Schema duration", exception);
+            }
+        }
+        return value;
+    }
+
+    /**
+     * Returns element children without interpreting legal character content in wildcard or leaf elements.
+     *
+     * @param parent parent element
+     * @return ordered child elements
+     */
+    private static List<Element> elementChildren(final Element parent) {
+        final List<Element> result = new ArrayList<>();
+        final NodeList nodes = parent.getChildNodes();
+        for (int index = 0; index < nodes.getLength(); index++) {
+            if (nodes.item(index) instanceof Element element)
+                result.add(element);
+        }
+        return result;
+    }
+
+    /**
+     * Retains wildcard endpoint children while rejecting Metadata namespace services.
+     *
+     * @param root endpoint element
+     * @return ordered foreign child XML elements
+     */
+    private static List<byte[]> endpointChildren(final Element root) {
+        final List<byte[]> result = new ArrayList<>();
+        for (Element child : children(root)) {
+            if (Saml.Namespaces.METADATA.equals(child.getNamespaceURI())) {
+                throw unsupported(child, root.getLocalName());
+            }
+            result.add(fragment(child));
+        }
+        return result;
+    }
+
+    /**
      * Reads an entity descriptor in the exact supported schema order.
      *
      * @param root validated EntityDescriptor root
@@ -1024,6 +482,114 @@ public class MetadataCodec {
                 text(root, "cacheDuration"), text(root, "ID"), Optional.ofNullable(signature), extensions,
                 identityProviders, serviceProviders, Optional.ofNullable(organization), contacts, additional,
                 foreignAttributes(root, Set.of("entityID", "validUntil", "cacheDuration", "ID")));
+    }
+
+    /**
+     * Returns children retained inside one Metadata Extensions wrapper.
+     *
+     * @param wrapper Extensions element
+     * @return ordered complete child XML elements
+     */
+    private static List<byte[]> extensionChildren(final Element wrapper) {
+        rejectUnknownAttributes(wrapper, Set.of());
+        final List<byte[]> result = new ArrayList<>();
+        for (Element child : children(wrapper))
+            result.add(fragment(child));
+        if (result.isEmpty())
+            throw new ValidateException("SAML Metadata Extensions must not be empty");
+        return result;
+    }
+
+    /**
+     * Adds a Metadata Extensions wrapper around ordered complete child elements.
+     *
+     * @param parent parent metadata element
+     * @param values ordered extension elements
+     */
+    private static void extensions(final Element parent, final List<byte[]> values) {
+        if (values.isEmpty())
+            return;
+        final Element wrapper = metadata(parent.getOwnerDocument(), "Extensions");
+        appendAll(wrapper, values, null, null, false);
+        parent.appendChild(wrapper);
+    }
+
+    /**
+     * Configures the shared secure DOM parser baseline.
+     *
+     * @return hardened namespace-aware document builder factory
+     */
+    private static DocumentBuilderFactory factory() {
+        final DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+        XXE.disableXXE(factory);
+        factory.setNamespaceAware(true);
+        factory.setXIncludeAware(false);
+        factory.setExpandEntityReferences(false);
+        try {
+            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, Normal.EMPTY);
+            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, Normal.EMPTY);
+        } catch (Exception exception) {
+            throw new ValidateException("Cannot configure secure SAML Metadata XML parsing", exception);
+        }
+        return factory;
+    }
+
+    /**
+     * Writes foreign qualified attributes without replacing core Metadata attributes.
+     *
+     * @param element    target element
+     * @param attributes expanded-name attribute map
+     */
+    private static void foreignAttributes(final Element element, final Map<QName, String> attributes) {
+        int sequence = 0;
+        for (Map.Entry<QName, String> entry : attributes.entrySet()) {
+            final QName name = entry.getKey();
+            final String prefix = name.getPrefix().isEmpty() ? "ext" + sequence++ : name.getPrefix();
+            element.setAttributeNS(XMLConstants.XMLNS_ATTRIBUTE_NS_URI, "xmlns:" + prefix, name.getNamespaceURI());
+            element.setAttributeNS(
+                    name.getNamespaceURI(),
+                    prefix + Symbol.C_COLON + name.getLocalPart(),
+                    entry.getValue());
+        }
+    }
+
+    /**
+     * Preserves attributes whose expanded names belong to foreign namespaces.
+     *
+     * @param element source element
+     * @param known   unqualified attributes represented by typed fields
+     * @return immutable foreign attribute map
+     */
+    private static Map<QName, String> foreignAttributes(final Element element, final Set<String> known) {
+        final Map<QName, String> result = new LinkedHashMap<>();
+        final NamedNodeMap attributes = element.getAttributes();
+        for (int index = 0; index < attributes.getLength(); index++) {
+            final Attr attribute = (Attr) attributes.item(index);
+            if (XMLConstants.XMLNS_ATTRIBUTE_NS_URI.equals(attribute.getNamespaceURI()))
+                continue;
+            if ((attribute.getNamespaceURI() == null || attribute.getNamespaceURI().isEmpty())
+                    && known.contains(attribute.getName()))
+                continue;
+            if (attribute.getNamespaceURI() == null || attribute.getNamespaceURI().isEmpty()) {
+                throw new ValidateException("Unsupported SAML Metadata attribute: " + attribute.getName());
+            }
+            result.put(
+                    new QName(attribute.getNamespaceURI(), attribute.getLocalName(),
+                            attribute.getPrefix() == null ? Normal.EMPTY : attribute.getPrefix()),
+                    attribute.getValue());
+        }
+        return Collections.unmodifiableMap(result);
+    }
+
+    /**
+     * Serializes one complete element for immutable wildcard retention.
+     *
+     * @param element source element
+     * @return complete UTF-8 XML element bytes
+     */
+    private static byte[] fragment(final Element element) {
+        return serialize(element);
     }
 
     /**
@@ -1091,6 +657,285 @@ public class MetadataCodec {
                 tokens(required(root, "protocolSupportEnumeration")), text(root, "errorURL"),
                 Optional.ofNullable(signature), extensions, keys, Optional.ofNullable(organization), contacts, logout,
                 formats, signOn, bool(root, "WantAuthnRequestsSigned"));
+    }
+
+    /**
+     * Reads and validates one optional XML Schema dateTime attribute.
+     *
+     * @param element source element
+     * @param name    attribute name
+     * @return optional instant
+     */
+    private static Optional<Instant> instant(final Element element, final String name) {
+        if (!element.hasAttribute(name))
+            return Optional.empty();
+        try {
+            return Optional.of(OffsetDateTime.parse(element.getAttribute(name)).toInstant());
+        } catch (RuntimeException exception) {
+            throw new ValidateException("SAML Metadata " + name + " is not an XML Schema dateTime", exception);
+        }
+    }
+
+    /**
+     * Reads one required non-negative integer attribute.
+     *
+     * @param element source element
+     * @param name    attribute name
+     * @return parsed integer value
+     */
+    private static int integer(final Element element, final String name) {
+        try {
+            return Integer.parseInt(required(element, name));
+        } catch (NumberFormatException exception) {
+            throw new ValidateException("SAML Metadata " + name + " is not an integer", exception);
+        }
+    }
+
+    /**
+     * Compares an element by expanded name.
+     *
+     * @param element   candidate element
+     * @param namespace namespace URI
+     * @param localName local name
+     * @return whether the expanded names are identical
+     */
+    private static boolean is(final Element element, final String namespace, final String localName) {
+        return namespace.equals(element.getNamespaceURI()) && localName.equals(element.getLocalName());
+    }
+
+    /**
+     * Reads one signing or encryption key descriptor.
+     *
+     * @param root KeyDescriptor element
+     * @return typed key descriptor retaining complete KeyInfo XML
+     */
+    private KeyDescriptor key(final Element root) {
+        rejectUnknownAttributes(root, Set.of("use"));
+        byte[] keyInfo = null;
+        final List<byte[]> encryptionMethods = new ArrayList<>();
+        int rank = 0;
+        for (Element child : children(root)) {
+            final int current;
+            if (is(child, Saml.Namespaces.SIGNATURE, "KeyInfo")) {
+                current = 1;
+                if (keyInfo != null)
+                    duplicate("KeyDescriptor KeyInfo");
+                keyInfo = fragment(child);
+            } else if (is(child, Saml.Namespaces.METADATA, "EncryptionMethod")) {
+                current = 2;
+                encryptionMethods.add(fragment(child));
+            } else {
+                throw unsupported(child, "KeyDescriptor");
+            }
+            rank = ordered(rank, current, "KeyDescriptor");
+        }
+        if (keyInfo == null) {
+            throw new ValidateException("SAML KeyDescriptor requires ds:KeyInfo");
+        }
+        final Optional<String> use = text(root, "use");
+        final Optional<KeyDescriptor.Use> typedUse = use.isEmpty() ? Optional.empty()
+                : Optional.of(parseKeyUse(use.getOrNull()));
+        return new KeyDescriptor(typedUse, new KeyDescriptor.KeyInfo(keyInfo),
+                encryptionMethods.stream().map(KeyDescriptor.EncryptionMethod::new).toList());
+    }
+
+    /**
+     * Returns the lexical representation of an optional XML boolean.
+     *
+     * @param value optional boolean
+     * @return nullable canonical lexical value
+     */
+    private static String lexical(final Optional<Boolean> value) {
+        return value.isPresent() ? Boolean.toString(value.getOrNull()) : null;
+    }
+
+    /**
+     * Reads one SingleLogoutService endpoint.
+     *
+     * @param root endpoint element
+     * @return typed endpoint restricted to implemented bindings
+     */
+    private SingleLogoutServiceEndpoint logoutEndpoint(final Element root) {
+        return new SingleLogoutServiceEndpoint(binding(root), required(root, "Location"),
+                text(root, "ResponseLocation"), endpointChildren(root),
+                foreignAttributes(root, Set.of("Binding", "Location", "ResponseLocation")));
+    }
+
+    /**
+     * Creates a namespace-aware metadata element.
+     *
+     * @param document  owner DOM document
+     * @param localName local element name
+     * @return Metadata namespace element
+     */
+    private static Element metadata(final Document document, final String localName) {
+        return document.createElementNS(Saml.Namespaces.METADATA, "md:" + localName);
+    }
+
+    /**
+     * Adds one optional attribute when its value is present.
+     *
+     * @param element target element
+     * @param name    unqualified attribute name
+     * @param value   nullable attribute value
+     */
+    private static void optional(final Element element, final String name, final Object value) {
+        if (value != null)
+            element.setAttribute(name, value.toString());
+    }
+
+    /**
+     * Enforces non-decreasing SAML schema child order.
+     *
+     * @param previous preceding child rank
+     * @param current  current child rank
+     * @param parent   parent element label
+     * @return current rank
+     */
+    private static int ordered(final int previous, final int current, final String parent) {
+        if (current < previous)
+            throw new ValidateException("SAML Metadata " + parent + " child order is invalid");
+        return current;
+    }
+
+    /**
+     * Parses one bounded metadata document using hardened JAXP options.
+     *
+     * @param xml bounded source XML
+     * @return parsed DOM document
+     */
+    private Document parse(final byte[] xml) {
+        return parseStatic(xml);
+    }
+
+    /**
+     * Parses the constrained SAML Metadata key-use lexical value.
+     *
+     * @param value exact {@code signing} or {@code encryption} value
+     * @return matching typed key use
+     * @throws ValidateException if the value is outside the SAML Metadata enumeration
+     */
+    private static KeyDescriptor.Use parseKeyUse(final String value) {
+        for (KeyDescriptor.Use use : KeyDescriptor.Use.values()) {
+            if (use.value().equals(value)) {
+                return use;
+            }
+        }
+        throw new ValidateException("SAML KeyDescriptor use must be signing or encryption");
+    }
+
+    /**
+     * Parses one complete XML document with DTD and external resolution disabled.
+     *
+     * @param xml complete XML bytes
+     * @return namespace-aware DOM document
+     */
+    private static Document parseStatic(final byte[] xml) {
+        try {
+            return factory().newDocumentBuilder().parse(new ByteArrayInputStream(xml));
+        } catch (Exception exception) {
+            throw new ValidateException("SAML Metadata XML cannot be parsed securely", exception);
+        }
+    }
+
+    /**
+     * Rejects unknown unqualified attributes while permitting schema wildcard foreign attributes.
+     *
+     * @param element source element
+     * @param known   supported unqualified attribute names
+     */
+    private static void rejectUnknownAttributes(final Element element, final Set<String> known) {
+        foreignAttributes(element, known);
+    }
+
+    /**
+     * Requires an exact expanded element name.
+     *
+     * @param element   element to verify
+     * @param namespace required namespace URI
+     * @param localName required local name
+     */
+    private static void require(final Element element, final String namespace, final String localName) {
+        if (!is(element, namespace, localName)) {
+            throw new ValidateException("SAML Metadata root must be md:" + localName);
+        }
+    }
+
+    /**
+     * Requires one non-blank unqualified attribute.
+     *
+     * @param element source element
+     * @param name    attribute name
+     * @return required lexical value
+     */
+    private static String required(final Element element, final String name) {
+        if (!element.hasAttribute(name)) {
+            throw new ValidateException("SAML Metadata " + element.getLocalName() + " requires " + name);
+        }
+        return Assert.notBlank(
+                element.getAttribute(name),
+                "SAML Metadata " + element.getLocalName() + Symbol.C_SPACE + name + " must not be blank");
+    }
+
+    /**
+     * Reads required element text while prohibiting nested elements.
+     *
+     * @param element text-only element
+     * @param label   diagnostic label
+     * @return non-blank text content
+     */
+    private static String requiredContent(final Element element, final String label) {
+        if (!elementChildren(element).isEmpty()) {
+            throw new ValidateException("SAML Metadata " + label + " must be text-only");
+        }
+        return Assert.notBlank(element.getTextContent(), "SAML Metadata " + label + " must not be blank");
+    }
+
+    /**
+     * Writes common role descriptor attributes.
+     *
+     * @param root          target role element
+     * @param id            optional XML ID
+     * @param validUntil    optional expiration instant
+     * @param cacheDuration optional XML duration
+     * @param protocols     supported protocol namespace URIs
+     * @param errorUrl      optional error URL
+     */
+    private static void roleAttributes(
+            final Element root,
+            final Optional<String> id,
+            final Optional<Instant> validUntil,
+            final Optional<String> cacheDuration,
+            final List<String> protocols,
+            final Optional<String> errorUrl) {
+        optional(root, "ID", id.getOrNull());
+        optional(root, "validUntil", validUntil.isPresent() ? validUntil.getOrNull().toString() : null);
+        optional(root, "cacheDuration", cacheDuration.getOrNull());
+        attribute(root, "protocolSupportEnumeration", String.join(Symbol.SPACE, protocols));
+        optional(root, "errorURL", errorUrl.getOrNull());
+    }
+
+    /**
+     * Serializes a complete DOM tree without changing its semantic namespace content.
+     *
+     * @param source document or element to serialize
+     * @return UTF-8 XML bytes without an XML declaration
+     */
+    private static byte[] serialize(final Node source) {
+        try {
+            final TransformerFactory factory = TransformerFactory.newInstance();
+            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, Normal.EMPTY);
+            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET, Normal.EMPTY);
+            final Transformer transformer = factory.newTransformer();
+            transformer.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "yes");
+            transformer.setOutputProperty(OutputKeys.ENCODING, Charset.UTF_8.name());
+            final ByteArrayOutputStream output = new ByteArrayOutputStream();
+            transformer.transform(new DOMSource(source), new StreamResult(output));
+            return output.toByteArray();
+        } catch (Exception exception) {
+            throw new ValidateException("SAML Metadata XML cannot be serialized securely", exception);
+        }
     }
 
     /**
@@ -1166,39 +1011,14 @@ public class MetadataCodec {
     }
 
     /**
-     * Reads one signing or encryption key descriptor.
+     * Creates a namespace-aware XML Signature element.
      *
-     * @param root KeyDescriptor element
-     * @return typed key descriptor retaining complete KeyInfo XML
+     * @param document  owner DOM document
+     * @param localName local element name
+     * @return XML Signature namespace element
      */
-    private KeyDescriptor key(final Element root) {
-        rejectUnknownAttributes(root, Set.of("use"));
-        byte[] keyInfo = null;
-        final List<byte[]> encryptionMethods = new ArrayList<>();
-        int rank = 0;
-        for (Element child : children(root)) {
-            final int current;
-            if (is(child, Saml.Namespaces.SIGNATURE, "KeyInfo")) {
-                current = 1;
-                if (keyInfo != null)
-                    duplicate("KeyDescriptor KeyInfo");
-                keyInfo = fragment(child);
-            } else if (is(child, Saml.Namespaces.METADATA, "EncryptionMethod")) {
-                current = 2;
-                encryptionMethods.add(fragment(child));
-            } else {
-                throw unsupported(child, "KeyDescriptor");
-            }
-            rank = ordered(rank, current, "KeyDescriptor");
-        }
-        if (keyInfo == null) {
-            throw new ValidateException("SAML KeyDescriptor requires ds:KeyInfo");
-        }
-        final Optional<String> use = text(root, "use");
-        final Optional<KeyDescriptor.Use> typedUse = use.isEmpty() ? Optional.empty()
-                : Optional.of(parseKeyUse(use.getOrNull()));
-        return new KeyDescriptor(typedUse, new KeyDescriptor.KeyInfo(keyInfo),
-                encryptionMethods.stream().map(KeyDescriptor.EncryptionMethod::new).toList());
+    private static Element signature(final Document document, final String localName) {
+        return document.createElementNS(Saml.Namespaces.SIGNATURE, "ds:" + localName);
     }
 
     /**
@@ -1214,57 +1034,52 @@ public class MetadataCodec {
     }
 
     /**
-     * Reads one SingleLogoutService endpoint.
+     * Reads one optional unqualified attribute without trimming its lexical value.
      *
-     * @param root endpoint element
-     * @return typed endpoint restricted to implemented bindings
+     * @param element source element
+     * @param name    attribute name
+     * @return optional exact lexical value
      */
-    private SingleLogoutServiceEndpoint logoutEndpoint(final Element root) {
-        return new SingleLogoutServiceEndpoint(binding(root), required(root, "Location"),
-                text(root, "ResponseLocation"), endpointChildren(root),
-                foreignAttributes(root, Set.of("Binding", "Location", "ResponseLocation")));
+    private static Optional<String> text(final Element element, final String name) {
+        return element.hasAttribute(name) ? Optional.of(element.getAttribute(name)) : Optional.empty();
     }
 
     /**
-     * Reads one indexed AssertionConsumerService endpoint.
+     * Adds repeated text-only metadata children.
      *
-     * @param root endpoint element
-     * @return typed indexed endpoint restricted to HTTP-POST
+     * @param parent    parent metadata element
+     * @param localName child local name
+     * @param values    ordered text values
      */
-    private AssertionConsumerServiceEndpoint consumerEndpoint(final Element root) {
-        final SamlBinding binding = binding(root);
-        if (!SamlBinding.HTTP_POST.equals(binding)) {
-            throw new ValidateException("SAML runtime requires AssertionConsumerService to use HTTP-POST");
+    private static void textElements(final Element parent, final String localName, final List<String> values) {
+        for (String value : values) {
+            final Element child = metadata(parent.getOwnerDocument(), localName);
+            child.setTextContent(value);
+            parent.appendChild(child);
         }
-        return new AssertionConsumerServiceEndpoint(binding, required(root, "Location"), text(root, "ResponseLocation"),
-                endpointChildren(root),
-                foreignAttributes(root, Set.of("Binding", "Location", "ResponseLocation", "index", "isDefault")),
-                integer(root, "index"), bool(root, "isDefault"));
     }
 
     /**
-     * Parses one bounded metadata document using hardened JAXP options.
+     * Splits an XML whitespace-separated URI list.
      *
-     * @param xml bounded source XML
-     * @return parsed DOM document
+     * @param value required lexical list
+     * @return immutable non-empty token list
      */
-    private Document parse(final byte[] xml) {
-        return parseStatic(xml);
+    private static List<String> tokens(final String value) {
+        return List.of(value.trim().split("\\s+"));
     }
 
     /**
-     * Enforces the configured metadata byte ceiling and takes a defensive copy.
+     * Creates an unsupported-core-element validation failure.
      *
-     * @param value source bytes
-     * @param label diagnostic label
-     * @return bounded copied bytes
+     * @param element unsupported child
+     * @param parent  parent label
+     * @return validation failure ready to throw
      */
-    private byte[] bounded(final byte[] value, final String label) {
-        final byte[] source = Assert.notNull(value, label + " must not be null");
-        if (source.length == 0 || source.length > maximumBytes) {
-            throw new ValidateException(label + " must contain between 1 and " + maximumBytes + " bytes");
-        }
-        return source.clone();
+    private static ValidateException unsupported(final Element element, final String parent) {
+        return new ValidateException("Unsupported SAML Metadata " + parent + " child: {" + element.getNamespaceURI()
+                + Symbol.C_BRACE_RIGHT + element.getLocalName());
+
     }
 
     /**
@@ -1303,6 +1118,191 @@ public class MetadataCodec {
         }
         for (Element child : elementChildren(element))
             validateTree(child, depth + 1, ids);
+    }
+
+    /**
+     * Writes a common or indexed Metadata endpoint.
+     *
+     * @param document         owner DOM document
+     * @param localName        endpoint element local name
+     * @param binding          binding URI
+     * @param location         endpoint location URI
+     * @param responseLocation optional response location URI
+     * @param extensions       ordered foreign child elements
+     * @param attributes       ordered foreign attributes
+     * @param index            optional required index for indexed endpoints
+     * @param defaultEndpoint  optional default marker
+     * @return endpoint element
+     */
+    private static Element writeEndpoint(
+            final Document document,
+            final String localName,
+            final SamlBinding binding,
+            final String location,
+            final Optional<String> responseLocation,
+            final List<byte[]> extensions,
+            final Map<QName, String> attributes,
+            final Integer index,
+            final Optional<Boolean> defaultEndpoint) {
+        final Element root = metadata(document, localName);
+        attribute(root, "Binding", binding.value());
+        attribute(root, "Location", location);
+        optional(root, "ResponseLocation", responseLocation.getOrNull());
+        if (index != null)
+            attribute(root, "index", Integer.toString(index));
+        optional(root, "isDefault", lexical(defaultEndpoint));
+        foreignAttributes(root, attributes);
+        appendAll(root, extensions, null, null, true);
+        return root;
+    }
+
+    /**
+     * Writes an IdP role in SAML Metadata schema order.
+     *
+     * @param document owner DOM document
+     * @param value    typed IdP role
+     * @return role element
+     */
+    private static Element writeIdentityProvider(final Document document, final IdpSsoDescriptor value) {
+        final Element root = metadata(document, "IDPSSODescriptor");
+        roleAttributes(
+                root,
+                value.id(),
+                value.validUntil(),
+                value.cacheDuration(),
+                value.protocolSupportEnumeration(),
+                value.errorUrl());
+        optional(root, "WantAuthnRequestsSigned", lexical(value.wantAuthnRequestsSigned()));
+        appendOptional(root, value.signature(), Saml.Namespaces.SIGNATURE, "Signature");
+        extensions(root, value.extensions());
+        for (KeyDescriptor key : value.keys())
+            root.appendChild(writeKey(document, key));
+        appendOptional(root, value.organization(), Saml.Namespaces.METADATA, "Organization");
+        appendAll(root, value.contacts(), Saml.Namespaces.METADATA, "ContactPerson", false);
+        for (SingleLogoutServiceEndpoint endpoint : value.singleLogoutServices()) {
+            root.appendChild(
+                    writeEndpoint(
+                            document,
+                            "SingleLogoutService",
+                            endpoint.binding(),
+                            endpoint.location(),
+                            endpoint.responseLocation(),
+                            endpoint.extensions(),
+                            endpoint.attributes(),
+                            null,
+                            Optional.empty()));
+        }
+        textElements(root, "NameIDFormat", value.nameIdFormats());
+        for (SingleSignOnServiceEndpoint endpoint : value.singleSignOnServices()) {
+            root.appendChild(
+                    writeEndpoint(
+                            document,
+                            "SingleSignOnService",
+                            endpoint.binding(),
+                            endpoint.location(),
+                            endpoint.responseLocation(),
+                            endpoint.extensions(),
+                            endpoint.attributes(),
+                            null,
+                            Optional.empty()));
+        }
+        return root;
+    }
+
+    /**
+     * Writes one metadata key descriptor.
+     *
+     * @param document owner DOM document
+     * @param value    typed key descriptor
+     * @return KeyDescriptor element
+     */
+    private static Element writeKey(final Document document, final KeyDescriptor value) {
+        final Element root = metadata(document, "KeyDescriptor");
+        optional(root, "use", value.use().isPresent() ? value.use().getOrNull().value() : null);
+        append(root, value.keyInfo().xml(), Saml.Namespaces.SIGNATURE, "KeyInfo", false);
+        appendAll(
+                root,
+                value.encryptionMethods().stream().map(KeyDescriptor.EncryptionMethod::xml).toList(),
+                Saml.Namespaces.METADATA,
+                "EncryptionMethod",
+                false);
+        return root;
+    }
+
+    /**
+     * Writes an SP role in SAML Metadata schema order.
+     *
+     * @param document owner DOM document
+     * @param value    typed SP role
+     * @return role element
+     */
+    private static Element writeServiceProvider(final Document document, final SpSsoDescriptor value) {
+        final Element root = metadata(document, "SPSSODescriptor");
+        roleAttributes(
+                root,
+                value.id(),
+                value.validUntil(),
+                value.cacheDuration(),
+                value.protocolSupportEnumeration(),
+                value.errorUrl());
+        optional(root, "AuthnRequestsSigned", lexical(value.authnRequestsSigned()));
+        optional(root, "WantAssertionsSigned", lexical(value.wantAssertionsSigned()));
+        appendOptional(root, value.signature(), Saml.Namespaces.SIGNATURE, "Signature");
+        extensions(root, value.extensions());
+        for (KeyDescriptor key : value.keys())
+            root.appendChild(writeKey(document, key));
+        appendOptional(root, value.organization(), Saml.Namespaces.METADATA, "Organization");
+        appendAll(root, value.contacts(), Saml.Namespaces.METADATA, "ContactPerson", false);
+        for (SingleLogoutServiceEndpoint endpoint : value.singleLogoutServices()) {
+            root.appendChild(
+                    writeEndpoint(
+                            document,
+                            "SingleLogoutService",
+                            endpoint.binding(),
+                            endpoint.location(),
+                            endpoint.responseLocation(),
+                            endpoint.extensions(),
+                            endpoint.attributes(),
+                            null,
+                            Optional.empty()));
+        }
+        textElements(root, "NameIDFormat", value.nameIdFormats());
+        for (AssertionConsumerServiceEndpoint endpoint : value.assertionConsumerServices()) {
+            root.appendChild(
+                    writeEndpoint(
+                            document,
+                            "AssertionConsumerService",
+                            endpoint.binding(),
+                            endpoint.location(),
+                            endpoint.responseLocation(),
+                            endpoint.extensions(),
+                            endpoint.attributes(),
+                            endpoint.index(),
+                            endpoint.defaultEndpoint()));
+        }
+        appendAll(
+                root,
+                value.attributeConsumingServices(),
+                Saml.Namespaces.METADATA,
+                "AttributeConsumingService",
+                false);
+        return root;
+    }
+
+    /**
+     * Determines whether a Fabric media type represents XML.
+     *
+     * @param media response media type
+     * @return whether the type is application/xml, text/xml, or a structured +xml type
+     */
+    private static boolean xml(final MediaType media) {
+        if (media == null)
+            return false;
+        final String type = media.type();
+        final String subtype = media.subtype();
+        return subtype != null && (("application".equalsIgnoreCase(type) && "xml".equalsIgnoreCase(subtype))
+                || ("text".equalsIgnoreCase(type) && "xml".equalsIgnoreCase(subtype))
+                || StringKit.toLowerCase(subtype).endsWith("+xml"));
     }
 
 }

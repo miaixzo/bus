@@ -150,162 +150,13 @@ public enum Unit {
     }
 
     /**
-     * Gets the by id.
+     * Returns the string representation.
      *
-     * @param id the id.
-     * @return the by id.
+     * @return the string representation.
      */
-    public static Unit getById(int id) {
-        return ID_TO_UNIT.getOrDefault(id, PIXEL);
-    }
-
-    /**
-     * Gets the by name.
-     *
-     * @param name the name.
-     * @return the by name.
-     */
-    public static Optional<Unit> getByName(String name) {
-        return Optional.ofNullable(NAME_TO_UNIT.get(name));
-    }
-
-    /**
-     * Gets the by abbreviation.
-     *
-     * @param abbreviation the abbreviation.
-     * @return the by abbreviation.
-     */
-    public static Optional<Unit> getByAbbreviation(String abbreviation) {
-        return Optional.ofNullable(ABBREV_TO_UNIT.get(abbreviation));
-    }
-
-    /**
-     * Gets the physical units.
-     *
-     * @return the physical units.
-     */
-    public static List<Unit> getPhysicalUnits() {
-        return filtered(unit -> unit != PIXEL);
-    }
-
-    /**
-     * Gets the metric units.
-     *
-     * @return the metric units.
-     */
-    public static List<Unit> getMetricUnits() {
-        return getUnitsBySystem(UnitSystem.METRIC);
-    }
-
-    /**
-     * Gets the imperial units.
-     *
-     * @return the imperial units.
-     */
-    public static List<Unit> getImperialUnits() {
-        return getUnitsBySystem(UnitSystem.IMPERIAL);
-    }
-
-    /**
-     * Gets the units by system.
-     *
-     * @param system the system.
-     * @return the units by system.
-     */
-    public static List<Unit> getUnitsBySystem(UnitSystem system) {
-        return filtered(unit -> unit.system == system);
-    }
-
-    /**
-     * Executes the filtered operation.
-     *
-     * @param filter the filter.
-     * @return the operation result.
-     */
-    private static List<Unit> filtered(PredicateX<Unit> filter) {
-        return Arrays.stream(values()).filter(filter).sorted(Comparator.comparingInt(Unit::getId)).toList();
-    }
-
-    /**
-     * Finds the best unit.
-     *
-     * @param valueInMeters   the value in meters.
-     * @param preferredSystem the preferred system.
-     * @return the operation result.
-     */
-    public static Unit findBestUnit(double valueInMeters, UnitSystem preferredSystem) {
-        return getUnitsBySystem(preferredSystem).stream().filter(unit -> unit != PIXEL)
-                .min(Comparator.comparingDouble(unit -> score(unit.fromMeters(valueInMeters)))).orElse(METER);
-    }
-
-    /**
-     * Executes the score operation.
-     *
-     * @param value the value.
-     * @return the operation result.
-     */
-    private static double score(double value) {
-        double abs = Math.abs(value);
-        if (abs == 0.0) {
-            return 0.0;
-        }
-        double log = Math.abs(Math.log10(abs));
-        return abs >= 0.1 && abs <= 1000.0 ? log : log + 10.0;
-    }
-
-    /**
-     * Gets the id.
-     *
-     * @return the id.
-     */
-    public int getId() {
-        return id;
-    }
-
-    /**
-     * Gets the full name.
-     *
-     * @return the full name.
-     */
-    public String getFullName() {
+    @Override
+    public String toString() {
         return fullName;
-    }
-
-    /**
-     * Gets the abbreviation.
-     *
-     * @return the abbreviation.
-     */
-    public String getAbbreviation() {
-        return abbreviation;
-    }
-
-    /**
-     * Gets the factor to meters.
-     *
-     * @return the factor to meters.
-     */
-    public double getFactorToMeters() {
-        return factorToMeters;
-    }
-
-    /**
-     * Gets the system.
-     *
-     * @return the system.
-     */
-    public UnitSystem getSystem() {
-        return system;
-    }
-
-    /**
-     * Gets the conversion ratio.
-     *
-     * @param calibrationRatio the calibration ratio.
-     * @return the conversion ratio.
-     */
-    public double getConversionRatio(double calibrationRatio) {
-        return calibrationRatio / factorToMeters;
     }
 
     /**
@@ -326,13 +177,15 @@ public enum Unit {
     }
 
     /**
-     * Converts this value to meters.
+     * Finds the best unit.
      *
-     * @param value the value.
+     * @param valueInMeters   the value in meters.
+     * @param preferredSystem the preferred system.
      * @return the operation result.
      */
-    public double toMeters(double value) {
-        return value * factorToMeters;
+    public static Unit findBestUnit(double valueInMeters, UnitSystem preferredSystem) {
+        return getUnitsBySystem(preferredSystem).stream().filter(unit -> unit != PIXEL)
+                .min(Comparator.comparingDouble(unit -> score(unit.fromMeters(valueInMeters)))).orElse(METER);
     }
 
     /**
@@ -343,6 +196,100 @@ public enum Unit {
      */
     public double fromMeters(double meters) {
         return meters / factorToMeters;
+    }
+
+    /**
+     * Gets the abbreviation.
+     *
+     * @return the abbreviation.
+     */
+    public String getAbbreviation() {
+        return abbreviation;
+    }
+
+    /**
+     * Gets the by abbreviation.
+     *
+     * @param abbreviation the abbreviation.
+     * @return the by abbreviation.
+     */
+    public static Optional<Unit> getByAbbreviation(String abbreviation) {
+        return Optional.ofNullable(ABBREV_TO_UNIT.get(abbreviation));
+    }
+
+    /**
+     * Gets the by id.
+     *
+     * @param id the id.
+     * @return the by id.
+     */
+    public static Unit getById(int id) {
+        return ID_TO_UNIT.getOrDefault(id, PIXEL);
+    }
+
+    /**
+     * Gets the by name.
+     *
+     * @param name the name.
+     * @return the by name.
+     */
+    public static Optional<Unit> getByName(String name) {
+        return Optional.ofNullable(NAME_TO_UNIT.get(name));
+    }
+
+    /**
+     * Gets the conversion ratio.
+     *
+     * @param calibrationRatio the calibration ratio.
+     * @return the conversion ratio.
+     */
+    public double getConversionRatio(double calibrationRatio) {
+        return calibrationRatio / factorToMeters;
+    }
+
+    /**
+     * Gets the factor to meters.
+     *
+     * @return the factor to meters.
+     */
+    public double getFactorToMeters() {
+        return factorToMeters;
+    }
+
+    /**
+     * Gets the full name.
+     *
+     * @return the full name.
+     */
+    public String getFullName() {
+        return fullName;
+    }
+
+    /**
+     * Gets the id.
+     *
+     * @return the id.
+     */
+    public int getId() {
+        return id;
+    }
+
+    /**
+     * Gets the imperial units.
+     *
+     * @return the imperial units.
+     */
+    public static List<Unit> getImperialUnits() {
+        return getUnitsBySystem(UnitSystem.IMPERIAL);
+    }
+
+    /**
+     * Gets the metric units.
+     *
+     * @return the metric units.
+     */
+    public static List<Unit> getMetricUnits() {
+        return getUnitsBySystem(UnitSystem.METRIC);
     }
 
     /**
@@ -364,13 +311,31 @@ public enum Unit {
     }
 
     /**
-     * Finds the adjacent unit.
+     * Gets the physical units.
      *
-     * @param targetId the target id.
-     * @return the operation result.
+     * @return the physical units.
      */
-    private Optional<Unit> findAdjacentUnit(int targetId) {
-        return Arrays.stream(values()).filter(unit -> unit.system == system && unit.id == targetId).findFirst();
+    public static List<Unit> getPhysicalUnits() {
+        return filtered(unit -> unit != PIXEL);
+    }
+
+    /**
+     * Gets the system.
+     *
+     * @return the system.
+     */
+    public UnitSystem getSystem() {
+        return system;
+    }
+
+    /**
+     * Gets the units by system.
+     *
+     * @param system the system.
+     * @return the units by system.
+     */
+    public static List<Unit> getUnitsBySystem(UnitSystem system) {
+        return filtered(unit -> unit.system == system);
     }
 
     /**
@@ -384,13 +349,48 @@ public enum Unit {
     }
 
     /**
-     * Returns the string representation.
+     * Converts this value to meters.
      *
-     * @return the string representation.
+     * @param value the value.
+     * @return the operation result.
      */
-    @Override
-    public String toString() {
-        return fullName;
+    public double toMeters(double value) {
+        return value * factorToMeters;
+    }
+
+    /**
+     * Executes the filtered operation.
+     *
+     * @param filter the filter.
+     * @return the operation result.
+     */
+    private static List<Unit> filtered(PredicateX<Unit> filter) {
+        return Arrays.stream(values()).filter(filter).sorted(Comparator.comparingInt(Unit::getId)).toList();
+    }
+
+    /**
+     * Finds the adjacent unit.
+     *
+     * @param targetId the target id.
+     * @return the operation result.
+     */
+    private Optional<Unit> findAdjacentUnit(int targetId) {
+        return Arrays.stream(values()).filter(unit -> unit.system == system && unit.id == targetId).findFirst();
+    }
+
+    /**
+     * Executes the score operation.
+     *
+     * @param value the value.
+     * @return the operation result.
+     */
+    private static double score(double value) {
+        double abs = Math.abs(value);
+        if (abs == 0.0) {
+            return 0.0;
+        }
+        double log = Math.abs(Math.log10(abs));
+        return abs >= 0.1 && abs <= 1000.0 ? log : log + 10.0;
     }
 
     /**
@@ -426,21 +426,21 @@ public enum Unit {
         }
 
         /**
-         * Gets the display name.
-         *
-         * @return the display name.
-         */
-        public String getDisplayName() {
-            return displayName;
-        }
-
-        /**
          * Returns the string representation.
          *
          * @return the string representation.
          */
         @Override
         public String toString() {
+            return displayName;
+        }
+
+        /**
+         * Gets the display name.
+         *
+         * @return the display name.
+         */
+        public String getDisplayName() {
             return displayName;
         }
 

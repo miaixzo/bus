@@ -53,6 +53,52 @@ public class CastKit {
     }
 
     /**
+     * Down-casts a generic collection. For example, converts a {@code Collection<Number>} to a
+     * {@code Collection<Integer>}.
+     *
+     * @param <T>        The target element type (subclass).
+     * @param collection The collection to cast.
+     * @return The cast collection.
+     */
+    public static <T> Collection<T> castDown(final Collection<? super T> collection) {
+        return (Collection<T>) collection;
+    }
+
+    /**
+     * Down-casts a generic set. For example, converts a {@code Set<Number>} to a {@code Set<Integer>}.
+     *
+     * @param <T> The target element type (subclass).
+     * @param set The set to cast.
+     * @return The cast set.
+     */
+    public static <T> Set<T> castDown(final Set<? super T> set) {
+        return (Set<T>) set;
+    }
+
+    /**
+     * Down-casts a generic list. For example, converts a {@code List<Number>} to a {@code List<Integer>}.
+     *
+     * @param <T>  The target element type (subclass).
+     * @param list The list to cast.
+     * @return The cast list.
+     */
+    public static <T> List<T> castDown(final List<? super T> list) {
+        return (List<T>) list;
+    }
+
+    /**
+     * Down-casts a generic map. For example, converts a {@code Map<Number, Number>} to a {@code Map<Integer, Integer>}.
+     *
+     * @param <K> The target key type (subclass).
+     * @param <V> The target value type (subclass).
+     * @param map The map to cast.
+     * @return The cast map.
+     */
+    public static <K, V> Map<K, V> castDown(final Map<? super K, ? super V> map) {
+        return (Map<K, V>) map;
+    }
+
+    /**
      * Forcefully casts an object to a specified type.
      *
      * @param <T>        The target type.
@@ -77,18 +123,6 @@ public class CastKit {
     }
 
     /**
-     * Down-casts a generic collection. For example, converts a {@code Collection<Number>} to a
-     * {@code Collection<Integer>}.
-     *
-     * @param <T>        The target element type (subclass).
-     * @param collection The collection to cast.
-     * @return The cast collection.
-     */
-    public static <T> Collection<T> castDown(final Collection<? super T> collection) {
-        return (Collection<T>) collection;
-    }
-
-    /**
      * Up-casts a generic set. For example, converts a {@code Set<Integer>} to a {@code Set<Number>}.
      *
      * @param <T> The target element type (superclass).
@@ -96,17 +130,6 @@ public class CastKit {
      * @return The cast set.
      */
     public static <T> Set<T> castUp(final Set<? extends T> set) {
-        return (Set<T>) set;
-    }
-
-    /**
-     * Down-casts a generic set. For example, converts a {@code Set<Number>} to a {@code Set<Integer>}.
-     *
-     * @param <T> The target element type (subclass).
-     * @param set The set to cast.
-     * @return The cast set.
-     */
-    public static <T> Set<T> castDown(final Set<? super T> set) {
         return (Set<T>) set;
     }
 
@@ -122,17 +145,6 @@ public class CastKit {
     }
 
     /**
-     * Down-casts a generic list. For example, converts a {@code List<Number>} to a {@code List<Integer>}.
-     *
-     * @param <T>  The target element type (subclass).
-     * @param list The list to cast.
-     * @return The cast list.
-     */
-    public static <T> List<T> castDown(final List<? super T> list) {
-        return (List<T>) list;
-    }
-
-    /**
      * Up-casts a generic map. For example, converts a {@code Map<Integer, Integer>} to a {@code Map<Number, Number>}.
      *
      * @param <K> The target key type (superclass).
@@ -141,18 +153,6 @@ public class CastKit {
      * @return The cast map.
      */
     public static <K, V> Map<K, V> castUp(final Map<? extends K, ? extends V> map) {
-        return (Map<K, V>) map;
-    }
-
-    /**
-     * Down-casts a generic map. For example, converts a {@code Map<Number, Number>} to a {@code Map<Integer, Integer>}.
-     *
-     * @param <K> The target key type (subclass).
-     * @param <V> The target value type (subclass).
-     * @param map The map to cast.
-     * @return The cast map.
-     */
-    public static <K, V> Map<K, V> castDown(final Map<? super K, ? super V> map) {
         return (Map<K, V>) map;
     }
 

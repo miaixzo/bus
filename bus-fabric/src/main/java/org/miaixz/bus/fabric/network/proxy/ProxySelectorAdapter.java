@@ -64,6 +64,21 @@ public class ProxySelectorAdapter {
     }
 
     /**
+     * Reports connection failure to the selector.
+     *
+     * @param uri     target URI whose connection attempt failed
+     * @param address proxy socket address used by the failed attempt
+     * @param failure I/O failure reported to the wrapped selector
+     * @throws ValidateException if any argument is {@code null}
+     */
+    public void connectFailed(final URI uri, final SocketAddress address, final IOException failure) {
+        selector.connectFailed(
+                Assert.notNull(uri, () -> new ValidateException("URI must not be null")),
+                Assert.notNull(address, () -> new ValidateException("Socket address must not be null")),
+                Assert.notNull(failure, () -> new ValidateException("Failure must not be null")));
+    }
+
+    /**
      * Wraps a JDK selector.
      *
      * @param selector JDK proxy selector to delegate to
@@ -84,31 +99,6 @@ public class ProxySelectorAdapter {
             }
             return cachedAdapter;
         }
-    }
-
-    /**
-     * Converts one JDK proxy decision into the route-level proxy model used by fabric connectors.
-     *
-     * @param proxy non-null JDK proxy returned by {@link ProxySelector#select(URI)}
-     * @return direct, HTTP, or SOCKS plan using the proxy host string and port
-     * @throws ValidateException if {@code proxy} is {@code null}
-     * @throws ProtocolException if a non-direct proxy address is not an {@link InetSocketAddress}
-     */
-    private static ProxyPlan plan(final Proxy proxy) {
-        final Proxy current = Assert.notNull(proxy, () -> new ValidateException("Proxy must not be null"));
-        if (current.type() == Proxy.Type.DIRECT) {
-            return ProxyPlan.direct();
-        }
-        if (!(current.address() instanceof InetSocketAddress address)) {
-            throw new ProtocolException("ProxySelector returned unsupported address");
-        }
-        final String host = address.getHostString();
-        final int port = address.getPort();
-        return switch (current.type()) {
-            case HTTP -> ProxyPlan.http(new Address(Protocol.HTTP.name, host, port, Symbol.SLASH));
-            case SOCKS -> ProxyPlan.socks(new Address(Protocol.TCP.name, host, port, Symbol.SLASH));
-            case DIRECT -> ProxyPlan.direct();
-        };
     }
 
     /**
@@ -148,18 +138,28 @@ public class ProxySelectorAdapter {
     }
 
     /**
-     * Reports connection failure to the selector.
+     * Converts one JDK proxy decision into the route-level proxy model used by fabric connectors.
      *
-     * @param uri     target URI whose connection attempt failed
-     * @param address proxy socket address used by the failed attempt
-     * @param failure I/O failure reported to the wrapped selector
-     * @throws ValidateException if any argument is {@code null}
+     * @param proxy non-null JDK proxy returned by {@link ProxySelector#select(URI)}
+     * @return direct, HTTP, or SOCKS plan using the proxy host string and port
+     * @throws ValidateException if {@code proxy} is {@code null}
+     * @throws ProtocolException if a non-direct proxy address is not an {@link InetSocketAddress}
      */
-    public void connectFailed(final URI uri, final SocketAddress address, final IOException failure) {
-        selector.connectFailed(
-                Assert.notNull(uri, () -> new ValidateException("URI must not be null")),
-                Assert.notNull(address, () -> new ValidateException("Socket address must not be null")),
-                Assert.notNull(failure, () -> new ValidateException("Failure must not be null")));
+    private static ProxyPlan plan(final Proxy proxy) {
+        final Proxy current = Assert.notNull(proxy, () -> new ValidateException("Proxy must not be null"));
+        if (current.type() == Proxy.Type.DIRECT) {
+            return ProxyPlan.direct();
+        }
+        if (!(current.address() instanceof InetSocketAddress address)) {
+            throw new ProtocolException("ProxySelector returned unsupported address");
+        }
+        final String host = address.getHostString();
+        final int port = address.getPort();
+        return switch (current.type()) {
+            case HTTP -> ProxyPlan.http(new Address(Protocol.HTTP.name, host, port, Symbol.SLASH));
+            case SOCKS -> ProxyPlan.socks(new Address(Protocol.TCP.name, host, port, Symbol.SLASH));
+            case DIRECT -> ProxyPlan.direct();
+        };
     }
 
 }

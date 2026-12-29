@@ -29,19 +29,19 @@ import org.miaixz.bus.metrics.observe.tag.Attributes;
 public interface ObservableMeasurement {
 
     /**
-     * Records a signed 64-bit value.
-     *
-     * @param value      observed value
-     * @param attributes resource attributes matching the family schema
-     */
-    void recordLong(long value, Attributes attributes);
-
-    /**
      * Records a finite double value.
      *
      * @param value      observed value
      * @param attributes resource attributes matching the family schema
      */
     void recordDouble(double value, Attributes attributes);
+
+    /**
+     * Records a signed 64-bit value.
+     *
+     * @param value      observed value
+     * @param attributes resource attributes matching the family schema
+     */
+    void recordLong(long value, Attributes attributes);
 
 }

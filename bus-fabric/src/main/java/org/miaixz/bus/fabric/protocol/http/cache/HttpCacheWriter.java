@@ -96,30 +96,6 @@ final class HttpCacheWriter implements Payload, AutoCloseable {
     }
 
     /**
-     * Returns the length reported by the network payload.
-     *
-     * @return delegated byte length, or the delegate's unknown-length sentinel
-     */
-    @Override
-    public long length() {
-        return delegate.length();
-    }
-
-    /**
-     * Opens the payload once and returns a source that copies consumed bytes to the cache writer.
-     *
-     * @return source that commits the cache at end-of-stream and aborts it on failure or premature close
-     */
-    @Override
-    public Source source() {
-        if (!opened.compareAndSet(false, true)) {
-            throw new StatefulException("Cache writing payload can only be opened once");
-        }
-        current = delegate.source();
-        return new CacheWritingSource(current, writer, this::commit, this::abort);
-    }
-
-    /**
      * Materializes the body while populating the cache, using the default size limit.
      *
      * @return complete payload bytes
@@ -138,6 +114,48 @@ final class HttpCacheWriter implements Payload, AutoCloseable {
     @Override
     public byte[] bytes(final long maxBytes) {
         return Payload.materialize(this, maxBytes, "HttpCacheWriter.bytes(long)");
+    }
+
+    /**
+     * Aborts an unfinished cache write and closes the opened network source on a best-effort basis.
+     */
+    @Override
+    public void close() {
+        abort();
+    }
+
+    /**
+     * Returns the length reported by the network payload.
+     *
+     * @return delegated byte length, or the delegate's unknown-length sentinel
+     */
+    @Override
+    public long length() {
+        return delegate.length();
+    }
+
+    /**
+     * Returns whether this payload is repeatable.
+     *
+     * @return always false because the delegate source can be opened only once
+     */
+    @Override
+    public boolean repeatable() {
+        return false;
+    }
+
+    /**
+     * Opens the payload once and returns a source that copies consumed bytes to the cache writer.
+     *
+     * @return source that commits the cache at end-of-stream and aborts it on failure or premature close
+     */
+    @Override
+    public Source source() {
+        if (!opened.compareAndSet(false, true)) {
+            throw new StatefulException("Cache writing payload can only be opened once");
+        }
+        current = delegate.source();
+        return new CacheWritingSource(current, writer, this::commit, this::abort);
     }
 
     /**
@@ -165,35 +183,6 @@ final class HttpCacheWriter implements Payload, AutoCloseable {
     }
 
     /**
-     * Returns whether this payload is repeatable.
-     *
-     * @return always false because the delegate source can be opened only once
-     */
-    @Override
-    public boolean repeatable() {
-        return false;
-    }
-
-    /**
-     * Aborts an unfinished cache write and closes the opened network source on a best-effort basis.
-     */
-    @Override
-    public void close() {
-        abort();
-    }
-
-    /**
-     * Publishes the cache writer after the entire network body has been consumed.
-     */
-    private void commit() {
-        if (!finished.compareAndSet(false, true)) {
-            return;
-        }
-        writer.commit();
-        FunctionKit.runUnwrapped(commitCallback);
-    }
-
-    /**
      * Aborts the cache writer and closes the current response stream when the cached copy is incomplete.
      */
     private void abort() {
@@ -209,6 +198,17 @@ final class HttpCacheWriter implements Payload, AutoCloseable {
                 // Best-effort close after abort.
             }
         }
+    }
+
+    /**
+     * Publishes the cache writer after the entire network body has been consumed.
+     */
+    private void commit() {
+        if (!finished.compareAndSet(false, true)) {
+            return;
+        }
+        writer.commit();
+        FunctionKit.runUnwrapped(commitCallback);
     }
 
     /**
@@ -263,6 +263,19 @@ final class HttpCacheWriter implements Payload, AutoCloseable {
         }
 
         /**
+         * Closes the delegate source and aborts the cache operation if end-of-stream was not reached.
+         *
+         * @throws IOException when source close fails
+         */
+        @Override
+        public void close() throws IOException {
+            if (closed.compareAndSet(false, true)) {
+                FunctionKit.runUnwrapped(abort);
+            }
+            source.close();
+        }
+
+        /**
          * Reads bytes and writes them to cache.
          *
          * @param target    caller buffer receiving bytes from the network source
@@ -302,19 +315,6 @@ final class HttpCacheWriter implements Payload, AutoCloseable {
         @Override
         public Timeout timeout() {
             return source.timeout();
-        }
-
-        /**
-         * Closes the delegate source and aborts the cache operation if end-of-stream was not reached.
-         *
-         * @throws IOException when source close fails
-         */
-        @Override
-        public void close() throws IOException {
-            if (closed.compareAndSet(false, true)) {
-                FunctionKit.runUnwrapped(abort);
-            }
-            source.close();
         }
 
     }

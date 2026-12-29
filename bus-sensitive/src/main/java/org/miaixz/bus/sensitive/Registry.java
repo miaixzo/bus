@@ -66,6 +66,16 @@ public class Registry {
     }
 
     /**
+     * Checks if a strategy for the given name is registered.
+     *
+     * @param type masking strategy to check
+     * @return {@code true} if the strategy is registered, {@code false} otherwise.
+     */
+    public static boolean contains(EnumValue.Masking type) {
+        return type != null && STRATEGY_CACHE.containsKey(type);
+    }
+
+    /**
      * Registers a new strategy provider.
      *
      * @param provider The {@link StrategyProvider} instance.
@@ -200,16 +210,6 @@ public class Registry {
                 "Sensitive strategy lookup completed: found=false, annotationCount={}",
                 annotations == null ? 0 : annotations.length);
         return null;
-    }
-
-    /**
-     * Checks if a strategy for the given name is registered.
-     *
-     * @param type masking strategy to check
-     * @return {@code true} if the strategy is registered, {@code false} otherwise.
-     */
-    public static boolean contains(EnumValue.Masking type) {
-        return type != null && STRATEGY_CACHE.containsKey(type);
     }
 
 }

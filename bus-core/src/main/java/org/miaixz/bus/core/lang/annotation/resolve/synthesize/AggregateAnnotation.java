@@ -29,18 +29,18 @@ import java.lang.annotation.Annotation;
 public interface AggregateAnnotation extends Annotation {
 
     /**
+     * Returns all annotation objects in this aggregate.
+     *
+     * @return an array of all annotations in this aggregate
+     */
+    Annotation[] getAnnotations();
+
+    /**
      * Returns whether the specified annotation type is present in this aggregate.
      *
      * @param annotationType the annotation type to check
      * @return {@code true} if the annotation is present
      */
     boolean isAnnotationPresent(Class<? extends Annotation> annotationType);
-
-    /**
-     * Returns all annotation objects in this aggregate.
-     *
-     * @return an array of all annotations in this aggregate
-     */
-    Annotation[] getAnnotations();
 
 }

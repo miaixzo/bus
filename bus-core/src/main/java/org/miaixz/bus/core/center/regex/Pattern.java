@@ -333,6 +333,13 @@ public class Pattern {
     }
 
     /**
+     * Clears all cached {@link java.util.regex.Pattern} instances from the pool.
+     */
+    public static void clear() {
+        POOL.clear();
+    }
+
+    /**
      * Retrieves a compiled {@link java.util.regex.Pattern} from the pool based on the regular expression string. If the
      * pattern is not found in the pool, it will be compiled and added to the pool.
      *
@@ -367,13 +374,6 @@ public class Pattern {
      */
     public static java.util.regex.Pattern remove(final String regex, final int flags) {
         return POOL.remove(new RegexWithFlag(regex, flags));
-    }
-
-    /**
-     * Clears all cached {@link java.util.regex.Pattern} instances from the pool.
-     */
-    public static void clear() {
-        POOL.clear();
     }
 
 }

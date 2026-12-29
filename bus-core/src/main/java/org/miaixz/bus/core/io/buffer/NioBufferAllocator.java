@@ -90,43 +90,13 @@ public class NioBufferAllocator implements AutoCloseable {
     }
 
     /**
-     * Creates a heap buffer allocator with the default settings.
-     *
-     * @return a heap NIO buffer allocator
+     * Clears all idle buffers and closes this allocator.
      */
-    public static NioBufferAllocator heap() {
-        return heap(DEFAULT_BUFFER_SIZE, DEFAULT_MAX_IDLE);
-    }
-
-    /**
-     * Creates a heap buffer allocator.
-     *
-     * @param bufferSize the reusable buffer size
-     * @param maxIdle    the maximum idle buffer count
-     * @return a heap NIO buffer allocator
-     */
-    public static NioBufferAllocator heap(int bufferSize, int maxIdle) {
-        return new NioBufferAllocator(bufferSize, maxIdle, false);
-    }
-
-    /**
-     * Creates a direct buffer allocator with the default settings.
-     *
-     * @return a direct NIO buffer allocator
-     */
-    public static NioBufferAllocator direct() {
-        return direct(DEFAULT_BUFFER_SIZE, DEFAULT_MAX_IDLE);
-    }
-
-    /**
-     * Creates a direct buffer allocator.
-     *
-     * @param bufferSize the reusable buffer size
-     * @param maxIdle    the maximum idle buffer count
-     * @return a direct NIO buffer allocator
-     */
-    public static NioBufferAllocator direct(int bufferSize, int maxIdle) {
-        return new NioBufferAllocator(bufferSize, maxIdle, true);
+    @Override
+    public void close() {
+        closed = true;
+        idleBuffers.clear();
+        idleCount.set(0);
     }
 
     /**
@@ -181,21 +151,43 @@ public class NioBufferAllocator implements AutoCloseable {
     }
 
     /**
-     * Returns whether this allocator creates direct buffers.
+     * Creates a direct buffer allocator with the default settings.
      *
-     * @return {@code true} if this allocator creates direct buffers
+     * @return a direct NIO buffer allocator
      */
-    public boolean isDirect() {
-        return direct;
+    public static NioBufferAllocator direct() {
+        return direct(DEFAULT_BUFFER_SIZE, DEFAULT_MAX_IDLE);
     }
 
     /**
-     * Returns whether this allocator has been closed.
+     * Creates a direct buffer allocator.
      *
-     * @return {@code true} if this allocator is closed
+     * @param bufferSize the reusable buffer size
+     * @param maxIdle    the maximum idle buffer count
+     * @return a direct NIO buffer allocator
      */
-    public boolean isClosed() {
-        return closed;
+    public static NioBufferAllocator direct(int bufferSize, int maxIdle) {
+        return new NioBufferAllocator(bufferSize, maxIdle, true);
+    }
+
+    /**
+     * Creates a heap buffer allocator with the default settings.
+     *
+     * @return a heap NIO buffer allocator
+     */
+    public static NioBufferAllocator heap() {
+        return heap(DEFAULT_BUFFER_SIZE, DEFAULT_MAX_IDLE);
+    }
+
+    /**
+     * Creates a heap buffer allocator.
+     *
+     * @param bufferSize the reusable buffer size
+     * @param maxIdle    the maximum idle buffer count
+     * @return a heap NIO buffer allocator
+     */
+    public static NioBufferAllocator heap(int bufferSize, int maxIdle) {
+        return new NioBufferAllocator(bufferSize, maxIdle, false);
     }
 
     /**
@@ -208,22 +200,30 @@ public class NioBufferAllocator implements AutoCloseable {
     }
 
     /**
+     * Returns whether this allocator has been closed.
+     *
+     * @return {@code true} if this allocator is closed
+     */
+    public boolean isClosed() {
+        return closed;
+    }
+
+    /**
+     * Returns whether this allocator creates direct buffers.
+     *
+     * @return {@code true} if this allocator creates direct buffers
+     */
+    public boolean isDirect() {
+        return direct;
+    }
+
+    /**
      * Returns the maximum number of idle buffers retained.
      *
      * @return the maximum idle buffer count
      */
     public int maxIdle() {
         return maxIdle;
-    }
-
-    /**
-     * Clears all idle buffers and closes this allocator.
-     */
-    @Override
-    public void close() {
-        closed = true;
-        idleBuffers.clear();
-        idleCount.set(0);
     }
 
     /**
@@ -246,6 +246,15 @@ public class NioBufferAllocator implements AutoCloseable {
     }
 
     /**
+     * Verifies that this allocator is still open.
+     */
+    private void assertOpen() {
+        if (closed) {
+            throw new IllegalStateException("NioBufferAllocator has been closed");
+        }
+    }
+
+    /**
      * Allocates a new NIO buffer.
      *
      * @param capacity the capacity to allocate
@@ -253,15 +262,6 @@ public class NioBufferAllocator implements AutoCloseable {
      */
     private ByteBuffer newByteBuffer(int capacity) {
         return direct ? ByteBuffer.allocateDirect(capacity) : ByteBuffer.allocate(capacity);
-    }
-
-    /**
-     * Verifies that this allocator is still open.
-     */
-    private void assertOpen() {
-        if (closed) {
-            throw new IllegalStateException("NioBufferAllocator has been closed");
-        }
     }
 
 }

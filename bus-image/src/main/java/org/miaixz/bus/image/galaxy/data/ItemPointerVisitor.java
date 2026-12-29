@@ -42,6 +42,14 @@ public abstract class ItemPointerVisitor implements SequenceVisitor {
     }
 
     /**
+     * Executes the end item operation.
+     */
+    @Override
+    public void endItem() {
+        itemPointers.remove(itemPointers.size() - 1);
+    }
+
+    /**
      * Executes the start item operation.
      *
      * @param sqTag     the sq tag.
@@ -50,14 +58,6 @@ public abstract class ItemPointerVisitor implements SequenceVisitor {
     @Override
     public void startItem(int sqTag, int itemIndex) {
         itemPointers.add(new ItemPointer(sqTag, itemIndex));
-    }
-
-    /**
-     * Executes the end item operation.
-     */
-    @Override
-    public void endItem() {
-        itemPointers.remove(itemPointers.size() - 1);
     }
 
 }

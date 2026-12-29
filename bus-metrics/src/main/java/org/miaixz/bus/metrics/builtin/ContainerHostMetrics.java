@@ -61,19 +61,6 @@ public final class ContainerHostMetrics implements MetricBinder {
     }
 
     /**
-     * Creates a container metric descriptor.
-     *
-     * @param name   metric name
-     * @param kind   instrument kind
-     * @param number numeric representation
-     * @param unit   metric unit
-     * @return metric descriptor
-     */
-    private static MetricDescriptor descriptor(String name, InstrumentKind kind, NumberKind number, String unit) {
-        return MetricDescriptor.of(name, kind, number, unit, Normal.EMPTY, List.of());
-    }
-
-    /**
      * Binds this {@code ContainerHostMetrics} to the given provider.
      *
      * @param provider the provider
@@ -105,6 +92,17 @@ public final class ContainerHostMetrics implements MetricBinder {
     }
 
     /**
+     * Closes this {@code ContainerHostMetrics} and releases any resources it holds.
+     */
+    @Override
+    public synchronized void close() {
+        if (registrations != null) {
+            registrations.close();
+            registrations = null;
+        }
+    }
+
+    /**
      * Returns the cached container snapshot.
      *
      * @return container data when the process is containerized
@@ -114,14 +112,16 @@ public final class ContainerHostMetrics implements MetricBinder {
     }
 
     /**
-     * Closes this {@code ContainerHostMetrics} and releases any resources it holds.
+     * Creates a container metric descriptor.
+     *
+     * @param name   metric name
+     * @param kind   instrument kind
+     * @param number numeric representation
+     * @param unit   metric unit
+     * @return metric descriptor
      */
-    @Override
-    public synchronized void close() {
-        if (registrations != null) {
-            registrations.close();
-            registrations = null;
-        }
+    private static MetricDescriptor descriptor(String name, InstrumentKind kind, NumberKind number, String unit) {
+        return MetricDescriptor.of(name, kind, number, unit, Normal.EMPTY, List.of());
     }
 
 }

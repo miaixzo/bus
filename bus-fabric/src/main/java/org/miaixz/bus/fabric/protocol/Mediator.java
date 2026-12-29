@@ -43,29 +43,6 @@ public class Mediator {
     }
 
     /**
-     * Executes a supported direct protocol type.
-     *
-     * @param type         non-null direct protocol type, excluding internal HTTP carrier types
-     * @param cancellation non-null caller-owned scope checked before invocation
-     * @param invocation   non-null operation receiving the same cancellation scope
-     * @param <T>          invocation result type
-     * @return result returned by the supplied invocation
-     */
-    public static <T> T execute(
-            final Type type,
-            final Cancellation cancellation,
-            final Invocation<Cancellation, T> invocation) {
-        final Type currentType = require(type, "Protocol type");
-        final Cancellation currentCancellation = require(cancellation, "Cancellation");
-        final Invocation<Cancellation, T> currentInvocation = require(invocation, "Protocol invocation");
-        if (!direct(currentType)) {
-            throw new ProtocolException("Unsupported direct protocol type: " + currentType);
-        }
-        currentCancellation.throwIfCancelled();
-        return currentInvocation.invoke(currentCancellation);
-    }
-
-    /**
      * Executes a supported protocol-carrier transition.
      *
      * @param source       non-null logical protocol being carried
@@ -92,6 +69,29 @@ public class Mediator {
     }
 
     /**
+     * Executes a supported direct protocol type.
+     *
+     * @param type         non-null direct protocol type, excluding internal HTTP carrier types
+     * @param cancellation non-null caller-owned scope checked before invocation
+     * @param invocation   non-null operation receiving the same cancellation scope
+     * @param <T>          invocation result type
+     * @return result returned by the supplied invocation
+     */
+    public static <T> T execute(
+            final Type type,
+            final Cancellation cancellation,
+            final Invocation<Cancellation, T> invocation) {
+        final Type currentType = require(type, "Protocol type");
+        final Cancellation currentCancellation = require(cancellation, "Cancellation");
+        final Invocation<Cancellation, T> currentInvocation = require(invocation, "Protocol invocation");
+        if (!direct(currentType)) {
+            throw new ProtocolException("Unsupported direct protocol type: " + currentType);
+        }
+        currentCancellation.throwIfCancelled();
+        return currentInvocation.invoke(currentCancellation);
+    }
+
+    /**
      * Returns whether an operation is a supported direct client operation.
      *
      * @param type non-null protocol type to classify
@@ -105,6 +105,18 @@ public class Mediator {
     }
 
     /**
+     * Validates a required routing value.
+     *
+     * @param value routing reference to validate
+     * @param name  field label included in the validation error
+     * @param <T>   routing reference type
+     * @return validated non-null reference
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    }
+
+    /**
      * Returns whether a source-to-target carrier transition is supported.
      *
      * @param source non-null logical source protocol
@@ -115,18 +127,6 @@ public class Mediator {
         return source == Type.SSE && target == Type.HTTP_STREAM
                 || source == Type.WEBSOCKET && target == Type.HTTP_UPGRADE
                 || source == Type.STOMP && target == Type.WEBSOCKET;
-    }
-
-    /**
-     * Validates a required routing value.
-     *
-     * @param value routing reference to validate
-     * @param name  field label included in the validation error
-     * @param <T>   routing reference type
-     * @return validated non-null reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
     /**

@@ -68,6 +68,18 @@ public class AvailableUpdates {
                 : Collections.emptyList();
     }
 
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof AvailableUpdates)) {
+            return false;
+        }
+        AvailableUpdates that = (AvailableUpdates) o;
+        return lastChecked == that.lastChecked && Objects.equals(updates, that.updates);
+    }
+
     /**
      * Gets when the package manager last checked its repositories for updates. The updates are only as current as this
      * check.
@@ -91,25 +103,13 @@ public class AvailableUpdates {
     }
 
     @Override
-    public String toString() {
-        return "AvailableUpdates{" + "lastChecked=" + lastChecked + ", updates=" + updates + '}';
-    }
-
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) {
-            return true;
-        }
-        if (!(o instanceof AvailableUpdates)) {
-            return false;
-        }
-        AvailableUpdates that = (AvailableUpdates) o;
-        return lastChecked == that.lastChecked && Objects.equals(updates, that.updates);
-    }
-
-    @Override
     public int hashCode() {
         return Objects.hash(lastChecked, updates);
+    }
+
+    @Override
+    public String toString() {
+        return "AvailableUpdates{" + "lastChecked=" + lastChecked + ", updates=" + updates + '}';
     }
 
 }

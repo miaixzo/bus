@@ -76,12 +76,22 @@ public final class ProviderLease implements AutoCloseable {
     }
 
     /**
-     * Returns the installed provider.
-     *
-     * @return provider instance
+     * Closes this {@code ProviderLease} and releases any resources it holds.
      */
-    public Provider provider() {
-        return provider;
+    @Override
+    public void close() {
+        if (closed.compareAndSet(false, true)) {
+            FunctionKit.runUnwrapped(releaser);
+        }
+    }
+
+    /**
+     * Returns whether this lease has already been closed.
+     *
+     * @return close state
+     */
+    public boolean isClosed() {
+        return closed.get();
     }
 
     /**
@@ -96,22 +106,12 @@ public final class ProviderLease implements AutoCloseable {
     }
 
     /**
-     * Returns whether this lease has already been closed.
+     * Returns the installed provider.
      *
-     * @return close state
+     * @return provider instance
      */
-    public boolean isClosed() {
-        return closed.get();
-    }
-
-    /**
-     * Closes this {@code ProviderLease} and releases any resources it holds.
-     */
-    @Override
-    public void close() {
-        if (closed.compareAndSet(false, true)) {
-            FunctionKit.runUnwrapped(releaser);
-        }
+    public Provider provider() {
+        return provider;
     }
 
 }

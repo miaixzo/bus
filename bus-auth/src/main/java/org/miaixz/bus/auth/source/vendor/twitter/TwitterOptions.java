@@ -103,6 +103,27 @@ public record TwitterOptions(Vendor.Id vendor, Vendor.Variant variant, String cl
     }
 
     /**
+     * Returns a diagnostic representation without app, credential, or callback values.
+     *
+     * @return redacted options description
+     */
+    @Override
+    public String toString() {
+        return "TwitterOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
+                + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<TwitterOptions> type() {
+        return TwitterOptions.class;
+    }
+
+    /**
      * Tests one scope against the Twitter identity and refresh permissions accepted by this Source.
      *
      * @param value exact scope value
@@ -131,27 +152,6 @@ public record TwitterOptions(Vendor.Id vendor, Vendor.Variant variant, String cl
         } catch (URISyntaxException cause) {
             throw new ValidateException("Twitter redirect URI is invalid", cause);
         }
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<TwitterOptions> type() {
-        return TwitterOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic representation without app, credential, or callback values.
-     *
-     * @return redacted options description
-     */
-    @Override
-    public String toString() {
-        return "TwitterOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
-                + Symbol.C_BRACKET_RIGHT;
     }
 
 }

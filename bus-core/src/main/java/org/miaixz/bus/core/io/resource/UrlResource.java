@@ -103,26 +103,6 @@ public class UrlResource implements Resource, Serializable {
     }
 
     /**
-     * Returns the URL of this resource.
-     *
-     * @return The URL of this resource.
-     */
-    @Override
-    public URL getUrl() {
-        return this.url;
-    }
-
-    /**
-     * Returns the size of this URL resource.
-     *
-     * @return The size of the resource in bytes.
-     */
-    @Override
-    public long size() {
-        return UrlKit.size(this.url);
-    }
-
-    /**
      * Returns an input stream for this URL resource.
      *
      * @return An input stream for reading the resource.
@@ -134,6 +114,16 @@ public class UrlResource implements Resource, Serializable {
             throw new InternalException("Resource URL is null!");
         }
         return UrlKit.getStream(url);
+    }
+
+    /**
+     * Returns the URL of this resource.
+     *
+     * @return The URL of this resource.
+     */
+    @Override
+    public URL getUrl() {
+        return this.url;
     }
 
     /**
@@ -150,13 +140,13 @@ public class UrlResource implements Resource, Serializable {
     }
 
     /**
-     * Retrieves the {@link File} object corresponding to this URL resource. This method is applicable only if the URL
-     * protocol is "file".
+     * Returns the size of this URL resource.
      *
-     * @return The {@link File} object.
+     * @return The size of the resource in bytes.
      */
-    public File getFile() {
-        return FileKit.file(this.url);
+    @Override
+    public long size() {
+        return UrlKit.size(this.url);
     }
 
     /**
@@ -177,6 +167,16 @@ public class UrlResource implements Resource, Serializable {
      */
     public UrlResource createRelative(final String relativePath) {
         return new UrlResource(UrlKit.getURL(getUrl(), relativePath));
+    }
+
+    /**
+     * Retrieves the {@link File} object corresponding to this URL resource. This method is applicable only if the URL
+     * protocol is "file".
+     *
+     * @return The {@link File} object.
+     */
+    public File getFile() {
+        return FileKit.file(this.url);
     }
 
 }

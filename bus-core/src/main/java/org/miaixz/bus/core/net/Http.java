@@ -52,23 +52,14 @@ public class Http {
     }
 
     /**
-     * Resolves the standard HTTP method token from a registry verb code.
+     * Returns whether the HTTP method invalidates cache entries.
      *
-     * @param verb registry verb code
-     * @return HTTP method token
+     * @param method the HTTP method to check
+     * @return {@code true} when the method invalidates cache entries
      */
-    public static String methodOf(int verb) {
-        return Method.of(verb).value();
-    }
-
-    /**
-     * Resolves the registry verb code from one HTTP method token.
-     *
-     * @param method HTTP method token
-     * @return registry verb code
-     */
-    public static int verbOf(String method) {
-        return Method.of(method).verb();
+    public static boolean invalidatesCache(String method) {
+        return Method.POST.matches(method) || Method.PUT.matches(method) || Method.PATCH.matches(method)
+                || Method.DELETE.matches(method) || Method.MOVE.matches(method);
     }
 
     /**
@@ -83,24 +74,13 @@ public class Http {
     }
 
     /**
-     * Returns whether the HTTP method invalidates cache entries.
+     * Resolves the standard HTTP method token from a registry verb code.
      *
-     * @param method the HTTP method to check
-     * @return {@code true} when the method invalidates cache entries
+     * @param verb registry verb code
+     * @return HTTP method token
      */
-    public static boolean invalidatesCache(String method) {
-        return Method.POST.matches(method) || Method.PUT.matches(method) || Method.PATCH.matches(method)
-                || Method.DELETE.matches(method) || Method.MOVE.matches(method);
-    }
-
-    /**
-     * Returns whether the HTTP method requires a request body.
-     *
-     * @param method the HTTP method to check
-     * @return {@code true} when the method requires a request body
-     */
-    public static boolean requiresRequestBody(String method) {
-        return Method.of(method).requiresBody();
+    public static String methodOf(int verb) {
+        return Method.of(verb).value();
     }
 
     /**
@@ -114,6 +94,16 @@ public class Http {
     }
 
     /**
+     * Returns whether redirects for this method should use a GET request.
+     *
+     * @param method the HTTP method to check
+     * @return {@code true} when redirects should use a GET request
+     */
+    public static boolean redirectsToGet(String method) {
+        return !Method.PROPFIND.matches(method);
+    }
+
+    /**
      * Returns whether redirects for this method should preserve the request body.
      *
      * @param method the HTTP method to check
@@ -124,13 +114,23 @@ public class Http {
     }
 
     /**
-     * Returns whether redirects for this method should use a GET request.
+     * Returns whether the HTTP method requires a request body.
      *
      * @param method the HTTP method to check
-     * @return {@code true} when redirects should use a GET request
+     * @return {@code true} when the method requires a request body
      */
-    public static boolean redirectsToGet(String method) {
-        return !Method.PROPFIND.matches(method);
+    public static boolean requiresRequestBody(String method) {
+        return Method.of(method).requiresBody();
+    }
+
+    /**
+     * Resolves the registry verb code from one HTTP method token.
+     *
+     * @param method HTTP method token
+     * @return registry verb code
+     */
+    public static int verbOf(String method) {
+        return Method.of(method).verb();
     }
 
     /**
@@ -260,6 +260,16 @@ public class Http {
         }
 
         /**
+         * Returns whether the supplied token resolves to this canonical method.
+         *
+         * @param method raw method token
+         * @return {@code true} when the token resolves to this method
+         */
+        public boolean matches(String method) {
+            return method != null && this == BY_VALUE.get(StringKit.toUpperCase(method.trim()));
+        }
+
+        /**
          * Resolves one method from the persisted registry verb code.
          *
          * @param verb registry verb code
@@ -293,24 +303,6 @@ public class Http {
         }
 
         /**
-         * Returns the registry verb code.
-         *
-         * @return verb code
-         */
-        public int verb() {
-            return this.verb;
-        }
-
-        /**
-         * Returns the HTTP wire token or Bus routing token.
-         *
-         * @return method token
-         */
-        public String value() {
-            return this.value;
-        }
-
-        /**
          * Returns whether this method permits request content.
          *
          * @return {@code true} when request content is allowed
@@ -329,13 +321,21 @@ public class Http {
         }
 
         /**
-         * Returns whether the supplied token resolves to this canonical method.
+         * Returns the HTTP wire token or Bus routing token.
          *
-         * @param method raw method token
-         * @return {@code true} when the token resolves to this method
+         * @return method token
          */
-        public boolean matches(String method) {
-            return method != null && this == BY_VALUE.get(StringKit.toUpperCase(method.trim()));
+        public String value() {
+            return this.value;
+        }
+
+        /**
+         * Returns the registry verb code.
+         *
+         * @return verb code
+         */
+        public int verb() {
+            return this.verb;
         }
 
     }
@@ -706,16 +706,6 @@ public class Http {
         }
 
         /**
-         * Tests whether a numeric status is an HTTP server error.
-         *
-         * @param status numeric protocol status
-         * @return whether the status is in the 5xx family
-         */
-        public static boolean isServerError(int status) {
-            return status / Normal._100 == INTERNAL_SERVER_ERROR / Normal._100;
-        }
-
-        /**
          * Tests whether a numeric status is an HTTP client or server error.
          *
          * @param status numeric protocol status
@@ -723,6 +713,16 @@ public class Http {
          */
         public static boolean isError(int status) {
             return isClientError(status) || isServerError(status);
+        }
+
+        /**
+         * Tests whether a numeric status is an HTTP server error.
+         *
+         * @param status numeric protocol status
+         * @return whether the status is in the 5xx family
+         */
+        public static boolean isServerError(int status) {
+            return status / Normal._100 == INTERNAL_SERVER_ERROR / Normal._100;
         }
 
     }
@@ -1745,27 +1745,6 @@ public class Http {
         }
 
         /**
-         * Resolves the preferred credential exclusively from standard request headers.
-         *
-         * @param headers request headers
-         * @return Bearer token or API-key credential, or {@code null} when absent
-         */
-        public static Credential credential(final Map<String, ?> headers) {
-            Credential credential = bearerCredential(headers);
-            return credential != null ? credential : apiKeyCredential(headers);
-        }
-
-        /**
-         * Resolves a Bearer token value exclusively from the standard Authorization header.
-         *
-         * @param headers request headers
-         * @return token value, or {@code null} when absent or malformed
-         */
-        public static String bearerToken(final Map<String, ?> headers) {
-            return value(bearerCredential(headers));
-        }
-
-        /**
          * Resolves an API key value exclusively from supported API-key headers.
          *
          * @param headers request headers
@@ -1773,6 +1752,21 @@ public class Http {
          */
         public static String apiKey(final Map<String, ?> headers) {
             return value(apiKeyCredential(headers));
+        }
+
+        /**
+         * Resolves an API key from the supported request headers.
+         *
+         * @param headers request headers
+         * @return API key credential, or {@code null} when no API-key alias has a non-blank value
+         */
+        public static Credential apiKeyCredential(final Map<String, ?> headers) {
+            Match match = match(headers, API_KEY_HEADER_KEYS);
+            if (match == null) {
+                return null;
+            }
+            return new Credential(EnumValue.Credential.API_KEY, match.value(), EnumValue.Params.HEADER, match.key(),
+                    RAW_SCHEME);
         }
 
         /**
@@ -1796,55 +1790,24 @@ public class Http {
         }
 
         /**
-         * Resolves an API key from the supported request headers.
+         * Resolves a Bearer token value exclusively from the standard Authorization header.
          *
          * @param headers request headers
-         * @return API key credential, or {@code null} when no API-key alias has a non-blank value
+         * @return token value, or {@code null} when absent or malformed
          */
-        public static Credential apiKeyCredential(final Map<String, ?> headers) {
-            Match match = match(headers, API_KEY_HEADER_KEYS);
-            if (match == null) {
-                return null;
-            }
-            return new Credential(EnumValue.Credential.API_KEY, match.value(), EnumValue.Params.HEADER, match.key(),
-                    RAW_SCHEME);
+        public static String bearerToken(final Map<String, ?> headers) {
+            return value(bearerCredential(headers));
         }
 
         /**
-         * Finds the first non-blank value for a list of candidate keys.
-         * <p>
-         * Exact map lookup is attempted before the case-insensitive scan so maps that already support exact or
-         * case-insensitive lookup can remain efficient while plain maps still work.
-         * </p>
+         * Resolves the preferred credential exclusively from standard request headers.
          *
-         * @param values candidate values
-         * @param keys   candidate keys in lookup priority order
-         * @return matched key and value, or {@code null} when absent
+         * @param headers request headers
+         * @return Bearer token or API-key credential, or {@code null} when absent
          */
-        private static Match match(final Map<String, ?> values, final Collection<String> keys) {
-            if (values == null || values.isEmpty() || keys.isEmpty()) {
-                return null;
-            }
-
-            for (String key : keys) {
-                String value = firstValue(values.get(key));
-                if (value != null) {
-                    return new Match(key, value);
-                }
-            }
-
-            for (String key : keys) {
-                for (Map.Entry<String, ?> entry : values.entrySet()) {
-                    String candidateKey = entry.getKey();
-                    if (candidateKey != null && key.equalsIgnoreCase(candidateKey)) {
-                        String value = firstValue(entry.getValue());
-                        if (value != null) {
-                            return new Match(candidateKey, value);
-                        }
-                    }
-                }
-            }
-            return null;
+        public static Credential credential(final Map<String, ?> headers) {
+            Credential credential = bearerCredential(headers);
+            return credential != null ? credential : apiKeyCredential(headers);
         }
 
         /**
@@ -1882,6 +1845,43 @@ public class Http {
             }
             if (value instanceof CharSequence || value instanceof Number || value instanceof Character) {
                 return normalize(String.valueOf(value));
+            }
+            return null;
+        }
+
+        /**
+         * Finds the first non-blank value for a list of candidate keys.
+         * <p>
+         * Exact map lookup is attempted before the case-insensitive scan so maps that already support exact or
+         * case-insensitive lookup can remain efficient while plain maps still work.
+         * </p>
+         *
+         * @param values candidate values
+         * @param keys   candidate keys in lookup priority order
+         * @return matched key and value, or {@code null} when absent
+         */
+        private static Match match(final Map<String, ?> values, final Collection<String> keys) {
+            if (values == null || values.isEmpty() || keys.isEmpty()) {
+                return null;
+            }
+
+            for (String key : keys) {
+                String value = firstValue(values.get(key));
+                if (value != null) {
+                    return new Match(key, value);
+                }
+            }
+
+            for (String key : keys) {
+                for (Map.Entry<String, ?> entry : values.entrySet()) {
+                    String candidateKey = entry.getKey();
+                    if (candidateKey != null && key.equalsIgnoreCase(candidateKey)) {
+                        String value = firstValue(entry.getValue());
+                        if (value != null) {
+                            return new Match(candidateKey, value);
+                        }
+                    }
+                }
             }
             return null;
         }

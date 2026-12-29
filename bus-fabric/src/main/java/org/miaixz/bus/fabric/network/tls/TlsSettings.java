@@ -113,12 +113,12 @@ public class TlsSettings {
     }
 
     /**
-     * Returns default TLS settings.
+     * Returns ALPN application protocol snapshot.
      *
-     * @return immutable settings using safe protocol, trust, verification, and extension defaults
+     * @return immutable ALPN identifier snapshot in preference order
      */
-    public static TlsSettings defaults() {
-        return builder().build();
+    public List<String> applicationProtocols() {
+        return applicationProtocols;
     }
 
     /**
@@ -128,6 +128,90 @@ public class TlsSettings {
      */
     public static Builder builder() {
         return new Builder();
+    }
+
+    /**
+     * Returns the certificate policy.
+     *
+     * @return certificate policy
+     */
+    public CertificatePolicy certificate() {
+        return certificate;
+    }
+
+    /**
+     * Returns cipher suite snapshot.
+     *
+     * @return immutable enabled cipher-suite snapshot in preference order
+     */
+    public List<String> ciphers() {
+        return ciphers;
+    }
+
+    /**
+     * Returns whether client authentication is enabled.
+     *
+     * @return {@code true} when the configured mode requests or requires a client certificate
+     */
+    public boolean clientAuth() {
+        return clientAuth.enabled();
+    }
+
+    /**
+     * Returns client authentication mode.
+     *
+     * @return client authentication mode
+     */
+    public TlsClientAuth clientAuthMode() {
+        return clientAuth;
+    }
+
+    /**
+     * Returns default TLS settings.
+     *
+     * @return immutable settings using safe protocol, trust, verification, and extension defaults
+     */
+    public static TlsSettings defaults() {
+        return builder().build();
+    }
+
+    /**
+     * Returns whether another object has the same complete TLS configuration identity.
+     *
+     * @param object other object
+     * @return true when the complete configuration is equivalent
+     */
+    @Override
+    public boolean equals(final Object object) {
+        if (this == object) {
+            return true;
+        }
+        if (!(object instanceof TlsSettings other) || hashCode != other.hashCode) {
+            return false;
+        }
+        return verifyHostname == other.verifyHostname && tlsExtensions == other.tlsExtensions
+                && clientAuth == other.clientAuth && certificateIdentity == other.certificateIdentity
+                && versions.equals(other.versions) && ciphers.equals(other.ciphers)
+                && applicationProtocols.equals(other.applicationProtocols);
+    }
+
+    /**
+     * Returns the precomputed complete TLS configuration hash.
+     *
+     * @return configuration hash
+     */
+    @Override
+    public int hashCode() {
+        return hashCode;
+    }
+
+    /**
+     * Returns whether TLS extensions such as SNI and ALPN are enabled.
+     *
+     * @return {@code true} when SNI and ALPN extensions may be configured
+     */
+    public boolean supportsTlsExtensions() {
+        return tlsExtensions;
     }
 
     /**
@@ -148,6 +232,39 @@ public class TlsSettings {
     }
 
     /**
+     * Returns whether hostname verification is enabled.
+     *
+     * @return {@code true} when peer hostname verification is enabled
+     */
+    public boolean verifyHostname() {
+        return verifyHostname;
+    }
+
+    /**
+     * Returns TLS version snapshot.
+     *
+     * @return immutable TLS protocol-name snapshot in preference order
+     */
+    public List<String> versions() {
+        return versions;
+    }
+
+    /**
+     * Computes the complete TLS configuration hash once during construction.
+     *
+     * @return configuration hash
+     */
+    private int computeHashCode() {
+        int result = versions.hashCode();
+        result = 31 * result + ciphers.hashCode();
+        result = 31 * result + clientAuth.hashCode();
+        result = 31 * result + Boolean.hashCode(verifyHostname);
+        result = 31 * result + System.identityHashCode(certificateIdentity);
+        result = 31 * result + applicationProtocols.hashCode();
+        return 31 * result + Boolean.hashCode(tlsExtensions);
+    }
+
+    /**
      * Returns default cipher suites from the current JDK TLS engine.
      *
      * @return immutable snapshot of cipher suites enabled by a default JDK TLS engine
@@ -160,16 +277,6 @@ public class TlsSettings {
         if (ciphers.remove(preferred))
             ciphers.add(0, preferred);
         return List.copyOf(ciphers);
-    }
-
-    /**
-     * Returns supported cipher suites from the current JDK TLS engine.
-     *
-     * @return immutable set of cipher suites supported by a default JDK TLS engine
-     */
-    private static Set<String> supportedCiphers() {
-        final SSLEngine engine = defaultEngine();
-        return Set.copyOf(Arrays.asList(engine.getSupportedCipherSuites()));
     }
 
     /**
@@ -187,29 +294,28 @@ public class TlsSettings {
     }
 
     /**
-     * Validates TLS versions.
+     * Returns supported cipher suites from the current JDK TLS engine.
      *
-     * @param versions non-empty TLS protocol names to validate
-     * @return immutable, de-duplicated Java protocol-name snapshot preserving input order
-     * @throws ValidateException if the list is empty or contains an unsupported or invalid protocol
+     * @return immutable set of cipher suites supported by a default JDK TLS engine
      */
-    private static List<String> validateVersions(final List<String> versions) {
-        if (versions == null || versions.isEmpty()) {
-            throw new ValidateException("TLS versions must not be null or empty");
-        }
+    private static Set<String> supportedCiphers() {
+        final SSLEngine engine = defaultEngine();
+        return Set.copyOf(Arrays.asList(engine.getSupportedCipherSuites()));
+    }
+
+    /**
+     * Validates ALPN application protocols.
+     *
+     * @param protocols ALPN identifiers to validate
+     * @return immutable, de-duplicated protocol snapshot preserving input order
+     * @throws ValidateException if the list is {@code null} or contains an invalid identifier
+     */
+    private static List<String> validateApplicationProtocols(final List<String> protocols) {
+        final List<String> checkedProtocols = Assert
+                .notNull(protocols, () -> new ValidateException("TLS application protocols must not be null"));
         final LinkedHashSet<String> checked = new LinkedHashSet<>();
-        for (final String version : versions) {
-            final String token = TlsParameters.validateToken(version, "TLS version");
-            final TlsVersion tlsVersion;
-            try {
-                tlsVersion = TlsVersion.forJavaName(token);
-            } catch (final IllegalArgumentException e) {
-                throw new ValidateException("Unsupported TLS version: " + token);
-            }
-            if (tlsVersion == TlsVersion.SSLv3) {
-                throw new ValidateException("Unsupported TLS version: " + token);
-            }
-            checked.add(tlsVersion.javaName());
+        for (final String protocol : checkedProtocols) {
+            checked.add(TlsParameters.validateToken(protocol, "TLS application protocol"));
         }
         return List.copyOf(checked);
     }
@@ -245,137 +351,31 @@ public class TlsSettings {
     }
 
     /**
-     * Validates ALPN application protocols.
+     * Validates TLS versions.
      *
-     * @param protocols ALPN identifiers to validate
-     * @return immutable, de-duplicated protocol snapshot preserving input order
-     * @throws ValidateException if the list is {@code null} or contains an invalid identifier
+     * @param versions non-empty TLS protocol names to validate
+     * @return immutable, de-duplicated Java protocol-name snapshot preserving input order
+     * @throws ValidateException if the list is empty or contains an unsupported or invalid protocol
      */
-    private static List<String> validateApplicationProtocols(final List<String> protocols) {
-        final List<String> checkedProtocols = Assert
-                .notNull(protocols, () -> new ValidateException("TLS application protocols must not be null"));
+    private static List<String> validateVersions(final List<String> versions) {
+        if (versions == null || versions.isEmpty()) {
+            throw new ValidateException("TLS versions must not be null or empty");
+        }
         final LinkedHashSet<String> checked = new LinkedHashSet<>();
-        for (final String protocol : checkedProtocols) {
-            checked.add(TlsParameters.validateToken(protocol, "TLS application protocol"));
+        for (final String version : versions) {
+            final String token = TlsParameters.validateToken(version, "TLS version");
+            final TlsVersion tlsVersion;
+            try {
+                tlsVersion = TlsVersion.forJavaName(token);
+            } catch (final IllegalArgumentException e) {
+                throw new ValidateException("Unsupported TLS version: " + token);
+            }
+            if (tlsVersion == TlsVersion.SSLv3) {
+                throw new ValidateException("Unsupported TLS version: " + token);
+            }
+            checked.add(tlsVersion.javaName());
         }
         return List.copyOf(checked);
-    }
-
-    /**
-     * Returns TLS version snapshot.
-     *
-     * @return immutable TLS protocol-name snapshot in preference order
-     */
-    public List<String> versions() {
-        return versions;
-    }
-
-    /**
-     * Returns cipher suite snapshot.
-     *
-     * @return immutable enabled cipher-suite snapshot in preference order
-     */
-    public List<String> ciphers() {
-        return ciphers;
-    }
-
-    /**
-     * Returns whether client authentication is enabled.
-     *
-     * @return {@code true} when the configured mode requests or requires a client certificate
-     */
-    public boolean clientAuth() {
-        return clientAuth.enabled();
-    }
-
-    /**
-     * Returns client authentication mode.
-     *
-     * @return client authentication mode
-     */
-    public TlsClientAuth clientAuthMode() {
-        return clientAuth;
-    }
-
-    /**
-     * Returns whether hostname verification is enabled.
-     *
-     * @return {@code true} when peer hostname verification is enabled
-     */
-    public boolean verifyHostname() {
-        return verifyHostname;
-    }
-
-    /**
-     * Returns the certificate policy.
-     *
-     * @return certificate policy
-     */
-    public CertificatePolicy certificate() {
-        return certificate;
-    }
-
-    /**
-     * Returns ALPN application protocol snapshot.
-     *
-     * @return immutable ALPN identifier snapshot in preference order
-     */
-    public List<String> applicationProtocols() {
-        return applicationProtocols;
-    }
-
-    /**
-     * Returns whether TLS extensions such as SNI and ALPN are enabled.
-     *
-     * @return {@code true} when SNI and ALPN extensions may be configured
-     */
-    public boolean supportsTlsExtensions() {
-        return tlsExtensions;
-    }
-
-    /**
-     * Returns whether another object has the same complete TLS configuration identity.
-     *
-     * @param object other object
-     * @return true when the complete configuration is equivalent
-     */
-    @Override
-    public boolean equals(final Object object) {
-        if (this == object) {
-            return true;
-        }
-        if (!(object instanceof TlsSettings other) || hashCode != other.hashCode) {
-            return false;
-        }
-        return verifyHostname == other.verifyHostname && tlsExtensions == other.tlsExtensions
-                && clientAuth == other.clientAuth && certificateIdentity == other.certificateIdentity
-                && versions.equals(other.versions) && ciphers.equals(other.ciphers)
-                && applicationProtocols.equals(other.applicationProtocols);
-    }
-
-    /**
-     * Returns the precomputed complete TLS configuration hash.
-     *
-     * @return configuration hash
-     */
-    @Override
-    public int hashCode() {
-        return hashCode;
-    }
-
-    /**
-     * Computes the complete TLS configuration hash once during construction.
-     *
-     * @return configuration hash
-     */
-    private int computeHashCode() {
-        int result = versions.hashCode();
-        result = 31 * result + ciphers.hashCode();
-        result = 31 * result + clientAuth.hashCode();
-        result = 31 * result + Boolean.hashCode(verifyHostname);
-        result = 31 * result + System.identityHashCode(certificateIdentity);
-        result = 31 * result + applicationProtocols.hashCode();
-        return 31 * result + Boolean.hashCode(tlsExtensions);
     }
 
     /**
@@ -432,14 +432,47 @@ public class TlsSettings {
         }
 
         /**
-         * Sets TLS versions.
+         * Uses the JDK default enabled cipher suites.
          *
-         * @param versions non-empty Java or standard TLS protocol names in preference order
          * @return this builder
-         * @throws ValidateException if the list is empty or contains an unsupported or invalid protocol
          */
-        public Builder versions(final List<String> versions) {
-            this.versions = validateVersions(versions);
+        public Builder allEnabledCipherSuites() {
+            this.ciphers = List.of();
+            return this;
+        }
+
+        /**
+         * Sets ALPN application protocols.
+         *
+         * @param protocols ALPN identifiers in preference order; an empty list disables ALPN offerings
+         * @return this builder
+         * @throws ValidateException if the list is {@code null} or contains an invalid identifier
+         */
+        public Builder applicationProtocols(final List<String> protocols) {
+            this.applicationProtocols = validateApplicationProtocols(protocols);
+            return this;
+        }
+
+        /**
+         * Builds immutable TLS settings.
+         *
+         * @return immutable, fully validated TLS settings
+         */
+        public TlsSettings build() {
+            return new TlsSettings(versions, ciphers, clientAuth, verifyHostname, certificate, applicationProtocols,
+                    tlsExtensions);
+        }
+
+        /**
+         * Sets certificate policy.
+         *
+         * @param policy trust and local-certificate policy
+         * @return this builder
+         * @throws ValidateException if {@code policy} is {@code null}
+         */
+        public Builder certificate(final CertificatePolicy policy) {
+            this.certificate = Assert
+                    .notNull(policy, () -> new ValidateException("Certificate policy must not be null"));
             return this;
         }
 
@@ -484,16 +517,6 @@ public class TlsSettings {
         }
 
         /**
-         * Uses the JDK default enabled cipher suites.
-         *
-         * @return this builder
-         */
-        public Builder allEnabledCipherSuites() {
-            this.ciphers = List.of();
-            return this;
-        }
-
-        /**
          * Sets client authentication.
          *
          * @param enabled {@code true} to require client certificates, or {@code false} to disable client authentication
@@ -517,42 +540,6 @@ public class TlsSettings {
         }
 
         /**
-         * Sets hostname verification.
-         *
-         * @param enabled whether client handshakes verify the peer hostname
-         * @return this builder
-         */
-        public Builder verifyHostname(final boolean enabled) {
-            this.verifyHostname = enabled;
-            return this;
-        }
-
-        /**
-         * Sets certificate policy.
-         *
-         * @param policy trust and local-certificate policy
-         * @return this builder
-         * @throws ValidateException if {@code policy} is {@code null}
-         */
-        public Builder certificate(final CertificatePolicy policy) {
-            this.certificate = Assert
-                    .notNull(policy, () -> new ValidateException("Certificate policy must not be null"));
-            return this;
-        }
-
-        /**
-         * Sets ALPN application protocols.
-         *
-         * @param protocols ALPN identifiers in preference order; an empty list disables ALPN offerings
-         * @return this builder
-         * @throws ValidateException if the list is {@code null} or contains an invalid identifier
-         */
-        public Builder applicationProtocols(final List<String> protocols) {
-            this.applicationProtocols = validateApplicationProtocols(protocols);
-            return this;
-        }
-
-        /**
          * Sets TLS extension support for SNI and ALPN.
          *
          * @param enabled whether SNI and ALPN extensions may be configured
@@ -564,13 +551,26 @@ public class TlsSettings {
         }
 
         /**
-         * Builds immutable TLS settings.
+         * Sets hostname verification.
          *
-         * @return immutable, fully validated TLS settings
+         * @param enabled whether client handshakes verify the peer hostname
+         * @return this builder
          */
-        public TlsSettings build() {
-            return new TlsSettings(versions, ciphers, clientAuth, verifyHostname, certificate, applicationProtocols,
-                    tlsExtensions);
+        public Builder verifyHostname(final boolean enabled) {
+            this.verifyHostname = enabled;
+            return this;
+        }
+
+        /**
+         * Sets TLS versions.
+         *
+         * @param versions non-empty Java or standard TLS protocol names in preference order
+         * @return this builder
+         * @throws ValidateException if the list is empty or contains an unsupported or invalid protocol
+         */
+        public Builder versions(final List<String> versions) {
+            this.versions = validateVersions(versions);
+            return this;
         }
 
     }

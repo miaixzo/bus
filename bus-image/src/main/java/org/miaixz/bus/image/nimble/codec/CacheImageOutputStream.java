@@ -66,22 +66,15 @@ final class CacheImageOutputStream extends MemoryCacheImageOutputStream implemen
     }
 
     /**
-     * Sets the output stream.
+     * Executes the flush before operation.
      *
-     * @param stream the stream.
-     */
-    public void setOutputStream(OutputStream stream) {
-        this.stream.setOutputStream(stream);
-    }
-
-    /**
-     * Gets the image descriptor.
-     *
-     * @return the image descriptor.
+     * @param pos the pos.
+     * @throws IOException if the operation cannot be completed.
      */
     @Override
-    public ImageDescriptor getImageDescriptor() {
-        return imageDescriptor;
+    public void flushBefore(long pos) throws IOException {
+        if (stream.getOutputStream() != null)
+            super.flushBefore(pos);
     }
 
     /**
@@ -103,15 +96,22 @@ final class CacheImageOutputStream extends MemoryCacheImageOutputStream implemen
     }
 
     /**
-     * Executes the flush before operation.
+     * Gets the image descriptor.
      *
-     * @param pos the pos.
-     * @throws IOException if the operation cannot be completed.
+     * @return the image descriptor.
      */
     @Override
-    public void flushBefore(long pos) throws IOException {
-        if (stream.getOutputStream() != null)
-            super.flushBefore(pos);
+    public ImageDescriptor getImageDescriptor() {
+        return imageDescriptor;
+    }
+
+    /**
+     * Sets the output stream.
+     *
+     * @param stream the stream.
+     */
+    public void setOutputStream(OutputStream stream) {
+        this.stream.setOutputStream(stream);
     }
 
     /**
@@ -124,6 +124,19 @@ final class CacheImageOutputStream extends MemoryCacheImageOutputStream implemen
          */
         public ExtFilterOutputStream() {
             super(null);
+        }
+
+        /**
+         * Executes the write operation.
+         *
+         * @param b   the b.
+         * @param off the off.
+         * @param len the len.
+         * @throws IOException if the operation cannot be completed.
+         */
+        @Override
+        public void write(byte[] b, int off, int len) throws IOException {
+            out.write(b, off, len);
         }
 
         /**
@@ -142,19 +155,6 @@ final class CacheImageOutputStream extends MemoryCacheImageOutputStream implemen
          */
         public void setOutputStream(OutputStream out) {
             super.out = out;
-        }
-
-        /**
-         * Executes the write operation.
-         *
-         * @param b   the b.
-         * @param off the off.
-         * @param len the len.
-         * @throws IOException if the operation cannot be completed.
-         */
-        @Override
-        public void write(byte[] b, int off, int len) throws IOException {
-            out.write(b, off, len);
         }
 
     }

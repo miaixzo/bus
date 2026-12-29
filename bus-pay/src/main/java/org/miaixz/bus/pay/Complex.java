@@ -39,15 +39,13 @@ import org.miaixz.bus.pay.nimble.AbstractProvider;
 public interface Complex {
 
     /**
-     * Gets the enum value based on the URL.
+     * The Provider implementation class corresponding to the platform, which must inherit from
+     * {@link AbstractProvider}.
      *
-     * @param <E>   The enum type.
-     * @param clazz The enum class.
-     * @param url   The URL.
-     * @return The enum value.
+     * @return The class.
      */
-    static <E extends Enum<?> & Complex> Optional<E> of(Class<E> clazz, String url) {
-        return Arrays.stream(clazz.getEnumConstants()).filter(e -> e.method().equals(url)).findFirst();
+    default Class<? extends AbstractProvider> getTargetClass() {
+        return AbstractProvider.class;
     }
 
     /**
@@ -57,6 +55,27 @@ public interface Complex {
      */
     default boolean isSandbox() {
         return false;
+    }
+
+    /**
+     * Gets the interface/method.
+     *
+     * @return The string.
+     */
+    default String method() {
+        return Http.Method.NONE.value();
+    }
+
+    /**
+     * Gets the enum value based on the URL.
+     *
+     * @param <E>   The enum type.
+     * @param clazz The enum class.
+     * @param url   The URL.
+     * @return The enum value.
+     */
+    static <E extends Enum<?> & Complex> Optional<E> of(Class<E> clazz, String url) {
+        return Arrays.stream(clazz.getEnumConstants()).filter(e -> e.method().equals(url)).findFirst();
     }
 
     /**
@@ -75,25 +94,6 @@ public interface Complex {
      */
     default String service() {
         return IPv4.LOOPBACK_ADDRESS;
-    }
-
-    /**
-     * Gets the interface/method.
-     *
-     * @return The string.
-     */
-    default String method() {
-        return Http.Method.NONE.value();
-    }
-
-    /**
-     * The Provider implementation class corresponding to the platform, which must inherit from
-     * {@link AbstractProvider}.
-     *
-     * @return The class.
-     */
-    default Class<? extends AbstractProvider> getTargetClass() {
-        return AbstractProvider.class;
     }
 
 }

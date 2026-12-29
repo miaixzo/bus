@@ -72,6 +72,16 @@ public class HiddenStem extends Tradition {
     }
 
     /**
+     * Gets the name of the Heavenly Stem.
+     *
+     * @return The name of the Heavenly Stem.
+     */
+    @Override
+    public String getName() {
+        return heavenStem.getName();
+    }
+
+    /**
      * Gets the Heavenly Stem associated with this Hidden Stem.
      *
      * @return The {@link HeavenStem} instance.
@@ -87,16 +97,6 @@ public class HiddenStem extends Tradition {
      */
     public HiddenStems getType() {
         return type;
-    }
-
-    /**
-     * Gets the name of the Heavenly Stem.
-     *
-     * @return The name of the Heavenly Stem.
-     */
-    @Override
-    public String getName() {
-        return heavenStem.getName();
     }
 
 }

@@ -47,81 +47,6 @@ public class LicenseApi extends AbstractApi {
     }
 
     /**
-     * Retrieve information about the current license.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /license</code>
-     * </pre>
-     *
-     * @return a License instance holding info about the current license
-     * @throws RelevantException if any exception occurs
-     */
-    public License getLicense() throws RelevantException {
-        Response response = get(Response.Status.OK, null, "license");
-        return (response.readEntity(License.class));
-    }
-
-    /**
-     * Retrieve information about the current license as the value of an Optional.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /license</code>
-     * </pre>
-     *
-     * @return the current license as the value of an Optional.
-     */
-    public Optional<License> getOptionalLicense() {
-        try {
-            return (Optional.ofNullable(getLicense()));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
-        }
-    }
-
-    /**
-     * Retrieve information about all licenses.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /licenses</code>
-     * </pre>
-     *
-     * @return a List of License instances
-     * @throws RelevantException if any exception occurs
-     */
-    public List<License> getAllLicenses() throws RelevantException {
-        return (getAllLicenses(getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a Stream of all licenses.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /licenses</code>
-     * </pre>
-     *
-     * @return a Stream of License instances
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<License> getAllLicensesStream() throws RelevantException {
-        return (getAllLicenses(getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a Pager of all licenses.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /licenses</code>
-     * </pre>
-     *
-     * @param itemsPerPage the number of LicenseTemplate instances that will be fetched per page
-     * @return a Pager of license template
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<License> getAllLicenses(int itemsPerPage) throws RelevantException {
-        return (new Pager<License>(this, License.class, itemsPerPage, null, "licenses"));
-    }
-
-    /**
      * Add a new license.
      *
      * <pre>
@@ -152,6 +77,81 @@ public class LicenseApi extends AbstractApi {
     public License deleteLicense(Long licenseId) throws RelevantException {
         Response response = delete(Response.Status.OK, null, "license", licenseId);
         return (response.readEntity(License.class));
+    }
+
+    /**
+     * Retrieve information about all licenses.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /licenses</code>
+     * </pre>
+     *
+     * @return a List of License instances
+     * @throws RelevantException if any exception occurs
+     */
+    public List<License> getAllLicenses() throws RelevantException {
+        return (getAllLicenses(getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a Pager of all licenses.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /licenses</code>
+     * </pre>
+     *
+     * @param itemsPerPage the number of LicenseTemplate instances that will be fetched per page
+     * @return a Pager of license template
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<License> getAllLicenses(int itemsPerPage) throws RelevantException {
+        return (new Pager<License>(this, License.class, itemsPerPage, null, "licenses"));
+    }
+
+    /**
+     * Get a Stream of all licenses.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /licenses</code>
+     * </pre>
+     *
+     * @return a Stream of License instances
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<License> getAllLicensesStream() throws RelevantException {
+        return (getAllLicenses(getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Retrieve information about the current license.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /license</code>
+     * </pre>
+     *
+     * @return a License instance holding info about the current license
+     * @throws RelevantException if any exception occurs
+     */
+    public License getLicense() throws RelevantException {
+        Response response = get(Response.Status.OK, null, "license");
+        return (response.readEntity(License.class));
+    }
+
+    /**
+     * Retrieve information about the current license as the value of an Optional.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /license</code>
+     * </pre>
+     *
+     * @return the current license as the value of an Optional.
+     */
+    public Optional<License> getOptionalLicense() {
+        try {
+            return (Optional.ofNullable(getLicense()));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
+        }
     }
 
 }

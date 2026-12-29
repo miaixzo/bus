@@ -123,6 +123,17 @@ final class PrivateDictionaryData {
     }
 
     /**
+     * Finds a tag's keyword.
+     *
+     * @param tag encoded DICOM tag
+     * @return its keyword or an empty string when absent
+     */
+    String keywordOf(int tag) {
+        int index = Arrays.binarySearch(tags, normalize(tag));
+        return index < 0 ? "" : keywords[index];
+    }
+
+    /**
      * Reads a bounded nonnegative count.
      *
      * @param input source stream
@@ -153,14 +164,14 @@ final class PrivateDictionaryData {
     }
 
     /**
-     * Removes the variable private block or repeating-group bits using the source dictionary's rule.
+     * Finds the original tag associated with a case-sensitive keyword or alias.
      *
-     * @param tag encoded DICOM tag
-     * @return the canonical lookup key
+     * @param keyword keyword or alias, possibly null
+     * @return the original tag bit pattern or -1 when absent
      */
-    private int normalize(int tag) {
-        int group = tag & 0xFFE00000;
-        return tag & (repeatingGroups && (group == 0x60000000 || group == 0x70000000) ? 0xFFE0FFFF : 0xFFFF00FF);
+    int tagForKeyword(String keyword) {
+        int index = keyword == null ? -1 : Arrays.binarySearch(aliases, keyword);
+        return index < 0 ? -1 : aliasTags[index];
     }
 
     /**
@@ -175,25 +186,14 @@ final class PrivateDictionaryData {
     }
 
     /**
-     * Finds a tag's keyword.
+     * Removes the variable private block or repeating-group bits using the source dictionary's rule.
      *
      * @param tag encoded DICOM tag
-     * @return its keyword or an empty string when absent
+     * @return the canonical lookup key
      */
-    String keywordOf(int tag) {
-        int index = Arrays.binarySearch(tags, normalize(tag));
-        return index < 0 ? "" : keywords[index];
-    }
-
-    /**
-     * Finds the original tag associated with a case-sensitive keyword or alias.
-     *
-     * @param keyword keyword or alias, possibly null
-     * @return the original tag bit pattern or -1 when absent
-     */
-    int tagForKeyword(String keyword) {
-        int index = keyword == null ? -1 : Arrays.binarySearch(aliases, keyword);
-        return index < 0 ? -1 : aliasTags[index];
+    private int normalize(int tag) {
+        int group = tag & 0xFFE00000;
+        return tag & (repeatingGroups && (group == 0x60000000 || group == 0x70000000) ? 0xFFE0FFFF : 0xFFFF00FF);
     }
 
 }

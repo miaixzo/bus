@@ -41,16 +41,6 @@ public class FacebookConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Facebook platform key.
-     *
-     * @return stable Facebook platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return FacebookManifest.ID;
-    }
-
-    /**
      * Binds the Facebook manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -65,6 +55,16 @@ public class FacebookConnector implements VendorConnector {
                                 FacebookManifest.class,
                                 FacebookSourceAdapter::new,
                                 FacebookManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable Facebook platform key.
+     *
+     * @return stable Facebook platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return FacebookManifest.ID;
     }
 
 }

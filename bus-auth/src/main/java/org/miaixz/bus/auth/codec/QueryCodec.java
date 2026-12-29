@@ -53,24 +53,49 @@ public class QueryCodec implements DualCodec<List<NameValue>, String> {
     }
 
     /**
-     * Decodes one non-empty ampersand-delimited query sequence.
+     * Decodes one RFC 3986 query component without interpreting protocol parameter names.
      *
-     * @param encoded complete query component
-     * @param start   inclusive sequence offset
-     * @param end     exclusive sequence offset
-     * @return decoded name/value parameter
+     * @param encoded ASCII query component without a fragment
+     * @return immutable ordered decoded parameters
+     * @throws ValidateException        if raw non-ASCII text, a fragment delimiter, percent encoding, or UTF-8 is
+     *                                  malformed
+     * @throws IllegalArgumentException if the query component is {@code null}
      */
-    private static NameValue decodeParameter(final String encoded, final int start, final int end) {
-        int separator = end;
-        for (int index = start; index < end; index++) {
-            if (encoded.charAt(index) == Symbol.C_EQUAL) {
-                separator = index;
-                break;
+    @Override
+    public List<NameValue> decode(final String encoded) {
+        Assert.notNull(encoded, "Encoded query component must not be null");
+        Assert.isFalse(
+                encoded.indexOf(Symbol.C_HASH) >= 0,
+                "Encoded query component must not contain a fragment delimiter");
+        final List<NameValue> parameters = new ArrayList<>();
+        int start = 0;
+        for (int index = 0; index <= encoded.length(); index++) {
+            if (index == encoded.length() || encoded.charAt(index) == Symbol.C_AND) {
+                if (index > start) {
+                    parameters.add(decodeParameter(encoded, start, index));
+                }
+                start = index + 1;
             }
         }
-        final String name = decodeComponent(encoded, start, separator);
-        final String value = separator == end ? Normal.EMPTY : decodeComponent(encoded, separator + 1, end);
-        return new NameValue(name, value);
+        return List.copyOf(parameters);
+    }
+
+    /**
+     * Encodes ordered decoded parameters to an RFC 3986 query component without a leading question mark.
+     *
+     * @param data ordered parameters with duplicates retained
+     * @return strict ASCII query component
+     * @throws IllegalArgumentException if the list or an entry is {@code null}
+     */
+    @Override
+    public String encode(final List<NameValue> data) {
+        Assert.notNull(data, "Query parameters must not be null");
+        final UrlQuery query = UrlQuery.of(UrlQuery.EncodeMode.STRICT);
+        for (NameValue parameter : data) {
+            final NameValue value = Assert.notNull(parameter, "Query parameter must not be null");
+            query.add(value.name(), value.value());
+        }
+        return query.build(Charset.UTF_8);
     }
 
     /**
@@ -113,6 +138,27 @@ public class QueryCodec implements DualCodec<List<NameValue>, String> {
     }
 
     /**
+     * Decodes one non-empty ampersand-delimited query sequence.
+     *
+     * @param encoded complete query component
+     * @param start   inclusive sequence offset
+     * @param end     exclusive sequence offset
+     * @return decoded name/value parameter
+     */
+    private static NameValue decodeParameter(final String encoded, final int start, final int end) {
+        int separator = end;
+        for (int index = start; index < end; index++) {
+            if (encoded.charAt(index) == Symbol.C_EQUAL) {
+                separator = index;
+                break;
+            }
+        }
+        final String name = decodeComponent(encoded, start, separator);
+        final String value = separator == end ? Normal.EMPTY : decodeComponent(encoded, separator + 1, end);
+        return new NameValue(name, value);
+    }
+
+    /**
      * Converts one ASCII hexadecimal character to its numeric value.
      *
      * @param value candidate ASCII character
@@ -129,52 +175,6 @@ public class QueryCodec implements DualCodec<List<NameValue>, String> {
             return value - Symbol.C_LOWER_A + 10;
         }
         return -1;
-    }
-
-    /**
-     * Encodes ordered decoded parameters to an RFC 3986 query component without a leading question mark.
-     *
-     * @param data ordered parameters with duplicates retained
-     * @return strict ASCII query component
-     * @throws IllegalArgumentException if the list or an entry is {@code null}
-     */
-    @Override
-    public String encode(final List<NameValue> data) {
-        Assert.notNull(data, "Query parameters must not be null");
-        final UrlQuery query = UrlQuery.of(UrlQuery.EncodeMode.STRICT);
-        for (NameValue parameter : data) {
-            final NameValue value = Assert.notNull(parameter, "Query parameter must not be null");
-            query.add(value.name(), value.value());
-        }
-        return query.build(Charset.UTF_8);
-    }
-
-    /**
-     * Decodes one RFC 3986 query component without interpreting protocol parameter names.
-     *
-     * @param encoded ASCII query component without a fragment
-     * @return immutable ordered decoded parameters
-     * @throws ValidateException        if raw non-ASCII text, a fragment delimiter, percent encoding, or UTF-8 is
-     *                                  malformed
-     * @throws IllegalArgumentException if the query component is {@code null}
-     */
-    @Override
-    public List<NameValue> decode(final String encoded) {
-        Assert.notNull(encoded, "Encoded query component must not be null");
-        Assert.isFalse(
-                encoded.indexOf(Symbol.C_HASH) >= 0,
-                "Encoded query component must not contain a fragment delimiter");
-        final List<NameValue> parameters = new ArrayList<>();
-        int start = 0;
-        for (int index = 0; index <= encoded.length(); index++) {
-            if (index == encoded.length() || encoded.charAt(index) == Symbol.C_AND) {
-                if (index > start) {
-                    parameters.add(decodeParameter(encoded, start, index));
-                }
-                start = index + 1;
-            }
-        }
-        return List.copyOf(parameters);
     }
 
 }

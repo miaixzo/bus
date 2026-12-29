@@ -95,95 +95,14 @@ public class WorkItemEvent extends AbstractEvent {
     }
 
     /**
-     * Sets the object kind.
-     *
-     * @param objectKind the object kind value
-     */
-
-    public void setObjectKind(String objectKind) {
-        if (!OBJECT_KIND.equals(objectKind))
-            throw new RuntimeException(
-                    "Invalid object_kind (" + objectKind + "), must be '" + OBJECT_KIND + Symbol.SINGLE_QUOTE);
-    }
-
-    /**
-     * Returns the user.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public User getUser() {
-        return user;
-    }
-
-    /**
-     * Sets the user.
-     *
-     * @param user the user value
-     */
-
-    public void setUser(User user) {
-        this.user = user;
-    }
-
-    /**
-     * Returns the project.
-     *
-     * @return the result
-     */
-
-    public EventProject getProject() {
-        return project;
-    }
-
-    /**
-     * Sets the project.
-     *
-     * @param project the project value
-     */
-
-    public void setProject(EventProject project) {
-        this.project = project;
-    }
-
-    /**
-     * Returns the repository.
-     *
-     * @return the result
-     */
-
-    public EventRepository getRepository() {
-        return repository;
-    }
-
-    /**
-     * Sets the repository.
-     *
-     * @param repository the repository value
-     */
-
-    public void setRepository(EventRepository repository) {
-        this.repository = repository;
-    }
-
-    /**
-     * Returns the labels.
-     *
-     * @return the result
-     */
-
-    public List<EventLabel> getLabels() {
-        return labels;
-    }
-
-    /**
-     * Sets the labels.
-     *
-     * @param labels the labels value
-     */
-
-    public void setLabels(List<EventLabel> labels) {
-        this.labels = labels;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -197,13 +116,13 @@ public class WorkItemEvent extends AbstractEvent {
     }
 
     /**
-     * Sets the changes.
+     * Returns the labels.
      *
-     * @param changes the changes value
+     * @return the result
      */
 
-    public void setChanges(WorkItemChanges changes) {
-        this.changes = changes;
+    public List<EventLabel> getLabels() {
+        return labels;
     }
 
     /**
@@ -217,6 +136,56 @@ public class WorkItemEvent extends AbstractEvent {
     }
 
     /**
+     * Returns the project.
+     *
+     * @return the result
+     */
+
+    public EventProject getProject() {
+        return project;
+    }
+
+    /**
+     * Returns the repository.
+     *
+     * @return the result
+     */
+
+    public EventRepository getRepository() {
+        return repository;
+    }
+
+    /**
+     * Returns the user.
+     *
+     * @return the result
+     */
+
+    public User getUser() {
+        return user;
+    }
+
+    /**
+     * Sets the changes.
+     *
+     * @param changes the changes value
+     */
+
+    public void setChanges(WorkItemChanges changes) {
+        this.changes = changes;
+    }
+
+    /**
+     * Sets the labels.
+     *
+     * @param labels the labels value
+     */
+
+    public void setLabels(List<EventLabel> labels) {
+        this.labels = labels;
+    }
+
+    /**
      * Sets the object attributes.
      *
      * @param objectAttributes the object attributes value
@@ -227,14 +196,45 @@ public class WorkItemEvent extends AbstractEvent {
     }
 
     /**
-     * Returns the string.
+     * Sets the object kind.
      *
-     * @return the result
+     * @param objectKind the object kind value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setObjectKind(String objectKind) {
+        if (!OBJECT_KIND.equals(objectKind))
+            throw new RuntimeException(
+                    "Invalid object_kind (" + objectKind + "), must be '" + OBJECT_KIND + Symbol.SINGLE_QUOTE);
+    }
+
+    /**
+     * Sets the project.
+     *
+     * @param project the project value
+     */
+
+    public void setProject(EventProject project) {
+        this.project = project;
+    }
+
+    /**
+     * Sets the repository.
+     *
+     * @param repository the repository value
+     */
+
+    public void setRepository(EventRepository repository) {
+        this.repository = repository;
+    }
+
+    /**
+     * Sets the user.
+     *
+     * @param user the user value
+     */
+
+    public void setUser(User user) {
+        this.user = user;
     }
 
     /**

@@ -40,16 +40,6 @@ final class WatchProjection {
     }
 
     /**
-     * Identifies a runtime watch record before applying generic transport filtering.
-     *
-     * @param value the candidate emitted object
-     * @return true for a persisted runtime watch
-     */
-    static boolean runtime(Object value) {
-        return value instanceof Watch;
-    }
-
-    /**
      * Applies the runtime watch selector's tenant and supported-coordinate restrictions.
      *
      * @param vector the subscription selector
@@ -63,6 +53,16 @@ final class WatchProjection {
                 && vector.getApp_id() == null && vector.getMethod() == null && vector.getVersion() == null
                 && vector.getStatus() == null && (vector.getLabels() == null || vector.getLabels().isEmpty())
                 && (vector.getSelectors() == null || vector.getSelectors().isEmpty());
+    }
+
+    /**
+     * Identifies a runtime watch record before applying generic transport filtering.
+     *
+     * @param value the candidate emitted object
+     * @return true for a persisted runtime watch
+     */
+    static boolean runtime(Object value) {
+        return value instanceof Watch;
     }
 
 }

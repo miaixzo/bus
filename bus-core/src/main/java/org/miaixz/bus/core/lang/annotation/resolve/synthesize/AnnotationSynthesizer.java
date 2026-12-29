@@ -54,18 +54,11 @@ import org.miaixz.bus.core.lang.annotation.resolve.processor.SynthesizedAnnotati
 public interface AnnotationSynthesizer {
 
     /**
-     * Returns the original source from which the synthesized annotations originate.
+     * Returns all synthesized annotations.
      *
-     * @return the original source object
+     * @return a map from annotation type to synthesized annotation instance
      */
-    Object getSource();
-
-    /**
-     * Returns the annotation selector used to resolve duplicate annotation types.
-     *
-     * @return the annotation selector
-     */
-    SynthesizedAnnotationSelector getAnnotationSelector();
+    Map<Class<? extends Annotation>, SynthesizedAnnotation> getAllSynthesizedAnnotation();
 
     /**
      * Returns the collection of post-processors applied to synthesized annotations.
@@ -75,19 +68,26 @@ public interface AnnotationSynthesizer {
     Collection<SynthesizedAnnotationPostProcessor> getAnnotationPostProcessors();
 
     /**
+     * Returns the annotation selector used to resolve duplicate annotation types.
+     *
+     * @return the annotation selector
+     */
+    SynthesizedAnnotationSelector getAnnotationSelector();
+
+    /**
+     * Returns the original source from which the synthesized annotations originate.
+     *
+     * @return the original source object
+     */
+    Object getSource();
+
+    /**
      * Returns the synthesized annotation of the given type.
      *
      * @param annotationType the annotation type
      * @return the synthesized annotation, or {@code null} if not found
      */
     SynthesizedAnnotation getSynthesizedAnnotation(Class<?> annotationType);
-
-    /**
-     * Returns all synthesized annotations.
-     *
-     * @return a map from annotation type to synthesized annotation instance
-     */
-    Map<Class<? extends Annotation>, SynthesizedAnnotation> getAllSynthesizedAnnotation();
 
     /**
      * Returns the synthesized annotation of the given type.

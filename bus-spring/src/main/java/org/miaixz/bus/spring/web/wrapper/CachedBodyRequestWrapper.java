@@ -42,15 +42,6 @@ public class CachedBodyRequestWrapper extends HttpServletRequestWrapper {
     private final byte[] body;
 
     /**
-     * Returns the actual cached byte count, including bodies without a declared Content-Length.
-     *
-     * @return number of cached request bytes
-     */
-    public int bodySize() {
-        return body.length;
-    }
-
-    /**
      * Reads and caches the request body, discarding all bytes when the hard limit is exceeded.
      *
      * @param request source HTTP request
@@ -63,6 +54,54 @@ public class CachedBodyRequestWrapper extends HttpServletRequestWrapper {
             throw new IllegalArgumentException("Request body limit is out of range");
         }
         this.body = readBounded(request, (int) limit);
+    }
+
+    /**
+     * Opens a new Servlet input stream over the cached request body.
+     *
+     * @return repeatable cached-body stream
+     */
+    @Override
+    public ServletInputStream getInputStream() {
+        return new CachedServletInputStream(this.body);
+    }
+
+    /**
+     * Opens a new character reader over the cached request body.
+     *
+     * @return repeatable cached-body reader
+     */
+    @Override
+    public BufferedReader getReader() {
+        return new BufferedReader(new InputStreamReader(new ByteArrayInputStream(this.body), requestCharset()));
+    }
+
+    /**
+     * Returns the wrapped HTTP request with its concrete Servlet type preserved.
+     *
+     * @return wrapped HTTP request
+     */
+    @Override
+    public HttpServletRequest getRequest() {
+        return (HttpServletRequest) super.getRequest();
+    }
+
+    /**
+     * Returns the actual cached byte count, including bodies without a declared Content-Length.
+     *
+     * @return number of cached request bytes
+     */
+    public int bodySize() {
+        return body.length;
+    }
+
+    /**
+     * Returns a defensive copy of the cached bytes.
+     *
+     * @return detached cached body
+     */
+    public byte[] getBody() {
+        return this.body.clone();
     }
 
     /**
@@ -94,45 +133,6 @@ public class CachedBodyRequestWrapper extends HttpServletRequestWrapper {
             output.reset();
             throw failure;
         }
-    }
-
-    /**
-     * Returns a defensive copy of the cached bytes.
-     *
-     * @return detached cached body
-     */
-    public byte[] getBody() {
-        return this.body.clone();
-    }
-
-    /**
-     * Returns the wrapped HTTP request with its concrete Servlet type preserved.
-     *
-     * @return wrapped HTTP request
-     */
-    @Override
-    public HttpServletRequest getRequest() {
-        return (HttpServletRequest) super.getRequest();
-    }
-
-    /**
-     * Opens a new Servlet input stream over the cached request body.
-     *
-     * @return repeatable cached-body stream
-     */
-    @Override
-    public ServletInputStream getInputStream() {
-        return new CachedServletInputStream(this.body);
-    }
-
-    /**
-     * Opens a new character reader over the cached request body.
-     *
-     * @return repeatable cached-body reader
-     */
-    @Override
-    public BufferedReader getReader() {
-        return new BufferedReader(new InputStreamReader(new ByteArrayInputStream(this.body), requestCharset()));
     }
 
     /**
@@ -172,6 +172,26 @@ public class CachedBodyRequestWrapper extends HttpServletRequestWrapper {
         }
 
         /**
+         * Returns whether all cached bytes have been consumed.
+         *
+         * @return {@code true} at end of input
+         */
+        @Override
+        public boolean isFinished() {
+            return this.input.available() == 0;
+        }
+
+        /**
+         * Reports that the in-memory stream can be read without blocking.
+         *
+         * @return always {@code true}
+         */
+        @Override
+        public boolean isReady() {
+            return true;
+        }
+
+        /**
          * Reads the next cached byte.
          *
          * @return next unsigned byte or {@code -1} at end of input
@@ -192,26 +212,6 @@ public class CachedBodyRequestWrapper extends HttpServletRequestWrapper {
         @Override
         public int read(byte[] bytes, int offset, int length) {
             return this.input.read(bytes, offset, length);
-        }
-
-        /**
-         * Returns whether all cached bytes have been consumed.
-         *
-         * @return {@code true} at end of input
-         */
-        @Override
-        public boolean isFinished() {
-            return this.input.available() == 0;
-        }
-
-        /**
-         * Reports that the in-memory stream can be read without blocking.
-         *
-         * @return always {@code true}
-         */
-        @Override
-        public boolean isReady() {
-            return true;
         }
 
         /**

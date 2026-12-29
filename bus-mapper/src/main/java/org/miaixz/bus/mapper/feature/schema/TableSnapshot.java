@@ -116,6 +116,152 @@ public class TableSnapshot {
     }
 
     /**
+     * Returns the comparison key of an already physical component without repeating mapping-side folding.
+     *
+     * @param actual the physical JDBC component
+     * @return its physical comparison key
+     */
+    public String actualKey(String actual) {
+        return identifierRules == null ? normalizeIdentifier(actual) : identifierRules.actualKey(actual);
+    }
+
+    /**
+     * Finds a column snapshot by name.
+     *
+     * @param name the column name
+     * @return the matched column snapshot, or {@code null}
+     */
+    public ColumnSnapshot column(String name) {
+        return columns.stream().filter(column -> matches(column.name(), name)).findFirst().orElse(null);
+    }
+
+    /**
+     * Tests whether the table has a foreign key matching the expected metadata.
+     *
+     * @param expected the expected foreign key metadata
+     * @return {@code true} when the foreign key matches
+     */
+    public boolean hasForeignKey(ForeignKeyMeta expected) {
+        return foreignKeys.stream().anyMatch(actual -> sameForeignKey(actual, expected));
+    }
+
+    /**
+     * Tests whether the table has an index matching the expected index name.
+     *
+     * @param index the expected index metadata
+     * @return {@code true} when the index exists
+     */
+    public boolean hasIndex(IndexMeta index) {
+        return indexes.stream().anyMatch(actual -> sameIndex(actual, index));
+    }
+
+    /**
+     * Tests whether the table has a primary key matching the expected metadata.
+     *
+     * @param expected the expected primary key metadata
+     * @return {@code true} when the primary key matches
+     */
+    public boolean hasPrimaryKey(PrimaryKeyMeta expected) {
+        return samePrimaryKey(this.primaryKey, expected);
+    }
+
+    /**
+     * Finds an index snapshot by name.
+     *
+     * @param name the index name
+     * @return the matched index metadata, or {@code null}
+     */
+    public IndexMeta index(String name) {
+        return indexes.stream().filter(index -> matches(index.name(), name)).findFirst().orElse(null);
+    }
+
+    /**
+     * Returns the comparison key of a mapped component using captured rules or the legacy normalization fallback.
+     *
+     * @param mapped the mapped component, optionally quoted
+     * @return its physical comparison key
+     */
+    public String key(String mapped) {
+        return identifierRules == null ? normalizeIdentifier(mapped) : identifierRules.key(mapped);
+    }
+
+    /**
+     * Compares a physical component with its mapped counterpart in this snapshot's naming context.
+     *
+     * @param actual the physical JDBC component
+     * @param mapped the mapped component, optionally quoted
+     * @return true when both components match under the captured rules or legacy fallback
+     */
+    public boolean matches(String actual, String mapped) {
+        return identifierRules == null ? normalizeIdentifier(actual).equals(normalizeIdentifier(mapped))
+                : identifierRules.matches(actual, mapped);
+    }
+
+    /**
+     * Compares table identities after resolving omitted qualifiers against this snapshot's owning namespace. Without
+     * captured rules, comparison uses the exact legacy normalized name rather than a suffix match.
+     *
+     * @param actual   the observed qualified table name, retaining delimiters around physical components
+     * @param expected the mapped table reference
+     * @return true when the resolved catalog, schema and table identities agree
+     */
+    public boolean matchesTable(String actual, String expected) {
+        if (identifierRules == null)
+            return sameTable(actual, expected);
+        return qualifiedKey(actual).equals(qualifiedKey(expected));
+    }
+
+    /**
+     * Applies the compatibility normalization used when no JDBC naming context was captured. Unquoted names are
+     * lowercased; a complete outer delimiter is removed while preserving the quoted content's case.
+     *
+     * @param value the identifier value
+     * @return the normalized identifier
+     */
+    public static String normalizeIdentifier(String value) {
+        if (value == null)
+            return Normal.EMPTY;
+        String plain = IdentifierValidator.unquoteIdentifier(value);
+        return plain.equals(value.trim()) ? StringKit.toLowerCase(plain) : plain;
+    }
+
+    /**
+     * Tests whether two ordered column lists match after identifier normalization.
+     *
+     * @param actual   the database column names
+     * @param expected the expected column names
+     * @return {@code true} when the lists match
+     */
+    public static boolean sameColumns(List<String> actual, List<String> expected) {
+        if (actual == null || expected == null || actual.size() != expected.size()) {
+            return false;
+        }
+        for (int i = 0; i < actual.size(); i++) {
+            if (!normalizeIdentifier(actual.get(i)).equals(normalizeIdentifier(expected.get(i)))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Tests whether two foreign key definitions match.
+     *
+     * @param actual   the database foreign key metadata
+     * @param expected the expected foreign key metadata
+     * @return {@code true} when the definitions match
+     */
+    public static boolean sameForeignKey(ForeignKeyMeta actual, ForeignKeyMeta expected) {
+        if (actual == null || expected == null) {
+            return false;
+        }
+        return normalizeIdentifier(actual.name()).equals(normalizeIdentifier(expected.name()))
+                && sameTable(actual.referencedTable(), expected.referencedTable())
+                && sameColumns(actual.columns(), expected.columns())
+                && sameColumns(actual.referencedColumns(), expected.referencedColumns());
+    }
+
+    /**
      * Tests whether two index definitions match.
      *
      * @param actual   the database index metadata
@@ -146,23 +292,6 @@ public class TableSnapshot {
     }
 
     /**
-     * Tests whether two foreign key definitions match.
-     *
-     * @param actual   the database foreign key metadata
-     * @param expected the expected foreign key metadata
-     * @return {@code true} when the definitions match
-     */
-    public static boolean sameForeignKey(ForeignKeyMeta actual, ForeignKeyMeta expected) {
-        if (actual == null || expected == null) {
-            return false;
-        }
-        return normalizeIdentifier(actual.name()).equals(normalizeIdentifier(expected.name()))
-                && sameTable(actual.referencedTable(), expected.referencedTable())
-                && sameColumns(actual.columns(), expected.columns())
-                && sameColumns(actual.referencedColumns(), expected.referencedColumns());
-    }
-
-    /**
      * Tests exact normalized table names without inferring an owning namespace or accepting suffix matches.
      *
      * @param actual   the database table name
@@ -173,121 +302,6 @@ public class TableSnapshot {
         String normalizedActual = normalizeIdentifier(actual);
         String normalizedExpected = normalizeIdentifier(expected);
         return normalizedActual.equals(normalizedExpected);
-    }
-
-    /**
-     * Tests whether two ordered column lists match after identifier normalization.
-     *
-     * @param actual   the database column names
-     * @param expected the expected column names
-     * @return {@code true} when the lists match
-     */
-    public static boolean sameColumns(List<String> actual, List<String> expected) {
-        if (actual == null || expected == null || actual.size() != expected.size()) {
-            return false;
-        }
-        for (int i = 0; i < actual.size(); i++) {
-            if (!normalizeIdentifier(actual.get(i)).equals(normalizeIdentifier(expected.get(i)))) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Applies the compatibility normalization used when no JDBC naming context was captured. Unquoted names are
-     * lowercased; a complete outer delimiter is removed while preserving the quoted content's case.
-     *
-     * @param value the identifier value
-     * @return the normalized identifier
-     */
-    public static String normalizeIdentifier(String value) {
-        if (value == null)
-            return Normal.EMPTY;
-        String plain = IdentifierValidator.unquoteIdentifier(value);
-        return plain.equals(value.trim()) ? StringKit.toLowerCase(plain) : plain;
-    }
-
-    /**
-     * Finds a column snapshot by name.
-     *
-     * @param name the column name
-     * @return the matched column snapshot, or {@code null}
-     */
-    public ColumnSnapshot column(String name) {
-        return columns.stream().filter(column -> matches(column.name(), name)).findFirst().orElse(null);
-    }
-
-    /**
-     * Finds an index snapshot by name.
-     *
-     * @param name the index name
-     * @return the matched index metadata, or {@code null}
-     */
-    public IndexMeta index(String name) {
-        return indexes.stream().filter(index -> matches(index.name(), name)).findFirst().orElse(null);
-    }
-
-    /**
-     * Tests whether the table has an index matching the expected index name.
-     *
-     * @param index the expected index metadata
-     * @return {@code true} when the index exists
-     */
-    public boolean hasIndex(IndexMeta index) {
-        return indexes.stream().anyMatch(actual -> sameIndex(actual, index));
-    }
-
-    /**
-     * Tests whether the table has a primary key matching the expected metadata.
-     *
-     * @param expected the expected primary key metadata
-     * @return {@code true} when the primary key matches
-     */
-    public boolean hasPrimaryKey(PrimaryKeyMeta expected) {
-        return samePrimaryKey(this.primaryKey, expected);
-    }
-
-    /**
-     * Tests whether the table has a foreign key matching the expected metadata.
-     *
-     * @param expected the expected foreign key metadata
-     * @return {@code true} when the foreign key matches
-     */
-    public boolean hasForeignKey(ForeignKeyMeta expected) {
-        return foreignKeys.stream().anyMatch(actual -> sameForeignKey(actual, expected));
-    }
-
-    /**
-     * Returns the comparison key of a mapped component using captured rules or the legacy normalization fallback.
-     *
-     * @param mapped the mapped component, optionally quoted
-     * @return its physical comparison key
-     */
-    public String key(String mapped) {
-        return identifierRules == null ? normalizeIdentifier(mapped) : identifierRules.key(mapped);
-    }
-
-    /**
-     * Returns the comparison key of an already physical component without repeating mapping-side folding.
-     *
-     * @param actual the physical JDBC component
-     * @return its physical comparison key
-     */
-    public String actualKey(String actual) {
-        return identifierRules == null ? normalizeIdentifier(actual) : identifierRules.actualKey(actual);
-    }
-
-    /**
-     * Compares a physical component with its mapped counterpart in this snapshot's naming context.
-     *
-     * @param actual the physical JDBC component
-     * @param mapped the mapped component, optionally quoted
-     * @return true when both components match under the captured rules or legacy fallback
-     */
-    public boolean matches(String actual, String mapped) {
-        return identifierRules == null ? normalizeIdentifier(actual).equals(normalizeIdentifier(mapped))
-                : identifierRules.matches(actual, mapped);
     }
 
     /**
@@ -332,20 +346,6 @@ public class TableSnapshot {
     boolean matchesIndexDefinition(IndexMeta actual, IndexMeta expected, UnaryOperatorX<String> renderColumn) {
         return actual.unique() == expected.unique() && Objects.equals(actual.predicate(), expected.predicate())
                 && matchesColumns(actual.columns(), expected.columns(), renderColumn);
-    }
-
-    /**
-     * Compares table identities after resolving omitted qualifiers against this snapshot's owning namespace. Without
-     * captured rules, comparison uses the exact legacy normalized name rather than a suffix match.
-     *
-     * @param actual   the observed qualified table name, retaining delimiters around physical components
-     * @param expected the mapped table reference
-     * @return true when the resolved catalog, schema and table identities agree
-     */
-    public boolean matchesTable(String actual, String expected) {
-        if (identifierRules == null)
-            return sameTable(actual, expected);
-        return qualifiedKey(actual).equals(qualifiedKey(expected));
     }
 
     /**

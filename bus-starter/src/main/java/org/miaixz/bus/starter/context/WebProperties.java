@@ -60,25 +60,6 @@ public class WebProperties {
     private Set<String> parameters = SetKit.empty();
 
     /**
-     * Sets the nesting limit for JSON request snapshots.
-     *
-     * @param maxJsonDepth positive maximum depth
-     */
-    public void setMaxJsonDepth(int maxJsonDepth) {
-        Assert.isTrue(maxJsonDepth > 0, "JSON maximum depth must be positive");
-        this.maxJsonDepth = maxJsonDepth;
-    }
-
-    /**
-     * Detaches the selection from the configuration binder's collection.
-     *
-     * @param parameters names to retain, or {@code null} to disable capture
-     */
-    public void setParameters(Set<String> parameters) {
-        this.parameters = parameters == null ? SetKit.empty() : SetKit.view(SetKit.of(parameters));
-    }
-
-    /**
      * Resolves the request body limit when creating the request binding filter.
      *
      * @return configured byte count or the default request binding limit
@@ -101,6 +82,25 @@ public class WebProperties {
         int limit = options.getMaxRequestBodySize();
         Assert.isTrue(limit > 0, "Request binding limit must be positive");
         return (int) Math.min(configured, limit);
+    }
+
+    /**
+     * Sets the nesting limit for JSON request snapshots.
+     *
+     * @param maxJsonDepth positive maximum depth
+     */
+    public void setMaxJsonDepth(int maxJsonDepth) {
+        Assert.isTrue(maxJsonDepth > 0, "JSON maximum depth must be positive");
+        this.maxJsonDepth = maxJsonDepth;
+    }
+
+    /**
+     * Detaches the selection from the configuration binder's collection.
+     *
+     * @param parameters names to retain, or {@code null} to disable capture
+     */
+    public void setParameters(Set<String> parameters) {
+        this.parameters = parameters == null ? SetKit.empty() : SetKit.view(SetKit.of(parameters));
     }
 
 }

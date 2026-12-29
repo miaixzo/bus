@@ -61,6 +61,16 @@ public class ProjectLicense {
     }
 
     /**
+     * Returns the html url.
+     *
+     * @return the result
+     */
+
+    public String getHtmlUrl() {
+        return htmlUrl;
+    }
+
+    /**
      * Returns the key.
      *
      * @return the result
@@ -68,16 +78,6 @@ public class ProjectLicense {
 
     public String getKey() {
         return key;
-    }
-
-    /**
-     * Sets the key.
-     *
-     * @param key the key value
-     */
-
-    public void setKey(String key) {
-        this.key = key;
     }
 
     /**
@@ -91,16 +91,6 @@ public class ProjectLicense {
     }
 
     /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
      * Returns the nickname.
      *
      * @return the result
@@ -111,23 +101,13 @@ public class ProjectLicense {
     }
 
     /**
-     * Sets the nickname.
-     *
-     * @param nickname the nickname value
-     */
-
-    public void setNickname(String nickname) {
-        this.nickname = nickname;
-    }
-
-    /**
-     * Returns the html url.
+     * Returns the source url.
      *
      * @return the result
      */
 
-    public String getHtmlUrl() {
-        return htmlUrl;
+    public String getSourceUrl() {
+        return sourceUrl;
     }
 
     /**
@@ -141,13 +121,33 @@ public class ProjectLicense {
     }
 
     /**
-     * Returns the source url.
+     * Sets the key.
      *
-     * @return the result
+     * @param key the key value
      */
 
-    public String getSourceUrl() {
-        return sourceUrl;
+    public void setKey(String key) {
+        this.key = key;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Sets the nickname.
+     *
+     * @param nickname the nickname value
+     */
+
+    public void setNickname(String nickname) {
+        this.nickname = nickname;
     }
 
     /**

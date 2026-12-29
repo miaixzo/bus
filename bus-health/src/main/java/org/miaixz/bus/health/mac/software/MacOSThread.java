@@ -100,26 +100,6 @@ public class MacOSThread extends AbstractOSThread {
     }
 
     /**
-     * Returns the thread id.
-     *
-     * @return the get thread id result
-     */
-    @Override
-    public int getThreadId() {
-        return threadId;
-    }
-
-    /**
-     * Returns the state.
-     *
-     * @return the get state result
-     */
-    @Override
-    public OSProcess.State getState() {
-        return state;
-    }
-
-    /**
      * Returns the kernel time.
      *
      * @return the get kernel time result
@@ -130,13 +110,13 @@ public class MacOSThread extends AbstractOSThread {
     }
 
     /**
-     * Returns the user time.
+     * Returns the priority.
      *
-     * @return the get user time result
+     * @return the get priority result
      */
     @Override
-    public long getUserTime() {
-        return userTime;
+    public int getPriority() {
+        return priority;
     }
 
     /**
@@ -150,6 +130,26 @@ public class MacOSThread extends AbstractOSThread {
     }
 
     /**
+     * Returns the state.
+     *
+     * @return the get state result
+     */
+    @Override
+    public OSProcess.State getState() {
+        return state;
+    }
+
+    /**
+     * Returns the thread id.
+     *
+     * @return the get thread id result
+     */
+    @Override
+    public int getThreadId() {
+        return threadId;
+    }
+
+    /**
      * Returns the up time.
      *
      * @return the get up time result
@@ -160,13 +160,13 @@ public class MacOSThread extends AbstractOSThread {
     }
 
     /**
-     * Returns the priority.
+     * Returns the user time.
      *
-     * @return the get priority result
+     * @return the get user time result
      */
     @Override
-    public int getPriority() {
-        return priority;
+    public long getUserTime() {
+        return userTime;
     }
 
 }

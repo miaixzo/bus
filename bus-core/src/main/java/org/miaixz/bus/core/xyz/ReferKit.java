@@ -45,6 +45,28 @@ public class ReferKit {
     }
 
     /**
+     * Safely gets the referenced object from a `Reference`.
+     *
+     * @param <T>    The type of the object.
+     * @param object The `Reference` object.
+     * @return The referenced object, or `null`.
+     */
+    public static <T> T get(final Reference<T> object) {
+        return ObjectKit.apply(object, Reference::get);
+    }
+
+    /**
+     * Safely gets the referenced object from a `Ref`.
+     *
+     * @param <T>    The type of the object.
+     * @param object The `Ref` object.
+     * @return The referenced object, or `null`.
+     */
+    public static <T> T get(final Ref<T> object) {
+        return ObjectKit.apply(object, Ref::get);
+    }
+
+    /**
      * Creates a {@link Reference} of a specific type.
      *
      * @param <T>      The type of the referenced object.
@@ -79,28 +101,6 @@ public class ReferKit {
             default:
                 return null;
         }
-    }
-
-    /**
-     * Safely gets the referenced object from a `Reference`.
-     *
-     * @param <T>    The type of the object.
-     * @param object The `Reference` object.
-     * @return The referenced object, or `null`.
-     */
-    public static <T> T get(final Reference<T> object) {
-        return ObjectKit.apply(object, Reference::get);
-    }
-
-    /**
-     * Safely gets the referenced object from a `Ref`.
-     *
-     * @param <T>    The type of the object.
-     * @param object The `Ref` object.
-     * @return The referenced object, or `null`.
-     */
-    public static <T> T get(final Ref<T> object) {
-        return ObjectKit.apply(object, Ref::get);
     }
 
 }

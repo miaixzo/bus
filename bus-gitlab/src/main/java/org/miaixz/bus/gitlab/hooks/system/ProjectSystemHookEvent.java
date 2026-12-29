@@ -124,46 +124,6 @@ public class ProjectSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Returns the created at.
-     *
-     * @return the result
-     */
-
-    public Date getCreatedAt() {
-        return createdAt;
-    }
-
-    /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns the updated at.
-     *
-     * @return the result
-     */
-
-    public Date getUpdatedAt() {
-        return updatedAt;
-    }
-
-    /**
-     * Sets the updated at.
-     *
-     * @param updatedAt the updated at value
-     */
-
-    public void setUpdatedAt(Date updatedAt) {
-        this.updatedAt = updatedAt;
-    }
-
-    /**
      * Returns the event name.
      *
      * @return the result
@@ -175,13 +135,24 @@ public class ProjectSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the event name.
+     * Returns the string.
      *
-     * @param eventName the event name value
+     * @return the result
      */
 
-    public void setEventName(String eventName) {
-        this.eventName = eventName;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
+     * Returns the created at.
+     *
+     * @return the result
+     */
+
+    public Date getCreatedAt() {
+        return createdAt;
     }
 
     /**
@@ -195,13 +166,13 @@ public class ProjectSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the name.
+     * Returns the old path with namespace.
      *
-     * @param name the name value
+     * @return the result
      */
 
-    public void setName(String name) {
-        this.name = name;
+    public String getOldPathWithNamespace() {
+        return oldPathWithNamespace;
     }
 
     /**
@@ -215,16 +186,6 @@ public class ProjectSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the owner email.
-     *
-     * @param ownerEmail the owner email value
-     */
-
-    public void setOwnerEmail(String ownerEmail) {
-        this.ownerEmail = ownerEmail;
-    }
-
-    /**
      * Returns the owner name.
      *
      * @return the result
@@ -232,16 +193,6 @@ public class ProjectSystemHookEvent extends AbstractSystemHookEvent {
 
     public String getOwnerName() {
         return this.ownerName;
-    }
-
-    /**
-     * Sets the owner name.
-     *
-     * @param ownerName the owner name value
-     */
-
-    public void setOwnerName(String ownerName) {
-        this.ownerName = ownerName;
     }
 
     /**
@@ -255,13 +206,13 @@ public class ProjectSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the path.
+     * Returns the path with namespace.
      *
-     * @param path the path value
+     * @return the result
      */
 
-    public void setPath(String path) {
-        this.path = path;
+    public String getPathWithNamespace() {
+        return pathWithNamespace;
     }
 
     /**
@@ -275,36 +226,6 @@ public class ProjectSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the project id.
-     *
-     * @param projectId the project id value
-     */
-
-    public void setProjectId(Long projectId) {
-        this.projectId = projectId;
-    }
-
-    /**
-     * Returns the path with namespace.
-     *
-     * @return the result
-     */
-
-    public String getPathWithNamespace() {
-        return pathWithNamespace;
-    }
-
-    /**
-     * Sets the path with namespace.
-     *
-     * @param pathWithNamespace the path with namespace value
-     */
-
-    public void setPathWithNamespace(String pathWithNamespace) {
-        this.pathWithNamespace = pathWithNamespace;
-    }
-
-    /**
      * Returns the project visibility.
      *
      * @return the result
@@ -315,23 +236,43 @@ public class ProjectSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the project visibility.
-     *
-     * @param projectVisibility the project visibility value
-     */
-
-    public void setProjectVisibility(Visibility projectVisibility) {
-        this.projectVisibility = projectVisibility;
-    }
-
-    /**
-     * Returns the old path with namespace.
+     * Returns the updated at.
      *
      * @return the result
      */
 
-    public String getOldPathWithNamespace() {
-        return oldPathWithNamespace;
+    public Date getUpdatedAt() {
+        return updatedAt;
+    }
+
+    /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the event name.
+     *
+     * @param eventName the event name value
+     */
+
+    public void setEventName(String eventName) {
+        this.eventName = eventName;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
     }
 
     /**
@@ -345,14 +286,73 @@ public class ProjectSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Returns the string.
+     * Sets the owner email.
      *
-     * @return the result
+     * @param ownerEmail the owner email value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setOwnerEmail(String ownerEmail) {
+        this.ownerEmail = ownerEmail;
+    }
+
+    /**
+     * Sets the owner name.
+     *
+     * @param ownerName the owner name value
+     */
+
+    public void setOwnerName(String ownerName) {
+        this.ownerName = ownerName;
+    }
+
+    /**
+     * Sets the path.
+     *
+     * @param path the path value
+     */
+
+    public void setPath(String path) {
+        this.path = path;
+    }
+
+    /**
+     * Sets the path with namespace.
+     *
+     * @param pathWithNamespace the path with namespace value
+     */
+
+    public void setPathWithNamespace(String pathWithNamespace) {
+        this.pathWithNamespace = pathWithNamespace;
+    }
+
+    /**
+     * Sets the project id.
+     *
+     * @param projectId the project id value
+     */
+
+    public void setProjectId(Long projectId) {
+        this.projectId = projectId;
+    }
+
+    /**
+     * Sets the project visibility.
+     *
+     * @param projectVisibility the project visibility value
+     */
+
+    public void setProjectVisibility(Visibility projectVisibility) {
+        this.projectVisibility = projectVisibility;
+    }
+
+    /**
+     * Sets the updated at.
+     *
+     * @param updatedAt the updated at value
+     */
+
+    public void setUpdatedAt(Date updatedAt) {
+        this.updatedAt = updatedAt;
     }
 
 }

@@ -195,6 +195,29 @@ public class Archive {
         }
 
         /**
+         * Closes this {@code Writer} and releases any resources it holds.
+         *
+         * @throws IOException if an I/O error occurs
+         */
+        @Override
+        public void close() throws IOException {
+            for (SegmentState state : this.states.values()) {
+                state.outputStream.close();
+            }
+        }
+
+        /**
+         * Aborts the current writer and deletes the archive directory.
+         *
+         * @throws IOException if closing the writer fails
+         */
+        public void abort() throws IOException {
+            close();
+            deleteRecursively(this.rootDir);
+            this.finished = true;
+        }
+
+        /**
          * Appends a single record to a segment.
          *
          * @param segmentIndex segment index
@@ -314,19 +337,6 @@ public class Archive {
         }
 
         /**
-         * Returns the total number of records written by the current writer.
-         *
-         * @return total record count
-         */
-        public long totalRecords() {
-            long total = 0L;
-            for (SegmentState state : this.states.values()) {
-                total += state.totalRecords;
-            }
-            return total;
-        }
-
-        /**
          * Returns the total payload bytes written by the current writer.
          *
          * @return total payload bytes
@@ -335,6 +345,30 @@ public class Archive {
             long total = 0L;
             for (SegmentState state : this.states.values()) {
                 total += state.totalBytes;
+            }
+            return total;
+        }
+
+        /**
+         * Returns the payload bytes written to the target segment.
+         *
+         * @param segmentIndex segment index
+         * @return written payload bytes
+         */
+        public long totalBytes(final int segmentIndex) {
+            SegmentState state = this.states.get(segmentIndex);
+            return state != null ? state.totalBytes : 0L;
+        }
+
+        /**
+         * Returns the total number of records written by the current writer.
+         *
+         * @return total record count
+         */
+        public long totalRecords() {
+            long total = 0L;
+            for (SegmentState state : this.states.values()) {
+                total += state.totalRecords;
             }
             return total;
         }
@@ -351,37 +385,21 @@ public class Archive {
         }
 
         /**
-         * Returns the payload bytes written to the target segment.
+         * Deletes a file tree recursively.
          *
-         * @param segmentIndex segment index
-         * @return written payload bytes
+         * @param file target file or directory
          */
-        public long totalBytes(final int segmentIndex) {
-            SegmentState state = this.states.get(segmentIndex);
-            return state != null ? state.totalBytes : 0L;
-        }
-
-        /**
-         * Aborts the current writer and deletes the archive directory.
-         *
-         * @throws IOException if closing the writer fails
-         */
-        public void abort() throws IOException {
-            close();
-            deleteRecursively(this.rootDir);
-            this.finished = true;
-        }
-
-        /**
-         * Closes this {@code Writer} and releases any resources it holds.
-         *
-         * @throws IOException if an I/O error occurs
-         */
-        @Override
-        public void close() throws IOException {
-            for (SegmentState state : this.states.values()) {
-                state.outputStream.close();
+        private void deleteRecursively(final File file) {
+            if (file == null || !file.exists()) {
+                return;
             }
+            File[] children = file.listFiles();
+            if (children != null) {
+                for (File child : children) {
+                    deleteRecursively(child);
+                }
+            }
+            file.delete();
         }
 
         /**
@@ -418,24 +436,6 @@ public class Archive {
                     new ArrayList<>(), new LinkedHashMap<>(null == attributes ? Map.of() : attributes), 0L, 0L);
             this.states.put(segmentIndex, state);
             return state;
-        }
-
-        /**
-         * Deletes a file tree recursively.
-         *
-         * @param file target file or directory
-         */
-        private void deleteRecursively(final File file) {
-            if (file == null || !file.exists()) {
-                return;
-            }
-            File[] children = file.listFiles();
-            if (children != null) {
-                for (File child : children) {
-                    deleteRecursively(child);
-                }
-            }
-            file.delete();
         }
 
         /**

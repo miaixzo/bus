@@ -66,6 +66,17 @@ public class ProjectGroupsFilter implements Serializable {
     }
 
     /**
+     * Get the query params specified by this filter.
+     *
+     * @return a GitLabApiForm instance holding the query parameters for this ProjectGroupsFilter instance
+     */
+    public GitLabForm getQueryParams() {
+        return (new GitLabForm().withParam("search", search).withParam("shared_min_access_level", sharedMinAccessLevel)
+                .withParam("shared_visible_only", sharedVisibleOnly).withParam("skip_groups", skipGroups)
+                .withParam("with_shared", withShared));
+    }
+
+    /**
      * Search for specific groups.
      *
      * @param search the search criteria
@@ -118,17 +129,6 @@ public class ProjectGroupsFilter implements Serializable {
     public ProjectGroupsFilter withWithShared(Boolean withShared) {
         this.withShared = withShared;
         return (this);
-    }
-
-    /**
-     * Get the query params specified by this filter.
-     *
-     * @return a GitLabApiForm instance holding the query parameters for this ProjectGroupsFilter instance
-     */
-    public GitLabForm getQueryParams() {
-        return (new GitLabForm().withParam("search", search).withParam("shared_min_access_level", sharedMinAccessLevel)
-                .withParam("shared_visible_only", sharedVisibleOnly).withParam("skip_groups", skipGroups)
-                .withParam("with_shared", withShared));
     }
 
 }

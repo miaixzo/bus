@@ -53,6 +53,14 @@ public class StringFormatter {
     }
 
     /**
+     * Clears the internal cache of compiled {@link StringTemplate} instances. This can be used to free up memory if
+     * many different templates have been used. Concurrent formatting calls may populate the cache again.
+     */
+    public static void clear() {
+        CACHE.clear();
+    }
+
+    /**
      * Formats a string by replacing {@code {}} placeholders with provided arguments in order. A backslash escapes a
      * placeholder, and a doubled backslash preserves a backslash while allowing placeholder substitution.
      * <p>
@@ -70,32 +78,6 @@ public class StringFormatter {
      */
     public static String format(final String strPattern, final Object... argArray) {
         return formatWith(strPattern, Symbol.DELIM, argArray);
-    }
-
-    /**
-     * Formats a string by replacing the specified placeholder with provided arguments in order. A backslash escapes a
-     * placeholder, and a doubled backslash preserves a backslash while allowing placeholder substitution.
-     * <p>
-     * Example:
-     * <ul>
-     * <li>{@code formatWith("this is {} for {}", "{}", "a", "b")} returns {@code "this is a for b"}.</li>
-     * <li>{@code formatWith("this is \\{} for {}", "{}", "a", "b")} returns {@code "this is {} for a"}.</li>
-     * <li>{@code formatWith("this is \\\\{} for {}", "{}", "a", "b")} preserves a literal backslash before the
-     * substituted {@code a}.</li>
-     * </ul>
-     *
-     * @param strPattern  The string template.
-     * @param placeHolder The placeholder string, e.g., {@code {}}.
-     * @param argArray    The array of arguments to replace the placeholders.
-     * @return The formatted string, or the original pattern if it or the placeholder is blank, or no arguments exist.
-     */
-    public static String formatWith(final String strPattern, final String placeHolder, final Object... argArray) {
-        if (StringKit.isBlank(strPattern) || StringKit.isBlank(placeHolder) || ArrayKit.isEmpty(argArray)) {
-            return strPattern;
-        }
-        return ((SinglePlaceholderString) CACHE.computeIfAbsent(
-                MutableEntry.of(strPattern, placeHolder),
-                k -> StringTemplate.of(strPattern).placeholder(placeHolder).build())).format(argArray);
     }
 
     /**
@@ -137,11 +119,29 @@ public class StringFormatter {
     }
 
     /**
-     * Clears the internal cache of compiled {@link StringTemplate} instances. This can be used to free up memory if
-     * many different templates have been used. Concurrent formatting calls may populate the cache again.
+     * Formats a string by replacing the specified placeholder with provided arguments in order. A backslash escapes a
+     * placeholder, and a doubled backslash preserves a backslash while allowing placeholder substitution.
+     * <p>
+     * Example:
+     * <ul>
+     * <li>{@code formatWith("this is {} for {}", "{}", "a", "b")} returns {@code "this is a for b"}.</li>
+     * <li>{@code formatWith("this is \\{} for {}", "{}", "a", "b")} returns {@code "this is {} for a"}.</li>
+     * <li>{@code formatWith("this is \\\\{} for {}", "{}", "a", "b")} preserves a literal backslash before the
+     * substituted {@code a}.</li>
+     * </ul>
+     *
+     * @param strPattern  The string template.
+     * @param placeHolder The placeholder string, e.g., {@code {}}.
+     * @param argArray    The array of arguments to replace the placeholders.
+     * @return The formatted string, or the original pattern if it or the placeholder is blank, or no arguments exist.
      */
-    public static void clear() {
-        CACHE.clear();
+    public static String formatWith(final String strPattern, final String placeHolder, final Object... argArray) {
+        if (StringKit.isBlank(strPattern) || StringKit.isBlank(placeHolder) || ArrayKit.isEmpty(argArray)) {
+            return strPattern;
+        }
+        return ((SinglePlaceholderString) CACHE.computeIfAbsent(
+                MutableEntry.of(strPattern, placeHolder),
+                k -> StringTemplate.of(strPattern).placeholder(placeHolder).build())).format(argArray);
     }
 
 }

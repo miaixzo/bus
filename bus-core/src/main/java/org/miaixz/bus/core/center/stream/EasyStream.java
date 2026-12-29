@@ -90,6 +90,113 @@ public class EasyStream<T> extends EnhancedWrappedStream<T, EasyStream<T>> {
     }
 
     /**
+     * Returns an {@code EasyStream} consisting of the results of applying the given function to the elements of this
+     * stream. This is a stateless intermediate operation.
+     *
+     * @param mapper a <a href="package-summary.html#NonInterference">non-interfering</a>,
+     *               <a href="package-summary.html#Statelessness">stateless</a> function to apply to each element to
+     *               produce a new element
+     * @param <R>    the element type of the new stream
+     * @return the new {@code EasyStream}
+     */
+    @Override
+    public <R> EasyStream<R> map(final Function<? super T, ? extends R> mapper) {
+        Objects.requireNonNull(mapper);
+        return new EasyStream<>(stream.map(mapper));
+    }
+
+    /**
+     * Wraps a given {@link Stream} into a new {@code EasyStream} instance.
+     *
+     * @param stream the {@link Stream} to wrap
+     * @return a new {@code EasyStream} instance wrapping the provided stream
+     */
+    @Override
+    public EasyStream<T> wrap(final Stream<T> stream) {
+        return new EasyStream<>(stream);
+    }
+
+    /**
+     * Calculates the average of {@link BigDecimal} values, retaining 2 decimal places with half-up rounding.
+     *
+     * @param mapper a {@link FunctionX} to convert objects to {@link BigDecimal}
+     * @return an {@link Optional} containing the calculated average. If the stream is empty, returns
+     *         {@link Optional#empty()}.
+     */
+    public Optional<BigDecimal> avg(final FunctionX<? super T, BigDecimal> mapper) {
+        return avg(mapper, 2);
+    }
+
+    /**
+     * Calculates the average of {@link BigDecimal} values, retaining a specified number of decimal places with half-up
+     * rounding.
+     *
+     * @param mapper a {@link FunctionX} to convert objects to {@link BigDecimal}
+     * @param scale  the number of decimal places to retain
+     * @return an {@link Optional} containing the calculated average. If the stream is empty, returns
+     *         {@link Optional#empty()}.
+     */
+    public Optional<BigDecimal> avg(final FunctionX<? super T, BigDecimal> mapper, final int scale) {
+        return avg(mapper, scale, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Calculates the average of {@link BigDecimal} values with specified scale and rounding mode.
+     *
+     * @param mapper       a {@link FunctionX} to convert objects to {@link BigDecimal}
+     * @param scale        the number of decimal places to retain
+     * @param roundingMode the rounding mode to apply
+     * @return an {@link Optional} containing the calculated average. If the stream is empty, returns
+     *         {@link Optional#empty()}.
+     */
+    public Optional<BigDecimal> avg(
+            final FunctionX<? super T, BigDecimal> mapper,
+            final int scale,
+            final RoundingMode roundingMode) {
+        // List of elements
+        final List<BigDecimal> bigDecimalList = stream.map(mapper).collect(Collectors.toList());
+        if (CollKit.isEmpty(bigDecimalList)) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(
+                EasyStream.of(bigDecimalList).reduce(BigDecimal.ZERO, BigDecimal::add)
+                        .divide(MathKit.toBigDecimal(bigDecimalList.size()), scale, roundingMode));
+    }
+
+    /**
+     * Calculates the average of {@code int} values.
+     *
+     * @param mapper a {@link ToIntFunction} to convert objects to {@code int}
+     * @return an {@link OptionalDouble} containing the calculated average. If the stream is empty, returns
+     *         {@link OptionalDouble#empty()}.
+     */
+    public OptionalDouble avg(final ToIntFunction<? super T> mapper) {
+        return stream.mapToInt(mapper).average();
+    }
+
+    /**
+     * Calculates the average of {@code double} values.
+     *
+     * @param mapper a {@link ToDoubleFunction} to convert objects to {@code double}
+     * @return an {@link OptionalDouble} containing the calculated average. If the stream is empty, returns
+     *         {@link OptionalDouble#empty()}.
+     */
+    public OptionalDouble avg(final ToDoubleFunction<? super T> mapper) {
+        return stream.mapToDouble(mapper).average();
+    }
+
+    /**
+     * Calculates the average of {@code long} values.
+     *
+     * @param mapper a {@link ToLongFunction} to convert objects to {@code long}
+     * @return an {@link OptionalDouble} containing the calculated average. If the stream is empty, returns
+     *         {@link OptionalDouble#empty()}.
+     */
+    public OptionalDouble avg(final ToLongFunction<? super T> mapper) {
+        return stream.mapToLong(mapper).average();
+    }
+
+    /**
      * Returns a builder for {@code EasyStream}.
      *
      * @param <T> the type of the elements
@@ -130,6 +237,25 @@ public class EasyStream<T> extends EnhancedWrappedStream<T, EasyStream<T>> {
     }
 
     /**
+     * Creates a lazily concatenated stream whose elements are all the elements of the first stream, followed by all the
+     * elements of the second stream. If both input streams are ordered, the result stream is ordered. If either input
+     * stream is parallel, the result stream is parallel. When the result stream is closed, the close handlers of both
+     * input streams are invoked.
+     *
+     * <p>
+     * Concatenating from repetitive sequential streams may lead to deep call chains or even
+     * {@code StackOverflowException}.
+     *
+     * @param <T> the type of the elements
+     * @param a   the first stream
+     * @param b   the second stream
+     * @return a stream that concatenates the two input streams
+     */
+    public static <T> EasyStream<T> concat(final Stream<? extends T> a, final Stream<? extends T> b) {
+        return new EasyStream<>(Stream.concat(a, b));
+    }
+
+    /**
      * Returns an empty sequential {@code EasyStream}.
      *
      * @param <T> the type of the elements
@@ -140,66 +266,15 @@ public class EasyStream<T> extends EnhancedWrappedStream<T, EasyStream<T>> {
     }
 
     /**
-     * Returns a sequential {@code EasyStream} containing a single element.
+     * Returns an infinite sequential unordered {@code EasyStream} where each element is generated by the given
+     * {@link SupplierX}. This is suitable for scenarios like generating constant streams or random elements.
      *
-     * @param t   the single element
-     * @param <T> the type of the element
-     * @return a sequential {@code EasyStream} containing a single element
+     * @param <T> the type of the elements
+     * @param s   the {@link SupplierX} to generate elements
+     * @return an infinite sequential unordered {@code EasyStream}
      */
-    public static <T> EasyStream<T> of(final T t) {
-        return new EasyStream<>(Stream.of(t));
-    }
-
-    /**
-     * Returns a sequential {@code EasyStream} containing the specified elements. If the input array is {@code null} or
-     * empty, an empty sequential {@code EasyStream} is returned.
-     *
-     * @param values the elements to be contained in the stream
-     * @param <T>    the type of the elements
-     * @return a sequential {@code EasyStream} containing the specified elements
-     */
-    @SafeVarargs
-    public static <T> EasyStream<T> of(final T... values) {
-        return ArrayKit.isEmpty(values) ? EasyStream.empty() : new EasyStream<>(Stream.of(values));
-    }
-
-    /**
-     * Creates a sequential {@code EasyStream} from an object implementing the {@link Iterable} interface. If the input
-     * object is {@code null}, an empty sequential {@code EasyStream} is returned.
-     *
-     * @param iterable the object implementing the {@link Iterable} interface
-     * @param <T>      the type of the elements
-     * @return an {@code EasyStream}
-     */
-    public static <T> EasyStream<T> of(final Iterable<T> iterable) {
-        return of(iterable, false);
-    }
-
-    /**
-     * Creates an {@code EasyStream} from the given {@link Iterable}. If the input object is {@code null}, an empty
-     * sequential {@code EasyStream} is returned.
-     *
-     * @param iterable the {@link Iterable} to create the stream from
-     * @param parallel {@code true} if the stream should be parallel, {@code false} otherwise
-     * @param <T>      the type of the elements
-     * @return an {@code EasyStream}
-     */
-    public static <T> EasyStream<T> of(final Iterable<T> iterable, final boolean parallel) {
-        return Optional.ofNullable(iterable).map(Iterable::spliterator)
-                .map(spliterator -> StreamSupport.stream(spliterator, parallel)).map(EasyStream::new)
-                .orElseGet(EasyStream::empty);
-    }
-
-    /**
-     * Creates an {@code EasyStream} from the given {@link Stream}. If the input object is {@code null}, an empty
-     * sequential {@code EasyStream} is returned.
-     *
-     * @param stream the {@link Stream} to create the {@code EasyStream} from
-     * @param <T>    the type of the elements
-     * @return an {@code EasyStream}
-     */
-    public static <T> EasyStream<T> of(final Stream<T> stream) {
-        return new EasyStream<>(stream);
+    public static <T> EasyStream<T> generate(final SupplierX<T> s) {
+        return new EasyStream<>(Stream.generate(s));
     }
 
     /**
@@ -296,34 +371,66 @@ public class EasyStream<T> extends EnhancedWrappedStream<T, EasyStream<T>> {
     }
 
     /**
-     * Returns an infinite sequential unordered {@code EasyStream} where each element is generated by the given
-     * {@link SupplierX}. This is suitable for scenarios like generating constant streams or random elements.
+     * Returns a sequential {@code EasyStream} containing a single element.
      *
-     * @param <T> the type of the elements
-     * @param s   the {@link SupplierX} to generate elements
-     * @return an infinite sequential unordered {@code EasyStream}
+     * @param t   the single element
+     * @param <T> the type of the element
+     * @return a sequential {@code EasyStream} containing a single element
      */
-    public static <T> EasyStream<T> generate(final SupplierX<T> s) {
-        return new EasyStream<>(Stream.generate(s));
+    public static <T> EasyStream<T> of(final T t) {
+        return new EasyStream<>(Stream.of(t));
     }
 
     /**
-     * Creates a lazily concatenated stream whose elements are all the elements of the first stream, followed by all the
-     * elements of the second stream. If both input streams are ordered, the result stream is ordered. If either input
-     * stream is parallel, the result stream is parallel. When the result stream is closed, the close handlers of both
-     * input streams are invoked.
+     * Returns a sequential {@code EasyStream} containing the specified elements. If the input array is {@code null} or
+     * empty, an empty sequential {@code EasyStream} is returned.
      *
-     * <p>
-     * Concatenating from repetitive sequential streams may lead to deep call chains or even
-     * {@code StackOverflowException}.
-     *
-     * @param <T> the type of the elements
-     * @param a   the first stream
-     * @param b   the second stream
-     * @return a stream that concatenates the two input streams
+     * @param values the elements to be contained in the stream
+     * @param <T>    the type of the elements
+     * @return a sequential {@code EasyStream} containing the specified elements
      */
-    public static <T> EasyStream<T> concat(final Stream<? extends T> a, final Stream<? extends T> b) {
-        return new EasyStream<>(Stream.concat(a, b));
+    @SafeVarargs
+    public static <T> EasyStream<T> of(final T... values) {
+        return ArrayKit.isEmpty(values) ? EasyStream.empty() : new EasyStream<>(Stream.of(values));
+    }
+
+    /**
+     * Creates a sequential {@code EasyStream} from an object implementing the {@link Iterable} interface. If the input
+     * object is {@code null}, an empty sequential {@code EasyStream} is returned.
+     *
+     * @param iterable the object implementing the {@link Iterable} interface
+     * @param <T>      the type of the elements
+     * @return an {@code EasyStream}
+     */
+    public static <T> EasyStream<T> of(final Iterable<T> iterable) {
+        return of(iterable, false);
+    }
+
+    /**
+     * Creates an {@code EasyStream} from the given {@link Iterable}. If the input object is {@code null}, an empty
+     * sequential {@code EasyStream} is returned.
+     *
+     * @param iterable the {@link Iterable} to create the stream from
+     * @param parallel {@code true} if the stream should be parallel, {@code false} otherwise
+     * @param <T>      the type of the elements
+     * @return an {@code EasyStream}
+     */
+    public static <T> EasyStream<T> of(final Iterable<T> iterable, final boolean parallel) {
+        return Optional.ofNullable(iterable).map(Iterable::spliterator)
+                .map(spliterator -> StreamSupport.stream(spliterator, parallel)).map(EasyStream::new)
+                .orElseGet(EasyStream::empty);
+    }
+
+    /**
+     * Creates an {@code EasyStream} from the given {@link Stream}. If the input object is {@code null}, an empty
+     * sequential {@code EasyStream} is returned.
+     *
+     * @param stream the {@link Stream} to create the {@code EasyStream} from
+     * @param <T>    the type of the elements
+     * @return an {@code EasyStream}
+     */
+    public static <T> EasyStream<T> of(final Stream<T> stream) {
+        return new EasyStream<>(stream);
     }
 
     /**
@@ -336,33 +443,6 @@ public class EasyStream<T> extends EnhancedWrappedStream<T, EasyStream<T>> {
     public static EasyStream<String> split(final CharSequence text, final String regex) {
         return Optional.ofBlankAble(text).map(CharSequence::toString).map(s -> s.split(regex)).map(EasyStream::of)
                 .orElseGet(EasyStream::empty);
-    }
-
-    /**
-     * Returns an {@code EasyStream} consisting of the results of applying the given function to the elements of this
-     * stream. This is a stateless intermediate operation.
-     *
-     * @param mapper a <a href="package-summary.html#NonInterference">non-interfering</a>,
-     *               <a href="package-summary.html#Statelessness">stateless</a> function to apply to each element to
-     *               produce a new element
-     * @param <R>    the element type of the new stream
-     * @return the new {@code EasyStream}
-     */
-    @Override
-    public <R> EasyStream<R> map(final Function<? super T, ? extends R> mapper) {
-        Objects.requireNonNull(mapper);
-        return new EasyStream<>(stream.map(mapper));
-    }
-
-    /**
-     * Wraps a given {@link Stream} into a new {@code EasyStream} instance.
-     *
-     * @param stream the {@link Stream} to wrap
-     * @return a new {@code EasyStream} instance wrapping the provided stream
-     */
-    @Override
-    public EasyStream<T> wrap(final Stream<T> stream) {
-        return new EasyStream<>(stream);
     }
 
     /**
@@ -404,86 +484,6 @@ public class EasyStream<T> extends EnhancedWrappedStream<T, EasyStream<T>> {
      */
     public <R extends Number> BigDecimal sum(final FunctionX<? super T, R> mapper) {
         return stream.map(mapper).reduce(BigDecimal.ZERO, MathKit::add, MathKit::add);
-    }
-
-    /**
-     * Calculates the average of {@link BigDecimal} values, retaining 2 decimal places with half-up rounding.
-     *
-     * @param mapper a {@link FunctionX} to convert objects to {@link BigDecimal}
-     * @return an {@link Optional} containing the calculated average. If the stream is empty, returns
-     *         {@link Optional#empty()}.
-     */
-    public Optional<BigDecimal> avg(final FunctionX<? super T, BigDecimal> mapper) {
-        return avg(mapper, 2);
-    }
-
-    /**
-     * Calculates the average of {@link BigDecimal} values, retaining a specified number of decimal places with half-up
-     * rounding.
-     *
-     * @param mapper a {@link FunctionX} to convert objects to {@link BigDecimal}
-     * @param scale  the number of decimal places to retain
-     * @return an {@link Optional} containing the calculated average. If the stream is empty, returns
-     *         {@link Optional#empty()}.
-     */
-    public Optional<BigDecimal> avg(final FunctionX<? super T, BigDecimal> mapper, final int scale) {
-        return avg(mapper, scale, RoundingMode.HALF_UP);
-    }
-
-    /**
-     * Calculates the average of {@link BigDecimal} values with specified scale and rounding mode.
-     *
-     * @param mapper       a {@link FunctionX} to convert objects to {@link BigDecimal}
-     * @param scale        the number of decimal places to retain
-     * @param roundingMode the rounding mode to apply
-     * @return an {@link Optional} containing the calculated average. If the stream is empty, returns
-     *         {@link Optional#empty()}.
-     */
-    public Optional<BigDecimal> avg(
-            final FunctionX<? super T, BigDecimal> mapper,
-            final int scale,
-            final RoundingMode roundingMode) {
-        // List of elements
-        final List<BigDecimal> bigDecimalList = stream.map(mapper).collect(Collectors.toList());
-        if (CollKit.isEmpty(bigDecimalList)) {
-            return Optional.empty();
-        }
-        return Optional.ofNullable(
-                EasyStream.of(bigDecimalList).reduce(BigDecimal.ZERO, BigDecimal::add)
-                        .divide(MathKit.toBigDecimal(bigDecimalList.size()), scale, roundingMode));
-    }
-
-    /**
-     * Calculates the average of {@code int} values.
-     *
-     * @param mapper a {@link ToIntFunction} to convert objects to {@code int}
-     * @return an {@link OptionalDouble} containing the calculated average. If the stream is empty, returns
-     *         {@link OptionalDouble#empty()}.
-     */
-    public OptionalDouble avg(final ToIntFunction<? super T> mapper) {
-        return stream.mapToInt(mapper).average();
-    }
-
-    /**
-     * Calculates the average of {@code double} values.
-     *
-     * @param mapper a {@link ToDoubleFunction} to convert objects to {@code double}
-     * @return an {@link OptionalDouble} containing the calculated average. If the stream is empty, returns
-     *         {@link OptionalDouble#empty()}.
-     */
-    public OptionalDouble avg(final ToDoubleFunction<? super T> mapper) {
-        return stream.mapToDouble(mapper).average();
-    }
-
-    /**
-     * Calculates the average of {@code long} values.
-     *
-     * @param mapper a {@link ToLongFunction} to convert objects to {@code long}
-     * @return an {@link OptionalDouble} containing the calculated average. If the stream is empty, returns
-     *         {@link OptionalDouble#empty()}.
-     */
-    public OptionalDouble avg(final ToLongFunction<? super T> mapper) {
-        return stream.mapToLong(mapper).average();
     }
 
     /**

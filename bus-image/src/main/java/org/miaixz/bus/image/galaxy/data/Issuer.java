@@ -129,6 +129,44 @@ public class Issuer implements Serializable {
     }
 
     /**
+     * Compares this instance with another object for equality.
+     *
+     * @param o the o.
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public boolean equals(Object o) {
+        if (o == this)
+            return true;
+        if (!(o instanceof Issuer other))
+            return false;
+        return equals(localNamespaceEntityID, other.getLocalNamespaceEntityID())
+                && equals(universalEntityID, other.getUniversalEntityID())
+                && equals(universalEntityIDType, other.getUniversalEntityIDType());
+    }
+
+    /**
+     * Returns the hash code.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public int hashCode() {
+        return 37 * (37 * hashCode(localNamespaceEntityID) + hashCode(universalEntityID))
+                + hashCode(universalEntityIDType);
+    }
+
+    /**
+     * Returns the string representation.
+     *
+     * @return the string representation.
+     */
+    @Override
+    public String toString() {
+        return toString(Symbol.C_AND);
+    }
+
+    /**
      * Executes the from issuer of patient id operation.
      *
      * @param attrs the attrs.
@@ -144,47 +182,6 @@ public class Issuer implements Serializable {
                 return new Issuer(issuerOfPatientID, universalEntityID, universalEntityIDType);
         }
         return (issuerOfPatientID != null) ? new Issuer(issuerOfPatientID, null, null) : null;
-    }
-
-    /**
-     * Executes the value of operation.
-     *
-     * @param issuerItem the issuer item.
-     * @return the operation result.
-     */
-    public static Issuer valueOf(Attributes issuerItem) {
-        if (issuerItem == null)
-            return null;
-
-        String localNamespaceEntityID = issuerItem.getString(Tag.LocalNamespaceEntityID);
-        String universalEntityID = issuerItem.getString(Tag.UniversalEntityID);
-        String universalEntityIDType = issuerItem.getString(Tag.UniversalEntityIDType);
-
-        return (universalEntityID != null && universalEntityIDType != null)
-                ? new Issuer(localNamespaceEntityID, universalEntityID, universalEntityIDType)
-                : localNamespaceEntityID != null ? new Issuer(localNamespaceEntityID, null, null) : null;
-    }
-
-    /**
-     * Executes the unescape hl7 separators operation.
-     *
-     * @param s the s.
-     * @return the operation result.
-     */
-    private static String unescapeHL7Separators(String s) {
-        return s.isEmpty() ? null : HL7Separator.unescapeAll(s);
-    }
-
-    /**
-     * Executes the validate operation.
-     */
-    private void validate() {
-        if (localNamespaceEntityID == null && universalEntityID == null)
-            throw new IllegalArgumentException("Missing Local Namespace Entity ID or Universal Entity ID");
-        if (universalEntityID != null) {
-            if (universalEntityIDType == null)
-                throw new IllegalArgumentException("Missing Universal Entity ID Type");
-        }
     }
 
     /**
@@ -215,74 +212,14 @@ public class Issuer implements Serializable {
     }
 
     /**
-     * Executes the merge operation.
+     * Determines whether lesser qualified than.
      *
      * @param other the other.
      * @return true if the condition is met; otherwise false.
      */
-    public boolean merge(Issuer other) {
-        if (!matches(other, true, true))
-            throw new IllegalArgumentException("other=" + other);
-
-        boolean mergeLocalNamespace;
-        boolean mergeUniversal;
-        if (mergeLocalNamespace = this.localNamespaceEntityID == null && other.localNamespaceEntityID != null) {
-            this.localNamespaceEntityID = other.localNamespaceEntityID;
-        }
-        if (mergeUniversal = this.universalEntityID == null && other.universalEntityID != null) {
-            this.universalEntityID = other.universalEntityID;
-            this.universalEntityIDType = other.universalEntityIDType;
-        }
-        return mergeLocalNamespace || mergeUniversal;
-    }
-
-    /**
-     * Returns the hash code.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public int hashCode() {
-        return 37 * (37 * hashCode(localNamespaceEntityID) + hashCode(universalEntityID))
-                + hashCode(universalEntityIDType);
-    }
-
-    /**
-     * Returns the hash code.
-     *
-     * @param s the s.
-     * @return true if the condition is met; otherwise false.
-     */
-    private int hashCode(String s) {
-        return s == null ? 0 : s.hashCode();
-    }
-
-    /**
-     * Compares this instance with another object for equality.
-     *
-     * @param o the o.
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean equals(Object o) {
-        if (o == this)
-            return true;
-        if (!(o instanceof Issuer other))
-            return false;
-        return equals(localNamespaceEntityID, other.getLocalNamespaceEntityID())
-                && equals(universalEntityID, other.getUniversalEntityID())
-                && equals(universalEntityIDType, other.getUniversalEntityIDType());
-    }
-
-    /**
-     * Compares this instance with another object for equality.
-     *
-     * @param s1 the s1.
-     * @param s2 the s2.
-     * @return true if the condition is met; otherwise false.
-     */
-    private boolean equals(String s1, String s2) {
-        return Objects.equals(s1, s2);
+    public boolean isLesserQualifiedThan(Issuer other) {
+        return other.universalEntityID != null && (universalEntityID == null
+                || other.localNamespaceEntityID != null && localNamespaceEntityID == null);
     }
 
     /**
@@ -320,32 +257,45 @@ public class Issuer implements Serializable {
     }
 
     /**
-     * Returns the string representation.
+     * Executes the merge operation.
      *
-     * @return the string representation.
+     * @param other the other.
+     * @return true if the condition is met; otherwise false.
      */
-    @Override
-    public String toString() {
-        return toString(Symbol.C_AND);
+    public boolean merge(Issuer other) {
+        if (!matches(other, true, true))
+            throw new IllegalArgumentException("other=" + other);
+
+        boolean mergeLocalNamespace;
+        boolean mergeUniversal;
+        if (mergeLocalNamespace = this.localNamespaceEntityID == null && other.localNamespaceEntityID != null) {
+            this.localNamespaceEntityID = other.localNamespaceEntityID;
+        }
+        if (mergeUniversal = this.universalEntityID == null && other.universalEntityID != null) {
+            this.universalEntityID = other.universalEntityID;
+            this.universalEntityIDType = other.universalEntityIDType;
+        }
+        return mergeLocalNamespace || mergeUniversal;
     }
 
     /**
-     * Returns the string representation.
+     * Converts this value to issuer of patient id.
      *
-     * @param delim the delim.
-     * @return the string representation.
+     * @param attrs the attrs.
+     * @return the operation result.
      */
-    public String toString(char delim) {
-        if (universalEntityID == null)
-            return HL7Separator.escapeAll(localNamespaceEntityID);
-        StringBuilder sb = new StringBuilder();
+    public Attributes toIssuerOfPatientID(Attributes attrs) {
+        if (attrs == null)
+            attrs = new Attributes(2);
         if (localNamespaceEntityID != null)
-            sb.append(HL7Separator.escapeAll(localNamespaceEntityID));
-        sb.append(delim);
-        sb.append(HL7Separator.escapeAll(universalEntityID));
-        sb.append(delim);
-        sb.append(HL7Separator.escapeAll(universalEntityIDType));
-        return sb.toString();
+            attrs.setString(Tag.IssuerOfPatientID, VR.LO, localNamespaceEntityID);
+        if (universalEntityID != null) {
+            Attributes item = new Attributes(2);
+            item.setString(Tag.UniversalEntityID, VR.UT, universalEntityID);
+            item.setString(Tag.UniversalEntityIDType, VR.CS, universalEntityIDType);
+            attrs.newSequence(Tag.IssuerOfPatientIDQualifiersSequence, 1).add(item);
+        }
+        return attrs;
     }
 
     /**
@@ -373,34 +323,84 @@ public class Issuer implements Serializable {
     }
 
     /**
-     * Converts this value to issuer of patient id.
+     * Returns the string representation.
      *
-     * @param attrs the attrs.
-     * @return the operation result.
+     * @param delim the delim.
+     * @return the string representation.
      */
-    public Attributes toIssuerOfPatientID(Attributes attrs) {
-        if (attrs == null)
-            attrs = new Attributes(2);
+    public String toString(char delim) {
+        if (universalEntityID == null)
+            return HL7Separator.escapeAll(localNamespaceEntityID);
+        StringBuilder sb = new StringBuilder();
         if (localNamespaceEntityID != null)
-            attrs.setString(Tag.IssuerOfPatientID, VR.LO, localNamespaceEntityID);
-        if (universalEntityID != null) {
-            Attributes item = new Attributes(2);
-            item.setString(Tag.UniversalEntityID, VR.UT, universalEntityID);
-            item.setString(Tag.UniversalEntityIDType, VR.CS, universalEntityIDType);
-            attrs.newSequence(Tag.IssuerOfPatientIDQualifiersSequence, 1).add(item);
-        }
-        return attrs;
+            sb.append(HL7Separator.escapeAll(localNamespaceEntityID));
+        sb.append(delim);
+        sb.append(HL7Separator.escapeAll(universalEntityID));
+        sb.append(delim);
+        sb.append(HL7Separator.escapeAll(universalEntityIDType));
+        return sb.toString();
     }
 
     /**
-     * Determines whether lesser qualified than.
+     * Executes the value of operation.
      *
-     * @param other the other.
+     * @param issuerItem the issuer item.
+     * @return the operation result.
+     */
+    public static Issuer valueOf(Attributes issuerItem) {
+        if (issuerItem == null)
+            return null;
+
+        String localNamespaceEntityID = issuerItem.getString(Tag.LocalNamespaceEntityID);
+        String universalEntityID = issuerItem.getString(Tag.UniversalEntityID);
+        String universalEntityIDType = issuerItem.getString(Tag.UniversalEntityIDType);
+
+        return (universalEntityID != null && universalEntityIDType != null)
+                ? new Issuer(localNamespaceEntityID, universalEntityID, universalEntityIDType)
+                : localNamespaceEntityID != null ? new Issuer(localNamespaceEntityID, null, null) : null;
+    }
+
+    /**
+     * Compares this instance with another object for equality.
+     *
+     * @param s1 the s1.
+     * @param s2 the s2.
      * @return true if the condition is met; otherwise false.
      */
-    public boolean isLesserQualifiedThan(Issuer other) {
-        return other.universalEntityID != null && (universalEntityID == null
-                || other.localNamespaceEntityID != null && localNamespaceEntityID == null);
+    private boolean equals(String s1, String s2) {
+        return Objects.equals(s1, s2);
+    }
+
+    /**
+     * Returns the hash code.
+     *
+     * @param s the s.
+     * @return true if the condition is met; otherwise false.
+     */
+    private int hashCode(String s) {
+        return s == null ? 0 : s.hashCode();
+    }
+
+    /**
+     * Executes the unescape hl7 separators operation.
+     *
+     * @param s the s.
+     * @return the operation result.
+     */
+    private static String unescapeHL7Separators(String s) {
+        return s.isEmpty() ? null : HL7Separator.unescapeAll(s);
+    }
+
+    /**
+     * Executes the validate operation.
+     */
+    private void validate() {
+        if (localNamespaceEntityID == null && universalEntityID == null)
+            throw new IllegalArgumentException("Missing Local Namespace Entity ID or Universal Entity ID");
+        if (universalEntityID != null) {
+            if (universalEntityIDType == null)
+                throw new IllegalArgumentException("Missing Universal Entity ID Type");
+        }
     }
 
 }

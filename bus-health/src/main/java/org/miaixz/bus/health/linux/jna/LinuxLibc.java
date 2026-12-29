@@ -49,14 +49,13 @@ public interface LinuxLibc extends LibC, CLibrary {
             : ((Platform.isARM() && Platform.is64Bit()) ? 224 : 178));
 
     /**
-     * Reads a line from the current file position in the utmp file. It returns a pointer to a structure containing the
-     * fields of the line.
-     * <p>
-     * Not thread safe
+     * Returns resource usage for the specified target.
      *
-     * @return a {@link LinuxUtmpx} on success, and NULL on failure (which includes the "record not found" case)
+     * @param who    the usage target, such as {@link #RUSAGE_SELF}
+     * @param rusage the resource usage structure to populate
+     * @return 0 on success; -1 on failure
      */
-    LinuxUtmpx getutxent();
+    int getrusage(int who, Rusage rusage);
 
     /**
      * Returns the caller's thread ID (TID). In a single-threaded process, the thread ID is equal to the process ID. In
@@ -65,6 +64,16 @@ public interface LinuxLibc extends LibC, CLibrary {
      * @return the thread ID of the calling thread.
      */
     int gettid();
+
+    /**
+     * Reads a line from the current file position in the utmp file. It returns a pointer to a structure containing the
+     * fields of the line.
+     * <p>
+     * Not thread safe
+     *
+     * @return a {@link LinuxUtmpx} on success, and NULL on failure (which includes the "record not found" case)
+     */
+    LinuxUtmpx getutxent();
 
     /**
      * syscall() performs the system call whose assembly language interface has the specified number with the specified
@@ -76,15 +85,6 @@ public interface LinuxLibc extends LibC, CLibrary {
      *         success. A -1 return value indicates an error, and an error code is stored in errno.
      */
     NativeLong syscall(NativeLong number, Object... args);
-
-    /**
-     * Returns resource usage for the specified target.
-     *
-     * @param who    the usage target, such as {@link #RUSAGE_SELF}
-     * @param rusage the resource usage structure to populate
-     * @return 0 on success; -1 on failure
-     */
-    int getrusage(int who, Rusage rusage);
 
     /**
      * JNA wrapper for the rusage structure.

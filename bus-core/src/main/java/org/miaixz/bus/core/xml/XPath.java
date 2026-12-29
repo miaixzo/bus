@@ -57,39 +57,6 @@ public class XPath {
     }
 
     /**
-     * Selects a single XML {@link Element} using an XPath expression.
-     *
-     * @param expression The XPath expression.
-     * @param source     The source object, which can be a {@link org.w3c.dom.Document}, {@link Node}, etc.
-     * @return The first matching {@link Element}, or {@code null} if no match is found.
-     */
-    public static Element getElementByXPath(final String expression, final Object source) {
-        return (Element) getNodeByXPath(expression, source);
-    }
-
-    /**
-     * Selects a {@link NodeList} of XML nodes using an XPath expression.
-     *
-     * @param expression The XPath expression.
-     * @param source     The source object, which can be a {@link org.w3c.dom.Document}, {@link Node}, etc.
-     * @return The matching {@link NodeList}.
-     */
-    public static NodeList getNodeListByXPath(final String expression, final Object source) {
-        return (NodeList) getByXPath(expression, source, XPathConstants.NODESET);
-    }
-
-    /**
-     * Selects a single XML {@link Node} using an XPath expression.
-     *
-     * @param expression The XPath expression.
-     * @param source     The source object, which can be a {@link org.w3c.dom.Document}, {@link Node}, etc.
-     * @return The first matching {@link Node}, or {@code null} if no match is found.
-     */
-    public static Node getNodeByXPath(final String expression, final Object source) {
-        return (Node) getByXPath(expression, source, XPathConstants.NODE);
-    }
-
-    /**
      * Selects an object from an XML source using an XPath expression and a specified return type. This method
      * automatically handles namespaces if the source is a {@link Node}.
      *
@@ -137,6 +104,39 @@ public class XPath {
         } catch (final XPathExpressionException e) {
             throw new InternalException(e);
         }
+    }
+
+    /**
+     * Selects a single XML {@link Element} using an XPath expression.
+     *
+     * @param expression The XPath expression.
+     * @param source     The source object, which can be a {@link org.w3c.dom.Document}, {@link Node}, etc.
+     * @return The first matching {@link Element}, or {@code null} if no match is found.
+     */
+    public static Element getElementByXPath(final String expression, final Object source) {
+        return (Element) getNodeByXPath(expression, source);
+    }
+
+    /**
+     * Selects a single XML {@link Node} using an XPath expression.
+     *
+     * @param expression The XPath expression.
+     * @param source     The source object, which can be a {@link org.w3c.dom.Document}, {@link Node}, etc.
+     * @return The first matching {@link Node}, or {@code null} if no match is found.
+     */
+    public static Node getNodeByXPath(final String expression, final Object source) {
+        return (Node) getByXPath(expression, source, XPathConstants.NODE);
+    }
+
+    /**
+     * Selects a {@link NodeList} of XML nodes using an XPath expression.
+     *
+     * @param expression The XPath expression.
+     * @param source     The source object, which can be a {@link org.w3c.dom.Document}, {@link Node}, etc.
+     * @return The matching {@link NodeList}.
+     */
+    public static NodeList getNodeListByXPath(final String expression, final Object source) {
+        return (NodeList) getByXPath(expression, source, XPathConstants.NODESET);
     }
 
 }

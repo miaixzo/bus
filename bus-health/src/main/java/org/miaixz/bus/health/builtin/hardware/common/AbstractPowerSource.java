@@ -196,96 +196,6 @@ public abstract class AbstractPowerSource implements PowerSource {
     }
 
     /**
-     * Estimated time remaining on power source, formatted as HH:mm
-     *
-     * @param timeInSeconds The time remaining, in seconds
-     * @return formatted String of time remaining
-     */
-    private static String formatTimeRemaining(double timeInSeconds) {
-        String formattedTimeRemaining;
-        if (timeInSeconds < -1.5) {
-            formattedTimeRemaining = "Charging";
-        } else if (timeInSeconds < 0) {
-            formattedTimeRemaining = "Unknown";
-        } else {
-            int hours = (int) (timeInSeconds / 3600);
-            int minutes = (int) (timeInSeconds % 3600 / 60);
-            formattedTimeRemaining = String.format(Locale.ROOT, "%d:%02d", hours, minutes);
-        }
-        return formattedTimeRemaining;
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the get name result
-     */
-    @Override
-    public String getName() {
-        return this.name;
-    }
-
-    /**
-     * Returns the device name.
-     *
-     * @return the get device name result
-     */
-    @Override
-    public String getDeviceName() {
-        return this.deviceName;
-    }
-
-    /**
-     * Returns the remaining capacity percent.
-     *
-     * @return the get remaining capacity percent result
-     */
-    @Override
-    public double getRemainingCapacityPercent() {
-        return this.remainingCapacityPercent;
-    }
-
-    /**
-     * Returns the time remaining estimated.
-     *
-     * @return the get time remaining estimated result
-     */
-    @Override
-    public double getTimeRemainingEstimated() {
-        return this.timeRemainingEstimated;
-    }
-
-    /**
-     * Returns the time remaining instant.
-     *
-     * @return the get time remaining instant result
-     */
-    @Override
-    public double getTimeRemainingInstant() {
-        return this.timeRemainingInstant;
-    }
-
-    /**
-     * Returns the power usage rate.
-     *
-     * @return the get power usage rate result
-     */
-    @Override
-    public double getPowerUsageRate() {
-        return this.powerUsageRate;
-    }
-
-    /**
-     * Returns the voltage.
-     *
-     * @return the get voltage result
-     */
-    @Override
-    public double getVoltage() {
-        return this.voltage;
-    }
-
-    /**
      * Returns the amperage.
      *
      * @return the get amperage result
@@ -293,36 +203,6 @@ public abstract class AbstractPowerSource implements PowerSource {
     @Override
     public double getAmperage() {
         return this.amperage;
-    }
-
-    /**
-     * Returns whether the power on line condition is true.
-     *
-     * @return the is power on line result
-     */
-    @Override
-    public boolean isPowerOnLine() {
-        return this.powerOnLine;
-    }
-
-    /**
-     * Returns whether the charging condition is true.
-     *
-     * @return the is charging result
-     */
-    @Override
-    public boolean isCharging() {
-        return this.charging;
-    }
-
-    /**
-     * Returns whether the discharging condition is true.
-     *
-     * @return the is discharging result
-     */
-    @Override
-    public boolean isDischarging() {
-        return this.discharging;
     }
 
     /**
@@ -336,6 +216,16 @@ public abstract class AbstractPowerSource implements PowerSource {
     }
 
     /**
+     * Returns the chemistry.
+     *
+     * @return the get chemistry result
+     */
+    @Override
+    public String getChemistry() {
+        return this.chemistry;
+    }
+
+    /**
      * Returns the current capacity.
      *
      * @return the get current capacity result
@@ -343,26 +233,6 @@ public abstract class AbstractPowerSource implements PowerSource {
     @Override
     public int getCurrentCapacity() {
         return this.currentCapacity;
-    }
-
-    /**
-     * Returns the max capacity.
-     *
-     * @return the get max capacity result
-     */
-    @Override
-    public int getMaxCapacity() {
-        return this.maxCapacity;
-    }
-
-    /**
-     * Returns the design capacity.
-     *
-     * @return the get design capacity result
-     */
-    @Override
-    public int getDesignCapacity() {
-        return this.designCapacity;
     }
 
     /**
@@ -376,13 +246,23 @@ public abstract class AbstractPowerSource implements PowerSource {
     }
 
     /**
-     * Returns the chemistry.
+     * Returns the design capacity.
      *
-     * @return the get chemistry result
+     * @return the get design capacity result
      */
     @Override
-    public String getChemistry() {
-        return this.chemistry;
+    public int getDesignCapacity() {
+        return this.designCapacity;
+    }
+
+    /**
+     * Returns the device name.
+     *
+     * @return the get device name result
+     */
+    @Override
+    public String getDeviceName() {
+        return this.deviceName;
     }
 
     /**
@@ -406,6 +286,46 @@ public abstract class AbstractPowerSource implements PowerSource {
     }
 
     /**
+     * Returns the max capacity.
+     *
+     * @return the get max capacity result
+     */
+    @Override
+    public int getMaxCapacity() {
+        return this.maxCapacity;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the get name result
+     */
+    @Override
+    public String getName() {
+        return this.name;
+    }
+
+    /**
+     * Returns the power usage rate.
+     *
+     * @return the get power usage rate result
+     */
+    @Override
+    public double getPowerUsageRate() {
+        return this.powerUsageRate;
+    }
+
+    /**
+     * Returns the remaining capacity percent.
+     *
+     * @return the get remaining capacity percent result
+     */
+    @Override
+    public double getRemainingCapacityPercent() {
+        return this.remainingCapacityPercent;
+    }
+
+    /**
      * Returns the serial number.
      *
      * @return the get serial number result
@@ -426,48 +346,63 @@ public abstract class AbstractPowerSource implements PowerSource {
     }
 
     /**
-     * Returns a fresh list of power sources for this platform, used by {@link #updateAttributes()}.
+     * Returns the time remaining estimated.
      *
-     * @return A list of PowerSource objects representing batteries, etc.
-     */
-    protected abstract List<PowerSource> queryPowerSources();
-
-    /**
-     * Updates the attributes.
-     *
-     * @return the update attributes result
+     * @return the get time remaining estimated result
      */
     @Override
-    public synchronized boolean updateAttributes() {
-        List<PowerSource> psArr = queryPowerSources();
-        for (PowerSource ps : psArr) {
-            if (ps.getName().equals(this.name)) {
-                this.name = ps.getName();
-                this.deviceName = ps.getDeviceName();
-                this.remainingCapacityPercent = ps.getRemainingCapacityPercent();
-                this.timeRemainingEstimated = ps.getTimeRemainingEstimated();
-                this.timeRemainingInstant = ps.getTimeRemainingInstant();
-                this.powerUsageRate = ps.getPowerUsageRate();
-                this.voltage = ps.getVoltage();
-                this.amperage = ps.getAmperage();
-                this.powerOnLine = ps.isPowerOnLine();
-                this.charging = ps.isCharging();
-                this.discharging = ps.isDischarging();
-                this.capacityUnits = ps.getCapacityUnits();
-                this.currentCapacity = ps.getCurrentCapacity();
-                this.maxCapacity = ps.getMaxCapacity();
-                this.designCapacity = ps.getDesignCapacity();
-                this.cycleCount = ps.getCycleCount();
-                this.chemistry = ps.getChemistry();
-                this.manufactureDate = ps.getManufactureDate();
-                this.manufacturer = ps.getManufacturer();
-                this.serialNumber = ps.getSerialNumber();
-                this.temperature = ps.getTemperature();
-                return true;
-            }
-        }
-        // Didn't find this battery
-        return false;
+    public double getTimeRemainingEstimated() {
+        return this.timeRemainingEstimated;
+    }
+
+    /**
+     * Returns the time remaining instant.
+     *
+     * @return the get time remaining instant result
+     */
+    @Override
+    public double getTimeRemainingInstant() {
+        return this.timeRemainingInstant;
+    }
+
+    /**
+     * Returns the voltage.
+     *
+     * @return the get voltage result
+     */
+    @Override
+    public double getVoltage() {
+        return this.voltage;
+    }
+
+    /**
+     * Returns whether the charging condition is true.
+     *
+     * @return the is charging result
+     */
+    @Override
+    public boolean isCharging() {
+        return this.charging;
+    }
+
+    /**
+     * Returns whether the discharging condition is true.
+     *
+     * @return the is discharging result
+     */
+    @Override
+    public boolean isDischarging() {
+        return this.discharging;
+    }
+
+    /**
+     * Returns whether the power on line condition is true.
+     *
+     * @return the is power on line result
+     */
+    @Override
+    public boolean isPowerOnLine() {
+        return this.powerOnLine;
     }
 
     /**
@@ -518,6 +453,71 @@ public abstract class AbstractPowerSource implements PowerSource {
             sb.append(Normal.UNKNOWN);
         }
         return sb.toString();
+    }
+
+    /**
+     * Updates the attributes.
+     *
+     * @return the update attributes result
+     */
+    @Override
+    public synchronized boolean updateAttributes() {
+        List<PowerSource> psArr = queryPowerSources();
+        for (PowerSource ps : psArr) {
+            if (ps.getName().equals(this.name)) {
+                this.name = ps.getName();
+                this.deviceName = ps.getDeviceName();
+                this.remainingCapacityPercent = ps.getRemainingCapacityPercent();
+                this.timeRemainingEstimated = ps.getTimeRemainingEstimated();
+                this.timeRemainingInstant = ps.getTimeRemainingInstant();
+                this.powerUsageRate = ps.getPowerUsageRate();
+                this.voltage = ps.getVoltage();
+                this.amperage = ps.getAmperage();
+                this.powerOnLine = ps.isPowerOnLine();
+                this.charging = ps.isCharging();
+                this.discharging = ps.isDischarging();
+                this.capacityUnits = ps.getCapacityUnits();
+                this.currentCapacity = ps.getCurrentCapacity();
+                this.maxCapacity = ps.getMaxCapacity();
+                this.designCapacity = ps.getDesignCapacity();
+                this.cycleCount = ps.getCycleCount();
+                this.chemistry = ps.getChemistry();
+                this.manufactureDate = ps.getManufactureDate();
+                this.manufacturer = ps.getManufacturer();
+                this.serialNumber = ps.getSerialNumber();
+                this.temperature = ps.getTemperature();
+                return true;
+            }
+        }
+        // Didn't find this battery
+        return false;
+    }
+
+    /**
+     * Returns a fresh list of power sources for this platform, used by {@link #updateAttributes()}.
+     *
+     * @return A list of PowerSource objects representing batteries, etc.
+     */
+    protected abstract List<PowerSource> queryPowerSources();
+
+    /**
+     * Estimated time remaining on power source, formatted as HH:mm
+     *
+     * @param timeInSeconds The time remaining, in seconds
+     * @return formatted String of time remaining
+     */
+    private static String formatTimeRemaining(double timeInSeconds) {
+        String formattedTimeRemaining;
+        if (timeInSeconds < -1.5) {
+            formattedTimeRemaining = "Charging";
+        } else if (timeInSeconds < 0) {
+            formattedTimeRemaining = "Unknown";
+        } else {
+            int hours = (int) (timeInSeconds / 3600);
+            int minutes = (int) (timeInSeconds % 3600 / 60);
+            formattedTimeRemaining = String.format(Locale.ROOT, "%d:%02d", hours, minutes);
+        }
+        return formattedTimeRemaining;
     }
 
 }

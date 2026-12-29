@@ -89,6 +89,17 @@ public class WmiKit {
         return WbemcliUtil.INSTANCE.new WmiResult<T>(propertyEnum) {
 
             /**
+             * Reports an empty CIM type for every property in this unexecuted query result.
+             *
+             * @param property the requested WMI property
+             * @return {@link Wbemcli#CIM_EMPTY}
+             */
+            @Override
+            public int getCIMType(T property) {
+                return Wbemcli.CIM_EMPTY;
+            }
+
+            /**
              * Returns no property value because this result represents a query that was not executed.
              *
              * @param property the requested WMI property
@@ -111,58 +122,31 @@ public class WmiKit {
                 return Variant.VT_EMPTY;
             }
 
-            /**
-             * Reports an empty CIM type for every property in this unexecuted query result.
-             *
-             * @param property the requested WMI property
-             * @return {@link Wbemcli#CIM_EMPTY}
-             */
-            @Override
-            public int getCIMType(T property) {
-                return Wbemcli.CIM_EMPTY;
-            }
-
         };
     }
 
     /**
-     * Translate a WmiQuery to the actual query string
-     *
-     * @param <T>   WMI queries use an Enum to identify the fields to query, and use the enum values as keys to retrieve
-     *              the results.
-     * @param query The WmiQuery object
-     * @return The string that is queried in WMI
-     */
-    public static <T extends Enum<T>> String queryToString(WmiQuery<T> query) {
-        T[] props = query.getPropertyEnum().getEnumConstants();
-        StringBuilder sb = new StringBuilder("SELECT ");
-        sb.append(props[0].name());
-        for (int i = 1; i < props.length; i++) {
-            sb.append(Symbol.C_COMMA).append(props[i].name());
-        }
-        sb.append(" FROM ").append(query.getWmiClassName());
-        return sb.toString();
-    }
-
-    /**
-     * Gets a String value from a WmiResult
+     * Gets a Boolean value from a WmiResult.
      *
      * @param <T>      WMI queries use an Enum to identify the fields to query, and use the enum values as keys to
      *                 retrieve the results.
      * @param result   The WmiResult from which to fetch the value
      * @param property The property (column) to fetch
      * @param index    The index (row) to fetch
-     * @return The stored value if non-null, an empty-string otherwise
+     * @return The stored value if non-null, {@code false} otherwise
      */
-    public static <T extends Enum<T>> String getString(WmiResult<T> result, T property, int index) {
-        if (result.getCIMType(property) == Wbemcli.CIM_STRING) {
-            return getStr(result, property, index);
+    public static <T extends Enum<T>> boolean getBoolean(WmiResult<T> result, T property, int index) {
+        Object o = result.getValue(property, index);
+        if (o == null) {
+            return false;
+        } else if (result.getCIMType(property) == CIM_BOOLEAN && result.getVtType(property) == VT_BOOL) {
+            return (boolean) o;
         }
         throw new ClassCastException(String.format(
                 Locale.ROOT,
                 CLASS_CAST_MSG,
                 property.name(),
-                "String",
+                "Boolean",
                 result.getCIMType(property),
                 result.getVtType(property)));
     }
@@ -210,6 +194,32 @@ public class WmiKit {
     }
 
     /**
+     * Gets a Float value from a WmiResult
+     *
+     * @param <T>      WMI queries use an Enum to identify the fields to query, and use the enum values as keys to
+     *                 retrieve the results.
+     * @param result   The WmiResult from which to fetch the value
+     * @param property The property (column) to fetch
+     * @param index    The index (row) to fetch
+     * @return The stored value if non-null, 0 otherwise
+     */
+    public static <T extends Enum<T>> float getFloat(WmiResult<T> result, T property, int index) {
+        Object o = result.getValue(property, index);
+        if (o == null) {
+            return 0f;
+        } else if (result.getCIMType(property) == Wbemcli.CIM_REAL32 && result.getVtType(property) == Variant.VT_R4) {
+            return (float) o;
+        }
+        throw new ClassCastException(String.format(
+                Locale.ROOT,
+                CLASS_CAST_MSG,
+                property.name(),
+                "Float",
+                result.getCIMType(property),
+                result.getVtType(property)));
+    }
+
+    /**
      * Gets a Reference value from a WmiResult as a String
      *
      * @param <T>      WMI queries use an Enum to identify the fields to query, and use the enum values as keys to
@@ -233,53 +243,72 @@ public class WmiKit {
     }
 
     /**
-     * Returns the str.
-     *
-     * @param result   the result
-     * @param property the property
-     * @param index    the index
-     * @param <T>      enumeration defining the WMI query properties
-     * @return the get str result
-     */
-    private static <T extends Enum<T>> String getStr(WmiResult<T> result, T property, int index) {
-        Object o = result.getValue(property, index);
-        if (o == null) {
-            return Normal.EMPTY;
-        } else if (result.getVtType(property) == Variant.VT_BSTR) {
-            return (String) o;
-        }
-        throw new ClassCastException(String.format(
-                Locale.ROOT,
-                CLASS_CAST_MSG,
-                property.name(),
-                "String-mapped",
-                result.getCIMType(property),
-                result.getVtType(property)));
-    }
-
-    /**
-     * Gets a Uint64 value from a WmiResult (parsing the String). Note that while the CIM type is unsigned, the return
-     * type is signed and the parsing will exclude any return values above Long.MAX_VALUE.
+     * Gets a Sint32 value from a WmiResult. Note that while the CIM type is unsigned, the return type is signed and
+     * requires further processing by the user if unsigned values are desired.
      *
      * @param <T>      WMI queries use an Enum to identify the fields to query, and use the enum values as keys to
      *                 retrieve the results.
      * @param result   The WmiResult from which to fetch the value
      * @param property The property (column) to fetch
      * @param index    The index (row) to fetch
-     * @return The stored value if non-null and parseable as a long, 0 otherwise
+     * @return The stored value if non-null, 0 otherwise
      */
-    public static <T extends Enum<T>> long getUint64(WmiResult<T> result, T property, int index) {
-        Object o = result.getValue(property, index);
-        if (o == null) {
-            return 0L;
-        } else if (result.getCIMType(property) == Wbemcli.CIM_UINT64 && result.getVtType(property) == Variant.VT_BSTR) {
-            return Parsing.parseLongOrDefault((String) o, 0L);
+    public static <T extends Enum<T>> int getSint32(WmiResult<T> result, T property, int index) {
+        if (result.getCIMType(property) == Wbemcli.CIM_SINT32) {
+            return getInt(result, property, index);
         }
         throw new ClassCastException(String.format(
                 Locale.ROOT,
                 CLASS_CAST_MSG,
                 property.name(),
-                "UINT64",
+                "SINT32",
+                result.getCIMType(property),
+                result.getVtType(property)));
+    }
+
+    /**
+     * Gets a String value from a WmiResult
+     *
+     * @param <T>      WMI queries use an Enum to identify the fields to query, and use the enum values as keys to
+     *                 retrieve the results.
+     * @param result   The WmiResult from which to fetch the value
+     * @param property The property (column) to fetch
+     * @param index    The index (row) to fetch
+     * @return The stored value if non-null, an empty-string otherwise
+     */
+    public static <T extends Enum<T>> String getString(WmiResult<T> result, T property, int index) {
+        if (result.getCIMType(property) == Wbemcli.CIM_STRING) {
+            return getStr(result, property, index);
+        }
+        throw new ClassCastException(String.format(
+                Locale.ROOT,
+                CLASS_CAST_MSG,
+                property.name(),
+                "String",
+                result.getCIMType(property),
+                result.getVtType(property)));
+    }
+
+    /**
+     * Gets a Uint16 value from a WmiResult. Note that while the CIM type is unsigned, the return type is signed and
+     * requires further processing by the user if unsigned values are desired.
+     *
+     * @param <T>      WMI queries use an Enum to identify the fields to query, and use the enum values as keys to
+     *                 retrieve the results.
+     * @param result   The WmiResult from which to fetch the value
+     * @param property The property (column) to fetch
+     * @param index    The index (row) to fetch
+     * @return The stored value if non-null, 0 otherwise
+     */
+    public static <T extends Enum<T>> int getUint16(WmiResult<T> result, T property, int index) {
+        if (result.getCIMType(property) == Wbemcli.CIM_UINT16) {
+            return getInt(result, property, index);
+        }
+        throw new ClassCastException(String.format(
+                Locale.ROOT,
+                CLASS_CAST_MSG,
+                property.name(),
+                "UINT16",
                 result.getCIMType(property),
                 result.getVtType(property)));
     }
@@ -332,51 +361,49 @@ public class WmiKit {
     }
 
     /**
-     * Gets a Sint32 value from a WmiResult. Note that while the CIM type is unsigned, the return type is signed and
-     * requires further processing by the user if unsigned values are desired.
+     * Gets a Uint64 value from a WmiResult (parsing the String). Note that while the CIM type is unsigned, the return
+     * type is signed and the parsing will exclude any return values above Long.MAX_VALUE.
      *
      * @param <T>      WMI queries use an Enum to identify the fields to query, and use the enum values as keys to
      *                 retrieve the results.
      * @param result   The WmiResult from which to fetch the value
      * @param property The property (column) to fetch
      * @param index    The index (row) to fetch
-     * @return The stored value if non-null, 0 otherwise
+     * @return The stored value if non-null and parseable as a long, 0 otherwise
      */
-    public static <T extends Enum<T>> int getSint32(WmiResult<T> result, T property, int index) {
-        if (result.getCIMType(property) == Wbemcli.CIM_SINT32) {
-            return getInt(result, property, index);
+    public static <T extends Enum<T>> long getUint64(WmiResult<T> result, T property, int index) {
+        Object o = result.getValue(property, index);
+        if (o == null) {
+            return 0L;
+        } else if (result.getCIMType(property) == Wbemcli.CIM_UINT64 && result.getVtType(property) == Variant.VT_BSTR) {
+            return Parsing.parseLongOrDefault((String) o, 0L);
         }
         throw new ClassCastException(String.format(
                 Locale.ROOT,
                 CLASS_CAST_MSG,
                 property.name(),
-                "SINT32",
+                "UINT64",
                 result.getCIMType(property),
                 result.getVtType(property)));
     }
 
     /**
-     * Gets a Uint16 value from a WmiResult. Note that while the CIM type is unsigned, the return type is signed and
-     * requires further processing by the user if unsigned values are desired.
+     * Translate a WmiQuery to the actual query string
      *
-     * @param <T>      WMI queries use an Enum to identify the fields to query, and use the enum values as keys to
-     *                 retrieve the results.
-     * @param result   The WmiResult from which to fetch the value
-     * @param property The property (column) to fetch
-     * @param index    The index (row) to fetch
-     * @return The stored value if non-null, 0 otherwise
+     * @param <T>   WMI queries use an Enum to identify the fields to query, and use the enum values as keys to retrieve
+     *              the results.
+     * @param query The WmiQuery object
+     * @return The string that is queried in WMI
      */
-    public static <T extends Enum<T>> int getUint16(WmiResult<T> result, T property, int index) {
-        if (result.getCIMType(property) == Wbemcli.CIM_UINT16) {
-            return getInt(result, property, index);
+    public static <T extends Enum<T>> String queryToString(WmiQuery<T> query) {
+        T[] props = query.getPropertyEnum().getEnumConstants();
+        StringBuilder sb = new StringBuilder("SELECT ");
+        sb.append(props[0].name());
+        for (int i = 1; i < props.length; i++) {
+            sb.append(Symbol.C_COMMA).append(props[i].name());
         }
-        throw new ClassCastException(String.format(
-                Locale.ROOT,
-                CLASS_CAST_MSG,
-                property.name(),
-                "UINT16",
-                result.getCIMType(property),
-                result.getVtType(property)));
+        sb.append(" FROM ").append(query.getWmiClassName());
+        return sb.toString();
     }
 
     /**
@@ -405,53 +432,26 @@ public class WmiKit {
     }
 
     /**
-     * Gets a Boolean value from a WmiResult.
+     * Returns the str.
      *
-     * @param <T>      WMI queries use an Enum to identify the fields to query, and use the enum values as keys to
-     *                 retrieve the results.
-     * @param result   The WmiResult from which to fetch the value
-     * @param property The property (column) to fetch
-     * @param index    The index (row) to fetch
-     * @return The stored value if non-null, {@code false} otherwise
+     * @param result   the result
+     * @param property the property
+     * @param index    the index
+     * @param <T>      enumeration defining the WMI query properties
+     * @return the get str result
      */
-    public static <T extends Enum<T>> boolean getBoolean(WmiResult<T> result, T property, int index) {
+    private static <T extends Enum<T>> String getStr(WmiResult<T> result, T property, int index) {
         Object o = result.getValue(property, index);
         if (o == null) {
-            return false;
-        } else if (result.getCIMType(property) == CIM_BOOLEAN && result.getVtType(property) == VT_BOOL) {
-            return (boolean) o;
+            return Normal.EMPTY;
+        } else if (result.getVtType(property) == Variant.VT_BSTR) {
+            return (String) o;
         }
         throw new ClassCastException(String.format(
                 Locale.ROOT,
                 CLASS_CAST_MSG,
                 property.name(),
-                "Boolean",
-                result.getCIMType(property),
-                result.getVtType(property)));
-    }
-
-    /**
-     * Gets a Float value from a WmiResult
-     *
-     * @param <T>      WMI queries use an Enum to identify the fields to query, and use the enum values as keys to
-     *                 retrieve the results.
-     * @param result   The WmiResult from which to fetch the value
-     * @param property The property (column) to fetch
-     * @param index    The index (row) to fetch
-     * @return The stored value if non-null, 0 otherwise
-     */
-    public static <T extends Enum<T>> float getFloat(WmiResult<T> result, T property, int index) {
-        Object o = result.getValue(property, index);
-        if (o == null) {
-            return 0f;
-        } else if (result.getCIMType(property) == Wbemcli.CIM_REAL32 && result.getVtType(property) == Variant.VT_R4) {
-            return (float) o;
-        }
-        throw new ClassCastException(String.format(
-                Locale.ROOT,
-                CLASS_CAST_MSG,
-                property.name(),
-                "Float",
+                "String-mapped",
                 result.getCIMType(property),
                 result.getVtType(property)));
     }

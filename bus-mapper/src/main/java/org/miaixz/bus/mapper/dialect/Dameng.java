@@ -79,29 +79,47 @@ public class Dameng extends AbstractDialect {
     }
 
     /**
-     * Reads the effective in-memory setting without modifying the shared URL dialect or the caller's connection.
+     * Builds the DDL used to add a column to an existing table.
      *
-     * @param connection active Dameng connection
-     * @return the detected mode, or {@code null} when unavailable or unsupported
+     * @param table  the mapper table metadata
+     * @param column the mapper column metadata
+     * @return the generated add-column SQL
      */
-    public Mode detectMode(Connection connection) {
-        try (var statement = connection.createStatement()) {
-            try {
-                statement.setQueryTimeout(3);
-            } catch (SQLFeatureNotSupportedException ignored) {
-                // Some drivers only support connection-level timeouts.
-            }
-            try (var result = statement.executeQuery("SELECT SF_GET_PARA_VALUE(2, 'COMPATIBLE_MODE') FROM DUAL")) {
-                if (!result.next()) {
-                    return null;
-                }
-                int value = result.getInt(1);
-                return result.wasNull() ? null : Mode.fromValue(value);
-            }
-        } catch (SQLException e) {
-            Logger.debug(false, "Mapper", "Unable to read Dameng COMPATIBLE_MODE, SQLState={}", e.getSQLState());
+    @Override
+    public String addColumn(TableMeta table, ColumnMeta column) {
+        return oracleAddColumn(table, column);
+    }
+
+    /**
+     * Builds a count query for Dameng by wrapping the original SQL as a subquery.
+     *
+     * @param originalSql the original SQL statement
+     * @return the generated count SQL
+     */
+    @Override
+    public String buildCountSql(String originalSql) {
+        return "SELECT COUNT(*) FROM (" + originalSql + Symbol.PARENTHESE_RIGHT;
+    }
+
+    /**
+     * Builds paginated SQL using Dameng's Oracle-compatible {@code OFFSET ... FETCH NEXT} syntax.
+     *
+     * @param originalSql the original SQL statement
+     * @param pageable    the requested pagination information
+     * @return the paginated SQL statement
+     */
+    @Override
+    public String buildPaginationSql(String originalSql, Pageable pageable) {
+        if (pageable.isUnpaged()) {
+            return originalSql;
         }
-        return null;
+        StringBuilder sql = new StringBuilder(originalSql.length() + 100);
+        sql.append(originalSql);
+        if (pageable.getOffset() > 0) {
+            sql.append(" OFFSET ").append(pageable.getOffset()).append(" ROWS");
+        }
+        sql.append(" FETCH NEXT ").append(pageable.getPageSize()).append(" ROWS ONLY");
+        return sql.toString();
     }
 
     /**
@@ -118,34 +136,71 @@ public class Dameng extends AbstractDialect {
     }
 
     /**
-     * Enables keyword delimiters when the framework generates mapper SQL.
+     * Compares an implicit VARCHAR2 length in bytes only when the dictionary confirms byte semantics.
      *
-     * @return true for Dameng
+     * @param expected entity type
+     * @param actual   JDBC column type
+     * @return the capacity comparison without changing the generated column definition
      */
     @Override
-    public boolean rendersColumns() {
-        return true;
+    public Comparison compareLength(SqlTypeDescriptor expected, SqlTypeDescriptor actual) {
+        if ("VARCHAR2".equals(expected.typeName()) && expected.nativeDefinition() == null
+                && expected.lengthUnit() == SqlTypeDescriptor.LengthUnit.UNKNOWN && expected.length() != null
+                && expected.length() > 0 && actual.lengthUnit() == SqlTypeDescriptor.LengthUnit.BYTE
+                && "VARCHAR".equals(actual.normalizedTypeName())) {
+            expected = SqlTypeDescriptor.of("VARCHAR2").length(expected.length())
+                    .lengthUnit(SqlTypeDescriptor.LengthUnit.BYTE);
+        }
+        return super.compareLength(expected, actual);
     }
 
     /**
-     * Requests the primary key by column name because the default JDBC return value is ROWID.
+     * Recognizes Dameng timestamp aliases while preserving ambiguous Oracle-mode DATE metadata.
      *
-     * @return true for Dameng
+     * @param expected entity type
+     * @param actual   JDBC column type
+     * @return the type comparison for the active server mode
      */
     @Override
-    public boolean requiresGeneratedKeyColumns() {
-        return true;
+    public Comparison compareType(SqlTypeDescriptor expected, SqlTypeDescriptor actual) {
+        Comparison comparison = super.compareType(expected, actual);
+        if (comparison != Comparison.DIFFERENT) {
+            return comparison;
+        }
+        String left = expected.normalizedTypeName();
+        String right = actual.normalizedTypeName();
+        // Dropping time zone semantics is unsafe even when the server mode is known.
+        if (TEMPORAL_TYPES.contains(left) && ("TIMESTAMP WITH TIME ZONE".equals(right)
+                || "DATETIME WITH TIME ZONE".equals(right) || "TIMESTAMP WITH LOCAL TIME ZONE".equals(right)
+                || "DATETIME WITH LOCAL TIME ZONE".equals(right))) {
+            return Comparison.UNKNOWN;
+        }
+        Mode mode = actual instanceof DamengType type ? type.mode : null;
+        if (mode == null) {
+            // An unresolved server mode cannot safely authorize a conversion between temporal aliases.
+            return TEMPORAL_TYPES.contains(left) && TEMPORAL_TYPES.contains(right) ? Comparison.UNKNOWN : comparison;
+        }
+        if ("TIMESTAMP".equals(left) && "DATETIME".equals(right)
+                || "DATETIME".equals(left) && "TIMESTAMP".equals(right)) {
+            return Comparison.SAME;
+        }
+        if ("DATE".equals(left) && ("TIMESTAMP".equals(right) || "DATETIME".equals(right))) {
+            // Only Oracle-mode TIMESTAMP(0) confirms DATE equivalence. Converting other timestamps can lose time.
+            return mode == Mode.ORACLE && "TIMESTAMP".equals(right) && Integer.valueOf(0).equals(actual.scale())
+                    ? Comparison.SAME
+                    : Comparison.UNKNOWN;
+        }
+        return comparison;
     }
 
     /**
-     * Applies the same identifier delimiters to generated schema statements.
+     * Returns the keyword used by Dameng to express row limits.
      *
-     * @param identifier physical identifier
-     * @return the rendered identifier
+     * @return the keyword {@code FETCH NEXT}
      */
     @Override
-    protected String identifier(String identifier) {
-        return column(identifier);
+    public String getLimitKeyword() {
+        return "FETCH NEXT";
     }
 
     /**
@@ -159,47 +214,18 @@ public class Dameng extends AbstractDialect {
     }
 
     /**
-     * Returns the database behavior set advertised by this dialect.
+     * Changes nullability without redefining the existing type, length or precision.
      *
-     * @return the supported behavior set
+     * @param table        table containing the column
+     * @param column       mapped column with the desired nullability
+     * @param actualColumn existing column snapshot, unused for a nullability-only alteration
+     * @return Dameng ALTER TABLE statement for the requested nullability
      */
     @Override
-    public EnumSet<Behavior> types() {
-        return schemaTypes(getUpsertType());
-    }
-
-    /**
-     * Reports the native column default removal supported by this dialect.
-     *
-     * @return true when an ALTER COLUMN DROP DEFAULT statement can be generated
-     */
-    @Override
-    protected boolean supportsStandardColumnDefault() {
-        return true;
-    }
-
-    /**
-     * Restores a named check constraint from a single catalogue definition in this dialect.
-     *
-     * @param table      physical table receiving the check
-     * @param name       actual constraint name
-     * @param definition complete CHECK clause from the database catalogue
-     * @return native DDL for the named constraint
-     */
-    @Override
-    public String restoreCheck(TableMeta table, String name, String definition) {
-        return standardRestoreCheck(table, name, definition);
-    }
-
-    /**
-     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
-     *
-     * @param column the mapper column metadata
-     * @return the SQL type descriptor for the column
-     */
-    @Override
-    public SqlTypeDescriptor resolveType(ColumnMeta column) {
-        return oracleType(column);
+    public String modifyColumnNullable(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
+        String nullable = nullableSql(column);
+        return ALTER_TABLE + Symbol.SPACE + tableName(table) + " MODIFY (" + identifier(column.column())
+                + (nullable.isEmpty() ? " NULL" : nullable) + Symbol.PARENTHESE_RIGHT;
     }
 
     /**
@@ -297,88 +323,68 @@ public class Dameng extends AbstractDialect {
     }
 
     /**
-     * Compares an implicit VARCHAR2 length in bytes only when the dictionary confirms byte semantics.
+     * Enables keyword delimiters when the framework generates mapper SQL.
      *
-     * @param expected entity type
-     * @param actual   JDBC column type
-     * @return the capacity comparison without changing the generated column definition
+     * @return true for Dameng
      */
     @Override
-    public Comparison compareLength(SqlTypeDescriptor expected, SqlTypeDescriptor actual) {
-        if ("VARCHAR2".equals(expected.typeName()) && expected.nativeDefinition() == null
-                && expected.lengthUnit() == SqlTypeDescriptor.LengthUnit.UNKNOWN && expected.length() != null
-                && expected.length() > 0 && actual.lengthUnit() == SqlTypeDescriptor.LengthUnit.BYTE
-                && "VARCHAR".equals(actual.normalizedTypeName())) {
-            expected = SqlTypeDescriptor.of("VARCHAR2").length(expected.length())
-                    .lengthUnit(SqlTypeDescriptor.LengthUnit.BYTE);
-        }
-        return super.compareLength(expected, actual);
+    public boolean rendersColumns() {
+        return true;
     }
 
     /**
-     * Recognizes Dameng timestamp aliases while preserving ambiguous Oracle-mode DATE metadata.
+     * Requests the primary key by column name because the default JDBC return value is ROWID.
      *
-     * @param expected entity type
-     * @param actual   JDBC column type
-     * @return the type comparison for the active server mode
+     * @return true for Dameng
      */
     @Override
-    public Comparison compareType(SqlTypeDescriptor expected, SqlTypeDescriptor actual) {
-        Comparison comparison = super.compareType(expected, actual);
-        if (comparison != Comparison.DIFFERENT) {
-            return comparison;
-        }
-        String left = expected.normalizedTypeName();
-        String right = actual.normalizedTypeName();
-        // Dropping time zone semantics is unsafe even when the server mode is known.
-        if (TEMPORAL_TYPES.contains(left) && ("TIMESTAMP WITH TIME ZONE".equals(right)
-                || "DATETIME WITH TIME ZONE".equals(right) || "TIMESTAMP WITH LOCAL TIME ZONE".equals(right)
-                || "DATETIME WITH LOCAL TIME ZONE".equals(right))) {
-            return Comparison.UNKNOWN;
-        }
-        Mode mode = actual instanceof DamengType type ? type.mode : null;
-        if (mode == null) {
-            // An unresolved server mode cannot safely authorize a conversion between temporal aliases.
-            return TEMPORAL_TYPES.contains(left) && TEMPORAL_TYPES.contains(right) ? Comparison.UNKNOWN : comparison;
-        }
-        if ("TIMESTAMP".equals(left) && "DATETIME".equals(right)
-                || "DATETIME".equals(left) && "TIMESTAMP".equals(right)) {
-            return Comparison.SAME;
-        }
-        if ("DATE".equals(left) && ("TIMESTAMP".equals(right) || "DATETIME".equals(right))) {
-            // Only Oracle-mode TIMESTAMP(0) confirms DATE equivalence. Converting other timestamps can lose time.
-            return mode == Mode.ORACLE && "TIMESTAMP".equals(right) && Integer.valueOf(0).equals(actual.scale())
-                    ? Comparison.SAME
-                    : Comparison.UNKNOWN;
-        }
-        return comparison;
+    public boolean requiresGeneratedKeyColumns() {
+        return true;
     }
 
     /**
-     * Builds the DDL used to add a column to an existing table.
+     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
      *
-     * @param table  the mapper table metadata
      * @param column the mapper column metadata
-     * @return the generated add-column SQL
+     * @return the SQL type descriptor for the column
      */
     @Override
-    public String addColumn(TableMeta table, ColumnMeta column) {
-        return oracleAddColumn(table, column);
+    public SqlTypeDescriptor resolveType(ColumnMeta column) {
+        return oracleType(column);
     }
 
     /**
-     * Changes nullability without redefining the existing type, length or precision.
+     * Restores a named check constraint from a single catalogue definition in this dialect.
      *
-     * @param table        table containing the column
-     * @param column       mapped column with the desired nullability
-     * @param actualColumn existing column snapshot, unused for a nullability-only alteration
-     * @return Dameng ALTER TABLE statement for the requested nullability
+     * @param table      physical table receiving the check
+     * @param name       actual constraint name
+     * @param definition complete CHECK clause from the database catalogue
+     * @return native DDL for the named constraint
      */
     @Override
-    public String modifyColumnNullable(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
-        String nullable = nullableSql(column);
-        return ALTER_TABLE + Symbol.SPACE + tableName(table) + " MODIFY (" + identifier(column.column())
-                + (nullable.isEmpty() ? " NULL" : nullable) + Symbol.PARENTHESE_RIGHT;
+    public String restoreCheck(TableMeta table, String name, String definition) {
+        return standardRestoreCheck(table, name, definition);
+    }
+
+    /**
+     * Returns the database behavior set advertised by this dialect.
+     *
+     * @return the supported behavior set
+     */
+    @Override
+    public EnumSet<Behavior> types() {
+        return schemaTypes(getUpsertType());
+    }
+
+    /**
+     * Applies the same identifier delimiters to generated schema statements.
+     *
+     * @param identifier physical identifier
+     * @return the rendered identifier
+     */
+    @Override
+    protected String identifier(String identifier) {
+        return column(identifier);
     }
 
     /**
@@ -396,45 +402,39 @@ public class Dameng extends AbstractDialect {
     }
 
     /**
-     * Returns the keyword used by Dameng to express row limits.
+     * Reports the native column default removal supported by this dialect.
      *
-     * @return the keyword {@code FETCH NEXT}
+     * @return true when an ALTER COLUMN DROP DEFAULT statement can be generated
      */
     @Override
-    public String getLimitKeyword() {
-        return "FETCH NEXT";
+    protected boolean supportsStandardColumnDefault() {
+        return true;
     }
 
     /**
-     * Builds a count query for Dameng by wrapping the original SQL as a subquery.
+     * Reads the effective in-memory setting without modifying the shared URL dialect or the caller's connection.
      *
-     * @param originalSql the original SQL statement
-     * @return the generated count SQL
+     * @param connection active Dameng connection
+     * @return the detected mode, or {@code null} when unavailable or unsupported
      */
-    @Override
-    public String buildCountSql(String originalSql) {
-        return "SELECT COUNT(*) FROM (" + originalSql + Symbol.PARENTHESE_RIGHT;
-    }
-
-    /**
-     * Builds paginated SQL using Dameng's Oracle-compatible {@code OFFSET ... FETCH NEXT} syntax.
-     *
-     * @param originalSql the original SQL statement
-     * @param pageable    the requested pagination information
-     * @return the paginated SQL statement
-     */
-    @Override
-    public String buildPaginationSql(String originalSql, Pageable pageable) {
-        if (pageable.isUnpaged()) {
-            return originalSql;
+    public Mode detectMode(Connection connection) {
+        try (var statement = connection.createStatement()) {
+            try {
+                statement.setQueryTimeout(3);
+            } catch (SQLFeatureNotSupportedException ignored) {
+                // Some drivers only support connection-level timeouts.
+            }
+            try (var result = statement.executeQuery("SELECT SF_GET_PARA_VALUE(2, 'COMPATIBLE_MODE') FROM DUAL")) {
+                if (!result.next()) {
+                    return null;
+                }
+                int value = result.getInt(1);
+                return result.wasNull() ? null : Mode.fromValue(value);
+            }
+        } catch (SQLException e) {
+            Logger.debug(false, "Mapper", "Unable to read Dameng COMPATIBLE_MODE, SQLState={}", e.getSQLState());
         }
-        StringBuilder sql = new StringBuilder(originalSql.length() + 100);
-        sql.append(originalSql);
-        if (pageable.getOffset() > 0) {
-            sql.append(" OFFSET ").append(pageable.getOffset()).append(" ROWS");
-        }
-        sql.append(" FETCH NEXT ").append(pageable.getPageSize()).append(" ROWS ONLY");
-        return sql.toString();
+        return null;
     }
 
     /**
@@ -502,6 +502,15 @@ public class Dameng extends AbstractDialect {
         }
 
         /**
+         * Returns the configuration value used to identify this mode.
+         *
+         * @return the numeric value of the server's {@code COMPATIBLE_MODE} parameter
+         */
+        public int value() {
+            return value;
+        }
+
+        /**
          * Resolves a server setting without assuming a default for unrecognized values.
          *
          * @param value numeric {@code COMPATIBLE_MODE} setting
@@ -514,15 +523,6 @@ public class Dameng extends AbstractDialect {
                 }
             }
             return null;
-        }
-
-        /**
-         * Returns the configuration value used to identify this mode.
-         *
-         * @return the numeric value of the server's {@code COMPATIBLE_MODE} parameter
-         */
-        public int value() {
-            return value;
         }
 
     }

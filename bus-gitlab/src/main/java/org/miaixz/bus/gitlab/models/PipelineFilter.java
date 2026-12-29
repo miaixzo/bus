@@ -110,63 +110,28 @@ public class PipelineFilter implements Serializable {
     }
 
     /**
-     * Sets the scope.
+     * Returns the string.
      *
-     * @param scope the scope value
+     * @return the result
      */
 
-    public void setScope(PipelineScope scope) {
-        this.scope = scope;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
-     * Sets the status.
+     * Returns the query params.
      *
-     * @param status the status value
+     * @return the result
      */
 
-    public void setStatus(PipelineStatus status) {
-        this.status = status;
-    }
-
-    /**
-     * Sets the source.
-     *
-     * @param source the source value
-     */
-
-    public void setSource(PipelineSource source) {
-        this.source = source;
-    }
-
-    /**
-     * Sets the ref.
-     *
-     * @param ref the ref value
-     */
-
-    public void setRef(String ref) {
-        this.ref = ref;
-    }
-
-    /**
-     * Sets the sha.
-     *
-     * @param sha the sha value
-     */
-
-    public void setSha(String sha) {
-        this.sha = sha;
-    }
-
-    /**
-     * Sets the yaml errors.
-     *
-     * @param yamlErrors the yaml errors value
-     */
-
-    public void setYamlErrors(Boolean yamlErrors) {
-        this.yamlErrors = yamlErrors;
+    @JsonIgnore
+    public GitLabForm getQueryParams() {
+        return (new GitLabForm().withParam("scope", scope).withParam("status", status).withParam("source", source)
+                .withParam("ref", ref).withParam("sha", sha).withParam("yaml_errors", yamlErrors)
+                .withParam("name", name).withParam("username", username).withParam("updated_after", updatedAfter)
+                .withParam("updated_before", updatedBefore).withParam("order_by", orderBy).withParam("sort", sort));
     }
 
     /**
@@ -180,13 +145,73 @@ public class PipelineFilter implements Serializable {
     }
 
     /**
-     * Sets the username.
+     * Sets the order by.
      *
-     * @param username the username value
+     * @param orderBy the order by value
      */
 
-    public void setUsername(String username) {
-        this.username = username;
+    public void setOrderBy(PipelineOrderBy orderBy) {
+        this.orderBy = orderBy;
+    }
+
+    /**
+     * Sets the ref.
+     *
+     * @param ref the ref value
+     */
+
+    public void setRef(String ref) {
+        this.ref = ref;
+    }
+
+    /**
+     * Sets the scope.
+     *
+     * @param scope the scope value
+     */
+
+    public void setScope(PipelineScope scope) {
+        this.scope = scope;
+    }
+
+    /**
+     * Sets the sha.
+     *
+     * @param sha the sha value
+     */
+
+    public void setSha(String sha) {
+        this.sha = sha;
+    }
+
+    /**
+     * Sets the sort.
+     *
+     * @param sort the sort value
+     */
+
+    public void setSort(SortOrder sort) {
+        this.sort = sort;
+    }
+
+    /**
+     * Sets the source.
+     *
+     * @param source the source value
+     */
+
+    public void setSource(PipelineSource source) {
+        this.source = source;
+    }
+
+    /**
+     * Sets the status.
+     *
+     * @param status the status value
+     */
+
+    public void setStatus(PipelineStatus status) {
+        this.status = status;
     }
 
     /**
@@ -210,58 +235,46 @@ public class PipelineFilter implements Serializable {
     }
 
     /**
-     * Sets the order by.
+     * Sets the username.
+     *
+     * @param username the username value
+     */
+
+    public void setUsername(String username) {
+        this.username = username;
+    }
+
+    /**
+     * Sets the yaml errors.
+     *
+     * @param yamlErrors the yaml errors value
+     */
+
+    public void setYamlErrors(Boolean yamlErrors) {
+        this.yamlErrors = yamlErrors;
+    }
+
+    /**
+     * Sets the name and returns this instance.
+     *
+     * @param name the name value
+     * @return the result
+     */
+
+    public PipelineFilter withName(String name) {
+        this.name = name;
+        return this;
+    }
+
+    /**
+     * Sets the order by and returns this instance.
      *
      * @param orderBy the order by value
+     * @return the result
      */
 
-    public void setOrderBy(PipelineOrderBy orderBy) {
+    public PipelineFilter withOrderBy(PipelineOrderBy orderBy) {
         this.orderBy = orderBy;
-    }
-
-    /**
-     * Sets the sort.
-     *
-     * @param sort the sort value
-     */
-
-    public void setSort(SortOrder sort) {
-        this.sort = sort;
-    }
-
-    /**
-     * Sets the scope and returns this instance.
-     *
-     * @param scope the scope value
-     * @return the result
-     */
-
-    public PipelineFilter withScope(PipelineScope scope) {
-        this.scope = scope;
-        return this;
-    }
-
-    /**
-     * Sets the status and returns this instance.
-     *
-     * @param status the status value
-     * @return the result
-     */
-
-    public PipelineFilter withStatus(PipelineStatus status) {
-        this.status = status;
-        return this;
-    }
-
-    /**
-     * Sets the source and returns this instance.
-     *
-     * @param source the source value
-     * @return the result
-     */
-
-    public PipelineFilter withSource(PipelineSource source) {
-        this.source = source;
         return this;
     }
 
@@ -278,6 +291,18 @@ public class PipelineFilter implements Serializable {
     }
 
     /**
+     * Sets the scope and returns this instance.
+     *
+     * @param scope the scope value
+     * @return the result
+     */
+
+    public PipelineFilter withScope(PipelineScope scope) {
+        this.scope = scope;
+        return this;
+    }
+
+    /**
      * Sets the sha and returns this instance.
      *
      * @param sha the sha value
@@ -290,38 +315,38 @@ public class PipelineFilter implements Serializable {
     }
 
     /**
-     * Sets the yaml errors and returns this instance.
+     * Sets the sort and returns this instance.
      *
-     * @param yamlErrors the yaml errors value
+     * @param sort the sort value
      * @return the result
      */
 
-    public PipelineFilter withYamlErrors(Boolean yamlErrors) {
-        this.yamlErrors = yamlErrors;
+    public PipelineFilter withSort(SortOrder sort) {
+        this.sort = sort;
         return this;
     }
 
     /**
-     * Sets the name and returns this instance.
+     * Sets the source and returns this instance.
      *
-     * @param name the name value
+     * @param source the source value
      * @return the result
      */
 
-    public PipelineFilter withName(String name) {
-        this.name = name;
+    public PipelineFilter withSource(PipelineSource source) {
+        this.source = source;
         return this;
     }
 
     /**
-     * Sets the username and returns this instance.
+     * Sets the status and returns this instance.
      *
-     * @param username the username value
+     * @param status the status value
      * @return the result
      */
 
-    public PipelineFilter withUsername(String username) {
-        this.username = username;
+    public PipelineFilter withStatus(PipelineStatus status) {
+        this.status = status;
         return this;
     }
 
@@ -350,52 +375,27 @@ public class PipelineFilter implements Serializable {
     }
 
     /**
-     * Sets the order by and returns this instance.
+     * Sets the username and returns this instance.
      *
-     * @param orderBy the order by value
+     * @param username the username value
      * @return the result
      */
 
-    public PipelineFilter withOrderBy(PipelineOrderBy orderBy) {
-        this.orderBy = orderBy;
+    public PipelineFilter withUsername(String username) {
+        this.username = username;
         return this;
     }
 
     /**
-     * Sets the sort and returns this instance.
+     * Sets the yaml errors and returns this instance.
      *
-     * @param sort the sort value
+     * @param yamlErrors the yaml errors value
      * @return the result
      */
 
-    public PipelineFilter withSort(SortOrder sort) {
-        this.sort = sort;
+    public PipelineFilter withYamlErrors(Boolean yamlErrors) {
+        this.yamlErrors = yamlErrors;
         return this;
-    }
-
-    /**
-     * Returns the query params.
-     *
-     * @return the result
-     */
-
-    @JsonIgnore
-    public GitLabForm getQueryParams() {
-        return (new GitLabForm().withParam("scope", scope).withParam("status", status).withParam("source", source)
-                .withParam("ref", ref).withParam("sha", sha).withParam("yaml_errors", yamlErrors)
-                .withParam("name", name).withParam("username", username).withParam("updated_after", updatedAfter)
-                .withParam("updated_before", updatedBefore).withParam("order_by", orderBy).withParam("sort", sort));
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

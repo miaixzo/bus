@@ -39,25 +39,6 @@ public class GlobalProfile {
     }
 
     /**
-     * Sets the active global profile and returns the corresponding {@link Profile} instance. If an instance for this
-     * profile name already exists, it is returned; otherwise, a new one is created and cached.
-     *
-     * @param profile The name of the environment profile (e.g., "dev", "prod").
-     * @return The singleton {@link Profile} instance for the given profile name.
-     */
-    public static Profile setProfile(final String profile) {
-        Logger.info(true, "Setting", "Global profile switch requested: profile={}", profile);
-        final Profile globalProfile = Instances.get(Profile.class, profile);
-        Logger.info(
-                false,
-                "Setting",
-                "Global profile switch completed: profile={}, profilePresent={}",
-                profile,
-                globalProfile != null);
-        return globalProfile;
-    }
-
-    /**
      * Gets a {@link Setting} instance for the specified configuration file name under the currently active global
      * profile.
      *
@@ -74,6 +55,25 @@ public class GlobalProfile {
                 settingName,
                 setting != null);
         return setting;
+    }
+
+    /**
+     * Sets the active global profile and returns the corresponding {@link Profile} instance. If an instance for this
+     * profile name already exists, it is returned; otherwise, a new one is created and cached.
+     *
+     * @param profile The name of the environment profile (e.g., "dev", "prod").
+     * @return The singleton {@link Profile} instance for the given profile name.
+     */
+    public static Profile setProfile(final String profile) {
+        Logger.info(true, "Setting", "Global profile switch requested: profile={}", profile);
+        final Profile globalProfile = Instances.get(Profile.class, profile);
+        Logger.info(
+                false,
+                "Setting",
+                "Global profile switch completed: profile={}, profilePresent={}",
+                profile,
+                globalProfile != null);
+        return globalProfile;
     }
 
 }

@@ -147,6 +147,25 @@ public class Item extends Tenant {
         }
 
         /**
+         * Reads the existing wire attribute named default.
+         *
+         * @return the fallback node, or Java null when absent
+         */
+        public JsonValue defaultValue() {
+            return get("default");
+        }
+
+        /**
+         * Reads the display description after Codec type validation.
+         *
+         * @return description text, or Java null when absent
+         */
+        public String desc() {
+            JsonValue value = get("desc");
+            return value == null ? null : ((JsonValue.StringValue) value).value();
+        }
+
+        /**
          * Reads an exact attribute without interpreting its business meaning.
          *
          * @param name exact attribute name
@@ -154,6 +173,24 @@ public class Item extends Tenant {
          */
         public JsonValue get(String name) {
             return attributes.get(name);
+        }
+
+        /**
+         * Reports whether an explicit business value is required during user editing.
+         *
+         * @return whether an explicit required flag is true
+         */
+        public boolean required() {
+            return get("required") instanceof JsonValue.BooleanValue flag && flag.value();
+        }
+
+        /**
+         * Reads the explicit business value without materializing defaults.
+         *
+         * @return the value node, or Java null when absent
+         */
+        public JsonValue value() {
+            return get("value");
         }
 
         /**
@@ -180,43 +217,6 @@ public class Item extends Tenant {
          */
         public Property without(String name) {
             return with(name, null);
-        }
-
-        /**
-         * Reads the explicit business value without materializing defaults.
-         *
-         * @return the value node, or Java null when absent
-         */
-        public JsonValue value() {
-            return get("value");
-        }
-
-        /**
-         * Reads the existing wire attribute named default.
-         *
-         * @return the fallback node, or Java null when absent
-         */
-        public JsonValue defaultValue() {
-            return get("default");
-        }
-
-        /**
-         * Reads the display description after Codec type validation.
-         *
-         * @return description text, or Java null when absent
-         */
-        public String desc() {
-            JsonValue value = get("desc");
-            return value == null ? null : ((JsonValue.StringValue) value).value();
-        }
-
-        /**
-         * Reports whether an explicit business value is required during user editing.
-         *
-         * @return whether an explicit required flag is true
-         */
-        public boolean required() {
-            return get("required") instanceof JsonValue.BooleanValue flag && flag.value();
         }
 
     }
@@ -250,6 +250,15 @@ public class Item extends Tenant {
         }
 
         /**
+         * Returns the stable persistence code.
+         *
+         * @return stable persistence code
+         */
+        public int key() {
+            return key;
+        }
+
+        /**
          * Resolves a supported persistence code without fallback.
          *
          * @param key persistence code to resolve
@@ -262,15 +271,6 @@ public class Item extends Tenant {
                 throw new IllegalArgumentException("Unsupported Type code");
             }
             return value;
-        }
-
-        /**
-         * Returns the stable persistence code.
-         *
-         * @return stable persistence code
-         */
-        public int key() {
-            return key;
         }
 
     }
@@ -308,6 +308,15 @@ public class Item extends Tenant {
         }
 
         /**
+         * Returns the stable persistence code.
+         *
+         * @return stable persistence code
+         */
+        public int key() {
+            return key;
+        }
+
+        /**
          * Resolves a supported persistence code without fallback.
          *
          * @param key persistence code to resolve
@@ -320,15 +329,6 @@ public class Item extends Tenant {
                 throw new IllegalArgumentException("Unsupported Status code");
             }
             return value;
-        }
-
-        /**
-         * Returns the stable persistence code.
-         *
-         * @return stable persistence code
-         */
-        public int key() {
-            return key;
         }
 
     }

@@ -83,91 +83,19 @@ public class ZipWriter implements Closeable {
     }
 
     /**
-     * Creates a new ZipWriter instance.
+     * Close method.
      *
-     * @param zipFile The Zip file to be generated.
-     * @param charset The character set to be used for Zip entry names.
-     * @return A new ZipWriter instance.
+     * @throws InternalException if closing the underlying archive raises an I/O failure
      */
-    public static ZipWriter of(final File zipFile, final Charset charset) {
-        return new ZipWriter(zipFile, charset);
-    }
-
-    /**
-     * Creates a new ZipWriter instance.
-     *
-     * @param out     The Zip output stream, typically a file output stream.
-     * @param charset The character set to be used for Zip entry names.
-     * @return A new ZipWriter instance.
-     */
-    public static ZipWriter of(final OutputStream out, final Charset charset) {
-        return new ZipWriter(out, charset);
-    }
-
-    /**
-     * Obtains a {@link ZipOutputStream} for the given Zip file and charset.
-     *
-     * @param zipFile The Zip file to write to.
-     * @param charset The character set for Zip entry names.
-     * @return A {@link ZipOutputStream}.
-     */
-    private static ZipOutputStream getZipOutputStream(final File zipFile, final Charset charset) {
-        return ZipKit.getZipOutputStream(FileKit.getOutputStream(zipFile), charset);
-    }
-
-    /**
-     * Sets the custom buffer size for writing operations. Adjusting this can affect performance under specific
-     * conditions.
-     *
-     * @param bufferSize The buffer size in bytes.
-     * @return This ZipWriter instance.
-     */
-    public ZipWriter setBufferSize(final int bufferSize) {
-        this.bufferSize = bufferSize;
-        return this;
-    }
-
-    /**
-     * Sets the compression level. Optional values are 1 to 9, where -1 indicates the default level.
-     *
-     * @param level The compression level.
-     * @return This ZipWriter instance.
-     */
-    public ZipWriter setLevel(final int level) {
-        this.out.setLevel(level);
-        return this;
-    }
-
-    /**
-     * Sets the comment for the Zip archive.
-     *
-     * @param comment The comment string.
-     * @return This ZipWriter instance.
-     */
-    public ZipWriter setComment(final String comment) {
-        this.out.setComment(comment);
-        return this;
-    }
-
-    /**
-     * Sets the compression method.
-     *
-     * @param method The compression method, supporting {@link ZipOutputStream#DEFLATED} and
-     *               {@link ZipOutputStream#STORED}.
-     * @return This ZipWriter instance.
-     */
-    public ZipWriter setMethod(final int method) {
-        this.out.setMethod(method);
-        return this;
-    }
-
-    /**
-     * Retrieves the underlying {@link ZipOutputStream}.
-     *
-     * @return The {@link ZipOutputStream}.
-     */
-    public ZipOutputStream getOut() {
-        return this.out;
+    @Override
+    public void close() throws InternalException {
+        try {
+            out.finish();
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        } finally {
+            IoKit.closeQuietly(this.out);
+        }
     }
 
     /**
@@ -270,19 +198,80 @@ public class ZipWriter implements Closeable {
     }
 
     /**
-     * Close method.
+     * Retrieves the underlying {@link ZipOutputStream}.
      *
-     * @throws InternalException if closing the underlying archive raises an I/O failure
+     * @return The {@link ZipOutputStream}.
      */
-    @Override
-    public void close() throws InternalException {
-        try {
-            out.finish();
-        } catch (final IOException e) {
-            throw new InternalException(e);
-        } finally {
-            IoKit.closeQuietly(this.out);
-        }
+    public ZipOutputStream getOut() {
+        return this.out;
+    }
+
+    /**
+     * Creates a new ZipWriter instance.
+     *
+     * @param zipFile The Zip file to be generated.
+     * @param charset The character set to be used for Zip entry names.
+     * @return A new ZipWriter instance.
+     */
+    public static ZipWriter of(final File zipFile, final Charset charset) {
+        return new ZipWriter(zipFile, charset);
+    }
+
+    /**
+     * Creates a new ZipWriter instance.
+     *
+     * @param out     The Zip output stream, typically a file output stream.
+     * @param charset The character set to be used for Zip entry names.
+     * @return A new ZipWriter instance.
+     */
+    public static ZipWriter of(final OutputStream out, final Charset charset) {
+        return new ZipWriter(out, charset);
+    }
+
+    /**
+     * Sets the custom buffer size for writing operations. Adjusting this can affect performance under specific
+     * conditions.
+     *
+     * @param bufferSize The buffer size in bytes.
+     * @return This ZipWriter instance.
+     */
+    public ZipWriter setBufferSize(final int bufferSize) {
+        this.bufferSize = bufferSize;
+        return this;
+    }
+
+    /**
+     * Sets the comment for the Zip archive.
+     *
+     * @param comment The comment string.
+     * @return This ZipWriter instance.
+     */
+    public ZipWriter setComment(final String comment) {
+        this.out.setComment(comment);
+        return this;
+    }
+
+    /**
+     * Sets the compression level. Optional values are 1 to 9, where -1 indicates the default level.
+     *
+     * @param level The compression level.
+     * @return This ZipWriter instance.
+     */
+    public ZipWriter setLevel(final int level) {
+        this.out.setLevel(level);
+        return this;
+    }
+
+    /**
+     * Sets the compression method.
+     *
+     * @param method The compression method, supporting {@link ZipOutputStream#DEFLATED} and
+     *               {@link ZipOutputStream#STORED}.
+     * @return This ZipWriter instance.
+     */
+    public ZipWriter setMethod(final int method) {
+        this.out.setMethod(method);
+        return this;
     }
 
     /**
@@ -324,6 +313,17 @@ public class ZipWriter implements Closeable {
             // If it's a file or other symbol, compress it directly.
             putEntry(subPath, FileKit.getInputStream(file));
         }
+    }
+
+    /**
+     * Obtains a {@link ZipOutputStream} for the given Zip file and charset.
+     *
+     * @param zipFile The Zip file to write to.
+     * @param charset The character set for Zip entry names.
+     * @return A {@link ZipOutputStream}.
+     */
+    private static ZipOutputStream getZipOutputStream(final File zipFile, final Charset charset) {
+        return ZipKit.getZipOutputStream(FileKit.getOutputStream(zipFile), charset);
     }
 
     /**

@@ -39,6 +39,148 @@ public class Calculate extends Resolver {
     }
 
     /**
+     * Modifies to the beginning of the day, e.g., 2020-02-02 00:00:00,000.
+     *
+     * @param time The date and time.
+     * @return The beginning of the day.
+     */
+    public static LocalDateTime beginOfDay(final LocalDateTime time) {
+        return time.with(LocalTime.MIN);
+    }
+
+    /**
+     * Modifies to the beginning of the day, e.g., 2020-02-02 00:00:00,000.
+     *
+     * @param date The date.
+     * @return The beginning of the day.
+     */
+    public static LocalDateTime beginOfDay(final LocalDate date) {
+        return date.atStartOfDay();
+    }
+
+    /**
+     * Modifies to the beginning of the month, e.g., 2024-10-01 00:00:00,000.
+     *
+     * @param time The date and time.
+     * @return The beginning of the month.
+     */
+    public static LocalDateTime beginOfMonth(final LocalDateTime time) {
+        return beginOfDay(beginOfMonth(time.toLocalDate()));
+    }
+
+    /**
+     * Modifies to the beginning of the month, e.g., 2024-10-01 00:00:00,000.
+     *
+     * @param date The date.
+     * @return The beginning of the month.
+     */
+    public static LocalDate beginOfMonth(final LocalDate date) {
+        return date.with(TemporalAdjusters.firstDayOfMonth());
+    }
+
+    /**
+     * Modifies to the beginning of the year, e.g., 2025-01-01 00:00:00,000.
+     *
+     * @param time The date and time.
+     * @return The beginning of the year.
+     */
+    public static LocalDateTime beginOfYear(final LocalDateTime time) {
+        return beginOfDay(beginOfYear(time.toLocalDate()));
+    }
+
+    /**
+     * Modifies to the beginning of the year, e.g., 2024-10-01 00:00:00,000.
+     *
+     * @param date The date.
+     * @return The beginning of the year.
+     */
+    public static LocalDate beginOfYear(final LocalDate date) {
+        return date.with(TemporalAdjusters.firstDayOfYear());
+    }
+
+    /**
+     * Gets the {@link Week} value corresponding to the {@link LocalDate}.
+     *
+     * @param localDate The date {@link LocalDate}.
+     * @return The {@link Week} enum.
+     */
+    public static Week dayOfWeek(final LocalDate localDate) {
+        return Week.of(localDate.getDayOfWeek());
+    }
+
+    /**
+     * Modifies to the end of the day.
+     * <ul>
+     * <li>Milliseconds not truncated: 2020-02-02 23:59:59,999</li>
+     * <li>Milliseconds truncated: 2020-02-02 23:59:59,000</li>
+     * </ul>
+     *
+     * @param time                The date and time.
+     * @param truncateMillisecond Whether to truncate milliseconds to zero.
+     * @return The end of the day.
+     */
+    public static LocalDateTime endOfDay(final LocalDateTime time, final boolean truncateMillisecond) {
+        return time.with(max(truncateMillisecond));
+    }
+
+    /**
+     * Modifies to the end of the day.
+     * <ul>
+     * <li>Milliseconds not truncated: 2024-10-01 23:59:59,999</li>
+     * <li>Milliseconds truncated: 2024-10-01 23:59:59,000</li>
+     * </ul>
+     *
+     * @param date                The date.
+     * @param truncateMillisecond Whether to truncate milliseconds to zero.
+     * @return The end of the day.
+     */
+    public static LocalDateTime endOfDay(final LocalDate date, final boolean truncateMillisecond) {
+        return LocalDateTime.of(date, max(truncateMillisecond));
+    }
+
+    /**
+     * Modifies to the end of the month.
+     *
+     * @param time                The date and time.
+     * @param truncateMillisecond Whether to truncate milliseconds to zero.
+     * @return The end of the month.
+     */
+    public static LocalDateTime endOfMonth(final LocalDateTime time, final boolean truncateMillisecond) {
+        return endOfDay(endOfMonth(time.toLocalDate()), truncateMillisecond);
+    }
+
+    /**
+     * Modifies to the end of the month.
+     *
+     * @param date The date.
+     * @return The end of the month.
+     */
+    public static LocalDate endOfMonth(final LocalDate date) {
+        return date.with(TemporalAdjusters.lastDayOfMonth());
+    }
+
+    /**
+     * Modifies to the end of the year.
+     *
+     * @param time                The date and time.
+     * @param truncateMillisecond Whether to truncate milliseconds to zero.
+     * @return The end of the year.
+     */
+    public static LocalDateTime endOfYear(final LocalDateTime time, final boolean truncateMillisecond) {
+        return endOfDay(endOfYear(time.toLocalDate()), truncateMillisecond);
+    }
+
+    /**
+     * Modifies to the end of the year.
+     *
+     * @param date The date.
+     * @return The end of the year.
+     */
+    public static LocalDate endOfYear(final LocalDate date) {
+        return date.with(TemporalAdjusters.lastDayOfYear());
+    }
+
+    /**
      * Checks if the current date is within the specified date range. The begin and end dates can be interchanged.
      *
      * @param date      The date to check.
@@ -95,6 +237,16 @@ public class Calculate extends Resolver {
         }
 
         return isIn;
+    }
+
+    /**
+     * Checks if the given year is a leap year.
+     *
+     * @param year The year to check.
+     * @return {@code true} if it's a leap year, {@code false} otherwise.
+     */
+    public static boolean isLeapYear(final int year) {
+        return Year.isLeap(year);
     }
 
     /**
@@ -172,13 +324,17 @@ public class Calculate extends Resolver {
     }
 
     /**
-     * Checks if the given year is a leap year.
+     * Gets the maximum time, with an option to truncate milliseconds.
+     * <ul>
+     * <li>If {@code truncateMillisecond} is {@code false}, returns the maximum time value: 23:59:59,999</li>
+     * <li>If {@code truncateMillisecond} is {@code true}, returns the maximum time value: 23:59:59,000</li>
+     * </ul>
      *
-     * @param year The year to check.
-     * @return {@code true} if it's a leap year, {@code false} otherwise.
+     * @param truncateMillisecond Whether to truncate milliseconds to zero.
+     * @return The maximum {@link LocalTime} value.
      */
-    public static boolean isLeapYear(final int year) {
-        return Year.isLeap(year);
+    public static LocalTime max(final boolean truncateMillisecond) {
+        return truncateMillisecond ? MAX_HMS : LocalTime.MAX;
     }
 
     /**
@@ -211,145 +367,20 @@ public class Calculate extends Resolver {
     }
 
     /**
-     * Modifies to the beginning of the day, e.g., 2020-02-02 00:00:00,000.
+     * Offsets the date to a specified day of the week.
      *
-     * @param time The date and time.
-     * @return The beginning of the day.
+     * @param temporal   The date or date-time.
+     * @param dayOfWeek  The target day of the week.
+     * @param <T>        The date type, such as LocalDate or LocalDateTime.
+     * @param isPrevious {@code true} to offset backward, {@code false} to offset forward.
+     * @return The offset date.
      */
-    public static LocalDateTime beginOfDay(final LocalDateTime time) {
-        return time.with(LocalTime.MIN);
-    }
-
-    /**
-     * Modifies to the beginning of the day, e.g., 2020-02-02 00:00:00,000.
-     *
-     * @param date The date.
-     * @return The beginning of the day.
-     */
-    public static LocalDateTime beginOfDay(final LocalDate date) {
-        return date.atStartOfDay();
-    }
-
-    /**
-     * Modifies to the end of the day.
-     * <ul>
-     * <li>Milliseconds not truncated: 2020-02-02 23:59:59,999</li>
-     * <li>Milliseconds truncated: 2020-02-02 23:59:59,000</li>
-     * </ul>
-     *
-     * @param time                The date and time.
-     * @param truncateMillisecond Whether to truncate milliseconds to zero.
-     * @return The end of the day.
-     */
-    public static LocalDateTime endOfDay(final LocalDateTime time, final boolean truncateMillisecond) {
-        return time.with(max(truncateMillisecond));
-    }
-
-    /**
-     * Modifies to the end of the day.
-     * <ul>
-     * <li>Milliseconds not truncated: 2024-10-01 23:59:59,999</li>
-     * <li>Milliseconds truncated: 2024-10-01 23:59:59,000</li>
-     * </ul>
-     *
-     * @param date                The date.
-     * @param truncateMillisecond Whether to truncate milliseconds to zero.
-     * @return The end of the day.
-     */
-    public static LocalDateTime endOfDay(final LocalDate date, final boolean truncateMillisecond) {
-        return LocalDateTime.of(date, max(truncateMillisecond));
-    }
-
-    /**
-     * Modifies to the beginning of the month, e.g., 2024-10-01 00:00:00,000.
-     *
-     * @param time The date and time.
-     * @return The beginning of the month.
-     */
-    public static LocalDateTime beginOfMonth(final LocalDateTime time) {
-        return beginOfDay(beginOfMonth(time.toLocalDate()));
-    }
-
-    /**
-     * Modifies to the beginning of the month, e.g., 2024-10-01 00:00:00,000.
-     *
-     * @param date The date.
-     * @return The beginning of the month.
-     */
-    public static LocalDate beginOfMonth(final LocalDate date) {
-        return date.with(TemporalAdjusters.firstDayOfMonth());
-    }
-
-    /**
-     * Modifies to the end of the month.
-     *
-     * @param time                The date and time.
-     * @param truncateMillisecond Whether to truncate milliseconds to zero.
-     * @return The end of the month.
-     */
-    public static LocalDateTime endOfMonth(final LocalDateTime time, final boolean truncateMillisecond) {
-        return endOfDay(endOfMonth(time.toLocalDate()), truncateMillisecond);
-    }
-
-    /**
-     * Modifies to the end of the month.
-     *
-     * @param date The date.
-     * @return The end of the month.
-     */
-    public static LocalDate endOfMonth(final LocalDate date) {
-        return date.with(TemporalAdjusters.lastDayOfMonth());
-    }
-
-    /**
-     * Modifies to the beginning of the year, e.g., 2025-01-01 00:00:00,000.
-     *
-     * @param time The date and time.
-     * @return The beginning of the year.
-     */
-    public static LocalDateTime beginOfYear(final LocalDateTime time) {
-        return beginOfDay(beginOfYear(time.toLocalDate()));
-    }
-
-    /**
-     * Modifies to the beginning of the year, e.g., 2024-10-01 00:00:00,000.
-     *
-     * @param date The date.
-     * @return The beginning of the year.
-     */
-    public static LocalDate beginOfYear(final LocalDate date) {
-        return date.with(TemporalAdjusters.firstDayOfYear());
-    }
-
-    /**
-     * Modifies to the end of the year.
-     *
-     * @param time                The date and time.
-     * @param truncateMillisecond Whether to truncate milliseconds to zero.
-     * @return The end of the year.
-     */
-    public static LocalDateTime endOfYear(final LocalDateTime time, final boolean truncateMillisecond) {
-        return endOfDay(endOfYear(time.toLocalDate()), truncateMillisecond);
-    }
-
-    /**
-     * Modifies to the end of the year.
-     *
-     * @param date The date.
-     * @return The end of the year.
-     */
-    public static LocalDate endOfYear(final LocalDate date) {
-        return date.with(TemporalAdjusters.lastDayOfYear());
-    }
-
-    /**
-     * Gets the {@link Week} value corresponding to the {@link LocalDate}.
-     *
-     * @param localDate The date {@link LocalDate}.
-     * @return The {@link Week} enum.
-     */
-    public static Week dayOfWeek(final LocalDate localDate) {
-        return Week.of(localDate.getDayOfWeek());
+    public static <T extends Temporal> T offset(final T temporal, final DayOfWeek dayOfWeek, final boolean isPrevious) {
+        if (null == temporal) {
+            return null;
+        }
+        return (T) temporal
+                .with(isPrevious ? TemporalAdjusters.previous(dayOfWeek) : TemporalAdjusters.next(dayOfWeek));
     }
 
     /**
@@ -369,37 +400,6 @@ public class Calculate extends Resolver {
      */
     public static int weekOfYear(final TemporalAccessor date) {
         return get(date, WeekFields.ISO.weekOfYear());
-    }
-
-    /**
-     * Gets the maximum time, with an option to truncate milliseconds.
-     * <ul>
-     * <li>If {@code truncateMillisecond} is {@code false}, returns the maximum time value: 23:59:59,999</li>
-     * <li>If {@code truncateMillisecond} is {@code true}, returns the maximum time value: 23:59:59,000</li>
-     * </ul>
-     *
-     * @param truncateMillisecond Whether to truncate milliseconds to zero.
-     * @return The maximum {@link LocalTime} value.
-     */
-    public static LocalTime max(final boolean truncateMillisecond) {
-        return truncateMillisecond ? MAX_HMS : LocalTime.MAX;
-    }
-
-    /**
-     * Offsets the date to a specified day of the week.
-     *
-     * @param temporal   The date or date-time.
-     * @param dayOfWeek  The target day of the week.
-     * @param <T>        The date type, such as LocalDate or LocalDateTime.
-     * @param isPrevious {@code true} to offset backward, {@code false} to offset forward.
-     * @return The offset date.
-     */
-    public static <T extends Temporal> T offset(final T temporal, final DayOfWeek dayOfWeek, final boolean isPrevious) {
-        if (null == temporal) {
-            return null;
-        }
-        return (T) temporal
-                .with(isPrevious ? TemporalAdjusters.previous(dayOfWeek) : TemporalAdjusters.next(dayOfWeek));
     }
 
 }

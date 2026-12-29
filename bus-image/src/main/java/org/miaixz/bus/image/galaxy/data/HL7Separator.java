@@ -72,6 +72,16 @@ public enum HL7Separator {
     }
 
     /**
+     * Escapes occurrences of this separator in the given string with its corresponding escape sequence.
+     *
+     * @param s The string to process.
+     * @return The string with this separator escaped.
+     */
+    public String escape(String s) {
+        return s.replace(separator, escapeSequence);
+    }
+
+    /**
      * Escapes all standard HL7 separators in the given string. The order of escaping is: ESCAPE, REPETITION,
      * SUBCOMPONENT, COMPONENT, FIELD.
      *
@@ -83,6 +93,16 @@ public enum HL7Separator {
     }
 
     /**
+     * Unescapes occurrences of this separator's escape sequence in the given string with its corresponding separator.
+     *
+     * @param s The string to process.
+     * @return The string with this separator unescaped.
+     */
+    public String unescape(String s) {
+        return s.replace(escapeSequence, separator);
+    }
+
+    /**
      * Unescapes all standard HL7 escape sequences in the given string. The order of unescaping is the reverse of
      * escaping: FIELD, COMPONENT, SUBCOMPONENT, REPETITION, ESCAPE.
      *
@@ -91,26 +111,6 @@ public enum HL7Separator {
      */
     public static String unescapeAll(String s) {
         return ESCAPE.unescape(REPETITION.unescape(SUBCOMPONENT.unescape(COMPONENT.unescape(FIELD.unescape(s)))));
-    }
-
-    /**
-     * Escapes occurrences of this separator in the given string with its corresponding escape sequence.
-     *
-     * @param s The string to process.
-     * @return The string with this separator escaped.
-     */
-    public String escape(String s) {
-        return s.replace(separator, escapeSequence);
-    }
-
-    /**
-     * Unescapes occurrences of this separator's escape sequence in the given string with its corresponding separator.
-     *
-     * @param s The string to process.
-     * @return The string with this separator unescaped.
-     */
-    public String unescape(String s) {
-        return s.replace(escapeSequence, separator);
     }
 
 }

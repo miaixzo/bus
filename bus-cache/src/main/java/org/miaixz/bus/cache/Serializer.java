@@ -31,15 +31,6 @@ package org.miaixz.bus.cache;
 public interface Serializer {
 
     /**
-     * Serializes an object into a byte array.
-     *
-     * @param <T>    The type of the object.
-     * @param object The object to be serialized.
-     * @return The resulting byte array.
-     */
-    <T> byte[] serialize(T object);
-
-    /**
      * Deserializes a byte array back into an object.
      *
      * @param <T>   The expected type of the deserialized object.
@@ -47,5 +38,14 @@ public interface Serializer {
      * @return The deserialized object.
      */
     <T> T deserialize(byte[] bytes);
+
+    /**
+     * Serializes an object into a byte array.
+     *
+     * @param <T>    The type of the object.
+     * @param object The object to be serialized.
+     * @return The resulting byte array.
+     */
+    <T> byte[] serialize(T object);
 
 }

@@ -101,151 +101,6 @@ public abstract class MacOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Resolves the macOS version by preferring the sw_vers command output when available.
-     *
-     * @param osVersion    The version reported by the JVM system property.
-     * @param swVersOutput The version reported by sw_vers.
-     * @return The resolved macOS version.
-     */
-    static String resolveVersion(String osVersion, String swVersOutput) {
-        if (!swVersOutput.isEmpty()) {
-            return swVersOutput;
-        }
-        return osVersion;
-    }
-
-    /**
-     * Queries the manufacturer.
-     *
-     * @return the query manufacturer result
-     */
-    @Override
-    public String queryManufacturer() {
-        return "Apple";
-    }
-
-    /**
-     * Parses the code name.
-     *
-     * @return the parse code name result
-     */
-    protected String parseCodeName() {
-        Properties verProps = Builder.readProperties(Builder._MACOS_VERSIONS_PROPERTIES);
-        String codeName = null;
-        if (this.major > 10) {
-            codeName = verProps.getProperty(Integer.toString(this.major));
-        } else if (this.major == 10) {
-            codeName = verProps.getProperty(this.major + Symbol.DOT + this.minor);
-        }
-        if (StringKit.isBlank(codeName)) {
-            Logger.warn(false, "Health", "Unable to parse version {}.{} to a codename.", this.major, this.minor);
-        }
-        return codeName;
-    }
-
-    /**
-     * Queries the bitness.
-     *
-     * @param jvmBitness the jvm bitness
-     * @return the query bitness result
-     */
-    @Override
-    protected int queryBitness(int jvmBitness) {
-        if (jvmBitness == 64 || (this.major == 10 && this.minor > 6)) {
-            return 64;
-        }
-        return Parsing.parseIntOrDefault(Executor.getFirstAnswer("getconf LONG_BIT"), 32);
-    }
-
-    /**
-     * Queries the child processes.
-     *
-     * @param parentPid the parent pid
-     * @return the query child processes result
-     */
-    @Override
-    public List<OSProcess> queryChildProcesses(int parentPid) {
-        List<OSProcess> candidates = queryProcesses(
-                IntStream.concat(IntStream.of(parentPid), Arrays.stream(queryChildPids(parentPid))));
-        return keepProcessTree(candidates, parentPid, false);
-    }
-
-    /**
-     * Queries the descendant processes.
-     *
-     * @param parentPid the parent pid
-     * @return the query descendant processes result
-     */
-    @Override
-    public List<OSProcess> queryDescendantProcesses(int parentPid) {
-        Set<Integer> pids = new LinkedHashSet<>();
-        Deque<Integer> pending = new ArrayDeque<>();
-        pending.add(parentPid);
-        pids.add(parentPid);
-        for (int count = Normal._0; !pending.isEmpty(); count++) {
-            // Each native child listing walks the kernel's process list.
-            if (count >= Normal._64) {
-                return keepProcessTree(queryAllProcesses(), parentPid, true);
-            }
-            for (int pid : queryChildPids(pending.removeFirst())) {
-                if (pids.add(pid)) {
-                    pending.addLast(pid);
-                }
-            }
-        }
-        return keepProcessTree(queryProcesses(pids.stream().mapToInt(Integer::intValue)), parentPid, true);
-    }
-
-    /**
-     * Lists candidate children of a process. Backends without a native listing filter the full process list.
-     *
-     * @param parentPid The parent process ID.
-     * @return The process IDs to inspect.
-     */
-    protected int[] queryChildPids(int parentPid) {
-        return queryAllProcesses().stream().filter(p -> p.getParentProcessID() == parentPid)
-                .mapToInt(OSProcess::getProcessID).toArray();
-    }
-
-    /**
-     * Reads process records for a set of candidate IDs.
-     *
-     * @param pids The candidate process IDs.
-     * @return The available process records.
-     */
-    protected List<OSProcess> queryProcesses(IntStream pids) {
-        return pids.distinct().parallel().mapToObj(this::getProcess).filter(Objects::nonNull)
-                .filter(ProcessFiltering.VALID_PROCESS).collect(Collectors.toList());
-    }
-
-    /**
-     * Verifies parent relationships against the current process records.
-     *
-     * @param candidates  The process records to inspect.
-     * @param parentPid   The root process.
-     * @param descendants Whether to include all descendants.
-     * @return Processes whose current IDs place them in the tree.
-     */
-    private static List<OSProcess> keepProcessTree(List<OSProcess> candidates, int parentPid, boolean descendants) {
-        Set<Integer> matches = getChildrenOrDescendants(candidates, parentPid, descendants);
-        return candidates.stream().filter(p -> matches.contains(p.getProcessID())).collect(Collectors.toList());
-    }
-
-    /**
-     * Returns the thread id.
-     *
-     * @return the get thread id result
-     */
-    @Override
-    public int getThreadId() {
-        OSThread thread = getCurrentThread();
-        if (thread == null) {
-            return 0;
-        }
-        return thread.getThreadId();
-    }
-
-    /**
      * Returns the current thread.
      *
      * @return the get current thread result
@@ -255,16 +110,6 @@ public abstract class MacOperatingSystem extends AbstractOperatingSystem {
         // Get oldest thread
         return getCurrentProcess().getThreadDetails().stream().sorted(Comparator.comparingLong(OSThread::getStartTime))
                 .findFirst().orElseGet(() -> new MacOSThread(getProcessId()));
-    }
-
-    /**
-     * Returns the system uptime.
-     *
-     * @return the get system uptime result
-     */
-    @Override
-    public long getSystemUptime() {
-        return System.currentTimeMillis() / 1000 - getSystemBootTime();
     }
 
     /**
@@ -310,6 +155,159 @@ public abstract class MacOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
+     * Returns the system uptime.
+     *
+     * @return the get system uptime result
+     */
+    @Override
+    public long getSystemUptime() {
+        return System.currentTimeMillis() / 1000 - getSystemBootTime();
+    }
+
+    /**
+     * Returns the thread id.
+     *
+     * @return the get thread id result
+     */
+    @Override
+    public int getThreadId() {
+        OSThread thread = getCurrentThread();
+        if (thread == null) {
+            return 0;
+        }
+        return thread.getThreadId();
+    }
+
+    /**
+     * Queries the child processes.
+     *
+     * @param parentPid the parent pid
+     * @return the query child processes result
+     */
+    @Override
+    public List<OSProcess> queryChildProcesses(int parentPid) {
+        List<OSProcess> candidates = queryProcesses(
+                IntStream.concat(IntStream.of(parentPid), Arrays.stream(queryChildPids(parentPid))));
+        return keepProcessTree(candidates, parentPid, false);
+    }
+
+    /**
+     * Queries the descendant processes.
+     *
+     * @param parentPid the parent pid
+     * @return the query descendant processes result
+     */
+    @Override
+    public List<OSProcess> queryDescendantProcesses(int parentPid) {
+        Set<Integer> pids = new LinkedHashSet<>();
+        Deque<Integer> pending = new ArrayDeque<>();
+        pending.add(parentPid);
+        pids.add(parentPid);
+        for (int count = Normal._0; !pending.isEmpty(); count++) {
+            // Each native child listing walks the kernel's process list.
+            if (count >= Normal._64) {
+                return keepProcessTree(queryAllProcesses(), parentPid, true);
+            }
+            for (int pid : queryChildPids(pending.removeFirst())) {
+                if (pids.add(pid)) {
+                    pending.addLast(pid);
+                }
+            }
+        }
+        return keepProcessTree(queryProcesses(pids.stream().mapToInt(Integer::intValue)), parentPid, true);
+    }
+
+    /**
+     * Queries the manufacturer.
+     *
+     * @return the query manufacturer result
+     */
+    @Override
+    public String queryManufacturer() {
+        return "Apple";
+    }
+
+    /**
+     * Queries the bitness.
+     *
+     * @param jvmBitness the jvm bitness
+     * @return the query bitness result
+     */
+    @Override
+    protected int queryBitness(int jvmBitness) {
+        if (jvmBitness == 64 || (this.major == 10 && this.minor > 6)) {
+            return 64;
+        }
+        return Parsing.parseIntOrDefault(Executor.getFirstAnswer("getconf LONG_BIT"), 32);
+    }
+
+    /**
+     * Returns the installed applications.
+     *
+     * @return the get installed applications result
+     */
+    @Override
+    protected List<ApplicationInfo> queryInstalledApps() {
+        return MacInstalledApps.queryInstalledApps();
+    }
+
+    /**
+     * Parses the code name.
+     *
+     * @return the parse code name result
+     */
+    protected String parseCodeName() {
+        Properties verProps = Builder.readProperties(Builder._MACOS_VERSIONS_PROPERTIES);
+        String codeName = null;
+        if (this.major > 10) {
+            codeName = verProps.getProperty(Integer.toString(this.major));
+        } else if (this.major == 10) {
+            codeName = verProps.getProperty(this.major + Symbol.DOT + this.minor);
+        }
+        if (StringKit.isBlank(codeName)) {
+            Logger.warn(false, "Health", "Unable to parse version {}.{} to a codename.", this.major, this.minor);
+        }
+        return codeName;
+    }
+
+    /**
+     * Lists candidate children of a process. Backends without a native listing filter the full process list.
+     *
+     * @param parentPid The parent process ID.
+     * @return The process IDs to inspect.
+     */
+    protected int[] queryChildPids(int parentPid) {
+        return queryAllProcesses().stream().filter(p -> p.getParentProcessID() == parentPid)
+                .mapToInt(OSProcess::getProcessID).toArray();
+    }
+
+    /**
+     * Reads process records for a set of candidate IDs.
+     *
+     * @param pids The candidate process IDs.
+     * @return The available process records.
+     */
+    protected List<OSProcess> queryProcesses(IntStream pids) {
+        return pids.distinct().parallel().mapToObj(this::getProcess).filter(Objects::nonNull)
+                .filter(ProcessFiltering.VALID_PROCESS).collect(Collectors.toList());
+    }
+
+    /**
+     * Parses {@code launchctl list}, whose rows are a pid ({@code -} when not running), the last exit status, and the
+     * job label, after a header row.
+     *
+     * @param lines the command output
+     * @return the loaded jobs
+     */
+    static List<OSService> parseLaunchctlList(List<String> lines) {
+        List<OSService> services = new ArrayList<>();
+        for (String line : lines) {
+            addLaunchdJob(services, Pattern.SPACES_PATTERN.split(line.trim()));
+        }
+        return services;
+    }
+
+    /**
      * Parses the services block of {@code launchctl print <domain>}, whose rows are a pid (0 when not running), the
      * last exit status, and the job label.
      *
@@ -333,18 +331,17 @@ public abstract class MacOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Parses {@code launchctl list}, whose rows are a pid ({@code -} when not running), the last exit status, and the
-     * job label, after a header row.
+     * Resolves the macOS version by preferring the sw_vers command output when available.
      *
-     * @param lines the command output
-     * @return the loaded jobs
+     * @param osVersion    The version reported by the JVM system property.
+     * @param swVersOutput The version reported by sw_vers.
+     * @return The resolved macOS version.
      */
-    static List<OSService> parseLaunchctlList(List<String> lines) {
-        List<OSService> services = new ArrayList<>();
-        for (String line : lines) {
-            addLaunchdJob(services, Pattern.SPACES_PATTERN.split(line.trim()));
+    static String resolveVersion(String osVersion, String swVersOutput) {
+        if (!swVersOutput.isEmpty()) {
+            return swVersOutput;
         }
-        return services;
+        return osVersion;
     }
 
     /**
@@ -364,13 +361,16 @@ public abstract class MacOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Returns the installed applications.
+     * Verifies parent relationships against the current process records.
      *
-     * @return the get installed applications result
+     * @param candidates  The process records to inspect.
+     * @param parentPid   The root process.
+     * @param descendants Whether to include all descendants.
+     * @return Processes whose current IDs place them in the tree.
      */
-    @Override
-    protected List<ApplicationInfo> queryInstalledApps() {
-        return MacInstalledApps.queryInstalledApps();
+    private static List<OSProcess> keepProcessTree(List<OSProcess> candidates, int parentPid, boolean descendants) {
+        Set<Integer> matches = getChildrenOrDescendants(candidates, parentPid, descendants);
+        return candidates.stream().filter(p -> matches.contains(p.getProcessID())).collect(Collectors.toList());
     }
 
 }

@@ -101,23 +101,6 @@ public final class MetricFamilyRegistry {
     }
 
     /**
-     * Creates a consistent family-conflict exception.
-     *
-     * @param field     conflicting identity field
-     * @param requested requested descriptor
-     * @param existing  registered descriptor
-     * @return conflict exception
-     */
-    private static IllegalArgumentException conflict(
-            String field,
-            MetricDescriptor requested,
-            MetricDescriptor existing) {
-        return new IllegalArgumentException("Metric family " + requested.scope() + Symbol.SLASH + requested.name()
-                + " conflicts on " + field + "; existing description='" + existing.description()
-                + "', requested description='" + requested.description() + Symbol.SINGLE_QUOTE);
-    }
-
-    /**
      * Acquires one reference to a family, validating both logical and flattened export identities.
      *
      * @param descriptor family descriptor
@@ -170,6 +153,23 @@ public final class MetricFamilyRegistry {
         synchronized (monitor) {
             return logicalFamilies.size();
         }
+    }
+
+    /**
+     * Creates a consistent family-conflict exception.
+     *
+     * @param field     conflicting identity field
+     * @param requested requested descriptor
+     * @param existing  registered descriptor
+     * @return conflict exception
+     */
+    private static IllegalArgumentException conflict(
+            String field,
+            MetricDescriptor requested,
+            MetricDescriptor existing) {
+        return new IllegalArgumentException("Metric family " + requested.scope() + Symbol.SLASH + requested.name()
+                + " conflicts on " + field + "; existing description='" + existing.description()
+                + "', requested description='" + requested.description() + Symbol.SINGLE_QUOTE);
     }
 
     /**
@@ -271,21 +271,22 @@ public final class MetricFamilyRegistry {
         }
 
         /**
+         * Releases this registration lease once.
+         */
+        @Override
+        public void close() {
+            if (closed.compareAndSet(false, true)) {
+                FunctionKit.runUnwrapped(releaser);
+            }
+        }
+
+        /**
          * Returns the acquired descriptor.
          *
          * @return metric descriptor
          */
         public MetricDescriptor descriptor() {
             return descriptor;
-        }
-
-        /**
-         * Returns the family key pair.
-         *
-         * @return family keys
-         */
-        public MetricFamilyKey key() {
-            return key;
         }
 
         /**
@@ -298,13 +299,12 @@ public final class MetricFamilyRegistry {
         }
 
         /**
-         * Releases this registration lease once.
+         * Returns the family key pair.
+         *
+         * @return family keys
          */
-        @Override
-        public void close() {
-            if (closed.compareAndSet(false, true)) {
-                FunctionKit.runUnwrapped(releaser);
-            }
+        public MetricFamilyKey key() {
+            return key;
         }
 
     }

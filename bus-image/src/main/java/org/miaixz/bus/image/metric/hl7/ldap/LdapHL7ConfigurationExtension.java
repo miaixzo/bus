@@ -50,12 +50,55 @@ public class LdapHL7ConfigurationExtension {
     }
 
     /**
+     * Gets the dicom configuration.
+     *
+     * @return the dicom configuration.
+     */
+    public LdapDicomConfiguration getDicomConfiguration() {
+        return config != null ? config.getDicomConfiguration() : null;
+    }
+
+    /**
      * Gets the hl7 configuration.
      *
      * @return the hl7 configuration.
      */
     public LdapHL7Configuration getHL7Configuration() {
         return config;
+    }
+
+    /**
+     * Loads the childs.
+     *
+     * @param hl7App the hl7 app.
+     * @param appDN  the app dn.
+     * @throws NamingException   if the operation cannot be completed.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    public void loadChilds(HL7Application hl7App, String appDN) throws NamingException, InternalException {
+    }
+
+    /**
+     * Loads the from.
+     *
+     * @param hl7App the hl7 app.
+     * @param attrs  the attrs.
+     * @throws NamingException if the operation cannot be completed.
+     */
+    public void loadFrom(HL7Application hl7App, Attributes attrs) throws NamingException {
+    }
+
+    /**
+     * Executes the merge childs operation.
+     *
+     * @param diffs  the diffs.
+     * @param prev   the prev.
+     * @param hl7App the hl7 app.
+     * @param appDN  the app dn.
+     * @throws NamingException if the operation cannot be completed.
+     */
+    public void mergeChilds(ConfigurationChanges diffs, HL7Application prev, HL7Application hl7App, String appDN)
+            throws NamingException {
     }
 
     /**
@@ -70,30 +113,6 @@ public class LdapHL7ConfigurationExtension {
     }
 
     /**
-     * Gets the dicom configuration.
-     *
-     * @return the dicom configuration.
-     */
-    public LdapDicomConfiguration getDicomConfiguration() {
-        return config != null ? config.getDicomConfiguration() : null;
-    }
-
-    /**
-     * Stores the to.
-     *
-     * @param ldapObj  the ldap obj.
-     * @param hl7App   the hl7 app.
-     * @param deviceDN the device dn.
-     * @param attrs    the attrs.
-     */
-    public void storeTo(
-            ConfigurationChanges.ModifiedObject ldapObj,
-            HL7Application hl7App,
-            String deviceDN,
-            Attributes attrs) {
-    }
-
-    /**
      * Stores the childs.
      *
      * @param diffs  the diffs.
@@ -102,27 +121,6 @@ public class LdapHL7ConfigurationExtension {
      * @throws NamingException if the operation cannot be completed.
      */
     public void storeChilds(ConfigurationChanges diffs, String appDN, HL7Application hl7App) throws NamingException {
-    }
-
-    /**
-     * Loads the from.
-     *
-     * @param hl7App the hl7 app.
-     * @param attrs  the attrs.
-     * @throws NamingException if the operation cannot be completed.
-     */
-    public void loadFrom(HL7Application hl7App, Attributes attrs) throws NamingException {
-    }
-
-    /**
-     * Loads the childs.
-     *
-     * @param hl7App the hl7 app.
-     * @param appDN  the app dn.
-     * @throws NamingException   if the operation cannot be completed.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    public void loadChilds(HL7Application hl7App, String appDN) throws NamingException, InternalException {
     }
 
     /**
@@ -141,16 +139,18 @@ public class LdapHL7ConfigurationExtension {
     }
 
     /**
-     * Executes the merge childs operation.
+     * Stores the to.
      *
-     * @param diffs  the diffs.
-     * @param prev   the prev.
-     * @param hl7App the hl7 app.
-     * @param appDN  the app dn.
-     * @throws NamingException if the operation cannot be completed.
+     * @param ldapObj  the ldap obj.
+     * @param hl7App   the hl7 app.
+     * @param deviceDN the device dn.
+     * @param attrs    the attrs.
      */
-    public void mergeChilds(ConfigurationChanges diffs, HL7Application prev, HL7Application hl7App, String appDN)
-            throws NamingException {
+    public void storeTo(
+            ConfigurationChanges.ModifiedObject ldapObj,
+            HL7Application hl7App,
+            String deviceDN,
+            Attributes attrs) {
     }
 
 }

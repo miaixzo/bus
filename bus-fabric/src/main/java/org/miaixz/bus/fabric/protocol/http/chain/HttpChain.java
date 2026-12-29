@@ -92,6 +92,28 @@ public class HttpChain {
     }
 
     /**
+     * Returns a new chain with an appended stage.
+     *
+     * @param stage built-in stage appended after the current snapshot
+     * @return new chain sharing cursor context with the extended stage array
+     */
+    public HttpChain add(final HttpStage stage) {
+        validateStage(stage);
+        final HttpStage[] copy = Arrays.copyOf(stages, stages.length + Normal._1);
+        copy[stages.length] = stage;
+        return new HttpChain(copy, index, lease, connection, cancellation);
+    }
+
+    /**
+     * Returns the shared cancellation scope.
+     *
+     * @return cancellation scope
+     */
+    public Cancellation cancellation() {
+        return cancellation;
+    }
+
+    /**
      * Creates a chain at index zero.
      *
      * @param stages ordered built-in stages to snapshot
@@ -110,6 +132,98 @@ public class HttpChain {
      */
     public static HttpChain create(final List<HttpStage> stages, final Cancellation cancellation) {
         return new HttpChain(snapshot(stages), Normal._0, null, null, cancellation);
+    }
+
+    /**
+     * Returns the current stage index.
+     *
+     * @return zero-based index of the next stage to execute
+     */
+    public int index() {
+        return index;
+    }
+
+    /**
+     * Proceeds to the next stage.
+     *
+     * @param request immutable request passed to the current stage
+     * @return response
+     */
+    public HttpResponse proceed(final HttpRequest request) {
+        final HttpRequest current = require(request, "HTTP request");
+        if (index >= stages.length) {
+            throw new StatefulException("HTTP chain is exhausted");
+        }
+        cancellation.throwIfCancelled();
+        final HttpStage stage = stages[index++];
+        return stage.execute(current, this);
+    }
+
+    /**
+     * Creates a fresh one-shot cursor at the same downstream position for an explicit retry or follow-up attempt.
+     *
+     * @param replayIndex zero-based downstream stage index for the new cursor
+     * @return fresh replay cursor
+     */
+    public HttpChain replayFrom(final int replayIndex) {
+        return new HttpChain(stages, replayIndex, lease, connection, cancellation);
+    }
+
+    /**
+     * Returns stage snapshot.
+     *
+     * @return immutable ordered stage snapshot
+     */
+    public List<HttpStage> stages() {
+        return List.of(stages);
+    }
+
+    /**
+     * Returns the current network connection.
+     *
+     * @return connection or null
+     */
+    Connection connection() {
+        return connection;
+    }
+
+    /**
+     * Returns the current connection lease.
+     *
+     * @return lease or null
+     */
+    ConnectionLease lease() {
+        return lease;
+    }
+
+    /**
+     * Returns a chain that carries a leased connection for downstream stages.
+     *
+     * @param lease      connection lease carried to downstream stages
+     * @param connection leased physical connection carried to downstream stages
+     * @return contextual chain
+     */
+    HttpChain withConnection(final ConnectionLease lease, final Connection connection) {
+        final ConnectionLease currentLease = require(lease, "Connection lease");
+        final Connection currentConnection = require(connection, "Network connection");
+        this.lease = currentLease;
+        this.connection = currentConnection;
+        return this;
+    }
+
+    /**
+     * Validates required references.
+     *
+     * @param value reference to validate
+     * @param name  field name
+     * @param <T>   value type
+     * @return validated non-null reference
+     */
+    private static <T> T require(final T value, final String name) {
+        if (value == null) {
+            throw new ValidateException(name + " must not be null");
+        }
+        return value;
     }
 
     /**
@@ -133,15 +247,6 @@ public class HttpChain {
     }
 
     /**
-     * Validates a stage.
-     *
-     * @param stage stage reference to validate
-     */
-    private static void validateStage(final HttpStage stage) {
-        require(stage, "HTTP stage");
-    }
-
-    /**
      * Validates a stage index.
      *
      * @param index candidate next-stage index
@@ -156,117 +261,21 @@ public class HttpChain {
     }
 
     /**
-     * Validates required references.
+     * Validates a stage.
      *
-     * @param value reference to validate
-     * @param name  field name
-     * @param <T>   value type
-     * @return validated non-null reference
+     * @param stage stage reference to validate
      */
-    private static <T> T require(final T value, final String name) {
-        if (value == null) {
-            throw new ValidateException(name + " must not be null");
-        }
-        return value;
+    private static void validateStage(final HttpStage stage) {
+        require(stage, "HTTP stage");
     }
 
     /**
-     * Proceeds to the next stage.
+     * Atomically published compiled stage snapshot.
      *
-     * @param request immutable request passed to the current stage
-     * @return response
+     * @param source source list identity
+     * @param stages compiled stage array
      */
-    public HttpResponse proceed(final HttpRequest request) {
-        final HttpRequest current = require(request, "HTTP request");
-        if (index >= stages.length) {
-            throw new StatefulException("HTTP chain is exhausted");
-        }
-        cancellation.throwIfCancelled();
-        final HttpStage stage = stages[index++];
-        return stage.execute(current, this);
-    }
-
-    /**
-     * Returns a new chain with an appended stage.
-     *
-     * @param stage built-in stage appended after the current snapshot
-     * @return new chain sharing cursor context with the extended stage array
-     */
-    public HttpChain add(final HttpStage stage) {
-        validateStage(stage);
-        final HttpStage[] copy = Arrays.copyOf(stages, stages.length + Normal._1);
-        copy[stages.length] = stage;
-        return new HttpChain(copy, index, lease, connection, cancellation);
-    }
-
-    /**
-     * Returns the current stage index.
-     *
-     * @return zero-based index of the next stage to execute
-     */
-    public int index() {
-        return index;
-    }
-
-    /**
-     * Returns stage snapshot.
-     *
-     * @return immutable ordered stage snapshot
-     */
-    public List<HttpStage> stages() {
-        return List.of(stages);
-    }
-
-    /**
-     * Creates a fresh one-shot cursor at the same downstream position for an explicit retry or follow-up attempt.
-     *
-     * @param replayIndex zero-based downstream stage index for the new cursor
-     * @return fresh replay cursor
-     */
-    public HttpChain replayFrom(final int replayIndex) {
-        return new HttpChain(stages, replayIndex, lease, connection, cancellation);
-    }
-
-    /**
-     * Returns a chain that carries a leased connection for downstream stages.
-     *
-     * @param lease      connection lease carried to downstream stages
-     * @param connection leased physical connection carried to downstream stages
-     * @return contextual chain
-     */
-    HttpChain withConnection(final ConnectionLease lease, final Connection connection) {
-        final ConnectionLease currentLease = require(lease, "Connection lease");
-        final Connection currentConnection = require(connection, "Network connection");
-        this.lease = currentLease;
-        this.connection = currentConnection;
-        return this;
-    }
-
-    /**
-     * Returns the current connection lease.
-     *
-     * @return lease or null
-     */
-    ConnectionLease lease() {
-        return lease;
-    }
-
-    /**
-     * Returns the current network connection.
-     *
-     * @return connection or null
-     */
-    Connection connection() {
-        return connection;
-    }
-
-    /**
-     * Returns the shared cancellation scope.
-     *
-     * @return cancellation scope
-     */
-    public Cancellation cancellation() {
-        return cancellation;
+    private record CompiledStages(List<HttpStage> source, HttpStage[] stages) {
     }
 
     /**
@@ -352,15 +361,6 @@ public class HttpChain {
     }
 
     /**
-     * Atomically published compiled stage snapshot.
-     *
-     * @param source source list identity
-     * @param stages compiled stage array
-     */
-    private record CompiledStages(List<HttpStage> source, HttpStage[] stages) {
-    }
-
-    /**
      * Structured exchange failure state carrying authoritative delivery and ownership facts.
      */
     public static class ExchangeFailure {
@@ -429,17 +429,30 @@ public class HttpChain {
         }
 
         /**
-         * Resolves structured exchange state from a global state exception.
+         * Returns whether the failure occurred before a response was observed.
          *
-         * @param failure global failure raised by the transport pipeline
-         * @return exchange state, or {@code null} when the failure is not transport-structured
+         * @return {@code true} when no response status was received before the failure
          */
-        public static ExchangeFailure from(final Throwable failure) {
-            if (failure instanceof StatefulException exception
-                    && exception.getRaw() instanceof ExchangeFailure exchangeFailure) {
-                return exchangeFailure;
-            }
-            return null;
+        public boolean beforeResponse() {
+            return beforeResponse;
+        }
+
+        /**
+         * Returns the underlying transport failure.
+         *
+         * @return underlying failure, or {@code null}
+         */
+        public Throwable cause() {
+            return cause;
+        }
+
+        /**
+         * Returns the authoritative delivery state.
+         *
+         * @return delivery state
+         */
+        public DeliveryState deliveryState() {
+            return deliveryState;
         }
 
         /**
@@ -455,21 +468,17 @@ public class HttpChain {
         }
 
         /**
-         * Returns the authoritative delivery state.
+         * Resolves structured exchange state from a global state exception.
          *
-         * @return delivery state
+         * @param failure global failure raised by the transport pipeline
+         * @return exchange state, or {@code null} when the failure is not transport-structured
          */
-        public DeliveryState deliveryState() {
-            return deliveryState;
-        }
-
-        /**
-         * Returns the invalidated ownership scope.
-         *
-         * @return failure scope
-         */
-        public FailureScope scope() {
-            return scope;
+        public static ExchangeFailure from(final Throwable failure) {
+            if (failure instanceof StatefulException exception
+                    && exception.getRaw() instanceof ExchangeFailure exchangeFailure) {
+                return exchangeFailure;
+            }
+            return null;
         }
 
         /**
@@ -491,21 +500,12 @@ public class HttpChain {
         }
 
         /**
-         * Returns whether the failure occurred before a response was observed.
+         * Returns the invalidated ownership scope.
          *
-         * @return {@code true} when no response status was received before the failure
+         * @return failure scope
          */
-        public boolean beforeResponse() {
-            return beforeResponse;
-        }
-
-        /**
-         * Returns the underlying transport failure.
-         *
-         * @return underlying failure, or {@code null}
-         */
-        public Throwable cause() {
-            return cause;
+        public FailureScope scope() {
+            return scope;
         }
 
     }

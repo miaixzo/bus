@@ -225,16 +225,6 @@ public class PrometheusProvider implements Provider {
         ScrapeSupport scrape = new ScrapeSupport() {
 
             /**
-             * Renders the current metrics in a provider-specific text format.
-             *
-             * @return the rendered metrics
-             */
-            @Override
-            public String scrape() {
-                return encoder.encode(PrometheusProvider.this.registry.scrape());
-            }
-
-            /**
              * Returns the content type of the rendered metrics.
              *
              * @return the content type
@@ -242,6 +232,16 @@ public class PrometheusProvider implements Provider {
             @Override
             public String contentType() {
                 return Builder.PROMETHEUS_CONTENT_TYPE;
+            }
+
+            /**
+             * Renders the current metrics in a provider-specific text format.
+             *
+             * @return the rendered metrics
+             */
+            @Override
+            public String scrape() {
+                return encoder.encode(PrometheusProvider.this.registry.scrape());
             }
 
         };
@@ -279,156 +279,41 @@ public class PrometheusProvider implements Provider {
     }
 
     /**
-     * Creates an adapter from a late-bound optional registry without exposing Prometheus in the caller's signature.
+     * Returns the capabilities supported by this {@code PrometheusProvider}.
      *
-     * @param registry         caller-owned Prometheus registry
-     * @param cardinalityGuard provider-local cardinality scope
-     * @return Prometheus-backed provider
-     * @throws NullPointerException if the registry is {@code null}
-     * @throws ClassCastException   if the object is not a Prometheus registry
+     * @return the supported capabilities
      */
-    public static Provider fromRegistry(Object registry, CardinalityGuard.Scope cardinalityGuard) {
-        Object checked = Objects.requireNonNull(registry, "PrometheusRegistry must not be null");
-        return new PrometheusProvider(PrometheusRegistry.class.cast(checked), cardinalityGuard);
+    @Override
+    public ProviderCapabilities capabilities() {
+        return capabilities;
     }
 
     /**
-     * Creates an adapter with a provider-private registry for an explicitly selected Prometheus backend.
-     *
-     * @param cardinalityGuard provider-local cardinality scope
-     * @return Prometheus-backed provider with a private registry
+     * Closes this {@code PrometheusProvider} and releases any resources it holds.
      */
-    public static Provider withPrivateRegistry(CardinalityGuard.Scope cardinalityGuard) {
-        return new PrometheusProvider(new PrometheusRegistry(), cardinalityGuard);
-    }
-
-    /**
-     * Returns a stable copy of tags sorted by label name.
-     *
-     * @param tags source tags
-     * @return sorted tag copy
-     */
-    private static Tag[] sortedTags(Tag[] tags) {
-        Tag[] sorted = tags.clone();
-        Arrays.sort(sorted, Comparator.comparing(Tag::key));
-        return sorted;
-    }
-
-    /**
-     * Validates that a descriptor matches an active instrument API.
-     *
-     * @param descriptor descriptor to validate
-     * @param kind       expected instrument kind
-     * @param numberKind expected numeric kind
-     */
-    private static void validate(MetricDescriptor descriptor, InstrumentKind kind, NumberKind numberKind) {
-        Objects.requireNonNull(descriptor, "Metric descriptor must not be null");
-        if (descriptor.kind() != kind || descriptor.numberKind() != numberKind) {
-            throw new IllegalArgumentException("Metric descriptor is incompatible with active " + kind + " API");
+    @Override
+    public void close() {
+        if (!closed.compareAndSet(false, true)) {
+            return;
         }
-    }
-
-    /**
-     * Builds the canonical key for one typed active series.
-     *
-     * @param descriptor family descriptor
-     * @param attributes series attributes
-     * @return canonical series key
-     */
-    private static String activeKey(MetricDescriptor descriptor, Attributes attributes) {
-        return MetricFamilyKey.identity(descriptor).logical() + attributes.toString();
-    }
-
-    /**
-     * Returns the underlying Prometheus registry.
-     *
-     * @return the PrometheusRegistry used by this provider
-     */
-    public PrometheusRegistry getRegistry() {
-        return registry;
-    }
-
-    /**
-     * Extracts label names from a tag array.
-     *
-     * @param tags the tags to extract keys from
-     * @return array of tag key strings
-     */
-    private String[] labelNames(Tag[] tags) {
-        if (tags == null || tags.length == 0) {
-            return Normal.EMPTY_STRING_ARRAY;
-        }
-        Tag[] sorted = sortedTags(tags);
-        String[] names = new String[sorted.length];
-        for (int i = 0; i < sorted.length; i++) {
-            names[i] = sorted[i].key();
-        }
-        return names;
-    }
-
-    /**
-     * Extracts label values from a tag array.
-     *
-     * @param tags the tags to extract values from
-     * @return array of tag value strings
-     */
-    private String[] labelValues(Tag[] tags) {
-        if (tags == null || tags.length == 0) {
-            return Normal.EMPTY_STRING_ARRAY;
-        }
-        Tag[] sorted = sortedTags(tags);
-        String[] values = new String[sorted.length];
-        for (int i = 0; i < sorted.length; i++) {
-            values[i] = sorted[i].value();
-        }
-        return values;
-    }
-
-    /**
-     * Builds a family key from the normalized name and sorted label names.
-     *
-     * @param name metric name
-     * @param tags metric tags
-     * @return normalized family key
-     */
-    private String familyKey(String name, Tag[] tags) {
-        return prometheusName(name) + Arrays.toString(labelNames(tags));
-    }
-
-    /**
-     * Converts a metric name to a valid Prometheus metric name by replacing dots and hyphens with underscores.
-     *
-     * @param name the original metric name
-     * @return Prometheus-compatible metric name
-     */
-    private String prometheusName(String name) {
-        return name.replace(Symbol.C_DOT, Symbol.C_UNDERLINE).replace(Symbol.C_MINUS, Symbol.C_UNDERLINE);
-    }
-
-    /**
-     * Acquires one family lease when a descriptor is first observed.
-     *
-     * @param descriptor family descriptor
-     */
-    private void track(MetricDescriptor descriptor) {
-        String key = descriptor.scope() + Symbol.C_OR + descriptor.name() + Symbol.C_OR + descriptor.kind()
-                + Symbol.C_OR + descriptor.numberKind() + Symbol.C_OR + descriptor.unit() + Symbol.C_OR
-                + descriptor.attributes();
-        activeLeases.computeIfAbsent(key, ignored -> familyRegistry.acquire(descriptor));
-    }
-
-    /**
-     * Validates and cardinality-guards a typed attribute set.
-     *
-     * @param descriptor family descriptor
-     * @param attributes proposed attributes
-     * @return guarded attributes
-     */
-    private Attributes guard(MetricDescriptor descriptor, Attributes attributes) {
-        descriptor.validateAttributes(attributes);
-        Attributes guarded = cardinalityGuard.enforce(descriptor.name(), attributes);
-        descriptor.validateAttributes(guarded);
-        return guarded;
+        cardinalityGuard.removeViolationListener(cardinalityListener);
+        scheduler.shutdownNow();
+        new ArrayList<>(observableRegistrations).forEach(MetricRegistration::close);
+        new ArrayList<>(ownedCollectors).forEach(registry::unregister);
+        ownedCollectors.clear();
+        activeLeases.values().forEach(MetricFamilyRegistry.Lease::close);
+        activeLeases.clear();
+        counterFamilies.clear();
+        summaryFamilies.clear();
+        histogramFamilies.clear();
+        callbackGaugeFamilies.clear();
+        activeCounters.clear();
+        activeGauges.clear();
+        activeTimers.clear();
+        activeHistograms.clear();
+        meters.clear();
+        ratePairs.clear();
+        llmTimers.clear();
     }
 
     /**
@@ -470,6 +355,16 @@ public class PrometheusProvider implements Provider {
             return new org.miaixz.bus.metrics.nimble.Counter() {
 
                 /**
+                 * Returns the number of recorded events.
+                 *
+                 * @return the number of recorded events
+                 */
+                @Override
+                public long count() {
+                    return collector.labelValues(labelValues(finalTags)).getLongValue();
+                }
+
+                /**
                  * Increments this counter by one.
                  */
                 @Override
@@ -490,51 +385,28 @@ public class PrometheusProvider implements Provider {
                     collector.labelValues(labelValues(finalTags)).inc(amount);
                 }
 
-                /**
-                 * Returns the number of recorded events.
-                 *
-                 * @return the number of recorded events
-                 */
-                @Override
-                public long count() {
-                    return collector.labelValues(labelValues(finalTags)).getLongValue();
-                }
-
             };
         });
     }
 
     /**
-     * Creates or retrieves a Prometheus-backed meter (counter + local EWMA rates).
+     * Returns the provider-owned counters.
      *
-     * @param name metric name
-     * @param tags optional tags
-     * @return a Meter backed by a Prometheus Counter with local EWMA rate tracking
+     * @return snapshot of the provider-owned counters
      */
     @Override
-    public Meter meter(String name, Tag... tags) {
-        ensureOpen();
-        Tag[] guarded = cardinalityGuard.enforce(name, tags);
-        String key = name + Attributes.fromTags(guarded);
-        return meters.computeIfAbsent(key, ignored -> {
-            org.miaixz.bus.metrics.nimble.Counter counter = counter(name, guarded);
-            return new MeterAdapter(counter);
-        });
+    public Iterable<org.miaixz.bus.metrics.nimble.Counter> counters() {
+        return List.copyOf(activeCounters.values());
     }
 
     /**
-     * Creates a RatePair backed by three Prometheus counters (total, errors, successes).
+     * Returns the diagnostics sink of this {@code PrometheusProvider}.
      *
-     * @param name metric name prefix
-     * @param tags optional tags
-     * @return a RatePair tracking success/error rates
+     * @return the diagnostics sink
      */
     @Override
-    public RatePair ratePair(String name, Tag... tags) {
-        ensureOpen();
-        Tag[] guarded = cardinalityGuard.enforce(name, tags);
-        String key = name + Attributes.fromTags(guarded);
-        return ratePairs.computeIfAbsent(key, ignored -> RatePair.create(this, name, guarded));
+    public MetricDiagnostics diagnostics() {
+        return diagnostics;
     }
 
     /**
@@ -587,168 +459,13 @@ public class PrometheusProvider implements Provider {
     }
 
     /**
-     * Creates a Prometheus-backed timer using a Summary with P50/P95/P99/P999 quantiles.
+     * Returns the provider-owned gauges.
      *
-     * @param name metric name
-     * @param tags optional tags
-     * @return a Timer backed by a Prometheus Summary
+     * @return snapshot of the provider-owned gauges
      */
     @Override
-    public Timer timer(String name, Tag... tags) {
-        Tag[] guarded = cardinalityGuard.enforce(name, tags);
-        Attributes attributes = Attributes.fromTags(guarded);
-        return timer(MetricDescriptor.timer(name, attributes), attributes);
-    }
-
-    /**
-     * Returns the timer with the given name and tags, creating it when absent.
-     *
-     * @param descriptor the metric descriptor
-     * @param attributes the attributes
-     * @return the timer
-     */
-    @Override
-    public Timer timer(MetricDescriptor descriptor, Attributes attributes) {
-        validate(descriptor, InstrumentKind.TIMER, NumberKind.DOUBLE);
-        Attributes guarded = guard(descriptor, attributes);
-        String key = activeKey(descriptor, guarded);
-        return activeTimers.computeIfAbsent(key, ignored -> {
-            ensureOpen();
-            track(descriptor);
-            Tag[] finalTags = guarded.toTags();
-            Summary summary = summaryFamilies.computeIfAbsent(
-                    NativePrometheusTextEncoder.exportName(descriptor) + Arrays.toString(labelNames(finalTags)),
-                    family -> {
-                        Summary created = Summary.builder().name(NativePrometheusTextEncoder.exportName(descriptor))
-                                .help(descriptor.description()).labelNames(labelNames(finalTags)).quantile(0.5, 0.05)
-                                .quantile(0.95, 0.01).quantile(0.99, 0.001).quantile(0.999, 0.0001).register(registry);
-                        ownedCollectors.add(created);
-                        return created;
-                    });
-            NativeTimer mirror = new NativeTimer(descriptor.name(), finalTags);
-            return new Timer() {
-
-                /**
-                 * Starts a new timing sample.
-                 *
-                 * @return the started sample
-                 */
-                @Override
-                public Sample start() {
-                    long started = System.nanoTime();
-                    return () -> {
-                        long duration = System.nanoTime() - started;
-                        record(duration, TimeUnit.NANOSECONDS);
-                        return duration;
-                    };
-                }
-
-                /**
-                 * Records the given amount.
-                 *
-                 * @param amount the recorded amount
-                 * @param unit   the time unit
-                 */
-                @Override
-                public void record(long amount, TimeUnit unit) {
-                    if (amount < 0) {
-                        throw new IllegalArgumentException("Timer amount must be non-negative");
-                    }
-                    Objects.requireNonNull(unit, "Timer unit must not be null");
-                    summary.labelValues(labelValues(finalTags)).observe(unit.toNanos(amount) / 1e9);
-                    mirror.record(amount, unit);
-                }
-
-                /**
-                 * Returns the number of recorded events.
-                 *
-                 * @return the number of recorded events
-                 */
-                @Override
-                public long count() {
-                    return mirror.count();
-                }
-
-                /**
-                 * Returns the total recorded time in the given time unit.
-                 *
-                 * @param unit the time unit
-                 * @return the total recorded time
-                 */
-                @Override
-                public double totalTime(TimeUnit unit) {
-                    return mirror.totalTime(unit);
-                }
-
-                /**
-                 * Returns the maximum recorded amount in the given time unit.
-                 *
-                 * @param unit the time unit
-                 * @return the maximum recorded amount
-                 */
-                @Override
-                public double max(TimeUnit unit) {
-                    return mirror.max(unit);
-                }
-
-                /**
-                 * Returns the requested percentile of the recorded amounts in the given time unit.
-                 *
-                 * @param percentile the percentile to compute
-                 * @param unit       the time unit
-                 * @return the requested percentile
-                 */
-                @Override
-                public double percentile(double percentile, TimeUnit unit) {
-                    return mirror.percentile(percentile, unit);
-                }
-
-                /**
-                 * Returns the requested percentile of the recorded amounts in the given time unit.
-                 *
-                 * @param percentile the percentile to compute
-                 * @param unit       the time unit
-                 * @param window     the time window
-                 * @return the requested percentile
-                 */
-                @Override
-                public double percentile(double percentile, TimeUnit unit, Window window) {
-                    return mirror.percentile(percentile, unit, window);
-                }
-
-                /**
-                 * Configures a percentile violation check for this timer.
-                 *
-                 * @param percentile the percentile to compute
-                 * @param threshold  the threshold value
-                 * @param unit       the time unit
-                 * @param checkEvery the number of samples between checks
-                 * @param callback   the consumer notified when a violation is detected
-                 * @return this timer for chaining
-                 */
-                @Override
-                public Timer onViolation(
-                        double percentile,
-                        long threshold,
-                        TimeUnit unit,
-                        int checkEvery,
-                        ConsumerX<ViolationEvent> callback) {
-                    mirror.onViolation(percentile, threshold, unit, checkEvery, callback);
-                    return this;
-                }
-
-                /**
-                 * Returns a point-in-time snapshot of this timer.
-                 *
-                 * @return the snapshot
-                 */
-                @Override
-                public TimerSnapshot snapshot() {
-                    return mirror.snapshot();
-                }
-
-            };
-        });
+    public Iterable<Gauge> gauges() {
+        return List.copyOf(activeGauges.values());
     }
 
     /**
@@ -793,20 +510,6 @@ public class PrometheusProvider implements Provider {
             return new org.miaixz.bus.metrics.nimble.Histogram() {
 
                 /**
-                 * Records the given amount.
-                 *
-                 * @param value the value
-                 */
-                @Override
-                public void record(double value) {
-                    if (!Double.isFinite(value)) {
-                        throw new IllegalArgumentException("Histogram value must be finite");
-                    }
-                    collector.labelValues(labelValues(finalTags)).observe(value);
-                    mirror.record(value);
-                }
-
-                /**
                  * Returns the number of recorded events.
                  *
                  * @return the number of recorded events
@@ -814,16 +517,6 @@ public class PrometheusProvider implements Provider {
                 @Override
                 public long count() {
                     return mirror.count();
-                }
-
-                /**
-                 * Returns the total of all recorded amounts.
-                 *
-                 * @return the total of all recorded amounts
-                 */
-                @Override
-                public double totalAmount() {
-                    return mirror.totalAmount();
                 }
 
                 /**
@@ -848,6 +541,20 @@ public class PrometheusProvider implements Provider {
                 }
 
                 /**
+                 * Records the given amount.
+                 *
+                 * @param value the value
+                 */
+                @Override
+                public void record(double value) {
+                    if (!Double.isFinite(value)) {
+                        throw new IllegalArgumentException("Histogram value must be finite");
+                    }
+                    collector.labelValues(labelValues(finalTags)).observe(value);
+                    mirror.record(value);
+                }
+
+                /**
                  * Returns a point-in-time snapshot of this timer.
                  *
                  * @return the snapshot
@@ -857,8 +564,28 @@ public class PrometheusProvider implements Provider {
                     return mirror.snapshot();
                 }
 
+                /**
+                 * Returns the total of all recorded amounts.
+                 *
+                 * @return the total of all recorded amounts
+                 */
+                @Override
+                public double totalAmount() {
+                    return mirror.totalAmount();
+                }
+
             };
         });
+    }
+
+    /**
+     * Returns the provider-owned histograms.
+     *
+     * @return snapshot of the provider-owned histograms
+     */
+    @Override
+    public Iterable<org.miaixz.bus.metrics.nimble.Histogram> histograms() {
+        return List.copyOf(activeHistograms.values());
     }
 
     /**
@@ -874,6 +601,59 @@ public class PrometheusProvider implements Provider {
         Tag[] guarded = cardinalityGuard.enforce(name, tags);
         String key = name + Attributes.fromTags(guarded);
         return llmTimers.computeIfAbsent(key, ignored -> new NativeLlmTimer(name, guarded, this));
+    }
+
+    /**
+     * Returns the provider-owned LLM timers.
+     *
+     * @return snapshot of the provider-owned LLM timers
+     */
+    @Override
+    public Iterable<LlmTimer> llmTimers() {
+        return List.copyOf(llmTimers.values());
+    }
+
+    /**
+     * Creates or retrieves a Prometheus-backed meter (counter + local EWMA rates).
+     *
+     * @param name metric name
+     * @param tags optional tags
+     * @return a Meter backed by a Prometheus Counter with local EWMA rate tracking
+     */
+    @Override
+    public Meter meter(String name, Tag... tags) {
+        ensureOpen();
+        Tag[] guarded = cardinalityGuard.enforce(name, tags);
+        String key = name + Attributes.fromTags(guarded);
+        return meters.computeIfAbsent(key, ignored -> {
+            org.miaixz.bus.metrics.nimble.Counter counter = counter(name, guarded);
+            return new MeterAdapter(counter);
+        });
+    }
+
+    /**
+     * Returns the provider-owned legacy meters.
+     *
+     * @return snapshot of the provider-owned rate meters
+     */
+    @Override
+    public Iterable<Meter> meters() {
+        return List.copyOf(meters.values());
+    }
+
+    /**
+     * Creates a RatePair backed by three Prometheus counters (total, errors, successes).
+     *
+     * @param name metric name prefix
+     * @param tags optional tags
+     * @return a RatePair tracking success/error rates
+     */
+    @Override
+    public RatePair ratePair(String name, Tag... tags) {
+        ensureOpen();
+        Tag[] guarded = cardinalityGuard.enforce(name, tags);
+        String key = name + Attributes.fromTags(guarded);
+        return ratePairs.computeIfAbsent(key, ignored -> RatePair.create(this, name, guarded));
     }
 
     /**
@@ -906,51 +686,232 @@ public class PrometheusProvider implements Provider {
     }
 
     /**
-     * Returns the diagnostics sink of this {@code PrometheusProvider}.
+     * Returns the stable provider-local SLO tracker.
      *
-     * @return the diagnostics sink
+     * @return provider-local SLO tracker
      */
     @Override
-    public MetricDiagnostics diagnostics() {
-        return diagnostics;
+    public SloTracker sloTracker() {
+        return sloTracker;
     }
 
     /**
-     * Returns the capabilities supported by this {@code PrometheusProvider}.
+     * Creates a Prometheus-backed timer using a Summary with P50/P95/P99/P999 quantiles.
      *
-     * @return the supported capabilities
+     * @param name metric name
+     * @param tags optional tags
+     * @return a Timer backed by a Prometheus Summary
      */
     @Override
-    public ProviderCapabilities capabilities() {
-        return capabilities;
+    public Timer timer(String name, Tag... tags) {
+        Tag[] guarded = cardinalityGuard.enforce(name, tags);
+        Attributes attributes = Attributes.fromTags(guarded);
+        return timer(MetricDescriptor.timer(name, attributes), attributes);
     }
 
     /**
-     * Closes this {@code PrometheusProvider} and releases any resources it holds.
+     * Returns the timer with the given name and tags, creating it when absent.
+     *
+     * @param descriptor the metric descriptor
+     * @param attributes the attributes
+     * @return the timer
      */
     @Override
-    public void close() {
-        if (!closed.compareAndSet(false, true)) {
-            return;
-        }
-        cardinalityGuard.removeViolationListener(cardinalityListener);
-        scheduler.shutdownNow();
-        new ArrayList<>(observableRegistrations).forEach(MetricRegistration::close);
-        new ArrayList<>(ownedCollectors).forEach(registry::unregister);
-        ownedCollectors.clear();
-        activeLeases.values().forEach(MetricFamilyRegistry.Lease::close);
-        activeLeases.clear();
-        counterFamilies.clear();
-        summaryFamilies.clear();
-        histogramFamilies.clear();
-        callbackGaugeFamilies.clear();
-        activeCounters.clear();
-        activeGauges.clear();
-        activeTimers.clear();
-        activeHistograms.clear();
-        meters.clear();
-        ratePairs.clear();
-        llmTimers.clear();
+    public Timer timer(MetricDescriptor descriptor, Attributes attributes) {
+        validate(descriptor, InstrumentKind.TIMER, NumberKind.DOUBLE);
+        Attributes guarded = guard(descriptor, attributes);
+        String key = activeKey(descriptor, guarded);
+        return activeTimers.computeIfAbsent(key, ignored -> {
+            ensureOpen();
+            track(descriptor);
+            Tag[] finalTags = guarded.toTags();
+            Summary summary = summaryFamilies.computeIfAbsent(
+                    NativePrometheusTextEncoder.exportName(descriptor) + Arrays.toString(labelNames(finalTags)),
+                    family -> {
+                        Summary created = Summary.builder().name(NativePrometheusTextEncoder.exportName(descriptor))
+                                .help(descriptor.description()).labelNames(labelNames(finalTags)).quantile(0.5, 0.05)
+                                .quantile(0.95, 0.01).quantile(0.99, 0.001).quantile(0.999, 0.0001).register(registry);
+                        ownedCollectors.add(created);
+                        return created;
+                    });
+            NativeTimer mirror = new NativeTimer(descriptor.name(), finalTags);
+            return new Timer() {
+
+                /**
+                 * Returns the number of recorded events.
+                 *
+                 * @return the number of recorded events
+                 */
+                @Override
+                public long count() {
+                    return mirror.count();
+                }
+
+                /**
+                 * Returns the maximum recorded amount in the given time unit.
+                 *
+                 * @param unit the time unit
+                 * @return the maximum recorded amount
+                 */
+                @Override
+                public double max(TimeUnit unit) {
+                    return mirror.max(unit);
+                }
+
+                /**
+                 * Configures a percentile violation check for this timer.
+                 *
+                 * @param percentile the percentile to compute
+                 * @param threshold  the threshold value
+                 * @param unit       the time unit
+                 * @param checkEvery the number of samples between checks
+                 * @param callback   the consumer notified when a violation is detected
+                 * @return this timer for chaining
+                 */
+                @Override
+                public Timer onViolation(
+                        double percentile,
+                        long threshold,
+                        TimeUnit unit,
+                        int checkEvery,
+                        ConsumerX<ViolationEvent> callback) {
+                    mirror.onViolation(percentile, threshold, unit, checkEvery, callback);
+                    return this;
+                }
+
+                /**
+                 * Returns the requested percentile of the recorded amounts in the given time unit.
+                 *
+                 * @param percentile the percentile to compute
+                 * @param unit       the time unit
+                 * @return the requested percentile
+                 */
+                @Override
+                public double percentile(double percentile, TimeUnit unit) {
+                    return mirror.percentile(percentile, unit);
+                }
+
+                /**
+                 * Returns the requested percentile of the recorded amounts in the given time unit.
+                 *
+                 * @param percentile the percentile to compute
+                 * @param unit       the time unit
+                 * @param window     the time window
+                 * @return the requested percentile
+                 */
+                @Override
+                public double percentile(double percentile, TimeUnit unit, Window window) {
+                    return mirror.percentile(percentile, unit, window);
+                }
+
+                /**
+                 * Records the given amount.
+                 *
+                 * @param amount the recorded amount
+                 * @param unit   the time unit
+                 */
+                @Override
+                public void record(long amount, TimeUnit unit) {
+                    if (amount < 0) {
+                        throw new IllegalArgumentException("Timer amount must be non-negative");
+                    }
+                    Objects.requireNonNull(unit, "Timer unit must not be null");
+                    summary.labelValues(labelValues(finalTags)).observe(unit.toNanos(amount) / 1e9);
+                    mirror.record(amount, unit);
+                }
+
+                /**
+                 * Returns a point-in-time snapshot of this timer.
+                 *
+                 * @return the snapshot
+                 */
+                @Override
+                public TimerSnapshot snapshot() {
+                    return mirror.snapshot();
+                }
+
+                /**
+                 * Starts a new timing sample.
+                 *
+                 * @return the started sample
+                 */
+                @Override
+                public Sample start() {
+                    long started = System.nanoTime();
+                    return () -> {
+                        long duration = System.nanoTime() - started;
+                        record(duration, TimeUnit.NANOSECONDS);
+                        return duration;
+                    };
+                }
+
+                /**
+                 * Returns the total recorded time in the given time unit.
+                 *
+                 * @param unit the time unit
+                 * @return the total recorded time
+                 */
+                @Override
+                public double totalTime(TimeUnit unit) {
+                    return mirror.totalTime(unit);
+                }
+
+            };
+        });
+    }
+
+    /**
+     * Returns the provider-owned timers.
+     *
+     * @return snapshot of the provider-owned timers
+     */
+    @Override
+    public Iterable<Timer> timers() {
+        return List.copyOf(activeTimers.values());
+    }
+
+    /**
+     * Creates an adapter from a late-bound optional registry without exposing Prometheus in the caller's signature.
+     *
+     * @param registry         caller-owned Prometheus registry
+     * @param cardinalityGuard provider-local cardinality scope
+     * @return Prometheus-backed provider
+     * @throws NullPointerException if the registry is {@code null}
+     * @throws ClassCastException   if the object is not a Prometheus registry
+     */
+    public static Provider fromRegistry(Object registry, CardinalityGuard.Scope cardinalityGuard) {
+        Object checked = Objects.requireNonNull(registry, "PrometheusRegistry must not be null");
+        return new PrometheusProvider(PrometheusRegistry.class.cast(checked), cardinalityGuard);
+    }
+
+    /**
+     * Returns the underlying Prometheus registry.
+     *
+     * @return the PrometheusRegistry used by this provider
+     */
+    public PrometheusRegistry getRegistry() {
+        return registry;
+    }
+
+    /**
+     * Creates an adapter with a provider-private registry for an explicitly selected Prometheus backend.
+     *
+     * @param cardinalityGuard provider-local cardinality scope
+     * @return Prometheus-backed provider with a private registry
+     */
+    public static Provider withPrivateRegistry(CardinalityGuard.Scope cardinalityGuard) {
+        return new PrometheusProvider(new PrometheusRegistry(), cardinalityGuard);
+    }
+
+    /**
+     * Builds the canonical key for one typed active series.
+     *
+     * @param descriptor family descriptor
+     * @param attributes series attributes
+     * @return canonical series key
+     */
+    private static String activeKey(MetricDescriptor descriptor, Attributes attributes) {
+        return MetricFamilyKey.identity(descriptor).logical() + attributes.toString();
     }
 
     /**
@@ -960,6 +921,49 @@ public class PrometheusProvider implements Provider {
         if (closed.get()) {
             throw new IllegalStateException("Prometheus metrics provider is closed");
         }
+    }
+
+    /**
+     * Builds a family key from the normalized name and sorted label names.
+     *
+     * @param name metric name
+     * @param tags metric tags
+     * @return normalized family key
+     */
+    private String familyKey(String name, Tag[] tags) {
+        return prometheusName(name) + Arrays.toString(labelNames(tags));
+    }
+
+    /**
+     * Validates and cardinality-guards a typed attribute set.
+     *
+     * @param descriptor family descriptor
+     * @param attributes proposed attributes
+     * @return guarded attributes
+     */
+    private Attributes guard(MetricDescriptor descriptor, Attributes attributes) {
+        descriptor.validateAttributes(attributes);
+        Attributes guarded = cardinalityGuard.enforce(descriptor.name(), attributes);
+        descriptor.validateAttributes(guarded);
+        return guarded;
+    }
+
+    /**
+     * Extracts label names from a tag array.
+     *
+     * @param tags the tags to extract keys from
+     * @return array of tag key strings
+     */
+    private String[] labelNames(Tag[] tags) {
+        if (tags == null || tags.length == 0) {
+            return Normal.EMPTY_STRING_ARRAY;
+        }
+        Tag[] sorted = sortedTags(tags);
+        String[] names = new String[sorted.length];
+        for (int i = 0; i < sorted.length; i++) {
+            names[i] = sorted[i].key();
+        }
+        return names;
     }
 
     /**
@@ -979,73 +983,43 @@ public class PrometheusProvider implements Provider {
     }
 
     /**
-     * Returns the stable provider-local SLO tracker.
+     * Extracts label values from a tag array.
      *
-     * @return provider-local SLO tracker
+     * @param tags the tags to extract values from
+     * @return array of tag value strings
      */
-    @Override
-    public SloTracker sloTracker() {
-        return sloTracker;
+    private String[] labelValues(Tag[] tags) {
+        if (tags == null || tags.length == 0) {
+            return Normal.EMPTY_STRING_ARRAY;
+        }
+        Tag[] sorted = sortedTags(tags);
+        String[] values = new String[sorted.length];
+        for (int i = 0; i < sorted.length; i++) {
+            values[i] = sorted[i].value();
+        }
+        return values;
     }
 
     /**
-     * Returns the provider-owned counters.
+     * Converts a metric name to a valid Prometheus metric name by replacing dots and hyphens with underscores.
      *
-     * @return snapshot of the provider-owned counters
+     * @param name the original metric name
+     * @return Prometheus-compatible metric name
      */
-    @Override
-    public Iterable<org.miaixz.bus.metrics.nimble.Counter> counters() {
-        return List.copyOf(activeCounters.values());
+    private String prometheusName(String name) {
+        return name.replace(Symbol.C_DOT, Symbol.C_UNDERLINE).replace(Symbol.C_MINUS, Symbol.C_UNDERLINE);
     }
 
     /**
-     * Returns the provider-owned legacy meters.
+     * Returns a stable copy of tags sorted by label name.
      *
-     * @return snapshot of the provider-owned rate meters
+     * @param tags source tags
+     * @return sorted tag copy
      */
-    @Override
-    public Iterable<Meter> meters() {
-        return List.copyOf(meters.values());
-    }
-
-    /**
-     * Returns the provider-owned gauges.
-     *
-     * @return snapshot of the provider-owned gauges
-     */
-    @Override
-    public Iterable<Gauge> gauges() {
-        return List.copyOf(activeGauges.values());
-    }
-
-    /**
-     * Returns the provider-owned timers.
-     *
-     * @return snapshot of the provider-owned timers
-     */
-    @Override
-    public Iterable<Timer> timers() {
-        return List.copyOf(activeTimers.values());
-    }
-
-    /**
-     * Returns the provider-owned histograms.
-     *
-     * @return snapshot of the provider-owned histograms
-     */
-    @Override
-    public Iterable<org.miaixz.bus.metrics.nimble.Histogram> histograms() {
-        return List.copyOf(activeHistograms.values());
-    }
-
-    /**
-     * Returns the provider-owned LLM timers.
-     *
-     * @return snapshot of the provider-owned LLM timers
-     */
-    @Override
-    public Iterable<LlmTimer> llmTimers() {
-        return List.copyOf(llmTimers.values());
+    private static Tag[] sortedTags(Tag[] tags) {
+        Tag[] sorted = tags.clone();
+        Arrays.sort(sorted, Comparator.comparing(Tag::key));
+        return sorted;
     }
 
     /**
@@ -1054,6 +1028,32 @@ public class PrometheusProvider implements Provider {
     private void tickMeters() {
         if (!closed.get()) {
             meters.values().forEach(MeterAdapter::tick);
+        }
+    }
+
+    /**
+     * Acquires one family lease when a descriptor is first observed.
+     *
+     * @param descriptor family descriptor
+     */
+    private void track(MetricDescriptor descriptor) {
+        String key = descriptor.scope() + Symbol.C_OR + descriptor.name() + Symbol.C_OR + descriptor.kind()
+                + Symbol.C_OR + descriptor.numberKind() + Symbol.C_OR + descriptor.unit() + Symbol.C_OR
+                + descriptor.attributes();
+        activeLeases.computeIfAbsent(key, ignored -> familyRegistry.acquire(descriptor));
+    }
+
+    /**
+     * Validates that a descriptor matches an active instrument API.
+     *
+     * @param descriptor descriptor to validate
+     * @param kind       expected instrument kind
+     * @param numberKind expected numeric kind
+     */
+    private static void validate(MetricDescriptor descriptor, InstrumentKind kind, NumberKind numberKind) {
+        Objects.requireNonNull(descriptor, "Metric descriptor must not be null");
+        if (descriptor.kind() != kind || descriptor.numberKind() != numberKind) {
+            throw new IllegalArgumentException("Metric descriptor is incompatible with active " + kind + " API");
         }
     }
 
@@ -1082,6 +1082,36 @@ public class PrometheusProvider implements Provider {
         }
 
         /**
+         * Returns the number of recorded events.
+         *
+         * @return the number of recorded events
+         */
+        @Override
+        public long count() {
+            return rates.count();
+        }
+
+        /**
+         * Returns the fifteen-minute exponentially weighted moving average rate.
+         *
+         * @return the fifteen-minute rate
+         */
+        @Override
+        public double fifteenMinuteRate() {
+            return rates.fifteenMinuteRate();
+        }
+
+        /**
+         * Returns the five-minute exponentially weighted moving average rate.
+         *
+         * @return the five-minute rate
+         */
+        @Override
+        public double fiveMinuteRate() {
+            return rates.fiveMinuteRate();
+        }
+
+        /**
          * Increments this {@code MeterAdapter} by one.
          */
         @Override
@@ -1104,13 +1134,13 @@ public class PrometheusProvider implements Provider {
         }
 
         /**
-         * Returns the number of recorded events.
+         * Returns the mean rate since this meter was created.
          *
-         * @return the number of recorded events
+         * @return the mean rate
          */
         @Override
-        public long count() {
-            return rates.count();
+        public double meanRate() {
+            return rates.meanRate();
         }
 
         /**
@@ -1121,36 +1151,6 @@ public class PrometheusProvider implements Provider {
         @Override
         public double oneMinuteRate() {
             return rates.oneMinuteRate();
-        }
-
-        /**
-         * Returns the five-minute exponentially weighted moving average rate.
-         *
-         * @return the five-minute rate
-         */
-        @Override
-        public double fiveMinuteRate() {
-            return rates.fiveMinuteRate();
-        }
-
-        /**
-         * Returns the fifteen-minute exponentially weighted moving average rate.
-         *
-         * @return the fifteen-minute rate
-         */
-        @Override
-        public double fifteenMinuteRate() {
-            return rates.fifteenMinuteRate();
-        }
-
-        /**
-         * Returns the mean rate since this meter was created.
-         *
-         * @return the mean rate
-         */
-        @Override
-        public double meanRate() {
-            return rates.meanRate();
         }
 
         /**
@@ -1187,16 +1187,6 @@ public class PrometheusProvider implements Provider {
         }
 
         /**
-         * Adds one live series to the family.
-         *
-         * @param attributes series attributes
-         * @param gauge      live value supplier
-         */
-        private void add(Attributes attributes, Gauge gauge) {
-            series.putIfAbsent(attributes, gauge);
-        }
-
-        /**
          * Collects the current values of this {@code GaugeFamily}.
          *
          * @return the collected snapshot
@@ -1217,6 +1207,16 @@ public class PrometheusProvider implements Provider {
                         }
                     });
             return builder.build();
+        }
+
+        /**
+         * Adds one live series to the family.
+         *
+         * @param attributes series attributes
+         * @param gauge      live value supplier
+         */
+        private void add(Attributes attributes, Gauge gauge) {
+            series.putIfAbsent(attributes, gauge);
         }
 
     }
@@ -1266,11 +1266,17 @@ public class PrometheusProvider implements Provider {
         }
 
         /**
-         * Runs the callback once to freeze the allowed resource inventory.
+         * Closes this {@code ObservableCollector} and releases any resources it holds.
          */
-        private void initialize() {
-            Measurement measurement = observe(null);
-            seeded = Set.copyOf(measurement.values.keySet());
+        @Override
+        public void close() {
+            if (registrationClosed.compareAndSet(false, true)) {
+                observableRegistrations.remove(this);
+                if (ownedCollectors.remove(this)) {
+                    registry.unregister(this);
+                }
+                lease.close();
+            }
         }
 
         /**
@@ -1306,6 +1312,14 @@ public class PrometheusProvider implements Provider {
         }
 
         /**
+         * Runs the callback once to freeze the allowed resource inventory.
+         */
+        private void initialize() {
+            Measurement measurement = observe(null);
+            seeded = Set.copyOf(measurement.values.keySet());
+        }
+
+        /**
          * Invokes the callback into a fresh measurement buffer.
          *
          * @param allowed allowed resource identities, or {@code null} while seeding
@@ -1315,20 +1329,6 @@ public class PrometheusProvider implements Provider {
             Measurement measurement = new Measurement(descriptor, allowed);
             callback.observe(measurement);
             return measurement;
-        }
-
-        /**
-         * Closes this {@code ObservableCollector} and releases any resources it holds.
-         */
-        @Override
-        public void close() {
-            if (registrationClosed.compareAndSet(false, true)) {
-                observableRegistrations.remove(this);
-                if (ownedCollectors.remove(this)) {
-                    registry.unregister(this);
-                }
-                lease.close();
-            }
         }
 
     }
@@ -1365,21 +1365,6 @@ public class PrometheusProvider implements Provider {
         }
 
         /**
-         * Records the given long value.
-         *
-         * @param value      the value
-         * @param attributes the attributes
-         */
-        @Override
-        public void recordLong(long value, Attributes attributes) {
-            if (descriptor.numberKind() != NumberKind.LONG) {
-                diagnostics.collectionError("prometheus", "number_kind");
-                return;
-            }
-            record(attributes, value);
-        }
-
-        /**
          * Records the given double value.
          *
          * @param value      the value
@@ -1389,6 +1374,21 @@ public class PrometheusProvider implements Provider {
         public void recordDouble(double value, Attributes attributes) {
             if (descriptor.numberKind() != NumberKind.DOUBLE || !Double.isFinite(value)) {
                 diagnostics.collectionError("prometheus", "invalid_double");
+                return;
+            }
+            record(attributes, value);
+        }
+
+        /**
+         * Records the given long value.
+         *
+         * @param value      the value
+         * @param attributes the attributes
+         */
+        @Override
+        public void recordLong(long value, Attributes attributes) {
+            if (descriptor.numberKind() != NumberKind.LONG) {
+                diagnostics.collectionError("prometheus", "number_kind");
                 return;
             }
             record(attributes, value);

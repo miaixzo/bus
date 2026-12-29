@@ -51,6 +51,13 @@ public class BeanDescFactory {
     }
 
     /**
+     * Clears the global {@code BeanDesc} cache.
+     */
+    public static void clearCache() {
+        Cache.clear();
+    }
+
+    /**
      * Gets a cached {@link BeanDesc} for the given class. If the descriptor is not in the cache, a new one is created
      * and added.
      *
@@ -77,13 +84,6 @@ public class BeanDescFactory {
         } else {
             return new StrictBeanDesc(clazz);
         }
-    }
-
-    /**
-     * Clears the global {@code BeanDesc} cache.
-     */
-    public static void clearCache() {
-        Cache.clear();
     }
 
 }

@@ -87,6 +87,43 @@ public class TextSimilarity {
     }
 
     /**
+     * Returns one longest common subsequence using a full dynamic-programming matrix and backtracking. Matches need not
+     * be contiguous. Inputs are unfiltered and compared case-sensitively as UTF-16 code units, so parts of surrogate
+     * pairs may match independently. An empty input or no common code units produces an empty result. When several
+     * longest subsequences exist, this method returns one of them. For non-empty inputs of lengths m and n, matrix
+     * construction takes O(m*n) time and space.
+     *
+     * @param firstText  The first non-null string.
+     * @param secondText The second non-null string.
+     * @return One longest common subsequence as a string.
+     * @throws NullPointerException if either input is null
+     */
+    public static String match(final String firstText, final String secondText) {
+        // Rows and columns index prefixes of firstText and secondText; the empty-prefix row and column are zero.
+        final int[][] lengthMatrix = matrix(firstText, secondText);
+
+        int rowIndex = firstText.length();
+        int columnIndex = secondText.length();
+        // Backtrack from the full prefixes. Skip equal-valued neighbors; otherwise record the matching code unit
+        // and move diagonally. Fill the matched-character buffer from right to left.
+        final char[] matchedChars = new char[lengthMatrix[rowIndex][columnIndex]];
+        int writeIndex = matchedChars.length - 1;
+        while (lengthMatrix[rowIndex][columnIndex] != 0) {
+            if (lengthMatrix[rowIndex][columnIndex] == lengthMatrix[rowIndex][columnIndex - 1]) {
+                columnIndex--;
+            } else if (lengthMatrix[rowIndex][columnIndex] == lengthMatrix[rowIndex - 1][columnIndex]) {
+                rowIndex--;
+            } else {
+                matchedChars[writeIndex] = firstText.charAt(rowIndex - 1);
+                writeIndex--;
+                columnIndex--;
+                rowIndex--;
+            }
+        }
+        return new String(matchedChars);
+    }
+
+    /**
      * Calculates the raw longest common subsequence (LCS) score using one rolling row. Each matched UTF-16 code unit
      * contributes one point; matches need not be contiguous. The score equals the LCS length and is not normalized.
      * Inputs are unfiltered and compared case-sensitively, including individual surrogate code units. Unlike this
@@ -126,43 +163,6 @@ public class TextSimilarity {
             }
         }
         return shared + lengths[width];
-    }
-
-    /**
-     * Returns one longest common subsequence using a full dynamic-programming matrix and backtracking. Matches need not
-     * be contiguous. Inputs are unfiltered and compared case-sensitively as UTF-16 code units, so parts of surrogate
-     * pairs may match independently. An empty input or no common code units produces an empty result. When several
-     * longest subsequences exist, this method returns one of them. For non-empty inputs of lengths m and n, matrix
-     * construction takes O(m*n) time and space.
-     *
-     * @param firstText  The first non-null string.
-     * @param secondText The second non-null string.
-     * @return One longest common subsequence as a string.
-     * @throws NullPointerException if either input is null
-     */
-    public static String match(final String firstText, final String secondText) {
-        // Rows and columns index prefixes of firstText and secondText; the empty-prefix row and column are zero.
-        final int[][] lengthMatrix = matrix(firstText, secondText);
-
-        int rowIndex = firstText.length();
-        int columnIndex = secondText.length();
-        // Backtrack from the full prefixes. Skip equal-valued neighbors; otherwise record the matching code unit
-        // and move diagonally. Fill the matched-character buffer from right to left.
-        final char[] matchedChars = new char[lengthMatrix[rowIndex][columnIndex]];
-        int writeIndex = matchedChars.length - 1;
-        while (lengthMatrix[rowIndex][columnIndex] != 0) {
-            if (lengthMatrix[rowIndex][columnIndex] == lengthMatrix[rowIndex][columnIndex - 1]) {
-                columnIndex--;
-            } else if (lengthMatrix[rowIndex][columnIndex] == lengthMatrix[rowIndex - 1][columnIndex]) {
-                rowIndex--;
-            } else {
-                matchedChars[writeIndex] = firstText.charAt(rowIndex - 1);
-                writeIndex--;
-                columnIndex--;
-                rowIndex--;
-            }
-        }
-        return new String(matchedChars);
     }
 
     /**

@@ -83,27 +83,6 @@ public class SubjectIssuer {
     }
 
     /**
-     * Creates a safe operational subject-issuance failure.
-     *
-     * @param description safe failure description
-     * @return immutable failure value
-     */
-    private static Outcome.Failure failure(final String description) {
-        return new Outcome.Failure(ErrorCode._500, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Wraps an outcome in an already completed stage.
-     *
-     * @param <T>     outcome value type
-     * @param outcome outcome to expose
-     * @return completed outcome stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Issues a stable wire subject according to the Consumer-selected subject type.
      *
      * @param subject  internal stable subject key
@@ -180,6 +159,27 @@ public class SubjectIssuer {
     @Override
     public String toString() {
         return "SubjectIssuer[sourceId=" + sourceId + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Wraps an outcome in an already completed stage.
+     *
+     * @param <T>     outcome value type
+     * @param outcome outcome to expose
+     * @return completed outcome stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Creates a safe operational subject-issuance failure.
+     *
+     * @param description safe failure description
+     * @return immutable failure value
+     */
+    private static Outcome.Failure failure(final String description) {
+        return new Outcome.Failure(ErrorCode._500, description, new JsonValue.ObjectValue(Map.of()));
     }
 
 }

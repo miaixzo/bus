@@ -41,13 +41,6 @@ import org.miaixz.bus.opencv.utils.Converters;
 public class Imgcodecs {
 
     /**
-     * Creates a wrapper with no per-instance state.
-     */
-    public Imgcodecs() {
-        // No initialization required.
-    }
-
-    /**
      * Identifier of the parsed EXIF matrix, whose rows contain the legacy UTF-8 tag strings.
      */
     public static final int IMAGE_METADATA_PARSE_EXIF = 1000;
@@ -1154,690 +1147,10 @@ public class Imgcodecs {
     public static final int ILV_SAMPLE = 2;
 
     /**
-     * Loads an image from a file. This is an overloaded member function, provided for convenience. It differs from the
-     * above function only in what argument(s) it accepts and the return value.
-     *
-     * @param filename Name of file to be loaded
-     * @param flags    Flag that can take values of ImreadModes, default with IMREAD_COLOR_BGR. Note: The image passing
-     *                 through the img parameter can be pre-allocated. The memory is reused if the shape and the type
-     *                 match with the load image
-     * @return the loaded image, or an empty matrix when reading or decoding fails
+     * Creates a wrapper with no per-instance state.
      */
-    public static Mat imread(String filename, int flags) {
-        return new Mat(imread_0(filename, flags));
-    }
-
-    /**
-     * Loads an image from a file. This is an overloaded member function, provided for convenience. It differs from the
-     * above function only in what argument(s) it accepts and the return value.
-     *
-     * @param filename Name of file to be loaded
-     * @return the loaded image, or an empty matrix when reading or decoding fails
-     */
-    public static Mat imread(String filename) {
-        return new Mat(imread_1(filename));
-    }
-
-    /**
-     * Loads an image from a file. This is an overloaded member function, provided for convenience. It differs from the
-     * above function only in what argument(s) it accepts and the return value.
-     *
-     * @param filename Name of file to be loaded
-     * @param dst      object in which the image will be loaded
-     * @param flags    Flag that can take values of ImreadModes, default with IMREAD_COLOR_BGR. Note: The image passing
-     *                 through the img parameter can be pre-allocated. The memory is reused if the shape and the type
-     *                 match with the load image
-     * @throws NullPointerException if dst is null
-     */
-    public static void imread(String filename, Mat dst, int flags) {
-        imread_2(filename, dst.nativeObj, flags);
-    }
-
-    /**
-     * Loads an image from a file. This is an overloaded member function, provided for convenience. It differs from the
-     * above function only in what argument(s) it accepts and the return value.
-     *
-     * @param filename Name of file to be loaded
-     * @param dst      object in which the image will be loaded
-     * @throws NullPointerException if dst is null
-     */
-    public static void imread(String filename, Mat dst) {
-        imread_3(filename, dst.nativeObj);
-    }
-
-    /**
-     * Loads an image and its available metadata blocks. Metadata identifiers correspond to the returned block list.
-     * When EXIF is present, the compatibility reader also appends the parsed UTF-8 tag matrix identified by
-     * IMAGE_METADATA_PARSE_EXIF. The overload without flags uses IMREAD_UNCHANGED.
-     *
-     * @param filename      Name of the file to be loaded
-     * @param metadataTypes Output vector with types of metadata chunks returned in metadata, see ImageMetadataType
-     * @param metadata      Output nested collection or vector of matrices to store the retrieved metadata
-     * @param flags         Flag that can take values of ImreadModes
-     * @return The loaded image as a Mat object. If the image cannot be read, the function returns an empty matrix
-     */
-    public static Mat imreadWithMetadata(String filename, MatOfInt metadataTypes, List<Mat> metadata, int flags) {
-        Mat metadataTypes_mat = metadataTypes;
-        Mat metadata_mat = new Mat();
-        Mat retVal = new Mat(
-                imreadWithMetadata_0(filename, metadataTypes_mat.nativeObj, metadata_mat.nativeObj, flags));
-        Converters.Mat_to_vector_Mat(metadata_mat, metadata);
-        metadata_mat.release();
-        return retVal;
-    }
-
-    /**
-     * Loads an image and its available metadata blocks. Metadata identifiers correspond to the returned block list.
-     * When EXIF is present, the compatibility reader also appends the parsed UTF-8 tag matrix identified by
-     * IMAGE_METADATA_PARSE_EXIF. The overload without flags uses IMREAD_UNCHANGED.
-     *
-     * @param filename      Name of the file to be loaded
-     * @param metadataTypes Output vector with types of metadata chunks returned in metadata, see ImageMetadataType
-     * @param metadata      Output nested collection or vector of matrices to store the retrieved metadata
-     * @return The loaded image as a Mat object. If the image cannot be read, the function returns an empty matrix
-     */
-    public static Mat imreadWithMetadata(String filename, MatOfInt metadataTypes, List<Mat> metadata) {
-        Mat metadataTypes_mat = metadataTypes;
-        Mat metadata_mat = new Mat();
-        Mat retVal = new Mat(imreadWithMetadata_1(filename, metadataTypes_mat.nativeObj, metadata_mat.nativeObj));
-        Converters.Mat_to_vector_Mat(metadata_mat, metadata);
-        metadata_mat.release();
-        return retVal;
-    }
-
-    /**
-     * Loads images of a multi-page image from a file. The function imreadmulti loads a specified range from a
-     * multi-page image from the specified file into a vector of Mat objects.
-     *
-     * @param filename Name of file to be loaded
-     * @param mats     A vector of Mat objects holding each page
-     * @param flags    Flag that can take values of ImreadModes, default with IMREAD_ANYCOLOR
-     * @return true if the requested pages are loaded successfully
-     */
-    public static boolean imreadmulti(String filename, List<Mat> mats, int flags) {
-        Mat mats_mat = new Mat();
-        boolean retVal = imreadmulti_0(filename, mats_mat.nativeObj, flags);
-        Converters.Mat_to_vector_Mat(mats_mat, mats);
-        mats_mat.release();
-        return retVal;
-    }
-
-    /**
-     * Loads images of a multi-page image from a file. The function imreadmulti loads a specified range from a
-     * multi-page image from the specified file into a vector of Mat objects.
-     *
-     * @param filename Name of file to be loaded
-     * @param mats     A vector of Mat objects holding each page
-     * @return true if the requested pages are loaded successfully
-     */
-    public static boolean imreadmulti(String filename, List<Mat> mats) {
-        Mat mats_mat = new Mat();
-        boolean retVal = imreadmulti_1(filename, mats_mat.nativeObj);
-        Converters.Mat_to_vector_Mat(mats_mat, mats);
-        mats_mat.release();
-        return retVal;
-    }
-
-    /**
-     * Loads images of a multi-page image from a file. The function imreadmulti loads a specified range from a
-     * multi-page image from the specified file into a vector of Mat objects.
-     *
-     * @param filename Name of file to be loaded
-     * @param mats     A vector of Mat objects holding each page
-     * @param start    Start index of the image to load
-     * @param count    Count number of images to load
-     * @param flags    Flag that can take values of ImreadModes, default with IMREAD_ANYCOLOR
-     * @return true if the requested pages are loaded successfully
-     */
-    public static boolean imreadmulti(String filename, List<Mat> mats, int start, int count, int flags) {
-        Mat mats_mat = new Mat();
-        boolean retVal = imreadmulti_2(filename, mats_mat.nativeObj, start, count, flags);
-        Converters.Mat_to_vector_Mat(mats_mat, mats);
-        mats_mat.release();
-        return retVal;
-    }
-
-    /**
-     * Loads images of a multi-page image from a file. The function imreadmulti loads a specified range from a
-     * multi-page image from the specified file into a vector of Mat objects.
-     *
-     * @param filename Name of file to be loaded
-     * @param mats     A vector of Mat objects holding each page
-     * @param start    Start index of the image to load
-     * @param count    Count number of images to load
-     * @return true if the requested pages are loaded successfully
-     */
-    public static boolean imreadmulti(String filename, List<Mat> mats, int start, int count) {
-        Mat mats_mat = new Mat();
-        boolean retVal = imreadmulti_3(filename, mats_mat.nativeObj, start, count);
-        Converters.Mat_to_vector_Mat(mats_mat, mats);
-        mats_mat.release();
-        return retVal;
-    }
-
-    /**
-     * Loads frames from an animated image file into an Animation structure. The function imreadanimation loads frames
-     * from an animated image file (e.g., GIF, AVIF, APNG, WEBP) into the provided Animation struct.
-     *
-     * @param filename  A string containing the path to the file
-     * @param animation A reference to an Animation structure where the loaded frames will be stored. It should be
-     *                  initialized before the function is called
-     * @param start     The index of the first frame to load. This is optional and defaults to 0
-     * @param count     The number of frames to load. This is optional and defaults to 32767
-     * @return Returns true if the file was successfully loaded and frames were extracted; returns false otherwise
-     * @throws NullPointerException if animation is null
-     */
-    public static boolean imreadanimation(String filename, Animation animation, int start, int count) {
-        return imreadanimation_0(filename, animation.getNativeObjAddr(), start, count);
-    }
-
-    /**
-     * Loads frames from an animated image file into an Animation structure. The function imreadanimation loads frames
-     * from an animated image file (e.g., GIF, AVIF, APNG, WEBP) into the provided Animation struct.
-     *
-     * @param filename  A string containing the path to the file
-     * @param animation A reference to an Animation structure where the loaded frames will be stored. It should be
-     *                  initialized before the function is called
-     * @param start     The index of the first frame to load. This is optional and defaults to 0
-     * @return Returns true if the file was successfully loaded and frames were extracted; returns false otherwise
-     * @throws NullPointerException if animation is null
-     */
-    public static boolean imreadanimation(String filename, Animation animation, int start) {
-        return imreadanimation_1(filename, animation.getNativeObjAddr(), start);
-    }
-
-    /**
-     * Loads frames from an animated image file into an Animation structure. The function imreadanimation loads frames
-     * from an animated image file (e.g., GIF, AVIF, APNG, WEBP) into the provided Animation struct.
-     *
-     * @param filename  A string containing the path to the file
-     * @param animation A reference to an Animation structure where the loaded frames will be stored. It should be
-     *                  initialized before the function is called
-     * @return Returns true if the file was successfully loaded and frames were extracted; returns false otherwise
-     * @throws NullPointerException if animation is null
-     */
-    public static boolean imreadanimation(String filename, Animation animation) {
-        return imreadanimation_2(filename, animation.getNativeObjAddr());
-    }
-
-    /**
-     * Loads frames from an animated image buffer into an Animation structure. The function imdecodeanimation loads
-     * frames from an animated image buffer (e.g., GIF, AVIF, APNG, WEBP) into the provided Animation struct.
-     *
-     * @param buf       A reference to an matrix containing the image buffer
-     * @param animation A reference to an Animation structure where the loaded frames will be stored. It should be
-     *                  initialized before the function is called
-     * @param start     The index of the first frame to load. This is optional and defaults to 0
-     * @param count     The number of frames to load. This is optional and defaults to 32767
-     * @return Returns true if the buffer was successfully loaded and frames were extracted; returns false otherwise
-     * @throws NullPointerException if buf, animation is null
-     */
-    public static boolean imdecodeanimation(Mat buf, Animation animation, int start, int count) {
-        return imdecodeanimation_0(buf.nativeObj, animation.getNativeObjAddr(), start, count);
-    }
-
-    /**
-     * Loads frames from an animated image buffer into an Animation structure. The function imdecodeanimation loads
-     * frames from an animated image buffer (e.g., GIF, AVIF, APNG, WEBP) into the provided Animation struct.
-     *
-     * @param buf       A reference to an matrix containing the image buffer
-     * @param animation A reference to an Animation structure where the loaded frames will be stored. It should be
-     *                  initialized before the function is called
-     * @param start     The index of the first frame to load. This is optional and defaults to 0
-     * @return Returns true if the buffer was successfully loaded and frames were extracted; returns false otherwise
-     * @throws NullPointerException if buf, animation is null
-     */
-    public static boolean imdecodeanimation(Mat buf, Animation animation, int start) {
-        return imdecodeanimation_1(buf.nativeObj, animation.getNativeObjAddr(), start);
-    }
-
-    /**
-     * Loads frames from an animated image buffer into an Animation structure. The function imdecodeanimation loads
-     * frames from an animated image buffer (e.g., GIF, AVIF, APNG, WEBP) into the provided Animation struct.
-     *
-     * @param buf       A reference to an matrix containing the image buffer
-     * @param animation A reference to an Animation structure where the loaded frames will be stored. It should be
-     *                  initialized before the function is called
-     * @return Returns true if the buffer was successfully loaded and frames were extracted; returns false otherwise
-     * @throws NullPointerException if buf, animation is null
-     */
-    public static boolean imdecodeanimation(Mat buf, Animation animation) {
-        return imdecodeanimation_2(buf.nativeObj, animation.getNativeObjAddr());
-    }
-
-    /**
-     * Saves an Animation to a specified file. The function imwriteanimation saves the provided Animation data to the
-     * specified file in an animated format. Supported formats depend on the implementation and may include formats like
-     * GIF, AVIF, APNG, or WEBP.
-     *
-     * @param filename  The name of the file where the animation will be saved. The file extension determines the format
-     * @param animation A constant reference to an Animation struct containing the frames and metadata to be saved
-     * @param params    Optional format-specific parameters encoded as pairs (paramId_1, paramValue_1, paramId_2,
-     *                  paramValue_2, ...). These parameters are used to specify additional options for the encoding
-     *                  process. Refer to for details on possible parameters
-     * @return Returns true if the animation was successfully saved; returns false otherwise
-     * @throws NullPointerException if animation is null
-     */
-    public static boolean imwriteanimation(String filename, Animation animation, MatOfInt params) {
-        Mat params_mat = params;
-        return imwriteanimation_0(filename, animation.getNativeObjAddr(), params_mat.nativeObj);
-    }
-
-    /**
-     * Saves an Animation to a specified file. The function imwriteanimation saves the provided Animation data to the
-     * specified file in an animated format. Supported formats depend on the implementation and may include formats like
-     * GIF, AVIF, APNG, or WEBP.
-     *
-     * @param filename  The name of the file where the animation will be saved. The file extension determines the format
-     * @param animation A constant reference to an Animation struct containing the frames and metadata to be saved
-     * @return Returns true if the animation was successfully saved; returns false otherwise
-     * @throws NullPointerException if animation is null
-     */
-    public static boolean imwriteanimation(String filename, Animation animation) {
-        return imwriteanimation_1(filename, animation.getNativeObjAddr());
-    }
-
-    /**
-     * Encodes an Animation to a memory buffer. The function imencodeanimation encodes the provided Animation data into
-     * a memory buffer in an animated format. Supported formats depend on the implementation and may include formats
-     * like GIF, AVIF, APNG, or WEBP.
-     *
-     * @param ext       The file extension that determines the format of the encoded data
-     * @param animation A constant reference to an Animation struct containing the frames and metadata to be encoded
-     * @param buf       A reference to a vector of unsigned chars where the encoded data will be stored
-     * @param params    Optional format-specific parameters encoded as pairs (paramId_1, paramValue_1, paramId_2,
-     *                  paramValue_2, ...). These parameters are used to specify additional options for the encoding
-     *                  process. Refer to for details on possible parameters
-     * @return Returns true if the animation was successfully encoded; returns false otherwise
-     * @throws NullPointerException if animation is null
-     */
-    public static boolean imencodeanimation(String ext, Animation animation, MatOfByte buf, MatOfInt params) {
-        Mat buf_mat = buf;
-        Mat params_mat = params;
-        return imencodeanimation_0(ext, animation.getNativeObjAddr(), buf_mat.nativeObj, params_mat.nativeObj);
-    }
-
-    /**
-     * Encodes an Animation to a memory buffer. The function imencodeanimation encodes the provided Animation data into
-     * a memory buffer in an animated format. Supported formats depend on the implementation and may include formats
-     * like GIF, AVIF, APNG, or WEBP.
-     *
-     * @param ext       The file extension that determines the format of the encoded data
-     * @param animation A constant reference to an Animation struct containing the frames and metadata to be encoded
-     * @param buf       A reference to a vector of unsigned chars where the encoded data will be stored
-     * @return Returns true if the animation was successfully encoded; returns false otherwise
-     * @throws NullPointerException if animation is null
-     */
-    public static boolean imencodeanimation(String ext, Animation animation, MatOfByte buf) {
-        Mat buf_mat = buf;
-        return imencodeanimation_1(ext, animation.getNativeObjAddr(), buf_mat.nativeObj);
-    }
-
-    /**
-     * Returns the number of images inside the given file The function imcount returns the number of pages in a
-     * multi-page image (e.g. TIFF), the number of frames in an animation (e.g. AVIF), and 1 otherwise. If the image
-     * cannot be decoded, 0 is returned.
-     *
-     * @param filename Name of file to be loaded
-     * @param flags    Flag that can take values of ImreadModes, default with IMREAD_COLOR_BGR. Note: The default flags
-     *                 value was changed from IMREAD_ANYCOLOR to IMREAD_COLOR_BGR for unification
-     * @return the number of readable pages or frames; zero indicates a decoding failure
-     */
-    public static long imcount(String filename, int flags) {
-        return imcount_0(filename, flags);
-    }
-
-    /**
-     * Returns the number of images inside the given file The function imcount returns the number of pages in a
-     * multi-page image (e.g. TIFF), the number of frames in an animation (e.g. AVIF), and 1 otherwise. If the image
-     * cannot be decoded, 0 is returned.
-     *
-     * @param filename Name of file to be loaded
-     * @return the number of readable pages or frames; zero indicates a decoding failure
-     */
-    public static long imcount(String filename) {
-        return imcount_1(filename);
-    }
-
-    /**
-     * Encodes an image and writes it to the specified file. The filename extension selects the encoder. Supported
-     * element depths and channel counts depend on that encoder. Color images use BGR or BGRA channel order. Encoding
-     * options are supplied as integer key/value pairs.
-     *
-     * @param filename Name of the file
-     * @param img      (Mat or vector of Mat) Image or Images to be saved
-     * @param params   Format-specific parameters encoded as pairs (paramId_1, paramValue_1, paramId_2, paramValue_2,
-     *                 ... .) see ImwriteFlags
-     * @return true if the image is successfully written to the specified file; false otherwise
-     * @throws NullPointerException if img is null
-     */
-    public static boolean imwrite(String filename, Mat img, MatOfInt params) {
-        Mat params_mat = params;
-        return imwrite_0(filename, img.nativeObj, params_mat.nativeObj);
-    }
-
-    /**
-     * Encodes an image and writes it to the specified file. The filename extension selects the encoder. Supported
-     * element depths and channel counts depend on that encoder. Color images use BGR or BGRA channel order. Encoding
-     * options are supplied as integer key/value pairs.
-     *
-     * @param filename Name of the file
-     * @param img      (Mat or vector of Mat) Image or Images to be saved
-     * @return true if the image is successfully written to the specified file; false otherwise
-     * @throws NullPointerException if img is null
-     */
-    public static boolean imwrite(String filename, Mat img) {
-        return imwrite_1(filename, img.nativeObj);
-    }
-
-    /**
-     * Saves an image to a specified file with metadata The function imwriteWithMetadata saves the image to the
-     * specified file. It does the same thing as imwrite, but additionally writes metadata if the corresponding format
-     * supports it.
-     *
-     * @param filename      Name of the file. As with imwrite, image format is determined by the file extension
-     * @param img           (Mat or vector of Mat) Image or Images to be saved
-     * @param metadataTypes Vector with types of metadata chucks stored in metadata to write, see ImageMetadataType
-     * @param metadata      Vector of vectors or vector of matrices with chunks of metadata to store into the file
-     * @param params        Format-specific parameters encoded as pairs (paramId_1, paramValue_1, paramId_2,
-     *                      paramValue_2, ... .) see ImwriteFlags
-     * @return true if the image and supported metadata are written successfully
-     * @throws NullPointerException if img is null
-     */
-    public static boolean imwriteWithMetadata(
-            String filename,
-            Mat img,
-            MatOfInt metadataTypes,
-            List<Mat> metadata,
-            MatOfInt params) {
-        Mat metadataTypes_mat = metadataTypes;
-        Mat metadata_mat = Converters.vector_Mat_to_Mat(metadata);
-        Mat params_mat = params;
-        return imwriteWithMetadata_0(
-                filename,
-                img.nativeObj,
-                metadataTypes_mat.nativeObj,
-                metadata_mat.nativeObj,
-                params_mat.nativeObj);
-    }
-
-    /**
-     * Saves an image to a specified file with metadata The function imwriteWithMetadata saves the image to the
-     * specified file. It does the same thing as imwrite, but additionally writes metadata if the corresponding format
-     * supports it.
-     *
-     * @param filename      Name of the file. As with imwrite, image format is determined by the file extension
-     * @param img           (Mat or vector of Mat) Image or Images to be saved
-     * @param metadataTypes Vector with types of metadata chucks stored in metadata to write, see ImageMetadataType
-     * @param metadata      Vector of vectors or vector of matrices with chunks of metadata to store into the file
-     * @return true if the image and supported metadata are written successfully
-     * @throws NullPointerException if img is null
-     */
-    public static boolean imwriteWithMetadata(String filename, Mat img, MatOfInt metadataTypes, List<Mat> metadata) {
-        Mat metadataTypes_mat = metadataTypes;
-        Mat metadata_mat = Converters.vector_Mat_to_Mat(metadata);
-        return imwriteWithMetadata_1(filename, img.nativeObj, metadataTypes_mat.nativeObj, metadata_mat.nativeObj);
-    }
-
-    /**
-     * Writes a collection of images to a format that supports multiple pages.
-     *
-     * @param filename path of the input or output file
-     * @param img      image to process or annotate
-     * @param params   codec-specific encoding options as integer key/value pairs
-     * @return true if the image collection is written successfully
-     */
-    public static boolean imwritemulti(String filename, List<Mat> img, MatOfInt params) {
-        Mat img_mat = Converters.vector_Mat_to_Mat(img);
-        Mat params_mat = params;
-        return imwritemulti_0(filename, img_mat.nativeObj, params_mat.nativeObj);
-    }
-
-    /**
-     * Writes a collection of images to a format that supports multiple pages.
-     *
-     * @param filename path of the input or output file
-     * @param img      image to process or annotate
-     * @return true if the image collection is written successfully
-     */
-    public static boolean imwritemulti(String filename, List<Mat> img) {
-        Mat img_mat = Converters.vector_Mat_to_Mat(img);
-        return imwritemulti_1(filename, img_mat.nativeObj);
-    }
-
-    /**
-     * Reads an image from a buffer in memory. The function imdecode reads an image from the specified buffer in the
-     * memory. If the buffer is too short or contains invalid data, the function returns an empty matrix (
-     * Mat.data==NULL ). See imread for the list of supported formats and flags description. Note: In the case of color
-     * images, the decoded images will have the channels stored in B G R order.
-     *
-     * @param buf   Input array or vector of bytes
-     * @param flags Flag that can take values of ImreadModes
-     * @return the decoded image, or an empty matrix when decoding fails
-     * @throws NullPointerException if buf is null
-     */
-    public static Mat imdecode(Mat buf, int flags) {
-        return new Mat(imdecode_0(buf.nativeObj, flags));
-    }
-
-    /**
-     * Reads an image from a memory buffer and extracts associated metadata. This function decodes an image from the
-     * specified memory buffer. If the buffer is too short or contains invalid data, the function returns an empty
-     * matrix ( Mat.data==NULL ). See imread for the list of supported formats and flags description. Note: In the case
-     * of color images, the decoded images will have the channels stored in B G R order.
-     *
-     * @param buf           Input array or vector of bytes containing the encoded image data
-     * @param metadataTypes Output vector with types of metadata chucks returned in metadata, see ImageMetadataType
-     * @param metadata      Output nested collection or vector of matrices to store the retrieved metadata
-     * @param flags         Flag that can take values of ImreadModes
-     * @return The decoded image as a Mat object. If decoding fails, the function returns an empty matrix
-     * @throws NullPointerException if buf is null
-     */
-    public static Mat imdecodeWithMetadata(Mat buf, MatOfInt metadataTypes, List<Mat> metadata, int flags) {
-        Mat metadataTypes_mat = metadataTypes;
-        Mat metadata_mat = new Mat();
-        Mat retVal = new Mat(
-                imdecodeWithMetadata_0(buf.nativeObj, metadataTypes_mat.nativeObj, metadata_mat.nativeObj, flags));
-        Converters.Mat_to_vector_Mat(metadata_mat, metadata);
-        metadata_mat.release();
-        return retVal;
-    }
-
-    /**
-     * Reads a multi-page image from a buffer in memory. The function imdecodemulti reads a multi-page image from the
-     * specified buffer in the memory. If the buffer is too short or contains invalid data, the function returns false.
-     * See imreadmulti for the list of supported formats and flags description. Note: In the case of color images, the
-     * decoded images will have the channels stored in B G R order.
-     *
-     * @param buf   Input array or vector of bytes
-     * @param flags Flag that can take values of ImreadModes
-     * @param mats  A vector of Mat objects holding each page, if more than one
-     * @param range A continuous selection of pages
-     * @return true if the requested pages are decoded successfully
-     * @throws NullPointerException if buf, range is null
-     */
-    public static boolean imdecodemulti(Mat buf, int flags, List<Mat> mats, Range range) {
-        Mat mats_mat = new Mat();
-        boolean retVal = imdecodemulti_0(buf.nativeObj, flags, mats_mat.nativeObj, range.start, range.end);
-        Converters.Mat_to_vector_Mat(mats_mat, mats);
-        mats_mat.release();
-        return retVal;
-    }
-
-    /**
-     * Reads a multi-page image from a buffer in memory. The function imdecodemulti reads a multi-page image from the
-     * specified buffer in the memory. If the buffer is too short or contains invalid data, the function returns false.
-     * See imreadmulti for the list of supported formats and flags description. Note: In the case of color images, the
-     * decoded images will have the channels stored in B G R order.
-     *
-     * @param buf   Input array or vector of bytes
-     * @param flags Flag that can take values of ImreadModes
-     * @param mats  A vector of Mat objects holding each page, if more than one
-     * @return true if the requested pages are decoded successfully
-     * @throws NullPointerException if buf is null
-     */
-    public static boolean imdecodemulti(Mat buf, int flags, List<Mat> mats) {
-        Mat mats_mat = new Mat();
-        boolean retVal = imdecodemulti_1(buf.nativeObj, flags, mats_mat.nativeObj);
-        Converters.Mat_to_vector_Mat(mats_mat, mats);
-        mats_mat.release();
-        return retVal;
-    }
-
-    /**
-     * Encodes an image into a memory buffer. The function imencode compresses the image and stores it in the memory
-     * buffer that is resized to fit the result. See imwrite for the list of supported formats and flags description.
-     *
-     * @param ext    File extension that defines the output format. Must include a leading period
-     * @param img    Image to be compressed
-     * @param buf    Output buffer resized to fit the compressed image
-     * @param params Format-specific parameters. See imwrite and ImwriteFlags
-     * @return true if the encoded bytes are written to buf
-     * @throws NullPointerException if img is null
-     */
-    public static boolean imencode(String ext, Mat img, MatOfByte buf, MatOfInt params) {
-        Mat buf_mat = buf;
-        Mat params_mat = params;
-        return imencode_0(ext, img.nativeObj, buf_mat.nativeObj, params_mat.nativeObj);
-    }
-
-    /**
-     * Encodes an image into a memory buffer. The function imencode compresses the image and stores it in the memory
-     * buffer that is resized to fit the result. See imwrite for the list of supported formats and flags description.
-     *
-     * @param ext File extension that defines the output format. Must include a leading period
-     * @param img Image to be compressed
-     * @param buf Output buffer resized to fit the compressed image
-     * @return true if the encoded bytes are written to buf
-     * @throws NullPointerException if img is null
-     */
-    public static boolean imencode(String ext, Mat img, MatOfByte buf) {
-        Mat buf_mat = buf;
-        return imencode_1(ext, img.nativeObj, buf_mat.nativeObj);
-    }
-
-    /**
-     * Encodes an image into a memory buffer. The function imencode compresses the image and stores it in the memory
-     * buffer that is resized to fit the result. See imwrite for the list of supported formats and flags description.
-     *
-     * @param ext           File extension that defines the output format. Must include a leading period
-     * @param img           Image to be compressed
-     * @param metadataTypes Vector with types of metadata chucks stored in metadata to write, see ImageMetadataType
-     * @param metadata      Vector of vectors or vector of matrices with chunks of metadata to store into the file
-     * @param buf           Output buffer resized to fit the compressed image
-     * @param params        Format-specific parameters. See imwrite and ImwriteFlags
-     * @return true if the encoded image and supported metadata are written to buf
-     * @throws NullPointerException if img is null
-     */
-    public static boolean imencodeWithMetadata(
-            String ext,
-            Mat img,
-            MatOfInt metadataTypes,
-            List<Mat> metadata,
-            MatOfByte buf,
-            MatOfInt params) {
-        Mat metadataTypes_mat = metadataTypes;
-        Mat metadata_mat = Converters.vector_Mat_to_Mat(metadata);
-        Mat buf_mat = buf;
-        Mat params_mat = params;
-        return imencodeWithMetadata_0(
-                ext,
-                img.nativeObj,
-                metadataTypes_mat.nativeObj,
-                metadata_mat.nativeObj,
-                buf_mat.nativeObj,
-                params_mat.nativeObj);
-    }
-
-    /**
-     * Encodes an image into a memory buffer. The function imencode compresses the image and stores it in the memory
-     * buffer that is resized to fit the result. See imwrite for the list of supported formats and flags description.
-     *
-     * @param ext           File extension that defines the output format. Must include a leading period
-     * @param img           Image to be compressed
-     * @param metadataTypes Vector with types of metadata chucks stored in metadata to write, see ImageMetadataType
-     * @param metadata      Vector of vectors or vector of matrices with chunks of metadata to store into the file
-     * @param buf           Output buffer resized to fit the compressed image
-     * @return true if the encoded image and supported metadata are written to buf
-     * @throws NullPointerException if img is null
-     */
-    public static boolean imencodeWithMetadata(
-            String ext,
-            Mat img,
-            MatOfInt metadataTypes,
-            List<Mat> metadata,
-            MatOfByte buf) {
-        Mat metadataTypes_mat = metadataTypes;
-        Mat metadata_mat = Converters.vector_Mat_to_Mat(metadata);
-        Mat buf_mat = buf;
-        return imencodeWithMetadata_1(
-                ext,
-                img.nativeObj,
-                metadataTypes_mat.nativeObj,
-                metadata_mat.nativeObj,
-                buf_mat.nativeObj);
-    }
-
-    /**
-     * Encodes array of images into a memory buffer. The function is analog to imencode for in-memory multi-page image
-     * compression. See imwrite for the list of supported formats and flags description.
-     *
-     * @param ext    File extension that defines the output format. Must include a leading period
-     * @param imgs   Vector of images to be written
-     * @param buf    Output buffer resized to fit the compressed data
-     * @param params Format-specific parameters. See imwrite and ImwriteFlags
-     * @return true if the supplied images are encoded into buf
-     */
-    public static boolean imencodemulti(String ext, List<Mat> imgs, MatOfByte buf, MatOfInt params) {
-        Mat imgs_mat = Converters.vector_Mat_to_Mat(imgs);
-        Mat buf_mat = buf;
-        Mat params_mat = params;
-        return imencodemulti_0(ext, imgs_mat.nativeObj, buf_mat.nativeObj, params_mat.nativeObj);
-    }
-
-    /**
-     * Encodes array of images into a memory buffer. The function is analog to imencode for in-memory multi-page image
-     * compression. See imwrite for the list of supported formats and flags description.
-     *
-     * @param ext  File extension that defines the output format. Must include a leading period
-     * @param imgs Vector of images to be written
-     * @param buf  Output buffer resized to fit the compressed data
-     * @return true if the supplied images are encoded into buf
-     */
-    public static boolean imencodemulti(String ext, List<Mat> imgs, MatOfByte buf) {
-        Mat imgs_mat = Converters.vector_Mat_to_Mat(imgs);
-        Mat buf_mat = buf;
-        return imencodemulti_1(ext, imgs_mat.nativeObj, buf_mat.nativeObj);
-    }
-
-    /**
-     * Checks if the specified image file can be decoded by OpenCV. The function haveImageReader checks if OpenCV is
-     * capable of reading the specified file. This can be useful for verifying support for a given image format before
-     * attempting to load an image.
-     *
-     * @param filename The name of the file to be checked
-     * @return true if an image reader for the specified file is available and the file can be opened, false otherwise.
-     *         Note: The function checks the availability of image codecs that are either built into OpenCV or
-     *         dynamically loaded. It does not load the image codec implementation and decode data, but uses signature
-     *         check. If the file cannot be opened or the format is unsupported, the function will return false
-     */
-    public static boolean haveImageReader(String filename) {
-        return haveImageReader_0(filename);
-    }
-
-    /**
-     * Checks if the specified image file or specified file extension can be encoded by OpenCV. The function
-     * haveImageWriter checks if OpenCV is capable of writing images with the specified file extension. This can be
-     * useful for verifying support for a given image format before attempting to save an image.
-     *
-     * @param filename The name of the file or the file extension (e.g., ".jpg", ".png"). It is recommended to provide
-     *                 the file extension rather than the full file name
-     * @return true if an image writer for the specified extension is available, false otherwise. Note: The function
-     *         checks the availability of image codecs that are either built into OpenCV or dynamically loaded. It does
-     *         not check for the actual existence of the file but rather the ability to write files of the given type
-     */
-    public static boolean haveImageWriter(String filename) {
-        return haveImageWriter_0(filename);
+    public Imgcodecs() {
+        // No initialization required.
     }
 
     /**
@@ -1943,6 +1256,21 @@ public class Imgcodecs {
     }
 
     /**
+     * Encodes an image as a compressed DICOM pixel frame using the codec and settings selected in the parameter vector.
+     * Image layout and color interpretation follow that codec's legacy conventions.
+     *
+     * @param image       input image
+     * @param dicomParams ordered DICOM settings indexed by the DICOM_PARAM constants
+     * @param colormodel  DICOM photometric interpretation label for the pixel data
+     * @return a matrix containing the encoded pixel-frame bytes
+     * @throws NullPointerException if image is null
+     */
+    public static Mat dicomJpgWrite(Mat image, MatOfInt dicomParams, String colormodel) {
+        Mat dicomParams_mat = dicomParams;
+        return new Mat(dicomJpgWrite_0(image.nativeObj, dicomParams_mat.nativeObj, colormodel));
+    }
+
+    /**
      * Reads raw or RLE-compressed DICOM pixel data assembled from file fragments. Unlike the memory overload, this
      * reader supports planar multicomponent input. It preserves the accepted 5.0 signed-sample conversion and RLE
      * byte-plane ordering.
@@ -1988,562 +1316,9 @@ public class Imgcodecs {
     }
 
     /**
-     * Encodes an image as a compressed DICOM pixel frame using the codec and settings selected in the parameter vector.
-     * Image layout and color interpretation follow that codec's legacy conventions.
-     *
-     * @param image       input image
-     * @param dicomParams ordered DICOM settings indexed by the DICOM_PARAM constants
-     * @param colormodel  DICOM photometric interpretation label for the pixel data
-     * @return a matrix containing the encoded pixel-frame bytes
-     * @throws NullPointerException if image is null
-     */
-    public static Mat dicomJpgWrite(Mat image, MatOfInt dicomParams, String colormodel) {
-        Mat dicomParams_mat = dicomParams;
-        return new Mat(dicomJpgWrite_0(image.nativeObj, dicomParams_mat.nativeObj, colormodel));
-    }
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imread(String,int)}.
-     *
-     * @param filename Name of file to be loaded
-     * @param flags    Flag that can take values of ImreadModes, default with IMREAD_COLOR_BGR. Note: The image passing
-     *                 through the img parameter can be pre-allocated. The memory is reused if the shape and the type
-     *                 match with the load image
-     * @return native binding handle for the loaded image, or an empty matrix when reading or decoding fails
-     */
-    private static native long imread_0(String filename, int flags);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imread(String)}.
-     *
-     * @param filename Name of file to be loaded
-     * @return native binding handle for the loaded image, or an empty matrix when reading or decoding fails
-     */
-    private static native long imread_1(String filename);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imread(String,Mat,int)}.
-     *
-     * @param filename      Name of file to be loaded
-     * @param dst_nativeObj native matrix or object handle for {@code dst}; object in which the image will be loaded
-     * @param flags         Flag that can take values of ImreadModes, default with IMREAD_COLOR_BGR. Note: The image
-     *                      passing through the img parameter can be pre-allocated. The memory is reused if the shape
-     *                      and the type match with the load image
-     */
-    private static native void imread_2(String filename, long dst_nativeObj, int flags);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imread(String,Mat)}.
-     *
-     * @param filename      Name of file to be loaded
-     * @param dst_nativeObj native matrix or object handle for {@code dst}; object in which the image will be loaded
-     */
-    private static native void imread_3(String filename, long dst_nativeObj);
-
-    /**
-     * Native implementation of
-     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imreadWithMetadata(String,MatOfInt,List<Mat>,int)}.
-     *
-     * @param filename                    Name of the file to be loaded
-     * @param metadataTypes_mat_nativeObj native matrix or object handle for {@code metadataTypes_mat}; Output vector
-     *                                    with types of metadata chunks returned in metadata, see ImageMetadataType
-     * @param metadata_mat_nativeObj      native matrix or object handle for {@code metadata_mat}; Output nested
-     *                                    collection or vector of matrices to store the retrieved metadata
-     * @param flags                       Flag that can take values of ImreadModes
-     * @return native binding handle for The loaded image as a Mat object. If the image cannot be read, the function
-     *         returns an empty matrix
-     */
-    private static native long imreadWithMetadata_0(
-            String filename,
-            long metadataTypes_mat_nativeObj,
-            long metadata_mat_nativeObj,
-            int flags);
-
-    /**
-     * Native implementation of
-     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imreadWithMetadata(String,MatOfInt,List<Mat>)}.
-     *
-     * @param filename                    Name of the file to be loaded
-     * @param metadataTypes_mat_nativeObj native matrix or object handle for {@code metadataTypes_mat}; Output vector
-     *                                    with types of metadata chunks returned in metadata, see ImageMetadataType
-     * @param metadata_mat_nativeObj      native matrix or object handle for {@code metadata_mat}; Output nested
-     *                                    collection or vector of matrices to store the retrieved metadata
-     * @return native binding handle for The loaded image as a Mat object. If the image cannot be read, the function
-     *         returns an empty matrix
-     */
-    private static native long imreadWithMetadata_1(
-            String filename,
-            long metadataTypes_mat_nativeObj,
-            long metadata_mat_nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imreadmulti(String,List<Mat>,int)}.
-     *
-     * @param filename           Name of file to be loaded
-     * @param mats_mat_nativeObj native matrix or object handle for {@code mats_mat}; A vector of Mat objects holding
-     *                           each page
-     * @param flags              Flag that can take values of ImreadModes, default with IMREAD_ANYCOLOR
-     * @return true if the requested pages are loaded successfully
-     */
-    private static native boolean imreadmulti_0(String filename, long mats_mat_nativeObj, int flags);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imreadmulti(String,List<Mat>)}.
-     *
-     * @param filename           Name of file to be loaded
-     * @param mats_mat_nativeObj native matrix or object handle for {@code mats_mat}; A vector of Mat objects holding
-     *                           each page
-     * @return true if the requested pages are loaded successfully
-     */
-    private static native boolean imreadmulti_1(String filename, long mats_mat_nativeObj);
-
-    /**
-     * Native implementation of
-     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imreadmulti(String,List<Mat>,int,int,int)}.
-     *
-     * @param filename           Name of file to be loaded
-     * @param mats_mat_nativeObj native matrix or object handle for {@code mats_mat}; A vector of Mat objects holding
-     *                           each page
-     * @param start              Start index of the image to load
-     * @param count              Count number of images to load
-     * @param flags              Flag that can take values of ImreadModes, default with IMREAD_ANYCOLOR
-     * @return true if the requested pages are loaded successfully
-     */
-    private static native boolean imreadmulti_2(
-            String filename,
-            long mats_mat_nativeObj,
-            int start,
-            int count,
-            int flags);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imreadmulti(String,List<Mat>,int,int)}.
-     *
-     * @param filename           Name of file to be loaded
-     * @param mats_mat_nativeObj native matrix or object handle for {@code mats_mat}; A vector of Mat objects holding
-     *                           each page
-     * @param start              Start index of the image to load
-     * @param count              Count number of images to load
-     * @return true if the requested pages are loaded successfully
-     */
-    private static native boolean imreadmulti_3(String filename, long mats_mat_nativeObj, int start, int count);
-
-    /**
-     * Native implementation of
-     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imreadanimation(String,Animation,int,int)}.
-     *
-     * @param filename            A string containing the path to the file
-     * @param animation_nativeObj {@code animation.getNativeObjAddr()} component of A reference to an Animation
-     *                            structure where the loaded frames will be stored. It should be initialized before the
-     *                            function is called
-     * @param start               The index of the first frame to load. This is optional and defaults to 0
-     * @param count               The number of frames to load. This is optional and defaults to 32767
-     * @return Returns true if the file was successfully loaded and frames were extracted; returns false otherwise
-     */
-    private static native boolean imreadanimation_0(String filename, long animation_nativeObj, int start, int count);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imreadanimation(String,Animation,int)}.
-     *
-     * @param filename            A string containing the path to the file
-     * @param animation_nativeObj {@code animation.getNativeObjAddr()} component of A reference to an Animation
-     *                            structure where the loaded frames will be stored. It should be initialized before the
-     *                            function is called
-     * @param start               The index of the first frame to load. This is optional and defaults to 0
-     * @return Returns true if the file was successfully loaded and frames were extracted; returns false otherwise
-     */
-    private static native boolean imreadanimation_1(String filename, long animation_nativeObj, int start);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imreadanimation(String,Animation)}.
-     *
-     * @param filename            A string containing the path to the file
-     * @param animation_nativeObj {@code animation.getNativeObjAddr()} component of A reference to an Animation
-     *                            structure where the loaded frames will be stored. It should be initialized before the
-     *                            function is called
-     * @return Returns true if the file was successfully loaded and frames were extracted; returns false otherwise
-     */
-    private static native boolean imreadanimation_2(String filename, long animation_nativeObj);
-
-    /**
-     * Native implementation of
-     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imdecodeanimation(Mat,Animation,int,int)}.
-     *
-     * @param buf_nativeObj       native matrix or object handle for {@code buf}; A reference to an matrix containing
-     *                            the image buffer
-     * @param animation_nativeObj {@code animation.getNativeObjAddr()} component of A reference to an Animation
-     *                            structure where the loaded frames will be stored. It should be initialized before the
-     *                            function is called
-     * @param start               The index of the first frame to load. This is optional and defaults to 0
-     * @param count               The number of frames to load. This is optional and defaults to 32767
-     * @return Returns true if the buffer was successfully loaded and frames were extracted; returns false otherwise
-     */
-    private static native boolean imdecodeanimation_0(
-            long buf_nativeObj,
-            long animation_nativeObj,
-            int start,
-            int count);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imdecodeanimation(Mat,Animation,int)}.
-     *
-     * @param buf_nativeObj       native matrix or object handle for {@code buf}; A reference to an matrix containing
-     *                            the image buffer
-     * @param animation_nativeObj {@code animation.getNativeObjAddr()} component of A reference to an Animation
-     *                            structure where the loaded frames will be stored. It should be initialized before the
-     *                            function is called
-     * @param start               The index of the first frame to load. This is optional and defaults to 0
-     * @return Returns true if the buffer was successfully loaded and frames were extracted; returns false otherwise
-     */
-    private static native boolean imdecodeanimation_1(long buf_nativeObj, long animation_nativeObj, int start);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imdecodeanimation(Mat,Animation)}.
-     *
-     * @param buf_nativeObj       native matrix or object handle for {@code buf}; A reference to an matrix containing
-     *                            the image buffer
-     * @param animation_nativeObj {@code animation.getNativeObjAddr()} component of A reference to an Animation
-     *                            structure where the loaded frames will be stored. It should be initialized before the
-     *                            function is called
-     * @return Returns true if the buffer was successfully loaded and frames were extracted; returns false otherwise
-     */
-    private static native boolean imdecodeanimation_2(long buf_nativeObj, long animation_nativeObj);
-
-    /**
-     * Native implementation of
-     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imwriteanimation(String,Animation,MatOfInt)}.
-     *
-     * @param filename             The name of the file where the animation will be saved. The file extension determines
-     *                             the format
-     * @param animation_nativeObj  {@code animation.getNativeObjAddr()} component of A constant reference to an
-     *                             Animation struct containing the frames and metadata to be saved
-     * @param params_mat_nativeObj native matrix or object handle for {@code params_mat}; Optional format-specific
-     *                             parameters encoded as pairs (paramId_1, paramValue_1, paramId_2, paramValue_2, ...).
-     *                             These parameters are used to specify additional options for the encoding process.
-     *                             Refer to for details on possible parameters
-     * @return Returns true if the animation was successfully saved; returns false otherwise
-     */
-    private static native boolean imwriteanimation_0(
-            String filename,
-            long animation_nativeObj,
-            long params_mat_nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imwriteanimation(String,Animation)}.
-     *
-     * @param filename            The name of the file where the animation will be saved. The file extension determines
-     *                            the format
-     * @param animation_nativeObj {@code animation.getNativeObjAddr()} component of A constant reference to an Animation
-     *                            struct containing the frames and metadata to be saved
-     * @return Returns true if the animation was successfully saved; returns false otherwise
-     */
-    private static native boolean imwriteanimation_1(String filename, long animation_nativeObj);
-
-    /**
-     * Native implementation of
-     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imencodeanimation(String,Animation,MatOfByte,MatOfInt)}.
-     *
-     * @param ext                  The file extension that determines the format of the encoded data
-     * @param animation_nativeObj  {@code animation.getNativeObjAddr()} component of A constant reference to an
-     *                             Animation struct containing the frames and metadata to be encoded
-     * @param buf_mat_nativeObj    native matrix or object handle for {@code buf_mat}; A reference to a vector of
-     *                             unsigned chars where the encoded data will be stored
-     * @param params_mat_nativeObj native matrix or object handle for {@code params_mat}; Optional format-specific
-     *                             parameters encoded as pairs (paramId_1, paramValue_1, paramId_2, paramValue_2, ...).
-     *                             These parameters are used to specify additional options for the encoding process.
-     *                             Refer to for details on possible parameters
-     * @return Returns true if the animation was successfully encoded; returns false otherwise
-     */
-    private static native boolean imencodeanimation_0(
-            String ext,
-            long animation_nativeObj,
-            long buf_mat_nativeObj,
-            long params_mat_nativeObj);
-
-    /**
-     * Native implementation of
-     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imencodeanimation(String,Animation,MatOfByte)}.
-     *
-     * @param ext                 The file extension that determines the format of the encoded data
-     * @param animation_nativeObj {@code animation.getNativeObjAddr()} component of A constant reference to an Animation
-     *                            struct containing the frames and metadata to be encoded
-     * @param buf_mat_nativeObj   native matrix or object handle for {@code buf_mat}; A reference to a vector of
-     *                            unsigned chars where the encoded data will be stored
-     * @return Returns true if the animation was successfully encoded; returns false otherwise
-     */
-    private static native boolean imencodeanimation_1(String ext, long animation_nativeObj, long buf_mat_nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imcount(String,int)}.
-     *
-     * @param filename Name of file to be loaded
-     * @param flags    Flag that can take values of ImreadModes, default with IMREAD_COLOR_BGR. Note: The default flags
-     *                 value was changed from IMREAD_ANYCOLOR to IMREAD_COLOR_BGR for unification
-     * @return the number of readable pages or frames; zero indicates a decoding failure
-     */
-    private static native long imcount_0(String filename, int flags);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imcount(String)}.
-     *
-     * @param filename Name of file to be loaded
-     * @return the number of readable pages or frames; zero indicates a decoding failure
-     */
-    private static native long imcount_1(String filename);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imwrite(String,Mat,MatOfInt)}.
-     *
-     * @param filename             Name of the file
-     * @param img_nativeObj        native matrix or object handle for {@code img}; (Mat or vector of Mat) Image or
-     *                             Images to be saved
-     * @param params_mat_nativeObj native matrix or object handle for {@code params_mat}; Format-specific parameters
-     *                             encoded as pairs (paramId_1, paramValue_1, paramId_2, paramValue_2, ... .) see
-     *                             ImwriteFlags
-     * @return true if the image is successfully written to the specified file; false otherwise
-     */
-    private static native boolean imwrite_0(String filename, long img_nativeObj, long params_mat_nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imwrite(String,Mat)}.
-     *
-     * @param filename      Name of the file
-     * @param img_nativeObj native matrix or object handle for {@code img}; (Mat or vector of Mat) Image or Images to be
-     *                      saved
-     * @return true if the image is successfully written to the specified file; false otherwise
-     */
-    private static native boolean imwrite_1(String filename, long img_nativeObj);
-
-    /**
-     * Native implementation of
-     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imwriteWithMetadata(String,Mat,MatOfInt,List<Mat>,MatOfInt)}.
-     *
-     * @param filename                    Name of the file. As with imwrite, image format is determined by the file
-     *                                    extension
-     * @param img_nativeObj               native matrix or object handle for {@code img}; (Mat or vector of Mat) Image
-     *                                    or Images to be saved
-     * @param metadataTypes_mat_nativeObj native matrix or object handle for {@code metadataTypes_mat}; Vector with
-     *                                    types of metadata chucks stored in metadata to write, see ImageMetadataType
-     * @param metadata_mat_nativeObj      native matrix or object handle for {@code metadata_mat}; Vector of vectors or
-     *                                    vector of matrices with chunks of metadata to store into the file
-     * @param params_mat_nativeObj        native matrix or object handle for {@code params_mat}; Format-specific
-     *                                    parameters encoded as pairs (paramId_1, paramValue_1, paramId_2, paramValue_2,
-     *                                    ... .) see ImwriteFlags
-     * @return true if the image and supported metadata are written successfully
-     */
-    private static native boolean imwriteWithMetadata_0(
-            String filename,
-            long img_nativeObj,
-            long metadataTypes_mat_nativeObj,
-            long metadata_mat_nativeObj,
-            long params_mat_nativeObj);
-
-    /**
-     * Native implementation of
-     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imwriteWithMetadata(String,Mat,MatOfInt,List<Mat>)}.
-     *
-     * @param filename                    Name of the file. As with imwrite, image format is determined by the file
-     *                                    extension
-     * @param img_nativeObj               native matrix or object handle for {@code img}; (Mat or vector of Mat) Image
-     *                                    or Images to be saved
-     * @param metadataTypes_mat_nativeObj native matrix or object handle for {@code metadataTypes_mat}; Vector with
-     *                                    types of metadata chucks stored in metadata to write, see ImageMetadataType
-     * @param metadata_mat_nativeObj      native matrix or object handle for {@code metadata_mat}; Vector of vectors or
-     *                                    vector of matrices with chunks of metadata to store into the file
-     * @return true if the image and supported metadata are written successfully
-     */
-    private static native boolean imwriteWithMetadata_1(
-            String filename,
-            long img_nativeObj,
-            long metadataTypes_mat_nativeObj,
-            long metadata_mat_nativeObj);
-
-    /**
-     * Native implementation of
-     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imwritemulti(String,List<Mat>,MatOfInt)}.
-     *
-     * @param filename             path of the input or output file
-     * @param img_mat_nativeObj    native matrix or object handle for {@code img_mat}; image to process or annotate
-     * @param params_mat_nativeObj native matrix or object handle for {@code params_mat}; codec-specific encoding
-     *                             options as integer key/value pairs
-     * @return true if the image collection is written successfully
-     */
-    private static native boolean imwritemulti_0(String filename, long img_mat_nativeObj, long params_mat_nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imwritemulti(String,List<Mat>)}.
-     *
-     * @param filename          path of the input or output file
-     * @param img_mat_nativeObj native matrix or object handle for {@code img_mat}; image to process or annotate
-     * @return true if the image collection is written successfully
-     */
-    private static native boolean imwritemulti_1(String filename, long img_mat_nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imdecode(Mat,int)}.
-     *
-     * @param buf_nativeObj native matrix or object handle for {@code buf}; Input array or vector of bytes
-     * @param flags         Flag that can take values of ImreadModes
-     * @return native binding handle for the decoded image, or an empty matrix when decoding fails
-     */
-    private static native long imdecode_0(long buf_nativeObj, int flags);
-
-    /**
-     * Native implementation of
-     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imdecodeWithMetadata(Mat,MatOfInt,List<Mat>,int)}.
-     *
-     * @param buf_nativeObj               native matrix or object handle for {@code buf}; Input array or vector of bytes
-     *                                    containing the encoded image data
-     * @param metadataTypes_mat_nativeObj native matrix or object handle for {@code metadataTypes_mat}; Output vector
-     *                                    with types of metadata chucks returned in metadata, see ImageMetadataType
-     * @param metadata_mat_nativeObj      native matrix or object handle for {@code metadata_mat}; Output nested
-     *                                    collection or vector of matrices to store the retrieved metadata
-     * @param flags                       Flag that can take values of ImreadModes
-     * @return native binding handle for The decoded image as a Mat object. If decoding fails, the function returns an
-     *         empty matrix
-     */
-    private static native long imdecodeWithMetadata_0(
-            long buf_nativeObj,
-            long metadataTypes_mat_nativeObj,
-            long metadata_mat_nativeObj,
-            int flags);
-
-    /**
-     * Native implementation of
-     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imdecodemulti(Mat,int,List<Mat>,Range)}.
-     *
-     * @param buf_nativeObj      native matrix or object handle for {@code buf}; Input array or vector of bytes
-     * @param flags              Flag that can take values of ImreadModes
-     * @param mats_mat_nativeObj native matrix or object handle for {@code mats_mat}; A vector of Mat objects holding
-     *                           each page, if more than one
-     * @param range_start        {@code range.start} component of A continuous selection of pages
-     * @param range_end          {@code range.end} component of A continuous selection of pages
-     * @return true if the requested pages are decoded successfully
-     */
-    private static native boolean imdecodemulti_0(
-            long buf_nativeObj,
-            int flags,
-            long mats_mat_nativeObj,
-            int range_start,
-            int range_end);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imdecodemulti(Mat,int,List<Mat>)}.
-     *
-     * @param buf_nativeObj      native matrix or object handle for {@code buf}; Input array or vector of bytes
-     * @param flags              Flag that can take values of ImreadModes
-     * @param mats_mat_nativeObj native matrix or object handle for {@code mats_mat}; A vector of Mat objects holding
-     *                           each page, if more than one
-     * @return true if the requested pages are decoded successfully
-     */
-    private static native boolean imdecodemulti_1(long buf_nativeObj, int flags, long mats_mat_nativeObj);
-
-    /**
-     * Native implementation of
-     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imencode(String,Mat,MatOfByte,MatOfInt)}.
-     *
-     * @param ext                  File extension that defines the output format. Must include a leading period
-     * @param img_nativeObj        native matrix or object handle for {@code img}; Image to be compressed
-     * @param buf_mat_nativeObj    native matrix or object handle for {@code buf_mat}; Output buffer resized to fit the
-     *                             compressed image
-     * @param params_mat_nativeObj native matrix or object handle for {@code params_mat}; Format-specific parameters.
-     *                             See imwrite and ImwriteFlags
-     * @return true if the encoded bytes are written to buf
-     */
-    private static native boolean imencode_0(
-            String ext,
-            long img_nativeObj,
-            long buf_mat_nativeObj,
-            long params_mat_nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imencode(String,Mat,MatOfByte)}.
-     *
-     * @param ext               File extension that defines the output format. Must include a leading period
-     * @param img_nativeObj     native matrix or object handle for {@code img}; Image to be compressed
-     * @param buf_mat_nativeObj native matrix or object handle for {@code buf_mat}; Output buffer resized to fit the
-     *                          compressed image
-     * @return true if the encoded bytes are written to buf
-     */
-    private static native boolean imencode_1(String ext, long img_nativeObj, long buf_mat_nativeObj);
-
-    /**
-     * Native implementation of
-     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imencodeWithMetadata(String,Mat,MatOfInt,List<Mat>,MatOfByte,MatOfInt)}.
-     *
-     * @param ext                         File extension that defines the output format. Must include a leading period
-     * @param img_nativeObj               native matrix or object handle for {@code img}; Image to be compressed
-     * @param metadataTypes_mat_nativeObj native matrix or object handle for {@code metadataTypes_mat}; Vector with
-     *                                    types of metadata chucks stored in metadata to write, see ImageMetadataType
-     * @param metadata_mat_nativeObj      native matrix or object handle for {@code metadata_mat}; Vector of vectors or
-     *                                    vector of matrices with chunks of metadata to store into the file
-     * @param buf_mat_nativeObj           native matrix or object handle for {@code buf_mat}; Output buffer resized to
-     *                                    fit the compressed image
-     * @param params_mat_nativeObj        native matrix or object handle for {@code params_mat}; Format-specific
-     *                                    parameters. See imwrite and ImwriteFlags
-     * @return true if the encoded image and supported metadata are written to buf
-     */
-    private static native boolean imencodeWithMetadata_0(
-            String ext,
-            long img_nativeObj,
-            long metadataTypes_mat_nativeObj,
-            long metadata_mat_nativeObj,
-            long buf_mat_nativeObj,
-            long params_mat_nativeObj);
-
-    /**
-     * Native implementation of
-     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imencodeWithMetadata(String,Mat,MatOfInt,List<Mat>,MatOfByte)}.
-     *
-     * @param ext                         File extension that defines the output format. Must include a leading period
-     * @param img_nativeObj               native matrix or object handle for {@code img}; Image to be compressed
-     * @param metadataTypes_mat_nativeObj native matrix or object handle for {@code metadataTypes_mat}; Vector with
-     *                                    types of metadata chucks stored in metadata to write, see ImageMetadataType
-     * @param metadata_mat_nativeObj      native matrix or object handle for {@code metadata_mat}; Vector of vectors or
-     *                                    vector of matrices with chunks of metadata to store into the file
-     * @param buf_mat_nativeObj           native matrix or object handle for {@code buf_mat}; Output buffer resized to
-     *                                    fit the compressed image
-     * @return true if the encoded image and supported metadata are written to buf
-     */
-    private static native boolean imencodeWithMetadata_1(
-            String ext,
-            long img_nativeObj,
-            long metadataTypes_mat_nativeObj,
-            long metadata_mat_nativeObj,
-            long buf_mat_nativeObj);
-
-    /**
-     * Native implementation of
-     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imencodemulti(String,List<Mat>,MatOfByte,MatOfInt)}.
-     *
-     * @param ext                  File extension that defines the output format. Must include a leading period
-     * @param imgs_mat_nativeObj   native matrix or object handle for {@code imgs_mat}; Vector of images to be written
-     * @param buf_mat_nativeObj    native matrix or object handle for {@code buf_mat}; Output buffer resized to fit the
-     *                             compressed data
-     * @param params_mat_nativeObj native matrix or object handle for {@code params_mat}; Format-specific parameters.
-     *                             See imwrite and ImwriteFlags
-     * @return true if the supplied images are encoded into buf
-     */
-    private static native boolean imencodemulti_0(
-            String ext,
-            long imgs_mat_nativeObj,
-            long buf_mat_nativeObj,
-            long params_mat_nativeObj);
-
-    /**
-     * Native implementation of
-     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imencodemulti(String,List<Mat>,MatOfByte)}.
-     *
-     * @param ext                File extension that defines the output format. Must include a leading period
-     * @param imgs_mat_nativeObj native matrix or object handle for {@code imgs_mat}; Vector of images to be written
-     * @param buf_mat_nativeObj  native matrix or object handle for {@code buf_mat}; Output buffer resized to fit the
-     *                           compressed data
-     * @return true if the supplied images are encoded into buf
-     */
-    private static native boolean imencodemulti_1(String ext, long imgs_mat_nativeObj, long buf_mat_nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#haveImageReader(String)}.
+     * Checks if the specified image file can be decoded by OpenCV. The function haveImageReader checks if OpenCV is
+     * capable of reading the specified file. This can be useful for verifying support for a given image format before
+     * attempting to load an image.
      *
      * @param filename The name of the file to be checked
      * @return true if an image reader for the specified file is available and the file can be opened, false otherwise.
@@ -2551,10 +1326,14 @@ public class Imgcodecs {
      *         dynamically loaded. It does not load the image codec implementation and decode data, but uses signature
      *         check. If the file cannot be opened or the format is unsupported, the function will return false
      */
-    private static native boolean haveImageReader_0(String filename);
+    public static boolean haveImageReader(String filename) {
+        return haveImageReader_0(filename);
+    }
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#haveImageWriter(String)}.
+     * Checks if the specified image file or specified file extension can be encoded by OpenCV. The function
+     * haveImageWriter checks if OpenCV is capable of writing images with the specified file extension. This can be
+     * useful for verifying support for a given image format before attempting to save an image.
      *
      * @param filename The name of the file or the file extension (e.g., ".jpg", ".png"). It is recommended to provide
      *                 the file extension rather than the full file name
@@ -2562,7 +1341,666 @@ public class Imgcodecs {
      *         checks the availability of image codecs that are either built into OpenCV or dynamically loaded. It does
      *         not check for the actual existence of the file but rather the ability to write files of the given type
      */
-    private static native boolean haveImageWriter_0(String filename);
+    public static boolean haveImageWriter(String filename) {
+        return haveImageWriter_0(filename);
+    }
+
+    /**
+     * Returns the number of images inside the given file The function imcount returns the number of pages in a
+     * multi-page image (e.g. TIFF), the number of frames in an animation (e.g. AVIF), and 1 otherwise. If the image
+     * cannot be decoded, 0 is returned.
+     *
+     * @param filename Name of file to be loaded
+     * @param flags    Flag that can take values of ImreadModes, default with IMREAD_COLOR_BGR. Note: The default flags
+     *                 value was changed from IMREAD_ANYCOLOR to IMREAD_COLOR_BGR for unification
+     * @return the number of readable pages or frames; zero indicates a decoding failure
+     */
+    public static long imcount(String filename, int flags) {
+        return imcount_0(filename, flags);
+    }
+
+    /**
+     * Returns the number of images inside the given file The function imcount returns the number of pages in a
+     * multi-page image (e.g. TIFF), the number of frames in an animation (e.g. AVIF), and 1 otherwise. If the image
+     * cannot be decoded, 0 is returned.
+     *
+     * @param filename Name of file to be loaded
+     * @return the number of readable pages or frames; zero indicates a decoding failure
+     */
+    public static long imcount(String filename) {
+        return imcount_1(filename);
+    }
+
+    /**
+     * Reads an image from a buffer in memory. The function imdecode reads an image from the specified buffer in the
+     * memory. If the buffer is too short or contains invalid data, the function returns an empty matrix (
+     * Mat.data==NULL ). See imread for the list of supported formats and flags description. Note: In the case of color
+     * images, the decoded images will have the channels stored in B G R order.
+     *
+     * @param buf   Input array or vector of bytes
+     * @param flags Flag that can take values of ImreadModes
+     * @return the decoded image, or an empty matrix when decoding fails
+     * @throws NullPointerException if buf is null
+     */
+    public static Mat imdecode(Mat buf, int flags) {
+        return new Mat(imdecode_0(buf.nativeObj, flags));
+    }
+
+    /**
+     * Loads frames from an animated image buffer into an Animation structure. The function imdecodeanimation loads
+     * frames from an animated image buffer (e.g., GIF, AVIF, APNG, WEBP) into the provided Animation struct.
+     *
+     * @param buf       A reference to an matrix containing the image buffer
+     * @param animation A reference to an Animation structure where the loaded frames will be stored. It should be
+     *                  initialized before the function is called
+     * @param start     The index of the first frame to load. This is optional and defaults to 0
+     * @param count     The number of frames to load. This is optional and defaults to 32767
+     * @return Returns true if the buffer was successfully loaded and frames were extracted; returns false otherwise
+     * @throws NullPointerException if buf, animation is null
+     */
+    public static boolean imdecodeanimation(Mat buf, Animation animation, int start, int count) {
+        return imdecodeanimation_0(buf.nativeObj, animation.getNativeObjAddr(), start, count);
+    }
+
+    /**
+     * Loads frames from an animated image buffer into an Animation structure. The function imdecodeanimation loads
+     * frames from an animated image buffer (e.g., GIF, AVIF, APNG, WEBP) into the provided Animation struct.
+     *
+     * @param buf       A reference to an matrix containing the image buffer
+     * @param animation A reference to an Animation structure where the loaded frames will be stored. It should be
+     *                  initialized before the function is called
+     * @param start     The index of the first frame to load. This is optional and defaults to 0
+     * @return Returns true if the buffer was successfully loaded and frames were extracted; returns false otherwise
+     * @throws NullPointerException if buf, animation is null
+     */
+    public static boolean imdecodeanimation(Mat buf, Animation animation, int start) {
+        return imdecodeanimation_1(buf.nativeObj, animation.getNativeObjAddr(), start);
+    }
+
+    /**
+     * Loads frames from an animated image buffer into an Animation structure. The function imdecodeanimation loads
+     * frames from an animated image buffer (e.g., GIF, AVIF, APNG, WEBP) into the provided Animation struct.
+     *
+     * @param buf       A reference to an matrix containing the image buffer
+     * @param animation A reference to an Animation structure where the loaded frames will be stored. It should be
+     *                  initialized before the function is called
+     * @return Returns true if the buffer was successfully loaded and frames were extracted; returns false otherwise
+     * @throws NullPointerException if buf, animation is null
+     */
+    public static boolean imdecodeanimation(Mat buf, Animation animation) {
+        return imdecodeanimation_2(buf.nativeObj, animation.getNativeObjAddr());
+    }
+
+    /**
+     * Reads a multi-page image from a buffer in memory. The function imdecodemulti reads a multi-page image from the
+     * specified buffer in the memory. If the buffer is too short or contains invalid data, the function returns false.
+     * See imreadmulti for the list of supported formats and flags description. Note: In the case of color images, the
+     * decoded images will have the channels stored in B G R order.
+     *
+     * @param buf   Input array or vector of bytes
+     * @param flags Flag that can take values of ImreadModes
+     * @param mats  A vector of Mat objects holding each page, if more than one
+     * @param range A continuous selection of pages
+     * @return true if the requested pages are decoded successfully
+     * @throws NullPointerException if buf, range is null
+     */
+    public static boolean imdecodemulti(Mat buf, int flags, List<Mat> mats, Range range) {
+        Mat mats_mat = new Mat();
+        boolean retVal = imdecodemulti_0(buf.nativeObj, flags, mats_mat.nativeObj, range.start, range.end);
+        Converters.Mat_to_vector_Mat(mats_mat, mats);
+        mats_mat.release();
+        return retVal;
+    }
+
+    /**
+     * Reads a multi-page image from a buffer in memory. The function imdecodemulti reads a multi-page image from the
+     * specified buffer in the memory. If the buffer is too short or contains invalid data, the function returns false.
+     * See imreadmulti for the list of supported formats and flags description. Note: In the case of color images, the
+     * decoded images will have the channels stored in B G R order.
+     *
+     * @param buf   Input array or vector of bytes
+     * @param flags Flag that can take values of ImreadModes
+     * @param mats  A vector of Mat objects holding each page, if more than one
+     * @return true if the requested pages are decoded successfully
+     * @throws NullPointerException if buf is null
+     */
+    public static boolean imdecodemulti(Mat buf, int flags, List<Mat> mats) {
+        Mat mats_mat = new Mat();
+        boolean retVal = imdecodemulti_1(buf.nativeObj, flags, mats_mat.nativeObj);
+        Converters.Mat_to_vector_Mat(mats_mat, mats);
+        mats_mat.release();
+        return retVal;
+    }
+
+    /**
+     * Reads an image from a memory buffer and extracts associated metadata. This function decodes an image from the
+     * specified memory buffer. If the buffer is too short or contains invalid data, the function returns an empty
+     * matrix ( Mat.data==NULL ). See imread for the list of supported formats and flags description. Note: In the case
+     * of color images, the decoded images will have the channels stored in B G R order.
+     *
+     * @param buf           Input array or vector of bytes containing the encoded image data
+     * @param metadataTypes Output vector with types of metadata chucks returned in metadata, see ImageMetadataType
+     * @param metadata      Output nested collection or vector of matrices to store the retrieved metadata
+     * @param flags         Flag that can take values of ImreadModes
+     * @return The decoded image as a Mat object. If decoding fails, the function returns an empty matrix
+     * @throws NullPointerException if buf is null
+     */
+    public static Mat imdecodeWithMetadata(Mat buf, MatOfInt metadataTypes, List<Mat> metadata, int flags) {
+        Mat metadataTypes_mat = metadataTypes;
+        Mat metadata_mat = new Mat();
+        Mat retVal = new Mat(
+                imdecodeWithMetadata_0(buf.nativeObj, metadataTypes_mat.nativeObj, metadata_mat.nativeObj, flags));
+        Converters.Mat_to_vector_Mat(metadata_mat, metadata);
+        metadata_mat.release();
+        return retVal;
+    }
+
+    /**
+     * Encodes an image into a memory buffer. The function imencode compresses the image and stores it in the memory
+     * buffer that is resized to fit the result. See imwrite for the list of supported formats and flags description.
+     *
+     * @param ext    File extension that defines the output format. Must include a leading period
+     * @param img    Image to be compressed
+     * @param buf    Output buffer resized to fit the compressed image
+     * @param params Format-specific parameters. See imwrite and ImwriteFlags
+     * @return true if the encoded bytes are written to buf
+     * @throws NullPointerException if img is null
+     */
+    public static boolean imencode(String ext, Mat img, MatOfByte buf, MatOfInt params) {
+        Mat buf_mat = buf;
+        Mat params_mat = params;
+        return imencode_0(ext, img.nativeObj, buf_mat.nativeObj, params_mat.nativeObj);
+    }
+
+    /**
+     * Encodes an image into a memory buffer. The function imencode compresses the image and stores it in the memory
+     * buffer that is resized to fit the result. See imwrite for the list of supported formats and flags description.
+     *
+     * @param ext File extension that defines the output format. Must include a leading period
+     * @param img Image to be compressed
+     * @param buf Output buffer resized to fit the compressed image
+     * @return true if the encoded bytes are written to buf
+     * @throws NullPointerException if img is null
+     */
+    public static boolean imencode(String ext, Mat img, MatOfByte buf) {
+        Mat buf_mat = buf;
+        return imencode_1(ext, img.nativeObj, buf_mat.nativeObj);
+    }
+
+    /**
+     * Encodes an Animation to a memory buffer. The function imencodeanimation encodes the provided Animation data into
+     * a memory buffer in an animated format. Supported formats depend on the implementation and may include formats
+     * like GIF, AVIF, APNG, or WEBP.
+     *
+     * @param ext       The file extension that determines the format of the encoded data
+     * @param animation A constant reference to an Animation struct containing the frames and metadata to be encoded
+     * @param buf       A reference to a vector of unsigned chars where the encoded data will be stored
+     * @param params    Optional format-specific parameters encoded as pairs (paramId_1, paramValue_1, paramId_2,
+     *                  paramValue_2, ...). These parameters are used to specify additional options for the encoding
+     *                  process. Refer to for details on possible parameters
+     * @return Returns true if the animation was successfully encoded; returns false otherwise
+     * @throws NullPointerException if animation is null
+     */
+    public static boolean imencodeanimation(String ext, Animation animation, MatOfByte buf, MatOfInt params) {
+        Mat buf_mat = buf;
+        Mat params_mat = params;
+        return imencodeanimation_0(ext, animation.getNativeObjAddr(), buf_mat.nativeObj, params_mat.nativeObj);
+    }
+
+    /**
+     * Encodes an Animation to a memory buffer. The function imencodeanimation encodes the provided Animation data into
+     * a memory buffer in an animated format. Supported formats depend on the implementation and may include formats
+     * like GIF, AVIF, APNG, or WEBP.
+     *
+     * @param ext       The file extension that determines the format of the encoded data
+     * @param animation A constant reference to an Animation struct containing the frames and metadata to be encoded
+     * @param buf       A reference to a vector of unsigned chars where the encoded data will be stored
+     * @return Returns true if the animation was successfully encoded; returns false otherwise
+     * @throws NullPointerException if animation is null
+     */
+    public static boolean imencodeanimation(String ext, Animation animation, MatOfByte buf) {
+        Mat buf_mat = buf;
+        return imencodeanimation_1(ext, animation.getNativeObjAddr(), buf_mat.nativeObj);
+    }
+
+    /**
+     * Encodes array of images into a memory buffer. The function is analog to imencode for in-memory multi-page image
+     * compression. See imwrite for the list of supported formats and flags description.
+     *
+     * @param ext    File extension that defines the output format. Must include a leading period
+     * @param imgs   Vector of images to be written
+     * @param buf    Output buffer resized to fit the compressed data
+     * @param params Format-specific parameters. See imwrite and ImwriteFlags
+     * @return true if the supplied images are encoded into buf
+     */
+    public static boolean imencodemulti(String ext, List<Mat> imgs, MatOfByte buf, MatOfInt params) {
+        Mat imgs_mat = Converters.vector_Mat_to_Mat(imgs);
+        Mat buf_mat = buf;
+        Mat params_mat = params;
+        return imencodemulti_0(ext, imgs_mat.nativeObj, buf_mat.nativeObj, params_mat.nativeObj);
+    }
+
+    /**
+     * Encodes array of images into a memory buffer. The function is analog to imencode for in-memory multi-page image
+     * compression. See imwrite for the list of supported formats and flags description.
+     *
+     * @param ext  File extension that defines the output format. Must include a leading period
+     * @param imgs Vector of images to be written
+     * @param buf  Output buffer resized to fit the compressed data
+     * @return true if the supplied images are encoded into buf
+     */
+    public static boolean imencodemulti(String ext, List<Mat> imgs, MatOfByte buf) {
+        Mat imgs_mat = Converters.vector_Mat_to_Mat(imgs);
+        Mat buf_mat = buf;
+        return imencodemulti_1(ext, imgs_mat.nativeObj, buf_mat.nativeObj);
+    }
+
+    /**
+     * Encodes an image into a memory buffer. The function imencode compresses the image and stores it in the memory
+     * buffer that is resized to fit the result. See imwrite for the list of supported formats and flags description.
+     *
+     * @param ext           File extension that defines the output format. Must include a leading period
+     * @param img           Image to be compressed
+     * @param metadataTypes Vector with types of metadata chucks stored in metadata to write, see ImageMetadataType
+     * @param metadata      Vector of vectors or vector of matrices with chunks of metadata to store into the file
+     * @param buf           Output buffer resized to fit the compressed image
+     * @param params        Format-specific parameters. See imwrite and ImwriteFlags
+     * @return true if the encoded image and supported metadata are written to buf
+     * @throws NullPointerException if img is null
+     */
+    public static boolean imencodeWithMetadata(
+            String ext,
+            Mat img,
+            MatOfInt metadataTypes,
+            List<Mat> metadata,
+            MatOfByte buf,
+            MatOfInt params) {
+        Mat metadataTypes_mat = metadataTypes;
+        Mat metadata_mat = Converters.vector_Mat_to_Mat(metadata);
+        Mat buf_mat = buf;
+        Mat params_mat = params;
+        return imencodeWithMetadata_0(
+                ext,
+                img.nativeObj,
+                metadataTypes_mat.nativeObj,
+                metadata_mat.nativeObj,
+                buf_mat.nativeObj,
+                params_mat.nativeObj);
+    }
+
+    /**
+     * Encodes an image into a memory buffer. The function imencode compresses the image and stores it in the memory
+     * buffer that is resized to fit the result. See imwrite for the list of supported formats and flags description.
+     *
+     * @param ext           File extension that defines the output format. Must include a leading period
+     * @param img           Image to be compressed
+     * @param metadataTypes Vector with types of metadata chucks stored in metadata to write, see ImageMetadataType
+     * @param metadata      Vector of vectors or vector of matrices with chunks of metadata to store into the file
+     * @param buf           Output buffer resized to fit the compressed image
+     * @return true if the encoded image and supported metadata are written to buf
+     * @throws NullPointerException if img is null
+     */
+    public static boolean imencodeWithMetadata(
+            String ext,
+            Mat img,
+            MatOfInt metadataTypes,
+            List<Mat> metadata,
+            MatOfByte buf) {
+        Mat metadataTypes_mat = metadataTypes;
+        Mat metadata_mat = Converters.vector_Mat_to_Mat(metadata);
+        Mat buf_mat = buf;
+        return imencodeWithMetadata_1(
+                ext,
+                img.nativeObj,
+                metadataTypes_mat.nativeObj,
+                metadata_mat.nativeObj,
+                buf_mat.nativeObj);
+    }
+
+    /**
+     * Loads an image from a file. This is an overloaded member function, provided for convenience. It differs from the
+     * above function only in what argument(s) it accepts and the return value.
+     *
+     * @param filename Name of file to be loaded
+     * @param flags    Flag that can take values of ImreadModes, default with IMREAD_COLOR_BGR. Note: The image passing
+     *                 through the img parameter can be pre-allocated. The memory is reused if the shape and the type
+     *                 match with the load image
+     * @return the loaded image, or an empty matrix when reading or decoding fails
+     */
+    public static Mat imread(String filename, int flags) {
+        return new Mat(imread_0(filename, flags));
+    }
+
+    /**
+     * Loads an image from a file. This is an overloaded member function, provided for convenience. It differs from the
+     * above function only in what argument(s) it accepts and the return value.
+     *
+     * @param filename Name of file to be loaded
+     * @return the loaded image, or an empty matrix when reading or decoding fails
+     */
+    public static Mat imread(String filename) {
+        return new Mat(imread_1(filename));
+    }
+
+    /**
+     * Loads an image from a file. This is an overloaded member function, provided for convenience. It differs from the
+     * above function only in what argument(s) it accepts and the return value.
+     *
+     * @param filename Name of file to be loaded
+     * @param dst      object in which the image will be loaded
+     * @param flags    Flag that can take values of ImreadModes, default with IMREAD_COLOR_BGR. Note: The image passing
+     *                 through the img parameter can be pre-allocated. The memory is reused if the shape and the type
+     *                 match with the load image
+     * @throws NullPointerException if dst is null
+     */
+    public static void imread(String filename, Mat dst, int flags) {
+        imread_2(filename, dst.nativeObj, flags);
+    }
+
+    /**
+     * Loads an image from a file. This is an overloaded member function, provided for convenience. It differs from the
+     * above function only in what argument(s) it accepts and the return value.
+     *
+     * @param filename Name of file to be loaded
+     * @param dst      object in which the image will be loaded
+     * @throws NullPointerException if dst is null
+     */
+    public static void imread(String filename, Mat dst) {
+        imread_3(filename, dst.nativeObj);
+    }
+
+    /**
+     * Loads frames from an animated image file into an Animation structure. The function imreadanimation loads frames
+     * from an animated image file (e.g., GIF, AVIF, APNG, WEBP) into the provided Animation struct.
+     *
+     * @param filename  A string containing the path to the file
+     * @param animation A reference to an Animation structure where the loaded frames will be stored. It should be
+     *                  initialized before the function is called
+     * @param start     The index of the first frame to load. This is optional and defaults to 0
+     * @param count     The number of frames to load. This is optional and defaults to 32767
+     * @return Returns true if the file was successfully loaded and frames were extracted; returns false otherwise
+     * @throws NullPointerException if animation is null
+     */
+    public static boolean imreadanimation(String filename, Animation animation, int start, int count) {
+        return imreadanimation_0(filename, animation.getNativeObjAddr(), start, count);
+    }
+
+    /**
+     * Loads frames from an animated image file into an Animation structure. The function imreadanimation loads frames
+     * from an animated image file (e.g., GIF, AVIF, APNG, WEBP) into the provided Animation struct.
+     *
+     * @param filename  A string containing the path to the file
+     * @param animation A reference to an Animation structure where the loaded frames will be stored. It should be
+     *                  initialized before the function is called
+     * @param start     The index of the first frame to load. This is optional and defaults to 0
+     * @return Returns true if the file was successfully loaded and frames were extracted; returns false otherwise
+     * @throws NullPointerException if animation is null
+     */
+    public static boolean imreadanimation(String filename, Animation animation, int start) {
+        return imreadanimation_1(filename, animation.getNativeObjAddr(), start);
+    }
+
+    /**
+     * Loads frames from an animated image file into an Animation structure. The function imreadanimation loads frames
+     * from an animated image file (e.g., GIF, AVIF, APNG, WEBP) into the provided Animation struct.
+     *
+     * @param filename  A string containing the path to the file
+     * @param animation A reference to an Animation structure where the loaded frames will be stored. It should be
+     *                  initialized before the function is called
+     * @return Returns true if the file was successfully loaded and frames were extracted; returns false otherwise
+     * @throws NullPointerException if animation is null
+     */
+    public static boolean imreadanimation(String filename, Animation animation) {
+        return imreadanimation_2(filename, animation.getNativeObjAddr());
+    }
+
+    /**
+     * Loads images of a multi-page image from a file. The function imreadmulti loads a specified range from a
+     * multi-page image from the specified file into a vector of Mat objects.
+     *
+     * @param filename Name of file to be loaded
+     * @param mats     A vector of Mat objects holding each page
+     * @param flags    Flag that can take values of ImreadModes, default with IMREAD_ANYCOLOR
+     * @return true if the requested pages are loaded successfully
+     */
+    public static boolean imreadmulti(String filename, List<Mat> mats, int flags) {
+        Mat mats_mat = new Mat();
+        boolean retVal = imreadmulti_0(filename, mats_mat.nativeObj, flags);
+        Converters.Mat_to_vector_Mat(mats_mat, mats);
+        mats_mat.release();
+        return retVal;
+    }
+
+    /**
+     * Loads images of a multi-page image from a file. The function imreadmulti loads a specified range from a
+     * multi-page image from the specified file into a vector of Mat objects.
+     *
+     * @param filename Name of file to be loaded
+     * @param mats     A vector of Mat objects holding each page
+     * @return true if the requested pages are loaded successfully
+     */
+    public static boolean imreadmulti(String filename, List<Mat> mats) {
+        Mat mats_mat = new Mat();
+        boolean retVal = imreadmulti_1(filename, mats_mat.nativeObj);
+        Converters.Mat_to_vector_Mat(mats_mat, mats);
+        mats_mat.release();
+        return retVal;
+    }
+
+    /**
+     * Loads images of a multi-page image from a file. The function imreadmulti loads a specified range from a
+     * multi-page image from the specified file into a vector of Mat objects.
+     *
+     * @param filename Name of file to be loaded
+     * @param mats     A vector of Mat objects holding each page
+     * @param start    Start index of the image to load
+     * @param count    Count number of images to load
+     * @param flags    Flag that can take values of ImreadModes, default with IMREAD_ANYCOLOR
+     * @return true if the requested pages are loaded successfully
+     */
+    public static boolean imreadmulti(String filename, List<Mat> mats, int start, int count, int flags) {
+        Mat mats_mat = new Mat();
+        boolean retVal = imreadmulti_2(filename, mats_mat.nativeObj, start, count, flags);
+        Converters.Mat_to_vector_Mat(mats_mat, mats);
+        mats_mat.release();
+        return retVal;
+    }
+
+    /**
+     * Loads images of a multi-page image from a file. The function imreadmulti loads a specified range from a
+     * multi-page image from the specified file into a vector of Mat objects.
+     *
+     * @param filename Name of file to be loaded
+     * @param mats     A vector of Mat objects holding each page
+     * @param start    Start index of the image to load
+     * @param count    Count number of images to load
+     * @return true if the requested pages are loaded successfully
+     */
+    public static boolean imreadmulti(String filename, List<Mat> mats, int start, int count) {
+        Mat mats_mat = new Mat();
+        boolean retVal = imreadmulti_3(filename, mats_mat.nativeObj, start, count);
+        Converters.Mat_to_vector_Mat(mats_mat, mats);
+        mats_mat.release();
+        return retVal;
+    }
+
+    /**
+     * Loads an image and its available metadata blocks. Metadata identifiers correspond to the returned block list.
+     * When EXIF is present, the compatibility reader also appends the parsed UTF-8 tag matrix identified by
+     * IMAGE_METADATA_PARSE_EXIF. The overload without flags uses IMREAD_UNCHANGED.
+     *
+     * @param filename      Name of the file to be loaded
+     * @param metadataTypes Output vector with types of metadata chunks returned in metadata, see ImageMetadataType
+     * @param metadata      Output nested collection or vector of matrices to store the retrieved metadata
+     * @param flags         Flag that can take values of ImreadModes
+     * @return The loaded image as a Mat object. If the image cannot be read, the function returns an empty matrix
+     */
+    public static Mat imreadWithMetadata(String filename, MatOfInt metadataTypes, List<Mat> metadata, int flags) {
+        Mat metadataTypes_mat = metadataTypes;
+        Mat metadata_mat = new Mat();
+        Mat retVal = new Mat(
+                imreadWithMetadata_0(filename, metadataTypes_mat.nativeObj, metadata_mat.nativeObj, flags));
+        Converters.Mat_to_vector_Mat(metadata_mat, metadata);
+        metadata_mat.release();
+        return retVal;
+    }
+
+    /**
+     * Loads an image and its available metadata blocks. Metadata identifiers correspond to the returned block list.
+     * When EXIF is present, the compatibility reader also appends the parsed UTF-8 tag matrix identified by
+     * IMAGE_METADATA_PARSE_EXIF. The overload without flags uses IMREAD_UNCHANGED.
+     *
+     * @param filename      Name of the file to be loaded
+     * @param metadataTypes Output vector with types of metadata chunks returned in metadata, see ImageMetadataType
+     * @param metadata      Output nested collection or vector of matrices to store the retrieved metadata
+     * @return The loaded image as a Mat object. If the image cannot be read, the function returns an empty matrix
+     */
+    public static Mat imreadWithMetadata(String filename, MatOfInt metadataTypes, List<Mat> metadata) {
+        Mat metadataTypes_mat = metadataTypes;
+        Mat metadata_mat = new Mat();
+        Mat retVal = new Mat(imreadWithMetadata_1(filename, metadataTypes_mat.nativeObj, metadata_mat.nativeObj));
+        Converters.Mat_to_vector_Mat(metadata_mat, metadata);
+        metadata_mat.release();
+        return retVal;
+    }
+
+    /**
+     * Encodes an image and writes it to the specified file. The filename extension selects the encoder. Supported
+     * element depths and channel counts depend on that encoder. Color images use BGR or BGRA channel order. Encoding
+     * options are supplied as integer key/value pairs.
+     *
+     * @param filename Name of the file
+     * @param img      (Mat or vector of Mat) Image or Images to be saved
+     * @param params   Format-specific parameters encoded as pairs (paramId_1, paramValue_1, paramId_2, paramValue_2,
+     *                 ... .) see ImwriteFlags
+     * @return true if the image is successfully written to the specified file; false otherwise
+     * @throws NullPointerException if img is null
+     */
+    public static boolean imwrite(String filename, Mat img, MatOfInt params) {
+        Mat params_mat = params;
+        return imwrite_0(filename, img.nativeObj, params_mat.nativeObj);
+    }
+
+    /**
+     * Encodes an image and writes it to the specified file. The filename extension selects the encoder. Supported
+     * element depths and channel counts depend on that encoder. Color images use BGR or BGRA channel order. Encoding
+     * options are supplied as integer key/value pairs.
+     *
+     * @param filename Name of the file
+     * @param img      (Mat or vector of Mat) Image or Images to be saved
+     * @return true if the image is successfully written to the specified file; false otherwise
+     * @throws NullPointerException if img is null
+     */
+    public static boolean imwrite(String filename, Mat img) {
+        return imwrite_1(filename, img.nativeObj);
+    }
+
+    /**
+     * Saves an Animation to a specified file. The function imwriteanimation saves the provided Animation data to the
+     * specified file in an animated format. Supported formats depend on the implementation and may include formats like
+     * GIF, AVIF, APNG, or WEBP.
+     *
+     * @param filename  The name of the file where the animation will be saved. The file extension determines the format
+     * @param animation A constant reference to an Animation struct containing the frames and metadata to be saved
+     * @param params    Optional format-specific parameters encoded as pairs (paramId_1, paramValue_1, paramId_2,
+     *                  paramValue_2, ...). These parameters are used to specify additional options for the encoding
+     *                  process. Refer to for details on possible parameters
+     * @return Returns true if the animation was successfully saved; returns false otherwise
+     * @throws NullPointerException if animation is null
+     */
+    public static boolean imwriteanimation(String filename, Animation animation, MatOfInt params) {
+        Mat params_mat = params;
+        return imwriteanimation_0(filename, animation.getNativeObjAddr(), params_mat.nativeObj);
+    }
+
+    /**
+     * Saves an Animation to a specified file. The function imwriteanimation saves the provided Animation data to the
+     * specified file in an animated format. Supported formats depend on the implementation and may include formats like
+     * GIF, AVIF, APNG, or WEBP.
+     *
+     * @param filename  The name of the file where the animation will be saved. The file extension determines the format
+     * @param animation A constant reference to an Animation struct containing the frames and metadata to be saved
+     * @return Returns true if the animation was successfully saved; returns false otherwise
+     * @throws NullPointerException if animation is null
+     */
+    public static boolean imwriteanimation(String filename, Animation animation) {
+        return imwriteanimation_1(filename, animation.getNativeObjAddr());
+    }
+
+    /**
+     * Writes a collection of images to a format that supports multiple pages.
+     *
+     * @param filename path of the input or output file
+     * @param img      image to process or annotate
+     * @param params   codec-specific encoding options as integer key/value pairs
+     * @return true if the image collection is written successfully
+     */
+    public static boolean imwritemulti(String filename, List<Mat> img, MatOfInt params) {
+        Mat img_mat = Converters.vector_Mat_to_Mat(img);
+        Mat params_mat = params;
+        return imwritemulti_0(filename, img_mat.nativeObj, params_mat.nativeObj);
+    }
+
+    /**
+     * Writes a collection of images to a format that supports multiple pages.
+     *
+     * @param filename path of the input or output file
+     * @param img      image to process or annotate
+     * @return true if the image collection is written successfully
+     */
+    public static boolean imwritemulti(String filename, List<Mat> img) {
+        Mat img_mat = Converters.vector_Mat_to_Mat(img);
+        return imwritemulti_1(filename, img_mat.nativeObj);
+    }
+
+    /**
+     * Saves an image to a specified file with metadata The function imwriteWithMetadata saves the image to the
+     * specified file. It does the same thing as imwrite, but additionally writes metadata if the corresponding format
+     * supports it.
+     *
+     * @param filename      Name of the file. As with imwrite, image format is determined by the file extension
+     * @param img           (Mat or vector of Mat) Image or Images to be saved
+     * @param metadataTypes Vector with types of metadata chucks stored in metadata to write, see ImageMetadataType
+     * @param metadata      Vector of vectors or vector of matrices with chunks of metadata to store into the file
+     * @param params        Format-specific parameters encoded as pairs (paramId_1, paramValue_1, paramId_2,
+     *                      paramValue_2, ... .) see ImwriteFlags
+     * @return true if the image and supported metadata are written successfully
+     * @throws NullPointerException if img is null
+     */
+    public static boolean imwriteWithMetadata(
+            String filename,
+            Mat img,
+            MatOfInt metadataTypes,
+            List<Mat> metadata,
+            MatOfInt params) {
+        Mat metadataTypes_mat = metadataTypes;
+        Mat metadata_mat = Converters.vector_Mat_to_Mat(metadata);
+        Mat params_mat = params;
+        return imwriteWithMetadata_0(
+                filename,
+                img.nativeObj,
+                metadataTypes_mat.nativeObj,
+                metadata_mat.nativeObj,
+                params_mat.nativeObj);
+    }
+
+    /**
+     * Saves an image to a specified file with metadata The function imwriteWithMetadata saves the image to the
+     * specified file. It does the same thing as imwrite, but additionally writes metadata if the corresponding format
+     * supports it.
+     *
+     * @param filename      Name of the file. As with imwrite, image format is determined by the file extension
+     * @param img           (Mat or vector of Mat) Image or Images to be saved
+     * @param metadataTypes Vector with types of metadata chucks stored in metadata to write, see ImageMetadataType
+     * @param metadata      Vector of vectors or vector of matrices with chunks of metadata to store into the file
+     * @return true if the image and supported metadata are written successfully
+     * @throws NullPointerException if img is null
+     */
+    public static boolean imwriteWithMetadata(String filename, Mat img, MatOfInt metadataTypes, List<Mat> metadata) {
+        Mat metadataTypes_mat = metadataTypes;
+        Mat metadata_mat = Converters.vector_Mat_to_Mat(metadata);
+        return imwriteWithMetadata_1(filename, img.nativeObj, metadataTypes_mat.nativeObj, metadata_mat.nativeObj);
+    }
 
     /**
      * Native implementation of
@@ -2648,6 +2086,17 @@ public class Imgcodecs {
     private static native long dicomJpgMatRead_2(long buf_nativeObj);
 
     /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#dicomJpgWrite(Mat,MatOfInt,String)}.
+     *
+     * @param image_nativeObj           native matrix or object handle for {@code image}; input image
+     * @param dicomParams_mat_nativeObj native matrix or object handle for {@code dicomParams_mat}; ordered DICOM
+     *                                  settings indexed by the DICOM_PARAM constants
+     * @param colormodel                DICOM photometric interpretation label for the pixel data
+     * @return native binding handle for a matrix containing the encoded pixel-frame bytes
+     */
+    private static native long dicomJpgWrite_0(long image_nativeObj, long dicomParams_mat_nativeObj, String colormodel);
+
+    /**
      * Native implementation of
      * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#dicomRawFileRead(String,MatOfDouble,MatOfDouble,MatOfInt,String)}.
      *
@@ -2681,14 +2130,565 @@ public class Imgcodecs {
     private static native long dicomRawMatRead_0(long buf_nativeObj, long dicomParams_mat_nativeObj, String colormodel);
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#dicomJpgWrite(Mat,MatOfInt,String)}.
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#haveImageReader(String)}.
      *
-     * @param image_nativeObj           native matrix or object handle for {@code image}; input image
-     * @param dicomParams_mat_nativeObj native matrix or object handle for {@code dicomParams_mat}; ordered DICOM
-     *                                  settings indexed by the DICOM_PARAM constants
-     * @param colormodel                DICOM photometric interpretation label for the pixel data
-     * @return native binding handle for a matrix containing the encoded pixel-frame bytes
+     * @param filename The name of the file to be checked
+     * @return true if an image reader for the specified file is available and the file can be opened, false otherwise.
+     *         Note: The function checks the availability of image codecs that are either built into OpenCV or
+     *         dynamically loaded. It does not load the image codec implementation and decode data, but uses signature
+     *         check. If the file cannot be opened or the format is unsupported, the function will return false
      */
-    private static native long dicomJpgWrite_0(long image_nativeObj, long dicomParams_mat_nativeObj, String colormodel);
+    private static native boolean haveImageReader_0(String filename);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#haveImageWriter(String)}.
+     *
+     * @param filename The name of the file or the file extension (e.g., ".jpg", ".png"). It is recommended to provide
+     *                 the file extension rather than the full file name
+     * @return true if an image writer for the specified extension is available, false otherwise. Note: The function
+     *         checks the availability of image codecs that are either built into OpenCV or dynamically loaded. It does
+     *         not check for the actual existence of the file but rather the ability to write files of the given type
+     */
+    private static native boolean haveImageWriter_0(String filename);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imcount(String,int)}.
+     *
+     * @param filename Name of file to be loaded
+     * @param flags    Flag that can take values of ImreadModes, default with IMREAD_COLOR_BGR. Note: The default flags
+     *                 value was changed from IMREAD_ANYCOLOR to IMREAD_COLOR_BGR for unification
+     * @return the number of readable pages or frames; zero indicates a decoding failure
+     */
+    private static native long imcount_0(String filename, int flags);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imcount(String)}.
+     *
+     * @param filename Name of file to be loaded
+     * @return the number of readable pages or frames; zero indicates a decoding failure
+     */
+    private static native long imcount_1(String filename);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imdecode(Mat,int)}.
+     *
+     * @param buf_nativeObj native matrix or object handle for {@code buf}; Input array or vector of bytes
+     * @param flags         Flag that can take values of ImreadModes
+     * @return native binding handle for the decoded image, or an empty matrix when decoding fails
+     */
+    private static native long imdecode_0(long buf_nativeObj, int flags);
+
+    /**
+     * Native implementation of
+     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imdecodeanimation(Mat,Animation,int,int)}.
+     *
+     * @param buf_nativeObj       native matrix or object handle for {@code buf}; A reference to an matrix containing
+     *                            the image buffer
+     * @param animation_nativeObj {@code animation.getNativeObjAddr()} component of A reference to an Animation
+     *                            structure where the loaded frames will be stored. It should be initialized before the
+     *                            function is called
+     * @param start               The index of the first frame to load. This is optional and defaults to 0
+     * @param count               The number of frames to load. This is optional and defaults to 32767
+     * @return Returns true if the buffer was successfully loaded and frames were extracted; returns false otherwise
+     */
+    private static native boolean imdecodeanimation_0(
+            long buf_nativeObj,
+            long animation_nativeObj,
+            int start,
+            int count);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imdecodeanimation(Mat,Animation,int)}.
+     *
+     * @param buf_nativeObj       native matrix or object handle for {@code buf}; A reference to an matrix containing
+     *                            the image buffer
+     * @param animation_nativeObj {@code animation.getNativeObjAddr()} component of A reference to an Animation
+     *                            structure where the loaded frames will be stored. It should be initialized before the
+     *                            function is called
+     * @param start               The index of the first frame to load. This is optional and defaults to 0
+     * @return Returns true if the buffer was successfully loaded and frames were extracted; returns false otherwise
+     */
+    private static native boolean imdecodeanimation_1(long buf_nativeObj, long animation_nativeObj, int start);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imdecodeanimation(Mat,Animation)}.
+     *
+     * @param buf_nativeObj       native matrix or object handle for {@code buf}; A reference to an matrix containing
+     *                            the image buffer
+     * @param animation_nativeObj {@code animation.getNativeObjAddr()} component of A reference to an Animation
+     *                            structure where the loaded frames will be stored. It should be initialized before the
+     *                            function is called
+     * @return Returns true if the buffer was successfully loaded and frames were extracted; returns false otherwise
+     */
+    private static native boolean imdecodeanimation_2(long buf_nativeObj, long animation_nativeObj);
+
+    /**
+     * Native implementation of
+     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imdecodemulti(Mat,int,List<Mat>,Range)}.
+     *
+     * @param buf_nativeObj      native matrix or object handle for {@code buf}; Input array or vector of bytes
+     * @param flags              Flag that can take values of ImreadModes
+     * @param mats_mat_nativeObj native matrix or object handle for {@code mats_mat}; A vector of Mat objects holding
+     *                           each page, if more than one
+     * @param range_start        {@code range.start} component of A continuous selection of pages
+     * @param range_end          {@code range.end} component of A continuous selection of pages
+     * @return true if the requested pages are decoded successfully
+     */
+    private static native boolean imdecodemulti_0(
+            long buf_nativeObj,
+            int flags,
+            long mats_mat_nativeObj,
+            int range_start,
+            int range_end);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imdecodemulti(Mat,int,List<Mat>)}.
+     *
+     * @param buf_nativeObj      native matrix or object handle for {@code buf}; Input array or vector of bytes
+     * @param flags              Flag that can take values of ImreadModes
+     * @param mats_mat_nativeObj native matrix or object handle for {@code mats_mat}; A vector of Mat objects holding
+     *                           each page, if more than one
+     * @return true if the requested pages are decoded successfully
+     */
+    private static native boolean imdecodemulti_1(long buf_nativeObj, int flags, long mats_mat_nativeObj);
+
+    /**
+     * Native implementation of
+     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imdecodeWithMetadata(Mat,MatOfInt,List<Mat>,int)}.
+     *
+     * @param buf_nativeObj               native matrix or object handle for {@code buf}; Input array or vector of bytes
+     *                                    containing the encoded image data
+     * @param metadataTypes_mat_nativeObj native matrix or object handle for {@code metadataTypes_mat}; Output vector
+     *                                    with types of metadata chucks returned in metadata, see ImageMetadataType
+     * @param metadata_mat_nativeObj      native matrix or object handle for {@code metadata_mat}; Output nested
+     *                                    collection or vector of matrices to store the retrieved metadata
+     * @param flags                       Flag that can take values of ImreadModes
+     * @return native binding handle for The decoded image as a Mat object. If decoding fails, the function returns an
+     *         empty matrix
+     */
+    private static native long imdecodeWithMetadata_0(
+            long buf_nativeObj,
+            long metadataTypes_mat_nativeObj,
+            long metadata_mat_nativeObj,
+            int flags);
+
+    /**
+     * Native implementation of
+     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imencode(String,Mat,MatOfByte,MatOfInt)}.
+     *
+     * @param ext                  File extension that defines the output format. Must include a leading period
+     * @param img_nativeObj        native matrix or object handle for {@code img}; Image to be compressed
+     * @param buf_mat_nativeObj    native matrix or object handle for {@code buf_mat}; Output buffer resized to fit the
+     *                             compressed image
+     * @param params_mat_nativeObj native matrix or object handle for {@code params_mat}; Format-specific parameters.
+     *                             See imwrite and ImwriteFlags
+     * @return true if the encoded bytes are written to buf
+     */
+    private static native boolean imencode_0(
+            String ext,
+            long img_nativeObj,
+            long buf_mat_nativeObj,
+            long params_mat_nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imencode(String,Mat,MatOfByte)}.
+     *
+     * @param ext               File extension that defines the output format. Must include a leading period
+     * @param img_nativeObj     native matrix or object handle for {@code img}; Image to be compressed
+     * @param buf_mat_nativeObj native matrix or object handle for {@code buf_mat}; Output buffer resized to fit the
+     *                          compressed image
+     * @return true if the encoded bytes are written to buf
+     */
+    private static native boolean imencode_1(String ext, long img_nativeObj, long buf_mat_nativeObj);
+
+    /**
+     * Native implementation of
+     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imencodeanimation(String,Animation,MatOfByte,MatOfInt)}.
+     *
+     * @param ext                  The file extension that determines the format of the encoded data
+     * @param animation_nativeObj  {@code animation.getNativeObjAddr()} component of A constant reference to an
+     *                             Animation struct containing the frames and metadata to be encoded
+     * @param buf_mat_nativeObj    native matrix or object handle for {@code buf_mat}; A reference to a vector of
+     *                             unsigned chars where the encoded data will be stored
+     * @param params_mat_nativeObj native matrix or object handle for {@code params_mat}; Optional format-specific
+     *                             parameters encoded as pairs (paramId_1, paramValue_1, paramId_2, paramValue_2, ...).
+     *                             These parameters are used to specify additional options for the encoding process.
+     *                             Refer to for details on possible parameters
+     * @return Returns true if the animation was successfully encoded; returns false otherwise
+     */
+    private static native boolean imencodeanimation_0(
+            String ext,
+            long animation_nativeObj,
+            long buf_mat_nativeObj,
+            long params_mat_nativeObj);
+
+    /**
+     * Native implementation of
+     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imencodeanimation(String,Animation,MatOfByte)}.
+     *
+     * @param ext                 The file extension that determines the format of the encoded data
+     * @param animation_nativeObj {@code animation.getNativeObjAddr()} component of A constant reference to an Animation
+     *                            struct containing the frames and metadata to be encoded
+     * @param buf_mat_nativeObj   native matrix or object handle for {@code buf_mat}; A reference to a vector of
+     *                            unsigned chars where the encoded data will be stored
+     * @return Returns true if the animation was successfully encoded; returns false otherwise
+     */
+    private static native boolean imencodeanimation_1(String ext, long animation_nativeObj, long buf_mat_nativeObj);
+
+    /**
+     * Native implementation of
+     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imencodemulti(String,List<Mat>,MatOfByte,MatOfInt)}.
+     *
+     * @param ext                  File extension that defines the output format. Must include a leading period
+     * @param imgs_mat_nativeObj   native matrix or object handle for {@code imgs_mat}; Vector of images to be written
+     * @param buf_mat_nativeObj    native matrix or object handle for {@code buf_mat}; Output buffer resized to fit the
+     *                             compressed data
+     * @param params_mat_nativeObj native matrix or object handle for {@code params_mat}; Format-specific parameters.
+     *                             See imwrite and ImwriteFlags
+     * @return true if the supplied images are encoded into buf
+     */
+    private static native boolean imencodemulti_0(
+            String ext,
+            long imgs_mat_nativeObj,
+            long buf_mat_nativeObj,
+            long params_mat_nativeObj);
+
+    /**
+     * Native implementation of
+     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imencodemulti(String,List<Mat>,MatOfByte)}.
+     *
+     * @param ext                File extension that defines the output format. Must include a leading period
+     * @param imgs_mat_nativeObj native matrix or object handle for {@code imgs_mat}; Vector of images to be written
+     * @param buf_mat_nativeObj  native matrix or object handle for {@code buf_mat}; Output buffer resized to fit the
+     *                           compressed data
+     * @return true if the supplied images are encoded into buf
+     */
+    private static native boolean imencodemulti_1(String ext, long imgs_mat_nativeObj, long buf_mat_nativeObj);
+
+    /**
+     * Native implementation of
+     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imencodeWithMetadata(String,Mat,MatOfInt,List<Mat>,MatOfByte,MatOfInt)}.
+     *
+     * @param ext                         File extension that defines the output format. Must include a leading period
+     * @param img_nativeObj               native matrix or object handle for {@code img}; Image to be compressed
+     * @param metadataTypes_mat_nativeObj native matrix or object handle for {@code metadataTypes_mat}; Vector with
+     *                                    types of metadata chucks stored in metadata to write, see ImageMetadataType
+     * @param metadata_mat_nativeObj      native matrix or object handle for {@code metadata_mat}; Vector of vectors or
+     *                                    vector of matrices with chunks of metadata to store into the file
+     * @param buf_mat_nativeObj           native matrix or object handle for {@code buf_mat}; Output buffer resized to
+     *                                    fit the compressed image
+     * @param params_mat_nativeObj        native matrix or object handle for {@code params_mat}; Format-specific
+     *                                    parameters. See imwrite and ImwriteFlags
+     * @return true if the encoded image and supported metadata are written to buf
+     */
+    private static native boolean imencodeWithMetadata_0(
+            String ext,
+            long img_nativeObj,
+            long metadataTypes_mat_nativeObj,
+            long metadata_mat_nativeObj,
+            long buf_mat_nativeObj,
+            long params_mat_nativeObj);
+
+    /**
+     * Native implementation of
+     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imencodeWithMetadata(String,Mat,MatOfInt,List<Mat>,MatOfByte)}.
+     *
+     * @param ext                         File extension that defines the output format. Must include a leading period
+     * @param img_nativeObj               native matrix or object handle for {@code img}; Image to be compressed
+     * @param metadataTypes_mat_nativeObj native matrix or object handle for {@code metadataTypes_mat}; Vector with
+     *                                    types of metadata chucks stored in metadata to write, see ImageMetadataType
+     * @param metadata_mat_nativeObj      native matrix or object handle for {@code metadata_mat}; Vector of vectors or
+     *                                    vector of matrices with chunks of metadata to store into the file
+     * @param buf_mat_nativeObj           native matrix or object handle for {@code buf_mat}; Output buffer resized to
+     *                                    fit the compressed image
+     * @return true if the encoded image and supported metadata are written to buf
+     */
+    private static native boolean imencodeWithMetadata_1(
+            String ext,
+            long img_nativeObj,
+            long metadataTypes_mat_nativeObj,
+            long metadata_mat_nativeObj,
+            long buf_mat_nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imread(String,int)}.
+     *
+     * @param filename Name of file to be loaded
+     * @param flags    Flag that can take values of ImreadModes, default with IMREAD_COLOR_BGR. Note: The image passing
+     *                 through the img parameter can be pre-allocated. The memory is reused if the shape and the type
+     *                 match with the load image
+     * @return native binding handle for the loaded image, or an empty matrix when reading or decoding fails
+     */
+    private static native long imread_0(String filename, int flags);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imread(String)}.
+     *
+     * @param filename Name of file to be loaded
+     * @return native binding handle for the loaded image, or an empty matrix when reading or decoding fails
+     */
+    private static native long imread_1(String filename);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imread(String,Mat,int)}.
+     *
+     * @param filename      Name of file to be loaded
+     * @param dst_nativeObj native matrix or object handle for {@code dst}; object in which the image will be loaded
+     * @param flags         Flag that can take values of ImreadModes, default with IMREAD_COLOR_BGR. Note: The image
+     *                      passing through the img parameter can be pre-allocated. The memory is reused if the shape
+     *                      and the type match with the load image
+     */
+    private static native void imread_2(String filename, long dst_nativeObj, int flags);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imread(String,Mat)}.
+     *
+     * @param filename      Name of file to be loaded
+     * @param dst_nativeObj native matrix or object handle for {@code dst}; object in which the image will be loaded
+     */
+    private static native void imread_3(String filename, long dst_nativeObj);
+
+    /**
+     * Native implementation of
+     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imreadanimation(String,Animation,int,int)}.
+     *
+     * @param filename            A string containing the path to the file
+     * @param animation_nativeObj {@code animation.getNativeObjAddr()} component of A reference to an Animation
+     *                            structure where the loaded frames will be stored. It should be initialized before the
+     *                            function is called
+     * @param start               The index of the first frame to load. This is optional and defaults to 0
+     * @param count               The number of frames to load. This is optional and defaults to 32767
+     * @return Returns true if the file was successfully loaded and frames were extracted; returns false otherwise
+     */
+    private static native boolean imreadanimation_0(String filename, long animation_nativeObj, int start, int count);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imreadanimation(String,Animation,int)}.
+     *
+     * @param filename            A string containing the path to the file
+     * @param animation_nativeObj {@code animation.getNativeObjAddr()} component of A reference to an Animation
+     *                            structure where the loaded frames will be stored. It should be initialized before the
+     *                            function is called
+     * @param start               The index of the first frame to load. This is optional and defaults to 0
+     * @return Returns true if the file was successfully loaded and frames were extracted; returns false otherwise
+     */
+    private static native boolean imreadanimation_1(String filename, long animation_nativeObj, int start);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imreadanimation(String,Animation)}.
+     *
+     * @param filename            A string containing the path to the file
+     * @param animation_nativeObj {@code animation.getNativeObjAddr()} component of A reference to an Animation
+     *                            structure where the loaded frames will be stored. It should be initialized before the
+     *                            function is called
+     * @return Returns true if the file was successfully loaded and frames were extracted; returns false otherwise
+     */
+    private static native boolean imreadanimation_2(String filename, long animation_nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imreadmulti(String,List<Mat>,int)}.
+     *
+     * @param filename           Name of file to be loaded
+     * @param mats_mat_nativeObj native matrix or object handle for {@code mats_mat}; A vector of Mat objects holding
+     *                           each page
+     * @param flags              Flag that can take values of ImreadModes, default with IMREAD_ANYCOLOR
+     * @return true if the requested pages are loaded successfully
+     */
+    private static native boolean imreadmulti_0(String filename, long mats_mat_nativeObj, int flags);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imreadmulti(String,List<Mat>)}.
+     *
+     * @param filename           Name of file to be loaded
+     * @param mats_mat_nativeObj native matrix or object handle for {@code mats_mat}; A vector of Mat objects holding
+     *                           each page
+     * @return true if the requested pages are loaded successfully
+     */
+    private static native boolean imreadmulti_1(String filename, long mats_mat_nativeObj);
+
+    /**
+     * Native implementation of
+     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imreadmulti(String,List<Mat>,int,int,int)}.
+     *
+     * @param filename           Name of file to be loaded
+     * @param mats_mat_nativeObj native matrix or object handle for {@code mats_mat}; A vector of Mat objects holding
+     *                           each page
+     * @param start              Start index of the image to load
+     * @param count              Count number of images to load
+     * @param flags              Flag that can take values of ImreadModes, default with IMREAD_ANYCOLOR
+     * @return true if the requested pages are loaded successfully
+     */
+    private static native boolean imreadmulti_2(
+            String filename,
+            long mats_mat_nativeObj,
+            int start,
+            int count,
+            int flags);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imreadmulti(String,List<Mat>,int,int)}.
+     *
+     * @param filename           Name of file to be loaded
+     * @param mats_mat_nativeObj native matrix or object handle for {@code mats_mat}; A vector of Mat objects holding
+     *                           each page
+     * @param start              Start index of the image to load
+     * @param count              Count number of images to load
+     * @return true if the requested pages are loaded successfully
+     */
+    private static native boolean imreadmulti_3(String filename, long mats_mat_nativeObj, int start, int count);
+
+    /**
+     * Native implementation of
+     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imreadWithMetadata(String,MatOfInt,List<Mat>,int)}.
+     *
+     * @param filename                    Name of the file to be loaded
+     * @param metadataTypes_mat_nativeObj native matrix or object handle for {@code metadataTypes_mat}; Output vector
+     *                                    with types of metadata chunks returned in metadata, see ImageMetadataType
+     * @param metadata_mat_nativeObj      native matrix or object handle for {@code metadata_mat}; Output nested
+     *                                    collection or vector of matrices to store the retrieved metadata
+     * @param flags                       Flag that can take values of ImreadModes
+     * @return native binding handle for The loaded image as a Mat object. If the image cannot be read, the function
+     *         returns an empty matrix
+     */
+    private static native long imreadWithMetadata_0(
+            String filename,
+            long metadataTypes_mat_nativeObj,
+            long metadata_mat_nativeObj,
+            int flags);
+
+    /**
+     * Native implementation of
+     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imreadWithMetadata(String,MatOfInt,List<Mat>)}.
+     *
+     * @param filename                    Name of the file to be loaded
+     * @param metadataTypes_mat_nativeObj native matrix or object handle for {@code metadataTypes_mat}; Output vector
+     *                                    with types of metadata chunks returned in metadata, see ImageMetadataType
+     * @param metadata_mat_nativeObj      native matrix or object handle for {@code metadata_mat}; Output nested
+     *                                    collection or vector of matrices to store the retrieved metadata
+     * @return native binding handle for The loaded image as a Mat object. If the image cannot be read, the function
+     *         returns an empty matrix
+     */
+    private static native long imreadWithMetadata_1(
+            String filename,
+            long metadataTypes_mat_nativeObj,
+            long metadata_mat_nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imwrite(String,Mat,MatOfInt)}.
+     *
+     * @param filename             Name of the file
+     * @param img_nativeObj        native matrix or object handle for {@code img}; (Mat or vector of Mat) Image or
+     *                             Images to be saved
+     * @param params_mat_nativeObj native matrix or object handle for {@code params_mat}; Format-specific parameters
+     *                             encoded as pairs (paramId_1, paramValue_1, paramId_2, paramValue_2, ... .) see
+     *                             ImwriteFlags
+     * @return true if the image is successfully written to the specified file; false otherwise
+     */
+    private static native boolean imwrite_0(String filename, long img_nativeObj, long params_mat_nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imwrite(String,Mat)}.
+     *
+     * @param filename      Name of the file
+     * @param img_nativeObj native matrix or object handle for {@code img}; (Mat or vector of Mat) Image or Images to be
+     *                      saved
+     * @return true if the image is successfully written to the specified file; false otherwise
+     */
+    private static native boolean imwrite_1(String filename, long img_nativeObj);
+
+    /**
+     * Native implementation of
+     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imwriteanimation(String,Animation,MatOfInt)}.
+     *
+     * @param filename             The name of the file where the animation will be saved. The file extension determines
+     *                             the format
+     * @param animation_nativeObj  {@code animation.getNativeObjAddr()} component of A constant reference to an
+     *                             Animation struct containing the frames and metadata to be saved
+     * @param params_mat_nativeObj native matrix or object handle for {@code params_mat}; Optional format-specific
+     *                             parameters encoded as pairs (paramId_1, paramValue_1, paramId_2, paramValue_2, ...).
+     *                             These parameters are used to specify additional options for the encoding process.
+     *                             Refer to for details on possible parameters
+     * @return Returns true if the animation was successfully saved; returns false otherwise
+     */
+    private static native boolean imwriteanimation_0(
+            String filename,
+            long animation_nativeObj,
+            long params_mat_nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imwriteanimation(String,Animation)}.
+     *
+     * @param filename            The name of the file where the animation will be saved. The file extension determines
+     *                            the format
+     * @param animation_nativeObj {@code animation.getNativeObjAddr()} component of A constant reference to an Animation
+     *                            struct containing the frames and metadata to be saved
+     * @return Returns true if the animation was successfully saved; returns false otherwise
+     */
+    private static native boolean imwriteanimation_1(String filename, long animation_nativeObj);
+
+    /**
+     * Native implementation of
+     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imwritemulti(String,List<Mat>,MatOfInt)}.
+     *
+     * @param filename             path of the input or output file
+     * @param img_mat_nativeObj    native matrix or object handle for {@code img_mat}; image to process or annotate
+     * @param params_mat_nativeObj native matrix or object handle for {@code params_mat}; codec-specific encoding
+     *                             options as integer key/value pairs
+     * @return true if the image collection is written successfully
+     */
+    private static native boolean imwritemulti_0(String filename, long img_mat_nativeObj, long params_mat_nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imwritemulti(String,List<Mat>)}.
+     *
+     * @param filename          path of the input or output file
+     * @param img_mat_nativeObj native matrix or object handle for {@code img_mat}; image to process or annotate
+     * @return true if the image collection is written successfully
+     */
+    private static native boolean imwritemulti_1(String filename, long img_mat_nativeObj);
+
+    /**
+     * Native implementation of
+     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imwriteWithMetadata(String,Mat,MatOfInt,List<Mat>,MatOfInt)}.
+     *
+     * @param filename                    Name of the file. As with imwrite, image format is determined by the file
+     *                                    extension
+     * @param img_nativeObj               native matrix or object handle for {@code img}; (Mat or vector of Mat) Image
+     *                                    or Images to be saved
+     * @param metadataTypes_mat_nativeObj native matrix or object handle for {@code metadataTypes_mat}; Vector with
+     *                                    types of metadata chucks stored in metadata to write, see ImageMetadataType
+     * @param metadata_mat_nativeObj      native matrix or object handle for {@code metadata_mat}; Vector of vectors or
+     *                                    vector of matrices with chunks of metadata to store into the file
+     * @param params_mat_nativeObj        native matrix or object handle for {@code params_mat}; Format-specific
+     *                                    parameters encoded as pairs (paramId_1, paramValue_1, paramId_2, paramValue_2,
+     *                                    ... .) see ImwriteFlags
+     * @return true if the image and supported metadata are written successfully
+     */
+    private static native boolean imwriteWithMetadata_0(
+            String filename,
+            long img_nativeObj,
+            long metadataTypes_mat_nativeObj,
+            long metadata_mat_nativeObj,
+            long params_mat_nativeObj);
+
+    /**
+     * Native implementation of
+     * {@link org.miaixz.bus.opencv.imgcodecs.Imgcodecs#imwriteWithMetadata(String,Mat,MatOfInt,List<Mat>)}.
+     *
+     * @param filename                    Name of the file. As with imwrite, image format is determined by the file
+     *                                    extension
+     * @param img_nativeObj               native matrix or object handle for {@code img}; (Mat or vector of Mat) Image
+     *                                    or Images to be saved
+     * @param metadataTypes_mat_nativeObj native matrix or object handle for {@code metadataTypes_mat}; Vector with
+     *                                    types of metadata chucks stored in metadata to write, see ImageMetadataType
+     * @param metadata_mat_nativeObj      native matrix or object handle for {@code metadata_mat}; Vector of vectors or
+     *                                    vector of matrices with chunks of metadata to store into the file
+     * @return true if the image and supported metadata are written successfully
+     */
+    private static native boolean imwriteWithMetadata_1(
+            String filename,
+            long img_nativeObj,
+            long metadataTypes_mat_nativeObj,
+            long metadata_mat_nativeObj);
 
 }

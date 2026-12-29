@@ -38,11 +38,13 @@ import org.miaixz.bus.core.lang.annotation.Immutable;
 public interface Display {
 
     /**
-     * The decoded display information.
+     * Gets the mode in which the windowing system is currently driving this display.
      *
-     * @return the decoded display information
+     * @return an optional containing the current display mode, or an empty optional if it is unavailable
      */
-    DisplayInfo getDisplayInfo();
+    default Optional<DisplayMode> getCurrentMode() {
+        return Optional.empty();
+    }
 
     /**
      * Gets the system-level device identification for this display. The value is platform-specific, such as a Linux DRM
@@ -55,20 +57,18 @@ public interface Display {
     }
 
     /**
+     * The decoded display information.
+     *
+     * @return the decoded display information
+     */
+    DisplayInfo getDisplayInfo();
+
+    /**
      * Gets the X11 output name for this display as reported by {@code xrandr}.
      *
      * @return an optional containing the output name, or an empty optional if it is not available
      */
     default Optional<String> getOutputName() {
-        return Optional.empty();
-    }
-
-    /**
-     * Gets the mode in which the windowing system is currently driving this display.
-     *
-     * @return an optional containing the current display mode, or an empty optional if it is unavailable
-     */
-    default Optional<DisplayMode> getCurrentMode() {
         return Optional.empty();
     }
 

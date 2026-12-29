@@ -51,32 +51,21 @@ public class DrmEdid {
     }
 
     /**
-     * Reads EDID byte arrays from {@code /sys/class/drm} for all connected displays.
-     *
-     * @return a list of EDID byte arrays, or an empty list if none are found
-     */
-    public static List<byte[]> getEdidArrays() {
-        return getEdidArrays(new File(SysPath.DRM));
-    }
-
-    /**
-     * Reads EDID byte arrays from the given DRM directory.
-     *
-     * @param drmDir the directory containing card connector subdirectories
-     * @return a list of EDID byte arrays, or an empty list if none are found
-     */
-    static List<byte[]> getEdidArrays(File drmDir) {
-        return Collections
-                .unmodifiableList(getDisplayData(drmDir).stream().map(Triplet::getRight).collect(Collectors.toList()));
-    }
-
-    /**
      * Reads display data from {@code /sys/class/drm} for all connected displays.
      *
      * @return a list of connector name, connector identifier, and EDID byte array triplets
      */
     public static List<Triplet<String, Integer, byte[]>> getDisplayData() {
         return getDisplayData(new File(SysPath.DRM));
+    }
+
+    /**
+     * Reads EDID byte arrays from {@code /sys/class/drm} for all connected displays.
+     *
+     * @return a list of EDID byte arrays, or an empty list if none are found
+     */
+    public static List<byte[]> getEdidArrays() {
+        return getEdidArrays(new File(SysPath.DRM));
     }
 
     /**
@@ -120,6 +109,17 @@ public class DrmEdid {
             }
         }
         return Collections.unmodifiableList(displays);
+    }
+
+    /**
+     * Reads EDID byte arrays from the given DRM directory.
+     *
+     * @param drmDir the directory containing card connector subdirectories
+     * @return a list of EDID byte arrays, or an empty list if none are found
+     */
+    static List<byte[]> getEdidArrays(File drmDir) {
+        return Collections
+                .unmodifiableList(getDisplayData(drmDir).stream().map(Triplet::getRight).collect(Collectors.toList()));
     }
 
 }

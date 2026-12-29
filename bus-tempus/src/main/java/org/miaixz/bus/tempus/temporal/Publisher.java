@@ -32,14 +32,6 @@ package org.miaixz.bus.tempus.temporal;
 public interface Publisher extends AutoCloseable {
 
     /**
-     * Publishes a workflow execution with the specified arguments.
-     *
-     * @param args the workflow arguments
-     * @return the Temporal run identifier
-     */
-    String publish(Object... args);
-
-    /**
      * Closes this publisher and releases any resources.
      * <p>
      * Default implementations should remain no-ops because the interface does not own concrete resources.
@@ -48,5 +40,13 @@ public interface Publisher extends AutoCloseable {
     default void close() {
 
     }
+
+    /**
+     * Publishes a workflow execution with the specified arguments.
+     *
+     * @param args the workflow arguments
+     * @return the Temporal run identifier
+     */
+    String publish(Object... args);
 
 }

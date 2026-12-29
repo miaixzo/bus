@@ -73,6 +73,40 @@ public class SessionLifecycle {
     }
 
     /**
+     * Completes cancellation.
+     *
+     * @param cause cancellation cause
+     * @return true when state changed
+     */
+    public boolean cancel(final Throwable cause) {
+        unregister.run();
+        final Throwable current = require(cause, "Cancellation cause");
+        final boolean changed = scope.cancel(current);
+        cancellation.cancel(current);
+        return changed;
+    }
+
+    /**
+     * Completes normal session closure.
+     *
+     * @param source listener source
+     * @return true when state changed
+     */
+    public boolean close(final Object source) {
+        unregister.run();
+        return scope.close(source);
+    }
+
+    /**
+     * Starts graceful termination.
+     *
+     * @return true when state changed
+     */
+    public boolean closing() {
+        return scope.closing();
+    }
+
+    /**
      * Creates a session lifecycle with explicit runtime collaborators.
      *
      * @param source        session callback source
@@ -103,68 +137,13 @@ public class SessionLifecycle {
     }
 
     /**
-     * Validates required collaborators.
+     * Emits a lifecycle observation.
      *
-     * @param value value
-     * @param name  diagnostic name
-     * @param <T>   value type
-     * @return validated value
+     * @param marker marker
+     * @param cause  optional cause
      */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
-     * Returns the public lifecycle state.
-     *
-     * @return current state
-     */
-    public State state() {
-        return scope.state();
-    }
-
-    /**
-     * Marks the session available.
-     *
-     * @param source listener source
-     * @return true when state changed
-     */
-    public boolean open(final Object source) {
-        return scope.open(source);
-    }
-
-    /**
-     * Starts graceful termination.
-     *
-     * @return true when state changed
-     */
-    public boolean closing() {
-        return scope.closing();
-    }
-
-    /**
-     * Completes normal session closure.
-     *
-     * @param source listener source
-     * @return true when state changed
-     */
-    public boolean close(final Object source) {
-        unregister.run();
-        return scope.close(source);
-    }
-
-    /**
-     * Completes cancellation.
-     *
-     * @param cause cancellation cause
-     * @return true when state changed
-     */
-    public boolean cancel(final Throwable cause) {
-        unregister.run();
-        final Throwable current = require(cause, "Cancellation cause");
-        final boolean changed = scope.cancel(current);
-        cancellation.cancel(current);
-        return changed;
+    public void emit(final ObservationMarker marker, final Throwable cause) {
+        scope.emit(marker, cause);
     }
 
     /**
@@ -179,13 +158,34 @@ public class SessionLifecycle {
     }
 
     /**
-     * Emits a lifecycle observation.
+     * Marks the session available.
      *
-     * @param marker marker
-     * @param cause  optional cause
+     * @param source listener source
+     * @return true when state changed
      */
-    public void emit(final ObservationMarker marker, final Throwable cause) {
-        scope.emit(marker, cause);
+    public boolean open(final Object source) {
+        return scope.open(source);
+    }
+
+    /**
+     * Returns the public lifecycle state.
+     *
+     * @return current state
+     */
+    public State state() {
+        return scope.state();
+    }
+
+    /**
+     * Validates required collaborators.
+     *
+     * @param value value
+     * @param name  diagnostic name
+     * @param <T>   value type
+     * @return validated value
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
 }

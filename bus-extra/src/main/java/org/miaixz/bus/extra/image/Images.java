@@ -116,6 +116,102 @@ public class Images implements Flushable, Serializable {
     }
 
     /**
+     * Flushes the source and target images to free resources. This method is designed to be overridden by subclasses
+     * for custom resource cleanup. When overriding, ensure all image resources are properly released and the method is
+     * idempotent (safe to call multiple times).
+     * <p>
+     * Subclasses should call {@code super.flush()} to ensure proper cleanup of inherited resources.
+     */
+    @Override
+    public void flush() {
+        ImageKit.flush(this.srcImage);
+        ImageKit.flush(this.targetImage);
+    }
+
+    /**
+     * Converts the image to a binary (black and white) image.
+     *
+     * @return This {@code Images} instance for method chaining.
+     */
+    public Images binary() {
+        this.targetImage = ImageKit.copyImage(getValidSrcImg(), BufferedImage.TYPE_BYTE_BINARY);
+        return this;
+    }
+
+    /**
+     * Crops the image to the specified rectangle.
+     *
+     * @param rectangle The {@link Rectangle} defining the crop area.
+     * @return This {@code Images} instance for method chaining.
+     */
+    public Images cut(final Rectangle rectangle) {
+        final Image srcImage = getValidSrcImg();
+        fixRectangle(rectangle, srcImage.getWidth(null), srcImage.getHeight(null));
+
+        final ImageFilter cropFilter = new CropImageFilter(rectangle.x, rectangle.y, rectangle.width, rectangle.height);
+        this.targetImage = ImageKit.filter(cropFilter, srcImage);
+        return this;
+    }
+
+    /**
+     * Cuts a circular area from the image, with the diameter being the smaller of the image's width and height.
+     *
+     * @param x The starting x-coordinate.
+     * @param y The starting y-coordinate.
+     * @return This {@code Images} instance for method chaining.
+     */
+    public Images cut(final int x, final int y) {
+        return cut(x, y, -1);
+    }
+
+    /**
+     * Cuts a circular area from the image with a specified radius.
+     *
+     * @param x      The starting x-coordinate.
+     * @param y      The starting y-coordinate.
+     * @param radius The radius of the circle. If less than 0, the diameter is the smaller of the image's width and
+     *               height.
+     * @return This {@code Images} instance for method chaining.
+     */
+    public Images cut(int x, int y, final int radius) {
+        final Image srcImage = getValidSrcImg();
+        final int width = srcImage.getWidth(null);
+        final int height = srcImage.getHeight(null);
+
+        final int diameter = radius > 0 ? radius * 2 : Math.min(width, height);
+        final BufferedImage targetImage = new BufferedImage(diameter, diameter, BufferedImage.TYPE_INT_ARGB);
+        final Graphics2D g = targetImage.createGraphics();
+        g.setClip(new Ellipse2D.Double(0, 0, diameter, diameter));
+
+        if (this.positionBaseCentre) {
+            x = x - width / 2 + diameter / 2;
+            y = y - height / 2 + diameter / 2;
+        }
+        g.drawImage(srcImage, x, y, null);
+        g.dispose();
+        this.targetImage = targetImage;
+        return this;
+    }
+
+    /**
+     * Flips the image horizontally.
+     *
+     * @return This {@code Images} instance for method chaining.
+     */
+    public Images flip() {
+        final Image image = getValidSrcImg();
+        final int width = image.getWidth(null);
+        final int height = image.getHeight(null);
+        final BufferedImage targetImg = new BufferedImage(width, height, getTypeInt());
+        final Graphics2D graphics2d = targetImg.createGraphics();
+        graphics2d.drawImage(image, 0, 0, width, height, width, 0, 0, height, null);
+        graphics2d.dispose();
+
+        this.targetImage = targetImg;
+        return this;
+    }
+
+    /**
      * Creates an {@code Images} instance from an image file path.
      *
      * @param imagePath The path to the image file.
@@ -186,283 +282,12 @@ public class Images implements Flushable, Serializable {
     }
 
     /**
-     * Calculates the dimensions of an image after rotation.
+     * Retrieves the processed image.
      *
-     * @param width  The original width.
-     * @param height The original height.
-     * @param degree The rotation angle in degrees.
-     * @return A {@link Rectangle} representing the new dimensions.
+     * @return The processed {@link Image}.
      */
-    private static Rectangle calcRotatedSize(int width, int height, int degree) {
-        if (degree < 0) {
-            degree += 360;
-        }
-        if (degree >= 90) {
-            if (degree / 90 % 2 == 1) {
-                final int temp = height;
-                height = width;
-                width = temp;
-            }
-            degree = degree % 90;
-        }
-        final double r = Math.sqrt(height * height + width * width) / 2;
-        final double len = 2 * Math.sin(Math.toRadians(degree) / 2) * r;
-        final double angel_alpha = (Math.PI - Math.toRadians(degree)) / 2;
-        final double angel_dalta_width = Math.atan((double) height / width);
-        final double angel_dalta_height = Math.atan((double) width / height);
-        final int len_dalta_width = (int) (len * Math.cos(Math.PI - angel_alpha - angel_dalta_width));
-        final int len_dalta_height = (int) (len * Math.cos(Math.PI - angel_alpha - angel_dalta_height));
-        final int des_width = width + len_dalta_width * 2;
-        final int des_height = height + len_dalta_height * 2;
-
-        return new Rectangle(des_width, des_height);
-    }
-
-    /**
-     * Sets the target image file format for writing.
-     *
-     * @param imgType The image format (e.g., "jpg", "png").
-     * @return This {@code Images} instance for method chaining.
-     */
-    public Images setTargetImageType(final String imgType) {
-        this.targetImageType = imgType;
-        return this;
-    }
-
-    /**
-     * Sets whether to calculate x, y coordinates from the center as the origin.
-     *
-     * @param positionBaseCentre {@code true} to use the center as the origin, {@code false} for the top-left corner.
-     * @return This {@code Images} instance for method chaining.
-     */
-    public Images setPositionBaseCentre(final boolean positionBaseCentre) {
-        this.positionBaseCentre = positionBaseCentre;
-        return this;
-    }
-
-    /**
-     * Sets the image output quality for compression (0.0 to 1.0).
-     *
-     * @param quality The quality, a float between 0.0 and 1.0.
-     * @return This {@code Images} instance for method chaining.
-     */
-    public Images setQuality(final double quality) {
-        return setQuality((float) quality);
-    }
-
-    /**
-     * Sets the image output quality for compression (0.0 to 1.0).
-     *
-     * @param quality The quality, a float between 0.0 and 1.0.
-     * @return This {@code Images} instance for method chaining.
-     */
-    public Images setQuality(final float quality) {
-        if (quality > 0 && quality < 1) {
-            this.quality = quality;
-        } else {
-            this.quality = 1;
-        }
-        return this;
-    }
-
-    /**
-     * Sets the background color of the image.
-     *
-     * @param backgroundColor The background color.
-     * @return This {@code Images} instance for method chaining.
-     */
-    public Images setBackgroundColor(final Color backgroundColor) {
-        this.backgroundColor = backgroundColor;
-        return this;
-    }
-
-    /**
-     * Scales the image by a given ratio.
-     *
-     * @param scale The scaling ratio. Greater than 1 for enlargement, between 0 and 1 for reduction.
-     * @return This {@code Images} instance for method chaining.
-     */
-    public Images scale(float scale) {
-        if (scale < 0) {
-            scale = -scale;
-        }
-        final Image srcImg = getValidSrcImg();
-
-        if (ImageKit.IMAGE_TYPE_PNG.equals(this.targetImageType)) {
-            final double scaleDouble = MathKit.toDouble(scale);
-            this.targetImage = ImageKit.transform(
-                    AffineTransform.getScaleInstance(scaleDouble, scaleDouble),
-                    ImageKit.toBufferedImage(srcImg, this.targetImageType));
-        } else {
-            final int width = MathKit.mul(srcImg.getWidth(null), scale).intValue();
-            final int height = MathKit.mul(srcImg.getHeight(null), scale).intValue();
-            scale(width, height);
-        }
-        return this;
-    }
-
-    /**
-     * Scales the image to the specified width and height. This may cause distortion.
-     *
-     * @param width  The target width.
-     * @param height The target height.
-     * @return This {@code Images} instance for method chaining.
-     */
-    public Images scale(final int width, final int height) {
-        return scale(width, height, Image.SCALE_SMOOTH);
-    }
-
-    /**
-     * Scales the image to the specified width and height with a specific scaling algorithm.
-     *
-     * @param width     The target width.
-     * @param height    The target height.
-     * @param scaleType The scaling algorithm (e.g., {@link Image#SCALE_SMOOTH}).
-     * @return This {@code Images} instance for method chaining.
-     */
-    public Images scale(final int width, final int height, final int scaleType) {
-        final Image srcImg = getValidSrcImg();
-
-        final int srcHeight = srcImg.getHeight(null);
-        final int srcWidth = srcImg.getWidth(null);
-        if (srcHeight == height && srcWidth == width) {
-            this.targetImage = srcImg;
-            return this;
-        }
-
-        if (ImageKit.IMAGE_TYPE_PNG.equals(this.targetImageType)) {
-            final double sx = MathKit.div(width, srcWidth).doubleValue();
-            final double sy = MathKit.div(height, srcHeight).doubleValue();
-            this.targetImage = ImageKit.transform(
-                    AffineTransform.getScaleInstance(sx, sy),
-                    ImageKit.toBufferedImage(srcImg, this.targetImageType));
-        } else {
-            this.targetImage = srcImg.getScaledInstance(width, height, scaleType);
-        }
-
-        return this;
-    }
-
-    /**
-     * Scales the image proportionally to fit within the given dimensions, filling blank space with a fixed color.
-     *
-     * @param width      The target width.
-     * @param height     The target height.
-     * @param fixedColor The color to fill the blank space, or null for no fill.
-     * @return This {@code Images} instance for method chaining.
-     */
-    public Images scale(final int width, final int height, final Color fixedColor) {
-        Image srcImage = getValidSrcImg();
-        int srcHeight = srcImage.getHeight(null);
-        int srcWidth = srcImage.getWidth(null);
-        final double heightRatio = MathKit.div(height, srcHeight).doubleValue();
-        final double widthRatio = MathKit.div(width, srcWidth).doubleValue();
-
-        if (MathKit.equals(heightRatio, widthRatio)) {
-            scale(width, height);
-        } else if (widthRatio < heightRatio) {
-            scale(width, (int) (srcHeight * widthRatio));
-        } else {
-            scale((int) (srcWidth * heightRatio), height);
-        }
-
-        srcImage = getValidSrcImg();
-        srcHeight = srcImage.getHeight(null);
-        srcWidth = srcImage.getWidth(null);
-
-        final BufferedImage image = new BufferedImage(width, height, getTypeInt());
-        final Graphics2D g = image.createGraphics();
-
-        if (null != fixedColor) {
-            g.setBackground(fixedColor);
-            g.clearRect(0, 0, width, height);
-        }
-
-        g.drawImage(srcImage, (width - srcWidth) / 2, (height - srcHeight) / 2, srcWidth, srcHeight, fixedColor, null);
-
-        g.dispose();
-        this.targetImage = image;
-        return this;
-    }
-
-    /**
-     * Crops the image to the specified rectangle.
-     *
-     * @param rectangle The {@link Rectangle} defining the crop area.
-     * @return This {@code Images} instance for method chaining.
-     */
-    public Images cut(final Rectangle rectangle) {
-        final Image srcImage = getValidSrcImg();
-        fixRectangle(rectangle, srcImage.getWidth(null), srcImage.getHeight(null));
-
-        final ImageFilter cropFilter = new CropImageFilter(rectangle.x, rectangle.y, rectangle.width, rectangle.height);
-        this.targetImage = ImageKit.filter(cropFilter, srcImage);
-        return this;
-    }
-
-    /**
-     * Cuts a circular area from the image, with the diameter being the smaller of the image's width and height.
-     *
-     * @param x The starting x-coordinate.
-     * @param y The starting y-coordinate.
-     * @return This {@code Images} instance for method chaining.
-     */
-    public Images cut(final int x, final int y) {
-        return cut(x, y, -1);
-    }
-
-    /**
-     * Cuts a circular area from the image with a specified radius.
-     *
-     * @param x      The starting x-coordinate.
-     * @param y      The starting y-coordinate.
-     * @param radius The radius of the circle. If less than 0, the diameter is the smaller of the image's width and
-     *               height.
-     * @return This {@code Images} instance for method chaining.
-     */
-    public Images cut(int x, int y, final int radius) {
-        final Image srcImage = getValidSrcImg();
-        final int width = srcImage.getWidth(null);
-        final int height = srcImage.getHeight(null);
-
-        final int diameter = radius > 0 ? radius * 2 : Math.min(width, height);
-        final BufferedImage targetImage = new BufferedImage(diameter, diameter, BufferedImage.TYPE_INT_ARGB);
-        final Graphics2D g = targetImage.createGraphics();
-        g.setClip(new Ellipse2D.Double(0, 0, diameter, diameter));
-
-        if (this.positionBaseCentre) {
-            x = x - width / 2 + diameter / 2;
-            y = y - height / 2 + diameter / 2;
-        }
-        g.drawImage(srcImage, x, y, null);
-        g.dispose();
-        this.targetImage = targetImage;
-        return this;
-    }
-
-    /**
-     * Applies rounded corners to the image.
-     *
-     * @param arc The arc ratio for the corners (0.0 to 1.0), relative to the smaller of the image's width and height.
-     * @return This {@code Images} instance for method chaining.
-     */
-    public Images round(double arc) {
-        final Image srcImage = getValidSrcImg();
-        final int width = srcImage.getWidth(null);
-        final int height = srcImage.getHeight(null);
-
-        arc = MathKit.mul(arc, Math.min(width, height)).doubleValue();
-
-        final BufferedImage targetImage = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        final Graphics2D g2 = targetImage.createGraphics();
-        g2.setComposite(AlphaComposite.Src);
-        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g2.fill(new RoundRectangle2D.Double(0, 0, width, height, arc, arc));
-        g2.setComposite(AlphaComposite.SrcAtop);
-        g2.drawImage(srcImage, 0, 0, null);
-        g2.dispose();
-        this.targetImage = targetImage;
-        return this;
+    public Image getImg() {
+        return getValidSrcImg();
     }
 
     /**
@@ -476,12 +301,69 @@ public class Images implements Flushable, Serializable {
     }
 
     /**
-     * Converts the image to a binary (black and white) image.
+     * Adds an image watermark to the image.
      *
+     * @param pressImg The watermark image.
+     * @param x        The x-coordinate offset.
+     * @param y        The y-coordinate offset.
+     * @param alpha    The opacity of the watermark (0.0 to 1.0).
      * @return This {@code Images} instance for method chaining.
      */
-    public Images binary() {
-        this.targetImage = ImageKit.copyImage(getValidSrcImg(), BufferedImage.TYPE_BYTE_BINARY);
+    public Images pressImage(final Image pressImg, final int x, final int y, final float alpha) {
+        final int pressImgWidth = pressImg.getWidth(null);
+        final int pressImgHeight = pressImg.getHeight(null);
+        return pressImage(pressImg, new Rectangle(x, y, pressImgWidth, pressImgHeight), alpha);
+    }
+
+    /**
+     * Adds an image watermark to the image within a specified rectangle.
+     *
+     * @param pressImg  The watermark image.
+     * @param rectangle The {@link Rectangle} defining the position and size of the watermark.
+     * @param alpha     The opacity of the watermark (0.0 to 1.0).
+     * @return This {@code Images} instance for method chaining.
+     */
+    public Images pressImage(final Image pressImg, final Rectangle rectangle, final float alpha) {
+        final Image targetImg = getValidSrcImg();
+
+        this.targetImage = draw(ImageKit.toBufferedImage(targetImg, this.targetImageType), pressImg, rectangle, alpha);
+        return this;
+    }
+
+    /**
+     * Adds a full-screen image watermark to the image.
+     *
+     * @param pressImage The watermark image.
+     * @param lineHeight The line height.
+     * @param degree     The rotation angle in degrees.
+     * @param alpha      The opacity of the watermark (0.0 to 1.0).
+     * @return This {@code Images} instance for method chaining.
+     */
+    public Images pressImageFull(final Image pressImage, final int lineHeight, final int degree, final float alpha) {
+        final BufferedImage targetImage = ImageKit.toBufferedImage(getValidSrcImg(), this.targetImageType);
+
+        final int targetHeight = targetImage.getHeight();
+        final int targetWidth = targetImage.getWidth();
+
+        final Graphics2D g = targetImage.createGraphics();
+        g.rotate(Math.toRadians(degree), targetWidth >> 1, targetHeight >> 1);
+        g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_ATOP, alpha));
+
+        final int pressImageWidth = pressImage.getWidth(null);
+        final int pressImageHeight = pressImage.getHeight(null);
+        final Dimension dimension = new Dimension(pressImageWidth, pressImageHeight);
+        final int intervalHeight = dimension.height * lineHeight;
+        int y = -targetHeight >> 1;
+        while (y < targetHeight * 1.5) {
+            int x = -targetWidth >> 1;
+            while (x < targetWidth * 1.5) {
+                ImageKit.drawImg(g, pressImage, new Point(x, y));
+                x += dimension.width;
+            }
+            y += intervalHeight;
+        }
+        g.dispose();
+        this.targetImage = targetImage;
         return this;
     }
 
@@ -595,73 +477,6 @@ public class Images implements Flushable, Serializable {
     }
 
     /**
-     * Adds an image watermark to the image.
-     *
-     * @param pressImg The watermark image.
-     * @param x        The x-coordinate offset.
-     * @param y        The y-coordinate offset.
-     * @param alpha    The opacity of the watermark (0.0 to 1.0).
-     * @return This {@code Images} instance for method chaining.
-     */
-    public Images pressImage(final Image pressImg, final int x, final int y, final float alpha) {
-        final int pressImgWidth = pressImg.getWidth(null);
-        final int pressImgHeight = pressImg.getHeight(null);
-        return pressImage(pressImg, new Rectangle(x, y, pressImgWidth, pressImgHeight), alpha);
-    }
-
-    /**
-     * Adds an image watermark to the image within a specified rectangle.
-     *
-     * @param pressImg  The watermark image.
-     * @param rectangle The {@link Rectangle} defining the position and size of the watermark.
-     * @param alpha     The opacity of the watermark (0.0 to 1.0).
-     * @return This {@code Images} instance for method chaining.
-     */
-    public Images pressImage(final Image pressImg, final Rectangle rectangle, final float alpha) {
-        final Image targetImg = getValidSrcImg();
-
-        this.targetImage = draw(ImageKit.toBufferedImage(targetImg, this.targetImageType), pressImg, rectangle, alpha);
-        return this;
-    }
-
-    /**
-     * Adds a full-screen image watermark to the image.
-     *
-     * @param pressImage The watermark image.
-     * @param lineHeight The line height.
-     * @param degree     The rotation angle in degrees.
-     * @param alpha      The opacity of the watermark (0.0 to 1.0).
-     * @return This {@code Images} instance for method chaining.
-     */
-    public Images pressImageFull(final Image pressImage, final int lineHeight, final int degree, final float alpha) {
-        final BufferedImage targetImage = ImageKit.toBufferedImage(getValidSrcImg(), this.targetImageType);
-
-        final int targetHeight = targetImage.getHeight();
-        final int targetWidth = targetImage.getWidth();
-
-        final Graphics2D g = targetImage.createGraphics();
-        g.rotate(Math.toRadians(degree), targetWidth >> 1, targetHeight >> 1);
-        g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_ATOP, alpha));
-
-        final int pressImageWidth = pressImage.getWidth(null);
-        final int pressImageHeight = pressImage.getHeight(null);
-        final Dimension dimension = new Dimension(pressImageWidth, pressImageHeight);
-        final int intervalHeight = dimension.height * lineHeight;
-        int y = -targetHeight >> 1;
-        while (y < targetHeight * 1.5) {
-            int x = -targetWidth >> 1;
-            while (x < targetWidth * 1.5) {
-                ImageKit.drawImg(g, pressImage, new Point(x, y));
-                x += dimension.width;
-            }
-            y += intervalHeight;
-        }
-        g.dispose();
-        this.targetImage = targetImage;
-        return this;
-    }
-
-    /**
      * Rotates the image by a specified angle.
      *
      * @param degree The rotation angle in degrees.
@@ -693,20 +508,194 @@ public class Images implements Flushable, Serializable {
     }
 
     /**
-     * Flips the image horizontally.
+     * Applies rounded corners to the image.
      *
+     * @param arc The arc ratio for the corners (0.0 to 1.0), relative to the smaller of the image's width and height.
      * @return This {@code Images} instance for method chaining.
      */
-    public Images flip() {
-        final Image image = getValidSrcImg();
-        final int width = image.getWidth(null);
-        final int height = image.getHeight(null);
-        final BufferedImage targetImg = new BufferedImage(width, height, getTypeInt());
-        final Graphics2D graphics2d = targetImg.createGraphics();
-        graphics2d.drawImage(image, 0, 0, width, height, width, 0, 0, height, null);
-        graphics2d.dispose();
+    public Images round(double arc) {
+        final Image srcImage = getValidSrcImg();
+        final int width = srcImage.getWidth(null);
+        final int height = srcImage.getHeight(null);
 
-        this.targetImage = targetImg;
+        arc = MathKit.mul(arc, Math.min(width, height)).doubleValue();
+
+        final BufferedImage targetImage = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        final Graphics2D g2 = targetImage.createGraphics();
+        g2.setComposite(AlphaComposite.Src);
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.fill(new RoundRectangle2D.Double(0, 0, width, height, arc, arc));
+        g2.setComposite(AlphaComposite.SrcAtop);
+        g2.drawImage(srcImage, 0, 0, null);
+        g2.dispose();
+        this.targetImage = targetImage;
+        return this;
+    }
+
+    /**
+     * Scales the image by a given ratio.
+     *
+     * @param scale The scaling ratio. Greater than 1 for enlargement, between 0 and 1 for reduction.
+     * @return This {@code Images} instance for method chaining.
+     */
+    public Images scale(float scale) {
+        if (scale < 0) {
+            scale = -scale;
+        }
+        final Image srcImg = getValidSrcImg();
+
+        if (ImageKit.IMAGE_TYPE_PNG.equals(this.targetImageType)) {
+            final double scaleDouble = MathKit.toDouble(scale);
+            this.targetImage = ImageKit.transform(
+                    AffineTransform.getScaleInstance(scaleDouble, scaleDouble),
+                    ImageKit.toBufferedImage(srcImg, this.targetImageType));
+        } else {
+            final int width = MathKit.mul(srcImg.getWidth(null), scale).intValue();
+            final int height = MathKit.mul(srcImg.getHeight(null), scale).intValue();
+            scale(width, height);
+        }
+        return this;
+    }
+
+    /**
+     * Scales the image to the specified width and height. This may cause distortion.
+     *
+     * @param width  The target width.
+     * @param height The target height.
+     * @return This {@code Images} instance for method chaining.
+     */
+    public Images scale(final int width, final int height) {
+        return scale(width, height, Image.SCALE_SMOOTH);
+    }
+
+    /**
+     * Scales the image to the specified width and height with a specific scaling algorithm.
+     *
+     * @param width     The target width.
+     * @param height    The target height.
+     * @param scaleType The scaling algorithm (e.g., {@link Image#SCALE_SMOOTH}).
+     * @return This {@code Images} instance for method chaining.
+     */
+    public Images scale(final int width, final int height, final int scaleType) {
+        final Image srcImg = getValidSrcImg();
+
+        final int srcHeight = srcImg.getHeight(null);
+        final int srcWidth = srcImg.getWidth(null);
+        if (srcHeight == height && srcWidth == width) {
+            this.targetImage = srcImg;
+            return this;
+        }
+
+        if (ImageKit.IMAGE_TYPE_PNG.equals(this.targetImageType)) {
+            final double sx = MathKit.div(width, srcWidth).doubleValue();
+            final double sy = MathKit.div(height, srcHeight).doubleValue();
+            this.targetImage = ImageKit.transform(
+                    AffineTransform.getScaleInstance(sx, sy),
+                    ImageKit.toBufferedImage(srcImg, this.targetImageType));
+        } else {
+            this.targetImage = srcImg.getScaledInstance(width, height, scaleType);
+        }
+
+        return this;
+    }
+
+    /**
+     * Scales the image proportionally to fit within the given dimensions, filling blank space with a fixed color.
+     *
+     * @param width      The target width.
+     * @param height     The target height.
+     * @param fixedColor The color to fill the blank space, or null for no fill.
+     * @return This {@code Images} instance for method chaining.
+     */
+    public Images scale(final int width, final int height, final Color fixedColor) {
+        Image srcImage = getValidSrcImg();
+        int srcHeight = srcImage.getHeight(null);
+        int srcWidth = srcImage.getWidth(null);
+        final double heightRatio = MathKit.div(height, srcHeight).doubleValue();
+        final double widthRatio = MathKit.div(width, srcWidth).doubleValue();
+
+        if (MathKit.equals(heightRatio, widthRatio)) {
+            scale(width, height);
+        } else if (widthRatio < heightRatio) {
+            scale(width, (int) (srcHeight * widthRatio));
+        } else {
+            scale((int) (srcWidth * heightRatio), height);
+        }
+
+        srcImage = getValidSrcImg();
+        srcHeight = srcImage.getHeight(null);
+        srcWidth = srcImage.getWidth(null);
+
+        final BufferedImage image = new BufferedImage(width, height, getTypeInt());
+        final Graphics2D g = image.createGraphics();
+
+        if (null != fixedColor) {
+            g.setBackground(fixedColor);
+            g.clearRect(0, 0, width, height);
+        }
+
+        g.drawImage(srcImage, (width - srcWidth) / 2, (height - srcHeight) / 2, srcWidth, srcHeight, fixedColor, null);
+
+        g.dispose();
+        this.targetImage = image;
+        return this;
+    }
+
+    /**
+     * Sets the background color of the image.
+     *
+     * @param backgroundColor The background color.
+     * @return This {@code Images} instance for method chaining.
+     */
+    public Images setBackgroundColor(final Color backgroundColor) {
+        this.backgroundColor = backgroundColor;
+        return this;
+    }
+
+    /**
+     * Sets whether to calculate x, y coordinates from the center as the origin.
+     *
+     * @param positionBaseCentre {@code true} to use the center as the origin, {@code false} for the top-left corner.
+     * @return This {@code Images} instance for method chaining.
+     */
+    public Images setPositionBaseCentre(final boolean positionBaseCentre) {
+        this.positionBaseCentre = positionBaseCentre;
+        return this;
+    }
+
+    /**
+     * Sets the image output quality for compression (0.0 to 1.0).
+     *
+     * @param quality The quality, a float between 0.0 and 1.0.
+     * @return This {@code Images} instance for method chaining.
+     */
+    public Images setQuality(final double quality) {
+        return setQuality((float) quality);
+    }
+
+    /**
+     * Sets the image output quality for compression (0.0 to 1.0).
+     *
+     * @param quality The quality, a float between 0.0 and 1.0.
+     * @return This {@code Images} instance for method chaining.
+     */
+    public Images setQuality(final float quality) {
+        if (quality > 0 && quality < 1) {
+            this.quality = quality;
+        } else {
+            this.quality = 1;
+        }
+        return this;
+    }
+
+    /**
+     * Sets the target image file format for writing.
+     *
+     * @param imgType The image format (e.g., "jpg", "png").
+     * @return This {@code Images} instance for method chaining.
+     */
+    public Images setTargetImageType(final String imgType) {
+        this.targetImageType = imgType;
         return this;
     }
 
@@ -745,15 +734,6 @@ public class Images implements Flushable, Serializable {
         this.targetImage = image;
 
         return this;
-    }
-
-    /**
-     * Retrieves the processed image.
-     *
-     * @return The processed {@link Image}.
-     */
-    public Image getImg() {
-        return getValidSrcImg();
     }
 
     /**
@@ -815,16 +795,36 @@ public class Images implements Flushable, Serializable {
     }
 
     /**
-     * Flushes the source and target images to free resources. This method is designed to be overridden by subclasses
-     * for custom resource cleanup. When overriding, ensure all image resources are properly released and the method is
-     * idempotent (safe to call multiple times).
-     * <p>
-     * Subclasses should call {@code super.flush()} to ensure proper cleanup of inherited resources.
+     * Calculates the dimensions of an image after rotation.
+     *
+     * @param width  The original width.
+     * @param height The original height.
+     * @param degree The rotation angle in degrees.
+     * @return A {@link Rectangle} representing the new dimensions.
      */
-    @Override
-    public void flush() {
-        ImageKit.flush(this.srcImage);
-        ImageKit.flush(this.targetImage);
+    private static Rectangle calcRotatedSize(int width, int height, int degree) {
+        if (degree < 0) {
+            degree += 360;
+        }
+        if (degree >= 90) {
+            if (degree / 90 % 2 == 1) {
+                final int temp = height;
+                height = width;
+                width = temp;
+            }
+            degree = degree % 90;
+        }
+        final double r = Math.sqrt(height * height + width * width) / 2;
+        final double len = 2 * Math.sin(Math.toRadians(degree) / 2) * r;
+        final double angel_alpha = (Math.PI - Math.toRadians(degree)) / 2;
+        final double angel_dalta_width = Math.atan((double) height / width);
+        final double angel_dalta_height = Math.atan((double) width / height);
+        final int len_dalta_width = (int) (len * Math.cos(Math.PI - angel_alpha - angel_dalta_width));
+        final int len_dalta_height = (int) (len * Math.cos(Math.PI - angel_alpha - angel_dalta_height));
+        final int des_width = width + len_dalta_width * 2;
+        final int des_height = height + len_dalta_height * 2;
+
+        return new Rectangle(des_width, des_height);
     }
 
     /**
@@ -852,36 +852,6 @@ public class Images implements Flushable, Serializable {
     }
 
     /**
-     * Gets the integer representation of the image type.
-     *
-     * @return The image type as an integer.
-     */
-    private int getTypeInt() {
-        return switch (this.targetImageType) {
-            case ImageKit.IMAGE_TYPE_PNG -> BufferedImage.TYPE_INT_ARGB;
-            default -> BufferedImage.TYPE_INT_RGB;
-        };
-    }
-
-    /**
-     * Gets the valid source image, which is the result of the previous operation or the original source image.
-     *
-     * @return The valid source image.
-     */
-    private Image getValidSrcImg() {
-        return ObjectKit.defaultIfNull(this.targetImage, this.srcImage);
-    }
-
-    /**
-     * Gets the valid source image as a {@link BufferedImage}.
-     *
-     * @return The valid source image as a {@link BufferedImage}.
-     */
-    private BufferedImage getValidSrcBufferedImg() {
-        return ImageKit.toBufferedImage(getValidSrcImg(), this.targetImageType);
-    }
-
-    /**
      * Adjusts the rectangle's position based on whether the coordinate system is center-based.
      *
      * @param rectangle  The rectangle to adjust.
@@ -895,6 +865,36 @@ public class Images implements Flushable, Serializable {
             rectangle.setLocation(pointBaseCentre.x, pointBaseCentre.y);
         }
         return rectangle;
+    }
+
+    /**
+     * Gets the integer representation of the image type.
+     *
+     * @return The image type as an integer.
+     */
+    private int getTypeInt() {
+        return switch (this.targetImageType) {
+            case ImageKit.IMAGE_TYPE_PNG -> BufferedImage.TYPE_INT_ARGB;
+            default -> BufferedImage.TYPE_INT_RGB;
+        };
+    }
+
+    /**
+     * Gets the valid source image as a {@link BufferedImage}.
+     *
+     * @return The valid source image as a {@link BufferedImage}.
+     */
+    private BufferedImage getValidSrcBufferedImg() {
+        return ImageKit.toBufferedImage(getValidSrcImg(), this.targetImageType);
+    }
+
+    /**
+     * Gets the valid source image, which is the result of the previous operation or the original source image.
+     *
+     * @return The valid source image.
+     */
+    private Image getValidSrcImg() {
+        return ObjectKit.defaultIfNull(this.targetImage, this.srcImage);
     }
 
 }

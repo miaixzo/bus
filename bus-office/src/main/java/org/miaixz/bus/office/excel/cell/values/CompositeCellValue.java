@@ -64,19 +64,6 @@ public class CompositeCellValue implements CellValue<Object> {
     }
 
     /**
-     * Creates a {@code CompositeCellValue} instance.
-     *
-     * @param cell       The {@link Cell} object.
-     * @param cellType   The {@link CellType} enum for the cell value type. If {@code null}, the cell's own type is
-     *                   used.
-     * @param cellEditor The cell editor. This editor can be used to customize cell values.
-     * @return A new {@code CompositeCellValue} instance.
-     */
-    public static CompositeCellValue of(final Cell cell, final CellType cellType, final CellEditor cellEditor) {
-        return new CompositeCellValue(cell, cellType, cellEditor);
-    }
-
-    /**
      * Gets the cell value based on the cell type and applies any configured cell editor.
      *
      * @return The cell value, or {@code null} if the cell is null.
@@ -114,6 +101,19 @@ public class CompositeCellValue implements CellValue<Object> {
         };
 
         return null == cellEditor ? value : cellEditor.edit(cell, value);
+    }
+
+    /**
+     * Creates a {@code CompositeCellValue} instance.
+     *
+     * @param cell       The {@link Cell} object.
+     * @param cellType   The {@link CellType} enum for the cell value type. If {@code null}, the cell's own type is
+     *                   used.
+     * @param cellEditor The cell editor. This editor can be used to customize cell values.
+     * @return A new {@code CompositeCellValue} instance.
+     */
+    public static CompositeCellValue of(final Cell cell, final CellType cellType, final CellEditor cellEditor) {
+        return new CompositeCellValue(cell, cellType, cellEditor);
     }
 
 }

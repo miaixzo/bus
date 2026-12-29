@@ -126,59 +126,6 @@ public class TomlWriter {
     }
 
     /**
-     * Tests whether a character is valid in an unquoted TOML key.
-     *
-     * @param c character to test
-     * @return {@code true} when the character can appear in a bare key
-     */
-    private static boolean isValidCharOfKey(final char c) {
-        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= Symbol.C_ZERO && c <= Symbol.C_NINE)
-                || c == Symbol.C_MINUS || c == Symbol.C_UNDERLINE;
-    }
-
-    /**
-     * Appends a character using TOML basic-string escaping when necessary.
-     *
-     * @param c  character to append
-     * @param sb destination buffer
-     */
-    static void addEscaped(final char c, final StringBuilder sb) {
-        switch (c) {
-            case '\b':
-                sb.append("\\b");
-                break;
-
-            case Symbol.C_TAB:
-                sb.append("\\t");
-                break;
-
-            case Symbol.C_LF:
-                sb.append("\\n");
-                break;
-
-            case Symbol.C_BACKSLASH:
-                sb.append("\\\\");
-                break;
-
-            case Symbol.C_CR:
-                sb.append("\\r");
-                break;
-
-            case '\f':
-                sb.append("\\f");
-                break;
-
-            case Symbol.C_DOUBLE_QUOTES:
-                sb.append("\\\"");
-                break;
-
-            default:
-                sb.append(c);
-                break;
-        }
-    }
-
-    /**
      * Closes the underlying writer, flushing it first.
      *
      * @throws IOException if an I/O error occurs
@@ -246,19 +193,168 @@ public class TomlWriter {
     }
 
     /**
-     * Writes the current dotted table path.
+     * Appends a character using TOML basic-string escaping when necessary.
+     *
+     * @param c  character to append
+     * @param sb destination buffer
+     */
+    static void addEscaped(final char c, final StringBuilder sb) {
+        switch (c) {
+            case '\b':
+                sb.append("\\b");
+                break;
+
+            case Symbol.C_TAB:
+                sb.append("\\t");
+                break;
+
+            case Symbol.C_LF:
+                sb.append("\\n");
+                break;
+
+            case Symbol.C_BACKSLASH:
+                sb.append("\\\\");
+                break;
+
+            case Symbol.C_CR:
+                sb.append("\\r");
+                break;
+
+            case '\f':
+                sb.append("\\f");
+                break;
+
+            case Symbol.C_DOUBLE_QUOTES:
+                sb.append("\\\"");
+                break;
+
+            default:
+                sb.append(c);
+                break;
+        }
+    }
+
+    /**
+     * Writes indentation for the current table depth.
      *
      * @throws InternalException if the destination cannot be written
      */
-    private void writeTableName() throws InternalException {
-        final Iterator<String> it = tablesNames.iterator();
-        while (it.hasNext()) {
-            final String namePart = it.next();
-            writeKey(namePart);
-            if (it.hasNext()) {
-                write(Symbol.C_DOT);
+    private void indent() throws InternalException {
+        for (int i = 0; i < indentationLevel; i++) {
+            for (int j = 0; j < indentSize; j++) {
+                write(indentCharacter);
             }
         }
+    }
+
+    /**
+     * Tests whether a character is valid in an unquoted TOML key.
+     *
+     * @param c character to test
+     * @return {@code true} when the character can appear in a bare key
+     */
+    private static boolean isValidCharOfKey(final char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= Symbol.C_ZERO && c <= Symbol.C_NINE)
+                || c == Symbol.C_MINUS || c == Symbol.C_UNDERLINE;
+    }
+
+    /**
+     * Writes a line separator unless sufficient blank lines already exist.
+     *
+     * @throws InternalException if the destination cannot be written
+     */
+    private void newLine() throws InternalException {
+        if (lineBreaks <= 1) {
+            try {
+                writer.write(lineSeparator);
+            } catch (final IOException e) {
+                throw new InternalException(e);
+            }
+            lineBreaks++;
+        }
+    }
+
+    /**
+     * Writes one character and resets the line-break counter.
+     *
+     * @param c character to write
+     * @throws InternalException if the destination cannot be written
+     */
+    private void write(final char c) throws InternalException {
+        try {
+            writer.write(c);
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        }
+        lineBreaks = 0;
+    }
+
+    /**
+     * Writes text and resets the line-break counter.
+     *
+     * @param text text to write
+     * @throws InternalException if the destination cannot be written
+     */
+    private void write(final String text) throws InternalException {
+        try {
+            writer.write(text);
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        }
+        lineBreaks = 0;
+    }
+
+    /**
+     * Writes a collection as a TOML array.
+     *
+     * @param c values to write
+     * @throws InternalException if the destination cannot be written
+     */
+    private void writeArray(final Collection<?> c) throws InternalException {
+        write(Symbol.C_BRACKET_LEFT);
+        Iterator<?> it = c.iterator();
+        while (it.hasNext()) {
+            writeValue(it.next());
+            if (it.hasNext()) {
+                write(", ");
+            }
+        }
+        write(Symbol.C_BRACKET_RIGHT);
+    }
+
+    /**
+     * Writes a bare key or a quoted key when special characters are present.
+     *
+     * @param key key to write
+     * @throws InternalException if the destination cannot be written
+     */
+    private void writeKey(final String key) throws InternalException {
+        for (int i = 0; i < key.length(); i++) {
+            final char c = key.charAt(i);
+            if (!isValidCharOfKey(c)) {
+                // If the key contains invalid characters for a bare key, quote it.
+                writeString(key);
+                return;
+            }
+        }
+        write(key);
+    }
+
+    /**
+     * Writes text as an escaped TOML basic string.
+     *
+     * @param text text to write
+     * @throws InternalException if the destination cannot be written
+     */
+    private void writeString(final String text) throws InternalException {
+        final StringBuilder sb = new StringBuilder();
+        sb.append(Symbol.C_DOUBLE_QUOTES);
+        for (int i = 0; i < text.length(); i++) {
+            final char c = text.charAt(i);
+            addEscaped(c, sb);
+        }
+        sb.append(Symbol.C_DOUBLE_QUOTES);
+        write(sb.toString());
     }
 
     /**
@@ -360,56 +456,19 @@ public class TomlWriter {
     }
 
     /**
-     * Writes a bare key or a quoted key when special characters are present.
+     * Writes the current dotted table path.
      *
-     * @param key key to write
      * @throws InternalException if the destination cannot be written
      */
-    private void writeKey(final String key) throws InternalException {
-        for (int i = 0; i < key.length(); i++) {
-            final char c = key.charAt(i);
-            if (!isValidCharOfKey(c)) {
-                // If the key contains invalid characters for a bare key, quote it.
-                writeString(key);
-                return;
-            }
-        }
-        write(key);
-    }
-
-    /**
-     * Writes text as an escaped TOML basic string.
-     *
-     * @param text text to write
-     * @throws InternalException if the destination cannot be written
-     */
-    private void writeString(final String text) throws InternalException {
-        final StringBuilder sb = new StringBuilder();
-        sb.append(Symbol.C_DOUBLE_QUOTES);
-        for (int i = 0; i < text.length(); i++) {
-            final char c = text.charAt(i);
-            addEscaped(c, sb);
-        }
-        sb.append(Symbol.C_DOUBLE_QUOTES);
-        write(sb.toString());
-    }
-
-    /**
-     * Writes a collection as a TOML array.
-     *
-     * @param c values to write
-     * @throws InternalException if the destination cannot be written
-     */
-    private void writeArray(final Collection<?> c) throws InternalException {
-        write(Symbol.C_BRACKET_LEFT);
-        Iterator<?> it = c.iterator();
+    private void writeTableName() throws InternalException {
+        final Iterator<String> it = tablesNames.iterator();
         while (it.hasNext()) {
-            writeValue(it.next());
+            final String namePart = it.next();
+            writeKey(namePart);
             if (it.hasNext()) {
-                write(", ");
+                write(Symbol.C_DOT);
             }
         }
-        write(Symbol.C_BRACKET_RIGHT);
     }
 
     /**
@@ -438,65 +497,6 @@ public class TomlWriter {
         } else {
             throw new InternalException(
                     "Unsupported value of type " + (value == null ? "null" : value.getClass().getCanonicalName()));
-        }
-    }
-
-    /**
-     * Writes a line separator unless sufficient blank lines already exist.
-     *
-     * @throws InternalException if the destination cannot be written
-     */
-    private void newLine() throws InternalException {
-        if (lineBreaks <= 1) {
-            try {
-                writer.write(lineSeparator);
-            } catch (final IOException e) {
-                throw new InternalException(e);
-            }
-            lineBreaks++;
-        }
-    }
-
-    /**
-     * Writes one character and resets the line-break counter.
-     *
-     * @param c character to write
-     * @throws InternalException if the destination cannot be written
-     */
-    private void write(final char c) throws InternalException {
-        try {
-            writer.write(c);
-        } catch (final IOException e) {
-            throw new InternalException(e);
-        }
-        lineBreaks = 0;
-    }
-
-    /**
-     * Writes text and resets the line-break counter.
-     *
-     * @param text text to write
-     * @throws InternalException if the destination cannot be written
-     */
-    private void write(final String text) throws InternalException {
-        try {
-            writer.write(text);
-        } catch (final IOException e) {
-            throw new InternalException(e);
-        }
-        lineBreaks = 0;
-    }
-
-    /**
-     * Writes indentation for the current table depth.
-     *
-     * @throws InternalException if the destination cannot be written
-     */
-    private void indent() throws InternalException {
-        for (int i = 0; i < indentationLevel; i++) {
-            for (int j = 0; j < indentSize; j++) {
-                write(indentCharacter);
-            }
         }
     }
 

@@ -50,28 +50,6 @@ public class NullifyAttributesCoercion implements AttributesCoercion {
     }
 
     /**
-     * Executes the value of operation.
-     *
-     * @param nullifyTags the nullify tags.
-     * @param next        the next.
-     * @return the operation result.
-     */
-    public static AttributesCoercion valueOf(int[] nullifyTags, AttributesCoercion next) {
-        return nullifyTags != null && nullifyTags.length > 0 ? new NullifyAttributesCoercion(nullifyTags, next) : next;
-    }
-
-    /**
-     * Executes the remap uid operation.
-     *
-     * @param uid the uid.
-     * @return the operation result.
-     */
-    @Override
-    public String remapUID(String uid) {
-        return next != null ? next.remapUID(uid) : uid;
-    }
-
-    /**
      * Executes the coerce operation.
      *
      * @param attrs    the attrs.
@@ -91,6 +69,28 @@ public class NullifyAttributesCoercion implements AttributesCoercion {
         }
         if (next != null)
             next.coerce(attrs, modified);
+    }
+
+    /**
+     * Executes the remap uid operation.
+     *
+     * @param uid the uid.
+     * @return the operation result.
+     */
+    @Override
+    public String remapUID(String uid) {
+        return next != null ? next.remapUID(uid) : uid;
+    }
+
+    /**
+     * Executes the value of operation.
+     *
+     * @param nullifyTags the nullify tags.
+     * @param next        the next.
+     * @return the operation result.
+     */
+    public static AttributesCoercion valueOf(int[] nullifyTags, AttributesCoercion next) {
+        return nullifyTags != null && nullifyTags.length > 0 ? new NullifyAttributesCoercion(nullifyTags, next) : next;
     }
 
 }

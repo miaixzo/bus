@@ -98,148 +98,6 @@ public class DnsZoneTransferHandler {
     }
 
     /**
-     * Returns whether a query requests zone transfer data.
-     *
-     * @param query decoded DNS query
-     * @return true when the query type is AXFR or IXFR
-     */
-    public static boolean transferQuery(final DnsQuery query) {
-        if (query == null) {
-            throw new ValidateException("DNS zone-transfer query must not be null");
-        }
-        final int type = query.question().typeCode();
-        return type == DnsRecordType.AXFR.code() || type == DnsRecordType.IXFR.code();
-    }
-
-    /**
-     * Builds an IXFR response using RFC 1982 serial comparison.
-     *
-     * @param query decoded IXFR query
-     * @param zone  authoritative zone
-     * @return DNS response model
-     */
-    private static DnsResponse ixfrResponse(final DnsQuery query, final DnsZone zone) {
-        final int comparison = compareSerial(zoneSerial(zone), query.ixfrSerial());
-        if (comparison == 0) {
-            return new DnsResponse(query, DnsResponseCode.NOERROR, true, false, false, zone.soaRecords(), List.of(),
-                    List.of());
-        }
-        if (comparison < 0) {
-            return DnsResponse.empty(query, DnsResponseCode.SERVFAIL, false);
-        }
-        return fullTransfer(query, zone);
-    }
-
-    /**
-     * Builds a full AXFR response with SOA records bracketing zone content.
-     *
-     * @param query decoded AXFR or IXFR query
-     * @param zone  authoritative zone
-     * @return DNS response model
-     */
-    private static DnsResponse fullTransfer(final DnsQuery query, final DnsZone zone) {
-        final List<DnsRecord> soaRecords = zone.soaRecords();
-        final ArrayList<DnsRecord> answers = new ArrayList<>(zone.records().size() + soaRecords.size() + 1);
-        answers.addAll(soaRecords);
-        for (final DnsRecord record : zone.records()) {
-            if (!soaRecords.contains(record)) {
-                answers.add(record);
-            }
-        }
-        answers.addAll(soaRecords);
-        return new DnsResponse(query, DnsResponseCode.NOERROR, true, false, false, answers, List.of(), List.of());
-    }
-
-    /**
-     * Compares server and client SOA serial values using RFC 1982 arithmetic.
-     *
-     * @param serverSerial server zone SOA serial
-     * @param clientSerial client IXFR base SOA serial
-     * @return positive when the server is newer, zero when equal, and negative when the client is newer
-     */
-    private static int compareSerial(final long serverSerial, final long clientSerial) {
-        final long normalizedServer = serverSerial & SERIAL_MASK;
-        final long normalizedClient = clientSerial & SERIAL_MASK;
-        if (normalizedServer == normalizedClient) {
-            return 0;
-        }
-        final long distance = (normalizedServer - normalizedClient) & SERIAL_MASK;
-        return distance < SERIAL_HALF_RANGE ? 1 : -1;
-    }
-
-    /**
-     * Returns the current SOA serial for a zone.
-     *
-     * @param zone authoritative zone
-     * @return unsigned 32-bit SOA serial
-     */
-    private static long zoneSerial(final DnsZone zone) {
-        final List<DnsRecord> soaRecords = zone.soaRecords();
-        if (soaRecords.isEmpty()) {
-            return 0L;
-        }
-        return soaSerial(soaRecords.getFirst());
-    }
-
-    /**
-     * Reads the serial from a zone SOA record.
-     *
-     * @param record SOA record
-     * @return unsigned 32-bit SOA serial
-     */
-    private static long soaSerial(final DnsRecord record) {
-        final byte[] data = record.wireData();
-        final DnsName.ReadResult primary = DnsName.read(data, 0);
-        final DnsName.ReadResult responsible = DnsName.read(data, primary.nextOffset());
-        if (responsible.nextOffset() + 20 > data.length) {
-            return 0L;
-        }
-        return readUnsignedInt(data, responsible.nextOffset());
-    }
-
-    /**
-     * Reads an unsigned int from a byte array.
-     *
-     * @param bytes  source bytes
-     * @param offset source offset
-     * @return unsigned 32-bit value represented as a Java long
-     */
-    private static long readUnsignedInt(final byte[] bytes, final int offset) {
-        return DnsCodec.readUnsignedInt(bytes, offset);
-    }
-
-    /**
-     * Validates and copies CIDR blocks.
-     *
-     * @param cidrs source CIDR blocks
-     * @return immutable CIDR blocks
-     */
-    private static List<CidrBlock> immutableCidrs(final List<CidrBlock> cidrs) {
-        if (cidrs == null) {
-            throw new ValidateException("DNS zone-transfer ACL CIDRs must not be null");
-        }
-        for (final CidrBlock cidr : cidrs) {
-            if (cidr == null) {
-                throw new ValidateException("DNS zone-transfer ACL CIDRs must not contain null");
-            }
-        }
-        return List.copyOf(cidrs);
-    }
-
-    /**
-     * Validates a zone-transfer concurrency limit.
-     *
-     * @param value candidate concurrency limit
-     * @return validated concurrency limit
-     */
-    private static int validateMaxConcurrentTransfers(final int value) {
-        if (value < 1) {
-            throw new ValidateException("DNS zone-transfer max concurrency must be positive");
-        }
-        return value;
-    }
-
-    /**
      * Builds a zone-transfer response from the active in-memory runtime index.
      *
      * @param current                  active runtime index
@@ -270,22 +128,34 @@ public class DnsZoneTransferHandler {
     }
 
     /**
-     * Builds a response after transport, ACL, and concurrency checks pass.
+     * Returns whether a query requests zone transfer data.
      *
-     * @param current       active runtime index
-     * @param query         decoded AXFR or IXFR query
-     * @param clientAddress client address, or {@code null} when unavailable
-     * @return DNS response model
+     * @param query decoded DNS query
+     * @return true when the query type is AXFR or IXFR
      */
-    private DnsResponse answer(final RuntimeIndex current, final DnsQuery query, final InetAddress clientAddress) {
-        final DnsZone zone = current.findZone(query.question().name(), clientAddress);
-        if (zone == null || zone.mode() != DnsZoneMode.AUTHORITATIVE) {
-            return DnsResponse.empty(query, DnsResponseCode.REFUSED, false);
+    public static boolean transferQuery(final DnsQuery query) {
+        if (query == null) {
+            throw new ValidateException("DNS zone-transfer query must not be null");
         }
-        if (query.question().typeCode() == DnsRecordType.IXFR.code() && query.ixfrSerial() != null) {
-            return ixfrResponse(query, zone);
+        final int type = query.question().typeCode();
+        return type == DnsRecordType.AXFR.code() || type == DnsRecordType.IXFR.code();
+    }
+
+    /**
+     * Attempts to reserve one zone-transfer slot.
+     *
+     * @return true when a slot was reserved
+     */
+    private boolean acquire() {
+        while (true) {
+            final int current = activeTransfers.get();
+            if (current >= maxConcurrentTransfers) {
+                return false;
+            }
+            if (activeTransfers.compareAndSet(current, current + 1)) {
+                return true;
+            }
         }
-        return fullTransfer(query, zone);
     }
 
     /**
@@ -307,20 +177,107 @@ public class DnsZoneTransferHandler {
     }
 
     /**
-     * Attempts to reserve one zone-transfer slot.
+     * Builds a response after transport, ACL, and concurrency checks pass.
      *
-     * @return true when a slot was reserved
+     * @param current       active runtime index
+     * @param query         decoded AXFR or IXFR query
+     * @param clientAddress client address, or {@code null} when unavailable
+     * @return DNS response model
      */
-    private boolean acquire() {
-        while (true) {
-            final int current = activeTransfers.get();
-            if (current >= maxConcurrentTransfers) {
-                return false;
-            }
-            if (activeTransfers.compareAndSet(current, current + 1)) {
-                return true;
+    private DnsResponse answer(final RuntimeIndex current, final DnsQuery query, final InetAddress clientAddress) {
+        final DnsZone zone = current.findZone(query.question().name(), clientAddress);
+        if (zone == null || zone.mode() != DnsZoneMode.AUTHORITATIVE) {
+            return DnsResponse.empty(query, DnsResponseCode.REFUSED, false);
+        }
+        if (query.question().typeCode() == DnsRecordType.IXFR.code() && query.ixfrSerial() != null) {
+            return ixfrResponse(query, zone);
+        }
+        return fullTransfer(query, zone);
+    }
+
+    /**
+     * Compares server and client SOA serial values using RFC 1982 arithmetic.
+     *
+     * @param serverSerial server zone SOA serial
+     * @param clientSerial client IXFR base SOA serial
+     * @return positive when the server is newer, zero when equal, and negative when the client is newer
+     */
+    private static int compareSerial(final long serverSerial, final long clientSerial) {
+        final long normalizedServer = serverSerial & SERIAL_MASK;
+        final long normalizedClient = clientSerial & SERIAL_MASK;
+        if (normalizedServer == normalizedClient) {
+            return 0;
+        }
+        final long distance = (normalizedServer - normalizedClient) & SERIAL_MASK;
+        return distance < SERIAL_HALF_RANGE ? 1 : -1;
+    }
+
+    /**
+     * Builds a full AXFR response with SOA records bracketing zone content.
+     *
+     * @param query decoded AXFR or IXFR query
+     * @param zone  authoritative zone
+     * @return DNS response model
+     */
+    private static DnsResponse fullTransfer(final DnsQuery query, final DnsZone zone) {
+        final List<DnsRecord> soaRecords = zone.soaRecords();
+        final ArrayList<DnsRecord> answers = new ArrayList<>(zone.records().size() + soaRecords.size() + 1);
+        answers.addAll(soaRecords);
+        for (final DnsRecord record : zone.records()) {
+            if (!soaRecords.contains(record)) {
+                answers.add(record);
             }
         }
+        answers.addAll(soaRecords);
+        return new DnsResponse(query, DnsResponseCode.NOERROR, true, false, false, answers, List.of(), List.of());
+    }
+
+    /**
+     * Validates and copies CIDR blocks.
+     *
+     * @param cidrs source CIDR blocks
+     * @return immutable CIDR blocks
+     */
+    private static List<CidrBlock> immutableCidrs(final List<CidrBlock> cidrs) {
+        if (cidrs == null) {
+            throw new ValidateException("DNS zone-transfer ACL CIDRs must not be null");
+        }
+        for (final CidrBlock cidr : cidrs) {
+            if (cidr == null) {
+                throw new ValidateException("DNS zone-transfer ACL CIDRs must not contain null");
+            }
+        }
+        return List.copyOf(cidrs);
+    }
+
+    /**
+     * Builds an IXFR response using RFC 1982 serial comparison.
+     *
+     * @param query decoded IXFR query
+     * @param zone  authoritative zone
+     * @return DNS response model
+     */
+    private static DnsResponse ixfrResponse(final DnsQuery query, final DnsZone zone) {
+        final int comparison = compareSerial(zoneSerial(zone), query.ixfrSerial());
+        if (comparison == 0) {
+            return new DnsResponse(query, DnsResponseCode.NOERROR, true, false, false, zone.soaRecords(), List.of(),
+                    List.of());
+        }
+        if (comparison < 0) {
+            return DnsResponse.empty(query, DnsResponseCode.SERVFAIL, false);
+        }
+        return fullTransfer(query, zone);
+    }
+
+    /**
+     * Reads an unsigned int from a byte array.
+     *
+     * @param bytes  source bytes
+     * @param offset source offset
+     * @return unsigned 32-bit value represented as a Java long
+     */
+    private static long readUnsignedInt(final byte[] bytes, final int offset) {
+        return DnsCodec.readUnsignedInt(bytes, offset);
     }
 
     /**
@@ -328,6 +285,49 @@ public class DnsZoneTransferHandler {
      */
     private void release() {
         activeTransfers.decrementAndGet();
+    }
+
+    /**
+     * Reads the serial from a zone SOA record.
+     *
+     * @param record SOA record
+     * @return unsigned 32-bit SOA serial
+     */
+    private static long soaSerial(final DnsRecord record) {
+        final byte[] data = record.wireData();
+        final DnsName.ReadResult primary = DnsName.read(data, 0);
+        final DnsName.ReadResult responsible = DnsName.read(data, primary.nextOffset());
+        if (responsible.nextOffset() + 20 > data.length) {
+            return 0L;
+        }
+        return readUnsignedInt(data, responsible.nextOffset());
+    }
+
+    /**
+     * Validates a zone-transfer concurrency limit.
+     *
+     * @param value candidate concurrency limit
+     * @return validated concurrency limit
+     */
+    private static int validateMaxConcurrentTransfers(final int value) {
+        if (value < 1) {
+            throw new ValidateException("DNS zone-transfer max concurrency must be positive");
+        }
+        return value;
+    }
+
+    /**
+     * Returns the current SOA serial for a zone.
+     *
+     * @param zone authoritative zone
+     * @return unsigned 32-bit SOA serial
+     */
+    private static long zoneSerial(final DnsZone zone) {
+        final List<DnsRecord> soaRecords = zone.soaRecords();
+        if (soaRecords.isEmpty()) {
+            return 0L;
+        }
+        return soaSerial(soaRecords.getFirst());
     }
 
 }

@@ -38,11 +38,11 @@ public interface DisplayInfo {
     byte[] getEdid();
 
     /**
-     * Returns whether the EDID was synthesized from reported display attributes.
+     * Gets the monitor width in centimeters.
      *
-     * @return {@code true} if the EDID is synthetic, otherwise {@code false}
+     * @return the monitor width in centimeters
      */
-    boolean isEdidSynthetic();
+    int getHcm();
 
     /**
      * Gets the manufacturer ID.
@@ -53,6 +53,20 @@ public interface DisplayInfo {
     String getManufacturerID();
 
     /**
+     * Gets the monitor model.
+     *
+     * @return the monitor model
+     */
+    String getModel();
+
+    /**
+     * Gets the preferred resolution.
+     *
+     * @return the preferred resolution, such as {@code 2560x1440}
+     */
+    String getPreferredResolution();
+
+    /**
      * Gets the product ID.
      *
      * @return the product ID
@@ -61,12 +75,33 @@ public interface DisplayInfo {
     String getProductID();
 
     /**
+     * Gets the display product serial number descriptor text.
+     *
+     * @return the product serial number, or an empty string if unavailable
+     */
+    String getProductSerialNumber();
+
+    /**
      * Gets the numeric ID serial number from bytes 12-15 of the EDID.
      *
      * @return the serial number
      * @see Edid#getSerialNo(byte[])
      */
     String getSerialNo();
+
+    /**
+     * Gets the monitor height in centimeters.
+     *
+     * @return the monitor height in centimeters
+     */
+    int getVcm();
+
+    /**
+     * Gets the EDID version.
+     *
+     * @return the EDID version
+     */
+    String getVersion();
 
     /**
      * Gets the week of manufacture.
@@ -83,13 +118,6 @@ public interface DisplayInfo {
     int getYear();
 
     /**
-     * Gets the EDID version.
-     *
-     * @return the EDID version
-     */
-    String getVersion();
-
-    /**
      * Returns whether the display is digital.
      *
      * @return {@code true} if the display is digital, otherwise {@code false}
@@ -97,38 +125,10 @@ public interface DisplayInfo {
     boolean isDigital();
 
     /**
-     * Gets the monitor width in centimeters.
+     * Returns whether the EDID was synthesized from reported display attributes.
      *
-     * @return the monitor width in centimeters
+     * @return {@code true} if the EDID is synthetic, otherwise {@code false}
      */
-    int getHcm();
-
-    /**
-     * Gets the monitor height in centimeters.
-     *
-     * @return the monitor height in centimeters
-     */
-    int getVcm();
-
-    /**
-     * Gets the preferred resolution.
-     *
-     * @return the preferred resolution, such as {@code 2560x1440}
-     */
-    String getPreferredResolution();
-
-    /**
-     * Gets the monitor model.
-     *
-     * @return the monitor model
-     */
-    String getModel();
-
-    /**
-     * Gets the display product serial number descriptor text.
-     *
-     * @return the product serial number, or an empty string if unavailable
-     */
-    String getProductSerialNumber();
+    boolean isEdidSynthetic();
 
 }

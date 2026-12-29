@@ -82,16 +82,15 @@ public class SnapshotRoster implements Roster {
     }
 
     /**
-     * Detaches and freezes a Provider-to-Source multimap.
+     * Returns enabled Source Blueprint entries owned by one Provider in snapshot order.
      *
-     * @param source mutable source multimap
-     * @return immutable detached multimap
+     * @param providerId exact Provider identifier
+     * @return immutable enabled Source Blueprint entries
      */
-    private static Map<String, List<Blueprint.SourceEntry>> immutableLists(
-            final Map<String, List<Blueprint.SourceEntry>> source) {
-        final Map<String, List<Blueprint.SourceEntry>> copy = new LinkedHashMap<>(source.size());
-        source.forEach((key, value) -> copy.put(key, List.copyOf(value)));
-        return Map.copyOf(copy);
+    @Override
+    public List<Blueprint.SourceEntry> enabledSources(final String providerId) {
+        Assert.notBlank(providerId, "Provider identifier must not be blank");
+        return enabledSourcesByProvider.getOrDefault(providerId, List.of());
     }
 
     /**
@@ -127,15 +126,16 @@ public class SnapshotRoster implements Roster {
     }
 
     /**
-     * Returns enabled Source Blueprint entries owned by one Provider in snapshot order.
+     * Detaches and freezes a Provider-to-Source multimap.
      *
-     * @param providerId exact Provider identifier
-     * @return immutable enabled Source Blueprint entries
+     * @param source mutable source multimap
+     * @return immutable detached multimap
      */
-    @Override
-    public List<Blueprint.SourceEntry> enabledSources(final String providerId) {
-        Assert.notBlank(providerId, "Provider identifier must not be blank");
-        return enabledSourcesByProvider.getOrDefault(providerId, List.of());
+    private static Map<String, List<Blueprint.SourceEntry>> immutableLists(
+            final Map<String, List<Blueprint.SourceEntry>> source) {
+        final Map<String, List<Blueprint.SourceEntry>> copy = new LinkedHashMap<>(source.size());
+        source.forEach((key, value) -> copy.put(key, List.copyOf(value)));
+        return Map.copyOf(copy);
     }
 
 }

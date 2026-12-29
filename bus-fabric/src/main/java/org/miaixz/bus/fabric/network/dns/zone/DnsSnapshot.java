@@ -139,6 +139,15 @@ public class DnsSnapshot {
     }
 
     /**
+     * Returns the creation time.
+     *
+     * @return snapshot creation time
+     */
+    public Instant createdAt() {
+        return createdAt;
+    }
+
+    /**
      * Creates a snapshot containing one default view.
      *
      * @param snapshotId snapshot identifier
@@ -169,39 +178,66 @@ public class DnsSnapshot {
     }
 
     /**
-     * Validates and copies snapshot views.
+     * Returns DNSSEC trust anchors.
      *
-     * @param views source views
-     * @return immutable views
+     * @return immutable trust anchors
      */
-    private static List<DnsView> immutableViews(final List<DnsView> views) {
-        if (views == null || views.isEmpty()) {
-            throw new ValidateException("DNS snapshot must contain at least one view");
-        }
-        for (final DnsView view : views) {
-            if (view == null) {
-                throw new ValidateException("DNS snapshot views must not contain null");
-            }
-        }
-        return List.copyOf(views);
+    public List<DnsTrustAnchor> dnssecTrustAnchors() {
+        return dnssecTrustAnchors;
     }
 
     /**
-     * Validates and copies global upstreams.
+     * Returns global policy rules.
      *
-     * @param upstreams source upstreams
-     * @return immutable upstreams
+     * @return immutable policy rules
      */
-    private static List<DnsUpstream> immutableUpstreams(final List<DnsUpstream> upstreams) {
-        if (upstreams == null) {
-            throw new ValidateException("DNS snapshot upstreams must not be null");
-        }
-        for (final DnsUpstream upstream : upstreams) {
-            if (upstream == null) {
-                throw new ValidateException("DNS snapshot upstreams must not contain null");
-            }
-        }
-        return List.copyOf(upstreams);
+    public List<DnsPolicyRule> policies() {
+        return policies;
+    }
+
+    /**
+     * Returns the snapshot identifier.
+     *
+     * @return non-blank snapshot identifier
+     */
+    public String snapshotId() {
+        return snapshotId;
+    }
+
+    /**
+     * Returns TSIG shared-secret keys.
+     *
+     * @return immutable TSIG keys
+     */
+    public List<DnsTsigKey> tsigKeys() {
+        return tsigKeys;
+    }
+
+    /**
+     * Returns global upstream DNS servers.
+     *
+     * @return immutable upstream DNS servers
+     */
+    public List<DnsUpstream> upstreams() {
+        return upstreams;
+    }
+
+    /**
+     * Returns the snapshot version.
+     *
+     * @return non-negative snapshot version
+     */
+    public long version() {
+        return version;
+    }
+
+    /**
+     * Returns the DNS views.
+     *
+     * @return immutable DNS views
+     */
+    public List<DnsView> views() {
+        return views;
     }
 
     /**
@@ -259,6 +295,42 @@ public class DnsSnapshot {
     }
 
     /**
+     * Validates and copies global upstreams.
+     *
+     * @param upstreams source upstreams
+     * @return immutable upstreams
+     */
+    private static List<DnsUpstream> immutableUpstreams(final List<DnsUpstream> upstreams) {
+        if (upstreams == null) {
+            throw new ValidateException("DNS snapshot upstreams must not be null");
+        }
+        for (final DnsUpstream upstream : upstreams) {
+            if (upstream == null) {
+                throw new ValidateException("DNS snapshot upstreams must not contain null");
+            }
+        }
+        return List.copyOf(upstreams);
+    }
+
+    /**
+     * Validates and copies snapshot views.
+     *
+     * @param views source views
+     * @return immutable views
+     */
+    private static List<DnsView> immutableViews(final List<DnsView> views) {
+        if (views == null || views.isEmpty()) {
+            throw new ValidateException("DNS snapshot must contain at least one view");
+        }
+        for (final DnsView view : views) {
+            if (view == null) {
+                throw new ValidateException("DNS snapshot views must not contain null");
+            }
+        }
+        return List.copyOf(views);
+    }
+
+    /**
      * Validates all zone signing keys against the snapshot creation time.
      *
      * @param views     snapshot views
@@ -284,78 +356,6 @@ public class DnsSnapshot {
                 throw new ValidateException("DNS snapshot contains inactive DNSSEC signing key");
             }
         }
-    }
-
-    /**
-     * Returns the snapshot identifier.
-     *
-     * @return non-blank snapshot identifier
-     */
-    public String snapshotId() {
-        return snapshotId;
-    }
-
-    /**
-     * Returns the snapshot version.
-     *
-     * @return non-negative snapshot version
-     */
-    public long version() {
-        return version;
-    }
-
-    /**
-     * Returns the creation time.
-     *
-     * @return snapshot creation time
-     */
-    public Instant createdAt() {
-        return createdAt;
-    }
-
-    /**
-     * Returns the DNS views.
-     *
-     * @return immutable DNS views
-     */
-    public List<DnsView> views() {
-        return views;
-    }
-
-    /**
-     * Returns global upstream DNS servers.
-     *
-     * @return immutable upstream DNS servers
-     */
-    public List<DnsUpstream> upstreams() {
-        return upstreams;
-    }
-
-    /**
-     * Returns global policy rules.
-     *
-     * @return immutable policy rules
-     */
-    public List<DnsPolicyRule> policies() {
-        return policies;
-    }
-
-    /**
-     * Returns DNSSEC trust anchors.
-     *
-     * @return immutable trust anchors
-     */
-    public List<DnsTrustAnchor> dnssecTrustAnchors() {
-        return dnssecTrustAnchors;
-    }
-
-    /**
-     * Returns TSIG shared-secret keys.
-     *
-     * @return immutable TSIG keys
-     */
-    public List<DnsTsigKey> tsigKeys() {
-        return tsigKeys;
     }
 
 }

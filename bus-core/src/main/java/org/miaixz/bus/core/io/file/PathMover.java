@@ -72,51 +72,6 @@ public class PathMover {
     }
 
     /**
-     * Creates a file or directory mover with the specified source, target, and overwrite option.
-     *
-     * @param src        The source file or directory to be moved.
-     * @param target     The target destination for the move operation.
-     * @param isOverride Whether to overwrite the target file if it exists. If {@code true},
-     *                   {@link StandardCopyOption#REPLACE_EXISTING} is used.
-     * @return A new {@code PathMover} instance.
-     */
-    public static PathMover of(final Path src, final Path target, final boolean isOverride) {
-        return of(
-                src,
-                target,
-                isOverride ? new CopyOption[] { StandardCopyOption.REPLACE_EXISTING } : new CopyOption[] {});
-    }
-
-    /**
-     * Creates a file or directory mover with the specified source, target, and move options.
-     *
-     * @param src     The source file or directory to be moved.
-     * @param target  The target destination for the move operation.
-     * @param options An array of {@link CopyOption} specifying how the move operation should be performed.
-     * @return A new {@code PathMover} instance.
-     */
-    public static PathMover of(final Path src, final Path target, final CopyOption[] options) {
-        return new PathMover(src, target, options);
-    }
-
-    /**
-     * Recursively moves files and directories from the source to the target using a {@link MoveVisitor}. This method is
-     * typically used for cross-partition moves or when {@link Files#move(Path, Path, CopyOption...)} fails.
-     *
-     * @param src     The source directory to move.
-     * @param target  The target directory to move to.
-     * @param options The move options to apply during the walk.
-     * @throws InternalException if an {@link IOException} occurs during the file tree traversal or move operation.
-     */
-    private static void walkMove(final Path src, final Path target, final CopyOption... options) {
-        try {
-            Files.walkFileTree(src, new MoveVisitor(src, target, options));
-        } catch (final IOException e) {
-            throw new InternalException(e);
-        }
-    }
-
-    /**
      * Moves the source file or directory to the specified target location. If the target is a directory, the source
      * will be moved into it, retaining its original name. If the move operation fails due to cross-partition issues, it
      * falls back to a recursive copy-and-delete strategy.
@@ -184,6 +139,51 @@ public class PathMover {
 
         walkMove(src, target, options);
         return target;
+    }
+
+    /**
+     * Creates a file or directory mover with the specified source, target, and overwrite option.
+     *
+     * @param src        The source file or directory to be moved.
+     * @param target     The target destination for the move operation.
+     * @param isOverride Whether to overwrite the target file if it exists. If {@code true},
+     *                   {@link StandardCopyOption#REPLACE_EXISTING} is used.
+     * @return A new {@code PathMover} instance.
+     */
+    public static PathMover of(final Path src, final Path target, final boolean isOverride) {
+        return of(
+                src,
+                target,
+                isOverride ? new CopyOption[] { StandardCopyOption.REPLACE_EXISTING } : new CopyOption[] {});
+    }
+
+    /**
+     * Creates a file or directory mover with the specified source, target, and move options.
+     *
+     * @param src     The source file or directory to be moved.
+     * @param target  The target destination for the move operation.
+     * @param options An array of {@link CopyOption} specifying how the move operation should be performed.
+     * @return A new {@code PathMover} instance.
+     */
+    public static PathMover of(final Path src, final Path target, final CopyOption[] options) {
+        return new PathMover(src, target, options);
+    }
+
+    /**
+     * Recursively moves files and directories from the source to the target using a {@link MoveVisitor}. This method is
+     * typically used for cross-partition moves or when {@link Files#move(Path, Path, CopyOption...)} fails.
+     *
+     * @param src     The source directory to move.
+     * @param target  The target directory to move to.
+     * @param options The move options to apply during the walk.
+     * @throws InternalException if an {@link IOException} occurs during the file tree traversal or move operation.
+     */
+    private static void walkMove(final Path src, final Path target, final CopyOption... options) {
+        try {
+            Files.walkFileTree(src, new MoveVisitor(src, target, options));
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        }
     }
 
 }

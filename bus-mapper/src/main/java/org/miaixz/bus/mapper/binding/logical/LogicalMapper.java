@@ -45,6 +45,39 @@ import org.miaixz.bus.mapper.provider.LogicalProvider;
 public interface LogicalMapper<T, I extends Serializable> extends BasicMapper<T, I>, FunctionMapper<T> {
 
     /**
+     * Logically deletes a record by its primary key.
+     *
+     * @param id The primary key.
+     * @return The number of affected rows (1 for success, 0 for failure).
+     */
+    @Override
+    @Lang(Caching.class)
+    @DeleteProvider(type = LogicalProvider.class, method = "deleteByPrimaryKey")
+    int deleteByPrimaryKey(I id);
+
+    /**
+     * Logically deletes records based on the conditions in the entity.
+     *
+     * @param entity The entity object containing the deletion criteria.
+     * @return The number of affected rows (>=1 for success, 0 for failure).
+     */
+    @Override
+    @Lang(Caching.class)
+    @DeleteProvider(type = LogicalProvider.class, method = "delete")
+    int delete(T entity);
+
+    /**
+     * Logically deletes records based on the given {@link Condition}.
+     *
+     * @param condition The condition object.
+     * @return The number of affected rows (>=1 for success, 0 for failure).
+     */
+    @Override
+    @Lang(Caching.class)
+    @DeleteProvider(type = LogicalProvider.class, method = "deleteByCondition")
+    int deleteByCondition(Condition<T> condition);
+
+    /**
      * Updates non-null fields of an entity by its primary key, while also forcing an update on specified fields. This
      * operation respects logical deletion rules.
      *
@@ -56,6 +89,65 @@ public interface LogicalMapper<T, I extends Serializable> extends BasicMapper<T,
     @Lang(Caching.class)
     @UpdateProvider(type = LogicalProvider.class, method = "updateByPrimaryKeySelectiveWithForceFields")
     int updateByPrimaryKeySelectiveWithForceFields(@Param("entity") T entity, @Param("fns") Fn.FnArray<T> fields);
+
+    /**
+     * Updates an entity by its primary key. This operation respects logical deletion rules.
+     *
+     * @param entity The entity object with updated values.
+     * @return The number of affected rows (1 for success, 0 for failure).
+     */
+    @Override
+    @Lang(Caching.class)
+    @UpdateProvider(type = LogicalProvider.class, method = "updateByPrimaryKey")
+    int updateByPrimaryKey(T entity);
+
+    /**
+     * Updates non-null fields of an entity by its primary key. This operation respects logical deletion rules.
+     *
+     * @param entity The entity object with updated values.
+     * @return The number of affected rows (1 for success, 0 for failure).
+     */
+    @Override
+    @Lang(Caching.class)
+    @UpdateProvider(type = LogicalProvider.class, method = "updateByPrimaryKeySelective")
+    int updateByPrimaryKeySelective(T entity);
+
+    /**
+     * Updates entity records based on a {@link Condition}. This operation respects logical deletion rules.
+     *
+     * @param entity    The entity object with updated values.
+     * @param condition The condition object.
+     * @return The number of affected rows (>=1 for success, 0 for failure).
+     */
+    @Override
+    @Lang(Caching.class)
+    @UpdateProvider(type = LogicalProvider.class, method = "updateByCondition")
+    int updateByCondition(@Param("entity") T entity, @Param("condition") Condition<T> condition);
+
+    /**
+     * Updates fields based on a {@link Condition} and the values set in it. This operation respects logical deletion
+     * rules.
+     *
+     * @param condition The condition object containing the values to be set.
+     * @return The number of affected rows (>=1 for success, 0 for failure).
+     */
+    @Override
+    @Lang(Caching.class)
+    @UpdateProvider(type = LogicalProvider.class, method = "updateByConditionSetValues")
+    int updateByConditionSetValues(@Param("condition") Condition<T> condition);
+
+    /**
+     * Updates non-null fields of an entity based on a {@link Condition}. This operation respects logical deletion
+     * rules.
+     *
+     * @param entity    The entity object with updated values.
+     * @param condition The condition object.
+     * @return The number of affected rows (>=1 for success, 0 for failure).
+     */
+    @Override
+    @Lang(Caching.class)
+    @UpdateProvider(type = LogicalProvider.class, method = "updateByConditionSelective")
+    int updateByConditionSelective(@Param("entity") T entity, @Param("condition") Condition<T> condition);
 
     /**
      * Selects a single, unique entity based on its fields, returning only the specified columns. This query will
@@ -82,50 +174,6 @@ public interface LogicalMapper<T, I extends Serializable> extends BasicMapper<T,
     @Lang(Caching.class)
     @SelectProvider(type = LogicalProvider.class, method = "selectColumns")
     List<T> selectColumns(@Param("entity") T entity, @Param("fns") Fn.FnArray<T> selectFields);
-
-    /**
-     * Logically deletes a record by its primary key.
-     *
-     * @param id The primary key.
-     * @return The number of affected rows (1 for success, 0 for failure).
-     */
-    @Override
-    @Lang(Caching.class)
-    @DeleteProvider(type = LogicalProvider.class, method = "deleteByPrimaryKey")
-    int deleteByPrimaryKey(I id);
-
-    /**
-     * Logically deletes records based on the conditions in the entity.
-     *
-     * @param entity The entity object containing the deletion criteria.
-     * @return The number of affected rows (>=1 for success, 0 for failure).
-     */
-    @Override
-    @Lang(Caching.class)
-    @DeleteProvider(type = LogicalProvider.class, method = "delete")
-    int delete(T entity);
-
-    /**
-     * Updates an entity by its primary key. This operation respects logical deletion rules.
-     *
-     * @param entity The entity object with updated values.
-     * @return The number of affected rows (1 for success, 0 for failure).
-     */
-    @Override
-    @Lang(Caching.class)
-    @UpdateProvider(type = LogicalProvider.class, method = "updateByPrimaryKey")
-    int updateByPrimaryKey(T entity);
-
-    /**
-     * Updates non-null fields of an entity by its primary key. This operation respects logical deletion rules.
-     *
-     * @param entity The entity object with updated values.
-     * @return The number of affected rows (1 for success, 0 for failure).
-     */
-    @Override
-    @Lang(Caching.class)
-    @UpdateProvider(type = LogicalProvider.class, method = "updateByPrimaryKeySelective")
-    int updateByPrimaryKeySelective(T entity);
 
     /**
      * Selects an entity by its primary key, excluding logically deleted records.
@@ -194,64 +242,6 @@ public interface LogicalMapper<T, I extends Serializable> extends BasicMapper<T,
     Cursor<T> selectCursorByCondition(Condition<T> condition);
 
     /**
-     * Creates and returns a new {@link Condition} object.
-     *
-     * @return A new {@link Condition} object.
-     */
-    @Override
-    default Condition<T> condition() {
-        return BasicMapper.super.condition();
-    }
-
-    /**
-     * Logically deletes records based on the given {@link Condition}.
-     *
-     * @param condition The condition object.
-     * @return The number of affected rows (>=1 for success, 0 for failure).
-     */
-    @Override
-    @Lang(Caching.class)
-    @DeleteProvider(type = LogicalProvider.class, method = "deleteByCondition")
-    int deleteByCondition(Condition<T> condition);
-
-    /**
-     * Updates entity records based on a {@link Condition}. This operation respects logical deletion rules.
-     *
-     * @param entity    The entity object with updated values.
-     * @param condition The condition object.
-     * @return The number of affected rows (>=1 for success, 0 for failure).
-     */
-    @Override
-    @Lang(Caching.class)
-    @UpdateProvider(type = LogicalProvider.class, method = "updateByCondition")
-    int updateByCondition(@Param("entity") T entity, @Param("condition") Condition<T> condition);
-
-    /**
-     * Updates fields based on a {@link Condition} and the values set in it. This operation respects logical deletion
-     * rules.
-     *
-     * @param condition The condition object containing the values to be set.
-     * @return The number of affected rows (>=1 for success, 0 for failure).
-     */
-    @Override
-    @Lang(Caching.class)
-    @UpdateProvider(type = LogicalProvider.class, method = "updateByConditionSetValues")
-    int updateByConditionSetValues(@Param("condition") Condition<T> condition);
-
-    /**
-     * Updates non-null fields of an entity based on a {@link Condition}. This operation respects logical deletion
-     * rules.
-     *
-     * @param entity    The entity object with updated values.
-     * @param condition The condition object.
-     * @return The number of affected rows (>=1 for success, 0 for failure).
-     */
-    @Override
-    @Lang(Caching.class)
-    @UpdateProvider(type = LogicalProvider.class, method = "updateByConditionSelective")
-    int updateByConditionSelective(@Param("entity") T entity, @Param("condition") Condition<T> condition);
-
-    /**
      * Selects a list of entities based on a {@link Condition}, excluding logically deleted records.
      *
      * @param condition The condition object.
@@ -293,5 +283,15 @@ public interface LogicalMapper<T, I extends Serializable> extends BasicMapper<T,
      */
     @Override
     List<T> selectByCondition(Condition<T> condition, RowBounds rowBounds);
+
+    /**
+     * Creates and returns a new {@link Condition} object.
+     *
+     * @return A new {@link Condition} object.
+     */
+    @Override
+    default Condition<T> condition() {
+        return BasicMapper.super.condition();
+    }
 
 }

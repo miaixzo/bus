@@ -65,6 +65,51 @@ public class NetStat {
     }
 
     /**
+     * Gets IPv4 TCP statistics on BSD from {@code netstat -s -p tcp} and the current established connections.
+     *
+     * @return the TCP statistics
+     */
+    public static InternetProtocolStats.TcpStats queryBsdTcpStats() {
+        return queryTcpStats("netstat -s -p tcp", queryTcpnetstat(Executor.runNative("netstat -n -f inet")).getLeft());
+    }
+
+    /**
+     * Reads IPv4 TCP statistics from the shared BSD protocol snapshot.
+     *
+     * @return the TCP counters
+     */
+    public static InternetProtocolStats.TcpStats queryBsdTcpSummary() {
+        return withEstablished(queryTcpStats(netstatSection(BSD_PROTOCOLS.get(), "tcp")), BSD_ESTABLISHED.get());
+    }
+
+    /**
+     * Reads IPv4 UDP statistics from the shared BSD protocol snapshot.
+     *
+     * @return the UDP counters
+     */
+    public static InternetProtocolStats.UdpStats queryBsdUdpSummary() {
+        return queryUdpStats(netstatSection(BSD_PROTOCOLS.get(), "udp"));
+    }
+
+    /**
+     * Query netstat for all TCP and UDP connections, including listening and unconnected sockets.
+     *
+     * @return A list of {@link InternetProtocolStats.IPConnection} objects representing TCP and UDP connections.
+     */
+    public static List<InternetProtocolStats.IPConnection> queryNetstat() {
+        return queryNetstat(Executor.runNative("netstat -an"));
+    }
+
+    /**
+     * Query Solaris netstat for all TCP and UDP connections, including listening and unconnected sockets.
+     *
+     * @return A list of {@link InternetProtocolStats.IPConnection} objects representing TCP and UDP connections.
+     */
+    public static List<InternetProtocolStats.IPConnection> querySolarisNetstat() {
+        return querySolarisNetstat(Executor.runNative("netstat -an"));
+    }
+
+    /**
      * Query netstat to obtain the number of established TCP connections.
      *
      * @return A {@link Pair} where the left element is the number of established IPv4 connections and the right element
@@ -75,34 +120,58 @@ public class NetStat {
     }
 
     /**
-     * Parse netstat output to count established TCP connections.
+     * Gets TCP stats via {@code netstat -s}. Used for Linux and BSD formats.
      *
-     * @param lines output of {@code netstat -n -p tcp}
-     * @return A {@link Pair} where the left element is the number of established IPv4 connections and the right element
-     *         is the number of established IPv6 connections.
+     * @param netstatStr The command string.
+     * @return The TCP statistics.
      */
-    static Pair<Long, Long> queryTcpnetstat(List<String> lines) {
-        long tcp4 = 0L;
-        long tcp6 = 0L;
-        for (String s : lines) {
-            if (s.trim().endsWith("ESTABLISHED")) {
-                if (s.startsWith("tcp6")) {
-                    tcp6++;
-                } else if (s.startsWith("tcp")) {
-                    tcp4++;
-                }
-            }
-        }
-        return Pair.of(tcp4, tcp6);
+    public static InternetProtocolStats.TcpStats queryTcpStats(String netstatStr) {
+        return queryTcpStats(Executor.runNative(netstatStr));
     }
 
     /**
-     * Query netstat for all TCP and UDP connections, including listening and unconnected sockets.
+     * Gets TCP statistics while replacing the cumulative BSD established count with the current connection count.
      *
-     * @return A list of {@link InternetProtocolStats.IPConnection} objects representing TCP and UDP connections.
+     * @param netstatStr  the command string
+     * @param established the number of connections currently established
+     * @return the TCP statistics
      */
-    public static List<InternetProtocolStats.IPConnection> queryNetstat() {
-        return queryNetstat(Executor.runNative("netstat -an"));
+    public static InternetProtocolStats.TcpStats queryTcpStats(String netstatStr, long established) {
+        return withEstablished(queryTcpStats(netstatStr), established);
+    }
+
+    /**
+     * Gets UDP stats via {@code netstat -s}. Used for Linux and BSD formats.
+     *
+     * @param netstatStr The command string.
+     * @return The UDP statistics.
+     */
+    public static InternetProtocolStats.UdpStats queryUdpStats(String netstatStr) {
+        return queryUdpStats(Executor.runNative(netstatStr));
+    }
+
+    /**
+     * Extracts one protocol section and its indented statistics.
+     *
+     * @param lines    the protocol summary
+     * @param protocol the heading without the trailing colon
+     * @return the matching section
+     */
+    static List<String> netstatSection(List<String> lines, String protocol) {
+        List<String> section = new ArrayList<>();
+        boolean matched = false;
+        for (String line : lines) {
+            if (!line.isEmpty() && !Character.isWhitespace(line.charAt(Normal._0))) {
+                if (matched) {
+                    break;
+                }
+                matched = line.equals(protocol + Symbol.COLON);
+            }
+            if (matched) {
+                section.add(line);
+            }
+        }
+        return section;
     }
 
     /**
@@ -132,15 +201,6 @@ public class NetStat {
             }
         }
         return connections;
-    }
-
-    /**
-     * Query Solaris netstat for all TCP and UDP connections, including listening and unconnected sockets.
-     *
-     * @return A list of {@link InternetProtocolStats.IPConnection} objects representing TCP and UDP connections.
-     */
-    public static List<InternetProtocolStats.IPConnection> querySolarisNetstat() {
-        return querySolarisNetstat(Executor.runNative("netstat -an"));
     }
 
     /**
@@ -193,142 +253,25 @@ public class NetStat {
     }
 
     /**
-     * Resolves the connection type associated with a Solaris netstat section heading.
+     * Parse netstat output to count established TCP connections.
      *
-     * @param line the current heading or separator line
-     * @param type the current connection type, or {@code null} outside a supported section
-     * @return the resolved connection type, or {@code null} outside a supported section
+     * @param lines output of {@code netstat -n -p tcp}
+     * @return A {@link Pair} where the left element is the number of established IPv4 connections and the right element
+     *         is the number of established IPv6 connections.
      */
-    private static String solarisSectionType(String line, String type) {
-        switch (line) {
-            case "TCP: IPv4":
-                return "tcp4";
-
-            case "TCP: IPv6":
-                return "tcp6";
-
-            case "UDP: IPv4":
-                return "udp4";
-
-            case "UDP: IPv6":
-                return "udp6";
-
-            default:
-                // Column headings and rules stay in the current section; any other heading leaves it.
-                return line.startsWith("Local Address") || line.startsWith(Symbol.MINUS) ? type : null;
-        }
-    }
-
-    /**
-     * Maps a native netstat TCP state to the public connection-state enumeration.
-     *
-     * @param state the native TCP state name
-     * @return the corresponding TCP state, or {@link InternetProtocolStats.TcpState#UNKNOWN}
-     */
-    private static InternetProtocolStats.TcpState parseTcpState(String state) {
-        switch (state) {
-            case "SYN_RCVD":
-            case "SYN_RECEIVED":
-                return InternetProtocolStats.TcpState.SYN_RECV;
-
-            case "CLOSED":
-            case "LISTEN":
-            case "SYN_SENT":
-            case "ESTABLISHED":
-            case "FIN_WAIT_1":
-            case "FIN_WAIT_2":
-            case "CLOSE_WAIT":
-            case "CLOSING":
-            case "LAST_ACK":
-            case "TIME_WAIT":
-                return InternetProtocolStats.TcpState.valueOf(state);
-
-            default:
-                // Solaris also reports IDLE and BOUND, which have no equivalent.
-                return InternetProtocolStats.TcpState.UNKNOWN;
-        }
-    }
-
-    /**
-     * Parses an IP address and port from a string.
-     *
-     * @param s The string to parse (e.g., "73.169.134.6.9599").
-     * @return A {@link Pair} where the left element is the IP address as a byte array and the right element is the port
-     *         number.
-     */
-    private static Pair<byte[], Integer> parseIP(String s) {
-        // 73.169.134.6.9599 to 73.169.134.6 port 9599
-        // or
-        // 2001:558:600a:a5.123 to 2001:558:600a:a5 port 123
-        int portPos = s.lastIndexOf(Symbol.C_DOT);
-        if (portPos > 0 && s.length() > portPos) {
-            int port = Parsing.parseIntOrDefault(s.substring(portPos + 1), 0);
-            String ip = s.substring(0, portPos);
-            if (Symbol.STAR.equals(ip)) {
-                // Any address; not a host name to look up.
-                return Pair.of(Normal.EMPTY_BYTE_ARRAY, port);
-            }
-            try {
-                // Try to parse existing IP
-                return Pair.of(toAddressBytes(ip), port);
-            } catch (UnknownHostException e) {
-                try {
-                    // Try again with trailing ::
-                    if (ip.endsWith(Symbol.COLON) && ip.contains(Symbol.COLON + Symbol.COLON)) {
-                        ip = ip + Symbol.ZERO;
-                    } else if (ip.endsWith(Symbol.COLON) || ip.contains(Symbol.COLON + Symbol.COLON)) {
-                        ip = ip + ":0";
-                    } else {
-                        ip = ip + "::0";
-                    }
-                    return Pair.of(toAddressBytes(ip), port);
-                } catch (UnknownHostException e2) {
-                    return Pair.of(Normal.EMPTY_BYTE_ARRAY, port);
+    static Pair<Long, Long> queryTcpnetstat(List<String> lines) {
+        long tcp4 = 0L;
+        long tcp6 = 0L;
+        for (String s : lines) {
+            if (s.trim().endsWith("ESTABLISHED")) {
+                if (s.startsWith("tcp6")) {
+                    tcp6++;
+                } else if (s.startsWith("tcp")) {
+                    tcp4++;
                 }
             }
         }
-        return Pair.of(Normal.EMPTY_BYTE_ARRAY, 0);
-    }
-
-    /**
-     * Parses an IP address while preserving the 16-byte form of an IPv4-mapped IPv6 address.
-     *
-     * @param ip the textual IP address
-     * @return the address bytes
-     * @throws UnknownHostException if the address cannot be parsed
-     */
-    private static byte[] toAddressBytes(String ip) throws UnknownHostException {
-        byte[] address = InetAddress.getByName(ip).getAddress();
-        // InetAddress collapses an IPv4-mapped IPv6 address to four bytes, although the socket is IPv6.
-        if (address.length == Normal._4 && ip.indexOf(Symbol.C_COLON) >= 0) {
-            byte[] mapped = new byte[Normal._16];
-            mapped[Normal._10] = (byte) 0xff;
-            mapped[Normal._11] = (byte) 0xff;
-            System.arraycopy(address, 0, mapped, Normal._12, Normal._4);
-            return mapped;
-        }
-        return address;
-    }
-
-    /**
-     * Gets TCP stats via {@code netstat -s}. Used for Linux and BSD formats.
-     *
-     * @param netstatStr The command string.
-     * @return The TCP statistics.
-     */
-    public static InternetProtocolStats.TcpStats queryTcpStats(String netstatStr) {
-        return queryTcpStats(Executor.runNative(netstatStr));
-    }
-
-    /**
-     * Gets TCP statistics while replacing the cumulative BSD established count with the current connection count.
-     *
-     * @param netstatStr  the command string
-     * @param established the number of connections currently established
-     * @return the TCP statistics
-     */
-    public static InternetProtocolStats.TcpStats queryTcpStats(String netstatStr, long established) {
-        return withEstablished(queryTcpStats(netstatStr), established);
+        return Pair.of(tcp4, tcp6);
     }
 
     /**
@@ -426,96 +369,6 @@ public class NetStat {
     }
 
     /**
-     * Parses the secondary count from text such as {@code connections closed (including 3 drops)}.
-     *
-     * @param text the counter description
-     * @return the included counter value
-     */
-    private static long parseIncluded(String text) {
-        String marker = "(including ";
-        String included = text.substring(text.indexOf(marker) + marker.length());
-        int end = included.indexOf(Symbol.C_SPACE);
-        return Parsing.parseLongOrDefault(end < 0 ? included : included.substring(0, end), 0L);
-    }
-
-    /**
-     * Gets IPv4 TCP statistics on BSD from {@code netstat -s -p tcp} and the current established connections.
-     *
-     * @return the TCP statistics
-     */
-    public static InternetProtocolStats.TcpStats queryBsdTcpStats() {
-        return queryTcpStats("netstat -s -p tcp", queryTcpnetstat(Executor.runNative("netstat -n -f inet")).getLeft());
-    }
-
-    /**
-     * Reads IPv4 TCP statistics from the shared BSD protocol snapshot.
-     *
-     * @return the TCP counters
-     */
-    public static InternetProtocolStats.TcpStats queryBsdTcpSummary() {
-        return withEstablished(queryTcpStats(netstatSection(BSD_PROTOCOLS.get(), "tcp")), BSD_ESTABLISHED.get());
-    }
-
-    /**
-     * Reads IPv4 UDP statistics from the shared BSD protocol snapshot.
-     *
-     * @return the UDP counters
-     */
-    public static InternetProtocolStats.UdpStats queryBsdUdpSummary() {
-        return queryUdpStats(netstatSection(BSD_PROTOCOLS.get(), "udp"));
-    }
-
-    /**
-     * Extracts one protocol section and its indented statistics.
-     *
-     * @param lines    the protocol summary
-     * @param protocol the heading without the trailing colon
-     * @return the matching section
-     */
-    static List<String> netstatSection(List<String> lines, String protocol) {
-        List<String> section = new ArrayList<>();
-        boolean matched = false;
-        for (String line : lines) {
-            if (!line.isEmpty() && !Character.isWhitespace(line.charAt(Normal._0))) {
-                if (matched) {
-                    break;
-                }
-                matched = line.equals(protocol + Symbol.COLON);
-            }
-            if (matched) {
-                section.add(line);
-            }
-        }
-        return section;
-    }
-
-    /**
-     * Replaces a parsed TCP statistics object's established connection count.
-     *
-     * @param stats       the parsed statistics
-     * @param established the current established count
-     * @return the adjusted statistics
-     */
-    private static InternetProtocolStats.TcpStats withEstablished(
-            InternetProtocolStats.TcpStats stats,
-            long established) {
-        return new InternetProtocolStats.TcpStats(established, stats.getConnectionsActive(),
-                stats.getConnectionsPassive(), stats.getConnectionFailures(), stats.getConnectionsReset(),
-                stats.getSegmentsSent(), stats.getSegmentsReceived(), stats.getSegmentsRetransmitted(),
-                stats.getInErrors(), stats.getOutResets());
-    }
-
-    /**
-     * Gets UDP stats via {@code netstat -s}. Used for Linux and BSD formats.
-     *
-     * @param netstatStr The command string.
-     * @return The UDP statistics.
-     */
-    public static InternetProtocolStats.UdpStats queryUdpStats(String netstatStr) {
-        return queryUdpStats(Executor.runNative(netstatStr));
-    }
-
-    /**
      * Parse UDP statistics from netstat output.
      *
      * @param netstat output lines from {@code netstat -s}
@@ -565,6 +418,153 @@ public class NetStat {
         }
         return new InternetProtocolStats.UdpStats(datagramsSent, datagramsReceived, datagramsNoPort,
                 datagramsReceivedErrors);
+    }
+
+    /**
+     * Parses the secondary count from text such as {@code connections closed (including 3 drops)}.
+     *
+     * @param text the counter description
+     * @return the included counter value
+     */
+    private static long parseIncluded(String text) {
+        String marker = "(including ";
+        String included = text.substring(text.indexOf(marker) + marker.length());
+        int end = included.indexOf(Symbol.C_SPACE);
+        return Parsing.parseLongOrDefault(end < 0 ? included : included.substring(0, end), 0L);
+    }
+
+    /**
+     * Parses an IP address and port from a string.
+     *
+     * @param s The string to parse (e.g., "73.169.134.6.9599").
+     * @return A {@link Pair} where the left element is the IP address as a byte array and the right element is the port
+     *         number.
+     */
+    private static Pair<byte[], Integer> parseIP(String s) {
+        // 73.169.134.6.9599 to 73.169.134.6 port 9599
+        // or
+        // 2001:558:600a:a5.123 to 2001:558:600a:a5 port 123
+        int portPos = s.lastIndexOf(Symbol.C_DOT);
+        if (portPos > 0 && s.length() > portPos) {
+            int port = Parsing.parseIntOrDefault(s.substring(portPos + 1), 0);
+            String ip = s.substring(0, portPos);
+            if (Symbol.STAR.equals(ip)) {
+                // Any address; not a host name to look up.
+                return Pair.of(Normal.EMPTY_BYTE_ARRAY, port);
+            }
+            try {
+                // Try to parse existing IP
+                return Pair.of(toAddressBytes(ip), port);
+            } catch (UnknownHostException e) {
+                try {
+                    // Try again with trailing ::
+                    if (ip.endsWith(Symbol.COLON) && ip.contains(Symbol.COLON + Symbol.COLON)) {
+                        ip = ip + Symbol.ZERO;
+                    } else if (ip.endsWith(Symbol.COLON) || ip.contains(Symbol.COLON + Symbol.COLON)) {
+                        ip = ip + ":0";
+                    } else {
+                        ip = ip + "::0";
+                    }
+                    return Pair.of(toAddressBytes(ip), port);
+                } catch (UnknownHostException e2) {
+                    return Pair.of(Normal.EMPTY_BYTE_ARRAY, port);
+                }
+            }
+        }
+        return Pair.of(Normal.EMPTY_BYTE_ARRAY, 0);
+    }
+
+    /**
+     * Maps a native netstat TCP state to the public connection-state enumeration.
+     *
+     * @param state the native TCP state name
+     * @return the corresponding TCP state, or {@link InternetProtocolStats.TcpState#UNKNOWN}
+     */
+    private static InternetProtocolStats.TcpState parseTcpState(String state) {
+        switch (state) {
+            case "SYN_RCVD":
+            case "SYN_RECEIVED":
+                return InternetProtocolStats.TcpState.SYN_RECV;
+
+            case "CLOSED":
+            case "LISTEN":
+            case "SYN_SENT":
+            case "ESTABLISHED":
+            case "FIN_WAIT_1":
+            case "FIN_WAIT_2":
+            case "CLOSE_WAIT":
+            case "CLOSING":
+            case "LAST_ACK":
+            case "TIME_WAIT":
+                return InternetProtocolStats.TcpState.valueOf(state);
+
+            default:
+                // Solaris also reports IDLE and BOUND, which have no equivalent.
+                return InternetProtocolStats.TcpState.UNKNOWN;
+        }
+    }
+
+    /**
+     * Resolves the connection type associated with a Solaris netstat section heading.
+     *
+     * @param line the current heading or separator line
+     * @param type the current connection type, or {@code null} outside a supported section
+     * @return the resolved connection type, or {@code null} outside a supported section
+     */
+    private static String solarisSectionType(String line, String type) {
+        switch (line) {
+            case "TCP: IPv4":
+                return "tcp4";
+
+            case "TCP: IPv6":
+                return "tcp6";
+
+            case "UDP: IPv4":
+                return "udp4";
+
+            case "UDP: IPv6":
+                return "udp6";
+
+            default:
+                // Column headings and rules stay in the current section; any other heading leaves it.
+                return line.startsWith("Local Address") || line.startsWith(Symbol.MINUS) ? type : null;
+        }
+    }
+
+    /**
+     * Parses an IP address while preserving the 16-byte form of an IPv4-mapped IPv6 address.
+     *
+     * @param ip the textual IP address
+     * @return the address bytes
+     * @throws UnknownHostException if the address cannot be parsed
+     */
+    private static byte[] toAddressBytes(String ip) throws UnknownHostException {
+        byte[] address = InetAddress.getByName(ip).getAddress();
+        // InetAddress collapses an IPv4-mapped IPv6 address to four bytes, although the socket is IPv6.
+        if (address.length == Normal._4 && ip.indexOf(Symbol.C_COLON) >= 0) {
+            byte[] mapped = new byte[Normal._16];
+            mapped[Normal._10] = (byte) 0xff;
+            mapped[Normal._11] = (byte) 0xff;
+            System.arraycopy(address, 0, mapped, Normal._12, Normal._4);
+            return mapped;
+        }
+        return address;
+    }
+
+    /**
+     * Replaces a parsed TCP statistics object's established connection count.
+     *
+     * @param stats       the parsed statistics
+     * @param established the current established count
+     * @return the adjusted statistics
+     */
+    private static InternetProtocolStats.TcpStats withEstablished(
+            InternetProtocolStats.TcpStats stats,
+            long established) {
+        return new InternetProtocolStats.TcpStats(established, stats.getConnectionsActive(),
+                stats.getConnectionsPassive(), stats.getConnectionFailures(), stats.getConnectionsReset(),
+                stats.getSegmentsSent(), stats.getSegmentsReceived(), stats.getSegmentsRetransmitted(),
+                stats.getInErrors(), stats.getOutResets());
     }
 
 }

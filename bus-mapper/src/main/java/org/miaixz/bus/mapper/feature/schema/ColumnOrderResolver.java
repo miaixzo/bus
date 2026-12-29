@@ -37,13 +37,6 @@ import org.miaixz.bus.mapper.parsing.TableMeta;
 public class ColumnOrderResolver {
 
     /**
-     * Creates a resolver for the declaration order and hierarchy rules of mapped columns.
-     */
-    public ColumnOrderResolver() {
-        // No initialization required.
-    }
-
-    /**
      * Common mapped properties appended after every user-defined column group, in their fixed order.
      */
     private static final List<String> COMMON_LAST_PROPERTIES = List.of(
@@ -52,6 +45,13 @@ public class ColumnOrderResolver {
             Audit.Fields.created,
             Audit.Fields.modifier,
             Audit.Fields.modified);
+
+    /**
+     * Creates a resolver for the declaration order and hierarchy rules of mapped columns.
+     */
+    public ColumnOrderResolver() {
+        // No initialization required.
+    }
 
     /**
      * Resolves primary-key-first declaration order and explicit hierarchy rules, then appends common mapped properties.
@@ -170,6 +170,19 @@ public class ColumnOrderResolver {
     }
 
     /**
+     * Builds a configuration error identifying both the effective entity and the rule source.
+     *
+     * @param table  the effective entity table metadata
+     * @param source the class declaring the column-order rule
+     * @param reason the configuration error description
+     * @return an exception identifying the entity, declaration source and reason
+     */
+    private IllegalArgumentException invalid(TableMeta table, Class<?> source, String reason) {
+        return new IllegalArgumentException("Invalid @ColumnOrder for " + table.entityClass().getName()
+                + " declared in " + source.getName() + ": " + reason);
+    }
+
+    /**
      * Validates list syntax and duplicate names at the same declaration level, even when later replaced.
      *
      * @param table     the effective entity table metadata
@@ -202,19 +215,6 @@ public class ColumnOrderResolver {
         if (!columns.containsKey(name)) {
             throw invalid(table, source, "property '" + name + "' is not mapped");
         }
-    }
-
-    /**
-     * Builds a configuration error identifying both the effective entity and the rule source.
-     *
-     * @param table  the effective entity table metadata
-     * @param source the class declaring the column-order rule
-     * @param reason the configuration error description
-     * @return an exception identifying the entity, declaration source and reason
-     */
-    private IllegalArgumentException invalid(TableMeta table, Class<?> source, String reason) {
-        return new IllegalArgumentException("Invalid @ColumnOrder for " + table.entityClass().getName()
-                + " declared in " + source.getName() + ": " + reason);
     }
 
 }

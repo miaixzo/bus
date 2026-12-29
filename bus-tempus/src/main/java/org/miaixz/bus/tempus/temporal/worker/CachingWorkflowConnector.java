@@ -73,20 +73,6 @@ public class CachingWorkflowConnector implements WorkflowConnector, AutoCloseabl
     }
 
     /**
-     * Builds the cache key used to isolate workflow clients by endpoint, namespace, and client identity.
-     *
-     * @param endpoint  the Temporal endpoint
-     * @param namespace the Temporal namespace
-     * @param identity  the Temporal client identity
-     * @return the composite cache key
-     */
-    private static String toClientCacheKey(String endpoint, String namespace, String identity) {
-        String ns = namespace == null ? Normal.EMPTY : namespace;
-        String id = identity == null ? Normal.EMPTY : identity;
-        return StringJoiner.of(Symbol.OR).append(endpoint).append(ns).append(id).toString();
-    }
-
-    /**
      * Returns a cached workflow client for the specified binding, creating one if necessary.
      * <p>
      * Client cache is keyed by endpoint + namespace + identity to ensure different clients do not accidentally share
@@ -121,6 +107,98 @@ public class CachingWorkflowConnector implements WorkflowConnector, AutoCloseabl
                 cacheHit,
                 clientCache.size());
         return client;
+    }
+
+    /**
+     * Closes all cached transport handles and clears the internal caches maintained by this connector.
+     */
+    @Override
+    public void close() {
+        Logger.info(
+                true,
+                "Tempus",
+                "Workflow client connector close started: transportCount={}, clientCount={}, retiredTransportCount={}",
+                transportCache.size(),
+                clientCache.size(),
+                retiredTransports.size());
+        for (Map.Entry<String, Object> entry : transportCache.entrySet()) {
+            closeTransportHandle(entry.getKey(), entry.getValue());
+        }
+        while (!retiredTransports.isEmpty()) {
+            closeTransportHandle("retired", retiredTransports.poll());
+        }
+        transportCache.clear();
+        clientCache.clear();
+        retiredTransports.clear();
+        Logger.info(false, "Tempus", "Workflow client connector close completed");
+    }
+
+    /**
+     * Invalidates all cached clients and transport handles for the specified endpoint.
+     * <p>
+     * Called on transient connection errors to force re-creation of stale connections on the next publish attempt.
+     *
+     * @param endpoint the Temporal server endpoint to invalidate
+     */
+    @Override
+    public void invalidate(String endpoint) {
+        if (endpoint == null) {
+            Logger.debug(false, "Tempus", "Workflow client cache invalidation skipped: endpointPresent=false");
+            return;
+        }
+        int beforeClientCount = clientCache.size();
+        int beforeTransportCount = transportCache.size();
+        clientCache.keySet().removeIf(key -> key.startsWith(endpoint + Symbol.OR));
+        Object detached = transportCache.remove(endpoint);
+        if (detached != null) {
+            retiredTransports.offer(detached);
+        }
+        Logger.info(
+                false,
+                "Tempus",
+                "Workflow client cache invalidated: endpoint={}, beforeClientCount={}, afterClientCount={}, beforeTransportCount={}, afterTransportCount={}, retiredTransportCount={}",
+                endpoint,
+                beforeClientCount,
+                clientCache.size(),
+                beforeTransportCount,
+                transportCache.size(),
+                retiredTransports.size());
+    }
+
+    /**
+     * Closes a single cached transport handle and logs failures without interrupting connector-wide cleanup.
+     *
+     * @param endpoint        the endpoint label associated with the transport handle
+     * @param transportHandle the transport handle
+     */
+    private void closeTransportHandle(String endpoint, Object transportHandle) {
+        if (transportHandle == null) {
+            return;
+        }
+        try {
+            Logger.debug(
+                    true,
+                    "Tempus",
+                    "Workflow transport handle close started: endpoint={}, handleType={}",
+                    endpoint,
+                    transportHandle.getClass().getName());
+            transport.shutdown(transportHandle);
+            Logger.debug(
+                    false,
+                    "Tempus",
+                    "Workflow transport handle close completed: endpoint={}, handleType={}",
+                    endpoint,
+                    transportHandle.getClass().getName());
+        } catch (Exception e) {
+            Logger.warn(
+                    false,
+                    "Tempus",
+                    e,
+                    "Workflow transport handle close failed: endpoint={}, handleType={}, exception={}",
+                    endpoint,
+                    transportHandle.getClass().getName(),
+                    e.getClass().getSimpleName());
+        }
     }
 
     /**
@@ -206,95 +284,17 @@ public class CachingWorkflowConnector implements WorkflowConnector, AutoCloseabl
     }
 
     /**
-     * Invalidates all cached clients and transport handles for the specified endpoint.
-     * <p>
-     * Called on transient connection errors to force re-creation of stale connections on the next publish attempt.
+     * Builds the cache key used to isolate workflow clients by endpoint, namespace, and client identity.
      *
-     * @param endpoint the Temporal server endpoint to invalidate
+     * @param endpoint  the Temporal endpoint
+     * @param namespace the Temporal namespace
+     * @param identity  the Temporal client identity
+     * @return the composite cache key
      */
-    @Override
-    public void invalidate(String endpoint) {
-        if (endpoint == null) {
-            Logger.debug(false, "Tempus", "Workflow client cache invalidation skipped: endpointPresent=false");
-            return;
-        }
-        int beforeClientCount = clientCache.size();
-        int beforeTransportCount = transportCache.size();
-        clientCache.keySet().removeIf(key -> key.startsWith(endpoint + Symbol.OR));
-        Object detached = transportCache.remove(endpoint);
-        if (detached != null) {
-            retiredTransports.offer(detached);
-        }
-        Logger.info(
-                false,
-                "Tempus",
-                "Workflow client cache invalidated: endpoint={}, beforeClientCount={}, afterClientCount={}, beforeTransportCount={}, afterTransportCount={}, retiredTransportCount={}",
-                endpoint,
-                beforeClientCount,
-                clientCache.size(),
-                beforeTransportCount,
-                transportCache.size(),
-                retiredTransports.size());
-    }
-
-    /**
-     * Closes all cached transport handles and clears the internal caches maintained by this connector.
-     */
-    @Override
-    public void close() {
-        Logger.info(
-                true,
-                "Tempus",
-                "Workflow client connector close started: transportCount={}, clientCount={}, retiredTransportCount={}",
-                transportCache.size(),
-                clientCache.size(),
-                retiredTransports.size());
-        for (Map.Entry<String, Object> entry : transportCache.entrySet()) {
-            closeTransportHandle(entry.getKey(), entry.getValue());
-        }
-        while (!retiredTransports.isEmpty()) {
-            closeTransportHandle("retired", retiredTransports.poll());
-        }
-        transportCache.clear();
-        clientCache.clear();
-        retiredTransports.clear();
-        Logger.info(false, "Tempus", "Workflow client connector close completed");
-    }
-
-    /**
-     * Closes a single cached transport handle and logs failures without interrupting connector-wide cleanup.
-     *
-     * @param endpoint        the endpoint label associated with the transport handle
-     * @param transportHandle the transport handle
-     */
-    private void closeTransportHandle(String endpoint, Object transportHandle) {
-        if (transportHandle == null) {
-            return;
-        }
-        try {
-            Logger.debug(
-                    true,
-                    "Tempus",
-                    "Workflow transport handle close started: endpoint={}, handleType={}",
-                    endpoint,
-                    transportHandle.getClass().getName());
-            transport.shutdown(transportHandle);
-            Logger.debug(
-                    false,
-                    "Tempus",
-                    "Workflow transport handle close completed: endpoint={}, handleType={}",
-                    endpoint,
-                    transportHandle.getClass().getName());
-        } catch (Exception e) {
-            Logger.warn(
-                    false,
-                    "Tempus",
-                    e,
-                    "Workflow transport handle close failed: endpoint={}, handleType={}, exception={}",
-                    endpoint,
-                    transportHandle.getClass().getName(),
-                    e.getClass().getSimpleName());
-        }
+    private static String toClientCacheKey(String endpoint, String namespace, String identity) {
+        String ns = namespace == null ? Normal.EMPTY : namespace;
+        String id = identity == null ? Normal.EMPTY : identity;
+        return StringJoiner.of(Symbol.OR).append(endpoint).append(ns).append(id).toString();
     }
 
 }

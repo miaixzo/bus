@@ -66,6 +66,49 @@ public class RevocationRequestDecoder implements Decoder<Request, RevocationRequ
     }
 
     /**
+     * Decodes one buffered RFC 7009 revocation request without retaining transport credentials.
+     *
+     * @param encoded immutable Fabric HTTP request
+     * @return validated standard revocation request
+     * @throws IllegalArgumentException if encoded is {@code null}
+     * @throws ValidateException        if transport, form, multiplicity, or parameter syntax is invalid
+     */
+    @Override
+    public RevocationRequest decode(final Request encoded) {
+        Assert.notNull(encoded, "OAuth 2.x revocation HTTP request must not be null");
+        validateTransport(encoded);
+        final Map<String, String> parameters = unique(formCodec.decode(encoded.body().bytes(MAXIMUM_FORM_BYTES)));
+        final String token = parameters.remove(OAuth2.Parameters.TOKEN);
+        if (token == null || token.isEmpty()) {
+            throw new ValidateException("OAuth 2.x revocation request requires non-empty token");
+        }
+        final String hint = parameters.remove(OAuth2.Parameters.TOKEN_TYPE_HINT);
+        parameters.remove(OAuth2.Parameters.CLIENT_ID);
+        parameters.remove(OAuth2.Parameters.CLIENT_SECRET);
+        if (!parameters.isEmpty()) {
+            throw new ValidateException("OAuth 2.x revocation request contains an unsupported parameter");
+        }
+        return new RevocationRequest(token, Optional.ofNullable(hint));
+    }
+
+    /**
+     * Copies form parameters to a unique insertion-ordered map.
+     *
+     * @param decoded ordered form parameters
+     * @return mutable unique parameter map
+     * @throws ValidateException if a parameter name occurs more than once
+     */
+    private static Map<String, String> unique(final List<NameValue> decoded) {
+        final Map<String, String> values = new LinkedHashMap<>(decoded.size());
+        for (NameValue parameter : decoded) {
+            if (values.putIfAbsent(parameter.name(), parameter.value()) != null) {
+                throw new ValidateException("OAuth 2.x revocation parameters must not be repeated");
+            }
+        }
+        return values;
+    }
+
+    /**
      * Validates the RFC 7009 HTTP request representation.
      *
      * @param request request to inspect
@@ -93,49 +136,6 @@ public class RevocationRequestDecoder implements Decoder<Request, RevocationRequ
             throw new ValidateException(
                     "OAuth 2.x revocation request must be buffered for decoding and authentication reuse");
         }
-    }
-
-    /**
-     * Copies form parameters to a unique insertion-ordered map.
-     *
-     * @param decoded ordered form parameters
-     * @return mutable unique parameter map
-     * @throws ValidateException if a parameter name occurs more than once
-     */
-    private static Map<String, String> unique(final List<NameValue> decoded) {
-        final Map<String, String> values = new LinkedHashMap<>(decoded.size());
-        for (NameValue parameter : decoded) {
-            if (values.putIfAbsent(parameter.name(), parameter.value()) != null) {
-                throw new ValidateException("OAuth 2.x revocation parameters must not be repeated");
-            }
-        }
-        return values;
-    }
-
-    /**
-     * Decodes one buffered RFC 7009 revocation request without retaining transport credentials.
-     *
-     * @param encoded immutable Fabric HTTP request
-     * @return validated standard revocation request
-     * @throws IllegalArgumentException if encoded is {@code null}
-     * @throws ValidateException        if transport, form, multiplicity, or parameter syntax is invalid
-     */
-    @Override
-    public RevocationRequest decode(final Request encoded) {
-        Assert.notNull(encoded, "OAuth 2.x revocation HTTP request must not be null");
-        validateTransport(encoded);
-        final Map<String, String> parameters = unique(formCodec.decode(encoded.body().bytes(MAXIMUM_FORM_BYTES)));
-        final String token = parameters.remove(OAuth2.Parameters.TOKEN);
-        if (token == null || token.isEmpty()) {
-            throw new ValidateException("OAuth 2.x revocation request requires non-empty token");
-        }
-        final String hint = parameters.remove(OAuth2.Parameters.TOKEN_TYPE_HINT);
-        parameters.remove(OAuth2.Parameters.CLIENT_ID);
-        parameters.remove(OAuth2.Parameters.CLIENT_SECRET);
-        if (!parameters.isEmpty()) {
-            throw new ValidateException("OAuth 2.x revocation request contains an unsupported parameter");
-        }
-        return new RevocationRequest(token, Optional.ofNullable(hint));
     }
 
 }

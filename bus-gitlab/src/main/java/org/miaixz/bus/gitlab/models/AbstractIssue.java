@@ -251,12 +251,41 @@ public abstract class AbstractIssue implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the raw issue ID node.
      *
      * @return the raw issue ID node
      */
     public ValueNode getActualId() {
         return actualId;
+    }
+
+    /**
+     * Returns the external issue ID.
+     *
+     * @return the external issue ID
+     */
+    public String getExternalId() {
+        return (externalId);
+    }
+
+    /**
+     * Returns the numeric issue ID.
+     *
+     * @return the numeric issue ID
+     */
+    public Long getId() {
+        return (id);
     }
 
     /**
@@ -274,37 +303,6 @@ public abstract class AbstractIssue implements Serializable {
     }
 
     /**
-     * Returns the numeric issue ID.
-     *
-     * @return the numeric issue ID
-     */
-    public Long getId() {
-        return (id);
-    }
-
-    /**
-     * Sets the numeric issue ID and updates the raw issue ID node.
-     *
-     * @param id the numeric issue ID
-     */
-    public void setId(Long id) {
-        this.id = id;
-        if (id != null) {
-            actualId = new LongNode(id);
-            externalId = null;
-        }
-    }
-
-    /**
-     * Returns the external issue ID.
-     *
-     * @return the external issue ID
-     */
-    public String getExternalId() {
-        return (externalId);
-    }
-
-    /**
      * Sets the external issue ID and updates the raw issue ID node.
      *
      * @param externalId the external issue ID
@@ -318,14 +316,16 @@ public abstract class AbstractIssue implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the numeric issue ID and updates the raw issue ID node.
      *
-     * @return the result
+     * @param id the numeric issue ID
      */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setId(Long id) {
+        this.id = id;
+        if (id != null) {
+            actualId = new LongNode(id);
+            externalId = null;
+        }
     }
 
     /**

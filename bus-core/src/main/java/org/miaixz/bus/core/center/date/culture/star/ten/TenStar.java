@@ -53,6 +53,16 @@ public class TenStar extends Samsara {
     }
 
     /**
+     * Gets the next {@code TenStar} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code TenStar} instance.
+     */
+    public TenStar next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
      * Creates a {@code TenStar} instance from its index.
      *
      * @param index The index of the Ten God.
@@ -70,16 +80,6 @@ public class TenStar extends Samsara {
      */
     public static TenStar fromName(String name) {
         return new TenStar(name);
-    }
-
-    /**
-     * Gets the next {@code TenStar} in the cycle.
-     *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code TenStar} instance.
-     */
-    public TenStar next(int n) {
-        return fromIndex(nextIndex(n));
     }
 
 }

@@ -46,20 +46,6 @@ public class MapperMethodTypeResolver {
     }
 
     /**
-     * Resolves a mapper method return class.
-     * <p>
-     * Array return types are normalized to their component type so AOT reflection hints target the entity element type.
-     *
-     * @param mapperInterface mapper interface
-     * @param method          mapper method
-     * @return resolved return class
-     */
-    public static Class<?> resolveReturnClass(Class<?> mapperInterface, Method method) {
-        Type resolvedReturnType = GenericTypeResolver.resolveReturnType(method, mapperInterface);
-        return typeToClass(resolvedReturnType, method.getReturnType());
-    }
-
-    /**
      * Resolves mapper method parameter classes.
      * <p>
      * Generic parameters are resolved against the mapper interface before being reduced to concrete classes for
@@ -77,6 +63,20 @@ public class MapperMethodTypeResolver {
             result.add(typeToClass(resolved[i], parameters[i]));
         }
         return result;
+    }
+
+    /**
+     * Resolves a mapper method return class.
+     * <p>
+     * Array return types are normalized to their component type so AOT reflection hints target the entity element type.
+     *
+     * @param mapperInterface mapper interface
+     * @param method          mapper method
+     * @return resolved return class
+     */
+    public static Class<?> resolveReturnClass(Class<?> mapperInterface, Method method) {
+        Type resolvedReturnType = GenericTypeResolver.resolveReturnType(method, mapperInterface);
+        return typeToClass(resolvedReturnType, method.getReturnType());
     }
 
     /**

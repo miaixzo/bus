@@ -72,201 +72,6 @@ public class NvmlKit {
     }
 
     /**
-     * Calls {@code nvmlInit_v2}, incrementing NVML's internal reference count. Every successful call must be paired
-     * with exactly one call to {@link #nvmlUninit()}, which decrements the same counter. This ensures OSHI does not
-     * permanently hold a reference that would interfere with other code in the process managing the NVML lifecycle.
-     *
-     * @return true if this call successfully initialized NVML and must be paired with {@link #nvmlUninit()}
-     */
-    private static boolean nvmlInit() {
-        if (!Holder.LIBRARY_LOADED) {
-            return false;
-        }
-        int ret = Holder.LIB.nvmlInit_v2();
-        if (ret == Nvml.NVML_SUCCESS) {
-            return true;
-        }
-        Logger.debug(false, "Health", "nvmlInit_v2 failed with code {}", ret);
-        return false;
-    }
-
-    /**
-     * Calls {@code nvmlShutdown}, decrementing the same internal reference count that {@link #nvmlInit()} incremented.
-     * Must be called exactly once for each successful call to {@link #nvmlInit()}.
-     */
-    private static void nvmlUninit() {
-        Holder.LIB.nvmlShutdown();
-    }
-
-    /**
-     * Enumerates device PCI bus IDs on first call after a successful init. Only sets {@code devicesEnumerated} on
-     * success so transient NVML failures allow a retry on the next call. Must be called while NVML is initialized.
-     */
-    private static void ensureDevicesEnumerated() {
-        if (devicesEnumerated) {
-            return;
-        }
-        Set<String> ids = enumerateDeviceBusIds();
-        if (ids != null) {
-            DEVICE_BUS_IDS.set(ids);
-            devicesEnumerated = true;
-            Logger.debug(false, "Health", "NVML enumerated {} device(s)", DEVICE_BUS_IDS.get().size());
-        } else {
-            Logger.debug(false, "Health", "NVML device enumeration failed; will retry on next call");
-        }
-    }
-
-    /**
-     * Returns a set of PCI bus ID strings for all NVML devices, or {@code null} on NVML error (so the caller can
-     * distinguish a real failure from a legitimate empty result).
-     *
-     * @return set of PCI bus ID strings, or {@code null} on NVML error
-     */
-    private static Set<String> enumerateDeviceBusIds() {
-        IntByReference countRef = new IntByReference();
-        if (Holder.LIB.nvmlDeviceGetCount_v2(countRef) != Nvml.NVML_SUCCESS) {
-            return null;
-        }
-        int count = countRef.getValue();
-        Set<String> ids = new HashSet<>();
-        for (int i = 0; i < count; i++) {
-            PointerByReference handleRef = new PointerByReference();
-            if (Holder.LIB.nvmlDeviceGetHandleByIndex_v2(i, handleRef) != Nvml.NVML_SUCCESS) {
-                continue;
-            }
-            Pointer handle = handleRef.getValue();
-            Nvml.NvmlPciInfo pci = new Nvml.NvmlPciInfo();
-            if (Holder.LIB.nvmlDeviceGetPciInfo_v3(handle, pci) == Nvml.NVML_SUCCESS) {
-                pci.read();
-                String busId = StringKit.toLowerCase(Native.toString(pci.busId));
-                if (!busId.isEmpty()) {
-                    ids.add(busId);
-                }
-                String legacyId = StringKit.toLowerCase(Native.toString(pci.busIdLegacy));
-                if (!legacyId.isEmpty()) {
-                    ids.add(legacyId);
-                }
-            }
-        }
-        return Collections.unmodifiableSet(ids);
-    }
-
-    /**
-     * Tests whether an NVML identifier matches a sought fragment.
-     *
-     * @param candidate the identifier read from NVML
-     * @param needle    the sought fragment
-     * @return {@code true} if the two identify the same device
-     */
-    private static boolean matches(String candidate, String needle) {
-        return candidate != null && !candidate.isEmpty() && (candidate.contains(needle) || needle.contains(candidate));
-    }
-
-    /**
-     * Acquires a fresh device handle within the current init scope by matching the given PCI bus ID fragment. Must be
-     * called while NVML is initialized.
-     *
-     * @param pciBusId PCI bus ID fragment to match
-     * @return device handle Pointer, or {@code null} if not found
-     */
-    private static Pointer acquireHandleByBusId(String pciBusId) {
-        IntByReference countRef = new IntByReference();
-        if (Holder.LIB.nvmlDeviceGetCount_v2(countRef) != Nvml.NVML_SUCCESS) {
-            return null;
-        }
-        String needle = StringKit.toLowerCase(pciBusId);
-        int count = countRef.getValue();
-        for (int i = 0; i < count; i++) {
-            PointerByReference handleRef = new PointerByReference();
-            if (Holder.LIB.nvmlDeviceGetHandleByIndex_v2(i, handleRef) != Nvml.NVML_SUCCESS) {
-                continue;
-            }
-            Pointer handle = handleRef.getValue();
-            Nvml.NvmlPciInfo pci = new Nvml.NvmlPciInfo();
-            if (Holder.LIB.nvmlDeviceGetPciInfo_v3(handle, pci) == Nvml.NVML_SUCCESS) {
-                pci.read();
-                String busId = StringKit.toLowerCase(Native.toString(pci.busId));
-                String legacyId = StringKit.toLowerCase(Native.toString(pci.busIdLegacy));
-                if (matches(busId, needle) || matches(legacyId, needle)) {
-                    return handle;
-                }
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Acquires a fresh device handle within the current init scope by matching the GPU name. Must be called while NVML
-     * is initialized.
-     *
-     * @param gpuName GPU name to match (case-insensitive substring)
-     * @return device handle Pointer, or {@code null} if not found
-     */
-    private static Pointer acquireHandleByName(String gpuName) {
-        IntByReference countRef = new IntByReference();
-        if (Holder.LIB.nvmlDeviceGetCount_v2(countRef) != Nvml.NVML_SUCCESS) {
-            return null;
-        }
-        String needle = StringKit.toLowerCase(gpuName);
-        int count = countRef.getValue();
-        for (int i = 0; i < count; i++) {
-            PointerByReference handleRef = new PointerByReference();
-            if (Holder.LIB.nvmlDeviceGetHandleByIndex_v2(i, handleRef) != Nvml.NVML_SUCCESS) {
-                continue;
-            }
-            Pointer handle = handleRef.getValue();
-            byte[] nameBuf = new byte[Nvml.NVML_DEVICE_NAME_BUFFER_SIZE];
-            if (Holder.LIB.nvmlDeviceGetName(handle, nameBuf, nameBuf.length) == Nvml.NVML_SUCCESS) {
-                String name = StringKit.toLowerCase(Native.toString(nameBuf));
-                if (matches(name, needle)) {
-                    return handle;
-                }
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Returns the count matches by name result.
-     *
-     * @param gpuName the gpu name
-     * @return the count matches by name result
-     */
-    private static int countMatchesByName(String gpuName) {
-        IntByReference countRef = new IntByReference();
-        if (Holder.LIB.nvmlDeviceGetCount_v2(countRef) != Nvml.NVML_SUCCESS) {
-            return -1;
-        }
-        String needle = StringKit.toLowerCase(gpuName);
-        int total = countRef.getValue();
-        int matches = 0;
-        for (int i = 0; i < total; i++) {
-            PointerByReference handleRef = new PointerByReference();
-            if (Holder.LIB.nvmlDeviceGetHandleByIndex_v2(i, handleRef) != Nvml.NVML_SUCCESS) {
-                continue;
-            }
-            byte[] nameBuf = new byte[Nvml.NVML_DEVICE_NAME_BUFFER_SIZE];
-            if (Holder.LIB.nvmlDeviceGetName(handleRef.getValue(), nameBuf, nameBuf.length) == Nvml.NVML_SUCCESS) {
-                String name = StringKit.toLowerCase(Native.toString(nameBuf));
-                if (matches(name, needle)) {
-                    matches++;
-                }
-            }
-        }
-        return matches;
-    }
-
-    /**
-     * Returns whether the NVML native library was successfully loaded. Does not indicate whether any NVIDIA GPU is
-     * present or whether {@code nvmlInit_v2} will succeed.
-     *
-     * @return true if the NVML library is available
-     */
-    public static boolean isAvailable() {
-        return Holder.LIBRARY_LOADED;
-    }
-
-    /**
      * Finds the stable PCI bus ID string for the NVML device whose bus ID contains the given fragment. The match is
      * case-insensitive and uses substring matching to accommodate domain-qualified vs. non-qualified forms.
      *
@@ -367,154 +172,6 @@ public class NvmlKit {
     }
 
     /**
-     * Returns GPU core usage as a percentage from 0 to 100, or -1 if unavailable.
-     *
-     * @param deviceId stable device identifier returned by {@link #findDevice} or {@link #findDeviceByName}
-     * @return GPU core usage percentage, or -1
-     */
-    public static double getGpuUsage(String deviceId) {
-        if (deviceId == null || deviceId.isEmpty()) {
-            return -1d;
-        }
-        boolean init = nvmlInit();
-        if (!init) {
-            return -1d;
-        }
-        try {
-            Pointer device = acquireHandleByBusId(deviceId);
-            if (device == null) {
-                return -1d;
-            }
-            Nvml.NvmlUtilization rates = new Nvml.NvmlUtilization();
-            if (Holder.LIB.nvmlDeviceGetUtilizationRates(device, rates) == Nvml.NVML_SUCCESS) {
-                rates.read();
-                return rates.gpu;
-            }
-            return -1d;
-        } finally {
-            nvmlUninit();
-        }
-    }
-
-    /**
-     * Returns VRAM used in bytes, or -1 if unavailable.
-     *
-     * @param deviceId stable device identifier returned by {@link #findDevice} or {@link #findDeviceByName}
-     * @return bytes used or -1
-     */
-    public static long getVramUsed(String deviceId) {
-        if (deviceId == null || deviceId.isEmpty()) {
-            return -1L;
-        }
-        boolean init = nvmlInit();
-        if (!init) {
-            return -1L;
-        }
-        try {
-            Pointer device = acquireHandleByBusId(deviceId);
-            if (device == null) {
-                return -1L;
-            }
-            Nvml.NvmlMemory mem = new Nvml.NvmlMemory();
-            if (Holder.LIB.nvmlDeviceGetMemoryInfo(device, mem) == Nvml.NVML_SUCCESS) {
-                mem.read();
-                return mem.used;
-            }
-            return -1L;
-        } finally {
-            nvmlUninit();
-        }
-    }
-
-    /**
-     * Returns total VRAM in bytes, or -1 if unavailable.
-     *
-     * @param deviceId stable device identifier returned by {@link #findDevice} or {@link #findDeviceByName}
-     * @return bytes total or -1
-     */
-    public static long getVramTotal(String deviceId) {
-        if (deviceId == null || deviceId.isEmpty()) {
-            return -1L;
-        }
-        boolean init = nvmlInit();
-        if (!init) {
-            return -1L;
-        }
-        try {
-            Pointer device = acquireHandleByBusId(deviceId);
-            if (device == null) {
-                return -1L;
-            }
-            Nvml.NvmlMemory mem = new Nvml.NvmlMemory();
-            if (Holder.LIB.nvmlDeviceGetMemoryInfo(device, mem) == Nvml.NVML_SUCCESS) {
-                mem.read();
-                return mem.total;
-            }
-            return -1L;
-        } finally {
-            nvmlUninit();
-        }
-    }
-
-    /**
-     * Returns GPU temperature in degrees Celsius, or -1 if unavailable.
-     *
-     * @param deviceId stable device identifier returned by {@link #findDevice} or {@link #findDeviceByName}
-     * @return temperature in °C or -1
-     */
-    public static double getTemperature(String deviceId) {
-        if (deviceId == null || deviceId.isEmpty()) {
-            return -1d;
-        }
-        boolean init = nvmlInit();
-        if (!init) {
-            return -1d;
-        }
-        try {
-            Pointer device = acquireHandleByBusId(deviceId);
-            if (device == null) {
-                return -1d;
-            }
-            IntByReference temp = new IntByReference();
-            if (Holder.LIB.nvmlDeviceGetTemperature(device, Nvml.NVML_TEMPERATURE_GPU, temp) == Nvml.NVML_SUCCESS) {
-                return temp.getValue();
-            }
-            return -1d;
-        } finally {
-            nvmlUninit();
-        }
-    }
-
-    /**
-     * Returns GPU power draw in watts, or -1 if unavailable.
-     *
-     * @param deviceId stable device identifier returned by {@link #findDevice} or {@link #findDeviceByName}
-     * @return power in watts or -1
-     */
-    public static double getPowerDraw(String deviceId) {
-        if (deviceId == null || deviceId.isEmpty()) {
-            return -1d;
-        }
-        boolean init = nvmlInit();
-        if (!init) {
-            return -1d;
-        }
-        try {
-            Pointer device = acquireHandleByBusId(deviceId);
-            if (device == null) {
-                return -1d;
-            }
-            IntByReference power = new IntByReference();
-            if (Holder.LIB.nvmlDeviceGetPowerUsage(device, power) == Nvml.NVML_SUCCESS) {
-                return power.getValue() / 1000.0;
-            }
-            return -1d;
-        } finally {
-            nvmlUninit();
-        }
-    }
-
-    /**
      * Returns GPU core clock speed in MHz, or -1 if unavailable.
      *
      * @param deviceId stable device identifier returned by {@link #findDevice} or {@link #findDeviceByName}
@@ -535,35 +192,6 @@ public class NvmlKit {
             }
             IntByReference clock = new IntByReference();
             if (Holder.LIB.nvmlDeviceGetClockInfo(device, Nvml.NVML_CLOCK_GRAPHICS, clock) == Nvml.NVML_SUCCESS) {
-                return clock.getValue();
-            }
-            return -1L;
-        } finally {
-            nvmlUninit();
-        }
-    }
-
-    /**
-     * Returns GPU memory clock speed in MHz, or -1 if unavailable.
-     *
-     * @param deviceId stable device identifier returned by {@link #findDevice} or {@link #findDeviceByName}
-     * @return memory clock in MHz or -1
-     */
-    public static long getMemoryClockMhz(String deviceId) {
-        if (deviceId == null || deviceId.isEmpty()) {
-            return -1L;
-        }
-        boolean init = nvmlInit();
-        if (!init) {
-            return -1L;
-        }
-        try {
-            Pointer device = acquireHandleByBusId(deviceId);
-            if (device == null) {
-                return -1L;
-            }
-            IntByReference clock = new IntByReference();
-            if (Holder.LIB.nvmlDeviceGetClockInfo(device, Nvml.NVML_CLOCK_MEM, clock) == Nvml.NVML_SUCCESS) {
                 return clock.getValue();
             }
             return -1L;
@@ -602,6 +230,394 @@ public class NvmlKit {
     }
 
     /**
+     * Returns GPU core usage as a percentage from 0 to 100, or -1 if unavailable.
+     *
+     * @param deviceId stable device identifier returned by {@link #findDevice} or {@link #findDeviceByName}
+     * @return GPU core usage percentage, or -1
+     */
+    public static double getGpuUsage(String deviceId) {
+        if (deviceId == null || deviceId.isEmpty()) {
+            return -1d;
+        }
+        boolean init = nvmlInit();
+        if (!init) {
+            return -1d;
+        }
+        try {
+            Pointer device = acquireHandleByBusId(deviceId);
+            if (device == null) {
+                return -1d;
+            }
+            Nvml.NvmlUtilization rates = new Nvml.NvmlUtilization();
+            if (Holder.LIB.nvmlDeviceGetUtilizationRates(device, rates) == Nvml.NVML_SUCCESS) {
+                rates.read();
+                return rates.gpu;
+            }
+            return -1d;
+        } finally {
+            nvmlUninit();
+        }
+    }
+
+    /**
+     * Returns GPU memory clock speed in MHz, or -1 if unavailable.
+     *
+     * @param deviceId stable device identifier returned by {@link #findDevice} or {@link #findDeviceByName}
+     * @return memory clock in MHz or -1
+     */
+    public static long getMemoryClockMhz(String deviceId) {
+        if (deviceId == null || deviceId.isEmpty()) {
+            return -1L;
+        }
+        boolean init = nvmlInit();
+        if (!init) {
+            return -1L;
+        }
+        try {
+            Pointer device = acquireHandleByBusId(deviceId);
+            if (device == null) {
+                return -1L;
+            }
+            IntByReference clock = new IntByReference();
+            if (Holder.LIB.nvmlDeviceGetClockInfo(device, Nvml.NVML_CLOCK_MEM, clock) == Nvml.NVML_SUCCESS) {
+                return clock.getValue();
+            }
+            return -1L;
+        } finally {
+            nvmlUninit();
+        }
+    }
+
+    /**
+     * Returns GPU power draw in watts, or -1 if unavailable.
+     *
+     * @param deviceId stable device identifier returned by {@link #findDevice} or {@link #findDeviceByName}
+     * @return power in watts or -1
+     */
+    public static double getPowerDraw(String deviceId) {
+        if (deviceId == null || deviceId.isEmpty()) {
+            return -1d;
+        }
+        boolean init = nvmlInit();
+        if (!init) {
+            return -1d;
+        }
+        try {
+            Pointer device = acquireHandleByBusId(deviceId);
+            if (device == null) {
+                return -1d;
+            }
+            IntByReference power = new IntByReference();
+            if (Holder.LIB.nvmlDeviceGetPowerUsage(device, power) == Nvml.NVML_SUCCESS) {
+                return power.getValue() / 1000.0;
+            }
+            return -1d;
+        } finally {
+            nvmlUninit();
+        }
+    }
+
+    /**
+     * Returns GPU temperature in degrees Celsius, or -1 if unavailable.
+     *
+     * @param deviceId stable device identifier returned by {@link #findDevice} or {@link #findDeviceByName}
+     * @return temperature in °C or -1
+     */
+    public static double getTemperature(String deviceId) {
+        if (deviceId == null || deviceId.isEmpty()) {
+            return -1d;
+        }
+        boolean init = nvmlInit();
+        if (!init) {
+            return -1d;
+        }
+        try {
+            Pointer device = acquireHandleByBusId(deviceId);
+            if (device == null) {
+                return -1d;
+            }
+            IntByReference temp = new IntByReference();
+            if (Holder.LIB.nvmlDeviceGetTemperature(device, Nvml.NVML_TEMPERATURE_GPU, temp) == Nvml.NVML_SUCCESS) {
+                return temp.getValue();
+            }
+            return -1d;
+        } finally {
+            nvmlUninit();
+        }
+    }
+
+    /**
+     * Returns total VRAM in bytes, or -1 if unavailable.
+     *
+     * @param deviceId stable device identifier returned by {@link #findDevice} or {@link #findDeviceByName}
+     * @return bytes total or -1
+     */
+    public static long getVramTotal(String deviceId) {
+        if (deviceId == null || deviceId.isEmpty()) {
+            return -1L;
+        }
+        boolean init = nvmlInit();
+        if (!init) {
+            return -1L;
+        }
+        try {
+            Pointer device = acquireHandleByBusId(deviceId);
+            if (device == null) {
+                return -1L;
+            }
+            Nvml.NvmlMemory mem = new Nvml.NvmlMemory();
+            if (Holder.LIB.nvmlDeviceGetMemoryInfo(device, mem) == Nvml.NVML_SUCCESS) {
+                mem.read();
+                return mem.total;
+            }
+            return -1L;
+        } finally {
+            nvmlUninit();
+        }
+    }
+
+    /**
+     * Returns VRAM used in bytes, or -1 if unavailable.
+     *
+     * @param deviceId stable device identifier returned by {@link #findDevice} or {@link #findDeviceByName}
+     * @return bytes used or -1
+     */
+    public static long getVramUsed(String deviceId) {
+        if (deviceId == null || deviceId.isEmpty()) {
+            return -1L;
+        }
+        boolean init = nvmlInit();
+        if (!init) {
+            return -1L;
+        }
+        try {
+            Pointer device = acquireHandleByBusId(deviceId);
+            if (device == null) {
+                return -1L;
+            }
+            Nvml.NvmlMemory mem = new Nvml.NvmlMemory();
+            if (Holder.LIB.nvmlDeviceGetMemoryInfo(device, mem) == Nvml.NVML_SUCCESS) {
+                mem.read();
+                return mem.used;
+            }
+            return -1L;
+        } finally {
+            nvmlUninit();
+        }
+    }
+
+    /**
+     * Returns whether the NVML native library was successfully loaded. Does not indicate whether any NVIDIA GPU is
+     * present or whether {@code nvmlInit_v2} will succeed.
+     *
+     * @return true if the NVML library is available
+     */
+    public static boolean isAvailable() {
+        return Holder.LIBRARY_LOADED;
+    }
+
+    /**
+     * Releases a reference acquired by a successful call to {@link #retain()}.
+     */
+    public static void release() {
+        nvmlUninit();
+    }
+
+    /**
+     * Retains a native library reference for a sampling session.
+     *
+     * @return whether the reference was acquired
+     */
+    public static boolean retain() {
+        return nvmlInit();
+    }
+
+    /**
+     * Acquires a fresh device handle within the current init scope by matching the given PCI bus ID fragment. Must be
+     * called while NVML is initialized.
+     *
+     * @param pciBusId PCI bus ID fragment to match
+     * @return device handle Pointer, or {@code null} if not found
+     */
+    private static Pointer acquireHandleByBusId(String pciBusId) {
+        IntByReference countRef = new IntByReference();
+        if (Holder.LIB.nvmlDeviceGetCount_v2(countRef) != Nvml.NVML_SUCCESS) {
+            return null;
+        }
+        String needle = StringKit.toLowerCase(pciBusId);
+        int count = countRef.getValue();
+        for (int i = 0; i < count; i++) {
+            PointerByReference handleRef = new PointerByReference();
+            if (Holder.LIB.nvmlDeviceGetHandleByIndex_v2(i, handleRef) != Nvml.NVML_SUCCESS) {
+                continue;
+            }
+            Pointer handle = handleRef.getValue();
+            Nvml.NvmlPciInfo pci = new Nvml.NvmlPciInfo();
+            if (Holder.LIB.nvmlDeviceGetPciInfo_v3(handle, pci) == Nvml.NVML_SUCCESS) {
+                pci.read();
+                String busId = StringKit.toLowerCase(Native.toString(pci.busId));
+                String legacyId = StringKit.toLowerCase(Native.toString(pci.busIdLegacy));
+                if (matches(busId, needle) || matches(legacyId, needle)) {
+                    return handle;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Acquires a fresh device handle within the current init scope by matching the GPU name. Must be called while NVML
+     * is initialized.
+     *
+     * @param gpuName GPU name to match (case-insensitive substring)
+     * @return device handle Pointer, or {@code null} if not found
+     */
+    private static Pointer acquireHandleByName(String gpuName) {
+        IntByReference countRef = new IntByReference();
+        if (Holder.LIB.nvmlDeviceGetCount_v2(countRef) != Nvml.NVML_SUCCESS) {
+            return null;
+        }
+        String needle = StringKit.toLowerCase(gpuName);
+        int count = countRef.getValue();
+        for (int i = 0; i < count; i++) {
+            PointerByReference handleRef = new PointerByReference();
+            if (Holder.LIB.nvmlDeviceGetHandleByIndex_v2(i, handleRef) != Nvml.NVML_SUCCESS) {
+                continue;
+            }
+            Pointer handle = handleRef.getValue();
+            byte[] nameBuf = new byte[Nvml.NVML_DEVICE_NAME_BUFFER_SIZE];
+            if (Holder.LIB.nvmlDeviceGetName(handle, nameBuf, nameBuf.length) == Nvml.NVML_SUCCESS) {
+                String name = StringKit.toLowerCase(Native.toString(nameBuf));
+                if (matches(name, needle)) {
+                    return handle;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Returns the count matches by name result.
+     *
+     * @param gpuName the gpu name
+     * @return the count matches by name result
+     */
+    private static int countMatchesByName(String gpuName) {
+        IntByReference countRef = new IntByReference();
+        if (Holder.LIB.nvmlDeviceGetCount_v2(countRef) != Nvml.NVML_SUCCESS) {
+            return -1;
+        }
+        String needle = StringKit.toLowerCase(gpuName);
+        int total = countRef.getValue();
+        int matches = 0;
+        for (int i = 0; i < total; i++) {
+            PointerByReference handleRef = new PointerByReference();
+            if (Holder.LIB.nvmlDeviceGetHandleByIndex_v2(i, handleRef) != Nvml.NVML_SUCCESS) {
+                continue;
+            }
+            byte[] nameBuf = new byte[Nvml.NVML_DEVICE_NAME_BUFFER_SIZE];
+            if (Holder.LIB.nvmlDeviceGetName(handleRef.getValue(), nameBuf, nameBuf.length) == Nvml.NVML_SUCCESS) {
+                String name = StringKit.toLowerCase(Native.toString(nameBuf));
+                if (matches(name, needle)) {
+                    matches++;
+                }
+            }
+        }
+        return matches;
+    }
+
+    /**
+     * Enumerates device PCI bus IDs on first call after a successful init. Only sets {@code devicesEnumerated} on
+     * success so transient NVML failures allow a retry on the next call. Must be called while NVML is initialized.
+     */
+    private static void ensureDevicesEnumerated() {
+        if (devicesEnumerated) {
+            return;
+        }
+        Set<String> ids = enumerateDeviceBusIds();
+        if (ids != null) {
+            DEVICE_BUS_IDS.set(ids);
+            devicesEnumerated = true;
+            Logger.debug(false, "Health", "NVML enumerated {} device(s)", DEVICE_BUS_IDS.get().size());
+        } else {
+            Logger.debug(false, "Health", "NVML device enumeration failed; will retry on next call");
+        }
+    }
+
+    /**
+     * Returns a set of PCI bus ID strings for all NVML devices, or {@code null} on NVML error (so the caller can
+     * distinguish a real failure from a legitimate empty result).
+     *
+     * @return set of PCI bus ID strings, or {@code null} on NVML error
+     */
+    private static Set<String> enumerateDeviceBusIds() {
+        IntByReference countRef = new IntByReference();
+        if (Holder.LIB.nvmlDeviceGetCount_v2(countRef) != Nvml.NVML_SUCCESS) {
+            return null;
+        }
+        int count = countRef.getValue();
+        Set<String> ids = new HashSet<>();
+        for (int i = 0; i < count; i++) {
+            PointerByReference handleRef = new PointerByReference();
+            if (Holder.LIB.nvmlDeviceGetHandleByIndex_v2(i, handleRef) != Nvml.NVML_SUCCESS) {
+                continue;
+            }
+            Pointer handle = handleRef.getValue();
+            Nvml.NvmlPciInfo pci = new Nvml.NvmlPciInfo();
+            if (Holder.LIB.nvmlDeviceGetPciInfo_v3(handle, pci) == Nvml.NVML_SUCCESS) {
+                pci.read();
+                String busId = StringKit.toLowerCase(Native.toString(pci.busId));
+                if (!busId.isEmpty()) {
+                    ids.add(busId);
+                }
+                String legacyId = StringKit.toLowerCase(Native.toString(pci.busIdLegacy));
+                if (!legacyId.isEmpty()) {
+                    ids.add(legacyId);
+                }
+            }
+        }
+        return Collections.unmodifiableSet(ids);
+    }
+
+    /**
+     * Tests whether an NVML identifier matches a sought fragment.
+     *
+     * @param candidate the identifier read from NVML
+     * @param needle    the sought fragment
+     * @return {@code true} if the two identify the same device
+     */
+    private static boolean matches(String candidate, String needle) {
+        return candidate != null && !candidate.isEmpty() && (candidate.contains(needle) || needle.contains(candidate));
+    }
+
+    /**
+     * Calls {@code nvmlInit_v2}, incrementing NVML's internal reference count. Every successful call must be paired
+     * with exactly one call to {@link #nvmlUninit()}, which decrements the same counter. This ensures OSHI does not
+     * permanently hold a reference that would interfere with other code in the process managing the NVML lifecycle.
+     *
+     * @return true if this call successfully initialized NVML and must be paired with {@link #nvmlUninit()}
+     */
+    private static boolean nvmlInit() {
+        if (!Holder.LIBRARY_LOADED) {
+            return false;
+        }
+        int ret = Holder.LIB.nvmlInit_v2();
+        if (ret == Nvml.NVML_SUCCESS) {
+            return true;
+        }
+        Logger.debug(false, "Health", "nvmlInit_v2 failed with code {}", ret);
+        return false;
+    }
+
+    /**
+     * Calls {@code nvmlShutdown}, decrementing the same internal reference count that {@link #nvmlInit()} incremented.
+     * Must be called exactly once for each successful call to {@link #nvmlInit()}.
+     */
+    private static void nvmlUninit() {
+        Holder.LIB.nvmlShutdown();
+    }
+
+    /**
      * Loads the NVIDIA Management Library on first use and records whether the native binding is available.
      */
     private static final class Holder {
@@ -630,22 +646,6 @@ public class NvmlKit {
             LIBRARY_LOADED = loaded;
         }
 
-    }
-
-    /**
-     * Retains a native library reference for a sampling session.
-     *
-     * @return whether the reference was acquired
-     */
-    public static boolean retain() {
-        return nvmlInit();
-    }
-
-    /**
-     * Releases a reference acquired by a successful call to {@link #retain()}.
-     */
-    public static void release() {
-        nvmlUninit();
     }
 
 }

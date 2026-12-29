@@ -54,53 +54,23 @@ public class SolarHalfYear extends YearParts {
     }
 
     /**
-     * Creates a SolarHalfYear from year and index.
-     *
-     * @param year  the year (1-9999)
-     * @param index the half-year index (0 or 1)
-     * @return a new SolarHalfYear instance
-     */
-    public static SolarHalfYear fromIndex(int year, int index) {
-        return new SolarHalfYear(year, index);
-    }
-
-    /**
-     * Validates the year and index.
-     *
-     * @param year  the year
-     * @param index the half-year index
-     * @throws IllegalArgumentException if validation fails
-     */
-    public static void validate(int year, int index) {
-        validateRange(index, 0, 1, "solar half year index");
-        SolarYear.validate(year);
-    }
-
-    /**
-     * Gets the solar year containing this half-year.
-     *
-     * @return the SolarYear
-     */
-    public SolarYear getSolarYear() {
-        return SolarYear.fromYear(year);
-    }
-
-    /**
-     * Gets the index of this half-year (0 or 1).
-     *
-     * @return the half-year index
-     */
-    public int getIndex() {
-        return index;
-    }
-
-    /**
      * Gets the Chinese name of this half-year.
      *
      * @return the Chinese name
      */
     public String getName() {
         return NAMES[index];
+    }
+
+    /**
+     * Gets the next or previous half-year.
+     *
+     * @param n the number of half-years to move (positive for forward, negative for backward)
+     * @return the SolarHalfYear n half-years from this one
+     */
+    public SolarHalfYear next(int n) {
+        int i = index + n;
+        return fromIndex((year * 2 + i) / 2, indexOf(i, 2));
     }
 
     /**
@@ -114,14 +84,23 @@ public class SolarHalfYear extends YearParts {
     }
 
     /**
-     * Gets the next or previous half-year.
+     * Creates a SolarHalfYear from year and index.
      *
-     * @param n the number of half-years to move (positive for forward, negative for backward)
-     * @return the SolarHalfYear n half-years from this one
+     * @param year  the year (1-9999)
+     * @param index the half-year index (0 or 1)
+     * @return a new SolarHalfYear instance
      */
-    public SolarHalfYear next(int n) {
-        int i = index + n;
-        return fromIndex((year * 2 + i) / 2, indexOf(i, 2));
+    public static SolarHalfYear fromIndex(int year, int index) {
+        return new SolarHalfYear(year, index);
+    }
+
+    /**
+     * Gets the index of this half-year (0 or 1).
+     *
+     * @return the half-year index
+     */
+    public int getIndex() {
+        return index;
     }
 
     /**
@@ -140,6 +119,27 @@ public class SolarHalfYear extends YearParts {
      */
     public List<SolarQuarter> getQuarters() {
         return buildList(2, i -> SolarQuarter.fromIndex(year, index * 2 + i));
+    }
+
+    /**
+     * Gets the solar year containing this half-year.
+     *
+     * @return the SolarYear
+     */
+    public SolarYear getSolarYear() {
+        return SolarYear.fromYear(year);
+    }
+
+    /**
+     * Validates the year and index.
+     *
+     * @param year  the year
+     * @param index the half-year index
+     * @throws IllegalArgumentException if validation fails
+     */
+    public static void validate(int year, int index) {
+        validateRange(index, 0, 1, "solar half year index");
+        SolarYear.validate(year);
     }
 
 }

@@ -80,13 +80,56 @@ public class SharedGroupsFilter implements Serializable {
     }
 
     /**
-     * Excludes the specified group IDs from the response.
+     * Returns this filter as a JSON string.
      *
-     * @param skipGroups the group IDs to exclude
+     * @return this filter serialized as JSON
+     */
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
+     * Builds the query parameters represented by this filter.
+     *
+     * @return query parameters for this filter
+     */
+    public GitLabForm getQueryParams() {
+        return (new GitLabForm().withParam("skip_groups", skipGroups).withParam("search", search)
+                .withParam("order_by", orderBy).withParam("sort", sort).withParam("visibility", visibility)
+                .withParam("simple", minAccessLevel).withParam("with_custom_attributes", withCustomAttributes));
+    }
+
+    /**
+     * Includes custom attributes in the response when requested.
+     *
+     * @param withCustomAttributes {@code true} to include custom attributes
      * @return the reference to this {@code SharedGroupsFilter} instance
      */
-    public SharedGroupsFilter withSkipGroups(List<Long> skipGroups) {
-        this.skipGroups = skipGroups;
+    public SharedGroupsFilter withCustomAttributes(Boolean withCustomAttributes) {
+        this.withCustomAttributes = withCustomAttributes;
+        return (this);
+    }
+
+    /**
+     * Limits the response to groups where the current user has at least the specified access level.
+     *
+     * @param minAccessLevel the minimum access level to match
+     * @return the reference to this {@code SharedGroupsFilter} instance
+     */
+    public SharedGroupsFilter withMinAccessLevel(AccessLevel minAccessLevel) {
+        this.minAccessLevel = minAccessLevel;
+        return (this);
+    }
+
+    /**
+     * Orders returned groups by the specified field.
+     *
+     * @param orderBy the field used to order returned groups
+     * @return the reference to this {@code SharedGroupsFilter} instance
+     */
+    public SharedGroupsFilter withOrderBy(GroupOrderBy orderBy) {
+        this.orderBy = orderBy;
         return (this);
     }
 
@@ -102,13 +145,13 @@ public class SharedGroupsFilter implements Serializable {
     }
 
     /**
-     * Orders returned groups by the specified field.
+     * Excludes the specified group IDs from the response.
      *
-     * @param orderBy the field used to order returned groups
+     * @param skipGroups the group IDs to exclude
      * @return the reference to this {@code SharedGroupsFilter} instance
      */
-    public SharedGroupsFilter withOrderBy(GroupOrderBy orderBy) {
-        this.orderBy = orderBy;
+    public SharedGroupsFilter withSkipGroups(List<Long> skipGroups) {
+        this.skipGroups = skipGroups;
         return (this);
     }
 
@@ -132,49 +175,6 @@ public class SharedGroupsFilter implements Serializable {
     public SharedGroupsFilter withVisibility(Visibility visibility) {
         this.visibility = visibility;
         return (this);
-    }
-
-    /**
-     * Limits the response to groups where the current user has at least the specified access level.
-     *
-     * @param minAccessLevel the minimum access level to match
-     * @return the reference to this {@code SharedGroupsFilter} instance
-     */
-    public SharedGroupsFilter withMinAccessLevel(AccessLevel minAccessLevel) {
-        this.minAccessLevel = minAccessLevel;
-        return (this);
-    }
-
-    /**
-     * Includes custom attributes in the response when requested.
-     *
-     * @param withCustomAttributes {@code true} to include custom attributes
-     * @return the reference to this {@code SharedGroupsFilter} instance
-     */
-    public SharedGroupsFilter withCustomAttributes(Boolean withCustomAttributes) {
-        this.withCustomAttributes = withCustomAttributes;
-        return (this);
-    }
-
-    /**
-     * Builds the query parameters represented by this filter.
-     *
-     * @return query parameters for this filter
-     */
-    public GitLabForm getQueryParams() {
-        return (new GitLabForm().withParam("skip_groups", skipGroups).withParam("search", search)
-                .withParam("order_by", orderBy).withParam("sort", sort).withParam("visibility", visibility)
-                .withParam("simple", minAccessLevel).withParam("with_custom_attributes", withCustomAttributes));
-    }
-
-    /**
-     * Returns this filter as a JSON string.
-     *
-     * @return this filter serialized as JSON
-     */
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

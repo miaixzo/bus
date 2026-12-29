@@ -49,38 +49,6 @@ public class HijriMonth extends AbstractMonth {
     }
 
     /**
-     * Validates a Hijri year and month.
-     *
-     * @param year  Hijri year
-     * @param month Hijri month, 1-12
-     * @throws IllegalArgumentException if the month or year is invalid
-     */
-    public static void validate(int year, int month) {
-        validateRange(month, 1, 12, "hijri month");
-        HijriYear.validate(year);
-    }
-
-    /**
-     * Creates a Hijri month.
-     *
-     * @param year  Hijri year
-     * @param month Hijri month, 1-12
-     * @return a new {@link HijriMonth}
-     */
-    public static HijriMonth fromYm(int year, int month) {
-        return new HijriMonth(year, month);
-    }
-
-    /**
-     * Gets the Hijri year containing this month.
-     *
-     * @return Hijri year
-     */
-    public HijriYear getHijriYear() {
-        return HijriYear.fromYear(year);
-    }
-
-    /**
      * Gets the abstract year containing this month.
      *
      * @return abstract year
@@ -105,12 +73,12 @@ public class HijriMonth extends AbstractMonth {
     }
 
     /**
-     * Gets this month's index within the year.
+     * Gets the first day of this month.
      *
-     * @return index from 0 to 11
+     * @return first Hijri day
      */
-    public int getIndexInYear() {
-        return month - 1;
+    public HijriDay getFirstDay() {
+        return HijriDay.fromYmd(year, month, 1);
     }
 
     /**
@@ -134,6 +102,17 @@ public class HijriMonth extends AbstractMonth {
     }
 
     /**
+     * Creates a Hijri month.
+     *
+     * @param year  Hijri year
+     * @param month Hijri month, 1-12
+     * @return a new {@link HijriMonth}
+     */
+    public static HijriMonth fromYm(int year, int month) {
+        return new HijriMonth(year, month);
+    }
+
+    /**
      * Gets all days in this month.
      *
      * @return days in this month
@@ -143,12 +122,33 @@ public class HijriMonth extends AbstractMonth {
     }
 
     /**
-     * Gets the first day of this month.
+     * Gets the Hijri year containing this month.
      *
-     * @return first Hijri day
+     * @return Hijri year
      */
-    public HijriDay getFirstDay() {
-        return HijriDay.fromYmd(year, month, 1);
+    public HijriYear getHijriYear() {
+        return HijriYear.fromYear(year);
+    }
+
+    /**
+     * Gets this month's index within the year.
+     *
+     * @return index from 0 to 11
+     */
+    public int getIndexInYear() {
+        return month - 1;
+    }
+
+    /**
+     * Validates a Hijri year and month.
+     *
+     * @param year  Hijri year
+     * @param month Hijri month, 1-12
+     * @throws IllegalArgumentException if the month or year is invalid
+     */
+    public static void validate(int year, int month) {
+        validateRange(month, 1, 12, "hijri month");
+        HijriYear.validate(year);
     }
 
 }

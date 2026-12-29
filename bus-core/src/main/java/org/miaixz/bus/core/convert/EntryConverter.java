@@ -57,25 +57,6 @@ public class EntryConverter extends ConverterWithRoot implements MatcherConverte
     }
 
     /**
-     * Converts string to single key-value Map, supporting separators {@code :}, {@code =}, {@code ,}
-     *
-     * @param text the string
-     * @return map or null
-     */
-    private static Map<CharSequence, CharSequence> strToMap(final CharSequence text) {
-        final int index = StringKit.indexOf(
-                text,
-                c -> c == Symbol.C_COLON || c == Symbol.C_EQUAL || c == Symbol.C_COMMA,
-                0,
-                text.length());
-
-        if (index > -1) {
-            return MapKit.of(text.subSequence(0, index), text.subSequence(index + 1, text.length()));
-        }
-        return null;
-    }
-
-    /**
      * Convert method.
      *
      * @param targetType The target type to convert to.
@@ -92,6 +73,19 @@ public class EntryConverter extends ConverterWithRoot implements MatcherConverte
         final Type valueType = TypeKit.getTypeArgument(targetType, 1);
 
         return convert(targetType, keyType, valueType, value);
+    }
+
+    /**
+     * Match method.
+     *
+     * @param targetType The target type.
+     * @param rawType    The raw class of the target type.
+     * @param value      The value to be converted.
+     * @return the boolean value
+     */
+    @Override
+    public boolean match(final Type targetType, final Class<?> rawType, final Object value) {
+        return Map.Entry.class.isAssignableFrom(rawType);
     }
 
     /**
@@ -128,19 +122,6 @@ public class EntryConverter extends ConverterWithRoot implements MatcherConverte
     }
 
     /**
-     * Match method.
-     *
-     * @param targetType The target type.
-     * @param rawType    The raw class of the target type.
-     * @param value      The value to be converted.
-     * @return the boolean value
-     */
-    @Override
-    public boolean match(final Type targetType, final Class<?> rawType, final Object value) {
-        return Map.Entry.class.isAssignableFrom(rawType);
-    }
-
-    /**
      * Converts Map to Entry
      *
      * @param targetType the target Map type
@@ -170,6 +151,25 @@ public class EntryConverter extends ConverterWithRoot implements MatcherConverte
                 TypeKit.getClass(targetType),
                 TypeKit.isUnknown(keyType) ? key : converter.convert(keyType, key),
                 TypeKit.isUnknown(valueType) ? value : converter.convert(valueType, value));
+    }
+
+    /**
+     * Converts string to single key-value Map, supporting separators {@code :}, {@code =}, {@code ,}
+     *
+     * @param text the string
+     * @return map or null
+     */
+    private static Map<CharSequence, CharSequence> strToMap(final CharSequence text) {
+        final int index = StringKit.indexOf(
+                text,
+                c -> c == Symbol.C_COLON || c == Symbol.C_EQUAL || c == Symbol.C_COMMA,
+                0,
+                text.length());
+
+        if (index > -1) {
+            return MapKit.of(text.subSequence(0, index), text.subSequence(index + 1, text.length()));
+        }
+        return null;
     }
 
 }

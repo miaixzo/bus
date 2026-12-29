@@ -185,12 +185,84 @@ public class FeishuManifest implements VendorManifest<FeishuOptions> {
     }
 
     /**
+     * Returns non-sensitive Feishu presentation metadata.
+     *
+     * @return immutable management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Feishu", "Feishu OAuth login and enterprise directory access", "feishu");
+    }
+
+    /**
+     * Returns the exact requested Feishu manifest Variant.
+     *
+     * @param variant requested variant
+     * @return exact immutable manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (DEFAULT.equals(variant)) {
+            return VARIANT;
+        }
+        if (ENTERPRISE.equals(variant)) {
+            return REALM_VARIANT;
+        }
+        throw new ValidateException("Feishu Vendor variant is not supported");
+    }
+
+    /**
+     * Returns the supported Feishu variants in stable declaration order.
+     *
+     * @return immutable default and enterprise manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT, REALM_VARIANT);
+    }
+
+    /**
+     * Returns the stable Feishu routing identifier.
+     *
+     * @return stable platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Returns the frozen Feishu Realm coverage description.
      *
      * @return immutable Realm description
      */
     static Realm.Description realmDescription() {
         return REALM_DESCRIPTION;
+    }
+
+    /**
+     * Creates one immutable registered Feishu wire deviation.
+     *
+     * @param operation    affected Source operation
+     * @param location     exact wire location
+     * @param vendorName   exact Feishu field or envelope name
+     * @param standardName corresponding standard field, or {@code null}
+     * @param mediaType    exact representation when applicable
+     * @param method       exact HTTP method
+     * @param enveloped    whether Feishu wraps the response
+     * @return immutable deviation declaration
+     */
+    private static VendorDeviation deviation(
+            final String operation,
+            final VendorDeviation.Location location,
+            final String vendorName,
+            final String standardName,
+            final Optional<MediaType> mediaType,
+            final Http.Method method,
+            final boolean enveloped) {
+        return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
+                method, enveloped);
     }
 
     /**
@@ -231,78 +303,6 @@ public class FeishuManifest implements VendorManifest<FeishuOptions> {
                         Http.Method.GET,
                         Endpoint.Authentication.BEARER));
         return targets;
-    }
-
-    /**
-     * Creates one immutable registered Feishu wire deviation.
-     *
-     * @param operation    affected Source operation
-     * @param location     exact wire location
-     * @param vendorName   exact Feishu field or envelope name
-     * @param standardName corresponding standard field, or {@code null}
-     * @param mediaType    exact representation when applicable
-     * @param method       exact HTTP method
-     * @param enveloped    whether Feishu wraps the response
-     * @return immutable deviation declaration
-     */
-    private static VendorDeviation deviation(
-            final String operation,
-            final VendorDeviation.Location location,
-            final String vendorName,
-            final String standardName,
-            final Optional<MediaType> mediaType,
-            final Http.Method method,
-            final boolean enveloped) {
-        return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
-                method, enveloped);
-    }
-
-    /**
-     * Returns the stable Feishu routing identifier.
-     *
-     * @return stable platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Feishu presentation metadata.
-     *
-     * @return immutable management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Feishu", "Feishu OAuth login and enterprise directory access", "feishu");
-    }
-
-    /**
-     * Returns the supported Feishu variants in stable declaration order.
-     *
-     * @return immutable default and enterprise manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT, REALM_VARIANT);
-    }
-
-    /**
-     * Returns the exact requested Feishu manifest Variant.
-     *
-     * @param variant requested variant
-     * @return exact immutable manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (DEFAULT.equals(variant)) {
-            return VARIANT;
-        }
-        if (ENTERPRISE.equals(variant)) {
-            return REALM_VARIANT;
-        }
-        throw new ValidateException("Feishu Vendor variant is not supported");
     }
 
 }

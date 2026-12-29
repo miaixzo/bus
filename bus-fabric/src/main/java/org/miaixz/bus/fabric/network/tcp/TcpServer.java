@@ -219,54 +219,76 @@ public class TcpServer implements AutoCloseable {
     }
 
     /**
-     * Aggregates a cleanup failure using suppressed exceptions.
+     * Stops acceptance, closes all observed sessions, and closes the dispatcher only when this server owns it.
      *
-     * @param failure current primary failure
-     * @param next    next failure
-     * @return primary failure
+     * @throws InternalException if any server, session, accept task, or owned-dispatcher cleanup fails
      */
-    private static Throwable collect(final Throwable failure, final Throwable next) {
-        if (failure == null) {
-            return next;
+    @Override
+    public void close() {
+        if (!closed.compareAndSet(false, true)) {
+            return;
         }
-        if (failure != next) {
-            failure.addSuppressed(next);
+        final List<TcpSession> closing;
+        Throwable failure = null;
+        synchronized (lifecycleLock) {
+            running.set(false);
+            try {
+                closeServer();
+            } catch (final RuntimeException e) {
+                failure = e;
+            }
+            final DispatchHandle handle = acceptHandle;
+            if (handle != null) {
+                try {
+                    handle.cancel();
+                } catch (final RuntimeException e) {
+                    failure = collect(failure, e);
+                }
+                acceptHandle = null;
+            }
+            closing = new ArrayList<>(sessions);
         }
-        return failure;
+        for (final TcpSession session : closing) {
+            try {
+                session.close();
+            } catch (final RuntimeException e) {
+                failure = collect(failure, e);
+            }
+        }
+        sessions.clear();
+        if (ownsDispatcher) {
+            try {
+                dispatcher.close();
+            } catch (final RuntimeException e) {
+                failure = collect(failure, e);
+            }
+        }
+        notifyClose(this);
+        if (failure != null) {
+            if (Logger.isErrorEnabled()) {
+                Logger.error(
+                        false,
+                        "Fabric",
+                        failure,
+                        "TCP server close failed: host={}, port={}",
+                        address.host(),
+                        address.port());
+            }
+            throw new InternalException("Unable to close TCP server", failure);
+        }
+        if (Logger.isInfoEnabled()) {
+            Logger.info(false, "Fabric", "TCP server closed: host={}, port={}", address.host(), address.port());
+        }
     }
 
     /**
-     * Creates a bind socket address.
+     * Sets the connection handler.
      *
-     * @param address bind address
-     * @return socket address
+     * @param handler non-null callback for accepted sessions and their messages
+     * @throws ValidateException if {@code handler} is {@code null}
      */
-    private static InetSocketAddress socket(final Address address) {
-        return new InetSocketAddress(address.host(), address.port());
-    }
-
-    /**
-     * Awaits a conduit operation and preserves runtime failures.
-     *
-     * @param future  non-null asynchronous byte-count operation to join
-     * @param message context used when a checked or missing result must be wrapped
-     * @return completed byte count
-     */
-    private static long await(final CompletableFuture<Long> future, final String message) {
-        try {
-            final Long result = Assert.notNull(future, () -> new ValidateException("TCP IO future must not be null"))
-                    .join();
-            return Assert.notNull(result, () -> new InternalException(message + ": missing byte count"));
-        } catch (final CompletionException e) {
-            final Throwable cause = e.getCause();
-            if (cause instanceof RuntimeException runtime) {
-                throw runtime;
-            }
-            if (cause instanceof Error error) {
-                throw error;
-            }
-            throw new InternalException(message, cause);
-        }
+    public void accept(final Handler handler) {
+        this.handler = Assert.notNull(handler, () -> new ValidateException("TCP handler must not be null"));
     }
 
     /**
@@ -285,6 +307,16 @@ public class TcpServer implements AutoCloseable {
      */
     public int backlog() {
         return backlog;
+    }
+
+    /**
+     * Returns whether this server is running.
+     *
+     * @return {@code true} when the accept intent is active and the server channel remains open
+     */
+    public boolean running() {
+        final ServerSocketChannel current = server;
+        return running.get() && current != null && current.isOpen();
     }
 
     /**
@@ -356,89 +388,6 @@ public class TcpServer implements AutoCloseable {
     }
 
     /**
-     * Sets the connection handler.
-     *
-     * @param handler non-null callback for accepted sessions and their messages
-     * @throws ValidateException if {@code handler} is {@code null}
-     */
-    public void accept(final Handler handler) {
-        this.handler = Assert.notNull(handler, () -> new ValidateException("TCP handler must not be null"));
-    }
-
-    /**
-     * Returns whether this server is running.
-     *
-     * @return {@code true} when the accept intent is active and the server channel remains open
-     */
-    public boolean running() {
-        final ServerSocketChannel current = server;
-        return running.get() && current != null && current.isOpen();
-    }
-
-    /**
-     * Stops acceptance, closes all observed sessions, and closes the dispatcher only when this server owns it.
-     *
-     * @throws InternalException if any server, session, accept task, or owned-dispatcher cleanup fails
-     */
-    @Override
-    public void close() {
-        if (!closed.compareAndSet(false, true)) {
-            return;
-        }
-        final List<TcpSession> closing;
-        Throwable failure = null;
-        synchronized (lifecycleLock) {
-            running.set(false);
-            try {
-                closeServer();
-            } catch (final RuntimeException e) {
-                failure = e;
-            }
-            final DispatchHandle handle = acceptHandle;
-            if (handle != null) {
-                try {
-                    handle.cancel();
-                } catch (final RuntimeException e) {
-                    failure = collect(failure, e);
-                }
-                acceptHandle = null;
-            }
-            closing = new ArrayList<>(sessions);
-        }
-        for (final TcpSession session : closing) {
-            try {
-                session.close();
-            } catch (final RuntimeException e) {
-                failure = collect(failure, e);
-            }
-        }
-        sessions.clear();
-        if (ownsDispatcher) {
-            try {
-                dispatcher.close();
-            } catch (final RuntimeException e) {
-                failure = collect(failure, e);
-            }
-        }
-        notifyClose(this);
-        if (failure != null) {
-            if (Logger.isErrorEnabled()) {
-                Logger.error(
-                        false,
-                        "Fabric",
-                        failure,
-                        "TCP server close failed: host={}, port={}",
-                        address.host(),
-                        address.port());
-            }
-            throw new InternalException("Unable to close TCP server", failure);
-        }
-        if (Logger.isInfoEnabled()) {
-            Logger.info(false, "Fabric", "TCP server closed: host={}, port={}", address.host(), address.port());
-        }
-    }
-
-    /**
      * Runs the accept loop.
      */
     private void acceptLoop() {
@@ -470,6 +419,63 @@ public class TcpServer implements AutoCloseable {
                 return;
             }
         }
+    }
+
+    /**
+     * Awaits a conduit operation and preserves runtime failures.
+     *
+     * @param future  non-null asynchronous byte-count operation to join
+     * @param message context used when a checked or missing result must be wrapped
+     * @return completed byte count
+     */
+    private static long await(final CompletableFuture<Long> future, final String message) {
+        try {
+            final Long result = Assert.notNull(future, () -> new ValidateException("TCP IO future must not be null"))
+                    .join();
+            return Assert.notNull(result, () -> new InternalException(message + ": missing byte count"));
+        } catch (final CompletionException e) {
+            final Throwable cause = e.getCause();
+            if (cause instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            if (cause instanceof Error error) {
+                throw error;
+            }
+            throw new InternalException(message, cause);
+        }
+    }
+
+    /**
+     * Closes the server channel.
+     */
+    private void closeServer() {
+        final ServerSocketChannel current = server;
+        if (current != null) {
+            try {
+                current.close();
+            } catch (final IOException e) {
+                throw new SocketException("Unable to close TCP server", e);
+            } finally {
+                server = null;
+            }
+        }
+    }
+
+    /**
+     * Aggregates a cleanup failure using suppressed exceptions.
+     *
+     * @param failure current primary failure
+     * @param next    next failure
+     * @return primary failure
+     */
+    private static Throwable collect(final Throwable failure, final Throwable next) {
+        if (failure == null) {
+            return next;
+        }
+        if (failure != next) {
+            failure.addSuppressed(next);
+        }
+        return failure;
     }
 
     /**
@@ -508,32 +514,13 @@ public class TcpServer implements AutoCloseable {
     }
 
     /**
-     * Closes the server channel.
-     */
-    private void closeServer() {
-        final ServerSocketChannel current = server;
-        if (current != null) {
-            try {
-                current.close();
-            } catch (final IOException e) {
-                throw new SocketException("Unable to close TCP server", e);
-            } finally {
-                server = null;
-            }
-        }
-    }
-
-    /**
-     * Notifies listener open without allowing listener failures to escape.
+     * Logs listener callback failures.
      *
-     * @param source server or session whose lifecycle opened
+     * @param action listener action
+     * @param cause  listener failure
      */
-    private void notifyOpen(final Object source) {
-        try {
-            listener.open(source);
-        } catch (final RuntimeException e) {
-            listenerFailed("open", e);
-        }
+    private void listenerFailed(final String action, final RuntimeException cause) {
+        Logger.warn(false, "Fabric", cause, "TCP listener {} callback failed", action);
     }
 
     /**
@@ -564,13 +551,26 @@ public class TcpServer implements AutoCloseable {
     }
 
     /**
-     * Logs listener callback failures.
+     * Notifies listener open without allowing listener failures to escape.
      *
-     * @param action listener action
-     * @param cause  listener failure
+     * @param source server or session whose lifecycle opened
      */
-    private void listenerFailed(final String action, final RuntimeException cause) {
-        Logger.warn(false, "Fabric", cause, "TCP listener {} callback failed", action);
+    private void notifyOpen(final Object source) {
+        try {
+            listener.open(source);
+        } catch (final RuntimeException e) {
+            listenerFailed("open", e);
+        }
+    }
+
+    /**
+     * Creates a bind socket address.
+     *
+     * @param address bind address
+     * @return socket address
+     */
+    private static InetSocketAddress socket(final Address address) {
+        return new InetSocketAddress(address.host(), address.port());
     }
 
     /**
@@ -672,6 +672,125 @@ public class TcpServer implements AutoCloseable {
         }
 
         /**
+         * Returns opened state.
+         *
+         * @return {@code true} when both lifecycle scope and ingress remain open
+         */
+        @Override
+        public boolean active() {
+            return scope.state() == State.RUNNING && ingress.opened();
+        }
+
+        /**
+         * Returns address.
+         *
+         * @return server address associated with this accepted session
+         */
+        @Override
+        public Address address() {
+            return address;
+        }
+
+        /**
+         * Returns attributes.
+         *
+         * @return shared immutable empty attribute map
+         */
+        @Override
+        public Map<String, Object> attributes() {
+            return Map.of();
+        }
+
+        /**
+         * Cancels this session.
+         *
+         * @return {@code true} when this invocation performs the cancellation transition
+         */
+        @Override
+        public boolean cancel() {
+            unregister();
+            cancelReader();
+            final boolean changed = scope.cancel(new StatefulException("TCP session was cancelled"));
+            if (changed) {
+                notifyHandlerClosed();
+            }
+            return changed;
+        }
+
+        /**
+         * Closes this session.
+         *
+         * @return {@code true} when this invocation performs the close transition
+         */
+        @Override
+        public boolean close() {
+            unregister();
+            cancelReader();
+            final boolean changed = scope.close(this);
+            if (changed) {
+                notifyHandlerClosed();
+            }
+            return changed;
+        }
+
+        /**
+         * Sends a payload.
+         *
+         * @param payload payload materialized when the returned call executes
+         * @return deferred call that fully writes the payload or fails
+         * @throws ValidateException if {@code payload} is {@code null}
+         */
+        @Override
+        public Call<Void> send(final Payload payload) {
+            final Payload checkedPayload = Assert
+                    .notNull(payload, () -> new ValidateException("Payload must not be null"));
+            return MonoCall.<Void>create(
+                    "tcp-session-send",
+                    "tcp:session:send",
+                    dispatcher,
+                    EventObserver.noop(),
+                    null,
+                    () -> write(checkedPayload),
+                    this::cancel);
+        }
+
+        /**
+         * Returns state.
+         *
+         * @return current lifecycle state
+         */
+        @Override
+        public State state() {
+            return scope.state();
+        }
+
+        /**
+         * Cancels the background reader handle.
+         */
+        private void cancelReader() {
+            final DispatchHandle current = readerHandle.getAndSet(null);
+            if (current != null) {
+                current.cancel();
+            }
+        }
+
+        /**
+         * Fails this session.
+         *
+         * @param cause failure reported by the reader or handler path
+         * @return {@code true} when this invocation performs the failure transition
+         */
+        private boolean fail(final Throwable cause) {
+            unregister();
+            cancelReader();
+            final boolean changed = scope.fail(cause);
+            if (changed) {
+                notifyHandlerFailure(cause);
+            }
+            return changed;
+        }
+
+        /**
          * Returns the accepted ingress.
          *
          * @return accepted ingress
@@ -681,20 +800,26 @@ public class TcpServer implements AutoCloseable {
         }
 
         /**
-         * Starts the background session reader once.
+         * Notifies the handler that the session closed.
          */
-        private void startReader() {
-            if (!active()) {
-                throw new StatefulException("TCP session is not open");
+        private void notifyHandlerClosed() {
+            try {
+                handler.closed(this);
+            } catch (final RuntimeException e) {
+                Logger.warn(false, "Fabric", e, "TCP handler close callback failed");
             }
-            final DispatchHandle created = dispatcher
-                    .background("tcp:session:reader", this, Activity.of("tcp:session:reader", this::readLoop));
-            if (!readerHandle.compareAndSet(null, created)) {
-                created.cancel();
-                throw new StatefulException("TCP session reader can only be started once");
-            }
-            if (!active()) {
-                cancelReader();
+        }
+
+        /**
+         * Notifies the handler that the session failed.
+         *
+         * @param cause failure cause
+         */
+        private void notifyHandlerFailure(final Throwable cause) {
+            try {
+                handler.failure(this, cause);
+            } catch (final RuntimeException e) {
+                Logger.warn(false, "Fabric", e, "TCP handler failure callback failed");
             }
         }
 
@@ -729,54 +854,28 @@ public class TcpServer implements AutoCloseable {
         }
 
         /**
-         * Returns address.
-         *
-         * @return server address associated with this accepted session
+         * Starts the background session reader once.
          */
-        @Override
-        public Address address() {
-            return address;
+        private void startReader() {
+            if (!active()) {
+                throw new StatefulException("TCP session is not open");
+            }
+            final DispatchHandle created = dispatcher
+                    .background("tcp:session:reader", this, Activity.of("tcp:session:reader", this::readLoop));
+            if (!readerHandle.compareAndSet(null, created)) {
+                created.cancel();
+                throw new StatefulException("TCP session reader can only be started once");
+            }
+            if (!active()) {
+                cancelReader();
+            }
         }
 
         /**
-         * Returns state.
-         *
-         * @return current lifecycle state
+         * Removes this session from its owning registry.
          */
-        @Override
-        public State state() {
-            return scope.state();
-        }
-
-        /**
-         * Returns opened state.
-         *
-         * @return {@code true} when both lifecycle scope and ingress remain open
-         */
-        @Override
-        public boolean active() {
-            return scope.state() == State.RUNNING && ingress.opened();
-        }
-
-        /**
-         * Sends a payload.
-         *
-         * @param payload payload materialized when the returned call executes
-         * @return deferred call that fully writes the payload or fails
-         * @throws ValidateException if {@code payload} is {@code null}
-         */
-        @Override
-        public Call<Void> send(final Payload payload) {
-            final Payload checkedPayload = Assert
-                    .notNull(payload, () -> new ValidateException("Payload must not be null"));
-            return MonoCall.<Void>create(
-                    "tcp-session-send",
-                    "tcp:session:send",
-                    dispatcher,
-                    EventObserver.noop(),
-                    null,
-                    () -> write(checkedPayload),
-                    this::cancel);
+        private void unregister() {
+            registry.remove(this);
         }
 
         /**
@@ -798,105 +897,6 @@ public class TcpServer implements AutoCloseable {
                 throw new SocketException("TCP session write did not fully consume the payload");
             }
             return null;
-        }
-
-        /**
-         * Closes this session.
-         *
-         * @return {@code true} when this invocation performs the close transition
-         */
-        @Override
-        public boolean close() {
-            unregister();
-            cancelReader();
-            final boolean changed = scope.close(this);
-            if (changed) {
-                notifyHandlerClosed();
-            }
-            return changed;
-        }
-
-        /**
-         * Cancels this session.
-         *
-         * @return {@code true} when this invocation performs the cancellation transition
-         */
-        @Override
-        public boolean cancel() {
-            unregister();
-            cancelReader();
-            final boolean changed = scope.cancel(new StatefulException("TCP session was cancelled"));
-            if (changed) {
-                notifyHandlerClosed();
-            }
-            return changed;
-        }
-
-        /**
-         * Fails this session.
-         *
-         * @param cause failure reported by the reader or handler path
-         * @return {@code true} when this invocation performs the failure transition
-         */
-        private boolean fail(final Throwable cause) {
-            unregister();
-            cancelReader();
-            final boolean changed = scope.fail(cause);
-            if (changed) {
-                notifyHandlerFailure(cause);
-            }
-            return changed;
-        }
-
-        /**
-         * Removes this session from its owning registry.
-         */
-        private void unregister() {
-            registry.remove(this);
-        }
-
-        /**
-         * Cancels the background reader handle.
-         */
-        private void cancelReader() {
-            final DispatchHandle current = readerHandle.getAndSet(null);
-            if (current != null) {
-                current.cancel();
-            }
-        }
-
-        /**
-         * Notifies the handler that the session closed.
-         */
-        private void notifyHandlerClosed() {
-            try {
-                handler.closed(this);
-            } catch (final RuntimeException e) {
-                Logger.warn(false, "Fabric", e, "TCP handler close callback failed");
-            }
-        }
-
-        /**
-         * Notifies the handler that the session failed.
-         *
-         * @param cause failure cause
-         */
-        private void notifyHandlerFailure(final Throwable cause) {
-            try {
-                handler.failure(this, cause);
-            } catch (final RuntimeException e) {
-                Logger.warn(false, "Fabric", e, "TCP handler failure callback failed");
-            }
-        }
-
-        /**
-         * Returns attributes.
-         *
-         * @return shared immutable empty attribute map
-         */
-        @Override
-        public Map<String, Object> attributes() {
-            return Map.of();
         }
 
     }

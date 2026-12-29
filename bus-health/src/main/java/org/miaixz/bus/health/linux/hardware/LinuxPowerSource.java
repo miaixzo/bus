@@ -85,6 +85,16 @@ public class LinuxPowerSource extends AbstractPowerSource {
     }
 
     /**
+     * Queries the power sources.
+     *
+     * @return the query power sources result
+     */
+    @Override
+    protected List<PowerSource> queryPowerSources() {
+        return getPowerSources();
+    }
+
+    /**
      * Gets Battery Information
      *
      * @return An array of PowerSource objects representing batteries, etc.
@@ -140,39 +150,12 @@ public class LinuxPowerSource extends AbstractPowerSource {
     }
 
     /**
-     * Returns the power sources.
+     * Reports whether any external supply is delivering power.
      *
-     * @param powerSupplyPath the power supply path
-     * @return the get power sources result
+     * @return {@code true} when an external supply is online
      */
-    static List<PowerSource> getPowerSources(String powerSupplyPath) {
-        List<PowerSource> psList = new ArrayList<>();
-        File psDir = new File(powerSupplyPath);
-        File[] psArr = psDir.listFiles();
-        if (psArr == null) {
-            return Collections.emptyList();
-        }
-        boolean externalOnLine = queryExternalPowerOnLine(powerSupplyPath);
-        for (File ps : psArr) {
-            String name = ps.getName();
-            if (!name.startsWith("ADP") && !name.startsWith("AC") && !name.contains("USBC")) {
-                List<String> psInfo = Builder.readFile(powerSupplyPath + Symbol.SLASH + name + "/uevent", false);
-                Map<Prop, String> props = new EnumMap<>(Prop.class);
-                for (String line : psInfo) {
-                    String[] split = line.split(Symbol.EQUAL, 2);
-                    if (split.length > 1 && !split[1].isEmpty()) {
-                        Prop p = PropByName.MAP.get(split[0]);
-                        if (p != null) {
-                            props.put(p, split[1]);
-                        }
-                    }
-                }
-                if (Parsing.parseIntOrDefault(props.get(Prop.POWER_SUPPLY_PRESENT), 1) > 0) {
-                    psList.add(buildPowerSource(name, props, externalOnLine));
-                }
-            }
-        }
-        return psList;
+    protected static boolean queryExternalPowerOnLine() {
+        return queryExternalPowerOnLine(SysPath.POWER_SUPPLY);
     }
 
     /**
@@ -286,12 +269,39 @@ public class LinuxPowerSource extends AbstractPowerSource {
     }
 
     /**
-     * Reports whether any external supply is delivering power.
+     * Returns the power sources.
      *
-     * @return {@code true} when an external supply is online
+     * @param powerSupplyPath the power supply path
+     * @return the get power sources result
      */
-    protected static boolean queryExternalPowerOnLine() {
-        return queryExternalPowerOnLine(SysPath.POWER_SUPPLY);
+    static List<PowerSource> getPowerSources(String powerSupplyPath) {
+        List<PowerSource> psList = new ArrayList<>();
+        File psDir = new File(powerSupplyPath);
+        File[] psArr = psDir.listFiles();
+        if (psArr == null) {
+            return Collections.emptyList();
+        }
+        boolean externalOnLine = queryExternalPowerOnLine(powerSupplyPath);
+        for (File ps : psArr) {
+            String name = ps.getName();
+            if (!name.startsWith("ADP") && !name.startsWith("AC") && !name.contains("USBC")) {
+                List<String> psInfo = Builder.readFile(powerSupplyPath + Symbol.SLASH + name + "/uevent", false);
+                Map<Prop, String> props = new EnumMap<>(Prop.class);
+                for (String line : psInfo) {
+                    String[] split = line.split(Symbol.EQUAL, 2);
+                    if (split.length > 1 && !split[1].isEmpty()) {
+                        Prop p = PropByName.MAP.get(split[0]);
+                        if (p != null) {
+                            props.put(p, split[1]);
+                        }
+                    }
+                }
+                if (Parsing.parseIntOrDefault(props.get(Prop.POWER_SUPPLY_PRESENT), 1) > 0) {
+                    psList.add(buildPowerSource(name, props, externalOnLine));
+                }
+            }
+        }
+        return psList;
     }
 
     /**
@@ -339,16 +349,6 @@ public class LinuxPowerSource extends AbstractPowerSource {
             return -1d;
         }
         return 3600d * toGo / rate;
-    }
-
-    /**
-     * Queries the power sources.
-     *
-     * @return the query power sources result
-     */
-    @Override
-    protected List<PowerSource> queryPowerSources() {
-        return getPowerSources();
     }
 
     /**

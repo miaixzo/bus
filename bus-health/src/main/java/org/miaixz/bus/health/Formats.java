@@ -75,21 +75,6 @@ public class Formats {
     }
 
     /**
-     * Formats a unit to an exact integer or decimal based on the prefix, appending the appropriate unit.
-     *
-     * @param value  The value to format.
-     * @param prefix The divisor for the unit multiplier.
-     * @param unit   The string representing the unit.
-     * @return The formatted string value.
-     */
-    private static String formatUnits(long value, long prefix, String unit) {
-        if (value % prefix == 0) {
-            return String.format(Locale.ROOT, "%d %s", value / prefix, unit);
-        }
-        return String.format(Locale.ROOT, "%.1f %s", (double) value / prefix, unit);
-    }
-
-    /**
      * Formats bytes as a rounded string representation using decimal SI units. Used by hard drive manufacturers for
      * capacity representation. Most other storage should use {@link #formatBytes(long)}.
      *
@@ -104,186 +89,6 @@ public class Formats {
         } else {
             return formatValue(bytes, "B");
         }
-    }
-
-    /**
-     * Formats hertz as a rounded string representation.
-     *
-     * @param hertz The hertz value.
-     * @return A rounded string representation of the hertz size.
-     */
-    public static String formatHertz(long hertz) {
-        return formatValue(hertz, "Hz");
-    }
-
-    /**
-     * Formats any unit as a rounded string representation.
-     *
-     * @param value The value to format.
-     * @param unit  The unit to append with metric prefix.
-     * @return A rounded string representation with metric prefix.
-     */
-    public static String formatValue(long value, String unit) {
-        if (value < Normal.KILO) {
-            return String.format(Locale.ROOT, "%d %s", value, unit).trim();
-        } else if (value < Normal.MEGA) { // K
-            return formatUnits(value, Normal.KILO, "K" + unit);
-        } else if (value < Normal.GIGA) { // M
-            return formatUnits(value, Normal.MEGA, "M" + unit);
-        } else if (value < Normal.TERA) { // G
-            return formatUnits(value, Normal.GIGA, "G" + unit);
-        } else if (value < Normal.PETA) { // T
-            return formatUnits(value, Normal.TERA, "T" + unit);
-        } else if (value < Normal.EXA) { // P
-            return formatUnits(value, Normal.PETA, "P" + unit);
-        } else { // E
-            return formatUnits(value, Normal.EXA, "E" + unit);
-        }
-    }
-
-    /**
-     * Formats elapsed time in seconds as days, hours:minutes:seconds.
-     *
-     * @param secs The number of elapsed seconds.
-     * @return A string representation of the elapsed time.
-     */
-    public static String formatElapsedSecs(long secs) {
-        long eTime = secs;
-        final long days = TimeUnit.SECONDS.toDays(eTime);
-        eTime -= TimeUnit.DAYS.toSeconds(days);
-        final long hr = TimeUnit.SECONDS.toHours(eTime);
-        eTime -= TimeUnit.HOURS.toSeconds(hr);
-        final long min = TimeUnit.SECONDS.toMinutes(eTime);
-        eTime -= TimeUnit.MINUTES.toSeconds(min);
-        final long sec = eTime;
-        return String.format(Locale.ROOT, "%d days, %02d:%02d:%02d", days, hr, min, sec);
-    }
-
-    /**
-     * Converts an unsigned integer to a signed long.
-     *
-     * @param x A signed integer representing an unsigned integer.
-     * @return The unsigned long value of x.
-     */
-    public static long getUnsignedInt(int x) {
-        return x & 0x0000_0000_ffff_ffffL;
-    }
-
-    /**
-     * Represents a 32-bit value as an unsigned integer.
-     * <p>
-     * This is a Java 7 implementation of Java 8's Integer.toUnsignedString.
-     *
-     * @param i The 32-bit value.
-     * @return The string representation of the unsigned integer.
-     */
-    public static String toUnsignedString(int i) {
-        if (i >= 0) {
-            return Integer.toString(i);
-        }
-        return Long.toString(getUnsignedInt(i));
-    }
-
-    /**
-     * Represents a 64-bit value as an unsigned long.
-     * <p>
-     * This is a Java 7 implementation of Java 8's Long.toUnsignedString.
-     *
-     * @param l The 64-bit value.
-     * @return The string representation of the unsigned long.
-     */
-    public static String toUnsignedString(long l) {
-        if (l >= 0) {
-            return Long.toString(l);
-        }
-        return BigInteger.valueOf(l).add(Normal.TWOS_COMPLEMENT_REF).toString();
-    }
-
-    /**
-     * Converts an integer error code to its hexadecimal representation.
-     *
-     * @param errorCode The error code.
-     * @return A string representing the error code in 0x.... format.
-     */
-    public static String formatError(int errorCode) {
-        return String.format(Locale.ROOT, Normal.HEX_ERROR, errorCode);
-    }
-
-    /**
-     * Rounds a floating-point number to the nearest integer.
-     *
-     * @param x The floating-point number.
-     * @return The rounded integer.
-     */
-    public static int roundToInt(double x) {
-        return (int) Math.round(x);
-    }
-
-    /**
-     * Rounds a floating-point value to two decimal places.
-     *
-     * @param value The value to round.
-     * @return The value rounded using half-up rounding.
-     */
-    public static double round(double value) {
-        return BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_UP).doubleValue();
-    }
-
-    /**
-     * Formats a six-byte MAC address stored in the lower 48 bits of a long to colon-separated uppercase hexadecimal.
-     *
-     * @param addr the MAC address as a long
-     * @return the formatted MAC address string
-     */
-    public static String formatMacAddress(long addr) {
-        return String.format(
-                Locale.ROOT,
-                "%02X:%02X:%02X:%02X:%02X:%02X",
-                (addr >> 40) & 0xFF,
-                (addr >> 32) & 0xFF,
-                (addr >> 24) & 0xFF,
-                (addr >> 16) & 0xFF,
-                (addr >> 8) & 0xFF,
-                addr & 0xFF);
-    }
-
-    /**
-     * Normalizes a MAC address string to colon-separated uppercase hexadecimal.
-     *
-     * @param raw the raw MAC address string
-     * @return the normalized MAC address, or the original string uppercased if it cannot be parsed
-     */
-    public static String formatMacAddress(String raw) {
-        String cleaned = raw.replace(Symbol.MINUS, Normal.EMPTY).replace(Symbol.COLON, Normal.EMPTY).trim();
-        if (cleaned.length() == 12 && isHex(cleaned)) {
-            return StringKit.toUpperCase(
-                    String.format(
-                            Locale.ROOT,
-                            "%s:%s:%s:%s:%s:%s",
-                            cleaned.substring(0, 2),
-                            cleaned.substring(2, 4),
-                            cleaned.substring(4, 6),
-                            cleaned.substring(6, 8),
-                            cleaned.substring(8, 10),
-                            cleaned.substring(10, 12)));
-        }
-        return StringKit.toUpperCase(raw);
-    }
-
-    /**
-     * Returns whether the string contains only hexadecimal characters.
-     *
-     * @param s the string to test
-     * @return {@code true} if the string is hexadecimal, {@code false} otherwise
-     */
-    private static boolean isHex(String s) {
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (!((c >= Symbol.C_ZERO && c <= Symbol.C_NINE) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) {
-                return false;
-            }
-        }
-        return true;
     }
 
     /**
@@ -348,6 +153,201 @@ public class Formats {
             }
         }
         return sb.toString();
+    }
+
+    /**
+     * Formats elapsed time in seconds as days, hours:minutes:seconds.
+     *
+     * @param secs The number of elapsed seconds.
+     * @return A string representation of the elapsed time.
+     */
+    public static String formatElapsedSecs(long secs) {
+        long eTime = secs;
+        final long days = TimeUnit.SECONDS.toDays(eTime);
+        eTime -= TimeUnit.DAYS.toSeconds(days);
+        final long hr = TimeUnit.SECONDS.toHours(eTime);
+        eTime -= TimeUnit.HOURS.toSeconds(hr);
+        final long min = TimeUnit.SECONDS.toMinutes(eTime);
+        eTime -= TimeUnit.MINUTES.toSeconds(min);
+        final long sec = eTime;
+        return String.format(Locale.ROOT, "%d days, %02d:%02d:%02d", days, hr, min, sec);
+    }
+
+    /**
+     * Converts an integer error code to its hexadecimal representation.
+     *
+     * @param errorCode The error code.
+     * @return A string representing the error code in 0x.... format.
+     */
+    public static String formatError(int errorCode) {
+        return String.format(Locale.ROOT, Normal.HEX_ERROR, errorCode);
+    }
+
+    /**
+     * Formats hertz as a rounded string representation.
+     *
+     * @param hertz The hertz value.
+     * @return A rounded string representation of the hertz size.
+     */
+    public static String formatHertz(long hertz) {
+        return formatValue(hertz, "Hz");
+    }
+
+    /**
+     * Formats a six-byte MAC address stored in the lower 48 bits of a long to colon-separated uppercase hexadecimal.
+     *
+     * @param addr the MAC address as a long
+     * @return the formatted MAC address string
+     */
+    public static String formatMacAddress(long addr) {
+        return String.format(
+                Locale.ROOT,
+                "%02X:%02X:%02X:%02X:%02X:%02X",
+                (addr >> 40) & 0xFF,
+                (addr >> 32) & 0xFF,
+                (addr >> 24) & 0xFF,
+                (addr >> 16) & 0xFF,
+                (addr >> 8) & 0xFF,
+                addr & 0xFF);
+    }
+
+    /**
+     * Normalizes a MAC address string to colon-separated uppercase hexadecimal.
+     *
+     * @param raw the raw MAC address string
+     * @return the normalized MAC address, or the original string uppercased if it cannot be parsed
+     */
+    public static String formatMacAddress(String raw) {
+        String cleaned = raw.replace(Symbol.MINUS, Normal.EMPTY).replace(Symbol.COLON, Normal.EMPTY).trim();
+        if (cleaned.length() == 12 && isHex(cleaned)) {
+            return StringKit.toUpperCase(
+                    String.format(
+                            Locale.ROOT,
+                            "%s:%s:%s:%s:%s:%s",
+                            cleaned.substring(0, 2),
+                            cleaned.substring(2, 4),
+                            cleaned.substring(4, 6),
+                            cleaned.substring(6, 8),
+                            cleaned.substring(8, 10),
+                            cleaned.substring(10, 12)));
+        }
+        return StringKit.toUpperCase(raw);
+    }
+
+    /**
+     * Formats any unit as a rounded string representation.
+     *
+     * @param value The value to format.
+     * @param unit  The unit to append with metric prefix.
+     * @return A rounded string representation with metric prefix.
+     */
+    public static String formatValue(long value, String unit) {
+        if (value < Normal.KILO) {
+            return String.format(Locale.ROOT, "%d %s", value, unit).trim();
+        } else if (value < Normal.MEGA) { // K
+            return formatUnits(value, Normal.KILO, "K" + unit);
+        } else if (value < Normal.GIGA) { // M
+            return formatUnits(value, Normal.MEGA, "M" + unit);
+        } else if (value < Normal.TERA) { // G
+            return formatUnits(value, Normal.GIGA, "G" + unit);
+        } else if (value < Normal.PETA) { // T
+            return formatUnits(value, Normal.TERA, "T" + unit);
+        } else if (value < Normal.EXA) { // P
+            return formatUnits(value, Normal.PETA, "P" + unit);
+        } else { // E
+            return formatUnits(value, Normal.EXA, "E" + unit);
+        }
+    }
+
+    /**
+     * Converts an unsigned integer to a signed long.
+     *
+     * @param x A signed integer representing an unsigned integer.
+     * @return The unsigned long value of x.
+     */
+    public static long getUnsignedInt(int x) {
+        return x & 0x0000_0000_ffff_ffffL;
+    }
+
+    /**
+     * Rounds a floating-point value to two decimal places.
+     *
+     * @param value The value to round.
+     * @return The value rounded using half-up rounding.
+     */
+    public static double round(double value) {
+        return BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_UP).doubleValue();
+    }
+
+    /**
+     * Rounds a floating-point number to the nearest integer.
+     *
+     * @param x The floating-point number.
+     * @return The rounded integer.
+     */
+    public static int roundToInt(double x) {
+        return (int) Math.round(x);
+    }
+
+    /**
+     * Represents a 32-bit value as an unsigned integer.
+     * <p>
+     * This is a Java 7 implementation of Java 8's Integer.toUnsignedString.
+     *
+     * @param i The 32-bit value.
+     * @return The string representation of the unsigned integer.
+     */
+    public static String toUnsignedString(int i) {
+        if (i >= 0) {
+            return Integer.toString(i);
+        }
+        return Long.toString(getUnsignedInt(i));
+    }
+
+    /**
+     * Represents a 64-bit value as an unsigned long.
+     * <p>
+     * This is a Java 7 implementation of Java 8's Long.toUnsignedString.
+     *
+     * @param l The 64-bit value.
+     * @return The string representation of the unsigned long.
+     */
+    public static String toUnsignedString(long l) {
+        if (l >= 0) {
+            return Long.toString(l);
+        }
+        return BigInteger.valueOf(l).add(Normal.TWOS_COMPLEMENT_REF).toString();
+    }
+
+    /**
+     * Formats a unit to an exact integer or decimal based on the prefix, appending the appropriate unit.
+     *
+     * @param value  The value to format.
+     * @param prefix The divisor for the unit multiplier.
+     * @param unit   The string representing the unit.
+     * @return The formatted string value.
+     */
+    private static String formatUnits(long value, long prefix, String unit) {
+        if (value % prefix == 0) {
+            return String.format(Locale.ROOT, "%d %s", value / prefix, unit);
+        }
+        return String.format(Locale.ROOT, "%.1f %s", (double) value / prefix, unit);
+    }
+
+    /**
+     * Returns whether the string contains only hexadecimal characters.
+     *
+     * @param s the string to test
+     * @return {@code true} if the string is hexadecimal, {@code false} otherwise
+     */
+    private static boolean isHex(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (!((c >= Symbol.C_ZERO && c <= Symbol.C_NINE) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) {
+                return false;
+            }
+        }
+        return true;
     }
 
 }

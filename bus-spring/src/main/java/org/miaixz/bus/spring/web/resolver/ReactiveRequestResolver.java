@@ -89,18 +89,6 @@ public class ReactiveRequestResolver implements HandlerMethodArgumentResolver {
     }
 
     /**
-     * Checks whether the parameter represents an implicit request object.
-     *
-     * @param parameter controller parameter
-     * @return whether the parameter can be bound as a single object
-     */
-    @Override
-    public boolean supportsParameter(MethodParameter parameter) {
-        return matcher.matches(parameter)
-                && ReactiveAdapterRegistry.getSharedInstance().getAdapter(parameter.getParameterType()) == null;
-    }
-
-    /**
      * Resolves one JSON document or binds query and form fields with the controller's binder.
      *
      * @param parameter controller parameter
@@ -150,6 +138,18 @@ public class ReactiveRequestResolver implements HandlerMethodArgumentResolver {
                         return value;
                     });
                 });
+    }
+
+    /**
+     * Checks whether the parameter represents an implicit request object.
+     *
+     * @param parameter controller parameter
+     * @return whether the parameter can be bound as a single object
+     */
+    @Override
+    public boolean supportsParameter(MethodParameter parameter) {
+        return matcher.matches(parameter)
+                && ReactiveAdapterRegistry.getSharedInstance().getAdapter(parameter.getParameterType()) == null;
     }
 
     /**

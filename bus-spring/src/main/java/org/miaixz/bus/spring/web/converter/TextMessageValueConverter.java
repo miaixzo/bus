@@ -38,16 +38,6 @@ public class TextMessageValueConverter extends StringHttpMessageConverter implem
     }
 
     /**
-     * Returns the diagnostic name of the Bus text converter.
-     *
-     * @return converter name
-     */
-    @Override
-    public String name() {
-        return "BusText";
-    }
-
-    /**
      * Orders the string converter after the Bus JSON converter.
      *
      * @return converter order
@@ -55,6 +45,16 @@ public class TextMessageValueConverter extends StringHttpMessageConverter implem
     @Override
     public int getOrder() {
         return 100;
+    }
+
+    /**
+     * Returns the diagnostic name of the Bus text converter.
+     *
+     * @return converter name
+     */
+    @Override
+    public String name() {
+        return "BusText";
     }
 
 }

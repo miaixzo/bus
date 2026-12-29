@@ -48,57 +48,12 @@ public class KeyObjectDocumentModule extends DicomModule {
     }
 
     /**
-     * Gets the instance number.
-     *
-     * @return the instance number.
-     */
-    public String getInstanceNumber() {
-        return dcmItems.getString(Tag.InstanceNumber);
-    }
-
-    /**
-     * Sets the instance number.
-     *
-     * @param instanceNumber the instance number.
-     */
-    public void setInstanceNumber(String instanceNumber) {
-        dcmItems.setString(Tag.InstanceNumber, VR.IS, instanceNumber);
-    }
-
-    /**
      * Gets the content date time.
      *
      * @return the content date time.
      */
     public Date getContentDateTime() {
         return dcmItems.getDate(Tag.ContentDateAndTime);
-    }
-
-    /**
-     * Sets the content date time.
-     *
-     * @param dateTime the date time.
-     */
-    public void setContentDateTime(Date dateTime) {
-        dcmItems.setDate(Tag.ContentDateAndTime, dateTime);
-    }
-
-    /**
-     * Gets the referenced requests.
-     *
-     * @return the referenced requests.
-     */
-    public Collection<ReferencedRequest> getReferencedRequests() {
-        return ReferencedRequest.fromSequence(dcmItems.getSequence(Tag.ReferencedRequestSequence));
-    }
-
-    /**
-     * Sets the referenced requests.
-     *
-     * @param referencedRequests the referenced requests.
-     */
-    public void setReferencedRequests(Collection<ReferencedRequest> referencedRequests) {
-        updateSequence(Tag.ReferencedRequestSequence, referencedRequests);
     }
 
     /**
@@ -112,15 +67,6 @@ public class KeyObjectDocumentModule extends DicomModule {
     }
 
     /**
-     * Sets the current requested procedure evidences.
-     *
-     * @param evidenceReferences the evidence references.
-     */
-    public void setCurrentRequestedProcedureEvidences(Collection<HierarchicalSopInstanceReference> evidenceReferences) {
-        updateSequence(Tag.CurrentRequestedProcedureEvidenceSequence, evidenceReferences);
-    }
-
-    /**
      * Gets the identical documents.
      *
      * @return the identical documents.
@@ -130,12 +76,66 @@ public class KeyObjectDocumentModule extends DicomModule {
     }
 
     /**
+     * Gets the instance number.
+     *
+     * @return the instance number.
+     */
+    public String getInstanceNumber() {
+        return dcmItems.getString(Tag.InstanceNumber);
+    }
+
+    /**
+     * Gets the referenced requests.
+     *
+     * @return the referenced requests.
+     */
+    public Collection<ReferencedRequest> getReferencedRequests() {
+        return ReferencedRequest.fromSequence(dcmItems.getSequence(Tag.ReferencedRequestSequence));
+    }
+
+    /**
+     * Sets the content date time.
+     *
+     * @param dateTime the date time.
+     */
+    public void setContentDateTime(Date dateTime) {
+        dcmItems.setDate(Tag.ContentDateAndTime, dateTime);
+    }
+
+    /**
+     * Sets the current requested procedure evidences.
+     *
+     * @param evidenceReferences the evidence references.
+     */
+    public void setCurrentRequestedProcedureEvidences(Collection<HierarchicalSopInstanceReference> evidenceReferences) {
+        updateSequence(Tag.CurrentRequestedProcedureEvidenceSequence, evidenceReferences);
+    }
+
+    /**
      * Sets the identical documents.
      *
      * @param identicalReferences the identical references.
      */
     public void setIdenticalDocuments(Collection<HierarchicalSopInstanceReference> identicalReferences) {
         updateSequence(Tag.IdenticalDocumentsSequence, identicalReferences);
+    }
+
+    /**
+     * Sets the instance number.
+     *
+     * @param instanceNumber the instance number.
+     */
+    public void setInstanceNumber(String instanceNumber) {
+        dcmItems.setString(Tag.InstanceNumber, VR.IS, instanceNumber);
+    }
+
+    /**
+     * Sets the referenced requests.
+     *
+     * @param referencedRequests the referenced requests.
+     */
+    public void setReferencedRequests(Collection<ReferencedRequest> referencedRequests) {
+        updateSequence(Tag.ReferencedRequestSequence, referencedRequests);
     }
 
 }

@@ -28,11 +28,11 @@ package org.miaixz.bus.metrics.nimble;
 public interface Meter extends Counter {
 
     /**
-     * Rolling 1-minute average event rate (events/second).
+     * Rolling 15-minute average event rate (events/second).
      *
-     * @return one-minute event rate
+     * @return fifteen-minute event rate
      */
-    double oneMinuteRate();
+    double fifteenMinuteRate();
 
     /**
      * Rolling 5-minute average event rate (events/second).
@@ -42,17 +42,17 @@ public interface Meter extends Counter {
     double fiveMinuteRate();
 
     /**
-     * Rolling 15-minute average event rate (events/second).
-     *
-     * @return fifteen-minute event rate
-     */
-    double fifteenMinuteRate();
-
-    /**
      * Mean rate since creation (events/second).
      *
      * @return mean event rate
      */
     double meanRate();
+
+    /**
+     * Rolling 1-minute average event rate (events/second).
+     *
+     * @return one-minute event rate
+     */
+    double oneMinuteRate();
 
 }

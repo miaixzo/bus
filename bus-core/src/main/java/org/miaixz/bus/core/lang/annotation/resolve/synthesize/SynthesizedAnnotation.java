@@ -47,13 +47,19 @@ public interface SynthesizedAnnotation extends Annotation, Hierarchical, Annotat
     Annotation getAnnotation();
 
     /**
-     * Returns the vertical distance from this synthesized annotation to the root object. By default, this is the number
-     * of hierarchy levels between this annotation and the root object.
+     * Returns all attributes of this synthesized annotation.
      *
-     * @return the vertical distance from the root object
+     * @return a map from attribute name to {@link AnnotationAttribute}
      */
-    @Override
-    int getVerticalDistance();
+    Map<String, AnnotationAttribute> getAttributes();
+
+    /**
+     * Returns the value of the attribute with the given name.
+     *
+     * @param attributeName the attribute name
+     * @return the attribute value, or {@code null} if not found
+     */
+    Object getAttributeValue(String attributeName);
 
     /**
      * Returns the horizontal distance from this synthesized annotation to the root object. By default, this is the
@@ -63,6 +69,15 @@ public interface SynthesizedAnnotation extends Annotation, Hierarchical, Annotat
      */
     @Override
     int getHorizontalDistance();
+
+    /**
+     * Returns the vertical distance from this synthesized annotation to the root object. By default, this is the number
+     * of hierarchy levels between this annotation and the root object.
+     *
+     * @return the vertical distance from the root object
+     */
+    @Override
+    int getVerticalDistance();
 
     /**
      * Returns whether this annotation has an attribute with the given name whose return type is the same as or a
@@ -75,11 +90,20 @@ public interface SynthesizedAnnotation extends Annotation, Hierarchical, Annotat
     boolean hasAttribute(String attributeName, Class<?> returnType);
 
     /**
-     * Returns all attributes of this synthesized annotation.
+     * Replaces the annotation attribute for the given attribute name using the given operator.
      *
-     * @return a map from attribute name to {@link AnnotationAttribute}
+     * @param attributeName the attribute name
+     * @param operator      the replacement operator applied to the current attribute
      */
-    Map<String, AnnotationAttribute> getAttributes();
+    void replaceAttribute(String attributeName, UnaryOperatorX<AnnotationAttribute> operator);
+
+    /**
+     * Sets the annotation attribute for the given attribute name.
+     *
+     * @param attributeName the attribute name
+     * @param attribute     the annotation attribute to set
+     */
+    void setAttribute(String attributeName, AnnotationAttribute attribute);
 
     /**
      * Sets all attributes of this synthesized annotation from the given map.
@@ -91,29 +115,5 @@ public interface SynthesizedAnnotation extends Annotation, Hierarchical, Annotat
             attributes.forEach(this::setAttribute);
         }
     }
-
-    /**
-     * Sets the annotation attribute for the given attribute name.
-     *
-     * @param attributeName the attribute name
-     * @param attribute     the annotation attribute to set
-     */
-    void setAttribute(String attributeName, AnnotationAttribute attribute);
-
-    /**
-     * Replaces the annotation attribute for the given attribute name using the given operator.
-     *
-     * @param attributeName the attribute name
-     * @param operator      the replacement operator applied to the current attribute
-     */
-    void replaceAttribute(String attributeName, UnaryOperatorX<AnnotationAttribute> operator);
-
-    /**
-     * Returns the value of the attribute with the given name.
-     *
-     * @param attributeName the attribute name
-     * @return the attribute value, or {@code null} if not found
-     */
-    Object getAttributeValue(String attributeName);
 
 }

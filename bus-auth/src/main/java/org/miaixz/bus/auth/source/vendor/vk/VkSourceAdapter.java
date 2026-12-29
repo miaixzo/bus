@@ -154,259 +154,6 @@ public class VkSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Reads one required non-blank JSON string member.
-     *
-     * @param object decoded VK object
-     * @param name   exact member name
-     * @return non-blank string value
-     * @throws ValidateException if the member is absent, blank, or has another JSON type
-     */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.StringValue text) || text.value().isBlank()) {
-            throw new ValidateException("VK response requires a non-blank string member");
-        }
-        return text.value();
-    }
-
-    /**
-     * Reads one optional nullable string member.
-     *
-     * @param object decoded VK object
-     * @param name   exact member name
-     * @return string value or {@code null} when absent or JSON null
-     * @throws ValidateException if a present non-null member has another JSON type
-     */
-    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null || value instanceof JsonValue.NullValue) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.StringValue text)) {
-            throw new ValidateException("VK optional response member must be a string or null");
-        }
-        return text.value().isBlank() ? null : text.value();
-    }
-
-    /**
-     * Reads one optional non-negative exact integral lifetime.
-     *
-     * @param object decoded VK object
-     * @param name   exact member name
-     * @return lifetime or {@code null} when absent or JSON null
-     * @throws ValidateException if a present value is negative, fractional, or has another JSON type
-     */
-    private static Long optionalNonNegativeLong(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null || value instanceof JsonValue.NullValue) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.NumberValue number)) {
-            throw new ValidateException("VK expires_in must be a JSON number");
-        }
-        try {
-            final long result = number.value().longValueExact();
-            if (result < 0L) {
-                throw new ValidateException("VK expires_in must not be negative");
-            }
-            return result;
-        } catch (ArithmeticException cause) {
-            throw new ValidateException("VK expires_in must be an exact integer", cause);
-        }
-    }
-
-    /**
-     * Reads one required non-blank string extension.
-     *
-     * @param object token request extension object
-     * @param name   exact VK extension name
-     * @return non-blank extension value
-     * @throws ValidateException if the extension is missing, blank, or not a string
-     */
-    private static String requiredExtension(final JsonValue.ObjectValue object, final String name) {
-        return requiredString(object, name);
-    }
-
-    /**
-     * Verifies every member of one selected private VK document by semantic document kind.
-     *
-     * @param kind   selected private document kind
-     * @param object decoded VK object
-     * @return whether every decoded member is defined for the selected document
-     */
-    private static boolean members(final WireKind kind, final JsonValue.ObjectValue object) {
-        for (String name : object.values().keySet()) {
-            final boolean known = switch (kind) {
-                case TOKEN -> switch (name) {
-                    case OpenIdConnect.Parameters.ID_TOKEN, OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.REFRESH_TOKEN, OAuth2.Parameters.TOKEN_TYPE, OAuth2.Parameters.SCOPE, "user_id", OAuth2.Parameters.EXPIRES_IN -> true;
-                    default -> false;
-                };
-                case ERROR -> switch (name) {
-                    case OAuth2.Parameters.ERROR, "message" -> true;
-                    default -> false;
-                };
-                case PROFILE_ENVELOPE -> "user".equals(name);
-                case PROFILE -> switch (name) {
-                    case "user_id", "first_name", "last_name", "avatar", "email" -> true;
-                    default -> false;
-                };
-                case REVOCATION -> "response".equals(name);
-            };
-            if (!known) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Reports whether a private VK object selects its error branch.
-     *
-     * @param object decoded VK object
-     * @return {@code true} when an error or message member is present
-     */
-    private static boolean error(final JsonValue.ObjectValue object) {
-        return object.values().containsKey(OAuth2.Parameters.ERROR) || object.values().containsKey("message");
-    }
-
-    /**
-     * Recognizes VK's historical string or numeric success marker one.
-     *
-     * @param value decoded response marker
-     * @return {@code true} only for string {@code "1"} or exact numeric {@code 1}
-     */
-    private static boolean one(final JsonValue value) {
-        return value instanceof JsonValue.StringValue text && Symbol.ONE.equals(text.value())
-                || value instanceof JsonValue.NumberValue number && BigDecimal.ONE.compareTo(number.value()) == 0;
-    }
-
-    /**
-     * Creates an empty implementation-neutral JSON object.
-     *
-     * @return immutable empty object
-     */
-    private static JsonValue.ObjectValue empty() {
-        return new JsonValue.ObjectValue(Map.of());
-    }
-
-    /**
-     * Classifies one VK HTTP status without copying remote response text.
-     *
-     * @param status      exact HTTP status
-     * @param description non-sensitive failure description
-     * @param <T>         expected success type
-     * @return rejected or failed outcome
-     */
-    private static <T> Outcome<T> status(final int status, final String description) {
-        final Map<String, JsonValue> details = Map.of("status", number(status));
-        if (status == Http.Status.BAD_REQUEST || status == Http.Status.UNAUTHORIZED
-                || status == Http.Status.FORBIDDEN) {
-            return Outcome
-                    .rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(details)));
-        }
-        if (status == Http.Status.TOO_MANY_REQUESTS) {
-            return failed(ErrorCode._429, description, details);
-        }
-        return failed(ErrorCode._502, description, details);
-    }
-
-    /**
-     * Creates one implementation-neutral JSON integer.
-     *
-     * @param value integral value
-     * @return immutable JSON number
-     */
-    private static JsonValue.NumberValue number(final long value) {
-        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
-    }
-
-    /**
-     * Wraps one already determined outcome in a completed stage.
-     *
-     * @param outcome outcome to wrap
-     * @param <T>     successful response type
-     * @return completed asynchronous stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates one expected VK request or authorization rejection.
-     *
-     * @param description non-sensitive rejection description
-     * @param <T>         expected success type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
-    }
-
-    /**
-     * Creates one operational failure without sensitive details.
-     *
-     * @param error       shared Bus error code
-     * @param description non-sensitive failure description
-     * @param <T>         expected success type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final Errors error, final String description) {
-        return failed(error, description, Map.of());
-    }
-
-    /**
-     * Creates one operational failure with explicitly safe details.
-     *
-     * @param error       shared Bus error code
-     * @param description non-sensitive failure description
-     * @param details     implementation-neutral safe details
-     * @param <T>         expected success type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(
-            final Errors error,
-            final String description,
-            final Map<String, JsonValue> details) {
-        return Outcome.failed(new Outcome.Failure(error, description, new JsonValue.ObjectValue(details)));
-    }
-
-    /**
-     * Erases one mutable sensitive form body after transport completion.
-     *
-     * @param value mutable bytes or {@code null}
-     */
-    private static void clear(final byte[] value) {
-        if (value != null) {
-            Arrays.fill(value, (byte) 0);
-        }
-    }
-
-    /**
-     * Accepts one callback value only once.
-     *
-     * @param current  previously decoded value
-     * @param incoming newly decoded value
-     * @return incoming value when no value was previously decoded
-     * @throws ValidateException if the parameter occurred more than once
-     */
-    private static String unique(final String current, final String incoming) {
-        if (current != null) {
-            throw new ValidateException("VK callback parameter names must be unique");
-        }
-        return incoming;
-    }
-
-    /**
-     * Returns the exact Source authentication and OAuth capability manifest.
-     *
-     * @return immutable VK capability manifest
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
      * Routes Source authentication, standard authorization, adapted token, and adapted revocation operations.
      *
      * @param capability exact runtime-selected capability
@@ -455,144 +202,111 @@ public class VkSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Builds the exact VK authorization redirect through the standard OAuth authorization operation.
+     * Returns the exact Source authentication and OAuth capability manifest.
      *
-     * @param initiation generated state and mandatory S256 challenge
-     * @param context    immutable invocation context
-     * @param timeout    shared end-to-end timeout
-     * @return exact redirect correlated by state
+     * @return immutable VK capability manifest
      */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
-            final Timeout timeout) {
-        final var challenge = initiation.codeChallenge().getOrNull();
-        if (initiation.nonce().isPresent() || challenge == null || !PkceMethod.S256.equals(challenge.method())) {
-            return completed(failed(ErrorCode._500, "VK browser flow lacks mandatory S256 PKCE material"));
-        }
-        final AuthorizationRequest request = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
-                options.redirectUri(), Optional.of(new Scope(options.scopes())), Optional.of(initiation.state()),
-                Optional.of(challenge.value()), Optional.of(PkceMethod.S256.value()), empty());
-        return standardAdapter.invoke(OAuth2ClientScheme.AUTHORIZATION, request, context, timeout)
-                .thenApply(outcome -> switch (outcome) {
-                    case Outcome.Succeeded<Url> success -> Outcome
-                            .succeeded(new RedirectManager.Prepared(success.value().toString(), initiation.state()));
-                    case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
-                    case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                });
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
     }
 
     /**
-     * Extracts the unique callback state after validating the complete VK callback branch.
+     * Validates and indexes one exact VK success or OAuth error callback branch.
      *
      * @param callback raw inbound callback
-     * @return unique non-blank state value
+     * @return immutable typed callback branch
+     * @throws ValidateException if transport, target, cardinality, branch, or value syntax is invalid
      */
-    private String state(final Callback.Inbound callback) {
-        return callback(callback).state();
-    }
-
-    /**
-     * Completes one correlated VK browser authorization and resolves the private current-user identity.
-     *
-     * @param completion consumed state and mandatory PKCE verifier
-     * @param context    immutable invocation context
-     * @param timeout    shared end-to-end timeout
-     * @return verified VK identity
-     */
-    private CompletionStage<Outcome<Identity>> identity(
-            final RedirectManager.Completion completion,
-            final Context context,
-            final Timeout timeout) {
-        final CallbackWire values;
-        try {
-            values = callback(completion.callback());
-        } catch (RuntimeException cause) {
-            return completed(rejected("VK authorization callback is invalid"));
+    private CallbackWire callback(final Callback.Inbound callback) {
+        Assert.notNull(callback, "VK callback must not be null");
+        if (callback.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(callback.requestUri())) {
+            throw new ValidateException("VK callback transport or target is invalid");
         }
-        if (values.failed()) {
-            return completed(rejected("VK authorization endpoint rejected the request"));
-        }
-        if (completion.codeVerifier().isEmpty()) {
-            return completed(failed(ErrorCode._500, "VK callback lacks its mandatory PKCE verifier"));
-        }
-        final AuthorizationCodeGrant grant = new AuthorizationCodeGrant(values.code(), options.redirectUri(),
-                Optional.of(options.clientId()), Optional.of(completion.codeVerifier().getOrNull().value()));
-        final TokenRequest request = new TokenRequest(grant,
-                new JsonValue.ObjectValue(Map.of(
-                        OAuth2.Parameters.STATE,
-                        new JsonValue.StringValue(values.state()),
-                        "device_id",
-                        new JsonValue.StringValue(values.deviceId()))));
-        return token(request, timeout).thenCompose(outcome -> switch (outcome) {
-            case Outcome.Succeeded<TokenResponse> success -> profile(success.value(), timeout);
-            case Outcome.Rejected<TokenResponse> rejected -> completed(Outcome.rejected(rejected.failure()));
-            case Outcome.Failed<TokenResponse> failed -> completed(Outcome.failed(failed.failure()));
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
-    }
-
-    /**
-     * Executes one standard authorization-code or refresh-token grant using VK's registered form extensions.
-     *
-     * @param request standard OAuth token request
-     * @param timeout shared end-to-end timeout
-     * @return standard token response with VK user_id retained as an extension
-     */
-    private CompletionStage<Outcome<TokenResponse>> token(final TokenRequest request, final Timeout timeout) {
-        final List<NameValue> parameters;
-        try {
-            parameters = tokenParameters(request);
-        } catch (RuntimeException cause) {
-            return completed(rejected("VK token request does not satisfy the registered grant contract"));
-        }
-        return CompletableFuture.supplyAsync(() -> {
-            byte[] body = null;
-            try {
-                if (timeout.expired()) {
-                    return VkSourceAdapter
-                            .<TokenResponse>failed(ErrorCode._408, "VK token request has no remaining timeout");
-                }
-                body = formCodec.encode(parameters);
-                final var endpoint = variant.targets().resolve(options).token().getOrNull();
-                try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
-                        .url(endpoint.url().toString()).method(Http.Method.POST)
-                        .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
-                        .body(body, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute()) {
-                    return decodeToken(response);
-                }
-            } catch (RuntimeException cause) {
-                return VkSourceAdapter.<TokenResponse>failed(ErrorCode._502, "VK token request failed");
-            } finally {
-                clear(body);
+        String code = null;
+        String state = null;
+        String deviceId = null;
+        String error = null;
+        String errorDescription = null;
+        for (Callback.Parameter parameter : callback.parameters()) {
+            final String value = parameter.value();
+            if (value.isBlank()) {
+                throw new ValidateException("VK callback parameter values must not be blank");
             }
-        }, services.executor());
+            switch (parameter.name()) {
+                case OAuth2.Parameters.CODE -> code = unique(code, value);
+                case OAuth2.Parameters.STATE -> state = unique(state, value);
+                case "device_id" -> deviceId = unique(deviceId, value);
+                case OAuth2.Parameters.ERROR -> error = unique(error, value);
+                case OAuth2.Parameters.ERROR_DESCRIPTION -> errorDescription = unique(errorDescription, value);
+                default -> throw new ValidateException("VK callback contains an unsupported parameter");
+            }
+        }
+        return new CallbackWire(code, state, deviceId, error, errorDescription);
     }
 
     /**
-     * Converts a supported standard grant into VK's exact form without manufacturing an IP address.
+     * Erases one mutable sensitive form body after transport completion.
      *
-     * @param request validated standard token request
-     * @return immutable ordered VK form parameters
-     * @throws ValidateException if grant type, registered values, or extension cardinality is invalid
+     * @param value mutable bytes or {@code null}
      */
-    private List<NameValue> tokenParameters(final TokenRequest request) {
-        Assert.notNull(request, "VK token request must not be null");
-        TokenBinding.decode(request.extensions());
-        if (request.grant() instanceof AuthorizationCodeGrant grant) {
-            if (!options.redirectUri().equals(grant.redirectUri())
-                    || !Optional.of(options.clientId()).equals(grant.clientId()) || grant.codeVerifier().isEmpty()) {
-                throw new ValidateException("VK authorization-code grant configuration values are invalid");
+    private static void clear(final byte[] value) {
+        if (value != null) {
+            Arrays.fill(value, (byte) 0);
+        }
+    }
+
+    /**
+     * Wraps one already determined outcome in a completed stage.
+     *
+     * @param outcome outcome to wrap
+     * @param <T>     successful response type
+     * @return completed asynchronous stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Strictly decodes the VK current-user envelope and establishes subject binding.
+     *
+     * @param response open owned current-user response
+     * @param token    immediately preceding standard token response
+     * @param timeout  shared clock and timeout
+     * @return verified external identity or safely classified failure
+     */
+    private Outcome<Identity> decodeProfile(final Response response, final TokenResponse token, final Timeout timeout) {
+        final JsonValue.ObjectValue envelope;
+        try {
+            envelope = object(response);
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "VK current-user endpoint returned invalid JSON");
+        }
+        if (error(envelope)) {
+            return profileError(response.code(), envelope);
+        }
+        if (response.code() != Http.Status.OK || !members(WireKind.PROFILE_ENVELOPE, envelope)
+                || envelope.values().size() != 1
+                || !(envelope.values().get("user") instanceof JsonValue.ObjectValue user)
+                || !members(WireKind.PROFILE, user)) {
+            return status(response.code(), "VK current-user endpoint returned an invalid success envelope");
+        }
+        try {
+            final String subject = requiredString(user, "user_id");
+            final JsonValue tokenSubject = token.extensions().values().get("user_id");
+            if (tokenSubject instanceof JsonValue.StringValue text && !subject.equals(text.value())) {
+                return rejected("VK token and current-user identifiers do not match");
             }
-            return tokenEncoder.encode(request);
+            final Map<String, JsonValue> attributes = new LinkedHashMap<>();
+            ProfileWire.decode(user).copyAttributes(attributes);
+            final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
+                    new Evidence.Claim("vk_user_id", new JsonValue.StringValue(subject), AUTHORITY,
+                            timeout.clock().now()));
+            return Outcome.succeeded(
+                    new Identity(sourceId, subject, new JsonValue.ObjectValue(attributes), List.of(evidence)));
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "VK current-user endpoint returned invalid member values");
         }
-        if (request.grant() instanceof RefreshTokenGrant) {
-            final List<NameValue> result = new ArrayList<>(tokenEncoder.encode(request));
-            result.add(new NameValue(OAuth2.Parameters.CLIENT_ID, options.clientId()));
-            return List.copyOf(result);
-        }
-        throw new ValidateException("VK token endpoint supports authorization_code and refresh_token grants only");
     }
 
     /**
@@ -642,37 +356,237 @@ public class VkSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Maps one VK token error envelope without exposing its remote message.
+     * Creates an empty implementation-neutral JSON object.
      *
-     * @param status exact HTTP status
-     * @param object decoded VK error object
-     * @return expected rejection or upstream failure
+     * @return immutable empty object
      */
-    private Outcome<TokenResponse> tokenError(final int status, final JsonValue.ObjectValue object) {
-        if (!members(WireKind.ERROR, object) || object.values().isEmpty()) {
-            return failed(ErrorCode._502, "VK token endpoint returned an invalid error envelope");
-        }
-        final String error;
+    private static JsonValue.ObjectValue empty() {
+        return new JsonValue.ObjectValue(Map.of());
+    }
+
+    /**
+     * Reports whether a private VK object selects its error branch.
+     *
+     * @param object decoded VK object
+     * @return {@code true} when an error or message member is present
+     */
+    private static boolean error(final JsonValue.ObjectValue object) {
+        return object.values().containsKey(OAuth2.Parameters.ERROR) || object.values().containsKey("message");
+    }
+
+    /**
+     * Creates one operational failure without sensitive details.
+     *
+     * @param error       shared Bus error code
+     * @param description non-sensitive failure description
+     * @param <T>         expected success type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final Errors error, final String description) {
+        return failed(error, description, Map.of());
+    }
+
+    /**
+     * Creates one operational failure with explicitly safe details.
+     *
+     * @param error       shared Bus error code
+     * @param description non-sensitive failure description
+     * @param details     implementation-neutral safe details
+     * @param <T>         expected success type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(
+            final Errors error,
+            final String description,
+            final Map<String, JsonValue> details) {
+        return Outcome.failed(new Outcome.Failure(error, description, new JsonValue.ObjectValue(details)));
+    }
+
+    /**
+     * Completes one correlated VK browser authorization and resolves the private current-user identity.
+     *
+     * @param completion consumed state and mandatory PKCE verifier
+     * @param context    immutable invocation context
+     * @param timeout    shared end-to-end timeout
+     * @return verified VK identity
+     */
+    private CompletionStage<Outcome<Identity>> identity(
+            final RedirectManager.Completion completion,
+            final Context context,
+            final Timeout timeout) {
+        final CallbackWire values;
         try {
-            error = object.values().containsKey(OAuth2.Parameters.ERROR)
-                    ? requiredString(object, OAuth2.Parameters.ERROR)
-                    : requiredString(object, "message");
-            if (object.values().containsKey("message")) {
-                requiredString(object, "message");
-            }
+            values = callback(completion.callback());
         } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "VK token endpoint returned invalid error members");
+            return completed(rejected("VK authorization callback is invalid"));
         }
-        final Map<String, JsonValue> details = Map
-                .of(Builder.OAUTH_ERROR, new JsonValue.StringValue(error), "status", number(status));
-        return status >= Http.Status.INTERNAL_SERVER_ERROR || status == Http.Status.TOO_MANY_REQUESTS
-                ? failed(
-                        status == Http.Status.TOO_MANY_REQUESTS ? ErrorCode._429 : ErrorCode._502,
-                        "VK token endpoint failed the request",
-                        details)
-                : Outcome.rejected(
-                        new Outcome.Failure(ErrorCode._400, "VK token endpoint rejected the request",
-                                new JsonValue.ObjectValue(details)));
+        if (values.failed()) {
+            return completed(rejected("VK authorization endpoint rejected the request"));
+        }
+        if (completion.codeVerifier().isEmpty()) {
+            return completed(failed(ErrorCode._500, "VK callback lacks its mandatory PKCE verifier"));
+        }
+        final AuthorizationCodeGrant grant = new AuthorizationCodeGrant(values.code(), options.redirectUri(),
+                Optional.of(options.clientId()), Optional.of(completion.codeVerifier().getOrNull().value()));
+        final TokenRequest request = new TokenRequest(grant,
+                new JsonValue.ObjectValue(Map.of(
+                        OAuth2.Parameters.STATE,
+                        new JsonValue.StringValue(values.state()),
+                        "device_id",
+                        new JsonValue.StringValue(values.deviceId()))));
+        return token(request, timeout).thenCompose(outcome -> switch (outcome) {
+            case Outcome.Succeeded<TokenResponse> success -> profile(success.value(), timeout);
+            case Outcome.Rejected<TokenResponse> rejected -> completed(Outcome.rejected(rejected.failure()));
+            case Outcome.Failed<TokenResponse> failed -> completed(Outcome.failed(failed.failure()));
+            default -> throw new IllegalStateException("Unsupported Outcome implementation");
+        });
+    }
+
+    /**
+     * Verifies every member of one selected private VK document by semantic document kind.
+     *
+     * @param kind   selected private document kind
+     * @param object decoded VK object
+     * @return whether every decoded member is defined for the selected document
+     */
+    private static boolean members(final WireKind kind, final JsonValue.ObjectValue object) {
+        for (String name : object.values().keySet()) {
+            final boolean known = switch (kind) {
+                case TOKEN -> switch (name) {
+                    case OpenIdConnect.Parameters.ID_TOKEN, OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.REFRESH_TOKEN, OAuth2.Parameters.TOKEN_TYPE, OAuth2.Parameters.SCOPE, "user_id", OAuth2.Parameters.EXPIRES_IN -> true;
+                    default -> false;
+                };
+                case ERROR -> switch (name) {
+                    case OAuth2.Parameters.ERROR, "message" -> true;
+                    default -> false;
+                };
+                case PROFILE_ENVELOPE -> "user".equals(name);
+                case PROFILE -> switch (name) {
+                    case "user_id", "first_name", "last_name", "avatar", "email" -> true;
+                    default -> false;
+                };
+                case REVOCATION -> "response".equals(name);
+            };
+            if (!known) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Creates one implementation-neutral JSON integer.
+     *
+     * @param value integral value
+     * @return immutable JSON number
+     */
+    private static JsonValue.NumberValue number(final long value) {
+        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
+    }
+
+    /**
+     * Decodes one bounded duplicate-free VK JSON object while its response remains caller owned.
+     *
+     * @param response open VK HTTP response
+     * @return implementation-neutral JSON object
+     * @throws ValidateException if media type, JSON syntax, duplicate names, or root type is invalid
+     */
+    private JsonValue.ObjectValue object(final Response response) {
+        final MediaType media = response.body().media();
+        if (media == null || !MediaType.APPLICATION_JSON_TYPE.isCompatible(media)) {
+            throw new ValidateException("VK response must use application/json");
+        }
+        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("VK response root must be a JSON object");
+        }
+        return object;
+    }
+
+    /**
+     * Recognizes VK's historical string or numeric success marker one.
+     *
+     * @param value decoded response marker
+     * @return {@code true} only for string {@code "1"} or exact numeric {@code 1}
+     */
+    private static boolean one(final JsonValue value) {
+        return value instanceof JsonValue.StringValue text && Symbol.ONE.equals(text.value())
+                || value instanceof JsonValue.NumberValue number && BigDecimal.ONE.compareTo(number.value()) == 0;
+    }
+
+    /**
+     * Reads one optional non-negative exact integral lifetime.
+     *
+     * @param object decoded VK object
+     * @param name   exact member name
+     * @return lifetime or {@code null} when absent or JSON null
+     * @throws ValidateException if a present value is negative, fractional, or has another JSON type
+     */
+    private static Long optionalNonNegativeLong(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value == null || value instanceof JsonValue.NullValue) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.NumberValue number)) {
+            throw new ValidateException("VK expires_in must be a JSON number");
+        }
+        try {
+            final long result = number.value().longValueExact();
+            if (result < 0L) {
+                throw new ValidateException("VK expires_in must not be negative");
+            }
+            return result;
+        } catch (ArithmeticException cause) {
+            throw new ValidateException("VK expires_in must be an exact integer", cause);
+        }
+    }
+
+    /**
+     * Reads one optional nullable string member.
+     *
+     * @param object decoded VK object
+     * @param name   exact member name
+     * @return string value or {@code null} when absent or JSON null
+     * @throws ValidateException if a present non-null member has another JSON type
+     */
+    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value == null || value instanceof JsonValue.NullValue) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.StringValue text)) {
+            throw new ValidateException("VK optional response member must be a string or null");
+        }
+        return text.value().isBlank() ? null : text.value();
+    }
+
+    /**
+     * Builds the exact VK authorization redirect through the standard OAuth authorization operation.
+     *
+     * @param initiation generated state and mandatory S256 challenge
+     * @param context    immutable invocation context
+     * @param timeout    shared end-to-end timeout
+     * @return exact redirect correlated by state
+     */
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
+            final Context context,
+            final Timeout timeout) {
+        final var challenge = initiation.codeChallenge().getOrNull();
+        if (initiation.nonce().isPresent() || challenge == null || !PkceMethod.S256.equals(challenge.method())) {
+            return completed(failed(ErrorCode._500, "VK browser flow lacks mandatory S256 PKCE material"));
+        }
+        final AuthorizationRequest request = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
+                options.redirectUri(), Optional.of(new Scope(options.scopes())), Optional.of(initiation.state()),
+                Optional.of(challenge.value()), Optional.of(PkceMethod.S256.value()), empty());
+        return standardAdapter.invoke(OAuth2ClientScheme.AUTHORIZATION, request, context, timeout)
+                .thenApply(outcome -> switch (outcome) {
+                    case Outcome.Succeeded<Url> success -> Outcome
+                            .succeeded(new RedirectManager.Prepared(success.value().toString(), initiation.state()));
+                    case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
+                    case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                });
     }
 
     /**
@@ -706,48 +620,6 @@ public class VkSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Strictly decodes the VK current-user envelope and establishes subject binding.
-     *
-     * @param response open owned current-user response
-     * @param token    immediately preceding standard token response
-     * @param timeout  shared clock and timeout
-     * @return verified external identity or safely classified failure
-     */
-    private Outcome<Identity> decodeProfile(final Response response, final TokenResponse token, final Timeout timeout) {
-        final JsonValue.ObjectValue envelope;
-        try {
-            envelope = object(response);
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "VK current-user endpoint returned invalid JSON");
-        }
-        if (error(envelope)) {
-            return profileError(response.code(), envelope);
-        }
-        if (response.code() != Http.Status.OK || !members(WireKind.PROFILE_ENVELOPE, envelope)
-                || envelope.values().size() != 1
-                || !(envelope.values().get("user") instanceof JsonValue.ObjectValue user)
-                || !members(WireKind.PROFILE, user)) {
-            return status(response.code(), "VK current-user endpoint returned an invalid success envelope");
-        }
-        try {
-            final String subject = requiredString(user, "user_id");
-            final JsonValue tokenSubject = token.extensions().values().get("user_id");
-            if (tokenSubject instanceof JsonValue.StringValue text && !subject.equals(text.value())) {
-                return rejected("VK token and current-user identifiers do not match");
-            }
-            final Map<String, JsonValue> attributes = new LinkedHashMap<>();
-            ProfileWire.decode(user).copyAttributes(attributes);
-            final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
-                    new Evidence.Claim("vk_user_id", new JsonValue.StringValue(subject), AUTHORITY,
-                            timeout.clock().now()));
-            return Outcome.succeeded(
-                    new Identity(sourceId, subject, new JsonValue.ObjectValue(attributes), List.of(evidence)));
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "VK current-user endpoint returned invalid member values");
-        }
-    }
-
-    /**
      * Maps a private VK profile error envelope without copying its message into diagnostics.
      *
      * @param status exact HTTP status
@@ -772,6 +644,45 @@ public class VkSourceAdapter implements VendorAdapter {
                 || status == Http.Status.FORBIDDEN || status == Http.Status.OK
                         ? rejected("VK current-user endpoint rejected the access token")
                         : status(status, "VK current-user endpoint failed the request");
+    }
+
+    /**
+     * Creates one expected VK request or authorization rejection.
+     *
+     * @param description non-sensitive rejection description
+     * @param <T>         expected success type
+     * @return rejected outcome
+     */
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
+    }
+
+    /**
+     * Reads one required non-blank string extension.
+     *
+     * @param object token request extension object
+     * @param name   exact VK extension name
+     * @return non-blank extension value
+     * @throws ValidateException if the extension is missing, blank, or not a string
+     */
+    private static String requiredExtension(final JsonValue.ObjectValue object, final String name) {
+        return requiredString(object, name);
+    }
+
+    /**
+     * Reads one required non-blank JSON string member.
+     *
+     * @param object decoded VK object
+     * @param name   exact member name
+     * @return non-blank string value
+     * @throws ValidateException if the member is absent, blank, or has another JSON type
+     */
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.StringValue text) || text.value().isBlank()) {
+            throw new ValidateException("VK response requires a non-blank string member");
+        }
+        return text.value();
     }
 
     /**
@@ -846,6 +757,148 @@ public class VkSourceAdapter implements VendorAdapter {
     }
 
     /**
+     * Extracts the unique callback state after validating the complete VK callback branch.
+     *
+     * @param callback raw inbound callback
+     * @return unique non-blank state value
+     */
+    private String state(final Callback.Inbound callback) {
+        return callback(callback).state();
+    }
+
+    /**
+     * Classifies one VK HTTP status without copying remote response text.
+     *
+     * @param status      exact HTTP status
+     * @param description non-sensitive failure description
+     * @param <T>         expected success type
+     * @return rejected or failed outcome
+     */
+    private static <T> Outcome<T> status(final int status, final String description) {
+        final Map<String, JsonValue> details = Map.of("status", number(status));
+        if (status == Http.Status.BAD_REQUEST || status == Http.Status.UNAUTHORIZED
+                || status == Http.Status.FORBIDDEN) {
+            return Outcome
+                    .rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(details)));
+        }
+        if (status == Http.Status.TOO_MANY_REQUESTS) {
+            return failed(ErrorCode._429, description, details);
+        }
+        return failed(ErrorCode._502, description, details);
+    }
+
+    /**
+     * Executes one standard authorization-code or refresh-token grant using VK's registered form extensions.
+     *
+     * @param request standard OAuth token request
+     * @param timeout shared end-to-end timeout
+     * @return standard token response with VK user_id retained as an extension
+     */
+    private CompletionStage<Outcome<TokenResponse>> token(final TokenRequest request, final Timeout timeout) {
+        final List<NameValue> parameters;
+        try {
+            parameters = tokenParameters(request);
+        } catch (RuntimeException cause) {
+            return completed(rejected("VK token request does not satisfy the registered grant contract"));
+        }
+        return CompletableFuture.supplyAsync(() -> {
+            byte[] body = null;
+            try {
+                if (timeout.expired()) {
+                    return VkSourceAdapter
+                            .<TokenResponse>failed(ErrorCode._408, "VK token request has no remaining timeout");
+                }
+                body = formCodec.encode(parameters);
+                final var endpoint = variant.targets().resolve(options).token().getOrNull();
+                try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
+                        .url(endpoint.url().toString()).method(Http.Method.POST)
+                        .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
+                        .body(body, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute()) {
+                    return decodeToken(response);
+                }
+            } catch (RuntimeException cause) {
+                return VkSourceAdapter.<TokenResponse>failed(ErrorCode._502, "VK token request failed");
+            } finally {
+                clear(body);
+            }
+        }, services.executor());
+    }
+
+    /**
+     * Maps one VK token error envelope without exposing its remote message.
+     *
+     * @param status exact HTTP status
+     * @param object decoded VK error object
+     * @return expected rejection or upstream failure
+     */
+    private Outcome<TokenResponse> tokenError(final int status, final JsonValue.ObjectValue object) {
+        if (!members(WireKind.ERROR, object) || object.values().isEmpty()) {
+            return failed(ErrorCode._502, "VK token endpoint returned an invalid error envelope");
+        }
+        final String error;
+        try {
+            error = object.values().containsKey(OAuth2.Parameters.ERROR)
+                    ? requiredString(object, OAuth2.Parameters.ERROR)
+                    : requiredString(object, "message");
+            if (object.values().containsKey("message")) {
+                requiredString(object, "message");
+            }
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "VK token endpoint returned invalid error members");
+        }
+        final Map<String, JsonValue> details = Map
+                .of(Builder.OAUTH_ERROR, new JsonValue.StringValue(error), "status", number(status));
+        return status >= Http.Status.INTERNAL_SERVER_ERROR || status == Http.Status.TOO_MANY_REQUESTS
+                ? failed(
+                        status == Http.Status.TOO_MANY_REQUESTS ? ErrorCode._429 : ErrorCode._502,
+                        "VK token endpoint failed the request",
+                        details)
+                : Outcome.rejected(
+                        new Outcome.Failure(ErrorCode._400, "VK token endpoint rejected the request",
+                                new JsonValue.ObjectValue(details)));
+    }
+
+    /**
+     * Converts a supported standard grant into VK's exact form without manufacturing an IP address.
+     *
+     * @param request validated standard token request
+     * @return immutable ordered VK form parameters
+     * @throws ValidateException if grant type, registered values, or extension cardinality is invalid
+     */
+    private List<NameValue> tokenParameters(final TokenRequest request) {
+        Assert.notNull(request, "VK token request must not be null");
+        TokenBinding.decode(request.extensions());
+        if (request.grant() instanceof AuthorizationCodeGrant grant) {
+            if (!options.redirectUri().equals(grant.redirectUri())
+                    || !Optional.of(options.clientId()).equals(grant.clientId()) || grant.codeVerifier().isEmpty()) {
+                throw new ValidateException("VK authorization-code grant configuration values are invalid");
+            }
+            return tokenEncoder.encode(request);
+        }
+        if (request.grant() instanceof RefreshTokenGrant) {
+            final List<NameValue> result = new ArrayList<>(tokenEncoder.encode(request));
+            result.add(new NameValue(OAuth2.Parameters.CLIENT_ID, options.clientId()));
+            return List.copyOf(result);
+        }
+        throw new ValidateException("VK token endpoint supports authorization_code and refresh_token grants only");
+    }
+
+    /**
+     * Accepts one callback value only once.
+     *
+     * @param current  previously decoded value
+     * @param incoming newly decoded value
+     * @return incoming value when no value was previously decoded
+     * @throws ValidateException if the parameter occurred more than once
+     */
+    private static String unique(final String current, final String incoming) {
+        if (current != null) {
+            throw new ValidateException("VK callback parameter names must be unique");
+        }
+        return incoming;
+    }
+
+    /**
      * Validates one public standard VK authorization request against the compiled registration.
      *
      * @param request standard OAuth authorization request
@@ -859,91 +912,6 @@ public class VkSourceAdapter implements VendorAdapter {
                 && request.codeChallenge().isPresent()
                 && PkceMethod.S256.value().equals(request.codeChallengeMethod().getOrNull())
                 && request.extensions().values().isEmpty();
-    }
-
-    /**
-     * Validates and indexes one exact VK success or OAuth error callback branch.
-     *
-     * @param callback raw inbound callback
-     * @return immutable typed callback branch
-     * @throws ValidateException if transport, target, cardinality, branch, or value syntax is invalid
-     */
-    private CallbackWire callback(final Callback.Inbound callback) {
-        Assert.notNull(callback, "VK callback must not be null");
-        if (callback.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(callback.requestUri())) {
-            throw new ValidateException("VK callback transport or target is invalid");
-        }
-        String code = null;
-        String state = null;
-        String deviceId = null;
-        String error = null;
-        String errorDescription = null;
-        for (Callback.Parameter parameter : callback.parameters()) {
-            final String value = parameter.value();
-            if (value.isBlank()) {
-                throw new ValidateException("VK callback parameter values must not be blank");
-            }
-            switch (parameter.name()) {
-                case OAuth2.Parameters.CODE -> code = unique(code, value);
-                case OAuth2.Parameters.STATE -> state = unique(state, value);
-                case "device_id" -> deviceId = unique(deviceId, value);
-                case OAuth2.Parameters.ERROR -> error = unique(error, value);
-                case OAuth2.Parameters.ERROR_DESCRIPTION -> errorDescription = unique(errorDescription, value);
-                default -> throw new ValidateException("VK callback contains an unsupported parameter");
-            }
-        }
-        return new CallbackWire(code, state, deviceId, error, errorDescription);
-    }
-
-    /**
-     * Decodes one bounded duplicate-free VK JSON object while its response remains caller owned.
-     *
-     * @param response open VK HTTP response
-     * @return implementation-neutral JSON object
-     * @throws ValidateException if media type, JSON syntax, duplicate names, or root type is invalid
-     */
-    private JsonValue.ObjectValue object(final Response response) {
-        final MediaType media = response.body().media();
-        if (media == null || !MediaType.APPLICATION_JSON_TYPE.isCompatible(media)) {
-            throw new ValidateException("VK response must use application/json");
-        }
-        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("VK response root must be a JSON object");
-        }
-        return object;
-    }
-
-    /**
-     * Identifies each private VK JSON document whose members have distinct semantics.
-     */
-    private enum WireKind {
-
-        /**
-         * Token success document.
-         */
-        TOKEN,
-
-        /**
-         * Shared private error document.
-         */
-        ERROR,
-
-        /**
-         * Current-user outer document.
-         */
-        PROFILE_ENVELOPE,
-
-        /**
-         * Current-user object.
-         */
-        PROFILE,
-
-        /**
-         * Revocation success document.
-         */
-        REVOCATION
-
     }
 
     /**
@@ -1030,6 +998,18 @@ public class VkSourceAdapter implements VendorAdapter {
     private record ProfileWire(String firstName, String lastName, String avatar, String email) {
 
         /**
+         * Copies present profile attributes using their exact VK wire names.
+         *
+         * @param attributes mutable destination owned by the identity mapper
+         */
+        private void copyAttributes(final Map<String, JsonValue> attributes) {
+            put(attributes, "first_name", firstName);
+            put(attributes, "last_name", lastName);
+            put(attributes, "avatar", avatar);
+            put(attributes, "email", email);
+        }
+
+        /**
          * Decodes one member-validated VK current-user object.
          *
          * @param object private current-user object
@@ -1053,17 +1033,37 @@ public class VkSourceAdapter implements VendorAdapter {
             }
         }
 
+    }
+
+    /**
+     * Identifies each private VK JSON document whose members have distinct semantics.
+     */
+    private enum WireKind {
+
         /**
-         * Copies present profile attributes using their exact VK wire names.
-         *
-         * @param attributes mutable destination owned by the identity mapper
+         * Token success document.
          */
-        private void copyAttributes(final Map<String, JsonValue> attributes) {
-            put(attributes, "first_name", firstName);
-            put(attributes, "last_name", lastName);
-            put(attributes, "avatar", avatar);
-            put(attributes, "email", email);
-        }
+        TOKEN,
+
+        /**
+         * Shared private error document.
+         */
+        ERROR,
+
+        /**
+         * Current-user outer document.
+         */
+        PROFILE_ENVELOPE,
+
+        /**
+         * Current-user object.
+         */
+        PROFILE,
+
+        /**
+         * Revocation success document.
+         */
+        REVOCATION
 
     }
 

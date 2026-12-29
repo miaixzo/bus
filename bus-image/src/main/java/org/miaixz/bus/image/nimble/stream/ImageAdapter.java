@@ -71,122 +71,6 @@ public class ImageAdapter {
     }
 
     /**
-     * Writes the dicom file.
-     *
-     * @param data     the data.
-     * @param syntax   the syntax.
-     * @param editable the editable.
-     * @param desc     the desc.
-     * @param file     the file.
-     * @return true if the condition is met; otherwise false.
-     */
-    public static boolean writeDicomFile(
-            Attributes data,
-            AdaptTransferSyntax syntax,
-            Editable<PlanarImage> editable,
-            BytesWithImageDescriptor desc,
-            File file) {
-        if (desc == null) {
-            if (UID.ImplicitVRLittleEndian.uid.equals(syntax.suitable)
-                    || UID.ExplicitVRBigEndian.uid.equals(syntax.suitable)) {
-                syntax.suitable = UID.ImplicitVRLittleEndian.uid;
-            }
-            try (ImageOutputStream writer = new ImageOutputStream(file)) {
-                writer.writeDataset(data.createFileMetaInformation(syntax.suitable), data);
-                writer.finish();
-                return true;
-            } catch (Exception e) {
-                Logger.error(false, "Image", "Writing DICOM file", e);
-                FileKit.remove(file);
-                return false;
-            }
-        }
-
-        ImageReader reader = new ImageReader(Transcoder.IMAGE_READER_SPI);
-        ImageOutputData imgData;
-        try {
-            imgData = geDicomOutputData(reader, syntax.requested, desc, editable);
-        } catch (IOException e) {
-            Logger.error(false, "Image", "Get DicomOutputData", e);
-            return false;
-        }
-        checkSyntax(syntax, imgData);
-
-        Attributes dataSet = new Attributes(data);
-        dataSet.remove(Tag.PixelData);
-        String dstTsuid = syntax.suitable;
-        try (ImageOutputStream dos = new ImageOutputStream(
-                new BufferedOutputStream(new FileOutputStream(file), Builder.FILE_BUFFER_SIZE), dstTsuid)) {
-            dos.writeFileMetaInformation(dataSet.createFileMetaInformation(dstTsuid));
-            writeImage(syntax, desc, imgData, dataSet, dstTsuid, dos);
-        } catch (Exception e) {
-            Logger.error(false, "Image", "Transcoding image data", e);
-            FileKit.remove(file);
-            return false;
-        } finally {
-            reader.dispose();
-        }
-
-        return true;
-    }
-
-    /**
-     * Writes the image.
-     *
-     * @param syntax   the syntax.
-     * @param desc     the desc.
-     * @param imgData  the img data.
-     * @param dataSet  the data set.
-     * @param dstTsuid the dst tsuid.
-     * @param dos      the dos.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private static void writeImage(
-            AdaptTransferSyntax syntax,
-            BytesWithImageDescriptor desc,
-            ImageOutputData imgData,
-            Attributes dataSet,
-            String dstTsuid,
-            ImageOutputStream dos) throws IOException {
-        if (ImageOutputData.isNativeSyntax(dstTsuid)) {
-            imgData.writRawImageData(dos, dataSet);
-        } else {
-            JpegWriteParam jpegWriteParam = JpegWriteParam.buildDicomImageWriteParam(dstTsuid);
-            if (jpegWriteParam.getCompressionQuality() > 0) {
-                int quality = syntax.getJpegQuality() <= 0 ? 85 : syntax.getJpegQuality();
-                jpegWriteParam.setCompressionQuality(quality);
-            }
-            if (jpegWriteParam.getCompressionRatioFactor() > 0 && syntax.getCompressionRatioFactor() > 0) {
-                jpegWriteParam.setCompressionRatioFactor(syntax.getCompressionRatioFactor());
-            }
-            int[] jpegWriteParams = imgData.adaptTagsToCompressedImage(
-                    dataSet,
-                    imgData.getFirstImage().get(),
-                    desc.getImageDescriptor(),
-                    jpegWriteParam);
-            imgData.writeCompressedImageData(dos, dataSet, jpegWriteParams);
-        }
-    }
-
-    /**
-     * Executes the check syntax operation.
-     *
-     * @param syntax  the syntax.
-     * @param imgData the img data.
-     */
-    public static void checkSyntax(AdaptTransferSyntax syntax, ImageOutputData imgData) {
-        if (!syntax.requested.equals(imgData.getTsuid())) {
-            syntax.suitable = imgData.getTsuid();
-            Logger.warn(
-                    false,
-                    "Image",
-                    "Transcoding into {} is not possible, used instead {}",
-                    syntax.requested,
-                    syntax.suitable);
-        }
-    }
-
-    /**
      * Builds the data writer.
      *
      * @param data     the data.
@@ -229,17 +113,21 @@ public class ImageAdapter {
     }
 
     /**
-     * Determines whether transcodable.
+     * Executes the check syntax operation.
      *
-     * @param origUid the orig uid.
-     * @param desUid  the des uid.
-     * @return true if the condition is met; otherwise false.
+     * @param syntax  the syntax.
+     * @param imgData the img data.
      */
-    private static boolean isTranscodable(String origUid, String desUid) {
-        if (!desUid.equals(origUid)) {
-            return !(Builder.isNative(origUid) && Builder.isNative(desUid));
+    public static void checkSyntax(AdaptTransferSyntax syntax, ImageOutputData imgData) {
+        if (!syntax.requested.equals(imgData.getTsuid())) {
+            syntax.suitable = imgData.getTsuid();
+            Logger.warn(
+                    false,
+                    "Image",
+                    "Transcoding into {} is not possible, used instead {}",
+                    syntax.requested,
+                    syntax.suitable);
         }
-        return false;
     }
 
     /**
@@ -265,42 +153,6 @@ public class ImageAdapter {
             ByteBuffer[] mfByteBuffer = new ByteBuffer[1];
             ArrayList<Integer> fragmentsPositions = new ArrayList<>();
             return new BytesWithImageDescriptor() {
-
-                /**
-                 * Returns the descriptor associated with the in-memory frame source.
-                 *
-                 * @return the image descriptor for these encoded frames
-                 */
-                @Override
-                public ImageDescriptor getImageDescriptor() {
-                    return imdDesc;
-                }
-
-                /**
-                 * Reads byte order from bulk data or encapsulated fragments, defaulting to little endian for inline
-                 * values.
-                 *
-                 * @return whether the backing pixel data uses big-endian byte order
-                 */
-                @Override
-                public boolean isBigEndian() {
-                    if (pixdata instanceof BulkData bulkData) {
-                        return bulkData.bigEndian();
-                    } else if (pixdata instanceof Fragments fragments) {
-                        return fragments.bigEndian();
-                    }
-                    return false;
-                }
-
-                /**
-                 * Returns the value representation of the source pixel-data attribute.
-                 *
-                 * @return the pixel-data VR
-                 */
-                @Override
-                public VR getPixelDataVR() {
-                    return pixeldataVR.vr;
-                }
 
                 /**
                  * Reads the selected native frame or encoded fragments, decoding RLE frames when required.
@@ -412,13 +264,13 @@ public class ImageAdapter {
                 }
 
                 /**
-                 * Returns the transfer syntax of the original encoded instance.
+                 * Returns the descriptor associated with the in-memory frame source.
                  *
-                 * @return the original transfer syntax UID string
+                 * @return the image descriptor for these encoded frames
                  */
                 @Override
-                public String getTransferSyntax() {
-                    return syntax.original;
+                public ImageDescriptor getImageDescriptor() {
+                    return imdDesc;
                 }
 
                 /**
@@ -441,9 +293,105 @@ public class ImageAdapter {
                     return dcm;
                 }
 
+                /**
+                 * Returns the value representation of the source pixel-data attribute.
+                 *
+                 * @return the pixel-data VR
+                 */
+                @Override
+                public VR getPixelDataVR() {
+                    return pixeldataVR.vr;
+                }
+
+                /**
+                 * Returns the transfer syntax of the original encoded instance.
+                 *
+                 * @return the original transfer syntax UID string
+                 */
+                @Override
+                public String getTransferSyntax() {
+                    return syntax.original;
+                }
+
+                /**
+                 * Reads byte order from bulk data or encapsulated fragments, defaulting to little endian for inline
+                 * values.
+                 *
+                 * @return whether the backing pixel data uses big-endian byte order
+                 */
+                @Override
+                public boolean isBigEndian() {
+                    if (pixdata instanceof BulkData bulkData) {
+                        return bulkData.bigEndian();
+                    } else if (pixdata instanceof Fragments fragments) {
+                        return fragments.bigEndian();
+                    }
+                    return false;
+                }
+
             };
         }
         return null;
+    }
+
+    /**
+     * Writes the dicom file.
+     *
+     * @param data     the data.
+     * @param syntax   the syntax.
+     * @param editable the editable.
+     * @param desc     the desc.
+     * @param file     the file.
+     * @return true if the condition is met; otherwise false.
+     */
+    public static boolean writeDicomFile(
+            Attributes data,
+            AdaptTransferSyntax syntax,
+            Editable<PlanarImage> editable,
+            BytesWithImageDescriptor desc,
+            File file) {
+        if (desc == null) {
+            if (UID.ImplicitVRLittleEndian.uid.equals(syntax.suitable)
+                    || UID.ExplicitVRBigEndian.uid.equals(syntax.suitable)) {
+                syntax.suitable = UID.ImplicitVRLittleEndian.uid;
+            }
+            try (ImageOutputStream writer = new ImageOutputStream(file)) {
+                writer.writeDataset(data.createFileMetaInformation(syntax.suitable), data);
+                writer.finish();
+                return true;
+            } catch (Exception e) {
+                Logger.error(false, "Image", "Writing DICOM file", e);
+                FileKit.remove(file);
+                return false;
+            }
+        }
+
+        ImageReader reader = new ImageReader(Transcoder.IMAGE_READER_SPI);
+        ImageOutputData imgData;
+        try {
+            imgData = geDicomOutputData(reader, syntax.requested, desc, editable);
+        } catch (IOException e) {
+            Logger.error(false, "Image", "Get DicomOutputData", e);
+            return false;
+        }
+        checkSyntax(syntax, imgData);
+
+        Attributes dataSet = new Attributes(data);
+        dataSet.remove(Tag.PixelData);
+        String dstTsuid = syntax.suitable;
+        try (ImageOutputStream dos = new ImageOutputStream(
+                new BufferedOutputStream(new FileOutputStream(file), Builder.FILE_BUFFER_SIZE), dstTsuid)) {
+            dos.writeFileMetaInformation(dataSet.createFileMetaInformation(dstTsuid));
+            writeImage(syntax, desc, imgData, dataSet, dstTsuid, dos);
+        } catch (Exception e) {
+            Logger.error(false, "Image", "Transcoding image data", e);
+            FileKit.remove(file);
+            return false;
+        } finally {
+            reader.dispose();
+        }
+
+        return true;
     }
 
     /**
@@ -477,6 +425,58 @@ public class ImageAdapter {
         reader.setInput(desc);
         var images = reader.getLazyPlanarImages(IMAGE_READ_PARAM, editable);
         return new ImageOutputData(images, desc.getImageDescriptor(), outputTsuid);
+    }
+
+    /**
+     * Determines whether transcodable.
+     *
+     * @param origUid the orig uid.
+     * @param desUid  the des uid.
+     * @return true if the condition is met; otherwise false.
+     */
+    private static boolean isTranscodable(String origUid, String desUid) {
+        if (!desUid.equals(origUid)) {
+            return !(Builder.isNative(origUid) && Builder.isNative(desUid));
+        }
+        return false;
+    }
+
+    /**
+     * Writes the image.
+     *
+     * @param syntax   the syntax.
+     * @param desc     the desc.
+     * @param imgData  the img data.
+     * @param dataSet  the data set.
+     * @param dstTsuid the dst tsuid.
+     * @param dos      the dos.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private static void writeImage(
+            AdaptTransferSyntax syntax,
+            BytesWithImageDescriptor desc,
+            ImageOutputData imgData,
+            Attributes dataSet,
+            String dstTsuid,
+            ImageOutputStream dos) throws IOException {
+        if (ImageOutputData.isNativeSyntax(dstTsuid)) {
+            imgData.writRawImageData(dos, dataSet);
+        } else {
+            JpegWriteParam jpegWriteParam = JpegWriteParam.buildDicomImageWriteParam(dstTsuid);
+            if (jpegWriteParam.getCompressionQuality() > 0) {
+                int quality = syntax.getJpegQuality() <= 0 ? 85 : syntax.getJpegQuality();
+                jpegWriteParam.setCompressionQuality(quality);
+            }
+            if (jpegWriteParam.getCompressionRatioFactor() > 0 && syntax.getCompressionRatioFactor() > 0) {
+                jpegWriteParam.setCompressionRatioFactor(syntax.getCompressionRatioFactor());
+            }
+            int[] jpegWriteParams = imgData.adaptTagsToCompressedImage(
+                    dataSet,
+                    imgData.getFirstImage().get(),
+                    desc.getImageDescriptor(),
+                    jpegWriteParam);
+            imgData.writeCompressedImageData(dos, dataSet, jpegWriteParams);
+        }
     }
 
     /**
@@ -526,6 +526,24 @@ public class ImageAdapter {
         }
 
         /**
+         * Gets the compression ratio factor.
+         *
+         * @return the compression ratio factor.
+         */
+        public int getCompressionRatioFactor() {
+            return compressionRatioFactor;
+        }
+
+        /**
+         * Gets the jpeg quality.
+         *
+         * @return the jpeg quality.
+         */
+        public int getJpegQuality() {
+            return jpegQuality;
+        }
+
+        /**
          * Gets the original.
          *
          * @return the original.
@@ -553,23 +571,12 @@ public class ImageAdapter {
         }
 
         /**
-         * Sets the suitable.
+         * Sets the compression ratio factor.
          *
-         * @param suitable the suitable.
+         * @param compressionRatioFactor the compression ratio factor.
          */
-        public void setSuitable(String suitable) {
-            if (TransferSyntaxType.forUID(suitable) != TransferSyntaxType.UNKNOWN) {
-                this.suitable = suitable;
-            }
-        }
-
-        /**
-         * Gets the jpeg quality.
-         *
-         * @return the jpeg quality.
-         */
-        public int getJpegQuality() {
-            return jpegQuality;
+        public void setCompressionRatioFactor(int compressionRatioFactor) {
+            this.compressionRatioFactor = compressionRatioFactor;
         }
 
         /**
@@ -582,21 +589,14 @@ public class ImageAdapter {
         }
 
         /**
-         * Gets the compression ratio factor.
+         * Sets the suitable.
          *
-         * @return the compression ratio factor.
+         * @param suitable the suitable.
          */
-        public int getCompressionRatioFactor() {
-            return compressionRatioFactor;
-        }
-
-        /**
-         * Sets the compression ratio factor.
-         *
-         * @param compressionRatioFactor the compression ratio factor.
-         */
-        public void setCompressionRatioFactor(int compressionRatioFactor) {
-            this.compressionRatioFactor = compressionRatioFactor;
+        public void setSuitable(String suitable) {
+            if (TransferSyntaxType.forUID(suitable) != TransferSyntaxType.UNKNOWN) {
+                this.suitable = suitable;
+            }
         }
 
     }

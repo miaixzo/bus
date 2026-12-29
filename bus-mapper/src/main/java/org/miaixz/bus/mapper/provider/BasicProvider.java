@@ -133,183 +133,6 @@ public abstract class BasicProvider {
     }
 
     /**
-     * Template method for caching SQL scripts.
-     *
-     * <p>
-     * This method encapsulates the common logic for SQL caching; subclasses only need to provide the SQL building
-     * function.
-     * </p>
-     *
-     * @param context    Provider context
-     * @param sqlBuilder SQL building function
-     * @return Cache key
-     */
-    protected static String cacheSql(ProviderContext context, FunctionX<TableMeta, String> sqlBuilder) {
-        return SqlScript.caching(context, entity -> sqlBuilder.apply(entity));
-    }
-
-    /**
-     * Template method for caching dynamic SQL scripts (that depend on database dialect).
-     *
-     * <p>
-     * This method is used for SQL that needs to be generated dynamically based on the current datasource's dialect. The
-     * SQL is not generated at cache time, but rather at execution time when the dialect is known.
-     * </p>
-     *
-     * @param context    Provider context
-     * @param sqlBuilder SQL building function that accepts Dialect parameter
-     * @return Cache key
-     */
-    protected static String cacheSqlDynamic(
-            ProviderContext context,
-            FunctionX<TableMeta, FunctionX<Dialect, String>> sqlBuilder) {
-        return SqlScript.cachingDynamic(context, (entity, dialect) -> sqlBuilder.apply(entity).apply(dialect));
-    }
-
-    /**
-     * Build INSERT statement (insert all fields).
-     *
-     * @param entity Table metadata
-     * @return INSERT SQL
-     */
-    protected static String buildInsertAll(TableMeta entity) {
-        return "INSERT INTO " + entity.tableName() + " (" + entity.insertColumnList() + Symbol.PARENTHESE_RIGHT
-                + " VALUES ("
-                + entity.insertColumns().stream().map(ColumnMeta::variables).collect(Collectors.joining(Symbol.COMMA))
-                + Symbol.PARENTHESE_RIGHT;
-    }
-
-    /**
-     * Build INSERT statement (insert only non-null fields).
-     *
-     * @param entity Table metadata
-     * @return INSERT SQL (dynamic SQL)
-     */
-    protected static String buildInsertSelective(TableMeta entity) {
-        return "INSERT INTO " + entity.tableName() + "<trim prefix='(' suffix=')' suffixOverrides=','>"
-                + entity.insertColumns().stream()
-                        .map(col -> "<if test='" + col.notNullTest() + "'>" + col.column() + Symbol.COMMA + "</if>")
-                        .collect(Collectors.joining(Symbol.LF))
-                + "</trim>" + "<trim prefix='VALUES (' suffix=')' suffixOverrides=','>"
-                + entity.insertColumns().stream()
-                        .map(col -> "<if test='" + col.notNullTest() + "'>" + col.variables() + Symbol.COMMA + "</if>")
-                        .collect(Collectors.joining(Symbol.LF))
-                + "</trim>";
-    }
-
-    /**
-     * Build UPDATE statement (update all fields).
-     *
-     * @param entity Table metadata
-     * @return UPDATE SQL
-     */
-    protected static String buildUpdateAll(TableMeta entity) {
-        return "UPDATE " + entity.tableName() + " SET "
-                + entity.updateColumns().stream().map(col -> col.column() + " = " + col.variables())
-                        .collect(Collectors.joining(Symbol.COMMA + Symbol.SPACE))
-                + buildWherePrimaryKey(entity, null);
-    }
-
-    /**
-     * Build UPDATE statement (update only non-null fields).
-     *
-     * @param entity Table metadata
-     * @return UPDATE SQL (dynamic SQL)
-     */
-    protected static String buildUpdateSelective(TableMeta entity) {
-        return "UPDATE " + entity.tableName() + "<set>"
-                + entity.updateColumns().stream()
-                        .map(
-                                col -> "<if test='" + col.notNullTest() + "'>" + col.column() + " = " + col.variables()
-                                        + Symbol.COMMA + "</if>")
-                        .collect(Collectors.joining(Symbol.LF))
-                + "</set>" + buildWherePrimaryKey(entity, null);
-    }
-
-    /**
-     * Build SELECT statement (query by primary key).
-     *
-     * @param entity Table metadata
-     * @return SELECT SQL
-     */
-    protected static String buildSelectByPrimaryKey(TableMeta entity) {
-        return "SELECT " + entity.baseColumnAsPropertyList() + " FROM " + entity.tableName()
-                + buildWherePrimaryKey(entity, null);
-    }
-
-    /**
-     * Build SELECT statement (query all).
-     *
-     * @param entity Table metadata
-     * @return SELECT SQL
-     */
-    protected static String buildSelectAll(TableMeta entity) {
-        return "SELECT " + entity.baseColumnAsPropertyList() + " FROM " + entity.tableName();
-    }
-
-    /**
-     * Build DELETE statement (delete by primary key).
-     *
-     * @param entity Table metadata
-     * @return DELETE SQL
-     */
-    protected static String buildDeleteByPrimaryKey(TableMeta entity) {
-        return "DELETE FROM " + entity.tableName() + buildWherePrimaryKey(entity, null);
-    }
-
-    /**
-     * Build WHERE clause (primary key condition).
-     *
-     * @param entity      Table metadata
-     * @param paramPrefix Parameter prefix (optional)
-     * @return WHERE clause
-     */
-    protected static String buildWherePrimaryKey(TableMeta entity, String paramPrefix) {
-        StringBuilder sql = new StringBuilder();
-        sql.append(Symbol.LF).append("<where>");
-
-        entity.idColumns().forEach(pk -> {
-            sql.append(Symbol.LF).append("  AND ").append(pk.column()).append(Symbol.SPACE).append(Symbol.EQUAL)
-                    .append(Symbol.SPACE);
-            if (paramPrefix != null) {
-                sql.append(pk.variables(paramPrefix));
-            } else {
-                sql.append(pk.variables());
-            }
-        });
-
-        sql.append(Symbol.LF).append("</where>");
-        return sql.toString();
-    }
-
-    /**
-     * Build WHERE clause (entity object condition, only non-null fields).
-     *
-     * @param entity    Table metadata
-     * @param paramName Parameter name
-     * @return WHERE clause (dynamic SQL)
-     */
-    protected static String buildWhereSelective(TableMeta entity, String paramName) {
-        StringBuilder sql = new StringBuilder();
-        sql.append(Symbol.LF).append("<where>");
-
-        entity.columns().forEach(col -> {
-            String test = paramName != null
-                    ? paramName + Symbol.DOT + col.property() + Symbol.SPACE + Symbol.NE + Symbol.SPACE + Normal.NULL
-                    : col.property() + Symbol.SPACE + Symbol.NE + Symbol.SPACE + Normal.NULL;
-            String variable = paramName != null ? col.variables(paramName) : col.variables();
-
-            sql.append(Symbol.LF).append("  <if test='").append(test).append("'>");
-            sql.append("AND ").append(col.column()).append(Symbol.SPACE).append(Symbol.EQUAL).append(Symbol.SPACE)
-                    .append(variable);
-            sql.append("</if>");
-        });
-
-        sql.append(Symbol.LF).append("</where>");
-        return sql.toString();
-    }
-
-    /**
      * Build COUNT statement.
      *
      * @param entity Table metadata
@@ -331,54 +154,13 @@ public abstract class BasicProvider {
     }
 
     /**
-     * Build EXISTS statement (check if primary key exists).
+     * Build DELETE statement (delete by primary key).
      *
      * @param entity Table metadata
-     * @return EXISTS SQL
+     * @return DELETE SQL
      */
-    protected static String buildExistsByPrimaryKey(TableMeta entity) {
-        return "SELECT CASE WHEN COUNT(*) > 0 THEN 1 ELSE 0 END FROM " + entity.tableName()
-                + buildWherePrimaryKey(entity, null);
-    }
-
-    /**
-     * Builds a dialect-aware single-row UPSERT SQL function for non-selective inserts.
-     *
-     * @param entity the table metadata
-     * @return a function that renders SQL for the active dialect
-     */
-    protected static FunctionX<Dialect, String> buildInsertUp(TableMeta entity) {
-        return dialect -> switch (dialect.getUpsertType()) {
-            case INSERT_ON_DUPLICATE -> buildInsertOnDuplicate(entity, false);
-            case INSERT_ON_CONFLICT -> buildInsertOnConflict(entity, false);
-            case INSERT_OR_REPLACE -> buildInsertOrReplace(entity, false);
-            case UPDATE_OR_INSERT -> buildUpdateOrInsert(entity, false);
-            case MERGE_INTO_KEY -> buildMergeIntoKey(entity, false);
-            case MERGE_USING_VALUES -> buildMergeUsingValues(entity, false);
-            case MERGE_USING_DUAL -> buildMergeUsingDual(entity, false);
-            case NONE -> throw unsupportedUpsert(dialect);
-            default -> throw unsupportedUpsert(dialect);
-        };
-    }
-
-    /**
-     * Builds a dialect-aware single-row UPSERT SQL function.
-     *
-     * @param entity the table metadata
-     * @return a function that renders SQL for the active dialect
-     */
-    protected static FunctionX<Dialect, String> buildInsertUpSelective(TableMeta entity) {
-        return dialect -> switch (dialect.getUpsertType()) {
-            case INSERT_ON_DUPLICATE -> buildInsertOnDuplicate(entity, true);
-            case INSERT_ON_CONFLICT -> buildInsertOnConflict(entity, true);
-            case INSERT_OR_REPLACE -> buildInsertOrReplace(entity, true);
-            case UPDATE_OR_INSERT -> buildUpdateOrInsert(entity, true);
-            case MERGE_INTO_KEY -> buildMergeIntoKey(entity, true);
-            case MERGE_USING_VALUES -> buildMergeUsingValues(entity, true);
-            case MERGE_USING_DUAL -> buildMergeUsingDual(entity, true);
-            case NONE -> throw unsupportedUpsert(dialect);
-            default -> throw unsupportedUpsert(dialect);
-        };
+    protected static String buildDeleteByPrimaryKey(TableMeta entity) {
+        return "DELETE FROM " + entity.tableName() + buildWherePrimaryKey(entity, null);
     }
 
     /**
@@ -454,80 +236,27 @@ public abstract class BasicProvider {
     }
 
     /**
-     * Determines whether the specified UPSERT type supports a single native batch statement.
+     * Build EXISTS statement (check if primary key exists).
      *
-     * @param upsertType the UPSERT type
-     * @return {@code true} when the dialect supports native batch UPSERT SQL
+     * @param entity Table metadata
+     * @return EXISTS SQL
      */
-    protected static boolean supportsNativeBatchUpsert(Behavior upsertType) {
-        return upsertType == Behavior.INSERT_ON_DUPLICATE || upsertType == Behavior.INSERT_ON_CONFLICT
-                || upsertType == Behavior.INSERT_OR_REPLACE || upsertType == Behavior.MERGE_INTO_KEY;
+    protected static String buildExistsByPrimaryKey(TableMeta entity) {
+        return "SELECT CASE WHEN COUNT(*) > 0 THEN 1 ELSE 0 END FROM " + entity.tableName()
+                + buildWherePrimaryKey(entity, null);
     }
 
     /**
-     * Detects non-key insert-only columns that replacement-style UPSERT must preserve on conflicts.
+     * Build INSERT statement (insert all fields).
      *
-     * @param entity table metadata
-     * @return whether an inserted non-key column is not updatable
+     * @param entity Table metadata
+     * @return INSERT SQL
      */
-    protected static boolean hasInsertOnlyColumns(TableMeta entity) {
-        return entity.insertColumns().stream().anyMatch(column -> !column.id() && !column.updatable());
-    }
-
-    /**
-     * Creates a consistent exception for unsupported UPSERT operations.
-     *
-     * @param dialect the current dialect
-     * @return the exception to throw
-     */
-    protected static RuntimeException unsupportedUpsert(Dialect dialect) {
-        return new UnsupportedOperationException(dialect.getDatabase() + " does not support UPSERT operations");
-    }
-
-    /**
-     * Returns the comma-separated list of key columns used for conflict detection.
-     *
-     * @param entity the table metadata
-     * @return the key column list
-     */
-    protected static String keyColumnList(TableMeta entity) {
-        return entity.idColumns().stream().map(ColumnMeta::column)
-                .collect(Collectors.joining(Symbol.COMMA + Symbol.SPACE));
-    }
-
-    /**
-     * Returns the comma-separated list of insertable columns.
-     *
-     * @param entity the table metadata
-     * @return the insert column list
-     */
-    protected static String insertColumnList(TableMeta entity) {
-        return entity.insertColumns().stream().map(ColumnMeta::column)
-                .collect(Collectors.joining(Symbol.COMMA + Symbol.SPACE));
-    }
-
-    /**
-     * Builds a MySQL-style UPSERT statement.
-     *
-     * @param entity    the table metadata
-     * @param selective whether to include only non-null fields
-     * @return the generated SQL
-     */
-    protected static String buildInsertOnDuplicate(TableMeta entity, boolean selective) {
-        StringBuilder sql = new StringBuilder();
-        if (!selective) {
-            sql.append("INSERT INTO ").append(entity.tableName()).append(" (").append(insertColumnList(entity))
-                    .append(") VALUES (").append(insertValues(entity, null)).append(Symbol.PARENTHESE_RIGHT)
-                    .append(Symbol.LF);
-            sql.append("ON DUPLICATE KEY UPDATE ").append(buildUpdateAssignments(entity, "VALUES", null, false));
-            return sql.toString();
-        }
-        sql.append("INSERT INTO ").append(entity.tableName()).append(Symbol.LF)
-                .append(buildDynamicColumnListSingle(entity)).append(Symbol.LF).append("VALUES").append(Symbol.LF)
-                .append(buildDynamicValuesListSingle(entity)).append(Symbol.LF);
-        sql.append("ON DUPLICATE KEY UPDATE").append(Symbol.LF)
-                .append(buildUpdateAssignments(entity, "VALUES", Normal.EMPTY, true));
-        return sql.toString();
+    protected static String buildInsertAll(TableMeta entity) {
+        return "INSERT INTO " + entity.tableName() + " (" + entity.insertColumnList() + Symbol.PARENTHESE_RIGHT
+                + " VALUES ("
+                + entity.insertColumns().stream().map(ColumnMeta::variables).collect(Collectors.joining(Symbol.COMMA))
+                + Symbol.PARENTHESE_RIGHT;
     }
 
     /**
@@ -552,6 +281,30 @@ public abstract class BasicProvider {
                 .append(buildDynamicValuesListSingle(entity)).append(Symbol.LF);
         sql.append("ON CONFLICT (").append(keyColumnList(entity)).append(") DO UPDATE SET").append(Symbol.LF)
                 .append(buildUpdateAssignments(entity, "EXCLUDED", Normal.EMPTY, true));
+        return sql.toString();
+    }
+
+    /**
+     * Builds a MySQL-style UPSERT statement.
+     *
+     * @param entity    the table metadata
+     * @param selective whether to include only non-null fields
+     * @return the generated SQL
+     */
+    protected static String buildInsertOnDuplicate(TableMeta entity, boolean selective) {
+        StringBuilder sql = new StringBuilder();
+        if (!selective) {
+            sql.append("INSERT INTO ").append(entity.tableName()).append(" (").append(insertColumnList(entity))
+                    .append(") VALUES (").append(insertValues(entity, null)).append(Symbol.PARENTHESE_RIGHT)
+                    .append(Symbol.LF);
+            sql.append("ON DUPLICATE KEY UPDATE ").append(buildUpdateAssignments(entity, "VALUES", null, false));
+            return sql.toString();
+        }
+        sql.append("INSERT INTO ").append(entity.tableName()).append(Symbol.LF)
+                .append(buildDynamicColumnListSingle(entity)).append(Symbol.LF).append("VALUES").append(Symbol.LF)
+                .append(buildDynamicValuesListSingle(entity)).append(Symbol.LF);
+        sql.append("ON DUPLICATE KEY UPDATE").append(Symbol.LF)
+                .append(buildUpdateAssignments(entity, "VALUES", Normal.EMPTY, true));
         return sql.toString();
     }
 
@@ -581,39 +334,61 @@ public abstract class BasicProvider {
     }
 
     /**
-     * Builds a Firebird UPSERT, using MERGE when insert-only columns must be preserved.
+     * Build INSERT statement (insert only non-null fields).
      *
-     * @param entity    the table metadata
-     * @param selective whether to include only non-null fields
-     * @return the generated SQL
+     * @param entity Table metadata
+     * @return INSERT SQL (dynamic SQL)
      */
-    protected static String buildUpdateOrInsert(TableMeta entity, boolean selective) {
-        if (hasInsertOnlyColumns(entity)) {
-            String on = entity.idColumns().stream()
-                    .map(column -> "target." + column.column() + " = " + column.variables())
-                    .collect(Collectors.joining(" AND "));
-            String columns = selective ? buildDynamicColumnListSingle(entity)
-                    : Symbol.PARENTHESE_LEFT + insertColumnList(entity) + Symbol.PARENTHESE_RIGHT;
-            String values = selective ? buildDynamicValuesListSingle(entity)
-                    : Symbol.PARENTHESE_LEFT + insertValues(entity, null) + Symbol.PARENTHESE_RIGHT;
-            return "MERGE INTO " + entity.tableName() + " target USING RDB$DATABASE source ON (" + on
-                    + Symbol.PARENTHESE_RIGHT + Symbol.LF + "WHEN MATCHED THEN UPDATE SET "
-                    + buildUpdateAssignments(entity, "PARAMETER", Normal.EMPTY, selective) + Symbol.LF
-                    + "WHEN NOT MATCHED THEN INSERT " + columns + " VALUES " + values;
-        }
+    protected static String buildInsertSelective(TableMeta entity) {
+        return "INSERT INTO " + entity.tableName() + "<trim prefix='(' suffix=')' suffixOverrides=','>"
+                + entity.insertColumns().stream()
+                        .map(col -> "<if test='" + col.notNullTest() + "'>" + col.column() + Symbol.COMMA + "</if>")
+                        .collect(Collectors.joining(Symbol.LF))
+                + "</trim>" + "<trim prefix='VALUES (' suffix=')' suffixOverrides=','>"
+                + entity.insertColumns().stream()
+                        .map(col -> "<if test='" + col.notNullTest() + "'>" + col.variables() + Symbol.COMMA + "</if>")
+                        .collect(Collectors.joining(Symbol.LF))
+                + "</trim>";
+    }
 
-        StringBuilder sql = new StringBuilder();
-        if (!selective) {
-            sql.append("UPDATE OR INSERT INTO ").append(entity.tableName()).append(" (")
-                    .append(insertColumnList(entity)).append(") VALUES (").append(insertValues(entity, null))
-                    .append(") MATCHING (").append(keyColumnList(entity)).append(Symbol.PARENTHESE_RIGHT);
-            return sql.toString();
-        }
-        sql.append("UPDATE OR INSERT INTO ").append(entity.tableName()).append(Symbol.LF)
-                .append(buildDynamicColumnListSingle(entity)).append(Symbol.LF).append("VALUES").append(Symbol.LF)
-                .append(buildDynamicValuesListSingle(entity)).append(Symbol.LF).append("MATCHING (")
-                .append(keyColumnList(entity)).append(Symbol.PARENTHESE_RIGHT);
-        return sql.toString();
+    /**
+     * Builds a dialect-aware single-row UPSERT SQL function for non-selective inserts.
+     *
+     * @param entity the table metadata
+     * @return a function that renders SQL for the active dialect
+     */
+    protected static FunctionX<Dialect, String> buildInsertUp(TableMeta entity) {
+        return dialect -> switch (dialect.getUpsertType()) {
+            case INSERT_ON_DUPLICATE -> buildInsertOnDuplicate(entity, false);
+            case INSERT_ON_CONFLICT -> buildInsertOnConflict(entity, false);
+            case INSERT_OR_REPLACE -> buildInsertOrReplace(entity, false);
+            case UPDATE_OR_INSERT -> buildUpdateOrInsert(entity, false);
+            case MERGE_INTO_KEY -> buildMergeIntoKey(entity, false);
+            case MERGE_USING_VALUES -> buildMergeUsingValues(entity, false);
+            case MERGE_USING_DUAL -> buildMergeUsingDual(entity, false);
+            case NONE -> throw unsupportedUpsert(dialect);
+            default -> throw unsupportedUpsert(dialect);
+        };
+    }
+
+    /**
+     * Builds a dialect-aware single-row UPSERT SQL function.
+     *
+     * @param entity the table metadata
+     * @return a function that renders SQL for the active dialect
+     */
+    protected static FunctionX<Dialect, String> buildInsertUpSelective(TableMeta entity) {
+        return dialect -> switch (dialect.getUpsertType()) {
+            case INSERT_ON_DUPLICATE -> buildInsertOnDuplicate(entity, true);
+            case INSERT_ON_CONFLICT -> buildInsertOnConflict(entity, true);
+            case INSERT_OR_REPLACE -> buildInsertOrReplace(entity, true);
+            case UPDATE_OR_INSERT -> buildUpdateOrInsert(entity, true);
+            case MERGE_INTO_KEY -> buildMergeIntoKey(entity, true);
+            case MERGE_USING_VALUES -> buildMergeUsingValues(entity, true);
+            case MERGE_USING_DUAL -> buildMergeUsingDual(entity, true);
+            case NONE -> throw unsupportedUpsert(dialect);
+            default -> throw unsupportedUpsert(dialect);
+        };
     }
 
     /**
@@ -643,6 +418,22 @@ public abstract class BasicProvider {
     }
 
     /**
+     * Builds the {@code ON} predicate for {@code MERGE} statements.
+     *
+     * @param entity      the table metadata
+     * @param targetAlias the target table alias
+     * @param sourceAlias the source alias
+     * @return the merge predicate
+     */
+    protected static String buildMergeOnClause(TableMeta entity, String targetAlias, String sourceAlias) {
+        return entity.idColumns().stream()
+                .map(
+                        col -> targetAlias + Symbol.DOT + col.column() + Symbol.SPACE + Symbol.EQUAL + Symbol.SPACE
+                                + sourceAlias + Symbol.DOT + col.column())
+                .collect(Collectors.joining(" AND "));
+    }
+
+    /**
      * Builds a fixed MERGE source projection containing the union of insertable and updatable columns. Update-only
      * values are available to matched rows without becoming columns of the unmatched INSERT branch.
      *
@@ -656,28 +447,6 @@ public abstract class BasicProvider {
                 .map(column -> values ? column.variables(prefix) : column.column()).collect(
                         Collectors
                                 .joining(Symbol.COMMA + Symbol.SPACE, Symbol.PARENTHESE_LEFT, Symbol.PARENTHESE_RIGHT));
-    }
-
-    /**
-     * Builds a {@code MERGE} statement whose source is expressed as a {@code VALUES} clause.
-     *
-     * @param entity    the table metadata
-     * @param selective whether to include only non-null fields
-     * @return the generated SQL
-     */
-    protected static String buildMergeUsingValues(TableMeta entity, boolean selective) {
-        String targetAlias = "target";
-        String sourceAlias = "source";
-        String columns = selective ? buildDynamicColumnListSingle(entity)
-                : Symbol.PARENTHESE_LEFT + insertColumnList(entity) + Symbol.PARENTHESE_RIGHT;
-        String values = buildSourceReferenceList(entity, sourceAlias, selective);
-        return "MERGE INTO " + entity.tableName() + Symbol.SPACE + targetAlias + Symbol.LF + "USING (VALUES "
-                + buildMergeSource(entity, Normal.EMPTY, true) + ") " + sourceAlias + Symbol.SPACE
-                + buildMergeSource(entity, Normal.EMPTY, false) + Symbol.LF + "ON ("
-                + buildMergeOnClause(entity, targetAlias, sourceAlias) + Symbol.PARENTHESE_RIGHT + Symbol.LF
-                + "WHEN MATCHED THEN UPDATE SET " + buildUpdateAssignments(entity, "SOURCE", sourceAlias, selective)
-                + Symbol.LF + "WHEN NOT MATCHED THEN INSERT " + columns + " VALUES "
-                + (selective ? values : Symbol.PARENTHESE_LEFT + values + Symbol.PARENTHESE_RIGHT);
     }
 
     /**
@@ -722,31 +491,99 @@ public abstract class BasicProvider {
     }
 
     /**
-     * Builds the dynamic inclusion condition for an UPSERT column.
+     * Builds a {@code MERGE} statement whose source is expressed as a {@code VALUES} clause.
      *
-     * <p>
-     * Key columns are always forced into the SQL to keep conflict detection stable.
-     * </p>
-     *
-     * @param prefix the property prefix, or an empty string for root parameters
-     * @param col    the column metadata
-     * @return the OGNL expression used in dynamic SQL
+     * @param entity    the table metadata
+     * @param selective whether to include only non-null fields
+     * @return the generated SQL
      */
-    private static String requiredUpsertColumnCondition(String prefix, ColumnMeta col) {
-        String property = prefix.isEmpty() ? col.property() : prefix + Symbol.DOT + col.property();
-        return col.id() ? Normal.TRUE : property + Symbol.SPACE + Symbol.NE + Symbol.SPACE + Normal.NULL;
+    protected static String buildMergeUsingValues(TableMeta entity, boolean selective) {
+        String targetAlias = "target";
+        String sourceAlias = "source";
+        String columns = selective ? buildDynamicColumnListSingle(entity)
+                : Symbol.PARENTHESE_LEFT + insertColumnList(entity) + Symbol.PARENTHESE_RIGHT;
+        String values = buildSourceReferenceList(entity, sourceAlias, selective);
+        return "MERGE INTO " + entity.tableName() + Symbol.SPACE + targetAlias + Symbol.LF + "USING (VALUES "
+                + buildMergeSource(entity, Normal.EMPTY, true) + ") " + sourceAlias + Symbol.SPACE
+                + buildMergeSource(entity, Normal.EMPTY, false) + Symbol.LF + "ON ("
+                + buildMergeOnClause(entity, targetAlias, sourceAlias) + Symbol.PARENTHESE_RIGHT + Symbol.LF
+                + "WHEN MATCHED THEN UPDATE SET " + buildUpdateAssignments(entity, "SOURCE", sourceAlias, selective)
+                + Symbol.LF + "WHEN NOT MATCHED THEN INSERT " + columns + " VALUES "
+                + (selective ? values : Symbol.PARENTHESE_LEFT + values + Symbol.PARENTHESE_RIGHT);
     }
 
     /**
-     * Builds a static placeholder list for insert values.
+     * Build SELECT statement (query all).
      *
-     * @param entity the table metadata
-     * @param prefix the parameter prefix, or {@code null} for root parameters
-     * @return the comma-separated placeholder list
+     * @param entity Table metadata
+     * @return SELECT SQL
      */
-    private static String insertValues(TableMeta entity, String prefix) {
-        return entity.insertColumns().stream().map(col -> prefix == null ? col.variables() : col.variables(prefix))
-                .collect(Collectors.joining(Symbol.COMMA + Symbol.SPACE));
+    protected static String buildSelectAll(TableMeta entity) {
+        return "SELECT " + entity.baseColumnAsPropertyList() + " FROM " + entity.tableName();
+    }
+
+    /**
+     * Build SELECT statement (query by primary key).
+     *
+     * @param entity Table metadata
+     * @return SELECT SQL
+     */
+    protected static String buildSelectByPrimaryKey(TableMeta entity) {
+        return "SELECT " + entity.baseColumnAsPropertyList() + " FROM " + entity.tableName()
+                + buildWherePrimaryKey(entity, null);
+    }
+
+    /**
+     * Builds the insert value reference list for {@code MERGE} statements.
+     *
+     * @param entity      the table metadata
+     * @param sourceAlias the source alias
+     * @param selective   whether to emit dynamic references only for included columns
+     * @return the generated value list
+     */
+    protected static String buildSourceReferenceList(TableMeta entity, String sourceAlias, boolean selective) {
+        return buildSourceReferenceList(entity, sourceAlias, selective, Normal.EMPTY);
+    }
+
+    /**
+     * Builds MERGE source references using the same inclusion path as the inserted row shape.
+     *
+     * @param entity      table metadata
+     * @param sourceAlias source relation alias
+     * @param selective   whether null-valued insert columns are omitted
+     * @param prefix      parameter path used to select the shared insert shape
+     * @return source value list, parenthesized when selective
+     */
+    protected static String buildSourceReferenceList(
+            TableMeta entity,
+            String sourceAlias,
+            boolean selective,
+            String prefix) {
+        if (!selective) {
+            return entity.insertColumns().stream().map(col -> sourceAlias + Symbol.DOT + col.column())
+                    .collect(Collectors.joining(Symbol.COMMA + Symbol.SPACE));
+        }
+        StringBuilder sql = new StringBuilder();
+        sql.append("<trim prefix=\"(\" suffix=\")\" suffixOverrides=\",\">\n");
+        for (ColumnMeta col : entity.insertColumns()) {
+            sql.append("  <if test=\"").append(requiredUpsertColumnCondition(prefix, col)).append("\">")
+                    .append(sourceAlias).append(Symbol.DOT).append(col.column()).append(",</if>\n");
+        }
+        sql.append("</trim>");
+        return sql.toString();
+    }
+
+    /**
+     * Build UPDATE statement (update all fields).
+     *
+     * @param entity Table metadata
+     * @return UPDATE SQL
+     */
+    protected static String buildUpdateAll(TableMeta entity) {
+        return "UPDATE " + entity.tableName() + " SET "
+                + entity.updateColumns().stream().map(col -> col.column() + " = " + col.variables())
+                        .collect(Collectors.joining(Symbol.COMMA + Symbol.SPACE))
+                + buildWherePrimaryKey(entity, null);
     }
 
     /**
@@ -793,59 +630,194 @@ public abstract class BasicProvider {
     }
 
     /**
-     * Builds the {@code ON} predicate for {@code MERGE} statements.
+     * Builds a Firebird UPSERT, using MERGE when insert-only columns must be preserved.
      *
-     * @param entity      the table metadata
-     * @param targetAlias the target table alias
-     * @param sourceAlias the source alias
-     * @return the merge predicate
+     * @param entity    the table metadata
+     * @param selective whether to include only non-null fields
+     * @return the generated SQL
      */
-    protected static String buildMergeOnClause(TableMeta entity, String targetAlias, String sourceAlias) {
-        return entity.idColumns().stream()
-                .map(
-                        col -> targetAlias + Symbol.DOT + col.column() + Symbol.SPACE + Symbol.EQUAL + Symbol.SPACE
-                                + sourceAlias + Symbol.DOT + col.column())
-                .collect(Collectors.joining(" AND "));
-    }
-
-    /**
-     * Builds the insert value reference list for {@code MERGE} statements.
-     *
-     * @param entity      the table metadata
-     * @param sourceAlias the source alias
-     * @param selective   whether to emit dynamic references only for included columns
-     * @return the generated value list
-     */
-    protected static String buildSourceReferenceList(TableMeta entity, String sourceAlias, boolean selective) {
-        return buildSourceReferenceList(entity, sourceAlias, selective, Normal.EMPTY);
-    }
-
-    /**
-     * Builds MERGE source references using the same inclusion path as the inserted row shape.
-     *
-     * @param entity      table metadata
-     * @param sourceAlias source relation alias
-     * @param selective   whether null-valued insert columns are omitted
-     * @param prefix      parameter path used to select the shared insert shape
-     * @return source value list, parenthesized when selective
-     */
-    protected static String buildSourceReferenceList(
-            TableMeta entity,
-            String sourceAlias,
-            boolean selective,
-            String prefix) {
-        if (!selective) {
-            return entity.insertColumns().stream().map(col -> sourceAlias + Symbol.DOT + col.column())
-                    .collect(Collectors.joining(Symbol.COMMA + Symbol.SPACE));
+    protected static String buildUpdateOrInsert(TableMeta entity, boolean selective) {
+        if (hasInsertOnlyColumns(entity)) {
+            String on = entity.idColumns().stream()
+                    .map(column -> "target." + column.column() + " = " + column.variables())
+                    .collect(Collectors.joining(" AND "));
+            String columns = selective ? buildDynamicColumnListSingle(entity)
+                    : Symbol.PARENTHESE_LEFT + insertColumnList(entity) + Symbol.PARENTHESE_RIGHT;
+            String values = selective ? buildDynamicValuesListSingle(entity)
+                    : Symbol.PARENTHESE_LEFT + insertValues(entity, null) + Symbol.PARENTHESE_RIGHT;
+            return "MERGE INTO " + entity.tableName() + " target USING RDB$DATABASE source ON (" + on
+                    + Symbol.PARENTHESE_RIGHT + Symbol.LF + "WHEN MATCHED THEN UPDATE SET "
+                    + buildUpdateAssignments(entity, "PARAMETER", Normal.EMPTY, selective) + Symbol.LF
+                    + "WHEN NOT MATCHED THEN INSERT " + columns + " VALUES " + values;
         }
+
         StringBuilder sql = new StringBuilder();
-        sql.append("<trim prefix=\"(\" suffix=\")\" suffixOverrides=\",\">\n");
-        for (ColumnMeta col : entity.insertColumns()) {
-            sql.append("  <if test=\"").append(requiredUpsertColumnCondition(prefix, col)).append("\">")
-                    .append(sourceAlias).append(Symbol.DOT).append(col.column()).append(",</if>\n");
+        if (!selective) {
+            sql.append("UPDATE OR INSERT INTO ").append(entity.tableName()).append(" (")
+                    .append(insertColumnList(entity)).append(") VALUES (").append(insertValues(entity, null))
+                    .append(") MATCHING (").append(keyColumnList(entity)).append(Symbol.PARENTHESE_RIGHT);
+            return sql.toString();
         }
-        sql.append("</trim>");
+        sql.append("UPDATE OR INSERT INTO ").append(entity.tableName()).append(Symbol.LF)
+                .append(buildDynamicColumnListSingle(entity)).append(Symbol.LF).append("VALUES").append(Symbol.LF)
+                .append(buildDynamicValuesListSingle(entity)).append(Symbol.LF).append("MATCHING (")
+                .append(keyColumnList(entity)).append(Symbol.PARENTHESE_RIGHT);
         return sql.toString();
+    }
+
+    /**
+     * Build UPDATE statement (update only non-null fields).
+     *
+     * @param entity Table metadata
+     * @return UPDATE SQL (dynamic SQL)
+     */
+    protected static String buildUpdateSelective(TableMeta entity) {
+        return "UPDATE " + entity.tableName() + "<set>"
+                + entity.updateColumns().stream()
+                        .map(
+                                col -> "<if test='" + col.notNullTest() + "'>" + col.column() + " = " + col.variables()
+                                        + Symbol.COMMA + "</if>")
+                        .collect(Collectors.joining(Symbol.LF))
+                + "</set>" + buildWherePrimaryKey(entity, null);
+    }
+
+    /**
+     * Build WHERE clause (primary key condition).
+     *
+     * @param entity      Table metadata
+     * @param paramPrefix Parameter prefix (optional)
+     * @return WHERE clause
+     */
+    protected static String buildWherePrimaryKey(TableMeta entity, String paramPrefix) {
+        StringBuilder sql = new StringBuilder();
+        sql.append(Symbol.LF).append("<where>");
+
+        entity.idColumns().forEach(pk -> {
+            sql.append(Symbol.LF).append("  AND ").append(pk.column()).append(Symbol.SPACE).append(Symbol.EQUAL)
+                    .append(Symbol.SPACE);
+            if (paramPrefix != null) {
+                sql.append(pk.variables(paramPrefix));
+            } else {
+                sql.append(pk.variables());
+            }
+        });
+
+        sql.append(Symbol.LF).append("</where>");
+        return sql.toString();
+    }
+
+    /**
+     * Build WHERE clause (entity object condition, only non-null fields).
+     *
+     * @param entity    Table metadata
+     * @param paramName Parameter name
+     * @return WHERE clause (dynamic SQL)
+     */
+    protected static String buildWhereSelective(TableMeta entity, String paramName) {
+        StringBuilder sql = new StringBuilder();
+        sql.append(Symbol.LF).append("<where>");
+
+        entity.columns().forEach(col -> {
+            String test = paramName != null
+                    ? paramName + Symbol.DOT + col.property() + Symbol.SPACE + Symbol.NE + Symbol.SPACE + Normal.NULL
+                    : col.property() + Symbol.SPACE + Symbol.NE + Symbol.SPACE + Normal.NULL;
+            String variable = paramName != null ? col.variables(paramName) : col.variables();
+
+            sql.append(Symbol.LF).append("  <if test='").append(test).append("'>");
+            sql.append("AND ").append(col.column()).append(Symbol.SPACE).append(Symbol.EQUAL).append(Symbol.SPACE)
+                    .append(variable);
+            sql.append("</if>");
+        });
+
+        sql.append(Symbol.LF).append("</where>");
+        return sql.toString();
+    }
+
+    /**
+     * Template method for caching SQL scripts.
+     *
+     * <p>
+     * This method encapsulates the common logic for SQL caching; subclasses only need to provide the SQL building
+     * function.
+     * </p>
+     *
+     * @param context    Provider context
+     * @param sqlBuilder SQL building function
+     * @return Cache key
+     */
+    protected static String cacheSql(ProviderContext context, FunctionX<TableMeta, String> sqlBuilder) {
+        return SqlScript.caching(context, entity -> sqlBuilder.apply(entity));
+    }
+
+    /**
+     * Template method for caching dynamic SQL scripts (that depend on database dialect).
+     *
+     * <p>
+     * This method is used for SQL that needs to be generated dynamically based on the current datasource's dialect. The
+     * SQL is not generated at cache time, but rather at execution time when the dialect is known.
+     * </p>
+     *
+     * @param context    Provider context
+     * @param sqlBuilder SQL building function that accepts Dialect parameter
+     * @return Cache key
+     */
+    protected static String cacheSqlDynamic(
+            ProviderContext context,
+            FunctionX<TableMeta, FunctionX<Dialect, String>> sqlBuilder) {
+        return SqlScript.cachingDynamic(context, (entity, dialect) -> sqlBuilder.apply(entity).apply(dialect));
+    }
+
+    /**
+     * Detects non-key insert-only columns that replacement-style UPSERT must preserve on conflicts.
+     *
+     * @param entity table metadata
+     * @return whether an inserted non-key column is not updatable
+     */
+    protected static boolean hasInsertOnlyColumns(TableMeta entity) {
+        return entity.insertColumns().stream().anyMatch(column -> !column.id() && !column.updatable());
+    }
+
+    /**
+     * Returns the comma-separated list of insertable columns.
+     *
+     * @param entity the table metadata
+     * @return the insert column list
+     */
+    protected static String insertColumnList(TableMeta entity) {
+        return entity.insertColumns().stream().map(ColumnMeta::column)
+                .collect(Collectors.joining(Symbol.COMMA + Symbol.SPACE));
+    }
+
+    /**
+     * Returns the comma-separated list of key columns used for conflict detection.
+     *
+     * @param entity the table metadata
+     * @return the key column list
+     */
+    protected static String keyColumnList(TableMeta entity) {
+        return entity.idColumns().stream().map(ColumnMeta::column)
+                .collect(Collectors.joining(Symbol.COMMA + Symbol.SPACE));
+    }
+
+    /**
+     * Determines whether the specified UPSERT type supports a single native batch statement.
+     *
+     * @param upsertType the UPSERT type
+     * @return {@code true} when the dialect supports native batch UPSERT SQL
+     */
+    protected static boolean supportsNativeBatchUpsert(Behavior upsertType) {
+        return upsertType == Behavior.INSERT_ON_DUPLICATE || upsertType == Behavior.INSERT_ON_CONFLICT
+                || upsertType == Behavior.INSERT_OR_REPLACE || upsertType == Behavior.MERGE_INTO_KEY;
+    }
+
+    /**
+     * Creates a consistent exception for unsupported UPSERT operations.
+     *
+     * @param dialect the current dialect
+     * @return the exception to throw
+     */
+    protected static RuntimeException unsupportedUpsert(Dialect dialect) {
+        return new UnsupportedOperationException(dialect.getDatabase() + " does not support UPSERT operations");
     }
 
     /**
@@ -863,6 +835,34 @@ public abstract class BasicProvider {
         }
         sql.append("</trim>");
         return sql.toString();
+    }
+
+    /**
+     * Builds a static placeholder list for insert values.
+     *
+     * @param entity the table metadata
+     * @param prefix the parameter prefix, or {@code null} for root parameters
+     * @return the comma-separated placeholder list
+     */
+    private static String insertValues(TableMeta entity, String prefix) {
+        return entity.insertColumns().stream().map(col -> prefix == null ? col.variables() : col.variables(prefix))
+                .collect(Collectors.joining(Symbol.COMMA + Symbol.SPACE));
+    }
+
+    /**
+     * Builds the dynamic inclusion condition for an UPSERT column.
+     *
+     * <p>
+     * Key columns are always forced into the SQL to keep conflict detection stable.
+     * </p>
+     *
+     * @param prefix the property prefix, or an empty string for root parameters
+     * @param col    the column metadata
+     * @return the OGNL expression used in dynamic SQL
+     */
+    private static String requiredUpsertColumnCondition(String prefix, ColumnMeta col) {
+        String property = prefix.isEmpty() ? col.property() : prefix + Symbol.DOT + col.property();
+        return col.id() ? Normal.TRUE : property + Symbol.SPACE + Symbol.NE + Symbol.SPACE + Normal.NULL;
     }
 
 }

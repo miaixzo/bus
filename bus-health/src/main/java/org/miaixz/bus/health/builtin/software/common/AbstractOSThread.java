@@ -118,56 +118,6 @@ public abstract class AbstractOSThread implements OSThread {
     }
 
     /**
-     * Returns the owning process id.
-     *
-     * @return the get owning process id result
-     */
-    @Override
-    public int getOwningProcessId() {
-        return this.owningProcessId;
-    }
-
-    /**
-     * Returns the thread id.
-     *
-     * @return the thread id
-     */
-    @Override
-    public int getThreadId() {
-        return this.threadId;
-    }
-
-    /**
-     * Returns the thread name.
-     *
-     * @return the thread name
-     */
-    @Override
-    public String getName() {
-        return this.name == null ? Normal.EMPTY : this.name;
-    }
-
-    /**
-     * Returns the thread state.
-     *
-     * @return the thread state
-     */
-    @Override
-    public OSProcess.State getState() {
-        return this.state;
-    }
-
-    /**
-     * Returns the start memory address.
-     *
-     * @return the start memory address
-     */
-    @Override
-    public long getStartMemoryAddress() {
-        return this.startMemoryAddress;
-    }
-
-    /**
      * Returns the context switch count.
      *
      * @return the context switch count
@@ -175,26 +125,6 @@ public abstract class AbstractOSThread implements OSThread {
     @Override
     public long getContextSwitches() {
         return this.contextSwitches;
-    }
-
-    /**
-     * Returns the minor fault count.
-     *
-     * @return the minor fault count
-     */
-    @Override
-    public long getMinorFaults() {
-        return this.minorFaults;
-    }
-
-    /**
-     * Returns the major fault count.
-     *
-     * @return the major fault count
-     */
-    @Override
-    public long getMajorFaults() {
-        return this.majorFaults;
     }
 
     /**
@@ -208,33 +138,43 @@ public abstract class AbstractOSThread implements OSThread {
     }
 
     /**
-     * Returns the user time.
+     * Returns the major fault count.
      *
-     * @return the user time
+     * @return the major fault count
      */
     @Override
-    public long getUserTime() {
-        return this.userTime;
+    public long getMajorFaults() {
+        return this.majorFaults;
     }
 
     /**
-     * Returns the uptime.
+     * Returns the minor fault count.
      *
-     * @return the uptime
+     * @return the minor fault count
      */
     @Override
-    public long getUpTime() {
-        return this.upTime;
+    public long getMinorFaults() {
+        return this.minorFaults;
     }
 
     /**
-     * Returns the start time.
+     * Returns the thread name.
      *
-     * @return the start time
+     * @return the thread name
      */
     @Override
-    public long getStartTime() {
-        return this.startTime;
+    public String getName() {
+        return this.name == null ? Normal.EMPTY : this.name;
+    }
+
+    /**
+     * Returns the owning process id.
+     *
+     * @return the get owning process id result
+     */
+    @Override
+    public int getOwningProcessId() {
+        return this.owningProcessId;
     }
 
     /**
@@ -248,22 +188,33 @@ public abstract class AbstractOSThread implements OSThread {
     }
 
     /**
-     * Returns the thread cpu load cumulative.
+     * Returns the start memory address.
      *
-     * @return the get thread cpu load cumulative result
+     * @return the start memory address
      */
     @Override
-    public double getThreadCpuLoadCumulative() {
-        return cumulativeCpuLoad.get();
+    public long getStartMemoryAddress() {
+        return this.startMemoryAddress;
     }
 
     /**
-     * Queries the cumulative cpu load.
+     * Returns the start time.
      *
-     * @return the query cumulative cpu load result
+     * @return the start time
      */
-    private double queryCumulativeCpuLoad() {
-        return getUpTime() > 0d ? (getKernelTime() + getUserTime()) / (double) getUpTime() : 0d;
+    @Override
+    public long getStartTime() {
+        return this.startTime;
+    }
+
+    /**
+     * Returns the thread state.
+     *
+     * @return the thread state
+     */
+    @Override
+    public OSProcess.State getState() {
+        return this.state;
     }
 
     /**
@@ -283,6 +234,46 @@ public abstract class AbstractOSThread implements OSThread {
     }
 
     /**
+     * Returns the thread cpu load cumulative.
+     *
+     * @return the get thread cpu load cumulative result
+     */
+    @Override
+    public double getThreadCpuLoadCumulative() {
+        return cumulativeCpuLoad.get();
+    }
+
+    /**
+     * Returns the thread id.
+     *
+     * @return the thread id
+     */
+    @Override
+    public int getThreadId() {
+        return this.threadId;
+    }
+
+    /**
+     * Returns the uptime.
+     *
+     * @return the uptime
+     */
+    @Override
+    public long getUpTime() {
+        return this.upTime;
+    }
+
+    /**
+     * Returns the user time.
+     *
+     * @return the user time
+     */
+    @Override
+    public long getUserTime() {
+        return this.userTime;
+    }
+
+    /**
      * Returns the to string result.
      *
      * @return the to string result
@@ -295,6 +286,15 @@ public abstract class AbstractOSThread implements OSThread {
                 + ", startMemoryAddress=0x" + String.format(Locale.ROOT, "%x", getStartMemoryAddress())
                 + ", contextSwitches=" + getContextSwitches() + ", minorFaults=" + getMinorFaults() + ", majorFaults="
                 + getMajorFaults() + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Queries the cumulative cpu load.
+     *
+     * @return the query cumulative cpu load result
+     */
+    private double queryCumulativeCpuLoad() {
+        return getUpTime() > 0d ? (getKernelTime() + getUserTime()) / (double) getUpTime() : 0d;
     }
 
 }

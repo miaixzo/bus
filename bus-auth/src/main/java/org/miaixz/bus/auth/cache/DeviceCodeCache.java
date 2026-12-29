@@ -75,6 +75,16 @@ public class DeviceCodeCache extends AuthCache<DeviceCodeCache.Entry> {
     }
 
     /**
+     * Finds current device-authorization state for polling or verification.
+     *
+     * @param key purpose-local irreversible device-code digest
+     * @return stage containing current state or {@code null}
+     */
+    public CompletionStage<ExpiringValue<Entry>> find(final String key) {
+        return super.doFind(key);
+    }
+
+    /**
      * Stores a new device-authorization state when the digest key is absent.
      *
      * @param key   purpose-local irreversible device-code digest
@@ -83,16 +93,6 @@ public class DeviceCodeCache extends AuthCache<DeviceCodeCache.Entry> {
      */
     public CompletionStage<Boolean> issue(final String key, final ExpiringValue<Entry> value) {
         return super.doIssue(key, value);
-    }
-
-    /**
-     * Finds current device-authorization state for polling or verification.
-     *
-     * @param key purpose-local irreversible device-code digest
-     * @return stage containing current state or {@code null}
-     */
-    public CompletionStage<ExpiringValue<Entry>> find(final String key) {
-        return super.doFind(key);
     }
 
     /**
@@ -108,33 +108,6 @@ public class DeviceCodeCache extends AuthCache<DeviceCodeCache.Entry> {
             final ExpiringValue<Entry> expected,
             final ExpiringValue<Entry> update) {
         return super.doUpdate(key, expected, update);
-    }
-
-    /**
-     * Enumerates the atomic lifecycle of an OAuth device authorization.
-     */
-    public enum Status {
-
-        /**
-         * User authorization has not completed and polling returns {@code authorization_pending}.
-         */
-        PENDING,
-
-        /**
-         * The user approved access and the entry may be converted to tokens once.
-         */
-        APPROVED,
-
-        /**
-         * The user denied access and polling returns {@code access_denied}.
-         */
-        DENIED,
-
-        /**
-         * Tokens were already issued and the device code cannot be used again.
-         */
-        CONSUMED
-
     }
 
     /**
@@ -191,6 +164,33 @@ public class DeviceCodeCache extends AuthCache<DeviceCodeCache.Entry> {
                     requiresSubject == !subjectId.isEmpty(),
                     "Approved or consumed device state must have exactly one subject");
         }
+
+    }
+
+    /**
+     * Enumerates the atomic lifecycle of an OAuth device authorization.
+     */
+    public enum Status {
+
+        /**
+         * User authorization has not completed and polling returns {@code authorization_pending}.
+         */
+        PENDING,
+
+        /**
+         * The user approved access and the entry may be converted to tokens once.
+         */
+        APPROVED,
+
+        /**
+         * The user denied access and polling returns {@code access_denied}.
+         */
+        DENIED,
+
+        /**
+         * Tokens were already issued and the device code cannot be used again.
+         */
+        CONSUMED
 
     }
 

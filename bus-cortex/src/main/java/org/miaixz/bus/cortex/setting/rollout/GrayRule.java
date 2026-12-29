@@ -78,6 +78,16 @@ public class GrayRule {
     }
 
     /**
+     * Creates an independent rule copy.
+     *
+     * @return detached selector
+     */
+    public GrayRule copy() {
+        return GrayRule.builder().type(type).ipList(ipList == null ? null : List.copyOf(ipList)).ipRange(ipRange)
+                .percentage(percentage).tenant(tenant).labelKey(labelKey).labelValue(labelValue).build();
+    }
+
+    /**
      * Validates selectors supported by configuration-instance delivery, not end-user HTTP routing.
      *
      * @return this validated rule
@@ -99,16 +109,6 @@ public class GrayRule {
             throw new IllegalArgumentException("Invalid configuration-instance gray selector");
         }
         return this;
-    }
-
-    /**
-     * Creates an independent rule copy.
-     *
-     * @return detached selector
-     */
-    public GrayRule copy() {
-        return GrayRule.builder().type(type).ipList(ipList == null ? null : List.copyOf(ipList)).ipRange(ipRange)
-                .percentage(percentage).tenant(tenant).labelKey(labelKey).labelValue(labelValue).build();
     }
 
     /**

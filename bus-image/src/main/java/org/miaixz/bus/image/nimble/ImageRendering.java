@@ -54,45 +54,47 @@ public class ImageRendering {
     }
 
     /**
-     * Returns the raw rendered image with modality LUT applied and without embedded overlays.
+     * Colors a rendered grayscale image with a Supplemental Palette Color LUT (PS3.3 C.8.16.2): the pixels whose stored
+     * value is at least the first value mapped by the palette take its color, the others keep their gray level from the
+     * grayscale pipeline.
      *
-     * @param imageSource the source image (must not be null)
-     * @param desc        the image descriptor containing modality LUT and overlay information (must not be null)
-     * @param params      the window/level parameters, or null to use image defaults
-     * @param frameIndex  the index of the frame to process (0 for single-frame images)
-     * @return the raw rendered image with modality LUT applied
-     * @throws NullPointerException if the source image or descriptor is null
+     * @param stored   the stored pixel values
+     * @param gray     the output of the grayscale pipeline for the same pixels
+     * @param palette  the supplemental palette whose offset separates grayscale and color pixels
+     * @param grayBits the bit depth of {@code gray} when it is not 8-bit
+     * @return an 8-bit BGR image
      */
-    public static PlanarImage getRawRenderedImage(
-            PlanarImage imageSource,
-            ImageDescriptor desc,
-            ImageReadParam params,
-            int frameIndex) {
-        var imageWithoutOverlay = getImageWithoutEmbeddedOverlay(imageSource, desc, frameIndex);
-        PlanarImage result = null;
+    public static ImageCV applySupplementalPalette(
+            PlanarImage stored,
+            PlanarImage gray,
+            LookupTableCV palette,
+            int grayBits) {
+        Mat grayMat = gray.toMat();
+        Mat gray8 = grayMat;
+        ImageCV out = new ImageCV();
+        Mat mask = new Mat();
+        PlanarImage colors = null;
         try {
-            var adapter = new ImageAdapter(imageWithoutOverlay, desc, frameIndex);
-            result = getModalityLutImage(imageWithoutOverlay, adapter, params);
-            return result;
+            if (grayMat.depth() != CvType.CV_8U) {
+                gray8 = new Mat();
+                int bits = Math.max(1, Math.min(grayBits, 16));
+                grayMat.convertTo(gray8, CvType.CV_8U, 255.0 / ((1 << bits) - 1));
+            }
+            Imgproc.cvtColor(gray8, out, Imgproc.COLOR_GRAY2BGR);
+            Core.compare(stored.toMat(), new Scalar(palette.getOffset()), mask, Core.CMP_GE);
+            colors = RGBImageVoiLut.getRGBImageFromPaletteColorModel(stored, palette);
+            colors.toMat().copyTo(out, mask);
+            return out;
+        } catch (RuntimeException | Error e) {
+            out.release();
+            throw e;
         } finally {
-            releaseIntermediate(imageWithoutOverlay, imageSource, result);
+            if (gray8 != grayMat) {
+                gray8.release();
+            }
+            mask.release();
+            releaseIntermediate(colors, stored, gray);
         }
-    }
-
-    /**
-     * Returns the image with modality LUT applied based on the provided adapter and parameters.
-     *
-     * @param img     the source image (must not be null)
-     * @param adapter the ImageAdapter containing modality LUT information (must not be null)
-     * @param params  the ImageReadParam containing window/level parameters
-     * @return the image with modality LUT applied, or the original image if no transformation is needed
-     * @throws NullPointerException if the source image or adapter is null
-     */
-    public static PlanarImage getModalityLutImage(PlanarImage img, ImageAdapter adapter, ImageReadParam params) {
-        var windLevelParams = new WindLevelParameters(adapter, params);
-        int dataType = Objects.requireNonNull(img).type();
-
-        return isIntegerDataType(dataType) ? applyModalityLutToIntegerData(img, adapter, windLevelParams) : img;
     }
 
     /**
@@ -123,6 +125,82 @@ public class ImageRendering {
             if (imageWithoutOverlay != voiProcessedImage) {
                 releaseIntermediate(imageWithoutOverlay, imageSource, result);
             }
+        }
+    }
+
+    /**
+     * Removes embedded overlays from the image by masking overlay bits.
+     *
+     * <p>
+     * For overlays encoded in Overlay Data Element (60xx,3000), Overlay Bits Allocated (60xx,0100) is always 1 and
+     * Overlay Bit Position (60xx,0102) is always 0.
+     *
+     * @param img        the source image (must not be null)
+     * @param desc       the image descriptor containing overlay information (must not be null)
+     * @param frameIndex the index of the frame to process (0 for single-frame images)
+     * @return the image without embedded overlays
+     * @throws NullPointerException if any parameter is null
+     * @see <a href="http://dicom.nema.org/medical/dicom/current/output/chtml/part05/chapter_8.html"> 8.1.2 Overlay data
+     *      encoding of related data elements</a>
+     */
+    public static PlanarImage getImageWithoutEmbeddedOverlay(PlanarImage img, ImageDescriptor desc, int frameIndex) {
+        Objects.requireNonNull(img);
+        List<EmbeddedOverlay> embeddedOverlays = Objects.requireNonNull(desc).getEmbeddedOverlay();
+
+        if (embeddedOverlays.isEmpty()) {
+            return img;
+        }
+
+        int bitsStored = desc.getBitsStored();
+        int bitsAllocated = desc.getBitsAllocated();
+
+        if (shouldApplyOverlayMask(bitsStored, bitsAllocated)) {
+            int overlayMask = calculateOverlayMask(desc, frameIndex, bitsStored);
+            return ImageTransformer.bitwiseAnd(img.toMat(), overlayMask);
+        }
+
+        return img;
+    }
+
+    /**
+     * Returns the image with modality LUT applied based on the provided adapter and parameters.
+     *
+     * @param img     the source image (must not be null)
+     * @param adapter the ImageAdapter containing modality LUT information (must not be null)
+     * @param params  the ImageReadParam containing window/level parameters
+     * @return the image with modality LUT applied, or the original image if no transformation is needed
+     * @throws NullPointerException if the source image or adapter is null
+     */
+    public static PlanarImage getModalityLutImage(PlanarImage img, ImageAdapter adapter, ImageReadParam params) {
+        var windLevelParams = new WindLevelParameters(adapter, params);
+        int dataType = Objects.requireNonNull(img).type();
+
+        return isIntegerDataType(dataType) ? applyModalityLutToIntegerData(img, adapter, windLevelParams) : img;
+    }
+
+    /**
+     * Returns the raw rendered image with modality LUT applied and without embedded overlays.
+     *
+     * @param imageSource the source image (must not be null)
+     * @param desc        the image descriptor containing modality LUT and overlay information (must not be null)
+     * @param params      the window/level parameters, or null to use image defaults
+     * @param frameIndex  the index of the frame to process (0 for single-frame images)
+     * @return the raw rendered image with modality LUT applied
+     * @throws NullPointerException if the source image or descriptor is null
+     */
+    public static PlanarImage getRawRenderedImage(
+            PlanarImage imageSource,
+            ImageDescriptor desc,
+            ImageReadParam params,
+            int frameIndex) {
+        var imageWithoutOverlay = getImageWithoutEmbeddedOverlay(imageSource, desc, frameIndex);
+        PlanarImage result = null;
+        try {
+            var adapter = new ImageAdapter(imageWithoutOverlay, desc, frameIndex);
+            result = getModalityLutImage(imageWithoutOverlay, adapter, params);
+            return result;
+        } finally {
+            releaseIntermediate(imageWithoutOverlay, imageSource, result);
         }
     }
 
@@ -181,100 +259,134 @@ public class ImageRendering {
     }
 
     /**
-     * Removes embedded overlays from the image by masking overlay bits.
+     * Applies modality, VOI and presentation lookups while releasing superseded intermediates.
      *
-     * <p>
-     * For overlays encoded in Overlay Data Element (60xx,3000), Overlay Bits Allocated (60xx,0100) is always 1 and
-     * Overlay Bit Position (60xx,0102) is always 0.
-     *
-     * @param img        the source image (must not be null)
-     * @param desc       the image descriptor containing overlay information (must not be null)
-     * @param frameIndex the index of the frame to process (0 for single-frame images)
-     * @return the image without embedded overlays
-     * @throws NullPointerException if any parameter is null
-     * @see <a href="http://dicom.nema.org/medical/dicom/current/output/chtml/part05/chapter_8.html"> 8.1.2 Overlay data
-     *      encoding of related data elements</a>
+     * @param imageSource the source image retained by the caller
+     * @param adapter     the image adapter providing frame-specific pixel and LUT metadata
+     * @param params      the window, level, precision and palette options
+     * @return the rendered image, which may alias the source
      */
-    public static PlanarImage getImageWithoutEmbeddedOverlay(PlanarImage img, ImageDescriptor desc, int frameIndex) {
-        Objects.requireNonNull(img);
-        List<EmbeddedOverlay> embeddedOverlays = Objects.requireNonNull(desc).getEmbeddedOverlay();
+    static ImageCV applyLookupChain(PlanarImage imageSource, ImageAdapter adapter, WindLevelParameters params) {
+        var modalityLookup = adapter.getModalityLookup(params, params.isInverseLut());
+        var imageModalityTransformed = applyModalityTransformation(imageSource, modalityLookup);
 
-        if (embeddedOverlays.isEmpty()) {
-            return img;
-        }
-
-        int bitsStored = desc.getBitsStored();
-        int bitsAllocated = desc.getBitsAllocated();
-
-        if (shouldApplyOverlayMask(bitsStored, bitsAllocated)) {
-            int overlayMask = calculateOverlayMask(desc, frameIndex, bitsStored);
-            return ImageTransformer.bitwiseAnd(img.toMat(), overlayMask);
-        }
-
-        return img;
-    }
-
-    /**
-     * Colors a rendered grayscale image with a Supplemental Palette Color LUT (PS3.3 C.8.16.2): the pixels whose stored
-     * value is at least the first value mapped by the palette take its color, the others keep their gray level from the
-     * grayscale pipeline.
-     *
-     * @param stored   the stored pixel values
-     * @param gray     the output of the grayscale pipeline for the same pixels
-     * @param palette  the supplemental palette whose offset separates grayscale and color pixels
-     * @param grayBits the bit depth of {@code gray} when it is not 8-bit
-     * @return an 8-bit BGR image
-     */
-    public static ImageCV applySupplementalPalette(
-            PlanarImage stored,
-            PlanarImage gray,
-            LookupTableCV palette,
-            int grayBits) {
-        Mat grayMat = gray.toMat();
-        Mat gray8 = grayMat;
-        ImageCV out = new ImageCV();
-        Mat mask = new Mat();
-        PlanarImage colors = null;
+        ImageCV result = null;
         try {
-            if (grayMat.depth() != CvType.CV_8U) {
-                gray8 = new Mat();
-                int bits = Math.max(1, Math.min(grayBits, 16));
-                grayMat.convertTo(gray8, CvType.CV_8U, 255.0 / ((1 << bits) - 1));
-            }
-            Imgproc.cvtColor(gray8, out, Imgproc.COLOR_GRAY2BGR);
-            Core.compare(stored.toMat(), new Scalar(palette.getOffset()), mask, Core.CMP_GE);
-            colors = RGBImageVoiLut.getRGBImageFromPaletteColorModel(stored, palette);
-            colors.toMat().copyTo(out, mask);
-            return out;
-        } catch (RuntimeException | Error e) {
-            out.release();
-            throw e;
+            result = shouldSkipVoiLutForColorImage(params, adapter.getImageDescriptor()) ? imageModalityTransformed
+                    : applyVoiAndPresentationLuts(imageModalityTransformed, adapter, params);
+            return result;
         } finally {
-            if (gray8 != grayMat) {
-                gray8.release();
-            }
-            mask.release();
-            releaseIntermediate(colors, stored, gray);
+            releaseIntermediate(imageModalityTransformed, imageSource, result);
         }
     }
 
     /**
-     * Data type categories for processing logic
+     * Installs a frame-local overlay-compensated module without mutating the shared modality defaults.
+     *
+     * @param desc        the image metadata and frame-specific LUT state
+     * @param frameIndex  the zero-based image frame index
+     * @param overlayBits the low-order overlay bits excluded from the stored sample
      */
-    private enum DataTypeCategory {
-        /**
-         * The integer pixel processing category.
-         */
-        INTEGER,
-        /**
-         * The floating point pixel processing category.
-         */
-        FLOATING_POINT,
-        /**
-         * The unsupported pixel processing category.
-         */
-        UNSUPPORTED
+    private static void adaptModalityLutForOverlay(ImageDescriptor desc, int frameIndex, int overlayBits) {
+        var modalityLut = desc.getModalityLutForFrame(frameIndex);
+        if (modalityLut != null) {
+            desc.setModalityLutForFrame(frameIndex, modalityLut.withOverlayBitMask(overlayBits));
+        }
+    }
 
+    /**
+     * Applies the frame modality transform without taking ownership of the input image.
+     *
+     * @param img     the input image retained by the caller
+     * @param adapter the image adapter providing frame-specific pixel and LUT metadata
+     * @param params  the window, level, precision and palette options
+     * @return a new transformed image, or the source when no lookup applies
+     */
+    private static ImageCV applyModalityLutToIntegerData(
+            PlanarImage img,
+            ImageAdapter adapter,
+            WindLevelParameters params) {
+        var modalityLookup = adapter.getModalityLookup(params, params.isInverseLut());
+        return modalityLookup == null ? img.toImageCV() : modalityLookup.lookup(img.toMat());
+    }
+
+    /**
+     * Applies a modality lookup when present without modifying the source image.
+     *
+     * @param imageSource    the source image retained by the caller
+     * @param modalityLookup the modality LUT, or null when the modality stage is an identity
+     * @return the transformed image, or the source when no LUT applies
+     */
+    private static ImageCV applyModalityTransformation(PlanarImage imageSource, LookupTableCV modalityLookup) {
+        return modalityLookup == null ? imageSource.toImageCV() : modalityLookup.lookup(imageSource.toMat());
+    }
+
+    /**
+     * Applies the selected VOI and presentation tables, releasing superseded VOI intermediates.
+     *
+     * @param imageModalityTransformed the caller-owned output of the modality stage
+     * @param adapter                  the image adapter providing frame-specific pixel and LUT metadata
+     * @param params                   the window, level, precision and palette options
+     * @return the transformed image, which may alias the input
+     */
+    private static ImageCV applyVoiAndPresentationLuts(
+            ImageCV imageModalityTransformed,
+            ImageAdapter adapter,
+            WindLevelParameters params) {
+        var presentationState = params.getPresentationState();
+        Optional<LookupTableCV> presentationLut = presentationState == null ? Optional.empty()
+                : presentationState.getPrLut();
+        var lutShape = params.getLutShape();
+        LookupTableCV voiLookup = null;
+        if (presentationLut.isEmpty() || (lutShape != null && lutShape.getLookup() != null)) {
+            voiLookup = adapter.getVOILookup(params);
+        }
+
+        var imageVoiTransformed = voiLookup == null ? imageModalityTransformed
+                : voiLookup.lookup(imageModalityTransformed);
+
+        ImageCV result = null;
+        try {
+            result = presentationLut.map(lut -> lut.lookup(imageVoiTransformed)).orElse(imageVoiTransformed);
+            return result;
+        } finally {
+            releaseIntermediate(imageVoiTransformed, imageModalityTransformed, result);
+        }
+    }
+
+    /**
+     * Builds the stored-sample mask and adapts the frame-local modality slope for discarded low bits.
+     *
+     * @param desc       the image metadata and frame-specific LUT state
+     * @param frameIndex the zero-based image frame index
+     * @param bitsStored the number of meaningful stored bits per sample
+     * @return the bit mask retaining stored pixel bits
+     */
+    private static int calculateOverlayMask(ImageDescriptor desc, int frameIndex, int bitsStored) {
+        int highBit = desc.getHighBit();
+        int high = highBit + 1;
+        int mask = (1 << high) - 1;
+        if (high > bitsStored) {
+            mask -= (1 << (high - bitsStored)) - 1;
+            adaptModalityLutForOverlay(desc, frameIndex, high - bitsStored);
+        }
+        return mask;
+    }
+
+    /**
+     * Calculates a finite positive rescale range, enforcing a one-unit minimum for 32-bit integer pixels.
+     *
+     * @param high     the upper window bound
+     * @param low      the lower window bound
+     * @param dataType the OpenCV pixel type, including its channel count
+     * @return the positive rescale range
+     */
+    private static double calculateRange(double high, double low, int dataType) {
+        double range = high - low;
+        if (!Double.isFinite(range) || range <= 0.0) {
+            return 1.0;
+        }
+        return range < 1.0 && CvType.depth(dataType) == CvType.CV_32S ? 1.0 : range;
     }
 
     /**
@@ -305,19 +417,35 @@ public class ImageRendering {
     }
 
     /**
-     * Applies the frame modality transform without taking ownership of the input image.
+     * Rescales floating-point or 32-bit integer pixels to the requested unsigned output precision.
      *
-     * @param img     the input image retained by the caller
-     * @param adapter the image adapter providing frame-specific pixel and LUT metadata
-     * @param params  the window, level, precision and palette options
-     * @return a new transformed image, or the source when no lookup applies
+     * @param imageSource the source image retained by the caller
+     * @param params      the window, level, precision and palette options
+     * @param dataType    the OpenCV pixel type, including its channel count
+     * @return a new rendered image with the source channel count
      */
-    private static ImageCV applyModalityLutToIntegerData(
-            PlanarImage img,
-            ImageAdapter adapter,
-            WindLevelParameters params) {
-        var modalityLookup = adapter.getModalityLookup(params, params.isInverseLut());
-        return modalityLookup == null ? img.toImageCV() : modalityLookup.lookup(img.toMat());
+    private static ImageCV processFloatingPointDataForVoi(
+            PlanarImage imageSource,
+            WindLevelParameters params,
+            int dataType) {
+        double window = params.getWindow();
+        double level = params.getLevel();
+
+        double low = level - window / 2.0;
+        double high = level + window / 2.0;
+        double range = calculateRange(high, low, dataType);
+        int bits = ImageAdapter.voiOutputBits(params);
+        if (bits > 8) {
+            double maxOut = (1 << bits) - 1.0;
+            double slope = maxOut / range;
+            var result = new ImageCV();
+            ImageCV.toMat(imageSource).convertTo(result, CvType.CV_16U, slope, maxOut - slope * high);
+            return result;
+        }
+        double slope = 255.0 / range;
+        double yIntercept = 255.0 - slope * high;
+
+        return ImageTransformer.rescaleToByte(ImageCV.toMat(imageSource), slope, yIntercept);
     }
 
     /**
@@ -360,36 +488,27 @@ public class ImageRendering {
     }
 
     /**
-     * Applies modality, VOI and presentation lookups while releasing superseded intermediates.
+     * Releases an owned intermediate unless it aliases the caller's source or the returned result.
      *
-     * @param imageSource the source image retained by the caller
-     * @param adapter     the image adapter providing frame-specific pixel and LUT metadata
-     * @param params      the window, level, precision and palette options
-     * @return the rendered image, which may alias the source
+     * @param image  the temporary image, or {@code null} if no image was created
+     * @param source the image owned by the caller
+     * @param result the image whose ownership is transferred to the caller, or {@code null} on failure
      */
-    static ImageCV applyLookupChain(PlanarImage imageSource, ImageAdapter adapter, WindLevelParameters params) {
-        var modalityLookup = adapter.getModalityLookup(params, params.isInverseLut());
-        var imageModalityTransformed = applyModalityTransformation(imageSource, modalityLookup);
-
-        ImageCV result = null;
-        try {
-            result = shouldSkipVoiLutForColorImage(params, adapter.getImageDescriptor()) ? imageModalityTransformed
-                    : applyVoiAndPresentationLuts(imageModalityTransformed, adapter, params);
-            return result;
-        } finally {
-            releaseIntermediate(imageModalityTransformed, imageSource, result);
+    private static void releaseIntermediate(PlanarImage image, PlanarImage source, PlanarImage result) {
+        if (image != null && image != source && image != result) {
+            image.release();
         }
     }
 
     /**
-     * Applies a modality lookup when present without modifying the source image.
+     * Checks whether unused bits can be masked in an 8-bit or 16-bit stored sample.
      *
-     * @param imageSource    the source image retained by the caller
-     * @param modalityLookup the modality LUT, or null when the modality stage is an identity
-     * @return the transformed image, or the source when no LUT applies
+     * @param bitsStored    the number of meaningful stored bits per sample
+     * @param bitsAllocated the number of allocated bits per sample
+     * @return whether an embedded-overlay mask is required
      */
-    private static ImageCV applyModalityTransformation(PlanarImage imageSource, LookupTableCV modalityLookup) {
-        return modalityLookup == null ? imageSource.toImageCV() : modalityLookup.lookup(imageSource.toMat());
+    private static boolean shouldApplyOverlayMask(int bitsStored, int bitsAllocated) {
+        return bitsStored < bitsAllocated && bitsAllocated >= 8 && bitsAllocated <= 16;
     }
 
     /**
@@ -415,141 +534,22 @@ public class ImageRendering {
     }
 
     /**
-     * Applies the selected VOI and presentation tables, releasing superseded VOI intermediates.
-     *
-     * @param imageModalityTransformed the caller-owned output of the modality stage
-     * @param adapter                  the image adapter providing frame-specific pixel and LUT metadata
-     * @param params                   the window, level, precision and palette options
-     * @return the transformed image, which may alias the input
+     * Data type categories for processing logic
      */
-    private static ImageCV applyVoiAndPresentationLuts(
-            ImageCV imageModalityTransformed,
-            ImageAdapter adapter,
-            WindLevelParameters params) {
-        var presentationState = params.getPresentationState();
-        Optional<LookupTableCV> presentationLut = presentationState == null ? Optional.empty()
-                : presentationState.getPrLut();
-        var lutShape = params.getLutShape();
-        LookupTableCV voiLookup = null;
-        if (presentationLut.isEmpty() || (lutShape != null && lutShape.getLookup() != null)) {
-            voiLookup = adapter.getVOILookup(params);
-        }
+    private enum DataTypeCategory {
+        /**
+         * The integer pixel processing category.
+         */
+        INTEGER,
+        /**
+         * The floating point pixel processing category.
+         */
+        FLOATING_POINT,
+        /**
+         * The unsupported pixel processing category.
+         */
+        UNSUPPORTED
 
-        var imageVoiTransformed = voiLookup == null ? imageModalityTransformed
-                : voiLookup.lookup(imageModalityTransformed);
-
-        ImageCV result = null;
-        try {
-            result = presentationLut.map(lut -> lut.lookup(imageVoiTransformed)).orElse(imageVoiTransformed);
-            return result;
-        } finally {
-            releaseIntermediate(imageVoiTransformed, imageModalityTransformed, result);
-        }
-    }
-
-    /**
-     * Rescales floating-point or 32-bit integer pixels to the requested unsigned output precision.
-     *
-     * @param imageSource the source image retained by the caller
-     * @param params      the window, level, precision and palette options
-     * @param dataType    the OpenCV pixel type, including its channel count
-     * @return a new rendered image with the source channel count
-     */
-    private static ImageCV processFloatingPointDataForVoi(
-            PlanarImage imageSource,
-            WindLevelParameters params,
-            int dataType) {
-        double window = params.getWindow();
-        double level = params.getLevel();
-
-        double low = level - window / 2.0;
-        double high = level + window / 2.0;
-        double range = calculateRange(high, low, dataType);
-        int bits = ImageAdapter.voiOutputBits(params);
-        if (bits > 8) {
-            double maxOut = (1 << bits) - 1.0;
-            double slope = maxOut / range;
-            var result = new ImageCV();
-            ImageCV.toMat(imageSource).convertTo(result, CvType.CV_16U, slope, maxOut - slope * high);
-            return result;
-        }
-        double slope = 255.0 / range;
-        double yIntercept = 255.0 - slope * high;
-
-        return ImageTransformer.rescaleToByte(ImageCV.toMat(imageSource), slope, yIntercept);
-    }
-
-    /**
-     * Calculates a finite positive rescale range, enforcing a one-unit minimum for 32-bit integer pixels.
-     *
-     * @param high     the upper window bound
-     * @param low      the lower window bound
-     * @param dataType the OpenCV pixel type, including its channel count
-     * @return the positive rescale range
-     */
-    private static double calculateRange(double high, double low, int dataType) {
-        double range = high - low;
-        if (!Double.isFinite(range) || range <= 0.0) {
-            return 1.0;
-        }
-        return range < 1.0 && CvType.depth(dataType) == CvType.CV_32S ? 1.0 : range;
-    }
-
-    /**
-     * Checks whether unused bits can be masked in an 8-bit or 16-bit stored sample.
-     *
-     * @param bitsStored    the number of meaningful stored bits per sample
-     * @param bitsAllocated the number of allocated bits per sample
-     * @return whether an embedded-overlay mask is required
-     */
-    private static boolean shouldApplyOverlayMask(int bitsStored, int bitsAllocated) {
-        return bitsStored < bitsAllocated && bitsAllocated >= 8 && bitsAllocated <= 16;
-    }
-
-    /**
-     * Builds the stored-sample mask and adapts the frame-local modality slope for discarded low bits.
-     *
-     * @param desc       the image metadata and frame-specific LUT state
-     * @param frameIndex the zero-based image frame index
-     * @param bitsStored the number of meaningful stored bits per sample
-     * @return the bit mask retaining stored pixel bits
-     */
-    private static int calculateOverlayMask(ImageDescriptor desc, int frameIndex, int bitsStored) {
-        int highBit = desc.getHighBit();
-        int high = highBit + 1;
-        int mask = (1 << high) - 1;
-        if (high > bitsStored) {
-            mask -= (1 << (high - bitsStored)) - 1;
-            adaptModalityLutForOverlay(desc, frameIndex, high - bitsStored);
-        }
-        return mask;
-    }
-
-    /**
-     * Installs a frame-local overlay-compensated module without mutating the shared modality defaults.
-     *
-     * @param desc        the image metadata and frame-specific LUT state
-     * @param frameIndex  the zero-based image frame index
-     * @param overlayBits the low-order overlay bits excluded from the stored sample
-     */
-    private static void adaptModalityLutForOverlay(ImageDescriptor desc, int frameIndex, int overlayBits) {
-        var modalityLut = desc.getModalityLutForFrame(frameIndex);
-        if (modalityLut != null) {
-            desc.setModalityLutForFrame(frameIndex, modalityLut.withOverlayBitMask(overlayBits));
-        }
-    }
-
-    /**
-     * Releases an owned intermediate unless it aliases the caller's source or the returned result.
-     *
-     * @param image  the temporary image, or {@code null} if no image was created
-     * @param source the image owned by the caller
-     * @param result the image whose ownership is transferred to the caller, or {@code null} on failure
-     */
-    private static void releaseIntermediate(PlanarImage image, PlanarImage source, PlanarImage result) {
-        if (image != null && image != source && image != result) {
-            image.release();
-        }
     }
 
 }

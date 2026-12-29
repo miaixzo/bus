@@ -41,16 +41,6 @@ public class AlipayConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Alipay platform key.
-     *
-     * @return stable Alipay platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return AlipayManifest.ID;
-    }
-
-    /**
      * Binds the Alipay manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -65,6 +55,16 @@ public class AlipayConnector implements VendorConnector {
                 List.of(
                         VendorRegistry
                                 .adapter(AlipayManifest.class, AlipaySourceAdapter::new, AlipayManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable Alipay platform key.
+     *
+     * @return stable Alipay platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return AlipayManifest.ID;
     }
 
 }

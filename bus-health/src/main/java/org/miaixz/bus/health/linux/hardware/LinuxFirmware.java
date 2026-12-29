@@ -85,12 +85,53 @@ final class LinuxFirmware extends AbstractFirmware {
     private final SupplierX<String> name = Memoizer.memoize(this::queryName);
 
     /**
-     * Queries the vc gen cmd.
+     * Returns the description.
      *
-     * @return the query vc gen cmd result
+     * @return the get description result
      */
-    private static VcGenCmdStrings queryVcGenCmd() {
-        return queryVcGenCmd(Executor.runNative("vcgencmd version"));
+    @Override
+    public String getDescription() {
+        return description.get();
+    }
+
+    /**
+     * Returns the manufacturer.
+     *
+     * @return the get manufacturer result
+     */
+    @Override
+    public String getManufacturer() {
+        return manufacturer.get();
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the get name result
+     */
+    @Override
+    public String getName() {
+        return name.get();
+    }
+
+    /**
+     * Returns the release date.
+     *
+     * @return the get release date result
+     */
+    @Override
+    public String getReleaseDate() {
+        return releaseDate.get();
+    }
+
+    /**
+     * Returns the version.
+     *
+     * @return the get version result
+     */
+    @Override
+    public String getVersion() {
+        return version.get();
     }
 
     /**
@@ -124,53 +165,16 @@ final class LinuxFirmware extends AbstractFirmware {
     }
 
     /**
-     * Returns the manufacturer.
+     * Queries the description.
      *
-     * @return the get manufacturer result
+     * @return the query description result
      */
-    @Override
-    public String getManufacturer() {
-        return manufacturer.get();
-    }
-
-    /**
-     * Returns the description.
-     *
-     * @return the get description result
-     */
-    @Override
-    public String getDescription() {
-        return description.get();
-    }
-
-    /**
-     * Returns the version.
-     *
-     * @return the get version result
-     */
-    @Override
-    public String getVersion() {
-        return version.get();
-    }
-
-    /**
-     * Returns the release date.
-     *
-     * @return the get release date result
-     */
-    @Override
-    public String getReleaseDate() {
-        return releaseDate.get();
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the get name result
-     */
-    @Override
-    public String getName() {
-        return name.get();
+    private String queryDescription() {
+        String result;
+        if ((result = Sysfs.queryBiosDescription()) == null && (result = vcGenCmd.get().getDescription()) == null) {
+            return Normal.UNKNOWN;
+        }
+        return result;
     }
 
     /**
@@ -187,27 +191,13 @@ final class LinuxFirmware extends AbstractFirmware {
     }
 
     /**
-     * Queries the description.
+     * Queries the name.
      *
-     * @return the query description result
+     * @return the query name result
      */
-    private String queryDescription() {
+    private String queryName() {
         String result;
-        if ((result = Sysfs.queryBiosDescription()) == null && (result = vcGenCmd.get().getDescription()) == null) {
-            return Normal.UNKNOWN;
-        }
-        return result;
-    }
-
-    /**
-     * Queries the version.
-     *
-     * @return the query version result
-     */
-    private String queryVersion() {
-        String result;
-        if ((result = Sysfs.queryBiosVersion(this.biosNameRev.get().getRight())) == null
-                && (result = vcGenCmd.get().getVersion()) == null) {
+        if ((result = biosNameRev.get().getLeft()) == null && (result = vcGenCmd.get().getName()) == null) {
             return Normal.UNKNOWN;
         }
         return result;
@@ -227,13 +217,23 @@ final class LinuxFirmware extends AbstractFirmware {
     }
 
     /**
-     * Queries the name.
+     * Queries the vc gen cmd.
      *
-     * @return the query name result
+     * @return the query vc gen cmd result
      */
-    private String queryName() {
+    private static VcGenCmdStrings queryVcGenCmd() {
+        return queryVcGenCmd(Executor.runNative("vcgencmd version"));
+    }
+
+    /**
+     * Queries the version.
+     *
+     * @return the query version result
+     */
+    private String queryVersion() {
         String result;
-        if ((result = biosNameRev.get().getLeft()) == null && (result = vcGenCmd.get().getName()) == null) {
+        if ((result = Sysfs.queryBiosVersion(this.biosNameRev.get().getRight())) == null
+                && (result = vcGenCmd.get().getVersion()) == null) {
             return Normal.UNKNOWN;
         }
         return result;
@@ -287,12 +287,12 @@ final class LinuxFirmware extends AbstractFirmware {
         }
 
         /**
-         * Returns the release date.
+         * Returns the description.
          *
-         * @return the release date
+         * @return the description
          */
-        String getReleaseDate() {
-            return releaseDate;
+        String getDescription() {
+            return description;
         }
 
         /**
@@ -305,15 +305,6 @@ final class LinuxFirmware extends AbstractFirmware {
         }
 
         /**
-         * Returns the version.
-         *
-         * @return the version
-         */
-        String getVersion() {
-            return version;
-        }
-
-        /**
          * Returns the name.
          *
          * @return the name
@@ -323,12 +314,21 @@ final class LinuxFirmware extends AbstractFirmware {
         }
 
         /**
-         * Returns the description.
+         * Returns the release date.
          *
-         * @return the description
+         * @return the release date
          */
-        String getDescription() {
-            return description;
+        String getReleaseDate() {
+            return releaseDate;
+        }
+
+        /**
+         * Returns the version.
+         *
+         * @return the version
+         */
+        String getVersion() {
+            return version;
         }
 
     }

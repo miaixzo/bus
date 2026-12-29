@@ -48,6 +48,16 @@ public class ListNode implements Node {
     }
 
     /**
+     * Returns a string representation of this list node.
+     *
+     * @return A string representation of the object.
+     */
+    @Override
+    public String toString() {
+        return this.names.toString();
+    }
+
+    /**
      * Retrieves the names or indices in the list, without removing single quotes.
      *
      * @return An array of names or indices.
@@ -68,16 +78,6 @@ public class ListNode implements Node {
         }
 
         return unWrappedNames;
-    }
-
-    /**
-     * Returns a string representation of this list node.
-     *
-     * @return A string representation of the object.
-     */
-    @Override
-    public String toString() {
-        return this.names.toString();
     }
 
 }

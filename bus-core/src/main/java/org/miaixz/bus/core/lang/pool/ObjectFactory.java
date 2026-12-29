@@ -30,6 +30,14 @@ package org.miaixz.bus.core.lang.pool;
 public interface ObjectFactory<T> {
 
     /**
+     * Destroys an object. This method defines the logic for disposing of an object when it is no longer needed or found
+     * to be invalid.
+     *
+     * @param t the object to be destroyed
+     */
+    void destroy(T t);
+
+    /**
      * Creates a new instance of the object.
      *
      * @return the newly created object
@@ -44,13 +52,5 @@ public interface ObjectFactory<T> {
      * @return {@code true} if the object is valid and usable, {@code false} otherwise
      */
     boolean validate(T t);
-
-    /**
-     * Destroys an object. This method defines the logic for disposing of an object when it is no longer needed or found
-     * to be invalid.
-     *
-     * @param t the object to be destroyed
-     */
-    void destroy(T t);
 
 }

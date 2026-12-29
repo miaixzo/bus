@@ -40,15 +40,6 @@ public class HiddenStemDay extends Replenish {
     }
 
     /**
-     * Gets the {@link HiddenStem} associated with this Hidden Stem Day.
-     *
-     * @return The {@link HiddenStem} instance.
-     */
-    public HiddenStem getHideHeavenStem() {
-        return (HiddenStem) tradition;
-    }
-
-    /**
      * Gets the name of the Heavenly Stem and its associated element for this Hidden Stem Day.
      *
      * @return The name of the Heavenly Stem and its element.
@@ -67,6 +58,15 @@ public class HiddenStemDay extends Replenish {
     @Override
     public String toString() {
         return String.format("%s第%d天", getName(), dayIndex + 1);
+    }
+
+    /**
+     * Gets the {@link HiddenStem} associated with this Hidden Stem Day.
+     *
+     * @return The {@link HiddenStem} instance.
+     */
+    public HiddenStem getHideHeavenStem() {
+        return (HiddenStem) tradition;
     }
 
 }

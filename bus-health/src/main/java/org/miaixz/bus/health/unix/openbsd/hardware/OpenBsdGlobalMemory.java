@@ -61,6 +61,55 @@ final class OpenBsdGlobalMemory extends AbstractGlobalMemory {
     private final SupplierX<VirtualMemory> vm = Memoizer.memoize(this::createVirtualMemory);
 
     /**
+     * Returns the available.
+     *
+     * @return the get available result
+     */
+    @Override
+    public long getAvailable() {
+        return available.get() * getPageSize();
+    }
+
+    /**
+     * Returns the page size.
+     *
+     * @return the get page size result
+     */
+    @Override
+    public long getPageSize() {
+        return pageSize.get();
+    }
+
+    /**
+     * Returns the total.
+     *
+     * @return the get total result
+     */
+    @Override
+    public long getTotal() {
+        return total.get();
+    }
+
+    /**
+     * Returns the virtual memory.
+     *
+     * @return the get virtual memory result
+     */
+    @Override
+    public VirtualMemory getVirtualMemory() {
+        return vm.get();
+    }
+
+    /**
+     * Creates the virtual memory.
+     *
+     * @return the create virtual memory result
+     */
+    private VirtualMemory createVirtualMemory() {
+        return new OpenBsdVirtualMemory(this);
+    }
+
+    /**
      * Queries the available.
      *
      * @return the query available result
@@ -86,15 +135,6 @@ final class OpenBsdGlobalMemory extends AbstractGlobalMemory {
     }
 
     /**
-     * Queries the phys mem.
-     *
-     * @return the query phys mem result
-     */
-    private static long queryPhysMem() {
-        return OpenBsdSysctlKit.sysctl("hw.physmem", 0L);
-    }
-
-    /**
      * Queries the page size.
      *
      * @return the query page size result
@@ -104,52 +144,12 @@ final class OpenBsdGlobalMemory extends AbstractGlobalMemory {
     }
 
     /**
-     * Returns the available.
+     * Queries the phys mem.
      *
-     * @return the get available result
+     * @return the query phys mem result
      */
-    @Override
-    public long getAvailable() {
-        return available.get() * getPageSize();
-    }
-
-    /**
-     * Returns the total.
-     *
-     * @return the get total result
-     */
-    @Override
-    public long getTotal() {
-        return total.get();
-    }
-
-    /**
-     * Returns the page size.
-     *
-     * @return the get page size result
-     */
-    @Override
-    public long getPageSize() {
-        return pageSize.get();
-    }
-
-    /**
-     * Returns the virtual memory.
-     *
-     * @return the get virtual memory result
-     */
-    @Override
-    public VirtualMemory getVirtualMemory() {
-        return vm.get();
-    }
-
-    /**
-     * Creates the virtual memory.
-     *
-     * @return the create virtual memory result
-     */
-    private VirtualMemory createVirtualMemory() {
-        return new OpenBsdVirtualMemory(this);
+    private static long queryPhysMem() {
+        return OpenBsdSysctlKit.sysctl("hw.physmem", 0L);
     }
 
 }

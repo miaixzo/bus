@@ -32,6 +32,12 @@ import org.miaixz.bus.fabric.Timeout;
 public interface Connector extends AutoCloseable {
 
     /**
+     * Closes this connector.
+     */
+    @Override
+    void close();
+
+    /**
      * Opens a network connection.
      *
      * @param address protocol address to connect
@@ -47,11 +53,5 @@ public interface Connector extends AutoCloseable {
      * @return true when this connector can open connections through that transport
      */
     boolean supports(Transport transport);
-
-    /**
-     * Closes this connector.
-     */
-    @Override
-    void close();
 
 }

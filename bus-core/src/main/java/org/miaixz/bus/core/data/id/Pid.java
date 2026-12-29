@@ -51,6 +51,15 @@ public enum Pid {
     }
 
     /**
+     * Gets the PID value.
+     *
+     * @return the pid
+     */
+    public int get() {
+        return this.pid;
+    }
+
+    /**
      * Gets the current process ID. It first gets the process name, reads the ID value before the '@', and if it does
      * not exist, it reads the hash value of the process name.
      *
@@ -68,15 +77,6 @@ public enum Pid {
         } else {
             return processName.hashCode();
         }
-    }
-
-    /**
-     * Gets the PID value.
-     *
-     * @return the pid
-     */
-    public int get() {
-        return this.pid;
     }
 
 }

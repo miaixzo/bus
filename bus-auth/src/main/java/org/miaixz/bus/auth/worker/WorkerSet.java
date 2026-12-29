@@ -116,22 +116,10 @@ public class WorkerSet {
     }
 
     /**
-     * {@return a new empty worker-set builder}
+     * {@return the required project attribute loader}
      */
-    public static Builder builder() {
-        return new Builder();
-    }
-
-    /**
-     * Requires one project port selected by a Source.
-     *
-     * @param <T>     port type
-     * @param value   selected port
-     * @param message missing-port message
-     * @return required port
-     */
-    private static <T> T required(final T value, final String message) {
-        return Assert.notNull(value, message);
+    public AttributeLoader attributeLoader() {
+        return required(attributeLoader, "Attribute loader is required by the selected Source driver");
     }
 
     /**
@@ -139,6 +127,27 @@ public class WorkerSet {
      */
     public BindingResolver bindingResolver() {
         return required(bindingResolver, "Binding resolver is required by the selected Source driver");
+    }
+
+    /**
+     * {@return a new empty worker-set builder}
+     */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /**
+     * {@return the required project certificate loader}
+     */
+    public CertificateLoader certificateLoader() {
+        return required(certificateLoader, "Certificate loader is required by the selected Source driver");
+    }
+
+    /**
+     * {@return the required project consent service}
+     */
+    public ConsentService consentService() {
+        return required(consentService, "Consent service is required by the selected Source driver");
     }
 
     /**
@@ -156,20 +165,6 @@ public class WorkerSet {
     }
 
     /**
-     * {@return the required project federation relation loader}
-     */
-    public FederationLoader federationLoader() {
-        return required(federationLoader, "Federation loader is required by the selected Source driver");
-    }
-
-    /**
-     * {@return the required project secret loader}
-     */
-    public SecretLoader secretLoader() {
-        return required(secretLoader, "Secret loader is required by the selected Source driver");
-    }
-
-    /**
      * {@return the required project credential store}
      */
     public CredentialStore credentialStore() {
@@ -177,45 +172,17 @@ public class WorkerSet {
     }
 
     /**
+     * {@return the required project federation relation loader}
+     */
+    public FederationLoader federationLoader() {
+        return required(federationLoader, "Federation loader is required by the selected Source driver");
+    }
+
+    /**
      * {@return the required project key loader}
      */
     public KeyLoader keyLoader() {
         return required(keyLoader, "Key loader is required by the selected Source driver");
-    }
-
-    /**
-     * {@return the required project certificate loader}
-     */
-    public CertificateLoader certificateLoader() {
-        return required(certificateLoader, "Certificate loader is required by the selected Source driver");
-    }
-
-    /**
-     * {@return the required project attribute loader}
-     */
-    public AttributeLoader attributeLoader() {
-        return required(attributeLoader, "Attribute loader is required by the selected Source driver");
-    }
-
-    /**
-     * {@return the required project resource loader}
-     */
-    public ResourceLoader resourceLoader() {
-        return required(resourceLoader, "Resource loader is required by the selected Source driver");
-    }
-
-    /**
-     * {@return the required project consent service}
-     */
-    public ConsentService consentService() {
-        return required(consentService, "Consent service is required by the selected Source driver");
-    }
-
-    /**
-     * {@return the required project Session worker}
-     */
-    public SessionWorker sessionWorker() {
-        return required(sessionWorker, "Session worker is required by the selected Source driver");
     }
 
     /**
@@ -241,6 +208,39 @@ public class WorkerSet {
                 case SESSION -> sessionWorker();
             }
         }
+    }
+
+    /**
+     * {@return the required project resource loader}
+     */
+    public ResourceLoader resourceLoader() {
+        return required(resourceLoader, "Resource loader is required by the selected Source driver");
+    }
+
+    /**
+     * {@return the required project secret loader}
+     */
+    public SecretLoader secretLoader() {
+        return required(secretLoader, "Secret loader is required by the selected Source driver");
+    }
+
+    /**
+     * {@return the required project Session worker}
+     */
+    public SessionWorker sessionWorker() {
+        return required(sessionWorker, "Session worker is required by the selected Source driver");
+    }
+
+    /**
+     * Requires one project port selected by a Source.
+     *
+     * @param <T>     port type
+     * @param value   selected port
+     * @param message missing-port message
+     * @return required port
+     */
+    private static <T> T required(final T value, final String message) {
+        return Assert.notNull(value, message);
     }
 
     /**
@@ -316,6 +316,17 @@ public class WorkerSet {
         }
 
         /**
+         * Sets the project attribute loader.
+         *
+         * @param value attribute loader
+         * @return this builder
+         */
+        public Builder attributeLoader(final AttributeLoader value) {
+            this.attributeLoader = Assert.notNull(value, "Attribute loader must not be null");
+            return this;
+        }
+
+        /**
          * Sets the project binding resolver.
          *
          * @param value binding resolver
@@ -323,6 +334,35 @@ public class WorkerSet {
          */
         public Builder bindingResolver(final BindingResolver value) {
             this.bindingResolver = Assert.notNull(value, "Binding resolver must not be null");
+            return this;
+        }
+
+        /**
+         * {@return an immutable worker-port selection}
+         */
+        public WorkerSet build() {
+            return new WorkerSet(this);
+        }
+
+        /**
+         * Sets the project certificate loader.
+         *
+         * @param value certificate loader
+         * @return this builder
+         */
+        public Builder certificateLoader(final CertificateLoader value) {
+            this.certificateLoader = Assert.notNull(value, "Certificate loader must not be null");
+            return this;
+        }
+
+        /**
+         * Sets the project consent service.
+         *
+         * @param value consent service
+         * @return this builder
+         */
+        public Builder consentService(final ConsentService value) {
+            this.consentService = Assert.notNull(value, "Consent service must not be null");
             return this;
         }
 
@@ -349,28 +389,6 @@ public class WorkerSet {
         }
 
         /**
-         * Sets the project federation relation loader.
-         *
-         * @param value federation relation loader
-         * @return this builder
-         */
-        public Builder federationLoader(final FederationLoader value) {
-            this.federationLoader = Assert.notNull(value, "Federation loader must not be null");
-            return this;
-        }
-
-        /**
-         * Sets the project secret loader.
-         *
-         * @param value secret loader
-         * @return this builder
-         */
-        public Builder secretLoader(final SecretLoader value) {
-            this.secretLoader = Assert.notNull(value, "Secret loader must not be null");
-            return this;
-        }
-
-        /**
          * Sets the project credential store.
          *
          * @param value credential store
@@ -378,6 +396,17 @@ public class WorkerSet {
          */
         public Builder credentialStore(final CredentialStore value) {
             this.credentialStore = Assert.notNull(value, "Credential store must not be null");
+            return this;
+        }
+
+        /**
+         * Sets the project federation relation loader.
+         *
+         * @param value federation relation loader
+         * @return this builder
+         */
+        public Builder federationLoader(final FederationLoader value) {
+            this.federationLoader = Assert.notNull(value, "Federation loader must not be null");
             return this;
         }
 
@@ -393,28 +422,6 @@ public class WorkerSet {
         }
 
         /**
-         * Sets the project certificate loader.
-         *
-         * @param value certificate loader
-         * @return this builder
-         */
-        public Builder certificateLoader(final CertificateLoader value) {
-            this.certificateLoader = Assert.notNull(value, "Certificate loader must not be null");
-            return this;
-        }
-
-        /**
-         * Sets the project attribute loader.
-         *
-         * @param value attribute loader
-         * @return this builder
-         */
-        public Builder attributeLoader(final AttributeLoader value) {
-            this.attributeLoader = Assert.notNull(value, "Attribute loader must not be null");
-            return this;
-        }
-
-        /**
          * Sets the project resource loader.
          *
          * @param value resource loader
@@ -426,13 +433,13 @@ public class WorkerSet {
         }
 
         /**
-         * Sets the project consent service.
+         * Sets the project secret loader.
          *
-         * @param value consent service
+         * @param value secret loader
          * @return this builder
          */
-        public Builder consentService(final ConsentService value) {
-            this.consentService = Assert.notNull(value, "Consent service must not be null");
+        public Builder secretLoader(final SecretLoader value) {
+            this.secretLoader = Assert.notNull(value, "Secret loader must not be null");
             return this;
         }
 
@@ -445,13 +452,6 @@ public class WorkerSet {
         public Builder sessionWorker(final SessionWorker value) {
             this.sessionWorker = Assert.notNull(value, "Session worker must not be null");
             return this;
-        }
-
-        /**
-         * {@return an immutable worker-port selection}
-         */
-        public WorkerSet build() {
-            return new WorkerSet(this);
         }
 
     }

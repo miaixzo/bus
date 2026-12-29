@@ -140,195 +140,24 @@ public class Http1Codec implements HttpCodec {
     }
 
     /**
-     * Writes a payload into a core.io sink.
+     * Returns whether the current exchange is still before its response status line.
      *
-     * @param sink    destination receiving payload bytes
-     * @param payload payload whose bytes are copied to the sink
-     * @throws IOException when reading or writing fails
-     */
-    private static void writePayload(final Sink sink, final Payload payload) throws IOException {
-        require(sink, "HTTP body sink");
-        require(payload, "Payload");
-        final Buffer buffer = new Buffer();
-        try (Source input = payload.source()) {
-            long read = input.read(buffer, Normal._8192);
-            while (read != Normal.__1) {
-                sink.write(buffer, read);
-                read = input.read(buffer, Normal._8192);
-            }
-        }
-    }
-
-    /**
-     * Casts a response source to its payload view.
-     *
-     * @param source response source to expose as a payload
-     * @return payload
-     */
-    private static Payload payload(final Source source) {
-        if (source instanceof Payload payload) {
-            return payload;
-        }
-        throw new InternalException("HTTP response source is not payload-backed");
-    }
-
-    /**
-     * Reuses the most recent immutable response-header block when every ordered name/value pair is identical. Parsing
-     * and framing validation still run for every response before this allocation optimization is applied.
-     *
-     * @param parsed validated response headers
-     * @return parsed headers or the identical cached instance
-     */
-    private static Headers canonicalResponseHeaders(final Headers parsed) {
-        final Headers cached = cachedResponseHeaders;
-        if (cached != null && sameHeaders(cached, parsed)) {
-            return cached;
-        }
-        cachedResponseHeaders = parsed;
-        return parsed;
-    }
-
-    /**
-     * Compares ordered header pairs without materializing map or list views.
-     *
-     * @param left  first immutable headers
-     * @param right second immutable headers
-     * @return true when all ordered names and values are equal
-     */
-    private static boolean sameHeaders(final Headers left, final Headers right) {
-        final int size = left.size();
-        if (size != right.size()) {
-            return false;
-        }
-        for (int index = Normal._0; index < size; index++) {
-            if (!left.name(index).equals(right.name(index)) || !left.value(index).equals(right.value(index))) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Parses response media.
-     *
-     * @param headers HTTP headers containing the response media type
-     * @return media
-     */
-    private static MediaType media(final Headers headers) {
-        final String contentType = headers.get(Http.Header.CONTENT_TYPE);
-        if (contentType == null) {
-            return MediaType.APPLICATION_OCTET_STREAM_TYPE;
-        }
-        final MediaCache cached = cachedResponseMedia;
-        if (cached != null && cached.value.equals(contentType)) {
-            return cached.media;
-        }
-        final MediaType parsed = MediaType.parse(contentType);
-        cachedResponseMedia = new MediaCache(contentType, parsed);
-        return parsed;
-    }
-
-    /**
-     * Applies a duration to a core.io timeout policy.
-     *
-     * @param timeoutPolicy timeout policy
-     * @param duration      duration applied to every timeout phase
-     */
-    private static void configureTimeout(final Timeout timeoutPolicy, final Duration duration) {
-        timeoutPolicy.timeout(duration);
-    }
-
-    /**
-     * Chooses the bounded timeout used by an early-close drain.
-     *
-     * @param configured configured response-body read timeout
-     * @return positive drain timeout capped at the HTTP/1 safety limit
-     */
-    private static Duration drainTimeout(final Duration configured) {
-        return configured == null || configured.isZero() || configured.isNegative()
-                || configured.compareTo(Builder.HTTP1_CODEC_MAX_DRAIN_DURATION) > Normal._0
-                        ? Builder.HTTP1_CODEC_MAX_DRAIN_DURATION
-                        : configured;
-    }
-
-    /**
-     * Validates required references.
-     *
-     * @param value reference to validate
-     * @param name  field name
-     * @param <T>   value type
-     * @return the validated reference
-     */
-    private static <T> T require(final T value, final String name) {
-        if (value == null) {
-            throw new ValidateException(name + " must not be null");
-        }
-        return value;
-    }
-
-    /**
-     * Writes request metadata, headers, and body.
-     *
-     * @param request HTTP request whose metadata and body are written
+     * @return {@code true} until the response status line is read
      */
     @Override
-    public void writeRequest(final HttpRequest request) {
-        final HttpRequest current = require(request, "HTTP request");
-        beforeResponse = true;
-        timeout = current.timeout();
-        state.set(CodecState.BUSY);
-        writeHeaders(current);
-        if (current.body().length() == Normal._0) {
-            state.set(CodecState.IDLE);
-            return;
-        }
-        try (Sink sink = createRequestBody(current)) {
-            writePayload(sink, current.body().payload());
-            sink.flush();
-        } catch (final IOException e) {
-            throw new SocketException("Unable to write HTTP request body", e);
-        }
-        state.set(CodecState.IDLE);
+    public boolean beforeResponse() {
+        return beforeResponse;
     }
 
     /**
-     * Writes the HTTP/1 request line and headers.
-     *
-     * @param request HTTP request supplying the request line and headers
+     * Cancels this codec.
      */
-    public void writeHeaders(final HttpRequest request) {
-        final HttpRequest current = require(request, "HTTP request");
-        Http1Framing.validate(current.headers());
-        final Buffer encoded = writeBuffer;
-        encoded.writeUtf8(HttpLine.request(current)).writeUtf8(Symbol.CRLF);
-        for (int index = Normal._0; index < current.headers().size(); index++) {
-            encoded.writeUtf8(HttpLine.header(current.headers().name(index), current.headers().value(index)))
-                    .writeUtf8(Symbol.CRLF);
+    @Override
+    public void cancel() {
+        final CodecState previous = state.getAndSet(CodecState.CANCELLED);
+        if (previous != CodecState.CANCELLED) {
+            connection.close();
         }
-        encoded.writeUtf8(Symbol.CRLF);
-        write(encoded);
-    }
-
-    /**
-     * Creates a request stream sink for the current request framing.
-     *
-     * @param request HTTP request whose framing determines the sink
-     * @return stream sink
-     */
-    public Sink createRequestBody(final HttpRequest request) {
-        final HttpRequest current = require(request, "HTTP request");
-        Http1Framing.validate(current.headers());
-        final long declared = Http1Framing.declaredLength(current.headers());
-        if (Http1Framing.chunked(current.headers())) {
-            return new ChunkedSink(this);
-        }
-        if (declared >= Normal._0) {
-            if (current.body().length() >= Normal._0 && current.body().length() != declared) {
-                throw new ProtocolException("HTTP request body length mismatch");
-            }
-            return new FixedSink(this, declared);
-        }
-        return new UnknownSink(this);
     }
 
     /**
@@ -364,21 +193,60 @@ public class Http1Codec implements HttpCodec {
     }
 
     /**
-     * Returns response trailers.
+     * Returns whether the connection can be reused.
      *
-     * @return trailers
+     * @return true when reusable
      */
-    private Headers trailers() {
-        return trailers.get();
+    @Override
+    public boolean reusable() {
+        return state.get() == CodecState.IDLE && bodyComplete.get() && !connectionClose.get() && connection.healthy();
     }
 
     /**
-     * Stores response trailers.
+     * Writes request metadata, headers, and body.
      *
-     * @param headers trailers
+     * @param request HTTP request whose metadata and body are written
      */
-    private void trailers(final Headers headers) {
-        trailers.set(require(headers, "HTTP trailers"));
+    @Override
+    public void writeRequest(final HttpRequest request) {
+        final HttpRequest current = require(request, "HTTP request");
+        beforeResponse = true;
+        timeout = current.timeout();
+        state.set(CodecState.BUSY);
+        writeHeaders(current);
+        if (current.body().length() == Normal._0) {
+            state.set(CodecState.IDLE);
+            return;
+        }
+        try (Sink sink = createRequestBody(current)) {
+            writePayload(sink, current.body().payload());
+            sink.flush();
+        } catch (final IOException e) {
+            throw new SocketException("Unable to write HTTP request body", e);
+        }
+        state.set(CodecState.IDLE);
+    }
+
+    /**
+     * Creates a request stream sink for the current request framing.
+     *
+     * @param request HTTP request whose framing determines the sink
+     * @return stream sink
+     */
+    public Sink createRequestBody(final HttpRequest request) {
+        final HttpRequest current = require(request, "HTTP request");
+        Http1Framing.validate(current.headers());
+        final long declared = Http1Framing.declaredLength(current.headers());
+        if (Http1Framing.chunked(current.headers())) {
+            return new ChunkedSink(this);
+        }
+        if (declared >= Normal._0) {
+            if (current.body().length() >= Normal._0 && current.body().length() != declared) {
+                throw new ProtocolException("HTTP request body length mismatch");
+            }
+            return new FixedSink(this, declared);
+        }
+        return new UnknownSink(this);
     }
 
     /**
@@ -390,6 +258,98 @@ public class Http1Codec implements HttpCodec {
     public Source openResponseBody(final HttpResponse response) {
         final HttpResponse current = require(response, "HTTP response");
         return openResponseBody(current.request(), current.code(), current.headers(), media(current.headers()));
+    }
+
+    /**
+     * Writes the HTTP/1 request line and headers.
+     *
+     * @param request HTTP request supplying the request line and headers
+     */
+    public void writeHeaders(final HttpRequest request) {
+        final HttpRequest current = require(request, "HTTP request");
+        Http1Framing.validate(current.headers());
+        final Buffer encoded = writeBuffer;
+        encoded.writeUtf8(HttpLine.request(current)).writeUtf8(Symbol.CRLF);
+        for (int index = Normal._0; index < current.headers().size(); index++) {
+            encoded.writeUtf8(HttpLine.header(current.headers().name(index), current.headers().value(index)))
+                    .writeUtf8(Symbol.CRLF);
+        }
+        encoded.writeUtf8(Symbol.CRLF);
+        write(encoded);
+    }
+
+    /**
+     * Marks response body closed before completion.
+     */
+    private void abandonBody() {
+        bodyComplete.set(false);
+        connectionClose.set(true);
+    }
+
+    /**
+     * Reuses the most recent immutable response-header block when every ordered name/value pair is identical. Parsing
+     * and framing validation still run for every response before this allocation optimization is applied.
+     *
+     * @param parsed validated response headers
+     * @return parsed headers or the identical cached instance
+     */
+    private static Headers canonicalResponseHeaders(final Headers parsed) {
+        final Headers cached = cachedResponseHeaders;
+        if (cached != null && sameHeaders(cached, parsed)) {
+            return cached;
+        }
+        cachedResponseHeaders = parsed;
+        return parsed;
+    }
+
+    /**
+     * Marks response body complete.
+     */
+    private void completeBody() {
+        bodyComplete.set(true);
+    }
+
+    /**
+     * Applies a duration to a core.io timeout policy.
+     *
+     * @param timeoutPolicy timeout policy
+     * @param duration      duration applied to every timeout phase
+     */
+    private static void configureTimeout(final Timeout timeoutPolicy, final Duration duration) {
+        timeoutPolicy.timeout(duration);
+    }
+
+    /**
+     * Chooses the bounded timeout used by an early-close drain.
+     *
+     * @param configured configured response-body read timeout
+     * @return positive drain timeout capped at the HTTP/1 safety limit
+     */
+    private static Duration drainTimeout(final Duration configured) {
+        return configured == null || configured.isZero() || configured.isNegative()
+                || configured.compareTo(Builder.HTTP1_CODEC_MAX_DRAIN_DURATION) > Normal._0
+                        ? Builder.HTTP1_CODEC_MAX_DRAIN_DURATION
+                        : configured;
+    }
+
+    /**
+     * Parses response media.
+     *
+     * @param headers HTTP headers containing the response media type
+     * @return media
+     */
+    private static MediaType media(final Headers headers) {
+        final String contentType = headers.get(Http.Header.CONTENT_TYPE);
+        if (contentType == null) {
+            return MediaType.APPLICATION_OCTET_STREAM_TYPE;
+        }
+        final MediaCache cached = cachedResponseMedia;
+        if (cached != null && cached.value.equals(contentType)) {
+            return cached.media;
+        }
+        final MediaType parsed = MediaType.parse(contentType);
+        cachedResponseMedia = new MediaCache(contentType, parsed);
+        return parsed;
     }
 
     /**
@@ -426,79 +386,16 @@ public class Http1Codec implements HttpCodec {
     }
 
     /**
-     * Cancels this codec.
+     * Casts a response source to its payload view.
+     *
+     * @param source response source to expose as a payload
+     * @return payload
      */
-    @Override
-    public void cancel() {
-        final CodecState previous = state.getAndSet(CodecState.CANCELLED);
-        if (previous != CodecState.CANCELLED) {
-            connection.close();
+    private static Payload payload(final Source source) {
+        if (source instanceof Payload payload) {
+            return payload;
         }
-    }
-
-    /**
-     * Returns whether the connection can be reused.
-     *
-     * @return true when reusable
-     */
-    @Override
-    public boolean reusable() {
-        return state.get() == CodecState.IDLE && bodyComplete.get() && !connectionClose.get() && connection.healthy();
-    }
-
-    /**
-     * Returns whether the current exchange is still before its response status line.
-     *
-     * @return {@code true} until the response status line is read
-     */
-    @Override
-    public boolean beforeResponse() {
-        return beforeResponse;
-    }
-
-    /**
-     * Marks response body complete.
-     */
-    private void completeBody() {
-        bodyComplete.set(true);
-    }
-
-    /**
-     * Marks response body closed before completion.
-     */
-    private void abandonBody() {
-        bodyComplete.set(false);
-        connectionClose.set(true);
-    }
-
-    /**
-     * Writes ASCII text.
-     *
-     * @param value ASCII text to encode and write
-     */
-    private void writeText(final String value) {
-        write(writeBuffer.writeUtf8(value));
-    }
-
-    /**
-     * Writes a whole buffer to the connection.
-     *
-     * @param source buffer whose remaining bytes are written
-     */
-    private void write(final Buffer source) {
-        final Buffer payload = require(source, "HTTP write buffer");
-        configureTimeout(sink.timeout(), timeout.write());
-        while (payload.size() > Normal._0) {
-            final long before = payload.size();
-            try {
-                sink.write(payload, payload.size());
-            } catch (final IOException e) {
-                throw new SocketException("HTTP write failed", e);
-            }
-            if (payload.size() == before) {
-                Thread.yield();
-            }
-        }
+        throw new InternalException("HTTP response source is not payload-backed");
     }
 
     /**
@@ -551,6 +448,118 @@ public class Http1Codec implements HttpCodec {
     }
 
     /**
+     * Validates required references.
+     *
+     * @param value reference to validate
+     * @param name  field name
+     * @param <T>   value type
+     * @return the validated reference
+     */
+    private static <T> T require(final T value, final String name) {
+        if (value == null) {
+            throw new ValidateException(name + " must not be null");
+        }
+        return value;
+    }
+
+    /**
+     * Compares ordered header pairs without materializing map or list views.
+     *
+     * @param left  first immutable headers
+     * @param right second immutable headers
+     * @return true when all ordered names and values are equal
+     */
+    private static boolean sameHeaders(final Headers left, final Headers right) {
+        final int size = left.size();
+        if (size != right.size()) {
+            return false;
+        }
+        for (int index = Normal._0; index < size; index++) {
+            if (!left.name(index).equals(right.name(index)) || !left.value(index).equals(right.value(index))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Returns response trailers.
+     *
+     * @return trailers
+     */
+    private Headers trailers() {
+        return trailers.get();
+    }
+
+    /**
+     * Stores response trailers.
+     *
+     * @param headers trailers
+     */
+    private void trailers(final Headers headers) {
+        trailers.set(require(headers, "HTTP trailers"));
+    }
+
+    /**
+     * Writes a whole buffer to the connection.
+     *
+     * @param source buffer whose remaining bytes are written
+     */
+    private void write(final Buffer source) {
+        final Buffer payload = require(source, "HTTP write buffer");
+        configureTimeout(sink.timeout(), timeout.write());
+        while (payload.size() > Normal._0) {
+            final long before = payload.size();
+            try {
+                sink.write(payload, payload.size());
+            } catch (final IOException e) {
+                throw new SocketException("HTTP write failed", e);
+            }
+            if (payload.size() == before) {
+                Thread.yield();
+            }
+        }
+    }
+
+    /**
+     * Writes a payload into a core.io sink.
+     *
+     * @param sink    destination receiving payload bytes
+     * @param payload payload whose bytes are copied to the sink
+     * @throws IOException when reading or writing fails
+     */
+    private static void writePayload(final Sink sink, final Payload payload) throws IOException {
+        require(sink, "HTTP body sink");
+        require(payload, "Payload");
+        final Buffer buffer = new Buffer();
+        try (Source input = payload.source()) {
+            long read = input.read(buffer, Normal._8192);
+            while (read != Normal.__1) {
+                sink.write(buffer, read);
+                read = input.read(buffer, Normal._8192);
+            }
+        }
+    }
+
+    /**
+     * Writes ASCII text.
+     *
+     * @param value ASCII text to encode and write
+     */
+    private void writeText(final String value) {
+        write(writeBuffer.writeUtf8(value));
+    }
+
+    /**
+     * Cached immutable response media parse.
+     *
+     * @param value original Content-Type header value
+     * @param media parsed immutable media type
+     */
+    private record MediaCache(String value, MediaType media) {
+    }
+
+    /**
      * Connection-local codec activity independent from the public connection lifecycle.
      */
     private enum CodecState {
@@ -573,15 +582,6 @@ public class Http1Codec implements HttpCodec {
     }
 
     /**
-     * Cached immutable response media parse.
-     *
-     * @param value original Content-Type header value
-     * @param media parsed immutable media type
-     */
-    private record MediaCache(String value, MediaType media) {
-    }
-
-    /**
      * Network reader that preserves the response stream position.
      */
     private static final class NetworkReader {
@@ -599,6 +599,136 @@ public class Http1Codec implements HttpCodec {
         private NetworkReader(final Connection connection) {
             final Connection current = require(connection, "Network connection");
             this.source = IoKit.buffer(current.source());
+        }
+
+        /**
+         * Materializes and consumes the currently buffered header line after a cache miss.
+         *
+         * @return header line removed from the input buffer
+         */
+        private String consumeHeaderLine() {
+            try {
+                return source.readUtf8LineStrict(Normal._8192);
+            } catch (final EOFException e) {
+                throw new SocketException("HTTP stream reached EOF", e);
+            } catch (final IOException e) {
+                throw new SocketException("HTTP read failed", e);
+            }
+        }
+
+        /**
+         * Consumes a CRLF sequence.
+         *
+         * @param timeout maximum duration allowed while consuming the delimiter
+         */
+        private void expectCrlf(final Duration timeout) {
+            final int cr = read(timeout);
+            final int lf = read(timeout);
+            if (cr != Symbol.C_CR || lf != Symbol.C_LF) {
+                throw new ProtocolException("Invalid HTTP chunk delimiter");
+            }
+        }
+
+        /**
+         * Returns the logical line length without a trailing CR.
+         *
+         * @param rawLength buffered header-line length before removing a trailing carriage return
+         * @return header-line length without a trailing carriage return
+         */
+        private int headerContentLength(final int rawLength) {
+            return rawLength > Normal._0 && source.getBuffer().getByte(rawLength - Normal._1) == Symbol.C_CR
+                    ? rawLength - Normal._1
+                    : rawLength;
+        }
+
+        /**
+         * Finds a byte in the currently buffered header line.
+         *
+         * @param value  byte value to locate in the buffered header
+         * @param length number of bytes in the buffered region to inspect
+         * @return index of the requested byte, or -1 if it is not present in the inspected range
+         */
+        private int headerIndexOf(final int value, final int length) {
+            final Buffer buffer = source.getBuffer();
+            for (int index = Normal._0; index < length; index++) {
+                if ((buffer.getByte(index) & Builder.UNSIGNED_BYTE_MASK) == value) {
+                    return index;
+                }
+            }
+            return Normal.__1;
+        }
+
+        /**
+         * Compares a buffered ASCII span with a cached header string.
+         *
+         * @param value byte value to locate in the buffered header
+         * @param start inclusive first byte index in the buffered header
+         * @param end   exclusive final byte index in the buffered header
+         * @return whether the buffered ASCII span equals the cached header string
+         */
+        private boolean headerMatches(final String value, final int start, final int end) {
+            if (value.length() != end - start) {
+                return false;
+            }
+            final Buffer buffer = source.getBuffer();
+            for (int offset = Normal._0; offset < value.length(); offset++) {
+                if (value.charAt(offset) != (buffer.getByte(start + offset) & Builder.UNSIGNED_BYTE_MASK)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /**
+         * Finds the exclusive final non-whitespace header value byte.
+         *
+         * @param start  inclusive first byte index in the buffered header
+         * @param length number of bytes in the buffered region to inspect
+         * @return exclusive index after the last non-whitespace value byte
+         */
+        private int headerValueEnd(final int start, final int length) {
+            final Buffer buffer = source.getBuffer();
+            int index = length;
+            while (index > start
+                    && (buffer.getByte(index - Normal._1) & Builder.UNSIGNED_BYTE_MASK) <= Symbol.C_SPACE) {
+                index--;
+            }
+            return index;
+        }
+
+        /**
+         * Finds the first non-whitespace header value byte.
+         *
+         * @param start  inclusive first byte index in the buffered header
+         * @param length number of bytes in the buffered region to inspect
+         * @return index of the first non-whitespace value byte
+         */
+        private int headerValueStart(final int start, final int length) {
+            final Buffer buffer = source.getBuffer();
+            int index = start;
+            while (index < length && (buffer.getByte(index) & Builder.UNSIGNED_BYTE_MASK) <= Symbol.C_SPACE) {
+                index++;
+            }
+            return index;
+        }
+
+        /**
+         * Returns the raw byte count before LF while leaving the header line buffered.
+         *
+         * @param timeout timeout governing the I/O operation
+         * @return number of bytes before the buffered line-feed delimiter
+         */
+        private int peekHeaderLine(final Duration timeout) {
+            configureTimeout(source.timeout(), timeout);
+            try {
+                final long newline = source.indexOf((byte) Symbol.C_LF, Normal._0, Normal._8192 + Normal._1);
+                if (newline < Normal._0) {
+                    throw new ProtocolException("HTTP response header line exceeds 8192 bytes or reached EOF");
+                }
+                return (int) newline;
+            } catch (final IOException e) {
+                throw new SocketException("HTTP read failed", e);
+            }
         }
 
         /**
@@ -709,123 +839,6 @@ public class Http1Codec implements HttpCodec {
         }
 
         /**
-         * Returns the raw byte count before LF while leaving the header line buffered.
-         *
-         * @param timeout timeout governing the I/O operation
-         * @return number of bytes before the buffered line-feed delimiter
-         */
-        private int peekHeaderLine(final Duration timeout) {
-            configureTimeout(source.timeout(), timeout);
-            try {
-                final long newline = source.indexOf((byte) Symbol.C_LF, Normal._0, Normal._8192 + Normal._1);
-                if (newline < Normal._0) {
-                    throw new ProtocolException("HTTP response header line exceeds 8192 bytes or reached EOF");
-                }
-                return (int) newline;
-            } catch (final IOException e) {
-                throw new SocketException("HTTP read failed", e);
-            }
-        }
-
-        /**
-         * Returns the logical line length without a trailing CR.
-         *
-         * @param rawLength buffered header-line length before removing a trailing carriage return
-         * @return header-line length without a trailing carriage return
-         */
-        private int headerContentLength(final int rawLength) {
-            return rawLength > Normal._0 && source.getBuffer().getByte(rawLength - Normal._1) == Symbol.C_CR
-                    ? rawLength - Normal._1
-                    : rawLength;
-        }
-
-        /**
-         * Finds a byte in the currently buffered header line.
-         *
-         * @param value  byte value to locate in the buffered header
-         * @param length number of bytes in the buffered region to inspect
-         * @return index of the requested byte, or -1 if it is not present in the inspected range
-         */
-        private int headerIndexOf(final int value, final int length) {
-            final Buffer buffer = source.getBuffer();
-            for (int index = Normal._0; index < length; index++) {
-                if ((buffer.getByte(index) & Builder.UNSIGNED_BYTE_MASK) == value) {
-                    return index;
-                }
-            }
-            return Normal.__1;
-        }
-
-        /**
-         * Finds the first non-whitespace header value byte.
-         *
-         * @param start  inclusive first byte index in the buffered header
-         * @param length number of bytes in the buffered region to inspect
-         * @return index of the first non-whitespace value byte
-         */
-        private int headerValueStart(final int start, final int length) {
-            final Buffer buffer = source.getBuffer();
-            int index = start;
-            while (index < length && (buffer.getByte(index) & Builder.UNSIGNED_BYTE_MASK) <= Symbol.C_SPACE) {
-                index++;
-            }
-            return index;
-        }
-
-        /**
-         * Finds the exclusive final non-whitespace header value byte.
-         *
-         * @param start  inclusive first byte index in the buffered header
-         * @param length number of bytes in the buffered region to inspect
-         * @return exclusive index after the last non-whitespace value byte
-         */
-        private int headerValueEnd(final int start, final int length) {
-            final Buffer buffer = source.getBuffer();
-            int index = length;
-            while (index > start
-                    && (buffer.getByte(index - Normal._1) & Builder.UNSIGNED_BYTE_MASK) <= Symbol.C_SPACE) {
-                index--;
-            }
-            return index;
-        }
-
-        /**
-         * Compares a buffered ASCII span with a cached header string.
-         *
-         * @param value byte value to locate in the buffered header
-         * @param start inclusive first byte index in the buffered header
-         * @param end   exclusive final byte index in the buffered header
-         * @return whether the buffered ASCII span equals the cached header string
-         */
-        private boolean headerMatches(final String value, final int start, final int end) {
-            if (value.length() != end - start) {
-                return false;
-            }
-            final Buffer buffer = source.getBuffer();
-            for (int offset = Normal._0; offset < value.length(); offset++) {
-                if (value.charAt(offset) != (buffer.getByte(start + offset) & Builder.UNSIGNED_BYTE_MASK)) {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        /**
-         * Materializes and consumes the currently buffered header line after a cache miss.
-         *
-         * @return header line removed from the input buffer
-         */
-        private String consumeHeaderLine() {
-            try {
-                return source.readUtf8LineStrict(Normal._8192);
-            } catch (final EOFException e) {
-                throw new SocketException("HTTP stream reached EOF", e);
-            } catch (final IOException e) {
-                throw new SocketException("HTTP read failed", e);
-            }
-        }
-
-        /**
          * Consumes a cached header line and its LF delimiter without decoding.
          *
          * @param rawLength buffered header-line length before removing a trailing carriage return
@@ -835,19 +848,6 @@ public class Http1Codec implements HttpCodec {
                 source.skip(rawLength + Normal._1);
             } catch (final IOException e) {
                 throw new SocketException("HTTP read failed", e);
-            }
-        }
-
-        /**
-         * Consumes a CRLF sequence.
-         *
-         * @param timeout maximum duration allowed while consuming the delimiter
-         */
-        private void expectCrlf(final Duration timeout) {
-            final int cr = read(timeout);
-            final int lf = read(timeout);
-            if (cr != Symbol.C_CR || lf != Symbol.C_LF) {
-                throw new ProtocolException("Invalid HTTP chunk delimiter");
             }
         }
 
@@ -883,12 +883,11 @@ public class Http1Codec implements HttpCodec {
         }
 
         /**
-         * Returns written bytes.
-         *
-         * @return written bytes
+         * Closes the sink.
          */
-        public long written() {
-            return written;
+        @Override
+        public void close() {
+            closed = true;
         }
 
         /**
@@ -910,6 +909,24 @@ public class Http1Codec implements HttpCodec {
         }
 
         /**
+         * Returns written bytes.
+         *
+         * @return written bytes
+         */
+        public long written() {
+            return written;
+        }
+
+        /**
+         * Ensures sink is open.
+         */
+        void ensureOpen() {
+            if (closed) {
+                throw new StatefulException("HTTP body sink is closed");
+            }
+        }
+
+        /**
          * Writes buffered bytes to the connection and consumes them from the source buffer.
          *
          * @param source    source buffer
@@ -924,23 +941,6 @@ public class Http1Codec implements HttpCodec {
             final Buffer payload = new Buffer();
             payload.write(source, byteCount);
             codec.write(payload);
-        }
-
-        /**
-         * Closes the sink.
-         */
-        @Override
-        public void close() {
-            closed = true;
-        }
-
-        /**
-         * Ensures sink is open.
-         */
-        void ensureOpen() {
-            if (closed) {
-                throw new StatefulException("HTTP body sink is closed");
-            }
         }
 
     }
@@ -967,6 +967,17 @@ public class Http1Codec implements HttpCodec {
         }
 
         /**
+         * Closes the sink.
+         */
+        @Override
+        public void close() {
+            if (written != expected) {
+                throw new ProtocolException("HTTP fixed body length mismatch");
+            }
+            super.close();
+        }
+
+        /**
          * Writes fixed bytes.
          *
          * @param source    buffer containing the fixed-length body bytes
@@ -987,17 +998,6 @@ public class Http1Codec implements HttpCodec {
             written += byteCount;
         }
 
-        /**
-         * Closes the sink.
-         */
-        @Override
-        public void close() {
-            if (written != expected) {
-                throw new ProtocolException("HTTP fixed body length mismatch");
-            }
-            super.close();
-        }
-
     }
 
     /**
@@ -1012,6 +1012,16 @@ public class Http1Codec implements HttpCodec {
          */
         private ChunkedSink(final Http1Codec codec) {
             super(codec);
+        }
+
+        /**
+         * Closes the sink with the terminal chunk.
+         */
+        @Override
+        public void close() {
+            ensureOpen();
+            codec.writeText(Normal._0 + Symbol.CRLF + Symbol.CRLF);
+            super.close();
         }
 
         /**
@@ -1035,16 +1045,6 @@ public class Http1Codec implements HttpCodec {
             writeToConnection(source, byteCount);
             codec.writeText(Symbol.CRLF);
             written += byteCount;
-        }
-
-        /**
-         * Closes the sink with the terminal chunk.
-         */
-        @Override
-        public void close() {
-            ensureOpen();
-            codec.writeText(Normal._0 + Symbol.CRLF + Symbol.CRLF);
-            super.close();
         }
 
     }
@@ -1104,52 +1104,6 @@ public class Http1Codec implements HttpCodec {
         }
 
         /**
-         * Returns zero length.
-         *
-         * @return zero
-         */
-        @Override
-        public long length() {
-            return 0;
-        }
-
-        /**
-         * Returns this empty body as its own source.
-         *
-         * @return empty source
-         */
-        @Override
-        public Source source() {
-            return this;
-        }
-
-        /**
-         * Reads from the empty source.
-         *
-         * @param sink      destination buffer
-         * @param byteCount maximum bytes to read
-         * @return zero for zero-length reads, otherwise -1
-         */
-        @Override
-        public long read(final Buffer sink, final long byteCount) {
-            require(sink, "Target buffer");
-            if (byteCount < Normal._0) {
-                throw new IllegalArgumentException("byteCount < 0: " + byteCount);
-            }
-            return byteCount == Normal._0 ? Normal._0 : Normal.__1;
-        }
-
-        /**
-         * Returns source timeout.
-         *
-         * @return timeout
-         */
-        @Override
-        public Timeout timeout() {
-            return Timeout.NONE;
-        }
-
-        /**
          * Returns empty bytes.
          *
          * @return bytes
@@ -1169,6 +1123,60 @@ public class Http1Codec implements HttpCodec {
         public byte[] bytes(final long maxBytes) {
             Payload.validateMaterializeMaxBytes(maxBytes);
             return Normal.EMPTY_BYTE_ARRAY;
+        }
+
+        /**
+         * Closes this source.
+         */
+        @Override
+        public void close() {
+            codec.completeBody();
+        }
+
+        /**
+         * Returns zero length.
+         *
+         * @return zero
+         */
+        @Override
+        public long length() {
+            return 0;
+        }
+
+        /**
+         * Reads from the empty source.
+         *
+         * @param sink      destination buffer
+         * @param byteCount maximum bytes to read
+         * @return zero for zero-length reads, otherwise -1
+         */
+        @Override
+        public long read(final Buffer sink, final long byteCount) {
+            require(sink, "Target buffer");
+            if (byteCount < Normal._0) {
+                throw new IllegalArgumentException("byteCount < 0: " + byteCount);
+            }
+            return byteCount == Normal._0 ? Normal._0 : Normal.__1;
+        }
+
+        /**
+         * Returns repeatability.
+         *
+         * @return true
+         */
+        @Override
+        public boolean repeatable() {
+            return true;
+        }
+
+        /**
+         * Returns this empty body as its own source.
+         *
+         * @return empty source
+         */
+        @Override
+        public Source source() {
+            return this;
         }
 
         /**
@@ -1198,21 +1206,13 @@ public class Http1Codec implements HttpCodec {
         }
 
         /**
-         * Returns repeatability.
+         * Returns source timeout.
          *
-         * @return true
+         * @return timeout
          */
         @Override
-        public boolean repeatable() {
-            return true;
-        }
-
-        /**
-         * Closes this source.
-         */
-        @Override
-        public void close() {
-            codec.completeBody();
+        public Timeout timeout() {
+            return Timeout.NONE;
         }
 
     }
@@ -1274,100 +1274,6 @@ public class Http1Codec implements HttpCodec {
         }
 
         /**
-         * Returns the completion state of this message's own framing decoder.
-         *
-         * @return completed only after the full body and framing have been consumed
-         */
-        @Override
-        public State state() {
-            if (input instanceof FixedInputStream fixed && fixed.remaining == Normal._0
-                    || input instanceof ChunkedInputStream chunked && chunked.done
-                    || input instanceof UnknownInputStream unknown && unknown.done) {
-                return State.COMPLETED;
-            }
-            return closed ? State.CANCELLED : opened ? State.RUNNING : State.NEW;
-        }
-
-        /**
-         * Returns length.
-         *
-         * @return length
-         */
-        @Override
-        public long length() {
-            return length;
-        }
-
-        /**
-         * Opens this one-shot network body as a source.
-         *
-         * @return network source
-         */
-        @Override
-        public Source source() {
-            open();
-            return this;
-        }
-
-        /**
-         * Reads bytes from the HTTP response body stream.
-         *
-         * @param sink      destination buffer
-         * @param byteCount maximum bytes to read
-         * @return bytes read, or -1 at end of stream
-         */
-        @Override
-        public long read(final Buffer sink, final long byteCount) {
-            require(sink, "Target buffer");
-            if (byteCount < Normal._0) {
-                throw new IllegalArgumentException("byteCount < 0: " + byteCount);
-            }
-            if (byteCount == Normal._0) {
-                return Normal._0;
-            }
-            final InputStream source = current == null ? open() : current;
-            byte[] transfer = scratch;
-            if (transfer == null) {
-                transfer = new byte[Normal._8192];
-                scratch = transfer;
-            }
-            final int requested = (int) Math.min(byteCount, transfer.length);
-            try {
-                final int read = source.read(transfer, Normal._0, requested);
-                if (read > Normal._0) {
-                    sink.write(transfer, Normal._0, read);
-                }
-                return read;
-            } catch (final IOException e) {
-                throw new SocketException("Unable to read HTTP response body", e);
-            }
-        }
-
-        /**
-         * Returns source timeout.
-         *
-         * @return timeout
-         */
-        @Override
-        public Timeout timeout() {
-            return Timeout.NONE;
-        }
-
-        /**
-         * Opens the underlying network input once.
-         *
-         * @return active input stream
-         */
-        private InputStream open() {
-            if (opened) {
-                throw new StatefulException("HTTP response body can only be opened once");
-            }
-            opened = true;
-            current = input;
-            return current;
-        }
-
-        /**
          * Reads all bytes.
          *
          * @return bytes
@@ -1416,6 +1322,111 @@ public class Http1Codec implements HttpCodec {
         }
 
         /**
+         * Closes current source.
+         */
+        @Override
+        public void close() {
+            if (closed) {
+                return;
+            }
+            closed = true;
+            boolean drained = false;
+            if (input instanceof FixedInputStream fixed) {
+                drained = fixed.drain();
+            } else if (input instanceof ChunkedInputStream chunked) {
+                drained = chunked.drain();
+            }
+            try {
+                input.close();
+            } catch (final IOException e) {
+                throw new SocketException("Unable to close HTTP response body", e);
+            }
+            if (!drained) {
+                codec.abandonBody();
+            }
+        }
+
+        /**
+         * Returns length.
+         *
+         * @return length
+         */
+        @Override
+        public long length() {
+            return length;
+        }
+
+        /**
+         * Reads bytes from the HTTP response body stream.
+         *
+         * @param sink      destination buffer
+         * @param byteCount maximum bytes to read
+         * @return bytes read, or -1 at end of stream
+         */
+        @Override
+        public long read(final Buffer sink, final long byteCount) {
+            require(sink, "Target buffer");
+            if (byteCount < Normal._0) {
+                throw new IllegalArgumentException("byteCount < 0: " + byteCount);
+            }
+            if (byteCount == Normal._0) {
+                return Normal._0;
+            }
+            final InputStream source = current == null ? open() : current;
+            byte[] transfer = scratch;
+            if (transfer == null) {
+                transfer = new byte[Normal._8192];
+                scratch = transfer;
+            }
+            final int requested = (int) Math.min(byteCount, transfer.length);
+            try {
+                final int read = source.read(transfer, Normal._0, requested);
+                if (read > Normal._0) {
+                    sink.write(transfer, Normal._0, read);
+                }
+                return read;
+            } catch (final IOException e) {
+                throw new SocketException("Unable to read HTTP response body", e);
+            }
+        }
+
+        /**
+         * Returns repeatability.
+         *
+         * @return false
+         */
+        @Override
+        public boolean repeatable() {
+            return false;
+        }
+
+        /**
+         * Opens this one-shot network body as a source.
+         *
+         * @return network source
+         */
+        @Override
+        public Source source() {
+            open();
+            return this;
+        }
+
+        /**
+         * Returns the completion state of this message's own framing decoder.
+         *
+         * @return completed only after the full body and framing have been consumed
+         */
+        @Override
+        public State state() {
+            if (input instanceof FixedInputStream fixed && fixed.remaining == Normal._0
+                    || input instanceof ChunkedInputStream chunked && chunked.done
+                    || input instanceof UnknownInputStream unknown && unknown.done) {
+                return State.COMPLETED;
+            }
+            return closed ? State.CANCELLED : opened ? State.RUNNING : State.NEW;
+        }
+
+        /**
          * Reads text.
          *
          * @param charset charset used to decode materialized body bytes
@@ -1440,38 +1451,27 @@ public class Http1Codec implements HttpCodec {
         }
 
         /**
-         * Returns repeatability.
+         * Returns source timeout.
          *
-         * @return false
+         * @return timeout
          */
         @Override
-        public boolean repeatable() {
-            return false;
+        public Timeout timeout() {
+            return Timeout.NONE;
         }
 
         /**
-         * Closes current source.
+         * Opens the underlying network input once.
+         *
+         * @return active input stream
          */
-        @Override
-        public void close() {
-            if (closed) {
-                return;
+        private InputStream open() {
+            if (opened) {
+                throw new StatefulException("HTTP response body can only be opened once");
             }
-            closed = true;
-            boolean drained = false;
-            if (input instanceof FixedInputStream fixed) {
-                drained = fixed.drain();
-            } else if (input instanceof ChunkedInputStream chunked) {
-                drained = chunked.drain();
-            }
-            try {
-                input.close();
-            } catch (final IOException e) {
-                throw new SocketException("Unable to close HTTP response body", e);
-            }
-            if (!drained) {
-                codec.abandonBody();
-            }
+            opened = true;
+            current = input;
+            return current;
         }
 
     }
@@ -1520,6 +1520,17 @@ public class Http1Codec implements HttpCodec {
             this.timeout = require(timeout, "Timeout");
             this.remaining = length;
             this.codec = require(codec, "HTTP codec");
+        }
+
+        /**
+         * Closes the stream.
+         */
+        @Override
+        public void close() {
+            closed = true;
+            if (remaining > Normal._0) {
+                codec.abandonBody();
+            }
         }
 
         /**
@@ -1577,17 +1588,6 @@ public class Http1Codec implements HttpCodec {
                 codec.completeBody();
             }
             return read;
-        }
-
-        /**
-         * Closes the stream.
-         */
-        @Override
-        public void close() {
-            closed = true;
-            if (remaining > Normal._0) {
-                codec.abandonBody();
-            }
         }
 
         /**
@@ -1681,6 +1681,17 @@ public class Http1Codec implements HttpCodec {
         }
 
         /**
+         * Closes the stream.
+         */
+        @Override
+        public void close() {
+            closed = true;
+            if (!done) {
+                codec.abandonBody();
+            }
+        }
+
+        /**
          * Reads one byte.
          *
          * @return byte or EOF
@@ -1742,53 +1753,6 @@ public class Http1Codec implements HttpCodec {
         }
 
         /**
-         * Closes the stream.
-         */
-        @Override
-        public void close() {
-            closed = true;
-            if (!done) {
-                codec.abandonBody();
-            }
-        }
-
-        /**
-         * Reads the next chunk size.
-         */
-        private void readChunkSize() {
-            final String line = reader.readLine(timeout.read());
-            final int semicolon = line.indexOf(Symbol.C_SEMICOLON);
-            final String size = semicolon < Normal._0 ? line : line.substring(Normal._0, semicolon);
-            try {
-                remaining = Integer.parseUnsignedInt(size.trim(), 16);
-            } catch (final NumberFormatException e) {
-                throw new ProtocolException("Invalid HTTP chunk size", e);
-            }
-            if (remaining == Normal._0) {
-                readTrailers();
-                done = true;
-                codec.completeBody();
-            }
-        }
-
-        /**
-         * Reads response trailers.
-         */
-        private void readTrailers() {
-            final Headers.Builder builder = Headers.builder();
-            String line = reader.readLine(timeout.read());
-            while (!line.isEmpty()) {
-                final int colon = line.indexOf(Symbol.COLON);
-                if (colon <= Normal._0) {
-                    throw new ProtocolException("Invalid HTTP trailer line");
-                }
-                builder.add(line.substring(Normal._0, colon), line.substring(colon + Normal._1).trim());
-                line = reader.readLine(timeout.read());
-            }
-            codec.trailers(builder.build());
-        }
-
-        /**
          * Drains at most 64 KiB of chunked framing before deciding reuse.
          *
          * @return {@code true} when the terminal chunk and trailers were consumed
@@ -1845,6 +1809,42 @@ public class Http1Codec implements HttpCodec {
                 reader.expectCrlf(activeTimeout);
             }
             return read;
+        }
+
+        /**
+         * Reads the next chunk size.
+         */
+        private void readChunkSize() {
+            final String line = reader.readLine(timeout.read());
+            final int semicolon = line.indexOf(Symbol.C_SEMICOLON);
+            final String size = semicolon < Normal._0 ? line : line.substring(Normal._0, semicolon);
+            try {
+                remaining = Integer.parseUnsignedInt(size.trim(), 16);
+            } catch (final NumberFormatException e) {
+                throw new ProtocolException("Invalid HTTP chunk size", e);
+            }
+            if (remaining == Normal._0) {
+                readTrailers();
+                done = true;
+                codec.completeBody();
+            }
+        }
+
+        /**
+         * Reads response trailers.
+         */
+        private void readTrailers() {
+            final Headers.Builder builder = Headers.builder();
+            String line = reader.readLine(timeout.read());
+            while (!line.isEmpty()) {
+                final int colon = line.indexOf(Symbol.COLON);
+                if (colon <= Normal._0) {
+                    throw new ProtocolException("Invalid HTTP trailer line");
+                }
+                builder.add(line.substring(Normal._0, colon), line.substring(colon + Normal._1).trim());
+                line = reader.readLine(timeout.read());
+            }
+            codec.trailers(builder.build());
         }
 
     }

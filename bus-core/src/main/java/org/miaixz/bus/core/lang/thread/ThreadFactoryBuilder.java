@@ -71,12 +71,89 @@ public class ThreadFactoryBuilder implements Builder<ThreadFactory> {
     }
 
     /**
+     * Builds a new {@link ThreadFactory} with the configured settings.
+     *
+     * @return a new {@link ThreadFactory}.
+     */
+    @Override
+    public ThreadFactory build() {
+        return build(this);
+    }
+
+    /**
      * Creates a new {@code ThreadFactoryBuilder}.
      *
      * @return a new {@code ThreadFactoryBuilder}.
      */
     public static ThreadFactoryBuilder of() {
         return new ThreadFactoryBuilder();
+    }
+
+    /**
+     * Sets whether the created threads should be daemon threads.
+     *
+     * @param daemon `true` for daemon threads, `false` otherwise.
+     * @return this builder instance.
+     */
+    public ThreadFactoryBuilder setDaemon(final boolean daemon) {
+        this.daemon = daemon;
+        return this;
+    }
+
+    /**
+     * Sets the prefix for thread names. For example, with a prefix of "my-thread-", threads will be named
+     * "my-thread-0", "my-thread-1", etc.
+     *
+     * @param namePrefix The thread name prefix.
+     * @return this builder instance.
+     */
+    public ThreadFactoryBuilder setNamePrefix(final String namePrefix) {
+        this.namePrefix = namePrefix;
+        return this;
+    }
+
+    /**
+     * Sets the priority for created threads.
+     *
+     * @param priority The thread priority.
+     * @return this builder instance.
+     * @see Thread#MIN_PRIORITY
+     * @see Thread#NORM_PRIORITY
+     * @see Thread#MAX_PRIORITY
+     */
+    public ThreadFactoryBuilder setPriority(final int priority) {
+        if (priority < Thread.MIN_PRIORITY) {
+            throw new IllegalArgumentException(
+                    StringKit.format("Thread priority ({}) must be >= {}", priority, Thread.MIN_PRIORITY));
+        }
+        if (priority > Thread.MAX_PRIORITY) {
+            throw new IllegalArgumentException(
+                    StringKit.format("Thread priority ({}) must be <= {}", priority, Thread.MAX_PRIORITY));
+        }
+        this.priority = priority;
+        return this;
+    }
+
+    /**
+     * Sets the backing {@link ThreadFactory} to be used for creating new threads.
+     *
+     * @param backingThreadFactory The backing `ThreadFactory`.
+     * @return this builder instance.
+     */
+    public ThreadFactoryBuilder setThreadFactory(final ThreadFactory backingThreadFactory) {
+        this.backingThreadFactory = backingThreadFactory;
+        return this;
+    }
+
+    /**
+     * Sets the handler for uncaught exceptions.
+     *
+     * @param uncaughtExceptionHandler The {@link UncaughtExceptionHandler}.
+     * @return this builder instance.
+     */
+    public ThreadFactoryBuilder setUncaughtExceptionHandler(final UncaughtExceptionHandler uncaughtExceptionHandler) {
+        this.uncaughtExceptionHandler = uncaughtExceptionHandler;
+        return this;
     }
 
     /**
@@ -109,83 +186,6 @@ public class ThreadFactoryBuilder implements Builder<ThreadFactory> {
             }
             return thread;
         };
-    }
-
-    /**
-     * Sets the backing {@link ThreadFactory} to be used for creating new threads.
-     *
-     * @param backingThreadFactory The backing `ThreadFactory`.
-     * @return this builder instance.
-     */
-    public ThreadFactoryBuilder setThreadFactory(final ThreadFactory backingThreadFactory) {
-        this.backingThreadFactory = backingThreadFactory;
-        return this;
-    }
-
-    /**
-     * Sets the prefix for thread names. For example, with a prefix of "my-thread-", threads will be named
-     * "my-thread-0", "my-thread-1", etc.
-     *
-     * @param namePrefix The thread name prefix.
-     * @return this builder instance.
-     */
-    public ThreadFactoryBuilder setNamePrefix(final String namePrefix) {
-        this.namePrefix = namePrefix;
-        return this;
-    }
-
-    /**
-     * Sets whether the created threads should be daemon threads.
-     *
-     * @param daemon `true` for daemon threads, `false` otherwise.
-     * @return this builder instance.
-     */
-    public ThreadFactoryBuilder setDaemon(final boolean daemon) {
-        this.daemon = daemon;
-        return this;
-    }
-
-    /**
-     * Sets the priority for created threads.
-     *
-     * @param priority The thread priority.
-     * @return this builder instance.
-     * @see Thread#MIN_PRIORITY
-     * @see Thread#NORM_PRIORITY
-     * @see Thread#MAX_PRIORITY
-     */
-    public ThreadFactoryBuilder setPriority(final int priority) {
-        if (priority < Thread.MIN_PRIORITY) {
-            throw new IllegalArgumentException(
-                    StringKit.format("Thread priority ({}) must be >= {}", priority, Thread.MIN_PRIORITY));
-        }
-        if (priority > Thread.MAX_PRIORITY) {
-            throw new IllegalArgumentException(
-                    StringKit.format("Thread priority ({}) must be <= {}", priority, Thread.MAX_PRIORITY));
-        }
-        this.priority = priority;
-        return this;
-    }
-
-    /**
-     * Sets the handler for uncaught exceptions.
-     *
-     * @param uncaughtExceptionHandler The {@link UncaughtExceptionHandler}.
-     * @return this builder instance.
-     */
-    public ThreadFactoryBuilder setUncaughtExceptionHandler(final UncaughtExceptionHandler uncaughtExceptionHandler) {
-        this.uncaughtExceptionHandler = uncaughtExceptionHandler;
-        return this;
-    }
-
-    /**
-     * Builds a new {@link ThreadFactory} with the configured settings.
-     *
-     * @return a new {@link ThreadFactory}.
-     */
-    @Override
-    public ThreadFactory build() {
-        return build(this);
     }
 
 }

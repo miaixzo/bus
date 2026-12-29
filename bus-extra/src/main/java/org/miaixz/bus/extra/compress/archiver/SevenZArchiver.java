@@ -99,15 +99,6 @@ public class SevenZArchiver implements Archiver {
     }
 
     /**
-     * Gets the {@link SevenZOutputFile} to allow for custom settings.
-     *
-     * @return The {@link SevenZOutputFile}.
-     */
-    public SevenZOutputFile getSevenZOutputFile() {
-        return this.sevenZOutputFile;
-    }
-
-    /**
      * Adds a file or directory to the 7-Zip archive with optional filtering and path editing. Directories are processed
      * recursively.
      * <p>
@@ -129,24 +120,6 @@ public class SevenZArchiver implements Archiver {
             final PredicateX<File> filter) {
         try {
             addInternal(file, path, fileNameEditor, filter);
-        } catch (final IOException e) {
-            throw new InternalException(e);
-        }
-        return this;
-    }
-
-    /**
-     * Finishes the archive creation, writing any pending data.
-     * <p>
-     * Finishes the archive creation, writing any pending data.
-     * </p>
-     *
-     * @return this {@code SevenZArchiver} instance for method chaining
-     */
-    @Override
-    public SevenZArchiver finish() {
-        try {
-            this.sevenZOutputFile.finish();
         } catch (final IOException e) {
             throw new InternalException(e);
         }
@@ -176,6 +149,33 @@ public class SevenZArchiver implements Archiver {
             }
         }
         IoKit.closeQuietly(this.sevenZOutputFile);
+    }
+
+    /**
+     * Finishes the archive creation, writing any pending data.
+     * <p>
+     * Finishes the archive creation, writing any pending data.
+     * </p>
+     *
+     * @return this {@code SevenZArchiver} instance for method chaining
+     */
+    @Override
+    public SevenZArchiver finish() {
+        try {
+            this.sevenZOutputFile.finish();
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        }
+        return this;
+    }
+
+    /**
+     * Gets the {@link SevenZOutputFile} to allow for custom settings.
+     *
+     * @return The {@link SevenZOutputFile}.
+     */
+    public SevenZOutputFile getSevenZOutputFile() {
+        return this.sevenZOutputFile;
     }
 
     /**

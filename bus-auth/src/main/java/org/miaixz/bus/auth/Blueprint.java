@@ -46,20 +46,6 @@ public class Blueprint {
     }
 
     /**
-     * Copies common audit identity and timestamps into a detached entity.
-     *
-     * @param source source audit entity
-     * @param target detached target audit entity
-     */
-    private static void copyAudit(final Audit source, final Audit target) {
-        target.setId(source.getId());
-        target.setCreator(source.getCreator());
-        target.setCreated(source.getCreated());
-        target.setModifier(source.getModifier());
-        target.setModified(source.getModified());
-    }
-
-    /**
      * Creates a detached Library copy.
      *
      * @param source Blueprint Library
@@ -127,82 +113,17 @@ public class Blueprint {
     }
 
     /**
-     * Identifies the managed resource represented by a Blueprint entry.
+     * Copies common audit identity and timestamps into a detached entity.
+     *
+     * @param source source audit entity
+     * @param target detached target audit entity
      */
-    public enum Kind implements Enumers<Kind> {
-
-        /**
-         * Managed authentication Library entry.
-         */
-        LIBRARY(1),
-
-        /**
-         * Protocol-neutral Provider entity that groups one or more Sources under a Library.
-         */
-        PROVIDER(2),
-
-        /**
-         * Protocol or Vendor Source, including both client-role and server-role configurations.
-         */
-        SOURCE(3);
-
-        /**
-         * Stable persistence code independent of declaration order.
-         */
-        private final int code;
-
-        /**
-         * Creates a resource kind with its stable persistence code.
-         *
-         * @param code stable persistence code
-         */
-        Kind(final int code) {
-            this.code = code;
-        }
-
-        /**
-         * Returns the stable persistence code for this resource kind.
-         *
-         * @return stable resource kind code
-         */
-        @Override
-        public int code() {
-            return code;
-        }
-
-    }
-
-    /**
-     * Represents one type-safe Blueprint entry accepted by the framework boundary.
-     * <p>
-     * Projects may load subclasses of the three framework entities, but an entry always projects them to their exact
-     * framework base type. This prevents a project subtype from being advertised after its project-owned fields have
-     * intentionally been discarded.
-     * </p>
-     */
-    public interface Entry {
-
-        /**
-         * Returns the exact resource category.
-         *
-         * @return Blueprint kind
-         */
-        Kind kind();
-
-        /**
-         * Returns whether this entry participates in the compiled runtime view.
-         *
-         * @return {@code true} when enabled
-         */
-        boolean enabled();
-
-        /**
-         * Returns a detached framework entity.
-         *
-         * @return mutable copy that cannot change this entry
-         */
-        Entity resource();
-
+    private static void copyAudit(final Audit source, final Audit target) {
+        target.setId(source.getId());
+        target.setCreator(source.getCreator());
+        target.setCreated(source.getCreated());
+        target.setModifier(source.getModifier());
+        target.setModified(source.getModified());
     }
 
     /**
@@ -322,6 +243,85 @@ public class Blueprint {
         public Source resource() {
             return copy(resource);
         }
+
+    }
+
+    /**
+     * Identifies the managed resource represented by a Blueprint entry.
+     */
+    public enum Kind implements Enumers<Kind> {
+
+        /**
+         * Managed authentication Library entry.
+         */
+        LIBRARY(1),
+
+        /**
+         * Protocol-neutral Provider entity that groups one or more Sources under a Library.
+         */
+        PROVIDER(2),
+
+        /**
+         * Protocol or Vendor Source, including both client-role and server-role configurations.
+         */
+        SOURCE(3);
+
+        /**
+         * Stable persistence code independent of declaration order.
+         */
+        private final int code;
+
+        /**
+         * Creates a resource kind with its stable persistence code.
+         *
+         * @param code stable persistence code
+         */
+        Kind(final int code) {
+            this.code = code;
+        }
+
+        /**
+         * Returns the stable persistence code for this resource kind.
+         *
+         * @return stable resource kind code
+         */
+        @Override
+        public int code() {
+            return code;
+        }
+
+    }
+
+    /**
+     * Represents one type-safe Blueprint entry accepted by the framework boundary.
+     * <p>
+     * Projects may load subclasses of the three framework entities, but an entry always projects them to their exact
+     * framework base type. This prevents a project subtype from being advertised after its project-owned fields have
+     * intentionally been discarded.
+     * </p>
+     */
+    public interface Entry {
+
+        /**
+         * Returns whether this entry participates in the compiled runtime view.
+         *
+         * @return {@code true} when enabled
+         */
+        boolean enabled();
+
+        /**
+         * Returns the exact resource category.
+         *
+         * @return Blueprint kind
+         */
+        Kind kind();
+
+        /**
+         * Returns a detached framework entity.
+         *
+         * @return mutable copy that cannot change this entry
+         */
+        Entity resource();
 
     }
 

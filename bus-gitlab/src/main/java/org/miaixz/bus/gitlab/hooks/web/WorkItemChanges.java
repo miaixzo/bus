@@ -56,16 +56,6 @@ public class WorkItemChanges extends EventChanges {
     }
 
     /**
-     * Sets the heath status.
-     *
-     * @param heathStatus the heath status value
-     */
-
-    public void setHeathStatus(ChangeContainer<String> heathStatus) {
-        this.heathStatus = heathStatus;
-    }
-
-    /**
      * Returns the last edited at.
      *
      * @return the result
@@ -73,6 +63,16 @@ public class WorkItemChanges extends EventChanges {
 
     public ChangeContainer<Date> getLastEditedAt() {
         return lastEditedAt;
+    }
+
+    /**
+     * Sets the heath status.
+     *
+     * @param heathStatus the heath status value
+     */
+
+    public void setHeathStatus(ChangeContainer<String> heathStatus) {
+        this.heathStatus = heathStatus;
     }
 
     /**

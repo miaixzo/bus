@@ -60,44 +60,6 @@ public abstract class AbstractApi implements Constants {
     }
 
     /**
-     * Returns the project ID or path from the provided Long, String, or Project instance.
-     *
-     * @param obj the object to determine the ID or path from
-     * @return the project ID or path from the provided Long, String, or Project instance
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Object getProjectIdOrPath(Object obj) throws RelevantException {
-
-        if (obj == null) {
-            throw (new RuntimeException("Cannot determine ID or path from null object"));
-        } else if (obj instanceof Long) {
-            return (obj);
-        } else if (obj instanceof Integer) {
-            // Compatibility with older version of gitlab-api:
-            return Long.valueOf(((Integer) obj).longValue());
-        } else if (obj instanceof String) {
-            return (urlEncode(((String) obj).trim()));
-        } else if (obj instanceof Project) {
-
-            Long id = ((Project) obj).getId();
-            if (id != null && id.longValue() > 0) {
-                return (id);
-            }
-
-            String path = ((Project) obj).getPathWithNamespace();
-            if (path != null && path.trim().length() > 0) {
-                return (urlEncode(path.trim()));
-            }
-
-            throw (new RuntimeException("Cannot determine ID or path from provided Project instance"));
-
-        } else {
-            throw (new RuntimeException("Cannot determine ID or path from provided " + obj.getClass().getSimpleName()
-                    + " instance, must be Long, String, or a Project instance"));
-        }
-    }
-
-    /**
      * Returns the group ID or path from the provided Long, String, or Group instance.
      *
      * @param obj the object to determine the ID or path from
@@ -132,44 +94,6 @@ public abstract class AbstractApi implements Constants {
         } else {
             throw (new RuntimeException("Cannot determine ID or path from provided " + obj.getClass().getSimpleName()
                     + " instance, must be Long, String, or a Group instance"));
-        }
-    }
-
-    /**
-     * Returns the user ID or path from the provided Long, String, or User instance.
-     *
-     * @param obj the object to determine the ID or username from
-     * @return the user ID or username from the provided Long, String, or User instance
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Object getUserIdOrUsername(Object obj) throws RelevantException {
-
-        if (obj == null) {
-            throw (new RuntimeException("Cannot determine ID or username from null object"));
-        } else if (obj instanceof Long) {
-            return (obj);
-        } else if (obj instanceof Integer) {
-            // Compatibility with older version of gitlab-api:
-            return Long.valueOf(((Integer) obj).longValue());
-        } else if (obj instanceof String) {
-            return (urlEncode(((String) obj).trim()));
-        } else if (obj instanceof User) {
-
-            Long id = ((User) obj).getId();
-            if (id != null && id.longValue() > 0) {
-                return (id);
-            }
-
-            String username = ((User) obj).getUsername();
-            if (username != null && username.trim().length() > 0) {
-                return (urlEncode(username.trim()));
-            }
-
-            throw (new RuntimeException("Cannot determine ID or username from provided User instance"));
-
-        } else {
-            throw (new RuntimeException("Cannot determine ID or username from provided "
-                    + obj.getClass().getSimpleName() + " instance, must be Long, String, or a User instance"));
         }
     }
 
@@ -250,71 +174,178 @@ public abstract class AbstractApi implements Constants {
     }
 
     /**
-     * Returns the configured GitLab API version.
+     * Returns the project ID or path from the provided Long, String, or Project instance.
      *
-     * @return the configured GitLab API version
+     * @param obj the object to determine the ID or path from
+     * @return the project ID or path from the provided Long, String, or Project instance
+     * @throws RelevantException if any exception occurs during execution
      */
-    protected ApiVersion getApiVersion() {
-        return (gitLabApi.getApiVersion());
+    public Object getProjectIdOrPath(Object obj) throws RelevantException {
+
+        if (obj == null) {
+            throw (new RuntimeException("Cannot determine ID or path from null object"));
+        } else if (obj instanceof Long) {
+            return (obj);
+        } else if (obj instanceof Integer) {
+            // Compatibility with older version of gitlab-api:
+            return Long.valueOf(((Integer) obj).longValue());
+        } else if (obj instanceof String) {
+            return (urlEncode(((String) obj).trim()));
+        } else if (obj instanceof Project) {
+
+            Long id = ((Project) obj).getId();
+            if (id != null && id.longValue() > 0) {
+                return (id);
+            }
+
+            String path = ((Project) obj).getPathWithNamespace();
+            if (path != null && path.trim().length() > 0) {
+                return (urlEncode(path.trim()));
+            }
+
+            throw (new RuntimeException("Cannot determine ID or path from provided Project instance"));
+
+        } else {
+            throw (new RuntimeException("Cannot determine ID or path from provided " + obj.getClass().getSimpleName()
+                    + " instance, must be Long, String, or a Project instance"));
+        }
     }
 
     /**
-     * Tests whether the configured GitLab API version matches the supplied version.
+     * Returns the user ID or path from the provided Long, String, or User instance.
      *
-     * @param apiVersion the API version to compare
-     * @return {@code true} when the configured version matches
+     * @param obj the object to determine the ID or username from
+     * @return the user ID or username from the provided Long, String, or User instance
+     * @throws RelevantException if any exception occurs during execution
      */
-    protected boolean isApiVersion(ApiVersion apiVersion) {
-        return (gitLabApi.getApiVersion() == apiVersion);
+    public Object getUserIdOrUsername(Object obj) throws RelevantException {
+
+        if (obj == null) {
+            throw (new RuntimeException("Cannot determine ID or username from null object"));
+        } else if (obj instanceof Long) {
+            return (obj);
+        } else if (obj instanceof Integer) {
+            // Compatibility with older version of gitlab-api:
+            return Long.valueOf(((Integer) obj).longValue());
+        } else if (obj instanceof String) {
+            return (urlEncode(((String) obj).trim()));
+        } else if (obj instanceof User) {
+
+            Long id = ((User) obj).getId();
+            if (id != null && id.longValue() > 0) {
+                return (id);
+            }
+
+            String username = ((User) obj).getUsername();
+            if (username != null && username.trim().length() > 0) {
+                return (urlEncode(username.trim()));
+            }
+
+            throw (new RuntimeException("Cannot determine ID or username from provided User instance"));
+
+        } else {
+            throw (new RuntimeException("Cannot determine ID or username from provided "
+                    + obj.getClass().getSimpleName() + " instance, must be Long, String, or a User instance"));
+        }
     }
 
     /**
-     * Returns the default page size.
+     * Convenience method for adding query and form parameters to a get() or post() call.
      *
-     * @return the default page size
+     * @param formData the Form containing the name/value pairs
+     * @param name     the name of the field/attribute to add
+     * @param value    the value of the field/attribute to add
+     * @throws IllegalArgumentException if the operation fails
      */
-    protected int getDefaultPerPage() {
-        return (gitLabApi.getDefaultPerPage());
+    protected void addFormParam(Form formData, String name, Object value) throws IllegalArgumentException {
+        addFormParam(formData, name, value, false);
     }
 
     /**
-     * Returns the GitLab API client.
+     * Convenience method for adding query and form parameters to a get() or post() call. If required is true and value
+     * is null, will throw an IllegalArgumentException.
      *
-     * @return the GitLab API client
+     * @param formData the Form containing the name/value pairs
+     * @param name     the name of the field/attribute to add
+     * @param value    the value of the field/attribute to add
+     * @param required the field is required flag
+     * @throws IllegalArgumentException if a required parameter is null or empty
      */
-    protected GitLabApiClient getApiClient() {
-        return (gitLabApi.getApiClient());
+    protected void addFormParam(Form formData, String name, Object value, boolean required)
+            throws IllegalArgumentException {
+
+        if (value == null) {
+
+            if (required) {
+                throw new IllegalArgumentException(name + " cannot be empty or null");
+            }
+
+            return;
+        }
+
+        String stringValue = value.toString();
+        if (required && stringValue.trim().length() == 0) {
+            throw new IllegalArgumentException(name + " cannot be empty or null");
+        }
+
+        formData.param(name, stringValue);
     }
 
     /**
-     * Encode a string to be used as in-path argument for a gitlab api request.
-     * <p>
-     * Standard URL encoding changes spaces to plus signs, but for arguments that are part of the path, like the
-     * :file_path in a "Get raw file" request, gitlab expects spaces to be encoded with %20.
+     * Perform an HTTP DELETE call with the specified form data and path objects, returning a ClientResponse instance
+     * with the data returned from the endpoint.
      *
-     * @param s the string to encode
-     * @return encoded version of s with spaces encoded as %2F
-     * @throws RelevantException if encoding throws an exception
+     * @param expectedStatus the HTTP status that should be returned from the server
+     * @param queryParams    multivalue map of request parameters
+     * @param pathArgs       variable list of arguments used to build the URI
+     * @return a ClientResponse instance with the data returned from the endpoint
+     * @throws RelevantException if any exception occurs during execution
      */
-    protected String urlEncode(String s) throws RelevantException {
+    protected Response delete(
+            Response.Status expectedStatus,
+            MultivaluedMap<String, String> queryParams,
+            Object... pathArgs) throws RelevantException {
         try {
-            String encoded = URLEncoder.encode(s, Charset.UTF_8);
-            // Since the encode method encodes plus signs as %2B,
-            // we can simply replace the encoded spaces with the correct encoding here
-            encoded = encoded.replace(Symbol.PLUS, "%20");
-            encoded = encoded.replace(Symbol.DOT, "%2E");
-            encoded = encoded.replace(Symbol.MINUS, "%2D");
-            encoded = encoded.replace(Symbol.UNDERLINE, "%5F");
-            return (encoded);
+            return validate(getApiClient().delete(queryParams, pathArgs), expectedStatus);
         } catch (Exception e) {
             Logger.warn(
                     false,
                     "GitLab",
                     e,
-                    "GitLab path segment encoding failed: inputLength={}, exception={}",
-                    s == null ? -1 : s.length(),
+                    "GitLab API request failed: operation=delete, expectedStatus={}, queryParamCount={}, pathArgCount={}, exception={}",
+                    expectedStatus == null ? null : expectedStatus.getStatusCode(),
+                    queryParams == null ? 0 : queryParams.size(),
+                    pathArgs == null ? 0 : pathArgs.length,
                     e.getClass().getSimpleName());
-            throw GitLabFailure.exception(e);
+            throw handle(e);
+        }
+    }
+
+    /**
+     * Perform an HTTP DELETE call with the specified form data and URL, returning a ClientResponse instance with the
+     * data returned from the endpoint.
+     *
+     * @param expectedStatus the HTTP status that should be returned from the server
+     * @param queryParams    multivalue map of request parameters
+     * @param url            the fully formed path to the GitLab API endpoint
+     * @return a ClientResponse instance with the data returned from the endpoint
+     * @throws RelevantException if any exception occurs during execution
+     */
+    protected Response delete(Response.Status expectedStatus, MultivaluedMap<String, String> queryParams, URL url)
+            throws RelevantException {
+        try {
+            return validate(getApiClient().delete(queryParams, url), expectedStatus);
+        } catch (Exception e) {
+            Logger.warn(
+                    false,
+                    "GitLab",
+                    e,
+                    "GitLab API request failed: operation=delete, expectedStatus={}, queryParamCount={}, urlPath={}, exception={}",
+                    expectedStatus == null ? null : expectedStatus.getStatusCode(),
+                    queryParams == null ? 0 : queryParams.size(),
+                    url == null ? null : url.getPath(),
+                    e.getClass().getSimpleName());
+            throw handle(e);
         }
     }
 
@@ -346,6 +377,126 @@ public abstract class AbstractApi implements Constants {
                     e.getClass().getSimpleName());
             throw handle(e);
         }
+    }
+
+    /**
+     * Perform an HTTP GET call with the specified query parameters and URL, returning a ClientResponse instance with
+     * the data returned from the endpoint.
+     *
+     * @param expectedStatus the HTTP status that should be returned from the server
+     * @param queryParams    multivalue map of request parameters
+     * @param url            the fully formed path to the GitLab API endpoint
+     * @return a ClientResponse instance with the data returned from the endpoint
+     * @throws RelevantException if any exception occurs during execution
+     */
+    protected Response get(Response.Status expectedStatus, MultivaluedMap<String, String> queryParams, URL url)
+            throws RelevantException {
+        try {
+            return validate(getApiClient().get(queryParams, url), expectedStatus);
+        } catch (Exception e) {
+            Logger.warn(
+                    false,
+                    "GitLab",
+                    e,
+                    "GitLab API request failed: operation=get, expectedStatus={}, queryParamCount={}, urlPath={}, exception={}",
+                    expectedStatus == null ? null : expectedStatus.getStatusCode(),
+                    queryParams == null ? 0 : queryParams.size(),
+                    url == null ? null : url.getPath(),
+                    e.getClass().getSimpleName());
+            throw handle(e);
+        }
+    }
+
+    /**
+     * Returns the GitLab API client.
+     *
+     * @return the GitLab API client
+     */
+    protected GitLabApiClient getApiClient() {
+        return (gitLabApi.getApiClient());
+    }
+
+    /**
+     * Returns the configured GitLab API version.
+     *
+     * @return the configured GitLab API version
+     */
+    protected ApiVersion getApiVersion() {
+        return (gitLabApi.getApiVersion());
+    }
+
+    /**
+     * Returns the default page size.
+     *
+     * @return the default page size
+     */
+    protected int getDefaultPerPage() {
+        return (gitLabApi.getDefaultPerPage());
+    }
+
+    /**
+     * Creates a MultivaluedMap instance containing the "per_page" param with the default value.
+     *
+     * @return a MultivaluedMap instance containing the "per_page" param with the default value
+     */
+    protected MultivaluedMap<String, String> getDefaultPerPageParam() {
+        return (new GitLabApiForm().withParam(PER_PAGE_PARAM, getDefaultPerPage()).asMap());
+    }
+
+    /**
+     * Creates a MultivaluedMap instance containing the "per_page" param with the default value.
+     *
+     * @param customAttributesEnabled enables customAttributes for this query
+     * @return a MultivaluedMap instance containing the "per_page" param with the default value
+     */
+    protected MultivaluedMap<String, String> getDefaultPerPageParam(boolean customAttributesEnabled) {
+
+        GitLabApiForm form = new GitLabApiForm().withParam(PER_PAGE_PARAM, getDefaultPerPage());
+        if (customAttributesEnabled)
+            return (form.withParam("with_custom_attributes", true).asMap());
+
+        return (form.asMap());
+    }
+
+    /**
+     * Creates a MultivaluedMap instance containing "page" and "per_page" params.
+     *
+     * @param page    the page to get
+     * @param perPage the number of projects per page
+     * @return a MultivaluedMap instance containing "page" and "per_page" params
+     */
+    protected MultivaluedMap<String, String> getPageQueryParams(int page, int perPage) {
+        return (new GitLabApiForm().withParam(PAGE_PARAM, page).withParam(PER_PAGE_PARAM, perPage).asMap());
+    }
+
+    /**
+     * Creates a MultivaluedMap instance containing "page" and "per_page" params.
+     *
+     * @param page                    the page to get
+     * @param perPage                 the number of projects per page
+     * @param customAttributesEnabled enables customAttributes for this query
+     * @return a MultivaluedMap instance containing "page" and "per_page" params
+     */
+    protected MultivaluedMap<String, String> getPageQueryParams(
+            int page,
+            int perPage,
+            boolean customAttributesEnabled) {
+
+        GitLabApiForm form = new GitLabApiForm().withParam(PAGE_PARAM, page).withParam(PER_PAGE_PARAM, perPage);
+        if (customAttributesEnabled)
+            return (form.withParam("with_custom_attributes", true).asMap());
+
+        return (form.asMap());
+    }
+
+    /**
+     * Creates a MultivaluedMap instance containing the "per_page" param.
+     *
+     * @param perPage the number of projects per page
+     * @return a MultivaluedMap instance containing the "per_page" param
+     */
+    protected MultivaluedMap<String, String> getPerPageQueryParam(int perPage) {
+        return (new GitLabApiForm().withParam(PER_PAGE_PARAM, perPage).asMap());
     }
 
     /**
@@ -382,31 +533,29 @@ public abstract class AbstractApi implements Constants {
     }
 
     /**
-     * Perform an HTTP GET call with the specified query parameters and URL, returning a ClientResponse instance with
-     * the data returned from the endpoint.
+     * Wraps an exception in a RelevantException if needed.
      *
-     * @param expectedStatus the HTTP status that should be returned from the server
-     * @param queryParams    multivalue map of request parameters
-     * @param url            the fully formed path to the GitLab API endpoint
-     * @return a ClientResponse instance with the data returned from the endpoint
-     * @throws RelevantException if any exception occurs during execution
+     * @param thrown the exception that should be wrapped
+     * @return either the untouched global exception or a new global exception containing the GitLab failure
      */
-    protected Response get(Response.Status expectedStatus, MultivaluedMap<String, String> queryParams, URL url)
-            throws RelevantException {
-        try {
-            return validate(getApiClient().get(queryParams, url), expectedStatus);
-        } catch (Exception e) {
+    protected RelevantException handle(Exception thrown) {
+
+        if (thrown instanceof RelevantException) {
             Logger.warn(
                     false,
                     "GitLab",
-                    e,
-                    "GitLab API request failed: operation=get, expectedStatus={}, queryParamCount={}, urlPath={}, exception={}",
-                    expectedStatus == null ? null : expectedStatus.getStatusCode(),
-                    queryParams == null ? 0 : queryParams.size(),
-                    url == null ? null : url.getPath(),
-                    e.getClass().getSimpleName());
-            throw handle(e);
+                    "GitLab API exception propagated: exception={}",
+                    thrown.getClass().getSimpleName());
+            return ((RelevantException) thrown);
         }
+
+        Logger.error(
+                false,
+                "GitLab",
+                thrown,
+                "GitLab API exception wrapped: exception={}",
+                thrown == null ? "null" : thrown.getClass().getSimpleName());
+        return (GitLabFailure.exception(thrown));
     }
 
     /**
@@ -437,6 +586,16 @@ public abstract class AbstractApi implements Constants {
                     e.getClass().getSimpleName());
             throw handle(e);
         }
+    }
+
+    /**
+     * Tests whether the configured GitLab API version matches the supplied version.
+     *
+     * @param apiVersion the API version to compare
+     * @return {@code true} when the configured version matches
+     */
+    protected boolean isApiVersion(ApiVersion apiVersion) {
+        return (gitLabApi.getApiVersion() == apiVersion);
     }
 
     /**
@@ -644,6 +803,208 @@ public abstract class AbstractApi implements Constants {
     }
 
     /**
+     * Perform an HTTP PUT call with the specified form data and path objects, returning a ClientResponse instance with
+     * the data returned from the endpoint.
+     *
+     * @param expectedStatus the HTTP status that should be returned from the server
+     * @param queryParams    multivalue map of request parameters
+     * @param pathArgs       variable list of arguments used to build the URI
+     * @return a ClientResponse instance with the data returned from the endpoint
+     * @throws RelevantException if any exception occurs during execution
+     */
+    protected Response put(
+            Response.Status expectedStatus,
+            MultivaluedMap<String, String> queryParams,
+            Object... pathArgs) throws RelevantException {
+        try {
+            return validate(getApiClient().put(queryParams, pathArgs), expectedStatus);
+        } catch (Exception e) {
+            Logger.warn(
+                    false,
+                    "GitLab",
+                    e,
+                    "GitLab API request failed: operation=put, expectedStatus={}, queryParamCount={}, pathArgCount={}, exception={}",
+                    expectedStatus == null ? null : expectedStatus.getStatusCode(),
+                    queryParams == null ? 0 : queryParams.size(),
+                    pathArgs == null ? 0 : pathArgs.length,
+                    e.getClass().getSimpleName());
+            throw handle(e);
+        }
+    }
+
+    /**
+     * Perform an HTTP PUT call with the specified form data and URL, returning a ClientResponse instance with the data
+     * returned from the endpoint.
+     *
+     * @param expectedStatus the HTTP status that should be returned from the server
+     * @param queryParams    multivalue map of request parameters
+     * @param url            the fully formed path to the GitLab API endpoint
+     * @return a ClientResponse instance with the data returned from the endpoint
+     * @throws RelevantException if any exception occurs during execution
+     */
+    protected Response put(Response.Status expectedStatus, MultivaluedMap<String, String> queryParams, URL url)
+            throws RelevantException {
+        try {
+            return validate(getApiClient().put(queryParams, url), expectedStatus);
+        } catch (Exception e) {
+            Logger.warn(
+                    false,
+                    "GitLab",
+                    e,
+                    "GitLab API request failed: operation=put, expectedStatus={}, queryParamCount={}, urlPath={}, exception={}",
+                    expectedStatus == null ? null : expectedStatus.getStatusCode(),
+                    queryParams == null ? 0 : queryParams.size(),
+                    url == null ? null : url.getPath(),
+                    e.getClass().getSimpleName());
+            throw handle(e);
+        }
+    }
+
+    /**
+     * Perform an HTTP PUT call with the specified payload object and path objects, returning a ClientResponse instance
+     * with the data returned from the endpoint.
+     *
+     * @param expectedStatus the HTTP status that should be returned from the server
+     * @param payload        the object instance that will be serialized to JSON and used as the PUT data
+     * @param pathArgs       variable list of arguments used to build the URI
+     * @return a ClientResponse instance with the data returned from the endpoint
+     * @throws RelevantException if any exception occurs during execution
+     */
+    protected Response put(Response.Status expectedStatus, Object payload, Object... pathArgs)
+            throws RelevantException {
+        try {
+            return validate(getApiClient().put(payload, pathArgs), expectedStatus);
+        } catch (Exception e) {
+            Logger.warn(
+                    false,
+                    "GitLab",
+                    e,
+                    "GitLab API request failed: operation=put, expectedStatus={}, payloadType={}, pathArgCount={}, exception={}",
+                    expectedStatus == null ? null : expectedStatus.getStatusCode(),
+                    payload == null ? null : payload.getClass().getName(),
+                    pathArgs == null ? 0 : pathArgs.length,
+                    e.getClass().getSimpleName());
+            throw handle(e);
+        }
+    }
+
+    /**
+     * Perform a file upload using the HTTP PUT method with the specified File instance and path objects, returning a
+     * ClientResponse instance with the data returned from the endpoint.
+     *
+     * @param expectedStatus the HTTP status that should be returned from the server
+     * @param name           the name for the form field that contains the file name
+     * @param fileToUpload   a File instance pointing to the file to upload
+     * @param pathArgs       variable list of arguments used to build the URI
+     * @return a ClientResponse instance with the data returned from the endpoint
+     * @throws RelevantException if any exception occurs during execution
+     */
+    protected Response putUpload(Response.Status expectedStatus, String name, File fileToUpload, Object... pathArgs)
+            throws RelevantException {
+        try {
+            return validate(getApiClient().putUpload(name, fileToUpload, pathArgs), expectedStatus);
+        } catch (Exception e) {
+            Logger.warn(
+                    false,
+                    "GitLab",
+                    e,
+                    "GitLab API request failed: operation=putUpload, expectedStatus={}, formNamePresent={}, fileName={}, pathArgCount={}, exception={}",
+                    expectedStatus == null ? null : expectedStatus.getStatusCode(),
+                    name != null && !name.isEmpty(),
+                    fileToUpload == null ? null : fileToUpload.getName(),
+                    pathArgs == null ? 0 : pathArgs.length,
+                    e.getClass().getSimpleName());
+            throw handle(e);
+        }
+    }
+
+    /**
+     * Perform a file upload using the HTTP PUT method with the specified File instance and path objects, returning a
+     * ClientResponse instance with the data returned from the endpoint.
+     *
+     * @param expectedStatus the HTTP status that should be returned from the server
+     * @param name           the name for the form field that contains the file name
+     * @param fileToUpload   a File instance pointing to the file to upload
+     * @param url            the fully formed path to the GitLab API endpoint
+     * @return a ClientResponse instance with the data returned from the endpoint
+     * @throws RelevantException if any exception occurs during execution
+     */
+    protected Response putUpload(Response.Status expectedStatus, String name, File fileToUpload, URL url)
+            throws RelevantException {
+        try {
+            return validate(getApiClient().putUpload(name, fileToUpload, url), expectedStatus);
+        } catch (Exception e) {
+            Logger.warn(
+                    false,
+                    "GitLab",
+                    e,
+                    "GitLab API request failed: operation=putUpload, expectedStatus={}, formNamePresent={}, fileName={}, urlPath={}, exception={}",
+                    expectedStatus == null ? null : expectedStatus.getStatusCode(),
+                    name != null && !name.isEmpty(),
+                    fileToUpload == null ? null : fileToUpload.getName(),
+                    url == null ? null : url.getPath(),
+                    e.getClass().getSimpleName());
+            throw handle(e);
+        }
+    }
+
+    /**
+     * Perform an HTTP PUT call with the specified form data and path objects, returning a ClientResponse instance with
+     * the data returned from the endpoint.
+     *
+     * @param expectedStatus the HTTP status that should be returned from the server
+     * @param formData       the Form containing the name/value pairs for the POST data
+     * @param pathArgs       variable list of arguments used to build the URI
+     * @return a ClientResponse instance with the data returned from the endpoint
+     * @throws RelevantException if any exception occurs during execution
+     */
+    protected Response putWithFormData(Response.Status expectedStatus, Form formData, Object... pathArgs)
+            throws RelevantException {
+        try {
+            return validate(getApiClient().put(formData, pathArgs), expectedStatus);
+        } catch (Exception e) {
+            Logger.warn(
+                    false,
+                    "GitLab",
+                    e,
+                    "GitLab API request failed: operation=putWithFormData, expectedStatus={}, formPresent={}, pathArgCount={}, exception={}",
+                    expectedStatus == null ? null : expectedStatus.getStatusCode(),
+                    formData != null,
+                    pathArgs == null ? 0 : pathArgs.length,
+                    e.getClass().getSimpleName());
+            throw handle(e);
+        }
+    }
+
+    /**
+     * Perform an HTTP PUT call with the specified form data and path objects, returning a ClientResponse instance with
+     * the data returned from the endpoint.
+     *
+     * @param expectedStatus the HTTP status that should be returned from the server
+     * @param form           the Form containing the name/value pairs for the POST data
+     * @param pathArgs       variable list of arguments used to build the URI
+     * @return a ClientResponse instance with the data returned from the endpoint
+     * @throws RelevantException if any exception occurs during execution
+     */
+    protected Response putWithFormData(Response.Status expectedStatus, GitLabForm form, Object... pathArgs)
+            throws RelevantException {
+        try {
+            return validate(getApiClient().put(new GitLabApiForm(form), pathArgs), expectedStatus);
+        } catch (Exception e) {
+            Logger.warn(
+                    false,
+                    "GitLab",
+                    e,
+                    "GitLab API request failed: operation=putWithFormData, expectedStatus={}, formPresent={}, pathArgCount={}, exception={}",
+                    expectedStatus == null ? null : expectedStatus.getStatusCode(),
+                    form != null,
+                    pathArgs == null ? 0 : pathArgs.length,
+                    e.getClass().getSimpleName());
+            throw handle(e);
+        }
+    }
+
+    /**
      * Performs a file upload with the specified file and path objects.
      *
      * @param expectedStatus the HTTP status that should be returned from the server
@@ -789,305 +1150,35 @@ public abstract class AbstractApi implements Constants {
     }
 
     /**
-     * Perform an HTTP PUT call with the specified form data and path objects, returning a ClientResponse instance with
-     * the data returned from the endpoint.
+     * Encode a string to be used as in-path argument for a gitlab api request.
+     * <p>
+     * Standard URL encoding changes spaces to plus signs, but for arguments that are part of the path, like the
+     * :file_path in a "Get raw file" request, gitlab expects spaces to be encoded with %20.
      *
-     * @param expectedStatus the HTTP status that should be returned from the server
-     * @param queryParams    multivalue map of request parameters
-     * @param pathArgs       variable list of arguments used to build the URI
-     * @return a ClientResponse instance with the data returned from the endpoint
-     * @throws RelevantException if any exception occurs during execution
+     * @param s the string to encode
+     * @return encoded version of s with spaces encoded as %2F
+     * @throws RelevantException if encoding throws an exception
      */
-    protected Response put(
-            Response.Status expectedStatus,
-            MultivaluedMap<String, String> queryParams,
-            Object... pathArgs) throws RelevantException {
+    protected String urlEncode(String s) throws RelevantException {
         try {
-            return validate(getApiClient().put(queryParams, pathArgs), expectedStatus);
+            String encoded = URLEncoder.encode(s, Charset.UTF_8);
+            // Since the encode method encodes plus signs as %2B,
+            // we can simply replace the encoded spaces with the correct encoding here
+            encoded = encoded.replace(Symbol.PLUS, "%20");
+            encoded = encoded.replace(Symbol.DOT, "%2E");
+            encoded = encoded.replace(Symbol.MINUS, "%2D");
+            encoded = encoded.replace(Symbol.UNDERLINE, "%5F");
+            return (encoded);
         } catch (Exception e) {
             Logger.warn(
                     false,
                     "GitLab",
                     e,
-                    "GitLab API request failed: operation=put, expectedStatus={}, queryParamCount={}, pathArgCount={}, exception={}",
-                    expectedStatus == null ? null : expectedStatus.getStatusCode(),
-                    queryParams == null ? 0 : queryParams.size(),
-                    pathArgs == null ? 0 : pathArgs.length,
+                    "GitLab path segment encoding failed: inputLength={}, exception={}",
+                    s == null ? -1 : s.length(),
                     e.getClass().getSimpleName());
-            throw handle(e);
+            throw GitLabFailure.exception(e);
         }
-    }
-
-    /**
-     * Perform an HTTP PUT call with the specified form data and URL, returning a ClientResponse instance with the data
-     * returned from the endpoint.
-     *
-     * @param expectedStatus the HTTP status that should be returned from the server
-     * @param queryParams    multivalue map of request parameters
-     * @param url            the fully formed path to the GitLab API endpoint
-     * @return a ClientResponse instance with the data returned from the endpoint
-     * @throws RelevantException if any exception occurs during execution
-     */
-    protected Response put(Response.Status expectedStatus, MultivaluedMap<String, String> queryParams, URL url)
-            throws RelevantException {
-        try {
-            return validate(getApiClient().put(queryParams, url), expectedStatus);
-        } catch (Exception e) {
-            Logger.warn(
-                    false,
-                    "GitLab",
-                    e,
-                    "GitLab API request failed: operation=put, expectedStatus={}, queryParamCount={}, urlPath={}, exception={}",
-                    expectedStatus == null ? null : expectedStatus.getStatusCode(),
-                    queryParams == null ? 0 : queryParams.size(),
-                    url == null ? null : url.getPath(),
-                    e.getClass().getSimpleName());
-            throw handle(e);
-        }
-    }
-
-    /**
-     * Perform an HTTP PUT call with the specified payload object and path objects, returning a ClientResponse instance
-     * with the data returned from the endpoint.
-     *
-     * @param expectedStatus the HTTP status that should be returned from the server
-     * @param payload        the object instance that will be serialized to JSON and used as the PUT data
-     * @param pathArgs       variable list of arguments used to build the URI
-     * @return a ClientResponse instance with the data returned from the endpoint
-     * @throws RelevantException if any exception occurs during execution
-     */
-    protected Response put(Response.Status expectedStatus, Object payload, Object... pathArgs)
-            throws RelevantException {
-        try {
-            return validate(getApiClient().put(payload, pathArgs), expectedStatus);
-        } catch (Exception e) {
-            Logger.warn(
-                    false,
-                    "GitLab",
-                    e,
-                    "GitLab API request failed: operation=put, expectedStatus={}, payloadType={}, pathArgCount={}, exception={}",
-                    expectedStatus == null ? null : expectedStatus.getStatusCode(),
-                    payload == null ? null : payload.getClass().getName(),
-                    pathArgs == null ? 0 : pathArgs.length,
-                    e.getClass().getSimpleName());
-            throw handle(e);
-        }
-    }
-
-    /**
-     * Perform an HTTP PUT call with the specified form data and path objects, returning a ClientResponse instance with
-     * the data returned from the endpoint.
-     *
-     * @param expectedStatus the HTTP status that should be returned from the server
-     * @param formData       the Form containing the name/value pairs for the POST data
-     * @param pathArgs       variable list of arguments used to build the URI
-     * @return a ClientResponse instance with the data returned from the endpoint
-     * @throws RelevantException if any exception occurs during execution
-     */
-    protected Response putWithFormData(Response.Status expectedStatus, Form formData, Object... pathArgs)
-            throws RelevantException {
-        try {
-            return validate(getApiClient().put(formData, pathArgs), expectedStatus);
-        } catch (Exception e) {
-            Logger.warn(
-                    false,
-                    "GitLab",
-                    e,
-                    "GitLab API request failed: operation=putWithFormData, expectedStatus={}, formPresent={}, pathArgCount={}, exception={}",
-                    expectedStatus == null ? null : expectedStatus.getStatusCode(),
-                    formData != null,
-                    pathArgs == null ? 0 : pathArgs.length,
-                    e.getClass().getSimpleName());
-            throw handle(e);
-        }
-    }
-
-    /**
-     * Perform an HTTP PUT call with the specified form data and path objects, returning a ClientResponse instance with
-     * the data returned from the endpoint.
-     *
-     * @param expectedStatus the HTTP status that should be returned from the server
-     * @param form           the Form containing the name/value pairs for the POST data
-     * @param pathArgs       variable list of arguments used to build the URI
-     * @return a ClientResponse instance with the data returned from the endpoint
-     * @throws RelevantException if any exception occurs during execution
-     */
-    protected Response putWithFormData(Response.Status expectedStatus, GitLabForm form, Object... pathArgs)
-            throws RelevantException {
-        try {
-            return validate(getApiClient().put(new GitLabApiForm(form), pathArgs), expectedStatus);
-        } catch (Exception e) {
-            Logger.warn(
-                    false,
-                    "GitLab",
-                    e,
-                    "GitLab API request failed: operation=putWithFormData, expectedStatus={}, formPresent={}, pathArgCount={}, exception={}",
-                    expectedStatus == null ? null : expectedStatus.getStatusCode(),
-                    form != null,
-                    pathArgs == null ? 0 : pathArgs.length,
-                    e.getClass().getSimpleName());
-            throw handle(e);
-        }
-    }
-
-    /**
-     * Perform a file upload using the HTTP PUT method with the specified File instance and path objects, returning a
-     * ClientResponse instance with the data returned from the endpoint.
-     *
-     * @param expectedStatus the HTTP status that should be returned from the server
-     * @param name           the name for the form field that contains the file name
-     * @param fileToUpload   a File instance pointing to the file to upload
-     * @param pathArgs       variable list of arguments used to build the URI
-     * @return a ClientResponse instance with the data returned from the endpoint
-     * @throws RelevantException if any exception occurs during execution
-     */
-    protected Response putUpload(Response.Status expectedStatus, String name, File fileToUpload, Object... pathArgs)
-            throws RelevantException {
-        try {
-            return validate(getApiClient().putUpload(name, fileToUpload, pathArgs), expectedStatus);
-        } catch (Exception e) {
-            Logger.warn(
-                    false,
-                    "GitLab",
-                    e,
-                    "GitLab API request failed: operation=putUpload, expectedStatus={}, formNamePresent={}, fileName={}, pathArgCount={}, exception={}",
-                    expectedStatus == null ? null : expectedStatus.getStatusCode(),
-                    name != null && !name.isEmpty(),
-                    fileToUpload == null ? null : fileToUpload.getName(),
-                    pathArgs == null ? 0 : pathArgs.length,
-                    e.getClass().getSimpleName());
-            throw handle(e);
-        }
-    }
-
-    /**
-     * Perform a file upload using the HTTP PUT method with the specified File instance and path objects, returning a
-     * ClientResponse instance with the data returned from the endpoint.
-     *
-     * @param expectedStatus the HTTP status that should be returned from the server
-     * @param name           the name for the form field that contains the file name
-     * @param fileToUpload   a File instance pointing to the file to upload
-     * @param url            the fully formed path to the GitLab API endpoint
-     * @return a ClientResponse instance with the data returned from the endpoint
-     * @throws RelevantException if any exception occurs during execution
-     */
-    protected Response putUpload(Response.Status expectedStatus, String name, File fileToUpload, URL url)
-            throws RelevantException {
-        try {
-            return validate(getApiClient().putUpload(name, fileToUpload, url), expectedStatus);
-        } catch (Exception e) {
-            Logger.warn(
-                    false,
-                    "GitLab",
-                    e,
-                    "GitLab API request failed: operation=putUpload, expectedStatus={}, formNamePresent={}, fileName={}, urlPath={}, exception={}",
-                    expectedStatus == null ? null : expectedStatus.getStatusCode(),
-                    name != null && !name.isEmpty(),
-                    fileToUpload == null ? null : fileToUpload.getName(),
-                    url == null ? null : url.getPath(),
-                    e.getClass().getSimpleName());
-            throw handle(e);
-        }
-    }
-
-    /**
-     * Perform an HTTP DELETE call with the specified form data and path objects, returning a ClientResponse instance
-     * with the data returned from the endpoint.
-     *
-     * @param expectedStatus the HTTP status that should be returned from the server
-     * @param queryParams    multivalue map of request parameters
-     * @param pathArgs       variable list of arguments used to build the URI
-     * @return a ClientResponse instance with the data returned from the endpoint
-     * @throws RelevantException if any exception occurs during execution
-     */
-    protected Response delete(
-            Response.Status expectedStatus,
-            MultivaluedMap<String, String> queryParams,
-            Object... pathArgs) throws RelevantException {
-        try {
-            return validate(getApiClient().delete(queryParams, pathArgs), expectedStatus);
-        } catch (Exception e) {
-            Logger.warn(
-                    false,
-                    "GitLab",
-                    e,
-                    "GitLab API request failed: operation=delete, expectedStatus={}, queryParamCount={}, pathArgCount={}, exception={}",
-                    expectedStatus == null ? null : expectedStatus.getStatusCode(),
-                    queryParams == null ? 0 : queryParams.size(),
-                    pathArgs == null ? 0 : pathArgs.length,
-                    e.getClass().getSimpleName());
-            throw handle(e);
-        }
-    }
-
-    /**
-     * Perform an HTTP DELETE call with the specified form data and URL, returning a ClientResponse instance with the
-     * data returned from the endpoint.
-     *
-     * @param expectedStatus the HTTP status that should be returned from the server
-     * @param queryParams    multivalue map of request parameters
-     * @param url            the fully formed path to the GitLab API endpoint
-     * @return a ClientResponse instance with the data returned from the endpoint
-     * @throws RelevantException if any exception occurs during execution
-     */
-    protected Response delete(Response.Status expectedStatus, MultivaluedMap<String, String> queryParams, URL url)
-            throws RelevantException {
-        try {
-            return validate(getApiClient().delete(queryParams, url), expectedStatus);
-        } catch (Exception e) {
-            Logger.warn(
-                    false,
-                    "GitLab",
-                    e,
-                    "GitLab API request failed: operation=delete, expectedStatus={}, queryParamCount={}, urlPath={}, exception={}",
-                    expectedStatus == null ? null : expectedStatus.getStatusCode(),
-                    queryParams == null ? 0 : queryParams.size(),
-                    url == null ? null : url.getPath(),
-                    e.getClass().getSimpleName());
-            throw handle(e);
-        }
-    }
-
-    /**
-     * Convenience method for adding query and form parameters to a get() or post() call.
-     *
-     * @param formData the Form containing the name/value pairs
-     * @param name     the name of the field/attribute to add
-     * @param value    the value of the field/attribute to add
-     * @throws IllegalArgumentException if the operation fails
-     */
-    protected void addFormParam(Form formData, String name, Object value) throws IllegalArgumentException {
-        addFormParam(formData, name, value, false);
-    }
-
-    /**
-     * Convenience method for adding query and form parameters to a get() or post() call. If required is true and value
-     * is null, will throw an IllegalArgumentException.
-     *
-     * @param formData the Form containing the name/value pairs
-     * @param name     the name of the field/attribute to add
-     * @param value    the value of the field/attribute to add
-     * @param required the field is required flag
-     * @throws IllegalArgumentException if a required parameter is null or empty
-     */
-    protected void addFormParam(Form formData, String name, Object value, boolean required)
-            throws IllegalArgumentException {
-
-        if (value == null) {
-
-            if (required) {
-                throw new IllegalArgumentException(name + " cannot be empty or null");
-            }
-
-            return;
-        }
-
-        String stringValue = value.toString();
-        if (required && stringValue.trim().length() == 0) {
-            throw new IllegalArgumentException(name + " cannot be empty or null");
-        }
-
-        formData.param(name, stringValue);
     }
 
     /**
@@ -1159,97 +1250,6 @@ public abstract class AbstractApi implements Constants {
                 expectedResponseCode,
                 response.getHeaderString("RateLimit-Remaining"));
         return (response);
-    }
-
-    /**
-     * Wraps an exception in a RelevantException if needed.
-     *
-     * @param thrown the exception that should be wrapped
-     * @return either the untouched global exception or a new global exception containing the GitLab failure
-     */
-    protected RelevantException handle(Exception thrown) {
-
-        if (thrown instanceof RelevantException) {
-            Logger.warn(
-                    false,
-                    "GitLab",
-                    "GitLab API exception propagated: exception={}",
-                    thrown.getClass().getSimpleName());
-            return ((RelevantException) thrown);
-        }
-
-        Logger.error(
-                false,
-                "GitLab",
-                thrown,
-                "GitLab API exception wrapped: exception={}",
-                thrown == null ? "null" : thrown.getClass().getSimpleName());
-        return (GitLabFailure.exception(thrown));
-    }
-
-    /**
-     * Creates a MultivaluedMap instance containing the "per_page" param.
-     *
-     * @param perPage the number of projects per page
-     * @return a MultivaluedMap instance containing the "per_page" param
-     */
-    protected MultivaluedMap<String, String> getPerPageQueryParam(int perPage) {
-        return (new GitLabApiForm().withParam(PER_PAGE_PARAM, perPage).asMap());
-    }
-
-    /**
-     * Creates a MultivaluedMap instance containing "page" and "per_page" params.
-     *
-     * @param page    the page to get
-     * @param perPage the number of projects per page
-     * @return a MultivaluedMap instance containing "page" and "per_page" params
-     */
-    protected MultivaluedMap<String, String> getPageQueryParams(int page, int perPage) {
-        return (new GitLabApiForm().withParam(PAGE_PARAM, page).withParam(PER_PAGE_PARAM, perPage).asMap());
-    }
-
-    /**
-     * Creates a MultivaluedMap instance containing "page" and "per_page" params.
-     *
-     * @param page                    the page to get
-     * @param perPage                 the number of projects per page
-     * @param customAttributesEnabled enables customAttributes for this query
-     * @return a MultivaluedMap instance containing "page" and "per_page" params
-     */
-    protected MultivaluedMap<String, String> getPageQueryParams(
-            int page,
-            int perPage,
-            boolean customAttributesEnabled) {
-
-        GitLabApiForm form = new GitLabApiForm().withParam(PAGE_PARAM, page).withParam(PER_PAGE_PARAM, perPage);
-        if (customAttributesEnabled)
-            return (form.withParam("with_custom_attributes", true).asMap());
-
-        return (form.asMap());
-    }
-
-    /**
-     * Creates a MultivaluedMap instance containing the "per_page" param with the default value.
-     *
-     * @return a MultivaluedMap instance containing the "per_page" param with the default value
-     */
-    protected MultivaluedMap<String, String> getDefaultPerPageParam() {
-        return (new GitLabApiForm().withParam(PER_PAGE_PARAM, getDefaultPerPage()).asMap());
-    }
-
-    /**
-     * Creates a MultivaluedMap instance containing the "per_page" param with the default value.
-     *
-     * @param customAttributesEnabled enables customAttributes for this query
-     * @return a MultivaluedMap instance containing the "per_page" param with the default value
-     */
-    protected MultivaluedMap<String, String> getDefaultPerPageParam(boolean customAttributesEnabled) {
-
-        GitLabApiForm form = new GitLabApiForm().withParam(PER_PAGE_PARAM, getDefaultPerPage());
-        if (customAttributesEnabled)
-            return (form.withParam("with_custom_attributes", true).asMap());
-
-        return (form.asMap());
     }
 
 }

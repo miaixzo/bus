@@ -33,14 +33,6 @@ import org.miaixz.bus.limiter.magic.StrategyMode;
 public interface Provider extends org.miaixz.bus.core.Provider<StrategyMode> {
 
     /**
-     * Returns the non-null limiter strategy used to register and select this provider.
-     *
-     * @return limiter strategy implemented by this provider
-     */
-    @Override
-    StrategyMode type();
-
-    /**
      * Processes a method invocation according to the limiting rules defined by this provider. This method is typically
      * called before the actual method execution to apply rate limiting, circuit breaking, or other control mechanisms.
      *
@@ -50,5 +42,13 @@ public interface Provider extends org.miaixz.bus.core.Provider<StrategyMode> {
      * @return The result of the method invocation after applying limiting rules, or a fallback value.
      */
     Object process(Object bean, Method method, Object[] args);
+
+    /**
+     * Returns the non-null limiter strategy used to register and select this provider.
+     *
+     * @return limiter strategy implemented by this provider
+     */
+    @Override
+    StrategyMode type();
 
 }

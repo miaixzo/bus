@@ -78,21 +78,6 @@ public class ThymeleafTemplate implements Template, Serializable {
     }
 
     /**
-     * Wraps a Thymeleaf template engine and template into a {@code ThymeleafTemplate} instance.
-     *
-     * @param engine   The Thymeleaf template engine object ({@link TemplateEngine}).
-     * @param template The template path or template content.
-     * @param charset  The character set for the template.
-     * @return A new {@code ThymeleafTemplate} instance, or {@code null} if the input {@code engine} is {@code null}.
-     */
-    public static ThymeleafTemplate wrap(
-            final TemplateEngine engine,
-            final String template,
-            final java.nio.charset.Charset charset) {
-        return (null == engine) ? null : new ThymeleafTemplate(engine, template, charset);
-    }
-
-    /**
      * Renders the template with the given data model to a writer. This method is designed to be overridden by
      * subclasses for custom rendering logic.
      * <p>
@@ -143,6 +128,21 @@ public class ThymeleafTemplate implements Template, Serializable {
                 bindingMap == null ? 0 : bindingMap.size(),
                 out != null);
         render(bindingMap, IoKit.toWriter(out, this.charset));
+    }
+
+    /**
+     * Wraps a Thymeleaf template engine and template into a {@code ThymeleafTemplate} instance.
+     *
+     * @param engine   The Thymeleaf template engine object ({@link TemplateEngine}).
+     * @param template The template path or template content.
+     * @param charset  The character set for the template.
+     * @return A new {@code ThymeleafTemplate} instance, or {@code null} if the input {@code engine} is {@code null}.
+     */
+    public static ThymeleafTemplate wrap(
+            final TemplateEngine engine,
+            final String template,
+            final java.nio.charset.Charset charset) {
+        return (null == engine) ? null : new ThymeleafTemplate(engine, template, charset);
     }
 
 }

@@ -27,13 +27,6 @@ package org.miaixz.bus.logger.magic.level;
 public interface Debug {
 
     /**
-     * Checks if logging at the DEBUG level is enabled.
-     *
-     * @return {@code true} if DEBUG level is enabled, {@code false} otherwise.
-     */
-    boolean isDebugEnabled();
-
-    /**
      * Logs a throwable at the DEBUG level.
      *
      * @param t the throwable to log.
@@ -66,5 +59,12 @@ public interface Debug {
      * @param args   the arguments for the message format.
      */
     void debug(String fqcn, Throwable t, String format, Object... args);
+
+    /**
+     * Checks if logging at the DEBUG level is enabled.
+     *
+     * @return {@code true} if DEBUG level is enabled, {@code false} otherwise.
+     */
+    boolean isDebugEnabled();
 
 }

@@ -57,47 +57,6 @@ public final class ReferenceCodec {
     }
 
     /**
-     * Encodes typed frozen options without reparsing.
-     *
-     * @param options parsed options
-     * @return option tree
-     */
-    public static JsonValue.ObjectValue tree(Options options) {
-        Map<String, JsonValue> map = new TreeMap<>();
-        map.put("type", new JsonValue.StringValue(options.type().name()));
-        map.put("alias", new JsonValue.StringValue(options.alias()));
-        map.put("prefix", new JsonValue.StringValue(options.prefix()));
-        map.put("override", new JsonValue.StringValue(options.override().name()));
-        map.put(
-                "keys",
-                new JsonValue.ArrayValue(
-                        options.keys().stream().map(JsonValue.StringValue::new).map(JsonValue.class::cast).toList()));
-        if (options.overlay() != null)
-            map.put("overlay", options.overlay());
-        return new JsonValue.ObjectValue(map);
-    }
-
-    /**
-     * Decodes only this protocol's exact members.
-     *
-     * @param raw frozen options
-     * @return parsed options
-     */
-    public static Options options(JsonValue raw) {
-        if (!(raw instanceof JsonValue.ObjectValue object) || !Set
-                .of("type", "alias", "prefix", "override", "keys", "overlay").containsAll(object.values().keySet()))
-            throw new IllegalArgumentException("Invalid frozen relationship");
-        Reference reference = new Reference();
-        reference.setType(((JsonValue.StringValue) object.values().get("type")).value());
-        reference.setAlias(((JsonValue.StringValue) object.values().get("alias")).value());
-        reference.setPrefix(((JsonValue.StringValue) object.values().get("prefix")).value());
-        reference.setOverride(((JsonValue.StringValue) object.values().get("override")).value());
-        reference.setKeys(ItemCodec.encode(object.values().get("keys")));
-        reference.setOverlay(ItemCodec.encode(object.values().get("overlay")));
-        return new ReferenceCodec(64, 100000).decode(reference);
-    }
-
-    /**
      * Decodes one relationship once.
      *
      * @param reference relationship entity
@@ -150,22 +109,44 @@ public final class ReferenceCodec {
     }
 
     /**
-     * Allowed overlay behavior.
+     * Decodes only this protocol's exact members.
+     *
+     * @param raw frozen options
+     * @return parsed options
      */
-    public enum Override {
-        /**
-         * No application replacement.
-         */
-        NONE,
-        /**
-         * Exact allowed paths only.
-         */
-        KEYS,
-        /**
-         * Whole-source replacement allowed.
-         */
-        ALL
+    public static Options options(JsonValue raw) {
+        if (!(raw instanceof JsonValue.ObjectValue object) || !Set
+                .of("type", "alias", "prefix", "override", "keys", "overlay").containsAll(object.values().keySet()))
+            throw new IllegalArgumentException("Invalid frozen relationship");
+        Reference reference = new Reference();
+        reference.setType(((JsonValue.StringValue) object.values().get("type")).value());
+        reference.setAlias(((JsonValue.StringValue) object.values().get("alias")).value());
+        reference.setPrefix(((JsonValue.StringValue) object.values().get("prefix")).value());
+        reference.setOverride(((JsonValue.StringValue) object.values().get("override")).value());
+        reference.setKeys(ItemCodec.encode(object.values().get("keys")));
+        reference.setOverlay(ItemCodec.encode(object.values().get("overlay")));
+        return new ReferenceCodec(64, 100000).decode(reference);
+    }
 
+    /**
+     * Encodes typed frozen options without reparsing.
+     *
+     * @param options parsed options
+     * @return option tree
+     */
+    public static JsonValue.ObjectValue tree(Options options) {
+        Map<String, JsonValue> map = new TreeMap<>();
+        map.put("type", new JsonValue.StringValue(options.type().name()));
+        map.put("alias", new JsonValue.StringValue(options.alias()));
+        map.put("prefix", new JsonValue.StringValue(options.prefix()));
+        map.put("override", new JsonValue.StringValue(options.override().name()));
+        map.put(
+                "keys",
+                new JsonValue.ArrayValue(
+                        options.keys().stream().map(JsonValue.StringValue::new).map(JsonValue.class::cast).toList()));
+        if (options.overlay() != null)
+            map.put("overlay", options.overlay());
+        return new JsonValue.ObjectValue(map);
     }
 
     /**
@@ -210,6 +191,25 @@ public final class ReferenceCodec {
                     || overlay != null && !overlay.values().isEmpty()))
                 throw new IllegalArgumentException("Owner cannot carry reference options");
         }
+
+    }
+
+    /**
+     * Allowed overlay behavior.
+     */
+    public enum Override {
+        /**
+         * No application replacement.
+         */
+        NONE,
+        /**
+         * Exact allowed paths only.
+         */
+        KEYS,
+        /**
+         * Whole-source replacement allowed.
+         */
+        ALL
 
     }
 

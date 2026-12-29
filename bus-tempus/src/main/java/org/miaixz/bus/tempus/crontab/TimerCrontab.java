@@ -71,15 +71,6 @@ public class TimerCrontab {
     }
 
     /**
-     * Gets the task to be executed.
-     *
-     * @return The {@link Runnable} task.
-     */
-    public Runnable getTask() {
-        return task;
-    }
-
-    /**
      * Gets the absolute expiration time in milliseconds. This is calculated as the creation time plus the delay
      * duration.
      *
@@ -87,6 +78,15 @@ public class TimerCrontab {
      */
     public long getDelayMs() {
         return delayMs;
+    }
+
+    /**
+     * Gets the task to be executed.
+     *
+     * @return The {@link Runnable} task.
+     */
+    public Runnable getTask() {
+        return task;
     }
 
     /**

@@ -51,112 +51,6 @@ public class MultiCacheReader extends AbstractReader {
     }
 
     /**
-     * Merges the results from a method invocation with cached values into a single map.
-     *
-     * @param resultMapType        The expected type of the final result map.
-     * @param proceedEntryValueMap The map returned by the original method invocation (containing non-cached values).
-     * @param key2MultiEntry       A map from a cache key to its corresponding source entry (from the multi-key
-     *                             argument).
-     * @param hitKeyValueMap       The map of keys to values that were found in the cache.
-     * @return A new map containing the merged results.
-     */
-    private static Map<Object, Object> mergeMap(
-            Class<?> resultMapType,
-            Map<Object, Object> proceedEntryValueMap,
-            Map<String, Object> key2MultiEntry,
-            Map<String, Object> hitKeyValueMap) {
-        Map<Object, Object> resultMap = Addables.newMap(resultMapType, proceedEntryValueMap);
-        mergeCacheValueToResultMap(resultMap, hitKeyValueMap, key2MultiEntry);
-        return resultMap;
-    }
-
-    /**
-     * Converts cache hits into a result map.
-     *
-     * @param resultMapType  The expected type of the final result map.
-     * @param key2MultiEntry A map from a cache key to its corresponding source entry.
-     * @param hitKeyValueMap The map of keys to values that were found in the cache.
-     * @return A new map containing only the values from the cache.
-     */
-    private static Map<Object, Object> toMap(
-            Class<?> resultMapType,
-            Map<String, Object> key2MultiEntry,
-            Map<String, Object> hitKeyValueMap) {
-        Map<Object, Object> resultMap = Addables.newMap(resultMapType, null);
-        mergeCacheValueToResultMap(resultMap, hitKeyValueMap, key2MultiEntry);
-        return resultMap;
-    }
-
-    /**
-     * Merges cached values into a result map.
-     *
-     * @param resultMap      The map to merge values into.
-     * @param hitKeyValueMap The map of keys to values that were found in the cache.
-     * @param key2MultiEntry A map from a cache key to its corresponding source entry.
-     */
-    private static void mergeCacheValueToResultMap(
-            Map<Object, Object> resultMap,
-            Map<String, Object> hitKeyValueMap,
-            Map<String, Object> key2MultiEntry) {
-        for (Map.Entry<String, Object> entry : hitKeyValueMap.entrySet()) {
-            Object inCacheValue = entry.getValue();
-            if (PreventObjects.isPrevent(inCacheValue)) {
-                continue;
-            }
-            String cacheKey = entry.getKey();
-            Object multiArgEntry = key2MultiEntry.get(cacheKey);
-            resultMap.put(multiArgEntry, inCacheValue);
-        }
-    }
-
-    /**
-     * Merges the results from a method invocation with cached values into a single collection.
-     *
-     * @param collectionType    The expected type of the final result collection.
-     * @param proceedCollection The collection returned by the original method invocation.
-     * @param hitKeyValueMap    The map of keys to values that were found in the cache.
-     * @return A new collection containing the merged results.
-     */
-    private static Collection<Object> mergeCollection(
-            Class<?> collectionType,
-            Collection<Object> proceedCollection,
-            Map<String, Object> hitKeyValueMap) {
-        Collection<Object> resultCollection = Addables.newCollection(collectionType, proceedCollection);
-        mergeCacheValueToResultCollection(resultCollection, hitKeyValueMap);
-        return resultCollection;
-    }
-
-    /**
-     * Converts cache hits into a result collection.
-     *
-     * @param collectionType The expected type of the final result collection.
-     * @param hitKeyValueMap The map of keys to values that were found in the cache.
-     * @return A new collection containing only the values from the cache.
-     */
-    private static Collection<Object> toCollection(Class<?> collectionType, Map<String, Object> hitKeyValueMap) {
-        Collection<Object> resultCollection = Addables.newCollection(collectionType, null);
-        mergeCacheValueToResultCollection(resultCollection, hitKeyValueMap);
-        return resultCollection;
-    }
-
-    /**
-     * Merges cached values into a result collection.
-     *
-     * @param resultCollection The collection to merge values into.
-     * @param hitKeyValueMap   The map of keys to values that were found in the cache.
-     */
-    private static void mergeCacheValueToResultCollection(
-            Collection<Object> resultCollection,
-            Map<String, Object> hitKeyValueMap) {
-        for (Object inCacheValue : hitKeyValueMap.values()) {
-            if (PreventObjects.isPrevent(inCacheValue)) {
-                continue;
-            }
-            resultCollection.add(inCacheValue);
-        }
-    }
-
-    /**
      * Executes the multi-key cache read operation.
      *
      * @param annoHolder   The holder for the caching annotations.
@@ -187,6 +81,93 @@ public class MultiCacheReader extends AbstractReader {
         else {
             Map<String, Object> keyValueMap = cacheKeys.getHitKeyMap();
             result = handleFullHit(baseInvoker, keyValueMap, methodHolder, key2MultiEntry);
+        }
+        return result;
+    }
+
+    /**
+     * Converts an object (which may be an array) into a Collection.
+     *
+     * @param proceed    The object to convert.
+     * @param returnType The class of the object.
+     * @return The object as a Collection.
+     */
+    private Collection<Object> asCollection(Object proceed, Class<?> returnType) {
+        if (Collection.class.isAssignableFrom(returnType)) {
+            return (Collection<Object>) proceed;
+        }
+        return Arrays.asList((Object[]) proceed);
+    }
+
+    /**
+     * Converts a collection to the specified return type (either Collection or Array).
+     *
+     * @param collection The collection to convert.
+     * @param returnType The target type.
+     * @return The converted object.
+     */
+    private Object asType(Collection<Object> collection, Class<?> returnType) {
+        if (Collection.class.isAssignableFrom(returnType)) {
+            return collection;
+        }
+        return collection.toArray();
+    }
+
+    /**
+     * Records cache hit and request counts for statistics.
+     *
+     * @param cacheKeys  The results from the cache read.
+     * @param annoHolder The annotation metadata.
+     */
+    private void doRecord(CacheKeys cacheKeys, AnnoHolder annoHolder) {
+        Set<String> missKeys = cacheKeys.getMissKeySet();
+        int hitCount = cacheKeys.getHitKeyMap().size();
+        int totalCount = hitCount + missKeys.size();
+        Logger.info(
+                false,
+                "Cache",
+                "Cache multi hit recorded: cache={}, hitCount={}, missCount={}, requestCount={}",
+                annoHolder.getCache(),
+                hitCount,
+                missKeys.size(),
+                totalCount);
+        if (null != this.collector) {
+            String pattern = Builder.generatePattern(annoHolder);
+            this.collector.hitIncr(pattern, hitCount);
+            this.collector.reqIncr(pattern, totalCount);
+        }
+    }
+
+    /**
+     * Handles the scenario where all requested keys were found in the cache.
+     *
+     * @param baseInvoker    The proxy chain invoker.
+     * @param keyValueMap    The map of keys to values found in the cache.
+     * @param methodHolder   The method metadata.
+     * @param key2MultiEntry A map from cache key to its source entry.
+     * @return The reconstructed result object.
+     * @throws Throwable if the underlying method invocation throws an exception.
+     */
+    private Object handleFullHit(
+            ProxyChain baseInvoker,
+            Map<String, Object> keyValueMap,
+            MethodHolder methodHolder,
+            Map<String, Object> key2MultiEntry) throws Throwable {
+        Object result;
+        Class<?> returnType = methodHolder.getReturnType();
+        // If the return type is unknown (e.g., after an app restart), invoke the method to discover it.
+        if (null == returnType) {
+            result = doLogInvoke(baseInvoker::proceed);
+            if (null != result) {
+                methodHolder.setReturnType(result.getClass());
+            }
+        } else {
+            // Reconstruct the result from the cached values.
+            if (methodHolder.isCollection()) {
+                result = toCollection(returnType, keyValueMap);
+            } else {
+                result = toMap(returnType, key2MultiEntry, keyValueMap);
+            }
         }
         return result;
     }
@@ -261,65 +242,109 @@ public class MultiCacheReader extends AbstractReader {
     }
 
     /**
-     * Converts a collection to the specified return type (either Collection or Array).
+     * Merges cached values into a result collection.
      *
-     * @param collection The collection to convert.
-     * @param returnType The target type.
-     * @return The converted object.
+     * @param resultCollection The collection to merge values into.
+     * @param hitKeyValueMap   The map of keys to values that were found in the cache.
      */
-    private Object asType(Collection<Object> collection, Class<?> returnType) {
-        if (Collection.class.isAssignableFrom(returnType)) {
-            return collection;
+    private static void mergeCacheValueToResultCollection(
+            Collection<Object> resultCollection,
+            Map<String, Object> hitKeyValueMap) {
+        for (Object inCacheValue : hitKeyValueMap.values()) {
+            if (PreventObjects.isPrevent(inCacheValue)) {
+                continue;
+            }
+            resultCollection.add(inCacheValue);
         }
-        return collection.toArray();
     }
 
     /**
-     * Converts an object (which may be an array) into a Collection.
+     * Merges cached values into a result map.
      *
-     * @param proceed    The object to convert.
-     * @param returnType The class of the object.
-     * @return The object as a Collection.
+     * @param resultMap      The map to merge values into.
+     * @param hitKeyValueMap The map of keys to values that were found in the cache.
+     * @param key2MultiEntry A map from a cache key to its corresponding source entry.
      */
-    private Collection<Object> asCollection(Object proceed, Class<?> returnType) {
-        if (Collection.class.isAssignableFrom(returnType)) {
-            return (Collection<Object>) proceed;
+    private static void mergeCacheValueToResultMap(
+            Map<Object, Object> resultMap,
+            Map<String, Object> hitKeyValueMap,
+            Map<String, Object> key2MultiEntry) {
+        for (Map.Entry<String, Object> entry : hitKeyValueMap.entrySet()) {
+            Object inCacheValue = entry.getValue();
+            if (PreventObjects.isPrevent(inCacheValue)) {
+                continue;
+            }
+            String cacheKey = entry.getKey();
+            Object multiArgEntry = key2MultiEntry.get(cacheKey);
+            resultMap.put(multiArgEntry, inCacheValue);
         }
-        return Arrays.asList((Object[]) proceed);
     }
 
     /**
-     * Handles the scenario where all requested keys were found in the cache.
+     * Merges the results from a method invocation with cached values into a single collection.
      *
-     * @param baseInvoker    The proxy chain invoker.
-     * @param keyValueMap    The map of keys to values found in the cache.
-     * @param methodHolder   The method metadata.
-     * @param key2MultiEntry A map from cache key to its source entry.
-     * @return The reconstructed result object.
-     * @throws Throwable if the underlying method invocation throws an exception.
+     * @param collectionType    The expected type of the final result collection.
+     * @param proceedCollection The collection returned by the original method invocation.
+     * @param hitKeyValueMap    The map of keys to values that were found in the cache.
+     * @return A new collection containing the merged results.
      */
-    private Object handleFullHit(
-            ProxyChain baseInvoker,
-            Map<String, Object> keyValueMap,
-            MethodHolder methodHolder,
-            Map<String, Object> key2MultiEntry) throws Throwable {
-        Object result;
-        Class<?> returnType = methodHolder.getReturnType();
-        // If the return type is unknown (e.g., after an app restart), invoke the method to discover it.
-        if (null == returnType) {
-            result = doLogInvoke(baseInvoker::proceed);
-            if (null != result) {
-                methodHolder.setReturnType(result.getClass());
-            }
-        } else {
-            // Reconstruct the result from the cached values.
-            if (methodHolder.isCollection()) {
-                result = toCollection(returnType, keyValueMap);
-            } else {
-                result = toMap(returnType, key2MultiEntry, keyValueMap);
-            }
-        }
-        return result;
+    private static Collection<Object> mergeCollection(
+            Class<?> collectionType,
+            Collection<Object> proceedCollection,
+            Map<String, Object> hitKeyValueMap) {
+        Collection<Object> resultCollection = Addables.newCollection(collectionType, proceedCollection);
+        mergeCacheValueToResultCollection(resultCollection, hitKeyValueMap);
+        return resultCollection;
+    }
+
+    /**
+     * Merges the results from a method invocation with cached values into a single map.
+     *
+     * @param resultMapType        The expected type of the final result map.
+     * @param proceedEntryValueMap The map returned by the original method invocation (containing non-cached values).
+     * @param key2MultiEntry       A map from a cache key to its corresponding source entry (from the multi-key
+     *                             argument).
+     * @param hitKeyValueMap       The map of keys to values that were found in the cache.
+     * @return A new map containing the merged results.
+     */
+    private static Map<Object, Object> mergeMap(
+            Class<?> resultMapType,
+            Map<Object, Object> proceedEntryValueMap,
+            Map<String, Object> key2MultiEntry,
+            Map<String, Object> hitKeyValueMap) {
+        Map<Object, Object> resultMap = Addables.newMap(resultMapType, proceedEntryValueMap);
+        mergeCacheValueToResultMap(resultMap, hitKeyValueMap, key2MultiEntry);
+        return resultMap;
+    }
+
+    /**
+     * Converts cache hits into a result collection.
+     *
+     * @param collectionType The expected type of the final result collection.
+     * @param hitKeyValueMap The map of keys to values that were found in the cache.
+     * @return A new collection containing only the values from the cache.
+     */
+    private static Collection<Object> toCollection(Class<?> collectionType, Map<String, Object> hitKeyValueMap) {
+        Collection<Object> resultCollection = Addables.newCollection(collectionType, null);
+        mergeCacheValueToResultCollection(resultCollection, hitKeyValueMap);
+        return resultCollection;
+    }
+
+    /**
+     * Converts cache hits into a result map.
+     *
+     * @param resultMapType  The expected type of the final result map.
+     * @param key2MultiEntry A map from a cache key to its corresponding source entry.
+     * @param hitKeyValueMap The map of keys to values that were found in the cache.
+     * @return A new map containing only the values from the cache.
+     */
+    private static Map<Object, Object> toMap(
+            Class<?> resultMapType,
+            Map<String, Object> key2MultiEntry,
+            Map<String, Object> hitKeyValueMap) {
+        Map<Object, Object> resultMap = Addables.newMap(resultMapType, null);
+        mergeCacheValueToResultMap(resultMap, hitKeyValueMap, key2MultiEntry);
+        return resultMap;
     }
 
     /**
@@ -342,31 +367,6 @@ public class MultiCacheReader extends AbstractReader {
         Object[] copiedArgs = Arrays.copyOf(args, args.length);
         copiedArgs[multiIndex] = addable.addAll(missedMultiEntries).get();
         return copiedArgs;
-    }
-
-    /**
-     * Records cache hit and request counts for statistics.
-     *
-     * @param cacheKeys  The results from the cache read.
-     * @param annoHolder The annotation metadata.
-     */
-    private void doRecord(CacheKeys cacheKeys, AnnoHolder annoHolder) {
-        Set<String> missKeys = cacheKeys.getMissKeySet();
-        int hitCount = cacheKeys.getHitKeyMap().size();
-        int totalCount = hitCount + missKeys.size();
-        Logger.info(
-                false,
-                "Cache",
-                "Cache multi hit recorded: cache={}, hitCount={}, missCount={}, requestCount={}",
-                annoHolder.getCache(),
-                hitCount,
-                missKeys.size(),
-                totalCount);
-        if (null != this.collector) {
-            String pattern = Builder.generatePattern(annoHolder);
-            this.collector.hitIncr(pattern, hitCount);
-            this.collector.reqIncr(pattern, totalCount);
-        }
     }
 
 }

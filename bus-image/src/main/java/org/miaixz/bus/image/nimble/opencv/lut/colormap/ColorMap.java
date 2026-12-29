@@ -138,31 +138,13 @@ public record ColorMap(String id, String name, ColorMapType type, Set<String> mo
     }
 
     /**
-     * Lower-case identifier derived from a display name: Unicode letters, digits and dashes only.
+     * Tests whether the map applies to a modality code.
      *
-     * @param name the non-null display name
-     * @return the normalized identifier, or an empty string if the name has no letters or digits
-     * @throws NullPointerException if {@code name} is null
+     * @param modality modality code
+     * @return {@code true} when the map is unrestricted or explicitly supports the code
      */
-    public static String slug(String name) {
-        Objects.requireNonNull(name, "Name cannot be null");
-        String dashed = StringKit.toLowerCase(name).replaceAll("[^\\p{L}\\p{N}]+", Symbol.MINUS);
-        // Separator runs are already collapsed, so at most one dash remains at each end
-        int start = dashed.startsWith(Symbol.MINUS) ? 1 : 0;
-        int end = dashed.endsWith(Symbol.MINUS) ? dashed.length() - 1 : dashed.length();
-        return start >= end ? Normal.EMPTY : dashed.substring(start, end);
-    }
-
-    /**
-     * Returns an immutable, stably position-sorted copy of the supplied stops.
-     *
-     * @param stops stops to copy
-     * @return sorted immutable stop list
-     */
-    private static List<ColorStop> sortedCopy(List<ColorStop> stops) {
-        var copy = new ArrayList<>(stops);
-        copy.sort(BY_POSITION); // stable: keeps the authoring order of stops sharing a position
-        return List.copyOf(copy);
+    public boolean appliesTo(String modality) {
+        return modalities.isEmpty() || (modality != null && modalities.contains(modality));
     }
 
     /**
@@ -173,6 +155,24 @@ public record ColorMap(String id, String name, ColorMapType type, Set<String> mo
      */
     public static Builder builder(String name) {
         return new Builder(name);
+    }
+
+    /**
+     * Returns the number of entries implied by the configured bit depth.
+     *
+     * @return lookup-table entry count
+     */
+    public int entries() {
+        return 1 << bits;
+    }
+
+    /**
+     * Returns the position of the first sorted stop.
+     *
+     * @return first stop position
+     */
+    public double firstPosition() {
+        return stops.get(0).position();
     }
 
     /**
@@ -216,63 +216,6 @@ public record ColorMap(String id, String name, ColorMapType type, Set<String> mo
     }
 
     /**
-     * Reassembles split color-only and alpha-only stops that share a position and editing group.
-     *
-     * @param colorParts color-bearing stops
-     * @param alphaParts opacity-bearing stops
-     * @return merged stop list
-     */
-    private static List<ColorStop> mergeAtSamePosition(List<ColorStop> colorParts, List<ColorStop> alphaParts) {
-        var merged = new ArrayList<ColorStop>(colorParts.size() + alphaParts.size());
-        var unmatched = new ArrayList<>(alphaParts);
-        for (ColorStop color : colorParts) {
-            ColorStop match = null;
-            for (ColorStop alpha : unmatched) {
-                if (alpha.position() == color.position() && Objects.equals(alpha.group(), color.group())) {
-                    match = alpha;
-                    break;
-                }
-            }
-            if (match == null) {
-                merged.add(color);
-            } else {
-                unmatched.remove(match);
-                merged.add(color.withAlpha(match.alpha()));
-            }
-        }
-        merged.addAll(unmatched);
-        return merged;
-    }
-
-    /**
-     * Creates a builder initialized from this map.
-     *
-     * @return initialized builder
-     */
-    public Builder toBuilder() {
-        return new Builder(this);
-    }
-
-    /**
-     * Returns the number of entries implied by the configured bit depth.
-     *
-     * @return lookup-table entry count
-     */
-    public int entries() {
-        return 1 << bits;
-    }
-
-    /**
-     * Tests whether the map applies to a modality code.
-     *
-     * @param modality modality code
-     * @return {@code true} when the map is unrestricted or explicitly supports the code
-     */
-    public boolean appliesTo(String modality) {
-        return modalities.isEmpty() || (modality != null && modalities.contains(modality));
-    }
-
-    /**
      * Tests whether any stop defines opacity.
      *
      * @return {@code true} when an opacity curve is present
@@ -291,40 +234,12 @@ public record ColorMap(String id, String name, ColorMapType type, Set<String> mo
     }
 
     /**
-     * Returns the position of the first sorted stop.
-     *
-     * @return first stop position
-     */
-    public double firstPosition() {
-        return stops.get(0).position();
-    }
-
-    /**
      * Returns the position of the last sorted stop.
      *
      * @return last stop position
      */
     public double lastPosition() {
         return stops.get(stops.size() - 1).position();
-    }
-
-    /**
-     * Creates a reusable sampler for this map.
-     *
-     * @return color-map sampler
-     */
-    public ColorMapSampler sampler() {
-        return new ColorMapSampler(this);
-    }
-
-    /**
-     * Color at a domain value; build a {@link #sampler()} once when sampling many values.
-     *
-     * @param value domain value to sample
-     * @return color at the supplied domain value
-     */
-    public Rgba sample(double value) {
-        return sampler().sample(value);
     }
 
     /**
@@ -354,13 +269,47 @@ public record ColorMap(String id, String name, ColorMapType type, Set<String> mo
     }
 
     /**
-     * Same map under another display name; the id is unchanged.
+     * Color at a domain value; build a {@link #sampler()} once when sampling many values.
      *
-     * @param newName replacement display name
-     * @return equivalent color map with the replacement display name
+     * @param value domain value to sample
+     * @return color at the supplied domain value
      */
-    public ColorMap withName(String newName) {
-        return toBuilder().name(newName).build();
+    public Rgba sample(double value) {
+        return sampler().sample(value);
+    }
+
+    /**
+     * Creates a reusable sampler for this map.
+     *
+     * @return color-map sampler
+     */
+    public ColorMapSampler sampler() {
+        return new ColorMapSampler(this);
+    }
+
+    /**
+     * Lower-case identifier derived from a display name: Unicode letters, digits and dashes only.
+     *
+     * @param name the non-null display name
+     * @return the normalized identifier, or an empty string if the name has no letters or digits
+     * @throws NullPointerException if {@code name} is null
+     */
+    public static String slug(String name) {
+        Objects.requireNonNull(name, "Name cannot be null");
+        String dashed = StringKit.toLowerCase(name).replaceAll("[^\\p{L}\\p{N}]+", Symbol.MINUS);
+        // Separator runs are already collapsed, so at most one dash remains at each end
+        int start = dashed.startsWith(Symbol.MINUS) ? 1 : 0;
+        int end = dashed.endsWith(Symbol.MINUS) ? dashed.length() - 1 : dashed.length();
+        return start >= end ? Normal.EMPTY : dashed.substring(start, end);
+    }
+
+    /**
+     * Creates a builder initialized from this map.
+     *
+     * @return initialized builder
+     */
+    public Builder toBuilder() {
+        return new Builder(this);
     }
 
     /**
@@ -371,6 +320,57 @@ public record ColorMap(String id, String name, ColorMapType type, Set<String> mo
      */
     public ColorMap withId(String newId) {
         return toBuilder().id(newId).build();
+    }
+
+    /**
+     * Same map under another display name; the id is unchanged.
+     *
+     * @param newName replacement display name
+     * @return equivalent color map with the replacement display name
+     */
+    public ColorMap withName(String newName) {
+        return toBuilder().name(newName).build();
+    }
+
+    /**
+     * Reassembles split color-only and alpha-only stops that share a position and editing group.
+     *
+     * @param colorParts color-bearing stops
+     * @param alphaParts opacity-bearing stops
+     * @return merged stop list
+     */
+    private static List<ColorStop> mergeAtSamePosition(List<ColorStop> colorParts, List<ColorStop> alphaParts) {
+        var merged = new ArrayList<ColorStop>(colorParts.size() + alphaParts.size());
+        var unmatched = new ArrayList<>(alphaParts);
+        for (ColorStop color : colorParts) {
+            ColorStop match = null;
+            for (ColorStop alpha : unmatched) {
+                if (alpha.position() == color.position() && Objects.equals(alpha.group(), color.group())) {
+                    match = alpha;
+                    break;
+                }
+            }
+            if (match == null) {
+                merged.add(color);
+            } else {
+                unmatched.remove(match);
+                merged.add(color.withAlpha(match.alpha()));
+            }
+        }
+        merged.addAll(unmatched);
+        return merged;
+    }
+
+    /**
+     * Returns an immutable, stably position-sorted copy of the supplied stops.
+     *
+     * @param stops stops to copy
+     * @return sorted immutable stop list
+     */
+    private static List<ColorStop> sortedCopy(List<ColorStop> stops) {
+        var copy = new ArrayList<>(stops);
+        copy.sort(BY_POSITION); // stable: keeps the authoring order of stops sharing a position
+        return List.copyOf(copy);
     }
 
     /**
@@ -497,14 +497,39 @@ public record ColorMap(String id, String name, ColorMapType type, Set<String> mo
         }
 
         /**
-         * Stable identifier; when unset, a slug of the name.
+         * Adds an opacity-only stop.
          *
-         * @param value stable color-map identifier
+         * @param position domain position
+         * @param alpha    opacity value
          * @return this builder
          */
-        public Builder id(String value) {
-            this.id = value;
+        public Builder alphaStop(double position, float alpha) {
+            return stop(ColorStop.ofAlpha(position, alpha));
+        }
+
+        /**
+         * Index resolution of compiled tables; defaults to 8 for relative domains, 16 otherwise.
+         *
+         * @param value compiled lookup-table index resolution
+         * @return this builder
+         */
+        public Builder bits(int value) {
+            this.bits = value;
             return this;
+        }
+
+        /**
+         * Validates the accumulated values and creates an immutable color map.
+         *
+         * @return configured color map
+         */
+        public ColorMap build() {
+            int resolvedBits = bits;
+            if (resolvedBits == UNSET_BITS) {
+                resolvedBits = domain != null && domain.isRelative() ? MIN_BITS : MAX_BITS;
+            }
+            return new ColorMap(id, name, type, modalities, defaultForModality, domain, resolvedBits, space,
+                    interpolation, stops, outside, lighting, metadata, category, tags, hidden);
         }
 
         /**
@@ -515,83 +540,6 @@ public record ColorMap(String id, String name, ColorMapType type, Set<String> mo
          */
         public Builder category(String value) {
             this.category = value;
-            return this;
-        }
-
-        /**
-         * Replaces the search tags from a set.
-         *
-         * @param values tag values
-         * @return this builder
-         */
-        public Builder tags(Set<String> values) {
-            this.tags = values;
-            return this;
-        }
-
-        /**
-         * Replaces the search tags from individual values.
-         *
-         * @param values tag values
-         * @return this builder
-         */
-        public Builder tags(String... values) {
-            this.tags = Set.of(values);
-            return this;
-        }
-
-        /**
-         * Sets whether the map is hidden from normal menus.
-         *
-         * @param value hidden flag
-         * @return this builder
-         */
-        public Builder hidden(boolean value) {
-            this.hidden = value;
-            return this;
-        }
-
-        /**
-         * Sets the display name.
-         *
-         * @param value display name
-         * @return this builder
-         */
-        public Builder name(String value) {
-            this.name = Objects.requireNonNull(value, "Name cannot be null");
-            return this;
-        }
-
-        /**
-         * Sets the semantic map type.
-         *
-         * @param value map type
-         * @return this builder
-         */
-        public Builder type(ColorMapType value) {
-            this.type = value;
-            return this;
-        }
-
-        /**
-         * Sets supported modality codes from individual values.
-         *
-         * @param codes modality codes
-         * @return this builder
-         */
-        public Builder modalities(String... codes) {
-            this.modalities = Set.of(codes);
-            return this;
-        }
-
-        /**
-         * Sets supported modality codes from a set.
-         *
-         * @param codes modality codes
-         * @return this builder
-         */
-        public Builder modalities(Set<String> codes) {
-            this.modalities = codes;
             return this;
         }
 
@@ -618,24 +566,24 @@ public record ColorMap(String id, String name, ColorMapType type, Set<String> mo
         }
 
         /**
-         * Index resolution of compiled tables; defaults to 8 for relative domains, 16 otherwise.
+         * Sets whether the map is hidden from normal menus.
          *
-         * @param value compiled lookup-table index resolution
+         * @param value hidden flag
          * @return this builder
          */
-        public Builder bits(int value) {
-            this.bits = value;
+        public Builder hidden(boolean value) {
+            this.hidden = value;
             return this;
         }
 
         /**
-         * Sets the color interpolation space.
+         * Stable identifier; when unset, a slug of the name.
          *
-         * @param value interpolation space
+         * @param value stable color-map identifier
          * @return this builder
          */
-        public Builder space(InterpolationSpace value) {
-            this.space = value;
+        public Builder id(String value) {
+            this.id = value;
             return this;
         }
 
@@ -647,74 +595,6 @@ public record ColorMap(String id, String name, ColorMapType type, Set<String> mo
          */
         public Builder interpolation(Interpolation value) {
             this.interpolation = value;
-            return this;
-        }
-
-        /**
-         * Adds a complete control point.
-         *
-         * @param value stop to add
-         * @return this builder
-         */
-        public Builder stop(ColorStop value) {
-            this.stops.add(Objects.requireNonNull(value, "Stop cannot be null"));
-            return this;
-        }
-
-        /**
-         * Adds an opaque color stop.
-         *
-         * @param position domain position
-         * @param color    stop color
-         * @return this builder
-         */
-        public Builder stop(double position, Color color) {
-            return stop(ColorStop.of(position, color));
-        }
-
-        /**
-         * Adds a stop defining both color and opacity.
-         *
-         * @param position domain position
-         * @param color    stop color
-         * @param alpha    opacity value
-         * @return this builder
-         */
-        public Builder stop(double position, Color color, float alpha) {
-            return stop(ColorStop.of(position, color, alpha));
-        }
-
-        /**
-         * Adds an opacity-only stop.
-         *
-         * @param position domain position
-         * @param alpha    opacity value
-         * @return this builder
-         */
-        public Builder alphaStop(double position, float alpha) {
-            return stop(ColorStop.ofAlpha(position, alpha));
-        }
-
-        /**
-         * Replaces the stops collected so far.
-         *
-         * @param values replacement color stops
-         * @return this builder
-         */
-        public Builder stops(List<ColorStop> values) {
-            this.stops.clear();
-            this.stops.addAll(values);
-            return this;
-        }
-
-        /**
-         * Sets colors used outside the stop range.
-         *
-         * @param value outside-color policy
-         * @return this builder
-         */
-        public Builder outside(OutsideColors value) {
-            this.outside = value;
             return this;
         }
 
@@ -758,17 +638,137 @@ public record ColorMap(String id, String name, ColorMapType type, Set<String> mo
         }
 
         /**
-         * Validates the accumulated values and creates an immutable color map.
+         * Sets supported modality codes from individual values.
          *
-         * @return configured color map
+         * @param codes modality codes
+         * @return this builder
          */
-        public ColorMap build() {
-            int resolvedBits = bits;
-            if (resolvedBits == UNSET_BITS) {
-                resolvedBits = domain != null && domain.isRelative() ? MIN_BITS : MAX_BITS;
-            }
-            return new ColorMap(id, name, type, modalities, defaultForModality, domain, resolvedBits, space,
-                    interpolation, stops, outside, lighting, metadata, category, tags, hidden);
+        public Builder modalities(String... codes) {
+            this.modalities = Set.of(codes);
+            return this;
+        }
+
+        /**
+         * Sets supported modality codes from a set.
+         *
+         * @param codes modality codes
+         * @return this builder
+         */
+        public Builder modalities(Set<String> codes) {
+            this.modalities = codes;
+            return this;
+        }
+
+        /**
+         * Sets the display name.
+         *
+         * @param value display name
+         * @return this builder
+         */
+        public Builder name(String value) {
+            this.name = Objects.requireNonNull(value, "Name cannot be null");
+            return this;
+        }
+
+        /**
+         * Sets colors used outside the stop range.
+         *
+         * @param value outside-color policy
+         * @return this builder
+         */
+        public Builder outside(OutsideColors value) {
+            this.outside = value;
+            return this;
+        }
+
+        /**
+         * Sets the color interpolation space.
+         *
+         * @param value interpolation space
+         * @return this builder
+         */
+        public Builder space(InterpolationSpace value) {
+            this.space = value;
+            return this;
+        }
+
+        /**
+         * Adds a complete control point.
+         *
+         * @param value stop to add
+         * @return this builder
+         */
+        public Builder stop(ColorStop value) {
+            this.stops.add(Objects.requireNonNull(value, "Stop cannot be null"));
+            return this;
+        }
+
+        /**
+         * Adds an opaque color stop.
+         *
+         * @param position domain position
+         * @param color    stop color
+         * @return this builder
+         */
+        public Builder stop(double position, Color color) {
+            return stop(ColorStop.of(position, color));
+        }
+
+        /**
+         * Adds a stop defining both color and opacity.
+         *
+         * @param position domain position
+         * @param color    stop color
+         * @param alpha    opacity value
+         * @return this builder
+         */
+        public Builder stop(double position, Color color, float alpha) {
+            return stop(ColorStop.of(position, color, alpha));
+        }
+
+        /**
+         * Replaces the stops collected so far.
+         *
+         * @param values replacement color stops
+         * @return this builder
+         */
+        public Builder stops(List<ColorStop> values) {
+            this.stops.clear();
+            this.stops.addAll(values);
+            return this;
+        }
+
+        /**
+         * Replaces the search tags from a set.
+         *
+         * @param values tag values
+         * @return this builder
+         */
+        public Builder tags(Set<String> values) {
+            this.tags = values;
+            return this;
+        }
+
+        /**
+         * Replaces the search tags from individual values.
+         *
+         * @param values tag values
+         * @return this builder
+         */
+        public Builder tags(String... values) {
+            this.tags = Set.of(values);
+            return this;
+        }
+
+        /**
+         * Sets the semantic map type.
+         *
+         * @param value map type
+         * @return this builder
+         */
+        public Builder type(ColorMapType value) {
+            this.type = value;
+            return this;
         }
 
     }

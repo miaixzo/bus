@@ -51,13 +51,6 @@ public record AttributeStatement(List<AttributeContent> attributes) {
     }
 
     /**
-     * Seals the plain/encrypted attribute choice.
-     */
-    public interface AttributeContent {
-
-    }
-
-    /**
      * Wraps one typed SAML Attribute.
      *
      * @param attribute typed attribute
@@ -104,6 +97,13 @@ public record AttributeStatement(List<AttributeContent> attributes) {
         public byte[] xml() {
             return xml.clone();
         }
+
+    }
+
+    /**
+     * Seals the plain/encrypted attribute choice.
+     */
+    public interface AttributeContent {
 
     }
 

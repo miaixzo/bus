@@ -44,21 +44,6 @@ public class ProcessInformation {
     }
 
     /**
-     * Returns process counters.
-     *
-     * @return Process counters for each process.
-     */
-    public static Pair<List<String>, Map<ProcessPerformanceProperty, List<Long>>> queryProcessCounters() {
-        if (PerfmonDisabled.PERF_PROC_DISABLED) {
-            return Pair.of(Collections.emptyList(), Collections.emptyMap());
-        }
-        return PerfCounterWildcardQuery.queryInstancesAndValues(
-                ProcessPerformanceProperty.class,
-                PerfmonConsts.PROCESS,
-                PerfmonConsts.WIN32_PERFPROC_PROCESS_WHERE_NOT_NAME_LIKE_TOTAL);
-    }
-
-    /**
      * Returns handle counters.
      *
      * @return Handle count for the _Total instance.
@@ -86,6 +71,21 @@ public class ProcessInformation {
                 IdleProcessorTimeProperty.class,
                 PerfmonConsts.PROCESS,
                 PerfmonConsts.WIN32_PERFPROC_PROCESS_WHERE_IDPROCESS_0);
+    }
+
+    /**
+     * Returns process counters.
+     *
+     * @return Process counters for each process.
+     */
+    public static Pair<List<String>, Map<ProcessPerformanceProperty, List<Long>>> queryProcessCounters() {
+        if (PerfmonDisabled.PERF_PROC_DISABLED) {
+            return Pair.of(Collections.emptyList(), Collections.emptyMap());
+        }
+        return PerfCounterWildcardQuery.queryInstancesAndValues(
+                ProcessPerformanceProperty.class,
+                PerfmonConsts.PROCESS,
+                PerfmonConsts.WIN32_PERFPROC_PROCESS_WHERE_NOT_NAME_LIKE_TOTAL);
     }
 
     /**
@@ -192,16 +192,6 @@ public class ProcessInformation {
         }
 
         /**
-         * Returns the instance.
-         *
-         * @return the get instance result
-         */
-        @Override
-        public String getInstance() {
-            return instance;
-        }
-
-        /**
          * Returns the counter.
          *
          * @return the get counter result
@@ -209,6 +199,16 @@ public class ProcessInformation {
         @Override
         public String getCounter() {
             return counter;
+        }
+
+        /**
+         * Returns the instance.
+         *
+         * @return the get instance result
+         */
+        @Override
+        public String getInstance() {
+            return instance;
         }
 
     }

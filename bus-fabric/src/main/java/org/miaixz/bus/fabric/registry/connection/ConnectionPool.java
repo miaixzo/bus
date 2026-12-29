@@ -238,176 +238,76 @@ public class ConnectionPool implements AutoCloseable {
     }
 
     /**
-     * Creates a connection pool.
-     *
-     * @param policy pool policy or null for defaults
-     * @return connection pool
+     * Closes all pooled connections.
      */
-    public static ConnectionPool create(final PoolPolicy policy) {
-        return create(policy, Clock.system());
-    }
-
-    /**
-     * Creates a connection pool with an owned time source.
-     *
-     * @param policy pool policy or null for defaults
-     * @param clock  pool time source
-     * @return connection pool
-     */
-    public static ConnectionPool create(final PoolPolicy policy, final Clock clock) {
-        return new ConnectionPool(policy == null ? PoolPolicy.defaults() : policy, require(clock, "Runtime clock"),
-                FabricMeter.create(clock), null);
-    }
-
-    /**
-     * Creates a compatibility pool that borrows a meter and lazily owns its runtime dispatcher.
-     *
-     * @param policy pool policy, or null to use the defaults
-     * @param clock  pool time source
-     * @param meter  meter borrowed by the pool
-     * @return connection pool with a lazily created dispatcher
-     */
-    public static ConnectionPool create(final PoolPolicy policy, final Clock clock, final FabricMeter meter) {
-        return new ConnectionPool(policy == null ? PoolPolicy.defaults() : policy, require(clock, "Runtime clock"),
-                require(meter, "Fabric meter"), null);
-    }
-
-    /**
-     * Creates a pool that borrows both the runtime meter and dispatcher.
-     *
-     * @param policy     pool policy, or null to use the defaults
-     * @param clock      pool time source
-     * @param meter      meter borrowed by the pool
-     * @param dispatcher dispatcher borrowed by the pool
-     * @return connection pool using the supplied runtime services
-     */
-    public static ConnectionPool create(
-            final PoolPolicy policy,
-            final Clock clock,
-            final FabricMeter meter,
-            final Dispatcher dispatcher) {
-        return new ConnectionPool(policy == null ? PoolPolicy.defaults() : policy, require(clock, "Runtime clock"),
-                require(meter, "Fabric meter"), require(dispatcher, "Runtime dispatcher"));
-    }
-
-    /**
-     * Closes a list of connections.
-     *
-     * @param connections physical connections to close, aggregating failures
-     */
-    private static void closeAll(final List<Connection> connections) {
-        RuntimeException failure = null;
-        for (final Connection connection : connections) {
-            try {
-                connection.close();
-            } catch (final RuntimeException e) {
-                if (failure == null) {
-                    failure = e;
-                } else {
-                    failure.addSuppressed(e);
+    @Override
+    public void close() {
+        if (!closed.compareAndSet(false, true)) {
+            return;
+        }
+        final List<Connection> connections = new ArrayList<>();
+        final Set<Connection> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        final Dispatcher ownedDispatcher;
+        synchronized (lock) {
+            cancelEviction();
+            for (final ArrayDeque<PooledConnection> bucket : idleIndex.buckets.values()) {
+                while (!bucket.isEmpty()) {
+                    final Connection connection = bucket.removeLast().connection();
+                    if (seen.add(connection)) {
+                        connections.add(connection);
+                    }
                 }
             }
+            idleIndex.buckets.clear();
+            idleIndex.entries.clear();
+            for (final Connection connection : validatingIdle) {
+                if (seen.add(connection)) {
+                    connections.add(connection);
+                }
+            }
+            validatingIdle.clear();
+            validatedDestinations.clear();
+            for (final ConnectionLease lease : List.copyOf(leased)) {
+                if (seen.add(lease.connection())) {
+                    connections.add(lease.connection());
+                }
+                if (lease.markClosed()) {
+                    logicalReleased();
+                }
+            }
+            leased.clear();
+            active.clear();
+            physicalByDestination.clear();
+            multiplexCapacity.candidates.clear();
+            multiplexCapacity.http1Destinations.clear();
+            multiplexCapacity.multiplexDestinations.clear();
+            expandedHttp1Destinations.clear();
+            for (final Connection.Registration registration : multiplexCapacity.registrations.values()) {
+                registration.close();
+            }
+            multiplexCapacity.registrations.clear();
+            meter.addCounter(Counter.ACTIVE_PHYSICAL_CONNECTIONS, -physicalCount);
+            physicalCount = 0;
+            idleIndex.count = 0;
+            creatingByDestination.clear();
+            signalAllWaiters();
+            if (!waiters.isEmpty()) {
+                meter.addCounter(Counter.ACTIVE_WAITERS, -waiters.size());
+            }
+            waiters.clear();
+            meter.addCounter(Counter.ACTIVE_LOGICAL_LEASES, -meter.counterValue(Counter.ACTIVE_LOGICAL_LEASES));
+            ownedDispatcher = ownsRuntimeDispatcher ? runtimeDispatcher : null;
+            runtimeDispatcher = null;
         }
-        if (failure != null) {
-            throw new InternalException("Unable to close pooled connections", failure);
-        }
-    }
-
-    /**
-     * Closes one connection.
-     *
-     * @param connection physical pooled connection to close
-     */
-    private static void closeOne(final Connection connection) {
         try {
-            connection.close();
-        } catch (final RuntimeException e) {
-            throw new InternalException("Unable to close pooled connection", e);
-        }
-    }
-
-    /**
-     * Aborts one connection after its lease has become terminally non-reusable.
-     *
-     * @param connection connection whose pending acquisition is aborted
-     */
-    private static void abortOne(final Connection connection) {
-        try {
-            connection.abort();
-        } catch (final RuntimeException e) {
-            throw new InternalException("Unable to abort pooled connection", e);
-        }
-    }
-
-    /**
-     * Validates required references.
-     *
-     * @param value reference to validate
-     * @param name  field name included in the validation failure
-     * @param <T>   reference type
-     * @return validated non-null reference
-     */
-    private static <T> T require(final T value, final String name) {
-        if (value == null) {
-            throw new ValidateException(name + " must not be null");
-        }
-        return value;
-    }
-
-    /**
-     * Validates that destination options have stable value semantics.
-     *
-     * @param destination destination to validate
-     */
-    private static void validateDestination(final Destination destination) {
-        for (final Map.Entry<String, Object> entry : destination.options().asMap().entrySet()) {
-            if (!stableOptionValue(entry.getValue())) {
-                throw new ValidateException("Connection destination option must be a stable value: " + entry.getKey());
+            closeAll(connections);
+        } finally {
+            if (ownedDispatcher != null) {
+                ownedDispatcher.close();
             }
         }
-    }
-
-    /**
-     * Returns whether an option value is immutable and value-comparable.
-     *
-     * @param value option value
-     * @return true when the value is safe in a destination identity
-     */
-    private static boolean stableOptionValue(final Object value) {
-        if (value == null) {
-            return true;
-        }
-        if (value instanceof Context || value instanceof SupplierX<?> || value instanceof Dispatcher
-                || value instanceof Collection<?> || value instanceof Map<?, ?> || value.getClass().isArray()) {
-            return false;
-        }
-        return value instanceof TlsPolicy || value instanceof TlsContext || value instanceof TlsSettings
-                || value instanceof String || value instanceof Boolean || value instanceof Character
-                || value instanceof Byte || value instanceof Short || value instanceof Integer || value instanceof Long
-                || value instanceof Float || value instanceof Double || value instanceof BigInteger
-                || value instanceof BigDecimal || value instanceof Duration || value instanceof Timeout
-                || value instanceof Enum<?>;
-    }
-
-    /**
-     * Returns the pool runtime dispatcher, lazily creating exactly one owned instance for compatibility pools.
-     *
-     * @return runtime dispatcher
-     */
-    public Dispatcher runtimeDispatcher() {
-        Dispatcher current = runtimeDispatcher;
-        if (current != null) {
-            return current;
-        }
-        synchronized (lock) {
-            ensureOpen();
-            current = runtimeDispatcher;
-            if (current == null) {
-                current = Dispatcher.create();
-                runtimeDispatcher = current;
-                ownsRuntimeDispatcher = true;
-            }
-            return current;
+        if (Logger.isInfoEnabled()) {
+            Logger.info(false, "Fabric", "Connection pool closed: physicalConnections={}", connections.size());
         }
     }
 
@@ -535,43 +435,65 @@ public class ConnectionPool implements AutoCloseable {
     }
 
     /**
-     * Releases a connection lease.
-     *
-     * @param lease lease to return through the pool release path
-     */
-    public void release(final ConnectionLease lease) {
-        if (!releaseLease(require(lease, "Connection lease"))) {
-            return;
-        }
-    }
-
-    /**
-     * Returns idle connection count.
-     *
-     * @return idle count
-     */
-    public int idle() {
-        return idleIndex.count;
-    }
-
-    /**
-     * Returns leased connection count.
-     *
-     * @return leased count
-     */
-    public int leased() {
-        synchronized (lock) {
-            return leased.size();
-        }
-    }
-
-    /**
      * Returns active physical connection count.
      *
      * @return active physical connection count
      */
     public int active() {
         return physicalCount;
+    }
+
+    /**
+     * Creates a connection pool.
+     *
+     * @param policy pool policy or null for defaults
+     * @return connection pool
+     */
+    public static ConnectionPool create(final PoolPolicy policy) {
+        return create(policy, Clock.system());
+    }
+
+    /**
+     * Creates a connection pool with an owned time source.
+     *
+     * @param policy pool policy or null for defaults
+     * @param clock  pool time source
+     * @return connection pool
+     */
+    public static ConnectionPool create(final PoolPolicy policy, final Clock clock) {
+        return new ConnectionPool(policy == null ? PoolPolicy.defaults() : policy, require(clock, "Runtime clock"),
+                FabricMeter.create(clock), null);
+    }
+
+    /**
+     * Creates a compatibility pool that borrows a meter and lazily owns its runtime dispatcher.
+     *
+     * @param policy pool policy, or null to use the defaults
+     * @param clock  pool time source
+     * @param meter  meter borrowed by the pool
+     * @return connection pool with a lazily created dispatcher
+     */
+    public static ConnectionPool create(final PoolPolicy policy, final Clock clock, final FabricMeter meter) {
+        return new ConnectionPool(policy == null ? PoolPolicy.defaults() : policy, require(clock, "Runtime clock"),
+                require(meter, "Fabric meter"), null);
+    }
+
+    /**
+     * Creates a pool that borrows both the runtime meter and dispatcher.
+     *
+     * @param policy     pool policy, or null to use the defaults
+     * @param clock      pool time source
+     * @param meter      meter borrowed by the pool
+     * @param dispatcher dispatcher borrowed by the pool
+     * @return connection pool using the supplied runtime services
+     */
+    public static ConnectionPool create(
+            final PoolPolicy policy,
+            final Clock clock,
+            final FabricMeter meter,
+            final Dispatcher dispatcher) {
+        return new ConnectionPool(policy == null ? PoolPolicy.defaults() : policy, require(clock, "Runtime clock"),
+                require(meter, "Fabric meter"), require(dispatcher, "Runtime dispatcher"));
     }
 
     /**
@@ -613,6 +535,26 @@ public class ConnectionPool implements AutoCloseable {
     }
 
     /**
+     * Returns idle connection count.
+     *
+     * @return idle count
+     */
+    public int idle() {
+        return idleIndex.count;
+    }
+
+    /**
+     * Returns leased connection count.
+     *
+     * @return leased count
+     */
+    public int leased() {
+        synchronized (lock) {
+            return leased.size();
+        }
+    }
+
+    /**
      * Closes leases that have stayed leased longer than the supplied age.
      *
      * @param maxAge maximum leased age
@@ -640,93 +582,35 @@ public class ConnectionPool implements AutoCloseable {
     }
 
     /**
-     * Starts automatic idle connection eviction.
+     * Releases a connection lease.
      *
-     * @param dispatcher runtime dispatcher that schedules eviction activities
+     * @param lease lease to return through the pool release path
      */
-    public void startIdleEviction(final Dispatcher dispatcher) {
-        final Dispatcher current = require(dispatcher, "Dispatcher");
-        if (!evictionStarted.compareAndSet(false, true)) {
+    public void release(final ConnectionLease lease) {
+        if (!releaseLease(require(lease, "Connection lease"))) {
             return;
         }
-        evictionDispatcher = current;
-        if (runtimeDispatcher == null) {
-            runtimeDispatcher = current;
-        }
-        scheduleEvictionIfNeeded();
     }
 
     /**
-     * Closes all pooled connections.
+     * Returns the pool runtime dispatcher, lazily creating exactly one owned instance for compatibility pools.
+     *
+     * @return runtime dispatcher
      */
-    @Override
-    public void close() {
-        if (!closed.compareAndSet(false, true)) {
-            return;
+    public Dispatcher runtimeDispatcher() {
+        Dispatcher current = runtimeDispatcher;
+        if (current != null) {
+            return current;
         }
-        final List<Connection> connections = new ArrayList<>();
-        final Set<Connection> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-        final Dispatcher ownedDispatcher;
         synchronized (lock) {
-            cancelEviction();
-            for (final ArrayDeque<PooledConnection> bucket : idleIndex.buckets.values()) {
-                while (!bucket.isEmpty()) {
-                    final Connection connection = bucket.removeLast().connection();
-                    if (seen.add(connection)) {
-                        connections.add(connection);
-                    }
-                }
+            ensureOpen();
+            current = runtimeDispatcher;
+            if (current == null) {
+                current = Dispatcher.create();
+                runtimeDispatcher = current;
+                ownsRuntimeDispatcher = true;
             }
-            idleIndex.buckets.clear();
-            idleIndex.entries.clear();
-            for (final Connection connection : validatingIdle) {
-                if (seen.add(connection)) {
-                    connections.add(connection);
-                }
-            }
-            validatingIdle.clear();
-            validatedDestinations.clear();
-            for (final ConnectionLease lease : List.copyOf(leased)) {
-                if (seen.add(lease.connection())) {
-                    connections.add(lease.connection());
-                }
-                if (lease.markClosed()) {
-                    logicalReleased();
-                }
-            }
-            leased.clear();
-            active.clear();
-            physicalByDestination.clear();
-            multiplexCapacity.candidates.clear();
-            multiplexCapacity.http1Destinations.clear();
-            multiplexCapacity.multiplexDestinations.clear();
-            expandedHttp1Destinations.clear();
-            for (final Connection.Registration registration : multiplexCapacity.registrations.values()) {
-                registration.close();
-            }
-            multiplexCapacity.registrations.clear();
-            meter.addCounter(Counter.ACTIVE_PHYSICAL_CONNECTIONS, -physicalCount);
-            physicalCount = 0;
-            idleIndex.count = 0;
-            creatingByDestination.clear();
-            signalAllWaiters();
-            if (!waiters.isEmpty()) {
-                meter.addCounter(Counter.ACTIVE_WAITERS, -waiters.size());
-            }
-            waiters.clear();
-            meter.addCounter(Counter.ACTIVE_LOGICAL_LEASES, -meter.counterValue(Counter.ACTIVE_LOGICAL_LEASES));
-            ownedDispatcher = ownsRuntimeDispatcher ? runtimeDispatcher : null;
-            runtimeDispatcher = null;
-        }
-        try {
-            closeAll(connections);
-        } finally {
-            if (ownedDispatcher != null) {
-                ownedDispatcher.close();
-            }
-        }
-        if (Logger.isInfoEnabled()) {
-            Logger.info(false, "Fabric", "Connection pool closed: physicalConnections={}", connections.size());
+            return current;
         }
     }
 
@@ -745,6 +629,79 @@ public class ConnectionPool implements AutoCloseable {
                 snapshot.merge(lease.destination(), 1, Integer::sum);
             }
             return Collections.unmodifiableMap(snapshot);
+        }
+    }
+
+    /**
+     * Starts automatic idle connection eviction.
+     *
+     * @param dispatcher runtime dispatcher that schedules eviction activities
+     */
+    public void startIdleEviction(final Dispatcher dispatcher) {
+        final Dispatcher current = require(dispatcher, "Dispatcher");
+        if (!evictionStarted.compareAndSet(false, true)) {
+            return;
+        }
+        evictionDispatcher = current;
+        if (runtimeDispatcher == null) {
+            runtimeDispatcher = current;
+        }
+        scheduleEvictionIfNeeded();
+    }
+
+    /**
+     * Closes a lease without returning its physical connection to idleIndex.buckets.
+     *
+     * @param lease lease removed without making its connection idle
+     * @return true when this call changed state
+     */
+    boolean closeLease(final ConnectionLease lease) {
+        require(lease, "Connection lease");
+        if (lease.pool() != this) {
+            throw new StatefulException("Connection lease belongs to another pool");
+        }
+        Connection closeable = null;
+        synchronized (lock) {
+            if (!lease.markClosed()) {
+                return false;
+            }
+            if (!leased.remove(lease)) {
+                throw new StatefulException("Active connection lease is missing from its owning pool");
+            }
+            logicalReleased();
+            final int remaining = lease.transientConnection() ? 0 : decrementActive(lease.connection());
+            if (remaining == 0) {
+                closeable = lease.connection();
+                if (lease.transientConnection()) {
+                    removeTransientPhysical();
+                } else {
+                    removePhysical(lease.connection());
+                }
+            }
+            signalHead();
+        }
+        if (closeable != null) {
+            abortOne(closeable);
+        }
+        return true;
+    }
+
+    /**
+     * Detaches a lease without returning it to idleIndex.buckets.
+     *
+     * @param lease leaked lease removed from active pool ownership
+     */
+    void detach(final ConnectionLease lease) {
+        synchronized (lock) {
+            if (leased.remove(lease)) {
+                if (lease.transientConnection()) {
+                    removeTransientPhysical();
+                } else if (decrementActive(lease.connection()) == 0) {
+                    removePhysical(lease.connection());
+                }
+                logicalReleased();
+            }
+            signalHead();
         }
     }
 
@@ -809,93 +766,15 @@ public class ConnectionPool implements AutoCloseable {
     }
 
     /**
-     * Closes a lease without returning its physical connection to idleIndex.buckets.
+     * Aborts one connection after its lease has become terminally non-reusable.
      *
-     * @param lease lease removed without making its connection idle
-     * @return true when this call changed state
+     * @param connection connection whose pending acquisition is aborted
      */
-    boolean closeLease(final ConnectionLease lease) {
-        require(lease, "Connection lease");
-        if (lease.pool() != this) {
-            throw new StatefulException("Connection lease belongs to another pool");
-        }
-        Connection closeable = null;
-        synchronized (lock) {
-            if (!lease.markClosed()) {
-                return false;
-            }
-            if (!leased.remove(lease)) {
-                throw new StatefulException("Active connection lease is missing from its owning pool");
-            }
-            logicalReleased();
-            final int remaining = lease.transientConnection() ? 0 : decrementActive(lease.connection());
-            if (remaining == 0) {
-                closeable = lease.connection();
-                if (lease.transientConnection()) {
-                    removeTransientPhysical();
-                } else {
-                    removePhysical(lease.connection());
-                }
-            }
-            signalHead();
-        }
-        if (closeable != null) {
-            abortOne(closeable);
-        }
-        return true;
-    }
-
-    /**
-     * Detaches a lease without returning it to idleIndex.buckets.
-     *
-     * @param lease leaked lease removed from active pool ownership
-     */
-    void detach(final ConnectionLease lease) {
-        synchronized (lock) {
-            if (leased.remove(lease)) {
-                if (lease.transientConnection()) {
-                    removeTransientPhysical();
-                } else if (decrementActive(lease.connection()) == 0) {
-                    removePhysical(lease.connection());
-                }
-                logicalReleased();
-            }
-            signalHead();
-        }
-    }
-
-    /**
-     * Attempts to acquire an already leased multiplex-capable connection.
-     *
-     * @param destination connection destination
-     * @param waiter      fair waiter or null for an immediate caller
-     * @return shared lease or null
-     */
-    private ConnectionLease acquireShared(final Destination destination, final PoolWaiters.Waiter waiter) {
-        synchronized (lock) {
-            ensureOpen();
-            if (!hasTurn(waiter)) {
-                return null;
-            }
-            Connection candidate = null;
-            final ArrayDeque<Connection> candidates = multiplexCapacity.candidates.get(destination);
-            if (candidates != null) {
-                for (final Connection connection : candidates) {
-                    if (usableCapacity(connection) > 0) {
-                        candidate = connection;
-                        break;
-                    }
-                }
-            }
-            if (candidate == null) {
-                return null;
-            }
-            final ConnectionLease shared = ConnectionLease.reused(this, destination, candidate, clock.millis());
-            leased.add(shared);
-            active.merge(candidate, 1, Integer::sum);
-            logicalAcquired();
-            completeWaiter(waiter);
-            return shared;
+    private static void abortOne(final Connection connection) {
+        try {
+            connection.abort();
+        } catch (final RuntimeException e) {
+            throw new InternalException("Unable to abort pooled connection", e);
         }
     }
 
@@ -979,6 +858,51 @@ public class ConnectionPool implements AutoCloseable {
     }
 
     /**
+     * Attempts to acquire an already leased multiplex-capable connection.
+     *
+     * @param destination connection destination
+     * @param waiter      fair waiter or null for an immediate caller
+     * @return shared lease or null
+     */
+    private ConnectionLease acquireShared(final Destination destination, final PoolWaiters.Waiter waiter) {
+        synchronized (lock) {
+            ensureOpen();
+            if (!hasTurn(waiter)) {
+                return null;
+            }
+            Connection candidate = null;
+            final ArrayDeque<Connection> candidates = multiplexCapacity.candidates.get(destination);
+            if (candidates != null) {
+                for (final Connection connection : candidates) {
+                    if (usableCapacity(connection) > 0) {
+                        candidate = connection;
+                        break;
+                    }
+                }
+            }
+            if (candidate == null) {
+                return null;
+            }
+            final ConnectionLease shared = ConnectionLease.reused(this, destination, candidate, clock.millis());
+            leased.add(shared);
+            active.merge(candidate, 1, Integer::sum);
+            logicalAcquired();
+            completeWaiter(waiter);
+            return shared;
+        }
+    }
+
+    /**
+     * Returns whether the destination can reuse or create a connection.
+     *
+     * @param destination requested destination
+     * @return true when an acquisition attempt may succeed
+     */
+    private boolean acquisitionAvailable(final Destination destination) {
+        return existingCandidateAvailable(destination) || creationAvailable(destination);
+    }
+
+    /**
      * Returns whether an exclusive idle HTTP/1 connection requires active peer-close validation.
      *
      * @param pooled retained idle connection and its protocol snapshot
@@ -996,53 +920,136 @@ public class ConnectionPool implements AutoCloseable {
     }
 
     /**
-     * Registers an idle connection as a logical lease while holding the pool lock.
+     * Adds a multiplex connection once to its destination candidate queue.
      *
-     * @param destination connection destination
-     * @param connection  reusable physical connection
-     * @param waiter      fair waiter receiving the lease, or {@code null} for an immediate caller
-     * @return logical lease marked as using a previously established physical connection
+     * @param destination destination candidate queue
+     * @param connection  multiplex connection to register
      */
-    private ConnectionLease leaseIdleLocked(
-            final Destination destination,
-            final Connection connection,
-            final PoolWaiters.Waiter waiter) {
-        final ConnectionLease lease = ConnectionLease.reused(this, destination, connection, clock.millis());
-        leased.add(lease);
-        active.put(connection, 1);
-        addMultiplex(destination, connection);
-        logicalAcquired();
-        completeWaiter(waiter);
-        return lease;
+    private void addMultiplex(final Destination destination, final Connection connection) {
+        if (!connection.multiplex() || connection.draining()) {
+            return;
+        }
+        final ArrayDeque<Connection> candidates = multiplexCapacity.candidates
+                .computeIfAbsent(destination, ignored -> new ArrayDeque<>());
+        if (!candidates.contains(connection)) {
+            candidates.addLast(connection);
+        }
     }
 
     /**
-     * Reserves capacity to create another connection.
+     * Keeps negotiation and multiplex destinations strict; widens only after a destination is proven HTTP/1.
      *
-     * @param destination connection destination
-     * @param waiter      fair waiter or null for an immediate caller
-     * @return true when under limit
+     * @return maximum number of acquisitions admitted while the connection mode is being established
      */
-    private boolean reserveCreate(final Destination destination, final PoolWaiters.Waiter waiter) {
+    private int admissionWindow() {
+        final PoolWaiters.Waiter head = waiters.peekFirst();
+        if (head == null) {
+            return 1;
+        }
+        final Destination destination = head.destination;
+        return multiplexCapacity.http1Destinations.contains(destination) ? HTTP1_ADMISSION_WINDOW : 1;
+    }
+
+    /**
+     * Cancels current eviction handle.
+     */
+    private void cancelEviction() {
+        final Dispatcher dispatcher = evictionDispatcher;
+        evictionStarted.set(false);
+        evictionDispatcher = null;
+        cancelScheduledEviction(dispatcher);
+    }
+
+    /**
+     * Cancels the currently scheduled idle eviction handle.
+     */
+    private void cancelScheduledEviction() {
+        cancelScheduledEviction(evictionDispatcher);
+    }
+
+    /**
+     * Cancels the currently scheduled idle eviction handle.
+     *
+     * @param dispatcher dispatcher that owns the delayed handle
+     */
+    private void cancelScheduledEviction(final Dispatcher dispatcher) {
+        final DispatchHandle handle = evictionHandle;
+        if (handle != null) {
+            evictionHandle = null;
+            if (dispatcher != null) {
+                dispatcher.cancel(handle);
+            } else {
+                handle.cancel();
+            }
+        }
+    }
+
+    /**
+     * Reacts to a protocol capacity publication with one precise waiter signal.
+     *
+     * @param connection physical connection publishing new capacity
+     */
+    private void capacityChanged(final Connection connection) {
         synchronized (lock) {
-            ensureOpen();
-            if (!hasTurn(waiter) || !creationAvailable(destination)) {
-                return false;
+            if (!active.containsKey(connection)) {
+                return;
             }
-            // Keep a multiplex-capable destination on one physical connection unless negotiation has explicitly
-            // proved HTTP/1. The first H2 connection can be registered just before its stream capacity becomes
-            // visible; treating physical registration alone as permission to create peers races a second TLS/H2
-            // connection into that publication window. Proven H1 destinations retain normal parallel expansion.
-            final int physical = physicalByDestination.getOrDefault(destination, 0);
-            final int pending = creatingByDestination.getOrDefault(destination, 0);
-            if (physical == 0 && pending != 0 || !multiplexCapacity.http1Destinations.contains(destination)
-                    && multiplexCapacity.multiplexDestinations.contains(destination) && physical + pending != 0) {
-                return false;
+            final Destination destination = connection.destination();
+            if (usableCapacity(connection) > 0) {
+                addMultiplex(destination, connection);
+            } else if (connection.draining()) {
+                removeMultiplex(destination, connection);
             }
-            creating++;
-            creatingByDestination.merge(destination, 1, Integer::sum);
-            completeWaiter(waiter);
-            return true;
+            signalHead();
+        }
+    }
+
+    /**
+     * Closes a list of connections.
+     *
+     * @param connections physical connections to close, aggregating failures
+     */
+    private static void closeAll(final List<Connection> connections) {
+        RuntimeException failure = null;
+        for (final Connection connection : connections) {
+            try {
+                connection.close();
+            } catch (final RuntimeException e) {
+                if (failure == null) {
+                    failure = e;
+                } else {
+                    failure.addSuppressed(e);
+                }
+            }
+        }
+        if (failure != null) {
+            throw new InternalException("Unable to close pooled connections", failure);
+        }
+    }
+
+    /**
+     * Closes one connection.
+     *
+     * @param connection physical pooled connection to close
+     */
+    private static void closeOne(final Connection connection) {
+        try {
+            connection.close();
+        } catch (final RuntimeException e) {
+            throw new InternalException("Unable to close pooled connection", e);
+        }
+    }
+
+    /**
+     * Completes a successful waiter turn and wakes the next waiter.
+     *
+     * @param waiter completed waiter or null
+     */
+    private void completeWaiter(final PoolWaiters.Waiter waiter) {
+        if (waiter != null && waiters.remove(waiter)) {
+            waiter.queued = false;
+            meter.addCounter(Counter.ACTIVE_WAITERS, -1L);
+            signalHead();
         }
     }
 
@@ -1136,6 +1143,225 @@ public class ConnectionPool implements AutoCloseable {
     }
 
     /**
+     * Returns whether physical connection capacity is available.
+     *
+     * @param destination requested destination
+     * @return true when global and destination limits both allow creation
+     */
+    private boolean creationAvailable(final Destination destination) {
+        final int physical = physicalByDestination.getOrDefault(destination, 0);
+        final int pending = creatingByDestination.getOrDefault(destination, 0);
+        final int normalLimit = Math.min(HTTP1_BASE_CONNECTIONS, policy.maxConnectionsPerDestination());
+        final boolean pressure = physical + pending >= normalLimit && sustainedWait(destination);
+        return PoolAdmission.allows(
+                physicalCount,
+                creating,
+                physical,
+                pending,
+                policy.maxConnections(),
+                policy.maxConnectionsPerDestination(),
+                normalLimit,
+                multiplexCapacity.http1Destinations.contains(destination),
+                multiplexCapacity.multiplexDestinations.contains(destination),
+                pressure);
+    }
+
+    /**
+     * Computes a monotonic deadline with overflow protection.
+     *
+     * @param timeout acquisition timeout
+     * @return monotonic deadline
+     */
+    private long deadline(final Duration timeout) {
+        final long started = clock.nanos();
+        final long nanos;
+        try {
+            nanos = timeout.toNanos();
+        } catch (final ArithmeticException ignored) {
+            return Long.MAX_VALUE;
+        }
+        if (nanos > 0L && started > Long.MAX_VALUE - nanos) {
+            return Long.MAX_VALUE;
+        }
+        return started + nanos;
+    }
+
+    /**
+     * Decrements an active physical connection reference count.
+     *
+     * @param connection physical connection whose logical reference count is decremented
+     * @return remaining active references
+     */
+    private int decrementActive(final Connection connection) {
+        final int count = active.getOrDefault(connection, 0);
+        if (count <= 1) {
+            active.remove(connection);
+            return 0;
+        }
+        active.put(connection, count - 1);
+        return count - 1;
+    }
+
+    /**
+     * Ensures the pool is open.
+     */
+    private void ensureOpen() {
+        if (closed.get()) {
+            throw new StatefulException("Connection pool is closed");
+        }
+    }
+
+    /**
+     * Returns next eviction delay.
+     *
+     * @return shortest delay until an idle entry expires, or {@code null} when none are idle
+     */
+    private Duration evictionDelay() {
+        final Duration keepAlive = policy.keepAlive();
+        if (keepAlive.isZero()) {
+            return Duration.ZERO;
+        }
+        final Instant now = clock.now();
+        Duration delay = null;
+        for (final ArrayDeque<PooledConnection> bucket : idleIndex.buckets.values()) {
+            for (final PooledConnection pooled : bucket) {
+                final Duration age = Duration.between(pooled.lastUsed(), now);
+                final Duration remaining = keepAlive.minus(age);
+                if (remaining.isZero() || remaining.isNegative()) {
+                    return Duration.ZERO;
+                }
+                if (delay == null || remaining.compareTo(delay) < 0) {
+                    delay = remaining;
+                }
+            }
+        }
+        return delay;
+    }
+
+    /**
+     * Returns whether an existing connection can be retried by the acquire loop.
+     *
+     * @param destination requested destination
+     * @return true when an idle or multiplex-capable active connection may satisfy the request
+     */
+    private boolean existingCandidateAvailable(final Destination destination) {
+        final ArrayDeque<PooledConnection> bucket = idleIndex.buckets.get(destination);
+        if (bucket != null && !bucket.isEmpty()) {
+            return true;
+        }
+        final ArrayDeque<Connection> candidates = multiplexCapacity.candidates.get(destination);
+        if (candidates == null) {
+            return false;
+        }
+        for (final Connection connection : candidates) {
+            if (usableCapacity(connection) > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Transfers an available HTTP/1.1 connection directly to the compatible queue head.
+     *
+     * @param destination released connection destination
+     * @param connection  healthy physical connection
+     * @return true when ownership was transferred without entering the idle index
+     */
+    private boolean handoff(final Destination destination, final Connection connection) {
+        final PoolWaiters.Waiter waiter = waiters.peekFirst();
+        if (waiter == null || waiter.cancelled || !waiter.destination.equals(destination)) {
+            return false;
+        }
+        final ConnectionLease handedOff = ConnectionLease.reused(this, destination, connection, clock.millis());
+        leased.add(handedOff);
+        active.put(connection, 1);
+        logicalAcquired();
+        waiter.handoff = handedOff;
+        completeWaiter(waiter);
+        LockSupport.unpark(waiter.thread);
+        return true;
+    }
+
+    /**
+     * Returns whether the caller owns the current acquisition turn.
+     *
+     * @param waiter caller waiter or null for a new caller
+     * @return true when the caller may attempt an acquisition
+     */
+    private boolean hasTurn(final PoolWaiters.Waiter waiter) {
+        if (waiter == null) {
+            return waiters.isEmpty();
+        }
+        if (!waiter.queued) {
+            return waiters.isEmpty();
+        }
+        final int window = admissionWindow();
+        int admitted = 0;
+        for (final PoolWaiters.Waiter candidate : waiters) {
+            if (candidate == waiter) {
+                return true;
+            }
+            if (++admitted >= window) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Registers an idle connection as a logical lease while holding the pool lock.
+     *
+     * @param destination connection destination
+     * @param connection  reusable physical connection
+     * @param waiter      fair waiter receiving the lease, or {@code null} for an immediate caller
+     * @return logical lease marked as using a previously established physical connection
+     */
+    private ConnectionLease leaseIdleLocked(
+            final Destination destination,
+            final Connection connection,
+            final PoolWaiters.Waiter waiter) {
+        final ConnectionLease lease = ConnectionLease.reused(this, destination, connection, clock.millis());
+        leased.add(lease);
+        active.put(connection, 1);
+        addMultiplex(destination, connection);
+        logicalAcquired();
+        completeWaiter(waiter);
+        return lease;
+    }
+
+    /**
+     * Records one logical lease acquisition on the fixed meter path.
+     */
+    private void logicalAcquired() {
+        meter.incrementCounter(Counter.LOGICAL_LEASES_ACQUIRED);
+        meter.incrementCounter(Counter.ACTIVE_LOGICAL_LEASES);
+    }
+
+    /**
+     * Records one logical lease terminal transition on the fixed meter path.
+     */
+    private void logicalReleased() {
+        meter.incrementCounter(Counter.LOGICAL_LEASES_RELEASED);
+        meter.addCounter(Counter.ACTIVE_LOGICAL_LEASES, -1L);
+    }
+
+    /**
+     * Records one physical connection creation and its active ownership.
+     */
+    private void physicalCreated() {
+        meter.incrementCounter(Counter.PHYSICAL_CONNECTIONS_CREATED);
+        meter.incrementCounter(Counter.ACTIVE_PHYSICAL_CONNECTIONS);
+    }
+
+    /**
+     * Records one physical connection leaving active pool ownership.
+     */
+    private void physicalRemoved() {
+        meter.addCounter(Counter.ACTIVE_PHYSICAL_CONNECTIONS, -1L);
+    }
+
+    /**
      * Releases a reserved creation slot after factory failure.
      *
      * @param destination reserved destination
@@ -1159,6 +1385,304 @@ public class ConnectionPool implements AutoCloseable {
             creatingByDestination.remove(destination);
         } else {
             creatingByDestination.put(destination, remaining);
+        }
+    }
+
+    /**
+     * Computes remaining monotonic time with overflow protection.
+     *
+     * @param deadline monotonic deadline
+     * @return remaining nanoseconds
+     */
+    private long remaining(final long deadline) {
+        if (deadline == Long.MAX_VALUE) {
+            return Long.MAX_VALUE;
+        }
+        return deadline - clock.nanos();
+    }
+
+    /**
+     * Removes a multiplex candidate.
+     *
+     * @param destination destination candidate queue
+     * @param connection  multiplex connection to remove
+     */
+    private void removeMultiplex(final Destination destination, final Connection connection) {
+        final ArrayDeque<Connection> candidates = multiplexCapacity.candidates.get(destination);
+        if (candidates != null) {
+            candidates.remove(connection);
+            if (candidates.isEmpty()) {
+                multiplexCapacity.candidates.remove(destination);
+            }
+        }
+    }
+
+    /**
+     * Removes final physical ownership and listener state.
+     *
+     * @param connection physical connection leaving the pool
+     */
+    private void removePhysical(final Connection connection) {
+        if (physicalCount <= 0) {
+            return;
+        }
+        final Destination destination = connection.destination();
+        physicalCount--;
+        physicalRemoved();
+        final int remaining = physicalByDestination.getOrDefault(destination, 0) - 1;
+        if (remaining <= 0) {
+            physicalByDestination.remove(destination);
+            multiplexCapacity.http1Destinations.remove(destination);
+            expandedHttp1Destinations.remove(destination);
+        } else {
+            physicalByDestination.put(destination, remaining);
+        }
+        removeMultiplex(destination, connection);
+        idleIndex.entries.remove(connection);
+        final Connection.Registration registration = multiplexCapacity.registrations.remove(connection);
+        if (registration != null) {
+            registration.close();
+        }
+    }
+
+    /**
+     * Removes a non-pooled physical connection that was never entered in destination capacity maps.
+     */
+    private void removeTransientPhysical() {
+        if (physicalCount > 0) {
+            physicalCount--;
+            physicalRemoved();
+        }
+    }
+
+    /**
+     * Removes an abandoned waiter.
+     *
+     * @param waiter abandoned waiter or null
+     * @return transferred lease that was not consumed, or {@code null}
+     */
+    private ConnectionLease removeWaiter(final PoolWaiters.Waiter waiter) {
+        if (waiter == null) {
+            return null;
+        }
+        synchronized (lock) {
+            removeWaiterLocked(waiter);
+            final ConnectionLease abandoned = waiter.handoff;
+            waiter.handoff = null;
+            return abandoned;
+        }
+    }
+
+    /**
+     * Removes an abandoned waiter while holding the coordination lock.
+     *
+     * @param waiter abandoned waiter
+     */
+    private void removeWaiterLocked(final PoolWaiters.Waiter waiter) {
+        if (waiters.remove(waiter)) {
+            waiter.queued = false;
+            meter.addCounter(Counter.ACTIVE_WAITERS, -1L);
+            signalHead();
+        }
+    }
+
+    /**
+     * Validates required references.
+     *
+     * @param value reference to validate
+     * @param name  field name included in the validation failure
+     * @param <T>   reference type
+     * @return validated non-null reference
+     */
+    private static <T> T require(final T value, final String name) {
+        if (value == null) {
+            throw new ValidateException(name + " must not be null");
+        }
+        return value;
+    }
+
+    /**
+     * Reserves capacity to create another connection.
+     *
+     * @param destination connection destination
+     * @param waiter      fair waiter or null for an immediate caller
+     * @return true when under limit
+     */
+    private boolean reserveCreate(final Destination destination, final PoolWaiters.Waiter waiter) {
+        synchronized (lock) {
+            ensureOpen();
+            if (!hasTurn(waiter) || !creationAvailable(destination)) {
+                return false;
+            }
+            // Keep a multiplex-capable destination on one physical connection unless negotiation has explicitly
+            // proved HTTP/1. The first H2 connection can be registered just before its stream capacity becomes
+            // visible; treating physical registration alone as permission to create peers races a second TLS/H2
+            // connection into that publication window. Proven H1 destinations retain normal parallel expansion.
+            final int physical = physicalByDestination.getOrDefault(destination, 0);
+            final int pending = creatingByDestination.getOrDefault(destination, 0);
+            if (physical == 0 && pending != 0 || !multiplexCapacity.http1Destinations.contains(destination)
+                    && multiplexCapacity.multiplexDestinations.contains(destination) && physical + pending != 0) {
+                return false;
+            }
+            creating++;
+            creatingByDestination.merge(destination, 1, Integer::sum);
+            completeWaiter(waiter);
+            return true;
+        }
+    }
+
+    /**
+     * Runs one idle eviction pass and schedules the next one if needed.
+     */
+    private void runEviction() {
+        synchronized (lock) {
+            evictionHandle = null;
+        }
+        if (closed.get() || !evictionStarted.get()) {
+            return;
+        }
+        evictIdle();
+        scheduleEvictionIfNeeded();
+    }
+
+    /**
+     * Schedules the next idle eviction run.
+     */
+    private void scheduleEvictionIfNeeded() {
+        final Dispatcher dispatcher = evictionDispatcher;
+        if (dispatcher == null || evictionHandle != null || closed.get() || !evictionStarted.get()) {
+            return;
+        }
+        synchronized (lock) {
+            if (evictionHandle != null) {
+                return;
+            }
+            final Duration delay = evictionDelay();
+            if (delay == null) {
+                return;
+            }
+            evictionHandle = dispatcher.schedule(
+                    "connection-pool:idle-evict",
+                    delay,
+                    Activity.of("connection-pool:idle-evict", this::runEviction));
+        }
+    }
+
+    /**
+     * Unparks every waiter for terminal close or cancellation checks.
+     */
+    private void signalAllWaiters() {
+        for (final PoolWaiters.Waiter waiter : waiters) {
+            LockSupport.unpark(waiter.thread);
+        }
+    }
+
+    /**
+     * Unparks the oldest eligible negotiated-protocol admission window.
+     */
+    private void signalHead() {
+        final int window = admissionWindow();
+        int admitted = 0;
+        for (final PoolWaiters.Waiter waiter : waiters) {
+            LockSupport.unpark(waiter.thread);
+            if (++admitted >= window) {
+                break;
+            }
+        }
+    }
+
+    /**
+     * Returns whether an option value is immutable and value-comparable.
+     *
+     * @param value option value
+     * @return true when the value is safe in a destination identity
+     */
+    private static boolean stableOptionValue(final Object value) {
+        if (value == null) {
+            return true;
+        }
+        if (value instanceof Context || value instanceof SupplierX<?> || value instanceof Dispatcher
+                || value instanceof Collection<?> || value instanceof Map<?, ?> || value.getClass().isArray()) {
+            return false;
+        }
+        return value instanceof TlsPolicy || value instanceof TlsContext || value instanceof TlsSettings
+                || value instanceof String || value instanceof Boolean || value instanceof Character
+                || value instanceof Byte || value instanceof Short || value instanceof Integer || value instanceof Long
+                || value instanceof Float || value instanceof Double || value instanceof BigInteger
+                || value instanceof BigDecimal || value instanceof Duration || value instanceof Timeout
+                || value instanceof Enum<?>;
+    }
+
+    /**
+     * Returns true when queue depth or sustained wait proves that a negotiated H1 service needs expansion.
+     *
+     * @param destination destination whose queued acquisition pressure is inspected
+     * @return whether queue depth or sustained wait justifies an additional HTTP/1 connection
+     */
+    private boolean sustainedWait(final Destination destination) {
+        if (!multiplexCapacity.http1Destinations.contains(destination)) {
+            return false;
+        }
+        if (expandedHttp1Destinations.contains(destination)) {
+            return true;
+        }
+        final long now = clock.nanos();
+        int destinationWaiters = 0;
+        boolean aged = false;
+        for (final PoolWaiters.Waiter waiter : waiters) {
+            if (waiter.destination.equals(destination)) {
+                destinationWaiters++;
+                aged |= waiter.queuedAtNanos != 0L && now - waiter.queuedAtNanos >= HTTP1_EXPANSION_WAIT_NANOS;
+            }
+        }
+        if (destinationWaiters >= HTTP1_EXPANSION_LATCH_WAITERS) {
+            expandedHttp1Destinations.add(destination);
+            return true;
+        }
+        return aged;
+    }
+
+    /**
+     * Consumes a lease transferred directly by a releasing HTTP/1.1 owner.
+     *
+     * @param waiter acquisition waiter
+     * @return transferred lease, or {@code null}
+     */
+    private ConnectionLease takeHandoff(final PoolWaiters.Waiter waiter) {
+        synchronized (lock) {
+            final ConnectionLease handedOff = waiter.handoff;
+            waiter.handoff = null;
+            return handedOff;
+        }
+    }
+
+    /**
+     * Returns current protocol-owned logical capacity, or zero when unavailable.
+     *
+     * @param connection physical connection whose capacity is queried
+     * @return available logical stream capacity
+     */
+    private int usableCapacity(final Connection connection) {
+        if (!connection.healthy() || connection.draining()) {
+            return 0;
+        }
+        final Connection.MultiplexAttachment attachment = connection.multiplexAttachment();
+        if (attachment != null) {
+            return attachment.draining() ? 0 : Math.max(0, attachment.capacity());
+        }
+        return connection.multiplex() ? Math.max(0, connection.capacity()) : 0;
+    }
+
+    /**
+     * Validates that destination options have stable value semantics.
+     *
+     * @param destination destination to validate
+     */
+    private static void validateDestination(final Destination destination) {
+        for (final Map.Entry<String, Object> entry : destination.options().asMap().entrySet()) {
+            if (!stableOptionValue(entry.getValue())) {
+                throw new ValidateException("Connection destination option must be a stable value: " + entry.getKey());
+            }
         }
     }
 
@@ -1229,530 +1753,6 @@ public class ConnectionPool implements AutoCloseable {
         if (Thread.interrupted()) {
             Thread.currentThread().interrupt();
             throw new InternalException("Interrupted while waiting for connection");
-        }
-    }
-
-    /**
-     * Returns whether the caller owns the current acquisition turn.
-     *
-     * @param waiter caller waiter or null for a new caller
-     * @return true when the caller may attempt an acquisition
-     */
-    private boolean hasTurn(final PoolWaiters.Waiter waiter) {
-        if (waiter == null) {
-            return waiters.isEmpty();
-        }
-        if (!waiter.queued) {
-            return waiters.isEmpty();
-        }
-        final int window = admissionWindow();
-        int admitted = 0;
-        for (final PoolWaiters.Waiter candidate : waiters) {
-            if (candidate == waiter) {
-                return true;
-            }
-            if (++admitted >= window) {
-                return false;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Keeps negotiation and multiplex destinations strict; widens only after a destination is proven HTTP/1.
-     *
-     * @return maximum number of acquisitions admitted while the connection mode is being established
-     */
-    private int admissionWindow() {
-        final PoolWaiters.Waiter head = waiters.peekFirst();
-        if (head == null) {
-            return 1;
-        }
-        final Destination destination = head.destination;
-        return multiplexCapacity.http1Destinations.contains(destination) ? HTTP1_ADMISSION_WINDOW : 1;
-    }
-
-    /**
-     * Completes a successful waiter turn and wakes the next waiter.
-     *
-     * @param waiter completed waiter or null
-     */
-    private void completeWaiter(final PoolWaiters.Waiter waiter) {
-        if (waiter != null && waiters.remove(waiter)) {
-            waiter.queued = false;
-            meter.addCounter(Counter.ACTIVE_WAITERS, -1L);
-            signalHead();
-        }
-    }
-
-    /**
-     * Removes an abandoned waiter.
-     *
-     * @param waiter abandoned waiter or null
-     * @return transferred lease that was not consumed, or {@code null}
-     */
-    private ConnectionLease removeWaiter(final PoolWaiters.Waiter waiter) {
-        if (waiter == null) {
-            return null;
-        }
-        synchronized (lock) {
-            removeWaiterLocked(waiter);
-            final ConnectionLease abandoned = waiter.handoff;
-            waiter.handoff = null;
-            return abandoned;
-        }
-    }
-
-    /**
-     * Consumes a lease transferred directly by a releasing HTTP/1.1 owner.
-     *
-     * @param waiter acquisition waiter
-     * @return transferred lease, or {@code null}
-     */
-    private ConnectionLease takeHandoff(final PoolWaiters.Waiter waiter) {
-        synchronized (lock) {
-            final ConnectionLease handedOff = waiter.handoff;
-            waiter.handoff = null;
-            return handedOff;
-        }
-    }
-
-    /**
-     * Transfers an available HTTP/1.1 connection directly to the compatible queue head.
-     *
-     * @param destination released connection destination
-     * @param connection  healthy physical connection
-     * @return true when ownership was transferred without entering the idle index
-     */
-    private boolean handoff(final Destination destination, final Connection connection) {
-        final PoolWaiters.Waiter waiter = waiters.peekFirst();
-        if (waiter == null || waiter.cancelled || !waiter.destination.equals(destination)) {
-            return false;
-        }
-        final ConnectionLease handedOff = ConnectionLease.reused(this, destination, connection, clock.millis());
-        leased.add(handedOff);
-        active.put(connection, 1);
-        logicalAcquired();
-        waiter.handoff = handedOff;
-        completeWaiter(waiter);
-        LockSupport.unpark(waiter.thread);
-        return true;
-    }
-
-    /**
-     * Removes an abandoned waiter while holding the coordination lock.
-     *
-     * @param waiter abandoned waiter
-     */
-    private void removeWaiterLocked(final PoolWaiters.Waiter waiter) {
-        if (waiters.remove(waiter)) {
-            waiter.queued = false;
-            meter.addCounter(Counter.ACTIVE_WAITERS, -1L);
-            signalHead();
-        }
-    }
-
-    /**
-     * Returns whether the destination can reuse or create a connection.
-     *
-     * @param destination requested destination
-     * @return true when an acquisition attempt may succeed
-     */
-    private boolean acquisitionAvailable(final Destination destination) {
-        return existingCandidateAvailable(destination) || creationAvailable(destination);
-    }
-
-    /**
-     * Returns whether physical connection capacity is available.
-     *
-     * @param destination requested destination
-     * @return true when global and destination limits both allow creation
-     */
-    private boolean creationAvailable(final Destination destination) {
-        final int physical = physicalByDestination.getOrDefault(destination, 0);
-        final int pending = creatingByDestination.getOrDefault(destination, 0);
-        final int normalLimit = Math.min(HTTP1_BASE_CONNECTIONS, policy.maxConnectionsPerDestination());
-        final boolean pressure = physical + pending >= normalLimit && sustainedWait(destination);
-        return PoolAdmission.allows(
-                physicalCount,
-                creating,
-                physical,
-                pending,
-                policy.maxConnections(),
-                policy.maxConnectionsPerDestination(),
-                normalLimit,
-                multiplexCapacity.http1Destinations.contains(destination),
-                multiplexCapacity.multiplexDestinations.contains(destination),
-                pressure);
-    }
-
-    /**
-     * Returns true when queue depth or sustained wait proves that a negotiated H1 service needs expansion.
-     *
-     * @param destination destination whose queued acquisition pressure is inspected
-     * @return whether queue depth or sustained wait justifies an additional HTTP/1 connection
-     */
-    private boolean sustainedWait(final Destination destination) {
-        if (!multiplexCapacity.http1Destinations.contains(destination)) {
-            return false;
-        }
-        if (expandedHttp1Destinations.contains(destination)) {
-            return true;
-        }
-        final long now = clock.nanos();
-        int destinationWaiters = 0;
-        boolean aged = false;
-        for (final PoolWaiters.Waiter waiter : waiters) {
-            if (waiter.destination.equals(destination)) {
-                destinationWaiters++;
-                aged |= waiter.queuedAtNanos != 0L && now - waiter.queuedAtNanos >= HTTP1_EXPANSION_WAIT_NANOS;
-            }
-        }
-        if (destinationWaiters >= HTTP1_EXPANSION_LATCH_WAITERS) {
-            expandedHttp1Destinations.add(destination);
-            return true;
-        }
-        return aged;
-    }
-
-    /**
-     * Computes a monotonic deadline with overflow protection.
-     *
-     * @param timeout acquisition timeout
-     * @return monotonic deadline
-     */
-    private long deadline(final Duration timeout) {
-        final long started = clock.nanos();
-        final long nanos;
-        try {
-            nanos = timeout.toNanos();
-        } catch (final ArithmeticException ignored) {
-            return Long.MAX_VALUE;
-        }
-        if (nanos > 0L && started > Long.MAX_VALUE - nanos) {
-            return Long.MAX_VALUE;
-        }
-        return started + nanos;
-    }
-
-    /**
-     * Computes remaining monotonic time with overflow protection.
-     *
-     * @param deadline monotonic deadline
-     * @return remaining nanoseconds
-     */
-    private long remaining(final long deadline) {
-        if (deadline == Long.MAX_VALUE) {
-            return Long.MAX_VALUE;
-        }
-        return deadline - clock.nanos();
-    }
-
-    /**
-     * Returns whether an existing connection can be retried by the acquire loop.
-     *
-     * @param destination requested destination
-     * @return true when an idle or multiplex-capable active connection may satisfy the request
-     */
-    private boolean existingCandidateAvailable(final Destination destination) {
-        final ArrayDeque<PooledConnection> bucket = idleIndex.buckets.get(destination);
-        if (bucket != null && !bucket.isEmpty()) {
-            return true;
-        }
-        final ArrayDeque<Connection> candidates = multiplexCapacity.candidates.get(destination);
-        if (candidates == null) {
-            return false;
-        }
-        for (final Connection connection : candidates) {
-            if (usableCapacity(connection) > 0) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Decrements an active physical connection reference count.
-     *
-     * @param connection physical connection whose logical reference count is decremented
-     * @return remaining active references
-     */
-    private int decrementActive(final Connection connection) {
-        final int count = active.getOrDefault(connection, 0);
-        if (count <= 1) {
-            active.remove(connection);
-            return 0;
-        }
-        active.put(connection, count - 1);
-        return count - 1;
-    }
-
-    /**
-     * Records one logical lease acquisition on the fixed meter path.
-     */
-    private void logicalAcquired() {
-        meter.incrementCounter(Counter.LOGICAL_LEASES_ACQUIRED);
-        meter.incrementCounter(Counter.ACTIVE_LOGICAL_LEASES);
-    }
-
-    /**
-     * Records one logical lease terminal transition on the fixed meter path.
-     */
-    private void logicalReleased() {
-        meter.incrementCounter(Counter.LOGICAL_LEASES_RELEASED);
-        meter.addCounter(Counter.ACTIVE_LOGICAL_LEASES, -1L);
-    }
-
-    /**
-     * Records one physical connection creation and its active ownership.
-     */
-    private void physicalCreated() {
-        meter.incrementCounter(Counter.PHYSICAL_CONNECTIONS_CREATED);
-        meter.incrementCounter(Counter.ACTIVE_PHYSICAL_CONNECTIONS);
-    }
-
-    /**
-     * Records one physical connection leaving active pool ownership.
-     */
-    private void physicalRemoved() {
-        meter.addCounter(Counter.ACTIVE_PHYSICAL_CONNECTIONS, -1L);
-    }
-
-    /**
-     * Adds a multiplex connection once to its destination candidate queue.
-     *
-     * @param destination destination candidate queue
-     * @param connection  multiplex connection to register
-     */
-    private void addMultiplex(final Destination destination, final Connection connection) {
-        if (!connection.multiplex() || connection.draining()) {
-            return;
-        }
-        final ArrayDeque<Connection> candidates = multiplexCapacity.candidates
-                .computeIfAbsent(destination, ignored -> new ArrayDeque<>());
-        if (!candidates.contains(connection)) {
-            candidates.addLast(connection);
-        }
-    }
-
-    /**
-     * Removes a multiplex candidate.
-     *
-     * @param destination destination candidate queue
-     * @param connection  multiplex connection to remove
-     */
-    private void removeMultiplex(final Destination destination, final Connection connection) {
-        final ArrayDeque<Connection> candidates = multiplexCapacity.candidates.get(destination);
-        if (candidates != null) {
-            candidates.remove(connection);
-            if (candidates.isEmpty()) {
-                multiplexCapacity.candidates.remove(destination);
-            }
-        }
-    }
-
-    /**
-     * Returns current protocol-owned logical capacity, or zero when unavailable.
-     *
-     * @param connection physical connection whose capacity is queried
-     * @return available logical stream capacity
-     */
-    private int usableCapacity(final Connection connection) {
-        if (!connection.healthy() || connection.draining()) {
-            return 0;
-        }
-        final Connection.MultiplexAttachment attachment = connection.multiplexAttachment();
-        if (attachment != null) {
-            return attachment.draining() ? 0 : Math.max(0, attachment.capacity());
-        }
-        return connection.multiplex() ? Math.max(0, connection.capacity()) : 0;
-    }
-
-    /**
-     * Reacts to a protocol capacity publication with one precise waiter signal.
-     *
-     * @param connection physical connection publishing new capacity
-     */
-    private void capacityChanged(final Connection connection) {
-        synchronized (lock) {
-            if (!active.containsKey(connection)) {
-                return;
-            }
-            final Destination destination = connection.destination();
-            if (usableCapacity(connection) > 0) {
-                addMultiplex(destination, connection);
-            } else if (connection.draining()) {
-                removeMultiplex(destination, connection);
-            }
-            signalHead();
-        }
-    }
-
-    /**
-     * Removes final physical ownership and listener state.
-     *
-     * @param connection physical connection leaving the pool
-     */
-    private void removePhysical(final Connection connection) {
-        if (physicalCount <= 0) {
-            return;
-        }
-        final Destination destination = connection.destination();
-        physicalCount--;
-        physicalRemoved();
-        final int remaining = physicalByDestination.getOrDefault(destination, 0) - 1;
-        if (remaining <= 0) {
-            physicalByDestination.remove(destination);
-            multiplexCapacity.http1Destinations.remove(destination);
-            expandedHttp1Destinations.remove(destination);
-        } else {
-            physicalByDestination.put(destination, remaining);
-        }
-        removeMultiplex(destination, connection);
-        idleIndex.entries.remove(connection);
-        final Connection.Registration registration = multiplexCapacity.registrations.remove(connection);
-        if (registration != null) {
-            registration.close();
-        }
-    }
-
-    /**
-     * Removes a non-pooled physical connection that was never entered in destination capacity maps.
-     */
-    private void removeTransientPhysical() {
-        if (physicalCount > 0) {
-            physicalCount--;
-            physicalRemoved();
-        }
-    }
-
-    /**
-     * Unparks the oldest eligible negotiated-protocol admission window.
-     */
-    private void signalHead() {
-        final int window = admissionWindow();
-        int admitted = 0;
-        for (final PoolWaiters.Waiter waiter : waiters) {
-            LockSupport.unpark(waiter.thread);
-            if (++admitted >= window) {
-                break;
-            }
-        }
-    }
-
-    /**
-     * Unparks every waiter for terminal close or cancellation checks.
-     */
-    private void signalAllWaiters() {
-        for (final PoolWaiters.Waiter waiter : waiters) {
-            LockSupport.unpark(waiter.thread);
-        }
-    }
-
-    /**
-     * Schedules the next idle eviction run.
-     */
-    private void scheduleEvictionIfNeeded() {
-        final Dispatcher dispatcher = evictionDispatcher;
-        if (dispatcher == null || evictionHandle != null || closed.get() || !evictionStarted.get()) {
-            return;
-        }
-        synchronized (lock) {
-            if (evictionHandle != null) {
-                return;
-            }
-            final Duration delay = evictionDelay();
-            if (delay == null) {
-                return;
-            }
-            evictionHandle = dispatcher.schedule(
-                    "connection-pool:idle-evict",
-                    delay,
-                    Activity.of("connection-pool:idle-evict", this::runEviction));
-        }
-    }
-
-    /**
-     * Runs one idle eviction pass and schedules the next one if needed.
-     */
-    private void runEviction() {
-        synchronized (lock) {
-            evictionHandle = null;
-        }
-        if (closed.get() || !evictionStarted.get()) {
-            return;
-        }
-        evictIdle();
-        scheduleEvictionIfNeeded();
-    }
-
-    /**
-     * Returns next eviction delay.
-     *
-     * @return shortest delay until an idle entry expires, or {@code null} when none are idle
-     */
-    private Duration evictionDelay() {
-        final Duration keepAlive = policy.keepAlive();
-        if (keepAlive.isZero()) {
-            return Duration.ZERO;
-        }
-        final Instant now = clock.now();
-        Duration delay = null;
-        for (final ArrayDeque<PooledConnection> bucket : idleIndex.buckets.values()) {
-            for (final PooledConnection pooled : bucket) {
-                final Duration age = Duration.between(pooled.lastUsed(), now);
-                final Duration remaining = keepAlive.minus(age);
-                if (remaining.isZero() || remaining.isNegative()) {
-                    return Duration.ZERO;
-                }
-                if (delay == null || remaining.compareTo(delay) < 0) {
-                    delay = remaining;
-                }
-            }
-        }
-        return delay;
-    }
-
-    /**
-     * Cancels current eviction handle.
-     */
-    private void cancelEviction() {
-        final Dispatcher dispatcher = evictionDispatcher;
-        evictionStarted.set(false);
-        evictionDispatcher = null;
-        cancelScheduledEviction(dispatcher);
-    }
-
-    /**
-     * Cancels the currently scheduled idle eviction handle.
-     */
-    private void cancelScheduledEviction() {
-        cancelScheduledEviction(evictionDispatcher);
-    }
-
-    /**
-     * Cancels the currently scheduled idle eviction handle.
-     *
-     * @param dispatcher dispatcher that owns the delayed handle
-     */
-    private void cancelScheduledEviction(final Dispatcher dispatcher) {
-        final DispatchHandle handle = evictionHandle;
-        if (handle != null) {
-            evictionHandle = null;
-            if (dispatcher != null) {
-                dispatcher.cancel(handle);
-            } else {
-                handle.cancel();
-            }
-        }
-    }
-
-    /**
-     * Ensures the pool is open.
-     */
-    private void ensureOpen() {
-        if (closed.get()) {
-            throw new StatefulException("Connection pool is closed");
         }
     }
 

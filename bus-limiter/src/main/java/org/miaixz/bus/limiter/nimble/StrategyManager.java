@@ -78,6 +78,13 @@ public class StrategyManager {
     }
 
     /**
+     * Clears all registered strategy providers.
+     */
+    public static void clear() {
+        map.clear();
+    }
+
+    /**
      * Retrieves the {@link Provider} responsible for executing a specific {@link StrategyMode}.
      *
      * @param strategyMode The {@link StrategyMode} for which to retrieve the provider.
@@ -85,13 +92,6 @@ public class StrategyManager {
      */
     public static Provider get(StrategyMode strategyMode) {
         return map.get(strategyMode);
-    }
-
-    /**
-     * Clears all registered strategy providers.
-     */
-    public static void clear() {
-        map.clear();
     }
 
 }

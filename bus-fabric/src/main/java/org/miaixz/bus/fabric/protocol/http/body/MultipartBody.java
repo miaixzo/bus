@@ -98,12 +98,77 @@ public class MultipartBody implements RequestBody {
     }
 
     /**
+     * Returns media.
+     *
+     * @return multipart/form-data media type including the boundary parameter
+     */
+    @Override
+    public MediaType media() {
+        return media;
+    }
+
+    /**
+     * Returns payload.
+     *
+     * @return lazily encoded multipart payload
+     */
+    @Override
+    public Payload payload() {
+        return payload;
+    }
+
+    /**
+     * Returns boundary.
+     *
+     * @return boundary token used by the encoded payload
+     */
+    public String boundary() {
+        return boundary;
+    }
+
+    /**
      * Creates builder.
      *
      * @return new multipart body builder with a generated boundary
      */
     public static Builder builder() {
         return new Builder();
+    }
+
+    /**
+     * Returns parts.
+     *
+     * @return immutable parts
+     */
+    public List<Part> parts() {
+        return parts;
+    }
+
+    /**
+     * Builds the closing boundary segment.
+     *
+     * @param boundary boundary token to terminate
+     * @return UTF-8 final boundary segment including trailing CRLF
+     */
+    private static byte[] closingBytes(final String boundary) {
+        return ByteString.encodeString("--" + boundary + "--" + Symbol.CRLF, UTF_8).toByteArray();
+    }
+
+    /**
+     * Builds a Content-Disposition header value.
+     *
+     * @param name     form field name
+     * @param filename optional uploaded file name
+     * @return quoted form-data Content-Disposition value
+     */
+    private static String disposition(final String name, final String filename) {
+        final StringBuilder builder = new StringBuilder("form-data; name=").append(Symbol.DOUBLE_QUOTES)
+                .append(quote(name)).append(Symbol.DOUBLE_QUOTES);
+        if (filename != null) {
+            builder.append(Symbol.SEMICOLON).append(Symbol.SPACE).append("filename=").append(Symbol.DOUBLE_QUOTES)
+                    .append(quote(filename)).append(Symbol.DOUBLE_QUOTES);
+        }
+        return builder.toString();
     }
 
     /**
@@ -152,23 +217,6 @@ public class MultipartBody implements RequestBody {
     }
 
     /**
-     * Builds a Content-Disposition header value.
-     *
-     * @param name     form field name
-     * @param filename optional uploaded file name
-     * @return quoted form-data Content-Disposition value
-     */
-    private static String disposition(final String name, final String filename) {
-        final StringBuilder builder = new StringBuilder("form-data; name=").append(Symbol.DOUBLE_QUOTES)
-                .append(quote(name)).append(Symbol.DOUBLE_QUOTES);
-        if (filename != null) {
-            builder.append(Symbol.SEMICOLON).append(Symbol.SPACE).append("filename=").append(Symbol.DOUBLE_QUOTES)
-                    .append(quote(filename)).append(Symbol.DOUBLE_QUOTES);
-        }
-        return builder.toString();
-    }
-
-    /**
      * Escapes a quoted header parameter.
      *
      * @param value parameter value
@@ -177,6 +225,23 @@ public class MultipartBody implements RequestBody {
     private static String quote(final String value) {
         return value.replace(Symbol.BACKSLASH, Symbol.BACKSLASH + Symbol.BACKSLASH)
                 .replace(Symbol.DOUBLE_QUOTES, Symbol.BACKSLASH + Symbol.DOUBLE_QUOTES);
+    }
+
+    /**
+     * Validates boundary.
+     *
+     * @param boundary candidate multipart boundary token
+     * @return validated non-blank single-line boundary of at most 70 characters
+     */
+    private static String validateBoundary(final String boundary) {
+        final String checked = Assert.notBlank(
+                boundary,
+                () -> new ValidateException("Multipart boundary must be non-blank and single-line"));
+        Assert.isFalse(
+                StringKit.containsAny(checked, Symbol.C_CR, Symbol.C_LF),
+                () -> new ValidateException("Multipart boundary must be non-blank and single-line"));
+        Assert.isFalse(checked.length() > Normal._70, () -> new ProtocolException("Multipart boundary is too long"));
+        return checked;
     }
 
     /**
@@ -202,71 +267,6 @@ public class MultipartBody implements RequestBody {
      */
     private static void validatePartPayload(final Payload payload) {
         Assert.notNull(payload, () -> new ValidateException("Part payload must not be null"));
-    }
-
-    /**
-     * Builds the closing boundary segment.
-     *
-     * @param boundary boundary token to terminate
-     * @return UTF-8 final boundary segment including trailing CRLF
-     */
-    private static byte[] closingBytes(final String boundary) {
-        return ByteString.encodeString("--" + boundary + "--" + Symbol.CRLF, UTF_8).toByteArray();
-    }
-
-    /**
-     * Validates boundary.
-     *
-     * @param boundary candidate multipart boundary token
-     * @return validated non-blank single-line boundary of at most 70 characters
-     */
-    private static String validateBoundary(final String boundary) {
-        final String checked = Assert.notBlank(
-                boundary,
-                () -> new ValidateException("Multipart boundary must be non-blank and single-line"));
-        Assert.isFalse(
-                StringKit.containsAny(checked, Symbol.C_CR, Symbol.C_LF),
-                () -> new ValidateException("Multipart boundary must be non-blank and single-line"));
-        Assert.isFalse(checked.length() > Normal._70, () -> new ProtocolException("Multipart boundary is too long"));
-        return checked;
-    }
-
-    /**
-     * Returns boundary.
-     *
-     * @return boundary token used by the encoded payload
-     */
-    public String boundary() {
-        return boundary;
-    }
-
-    /**
-     * Returns parts.
-     *
-     * @return immutable parts
-     */
-    public List<Part> parts() {
-        return parts;
-    }
-
-    /**
-     * Returns media.
-     *
-     * @return multipart/form-data media type including the boundary parameter
-     */
-    @Override
-    public MediaType media() {
-        return media;
-    }
-
-    /**
-     * Returns payload.
-     *
-     * @return lazily encoded multipart payload
-     */
-    @Override
-    public Payload payload() {
-        return payload;
     }
 
     /**
@@ -310,19 +310,6 @@ public class MultipartBody implements RequestBody {
             validatePartPayload(payload);
             this.headers = validHeaders;
             this.payload = payload;
-        }
-
-        /**
-         * Creates a normal payload part.
-         *
-         * @param name    form field name
-         * @param payload part content payload
-         * @return form-data part without a filename or explicit media type
-         */
-        public static Part of(final String name, final Payload payload) {
-            final String validName = validatePartName(name, "Part name");
-            validatePartPayload(payload);
-            return new Part(validName, null, partHeaders(validName, null, null, payload.length()), payload);
         }
 
         /**
@@ -388,15 +375,6 @@ public class MultipartBody implements RequestBody {
         }
 
         /**
-         * Returns the part name.
-         *
-         * @return part name
-         */
-        public String name() {
-            return name;
-        }
-
-        /**
          * Returns the file name.
          *
          * @return advertised file name, or {@code null} for a non-file part
@@ -412,6 +390,28 @@ public class MultipartBody implements RequestBody {
          */
         public Headers headers() {
             return headers;
+        }
+
+        /**
+         * Returns the part name.
+         *
+         * @return part name
+         */
+        public String name() {
+            return name;
+        }
+
+        /**
+         * Creates a normal payload part.
+         *
+         * @param name    form field name
+         * @param payload part content payload
+         * @return form-data part without a filename or explicit media type
+         */
+        public static Part of(final String name, final Payload payload) {
+            final String validName = validatePartName(name, "Part name");
+            validatePartPayload(payload);
+            return new Part(validName, null, partHeaders(validName, null, null, payload.length()), payload);
         }
 
         /**
@@ -449,17 +449,6 @@ public class MultipartBody implements RequestBody {
         }
 
         /**
-         * Adds a part.
-         *
-         * @param part multipart part appended to the body
-         * @return this builder
-         */
-        public Builder part(final Part part) {
-            parts.add(Assert.notNull(part, () -> new ValidateException("Multipart part must not be null")));
-            return this;
-        }
-
-        /**
          * Sets boundary.
          *
          * @param boundary custom multipart boundary token
@@ -481,6 +470,17 @@ public class MultipartBody implements RequestBody {
             final MediaType media = new MediaType(MediaType.MULTIPART_FORM_DATA_TYPE.type(),
                     MediaType.MULTIPART_FORM_DATA_TYPE.subtype(), Map.of(MULTIPART_BODY_BOUNDARY_PARAMETER, current));
             return new MultipartBody(current, snapshot, media, new MultipartPayload(current, snapshot));
+        }
+
+        /**
+         * Adds a part.
+         *
+         * @param part multipart part appended to the body
+         * @return this builder
+         */
+        public Builder part(final Part part) {
+            parts.add(Assert.notNull(part, () -> new ValidateException("Multipart part must not be null")));
+            return this;
         }
 
     }
@@ -513,6 +513,27 @@ public class MultipartBody implements RequestBody {
         }
 
         /**
+         * Returns multipart bytes.
+         *
+         * @return fully materialized multipart representation
+         */
+        @Override
+        public byte[] bytes() {
+            return bytes(Normal.MEBI_64);
+        }
+
+        /**
+         * Returns multipart bytes with an explicit materialize threshold.
+         *
+         * @param maxBytes maximum bytes to materialize
+         * @return fully materialized multipart representation within the threshold
+         */
+        @Override
+        public byte[] bytes(final long maxBytes) {
+            return Payload.materialize(this, maxBytes, "MultipartBody.MultipartPayload.bytes(long)");
+        }
+
+        /**
          * Returns encoded multipart byte length.
          *
          * @return encoded byte length, or -1 when any part has unknown length
@@ -533,6 +554,21 @@ public class MultipartBody implements RequestBody {
         }
 
         /**
+         * Returns whether all parts are repeatable.
+         *
+         * @return true when all parts are repeatable
+         */
+        @Override
+        public boolean repeatable() {
+            for (final Part part : parts) {
+                if (!part.payload().repeatable()) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /**
          * Opens a lazy multipart source.
          *
          * @return multipart source
@@ -540,27 +576,6 @@ public class MultipartBody implements RequestBody {
         @Override
         public Source source() {
             return new MultipartSource(boundary, parts);
-        }
-
-        /**
-         * Returns multipart bytes.
-         *
-         * @return fully materialized multipart representation
-         */
-        @Override
-        public byte[] bytes() {
-            return bytes(Normal.MEBI_64);
-        }
-
-        /**
-         * Returns multipart bytes with an explicit materialize threshold.
-         *
-         * @param maxBytes maximum bytes to materialize
-         * @return fully materialized multipart representation within the threshold
-         */
-        @Override
-        public byte[] bytes(final long maxBytes) {
-            return Payload.materialize(this, maxBytes, "MultipartBody.MultipartPayload.bytes(long)");
         }
 
         /**
@@ -586,21 +601,6 @@ public class MultipartBody implements RequestBody {
             final Charset checkedCharset = Assert
                     .notNull(charset, () -> new ValidateException("Charset must not be null"));
             return new String(bytes(maxBytes), checkedCharset);
-        }
-
-        /**
-         * Returns whether all parts are repeatable.
-         *
-         * @return true when all parts are repeatable
-         */
-        @Override
-        public boolean repeatable() {
-            for (final Part part : parts) {
-                if (!part.payload().repeatable()) {
-                    return false;
-                }
-            }
-            return true;
         }
 
     }
@@ -657,13 +657,17 @@ public class MultipartBody implements RequestBody {
         }
 
         /**
-         * Creates a buffer source from bytes.
+         * Closes the active source.
          *
-         * @param bytes framing bytes to expose
-         * @return in-memory source positioned before the supplied bytes
+         * @throws IOException if the active source cannot close
          */
-        private static Source source(final byte[] bytes) {
-            return new Buffer().write(bytes);
+        @Override
+        public void close() throws IOException {
+            closed = true;
+            if (current != null) {
+                current.close();
+                current = null;
+            }
         }
 
         /**
@@ -709,20 +713,6 @@ public class MultipartBody implements RequestBody {
         }
 
         /**
-         * Closes the active source.
-         *
-         * @throws IOException if the active source cannot close
-         */
-        @Override
-        public void close() throws IOException {
-            closed = true;
-            if (current != null) {
-                current.close();
-                current = null;
-            }
-        }
-
-        /**
          * Returns the next source segment.
          *
          * @return next segment, or null when complete
@@ -747,6 +737,16 @@ public class MultipartBody implements RequestBody {
                 return source(closingBytes(boundary));
             }
             return null;
+        }
+
+        /**
+         * Creates a buffer source from bytes.
+         *
+         * @param bytes framing bytes to expose
+         * @return in-memory source positioned before the supplied bytes
+         */
+        private static Source source(final byte[] bytes) {
+            return new Buffer().write(bytes);
         }
 
     }

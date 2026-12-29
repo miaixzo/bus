@@ -110,6 +110,26 @@ public class AliPayBuilder {
     }
 
     /**
+     * Sorts all elements of the array.
+     *
+     * @param params The parameter group to be sorted and involved in character splicing.
+     * @return The spliced string.
+     */
+    public static String createLinkString(Map<String, String> params) {
+        List<String> keys = new ArrayList<>(params.keySet());
+        Collections.sort(keys);
+        StringBuilder content = new StringBuilder();
+        for (String key : keys) {
+            String value = params.get(key);
+            content.append(key).append(Symbol.EQUAL).append(value).append(Symbol.AND);
+        }
+        if (content.lastIndexOf(Symbol.AND) == content.length() - 1) {
+            content.deleteCharAt(content.length() - 1);
+        }
+        return content.toString();
+    }
+
+    /**
      * Removes empty values and signature parameters from the array.
      *
      * @param params The signature parameter group.
@@ -132,26 +152,6 @@ public class AliPayBuilder {
             result.put(key, value);
         }
         return result;
-    }
-
-    /**
-     * Sorts all elements of the array.
-     *
-     * @param params The parameter group to be sorted and involved in character splicing.
-     * @return The spliced string.
-     */
-    public static String createLinkString(Map<String, String> params) {
-        List<String> keys = new ArrayList<>(params.keySet());
-        Collections.sort(keys);
-        StringBuilder content = new StringBuilder();
-        for (String key : keys) {
-            String value = params.get(key);
-            content.append(key).append(Symbol.EQUAL).append(value).append(Symbol.AND);
-        }
-        if (content.lastIndexOf(Symbol.AND) == content.length() - 1) {
-            content.deleteCharAt(content.length() - 1);
-        }
-        return content.toString();
     }
 
     /**

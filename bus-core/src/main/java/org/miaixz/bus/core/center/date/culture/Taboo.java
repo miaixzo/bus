@@ -98,6 +98,16 @@ public class Taboo extends Samsara {
     }
 
     /**
+     * Returns the taboo entry at a relative circular offset.
+     *
+     * @param n relative offset
+     * @return shifted taboo entry
+     */
+    public Taboo next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
      * Creates a taboo item from its cyclic index.
      *
      * @param index the index in {@link #NAMES}
@@ -118,17 +128,6 @@ public class Taboo extends Samsara {
     }
 
     /**
-     * Recommended activities for the day.
-     *
-     * @param month month sexagenary cycle
-     * @param day   day sexagenary cycle
-     * @return recommendation list
-     */
-    public static List<Taboo> getDayRecommends(SixtyCycle month, SixtyCycle day) {
-        return getTaboos(dayTaboo, month.getEarthBranch().getIndex(), day.getIndex(), 0);
-    }
-
-    /**
      * Prohibited activities for the day.
      *
      * @param month month sexagenary cycle
@@ -140,14 +139,14 @@ public class Taboo extends Samsara {
     }
 
     /**
-     * Recommended activities for the hour.
+     * Recommended activities for the day.
      *
-     * @param day  day sexagenary cycle
-     * @param hour hour sexagenary cycle
+     * @param month month sexagenary cycle
+     * @param day   day sexagenary cycle
      * @return recommendation list
      */
-    public static List<Taboo> getHourRecommends(SixtyCycle day, SixtyCycle hour) {
-        return getTaboos(hourTaboo, hour.getEarthBranch().getIndex(), day.getIndex(), 0);
+    public static List<Taboo> getDayRecommends(SixtyCycle month, SixtyCycle day) {
+        return getTaboos(dayTaboo, month.getEarthBranch().getIndex(), day.getIndex(), 0);
     }
 
     /**
@@ -159,6 +158,17 @@ public class Taboo extends Samsara {
      */
     public static List<Taboo> getHourAvoids(SixtyCycle day, SixtyCycle hour) {
         return getTaboos(hourTaboo, hour.getEarthBranch().getIndex(), day.getIndex(), 1);
+    }
+
+    /**
+     * Recommended activities for the hour.
+     *
+     * @param day  day sexagenary cycle
+     * @param hour hour sexagenary cycle
+     * @return recommendation list
+     */
+    public static List<Taboo> getHourRecommends(SixtyCycle day, SixtyCycle hour) {
+        return getTaboos(hourTaboo, hour.getEarthBranch().getIndex(), day.getIndex(), 0);
     }
 
     /**
@@ -177,16 +187,6 @@ public class Taboo extends Samsara {
             l.add(Taboo.fromIndex(Integer.parseInt(d.substring(i, i + 2), 16)));
         }
         return l;
-    }
-
-    /**
-     * Returns the taboo entry at a relative circular offset.
-     *
-     * @param n relative offset
-     * @return shifted taboo entry
-     */
-    public Taboo next(int n) {
-        return fromIndex(nextIndex(n));
     }
 
 }

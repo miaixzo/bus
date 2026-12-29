@@ -151,6 +151,163 @@ public class UnoUrl {
     }
 
     /**
+     * Returns the parsed address.
+     *
+     * @return parsed protocol address including normalized path
+     */
+    public Address address() {
+        return address;
+    }
+
+    /**
+     * Returns the stable authority including the effective port.
+     *
+     * @return host and port in authority form
+     */
+    public String authority() {
+        String current = authority;
+        if (current == null) {
+            current = host() + Symbol.C_COLON + port();
+            authority = current;
+        }
+        return current;
+    }
+
+    /**
+     * Creates a URL builder.
+     *
+     * @return new empty URL builder
+     */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /**
+     * Returns the default port for a supported scheme.
+     *
+     * @param scheme URL scheme whose conventional client port is requested
+     * @return default port, or -1 when unsupported
+     */
+    public static int defaultPort(final String scheme) {
+        if (scheme == null) {
+            return Normal.__1;
+        }
+        final String normalized = StringKit.toLowerCase(scheme);
+        if (Protocol.HTTP.name.equals(normalized) || Protocol.WS.name.equals(normalized)) {
+            return Port._80.getPort();
+        }
+        if (Protocol.HTTPS.name.equals(normalized) || Protocol.WSS.name.equals(normalized)) {
+            return Port._443.getPort();
+        }
+        return Normal.__1;
+    }
+
+    /**
+     * Returns the encoded URL.
+     *
+     * @return encoded URL
+     */
+    public String encoded() {
+        String current = encoded;
+        if (current != null) {
+            return current;
+        }
+        current = buildEncoded(address, path, queryParameters, username, password, fragment);
+        encoded = current;
+        return current;
+    }
+
+    /**
+     * Returns encoded fragment.
+     *
+     * @return encoded fragment or null
+     */
+    public String encodedFragment() {
+        return fragment == null ? null : encode(fragment);
+    }
+
+    /**
+     * Returns encoded password.
+     *
+     * @return encoded password
+     */
+    public String encodedPassword() {
+        return password.isEmpty() ? Normal.EMPTY : encode(password);
+    }
+
+    /**
+     * Returns encoded path segments.
+     *
+     * @return encoded path segments
+     */
+    public List<String> encodedPathSegments() {
+        return pathSegments().stream().map(UnoUrl::encode).toList();
+    }
+
+    /**
+     * Returns encoded username.
+     *
+     * @return encoded username
+     */
+    public String encodedUsername() {
+        return username.isEmpty() ? Normal.EMPTY : encode(username);
+    }
+
+    /**
+     * Returns decoded fragment.
+     *
+     * @return decoded fragment or null
+     */
+    public String fragment() {
+        return fragment;
+    }
+
+    /**
+     * Parses a complete URL.
+     *
+     * @param value URL value
+     * @return parsed URL
+     */
+    public static UnoUrl get(final String value) {
+        return parse(value);
+    }
+
+    /**
+     * Returns the URL host.
+     *
+     * @return host
+     */
+    public String host() {
+        return address.host();
+    }
+
+    /**
+     * Creates a builder initialized from this URL.
+     *
+     * @return builder initialized from every decoded component of this URL
+     */
+    public Builder newBuilder() {
+        final Builder builder = builder().scheme(scheme()).host(host()).port(port()).path(path).username(username)
+                .password(password);
+        if (fragment != null) {
+            builder.fragment(fragment);
+        }
+        queryParameters.forEach(parameter -> builder.query(parameter.name(), parameter.value()));
+        return builder;
+    }
+
+    /**
+     * Resolves a link and returns an initialized builder.
+     *
+     * @param link relative or absolute URI reference
+     * @return builder, or null when invalid
+     */
+    public Builder newBuilder(final String link) {
+        final UnoUrl resolved = resolve(link);
+        return resolved == null ? null : resolved.newBuilder();
+    }
+
+    /**
      * Parses a complete URL.
      *
      * @param value URL value
@@ -191,42 +348,271 @@ public class UnoUrl {
     }
 
     /**
-     * Parses a complete URL.
+     * Returns decoded password.
      *
-     * @param value URL value
-     * @return parsed URL
+     * @return password
      */
-    public static UnoUrl get(final String value) {
-        return parse(value);
+    public String password() {
+        return password;
     }
 
     /**
-     * Returns the default port for a supported scheme.
+     * Returns the normalized path.
      *
-     * @param scheme URL scheme whose conventional client port is requested
-     * @return default port, or -1 when unsupported
+     * @return path
      */
-    public static int defaultPort(final String scheme) {
-        if (scheme == null) {
-            return Normal.__1;
-        }
-        final String normalized = StringKit.toLowerCase(scheme);
-        if (Protocol.HTTP.name.equals(normalized) || Protocol.WS.name.equals(normalized)) {
-            return Port._80.getPort();
-        }
-        if (Protocol.HTTPS.name.equals(normalized) || Protocol.WSS.name.equals(normalized)) {
-            return Port._443.getPort();
-        }
-        return Normal.__1;
+    public String path() {
+        return path;
     }
 
     /**
-     * Creates a URL builder.
+     * Returns decoded path segments.
      *
-     * @return new empty URL builder
+     * @return path segments
      */
-    public static Builder builder() {
-        return new Builder();
+    public List<String> pathSegments() {
+        if (Symbol.SLASH.equals(path)) {
+            return List.of(Normal.EMPTY);
+        }
+        return List.of(path.substring(1).split(Symbol.SLASH, -1));
+    }
+
+    /**
+     * Returns the effective URL port.
+     *
+     * @return port
+     */
+    public int port() {
+        return address.port();
+    }
+
+    /**
+     * Returns a query snapshot.
+     *
+     * @return immutable grouped snapshot of decoded query values
+     */
+    public Map<String, List<String>> query() {
+        return immutableQuery(query);
+    }
+
+    /**
+     * Reads the first value for a query key.
+     *
+     * @param key query key
+     * @return first value or null
+     */
+    public String query(final String key) {
+        final List<String> values = query.get(validateKey(key));
+        return values == null || values.isEmpty() ? null : values.get(0);
+    }
+
+    /**
+     * Reads the first value for a query parameter name.
+     *
+     * @param name query key
+     * @return first value or null
+     */
+    public String queryParameter(final String name) {
+        return query(name);
+    }
+
+    /**
+     * Returns query name by pair index.
+     *
+     * @param index pair index
+     * @return query name
+     */
+    public String queryParameterName(final int index) {
+        return queryParameters.get(index).name();
+    }
+
+    /**
+     * Returns query parameter names in first-seen order.
+     *
+     * @return query names
+     */
+    public Set<String> queryParameterNames() {
+        final LinkedHashSet<String> names = new LinkedHashSet<>();
+        queryParameters.forEach(parameter -> names.add(parameter.name()));
+        return Collections.unmodifiableSet(names);
+    }
+
+    /**
+     * Returns query value by pair index.
+     *
+     * @param index pair index
+     * @return query value
+     */
+    public String queryParameterValue(final int index) {
+        return queryParameters.get(index).value();
+    }
+
+    /**
+     * Returns values for a query name in URL order.
+     *
+     * @param name query name
+     * @return query values
+     */
+    public List<String> queryParameterValues(final String name) {
+        final String checkedName = validateKey(name);
+        final ArrayList<String> values = new ArrayList<>();
+        for (final QueryParameter parameter : queryParameters) {
+            if (parameter.name().equals(checkedName)) {
+                values.add(parameter.value());
+            }
+        }
+        return List.copyOf(values);
+    }
+
+    /**
+     * Returns query pair count.
+     *
+     * @return query size
+     */
+    public int querySize() {
+        return queryParameters.size();
+    }
+
+    /**
+     * Returns a redacted URL for logs.
+     *
+     * @return redacted URL
+     */
+    public String redact() {
+        return builder().scheme(scheme()).host(host()).port(port()).path("/...").build().encoded();
+    }
+
+    /**
+     * Returns the encoded origin-form path and query without a fragment.
+     *
+     * @return encoded HTTP request target
+     */
+    public String requestTarget() {
+        String current = requestTarget;
+        if (current == null) {
+            final String value = encoded();
+            final int authorityStart = value.indexOf("://") + Normal._3;
+            final int fragmentStart = value.indexOf(Symbol.C_HASH, authorityStart);
+            final int end = fragmentStart < Normal._0 ? value.length() : fragmentStart;
+            final int pathStart = value.indexOf(Symbol.C_SLASH, authorityStart);
+            final int queryStart = value.indexOf(Symbol.C_QUESTION_MARK, authorityStart);
+            if (pathStart >= Normal._0 && pathStart < end) {
+                current = value.substring(pathStart, end);
+            } else if (queryStart >= Normal._0 && queryStart < end) {
+                current = Symbol.SLASH + value.substring(queryStart, end);
+            } else {
+                current = Symbol.SLASH;
+            }
+            requestTarget = current;
+        }
+        return current;
+    }
+
+    /**
+     * Resolves a relative or absolute link against this URL.
+     *
+     * @param link relative or absolute URI reference
+     * @return resolved URL, or null when invalid
+     */
+    public UnoUrl resolve(final String link) {
+        if (link == null) {
+            return null;
+        }
+        try {
+            return parse(toUri().resolve(link).toString());
+        } catch (final RuntimeException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Returns the URL scheme.
+     *
+     * @return scheme
+     */
+    public String scheme() {
+        return address.scheme();
+    }
+
+    /**
+     * Returns the canonical encoded URL text.
+     *
+     * @return encoded URL
+     */
+    @Override
+    public String toString() {
+        return encoded();
+    }
+
+    /**
+     * Converts this URL to a URI.
+     *
+     * @return URI created from the canonical encoded URL
+     */
+    public URI toUri() {
+        final URI cached = uri;
+        if (cached != null) {
+            return cached;
+        }
+        try {
+            final URI parsed = new URI(encoded());
+            uri = parsed;
+            return parsed;
+        } catch (final URISyntaxException e) {
+            throw new ProtocolException("Unable to create URL URI", e);
+        }
+    }
+
+    /**
+     * Converts this URL to a URI.
+     *
+     * @return URI created from the canonical encoded URL
+     */
+    public URI uri() {
+        return toUri();
+    }
+
+    /**
+     * Returns decoded username.
+     *
+     * @return username
+     */
+    public String username() {
+        return username;
+    }
+
+    /**
+     * Returns a URL without all values for a query key.
+     *
+     * @param key query key
+     * @return new URL with every matching decoded query pair removed
+     */
+    public UnoUrl withoutQuery(final String key) {
+        final String checkedKey = validateKey(key);
+        final ArrayList<QueryParameter> copy = new ArrayList<>();
+        for (final QueryParameter parameter : queryParameters) {
+            if (!parameter.name().equals(checkedKey)) {
+                copy.add(parameter);
+            }
+        }
+        return new UnoUrl(address, path, copy, username, password, fragment, null);
+    }
+
+    /**
+     * Returns a URL with an appended query value.
+     *
+     * @param key   query key
+     * @param value query value
+     * @return new URL with the decoded query pair appended in wire order
+     */
+    public UnoUrl withQuery(final String key, final String value) {
+        validateKey(key);
+        if (value == null) {
+            throw new ValidateException("Query value must not be null");
+        }
+        final ArrayList<QueryParameter> copy = new ArrayList<>(queryParameters);
+        copy.add(new QueryParameter(key, value));
+        return new UnoUrl(address, path, copy, username, password, fragment, null);
     }
 
     /**
@@ -269,96 +655,34 @@ public class UnoUrl {
     }
 
     /**
-     * Creates an immutable query map.
+     * Returns whether a scheme is one of the client-facing protocols supported by the fast parser.
      *
-     * @param source source query
-     * @return immutable query
+     * @param scheme lowercase scheme candidate
+     * @return {@code true} for HTTP, HTTPS, WebSocket, and secure WebSocket schemes
      */
-    private static Map<String, List<String>> immutableQuery(final Map<String, List<String>> source) {
-        final LinkedHashMap<String, List<String>> copy = new LinkedHashMap<>();
-        if (source != null) {
-            for (final Map.Entry<String, List<String>> entry : source.entrySet()) {
-                final String key = validateKey(entry.getKey());
-                final List<String> values = entry.getValue() == null ? List.of() : entry.getValue();
-                copy.put(key, Collections.unmodifiableList(new ArrayList<>(values)));
-            }
-        }
-        return Collections.unmodifiableMap(copy);
+    private static boolean commonScheme(final String scheme) {
+        return Protocol.HTTP.name.equals(scheme) || Protocol.HTTPS.name.equals(scheme)
+                || Protocol.WS.name.equals(scheme) || Protocol.WSS.name.equals(scheme);
     }
 
     /**
-     * Creates immutable query parameters.
+     * Decodes one URL component.
      *
-     * @param source source parameters
-     * @return immutable parameters
+     * @param value encoded value
+     * @return decoded value
      */
-    private static List<QueryParameter> immutableParameters(final List<QueryParameter> source) {
-        if (source == null) {
-            return List.of();
-        }
-        final ArrayList<QueryParameter> copy = new ArrayList<>(source.size());
-        for (final QueryParameter parameter : source) {
-            if (parameter == null) {
-                throw new ValidateException("Query parameter must not be null");
-            }
-            copy.add(
-                    new QueryParameter(validateKey(parameter.name()),
-                            validateComponent(parameter.value(), "Query value")));
-        }
-        return List.copyOf(copy);
+    private static String decode(final String value) {
+        return UrlDecoder.decodeStrict(value, Charset.UTF_8, true);
     }
 
     /**
-     * Converts query parameters to grouped map view.
+     * Encodes one URL component.
      *
-     * @param parameters decoded query pairs in URL order
-     * @return grouped query
+     * @param value decoded value
+     * @return encoded value
      */
-    private static Map<String, List<String>> queryFromParameters(final List<QueryParameter> parameters) {
-        final LinkedHashMap<String, List<String>> values = new LinkedHashMap<>();
-        if (parameters != null) {
-            for (final QueryParameter parameter : parameters) {
-                values.computeIfAbsent(parameter.name(), ignored -> new ArrayList<>()).add(parameter.value());
-            }
-        }
-        return values;
-    }
-
-    /**
-     * Converts a grouped map into query parameters.
-     *
-     * @param query grouped query
-     * @return query parameters
-     */
-    private static List<QueryParameter> parametersFromMap(final Map<String, List<String>> query) {
-        final ArrayList<QueryParameter> parameters = new ArrayList<>();
-        if (query != null) {
-            for (final Map.Entry<String, List<String>> entry : query.entrySet()) {
-                final String name = validateKey(entry.getKey());
-                final List<String> values = entry.getValue() == null ? List.of() : entry.getValue();
-                for (final String value : values) {
-                    parameters.add(new QueryParameter(name, value));
-                }
-            }
-        }
-        return parameters;
-    }
-
-    /**
-     * Encodes query parameters.
-     *
-     * @param values query parameters
-     * @return query string
-     */
-    private static String encodeQuery(final List<QueryParameter> values) {
-        final StringBuilder builder = new StringBuilder();
-        for (final QueryParameter parameter : values) {
-            if (StringKit.isNotEmpty(builder)) {
-                builder.append(Symbol.C_AND);
-            }
-            builder.append(encode(parameter.name())).append(Symbol.C_EQUAL).append(encode(parameter.value()));
-        }
-        return builder.toString();
+    private static String encode(final String value) {
+        return UrlEncoder.encodeComponent(value, Charset.UTF_8);
     }
 
     /**
@@ -380,79 +704,20 @@ public class UnoUrl {
     }
 
     /**
-     * Encodes one URL component.
+     * Encodes query parameters.
      *
-     * @param value decoded value
-     * @return encoded value
+     * @param values query parameters
+     * @return query string
      */
-    private static String encode(final String value) {
-        return UrlEncoder.encodeComponent(value, Charset.UTF_8);
-    }
-
-    /**
-     * Decodes one URL component.
-     *
-     * @param value encoded value
-     * @return decoded value
-     */
-    private static String decode(final String value) {
-        return UrlDecoder.decodeStrict(value, Charset.UTF_8, true);
-    }
-
-    /**
-     * Formats host text for URI output.
-     *
-     * @param host normalized host
-     * @return host text
-     */
-    private static String formatHost(final String host) {
-        return host.indexOf(Symbol.C_COLON) >= 0 && !host.startsWith(Symbol.BRACKET_LEFT)
-                ? Symbol.BRACKET_LEFT + host + Symbol.BRACKET_RIGHT
-                : host;
-    }
-
-    /**
-     * Normalizes a URL path.
-     *
-     * @param value path
-     * @return normalized path
-     */
-    private static String normalizePath(final String value) {
-        if (StringKit.isBlank(value)) {
-            return Symbol.SLASH;
-        }
-        return value.startsWith(Symbol.SLASH) ? value : Symbol.SLASH + value;
-    }
-
-    /**
-     * Parses a raw query string.
-     *
-     * @param rawQuery raw query
-     * @return decoded query parameters
-     */
-    private static List<QueryParameter> parseQueryParameters(final String rawQuery) {
-        final ArrayList<QueryParameter> values = new ArrayList<>();
-        if (StringKit.isEmpty(rawQuery)) {
-            return values;
-        }
-        int start = 0;
-        while (start <= rawQuery.length()) {
-            final int found = rawQuery.indexOf(Symbol.C_AND, start);
-            final int end = found < 0 ? rawQuery.length() : found;
-            final String pair = rawQuery.substring(start, end);
-            final int separator = pair.indexOf(Symbol.C_EQUAL);
-            final String rawKey = separator >= 0 ? pair.substring(0, separator) : pair;
-            final String rawValue = separator >= 0 ? pair.substring(separator + 1) : Normal.EMPTY;
-            final String key = decode(rawKey);
-            final String value = decode(rawValue);
-            validateKey(key);
-            values.add(new QueryParameter(key, value));
-            if (found < 0) {
-                break;
+    private static String encodeQuery(final List<QueryParameter> values) {
+        final StringBuilder builder = new StringBuilder();
+        for (final QueryParameter parameter : values) {
+            if (StringKit.isNotEmpty(builder)) {
+                builder.append(Symbol.C_AND);
             }
-            start = end + 1;
+            builder.append(encode(parameter.name())).append(Symbol.C_EQUAL).append(encode(parameter.value()));
         }
-        return values;
+        return builder.toString();
     }
 
     /**
@@ -511,30 +776,88 @@ public class UnoUrl {
     }
 
     /**
-     * Parses raw user info.
+     * Formats host text for URI output.
      *
-     * @param rawUserInfo raw user info
-     * @return username/password pair
+     * @param host normalized host
+     * @return host text
      */
-    private static String[] parseUserInfo(final String rawUserInfo) {
-        if (rawUserInfo == null) {
-            return new String[] { Normal.EMPTY, Normal.EMPTY };
-        }
-        final int separator = rawUserInfo.indexOf(Symbol.C_COLON);
-        final String rawUsername = separator >= 0 ? rawUserInfo.substring(0, separator) : rawUserInfo;
-        final String rawPassword = separator >= 0 ? rawUserInfo.substring(separator + 1) : Normal.EMPTY;
-        return new String[] { decode(rawUsername), decode(rawPassword) };
+    private static String formatHost(final String host) {
+        return host.indexOf(Symbol.C_COLON) >= 0 && !host.startsWith(Symbol.BRACKET_LEFT)
+                ? Symbol.BRACKET_LEFT + host + Symbol.BRACKET_RIGHT
+                : host;
     }
 
     /**
-     * Returns whether a scheme is one of the client-facing protocols supported by the fast parser.
+     * Creates immutable query parameters.
      *
-     * @param scheme lowercase scheme candidate
-     * @return {@code true} for HTTP, HTTPS, WebSocket, and secure WebSocket schemes
+     * @param source source parameters
+     * @return immutable parameters
      */
-    private static boolean commonScheme(final String scheme) {
-        return Protocol.HTTP.name.equals(scheme) || Protocol.HTTPS.name.equals(scheme)
-                || Protocol.WS.name.equals(scheme) || Protocol.WSS.name.equals(scheme);
+    private static List<QueryParameter> immutableParameters(final List<QueryParameter> source) {
+        if (source == null) {
+            return List.of();
+        }
+        final ArrayList<QueryParameter> copy = new ArrayList<>(source.size());
+        for (final QueryParameter parameter : source) {
+            if (parameter == null) {
+                throw new ValidateException("Query parameter must not be null");
+            }
+            copy.add(
+                    new QueryParameter(validateKey(parameter.name()),
+                            validateComponent(parameter.value(), "Query value")));
+        }
+        return List.copyOf(copy);
+    }
+
+    /**
+     * Creates an immutable query map.
+     *
+     * @param source source query
+     * @return immutable query
+     */
+    private static Map<String, List<String>> immutableQuery(final Map<String, List<String>> source) {
+        final LinkedHashMap<String, List<String>> copy = new LinkedHashMap<>();
+        if (source != null) {
+            for (final Map.Entry<String, List<String>> entry : source.entrySet()) {
+                final String key = validateKey(entry.getKey());
+                final List<String> values = entry.getValue() == null ? List.of() : entry.getValue();
+                copy.put(key, Collections.unmodifiableList(new ArrayList<>(values)));
+            }
+        }
+        return Collections.unmodifiableMap(copy);
+    }
+
+    /**
+     * Normalizes a URL path.
+     *
+     * @param value path
+     * @return normalized path
+     */
+    private static String normalizePath(final String value) {
+        if (StringKit.isBlank(value)) {
+            return Symbol.SLASH;
+        }
+        return value.startsWith(Symbol.SLASH) ? value : Symbol.SLASH + value;
+    }
+
+    /**
+     * Converts a grouped map into query parameters.
+     *
+     * @param query grouped query
+     * @return query parameters
+     */
+    private static List<QueryParameter> parametersFromMap(final Map<String, List<String>> query) {
+        final ArrayList<QueryParameter> parameters = new ArrayList<>();
+        if (query != null) {
+            for (final Map.Entry<String, List<String>> entry : query.entrySet()) {
+                final String name = validateKey(entry.getKey());
+                final List<String> values = entry.getValue() == null ? List.of() : entry.getValue();
+                for (final String value : values) {
+                    parameters.add(new QueryParameter(name, value));
+                }
+            }
+        }
+        return parameters;
     }
 
     /**
@@ -562,6 +885,53 @@ public class UnoUrl {
     }
 
     /**
+     * Parses a raw query string.
+     *
+     * @param rawQuery raw query
+     * @return decoded query parameters
+     */
+    private static List<QueryParameter> parseQueryParameters(final String rawQuery) {
+        final ArrayList<QueryParameter> values = new ArrayList<>();
+        if (StringKit.isEmpty(rawQuery)) {
+            return values;
+        }
+        int start = 0;
+        while (start <= rawQuery.length()) {
+            final int found = rawQuery.indexOf(Symbol.C_AND, start);
+            final int end = found < 0 ? rawQuery.length() : found;
+            final String pair = rawQuery.substring(start, end);
+            final int separator = pair.indexOf(Symbol.C_EQUAL);
+            final String rawKey = separator >= 0 ? pair.substring(0, separator) : pair;
+            final String rawValue = separator >= 0 ? pair.substring(separator + 1) : Normal.EMPTY;
+            final String key = decode(rawKey);
+            final String value = decode(rawValue);
+            validateKey(key);
+            values.add(new QueryParameter(key, value));
+            if (found < 0) {
+                break;
+            }
+            start = end + 1;
+        }
+        return values;
+    }
+
+    /**
+     * Parses raw user info.
+     *
+     * @param rawUserInfo raw user info
+     * @return username/password pair
+     */
+    private static String[] parseUserInfo(final String rawUserInfo) {
+        if (rawUserInfo == null) {
+            return new String[] { Normal.EMPTY, Normal.EMPTY };
+        }
+        final int separator = rawUserInfo.indexOf(Symbol.C_COLON);
+        final String rawUsername = separator >= 0 ? rawUserInfo.substring(0, separator) : rawUserInfo;
+        final String rawPassword = separator >= 0 ? rawUserInfo.substring(separator + 1) : Normal.EMPTY;
+        return new String[] { decode(rawUsername), decode(rawPassword) };
+    }
+
+    /**
      * Selects the earliest non-negative delimiter position while keeping a known upper bound.
      *
      * @param fallback upper bound used when no delimiter is present
@@ -578,6 +948,22 @@ public class UnoUrl {
             result = second;
         }
         return result;
+    }
+
+    /**
+     * Converts query parameters to grouped map view.
+     *
+     * @param parameters decoded query pairs in URL order
+     * @return grouped query
+     */
+    private static Map<String, List<String>> queryFromParameters(final List<QueryParameter> parameters) {
+        final LinkedHashMap<String, List<String>> values = new LinkedHashMap<>();
+        if (parameters != null) {
+            for (final QueryParameter parameter : parameters) {
+                values.computeIfAbsent(parameter.name(), ignored -> new ArrayList<>()).add(parameter.value());
+            }
+        }
+        return values;
     }
 
     /**
@@ -611,6 +997,20 @@ public class UnoUrl {
     }
 
     /**
+     * Validates an optional URL component.
+     *
+     * @param value component
+     * @param name  field name
+     * @return validated component
+     */
+    private static String validateComponent(final String value, final String name) {
+        if (value == null || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF)) {
+            throw new ValidateException(name + " must be non-null and single-line");
+        }
+        return value;
+    }
+
+    /**
      * Validates single-line query keys.
      *
      * @param key query key
@@ -635,406 +1035,6 @@ public class UnoUrl {
             throw new ValidateException(name + " must be non-blank and single-line");
         }
         return value;
-    }
-
-    /**
-     * Validates an optional URL component.
-     *
-     * @param value component
-     * @param name  field name
-     * @return validated component
-     */
-    private static String validateComponent(final String value, final String name) {
-        if (value == null || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF)) {
-            throw new ValidateException(name + " must be non-null and single-line");
-        }
-        return value;
-    }
-
-    /**
-     * Returns the parsed address.
-     *
-     * @return parsed protocol address including normalized path
-     */
-    public Address address() {
-        return address;
-    }
-
-    /**
-     * Returns the URL scheme.
-     *
-     * @return scheme
-     */
-    public String scheme() {
-        return address.scheme();
-    }
-
-    /**
-     * Returns the URL host.
-     *
-     * @return host
-     */
-    public String host() {
-        return address.host();
-    }
-
-    /**
-     * Returns the effective URL port.
-     *
-     * @return port
-     */
-    public int port() {
-        return address.port();
-    }
-
-    /**
-     * Returns the normalized path.
-     *
-     * @return path
-     */
-    public String path() {
-        return path;
-    }
-
-    /**
-     * Returns a query snapshot.
-     *
-     * @return immutable grouped snapshot of decoded query values
-     */
-    public Map<String, List<String>> query() {
-        return immutableQuery(query);
-    }
-
-    /**
-     * Reads the first value for a query key.
-     *
-     * @param key query key
-     * @return first value or null
-     */
-    public String query(final String key) {
-        final List<String> values = query.get(validateKey(key));
-        return values == null || values.isEmpty() ? null : values.get(0);
-    }
-
-    /**
-     * Reads the first value for a query parameter name.
-     *
-     * @param name query key
-     * @return first value or null
-     */
-    public String queryParameter(final String name) {
-        return query(name);
-    }
-
-    /**
-     * Returns a URL with an appended query value.
-     *
-     * @param key   query key
-     * @param value query value
-     * @return new URL with the decoded query pair appended in wire order
-     */
-    public UnoUrl withQuery(final String key, final String value) {
-        validateKey(key);
-        if (value == null) {
-            throw new ValidateException("Query value must not be null");
-        }
-        final ArrayList<QueryParameter> copy = new ArrayList<>(queryParameters);
-        copy.add(new QueryParameter(key, value));
-        return new UnoUrl(address, path, copy, username, password, fragment, null);
-    }
-
-    /**
-     * Returns a URL without all values for a query key.
-     *
-     * @param key query key
-     * @return new URL with every matching decoded query pair removed
-     */
-    public UnoUrl withoutQuery(final String key) {
-        final String checkedKey = validateKey(key);
-        final ArrayList<QueryParameter> copy = new ArrayList<>();
-        for (final QueryParameter parameter : queryParameters) {
-            if (!parameter.name().equals(checkedKey)) {
-                copy.add(parameter);
-            }
-        }
-        return new UnoUrl(address, path, copy, username, password, fragment, null);
-    }
-
-    /**
-     * Returns the encoded URL.
-     *
-     * @return encoded URL
-     */
-    public String encoded() {
-        String current = encoded;
-        if (current != null) {
-            return current;
-        }
-        current = buildEncoded(address, path, queryParameters, username, password, fragment);
-        encoded = current;
-        return current;
-    }
-
-    /**
-     * Returns encoded username.
-     *
-     * @return encoded username
-     */
-    public String encodedUsername() {
-        return username.isEmpty() ? Normal.EMPTY : encode(username);
-    }
-
-    /**
-     * Returns decoded username.
-     *
-     * @return username
-     */
-    public String username() {
-        return username;
-    }
-
-    /**
-     * Returns encoded password.
-     *
-     * @return encoded password
-     */
-    public String encodedPassword() {
-        return password.isEmpty() ? Normal.EMPTY : encode(password);
-    }
-
-    /**
-     * Returns decoded password.
-     *
-     * @return password
-     */
-    public String password() {
-        return password;
-    }
-
-    /**
-     * Returns decoded path segments.
-     *
-     * @return path segments
-     */
-    public List<String> pathSegments() {
-        if (Symbol.SLASH.equals(path)) {
-            return List.of(Normal.EMPTY);
-        }
-        return List.of(path.substring(1).split(Symbol.SLASH, -1));
-    }
-
-    /**
-     * Returns encoded path segments.
-     *
-     * @return encoded path segments
-     */
-    public List<String> encodedPathSegments() {
-        return pathSegments().stream().map(UnoUrl::encode).toList();
-    }
-
-    /**
-     * Returns query pair count.
-     *
-     * @return query size
-     */
-    public int querySize() {
-        return queryParameters.size();
-    }
-
-    /**
-     * Returns query parameter names in first-seen order.
-     *
-     * @return query names
-     */
-    public Set<String> queryParameterNames() {
-        final LinkedHashSet<String> names = new LinkedHashSet<>();
-        queryParameters.forEach(parameter -> names.add(parameter.name()));
-        return Collections.unmodifiableSet(names);
-    }
-
-    /**
-     * Returns values for a query name in URL order.
-     *
-     * @param name query name
-     * @return query values
-     */
-    public List<String> queryParameterValues(final String name) {
-        final String checkedName = validateKey(name);
-        final ArrayList<String> values = new ArrayList<>();
-        for (final QueryParameter parameter : queryParameters) {
-            if (parameter.name().equals(checkedName)) {
-                values.add(parameter.value());
-            }
-        }
-        return List.copyOf(values);
-    }
-
-    /**
-     * Returns query name by pair index.
-     *
-     * @param index pair index
-     * @return query name
-     */
-    public String queryParameterName(final int index) {
-        return queryParameters.get(index).name();
-    }
-
-    /**
-     * Returns query value by pair index.
-     *
-     * @param index pair index
-     * @return query value
-     */
-    public String queryParameterValue(final int index) {
-        return queryParameters.get(index).value();
-    }
-
-    /**
-     * Returns encoded fragment.
-     *
-     * @return encoded fragment or null
-     */
-    public String encodedFragment() {
-        return fragment == null ? null : encode(fragment);
-    }
-
-    /**
-     * Returns decoded fragment.
-     *
-     * @return decoded fragment or null
-     */
-    public String fragment() {
-        return fragment;
-    }
-
-    /**
-     * Returns a redacted URL for logs.
-     *
-     * @return redacted URL
-     */
-    public String redact() {
-        return builder().scheme(scheme()).host(host()).port(port()).path("/...").build().encoded();
-    }
-
-    /**
-     * Resolves a relative or absolute link against this URL.
-     *
-     * @param link relative or absolute URI reference
-     * @return resolved URL, or null when invalid
-     */
-    public UnoUrl resolve(final String link) {
-        if (link == null) {
-            return null;
-        }
-        try {
-            return parse(toUri().resolve(link).toString());
-        } catch (final RuntimeException e) {
-            return null;
-        }
-    }
-
-    /**
-     * Creates a builder initialized from this URL.
-     *
-     * @return builder initialized from every decoded component of this URL
-     */
-    public Builder newBuilder() {
-        final Builder builder = builder().scheme(scheme()).host(host()).port(port()).path(path).username(username)
-                .password(password);
-        if (fragment != null) {
-            builder.fragment(fragment);
-        }
-        queryParameters.forEach(parameter -> builder.query(parameter.name(), parameter.value()));
-        return builder;
-    }
-
-    /**
-     * Resolves a link and returns an initialized builder.
-     *
-     * @param link relative or absolute URI reference
-     * @return builder, or null when invalid
-     */
-    public Builder newBuilder(final String link) {
-        final UnoUrl resolved = resolve(link);
-        return resolved == null ? null : resolved.newBuilder();
-    }
-
-    /**
-     * Converts this URL to a URI.
-     *
-     * @return URI created from the canonical encoded URL
-     */
-    public URI toUri() {
-        final URI cached = uri;
-        if (cached != null) {
-            return cached;
-        }
-        try {
-            final URI parsed = new URI(encoded());
-            uri = parsed;
-            return parsed;
-        } catch (final URISyntaxException e) {
-            throw new ProtocolException("Unable to create URL URI", e);
-        }
-    }
-
-    /**
-     * Converts this URL to a URI.
-     *
-     * @return URI created from the canonical encoded URL
-     */
-    public URI uri() {
-        return toUri();
-    }
-
-    /**
-     * Returns the stable authority including the effective port.
-     *
-     * @return host and port in authority form
-     */
-    public String authority() {
-        String current = authority;
-        if (current == null) {
-            current = host() + Symbol.C_COLON + port();
-            authority = current;
-        }
-        return current;
-    }
-
-    /**
-     * Returns the encoded origin-form path and query without a fragment.
-     *
-     * @return encoded HTTP request target
-     */
-    public String requestTarget() {
-        String current = requestTarget;
-        if (current == null) {
-            final String value = encoded();
-            final int authorityStart = value.indexOf("://") + Normal._3;
-            final int fragmentStart = value.indexOf(Symbol.C_HASH, authorityStart);
-            final int end = fragmentStart < Normal._0 ? value.length() : fragmentStart;
-            final int pathStart = value.indexOf(Symbol.C_SLASH, authorityStart);
-            final int queryStart = value.indexOf(Symbol.C_QUESTION_MARK, authorityStart);
-            if (pathStart >= Normal._0 && pathStart < end) {
-                current = value.substring(pathStart, end);
-            } else if (queryStart >= Normal._0 && queryStart < end) {
-                current = Symbol.SLASH + value.substring(queryStart, end);
-            } else {
-                current = Symbol.SLASH;
-            }
-            requestTarget = current;
-        }
-        return current;
-    }
-
-    /**
-     * Returns the canonical encoded URL text.
-     *
-     * @return encoded URL
-     */
-    @Override
-    public String toString() {
-        return encoded();
     }
 
     /**
@@ -1113,57 +1113,31 @@ public class UnoUrl {
         }
 
         /**
-         * Sets the scheme.
+         * Builds an immutable URL.
          *
-         * @param scheme URL scheme normalized to lowercase
-         * @return this builder
+         * @return immutable URL built from the validated decoded components
          */
-        public Builder scheme(final String scheme) {
-            this.scheme = StringKit.toLowerCase(validateText(scheme, "Scheme"));
-            return this;
+        public UnoUrl build() {
+            validateText(scheme, "Scheme");
+            validateText(host, "Host");
+            final String portText = port == -1 ? Normal.EMPTY : Symbol.C_COLON + Integer.toString(port);
+            final Address base = Address.parse(scheme + "://" + formatHost(host) + portText + Symbol.SLASH);
+            final String normalizedPath = normalizePath(path);
+            final Address address = new Address(base.scheme(), base.host(), base.port(), normalizedPath);
+            final List<QueryParameter> parameters = queryParameters.isEmpty() ? parametersFromMap(query)
+                    : queryParameters;
+            return new UnoUrl(address, normalizedPath, parameters, username, password, fragment, null);
         }
 
         /**
-         * Sets the host.
+         * Sets the encoded fragment.
          *
-         * @param host host name normalized to lowercase
+         * @param encodedFragment encoded fragment
          * @return this builder
          */
-        public Builder host(final String host) {
-            this.host = StringKit.toLowerCase(validateText(host, "Host"));
-            return this;
-        }
-
-        /**
-         * Sets the decoded username.
-         *
-         * @param username decoded user-info username
-         * @return this builder
-         */
-        public Builder username(final String username) {
-            this.username = validateComponent(username, "Username");
-            return this;
-        }
-
-        /**
-         * Sets the encoded username.
-         *
-         * @param encodedUsername encoded username
-         * @return this builder
-         */
-        public Builder encodedUsername(final String encodedUsername) {
-            this.username = decode(validateComponent(encodedUsername, "Encoded username"));
-            return this;
-        }
-
-        /**
-         * Sets the decoded password.
-         *
-         * @param password decoded user-info password
-         * @return this builder
-         */
-        public Builder password(final String password) {
-            this.password = validateComponent(password, "Password");
+        public Builder encodedFragment(final String encodedFragment) {
+            this.fragment = encodedFragment == null ? null
+                    : decode(validateComponent(encodedFragment, "Encoded fragment"));
             return this;
         }
 
@@ -1179,16 +1153,46 @@ public class UnoUrl {
         }
 
         /**
-         * Sets the port.
+         * Sets the encoded username.
          *
-         * @param port explicit port, or {@code -1} to use the scheme default
+         * @param encodedUsername encoded username
          * @return this builder
          */
-        public Builder port(final int port) {
-            if (port != Normal.__1 && (port < Normal._1 || port > Normal._65535)) {
-                throw new ValidateException("Port must be -1 or between 1 and 65535");
-            }
-            this.port = port;
+        public Builder encodedUsername(final String encodedUsername) {
+            this.username = decode(validateComponent(encodedUsername, "Encoded username"));
+            return this;
+        }
+
+        /**
+         * Sets the decoded fragment.
+         *
+         * @param fragment decoded fragment, or {@code null} to clear it
+         * @return this builder
+         */
+        public Builder fragment(final String fragment) {
+            this.fragment = fragment == null ? null : validateComponent(fragment, "Fragment");
+            return this;
+        }
+
+        /**
+         * Sets the host.
+         *
+         * @param host host name normalized to lowercase
+         * @return this builder
+         */
+        public Builder host(final String host) {
+            this.host = StringKit.toLowerCase(validateText(host, "Host"));
+            return this;
+        }
+
+        /**
+         * Sets the decoded password.
+         *
+         * @param password decoded user-info password
+         * @return this builder
+         */
+        public Builder password(final String password) {
+            this.password = validateComponent(password, "Password");
             return this;
         }
 
@@ -1200,6 +1204,20 @@ public class UnoUrl {
          */
         public Builder path(final String path) {
             this.path = normalizePath(validateText(path, "Path"));
+            return this;
+        }
+
+        /**
+         * Sets the port.
+         *
+         * @param port explicit port, or {@code -1} to use the scheme default
+         * @return this builder
+         */
+        public Builder port(final int port) {
+            if (port != Normal.__1 && (port < Normal._1 || port > Normal._65535)) {
+                throw new ValidateException("Port must be -1 or between 1 and 65535");
+            }
+            this.port = port;
             return this;
         }
 
@@ -1219,43 +1237,25 @@ public class UnoUrl {
         }
 
         /**
-         * Sets the decoded fragment.
+         * Sets the scheme.
          *
-         * @param fragment decoded fragment, or {@code null} to clear it
+         * @param scheme URL scheme normalized to lowercase
          * @return this builder
          */
-        public Builder fragment(final String fragment) {
-            this.fragment = fragment == null ? null : validateComponent(fragment, "Fragment");
+        public Builder scheme(final String scheme) {
+            this.scheme = StringKit.toLowerCase(validateText(scheme, "Scheme"));
             return this;
         }
 
         /**
-         * Sets the encoded fragment.
+         * Sets the decoded username.
          *
-         * @param encodedFragment encoded fragment
+         * @param username decoded user-info username
          * @return this builder
          */
-        public Builder encodedFragment(final String encodedFragment) {
-            this.fragment = encodedFragment == null ? null
-                    : decode(validateComponent(encodedFragment, "Encoded fragment"));
+        public Builder username(final String username) {
+            this.username = validateComponent(username, "Username");
             return this;
-        }
-
-        /**
-         * Builds an immutable URL.
-         *
-         * @return immutable URL built from the validated decoded components
-         */
-        public UnoUrl build() {
-            validateText(scheme, "Scheme");
-            validateText(host, "Host");
-            final String portText = port == -1 ? Normal.EMPTY : Symbol.C_COLON + Integer.toString(port);
-            final Address base = Address.parse(scheme + "://" + formatHost(host) + portText + Symbol.SLASH);
-            final String normalizedPath = normalizePath(path);
-            final Address address = new Address(base.scheme(), base.host(), base.port(), normalizedPath);
-            final List<QueryParameter> parameters = queryParameters.isEmpty() ? parametersFromMap(query)
-                    : queryParameters;
-            return new UnoUrl(address, normalizedPath, parameters, username, password, fragment, null);
         }
 
     }

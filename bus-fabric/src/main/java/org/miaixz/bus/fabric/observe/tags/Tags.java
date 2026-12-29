@@ -60,12 +60,65 @@ public class Tags {
     }
 
     /**
+     * Returns a tag snapshot.
+     *
+     * @return immutable map backing this tag set
+     */
+    public Map<String, String> asMap() {
+        return values;
+    }
+
+    /**
      * Returns empty tags.
      *
      * @return process-wide empty tag set
      */
     public static Tags empty() {
         return Instances.get(Tags.class.getName() + ".empty", () -> new Tags(Map.of()));
+    }
+
+    /**
+     * Returns a tag value.
+     *
+     * @param key tag key to validate before lookup
+     * @return sanitized tag content, or {@code null} when the key is absent
+     * @throws ValidateException if the key is blank or contains a line break
+     */
+    public String get(final String key) {
+        return values.get(normalize(key, "Tag key"));
+    }
+
+    /**
+     * Returns tags with all values from another tag set.
+     *
+     * @param other tag set whose mappings replace entries with the same key
+     * @return immutable union, reusing either operand when the other is empty
+     * @throws ValidateException if {@code other} is {@code null}
+     */
+    public Tags merge(final Tags other) {
+        final Tags checked = Assert.notNull(other, () -> new ValidateException("Other tags must not be null"));
+        if (checked.values.isEmpty()) {
+            return this;
+        }
+        if (values.isEmpty()) {
+            return checked;
+        }
+        final Map<String, String> copy = MapKit.newHashMap(values.size() + checked.values.size(), true);
+        copy.putAll(values);
+        copy.putAll(checked.values);
+        return new Tags(copy);
+    }
+
+    /**
+     * Validates and normalizes a tag token.
+     *
+     * @param value tag token to validate and optionally intern in the bounded cache
+     * @param name  logical token name included in the validation error
+     * @return validated token, reusing a cached short string when available
+     * @throws ValidateException if the token is blank or contains a line break
+     */
+    public static String normalize(final String value, final String name) {
+        return cache(validate(value, name));
     }
 
     /**
@@ -102,15 +155,15 @@ public class Tags {
     }
 
     /**
-     * Validates and normalizes a tag token.
+     * Returns a redacted token with a stable short fingerprint.
      *
-     * @param value tag token to validate and optionally intern in the bounded cache
-     * @param name  logical token name included in the validation error
-     * @return validated token, reusing a cached short string when available
-     * @throws ValidateException if the token is blank or contains a line break
+     * @param value secret text to fingerprint
+     * @return redaction marker containing a stable twelve-character fingerprint
+     * @throws ValidateException if the secret is blank or contains a line break
      */
-    public static String normalize(final String value, final String name) {
-        return cache(validate(value, name));
+    public static String redact(final String value) {
+        final String checked = normalize(value, "Redacted value");
+        return TAG_REDACTED.substring(0, TAG_REDACTED.length() - 1) + Symbol.C_COLON + fingerprint(checked) + Symbol.GT;
     }
 
     /**
@@ -139,32 +192,44 @@ public class Tags {
     }
 
     /**
-     * Returns a redacted token with a stable short fingerprint.
+     * Returns tags with one value replaced.
      *
-     * @param value secret text to fingerprint
-     * @return redaction marker containing a stable twelve-character fingerprint
-     * @throws ValidateException if the secret is blank or contains a line break
+     * @param key   tag key to validate
+     * @param value tag value to validate and sanitize
+     * @return new immutable set in which the normalized key maps to the sanitized value
+     * @throws ValidateException if either token is blank or contains a line break
      */
-    public static String redact(final String value) {
-        final String checked = normalize(value, "Redacted value");
-        return TAG_REDACTED.substring(0, TAG_REDACTED.length() - 1) + Symbol.C_COLON + fingerprint(checked) + Symbol.GT;
+    public Tags with(final String key, final String value) {
+        final String checkedKey = normalize(key, "Tag key");
+        final String checkedValue = sanitizeValue(checkedKey, normalize(value, "Tag value"));
+        final Map<String, String> copy = MapKit.newHashMap(values.size() + 1, true);
+        copy.putAll(values);
+        copy.put(checkedKey, checkedValue);
+        return new Tags(copy);
     }
 
     /**
-     * Validates a tag token.
+     * Finds the end of a URL authority segment without parsing the whole URL.
      *
-     * @param value tag token to validate
-     * @param name  logical token name included in the validation error
-     * @return unchanged non-blank, single-line token
-     * @throws ValidateException if the token is blank or contains a line break
+     * @param value URL-like value
+     * @param start authority start index
+     * @return authority end index
      */
-    private static String validate(final String value, final String name) {
-        final String checked = Assert
-                .notBlank(value, () -> new ValidateException(name + " must be non-blank and single-line"));
-        Assert.isFalse(
-                StringKit.containsAny(checked, Symbol.C_CR, Symbol.C_LF),
-                () -> new ValidateException(name + " must be non-blank and single-line"));
-        return checked;
+    private static int authorityEnd(final String value, final int start) {
+        int end = value.length();
+        final int slash = value.indexOf(Symbol.C_SLASH, start);
+        if (slash >= 0 && slash < end) {
+            end = slash;
+        }
+        final int query = value.indexOf(Symbol.C_QUESTION_MARK, start);
+        if (query >= 0 && query < end) {
+            end = query;
+        }
+        final int fragment = value.indexOf(Symbol.C_HASH, start);
+        if (fragment >= 0 && fragment < end) {
+            end = fragment;
+        }
+        return end;
     }
 
     /**
@@ -189,31 +254,96 @@ public class Tags {
     }
 
     /**
-     * Sanitizes a tag value using both key-based and content-based redaction rules.
+     * Builds a stable short fingerprint used to correlate redacted values without exposing the original secret.
      *
-     * @param key   tag key
-     * @param value tag value
-     * @return value that is safe for logs and observers
+     * @param value secret value
+     * @return twelve-character hexadecimal fingerprint
      */
-    private static String sanitizeValue(final String key, final String value) {
-        if (sensitiveKey(key)) {
-            return redact(value);
-        }
-        return redactInlineSecrets(redactUserInfo(value));
+    private static String fingerprint(final String value) {
+        return Builder.sha256(value).substring(0, 12);
     }
 
     /**
-     * Detects tag keys that should always have their values replaced with fingerprints.
+     * Tests whether a character can start the next inline key.
      *
-     * @param key tag key
-     * @return {@code true} when the key names credentials or session material
+     * @param value character
+     * @return {@code true} when the character separates inline key/value pairs
      */
-    private static boolean sensitiveKey(final String key) {
-        final String compact = StringKit.toLowerCase(key).replace(Symbol.MINUS, Normal.EMPTY)
-                .replace(Symbol.UNDERLINE, Normal.EMPTY).replace(Symbol.DOT, Normal.EMPTY);
-        return compact.contains("authorization") || compact.contains("cookie") || compact.contains("password")
-                || compact.contains("passwd") || compact.contains("secret") || compact.endsWith("token")
-                || compact.contains("apikey") || compact.contains("credential");
+    private static boolean inlineKeyBoundary(final char value) {
+        return value == Symbol.C_QUESTION_MARK || inlineValueBoundary(value);
+    }
+
+    /**
+     * Tests whether a character terminates an inline value.
+     *
+     * @param value character
+     * @return {@code true} when the character terminates an inline value
+     */
+    private static boolean inlineValueBoundary(final char value) {
+        return value == Symbol.C_AND || value == Symbol.C_SEMICOLON || Character.isWhitespace(value);
+    }
+
+    /**
+     * Finds the end of an inline secret value.
+     *
+     * @param value      tag value
+     * @param valueStart value start
+     * @return value end
+     */
+    private static int inlineValueEnd(final String value, final int valueStart) {
+        int index = valueStart;
+        while (index < value.length()) {
+            final char current = value.charAt(index);
+            if (current == Symbol.C_AND || current == Symbol.C_SEMICOLON) {
+                return index;
+            }
+            if (Character.isWhitespace(current)
+                    && nextInlineEquals(value, skipInlineWhitespace(value, index)) >= Normal._0) {
+                return index;
+            }
+            index++;
+        }
+        return index;
+    }
+
+    /**
+     * Finds the equals sign that terminates an inline key.
+     *
+     * @param value    tag value
+     * @param keyStart key start
+     * @return equals sign index or {@code -1}
+     */
+    private static int nextInlineEquals(final String value, final int keyStart) {
+        int index = keyStart;
+        while (index < value.length()) {
+            final char current = value.charAt(index);
+            if (current == Symbol.C_EQUAL) {
+                return index == keyStart ? Normal.__1 : index;
+            }
+            if (inlineKeyBoundary(current)) {
+                return Normal.__1;
+            }
+            index++;
+        }
+        return Normal.__1;
+    }
+
+    /**
+     * Finds the next inline key start after a boundary character.
+     *
+     * @param value  tag value
+     * @param cursor scan cursor
+     * @return key start or {@code -1}
+     */
+    private static int nextInlineKeyStart(final String value, final int cursor) {
+        int index = cursor;
+        while (index < value.length()) {
+            if (index == Normal._0 || inlineKeyBoundary(value.charAt(index - Normal._1))) {
+                return index;
+            }
+            index++;
+        }
+        return Normal.__1;
     }
 
     /**
@@ -258,104 +388,6 @@ public class Tags {
     }
 
     /**
-     * Finds the next inline key start after a boundary character.
-     *
-     * @param value  tag value
-     * @param cursor scan cursor
-     * @return key start or {@code -1}
-     */
-    private static int nextInlineKeyStart(final String value, final int cursor) {
-        int index = cursor;
-        while (index < value.length()) {
-            if (index == Normal._0 || inlineKeyBoundary(value.charAt(index - Normal._1))) {
-                return index;
-            }
-            index++;
-        }
-        return Normal.__1;
-    }
-
-    /**
-     * Finds the equals sign that terminates an inline key.
-     *
-     * @param value    tag value
-     * @param keyStart key start
-     * @return equals sign index or {@code -1}
-     */
-    private static int nextInlineEquals(final String value, final int keyStart) {
-        int index = keyStart;
-        while (index < value.length()) {
-            final char current = value.charAt(index);
-            if (current == Symbol.C_EQUAL) {
-                return index == keyStart ? Normal.__1 : index;
-            }
-            if (inlineKeyBoundary(current)) {
-                return Normal.__1;
-            }
-            index++;
-        }
-        return Normal.__1;
-    }
-
-    /**
-     * Finds the end of an inline secret value.
-     *
-     * @param value      tag value
-     * @param valueStart value start
-     * @return value end
-     */
-    private static int inlineValueEnd(final String value, final int valueStart) {
-        int index = valueStart;
-        while (index < value.length()) {
-            final char current = value.charAt(index);
-            if (current == Symbol.C_AND || current == Symbol.C_SEMICOLON) {
-                return index;
-            }
-            if (Character.isWhitespace(current)
-                    && nextInlineEquals(value, skipInlineWhitespace(value, index)) >= Normal._0) {
-                return index;
-            }
-            index++;
-        }
-        return index;
-    }
-
-    /**
-     * Skips whitespace between inline key/value fragments.
-     *
-     * @param value tag value
-     * @param start scan start
-     * @return first non-whitespace index
-     */
-    private static int skipInlineWhitespace(final String value, final int start) {
-        int index = start;
-        while (index < value.length() && Character.isWhitespace(value.charAt(index))) {
-            index++;
-        }
-        return index;
-    }
-
-    /**
-     * Tests whether a character can start the next inline key.
-     *
-     * @param value character
-     * @return {@code true} when the character separates inline key/value pairs
-     */
-    private static boolean inlineKeyBoundary(final char value) {
-        return value == Symbol.C_QUESTION_MARK || inlineValueBoundary(value);
-    }
-
-    /**
-     * Tests whether a character terminates an inline value.
-     *
-     * @param value character
-     * @return {@code true} when the character terminates an inline value
-     */
-    private static boolean inlineValueBoundary(final char value) {
-        return value == Symbol.C_AND || value == Symbol.C_SEMICOLON || Character.isWhitespace(value);
-    }
-
-    /**
      * Redacts URL user-info before the value is emitted through the observation layer.
      *
      * @param value tag value
@@ -377,95 +409,63 @@ public class Tags {
     }
 
     /**
-     * Finds the end of a URL authority segment without parsing the whole URL.
+     * Sanitizes a tag value using both key-based and content-based redaction rules.
      *
-     * @param value URL-like value
-     * @param start authority start index
-     * @return authority end index
+     * @param key   tag key
+     * @param value tag value
+     * @return value that is safe for logs and observers
      */
-    private static int authorityEnd(final String value, final int start) {
-        int end = value.length();
-        final int slash = value.indexOf(Symbol.C_SLASH, start);
-        if (slash >= 0 && slash < end) {
-            end = slash;
+    private static String sanitizeValue(final String key, final String value) {
+        if (sensitiveKey(key)) {
+            return redact(value);
         }
-        final int query = value.indexOf(Symbol.C_QUESTION_MARK, start);
-        if (query >= 0 && query < end) {
-            end = query;
-        }
-        final int fragment = value.indexOf(Symbol.C_HASH, start);
-        if (fragment >= 0 && fragment < end) {
-            end = fragment;
-        }
-        return end;
+        return redactInlineSecrets(redactUserInfo(value));
     }
 
     /**
-     * Builds a stable short fingerprint used to correlate redacted values without exposing the original secret.
+     * Detects tag keys that should always have their values replaced with fingerprints.
      *
-     * @param value secret value
-     * @return twelve-character hexadecimal fingerprint
+     * @param key tag key
+     * @return {@code true} when the key names credentials or session material
      */
-    private static String fingerprint(final String value) {
-        return Builder.sha256(value).substring(0, 12);
+    private static boolean sensitiveKey(final String key) {
+        final String compact = StringKit.toLowerCase(key).replace(Symbol.MINUS, Normal.EMPTY)
+                .replace(Symbol.UNDERLINE, Normal.EMPTY).replace(Symbol.DOT, Normal.EMPTY);
+        return compact.contains("authorization") || compact.contains("cookie") || compact.contains("password")
+                || compact.contains("passwd") || compact.contains("secret") || compact.endsWith("token")
+                || compact.contains("apikey") || compact.contains("credential");
     }
 
     /**
-     * Returns tags with one value replaced.
+     * Skips whitespace between inline key/value fragments.
      *
-     * @param key   tag key to validate
-     * @param value tag value to validate and sanitize
-     * @return new immutable set in which the normalized key maps to the sanitized value
-     * @throws ValidateException if either token is blank or contains a line break
+     * @param value tag value
+     * @param start scan start
+     * @return first non-whitespace index
      */
-    public Tags with(final String key, final String value) {
-        final String checkedKey = normalize(key, "Tag key");
-        final String checkedValue = sanitizeValue(checkedKey, normalize(value, "Tag value"));
-        final Map<String, String> copy = MapKit.newHashMap(values.size() + 1, true);
-        copy.putAll(values);
-        copy.put(checkedKey, checkedValue);
-        return new Tags(copy);
-    }
-
-    /**
-     * Returns tags with all values from another tag set.
-     *
-     * @param other tag set whose mappings replace entries with the same key
-     * @return immutable union, reusing either operand when the other is empty
-     * @throws ValidateException if {@code other} is {@code null}
-     */
-    public Tags merge(final Tags other) {
-        final Tags checked = Assert.notNull(other, () -> new ValidateException("Other tags must not be null"));
-        if (checked.values.isEmpty()) {
-            return this;
+    private static int skipInlineWhitespace(final String value, final int start) {
+        int index = start;
+        while (index < value.length() && Character.isWhitespace(value.charAt(index))) {
+            index++;
         }
-        if (values.isEmpty()) {
-            return checked;
-        }
-        final Map<String, String> copy = MapKit.newHashMap(values.size() + checked.values.size(), true);
-        copy.putAll(values);
-        copy.putAll(checked.values);
-        return new Tags(copy);
+        return index;
     }
 
     /**
-     * Returns a tag value.
+     * Validates a tag token.
      *
-     * @param key tag key to validate before lookup
-     * @return sanitized tag content, or {@code null} when the key is absent
-     * @throws ValidateException if the key is blank or contains a line break
+     * @param value tag token to validate
+     * @param name  logical token name included in the validation error
+     * @return unchanged non-blank, single-line token
+     * @throws ValidateException if the token is blank or contains a line break
      */
-    public String get(final String key) {
-        return values.get(normalize(key, "Tag key"));
-    }
-
-    /**
-     * Returns a tag snapshot.
-     *
-     * @return immutable map backing this tag set
-     */
-    public Map<String, String> asMap() {
-        return values;
+    private static String validate(final String value, final String name) {
+        final String checked = Assert
+                .notBlank(value, () -> new ValidateException(name + " must be non-blank and single-line"));
+        Assert.isFalse(
+                StringKit.containsAny(checked, Symbol.C_CR, Symbol.C_LF),
+                () -> new ValidateException(name + " must be non-blank and single-line"));
+        return checked;
     }
 
 }

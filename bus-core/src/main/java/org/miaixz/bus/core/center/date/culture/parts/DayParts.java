@@ -56,15 +56,6 @@ public abstract class DayParts extends MonthParts {
     }
 
     /**
-     * Gets the day of the month.
-     *
-     * @return the day of the month (1-31, depending on the month)
-     */
-    public int getDay() {
-        return day;
-    }
-
-    /**
      * Gets the index used for chronological comparisons.
      *
      * @return comparison index
@@ -72,6 +63,15 @@ public abstract class DayParts extends MonthParts {
     @Override
     protected long getCompareIndex() {
         return super.getCompareIndex() + day;
+    }
+
+    /**
+     * Gets the day of the month.
+     *
+     * @return the day of the month (1-31, depending on the month)
+     */
+    public int getDay() {
+        return day;
     }
 
 }

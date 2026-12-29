@@ -62,48 +62,33 @@ public class CollectorKit {
     }
 
     /**
-     * Provides a {@link Collector} that joins any object by calling its {@code toString()} method.
+     * A {@link Collector} for converting a {@code Stream<Map.Entry<K, V>>} into a {@code Map<K, V>}.
      *
-     * @param delimiter The delimiter to be used between each element.
-     * @param <T>       The type of the objects.
-     * @return A {@link Collector}.
+     * @param <K> The type of the keys.
+     * @param <V> The type of the values.
+     * @return A map.
      */
-    public static <T> Collector<T, ?, String> joining(final CharSequence delimiter) {
-        return joining(delimiter, Object::toString);
+    public static <K, V> Collector<Map.Entry<K, V>, ?, Map<K, V>> entryToMap() {
+        return toMap(Map.Entry::getKey, Map.Entry::getValue);
     }
 
     /**
-     * Provides a {@link Collector} that joins any object using a custom toString function.
+     * A {@link Collector} that filters elements based on a predicate before passing them to a downstream collector.
      *
-     * @param delimiter    The delimiter to be used between each element.
-     * @param toStringFunc A function to convert each object to a string.
-     * @param <T>          The type of the objects.
-     * @return A {@link Collector}.
+     * @param predicate  The predicate to apply to each element.
+     * @param downstream The downstream collector.
+     * @param <T>        The type of the input elements.
+     * @param <A>        The intermediate accumulation type of the downstream collector.
+     * @param <R>        The result type of the downstream collector.
+     * @return A collector which filters elements.
      */
-    public static <T> Collector<T, ?, String> joining(
-            final CharSequence delimiter,
-            final FunctionX<T, ? extends CharSequence> toStringFunc) {
-        return joining(delimiter, Normal.EMPTY, Normal.EMPTY, toStringFunc);
-    }
-
-    /**
-     * Provides a {@link Collector} that joins any object using a custom toString function, with a prefix and suffix.
-     *
-     * @param delimiter    The delimiter to be used between each element.
-     * @param prefix       The prefix to be used at the beginning.
-     * @param suffix       The suffix to be used at the end.
-     * @param toStringFunc A function to convert each object to a string.
-     * @param <T>          The type of the objects.
-     * @return A {@link Collector}.
-     */
-    public static <T> Collector<T, ?, String> joining(
-            final CharSequence delimiter,
-            final CharSequence prefix,
-            final CharSequence suffix,
-            final FunctionX<T, ? extends CharSequence> toStringFunc) {
-        return new SimpleCollector<>(() -> new StringJoiner(delimiter, prefix, suffix),
-                (joiner, ele) -> joiner.add(toStringFunc.apply(ele)), StringJoiner::merge, StringJoiner::toString,
-                Collections.emptySet());
+    public static <T, A, R> Collector<T, ?, R> filtering(
+            final PredicateX<? super T> predicate,
+            final Collector<? super T, A, R> downstream) {
+        final BiConsumer<A, ? super T> downstreamAccumulator = downstream.accumulator();
+        return new SimpleCollector<>(downstream.supplier()::get,
+                (r, t) -> Optional.of(t).filter(predicate).ifPresent(e -> downstreamAccumulator.accept(r, e)),
+                downstream.combiner()::apply, downstream.finisher()::apply, downstream.characteristics());
     }
 
     /**
@@ -239,6 +224,144 @@ public class CollectorKit {
     }
 
     /**
+     * Provides a {@link Collector} that joins any object by calling its {@code toString()} method.
+     *
+     * @param delimiter The delimiter to be used between each element.
+     * @param <T>       The type of the objects.
+     * @return A {@link Collector}.
+     */
+    public static <T> Collector<T, ?, String> joining(final CharSequence delimiter) {
+        return joining(delimiter, Object::toString);
+    }
+
+    /**
+     * Provides a {@link Collector} that joins any object using a custom toString function.
+     *
+     * @param delimiter    The delimiter to be used between each element.
+     * @param toStringFunc A function to convert each object to a string.
+     * @param <T>          The type of the objects.
+     * @return A {@link Collector}.
+     */
+    public static <T> Collector<T, ?, String> joining(
+            final CharSequence delimiter,
+            final FunctionX<T, ? extends CharSequence> toStringFunc) {
+        return joining(delimiter, Normal.EMPTY, Normal.EMPTY, toStringFunc);
+    }
+
+    /**
+     * Provides a {@link Collector} that joins any object using a custom toString function, with a prefix and suffix.
+     *
+     * @param delimiter    The delimiter to be used between each element.
+     * @param prefix       The prefix to be used at the beginning.
+     * @param suffix       The suffix to be used at the end.
+     * @param toStringFunc A function to convert each object to a string.
+     * @param <T>          The type of the objects.
+     * @return A {@link Collector}.
+     */
+    public static <T> Collector<T, ?, String> joining(
+            final CharSequence delimiter,
+            final CharSequence prefix,
+            final CharSequence suffix,
+            final FunctionX<T, ? extends CharSequence> toStringFunc) {
+        return new SimpleCollector<>(() -> new StringJoiner(delimiter, prefix, suffix),
+                (joiner, ele) -> joiner.add(toStringFunc.apply(ele)), StringJoiner::merge, StringJoiner::toString,
+                Collections.emptySet());
+    }
+
+    /**
+     * Returns a `BinaryOperatorX` for merging two maps, using a provided function to resolve value collisions.
+     *
+     * @param mergeFunction The function to resolve collisions.
+     * @param <K>           The type of the keys.
+     * @param <V>           The type of the values.
+     * @param <M>           The type of the maps.
+     * @return A `BinaryOperatorX` for merging maps.
+     */
+    public static <K, V, M extends Map<K, V>> BinaryOperatorX<M> mapMerger(final BinaryOperatorX<V> mergeFunction) {
+        return (m1, m2) -> {
+            for (final Map.Entry<K, V> e : m2.entrySet()) {
+                m1.merge(e.getKey(), e.getValue(), mergeFunction);
+            }
+            return m1;
+        };
+    }
+
+    /**
+     * A {@link Collector} that aggregates a stream of maps ({@code Map<K, V>}) into a single {@code Map<K, List<V>>}.
+     *
+     * @param <K> The type of the keys.
+     * @param <V> The type of the values.
+     * @return The aggregated map.
+     */
+    public static <K, V> Collector<Map<K, V>, ?, Map<K, List<V>>> reduceListMap() {
+        return reduceListMap(HashMap::new);
+    }
+
+    /**
+     * A {@link Collector} that aggregates a stream of maps ({@code Map<K, V>}) into a single {@code Map<K, List<V>>}.
+     *
+     * @param mapSupplier A function which returns a new, empty {@code Map}.
+     * @param <K>         The type of the keys.
+     * @param <V>         The type of the values.
+     * @param <R>         The type of the resulting map.
+     * @return The aggregated map.
+     */
+    public static <K, V, R extends Map<K, List<V>>> Collector<Map<K, V>, ?, R> reduceListMap(
+            final SupplierX<R> mapSupplier) {
+        return Collectors.reducing(mapSupplier.get(), value -> {
+            final R result = mapSupplier.get();
+            value.forEach((k, v) -> result.computeIfAbsent(k, i -> new ArrayList<>()).add(v));
+            return result;
+        }, (l, r) -> {
+            final R resultMap = mapSupplier.get();
+            resultMap.putAll(l);
+            r.forEach((k, v) -> resultMap.computeIfAbsent(k, i -> new ArrayList<>()).addAll(v));
+            return resultMap;
+        });
+    }
+
+    /**
+     * A {@link Collector} that transforms a stream into an {@link EasyStream}.
+     *
+     * @param <T> The type of the input elements.
+     * @return A collector.
+     */
+    public static <T> Collector<T, ?, EasyStream<T>> toEasyStream() {
+        return transform(ArrayList::new, EasyStream::of);
+    }
+
+    /**
+     * A {@link Collector} that transforms a stream into an {@link EntryStream}.
+     *
+     * @param keyMapper The mapping function for the key.
+     * @param <T>       The type of the input elements.
+     * @param <K>       The type of the entry key.
+     * @return A collector.
+     */
+    public static <T, K> Collector<T, List<T>, EntryStream<K, T>> toEntryStream(
+            final FunctionX<? super T, ? extends K> keyMapper) {
+        return toEntryStream(keyMapper, FunctionX.identity());
+    }
+
+    /**
+     * A {@link Collector} that transforms a stream into an {@link EntryStream}.
+     *
+     * @param keyMapper   The mapping function for the key.
+     * @param valueMapper The mapping function for the value.
+     * @param <T>         The type of the input elements.
+     * @param <K>         The type of the entry key.
+     * @param <V>         The type of the entry value.
+     * @return A collector.
+     */
+    public static <T, K, V> Collector<T, List<T>, EntryStream<K, V>> toEntryStream(
+            final FunctionX<? super T, ? extends K> keyMapper,
+            final FunctionX<? super T, ? extends V> valueMapper) {
+        Objects.requireNonNull(keyMapper);
+        Objects.requireNonNull(valueMapper);
+        return transform(ArrayList::new, list -> EntryStream.of(list, keyMapper, valueMapper));
+    }
+
+    /**
      * Provides a null-friendly {@link Collector} that collects elements into a `Map`, using `HashMap` by default.
      *
      * @param keyMapper   A mapping function to produce keys.
@@ -309,194 +432,6 @@ public class CollectorKit {
     }
 
     /**
-     * Returns a `BinaryOperatorX` for merging two maps, using a provided function to resolve value collisions.
-     *
-     * @param mergeFunction The function to resolve collisions.
-     * @param <K>           The type of the keys.
-     * @param <V>           The type of the values.
-     * @param <M>           The type of the maps.
-     * @return A `BinaryOperatorX` for merging maps.
-     */
-    public static <K, V, M extends Map<K, V>> BinaryOperatorX<M> mapMerger(final BinaryOperatorX<V> mergeFunction) {
-        return (m1, m2) -> {
-            for (final Map.Entry<K, V> e : m2.entrySet()) {
-                m1.merge(e.getKey(), e.getValue(), mergeFunction);
-            }
-            return m1;
-        };
-    }
-
-    /**
-     * A {@link Collector} that aggregates a stream of maps ({@code Map<K, V>}) into a single {@code Map<K, List<V>>}.
-     *
-     * @param <K> The type of the keys.
-     * @param <V> The type of the values.
-     * @return The aggregated map.
-     */
-    public static <K, V> Collector<Map<K, V>, ?, Map<K, List<V>>> reduceListMap() {
-        return reduceListMap(HashMap::new);
-    }
-
-    /**
-     * A {@link Collector} that aggregates a stream of maps ({@code Map<K, V>}) into a single {@code Map<K, List<V>>}.
-     *
-     * @param mapSupplier A function which returns a new, empty {@code Map}.
-     * @param <K>         The type of the keys.
-     * @param <V>         The type of the values.
-     * @param <R>         The type of the resulting map.
-     * @return The aggregated map.
-     */
-    public static <K, V, R extends Map<K, List<V>>> Collector<Map<K, V>, ?, R> reduceListMap(
-            final SupplierX<R> mapSupplier) {
-        return Collectors.reducing(mapSupplier.get(), value -> {
-            final R result = mapSupplier.get();
-            value.forEach((k, v) -> result.computeIfAbsent(k, i -> new ArrayList<>()).add(v));
-            return result;
-        }, (l, r) -> {
-            final R resultMap = mapSupplier.get();
-            resultMap.putAll(l);
-            r.forEach((k, v) -> resultMap.computeIfAbsent(k, i -> new ArrayList<>()).addAll(v));
-            return resultMap;
-        });
-    }
-
-    /**
-     * A {@link Collector} that transforms a stream into an {@link EntryStream}.
-     *
-     * @param keyMapper The mapping function for the key.
-     * @param <T>       The type of the input elements.
-     * @param <K>       The type of the entry key.
-     * @return A collector.
-     */
-    public static <T, K> Collector<T, List<T>, EntryStream<K, T>> toEntryStream(
-            final FunctionX<? super T, ? extends K> keyMapper) {
-        return toEntryStream(keyMapper, FunctionX.identity());
-    }
-
-    /**
-     * A {@link Collector} that transforms a stream into an {@link EntryStream}.
-     *
-     * @param keyMapper   The mapping function for the key.
-     * @param valueMapper The mapping function for the value.
-     * @param <T>         The type of the input elements.
-     * @param <K>         The type of the entry key.
-     * @param <V>         The type of the entry value.
-     * @return A collector.
-     */
-    public static <T, K, V> Collector<T, List<T>, EntryStream<K, V>> toEntryStream(
-            final FunctionX<? super T, ? extends K> keyMapper,
-            final FunctionX<? super T, ? extends V> valueMapper) {
-        Objects.requireNonNull(keyMapper);
-        Objects.requireNonNull(valueMapper);
-        return transform(ArrayList::new, list -> EntryStream.of(list, keyMapper, valueMapper));
-    }
-
-    /**
-     * A {@link Collector} that transforms a stream into an {@link EasyStream}.
-     *
-     * @param <T> The type of the input elements.
-     * @return A collector.
-     */
-    public static <T> Collector<T, ?, EasyStream<T>> toEasyStream() {
-        return transform(ArrayList::new, EasyStream::of);
-    }
-
-    /**
-     * A {@link Collector} that first collects elements into a specified {@link Collection} and then applies a final
-     * transformation to that collection. The effect is equivalent to:
-     *
-     * <pre>{@code
-     *
-     * Collection<T> coll = Stream.of(a, b, c, d).collect(Collectors.toCollection(collFactory));
-     * R result = mapper.apply(coll);
-     * }</pre>
-     *
-     * @param collFactory The factory for the intermediate collection.
-     * @param mapper      The final mapping function to apply to the collection.
-     * @param <R>         The type of the final result.
-     * @param <T>         The type of the input elements.
-     * @param <C>         The type of the intermediate collection.
-     * @return A collector.
-     */
-    public static <T, R, C extends Collection<T>> Collector<T, C, R> transform(
-            final SupplierX<C> collFactory,
-            final FunctionX<C, R> mapper) {
-        Objects.requireNonNull(collFactory);
-        Objects.requireNonNull(mapper);
-        return new SimpleCollector<>(collFactory, C::add, (l1, l2) -> {
-            l1.addAll(l2);
-            return l1;
-        }, mapper, CH_NOID);
-    }
-
-    /**
-     * A {@link Collector} that first collects elements into an {@link ArrayList} and then applies a final
-     * transformation to that list. The effect is equivalent to:
-     *
-     * <pre>{@code
-     *
-     * List<T> list = Stream.of(a, b, c, d).collect(Collectors.toList());
-     *
-     * R result = mapper.apply(list);
-     * }</pre>
-     *
-     * @param mapper The final mapping function to apply to the list.
-     * @param <R>    The type of the final result.
-     * @param <T>    The type of the input elements.
-     * @return A collector.
-     */
-    public static <T, R> Collector<T, List<T>, R> transform(final FunctionX<List<T>, R> mapper) {
-        return transform(ArrayList::new, mapper);
-    }
-
-    /**
-     * A {@link Collector} for converting a {@code Stream<Map.Entry<K, V>>} into a {@code Map<K, V>}.
-     *
-     * @param <K> The type of the keys.
-     * @param <V> The type of the values.
-     * @return A map.
-     */
-    public static <K, V> Collector<Map.Entry<K, V>, ?, Map<K, V>> entryToMap() {
-        return toMap(Map.Entry::getKey, Map.Entry::getValue);
-    }
-
-    /**
-     * A {@link Collector} that filters elements based on a predicate before passing them to a downstream collector.
-     *
-     * @param predicate  The predicate to apply to each element.
-     * @param downstream The downstream collector.
-     * @param <T>        The type of the input elements.
-     * @param <A>        The intermediate accumulation type of the downstream collector.
-     * @param <R>        The result type of the downstream collector.
-     * @return A collector which filters elements.
-     */
-    public static <T, A, R> Collector<T, ?, R> filtering(
-            final PredicateX<? super T> predicate,
-            final Collector<? super T, A, R> downstream) {
-        final BiConsumer<A, ? super T> downstreamAccumulator = downstream.accumulator();
-        return new SimpleCollector<>(downstream.supplier()::get,
-                (r, t) -> Optional.of(t).filter(predicate).ifPresent(e -> downstreamAccumulator.accept(r, e)),
-                downstream.combiner()::apply, downstream.finisher()::apply, downstream.characteristics());
-    }
-
-    /**
-     * A {@link Collector} that partitions a stream into two separate `List`s based on two mapping functions, returning
-     * the result as a {@link Pair}.
-     *
-     * @param lMapper The mapping function for the left list.
-     * @param rMapper The mapping function for the right list.
-     * @param <T>     The type of the input elements.
-     * @param <L>     The type of elements in the left list.
-     * @param <R>     The type of elements in the right list.
-     * @return A {@code Pair} containing the two lists.
-     */
-    public static <T, L, R> Collector<T, ?, Pair<List<L>, List<R>>> toPairList(
-            final FunctionX<? super T, ? extends L> lMapper,
-            final FunctionX<? super T, ? extends R> rMapper) {
-        return toPair(lMapper, rMapper, Collectors.toList(), Collectors.toList());
-    }
-
-    /**
      * A {@link Collector} that partitions a stream into two separate collections based on two mapping functions and
      * downstream collectors, returning the result as a {@link Pair}.
      *
@@ -549,23 +484,20 @@ public class CollectorKit {
     }
 
     /**
-     * A {@link Collector} that partitions a stream into three separate `List`s based on three mapping functions,
-     * returning the result as a {@link Triplet}.
+     * A {@link Collector} that partitions a stream into two separate `List`s based on two mapping functions, returning
+     * the result as a {@link Pair}.
      *
      * @param lMapper The mapping function for the left list.
-     * @param mMapper The mapping function for the middle list.
      * @param rMapper The mapping function for the right list.
      * @param <T>     The type of the input elements.
      * @param <L>     The type of elements in the left list.
-     * @param <M>     The type of elements in the middle list.
      * @param <R>     The type of elements in the right list.
-     * @return A {@code Triplet} containing the three lists.
+     * @return A {@code Pair} containing the two lists.
      */
-    public static <T, L, M, R> Collector<T, ?, Triplet<List<L>, List<M>, List<R>>> toTripletList(
+    public static <T, L, R> Collector<T, ?, Pair<List<L>, List<R>>> toPairList(
             final FunctionX<? super T, ? extends L> lMapper,
-            final FunctionX<? super T, ? extends M> mMapper,
             final FunctionX<? super T, ? extends R> rMapper) {
-        return toTriplet(lMapper, mMapper, rMapper, Collectors.toList(), Collectors.toList(), Collectors.toList());
+        return toPair(lMapper, rMapper, Collectors.toList(), Collectors.toList());
     }
 
     /**
@@ -636,6 +568,74 @@ public class CollectorKit {
 
                     return Triplet.of(finisherLeftValue, finisherMiddleValue, finisherRightValue);
                 }, CH_NOID);
+    }
+
+    /**
+     * A {@link Collector} that partitions a stream into three separate `List`s based on three mapping functions,
+     * returning the result as a {@link Triplet}.
+     *
+     * @param lMapper The mapping function for the left list.
+     * @param mMapper The mapping function for the middle list.
+     * @param rMapper The mapping function for the right list.
+     * @param <T>     The type of the input elements.
+     * @param <L>     The type of elements in the left list.
+     * @param <M>     The type of elements in the middle list.
+     * @param <R>     The type of elements in the right list.
+     * @return A {@code Triplet} containing the three lists.
+     */
+    public static <T, L, M, R> Collector<T, ?, Triplet<List<L>, List<M>, List<R>>> toTripletList(
+            final FunctionX<? super T, ? extends L> lMapper,
+            final FunctionX<? super T, ? extends M> mMapper,
+            final FunctionX<? super T, ? extends R> rMapper) {
+        return toTriplet(lMapper, mMapper, rMapper, Collectors.toList(), Collectors.toList(), Collectors.toList());
+    }
+
+    /**
+     * A {@link Collector} that first collects elements into a specified {@link Collection} and then applies a final
+     * transformation to that collection. The effect is equivalent to:
+     *
+     * <pre>{@code
+     *
+     * Collection<T> coll = Stream.of(a, b, c, d).collect(Collectors.toCollection(collFactory));
+     * R result = mapper.apply(coll);
+     * }</pre>
+     *
+     * @param collFactory The factory for the intermediate collection.
+     * @param mapper      The final mapping function to apply to the collection.
+     * @param <R>         The type of the final result.
+     * @param <T>         The type of the input elements.
+     * @param <C>         The type of the intermediate collection.
+     * @return A collector.
+     */
+    public static <T, R, C extends Collection<T>> Collector<T, C, R> transform(
+            final SupplierX<C> collFactory,
+            final FunctionX<C, R> mapper) {
+        Objects.requireNonNull(collFactory);
+        Objects.requireNonNull(mapper);
+        return new SimpleCollector<>(collFactory, C::add, (l1, l2) -> {
+            l1.addAll(l2);
+            return l1;
+        }, mapper, CH_NOID);
+    }
+
+    /**
+     * A {@link Collector} that first collects elements into an {@link ArrayList} and then applies a final
+     * transformation to that list. The effect is equivalent to:
+     *
+     * <pre>{@code
+     *
+     * List<T> list = Stream.of(a, b, c, d).collect(Collectors.toList());
+     *
+     * R result = mapper.apply(list);
+     * }</pre>
+     *
+     * @param mapper The final mapping function to apply to the list.
+     * @param <R>    The type of the final result.
+     * @param <T>    The type of the input elements.
+     * @return A collector.
+     */
+    public static <T, R> Collector<T, List<T>, R> transform(final FunctionX<List<T>, R> mapper) {
+        return transform(ArrayList::new, mapper);
     }
 
 }

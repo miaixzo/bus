@@ -112,18 +112,18 @@ public class ISO8601 {
     }
 
     /**
-     * Get a ISO8601 formatted string for the provided Calendar instance.
+     * Get a string that includes the date only in yyyy-mm-ss format.
      *
-     * @param cal the Calendar instance to get the ISO8601 formatted string for
-     * @return a ISO8601 formatted string for the provided Calendar instance, or null if call is null
+     * @param date the Date instance to get the date only formatted string for
+     * @return a string that includes the date only in yyyy-mm-ss format, or null if date is null
      */
-    public static String toString(Calendar cal) {
+    public static String dateOnly(Date date) {
 
-        if (cal == null) {
+        if (date == null) {
             return (null);
         }
 
-        return (toString(cal.getTime()));
+        return SafeDateFormatter.getDateFormat(DATE_ONLY_PATTERN).format(date);
     }
 
     /**
@@ -144,6 +144,38 @@ public class ISO8601 {
     public static String getTimestamp(boolean withMsec) {
         return (withMsec ? SafeDateFormatter.getDateFormat(PATTERN_MSEC).format(new Date())
                 : SafeDateFormatter.getDateFormat(PATTERN).format(new Date()));
+    }
+
+    /**
+     * Parses an ISO8601 string and returns a calendar set to the parsed instant.
+     *
+     * @param dateTimeString the ISO8601 string, or {@code null}
+     * @return the parsed calendar, or {@code null} if the input is null
+     * @throws ParseException   declared for compatibility with the parser API
+     * @throws RuntimeException if a non-null string cannot be parsed; reported as {@code DateTimeParseException}
+     */
+    public static Calendar toCalendar(String dateTimeString) throws ParseException {
+
+        Date date = toDate(dateTimeString);
+        if (date == null) {
+            return (null);
+        }
+
+        Calendar cal = Calendar.getInstance();
+        cal.setTime(date);
+        return (cal);
+    }
+
+    /**
+     * Parses an ISO8601 formatted string a returns a Date instance.
+     *
+     * @param dateTimeString the ISO8601 formatted string
+     * @return a Date instance for the ISO8601 formatted string
+     * @throws ParseException if the provided string is not in the proper format
+     */
+    public static Date toDate(String dateTimeString) throws ParseException {
+        Instant instant = toInstant(dateTimeString);
+        return (instant != null ? Date.from(instant) : null);
     }
 
     /**
@@ -179,6 +211,21 @@ public class ISO8601 {
     }
 
     /**
+     * Get a ISO8601 formatted string for the provided Calendar instance.
+     *
+     * @param cal the Calendar instance to get the ISO8601 formatted string for
+     * @return a ISO8601 formatted string for the provided Calendar instance, or null if call is null
+     */
+    public static String toString(Calendar cal) {
+
+        if (cal == null) {
+            return (null);
+        }
+
+        return (toString(cal.getTime()));
+    }
+
+    /**
      * Get a ISO8601 formatted string for the provided Date instance.
      *
      * @param date     the Date instance to get the ISO8601 formatted string for
@@ -197,21 +244,6 @@ public class ISO8601 {
     }
 
     /**
-     * Get a string that includes the date only in yyyy-mm-ss format.
-     *
-     * @param date the Date instance to get the date only formatted string for
-     * @return a string that includes the date only in yyyy-mm-ss format, or null if date is null
-     */
-    public static String dateOnly(Date date) {
-
-        if (date == null) {
-            return (null);
-        }
-
-        return SafeDateFormatter.getDateFormat(DATE_ONLY_PATTERN).format(date);
-    }
-
-    /**
      * Get a ISO8601 formatted string for the provided Date instance.
      *
      * @param date the Date instance to get the ISO8601 formatted string for
@@ -219,38 +251,6 @@ public class ISO8601 {
      */
     public static String toString(Date date) {
         return (toString(date, true));
-    }
-
-    /**
-     * Parses an ISO8601 formatted string a returns a Date instance.
-     *
-     * @param dateTimeString the ISO8601 formatted string
-     * @return a Date instance for the ISO8601 formatted string
-     * @throws ParseException if the provided string is not in the proper format
-     */
-    public static Date toDate(String dateTimeString) throws ParseException {
-        Instant instant = toInstant(dateTimeString);
-        return (instant != null ? Date.from(instant) : null);
-    }
-
-    /**
-     * Parses an ISO8601 string and returns a calendar set to the parsed instant.
-     *
-     * @param dateTimeString the ISO8601 string, or {@code null}
-     * @return the parsed calendar, or {@code null} if the input is null
-     * @throws ParseException   declared for compatibility with the parser API
-     * @throws RuntimeException if a non-null string cannot be parsed; reported as {@code DateTimeParseException}
-     */
-    public static Calendar toCalendar(String dateTimeString) throws ParseException {
-
-        Date date = toDate(dateTimeString);
-        if (date == null) {
-            return (null);
-        }
-
-        Calendar cal = Calendar.getInstance();
-        cal.setTime(date);
-        return (cal);
     }
 
     /**

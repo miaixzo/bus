@@ -81,25 +81,14 @@ public abstract class AbstractGroup<G extends AbstractGroup<G>> implements Seria
     }
 
     /**
-     * Sets the group ID and returns this group model.
+     * Returns the string.
      *
-     * @param id the group ID
-     * @return this group model
+     * @return the result
      */
-    public G withId(Long id) {
-        this.id = id;
-        return (G) this;
-    }
 
-    /**
-     * Sets the group name and returns this group model.
-     *
-     * @param name the group name
-     * @return this group model
-     */
-    public G withName(String name) {
-        this.name = name;
-        return (G) this;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -110,17 +99,6 @@ public abstract class AbstractGroup<G extends AbstractGroup<G>> implements Seria
      */
     public G withAvatarUrl(String avatarUrl) {
         this.avatarUrl = avatarUrl;
-        return (G) this;
-    }
-
-    /**
-     * Sets the web URL and returns this group model.
-     *
-     * @param url the web URL
-     * @return this group model
-     */
-    public G withWebUrl(String url) {
-        this.webUrl = url;
         return (G) this;
     }
 
@@ -147,14 +125,36 @@ public abstract class AbstractGroup<G extends AbstractGroup<G>> implements Seria
     }
 
     /**
-     * Returns the string.
+     * Sets the group ID and returns this group model.
      *
-     * @return the result
+     * @param id the group ID
+     * @return this group model
      */
+    public G withId(Long id) {
+        this.id = id;
+        return (G) this;
+    }
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    /**
+     * Sets the group name and returns this group model.
+     *
+     * @param name the group name
+     * @return this group model
+     */
+    public G withName(String name) {
+        this.name = name;
+        return (G) this;
+    }
+
+    /**
+     * Sets the web URL and returns this group model.
+     *
+     * @param url the web URL
+     * @return this group model
+     */
+    public G withWebUrl(String url) {
+        this.webUrl = url;
+        return (G) this;
     }
 
 }

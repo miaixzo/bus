@@ -58,6 +58,43 @@ final class SqlRewriteContext {
     private Consumer<BoundSql> bindings;
 
     /**
+     * Applies write bindings once, even when a batch or reuse executor requests SQL before preparation.
+     *
+     * @param target statement to bind
+     */
+    static void bind(BoundSql target) {
+        SqlRewriteContext scope = SCOPES.get().peek();
+        if (scope.bindings != null) {
+            scope.bindings.accept(target);
+            scope.bindings = null;
+        }
+    }
+
+    /**
+     * Closes the current SQL rewrite scope.
+     */
+    static void close() {
+        Deque<SqlRewriteContext> scopes = SCOPES.get();
+        if (!scopes.isEmpty()) {
+            scopes.pop();
+        }
+        if (scopes.isEmpty()) {
+            SCOPES.remove();
+        }
+    }
+
+    /**
+     * Returns the SQL for this invocation only.
+     *
+     * @param statementId mapped statement identifier
+     * @return rewritten SQL or null
+     */
+    static String get(String statementId) {
+        SqlRewriteContext scope = SCOPES.get().peek();
+        return scope != null && statementId != null && statementId.equals(scope.statementId) ? scope.sql : null;
+    }
+
+    /**
      * Opens an isolated scope, including for recursive invocations of the same statement.
      */
     static void open() {
@@ -94,43 +131,6 @@ final class SqlRewriteContext {
         }
         scope.statementId = statementId;
         scope.sql = sql;
-    }
-
-    /**
-     * Returns the SQL for this invocation only.
-     *
-     * @param statementId mapped statement identifier
-     * @return rewritten SQL or null
-     */
-    static String get(String statementId) {
-        SqlRewriteContext scope = SCOPES.get().peek();
-        return scope != null && statementId != null && statementId.equals(scope.statementId) ? scope.sql : null;
-    }
-
-    /**
-     * Applies write bindings once, even when a batch or reuse executor requests SQL before preparation.
-     *
-     * @param target statement to bind
-     */
-    static void bind(BoundSql target) {
-        SqlRewriteContext scope = SCOPES.get().peek();
-        if (scope.bindings != null) {
-            scope.bindings.accept(target);
-            scope.bindings = null;
-        }
-    }
-
-    /**
-     * Closes the current SQL rewrite scope.
-     */
-    static void close() {
-        Deque<SqlRewriteContext> scopes = SCOPES.get();
-        if (!scopes.isEmpty()) {
-            scopes.pop();
-        }
-        if (scopes.isEmpty()) {
-            SCOPES.remove();
-        }
     }
 
 }

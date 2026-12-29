@@ -185,66 +185,89 @@ public class Hashids implements Encoder<long[], String>, Decoder<String, long[]>
     }
 
     /**
-     * Creates a {@code Hashids} instance using the given salt, the {@link #DEFAULT_ALPHABET}, and no minimum hash
-     * length restriction.
+     * Decodes a Hashids string back into an array of long numbers. This method reverses the encoding process, including
+     * handling guards and separators.
      *
-     * @param salt The salt value to use.
-     * @return A new {@code Hashids} instance.
+     * @param hash The Hashids string to decode.
+     * @return An array of decoded long numbers, or {@code null} if {@code hash} is {@code null}.
+     * @throws IllegalArgumentException if the hash is invalid or cannot be decoded.
      */
-    public static Hashids of(final char[] salt) {
-        return of(salt, DEFAULT_ALPHABET, -1);
-    }
-
-    /**
-     * Creates a {@code Hashids} instance using the given salt, the {@link #DEFAULT_ALPHABET}, and a specified minimum
-     * hash length.
-     *
-     * @param salt      The salt value to use.
-     * @param minLength The minimum length of the generated hash. Use -1 for no restriction.
-     * @return A new {@code Hashids} instance.
-     */
-    public static Hashids of(final char[] salt, final int minLength) {
-        return of(salt, DEFAULT_ALPHABET, minLength);
-    }
-
-    /**
-     * Creates a {@code Hashids} instance using the given salt, custom alphabet, and a specified minimum hash length.
-     *
-     * @param salt      The salt value to use.
-     * @param alphabet  The custom alphabet to use for hashing.
-     * @param minLength The minimum length of the generated hash. Use -1 for no restriction.
-     * @return A new {@code Hashids} instance.
-     */
-    public static Hashids of(final char[] salt, final char[] alphabet, final int minLength) {
-        return new Hashids(salt, alphabet, minLength);
-    }
-
-    /**
-     * Encodes a hexadecimal string into a Hashids string. The input hexadecimal string can optionally start with "0x"
-     * or "0X". Each 12-character chunk of the hexadecimal string is converted to a long and then encoded.
-     *
-     * @param hexNumbers The hexadecimal string to encode.
-     * @return The encoded Hashids string, or {@code null} if {@code hexNumbers} is {@code null}.
-     * @throws IllegalArgumentException if any part of the hexadecimal string cannot be converted to a valid number.
-     */
-    public String encodeFromHex(final String hexNumbers) {
-        if (hexNumbers == null) {
+    @Override
+    public long[] decode(final String hash) {
+        if (hash == null) {
             return null;
         }
 
-        // remove the prefix, if present
-        final String hex = hexNumbers.startsWith("0x") || hexNumbers.startsWith("0X") ? hexNumbers.substring(2)
-                : hexNumbers;
-
-        // get the associated long value and encode it
-        LongStream values = LongStream.empty();
-        final Matcher matcher = HEX_VALUES_PATTERN.matcher(hex);
-        while (matcher.find()) {
-            final long value = new BigInteger(Symbol.ONE + matcher.group(), 16).longValue();
-            values = LongStream.concat(values, LongStream.of(value));
+        // create a set of the guards
+        final Set<Character> guardsSet = IntStream.range(0, guards.length).mapToObj(idx -> guards[idx])
+                .collect(Collectors.toSet());
+        // count the total guards used
+        final int[] guardsIdx = IntStream.range(0, hash.length()).filter(idx -> guardsSet.contains(hash.charAt(idx)))
+                .toArray();
+        // get the start/end index base on the guards count
+        final int startIdx, endIdx;
+        if (guardsIdx.length > 0) {
+            startIdx = guardsIdx[0] + 1;
+            endIdx = guardsIdx.length > 1 ? guardsIdx[1] : hash.length();
+        } else {
+            startIdx = 0;
+            endIdx = hash.length();
         }
 
-        return encode(values.toArray());
+        LongStream decoded = LongStream.empty();
+        // parse the hash
+        if (!hash.isEmpty()) {
+            final char lottery = hash.charAt(startIdx);
+
+            // create the initial accumulation string
+            final int length = hash.length() - guardsIdx.length - 1;
+            StringBuilder block = new StringBuilder(length);
+
+            // create the base salt
+            final char[] decodeSalt = new char[alphabet.length];
+            decodeSalt[0] = lottery;
+            final int saltLength = salt.length >= alphabet.length ? alphabet.length - 1 : salt.length;
+            System.arraycopy(salt, 0, decodeSalt, 1, saltLength);
+            final int saltLeft = alphabet.length - saltLength - 1;
+
+            // copier alphabet
+            final char[] currentAlphabet = Arrays.copyOf(alphabet, alphabet.length);
+
+            for (int i = startIdx + 1; i < endIdx; i++) {
+                if (!separatorsSet.contains(hash.charAt(i))) {
+                    block.append(hash.charAt(i));
+                    // continue if we have not reached the end, yet
+                    if (i < endIdx - 1) {
+                        continue;
+                    }
+                }
+
+                if (!block.isEmpty()) {
+                    // create the salt
+                    if (saltLeft > 0) {
+                        System.arraycopy(currentAlphabet, 0, decodeSalt, alphabet.length - saltLeft, saltLeft);
+                    }
+
+                    // shuffle the alphabet
+                    shuffle(currentAlphabet, decodeSalt);
+
+                    // prepend the decoded value
+                    final long n = translate(block.toString().toCharArray(), currentAlphabet);
+                    decoded = LongStream.concat(decoded, LongStream.of(n));
+
+                    // create a new block
+                    block = new StringBuilder(length);
+                }
+            }
+        }
+
+        // validate the hash
+        final long[] decodedValue = decoded.toArray();
+        if (!Objects.equals(hash, encode(decodedValue))) {
+            throw new IllegalArgumentException("invalid hash: " + hash);
+        }
+
+        return decodedValue;
     }
 
     /**
@@ -356,89 +379,136 @@ public class Hashids implements Encoder<long[], String>, Decoder<String, long[]>
     }
 
     /**
-     * Decodes a Hashids string back into an array of long numbers. This method reverses the encoding process, including
-     * handling guards and separators.
+     * Encodes a hexadecimal string into a Hashids string. The input hexadecimal string can optionally start with "0x"
+     * or "0X". Each 12-character chunk of the hexadecimal string is converted to a long and then encoded.
      *
-     * @param hash The Hashids string to decode.
-     * @return An array of decoded long numbers, or {@code null} if {@code hash} is {@code null}.
-     * @throws IllegalArgumentException if the hash is invalid or cannot be decoded.
+     * @param hexNumbers The hexadecimal string to encode.
+     * @return The encoded Hashids string, or {@code null} if {@code hexNumbers} is {@code null}.
+     * @throws IllegalArgumentException if any part of the hexadecimal string cannot be converted to a valid number.
      */
-    @Override
-    public long[] decode(final String hash) {
-        if (hash == null) {
+    public String encodeFromHex(final String hexNumbers) {
+        if (hexNumbers == null) {
             return null;
         }
 
-        // create a set of the guards
-        final Set<Character> guardsSet = IntStream.range(0, guards.length).mapToObj(idx -> guards[idx])
+        // remove the prefix, if present
+        final String hex = hexNumbers.startsWith("0x") || hexNumbers.startsWith("0X") ? hexNumbers.substring(2)
+                : hexNumbers;
+
+        // get the associated long value and encode it
+        LongStream values = LongStream.empty();
+        final Matcher matcher = HEX_VALUES_PATTERN.matcher(hex);
+        while (matcher.find()) {
+            final long value = new BigInteger(Symbol.ONE + matcher.group(), 16).longValue();
+            values = LongStream.concat(values, LongStream.of(value));
+        }
+
+        return encode(values.toArray());
+    }
+
+    /**
+     * Creates a {@code Hashids} instance using the given salt, the {@link #DEFAULT_ALPHABET}, and no minimum hash
+     * length restriction.
+     *
+     * @param salt The salt value to use.
+     * @return A new {@code Hashids} instance.
+     */
+    public static Hashids of(final char[] salt) {
+        return of(salt, DEFAULT_ALPHABET, -1);
+    }
+
+    /**
+     * Creates a {@code Hashids} instance using the given salt, the {@link #DEFAULT_ALPHABET}, and a specified minimum
+     * hash length.
+     *
+     * @param salt      The salt value to use.
+     * @param minLength The minimum length of the generated hash. Use -1 for no restriction.
+     * @return A new {@code Hashids} instance.
+     */
+    public static Hashids of(final char[] salt, final int minLength) {
+        return of(salt, DEFAULT_ALPHABET, minLength);
+    }
+
+    /**
+     * Creates a {@code Hashids} instance using the given salt, custom alphabet, and a specified minimum hash length.
+     *
+     * @param salt      The salt value to use.
+     * @param alphabet  The custom alphabet to use for hashing.
+     * @param minLength The minimum length of the generated hash. Use -1 for no restriction.
+     * @return A new {@code Hashids} instance.
+     */
+    public static Hashids of(final char[] salt, final char[] alphabet, final int minLength) {
+        return new Hashids(salt, alphabet, minLength);
+    }
+
+    /**
+     * Derives a new alphabet by shuffling the original alphabet based on a combination of the lottery character and the
+     * salt. This is a crucial step in the Hashids algorithm to ensure non-sequential and randomized output.
+     *
+     * @param alphabet The base alphabet to be shuffled.
+     * @param salt     The salt used in the shuffling process.
+     * @param lottery  The lottery character, which influences the initial shuffle.
+     * @return The newly shuffled alphabet.
+     */
+    private char[] deriveNewAlphabet(final char[] alphabet, final char[] salt, final char lottery) {
+        // create the new salt
+        final char[] newSalt = new char[alphabet.length];
+
+        // 1. lottery
+        newSalt[0] = lottery;
+        int spaceLeft = newSalt.length - 1;
+        int offset = 1;
+        // 2. salt
+        if (salt.length > 0 && spaceLeft > 0) {
+            final int length = Math.min(salt.length, spaceLeft);
+            System.arraycopy(salt, 0, newSalt, offset, length);
+            spaceLeft -= length;
+            offset += length;
+        }
+        // 3. alphabet
+        if (spaceLeft > 0) {
+            System.arraycopy(alphabet, 0, newSalt, offset, spaceLeft);
+        }
+
+        // shuffle
+        return shuffle(alphabet, newSalt);
+    }
+
+    /**
+     * Filters the given separator characters, keeping only those that are also present in the provided alphabet. This
+     * ensures that separators are valid characters within the encoding scheme.
+     *
+     * @param separators The array of separator characters to filter.
+     * @param alphabet   The alphabet used to determine valid characters.
+     * @return A new character array containing only the valid separator characters.
+     */
+    private char[] filterSeparators(final char[] separators, final char[] alphabet) {
+        final Set<Character> valid = IntStream.range(0, alphabet.length).mapToObj(idx -> alphabet[idx])
                 .collect(Collectors.toSet());
-        // count the total guards used
-        final int[] guardsIdx = IntStream.range(0, hash.length()).filter(idx -> guardsSet.contains(hash.charAt(idx)))
-                .toArray();
-        // get the start/end index base on the guards count
-        final int startIdx, endIdx;
-        if (guardsIdx.length > 0) {
-            startIdx = guardsIdx[0] + 1;
-            endIdx = guardsIdx.length > 1 ? guardsIdx[1] : hash.length();
-        } else {
-            startIdx = 0;
-            endIdx = hash.length();
+
+        return IntStream.range(0, separators.length).mapToObj(idx -> (separators[idx])).filter(valid::contains)
+                // ugly way to convert back to char[]
+                .map(c -> Character.toString(c)).collect(Collectors.joining()).toCharArray();
+    }
+
+    /**
+     * Shuffles the given alphabet using a pseudo-random process based on the provided salt. This shuffling is a core
+     * part of the Hashids algorithm to ensure that the output is non-sequential and appears random.
+     *
+     * @param alphabet The character array representing the alphabet to be shuffled.
+     * @param salt     The character array representing the salt used for shuffling.
+     * @return The shuffled alphabet (the input array is modified in place).
+     */
+    private char[] shuffle(final char[] alphabet, final char[] salt) {
+        for (int i = alphabet.length - 1, v = 0, p = 0, j, z; salt.length > 0 && i > 0; i--, v++) {
+            v %= salt.length;
+            p += z = salt[v];
+            j = (z + v + p) % i;
+            final char tmp = alphabet[j];
+            alphabet[j] = alphabet[i];
+            alphabet[i] = tmp;
         }
-
-        LongStream decoded = LongStream.empty();
-        // parse the hash
-        if (!hash.isEmpty()) {
-            final char lottery = hash.charAt(startIdx);
-
-            // create the initial accumulation string
-            final int length = hash.length() - guardsIdx.length - 1;
-            StringBuilder block = new StringBuilder(length);
-
-            // create the base salt
-            final char[] decodeSalt = new char[alphabet.length];
-            decodeSalt[0] = lottery;
-            final int saltLength = salt.length >= alphabet.length ? alphabet.length - 1 : salt.length;
-            System.arraycopy(salt, 0, decodeSalt, 1, saltLength);
-            final int saltLeft = alphabet.length - saltLength - 1;
-
-            // copier alphabet
-            final char[] currentAlphabet = Arrays.copyOf(alphabet, alphabet.length);
-
-            for (int i = startIdx + 1; i < endIdx; i++) {
-                if (!separatorsSet.contains(hash.charAt(i))) {
-                    block.append(hash.charAt(i));
-                    // continue if we have not reached the end, yet
-                    if (i < endIdx - 1) {
-                        continue;
-                    }
-                }
-
-                if (!block.isEmpty()) {
-                    // create the salt
-                    if (saltLeft > 0) {
-                        System.arraycopy(currentAlphabet, 0, decodeSalt, alphabet.length - saltLeft, saltLeft);
-                    }
-
-                    // shuffle the alphabet
-                    shuffle(currentAlphabet, decodeSalt);
-
-                    // prepend the decoded value
-                    final long n = translate(block.toString().toCharArray(), currentAlphabet);
-                    decoded = LongStream.concat(decoded, LongStream.of(n));
-
-                    // create a new block
-                    block = new StringBuilder(length);
-                }
-            }
-        }
-
-        // validate the hash
-        final long[] decodedValue = decoded.toArray();
-        if (!Objects.equals(hash, encode(decodedValue))) {
-            throw new IllegalArgumentException("invalid hash: " + hash);
-        }
-
-        return decodedValue;
+        return alphabet;
     }
 
     /**
@@ -494,39 +564,6 @@ public class Hashids implements Encoder<long[], String>, Decoder<String, long[]>
     }
 
     /**
-     * Derives a new alphabet by shuffling the original alphabet based on a combination of the lottery character and the
-     * salt. This is a crucial step in the Hashids algorithm to ensure non-sequential and randomized output.
-     *
-     * @param alphabet The base alphabet to be shuffled.
-     * @param salt     The salt used in the shuffling process.
-     * @param lottery  The lottery character, which influences the initial shuffle.
-     * @return The newly shuffled alphabet.
-     */
-    private char[] deriveNewAlphabet(final char[] alphabet, final char[] salt, final char lottery) {
-        // create the new salt
-        final char[] newSalt = new char[alphabet.length];
-
-        // 1. lottery
-        newSalt[0] = lottery;
-        int spaceLeft = newSalt.length - 1;
-        int offset = 1;
-        // 2. salt
-        if (salt.length > 0 && spaceLeft > 0) {
-            final int length = Math.min(salt.length, spaceLeft);
-            System.arraycopy(salt, 0, newSalt, offset, length);
-            spaceLeft -= length;
-            offset += length;
-        }
-        // 3. alphabet
-        if (spaceLeft > 0) {
-            System.arraycopy(alphabet, 0, newSalt, offset, spaceLeft);
-        }
-
-        // shuffle
-        return shuffle(alphabet, newSalt);
-    }
-
-    /**
      * Validates the provided alphabet and filters out any characters that are also present in the separators list or
      * are space characters. Ensures the alphabet meets minimum length requirements.
      *
@@ -566,43 +603,6 @@ public class Hashids implements Encoder<long[], String>, Decoder<String, long[]>
             uniqueAlphabet[idx++] = c;
         }
         return uniqueAlphabet;
-    }
-
-    /**
-     * Filters the given separator characters, keeping only those that are also present in the provided alphabet. This
-     * ensures that separators are valid characters within the encoding scheme.
-     *
-     * @param separators The array of separator characters to filter.
-     * @param alphabet   The alphabet used to determine valid characters.
-     * @return A new character array containing only the valid separator characters.
-     */
-    private char[] filterSeparators(final char[] separators, final char[] alphabet) {
-        final Set<Character> valid = IntStream.range(0, alphabet.length).mapToObj(idx -> alphabet[idx])
-                .collect(Collectors.toSet());
-
-        return IntStream.range(0, separators.length).mapToObj(idx -> (separators[idx])).filter(valid::contains)
-                // ugly way to convert back to char[]
-                .map(c -> Character.toString(c)).collect(Collectors.joining()).toCharArray();
-    }
-
-    /**
-     * Shuffles the given alphabet using a pseudo-random process based on the provided salt. This shuffling is a core
-     * part of the Hashids algorithm to ensure that the output is non-sequential and appears random.
-     *
-     * @param alphabet The character array representing the alphabet to be shuffled.
-     * @param salt     The character array representing the salt used for shuffling.
-     * @return The shuffled alphabet (the input array is modified in place).
-     */
-    private char[] shuffle(final char[] alphabet, final char[] salt) {
-        for (int i = alphabet.length - 1, v = 0, p = 0, j, z; salt.length > 0 && i > 0; i--, v++) {
-            v %= salt.length;
-            p += z = salt[v];
-            j = (z + v + p) % i;
-            final char tmp = alphabet[j];
-            alphabet[j] = alphabet[i];
-            alphabet[i] = tmp;
-        }
-        return alphabet;
     }
 
 }

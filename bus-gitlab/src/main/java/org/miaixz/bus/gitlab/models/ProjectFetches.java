@@ -51,6 +51,17 @@ public class ProjectFetches implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the fetches.
      *
      * @return the result
@@ -68,17 +79,6 @@ public class ProjectFetches implements Serializable {
 
     public void setFetches(Fetches fetches) {
         this.fetches = fetches;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -118,16 +118,6 @@ public class ProjectFetches implements Serializable {
         }
 
         /**
-         * Sets the count.
-         *
-         * @param count the count value
-         */
-
-        public void setCount(Integer count) {
-            this.count = count;
-        }
-
-        /**
          * Returns the date.
          *
          * @return the result
@@ -135,6 +125,16 @@ public class ProjectFetches implements Serializable {
 
         public Date getDate() {
             return date;
+        }
+
+        /**
+         * Sets the count.
+         *
+         * @param count the count value
+         */
+
+        public void setCount(Integer count) {
+            this.count = count;
         }
 
         /**
@@ -175,26 +175,6 @@ public class ProjectFetches implements Serializable {
         }
 
         /**
-         * Returns the total.
-         *
-         * @return the result
-         */
-
-        public Integer getTotal() {
-            return total;
-        }
-
-        /**
-         * Sets the total.
-         *
-         * @param total the total value
-         */
-
-        public void setTotal(Integer total) {
-            this.total = total;
-        }
-
-        /**
          * Returns the days.
          *
          * @return the result
@@ -205,6 +185,16 @@ public class ProjectFetches implements Serializable {
         }
 
         /**
+         * Returns the total.
+         *
+         * @return the result
+         */
+
+        public Integer getTotal() {
+            return total;
+        }
+
+        /**
          * Sets the days.
          *
          * @param days the days value
@@ -212,6 +202,16 @@ public class ProjectFetches implements Serializable {
 
         public void setDays(List<DateCount> days) {
             this.days = days;
+        }
+
+        /**
+         * Sets the total.
+         *
+         * @param total the total value
+         */
+
+        public void setTotal(Integer total) {
+            this.total = total;
         }
 
     }

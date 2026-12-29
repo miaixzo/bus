@@ -93,39 +93,12 @@ public class AnnoHolder {
     }
 
     /**
-     * Gets the annotated method.
-     *
-     * @return The {@link Method} object.
-     */
-    public Method getMethod() {
-        return method;
-    }
-
-    /**
      * Gets the name of the cache.
      *
      * @return The cache name.
      */
     public String getCache() {
         return cache;
-    }
-
-    /**
-     * Gets the prefix for the cache key.
-     *
-     * @return The cache key prefix.
-     */
-    public String getPrefix() {
-        return prefix;
-    }
-
-    /**
-     * Gets the cache expiration time in milliseconds.
-     *
-     * @return The expiration time in milliseconds.
-     */
-    public int getExpire() {
-        return expire;
     }
 
     /**
@@ -138,21 +111,12 @@ public class AnnoHolder {
     }
 
     /**
-     * Gets the index of the parameter used for multi-key caching.
+     * Gets the cache expiration time in milliseconds.
      *
-     * @return The parameter index, or -1 if this is not a multi-key cache.
+     * @return The expiration time in milliseconds.
      */
-    public int getMultiIndex() {
-        return multiIndex;
-    }
-
-    /**
-     * Checks if this holder represents a multi-key caching operation.
-     *
-     * @return {@code true} if it is a multi-key cache, otherwise {@code false}.
-     */
-    public boolean isMulti() {
-        return multiIndex != -1;
+    public int getExpire() {
+        return expire;
     }
 
     /**
@@ -162,6 +126,42 @@ public class AnnoHolder {
      */
     public String getId() {
         return id;
+    }
+
+    /**
+     * Gets the annotated method.
+     *
+     * @return The {@link Method} object.
+     */
+    public Method getMethod() {
+        return method;
+    }
+
+    /**
+     * Gets the index of the parameter used for multi-key caching.
+     *
+     * @return The parameter index, or -1 if this is not a multi-key cache.
+     */
+    public int getMultiIndex() {
+        return multiIndex;
+    }
+
+    /**
+     * Gets the prefix for the cache key.
+     *
+     * @return The cache key prefix.
+     */
+    public String getPrefix() {
+        return prefix;
+    }
+
+    /**
+     * Checks if this holder represents a multi-key caching operation.
+     *
+     * @return {@code true} if it is a multi-key cache, otherwise {@code false}.
+     */
+    public boolean isMulti() {
+        return multiIndex != -1;
     }
 
     /**
@@ -214,6 +214,15 @@ public class AnnoHolder {
         }
 
         /**
+         * Builds and returns the final, immutable {@link AnnoHolder} instance.
+         *
+         * @return A new {@link AnnoHolder} instance.
+         */
+        public AnnoHolder build() {
+            return new AnnoHolder(method, cache, prefix, expire, cacheKeyMap, multiIndex, id);
+        }
+
+        /**
          * Creates a new builder instance for the given method.
          *
          * @param method The method object.
@@ -235,13 +244,13 @@ public class AnnoHolder {
         }
 
         /**
-         * Sets the cache key prefix.
+         * Sets the map of parameter indices to {@link CacheKey} annotations.
          *
-         * @param prefix The prefix for the cache key.
+         * @param cacheKeyMap The map of cache key annotations.
          * @return This builder instance for chaining.
          */
-        public Builder setPrefix(String prefix) {
-            this.prefix = prefix;
+        public Builder setCacheKeyMap(Map<Integer, CacheKey> cacheKeyMap) {
+            this.cacheKeyMap = cacheKeyMap;
             return this;
         }
 
@@ -257,17 +266,6 @@ public class AnnoHolder {
         }
 
         /**
-         * Sets the index of the parameter for multi-key caching.
-         *
-         * @param multiIndex The parameter index.
-         * @return This builder instance for chaining.
-         */
-        public Builder setMultiIndex(int multiIndex) {
-            this.multiIndex = multiIndex;
-            return this;
-        }
-
-        /**
          * Sets the cache identifier.
          *
          * @param id The cache identifier.
@@ -279,23 +277,25 @@ public class AnnoHolder {
         }
 
         /**
-         * Sets the map of parameter indices to {@link CacheKey} annotations.
+         * Sets the index of the parameter for multi-key caching.
          *
-         * @param cacheKeyMap The map of cache key annotations.
+         * @param multiIndex The parameter index.
          * @return This builder instance for chaining.
          */
-        public Builder setCacheKeyMap(Map<Integer, CacheKey> cacheKeyMap) {
-            this.cacheKeyMap = cacheKeyMap;
+        public Builder setMultiIndex(int multiIndex) {
+            this.multiIndex = multiIndex;
             return this;
         }
 
         /**
-         * Builds and returns the final, immutable {@link AnnoHolder} instance.
+         * Sets the cache key prefix.
          *
-         * @return A new {@link AnnoHolder} instance.
+         * @param prefix The prefix for the cache key.
+         * @return This builder instance for chaining.
          */
-        public AnnoHolder build() {
-            return new AnnoHolder(method, cache, prefix, expire, cacheKeyMap, multiIndex, id);
+        public Builder setPrefix(String prefix) {
+            this.prefix = prefix;
+            return this;
         }
 
     }

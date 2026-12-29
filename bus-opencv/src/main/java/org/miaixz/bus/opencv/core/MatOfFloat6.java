@@ -65,19 +65,6 @@ public class MatOfFloat6 extends Mat {
     }
 
     /**
-     * Wraps an existing native vector handle as this typed matrix representation.
-     *
-     * @param addr native binding handle to retain; must be nonzero and must not be owned by another cleanup wrapper
-     * @return a new Java wrapper that retains the supplied native binding handle for cleanup
-     * @throws UnsupportedOperationException if the native binding handle is zero
-     * @throws IllegalArgumentException      if the nonempty matrix does not satisfy this vector's channel, depth or
-     *                                       continuity requirements
-     */
-    public static MatOfFloat6 fromNativeAddr(long addr) {
-        return new MatOfFloat6(addr);
-    }
-
-    /**
      * Creates a typed vector header sharing the source matrix storage and validates its nonempty layout.
      *
      * @param m matrix whose storage is shared through a new typed vector header
@@ -129,6 +116,35 @@ public class MatOfFloat6 extends Mat {
     }
 
     /**
+     * Copies the list entries into this encoded vector through {@code fromArray}. An empty list follows that method's
+     * empty-array behavior.
+     *
+     * @param lb list of numeric values copied in iteration order
+     */
+    public void fromList(List<Float> lb) {
+        if (lb == null || lb.size() == 0)
+            return;
+        Float ab[] = lb.toArray(new Float[0]);
+        float a[] = new float[ab.length];
+        for (int i = 0; i < ab.length; i++)
+            a[i] = ab[i];
+        fromArray(a);
+    }
+
+    /**
+     * Wraps an existing native vector handle as this typed matrix representation.
+     *
+     * @param addr native binding handle to retain; must be nonzero and must not be owned by another cleanup wrapper
+     * @return a new Java wrapper that retains the supplied native binding handle for cleanup
+     * @throws UnsupportedOperationException if the native binding handle is zero
+     * @throws IllegalArgumentException      if the nonempty matrix does not satisfy this vector's channel, depth or
+     *                                       continuity requirements
+     */
+    public static MatOfFloat6 fromNativeAddr(long addr) {
+        return new MatOfFloat6(addr);
+    }
+
+    /**
      * Copies the vector contents into a Java array.
      *
      * @return a new array of flattened six-component floating-point tuples
@@ -144,22 +160,6 @@ public class MatOfFloat6 extends Mat {
             return a;
         get(0, 0, a);
         return a;
-    }
-
-    /**
-     * Copies the list entries into this encoded vector through {@code fromArray}. An empty list follows that method's
-     * empty-array behavior.
-     *
-     * @param lb list of numeric values copied in iteration order
-     */
-    public void fromList(List<Float> lb) {
-        if (lb == null || lb.size() == 0)
-            return;
-        Float ab[] = lb.toArray(new Float[0]);
-        float a[] = new float[ab.length];
-        for (int i = 0; i < ab.length; i++)
-            a[i] = ab[i];
-        fromArray(a);
     }
 
     /**

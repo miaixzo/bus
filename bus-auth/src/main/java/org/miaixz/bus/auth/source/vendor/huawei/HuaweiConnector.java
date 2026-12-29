@@ -41,16 +41,6 @@ public class HuaweiConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Huawei platform key.
-     *
-     * @return stable Huawei platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return HuaweiManifest.ID;
-    }
-
-    /**
      * Binds the Huawei manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -63,6 +53,16 @@ public class HuaweiConnector implements VendorConnector {
                 List.of(
                         VendorRegistry
                                 .adapter(HuaweiManifest.class, HuaweiSourceAdapter::new, HuaweiManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable Huawei platform key.
+     *
+     * @return stable Huawei platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return HuaweiManifest.ID;
     }
 
 }

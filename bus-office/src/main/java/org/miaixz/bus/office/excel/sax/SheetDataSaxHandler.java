@@ -227,12 +227,66 @@ public class SheetDataSaxHandler extends DefaultHandler {
     }
 
     /**
-     * Sets the row handler.
+     * Callback method for processing character data inside an element.
      *
-     * @param rowHandler The new row handler.
+     * @param ch     The characters.
+     * @param start  The start position in the character array.
+     * @param length The number of characters to use from the character array.
      */
-    public void setRowHandler(final RowHandler rowHandler) {
-        this.rowHandler = rowHandler;
+    @Override
+    public void characters(final char[] ch, final int start, final int length) {
+        if (!this.isInSheetData) {
+            // Not in a sheetData tag, ignore parsing.
+            return;
+        }
+
+        final ElementName elementName = this.curElementName;
+        if (null != elementName) {
+            switch (elementName) {
+                case v:
+                    // Get the value of the cell content.
+                    lastContent.append(ch, start, length);
+                    break;
+
+                case f:
+                    // Get the value of the cell formula.
+                    lastFormula.append(ch, start, length);
+                    break;
+            }
+        } else {
+            // In theory, the content should be within "<v>content</v>".
+            // However, some special XML content is not in a v or f tag, so we handle it here.
+            lastContent.append(ch, start, length);
+        }
+    }
+
+    /**
+     * Callback method for handling the end of an XML element.
+     *
+     * @param uri       The Namespace URI.
+     * @param localName The local name (without prefix).
+     * @param qName     The qualified name (with prefix).
+     */
+    @Override
+    public void endElement(final String uri, final String localName, final String qName) {
+        if ("sheetData".equals(qName)) {
+            // End of sheetData, no more parsing of other tags.
+            this.isInSheetData = false;
+            return;
+        }
+
+        if (!this.isInSheetData) {
+            // Not in a sheetData tag, ignore parsing.
+            return;
+        }
+
+        this.curElementName = null;
+        if (ElementName.c.match(qName)) { // End of a cell
+            endCell();
+        } else if (ElementName.row.match(qName)) { // End of a row
+            endRow();
+        }
+        // Ignore other tags
     }
 
     /**
@@ -278,103 +332,67 @@ public class SheetDataSaxHandler extends DefaultHandler {
     }
 
     /**
-     * Callback method for handling the end of an XML element.
+     * Sets the row handler.
      *
-     * @param uri       The Namespace URI.
-     * @param localName The local name (without prefix).
-     * @param qName     The qualified name (with prefix).
+     * @param rowHandler The new row handler.
      */
-    @Override
-    public void endElement(final String uri, final String localName, final String qName) {
-        if ("sheetData".equals(qName)) {
-            // End of sheetData, no more parsing of other tags.
-            this.isInSheetData = false;
-            return;
-        }
-
-        if (!this.isInSheetData) {
-            // Not in a sheetData tag, ignore parsing.
-            return;
-        }
-
-        this.curElementName = null;
-        if (ElementName.c.match(qName)) { // End of a cell
-            endCell();
-        } else if (ElementName.row.match(qName)) { // End of a row
-            endRow();
-        }
-        // Ignore other tags
+    public void setRowHandler(final RowHandler rowHandler) {
+        this.rowHandler = rowHandler;
     }
 
     /**
-     * Callback method for processing character data inside an element.
+     * Adds a value to current row with include-column projection applied when configured.
      *
-     * @param ch     The characters.
-     * @param start  The start position in the character array.
-     * @param length The number of characters to use from the character array.
+     * @param index The column index (0-based).
+     * @param value The value to add.
      */
-    @Override
-    public void characters(final char[] ch, final int start, final int length) {
-        if (!this.isInSheetData) {
-            // Not in a sheetData tag, ignore parsing.
+    private void addCellValue(final int index, final Object value) {
+        if (null == this.includeColumnMarks) {
+            this.rowCellList.add(value);
+            this.rowHandler.handleCell(this.rid, this.rowNumber, index, value, this.xssfCellStyle);
             return;
         }
 
-        final ElementName elementName = this.curElementName;
-        if (null != elementName) {
-            switch (elementName) {
-                case v:
-                    // Get the value of the cell content.
-                    lastContent.append(ch, start, length);
-                    break;
-
-                case f:
-                    // Get the value of the cell formula.
-                    lastFormula.append(ch, start, length);
-                    break;
+        while (includeColumnCursor <= this.maxIncludeColumn && includeColumnCursor < index) {
+            if (isIncludedColumn(includeColumnCursor)) {
+                this.rowCellList.add(null);
             }
-        } else {
-            // In theory, the content should be within "<v>content</v>".
-            // However, some special XML content is not in a v or f tag, so we handle it here.
-            lastContent.append(ch, start, length);
+            includeColumnCursor++;
+        }
+
+        if (isIncludedColumn(index)) {
+            this.rowCellList.add(value);
+            this.rowHandler.handleCell(this.rid, this.rowNumber, index, value, this.xssfCellStyle);
+            includeColumnCursor = index + 1;
         }
     }
 
     /**
-     * Starts processing a new row.
-     *
-     * @param attributes The attribute list associated with the row element.
+     * Ends processing a cell.
      */
-    private void startRow(final Attributes attributes) {
-        final String rValue = AttributeName.r.getValue(attributes);
-        this.rowNumber = (null == rValue) ? -1 : Long.parseLong(rValue) - 1;
-        this.includeColumnCursor = 0;
-    }
+    private void endCell() {
+        // Pad any empty cells between the previous and current cell.
+        padCell(preCoordinate, curCoordinate, false);
 
-    /**
-     * Starts processing a new cell.
-     *
-     * @param attributes The attribute list associated with the cell element.
-     */
-    private void startCell(final Attributes attributes) {
-        // Get the current cell coordinate.
-        final String tempCurCoordinate = AttributeName.r.getValue(attributes);
-        // If the previous coordinate is null, set it to "@".
-        // 'A' is the first column with ASCII 65, so the previous one is '@' with ASCII 64.
-        if (preCoordinate == null) {
-            preCoordinate = String.valueOf(Symbol.C_AT);
-        } else {
-            // If it exists, set the previous coordinate to the last cell's coordinate.
-            preCoordinate = curCoordinate;
+        final int cellIndex = curCell++;
+        if (!isIncludedColumn(cellIndex)) {
+            return;
         }
-        // Reset the current coordinate.
-        curCoordinate = tempCurCoordinate;
-        // Set the cell type.
-        setCellType(attributes);
 
-        // Clear previous data.
-        lastContent.setLength(0);
-        lastFormula.setLength(0);
+        final String contentStr = StringKit.trim(lastContent);
+        final Object value;
+        if (!this.lastFormula.isEmpty()) {
+            if (CellDataType.NULL == this.cellDataType) {
+                // For formulas, the default value type is number.
+                this.cellDataType = CellDataType.NUMBER;
+            }
+            value = new FormulaCellValue(StringKit.trim(lastFormula),
+                    ExcelSaxKit.getDataValue(this.cellDataType, contentStr, this.sharedStrings, this.numFmtString));
+        } else {
+            // The default cellDataType is NULL, not NUMBER.
+            value = ExcelSaxKit.getDataValue(this.cellDataType, contentStr, this.sharedStrings, this.numFmtString);
+        }
+        addCellValue(cellIndex, value);
     }
 
     /**
@@ -415,58 +433,16 @@ public class SheetDataSaxHandler extends DefaultHandler {
     }
 
     /**
-     * Ends processing a cell.
-     */
-    private void endCell() {
-        // Pad any empty cells between the previous and current cell.
-        padCell(preCoordinate, curCoordinate, false);
-
-        final int cellIndex = curCell++;
-        if (!isIncludedColumn(cellIndex)) {
-            return;
-        }
-
-        final String contentStr = StringKit.trim(lastContent);
-        final Object value;
-        if (!this.lastFormula.isEmpty()) {
-            if (CellDataType.NULL == this.cellDataType) {
-                // For formulas, the default value type is number.
-                this.cellDataType = CellDataType.NUMBER;
-            }
-            value = new FormulaCellValue(StringKit.trim(lastFormula),
-                    ExcelSaxKit.getDataValue(this.cellDataType, contentStr, this.sharedStrings, this.numFmtString));
-        } else {
-            // The default cellDataType is NULL, not NUMBER.
-            value = ExcelSaxKit.getDataValue(this.cellDataType, contentStr, this.sharedStrings, this.numFmtString);
-        }
-        addCellValue(cellIndex, value);
-    }
-
-    /**
-     * Adds a value to current row with include-column projection applied when configured.
+     * Checks whether a column index is included when projection is configured.
      *
-     * @param index The column index (0-based).
-     * @param value The value to add.
+     * @param columnIndex Column index (0-based).
+     * @return {@code true} if the column is included, {@code false} otherwise.
      */
-    private void addCellValue(final int index, final Object value) {
+    private boolean isIncludedColumn(final int columnIndex) {
         if (null == this.includeColumnMarks) {
-            this.rowCellList.add(value);
-            this.rowHandler.handleCell(this.rid, this.rowNumber, index, value, this.xssfCellStyle);
-            return;
+            return true;
         }
-
-        while (includeColumnCursor <= this.maxIncludeColumn && includeColumnCursor < index) {
-            if (isIncludedColumn(includeColumnCursor)) {
-                this.rowCellList.add(null);
-            }
-            includeColumnCursor++;
-        }
-
-        if (isIncludedColumn(index)) {
-            this.rowCellList.add(value);
-            this.rowHandler.handleCell(this.rid, this.rowNumber, index, value, this.xssfCellStyle);
-            includeColumnCursor = index + 1;
-        }
+        return columnIndex >= 0 && columnIndex <= this.maxIncludeColumn && this.includeColumnMarks[columnIndex];
     }
 
     /**
@@ -532,16 +508,40 @@ public class SheetDataSaxHandler extends DefaultHandler {
     }
 
     /**
-     * Checks whether a column index is included when projection is configured.
+     * Starts processing a new cell.
      *
-     * @param columnIndex Column index (0-based).
-     * @return {@code true} if the column is included, {@code false} otherwise.
+     * @param attributes The attribute list associated with the cell element.
      */
-    private boolean isIncludedColumn(final int columnIndex) {
-        if (null == this.includeColumnMarks) {
-            return true;
+    private void startCell(final Attributes attributes) {
+        // Get the current cell coordinate.
+        final String tempCurCoordinate = AttributeName.r.getValue(attributes);
+        // If the previous coordinate is null, set it to "@".
+        // 'A' is the first column with ASCII 65, so the previous one is '@' with ASCII 64.
+        if (preCoordinate == null) {
+            preCoordinate = String.valueOf(Symbol.C_AT);
+        } else {
+            // If it exists, set the previous coordinate to the last cell's coordinate.
+            preCoordinate = curCoordinate;
         }
-        return columnIndex >= 0 && columnIndex <= this.maxIncludeColumn && this.includeColumnMarks[columnIndex];
+        // Reset the current coordinate.
+        curCoordinate = tempCurCoordinate;
+        // Set the cell type.
+        setCellType(attributes);
+
+        // Clear previous data.
+        lastContent.setLength(0);
+        lastFormula.setLength(0);
+    }
+
+    /**
+     * Starts processing a new row.
+     *
+     * @param attributes The attribute list associated with the row element.
+     */
+    private void startRow(final Attributes attributes) {
+        final String rValue = AttributeName.r.getValue(attributes);
+        this.rowNumber = (null == rValue) ? -1 : Long.parseLong(rValue) - 1;
+        this.includeColumnCursor = 0;
     }
 
 }

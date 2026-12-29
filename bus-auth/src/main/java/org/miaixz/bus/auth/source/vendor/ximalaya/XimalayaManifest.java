@@ -180,6 +180,69 @@ public class XimalayaManifest implements VendorManifest<XimalayaOptions> {
     }
 
     /**
+     * Returns the one-time Ximalaya client form including device and application selectors.
+     *
+     * @param variant exact Ximalaya variant whose form is requested
+     * @return immutable Ximalaya client configuration form
+     */
+    @Override
+    public Scheme.Form form(final Vendor.Variant variant) {
+        final VendorManifest.Variant selected = variant(variant);
+        return VendorManifest.Forms.extended(
+                selected,
+                List.of(
+                        VendorManifest.Forms.field("deviceId", "Device identifier", Scheme.Form.Type.TEXT, true),
+                        VendorManifest.Forms
+                                .field("clientOsType", "Client operating-system type", Scheme.Form.Type.TEXT, true),
+                        VendorManifest.Forms.field("packageId", "Package identifier", Scheme.Form.Type.TEXT, true)));
+    }
+
+    /**
+     * Returns non-sensitive Ximalaya presentation metadata.
+     *
+     * @return immutable Ximalaya management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Ximalaya", "Ximalaya account authorization", "ximalaya");
+    }
+
+    /**
+     * Resolves the exact default Ximalaya manifest.
+     *
+     * @param variant requested Ximalaya variant
+     * @return immutable default manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (DEFAULT.equals(variant)) {
+            return VARIANT;
+        }
+        throw new ValidateException("Ximalaya Vendor variant is not supported");
+    }
+
+    /**
+     * Returns the sole supported Ximalaya variant.
+     *
+     * @return immutable singleton manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable Ximalaya routing identifier.
+     *
+     * @return Ximalaya platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Creates one exact Ximalaya deviation declaration.
      *
      * @param operation    affected public or Source operation
@@ -201,69 +264,6 @@ public class XimalayaManifest implements VendorManifest<XimalayaOptions> {
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
                 method, enveloped);
-    }
-
-    /**
-     * Returns the one-time Ximalaya client form including device and application selectors.
-     *
-     * @param variant exact Ximalaya variant whose form is requested
-     * @return immutable Ximalaya client configuration form
-     */
-    @Override
-    public Scheme.Form form(final Vendor.Variant variant) {
-        final VendorManifest.Variant selected = variant(variant);
-        return VendorManifest.Forms.extended(
-                selected,
-                List.of(
-                        VendorManifest.Forms.field("deviceId", "Device identifier", Scheme.Form.Type.TEXT, true),
-                        VendorManifest.Forms
-                                .field("clientOsType", "Client operating-system type", Scheme.Form.Type.TEXT, true),
-                        VendorManifest.Forms.field("packageId", "Package identifier", Scheme.Form.Type.TEXT, true)));
-    }
-
-    /**
-     * Returns the stable Ximalaya routing identifier.
-     *
-     * @return Ximalaya platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Ximalaya presentation metadata.
-     *
-     * @return immutable Ximalaya management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Ximalaya", "Ximalaya account authorization", "ximalaya");
-    }
-
-    /**
-     * Returns the sole supported Ximalaya variant.
-     *
-     * @return immutable singleton manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Resolves the exact default Ximalaya manifest.
-     *
-     * @param variant requested Ximalaya variant
-     * @return immutable default manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (DEFAULT.equals(variant)) {
-            return VARIANT;
-        }
-        throw new ValidateException("Ximalaya Vendor variant is not supported");
     }
 
     /**

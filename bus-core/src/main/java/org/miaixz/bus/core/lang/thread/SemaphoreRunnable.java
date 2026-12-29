@@ -54,15 +54,6 @@ public class SemaphoreRunnable implements Runnable {
     }
 
     /**
-     * Retrieves the {@link Semaphore} instance associated with this runnable.
-     *
-     * @return The {@link Semaphore} instance.
-     */
-    public Semaphore getSemaphore() {
-        return this.semaphore;
-    }
-
-    /**
      * Executes the wrapped runnable task, acquiring a permit from the semaphore before execution and releasing it
      * afterwards. If the thread is interrupted while acquiring a permit, its interrupted status is set.
      */
@@ -80,6 +71,15 @@ public class SemaphoreRunnable implements Runnable {
                 Thread.currentThread().interrupt();
             }
         }
+    }
+
+    /**
+     * Retrieves the {@link Semaphore} instance associated with this runnable.
+     *
+     * @return The {@link Semaphore} instance.
+     */
+    public Semaphore getSemaphore() {
+        return this.semaphore;
     }
 
 }

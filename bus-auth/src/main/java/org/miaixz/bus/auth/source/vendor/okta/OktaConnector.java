@@ -42,16 +42,6 @@ public class OktaConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Okta platform key.
-     *
-     * @return stable Okta platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return OktaManifest.ID;
-    }
-
-    /**
      * Binds the Okta manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -68,6 +58,16 @@ public class OktaConnector implements VendorConnector {
                 List.of(
                         VendorRegistry.adapter(OktaManifest.class, OktaSourceAdapter::new, OktaManifest.DEFAULT),
                         VendorRegistry.adapter(OktaManifest.class, OktaRealmAdapter::new, OktaManifest.MANAGEMENT)));
+    }
+
+    /**
+     * Returns the stable Okta platform key.
+     *
+     * @return stable Okta platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return OktaManifest.ID;
     }
 
 }

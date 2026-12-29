@@ -46,6 +46,19 @@ public class DefaultsEnvironmentPostProcessor implements EnvironmentContributor 
     }
 
     /**
+     * Returns the order value for this post-processor.
+     * <p>
+     * This places framework defaults after configuration selection and logging property derivation.
+     * </p>
+     *
+     * @return the precedence used to contribute Bus defaults during environment preparation
+     */
+    @Override
+    public int getOrder() {
+        return DEFAULTS_ORDER;
+    }
+
+    /**
      * Post-processes the environment to add default properties.
      * <p>
      * When {@code BootEnvironmentPropertyRegistry.BUS_PROPERTY_SOURCE} is absent, this adds the application version and
@@ -75,19 +88,6 @@ public class DefaultsEnvironmentPostProcessor implements EnvironmentContributor 
         PropertiesPropertySource propertySource = new PropertiesPropertySource(
                 BootEnvironmentPropertyRegistry.BUS_PROPERTY_SOURCE, properties);
         environment.getPropertySources().addLast(propertySource);
-    }
-
-    /**
-     * Returns the order value for this post-processor.
-     * <p>
-     * This places framework defaults after configuration selection and logging property derivation.
-     * </p>
-     *
-     * @return the precedence used to contribute Bus defaults during environment preparation
-     */
-    @Override
-    public int getOrder() {
-        return DEFAULTS_ORDER;
     }
 
 }

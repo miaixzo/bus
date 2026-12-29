@@ -252,50 +252,6 @@ public class EntitySchemaInitializer {
     }
 
     /**
-     * Applies explicit target namespace overrides to schema-local metadata.
-     *
-     * @param connection active JDBC connection
-     * @param config     initialization scope
-     * @param table      copied table metadata
-     * @throws SQLException when metadata cannot be read or the requested namespace is unsupported
-     */
-    private void applyNamespace(Connection connection, SchemaConfig config, TableMeta table) throws SQLException {
-        var metadata = connection.getMetaData();
-        if (StringKit.isNotBlank(config.targetCatalog())) {
-            if (!metadata.supportsCatalogsInTableDefinitions()) {
-                throw new SQLException("The database does not accept a target catalog in table definitions");
-            }
-            table.catalog(quotedNamespace(metadata.getIdentifierQuoteString(), config.targetCatalog()));
-        }
-        if (StringKit.isNotBlank(config.targetSchema())) {
-            if (!metadata.supportsSchemasInTableDefinitions()) {
-                throw new SQLException("The database does not accept a target schema in table definitions");
-            }
-            table.schema(quotedNamespace(metadata.getIdentifierQuoteString(), config.targetSchema()));
-        } else if (StringKit.isBlank(table.schema()) && metadata.supportsSchemasInTableDefinitions()) {
-            table.schema(quotedNamespace(metadata.getIdentifierQuoteString(), connection.getSchema()));
-        }
-    }
-
-    /**
-     * Quotes one physical namespace component using the JDBC driver's identifier delimiter.
-     *
-     * @param quote the driver-provided delimiter
-     * @param name  physical catalog or schema component
-     * @return quoted physical component or null for an unspecified namespace
-     * @throws SQLException when the namespace cannot be represented safely
-     */
-    private static String quotedNamespace(String quote, String name) throws SQLException {
-        if (StringKit.isBlank(name)) {
-            return null;
-        }
-        if (name.indexOf(0) >= 0 || StringKit.isBlank(quote) && !name.matches("[A-Za-z_][A-Za-z_0-9]*")) {
-            throw new SQLException("Invalid physical namespace");
-        }
-        return StringKit.isBlank(quote) ? name : quote + name.replace(quote, quote + quote) + quote;
-    }
-
-    /**
      * Applies physical table-name affix rules to schema-local table metadata.
      *
      * @param source          cached runtime table metadata
@@ -334,40 +290,100 @@ public class EntitySchemaInitializer {
     }
 
     /**
-     * Copies table metadata before schema-only table name or column order changes.
+     * Applies affixes to the simple table name while preserving an optional qualifier.
      *
-     * @param source cached table metadata
-     * @return copied table metadata
+     * @param tableName table name
+     * @param prefix    table prefix
+     * @param suffix    table suffix
+     * @return affixed table name
      */
-    private TableMeta copyTable(TableMeta source) {
-        TableMeta copy = TableMeta.of(source.entityClass()).table(source.table()).catalog(source.catalog())
-                .schema(source.schema()).comment(source.comment()).style(source.style())
-                .columns(new ArrayList<>(source.columns())).indexes(copyIndexes(source.indexes()))
-                .foreignKeys(copyForeignKeys(source.foreignKeys())).ready(source.ready()).excludeSuperClasses(
-                        source.excludeSuperClasses() == null ? null : source.excludeSuperClasses().clone());
-        PrimaryKeyMeta primaryKey = source.primaryKey();
-        copy.primaryKey(primaryKey == null ? null : PrimaryKeyMeta.of(primaryKey.name(), primaryKey.columns()));
-        return copy;
+    private String affixQualifiedTable(String tableName, String prefix, String suffix) {
+        int qualifierIndex = tableName.lastIndexOf(Symbol.C_DOT);
+        String qualifier = qualifierIndex < 0 ? Normal.EMPTY : tableName.substring(0, qualifierIndex + 1);
+        String simple = qualifierIndex < 0 ? tableName : tableName.substring(qualifierIndex + 1);
+        String actualPrefix = prefix == null || prefix.isBlank() || simple.startsWith(prefix) ? Normal.EMPTY : prefix;
+        String actualSuffix = suffix == null || suffix.isBlank() || simple.endsWith(suffix) ? Normal.EMPTY : suffix;
+        return qualifier + actualPrefix + simple + actualSuffix;
     }
 
     /**
-     * Copies index metadata into a mutable list.
+     * Tests whether a schema difference is allowed by dialect support and configuration.
      *
-     * @param indexes source index metadata
-     * @return copied index metadata
+     * @param dialect    the active dialect
+     * @param config     the schema configuration
+     * @param diff       the schema difference
+     * @param connection the active database connection
+     * @return {@code true} when the difference may be executed or scripted
+     * @throws SQLException when row-count checks fail
      */
-    private List<IndexMeta> copyIndexes(List<IndexMeta> indexes) {
-        List<IndexMeta> copies = new ArrayList<>();
-        if (indexes == null) {
-            return copies;
+    private boolean allowed(Dialect dialect, SchemaConfig config, SchemaDiff diff, Connection connection)
+            throws SQLException {
+        if (!dialect.supports(diff.type())) {
+            return false;
         }
-        for (IndexMeta index : indexes) {
-            copies.add(
-                    new IndexMeta().name(index.name()).generated(index.generated()).unique(index.unique())
-                            .predicate(index.predicate())
-                            .columns(index.columns() == null ? new ArrayList<>() : new ArrayList<>(index.columns())));
+        if (diff.tableCreated() && diff.type() != Behavior.CREATE_TABLE && !config.allowCreateTable()) {
+            return false;
         }
-        return copies;
+        if (config.mode() == Schema.CREATE) {
+            return switch (diff.type()) {
+                case CREATE_TABLE -> config.allowCreateTable();
+                case MODIFY_TABLE_COMMENT, MODIFY_COLUMN_COMMENT -> config.allowCreateTable()
+                        && config.allowModifyComment();
+                case CREATE_PRIMARY_KEY -> config.allowCreatePrimaryKey();
+                case CREATE_UNIQUE -> config.allowCreateUnique();
+                case CREATE_INDEX -> config.allowCreateIndex();
+                case CREATE_FOREIGN_KEY -> config.allowCreateForeignKey();
+                default -> false;
+            };
+        }
+        if (config.mode() != Schema.UPDATE && config.mode() != Schema.SCRIPT) {
+            return false;
+        }
+        if (diff.type() == Behavior.ADD_COLUMN
+                && (diff.columnMeta().id() || Boolean.FALSE.equals(diff.columnMeta().ddlNullable()))
+                && !hasDefault(diff.columnMeta()) && hasRows(connection, diff.tableMeta())) {
+            return false;
+        }
+        boolean allowed = switch (diff.type()) {
+            case CREATE_TABLE -> config.allowCreateTable();
+            case MODIFY_TABLE_COMMENT -> config.allowModifyComment()
+                    && (!diff.tableCreated() || config.allowCreateTable());
+            case ADD_COLUMN -> config.allowAddColumn();
+            case MODIFY_COLUMN_COMMENT -> {
+                if (!config.allowModifyComment()) {
+                    yield false;
+                }
+                if (diff.tableCreated()) {
+                    yield config.allowCreateTable();
+                }
+                yield !diff.columnCreated() || config.allowAddColumn();
+            }
+            case MODIFY_COLUMN_TYPE -> config.allowModifyType();
+            case MODIFY_COLUMN_LENGTH -> diff.riskLevel() == Risk.DANGEROUS ? config.allowShrinkLength()
+                    : config.allowExpandLength();
+            case MODIFY_COLUMN_DECIMAL -> diff.riskLevel() == Risk.DANGEROUS ? config.allowShrinkDecimal()
+                    : config.allowExpandDecimal();
+            case MODIFY_COLUMN_NULLABLE -> config.allowModifyNullable();
+            case RENAME_COLUMN -> config.allowRenameColumn();
+            case DROP_COLUMN -> config.allowDropColumn();
+            case DROP_COLUMN_DEFAULT, REORDER_COLUMNS -> true;
+            case CREATE_INDEX -> config.allowCreateIndex();
+            case DROP_INDEX -> config.allowDropIndex();
+            case CREATE_UNIQUE -> config.allowCreateUnique();
+            case DROP_UNIQUE -> config.allowDropUnique();
+            case CREATE_PRIMARY_KEY -> config.allowCreatePrimaryKey();
+            case DROP_PRIMARY_KEY -> config.allowDropPrimaryKey();
+            case CREATE_FOREIGN_KEY -> config.allowCreateForeignKey();
+            case DROP_FOREIGN_KEY -> config.allowDropForeignKey();
+            default -> false;
+        };
+        if (!allowed) {
+            return false;
+        }
+        if (diff.riskLevel() == Risk.DANGEROUS) {
+            return config.allowDangerous() && whitelisted(config, diff);
+        }
+        return true;
     }
 
     /**
@@ -403,122 +419,71 @@ public class EntitySchemaInitializer {
     }
 
     /**
-     * Generates a legal identifier with a stable digest when names would otherwise truncate or normalize together.
+     * Applies explicit target namespace overrides to schema-local metadata.
      *
-     * @param base   resolved physical table, columns, and optional predicate
-     * @param suffix ordinary index or unique index suffix
-     * @param limit  driver-reported relation name limit, or zero when unavailable
-     * @return the generated index identifier
+     * @param connection active JDBC connection
+     * @param config     initialization scope
+     * @param table      copied table metadata
+     * @throws SQLException when metadata cannot be read or the requested namespace is unsupported
      */
-    private String generatedIndexName(String base, String suffix, int limit) {
-        String safe = base.replaceAll("[^A-Za-z0-9_]", Symbol.UNDERLINE);
-        if (!safe.isEmpty() && Character.isDigit(safe.charAt(0)))
-            safe = Symbol.UNDERLINE + safe;
-        if (base.equals(safe) && (limit <= 0 || safe.length() + suffix.length() <= limit))
-            return safe + suffix;
-        String digest = UUID.nameUUIDFromBytes((base + suffix).getBytes(StandardCharsets.UTF_8)).toString()
-                .replace(Symbol.MINUS, Normal.EMPTY).substring(0, INDEX_DIGEST_LENGTH);
-        int prefixLength = limit <= 0 ? safe.length() : limit - digest.length() - suffix.length() - 1;
-        if (prefixLength <= 0)
-            return ("i" + digest).substring(0, Math.min(limit, digest.length() + 1));
-        return safe.substring(0, Math.min(safe.length(), prefixLength)) + Symbol.UNDERLINE + digest + suffix;
+    private void applyNamespace(Connection connection, SchemaConfig config, TableMeta table) throws SQLException {
+        var metadata = connection.getMetaData();
+        if (StringKit.isNotBlank(config.targetCatalog())) {
+            if (!metadata.supportsCatalogsInTableDefinitions()) {
+                throw new SQLException("The database does not accept a target catalog in table definitions");
+            }
+            table.catalog(quotedNamespace(metadata.getIdentifierQuoteString(), config.targetCatalog()));
+        }
+        if (StringKit.isNotBlank(config.targetSchema())) {
+            if (!metadata.supportsSchemasInTableDefinitions()) {
+                throw new SQLException("The database does not accept a target schema in table definitions");
+            }
+            table.schema(quotedNamespace(metadata.getIdentifierQuoteString(), config.targetSchema()));
+        } else if (StringKit.isBlank(table.schema()) && metadata.supportsSchemasInTableDefinitions()) {
+            table.schema(quotedNamespace(metadata.getIdentifierQuoteString(), connection.getSchema()));
+        }
     }
 
     /**
-     * Checks existing, conflicting and renamed indexes before executing any requested index DDL.
+     * Closes a schema initialization lock.
      *
-     * @param connection active schema connection
-     * @param dialect    the current database's schema behavior and capabilities
-     * @param config     schema execution permissions
-     * @param report     the initialization report
-     * @param table      target physical table
-     * @param snapshot   metadata observed under the table lock
-     * @param differ     the schema differ used to resolve expected indexes
-     * @throws SQLException when a managed index conflicts with existing metadata
+     * @param lock the lock to close
+     * @throws SQLException when lock release fails
      */
-    private void validateIndexes(
-            Connection connection,
-            Dialect dialect,
-            SchemaConfig config,
-            SchemaReport report,
-            TableMeta table,
-            TableSnapshot snapshot,
-            SchemaDiffer differ) throws SQLException {
-        List<IndexMeta> expected = differ.expectedIndexes(table);
-        Set<String> expectedNames = new HashSet<>();
-        for (IndexMeta index : expected) {
-            if (!expectedNames.add(snapshot.key(index.name())))
-                throw new SQLException(
-                        "Duplicate mapped index name: table=" + table.tableName() + ", index=" + index.name());
+    private void closeLock(AutoCloseable lock) throws SQLException {
+        if (lock == null) {
+            return;
         }
-        for (IndexMeta index : expected) {
-            Behavior operation = index.unique() ? Behavior.CREATE_UNIQUE : Behavior.CREATE_INDEX;
-            if (!dialect.supports(operation)
-                    || !(index.unique() ? config.allowCreateUnique() : config.allowCreateIndex()))
-                continue;
-            IndexMeta actual = differ.findIndex(snapshot, index);
-            if (actual != null) {
-                requireMatchingIndex(table, snapshot, actual, index, dialect);
-                warnIndexPresent(report, table, index, Stage.READ);
-            } else {
-                dialect.validateIndexName(connection, table, index);
-                IndexMeta legacy = differ.legacyIndex(snapshot, index, expectedNames);
-                if (legacy != null)
-                    throw new SQLException("Equivalent index requires an explicit rename: table=" + table.tableName()
-                            + ", existing=" + legacy.name() + ", expected=" + index.name());
+        try {
+            lock.close();
+        } catch (SQLException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new SQLException("Schema initialization lock release failed", e);
+        }
+    }
+
+    /**
+     * Attempts to close every acquired lock in reverse order even when a preceding release raises SQLException. The
+     * first release failure is retained and later failures are attached as suppressed exceptions.
+     *
+     * @param locks the locks to close
+     * @throws SQLException when lock release fails
+     */
+    private void closeLocks(List<AutoCloseable> locks) throws SQLException {
+        SQLException failure = null;
+        for (int i = locks.size() - 1; i >= 0; i--) {
+            try {
+                closeLock(locks.get(i));
+            } catch (SQLException e) {
+                if (failure == null)
+                    failure = e;
+                else
+                    failure.addSuppressed(e);
             }
         }
-    }
-
-    /**
-     * Rejects invalid, incomplete or differently defined indexes before accepting an existing object.
-     *
-     * @param table      target physical table
-     * @param snapshot   current table metadata
-     * @param actual     observed index with the expected name
-     * @param expected   the mapped definition
-     * @param operations the dialect that renders mapped column names
-     * @throws SQLException when equality cannot be confirmed
-     */
-    private void requireMatchingIndex(
-            TableMeta table,
-            TableSnapshot snapshot,
-            IndexMeta actual,
-            IndexMeta expected,
-            SchemaBehavior operations) throws SQLException {
-        String name = snapshot.actualKey(actual.name());
-        String namespace = snapshot.schema() == null ? snapshot.catalog() : snapshot.schema();
-        String target = "namespace=" + namespace + ", table=" + table.tableName() + ", index=" + expected.name();
-        if (snapshot.incompleteIndexes().contains(name))
-            throw new SQLException("Index definition is invalid or incomplete: " + target);
-        if (snapshot.primaryKey() != null && name.equals(snapshot.actualKey(snapshot.primaryKey().name())))
-            throw new SQLException("Index name belongs to the primary key: " + target);
-        if (!snapshot.matchesIndex(actual, expected, operations::column)) {
-            throw new SQLException("Index definition differs: " + target + ", expected columns=" + expected.columns()
-                    + ", unique=" + expected.unique() + ", predicate=" + expected.predicate() + ", found columns="
-                    + actual.columns() + ", unique=" + actual.unique() + ", predicate=" + actual.predicate());
-        }
-    }
-
-    /**
-     * Reports an existing verified index as a skipped creation rather than as executed DDL.
-     *
-     * @param report the initialization report
-     * @param table  target physical table
-     * @param index  verified index definition
-     * @param stage  the metadata read or creation phase that identified the existing index
-     */
-    private void warnIndexPresent(SchemaReport report, TableMeta table, IndexMeta index, Stage stage) {
-        String message = "Index creation skipped because an equivalent index already exists: table=" + table.tableName()
-                + ", index=" + index.name();
-        Logger.warn(false, "Mapper", "{}", message);
-        report.skippedSqls().add(message);
-        report.diagnose(
-                table.tableName(),
-                index.unique() ? Behavior.CREATE_UNIQUE.name() : Behavior.CREATE_INDEX.name(),
-                stage,
-                Status.ALREADY_PRESENT,
-                message);
+        if (failure != null)
+            throw failure;
     }
 
     /**
@@ -545,45 +510,167 @@ public class EntitySchemaInitializer {
     }
 
     /**
-     * Checks whether a logical table occurs in one side's ignore list.
+     * Copies index metadata into a mutable list.
      *
-     * @param tableName logical table name
-     * @param ignore    ignored logical table names
-     * @return {@code true} when the table should not be rewritten
+     * @param indexes source index metadata
+     * @return copied index metadata
      */
-    private boolean ignored(String tableName, List<String> ignore) {
-        if (tableName == null || ignore == null) {
-            return false;
+    private List<IndexMeta> copyIndexes(List<IndexMeta> indexes) {
+        List<IndexMeta> copies = new ArrayList<>();
+        if (indexes == null) {
+            return copies;
         }
-        return ignore.stream().anyMatch(tableName::equalsIgnoreCase);
+        for (IndexMeta index : indexes) {
+            copies.add(
+                    new IndexMeta().name(index.name()).generated(index.generated()).unique(index.unique())
+                            .predicate(index.predicate())
+                            .columns(index.columns() == null ? new ArrayList<>() : new ArrayList<>(index.columns())));
+        }
+        return copies;
     }
 
     /**
-     * Applies affixes to the simple table name while preserving an optional qualifier.
+     * Copies table metadata before schema-only table name or column order changes.
      *
-     * @param tableName table name
-     * @param prefix    table prefix
-     * @param suffix    table suffix
-     * @return affixed table name
+     * @param source cached table metadata
+     * @return copied table metadata
      */
-    private String affixQualifiedTable(String tableName, String prefix, String suffix) {
-        int qualifierIndex = tableName.lastIndexOf(Symbol.C_DOT);
-        String qualifier = qualifierIndex < 0 ? Normal.EMPTY : tableName.substring(0, qualifierIndex + 1);
-        String simple = qualifierIndex < 0 ? tableName : tableName.substring(qualifierIndex + 1);
-        String actualPrefix = prefix == null || prefix.isBlank() || simple.startsWith(prefix) ? Normal.EMPTY : prefix;
-        String actualSuffix = suffix == null || suffix.isBlank() || simple.endsWith(suffix) ? Normal.EMPTY : suffix;
-        return qualifier + actualPrefix + simple + actualSuffix;
+    private TableMeta copyTable(TableMeta source) {
+        TableMeta copy = TableMeta.of(source.entityClass()).table(source.table()).catalog(source.catalog())
+                .schema(source.schema()).comment(source.comment()).style(source.style())
+                .columns(new ArrayList<>(source.columns())).indexes(copyIndexes(source.indexes()))
+                .foreignKeys(copyForeignKeys(source.foreignKeys())).ready(source.ready()).excludeSuperClasses(
+                        source.excludeSuperClasses() == null ? null : source.excludeSuperClasses().clone());
+        PrimaryKeyMeta primaryKey = source.primaryKey();
+        copy.primaryKey(primaryKey == null ? null : PrimaryKeyMeta.of(primaryKey.name(), primaryKey.columns()));
+        return copy;
     }
 
     /**
-     * Returns the simple table name without qualifier.
+     * Builds the table-local key used to propagate a blocked or failed structural operation to dependent steps. Index
+     * and primary-key replacements share a key across their drop/create operations.
      *
-     * @param tableName table name
-     * @return simple table name
+     * @param diff the planned structural difference
+     * @return the table-qualified index, primary-key, column, or operation key
      */
-    private String simpleTableName(String tableName) {
-        int qualifierIndex = tableName == null ? -1 : tableName.lastIndexOf(Symbol.C_DOT);
-        return qualifierIndex < 0 ? tableName : tableName.substring(qualifierIndex + 1);
+    private String dependencyKey(SchemaDiff diff) {
+        String table = diff.tableMeta().tableName();
+        if (diff.index() != null)
+            return table + ".index." + diff.index().name();
+        if (diff.primaryKey() != null)
+            return table + ".primaryKey";
+        if (diff.columnMeta() != null)
+            return table + ".column." + diff.columnMeta().column();
+        if (diff.actualColumn() != null)
+            return table + ".column." + diff.actualColumn().name();
+        return table + Symbol.DOT + diff.type();
+    }
+
+    /**
+     * Tests whether an entity class is excluded by configuration.
+     *
+     * @param entityClass the entity class
+     * @param config      the schema configuration
+     * @return {@code true} when excluded
+     */
+    private boolean excluded(Class<?> entityClass, SchemaConfig config) {
+        String name = entityClass.getName();
+        if (!config.includeEntities().isEmpty() && !config.includeEntities().contains(name)) {
+            return true;
+        }
+        return config.excludeEntities().contains(name);
+    }
+
+    /**
+     * Tests whether a table is excluded by configuration.
+     *
+     * @param table  the table metadata
+     * @param config the schema configuration
+     * @return {@code true} when excluded
+     * @throws NullPointerException if the table metadata or its table name is null
+     */
+    private boolean excluded(TableMeta table, SchemaConfig config) {
+        String physicalTableName = Objects.requireNonNull(table.tableName(), "Schema table name must not be null");
+        String name = StringKit.toLowerCase(physicalTableName);
+        if (!config.includeTables().isEmpty()
+                && config.includeTables().stream().noneMatch(tableName -> tableName.equalsIgnoreCase(name))) {
+            return true;
+        }
+        return config.excludeTables().stream().anyMatch(tableName -> tableName.equalsIgnoreCase(name));
+    }
+
+    /**
+     * Executes a native change or publishes a checked replacement in an isolated transaction.
+     *
+     * @param connection active maintenance connection
+     * @param diff       prepared SQL and its optional pre-cutover row comparison
+     * @throws SQLException when structural SQL or row verification fails
+     */
+    private void executeDifference(Connection connection, SchemaDiff diff) throws SQLException {
+        if (diff.verification() == null) {
+            executeStatements(connection, diff.preparation());
+            return;
+        }
+        if (!connection.getAutoCommit()) {
+            throw new SQLException("A verified table replacement requires its own transaction");
+        }
+        connection.setAutoCommit(false);
+        try {
+            executeStatements(connection, diff.preparation());
+            try (var statement = connection.createStatement();
+                    var result = statement.executeQuery(diff.verification())) {
+                if (!result.next() || !result.getBoolean(1) || result.wasNull()) {
+                    throw new SQLException("Replacement data or metadata differs from the original table");
+                }
+            }
+            executeStatements(connection, diff.cutover());
+            connection.commit();
+        } catch (SQLException | RuntimeException failure) {
+            try {
+                connection.rollback();
+            } catch (SQLException rollbackFailure) {
+                failure.addSuppressed(rollbackFailure);
+                throw failure;
+            }
+            try {
+                connection.setAutoCommit(true);
+            } catch (SQLException resetFailure) {
+                failure.addSuppressed(resetFailure);
+            }
+            throw failure;
+        }
+        connection.setAutoCommit(true);
+    }
+
+    /**
+     * Keeps an open transactional DDL session usable for a metadata reread after a failed index creation.
+     *
+     * @param connection active schema connection
+     * @param diff       the index creation to execute
+     * @throws SQLException if the DDL or savepoint handling fails
+     */
+    private void executeIndexDifference(Connection connection, SchemaDiff diff) throws SQLException {
+        Savepoint savepoint = null;
+        if (!connection.getAutoCommit()) {
+            var metadata = connection.getMetaData();
+            if (metadata.supportsDataDefinitionAndDataManipulationTransactions() && metadata.supportsSavepoints())
+                savepoint = connection.setSavepoint();
+        }
+        try {
+            executeDifference(connection, diff);
+        } catch (SQLException failure) {
+            if (savepoint != null) {
+                try {
+                    connection.rollback(savepoint);
+                    connection.releaseSavepoint(savepoint);
+                } catch (SQLException recoveryFailure) {
+                    failure.addSuppressed(recoveryFailure);
+                }
+            }
+            throw failure;
+        }
+        if (savepoint != null)
+            connection.releaseSavepoint(savepoint);
     }
 
     /**
@@ -698,44 +785,84 @@ public class EntitySchemaInitializer {
     }
 
     /**
-     * Validates names reserved by the complete batch before the first DDL statement is run.
+     * Executes ordered structural statements using the current transaction.
      *
      * @param connection active schema connection
-     * @param operations the database's index naming rules
-     * @param prepared   the complete, permitted DDL plan
-     * @throws SQLException when two planned objects compete for one physical name
+     * @param statements generated SQL in execution order
+     * @throws SQLException if a statement fails
      */
-    private void validatePlannedIndexNames(Connection connection, SchemaBehavior operations, List<SchemaDiff> prepared)
-            throws SQLException {
-        if (prepared.stream()
-                .noneMatch(diff -> diff.type() == Behavior.CREATE_INDEX || diff.type() == Behavior.CREATE_UNIQUE))
-            return;
-        Map<IndexName, SchemaDiff> names = new LinkedHashMap<>();
-        Map<IndexName, TableMeta> relations = new LinkedHashMap<>();
-        boolean sharedRelations = operations.indexNamesShareTableNamespace();
-        var rules = IdentifierValidator.metadataRules(connection.getMetaData());
-        for (SchemaDiff diff : prepared) {
-            TableMeta table = diff.tableMeta();
-            if (sharedRelations && diff.type() == Behavior.CREATE_TABLE) {
-                String tableName = rules.parts(table.table()).getLast();
-                relations.put(operations.indexName(connection, table, new IndexMeta().name(tableName)), table);
-            } else if (sharedRelations && diff.type() == Behavior.CREATE_PRIMARY_KEY && diff.primaryKey() != null
-                    && StringKit.isNotBlank(diff.primaryKey().name())) {
-                relations.put(
-                        operations.indexName(connection, table, new IndexMeta().name(diff.primaryKey().name())),
-                        table);
-            } else if (diff.type() == Behavior.CREATE_INDEX || diff.type() == Behavior.CREATE_UNIQUE) {
-                IndexName name = operations.indexName(connection, table, diff.index());
-                SchemaDiff previous = names.putIfAbsent(name, diff);
-                if (previous != null)
-                    throw plannedIndexConflict(diff, previous.tableMeta());
+    private void executeStatements(Connection connection, List<String> statements) throws SQLException {
+        try (Statement statement = connection.createStatement()) {
+            for (String sql : statements) {
+                statement.execute(sql);
             }
         }
-        for (Map.Entry<IndexName, SchemaDiff> entry : names.entrySet()) {
-            TableMeta owner = relations.get(entry.getKey());
-            if (owner != null)
-                throw plannedIndexConflict(entry.getValue(), owner);
+    }
+
+    /**
+     * Generates a legal identifier with a stable digest when names would otherwise truncate or normalize together.
+     *
+     * @param base   resolved physical table, columns, and optional predicate
+     * @param suffix ordinary index or unique index suffix
+     * @param limit  driver-reported relation name limit, or zero when unavailable
+     * @return the generated index identifier
+     */
+    private String generatedIndexName(String base, String suffix, int limit) {
+        String safe = base.replaceAll("[^A-Za-z0-9_]", Symbol.UNDERLINE);
+        if (!safe.isEmpty() && Character.isDigit(safe.charAt(0)))
+            safe = Symbol.UNDERLINE + safe;
+        if (base.equals(safe) && (limit <= 0 || safe.length() + suffix.length() <= limit))
+            return safe + suffix;
+        String digest = UUID.nameUUIDFromBytes((base + suffix).getBytes(StandardCharsets.UTF_8)).toString()
+                .replace(Symbol.MINUS, Normal.EMPTY).substring(0, INDEX_DIGEST_LENGTH);
+        int prefixLength = limit <= 0 ? safe.length() : limit - digest.length() - suffix.length() - 1;
+        if (prefixLength <= 0)
+            return ("i" + digest).substring(0, Math.min(limit, digest.length() + 1));
+        return safe.substring(0, Math.min(safe.length(), prefixLength)) + Symbol.UNDERLINE + digest + suffix;
+    }
+
+    /**
+     * Tests whether a column definition contains a database default.
+     *
+     * @param column the column metadata
+     * @return {@code true} when a default clause is present
+     */
+    private boolean hasDefault(ColumnMeta column) {
+        return column.columnDefinition() != null
+                && StringKit.toUpperCase(column.columnDefinition()).contains(" DEFAULT ");
+    }
+
+    /**
+     * Tests whether a table contains rows.
+     *
+     * @param connection the active database connection
+     * @param table      the table metadata
+     * @return {@code true} when the table contains rows
+     * @throws SQLException when the row-count query fails
+     */
+    private boolean hasRows(Connection connection, TableMeta table) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM " + table.tableName();
+        try (Statement statement = connection.createStatement(); ResultSet rs = statement.executeQuery(sql)) {
+            return rs.next() && rs.getLong(1) > 0;
+        } catch (SQLException e) {
+            String context = "entity=" + (table.entityClass() == null ? null : table.entityClass().getName())
+                    + ", table=" + table.tableName() + ", sql=" + sql;
+            throw new SQLException("Schema row-count check failed: " + context, e.getSQLState(), e.getErrorCode(), e);
         }
+    }
+
+    /**
+     * Checks whether a logical table occurs in one side's ignore list.
+     *
+     * @param tableName logical table name
+     * @param ignore    ignored logical table names
+     * @return {@code true} when the table should not be rewritten
+     */
+    private boolean ignored(String tableName, List<String> ignore) {
+        if (tableName == null || ignore == null) {
+            return false;
+        }
+        return ignore.stream().anyMatch(tableName::equalsIgnoreCase);
     }
 
     /**
@@ -748,122 +875,6 @@ public class EntitySchemaInitializer {
     private SQLException plannedIndexConflict(SchemaDiff diff, TableMeta owner) {
         return new SQLException("Planned index name conflict: index=" + diff.index().name() + ", target="
                 + diff.tableMeta().tableName() + ", also planned for " + owner.tableName());
-    }
-
-    /**
-     * Rereads the target after an index DDL failure and only accepts a confirmed, equivalent index.
-     *
-     * @param connection active schema connection
-     * @param operations schema behavior for the current database
-     * @param report     the execution report
-     * @param diff       the failed index creation
-     * @param failure    the original creation failure
-     * @return whether another writer established the exact intended definition
-     * @throws SQLException when a different owner or definition is found or metadata cannot be read
-     */
-    private boolean verifyConcurrentIndex(
-            Connection connection,
-            SchemaBehavior operations,
-            SchemaReport report,
-            SchemaDiff diff,
-            SQLException failure) throws SQLException {
-        TableMeta table = diff.tableMeta();
-        IndexMeta index = diff.index();
-        String state = failure.getSQLState();
-        boolean duplicate = operations.isDuplicateIndexName(failure);
-        if (!duplicate && state != null && (state.startsWith("23") || state.startsWith("28") || state.startsWith("08")
-                || "42501".equals(state)))
-            return false;
-        try {
-            operations.validateIndexName(connection, table, index);
-            TableSnapshot snapshot = operations.readTable(connection, table);
-            IndexMeta actual = new SchemaDiffer(operations).findIndex(snapshot, index);
-            if (actual == null) {
-                if (duplicate)
-                    throw new SQLException("Duplicate index name could not be verified: schema=" + snapshot.schema()
-                            + ", table=" + table.tableName() + ", index=" + index.name());
-                return false;
-            }
-            requireMatchingIndex(table, snapshot, actual, index, operations);
-        } catch (SQLException conflict) {
-            conflict.addSuppressed(failure);
-            throw conflict;
-        }
-        warnIndexPresent(report, table, index, Stage.EXECUTE);
-        return true;
-    }
-
-    /**
-     * Keeps an open transactional DDL session usable for a metadata reread after a failed index creation.
-     *
-     * @param connection active schema connection
-     * @param diff       the index creation to execute
-     * @throws SQLException if the DDL or savepoint handling fails
-     */
-    private void executeIndexDifference(Connection connection, SchemaDiff diff) throws SQLException {
-        Savepoint savepoint = null;
-        if (!connection.getAutoCommit()) {
-            var metadata = connection.getMetaData();
-            if (metadata.supportsDataDefinitionAndDataManipulationTransactions() && metadata.supportsSavepoints())
-                savepoint = connection.setSavepoint();
-        }
-        try {
-            executeDifference(connection, diff);
-        } catch (SQLException failure) {
-            if (savepoint != null) {
-                try {
-                    connection.rollback(savepoint);
-                    connection.releaseSavepoint(savepoint);
-                } catch (SQLException recoveryFailure) {
-                    failure.addSuppressed(recoveryFailure);
-                }
-            }
-            throw failure;
-        }
-        if (savepoint != null)
-            connection.releaseSavepoint(savepoint);
-    }
-
-    /**
-     * Attempts to close every acquired lock in reverse order even when a preceding release raises SQLException. The
-     * first release failure is retained and later failures are attached as suppressed exceptions.
-     *
-     * @param locks the locks to close
-     * @throws SQLException when lock release fails
-     */
-    private void closeLocks(List<AutoCloseable> locks) throws SQLException {
-        SQLException failure = null;
-        for (int i = locks.size() - 1; i >= 0; i--) {
-            try {
-                closeLock(locks.get(i));
-            } catch (SQLException e) {
-                if (failure == null)
-                    failure = e;
-                else
-                    failure.addSuppressed(e);
-            }
-        }
-        if (failure != null)
-            throw failure;
-    }
-
-    /**
-     * Closes a schema initialization lock.
-     *
-     * @param lock the lock to close
-     * @throws SQLException when lock release fails
-     */
-    private void closeLock(AutoCloseable lock) throws SQLException {
-        if (lock == null) {
-            return;
-        }
-        try {
-            lock.close();
-        } catch (SQLException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new SQLException("Schema initialization lock release failed", e);
-        }
     }
 
     /**
@@ -937,161 +948,62 @@ public class EntitySchemaInitializer {
     }
 
     /**
-     * Builds the table-local key used to propagate a blocked or failed structural operation to dependent steps. Index
-     * and primary-key replacements share a key across their drop/create operations.
+     * Quotes one physical namespace component using the JDBC driver's identifier delimiter.
      *
-     * @param diff the planned structural difference
-     * @return the table-qualified index, primary-key, column, or operation key
+     * @param quote the driver-provided delimiter
+     * @param name  physical catalog or schema component
+     * @return quoted physical component or null for an unspecified namespace
+     * @throws SQLException when the namespace cannot be represented safely
      */
-    private String dependencyKey(SchemaDiff diff) {
-        String table = diff.tableMeta().tableName();
-        if (diff.index() != null)
-            return table + ".index." + diff.index().name();
-        if (diff.primaryKey() != null)
-            return table + ".primaryKey";
-        if (diff.columnMeta() != null)
-            return table + ".column." + diff.columnMeta().column();
-        if (diff.actualColumn() != null)
-            return table + ".column." + diff.actualColumn().name();
-        return table + Symbol.DOT + diff.type();
+    private static String quotedNamespace(String quote, String name) throws SQLException {
+        if (StringKit.isBlank(name)) {
+            return null;
+        }
+        if (name.indexOf(0) >= 0 || StringKit.isBlank(quote) && !name.matches("[A-Za-z_][A-Za-z_0-9]*")) {
+            throw new SQLException("Invalid physical namespace");
+        }
+        return StringKit.isBlank(quote) ? name : quote + name.replace(quote, quote + quote) + quote;
     }
 
     /**
-     * Tests whether a schema difference is allowed by dialect support and configuration.
+     * Rejects invalid, incomplete or differently defined indexes before accepting an existing object.
      *
-     * @param dialect    the active dialect
-     * @param config     the schema configuration
-     * @param diff       the schema difference
-     * @param connection the active database connection
-     * @return {@code true} when the difference may be executed or scripted
-     * @throws SQLException when row-count checks fail
+     * @param table      target physical table
+     * @param snapshot   current table metadata
+     * @param actual     observed index with the expected name
+     * @param expected   the mapped definition
+     * @param operations the dialect that renders mapped column names
+     * @throws SQLException when equality cannot be confirmed
      */
-    private boolean allowed(Dialect dialect, SchemaConfig config, SchemaDiff diff, Connection connection)
-            throws SQLException {
-        if (!dialect.supports(diff.type())) {
-            return false;
+    private void requireMatchingIndex(
+            TableMeta table,
+            TableSnapshot snapshot,
+            IndexMeta actual,
+            IndexMeta expected,
+            SchemaBehavior operations) throws SQLException {
+        String name = snapshot.actualKey(actual.name());
+        String namespace = snapshot.schema() == null ? snapshot.catalog() : snapshot.schema();
+        String target = "namespace=" + namespace + ", table=" + table.tableName() + ", index=" + expected.name();
+        if (snapshot.incompleteIndexes().contains(name))
+            throw new SQLException("Index definition is invalid or incomplete: " + target);
+        if (snapshot.primaryKey() != null && name.equals(snapshot.actualKey(snapshot.primaryKey().name())))
+            throw new SQLException("Index name belongs to the primary key: " + target);
+        if (!snapshot.matchesIndex(actual, expected, operations::column)) {
+            throw new SQLException("Index definition differs: " + target + ", expected columns=" + expected.columns()
+                    + ", unique=" + expected.unique() + ", predicate=" + expected.predicate() + ", found columns="
+                    + actual.columns() + ", unique=" + actual.unique() + ", predicate=" + actual.predicate());
         }
-        if (diff.tableCreated() && diff.type() != Behavior.CREATE_TABLE && !config.allowCreateTable()) {
-            return false;
-        }
-        if (config.mode() == Schema.CREATE) {
-            return switch (diff.type()) {
-                case CREATE_TABLE -> config.allowCreateTable();
-                case MODIFY_TABLE_COMMENT, MODIFY_COLUMN_COMMENT -> config.allowCreateTable()
-                        && config.allowModifyComment();
-                case CREATE_PRIMARY_KEY -> config.allowCreatePrimaryKey();
-                case CREATE_UNIQUE -> config.allowCreateUnique();
-                case CREATE_INDEX -> config.allowCreateIndex();
-                case CREATE_FOREIGN_KEY -> config.allowCreateForeignKey();
-                default -> false;
-            };
-        }
-        if (config.mode() != Schema.UPDATE && config.mode() != Schema.SCRIPT) {
-            return false;
-        }
-        if (diff.type() == Behavior.ADD_COLUMN
-                && (diff.columnMeta().id() || Boolean.FALSE.equals(diff.columnMeta().ddlNullable()))
-                && !hasDefault(diff.columnMeta()) && hasRows(connection, diff.tableMeta())) {
-            return false;
-        }
-        boolean allowed = switch (diff.type()) {
-            case CREATE_TABLE -> config.allowCreateTable();
-            case MODIFY_TABLE_COMMENT -> config.allowModifyComment()
-                    && (!diff.tableCreated() || config.allowCreateTable());
-            case ADD_COLUMN -> config.allowAddColumn();
-            case MODIFY_COLUMN_COMMENT -> {
-                if (!config.allowModifyComment()) {
-                    yield false;
-                }
-                if (diff.tableCreated()) {
-                    yield config.allowCreateTable();
-                }
-                yield !diff.columnCreated() || config.allowAddColumn();
-            }
-            case MODIFY_COLUMN_TYPE -> config.allowModifyType();
-            case MODIFY_COLUMN_LENGTH -> diff.riskLevel() == Risk.DANGEROUS ? config.allowShrinkLength()
-                    : config.allowExpandLength();
-            case MODIFY_COLUMN_DECIMAL -> diff.riskLevel() == Risk.DANGEROUS ? config.allowShrinkDecimal()
-                    : config.allowExpandDecimal();
-            case MODIFY_COLUMN_NULLABLE -> config.allowModifyNullable();
-            case RENAME_COLUMN -> config.allowRenameColumn();
-            case DROP_COLUMN -> config.allowDropColumn();
-            case DROP_COLUMN_DEFAULT, REORDER_COLUMNS -> true;
-            case CREATE_INDEX -> config.allowCreateIndex();
-            case DROP_INDEX -> config.allowDropIndex();
-            case CREATE_UNIQUE -> config.allowCreateUnique();
-            case DROP_UNIQUE -> config.allowDropUnique();
-            case CREATE_PRIMARY_KEY -> config.allowCreatePrimaryKey();
-            case DROP_PRIMARY_KEY -> config.allowDropPrimaryKey();
-            case CREATE_FOREIGN_KEY -> config.allowCreateForeignKey();
-            case DROP_FOREIGN_KEY -> config.allowDropForeignKey();
-            default -> false;
-        };
-        if (!allowed) {
-            return false;
-        }
-        if (diff.riskLevel() == Risk.DANGEROUS) {
-            return config.allowDangerous() && whitelisted(config, diff);
-        }
-        return true;
     }
 
     /**
-     * Executes a native change or publishes a checked replacement in an isolated transaction.
+     * Returns the simple table name without qualifier.
      *
-     * @param connection active maintenance connection
-     * @param diff       prepared SQL and its optional pre-cutover row comparison
-     * @throws SQLException when structural SQL or row verification fails
+     * @param tableName table name
+     * @return simple table name
      */
-    private void executeDifference(Connection connection, SchemaDiff diff) throws SQLException {
-        if (diff.verification() == null) {
-            executeStatements(connection, diff.preparation());
-            return;
-        }
-        if (!connection.getAutoCommit()) {
-            throw new SQLException("A verified table replacement requires its own transaction");
-        }
-        connection.setAutoCommit(false);
-        try {
-            executeStatements(connection, diff.preparation());
-            try (var statement = connection.createStatement();
-                    var result = statement.executeQuery(diff.verification())) {
-                if (!result.next() || !result.getBoolean(1) || result.wasNull()) {
-                    throw new SQLException("Replacement data or metadata differs from the original table");
-                }
-            }
-            executeStatements(connection, diff.cutover());
-            connection.commit();
-        } catch (SQLException | RuntimeException failure) {
-            try {
-                connection.rollback();
-            } catch (SQLException rollbackFailure) {
-                failure.addSuppressed(rollbackFailure);
-                throw failure;
-            }
-            try {
-                connection.setAutoCommit(true);
-            } catch (SQLException resetFailure) {
-                failure.addSuppressed(resetFailure);
-            }
-            throw failure;
-        }
-        connection.setAutoCommit(true);
-    }
-
-    /**
-     * Executes ordered structural statements using the current transaction.
-     *
-     * @param connection active schema connection
-     * @param statements generated SQL in execution order
-     * @throws SQLException if a statement fails
-     */
-    private void executeStatements(Connection connection, List<String> statements) throws SQLException {
-        try (Statement statement = connection.createStatement()) {
-            for (String sql : statements) {
-                statement.execute(sql);
-            }
-        }
+    private String simpleTableName(String tableName) {
+        int qualifierIndex = tableName == null ? -1 : tableName.lastIndexOf(Symbol.C_DOT);
+        return qualifierIndex < 0 ? tableName : tableName.substring(qualifierIndex + 1);
     }
 
     /**
@@ -1133,33 +1045,154 @@ public class EntitySchemaInitializer {
     }
 
     /**
-     * Tests whether a table contains rows.
+     * Checks existing, conflicting and renamed indexes before executing any requested index DDL.
      *
-     * @param connection the active database connection
-     * @param table      the table metadata
-     * @return {@code true} when the table contains rows
-     * @throws SQLException when the row-count query fails
+     * @param connection active schema connection
+     * @param dialect    the current database's schema behavior and capabilities
+     * @param config     schema execution permissions
+     * @param report     the initialization report
+     * @param table      target physical table
+     * @param snapshot   metadata observed under the table lock
+     * @param differ     the schema differ used to resolve expected indexes
+     * @throws SQLException when a managed index conflicts with existing metadata
      */
-    private boolean hasRows(Connection connection, TableMeta table) throws SQLException {
-        String sql = "SELECT COUNT(*) FROM " + table.tableName();
-        try (Statement statement = connection.createStatement(); ResultSet rs = statement.executeQuery(sql)) {
-            return rs.next() && rs.getLong(1) > 0;
-        } catch (SQLException e) {
-            String context = "entity=" + (table.entityClass() == null ? null : table.entityClass().getName())
-                    + ", table=" + table.tableName() + ", sql=" + sql;
-            throw new SQLException("Schema row-count check failed: " + context, e.getSQLState(), e.getErrorCode(), e);
+    private void validateIndexes(
+            Connection connection,
+            Dialect dialect,
+            SchemaConfig config,
+            SchemaReport report,
+            TableMeta table,
+            TableSnapshot snapshot,
+            SchemaDiffer differ) throws SQLException {
+        List<IndexMeta> expected = differ.expectedIndexes(table);
+        Set<String> expectedNames = new HashSet<>();
+        for (IndexMeta index : expected) {
+            if (!expectedNames.add(snapshot.key(index.name())))
+                throw new SQLException(
+                        "Duplicate mapped index name: table=" + table.tableName() + ", index=" + index.name());
+        }
+        for (IndexMeta index : expected) {
+            Behavior operation = index.unique() ? Behavior.CREATE_UNIQUE : Behavior.CREATE_INDEX;
+            if (!dialect.supports(operation)
+                    || !(index.unique() ? config.allowCreateUnique() : config.allowCreateIndex()))
+                continue;
+            IndexMeta actual = differ.findIndex(snapshot, index);
+            if (actual != null) {
+                requireMatchingIndex(table, snapshot, actual, index, dialect);
+                warnIndexPresent(report, table, index, Stage.READ);
+            } else {
+                dialect.validateIndexName(connection, table, index);
+                IndexMeta legacy = differ.legacyIndex(snapshot, index, expectedNames);
+                if (legacy != null)
+                    throw new SQLException("Equivalent index requires an explicit rename: table=" + table.tableName()
+                            + ", existing=" + legacy.name() + ", expected=" + index.name());
+            }
         }
     }
 
     /**
-     * Tests whether a column definition contains a database default.
+     * Validates names reserved by the complete batch before the first DDL statement is run.
      *
-     * @param column the column metadata
-     * @return {@code true} when a default clause is present
+     * @param connection active schema connection
+     * @param operations the database's index naming rules
+     * @param prepared   the complete, permitted DDL plan
+     * @throws SQLException when two planned objects compete for one physical name
      */
-    private boolean hasDefault(ColumnMeta column) {
-        return column.columnDefinition() != null
-                && StringKit.toUpperCase(column.columnDefinition()).contains(" DEFAULT ");
+    private void validatePlannedIndexNames(Connection connection, SchemaBehavior operations, List<SchemaDiff> prepared)
+            throws SQLException {
+        if (prepared.stream()
+                .noneMatch(diff -> diff.type() == Behavior.CREATE_INDEX || diff.type() == Behavior.CREATE_UNIQUE))
+            return;
+        Map<IndexName, SchemaDiff> names = new LinkedHashMap<>();
+        Map<IndexName, TableMeta> relations = new LinkedHashMap<>();
+        boolean sharedRelations = operations.indexNamesShareTableNamespace();
+        var rules = IdentifierValidator.metadataRules(connection.getMetaData());
+        for (SchemaDiff diff : prepared) {
+            TableMeta table = diff.tableMeta();
+            if (sharedRelations && diff.type() == Behavior.CREATE_TABLE) {
+                String tableName = rules.parts(table.table()).getLast();
+                relations.put(operations.indexName(connection, table, new IndexMeta().name(tableName)), table);
+            } else if (sharedRelations && diff.type() == Behavior.CREATE_PRIMARY_KEY && diff.primaryKey() != null
+                    && StringKit.isNotBlank(diff.primaryKey().name())) {
+                relations.put(
+                        operations.indexName(connection, table, new IndexMeta().name(diff.primaryKey().name())),
+                        table);
+            } else if (diff.type() == Behavior.CREATE_INDEX || diff.type() == Behavior.CREATE_UNIQUE) {
+                IndexName name = operations.indexName(connection, table, diff.index());
+                SchemaDiff previous = names.putIfAbsent(name, diff);
+                if (previous != null)
+                    throw plannedIndexConflict(diff, previous.tableMeta());
+            }
+        }
+        for (Map.Entry<IndexName, SchemaDiff> entry : names.entrySet()) {
+            TableMeta owner = relations.get(entry.getKey());
+            if (owner != null)
+                throw plannedIndexConflict(entry.getValue(), owner);
+        }
+    }
+
+    /**
+     * Rereads the target after an index DDL failure and only accepts a confirmed, equivalent index.
+     *
+     * @param connection active schema connection
+     * @param operations schema behavior for the current database
+     * @param report     the execution report
+     * @param diff       the failed index creation
+     * @param failure    the original creation failure
+     * @return whether another writer established the exact intended definition
+     * @throws SQLException when a different owner or definition is found or metadata cannot be read
+     */
+    private boolean verifyConcurrentIndex(
+            Connection connection,
+            SchemaBehavior operations,
+            SchemaReport report,
+            SchemaDiff diff,
+            SQLException failure) throws SQLException {
+        TableMeta table = diff.tableMeta();
+        IndexMeta index = diff.index();
+        String state = failure.getSQLState();
+        boolean duplicate = operations.isDuplicateIndexName(failure);
+        if (!duplicate && state != null && (state.startsWith("23") || state.startsWith("28") || state.startsWith("08")
+                || "42501".equals(state)))
+            return false;
+        try {
+            operations.validateIndexName(connection, table, index);
+            TableSnapshot snapshot = operations.readTable(connection, table);
+            IndexMeta actual = new SchemaDiffer(operations).findIndex(snapshot, index);
+            if (actual == null) {
+                if (duplicate)
+                    throw new SQLException("Duplicate index name could not be verified: schema=" + snapshot.schema()
+                            + ", table=" + table.tableName() + ", index=" + index.name());
+                return false;
+            }
+            requireMatchingIndex(table, snapshot, actual, index, operations);
+        } catch (SQLException conflict) {
+            conflict.addSuppressed(failure);
+            throw conflict;
+        }
+        warnIndexPresent(report, table, index, Stage.EXECUTE);
+        return true;
+    }
+
+    /**
+     * Reports an existing verified index as a skipped creation rather than as executed DDL.
+     *
+     * @param report the initialization report
+     * @param table  target physical table
+     * @param index  verified index definition
+     * @param stage  the metadata read or creation phase that identified the existing index
+     */
+    private void warnIndexPresent(SchemaReport report, TableMeta table, IndexMeta index, Stage stage) {
+        String message = "Index creation skipped because an equivalent index already exists: table=" + table.tableName()
+                + ", index=" + index.name();
+        Logger.warn(false, "Mapper", "{}", message);
+        report.skippedSqls().add(message);
+        report.diagnose(
+                table.tableName(),
+                index.unique() ? Behavior.CREATE_UNIQUE.name() : Behavior.CREATE_INDEX.name(),
+                stage,
+                Status.ALREADY_PRESENT,
+                message);
     }
 
     /**
@@ -1182,39 +1215,6 @@ public class EntitySchemaInitializer {
     }
 
     /**
-     * Tests whether an entity class is excluded by configuration.
-     *
-     * @param entityClass the entity class
-     * @param config      the schema configuration
-     * @return {@code true} when excluded
-     */
-    private boolean excluded(Class<?> entityClass, SchemaConfig config) {
-        String name = entityClass.getName();
-        if (!config.includeEntities().isEmpty() && !config.includeEntities().contains(name)) {
-            return true;
-        }
-        return config.excludeEntities().contains(name);
-    }
-
-    /**
-     * Tests whether a table is excluded by configuration.
-     *
-     * @param table  the table metadata
-     * @param config the schema configuration
-     * @return {@code true} when excluded
-     * @throws NullPointerException if the table metadata or its table name is null
-     */
-    private boolean excluded(TableMeta table, SchemaConfig config) {
-        String physicalTableName = Objects.requireNonNull(table.tableName(), "Schema table name must not be null");
-        String name = StringKit.toLowerCase(physicalTableName);
-        if (!config.includeTables().isEmpty()
-                && config.includeTables().stream().noneMatch(tableName -> tableName.equalsIgnoreCase(name))) {
-            return true;
-        }
-        return config.excludeTables().stream().anyMatch(tableName -> tableName.equalsIgnoreCase(name));
-    }
-
-    /**
      * Writes generated SQL statements to the configured script location.
      *
      * @param config the schema configuration
@@ -1230,6 +1230,16 @@ public class EntitySchemaInitializer {
             Files.createDirectories(path.getParent());
         }
         Files.writeString(path, String.join(";\n", sqls) + ";\n");
+    }
+
+    /**
+     * Table schema execution plan.
+     *
+     * @param table the table metadata
+     * @param diffs the schema differences
+     */
+    private record SchemaPlan(TableMeta table, List<SchemaDiff> diffs) {
+
     }
 
     /**
@@ -1295,16 +1305,6 @@ public class EntitySchemaInitializer {
                 default -> STRUCTURE;
             };
         }
-
-    }
-
-    /**
-     * Table schema execution plan.
-     *
-     * @param table the table metadata
-     * @param diffs the schema differences
-     */
-    private record SchemaPlan(TableMeta table, List<SchemaDiff> diffs) {
 
     }
 

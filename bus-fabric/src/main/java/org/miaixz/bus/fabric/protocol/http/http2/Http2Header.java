@@ -46,6 +46,16 @@ public record Http2Header(String name, String value, boolean pseudo) {
     }
 
     /**
+     * Returns the RFC 7541 entry size without allocating encoded byte arrays.
+     *
+     * @return 32-byte overhead plus name and UTF-8 value lengths, saturated at {@link Integer#MAX_VALUE}
+     */
+    public int hpackSize() {
+        final long size = 32L + name.length() + utf8Length(value);
+        return size > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) size;
+    }
+
+    /**
      * Creates a header.
      *
      * @param name  lowercase ASCII field name to validate
@@ -57,41 +67,15 @@ public record Http2Header(String name, String value, boolean pseudo) {
     }
 
     /**
-     * Validates a lowercase ASCII HTTP/2 field name.
+     * Returns whether HPACK must avoid indexing this security-sensitive field.
      *
-     * @param value field name to validate
+     * @return {@code true} for authorization and cookie fields
      */
-    private static void validateName(final String value) {
-        if (value == null || value.isEmpty()) {
-            throw new ValidateException("HTTP/2 header name must be non-empty lowercase ASCII");
-        }
-        int index = value.charAt(0) == Symbol.C_COLON ? 1 : 0;
-        if (index == value.length()) {
-            throw new ValidateException("HTTP/2 pseudo-header name must not be empty");
-        }
-        for (; index < value.length(); index++) {
-            final char current = value.charAt(index);
-            if (!token(current)) {
-                throw new ValidateException("HTTP/2 header name must be lowercase ASCII token text");
-            }
-        }
-    }
-
-    /**
-     * Validates an HTTP/2 field value; the empty value is legal.
-     *
-     * @param value field value to validate
-     */
-    private static void validateValue(final String value) {
-        if (value == null) {
-            throw new ValidateException("HTTP/2 header value must not be null");
-        }
-        for (int index = 0; index < value.length(); index++) {
-            final char current = value.charAt(index);
-            if (current == 0 || current == Symbol.C_CR || current == Symbol.C_LF) {
-                throw new ValidateException("HTTP/2 header value contains prohibited characters");
-            }
-        }
+    public boolean sensitive() {
+        return switch (name) {
+            case "authorization", "proxy-authorization", "cookie", "set-cookie" -> true;
+            default -> false;
+        };
     }
 
     /**
@@ -139,25 +123,41 @@ public record Http2Header(String name, String value, boolean pseudo) {
     }
 
     /**
-     * Returns whether HPACK must avoid indexing this security-sensitive field.
+     * Validates a lowercase ASCII HTTP/2 field name.
      *
-     * @return {@code true} for authorization and cookie fields
+     * @param value field name to validate
      */
-    public boolean sensitive() {
-        return switch (name) {
-            case "authorization", "proxy-authorization", "cookie", "set-cookie" -> true;
-            default -> false;
-        };
+    private static void validateName(final String value) {
+        if (value == null || value.isEmpty()) {
+            throw new ValidateException("HTTP/2 header name must be non-empty lowercase ASCII");
+        }
+        int index = value.charAt(0) == Symbol.C_COLON ? 1 : 0;
+        if (index == value.length()) {
+            throw new ValidateException("HTTP/2 pseudo-header name must not be empty");
+        }
+        for (; index < value.length(); index++) {
+            final char current = value.charAt(index);
+            if (!token(current)) {
+                throw new ValidateException("HTTP/2 header name must be lowercase ASCII token text");
+            }
+        }
     }
 
     /**
-     * Returns the RFC 7541 entry size without allocating encoded byte arrays.
+     * Validates an HTTP/2 field value; the empty value is legal.
      *
-     * @return 32-byte overhead plus name and UTF-8 value lengths, saturated at {@link Integer#MAX_VALUE}
+     * @param value field value to validate
      */
-    public int hpackSize() {
-        final long size = 32L + name.length() + utf8Length(value);
-        return size > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) size;
+    private static void validateValue(final String value) {
+        if (value == null) {
+            throw new ValidateException("HTTP/2 header value must not be null");
+        }
+        for (int index = 0; index < value.length(); index++) {
+            final char current = value.charAt(index);
+            if (current == 0 || current == Symbol.C_CR || current == Symbol.C_LF) {
+                throw new ValidateException("HTTP/2 header value contains prohibited characters");
+            }
+        }
     }
 
 }

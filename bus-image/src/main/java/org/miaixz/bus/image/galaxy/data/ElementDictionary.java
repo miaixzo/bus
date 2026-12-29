@@ -77,12 +77,14 @@ public abstract class ElementDictionary {
     }
 
     /**
-     * Returns the standard DICOM Element Dictionary.
+     * Returns the tag of the corresponding Date (DA) attribute for a given Time (TM) attribute tag. This is typically
+     * used for combined Date-Time attributes.
      *
-     * @return The standard {@code ElementDictionary} instance.
+     * @param tmTag The tag of the Time (TM) attribute.
+     * @return The tag of the corresponding Date (DA) attribute, or 0 if not applicable.
      */
-    public static ElementDictionary getStandardElementDictionary() {
-        return StandardElementDictionary.INSTANCE;
+    public int daTagOf(int tmTag) {
+        return 0;
     }
 
     /**
@@ -114,6 +116,43 @@ public abstract class ElementDictionary {
     }
 
     /**
+     * Returns the private creator ID associated with this dictionary.
+     *
+     * @return The private creator ID, or {@code null} if this is the standard dictionary.
+     */
+    public String getPrivateCreator() {
+        return privateCreator;
+    }
+
+    /**
+     * Returns the standard DICOM Element Dictionary.
+     *
+     * @return The standard {@code ElementDictionary} instance.
+     */
+    public static ElementDictionary getStandardElementDictionary() {
+        return StandardElementDictionary.INSTANCE;
+    }
+
+    /**
+     * Returns the keyword for the given DICOM tag and private creator.
+     *
+     * @param tag            The DICOM tag.
+     * @param privateCreator The private creator ID, or {@code null} for standard elements.
+     * @return The keyword for the specified tag.
+     */
+    public static String keywordOf(int tag, String privateCreator) {
+        return getElementDictionary(privateCreator).keywordOf(tag);
+    }
+
+    /**
+     * Abstract method to be implemented by concrete dictionary classes to return the keyword for a given DICOM tag.
+     *
+     * @param tag The DICOM tag.
+     * @return The keyword for the specified tag.
+     */
+    public abstract String keywordOf(int tag);
+
+    /**
      * Re-discovers external providers using the calling thread's context class loader, then atomically publishes a new
      * snapshot. A failed refresh preserves the old snapshot. Immutable built-in dictionaries remain valid. Native Image
      * can only rediscover providers already included when its executable was built.
@@ -126,6 +165,65 @@ public abstract class ElementDictionary {
             map = discoverProviders();
         }
     }
+
+    /**
+     * Returns the DICOM tag for the given keyword and private creator ID.
+     *
+     * @param keyword          The keyword to look up.
+     * @param privateCreatorID The private creator ID, or {@code null} for standard elements.
+     * @return The DICOM tag, or -1 if not found.
+     */
+    public static int tagForKeyword(String keyword, String privateCreatorID) {
+        return getElementDictionary(privateCreatorID).tagForKeyword(keyword);
+    }
+
+    /**
+     * Returns the DICOM tag for a given keyword by reading the matching public static tag field from {@code tagClass}.
+     * Returns -1 when no tag class is configured or the field cannot be resolved as an integer value. Resource-backed
+     * dictionaries override this method with their non-reflective alias lookup.
+     *
+     * @param keyword The keyword to look up.
+     * @return The DICOM tag, or -1 if not found.
+     */
+    public int tagForKeyword(String keyword) {
+        if (tagClass != null)
+            try {
+                return tagClass.getField(keyword).getInt(null);
+            } catch (Exception ignore) {
+            }
+        return -1;
+    }
+
+    /**
+     * Returns the tag of the corresponding Time (TM) attribute for a given Date (DA) attribute tag. This is typically
+     * used for combined Date-Time attributes.
+     *
+     * @param daTag The tag of the Date (DA) attribute.
+     * @return The tag of the corresponding Time (TM) attribute, or 0 if not applicable.
+     */
+    public int tmTagOf(int daTag) {
+        return 0;
+    }
+
+    /**
+     * Returns the Value Representation (VR) for the given DICOM tag and private creator.
+     *
+     * @param tag            The DICOM tag.
+     * @param privateCreator The private creator ID, or {@code null} for standard elements.
+     * @return The {@link VR} for the specified tag.
+     */
+    public static VR vrOf(int tag, String privateCreator) {
+        return getElementDictionary(privateCreator).vrOf(tag);
+    }
+
+    /**
+     * Abstract method to be implemented by concrete dictionary classes to return the Value Representation (VR) for a
+     * given DICOM tag.
+     *
+     * @param tag The DICOM tag.
+     * @return The {@link VR} for the specified tag.
+     */
+    public abstract VR vrOf(int tag);
 
     /**
      * Builds an external provider snapshot while holding the discovery lock, without publishing partial state.
@@ -151,104 +249,6 @@ public abstract class ElementDictionary {
         } finally {
             loadingProviders = false;
         }
-    }
-
-    /**
-     * Returns the Value Representation (VR) for the given DICOM tag and private creator.
-     *
-     * @param tag            The DICOM tag.
-     * @param privateCreator The private creator ID, or {@code null} for standard elements.
-     * @return The {@link VR} for the specified tag.
-     */
-    public static VR vrOf(int tag, String privateCreator) {
-        return getElementDictionary(privateCreator).vrOf(tag);
-    }
-
-    /**
-     * Returns the keyword for the given DICOM tag and private creator.
-     *
-     * @param tag            The DICOM tag.
-     * @param privateCreator The private creator ID, or {@code null} for standard elements.
-     * @return The keyword for the specified tag.
-     */
-    public static String keywordOf(int tag, String privateCreator) {
-        return getElementDictionary(privateCreator).keywordOf(tag);
-    }
-
-    /**
-     * Returns the DICOM tag for the given keyword and private creator ID.
-     *
-     * @param keyword          The keyword to look up.
-     * @param privateCreatorID The private creator ID, or {@code null} for standard elements.
-     * @return The DICOM tag, or -1 if not found.
-     */
-    public static int tagForKeyword(String keyword, String privateCreatorID) {
-        return getElementDictionary(privateCreatorID).tagForKeyword(keyword);
-    }
-
-    /**
-     * Returns the private creator ID associated with this dictionary.
-     *
-     * @return The private creator ID, or {@code null} if this is the standard dictionary.
-     */
-    public String getPrivateCreator() {
-        return privateCreator;
-    }
-
-    /**
-     * Abstract method to be implemented by concrete dictionary classes to return the Value Representation (VR) for a
-     * given DICOM tag.
-     *
-     * @param tag The DICOM tag.
-     * @return The {@link VR} for the specified tag.
-     */
-    public abstract VR vrOf(int tag);
-
-    /**
-     * Abstract method to be implemented by concrete dictionary classes to return the keyword for a given DICOM tag.
-     *
-     * @param tag The DICOM tag.
-     * @return The keyword for the specified tag.
-     */
-    public abstract String keywordOf(int tag);
-
-    /**
-     * Returns the tag of the corresponding Time (TM) attribute for a given Date (DA) attribute tag. This is typically
-     * used for combined Date-Time attributes.
-     *
-     * @param daTag The tag of the Date (DA) attribute.
-     * @return The tag of the corresponding Time (TM) attribute, or 0 if not applicable.
-     */
-    public int tmTagOf(int daTag) {
-        return 0;
-    }
-
-    /**
-     * Returns the tag of the corresponding Date (DA) attribute for a given Time (TM) attribute tag. This is typically
-     * used for combined Date-Time attributes.
-     *
-     * @param tmTag The tag of the Time (TM) attribute.
-     * @return The tag of the corresponding Date (DA) attribute, or 0 if not applicable.
-     */
-    public int daTagOf(int tmTag) {
-        return 0;
-    }
-
-    /**
-     * Returns the DICOM tag for a given keyword by reading the matching public static tag field from {@code tagClass}.
-     * Returns -1 when no tag class is configured or the field cannot be resolved as an integer value. Resource-backed
-     * dictionaries override this method with their non-reflective alias lookup.
-     *
-     * @param keyword The keyword to look up.
-     * @return The DICOM tag, or -1 if not found.
-     */
-    public int tagForKeyword(String keyword) {
-        if (tagClass != null)
-            try {
-                return tagClass.getField(keyword).getInt(null);
-            } catch (Exception ignore) {
-            }
-        return -1;
     }
 
 }

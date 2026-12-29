@@ -83,24 +83,12 @@ public class MPEGHeader {
     }
 
     /**
-     * Finds the offset of the MPEG sequence header start code (0x00 0x00 0x01 0xB3).
+     * Determines whether valid.
      *
-     * @param data the byte array to search in
-     * @return the offset after the start code, or -1 if not found
+     * @return true if the condition is met; otherwise false.
      */
-    private static int findSequenceHeaderOffset(byte[] data) {
-        if (data == null || data.length < 4) {
-            return -1;
-        }
-
-        // Search for the sequence header start code: 0x00 0x00 0x01 0xB3
-        for (int i = 0; i <= data.length - 4; i++) {
-            if (data[i] == 0x00 && data[i + 1] == 0x00 && data[i + 2] == 0x01 && data[i + 3] == (byte) 0xB3) {
-                return i + 4;
-            }
-        }
-
-        return -1;
+    public boolean isValid() {
+        return seqHeaderOffset != -1;
     }
 
     /**
@@ -126,15 +114,6 @@ public class MPEGHeader {
         attrs.setInt(Tag.PixelRepresentation, VR.US, 0);
         attrs.setString(Tag.LossyImageCompression, VR.CS, "01");
         return attrs;
-    }
-
-    /**
-     * Determines whether valid.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isValid() {
-        return seqHeaderOffset != -1;
     }
 
     /**
@@ -168,6 +147,27 @@ public class MPEGHeader {
         if (aspectRatio > 0 && aspectRatio < 5)
             attrs.setString(Tag.PixelAspectRatio, VR.IS, ASPECT_RATIOS[aspectRatio - 1]);
         return setImageAttributes(attrs, numFrames, y, x);
+    }
+
+    /**
+     * Finds the offset of the MPEG sequence header start code (0x00 0x00 0x01 0xB3).
+     *
+     * @param data the byte array to search in
+     * @return the offset after the start code, or -1 if not found
+     */
+    private static int findSequenceHeaderOffset(byte[] data) {
+        if (data == null || data.length < 4) {
+            return -1;
+        }
+
+        // Search for the sequence header start code: 0x00 0x00 0x01 0xB3
+        for (int i = 0; i <= data.length - 4; i++) {
+            if (data[i] == 0x00 && data[i + 1] == 0x00 && data[i + 2] == 0x01 && data[i + 3] == (byte) 0xB3) {
+                return i + 4;
+            }
+        }
+
+        return -1;
     }
 
 }

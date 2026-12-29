@@ -43,6 +43,40 @@ public class RadixKit {
     }
 
     /**
+     * Decodes a custom radix string back to a long value.
+     *
+     * @param radixs The custom character set (must be the same as used for encoding).
+     * @param encode The string to decode.
+     * @return The decoded long.
+     */
+    public static long decode(final String radixs, final String encode) {
+        Assert.notNull(radixs, "radixs must not be null");
+        Assert.notEmpty(encode, "encode must not be empty");
+
+        final int rl = radixs.length();
+        Assert.isTrue(rl >= 2, "radixs must be at least 2 characters");
+        long res = 0L;
+
+        for (final char c : encode.toCharArray()) {
+            final int idx = radixs.indexOf(c);
+            Assert.isTrue(idx >= 0, "Illegal character '" + c + "' for radixs");
+            res = res * rl + idx;
+        }
+        return res;
+    }
+
+    /**
+     * Decodes a custom radix string back to an integer value.
+     *
+     * @param radixs The custom character set (must be the same as used for encoding).
+     * @param encode The string to decode.
+     * @return The decoded integer.
+     */
+    public static int decodeToInt(final String radixs, final String encode) {
+        return (int) decode(radixs, encode);
+    }
+
+    /**
      * Encodes an integer into a custom radix string. The length of the `radixs` string determines the base.
      *
      * @param radixs The custom character set for the radix (e.g., "0123456789abcdef"). Must not contain duplicate
@@ -67,40 +101,6 @@ public class RadixKit {
             throw new RuntimeException("Negative numbers are not supported yet.");
         }
         return encode(radixs, num, 64);
-    }
-
-    /**
-     * Decodes a custom radix string back to an integer value.
-     *
-     * @param radixs The custom character set (must be the same as used for encoding).
-     * @param encode The string to decode.
-     * @return The decoded integer.
-     */
-    public static int decodeToInt(final String radixs, final String encode) {
-        return (int) decode(radixs, encode);
-    }
-
-    /**
-     * Decodes a custom radix string back to a long value.
-     *
-     * @param radixs The custom character set (must be the same as used for encoding).
-     * @param encode The string to decode.
-     * @return The decoded long.
-     */
-    public static long decode(final String radixs, final String encode) {
-        Assert.notNull(radixs, "radixs must not be null");
-        Assert.notEmpty(encode, "encode must not be empty");
-
-        final int rl = radixs.length();
-        Assert.isTrue(rl >= 2, "radixs must be at least 2 characters");
-        long res = 0L;
-
-        for (final char c : encode.toCharArray()) {
-            final int idx = radixs.indexOf(c);
-            Assert.isTrue(idx >= 0, "Illegal character '" + c + "' for radixs");
-            res = res * rl + idx;
-        }
-        return res;
     }
 
     /**

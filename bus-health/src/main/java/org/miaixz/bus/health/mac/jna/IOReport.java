@@ -44,6 +44,30 @@ public interface IOReport extends Library {
     IOReport INSTANCE = Native.load("IOReport", IOReport.class);
 
     /**
+     * Returns the channel name of a channel entry.
+     *
+     * @param channel a channel entry dictionary
+     * @return the channel name as a CFStringRef
+     */
+    CFStringRef IOReportChannelGetChannelName(CFDictionaryRef channel);
+
+    /**
+     * Returns the group name of a channel entry.
+     *
+     * @param channel a channel entry dictionary
+     * @return the group name as a CFStringRef
+     */
+    CFStringRef IOReportChannelGetGroup(CFDictionaryRef channel);
+
+    /**
+     * Returns the subgroup name of a channel entry.
+     *
+     * @param channel a channel entry dictionary
+     * @return the subgroup name as a CFStringRef
+     */
+    CFStringRef IOReportChannelGetSubGroup(CFDictionaryRef channel);
+
+    /**
      * Returns a mutable dictionary describing all channels in the given group (and optional subgroup).
      *
      * @param group    channel group name (e.g. {@code "GPU Stats"})
@@ -54,34 +78,6 @@ public interface IOReport extends Library {
      * @return a CFDictionaryRef channel descriptor (caller must release), or {@code null} on failure
      */
     CFDictionaryRef IOReportCopyChannelsInGroup(CFStringRef group, CFStringRef subgroup, long a, long b, long c);
-
-    /**
-     * Merges the channel descriptors from {@code b} into {@code a} in place.
-     *
-     * @param a     destination channel descriptor (mutable)
-     * @param b     source channel descriptor
-     * @param null3 reserved, pass {@code null}
-     */
-    void IOReportMergeChannels(CFDictionaryRef a, CFDictionaryRef b, CFTypeRef null3);
-
-    /**
-     * Creates a subscription for the channels described by {@code channels}. The framework writes the actually
-     * subscribed channel descriptor into {@code subscribedChannels}; callers must use that value (not the original
-     * {@code channels}) when calling {@link #IOReportCreateSamples}.
-     *
-     * @param a                  reserved, pass {@code null}
-     * @param channels           channel descriptor from {@link #IOReportCopyChannelsInGroup}
-     * @param subscribedChannels receives the subscribed channel descriptor (caller must release)
-     * @param b                  reserved, pass 0
-     * @param c                  reserved, pass {@code null}
-     * @return subscription handle (caller must release), or {@code null} on failure
-     */
-    IOReportSubscriptionRef IOReportCreateSubscription(
-            Pointer a,
-            CFDictionaryRef channels,
-            PointerByReference subscribedChannels,
-            long b,
-            CFTypeRef c);
 
     /**
      * Takes a sample of all subscribed channels.
@@ -107,6 +103,34 @@ public interface IOReport extends Library {
     CFDictionaryRef IOReportCreateSamplesDelta(CFDictionaryRef a, CFDictionaryRef b, CFTypeRef reserved);
 
     /**
+     * Creates a subscription for the channels described by {@code channels}. The framework writes the actually
+     * subscribed channel descriptor into {@code subscribedChannels}; callers must use that value (not the original
+     * {@code channels}) when calling {@link #IOReportCreateSamples}.
+     *
+     * @param a                  reserved, pass {@code null}
+     * @param channels           channel descriptor from {@link #IOReportCopyChannelsInGroup}
+     * @param subscribedChannels receives the subscribed channel descriptor (caller must release)
+     * @param b                  reserved, pass 0
+     * @param c                  reserved, pass {@code null}
+     * @return subscription handle (caller must release), or {@code null} on failure
+     */
+    IOReportSubscriptionRef IOReportCreateSubscription(
+            Pointer a,
+            CFDictionaryRef channels,
+            PointerByReference subscribedChannels,
+            long b,
+            CFTypeRef c);
+
+    /**
+     * Merges the channel descriptors from {@code b} into {@code a} in place.
+     *
+     * @param a     destination channel descriptor (mutable)
+     * @param b     source channel descriptor
+     * @param null3 reserved, pass {@code null}
+     */
+    void IOReportMergeChannels(CFDictionaryRef a, CFDictionaryRef b, CFTypeRef null3);
+
+    /**
      * Extracts the integer value from a single channel entry in a sample or delta dictionary.
      *
      * @param channel  a channel entry dictionary
@@ -114,30 +138,6 @@ public interface IOReport extends Library {
      * @return the channel's integer value
      */
     long IOReportSimpleGetIntegerValue(CFDictionaryRef channel, int reserved);
-
-    /**
-     * Returns the group name of a channel entry.
-     *
-     * @param channel a channel entry dictionary
-     * @return the group name as a CFStringRef
-     */
-    CFStringRef IOReportChannelGetGroup(CFDictionaryRef channel);
-
-    /**
-     * Returns the subgroup name of a channel entry.
-     *
-     * @param channel a channel entry dictionary
-     * @return the subgroup name as a CFStringRef
-     */
-    CFStringRef IOReportChannelGetSubGroup(CFDictionaryRef channel);
-
-    /**
-     * Returns the channel name of a channel entry.
-     *
-     * @param channel a channel entry dictionary
-     * @return the channel name as a CFStringRef
-     */
-    CFStringRef IOReportChannelGetChannelName(CFDictionaryRef channel);
 
     /**
      * Returns the number of states in a channel entry.

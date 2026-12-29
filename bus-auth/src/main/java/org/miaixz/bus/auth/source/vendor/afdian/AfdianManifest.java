@@ -85,16 +85,6 @@ public class AfdianManifest implements VendorManifest<AfdianOptions> {
     }
 
     /**
-     * Returns the stable Afdian platform identifier.
-     *
-     * @return Afdian identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
      * Returns Afdian management presentation metadata.
      *
      * @return immutable Afdian metadata
@@ -102,16 +92,6 @@ public class AfdianManifest implements VendorManifest<AfdianOptions> {
     @Override
     public Scheme.Metadata metadata() {
         return new Scheme.Metadata("Afdian", "Afdian creator account authorization", "afdian");
-    }
-
-    /**
-     * Returns the sole frozen Afdian authorization variant.
-     *
-     * @return immutable variant list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
     }
 
     /**
@@ -127,6 +107,26 @@ public class AfdianManifest implements VendorManifest<AfdianOptions> {
             throw new ValidateException("Afdian Vendor variant is not supported");
         }
         return VARIANT;
+    }
+
+    /**
+     * Returns the sole frozen Afdian authorization variant.
+     *
+     * @return immutable variant list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable Afdian platform identifier.
+     *
+     * @return Afdian identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
     }
 
 }

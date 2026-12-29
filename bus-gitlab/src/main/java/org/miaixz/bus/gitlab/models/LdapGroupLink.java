@@ -62,6 +62,17 @@ public class LdapGroupLink implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the cn.
      *
      * @return the result
@@ -69,56 +80,6 @@ public class LdapGroupLink implements Serializable {
 
     public String getCn() {
         return cn;
-    }
-
-    /**
-     * Sets the cn.
-     *
-     * @param aCn the a cn value
-     */
-
-    public void setCn(String aCn) {
-        cn = aCn;
-    }
-
-    /**
-     * Returns the group access.
-     *
-     * @return the result
-     */
-
-    public AccessLevel getGroupAccess() {
-        return groupAccess;
-    }
-
-    /**
-     * Sets the group access.
-     *
-     * @param aGroupAccess the a group access value
-     */
-
-    public void setGroupAccess(AccessLevel aGroupAccess) {
-        groupAccess = aGroupAccess;
-    }
-
-    /**
-     * Returns the provider.
-     *
-     * @return the result
-     */
-
-    public String getProvider() {
-        return provider;
-    }
-
-    /**
-     * Sets the provider.
-     *
-     * @param aProvider the a provider value
-     */
-
-    public void setProvider(String aProvider) {
-        provider = aProvider;
     }
 
     /**
@@ -132,6 +93,36 @@ public class LdapGroupLink implements Serializable {
     }
 
     /**
+     * Returns the group access.
+     *
+     * @return the result
+     */
+
+    public AccessLevel getGroupAccess() {
+        return groupAccess;
+    }
+
+    /**
+     * Returns the provider.
+     *
+     * @return the result
+     */
+
+    public String getProvider() {
+        return provider;
+    }
+
+    /**
+     * Sets the cn.
+     *
+     * @param aCn the a cn value
+     */
+
+    public void setCn(String aCn) {
+        cn = aCn;
+    }
+
+    /**
      * Sets the filter.
      *
      * @param aFilter the a filter value
@@ -142,14 +133,23 @@ public class LdapGroupLink implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the group access.
      *
-     * @return the result
+     * @param aGroupAccess the a group access value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setGroupAccess(AccessLevel aGroupAccess) {
+        groupAccess = aGroupAccess;
+    }
+
+    /**
+     * Sets the provider.
+     *
+     * @param aProvider the a provider value
+     */
+
+    public void setProvider(String aProvider) {
+        provider = aProvider;
     }
 
 }

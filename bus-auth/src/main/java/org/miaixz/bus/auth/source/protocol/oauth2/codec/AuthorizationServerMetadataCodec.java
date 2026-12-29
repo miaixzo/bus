@@ -55,16 +55,16 @@ import org.miaixz.bus.extra.json.JsonValue;
 public class AuthorizationServerMetadataCodec {
 
     /**
+     * Whether duplicate JSON member names are rejected before the metadata model is built.
+     */
+    private final boolean strict;
+
+    /**
      * Creates an RFC 8414 metadata codec with the existing OAuth 2.0 JSON parsing rules.
      */
     public AuthorizationServerMetadataCodec() {
         this(false);
     }
-
-    /**
-     * Whether duplicate JSON member names are rejected before the metadata model is built.
-     */
-    private final boolean strict;
 
     /**
      * Selects OAuth 2.1 wire validation for the compiled source.
@@ -76,224 +76,75 @@ public class AuthorizationServerMetadataCodec {
     }
 
     /**
-     * Validates metadata response status, media, charset, and declared size.
+     * Decodes one standard metadata document and closes the owned HTTP response on every path.
      *
-     * @param response response to inspect
-     * @throws ValidateException if the transport representation is invalid
+     * @param response owned Fabric HTTP response
+     * @return validated RFC 8414 metadata model
+     * @throws IllegalArgumentException if response is {@code null}
+     * @throws ValidateException        if status, media, JSON shape, or a registered member is invalid
      */
-    private static void validateResponse(final Response response) {
-        if (response.code() != Http.Status.OK) {
-            throw new ValidateException("OAuth 2.x metadata endpoint must return HTTP 200");
-        }
-        if (response.body().length() > Builder.MAXIMUM_DOCUMENT_BYTES) {
-            throw new ValidateException("OAuth 2.x metadata response exceeds the maximum JSON size");
-        }
-        final MediaType media = response.body().media();
-        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(media)) {
-            throw new ValidateException("OAuth 2.x metadata response must use application/json");
-        }
-        final String charset = media.parameter(MediaType.CHARSET_PARAMETER);
-        if (charset != null && !Charset.UTF_8.equals(media.charset())) {
-            throw new ValidateException("OAuth 2.x metadata response charset must be UTF-8");
-        }
-    }
-
-    /**
-     * Adds one present optional string member.
-     *
-     * @param members mutable encoded members
-     * @param name    metadata member name
-     * @param value   optional text
-     */
-    private static void put(final Map<String, JsonValue> members, final String name, final Optional<String> value) {
-        value.ifPresent(item -> members.put(name, text(item)));
-    }
-
-    /**
-     * Adds one non-empty typed string array member.
-     *
-     * @param <T>     source element type
-     * @param members mutable encoded members
-     * @param name    metadata member name
-     * @param values  ordered typed values
-     * @param mapper  exact wire-value mapper
-     */
-    private static <T> void putList(
-            final Map<String, JsonValue> members,
-            final String name,
-            final List<T> values,
-            final FunctionX<T, String> mapper) {
-        if (!values.isEmpty()) {
-            members.put(name, array(values, mapper));
-        }
-    }
-
-    /**
-     * Creates one implementation-neutral JSON string.
-     *
-     * @param value decoded string
-     * @return JSON string value
-     */
-    private static JsonValue.StringValue text(final String value) {
-        return new JsonValue.StringValue(value);
-    }
-
-    /**
-     * Converts typed values to a implementation-neutral JSON string array.
-     *
-     * @param <T>    source element type
-     * @param values ordered values
-     * @param mapper exact wire-value mapper
-     * @return immutable JSON array
-     */
-    private static <T> JsonValue.ArrayValue array(final List<T> values, final FunctionX<T, String> mapper) {
-        return new JsonValue.ArrayValue(values.stream().map(value -> FunctionKit.applyUnwrapped(mapper, value))
-                .map(JsonValue.StringValue::new).map(JsonValue.class::cast).toList());
-    }
-
-    /**
-     * Adds one extension after defensively checking its registered name.
-     *
-     * @param members mutable encoded members
-     * @param name    extension member name
-     * @param value   implementation-neutral extension value
-     * @throws ValidateException if name is registered
-     */
-    private static void extension(final Map<String, JsonValue> members, final String name, final JsonValue value) {
-        if (OAuth2.Metadata.registered(name)) {
-            throw new ValidateException("OAuth 2.x metadata extension duplicates a registered member");
-        }
-        members.put(name, value);
-    }
-
-    /**
-     * Reads a required non-empty JSON string member.
-     *
-     * @param values metadata object members
-     * @param name   required member name
-     * @return decoded string
-     * @throws ValidateException if absent, empty, null, or not a string
-     */
-    private static String requiredString(final Map<String, JsonValue> values, final String name) {
-        final String value = string(values, name);
-        if (value == null || value.isEmpty()) {
-            throw new ValidateException("OAuth 2.x metadata requires non-empty string member: " + name);
-        }
-        return value;
-    }
-
-    /**
-     * Reads an optional JSON string into the Bus optional type.
-     *
-     * @param values metadata object members
-     * @param name   optional member name
-     * @return normalized optional string
-     * @throws ValidateException if a present member is not a string
-     */
-    private static Optional<String> optional(final Map<String, JsonValue> values, final String name) {
-        return Optional.ofNullable(string(values, name));
-    }
-
-    /**
-     * Reads an optional JSON string while rejecting explicit null and other types.
-     *
-     * @param values metadata object members
-     * @param name   member name
-     * @return decoded text, or {@code null} when absent
-     * @throws ValidateException if a present member is not a string
-     */
-    private static String string(final Map<String, JsonValue> values, final String name) {
-        final JsonValue value = values.get(name);
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof JsonValue.StringValue text) {
-            return text.value();
-        }
-        throw new ValidateException("OAuth 2.x metadata member must be a string: " + name);
-    }
-
-    /**
-     * Reads one optional or required JSON string array.
-     *
-     * @param values   metadata object members
-     * @param name     array member name
-     * @param required whether absence is invalid
-     * @return immutable ordered string values
-     * @throws ValidateException if missing when required or not a string array
-     */
-    private static List<String> strings(
-            final Map<String, JsonValue> values,
-            final String name,
-            final boolean required) {
-        final JsonValue value = values.get(name);
-        if (value == null) {
-            if (required) {
-                throw new ValidateException("OAuth 2.x metadata requires array member: " + name);
+    public AuthorizationServerMetadata decode(final Response response) {
+        final Response encoded = Assert.notNull(response, "OAuth 2.x metadata HTTP response must not be null");
+        try (encoded) {
+            validateResponse(encoded);
+            final byte[] bytes = encoded.bytes(Builder.MAXIMUM_DOCUMENT_BYTES);
+            final JsonValue value = strict ? JsonKit.readValue(bytes, Normal._64, true) : JsonKit.readValue(bytes);
+            if (!(value instanceof JsonValue.ObjectValue object)) {
+                throw new ValidateException("OAuth 2.x metadata JSON root must be an object");
             }
-            return List.of();
-        }
-        if (!(value instanceof JsonValue.ArrayValue array)) {
-            throw new ValidateException("OAuth 2.x metadata member must be an array: " + name);
-        }
-        final List<String> result = new ArrayList<>(array.values().size());
-        for (JsonValue element : array.values()) {
-            if (!(element instanceof JsonValue.StringValue text)) {
-                throw new ValidateException("OAuth 2.x metadata arrays must contain only strings: " + name);
+            final Map<String, JsonValue> values = object.values();
+            if (values.containsKey(OAuth2.Metadata.REGISTRATION_ENDPOINT)) {
+                throw new ValidateException(
+                        "OAuth 2.x metadata codec cannot represent a dynamic client registration endpoint");
             }
-            result.add(text.value());
-        }
-        return List.copyOf(result);
-    }
-
-    /**
-     * Maps decoded wire strings to immutable typed values.
-     *
-     * @param <T>    target value type
-     * @param values ordered wire values
-     * @param mapper value constructor or factory
-     * @return immutable ordered typed values
-     */
-    private static <T> List<T> map(final List<String> values, final FunctionX<String, T> mapper) {
-        return values.stream().map(value -> FunctionKit.applyUnwrapped(mapper, value)).toList();
-    }
-
-    /**
-     * Reads an optional JSON boolean member.
-     *
-     * @param values metadata object members
-     * @param name   boolean member name
-     * @return normalized optional boolean
-     * @throws ValidateException if a present member is not a boolean
-     */
-    private static Optional<Boolean> optionalBoolean(final Map<String, JsonValue> values, final String name) {
-        final JsonValue value = values.get(name);
-        if (value == null) {
-            return Optional.empty();
-        }
-        if (value instanceof JsonValue.BooleanValue flag) {
-            return Optional.of(flag.value());
-        }
-        throw new ValidateException("OAuth 2.x metadata member must be a boolean: " + name);
-    }
-
-    /**
-     * Validates an authorization server metadata resource request.
-     *
-     * @param request immutable Fabric HTTP request
-     * @throws IllegalArgumentException if request is {@code null}
-     * @throws ValidateException        if method, URL, or body is invalid
-     */
-    public void validateRequest(final Request request) {
-        Assert.notNull(request, "OAuth 2.x metadata HTTP request must not be null");
-        if (request.method() != Http.Method.GET) {
-            throw new ValidateException("OAuth 2.x metadata resource requires HTTP GET");
-        }
-        if (!request.url().query().isEmpty() || request.url().fragment() != null) {
-            throw new ValidateException("OAuth 2.x metadata resource request must not contain query or fragment");
-        }
-        if (request.body().length() != 0L) {
-            throw new ValidateException("OAuth 2.x metadata resource GET must not contain a body");
+            final Map<String, JsonValue> extensions = new LinkedHashMap<>();
+            values.forEach((name, member) -> {
+                if (!OAuth2.Metadata.registered(name)) {
+                    extensions.put(name, member);
+                }
+            });
+            return new AuthorizationServerMetadata(requiredString(values, OAuth2.Metadata.ISSUER),
+                    optional(values, OAuth2.Metadata.AUTHORIZATION_ENDPOINT),
+                    optional(values, OAuth2.Metadata.TOKEN_ENDPOINT), optional(values, OAuth2.Metadata.JWKS_URI),
+                    strings(values, OAuth2.Metadata.SCOPES_SUPPORTED, false),
+                    map(strings(values, OAuth2.Metadata.RESPONSE_TYPES_SUPPORTED, true), ResponseType::new),
+                    strings(values, OAuth2.Metadata.RESPONSE_MODES_SUPPORTED, false),
+                    map(strings(values, OAuth2.Metadata.GRANT_TYPES_SUPPORTED, false), GrantType::new),
+                    map(
+                            strings(values, OAuth2.Metadata.TOKEN_ENDPOINT_AUTH_METHODS_SUPPORTED, false),
+                            ClientAuthenticationMethod::new),
+                    map(
+                            strings(values, OAuth2.Metadata.TOKEN_ENDPOINT_AUTH_SIGNING_ALGORITHMS_SUPPORTED, false),
+                            JwaAlgorithm::of),
+                    optional(values, OAuth2.Metadata.SERVICE_DOCUMENTATION),
+                    strings(values, OAuth2.Metadata.UI_LOCALES_SUPPORTED, false),
+                    optional(values, OAuth2.Metadata.OP_POLICY_URI), optional(values, OAuth2.Metadata.OP_TOS_URI),
+                    optional(values, OAuth2.Metadata.REVOCATION_ENDPOINT),
+                    map(
+                            strings(values, OAuth2.Metadata.REVOCATION_ENDPOINT_AUTH_METHODS_SUPPORTED, false),
+                            ClientAuthenticationMethod::new),
+                    map(
+                            strings(
+                                    values,
+                                    OAuth2.Metadata.REVOCATION_ENDPOINT_AUTH_SIGNING_ALGORITHMS_SUPPORTED,
+                                    false),
+                            JwaAlgorithm::of),
+                    optional(values, OAuth2.Metadata.INTROSPECTION_ENDPOINT),
+                    map(
+                            strings(values, OAuth2.Metadata.INTROSPECTION_ENDPOINT_AUTH_METHODS_SUPPORTED, false),
+                            ClientAuthenticationMethod::new),
+                    map(
+                            strings(
+                                    values,
+                                    OAuth2.Metadata.INTROSPECTION_ENDPOINT_AUTH_SIGNING_ALGORITHMS_SUPPORTED,
+                                    false),
+                            JwaAlgorithm::of),
+                    map(strings(values, OAuth2.Metadata.CODE_CHALLENGE_METHODS_SUPPORTED, false), PkceMethod::of),
+                    optional(values, OAuth2.Metadata.SIGNED_METADATA),
+                    optional(values, OAuth2.Metadata.DEVICE_AUTHORIZATION_ENDPOINT),
+                    optionalBoolean(values, OAuth2.Metadata.AUTHORIZATION_RESPONSE_ISSUER_SUPPORTED),
+                    map(strings(values, OAuth2.Metadata.DPOP_SIGNING_ALGORITHMS_SUPPORTED, false), JwaAlgorithm::of),
+                    new JsonValue.ObjectValue(extensions));
         }
     }
 
@@ -383,75 +234,224 @@ public class AuthorizationServerMetadataCodec {
     }
 
     /**
-     * Decodes one standard metadata document and closes the owned HTTP response on every path.
+     * Validates an authorization server metadata resource request.
      *
-     * @param response owned Fabric HTTP response
-     * @return validated RFC 8414 metadata model
-     * @throws IllegalArgumentException if response is {@code null}
-     * @throws ValidateException        if status, media, JSON shape, or a registered member is invalid
+     * @param request immutable Fabric HTTP request
+     * @throws IllegalArgumentException if request is {@code null}
+     * @throws ValidateException        if method, URL, or body is invalid
      */
-    public AuthorizationServerMetadata decode(final Response response) {
-        final Response encoded = Assert.notNull(response, "OAuth 2.x metadata HTTP response must not be null");
-        try (encoded) {
-            validateResponse(encoded);
-            final byte[] bytes = encoded.bytes(Builder.MAXIMUM_DOCUMENT_BYTES);
-            final JsonValue value = strict ? JsonKit.readValue(bytes, Normal._64, true) : JsonKit.readValue(bytes);
-            if (!(value instanceof JsonValue.ObjectValue object)) {
-                throw new ValidateException("OAuth 2.x metadata JSON root must be an object");
+    public void validateRequest(final Request request) {
+        Assert.notNull(request, "OAuth 2.x metadata HTTP request must not be null");
+        if (request.method() != Http.Method.GET) {
+            throw new ValidateException("OAuth 2.x metadata resource requires HTTP GET");
+        }
+        if (!request.url().query().isEmpty() || request.url().fragment() != null) {
+            throw new ValidateException("OAuth 2.x metadata resource request must not contain query or fragment");
+        }
+        if (request.body().length() != 0L) {
+            throw new ValidateException("OAuth 2.x metadata resource GET must not contain a body");
+        }
+    }
+
+    /**
+     * Converts typed values to a implementation-neutral JSON string array.
+     *
+     * @param <T>    source element type
+     * @param values ordered values
+     * @param mapper exact wire-value mapper
+     * @return immutable JSON array
+     */
+    private static <T> JsonValue.ArrayValue array(final List<T> values, final FunctionX<T, String> mapper) {
+        return new JsonValue.ArrayValue(values.stream().map(value -> FunctionKit.applyUnwrapped(mapper, value))
+                .map(JsonValue.StringValue::new).map(JsonValue.class::cast).toList());
+    }
+
+    /**
+     * Adds one extension after defensively checking its registered name.
+     *
+     * @param members mutable encoded members
+     * @param name    extension member name
+     * @param value   implementation-neutral extension value
+     * @throws ValidateException if name is registered
+     */
+    private static void extension(final Map<String, JsonValue> members, final String name, final JsonValue value) {
+        if (OAuth2.Metadata.registered(name)) {
+            throw new ValidateException("OAuth 2.x metadata extension duplicates a registered member");
+        }
+        members.put(name, value);
+    }
+
+    /**
+     * Maps decoded wire strings to immutable typed values.
+     *
+     * @param <T>    target value type
+     * @param values ordered wire values
+     * @param mapper value constructor or factory
+     * @return immutable ordered typed values
+     */
+    private static <T> List<T> map(final List<String> values, final FunctionX<String, T> mapper) {
+        return values.stream().map(value -> FunctionKit.applyUnwrapped(mapper, value)).toList();
+    }
+
+    /**
+     * Reads an optional JSON string into the Bus optional type.
+     *
+     * @param values metadata object members
+     * @param name   optional member name
+     * @return normalized optional string
+     * @throws ValidateException if a present member is not a string
+     */
+    private static Optional<String> optional(final Map<String, JsonValue> values, final String name) {
+        return Optional.ofNullable(string(values, name));
+    }
+
+    /**
+     * Reads an optional JSON boolean member.
+     *
+     * @param values metadata object members
+     * @param name   boolean member name
+     * @return normalized optional boolean
+     * @throws ValidateException if a present member is not a boolean
+     */
+    private static Optional<Boolean> optionalBoolean(final Map<String, JsonValue> values, final String name) {
+        final JsonValue value = values.get(name);
+        if (value == null) {
+            return Optional.empty();
+        }
+        if (value instanceof JsonValue.BooleanValue flag) {
+            return Optional.of(flag.value());
+        }
+        throw new ValidateException("OAuth 2.x metadata member must be a boolean: " + name);
+    }
+
+    /**
+     * Adds one present optional string member.
+     *
+     * @param members mutable encoded members
+     * @param name    metadata member name
+     * @param value   optional text
+     */
+    private static void put(final Map<String, JsonValue> members, final String name, final Optional<String> value) {
+        value.ifPresent(item -> members.put(name, text(item)));
+    }
+
+    /**
+     * Adds one non-empty typed string array member.
+     *
+     * @param <T>     source element type
+     * @param members mutable encoded members
+     * @param name    metadata member name
+     * @param values  ordered typed values
+     * @param mapper  exact wire-value mapper
+     */
+    private static <T> void putList(
+            final Map<String, JsonValue> members,
+            final String name,
+            final List<T> values,
+            final FunctionX<T, String> mapper) {
+        if (!values.isEmpty()) {
+            members.put(name, array(values, mapper));
+        }
+    }
+
+    /**
+     * Reads a required non-empty JSON string member.
+     *
+     * @param values metadata object members
+     * @param name   required member name
+     * @return decoded string
+     * @throws ValidateException if absent, empty, null, or not a string
+     */
+    private static String requiredString(final Map<String, JsonValue> values, final String name) {
+        final String value = string(values, name);
+        if (value == null || value.isEmpty()) {
+            throw new ValidateException("OAuth 2.x metadata requires non-empty string member: " + name);
+        }
+        return value;
+    }
+
+    /**
+     * Reads an optional JSON string while rejecting explicit null and other types.
+     *
+     * @param values metadata object members
+     * @param name   member name
+     * @return decoded text, or {@code null} when absent
+     * @throws ValidateException if a present member is not a string
+     */
+    private static String string(final Map<String, JsonValue> values, final String name) {
+        final JsonValue value = values.get(name);
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof JsonValue.StringValue text) {
+            return text.value();
+        }
+        throw new ValidateException("OAuth 2.x metadata member must be a string: " + name);
+    }
+
+    /**
+     * Reads one optional or required JSON string array.
+     *
+     * @param values   metadata object members
+     * @param name     array member name
+     * @param required whether absence is invalid
+     * @return immutable ordered string values
+     * @throws ValidateException if missing when required or not a string array
+     */
+    private static List<String> strings(
+            final Map<String, JsonValue> values,
+            final String name,
+            final boolean required) {
+        final JsonValue value = values.get(name);
+        if (value == null) {
+            if (required) {
+                throw new ValidateException("OAuth 2.x metadata requires array member: " + name);
             }
-            final Map<String, JsonValue> values = object.values();
-            if (values.containsKey(OAuth2.Metadata.REGISTRATION_ENDPOINT)) {
-                throw new ValidateException(
-                        "OAuth 2.x metadata codec cannot represent a dynamic client registration endpoint");
+            return List.of();
+        }
+        if (!(value instanceof JsonValue.ArrayValue array)) {
+            throw new ValidateException("OAuth 2.x metadata member must be an array: " + name);
+        }
+        final List<String> result = new ArrayList<>(array.values().size());
+        for (JsonValue element : array.values()) {
+            if (!(element instanceof JsonValue.StringValue text)) {
+                throw new ValidateException("OAuth 2.x metadata arrays must contain only strings: " + name);
             }
-            final Map<String, JsonValue> extensions = new LinkedHashMap<>();
-            values.forEach((name, member) -> {
-                if (!OAuth2.Metadata.registered(name)) {
-                    extensions.put(name, member);
-                }
-            });
-            return new AuthorizationServerMetadata(requiredString(values, OAuth2.Metadata.ISSUER),
-                    optional(values, OAuth2.Metadata.AUTHORIZATION_ENDPOINT),
-                    optional(values, OAuth2.Metadata.TOKEN_ENDPOINT), optional(values, OAuth2.Metadata.JWKS_URI),
-                    strings(values, OAuth2.Metadata.SCOPES_SUPPORTED, false),
-                    map(strings(values, OAuth2.Metadata.RESPONSE_TYPES_SUPPORTED, true), ResponseType::new),
-                    strings(values, OAuth2.Metadata.RESPONSE_MODES_SUPPORTED, false),
-                    map(strings(values, OAuth2.Metadata.GRANT_TYPES_SUPPORTED, false), GrantType::new),
-                    map(
-                            strings(values, OAuth2.Metadata.TOKEN_ENDPOINT_AUTH_METHODS_SUPPORTED, false),
-                            ClientAuthenticationMethod::new),
-                    map(
-                            strings(values, OAuth2.Metadata.TOKEN_ENDPOINT_AUTH_SIGNING_ALGORITHMS_SUPPORTED, false),
-                            JwaAlgorithm::of),
-                    optional(values, OAuth2.Metadata.SERVICE_DOCUMENTATION),
-                    strings(values, OAuth2.Metadata.UI_LOCALES_SUPPORTED, false),
-                    optional(values, OAuth2.Metadata.OP_POLICY_URI), optional(values, OAuth2.Metadata.OP_TOS_URI),
-                    optional(values, OAuth2.Metadata.REVOCATION_ENDPOINT),
-                    map(
-                            strings(values, OAuth2.Metadata.REVOCATION_ENDPOINT_AUTH_METHODS_SUPPORTED, false),
-                            ClientAuthenticationMethod::new),
-                    map(
-                            strings(
-                                    values,
-                                    OAuth2.Metadata.REVOCATION_ENDPOINT_AUTH_SIGNING_ALGORITHMS_SUPPORTED,
-                                    false),
-                            JwaAlgorithm::of),
-                    optional(values, OAuth2.Metadata.INTROSPECTION_ENDPOINT),
-                    map(
-                            strings(values, OAuth2.Metadata.INTROSPECTION_ENDPOINT_AUTH_METHODS_SUPPORTED, false),
-                            ClientAuthenticationMethod::new),
-                    map(
-                            strings(
-                                    values,
-                                    OAuth2.Metadata.INTROSPECTION_ENDPOINT_AUTH_SIGNING_ALGORITHMS_SUPPORTED,
-                                    false),
-                            JwaAlgorithm::of),
-                    map(strings(values, OAuth2.Metadata.CODE_CHALLENGE_METHODS_SUPPORTED, false), PkceMethod::of),
-                    optional(values, OAuth2.Metadata.SIGNED_METADATA),
-                    optional(values, OAuth2.Metadata.DEVICE_AUTHORIZATION_ENDPOINT),
-                    optionalBoolean(values, OAuth2.Metadata.AUTHORIZATION_RESPONSE_ISSUER_SUPPORTED),
-                    map(strings(values, OAuth2.Metadata.DPOP_SIGNING_ALGORITHMS_SUPPORTED, false), JwaAlgorithm::of),
-                    new JsonValue.ObjectValue(extensions));
+            result.add(text.value());
+        }
+        return List.copyOf(result);
+    }
+
+    /**
+     * Creates one implementation-neutral JSON string.
+     *
+     * @param value decoded string
+     * @return JSON string value
+     */
+    private static JsonValue.StringValue text(final String value) {
+        return new JsonValue.StringValue(value);
+    }
+
+    /**
+     * Validates metadata response status, media, charset, and declared size.
+     *
+     * @param response response to inspect
+     * @throws ValidateException if the transport representation is invalid
+     */
+    private static void validateResponse(final Response response) {
+        if (response.code() != Http.Status.OK) {
+            throw new ValidateException("OAuth 2.x metadata endpoint must return HTTP 200");
+        }
+        if (response.body().length() > Builder.MAXIMUM_DOCUMENT_BYTES) {
+            throw new ValidateException("OAuth 2.x metadata response exceeds the maximum JSON size");
+        }
+        final MediaType media = response.body().media();
+        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(media)) {
+            throw new ValidateException("OAuth 2.x metadata response must use application/json");
+        }
+        final String charset = media.parameter(MediaType.CHARSET_PARAMETER);
+        if (charset != null && !Charset.UTF_8.equals(media.charset())) {
+            throw new ValidateException("OAuth 2.x metadata response charset must be UTF-8");
         }
     }
 

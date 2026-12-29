@@ -103,6 +103,39 @@ public record OpenIdClientOptions(OAuth2ClientOptions oauth2Options, Optional<En
     }
 
     /**
+     * Returns this already immutable OpenID Connect client configuration snapshot.
+     *
+     * @return this immutable options value
+     */
+    @Override
+    public OpenIdClientOptions snapshot() {
+        return this;
+    }
+
+    /**
+     * Returns a diagnostic summary without client, credential, redirect, or endpoint query values.
+     *
+     * @return redacted OpenID Connect options summary
+     */
+    @Override
+    public String toString() {
+        return "OpenIdClientOptions[oauth2Options=[REDACTED], discoveryEndpoint=" + present(discoveryEndpoint)
+                + ", userInfoEndpoint=" + present(userInfoEndpoint) + ", jwkSetEndpoint=" + present(jwkSetEndpoint)
+                + ", endSessionEndpoint=" + present(endSessionEndpoint) + ", idTokenSigningAlgorithms="
+                + idTokenSigningAlgorithms + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<OpenIdClientOptions> type() {
+        return OpenIdClientOptions.class;
+    }
+
+    /**
      * Creates a one-shot Builder around validated OAuth 2.x client Options.
      *
      * @param oauth2Options immutable OAuth 2.x client foundation
@@ -110,6 +143,24 @@ public record OpenIdClientOptions(OAuth2ClientOptions oauth2Options, Optional<En
      */
     public static Builder builder(final OAuth2ClientOptions oauth2Options) {
         return new Builder(oauth2Options);
+    }
+
+    /**
+     * Returns the client identifier from the composed OAuth options.
+     *
+     * @return registered relying-party client identifier
+     */
+    public String clientId() {
+        return oauth2Options.clientId();
+    }
+
+    /**
+     * Returns the trusted issuer from the composed OAuth options.
+     *
+     * @return exact expected OpenID Provider issuer
+     */
+    public String expectedIssuer() {
+        return oauth2Options.expectedIssuer().getOrNull();
     }
 
     /**
@@ -122,6 +173,16 @@ public record OpenIdClientOptions(OAuth2ClientOptions oauth2Options, Optional<En
     private static Optional<Endpoint> normalize(final Optional<Endpoint> value, final String label) {
         Assert.notNull(value, "OpenID Connect " + label + " container must not be null");
         return Optional.ofNullable(value.getOrNull());
+    }
+
+    /**
+     * Returns only whether an endpoint is configured.
+     *
+     * @param endpoint optional sensitive endpoint
+     * @return stable presence label
+     */
+    private static String present(final Optional<Endpoint> endpoint) {
+        return endpoint.isPresent() ? CONFIGURED_VALUE : ABSENT_VALUE;
     }
 
     /**
@@ -147,67 +208,6 @@ public record OpenIdClientOptions(OAuth2ClientOptions oauth2Options, Optional<En
         if (!endpoint.authentication().contains(authentication)) {
             throw new ValidateException(label + " must declare " + authentication.value() + " authentication");
         }
-    }
-
-    /**
-     * Returns only whether an endpoint is configured.
-     *
-     * @param endpoint optional sensitive endpoint
-     * @return stable presence label
-     */
-    private static String present(final Optional<Endpoint> endpoint) {
-        return endpoint.isPresent() ? CONFIGURED_VALUE : ABSENT_VALUE;
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<OpenIdClientOptions> type() {
-        return OpenIdClientOptions.class;
-    }
-
-    /**
-     * Returns this already immutable OpenID Connect client configuration snapshot.
-     *
-     * @return this immutable options value
-     */
-    @Override
-    public OpenIdClientOptions snapshot() {
-        return this;
-    }
-
-    /**
-     * Returns the trusted issuer from the composed OAuth options.
-     *
-     * @return exact expected OpenID Provider issuer
-     */
-    public String expectedIssuer() {
-        return oauth2Options.expectedIssuer().getOrNull();
-    }
-
-    /**
-     * Returns the client identifier from the composed OAuth options.
-     *
-     * @return registered relying-party client identifier
-     */
-    public String clientId() {
-        return oauth2Options.clientId();
-    }
-
-    /**
-     * Returns a diagnostic summary without client, credential, redirect, or endpoint query values.
-     *
-     * @return redacted OpenID Connect options summary
-     */
-    @Override
-    public String toString() {
-        return "OpenIdClientOptions[oauth2Options=[REDACTED], discoveryEndpoint=" + present(discoveryEndpoint)
-                + ", userInfoEndpoint=" + present(userInfoEndpoint) + ", jwkSetEndpoint=" + present(jwkSetEndpoint)
-                + ", endSessionEndpoint=" + present(endSessionEndpoint) + ", idTokenSigningAlgorithms="
-                + idTokenSigningAlgorithms + Symbol.BRACKET_RIGHT;
     }
 
     /**
@@ -255,6 +255,16 @@ public record OpenIdClientOptions(OAuth2ClientOptions oauth2Options, Optional<En
         }
 
         /**
+         * Builds and canonically validates one immutable OpenID client Options value.
+         *
+         * @return immutable OpenID client Options
+         */
+        public OpenIdClientOptions build() {
+            return new OpenIdClientOptions(oauth2Options, discoveryEndpoint, userInfoEndpoint, jwkSetEndpoint,
+                    endSessionEndpoint, signingAlgorithms);
+        }
+
+        /**
          * Selects the OpenID Provider discovery endpoint.
          *
          * @param value immutable discovery endpoint
@@ -266,13 +276,13 @@ public record OpenIdClientOptions(OAuth2ClientOptions oauth2Options, Optional<En
         }
 
         /**
-         * Selects the UserInfo endpoint.
+         * Selects the relying-party initiated end-session endpoint.
          *
-         * @param value immutable UserInfo endpoint
+         * @param value immutable end-session endpoint
          * @return this builder
          */
-        public Builder userInfoEndpoint(final Endpoint value) {
-            userInfoEndpoint = Optional.of(Assert.notNull(value, "UserInfo endpoint must not be null"));
+        public Builder endSessionEndpoint(final Endpoint value) {
+            endSessionEndpoint = Optional.of(Assert.notNull(value, "End-session endpoint must not be null"));
             return this;
         }
 
@@ -284,17 +294,6 @@ public record OpenIdClientOptions(OAuth2ClientOptions oauth2Options, Optional<En
          */
         public Builder jwkSetEndpoint(final Endpoint value) {
             jwkSetEndpoint = Optional.of(Assert.notNull(value, "JWK Set endpoint must not be null"));
-            return this;
-        }
-
-        /**
-         * Selects the relying-party initiated end-session endpoint.
-         *
-         * @param value immutable end-session endpoint
-         * @return this builder
-         */
-        public Builder endSessionEndpoint(final Endpoint value) {
-            endSessionEndpoint = Optional.of(Assert.notNull(value, "End-session endpoint must not be null"));
             return this;
         }
 
@@ -322,13 +321,14 @@ public record OpenIdClientOptions(OAuth2ClientOptions oauth2Options, Optional<En
         }
 
         /**
-         * Builds and canonically validates one immutable OpenID client Options value.
+         * Selects the UserInfo endpoint.
          *
-         * @return immutable OpenID client Options
+         * @param value immutable UserInfo endpoint
+         * @return this builder
          */
-        public OpenIdClientOptions build() {
-            return new OpenIdClientOptions(oauth2Options, discoveryEndpoint, userInfoEndpoint, jwkSetEndpoint,
-                    endSessionEndpoint, signingAlgorithms);
+        public Builder userInfoEndpoint(final Endpoint value) {
+            userInfoEndpoint = Optional.of(Assert.notNull(value, "UserInfo endpoint must not be null"));
+            return this;
         }
 
     }

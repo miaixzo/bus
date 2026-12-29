@@ -216,23 +216,13 @@ public class ColumnMeta extends PropertyMeta<ColumnMeta> {
     }
 
     /**
-     * Creates a new MapperColumn instance.
+     * Sets the SQL to get the primary key.
      *
-     * @param field The entity class field.
-     * @return A new MapperColumn instance.
-     */
-    public static ColumnMeta of(FieldMeta field) {
-        return new ColumnMeta(field);
-    }
-
-    /**
-     * Sets the entity table.
-     *
-     * @param entityTable The entity table information.
+     * @param afterSql The primary key SQL.
      * @return This MapperColumn instance.
      */
-    public ColumnMeta tableMeta(TableMeta entityTable) {
-        this.tableMeta = entityTable;
+    public ColumnMeta afterSql(String afterSql) {
+        this.afterSql = afterSql;
         return this;
     }
 
@@ -255,316 +245,6 @@ public class ColumnMeta extends PropertyMeta<ColumnMeta> {
     public String column() {
         Dialect dialect = SQL_DIALECT.get();
         return dialect == null ? column : dialect.column(column);
-    }
-
-    /**
-     * Uses the specified dialect only for the lifetime of one SQL rendering operation.
-     *
-     * @param <T>     operation result type
-     * @param dialect current datasource dialect
-     * @param action  SQL rendering or parameter binding operation
-     * @return operation result
-     */
-    public static <T> T render(Dialect dialect, SupplierX<T> action) {
-        Dialect previous = SQL_DIALECT.get();
-        if (previous == null && !dialect.rendersColumns()) {
-            return action.get();
-        }
-        SQL_DIALECT.set(dialect);
-        try {
-            return action.get();
-        } finally {
-            if (previous == null) {
-                SQL_DIALECT.remove();
-            } else {
-                SQL_DIALECT.set(previous);
-            }
-        }
-    }
-
-    /**
-     * Renders the leading column of a simple predicate or assignment.
-     *
-     * @param sql predicate or assignment text
-     * @return rendered text
-     */
-    public static String renderLeadingColumn(String sql) {
-        Dialect dialect = SQL_DIALECT.get();
-        if (dialect == null || sql == null) {
-            return sql;
-        }
-        Matcher matcher = LEADING_COLUMN.matcher(sql);
-        return matcher.find()
-                ? sql.substring(0, matcher.start(1)) + dialect.column(matcher.group(1)) + sql.substring(matcher.end(1))
-                : sql;
-    }
-
-    /**
-     * Renders simple column lists without changing caller-supplied SQL expressions.
-     *
-     * @param sql projection or order clause
-     * @return rendered column list
-     */
-    public static String renderColumnList(String sql) {
-        if (SQL_DIALECT.get() == null || sql == null || !COLUMN_LIST.matcher(sql).matches()) {
-            return sql;
-        }
-        return java.util.Arrays.stream(sql.split(Symbol.COMMA)).map(ColumnMeta::renderLeadingColumn)
-                .collect(java.util.stream.Collectors.joining(Symbol.COMMA));
-    }
-
-    /**
-     * Sets whether this column is a primary key.
-     *
-     * @param id Whether this column is a primary key.
-     * @return This MapperColumn instance.
-     */
-    public ColumnMeta id(boolean id) {
-        this.id = id;
-        return this;
-    }
-
-    /**
-     * Sets whether this column can be null.
-     *
-     * @param nullable Whether this column can be null.
-     * @return This MapperColumn instance.
-     */
-    public ColumnMeta nullable(boolean nullable) {
-        this.nullable = nullable;
-        this.ddlNullable = nullable;
-        return this;
-    }
-
-    /**
-     * Sets whether to use JDBC to get the primary key.
-     *
-     * @param useGeneratedKeys Whether to use JDBC.
-     * @return This MapperColumn instance.
-     */
-    public ColumnMeta useGeneratedKeys(boolean useGeneratedKeys) {
-        this.useGeneratedKeys = useGeneratedKeys;
-        return this;
-    }
-
-    /**
-     * Sets the SQL to get the primary key.
-     *
-     * @param afterSql The primary key SQL.
-     * @return This MapperColumn instance.
-     */
-    public ColumnMeta afterSql(String afterSql) {
-        this.afterSql = afterSql;
-        return this;
-    }
-
-    /**
-     * Sets the class for generating the primary key in Java.
-     *
-     * @param genId The primary key generator class.
-     * @return This MapperColumn instance.
-     */
-    public ColumnMeta genId(Class<? extends GenId> genId) {
-        this.genId = genId;
-        return this;
-    }
-
-    /**
-     * Sets the timing for executing `genId`.
-     *
-     * @param genIdExecuteBefore Whether to execute before insertion.
-     * @return This MapperColumn instance.
-     */
-    public ColumnMeta genIdExecuteBefore(boolean genIdExecuteBefore) {
-        this.genIdExecuteBefore = genIdExecuteBefore;
-        return this;
-    }
-
-    /**
-     * Sets the sort order.
-     *
-     * @param orderBy The sort order.
-     * @return This MapperColumn instance.
-     */
-    public ColumnMeta orderBy(String orderBy) {
-        this.orderBy = orderBy;
-        return this;
-    }
-
-    /**
-     * Sets the sort priority.
-     *
-     * @param orderByPriority The sort priority.
-     * @return This MapperColumn instance.
-     */
-    public ColumnMeta orderByPriority(int orderByPriority) {
-        this.orderByPriority = orderByPriority;
-        return this;
-    }
-
-    /**
-     * Sets whether this is a selectable column.
-     *
-     * @param selectable Whether this is a selectable column.
-     * @return This MapperColumn instance.
-     */
-    public ColumnMeta selectable(boolean selectable) {
-        this.selectable = selectable;
-        return this;
-    }
-
-    /**
-     * Sets whether this is an insertable column.
-     *
-     * @param insertable Whether this is an insertable column.
-     * @return This MapperColumn instance.
-     */
-    public ColumnMeta insertable(boolean insertable) {
-        this.insertable = insertable;
-        return this;
-    }
-
-    /**
-     * Sets whether this is an updatable column.
-     *
-     * @param updatable Whether this is an updatable column.
-     * @return This MapperColumn instance.
-     */
-    public ColumnMeta updatable(boolean updatable) {
-        this.updatable = updatable;
-        return this;
-    }
-
-    /**
-     * Sets the JDBC type.
-     *
-     * @param jdbcType The JDBC type.
-     * @return This MapperColumn instance.
-     */
-    public ColumnMeta jdbcType(JdbcType jdbcType) {
-        this.jdbcType = jdbcType;
-        return this;
-    }
-
-    /**
-     * Sets the explicit type handler, or delegates handler resolution to MyBatis when {@code null}.
-     *
-     * @param typeHandler The type handler class, or {@code null} for automatic resolution.
-     * @return This MapperColumn instance.
-     */
-    public ColumnMeta typeHandler(Class<? extends TypeHandler> typeHandler) {
-        this.typeHandler = typeHandler;
-        return this;
-    }
-
-    /**
-     * Sets the numeric scale.
-     *
-     * @param numericScale The numeric scale.
-     * @return This MapperColumn instance.
-     */
-    public ColumnMeta numericScale(String numericScale) {
-        this.numericScale = numericScale;
-        return this;
-    }
-
-    /**
-     * Gets the Java type of the field.
-     *
-     * @return The Java type of the field.
-     */
-    public Class<?> javaType() {
-        return fieldMeta().getType();
-    }
-
-    /**
-     * Gets the property name.
-     *
-     * @return The property name.
-     */
-    public String property() {
-        return property(Normal.EMPTY);
-    }
-
-    /**
-     * Gets the property name with a specified prefix.
-     *
-     * @param prefix The prefix, which should include a ".".
-     * @return The prefixed property name.
-     */
-    public String property(String prefix) {
-        return prefix + fieldMeta().getName();
-    }
-
-    /**
-     * Returns an XML variable in the form #{property}.
-     *
-     * @return The XML variable string.
-     */
-    public String variables() {
-        return variables(Normal.EMPTY);
-    }
-
-    /**
-     * Returns a prefixed XML variable in the form #{prefix.property}.
-     *
-     * @param prefix The prefix, which should include a ".".
-     * @return The prefixed XML variable string.
-     */
-    public String variables(String prefix) {
-        return "#{" + property(prefix) + jdbcTypeVariables().orElse(Normal.EMPTY)
-                + javaTypeVariables().orElse(Normal.EMPTY) + typeHandlerVariables().orElse(Normal.EMPTY)
-                + numericScaleVariables().orElse(Normal.EMPTY) + Symbol.BRACE_RIGHT;
-    }
-
-    /**
-     * Gets the Java type variable string, e.g., ", javaType=java.lang.String".
-     *
-     * @return An {@link Optional} containing the Java type variable string.
-     */
-    public Optional<String> javaTypeVariables() {
-        Class<?> javaType = this.javaType();
-        if (javaType != null) {
-            return Optional.of(", javaType=" + javaType.getName());
-        }
-        return Optional.empty();
-    }
-
-    /**
-     * Gets the database type variable string, e.g., ", jdbcType=VARCHAR".
-     *
-     * @return An {@link Optional} containing the database type variable string.
-     */
-    public Optional<String> jdbcTypeVariables() {
-        if (this.jdbcType != null && this.jdbcType != JdbcType.UNDEFINED) {
-            return Optional.of(", jdbcType=" + jdbcType);
-        }
-        return Optional.empty();
-    }
-
-    /**
-     * Gets the type handler variable string, e.g., ", typeHandler=XXTypeHandler".
-     *
-     * @return An {@link Optional} containing the type handler variable string, or empty when no explicit handler is
-     *         configured.
-     */
-    public Optional<String> typeHandlerVariables() {
-        if (this.typeHandler != null) {
-            return Optional.of(", typeHandler=" + typeHandler.getName());
-        }
-        return Optional.empty();
-    }
-
-    /**
-     * Gets the numeric scale variable string, e.g., ", numericScale=2".
-     *
-     * @return An {@link Optional} containing the numeric scale variable string.
-     */
-    public Optional<String> numericScaleVariables() {
-        if (StringKit.isNotEmpty(this.numericScale)) {
-            return Optional.of(", numericScale=" + numericScale);
-        }
-        return Optional.empty();
     }
 
     /**
@@ -616,22 +296,127 @@ public class ColumnMeta extends PropertyMeta<ColumnMeta> {
     }
 
     /**
-     * Returns a string in the format "property != null".
+     * Compares this MapperColumn with another object for equality.
      *
-     * @return The "property != null" string.
+     * @param o The object to compare with.
+     * @return {@code true} if the objects are equal, {@code false} otherwise.
      */
-    public String notNullTest() {
-        return notNullTest(Normal.EMPTY);
+    @Override
+    public boolean equals(Object o) {
+        if (this == o)
+            return true;
+        if (!(o instanceof ColumnMeta that))
+            return false;
+        return column.equals(that.column);
     }
 
     /**
-     * Returns a prefixed string in the format "prefix.property != null".
+     * Sets the class for generating the primary key in Java.
      *
-     * @param prefix The prefix, which should include a ".".
-     * @return The "prefix.property != null" string.
+     * @param genId The primary key generator class.
+     * @return This MapperColumn instance.
      */
-    public String notNullTest(String prefix) {
-        return property(prefix) + " != null";
+    public ColumnMeta genId(Class<? extends GenId> genId) {
+        this.genId = genId;
+        return this;
+    }
+
+    /**
+     * Sets the timing for executing `genId`.
+     *
+     * @param genIdExecuteBefore Whether to execute before insertion.
+     * @return This MapperColumn instance.
+     */
+    public ColumnMeta genIdExecuteBefore(boolean genIdExecuteBefore) {
+        this.genIdExecuteBefore = genIdExecuteBefore;
+        return this;
+    }
+
+    /**
+     * Computes the hash code for this object.
+     *
+     * @return The hash code.
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(column);
+    }
+
+    /**
+     * Checks if a primary key strategy is set for this column.
+     *
+     * @return {@code true} if a primary key strategy is set, {@code false} otherwise.
+     */
+    public boolean hasPrimaryKeyStrategy() {
+        return id && (useGeneratedKeys || (afterSql != null && !afterSql.isEmpty())
+                || (genId != null && genId != GenId.NULL.class));
+    }
+
+    /**
+     * Sets whether this column is a primary key.
+     *
+     * @param id Whether this column is a primary key.
+     * @return This MapperColumn instance.
+     */
+    public ColumnMeta id(boolean id) {
+        this.id = id;
+        return this;
+    }
+
+    /**
+     * Sets whether this is an insertable column.
+     *
+     * @param insertable Whether this is an insertable column.
+     * @return This MapperColumn instance.
+     */
+    public ColumnMeta insertable(boolean insertable) {
+        this.insertable = insertable;
+        return this;
+    }
+
+    /**
+     * Gets the Java type of the field.
+     *
+     * @return The Java type of the field.
+     */
+    public Class<?> javaType() {
+        return fieldMeta().getType();
+    }
+
+    /**
+     * Gets the Java type variable string, e.g., ", javaType=java.lang.String".
+     *
+     * @return An {@link Optional} containing the Java type variable string.
+     */
+    public Optional<String> javaTypeVariables() {
+        Class<?> javaType = this.javaType();
+        if (javaType != null) {
+            return Optional.of(", javaType=" + javaType.getName());
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Sets the JDBC type.
+     *
+     * @param jdbcType The JDBC type.
+     * @return This MapperColumn instance.
+     */
+    public ColumnMeta jdbcType(JdbcType jdbcType) {
+        this.jdbcType = jdbcType;
+        return this;
+    }
+
+    /**
+     * Gets the database type variable string, e.g., ", jdbcType=VARCHAR".
+     *
+     * @return An {@link Optional} containing the database type variable string.
+     */
+    public Optional<String> jdbcTypeVariables() {
+        if (this.jdbcType != null && this.jdbcType != JdbcType.UNDEFINED) {
+            return Optional.of(", jdbcType=" + jdbcType);
+        }
+        return Optional.empty();
     }
 
     /**
@@ -657,38 +442,186 @@ public class ColumnMeta extends PropertyMeta<ColumnMeta> {
     }
 
     /**
-     * Checks if a primary key strategy is set for this column.
+     * Returns a string in the format "property != null".
      *
-     * @return {@code true} if a primary key strategy is set, {@code false} otherwise.
+     * @return The "property != null" string.
      */
-    public boolean hasPrimaryKeyStrategy() {
-        return id && (useGeneratedKeys || (afterSql != null && !afterSql.isEmpty())
-                || (genId != null && genId != GenId.NULL.class));
+    public String notNullTest() {
+        return notNullTest(Normal.EMPTY);
     }
 
     /**
-     * Compares this MapperColumn with another object for equality.
+     * Returns a prefixed string in the format "prefix.property != null".
      *
-     * @param o The object to compare with.
-     * @return {@code true} if the objects are equal, {@code false} otherwise.
+     * @param prefix The prefix, which should include a ".".
+     * @return The "prefix.property != null" string.
      */
-    @Override
-    public boolean equals(Object o) {
-        if (this == o)
-            return true;
-        if (!(o instanceof ColumnMeta that))
-            return false;
-        return column.equals(that.column);
+    public String notNullTest(String prefix) {
+        return property(prefix) + " != null";
     }
 
     /**
-     * Computes the hash code for this object.
+     * Sets whether this column can be null.
      *
-     * @return The hash code.
+     * @param nullable Whether this column can be null.
+     * @return This MapperColumn instance.
      */
-    @Override
-    public int hashCode() {
-        return Objects.hash(column);
+    public ColumnMeta nullable(boolean nullable) {
+        this.nullable = nullable;
+        this.ddlNullable = nullable;
+        return this;
+    }
+
+    /**
+     * Sets the numeric scale.
+     *
+     * @param numericScale The numeric scale.
+     * @return This MapperColumn instance.
+     */
+    public ColumnMeta numericScale(String numericScale) {
+        this.numericScale = numericScale;
+        return this;
+    }
+
+    /**
+     * Gets the numeric scale variable string, e.g., ", numericScale=2".
+     *
+     * @return An {@link Optional} containing the numeric scale variable string.
+     */
+    public Optional<String> numericScaleVariables() {
+        if (StringKit.isNotEmpty(this.numericScale)) {
+            return Optional.of(", numericScale=" + numericScale);
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Creates a new MapperColumn instance.
+     *
+     * @param field The entity class field.
+     * @return A new MapperColumn instance.
+     */
+    public static ColumnMeta of(FieldMeta field) {
+        return new ColumnMeta(field);
+    }
+
+    /**
+     * Sets the sort order.
+     *
+     * @param orderBy The sort order.
+     * @return This MapperColumn instance.
+     */
+    public ColumnMeta orderBy(String orderBy) {
+        this.orderBy = orderBy;
+        return this;
+    }
+
+    /**
+     * Sets the sort priority.
+     *
+     * @param orderByPriority The sort priority.
+     * @return This MapperColumn instance.
+     */
+    public ColumnMeta orderByPriority(int orderByPriority) {
+        this.orderByPriority = orderByPriority;
+        return this;
+    }
+
+    /**
+     * Gets the property name.
+     *
+     * @return The property name.
+     */
+    public String property() {
+        return property(Normal.EMPTY);
+    }
+
+    /**
+     * Gets the property name with a specified prefix.
+     *
+     * @param prefix The prefix, which should include a ".".
+     * @return The prefixed property name.
+     */
+    public String property(String prefix) {
+        return prefix + fieldMeta().getName();
+    }
+
+    /**
+     * Uses the specified dialect only for the lifetime of one SQL rendering operation.
+     *
+     * @param <T>     operation result type
+     * @param dialect current datasource dialect
+     * @param action  SQL rendering or parameter binding operation
+     * @return operation result
+     */
+    public static <T> T render(Dialect dialect, SupplierX<T> action) {
+        Dialect previous = SQL_DIALECT.get();
+        if (previous == null && !dialect.rendersColumns()) {
+            return action.get();
+        }
+        SQL_DIALECT.set(dialect);
+        try {
+            return action.get();
+        } finally {
+            if (previous == null) {
+                SQL_DIALECT.remove();
+            } else {
+                SQL_DIALECT.set(previous);
+            }
+        }
+    }
+
+    /**
+     * Renders simple column lists without changing caller-supplied SQL expressions.
+     *
+     * @param sql projection or order clause
+     * @return rendered column list
+     */
+    public static String renderColumnList(String sql) {
+        if (SQL_DIALECT.get() == null || sql == null || !COLUMN_LIST.matcher(sql).matches()) {
+            return sql;
+        }
+        return java.util.Arrays.stream(sql.split(Symbol.COMMA)).map(ColumnMeta::renderLeadingColumn)
+                .collect(java.util.stream.Collectors.joining(Symbol.COMMA));
+    }
+
+    /**
+     * Renders the leading column of a simple predicate or assignment.
+     *
+     * @param sql predicate or assignment text
+     * @return rendered text
+     */
+    public static String renderLeadingColumn(String sql) {
+        Dialect dialect = SQL_DIALECT.get();
+        if (dialect == null || sql == null) {
+            return sql;
+        }
+        Matcher matcher = LEADING_COLUMN.matcher(sql);
+        return matcher.find()
+                ? sql.substring(0, matcher.start(1)) + dialect.column(matcher.group(1)) + sql.substring(matcher.end(1))
+                : sql;
+    }
+
+    /**
+     * Sets whether this is a selectable column.
+     *
+     * @param selectable Whether this is a selectable column.
+     * @return This MapperColumn instance.
+     */
+    public ColumnMeta selectable(boolean selectable) {
+        this.selectable = selectable;
+        return this;
+    }
+
+    /**
+     * Sets the entity table.
+     *
+     * @param entityTable The entity table information.
+     * @return This MapperColumn instance.
+     */
+    public ColumnMeta tableMeta(TableMeta entityTable) {
+        this.tableMeta = entityTable;
+        return this;
     }
 
     /**
@@ -699,6 +632,73 @@ public class ColumnMeta extends PropertyMeta<ColumnMeta> {
     @Override
     public String toString() {
         return columnEqualsProperty();
+    }
+
+    /**
+     * Sets the explicit type handler, or delegates handler resolution to MyBatis when {@code null}.
+     *
+     * @param typeHandler The type handler class, or {@code null} for automatic resolution.
+     * @return This MapperColumn instance.
+     */
+    public ColumnMeta typeHandler(Class<? extends TypeHandler> typeHandler) {
+        this.typeHandler = typeHandler;
+        return this;
+    }
+
+    /**
+     * Gets the type handler variable string, e.g., ", typeHandler=XXTypeHandler".
+     *
+     * @return An {@link Optional} containing the type handler variable string, or empty when no explicit handler is
+     *         configured.
+     */
+    public Optional<String> typeHandlerVariables() {
+        if (this.typeHandler != null) {
+            return Optional.of(", typeHandler=" + typeHandler.getName());
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Sets whether this is an updatable column.
+     *
+     * @param updatable Whether this is an updatable column.
+     * @return This MapperColumn instance.
+     */
+    public ColumnMeta updatable(boolean updatable) {
+        this.updatable = updatable;
+        return this;
+    }
+
+    /**
+     * Sets whether to use JDBC to get the primary key.
+     *
+     * @param useGeneratedKeys Whether to use JDBC.
+     * @return This MapperColumn instance.
+     */
+    public ColumnMeta useGeneratedKeys(boolean useGeneratedKeys) {
+        this.useGeneratedKeys = useGeneratedKeys;
+        return this;
+    }
+
+    /**
+     * Returns an XML variable in the form #{property}.
+     *
+     * @return The XML variable string.
+     */
+    public String variables() {
+        return variables(Normal.EMPTY);
+    }
+
+    /**
+     * Returns a prefixed XML variable in the form #{prefix.property}.
+     *
+     * @param prefix The prefix, which should include a ".".
+     * @return The prefixed XML variable string.
+     */
+    public String variables(String prefix) {
+        return "#{" + property(prefix) + jdbcTypeVariables().orElse(Normal.EMPTY)
+                + javaTypeVariables().orElse(Normal.EMPTY) + typeHandlerVariables().orElse(Normal.EMPTY)
+                + numericScaleVariables().orElse(Normal.EMPTY) + Symbol.BRACE_RIGHT;
     }
 
 }

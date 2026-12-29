@@ -100,52 +100,19 @@ public class ImageOutputStream extends FilterOutputStream {
     }
 
     /**
-     * Sets the preamble.
+     * Executes the close operation.
      *
-     * @param preamble the preamble.
+     * @throws IOException if the operation cannot be completed.
      */
-    public void setPreamble(byte[] preamble) {
-        if (preamble.length != Normal._128)
-            throw new IllegalArgumentException("preamble.length=" + preamble.length);
-        this.preamble = preamble.clone();
-    }
-
-    /**
-     * Determines whether explicit vr.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isExplicitVR() {
-        return explicitVR;
-    }
-
-    /**
-     * Determines whether big endian.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isBigEndian() {
-        return bigEndian;
-    }
-
-    /**
-     * Gets the encoding options.
-     *
-     * @return the encoding options.
-     */
-    public ImageEncodingOptions getEncodingOptions() {
-        return encOpts;
-    }
-
-    /**
-     * Sets the encoding options.
-     *
-     * @param encOpts the enc opts.
-     */
-    public void setEncodingOptions(ImageEncodingOptions encOpts) {
-        if (encOpts == null)
-            throw new NullPointerException();
-        this.encOpts = encOpts;
+    public void close() throws IOException {
+        try {
+            finish();
+        } catch (IOException ignored) {
+        }
+        if (deflater != null) {
+            deflater.end();
+        }
+        super.close();
     }
 
     /**
@@ -162,50 +129,65 @@ public class ImageOutputStream extends FilterOutputStream {
     }
 
     /**
-     * Writes the command.
+     * Executes the finish operation.
      *
-     * @param cmd the cmd.
      * @throws IOException if the operation cannot be completed.
      */
-    public void writeCommand(Attributes cmd) throws IOException {
-        if (explicitVR || bigEndian)
-            throw new IllegalStateException("explicitVR=" + explicitVR + ", bigEndian=" + bigEndian);
-        cmd.writeGroupTo(this, Tag.CommandGroupLength);
-    }
-
-    /**
-     * Writes the file meta information.
-     *
-     * @param fmi the fmi.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public void writeFileMetaInformation(Attributes fmi) throws IOException {
-        if (!explicitVR || bigEndian || countingOutputStream != null)
-            throw new IllegalStateException("explicitVR=" + explicitVR + ", bigEndian=" + bigEndian + ", deflated="
-                    + (countingOutputStream != null));
-        write(preamble);
-        write(DICM);
-        fmi.writeGroupTo(this, Tag.FileMetaInformationGroupLength);
-    }
-
-    /**
-     * Writes the dataset.
-     *
-     * @param fmi     the fmi.
-     * @param dataset the dataset.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public void writeDataset(Attributes fmi, Attributes dataset) throws IOException {
-        if (fmi != null) {
-            writeFileMetaInformation(fmi);
-            switchTransferSyntax(fmi.getString(Tag.TransferSyntaxUID, null));
+    public void finish() throws IOException {
+        if (countingOutputStream != null) {
+            ((DeflaterOutputStream) out).finish();
+            if ((countingOutputStream.getCount() & 1) != 0)
+                countingOutputStream.write(0);
         }
-        if (dataset.bigEndian() != bigEndian || encOpts.groupLength || !encOpts.undefSequenceLength
-                || !encOpts.undefItemLength)
-            dataset = new Attributes(dataset, bigEndian);
-        if (encOpts.groupLength)
-            dataset.calcLength(encOpts, explicitVR);
-        dataset.writeTo(this);
+    }
+
+    /**
+     * Gets the encoding options.
+     *
+     * @return the encoding options.
+     */
+    public ImageEncodingOptions getEncodingOptions() {
+        return encOpts;
+    }
+
+    /**
+     * Determines whether big endian.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isBigEndian() {
+        return bigEndian;
+    }
+
+    /**
+     * Determines whether explicit vr.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isExplicitVR() {
+        return explicitVR;
+    }
+
+    /**
+     * Sets the encoding options.
+     *
+     * @param encOpts the enc opts.
+     */
+    public void setEncodingOptions(ImageEncodingOptions encOpts) {
+        if (encOpts == null)
+            throw new NullPointerException();
+        this.encOpts = encOpts;
+    }
+
+    /**
+     * Sets the preamble.
+     *
+     * @param preamble the preamble.
+     */
+    public void setPreamble(byte[] preamble) {
+        if (preamble.length != Normal._128)
+            throw new IllegalArgumentException("preamble.length=" + preamble.length);
+        this.preamble = preamble.clone();
     }
 
     /**
@@ -222,35 +204,6 @@ public class ImageOutputStream extends FilterOutputStream {
             super.out = new DeflaterOutputStream(countingOutputStream,
                     deflater = new Deflater(Deflater.DEFAULT_COMPRESSION, true));
         }
-    }
-
-    /**
-     * Writes the header.
-     *
-     * @param tag the tag.
-     * @param vr  the vr.
-     * @param len the len.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public void writeHeader(int tag, VR vr, int len) throws IOException {
-        byte[] b = buf;
-        ByteKit.tagToBytes(tag, b, 0, bigEndian);
-        int headerLen;
-        if (!Tag.isItem(tag) && explicitVR) {
-            if ((len & 0xffff0000) != 0 && vr.headerLength() == 8)
-                vr = VR.UN;
-            ByteKit.shortToBytesBE(vr.code(), b, 4);
-            if ((headerLen = vr.headerLength()) == 8) {
-                ByteKit.shortToBytes(len, b, 6, bigEndian);
-            } else {
-                b[6] = b[7] = 0;
-                ByteKit.intToBytes(len, b, 8, bigEndian);
-            }
-        } else {
-            ByteKit.intToBytes(len, b, 4, bigEndian);
-            headerLen = 8;
-        }
-        out.write(b, 0, headerLen);
     }
 
     /**
@@ -307,6 +260,53 @@ public class ImageOutputStream extends FilterOutputStream {
     }
 
     /**
+     * Writes the command.
+     *
+     * @param cmd the cmd.
+     * @throws IOException if the operation cannot be completed.
+     */
+    public void writeCommand(Attributes cmd) throws IOException {
+        if (explicitVR || bigEndian)
+            throw new IllegalStateException("explicitVR=" + explicitVR + ", bigEndian=" + bigEndian);
+        cmd.writeGroupTo(this, Tag.CommandGroupLength);
+    }
+
+    /**
+     * Writes the dataset.
+     *
+     * @param fmi     the fmi.
+     * @param dataset the dataset.
+     * @throws IOException if the operation cannot be completed.
+     */
+    public void writeDataset(Attributes fmi, Attributes dataset) throws IOException {
+        if (fmi != null) {
+            writeFileMetaInformation(fmi);
+            switchTransferSyntax(fmi.getString(Tag.TransferSyntaxUID, null));
+        }
+        if (dataset.bigEndian() != bigEndian || encOpts.groupLength || !encOpts.undefSequenceLength
+                || !encOpts.undefItemLength)
+            dataset = new Attributes(dataset, bigEndian);
+        if (encOpts.groupLength)
+            dataset.calcLength(encOpts, explicitVR);
+        dataset.writeTo(this);
+    }
+
+    /**
+     * Writes the file meta information.
+     *
+     * @param fmi the fmi.
+     * @throws IOException if the operation cannot be completed.
+     */
+    public void writeFileMetaInformation(Attributes fmi) throws IOException {
+        if (!explicitVR || bigEndian || countingOutputStream != null)
+            throw new IllegalStateException("explicitVR=" + explicitVR + ", bigEndian=" + bigEndian + ", deflated="
+                    + (countingOutputStream != null));
+        write(preamble);
+        write(DICM);
+        fmi.writeGroupTo(this, Tag.FileMetaInformationGroupLength);
+    }
+
+    /**
      * Writes the group length.
      *
      * @param tag the tag.
@@ -327,32 +327,32 @@ public class ImageOutputStream extends FilterOutputStream {
     }
 
     /**
-     * Executes the finish operation.
+     * Writes the header.
      *
+     * @param tag the tag.
+     * @param vr  the vr.
+     * @param len the len.
      * @throws IOException if the operation cannot be completed.
      */
-    public void finish() throws IOException {
-        if (countingOutputStream != null) {
-            ((DeflaterOutputStream) out).finish();
-            if ((countingOutputStream.getCount() & 1) != 0)
-                countingOutputStream.write(0);
+    public void writeHeader(int tag, VR vr, int len) throws IOException {
+        byte[] b = buf;
+        ByteKit.tagToBytes(tag, b, 0, bigEndian);
+        int headerLen;
+        if (!Tag.isItem(tag) && explicitVR) {
+            if ((len & 0xffff0000) != 0 && vr.headerLength() == 8)
+                vr = VR.UN;
+            ByteKit.shortToBytesBE(vr.code(), b, 4);
+            if ((headerLen = vr.headerLength()) == 8) {
+                ByteKit.shortToBytes(len, b, 6, bigEndian);
+            } else {
+                b[6] = b[7] = 0;
+                ByteKit.intToBytes(len, b, 8, bigEndian);
+            }
+        } else {
+            ByteKit.intToBytes(len, b, 4, bigEndian);
+            headerLen = 8;
         }
-    }
-
-    /**
-     * Executes the close operation.
-     *
-     * @throws IOException if the operation cannot be completed.
-     */
-    public void close() throws IOException {
-        try {
-            finish();
-        } catch (IOException ignored) {
-        }
-        if (deflater != null) {
-            deflater.end();
-        }
-        super.close();
+        out.write(b, 0, headerLen);
     }
 
 }

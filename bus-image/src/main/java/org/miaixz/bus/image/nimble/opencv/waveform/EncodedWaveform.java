@@ -108,54 +108,11 @@ public final class EncodedWaveform implements Closeable {
     }
 
     /**
-     * Encodes sample windows into T.261 items and a Basic Offset Table backed by an owner-private spool file. The
-     * source remains owned by the caller; close the returned value only after its dataset has been written.
-     *
-     * @param source     windowed source of interleaved channel samples
-     * @param parameters waveform encoder settings
-     * @param tmpDir     spool directory, or null for the system temporary directory
-     * @return the completed encoded value owning its spool file
-     * @throws IOException if the spool cannot be created or written
+     * Deletes the owned spool file, retaining the existing best-effort cleanup behavior.
      */
-    public static EncodedWaveform encodeT261(WaveformReader source, T261Parameters parameters, File tmpDir)
-            throws IOException {
-        final File file = createSpoolFile("t261-", ".bws", tmpDir);
-        try {
-            final List<Long> lengths = new ArrayList<Long>();
-            final OutputStream out = new BufferedOutputStream(new FileOutputStream(file), 1 << 16);
-            try {
-                T261WaveformWriter.encode(source, parameters, new ConsumerX<byte[]>() {
-
-                    /**
-                     * Writes an encoded item to the spool and records its unpadded payload length.
-                     *
-                     * @param item DICOM Waveform Sequence item for one multiplex group
-                     * @throws UncheckedIOException if writing an encoded item to its spool fails
-                     */
-                    @Override
-                    public void accepting(byte[] item) {
-                        try {
-                            out.write(item);
-                            lengths.add((long) item.length);
-                        } catch (IOException e) {
-                            throw new UncheckedIOException(e);
-                        }
-                    }
-
-                });
-            } catch (UncheckedIOException e) {
-                throw e.getCause();
-            } finally {
-                out.close();
-            }
-            return new EncodedWaveform(file, VR.OB, fragmentsOf(file, lengths), lengths.size(), source.length());
-        } catch (IOException e) {
-            file.delete();
-            throw e;
-        } catch (RuntimeException e) {
-            file.delete();
-            throw e;
-        }
+    @Override
+    public void close() {
+        file.delete();
     }
 
     /**
@@ -211,6 +168,121 @@ public final class EncodedWaveform implements Closeable {
             file.delete();
             throw e;
         }
+    }
+
+    /**
+     * Encodes sample windows into T.261 items and a Basic Offset Table backed by an owner-private spool file. The
+     * source remains owned by the caller; close the returned value only after its dataset has been written.
+     *
+     * @param source     windowed source of interleaved channel samples
+     * @param parameters waveform encoder settings
+     * @param tmpDir     spool directory, or null for the system temporary directory
+     * @return the completed encoded value owning its spool file
+     * @throws IOException if the spool cannot be created or written
+     */
+    public static EncodedWaveform encodeT261(WaveformReader source, T261Parameters parameters, File tmpDir)
+            throws IOException {
+        final File file = createSpoolFile("t261-", ".bws", tmpDir);
+        try {
+            final List<Long> lengths = new ArrayList<Long>();
+            final OutputStream out = new BufferedOutputStream(new FileOutputStream(file), 1 << 16);
+            try {
+                T261WaveformWriter.encode(source, parameters, new ConsumerX<byte[]>() {
+
+                    /**
+                     * Writes an encoded item to the spool and records its unpadded payload length.
+                     *
+                     * @param item DICOM Waveform Sequence item for one multiplex group
+                     * @throws UncheckedIOException if writing an encoded item to its spool fails
+                     */
+                    @Override
+                    public void accepting(byte[] item) {
+                        try {
+                            out.write(item);
+                            lengths.add((long) item.length);
+                        } catch (IOException e) {
+                            throw new UncheckedIOException(e);
+                        }
+                    }
+
+                });
+            } catch (UncheckedIOException e) {
+                throw e.getCause();
+            } finally {
+                out.close();
+            }
+            return new EncodedWaveform(file, VR.OB, fragmentsOf(file, lengths), lengths.size(), source.length());
+        } catch (IOException e) {
+            file.delete();
+            throw e;
+        } catch (RuntimeException e) {
+            file.delete();
+            throw e;
+        }
+    }
+
+    /**
+     * Returns the owned spool file without transferring its ownership.
+     *
+     * @return spool file to retain until the DICOM value has been written
+     */
+    public File getFile() {
+        return file;
+    }
+
+    /**
+     * Returns the number of data items, excluding the Basic Offset Table.
+     *
+     * @return encoded data item count
+     */
+    public int getItems() {
+        return items;
+    }
+
+    /**
+     * Returns the number of sample rows represented by the value.
+     *
+     * @return samples per channel
+     */
+    public long getSamples() {
+        return samples;
+    }
+
+    /**
+     * Returns the DICOM value backed by this spool.
+     *
+     * @return bulk data or encapsulated fragments valid until close
+     */
+    public Object getValue() {
+        return value;
+    }
+
+    /**
+     * Returns the value representation used for Waveform Data.
+     *
+     * @return waveform value representation
+     */
+    public VR getVR() {
+        return vr;
+    }
+
+    /**
+     * Installs this value as Waveform Data in the given multiplex group.
+     *
+     * @param item destination multiplex group; the spool must remain open until the dataset is written
+     */
+    public void setTo(Attributes item) {
+        item.setValue(Tag.WaveformData, vr, value);
+    }
+
+    /**
+     * Closes all completed waveform values without interrupting cleanup when an individual close operation fails.
+     *
+     * @param encoded values whose spools are no longer needed
+     */
+    static void closeAll(List<EncodedWaveform> encoded) {
+        for (EncodedWaveform value : encoded)
+            IoKit.closeQuietly(value);
     }
 
     /**
@@ -299,78 +371,6 @@ public final class EncodedWaveform implements Closeable {
             if (converted != chunk)
                 converted.release();
         }
-    }
-
-    /**
-     * Returns the DICOM value backed by this spool.
-     *
-     * @return bulk data or encapsulated fragments valid until close
-     */
-    public Object getValue() {
-        return value;
-    }
-
-    /**
-     * Returns the value representation used for Waveform Data.
-     *
-     * @return waveform value representation
-     */
-    public VR getVR() {
-        return vr;
-    }
-
-    /**
-     * Returns the number of data items, excluding the Basic Offset Table.
-     *
-     * @return encoded data item count
-     */
-    public int getItems() {
-        return items;
-    }
-
-    /**
-     * Returns the number of sample rows represented by the value.
-     *
-     * @return samples per channel
-     */
-    public long getSamples() {
-        return samples;
-    }
-
-    /**
-     * Returns the owned spool file without transferring its ownership.
-     *
-     * @return spool file to retain until the DICOM value has been written
-     */
-    public File getFile() {
-        return file;
-    }
-
-    /**
-     * Installs this value as Waveform Data in the given multiplex group.
-     *
-     * @param item destination multiplex group; the spool must remain open until the dataset is written
-     */
-    public void setTo(Attributes item) {
-        item.setValue(Tag.WaveformData, vr, value);
-    }
-
-    /**
-     * Deletes the owned spool file, retaining the existing best-effort cleanup behavior.
-     */
-    @Override
-    public void close() {
-        file.delete();
-    }
-
-    /**
-     * Closes all completed waveform values without interrupting cleanup when an individual close operation fails.
-     *
-     * @param encoded values whose spools are no longer needed
-     */
-    static void closeAll(List<EncodedWaveform> encoded) {
-        for (EncodedWaveform value : encoded)
-            IoKit.closeQuietly(value);
     }
 
 }

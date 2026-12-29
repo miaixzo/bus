@@ -59,17 +59,6 @@ public class TimeParser implements PredicateDateParser, Serializable {
     }
 
     /**
-     * Tests if the given string matches a time format.
-     *
-     * @param date The time string to test.
-     * @return {@code true} if the string matches a time format, {@code false} otherwise.
-     */
-    @Override
-    public boolean testing(final CharSequence date) {
-        return PatternKit.isMatch(Pattern.TIME_PATTERN, date);
-    }
-
-    /**
      * Parses a time string, defaulting the date to the current day.
      *
      * @param source The time string to parse.
@@ -86,6 +75,17 @@ public class TimeParser implements PredicateDateParser, Serializable {
             // Time format is HH:mm:ss
             return new DateTime(source, Formatter.NORM_DATETIME_FORMAT);
         }
+    }
+
+    /**
+     * Tests if the given string matches a time format.
+     *
+     * @param date The time string to test.
+     * @return {@code true} if the string matches a time format, {@code false} otherwise.
+     */
+    @Override
+    public boolean testing(final CharSequence date) {
+        return PatternKit.isMatch(Pattern.TIME_PATTERN, date);
     }
 
 }

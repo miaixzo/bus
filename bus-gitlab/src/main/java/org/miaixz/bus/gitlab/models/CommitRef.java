@@ -56,23 +56,14 @@ public class CommitRef implements Serializable {
     }
 
     /**
-     * Returns the type.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public RefType getType() {
-        return type;
-    }
-
-    /**
-     * Sets the type.
-     *
-     * @param type the type value
-     */
-
-    public void setType(RefType type) {
-        this.type = type;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -86,6 +77,16 @@ public class CommitRef implements Serializable {
     }
 
     /**
+     * Returns the type.
+     *
+     * @return the result
+     */
+
+    public RefType getType() {
+        return type;
+    }
+
+    /**
      * Sets the name.
      *
      * @param name the name value
@@ -96,14 +97,13 @@ public class CommitRef implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the type.
      *
-     * @return the result
+     * @param type the type value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setType(RefType type) {
+        this.type = type;
     }
 
     /**
@@ -134,6 +134,17 @@ public class CommitRef implements Serializable {
         private static JacksonJsonEnumCodec<RefType> enumCodec = new JacksonJsonEnumCodec<>(RefType.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -153,17 +164,6 @@ public class CommitRef implements Serializable {
 
         @JsonValue
         public String toValue() {
-            return (enumCodec.toString(this));
-        }
-
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
             return (enumCodec.toString(this));
         }
 

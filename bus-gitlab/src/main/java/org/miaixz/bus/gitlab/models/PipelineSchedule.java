@@ -104,163 +104,14 @@ public class PipelineSchedule implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the description.
-     *
-     * @return the result
-     */
-
-    public String getDescription() {
-        return description;
-    }
-
-    /**
-     * Sets the description.
-     *
-     * @param description the description value
-     */
-
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    /**
-     * Returns the ref.
-     *
-     * @return the result
-     */
-
-    public String getRef() {
-        return ref;
-    }
-
-    /**
-     * Sets the ref.
-     *
-     * @param ref the ref value
-     */
-
-    public void setRef(String ref) {
-        this.ref = ref;
-    }
-
-    /**
-     * Returns the cron.
-     *
-     * @return the result
-     */
-
-    public String getCron() {
-        return cron;
-    }
-
-    /**
-     * Sets the cron.
-     *
-     * @param cron the cron value
-     */
-
-    public void setCron(String cron) {
-        this.cron = cron;
-    }
-
-    /**
-     * Returns the cron timezone.
-     *
-     * @return the result
-     */
-
-    public String getCronTimezone() {
-        return cronTimezone;
-    }
-
-    /**
-     * Sets the cron timezone.
-     *
-     * @param cronTimezone the cron timezone value
-     */
-
-    public void setCronTimezone(String cronTimezone) {
-        this.cronTimezone = cronTimezone;
-    }
-
-    /**
-     * Returns the next run at.
-     *
-     * @return the result
-     */
-
-    public Date getNextRunAt() {
-        return nextRunAt;
-    }
-
-    /**
-     * Sets the next run at.
-     *
-     * @param nextRunAt the next run at value
-     */
-
-    public void setNextRunAt(Date nextRunAt) {
-        this.nextRunAt = nextRunAt;
-    }
-
-    /**
-     * Returns the created at.
-     *
-     * @return the result
-     */
-
-    public Date getCreatedAt() {
-        return createdAt;
-    }
-
-    /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns the updated at.
-     *
-     * @return the result
-     */
-
-    public Date getUpdatedAt() {
-        return updatedAt;
-    }
-
-    /**
-     * Sets the updated at.
-     *
-     * @param updatedAt the updated at value
-     */
-
-    public void setUpdatedAt(Date updatedAt) {
-        this.updatedAt = updatedAt;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -274,13 +125,53 @@ public class PipelineSchedule implements Serializable {
     }
 
     /**
-     * Sets the active.
+     * Returns the created at.
      *
-     * @param active the active value
+     * @return the result
      */
 
-    public void setActive(Boolean active) {
-        this.active = active;
+    public Date getCreatedAt() {
+        return createdAt;
+    }
+
+    /**
+     * Returns the cron.
+     *
+     * @return the result
+     */
+
+    public String getCron() {
+        return cron;
+    }
+
+    /**
+     * Returns the cron timezone.
+     *
+     * @return the result
+     */
+
+    public String getCronTimezone() {
+        return cronTimezone;
+    }
+
+    /**
+     * Returns the description.
+     *
+     * @return the result
+     */
+
+    public String getDescription() {
+        return description;
+    }
+
+    /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return id;
     }
 
     /**
@@ -294,13 +185,13 @@ public class PipelineSchedule implements Serializable {
     }
 
     /**
-     * Sets the last pipeline.
+     * Returns the next run at.
      *
-     * @param lastPipeline the last pipeline value
+     * @return the result
      */
 
-    public void setLastPipeline(Pipeline lastPipeline) {
-        this.lastPipeline = lastPipeline;
+    public Date getNextRunAt() {
+        return nextRunAt;
     }
 
     /**
@@ -314,13 +205,23 @@ public class PipelineSchedule implements Serializable {
     }
 
     /**
-     * Sets the owner.
+     * Returns the ref.
      *
-     * @param owner the owner value
+     * @return the result
      */
 
-    public void setOwner(Owner owner) {
-        this.owner = owner;
+    public String getRef() {
+        return ref;
+    }
+
+    /**
+     * Returns the updated at.
+     *
+     * @return the result
+     */
+
+    public Date getUpdatedAt() {
+        return updatedAt;
     }
 
     /**
@@ -334,6 +235,116 @@ public class PipelineSchedule implements Serializable {
     }
 
     /**
+     * Sets the active.
+     *
+     * @param active the active value
+     */
+
+    public void setActive(Boolean active) {
+        this.active = active;
+    }
+
+    /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the cron.
+     *
+     * @param cron the cron value
+     */
+
+    public void setCron(String cron) {
+        this.cron = cron;
+    }
+
+    /**
+     * Sets the cron timezone.
+     *
+     * @param cronTimezone the cron timezone value
+     */
+
+    public void setCronTimezone(String cronTimezone) {
+        this.cronTimezone = cronTimezone;
+    }
+
+    /**
+     * Sets the description.
+     *
+     * @param description the description value
+     */
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the last pipeline.
+     *
+     * @param lastPipeline the last pipeline value
+     */
+
+    public void setLastPipeline(Pipeline lastPipeline) {
+        this.lastPipeline = lastPipeline;
+    }
+
+    /**
+     * Sets the next run at.
+     *
+     * @param nextRunAt the next run at value
+     */
+
+    public void setNextRunAt(Date nextRunAt) {
+        this.nextRunAt = nextRunAt;
+    }
+
+    /**
+     * Sets the owner.
+     *
+     * @param owner the owner value
+     */
+
+    public void setOwner(Owner owner) {
+        this.owner = owner;
+    }
+
+    /**
+     * Sets the ref.
+     *
+     * @param ref the ref value
+     */
+
+    public void setRef(String ref) {
+        this.ref = ref;
+    }
+
+    /**
+     * Sets the updated at.
+     *
+     * @param updatedAt the updated at value
+     */
+
+    public void setUpdatedAt(Date updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+
+    /**
      * Sets the variables.
      *
      * @param variables the variables value
@@ -341,17 +352,6 @@ public class PipelineSchedule implements Serializable {
 
     public void setVariables(List<Variable> variables) {
         this.variables = variables;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

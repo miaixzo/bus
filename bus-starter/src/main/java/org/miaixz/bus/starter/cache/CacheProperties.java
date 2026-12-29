@@ -140,6 +140,15 @@ public class CacheProperties extends Options {
         }
 
         /**
+         * Exposes the password used to authenticate with the cache service.
+         *
+         * @return credential password reference
+         */
+        public String getPassword() {
+            return password;
+        }
+
+        /**
          * Exposes the remote cache service endpoint.
          *
          * @return JDBC URL
@@ -155,15 +164,6 @@ public class CacheProperties extends Options {
          */
         public String getUsername() {
             return username;
-        }
-
-        /**
-         * Exposes the password used to authenticate with the cache service.
-         *
-         * @return credential password reference
-         */
-        public String getPassword() {
-            return password;
         }
 
         /**

@@ -145,26 +145,6 @@ public class Binder {
     }
 
     /**
-     * Checks if a substring matches the text at a given index.
-     *
-     * @param text      The text to check.
-     * @param index     The starting index.
-     * @param substring The substring to match.
-     * @return {@code true} if it matches, {@code false} otherwise.
-     */
-    private static boolean substringMatch(CharSequence text, int index, CharSequence substring) {
-        if (index + substring.length() > text.length()) {
-            return false;
-        }
-        for (int i = 0; i < substring.length(); i++) {
-            if (text.charAt(index + i) != substring.charAt(i)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
      * Binds properties to a new instance of the specified class.
      *
      * @param clazz The class to instantiate and bind.
@@ -215,62 +195,6 @@ public class Binder {
             bindField(object, field, prefix);
         }
         return object;
-    }
-
-    /**
-     * Binds a property to a specific field of an object.
-     *
-     * @param object The target object.
-     * @param field  The field to bind.
-     * @param prefix The property prefix.
-     */
-    private void bindField(Object object, Field field, String prefix) {
-        if (field.isAnnotationPresent(Ignore.class)) {
-            return;
-        }
-        String key = field.getName();
-        boolean wrap = false;
-        if (field.isAnnotationPresent(Values.class)) {
-            key = field.getAnnotation(Values.class).value();
-            wrap = true;
-        } else if (null != prefix) {
-            key = prefix + Symbol.DOT + key;
-        }
-        Object value = getProperty(key, field.getType(), wrap);
-        if (null != value) {
-            FieldKit.setFieldValue(object, field, value);
-            return;
-        }
-        if (!(null == field.getType().getClassLoader()) && source.containPrefix(key + Symbol.DOT)) {
-            value = FieldKit.getFieldValue(object, field);
-            if (null == value) {
-                value = bind(field.getType(), key);
-                FieldKit.setFieldValue(object, field, value);
-            } else {
-                bind(value, key);
-            }
-        }
-    }
-
-    /**
-     * Gets a property from the source and converts it to the specified type.
-     *
-     * @param key  The property key.
-     * @param type The target type.
-     * @param wrap Whether the property is wrapped.
-     * @return The converted property value, or {@code null} if not found.
-     */
-    private Object getProperty(String key, Class<?> type, boolean wrap) {
-        String value;
-        if (wrap) {
-            value = source.getPlaceholderProperty(key);
-        } else {
-            value = source.getProperty(key);
-        }
-        if (null == value || value.getClass() == type) {
-            return value;
-        }
-        return Convert.convert(type, value);
     }
 
     /**
@@ -334,26 +258,38 @@ public class Binder {
     }
 
     /**
-     * Gets a common value, handling default values in placeholders.
+     * Binds a property to a specific field of an object.
      *
-     * @param properties  The properties.
-     * @param placeholder The placeholder.
-     * @param propVal     The property value.
-     * @return The resolved property value.
+     * @param object The target object.
+     * @param field  The field to bind.
+     * @param prefix The property prefix.
      */
-    private String getCommonVal(Properties properties, String placeholder, String propVal) {
-        if (null == propVal && null != this.valueSeparator) {
-            int separatorIndex = placeholder.indexOf(this.valueSeparator);
-            if (separatorIndex != -1) {
-                String actualPlaceholder = placeholder.substring(0, separatorIndex);
-                String defaultValue = placeholder.substring(separatorIndex + this.valueSeparator.length());
-                propVal = properties.getProperty(actualPlaceholder);
-                if (null == propVal) {
-                    propVal = defaultValue;
-                }
+    private void bindField(Object object, Field field, String prefix) {
+        if (field.isAnnotationPresent(Ignore.class)) {
+            return;
+        }
+        String key = field.getName();
+        boolean wrap = false;
+        if (field.isAnnotationPresent(Values.class)) {
+            key = field.getAnnotation(Values.class).value();
+            wrap = true;
+        } else if (null != prefix) {
+            key = prefix + Symbol.DOT + key;
+        }
+        Object value = getProperty(key, field.getType(), wrap);
+        if (null != value) {
+            FieldKit.setFieldValue(object, field, value);
+            return;
+        }
+        if (!(null == field.getType().getClassLoader()) && source.containPrefix(key + Symbol.DOT)) {
+            value = FieldKit.getFieldValue(object, field);
+            if (null == value) {
+                value = bind(field.getType(), key);
+                FieldKit.setFieldValue(object, field, value);
+            } else {
+                bind(value, key);
             }
         }
-        return propVal;
     }
 
     /**
@@ -382,6 +318,70 @@ public class Binder {
             }
         }
         return -1;
+    }
+
+    /**
+     * Gets a common value, handling default values in placeholders.
+     *
+     * @param properties  The properties.
+     * @param placeholder The placeholder.
+     * @param propVal     The property value.
+     * @return The resolved property value.
+     */
+    private String getCommonVal(Properties properties, String placeholder, String propVal) {
+        if (null == propVal && null != this.valueSeparator) {
+            int separatorIndex = placeholder.indexOf(this.valueSeparator);
+            if (separatorIndex != -1) {
+                String actualPlaceholder = placeholder.substring(0, separatorIndex);
+                String defaultValue = placeholder.substring(separatorIndex + this.valueSeparator.length());
+                propVal = properties.getProperty(actualPlaceholder);
+                if (null == propVal) {
+                    propVal = defaultValue;
+                }
+            }
+        }
+        return propVal;
+    }
+
+    /**
+     * Gets a property from the source and converts it to the specified type.
+     *
+     * @param key  The property key.
+     * @param type The target type.
+     * @param wrap Whether the property is wrapped.
+     * @return The converted property value, or {@code null} if not found.
+     */
+    private Object getProperty(String key, Class<?> type, boolean wrap) {
+        String value;
+        if (wrap) {
+            value = source.getPlaceholderProperty(key);
+        } else {
+            value = source.getProperty(key);
+        }
+        if (null == value || value.getClass() == type) {
+            return value;
+        }
+        return Convert.convert(type, value);
+    }
+
+    /**
+     * Checks if a substring matches the text at a given index.
+     *
+     * @param text      The text to check.
+     * @param index     The starting index.
+     * @param substring The substring to match.
+     * @return {@code true} if it matches, {@code false} otherwise.
+     */
+    private static boolean substringMatch(CharSequence text, int index, CharSequence substring) {
+        if (index + substring.length() > text.length()) {
+            return false;
+        }
+        for (int i = 0; i < substring.length(); i++) {
+            if (text.charAt(index + i) != substring.charAt(i)) {
+                return false;
+            }
+        }
+        return true;
     }
 
 }

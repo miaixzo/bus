@@ -75,6 +75,13 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
             .memoize(this::queryAvailableUpdates, Memoizer.installedAppsExpiration());
 
     /**
+     * Constructs a new AbstractOperatingSystem instance.
+     */
+    public AbstractOperatingSystem() {
+        // No initialization required.
+    }
+
+    /**
      * Returns the available package updates from the local package manager. The snapshot is cached for the same
      * interval as the installed-application list.
      *
@@ -86,12 +93,79 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
     }
 
     /**
-     * Queries updates from the package manager's existing data.
+     * Returns the bitness.
      *
-     * @return the available updates, or {@link AvailableUpdates#NONE} on unsupported platforms
+     * @return the get bitness result
      */
-    protected AvailableUpdates queryAvailableUpdates() {
-        return AvailableUpdates.NONE;
+    @Override
+    public int getBitness() {
+        return bitness.get();
+    }
+
+    /**
+     * Returns the child processes.
+     *
+     * @param parentPid the parent pid
+     * @param filter    the filter
+     * @param sort      the sort
+     * @param limit     the limit
+     * @return the get child processes result
+     */
+    @Override
+    public List<OSProcess> getChildProcesses(
+            int parentPid,
+            PredicateX<OSProcess> filter,
+            Comparator<OSProcess> sort,
+            int limit) {
+        // Get this pid and its children
+        List<OSProcess> childProcs = queryChildProcesses(parentPid);
+        // Extract the parent from the list
+        OSProcess parent = childProcs.stream().filter(p -> p.getProcessID() == parentPid).findAny().orElse(null);
+        // Get the parent's start time
+        long parentStartTime = parent == null ? 0 : parent.getStartTime();
+        // Get children after parent
+        return childProcs.stream().filter(filter == null ? ProcessFiltering.ALL_PROCESSES : filter)
+                .filter(p -> p.getProcessID() != parentPid && p.getStartTime() >= parentStartTime)
+                .sorted(sort == null ? ProcessSorting.NO_SORTING : sort).limit(limit > 0 ? limit : Long.MAX_VALUE)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Returns the descendant processes.
+     *
+     * @param parentPid the parent pid
+     * @param filter    the filter
+     * @param sort      the sort
+     * @param limit     the limit
+     * @return the get descendant processes result
+     */
+    @Override
+    public List<OSProcess> getDescendantProcesses(
+            int parentPid,
+            PredicateX<OSProcess> filter,
+            Comparator<OSProcess> sort,
+            int limit) {
+        // Get this pid and its descendants
+        List<OSProcess> descendantProcs = queryDescendantProcesses(parentPid);
+        // Extract the parent from the list
+        OSProcess parent = descendantProcs.stream().filter(p -> p.getProcessID() == parentPid).findAny().orElse(null);
+        // Get the parent's start time
+        long parentStartTime = parent == null ? 0 : parent.getStartTime();
+        // Get descendants after parent
+        return descendantProcs.stream().filter(filter == null ? ProcessFiltering.ALL_PROCESSES : filter)
+                .filter(p -> p.getProcessID() != parentPid && p.getStartTime() >= parentStartTime)
+                .sorted(sort == null ? ProcessSorting.NO_SORTING : sort).limit(limit > 0 ? limit : Long.MAX_VALUE)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Returns the family.
+     *
+     * @return the get family result
+     */
+    @Override
+    public String getFamily() {
+        return familyVersionInfo.get().getLeft();
     }
 
     /**
@@ -105,19 +179,51 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
     }
 
     /**
-     * Queries installed applications from this platform's package manager or registry.
+     * Returns the manufacturer.
      *
-     * @return installed applications, or an empty list if unsupported
+     * @return the get manufacturer result
      */
-    protected List<ApplicationInfo> queryInstalledApps() {
-        return Collections.emptyList();
+    @Override
+    public String getManufacturer() {
+        return manufacturer.get();
     }
 
     /**
-     * Constructs a new AbstractOperatingSystem instance.
+     * Returns the processes.
+     *
+     * @param filter the filter
+     * @param sort   the sort
+     * @param limit  the limit
+     * @return the get processes result
      */
-    public AbstractOperatingSystem() {
-        // No initialization required.
+    @Override
+    public List<OSProcess> getProcesses(PredicateX<OSProcess> filter, Comparator<OSProcess> sort, int limit) {
+        return queryAllProcesses().stream().filter(filter == null ? ProcessFiltering.ALL_PROCESSES : filter)
+                .sorted(sort == null ? ProcessSorting.NO_SORTING : sort).limit(limit > 0 ? limit : Long.MAX_VALUE)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Returns the version info.
+     *
+     * @return the get version info result
+     */
+    @Override
+    public OSVersionInfo getVersionInfo() {
+        return familyVersionInfo.get().getRight();
+    }
+
+    /**
+     * Returns the to string result.
+     *
+     * @return the to string result
+     */
+    @Override
+    public String toString() {
+        StringBuilder sb = new StringBuilder();
+        sb.append(getManufacturer()).append(Symbol.C_SPACE).append(getFamily()).append(Symbol.C_SPACE)
+                .append(getVersionInfo());
+        return sb.toString();
     }
 
     /**
@@ -174,41 +280,44 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
     }
 
     /**
-     * Returns the manufacturer.
+     * Queries the all processes.
      *
-     * @return the get manufacturer result
+     * @return the query all processes result
      */
-    @Override
-    public String getManufacturer() {
-        return manufacturer.get();
+    protected abstract List<OSProcess> queryAllProcesses();
+
+    /**
+     * Queries updates from the package manager's existing data.
+     *
+     * @return the available updates, or {@link AvailableUpdates#NONE} on unsupported platforms
+     */
+    protected AvailableUpdates queryAvailableUpdates() {
+        return AvailableUpdates.NONE;
     }
 
     /**
-     * Queries the manufacturer.
+     * Backup OS-specific query to determine bitness if previous checks fail
      *
-     * @return the query manufacturer result
+     * @param jvmBitness The bitness of the JVM
+     * @return The operating system bitness
      */
-    protected abstract String queryManufacturer();
+    protected abstract int queryBitness(int jvmBitness);
 
     /**
-     * Returns the family.
+     * Queries the child processes.
      *
-     * @return the get family result
+     * @param parentPid the parent pid
+     * @return the query child processes result
      */
-    @Override
-    public String getFamily() {
-        return familyVersionInfo.get().getLeft();
-    }
+    protected abstract List<OSProcess> queryChildProcesses(int parentPid);
 
     /**
-     * Returns the version info.
+     * Queries the descendant processes.
      *
-     * @return the get version info result
+     * @param parentPid the parent pid
+     * @return the query descendant processes result
      */
-    @Override
-    public OSVersionInfo getVersionInfo() {
-        return familyVersionInfo.get().getRight();
-    }
+    protected abstract List<OSProcess> queryDescendantProcesses(int parentPid);
 
     /**
      * Queries the family version info.
@@ -218,14 +327,20 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
     protected abstract Pair<String, OSVersionInfo> queryFamilyVersionInfo();
 
     /**
-     * Returns the bitness.
+     * Queries installed applications from this platform's package manager or registry.
      *
-     * @return the get bitness result
+     * @return installed applications, or an empty list if unsupported
      */
-    @Override
-    public int getBitness() {
-        return bitness.get();
+    protected List<ApplicationInfo> queryInstalledApps() {
+        return Collections.emptyList();
     }
+
+    /**
+     * Queries the manufacturer.
+     *
+     * @return the query manufacturer result
+     */
+    protected abstract String queryManufacturer();
 
     /**
      * Queries the platform bitness.
@@ -240,121 +355,6 @@ public abstract class AbstractOperatingSystem implements OperatingSystem {
         // if 32-bit JVM running on 64-bit OS
         int jvmBitness = System.getProperty("os.arch").contains("64") ? 64 : 32;
         return queryBitness(jvmBitness);
-    }
-
-    /**
-     * Backup OS-specific query to determine bitness if previous checks fail
-     *
-     * @param jvmBitness The bitness of the JVM
-     * @return The operating system bitness
-     */
-    protected abstract int queryBitness(int jvmBitness);
-
-    /**
-     * Returns the processes.
-     *
-     * @param filter the filter
-     * @param sort   the sort
-     * @param limit  the limit
-     * @return the get processes result
-     */
-    @Override
-    public List<OSProcess> getProcesses(PredicateX<OSProcess> filter, Comparator<OSProcess> sort, int limit) {
-        return queryAllProcesses().stream().filter(filter == null ? ProcessFiltering.ALL_PROCESSES : filter)
-                .sorted(sort == null ? ProcessSorting.NO_SORTING : sort).limit(limit > 0 ? limit : Long.MAX_VALUE)
-                .collect(Collectors.toList());
-    }
-
-    /**
-     * Queries the all processes.
-     *
-     * @return the query all processes result
-     */
-    protected abstract List<OSProcess> queryAllProcesses();
-
-    /**
-     * Returns the child processes.
-     *
-     * @param parentPid the parent pid
-     * @param filter    the filter
-     * @param sort      the sort
-     * @param limit     the limit
-     * @return the get child processes result
-     */
-    @Override
-    public List<OSProcess> getChildProcesses(
-            int parentPid,
-            PredicateX<OSProcess> filter,
-            Comparator<OSProcess> sort,
-            int limit) {
-        // Get this pid and its children
-        List<OSProcess> childProcs = queryChildProcesses(parentPid);
-        // Extract the parent from the list
-        OSProcess parent = childProcs.stream().filter(p -> p.getProcessID() == parentPid).findAny().orElse(null);
-        // Get the parent's start time
-        long parentStartTime = parent == null ? 0 : parent.getStartTime();
-        // Get children after parent
-        return childProcs.stream().filter(filter == null ? ProcessFiltering.ALL_PROCESSES : filter)
-                .filter(p -> p.getProcessID() != parentPid && p.getStartTime() >= parentStartTime)
-                .sorted(sort == null ? ProcessSorting.NO_SORTING : sort).limit(limit > 0 ? limit : Long.MAX_VALUE)
-                .collect(Collectors.toList());
-    }
-
-    /**
-     * Queries the child processes.
-     *
-     * @param parentPid the parent pid
-     * @return the query child processes result
-     */
-    protected abstract List<OSProcess> queryChildProcesses(int parentPid);
-
-    /**
-     * Returns the descendant processes.
-     *
-     * @param parentPid the parent pid
-     * @param filter    the filter
-     * @param sort      the sort
-     * @param limit     the limit
-     * @return the get descendant processes result
-     */
-    @Override
-    public List<OSProcess> getDescendantProcesses(
-            int parentPid,
-            PredicateX<OSProcess> filter,
-            Comparator<OSProcess> sort,
-            int limit) {
-        // Get this pid and its descendants
-        List<OSProcess> descendantProcs = queryDescendantProcesses(parentPid);
-        // Extract the parent from the list
-        OSProcess parent = descendantProcs.stream().filter(p -> p.getProcessID() == parentPid).findAny().orElse(null);
-        // Get the parent's start time
-        long parentStartTime = parent == null ? 0 : parent.getStartTime();
-        // Get descendants after parent
-        return descendantProcs.stream().filter(filter == null ? ProcessFiltering.ALL_PROCESSES : filter)
-                .filter(p -> p.getProcessID() != parentPid && p.getStartTime() >= parentStartTime)
-                .sorted(sort == null ? ProcessSorting.NO_SORTING : sort).limit(limit > 0 ? limit : Long.MAX_VALUE)
-                .collect(Collectors.toList());
-    }
-
-    /**
-     * Queries the descendant processes.
-     *
-     * @param parentPid the parent pid
-     * @return the query descendant processes result
-     */
-    protected abstract List<OSProcess> queryDescendantProcesses(int parentPid);
-
-    /**
-     * Returns the to string result.
-     *
-     * @return the to string result
-     */
-    @Override
-    public String toString() {
-        StringBuilder sb = new StringBuilder();
-        sb.append(getManufacturer()).append(Symbol.C_SPACE).append(getFamily()).append(Symbol.C_SPACE)
-                .append(getVersionInfo());
-        return sb.toString();
     }
 
 }

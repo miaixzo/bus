@@ -38,6 +38,14 @@ public interface WebHookListener extends EventListener {
     }
 
     /**
+     * This method is called when a WebHook deployment event has been received.
+     *
+     * @param deploymentEvent the DeploymentEvent instance
+     */
+    default void onDeploymentEvent(DeploymentEvent deploymentEvent) {
+    }
+
+    /**
      * This method is called when a WebHook issue event has been received.
      *
      * @param event the EventObject instance containing info on the issue
@@ -86,6 +94,14 @@ public interface WebHookListener extends EventListener {
     }
 
     /**
+     * This method is called when a WebHook release event has been received.
+     *
+     * @param releaseEvent the ReleaseEvent instance
+     */
+    default void onReleaseEvent(ReleaseEvent releaseEvent) {
+    }
+
+    /**
      * This method is called when a WebHook tag push event has been received.
      *
      * @param tagPushEvent the TagPushEvent instance
@@ -102,27 +118,11 @@ public interface WebHookListener extends EventListener {
     }
 
     /**
-     * This method is called when a WebHook deployment event has been received.
-     *
-     * @param deploymentEvent the DeploymentEvent instance
-     */
-    default void onDeploymentEvent(DeploymentEvent deploymentEvent) {
-    }
-
-    /**
      * This method is called when a WebHook work item event has been received.
      *
      * @param workItemEvent the WorkItemEvent instance
      */
     default void onWorkItemEvent(WorkItemEvent workItemEvent) {
-    }
-
-    /**
-     * This method is called when a WebHook release event has been received.
-     *
-     * @param releaseEvent the ReleaseEvent instance
-     */
-    default void onReleaseEvent(ReleaseEvent releaseEvent) {
     }
 
 }

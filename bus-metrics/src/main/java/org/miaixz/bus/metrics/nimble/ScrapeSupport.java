@@ -34,17 +34,17 @@ public interface ScrapeSupport {
     String PROMETHEUS_TEXT_CONTENT_TYPE = Builder.PROMETHEUS_CONTENT_TYPE;
 
     /**
-     * Renders the current metric state.
-     *
-     * @return text exposition
-     */
-    String scrape();
-
-    /**
      * Returns the HTTP content type for {@link #scrape()}.
      *
      * @return response content type
      */
     String contentType();
+
+    /**
+     * Renders the current metric state.
+     *
+     * @return text exposition
+     */
+    String scrape();
 
 }

@@ -71,49 +71,17 @@ public class Argon2 {
     }
 
     /**
-     * Sets the hash length.
+     * Generates the hash value.
      *
-     * @param hashLength The hash length.
-     * @return this
+     * @param password The password.
+     * @return The hash value.
      */
-    public Argon2 setHashLength(final int hashLength) {
-        this.hashLength = hashLength;
-        return this;
-    }
-
-    /**
-     * Sets the version.
-     *
-     * @param version The version.
-     * @return this
-     * @see Argon2Parameters#ARGON2_VERSION_10
-     * @see Argon2Parameters#ARGON2_VERSION_13
-     */
-    public Argon2 setVersion(final int version) {
-        this.paramsBuilder.withVersion(version);
-        return this;
-    }
-
-    /**
-     * Sets the salt.
-     *
-     * @param salt The salt.
-     * @return this
-     */
-    public Argon2 setSalt(final byte[] salt) {
-        this.paramsBuilder.withSalt(salt);
-        return this;
-    }
-
-    /**
-     * Sets optional secret data to increase hash complexity.
-     *
-     * @param secret The secret key.
-     * @return this
-     */
-    public Argon2 setSecret(final byte[] secret) {
-        this.paramsBuilder.withSecret(secret);
-        return this;
+    public byte[] digest(final char[] password) {
+        final Argon2BytesGenerator generator = new Argon2BytesGenerator();
+        generator.init(paramsBuilder.build());
+        final byte[] result = new byte[hashLength];
+        generator.generateBytes(password, result);
+        return result;
     }
 
     /**
@@ -124,6 +92,17 @@ public class Argon2 {
      */
     public Argon2 setAdditional(final byte[] additional) {
         this.paramsBuilder.withAdditional(additional);
+        return this;
+    }
+
+    /**
+     * Sets the hash length.
+     *
+     * @param hashLength The hash length.
+     * @return this
+     */
+    public Argon2 setHashLength(final int hashLength) {
+        this.hashLength = hashLength;
         return this;
     }
 
@@ -164,17 +143,38 @@ public class Argon2 {
     }
 
     /**
-     * Generates the hash value.
+     * Sets the salt.
      *
-     * @param password The password.
-     * @return The hash value.
+     * @param salt The salt.
+     * @return this
      */
-    public byte[] digest(final char[] password) {
-        final Argon2BytesGenerator generator = new Argon2BytesGenerator();
-        generator.init(paramsBuilder.build());
-        final byte[] result = new byte[hashLength];
-        generator.generateBytes(password, result);
-        return result;
+    public Argon2 setSalt(final byte[] salt) {
+        this.paramsBuilder.withSalt(salt);
+        return this;
+    }
+
+    /**
+     * Sets optional secret data to increase hash complexity.
+     *
+     * @param secret The secret key.
+     * @return this
+     */
+    public Argon2 setSecret(final byte[] secret) {
+        this.paramsBuilder.withSecret(secret);
+        return this;
+    }
+
+    /**
+     * Sets the version.
+     *
+     * @param version The version.
+     * @return this
+     * @see Argon2Parameters#ARGON2_VERSION_10
+     * @see Argon2Parameters#ARGON2_VERSION_13
+     */
+    public Argon2 setVersion(final int version) {
+        this.paramsBuilder.withVersion(version);
+        return this;
     }
 
 }

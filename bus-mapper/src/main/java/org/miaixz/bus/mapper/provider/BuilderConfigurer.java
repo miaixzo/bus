@@ -77,6 +77,20 @@ public final class BuilderConfigurer {
         }
 
         /**
+         * Resolves a property descriptor using the original constructor policy or a discovered Builder.
+         *
+         * @param type mapped type
+         * @return descriptor used by the MyBatis result mapper
+         */
+        @Override
+        public Reflector findForClass(Type type) {
+            if (!(type instanceof Class<?> model) || BuilderCreator.find(model) == null) {
+                return delegate.findForClass(type);
+            }
+            return isClassCacheEnabled() ? cache.computeIfAbsent(type, ignored -> describe(model)) : describe(model);
+        }
+
+        /**
          * Reports the configured class cache policy.
          *
          * @return whether reflector caching is enabled
@@ -100,20 +114,6 @@ public final class BuilderConfigurer {
         }
 
         /**
-         * Resolves a property descriptor using the original constructor policy or a discovered Builder.
-         *
-         * @param type mapped type
-         * @return descriptor used by the MyBatis result mapper
-         */
-        @Override
-        public Reflector findForClass(Type type) {
-            if (!(type instanceof Class<?> model) || BuilderCreator.find(model) == null) {
-                return delegate.findForClass(type);
-            }
-            return isClassCacheEnabled() ? cache.computeIfAbsent(type, ignored -> describe(model)) : describe(model);
-        }
-
-        /**
          * Retains the configured descriptor when MyBatis should use constructor mapping.
          *
          * @param model mapped class
@@ -131,48 +131,12 @@ public final class BuilderConfigurer {
     }
 
     /**
-     * Lets MyBatis use its property mappings with a model supplied by the object factory.
-     */
-    private static final class BuilderReflector extends Reflector {
-
-        /**
-         * Inspects the properties of a Builder-backed model.
-         *
-         * @param type Builder-backed model type
-         */
-        private BuilderReflector(Type type) {
-            super(type);
-        }
-
-        /**
-         * Signals that the object factory supplies the target without constructor arguments.
-         *
-         * @return {@code true} for this Builder-backed model
-         */
-        @Override
-        public boolean hasDefaultConstructor() {
-            return true;
-        }
-
-    }
-
-    /**
      * Creates a result object from the discovered Builder or the original constructor factory.
      *
      * @param delegate   configured object factory
      * @param reflectors factory retaining the original constructor descriptors
      */
     private record BuilderObjects(ObjectFactory delegate, BuilderReflectors reflectors) implements ObjectFactory {
-
-        /**
-         * Passes factory configuration to the original object factory.
-         *
-         * @param properties configured factory properties
-         */
-        @Override
-        public void setProperties(Properties properties) {
-            delegate.setProperties(properties);
-        }
 
         /**
          * Creates a result target without mapped constructor arguments.
@@ -218,6 +182,42 @@ public final class BuilderConfigurer {
         @Override
         public <T> boolean isCollection(Class<T> type) {
             return delegate.isCollection(type);
+        }
+
+        /**
+         * Passes factory configuration to the original object factory.
+         *
+         * @param properties configured factory properties
+         */
+        @Override
+        public void setProperties(Properties properties) {
+            delegate.setProperties(properties);
+        }
+
+    }
+
+    /**
+     * Lets MyBatis use its property mappings with a model supplied by the object factory.
+     */
+    private static final class BuilderReflector extends Reflector {
+
+        /**
+         * Inspects the properties of a Builder-backed model.
+         *
+         * @param type Builder-backed model type
+         */
+        private BuilderReflector(Type type) {
+            super(type);
+        }
+
+        /**
+         * Signals that the object factory supplies the target without constructor arguments.
+         *
+         * @return {@code true} for this Builder-backed model
+         */
+        @Override
+        public boolean hasDefaultConstructor() {
+            return true;
         }
 
     }

@@ -44,17 +44,6 @@ public final class ApiKeyResolver implements CredentialResolver<Http.Auth.Creden
     }
 
     /**
-     * Checks whether this resolver recognizes the supplied header name.
-     *
-     * @param name header name, possibly null
-     * @return whether the name belongs to this channel
-     */
-    @Override
-    public boolean supports(String name) {
-        return name != null && CollKit.contains(Http.Auth.API_KEY_HEADER_KEYS, name::equalsIgnoreCase);
-    }
-
-    /**
      * Extracts this channel from the original multi-value request.
      *
      * @param headers original headers
@@ -64,6 +53,17 @@ public final class ApiKeyResolver implements CredentialResolver<Http.Auth.Creden
     public Http.Auth.Credential resolve(Map<String, ? extends List<String>> headers) {
         var selected = AccessRequest.single(headers, this::supports);
         return Http.Auth.apiKeyCredential(selected);
+    }
+
+    /**
+     * Checks whether this resolver recognizes the supplied header name.
+     *
+     * @param name header name, possibly null
+     * @return whether the name belongs to this channel
+     */
+    @Override
+    public boolean supports(String name) {
+        return name != null && CollKit.contains(Http.Auth.API_KEY_HEADER_KEYS, name::equalsIgnoreCase);
     }
 
 }

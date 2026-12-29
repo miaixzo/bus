@@ -84,6 +84,57 @@ public class CommitAction implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
+     * Returns the action.
+     *
+     * @return the result
+     */
+
+    public Action getAction() {
+        return action;
+    }
+
+    /**
+     * Returns the content.
+     *
+     * @return the result
+     */
+
+    public String getContent() {
+        return content;
+    }
+
+    /**
+     * Returns the encoding.
+     *
+     * @return the result
+     */
+
+    public Encoding getEncoding() {
+        return encoding;
+    }
+
+    /**
+     * Returns the execute filemode.
+     *
+     * @return the result
+     */
+
+    public Boolean getExecuteFilemode() {
+        return executeFilemode;
+    }
+
+    /**
      * Reads the content of a File instance and returns it as a String of either text or base64 encoded text.
      *
      * @param file     the File instance to read from
@@ -107,26 +158,33 @@ public class CommitAction implements Serializable {
     }
 
     /**
-     * Sets the file content and returns this instance.
+     * Returns the file path.
      *
-     * @param filePath the file path value
-     * @param encoding the encoding value
      * @return the result
      */
 
-    public CommitAction withFileContent(String filePath, Encoding encoding) {
-        File file = new File(filePath);
-        return (withFileContent(file, filePath, encoding));
+    public String getFilePath() {
+        return filePath;
     }
 
     /**
-     * Returns the action.
+     * Returns the last commit id.
      *
      * @return the result
      */
 
-    public Action getAction() {
-        return action;
+    public String getLastCommitId() {
+        return lastCommitId;
+    }
+
+    /**
+     * Returns the previous path.
+     *
+     * @return the result
+     */
+
+    public String getPreviousPath() {
+        return previousPath;
     }
 
     /**
@@ -137,6 +195,66 @@ public class CommitAction implements Serializable {
 
     public void setAction(Action action) {
         this.action = action;
+    }
+
+    /**
+     * Sets the content.
+     *
+     * @param content the content value
+     */
+
+    public void setContent(String content) {
+        this.content = content;
+    }
+
+    /**
+     * Sets the encoding.
+     *
+     * @param encoding the encoding value
+     */
+
+    public void setEncoding(Encoding encoding) {
+        this.encoding = encoding;
+    }
+
+    /**
+     * Sets the execute filemode.
+     *
+     * @param executeFilemode the execute filemode value
+     */
+
+    public void setExecuteFilemode(Boolean executeFilemode) {
+        this.executeFilemode = executeFilemode;
+    }
+
+    /**
+     * Sets the file path.
+     *
+     * @param filePath the file path value
+     */
+
+    public void setFilePath(String filePath) {
+        this.filePath = filePath;
+    }
+
+    /**
+     * Sets the last commit id.
+     *
+     * @param lastCommitId the last commit id value
+     */
+
+    public void setLastCommitId(String lastCommitId) {
+        this.lastCommitId = lastCommitId;
+    }
+
+    /**
+     * Sets the previous path.
+     *
+     * @param previousPath the previous path value
+     */
+
+    public void setPreviousPath(String previousPath) {
+        this.previousPath = previousPath;
     }
 
     /**
@@ -152,90 +270,6 @@ public class CommitAction implements Serializable {
     }
 
     /**
-     * Returns the file path.
-     *
-     * @return the result
-     */
-
-    public String getFilePath() {
-        return filePath;
-    }
-
-    /**
-     * Sets the file path.
-     *
-     * @param filePath the file path value
-     */
-
-    public void setFilePath(String filePath) {
-        this.filePath = filePath;
-    }
-
-    /**
-     * Sets the file path and returns this instance.
-     *
-     * @param filePath the file path value
-     * @return the result
-     */
-
-    public CommitAction withFilePath(String filePath) {
-        this.filePath = filePath;
-        return this;
-    }
-
-    /**
-     * Returns the previous path.
-     *
-     * @return the result
-     */
-
-    public String getPreviousPath() {
-        return previousPath;
-    }
-
-    /**
-     * Sets the previous path.
-     *
-     * @param previousPath the previous path value
-     */
-
-    public void setPreviousPath(String previousPath) {
-        this.previousPath = previousPath;
-    }
-
-    /**
-     * Sets the previous path and returns this instance.
-     *
-     * @param previousPath the previous path value
-     * @return the result
-     */
-
-    public CommitAction withPreviousPath(String previousPath) {
-        this.previousPath = previousPath;
-        return this;
-    }
-
-    /**
-     * Returns the content.
-     *
-     * @return the result
-     */
-
-    public String getContent() {
-        return content;
-    }
-
-    /**
-     * Sets the content.
-     *
-     * @param content the content value
-     */
-
-    public void setContent(String content) {
-        this.content = content;
-    }
-
-    /**
      * Sets the content and returns this instance.
      *
      * @param content the content value
@@ -245,26 +279,6 @@ public class CommitAction implements Serializable {
     public CommitAction withContent(String content) {
         this.content = content;
         return this;
-    }
-
-    /**
-     * Returns the encoding.
-     *
-     * @return the result
-     */
-
-    public Encoding getEncoding() {
-        return encoding;
-    }
-
-    /**
-     * Sets the encoding.
-     *
-     * @param encoding the encoding value
-     */
-
-    public void setEncoding(Encoding encoding) {
-        this.encoding = encoding;
     }
 
     /**
@@ -280,58 +294,6 @@ public class CommitAction implements Serializable {
     }
 
     /**
-     * Returns the last commit id.
-     *
-     * @return the result
-     */
-
-    public String getLastCommitId() {
-        return lastCommitId;
-    }
-
-    /**
-     * Sets the last commit id.
-     *
-     * @param lastCommitId the last commit id value
-     */
-
-    public void setLastCommitId(String lastCommitId) {
-        this.lastCommitId = lastCommitId;
-    }
-
-    /**
-     * Sets the last commit id and returns this instance.
-     *
-     * @param lastCommitId the last commit id value
-     * @return the result
-     */
-
-    public CommitAction withLastCommitId(String lastCommitId) {
-        this.lastCommitId = lastCommitId;
-        return this;
-    }
-
-    /**
-     * Returns the execute filemode.
-     *
-     * @return the result
-     */
-
-    public Boolean getExecuteFilemode() {
-        return executeFilemode;
-    }
-
-    /**
-     * Sets the execute filemode.
-     *
-     * @param executeFilemode the execute filemode value
-     */
-
-    public void setExecuteFilemode(Boolean executeFilemode) {
-        this.executeFilemode = executeFilemode;
-    }
-
-    /**
      * Sets the execute filemode and returns this instance.
      *
      * @param executeFilemode the execute filemode value
@@ -341,6 +303,19 @@ public class CommitAction implements Serializable {
     public CommitAction withExecuteFilemode(Boolean executeFilemode) {
         this.executeFilemode = executeFilemode;
         return this;
+    }
+
+    /**
+     * Sets the file content and returns this instance.
+     *
+     * @param filePath the file path value
+     * @param encoding the encoding value
+     * @return the result
+     */
+
+    public CommitAction withFileContent(String filePath, Encoding encoding) {
+        File file = new File(filePath);
+        return (withFileContent(file, filePath, encoding));
     }
 
     /**
@@ -376,14 +351,39 @@ public class CommitAction implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the file path and returns this instance.
      *
+     * @param filePath the file path value
      * @return the result
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public CommitAction withFilePath(String filePath) {
+        this.filePath = filePath;
+        return this;
+    }
+
+    /**
+     * Sets the last commit id and returns this instance.
+     *
+     * @param lastCommitId the last commit id value
+     * @return the result
+     */
+
+    public CommitAction withLastCommitId(String lastCommitId) {
+        this.lastCommitId = lastCommitId;
+        return this;
+    }
+
+    /**
+     * Sets the previous path and returns this instance.
+     *
+     * @param previousPath the previous path value
+     * @return the result
+     */
+
+    public CommitAction withPreviousPath(String previousPath) {
+        this.previousPath = previousPath;
+        return this;
     }
 
     /**
@@ -418,6 +418,17 @@ public class CommitAction implements Serializable {
         private static JacksonJsonEnumCodec<Action> enumCodec = new JacksonJsonEnumCodec<>(Action.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -437,17 +448,6 @@ public class CommitAction implements Serializable {
 
         @JsonValue
         public String toValue() {
-            return (enumCodec.toString(this));
-        }
-
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
             return (enumCodec.toString(this));
         }
 

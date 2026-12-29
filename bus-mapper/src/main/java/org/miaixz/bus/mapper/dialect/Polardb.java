@@ -81,136 +81,18 @@ public class Polardb extends AbstractDialect {
     }
 
     /**
-     * Resolves the supplied JDBC URL to a final Polardb dialect instance.
+     * Builds paginated SQL using the syntax of the resolved internal engine family.
      *
-     * @param jdbcUrl the JDBC URL to inspect
-     * @return the resolved Polardb dialect, or {@code null} when the URL does not belong to Polardb
+     * @param originalSql the original SQL statement
+     * @param pageable    the requested pagination information
+     * @return the paginated SQL statement
      */
     @Override
-    public Dialect resolve(String jdbcUrl) {
-        if (jdbcUrl == null || jdbcUrl.isEmpty()) {
-            return null;
+    public String buildPaginationSql(String originalSql, Pageable pageable) {
+        if (engine == Engine.UNKNOWN) {
+            throw new IllegalStateException("Polardb template instance must be resolved from a JDBC URL before use");
         }
-        String lower = StringKit.toLowerCase(jdbcUrl);
-        if (!lower.contains(".polardb.")) {
-            return null;
-        }
-        if (lower.startsWith("jdbc:mysql:")) {
-            return new Polardb(Engine.MYSQL);
-        }
-        if (lower.startsWith("jdbc:postgresql:")) {
-            return new Polardb(Engine.POSTGRESQL);
-        }
-        return null;
-    }
-
-    /**
-     * Returns the UPSERT type used by the resolved internal engine family.
-     *
-     * @return {@link Behavior#INSERT_ON_DUPLICATE} for MySQL-compatible Polardb, or {@link Behavior#INSERT_ON_CONFLICT}
-     *         for PostgreSQL-compatible Polardb
-     */
-    @Override
-    public Behavior getUpsertType() {
-        return switch (engine) {
-            case MYSQL -> Behavior.INSERT_ON_DUPLICATE;
-            case POSTGRESQL -> Behavior.INSERT_ON_CONFLICT;
-            case UNKNOWN -> throw new IllegalStateException("Polardb template instance must be resolved before use");
-        };
-    }
-
-    /**
-     * Returns the database behavior set advertised by this dialect.
-     *
-     * @return the supported behavior set
-     */
-    @Override
-    public EnumSet<Behavior> types() {
-        return engine == Engine.UNKNOWN ? EnumSet.noneOf(Behavior.class) : schemaTypes(getUpsertType());
-    }
-
-    /**
-     * Checks whether the resolved PolarDB engine supports index predicates.
-     *
-     * @return whether the resolved engine supports native partial indexes
-     */
-    @Override
-    public boolean supportsPartialIndexes() {
-        return engine != Engine.UNKNOWN && indexes().supportsPartialIndexes();
-    }
-
-    /**
-     * Checks whether the resolved PolarDB engine can enforce conditional uniqueness.
-     *
-     * @return whether the engine supports a native filter or equivalent expression
-     */
-    @Override
-    public boolean supportsConditionalUniqueIndexes() {
-        return engine != Engine.UNKNOWN && indexes().supportsConditionalUniqueIndexes();
-    }
-
-    /**
-     * Checks whether table names can occupy index names on the resolved PolarDB engine.
-     *
-     * @return whether index and table names share the same namespace
-     */
-    @Override
-    public boolean indexNamesShareTableNamespace() {
-        return engine != Engine.UNKNOWN && indexes().indexNamesShareTableNamespace();
-    }
-
-    /**
-     * Resolves the physical index name and its uniqueness scope using the selected PolarDB engine.
-     *
-     * @param connection active database connection
-     * @param table      target of the proposed index
-     * @param index      proposed index definition
-     * @return physical index name and its table or schema scope
-     * @throws SQLException          when the identifier rules or active namespace cannot be read
-     * @throws IllegalStateException when the PolarDB engine has not been resolved
-     */
-    @Override
-    public IndexName indexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
-        return indexes().indexName(connection, table, index);
-    }
-
-    /**
-     * Reads existing index definitions using the catalogue of the resolved PolarDB engine.
-     *
-     * @param connection active database connection
-     * @param table      physical table to inspect
-     * @return table indexes reported by the engine
-     * @throws SQLException          when index metadata cannot be read
-     * @throws IllegalStateException when the PolarDB engine has not been resolved
-     */
-    @Override
-    public List<IndexMeta> readIndexes(Connection connection, TableMeta table) throws SQLException {
-        return indexes().readIndexes(connection, table);
-    }
-
-    /**
-     * Checks index ownership using the catalogue and naming scope of the resolved PolarDB engine.
-     *
-     * @param connection active database connection
-     * @param table      target of the proposed index
-     * @param index      proposed index definition
-     * @throws SQLException          when the name is occupied or metadata cannot be read
-     * @throws IllegalStateException when the PolarDB engine has not been resolved
-     */
-    @Override
-    public void validateIndexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
-        indexes().validateIndexName(connection, table, index);
-    }
-
-    /**
-     * Recognizes duplicate-name diagnostics from the resolved PolarDB engine.
-     *
-     * @param failure error reported by the index creation statement
-     * @return whether the resolved engine reports a duplicate index or relation name
-     */
-    @Override
-    public boolean isDuplicateIndexName(SQLException failure) {
-        return engine != Engine.UNKNOWN && indexes().isDuplicateIndexName(failure);
+        return buildPaginatedSql(originalSql, pageable);
     }
 
     /**
@@ -261,16 +143,111 @@ public class Polardb extends AbstractDialect {
     }
 
     /**
-     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
+     * Returns the UPSERT type used by the resolved internal engine family.
      *
-     * @param column the mapper column metadata
-     * @return the SQL type descriptor for the column
+     * @return {@link Behavior#INSERT_ON_DUPLICATE} for MySQL-compatible Polardb, or {@link Behavior#INSERT_ON_CONFLICT}
+     *         for PostgreSQL-compatible Polardb
      */
     @Override
-    public SqlTypeDescriptor resolveType(ColumnMeta column) {
+    public Behavior getUpsertType() {
         return switch (engine) {
-            case MYSQL -> mysqlType(column);
-            case POSTGRESQL -> postgresqlType(column);
+            case MYSQL -> Behavior.INSERT_ON_DUPLICATE;
+            case POSTGRESQL -> Behavior.INSERT_ON_CONFLICT;
+            case UNKNOWN -> throw new IllegalStateException("Polardb template instance must be resolved before use");
+        };
+    }
+
+    /**
+     * Resolves the physical index name and its uniqueness scope using the selected PolarDB engine.
+     *
+     * @param connection active database connection
+     * @param table      target of the proposed index
+     * @param index      proposed index definition
+     * @return physical index name and its table or schema scope
+     * @throws SQLException          when the identifier rules or active namespace cannot be read
+     * @throws IllegalStateException when the PolarDB engine has not been resolved
+     */
+    @Override
+    public IndexName indexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
+        return indexes().indexName(connection, table, index);
+    }
+
+    /**
+     * Checks whether table names can occupy index names on the resolved PolarDB engine.
+     *
+     * @return whether index and table names share the same namespace
+     */
+    @Override
+    public boolean indexNamesShareTableNamespace() {
+        return engine != Engine.UNKNOWN && indexes().indexNamesShareTableNamespace();
+    }
+
+    /**
+     * Recognizes duplicate-name diagnostics from the resolved PolarDB engine.
+     *
+     * @param failure error reported by the index creation statement
+     * @return whether the resolved engine reports a duplicate index or relation name
+     */
+    @Override
+    public boolean isDuplicateIndexName(SQLException failure) {
+        return engine != Engine.UNKNOWN && indexes().isDuplicateIndexName(failure);
+    }
+
+    /**
+     * Builds the DDL used to set a column comment using the resolved internal engine syntax.
+     *
+     * @param table  the mapper table metadata
+     * @param column the mapper column metadata
+     * @return the generated column-comment SQL
+     */
+    @Override
+    public String modifyColumnComment(TableMeta table, ColumnMeta column) {
+        return switch (engine) {
+            case MYSQL -> mysqlModifyColumnComment(table, column);
+            case POSTGRESQL -> super.modifyColumnComment(table, column);
+            case UNKNOWN -> throw unresolved();
+        };
+    }
+
+    /**
+     * Builds the DDL used to change the numeric precision or scale of a column.
+     *
+     * @param table        the mapper table metadata
+     * @param column       the mapper column metadata
+     * @param actualColumn the column metadata currently present in the database
+     * @return the generated decimal-change SQL
+     */
+    @Override
+    public String modifyColumnDecimal(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
+        return modifyColumnType(table, column, actualColumn);
+    }
+
+    /**
+     * Builds the DDL used to change the character length of a column.
+     *
+     * @param table        the mapper table metadata
+     * @param column       the mapper column metadata
+     * @param actualColumn the column metadata currently present in the database
+     * @return the generated length-change SQL
+     */
+    @Override
+    public String modifyColumnLength(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
+        return modifyColumnType(table, column, actualColumn);
+    }
+
+    /**
+     * Builds the DDL used to change the nullable flag for a column.
+     *
+     * @param table        the mapper table metadata
+     * @param column       the mapper column metadata
+     * @param actualColumn the column metadata currently present in the database
+     * @return the generated nullable-change SQL
+     */
+    @Override
+    public String modifyColumnNullable(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
+        return switch (engine) {
+            case MYSQL -> mysqlModifyColumn(table, column);
+            case POSTGRESQL -> postgresqlModifyColumnNullable(table, column);
             case UNKNOWN -> throw unresolved();
         };
     }
@@ -293,49 +270,6 @@ public class Polardb extends AbstractDialect {
     }
 
     /**
-     * Builds the DDL used to change the character length of a column.
-     *
-     * @param table        the mapper table metadata
-     * @param column       the mapper column metadata
-     * @param actualColumn the column metadata currently present in the database
-     * @return the generated length-change SQL
-     */
-    @Override
-    public String modifyColumnLength(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
-        return modifyColumnType(table, column, actualColumn);
-    }
-
-    /**
-     * Builds the DDL used to change the numeric precision or scale of a column.
-     *
-     * @param table        the mapper table metadata
-     * @param column       the mapper column metadata
-     * @param actualColumn the column metadata currently present in the database
-     * @return the generated decimal-change SQL
-     */
-    @Override
-    public String modifyColumnDecimal(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
-        return modifyColumnType(table, column, actualColumn);
-    }
-
-    /**
-     * Builds the DDL used to change the nullable flag for a column.
-     *
-     * @param table        the mapper table metadata
-     * @param column       the mapper column metadata
-     * @param actualColumn the column metadata currently present in the database
-     * @return the generated nullable-change SQL
-     */
-    @Override
-    public String modifyColumnNullable(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
-        return switch (engine) {
-            case MYSQL -> mysqlModifyColumn(table, column);
-            case POSTGRESQL -> postgresqlModifyColumnNullable(table, column);
-            case UNKNOWN -> throw unresolved();
-        };
-    }
-
-    /**
      * Builds the DDL used to set a table comment using the resolved internal engine syntax.
      *
      * @param table the mapper table metadata
@@ -351,19 +285,100 @@ public class Polardb extends AbstractDialect {
     }
 
     /**
-     * Builds the DDL used to set a column comment using the resolved internal engine syntax.
+     * Reads existing index definitions using the catalogue of the resolved PolarDB engine.
      *
-     * @param table  the mapper table metadata
-     * @param column the mapper column metadata
-     * @return the generated column-comment SQL
+     * @param connection active database connection
+     * @param table      physical table to inspect
+     * @return table indexes reported by the engine
+     * @throws SQLException          when index metadata cannot be read
+     * @throws IllegalStateException when the PolarDB engine has not been resolved
      */
     @Override
-    public String modifyColumnComment(TableMeta table, ColumnMeta column) {
+    public List<IndexMeta> readIndexes(Connection connection, TableMeta table) throws SQLException {
+        return indexes().readIndexes(connection, table);
+    }
+
+    /**
+     * Resolves the supplied JDBC URL to a final Polardb dialect instance.
+     *
+     * @param jdbcUrl the JDBC URL to inspect
+     * @return the resolved Polardb dialect, or {@code null} when the URL does not belong to Polardb
+     */
+    @Override
+    public Dialect resolve(String jdbcUrl) {
+        if (jdbcUrl == null || jdbcUrl.isEmpty()) {
+            return null;
+        }
+        String lower = StringKit.toLowerCase(jdbcUrl);
+        if (!lower.contains(".polardb.")) {
+            return null;
+        }
+        if (lower.startsWith("jdbc:mysql:")) {
+            return new Polardb(Engine.MYSQL);
+        }
+        if (lower.startsWith("jdbc:postgresql:")) {
+            return new Polardb(Engine.POSTGRESQL);
+        }
+        return null;
+    }
+
+    /**
+     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
+     *
+     * @param column the mapper column metadata
+     * @return the SQL type descriptor for the column
+     */
+    @Override
+    public SqlTypeDescriptor resolveType(ColumnMeta column) {
         return switch (engine) {
-            case MYSQL -> mysqlModifyColumnComment(table, column);
-            case POSTGRESQL -> super.modifyColumnComment(table, column);
+            case MYSQL -> mysqlType(column);
+            case POSTGRESQL -> postgresqlType(column);
             case UNKNOWN -> throw unresolved();
         };
+    }
+
+    /**
+     * Checks whether the resolved PolarDB engine can enforce conditional uniqueness.
+     *
+     * @return whether the engine supports a native filter or equivalent expression
+     */
+    @Override
+    public boolean supportsConditionalUniqueIndexes() {
+        return engine != Engine.UNKNOWN && indexes().supportsConditionalUniqueIndexes();
+    }
+
+    /**
+     * Checks whether the resolved PolarDB engine supports index predicates.
+     *
+     * @return whether the resolved engine supports native partial indexes
+     */
+    @Override
+    public boolean supportsPartialIndexes() {
+        return engine != Engine.UNKNOWN && indexes().supportsPartialIndexes();
+    }
+
+    /**
+     * Returns the database behavior set advertised by this dialect.
+     *
+     * @return the supported behavior set
+     */
+    @Override
+    public EnumSet<Behavior> types() {
+        return engine == Engine.UNKNOWN ? EnumSet.noneOf(Behavior.class) : schemaTypes(getUpsertType());
+    }
+
+    /**
+     * Checks index ownership using the catalogue and naming scope of the resolved PolarDB engine.
+     *
+     * @param connection active database connection
+     * @param table      target of the proposed index
+     * @param index      proposed index definition
+     * @throws SQLException          when the name is occupied or metadata cannot be read
+     * @throws IllegalStateException when the PolarDB engine has not been resolved
+     */
+    @Override
+    public void validateIndexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
+        indexes().validateIndexName(connection, table, index);
     }
 
     /**
@@ -380,21 +395,6 @@ public class Polardb extends AbstractDialect {
             case POSTGRESQL -> postgresqlModifyColumnType(table, column);
             case UNKNOWN -> throw unresolved();
         };
-    }
-
-    /**
-     * Builds paginated SQL using the syntax of the resolved internal engine family.
-     *
-     * @param originalSql the original SQL statement
-     * @param pageable    the requested pagination information
-     * @return the paginated SQL statement
-     */
-    @Override
-    public String buildPaginationSql(String originalSql, Pageable pageable) {
-        if (engine == Engine.UNKNOWN) {
-            throw new IllegalStateException("Polardb template instance must be resolved from a JDBC URL before use");
-        }
-        return buildPaginatedSql(originalSql, pageable);
     }
 
     /**

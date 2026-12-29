@@ -59,56 +59,29 @@ public class OAuth2ClientDriver implements ProtocolDriver<OAuth2ClientOptions> {
     }
 
     /**
-     * Builds the exact ordered capability set represented by configured Source endpoints.
+     * Consumes typed options and creates only clients backed by configured endpoints.
      *
-     * @param options validated Source options
-     * @return non-empty endpoint-accurate manifest
-     */
-    private static Capability.Manifest manifest(final OAuth2ClientOptions options) {
-        final List<Capability<?, ?>> capabilities = new ArrayList<>();
-        if (options.authorizationEndpoint().isPresent()) {
-            capabilities.add(OAuth2ClientScheme.AUTHORIZATION);
-        }
-        if (options.tokenEndpoint().isPresent()) {
-            capabilities.add(OAuth2ClientScheme.TOKEN);
-        }
-        if (options.introspectionEndpoint().isPresent()) {
-            capabilities.add(OAuth2ClientScheme.INTROSPECTION);
-        }
-        if (options.revocationEndpoint().isPresent()) {
-            capabilities.add(OAuth2ClientScheme.REVOCATION);
-        }
-        if (options.deviceAuthorizationEndpoint().isPresent()) {
-            capabilities.add(OAuth2ClientScheme.DEVICE_AUTHORIZATION);
-        }
-        if (options.authorizationServerMetadataEndpoint().isPresent()) {
-            capabilities.add(OAuth2ClientScheme.AUTHORIZATION_SERVER_METADATA);
-        }
-        return new Capability.Manifest(capabilities);
-    }
-
-    /**
-     * Tests whether any enabled endpoint requires configured client-secret material.
-     *
-     * @param options validated OAuth client options
-     * @return whether the compiled worker requires the secret-loading slot
-     */
-    private static boolean usesClientSecret(final OAuth2ClientOptions options) {
-        if (Endpoint.Authentication.NONE.equals(options.clientAuthenticationMethod())) {
-            return false;
-        }
-        return options.tokenEndpoint().isPresent() || options.introspectionEndpoint().isPresent()
-                || options.revocationEndpoint().isPresent() || options.deviceAuthorizationEndpoint().isPresent();
-    }
-
-    /**
-     * Returns the OAuth 2.x client scheme bound to this driver.
-     *
-     * @return immutable OAuth 2.x Source scheme
+     * @param prepared one-time validated Source graph, Options and dependency declaration
+     * @param services capability-limited Source services
+     * @return executable immutable Source worker
+     * @throws IllegalArgumentException if an argument is {@code null}
+     * @throws ValidateException        if Source routing fields do not match this driver
      */
     @Override
-    public OAuth2ClientScheme scheme() {
-        return scheme;
+    public SourceWorker compile(final Prepared<OAuth2ClientOptions> prepared, final SourceServices services) {
+        return compile(prepared, services, OAuth2.Options.VERSION_2_0);
+    }
+
+    /**
+     * Declares JSON, execution, and security-policy services used by the OAuth client.
+     *
+     * @param source  Source configuration
+     * @param options validated OAuth 2.x client options
+     * @return exact framework dependencies
+     */
+    @Override
+    public Dependencies dependencies(final Source source, final OAuth2ClientOptions options) {
+        return Dependencies.of(Dependencies.Service.EXECUTOR, Dependencies.Service.POLICIES);
     }
 
     /**
@@ -126,6 +99,16 @@ public class OAuth2ClientDriver implements ProtocolDriver<OAuth2ClientOptions> {
     }
 
     /**
+     * Returns the OAuth 2.x client scheme bound to this driver.
+     *
+     * @return immutable OAuth 2.x Source scheme
+     */
+    @Override
+    public OAuth2ClientScheme scheme() {
+        return scheme;
+    }
+
+    /**
      * Declares the secret slot only when the selected OAuth client authentication requires it.
      *
      * @param source  Source configuration
@@ -135,32 +118,6 @@ public class OAuth2ClientDriver implements ProtocolDriver<OAuth2ClientOptions> {
     @Override
     public WorkerSlots slots(final Source source, final OAuth2ClientOptions options) {
         return usesClientSecret(options) ? WorkerSlots.of(WorkerSlots.Slot.SECRET) : WorkerSlots.none();
-    }
-
-    /**
-     * Declares JSON, execution, and security-policy services used by the OAuth client.
-     *
-     * @param source  Source configuration
-     * @param options validated OAuth 2.x client options
-     * @return exact framework dependencies
-     */
-    @Override
-    public Dependencies dependencies(final Source source, final OAuth2ClientOptions options) {
-        return Dependencies.of(Dependencies.Service.EXECUTOR, Dependencies.Service.POLICIES);
-    }
-
-    /**
-     * Consumes typed options and creates only clients backed by configured endpoints.
-     *
-     * @param prepared one-time validated Source graph, Options and dependency declaration
-     * @param services capability-limited Source services
-     * @return executable immutable Source worker
-     * @throws IllegalArgumentException if an argument is {@code null}
-     * @throws ValidateException        if Source routing fields do not match this driver
-     */
-    @Override
-    public SourceWorker compile(final Prepared<OAuth2ClientOptions> prepared, final SourceServices services) {
-        return compile(prepared, services, OAuth2.Options.VERSION_2_0);
     }
 
     /**
@@ -220,6 +177,49 @@ public class OAuth2ClientDriver implements ProtocolDriver<OAuth2ClientOptions> {
                 options.authorizationServerMetadataEndpoint().isEmpty() ? null
                         : new AuthorizationServerMetadataClient(options, services,
                                 new AuthorizationServerMetadataCodec(strict), strict));
+    }
+
+    /**
+     * Builds the exact ordered capability set represented by configured Source endpoints.
+     *
+     * @param options validated Source options
+     * @return non-empty endpoint-accurate manifest
+     */
+    private static Capability.Manifest manifest(final OAuth2ClientOptions options) {
+        final List<Capability<?, ?>> capabilities = new ArrayList<>();
+        if (options.authorizationEndpoint().isPresent()) {
+            capabilities.add(OAuth2ClientScheme.AUTHORIZATION);
+        }
+        if (options.tokenEndpoint().isPresent()) {
+            capabilities.add(OAuth2ClientScheme.TOKEN);
+        }
+        if (options.introspectionEndpoint().isPresent()) {
+            capabilities.add(OAuth2ClientScheme.INTROSPECTION);
+        }
+        if (options.revocationEndpoint().isPresent()) {
+            capabilities.add(OAuth2ClientScheme.REVOCATION);
+        }
+        if (options.deviceAuthorizationEndpoint().isPresent()) {
+            capabilities.add(OAuth2ClientScheme.DEVICE_AUTHORIZATION);
+        }
+        if (options.authorizationServerMetadataEndpoint().isPresent()) {
+            capabilities.add(OAuth2ClientScheme.AUTHORIZATION_SERVER_METADATA);
+        }
+        return new Capability.Manifest(capabilities);
+    }
+
+    /**
+     * Tests whether any enabled endpoint requires configured client-secret material.
+     *
+     * @param options validated OAuth client options
+     * @return whether the compiled worker requires the secret-loading slot
+     */
+    private static boolean usesClientSecret(final OAuth2ClientOptions options) {
+        if (Endpoint.Authentication.NONE.equals(options.clientAuthenticationMethod())) {
+            return false;
+        }
+        return options.tokenEndpoint().isPresent() || options.introspectionEndpoint().isPresent()
+                || options.revocationEndpoint().isPresent() || options.deviceAuthorizationEndpoint().isPresent();
     }
 
     /**
@@ -286,30 +286,6 @@ public class OAuth2ClientDriver implements ProtocolDriver<OAuth2ClientOptions> {
         }
 
         /**
-         * Creates an already completed rejection for an undeclared or mismatched capability.
-         *
-         * @param <S> expected success type
-         * @return completed rejected outcome
-         */
-        private static <S> CompletionStage<Outcome<S>> rejected() {
-            return CompletableFuture.completedFuture(
-                    Outcome.rejected(
-                            new Outcome.Failure(ErrorCode._400,
-                                    "OAuth 2.x Source does not implement the requested capability",
-                                    new JsonValue.ObjectValue(Map.of()))));
-        }
-
-        /**
-         * Returns capabilities backed by configured Source endpoints.
-         *
-         * @return immutable endpoint-accurate manifest
-         */
-        @Override
-        public Capability.Manifest manifest() {
-            return manifest;
-        }
-
-        /**
          * Invokes one exact declared OAuth 2.x Source capability.
          *
          * @param capability exact declared capability
@@ -363,6 +339,30 @@ public class OAuth2ClientDriver implements ProtocolDriver<OAuth2ClientOptions> {
                 return Outcome.narrow(metadata.metadata(context, timeout), capability.responseType());
             }
             return rejected();
+        }
+
+        /**
+         * Returns capabilities backed by configured Source endpoints.
+         *
+         * @return immutable endpoint-accurate manifest
+         */
+        @Override
+        public Capability.Manifest manifest() {
+            return manifest;
+        }
+
+        /**
+         * Creates an already completed rejection for an undeclared or mismatched capability.
+         *
+         * @param <S> expected success type
+         * @return completed rejected outcome
+         */
+        private static <S> CompletionStage<Outcome<S>> rejected() {
+            return CompletableFuture.completedFuture(
+                    Outcome.rejected(
+                            new Outcome.Failure(ErrorCode._400,
+                                    "OAuth 2.x Source does not implement the requested capability",
+                                    new JsonValue.ObjectValue(Map.of()))));
         }
 
     }

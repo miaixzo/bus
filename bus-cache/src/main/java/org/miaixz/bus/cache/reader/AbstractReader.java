@@ -83,6 +83,33 @@ public abstract class AbstractReader {
             boolean needWrite) throws Throwable;
 
     /**
+     * Sets the cache collector component.
+     *
+     * @param collector The cache collector component.
+     */
+    public void setCollector(Collector collector) {
+        this.collector = collector;
+    }
+
+    /**
+     * Sets the cache context configuration.
+     *
+     * @param config The cache context configuration.
+     */
+    public void setContext(Context config) {
+        this.context = config;
+    }
+
+    /**
+     * Sets the cache manager.
+     *
+     * @param manage The cache manager.
+     */
+    public void setManage(Manage manage) {
+        this.manage = manage;
+    }
+
+    /**
      * Executes a supplier function and logs the total execution time.
      * <p>
      * This wrapper ensures that the invocation time is logged, even if the supplier throws an exception.
@@ -103,33 +130,6 @@ public abstract class AbstractReader {
                     "Method invocation completed: durationMs={}",
                     (System.currentTimeMillis() - start));
         }
-    }
-
-    /**
-     * Sets the cache manager.
-     *
-     * @param manage The cache manager.
-     */
-    public void setManage(Manage manage) {
-        this.manage = manage;
-    }
-
-    /**
-     * Sets the cache context configuration.
-     *
-     * @param config The cache context configuration.
-     */
-    public void setContext(Context config) {
-        this.context = config;
-    }
-
-    /**
-     * Sets the cache collector component.
-     *
-     * @param collector The cache collector component.
-     */
-    public void setCollector(Collector collector) {
-        this.collector = collector;
     }
 
     /**

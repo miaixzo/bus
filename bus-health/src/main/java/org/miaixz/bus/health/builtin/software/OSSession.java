@@ -80,21 +80,13 @@ public class OSSession {
     }
 
     /**
-     * Gets the login name of the user
+     * Gets the remote host from which the user logged in
      *
-     * @return the userName
+     * @return the host as either an IPv4 or IPv6 representation. If the host is unspecified, may also be an empty
+     *         string, depending on the platform.
      */
-    public String getUserName() {
-        return userName;
-    }
-
-    /**
-     * Gets the terminal device (such as tty, pts, etc.) the user used to log in
-     *
-     * @return the terminalDevice
-     */
-    public String getTerminalDevice() {
-        return terminalDevice;
+    public String getHost() {
+        return host;
     }
 
     /**
@@ -107,13 +99,21 @@ public class OSSession {
     }
 
     /**
-     * Gets the remote host from which the user logged in
+     * Gets the terminal device (such as tty, pts, etc.) the user used to log in
      *
-     * @return the host as either an IPv4 or IPv6 representation. If the host is unspecified, may also be an empty
-     *         string, depending on the platform.
+     * @return the terminalDevice
      */
-    public String getHost() {
-        return host;
+    public String getTerminalDevice() {
+        return terminalDevice;
+    }
+
+    /**
+     * Gets the login name of the user
+     *
+     * @return the userName
+     */
+    public String getUserName() {
+        return userName;
     }
 
     /**

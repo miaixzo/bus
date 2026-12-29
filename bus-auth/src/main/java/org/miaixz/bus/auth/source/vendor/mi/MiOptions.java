@@ -98,6 +98,27 @@ public record MiOptions(Vendor.Id vendor, Vendor.Variant variant, String clientI
     }
 
     /**
+     * Returns a diagnostic representation without client, credential, or callback values.
+     *
+     * @return redacted options description
+     */
+    @Override
+    public String toString() {
+        return "MiOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
+                + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<MiOptions> type() {
+        return MiOptions.class;
+    }
+
+    /**
      * Identifies a Xiaomi account permission retained by the Source contract.
      *
      * @param value parsed scope value
@@ -124,27 +145,6 @@ public record MiOptions(Vendor.Id vendor, Vendor.Variant variant, String clientI
         } catch (URISyntaxException cause) {
             throw new ValidateException("Xiaomi redirect URI is invalid", cause);
         }
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<MiOptions> type() {
-        return MiOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic representation without client, credential, or callback values.
-     *
-     * @return redacted options description
-     */
-    @Override
-    public String toString() {
-        return "MiOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
-                + Symbol.C_BRACKET_RIGHT;
     }
 
 }

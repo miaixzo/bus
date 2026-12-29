@@ -77,21 +77,15 @@ public class ConnectionException extends SocketException {
     }
 
     /**
-     * Returns the connection lifecycle phase in which the failure occurred.
+     * Returns whether an ordered route selector can safely try its next candidate.
+     * <p>
+     * A route switch is safe only when the failure is isolated to the current route and application data was definitely
+     * not delivered. The method does not authorize repeating an application request after any bytes may have been sent.
      *
-     * @return non-null failure phase
+     * @return {@code true} when switching to the next route cannot duplicate application data
      */
-    public Phase phase() {
-        return phase;
-    }
-
-    /**
-     * Returns the component responsible for the failure.
-     *
-     * @return non-null failure scope
-     */
-    public Scope scope() {
-        return scope;
+    public boolean canSwitchRoute() {
+        return scope == Scope.ROUTE && delivery == Delivery.NOT_STARTED;
     }
 
     /**
@@ -104,6 +98,15 @@ public class ConnectionException extends SocketException {
     }
 
     /**
+     * Returns the connection lifecycle phase in which the failure occurred.
+     *
+     * @return non-null failure phase
+     */
+    public Phase phase() {
+        return phase;
+    }
+
+    /**
      * Returns the redacted identifier of the failed route.
      *
      * @return non-null route identifier suitable for diagnostics
@@ -113,15 +116,12 @@ public class ConnectionException extends SocketException {
     }
 
     /**
-     * Returns whether an ordered route selector can safely try its next candidate.
-     * <p>
-     * A route switch is safe only when the failure is isolated to the current route and application data was definitely
-     * not delivered. The method does not authorize repeating an application request after any bytes may have been sent.
+     * Returns the component responsible for the failure.
      *
-     * @return {@code true} when switching to the next route cannot duplicate application data
+     * @return non-null failure scope
      */
-    public boolean canSwitchRoute() {
-        return scope == Scope.ROUTE && delivery == Delivery.NOT_STARTED;
+    public Scope scope() {
+        return scope;
     }
 
     /**

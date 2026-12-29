@@ -102,27 +102,6 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
     }
 
     /**
-     * Defines the RFC 4511 {@code Filter} CHOICE as an immutable recursive hierarchy.
-     */
-    public interface Filter {
-
-    }
-
-    /**
-     * Defines the three RFC 4511 substring component alternatives.
-     */
-    public interface Substring {
-
-        /**
-         * Returns the opaque assertion value carried by the substring alternative.
-         *
-         * @return immutable assertion value
-         */
-        AssertionValue value();
-
-    }
-
-    /**
      * Represents the ordered RFC 4511 {@code AttributeSelection} sequence independently of request field layout.
      *
      * @param values attribute descriptions or standard selector values in wire order
@@ -450,16 +429,6 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
         }
 
         /**
-         * Returns a defensive assertion-value copy.
-         *
-         * @return newly allocated assertion octets
-         */
-        @Override
-        public byte[] value() {
-            return value.clone();
-        }
-
-        /**
          * Compares assertion values by octet content.
          *
          * @param other candidate object
@@ -488,6 +457,16 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
         @Override
         public String toString() {
             return "AssertionValue[length=" + value.length + Symbol.BRACKET_RIGHT;
+        }
+
+        /**
+         * Returns a defensive assertion-value copy.
+         *
+         * @return newly allocated assertion octets
+         */
+        @Override
+        public byte[] value() {
+            return value.clone();
         }
 
     }
@@ -622,6 +601,27 @@ public record SearchRequest(DistinguishedName baseObject, Scope scope, DerefAlia
             }
             Assert.notNull(matchValue, "LDAP matching-rule value must not be null");
         }
+
+    }
+
+    /**
+     * Defines the RFC 4511 {@code Filter} CHOICE as an immutable recursive hierarchy.
+     */
+    public interface Filter {
+
+    }
+
+    /**
+     * Defines the three RFC 4511 substring component alternatives.
+     */
+    public interface Substring {
+
+        /**
+         * Returns the opaque assertion value carried by the substring alternative.
+         *
+         * @return immutable assertion value
+         */
+        AssertionValue value();
 
     }
 

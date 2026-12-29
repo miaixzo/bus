@@ -51,32 +51,12 @@ public class CachedBodyFilter implements Filter, Ordered {
     private ErrorBoundary errorBoundary = ErrorBoundary.standard();
 
     /**
-     * Supplies an optional shared application error boundary.
-     *
-     * @param boundary classifier and observer used by this entry point
-     */
-    @Autowired(required = false)
-    public void setErrorBoundary(ErrorBoundary boundary) {
-        this.errorBoundary = Objects.requireNonNull(boundary, "boundary");
-    }
-
-    /**
      * Creates a body-cache filter for one Context's immutable options.
      *
      * @param options immutable body-cache policy
      */
     public CachedBodyFilter(BodyCacheOptions options) {
         this.options = Objects.requireNonNull(options, "options");
-    }
-
-    /**
-     * Runs body caching after the service guard and before request-context resolution.
-     *
-     * @return a filter order before the Context binding filter
-     */
-    @Override
-    public int getOrder() {
-        return Ordered.HIGHEST_PRECEDENCE + 25;
     }
 
     /**
@@ -118,6 +98,26 @@ public class CachedBodyFilter implements Filter, Ordered {
             effectiveResponse = new CachedBodyResponseWrapper(httpResponse, this.options.getResponseLimit());
         }
         chain.doFilter(effectiveRequest, effectiveResponse);
+    }
+
+    /**
+     * Runs body caching after the service guard and before request-context resolution.
+     *
+     * @return a filter order before the Context binding filter
+     */
+    @Override
+    public int getOrder() {
+        return Ordered.HIGHEST_PRECEDENCE + 25;
+    }
+
+    /**
+     * Supplies an optional shared application error boundary.
+     *
+     * @param boundary classifier and observer used by this entry point
+     */
+    @Autowired(required = false)
+    public void setErrorBoundary(ErrorBoundary boundary) {
+        this.errorBoundary = Objects.requireNonNull(boundary, "boundary");
     }
 
 }

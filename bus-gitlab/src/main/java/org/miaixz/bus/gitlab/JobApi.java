@@ -59,384 +59,43 @@ public class JobApi extends AbstractApi implements Constants {
     }
 
     /**
-     * Get a list of jobs in a project.
+     * Cancel specified job in a project.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/jobs</code>
+     * <code>GitLab Endpoint: POST /projects/:id/jobs/:job_id/cancel</code>
      * </pre>
      *
      * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @return a list containing the jobs for the specified project ID
+     * @param jobId           the ID to cancel job
+     * @return job instance which just canceled
      * @throws RelevantException if any exception occurs during execution
      */
-    public List<Job> getJobs(Object projectIdOrPath) throws RelevantException {
-        return (getJobs(projectIdOrPath, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a list of jobs in a project in the specified page range.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/jobs</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
-     *                        jobs for
-     * @param page            the page to get
-     * @param perPage         the number of Job instances per page
-     * @return a list containing the jobs for the specified project ID in the specified page range
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public List<Job> getJobs(Object projectIdOrPath, int page, int perPage) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                getPageQueryParams(page, perPage),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "jobs");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Get a Pager of jobs in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/jobs</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
-     *                        jobs for
-     * @param itemsPerPage    the number of Job instances that will be fetched per page
-     * @return a Pager containing the jobs for the specified project ID
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Pager<Job> getJobs(Object projectIdOrPath, int itemsPerPage) throws RelevantException {
-        return (new Pager<Job>(this, Job.class, itemsPerPage, null, "projects", getProjectIdOrPath(projectIdOrPath),
-                "jobs"));
-    }
-
-    /**
-     * Get a Stream of jobs in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/jobs</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @return a Stream containing the jobs for the specified project ID
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Stream<Job> getJobsStream(Object projectIdOrPath) throws RelevantException {
-        return (getJobs(projectIdOrPath, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a list of jobs in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/jobs</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
-     *                        jobs for
-     * @param scope           the scope of jobs, one of: CREATED, PENDING, RUNNING, FAILED, SUCCESS, CANCELED, SKIPPED,
-     *                        MANUAL
-     * @return a list containing the jobs for the specified project ID
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public List<Job> getJobs(Object projectIdOrPath, JobScope scope) throws RelevantException {
-        return (getJobs(projectIdOrPath, scope, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a list of jobs in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/jobs</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
-     *                        jobs for
-     * @param scope           the scope of jobs, one of: CREATED, PENDING, RUNNING, FAILED, SUCCESS, CANCELED, SKIPPED,
-     *                        MANUAL
-     * @param itemsPerPage    the number of Job instances that will be fetched per page
-     * @return a list containing the jobs for the specified project ID
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Pager<Job> getJobs(Object projectIdOrPath, JobScope scope, int itemsPerPage) throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("scope", scope);
-        return (new Pager<Job>(this, Job.class, itemsPerPage, formData.asMap(), "projects",
-                getProjectIdOrPath(projectIdOrPath), "jobs"));
-    }
-
-    /**
-     * Get a Stream of jobs in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/jobs</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
-     *                        jobs for
-     * @param scope           the scope of jobs, one of: CREATED, PENDING, RUNNING, FAILED, SUCCESS, CANCELED, SKIPPED,
-     *                        MANUAL
-     * @return a Stream containing the jobs for the specified project ID
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Stream<Job> getJobsStream(Object projectIdOrPath, JobScope scope) throws RelevantException {
-        return (getJobs(projectIdOrPath, scope, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a list of jobs in a pipeline.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id/jobs</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
-     *                        pipelines for
-     * @param pipelineId      the pipeline ID to get the list of jobs for
-     * @return a list containing the jobs for the specified project ID and pipeline ID
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public List<Job> getJobsForPipeline(Object projectIdOrPath, long pipelineId) throws RelevantException {
-        return getJobsForPipeline(projectIdOrPath, pipelineId, (Boolean) null);
-    }
-
-    /**
-     * Get a list of jobs in a pipeline.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id/jobs</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
-     *                        pipelines for
-     * @param pipelineId      the pipeline ID to get the list of jobs for
-     * @param includeRetried  Include retried jobs in the response
-     * @return a list containing the jobs for the specified project ID and pipeline ID
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public List<Job> getJobsForPipeline(Object projectIdOrPath, long pipelineId, Boolean includeRetried)
-            throws RelevantException {
-        return getJobsForPipeline(projectIdOrPath, pipelineId, null, includeRetried);
-    }
-
-    /**
-     * Get a list of jobs in a pipeline.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id/jobs</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
-     *                        pipelines for
-     * @param pipelineId      the pipeline ID to get the list of jobs for
-     * @param scope           the scope of jobs, one of: CREATED, PENDING, RUNNING, FAILED, SUCCESS, CANCELED, SKIPPED,
-     *                        MANUAL
-     * @return a list containing the jobs for the specified project ID and pipeline ID
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public List<Job> getJobsForPipeline(Object projectIdOrPath, long pipelineId, JobScope scope)
-            throws RelevantException {
-        return getJobsForPipeline(projectIdOrPath, pipelineId, scope, false);
-    }
-
-    /**
-     * Get a list of jobs in a pipeline.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id/jobs</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
-     *                        pipelines for
-     * @param pipelineId      the pipeline ID to get the list of jobs for
-     * @param scope           the scope of jobs, one of: CREATED, PENDING, RUNNING, FAILED, SUCCESS, CANCELED, SKIPPED,
-     *                        MANUAL
-     * @param includeRetried  Include retried jobs in the response
-     * @return a list containing the jobs for the specified project ID and pipeline ID
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public List<Job> getJobsForPipeline(Object projectIdOrPath, long pipelineId, JobScope scope, Boolean includeRetried)
-            throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("scope", scope)
-                .withParam("include_retried", includeRetried).withParam(PER_PAGE_PARAM, getDefaultPerPage());
-        Response response = get(
-                Response.Status.OK,
-                formData.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "pipelines",
-                pipelineId,
-                "jobs");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Get a Pager of jobs in a pipeline.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id/jobs</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
-     *                        pipelines for
-     * @param pipelineId      the pipeline ID to get the list of jobs for
-     * @param itemsPerPage    the number of Job instances that will be fetched per page
-     * @return a list containing the jobs for the specified project ID and pipeline ID
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Pager<Job> getJobsForPipeline(Object projectIdOrPath, long pipelineId, int itemsPerPage)
-            throws RelevantException {
-        return getJobsForPipeline(projectIdOrPath, pipelineId, itemsPerPage, null);
-    }
-
-    /**
-     * Get a Pager of jobs in a pipeline.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id/jobs</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
-     *                        pipelines for
-     * @param pipelineId      the pipeline ID to get the list of jobs for
-     * @param itemsPerPage    the number of Job instances that will be fetched per page
-     * @param includeRetried  Include retried jobs in the response
-     * @return a list containing the jobs for the specified project ID and pipeline ID
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Pager<Job> getJobsForPipeline(
-            Object projectIdOrPath,
-            long pipelineId,
-            int itemsPerPage,
-            Boolean includeRetried) throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("include_retried", includeRetried)
-                .withParam(PER_PAGE_PARAM, getDefaultPerPage());
-        return (new Pager<Job>(this, Job.class, itemsPerPage, formData.asMap(), "projects",
-                getProjectIdOrPath(projectIdOrPath), "pipelines", pipelineId, "jobs"));
-    }
-
-    /**
-     * Get a Stream of jobs in a pipeline.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id/jobs</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param pipelineId      the pipeline ID to get the list of jobs for
-     * @return a Stream containing the jobs for the specified project ID
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Stream<Job> getJobsStream(Object projectIdOrPath, long pipelineId) throws RelevantException {
-        return (getJobsForPipeline(projectIdOrPath, pipelineId, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a Stream of jobs in a pipeline.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id/jobs</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param pipelineId      the pipeline ID to get the list of jobs for
-     * @param includeRetried  Include retried jobs in the response
-     * @return a Stream containing the jobs for the specified project ID
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Stream<Job> getJobsStream(Object projectIdOrPath, long pipelineId, Boolean includeRetried)
-            throws RelevantException {
-        return (getJobsForPipeline(projectIdOrPath, pipelineId, getDefaultPerPage(), includeRetried).stream());
-    }
-
-    /**
-     * Retrieve the job corresponding to the <code>$CI_JOB_TOKEN</code> environment variable (Using a
-     * {@link TokenType#JOB_TOKEN} authentication).
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /job</code>
-     * </pre>
-     *
-     * @return a single job corresponding to the token used for the authentication
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Job getJob() throws RelevantException {
-        TokenType tokenType = getApiClient().getTokenType();
-        if (tokenType != TokenType.JOB_TOKEN) {
-            throw new IllegalStateException(
-                    "This method can only be called with a " + TokenType.JOB_TOKEN + " authentication");
-        }
-        Response response = get(Response.Status.OK, null, "job");
-        return (response.readEntity(Job.class));
-    }
-
-    /**
-     * Retrieve the job corresponding to the <code>$CI_JOB_TOKEN</code> environment variable. This works only when used
-     * without any authentication.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /job?job_token=${ciJobToken}"</code>
-     * </pre>
-     *
-     * @param ciJobToken the ci job token value
-     * @return a single job corresponding to the token passed as query parameter
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Job getJob(final String ciJobToken) throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("job_token", ciJobToken, true);
-
-        Response response = get(Response.Status.OK, formData.asMap(), "job");
-        return (response.readEntity(Job.class));
-    }
-
-    /**
-     * Get single job in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/jobs/:job_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
-     *                        job for
-     * @param jobId           the job ID to get
-     * @return a single job for the specified project ID
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Job getJob(Object projectIdOrPath, Long jobId) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                null,
+    public Job cancelJob(Object projectIdOrPath, Long jobId) throws RelevantException {
+        GitLabApiForm formData = null;
+        Response response = post(
+                Response.Status.CREATED,
+                formData,
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
                 "jobs",
-                jobId);
+                jobId,
+                "cancel");
         return (response.readEntity(Job.class));
     }
 
     /**
-     * Get single job in a project as an Optional instance.
+     * Delete artifacts of a job.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/jobs/:job_id</code>
+     * <code>GitLab Endpoint: DELETE /projects/:id/jobs/:job_id/artifacts</code>
      * </pre>
      *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
-     *                        job for
-     * @param jobId           the job ID to get
-     * @return a single job for the specified project ID as an Optional intance
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param jobId           the ID to delete artifacts for
+     * @throws RelevantException if any exception occurs during execution
      */
-    public Optional<Job> getOptionalJob(Object projectIdOrPath, Long jobId) {
-        try {
-            return (Optional.ofNullable(getJob(projectIdOrPath, jobId)));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
-        }
+    public void deleteArtifacts(Object projectIdOrPath, Long jobId) throws RelevantException {
+        delete(Status.NO_CONTENT, null, "projects", getProjectIdOrPath(projectIdOrPath), "jobs", jobId, "artifacts");
     }
 
     /**
@@ -774,6 +433,412 @@ public class JobApi extends AbstractApi implements Constants {
     }
 
     /**
+     * Erase specified job in a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/jobs/:job_id/erase</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param jobId           the ID to erase job
+     * @return job instance which just erased
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Job eraseJob(Object projectIdOrPath, Long jobId) throws RelevantException {
+        GitLabApiForm formData = null;
+        Response response = post(
+                Status.CREATED,
+                formData,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "jobs",
+                jobId,
+                "erase");
+        return (response.readEntity(Job.class));
+    }
+
+    /**
+     * Retrieve the job corresponding to the <code>$CI_JOB_TOKEN</code> environment variable (Using a
+     * {@link TokenType#JOB_TOKEN} authentication).
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /job</code>
+     * </pre>
+     *
+     * @return a single job corresponding to the token used for the authentication
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Job getJob() throws RelevantException {
+        TokenType tokenType = getApiClient().getTokenType();
+        if (tokenType != TokenType.JOB_TOKEN) {
+            throw new IllegalStateException(
+                    "This method can only be called with a " + TokenType.JOB_TOKEN + " authentication");
+        }
+        Response response = get(Response.Status.OK, null, "job");
+        return (response.readEntity(Job.class));
+    }
+
+    /**
+     * Retrieve the job corresponding to the <code>$CI_JOB_TOKEN</code> environment variable. This works only when used
+     * without any authentication.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /job?job_token=${ciJobToken}"</code>
+     * </pre>
+     *
+     * @param ciJobToken the ci job token value
+     * @return a single job corresponding to the token passed as query parameter
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Job getJob(final String ciJobToken) throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam("job_token", ciJobToken, true);
+
+        Response response = get(Response.Status.OK, formData.asMap(), "job");
+        return (response.readEntity(Job.class));
+    }
+
+    /**
+     * Get single job in a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/jobs/:job_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
+     *                        job for
+     * @param jobId           the job ID to get
+     * @return a single job for the specified project ID
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Job getJob(Object projectIdOrPath, Long jobId) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "jobs",
+                jobId);
+        return (response.readEntity(Job.class));
+    }
+
+    /**
+     * Get a list of jobs in a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/jobs</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @return a list containing the jobs for the specified project ID
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public List<Job> getJobs(Object projectIdOrPath) throws RelevantException {
+        return (getJobs(projectIdOrPath, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a list of jobs in a project in the specified page range.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/jobs</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
+     *                        jobs for
+     * @param page            the page to get
+     * @param perPage         the number of Job instances per page
+     * @return a list containing the jobs for the specified project ID in the specified page range
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public List<Job> getJobs(Object projectIdOrPath, int page, int perPage) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                getPageQueryParams(page, perPage),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "jobs");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Get a Pager of jobs in a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/jobs</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
+     *                        jobs for
+     * @param itemsPerPage    the number of Job instances that will be fetched per page
+     * @return a Pager containing the jobs for the specified project ID
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Pager<Job> getJobs(Object projectIdOrPath, int itemsPerPage) throws RelevantException {
+        return (new Pager<Job>(this, Job.class, itemsPerPage, null, "projects", getProjectIdOrPath(projectIdOrPath),
+                "jobs"));
+    }
+
+    /**
+     * Get a list of jobs in a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/jobs</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
+     *                        jobs for
+     * @param scope           the scope of jobs, one of: CREATED, PENDING, RUNNING, FAILED, SUCCESS, CANCELED, SKIPPED,
+     *                        MANUAL
+     * @return a list containing the jobs for the specified project ID
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public List<Job> getJobs(Object projectIdOrPath, JobScope scope) throws RelevantException {
+        return (getJobs(projectIdOrPath, scope, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a list of jobs in a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/jobs</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
+     *                        jobs for
+     * @param scope           the scope of jobs, one of: CREATED, PENDING, RUNNING, FAILED, SUCCESS, CANCELED, SKIPPED,
+     *                        MANUAL
+     * @param itemsPerPage    the number of Job instances that will be fetched per page
+     * @return a list containing the jobs for the specified project ID
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Pager<Job> getJobs(Object projectIdOrPath, JobScope scope, int itemsPerPage) throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam("scope", scope);
+        return (new Pager<Job>(this, Job.class, itemsPerPage, formData.asMap(), "projects",
+                getProjectIdOrPath(projectIdOrPath), "jobs"));
+    }
+
+    /**
+     * Get a list of jobs in a pipeline.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id/jobs</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
+     *                        pipelines for
+     * @param pipelineId      the pipeline ID to get the list of jobs for
+     * @return a list containing the jobs for the specified project ID and pipeline ID
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public List<Job> getJobsForPipeline(Object projectIdOrPath, long pipelineId) throws RelevantException {
+        return getJobsForPipeline(projectIdOrPath, pipelineId, (Boolean) null);
+    }
+
+    /**
+     * Get a list of jobs in a pipeline.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id/jobs</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
+     *                        pipelines for
+     * @param pipelineId      the pipeline ID to get the list of jobs for
+     * @param includeRetried  Include retried jobs in the response
+     * @return a list containing the jobs for the specified project ID and pipeline ID
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public List<Job> getJobsForPipeline(Object projectIdOrPath, long pipelineId, Boolean includeRetried)
+            throws RelevantException {
+        return getJobsForPipeline(projectIdOrPath, pipelineId, null, includeRetried);
+    }
+
+    /**
+     * Get a list of jobs in a pipeline.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id/jobs</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
+     *                        pipelines for
+     * @param pipelineId      the pipeline ID to get the list of jobs for
+     * @param scope           the scope of jobs, one of: CREATED, PENDING, RUNNING, FAILED, SUCCESS, CANCELED, SKIPPED,
+     *                        MANUAL
+     * @return a list containing the jobs for the specified project ID and pipeline ID
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public List<Job> getJobsForPipeline(Object projectIdOrPath, long pipelineId, JobScope scope)
+            throws RelevantException {
+        return getJobsForPipeline(projectIdOrPath, pipelineId, scope, false);
+    }
+
+    /**
+     * Get a list of jobs in a pipeline.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id/jobs</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
+     *                        pipelines for
+     * @param pipelineId      the pipeline ID to get the list of jobs for
+     * @param scope           the scope of jobs, one of: CREATED, PENDING, RUNNING, FAILED, SUCCESS, CANCELED, SKIPPED,
+     *                        MANUAL
+     * @param includeRetried  Include retried jobs in the response
+     * @return a list containing the jobs for the specified project ID and pipeline ID
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public List<Job> getJobsForPipeline(Object projectIdOrPath, long pipelineId, JobScope scope, Boolean includeRetried)
+            throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam("scope", scope)
+                .withParam("include_retried", includeRetried).withParam(PER_PAGE_PARAM, getDefaultPerPage());
+        Response response = get(
+                Response.Status.OK,
+                formData.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "pipelines",
+                pipelineId,
+                "jobs");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Get a Pager of jobs in a pipeline.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id/jobs</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
+     *                        pipelines for
+     * @param pipelineId      the pipeline ID to get the list of jobs for
+     * @param itemsPerPage    the number of Job instances that will be fetched per page
+     * @return a list containing the jobs for the specified project ID and pipeline ID
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Pager<Job> getJobsForPipeline(Object projectIdOrPath, long pipelineId, int itemsPerPage)
+            throws RelevantException {
+        return getJobsForPipeline(projectIdOrPath, pipelineId, itemsPerPage, null);
+    }
+
+    /**
+     * Get a Pager of jobs in a pipeline.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id/jobs</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
+     *                        pipelines for
+     * @param pipelineId      the pipeline ID to get the list of jobs for
+     * @param itemsPerPage    the number of Job instances that will be fetched per page
+     * @param includeRetried  Include retried jobs in the response
+     * @return a list containing the jobs for the specified project ID and pipeline ID
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Pager<Job> getJobsForPipeline(
+            Object projectIdOrPath,
+            long pipelineId,
+            int itemsPerPage,
+            Boolean includeRetried) throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam("include_retried", includeRetried)
+                .withParam(PER_PAGE_PARAM, getDefaultPerPage());
+        return (new Pager<Job>(this, Job.class, itemsPerPage, formData.asMap(), "projects",
+                getProjectIdOrPath(projectIdOrPath), "pipelines", pipelineId, "jobs"));
+    }
+
+    /**
+     * Get a Stream of jobs in a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/jobs</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @return a Stream containing the jobs for the specified project ID
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Stream<Job> getJobsStream(Object projectIdOrPath) throws RelevantException {
+        return (getJobs(projectIdOrPath, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get a Stream of jobs in a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/jobs</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
+     *                        jobs for
+     * @param scope           the scope of jobs, one of: CREATED, PENDING, RUNNING, FAILED, SUCCESS, CANCELED, SKIPPED,
+     *                        MANUAL
+     * @return a Stream containing the jobs for the specified project ID
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Stream<Job> getJobsStream(Object projectIdOrPath, JobScope scope) throws RelevantException {
+        return (getJobs(projectIdOrPath, scope, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get a Stream of jobs in a pipeline.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id/jobs</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param pipelineId      the pipeline ID to get the list of jobs for
+     * @return a Stream containing the jobs for the specified project ID
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Stream<Job> getJobsStream(Object projectIdOrPath, long pipelineId) throws RelevantException {
+        return (getJobsForPipeline(projectIdOrPath, pipelineId, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get a Stream of jobs in a pipeline.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id/jobs</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param pipelineId      the pipeline ID to get the list of jobs for
+     * @param includeRetried  Include retried jobs in the response
+     * @return a Stream containing the jobs for the specified project ID
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Stream<Job> getJobsStream(Object projectIdOrPath, long pipelineId, Boolean includeRetried)
+            throws RelevantException {
+        return (getJobsForPipeline(projectIdOrPath, pipelineId, getDefaultPerPage(), includeRetried).stream());
+    }
+
+    /**
+     * Get single job in a project as an Optional instance.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/jobs/:job_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
+     *                        job for
+     * @param jobId           the job ID to get
+     * @return a single job for the specified project ID as an Optional intance
+     */
+    public Optional<Job> getOptionalJob(Object projectIdOrPath, Long jobId) {
+        try {
+            return (Optional.ofNullable(getJob(projectIdOrPath, jobId)));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
+        }
+    }
+
+    /**
      * Get a trace of a specific job of a project
      *
      * <pre>
@@ -799,77 +864,27 @@ public class JobApi extends AbstractApi implements Constants {
     }
 
     /**
-     * Cancel specified job in a project.
+     * Prevents artifacts from being deleted when expiration is set.
      *
      * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/jobs/:job_id/cancel</code>
+     * <code>GitLab Endpoint: POST /projects/:id/jobs/:job_id/keep</code>
      * </pre>
      *
      * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param jobId           the ID to cancel job
-     * @return job instance which just canceled
+     * @param jobId           the ID to keep artifacts for
+     * @return the Job instance that was just modified
      * @throws RelevantException if any exception occurs during execution
      */
-    public Job cancelJob(Object projectIdOrPath, Long jobId) throws RelevantException {
+    public Job keepArtifacts(Object projectIdOrPath, Long jobId) throws RelevantException {
         GitLabApiForm formData = null;
         Response response = post(
-                Response.Status.CREATED,
+                Status.OK,
                 formData,
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
                 "jobs",
                 jobId,
-                "cancel");
-        return (response.readEntity(Job.class));
-    }
-
-    /**
-     * Retry specified job in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/jobs/:job_id/retry</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param jobId           the ID to retry job
-     * @return job instance which just retried
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Job retryJob(Object projectIdOrPath, Long jobId) throws RelevantException {
-        GitLabApiForm formData = null;
-        Response response = post(
-                Status.CREATED,
-                formData,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "jobs",
-                jobId,
-                "retry");
-        return (response.readEntity(Job.class));
-    }
-
-    /**
-     * Erase specified job in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/jobs/:job_id/erase</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param jobId           the ID to erase job
-     * @return job instance which just erased
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Job eraseJob(Object projectIdOrPath, Long jobId) throws RelevantException {
-        GitLabApiForm formData = null;
-        Response response = post(
-                Status.CREATED,
-                formData,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "jobs",
-                jobId,
-                "erase");
+                "keep");
         return (response.readEntity(Job.class));
     }
 
@@ -928,43 +943,28 @@ public class JobApi extends AbstractApi implements Constants {
     }
 
     /**
-     * Prevents artifacts from being deleted when expiration is set.
+     * Retry specified job in a project.
      *
      * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/jobs/:job_id/keep</code>
+     * <code>GitLab Endpoint: POST /projects/:id/jobs/:job_id/retry</code>
      * </pre>
      *
      * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param jobId           the ID to keep artifacts for
-     * @return the Job instance that was just modified
+     * @param jobId           the ID to retry job
+     * @return job instance which just retried
      * @throws RelevantException if any exception occurs during execution
      */
-    public Job keepArtifacts(Object projectIdOrPath, Long jobId) throws RelevantException {
+    public Job retryJob(Object projectIdOrPath, Long jobId) throws RelevantException {
         GitLabApiForm formData = null;
         Response response = post(
-                Status.OK,
+                Status.CREATED,
                 formData,
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
                 "jobs",
                 jobId,
-                "keep");
+                "retry");
         return (response.readEntity(Job.class));
-    }
-
-    /**
-     * Delete artifacts of a job.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /projects/:id/jobs/:job_id/artifacts</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param jobId           the ID to delete artifacts for
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public void deleteArtifacts(Object projectIdOrPath, Long jobId) throws RelevantException {
-        delete(Status.NO_CONTENT, null, "projects", getProjectIdOrPath(projectIdOrPath), "jobs", jobId, "artifacts");
     }
 
 }

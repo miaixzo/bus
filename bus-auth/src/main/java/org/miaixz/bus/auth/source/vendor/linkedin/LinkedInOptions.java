@@ -100,6 +100,27 @@ public record LinkedInOptions(Vendor.Id vendor, Vendor.Variant variant, String c
     }
 
     /**
+     * Returns a diagnostic summary without client, credential-reference, or callback values.
+     *
+     * @return redacted immutable options summary
+     */
+    @Override
+    public String toString() {
+        return "LinkedInOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
+                + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<LinkedInOptions> type() {
+        return LinkedInOptions.class;
+    }
+
+    /**
      * Identifies a scope in LinkedIn's current OpenID Connect sign-in product.
      *
      * @param value parsed scope value
@@ -129,27 +150,6 @@ public record LinkedInOptions(Vendor.Id vendor, Vendor.Variant variant, String c
         } catch (URISyntaxException cause) {
             throw new ValidateException("LinkedIn redirect URI is invalid", cause);
         }
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<LinkedInOptions> type() {
-        return LinkedInOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic summary without client, credential-reference, or callback values.
-     *
-     * @return redacted immutable options summary
-     */
-    @Override
-    public String toString() {
-        return "LinkedInOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
-                + Symbol.C_BRACKET_RIGHT;
     }
 
 }

@@ -45,6 +45,39 @@ public class SpringCglibProvider implements Provider {
     }
 
     /**
+     * Creates a proxy object for the given target, applying the specified aspect.
+     *
+     * @param <T>    The type of the target object.
+     * @param target The object to be proxied.
+     * @param aspect The aspect implementation containing the advice logic.
+     * @return The proxied object.
+     */
+
+    @Override
+    public <T> T proxy(final T target, final Aspect aspect) {
+        final Class<?> targetClass = target.getClass();
+        Logger.debug(
+                true,
+                "Proxy",
+                "CGLIB proxy creation started: targetClass={}, aspectClass={}",
+                targetClass.getName(),
+                aspect == null ? null : aspect.getClass().getName());
+
+        final Enhancer enhancer = new Enhancer();
+        enhancer.setSuperclass(targetClass);
+        enhancer.setCallback(new SpringCglibInterceptor(target, aspect));
+
+        T proxy = create(enhancer, targetClass);
+        Logger.debug(
+                false,
+                "Proxy",
+                "CGLIB proxy creation completed: targetClass={}, proxyClass={}",
+                targetClass.getName(),
+                proxy == null ? null : proxy.getClass().getName());
+        return proxy;
+    }
+
+    /**
      * Creates a proxy instance using the provided {@link Enhancer}. This method attempts to find a suitable constructor
      * on the target class, iterating through them and trying to instantiate with default parameter values. This is
      * necessary for classes that do not have a default (no-argument) constructor.
@@ -96,39 +129,6 @@ public class SpringCglibProvider implements Provider {
         }
 
         throw new IllegalArgumentException("No constructor could be used for creating a proxy for " + targetClass);
-    }
-
-    /**
-     * Creates a proxy object for the given target, applying the specified aspect.
-     *
-     * @param <T>    The type of the target object.
-     * @param target The object to be proxied.
-     * @param aspect The aspect implementation containing the advice logic.
-     * @return The proxied object.
-     */
-
-    @Override
-    public <T> T proxy(final T target, final Aspect aspect) {
-        final Class<?> targetClass = target.getClass();
-        Logger.debug(
-                true,
-                "Proxy",
-                "CGLIB proxy creation started: targetClass={}, aspectClass={}",
-                targetClass.getName(),
-                aspect == null ? null : aspect.getClass().getName());
-
-        final Enhancer enhancer = new Enhancer();
-        enhancer.setSuperclass(targetClass);
-        enhancer.setCallback(new SpringCglibInterceptor(target, aspect));
-
-        T proxy = create(enhancer, targetClass);
-        Logger.debug(
-                false,
-                "Proxy",
-                "CGLIB proxy creation completed: targetClass={}, proxyClass={}",
-                targetClass.getName(),
-                proxy == null ? null : proxy.getClass().getName());
-        return proxy;
     }
 
 }

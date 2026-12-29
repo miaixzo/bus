@@ -218,16 +218,6 @@ public enum EcommerceApi implements Matcher {
     }
 
     /**
-     * Transaction type
-     *
-     * @return the string
-     */
-    @Override
-    public String type() {
-        return this.name();
-    }
-
-    /**
      * Type description
      *
      * @return the string
@@ -245,6 +235,16 @@ public enum EcommerceApi implements Matcher {
     @Override
     public String method() {
         return this.method;
+    }
+
+    /**
+     * Transaction type
+     *
+     * @return the string
+     */
+    @Override
+    public String type() {
+        return this.name();
     }
 
 }

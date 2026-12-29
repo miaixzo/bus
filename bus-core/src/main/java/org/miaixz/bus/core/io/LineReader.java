@@ -64,6 +64,33 @@ public class LineReader extends ReaderWrapper implements Iterable<String> {
     }
 
     /**
+     * Returns an iterator over the lines in this reader.
+     *
+     * @return An {@link Iterator} of strings, where each string is a line from the reader.
+     * @throws InternalException If an {@link IOException} occurs during reading.
+     */
+    @Override
+    public Iterator<String> iterator() {
+        return new ComputeIterator<>() {
+
+            /**
+             * Computenext method.
+             *
+             * @return the String value
+             */
+            @Override
+            protected String computeNext() {
+                try {
+                    return readLine();
+                } catch (final IOException e) {
+                    throw new InternalException(e);
+                }
+            }
+
+        };
+    }
+
+    /**
      * Reads a line of text.
      *
      * @return The content of the line, or null if the end of the stream has been reached.
@@ -111,33 +138,6 @@ public class LineReader extends ReaderWrapper implements Iterable<String> {
         }
 
         return StringKit.toStringOrNull(text);
-    }
-
-    /**
-     * Returns an iterator over the lines in this reader.
-     *
-     * @return An {@link Iterator} of strings, where each string is a line from the reader.
-     * @throws InternalException If an {@link IOException} occurs during reading.
-     */
-    @Override
-    public Iterator<String> iterator() {
-        return new ComputeIterator<>() {
-
-            /**
-             * Computenext method.
-             *
-             * @return the String value
-             */
-            @Override
-            protected String computeNext() {
-                try {
-                    return readLine();
-                } catch (final IOException e) {
-                    throw new InternalException(e);
-                }
-            }
-
-        };
     }
 
 }

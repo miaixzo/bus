@@ -65,19 +65,6 @@ public class MatOfKeyPoint extends Mat {
     }
 
     /**
-     * Wraps an existing native vector handle as this typed matrix representation.
-     *
-     * @param addr native binding handle to retain; must be nonzero and must not be owned by another cleanup wrapper
-     * @return a new Java wrapper that retains the supplied native binding handle for cleanup
-     * @throws UnsupportedOperationException if the native binding handle is zero
-     * @throws IllegalArgumentException      if the nonempty matrix does not satisfy this vector's channel, depth or
-     *                                       continuity requirements
-     */
-    public static MatOfKeyPoint fromNativeAddr(long addr) {
-        return new MatOfKeyPoint(addr);
-    }
-
-    /**
      * Creates a typed vector header sharing the source matrix storage and validates its nonempty layout.
      *
      * @param m matrix whose storage is shared through a new typed vector header
@@ -137,6 +124,31 @@ public class MatOfKeyPoint extends Mat {
     }
 
     /**
+     * Copies the list entries into this encoded vector through {@code fromArray}. An empty list follows that method's
+     * empty-array behavior.
+     *
+     * @param lkp list of feature keypoints to encode
+     * @throws NullPointerException if lkp is null
+     */
+    public void fromList(List<KeyPoint> lkp) {
+        KeyPoint akp[] = lkp.toArray(new KeyPoint[0]);
+        fromArray(akp);
+    }
+
+    /**
+     * Wraps an existing native vector handle as this typed matrix representation.
+     *
+     * @param addr native binding handle to retain; must be nonzero and must not be owned by another cleanup wrapper
+     * @return a new Java wrapper that retains the supplied native binding handle for cleanup
+     * @throws UnsupportedOperationException if the native binding handle is zero
+     * @throws IllegalArgumentException      if the nonempty matrix does not satisfy this vector's channel, depth or
+     *                                       continuity requirements
+     */
+    public static MatOfKeyPoint fromNativeAddr(long addr) {
+        return new MatOfKeyPoint(addr);
+    }
+
+    /**
      * Copies the vector contents into a Java array.
      *
      * @return a new array of feature keypoint records
@@ -153,18 +165,6 @@ public class MatOfKeyPoint extends Mat {
                     buff[_channels * i + 3], buff[_channels * i + 4], (int) buff[_channels * i + 5],
                     (int) buff[_channels * i + 6]);
         return a;
-    }
-
-    /**
-     * Copies the list entries into this encoded vector through {@code fromArray}. An empty list follows that method's
-     * empty-array behavior.
-     *
-     * @param lkp list of feature keypoints to encode
-     * @throws NullPointerException if lkp is null
-     */
-    public void fromList(List<KeyPoint> lkp) {
-        KeyPoint akp[] = lkp.toArray(new KeyPoint[0]);
-        fromArray(akp);
     }
 
     /**

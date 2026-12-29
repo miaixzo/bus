@@ -54,6 +54,15 @@ public class HL7ApplicationExtension implements Serializable {
     }
 
     /**
+     * Executes the reconfigure operation.
+     *
+     * @param from the from.
+     */
+    public void reconfigure(HL7ApplicationExtension from) {
+
+    }
+
+    /**
      * Sets the hl7 application.
      *
      * @param hl7App the hl7 app.
@@ -62,15 +71,6 @@ public class HL7ApplicationExtension implements Serializable {
         if (hl7App != null && this.hl7App != null)
             throw new IllegalStateException("already owned by HL7 Application: " + hl7App.getApplicationName());
         this.hl7App = hl7App;
-    }
-
-    /**
-     * Executes the reconfigure operation.
-     *
-     * @param from the from.
-     */
-    public void reconfigure(HL7ApplicationExtension from) {
-
     }
 
 }

@@ -73,41 +73,6 @@ public class JdbcConfiguration {
     private final DataSourceFactory dataSourceFactory = new DataSourceFactory(descriptor.getDefaultType());
 
     /**
-     * Releases datasource instances created before JDBC assembly failed.
-     *
-     * @param sources partially created datasource mapping
-     */
-    private static void close(Map<Object, Object> sources) {
-        Set<Object> released = Collections.newSetFromMap(new IdentityHashMap<>());
-        RuntimeException failure = null;
-        for (Object source : sources.values()) {
-            if (!released.add(source) || !(source instanceof AutoCloseable closeable)) {
-                continue;
-            }
-            try {
-                closeable.close();
-            } catch (RuntimeException exception) {
-                if (failure == null) {
-                    failure = exception;
-                } else {
-                    failure.addSuppressed(exception);
-                }
-            } catch (Exception exception) {
-                RuntimeException wrapped = new IllegalStateException(
-                        "Failed to close datasource after JDBC assembly failure", exception);
-                if (failure == null) {
-                    failure = wrapped;
-                } else {
-                    failure.addSuppressed(wrapped);
-                }
-            }
-        }
-        if (failure != null) {
-            throw failure;
-        }
-    }
-
-    /**
      * Creates dynamic datasource routing advice after the routing datasource is present.
      *
      * @param dataSourceHolder application-context-scoped routing state
@@ -120,27 +85,55 @@ public class JdbcConfiguration {
     }
 
     /**
-     * Creates the application-context-scoped datasource routing state.
+     * Discovers Core commit listeners and registers their Spring transaction adapters and AOT hints.
      *
-     * @return datasource routing state
+     * @return commit listener registration infrastructure
      */
     @Bean
-    @ConditionalOnMissingBean(DataSourceHolder.class)
-    public DataSourceHolder dataSourceHolder() {
-        return new DataSourceHolder();
+    @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
+    @ConditionalOnMissingBean(AfterCommitListenerProcessor.class)
+    public static AfterCommitListenerProcessor busAfterCommitListenerProcessor() {
+        return new AfterCommitListenerProcessor();
     }
 
     /**
-     * Binds the first configured datasource root when the default routing datasource is requested.
+     * Registers transaction advice only for methods covered by Bus transaction declarations.
      *
-     * @param bindings application property and snapshot resolver
-     * @return validated primary and additional datasource definitions
+     * @param source framework transaction declarations
+     * @return framework transaction advisor
      */
     @Bean
-    @Lazy
-    @ConditionalOnMissingBean({ DataSource.class, DataSourceMapping.class })
-    DataSourceMapping dataSourceMapping(EnvironmentResolver bindings) {
-        return new DataSourceResolver(bindings, descriptor.getPrefixes()).resolve();
+    @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
+    public BeanFactoryTransactionAttributeSourceAdvisor busTransactionAdvisor(TransactionAnnotationSource source) {
+        var advisor = new BeanFactoryTransactionAttributeSourceAdvisor();
+        advisor.setTransactionAttributeSource(source);
+        advisor.setAdviceBeanName("busTransactionInterceptor");
+        return advisor;
+    }
+
+    /**
+     * Resolves method, class, inherited, and composed Bus transaction declarations.
+     *
+     * @return Bus transaction attribute source
+     */
+    @Bean
+    @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
+    public TransactionAnnotationSource busTransactionAttributeSource() {
+        return new TransactionAnnotationSource();
+    }
+
+    /**
+     * Applies Bus transaction attributes and translates infrastructure failures at the transaction boundary.
+     *
+     * @param source framework transaction declarations
+     * @return transaction advice using the existing manager selection rules
+     */
+    @Bean
+    @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
+    public JdbcTransactionInterceptor busTransactionInterceptor(TransactionAnnotationSource source) {
+        var interceptor = new JdbcTransactionInterceptor();
+        interceptor.setTransactionAttributeSource(source);
+        return interceptor;
     }
 
     /**
@@ -191,6 +184,17 @@ public class JdbcConfiguration {
     }
 
     /**
+     * Creates the application-context-scoped datasource routing state.
+     *
+     * @return datasource routing state
+     */
+    @Bean
+    @ConditionalOnMissingBean(DataSourceHolder.class)
+    public DataSourceHolder dataSourceHolder() {
+        return new DataSourceHolder();
+    }
+
+    /**
      * Creates the transaction manager for the effective routing datasource.
      *
      * @param dataSource effective application datasource
@@ -215,55 +219,51 @@ public class JdbcConfiguration {
     }
 
     /**
-     * Resolves method, class, inherited, and composed Bus transaction declarations.
+     * Binds the first configured datasource root when the default routing datasource is requested.
      *
-     * @return Bus transaction attribute source
+     * @param bindings application property and snapshot resolver
+     * @return validated primary and additional datasource definitions
      */
     @Bean
-    @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
-    public TransactionAnnotationSource busTransactionAttributeSource() {
-        return new TransactionAnnotationSource();
+    @Lazy
+    @ConditionalOnMissingBean({ DataSource.class, DataSourceMapping.class })
+    DataSourceMapping dataSourceMapping(EnvironmentResolver bindings) {
+        return new DataSourceResolver(bindings, descriptor.getPrefixes()).resolve();
     }
 
     /**
-     * Applies Bus transaction attributes and translates infrastructure failures at the transaction boundary.
+     * Releases datasource instances created before JDBC assembly failed.
      *
-     * @param source framework transaction declarations
-     * @return transaction advice using the existing manager selection rules
+     * @param sources partially created datasource mapping
      */
-    @Bean
-    @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
-    public JdbcTransactionInterceptor busTransactionInterceptor(TransactionAnnotationSource source) {
-        var interceptor = new JdbcTransactionInterceptor();
-        interceptor.setTransactionAttributeSource(source);
-        return interceptor;
-    }
-
-    /**
-     * Registers transaction advice only for methods covered by Bus transaction declarations.
-     *
-     * @param source framework transaction declarations
-     * @return framework transaction advisor
-     */
-    @Bean
-    @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
-    public BeanFactoryTransactionAttributeSourceAdvisor busTransactionAdvisor(TransactionAnnotationSource source) {
-        var advisor = new BeanFactoryTransactionAttributeSourceAdvisor();
-        advisor.setTransactionAttributeSource(source);
-        advisor.setAdviceBeanName("busTransactionInterceptor");
-        return advisor;
-    }
-
-    /**
-     * Discovers Core commit listeners and registers their Spring transaction adapters and AOT hints.
-     *
-     * @return commit listener registration infrastructure
-     */
-    @Bean
-    @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
-    @ConditionalOnMissingBean(AfterCommitListenerProcessor.class)
-    public static AfterCommitListenerProcessor busAfterCommitListenerProcessor() {
-        return new AfterCommitListenerProcessor();
+    private static void close(Map<Object, Object> sources) {
+        Set<Object> released = Collections.newSetFromMap(new IdentityHashMap<>());
+        RuntimeException failure = null;
+        for (Object source : sources.values()) {
+            if (!released.add(source) || !(source instanceof AutoCloseable closeable)) {
+                continue;
+            }
+            try {
+                closeable.close();
+            } catch (RuntimeException exception) {
+                if (failure == null) {
+                    failure = exception;
+                } else {
+                    failure.addSuppressed(exception);
+                }
+            } catch (Exception exception) {
+                RuntimeException wrapped = new IllegalStateException(
+                        "Failed to close datasource after JDBC assembly failure", exception);
+                if (failure == null) {
+                    failure = wrapped;
+                } else {
+                    failure.addSuppressed(wrapped);
+                }
+            }
+        }
+        if (failure != null) {
+            throw failure;
+        }
     }
 
     /**

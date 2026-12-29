@@ -123,16 +123,6 @@ final class MicrosoftOidcAdapter implements VendorAdapter {
     }
 
     /**
-     * Returns the four capabilities exposed by this tenant-scoped Entra OIDC variant.
-     *
-     * @return immutable manifest for authorization, code exchange, discovery and signing keys
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return operations.manifest();
-    }
-
-    /**
      * Dispatches an operation through the exact typed binding registered for this Source.
      *
      * @param capability the declared client capability
@@ -150,6 +140,16 @@ final class MicrosoftOidcAdapter implements VendorAdapter {
             final Context context,
             final Timeout timeout) {
         return operations.invoke(capability, request, context, timeout);
+    }
+
+    /**
+     * Returns the four capabilities exposed by this tenant-scoped Entra OIDC variant.
+     *
+     * @return immutable manifest for authorization, code exchange, discovery and signing keys
+     */
+    @Override
+    public Capability.Manifest manifest() {
+        return operations.manifest();
     }
 
     /**

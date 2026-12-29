@@ -163,6 +163,54 @@ public final class AwsSecretProvider implements SecretProvider {
     }
 
     /**
+     * Returns the immutable set of supported read modes. Advertising a capability does not grant authorization.
+     *
+     * @return supported backend operations
+     */
+    public Set<SecretProvider.Capability> capabilities() {
+        return Set.of(SecretProvider.Capability.READ_CURRENT, SecretProvider.Capability.READ_VERSION);
+    }
+
+    /**
+     * Reads the complete backend payload using fresh credentials per HTTP attempt. Validates the actual version and
+     * lifetime before returning; field extraction belongs to the manager.
+     *
+     * @param reference backend reference; field extraction is performed by the manager
+     * @param context   authenticated caller identity and absolute request deadline; never populated from an untrusted
+     *                  reference
+     * @return caller-owned material with the actual backend version
+     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
+     *                                                               representation is not permitted
+     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
+     *                                                               checks fail; inspect the exception type;
+     *                                                               diagnostics are deliberately sanitized
+     */
+    public SecretMaterial read(SecretReference reference, SecretContext context) {
+        Map<?, ?> body = CloudProtocol.exchange(
+                attempt -> request(reference, attempt),
+                context,
+                CloudProtocol::error,
+                AwsSecretProvider::retryable);
+        if (!body.containsKey("SecretString") && body.containsKey("SecretBinary")) {
+            throw new CryptoException("Secret operation or payload is not supported");
+        }
+        String version = CloudProtocol.required(body, "VersionId");
+        if (reference.version() != null && !reference.version().equals(version)) {
+            throw new CryptoException("Requested secret version was not returned");
+        }
+        return CloudProtocol.material(CloudProtocol.required(body, "SecretString"), version, generation);
+    }
+
+    /**
+     * Returns the stable provider identifier used to validate connection bindings.
+     *
+     * @return provider type identifier
+     */
+    public String type() {
+        return "AWS";
+    }
+
+    /**
      * Computes the platform canonical signature over the exact request data. Derived key buffers are erased where
      * allocated; supplied credentials remain owned by the caller.
      *
@@ -220,74 +268,6 @@ public final class AwsSecretProvider implements SecretProvider {
     }
 
     /**
-     * Selects response retries from native cloud error fields and transient HTTP status, never exception messages.
-     * Invalid references and missing resources are terminal even if a service returns an unusual server status.
-     *
-     * @param status native HTTP status
-     * @param body   native decoded error response
-     * @return true only for explicit throttling or temporary service failures
-     */
-    private static boolean retryable(int status, Map<?, ?> body) {
-        Object raw = body.containsKey("Code") ? body.get("Code") : body.get("__type");
-        String code = raw instanceof String text ? text : Normal.EMPTY;
-        if (code.contains("NotFound") || code.contains("InvalidParameter") || code.contains("InvalidArgument")
-                || code.contains("InvalidRequest")) {
-            return false;
-        }
-        return CloudProtocol.retryableStatus(status) || code.contains("Throttl") || code.contains("LimitExceeded")
-                || code.contains("InternalError") || code.contains("InternalServiceError")
-                || code.contains("ServiceUnavailable") || code.contains("SystemBusy");
-    }
-
-    /**
-     * Returns the stable provider identifier used to validate connection bindings.
-     *
-     * @return provider type identifier
-     */
-    public String type() {
-        return "AWS";
-    }
-
-    /**
-     * Returns the immutable set of supported read modes. Advertising a capability does not grant authorization.
-     *
-     * @return supported backend operations
-     */
-    public Set<SecretProvider.Capability> capabilities() {
-        return Set.of(SecretProvider.Capability.READ_CURRENT, SecretProvider.Capability.READ_VERSION);
-    }
-
-    /**
-     * Reads the complete backend payload using fresh credentials per HTTP attempt. Validates the actual version and
-     * lifetime before returning; field extraction belongs to the manager.
-     *
-     * @param reference backend reference; field extraction is performed by the manager
-     * @param context   authenticated caller identity and absolute request deadline; never populated from an untrusted
-     *                  reference
-     * @return caller-owned material with the actual backend version
-     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
-     *                                                               representation is not permitted
-     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
-     *                                                               checks fail; inspect the exception type;
-     *                                                               diagnostics are deliberately sanitized
-     */
-    public SecretMaterial read(SecretReference reference, SecretContext context) {
-        Map<?, ?> body = CloudProtocol.exchange(
-                attempt -> request(reference, attempt),
-                context,
-                CloudProtocol::error,
-                AwsSecretProvider::retryable);
-        if (!body.containsKey("SecretString") && body.containsKey("SecretBinary")) {
-            throw new CryptoException("Secret operation or payload is not supported");
-        }
-        String version = CloudProtocol.required(body, "VersionId");
-        if (reference.version() != null && !reference.version().equals(version)) {
-            throw new CryptoException("Requested secret version was not returned");
-        }
-        return CloudProtocol.material(CloudProtocol.required(body, "SecretString"), version, generation);
-    }
-
-    /**
      * Builds a fresh native Fabric request using a newly acquired credential, closing the credential after
      * header/signature creation. Request execution and retries remain in CloudProtocol.
      *
@@ -316,6 +296,26 @@ public final class AwsSecretProvider implements SecretProvider {
             signed.forEach(request::header);
             return request;
         }
+    }
+
+    /**
+     * Selects response retries from native cloud error fields and transient HTTP status, never exception messages.
+     * Invalid references and missing resources are terminal even if a service returns an unusual server status.
+     *
+     * @param status native HTTP status
+     * @param body   native decoded error response
+     * @return true only for explicit throttling or temporary service failures
+     */
+    private static boolean retryable(int status, Map<?, ?> body) {
+        Object raw = body.containsKey("Code") ? body.get("Code") : body.get("__type");
+        String code = raw instanceof String text ? text : Normal.EMPTY;
+        if (code.contains("NotFound") || code.contains("InvalidParameter") || code.contains("InvalidArgument")
+                || code.contains("InvalidRequest")) {
+            return false;
+        }
+        return CloudProtocol.retryableStatus(status) || code.contains("Throttl") || code.contains("LimitExceeded")
+                || code.contains("InternalError") || code.contains("InternalServiceError")
+                || code.contains("ServiceUnavailable") || code.contains("SystemBusy");
     }
 
 }

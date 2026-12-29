@@ -59,37 +59,14 @@ final class RuntimeLifecycle {
     }
 
     /**
-     * Returns the current runtime state.
-     *
-     * @return shared lifecycle state
+     * Rejects new operations and closes after existing operation leases are released.
      */
-    public Lifecycle.State state() {
-        synchronized (gate) {
-            return state;
-        }
-    }
-
-    /**
-     * Returns whether new work may start.
-     *
-     * @return {@code true} only while running
-     */
-    public boolean running() {
-        return state() == Lifecycle.State.RUNNING;
-    }
-
-    /**
-     * Acquires one in-flight operation lease.
-     *
-     * @return lease, or {@code null} after close has begun
-     */
-    public Lease enter() {
+    public void close() {
         synchronized (gate) {
             if (state != Lifecycle.State.RUNNING) {
-                return null;
+                return;
             }
-            operations++;
-            return new Lease(this);
+            state = operations == 0 ? Lifecycle.State.CLOSED : Lifecycle.State.CLOSING;
         }
     }
 
@@ -110,14 +87,37 @@ final class RuntimeLifecycle {
     }
 
     /**
-     * Rejects new operations and closes after existing operation leases are released.
+     * Acquires one in-flight operation lease.
+     *
+     * @return lease, or {@code null} after close has begun
      */
-    public void close() {
+    public Lease enter() {
         synchronized (gate) {
             if (state != Lifecycle.State.RUNNING) {
-                return;
+                return null;
             }
-            state = operations == 0 ? Lifecycle.State.CLOSED : Lifecycle.State.CLOSING;
+            operations++;
+            return new Lease(this);
+        }
+    }
+
+    /**
+     * Returns whether new work may start.
+     *
+     * @return {@code true} only while running
+     */
+    public boolean running() {
+        return state() == Lifecycle.State.RUNNING;
+    }
+
+    /**
+     * Returns the current runtime state.
+     *
+     * @return shared lifecycle state
+     */
+    public Lifecycle.State state() {
+        synchronized (gate) {
+            return state;
         }
     }
 

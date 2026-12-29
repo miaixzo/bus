@@ -77,18 +77,39 @@ public class DpopIssuer {
     }
 
     /**
-     * Creates the protected-only DPoP JOSE header after inserting extension members without replacement.
+     * Generates and signs one request-bound proof using the explicitly supplied private signing key.
      *
-     * @param request validated issue request
-     * @return protected-only JOSE header
+     * @param request    exact request target, algorithm, public key, optional bindings, and extensions
+     * @param signingKey asymmetric private signing key or key pair accepted by the shared JWS service
+     * @return immutable signed DPoP proof
+     * @throws IllegalArgumentException if an argument is {@code null}
+     * @throws ValidateException        if the request, extensions, key, or algorithm violates the DPoP profile
      */
-    private static JoseHeader header(final Request request) {
-        return JoseHeader.jws(
-                request.algorithm(),
-                Optional.empty(),
-                Optional.of(request.publicKey()),
-                Optional.of(DpopProof.TYPE),
-                request.protectedExtensions());
+    public DpopProof issue(final Request request, final Key signingKey) {
+        Assert.notNull(request, "DPoP issue request must not be null");
+        Assert.notNull(signingKey, "DPoP signing key must not be null");
+        final Instant issuedAt = clock.now();
+        final JoseHeader header = header(request);
+        final JwtClaims claims = claims(request, issuedAt);
+        final byte[] payload = JsonKit.writeValue(claims.values());
+        final JwsService.Signature signature = jwsService.sign(header, payload, signingKey);
+        final String compact = jwsService.compact(new JwsService.Jws(payload, List.of(signature)));
+        return new DpopProof(compact, header, claims);
+    }
+
+    /**
+     * Computes the RFC 9449 access-token hash over its exact ASCII octets.
+     *
+     * @param accessToken exact access-token wire value
+     * @return unpadded Base64URL SHA-256 hash
+     */
+    private static String accessTokenHash(final String accessToken) {
+        final byte[] ascii = accessToken.getBytes(Charset.US_ASCII);
+        try {
+            return Base64.encodeUrlSafe(Builder.sha256(ascii));
+        } finally {
+            Arrays.fill(ascii, (byte) 0);
+        }
     }
 
     /**
@@ -109,18 +130,18 @@ public class DpopIssuer {
     }
 
     /**
-     * Computes the RFC 9449 access-token hash over its exact ASCII octets.
+     * Creates the protected-only DPoP JOSE header after inserting extension members without replacement.
      *
-     * @param accessToken exact access-token wire value
-     * @return unpadded Base64URL SHA-256 hash
+     * @param request validated issue request
+     * @return protected-only JOSE header
      */
-    private static String accessTokenHash(final String accessToken) {
-        final byte[] ascii = accessToken.getBytes(Charset.US_ASCII);
-        try {
-            return Base64.encodeUrlSafe(Builder.sha256(ascii));
-        } finally {
-            Arrays.fill(ascii, (byte) 0);
-        }
+    private static JoseHeader header(final Request request) {
+        return JoseHeader.jws(
+                request.algorithm(),
+                Optional.empty(),
+                Optional.of(request.publicKey()),
+                Optional.of(DpopProof.TYPE),
+                request.protectedExtensions());
     }
 
     /**
@@ -152,27 +173,6 @@ public class DpopIssuer {
                 throw new ValidateException(label + " must contain visible ASCII characters only");
             }
         }
-    }
-
-    /**
-     * Generates and signs one request-bound proof using the explicitly supplied private signing key.
-     *
-     * @param request    exact request target, algorithm, public key, optional bindings, and extensions
-     * @param signingKey asymmetric private signing key or key pair accepted by the shared JWS service
-     * @return immutable signed DPoP proof
-     * @throws IllegalArgumentException if an argument is {@code null}
-     * @throws ValidateException        if the request, extensions, key, or algorithm violates the DPoP profile
-     */
-    public DpopProof issue(final Request request, final Key signingKey) {
-        Assert.notNull(request, "DPoP issue request must not be null");
-        Assert.notNull(signingKey, "DPoP signing key must not be null");
-        final Instant issuedAt = clock.now();
-        final JoseHeader header = header(request);
-        final JwtClaims claims = claims(request, issuedAt);
-        final byte[] payload = JsonKit.writeValue(claims.values());
-        final JwsService.Signature signature = jwsService.sign(header, payload, signingKey);
-        final String compact = jwsService.compact(new JwsService.Jws(payload, List.of(signature)));
-        return new DpopProof(compact, header, claims);
     }
 
     /**

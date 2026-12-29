@@ -46,50 +46,36 @@ public class GitlabRequest {
     }
 
     /**
-     * Build a String containing a very short multi-line dump of an HTTP request.
+     * Reads the POST data from a request into a String and returns it.
      *
-     * @param fromMethod the method that this method was called from
-     * @param request    the HTTP request build the request dump from
-     * @return a String containing a very short multi-line dump of the HTTP request
+     * @param request the HTTP request containing the POST data
+     * @return the POST data as a String instance
+     * @throws IOException if any error occurs while reading the POST data
      */
-    public static String getShortRequestDump(String fromMethod, HttpServletRequest request) {
-        return (getShortRequestDump(fromMethod, false, request));
+    public static String getPostDataAsString(HttpServletRequest request) throws IOException {
+
+        try (InputStreamReader reader = new InputStreamReader(request.getInputStream(), Charset.UTF_8)) {
+            return (getReaderContentAsString(reader));
+        }
     }
 
     /**
-     * Build a String containing a short multi-line dump of an HTTP request.
+     * Reads the content of a Reader instance and returns it as a String.
      *
-     * @param fromMethod     the method that this method was called from
-     * @param request        the HTTP request build the request dump from
-     * @param includeHeaders if true will include the HTTP headers in the dump
-     * @return a String containing a short multi-line dump of the HTTP request
+     * @param reader the Reader instance to read the data from
+     * @return the content of a Reader instance as a String
+     * @throws IOException if any error occurs while reading the POST data
      */
-    public static String getShortRequestDump(String fromMethod, boolean includeHeaders, HttpServletRequest request) {
+    public static String getReaderContentAsString(Reader reader) throws IOException {
 
-        StringBuilder dump = new StringBuilder();
-        dump.append("Timestamp     : ").append(ISO8601.getTimestamp()).append(Symbol.LF);
-        dump.append("fromMethod    : ").append(fromMethod).append(Symbol.LF);
-        dump.append("Method        : ").append(request.getMethod()).append(Symbol.C_LF);
-        dump.append("Scheme        : ").append(request.getScheme()).append(Symbol.C_LF);
-        dump.append("URI           : ").append(request.getRequestURI()).append(Symbol.C_LF);
-        dump.append("Query-String  : ").append(request.getQueryString()).append(Symbol.C_LF);
-        dump.append("Auth-Type     : ").append(request.getAuthType()).append(Symbol.C_LF);
-        dump.append("Remote-Addr   : ").append(request.getRemoteAddr()).append(Symbol.C_LF);
-        dump.append("Scheme        : ").append(request.getScheme()).append(Symbol.C_LF);
-        dump.append("Content-Type  : ").append(request.getContentType()).append(Symbol.C_LF);
-        dump.append("Content-Length: ").append(request.getContentLength()).append(Symbol.C_LF);
-
-        if (includeHeaders) {
-            dump.append("Headers       :").append(Symbol.LF);
-            Enumeration<String> headers = request.getHeaderNames();
-            while (headers.hasMoreElements()) {
-                String header = headers.nextElement();
-                dump.append(Symbol.TAB).append(header).append(Symbol.COLON).append(Symbol.SPACE)
-                        .append(request.getHeader(header)).append(Symbol.C_LF);
-            }
+        int count;
+        final char[] buffer = new char[2048];
+        final StringBuilder out = new StringBuilder();
+        while ((count = reader.read(buffer, 0, buffer.length)) >= 0) {
+            out.append(buffer, 0, count);
         }
 
-        return (dump.toString());
+        return (out.toString());
     }
 
     /**
@@ -162,36 +148,50 @@ public class GitlabRequest {
     }
 
     /**
-     * Reads the POST data from a request into a String and returns it.
+     * Build a String containing a very short multi-line dump of an HTTP request.
      *
-     * @param request the HTTP request containing the POST data
-     * @return the POST data as a String instance
-     * @throws IOException if any error occurs while reading the POST data
+     * @param fromMethod the method that this method was called from
+     * @param request    the HTTP request build the request dump from
+     * @return a String containing a very short multi-line dump of the HTTP request
      */
-    public static String getPostDataAsString(HttpServletRequest request) throws IOException {
-
-        try (InputStreamReader reader = new InputStreamReader(request.getInputStream(), Charset.UTF_8)) {
-            return (getReaderContentAsString(reader));
-        }
+    public static String getShortRequestDump(String fromMethod, HttpServletRequest request) {
+        return (getShortRequestDump(fromMethod, false, request));
     }
 
     /**
-     * Reads the content of a Reader instance and returns it as a String.
+     * Build a String containing a short multi-line dump of an HTTP request.
      *
-     * @param reader the Reader instance to read the data from
-     * @return the content of a Reader instance as a String
-     * @throws IOException if any error occurs while reading the POST data
+     * @param fromMethod     the method that this method was called from
+     * @param request        the HTTP request build the request dump from
+     * @param includeHeaders if true will include the HTTP headers in the dump
+     * @return a String containing a short multi-line dump of the HTTP request
      */
-    public static String getReaderContentAsString(Reader reader) throws IOException {
+    public static String getShortRequestDump(String fromMethod, boolean includeHeaders, HttpServletRequest request) {
 
-        int count;
-        final char[] buffer = new char[2048];
-        final StringBuilder out = new StringBuilder();
-        while ((count = reader.read(buffer, 0, buffer.length)) >= 0) {
-            out.append(buffer, 0, count);
+        StringBuilder dump = new StringBuilder();
+        dump.append("Timestamp     : ").append(ISO8601.getTimestamp()).append(Symbol.LF);
+        dump.append("fromMethod    : ").append(fromMethod).append(Symbol.LF);
+        dump.append("Method        : ").append(request.getMethod()).append(Symbol.C_LF);
+        dump.append("Scheme        : ").append(request.getScheme()).append(Symbol.C_LF);
+        dump.append("URI           : ").append(request.getRequestURI()).append(Symbol.C_LF);
+        dump.append("Query-String  : ").append(request.getQueryString()).append(Symbol.C_LF);
+        dump.append("Auth-Type     : ").append(request.getAuthType()).append(Symbol.C_LF);
+        dump.append("Remote-Addr   : ").append(request.getRemoteAddr()).append(Symbol.C_LF);
+        dump.append("Scheme        : ").append(request.getScheme()).append(Symbol.C_LF);
+        dump.append("Content-Type  : ").append(request.getContentType()).append(Symbol.C_LF);
+        dump.append("Content-Length: ").append(request.getContentLength()).append(Symbol.C_LF);
+
+        if (includeHeaders) {
+            dump.append("Headers       :").append(Symbol.LF);
+            Enumeration<String> headers = request.getHeaderNames();
+            while (headers.hasMoreElements()) {
+                String header = headers.nextElement();
+                dump.append(Symbol.TAB).append(header).append(Symbol.COLON).append(Symbol.SPACE)
+                        .append(request.getHeader(header)).append(Symbol.C_LF);
+            }
         }
 
-        return (out.toString());
+        return (dump.toString());
     }
 
     /**

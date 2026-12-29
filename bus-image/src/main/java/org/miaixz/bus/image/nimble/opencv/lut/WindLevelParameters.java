@@ -153,116 +153,6 @@ public class WindLevelParameters implements WlParams {
     }
 
     /**
-     * Gets the window.
-     *
-     * @return the window.
-     */
-    @Override
-    public double getWindow() {
-        return window;
-    }
-
-    /**
-     * Gets the level.
-     *
-     * @return the level.
-     */
-    @Override
-    public double getLevel() {
-        return level;
-    }
-
-    /**
-     * Gets the level min.
-     *
-     * @return the level min.
-     */
-    @Override
-    public double getLevelMin() {
-        return levelMin;
-    }
-
-    /**
-     * Gets the level max.
-     *
-     * @return the level max.
-     */
-    @Override
-    public double getLevelMax() {
-        return levelMax;
-    }
-
-    /**
-     * Determines whether pixel padding.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean isPixelPadding() {
-        return pixelPadding;
-    }
-
-    /**
-     * Determines whether inverse lut.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean isInverseLut() {
-        return inverseLut;
-    }
-
-    /**
-     * Determines whether fill outside lut range.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean isFillOutsideLutRange() {
-        return fillOutsideLutRange;
-    }
-
-    /**
-     * Determines whether allow win level on color image.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean isAllowWinLevelOnColorImage() {
-        return allowWinLevelOnColorImage;
-    }
-
-    /**
-     * Gets the lut shape.
-     *
-     * @return the lut shape.
-     */
-    @Override
-    public LutShape getLutShape() {
-        return lutShape;
-    }
-
-    /**
-     * Gets the presentation state.
-     *
-     * @return the presentation state.
-     */
-    @Override
-    public PresentationLutObject getPresentationState() {
-        return dcmPR;
-    }
-
-    /**
-     * Returns the resolved VOI output precision after clamping to the supported range.
-     *
-     * @return the output precision, from 8 through 16 bits
-     */
-    @Override
-    public int getOutputBits() {
-        return outputBits;
-    }
-
-    /**
      * Compares all resolved rendering settings, including output precision, LUT shape and presentation state.
      *
      * @param obj the object compared with these resolved settings
@@ -276,6 +166,76 @@ public class WindLevelParameters implements WlParams {
                 && inverseLut == other.inverseLut && fillOutsideLutRange == other.fillOutsideLutRange
                 && allowWinLevelOnColorImage == other.allowWinLevelOnColorImage && outputBits == other.outputBits
                 && Objects.equals(lutShape, other.lutShape) && Objects.equals(dcmPR, other.dcmPR);
+    }
+
+    /**
+     * Gets the level.
+     *
+     * @return the level.
+     */
+    @Override
+    public double getLevel() {
+        return level;
+    }
+
+    /**
+     * Gets the level max.
+     *
+     * @return the level max.
+     */
+    @Override
+    public double getLevelMax() {
+        return levelMax;
+    }
+
+    /**
+     * Gets the level min.
+     *
+     * @return the level min.
+     */
+    @Override
+    public double getLevelMin() {
+        return levelMin;
+    }
+
+    /**
+     * Gets the lut shape.
+     *
+     * @return the lut shape.
+     */
+    @Override
+    public LutShape getLutShape() {
+        return lutShape;
+    }
+
+    /**
+     * Returns the resolved VOI output precision after clamping to the supported range.
+     *
+     * @return the output precision, from 8 through 16 bits
+     */
+    @Override
+    public int getOutputBits() {
+        return outputBits;
+    }
+
+    /**
+     * Gets the presentation state.
+     *
+     * @return the presentation state.
+     */
+    @Override
+    public PresentationLutObject getPresentationState() {
+        return dcmPR;
+    }
+
+    /**
+     * Gets the window.
+     *
+     * @return the window.
+     */
+    @Override
+    public double getWindow() {
+        return window;
     }
 
     /**
@@ -297,6 +257,46 @@ public class WindLevelParameters implements WlParams {
                 outputBits,
                 lutShape,
                 dcmPR);
+    }
+
+    /**
+     * Determines whether allow win level on color image.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public boolean isAllowWinLevelOnColorImage() {
+        return allowWinLevelOnColorImage;
+    }
+
+    /**
+     * Determines whether fill outside lut range.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public boolean isFillOutsideLutRange() {
+        return fillOutsideLutRange;
+    }
+
+    /**
+     * Determines whether inverse lut.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public boolean isInverseLut() {
+        return inverseLut;
+    }
+
+    /**
+     * Determines whether pixel padding.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public boolean isPixelPadding() {
+        return pixelPadding;
     }
 
     /**

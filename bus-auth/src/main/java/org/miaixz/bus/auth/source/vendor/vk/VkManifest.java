@@ -170,6 +170,51 @@ public class VkManifest implements VendorManifest<VkOptions> {
     }
 
     /**
+     * Returns non-sensitive VK ID presentation metadata.
+     *
+     * @return immutable VK management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("VK", "VK ID OAuth 2.0 authorization", "vk");
+    }
+
+    /**
+     * Resolves the exact default VK manifest.
+     *
+     * @param variant requested VK variant
+     * @return immutable VK manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (!DEFAULT.equals(variant)) {
+            throw new ValidateException("VK Vendor variant is not supported");
+        }
+        return VARIANT;
+    }
+
+    /**
+     * Returns the sole supported VK variant.
+     *
+     * @return immutable single-element manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable VK routing identifier.
+     *
+     * @return VK platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Creates one exact VK wire-deviation declaration.
      *
      * @param operation    affected operation
@@ -191,51 +236,6 @@ public class VkManifest implements VendorManifest<VkOptions> {
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
                 method, enveloped);
-    }
-
-    /**
-     * Returns the stable VK routing identifier.
-     *
-     * @return VK platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive VK ID presentation metadata.
-     *
-     * @return immutable VK management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("VK", "VK ID OAuth 2.0 authorization", "vk");
-    }
-
-    /**
-     * Returns the sole supported VK variant.
-     *
-     * @return immutable single-element manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Resolves the exact default VK manifest.
-     *
-     * @param variant requested VK variant
-     * @return immutable VK manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (!DEFAULT.equals(variant)) {
-            throw new ValidateException("VK Vendor variant is not supported");
-        }
-        return VARIANT;
     }
 
 }

@@ -193,6 +193,51 @@ public class WeiboManifest implements VendorManifest<WeiboOptions> {
     }
 
     /**
+     * Returns non-sensitive Weibo presentation metadata.
+     *
+     * @return immutable Weibo management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Weibo", "Weibo OAuth login and profile access", "weibo");
+    }
+
+    /**
+     * Resolves the sole supported Weibo variant.
+     *
+     * @param variant requested variant
+     * @return immutable Weibo manifest
+     * @throws ValidateException if the requested variant is not {@code default}
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (DEFAULT.equals(variant)) {
+            return VARIANT;
+        }
+        throw new ValidateException("Weibo Vendor variant is not supported");
+    }
+
+    /**
+     * Returns the sole Weibo manifest.
+     *
+     * @return immutable singleton variant list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable Weibo routing identifier.
+     *
+     * @return Weibo platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Creates one immutable registered Weibo wire deviation.
      *
      * @param operation    affected operation
@@ -214,51 +259,6 @@ public class WeiboManifest implements VendorManifest<WeiboOptions> {
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
                 method, enveloped);
-    }
-
-    /**
-     * Returns the stable Weibo routing identifier.
-     *
-     * @return Weibo platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Weibo presentation metadata.
-     *
-     * @return immutable Weibo management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Weibo", "Weibo OAuth login and profile access", "weibo");
-    }
-
-    /**
-     * Returns the sole Weibo manifest.
-     *
-     * @return immutable singleton variant list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Resolves the sole supported Weibo variant.
-     *
-     * @param variant requested variant
-     * @return immutable Weibo manifest
-     * @throws ValidateException if the requested variant is not {@code default}
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (DEFAULT.equals(variant)) {
-            return VARIANT;
-        }
-        throw new ValidateException("Weibo Vendor variant is not supported");
     }
 
 }

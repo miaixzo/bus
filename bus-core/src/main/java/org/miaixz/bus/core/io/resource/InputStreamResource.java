@@ -89,6 +89,16 @@ public class InputStreamResource implements Resource, Serializable {
     }
 
     /**
+     * Returns the input stream for this resource.
+     *
+     * @return The underlying input stream.
+     */
+    @Override
+    public InputStream getStream() {
+        return this.in;
+    }
+
+    /**
      * Returns the URL of this input stream resource.
      * <p>
      * Returns {@code null} since an input stream resource does not have a URL.
@@ -112,16 +122,6 @@ public class InputStreamResource implements Resource, Serializable {
         } catch (final IOException e) {
             throw new InternalException(e);
         }
-    }
-
-    /**
-     * Returns the input stream for this resource.
-     *
-     * @return The underlying input stream.
-     */
-    @Override
-    public InputStream getStream() {
-        return this.in;
     }
 
 }

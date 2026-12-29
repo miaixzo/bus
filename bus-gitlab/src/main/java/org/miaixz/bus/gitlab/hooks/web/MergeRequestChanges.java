@@ -58,16 +58,6 @@ public class MergeRequestChanges extends EventChanges {
     }
 
     /**
-     * Sets the merge status.
-     *
-     * @param mergeStatus the merge status value
-     */
-
-    public void setMergeStatus(ChangeContainer<String> mergeStatus) {
-        this.mergeStatus = mergeStatus;
-    }
-
-    /**
      * Returns the reviewers.
      *
      * @return the result
@@ -75,6 +65,16 @@ public class MergeRequestChanges extends EventChanges {
 
     public ChangeContainer<List<Reviewer>> getReviewers() {
         return reviewers;
+    }
+
+    /**
+     * Sets the merge status.
+     *
+     * @param mergeStatus the merge status value
+     */
+
+    public void setMergeStatus(ChangeContainer<String> mergeStatus) {
+        this.mergeStatus = mergeStatus;
     }
 
     /**

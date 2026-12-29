@@ -52,6 +52,25 @@ public class Fortune extends Loops {
     }
 
     /**
+     * Gets the name of this Fortune, which is the name of its associated Sixty-Year Cycle.
+     *
+     * @return The name of the Fortune.
+     */
+    public String getName() {
+        return getSixtyCycle().getName();
+    }
+
+    /**
+     * Gets the next {@code Fortune} in the sequence.
+     *
+     * @param n The number of steps to move forward or backward.
+     * @return The next {@code Fortune} instance.
+     */
+    public Fortune next(int n) {
+        return fromChildLimit(childLimit, index + n);
+    }
+
+    /**
      * Creates a {@code Fortune} instance from a Child Limit and an index.
      *
      * @param childLimit The {@link ChildLimit} instance.
@@ -79,25 +98,6 @@ public class Fortune extends Loops {
     public SixtyCycle getSixtyCycle() {
         int n = getAge();
         return childLimit.getEightChar().getHour().next(childLimit.isForward() ? n : -n);
-    }
-
-    /**
-     * Gets the name of this Fortune, which is the name of its associated Sixty-Year Cycle.
-     *
-     * @return The name of the Fortune.
-     */
-    public String getName() {
-        return getSixtyCycle().getName();
-    }
-
-    /**
-     * Gets the next {@code Fortune} in the sequence.
-     *
-     * @param n The number of steps to move forward or backward.
-     * @return The next {@code Fortune} instance.
-     */
-    public Fortune next(int n) {
-        return fromChildLimit(childLimit, index + n);
     }
 
 }

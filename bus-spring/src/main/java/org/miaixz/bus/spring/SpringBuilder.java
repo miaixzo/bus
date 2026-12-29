@@ -92,21 +92,30 @@ public class SpringBuilder {
     }
 
     /**
-     * Exposes the active application context owned by this facade.
+     * Selects the first active Spring profile.
      *
-     * @return the facade's active application context
+     * @return first active profile, or {@code null} when no profile is active
      */
-    public ApplicationContext getContext() {
-        return this.context.get();
+    public String getActiveProfile() {
+        return this.environment.getActiveProfile();
     }
 
     /**
-     * Returns the owned context as a read-only listable Bean factory.
+     * Returns an isolated copy of all active Spring profile names.
      *
-     * @return the bean factory
+     * @return the active profiles
      */
-    public ListableBeanFactory getBeanFactory() {
-        return this.context.get();
+    public String[] getActiveProfiles() {
+        return this.environment.getActiveProfiles();
+    }
+
+    /**
+     * Resolves the application name from {@code spring.application.name}.
+     *
+     * @return the application name
+     */
+    public String getApplicationName() {
+        return this.environment.getApplicationName();
     }
 
     /**
@@ -177,6 +186,25 @@ public class SpringBuilder {
     }
 
     /**
+     * Returns the owned context as a read-only listable Bean factory.
+     *
+     * @return the bean factory
+     */
+    public ListableBeanFactory getBeanFactory() {
+        return this.context.get();
+    }
+
+    /**
+     * Resolves the registration names of Beans assignable to a contract.
+     *
+     * @param type required Bean contract
+     * @return registration names in Spring's discovery order
+     */
+    public String[] getBeanNamesForType(Class<?> type) {
+        return this.beans.getBeanNamesForType(type);
+    }
+
+    /**
      * Resolves every Bean assignable to the required contract, keyed by Bean name.
      *
      * @param <T>  result type
@@ -188,13 +216,101 @@ public class SpringBuilder {
     }
 
     /**
-     * Resolves the registration names of Beans assignable to a contract.
+     * Exposes the active application context owned by this facade.
      *
-     * @param type required Bean contract
-     * @return registration names in Spring's discovery order
+     * @return the facade's active application context
      */
-    public String[] getBeanNamesForType(Class<?> type) {
-        return this.beans.getBeanNamesForType(type);
+    public ApplicationContext getContext() {
+        return this.context.get();
+    }
+
+    /**
+     * Resolves a String property from the owned Spring environment.
+     *
+     * @param key lookup key
+     * @return resolved property value, or {@code null} when absent
+     */
+    public String getProperty(String key) {
+        return this.environment.getProperty(key);
+    }
+
+    /**
+     * Resolves every provider of a contract in Spring ordering.
+     *
+     * @param <T>           result type
+     * @param providerClass provider contract
+     * @return immutable ordered provider list for this application context
+     */
+    public <T extends Provider<?>> List<T> getProviders(Class<T> providerClass) {
+        return this.providers.all(providerClass);
+    }
+
+    /**
+     * Tests whether a non-production demonstration profile is active.
+     *
+     * @return whether demo mode
+     */
+    public boolean isDemoMode() {
+        return this.environment.isDemoMode();
+    }
+
+    /**
+     * Tests whether the development profile is active.
+     *
+     * @return whether dev mode
+     */
+    public boolean isDevMode() {
+        return this.environment.isDevMode();
+    }
+
+    /**
+     * Tests whether a Bean definition originated from Spring configuration method metadata.
+     *
+     * @param definition Bean definition whose declared class is required
+     * @return {@code true} when the definition was declared by a configuration-class method
+     */
+    public boolean isFromConfigurationSource(BeanDefinition definition) {
+        return this.metadata.isFromConfigurationSource(definition);
+    }
+
+    /**
+     * Tests whether the production profile is active.
+     *
+     * @return whether prod mode
+     */
+    public boolean isProdMode() {
+        return this.environment.isProdMode();
+    }
+
+    /**
+     * Tests whether the test profile is active.
+     *
+     * @return whether test mode
+     */
+    public boolean isTestMode() {
+        return this.environment.isTestMode();
+    }
+
+    /**
+     * Selects the unique provider whose declared support matches the supplied value.
+     *
+     * @param <T>           result type
+     * @param <S>           support type
+     * @param providerClass provider contract
+     * @param support       provider selection predicate
+     * @return loaded provider
+     */
+    public <T extends Provider<S>, S> T loadProvider(Class<T> providerClass, S support) {
+        return this.providers.load(providerClass, support);
+    }
+
+    /**
+     * Publishes an application event through the owned Spring context.
+     *
+     * @param event published event
+     */
+    public void publishEvent(Object event) {
+        this.context.publishEvent(event);
     }
 
     /**
@@ -237,106 +353,6 @@ public class SpringBuilder {
     }
 
     /**
-     * Unregisters the bean definition.
-     *
-     * @param name logical name
-     */
-    public void unregisterBeanDefinition(String name) {
-        this.registry.unregisterBeanDefinition(name);
-    }
-
-    /**
-     * Unregisters the singleton.
-     *
-     * @param name logical name
-     */
-    public void unregisterSingleton(String name) {
-        this.registry.unregisterSingleton(name);
-    }
-
-    /**
-     * Publishes an application event through the owned Spring context.
-     *
-     * @param event published event
-     */
-    public void publishEvent(Object event) {
-        this.context.publishEvent(event);
-    }
-
-    /**
-     * Resolves a String property from the owned Spring environment.
-     *
-     * @param key lookup key
-     * @return resolved property value, or {@code null} when absent
-     */
-    public String getProperty(String key) {
-        return this.environment.getProperty(key);
-    }
-
-    /**
-     * Returns an isolated copy of all active Spring profile names.
-     *
-     * @return the active profiles
-     */
-    public String[] getActiveProfiles() {
-        return this.environment.getActiveProfiles();
-    }
-
-    /**
-     * Selects the first active Spring profile.
-     *
-     * @return first active profile, or {@code null} when no profile is active
-     */
-    public String getActiveProfile() {
-        return this.environment.getActiveProfile();
-    }
-
-    /**
-     * Resolves the application name from {@code spring.application.name}.
-     *
-     * @return the application name
-     */
-    public String getApplicationName() {
-        return this.environment.getApplicationName();
-    }
-
-    /**
-     * Tests whether a non-production demonstration profile is active.
-     *
-     * @return whether demo mode
-     */
-    public boolean isDemoMode() {
-        return this.environment.isDemoMode();
-    }
-
-    /**
-     * Tests whether the development profile is active.
-     *
-     * @return whether dev mode
-     */
-    public boolean isDevMode() {
-        return this.environment.isDevMode();
-    }
-
-    /**
-     * Tests whether the test profile is active.
-     *
-     * @return whether test mode
-     */
-    public boolean isTestMode() {
-        return this.environment.isTestMode();
-    }
-
-    /**
-     * Tests whether the production profile is active.
-     *
-     * @return whether prod mode
-     */
-    public boolean isProdMode() {
-        return this.environment.isProdMode();
-    }
-
-    /**
      * Resolves Spring property placeholders embedded in arbitrary text.
      *
      * @param text text containing Spring property placeholders
@@ -357,37 +373,21 @@ public class SpringBuilder {
     }
 
     /**
-     * Tests whether a Bean definition originated from Spring configuration method metadata.
+     * Unregisters the bean definition.
      *
-     * @param definition Bean definition whose declared class is required
-     * @return {@code true} when the definition was declared by a configuration-class method
+     * @param name logical name
      */
-    public boolean isFromConfigurationSource(BeanDefinition definition) {
-        return this.metadata.isFromConfigurationSource(definition);
+    public void unregisterBeanDefinition(String name) {
+        this.registry.unregisterBeanDefinition(name);
     }
 
     /**
-     * Selects the unique provider whose declared support matches the supplied value.
+     * Unregisters the singleton.
      *
-     * @param <T>           result type
-     * @param <S>           support type
-     * @param providerClass provider contract
-     * @param support       provider selection predicate
-     * @return loaded provider
+     * @param name logical name
      */
-    public <T extends Provider<S>, S> T loadProvider(Class<T> providerClass, S support) {
-        return this.providers.load(providerClass, support);
-    }
-
-    /**
-     * Resolves every provider of a contract in Spring ordering.
-     *
-     * @param <T>           result type
-     * @param providerClass provider contract
-     * @return immutable ordered provider list for this application context
-     */
-    public <T extends Provider<?>> List<T> getProviders(Class<T> providerClass) {
-        return this.providers.all(providerClass);
+    public void unregisterSingleton(String name) {
+        this.registry.unregisterSingleton(name);
     }
 
 }

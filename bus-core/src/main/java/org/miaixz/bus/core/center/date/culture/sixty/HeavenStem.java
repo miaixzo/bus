@@ -55,6 +55,27 @@ public class HeavenStem extends Samsara {
     }
 
     /**
+     * Gets the next {@code HeavenStem} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code HeavenStem} instance.
+     */
+    public HeavenStem next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
+     * Determines the element formed by the combination of this Heavenly Stem and a target Heavenly Stem. (Reference:
+     * 甲己合化土，乙庚合化金，丙辛合化水，丁壬合化木，戊癸合化火)
+     *
+     * @param target The target Heavenly Stem to combine with.
+     * @return The {@link Element} formed by the combination, or {@code null} if no combination occurs.
+     */
+    public Element combine(HeavenStem target) {
+        return getCombine().equals(target) ? Element.fromIndex(index + 2) : null;
+    }
+
+    /**
      * Creates a {@code HeavenStem} instance from its index.
      *
      * @param index The index of the Heavenly Stem.
@@ -75,13 +96,22 @@ public class HeavenStem extends Samsara {
     }
 
     /**
-     * Gets the next {@code HeavenStem} in the cycle.
+     * Gets the Heavenly Stem that combines with this Heavenly Stem in a Five Combinations (五合). (Reference:
+     * 甲己合，乙庚合，丙辛合，丁壬合，戊癸合)
      *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code HeavenStem} instance.
+     * @return The combining {@link HeavenStem}.
      */
-    public HeavenStem next(int n) {
-        return fromIndex(nextIndex(n));
+    public HeavenStem getCombine() {
+        return next(5);
+    }
+
+    /**
+     * Gets the corresponding {@link Direction} (方位) for this Heavenly Stem, derived from its {@link Element}.
+     *
+     * @return The {@link Direction} associated with this Heavenly Stem.
+     */
+    public Direction getDirection() {
+        return getElement().getDirection();
     }
 
     /**
@@ -94,12 +124,41 @@ public class HeavenStem extends Samsara {
     }
 
     /**
+     * Gets the auspicious direction for joy (喜神方位) based on this Heavenly Stem. (Reference:
+     * 《喜神方位歌》甲己在艮乙庚乾，丙辛坤位喜神安。丁壬只在离宫坐，戊癸原在在巽间。)
+     *
+     * @return The {@link Direction} for joy.
+     */
+    public Direction getJoyDirection() {
+        return Direction.fromIndex(new int[] { 7, 5, 1, 8, 3 }[index % 5]);
+    }
+
+    /**
+     * Gets the auspicious direction for blessings (福神方位) based on this Heavenly Stem. (Reference:
+     * 《福神方位歌》甲乙东南是福神，丙丁正东是堪宜，戊北己南庚辛坤，壬在乾方癸在西。)
+     *
+     * @return The {@link Direction} for blessings.
+     */
+    public Direction getMascotDirection() {
+        return Direction.fromIndex(new int[] { 3, 3, 2, 2, 0, 8, 1, 1, 5, 6 }[index]);
+    }
+
+    /**
      * Gets the Yin or Yang (阴阳) attribute of this Heavenly Stem.
      *
      * @return {@link Opposite#YANG} if the index is even, {@link Opposite#YIN} if odd.
      */
     public Opposite getOpposite() {
         return index % 2 == 0 ? Opposite.YANG : Opposite.YIN;
+    }
+
+    /**
+     * Gets the Peng Zu Bai Ji (彭祖百忌) associated with this Heavenly Stem.
+     *
+     * @return The {@link PengZuHeavenStem} instance.
+     */
+    public PengZuHeavenStem getPengZuHeavenStem() {
+        return PengZuHeavenStem.fromIndex(index);
     }
 
     /**
@@ -123,22 +182,26 @@ public class HeavenStem extends Samsara {
     }
 
     /**
-     * Gets the corresponding {@link Direction} (方位) for this Heavenly Stem, derived from its {@link Element}.
+     * Gets the Terrain (长生十二神) or Twelve Stages of Life based on this Heavenly Stem and a target Earthly Branch.
      *
-     * @return The {@link Direction} associated with this Heavenly Stem.
+     * @param earthBranch The target Earthly Branch.
+     * @return The {@link Terrain} instance.
      */
-    public Direction getDirection() {
-        return getElement().getDirection();
+    public Terrain getTerrain(EarthBranch earthBranch) {
+        int earthBranchIndex = earthBranch.getIndex();
+        return Terrain.fromIndex(
+                new int[] { 1, 6, 10, 9, 10, 9, 7, 0, 4, 3 }[index]
+                        + (Opposite.YANG == getOpposite() ? earthBranchIndex : -earthBranchIndex));
     }
 
     /**
-     * Gets the auspicious direction for joy (喜神方位) based on this Heavenly Stem. (Reference:
-     * 《喜神方位歌》甲己在艮乙庚乾，丙辛坤位喜神安。丁壬只在离宫坐，戊癸原在在巽间。)
+     * Gets the auspicious direction for wealth (财神方位) based on this Heavenly Stem. (Reference:
+     * 《财神方位歌》甲乙东北是财神，丙丁向在西南寻，戊己正北坐方位，庚辛正东去安身，壬癸原来正南坐，便是财神方位真。)
      *
-     * @return The {@link Direction} for joy.
+     * @return The {@link Direction} for wealth.
      */
-    public Direction getJoyDirection() {
-        return Direction.fromIndex(new int[] { 7, 5, 1, 8, 3 }[index % 5]);
+    public Direction getWealthDirection() {
+        return Direction.fromIndex(new int[] { 7, 1, 0, 2, 8 }[index / 2]);
     }
 
     /**
@@ -159,69 +222,6 @@ public class HeavenStem extends Samsara {
      */
     public Direction getYinDirection() {
         return Direction.fromIndex(new int[] { 7, 0, 5, 6, 1, 1, 7, 8, 3, 2 }[index]);
-    }
-
-    /**
-     * Gets the auspicious direction for wealth (财神方位) based on this Heavenly Stem. (Reference:
-     * 《财神方位歌》甲乙东北是财神，丙丁向在西南寻，戊己正北坐方位，庚辛正东去安身，壬癸原来正南坐，便是财神方位真。)
-     *
-     * @return The {@link Direction} for wealth.
-     */
-    public Direction getWealthDirection() {
-        return Direction.fromIndex(new int[] { 7, 1, 0, 2, 8 }[index / 2]);
-    }
-
-    /**
-     * Gets the auspicious direction for blessings (福神方位) based on this Heavenly Stem. (Reference:
-     * 《福神方位歌》甲乙东南是福神，丙丁正东是堪宜，戊北己南庚辛坤，壬在乾方癸在西。)
-     *
-     * @return The {@link Direction} for blessings.
-     */
-    public Direction getMascotDirection() {
-        return Direction.fromIndex(new int[] { 3, 3, 2, 2, 0, 8, 1, 1, 5, 6 }[index]);
-    }
-
-    /**
-     * Gets the Peng Zu Bai Ji (彭祖百忌) associated with this Heavenly Stem.
-     *
-     * @return The {@link PengZuHeavenStem} instance.
-     */
-    public PengZuHeavenStem getPengZuHeavenStem() {
-        return PengZuHeavenStem.fromIndex(index);
-    }
-
-    /**
-     * Gets the Terrain (长生十二神) or Twelve Stages of Life based on this Heavenly Stem and a target Earthly Branch.
-     *
-     * @param earthBranch The target Earthly Branch.
-     * @return The {@link Terrain} instance.
-     */
-    public Terrain getTerrain(EarthBranch earthBranch) {
-        int earthBranchIndex = earthBranch.getIndex();
-        return Terrain.fromIndex(
-                new int[] { 1, 6, 10, 9, 10, 9, 7, 0, 4, 3 }[index]
-                        + (Opposite.YANG == getOpposite() ? earthBranchIndex : -earthBranchIndex));
-    }
-
-    /**
-     * Gets the Heavenly Stem that combines with this Heavenly Stem in a Five Combinations (五合). (Reference:
-     * 甲己合，乙庚合，丙辛合，丁壬合，戊癸合)
-     *
-     * @return The combining {@link HeavenStem}.
-     */
-    public HeavenStem getCombine() {
-        return next(5);
-    }
-
-    /**
-     * Determines the element formed by the combination of this Heavenly Stem and a target Heavenly Stem. (Reference:
-     * 甲己合化土，乙庚合化金，丙辛合化水，丁壬合化木，戊癸合化火)
-     *
-     * @param target The target Heavenly Stem to combine with.
-     * @return The {@link Element} formed by the combination, or {@code null} if no combination occurs.
-     */
-    public Element combine(HeavenStem target) {
-        return getCombine().equals(target) ? Element.fromIndex(index + 2) : null;
     }
 
 }

@@ -54,30 +54,6 @@ public abstract class AbstractFtp implements Ftp {
     }
 
     /**
-     * Checks if a given list of names contains a specific name, ignoring case.
-     *
-     * @param names      The {@link List} of file or directory names to search within.
-     * @param nameToFind The file or directory name to search for (case-insensitive).
-     * @return {@code true} if the name is found (case-insensitive); {@code false} otherwise.
-     */
-    private static boolean containsIgnoreCase(final List<String> names, final String nameToFind) {
-        if (StringKit.isEmpty(nameToFind)) {
-            return false;
-        }
-        return CollKit.contains(names, nameToFind::equalsIgnoreCase);
-    }
-
-    /**
-     * Retrieves the FTP configuration associated with this FTP client instance.
-     *
-     * @return The {@link FtpConfig} object containing connection and operational settings.
-     */
-    @Override
-    public FtpConfig getConfig() {
-        return this.ftpConfig;
-    }
-
-    /**
      * Checks if a file or directory exists at the specified path on the remote server. This method handles both
      * directory and file existence checks, including special cases for empty paths, paths ending with file separators,
      * and special directory names like "." and "..".
@@ -126,6 +102,16 @@ public abstract class AbstractFtp implements Ftp {
             return false;
         }
         return containsIgnoreCase(names, fileName);
+    }
+
+    /**
+     * Retrieves the FTP configuration associated with this FTP client instance.
+     *
+     * @return The {@link FtpConfig} object containing connection and operational settings.
+     */
+    @Override
+    public FtpConfig getConfig() {
+        return this.ftpConfig;
     }
 
     /**
@@ -218,6 +204,20 @@ public abstract class AbstractFtp implements Ftp {
                     e.getClass().getSimpleName());
             throw new InternalException(e);
         }
+    }
+
+    /**
+     * Checks if a given list of names contains a specific name, ignoring case.
+     *
+     * @param names      The {@link List} of file or directory names to search within.
+     * @param nameToFind The file or directory name to search for (case-insensitive).
+     * @return {@code true} if the name is found (case-insensitive); {@code false} otherwise.
+     */
+    private static boolean containsIgnoreCase(final List<String> names, final String nameToFind) {
+        if (StringKit.isEmpty(nameToFind)) {
+            return false;
+        }
+        return CollKit.contains(names, nameToFind::equalsIgnoreCase);
     }
 
 }

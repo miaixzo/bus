@@ -30,6 +30,15 @@ import org.miaixz.bus.cortex.builtin.batch.BatchResult;
 public interface RegistryBatchExecutor {
 
     /**
+     * Executes one batch operation.
+     *
+     * @param operation  batch operation
+     * @param operations batch operations
+     * @return batch result
+     */
+    BatchResult execute(BatchOperation operation, RegistryBatchOperations operations);
+
+    /**
      * Returns executor order. Lower values run first.
      *
      * @return order value
@@ -46,14 +55,5 @@ public interface RegistryBatchExecutor {
      * @return {@code true} when supported
      */
     boolean supports(BatchOperation operation, RegistryBatchOperations operations);
-
-    /**
-     * Executes one batch operation.
-     *
-     * @param operation  batch operation
-     * @param operations batch operations
-     * @return batch result
-     */
-    BatchResult execute(BatchOperation operation, RegistryBatchOperations operations);
 
 }

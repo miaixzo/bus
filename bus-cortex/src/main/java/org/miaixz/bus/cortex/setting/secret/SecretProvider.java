@@ -31,13 +31,6 @@ import java.util.Set;
 public interface SecretProvider {
 
     /**
-     * Returns the stable provider identifier used to validate connection bindings.
-     *
-     * @return provider type identifier
-     */
-    String type();
-
-    /**
      * Returns the immutable set of supported read modes. Advertising a capability does not grant authorization.
      *
      * @return supported backend operations
@@ -59,6 +52,13 @@ public interface SecretProvider {
      *                                                               diagnostics are deliberately sanitized
      */
     SecretMaterial read(SecretReference reference, SecretContext context);
+
+    /**
+     * Returns the stable provider identifier used to validate connection bindings.
+     *
+     * @return provider type identifier
+     */
+    String type();
 
     /**
      * Capabilities advertised and enforced by each backend.

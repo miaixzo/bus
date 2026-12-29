@@ -61,23 +61,6 @@ public record ErrorsProperties(@DefaultValue Logging logging, @DefaultValue Rout
     }
 
     /**
-     * Listener eligible for the shared HTTP route error policy.
-     */
-    public enum Target {
-
-        /**
-         * Servlet MVC listener, including a separate Spring MVC management port when present.
-         */
-        MVC,
-
-        /**
-         * Vortex reactive gateway listener.
-         */
-        VORTEX
-
-    }
-
-    /**
      * Selects verified errors that use their HTTP status, approved headers and an empty body. Other errors use the
      * listener's protocol or legacy response format.
      *
@@ -109,6 +92,23 @@ public record ErrorsProperties(@DefaultValue Logging logging, @DefaultValue Rout
                 throw new IllegalArgumentException("bus.errors.routing requires targets, path-prefixes and statuses");
             }
         }
+
+    }
+
+    /**
+     * Listener eligible for the shared HTTP route error policy.
+     */
+    public enum Target {
+
+        /**
+         * Servlet MVC listener, including a separate Spring MVC management port when present.
+         */
+        MVC,
+
+        /**
+         * Vortex reactive gateway listener.
+         */
+        VORTEX
 
     }
 

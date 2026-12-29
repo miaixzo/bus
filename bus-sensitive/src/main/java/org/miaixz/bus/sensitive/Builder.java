@@ -75,6 +75,16 @@ public class Builder extends Sensitive {
     }
 
     /**
+     * Serializes the object to a JSON string after applying desensitization.
+     *
+     * @param object The object to process and serialize.
+     * @return The desensitized JSON string.
+     */
+    public static String json(Object object) {
+        return Instances.singletion(Provider.class).json(object, null);
+    }
+
+    /**
      * Applies desensitization to the given object. This method creates a new provider instance for each call to ensure
      * thread safety.
      *
@@ -108,16 +118,6 @@ public class Builder extends Sensitive {
      */
     public static <T> T on(Object object, Annotation annotation) {
         return (T) Instances.singletion(Provider.class).on(object, annotation, false);
-    }
-
-    /**
-     * Serializes the object to a JSON string after applying desensitization.
-     *
-     * @param object The object to process and serialize.
-     * @return The desensitized JSON string.
-     */
-    public static String json(Object object) {
-        return Instances.singletion(Provider.class).json(object, null);
     }
 
     /**

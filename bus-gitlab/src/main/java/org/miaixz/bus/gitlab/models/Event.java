@@ -119,23 +119,14 @@ public class Event implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return this.id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -149,16 +140,6 @@ public class Event implements Serializable {
     }
 
     /**
-     * Sets the action name.
-     *
-     * @param actionName the action name value
-     */
-
-    public void setActionName(String actionName) {
-        this.actionName = actionName;
-    }
-
-    /**
      * Returns the author.
      *
      * @return the result
@@ -166,16 +147,6 @@ public class Event implements Serializable {
 
     public Author getAuthor() {
         return author;
-    }
-
-    /**
-     * Sets the author.
-     *
-     * @param author the author value
-     */
-
-    public void setAuthor(Author author) {
-        this.author = author;
     }
 
     /**
@@ -189,16 +160,6 @@ public class Event implements Serializable {
     }
 
     /**
-     * Sets the author id.
-     *
-     * @param authorId the author id value
-     */
-
-    public void setAuthorId(Long authorId) {
-        this.authorId = authorId;
-    }
-
-    /**
      * Returns the author username.
      *
      * @return the result
@@ -206,156 +167,6 @@ public class Event implements Serializable {
 
     public String getAuthorUsername() {
         return authorUsername;
-    }
-
-    /**
-     * Sets the author username.
-     *
-     * @param authorUsername the author username value
-     */
-
-    public void setAuthorUsername(String authorUsername) {
-        this.authorUsername = authorUsername;
-    }
-
-    /**
-     * Returns the data.
-     *
-     * @return the result
-     */
-
-    public EventData getData() {
-        return data;
-    }
-
-    /**
-     * Sets the data.
-     *
-     * @param data the data value
-     */
-
-    public void setData(EventData data) {
-        this.data = data;
-    }
-
-    /**
-     * Returns the project id.
-     *
-     * @return the result
-     */
-
-    public Long getProjectId() {
-        return projectId;
-    }
-
-    /**
-     * Sets the project id.
-     *
-     * @param projectId the project id value
-     */
-
-    public void setProjectId(Long projectId) {
-        this.projectId = projectId;
-    }
-
-    /**
-     * Returns the target id.
-     *
-     * @return the result
-     */
-
-    public Long getTargetId() {
-        return targetId;
-    }
-
-    /**
-     * Sets the target id.
-     *
-     * @param targetId the target id value
-     */
-
-    public void setTargetId(Long targetId) {
-        this.targetId = targetId;
-    }
-
-    /**
-     * Returns the target iid.
-     *
-     * @return the result
-     */
-
-    public Long getTargetIid() {
-        return targetIid;
-    }
-
-    /**
-     * Sets the target iid.
-     *
-     * @param targetIid the target iid value
-     */
-
-    public void setTargetIid(Long targetIid) {
-        this.targetIid = targetIid;
-    }
-
-    /**
-     * Returns the target title.
-     *
-     * @return the result
-     */
-
-    public String getTargetTitle() {
-        return targetTitle;
-    }
-
-    /**
-     * Sets the target title.
-     *
-     * @param targetTitle the target title value
-     */
-
-    public void setTargetTitle(String targetTitle) {
-        this.targetTitle = targetTitle;
-    }
-
-    /**
-     * Returns the target type.
-     *
-     * @return the result
-     */
-
-    public TargetType getTargetType() {
-        return targetType;
-    }
-
-    /**
-     * Sets the target type.
-     *
-     * @param targetType the target type value
-     */
-
-    public void setTargetType(TargetType targetType) {
-        this.targetType = targetType;
-    }
-
-    /**
-     * Returns the title.
-     *
-     * @return the result
-     */
-
-    public String getTitle() {
-        return title;
-    }
-
-    /**
-     * Sets the title.
-     *
-     * @param title the title value
-     */
-
-    public void setTitle(String title) {
-        this.title = title;
     }
 
     /**
@@ -369,13 +180,23 @@ public class Event implements Serializable {
     }
 
     /**
-     * Sets the created at.
+     * Returns the data.
      *
-     * @param createdAt the created at value
+     * @return the result
      */
 
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
+    public EventData getData() {
+        return data;
+    }
+
+    /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return this.id;
     }
 
     /**
@@ -389,13 +210,13 @@ public class Event implements Serializable {
     }
 
     /**
-     * Sets the note.
+     * Returns the project id.
      *
-     * @param note the note value
+     * @return the result
      */
 
-    public void setNote(Note note) {
-        this.note = note;
+    public Long getProjectId() {
+        return projectId;
     }
 
     /**
@@ -409,6 +230,146 @@ public class Event implements Serializable {
     }
 
     /**
+     * Returns the target id.
+     *
+     * @return the result
+     */
+
+    public Long getTargetId() {
+        return targetId;
+    }
+
+    /**
+     * Returns the target iid.
+     *
+     * @return the result
+     */
+
+    public Long getTargetIid() {
+        return targetIid;
+    }
+
+    /**
+     * Returns the target title.
+     *
+     * @return the result
+     */
+
+    public String getTargetTitle() {
+        return targetTitle;
+    }
+
+    /**
+     * Returns the target type.
+     *
+     * @return the result
+     */
+
+    public TargetType getTargetType() {
+        return targetType;
+    }
+
+    /**
+     * Returns the title.
+     *
+     * @return the result
+     */
+
+    public String getTitle() {
+        return title;
+    }
+
+    /**
+     * Sets the action name.
+     *
+     * @param actionName the action name value
+     */
+
+    public void setActionName(String actionName) {
+        this.actionName = actionName;
+    }
+
+    /**
+     * Sets the author.
+     *
+     * @param author the author value
+     */
+
+    public void setAuthor(Author author) {
+        this.author = author;
+    }
+
+    /**
+     * Sets the author id.
+     *
+     * @param authorId the author id value
+     */
+
+    public void setAuthorId(Long authorId) {
+        this.authorId = authorId;
+    }
+
+    /**
+     * Sets the author username.
+     *
+     * @param authorUsername the author username value
+     */
+
+    public void setAuthorUsername(String authorUsername) {
+        this.authorUsername = authorUsername;
+    }
+
+    /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the data.
+     *
+     * @param data the data value
+     */
+
+    public void setData(EventData data) {
+        this.data = data;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the note.
+     *
+     * @param note the note value
+     */
+
+    public void setNote(Note note) {
+        this.note = note;
+    }
+
+    /**
+     * Sets the project id.
+     *
+     * @param projectId the project id value
+     */
+
+    public void setProjectId(Long projectId) {
+        this.projectId = projectId;
+    }
+
+    /**
      * Sets the push data.
      *
      * @param pushData the push data value
@@ -416,6 +377,56 @@ public class Event implements Serializable {
 
     public void setPushData(PushData pushData) {
         this.pushData = pushData;
+    }
+
+    /**
+     * Sets the target id.
+     *
+     * @param targetId the target id value
+     */
+
+    public void setTargetId(Long targetId) {
+        this.targetId = targetId;
+    }
+
+    /**
+     * Sets the target iid.
+     *
+     * @param targetIid the target iid value
+     */
+
+    public void setTargetIid(Long targetIid) {
+        this.targetIid = targetIid;
+    }
+
+    /**
+     * Sets the target title.
+     *
+     * @param targetTitle the target title value
+     */
+
+    public void setTargetTitle(String targetTitle) {
+        this.targetTitle = targetTitle;
+    }
+
+    /**
+     * Sets the target type.
+     *
+     * @param targetType the target type value
+     */
+
+    public void setTargetType(TargetType targetType) {
+        this.targetType = targetType;
+    }
+
+    /**
+     * Sets the title.
+     *
+     * @param title the title value
+     */
+
+    public void setTitle(String title) {
+        this.title = title;
     }
 
     /**
@@ -463,6 +474,18 @@ public class Event implements Serializable {
 
     public Event withAuthorUsername(String authorUsername) {
         this.authorUsername = authorUsername;
+        return this;
+    }
+
+    /**
+     * Sets the created at and returns this instance.
+     *
+     * @param createdAt the created at value
+     * @return the result
+     */
+
+    public Event withCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
         return this;
     }
 
@@ -548,29 +571,6 @@ public class Event implements Serializable {
     public Event withTitle(String title) {
         this.title = title;
         return this;
-    }
-
-    /**
-     * Sets the created at and returns this instance.
-     *
-     * @param createdAt the created at value
-     * @return the result
-     */
-
-    public Event withCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-        return this;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

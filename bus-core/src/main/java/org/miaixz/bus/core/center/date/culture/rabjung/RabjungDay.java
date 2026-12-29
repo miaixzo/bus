@@ -52,6 +52,15 @@ public class RabjungDay extends AbstractDay {
     }
 
     /**
+     * Gets the Chinese name of the Tibetan day.
+     *
+     * @return The name of the Tibetan day.
+     */
+    public String getName() {
+        return (leap ? "闰" : Normal.EMPTY) + LunarDay.NAMES[day - 1];
+    }
+
+    /**
      * Returns the week of this day.
      *
      * @return the week
@@ -62,38 +71,23 @@ public class RabjungDay extends AbstractDay {
     }
 
     /**
-     * Creates a new RabjungDay instance from Tibetan year, month, and day.
+     * Gets the Tibetan day after a specified number of days.
      *
-     * @param year  The Tibetan year.
-     * @param month The Tibetan month, negative for leap months.
-     * @param day   The Tibetan day, negative for leap days.
-     * @return A new {@link RabjungDay} instance.
+     * @param n The number of days to add.
+     * @return The {@link RabjungDay} after {@code n} days.
      */
-    public static RabjungDay fromYmd(int year, int month, int day) {
-        return new RabjungDay(year, month, day);
+    public RabjungDay next(int n) {
+        return getSolarDay().next(n).getRabByungDay();
     }
 
     /**
-     * Validates the given Rabjung day parameters.
+     * Returns the string representation of this object.
      *
-     * @param year  Gregorian year
-     * @param month Rabjung month (negative for leap month)
-     * @param day   Rabjung day (negative for leap day, valid range -30 to 30, excluding 0)
-     * @throws IllegalArgumentException if the day is out of valid range or does not exist
+     * @return the string representation
      */
-    public static void validate(int year, int month, int day) {
-        if (day == 0 || day < -30 || day > 30) {
-            throw new IllegalArgumentException(String.format("illegal day %d in %s", day, month));
-        }
-        RabjungMonth m = RabjungMonth.fromYm(year, month);
-        boolean leap = day < 0;
-        int d = Math.abs(day);
-        if (leap && !m.getLeapDays().contains(d)) {
-            throw new IllegalArgumentException(String.format("illegal leap day %d in %s", d, m));
-        }
-        if (!leap && m.getMissDays().contains(d)) {
-            throw new IllegalArgumentException(String.format("illegal day %d in %s", d, m));
-        }
+    @Override
+    public String toString() {
+        return getRabByungMonth() + getName();
     }
 
     /**
@@ -130,21 +124,15 @@ public class RabjungDay extends AbstractDay {
     }
 
     /**
-     * Gets the Tibetan month this day belongs to.
+     * Creates a new RabjungDay instance from Tibetan year, month, and day.
      *
-     * @return The {@link RabjungMonth}.
+     * @param year  The Tibetan year.
+     * @param month The Tibetan month, negative for leap months.
+     * @param day   The Tibetan day, negative for leap days.
+     * @return A new {@link RabjungDay} instance.
      */
-    public RabjungMonth getRabByungMonth() {
-        return RabjungMonth.fromYm(year, month);
-    }
-
-    /**
-     * Checks if this is a leap day.
-     *
-     * @return {@code true} if it's a leap day, {@code false} otherwise.
-     */
-    public boolean isLeap() {
-        return leap;
+    public static RabjungDay fromYmd(int year, int month, int day) {
+        return new RabjungDay(year, month, day);
     }
 
     /**
@@ -157,32 +145,12 @@ public class RabjungDay extends AbstractDay {
     }
 
     /**
-     * Gets the Chinese name of the Tibetan day.
+     * Gets the Tibetan month this day belongs to.
      *
-     * @return The name of the Tibetan day.
+     * @return The {@link RabjungMonth}.
      */
-    public String getName() {
-        return (leap ? "闰" : Normal.EMPTY) + LunarDay.NAMES[day - 1];
-    }
-
-    /**
-     * Returns the string representation of this object.
-     *
-     * @return the string representation
-     */
-    @Override
-    public String toString() {
-        return getRabByungMonth() + getName();
-    }
-
-    /**
-     * Subtracts a target {@code RabjungDay} from this {@code RabjungDay}.
-     *
-     * @param target The target {@code RabjungDay}.
-     * @return The number of days difference.
-     */
-    public int subtract(RabjungDay target) {
-        return getSolarDay().subtract(target.getSolarDay());
+    public RabjungMonth getRabByungMonth() {
+        return RabjungMonth.fromYm(year, month);
     }
 
     /**
@@ -217,13 +185,45 @@ public class RabjungDay extends AbstractDay {
     }
 
     /**
-     * Gets the Tibetan day after a specified number of days.
+     * Checks if this is a leap day.
      *
-     * @param n The number of days to add.
-     * @return The {@link RabjungDay} after {@code n} days.
+     * @return {@code true} if it's a leap day, {@code false} otherwise.
      */
-    public RabjungDay next(int n) {
-        return getSolarDay().next(n).getRabByungDay();
+    public boolean isLeap() {
+        return leap;
+    }
+
+    /**
+     * Subtracts a target {@code RabjungDay} from this {@code RabjungDay}.
+     *
+     * @param target The target {@code RabjungDay}.
+     * @return The number of days difference.
+     */
+    public int subtract(RabjungDay target) {
+        return getSolarDay().subtract(target.getSolarDay());
+    }
+
+    /**
+     * Validates the given Rabjung day parameters.
+     *
+     * @param year  Gregorian year
+     * @param month Rabjung month (negative for leap month)
+     * @param day   Rabjung day (negative for leap day, valid range -30 to 30, excluding 0)
+     * @throws IllegalArgumentException if the day is out of valid range or does not exist
+     */
+    public static void validate(int year, int month, int day) {
+        if (day == 0 || day < -30 || day > 30) {
+            throw new IllegalArgumentException(String.format("illegal day %d in %s", day, month));
+        }
+        RabjungMonth m = RabjungMonth.fromYm(year, month);
+        boolean leap = day < 0;
+        int d = Math.abs(day);
+        if (leap && !m.getLeapDays().contains(d)) {
+            throw new IllegalArgumentException(String.format("illegal leap day %d in %s", d, m));
+        }
+        if (!leap && m.getMissDays().contains(d)) {
+            throw new IllegalArgumentException(String.format("illegal day %d in %s", d, m));
+        }
     }
 
 }

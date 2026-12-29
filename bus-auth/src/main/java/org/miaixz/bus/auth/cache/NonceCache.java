@@ -68,17 +68,6 @@ public class NonceCache extends AuthCache<NonceCache.Nonce> {
     }
 
     /**
-     * Stores a one-time nonce binding when the digest key is absent.
-     *
-     * @param key   purpose-local nonce digest
-     * @param value nonce binding and expiry instant
-     * @return stage containing whether the nonce was stored
-     */
-    public CompletionStage<Boolean> issue(final String key, final ExpiringValue<Nonce> value) {
-        return super.doIssue(key, value);
-    }
-
-    /**
      * Atomically consumes a one-time nonce binding.
      *
      * @param key purpose-local nonce digest
@@ -96,6 +85,17 @@ public class NonceCache extends AuthCache<NonceCache.Nonce> {
      */
     public CompletionStage<Boolean> discard(final String key) {
         return super.doRevoke(key);
+    }
+
+    /**
+     * Stores a one-time nonce binding when the digest key is absent.
+     *
+     * @param key   purpose-local nonce digest
+     * @param value nonce binding and expiry instant
+     * @return stage containing whether the nonce was stored
+     */
+    public CompletionStage<Boolean> issue(final String key, final ExpiringValue<Nonce> value) {
+        return super.doIssue(key, value);
     }
 
     /**

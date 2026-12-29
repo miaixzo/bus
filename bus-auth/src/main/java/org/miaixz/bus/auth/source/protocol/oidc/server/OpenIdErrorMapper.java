@@ -67,58 +67,6 @@ public class OpenIdErrorMapper {
     }
 
     /**
-     * Accepts only a registered UserInfo Bearer error from safe internal details.
-     *
-     * @param failure  closed internal failure
-     * @param fallback default standard error
-     * @return allowed registered bearer error
-     */
-    private static OAuth2ErrorCode bearerError(final Outcome.Failure failure, final OAuth2ErrorCode fallback) {
-        final JsonValue value = failure.details().values().get(Builder.OAUTH_ERROR);
-        if (value instanceof JsonValue.StringValue string) {
-            try {
-                final OAuth2ErrorCode candidate = new OAuth2ErrorCode(string.value());
-                if (USERINFO_ERRORS.contains(candidate)) {
-                    return candidate;
-                }
-            } catch (RuntimeException ignored) {
-                // An invalid internal detail is deliberately replaced by the standard fallback.
-            }
-        }
-        return fallback;
-    }
-
-    /**
-     * Builds an empty response with mandatory cache prevention and an optional Bearer challenge.
-     *
-     * @param request   originating Fabric HTTP request
-     * @param status    exact HTTP status
-     * @param challenge optional prevalidated WWW-Authenticate field value
-     * @return complete empty HTTP response
-     */
-    private static Response empty(final Request request, final int status, final String challenge) {
-        Assert.notNull(request, "OpenID Connect originating HTTP request must not be null");
-        final HeadersBuilder headers = Headers.builder().add(Http.Header.CACHE_CONTROL, Http.Cache.NO_STORE)
-                .add(Http.Header.PRAGMA, Http.Cache.NO_CACHE);
-        if (challenge != null) {
-            headers.add(Http.Header.WWW_AUTHENTICATE, challenge);
-        }
-        var decision = ProtocolErrorBoundary.decide(Protocol.OIDC, status, null);
-        return Response.builder().request(request).code(decision.status()).headers(headers.build()).build();
-    }
-
-    /**
-     * Detects a shared Bus five-hundred failure class without serializing it.
-     *
-     * @param failure closed internal failure
-     * @return whether the stable Bus error key begins with five
-     */
-    private static boolean serverFailure(final Outcome.Failure failure) {
-        final String key = failure.error().getKey();
-        return key.length() == 3 && key.charAt(0) == Symbol.C_FIVE;
-    }
-
-    /**
      * Maps a discovery service failure to an empty internal-error response.
      *
      * @param request originating Fabric HTTP request
@@ -137,6 +85,31 @@ public class OpenIdErrorMapper {
      * @return complete empty error response
      */
     public Response discoveryMalformed(final Request request) {
+        return empty(request, Http.Status.BAD_REQUEST, null);
+    }
+
+    /**
+     * Maps an end-session service rejection or failure without redirecting unverified input.
+     *
+     * @param request originating Fabric HTTP request
+     * @param failure closed internal failure
+     * @return complete empty local error response
+     */
+    public Response endSession(final Request request, final Outcome.Failure failure) {
+        Assert.notNull(failure, "OpenID Connect end-session failure must not be null");
+        return empty(
+                request,
+                serverFailure(failure) ? Http.Status.INTERNAL_SERVER_ERROR : Http.Status.BAD_REQUEST,
+                null);
+    }
+
+    /**
+     * Maps an undecodable end-session request without redirecting any unverified URI.
+     *
+     * @param request originating Fabric HTTP request
+     * @return complete empty bad-request response
+     */
+    public Response endSessionMalformed(final Request request) {
         return empty(request, Http.Status.BAD_REQUEST, null);
     }
 
@@ -194,6 +167,28 @@ public class OpenIdErrorMapper {
     }
 
     /**
+     * Accepts only a registered UserInfo Bearer error from safe internal details.
+     *
+     * @param failure  closed internal failure
+     * @param fallback default standard error
+     * @return allowed registered bearer error
+     */
+    private static OAuth2ErrorCode bearerError(final Outcome.Failure failure, final OAuth2ErrorCode fallback) {
+        final JsonValue value = failure.details().values().get(Builder.OAUTH_ERROR);
+        if (value instanceof JsonValue.StringValue string) {
+            try {
+                final OAuth2ErrorCode candidate = new OAuth2ErrorCode(string.value());
+                if (USERINFO_ERRORS.contains(candidate)) {
+                    return candidate;
+                }
+            } catch (RuntimeException ignored) {
+                // An invalid internal detail is deliberately replaced by the standard fallback.
+            }
+        }
+        return fallback;
+    }
+
+    /**
      * Encodes one Bearer challenge with a single error attribute.
      *
      * @param error registered OAuth resource error safe to disclose
@@ -206,28 +201,33 @@ public class OpenIdErrorMapper {
     }
 
     /**
-     * Maps an end-session service rejection or failure without redirecting unverified input.
+     * Builds an empty response with mandatory cache prevention and an optional Bearer challenge.
      *
-     * @param request originating Fabric HTTP request
-     * @param failure closed internal failure
-     * @return complete empty local error response
+     * @param request   originating Fabric HTTP request
+     * @param status    exact HTTP status
+     * @param challenge optional prevalidated WWW-Authenticate field value
+     * @return complete empty HTTP response
      */
-    public Response endSession(final Request request, final Outcome.Failure failure) {
-        Assert.notNull(failure, "OpenID Connect end-session failure must not be null");
-        return empty(
-                request,
-                serverFailure(failure) ? Http.Status.INTERNAL_SERVER_ERROR : Http.Status.BAD_REQUEST,
-                null);
+    private static Response empty(final Request request, final int status, final String challenge) {
+        Assert.notNull(request, "OpenID Connect originating HTTP request must not be null");
+        final HeadersBuilder headers = Headers.builder().add(Http.Header.CACHE_CONTROL, Http.Cache.NO_STORE)
+                .add(Http.Header.PRAGMA, Http.Cache.NO_CACHE);
+        if (challenge != null) {
+            headers.add(Http.Header.WWW_AUTHENTICATE, challenge);
+        }
+        var decision = ProtocolErrorBoundary.decide(Protocol.OIDC, status, null);
+        return Response.builder().request(request).code(decision.status()).headers(headers.build()).build();
     }
 
     /**
-     * Maps an undecodable end-session request without redirecting any unverified URI.
+     * Detects a shared Bus five-hundred failure class without serializing it.
      *
-     * @param request originating Fabric HTTP request
-     * @return complete empty bad-request response
+     * @param failure closed internal failure
+     * @return whether the stable Bus error key begins with five
      */
-    public Response endSessionMalformed(final Request request) {
-        return empty(request, Http.Status.BAD_REQUEST, null);
+    private static boolean serverFailure(final Outcome.Failure failure) {
+        final String key = failure.error().getKey();
+        return key.length() == 3 && key.charAt(0) == Symbol.C_FIVE;
     }
 
 }

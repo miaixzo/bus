@@ -41,16 +41,6 @@ public class MeituanConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Meituan platform key.
-     *
-     * @return stable Meituan platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return MeituanManifest.ID;
-    }
-
-    /**
      * Binds the Meituan manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -63,6 +53,16 @@ public class MeituanConnector implements VendorConnector {
                 List.of(
                         VendorRegistry
                                 .adapter(MeituanManifest.class, MeituanSourceAdapter::new, MeituanManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable Meituan platform key.
+     *
+     * @return stable Meituan platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return MeituanManifest.ID;
     }
 
 }

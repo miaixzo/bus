@@ -29,6 +29,13 @@ import org.miaixz.bus.image.metric.pdu.AAssociateRJ;
 public interface AssociationMonitor {
 
     /**
+     * Executes the on association accepted operation.
+     *
+     * @param as the as.
+     */
+    void onAssociationAccepted(Association as);
+
+    /**
      * Executes the on association established operation.
      *
      * @param as the as.
@@ -50,12 +57,5 @@ public interface AssociationMonitor {
      * @param aarj the aarj.
      */
     void onAssociationRejected(Association as, AAssociateRJ aarj);
-
-    /**
-     * Executes the on association accepted operation.
-     *
-     * @param as the as.
-     */
-    void onAssociationAccepted(Association as);
 
 }

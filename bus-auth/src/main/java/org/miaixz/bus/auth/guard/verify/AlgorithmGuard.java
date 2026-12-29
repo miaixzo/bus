@@ -51,44 +51,6 @@ public class AlgorithmGuard {
     }
 
     /**
-     * Validates the runtime JCA key interface against the Bus key category declared by the profile.
-     *
-     * @param key             selected JCA key
-     * @param requiredKeyType required Bus key category
-     * @throws ValidateException if the key does not implement the required JCA interface
-     */
-    private static void validateKeyType(final Key key, final KeyType requiredKeyType) {
-        final boolean compatible = switch (requiredKeyType) {
-            case PublicKey -> key instanceof PublicKey;
-            case PrivateKey -> key instanceof PrivateKey;
-            case SecretKey -> key instanceof SecretKey;
-        };
-        if (!compatible) {
-            throw new ValidateException("Cryptographic key does not match the algorithm profile key type");
-        }
-    }
-
-    /**
-     * Rejects key directions that cannot perform the requested general cryptographic usage.
-     *
-     * @param keyType declared Bus key category
-     * @param usage   requested operation usage
-     * @throws ValidateException if the key category cannot satisfy the requested direction
-     */
-    private static void validateDirection(final KeyType keyType, final Usage usage) {
-        final boolean compatible = switch (usage) {
-            case SIGN -> keyType == KeyType.PrivateKey || keyType == KeyType.SecretKey;
-            case VERIFY -> keyType == KeyType.PublicKey || keyType == KeyType.SecretKey;
-            case ENCRYPT, WRAP -> keyType == KeyType.PublicKey || keyType == KeyType.SecretKey;
-            case DECRYPT, UNWRAP -> keyType == KeyType.PrivateKey || keyType == KeyType.SecretKey;
-            case MAC_CREATE, MAC_VERIFY -> keyType == KeyType.SecretKey;
-        };
-        if (!compatible) {
-            throw new ValidateException("Cryptographic key type cannot perform the requested usage");
-        }
-    }
-
-    /**
      * Validates one explicit algorithm selection before a cryptographic operation begins.
      *
      * @param algorithm       exact protocol-registered algorithm identifier
@@ -128,6 +90,44 @@ public class AlgorithmGuard {
         }
         validateKeyType(key, requiredKeyType);
         validateDirection(requiredKeyType, usage);
+    }
+
+    /**
+     * Rejects key directions that cannot perform the requested general cryptographic usage.
+     *
+     * @param keyType declared Bus key category
+     * @param usage   requested operation usage
+     * @throws ValidateException if the key category cannot satisfy the requested direction
+     */
+    private static void validateDirection(final KeyType keyType, final Usage usage) {
+        final boolean compatible = switch (usage) {
+            case SIGN -> keyType == KeyType.PrivateKey || keyType == KeyType.SecretKey;
+            case VERIFY -> keyType == KeyType.PublicKey || keyType == KeyType.SecretKey;
+            case ENCRYPT, WRAP -> keyType == KeyType.PublicKey || keyType == KeyType.SecretKey;
+            case DECRYPT, UNWRAP -> keyType == KeyType.PrivateKey || keyType == KeyType.SecretKey;
+            case MAC_CREATE, MAC_VERIFY -> keyType == KeyType.SecretKey;
+        };
+        if (!compatible) {
+            throw new ValidateException("Cryptographic key type cannot perform the requested usage");
+        }
+    }
+
+    /**
+     * Validates the runtime JCA key interface against the Bus key category declared by the profile.
+     *
+     * @param key             selected JCA key
+     * @param requiredKeyType required Bus key category
+     * @throws ValidateException if the key does not implement the required JCA interface
+     */
+    private static void validateKeyType(final Key key, final KeyType requiredKeyType) {
+        final boolean compatible = switch (requiredKeyType) {
+            case PublicKey -> key instanceof PublicKey;
+            case PrivateKey -> key instanceof PrivateKey;
+            case SecretKey -> key instanceof SecretKey;
+        };
+        if (!compatible) {
+            throw new ValidateException("Cryptographic key does not match the algorithm profile key type");
+        }
     }
 
     /**

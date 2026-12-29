@@ -44,17 +44,6 @@ public class TrimISO2020Coercion implements AttributesCoercion {
     }
 
     /**
-     * Executes the remap uid operation.
-     *
-     * @param uid the uid.
-     * @return the operation result.
-     */
-    @Override
-    public String remapUID(String uid) {
-        return next != null ? next.remapUID(uid) : uid;
-    }
-
-    /**
      * Executes the coerce operation.
      *
      * @param attrs    the attrs.
@@ -72,6 +61,17 @@ public class TrimISO2020Coercion implements AttributesCoercion {
         }
         if (next != null)
             next.coerce(attrs, modified);
+    }
+
+    /**
+     * Executes the remap uid operation.
+     *
+     * @param uid the uid.
+     * @return the operation result.
+     */
+    @Override
+    public String remapUID(String uid) {
+        return next != null ? next.remapUID(uid) : uid;
     }
 
 }

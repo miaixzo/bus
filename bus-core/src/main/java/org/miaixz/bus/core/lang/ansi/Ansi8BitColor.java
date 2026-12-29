@@ -70,62 +70,6 @@ public class Ansi8BitColor implements AnsiElement {
     }
 
     /**
-     * Creates an {@code Ansi8BitColor} instance representing a foreground color.
-     *
-     * @param code The 8-bit color code (0-255).
-     * @return A new {@code Ansi8BitColor} instance for a foreground color.
-     */
-    public static Ansi8BitColor foreground(int code) {
-        return new Ansi8BitColor(PREFIX_FORE, code);
-    }
-
-    /**
-     * Creates an {@code Ansi8BitColor} instance representing a background color.
-     *
-     * @param code The 8-bit color code (0-255).
-     * @return A new {@code Ansi8BitColor} instance for a background color.
-     */
-    public static Ansi8BitColor background(int code) {
-        return new Ansi8BitColor(PREFIX_BACK, code);
-    }
-
-    /**
-     * Retrieves the 8-bit color code (0-255) of this ANSI color.
-     *
-     * @return The color code (0-255).
-     */
-    @Override
-    public int getCode() {
-        return this.code;
-    }
-
-    /**
-     * Converts this {@code Ansi8BitColor} to its foreground representation. If this instance is already a foreground
-     * color, it returns itself.
-     *
-     * @return An {@code Ansi8BitColor} instance representing the foreground version of this color.
-     */
-    public Ansi8BitColor asForeground() {
-        if (PREFIX_FORE.equals(this.prefix)) {
-            return this;
-        }
-        return Ansi8BitColor.foreground(this.code);
-    }
-
-    /**
-     * Converts this {@code Ansi8BitColor} to its background representation. If this instance is already a background
-     * color, it returns itself.
-     *
-     * @return An {@code Ansi8BitColor} instance representing the background version of this color.
-     */
-    public Ansi8BitColor asBackground() {
-        if (PREFIX_BACK.equals(this.prefix)) {
-            return this;
-        }
-        return Ansi8BitColor.background(this.code);
-    }
-
-    /**
      * Compares this {@code Ansi8BitColor} to the specified object. The result is {@code true} if and only if the
      * argument is not {@code null} and is an {@code Ansi8BitColor} object that has the same prefix and code as this
      * object.
@@ -147,6 +91,16 @@ public class Ansi8BitColor implements AnsiElement {
     }
 
     /**
+     * Retrieves the 8-bit color code (0-255) of this ANSI color.
+     *
+     * @return The color code (0-255).
+     */
+    @Override
+    public int getCode() {
+        return this.code;
+    }
+
+    /**
      * Returns a hash code for this {@code Ansi8BitColor} object.
      *
      * @return A hash code value for this object.
@@ -164,6 +118,52 @@ public class Ansi8BitColor implements AnsiElement {
     @Override
     public String toString() {
         return this.prefix + this.code;
+    }
+
+    /**
+     * Converts this {@code Ansi8BitColor} to its background representation. If this instance is already a background
+     * color, it returns itself.
+     *
+     * @return An {@code Ansi8BitColor} instance representing the background version of this color.
+     */
+    public Ansi8BitColor asBackground() {
+        if (PREFIX_BACK.equals(this.prefix)) {
+            return this;
+        }
+        return Ansi8BitColor.background(this.code);
+    }
+
+    /**
+     * Converts this {@code Ansi8BitColor} to its foreground representation. If this instance is already a foreground
+     * color, it returns itself.
+     *
+     * @return An {@code Ansi8BitColor} instance representing the foreground version of this color.
+     */
+    public Ansi8BitColor asForeground() {
+        if (PREFIX_FORE.equals(this.prefix)) {
+            return this;
+        }
+        return Ansi8BitColor.foreground(this.code);
+    }
+
+    /**
+     * Creates an {@code Ansi8BitColor} instance representing a background color.
+     *
+     * @param code The 8-bit color code (0-255).
+     * @return A new {@code Ansi8BitColor} instance for a background color.
+     */
+    public static Ansi8BitColor background(int code) {
+        return new Ansi8BitColor(PREFIX_BACK, code);
+    }
+
+    /**
+     * Creates an {@code Ansi8BitColor} instance representing a foreground color.
+     *
+     * @param code The 8-bit color code (0-255).
+     * @return A new {@code Ansi8BitColor} instance for a foreground color.
+     */
+    public static Ansi8BitColor foreground(int code) {
+        return new Ansi8BitColor(PREFIX_FORE, code);
     }
 
 }

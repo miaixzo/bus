@@ -29,20 +29,20 @@ import org.miaixz.bus.core.lang.Normal;
 public interface Matcher extends Complex {
 
     /**
-     * Gets the transaction type.
-     *
-     * @return The transaction type.
-     */
-    default String type() {
-        return Normal.NULL;
-    }
-
-    /**
      * Gets the transaction description.
      *
      * @return The transaction description.
      */
     default String desc() {
+        return Normal.NULL;
+    }
+
+    /**
+     * Gets the transaction type.
+     *
+     * @return The transaction type.
+     */
+    default String type() {
         return Normal.NULL;
     }
 

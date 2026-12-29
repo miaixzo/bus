@@ -55,34 +55,13 @@ public class TwelveStar extends Samsara {
     }
 
     /**
-     * Creates a {@code TwelveStar} instance from its index.
+     * Gets the next {@code TwelveStar} in the cycle.
      *
-     * @param index The index of the deity.
-     * @return A new {@code TwelveStar} instance.
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code TwelveStar} instance.
      */
-    public static TwelveStar fromIndex(int index) {
-        return new TwelveStar(index);
-    }
-
-    /**
-     * Creates a {@code TwelveStar} instance from its name.
-     *
-     * @param name The name of the deity.
-     * @return A new {@code TwelveStar} instance.
-     */
-    public static TwelveStar fromName(String name) {
-        return new TwelveStar(name);
-    }
-
-    /**
-     * Calculates the deity for a parent and base sixty cycle.
-     *
-     * @param parent the enclosing month or day
-     * @param base   the day or hour
-     * @return the deity
-     */
-    protected static TwelveStar fromSixtyCycle(SixtyCycle parent, SixtyCycle base) {
-        return fromIndex(base.getEarthBranch().getIndex() + (8 - parent.getEarthBranch().getIndex() % 6) * 2);
+    public TwelveStar next(int n) {
+        return fromIndex(nextIndex(n));
     }
 
     /**
@@ -108,13 +87,23 @@ public class TwelveStar extends Samsara {
     }
 
     /**
-     * Gets the next {@code TwelveStar} in the cycle.
+     * Creates a {@code TwelveStar} instance from its index.
      *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code TwelveStar} instance.
+     * @param index The index of the deity.
+     * @return A new {@code TwelveStar} instance.
      */
-    public TwelveStar next(int n) {
-        return fromIndex(nextIndex(n));
+    public static TwelveStar fromIndex(int index) {
+        return new TwelveStar(index);
+    }
+
+    /**
+     * Creates a {@code TwelveStar} instance from its name.
+     *
+     * @param name The name of the deity.
+     * @return A new {@code TwelveStar} instance.
+     */
+    public static TwelveStar fromName(String name) {
+        return new TwelveStar(name);
     }
 
     /**
@@ -124,6 +113,17 @@ public class TwelveStar extends Samsara {
      */
     public Ecliptic getEcliptic() {
         return Ecliptic.fromIndex(new int[] { 0, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1 }[index]);
+    }
+
+    /**
+     * Calculates the deity for a parent and base sixty cycle.
+     *
+     * @param parent the enclosing month or day
+     * @param base   the day or hour
+     * @return the deity
+     */
+    protected static TwelveStar fromSixtyCycle(SixtyCycle parent, SixtyCycle base) {
+        return fromIndex(base.getEarthBranch().getIndex() + (8 - parent.getEarthBranch().getIndex() % 6) * 2);
     }
 
 }

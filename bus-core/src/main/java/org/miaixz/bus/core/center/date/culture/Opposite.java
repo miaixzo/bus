@@ -58,6 +58,16 @@ public enum Opposite {
     }
 
     /**
+     * Returns the name of this Yin or Yang.
+     *
+     * @return The name of this Yin or Yang.
+     */
+    @Override
+    public String toString() {
+        return getName();
+    }
+
+    /**
      * Retrieves an {@code Opposite} enum entry by its code.
      *
      * @param code The code of the Yin or Yang to retrieve.
@@ -109,16 +119,6 @@ public enum Opposite {
      */
     public String getName() {
         return name;
-    }
-
-    /**
-     * Returns the name of this Yin or Yang.
-     *
-     * @return The name of this Yin or Yang.
-     */
-    @Override
-    public String toString() {
-        return getName();
     }
 
 }

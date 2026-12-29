@@ -101,199 +101,6 @@ public class SamlClientDriver implements ProtocolDriver<SamlClientOptions> {
     }
 
     /**
-     * Creates the Redirect Binding signing operation backed by the exact external key loader and pure parser.
-     *
-     * @param options  trusted Source options
-     * @param services capability-limited Source services
-     * @return asynchronous exact-byte signing operation
-     */
-    private static RedirectBindingCodec.SigningOperation signingOperation(
-            final SamlClientOptions options,
-            final SourceServices services) {
-        return (keyId, algorithm, input, context, timeout) -> {
-            if (!options.signingKeyId().equals(keyId) || !options.signatureAlgorithm().equals(algorithm)
-                    || !services.policies().require(Protocol.SAML).algorithms().contains(algorithm)) {
-                return completed(rejected("SAML Redirect signing selection does not match Source options"));
-            }
-            final Instant now = timeout.clock().now();
-            final KeyLoader.Request query = new KeyLoader.Request(services.entry(), options.entityId(),
-                    Optional.of(keyId), org.miaixz.bus.auth.Builder.SIGNING, algorithm, now);
-            final CompletionStage<Outcome<KeyMaterial>> resolution;
-            try {
-                resolution = Outcome.mapStage(
-                        () -> services.keyLoader().load(query, context, timeout),
-                        loaded -> services.keyParser().parse(services.entry(), query, loaded));
-            } catch (RuntimeException exception) {
-                return completed(failed("SAML Redirect signing key resolution failed"));
-            }
-            if (resolution == null)
-                return completed(failed("SAML Redirect signing key loader returned no stage"));
-            return resolution.exceptionally(
-                    cause -> SamlClientDriver.<KeyMaterial>failed("SAML Redirect signing key resolution failed"))
-                    .thenApply(outcome -> switch (outcome) {
-                        case Outcome.Succeeded<KeyMaterial> success -> sign(
-                                success.value(),
-                                keyId,
-                                algorithm,
-                                input,
-                                now);
-                        case Outcome.Rejected<KeyMaterial> rejected -> Outcome.rejected(rejected.failure());
-                        case Outcome.Failed<KeyMaterial> failed -> Outcome.failed(failed.failure());
-                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                    });
-        };
-    }
-
-    /**
-     * Signs exact Redirect Binding bytes with a validated resolved private key.
-     *
-     * @param resolved  resolved key material
-     * @param keyId     expected key identifier
-     * @param algorithm expected XML Signature algorithm URI
-     * @param input     exact signed input bytes
-     * @param now       shared-clock validity instant
-     * @return signature bytes or a closed failure
-     */
-    private static Outcome<byte[]> sign(
-            final KeyMaterial resolved,
-            final String keyId,
-            final String algorithm,
-            final byte[] input,
-            final Instant now) {
-        try {
-            if (!keyId.equals(resolved.keyId()) || !algorithm.equals(resolved.algorithm())
-                    || !(resolved.key() instanceof PrivateKey privateKey) || now.isBefore(resolved.notBefore())
-                    || !now.isBefore(resolved.notAfter())) {
-                return rejected("Resolved SAML Redirect signing key does not match Source options");
-            }
-            final Sign signer = new Sign(coreAlgorithm(algorithm), new KeyPair(null, privateKey));
-            return Outcome.succeeded(signer.sign(input));
-        } catch (Exception exception) {
-            return failed("SAML Redirect signing failed");
-        }
-    }
-
-    /**
-     * Maps the implemented SAML signature-method URIs to exact JCA names.
-     *
-     * @param algorithm standard XML Signature method URI
-     * @return exact JCA signature algorithm
-     */
-    private static Algorithm coreAlgorithm(final String algorithm) {
-        return switch (algorithm) {
-            case "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256" -> Algorithm.SHA256WITHRSA;
-            case "http://www.w3.org/2001/04/xmldsig-more#rsa-sha384" -> Algorithm.SHA384WITHRSA;
-            case "http://www.w3.org/2001/04/xmldsig-more#rsa-sha512" -> Algorithm.SHA512WITHRSA;
-            case "http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha256" -> Algorithm.SHA256WITHECDSA;
-            case "http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha384" -> Algorithm.SHA384WITHECDSA;
-            case "http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha512" -> Algorithm.SHA512WITHECDSA;
-            default -> throw new ValidateException("Unsupported SAML Redirect signature algorithm");
-        };
-    }
-
-    /**
-     * Builds the exact capability set represented by configured Source endpoints.
-     *
-     * @param options validated Source options
-     * @return immutable endpoint-accurate capability manifest
-     */
-    private static Capability.Manifest manifest(final SamlClientOptions options) {
-        final List<Capability<?, ?>> capabilities = new ArrayList<>();
-        capabilities.add(SamlClientScheme.SINGLE_SIGN_ON);
-        if (options.singleLogoutServiceEndpoint().isPresent())
-            capabilities.add(SamlClientScheme.SINGLE_LOGOUT);
-        capabilities.add(SamlClientScheme.METADATA);
-        capabilities.add(SourceWorkflow.INITIATE);
-        capabilities.add(SourceWorkflow.COMPLETE);
-        return new Capability.Manifest(capabilities);
-    }
-
-    /**
-     * Creates an already completed outcome stage.
-     *
-     * @param outcome completed outcome
-     * @param <T>     success type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe expected signing rejection.
-     *
-     * @param description non-sensitive description
-     * @param <T>         expected success type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
-    }
-
-    /**
-     * Creates a safe operational signing failure.
-     *
-     * @param description non-sensitive description
-     * @param <T>         expected success type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final String description) {
-        return Outcome.failed(new Outcome.Failure(ErrorCode._500, description, new JsonValue.ObjectValue(Map.of())));
-    }
-
-    /**
-     * Returns the SAML service-provider scheme bound to this driver.
-     *
-     * @return immutable SAML Source scheme
-     */
-    @Override
-    public SamlClientScheme scheme() {
-        return new SamlClientScheme();
-    }
-
-    /**
-     * Narrows generic Source options to SAML client options.
-     *
-     * @param options generic Source options
-     * @return validated SAML client options
-     */
-    @Override
-    public SamlClientOptions require(final Options<?> options) {
-        if (options instanceof SamlClientOptions value) {
-            return value;
-        }
-        throw new ValidateException("SAML client driver requires SamlClientOptions");
-    }
-
-    /**
-     * Declares signing-key and certificate slots required by the SAML service provider.
-     *
-     * @param source  Source configuration
-     * @param options validated SAML client options
-     * @return exact project integration slots
-     */
-    @Override
-    public WorkerSlots slots(final Source source, final SamlClientOptions options) {
-        return WorkerSlots.of(WorkerSlots.Slot.KEY, WorkerSlots.Slot.CERTIFICATE);
-    }
-
-    /**
-     * Declares execution, state, replay, and security-policy services used by the SAML client.
-     *
-     * @param source  Source configuration
-     * @param options validated SAML client options
-     * @return exact framework dependencies
-     */
-    @Override
-    public Dependencies dependencies(final Source source, final SamlClientOptions options) {
-        return Dependencies.of(
-                Dependencies.Service.EXECUTOR,
-                Dependencies.Service.STATE_CACHE,
-                Dependencies.Service.REPLAY_CACHE,
-                Dependencies.Service.POLICIES);
-    }
-
-    /**
      * Consumes typed options and assembles one endpoint-accurate service-provider runtime.
      *
      * @param prepared one-time validated Source graph, Options and dependency declaration
@@ -346,6 +153,199 @@ public class SamlClientDriver implements ProtocolDriver<SamlClientOptions> {
     }
 
     /**
+     * Declares execution, state, replay, and security-policy services used by the SAML client.
+     *
+     * @param source  Source configuration
+     * @param options validated SAML client options
+     * @return exact framework dependencies
+     */
+    @Override
+    public Dependencies dependencies(final Source source, final SamlClientOptions options) {
+        return Dependencies.of(
+                Dependencies.Service.EXECUTOR,
+                Dependencies.Service.STATE_CACHE,
+                Dependencies.Service.REPLAY_CACHE,
+                Dependencies.Service.POLICIES);
+    }
+
+    /**
+     * Narrows generic Source options to SAML client options.
+     *
+     * @param options generic Source options
+     * @return validated SAML client options
+     */
+    @Override
+    public SamlClientOptions require(final Options<?> options) {
+        if (options instanceof SamlClientOptions value) {
+            return value;
+        }
+        throw new ValidateException("SAML client driver requires SamlClientOptions");
+    }
+
+    /**
+     * Returns the SAML service-provider scheme bound to this driver.
+     *
+     * @return immutable SAML Source scheme
+     */
+    @Override
+    public SamlClientScheme scheme() {
+        return new SamlClientScheme();
+    }
+
+    /**
+     * Declares signing-key and certificate slots required by the SAML service provider.
+     *
+     * @param source  Source configuration
+     * @param options validated SAML client options
+     * @return exact project integration slots
+     */
+    @Override
+    public WorkerSlots slots(final Source source, final SamlClientOptions options) {
+        return WorkerSlots.of(WorkerSlots.Slot.KEY, WorkerSlots.Slot.CERTIFICATE);
+    }
+
+    /**
+     * Creates an already completed outcome stage.
+     *
+     * @param outcome completed outcome
+     * @param <T>     success type
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Maps the implemented SAML signature-method URIs to exact JCA names.
+     *
+     * @param algorithm standard XML Signature method URI
+     * @return exact JCA signature algorithm
+     */
+    private static Algorithm coreAlgorithm(final String algorithm) {
+        return switch (algorithm) {
+            case "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256" -> Algorithm.SHA256WITHRSA;
+            case "http://www.w3.org/2001/04/xmldsig-more#rsa-sha384" -> Algorithm.SHA384WITHRSA;
+            case "http://www.w3.org/2001/04/xmldsig-more#rsa-sha512" -> Algorithm.SHA512WITHRSA;
+            case "http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha256" -> Algorithm.SHA256WITHECDSA;
+            case "http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha384" -> Algorithm.SHA384WITHECDSA;
+            case "http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha512" -> Algorithm.SHA512WITHECDSA;
+            default -> throw new ValidateException("Unsupported SAML Redirect signature algorithm");
+        };
+    }
+
+    /**
+     * Creates a safe operational signing failure.
+     *
+     * @param description non-sensitive description
+     * @param <T>         expected success type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final String description) {
+        return Outcome.failed(new Outcome.Failure(ErrorCode._500, description, new JsonValue.ObjectValue(Map.of())));
+    }
+
+    /**
+     * Builds the exact capability set represented by configured Source endpoints.
+     *
+     * @param options validated Source options
+     * @return immutable endpoint-accurate capability manifest
+     */
+    private static Capability.Manifest manifest(final SamlClientOptions options) {
+        final List<Capability<?, ?>> capabilities = new ArrayList<>();
+        capabilities.add(SamlClientScheme.SINGLE_SIGN_ON);
+        if (options.singleLogoutServiceEndpoint().isPresent())
+            capabilities.add(SamlClientScheme.SINGLE_LOGOUT);
+        capabilities.add(SamlClientScheme.METADATA);
+        capabilities.add(SourceWorkflow.INITIATE);
+        capabilities.add(SourceWorkflow.COMPLETE);
+        return new Capability.Manifest(capabilities);
+    }
+
+    /**
+     * Creates a safe expected signing rejection.
+     *
+     * @param description non-sensitive description
+     * @param <T>         expected success type
+     * @return rejected outcome
+     */
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
+    }
+
+    /**
+     * Signs exact Redirect Binding bytes with a validated resolved private key.
+     *
+     * @param resolved  resolved key material
+     * @param keyId     expected key identifier
+     * @param algorithm expected XML Signature algorithm URI
+     * @param input     exact signed input bytes
+     * @param now       shared-clock validity instant
+     * @return signature bytes or a closed failure
+     */
+    private static Outcome<byte[]> sign(
+            final KeyMaterial resolved,
+            final String keyId,
+            final String algorithm,
+            final byte[] input,
+            final Instant now) {
+        try {
+            if (!keyId.equals(resolved.keyId()) || !algorithm.equals(resolved.algorithm())
+                    || !(resolved.key() instanceof PrivateKey privateKey) || now.isBefore(resolved.notBefore())
+                    || !now.isBefore(resolved.notAfter())) {
+                return rejected("Resolved SAML Redirect signing key does not match Source options");
+            }
+            final Sign signer = new Sign(coreAlgorithm(algorithm), new KeyPair(null, privateKey));
+            return Outcome.succeeded(signer.sign(input));
+        } catch (Exception exception) {
+            return failed("SAML Redirect signing failed");
+        }
+    }
+
+    /**
+     * Creates the Redirect Binding signing operation backed by the exact external key loader and pure parser.
+     *
+     * @param options  trusted Source options
+     * @param services capability-limited Source services
+     * @return asynchronous exact-byte signing operation
+     */
+    private static RedirectBindingCodec.SigningOperation signingOperation(
+            final SamlClientOptions options,
+            final SourceServices services) {
+        return (keyId, algorithm, input, context, timeout) -> {
+            if (!options.signingKeyId().equals(keyId) || !options.signatureAlgorithm().equals(algorithm)
+                    || !services.policies().require(Protocol.SAML).algorithms().contains(algorithm)) {
+                return completed(rejected("SAML Redirect signing selection does not match Source options"));
+            }
+            final Instant now = timeout.clock().now();
+            final KeyLoader.Request query = new KeyLoader.Request(services.entry(), options.entityId(),
+                    Optional.of(keyId), org.miaixz.bus.auth.Builder.SIGNING, algorithm, now);
+            final CompletionStage<Outcome<KeyMaterial>> resolution;
+            try {
+                resolution = Outcome.mapStage(
+                        () -> services.keyLoader().load(query, context, timeout),
+                        loaded -> services.keyParser().parse(services.entry(), query, loaded));
+            } catch (RuntimeException exception) {
+                return completed(failed("SAML Redirect signing key resolution failed"));
+            }
+            if (resolution == null)
+                return completed(failed("SAML Redirect signing key loader returned no stage"));
+            return resolution.exceptionally(
+                    cause -> SamlClientDriver.<KeyMaterial>failed("SAML Redirect signing key resolution failed"))
+                    .thenApply(outcome -> switch (outcome) {
+                        case Outcome.Succeeded<KeyMaterial> success -> sign(
+                                success.value(),
+                                keyId,
+                                algorithm,
+                                input,
+                                now);
+                        case Outcome.Rejected<KeyMaterial> rejected -> Outcome.rejected(rejected.failure());
+                        case Outcome.Failed<KeyMaterial> failed -> Outcome.failed(failed.failure());
+                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                    });
+        };
+    }
+
+    /**
      * Routes exact declared SAML Source capabilities to the compiled service-provider facade.
      */
     private static final class CompiledClient implements SourceWorker {
@@ -377,43 +377,6 @@ public class SamlClientDriver implements ProtocolDriver<SamlClientOptions> {
             this.manifest = Assert.notNull(manifest, "SAML Source manifest must not be null");
             this.serviceProvider = Assert.notNull(serviceProvider, "SAML service-provider facade must not be null");
             this.adapter = Assert.notNull(adapter, "SAML Source browser adapter must not be null");
-        }
-
-        /**
-         * Returns a safe rejection for an undeclared capability.
-         *
-         * @param <S> expected success type
-         * @return completed not-found outcome
-         */
-        private static <S> CompletionStage<Outcome<S>> missing() {
-            return completed(
-                    Outcome.rejected(
-                            new Outcome.Failure(ErrorCode._404, "SAML Source capability is not available",
-                                    new JsonValue.ObjectValue(Map.of()))));
-        }
-
-        /**
-         * Returns a safe rejection for a request or response class mismatch.
-         *
-         * @param <S> expected success type
-         * @return completed bad-request outcome
-         */
-        private static <S> CompletionStage<Outcome<S>> mismatch() {
-            return completed(
-                    Outcome.rejected(
-                            new Outcome.Failure(ErrorCode._400,
-                                    "SAML Source capability type does not match the request",
-                                    new JsonValue.ObjectValue(Map.of()))));
-        }
-
-        /**
-         * Returns the exact endpoint-backed capability manifest.
-         *
-         * @return immutable SAML Source manifest
-         */
-        @Override
-        public Capability.Manifest manifest() {
-            return manifest;
         }
 
         /**
@@ -475,6 +438,43 @@ public class SamlClientDriver implements ProtocolDriver<SamlClientOptions> {
                 return Outcome.narrow(adapter.complete(callback, context, timeout), capability.responseType());
             }
             return missing();
+        }
+
+        /**
+         * Returns the exact endpoint-backed capability manifest.
+         *
+         * @return immutable SAML Source manifest
+         */
+        @Override
+        public Capability.Manifest manifest() {
+            return manifest;
+        }
+
+        /**
+         * Returns a safe rejection for a request or response class mismatch.
+         *
+         * @param <S> expected success type
+         * @return completed bad-request outcome
+         */
+        private static <S> CompletionStage<Outcome<S>> mismatch() {
+            return completed(
+                    Outcome.rejected(
+                            new Outcome.Failure(ErrorCode._400,
+                                    "SAML Source capability type does not match the request",
+                                    new JsonValue.ObjectValue(Map.of()))));
+        }
+
+        /**
+         * Returns a safe rejection for an undeclared capability.
+         *
+         * @param <S> expected success type
+         * @return completed not-found outcome
+         */
+        private static <S> CompletionStage<Outcome<S>> missing() {
+            return completed(
+                    Outcome.rejected(
+                            new Outcome.Failure(ErrorCode._404, "SAML Source capability is not available",
+                                    new JsonValue.ObjectValue(Map.of()))));
         }
 
     }
@@ -585,87 +585,23 @@ public class SamlClientDriver implements ProtocolDriver<SamlClientOptions> {
         }
 
         /**
-         * Reads one safe text-only AttributeValue and ignores complex XML values.
+         * Builds the exact standard Authentication Request used by browser initiation.
          *
-         * @param xml complete trusted AttributeValue element
-         * @return decoded text, or {@code null} for a complex element
+         * @param requestId unpredictable XML ID and RelayState
+         * @param now       shared-clock issue instant
+         * @return standard service-provider Authentication Request
          */
-        private static String textAttributeValue(final byte[] xml) {
-            try {
-                final DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-                factory.setNamespaceAware(true);
-                factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-                factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
-                factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
-                factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
-                factory.setXIncludeAware(false);
-                factory.setExpandEntityReferences(false);
-                factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, Normal.EMPTY);
-                factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, Normal.EMPTY);
-                final Element root = factory.newDocumentBuilder().parse(new ByteArrayInputStream(xml))
-                        .getDocumentElement();
-                if (!Saml.Namespaces.ASSERTION.equals(root.getNamespaceURI())
-                        || !"AttributeValue".equals(root.getLocalName()))
-                    return null;
-                for (Node child = root.getFirstChild(); child != null; child = child.getNextSibling()) {
-                    if (child.getNodeType() == Node.ELEMENT_NODE)
-                        return null;
-                }
-                return root.getTextContent();
-            } catch (Exception exception) {
-                return null;
-            }
-        }
-
-        /**
-         * Validates common invocation containers.
-         *
-         * @param context immutable invocation context
-         * @param timeout shared end-to-end timeout
-         * @throws IllegalArgumentException if a component is {@code null}
-         */
-        private static void invocation(final Context context, final Timeout timeout) {
-            Assert.notNull(context, "SAML Source invocation context must not be null");
-            Assert.notNull(timeout, "SAML Source invocation timeout must not be null");
-        }
-
-        /**
-         * Starts one service-provider initiated Web Browser SSO interaction.
-         *
-         * @param request Source-bound browser start request
-         * @param context immutable invocation context
-         * @param timeout shared end-to-end timeout
-         * @return stage containing a redirect and durable one-time correlation
-         */
-        private CompletionStage<Outcome<SourceWorkflow.Stage>> initiate(
-                final SourceWorkflow.Request.BrowserStart request,
-                final Context context,
-                final Timeout timeout) {
-            Assert.notNull(request, "SAML browser start request must not be null");
-            invocation(context, timeout);
-            if (!sourceId.equals(request.sourceId())
-                    || !options.assertionConsumerServiceUrl().equals(request.callbackTarget().redirectUri())) {
-                return completed(rejected("SAML browser start does not match the configured Source callback"));
-            }
-            if (timeout.expired())
-                return completed(failed("SAML browser initiation has no remaining timeout"));
-            final String requestId = Symbol.C_UNDERLINE + UUID.randomUUID().toString(true);
-            final Instant now = timeout.clock().now();
-            final Instant expiresAt = now.plus(BROWSER_INTERACTION_LIFETIME);
-            final Callback.Correlation correlation = new Callback.Correlation(sourceId, requestId, Optional.empty(),
-                    expiresAt);
-            final AuthnRequest authenticationRequest = authenticationRequest(requestId, now);
-            return serviceProvider.singleSignOn(authenticationRequest, Optional.of(requestId), context, timeout)
-                    .thenCompose(outcome -> switch (outcome) {
-                        case Outcome.Succeeded<Url> success -> store(
-                                correlation,
-                                success.value().toString(),
-                                context,
-                                timeout);
-                        case Outcome.Rejected<Url> rejected -> completed(Outcome.rejected(rejected.failure()));
-                        case Outcome.Failed<Url> failed -> completed(Outcome.failed(failed.failure()));
-                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                    });
+        private AuthnRequest authenticationRequest(final String requestId, final Instant now) {
+            final Issuer issuer = new Issuer(new NameID(options.entityId(), Optional.empty(), Optional.empty(),
+                    Optional.of(Saml.NameIdFormats.ENTITY), Optional.empty()));
+            final NameIDPolicy nameIdPolicy = new NameIDPolicy(Optional.of(Saml.NameIdFormats.PERSISTENT),
+                    Optional.empty(), Optional.of(Boolean.TRUE));
+            return new AuthnRequest(requestId, "2.0", now,
+                    Optional.of(options.singleSignOnServiceEndpoint().url().toString()), Optional.empty(),
+                    Optional.of(issuer), Optional.empty(), List.of(), Optional.empty(), Optional.of(nameIdPolicy),
+                    Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+                    Optional.of(SamlBinding.HTTP_POST), Optional.empty(),
+                    Optional.of(options.assertionConsumerServiceUrl()), Optional.empty(), Optional.empty());
         }
 
         /**
@@ -725,6 +661,104 @@ public class SamlClientDriver implements ProtocolDriver<SamlClientOptions> {
         }
 
         /**
+         * Maps exactly one authenticated SAML assertion to a verified external identity.
+         *
+         * @param response   fully validated successful SAML Response
+         * @param verifiedAt shared-clock verification instant
+         * @return successful application-level result or a deterministic rejection
+         */
+        private Outcome<Identity> identity(final Response response, final Instant verifiedAt) {
+            Assertion selected = null;
+            NameID identifier = null;
+            for (Response.AssertionContent content : response.assertions()) {
+                if (!(content instanceof Response.PlainAssertion plain))
+                    continue;
+                final Assertion assertion = plain.assertion();
+                final Subject subject = assertion.subject().getOrNull();
+                final Subject.Identifier choice = subject == null ? null : subject.identifier().getOrNull();
+                final boolean authenticated = assertion.statements().stream()
+                        .anyMatch(Assertion.AuthenticationStatement.class::isInstance);
+                if (choice instanceof Subject.NamedIdentifier named && authenticated) {
+                    if (selected != null)
+                        return rejected("SAML Response contains ambiguous authenticated identities");
+                    selected = assertion;
+                    identifier = named.value();
+                }
+            }
+            if (selected == null || identifier == null || identifier.value().isBlank()) {
+                return rejected("SAML Response does not contain one authenticated NameID subject");
+            }
+            final JsonValue.ObjectValue attributes = attributes(selected);
+            final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
+                    new Evidence.Claim("saml_subject", new JsonValue.StringValue(identifier.value()),
+                            options.identityProviderEntityId(), verifiedAt));
+            final Identity identity = new Identity(sourceId, identifier.value(), attributes, List.of(evidence));
+            return Outcome.succeeded(identity);
+        }
+
+        /**
+         * Starts one service-provider initiated Web Browser SSO interaction.
+         *
+         * @param request Source-bound browser start request
+         * @param context immutable invocation context
+         * @param timeout shared end-to-end timeout
+         * @return stage containing a redirect and durable one-time correlation
+         */
+        private CompletionStage<Outcome<SourceWorkflow.Stage>> initiate(
+                final SourceWorkflow.Request.BrowserStart request,
+                final Context context,
+                final Timeout timeout) {
+            Assert.notNull(request, "SAML browser start request must not be null");
+            invocation(context, timeout);
+            if (!sourceId.equals(request.sourceId())
+                    || !options.assertionConsumerServiceUrl().equals(request.callbackTarget().redirectUri())) {
+                return completed(rejected("SAML browser start does not match the configured Source callback"));
+            }
+            if (timeout.expired())
+                return completed(failed("SAML browser initiation has no remaining timeout"));
+            final String requestId = Symbol.C_UNDERLINE + UUID.randomUUID().toString(true);
+            final Instant now = timeout.clock().now();
+            final Instant expiresAt = now.plus(BROWSER_INTERACTION_LIFETIME);
+            final Callback.Correlation correlation = new Callback.Correlation(sourceId, requestId, Optional.empty(),
+                    expiresAt);
+            final AuthnRequest authenticationRequest = authenticationRequest(requestId, now);
+            return serviceProvider.singleSignOn(authenticationRequest, Optional.of(requestId), context, timeout)
+                    .thenCompose(outcome -> switch (outcome) {
+                        case Outcome.Succeeded<Url> success -> store(
+                                correlation,
+                                success.value().toString(),
+                                context,
+                                timeout);
+                        case Outcome.Rejected<Url> rejected -> completed(Outcome.rejected(rejected.failure()));
+                        case Outcome.Failed<Url> failed -> completed(Outcome.failed(failed.failure()));
+                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                    });
+        }
+
+        /**
+         * Validates common invocation containers.
+         *
+         * @param context immutable invocation context
+         * @param timeout shared end-to-end timeout
+         * @throws IllegalArgumentException if a component is {@code null}
+         */
+        private static void invocation(final Context context, final Timeout timeout) {
+            Assert.notNull(context, "SAML Source invocation context must not be null");
+            Assert.notNull(timeout, "SAML Source invocation timeout must not be null");
+        }
+
+        /**
+         * Produces the irreversible isolated StateCache key for one RelayState.
+         *
+         * @param state opaque RelayState value
+         * @return SHA-256 hexadecimal StateCache key
+         */
+        private String stateKey(final String state) {
+            return Builder.sha256Hex(
+                    tenantId + Symbol.C_NUL + sourceId + Symbol.C_NUL + BROWSER_STATE_PURPOSE + Symbol.C_NUL + state);
+        }
+
+        /**
          * Stores one-time correlation only after Redirect URL generation succeeds.
          *
          * @param correlation Source-bound correlation
@@ -759,6 +793,39 @@ public class SamlClientDriver implements ProtocolDriver<SamlClientOptions> {
                     return failed("SAML browser correlation identifier collided");
                 return Outcome.succeeded(new SourceWorkflow.Stage.Redirect(location, correlation));
             });
+        }
+
+        /**
+         * Reads one safe text-only AttributeValue and ignores complex XML values.
+         *
+         * @param xml complete trusted AttributeValue element
+         * @return decoded text, or {@code null} for a complex element
+         */
+        private static String textAttributeValue(final byte[] xml) {
+            try {
+                final DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+                factory.setNamespaceAware(true);
+                factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+                factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+                factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+                factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+                factory.setXIncludeAware(false);
+                factory.setExpandEntityReferences(false);
+                factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, Normal.EMPTY);
+                factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, Normal.EMPTY);
+                final Element root = factory.newDocumentBuilder().parse(new ByteArrayInputStream(xml))
+                        .getDocumentElement();
+                if (!Saml.Namespaces.ASSERTION.equals(root.getNamespaceURI())
+                        || !"AttributeValue".equals(root.getLocalName()))
+                    return null;
+                for (Node child = root.getFirstChild(); child != null; child = child.getNextSibling()) {
+                    if (child.getNodeType() == Node.ELEMENT_NODE)
+                        return null;
+                }
+                return root.getTextContent();
+            } catch (Exception exception) {
+                return null;
+            }
         }
 
         /**
@@ -801,73 +868,6 @@ public class SamlClientDriver implements ProtocolDriver<SamlClientOptions> {
                         case Outcome.Failed<Response> failed -> Outcome.failed(failed.failure());
                         default -> throw new IllegalStateException("Unsupported Outcome implementation");
                     });
-        }
-
-        /**
-         * Builds the exact standard Authentication Request used by browser initiation.
-         *
-         * @param requestId unpredictable XML ID and RelayState
-         * @param now       shared-clock issue instant
-         * @return standard service-provider Authentication Request
-         */
-        private AuthnRequest authenticationRequest(final String requestId, final Instant now) {
-            final Issuer issuer = new Issuer(new NameID(options.entityId(), Optional.empty(), Optional.empty(),
-                    Optional.of(Saml.NameIdFormats.ENTITY), Optional.empty()));
-            final NameIDPolicy nameIdPolicy = new NameIDPolicy(Optional.of(Saml.NameIdFormats.PERSISTENT),
-                    Optional.empty(), Optional.of(Boolean.TRUE));
-            return new AuthnRequest(requestId, "2.0", now,
-                    Optional.of(options.singleSignOnServiceEndpoint().url().toString()), Optional.empty(),
-                    Optional.of(issuer), Optional.empty(), List.of(), Optional.empty(), Optional.of(nameIdPolicy),
-                    Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                    Optional.of(SamlBinding.HTTP_POST), Optional.empty(),
-                    Optional.of(options.assertionConsumerServiceUrl()), Optional.empty(), Optional.empty());
-        }
-
-        /**
-         * Maps exactly one authenticated SAML assertion to a verified external identity.
-         *
-         * @param response   fully validated successful SAML Response
-         * @param verifiedAt shared-clock verification instant
-         * @return successful application-level result or a deterministic rejection
-         */
-        private Outcome<Identity> identity(final Response response, final Instant verifiedAt) {
-            Assertion selected = null;
-            NameID identifier = null;
-            for (Response.AssertionContent content : response.assertions()) {
-                if (!(content instanceof Response.PlainAssertion plain))
-                    continue;
-                final Assertion assertion = plain.assertion();
-                final Subject subject = assertion.subject().getOrNull();
-                final Subject.Identifier choice = subject == null ? null : subject.identifier().getOrNull();
-                final boolean authenticated = assertion.statements().stream()
-                        .anyMatch(Assertion.AuthenticationStatement.class::isInstance);
-                if (choice instanceof Subject.NamedIdentifier named && authenticated) {
-                    if (selected != null)
-                        return rejected("SAML Response contains ambiguous authenticated identities");
-                    selected = assertion;
-                    identifier = named.value();
-                }
-            }
-            if (selected == null || identifier == null || identifier.value().isBlank()) {
-                return rejected("SAML Response does not contain one authenticated NameID subject");
-            }
-            final JsonValue.ObjectValue attributes = attributes(selected);
-            final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
-                    new Evidence.Claim("saml_subject", new JsonValue.StringValue(identifier.value()),
-                            options.identityProviderEntityId(), verifiedAt));
-            final Identity identity = new Identity(sourceId, identifier.value(), attributes, List.of(evidence));
-            return Outcome.succeeded(identity);
-        }
-
-        /**
-         * Produces the irreversible isolated StateCache key for one RelayState.
-         *
-         * @param state opaque RelayState value
-         * @return SHA-256 hexadecimal StateCache key
-         */
-        private String stateKey(final String state) {
-            return Builder.sha256Hex(
-                    tenantId + Symbol.C_NUL + sourceId + Symbol.C_NUL + BROWSER_STATE_PURPOSE + Symbol.C_NUL + state);
         }
 
     }

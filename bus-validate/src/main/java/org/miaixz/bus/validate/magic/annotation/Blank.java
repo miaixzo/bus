@@ -52,17 +52,17 @@ public @interface Blank {
     String desc() default ErrorCode._BLANK_VALUE;
 
     /**
-     * The validation groups this constraint belongs to.
-     *
-     * @return an array of group names.
-     */
-    String[] group() default {};
-
-    /**
      * The name of the field being validated.
      *
      * @return the field name.
      */
     String field() default Builder.DEFAULT_FIELD;
+
+    /**
+     * The validation groups this constraint belongs to.
+     *
+     * @return an array of group names.
+     */
+    String[] group() default {};
 
 }

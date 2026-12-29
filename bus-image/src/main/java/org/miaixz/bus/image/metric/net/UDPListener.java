@@ -82,6 +82,37 @@ public class UDPListener implements Listener {
     }
 
     /**
+     * Executes the close operation.
+     *
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public void close() throws IOException {
+        try {
+            ds.close();
+        } catch (Throwable e) {
+            // Ignore errors when closing datagram socket
+            Logger.error(
+                    false,
+                    "Image",
+                    e,
+                    "UDP listener close failed: endpoint={}, exception={}",
+                    ds.getLocalSocketAddress(),
+                    e.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * Gets the end point.
+     *
+     * @return the end point.
+     */
+    @Override
+    public SocketAddress getEndPoint() {
+        return ds.getLocalSocketAddress();
+    }
+
+    /**
      * Executes the listen operation.
      */
     public void listen() {
@@ -110,37 +141,6 @@ public class UDPListener implements Listener {
                 Logger.error(false, "Image", "Exception on listing on {}:", sockAddr, e);
         }
         Logger.info(false, "Image", "Stop UDP listener on {}", sockAddr);
-    }
-
-    /**
-     * Gets the end point.
-     *
-     * @return the end point.
-     */
-    @Override
-    public SocketAddress getEndPoint() {
-        return ds.getLocalSocketAddress();
-    }
-
-    /**
-     * Executes the close operation.
-     *
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public void close() throws IOException {
-        try {
-            ds.close();
-        } catch (Throwable e) {
-            // Ignore errors when closing datagram socket
-            Logger.error(
-                    false,
-                    "Image",
-                    e,
-                    "UDP listener close failed: endpoint={}, exception={}",
-                    ds.getLocalSocketAddress(),
-                    e.getClass().getSimpleName());
-        }
     }
 
 }

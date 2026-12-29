@@ -55,6 +55,93 @@ final class FreeBsdComputerSystem extends AbstractComputerSystem {
     private final SupplierX<Tuple> manufModelSerialUuidVers = Memoizer.memoize(this::readSmbios);
 
     /**
+     * Creates the baseboard.
+     *
+     * @return the create baseboard result
+     */
+    @Override
+    public Baseboard createBaseboard() {
+        Map<String, String> environment = kenv.get();
+        String manufacturer = Parsing.getStringValueOrEmpty(environment.get("smbios.planar.maker"));
+        String model = Parsing.getStringValueOrEmpty(environment.get("smbios.planar.product"));
+        String serial = Parsing.getStringValueOrEmpty(environment.get("smbios.planar.serial"));
+        String version = Parsing.getStringValueOrEmpty(environment.get("smbios.planar.version"));
+        if (manufacturer.isEmpty() || model.isEmpty() || serial.isEmpty() || version.isEmpty()) {
+            Tuple system = manufModelSerialUuidVers.get();
+            return new UnixBaseboard(Parsing.getStringValueOrDefault(manufacturer, system.get(Normal._0)),
+                    Parsing.getStringValueOrDefault(model, system.get(Normal._1)),
+                    Parsing.getStringValueOrDefault(serial, system.get(Normal._2)),
+                    Parsing.getStringValueOrDefault(version, system.get(Normal._4)));
+        }
+        return new UnixBaseboard(manufacturer, model, serial, version);
+    }
+
+    /**
+     * Creates the firmware.
+     *
+     * @return the create firmware result
+     */
+    @Override
+    public Firmware createFirmware() {
+        return new FreeBsdFirmware();
+    }
+
+    /**
+     * Returns the hardware uuid.
+     *
+     * @return the get hardware uuid result
+     */
+    @Override
+    public String getHardwareUUID() {
+        return manufModelSerialUuidVers.get().get(3);
+    }
+
+    /**
+     * Returns the manufacturer.
+     *
+     * @return the get manufacturer result
+     */
+    @Override
+    public String getManufacturer() {
+        return manufModelSerialUuidVers.get().get(0);
+    }
+
+    /**
+     * Returns the model.
+     *
+     * @return the get model result
+     */
+    @Override
+    public String getModel() {
+        return manufModelSerialUuidVers.get().get(1);
+    }
+
+    /**
+     * Returns the serial number.
+     *
+     * @return the get serial number result
+     */
+    @Override
+    public String getSerialNumber() {
+        return manufModelSerialUuidVers.get().get(2);
+    }
+
+    /**
+     * Queries the system serial number.
+     *
+     * @return the query system serial number result
+     */
+    private static String querySystemSerialNumber() {
+        String marker = "system.hardware.serial =";
+        for (String checkLine : Executor.runNative("lshal")) {
+            if (checkLine.contains(marker)) {
+                return Parsing.getSingleQuoteStringValue(checkLine);
+            }
+        }
+        return Normal.UNKNOWN;
+    }
+
+    /**
      * Reads SMBIOS system values from the kernel environment and fills missing values from {@code dmidecode}.
      *
      * @return the read dmi decode result
@@ -121,93 +208,6 @@ final class FreeBsdComputerSystem extends AbstractComputerSystem {
                 StringKit.isBlank(model) ? Normal.UNKNOWN : model,
                 StringKit.isBlank(serialNumber) ? Normal.UNKNOWN : serialNumber,
                 StringKit.isBlank(uuid) ? Normal.UNKNOWN : uuid, StringKit.isBlank(version) ? Normal.UNKNOWN : version);
-    }
-
-    /**
-     * Queries the system serial number.
-     *
-     * @return the query system serial number result
-     */
-    private static String querySystemSerialNumber() {
-        String marker = "system.hardware.serial =";
-        for (String checkLine : Executor.runNative("lshal")) {
-            if (checkLine.contains(marker)) {
-                return Parsing.getSingleQuoteStringValue(checkLine);
-            }
-        }
-        return Normal.UNKNOWN;
-    }
-
-    /**
-     * Returns the manufacturer.
-     *
-     * @return the get manufacturer result
-     */
-    @Override
-    public String getManufacturer() {
-        return manufModelSerialUuidVers.get().get(0);
-    }
-
-    /**
-     * Returns the model.
-     *
-     * @return the get model result
-     */
-    @Override
-    public String getModel() {
-        return manufModelSerialUuidVers.get().get(1);
-    }
-
-    /**
-     * Returns the serial number.
-     *
-     * @return the get serial number result
-     */
-    @Override
-    public String getSerialNumber() {
-        return manufModelSerialUuidVers.get().get(2);
-    }
-
-    /**
-     * Returns the hardware uuid.
-     *
-     * @return the get hardware uuid result
-     */
-    @Override
-    public String getHardwareUUID() {
-        return manufModelSerialUuidVers.get().get(3);
-    }
-
-    /**
-     * Creates the firmware.
-     *
-     * @return the create firmware result
-     */
-    @Override
-    public Firmware createFirmware() {
-        return new FreeBsdFirmware();
-    }
-
-    /**
-     * Creates the baseboard.
-     *
-     * @return the create baseboard result
-     */
-    @Override
-    public Baseboard createBaseboard() {
-        Map<String, String> environment = kenv.get();
-        String manufacturer = Parsing.getStringValueOrEmpty(environment.get("smbios.planar.maker"));
-        String model = Parsing.getStringValueOrEmpty(environment.get("smbios.planar.product"));
-        String serial = Parsing.getStringValueOrEmpty(environment.get("smbios.planar.serial"));
-        String version = Parsing.getStringValueOrEmpty(environment.get("smbios.planar.version"));
-        if (manufacturer.isEmpty() || model.isEmpty() || serial.isEmpty() || version.isEmpty()) {
-            Tuple system = manufModelSerialUuidVers.get();
-            return new UnixBaseboard(Parsing.getStringValueOrDefault(manufacturer, system.get(Normal._0)),
-                    Parsing.getStringValueOrDefault(model, system.get(Normal._1)),
-                    Parsing.getStringValueOrDefault(serial, system.get(Normal._2)),
-                    Parsing.getStringValueOrDefault(version, system.get(Normal._4)));
-        }
-        return new UnixBaseboard(manufacturer, model, serial, version);
     }
 
 }

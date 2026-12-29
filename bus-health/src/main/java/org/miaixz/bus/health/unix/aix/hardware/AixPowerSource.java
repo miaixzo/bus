@@ -72,16 +72,6 @@ public class AixPowerSource extends AbstractPowerSource {
     }
 
     /**
-     * Gets Battery Information. AIX does not provide any battery statistics, as most servers are not designed to be run
-     * on battery.
-     *
-     * @return An empty list.
-     */
-    public static List<PowerSource> getPowerSources() {
-        return Collections.emptyList();
-    }
-
-    /**
      * Queries the power sources.
      *
      * @return the query power sources result
@@ -89,6 +79,16 @@ public class AixPowerSource extends AbstractPowerSource {
     @Override
     protected List<PowerSource> queryPowerSources() {
         return getPowerSources();
+    }
+
+    /**
+     * Gets Battery Information. AIX does not provide any battery statistics, as most servers are not designed to be run
+     * on battery.
+     *
+     * @return An empty list.
+     */
+    public static List<PowerSource> getPowerSources() {
+        return Collections.emptyList();
     }
 
 }

@@ -88,12 +88,26 @@ public class Message<T> implements Serializable {
     }
 
     /**
-     * Returns the status selected for HTTP output.
+     * Creates an error response from a registered error descriptor.
      *
-     * @return HTTP status, or null for the business envelope
+     * @param errors the registered error descriptor
+     * @param <T>    the expected response payload type
+     * @return an error response
      */
-    public Integer status() {
-        return status;
+    public static <T> Message<T> failure(Errors errors) {
+        return Message.<T>builder().code(errors.getKey()).desc(errors.getValue()).build();
+    }
+
+    /**
+     * Creates an error response with an explicit code and message.
+     *
+     * @param code the response code
+     * @param desc the response message
+     * @param <T>  the expected response payload type
+     * @return an error response
+     */
+    public static <T> Message<T> failure(String code, String desc) {
+        return Message.<T>builder().code(code).desc(desc).build();
     }
 
     /**
@@ -127,6 +141,15 @@ public class Message<T> implements Serializable {
     }
 
     /**
+     * Returns the status selected for HTTP output.
+     *
+     * @return HTTP status, or null for the business envelope
+     */
+    public Integer status() {
+        return status;
+    }
+
+    /**
      * Creates a successful response using the standard code, description, and data fields.
      *
      * @param data the response payload
@@ -147,29 +170,6 @@ public class Message<T> implements Serializable {
      */
     public static <T> Message<T> success(Errors errors, T data) {
         return Message.<T>builder().code(errors.getKey()).desc(errors.getValue()).data(data).build();
-    }
-
-    /**
-     * Creates an error response from a registered error descriptor.
-     *
-     * @param errors the registered error descriptor
-     * @param <T>    the expected response payload type
-     * @return an error response
-     */
-    public static <T> Message<T> failure(Errors errors) {
-        return Message.<T>builder().code(errors.getKey()).desc(errors.getValue()).build();
-    }
-
-    /**
-     * Creates an error response with an explicit code and message.
-     *
-     * @param code the response code
-     * @param desc the response message
-     * @param <T>  the expected response payload type
-     * @return an error response
-     */
-    public static <T> Message<T> failure(String code, String desc) {
-        return Message.<T>builder().code(code).desc(desc).build();
     }
 
 }

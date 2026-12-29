@@ -41,16 +41,6 @@ public class VkConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Vk platform key.
-     *
-     * @return stable Vk platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return VkManifest.ID;
-    }
-
-    /**
      * Binds the Vk manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -61,6 +51,16 @@ public class VkConnector implements VendorConnector {
                 new VkManifest(),
                 VendorRegistry.options(VkOptions::new),
                 List.of(VendorRegistry.adapter(VkManifest.class, VkSourceAdapter::new, VkManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable Vk platform key.
+     *
+     * @return stable Vk platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return VkManifest.ID;
     }
 
 }

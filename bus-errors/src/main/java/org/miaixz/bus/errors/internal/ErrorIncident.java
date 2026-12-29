@@ -39,21 +39,21 @@ public final class ErrorIncident {
     private final AtomicBoolean reported = new AtomicBoolean();
 
     /**
-     * Grants the terminal action to the first caller.
-     *
-     * @return whether this caller owns the terminal write or protocol action
-     */
-    public boolean claimTermination() {
-        return this.terminating.compareAndSet(false, true);
-    }
-
-    /**
      * Grants final observation to the first caller.
      *
      * @return whether this caller owns the final observation
      */
     public boolean claimObservation() {
         return this.reported.compareAndSet(false, true);
+    }
+
+    /**
+     * Grants the terminal action to the first caller.
+     *
+     * @return whether this caller owns the terminal write or protocol action
+     */
+    public boolean claimTermination() {
+        return this.terminating.compareAndSet(false, true);
     }
 
 }

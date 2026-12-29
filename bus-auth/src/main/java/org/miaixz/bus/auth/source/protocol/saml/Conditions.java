@@ -81,13 +81,6 @@ public record Conditions(Optional<Instant> notBefore, Optional<Instant> notOnOrA
     }
 
     /**
-     * Seals the SAML assertion condition choice retained by the model.
-     */
-    public interface Condition {
-
-    }
-
-    /**
      * Wraps one typed AudienceRestriction condition.
      *
      * @param restriction audience restriction applied to the assertion
@@ -171,6 +164,13 @@ public record Conditions(Optional<Instant> notBefore, Optional<Instant> notOnOrA
         public byte[] xml() {
             return xml.clone();
         }
+
+    }
+
+    /**
+     * Seals the SAML assertion condition choice retained by the model.
+     */
+    public interface Condition {
 
     }
 

@@ -49,11 +49,33 @@ import org.miaixz.bus.extra.json.JsonValue;
 public interface VendorManifest<O extends VendorOptions<?>> {
 
     /**
-     * Returns the stable identifier of the platform described by this manifest.
+     * Returns the verified formal standards basis for one exact variant.
+     * <p>
+     * Vendor transports and authorization exchanges do not imply conformance automatically. Implementations override
+     * this method only after the selected variant has been checked against a formal standard profile.
+     * </p>
      *
-     * @return platform identifier
+     * @param variant exact variant identifier
+     * @return verified conformance declaration or empty
      */
-    Vendor.Id vendor();
+    default Optional<Conformance> conformance(final Vendor.Variant variant) {
+        variant(Assert.notNull(variant, "Vendor conformance variant must not be null"));
+        return Optional.empty();
+    }
+
+    /**
+     * Returns the management form for this platform's immutable options type.
+     * <p>
+     * A platform may override the common Vendor fields when it has additional template inputs.
+     * </p>
+     *
+     * @param variant exact platform variant whose form is requested
+     * @return immutable platform options form
+     */
+    default Scheme.Form form(final Vendor.Variant variant) {
+        final Variant selected = variant(Assert.notNull(variant, "Vendor form variant must not be null"));
+        return Forms.common(selected);
+    }
 
     /**
      * Returns immutable presentation metadata for management and discovery views.
@@ -84,13 +106,6 @@ public interface VendorManifest<O extends VendorOptions<?>> {
     }
 
     /**
-     * Returns all supported variants in deterministic declaration order.
-     *
-     * @return immutable non-empty variants
-     */
-    List<Variant> variants();
-
-    /**
      * Returns the unique platform variant under the requested identifier.
      *
      * @param variant requested variant identifier
@@ -100,32 +115,72 @@ public interface VendorManifest<O extends VendorOptions<?>> {
     Variant variant(Vendor.Variant variant);
 
     /**
-     * Returns the management form for this platform's immutable options type.
-     * <p>
-     * A platform may override the common Vendor fields when it has additional template inputs.
-     * </p>
+     * Returns all supported variants in deterministic declaration order.
      *
-     * @param variant exact platform variant whose form is requested
-     * @return immutable platform options form
+     * @return immutable non-empty variants
      */
-    default Scheme.Form form(final Vendor.Variant variant) {
-        final Variant selected = variant(Assert.notNull(variant, "Vendor form variant must not be null"));
-        return Forms.common(selected);
-    }
+    List<Variant> variants();
 
     /**
-     * Returns the verified formal standards basis for one exact variant.
-     * <p>
-     * Vendor transports and authorization exchanges do not imply conformance automatically. Implementations override
-     * this method only after the selected variant has been checked against a formal standard profile.
-     * </p>
+     * Returns the stable identifier of the platform described by this manifest.
      *
-     * @param variant exact variant identifier
-     * @return verified conformance declaration or empty
+     * @return platform identifier
      */
-    default Optional<Conformance> conformance(final Vendor.Variant variant) {
-        variant(Assert.notNull(variant, "Vendor conformance variant must not be null"));
-        return Optional.empty();
+    Vendor.Id vendor();
+
+    /**
+     * Carries the framework-owned immutable authentication facts for one exact platform variant.
+     *
+     * @param platform           stable identifier of the owning platform manifest
+     * @param variant            stable platform variant identifier
+     * @param protocol           actual industry-standard or proprietary wire protocol
+     * @param pkce               immutable platform PKCE policy
+     * @param credentialType     exact credential material required by this variant
+     * @param defaultScopes      ordered framework defaults for authorization requests
+     * @param targets            official fixed or constrained-template platform targets
+     * @param capabilityManifest fully implemented capability manifest
+     * @param deviations         documented platform deviations from the selected protocol
+     */
+    record Variant(Vendor.Id platform, Vendor.Variant variant, Protocol protocol, Pkce pkce,
+            Credential.Type credentialType, List<String> defaultScopes, VendorTargets targets,
+            Capability.Manifest capabilityManifest, List<VendorDeviation> deviations) {
+
+        /**
+         * Validates and freezes one platform variant.
+         *
+         * @param platform           stable identifier of the owning platform manifest
+         * @param variant            stable platform variant identifier
+         * @param protocol           actual industry-standard or proprietary wire protocol
+         * @param pkce               immutable platform PKCE policy
+         * @param credentialType     exact credential material required by this variant
+         * @param defaultScopes      ordered framework defaults for authorization requests
+         * @param targets            official fixed or constrained-template platform targets
+         * @param capabilityManifest fully implemented capability manifest
+         * @param deviations         documented platform deviations from the selected protocol
+         * @throws IllegalArgumentException if a component or collection item is {@code null}
+         */
+        public Variant {
+            platform = Assert.notNull(platform, "Variant manifest platform must not be null");
+            variant = Assert.notNull(variant, "Variant manifest identifier must not be null");
+            protocol = Assert.notNull(protocol, "Variant manifest protocol must not be null");
+            pkce = Assert.notNull(pkce, "Variant manifest PKCE policy must not be null");
+            credentialType = Assert.notNull(credentialType, "Variant manifest credential type must not be null");
+            Assert.notNull(defaultScopes, "Variant manifest default scopes must not be null");
+            final List<String> scopes = new ArrayList<>(defaultScopes.size());
+            for (String scope : defaultScopes) {
+                scopes.add(Assert.notBlank(scope, "Variant manifest default scope must not be blank"));
+            }
+            defaultScopes = List.copyOf(scopes);
+            targets = Assert.notNull(targets, "Variant manifest targets must not be null");
+            capabilityManifest = Assert.notNull(capabilityManifest, "Variant capability manifest must not be null");
+            Assert.notNull(deviations, "Variant manifest deviations must not be null");
+            final List<VendorDeviation> copy = new ArrayList<>(deviations.size());
+            for (VendorDeviation deviation : deviations) {
+                copy.add(Assert.notNull(deviation, "Variant manifest deviation must not be null"));
+            }
+            deviations = List.copyOf(copy);
+        }
+
     }
 
     /**
@@ -242,24 +297,6 @@ public interface VendorManifest<O extends VendorOptions<?>> {
         }
 
         /**
-         * Reports whether a selected variant performs a user-agent redirect interaction.
-         *
-         * @param variant exact selected Vendor variant
-         * @return whether the exact configuration requires a redirect URI
-         */
-        private static boolean browser(final Variant variant) {
-            if (variant.targets().authorization().isPresent()) {
-                return true;
-            }
-            for (Capability<?, ?> capability : variant.capabilityManifest().capabilities()) {
-                if (capability.interactions().contains(Capability.Interaction.REDIRECT)) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        /**
          * Creates one common Vendor form field without a default or constraints.
          *
          * @param key      formal option key
@@ -295,59 +332,22 @@ public interface VendorManifest<O extends VendorOptions<?>> {
             return new Scheme.Form.Field(key, label, type, required, Optional.of(defaultValue), List.of());
         }
 
-    }
-
-    /**
-     * Carries the framework-owned immutable authentication facts for one exact platform variant.
-     *
-     * @param platform           stable identifier of the owning platform manifest
-     * @param variant            stable platform variant identifier
-     * @param protocol           actual industry-standard or proprietary wire protocol
-     * @param pkce               immutable platform PKCE policy
-     * @param credentialType     exact credential material required by this variant
-     * @param defaultScopes      ordered framework defaults for authorization requests
-     * @param targets            official fixed or constrained-template platform targets
-     * @param capabilityManifest fully implemented capability manifest
-     * @param deviations         documented platform deviations from the selected protocol
-     */
-    record Variant(Vendor.Id platform, Vendor.Variant variant, Protocol protocol, Pkce pkce,
-            Credential.Type credentialType, List<String> defaultScopes, VendorTargets targets,
-            Capability.Manifest capabilityManifest, List<VendorDeviation> deviations) {
-
         /**
-         * Validates and freezes one platform variant.
+         * Reports whether a selected variant performs a user-agent redirect interaction.
          *
-         * @param platform           stable identifier of the owning platform manifest
-         * @param variant            stable platform variant identifier
-         * @param protocol           actual industry-standard or proprietary wire protocol
-         * @param pkce               immutable platform PKCE policy
-         * @param credentialType     exact credential material required by this variant
-         * @param defaultScopes      ordered framework defaults for authorization requests
-         * @param targets            official fixed or constrained-template platform targets
-         * @param capabilityManifest fully implemented capability manifest
-         * @param deviations         documented platform deviations from the selected protocol
-         * @throws IllegalArgumentException if a component or collection item is {@code null}
+         * @param variant exact selected Vendor variant
+         * @return whether the exact configuration requires a redirect URI
          */
-        public Variant {
-            platform = Assert.notNull(platform, "Variant manifest platform must not be null");
-            variant = Assert.notNull(variant, "Variant manifest identifier must not be null");
-            protocol = Assert.notNull(protocol, "Variant manifest protocol must not be null");
-            pkce = Assert.notNull(pkce, "Variant manifest PKCE policy must not be null");
-            credentialType = Assert.notNull(credentialType, "Variant manifest credential type must not be null");
-            Assert.notNull(defaultScopes, "Variant manifest default scopes must not be null");
-            final List<String> scopes = new ArrayList<>(defaultScopes.size());
-            for (String scope : defaultScopes) {
-                scopes.add(Assert.notBlank(scope, "Variant manifest default scope must not be blank"));
+        private static boolean browser(final Variant variant) {
+            if (variant.targets().authorization().isPresent()) {
+                return true;
             }
-            defaultScopes = List.copyOf(scopes);
-            targets = Assert.notNull(targets, "Variant manifest targets must not be null");
-            capabilityManifest = Assert.notNull(capabilityManifest, "Variant capability manifest must not be null");
-            Assert.notNull(deviations, "Variant manifest deviations must not be null");
-            final List<VendorDeviation> copy = new ArrayList<>(deviations.size());
-            for (VendorDeviation deviation : deviations) {
-                copy.add(Assert.notNull(deviation, "Variant manifest deviation must not be null"));
+            for (Capability<?, ?> capability : variant.capabilityManifest().capabilities()) {
+                if (capability.interactions().contains(Capability.Interaction.REDIRECT)) {
+                    return true;
+                }
             }
-            deviations = List.copyOf(copy);
+            return false;
         }
 
     }

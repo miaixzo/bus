@@ -84,49 +84,61 @@ public class SSLContextBuilder implements Builder<SSLContext> {
     }
 
     /**
-     * Creates a new {@code SSLContextBuilder}.
+     * Builds the {@link SSLContext}.
      *
-     * @return A new {@code SSLContextBuilder}.
+     * @return The {@link SSLContext}.
      */
-    public static SSLContextBuilder of() {
-        return new SSLContextBuilder();
+    @Override
+    public SSLContext build() {
+        return buildQuietly();
     }
 
     /**
-     * Gets the default {@link SSLContext}.
+     * Builds the {@link SSLContext}, throwing checked exceptions on failure.
      *
-     * @return The default {@link SSLContext}.
-     * @throws InternalException if the default SSLContext cannot be retrieved.
+     * @return The {@link SSLContext}.
+     * @throws NoSuchAlgorithmException if the specified protocol is not available.
+     * @throws KeyManagementException   if initializing the context fails.
      */
-    public static SSLContext getDefault() {
+    public SSLContext buildChecked() throws NoSuchAlgorithmException, KeyManagementException {
+        return buildChecked(protocol, provider, keyManagers, trustManagers, secureRandom);
+    }
+
+    /**
+     * Initializes a context with the supplied JSSE arguments, preserving explicit empty manager arrays.
+     *
+     * @param protocol requested protocol
+     * @param provider explicit provider or {@code null} for platform lookup
+     * @param keys     key managers or {@code null} for platform defaults
+     * @param trust    trust managers or {@code null} for platform defaults
+     * @param random   random source or {@code null} for platform selection
+     * @return the initialized context
+     * @throws NoSuchAlgorithmException if the protocol is unavailable
+     * @throws KeyManagementException   if the managers cannot initialize the context
+     */
+    public static SSLContext buildChecked(
+            final String protocol,
+            final Provider provider,
+            final KeyManager[] keys,
+            final TrustManager[] trust,
+            final SecureRandom random) throws NoSuchAlgorithmException, KeyManagementException {
+        final SSLContext context = getSSLContext(protocol, provider);
+        context.init(keys, trust, random);
+        return context;
+    }
+
+    /**
+     * Builds the {@link SSLContext}, wrapping any {@link GeneralSecurityException} in an {@link InternalException}.
+     *
+     * @return The {@link SSLContext}.
+     * @throws InternalException wrapping a {@link GeneralSecurityException}.
+     */
+    public SSLContext buildQuietly() throws InternalException {
         try {
-            return SSLContext.getDefault();
-        } catch (final NoSuchAlgorithmException e) {
+            return buildChecked();
+        } catch (final GeneralSecurityException e) {
             throw new InternalException(e);
         }
-    }
-
-    /**
-     * Creates an {@link SSLContext} that trusts all certificates, using the TLS protocol.
-     *
-     * @return The created {@link SSLContext}.
-     * @throws InternalException if a {@link GeneralSecurityException} occurs.
-     */
-    public static SSLContext createTrustAnySSLContext() throws InternalException {
-        return createTrustAnySSLContext(null);
-    }
-
-    /**
-     * Creates an {@link SSLContext} that trusts all certificates.
-     *
-     * @param protocol The SSL protocol (e.g., TLS). If {@code null}, TLS will be used as the default.
-     * @return The created {@link SSLContext}.
-     * @throws InternalException if a {@link GeneralSecurityException} occurs.
-     */
-    public static SSLContext createTrustAnySSLContext(final String protocol) throws InternalException {
-        return of().setProtocol(protocol)
-                // Trust all servers
-                .setTrustManagers(AnyTrustManager.TRUST_ANYS).build();
     }
 
     /**
@@ -192,6 +204,74 @@ public class SSLContextBuilder implements Builder<SSLContext> {
     }
 
     /**
+     * Creates an {@link SSLContext} that trusts all certificates, using the TLS protocol.
+     *
+     * @return The created {@link SSLContext}.
+     * @throws InternalException if a {@link GeneralSecurityException} occurs.
+     */
+    public static SSLContext createTrustAnySSLContext() throws InternalException {
+        return createTrustAnySSLContext(null);
+    }
+
+    /**
+     * Creates an {@link SSLContext} that trusts all certificates.
+     *
+     * @param protocol The SSL protocol (e.g., TLS). If {@code null}, TLS will be used as the default.
+     * @return The created {@link SSLContext}.
+     * @throws InternalException if a {@link GeneralSecurityException} occurs.
+     */
+    public static SSLContext createTrustAnySSLContext(final String protocol) throws InternalException {
+        return of().setProtocol(protocol)
+                // Trust all servers
+                .setTrustManagers(AnyTrustManager.TRUST_ANYS).build();
+    }
+
+    /**
+     * Gets the default {@link SSLContext}.
+     *
+     * @return The default {@link SSLContext}.
+     * @throws InternalException if the default SSLContext cannot be retrieved.
+     */
+    public static SSLContext getDefault() {
+        try {
+            return SSLContext.getDefault();
+        } catch (final NoSuchAlgorithmException e) {
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Gets an {@link SSLContext} instance for the most recent version of TLS, falling back to older versions if
+     * necessary.
+     *
+     * @return The {@link SSLContext} instance.
+     */
+    public static SSLContext getSSLContext() {
+        try {
+            return getSSLContext(Protocol.TLSv1_3.name, null);
+        } catch (NoSuchAlgorithmException e) {
+            try {
+                return getSSLContext(Protocol.TLS.name, null);
+            } catch (NoSuchAlgorithmException e2) {
+                throw new IllegalStateException("No TLS provider", e);
+            }
+        }
+    }
+
+    /**
+     * Obtains an uninitialized context without overriding the requested protocol.
+     *
+     * @param protocol exact JSSE protocol name
+     * @param provider explicit provider or {@code null} for platform lookup
+     * @return a fresh context
+     * @throws NoSuchAlgorithmException if the protocol is unavailable
+     */
+    public static SSLContext getSSLContext(final String protocol, final Provider provider)
+            throws NoSuchAlgorithmException {
+        return provider == null ? SSLContext.getInstance(protocol) : SSLContext.getInstance(protocol, provider);
+    }
+
+    /**
      * Creates a new {@link SSLSocketFactory} with the given trust manager.
      *
      * @param x509TrustManager The trust manager.
@@ -228,21 +308,23 @@ public class SSLContextBuilder implements Builder<SSLContext> {
     }
 
     /**
-     * Gets an {@link SSLContext} instance for the most recent version of TLS, falling back to older versions if
-     * necessary.
+     * Creates a new {@code SSLContextBuilder}.
      *
-     * @return The {@link SSLContext} instance.
+     * @return A new {@code SSLContextBuilder}.
      */
-    public static SSLContext getSSLContext() {
-        try {
-            return getSSLContext(Protocol.TLSv1_3.name, null);
-        } catch (NoSuchAlgorithmException e) {
-            try {
-                return getSSLContext(Protocol.TLS.name, null);
-            } catch (NoSuchAlgorithmException e2) {
-                throw new IllegalStateException("No TLS provider", e);
-            }
-        }
+    public static SSLContextBuilder of() {
+        return new SSLContextBuilder();
+    }
+
+    /**
+     * Sets the JSSE key managers.
+     *
+     * @param keyManagers The JSSE key managers, or {@code null} to use the platform defaults.
+     * @return This builder.
+     */
+    public SSLContextBuilder setKeyManagers(final KeyManager... keyManagers) {
+        this.keyManagers = ArrayKit.isNotEmpty(keyManagers) ? keyManagers : null;
+        return this;
     }
 
     /**
@@ -259,24 +341,13 @@ public class SSLContextBuilder implements Builder<SSLContext> {
     }
 
     /**
-     * Sets the trust managers.
+     * Sets the security provider.
      *
-     * @param trustManagers The list of trust managers, or {@code null} to use the platform defaults.
+     * @param provider The provider, or {@code null} to use the default or global provider.
      * @return This builder.
      */
-    public SSLContextBuilder setTrustManagers(final TrustManager... trustManagers) {
-        this.trustManagers = ArrayKit.isNotEmpty(trustManagers) ? trustManagers : null;
-        return this;
-    }
-
-    /**
-     * Sets the JSSE key managers.
-     *
-     * @param keyManagers The JSSE key managers, or {@code null} to use the platform defaults.
-     * @return This builder.
-     */
-    public SSLContextBuilder setKeyManagers(final KeyManager... keyManagers) {
-        this.keyManagers = ArrayKit.isNotEmpty(keyManagers) ? keyManagers : null;
+    public SSLContextBuilder setProvider(final Provider provider) {
+        this.provider = provider;
         return this;
     }
 
@@ -294,85 +365,14 @@ public class SSLContextBuilder implements Builder<SSLContext> {
     }
 
     /**
-     * Sets the security provider.
+     * Sets the trust managers.
      *
-     * @param provider The provider, or {@code null} to use the default or global provider.
+     * @param trustManagers The list of trust managers, or {@code null} to use the platform defaults.
      * @return This builder.
      */
-    public SSLContextBuilder setProvider(final Provider provider) {
-        this.provider = provider;
+    public SSLContextBuilder setTrustManagers(final TrustManager... trustManagers) {
+        this.trustManagers = ArrayKit.isNotEmpty(trustManagers) ? trustManagers : null;
         return this;
-    }
-
-    /**
-     * Builds the {@link SSLContext}.
-     *
-     * @return The {@link SSLContext}.
-     */
-    @Override
-    public SSLContext build() {
-        return buildQuietly();
-    }
-
-    /**
-     * Builds the {@link SSLContext}, throwing checked exceptions on failure.
-     *
-     * @return The {@link SSLContext}.
-     * @throws NoSuchAlgorithmException if the specified protocol is not available.
-     * @throws KeyManagementException   if initializing the context fails.
-     */
-    public SSLContext buildChecked() throws NoSuchAlgorithmException, KeyManagementException {
-        return buildChecked(protocol, provider, keyManagers, trustManagers, secureRandom);
-    }
-
-    /**
-     * Obtains an uninitialized context without overriding the requested protocol.
-     *
-     * @param protocol exact JSSE protocol name
-     * @param provider explicit provider or {@code null} for platform lookup
-     * @return a fresh context
-     * @throws NoSuchAlgorithmException if the protocol is unavailable
-     */
-    public static SSLContext getSSLContext(final String protocol, final Provider provider)
-            throws NoSuchAlgorithmException {
-        return provider == null ? SSLContext.getInstance(protocol) : SSLContext.getInstance(protocol, provider);
-    }
-
-    /**
-     * Initializes a context with the supplied JSSE arguments, preserving explicit empty manager arrays.
-     *
-     * @param protocol requested protocol
-     * @param provider explicit provider or {@code null} for platform lookup
-     * @param keys     key managers or {@code null} for platform defaults
-     * @param trust    trust managers or {@code null} for platform defaults
-     * @param random   random source or {@code null} for platform selection
-     * @return the initialized context
-     * @throws NoSuchAlgorithmException if the protocol is unavailable
-     * @throws KeyManagementException   if the managers cannot initialize the context
-     */
-    public static SSLContext buildChecked(
-            final String protocol,
-            final Provider provider,
-            final KeyManager[] keys,
-            final TrustManager[] trust,
-            final SecureRandom random) throws NoSuchAlgorithmException, KeyManagementException {
-        final SSLContext context = getSSLContext(protocol, provider);
-        context.init(keys, trust, random);
-        return context;
-    }
-
-    /**
-     * Builds the {@link SSLContext}, wrapping any {@link GeneralSecurityException} in an {@link InternalException}.
-     *
-     * @return The {@link SSLContext}.
-     * @throws InternalException wrapping a {@link GeneralSecurityException}.
-     */
-    public SSLContext buildQuietly() throws InternalException {
-        try {
-            return buildChecked();
-        } catch (final GeneralSecurityException e) {
-            throw new InternalException(e);
-        }
     }
 
 }

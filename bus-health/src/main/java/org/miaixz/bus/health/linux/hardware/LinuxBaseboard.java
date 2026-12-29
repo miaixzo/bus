@@ -84,16 +84,6 @@ final class LinuxBaseboard extends AbstractBaseboard {
     }
 
     /**
-     * Returns the version.
-     *
-     * @return the get version result
-     */
-    @Override
-    public String getVersion() {
-        return version.get();
-    }
-
-    /**
      * Returns the serial number.
      *
      * @return the get serial number result
@@ -101,6 +91,16 @@ final class LinuxBaseboard extends AbstractBaseboard {
     @Override
     public String getSerialNumber() {
         return serialNumber.get();
+    }
+
+    /**
+     * Returns the version.
+     *
+     * @return the get version result
+     */
+    @Override
+    public String getVersion() {
+        return version.get();
     }
 
     /**
@@ -134,20 +134,6 @@ final class LinuxBaseboard extends AbstractBaseboard {
     }
 
     /**
-     * Queries the version.
-     *
-     * @return the query version result
-     */
-    private String queryVersion() {
-        String result;
-        if ((result = Sysfs.queryBoardVersion()) == null
-                && (result = manufacturerModelVersionSerial.get().get(2)) == null) {
-            return Normal.UNKNOWN;
-        }
-        return result;
-    }
-
-    /**
      * Queries the serial number.
      *
      * @return the query serial number result
@@ -157,6 +143,20 @@ final class LinuxBaseboard extends AbstractBaseboard {
         if ((result = Sysfs.queryBoardSerial()) == null
                 && (result = manufacturerModelVersionSerial.get().get(Normal._3)) == null
                 && (result = Devicetree.querySerialNumber()) == null) {
+            return Normal.UNKNOWN;
+        }
+        return result;
+    }
+
+    /**
+     * Queries the version.
+     *
+     * @return the query version result
+     */
+    private String queryVersion() {
+        String result;
+        if ((result = Sysfs.queryBoardVersion()) == null
+                && (result = manufacturerModelVersionSerial.get().get(2)) == null) {
             return Normal.UNKNOWN;
         }
         return result;

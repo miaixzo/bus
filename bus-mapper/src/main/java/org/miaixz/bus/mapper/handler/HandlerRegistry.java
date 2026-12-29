@@ -144,6 +144,15 @@ public class HandlerRegistry {
     }
 
     /**
+     * Clears all handlers.
+     */
+    public synchronized void clear() {
+        handlers.clear();
+        publishSnapshot();
+        Logger.debug(false, "Mapper", "Mapper handler registry cleared");
+    }
+
+    /**
      * Gets handlers of the specified type.
      *
      * @param type the handler type
@@ -163,12 +172,23 @@ public class HandlerRegistry {
     }
 
     /**
-     * Clears all handlers.
+     * Gets index statistics.
+     *
+     * @return statistics information string
      */
-    public synchronized void clear() {
-        handlers.clear();
-        publishSnapshot();
-        Logger.debug(false, "Mapper", "Mapper handler registry cleared");
+    public String getStatistics() {
+        HandlerSnapshot current = snapshot.get();
+        StringBuilder sb = new StringBuilder();
+        sb.append("HandlerRegistry Statistics:").append(Symbol.LF);
+        sb.append("  Total handlers: ").append(current.size()).append(Symbol.LF);
+
+        for (Handler type : Handler.values()) {
+            int count = current.getHandlers(type).size();
+            sb.append("  ").append(type).append(Symbol.COLON).append(Symbol.SPACE).append(count).append(" handlers")
+                    .append(Symbol.LF);
+        }
+
+        return sb.toString();
     }
 
     /**
@@ -178,6 +198,21 @@ public class HandlerRegistry {
      */
     public int size() {
         return snapshot.get().size();
+    }
+
+    /**
+     * Returns a readable representation of the registered handler groups.
+     *
+     * @return the string representation
+     */
+    @Override
+    public String toString() {
+        HandlerSnapshot current = snapshot.get();
+        return "HandlerRegistry{" + "totalHandlers=" + current.size() + ", queryHandlers="
+                + current.getHandlers(Handler.QUERY).size() + ", updateHandlers="
+                + current.getHandlers(Handler.UPDATE).size() + ", prepareHandlers="
+                + current.getHandlers(Handler.PREPARE).size() + ", getBoundSqlHandlers="
+                + current.getHandlers(Handler.GET_BOUND_SQL).size() + Symbol.C_BRACE_RIGHT;
     }
 
     /**
@@ -209,41 +244,6 @@ public class HandlerRegistry {
     private EnumSet<Handler> resolveHooks(MapperHandler handler) {
         EnumSet<Handler> hooks = handler.hooks();
         return hooks == null || hooks.isEmpty() ? EnumSet.noneOf(Handler.class) : EnumSet.copyOf(hooks);
-    }
-
-    /**
-     * Gets index statistics.
-     *
-     * @return statistics information string
-     */
-    public String getStatistics() {
-        HandlerSnapshot current = snapshot.get();
-        StringBuilder sb = new StringBuilder();
-        sb.append("HandlerRegistry Statistics:").append(Symbol.LF);
-        sb.append("  Total handlers: ").append(current.size()).append(Symbol.LF);
-
-        for (Handler type : Handler.values()) {
-            int count = current.getHandlers(type).size();
-            sb.append("  ").append(type).append(Symbol.COLON).append(Symbol.SPACE).append(count).append(" handlers")
-                    .append(Symbol.LF);
-        }
-
-        return sb.toString();
-    }
-
-    /**
-     * Returns a readable representation of the registered handler groups.
-     *
-     * @return the string representation
-     */
-    @Override
-    public String toString() {
-        HandlerSnapshot current = snapshot.get();
-        return "HandlerRegistry{" + "totalHandlers=" + current.size() + ", queryHandlers="
-                + current.getHandlers(Handler.QUERY).size() + ", updateHandlers="
-                + current.getHandlers(Handler.UPDATE).size() + ", prepareHandlers="
-                + current.getHandlers(Handler.PREPARE).size() + ", getBoundSqlHandlers="
-                + current.getHandlers(Handler.GET_BOUND_SQL).size() + Symbol.C_BRACE_RIGHT;
     }
 
     /**

@@ -61,6 +61,16 @@ public record IdToken(String compact) {
     }
 
     /**
+     * Returns a fixed diagnostic representation without bearer material.
+     *
+     * @return redacted ID Token label
+     */
+    @Override
+    public String toString() {
+        return "IdToken[compact=[REDACTED]]";
+    }
+
+    /**
      * Validates one compact segment without decoding it.
      *
      * @param value possibly empty base64url segment
@@ -76,16 +86,6 @@ public record IdToken(String compact) {
                 throw new ValidateException("OpenID Connect ID Token segments must use unpadded base64url encoding");
             }
         }
-    }
-
-    /**
-     * Returns a fixed diagnostic representation without bearer material.
-     *
-     * @return redacted ID Token label
-     */
-    @Override
-    public String toString() {
-        return "IdToken[compact=[REDACTED]]";
     }
 
 }

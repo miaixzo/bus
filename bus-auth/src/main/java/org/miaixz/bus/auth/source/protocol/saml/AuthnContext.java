@@ -72,19 +72,14 @@ public record AuthnContext(Optional<String> classReference, Optional<byte[]> dec
     }
 
     /**
-     * Normalizes an optional absolute URI.
+     * Returns a defensive copy of optional declaration XML.
      *
-     * @param value optional URI value
-     * @param label safe diagnostic label
-     * @return normalized optional URI
+     * @return optional copied declaration element
      */
-    private static Optional<String> uri(final Optional<String> value, final String label) {
-        Assert.notNull(value, label + " container must not be null");
-        final String actual = value.getOrNull();
-        if (actual != null) {
-            absolute(actual, label);
-        }
-        return Optional.ofNullable(actual);
+    @Override
+    public Optional<byte[]> declaration() {
+        final byte[] value = declaration.getOrNull();
+        return Optional.ofNullable(value == null ? null : value.clone());
     }
 
     /**
@@ -105,14 +100,19 @@ public record AuthnContext(Optional<String> classReference, Optional<byte[]> dec
     }
 
     /**
-     * Returns a defensive copy of optional declaration XML.
+     * Normalizes an optional absolute URI.
      *
-     * @return optional copied declaration element
+     * @param value optional URI value
+     * @param label safe diagnostic label
+     * @return normalized optional URI
      */
-    @Override
-    public Optional<byte[]> declaration() {
-        final byte[] value = declaration.getOrNull();
-        return Optional.ofNullable(value == null ? null : value.clone());
+    private static Optional<String> uri(final Optional<String> value, final String label) {
+        Assert.notNull(value, label + " container must not be null");
+        final String actual = value.getOrNull();
+        if (actual != null) {
+            absolute(actual, label);
+        }
+        return Optional.ofNullable(actual);
     }
 
 }

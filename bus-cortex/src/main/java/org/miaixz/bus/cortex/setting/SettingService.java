@@ -62,6 +62,23 @@ public final class SettingService {
     }
 
     /**
+     * Deletes only current state and its relations.
+     *
+     * @param context            operation coordinates
+     * @param item               exact source
+     * @param edition            expected CAS
+     * @param expectedReferences complete relationship editions
+     */
+    public void delete(
+            SettingProvider.Context context,
+            String item,
+            long edition,
+            Map<String, Long> expectedReferences) {
+        context.requireRequest();
+        store.delete(context, item, edition, Map.copyOf(expectedReferences));
+    }
+
+    /**
      * Saves current definitions and relationships atomically, maintaining required overlay protection.
      *
      * @param context operation coordinates
@@ -95,23 +112,6 @@ public final class SettingService {
                 context,
                 new SettingStore.Change(change.item(), next, change.expectedEdition(), Map.of(), change.validation(),
                         relations));
-    }
-
-    /**
-     * Deletes only current state and its relations.
-     *
-     * @param context            operation coordinates
-     * @param item               exact source
-     * @param edition            expected CAS
-     * @param expectedReferences complete relationship editions
-     */
-    public void delete(
-            SettingProvider.Context context,
-            String item,
-            long edition,
-            Map<String, Long> expectedReferences) {
-        context.requireRequest();
-        store.delete(context, item, edition, Map.copyOf(expectedReferences));
     }
 
 }

@@ -81,6 +81,25 @@ public interface Adl {
     interface AdlLibrary extends Library {
 
         /**
+         * Returns the adl2 adapter adapter info get result.
+         *
+         * @param context   the context
+         * @param info      the info
+         * @param inputSize the input size
+         * @return the adl2 adapter adapter info get result
+         */
+        int ADL2_Adapter_AdapterInfo_Get(Pointer context, AdapterInfo[] info, int inputSize);
+
+        /**
+         * Returns the adl2 adapter number of adapters get result.
+         *
+         * @param context     the context
+         * @param numAdapters the num adapters
+         * @return the adl2 adapter number of adapters get result
+         */
+        int ADL2_Adapter_NumberOfAdapters_Get(Pointer context, IntByReference numAdapters);
+
+        /**
          * Returns the adl2 main control create result.
          *
          * @param callback               the callback
@@ -102,23 +121,19 @@ public interface Adl {
         int ADL2_Main_Control_Destroy(Pointer context);
 
         /**
-         * Returns the adl2 adapter number of adapters get result.
+         * Returns the adl2 overdrive6 current power get result.
          *
-         * @param context     the context
-         * @param numAdapters the num adapters
-         * @return the adl2 adapter number of adapters get result
+         * @param context        the context
+         * @param iAdapterIndex  the i adapter index
+         * @param iPowerType     the i power type
+         * @param lpCurrentValue the lp current value
+         * @return the adl2 overdrive6 current power get result
          */
-        int ADL2_Adapter_NumberOfAdapters_Get(Pointer context, IntByReference numAdapters);
-
-        /**
-         * Returns the adl2 adapter adapter info get result.
-         *
-         * @param context   the context
-         * @param info      the info
-         * @param inputSize the input size
-         * @return the adl2 adapter adapter info get result
-         */
-        int ADL2_Adapter_AdapterInfo_Get(Pointer context, AdapterInfo[] info, int inputSize);
+        int ADL2_Overdrive6_CurrentPower_Get(
+                Pointer context,
+                int iAdapterIndex,
+                int iPowerType,
+                IntByReference lpCurrentValue);
 
         /**
          * Returns the adl2 overdrive caps result.
@@ -138,19 +153,14 @@ public interface Adl {
                 IntByReference iVersion);
 
         /**
-         * Returns the adl2 overdrive n temperature get result.
+         * Returns the adl2 overdrive n fan control get result.
          *
-         * @param context          the context
-         * @param iAdapterIndex    the i adapter index
-         * @param iTemperatureType the i temperature type
-         * @param iTemperature     the i temperature
-         * @return the adl2 overdrive n temperature get result
+         * @param context       the context
+         * @param iAdapterIndex the i adapter index
+         * @param fanControl    the fan control
+         * @return the adl2 overdrive n fan control get result
          */
-        int ADL2_OverdriveN_Temperature_Get(
-                Pointer context,
-                int iAdapterIndex,
-                int iTemperatureType,
-                IntByReference iTemperature);
+        int ADL2_OverdriveN_FanControl_Get(Pointer context, int iAdapterIndex, ADLODNFanControl fanControl);
 
         /**
          * Returns the adl2 overdrive n performance status get result.
@@ -166,29 +176,19 @@ public interface Adl {
                 ADLODNPerformanceStatus perfStatus);
 
         /**
-         * Returns the adl2 overdrive n fan control get result.
+         * Returns the adl2 overdrive n temperature get result.
          *
-         * @param context       the context
-         * @param iAdapterIndex the i adapter index
-         * @param fanControl    the fan control
-         * @return the adl2 overdrive n fan control get result
+         * @param context          the context
+         * @param iAdapterIndex    the i adapter index
+         * @param iTemperatureType the i temperature type
+         * @param iTemperature     the i temperature
+         * @return the adl2 overdrive n temperature get result
          */
-        int ADL2_OverdriveN_FanControl_Get(Pointer context, int iAdapterIndex, ADLODNFanControl fanControl);
-
-        /**
-         * Returns the adl2 overdrive6 current power get result.
-         *
-         * @param context        the context
-         * @param iAdapterIndex  the i adapter index
-         * @param iPowerType     the i power type
-         * @param lpCurrentValue the lp current value
-         * @return the adl2 overdrive6 current power get result
-         */
-        int ADL2_Overdrive6_CurrentPower_Get(
+        int ADL2_OverdriveN_Temperature_Get(
                 Pointer context,
                 int iAdapterIndex,
-                int iPowerType,
-                IntByReference lpCurrentValue);
+                int iTemperatureType,
+                IntByReference iTemperature);
 
     }
 

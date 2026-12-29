@@ -37,14 +37,18 @@ import org.miaixz.bus.core.xyz.ExceptionKit;
 public interface BiFunctionX<T, U, R> extends BiFunction<T, U, R>, Serializable {
 
     /**
-     * Applies this function to the given arguments, potentially throwing an exception.
+     * Returns a composed function that first applies this function to its input, and then applies the {@code after}
+     * function to the result.
      *
-     * @param t The first function argument.
-     * @param u The second function argument.
-     * @return The function result.
-     * @throws Throwable Any throwable exception that might occur during the operation.
+     * @param <V>   The type of the output of the {@code after} function, and of the composed function.
+     * @param after The function to apply after this function is applied.
+     * @return A composed function that first applies this function and then applies the {@code after} function.
+     * @throws NullPointerException If {@code after} is {@code null}.
      */
-    R applying(T t, U u) throws Throwable;
+    default <V> BiFunctionX<T, U, V> andThen(final FunctionX<? super R, ? extends V> after) {
+        Objects.requireNonNull(after);
+        return (T t, U u) -> after.apply(this.apply(t, u));
+    }
 
     /**
      * Applies this function to the given arguments, automatically handling checked exceptions by wrapping them in a
@@ -65,17 +69,13 @@ public interface BiFunctionX<T, U, R> extends BiFunction<T, U, R>, Serializable 
     }
 
     /**
-     * Returns a composed function that first applies this function to its input, and then applies the {@code after}
-     * function to the result.
+     * Applies this function to the given arguments, potentially throwing an exception.
      *
-     * @param <V>   The type of the output of the {@code after} function, and of the composed function.
-     * @param after The function to apply after this function is applied.
-     * @return A composed function that first applies this function and then applies the {@code after} function.
-     * @throws NullPointerException If {@code after} is {@code null}.
+     * @param t The first function argument.
+     * @param u The second function argument.
+     * @return The function result.
+     * @throws Throwable Any throwable exception that might occur during the operation.
      */
-    default <V> BiFunctionX<T, U, V> andThen(final FunctionX<? super R, ? extends V> after) {
-        Objects.requireNonNull(after);
-        return (T t, U u) -> after.apply(this.apply(t, u));
-    }
+    R applying(T t, U u) throws Throwable;
 
 }

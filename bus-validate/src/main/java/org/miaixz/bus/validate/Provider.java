@@ -59,6 +59,80 @@ public class Provider {
     }
 
     /**
+     * Retrieves all validation annotations from a given class.
+     *
+     * @param clazz the class to inspect.
+     * @return a list of validation annotations found on the class.
+     */
+    public static List<Annotation> getAnnotation(Class<?> clazz) {
+        Annotation[] annotations = clazz.getAnnotations();
+        return Arrays.stream(annotations).filter(Provider::isAnnotation).collect(Collectors.toList());
+    }
+
+    /**
+     * Checks if the given annotation is a validation annotation. A validation annotation is one that is itself
+     * annotated with {@link Complex}.
+     *
+     * @param annotation the annotation to check.
+     * @return {@code true} if it is a validation annotation, {@code false} otherwise.
+     */
+    public static boolean isAnnotation(Annotation annotation) {
+        Class<? extends Annotation> annotationType = annotation.annotationType();
+        return null != annotationType.getAnnotation(Complex.class);
+    }
+
+    /**
+     * Checks if the given object is an array.
+     *
+     * @param object the object to check.
+     * @return {@code true} if the object is an array, {@code false} otherwise.
+     */
+    public static boolean isArray(Object object) {
+        return object.getClass().isArray();
+    }
+
+    /**
+     * Checks if the given object is a {@link Collection}.
+     *
+     * @param object the object to check.
+     * @return {@code true} if the object is a collection, {@code false} otherwise.
+     */
+    public static boolean isCollection(Object object) {
+        return Collection.class.isAssignableFrom(object.getClass());
+    }
+
+    /**
+     * Checks if the validation groups of a validator match the currently active groups in the validation context.
+     *
+     * @param group the validation groups to check.
+     * @param list  the list of active groups in the validation context.
+     * @return {@code true} if the groups match (i.e., the validator should be executed), {@code false} otherwise.
+     *         Returns {@code true} if the validator defines no groups. Returns {@code false} if the validator defines
+     *         groups but the context has no active groups.
+     */
+    public static boolean isGroup(String[] group, List<String> list) {
+        if (null == group || group.length == 0) {
+            return true;
+        } else {
+            if (null == list || list.isEmpty()) {
+                return false;
+            } else {
+                return Arrays.stream(group).anyMatch(neededGroup -> list.stream().anyMatch(neededGroup::equals));
+            }
+        }
+    }
+
+    /**
+     * Checks if the given object is a {@link Map}.
+     *
+     * @param object the object to check.
+     * @return {@code true} if the object is a map, {@code false} otherwise.
+     */
+    public static boolean isMap(Object object) {
+        return Map.class.isAssignableFrom(object.getClass());
+    }
+
+    /**
      * Creates a new validation instance for the given object. A new object is created each time to avoid thread safety
      * issues. {@link ThreadLocal} can be used for optimization.
      *
@@ -123,69 +197,6 @@ public class Provider {
      */
     public static <T> T on(Object object, Annotation[] annotations, Context context, String field) {
         return (T) new Verified(object, annotations, context, field).access();
-    }
-
-    /**
-     * Checks if the given annotation is a validation annotation. A validation annotation is one that is itself
-     * annotated with {@link Complex}.
-     *
-     * @param annotation the annotation to check.
-     * @return {@code true} if it is a validation annotation, {@code false} otherwise.
-     */
-    public static boolean isAnnotation(Annotation annotation) {
-        Class<? extends Annotation> annotationType = annotation.annotationType();
-        return null != annotationType.getAnnotation(Complex.class);
-    }
-
-    /**
-     * Checks if the given object is an array.
-     *
-     * @param object the object to check.
-     * @return {@code true} if the object is an array, {@code false} otherwise.
-     */
-    public static boolean isArray(Object object) {
-        return object.getClass().isArray();
-    }
-
-    /**
-     * Checks if the given object is a {@link Collection}.
-     *
-     * @param object the object to check.
-     * @return {@code true} if the object is a collection, {@code false} otherwise.
-     */
-    public static boolean isCollection(Object object) {
-        return Collection.class.isAssignableFrom(object.getClass());
-    }
-
-    /**
-     * Checks if the given object is a {@link Map}.
-     *
-     * @param object the object to check.
-     * @return {@code true} if the object is a map, {@code false} otherwise.
-     */
-    public static boolean isMap(Object object) {
-        return Map.class.isAssignableFrom(object.getClass());
-    }
-
-    /**
-     * Checks if the validation groups of a validator match the currently active groups in the validation context.
-     *
-     * @param group the validation groups to check.
-     * @param list  the list of active groups in the validation context.
-     * @return {@code true} if the groups match (i.e., the validator should be executed), {@code false} otherwise.
-     *         Returns {@code true} if the validator defines no groups. Returns {@code false} if the validator defines
-     *         groups but the context has no active groups.
-     */
-    public static boolean isGroup(String[] group, List<String> list) {
-        if (null == group || group.length == 0) {
-            return true;
-        } else {
-            if (null == list || list.isEmpty()) {
-                return false;
-            } else {
-                return Arrays.stream(group).anyMatch(neededGroup -> list.stream().anyMatch(neededGroup::equals));
-            }
-        }
     }
 
     /**
@@ -291,17 +302,6 @@ public class Provider {
             throw new NoSuchException("Failed to instantiate custom validation exception: " + exceptionClass.getName(),
                     e);
         }
-    }
-
-    /**
-     * Retrieves all validation annotations from a given class.
-     *
-     * @param clazz the class to inspect.
-     * @return a list of validation annotations found on the class.
-     */
-    public static List<Annotation> getAnnotation(Class<?> clazz) {
-        Annotation[] annotations = clazz.getAnnotations();
-        return Arrays.stream(annotations).filter(Provider::isAnnotation).collect(Collectors.toList());
     }
 
 }

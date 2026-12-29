@@ -197,15 +197,52 @@ public class ElasticProperties {
     }
 
     /**
-     * Validates a required positive duration property.
+     * Exposes the validated connection-pool acquisition timeout.
      *
-     * @param value configured duration
-     * @param name  configuration property suffix
+     * @return pool acquisition timeout in milliseconds
      */
-    private static void requirePositive(Duration value, String name) {
-        if (value == null || value.isZero() || value.isNegative()) {
-            throw new IllegalArgumentException("bus.elastic." + name + " must be greater than zero");
-        }
+    public int getConnectionRequestTimeout() {
+        return Math.toIntExact(connectionRequestTimeout.toMillis());
+    }
+
+    /**
+     * Exposes the validated connection establishment timeout.
+     *
+     * @return connection timeout in milliseconds
+     */
+    public int getConnectTimeout() {
+        return Math.toIntExact(connectTimeout.toMillis());
+    }
+
+    /**
+     * Returns the normalized immutable Elasticsearch node address list.
+     *
+     * @return normalized configured hosts
+     */
+    public List<String> getHostList() {
+        return splitHosts(hosts);
+    }
+
+    /**
+     * Exposes the validated socket inactivity timeout.
+     *
+     * @return response timeout in milliseconds
+     */
+    public int getSocketTimeout() {
+        return Math.toIntExact(socketTimeout.toMillis());
+    }
+
+    /**
+     * Returns a safe diagnostic representation of this configuration.
+     *
+     * @return safe diagnostic text
+     */
+    @Override
+    public String toString() {
+        return "ElasticProperties[enabled=" + enabled + ", hosts=" + getHostList() + ", username=***, password=***"
+                + ", schema=" + schema + ", connectTimeout=" + connectTimeout + ", socketTimeout=" + socketTimeout
+                + ", connectionRequestTimeout=" + connectionRequestTimeout + ", maxConnectTotal=" + maxConnectTotal
+                + ", maxConnectPerRoute=" + maxConnectPerRoute + Symbol.BRACKET_RIGHT;
     }
 
     /**
@@ -232,6 +269,18 @@ public class ElasticProperties {
     }
 
     /**
+     * Validates a required positive duration property.
+     *
+     * @param value configured duration
+     * @param name  configuration property suffix
+     */
+    private static void requirePositive(Duration value, String name) {
+        if (value == null || value.isZero() || value.isNegative()) {
+            throw new IllegalArgumentException("bus.elastic." + name + " must be greater than zero");
+        }
+    }
+
+    /**
      * Splits and normalizes the configured Elasticsearch host list.
      *
      * @param hosts configured Elasticsearch hosts
@@ -242,55 +291,6 @@ public class ElasticProperties {
             return List.of();
         }
         return Arrays.stream(hosts.split(Symbol.COMMA)).map(String::trim).filter(value -> !value.isEmpty()).toList();
-    }
-
-    /**
-     * Returns the normalized immutable Elasticsearch node address list.
-     *
-     * @return normalized configured hosts
-     */
-    public List<String> getHostList() {
-        return splitHosts(hosts);
-    }
-
-    /**
-     * Exposes the validated connection establishment timeout.
-     *
-     * @return connection timeout in milliseconds
-     */
-    public int getConnectTimeout() {
-        return Math.toIntExact(connectTimeout.toMillis());
-    }
-
-    /**
-     * Exposes the validated socket inactivity timeout.
-     *
-     * @return response timeout in milliseconds
-     */
-    public int getSocketTimeout() {
-        return Math.toIntExact(socketTimeout.toMillis());
-    }
-
-    /**
-     * Exposes the validated connection-pool acquisition timeout.
-     *
-     * @return pool acquisition timeout in milliseconds
-     */
-    public int getConnectionRequestTimeout() {
-        return Math.toIntExact(connectionRequestTimeout.toMillis());
-    }
-
-    /**
-     * Returns a safe diagnostic representation of this configuration.
-     *
-     * @return safe diagnostic text
-     */
-    @Override
-    public String toString() {
-        return "ElasticProperties[enabled=" + enabled + ", hosts=" + getHostList() + ", username=***, password=***"
-                + ", schema=" + schema + ", connectTimeout=" + connectTimeout + ", socketTimeout=" + socketTimeout
-                + ", connectionRequestTimeout=" + connectionRequestTimeout + ", maxConnectTotal=" + maxConnectTotal
-                + ", maxConnectPerRoute=" + maxConnectPerRoute + Symbol.BRACKET_RIGHT;
     }
 
 }

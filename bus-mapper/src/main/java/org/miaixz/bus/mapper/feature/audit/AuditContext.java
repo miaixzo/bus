@@ -82,28 +82,36 @@ public class AuditContext {
     }
 
     /**
-     * Get audit record for current thread
+     * Execute operation while ignoring audit and return result
      *
-     * @return Audit record, returns null if not exists
+     * @param supplier Operation to execute
+     * @param <T>      Return value type
+     * @return Return value of the operation
      */
-    public static AuditRecord getRecord() {
-        return RECORD.get();
+    public static <T> T callIgnore(final SupplierX<T> supplier) {
+        boolean originalIgnore = isIgnore();
+        try {
+            setIgnore(true);
+            return supplier.get();
+        } finally {
+            setIgnore(originalIgnore);
+        }
     }
 
     /**
-     * Set audit record for current thread
-     *
-     * @param record Audit record
+     * Clear context information
      */
-    public static void setRecord(AuditRecord record) {
-        RECORD.set(record);
+    public static void clear() {
+        CONTEXT.get().clear();
     }
 
     /**
-     * Remove audit record for current thread
+     * Clear all audit context (including audit record, context information and ignore flag)
      */
-    public static void removeRecord() {
+    public static void clearAll() {
         RECORD.remove();
+        CONTEXT.remove();
+        IGNORE.remove();
     }
 
     /**
@@ -113,16 +121,6 @@ public class AuditContext {
      */
     public static Map<String, Object> get() {
         return CONTEXT.get();
-    }
-
-    /**
-     * Set context information
-     *
-     * @param key   Key
-     * @param value Value
-     */
-    public static void set(String key, Object value) {
-        CONTEXT.get().put(key, value);
     }
 
     /**
@@ -136,19 +134,12 @@ public class AuditContext {
     }
 
     /**
-     * Remove context information
+     * Get audit record for current thread
      *
-     * @param key Key
+     * @return Audit record, returns null if not exists
      */
-    public static void remove(String key) {
-        CONTEXT.get().remove(key);
-    }
-
-    /**
-     * Clear context information
-     */
-    public static void clear() {
-        CONTEXT.get().clear();
+    public static AuditRecord getRecord() {
+        return RECORD.get();
     }
 
     /**
@@ -161,12 +152,19 @@ public class AuditContext {
     }
 
     /**
-     * Set whether to ignore audit
+     * Remove context information
      *
-     * @param ignore true to ignore, false not to ignore
+     * @param key Key
      */
-    public static void setIgnore(boolean ignore) {
-        IGNORE.set(ignore);
+    public static void remove(String key) {
+        CONTEXT.get().remove(key);
+    }
+
+    /**
+     * Remove audit record for current thread
+     */
+    public static void removeRecord() {
+        RECORD.remove();
     }
 
     /**
@@ -185,29 +183,31 @@ public class AuditContext {
     }
 
     /**
-     * Execute operation while ignoring audit and return result
+     * Set context information
      *
-     * @param supplier Operation to execute
-     * @param <T>      Return value type
-     * @return Return value of the operation
+     * @param key   Key
+     * @param value Value
      */
-    public static <T> T callIgnore(final SupplierX<T> supplier) {
-        boolean originalIgnore = isIgnore();
-        try {
-            setIgnore(true);
-            return supplier.get();
-        } finally {
-            setIgnore(originalIgnore);
-        }
+    public static void set(String key, Object value) {
+        CONTEXT.get().put(key, value);
     }
 
     /**
-     * Clear all audit context (including audit record, context information and ignore flag)
+     * Set whether to ignore audit
+     *
+     * @param ignore true to ignore, false not to ignore
      */
-    public static void clearAll() {
-        RECORD.remove();
-        CONTEXT.remove();
-        IGNORE.remove();
+    public static void setIgnore(boolean ignore) {
+        IGNORE.set(ignore);
+    }
+
+    /**
+     * Set audit record for current thread
+     *
+     * @param record Audit record
+     */
+    public static void setRecord(AuditRecord record) {
+        RECORD.set(record);
     }
 
 }

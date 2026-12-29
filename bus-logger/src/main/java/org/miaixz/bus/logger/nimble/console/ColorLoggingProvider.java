@@ -95,12 +95,25 @@ public class ColorLoggingProvider extends NormalLoggingProvider {
     }
 
     /**
-     * Sets the color factory, which defines different colors based on the logging level.
+     * Gets the current logging level.
      *
-     * @param colorFactory the function that provides the color for a given level.
+     * @return the current logging level, or {@link Level#OFF} if it cannot be determined
      */
-    public static void setColorFactory(final FunctionX<Level, Ansi4BitColor> colorFactory) {
-        ColorLoggingProvider.colorFactory = colorFactory;
+    @Override
+    public Level getLevel() {
+        if (isTraceEnabled()) {
+            return Level.TRACE;
+        } else if (isDebugEnabled()) {
+            return Level.DEBUG;
+        } else if (isInfoEnabled()) {
+            return Level.INFO;
+        } else if (isWarnEnabled()) {
+            return Level.WARN;
+        } else if (isErrorEnabled()) {
+            return Level.ERROR;
+        } else {
+            return Level.OFF;
+        }
     }
 
     /**
@@ -148,25 +161,12 @@ public class ColorLoggingProvider extends NormalLoggingProvider {
     }
 
     /**
-     * Gets the current logging level.
+     * Sets the color factory, which defines different colors based on the logging level.
      *
-     * @return the current logging level, or {@link Level#OFF} if it cannot be determined
+     * @param colorFactory the function that provides the color for a given level.
      */
-    @Override
-    public Level getLevel() {
-        if (isTraceEnabled()) {
-            return Level.TRACE;
-        } else if (isDebugEnabled()) {
-            return Level.DEBUG;
-        } else if (isInfoEnabled()) {
-            return Level.INFO;
-        } else if (isWarnEnabled()) {
-            return Level.WARN;
-        } else if (isErrorEnabled()) {
-            return Level.ERROR;
-        } else {
-            return Level.OFF;
-        }
+    public static void setColorFactory(final FunctionX<Level, Ansi4BitColor> colorFactory) {
+        ColorLoggingProvider.colorFactory = colorFactory;
     }
 
 }

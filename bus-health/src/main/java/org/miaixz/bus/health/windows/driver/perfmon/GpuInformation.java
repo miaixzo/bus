@@ -53,15 +53,6 @@ public class GpuInformation {
     }
 
     /**
-     * Queries GPU Engine running time counters for all instances.
-     *
-     * @return pair of instance name list and counter value map
-     */
-    public static Pair<List<String>, Map<GpuEngineProperty, List<Long>>> queryGpuEngineCounters() {
-        return PerfCounterWildcardQuery.queryInstancesAndValuesFromPDH(GpuEngineProperty.class, GPU_ENGINE);
-    }
-
-    /**
      * Queries GPU Adapter Memory counters for all instances.
      *
      * @return pair of instance name list and counter value map
@@ -69,6 +60,15 @@ public class GpuInformation {
     public static Pair<List<String>, Map<GpuAdapterMemoryProperty, List<Long>>> queryGpuAdapterMemoryCounters() {
         return PerfCounterWildcardQuery
                 .queryInstancesAndValuesFromPDH(GpuAdapterMemoryProperty.class, GPU_ADAPTER_MEMORY);
+    }
+
+    /**
+     * Queries GPU Engine running time counters for all instances.
+     *
+     * @return pair of instance name list and counter value map
+     */
+    public static Pair<List<String>, Map<GpuEngineProperty, List<Long>>> queryGpuEngineCounters() {
+        return PerfCounterWildcardQuery.queryInstancesAndValuesFromPDH(GpuEngineProperty.class, GPU_ENGINE);
     }
 
     /**

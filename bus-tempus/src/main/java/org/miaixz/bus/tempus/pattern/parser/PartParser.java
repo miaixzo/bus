@@ -78,16 +78,6 @@ public class PartParser {
     }
 
     /**
-     * Checks if the given value is a wildcard character ('*' or '?').
-     *
-     * @param value The string value to check.
-     * @return {@code true} if the value is a wildcard, {@code false} otherwise.
-     */
-    private static boolean isMatchAllString(final String value) {
-        return (1 == value.length()) && (Symbol.STAR.equals(value) || Symbol.QUESTION_MARK.equals(value));
-    }
-
-    /**
      * Parses the given expression string into a {@link PartMatcher}.
      * <ul>
      * <li>"*" or "?" returns {@link AlwaysTrueMatcher}.</li>
@@ -123,6 +113,58 @@ public class PartParser {
     }
 
     /**
+     * Gets the upper bound for a step or reversed range expanded to the end of a field. The day-of-month value 32
+     * represents the last-day marker and is excluded unless the start value explicitly selects it.
+     *
+     * @param startValue The starting value, including 32 for an explicit last-day expression.
+     * @return The upper bound for expansion.
+     */
+    private int getRangeMax(final int startValue) {
+        final int maxValue = part.getMax();
+        return Part.DAY_OF_MONTH == this.part && startValue < maxValue ? maxValue - 1 : maxValue;
+    }
+
+    /**
+     * Checks if the given value is a wildcard character ('*' or '?').
+     *
+     * @param value The string value to check.
+     * @return {@code true} if the value is a wildcard, {@code false} otherwise.
+     */
+    private static boolean isMatchAllString(final String value) {
+        return (1 == value.length()) && (Symbol.STAR.equals(value) || Symbol.QUESTION_MARK.equals(value));
+    }
+
+    /**
+     * Parses special aliases:
+     * <ul>
+     * <li>'L' for the maximum value of the field.</li>
+     * <li>Month and Day-of-Week name aliases (e.g., "JAN", "SUN").</li>
+     * </ul>
+     *
+     * @param name The alias string.
+     * @return The parsed integer value.
+     * @throws CrontabException if the alias is not recognized.
+     */
+    private int parseAlias(final String name) throws CrontabException {
+        if (Symbol.L.equalsIgnoreCase(name)) {
+            // 'L' represents the maximum value for the part.
+            return part.getMax();
+        }
+
+        switch (this.part) {
+            case MONTH:
+                // Month is 1-based
+                return Month.of(name).getIsoValue();
+
+            case DAY_OF_WEEK:
+                // Day of week is 0-based (0=Sunday)
+                return Week.of(name).ordinal();
+        }
+
+        throw new CrontabException("Invalid alias value: [{}]", name);
+    }
+
+    /**
      * Parses a comma-separated list of values. e.g., "a,b,c,d" or "a"
      *
      * @param value The expression part string.
@@ -138,33 +180,32 @@ public class PartParser {
     }
 
     /**
-     * Parses an expression that may contain a step value.
-     * <ul>
-     * <li><strong>a</strong> or <strong>*</strong></li>
-     * <li><strong>a&#47;b</strong> or <strong>*&#47;b</strong></li>
-     * <li><strong>a-b/2</strong></li>
-     * </ul>
+     * Parses a string into an integer, supporting aliases.
      *
-     * @param value The expression part string.
-     * @return A list of integer values.
+     * @param value      The string to parse.
+     * @param checkValue Whether to validate that the parsed value is within the part's allowed range.
+     * @return The parsed integer.
+     * @throws CrontabException if the value is not a valid number or alias.
      */
-    private List<Integer> parseStep(final String value) {
-        final List<String> parts = CharsBacker.split(value, Symbol.SLASH);
-        final int size = parts.size();
-        final List<Integer> results;
-
-        if (size == 1) { // No step value
-            results = parseRange(value, -1);
-        } else if (size == 2) { // With step value
-            final int step = parseNumber(parts.get(1), false); // Step value is not checked against min/max
-            if (step < 1) {
-                throw new CrontabException("Non positive divisor for field: [{}]", value);
-            }
-            results = parseRange(parts.get(0), step);
-        } else {
-            throw new CrontabException("Invalid syntax of field: [{}]", value);
+    private int parseNumber(final String value, final boolean checkValue) throws CrontabException {
+        int i;
+        try {
+            i = Integer.parseInt(value);
+        } catch (final NumberFormatException ignore) {
+            i = parseAlias(value);
         }
-        return results;
+
+        // Support negative numbers as offsets from the max value
+        if (i < 0) {
+            i += part.getMax();
+        }
+
+        // Normalize Sunday (7) to 0
+        if (Part.DAY_OF_WEEK.equals(this.part) && Week.SUNDAY.getIsoValue() == i) {
+            i = Week.SUNDAY.ordinal();
+        }
+
+        return checkValue ? part.checkValue(i) : i;
     }
 
     /**
@@ -234,74 +275,33 @@ public class PartParser {
     }
 
     /**
-     * Parses a string into an integer, supporting aliases.
-     *
-     * @param value      The string to parse.
-     * @param checkValue Whether to validate that the parsed value is within the part's allowed range.
-     * @return The parsed integer.
-     * @throws CrontabException if the value is not a valid number or alias.
-     */
-    private int parseNumber(final String value, final boolean checkValue) throws CrontabException {
-        int i;
-        try {
-            i = Integer.parseInt(value);
-        } catch (final NumberFormatException ignore) {
-            i = parseAlias(value);
-        }
-
-        // Support negative numbers as offsets from the max value
-        if (i < 0) {
-            i += part.getMax();
-        }
-
-        // Normalize Sunday (7) to 0
-        if (Part.DAY_OF_WEEK.equals(this.part) && Week.SUNDAY.getIsoValue() == i) {
-            i = Week.SUNDAY.ordinal();
-        }
-
-        return checkValue ? part.checkValue(i) : i;
-    }
-
-    /**
-     * Parses special aliases:
+     * Parses an expression that may contain a step value.
      * <ul>
-     * <li>'L' for the maximum value of the field.</li>
-     * <li>Month and Day-of-Week name aliases (e.g., "JAN", "SUN").</li>
+     * <li><strong>a</strong> or <strong>*</strong></li>
+     * <li><strong>a&#47;b</strong> or <strong>*&#47;b</strong></li>
+     * <li><strong>a-b/2</strong></li>
      * </ul>
      *
-     * @param name The alias string.
-     * @return The parsed integer value.
-     * @throws CrontabException if the alias is not recognized.
+     * @param value The expression part string.
+     * @return A list of integer values.
      */
-    private int parseAlias(final String name) throws CrontabException {
-        if (Symbol.L.equalsIgnoreCase(name)) {
-            // 'L' represents the maximum value for the part.
-            return part.getMax();
+    private List<Integer> parseStep(final String value) {
+        final List<String> parts = CharsBacker.split(value, Symbol.SLASH);
+        final int size = parts.size();
+        final List<Integer> results;
+
+        if (size == 1) { // No step value
+            results = parseRange(value, -1);
+        } else if (size == 2) { // With step value
+            final int step = parseNumber(parts.get(1), false); // Step value is not checked against min/max
+            if (step < 1) {
+                throw new CrontabException("Non positive divisor for field: [{}]", value);
+            }
+            results = parseRange(parts.get(0), step);
+        } else {
+            throw new CrontabException("Invalid syntax of field: [{}]", value);
         }
-
-        switch (this.part) {
-            case MONTH:
-                // Month is 1-based
-                return Month.of(name).getIsoValue();
-
-            case DAY_OF_WEEK:
-                // Day of week is 0-based (0=Sunday)
-                return Week.of(name).ordinal();
-        }
-
-        throw new CrontabException("Invalid alias value: [{}]", name);
-    }
-
-    /**
-     * Gets the upper bound for a step or reversed range expanded to the end of a field. The day-of-month value 32
-     * represents the last-day marker and is excluded unless the start value explicitly selects it.
-     *
-     * @param startValue The starting value, including 32 for an explicit last-day expression.
-     * @return The upper bound for expansion.
-     */
-    private int getRangeMax(final int startValue) {
-        final int maxValue = part.getMax();
-        return Part.DAY_OF_MONTH == this.part && startValue < maxValue ? maxValue - 1 : maxValue;
+        return results;
     }
 
 }

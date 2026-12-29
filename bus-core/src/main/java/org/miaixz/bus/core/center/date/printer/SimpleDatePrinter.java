@@ -65,6 +65,30 @@ public class SimpleDatePrinter implements DatePrinter, Serializable {
     }
 
     /**
+     * Checks if this object is equal to another object.
+     *
+     * @param object The object to compare.
+     * @return {@code true} if the objects are equal.
+     */
+    @Override
+    public boolean equals(final Object object) {
+        if (!(object instanceof FastDatePrinter other)) {
+            return false;
+        }
+        return pattern.equals(other.pattern) && timeZone.equals(other.timeZone) && locale.equals(other.locale);
+    }
+
+    /**
+     * Gets the locale.
+     *
+     * @return The {@link Locale} object.
+     */
+    @Override
+    public Locale getLocale() {
+        return locale;
+    }
+
+    /**
      * Gets the date format pattern.
      *
      * @return The date format pattern string.
@@ -82,30 +106,6 @@ public class SimpleDatePrinter implements DatePrinter, Serializable {
     @Override
     public TimeZone getTimeZone() {
         return timeZone;
-    }
-
-    /**
-     * Gets the locale.
-     *
-     * @return The {@link Locale} object.
-     */
-    @Override
-    public Locale getLocale() {
-        return locale;
-    }
-
-    /**
-     * Checks if this object is equal to another object.
-     *
-     * @param object The object to compare.
-     * @return {@code true} if the objects are equal.
-     */
-    @Override
-    public boolean equals(final Object object) {
-        if (!(object instanceof FastDatePrinter other)) {
-            return false;
-        }
-        return pattern.equals(other.pattern) && timeZone.equals(other.timeZone) && locale.equals(other.locale);
     }
 
     /**

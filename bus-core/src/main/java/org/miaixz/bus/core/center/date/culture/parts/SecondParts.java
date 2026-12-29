@@ -73,17 +73,13 @@ public abstract class SecondParts extends DayParts {
     }
 
     /**
-     * Validates the time components.
+     * Gets the index used for chronological comparisons.
      *
-     * @param hour   the hour to validate (0-23)
-     * @param minute the minute to validate (0-59)
-     * @param second the second to validate (0-59)
-     * @throws IllegalArgumentException if hour, minute, or second is out of valid range
+     * @return comparison index
      */
-    public static void validate(int hour, int minute, int second) {
-        validateRange(hour, 0, 23, "hour");
-        validateRange(minute, 0, 59, "minute");
-        validateRange(second, 0, 59, "second");
+    @Override
+    protected long getCompareIndex() {
+        return super.getCompareIndex() * 86400L + getSecondsInDay();
     }
 
     /**
@@ -123,13 +119,17 @@ public abstract class SecondParts extends DayParts {
     }
 
     /**
-     * Gets the index used for chronological comparisons.
+     * Validates the time components.
      *
-     * @return comparison index
+     * @param hour   the hour to validate (0-23)
+     * @param minute the minute to validate (0-59)
+     * @param second the second to validate (0-59)
+     * @throws IllegalArgumentException if hour, minute, or second is out of valid range
      */
-    @Override
-    protected long getCompareIndex() {
-        return super.getCompareIndex() * 86400L + getSecondsInDay();
+    public static void validate(int hour, int minute, int second) {
+        validateRange(hour, 0, 23, "hour");
+        validateRange(minute, 0, 59, "minute");
+        validateRange(second, 0, 59, "second");
     }
 
 }

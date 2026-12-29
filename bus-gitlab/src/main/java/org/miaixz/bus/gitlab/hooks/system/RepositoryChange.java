@@ -61,16 +61,6 @@ public class RepositoryChange {
     }
 
     /**
-     * Sets the after.
-     *
-     * @param after the after value
-     */
-
-    public void setAfter(String after) {
-        this.after = after;
-    }
-
-    /**
      * Returns the before.
      *
      * @return the result
@@ -81,16 +71,6 @@ public class RepositoryChange {
     }
 
     /**
-     * Sets the before.
-     *
-     * @param before the before value
-     */
-
-    public void setBefore(String before) {
-        this.before = before;
-    }
-
-    /**
      * Returns the ref.
      *
      * @return the result
@@ -98,6 +78,26 @@ public class RepositoryChange {
 
     public String getRef() {
         return this.ref;
+    }
+
+    /**
+     * Sets the after.
+     *
+     * @param after the after value
+     */
+
+    public void setAfter(String after) {
+        this.after = after;
+    }
+
+    /**
+     * Sets the before.
+     *
+     * @param before the before value
+     */
+
+    public void setBefore(String before) {
+        this.before = before;
     }
 
     /**

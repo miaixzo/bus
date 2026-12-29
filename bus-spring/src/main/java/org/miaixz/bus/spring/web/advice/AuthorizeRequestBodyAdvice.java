@@ -58,6 +58,27 @@ public class AuthorizeRequestBodyAdvice extends RequestBodyAdviceAdapter {
     }
 
     /**
+     * Binds identity after message conversion and before Spring performs annotated validation.
+     *
+     * @param body          converted request object or its direct collection elements
+     * @param inputMessage  original HTTP input message
+     * @param parameter     controller parameter receiving the body
+     * @param targetType    resolved request body type
+     * @param converterType selected message converter type
+     * @return the same request body with context identity applied
+     */
+    @Override
+    public Object afterBodyRead(
+            Object body,
+            HttpInputMessage inputMessage,
+            MethodParameter parameter,
+            Type targetType,
+            Class<? extends HttpMessageConverter<?>> converterType) {
+        this.resolver.bindAuthorize(body);
+        return body;
+    }
+
+    /**
      * Selects identity-bearing objects and typed arrays or collections of identity-bearing objects.
      *
      * @param parameter     controller parameter being converted
@@ -77,27 +98,6 @@ public class AuthorizeRequestBodyAdvice extends RequestBodyAdviceAdapter {
             type = type.as(Collection.class).getGeneric(0);
         }
         return Authorize.class.isAssignableFrom(type.resolve(Object.class));
-    }
-
-    /**
-     * Binds identity after message conversion and before Spring performs annotated validation.
-     *
-     * @param body          converted request object or its direct collection elements
-     * @param inputMessage  original HTTP input message
-     * @param parameter     controller parameter receiving the body
-     * @param targetType    resolved request body type
-     * @param converterType selected message converter type
-     * @return the same request body with context identity applied
-     */
-    @Override
-    public Object afterBodyRead(
-            Object body,
-            HttpInputMessage inputMessage,
-            MethodParameter parameter,
-            Type targetType,
-            Class<? extends HttpMessageConverter<?>> converterType) {
-        this.resolver.bindAuthorize(body);
-        return body;
     }
 
 }

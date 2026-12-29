@@ -52,6 +52,16 @@ public class Duty extends Samsara {
     }
 
     /**
+     * Gets the next {@code Duty} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code Duty} instance.
+     */
+    public Duty next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
      * Creates a {@code Duty} instance from its index.
      *
      * @param index The index of the Duty Officer.
@@ -69,16 +79,6 @@ public class Duty extends Samsara {
      */
     public static Duty fromName(String name) {
         return new Duty(name);
-    }
-
-    /**
-     * Gets the next {@code Duty} in the cycle.
-     *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code Duty} instance.
-     */
-    public Duty next(int n) {
-        return fromIndex(nextIndex(n));
     }
 
 }

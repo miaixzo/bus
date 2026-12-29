@@ -62,6 +62,16 @@ public record Challenge(String scheme, String realm, Map<String, String> paramet
     }
 
     /**
+     * Returns immutable challenge parameters.
+     *
+     * @return challenge parameters
+     */
+    @Override
+    public Map<String, String> parameters() {
+        return parameters;
+    }
+
+    /**
      * Parses a challenge header.
      *
      * @param header header value
@@ -76,6 +86,50 @@ public record Challenge(String scheme, String realm, Map<String, String> paramet
             parseParameters(value.substring(space + 1).trim(), parameters);
         }
         return new Challenge(scheme, parameters.get("realm"), parameters);
+    }
+
+    /**
+     * Finds the first whitespace.
+     *
+     * @param value normalized challenge header text
+     * @return first whitespace index, or {@code -1} when the scheme stands alone
+     */
+    private static int firstSpace(final String value) {
+        for (int i = 0; i < value.length(); i++) {
+            if (Character.isWhitespace(value.charAt(i))) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Returns whether a character is allowed in an auth token.
+     *
+     * @param value character
+     * @return true when token character
+     */
+    private static boolean isToken(final char value) {
+        return Character.isLetterOrDigit(value) || (Symbol.NOT + Symbol.HASH + Symbol.DOLLAR + Symbol.PERCENT
+                + Symbol.AND + Symbol.SINGLE_QUOTE + Symbol.STAR + Symbol.PLUS + Symbol.MINUS + Symbol.DOT
+                + Symbol.CARET + Symbol.UNDERLINE + Symbol.BACKTICK + Symbol.OR + Symbol.TILDE).indexOf(value) >= 0;
+    }
+
+    /**
+     * Normalizes a token.
+     *
+     * @param value candidate authentication scheme or parameter name
+     * @param name  field name
+     * @return normalized token
+     */
+    private static String normalizeToken(final String value, final String name) {
+        final String checked = validateValue(value, name);
+        for (int i = 0; i < checked.length(); i++) {
+            if (!isToken(checked.charAt(i))) {
+                throw new ValidateException(name + " must be a token");
+            }
+        }
+        return StringKit.toLowerCase(checked);
     }
 
     /**
@@ -100,27 +154,6 @@ public record Challenge(String scheme, String realm, Map<String, String> paramet
             parameters.put(name, result.value());
             index = result.next();
         }
-    }
-
-    /**
-     * Reads one parameter value.
-     *
-     * @param source full parameter text containing the value
-     * @param index  start index
-     * @return value result
-     */
-    private static ValueResult readValue(final String source, final int index) {
-        int current = skipWhitespace(source, index);
-        if (current >= source.length()) {
-            throw new ValidateException("Challenge parameter value must not be missing");
-        }
-        if (source.charAt(current) == Symbol.C_DOUBLE_QUOTES) {
-            return readQuoted(source, current + 1);
-        }
-        final int comma = source.indexOf(Symbol.C_COMMA, current);
-        final int end = comma < 0 ? source.length() : comma;
-        final String value = validateValue(source.substring(current, end).trim(), "Challenge parameter value");
-        return new ValueResult(value, end);
     }
 
     /**
@@ -156,32 +189,37 @@ public record Challenge(String scheme, String realm, Map<String, String> paramet
     }
 
     /**
-     * Finds the first whitespace.
+     * Reads one parameter value.
      *
-     * @param value normalized challenge header text
-     * @return first whitespace index, or {@code -1} when the scheme stands alone
+     * @param source full parameter text containing the value
+     * @param index  start index
+     * @return value result
      */
-    private static int firstSpace(final String value) {
-        for (int i = 0; i < value.length(); i++) {
-            if (Character.isWhitespace(value.charAt(i))) {
-                return i;
-            }
+    private static ValueResult readValue(final String source, final int index) {
+        int current = skipWhitespace(source, index);
+        if (current >= source.length()) {
+            throw new ValidateException("Challenge parameter value must not be missing");
         }
-        return -1;
+        if (source.charAt(current) == Symbol.C_DOUBLE_QUOTES) {
+            return readQuoted(source, current + 1);
+        }
+        final int comma = source.indexOf(Symbol.C_COMMA, current);
+        final int end = comma < 0 ? source.length() : comma;
+        final String value = validateValue(source.substring(current, end).trim(), "Challenge parameter value");
+        return new ValueResult(value, end);
     }
 
     /**
-     * Skips whitespace and comma separators.
+     * Skips trailing whitespace before the next comma.
      *
-     * @param value parameter text being scanned
-     * @param index starting character index
-     * @return next index
+     * @param value parameter text following a closing quote
+     * @param index first character after the closing quote
+     * @return comma or end index
      */
-    private static int skipWhitespaceAndComma(final String value, final int index) {
-        int current = index;
-        while (current < value.length()
-                && (Character.isWhitespace(value.charAt(current)) || value.charAt(current) == Symbol.C_COMMA)) {
-            current++;
+    private static int skipUntilComma(final String value, final int index) {
+        int current = skipWhitespace(value, index);
+        if (current < value.length() && value.charAt(current) != Symbol.C_COMMA) {
+            throw new ValidateException("Challenge parameter separator must be comma");
         }
         return current;
     }
@@ -202,35 +240,19 @@ public record Challenge(String scheme, String realm, Map<String, String> paramet
     }
 
     /**
-     * Skips trailing whitespace before the next comma.
+     * Skips whitespace and comma separators.
      *
-     * @param value parameter text following a closing quote
-     * @param index first character after the closing quote
-     * @return comma or end index
+     * @param value parameter text being scanned
+     * @param index starting character index
+     * @return next index
      */
-    private static int skipUntilComma(final String value, final int index) {
-        int current = skipWhitespace(value, index);
-        if (current < value.length() && value.charAt(current) != Symbol.C_COMMA) {
-            throw new ValidateException("Challenge parameter separator must be comma");
+    private static int skipWhitespaceAndComma(final String value, final int index) {
+        int current = index;
+        while (current < value.length()
+                && (Character.isWhitespace(value.charAt(current)) || value.charAt(current) == Symbol.C_COMMA)) {
+            current++;
         }
         return current;
-    }
-
-    /**
-     * Normalizes a token.
-     *
-     * @param value candidate authentication scheme or parameter name
-     * @param name  field name
-     * @return normalized token
-     */
-    private static String normalizeToken(final String value, final String name) {
-        final String checked = validateValue(value, name);
-        for (int i = 0; i < checked.length(); i++) {
-            if (!isToken(checked.charAt(i))) {
-                throw new ValidateException(name + " must be a token");
-            }
-        }
-        return StringKit.toLowerCase(checked);
     }
 
     /**
@@ -245,28 +267,6 @@ public record Challenge(String scheme, String realm, Map<String, String> paramet
             throw new ValidateException(name + " must be non-blank and single-line");
         }
         return value;
-    }
-
-    /**
-     * Returns whether a character is allowed in an auth token.
-     *
-     * @param value character
-     * @return true when token character
-     */
-    private static boolean isToken(final char value) {
-        return Character.isLetterOrDigit(value) || (Symbol.NOT + Symbol.HASH + Symbol.DOLLAR + Symbol.PERCENT
-                + Symbol.AND + Symbol.SINGLE_QUOTE + Symbol.STAR + Symbol.PLUS + Symbol.MINUS + Symbol.DOT
-                + Symbol.CARET + Symbol.UNDERLINE + Symbol.BACKTICK + Symbol.OR + Symbol.TILDE).indexOf(value) >= 0;
-    }
-
-    /**
-     * Returns immutable challenge parameters.
-     *
-     * @return challenge parameters
-     */
-    @Override
-    public Map<String, String> parameters() {
-        return parameters;
     }
 
     /**

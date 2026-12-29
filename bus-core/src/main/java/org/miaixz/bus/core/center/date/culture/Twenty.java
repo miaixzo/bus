@@ -51,6 +51,16 @@ public class Twenty extends Samsara {
     }
 
     /**
+     * Gets the next {@code Twenty} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code Twenty} instance.
+     */
+    public Twenty next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
      * Creates a {@code Twenty} instance from its index.
      *
      * @param index The index of the Twenty-year Cycle.
@@ -68,16 +78,6 @@ public class Twenty extends Samsara {
      */
     public static Twenty fromName(String name) {
         return new Twenty(name);
-    }
-
-    /**
-     * Gets the next {@code Twenty} in the cycle.
-     *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code Twenty} instance.
-     */
-    public Twenty next(int n) {
-        return fromIndex(nextIndex(n));
     }
 
     /**

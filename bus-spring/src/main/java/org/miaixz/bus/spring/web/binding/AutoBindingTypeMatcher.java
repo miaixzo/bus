@@ -45,6 +45,21 @@ public class AutoBindingTypeMatcher {
     }
 
     /**
+     * Returns true for an unclaimed, application-owned request object parameter.
+     *
+     * @param parameter controller method parameter
+     * @return {@code true} when automatic request-object binding is allowed
+     */
+    public boolean matches(MethodParameter parameter) {
+        Objects.requireNonNull(parameter, "parameter");
+        if (hasExplicitBindingAnnotation(parameter)) {
+            return false;
+        }
+        Class<?> type = parameter.getParameterType();
+        return !isFrameworkType(type) && !isSimpleType(type);
+    }
+
+    /**
      * Returns whether Spring MVC already owns the parameter through an explicit binding annotation.
      *
      * @param parameter controller method parameter
@@ -58,20 +73,6 @@ public class AutoBindingTypeMatcher {
                 || parameter.hasParameterAnnotation(PathVariable.class)
                 || parameter.hasParameterAnnotation(CookieValue.class)
                 || parameter.hasParameterAnnotation(ModelAttribute.class);
-    }
-
-    /**
-     * Returns whether the type belongs to a framework-managed web contract.
-     *
-     * @param type parameter type
-     * @return {@code true} for framework-managed types
-     */
-    private static boolean isFrameworkType(Class<?> type) {
-        return Principal.class.isAssignableFrom(type) || hasTypeName(type, "jakarta.servlet.ServletRequest")
-                || hasTypeName(type, "jakarta.servlet.ServletResponse") || Model.class.isAssignableFrom(type)
-                || BindingResult.class.isAssignableFrom(type)
-                || hasTypeName(type, "org.springframework.data.domain.Pageable")
-                || type.getName().startsWith("org.springframework.");
     }
 
     /**
@@ -96,6 +97,20 @@ public class AutoBindingTypeMatcher {
     }
 
     /**
+     * Returns whether the type belongs to a framework-managed web contract.
+     *
+     * @param type parameter type
+     * @return {@code true} for framework-managed types
+     */
+    private static boolean isFrameworkType(Class<?> type) {
+        return Principal.class.isAssignableFrom(type) || hasTypeName(type, "jakarta.servlet.ServletRequest")
+                || hasTypeName(type, "jakarta.servlet.ServletResponse") || Model.class.isAssignableFrom(type)
+                || BindingResult.class.isAssignableFrom(type)
+                || hasTypeName(type, "org.springframework.data.domain.Pageable")
+                || type.getName().startsWith("org.springframework.");
+    }
+
+    /**
      * Returns whether a type is scalar, temporal, array, collection, or map data.
      *
      * @param type parameter type
@@ -106,21 +121,6 @@ public class AutoBindingTypeMatcher {
                 || Number.class.isAssignableFrom(type) || Boolean.class == type || Character.class == type
                 || Temporal.class.isAssignableFrom(type) || Collection.class.isAssignableFrom(type)
                 || Map.class.isAssignableFrom(type);
-    }
-
-    /**
-     * Returns true for an unclaimed, application-owned request object parameter.
-     *
-     * @param parameter controller method parameter
-     * @return {@code true} when automatic request-object binding is allowed
-     */
-    public boolean matches(MethodParameter parameter) {
-        Objects.requireNonNull(parameter, "parameter");
-        if (hasExplicitBindingAnnotation(parameter)) {
-            return false;
-        }
-        Class<?> type = parameter.getParameterType();
-        return !isFrameworkType(type) && !isSimpleType(type);
     }
 
 }

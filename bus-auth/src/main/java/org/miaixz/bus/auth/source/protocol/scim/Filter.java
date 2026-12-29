@@ -35,80 +35,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 public interface Filter {
 
     /**
-     * Represents one of the registered lowercase RFC 7644 comparison operators.
-     */
-    enum Operator {
-
-        /**
-         * Equality comparison operator.
-         */
-        EQ("eq"),
-        /**
-         * Inequality comparison operator.
-         */
-        NE("ne"),
-        /**
-         * String contains comparison operator.
-         */
-        CO("co"),
-        /**
-         * String starts-with comparison operator.
-         */
-        SW("sw"),
-        /**
-         * String ends-with comparison operator.
-         */
-        EW("ew"),
-        /**
-         * Greater-than comparison operator.
-         */
-        GT("gt"),
-        /**
-         * Less-than comparison operator.
-         */
-        LT("lt"),
-        /**
-         * Greater-than-or-equal comparison operator.
-         */
-        GE("ge"),
-        /**
-         * Less-than-or-equal comparison operator.
-         */
-        LE("le");
-
-        /**
-         * Canonical lowercase RFC 7644 lexical value.
-         */
-        private final String value;
-
-        /**
-         * Associates one enum constant with its canonical wire token.
-         *
-         * @param value canonical lowercase operator token
-         */
-        Operator(final String value) {
-            this.value = value;
-        }
-
-        /**
-         * Returns the canonical lowercase wire value.
-         *
-         * @return RFC 7644 operator token
-         */
-        public String value() {
-            return value;
-        }
-
-    }
-
-    /**
-     * Seals filter comparison values to RFC 7644 JSON primitive values.
-     */
-    interface ComparisonValue {
-
-    }
-
-    /**
      * Tests whether an attribute has a non-empty value.
      *
      * @param attributePath standard SCIM attribute path
@@ -284,6 +210,26 @@ public interface Filter {
         }
 
         /**
+         * Returns the exact RFC 7644 attribute-path representation.
+         *
+         * @return schema-qualified attribute path
+         */
+        public String value() {
+            return wire(schemaUri, attribute, subAttribute);
+        }
+
+        /**
+         * Tests an ASCII alphabetic character used by ATTRNAME.
+         *
+         * @param value candidate character
+         * @return {@code true} for an ASCII letter
+         */
+        private static boolean asciiLetter(final char value) {
+            return value >= Symbol.C_UPPER_A && value <= Symbol.C_UPPER_Z
+                    || value >= Symbol.C_LOWER_A && value <= Symbol.C_LOWER_Z;
+        }
+
+        /**
          * Validates one RFC 7644 ATTRNAME token without consulting resource schemas.
          *
          * @param value candidate attribute name
@@ -300,17 +246,6 @@ public interface Filter {
                     throw new ValidateException(label + " contains an invalid character");
                 }
             }
-        }
-
-        /**
-         * Tests an ASCII alphabetic character used by ATTRNAME.
-         *
-         * @param value candidate character
-         * @return {@code true} for an ASCII letter
-         */
-        private static boolean asciiLetter(final char value) {
-            return value >= Symbol.C_UPPER_A && value <= Symbol.C_UPPER_Z
-                    || value >= Symbol.C_LOWER_A && value <= Symbol.C_LOWER_Z;
         }
 
         /**
@@ -346,15 +281,6 @@ public interface Filter {
             value.append(attribute);
             subAttribute.ifPresent(sub -> value.append(Symbol.C_DOT).append(sub));
             return value.toString();
-        }
-
-        /**
-         * Returns the exact RFC 7644 attribute-path representation.
-         *
-         * @return schema-qualified attribute path
-         */
-        public String value() {
-            return wire(schemaUri, attribute, subAttribute);
         }
 
     }
@@ -408,6 +334,80 @@ public interface Filter {
      * Represents the JSON {@code null} comparison value.
      */
     record NullValue() implements ComparisonValue {
+
+    }
+
+    /**
+     * Represents one of the registered lowercase RFC 7644 comparison operators.
+     */
+    enum Operator {
+
+        /**
+         * Equality comparison operator.
+         */
+        EQ("eq"),
+        /**
+         * Inequality comparison operator.
+         */
+        NE("ne"),
+        /**
+         * String contains comparison operator.
+         */
+        CO("co"),
+        /**
+         * String starts-with comparison operator.
+         */
+        SW("sw"),
+        /**
+         * String ends-with comparison operator.
+         */
+        EW("ew"),
+        /**
+         * Greater-than comparison operator.
+         */
+        GT("gt"),
+        /**
+         * Less-than comparison operator.
+         */
+        LT("lt"),
+        /**
+         * Greater-than-or-equal comparison operator.
+         */
+        GE("ge"),
+        /**
+         * Less-than-or-equal comparison operator.
+         */
+        LE("le");
+
+        /**
+         * Canonical lowercase RFC 7644 lexical value.
+         */
+        private final String value;
+
+        /**
+         * Associates one enum constant with its canonical wire token.
+         *
+         * @param value canonical lowercase operator token
+         */
+        Operator(final String value) {
+            this.value = value;
+        }
+
+        /**
+         * Returns the canonical lowercase wire value.
+         *
+         * @return RFC 7644 operator token
+         */
+        public String value() {
+            return value;
+        }
+
+    }
+
+    /**
+     * Seals filter comparison values to RFC 7644 JSON primitive values.
+     */
+    interface ComparisonValue {
 
     }
 

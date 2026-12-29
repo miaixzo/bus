@@ -96,6 +96,46 @@ final class WindowsDisplay extends AbstractDisplay {
     }
 
     /**
+     * Reads the current mode from the connector snapshot associated with this Windows display.
+     *
+     * @return the connector's current mode, or an empty optional when the connector or mode is unavailable
+     */
+    @Override
+    public Optional<DisplayMode> getCurrentMode() {
+        return this.connector == null ? Optional.empty() : this.connector.getMode();
+    }
+
+    /**
+     * Gets the platform-specific device port name.
+     *
+     * @return the platform-specific device port name
+     */
+    @Override
+    public String getDevicePort() {
+        return this.connector == null ? Normal.UNKNOWN : this.connector.getName();
+    }
+
+    /**
+     * Reads the built-in panel classification from the associated Windows connector.
+     *
+     * @return the connector's built-in classification, or an empty optional when no connector is associated
+     */
+    @Override
+    public Optional<Boolean> isBuiltIn() {
+        return this.connector == null ? Optional.empty() : Optional.of(this.connector.isBuiltIn());
+    }
+
+    /**
+     * Infers the primary-display flag from whether the current mode starts at desktop coordinates {@code (0, 0)}.
+     *
+     * @return the inferred flag, or an empty optional when the current mode is unavailable
+     */
+    @Override
+    public Optional<Boolean> isPrimary() {
+        return getCurrentMode().map(mode -> mode.getX() == Normal._0 && mode.getY() == Normal._0);
+    }
+
+    /**
      * Gets Display Information
      *
      * @return An array of Display objects representing monitors, etc.
@@ -165,32 +205,37 @@ final class WindowsDisplay extends AbstractDisplay {
     }
 
     /**
-     * Resolves the connector name for the current device by querying its device interface path.
+     * Adds one connector from a {@code DISPLAYCONFIG_TARGET_DEVICE_NAME} response.
      *
-     * @param hDevInfo            the device information set handle
-     * @param info                the device information data
-     * @param deviceInterfaceData the device interface data
-     * @param connectorByPath     the normalized device path to connector map
-     * @return the connector, or {@code null} if unavailable
+     * @param map       the normalized device path to connector map
+     * @param user32    the User32 binding
+     * @param adapterId the target adapter identifier
+     * @param targetId  the target identifier
+     * @param mode      the current display mode, or {@code null}
      */
-    private static Connector lookupConnector(
-            WinNT.HANDLE hDevInfo,
-            Struct.CloseableSpDevinfoData info,
-            Struct.CloseableSpDeviceInterfaceData deviceInterfaceData,
-            Map<String, Connector> connectorByPath) {
-        if (!SU.SetupDiEnumDeviceInterfaces(
-                hDevInfo,
-                info.getPointer(),
-                GUID_DEVINTERFACE_MONITOR,
-                0,
-                deviceInterfaceData)) {
-            return null;
+    private static void addConnector(
+            Map<String, Connector> map,
+            User32 user32,
+            long adapterId,
+            int targetId,
+            DisplayMode mode) {
+        try (Memory targetDeviceName = new Memory(Normal._400 + Normal._20)) {
+            targetDeviceName.clear();
+            targetDeviceName.setInt(Normal._0, Normal._2);
+            targetDeviceName.setInt(Normal._4, Normal._400 + Normal._20);
+            targetDeviceName.setLong(Normal._8, adapterId);
+            targetDeviceName.setInt(Normal._16, targetId);
+            if (user32.DisplayConfigGetDeviceInfo(targetDeviceName) != WinError.ERROR_SUCCESS) {
+                return;
+            }
+            int outputTechnology = targetDeviceName.getInt(Normal._24);
+            int connectorInstance = targetDeviceName.getInt(Normal._32);
+            String key = DisplayConnector
+                    .normalizePath(targetDeviceName.getWideString(Normal._128 + Normal._32 + Normal._4));
+            if (!Normal.UNKNOWN.equals(key)) {
+                map.put(key, new Connector(outputTechnology, connectorInstance, mode));
+            }
         }
-        String path = getDeviceInterfacePath(hDevInfo, deviceInterfaceData);
-        if (path == null) {
-            return null;
-        }
-        return connectorByPath.get(DisplayConnector.normalizePath(path));
     }
 
     /**
@@ -224,6 +269,35 @@ final class WindowsDisplay extends AbstractDisplay {
             }
         }
         return null;
+    }
+
+    /**
+     * Resolves the connector name for the current device by querying its device interface path.
+     *
+     * @param hDevInfo            the device information set handle
+     * @param info                the device information data
+     * @param deviceInterfaceData the device interface data
+     * @param connectorByPath     the normalized device path to connector map
+     * @return the connector, or {@code null} if unavailable
+     */
+    private static Connector lookupConnector(
+            WinNT.HANDLE hDevInfo,
+            Struct.CloseableSpDevinfoData info,
+            Struct.CloseableSpDeviceInterfaceData deviceInterfaceData,
+            Map<String, Connector> connectorByPath) {
+        if (!SU.SetupDiEnumDeviceInterfaces(
+                hDevInfo,
+                info.getPointer(),
+                GUID_DEVINTERFACE_MONITOR,
+                0,
+                deviceInterfaceData)) {
+            return null;
+        }
+        String path = getDeviceInterfacePath(hDevInfo, deviceInterfaceData);
+        if (path == null) {
+            return null;
+        }
+        return connectorByPath.get(DisplayConnector.normalizePath(path));
     }
 
     /**
@@ -289,80 +363,6 @@ final class WindowsDisplay extends AbstractDisplay {
             }
         }
         return map;
-    }
-
-    /**
-     * Adds one connector from a {@code DISPLAYCONFIG_TARGET_DEVICE_NAME} response.
-     *
-     * @param map       the normalized device path to connector map
-     * @param user32    the User32 binding
-     * @param adapterId the target adapter identifier
-     * @param targetId  the target identifier
-     * @param mode      the current display mode, or {@code null}
-     */
-    private static void addConnector(
-            Map<String, Connector> map,
-            User32 user32,
-            long adapterId,
-            int targetId,
-            DisplayMode mode) {
-        try (Memory targetDeviceName = new Memory(Normal._400 + Normal._20)) {
-            targetDeviceName.clear();
-            targetDeviceName.setInt(Normal._0, Normal._2);
-            targetDeviceName.setInt(Normal._4, Normal._400 + Normal._20);
-            targetDeviceName.setLong(Normal._8, adapterId);
-            targetDeviceName.setInt(Normal._16, targetId);
-            if (user32.DisplayConfigGetDeviceInfo(targetDeviceName) != WinError.ERROR_SUCCESS) {
-                return;
-            }
-            int outputTechnology = targetDeviceName.getInt(Normal._24);
-            int connectorInstance = targetDeviceName.getInt(Normal._32);
-            String key = DisplayConnector
-                    .normalizePath(targetDeviceName.getWideString(Normal._128 + Normal._32 + Normal._4));
-            if (!Normal.UNKNOWN.equals(key)) {
-                map.put(key, new Connector(outputTechnology, connectorInstance, mode));
-            }
-        }
-    }
-
-    /**
-     * Gets the platform-specific device port name.
-     *
-     * @return the platform-specific device port name
-     */
-    @Override
-    public String getDevicePort() {
-        return this.connector == null ? Normal.UNKNOWN : this.connector.getName();
-    }
-
-    /**
-     * Reads the current mode from the connector snapshot associated with this Windows display.
-     *
-     * @return the connector's current mode, or an empty optional when the connector or mode is unavailable
-     */
-    @Override
-    public Optional<DisplayMode> getCurrentMode() {
-        return this.connector == null ? Optional.empty() : this.connector.getMode();
-    }
-
-    /**
-     * Reads the built-in panel classification from the associated Windows connector.
-     *
-     * @return the connector's built-in classification, or an empty optional when no connector is associated
-     */
-    @Override
-    public Optional<Boolean> isBuiltIn() {
-        return this.connector == null ? Optional.empty() : Optional.of(this.connector.isBuiltIn());
-    }
-
-    /**
-     * Infers the primary-display flag from whether the current mode starts at desktop coordinates {@code (0, 0)}.
-     *
-     * @return the inferred flag, or an empty optional when the current mode is unavailable
-     */
-    @Override
-    public Optional<Boolean> isPrimary() {
-        return getCurrentMode().map(mode -> mode.getX() == Normal._0 && mode.getY() == Normal._0);
     }
 
 }

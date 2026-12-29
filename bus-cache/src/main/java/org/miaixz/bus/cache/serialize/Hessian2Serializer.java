@@ -44,6 +44,21 @@ public class Hessian2Serializer extends AbstractSerializer {
     }
 
     /**
+     * Performs deserialization using Hessian 2.
+     *
+     * @param bytes The byte array to be deserialized.
+     * @return The deserialized object.
+     * @throws Throwable if an I/O or deserialization error occurs.
+     */
+    @Override
+    protected Object doDeserialize(byte[] bytes) throws Throwable {
+        try (ByteArrayInputStream is = new ByteArrayInputStream(bytes)) {
+            Hessian2Input in = new Hessian2Input(is);
+            return in.readObject();
+        }
+    }
+
+    /**
      * Performs serialization using Hessian 2.
      *
      * @param object The object to be serialized.
@@ -57,21 +72,6 @@ public class Hessian2Serializer extends AbstractSerializer {
             out.writeObject(object);
             out.flush(); // Ensure all data is written to the underlying stream
             return os.toByteArray();
-        }
-    }
-
-    /**
-     * Performs deserialization using Hessian 2.
-     *
-     * @param bytes The byte array to be deserialized.
-     * @return The deserialized object.
-     * @throws Throwable if an I/O or deserialization error occurs.
-     */
-    @Override
-    protected Object doDeserialize(byte[] bytes) throws Throwable {
-        try (ByteArrayInputStream is = new ByteArrayInputStream(bytes)) {
-            Hessian2Input in = new Hessian2Input(is);
-            return in.readObject();
         }
     }
 

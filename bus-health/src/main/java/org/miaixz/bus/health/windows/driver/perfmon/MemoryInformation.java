@@ -98,16 +98,6 @@ public class MemoryInformation {
         }
 
         /**
-         * Returns the instance.
-         *
-         * @return the get instance result
-         */
-        @Override
-        public String getInstance() {
-            return instance;
-        }
-
-        /**
          * Returns the counter.
          *
          * @return the get counter result
@@ -115,6 +105,16 @@ public class MemoryInformation {
         @Override
         public String getCounter() {
             return counter;
+        }
+
+        /**
+         * Returns the instance.
+         *
+         * @return the get instance result
+         */
+        @Override
+        public String getInstance() {
+            return instance;
         }
 
     }

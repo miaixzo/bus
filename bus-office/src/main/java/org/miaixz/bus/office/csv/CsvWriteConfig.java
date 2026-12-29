@@ -85,17 +85,6 @@ public class CsvWriteConfig extends CsvConfig<CsvWriteConfig> implements Seriali
     }
 
     /**
-     * Sets the newline character(s).
-     *
-     * @param lineDelimiter The character array representing the newline sequence.
-     * @return This configuration object, for chaining.
-     */
-    public CsvWriteConfig setLineDelimiter(final char[] lineDelimiter) {
-        this.lineDelimiter = lineDelimiter;
-        return this;
-    }
-
-    /**
      * Sets whether to enable DDE safe mode. This wraps content that might pose a DDE attack risk with text delimiters.
      * For more information, refer to: <a href="https://blog.csdn.net/weixin_41924764/article/details/108665746">DDE
      * Attack Risk in Excel</a>.
@@ -118,6 +107,17 @@ public class CsvWriteConfig extends CsvConfig<CsvWriteConfig> implements Seriali
      */
     public CsvWriteConfig setEndingLineBreak(final boolean endingLineBreak) {
         this.endingLineBreak = endingLineBreak;
+        return this;
+    }
+
+    /**
+     * Sets the newline character(s).
+     *
+     * @param lineDelimiter The character array representing the newline sequence.
+     * @return This configuration object, for chaining.
+     */
+    public CsvWriteConfig setLineDelimiter(final char[] lineDelimiter) {
+        this.lineDelimiter = lineDelimiter;
         return this;
     }
 

@@ -117,42 +117,6 @@ public class AuthService {
     }
 
     /**
-     * Returns the immutable Source aggregate shared by configuration and Runtime assembly.
-     *
-     * @return protocol and Vendor Source registration snapshot
-     */
-    public SourceAggregate sources() {
-        return sources;
-    }
-
-    /**
-     * Returns the frozen Vendor module retained by the shared Source aggregate.
-     *
-     * @return immutable Vendor module
-     */
-    public VendorModule vendors() {
-        return sources.vendorModule();
-    }
-
-    /**
-     * Returns the immutable Vendor locator used by management and configuration clients.
-     *
-     * @return immutable Vendor manifest locator
-     */
-    public VendorLocator locator() {
-        return locator;
-    }
-
-    /**
-     * Returns enabled Vendor identifiers in deterministic manifest order.
-     *
-     * @return immutable enabled Vendor identifier set
-     */
-    public Set<Vendor.Id> configured() {
-        return Collections.unmodifiableSet(new LinkedHashSet<>(clients.keySet()));
-    }
-
-    /**
      * Creates a Vendor configuration coordinator over the shared module.
      *
      * @param writer project-owned recoverable credential storage port
@@ -226,6 +190,24 @@ public class AuthService {
     }
 
     /**
+     * Returns enabled Vendor identifiers in deterministic manifest order.
+     *
+     * @return immutable enabled Vendor identifier set
+     */
+    public Set<Vendor.Id> configured() {
+        return Collections.unmodifiableSet(new LinkedHashSet<>(clients.keySet()));
+    }
+
+    /**
+     * Returns the immutable Vendor locator used by management and configuration clients.
+     *
+     * @return immutable Vendor manifest locator
+     */
+    public VendorLocator locator() {
+        return locator;
+    }
+
+    /**
      * Creates a Runtime builder using the shared Source aggregate and starter-owned infrastructure.
      *
      * @param policies        immutable non-relaxable authentication policies
@@ -258,6 +240,24 @@ public class AuthService {
         return Authorize
                 .custom(services, Assert.notNull(blueprintLoader, "Authentication Blueprint loader must not be null"))
                 .modules(sources.modules());
+    }
+
+    /**
+     * Returns the immutable Source aggregate shared by configuration and Runtime assembly.
+     *
+     * @return protocol and Vendor Source registration snapshot
+     */
+    public SourceAggregate sources() {
+        return sources;
+    }
+
+    /**
+     * Returns the frozen Vendor module retained by the shared Source aggregate.
+     *
+     * @return immutable Vendor module
+     */
+    public VendorModule vendors() {
+        return sources.vendorModule();
     }
 
     /**

@@ -57,16 +57,6 @@ public record VendorSpecificAttribute(long vendorId, byte[] value) {
     }
 
     /**
-     * Returns a detached copy of the opaque vendor String.
-     *
-     * @return copied vendor-defined octets
-     */
-    @Override
-    public byte[] value() {
-        return value.clone();
-    }
-
-    /**
      * Compares Vendor-Id and opaque vendor String contents.
      *
      * @param other candidate object
@@ -96,6 +86,16 @@ public record VendorSpecificAttribute(long vendorId, byte[] value) {
     @Override
     public String toString() {
         return "VendorSpecificAttribute[vendorId=" + vendorId + ", valueLength=" + value.length + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns a detached copy of the opaque vendor String.
+     *
+     * @return copied vendor-defined octets
+     */
+    @Override
+    public byte[] value() {
+        return value.clone();
     }
 
 }

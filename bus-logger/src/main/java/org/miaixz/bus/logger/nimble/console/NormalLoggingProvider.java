@@ -64,49 +64,6 @@ public class NormalLoggingProvider extends AbstractProvider {
     }
 
     /**
-     * Gets the name of this logger.
-     *
-     * @return the name of this logger
-     */
-    @Override
-    public String getName() {
-        return this.name;
-    }
-
-    /**
-     * Checks whether TRACE level logging is enabled.
-     *
-     * @return {@code true} if TRACE level logging is enabled
-     */
-    @Override
-    public boolean isTraceEnabled() {
-        return isEnabled(Level.TRACE);
-    }
-
-    /**
-     * Logs a message at TRACE level with full context.
-     *
-     * @param fqcn   the fully qualified class name of the caller
-     * @param t      the throwable to log
-     * @param format the message format string
-     * @param args   the arguments to format into the message string
-     */
-    @Override
-    public void trace(final String fqcn, final Throwable t, final String format, final Object... args) {
-        log(fqcn, Level.TRACE, t, format, args);
-    }
-
-    /**
-     * Checks whether DEBUG level logging is enabled.
-     *
-     * @return {@code true} if DEBUG level logging is enabled
-     */
-    @Override
-    public boolean isDebugEnabled() {
-        return isEnabled(Level.DEBUG);
-    }
-
-    /**
      * Logs a message at DEBUG level with full context.
      *
      * @param fqcn   the fully qualified class name of the caller
@@ -120,13 +77,36 @@ public class NormalLoggingProvider extends AbstractProvider {
     }
 
     /**
-     * Checks whether INFO level logging is enabled.
+     * Logs a message at ERROR level with full context.
      *
-     * @return {@code true} if INFO level logging is enabled
+     * @param fqcn   the fully qualified class name of the caller
+     * @param t      the throwable to log
+     * @param format the message format string
+     * @param args   the arguments to format into the message string
      */
     @Override
-    public boolean isInfoEnabled() {
-        return isEnabled(Level.INFO);
+    public void error(final String fqcn, final Throwable t, final String format, final Object... args) {
+        log(fqcn, Level.ERROR, t, format, args);
+    }
+
+    /**
+     * Gets the current logging level.
+     *
+     * @return the current logging level, or {@link Level#OFF} if it cannot be determined
+     */
+    @Override
+    public Level getLevel() {
+        return _level != null ? _level : Level.OFF;
+    }
+
+    /**
+     * Gets the name of this logger.
+     *
+     * @return the name of this logger
+     */
+    @Override
+    public String getName() {
+        return this.name;
     }
 
     /**
@@ -143,26 +123,24 @@ public class NormalLoggingProvider extends AbstractProvider {
     }
 
     /**
-     * Checks whether WARN level logging is enabled.
+     * Checks whether DEBUG level logging is enabled.
      *
-     * @return {@code true} if WARN level logging is enabled
+     * @return {@code true} if DEBUG level logging is enabled
      */
     @Override
-    public boolean isWarnEnabled() {
-        return isEnabled(Level.WARN);
+    public boolean isDebugEnabled() {
+        return isEnabled(Level.DEBUG);
     }
 
     /**
-     * Logs a message at WARN level with full context.
+     * Checks whether logging is enabled for the specified level.
      *
-     * @param fqcn   the fully qualified class name of the caller
-     * @param t      the throwable to log
-     * @param format the message format string
-     * @param args   the arguments to format into the message string
+     * @param level the logging level to check
+     * @return {@code true} if logging is enabled for the specified level
      */
     @Override
-    public void warn(final String fqcn, final Throwable t, final String format, final Object... args) {
-        log(fqcn, Level.WARN, t, format, args);
+    public boolean isEnabled(final Level level) {
+        return _level.compareTo(level) <= 0;
     }
 
     /**
@@ -176,16 +154,33 @@ public class NormalLoggingProvider extends AbstractProvider {
     }
 
     /**
-     * Logs a message at ERROR level with full context.
+     * Checks whether INFO level logging is enabled.
      *
-     * @param fqcn   the fully qualified class name of the caller
-     * @param t      the throwable to log
-     * @param format the message format string
-     * @param args   the arguments to format into the message string
+     * @return {@code true} if INFO level logging is enabled
      */
     @Override
-    public void error(final String fqcn, final Throwable t, final String format, final Object... args) {
-        log(fqcn, Level.ERROR, t, format, args);
+    public boolean isInfoEnabled() {
+        return isEnabled(Level.INFO);
+    }
+
+    /**
+     * Checks whether TRACE level logging is enabled.
+     *
+     * @return {@code true} if TRACE level logging is enabled
+     */
+    @Override
+    public boolean isTraceEnabled() {
+        return isEnabled(Level.TRACE);
+    }
+
+    /**
+     * Checks whether WARN level logging is enabled.
+     *
+     * @return {@code true} if WARN level logging is enabled
+     */
+    @Override
+    public boolean isWarnEnabled() {
+        return isEnabled(Level.WARN);
     }
 
     /**
@@ -225,27 +220,6 @@ public class NormalLoggingProvider extends AbstractProvider {
     }
 
     /**
-     * Checks whether logging is enabled for the specified level.
-     *
-     * @param level the logging level to check
-     * @return {@code true} if logging is enabled for the specified level
-     */
-    @Override
-    public boolean isEnabled(final Level level) {
-        return _level.compareTo(level) <= 0;
-    }
-
-    /**
-     * Gets the current logging level.
-     *
-     * @return the current logging level, or {@link Level#OFF} if it cannot be determined
-     */
-    @Override
-    public Level getLevel() {
-        return _level != null ? _level : Level.OFF;
-    }
-
-    /**
      * Sets the logging level.
      *
      * @param level the logging level to set.
@@ -253,6 +227,32 @@ public class NormalLoggingProvider extends AbstractProvider {
     public void setLevel(final Level level) {
         Assert.notNull(level);
         _level = level;
+    }
+
+    /**
+     * Logs a message at TRACE level with full context.
+     *
+     * @param fqcn   the fully qualified class name of the caller
+     * @param t      the throwable to log
+     * @param format the message format string
+     * @param args   the arguments to format into the message string
+     */
+    @Override
+    public void trace(final String fqcn, final Throwable t, final String format, final Object... args) {
+        log(fqcn, Level.TRACE, t, format, args);
+    }
+
+    /**
+     * Logs a message at WARN level with full context.
+     *
+     * @param fqcn   the fully qualified class name of the caller
+     * @param t      the throwable to log
+     * @param format the message format string
+     * @param args   the arguments to format into the message string
+     */
+    @Override
+    public void warn(final String fqcn, final Throwable t, final String format, final Object... args) {
+        log(fqcn, Level.WARN, t, format, args);
     }
 
 }

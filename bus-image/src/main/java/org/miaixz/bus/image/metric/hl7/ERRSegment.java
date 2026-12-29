@@ -173,39 +173,6 @@ public class ERRSegment extends HL7Segment {
     }
 
     /**
-     * Sets the error location.
-     *
-     * @param errorLocation the error location.
-     * @return the operation result.
-     */
-    public ERRSegment setErrorLocation(String errorLocation) {
-        setField(2, errorLocation.replace(Symbol.C_CARET, getComponentSeparator()));
-        return this;
-    }
-
-    /**
-     * Sets the hl7 error code.
-     *
-     * @param hl7ErrorCode the hl7 error code.
-     * @return the operation result.
-     */
-    public ERRSegment setHL7ErrorCode(String hl7ErrorCode) {
-        setField(3, hl7ErrorCode);
-        return this;
-    }
-
-    /**
-     * Sets the severity.
-     *
-     * @param severity the severity.
-     * @return the operation result.
-     */
-    public ERRSegment setSeverity(String severity) {
-        setField(4, severity);
-        return this;
-    }
-
-    /**
      * Sets the application error code.
      *
      * @param applicationErrorCode the application error code.
@@ -235,6 +202,39 @@ public class ERRSegment extends HL7Segment {
      */
     public ERRSegment setDiagnosticInformation(String diagnosticInformation) {
         setField(7, diagnosticInformation);
+        return this;
+    }
+
+    /**
+     * Sets the error location.
+     *
+     * @param errorLocation the error location.
+     * @return the operation result.
+     */
+    public ERRSegment setErrorLocation(String errorLocation) {
+        setField(2, errorLocation.replace(Symbol.C_CARET, getComponentSeparator()));
+        return this;
+    }
+
+    /**
+     * Sets the hl7 error code.
+     *
+     * @param hl7ErrorCode the hl7 error code.
+     * @return the operation result.
+     */
+    public ERRSegment setHL7ErrorCode(String hl7ErrorCode) {
+        setField(3, hl7ErrorCode);
+        return this;
+    }
+
+    /**
+     * Sets the severity.
+     *
+     * @param severity the severity.
+     * @return the operation result.
+     */
+    public ERRSegment setSeverity(String severity) {
+        setField(4, severity);
         return this;
     }
 

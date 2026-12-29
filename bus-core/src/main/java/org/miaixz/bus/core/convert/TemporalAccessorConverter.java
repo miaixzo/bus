@@ -85,24 +85,6 @@ public class TemporalAccessorConverter extends AbstractConverter {
     }
 
     /**
-     * Gets the date format pattern
-     *
-     * @return the date format pattern
-     */
-    public String getFormat() {
-        return format;
-    }
-
-    /**
-     * Sets the date format pattern
-     *
-     * @param format the date format pattern
-     */
-    public void setFormat(final String format) {
-        this.format = format;
-    }
-
-    /**
      * Convertinternal method.
      *
      * @param targetClass The target class to convert to.
@@ -127,6 +109,24 @@ public class TemporalAccessorConverter extends AbstractConverter {
         } else {
             return parseFromCharSequence(targetClass, convertToString(value));
         }
+    }
+
+    /**
+     * Gets the date format pattern
+     *
+     * @return the date format pattern
+     */
+    public String getFormat() {
+        return format;
+    }
+
+    /**
+     * Sets the date format pattern
+     *
+     * @param format the date format pattern
+     */
+    public void setFormat(final String format) {
+        this.format = format;
     }
 
     /**
@@ -171,24 +171,64 @@ public class TemporalAccessorConverter extends AbstractConverter {
     }
 
     /**
-     * For custom formatted strings, parse separately to {@link TemporalAccessor}
+     * Converts Instant to java.time object
      *
-     * @param targetClass the target type
-     * @param value       the date string
-     * @param formatter   the formatter
-     * @return the {@link TemporalAccessor}
+     * @param instant     the {@link Instant} object
+     * @param zoneId      the zone ID, null means system default timezone
+     * @param targetClass requested conversion target class
+     * @return the java.time object
      */
-    private TemporalAccessor parseWithFormat(
-            final Class<?> targetClass,
-            final CharSequence value,
-            final DateTimeFormatter formatter) {
-        if (LocalDate.class == targetClass) {
-            return LocalDate.parse(value, formatter);
-        } else if (LocalDateTime.class == targetClass) {
-            return LocalDateTime.parse(value, formatter);
-        } else if (LocalTime.class == targetClass) {
-            return LocalTime.parse(value, formatter);
+    private TemporalAccessor parseFromInstant(final Class<?> targetClass, final Instant instant, ZoneId zoneId) {
+        if (Instant.class.equals(targetClass)) {
+            return instant;
         }
+
+        zoneId = ObjectKit.defaultIfNull(zoneId, ZoneId::systemDefault);
+
+        TemporalAccessor result = null;
+        if (LocalDateTime.class.equals(targetClass)) {
+            result = LocalDateTime.ofInstant(instant, zoneId);
+        } else if (LocalDate.class.equals(targetClass)) {
+            result = instant.atZone(zoneId).toLocalDate();
+        } else if (LocalTime.class.equals(targetClass)) {
+            result = instant.atZone(zoneId).toLocalTime();
+        } else if (ZonedDateTime.class.equals(targetClass)) {
+            result = instant.atZone(zoneId);
+        } else if (OffsetDateTime.class.equals(targetClass)) {
+            result = OffsetDateTime.ofInstant(instant, zoneId);
+        } else if (OffsetTime.class.equals(targetClass)) {
+            result = OffsetTime.ofInstant(instant, zoneId);
+        }
+        return result;
+    }
+
+    /**
+     * Converts LocalDateTime to java.time object
+     *
+     * @param targetClass   the target class
+     * @param localDateTime the {@link LocalDateTime} object
+     * @return the java.time object
+     */
+    private TemporalAccessor parseFromLocalDateTime(final Class<?> targetClass, final LocalDateTime localDateTime) {
+        if (Instant.class.equals(targetClass)) {
+            return DateKit.toInstant(localDateTime);
+        }
+        if (LocalDate.class.equals(targetClass)) {
+            return localDateTime.toLocalDate();
+        }
+        if (LocalTime.class.equals(targetClass)) {
+            return localDateTime.toLocalTime();
+        }
+        if (ZonedDateTime.class.equals(targetClass)) {
+            return localDateTime.atZone(ZoneId.systemDefault());
+        }
+        if (OffsetDateTime.class.equals(targetClass)) {
+            return localDateTime.atZone(ZoneId.systemDefault()).toOffsetDateTime();
+        }
+        if (OffsetTime.class.equals(targetClass)) {
+            return localDateTime.atZone(ZoneId.systemDefault()).toOffsetDateTime().toOffsetTime();
+        }
+
         return null;
     }
 
@@ -216,6 +256,37 @@ public class TemporalAccessorConverter extends AbstractConverter {
             instant = Instant.ofEpochMilli(time);
         }
         return parseFromInstant(targetClass, instant, null);
+    }
+
+    /**
+     * Converts map fields to a java.time object.
+     *
+     * @param targetClass The target type.
+     * @param map         The source map.
+     * @return The java.time object.
+     * @throws ConvertException if the target type is not supported.
+     */
+    private TemporalAccessor parseFromMap(final Class<?> targetClass, final Map<?, ?> map) {
+        if (LocalDate.class.equals(targetClass)) {
+            return LocalDate
+                    .of(Convert.toInt(map.get("year")), Convert.toInt(map.get("month")), Convert.toInt(map.get("day")));
+        } else if (LocalDateTime.class.equals(targetClass)) {
+            return LocalDateTime.of(
+                    Convert.toInt(map.get("year")),
+                    Convert.toInt(map.get("month")),
+                    Convert.toInt(map.get("day")),
+                    Convert.toInt(map.get("hour")),
+                    Convert.toInt(map.get("minute")),
+                    Convert.toInt(map.get("second")),
+                    Convert.toInt(map.get("nano")));
+        } else if (LocalTime.class.equals(targetClass)) {
+            return LocalTime.of(
+                    Convert.toInt(map.get("hour")),
+                    Convert.toInt(map.get("minute")),
+                    Convert.toInt(map.get("second")),
+                    Convert.toInt(map.get("nano")));
+        }
+        throw new ConvertException("Unsupported type: [{}] from map: [{}]", targetClass, map);
     }
 
     /**
@@ -251,36 +322,6 @@ public class TemporalAccessorConverter extends AbstractConverter {
     }
 
     /**
-     * Converts LocalDateTime to java.time object
-     *
-     * @param targetClass   the target class
-     * @param localDateTime the {@link LocalDateTime} object
-     * @return the java.time object
-     */
-    private TemporalAccessor parseFromLocalDateTime(final Class<?> targetClass, final LocalDateTime localDateTime) {
-        if (Instant.class.equals(targetClass)) {
-            return DateKit.toInstant(localDateTime);
-        }
-        if (LocalDate.class.equals(targetClass)) {
-            return localDateTime.toLocalDate();
-        }
-        if (LocalTime.class.equals(targetClass)) {
-            return localDateTime.toLocalTime();
-        }
-        if (ZonedDateTime.class.equals(targetClass)) {
-            return localDateTime.atZone(ZoneId.systemDefault());
-        }
-        if (OffsetDateTime.class.equals(targetClass)) {
-            return localDateTime.atZone(ZoneId.systemDefault()).toOffsetDateTime();
-        }
-        if (OffsetTime.class.equals(targetClass)) {
-            return localDateTime.atZone(ZoneId.systemDefault()).toOffsetDateTime().toOffsetTime();
-        }
-
-        return null;
-    }
-
-    /**
      * Converts ZonedDateTime to java.time object
      *
      * @param zonedDateTime the {@link ZonedDateTime} object
@@ -311,66 +352,25 @@ public class TemporalAccessorConverter extends AbstractConverter {
     }
 
     /**
-     * Converts Instant to java.time object
+     * For custom formatted strings, parse separately to {@link TemporalAccessor}
      *
-     * @param instant     the {@link Instant} object
-     * @param zoneId      the zone ID, null means system default timezone
-     * @param targetClass requested conversion target class
-     * @return the java.time object
+     * @param targetClass the target type
+     * @param value       the date string
+     * @param formatter   the formatter
+     * @return the {@link TemporalAccessor}
      */
-    private TemporalAccessor parseFromInstant(final Class<?> targetClass, final Instant instant, ZoneId zoneId) {
-        if (Instant.class.equals(targetClass)) {
-            return instant;
+    private TemporalAccessor parseWithFormat(
+            final Class<?> targetClass,
+            final CharSequence value,
+            final DateTimeFormatter formatter) {
+        if (LocalDate.class == targetClass) {
+            return LocalDate.parse(value, formatter);
+        } else if (LocalDateTime.class == targetClass) {
+            return LocalDateTime.parse(value, formatter);
+        } else if (LocalTime.class == targetClass) {
+            return LocalTime.parse(value, formatter);
         }
-
-        zoneId = ObjectKit.defaultIfNull(zoneId, ZoneId::systemDefault);
-
-        TemporalAccessor result = null;
-        if (LocalDateTime.class.equals(targetClass)) {
-            result = LocalDateTime.ofInstant(instant, zoneId);
-        } else if (LocalDate.class.equals(targetClass)) {
-            result = instant.atZone(zoneId).toLocalDate();
-        } else if (LocalTime.class.equals(targetClass)) {
-            result = instant.atZone(zoneId).toLocalTime();
-        } else if (ZonedDateTime.class.equals(targetClass)) {
-            result = instant.atZone(zoneId);
-        } else if (OffsetDateTime.class.equals(targetClass)) {
-            result = OffsetDateTime.ofInstant(instant, zoneId);
-        } else if (OffsetTime.class.equals(targetClass)) {
-            result = OffsetTime.ofInstant(instant, zoneId);
-        }
-        return result;
-    }
-
-    /**
-     * Converts map fields to a java.time object.
-     *
-     * @param targetClass The target type.
-     * @param map         The source map.
-     * @return The java.time object.
-     * @throws ConvertException if the target type is not supported.
-     */
-    private TemporalAccessor parseFromMap(final Class<?> targetClass, final Map<?, ?> map) {
-        if (LocalDate.class.equals(targetClass)) {
-            return LocalDate
-                    .of(Convert.toInt(map.get("year")), Convert.toInt(map.get("month")), Convert.toInt(map.get("day")));
-        } else if (LocalDateTime.class.equals(targetClass)) {
-            return LocalDateTime.of(
-                    Convert.toInt(map.get("year")),
-                    Convert.toInt(map.get("month")),
-                    Convert.toInt(map.get("day")),
-                    Convert.toInt(map.get("hour")),
-                    Convert.toInt(map.get("minute")),
-                    Convert.toInt(map.get("second")),
-                    Convert.toInt(map.get("nano")));
-        } else if (LocalTime.class.equals(targetClass)) {
-            return LocalTime.of(
-                    Convert.toInt(map.get("hour")),
-                    Convert.toInt(map.get("minute")),
-                    Convert.toInt(map.get("second")),
-                    Convert.toInt(map.get("nano")));
-        }
-        throw new ConvertException("Unsupported type: [{}] from map: [{}]", targetClass, map);
+        return null;
     }
 
 }

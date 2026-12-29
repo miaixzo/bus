@@ -49,6 +49,16 @@ public record MetricFamilyKey(Logical logical, Export export) {
     }
 
     /**
+     * Creates keys without backend normalization.
+     *
+     * @param descriptor metric descriptor
+     * @return immutable key pair
+     */
+    public static MetricFamilyKey identity(MetricDescriptor descriptor) {
+        return of(descriptor, UnaryOperatorX.identity(), UnaryOperatorX.identity());
+    }
+
+    /**
      * Creates keys for a descriptor using backend-specific normalizers.
      *
      * @param descriptor          metric descriptor
@@ -100,16 +110,6 @@ public record MetricFamilyKey(Logical logical, Export export) {
         Export export = new Export(requireNormalized("metric", exportName.apply(descriptor)), descriptor.kind(),
                 descriptor.numberKind(), descriptor.unit(), exportAttributes);
         return new MetricFamilyKey(logical, export);
-    }
-
-    /**
-     * Creates keys without backend normalization.
-     *
-     * @param descriptor metric descriptor
-     * @return immutable key pair
-     */
-    public static MetricFamilyKey identity(MetricDescriptor descriptor) {
-        return of(descriptor, UnaryOperatorX.identity(), UnaryOperatorX.identity());
     }
 
     /**

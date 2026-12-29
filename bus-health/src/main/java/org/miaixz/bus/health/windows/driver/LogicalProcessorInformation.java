@@ -56,6 +56,47 @@ public class LogicalProcessorInformation {
     }
 
     /**
+     * Get a list of logical processors on this machine
+     *
+     * @return A list of logical processors
+     */
+    public static Triplet<List<CentralProcessor.LogicalProcessor>, List<CentralProcessor.PhysicalProcessor>, List<CentralProcessor.ProcessorCache>> getLogicalProcessorInformation() {
+        // Collect a list of logical processors on each physical core and package.
+        List<Long> packageMaskList = new ArrayList<>();
+        List<Long> coreMaskList = new ArrayList<>();
+        WinNT.SYSTEM_LOGICAL_PROCESSOR_INFORMATION[] processors = Kernel32Util.getLogicalProcessorInformation();
+        for (SYSTEM_LOGICAL_PROCESSOR_INFORMATION proc : processors) {
+            if (proc.relationship == WinNT.LOGICAL_PROCESSOR_RELATIONSHIP.RelationProcessorPackage) {
+                packageMaskList.add(proc.processorMask.longValue());
+            } else if (proc.relationship == WinNT.LOGICAL_PROCESSOR_RELATIONSHIP.RelationProcessorCore) {
+                coreMaskList.add(proc.processorMask.longValue());
+            }
+        }
+        // Sort the list (natural ordering) so core and package numbers
+        // increment as expected.
+        coreMaskList.sort(null);
+        packageMaskList.sort(null);
+
+        // Assign logical processors to cores and packages
+        List<CentralProcessor.LogicalProcessor> logProcs = new ArrayList<>();
+        for (int core = 0; core < coreMaskList.size(); core++) {
+            long coreMask = coreMaskList.get(core);
+            // Lowest and Highest set bits, indexing from 0
+            int lowBit = Long.numberOfTrailingZeros(coreMask);
+            int hiBit = 63 - Long.numberOfLeadingZeros(coreMask);
+            // Create logical processors for this core
+            for (int i = lowBit; i <= hiBit; i++) {
+                if ((coreMask & (1L << i)) != 0) {
+                    CentralProcessor.LogicalProcessor logProc = new CentralProcessor.LogicalProcessor(i, core,
+                            LogicalProcessorInformation.getBitMatchingPackageNumber(packageMaskList, i));
+                    logProcs.add(logProc);
+                }
+            }
+        }
+        return Triplet.of(logProcs, null, null);
+    }
+
+    /**
      * Get a list of logical processors on this machine. Requires Windows 7 and higher.
      *
      * @return A list of logical processors
@@ -166,43 +207,16 @@ public class LogicalProcessorInformation {
     }
 
     /**
-     * Returns the phys procs.
+     * Iterate over the package mask list and find a matching mask index
      *
-     * @param cores             the cores
-     * @param coreEfficiencyMap the core efficiency map
-     * @param corePkgMap        the core pkg map
-     * @param coreCpuidMap      the core cpuid map
-     * @return the get phys procs result
+     * @param packageMaskList The list of bitmasks to iterate
+     * @param logProc         The bit to find matching mask
+     * @return The index of the list which matched the bit
      */
-    private static List<CentralProcessor.PhysicalProcessor> getPhysProcs(
-            List<GROUP_AFFINITY> cores,
-            Map<GROUP_AFFINITY, Integer> coreEfficiencyMap,
-            Map<Integer, Integer> corePkgMap,
-            Map<Integer, String> coreCpuidMap) {
-        List<CentralProcessor.PhysicalProcessor> physProcs = new ArrayList<>();
-        for (int coreId = 0; coreId < cores.size(); coreId++) {
-            int efficiency = coreEfficiencyMap.getOrDefault(cores.get(coreId), 0);
-            String cpuid = coreCpuidMap.getOrDefault(coreId, Normal.EMPTY);
-            int pkgId = corePkgMap.getOrDefault(coreId, 0);
-            physProcs.add(new CentralProcessor.PhysicalProcessor(pkgId, coreId, efficiency, cpuid));
-        }
-        return physProcs;
-    }
-
-    /**
-     * Returns the matching package.
-     *
-     * @param packages the packages
-     * @param g        the g
-     * @param lp       the lp
-     * @return the get matching package result
-     */
-    private static int getMatchingPackage(List<GROUP_AFFINITY[]> packages, int g, int lp) {
-        for (int i = 0; i < packages.size(); i++) {
-            for (int j = 0; j < packages.get(i).length; j++) {
-                if ((packages.get(i)[j].mask.longValue() & (1L << lp)) != 0 && packages.get(i)[j].group == g) {
-                    return i;
-                }
+    private static int getBitMatchingPackageNumber(List<Long> packageMaskList, int logProc) {
+        for (int i = 0; i < packageMaskList.size(); i++) {
+            if ((packageMaskList.get(i).longValue() & (1L << logProc)) != 0) {
+                return i;
             }
         }
         return 0;
@@ -226,60 +240,46 @@ public class LogicalProcessorInformation {
     }
 
     /**
-     * Get a list of logical processors on this machine
+     * Returns the matching package.
      *
-     * @return A list of logical processors
+     * @param packages the packages
+     * @param g        the g
+     * @param lp       the lp
+     * @return the get matching package result
      */
-    public static Triplet<List<CentralProcessor.LogicalProcessor>, List<CentralProcessor.PhysicalProcessor>, List<CentralProcessor.ProcessorCache>> getLogicalProcessorInformation() {
-        // Collect a list of logical processors on each physical core and package.
-        List<Long> packageMaskList = new ArrayList<>();
-        List<Long> coreMaskList = new ArrayList<>();
-        WinNT.SYSTEM_LOGICAL_PROCESSOR_INFORMATION[] processors = Kernel32Util.getLogicalProcessorInformation();
-        for (SYSTEM_LOGICAL_PROCESSOR_INFORMATION proc : processors) {
-            if (proc.relationship == WinNT.LOGICAL_PROCESSOR_RELATIONSHIP.RelationProcessorPackage) {
-                packageMaskList.add(proc.processorMask.longValue());
-            } else if (proc.relationship == WinNT.LOGICAL_PROCESSOR_RELATIONSHIP.RelationProcessorCore) {
-                coreMaskList.add(proc.processorMask.longValue());
-            }
-        }
-        // Sort the list (natural ordering) so core and package numbers
-        // increment as expected.
-        coreMaskList.sort(null);
-        packageMaskList.sort(null);
-
-        // Assign logical processors to cores and packages
-        List<CentralProcessor.LogicalProcessor> logProcs = new ArrayList<>();
-        for (int core = 0; core < coreMaskList.size(); core++) {
-            long coreMask = coreMaskList.get(core);
-            // Lowest and Highest set bits, indexing from 0
-            int lowBit = Long.numberOfTrailingZeros(coreMask);
-            int hiBit = 63 - Long.numberOfLeadingZeros(coreMask);
-            // Create logical processors for this core
-            for (int i = lowBit; i <= hiBit; i++) {
-                if ((coreMask & (1L << i)) != 0) {
-                    CentralProcessor.LogicalProcessor logProc = new CentralProcessor.LogicalProcessor(i, core,
-                            LogicalProcessorInformation.getBitMatchingPackageNumber(packageMaskList, i));
-                    logProcs.add(logProc);
+    private static int getMatchingPackage(List<GROUP_AFFINITY[]> packages, int g, int lp) {
+        for (int i = 0; i < packages.size(); i++) {
+            for (int j = 0; j < packages.get(i).length; j++) {
+                if ((packages.get(i)[j].mask.longValue() & (1L << lp)) != 0 && packages.get(i)[j].group == g) {
+                    return i;
                 }
             }
         }
-        return Triplet.of(logProcs, null, null);
+        return 0;
     }
 
     /**
-     * Iterate over the package mask list and find a matching mask index
+     * Returns the phys procs.
      *
-     * @param packageMaskList The list of bitmasks to iterate
-     * @param logProc         The bit to find matching mask
-     * @return The index of the list which matched the bit
+     * @param cores             the cores
+     * @param coreEfficiencyMap the core efficiency map
+     * @param corePkgMap        the core pkg map
+     * @param coreCpuidMap      the core cpuid map
+     * @return the get phys procs result
      */
-    private static int getBitMatchingPackageNumber(List<Long> packageMaskList, int logProc) {
-        for (int i = 0; i < packageMaskList.size(); i++) {
-            if ((packageMaskList.get(i).longValue() & (1L << logProc)) != 0) {
-                return i;
-            }
+    private static List<CentralProcessor.PhysicalProcessor> getPhysProcs(
+            List<GROUP_AFFINITY> cores,
+            Map<GROUP_AFFINITY, Integer> coreEfficiencyMap,
+            Map<Integer, Integer> corePkgMap,
+            Map<Integer, String> coreCpuidMap) {
+        List<CentralProcessor.PhysicalProcessor> physProcs = new ArrayList<>();
+        for (int coreId = 0; coreId < cores.size(); coreId++) {
+            int efficiency = coreEfficiencyMap.getOrDefault(cores.get(coreId), 0);
+            String cpuid = coreCpuidMap.getOrDefault(coreId, Normal.EMPTY);
+            int pkgId = corePkgMap.getOrDefault(coreId, 0);
+            physProcs.add(new CentralProcessor.PhysicalProcessor(pkgId, coreId, efficiency, cpuid));
         }
-        return 0;
+        return physProcs;
     }
 
 }

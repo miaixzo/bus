@@ -286,66 +286,6 @@ public class DeIdentifier {
     }
 
     /**
-     * Generates a UUID hash from a given {@link IDWithIssuer}.
-     *
-     * @param pid The patient ID with issuer to hash.
-     * @return A UUID string representing the hash of the patient ID.
-     */
-    private static String hash(IDWithIssuer pid) {
-        return UUID.nameUUIDFromBytes(pid.toString().getBytes(Charset.UTF_8)).toString();
-    }
-
-    /**
-     * Concatenates two integer arrays into a new array.
-     *
-     * @param a The first integer array.
-     * @param b The second integer array.
-     * @return A new array containing all elements from both input arrays.
-     */
-    private static int[] cat(int[] a, int[] b) {
-        int[] dest = new int[a.length + b.length];
-        System.arraycopy(a, 0, dest, 0, a.length);
-        System.arraycopy(b, 0, dest, a.length, b.length);
-        return dest;
-    }
-
-    /**
-     * Provides a dummy string value for a given {@link VR} (Value Representation).
-     *
-     * @param vr The Value Representation for which to get a dummy value.
-     * @return A dummy string value appropriate for the given VR.
-     */
-    private static String dummyValueFor(VR vr) {
-        switch (vr) {
-            case DA:
-                return "19991111";
-
-            case DT:
-                return "19991111111111";
-
-            case TM:
-                return "111111";
-
-            case IS:
-            case DS:
-                return Symbol.ZERO;
-        }
-        return "REMOVED";
-    }
-
-    /**
-     * Sets a specific dummy value for a given DICOM tag and Value Representation. This value will be used when
-     * replacing the original attribute during de-identification.
-     *
-     * @param tag The DICOM tag to set the dummy value for.
-     * @param vr  The Value Representation of the tag.
-     * @param s   The dummy string value to set.
-     */
-    public void setDummyValue(int tag, VR vr, String s) {
-        dummyValues.setString(tag, vr, s);
-    }
-
-    /**
      * De-identifies the given DICOM attributes based on the configured options. This method removes private attributes,
      * curve data, overlay data, and then applies removal, replacement with dummy values, and UID remapping as per the
      * options.
@@ -370,16 +310,6 @@ public class DeIdentifier {
     }
 
     /**
-     * Remaps a given UID if the {@link Option#RetainUIDsOption} is not set. Otherwise, the original UID is returned.
-     *
-     * @param uid The UID string to remap.
-     * @return The remapped UID or the original UID if retained.
-     */
-    public String remapUID(String uid) {
-        return options.contains(Option.RetainUIDsOption) ? uid : UID.remapUID(uid);
-    }
-
-    /**
      * Checks if the current de-identification options are equal to the specified options. The
      * {@link Option#BasicApplicationConfidentialityProfile} is implicitly included in the comparison.
      *
@@ -391,28 +321,39 @@ public class DeIdentifier {
     }
 
     /**
-     * Initializes the {@link #dummyValues} map with default dummy values for tags that are to be replaced. This
-     * includes specific date/time tags if not retained.
+     * Remaps a given UID if the {@link Option#RetainUIDsOption} is not set. Otherwise, the original UID is returned.
      *
-     * @param d The array of tags for which dummy values should be initialized.
+     * @param uid The UID string to remap.
+     * @return The remapped UID or the original UID if retained.
      */
-    private void initDummyValues(int[] d) {
-        ElementDictionary dict = ElementDictionary.getStandardElementDictionary();
-        for (int tag : d)
-            initDummyValue(dict.vrOf(tag), tag);
-        initDummyValue(VR.DA, Tag.SeriesDate);
-        initDummyValue(VR.TM, Tag.SeriesTime);
+    public String remapUID(String uid) {
+        return options.contains(Option.RetainUIDsOption) ? uid : UID.remapUID(uid);
     }
 
     /**
-     * Initializes a single dummy value for a given VR and tag in the {@link #dummyValues} map.
+     * Sets a specific dummy value for a given DICOM tag and Value Representation. This value will be used when
+     * replacing the original attribute during de-identification.
      *
+     * @param tag The DICOM tag to set the dummy value for.
      * @param vr  The Value Representation of the tag.
-     * @param tag The DICOM tag.
-     * @return The object representing the dummy value set.
+     * @param s   The dummy string value to set.
      */
-    private Object initDummyValue(VR vr, int tag) {
-        return dummyValues.setString(tag, vr, dummyValueFor(vr));
+    public void setDummyValue(int tag, VR vr, String s) {
+        dummyValues.setString(tag, vr, s);
+    }
+
+    /**
+     * Concatenates two integer arrays into a new array.
+     *
+     * @param a The first integer array.
+     * @param b The second integer array.
+     * @return A new array containing all elements from both input arrays.
+     */
+    private static int[] cat(int[] a, int[] b) {
+        int[] dest = new int[a.length + b.length];
+        System.arraycopy(a, 0, dest, 0, a.length);
+        System.arraycopy(b, 0, dest, a.length, b.length);
+        return dest;
     }
 
     /**
@@ -455,6 +396,65 @@ public class DeIdentifier {
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
+    }
+
+    /**
+     * Provides a dummy string value for a given {@link VR} (Value Representation).
+     *
+     * @param vr The Value Representation for which to get a dummy value.
+     * @return A dummy string value appropriate for the given VR.
+     */
+    private static String dummyValueFor(VR vr) {
+        switch (vr) {
+            case DA:
+                return "19991111";
+
+            case DT:
+                return "19991111111111";
+
+            case TM:
+                return "111111";
+
+            case IS:
+            case DS:
+                return Symbol.ZERO;
+        }
+        return "REMOVED";
+    }
+
+    /**
+     * Generates a UUID hash from a given {@link IDWithIssuer}.
+     *
+     * @param pid The patient ID with issuer to hash.
+     * @return A UUID string representing the hash of the patient ID.
+     */
+    private static String hash(IDWithIssuer pid) {
+        return UUID.nameUUIDFromBytes(pid.toString().getBytes(Charset.UTF_8)).toString();
+    }
+
+    /**
+     * Initializes a single dummy value for a given VR and tag in the {@link #dummyValues} map.
+     *
+     * @param vr  The Value Representation of the tag.
+     * @param tag The DICOM tag.
+     * @return The object representing the dummy value set.
+     */
+    private Object initDummyValue(VR vr, int tag) {
+        return dummyValues.setString(tag, vr, dummyValueFor(vr));
+    }
+
+    /**
+     * Initializes the {@link #dummyValues} map with default dummy values for tags that are to be replaced. This
+     * includes specific date/time tags if not retained.
+     *
+     * @param d The array of tags for which dummy values should be initialized.
+     */
+    private void initDummyValues(int[] d) {
+        ElementDictionary dict = ElementDictionary.getStandardElementDictionary();
+        for (int tag : d)
+            initDummyValue(dict.vrOf(tag), tag);
+        initDummyValue(VR.DA, Tag.SeriesDate);
+        initDummyValue(VR.TM, Tag.SeriesTime);
     }
 
     /**

@@ -71,19 +71,13 @@ public record AssertionConsumerServiceEndpoint(SamlBinding binding, String locat
     }
 
     /**
-     * Normalizes one optional absolute URI.
+     * Returns defensive copies of endpoint extension elements.
      *
-     * @param value optional URI lexical value
-     * @param label diagnostic endpoint component label
-     * @return normalized optional absolute URI
+     * @return immutable ordered extension list whose byte arrays are caller-owned
      */
-    private static Optional<String> optionalUri(final Optional<String> value, final String label) {
-        Assert.notNull(value, label + " container must not be null");
-        final String actual = value.getOrNull();
-        if (actual != null) {
-            absolute(actual, label);
-        }
-        return Optional.ofNullable(actual);
+    @Override
+    public List<byte[]> extensions() {
+        return elements(extensions, "SAML AssertionConsumerService extension");
     }
 
     /**
@@ -101,26 +95,6 @@ public record AssertionConsumerServiceEndpoint(SamlBinding binding, String locat
         } catch (URISyntaxException exception) {
             throw new ValidateException(label + " is not a valid URI", exception);
         }
-    }
-
-    /**
-     * Deep-copies ordered foreign elements.
-     *
-     * @param source ordered extension element bytes
-     * @param label  diagnostic extension label
-     * @return immutable ordered list containing detached element bytes
-     */
-    private static List<byte[]> elements(final List<byte[]> source, final String label) {
-        Assert.notNull(source, label + " list must not be null");
-        final List<byte[]> result = new ArrayList<>(source.size());
-        for (byte[] element : source) {
-            final byte[] value = Assert.notNull(element, label + " must not be null");
-            if (value.length == 0) {
-                throw new ValidateException(label + " must not be empty");
-            }
-            result.add(value.clone());
-        }
-        return List.copyOf(result);
     }
 
     /**
@@ -145,13 +119,39 @@ public record AssertionConsumerServiceEndpoint(SamlBinding binding, String locat
     }
 
     /**
-     * Returns defensive copies of endpoint extension elements.
+     * Deep-copies ordered foreign elements.
      *
-     * @return immutable ordered extension list whose byte arrays are caller-owned
+     * @param source ordered extension element bytes
+     * @param label  diagnostic extension label
+     * @return immutable ordered list containing detached element bytes
      */
-    @Override
-    public List<byte[]> extensions() {
-        return elements(extensions, "SAML AssertionConsumerService extension");
+    private static List<byte[]> elements(final List<byte[]> source, final String label) {
+        Assert.notNull(source, label + " list must not be null");
+        final List<byte[]> result = new ArrayList<>(source.size());
+        for (byte[] element : source) {
+            final byte[] value = Assert.notNull(element, label + " must not be null");
+            if (value.length == 0) {
+                throw new ValidateException(label + " must not be empty");
+            }
+            result.add(value.clone());
+        }
+        return List.copyOf(result);
+    }
+
+    /**
+     * Normalizes one optional absolute URI.
+     *
+     * @param value optional URI lexical value
+     * @param label diagnostic endpoint component label
+     * @return normalized optional absolute URI
+     */
+    private static Optional<String> optionalUri(final Optional<String> value, final String label) {
+        Assert.notNull(value, label + " container must not be null");
+        final String actual = value.getOrNull();
+        if (actual != null) {
+            absolute(actual, label);
+        }
+        return Optional.ofNullable(actual);
     }
 
 }

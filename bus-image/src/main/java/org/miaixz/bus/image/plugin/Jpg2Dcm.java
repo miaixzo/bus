@@ -122,64 +122,18 @@ public class Jpg2Dcm {
     }
 
     /**
-     * Supplements the metadata with UIDs for Study, Series, and SOP Instance if they are missing.
+     * Completes unset DICOM attributes from JPEG EXIF metadata.
      *
-     * @param metadata The attributes to supplement.
+     * @param attributes         the attributes to complete without overwriting caller values
+     * @param jpegFile           the JPEG file
+     * @param includeIdentifying whether serial numbers, owner information and GPS may be mapped
      */
-    private static void supplementMissingUIDs(Attributes metadata) {
-        for (int tag : IUID_TAGS)
-            if (!metadata.containsValue(tag))
-                metadata.setString(tag, VR.UI, UID.createUID());
-    }
-
-    /**
-     * Supplements a missing attribute in the metadata with a default value.
-     *
-     * @param metadata The attributes to supplement.
-     * @param tag      The tag of the attribute.
-     * @param value    The default value to set if the attribute is missing.
-     */
-    private static void supplementMissingValue(Attributes metadata, int tag, String value) {
-        if (!metadata.containsValue(tag))
-            metadata.setString(tag, DICT.vrOf(tag), value);
-    }
-
-    /**
-     * Ensures that all Type 2 tags are present in the metadata, setting them to null if absent.
-     *
-     * @param metadata The attributes to supplement.
-     */
-    private static void supplementType2Tags(Attributes metadata) {
-        for (int tag : TYPE2_TAGS)
-            if (!metadata.contains(tag))
-                metadata.setNull(tag, DICT.vrOf(tag));
-    }
-
-    /**
-     * Sets whether to strip APPn markers from JPEG files.
-     *
-     * @param noAPPn {@code true} to strip APPn markers.
-     */
-    private void setNoAPPn(boolean noAPPn) {
-        this.noAPPn = noAPPn;
-    }
-
-    /**
-     * Sets whether to create a VL Photographic Image Storage SOP Instance.
-     *
-     * @param photo {@code true} for VL Photographic Image, {@code false} for Secondary Capture.
-     */
-    private void setPhoto(boolean photo) {
-        this.photo = photo;
-    }
-
-    /**
-     * Sets the Transfer Syntax UID for the output DICOM file.
-     *
-     * @param tsuid The Transfer Syntax UID.
-     */
-    private void setTSUID(String tsuid) {
-        this.tsuid = tsuid;
+    public static void addExifAttributes(Attributes attributes, Path jpegFile, boolean includeIdentifying) {
+        try {
+            ExifToDicom.fill(ExifData.readJpeg(jpegFile), attributes, includeIdentifying);
+        } catch (IOException | RuntimeException e) {
+            Logger.warn("Cannot read the EXIF metadata of {}", jpegFile, e);
+        }
     }
 
     /**
@@ -283,21 +237,6 @@ public class Jpg2Dcm {
     }
 
     /**
-     * Completes unset DICOM attributes from JPEG EXIF metadata.
-     *
-     * @param attributes         the attributes to complete without overwriting caller values
-     * @param jpegFile           the JPEG file
-     * @param includeIdentifying whether serial numbers, owner information and GPS may be mapped
-     */
-    public static void addExifAttributes(Attributes attributes, Path jpegFile, boolean includeIdentifying) {
-        try {
-            ExifToDicom.fill(ExifData.readJpeg(jpegFile), attributes, includeIdentifying);
-        } catch (IOException | RuntimeException e) {
-            Logger.warn("Cannot read the EXIF metadata of {}", jpegFile, e);
-        }
-    }
-
-    /**
      * Copies a specified number of bytes from a channel to an output stream.
      *
      * @param in  The source byte channel.
@@ -315,6 +254,67 @@ public class Jpg2Dcm {
             out.write(buf, 0, read);
             len -= read;
         }
+    }
+
+    /**
+     * Sets whether to strip APPn markers from JPEG files.
+     *
+     * @param noAPPn {@code true} to strip APPn markers.
+     */
+    private void setNoAPPn(boolean noAPPn) {
+        this.noAPPn = noAPPn;
+    }
+
+    /**
+     * Sets whether to create a VL Photographic Image Storage SOP Instance.
+     *
+     * @param photo {@code true} for VL Photographic Image, {@code false} for Secondary Capture.
+     */
+    private void setPhoto(boolean photo) {
+        this.photo = photo;
+    }
+
+    /**
+     * Sets the Transfer Syntax UID for the output DICOM file.
+     *
+     * @param tsuid The Transfer Syntax UID.
+     */
+    private void setTSUID(String tsuid) {
+        this.tsuid = tsuid;
+    }
+
+    /**
+     * Supplements the metadata with UIDs for Study, Series, and SOP Instance if they are missing.
+     *
+     * @param metadata The attributes to supplement.
+     */
+    private static void supplementMissingUIDs(Attributes metadata) {
+        for (int tag : IUID_TAGS)
+            if (!metadata.containsValue(tag))
+                metadata.setString(tag, VR.UI, UID.createUID());
+    }
+
+    /**
+     * Supplements a missing attribute in the metadata with a default value.
+     *
+     * @param metadata The attributes to supplement.
+     * @param tag      The tag of the attribute.
+     * @param value    The default value to set if the attribute is missing.
+     */
+    private static void supplementMissingValue(Attributes metadata, int tag, String value) {
+        if (!metadata.containsValue(tag))
+            metadata.setString(tag, DICT.vrOf(tag), value);
+    }
+
+    /**
+     * Ensures that all Type 2 tags are present in the metadata, setting them to null if absent.
+     *
+     * @param metadata The attributes to supplement.
+     */
+    private static void supplementType2Tags(Attributes metadata) {
+        for (int tag : TYPE2_TAGS)
+            if (!metadata.contains(tag))
+                metadata.setNull(tag, DICT.vrOf(tag));
     }
 
     /**
@@ -401,33 +401,6 @@ public class Jpg2Dcm {
         };
 
         /**
-         * Gets the ContentType enum constant for a given MIME type string.
-         *
-         * @param type The MIME type string.
-         * @return The corresponding ContentType, or {@code null} if not supported.
-         */
-        static ContentType of(String type) {
-            if (type == null)
-                return null;
-            switch (StringKit.toLowerCase(type)) {
-                case "image/jpeg":
-                case "image/jp2":
-                case "image/j2c":
-                case "image/jph":
-                case "image/jphc":
-                    return ContentType.IMAGE_JPEG;
-
-                case "video/mpeg":
-                    return ContentType.VIDEO_MPEG;
-
-                case "video/mp4":
-                case "video/quicktime":
-                    return ContentType.VIDEO_MP4;
-            }
-            return null;
-        }
-
-        /**
          * Gets the path to a sample metadata file for this content type.
          *
          * @param photo {@code true} if the content is a photographic image.
@@ -455,6 +428,33 @@ public class Jpg2Dcm {
          * @throws IOException if an I/O error occurs.
          */
         abstract XPEGParser newParser(SeekableByteChannel channel) throws IOException;
+
+        /**
+         * Gets the ContentType enum constant for a given MIME type string.
+         *
+         * @param type The MIME type string.
+         * @return The corresponding ContentType, or {@code null} if not supported.
+         */
+        static ContentType of(String type) {
+            if (type == null)
+                return null;
+            switch (StringKit.toLowerCase(type)) {
+                case "image/jpeg":
+                case "image/jp2":
+                case "image/j2c":
+                case "image/jph":
+                case "image/jphc":
+                    return ContentType.IMAGE_JPEG;
+
+                case "video/mpeg":
+                    return ContentType.VIDEO_MPEG;
+
+                case "video/mp4":
+                case "video/quicktime":
+                    return ContentType.VIDEO_MP4;
+            }
+            return null;
+        }
 
     }
 

@@ -50,6 +50,29 @@ public class Base58Provider implements Encoder<byte[], String>, Decoder<CharSequ
     }
 
     /**
+     * Decodes a Base58 encoded string into a byte array.
+     *
+     * @param encoded The Base58 encoded string.
+     * @return The decoded byte array.
+     * @throws IllegalArgumentException if the input string is not a valid Base58 string.
+     */
+    @Override
+    public byte[] decode(final CharSequence encoded) throws IllegalArgumentException {
+        return Base58Decoder.DECODER.decode(encoded);
+    }
+
+    /**
+     * Encodes a byte array into a Base58 string.
+     *
+     * @param data The data to be encoded, without a checksum.
+     * @return The Base58 encoded string.
+     */
+    @Override
+    public String encode(final byte[] data) {
+        return Base58Encoder.ENCODER.encode(data);
+    }
+
+    /**
      * Divides a number, represented as a byte array of digits in a given base, by a divisor. The input array is
      * modified in-place to contain the quotient, and the remainder is returned.
      *
@@ -70,29 +93,6 @@ public class Base58Provider implements Encoder<byte[], String>, Decoder<CharSequ
             remainder = temp % divisor;
         }
         return (byte) remainder;
-    }
-
-    /**
-     * Encodes a byte array into a Base58 string.
-     *
-     * @param data The data to be encoded, without a checksum.
-     * @return The Base58 encoded string.
-     */
-    @Override
-    public String encode(final byte[] data) {
-        return Base58Encoder.ENCODER.encode(data);
-    }
-
-    /**
-     * Decodes a Base58 encoded string into a byte array.
-     *
-     * @param encoded The Base58 encoded string.
-     * @return The decoded byte array.
-     * @throws IllegalArgumentException if the input string is not a valid Base58 string.
-     */
-    @Override
-    public byte[] decode(final CharSequence encoded) throws IllegalArgumentException {
-        return Base58Decoder.DECODER.decode(encoded);
     }
 
 }

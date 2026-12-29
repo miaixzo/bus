@@ -70,14 +70,15 @@ public class Climate extends Samsara {
     }
 
     /**
-     * Creates a {@code Climate} instance from its year and name.
+     * Gets the next {@code Climate} in the cycle.
      *
-     * @param year The Gregorian year.
-     * @param name The name of the Pentad.
-     * @return A new {@code Climate} instance.
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code Climate} instance.
      */
-    public static Climate fromName(int year, String name) {
-        return new Climate(year, name);
+    public Climate next(int n) {
+        int size = getSize();
+        int i = index + n;
+        return fromIndex((year * size + i) / size, indexOf(i));
     }
 
     /**
@@ -92,24 +93,14 @@ public class Climate extends Samsara {
     }
 
     /**
-     * Gets the Three Climates (三候) to which this Pentad belongs.
+     * Creates a {@code Climate} instance from its year and name.
      *
-     * @return The {@link ThreeClimate} instance.
+     * @param year The Gregorian year.
+     * @param name The name of the Pentad.
+     * @return A new {@code Climate} instance.
      */
-    public ThreeClimate getThree() {
-        return ThreeClimate.fromIndex(index % 3);
-    }
-
-    /**
-     * Gets the next {@code Climate} in the cycle.
-     *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code Climate} instance.
-     */
-    public Climate next(int n) {
-        int size = getSize();
-        int i = index + n;
-        return fromIndex((year * size + i) / size, indexOf(i));
+    public static Climate fromName(int year, String name) {
+        return new Climate(year, name);
     }
 
     /**
@@ -120,6 +111,15 @@ public class Climate extends Samsara {
     public JulianDay getJulianDay() {
         double t = Galaxy.saLonT((year - 2000 + (index - 18) * 5.0 / 360 + 1) * 2 * Math.PI);
         return JulianDay.fromJulianDay(t * 36525 + JulianDay.J2000 + 8.0 / 24 - Galaxy.dtT(t * 36525));
+    }
+
+    /**
+     * Gets the Three Climates (三候) to which this Pentad belongs.
+     *
+     * @return The {@link ThreeClimate} instance.
+     */
+    public ThreeClimate getThree() {
+        return ThreeClimate.fromIndex(index % 3);
     }
 
     /**

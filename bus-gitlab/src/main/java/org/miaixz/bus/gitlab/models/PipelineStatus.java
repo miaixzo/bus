@@ -94,6 +94,17 @@ public enum PipelineStatus {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (StringKit.toLowerCase(name()));
+    }
+
+    /**
      * Returns the value.
      *
      * @param value the value value
@@ -113,17 +124,6 @@ public enum PipelineStatus {
 
     @JsonValue
     public String toValue() {
-        return (StringKit.toLowerCase(name()));
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
         return (StringKit.toLowerCase(name()));
     }
 

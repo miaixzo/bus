@@ -109,111 +109,12 @@ public class IdentityRQ {
     }
 
     /**
-     * Executes the username operation.
+     * Gets the passcode.
      *
-     * @param username the username.
-     * @param rspReq   the rsp req.
-     * @return the operation result.
+     * @return the passcode.
      */
-    public static IdentityRQ username(String username, boolean rspReq) {
-        return new IdentityRQ(USERNAME, rspReq, toBytes(username));
-    }
-
-    /**
-     * Executes the username passcode operation.
-     *
-     * @param username the username.
-     * @param passcode the passcode.
-     * @param rspReq   the rsp req.
-     * @return the operation result.
-     */
-    public static IdentityRQ usernamePasscode(String username, char[] passcode, boolean rspReq) {
-        return new IdentityRQ(USERNAME_PASSCODE, rspReq, toBytes(username), toBytes(new String(passcode)));
-    }
-
-    /**
-     * Executes the kerberos operation.
-     *
-     * @param ticket the ticket.
-     * @param rspReq the rsp req.
-     * @return the operation result.
-     */
-    public static IdentityRQ kerberos(byte[] ticket, boolean rspReq) {
-        return new IdentityRQ(KERBEROS, rspReq, ticket);
-    }
-
-    /**
-     * Executes the saml operation.
-     *
-     * @param assertion the assertion.
-     * @param rspReq    the rsp req.
-     * @return the operation result.
-     */
-    public static IdentityRQ saml(String assertion, boolean rspReq) {
-        return new IdentityRQ(SAML, rspReq, toBytes(assertion));
-    }
-
-    /**
-     * Executes the jwt operation.
-     *
-     * @param token  the token.
-     * @param rspReq the rsp req.
-     * @return the operation result.
-     */
-    public static IdentityRQ jwt(String token, boolean rspReq) {
-        return new IdentityRQ(JWT, rspReq, toBytes(token));
-    }
-
-    /**
-     * Executes the type as string operation.
-     *
-     * @param type the type.
-     * @return the operation result.
-     */
-    private static String typeAsString(int type) {
-        try {
-            return TYPES[type];
-        } catch (IndexOutOfBoundsException e) {
-            return Integer.toString(type);
-        }
-    }
-
-    /**
-     * Converts this value to bytes.
-     *
-     * @param s the s.
-     * @return the operation result.
-     */
-    private static byte[] toBytes(String s) {
-        return s.getBytes(Charset.UTF_8);
-    }
-
-    /**
-     * Returns the string representation.
-     *
-     * @param b the b.
-     * @return the string representation.
-     */
-    private static String toString(byte[] b) {
-        return new String(b, Charset.UTF_8);
-    }
-
-    /**
-     * Gets the type.
-     *
-     * @return the type.
-     */
-    public int getType() {
-        return type;
-    }
-
-    /**
-     * Determines whether positive response requested.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isPositiveResponseRequested() {
-        return rspReq;
+    public char[] getPasscode() {
+        return toString(secondaryField).toCharArray();
     }
 
     /**
@@ -235,6 +136,15 @@ public class IdentityRQ {
     }
 
     /**
+     * Gets the type.
+     *
+     * @return the type.
+     */
+    public int getType() {
+        return type;
+    }
+
+    /**
      * Gets the username.
      *
      * @return the username.
@@ -244,12 +154,34 @@ public class IdentityRQ {
     }
 
     /**
-     * Gets the passcode.
+     * Determines whether positive response requested.
      *
-     * @return the passcode.
+     * @return true if the condition is met; otherwise false.
      */
-    public char[] getPasscode() {
-        return toString(secondaryField).toCharArray();
+    public boolean isPositiveResponseRequested() {
+        return rspReq;
+    }
+
+    /**
+     * Executes the jwt operation.
+     *
+     * @param token  the token.
+     * @param rspReq the rsp req.
+     * @return the operation result.
+     */
+    public static IdentityRQ jwt(String token, boolean rspReq) {
+        return new IdentityRQ(JWT, rspReq, toBytes(token));
+    }
+
+    /**
+     * Executes the kerberos operation.
+     *
+     * @param ticket the ticket.
+     * @param rspReq the rsp req.
+     * @return the operation result.
+     */
+    public static IdentityRQ kerberos(byte[] ticket, boolean rspReq) {
+        return new IdentityRQ(KERBEROS, rspReq, ticket);
     }
 
     /**
@@ -262,6 +194,17 @@ public class IdentityRQ {
     }
 
     /**
+     * Executes the saml operation.
+     *
+     * @param assertion the assertion.
+     * @param rspReq    the rsp req.
+     * @return the operation result.
+     */
+    public static IdentityRQ saml(String assertion, boolean rspReq) {
+        return new IdentityRQ(SAML, rspReq, toBytes(assertion));
+    }
+
+    /**
      * Returns the string representation.
      *
      * @return the string representation.
@@ -269,6 +212,29 @@ public class IdentityRQ {
     @Override
     public String toString() {
         return promptTo(new StringBuilder()).toString();
+    }
+
+    /**
+     * Executes the username operation.
+     *
+     * @param username the username.
+     * @param rspReq   the rsp req.
+     * @return the operation result.
+     */
+    public static IdentityRQ username(String username, boolean rspReq) {
+        return new IdentityRQ(USERNAME, rspReq, toBytes(username));
+    }
+
+    /**
+     * Executes the username passcode operation.
+     *
+     * @param username the username.
+     * @param passcode the passcode.
+     * @param rspReq   the rsp req.
+     * @return the operation result.
+     */
+    public static IdentityRQ usernamePasscode(String username, char[] passcode, boolean rspReq) {
+        return new IdentityRQ(USERNAME_PASSCODE, rspReq, toBytes(username), toBytes(new String(passcode)));
     }
 
     /**
@@ -293,6 +259,40 @@ public class IdentityRQ {
                     .append(Symbol.C_BRACKET_RIGHT);
         }
         return sb.append(Builder.LINE_SEPARATOR).append("  ]");
+    }
+
+    /**
+     * Converts this value to bytes.
+     *
+     * @param s the s.
+     * @return the operation result.
+     */
+    private static byte[] toBytes(String s) {
+        return s.getBytes(Charset.UTF_8);
+    }
+
+    /**
+     * Returns the string representation.
+     *
+     * @param b the b.
+     * @return the string representation.
+     */
+    private static String toString(byte[] b) {
+        return new String(b, Charset.UTF_8);
+    }
+
+    /**
+     * Executes the type as string operation.
+     *
+     * @param type the type.
+     * @return the operation result.
+     */
+    private static String typeAsString(int type) {
+        try {
+            return TYPES[type];
+        } catch (IndexOutOfBoundsException e) {
+            return Integer.toString(type);
+        }
     }
 
 }

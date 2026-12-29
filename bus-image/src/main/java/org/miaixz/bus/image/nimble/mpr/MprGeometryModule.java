@@ -50,21 +50,21 @@ public class MprGeometryModule extends DicomModule {
     }
 
     /**
+     * Gets the mpr slab thickness.
+     *
+     * @return the mpr slab thickness.
+     */
+    public double getMprSlabThickness() {
+        return dcmItems.getDouble(Tag.MPRSlabThickness, -1.0);
+    }
+
+    /**
      * Gets the mpr style.
      *
      * @return the mpr style.
      */
     public String getMprStyle() {
         return dcmItems.getString(Tag.MultiPlanarReconstructionStyle);
-    }
-
-    /**
-     * Sets the mpr style.
-     *
-     * @param mprStyle the mpr style.
-     */
-    public void setMprStyle(String mprStyle) {
-        dcmItems.setString(Tag.MultiPlanarReconstructionStyle, VR.CS, mprStyle);
     }
 
     /**
@@ -78,84 +78,12 @@ public class MprGeometryModule extends DicomModule {
     }
 
     /**
-     * Sets the mpr thickness type.
+     * Gets the mpr top left hand corner.
      *
-     * @param thicknessType the thickness type.
+     * @return the mpr top left hand corner.
      */
-    public void setMprThicknessType(MprThicknessType thicknessType) {
-        dcmItems.setString(Tag.MPRThicknessType, VR.CS, thicknessType == null ? null : thicknessType.name());
-    }
-
-    /**
-     * Gets the mpr slab thickness.
-     *
-     * @return the mpr slab thickness.
-     */
-    public double getMprSlabThickness() {
-        return dcmItems.getDouble(Tag.MPRSlabThickness, -1.0);
-    }
-
-    /**
-     * Sets the mpr slab thickness.
-     *
-     * @param thickness the thickness.
-     */
-    public void setMprSlabThickness(double thickness) {
-        dcmItems.setDouble(Tag.MPRSlabThickness, VR.FD, thickness);
-    }
-
-    /**
-     * Gets the mpr view width direction.
-     *
-     * @return the mpr view width direction.
-     */
-    public Vector3 getMprViewWidthDirection() {
-        return getVector3(Tag.MPRViewWidthDirection);
-    }
-
-    /**
-     * Sets the mpr view width direction.
-     *
-     * @param direction the direction.
-     */
-    public void setMprViewWidthDirection(Vector3 direction) {
-        setVector3(Tag.MPRViewWidthDirection, direction);
-    }
-
-    /**
-     * Gets the mpr view width.
-     *
-     * @return the mpr view width.
-     */
-    public double getMprViewWidth() {
-        return dcmItems.getDouble(Tag.MPRViewWidth, -1.0);
-    }
-
-    /**
-     * Sets the mpr view width.
-     *
-     * @param width the width.
-     */
-    public void setMprViewWidth(double width) {
-        dcmItems.setDouble(Tag.MPRViewWidth, VR.FD, width);
-    }
-
-    /**
-     * Gets the mpr view height direction.
-     *
-     * @return the mpr view height direction.
-     */
-    public Vector3 getMprViewHeightDirection() {
-        return getVector3(Tag.MPRViewHeightDirection);
-    }
-
-    /**
-     * Sets the mpr view height direction.
-     *
-     * @param direction the direction.
-     */
-    public void setMprViewHeightDirection(Vector3 direction) {
-        setVector3(Tag.MPRViewHeightDirection, direction);
+    public Vector3 getMprTopLeftHandCorner() {
+        return getVector3(Tag.MPRTopLeftHandCorner);
     }
 
     /**
@@ -168,21 +96,57 @@ public class MprGeometryModule extends DicomModule {
     }
 
     /**
-     * Sets the mpr view height.
+     * Gets the mpr view height direction.
      *
-     * @param height the height.
+     * @return the mpr view height direction.
      */
-    public void setMprViewHeight(double height) {
-        dcmItems.setDouble(Tag.MPRViewHeight, VR.FD, height);
+    public Vector3 getMprViewHeightDirection() {
+        return getVector3(Tag.MPRViewHeightDirection);
     }
 
     /**
-     * Gets the mpr top left hand corner.
+     * Gets the mpr view width.
      *
-     * @return the mpr top left hand corner.
+     * @return the mpr view width.
      */
-    public Vector3 getMprTopLeftHandCorner() {
-        return getVector3(Tag.MPRTopLeftHandCorner);
+    public double getMprViewWidth() {
+        return dcmItems.getDouble(Tag.MPRViewWidth, -1.0);
+    }
+
+    /**
+     * Gets the mpr view width direction.
+     *
+     * @return the mpr view width direction.
+     */
+    public Vector3 getMprViewWidthDirection() {
+        return getVector3(Tag.MPRViewWidthDirection);
+    }
+
+    /**
+     * Sets the mpr slab thickness.
+     *
+     * @param thickness the thickness.
+     */
+    public void setMprSlabThickness(double thickness) {
+        dcmItems.setDouble(Tag.MPRSlabThickness, VR.FD, thickness);
+    }
+
+    /**
+     * Sets the mpr style.
+     *
+     * @param mprStyle the mpr style.
+     */
+    public void setMprStyle(String mprStyle) {
+        dcmItems.setString(Tag.MultiPlanarReconstructionStyle, VR.CS, mprStyle);
+    }
+
+    /**
+     * Sets the mpr thickness type.
+     *
+     * @param thicknessType the thickness type.
+     */
+    public void setMprThicknessType(MprThicknessType thicknessType) {
+        dcmItems.setString(Tag.MPRThicknessType, VR.CS, thicknessType == null ? null : thicknessType.name());
     }
 
     /**
@@ -192,6 +156,42 @@ public class MprGeometryModule extends DicomModule {
      */
     public void setMprTopLeftHandCorner(Vector3 topLeftCorner) {
         setVector3(Tag.MPRTopLeftHandCorner, topLeftCorner);
+    }
+
+    /**
+     * Sets the mpr view height.
+     *
+     * @param height the height.
+     */
+    public void setMprViewHeight(double height) {
+        dcmItems.setDouble(Tag.MPRViewHeight, VR.FD, height);
+    }
+
+    /**
+     * Sets the mpr view height direction.
+     *
+     * @param direction the direction.
+     */
+    public void setMprViewHeightDirection(Vector3 direction) {
+        setVector3(Tag.MPRViewHeightDirection, direction);
+    }
+
+    /**
+     * Sets the mpr view width.
+     *
+     * @param width the width.
+     */
+    public void setMprViewWidth(double width) {
+        dcmItems.setDouble(Tag.MPRViewWidth, VR.FD, width);
+    }
+
+    /**
+     * Sets the mpr view width direction.
+     *
+     * @param direction the direction.
+     */
+    public void setMprViewWidthDirection(Vector3 direction) {
+        setVector3(Tag.MPRViewWidthDirection, direction);
     }
 
     /**

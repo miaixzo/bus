@@ -73,21 +73,12 @@ public class ThreePillars extends Tradition {
     }
 
     /**
-     * Gets the Year Pillar.
+     * Returns the year, month, and day pillars as display text.
      *
-     * @return The Year Pillar.
+     * @return formatted three-pillar name
      */
-    public SixtyCycle getYear() {
-        return year;
-    }
-
-    /**
-     * Gets the Month Pillar.
-     *
-     * @return The Month Pillar.
-     */
-    public SixtyCycle getMonth() {
-        return month;
+    public String getName() {
+        return String.format("%s %s %s", year, month, day);
     }
 
     /**
@@ -97,6 +88,15 @@ public class ThreePillars extends Tradition {
      */
     public SixtyCycle getDay() {
         return day;
+    }
+
+    /**
+     * Gets the Month Pillar.
+     *
+     * @return The Month Pillar.
+     */
+    public SixtyCycle getMonth() {
+        return month;
     }
 
     /**
@@ -148,12 +148,12 @@ public class ThreePillars extends Tradition {
     }
 
     /**
-     * Returns the year, month, and day pillars as display text.
+     * Gets the Year Pillar.
      *
-     * @return formatted three-pillar name
+     * @return The Year Pillar.
      */
-    public String getName() {
-        return String.format("%s %s %s", year, month, day);
+    public SixtyCycle getYear() {
+        return year;
     }
 
 }

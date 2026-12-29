@@ -72,6 +72,51 @@ public class HttpCall extends MonoCall<HttpResponse> {
     }
 
     /**
+     * Closes a response produced after cancellation.
+     *
+     * @param response response produced after cancellation, or null
+     */
+    @Override
+    protected void closeAfterCancelled(final HttpResponse response) {
+        if (response != null) {
+            response.close();
+        }
+    }
+
+    /**
+     * Builds a stable asynchronous dispatch key for the request authority.
+     *
+     * @return cached authority key in {@code scheme://host:port} form
+     */
+    @Override
+    protected String dispatchKey() {
+        String current = dispatchKey;
+        if (current == null) {
+            final Address target = require(address, "HTTP dispatch address");
+            current = target.scheme() + Symbol.COLON + Symbol.FORWARDSLASH + target.host() + Symbol.C_COLON
+                    + target.port();
+            dispatchKey = current;
+        }
+        return current;
+    }
+
+    /**
+     * Executes the HTTP protocol operation.
+     *
+     * @return response produced by the configured protocol operation
+     */
+    @Override
+    protected HttpResponse perform() {
+        final FunctionX<Cancellation, HttpResponse> current = operation;
+        operation = null;
+        try {
+            return current.apply(cancellation());
+        } finally {
+            address = null;
+        }
+    }
+
+    /**
      * Creates an HTTP call.
      *
      * @param request    non-null HTTP request whose destination supplies the dispatch authority
@@ -108,51 +153,6 @@ public class HttpCall extends MonoCall<HttpResponse> {
      */
     private static Timeout timeout(final HttpRequest request) {
         return require(request, "HTTP request").timeout();
-    }
-
-    /**
-     * Executes the HTTP protocol operation.
-     *
-     * @return response produced by the configured protocol operation
-     */
-    @Override
-    protected HttpResponse perform() {
-        final FunctionX<Cancellation, HttpResponse> current = operation;
-        operation = null;
-        try {
-            return current.apply(cancellation());
-        } finally {
-            address = null;
-        }
-    }
-
-    /**
-     * Closes a response produced after cancellation.
-     *
-     * @param response response produced after cancellation, or null
-     */
-    @Override
-    protected void closeAfterCancelled(final HttpResponse response) {
-        if (response != null) {
-            response.close();
-        }
-    }
-
-    /**
-     * Builds a stable asynchronous dispatch key for the request authority.
-     *
-     * @return cached authority key in {@code scheme://host:port} form
-     */
-    @Override
-    protected String dispatchKey() {
-        String current = dispatchKey;
-        if (current == null) {
-            final Address target = require(address, "HTTP dispatch address");
-            current = target.scheme() + Symbol.COLON + Symbol.FORWARDSLASH + target.host() + Symbol.C_COLON
-                    + target.port();
-            dispatchKey = current;
-        }
-        return current;
     }
 
 }

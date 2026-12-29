@@ -73,16 +73,86 @@ final class Http2StreamRegistry {
     }
 
     /**
-     * Converts a valid stream identifier to its compact raw slot index.
+     * Returns the current registered-stream count.
+     *
+     * @return number of non-null published stream slots
+     */
+    int activeCount() {
+        return active.get();
+    }
+
+    /**
+     * Removes every stream reference without invoking stream callbacks.
+     */
+    void clear() {
+        final AtomicReferenceArray<Http2Stream>[] snapshot = segments;
+        for (final AtomicReferenceArray<Http2Stream> segment : snapshot) {
+            if (segment == null) {
+                continue;
+            }
+            for (int slot = 0; slot < segment.length(); slot++) {
+                if (segment.getAndSet(slot, null) != null) {
+                    active.decrementAndGet();
+                }
+            }
+        }
+    }
+
+    /**
+     * Returns whether a stream identifier is registered.
      *
      * @param streamId stream identifier
-     * @return compact index
+     * @return true when present
      */
-    private static int index(final int streamId) {
-        if (streamId <= 0) {
-            throw new ValidateException("HTTP/2 stream id must be positive");
+    boolean containsKey(final int streamId) {
+        return get(streamId) != null;
+    }
+
+    /**
+     * Returns a stable entry snapshot for GOAWAY and shutdown traversal.
+     *
+     * @return immutable entry snapshot
+     */
+    Set<Map.Entry<Integer, Http2Stream>> entrySet() {
+        final HashSet<Map.Entry<Integer, Http2Stream>> entries = new HashSet<>(active.get());
+        forEach((id, stream) -> entries.add(Map.entry(id, stream)));
+        return Set.copyOf(entries);
+    }
+
+    /**
+     * Fails and removes every registered stream.
+     *
+     * @param problem connection failure
+     */
+    void failAll(final RuntimeException problem) {
+        if (problem == null) {
+            throw new ValidateException("HTTP/2 registry failure must not be null");
         }
-        return streamId - 1;
+        final AtomicReferenceArray<Http2Stream>[] snapshot = segments;
+        for (final AtomicReferenceArray<Http2Stream> segment : snapshot) {
+            if (segment == null) {
+                continue;
+            }
+            for (int slot = 0; slot < segment.length(); slot++) {
+                final Http2Stream state = segment.getAndSet(slot, null);
+                if (state != null) {
+                    active.decrementAndGet();
+                    state.fail(problem);
+                }
+            }
+        }
+    }
+
+    /**
+     * Finds a stream without allocating or boxing its identifier.
+     *
+     * @param streamId positive HTTP/2 stream identifier
+     * @return registered state, or {@code null}
+     */
+    Http2Stream get(final int streamId) {
+        final int index = index(streamId);
+        final AtomicReferenceArray<Http2Stream> segment = segment(index, false);
+        return segment == null ? null : segment.get(index & SEGMENT_MASK);
     }
 
     /**
@@ -105,49 +175,18 @@ final class Http2StreamRegistry {
     }
 
     /**
-     * Finds a stream without allocating or boxing its identifier.
+     * Publishes a stream and rejects replacement of an existing identifier.
      *
-     * @param streamId positive HTTP/2 stream identifier
-     * @return registered state, or {@code null}
+     * @param streamId stream identifier
+     * @param stream   stream to publish
+     * @return {@code null} when published
      */
-    Http2Stream get(final int streamId) {
-        final int index = index(streamId);
-        final AtomicReferenceArray<Http2Stream> segment = segment(index, false);
-        return segment == null ? null : segment.get(index & SEGMENT_MASK);
-    }
-
-    /**
-     * Removes a stream and immediately releases the registry reference.
-     *
-     * @param streamId positive HTTP/2 stream identifier
-     * @return removed state, or {@code null}
-     */
-    Http2Stream remove(final int streamId) {
-        final int index = index(streamId);
-        final AtomicReferenceArray<Http2Stream> segment = segment(index, false);
-        if (segment == null) {
-            return null;
+    Http2Stream put(final int streamId, final Http2Stream stream) {
+        final Http2Stream existing = putIfAbsent(streamId, stream);
+        if (existing != null) {
+            throw new ValidateException("HTTP/2 stream id is already registered");
         }
-        final int slot = index & SEGMENT_MASK;
-        for (;;) {
-            final Http2Stream current = segment.get(slot);
-            if (current == null) {
-                return null;
-            }
-            if (segment.compareAndSet(slot, current, null)) {
-                active.decrementAndGet();
-                return current;
-            }
-        }
-    }
-
-    /**
-     * Returns the current registered-stream count.
-     *
-     * @return number of non-null published stream slots
-     */
-    int activeCount() {
-        return active.get();
+        return null;
     }
 
     /**
@@ -177,28 +216,28 @@ final class Http2StreamRegistry {
     }
 
     /**
-     * Publishes a stream and rejects replacement of an existing identifier.
+     * Removes a stream and immediately releases the registry reference.
      *
-     * @param streamId stream identifier
-     * @param stream   stream to publish
-     * @return {@code null} when published
+     * @param streamId positive HTTP/2 stream identifier
+     * @return removed state, or {@code null}
      */
-    Http2Stream put(final int streamId, final Http2Stream stream) {
-        final Http2Stream existing = putIfAbsent(streamId, stream);
-        if (existing != null) {
-            throw new ValidateException("HTTP/2 stream id is already registered");
+    Http2Stream remove(final int streamId) {
+        final int index = index(streamId);
+        final AtomicReferenceArray<Http2Stream> segment = segment(index, false);
+        if (segment == null) {
+            return null;
         }
-        return null;
-    }
-
-    /**
-     * Returns whether a stream identifier is registered.
-     *
-     * @param streamId stream identifier
-     * @return true when present
-     */
-    boolean containsKey(final int streamId) {
-        return get(streamId) != null;
+        final int slot = index & SEGMENT_MASK;
+        for (;;) {
+            final Http2Stream current = segment.get(slot);
+            if (current == null) {
+                return null;
+            }
+            if (segment.compareAndSet(slot, current, null)) {
+                active.decrementAndGet();
+                return current;
+            }
+        }
     }
 
     /**
@@ -213,55 +252,37 @@ final class Http2StreamRegistry {
     }
 
     /**
-     * Returns a stable entry snapshot for GOAWAY and shutdown traversal.
+     * Visits a weakly consistent snapshot of all published slots.
      *
-     * @return immutable entry snapshot
+     * @param consumer entry consumer
      */
-    Set<Map.Entry<Integer, Http2Stream>> entrySet() {
-        final HashSet<Map.Entry<Integer, Http2Stream>> entries = new HashSet<>(active.get());
-        forEach((id, stream) -> entries.add(Map.entry(id, stream)));
-        return Set.copyOf(entries);
-    }
-
-    /**
-     * Removes every stream reference without invoking stream callbacks.
-     */
-    void clear() {
+    private void forEach(final BiConsumerX<Integer, Http2Stream> consumer) {
         final AtomicReferenceArray<Http2Stream>[] snapshot = segments;
-        for (final AtomicReferenceArray<Http2Stream> segment : snapshot) {
+        for (int segmentIndex = 0; segmentIndex < snapshot.length; segmentIndex++) {
+            final AtomicReferenceArray<Http2Stream> segment = snapshot[segmentIndex];
             if (segment == null) {
                 continue;
             }
             for (int slot = 0; slot < segment.length(); slot++) {
-                if (segment.getAndSet(slot, null) != null) {
-                    active.decrementAndGet();
+                final Http2Stream stream = segment.get(slot);
+                if (stream != null) {
+                    FunctionKit.acceptUnwrapped(consumer, (segmentIndex << SEGMENT_SHIFT) + slot + 1, stream);
                 }
             }
         }
     }
 
     /**
-     * Fails and removes every registered stream.
+     * Converts a valid stream identifier to its compact raw slot index.
      *
-     * @param problem connection failure
+     * @param streamId stream identifier
+     * @return compact index
      */
-    void failAll(final RuntimeException problem) {
-        if (problem == null) {
-            throw new ValidateException("HTTP/2 registry failure must not be null");
+    private static int index(final int streamId) {
+        if (streamId <= 0) {
+            throw new ValidateException("HTTP/2 stream id must be positive");
         }
-        final AtomicReferenceArray<Http2Stream>[] snapshot = segments;
-        for (final AtomicReferenceArray<Http2Stream> segment : snapshot) {
-            if (segment == null) {
-                continue;
-            }
-            for (int slot = 0; slot < segment.length(); slot++) {
-                final Http2Stream state = segment.getAndSet(slot, null);
-                if (state != null) {
-                    active.decrementAndGet();
-                    state.fail(problem);
-                }
-            }
-        }
+        return streamId - 1;
     }
 
     /**
@@ -292,27 +313,6 @@ final class Http2StreamRegistry {
                 directory[segmentIndex] = segment;
             }
             return segment;
-        }
-    }
-
-    /**
-     * Visits a weakly consistent snapshot of all published slots.
-     *
-     * @param consumer entry consumer
-     */
-    private void forEach(final BiConsumerX<Integer, Http2Stream> consumer) {
-        final AtomicReferenceArray<Http2Stream>[] snapshot = segments;
-        for (int segmentIndex = 0; segmentIndex < snapshot.length; segmentIndex++) {
-            final AtomicReferenceArray<Http2Stream> segment = snapshot[segmentIndex];
-            if (segment == null) {
-                continue;
-            }
-            for (int slot = 0; slot < segment.length(); slot++) {
-                final Http2Stream stream = segment.get(slot);
-                if (stream != null) {
-                    FunctionKit.acceptUnwrapped(consumer, (segmentIndex << SEGMENT_SHIFT) + slot + 1, stream);
-                }
-            }
         }
     }
 

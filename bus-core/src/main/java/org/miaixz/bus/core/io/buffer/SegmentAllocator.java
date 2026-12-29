@@ -84,6 +84,24 @@ public class SegmentAllocator {
     }
 
     /**
+     * Returns the current retained byte count.
+     *
+     * @return the retained byte count
+     */
+    public static long byteCount() {
+        long byteCount = 0L;
+        for (int i = 0; i < BUCKET_COUNT; i++) {
+            synchronized (LOCKS[i]) {
+                Segment head = BUCKETS[i];
+                if (head != null) {
+                    byteCount += head.limit;
+                }
+            }
+        }
+        return byteCount;
+    }
+
+    /**
      * Releases an unshared, detached segment into the current thread's bucket.
      *
      * @param segment the segment to release
@@ -122,21 +140,13 @@ public class SegmentAllocator {
     }
 
     /**
-     * Returns the current retained byte count.
+     * Returns a power-of-two bucket count based on the available processors.
      *
-     * @return the retained byte count
+     * @return the bucket count
      */
-    public static long byteCount() {
-        long byteCount = 0L;
-        for (int i = 0; i < BUCKET_COUNT; i++) {
-            synchronized (LOCKS[i]) {
-                Segment head = BUCKETS[i];
-                if (head != null) {
-                    byteCount += head.limit;
-                }
-            }
-        }
-        return byteCount;
+    private static int bucketCount() {
+        int cpuCount = Runtime.getRuntime().availableProcessors();
+        return Math.max(1, Integer.highestOneBit((cpuCount * 2) - 1));
     }
 
     /**
@@ -146,16 +156,6 @@ public class SegmentAllocator {
      */
     private static int bucketIndex() {
         return (int) (Thread.currentThread().threadId() & (BUCKET_COUNT - 1));
-    }
-
-    /**
-     * Returns a power-of-two bucket count based on the available processors.
-     *
-     * @return the bucket count
-     */
-    private static int bucketCount() {
-        int cpuCount = Runtime.getRuntime().availableProcessors();
-        return Math.max(1, Integer.highestOneBit((cpuCount * 2) - 1));
     }
 
     /**

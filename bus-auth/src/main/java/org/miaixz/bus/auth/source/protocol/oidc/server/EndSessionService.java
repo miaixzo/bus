@@ -86,46 +86,6 @@ public class EndSessionService {
     }
 
     /**
-     * Validates exact client identity and its registered post-logout redirect URI array.
-     *
-     * @param client            externally resolved client registration
-     * @param expectedClientId  verified client identifier
-     * @param requestedRedirect exact requested redirect URI
-     * @return whether registration and redirect bindings are valid
-     */
-    private static boolean validRedirectClient(
-            final ConsumerMetadata client,
-            final String expectedClientId,
-            final String requestedRedirect) {
-        if (client == null || !expectedClientId.equals(client.id())) {
-            return false;
-        }
-        return client.postLogoutRedirectUris().contains(requestedRedirect);
-    }
-
-    /**
-     * Creates a safe end-session failure without hint, token, redirect, or loader details.
-     *
-     * @param error       shared Bus error definition
-     * @param description non-sensitive diagnostic description
-     * @return immutable safe failure
-     */
-    private static Outcome.Failure failure(final Errors error, final String description) {
-        return new Outcome.Failure(error, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates an already completed outcome stage.
-     *
-     * @param <T>     success value type
-     * @param outcome completed outcome
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Validates the complete logout binding and atomically transitions the target session to {@code ENDED}.
      *
      * @param request standard RP-Initiated Logout request
@@ -163,44 +123,14 @@ public class EndSessionService {
     }
 
     /**
-     * Resolves a supplied ID Token hint from the irreversible issued-token index.
+     * Creates an already completed outcome stage.
      *
-     * @param compact           sensitive ID Token hint
-     * @param requestedClientId optional request client identifier
-     * @param context           immutable invocation context
-     * @param timeout           shared operation timeout
-     * @return asynchronously verified hint binding
+     * @param <T>     success value type
+     * @param outcome completed outcome
+     * @return completed stage
      */
-    private CompletionStage<Outcome<Hint>> verifyHint(
-            final String compact,
-            final String requestedClientId,
-            final Context context,
-            final Timeout timeout) {
-        final String digest = IdTokenCache.key(sourceId, compact);
-        final CompletionStage<ExpiringValue<IdTokenCache.Entry>> resolution;
-        try {
-            resolution = services.idTokenCache().find(digest);
-        } catch (RuntimeException exception) {
-            return completed(Outcome.failed(failure(ErrorCode._500, "OpenID Connect ID Token hint lookup failed")));
-        }
-        return resolution.handle((stored, thrown) -> {
-            if (thrown != null) {
-                return Outcome.<Hint>failed(failure(ErrorCode._500, "OpenID Connect ID Token hint lookup failed"));
-            }
-            final Instant now = timeout.clock().now();
-            if (stored == null || stored.value() == null || !stored.expiresAt().isAfter(now)) {
-                return Outcome.<Hint>rejected(failure(ErrorCode._400, "OpenID Connect ID Token hint is unavailable"));
-            }
-            final IdTokenCache.Entry entry = stored.value();
-            if (!sourceId.equals(entry.sourceId())
-                    || requestedClientId != null && !requestedClientId.equals(entry.consumerId())) {
-                return Outcome
-                        .<Hint>rejected(failure(ErrorCode._400, "OpenID Connect ID Token hint binding is invalid"));
-            }
-            return Outcome.succeeded(
-                    new Hint(Optional.of(entry.consumerId()), entry.sessionId(), Optional.of(entry.subject()),
-                            Optional.of(digest)));
-        });
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
     }
 
     /**
@@ -295,6 +225,17 @@ public class EndSessionService {
     }
 
     /**
+     * Creates a safe end-session failure without hint, token, redirect, or loader details.
+     *
+     * @param error       shared Bus error definition
+     * @param description non-sensitive diagnostic description
+     * @return immutable safe failure
+     */
+    private static Outcome.Failure failure(final Errors error, final String description) {
+        return new Outcome.Failure(error, description, new JsonValue.ObjectValue(Map.of()));
+    }
+
+    /**
      * Revokes a consumed ID Token hint after the project session ended successfully.
      *
      * @param hint verified hint binding
@@ -313,6 +254,65 @@ public class EndSessionService {
         } catch (RuntimeException exception) {
             return completed(Outcome.failed(failure(ErrorCode._500, "OpenID Connect ID Token hint revocation failed")));
         }
+    }
+
+    /**
+     * Validates exact client identity and its registered post-logout redirect URI array.
+     *
+     * @param client            externally resolved client registration
+     * @param expectedClientId  verified client identifier
+     * @param requestedRedirect exact requested redirect URI
+     * @return whether registration and redirect bindings are valid
+     */
+    private static boolean validRedirectClient(
+            final ConsumerMetadata client,
+            final String expectedClientId,
+            final String requestedRedirect) {
+        if (client == null || !expectedClientId.equals(client.id())) {
+            return false;
+        }
+        return client.postLogoutRedirectUris().contains(requestedRedirect);
+    }
+
+    /**
+     * Resolves a supplied ID Token hint from the irreversible issued-token index.
+     *
+     * @param compact           sensitive ID Token hint
+     * @param requestedClientId optional request client identifier
+     * @param context           immutable invocation context
+     * @param timeout           shared operation timeout
+     * @return asynchronously verified hint binding
+     */
+    private CompletionStage<Outcome<Hint>> verifyHint(
+            final String compact,
+            final String requestedClientId,
+            final Context context,
+            final Timeout timeout) {
+        final String digest = IdTokenCache.key(sourceId, compact);
+        final CompletionStage<ExpiringValue<IdTokenCache.Entry>> resolution;
+        try {
+            resolution = services.idTokenCache().find(digest);
+        } catch (RuntimeException exception) {
+            return completed(Outcome.failed(failure(ErrorCode._500, "OpenID Connect ID Token hint lookup failed")));
+        }
+        return resolution.handle((stored, thrown) -> {
+            if (thrown != null) {
+                return Outcome.<Hint>failed(failure(ErrorCode._500, "OpenID Connect ID Token hint lookup failed"));
+            }
+            final Instant now = timeout.clock().now();
+            if (stored == null || stored.value() == null || !stored.expiresAt().isAfter(now)) {
+                return Outcome.<Hint>rejected(failure(ErrorCode._400, "OpenID Connect ID Token hint is unavailable"));
+            }
+            final IdTokenCache.Entry entry = stored.value();
+            if (!sourceId.equals(entry.sourceId())
+                    || requestedClientId != null && !requestedClientId.equals(entry.consumerId())) {
+                return Outcome
+                        .<Hint>rejected(failure(ErrorCode._400, "OpenID Connect ID Token hint binding is invalid"));
+            }
+            return Outcome.succeeded(
+                    new Hint(Optional.of(entry.consumerId()), entry.sessionId(), Optional.of(entry.subject()),
+                            Optional.of(digest)));
+        });
     }
 
     /**

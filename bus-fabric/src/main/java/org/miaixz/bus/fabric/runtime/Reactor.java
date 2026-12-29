@@ -110,109 +110,6 @@ public class Reactor implements AutoCloseable {
     }
 
     /**
-     * Creates a default reactor.
-     *
-     * @return reactor built with default runtime collaborators
-     */
-    public static Reactor create() {
-        return builder().build();
-    }
-
-    /**
-     * Creates a reactor builder.
-     *
-     * @return new reactor builder
-     */
-    public static Builder builder() {
-        return new Builder();
-    }
-
-    /**
-     * Validates non-null values.
-     *
-     * @param value reference to validate
-     * @param name  field name included in the validation failure
-     * @param <T>   reference type
-     * @return validated non-null reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
-     * Returns the dispatcher.
-     *
-     * @return runtime activity dispatcher
-     */
-    public Dispatcher dispatcher() {
-        return dispatcher;
-    }
-
-    /**
-     * Returns the clock.
-     *
-     * @return runtime wall and monotonic clock
-     */
-    public Clock clock() {
-        return clock;
-    }
-
-    /**
-     * Returns the directory.
-     *
-     * @return runtime registry and connection directory
-     */
-    public Directory directory() {
-        return directory;
-    }
-
-    /**
-     * Returns the runtime-bound DNS resolver.
-     *
-     * @return resolver sharing this reactor's clock, observer, and dispatcher
-     */
-    public DnsResolver resolver() {
-        return resolver;
-    }
-
-    /**
-     * Returns the observer.
-     *
-     * @return runtime event observer
-     */
-    public EventObserver observer() {
-        return observer;
-    }
-
-    /**
-     * Returns the unique runtime meter.
-     *
-     * @return meter shared by reactor-owned components
-     */
-    public FabricMeter meter() {
-        return meter;
-    }
-
-    /**
-     * Returns the resource scope.
-     *
-     * @return resource scope
-     */
-    public ResourceScope scope() {
-        return scope;
-    }
-
-    /**
-     * Cancels work associated with a tag.
-     *
-     * @param tag activity ownership tag passed to the dispatcher
-     * @return true when cancellation matched work
-     */
-    public boolean cancel(final Object tag) {
-        return dispatcher.cancel(Assert.notNull(tag, () -> new ValidateException("Tag must not be null")));
-    }
-
-    /**
      * Closes runtime resources.
      */
     @Override
@@ -247,6 +144,109 @@ public class Reactor implements AutoCloseable {
         if (failure != null) {
             throw new InternalException("Unable to close reactor", failure);
         }
+    }
+
+    /**
+     * Creates a reactor builder.
+     *
+     * @return new reactor builder
+     */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /**
+     * Cancels work associated with a tag.
+     *
+     * @param tag activity ownership tag passed to the dispatcher
+     * @return true when cancellation matched work
+     */
+    public boolean cancel(final Object tag) {
+        return dispatcher.cancel(Assert.notNull(tag, () -> new ValidateException("Tag must not be null")));
+    }
+
+    /**
+     * Returns the clock.
+     *
+     * @return runtime wall and monotonic clock
+     */
+    public Clock clock() {
+        return clock;
+    }
+
+    /**
+     * Creates a default reactor.
+     *
+     * @return reactor built with default runtime collaborators
+     */
+    public static Reactor create() {
+        return builder().build();
+    }
+
+    /**
+     * Returns the directory.
+     *
+     * @return runtime registry and connection directory
+     */
+    public Directory directory() {
+        return directory;
+    }
+
+    /**
+     * Returns the dispatcher.
+     *
+     * @return runtime activity dispatcher
+     */
+    public Dispatcher dispatcher() {
+        return dispatcher;
+    }
+
+    /**
+     * Returns the unique runtime meter.
+     *
+     * @return meter shared by reactor-owned components
+     */
+    public FabricMeter meter() {
+        return meter;
+    }
+
+    /**
+     * Returns the observer.
+     *
+     * @return runtime event observer
+     */
+    public EventObserver observer() {
+        return observer;
+    }
+
+    /**
+     * Returns the runtime-bound DNS resolver.
+     *
+     * @return resolver sharing this reactor's clock, observer, and dispatcher
+     */
+    public DnsResolver resolver() {
+        return resolver;
+    }
+
+    /**
+     * Returns the resource scope.
+     *
+     * @return resource scope
+     */
+    public ResourceScope scope() {
+        return scope;
+    }
+
+    /**
+     * Validates non-null values.
+     *
+     * @param value reference to validate
+     * @param name  field name included in the validation failure
+     * @param <T>   reference type
+     * @return validated non-null reference
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
     /**
@@ -300,100 +300,6 @@ public class Reactor implements AutoCloseable {
         }
 
         /**
-         * Closes one default resource created by this build and suppresses cleanup failure on the primary failure.
-         *
-         * @param resource resource created by this builder, or null
-         * @param failure  primary build failure
-         */
-        private static void closeCreated(final AutoCloseable resource, final Throwable failure) {
-            if (resource == null) {
-                return;
-            }
-            try {
-                resource.close();
-            } catch (final Throwable closeFailure) {
-                failure.addSuppressed(closeFailure);
-            }
-        }
-
-        /**
-         * Sets the dispatcher.
-         *
-         * @param dispatcher runtime dispatcher borrowed by the reactor
-         * @return this builder
-         */
-        public Builder dispatcher(final Dispatcher dispatcher) {
-            this.dispatcher = require(dispatcher, "Dispatcher");
-            return this;
-        }
-
-        /**
-         * Sets the clock.
-         *
-         * @param clock runtime clock borrowed by the reactor
-         * @return this builder
-         */
-        public Builder clock(final Clock clock) {
-            this.clock = require(clock, "Clock");
-            return this;
-        }
-
-        /**
-         * Sets the observer.
-         *
-         * @param observer runtime event observer
-         * @return this builder
-         */
-        public Builder observer(final EventObserver observer) {
-            this.observer = require(observer, "Observer");
-            return this;
-        }
-
-        /**
-         * Sets the resource scope.
-         *
-         * @param scope resource scope
-         * @return this builder
-         */
-        public Builder scope(final ResourceScope scope) {
-            this.scope = require(scope, "Scope");
-            return this;
-        }
-
-        /**
-         * Sets an existing directory for compatibility injection.
-         *
-         * @param directory directory borrowed by the reactor
-         * @return this builder
-         */
-        public Builder directory(final Directory directory) {
-            this.directory = require(directory, "Directory");
-            return this;
-        }
-
-        /**
-         * Sets the connection-pool policy used by the runtime-owned directory.
-         *
-         * @param poolPolicy connection-pool policy
-         * @return this builder
-         */
-        public Builder poolPolicy(final PoolPolicy poolPolicy) {
-            this.poolPolicy = require(poolPolicy, "Pool policy");
-            return this;
-        }
-
-        /**
-         * Sets generic policy options used when no explicit component policy is supplied.
-         *
-         * @param options immutable option snapshot
-         * @return this builder
-         */
-        public Builder options(final Options options) {
-            this.options = require(options, "Options");
-            return this;
-        }
-
-        /**
          * Builds a reactor, creating defaults in dependency order and transferring ownership only after success.
          *
          * @return fully initialized reactor owning any collaborators created by this build
@@ -438,6 +344,100 @@ public class Reactor implements AutoCloseable {
                     closeCreated(resolvedDispatcher, failure);
                 }
                 throw failure;
+            }
+        }
+
+        /**
+         * Sets the clock.
+         *
+         * @param clock runtime clock borrowed by the reactor
+         * @return this builder
+         */
+        public Builder clock(final Clock clock) {
+            this.clock = require(clock, "Clock");
+            return this;
+        }
+
+        /**
+         * Sets an existing directory for compatibility injection.
+         *
+         * @param directory directory borrowed by the reactor
+         * @return this builder
+         */
+        public Builder directory(final Directory directory) {
+            this.directory = require(directory, "Directory");
+            return this;
+        }
+
+        /**
+         * Sets the dispatcher.
+         *
+         * @param dispatcher runtime dispatcher borrowed by the reactor
+         * @return this builder
+         */
+        public Builder dispatcher(final Dispatcher dispatcher) {
+            this.dispatcher = require(dispatcher, "Dispatcher");
+            return this;
+        }
+
+        /**
+         * Sets the observer.
+         *
+         * @param observer runtime event observer
+         * @return this builder
+         */
+        public Builder observer(final EventObserver observer) {
+            this.observer = require(observer, "Observer");
+            return this;
+        }
+
+        /**
+         * Sets generic policy options used when no explicit component policy is supplied.
+         *
+         * @param options immutable option snapshot
+         * @return this builder
+         */
+        public Builder options(final Options options) {
+            this.options = require(options, "Options");
+            return this;
+        }
+
+        /**
+         * Sets the connection-pool policy used by the runtime-owned directory.
+         *
+         * @param poolPolicy connection-pool policy
+         * @return this builder
+         */
+        public Builder poolPolicy(final PoolPolicy poolPolicy) {
+            this.poolPolicy = require(poolPolicy, "Pool policy");
+            return this;
+        }
+
+        /**
+         * Sets the resource scope.
+         *
+         * @param scope resource scope
+         * @return this builder
+         */
+        public Builder scope(final ResourceScope scope) {
+            this.scope = require(scope, "Scope");
+            return this;
+        }
+
+        /**
+         * Closes one default resource created by this build and suppresses cleanup failure on the primary failure.
+         *
+         * @param resource resource created by this builder, or null
+         * @param failure  primary build failure
+         */
+        private static void closeCreated(final AutoCloseable resource, final Throwable failure) {
+            if (resource == null) {
+                return;
+            }
+            try {
+                resource.close();
+            } catch (final Throwable closeFailure) {
+                failure.addSuppressed(closeFailure);
             }
         }
 

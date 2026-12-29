@@ -77,86 +77,6 @@ public class EventSourceFactory implements EventSource.Factory, AutoCloseable {
     }
 
     /**
-     * Creates a factory with a default context.
-     *
-     * @return new factory that owns a newly created runtime context
-     */
-    public static EventSourceFactory create() {
-        return new EventSourceFactory(Context.create(), true);
-    }
-
-    /**
-     * Creates a factory.
-     *
-     * @param context externally owned runtime context
-     * @return new factory that leaves the supplied context open on close
-     */
-    public static EventSourceFactory create(final Context context) {
-        return new EventSourceFactory(context, false);
-    }
-
-    /**
-     * Creates a factory.
-     *
-     * @param context externally owned runtime context
-     * @return new factory that leaves the supplied context open on close
-     */
-    public static EventSourceFactory of(final Context context) {
-        return create(context);
-    }
-
-    /**
-     * Validates required references.
-     *
-     * @param value reference to validate
-     * @param name  field name included in the validation failure
-     * @param <T>   reference type
-     * @return validated non-null reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, name + " must not be null");
-    }
-
-    /**
-     * Opens an event source from a URL.
-     *
-     * @param url      URL
-     * @param listener event and lifecycle listener, or {@code null} for no callbacks
-     * @return connected event source created from a GET request for the URL
-     */
-    public EventSource newEventSource(final String url, final EventSourceListener listener) {
-        ensureOpen();
-        return newEventSource(HttpRequest.builder().method(Http.Method.GET).url(UnoUrl.parse(url)).build(), listener);
-    }
-
-    /**
-     * Opens an event source from an HTTP request.
-     *
-     * @param request  GET request supplying URL, headers, and timeout policy
-     * @param listener event and lifecycle listener, or {@code null} for no callbacks
-     * @return event source whose asynchronous connection has been started
-     */
-    @Override
-    public EventSource newEventSource(final HttpRequest request, final EventSourceListener listener) {
-        final DefaultEventSource source;
-        synchronized (sources) {
-            ensureOpen();
-            source = new DefaultEventSource(context, require(request, "Request"),
-                    listener == null ? new EventSourceListener() {
-                    } : listener, this::remove);
-            sources.add(source);
-        }
-        try {
-            source.connect();
-            return source;
-        } catch (final RuntimeException e) {
-            remove(source);
-            source.cancel();
-            throw e;
-        }
-    }
-
-    /**
      * Closes active sources before releasing an owned Context.
      */
     @Override
@@ -198,6 +118,83 @@ public class EventSourceFactory implements EventSource.Factory, AutoCloseable {
     }
 
     /**
+     * Opens an event source from an HTTP request.
+     *
+     * @param request  GET request supplying URL, headers, and timeout policy
+     * @param listener event and lifecycle listener, or {@code null} for no callbacks
+     * @return event source whose asynchronous connection has been started
+     */
+    @Override
+    public EventSource newEventSource(final HttpRequest request, final EventSourceListener listener) {
+        final DefaultEventSource source;
+        synchronized (sources) {
+            ensureOpen();
+            source = new DefaultEventSource(context, require(request, "Request"),
+                    listener == null ? new EventSourceListener() {
+                    } : listener, this::remove);
+            sources.add(source);
+        }
+        try {
+            source.connect();
+            return source;
+        } catch (final RuntimeException e) {
+            remove(source);
+            source.cancel();
+            throw e;
+        }
+    }
+
+    /**
+     * Creates a factory with a default context.
+     *
+     * @return new factory that owns a newly created runtime context
+     */
+    public static EventSourceFactory create() {
+        return new EventSourceFactory(Context.create(), true);
+    }
+
+    /**
+     * Creates a factory.
+     *
+     * @param context externally owned runtime context
+     * @return new factory that leaves the supplied context open on close
+     */
+    public static EventSourceFactory create(final Context context) {
+        return new EventSourceFactory(context, false);
+    }
+
+    /**
+     * Opens an event source from a URL.
+     *
+     * @param url      URL
+     * @param listener event and lifecycle listener, or {@code null} for no callbacks
+     * @return connected event source created from a GET request for the URL
+     */
+    public EventSource newEventSource(final String url, final EventSourceListener listener) {
+        ensureOpen();
+        return newEventSource(HttpRequest.builder().method(Http.Method.GET).url(UnoUrl.parse(url)).build(), listener);
+    }
+
+    /**
+     * Creates a factory.
+     *
+     * @param context externally owned runtime context
+     * @return new factory that leaves the supplied context open on close
+     */
+    public static EventSourceFactory of(final Context context) {
+        return create(context);
+    }
+
+    /**
+     * Rejects source creation after close.
+     */
+    private void ensureOpen() {
+        if (closed.get()) {
+            throw new StatefulException("EventSourceFactory is closed");
+        }
+    }
+
+    /**
      * Removes a terminal source from the active identity set.
      *
      * @param source terminal event source to remove by identity
@@ -209,12 +206,15 @@ public class EventSourceFactory implements EventSource.Factory, AutoCloseable {
     }
 
     /**
-     * Rejects source creation after close.
+     * Validates required references.
+     *
+     * @param value reference to validate
+     * @param name  field name included in the validation failure
+     * @param <T>   reference type
+     * @return validated non-null reference
      */
-    private void ensureOpen() {
-        if (closed.get()) {
-            throw new StatefulException("EventSourceFactory is closed");
-        }
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, name + " must not be null");
     }
 
     /**
@@ -310,6 +310,33 @@ public class EventSourceFactory implements EventSource.Factory, AutoCloseable {
         }
 
         /**
+         * Cancels the event source, active session, and pending open call.
+         */
+        @Override
+        public void cancel() {
+            cancelled.set(true);
+            final SseSession currentSession = session.get();
+            if (currentSession != null) {
+                currentSession.cancel();
+            }
+            final Call<SseSession> currentCall = call.get();
+            if (currentCall != null) {
+                currentCall.cancel();
+            }
+            finish();
+        }
+
+        /**
+         * Returns the original event source request.
+         *
+         * @return original request used to create this event source
+         */
+        @Override
+        public HttpRequest request() {
+            return request;
+        }
+
+        /**
          * Opens this source asynchronously.
          */
         void connect() {
@@ -364,23 +391,6 @@ public class EventSourceFactory implements EventSource.Factory, AutoCloseable {
                     }).callback(new Callback<>() {
 
                         /**
-                         * Stores the opened SSE session and emits the open callback.
-                         *
-                         * @param value opened session
-                         */
-                        @Override
-                        public void success(final SseSession value) {
-                            session.set(value);
-                            value.onClose(DefaultEventSource.this::finish);
-                            if (cancelled.get()) {
-                                value.cancel();
-                                finish();
-                                return;
-                            }
-                            listener.onOpen(DefaultEventSource.this, response());
-                        }
-
-                        /**
                          * Notifies the event source listener when opening fails.
                          *
                          * @param cause failure cause
@@ -398,6 +408,23 @@ public class EventSourceFactory implements EventSource.Factory, AutoCloseable {
                             }
                         }
 
+                        /**
+                         * Stores the opened SSE session and emits the open callback.
+                         *
+                         * @param value opened session
+                         */
+                        @Override
+                        public void success(final SseSession value) {
+                            session.set(value);
+                            value.onClose(DefaultEventSource.this::finish);
+                            if (cancelled.get()) {
+                                value.cancel();
+                                finish();
+                                return;
+                            }
+                            listener.onOpen(DefaultEventSource.this, response());
+                        }
+
                     }).build();
             final Call<SseSession> current = exchange.call().enqueue();
             call.set(current);
@@ -405,33 +432,6 @@ public class EventSourceFactory implements EventSource.Factory, AutoCloseable {
                 current.cancel();
                 finish();
             }
-        }
-
-        /**
-         * Returns the original event source request.
-         *
-         * @return original request used to create this event source
-         */
-        @Override
-        public HttpRequest request() {
-            return request;
-        }
-
-        /**
-         * Cancels the event source, active session, and pending open call.
-         */
-        @Override
-        public void cancel() {
-            cancelled.set(true);
-            final SseSession currentSession = session.get();
-            if (currentSession != null) {
-                currentSession.cancel();
-            }
-            final Call<SseSession> currentCall = call.get();
-            if (currentCall != null) {
-                currentCall.cancel();
-            }
-            finish();
         }
 
         /**

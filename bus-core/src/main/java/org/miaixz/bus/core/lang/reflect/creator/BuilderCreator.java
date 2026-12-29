@@ -92,28 +92,6 @@ public class BuilderCreator {
     }
 
     /**
-     * Validates the model's own public static Builder entry point and its result type.
-     *
-     * @param type concrete model candidate
-     * @return validated entry points or {@code null} when the type uses ordinary construction
-     */
-    private static Factory inspect(Class<?> type) {
-        Method builder = builder(type);
-        if (builder == null || (!Keys.IS_GRAALVM_NATIVE && hasDefaultConstructor(type))) {
-            return null;
-        }
-        try {
-            Method build = builder.getReturnType().getMethod("build");
-            if (Modifier.isStatic(build.getModifiers()) || !type.isAssignableFrom(build.getReturnType())) {
-                return null;
-            }
-            return new Factory(builder, build);
-        } catch (NoSuchMethodException ignored) {
-            return null;
-        }
-    }
-
-    /**
      * Finds a public static Builder owned by the model rather than inherited from a parent.
      *
      * @param type model candidate
@@ -156,6 +134,28 @@ public class BuilderCreator {
             return true;
         } catch (NoSuchMethodException ignored) {
             return false;
+        }
+    }
+
+    /**
+     * Validates the model's own public static Builder entry point and its result type.
+     *
+     * @param type concrete model candidate
+     * @return validated entry points or {@code null} when the type uses ordinary construction
+     */
+    private static Factory inspect(Class<?> type) {
+        Method builder = builder(type);
+        if (builder == null || (!Keys.IS_GRAALVM_NATIVE && hasDefaultConstructor(type))) {
+            return null;
+        }
+        try {
+            Method build = builder.getReturnType().getMethod("build");
+            if (Modifier.isStatic(build.getModifiers()) || !type.isAssignableFrom(build.getReturnType())) {
+                return null;
+            }
+            return new Factory(builder, build);
+        } catch (NoSuchMethodException ignored) {
+            return null;
         }
     }
 

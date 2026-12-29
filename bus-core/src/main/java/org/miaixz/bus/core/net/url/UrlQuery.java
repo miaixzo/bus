@@ -79,6 +79,114 @@ public class UrlQuery {
     }
 
     /**
+     * Adds a key-value pair to the query.
+     *
+     * @param key   The key.
+     * @param value The value. Collections and arrays are converted to comma-separated strings.
+     * @return This {@link UrlQuery} instance for method chaining.
+     */
+    public UrlQuery add(final CharSequence key, final Object value) {
+        this.query.put(key, toString(value));
+        return this;
+    }
+
+    /**
+     * Adds all key-value pairs from a map to the query.
+     *
+     * @param queryMap The map of query parameters to add.
+     * @return This {@link UrlQuery} instance for method chaining.
+     */
+    public UrlQuery addAll(final Map<? extends CharSequence, ?> queryMap) {
+        if (MapKit.isNotEmpty(queryMap)) {
+            queryMap.forEach(this::add);
+        }
+        return this;
+    }
+
+    /**
+     * Builds the URL query string, converting key-value pairs to the format {@code key1=v1&key2=v2&key3=v3}. Rules for
+     * {@code null} values:
+     * <ul>
+     * <li>If a key is {@code null}, the key-value pair is ignored.</li>
+     * <li>If a value is {@code null}, only the key is included (e.g., {@code key1&key2=v2}).</li>
+     * </ul>
+     *
+     * @param charset The charset for encoding; if {@code null}, no encoding is performed.
+     * @return The URL query string.
+     */
+    public String build(final Charset charset) {
+        switch (this.encodeMode) {
+            case FORM_URL_ENCODED:
+                return build(ALL, ALL, charset);
+
+            case STRICT:
+                return build(RFC3986.QUERY_PARAM_NAME_STRICT, RFC3986.QUERY_PARAM_VALUE_STRICT, charset);
+
+            default:
+                return build(RFC3986.QUERY_PARAM_NAME, RFC3986.QUERY_PARAM_VALUE, charset);
+        }
+    }
+
+    /**
+     * Builds the URL query string, converting key-value pairs to the format {@code key1=v1&key2=v2&key3=v3}. Rules for
+     * {@code null} values:
+     * <ul>
+     * <li>If a key is {@code null}, the key-value pair is ignored.</li>
+     * <li>If a value is {@code null}, only the key is included (e.g., {@code key1&key2=v2}).</li>
+     * </ul>
+     *
+     * @param keyCoder   The encoder for the keys.
+     * @param valueCoder The encoder for the values.
+     * @param charset    The charset for encoding; if {@code null}, no encoding is performed.
+     * @return The URL query string.
+     */
+    public String build(final PercentCodec keyCoder, final PercentCodec valueCoder, final Charset charset) {
+        if (MapKit.isEmpty(this.query)) {
+            return Normal.EMPTY;
+        }
+
+        final StringBuilder sb = new StringBuilder();
+        CharSequence name;
+        CharSequence value;
+        for (final Map.Entry<CharSequence, CharSequence> entry : this.query) {
+            name = entry.getKey();
+            if (null != name) {
+                if (!sb.isEmpty()) {
+                    sb.append(Symbol.AND);
+                }
+                sb.append(keyCoder.encode(name, charset));
+                value = entry.getValue();
+                if (null != value) {
+                    sb.append(Symbol.EQUAL).append(valueCoder.encode(value, charset));
+                }
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Retrieves the value for a given key.
+     *
+     * @param key The key.
+     * @return The corresponding value, or {@code null} if the key is not found.
+     */
+    public CharSequence get(final CharSequence key) {
+        if (MapKit.isEmpty(this.query)) {
+            return null;
+        }
+        return this.query.get(key);
+    }
+
+    /**
+     * Returns the map of query parameters.
+     *
+     * @return A read-only map of query parameters.
+     */
+    public Map<CharSequence, CharSequence> getQueryMap() {
+        return MapKit.view(this.query);
+    }
+
+    /**
      * Creates a new {@link UrlQuery} instance from a query string.
      *
      * @param query   The query string.
@@ -159,71 +267,6 @@ public class UrlQuery {
     }
 
     /**
-     * Converts an object to its string representation for use in a URL query.
-     *
-     * @param value The object to convert.
-     * @return The string representation of the object.
-     */
-    private static String toString(final Object value) {
-        final String result;
-        if (value instanceof Iterable) {
-            result = CollKit.join((Iterable<?>) value, Symbol.COMMA);
-        } else if (value instanceof Iterator) {
-            result = IteratorKit.join((Iterator<?>) value, Symbol.COMMA);
-        } else {
-            result = Convert.toString(value);
-        }
-        return result;
-    }
-
-    /**
-     * Sets the encoding mode for the query parameters.
-     *
-     * @param encodeMode The encoding mode.
-     * @return This {@link UrlQuery} instance for method chaining.
-     */
-    public UrlQuery setEncodeMode(final EncodeMode encodeMode) {
-        this.encodeMode = encodeMode;
-        return this;
-    }
-
-    /**
-     * Adds a key-value pair to the query.
-     *
-     * @param key   The key.
-     * @param value The value. Collections and arrays are converted to comma-separated strings.
-     * @return This {@link UrlQuery} instance for method chaining.
-     */
-    public UrlQuery add(final CharSequence key, final Object value) {
-        this.query.put(key, toString(value));
-        return this;
-    }
-
-    /**
-     * Adds all key-value pairs from a map to the query.
-     *
-     * @param queryMap The map of query parameters to add.
-     * @return This {@link UrlQuery} instance for method chaining.
-     */
-    public UrlQuery addAll(final Map<? extends CharSequence, ?> queryMap) {
-        if (MapKit.isNotEmpty(queryMap)) {
-            queryMap.forEach(this::add);
-        }
-        return this;
-    }
-
-    /**
-     * Removes a key and all its corresponding values from the query.
-     *
-     * @param key The key to remove.
-     * @return This {@link UrlQuery} instance for method chaining.
-     */
-    public UrlQuery remove(final CharSequence key) {
-        this.query.remove(key);
-        return this;
-    }
-
-    /**
      * Parses a query string.
      *
      * @param query   The query string, e.g., {@code key1=v1&key2=&key3=v3}.
@@ -264,86 +307,60 @@ public class UrlQuery {
     }
 
     /**
-     * Returns the map of query parameters.
+     * Removes a key and all its corresponding values from the query.
      *
-     * @return A read-only map of query parameters.
+     * @param key The key to remove.
+     * @return This {@link UrlQuery} instance for method chaining.
      */
-    public Map<CharSequence, CharSequence> getQueryMap() {
-        return MapKit.view(this.query);
+    public UrlQuery remove(final CharSequence key) {
+        this.query.remove(key);
+        return this;
     }
 
     /**
-     * Retrieves the value for a given key.
+     * Sets the encoding mode for the query parameters.
      *
-     * @param key The key.
-     * @return The corresponding value, or {@code null} if the key is not found.
+     * @param encodeMode The encoding mode.
+     * @return This {@link UrlQuery} instance for method chaining.
      */
-    public CharSequence get(final CharSequence key) {
-        if (MapKit.isEmpty(this.query)) {
-            return null;
-        }
-        return this.query.get(key);
+    public UrlQuery setEncodeMode(final EncodeMode encodeMode) {
+        this.encodeMode = encodeMode;
+        return this;
     }
 
     /**
-     * Builds the URL query string, converting key-value pairs to the format {@code key1=v1&key2=v2&key3=v3}. Rules for
-     * {@code null} values:
-     * <ul>
-     * <li>If a key is {@code null}, the key-value pair is ignored.</li>
-     * <li>If a value is {@code null}, only the key is included (e.g., {@code key1&key2=v2}).</li>
-     * </ul>
+     * Generates a query string for display purposes (e.g., {@code aaa=111&bbb=222}). This method does not encode any
+     * special characters.
      *
-     * @param charset The charset for encoding; if {@code null}, no encoding is performed.
-     * @return The URL query string.
+     * @return The query string.
      */
-    public String build(final Charset charset) {
-        switch (this.encodeMode) {
-            case FORM_URL_ENCODED:
-                return build(ALL, ALL, charset);
-
-            case STRICT:
-                return build(RFC3986.QUERY_PARAM_NAME_STRICT, RFC3986.QUERY_PARAM_VALUE_STRICT, charset);
-
-            default:
-                return build(RFC3986.QUERY_PARAM_NAME, RFC3986.QUERY_PARAM_VALUE, charset);
-        }
+    @Override
+    public String toString() {
+        return build(null);
     }
 
     /**
-     * Builds the URL query string, converting key-value pairs to the format {@code key1=v1&key2=v2&key3=v3}. Rules for
-     * {@code null} values:
-     * <ul>
-     * <li>If a key is {@code null}, the key-value pair is ignored.</li>
-     * <li>If a value is {@code null}, only the key is included (e.g., {@code key1&key2=v2}).</li>
-     * </ul>
+     * Adds a key-value pair to the map.
      *
-     * @param keyCoder   The encoder for the keys.
-     * @param valueCoder The encoder for the values.
-     * @param charset    The charset for encoding; if {@code null}, no encoding is performed.
-     * @return The URL query string.
+     * <pre>
+     *     1. If key and value are not null (e.g., "a=1" or "=1"), put them directly.
+     *     2. If key is not null and value is null (e.g., "a="), the value is treated as an empty string.
+     *     3. If key is null and value is not null (e.g., "1"), the value is treated as the key.
+     *     4. If both key and value are null (e.g., &amp;&amp;), they are ignored.
+     * </pre>
+     *
+     * @param key     The key; if null, the value is used as the key.
+     * @param value   The value; if null and the key is not null, it's treated as an empty string.
+     * @param charset The charset for decoding.
      */
-    public String build(final PercentCodec keyCoder, final PercentCodec valueCoder, final Charset charset) {
-        if (MapKit.isEmpty(this.query)) {
-            return Normal.EMPTY;
+    private void addParam(final String key, final String value, final Charset charset) {
+        final boolean isFormUrlEncoded = EncodeMode.FORM_URL_ENCODED == this.encodeMode;
+        if (null != key) {
+            final String actualKey = UrlDecoder.decode(key, charset, isFormUrlEncoded);
+            this.query.put(actualKey, StringKit.toStringOrEmpty(UrlDecoder.decode(value, charset, isFormUrlEncoded)));
+        } else if (null != value) {
+            this.query.put(UrlDecoder.decode(value, charset, isFormUrlEncoded), null);
         }
-
-        final StringBuilder sb = new StringBuilder();
-        CharSequence name;
-        CharSequence value;
-        for (final Map.Entry<CharSequence, CharSequence> entry : this.query) {
-            name = entry.getKey();
-            if (null != name) {
-                if (!sb.isEmpty()) {
-                    sb.append(Symbol.AND);
-                }
-                sb.append(keyCoder.encode(name, charset));
-                value = entry.getValue();
-                if (null != value) {
-                    sb.append(Symbol.EQUAL).append(valueCoder.encode(value, charset));
-                }
-            }
-        }
-        return sb.toString();
     }
 
     /**
@@ -388,38 +405,21 @@ public class UrlQuery {
     }
 
     /**
-     * Adds a key-value pair to the map.
+     * Converts an object to its string representation for use in a URL query.
      *
-     * <pre>
-     *     1. If key and value are not null (e.g., "a=1" or "=1"), put them directly.
-     *     2. If key is not null and value is null (e.g., "a="), the value is treated as an empty string.
-     *     3. If key is null and value is not null (e.g., "1"), the value is treated as the key.
-     *     4. If both key and value are null (e.g., &amp;&amp;), they are ignored.
-     * </pre>
-     *
-     * @param key     The key; if null, the value is used as the key.
-     * @param value   The value; if null and the key is not null, it's treated as an empty string.
-     * @param charset The charset for decoding.
+     * @param value The object to convert.
+     * @return The string representation of the object.
      */
-    private void addParam(final String key, final String value, final Charset charset) {
-        final boolean isFormUrlEncoded = EncodeMode.FORM_URL_ENCODED == this.encodeMode;
-        if (null != key) {
-            final String actualKey = UrlDecoder.decode(key, charset, isFormUrlEncoded);
-            this.query.put(actualKey, StringKit.toStringOrEmpty(UrlDecoder.decode(value, charset, isFormUrlEncoded)));
-        } else if (null != value) {
-            this.query.put(UrlDecoder.decode(value, charset, isFormUrlEncoded), null);
+    private static String toString(final Object value) {
+        final String result;
+        if (value instanceof Iterable) {
+            result = CollKit.join((Iterable<?>) value, Symbol.COMMA);
+        } else if (value instanceof Iterator) {
+            result = IteratorKit.join((Iterator<?>) value, Symbol.COMMA);
+        } else {
+            result = Convert.toString(value);
         }
-    }
-
-    /**
-     * Generates a query string for display purposes (e.g., {@code aaa=111&bbb=222}). This method does not encode any
-     * special characters.
-     *
-     * @return The query string.
-     */
-    @Override
-    public String toString() {
-        return build(null);
+        return result;
     }
 
     /**

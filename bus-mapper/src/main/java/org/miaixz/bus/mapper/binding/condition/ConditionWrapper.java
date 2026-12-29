@@ -115,6 +115,132 @@ public class ConditionWrapper<T, I extends Serializable> {
     }
 
     /**
+     * Deletes records based on the current conditions.
+     *
+     * @return The number of affected rows.
+     */
+    public int delete() {
+        return deleter.apply(condition);
+    }
+
+    /**
+     * Updates records matching the conditions with the values set via the `set` methods.
+     *
+     * @return The number of affected rows.
+     */
+    public int update() {
+        Assert.notEmpty(condition.getSetValues(), "Update columns and values must be set using the 'set' method");
+        return assignment.apply(condition);
+    }
+
+    /**
+     * Updates records matching the conditions with the values from the given entity.
+     *
+     * @param t The entity object.
+     * @return The number of affected rows.
+     */
+    public int update(T t) {
+        return updater.apply(t, condition);
+    }
+
+    /**
+     * Updates non-null fields of records matching the conditions with the values from the given entity.
+     *
+     * @param t The entity object.
+     * @return The number of affected rows.
+     */
+    public int updateSelective(T t) {
+        return selective.apply(t, condition);
+    }
+
+    /**
+     * Retrieves a list of records matching the conditions.
+     *
+     * @return A list of entity objects.
+     */
+    public List<T> list() {
+        return basicMapper.selectByCondition(condition);
+    }
+
+    /**
+     * Retrieves a paginated list of records matching the conditions.
+     *
+     * @param pageNum  The page number.
+     * @param pageSize The number of records per page.
+     * @return A list of entity objects for the specified page.
+     */
+    public List<T> page(int pageNum, int pageSize) {
+        return basicMapper.selectByCondition(condition, new RowBounds((pageNum - 1) * pageSize, pageSize));
+    }
+
+    /**
+     * Retrieves a list of records matching the conditions with an offset and limit.
+     *
+     * @param offset The starting offset.
+     * @param limit  The maximum number of records to retrieve.
+     * @return A list of entity objects.
+     */
+    public List<T> offset(int offset, int limit) {
+        return basicMapper.selectByCondition(condition, new RowBounds(offset, limit));
+    }
+
+    /**
+     * Retrieves a cursor for records matching the conditions.
+     *
+     * @return A cursor of entity objects.
+     */
+    public Cursor<T> cursor() {
+        return basicMapper.selectCursorByCondition(condition);
+    }
+
+    /**
+     * Retrieves a stream of records matching the conditions.
+     *
+     * @return A stream of entity objects.
+     */
+    public Stream<T> stream() {
+        return list().stream();
+    }
+
+    /**
+     * Retrieves a single record matching the conditions. Throws an exception if multiple records are found.
+     *
+     * @return An {@link Optional} containing the entity object, or an empty Optional if not found.
+     */
+    public T one() {
+        return basicMapper.selectOneByCondition(condition);
+    }
+
+    /**
+     * Retrieves the first record matching the conditions.
+     *
+     * @return An {@link Optional} containing the entity object, or an empty Optional if not found.
+     */
+    public T first() {
+        List<T> result = basicMapper.selectByCondition(condition, new RowBounds(0, 1));
+        return result.isEmpty() ? null : result.get(0);
+    }
+
+    /**
+     * Retrieves the top N records matching the conditions.
+     *
+     * @param n The number of records to retrieve.
+     * @return A list of entity objects.
+     */
+    public List<T> top(int n) {
+        return basicMapper.selectByCondition(condition, new RowBounds(0, n));
+    }
+
+    /**
+     * Counts the total number of records matching the conditions.
+     *
+     * @return The total number of records.
+     */
+    public long count() {
+        return basicMapper.countByCondition(condition);
+    }
+
+    /**
      * Binds write handlers to this wrapper without replacing its conditions or custom query behavior. The wrapper
      * remains mutable and is intended for one operation-building context, as with its other fluent methods.
      *
@@ -1019,132 +1145,6 @@ public class ConditionWrapper<T, I extends Serializable> {
                             .collect(Collectors.toList()));
         }
         return this;
-    }
-
-    /**
-     * Deletes records based on the current conditions.
-     *
-     * @return The number of affected rows.
-     */
-    public int delete() {
-        return deleter.apply(condition);
-    }
-
-    /**
-     * Updates records matching the conditions with the values set via the `set` methods.
-     *
-     * @return The number of affected rows.
-     */
-    public int update() {
-        Assert.notEmpty(condition.getSetValues(), "Update columns and values must be set using the 'set' method");
-        return assignment.apply(condition);
-    }
-
-    /**
-     * Updates records matching the conditions with the values from the given entity.
-     *
-     * @param t The entity object.
-     * @return The number of affected rows.
-     */
-    public int update(T t) {
-        return updater.apply(t, condition);
-    }
-
-    /**
-     * Updates non-null fields of records matching the conditions with the values from the given entity.
-     *
-     * @param t The entity object.
-     * @return The number of affected rows.
-     */
-    public int updateSelective(T t) {
-        return selective.apply(t, condition);
-    }
-
-    /**
-     * Retrieves a list of records matching the conditions.
-     *
-     * @return A list of entity objects.
-     */
-    public List<T> list() {
-        return basicMapper.selectByCondition(condition);
-    }
-
-    /**
-     * Retrieves a paginated list of records matching the conditions.
-     *
-     * @param pageNum  The page number.
-     * @param pageSize The number of records per page.
-     * @return A list of entity objects for the specified page.
-     */
-    public List<T> page(int pageNum, int pageSize) {
-        return basicMapper.selectByCondition(condition, new RowBounds((pageNum - 1) * pageSize, pageSize));
-    }
-
-    /**
-     * Retrieves a list of records matching the conditions with an offset and limit.
-     *
-     * @param offset The starting offset.
-     * @param limit  The maximum number of records to retrieve.
-     * @return A list of entity objects.
-     */
-    public List<T> offset(int offset, int limit) {
-        return basicMapper.selectByCondition(condition, new RowBounds(offset, limit));
-    }
-
-    /**
-     * Retrieves a cursor for records matching the conditions.
-     *
-     * @return A cursor of entity objects.
-     */
-    public Cursor<T> cursor() {
-        return basicMapper.selectCursorByCondition(condition);
-    }
-
-    /**
-     * Retrieves a stream of records matching the conditions.
-     *
-     * @return A stream of entity objects.
-     */
-    public Stream<T> stream() {
-        return list().stream();
-    }
-
-    /**
-     * Retrieves a single record matching the conditions. Throws an exception if multiple records are found.
-     *
-     * @return An {@link Optional} containing the entity object, or an empty Optional if not found.
-     */
-    public T one() {
-        return basicMapper.selectOneByCondition(condition);
-    }
-
-    /**
-     * Retrieves the first record matching the conditions.
-     *
-     * @return An {@link Optional} containing the entity object, or an empty Optional if not found.
-     */
-    public T first() {
-        List<T> result = basicMapper.selectByCondition(condition, new RowBounds(0, 1));
-        return result.isEmpty() ? null : result.get(0);
-    }
-
-    /**
-     * Retrieves the top N records matching the conditions.
-     *
-     * @param n The number of records to retrieve.
-     * @return A list of entity objects.
-     */
-    public List<T> top(int n) {
-        return basicMapper.selectByCondition(condition, new RowBounds(0, n));
-    }
-
-    /**
-     * Counts the total number of records matching the conditions.
-     *
-     * @return The total number of records.
-     */
-    public long count() {
-        return basicMapper.countByCondition(condition);
     }
 
 }

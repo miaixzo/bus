@@ -96,28 +96,6 @@ public class HealthMetrics implements MetricBinder {
     }
 
     /**
-     * Creates an inert lifecycle-compatible binder for an optional host integration that could not initialize.
-     *
-     * @return disabled host binder
-     */
-    public static HealthMetrics disabled() {
-        HostMetricsOptions defaults = HostMetricsOptions.defaults();
-        HostMetricsOptions.Categories disabled = new HostMetricsOptions.Categories(false, false, false, false, false,
-                false, false, false, false);
-        HostMetricsOptions options = new HostMetricsOptions(false, defaults.convention(), defaults.cacheTtl(),
-                defaults.processStateCacheTtl(), disabled, defaults.cpu(), defaults.process(), defaults.disk(),
-                defaults.fileSystem(), defaults.network());
-        return new HealthMetrics(DisabledSource.INSTANCE, options);
-    }
-
-    /**
-     * Registers against the globally selected compatibility provider.
-     */
-    public void register() {
-        bind(Metrics.getProvider());
-    }
-
-    /**
      * Registers the enabled host metric categories with the selected provider.
      *
      * @param provider destination metrics provider
@@ -154,6 +132,83 @@ public class HealthMetrics implements MetricBinder {
                     exception.getMessage());
         } finally {
             binding = false;
+        }
+    }
+
+    /**
+     * Releases all successfully registered host metric categories in reverse order.
+     */
+    @Override
+    public synchronized void close() {
+        closeBound();
+    }
+
+    /**
+     * Creates an inert lifecycle-compatible binder for an optional host integration that could not initialize.
+     *
+     * @return disabled host binder
+     */
+    public static HealthMetrics disabled() {
+        HostMetricsOptions defaults = HostMetricsOptions.defaults();
+        HostMetricsOptions.Categories disabled = new HostMetricsOptions.Categories(false, false, false, false, false,
+                false, false, false, false);
+        HostMetricsOptions options = new HostMetricsOptions(false, defaults.convention(), defaults.cacheTtl(),
+                defaults.processStateCacheTtl(), disabled, defaults.cpu(), defaults.process(), defaults.disk(),
+                defaults.fileSystem(), defaults.network());
+        return new HealthMetrics(DisabledSource.INSTANCE, options);
+    }
+
+    /**
+     * Registers against the globally selected compatibility provider.
+     */
+    public void register() {
+        bind(Metrics.getProvider());
+    }
+
+    /**
+     * Stops compatibility usage by delegating to {@link #close()}.
+     */
+    public void stop() {
+        close();
+    }
+
+    /**
+     * Binds and retains one category transactionally.
+     *
+     * @param provider target provider
+     * @param binder   category binder
+     */
+    private void add(Provider provider, MetricBinder binder) {
+        try {
+            binder.bind(provider);
+            bound.add(binder);
+        } catch (RuntimeException exception) {
+            binder.close();
+            throw exception;
+        }
+    }
+
+    /**
+     * Creates one category binder and applies required versus optional failure policy.
+     *
+     * @param provider target provider
+     * @param category fixed category name
+     * @param supplier category binder supplier
+     */
+    private void bindCategory(Provider provider, String category, SupplierX<MetricBinder> supplier) {
+        try {
+            add(provider, FunctionKit.getUnwrapped(supplier));
+        } catch (RuntimeException exception) {
+            if (options.required()) {
+                throw new IllegalStateException("Required host metric category failed: " + category, exception);
+            }
+            Logger.warn(
+                    false,
+                    "Metrics",
+                    exception,
+                    "Optional host metric category disabled: category={}, reason={}",
+                    category,
+                    exception.getMessage());
         }
     }
 
@@ -232,61 +287,6 @@ public class HealthMetrics implements MetricBinder {
     }
 
     /**
-     * Creates one category binder and applies required versus optional failure policy.
-     *
-     * @param provider target provider
-     * @param category fixed category name
-     * @param supplier category binder supplier
-     */
-    private void bindCategory(Provider provider, String category, SupplierX<MetricBinder> supplier) {
-        try {
-            add(provider, FunctionKit.getUnwrapped(supplier));
-        } catch (RuntimeException exception) {
-            if (options.required()) {
-                throw new IllegalStateException("Required host metric category failed: " + category, exception);
-            }
-            Logger.warn(
-                    false,
-                    "Metrics",
-                    exception,
-                    "Optional host metric category disabled: category={}, reason={}",
-                    category,
-                    exception.getMessage());
-        }
-    }
-
-    /**
-     * Binds and retains one category transactionally.
-     *
-     * @param provider target provider
-     * @param binder   category binder
-     */
-    private void add(Provider provider, MetricBinder binder) {
-        try {
-            binder.bind(provider);
-            bound.add(binder);
-        } catch (RuntimeException exception) {
-            binder.close();
-            throw exception;
-        }
-    }
-
-    /**
-     * Stops compatibility usage by delegating to {@link #close()}.
-     */
-    public void stop() {
-        close();
-    }
-
-    /**
-     * Releases all successfully registered host metric categories in reverse order.
-     */
-    @Override
-    public synchronized void close() {
-        closeBound();
-    }
-
-    /**
      * Releases successfully bound categories in reverse order.
      */
     private void closeBound() {
@@ -328,13 +328,13 @@ public class HealthMetrics implements MetricBinder {
         }
 
         /**
-         * Supplies a placeholder for general host information.
+         * Supplies no container observation.
          *
-         * @return snapshot with zero uptime and no process-state counts
+         * @return empty optional
          */
         @Override
-        public GeneralSnapshot general() {
-            return new GeneralSnapshot(0, Map.of());
+        public Optional<ContainerSnapshot> container() {
+            return Optional.empty();
         }
 
         /**
@@ -348,23 +348,13 @@ public class HealthMetrics implements MetricBinder {
         }
 
         /**
-         * Supplies a placeholder for memory information.
+         * Supplies no observation for the current process.
          *
-         * @return snapshot with zero memory measurements
+         * @return empty optional
          */
         @Override
-        public MemorySnapshot memory() {
-            return new MemorySnapshot(0, 0, 0);
-        }
-
-        /**
-         * Supplies a placeholder for paging information.
-         *
-         * @return snapshot with zero totals and no optional counters
-         */
-        @Override
-        public PagingSnapshot paging() {
-            return new PagingSnapshot(0, 0, 0, OptionalLong.empty(), OptionalLong.empty());
+        public Optional<ProcessSnapshot> currentProcess() {
+            return Optional.empty();
         }
 
         /**
@@ -388,6 +378,26 @@ public class HealthMetrics implements MetricBinder {
         }
 
         /**
+         * Supplies a placeholder for general host information.
+         *
+         * @return snapshot with zero uptime and no process-state counts
+         */
+        @Override
+        public GeneralSnapshot general() {
+            return new GeneralSnapshot(0, Map.of());
+        }
+
+        /**
+         * Supplies a placeholder for memory information.
+         *
+         * @return snapshot with zero memory measurements
+         */
+        @Override
+        public MemorySnapshot memory() {
+            return new MemorySnapshot(0, 0, 0);
+        }
+
+        /**
          * Supplies a placeholder for network information.
          *
          * @return snapshot with no network observations
@@ -398,23 +408,13 @@ public class HealthMetrics implements MetricBinder {
         }
 
         /**
-         * Supplies no observation for the current process.
+         * Supplies a placeholder for paging information.
          *
-         * @return empty optional
+         * @return snapshot with zero totals and no optional counters
          */
         @Override
-        public Optional<ProcessSnapshot> currentProcess() {
-            return Optional.empty();
-        }
-
-        /**
-         * Supplies no container observation.
-         *
-         * @return empty optional
-         */
-        @Override
-        public Optional<ContainerSnapshot> container() {
-            return Optional.empty();
+        public PagingSnapshot paging() {
+            return new PagingSnapshot(0, 0, 0, OptionalLong.empty(), OptionalLong.empty());
         }
 
     }

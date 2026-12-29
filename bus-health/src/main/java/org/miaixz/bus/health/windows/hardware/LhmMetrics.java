@@ -121,6 +121,59 @@ final class LhmMetrics {
     }
 
     /**
+     * Parses the {@code /metrics} response. Comment lines and samples whose value is not a number are skipped. Where a
+     * sensor appears more than once, as in 0.9.5, which lists its recent history, only the sample with the latest
+     * timestamp is kept.
+     *
+     * @param lines the response body, one sample per line
+     * @return one reading per sensor, in the order each sensor first appears
+     */
+    public static List<Reading> parse(List<String> lines) {
+        Map<String, Reading> readings = new LinkedHashMap<>();
+        Map<String, Long> timestamps = new HashMap<>();
+        for (String line : lines) {
+            Matcher sample = SAMPLE.matcher(line.trim());
+            // A comment line, or a sample whose value is not a number
+            double value = sample.matches() ? Parsing.parseDoubleOrDefault(sample.group(Normal._3), Double.NaN)
+                    : Double.NaN;
+            if (Double.isNaN(value)) {
+                continue;
+            }
+            String hardwareId = Normal.EMPTY;
+            String sensorId = Normal.EMPTY;
+            String sensorName = Normal.EMPTY;
+            Matcher label = LABEL.matcher(sample.group(Normal._2));
+            while (label.find()) {
+                switch (label.group(Normal._1)) {
+                    case "hardwareId":
+                        hardwareId = label.group(Normal._2);
+                        break;
+
+                    case "sensorId":
+                        sensorId = label.group(Normal._2);
+                        break;
+
+                    case "sensorName":
+                        sensorName = label.group(Normal._2);
+                        break;
+
+                    default:
+                        break;
+                }
+            }
+            String key = sample.group(Normal._1) + Symbol.C_SPACE + hardwareId + Symbol.C_SPACE + sensorId
+                    + Symbol.C_SPACE + sensorName;
+            long timestamp = Parsing.parseLongOrDefault(sample.group(Normal._4), -1L);
+            Long previous = timestamps.get(key);
+            if (previous == null || timestamp > previous) {
+                readings.put(key, new Reading(sample.group(Normal._1), hardwareId, sensorName, value));
+                timestamps.put(key, timestamp);
+            }
+        }
+        return Collections.unmodifiableList(new ArrayList<>(readings.values()));
+    }
+
+    /**
      * Fetches and parses the {@code /metrics} endpoint of a LibreHardwareMonitor web server.
      *
      * @param baseUrl the server's address, such as {@code http://127.0.0.1:8085}; a URL already ending in
@@ -130,6 +183,23 @@ final class LhmMetrics {
      */
     public static List<Reading> query(String baseUrl) {
         return query(baseUrl, READ_TIMEOUT_MS, BODY_DEADLINE_MS);
+    }
+
+    /**
+     * Builds the endpoint address from the configured one.
+     *
+     * @param baseUrl the configured address
+     * @return the address of the {@code /metrics} endpoint
+     */
+    static String metricsUrl(String baseUrl) {
+        String url = baseUrl.trim();
+        if (url.endsWith(ENDPOINT)) {
+            return url;
+        }
+        while (url.endsWith(Symbol.SLASH)) {
+            url = url.substring(Normal._0, url.length() - Normal._1);
+        }
+        return url + ENDPOINT;
     }
 
     /**
@@ -211,76 +281,6 @@ final class LhmMetrics {
     }
 
     /**
-     * Builds the endpoint address from the configured one.
-     *
-     * @param baseUrl the configured address
-     * @return the address of the {@code /metrics} endpoint
-     */
-    static String metricsUrl(String baseUrl) {
-        String url = baseUrl.trim();
-        if (url.endsWith(ENDPOINT)) {
-            return url;
-        }
-        while (url.endsWith(Symbol.SLASH)) {
-            url = url.substring(Normal._0, url.length() - Normal._1);
-        }
-        return url + ENDPOINT;
-    }
-
-    /**
-     * Parses the {@code /metrics} response. Comment lines and samples whose value is not a number are skipped. Where a
-     * sensor appears more than once, as in 0.9.5, which lists its recent history, only the sample with the latest
-     * timestamp is kept.
-     *
-     * @param lines the response body, one sample per line
-     * @return one reading per sensor, in the order each sensor first appears
-     */
-    public static List<Reading> parse(List<String> lines) {
-        Map<String, Reading> readings = new LinkedHashMap<>();
-        Map<String, Long> timestamps = new HashMap<>();
-        for (String line : lines) {
-            Matcher sample = SAMPLE.matcher(line.trim());
-            // A comment line, or a sample whose value is not a number
-            double value = sample.matches() ? Parsing.parseDoubleOrDefault(sample.group(Normal._3), Double.NaN)
-                    : Double.NaN;
-            if (Double.isNaN(value)) {
-                continue;
-            }
-            String hardwareId = Normal.EMPTY;
-            String sensorId = Normal.EMPTY;
-            String sensorName = Normal.EMPTY;
-            Matcher label = LABEL.matcher(sample.group(Normal._2));
-            while (label.find()) {
-                switch (label.group(Normal._1)) {
-                    case "hardwareId":
-                        hardwareId = label.group(Normal._2);
-                        break;
-
-                    case "sensorId":
-                        sensorId = label.group(Normal._2);
-                        break;
-
-                    case "sensorName":
-                        sensorName = label.group(Normal._2);
-                        break;
-
-                    default:
-                        break;
-                }
-            }
-            String key = sample.group(Normal._1) + Symbol.C_SPACE + hardwareId + Symbol.C_SPACE + sensorId
-                    + Symbol.C_SPACE + sensorName;
-            long timestamp = Parsing.parseLongOrDefault(sample.group(Normal._4), -1L);
-            Long previous = timestamps.get(key);
-            if (previous == null || timestamp > previous) {
-                readings.put(key, new Reading(sample.group(Normal._1), hardwareId, sensorName, value));
-                timestamps.put(key, timestamp);
-            }
-        }
-        return Collections.unmodifiableList(new ArrayList<>(readings.values()));
-    }
-
-    /**
      * One sensor reading from the {@code /metrics} endpoint.
      */
     @Immutable
@@ -319,21 +319,21 @@ final class LhmMetrics {
         }
 
         /**
-         * Gets the metric name.
-         *
-         * @return the metric name, such as {@link LhmMetrics#CPU_TEMPERATURE}
-         */
-        public String getMetric() {
-            return metric;
-        }
-
-        /**
          * Gets the hardware identifier.
          *
          * @return the identifier of the hardware carrying the sensor, such as {@code /intelcpu/0}
          */
         public String getHardwareId() {
             return hardwareId;
+        }
+
+        /**
+         * Gets the metric name.
+         *
+         * @return the metric name, such as {@link LhmMetrics#CPU_TEMPERATURE}
+         */
+        public String getMetric() {
+            return metric;
         }
 
         /**

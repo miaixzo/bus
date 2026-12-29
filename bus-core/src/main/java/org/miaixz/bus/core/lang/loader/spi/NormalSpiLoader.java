@@ -50,6 +50,45 @@ public class NormalSpiLoader {
     }
 
     /**
+     * Loads services using the standard {@link java.util.ServiceLoader}.
+     *
+     * @param <T>   The type of the service interface.
+     * @param clazz The service interface class.
+     * @return A {@link java.util.ServiceLoader} for the given service interface.
+     */
+    public static <T> java.util.ServiceLoader<T> load(final Class<T> clazz) {
+        return load(clazz, null);
+    }
+
+    /**
+     * Loads services using the standard {@link java.util.ServiceLoader} and a specified {@link ClassLoader}.
+     *
+     * @param <T>    The type of the service interface.
+     * @param clazz  The service interface class.
+     * @param loader The {@link ClassLoader} to be used to load provider-configuration files and provider classes.
+     * @return A {@link java.util.ServiceLoader} for the given service interface.
+     */
+    public static <T> java.util.ServiceLoader<T> load(final Class<T> clazz, final ClassLoader loader) {
+        return java.util.ServiceLoader.load(clazz, ObjectKit.defaultIfNull(loader, ClassKit::getClassLoader));
+    }
+
+    /**
+     * Loads the first service. If the user has defined multiple interface implementation classes, only the first one is
+     * retrieved.
+     *
+     * @param <T>   The interface type.
+     * @param clazz The service interface.
+     * @return The first service interface implementation object, or {@code null} if no implementation is found.
+     */
+    public static <T> T loadFirst(final Class<T> clazz) {
+        final Iterator<T> iterator = load(clazz).iterator();
+        if (iterator.hasNext()) {
+            return iterator.next();
+        }
+        return null;
+    }
+
+    /**
      * Loads the first available service. If multiple implementations are defined, it returns the first one that can be
      * instantiated without errors.
      *
@@ -77,22 +116,6 @@ public class NormalSpiLoader {
             } catch (final Throwable ignore) {
                 // Ignore exceptions during service instantiation.
             }
-        }
-        return null;
-    }
-
-    /**
-     * Loads the first service. If the user has defined multiple interface implementation classes, only the first one is
-     * retrieved.
-     *
-     * @param <T>   The interface type.
-     * @param clazz The service interface.
-     * @return The first service interface implementation object, or {@code null} if no implementation is found.
-     */
-    public static <T> T loadFirst(final Class<T> clazz) {
-        final Iterator<T> iterator = load(clazz).iterator();
-        if (iterator.hasNext()) {
-            return iterator.next();
         }
         return null;
     }
@@ -145,29 +168,6 @@ public class NormalSpiLoader {
      */
     public static <T> List<T> loadList(final boolean isLinked, final Class<T> clazz, final ClassLoader loader) {
         return ListKit.of(isLinked, load(clazz, loader));
-    }
-
-    /**
-     * Loads services using the standard {@link java.util.ServiceLoader}.
-     *
-     * @param <T>   The type of the service interface.
-     * @param clazz The service interface class.
-     * @return A {@link java.util.ServiceLoader} for the given service interface.
-     */
-    public static <T> java.util.ServiceLoader<T> load(final Class<T> clazz) {
-        return load(clazz, null);
-    }
-
-    /**
-     * Loads services using the standard {@link java.util.ServiceLoader} and a specified {@link ClassLoader}.
-     *
-     * @param <T>    The type of the service interface.
-     * @param clazz  The service interface class.
-     * @param loader The {@link ClassLoader} to be used to load provider-configuration files and provider classes.
-     * @return A {@link java.util.ServiceLoader} for the given service interface.
-     */
-    public static <T> java.util.ServiceLoader<T> load(final Class<T> clazz, final ClassLoader loader) {
-        return java.util.ServiceLoader.load(clazz, ObjectKit.defaultIfNull(loader, ClassKit::getClassLoader));
     }
 
 }

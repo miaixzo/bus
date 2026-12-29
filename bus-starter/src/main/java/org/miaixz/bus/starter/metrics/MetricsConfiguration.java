@@ -98,16 +98,32 @@ public class MetricsConfiguration {
     }
 
     /**
-     * Finds beans for an optional integration type without exposing that type in an auto-configuration signature. Bean
-     * initialization is deliberately disabled so an unselected backend remains lazy.
+     * Supplies the existing bus-cache adapter without introducing a second metrics registry.
      *
-     * @param applicationContext current application context
-     * @param typeName           optional integration type name
-     * @return matching bean names without creating the beans
+     * @return cache metrics adapter
      */
-    private static String[] beanNamesForType(ApplicationContext applicationContext, String typeName) {
-        Class<?> type = ClassKit.loadClass(typeName, false, applicationContext.getClassLoader());
-        return applicationContext.getBeanNamesForType(type, true, false);
+    @Bean
+    @ConditionalOnClass(name = "org.miaixz.bus.cache.Collector")
+    @ConditionalOnMissingBean(Collector.class)
+    public CacheMetricsAdapter cacheMetricsAdapter() {
+        return new CacheMetricsAdapter();
+    }
+
+    /**
+     * Evaluates host dependencies immediately when metrics configuration is created.
+     *
+     * @return host integration availability
+     */
+    @Bean
+    public HostMetricsAvailability hostMetricsAvailability() {
+        HostMetricsAvailability availability = HostMetricsAvailability.evaluate(
+                properties.getHost().enabled(),
+                properties.getHost().required(),
+                MetricsConfiguration.class.getClassLoader());
+        if (availability.status() == HostMetricsAvailability.Status.FAILED) {
+            Logger.warn(false, "Metrics", availability.reason());
+        }
+        return availability;
     }
 
     /**
@@ -132,23 +148,6 @@ public class MetricsConfiguration {
             scope.policy(rule.tag(), policy);
         }
         return scope;
-    }
-
-    /**
-     * Evaluates host dependencies immediately when metrics configuration is created.
-     *
-     * @return host integration availability
-     */
-    @Bean
-    public HostMetricsAvailability hostMetricsAvailability() {
-        HostMetricsAvailability availability = HostMetricsAvailability.evaluate(
-                properties.getHost().enabled(),
-                properties.getHost().required(),
-                MetricsConfiguration.class.getClassLoader());
-        if (availability.status() == HostMetricsAvailability.Status.FAILED) {
-            Logger.warn(false, "Metrics", availability.reason());
-        }
-        return availability;
     }
 
     /**
@@ -192,15 +191,16 @@ public class MetricsConfiguration {
     }
 
     /**
-     * Supplies the existing bus-cache adapter without introducing a second metrics registry.
+     * Finds beans for an optional integration type without exposing that type in an auto-configuration signature. Bean
+     * initialization is deliberately disabled so an unselected backend remains lazy.
      *
-     * @return cache metrics adapter
+     * @param applicationContext current application context
+     * @param typeName           optional integration type name
+     * @return matching bean names without creating the beans
      */
-    @Bean
-    @ConditionalOnClass(name = "org.miaixz.bus.cache.Collector")
-    @ConditionalOnMissingBean(Collector.class)
-    public CacheMetricsAdapter cacheMetricsAdapter() {
-        return new CacheMetricsAdapter();
+    private static String[] beanNamesForType(ApplicationContext applicationContext, String typeName) {
+        Class<?> type = ClassKit.loadClass(typeName, false, applicationContext.getClassLoader());
+        return applicationContext.getBeanNamesForType(type, true, false);
     }
 
     /**
@@ -222,6 +222,15 @@ public class MetricsConfiguration {
         HostMetricsAvailability {
             missingClasses = List.copyOf(missingClasses == null ? List.of() : missingClasses);
             reason = reason == null ? Normal.EMPTY : reason;
+        }
+
+        /**
+         * Reports whether host binders may be created.
+         *
+         * @return whether host binders may be created
+         */
+        boolean available() {
+            return status == Status.AVAILABLE;
         }
 
         /**
@@ -262,15 +271,6 @@ public class MetricsConfiguration {
             if (!ClassKit.isPresent(className, loader)) {
                 missing.add(className);
             }
-        }
-
-        /**
-         * Reports whether host binders may be created.
-         *
-         * @return whether host binders may be created
-         */
-        boolean available() {
-            return status == Status.AVAILABLE;
         }
 
         /**
@@ -455,29 +455,6 @@ public class MetricsConfiguration {
     static class HostBinderConfiguration {
 
         /**
-         * Maps starter properties to the dependency-neutral host binder options.
-         *
-         * @param host structured host properties
-         * @return host binder options
-         */
-        private static HostMetricsOptions hostOptions(MetricsProperties.Host host) {
-            MetricsProperties.Categories categories = host.categories();
-            return new HostMetricsOptions(host.required(), "OTEL_1_44", host.cacheTtl(),
-                    host.process().stateCountsCacheTtl(),
-                    new HostMetricsOptions.Categories(categories.general(), categories.cpu(), categories.memory(),
-                            categories.paging(), categories.disk(), categories.filesystem(), categories.network(),
-                            categories.process(), categories.container()),
-                    new HostMetricsOptions.Cpu(host.cpu().maxLogicalCpus()),
-                    new HostMetricsOptions.Process(host.process().currentOnly(), host.process().stateCounts()),
-                    new HostMetricsOptions.Disk(host.disk().includeVirtual(), host.disk().maxDevices()),
-                    new HostMetricsOptions.FileSystem(host.filesystem().localOnly(),
-                            StringKit.toUpperCase(host.filesystem().mountpointMode()),
-                            host.filesystem().maxFilesystems()),
-                    new HostMetricsOptions.Network(host.network().includeLoopback(), host.network().includeVirtual(),
-                            host.network().connections(), host.network().maxInterfaces()));
-        }
-
-        /**
          * Creates host metrics only after the dependency decision and provider lease are available.
          *
          * @param properties   validated metrics configuration for the requested component
@@ -513,6 +490,29 @@ public class MetricsConfiguration {
                 disabled.bind(lease.provider());
                 return disabled;
             }
+        }
+
+        /**
+         * Maps starter properties to the dependency-neutral host binder options.
+         *
+         * @param host structured host properties
+         * @return host binder options
+         */
+        private static HostMetricsOptions hostOptions(MetricsProperties.Host host) {
+            MetricsProperties.Categories categories = host.categories();
+            return new HostMetricsOptions(host.required(), "OTEL_1_44", host.cacheTtl(),
+                    host.process().stateCountsCacheTtl(),
+                    new HostMetricsOptions.Categories(categories.general(), categories.cpu(), categories.memory(),
+                            categories.paging(), categories.disk(), categories.filesystem(), categories.network(),
+                            categories.process(), categories.container()),
+                    new HostMetricsOptions.Cpu(host.cpu().maxLogicalCpus()),
+                    new HostMetricsOptions.Process(host.process().currentOnly(), host.process().stateCounts()),
+                    new HostMetricsOptions.Disk(host.disk().includeVirtual(), host.disk().maxDevices()),
+                    new HostMetricsOptions.FileSystem(host.filesystem().localOnly(),
+                            StringKit.toUpperCase(host.filesystem().mountpointMode()),
+                            host.filesystem().maxFilesystems()),
+                    new HostMetricsOptions.Network(host.network().includeLoopback(), host.network().includeVirtual(),
+                            host.network().connections(), host.network().maxInterfaces()));
         }
 
     }

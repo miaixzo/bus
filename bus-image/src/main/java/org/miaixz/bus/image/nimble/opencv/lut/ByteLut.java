@@ -83,40 +83,60 @@ public record ByteLut(String name, byte[][] lutTable, ColorMap source) {
     }
 
     /**
-     * Creates the default gray LUT.
+     * Executes the equals operation.
      *
-     * @return the operation result.
+     * @param o the o.
+     * @return true if the equals condition is true; otherwise false.
      */
-    private static byte[][] createDefaultGrayLut() {
-        var lut = new byte[CHANNEL_COUNT][CHANNEL_SIZE];
-        for (int i = 0; i < CHANNEL_SIZE; i++) {
-            byte value = (byte) i;
-            lut[0][i] = value; // Blue
-            lut[1][i] = value; // Green
-            lut[2][i] = value; // Red
-        }
-        return lut;
+    @Override
+    public boolean equals(Object o) {
+        return this == o || (o instanceof ByteLut other && Objects.equals(name, other.name)
+                && Arrays.deepEquals(lutTable, other.lutTable) && Objects.equals(source, other.source));
     }
 
     /**
-     * Validates the LUT table.
+     * Returns the icon.
      *
-     * @param lutTable the LUT table.
+     * @param height the height.
+     * @return the icon.
      */
-    private static void validateLutTable(byte[][] lutTable) {
-        if (lutTable == null)
-            return;
+    public Icon getIcon(int height) {
+        return getIcon(DEFAULT_ICON_WIDTH, height);
+    }
 
-        if (lutTable.length != CHANNEL_COUNT) {
-            throw new IllegalArgumentException("LUT must have exactly %d channels (RGB)".formatted(CHANNEL_COUNT));
+    /**
+     * Returns the icon.
+     *
+     * @param width  the width.
+     * @param height the height.
+     * @return the icon.
+     */
+    public Icon getIcon(int width, int height) {
+        if (width < 1 || height < 1) {
+            throw new IllegalArgumentException("Width and height must be positive values");
         }
 
-        for (int i = 0; i < CHANNEL_COUNT; i++) {
-            if (lutTable[i] == null || lutTable[i].length != CHANNEL_SIZE) {
-                throw new IllegalArgumentException(
-                        "Each LUT channel must have exactly %d values".formatted(CHANNEL_SIZE));
-            }
-        }
+        return new LutIcon(width, height);
+    }
+
+    /**
+     * Checks whether the hash code condition is true.
+     *
+     * @return true if the hash code condition is true; otherwise false.
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(name, Arrays.deepHashCode(lutTable), source);
+    }
+
+    /**
+     * Executes the inverted operation.
+     *
+     * @return the operation result.
+     */
+    public ByteLut inverted() {
+        return new ByteLut(name + " inverse", ByteLutCollection.invert(lutTable != null ? lutTable : DEFAULT_GRAY_LUT),
+                source == null ? null : source.reversed());
     }
 
     /**
@@ -149,63 +169,6 @@ public record ByteLut(String name, byte[][] lutTable, ColorMap source) {
     @Override
     public String toString() {
         return name;
-    }
-
-    /**
-     * Executes the equals operation.
-     *
-     * @param o the o.
-     * @return true if the equals condition is true; otherwise false.
-     */
-    @Override
-    public boolean equals(Object o) {
-        return this == o || (o instanceof ByteLut other && Objects.equals(name, other.name)
-                && Arrays.deepEquals(lutTable, other.lutTable) && Objects.equals(source, other.source));
-    }
-
-    /**
-     * Checks whether the hash code condition is true.
-     *
-     * @return true if the hash code condition is true; otherwise false.
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(name, Arrays.deepHashCode(lutTable), source);
-    }
-
-    /**
-     * Returns the icon.
-     *
-     * @param height the height.
-     * @return the icon.
-     */
-    public Icon getIcon(int height) {
-        return getIcon(DEFAULT_ICON_WIDTH, height);
-    }
-
-    /**
-     * Returns the icon.
-     *
-     * @param width  the width.
-     * @param height the height.
-     * @return the icon.
-     */
-    public Icon getIcon(int width, int height) {
-        if (width < 1 || height < 1) {
-            throw new IllegalArgumentException("Width and height must be positive values");
-        }
-
-        return new LutIcon(width, height);
-    }
-
-    /**
-     * Executes the inverted operation.
-     *
-     * @return the operation result.
-     */
-    public ByteLut inverted() {
-        return new ByteLut(name + " inverse", ByteLutCollection.invert(lutTable != null ? lutTable : DEFAULT_GRAY_LUT),
-                source == null ? null : source.reversed());
     }
 
     /**
@@ -249,6 +212,43 @@ public record ByteLut(String name, byte[][] lutTable, ColorMap source) {
     }
 
     /**
+     * Creates the default gray LUT.
+     *
+     * @return the operation result.
+     */
+    private static byte[][] createDefaultGrayLut() {
+        var lut = new byte[CHANNEL_COUNT][CHANNEL_SIZE];
+        for (int i = 0; i < CHANNEL_SIZE; i++) {
+            byte value = (byte) i;
+            lut[0][i] = value; // Blue
+            lut[1][i] = value; // Green
+            lut[2][i] = value; // Red
+        }
+        return lut;
+    }
+
+    /**
+     * Validates the LUT table.
+     *
+     * @param lutTable the LUT table.
+     */
+    private static void validateLutTable(byte[][] lutTable) {
+        if (lutTable == null)
+            return;
+
+        if (lutTable.length != CHANNEL_COUNT) {
+            throw new IllegalArgumentException("LUT must have exactly %d channels (RGB)".formatted(CHANNEL_COUNT));
+        }
+
+        for (int i = 0; i < CHANNEL_COUNT; i++) {
+            if (lutTable[i] == null || lutTable[i].length != CHANNEL_SIZE) {
+                throw new IllegalArgumentException(
+                        "Each LUT channel must have exactly %d values".formatted(CHANNEL_SIZE));
+            }
+        }
+    }
+
+    /**
      * Icon implementation for LUT visualization.
      */
     private class LutIcon implements Icon {
@@ -285,6 +285,26 @@ public record ByteLut(String name, byte[][] lutTable, ColorMap source) {
         }
 
         /**
+         * Returns the icon height.
+         *
+         * @return the icon height.
+         */
+        @Override
+        public int getIconHeight() {
+            return height;
+        }
+
+        /**
+         * Returns the icon width.
+         *
+         * @return the icon width.
+         */
+        @Override
+        public int getIconWidth() {
+            return width + 2 * BORDER;
+        }
+
+        /**
          * Executes the icon operation.
          *
          * @param c the c.
@@ -296,17 +316,6 @@ public record ByteLut(String name, byte[][] lutTable, ColorMap source) {
         public void paintIcon(Component c, Graphics g, int x, int y) {
             setupGraphics(g);
             drawLutBars(g, x, y);
-        }
-
-        /**
-         * Sets the setup graphics.
-         *
-         * @param g the g.
-         */
-        private void setupGraphics(Graphics g) {
-            if (g instanceof Graphics2D g2d) {
-                g2d.setStroke(new BasicStroke(STROKE_WIDTH));
-            }
         }
 
         /**
@@ -327,23 +336,14 @@ public record ByteLut(String name, byte[][] lutTable, ColorMap source) {
         }
 
         /**
-         * Returns the icon width.
+         * Sets the setup graphics.
          *
-         * @return the icon width.
+         * @param g the g.
          */
-        @Override
-        public int getIconWidth() {
-            return width + 2 * BORDER;
-        }
-
-        /**
-         * Returns the icon height.
-         *
-         * @return the icon height.
-         */
-        @Override
-        public int getIconHeight() {
-            return height;
+        private void setupGraphics(Graphics g) {
+            if (g instanceof Graphics2D g2d) {
+                g2d.setStroke(new BasicStroke(STROKE_WIDTH));
+            }
         }
 
     }

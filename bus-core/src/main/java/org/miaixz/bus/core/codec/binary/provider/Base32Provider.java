@@ -62,29 +62,6 @@ public class Base32Provider implements Encoder<byte[], String>, Decoder<CharSequ
     }
 
     /**
-     * Encodes a byte array into a Base32 string using the default alphabet.
-     *
-     * @param data The byte array to encode.
-     * @return The Base32 encoded string.
-     */
-    @Override
-    public String encode(final byte[] data) {
-        return encode(data, false);
-    }
-
-    /**
-     * Encodes a byte array into a Base32 string.
-     *
-     * @param data   The byte array to encode.
-     * @param useHex If {@code true}, the "Extended Hex" alphabet is used; otherwise, the default alphabet is used.
-     * @return The Base32 encoded string.
-     */
-    public String encode(final byte[] data, final boolean useHex) {
-        final Base32Encoder encoder = useHex ? Base32Encoder.HEX_ENCODER : Base32Encoder.ENCODER;
-        return encoder.encode(data);
-    }
-
-    /**
      * Decodes a Base32 encoded string using the default alphabet.
      *
      * @param encoded The Base32 string to decode.
@@ -93,6 +70,17 @@ public class Base32Provider implements Encoder<byte[], String>, Decoder<CharSequ
     @Override
     public byte[] decode(final CharSequence encoded) {
         return decode(encoded, false);
+    }
+
+    /**
+     * Encodes a byte array into a Base32 string using the default alphabet.
+     *
+     * @param data The byte array to encode.
+     * @return The Base32 encoded string.
+     */
+    @Override
+    public String encode(final byte[] data) {
+        return encode(data, false);
     }
 
     /**
@@ -106,6 +94,18 @@ public class Base32Provider implements Encoder<byte[], String>, Decoder<CharSequ
     public byte[] decode(final CharSequence encoded, final boolean useHex) {
         final Base32Decoder decoder = useHex ? Base32Decoder.HEX_DECODER : Base32Decoder.DECODER;
         return decoder.decode(encoded);
+    }
+
+    /**
+     * Encodes a byte array into a Base32 string.
+     *
+     * @param data   The byte array to encode.
+     * @param useHex If {@code true}, the "Extended Hex" alphabet is used; otherwise, the default alphabet is used.
+     * @return The Base32 encoded string.
+     */
+    public String encode(final byte[] data, final boolean useHex) {
+        final Base32Encoder encoder = useHex ? Base32Encoder.HEX_ENCODER : Base32Encoder.ENCODER;
+        return encoder.encode(data);
     }
 
 }

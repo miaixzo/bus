@@ -90,18 +90,6 @@ public class MethodAnnotationScanner extends AbstractTypeAnnotationScanner<Metho
     }
 
     /**
-     * Returns the class that declares the annotated method.
-     *
-     * @param annotatedElement The annotated element (a Method)
-     * @return The class type to recursively scan
-     * @see Method#getDeclaringClass()
-     */
-    @Override
-    protected Class<?> getClassFormAnnotatedElement(final AnnotatedElement annotatedElement) {
-        return ((Method) annotatedElement).getDeclaringClass();
-    }
-
-    /**
      * Returns annotations on methods in the class hierarchy that have the same signature as the source method.
      *
      * @param source      The original annotated element (a Method)
@@ -118,6 +106,18 @@ public class MethodAnnotationScanner extends AbstractTypeAnnotationScanner<Metho
         return Stream.of(MethodKit.getDeclaredMethods(targetClass)).filter(superMethod -> !superMethod.isBridge())
                 .filter(superMethod -> hasSameSignature(sourceMethod, superMethod))
                 .map(AnnotatedElement::getAnnotations).flatMap(Stream::of).toArray(Annotation[]::new);
+    }
+
+    /**
+     * Returns the class that declares the annotated method.
+     *
+     * @param annotatedElement The annotated element (a Method)
+     * @return The class type to recursively scan
+     * @see Method#getDeclaringClass()
+     */
+    @Override
+    protected Class<?> getClassFormAnnotatedElement(final AnnotatedElement annotatedElement) {
+        return ((Method) annotatedElement).getDeclaringClass();
     }
 
     /**

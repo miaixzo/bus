@@ -87,123 +87,14 @@ public class DetailedStatus implements Serializable {
     }
 
     /**
-     * Returns the icon.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public String getIcon() {
-        return icon;
-    }
-
-    /**
-     * Sets the icon.
-     *
-     * @param icon the icon value
-     */
-
-    public void setIcon(String icon) {
-        this.icon = icon;
-    }
-
-    /**
-     * Returns the text.
-     *
-     * @return the result
-     */
-
-    public String getText() {
-        return text;
-    }
-
-    /**
-     * Sets the text.
-     *
-     * @param text the text value
-     */
-
-    public void setText(String text) {
-        this.text = text;
-    }
-
-    /**
-     * Returns the label.
-     *
-     * @return the result
-     */
-
-    public String getLabel() {
-        return label;
-    }
-
-    /**
-     * Sets the label.
-     *
-     * @param label the label value
-     */
-
-    public void setLabel(String label) {
-        this.label = label;
-    }
-
-    /**
-     * Returns the group.
-     *
-     * @return the result
-     */
-
-    public String getGroup() {
-        return group;
-    }
-
-    /**
-     * Sets the group.
-     *
-     * @param group the group value
-     */
-
-    public void setGroup(String group) {
-        this.group = group;
-    }
-
-    /**
-     * Returns the tooltip.
-     *
-     * @return the result
-     */
-
-    public String getTooltip() {
-        return tooltip;
-    }
-
-    /**
-     * Sets the tooltip.
-     *
-     * @param tooltip the tooltip value
-     */
-
-    public void setTooltip(String tooltip) {
-        this.tooltip = tooltip;
-    }
-
-    /**
-     * Returns the has details.
-     *
-     * @return the result
-     */
-
-    public Boolean getHasDetails() {
-        return hasDetails;
-    }
-
-    /**
-     * Sets the has details.
-     *
-     * @param hasDetails the has details value
-     */
-
-    public void setHasDetails(Boolean hasDetails) {
-        this.hasDetails = hasDetails;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -217,13 +108,43 @@ public class DetailedStatus implements Serializable {
     }
 
     /**
-     * Sets the details path.
+     * Returns the favicon.
      *
-     * @param detailsPath the details path value
+     * @return the result
      */
 
-    public void setDetailsPath(String detailsPath) {
-        this.detailsPath = detailsPath;
+    public String getFavicon() {
+        return favicon;
+    }
+
+    /**
+     * Returns the group.
+     *
+     * @return the result
+     */
+
+    public String getGroup() {
+        return group;
+    }
+
+    /**
+     * Returns the has details.
+     *
+     * @return the result
+     */
+
+    public Boolean getHasDetails() {
+        return hasDetails;
+    }
+
+    /**
+     * Returns the icon.
+     *
+     * @return the result
+     */
+
+    public String getIcon() {
+        return icon;
     }
 
     /**
@@ -237,23 +158,43 @@ public class DetailedStatus implements Serializable {
     }
 
     /**
-     * Sets the illustration.
-     *
-     * @param illustration the illustration value
-     */
-
-    public void setIllustration(String illustration) {
-        this.illustration = illustration;
-    }
-
-    /**
-     * Returns the favicon.
+     * Returns the label.
      *
      * @return the result
      */
 
-    public String getFavicon() {
-        return favicon;
+    public String getLabel() {
+        return label;
+    }
+
+    /**
+     * Returns the text.
+     *
+     * @return the result
+     */
+
+    public String getText() {
+        return text;
+    }
+
+    /**
+     * Returns the tooltip.
+     *
+     * @return the result
+     */
+
+    public String getTooltip() {
+        return tooltip;
+    }
+
+    /**
+     * Sets the details path.
+     *
+     * @param detailsPath the details path value
+     */
+
+    public void setDetailsPath(String detailsPath) {
+        this.detailsPath = detailsPath;
     }
 
     /**
@@ -267,14 +208,73 @@ public class DetailedStatus implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the group.
      *
-     * @return the result
+     * @param group the group value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setGroup(String group) {
+        this.group = group;
+    }
+
+    /**
+     * Sets the has details.
+     *
+     * @param hasDetails the has details value
+     */
+
+    public void setHasDetails(Boolean hasDetails) {
+        this.hasDetails = hasDetails;
+    }
+
+    /**
+     * Sets the icon.
+     *
+     * @param icon the icon value
+     */
+
+    public void setIcon(String icon) {
+        this.icon = icon;
+    }
+
+    /**
+     * Sets the illustration.
+     *
+     * @param illustration the illustration value
+     */
+
+    public void setIllustration(String illustration) {
+        this.illustration = illustration;
+    }
+
+    /**
+     * Sets the label.
+     *
+     * @param label the label value
+     */
+
+    public void setLabel(String label) {
+        this.label = label;
+    }
+
+    /**
+     * Sets the text.
+     *
+     * @param text the text value
+     */
+
+    public void setText(String text) {
+        this.text = text;
+    }
+
+    /**
+     * Sets the tooltip.
+     *
+     * @param tooltip the tooltip value
+     */
+
+    public void setTooltip(String tooltip) {
+        this.tooltip = tooltip;
     }
 
 }

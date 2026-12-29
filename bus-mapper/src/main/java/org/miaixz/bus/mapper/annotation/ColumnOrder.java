@@ -41,15 +41,6 @@ import java.lang.annotation.Target;
 public @interface ColumnOrder {
 
     /**
-     * Complete property order, replacing inherited user rules. Must cover all mapped properties. Common properties are
-     * moved to the fixed final group after this order is applied. Mutually exclusive with nonempty {@link #first()} and
-     * {@link #last()}.
-     *
-     * @return the complete property order
-     */
-    String[] value() default {};
-
-    /**
      * Non-common properties moved to the front, in the specified order. Common properties listed here still belong to
      * the fixed final group. Other inherited rules remain effective.
      *
@@ -66,5 +57,14 @@ public @interface ColumnOrder {
      * @return the trailing properties
      */
     String[] last() default {};
+
+    /**
+     * Complete property order, replacing inherited user rules. Must cover all mapped properties. Common properties are
+     * moved to the fixed final group after this order is applied. Mutually exclusive with nonempty {@link #first()} and
+     * {@link #last()}.
+     *
+     * @return the complete property order
+     */
+    String[] value() default {};
 
 }

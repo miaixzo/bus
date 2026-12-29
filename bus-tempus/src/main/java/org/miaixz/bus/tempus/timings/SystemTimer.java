@@ -68,6 +68,36 @@ public class SystemTimer {
     }
 
     /**
+     * Adds a delayed task to the timer.
+     *
+     * @param timerCrontab The {@link TimerCrontab} to add.
+     */
+    public void addTask(final TimerCrontab timerCrontab) {
+        // If the task cannot be added to the timing wheel (e.g., its delay is in the past),
+        // execute it immediately in a separate thread.
+        Logger.debug(
+                true,
+                "Tempus",
+                "System timer task add started: delayMs={}, descPresent={}",
+                timerCrontab == null ? null : timerCrontab.getDelayMs(),
+                timerCrontab != null && timerCrontab.desc != null);
+        if (!timeWheel.addTask(timerCrontab)) {
+            Logger.debug(
+                    false,
+                    "Tempus",
+                    "System timer task expired; dispatching immediately: descPresent={}",
+                    timerCrontab != null && timerCrontab.desc != null);
+            ThreadKit.execAsync(timerCrontab.getTask());
+        } else {
+            Logger.debug(
+                    false,
+                    "Tempus",
+                    "System timer task added: descPresent={}",
+                    timerCrontab != null && timerCrontab.desc != null);
+        }
+    }
+
+    /**
      * Sets the timeout for polling the delay queue.
      *
      * @param delayQueueTimeout The timeout in milliseconds.
@@ -109,36 +139,6 @@ public class SystemTimer {
             this.bossThreadPool.shutdown();
         }
         Logger.info(false, "Tempus", "System timer stop completed: running={}", isRunning);
-    }
-
-    /**
-     * Adds a delayed task to the timer.
-     *
-     * @param timerCrontab The {@link TimerCrontab} to add.
-     */
-    public void addTask(final TimerCrontab timerCrontab) {
-        // If the task cannot be added to the timing wheel (e.g., its delay is in the past),
-        // execute it immediately in a separate thread.
-        Logger.debug(
-                true,
-                "Tempus",
-                "System timer task add started: delayMs={}, descPresent={}",
-                timerCrontab == null ? null : timerCrontab.getDelayMs(),
-                timerCrontab != null && timerCrontab.desc != null);
-        if (!timeWheel.addTask(timerCrontab)) {
-            Logger.debug(
-                    false,
-                    "Tempus",
-                    "System timer task expired; dispatching immediately: descPresent={}",
-                    timerCrontab != null && timerCrontab.desc != null);
-            ThreadKit.execAsync(timerCrontab.getTask());
-        } else {
-            Logger.debug(
-                    false,
-                    "Tempus",
-                    "System timer task added: descPresent={}",
-                    timerCrontab != null && timerCrontab.desc != null);
-        }
     }
 
     /**

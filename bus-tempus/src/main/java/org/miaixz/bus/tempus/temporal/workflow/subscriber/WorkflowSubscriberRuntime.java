@@ -104,21 +104,12 @@ public class WorkflowSubscriberRuntime {
     }
 
     /**
-     * Marks the runtime as starting.
+     * Checks whether the runtime is still active.
+     *
+     * @return {@code true} when the runtime is active
      */
-    public void markStarting() {
-        state = Lifecycle.State.STARTING;
-        startedAt = Instant.now();
-    }
-
-    /**
-     * Marks the runtime as running.
-     */
-    public void markRunning() {
-        state = Lifecycle.State.RUNNING;
-        consecutiveFailures = 0;
-        reconnectScheduled = false;
-        lastHealthyAt = Instant.now();
+    public boolean isRunning() {
+        return state == Lifecycle.State.RUNNING && workerFactory != null && !workerFactory.isShutdown();
     }
 
     /**
@@ -141,10 +132,21 @@ public class WorkflowSubscriberRuntime {
     }
 
     /**
-     * Marks the runtime as stopping.
+     * Marks the runtime as running.
      */
-    public void markStopping() {
-        state = Lifecycle.State.CLOSING;
+    public void markRunning() {
+        state = Lifecycle.State.RUNNING;
+        consecutiveFailures = 0;
+        reconnectScheduled = false;
+        lastHealthyAt = Instant.now();
+    }
+
+    /**
+     * Marks the runtime as starting.
+     */
+    public void markStarting() {
+        state = Lifecycle.State.STARTING;
+        startedAt = Instant.now();
     }
 
     /**
@@ -156,12 +158,10 @@ public class WorkflowSubscriberRuntime {
     }
 
     /**
-     * Checks whether the runtime is still active.
-     *
-     * @return {@code true} when the runtime is active
+     * Marks the runtime as stopping.
      */
-    public boolean isRunning() {
-        return state == Lifecycle.State.RUNNING && workerFactory != null && !workerFactory.isShutdown();
+    public void markStopping() {
+        state = Lifecycle.State.CLOSING;
     }
 
 }

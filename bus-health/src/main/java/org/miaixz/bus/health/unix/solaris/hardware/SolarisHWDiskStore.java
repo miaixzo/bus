@@ -55,17 +55,6 @@ public class SolarisHWDiskStore extends AbstractHWDiskStore {
     private static final DiskInfoCache<DiskInfo> DISK_INFO = new DiskInfoCache<>(info -> true);
 
     /**
-     * Static details of a disk.
-     *
-     * @param model      the device model
-     * @param serial     the device serial number
-     * @param size       the device capacity in bytes
-     * @param partitions the device partitions
-     */
-    private record DiskInfo(String model, String serial, long size, List<HWPartition> partitions) {
-    }
-
-    /**
      * The reads value.
      */
     private long reads = 0L;
@@ -118,6 +107,116 @@ public class SolarisHWDiskStore extends AbstractHWDiskStore {
     }
 
     /**
+     * Returns the current queue length.
+     *
+     * @return the get current queue length result
+     */
+    @Override
+    public long getCurrentQueueLength() {
+        return currentQueueLength;
+    }
+
+    /**
+     * Returns the partitions.
+     *
+     * @return the get partitions result
+     */
+    @Override
+    public List<HWPartition> getPartitions() {
+        return this.partitionList;
+    }
+
+    /**
+     * Returns the read bytes.
+     *
+     * @return the get read bytes result
+     */
+    @Override
+    public long getReadBytes() {
+        return readBytes;
+    }
+
+    /**
+     * Returns the reads.
+     *
+     * @return the get reads result
+     */
+    @Override
+    public long getReads() {
+        return reads;
+    }
+
+    /**
+     * Returns the time stamp.
+     *
+     * @return the get time stamp result
+     */
+    @Override
+    public long getTimeStamp() {
+        return timeStamp;
+    }
+
+    /**
+     * Returns the transfer time.
+     *
+     * @return the get transfer time result
+     */
+    @Override
+    public long getTransferTime() {
+        return transferTime;
+    }
+
+    /**
+     * Returns the write bytes.
+     *
+     * @return the get write bytes result
+     */
+    @Override
+    public long getWriteBytes() {
+        return writeBytes;
+    }
+
+    /**
+     * Returns the writes.
+     *
+     * @return the get writes result
+     */
+    @Override
+    public long getWrites() {
+        return writes;
+    }
+
+    /**
+     * Updates the attributes.
+     *
+     * @return the update attributes result
+     */
+    @Override
+    public synchronized boolean updateAttributes() {
+        this.timeStamp = System.currentTimeMillis();
+        if (SolarisOperatingSystem.HAS_KSTAT2) {
+            // Use Kstat2 implementation
+            return updateAttributes2();
+        }
+        try (KstatChain kc = KstatKit.openChain()) {
+            Kstat ksp = kc.lookup(null, 0, getName());
+            if (ksp != null && kc.read(ksp)) {
+                KstatIO data = new KstatIO(ksp.ks_data);
+                this.reads = data.reads;
+                this.writes = data.writes;
+                this.readBytes = data.nread;
+                this.writeBytes = data.nwritten;
+                this.currentQueueLength = (long) data.wcnt + data.rcnt;
+                // rtime and snaptime are nanoseconds, convert to millis
+                this.transferTime = data.rtime / 1_000_000L;
+                this.timeStamp = ksp.ks_snaptime / 1_000_000L;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Gets the disks on this machine
      *
      * @return a list of {@link HWDiskStore} objects representing the disks
@@ -135,6 +234,37 @@ public class SolarisHWDiskStore extends AbstractHWDiskStore {
             stores.add(store);
         });
         return stores;
+    }
+
+    /**
+     * Creates the store.
+     *
+     * @param diskName the disk name
+     * @param model    the model
+     * @param vendor   the vendor
+     * @param product  the product
+     * @param serial   the serial
+     * @param size     the size
+     * @param mount    the mount
+     * @param major    the major
+     * @return the create store result
+     */
+    private static SolarisHWDiskStore createStore(
+            String diskName,
+            String model,
+            String vendor,
+            String product,
+            String serial,
+            long size,
+            String mount,
+            int major) {
+        SolarisHWDiskStore store = new SolarisHWDiskStore(diskName,
+                model.isEmpty() ? (vendor + Symbol.SPACE + product).trim() : model, serial, size);
+        store.partitionList = Collections.unmodifiableList(
+                Prtvtoc.queryPartitions(mount, major).stream().sorted(Comparator.comparing(HWPartition::getName))
+                        .collect(Collectors.toList()));
+        store.updateAttributes();
+        return store;
     }
 
     /**
@@ -172,147 +302,6 @@ public class SolarisHWDiskStore extends AbstractHWDiskStore {
         }
 
         return details;
-    }
-
-    /**
-     * Creates the store.
-     *
-     * @param diskName the disk name
-     * @param model    the model
-     * @param vendor   the vendor
-     * @param product  the product
-     * @param serial   the serial
-     * @param size     the size
-     * @param mount    the mount
-     * @param major    the major
-     * @return the create store result
-     */
-    private static SolarisHWDiskStore createStore(
-            String diskName,
-            String model,
-            String vendor,
-            String product,
-            String serial,
-            long size,
-            String mount,
-            int major) {
-        SolarisHWDiskStore store = new SolarisHWDiskStore(diskName,
-                model.isEmpty() ? (vendor + Symbol.SPACE + product).trim() : model, serial, size);
-        store.partitionList = Collections.unmodifiableList(
-                Prtvtoc.queryPartitions(mount, major).stream().sorted(Comparator.comparing(HWPartition::getName))
-                        .collect(Collectors.toList()));
-        store.updateAttributes();
-        return store;
-    }
-
-    /**
-     * Returns the reads.
-     *
-     * @return the get reads result
-     */
-    @Override
-    public long getReads() {
-        return reads;
-    }
-
-    /**
-     * Returns the read bytes.
-     *
-     * @return the get read bytes result
-     */
-    @Override
-    public long getReadBytes() {
-        return readBytes;
-    }
-
-    /**
-     * Returns the writes.
-     *
-     * @return the get writes result
-     */
-    @Override
-    public long getWrites() {
-        return writes;
-    }
-
-    /**
-     * Returns the write bytes.
-     *
-     * @return the get write bytes result
-     */
-    @Override
-    public long getWriteBytes() {
-        return writeBytes;
-    }
-
-    /**
-     * Returns the current queue length.
-     *
-     * @return the get current queue length result
-     */
-    @Override
-    public long getCurrentQueueLength() {
-        return currentQueueLength;
-    }
-
-    /**
-     * Returns the transfer time.
-     *
-     * @return the get transfer time result
-     */
-    @Override
-    public long getTransferTime() {
-        return transferTime;
-    }
-
-    /**
-     * Returns the time stamp.
-     *
-     * @return the get time stamp result
-     */
-    @Override
-    public long getTimeStamp() {
-        return timeStamp;
-    }
-
-    /**
-     * Returns the partitions.
-     *
-     * @return the get partitions result
-     */
-    @Override
-    public List<HWPartition> getPartitions() {
-        return this.partitionList;
-    }
-
-    /**
-     * Updates the attributes.
-     *
-     * @return the update attributes result
-     */
-    @Override
-    public synchronized boolean updateAttributes() {
-        this.timeStamp = System.currentTimeMillis();
-        if (SolarisOperatingSystem.HAS_KSTAT2) {
-            // Use Kstat2 implementation
-            return updateAttributes2();
-        }
-        try (KstatChain kc = KstatKit.openChain()) {
-            Kstat ksp = kc.lookup(null, 0, getName());
-            if (ksp != null && kc.read(ksp)) {
-                KstatIO data = new KstatIO(ksp.ks_data);
-                this.reads = data.reads;
-                this.writes = data.writes;
-                this.readBytes = data.nread;
-                this.writeBytes = data.nwritten;
-                this.currentQueueLength = (long) data.wcnt + data.rcnt;
-                // rtime and snaptime are nanoseconds, convert to millis
-                this.transferTime = data.rtime / 1_000_000L;
-                this.timeStamp = ksp.ks_snaptime / 1_000_000L;
-                return true;
-            }
-        }
-        return false;
     }
 
     /**
@@ -368,6 +357,17 @@ public class SolarisHWDiskStore extends AbstractHWDiskStore {
         this.transferTime = results[6] == null ? 0L : (long) results[6] / 1_000_000L;
         this.timeStamp = (long) results[7] / 1_000_000L;
         return true;
+    }
+
+    /**
+     * Static details of a disk.
+     *
+     * @param model      the device model
+     * @param serial     the device serial number
+     * @param size       the device capacity in bytes
+     * @param partitions the device partitions
+     */
+    private record DiskInfo(String model, String serial, long size, List<HWPartition> partitions) {
     }
 
 }

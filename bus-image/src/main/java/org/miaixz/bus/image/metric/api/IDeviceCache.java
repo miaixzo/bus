@@ -30,6 +30,29 @@ import org.miaixz.bus.image.Device;
 public interface IDeviceCache {
 
     /**
+     * Executes the clear operation.
+     */
+    void clear();
+
+    /**
+     * Finds the device.
+     *
+     * @param deviceName the device name.
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    Device findDevice(String deviceName) throws InternalException;
+
+    /**
+     * Executes the get operation.
+     *
+     * @param deviceName the device name.
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    Device get(String deviceName) throws InternalException;
+
+    /**
      * Gets the stale timeout.
      *
      * @return the stale timeout.
@@ -42,28 +65,5 @@ public interface IDeviceCache {
      * @param staleTimeout the stale timeout.
      */
     void setStaleTimeout(int staleTimeout);
-
-    /**
-     * Executes the clear operation.
-     */
-    void clear();
-
-    /**
-     * Executes the get operation.
-     *
-     * @param deviceName the device name.
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    Device get(String deviceName) throws InternalException;
-
-    /**
-     * Finds the device.
-     *
-     * @param deviceName the device name.
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    Device findDevice(String deviceName) throws InternalException;
 
 }

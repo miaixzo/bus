@@ -247,300 +247,6 @@ public class LinkedInSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Converts one selected public RSA JWK through the existing bus-crypto key primitive.
-     *
-     * @param jwk selected public LinkedIn RSA JWK
-     * @return JCA RSA public verification key
-     * @throws ValidateException if key type, private-material boundary, modulus, or exponent is invalid
-     */
-    private static PublicKey rsaPublicKey(final Jwk jwk) {
-        if (!"RSA".equals(jwk.keyType()) || jwk.hasPrivateMaterial()) {
-            throw new ValidateException("LinkedIn ID Token requires a public RSA JWK");
-        }
-        final byte[] modulus = binary(jwk, "n");
-        final byte[] exponent = binary(jwk, "e");
-        try {
-            return Keeper.getRSAPublicKey(new BigInteger(1, modulus), new BigInteger(1, exponent));
-        } finally {
-            clear(modulus);
-            clear(exponent);
-        }
-    }
-
-    /**
-     * Identifies LinkedIn callback errors that represent explicit user cancellation.
-     *
-     * @param error callback error value
-     * @return whether the user cancelled login or authorization
-     */
-    private static boolean cancelledCallback(final String error) {
-        return "user_cancelled_login".equals(error) || "user_cancelled_authorize".equals(error);
-    }
-
-    /**
-     * Verifies that a LinkedIn token success contains only documented members.
-     *
-     * @param object decoded token response
-     * @return whether every present member has a registered token meaning
-     */
-    private static boolean tokenMembers(final JsonValue.ObjectValue object) {
-        for (String member : object.values().keySet()) {
-            final boolean known = switch (member) {
-                case OAuth2.Parameters.ACCESS_TOKEN, OpenIdConnect.Parameters.ID_TOKEN, OAuth2.Parameters.TOKEN_TYPE, OAuth2.Parameters.EXPIRES_IN, OAuth2.Parameters.SCOPE, OAuth2.Parameters.REFRESH_TOKEN, "refresh_token_expires_in" -> true;
-                default -> false;
-            };
-            if (!known) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Decodes one required unpadded Base64URL JWK integer through the bus-core Base64 codec.
-     *
-     * @param jwk  source JWK
-     * @param name exact registered integer member
-     * @return newly allocated unsigned integer octets
-     * @throws ValidateException if the member is absent, wrongly typed, or empty
-     */
-    private static byte[] binary(final Jwk jwk, final String name) {
-        final JsonValue value = jwk.parameter(name)
-                .orElseThrow(() -> new ValidateException("LinkedIn RSA JWK lacks required member " + name));
-        if (!(value instanceof JsonValue.StringValue string)) {
-            throw new ValidateException("LinkedIn RSA JWK member must be a Base64URL string");
-        }
-        final byte[] decoded = Base64.decode(string.value());
-        if (decoded == null || decoded.length == 0) {
-            throw new ValidateException("LinkedIn RSA JWK integer must not be empty");
-        }
-        return decoded;
-    }
-
-    /**
-     * Returns one required JSON member.
-     *
-     * @param object decoded object
-     * @param name   exact member name
-     * @return present member value
-     * @throws ValidateException if the member is absent
-     */
-    private static JsonValue required(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null) {
-            throw new ValidateException("LinkedIn response lacks required member: " + name);
-        }
-        return value;
-    }
-
-    /**
-     * Reads one required non-blank JSON string.
-     *
-     * @param object decoded object
-     * @param name   exact member name
-     * @return non-blank string value
-     * @throws ValidateException if the member is absent, blank, or another JSON type
-     */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final String value = optionalString(object, name);
-        if (value == null || value.isBlank()) {
-            throw new ValidateException("LinkedIn response requires non-blank string member: " + name);
-        }
-        return value;
-    }
-
-    /**
-     * Reads one optional JSON string without type coercion.
-     *
-     * @param object decoded object
-     * @param name   exact member name
-     * @return string value or {@code null} when absent
-     * @throws ValidateException if a present member uses another JSON type
-     */
-    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.StringValue string)) {
-            throw new ValidateException("LinkedIn response member must be a JSON string: " + name);
-        }
-        return string.value();
-    }
-
-    /**
-     * Reads one required array of unique non-blank JSON strings.
-     *
-     * @param object decoded object
-     * @param name   exact array member name
-     * @return immutable values in wire order
-     * @throws ValidateException if the member is absent, wrongly typed, blank, or duplicated
-     */
-    private static List<String> strings(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = required(object, name);
-        if (!(value instanceof JsonValue.ArrayValue array)) {
-            throw new ValidateException("LinkedIn Discovery member must be an array: " + name);
-        }
-        final List<String> values = new ArrayList<>(array.values().size());
-        for (JsonValue item : array.values()) {
-            if (!(item instanceof JsonValue.StringValue string) || string.value().isBlank()
-                    || values.contains(string.value())) {
-                throw new ValidateException("LinkedIn Discovery array contains an invalid value: " + name);
-            }
-            values.add(string.value());
-        }
-        return List.copyOf(values);
-    }
-
-    /**
-     * Reads one positive exact integral JSON number.
-     *
-     * @param value JSON number candidate
-     * @param name  safe member name used in validation messages
-     * @return positive exact long value
-     * @throws ValidateException if the value is not a positive exact long
-     */
-    private static long positiveLong(final JsonValue value, final String name) {
-        if (!(value instanceof JsonValue.NumberValue number)) {
-            throw new ValidateException("LinkedIn response member must be a JSON number: " + name);
-        }
-        try {
-            final long decoded = number.value().longValueExact();
-            if (decoded <= 0L) {
-                throw new ValidateException("LinkedIn response lifetime must be positive: " + name);
-            }
-            return decoded;
-        } catch (ArithmeticException cause) {
-            throw new ValidateException("LinkedIn response lifetime must be an exact long: " + name, cause);
-        }
-    }
-
-    /**
-     * Creates one exact integral JSON number for safe failure details.
-     *
-     * @param value integral value
-     * @return JSON number value
-     */
-    private static JsonValue.NumberValue number(final long value) {
-        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
-    }
-
-    /**
-     * Clears one transient byte array when present.
-     *
-     * @param value transient sensitive bytes or {@code null}
-     */
-    private static void clear(final byte[] value) {
-        if (value != null) {
-            Arrays.fill(value, (byte) 0);
-        }
-    }
-
-    /**
-     * Copies the active client secret into a transient form value and clears intermediate characters.
-     *
-     * @param lease open client-secret lease
-     * @return transient form value
-     */
-    private static String secret(final SecretLease lease) {
-        final char[] material = lease.material();
-        try {
-            return new String(material);
-        } finally {
-            Arrays.fill(material, Symbol.C_NUL);
-        }
-    }
-
-    /**
-     * Creates a implementation-neutral empty JSON object.
-     *
-     * @return immutable empty JSON object
-     */
-    private static JsonValue.ObjectValue emptyObject() {
-        return new JsonValue.ObjectValue(Map.of());
-    }
-
-    /**
-     * Creates a completed undeclared-capability rejection.
-     *
-     * @param <S> expected successful response type
-     * @return completed rejection stage
-     */
-    private static <S> CompletionStage<Outcome<S>> missing() {
-        return completed(rejected("LinkedIn capability is not declared"));
-    }
-
-    /**
-     * Creates a completed request-shape rejection.
-     *
-     * @param <S> expected successful response type
-     * @return completed rejection stage
-     */
-    private static <S> CompletionStage<Outcome<S>> mismatch() {
-        return completed(rejected("LinkedIn capability request is invalid"));
-    }
-
-    /**
-     * Creates an already completed asynchronous result.
-     *
-     * @param outcome completed outcome
-     * @param <T>     successful value type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe expected request or protocol rejection.
-     *
-     * @param description non-sensitive rejection description
-     * @param <T>         expected successful value type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
-    }
-
-    /**
-     * Creates a safe operational failure without response details.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive failure description
-     * @param <T>         expected successful value type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final Errors code, final String description) {
-        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
-    }
-
-    /**
-     * Creates a safe operational failure carrying only allow-listed protocol details.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive failure description
-     * @param details     safe error code and HTTP status values
-     * @param <T>         expected successful value type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(
-            final Errors code,
-            final String description,
-            final Map<String, JsonValue> details) {
-        return Outcome.failed(new Outcome.Failure(code, description, new JsonValue.ObjectValue(details)));
-    }
-
-    /**
-     * Returns the exact frozen LinkedIn capability manifest.
-     *
-     * @return immutable Source authentication, Authentication, JWK Set, and UserInfo capabilities
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
      * Routes only operations explicitly published by the LinkedIn profile.
      *
      * @param capability exact runtime-selected capability
@@ -582,6 +288,45 @@ public class LinkedInSourceAdapter implements VendorAdapter {
     }
 
     /**
+     * Returns the exact frozen LinkedIn capability manifest.
+     *
+     * @return immutable Source authentication, Authentication, JWK Set, and UserInfo capabilities
+     */
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
+    }
+
+    /**
+     * Runs token redemption, local ID Token verification, and UserInfo binding under one secret lease.
+     *
+     * @param code    single-use authorization code
+     * @param secret  owned client-secret lease
+     * @param context immutable invocation context
+     * @param timeout shared end-to-end timeout
+     * @return fully verified LinkedIn identity
+     */
+    private CompletionStage<Outcome<Identity>> authenticate(
+            final String code,
+            final SecretLease secret,
+            final Context context,
+            final Timeout timeout) {
+        final CompletionStage<Outcome<Identity>> stage = CompletableFuture
+                .supplyAsync(() -> sendToken(code, secret, timeout), services.executor())
+                .thenCompose(token -> switch (token) {
+                    case Outcome.Succeeded<OpenIdTokenResponse> success -> verifyToken(
+                            success.value(),
+                            context,
+                            timeout);
+                    case Outcome.Rejected<OpenIdTokenResponse> rejected -> completed(
+                            Outcome.rejected(rejected.failure()));
+                    case Outcome.Failed<OpenIdTokenResponse> failed -> completed(Outcome.failed(failed.failure()));
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                });
+        return stage.whenComplete((ignored, failure) -> secret.close());
+    }
+
+    /**
      * Builds a standard LinkedIn Authentication Request URL using the exact registered query order.
      *
      * @param request standard OpenID Connect Authentication Request
@@ -596,34 +341,6 @@ public class LinkedInSourceAdapter implements VendorAdapter {
         } catch (RuntimeException cause) {
             return completed(rejected("LinkedIn Authentication Request is invalid"));
         }
-    }
-
-    /**
-     * Validates the public Authentication Request shape supported by LinkedIn's current web product.
-     * <p>
-     * The framework model carries a nonce because it represents general OIDC. LinkedIn's current web contract does not
-     * register that parameter, so this Vendor manifest validates but does not transmit the model's nonce.
-     * </p>
-     *
-     * @param request standard request to inspect
-     * @return whether every transmitted member matches the frozen LinkedIn manifest
-     */
-    private boolean valid(final AuthenticationRequest request) {
-        if (request == null) {
-            return false;
-        }
-        final AuthorizationRequest authorization = request.authorizationRequest();
-        final Scope scope = authorization.scope().getOrNull();
-        return ResponseType.CODE.equals(authorization.responseType())
-                && options.clientId().equals(authorization.clientId())
-                && options.redirectUri().equals(authorization.redirectUri()) && scope != null
-                && requestedScopes().equals(scope.values()) && authorization.state().isPresent()
-                && authorization.codeChallenge().isEmpty() && authorization.codeChallengeMethod().isEmpty()
-                && authorization.extensions().values().isEmpty() && request.display().isEmpty()
-                && request.prompt().isEmpty() && request.maxAge().isEmpty() && request.uiLocales().isEmpty()
-                && request.idTokenHint().isEmpty() && request.loginHint().isEmpty() && request.acrValues().isEmpty()
-                && request.claims().isEmpty() && request.responseMode().isEmpty()
-                && request.extensions().values().isEmpty();
     }
 
     /**
@@ -643,64 +360,139 @@ public class LinkedInSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Validates private Discovery metadata before preparing an authorization redirect.
+     * Decodes one required unpadded Base64URL JWK integer through the bus-core Base64 codec.
      *
-     * @param initiation generated one-time browser security material
-     * @param context    immutable invocation context
-     * @param timeout    shared end-to-end timeout
-     * @return prepared redirect only after the frozen Discovery subset is confirmed
+     * @param jwk  source JWK
+     * @param name exact registered integer member
+     * @return newly allocated unsigned integer octets
+     * @throws ValidateException if the member is absent, wrongly typed, or empty
      */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
-            final Timeout timeout) {
-        return discovery(timeout).thenApply(discovered -> switch (discovered) {
-            case Outcome.Succeeded<Void> ignored -> prepare(initiation);
-            case Outcome.Rejected<Void> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<Void> failed -> Outcome.failed(failed.failure());
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
-    }
-
-    /**
-     * Creates the standard request model whose exact LinkedIn encoding omits unsupported nonce and PKCE parameters.
-     *
-     * @param initiation generated state and internally consumed OIDC correlation material
-     * @return prepared redirect or safe rejection
-     */
-    private Outcome<RedirectManager.Prepared> prepare(final RedirectManager.Initiation initiation) {
-        try {
-            final AuthorizationRequest authorization = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
-                    options.redirectUri(), Optional.of(new Scope(requestedScopes())), Optional.of(initiation.state()),
-                    Optional.empty(), Optional.empty(), emptyObject());
-            final String modelNonce = initiation.nonce().getOrNull();
-            if (modelNonce == null) {
-                return failed(ErrorCode._500, "LinkedIn browser flow did not create its internal OIDC correlation");
-            }
-            final AuthenticationRequest authentication = new AuthenticationRequest(authorization,
-                    Optional.of(modelNonce), Optional.empty(), Optional.empty(), Optional.empty(), List.of(),
-                    Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), emptyObject());
-            return Outcome.succeeded(
-                    new RedirectManager.Prepared(authorizationUrl(authentication).toString(), initiation.state()));
-        } catch (RuntimeException cause) {
-            return rejected("LinkedIn Authentication Request is invalid");
+    private static byte[] binary(final Jwk jwk, final String name) {
+        final JsonValue value = jwk.parameter(name)
+                .orElseThrow(() -> new ValidateException("LinkedIn RSA JWK lacks required member " + name));
+        if (!(value instanceof JsonValue.StringValue string)) {
+            throw new ValidateException("LinkedIn RSA JWK member must be a Base64URL string");
         }
+        final byte[] decoded = Base64.decode(string.value());
+        if (decoded == null || decoded.length == 0) {
+            throw new ValidateException("LinkedIn RSA JWK integer must not be empty");
+        }
+        return decoded;
     }
 
     /**
-     * Extracts the unique state used to atomically consume the browser correlation.
+     * Validates one exact LinkedIn callback success or registered cancellation branch.
      *
-     * @param callback raw inbound callback captured by the external Web project
-     * @return non-blank state value
-     * @throws ValidateException if callback transport, target, multiplicity, or state is invalid
+     * @param callback raw inbound callback
+     * @return immutable unique callback values
+     * @throws ValidateException if target, transport, branch, multiplicity, or values are invalid
      */
-    private String state(final Callback.Inbound callback) {
+    private CallbackWire callback(final Callback.Inbound callback) {
         final CallbackWire values = parameters(callback);
-        final String state = values.state();
-        if (state == null || state.isBlank()) {
-            throw new ValidateException("LinkedIn callback requires a unique non-blank state");
+        final boolean success = values.code() != null && values.error() == null && values.errorDescription() == null
+                && values.memberCount() == 2;
+        final boolean error = values.code() == null && values.error() != null
+                && values.memberCount() == (values.errorDescription() == null ? 2 : 3);
+        if ((!success && !error) || !values.knownMembers() || values.blank()) {
+            throw new ValidateException("LinkedIn callback must contain one exact success or error branch");
         }
-        return state;
+        return values;
+    }
+
+    /**
+     * Identifies LinkedIn callback errors that represent explicit user cancellation.
+     *
+     * @param error callback error value
+     * @return whether the user cancelled login or authorization
+     */
+    private static boolean cancelledCallback(final String error) {
+        return "user_cancelled_login".equals(error) || "user_cancelled_authorize".equals(error);
+    }
+
+    /**
+     * Clears one transient byte array when present.
+     *
+     * @param value transient sensitive bytes or {@code null}
+     */
+    private static void clear(final byte[] value) {
+        if (value != null) {
+            Arrays.fill(value, (byte) 0);
+        }
+    }
+
+    /**
+     * Creates an already completed asynchronous result.
+     *
+     * @param outcome completed outcome
+     * @param <T>     successful value type
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Retrieves and validates the exact Discovery subset used privately by LinkedIn Source authentication.
+     *
+     * @param timeout shared end-to-end timeout
+     * @return empty success after fixed metadata validation
+     */
+    private CompletionStage<Outcome<Void>> discovery(final Timeout timeout) {
+        if (timeout.expired()) {
+            return completed(failed(ErrorCode._408, "LinkedIn Discovery has no remaining timeout"));
+        }
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                if (timeout.expired()) {
+                    return failed(ErrorCode._408, "LinkedIn Discovery exhausted its timeout");
+                }
+                final String endpoint = variant.targets().resolve(options).discovery().getOrNull().url().toString();
+                try (Response response = FabricX.http(Protocol.OIDC, timeout, services.policies()).url(endpoint)
+                        .method(Http.Method.GET).header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON).execute()) {
+                    validateDiscovery(response);
+                    return Outcome.succeeded(null);
+                }
+            } catch (RuntimeException cause) {
+                return failed(ErrorCode._502, "LinkedIn Discovery metadata validation failed");
+            }
+        }, services.executor());
+    }
+
+    /**
+     * Creates a implementation-neutral empty JSON object.
+     *
+     * @return immutable empty JSON object
+     */
+    private static JsonValue.ObjectValue emptyObject() {
+        return new JsonValue.ObjectValue(Map.of());
+    }
+
+    /**
+     * Creates a safe operational failure without response details.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive failure description
+     * @param <T>         expected successful value type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final Errors code, final String description) {
+        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
+    }
+
+    /**
+     * Creates a safe operational failure carrying only allow-listed protocol details.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive failure description
+     * @param details     safe error code and HTTP status values
+     * @param <T>         expected successful value type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(
+            final Errors code,
+            final String description,
+            final Map<String, JsonValue> details) {
+        return Outcome.failed(new Outcome.Failure(code, description, new JsonValue.ObjectValue(details)));
     }
 
     /**
@@ -755,32 +547,373 @@ public class LinkedInSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Runs token redemption, local ID Token verification, and UserInfo binding under one secret lease.
+     * Produces an external identity only after exact ID Token and UserInfo subject binding.
      *
-     * @param code    single-use authorization code
-     * @param secret  owned client-secret lease
-     * @param context immutable invocation context
-     * @param timeout shared end-to-end timeout
-     * @return fully verified LinkedIn identity
+     * @param userInfo standard LinkedIn UserInfo response
+     * @param claims   verified LinkedIn ID Token claims
+     * @param timeout  shared clock used to timestamp evidence
+     * @return verified external identity or a safe rejection
      */
-    private CompletionStage<Outcome<Identity>> authenticate(
-            final String code,
-            final SecretLease secret,
+    private Outcome<Identity> identity(
+            final UserInfoResponse userInfo,
+            final IdTokenClaims claims,
+            final Timeout timeout) {
+        if (!claims.subject().equals(userInfo.subject())) {
+            return rejected("LinkedIn UserInfo subject does not match the verified ID Token");
+        }
+        final Map<String, JsonValue> attributes = new LinkedHashMap<>();
+        try {
+            for (String name : IDENTITY_STRING_CLAIMS) {
+                final JsonValue value = userInfo.claims().values().get(name);
+                if (value != null) {
+                    if (!(value instanceof JsonValue.StringValue)) {
+                        throw new ValidateException("LinkedIn UserInfo string claim has an invalid JSON type");
+                    }
+                    attributes.put(name, value);
+                }
+            }
+            final JsonValue verified = userInfo.claims().values().get("email_verified");
+            if (verified != null) {
+                if (!(verified instanceof JsonValue.BooleanValue)) {
+                    throw new ValidateException("LinkedIn email_verified claim must be boolean");
+                }
+                attributes.put("email_verified", verified);
+            }
+        } catch (RuntimeException cause) {
+            return rejected("LinkedIn UserInfo claims are invalid");
+        }
+        final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
+                new Evidence.Claim(JwtClaims.SUBJECT, new JsonValue.StringValue(claims.subject()), claims.issuer(),
+                        timeout.clock().now()));
+        return Outcome.succeeded(
+                new Identity(sourceId, claims.subject(), new JsonValue.ObjectValue(attributes), List.of(evidence)));
+    }
+
+    /**
+     * Retrieves LinkedIn's JWK Set with response-directive caching and one explicit rotation-refresh path.
+     *
+     * @param timeout shared end-to-end timeout
+     * @param force   whether to bypass a still-fresh cache after unresolved protected {@code kid}
+     * @return current issuer-bound public JWK Set
+     */
+    private CompletionStage<Outcome<JwkSet>> jwks(final Timeout timeout, final boolean force) {
+        final Instant now = timeout.clock().now();
+        final JwkSet current = cachedJwkSet;
+        if (!force && current != null && now.isBefore(cachedJwkSetExpiresAt)) {
+            return completed(Outcome.succeeded(current));
+        }
+        return CompletableFuture.supplyAsync(() -> {
+            synchronized (jwkCacheMonitor) {
+                final Instant checkedAt = timeout.clock().now();
+                final JwkSet doubleChecked = cachedJwkSet;
+                if (!force && doubleChecked != null && checkedAt.isBefore(cachedJwkSetExpiresAt)) {
+                    return Outcome.succeeded(doubleChecked);
+                }
+                try {
+                    if (timeout.expired()) {
+                        return failed(ErrorCode._408, "LinkedIn JWK Set request has no remaining timeout");
+                    }
+                    final String endpoint = variant.targets().resolve(options).jwks().getOrNull().url().toString();
+                    final Response response = FabricX.http(Protocol.OIDC, timeout, services.policies()).url(endpoint)
+                            .method(Http.Method.GET).execute();
+                    final var control = response.cacheControl();
+                    final int maximumAge = control.maxAgeSeconds();
+                    final JwkSet fetched = jwkSetCodec.decode(response);
+                    if (!control.noCache() && !control.noStore() && maximumAge > 0) {
+                        cachedJwkSet = fetched;
+                        cachedJwkSetExpiresAt = checkedAt.plusSeconds(maximumAge);
+                    } else {
+                        cachedJwkSet = null;
+                        cachedJwkSetExpiresAt = Instant.EPOCH;
+                    }
+                    return Outcome.succeeded(fetched);
+                } catch (RuntimeException cause) {
+                    return failed(ErrorCode._502, "LinkedIn JWK Set endpoint request failed");
+                }
+            }
+        }, services.executor());
+    }
+
+    /**
+     * Creates a completed request-shape rejection.
+     *
+     * @param <S> expected successful response type
+     * @return completed rejection stage
+     */
+    private static <S> CompletionStage<Outcome<S>> mismatch() {
+        return completed(rejected("LinkedIn capability request is invalid"));
+    }
+
+    /**
+     * Creates a completed undeclared-capability rejection.
+     *
+     * @param <S> expected successful response type
+     * @return completed rejection stage
+     */
+    private static <S> CompletionStage<Outcome<S>> missing() {
+        return completed(rejected("LinkedIn capability is not declared"));
+    }
+
+    /**
+     * Creates one exact integral JSON number for safe failure details.
+     *
+     * @param value integral value
+     * @return JSON number value
+     */
+    private static JsonValue.NumberValue number(final long value) {
+        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
+    }
+
+    /**
+     * Strictly reads one bounded application/json LinkedIn response object.
+     *
+     * @param response response whose body remains owned by the caller
+     * @return implementation-neutral immutable JSON object
+     * @throws ValidateException if media type, size, JSON syntax, duplicate names, or root shape is invalid
+     */
+    private JsonValue.ObjectValue object(final Response response) {
+        final MediaType media = response.body().media();
+        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(media)) {
+            throw new ValidateException("LinkedIn response must use application/json");
+        }
+        final String charset = media.parameter(MediaType.CHARSET_PARAMETER);
+        if (charset != null && !Charset.UTF_8.equals(media.charset())) {
+            throw new ValidateException("LinkedIn JSON response charset must be UTF-8");
+        }
+        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._16, true);
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("LinkedIn response root must be a JSON object");
+        }
+        return object;
+    }
+
+    /**
+     * Reads one optional JSON string without type coercion.
+     *
+     * @param object decoded object
+     * @param name   exact member name
+     * @return string value or {@code null} when absent
+     * @throws ValidateException if a present member uses another JSON type
+     */
+    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value == null) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.StringValue string)) {
+            throw new ValidateException("LinkedIn response member must be a JSON string: " + name);
+        }
+        return string.value();
+    }
+
+    /**
+     * Validates callback target and transport and indexes every parameter exactly once.
+     *
+     * @param callback raw inbound callback
+     * @return typed callback values with member-shape metadata
+     * @throws ValidateException if target, method, source, or parameter multiplicity is invalid
+     */
+    private CallbackWire parameters(final Callback.Inbound callback) {
+        Assert.notNull(callback, "LinkedIn callback must not be null");
+        if (!sourceId.equals(callback.sourceId()) || callback.method() != Http.Method.GET
+                || !options.redirectUri().getOrNull().equals(callback.requestUri())) {
+            throw new ValidateException("LinkedIn callback transport or target is invalid");
+        }
+        final Map<String, String> values = new LinkedHashMap<>();
+        for (Callback.Parameter parameter : callback.parameters()) {
+            if (values.putIfAbsent(parameter.name(), parameter.value()) != null) {
+                throw new ValidateException("LinkedIn callback parameter names must be unique");
+            }
+        }
+        boolean knownMembers = true;
+        for (String member : values.keySet()) {
+            if (!OAuth2.Parameters.CODE.equals(member) && !OAuth2.Parameters.ERROR.equals(member)
+                    && !OAuth2.Parameters.ERROR_DESCRIPTION.equals(member) && !OAuth2.Parameters.STATE.equals(member)) {
+                knownMembers = false;
+                break;
+            }
+        }
+        return new CallbackWire(values.get(OAuth2.Parameters.CODE), values.get(OAuth2.Parameters.ERROR),
+                values.get(OAuth2.Parameters.ERROR_DESCRIPTION), values.get(OAuth2.Parameters.STATE), values.size(),
+                knownMembers, values.values().stream().anyMatch(String::isBlank));
+    }
+
+    /**
+     * Reads one positive exact integral JSON number.
+     *
+     * @param value JSON number candidate
+     * @param name  safe member name used in validation messages
+     * @return positive exact long value
+     * @throws ValidateException if the value is not a positive exact long
+     */
+    private static long positiveLong(final JsonValue value, final String name) {
+        if (!(value instanceof JsonValue.NumberValue number)) {
+            throw new ValidateException("LinkedIn response member must be a JSON number: " + name);
+        }
+        try {
+            final long decoded = number.value().longValueExact();
+            if (decoded <= 0L) {
+                throw new ValidateException("LinkedIn response lifetime must be positive: " + name);
+            }
+            return decoded;
+        } catch (ArithmeticException cause) {
+            throw new ValidateException("LinkedIn response lifetime must be an exact long: " + name, cause);
+        }
+    }
+
+    /**
+     * Validates private Discovery metadata before preparing an authorization redirect.
+     *
+     * @param initiation generated one-time browser security material
+     * @param context    immutable invocation context
+     * @param timeout    shared end-to-end timeout
+     * @return prepared redirect only after the frozen Discovery subset is confirmed
+     */
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
             final Context context,
             final Timeout timeout) {
-        final CompletionStage<Outcome<Identity>> stage = CompletableFuture
-                .supplyAsync(() -> sendToken(code, secret, timeout), services.executor())
-                .thenCompose(token -> switch (token) {
-                    case Outcome.Succeeded<OpenIdTokenResponse> success -> verifyToken(
-                            success.value(),
-                            context,
-                            timeout);
-                    case Outcome.Rejected<OpenIdTokenResponse> rejected -> completed(
-                            Outcome.rejected(rejected.failure()));
-                    case Outcome.Failed<OpenIdTokenResponse> failed -> completed(Outcome.failed(failed.failure()));
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                });
-        return stage.whenComplete((ignored, failure) -> secret.close());
+        return discovery(timeout).thenApply(discovered -> switch (discovered) {
+            case Outcome.Succeeded<Void> ignored -> prepare(initiation);
+            case Outcome.Rejected<Void> rejected -> Outcome.rejected(rejected.failure());
+            case Outcome.Failed<Void> failed -> Outcome.failed(failed.failure());
+            default -> throw new IllegalStateException("Unsupported Outcome implementation");
+        });
+    }
+
+    /**
+     * Creates the standard request model whose exact LinkedIn encoding omits unsupported nonce and PKCE parameters.
+     *
+     * @param initiation generated state and internally consumed OIDC correlation material
+     * @return prepared redirect or safe rejection
+     */
+    private Outcome<RedirectManager.Prepared> prepare(final RedirectManager.Initiation initiation) {
+        try {
+            final AuthorizationRequest authorization = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
+                    options.redirectUri(), Optional.of(new Scope(requestedScopes())), Optional.of(initiation.state()),
+                    Optional.empty(), Optional.empty(), emptyObject());
+            final String modelNonce = initiation.nonce().getOrNull();
+            if (modelNonce == null) {
+                return failed(ErrorCode._500, "LinkedIn browser flow did not create its internal OIDC correlation");
+            }
+            final AuthenticationRequest authentication = new AuthenticationRequest(authorization,
+                    Optional.of(modelNonce), Optional.empty(), Optional.empty(), Optional.empty(), List.of(),
+                    Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), emptyObject());
+            return Outcome.succeeded(
+                    new RedirectManager.Prepared(authorizationUrl(authentication).toString(), initiation.state()));
+        } catch (RuntimeException cause) {
+            return rejected("LinkedIn Authentication Request is invalid");
+        }
+    }
+
+    /**
+     * Creates a safe expected request or protocol rejection.
+     *
+     * @param description non-sensitive rejection description
+     * @param <T>         expected successful value type
+     * @return rejected outcome
+     */
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
+    }
+
+    /**
+     * Returns the immutable effective LinkedIn scopes.
+     *
+     * @return ordered explicit scopes or frozen manifest defaults
+     */
+    private List<String> requestedScopes() {
+        return options.scopes().isEmpty() ? variant.defaultScopes() : options.scopes();
+    }
+
+    /**
+     * Returns one required JSON member.
+     *
+     * @param object decoded object
+     * @param name   exact member name
+     * @return present member value
+     * @throws ValidateException if the member is absent
+     */
+    private static JsonValue required(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value == null) {
+            throw new ValidateException("LinkedIn response lacks required member: " + name);
+        }
+        return value;
+    }
+
+    /**
+     * Reads one required non-blank JSON string.
+     *
+     * @param object decoded object
+     * @param name   exact member name
+     * @return non-blank string value
+     * @throws ValidateException if the member is absent, blank, or another JSON type
+     */
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final String value = optionalString(object, name);
+        if (value == null || value.isBlank()) {
+            throw new ValidateException("LinkedIn response requires non-blank string member: " + name);
+        }
+        return value;
+    }
+
+    /**
+     * Converts one selected public RSA JWK through the existing bus-crypto key primitive.
+     *
+     * @param jwk selected public LinkedIn RSA JWK
+     * @return JCA RSA public verification key
+     * @throws ValidateException if key type, private-material boundary, modulus, or exponent is invalid
+     */
+    private static PublicKey rsaPublicKey(final Jwk jwk) {
+        if (!"RSA".equals(jwk.keyType()) || jwk.hasPrivateMaterial()) {
+            throw new ValidateException("LinkedIn ID Token requires a public RSA JWK");
+        }
+        final byte[] modulus = binary(jwk, "n");
+        final byte[] exponent = binary(jwk, "e");
+        try {
+            return Keeper.getRSAPublicKey(new BigInteger(1, modulus), new BigInteger(1, exponent));
+        } finally {
+            clear(modulus);
+            clear(exponent);
+        }
+    }
+
+    /**
+     * Copies the active client secret into a transient form value and clears intermediate characters.
+     *
+     * @param lease open client-secret lease
+     * @return transient form value
+     */
+    private static String secret(final SecretLease lease) {
+        final char[] material = lease.material();
+        try {
+            return new String(material);
+        } finally {
+            Arrays.fill(material, Symbol.C_NUL);
+        }
+    }
+
+    /**
+     * Selects one public RSA verification key using exact protected algorithm and key identifier metadata.
+     *
+     * @param keys   issuer-bound key set
+     * @param header validated compact-JWS protected header
+     * @return unique LinkedIn signing JWK
+     * @throws ValidateException if selection is empty, ambiguous, private, or contradicts optional JWK metadata
+     */
+    private Jwk select(final JwkSet keys, final JoseHeader header) {
+        final String keyId = header.keyId().orElseThrow(() -> new ValidateException("LinkedIn ID Token requires kid"));
+        final Jwk selected = jwkSelector.requireUnique(
+                keys,
+                new JwkSelector.Selection(Optional.of(keyId), JwaAlgorithm.RS256.name(), JwaAlgorithm.Kind.SIGNATURE,
+                        Optional.of(Builder.SIGNATURE), Optional.of(Builder.VERIFY), Optional.of("RSA")));
+        if (selected.hasPrivateMaterial() || selected.keyId().filter(keyId::equals).isEmpty()
+                || selected.algorithm().filter(value -> !JwaAlgorithm.RS256.name().equals(value)).isPresent()
+                || selected.publicKeyUse().filter(value -> !Builder.SIGNATURE.equals(value)).isPresent()) {
+            throw new ValidateException("LinkedIn JWK contradicts the protected RS256 selection");
+        }
+        return selected;
     }
 
     /**
@@ -820,6 +953,46 @@ public class LinkedInSourceAdapter implements VendorAdapter {
     }
 
     /**
+     * Extracts the unique state used to atomically consume the browser correlation.
+     *
+     * @param callback raw inbound callback captured by the external Web project
+     * @return non-blank state value
+     * @throws ValidateException if callback transport, target, multiplicity, or state is invalid
+     */
+    private String state(final Callback.Inbound callback) {
+        final CallbackWire values = parameters(callback);
+        final String state = values.state();
+        if (state == null || state.isBlank()) {
+            throw new ValidateException("LinkedIn callback requires a unique non-blank state");
+        }
+        return state;
+    }
+
+    /**
+     * Reads one required array of unique non-blank JSON strings.
+     *
+     * @param object decoded object
+     * @param name   exact array member name
+     * @return immutable values in wire order
+     * @throws ValidateException if the member is absent, wrongly typed, blank, or duplicated
+     */
+    private static List<String> strings(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = required(object, name);
+        if (!(value instanceof JsonValue.ArrayValue array)) {
+            throw new ValidateException("LinkedIn Discovery member must be an array: " + name);
+        }
+        final List<String> values = new ArrayList<>(array.values().size());
+        for (JsonValue item : array.values()) {
+            if (!(item instanceof JsonValue.StringValue string) || string.value().isBlank()
+                    || values.contains(string.value())) {
+                throw new ValidateException("LinkedIn Discovery array contains an invalid value: " + name);
+            }
+            values.add(string.value());
+        }
+        return List.copyOf(values);
+    }
+
+    /**
      * Strictly decodes LinkedIn's private token success or OAuth error representation.
      *
      * @param response owned token endpoint response
@@ -835,6 +1008,55 @@ public class LinkedInSourceAdapter implements VendorAdapter {
         } catch (RuntimeException cause) {
             return failed(ErrorCode._502, "LinkedIn token endpoint returned an invalid response");
         }
+    }
+
+    /**
+     * Classifies one strict LinkedIn OAuth token error without retaining diagnostic descriptions or response bodies.
+     *
+     * @param status HTTP response status
+     * @param object decoded error object
+     * @return rejected request or failed upstream operation
+     */
+    private Outcome<OpenIdTokenResponse> tokenError(final int status, final JsonValue.ObjectValue object) {
+        if (!object.values().containsKey(OAuth2.Parameters.ERROR) || object.values()
+                .size() != (object.values().containsKey(OAuth2.Parameters.ERROR_DESCRIPTION) ? 2 : 1)) {
+            throw new ValidateException("LinkedIn token error envelope is invalid");
+        }
+        final OAuth2ErrorCode error = new OAuth2ErrorCode(requiredString(object, OAuth2.Parameters.ERROR));
+        optionalString(object, OAuth2.Parameters.ERROR_DESCRIPTION);
+        final Map<String, JsonValue> details = Map
+                .of(OAuth2.Parameters.ERROR, new JsonValue.StringValue(error.value()), "status", number(status));
+        if (status == Http.Status.TOO_MANY_REQUESTS) {
+            return failed(ErrorCode._429, "LinkedIn token endpoint rate limited the request", details);
+        }
+        if (status >= Http.Status.INTERNAL_SERVER_ERROR) {
+            return failed(ErrorCode._502, "LinkedIn token endpoint returned an upstream error", details);
+        }
+        if (REJECTED_TOKEN_ERRORS.contains(error)) {
+            return Outcome.rejected(
+                    new Outcome.Failure(ErrorCode._400, "LinkedIn token endpoint rejected the request",
+                            new JsonValue.ObjectValue(details)));
+        }
+        return failed(ErrorCode._502, "LinkedIn token endpoint returned an unknown OAuth error", details);
+    }
+
+    /**
+     * Verifies that a LinkedIn token success contains only documented members.
+     *
+     * @param object decoded token response
+     * @return whether every present member has a registered token meaning
+     */
+    private static boolean tokenMembers(final JsonValue.ObjectValue object) {
+        for (String member : object.values().keySet()) {
+            final boolean known = switch (member) {
+                case OAuth2.Parameters.ACCESS_TOKEN, OpenIdConnect.Parameters.ID_TOKEN, OAuth2.Parameters.TOKEN_TYPE, OAuth2.Parameters.EXPIRES_IN, OAuth2.Parameters.SCOPE, OAuth2.Parameters.REFRESH_TOKEN, "refresh_token_expires_in" -> true;
+                default -> false;
+            };
+            if (!known) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -876,33 +1098,142 @@ public class LinkedInSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Classifies one strict LinkedIn OAuth token error without retaining diagnostic descriptions or response bodies.
+     * Retrieves a standard UserInfo response and binds its subject to the verified ID Token subject.
      *
-     * @param status HTTP response status
-     * @param object decoded error object
-     * @return rejected request or failed upstream operation
+     * @param token   private token response carrying the Bearer access token
+     * @param claims  cryptographically verified ID Token claims
+     * @param context immutable invocation context
+     * @param timeout shared end-to-end timeout
+     * @return verified external identity
      */
-    private Outcome<OpenIdTokenResponse> tokenError(final int status, final JsonValue.ObjectValue object) {
-        if (!object.values().containsKey(OAuth2.Parameters.ERROR) || object.values()
-                .size() != (object.values().containsKey(OAuth2.Parameters.ERROR_DESCRIPTION) ? 2 : 1)) {
-            throw new ValidateException("LinkedIn token error envelope is invalid");
+    private CompletionStage<Outcome<Identity>> userInfo(
+            final OpenIdTokenResponse token,
+            final IdTokenClaims claims,
+            final Context context,
+            final Timeout timeout) {
+        return standardAdapter
+                .invoke(OpenIdClientScheme.USERINFO, new UserInfoRequest(token.accessToken()), context, timeout)
+                .thenApply(outcome -> switch (outcome) {
+                    case Outcome.Succeeded<UserInfoResponse> success -> identity(success.value(), claims, timeout);
+                    case Outcome.Rejected<UserInfoResponse> rejected -> Outcome.rejected(rejected.failure());
+                    case Outcome.Failed<UserInfoResponse> failed -> Outcome.failed(failed.failure());
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                });
+    }
+
+    /**
+     * Validates the public Authentication Request shape supported by LinkedIn's current web product.
+     * <p>
+     * The framework model carries a nonce because it represents general OIDC. LinkedIn's current web contract does not
+     * register that parameter, so this Vendor manifest validates but does not transmit the model's nonce.
+     * </p>
+     *
+     * @param request standard request to inspect
+     * @return whether every transmitted member matches the frozen LinkedIn manifest
+     */
+    private boolean valid(final AuthenticationRequest request) {
+        if (request == null) {
+            return false;
         }
-        final OAuth2ErrorCode error = new OAuth2ErrorCode(requiredString(object, OAuth2.Parameters.ERROR));
-        optionalString(object, OAuth2.Parameters.ERROR_DESCRIPTION);
-        final Map<String, JsonValue> details = Map
-                .of(OAuth2.Parameters.ERROR, new JsonValue.StringValue(error.value()), "status", number(status));
-        if (status == Http.Status.TOO_MANY_REQUESTS) {
-            return failed(ErrorCode._429, "LinkedIn token endpoint rate limited the request", details);
+        final AuthorizationRequest authorization = request.authorizationRequest();
+        final Scope scope = authorization.scope().getOrNull();
+        return ResponseType.CODE.equals(authorization.responseType())
+                && options.clientId().equals(authorization.clientId())
+                && options.redirectUri().equals(authorization.redirectUri()) && scope != null
+                && requestedScopes().equals(scope.values()) && authorization.state().isPresent()
+                && authorization.codeChallenge().isEmpty() && authorization.codeChallengeMethod().isEmpty()
+                && authorization.extensions().values().isEmpty() && request.display().isEmpty()
+                && request.prompt().isEmpty() && request.maxAge().isEmpty() && request.uiLocales().isEmpty()
+                && request.idTokenHint().isEmpty() && request.loginHint().isEmpty() && request.acrValues().isEmpty()
+                && request.claims().isEmpty() && request.responseMode().isEmpty()
+                && request.extensions().values().isEmpty();
+    }
+
+    /**
+     * Validates LinkedIn's intentionally incomplete Discovery object without inventing absent metadata members.
+     *
+     * @param response owned Discovery HTTP response
+     * @throws ValidateException if status, media, endpoints, issuer, or required arrays differ from the frozen manifest
+     */
+    private void validateDiscovery(final Response response) {
+        if (response.code() != Http.Status.OK) {
+            throw new ValidateException("LinkedIn Discovery endpoint must return HTTP 200");
         }
-        if (status >= Http.Status.INTERNAL_SERVER_ERROR) {
-            return failed(ErrorCode._502, "LinkedIn token endpoint returned an upstream error", details);
+        final JsonValue.ObjectValue object = object(response);
+        final var resolvedTargets = variant.targets().resolve(options);
+        issuerValidator.validate(ISSUER, requiredString(object, "issuer"));
+        if (!resolvedTargets.authorization().getOrNull().url().toString()
+                .equals(requiredString(object, "authorization_endpoint"))
+                || !resolvedTargets.token().getOrNull().url().toString()
+                        .equals(requiredString(object, "token_endpoint"))
+                || !resolvedTargets.userInfo().getOrNull().url().toString()
+                        .equals(requiredString(object, "userinfo_endpoint"))
+                || !resolvedTargets.jwks().getOrNull().url().toString().equals(requiredString(object, "jwks_uri"))
+                || !strings(object, OAuth2.Metadata.RESPONSE_TYPES_SUPPORTED).equals(List.of(ResponseType.CODE.value()))
+                || !strings(object, "subject_types_supported").contains("pairwise")
+                || !strings(object, "id_token_signing_alg_values_supported").equals(List.of(JwaAlgorithm.RS256.name()))
+                || !strings(object, "scopes_supported").containsAll(List.of("openid", "profile", "email"))
+                || !strings(object, "claims_supported").containsAll(
+                        List.of(
+                                JwtClaims.ISSUER,
+                                JwtClaims.AUDIENCE,
+                                JwtClaims.ISSUED_AT,
+                                JwtClaims.EXPIRATION,
+                                JwtClaims.SUBJECT,
+                                "name",
+                                "given_name",
+                                "family_name",
+                                "picture",
+                                "email",
+                                "email_verified",
+                                "locale"))) {
+            throw new ValidateException("LinkedIn Discovery metadata differs from the frozen manifest");
         }
-        if (REJECTED_TOKEN_ERRORS.contains(error)) {
-            return Outcome.rejected(
-                    new Outcome.Failure(ErrorCode._400, "LinkedIn token endpoint rejected the request",
-                            new JsonValue.ObjectValue(details)));
+    }
+
+    /**
+     * Applies cryptographic verification and the exact LinkedIn issuer, audience, authorized-party, and time profile.
+     *
+     * @param token    private token response
+     * @param compact  sensitive compact ID Token
+     * @param selected selected public RSA JWK
+     * @param context  immutable invocation context
+     * @param timeout  shared end-to-end timeout
+     * @return UserInfo and identity stage after successful ID Token validation
+     */
+    private CompletionStage<Outcome<Identity>> verifyIdToken(
+            final OpenIdTokenResponse token,
+            final String compact,
+            final Jwk selected,
+            final Context context,
+            final Timeout timeout) {
+        final IdTokenClaims claims;
+        try {
+            final IdTokenCodec.Decoded decoded = idTokenCodec
+                    .decode(new IdToken(compact), new JwtVerifier.Signed(rsaPublicKey(selected), Set.of()));
+            claims = decoded.claims();
+            if (ISSUER.equals(claims.issuer())) {
+                issuerValidator.validate(ISSUER, claims.issuer());
+            } else if (HISTORICAL_ISSUER.equals(claims.issuer())) {
+                issuerValidator.validate(HISTORICAL_ISSUER, claims.issuer());
+            } else {
+                throw new ValidateException("LinkedIn ID Token issuer is not allow-listed");
+            }
+            if (!claims.audience().contains(options.clientId())) {
+                throw new ValidateException("LinkedIn ID Token audience omits the client identifier");
+            }
+            final String authorizedParty = claims.authorizedParty().getOrNull();
+            if (claims.audience().size() > 1 && authorizedParty == null) {
+                throw new ValidateException("LinkedIn multi-audience ID Token requires azp");
+            }
+            if (authorizedParty != null && !options.clientId().equals(authorizedParty)) {
+                throw new ValidateException("LinkedIn ID Token azp differs from the client identifier");
+            }
+            timeGuard.validateWindow(claims.issuedAt(), Optional.empty(), claims.expiration(), timeout);
+        } catch (RuntimeException cause) {
+            return completed(rejected("LinkedIn ID Token validation failed"));
         }
-        return failed(ErrorCode._502, "LinkedIn token endpoint returned an unknown OAuth error", details);
+        return userInfo(token, claims, context, timeout);
     }
 
     /**
@@ -977,337 +1308,6 @@ public class LinkedInSourceAdapter implements VendorAdapter {
                 default -> throw new IllegalStateException("Unsupported Outcome implementation");
             });
         }
-    }
-
-    /**
-     * Selects one public RSA verification key using exact protected algorithm and key identifier metadata.
-     *
-     * @param keys   issuer-bound key set
-     * @param header validated compact-JWS protected header
-     * @return unique LinkedIn signing JWK
-     * @throws ValidateException if selection is empty, ambiguous, private, or contradicts optional JWK metadata
-     */
-    private Jwk select(final JwkSet keys, final JoseHeader header) {
-        final String keyId = header.keyId().orElseThrow(() -> new ValidateException("LinkedIn ID Token requires kid"));
-        final Jwk selected = jwkSelector.requireUnique(
-                keys,
-                new JwkSelector.Selection(Optional.of(keyId), JwaAlgorithm.RS256.name(), JwaAlgorithm.Kind.SIGNATURE,
-                        Optional.of(Builder.SIGNATURE), Optional.of(Builder.VERIFY), Optional.of("RSA")));
-        if (selected.hasPrivateMaterial() || selected.keyId().filter(keyId::equals).isEmpty()
-                || selected.algorithm().filter(value -> !JwaAlgorithm.RS256.name().equals(value)).isPresent()
-                || selected.publicKeyUse().filter(value -> !Builder.SIGNATURE.equals(value)).isPresent()) {
-            throw new ValidateException("LinkedIn JWK contradicts the protected RS256 selection");
-        }
-        return selected;
-    }
-
-    /**
-     * Applies cryptographic verification and the exact LinkedIn issuer, audience, authorized-party, and time profile.
-     *
-     * @param token    private token response
-     * @param compact  sensitive compact ID Token
-     * @param selected selected public RSA JWK
-     * @param context  immutable invocation context
-     * @param timeout  shared end-to-end timeout
-     * @return UserInfo and identity stage after successful ID Token validation
-     */
-    private CompletionStage<Outcome<Identity>> verifyIdToken(
-            final OpenIdTokenResponse token,
-            final String compact,
-            final Jwk selected,
-            final Context context,
-            final Timeout timeout) {
-        final IdTokenClaims claims;
-        try {
-            final IdTokenCodec.Decoded decoded = idTokenCodec
-                    .decode(new IdToken(compact), new JwtVerifier.Signed(rsaPublicKey(selected), Set.of()));
-            claims = decoded.claims();
-            if (ISSUER.equals(claims.issuer())) {
-                issuerValidator.validate(ISSUER, claims.issuer());
-            } else if (HISTORICAL_ISSUER.equals(claims.issuer())) {
-                issuerValidator.validate(HISTORICAL_ISSUER, claims.issuer());
-            } else {
-                throw new ValidateException("LinkedIn ID Token issuer is not allow-listed");
-            }
-            if (!claims.audience().contains(options.clientId())) {
-                throw new ValidateException("LinkedIn ID Token audience omits the client identifier");
-            }
-            final String authorizedParty = claims.authorizedParty().getOrNull();
-            if (claims.audience().size() > 1 && authorizedParty == null) {
-                throw new ValidateException("LinkedIn multi-audience ID Token requires azp");
-            }
-            if (authorizedParty != null && !options.clientId().equals(authorizedParty)) {
-                throw new ValidateException("LinkedIn ID Token azp differs from the client identifier");
-            }
-            timeGuard.validateWindow(claims.issuedAt(), Optional.empty(), claims.expiration(), timeout);
-        } catch (RuntimeException cause) {
-            return completed(rejected("LinkedIn ID Token validation failed"));
-        }
-        return userInfo(token, claims, context, timeout);
-    }
-
-    /**
-     * Retrieves a standard UserInfo response and binds its subject to the verified ID Token subject.
-     *
-     * @param token   private token response carrying the Bearer access token
-     * @param claims  cryptographically verified ID Token claims
-     * @param context immutable invocation context
-     * @param timeout shared end-to-end timeout
-     * @return verified external identity
-     */
-    private CompletionStage<Outcome<Identity>> userInfo(
-            final OpenIdTokenResponse token,
-            final IdTokenClaims claims,
-            final Context context,
-            final Timeout timeout) {
-        return standardAdapter
-                .invoke(OpenIdClientScheme.USERINFO, new UserInfoRequest(token.accessToken()), context, timeout)
-                .thenApply(outcome -> switch (outcome) {
-                    case Outcome.Succeeded<UserInfoResponse> success -> identity(success.value(), claims, timeout);
-                    case Outcome.Rejected<UserInfoResponse> rejected -> Outcome.rejected(rejected.failure());
-                    case Outcome.Failed<UserInfoResponse> failed -> Outcome.failed(failed.failure());
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                });
-    }
-
-    /**
-     * Produces an external identity only after exact ID Token and UserInfo subject binding.
-     *
-     * @param userInfo standard LinkedIn UserInfo response
-     * @param claims   verified LinkedIn ID Token claims
-     * @param timeout  shared clock used to timestamp evidence
-     * @return verified external identity or a safe rejection
-     */
-    private Outcome<Identity> identity(
-            final UserInfoResponse userInfo,
-            final IdTokenClaims claims,
-            final Timeout timeout) {
-        if (!claims.subject().equals(userInfo.subject())) {
-            return rejected("LinkedIn UserInfo subject does not match the verified ID Token");
-        }
-        final Map<String, JsonValue> attributes = new LinkedHashMap<>();
-        try {
-            for (String name : IDENTITY_STRING_CLAIMS) {
-                final JsonValue value = userInfo.claims().values().get(name);
-                if (value != null) {
-                    if (!(value instanceof JsonValue.StringValue)) {
-                        throw new ValidateException("LinkedIn UserInfo string claim has an invalid JSON type");
-                    }
-                    attributes.put(name, value);
-                }
-            }
-            final JsonValue verified = userInfo.claims().values().get("email_verified");
-            if (verified != null) {
-                if (!(verified instanceof JsonValue.BooleanValue)) {
-                    throw new ValidateException("LinkedIn email_verified claim must be boolean");
-                }
-                attributes.put("email_verified", verified);
-            }
-        } catch (RuntimeException cause) {
-            return rejected("LinkedIn UserInfo claims are invalid");
-        }
-        final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
-                new Evidence.Claim(JwtClaims.SUBJECT, new JsonValue.StringValue(claims.subject()), claims.issuer(),
-                        timeout.clock().now()));
-        return Outcome.succeeded(
-                new Identity(sourceId, claims.subject(), new JsonValue.ObjectValue(attributes), List.of(evidence)));
-    }
-
-    /**
-     * Retrieves and validates the exact Discovery subset used privately by LinkedIn Source authentication.
-     *
-     * @param timeout shared end-to-end timeout
-     * @return empty success after fixed metadata validation
-     */
-    private CompletionStage<Outcome<Void>> discovery(final Timeout timeout) {
-        if (timeout.expired()) {
-            return completed(failed(ErrorCode._408, "LinkedIn Discovery has no remaining timeout"));
-        }
-        return CompletableFuture.supplyAsync(() -> {
-            try {
-                if (timeout.expired()) {
-                    return failed(ErrorCode._408, "LinkedIn Discovery exhausted its timeout");
-                }
-                final String endpoint = variant.targets().resolve(options).discovery().getOrNull().url().toString();
-                try (Response response = FabricX.http(Protocol.OIDC, timeout, services.policies()).url(endpoint)
-                        .method(Http.Method.GET).header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON).execute()) {
-                    validateDiscovery(response);
-                    return Outcome.succeeded(null);
-                }
-            } catch (RuntimeException cause) {
-                return failed(ErrorCode._502, "LinkedIn Discovery metadata validation failed");
-            }
-        }, services.executor());
-    }
-
-    /**
-     * Validates LinkedIn's intentionally incomplete Discovery object without inventing absent metadata members.
-     *
-     * @param response owned Discovery HTTP response
-     * @throws ValidateException if status, media, endpoints, issuer, or required arrays differ from the frozen manifest
-     */
-    private void validateDiscovery(final Response response) {
-        if (response.code() != Http.Status.OK) {
-            throw new ValidateException("LinkedIn Discovery endpoint must return HTTP 200");
-        }
-        final JsonValue.ObjectValue object = object(response);
-        final var resolvedTargets = variant.targets().resolve(options);
-        issuerValidator.validate(ISSUER, requiredString(object, "issuer"));
-        if (!resolvedTargets.authorization().getOrNull().url().toString()
-                .equals(requiredString(object, "authorization_endpoint"))
-                || !resolvedTargets.token().getOrNull().url().toString()
-                        .equals(requiredString(object, "token_endpoint"))
-                || !resolvedTargets.userInfo().getOrNull().url().toString()
-                        .equals(requiredString(object, "userinfo_endpoint"))
-                || !resolvedTargets.jwks().getOrNull().url().toString().equals(requiredString(object, "jwks_uri"))
-                || !strings(object, OAuth2.Metadata.RESPONSE_TYPES_SUPPORTED).equals(List.of(ResponseType.CODE.value()))
-                || !strings(object, "subject_types_supported").contains("pairwise")
-                || !strings(object, "id_token_signing_alg_values_supported").equals(List.of(JwaAlgorithm.RS256.name()))
-                || !strings(object, "scopes_supported").containsAll(List.of("openid", "profile", "email"))
-                || !strings(object, "claims_supported").containsAll(
-                        List.of(
-                                JwtClaims.ISSUER,
-                                JwtClaims.AUDIENCE,
-                                JwtClaims.ISSUED_AT,
-                                JwtClaims.EXPIRATION,
-                                JwtClaims.SUBJECT,
-                                "name",
-                                "given_name",
-                                "family_name",
-                                "picture",
-                                "email",
-                                "email_verified",
-                                "locale"))) {
-            throw new ValidateException("LinkedIn Discovery metadata differs from the frozen manifest");
-        }
-    }
-
-    /**
-     * Retrieves LinkedIn's JWK Set with response-directive caching and one explicit rotation-refresh path.
-     *
-     * @param timeout shared end-to-end timeout
-     * @param force   whether to bypass a still-fresh cache after unresolved protected {@code kid}
-     * @return current issuer-bound public JWK Set
-     */
-    private CompletionStage<Outcome<JwkSet>> jwks(final Timeout timeout, final boolean force) {
-        final Instant now = timeout.clock().now();
-        final JwkSet current = cachedJwkSet;
-        if (!force && current != null && now.isBefore(cachedJwkSetExpiresAt)) {
-            return completed(Outcome.succeeded(current));
-        }
-        return CompletableFuture.supplyAsync(() -> {
-            synchronized (jwkCacheMonitor) {
-                final Instant checkedAt = timeout.clock().now();
-                final JwkSet doubleChecked = cachedJwkSet;
-                if (!force && doubleChecked != null && checkedAt.isBefore(cachedJwkSetExpiresAt)) {
-                    return Outcome.succeeded(doubleChecked);
-                }
-                try {
-                    if (timeout.expired()) {
-                        return failed(ErrorCode._408, "LinkedIn JWK Set request has no remaining timeout");
-                    }
-                    final String endpoint = variant.targets().resolve(options).jwks().getOrNull().url().toString();
-                    final Response response = FabricX.http(Protocol.OIDC, timeout, services.policies()).url(endpoint)
-                            .method(Http.Method.GET).execute();
-                    final var control = response.cacheControl();
-                    final int maximumAge = control.maxAgeSeconds();
-                    final JwkSet fetched = jwkSetCodec.decode(response);
-                    if (!control.noCache() && !control.noStore() && maximumAge > 0) {
-                        cachedJwkSet = fetched;
-                        cachedJwkSetExpiresAt = checkedAt.plusSeconds(maximumAge);
-                    } else {
-                        cachedJwkSet = null;
-                        cachedJwkSetExpiresAt = Instant.EPOCH;
-                    }
-                    return Outcome.succeeded(fetched);
-                } catch (RuntimeException cause) {
-                    return failed(ErrorCode._502, "LinkedIn JWK Set endpoint request failed");
-                }
-            }
-        }, services.executor());
-    }
-
-    /**
-     * Validates one exact LinkedIn callback success or registered cancellation branch.
-     *
-     * @param callback raw inbound callback
-     * @return immutable unique callback values
-     * @throws ValidateException if target, transport, branch, multiplicity, or values are invalid
-     */
-    private CallbackWire callback(final Callback.Inbound callback) {
-        final CallbackWire values = parameters(callback);
-        final boolean success = values.code() != null && values.error() == null && values.errorDescription() == null
-                && values.memberCount() == 2;
-        final boolean error = values.code() == null && values.error() != null
-                && values.memberCount() == (values.errorDescription() == null ? 2 : 3);
-        if ((!success && !error) || !values.knownMembers() || values.blank()) {
-            throw new ValidateException("LinkedIn callback must contain one exact success or error branch");
-        }
-        return values;
-    }
-
-    /**
-     * Validates callback target and transport and indexes every parameter exactly once.
-     *
-     * @param callback raw inbound callback
-     * @return typed callback values with member-shape metadata
-     * @throws ValidateException if target, method, source, or parameter multiplicity is invalid
-     */
-    private CallbackWire parameters(final Callback.Inbound callback) {
-        Assert.notNull(callback, "LinkedIn callback must not be null");
-        if (!sourceId.equals(callback.sourceId()) || callback.method() != Http.Method.GET
-                || !options.redirectUri().getOrNull().equals(callback.requestUri())) {
-            throw new ValidateException("LinkedIn callback transport or target is invalid");
-        }
-        final Map<String, String> values = new LinkedHashMap<>();
-        for (Callback.Parameter parameter : callback.parameters()) {
-            if (values.putIfAbsent(parameter.name(), parameter.value()) != null) {
-                throw new ValidateException("LinkedIn callback parameter names must be unique");
-            }
-        }
-        boolean knownMembers = true;
-        for (String member : values.keySet()) {
-            if (!OAuth2.Parameters.CODE.equals(member) && !OAuth2.Parameters.ERROR.equals(member)
-                    && !OAuth2.Parameters.ERROR_DESCRIPTION.equals(member) && !OAuth2.Parameters.STATE.equals(member)) {
-                knownMembers = false;
-                break;
-            }
-        }
-        return new CallbackWire(values.get(OAuth2.Parameters.CODE), values.get(OAuth2.Parameters.ERROR),
-                values.get(OAuth2.Parameters.ERROR_DESCRIPTION), values.get(OAuth2.Parameters.STATE), values.size(),
-                knownMembers, values.values().stream().anyMatch(String::isBlank));
-    }
-
-    /**
-     * Strictly reads one bounded application/json LinkedIn response object.
-     *
-     * @param response response whose body remains owned by the caller
-     * @return implementation-neutral immutable JSON object
-     * @throws ValidateException if media type, size, JSON syntax, duplicate names, or root shape is invalid
-     */
-    private JsonValue.ObjectValue object(final Response response) {
-        final MediaType media = response.body().media();
-        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(media)) {
-            throw new ValidateException("LinkedIn response must use application/json");
-        }
-        final String charset = media.parameter(MediaType.CHARSET_PARAMETER);
-        if (charset != null && !Charset.UTF_8.equals(media.charset())) {
-            throw new ValidateException("LinkedIn JSON response charset must be UTF-8");
-        }
-        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._16, true);
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("LinkedIn response root must be a JSON object");
-        }
-        return object;
-    }
-
-    /**
-     * Returns the immutable effective LinkedIn scopes.
-     *
-     * @return ordered explicit scopes or frozen manifest defaults
-     */
-    private List<String> requestedScopes() {
-        return options.scopes().isEmpty() ? variant.defaultScopes() : options.scopes();
     }
 
     /**

@@ -110,27 +110,6 @@ public class JsonMessageValueConverter extends AbstractGenericHttpMessageConvert
     }
 
     /**
-     * Creates a JSON converter with the supplied target class and package rules.
-     *
-     * @param provider     application-wide JSON provider
-     * @param allowedTypes comma-separated target class and package rules
-     * @return configured JSON converter
-     */
-    public static JsonMessageValueConverter withAllowedTypes(JsonProvider provider, String allowedTypes) {
-        return new JsonMessageValueConverter(provider, JsonTypeMatcher.of(allowedTypes)::matches);
-    }
-
-    /**
-     * Returns the diagnostic name including the selected JSON provider.
-     *
-     * @return converter name
-     */
-    @Override
-    public String name() {
-        return "BusJson" + Symbol.BRACKET_LEFT + provider.type() + Symbol.BRACKET_RIGHT;
-    }
-
-    /**
      * Gives the Bus JSON converter priority over the default MVC converters.
      *
      * @return converter order
@@ -141,14 +120,13 @@ public class JsonMessageValueConverter extends AbstractGenericHttpMessageConvert
     }
 
     /**
-     * Leaves raw strings and byte arrays to the text and binary converters.
+     * Returns the diagnostic name including the selected JSON provider.
      *
-     * @param type requested input or output type
-     * @return whether the JSON converter handles this type
+     * @return converter name
      */
     @Override
-    protected boolean supports(Class<?> type) {
-        return RequestBinding.jsonValue(type);
+    public String name() {
+        return "BusJson" + Symbol.BRACKET_LEFT + provider.type() + Symbol.BRACKET_RIGHT;
     }
 
     /**
@@ -190,6 +168,17 @@ public class JsonMessageValueConverter extends AbstractGenericHttpMessageConvert
     }
 
     /**
+     * Leaves raw strings and byte arrays to the text and binary converters.
+     *
+     * @param type requested input or output type
+     * @return whether the JSON converter handles this type
+     */
+    @Override
+    protected boolean supports(Class<?> type) {
+        return RequestBinding.jsonValue(type);
+    }
+
+    /**
      * Serializes a response value as UTF-8 JSON and writes it to the HTTP response body.
      *
      * @param value         response body value to serialize
@@ -206,6 +195,17 @@ public class JsonMessageValueConverter extends AbstractGenericHttpMessageConvert
         } catch (RuntimeException e) {
             throw new HttpMessageNotWritableException("JSON serialization failed", e);
         }
+    }
+
+    /**
+     * Creates a JSON converter with the supplied target class and package rules.
+     *
+     * @param provider     application-wide JSON provider
+     * @param allowedTypes comma-separated target class and package rules
+     * @return configured JSON converter
+     */
+    public static JsonMessageValueConverter withAllowedTypes(JsonProvider provider, String allowedTypes) {
+        return new JsonMessageValueConverter(provider, JsonTypeMatcher.of(allowedTypes)::matches);
     }
 
 }

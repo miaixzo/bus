@@ -167,89 +167,6 @@ public class DnsDotEndpoint implements AutoCloseable, Lifecycle {
     }
 
     /**
-     * Compares a candidate v2 header with the fixed PROXY protocol signature.
-     *
-     * @param header candidate v2 header
-     * @return true when the signature matches
-     */
-    private static boolean proxyV2Signature(final byte[] header) {
-        for (int index = 0; index < PROXY_V2_SIGNATURE.length; index++) {
-            if (header[index] != PROXY_V2_SIGNATURE[index]) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Creates a TLS policy whose ALPN list is fixed to DNS-over-TLS.
-     *
-     * @param policy configured TLS policy
-     * @return policy with preserved TLS material and fixed DoT ALPN
-     */
-    private static TlsPolicy dotPolicy(final TlsPolicy policy) {
-        final TlsSettings source = policy.settings();
-        final TlsSettings.Builder builder = TlsSettings.builder().versions(source.versions())
-                .clientAuth(source.clientAuthMode()).verifyHostname(source.verifyHostname())
-                .certificate(source.certificate()).applicationProtocols(List.of(ALPN)).supportsTlsExtensions(true);
-        if (source.ciphers().isEmpty()) {
-            builder.allEnabledCipherSuites();
-        } else {
-            builder.ciphers(source.ciphers());
-        }
-        return TlsPolicy.of(policy.context(), builder.build());
-    }
-
-    /**
-     * Returns the peer address of an accepted channel.
-     *
-     * @param channel accepted AIO channel
-     * @return peer IP address, or {@code null} when unavailable
-     */
-    private static InetAddress remoteAddress(final AioChannel channel) {
-        final SocketAddress remote = channel.remote();
-        return remote instanceof InetSocketAddress address ? address.getAddress() : null;
-    }
-
-    /**
-     * Closes a resource while preserving the caller's primary failure.
-     *
-     * @param closeable resource to close
-     */
-    private static void closeQuietly(final AutoCloseable closeable) {
-        IoKit.closeQuietly(closeable);
-    }
-
-    /**
-     * Starts the DoT endpoint.
-     *
-     * @return this endpoint
-     */
-    public DnsDotEndpoint start() {
-        if (closed.get()) {
-            throw new StatefulException("DNS-over-TLS endpoint is closed");
-        }
-        if (!started.compareAndSet(false, true)) {
-            throw new StatefulException("DNS-over-TLS endpoint can only be started once");
-        }
-        AioGroup openedGroup = null;
-        AioServer openedServer = null;
-        try {
-            openedGroup = AioGroup.create(options.ioThreads());
-            openedServer = AioProvider.system().openAsyncServer(bindAddress(), openedGroup, null, socketOptions())
-                    .start(this::accept);
-            group = openedGroup;
-            server = openedServer;
-            return this;
-        } catch (final RuntimeException e) {
-            closeQuietly(openedServer);
-            closeQuietly(openedGroup);
-            started.set(false);
-            throw e;
-        }
-    }
-
-    /**
      * Closes the DoT endpoint and every accepted channel.
      */
     @Override
@@ -287,6 +204,35 @@ public class DnsDotEndpoint implements AutoCloseable, Lifecycle {
     }
 
     /**
+     * Starts the DoT endpoint.
+     *
+     * @return this endpoint
+     */
+    public DnsDotEndpoint start() {
+        if (closed.get()) {
+            throw new StatefulException("DNS-over-TLS endpoint is closed");
+        }
+        if (!started.compareAndSet(false, true)) {
+            throw new StatefulException("DNS-over-TLS endpoint can only be started once");
+        }
+        AioGroup openedGroup = null;
+        AioServer openedServer = null;
+        try {
+            openedGroup = AioGroup.create(options.ioThreads());
+            openedServer = AioProvider.system().openAsyncServer(bindAddress(), openedGroup, null, socketOptions())
+                    .start(this::accept);
+            group = openedGroup;
+            server = openedServer;
+            return this;
+        } catch (final RuntimeException e) {
+            closeQuietly(openedServer);
+            closeQuietly(openedGroup);
+            started.set(false);
+            throw e;
+        }
+    }
+
+    /**
      * Accepts one AIO channel and starts its TLS connection loop.
      *
      * @param channel accepted AIO channel
@@ -300,6 +246,65 @@ public class DnsDotEndpoint implements AutoCloseable, Lifecycle {
         final Thread thread = ThreadKit
                 .newThread(() -> clientLoop(channel), "fabric-dns-dot-client-" + endpoint.port(), true);
         thread.start();
+    }
+
+    /**
+     * Waits for an asynchronous operation with the configured idle timeout.
+     *
+     * @param future operation future
+     * @param <T>    operation result type
+     * @return operation result
+     * @throws IOException if the operation fails, is interrupted, or times out
+     */
+    private <T> T await(final CompletableFuture<T> future) throws IOException {
+        try {
+            return future.get(timeoutMillis(), TimeUnit.MILLISECONDS);
+        } catch (final InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("DNS-over-TLS operation was interrupted", e);
+        } catch (final ExecutionException e) {
+            throw new IOException("DNS-over-TLS operation failed", e.getCause());
+        } catch (final TimeoutException e) {
+            throw new IOException("DNS-over-TLS operation timed out", e);
+        }
+    }
+
+    /**
+     * Creates a Fabric address for the AIO listener.
+     *
+     * @return TCP bind address
+     */
+    private Address bindAddress() {
+        return endpoint.fabricAddress(Protocol.TCP);
+    }
+
+    /**
+     * Resolves the effective client address from a TLS plaintext PROXY header or raw peer address.
+     *
+     * @param input      TLS plaintext input
+     * @param rawChannel accepted raw AIO channel
+     * @return effective client IP address, or {@code null} when unavailable
+     * @throws IOException if PROXY probing fails
+     */
+    private InetAddress clientAddress(final PrefetchedInput input, final AioChannel rawChannel) throws IOException {
+        final Integer first = input.readByte();
+        if (first == null) {
+            return remoteAddress(rawChannel);
+        }
+        final Integer second = input.readByte();
+        if (second == null) {
+            input.unread(first);
+            return remoteAddress(rawChannel);
+        }
+        if (first == 'P' && second == 'R') {
+            return proxyV1Address(input, first, second, rawChannel);
+        }
+        if (first == 0x0d && second == 0x0a) {
+            return proxyV2Address(input, first, second, rawChannel);
+        }
+        input.unread(second);
+        input.unread(first);
+        return remoteAddress(rawChannel);
     }
 
     /**
@@ -333,63 +338,45 @@ public class DnsDotEndpoint implements AutoCloseable, Lifecycle {
     }
 
     /**
-     * Serves length-prefixed DNS messages over an established TLS channel.
+     * Closes a resource while preserving the caller's primary failure.
      *
-     * @param tlsChannel established TLS channel
-     * @param rawChannel accepted raw AIO channel used for peer metadata
-     * @throws IOException if DNS stream IO fails
+     * @param closeable resource to close
      */
-    private void serve(final TlsChannel tlsChannel, final AioChannel rawChannel) throws IOException {
-        final PrefetchedInput input = new PrefetchedInput(tlsChannel);
-        final InetAddress clientAddress = clientAddress(input, rawChannel);
-        while (!closed.get() && tlsChannel.opened()) {
-            final byte[] prefix = input.readExact(DnsCodec.STREAM_LENGTH_PREFIX_BYTES);
-            if (prefix == null) {
-                return;
-            }
-            final int length = DnsCodec.readUnsignedShort(prefix, 0);
-            if (length <= 0 || length > options.tcpMaxFrameBytes()) {
-                return;
-            }
-            final byte[] request = input.readExact(length);
-            if (request == null) {
-                return;
-            }
-            final byte[] response = handler.handle(request, clientAddress);
-            if (response.length > options.tcpMaxFrameBytes()) {
-                return;
-            }
-            writeFrame(tlsChannel, response);
-        }
+    private static void closeQuietly(final AutoCloseable closeable) {
+        IoKit.closeQuietly(closeable);
     }
 
     /**
-     * Resolves the effective client address from a TLS plaintext PROXY header or raw peer address.
+     * Creates a TLS policy whose ALPN list is fixed to DNS-over-TLS.
      *
-     * @param input      TLS plaintext input
-     * @param rawChannel accepted raw AIO channel
-     * @return effective client IP address, or {@code null} when unavailable
-     * @throws IOException if PROXY probing fails
+     * @param policy configured TLS policy
+     * @return policy with preserved TLS material and fixed DoT ALPN
      */
-    private InetAddress clientAddress(final PrefetchedInput input, final AioChannel rawChannel) throws IOException {
-        final Integer first = input.readByte();
-        if (first == null) {
-            return remoteAddress(rawChannel);
+    private static TlsPolicy dotPolicy(final TlsPolicy policy) {
+        final TlsSettings source = policy.settings();
+        final TlsSettings.Builder builder = TlsSettings.builder().versions(source.versions())
+                .clientAuth(source.clientAuthMode()).verifyHostname(source.verifyHostname())
+                .certificate(source.certificate()).applicationProtocols(List.of(ALPN)).supportsTlsExtensions(true);
+        if (source.ciphers().isEmpty()) {
+            builder.allEnabledCipherSuites();
+        } else {
+            builder.ciphers(source.ciphers());
         }
-        final Integer second = input.readByte();
-        if (second == null) {
-            input.unread(first);
-            return remoteAddress(rawChannel);
+        return TlsPolicy.of(policy.context(), builder.build());
+    }
+
+    /**
+     * Creates peer metadata for the TLS server engine.
+     *
+     * @param rawChannel accepted raw AIO channel
+     * @return TLS peer address metadata
+     */
+    private Address peerAddress(final AioChannel rawChannel) {
+        final SocketAddress remote = rawChannel.remote();
+        if (remote instanceof InetSocketAddress address) {
+            return new Address(Protocol.TLS.name, address.getHostString(), address.getPort(), Symbol.SLASH);
         }
-        if (first == 'P' && second == 'R') {
-            return proxyV1Address(input, first, second, rawChannel);
-        }
-        if (first == 0x0d && second == 0x0a) {
-            return proxyV2Address(input, first, second, rawChannel);
-        }
-        input.unread(second);
-        input.unread(first);
-        return remoteAddress(rawChannel);
+        return endpoint.fabricAddress(Protocol.TLS);
     }
 
     /**
@@ -486,6 +473,94 @@ public class DnsDotEndpoint implements AutoCloseable, Lifecycle {
     }
 
     /**
+     * Compares a candidate v2 header with the fixed PROXY protocol signature.
+     *
+     * @param header candidate v2 header
+     * @return true when the signature matches
+     */
+    private static boolean proxyV2Signature(final byte[] header) {
+        for (int index = 0; index < PROXY_V2_SIGNATURE.length; index++) {
+            if (header[index] != PROXY_V2_SIGNATURE[index]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Returns the peer address of an accepted channel.
+     *
+     * @param channel accepted AIO channel
+     * @return peer IP address, or {@code null} when unavailable
+     */
+    private static InetAddress remoteAddress(final AioChannel channel) {
+        final SocketAddress remote = channel.remote();
+        return remote instanceof InetSocketAddress address ? address.getAddress() : null;
+    }
+
+    /**
+     * Serves length-prefixed DNS messages over an established TLS channel.
+     *
+     * @param tlsChannel established TLS channel
+     * @param rawChannel accepted raw AIO channel used for peer metadata
+     * @throws IOException if DNS stream IO fails
+     */
+    private void serve(final TlsChannel tlsChannel, final AioChannel rawChannel) throws IOException {
+        final PrefetchedInput input = new PrefetchedInput(tlsChannel);
+        final InetAddress clientAddress = clientAddress(input, rawChannel);
+        while (!closed.get() && tlsChannel.opened()) {
+            final byte[] prefix = input.readExact(DnsCodec.STREAM_LENGTH_PREFIX_BYTES);
+            if (prefix == null) {
+                return;
+            }
+            final int length = DnsCodec.readUnsignedShort(prefix, 0);
+            if (length <= 0 || length > options.tcpMaxFrameBytes()) {
+                return;
+            }
+            final byte[] request = input.readExact(length);
+            if (request == null) {
+                return;
+            }
+            final byte[] response = handler.handle(request, clientAddress);
+            if (response.length > options.tcpMaxFrameBytes()) {
+                return;
+            }
+            writeFrame(tlsChannel, response);
+        }
+    }
+
+    /**
+     * Creates AIO socket options from DNS DoT settings.
+     *
+     * @return socket options
+     */
+    private SocketOptions socketOptions() {
+        return SocketOptions.builder().ioThreads(options.ioThreads())
+                .readBufferSize(Math.min(options.tcpMaxFrameBytes(), 8192))
+                .writeChunkSize(Math.min(options.tcpMaxFrameBytes(), 8192)).idleTimeout(options.tcpIdleTimeout())
+                .build();
+    }
+
+    /**
+     * Creates TLS timeouts from DNS transport settings.
+     *
+     * @return timeout policy for TLS handshakes and plaintext IO
+     */
+    private Timeout timeout() {
+        final Duration timeout = options.tcpIdleTimeout();
+        return Timeout.of(timeout);
+    }
+
+    /**
+     * Returns the configured idle timeout in milliseconds.
+     *
+     * @return positive idle timeout milliseconds
+     */
+    private long timeoutMillis() {
+        return Math.max(1L, options.tcpIdleTimeout().toMillis());
+    }
+
+    /**
      * Writes a DNS TCP-style response frame over TLS.
      *
      * @param conduit  established TLS channel
@@ -501,81 +576,6 @@ public class DnsDotEndpoint implements AutoCloseable, Lifecycle {
         if (written == null || written != frame.length) {
             throw new IOException("DNS-over-TLS write ended before the frame completed");
         }
-    }
-
-    /**
-     * Waits for an asynchronous operation with the configured idle timeout.
-     *
-     * @param future operation future
-     * @param <T>    operation result type
-     * @return operation result
-     * @throws IOException if the operation fails, is interrupted, or times out
-     */
-    private <T> T await(final CompletableFuture<T> future) throws IOException {
-        try {
-            return future.get(timeoutMillis(), TimeUnit.MILLISECONDS);
-        } catch (final InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("DNS-over-TLS operation was interrupted", e);
-        } catch (final ExecutionException e) {
-            throw new IOException("DNS-over-TLS operation failed", e.getCause());
-        } catch (final TimeoutException e) {
-            throw new IOException("DNS-over-TLS operation timed out", e);
-        }
-    }
-
-    /**
-     * Returns the configured idle timeout in milliseconds.
-     *
-     * @return positive idle timeout milliseconds
-     */
-    private long timeoutMillis() {
-        return Math.max(1L, options.tcpIdleTimeout().toMillis());
-    }
-
-    /**
-     * Creates TLS timeouts from DNS transport settings.
-     *
-     * @return timeout policy for TLS handshakes and plaintext IO
-     */
-    private Timeout timeout() {
-        final Duration timeout = options.tcpIdleTimeout();
-        return Timeout.of(timeout);
-    }
-
-    /**
-     * Creates a Fabric address for the AIO listener.
-     *
-     * @return TCP bind address
-     */
-    private Address bindAddress() {
-        return endpoint.fabricAddress(Protocol.TCP);
-    }
-
-    /**
-     * Creates peer metadata for the TLS server engine.
-     *
-     * @param rawChannel accepted raw AIO channel
-     * @return TLS peer address metadata
-     */
-    private Address peerAddress(final AioChannel rawChannel) {
-        final SocketAddress remote = rawChannel.remote();
-        if (remote instanceof InetSocketAddress address) {
-            return new Address(Protocol.TLS.name, address.getHostString(), address.getPort(), Symbol.SLASH);
-        }
-        return endpoint.fabricAddress(Protocol.TLS);
-    }
-
-    /**
-     * Creates AIO socket options from DNS DoT settings.
-     *
-     * @return socket options
-     */
-    private SocketOptions socketOptions() {
-        return SocketOptions.builder().ioThreads(options.ioThreads())
-                .readBufferSize(Math.min(options.tcpMaxFrameBytes(), 8192))
-                .writeChunkSize(Math.min(options.tcpMaxFrameBytes(), 8192)).idleTimeout(options.tcpIdleTimeout())
-                .build();
     }
 
     /**

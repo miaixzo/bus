@@ -58,62 +58,6 @@ public class CompressBuilder {
     }
 
     /**
-     * Gets a compression output stream for compressing specified content. Supported formats include:
-     * <ul>
-     * <li>{@value CompressorStreamFactory#GZIP}</li>
-     * <li>{@value CompressorStreamFactory#BZIP2}</li>
-     * <li>{@value CompressorStreamFactory#XZ}</li>
-     * <li>{@value CompressorStreamFactory#PACK200}</li>
-     * <li>{@value CompressorStreamFactory#SNAPPY_FRAMED}</li>
-     * <li>{@value CompressorStreamFactory#LZ4_BLOCK}</li>
-     * <li>{@value CompressorStreamFactory#LZ4_FRAMED}</li>
-     * <li>{@value CompressorStreamFactory#ZSTANDARD}</li>
-     * <li>{@value CompressorStreamFactory#DEFLATE}</li>
-     * </ul>
-     *
-     * @param compressorName The name of the compressor, see: {@link CompressorStreamFactory}.
-     * @param out            The output stream, which can be to memory, a network, or a file.
-     * @return A {@link CompressorOutputStream}.
-     */
-    public static CompressorOutputStream getOut(final String compressorName, final OutputStream out) {
-        try {
-            return new CompressorStreamFactory().createCompressorOutputStream(compressorName, out);
-        } catch (final CompressorException e) {
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Gets a compression input stream for decompressing specified content. Supported formats include:
-     * <ul>
-     * <li>{@value CompressorStreamFactory#GZIP}</li>
-     * <li>{@value CompressorStreamFactory#BZIP2}</li>
-     * <li>{@value CompressorStreamFactory#XZ}</li>
-     * <li>{@value CompressorStreamFactory#PACK200}</li>
-     * <li>{@value CompressorStreamFactory#SNAPPY_FRAMED}</li>
-     * <li>{@value CompressorStreamFactory#LZ4_BLOCK}</li>
-     * <li>{@value CompressorStreamFactory#LZ4_FRAMED}</li>
-     * <li>{@value CompressorStreamFactory#ZSTANDARD}</li>
-     * <li>{@value CompressorStreamFactory#DEFLATE}</li>
-     * </ul>
-     *
-     * @param compressorName The name of the compressor, see: {@link CompressorStreamFactory}. null means auto-detect.
-     * @param in             The input stream.
-     * @return A {@link CompressorInputStream}.
-     */
-    public static CompressorInputStream getIn(String compressorName, InputStream in) {
-        in = IoKit.toMarkSupport(in);
-        try {
-            if (StringKit.isBlank(compressorName)) {
-                compressorName = CompressorStreamFactory.detect(in);
-            }
-            return new CompressorStreamFactory().createCompressorInputStream(compressorName, in);
-        } catch (final CompressorException e) {
-            throw new InternalException(e);
-        }
-    }
-
-    /**
      * Creates an archiver. Supported formats:
      * <ul>
      * <li>{@link ArchiveStreamFactory#AR}</li>
@@ -288,6 +232,62 @@ public class CompressBuilder {
         }
 
         return entryName;
+    }
+
+    /**
+     * Gets a compression input stream for decompressing specified content. Supported formats include:
+     * <ul>
+     * <li>{@value CompressorStreamFactory#GZIP}</li>
+     * <li>{@value CompressorStreamFactory#BZIP2}</li>
+     * <li>{@value CompressorStreamFactory#XZ}</li>
+     * <li>{@value CompressorStreamFactory#PACK200}</li>
+     * <li>{@value CompressorStreamFactory#SNAPPY_FRAMED}</li>
+     * <li>{@value CompressorStreamFactory#LZ4_BLOCK}</li>
+     * <li>{@value CompressorStreamFactory#LZ4_FRAMED}</li>
+     * <li>{@value CompressorStreamFactory#ZSTANDARD}</li>
+     * <li>{@value CompressorStreamFactory#DEFLATE}</li>
+     * </ul>
+     *
+     * @param compressorName The name of the compressor, see: {@link CompressorStreamFactory}. null means auto-detect.
+     * @param in             The input stream.
+     * @return A {@link CompressorInputStream}.
+     */
+    public static CompressorInputStream getIn(String compressorName, InputStream in) {
+        in = IoKit.toMarkSupport(in);
+        try {
+            if (StringKit.isBlank(compressorName)) {
+                compressorName = CompressorStreamFactory.detect(in);
+            }
+            return new CompressorStreamFactory().createCompressorInputStream(compressorName, in);
+        } catch (final CompressorException e) {
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Gets a compression output stream for compressing specified content. Supported formats include:
+     * <ul>
+     * <li>{@value CompressorStreamFactory#GZIP}</li>
+     * <li>{@value CompressorStreamFactory#BZIP2}</li>
+     * <li>{@value CompressorStreamFactory#XZ}</li>
+     * <li>{@value CompressorStreamFactory#PACK200}</li>
+     * <li>{@value CompressorStreamFactory#SNAPPY_FRAMED}</li>
+     * <li>{@value CompressorStreamFactory#LZ4_BLOCK}</li>
+     * <li>{@value CompressorStreamFactory#LZ4_FRAMED}</li>
+     * <li>{@value CompressorStreamFactory#ZSTANDARD}</li>
+     * <li>{@value CompressorStreamFactory#DEFLATE}</li>
+     * </ul>
+     *
+     * @param compressorName The name of the compressor, see: {@link CompressorStreamFactory}.
+     * @param out            The output stream, which can be to memory, a network, or a file.
+     * @return A {@link CompressorOutputStream}.
+     */
+    public static CompressorOutputStream getOut(final String compressorName, final OutputStream out) {
+        try {
+            return new CompressorStreamFactory().createCompressorOutputStream(compressorName, out);
+        } catch (final CompressorException e) {
+            throw new InternalException(e);
+        }
     }
 
 }

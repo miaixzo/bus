@@ -85,70 +85,16 @@ public class AixOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Queries the system boot time millis.
+     * Returns the current thread.
      *
-     * @return the query system boot time millis result
-     */
-    private static long querySystemBootTimeMillis() {
-        return resolveBootTimeMillis(Who.queryBootTime(), Uptime.queryUpTime(), System.currentTimeMillis());
-    }
-
-    /**
-     * Returns the cached boot time, querying it on first use and after a failed query.
-     *
-     * @return boot time in seconds since the epoch, or {@code 0} if unavailable
-     */
-    private static long bootTimeSeconds() {
-        long cached = BOOT_TIME_SECONDS.get();
-        if (cached > 0L) {
-            return cached;
-        }
-        long queried = querySystemBootTimeMillis() / 1000L;
-        if (queried > 0L) {
-            BOOT_TIME_SECONDS.compareAndSet(0L, queried);
-            return BOOT_TIME_SECONDS.get();
-        }
-        return 0L;
-    }
-
-    /**
-     * Resolves boot time from uptime duration or {@code who -b}.
-     *
-     * @param whoBootTimeMillis boot time reported by {@code who -b}, or {@code 0} if unavailable
-     * @param upTimeMillis      uptime duration in milliseconds, or {@code 0} if unavailable
-     * @param nowMillis         current time in milliseconds since the epoch
-     * @return boot time in milliseconds since the epoch, or {@code 0} if unavailable
-     */
-    static long resolveBootTimeMillis(long whoBootTimeMillis, long upTimeMillis, long nowMillis) {
-        if (upTimeMillis > 0L) {
-            return nowMillis - upTimeMillis;
-        }
-        return whoBootTimeMillis >= 1000L ? whoBootTimeMillis : 0L;
-    }
-
-    /**
-     * Queries the manufacturer.
-     *
-     * @return the query manufacturer result
+     * @return the get current thread result
      */
     @Override
-    public String queryManufacturer() {
-        return "IBM";
-    }
-
-    /**
-     * Queries the bitness.
-     *
-     * @param jvmBitness the jvm bitness
-     * @return the query bitness result
-     */
-    @Override
-    protected int queryBitness(int jvmBitness) {
-        if (jvmBitness == 64) {
-            return 64;
-        }
-        // 9th bit of conf is 64-bit kernel
-        return (config.get().conf & 0x0080_0000) > 0 ? 64 : 32;
+    public OSThread getCurrentThread() {
+        OSProcess proc = getCurrentProcess();
+        final int tid = getThreadId();
+        return proc.getThreadDetails().stream().filter(t -> t.getThreadId() == tid).findFirst()
+                .orElseGet(() -> new AixOSThread(proc.getProcessID(), tid));
     }
 
     /**
@@ -172,39 +118,13 @@ public class AixOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Queries the all processes.
+     * Returns the network params.
      *
-     * @return the query all processes result
+     * @return the get network params result
      */
     @Override
-    public List<OSProcess> queryAllProcesses() {
-        return getProcessListFromProcfs(-1);
-    }
-
-    /**
-     * Queries the child processes.
-     *
-     * @param parentPid the parent pid
-     * @return the query child processes result
-     */
-    @Override
-    public List<OSProcess> queryChildProcesses(int parentPid) {
-        List<OSProcess> allProcs = queryAllProcesses();
-        Set<Integer> descendantPids = getChildrenOrDescendants(allProcs, parentPid, false);
-        return allProcs.stream().filter(p -> descendantPids.contains(p.getProcessID())).collect(Collectors.toList());
-    }
-
-    /**
-     * Queries the descendant processes.
-     *
-     * @param parentPid the parent pid
-     * @return the query descendant processes result
-     */
-    @Override
-    public List<OSProcess> queryDescendantProcesses(int parentPid) {
-        List<OSProcess> allProcs = queryAllProcesses();
-        Set<Integer> descendantPids = getChildrenOrDescendants(allProcs, parentPid, true);
-        return allProcs.stream().filter(p -> descendantPids.contains(p.getProcessID())).collect(Collectors.toList());
+    public NetworkParams getNetworkParams() {
+        return new AixNetworkParams();
     }
 
     /**
@@ -230,192 +150,6 @@ public class AixOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Returns the process list from procfs.
-     *
-     * @param pid the pid
-     * @return the get process list from procfs result
-     */
-    private List<OSProcess> getProcessListFromProcfs(int pid) {
-        List<OSProcess> procs = new ArrayList<>();
-        // Fetch user/system times from perfstat
-        List<ProcessRow> perfstat = processTable.getAll();
-        Map<Integer, Tuple> cpuMemMap = new HashMap<>();
-        for (ProcessRow stat : perfstat) {
-            int statpid = (int) stat.pid();
-            if (pid < 0 || statpid == pid) {
-                cpuMemMap.put(statpid, cpuMem(stat));
-            }
-        }
-
-        // Keys of this map are pids
-        for (Entry<Integer, Tuple> entry : cpuMemMap.entrySet()) {
-            int currentPid = entry.getKey();
-            OSProcess proc = new AixOSProcess(currentPid, entry.getValue(), this, () -> {
-                ProcessRow refreshed = processTable.get(currentPid);
-                return refreshed == null ? null : cpuMem(refreshed);
-            });
-            if (proc.getState() != OSProcess.State.INVALID) {
-                procs.add(proc);
-            }
-        }
-        return procs;
-    }
-
-    /**
-     * Converts native process CPU and memory counters to milliseconds and bytes.
-     *
-     * @param stat the native process record
-     * @return the user time, system time, resident bytes and private resident bytes
-     */
-    static Tuple cpuMem(perfstat_process_t stat) {
-        return Tuple.of(
-                (long) stat.ucpu_time,
-                (long) stat.scpu_time,
-                stat.real_inuse * Normal._1024,
-                (stat.proc_real_mem_data + stat.proc_real_mem_text) * Normal._1024);
-    }
-
-    /**
-     * Converts the selectively decoded process counters to milliseconds and bytes.
-     *
-     * @param stat the process record
-     * @return the user time, system time, resident bytes and private resident bytes
-     */
-    private static Tuple cpuMem(ProcessRow stat) {
-        return Tuple.of(
-                (long) stat.ucpu_time(),
-                (long) stat.scpu_time(),
-                stat.real_inuse() * Normal.BYTES_PER_KB,
-                (stat.proc_real_mem_data() + stat.proc_real_mem_text()) * Normal.BYTES_PER_KB);
-    }
-
-    /**
-     * Reads one process directly unless a recent table is available or the caller is walking many processes.
-     */
-    @ThreadSafe
-    static final class ProcessTable {
-
-        /**
-         * Source of full-table snapshots.
-         */
-        private final SupplierX<List<ProcessRow>> queryAll;
-        /**
-         * Source of individual process records.
-         */
-        private final IntFunction<ProcessRow> queryOne;
-        /**
-         * How long a table or lookup window lasts, in nanoseconds.
-         */
-        private final long ttl;
-        /**
-         * Monotonic clock for cache expiration.
-         */
-        private final LongSupplier clock;
-        /**
-         * Latest full-table sample, or {@code null} before the first read.
-         */
-        private List<ProcessRow> table;
-        /**
-         * Time of the last full-table read.
-         */
-        private long sampledAt;
-        /**
-         * Start of the current lookup window.
-         */
-        private long windowStart;
-        /**
-         * Number of individual queries in the lookup window.
-         */
-        private int singleQueries;
-
-        /**
-         * Creates a process table with the given sources and expiration policy.
-         *
-         * @param queryAll the full-table source
-         * @param queryOne the per-process source
-         * @param ttl      the validity interval in nanoseconds, or negative for no expiration
-         * @param clock    the monotonic clock
-         */
-        ProcessTable(SupplierX<List<ProcessRow>> queryAll, IntFunction<ProcessRow> queryOne, long ttl,
-                LongSupplier clock) {
-            this.queryAll = queryAll;
-            this.queryOne = queryOne;
-            this.ttl = ttl;
-            this.clock = clock;
-        }
-
-        /**
-         * Returns the current process table, loading it if necessary.
-         *
-         * @return the process records
-         */
-        synchronized List<ProcessRow> getAll() {
-            long now = clock.getAsLong();
-            return isFresh(now) ? table : readAll(now);
-        }
-
-        /**
-         * Returns one process, favoring a per-PID read during sparse polling.
-         *
-         * @param pid the process ID
-         * @return the record, or {@code null} if unavailable
-         */
-        synchronized ProcessRow get(int pid) {
-            long now = clock.getAsLong();
-            if (!isFresh(now)) {
-                if (singleQueries == Normal._0 || ttl >= Normal._0 && now - windowStart >= ttl) {
-                    windowStart = now;
-                    singleQueries = Normal._0;
-                }
-                if (singleQueries < Normal._16) {
-                    singleQueries++;
-                    return queryOne.apply(pid);
-                }
-                readAll(now);
-            }
-            for (ProcessRow process : table) {
-                if ((int) process.pid() == pid) {
-                    return process;
-                }
-            }
-            return null;
-        }
-
-        /**
-         * Tests whether the current table is still within the configured validity interval.
-         *
-         * @param now the current monotonic time
-         * @return whether the table can be reused
-         */
-        private boolean isFresh(long now) {
-            return table != null && (ttl < Normal._0 || now - sampledAt < ttl);
-        }
-
-        /**
-         * Replaces the current sample.
-         *
-         * @param now the time at which the read began
-         * @return the new process records
-         */
-        private List<ProcessRow> readAll(long now) {
-            table = queryAll.get();
-            sampledAt = now;
-            return table;
-        }
-
-    }
-
-    /**
-     * Returns the process id.
-     *
-     * @return the get process id result
-     */
-    @Override
-    public int getProcessId() {
-        return AixLibc.INSTANCE.getpid();
-    }
-
-    /**
      * Returns the process count.
      *
      * @return the get process count result
@@ -426,100 +160,13 @@ public class AixOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Returns the thread id.
+     * Returns the process id.
      *
-     * @return the get thread id result
+     * @return the get process id result
      */
     @Override
-    public int getThreadId() {
-        // OSThread.getThreadId() is int, so narrow at the API boundary.
-        return AixLibc.INSTANCE.thread_self().intValue();
-    }
-
-    /**
-     * Returns the current thread.
-     *
-     * @return the get current thread result
-     */
-    @Override
-    public OSThread getCurrentThread() {
-        OSProcess proc = getCurrentProcess();
-        final int tid = getThreadId();
-        return proc.getThreadDetails().stream().filter(t -> t.getThreadId() == tid).findFirst()
-                .orElseGet(() -> new AixOSThread(proc.getProcessID(), tid));
-    }
-
-    /**
-     * Returns the thread count.
-     *
-     * @return the get thread count result
-     */
-    @Override
-    public int getThreadCount() {
-        long tc = 0L;
-        for (ProcessRow proc : processTable.getAll()) {
-            tc += proc.num_threads();
-        }
-        return (int) tc;
-    }
-
-    /**
-     * Returns the system uptime.
-     *
-     * @return the get system uptime result
-     */
-    @Override
-    public long getSystemUptime() {
-        long bootTime = bootTimeSeconds();
-        return bootTime > 0L ? System.currentTimeMillis() / 1000L - bootTime : 0L;
-    }
-
-    /**
-     * Returns the system boot time.
-     *
-     * @return the get system boot time result
-     */
-    @Override
-    public long getSystemBootTime() {
-        return bootTimeSeconds();
-    }
-
-    /**
-     * Queries the family version info.
-     *
-     * @return the query family version info result
-     */
-    @Override
-    public Pair<String, OperatingSystem.OSVersionInfo> queryFamilyVersionInfo() {
-        perfstat_partition_config_t cfg = config.get();
-
-        String systemName = System.getProperty("os.name");
-        String archName = System.getProperty("os.arch");
-        String versionNumber = System.getProperty("os.version");
-        if (StringKit.isBlank(versionNumber)) {
-            versionNumber = Executor.getFirstAnswer("oslevel");
-        }
-        String releaseNumber = Native.toString(cfg.OSBuild);
-        if (StringKit.isBlank(releaseNumber)) {
-            releaseNumber = Executor.getFirstAnswer("oslevel -s");
-        } else {
-            // strip leading date
-            int idx = releaseNumber.lastIndexOf(Symbol.C_SPACE);
-            if (idx > 0 && idx < releaseNumber.length()) {
-                releaseNumber = releaseNumber.substring(idx + 1);
-            }
-        }
-        return Pair.of(systemName, new OperatingSystem.OSVersionInfo(versionNumber, archName, releaseNumber));
-    }
-
-    /**
-     * Returns the network params.
-     *
-     * @return the get network params result
-     */
-    @Override
-    public NetworkParams getNetworkParams() {
-        return new AixNetworkParams();
+    public int getProcessId() {
+        return AixLibc.INSTANCE.getpid();
     }
 
     /**
@@ -587,6 +234,141 @@ public class AixOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
+     * Returns the system boot time.
+     *
+     * @return the get system boot time result
+     */
+    @Override
+    public long getSystemBootTime() {
+        return bootTimeSeconds();
+    }
+
+    /**
+     * Returns the system uptime.
+     *
+     * @return the get system uptime result
+     */
+    @Override
+    public long getSystemUptime() {
+        long bootTime = bootTimeSeconds();
+        return bootTime > 0L ? System.currentTimeMillis() / 1000L - bootTime : 0L;
+    }
+
+    /**
+     * Returns the thread count.
+     *
+     * @return the get thread count result
+     */
+    @Override
+    public int getThreadCount() {
+        long tc = 0L;
+        for (ProcessRow proc : processTable.getAll()) {
+            tc += proc.num_threads();
+        }
+        return (int) tc;
+    }
+
+    /**
+     * Returns the thread id.
+     *
+     * @return the get thread id result
+     */
+    @Override
+    public int getThreadId() {
+        // OSThread.getThreadId() is int, so narrow at the API boundary.
+        return AixLibc.INSTANCE.thread_self().intValue();
+    }
+
+    /**
+     * Queries the all processes.
+     *
+     * @return the query all processes result
+     */
+    @Override
+    public List<OSProcess> queryAllProcesses() {
+        return getProcessListFromProcfs(-1);
+    }
+
+    /**
+     * Queries the child processes.
+     *
+     * @param parentPid the parent pid
+     * @return the query child processes result
+     */
+    @Override
+    public List<OSProcess> queryChildProcesses(int parentPid) {
+        List<OSProcess> allProcs = queryAllProcesses();
+        Set<Integer> descendantPids = getChildrenOrDescendants(allProcs, parentPid, false);
+        return allProcs.stream().filter(p -> descendantPids.contains(p.getProcessID())).collect(Collectors.toList());
+    }
+
+    /**
+     * Queries the descendant processes.
+     *
+     * @param parentPid the parent pid
+     * @return the query descendant processes result
+     */
+    @Override
+    public List<OSProcess> queryDescendantProcesses(int parentPid) {
+        List<OSProcess> allProcs = queryAllProcesses();
+        Set<Integer> descendantPids = getChildrenOrDescendants(allProcs, parentPid, true);
+        return allProcs.stream().filter(p -> descendantPids.contains(p.getProcessID())).collect(Collectors.toList());
+    }
+
+    /**
+     * Queries the family version info.
+     *
+     * @return the query family version info result
+     */
+    @Override
+    public Pair<String, OperatingSystem.OSVersionInfo> queryFamilyVersionInfo() {
+        perfstat_partition_config_t cfg = config.get();
+
+        String systemName = System.getProperty("os.name");
+        String archName = System.getProperty("os.arch");
+        String versionNumber = System.getProperty("os.version");
+        if (StringKit.isBlank(versionNumber)) {
+            versionNumber = Executor.getFirstAnswer("oslevel");
+        }
+        String releaseNumber = Native.toString(cfg.OSBuild);
+        if (StringKit.isBlank(releaseNumber)) {
+            releaseNumber = Executor.getFirstAnswer("oslevel -s");
+        } else {
+            // strip leading date
+            int idx = releaseNumber.lastIndexOf(Symbol.C_SPACE);
+            if (idx > 0 && idx < releaseNumber.length()) {
+                releaseNumber = releaseNumber.substring(idx + 1);
+            }
+        }
+        return Pair.of(systemName, new OperatingSystem.OSVersionInfo(versionNumber, archName, releaseNumber));
+    }
+
+    /**
+     * Queries the manufacturer.
+     *
+     * @return the query manufacturer result
+     */
+    @Override
+    public String queryManufacturer() {
+        return "IBM";
+    }
+
+    /**
+     * Queries the bitness.
+     *
+     * @param jvmBitness the jvm bitness
+     * @return the query bitness result
+     */
+    @Override
+    protected int queryBitness(int jvmBitness) {
+        if (jvmBitness == 64) {
+            return 64;
+        }
+        // 9th bit of conf is 64-bit kernel
+        return (config.get().conf & 0x0080_0000) > 0 ? 64 : 32;
+    }
+
+    /**
      * Returns the installed applications.
      *
      * @return the get installed applications result
@@ -594,6 +376,224 @@ public class AixOperatingSystem extends AbstractOperatingSystem {
     @Override
     protected List<ApplicationInfo> queryInstalledApps() {
         return AixInstalledApps.queryInstalledApps();
+    }
+
+    /**
+     * Converts native process CPU and memory counters to milliseconds and bytes.
+     *
+     * @param stat the native process record
+     * @return the user time, system time, resident bytes and private resident bytes
+     */
+    static Tuple cpuMem(perfstat_process_t stat) {
+        return Tuple.of(
+                (long) stat.ucpu_time,
+                (long) stat.scpu_time,
+                stat.real_inuse * Normal._1024,
+                (stat.proc_real_mem_data + stat.proc_real_mem_text) * Normal._1024);
+    }
+
+    /**
+     * Resolves boot time from uptime duration or {@code who -b}.
+     *
+     * @param whoBootTimeMillis boot time reported by {@code who -b}, or {@code 0} if unavailable
+     * @param upTimeMillis      uptime duration in milliseconds, or {@code 0} if unavailable
+     * @param nowMillis         current time in milliseconds since the epoch
+     * @return boot time in milliseconds since the epoch, or {@code 0} if unavailable
+     */
+    static long resolveBootTimeMillis(long whoBootTimeMillis, long upTimeMillis, long nowMillis) {
+        if (upTimeMillis > 0L) {
+            return nowMillis - upTimeMillis;
+        }
+        return whoBootTimeMillis >= 1000L ? whoBootTimeMillis : 0L;
+    }
+
+    /**
+     * Returns the cached boot time, querying it on first use and after a failed query.
+     *
+     * @return boot time in seconds since the epoch, or {@code 0} if unavailable
+     */
+    private static long bootTimeSeconds() {
+        long cached = BOOT_TIME_SECONDS.get();
+        if (cached > 0L) {
+            return cached;
+        }
+        long queried = querySystemBootTimeMillis() / 1000L;
+        if (queried > 0L) {
+            BOOT_TIME_SECONDS.compareAndSet(0L, queried);
+            return BOOT_TIME_SECONDS.get();
+        }
+        return 0L;
+    }
+
+    /**
+     * Converts the selectively decoded process counters to milliseconds and bytes.
+     *
+     * @param stat the process record
+     * @return the user time, system time, resident bytes and private resident bytes
+     */
+    private static Tuple cpuMem(ProcessRow stat) {
+        return Tuple.of(
+                (long) stat.ucpu_time(),
+                (long) stat.scpu_time(),
+                stat.real_inuse() * Normal.BYTES_PER_KB,
+                (stat.proc_real_mem_data() + stat.proc_real_mem_text()) * Normal.BYTES_PER_KB);
+    }
+
+    /**
+     * Returns the process list from procfs.
+     *
+     * @param pid the pid
+     * @return the get process list from procfs result
+     */
+    private List<OSProcess> getProcessListFromProcfs(int pid) {
+        List<OSProcess> procs = new ArrayList<>();
+        // Fetch user/system times from perfstat
+        List<ProcessRow> perfstat = processTable.getAll();
+        Map<Integer, Tuple> cpuMemMap = new HashMap<>();
+        for (ProcessRow stat : perfstat) {
+            int statpid = (int) stat.pid();
+            if (pid < 0 || statpid == pid) {
+                cpuMemMap.put(statpid, cpuMem(stat));
+            }
+        }
+
+        // Keys of this map are pids
+        for (Entry<Integer, Tuple> entry : cpuMemMap.entrySet()) {
+            int currentPid = entry.getKey();
+            OSProcess proc = new AixOSProcess(currentPid, entry.getValue(), this, () -> {
+                ProcessRow refreshed = processTable.get(currentPid);
+                return refreshed == null ? null : cpuMem(refreshed);
+            });
+            if (proc.getState() != OSProcess.State.INVALID) {
+                procs.add(proc);
+            }
+        }
+        return procs;
+    }
+
+    /**
+     * Queries the system boot time millis.
+     *
+     * @return the query system boot time millis result
+     */
+    private static long querySystemBootTimeMillis() {
+        return resolveBootTimeMillis(Who.queryBootTime(), Uptime.queryUpTime(), System.currentTimeMillis());
+    }
+
+    /**
+     * Reads one process directly unless a recent table is available or the caller is walking many processes.
+     */
+    @ThreadSafe
+    static final class ProcessTable {
+
+        /**
+         * Source of full-table snapshots.
+         */
+        private final SupplierX<List<ProcessRow>> queryAll;
+        /**
+         * Source of individual process records.
+         */
+        private final IntFunction<ProcessRow> queryOne;
+        /**
+         * How long a table or lookup window lasts, in nanoseconds.
+         */
+        private final long ttl;
+        /**
+         * Monotonic clock for cache expiration.
+         */
+        private final LongSupplier clock;
+        /**
+         * Latest full-table sample, or {@code null} before the first read.
+         */
+        private List<ProcessRow> table;
+        /**
+         * Time of the last full-table read.
+         */
+        private long sampledAt;
+        /**
+         * Start of the current lookup window.
+         */
+        private long windowStart;
+        /**
+         * Number of individual queries in the lookup window.
+         */
+        private int singleQueries;
+
+        /**
+         * Creates a process table with the given sources and expiration policy.
+         *
+         * @param queryAll the full-table source
+         * @param queryOne the per-process source
+         * @param ttl      the validity interval in nanoseconds, or negative for no expiration
+         * @param clock    the monotonic clock
+         */
+        ProcessTable(SupplierX<List<ProcessRow>> queryAll, IntFunction<ProcessRow> queryOne, long ttl,
+                LongSupplier clock) {
+            this.queryAll = queryAll;
+            this.queryOne = queryOne;
+            this.ttl = ttl;
+            this.clock = clock;
+        }
+
+        /**
+         * Returns one process, favoring a per-PID read during sparse polling.
+         *
+         * @param pid the process ID
+         * @return the record, or {@code null} if unavailable
+         */
+        synchronized ProcessRow get(int pid) {
+            long now = clock.getAsLong();
+            if (!isFresh(now)) {
+                if (singleQueries == Normal._0 || ttl >= Normal._0 && now - windowStart >= ttl) {
+                    windowStart = now;
+                    singleQueries = Normal._0;
+                }
+                if (singleQueries < Normal._16) {
+                    singleQueries++;
+                    return queryOne.apply(pid);
+                }
+                readAll(now);
+            }
+            for (ProcessRow process : table) {
+                if ((int) process.pid() == pid) {
+                    return process;
+                }
+            }
+            return null;
+        }
+
+        /**
+         * Returns the current process table, loading it if necessary.
+         *
+         * @return the process records
+         */
+        synchronized List<ProcessRow> getAll() {
+            long now = clock.getAsLong();
+            return isFresh(now) ? table : readAll(now);
+        }
+
+        /**
+         * Tests whether the current table is still within the configured validity interval.
+         *
+         * @param now the current monotonic time
+         * @return whether the table can be reused
+         */
+        private boolean isFresh(long now) {
+            return table != null && (ttl < Normal._0 || now - sampledAt < ttl);
+        }
+
+        /**
+         * Replaces the current sample.
+         *
+         * @param now the time at which the read began
+         * @return the new process records
+         */
+        private List<ProcessRow> readAll(long now) {
+            table = queryAll.get();
+            sampledAt = now;
+            return table;
+        }
+
     }
 
 }

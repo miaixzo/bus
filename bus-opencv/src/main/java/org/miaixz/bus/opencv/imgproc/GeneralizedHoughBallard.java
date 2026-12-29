@@ -51,30 +51,12 @@ public class GeneralizedHoughBallard extends GeneralizedHough {
     }
 
     /**
-     * Sets number of orientation quantization levels.
-     *
-     * @param levels number of orientation quantization levels
-     */
-    public void setLevels(int levels) {
-        setLevels_0(nativeObj, levels);
-    }
-
-    /**
      * Returns number of orientation quantization levels.
      *
      * @return number of orientation quantization levels
      */
     public int getLevels() {
         return getLevels_0(nativeObj);
-    }
-
-    /**
-     * Sets minimum accumulator vote count for accepting a detection.
-     *
-     * @param votesThreshold minimum accumulator vote count for accepting a detection
-     */
-    public void setVotesThreshold(int votesThreshold) {
-        setVotesThreshold_0(nativeObj, votesThreshold);
     }
 
     /**
@@ -87,12 +69,30 @@ public class GeneralizedHoughBallard extends GeneralizedHough {
     }
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.GeneralizedHoughBallard#setLevels(int)}.
+     * Sets number of orientation quantization levels.
      *
-     * @param nativeObj native binding handle of this {@code GeneralizedHoughBallard} instance
-     * @param levels    number of orientation quantization levels
+     * @param levels number of orientation quantization levels
      */
-    private static native void setLevels_0(long nativeObj, int levels);
+    public void setLevels(int levels) {
+        setLevels_0(nativeObj, levels);
+    }
+
+    /**
+     * Sets minimum accumulator vote count for accepting a detection.
+     *
+     * @param votesThreshold minimum accumulator vote count for accepting a detection
+     */
+    public void setVotesThreshold(int votesThreshold) {
+        setVotesThreshold_0(nativeObj, votesThreshold);
+    }
+
+    /**
+     * Deletes the native {@code GeneralizedHoughBallard} binding handle. This compatibility declaration is retained in
+     * addition to cleanup inherited from Algorithm.
+     *
+     * @param nativeObj native binding handle of the matching algorithm type
+     */
+    private static native void delete(long nativeObj);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.imgproc.GeneralizedHoughBallard#getLevels()}.
@@ -103,14 +103,6 @@ public class GeneralizedHoughBallard extends GeneralizedHough {
     private static native int getLevels_0(long nativeObj);
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.GeneralizedHoughBallard#setVotesThreshold(int)}.
-     *
-     * @param nativeObj      native binding handle of this {@code GeneralizedHoughBallard} instance
-     * @param votesThreshold minimum accumulator vote count for accepting a detection
-     */
-    private static native void setVotesThreshold_0(long nativeObj, int votesThreshold);
-
-    /**
      * Native implementation of {@link org.miaixz.bus.opencv.imgproc.GeneralizedHoughBallard#getVotesThreshold()}.
      *
      * @param nativeObj native binding handle of this {@code GeneralizedHoughBallard} instance
@@ -119,11 +111,19 @@ public class GeneralizedHoughBallard extends GeneralizedHough {
     private static native int getVotesThreshold_0(long nativeObj);
 
     /**
-     * Deletes the native {@code GeneralizedHoughBallard} binding handle. This compatibility declaration is retained in
-     * addition to cleanup inherited from Algorithm.
+     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.GeneralizedHoughBallard#setLevels(int)}.
      *
-     * @param nativeObj native binding handle of the matching algorithm type
+     * @param nativeObj native binding handle of this {@code GeneralizedHoughBallard} instance
+     * @param levels    number of orientation quantization levels
      */
-    private static native void delete(long nativeObj);
+    private static native void setLevels_0(long nativeObj, int levels);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.GeneralizedHoughBallard#setVotesThreshold(int)}.
+     *
+     * @param nativeObj      native binding handle of this {@code GeneralizedHoughBallard} instance
+     * @param votesThreshold minimum accumulator vote count for accepting a detection
+     */
+    private static native void setVotesThreshold_0(long nativeObj, int votesThreshold);
 
 }

@@ -140,6 +140,43 @@ public class AccessToken {
     }
 
     /**
+     * Adds the specified form param to the form data StringBuilder. If the provided formData is null, will create the
+     * StringBuilder instance first.
+     *
+     * @param formData the StringBuilder instance holding the form data, if null will create the StringBuilder
+     * @param name     the form param name
+     * @param value    the form param value
+     * @return the form data StringBuilder
+     * @throws RelevantException if any error occurs.
+     */
+    public static StringBuilder addFormData(StringBuilder formData, String name, String value)
+            throws RelevantException {
+
+        if (formData == null) {
+            formData = new StringBuilder();
+        } else if (formData.length() > 0) {
+            formData.append(Symbol.AND);
+        }
+
+        formData.append(name);
+        formData.append(Symbol.EQUAL);
+        try {
+            formData.append(URLEncoder.encode(value, Charset.UTF_8));
+            return (formData);
+        } catch (Exception e) {
+            Logger.warn(
+                    false,
+                    "GitLab",
+                    e,
+                    "GitLab access token form encoding failed: fieldName={}, valuePresent={}, exception={}",
+                    name,
+                    value != null,
+                    e.getClass().getSimpleName());
+            throw GitLabFailure.exception(e);
+        }
+    }
+
+    /**
      * Create a GitLab personal access token with the provided configuration.
      *
      * @param baseUrl   the GitLab server base URL
@@ -309,6 +346,182 @@ public class AccessToken {
                             false,
                             "GitLab",
                             "GitLab access token cleanup failed: operation=createPersonalAccessToken, baseUrlPresent={}, cookiesPresent={}, exception={}",
+                            baseUrl != null,
+                            true,
+                            ignore.getClass().getSimpleName());
+                }
+            }
+
+            if (savedFollowRedirects) {
+                HttpURLConnection.setFollowRedirects(true);
+            }
+        }
+    }
+
+    /**
+     * Fetches the user's GitLab Feed token using HTML scraping.
+     *
+     * @param baseUrl  the GitLab server base URL
+     * @param username the user name the user to log in with
+     * @param password the password of the provided username
+     * @return the fetched Feed token
+     * @throws RelevantException if any exception occurs
+     */
+    public static String getFeedToken(final String baseUrl, final String username, final String password)
+            throws RelevantException {
+
+        // Save the follow redirect state so it can be restored later
+        boolean savedFollowRedirects = HttpURLConnection.getFollowRedirects();
+        String cookies = null;
+
+        try {
+
+            // Must manually follow redirects
+            if (savedFollowRedirects) {
+                HttpURLConnection.setFollowRedirects(false);
+            }
+
+            // *****************************************************************************
+            // Step 1: Login and get the session cookie. *
+            // *****************************************************************************
+            cookies = login(baseUrl, username, password);
+
+            // *****************************************************************************
+            // Step 2: Go to the /profile/personal_access_tokens page and fetch the * Feed token. *
+            // *****************************************************************************
+            String urlString = baseUrl + "/profile/personal_access_tokens";
+            URL url = UrlKit.parseURL(urlString);
+            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+            connection.setRequestProperty(Http.Header.USER_AGENT, USER_AGENT);
+            connection.setRequestProperty(Http.Header.COOKIE, cookies);
+            connection.setReadTimeout(10000);
+            connection.setConnectTimeout(10000);
+
+            // Make sure the response code is 200, otherwise there is a failure
+            int responseCode = connection.getResponseCode();
+            if (responseCode != Http.Status.OK) {
+                throw GitLabFailure.exception("Failure loading Access Tokens page, aborting!");
+            }
+
+            // Extract the Feed token from the page and return it
+            String content = getContent(connection);
+            Matcher matcher = FEED_TOKEN_PATTERN.matcher(content);
+            if (!matcher.find()) {
+                throw GitLabFailure.exception("Feed token not found, aborting!");
+            }
+
+            String feedToken = matcher.group(1);
+            return (feedToken);
+
+        } catch (IOException ioe) {
+            Logger.warn(
+                    false,
+                    "GitLab",
+                    ioe,
+                    "GitLab access token operation failed: operation=fetchFeedToken, baseUrlPresent={}, usernamePresent={}, statusPresent={}, exception={}",
+                    baseUrl != null,
+                    username != null && !username.isEmpty(),
+                    false,
+                    ioe.getClass().getSimpleName());
+            throw GitLabFailure.exception(ioe);
+        } finally {
+
+            if (cookies != null) {
+                try {
+                    logout(baseUrl, cookies);
+                } catch (Exception ignore) {
+                    Logger.debug(
+                            false,
+                            "GitLab",
+                            "GitLab access token cleanup failed: operation=fetchFeedToken, baseUrlPresent={}, cookiesPresent={}, exception={}",
+                            baseUrl != null,
+                            true,
+                            ignore.getClass().getSimpleName());
+                }
+            }
+
+            if (savedFollowRedirects) {
+                HttpURLConnection.setFollowRedirects(true);
+            }
+        }
+    }
+
+    /**
+     * Fetches the GitLab health check access token using HTML scraping.
+     *
+     * @param baseUrl  the GitLab server base URL
+     * @param username the user name of an admin user to log in with
+     * @param password the password of the provided username
+     * @return the fetched health check access token
+     * @throws RelevantException if any exception occurs
+     */
+    public static String getHealthCheckAccessToken(final String baseUrl, final String username, final String password)
+            throws RelevantException {
+
+        // Save the follow redirect state so it can be restored later
+        boolean savedFollowRedirects = HttpURLConnection.getFollowRedirects();
+        String cookies = null;
+
+        try {
+
+            // Must manually follow redirects
+            if (savedFollowRedirects) {
+                HttpURLConnection.setFollowRedirects(false);
+            }
+
+            // *****************************************************************************
+            // Step 1: Login and get the session cookie. *
+            // *****************************************************************************
+            cookies = login(baseUrl, username, password);
+
+            // *****************************************************************************
+            // Step 2: Go to the /admin/health_check page and fetch the * health check access token. *
+            // *****************************************************************************
+            String urlString = baseUrl + "/admin/health_check";
+            URL url = UrlKit.parseURL(urlString);
+            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+            connection.setRequestProperty(Http.Header.USER_AGENT, USER_AGENT);
+            connection.setRequestProperty(Http.Header.COOKIE, cookies);
+            connection.setReadTimeout(10000);
+            connection.setConnectTimeout(10000);
+
+            // Make sure the response code is 200, otherwise there is a failure
+            int responseCode = connection.getResponseCode();
+            if (responseCode != Http.Status.OK) {
+                throw GitLabFailure.exception("Failure loading Health Check page, aborting!");
+            }
+
+            // Extract the personal access token from the page and return it
+            String content = getContent(connection);
+            Matcher matcher = HEALTH_CHECK_ACCESS_TOKEN_PATTERN.matcher(content);
+            if (!matcher.find()) {
+                throw GitLabFailure.exception("health-check-access-token not found, aborting!");
+            }
+
+            String healthCheckAccessToken = matcher.group(1);
+            return (healthCheckAccessToken);
+
+        } catch (IOException ioe) {
+            Logger.warn(
+                    false,
+                    "GitLab",
+                    ioe,
+                    "GitLab access token operation failed: operation=fetchHealthCheckAccessToken, baseUrlPresent={}, usernamePresent={}, statusPresent={}, exception={}",
+                    baseUrl != null,
+                    username != null && !username.isEmpty(),
+                    false,
+                    ioe.getClass().getSimpleName());
+            throw GitLabFailure.exception(ioe);
+        } finally {
+
+            if (cookies != null) {
+                try {
+                    logout(baseUrl, cookies);
+                } catch (Exception ignore) {
+                    Logger.debug(
+                            false,
+                            "GitLab",
+                            "GitLab access token cleanup failed: operation=fetchHealthCheckAccessToken, baseUrlPresent={}, cookiesPresent={}, exception={}",
                             baseUrl != null,
                             true,
                             ignore.getClass().getSimpleName());
@@ -514,179 +727,30 @@ public class AccessToken {
     }
 
     /**
-     * Fetches the user's GitLab Feed token using HTML scraping.
+     * Reads and returns the content from the provided URLConnection.
      *
-     * @param baseUrl  the GitLab server base URL
-     * @param username the user name the user to log in with
-     * @param password the password of the provided username
-     * @return the fetched Feed token
-     * @throws RelevantException if any exception occurs
+     * @param connection the URLConnection to read the content from
+     * @return the read content as a String
+     * @throws RelevantException if any error occurs
      */
-    public static String getFeedToken(final String baseUrl, final String username, final String password)
-            throws RelevantException {
+    protected static String getContent(URLConnection connection) throws RelevantException {
 
-        // Save the follow redirect state so it can be restored later
-        boolean savedFollowRedirects = HttpURLConnection.getFollowRedirects();
-        String cookies = null;
+        StringBuilder buf = new StringBuilder();
 
-        try {
-
-            // Must manually follow redirects
-            if (savedFollowRedirects) {
-                HttpURLConnection.setFollowRedirects(false);
-            }
-
-            // *****************************************************************************
-            // Step 1: Login and get the session cookie. *
-            // *****************************************************************************
-            cookies = login(baseUrl, username, password);
-
-            // *****************************************************************************
-            // Step 2: Go to the /profile/personal_access_tokens page and fetch the * Feed token. *
-            // *****************************************************************************
-            String urlString = baseUrl + "/profile/personal_access_tokens";
-            URL url = UrlKit.parseURL(urlString);
-            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-            connection.setRequestProperty(Http.Header.USER_AGENT, USER_AGENT);
-            connection.setRequestProperty(Http.Header.COOKIE, cookies);
-            connection.setReadTimeout(10000);
-            connection.setConnectTimeout(10000);
-
-            // Make sure the response code is 200, otherwise there is a failure
-            int responseCode = connection.getResponseCode();
-            if (responseCode != Http.Status.OK) {
-                throw GitLabFailure.exception("Failure loading Access Tokens page, aborting!");
-            }
-
-            // Extract the Feed token from the page and return it
-            String content = getContent(connection);
-            Matcher matcher = FEED_TOKEN_PATTERN.matcher(content);
-            if (!matcher.find()) {
-                throw GitLabFailure.exception("Feed token not found, aborting!");
-            }
-
-            String feedToken = matcher.group(1);
-            return (feedToken);
-
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
+            reader.lines().forEach(b -> buf.append(b));
         } catch (IOException ioe) {
             Logger.warn(
                     false,
                     "GitLab",
                     ioe,
-                    "GitLab access token operation failed: operation=fetchFeedToken, baseUrlPresent={}, usernamePresent={}, statusPresent={}, exception={}",
-                    baseUrl != null,
-                    username != null && !username.isEmpty(),
-                    false,
+                    "GitLab access token content read failed: connectionType={}, exception={}",
+                    connection == null ? null : connection.getClass().getName(),
                     ioe.getClass().getSimpleName());
             throw GitLabFailure.exception(ioe);
-        } finally {
-
-            if (cookies != null) {
-                try {
-                    logout(baseUrl, cookies);
-                } catch (Exception ignore) {
-                    Logger.debug(
-                            false,
-                            "GitLab",
-                            "GitLab access token cleanup failed: operation=fetchFeedToken, baseUrlPresent={}, cookiesPresent={}, exception={}",
-                            baseUrl != null,
-                            true,
-                            ignore.getClass().getSimpleName());
-                }
-            }
-
-            if (savedFollowRedirects) {
-                HttpURLConnection.setFollowRedirects(true);
-            }
         }
-    }
 
-    /**
-     * Fetches the GitLab health check access token using HTML scraping.
-     *
-     * @param baseUrl  the GitLab server base URL
-     * @param username the user name of an admin user to log in with
-     * @param password the password of the provided username
-     * @return the fetched health check access token
-     * @throws RelevantException if any exception occurs
-     */
-    public static String getHealthCheckAccessToken(final String baseUrl, final String username, final String password)
-            throws RelevantException {
-
-        // Save the follow redirect state so it can be restored later
-        boolean savedFollowRedirects = HttpURLConnection.getFollowRedirects();
-        String cookies = null;
-
-        try {
-
-            // Must manually follow redirects
-            if (savedFollowRedirects) {
-                HttpURLConnection.setFollowRedirects(false);
-            }
-
-            // *****************************************************************************
-            // Step 1: Login and get the session cookie. *
-            // *****************************************************************************
-            cookies = login(baseUrl, username, password);
-
-            // *****************************************************************************
-            // Step 2: Go to the /admin/health_check page and fetch the * health check access token. *
-            // *****************************************************************************
-            String urlString = baseUrl + "/admin/health_check";
-            URL url = UrlKit.parseURL(urlString);
-            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-            connection.setRequestProperty(Http.Header.USER_AGENT, USER_AGENT);
-            connection.setRequestProperty(Http.Header.COOKIE, cookies);
-            connection.setReadTimeout(10000);
-            connection.setConnectTimeout(10000);
-
-            // Make sure the response code is 200, otherwise there is a failure
-            int responseCode = connection.getResponseCode();
-            if (responseCode != Http.Status.OK) {
-                throw GitLabFailure.exception("Failure loading Health Check page, aborting!");
-            }
-
-            // Extract the personal access token from the page and return it
-            String content = getContent(connection);
-            Matcher matcher = HEALTH_CHECK_ACCESS_TOKEN_PATTERN.matcher(content);
-            if (!matcher.find()) {
-                throw GitLabFailure.exception("health-check-access-token not found, aborting!");
-            }
-
-            String healthCheckAccessToken = matcher.group(1);
-            return (healthCheckAccessToken);
-
-        } catch (IOException ioe) {
-            Logger.warn(
-                    false,
-                    "GitLab",
-                    ioe,
-                    "GitLab access token operation failed: operation=fetchHealthCheckAccessToken, baseUrlPresent={}, usernamePresent={}, statusPresent={}, exception={}",
-                    baseUrl != null,
-                    username != null && !username.isEmpty(),
-                    false,
-                    ioe.getClass().getSimpleName());
-            throw GitLabFailure.exception(ioe);
-        } finally {
-
-            if (cookies != null) {
-                try {
-                    logout(baseUrl, cookies);
-                } catch (Exception ignore) {
-                    Logger.debug(
-                            false,
-                            "GitLab",
-                            "GitLab access token cleanup failed: operation=fetchHealthCheckAccessToken, baseUrlPresent={}, cookiesPresent={}, exception={}",
-                            baseUrl != null,
-                            true,
-                            ignore.getClass().getSimpleName());
-                }
-            }
-
-            if (savedFollowRedirects) {
-                HttpURLConnection.setFollowRedirects(true);
-            }
-        }
+        return (buf.toString());
     }
 
     /**
@@ -865,70 +929,6 @@ public class AccessToken {
     }
 
     /**
-     * Adds the specified form param to the form data StringBuilder. If the provided formData is null, will create the
-     * StringBuilder instance first.
-     *
-     * @param formData the StringBuilder instance holding the form data, if null will create the StringBuilder
-     * @param name     the form param name
-     * @param value    the form param value
-     * @return the form data StringBuilder
-     * @throws RelevantException if any error occurs.
-     */
-    public static StringBuilder addFormData(StringBuilder formData, String name, String value)
-            throws RelevantException {
-
-        if (formData == null) {
-            formData = new StringBuilder();
-        } else if (formData.length() > 0) {
-            formData.append(Symbol.AND);
-        }
-
-        formData.append(name);
-        formData.append(Symbol.EQUAL);
-        try {
-            formData.append(URLEncoder.encode(value, Charset.UTF_8));
-            return (formData);
-        } catch (Exception e) {
-            Logger.warn(
-                    false,
-                    "GitLab",
-                    e,
-                    "GitLab access token form encoding failed: fieldName={}, valuePresent={}, exception={}",
-                    name,
-                    value != null,
-                    e.getClass().getSimpleName());
-            throw GitLabFailure.exception(e);
-        }
-    }
-
-    /**
-     * Reads and returns the content from the provided URLConnection.
-     *
-     * @param connection the URLConnection to read the content from
-     * @return the read content as a String
-     * @throws RelevantException if any error occurs
-     */
-    protected static String getContent(URLConnection connection) throws RelevantException {
-
-        StringBuilder buf = new StringBuilder();
-
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
-            reader.lines().forEach(b -> buf.append(b));
-        } catch (IOException ioe) {
-            Logger.warn(
-                    false,
-                    "GitLab",
-                    ioe,
-                    "GitLab access token content read failed: connectionType={}, exception={}",
-                    connection == null ? null : connection.getClass().getName(),
-                    ioe.getClass().getSimpleName());
-            throw GitLabFailure.exception(ioe);
-        }
-
-        return (buf.toString());
-    }
-
-    /**
      * This enum defines the available scopes for a personal access token.
      */
     public enum Scope {
@@ -964,6 +964,17 @@ public class AccessToken {
         private static JacksonJsonEnumCodec<Scope> enumCodec = new JacksonJsonEnumCodec<>(Scope.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Executes the for value operation.
          *
          * @param value the value value
@@ -983,17 +994,6 @@ public class AccessToken {
 
         @JsonValue
         public String toValue() {
-            return (enumCodec.toString(this));
-        }
-
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
             return (enumCodec.toString(this));
         }
 

@@ -55,23 +55,68 @@ public class AuthorizationResponseDecoder implements Decoder<Callback.Inbound, A
     }
 
     /**
-     * Decodes a successful authorization response branch.
+     * Decodes one GET callback into a standard authorization success or error response.
      *
-     * @param parameters mutable unique callback parameter map
-     * @return discriminated standard success response
+     * @param encoded raw protocol-neutral callback captured by the external Web project
+     * @return discriminated standard response
+     * @throws IllegalArgumentException if the callback is {@code null}
+     * @throws ValidateException        if method, multiplicity, exclusivity, or standard parameter syntax is invalid
      */
-    private static Success success(final Map<String, String> parameters) {
-        if (parameters.containsKey(OAuth2.Parameters.ERROR_DESCRIPTION)
-                || parameters.containsKey(OAuth2.Parameters.ERROR_URI)) {
-            throw new ValidateException(
-                    "OAuth 2.x successful authorization response must not contain error parameters");
+    @Override
+    public Decoded decode(final Callback.Inbound encoded) {
+        return decode(encoded, null, null, false);
+    }
+
+    /**
+     * Validates the callback against the issuer and state captured at authorization start.
+     *
+     * @param encoded inbound callback with ordered parameters
+     * @param issuer  exact issuer captured from trusted configuration
+     * @param state   nonempty correlation value captured at authorization start
+     * @return the validated success or error branch, including the verified issuer
+     * @throws ValidateException if issuer or state differs, a recognized field repeats or the response branches
+     *                           conflict
+     */
+    public Decoded decode(final Callback.Inbound encoded, final String issuer, final String state) {
+        return decode(encoded, issuer, state, true);
+    }
+
+    /**
+     * Decodes one mutually exclusive success or error callback under the selected issuer and state rules.
+     *
+     * @param encoded inbound callback with ordered parameters
+     * @param issuer  expected issuer, unused in OAuth 2.0
+     * @param state   expected state, unused in OAuth 2.0
+     * @param strict  {@code true} for OAuth 2.1, {@code false} for the existing OAuth 2.0 contract
+     * @return the discriminated authorization response
+     * @throws ValidateException if the callback violates the selected response contract
+     */
+    private Decoded decode(
+            final Callback.Inbound encoded,
+            final String issuer,
+            final String state,
+            final boolean strict) {
+        Assert.notNull(encoded, "OAuth 2.x authorization callback must not be null");
+        if (encoded.method() != Http.Method.GET) {
+            throw new ValidateException("OAuth 2.x query authorization response callback requires HTTP GET");
         }
-        final String code = required(parameters, OAuth2.Parameters.CODE);
-        final String state = parameters.remove(OAuth2.Parameters.STATE);
-        parameters.remove(OAuth2.Parameters.ERROR);
-        parameters.remove(OAuth2.Parameters.ERROR_DESCRIPTION);
-        parameters.remove(OAuth2.Parameters.ERROR_URI);
-        return new Success(new AuthorizationCodeResponse(code, Optional.ofNullable(state), extensions(parameters)));
+        final Map<String, String> parameters = parameters(encoded, strict);
+        if (strict) {
+            new IssuerValidator().validate(issuer, parameters.get(OAuth2.Parameters.ISS));
+            if (state == null || state.isEmpty() || !state.equals(parameters.get(OAuth2.Parameters.STATE))) {
+                throw new ValidateException("OAuth callback state does not match");
+            }
+            Optional.ofNullable(parameters.get(OAuth2.Parameters.ERROR_URI)).ifPresent(OAuth2ErrorCode::requireNqschar);
+            if (parameters.containsKey(OAuth2.Parameters.SCOPE)) {
+                Scope.parse(parameters.get(OAuth2.Parameters.SCOPE));
+            }
+        }
+        final boolean success = parameters.containsKey(OAuth2.Parameters.CODE);
+        final boolean error = parameters.containsKey(OAuth2.Parameters.ERROR);
+        if (success == error) {
+            throw new ValidateException("OAuth 2.x authorization callback must contain exactly one of code or error");
+        }
+        return success ? success(parameters) : error(parameters, strict);
     }
 
     /**
@@ -150,75 +195,23 @@ public class AuthorizationResponseDecoder implements Decoder<Callback.Inbound, A
     }
 
     /**
-     * Decodes one GET callback into a standard authorization success or error response.
+     * Decodes a successful authorization response branch.
      *
-     * @param encoded raw protocol-neutral callback captured by the external Web project
-     * @return discriminated standard response
-     * @throws IllegalArgumentException if the callback is {@code null}
-     * @throws ValidateException        if method, multiplicity, exclusivity, or standard parameter syntax is invalid
+     * @param parameters mutable unique callback parameter map
+     * @return discriminated standard success response
      */
-    @Override
-    public Decoded decode(final Callback.Inbound encoded) {
-        return decode(encoded, null, null, false);
-    }
-
-    /**
-     * Validates the callback against the issuer and state captured at authorization start.
-     *
-     * @param encoded inbound callback with ordered parameters
-     * @param issuer  exact issuer captured from trusted configuration
-     * @param state   nonempty correlation value captured at authorization start
-     * @return the validated success or error branch, including the verified issuer
-     * @throws ValidateException if issuer or state differs, a recognized field repeats or the response branches
-     *                           conflict
-     */
-    public Decoded decode(final Callback.Inbound encoded, final String issuer, final String state) {
-        return decode(encoded, issuer, state, true);
-    }
-
-    /**
-     * Decodes one mutually exclusive success or error callback under the selected issuer and state rules.
-     *
-     * @param encoded inbound callback with ordered parameters
-     * @param issuer  expected issuer, unused in OAuth 2.0
-     * @param state   expected state, unused in OAuth 2.0
-     * @param strict  {@code true} for OAuth 2.1, {@code false} for the existing OAuth 2.0 contract
-     * @return the discriminated authorization response
-     * @throws ValidateException if the callback violates the selected response contract
-     */
-    private Decoded decode(
-            final Callback.Inbound encoded,
-            final String issuer,
-            final String state,
-            final boolean strict) {
-        Assert.notNull(encoded, "OAuth 2.x authorization callback must not be null");
-        if (encoded.method() != Http.Method.GET) {
-            throw new ValidateException("OAuth 2.x query authorization response callback requires HTTP GET");
+    private static Success success(final Map<String, String> parameters) {
+        if (parameters.containsKey(OAuth2.Parameters.ERROR_DESCRIPTION)
+                || parameters.containsKey(OAuth2.Parameters.ERROR_URI)) {
+            throw new ValidateException(
+                    "OAuth 2.x successful authorization response must not contain error parameters");
         }
-        final Map<String, String> parameters = parameters(encoded, strict);
-        if (strict) {
-            new IssuerValidator().validate(issuer, parameters.get(OAuth2.Parameters.ISS));
-            if (state == null || state.isEmpty() || !state.equals(parameters.get(OAuth2.Parameters.STATE))) {
-                throw new ValidateException("OAuth callback state does not match");
-            }
-            Optional.ofNullable(parameters.get(OAuth2.Parameters.ERROR_URI)).ifPresent(OAuth2ErrorCode::requireNqschar);
-            if (parameters.containsKey(OAuth2.Parameters.SCOPE)) {
-                Scope.parse(parameters.get(OAuth2.Parameters.SCOPE));
-            }
-        }
-        final boolean success = parameters.containsKey(OAuth2.Parameters.CODE);
-        final boolean error = parameters.containsKey(OAuth2.Parameters.ERROR);
-        if (success == error) {
-            throw new ValidateException("OAuth 2.x authorization callback must contain exactly one of code or error");
-        }
-        return success ? success(parameters) : error(parameters, strict);
-    }
-
-    /**
-     * Discriminates the two mutually exclusive standard authorization response models.
-     */
-    public interface Decoded {
-
+        final String code = required(parameters, OAuth2.Parameters.CODE);
+        final String state = parameters.remove(OAuth2.Parameters.STATE);
+        parameters.remove(OAuth2.Parameters.ERROR);
+        parameters.remove(OAuth2.Parameters.ERROR_DESCRIPTION);
+        parameters.remove(OAuth2.Parameters.ERROR_URI);
+        return new Success(new AuthorizationCodeResponse(code, Optional.ofNullable(state), extensions(parameters)));
     }
 
     /**
@@ -256,6 +249,13 @@ public class AuthorizationResponseDecoder implements Decoder<Callback.Inbound, A
         public Error {
             Assert.notNull(response, "OAuth 2.x decoded authorization error response must not be null");
         }
+
+    }
+
+    /**
+     * Discriminates the two mutually exclusive standard authorization response models.
+     */
+    public interface Decoded {
 
     }
 

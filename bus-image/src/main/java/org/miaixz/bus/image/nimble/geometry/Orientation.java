@@ -29,11 +29,11 @@ import java.awt.*;
 public interface Orientation {
 
     /**
-     * Executes the code operation.
+     * Executes the color operation.
      *
-     * @return orientation code
+     * @return display color
      */
-    String name();
+    Color getColor();
 
     /**
      * Executes the name operation.
@@ -43,10 +43,10 @@ public interface Orientation {
     String getFullName();
 
     /**
-     * Executes the color operation.
+     * Executes the code operation.
      *
-     * @return display color
+     * @return orientation code
      */
-    Color getColor();
+    String name();
 
 }

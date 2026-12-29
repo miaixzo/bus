@@ -66,15 +66,6 @@ public class DnsQueryLog {
     }
 
     /**
-     * Returns the disabled query logger.
-     *
-     * @return disabled query logger
-     */
-    public static DnsQueryLog disabled() {
-        return DISABLED;
-    }
-
-    /**
      * Creates an enabled query logger.
      *
      * @return enabled query logger
@@ -84,37 +75,12 @@ public class DnsQueryLog {
     }
 
     /**
-     * Returns a safe address token.
+     * Returns the disabled query logger.
      *
-     * @param address client address, or {@code null}
-     * @return address token
+     * @return disabled query logger
      */
-    private static String address(final InetAddress address) {
-        return address == null ? NONE : address.getHostAddress();
-    }
-
-    /**
-     * Returns a non-blank value or the absent token.
-     *
-     * @param value candidate value
-     * @return safe value token
-     */
-    private static String value(final String value) {
-        return value == null || value.isBlank() ? NONE : value;
-    }
-
-    /**
-     * Returns a redacted ECS token.
-     *
-     * @param subnet EDNS Client Subnet value, or {@code null}
-     * @return redacted ECS token without the client subnet address
-     */
-    private static String ecs(final DnsClientSubnet subnet) {
-        if (subnet == null) {
-            return NONE;
-        }
-        return "redacted/family-" + subnet.family() + "/source-" + subnet.sourcePrefixLength() + "/scope-"
-                + subnet.scopePrefixLength();
+    public static DnsQueryLog disabled() {
+        return DISABLED;
     }
 
     /**
@@ -185,6 +151,40 @@ public class DnsQueryLog {
                 value(policyAction),
                 value(upstream),
                 ecs(query.clientSubnet()));
+    }
+
+    /**
+     * Returns a safe address token.
+     *
+     * @param address client address, or {@code null}
+     * @return address token
+     */
+    private static String address(final InetAddress address) {
+        return address == null ? NONE : address.getHostAddress();
+    }
+
+    /**
+     * Returns a redacted ECS token.
+     *
+     * @param subnet EDNS Client Subnet value, or {@code null}
+     * @return redacted ECS token without the client subnet address
+     */
+    private static String ecs(final DnsClientSubnet subnet) {
+        if (subnet == null) {
+            return NONE;
+        }
+        return "redacted/family-" + subnet.family() + "/source-" + subnet.sourcePrefixLength() + "/scope-"
+                + subnet.scopePrefixLength();
+    }
+
+    /**
+     * Returns a non-blank value or the absent token.
+     *
+     * @param value candidate value
+     * @return safe value token
+     */
+    private static String value(final String value) {
+        return value == null || value.isBlank() ? NONE : value;
     }
 
 }

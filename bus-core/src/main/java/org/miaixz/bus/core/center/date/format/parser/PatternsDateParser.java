@@ -58,24 +58,15 @@ public class PatternsDateParser implements DateParser, Serializable {
     }
 
     /**
-     * Creates a {@code PatternsDateParser} instance.
+     * Parses a date string.
      *
-     * @param args Multiple date format patterns.
-     * @return A {@code PatternsDateParser} instance.
+     * @param source The date string to parse.
+     * @return The parsed {@link DateTime} object.
+     * @throws DateException if parsing fails.
      */
-    public static PatternsDateParser of(final String... args) {
-        return new PatternsDateParser(args);
-    }
-
-    /**
-     * Sets the array of date format patterns.
-     *
-     * @param patterns The list of date format patterns.
-     * @return This instance.
-     */
-    public PatternsDateParser setPatterns(final String... patterns) {
-        this.patterns = patterns;
-        return this;
+    @Override
+    public DateTime parse(final CharSequence source) {
+        return new DateTime(Calendar.parseByPatterns(source, this.locale, this.patterns));
     }
 
     /**
@@ -85,6 +76,16 @@ public class PatternsDateParser implements DateParser, Serializable {
      */
     public Locale getLocale() {
         return locale;
+    }
+
+    /**
+     * Creates a {@code PatternsDateParser} instance.
+     *
+     * @param args Multiple date format patterns.
+     * @return A {@code PatternsDateParser} instance.
+     */
+    public static PatternsDateParser of(final String... args) {
+        return new PatternsDateParser(args);
     }
 
     /**
@@ -99,15 +100,14 @@ public class PatternsDateParser implements DateParser, Serializable {
     }
 
     /**
-     * Parses a date string.
+     * Sets the array of date format patterns.
      *
-     * @param source The date string to parse.
-     * @return The parsed {@link DateTime} object.
-     * @throws DateException if parsing fails.
+     * @param patterns The list of date format patterns.
+     * @return This instance.
      */
-    @Override
-    public DateTime parse(final CharSequence source) {
-        return new DateTime(Calendar.parseByPatterns(source, this.locale, this.patterns));
+    public PatternsDateParser setPatterns(final String... patterns) {
+        this.patterns = patterns;
+        return this;
     }
 
 }
